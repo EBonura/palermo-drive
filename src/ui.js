@@ -327,7 +327,7 @@ function creditsMarkdown(md, base) {
 // ---------------------------------------------------------------------------------------------
 // The shell
 // ---------------------------------------------------------------------------------------------
-export function setupUI({ cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, SPOTS, QUARTIERI = [], proj, groundY, D }) {
+export function setupUI({ getArrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, SPOTS, QUARTIERI = [], proj, groundY, D }) {
   const params = new URLSearchParams(location.search);
   const root = document.documentElement;
   if (params.get('layers') === '0') root.classList.add('pd-flat');   // test switch: the HUD's zones and the pads are not layers of their own (src/ui.css, .hz)
@@ -1135,7 +1135,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     getCar: () => game.state === 'pause' && vehicle && vehicle.car ? vehicle.car : null,
     getPlayers: () => (net && net.mapPlayers ? net.mapPlayers() : []),   // (empty unless the player is online by their own yes)
     getTapes: () => tapes?.map?.() || [],
-    getMarkers: () => mapMarkers || [],   // the minimap's markers: the stalls, the shrine and the friends' stops are on the big map too   // other players (src/online/online.js)
+    getMarkers: () => [...(mapMarkers || []).filter(m => m.icon !== 'arrotino'), ...(getArrotini?.() || []).filter(e => e.on).map(e => ({ icon: 'arrotino', x: e.x, z: e.z }))],   // every knife-grinder on his round, wherever he is   // the minimap's markers: the stalls, the shrine and the friends' stops are on the big map too   // other players (src/online/online.js)
     getEvents: () => fakeEvents || (missions?.events?.() || []).filter(e => !e.call),   // the jobs come as calls (src/mission-director.js): they have no pin
     onStart: (x, z, it) => it?.kind === 'event' && !it.ref.plain ? startAt(x, z, { ask: it.ref }) : it?.ref?.go ? startAt(it.ref.go[0], it.ref.go[1]) : startAt(x, z),
   });

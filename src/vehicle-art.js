@@ -91,8 +91,10 @@ export const STK = {
   chequer: [0, 520, 1024, 110],   // chequered stripe
   numero: [0, 640, 128, 128],     // race-number roundel
   taxi: [140, 640, 300, 110],     // roof sign lettering
+  invidia: [0, 776, 1024, 128],   // «La tua invidia è la mia forza»
+  tag800: [0, 910, 320, 114],     // the 800A tag
 };
-const ATLAS_H = 768;
+const ATLAS_H = 1024;
 const PINK = '#f27aa8', PINK_D = '#b83a6e', INK = '#16101a';
 let _stk = null;
 export function stickerAtlas() {
@@ -145,7 +147,24 @@ export function stickerAtlas() {
     { const [x, y, w, h] = STK.taxi;
       g.font = `900 ${Math.round(h * 0.95)}px "Racing Sans One","Barlow Condensed",Impact,"Arial Black",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = INK; g.fillText('TAXI', x + w / 2, y + h / 2 + 4); }
+    // the phrase off the back of many a Palermo vehicle, and the 800A tag; both with a dark edge so they read on any paint
+    { const [x, y, w, h] = STK.invidia, text = 'La tua invidia è la mia forza';
+      g.save(); g.translate(x + w / 2, y + h / 2); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.font = '400 96px "Mr Dafoe","Brush Script MT",cursive'; g.scale(Math.min(1, (w - 30) / g.measureText(text).width), 1);
+      g.lineWidth = 16; g.strokeStyle = INK; g.strokeText(text, 0, 4); g.fillStyle = '#f6f3ee'; g.fillText(text, 0, 4); g.restore(); }
+    { const [x, y] = STK.tag800;   // a tag by hand, one spray can: leaning loops and a drip or two
+      g.save(); g.translate(x, y); g.lineCap = g.lineJoin = 'round';
+      const draw = () => { g.beginPath();
+        g.ellipse(52, 34, 22, 20, -0.15, 0, TAU); g.moveTo(74, 76); g.ellipse(46, 76, 28, 23, -0.1, 0, TAU);
+        g.moveTo(138, 56); g.ellipse(112, 56, 25, 42, 0.16, 0, TAU);
+        g.moveTo(198, 56); g.ellipse(172, 56, 25, 42, 0.16, 0, TAU);
+        g.moveTo(206, 100); g.lineTo(256, 12); g.lineTo(292, 100); g.moveTo(224, 70); g.lineTo(304, 62);
+        g.moveTo(60, 96); g.lineTo(60, 108); g.moveTo(292, 100); g.lineTo(292, 111); g.stroke(); };
+      g.strokeStyle = INK; g.lineWidth = 19; draw(); g.strokeStyle = '#f6f3ee'; g.lineWidth = 9; draw(); g.restore(); }
   });
+  // the phrase needs its script font: painted again (dispose runs the painter) if it was not there yet
+  const F = '400 96px "Mr Dafoe"';
+  if (document.fonts?.load && !document.fonts.check(F)) document.fonts.load(F).then(() => _stk.dispose(), () => {});
   return _stk;
 }
 // uv rect of a sticker: [u0, v0, u1, v1] (canvas y runs down, flipY makes v run up)

@@ -11,6 +11,12 @@ const QUARTERS = [
   { id: 'brancaccio', name: 'Brancaccio', c: [38.0995, 13.3800], stops: ['Via Brancaccio@41,-38', 'Via Pasquale Matera@97,-85', "Viale Amedeo D'Aosta@379,-192", 'Via Salvatore Cappello@-15,-481', 'Corso dei Mille@30,-312'] },
   { id: 'mondello', name: 'Mondello', c: [38.1995, 13.3290], stops: ['Viale Regina Elena', 'Via Principe di Scalea', 'Viale delle Viole'] },
   { id: 'liberta', name: 'Libertà', c: [38.1290, 13.3450], stops: ['Via Malaspina', 'Via Emanuele Notarbartolo', 'Via Terrasanta', 'Via Catania'] },
+  { id: 'borgovecchio', name: 'Borgo Vecchio', c: [38.1285, 13.3615], stops: ['Via Francesco Crispi', 'Via Archimede', 'Via Domenico Scinà', 'Via Enrico Albanese'] },
+  { id: 'uditore', name: 'Uditore', c: [38.1270, 13.3230], stops: ['Via Uditore', 'Via Giovanni Evangelista di Blasi', 'Via B. Angelico', 'Via Leonardo Ruggeri'] },
+  { id: 'borgonuovo', name: 'Borgo Nuovo', c: [38.1330, 13.2960], stops: ['Via Centuripe', 'Via Piazza Armerina', 'Via Alia', 'Via Assoro'] },
+  { id: 'sanlorenzo', name: 'San Lorenzo', c: [38.1590, 13.3350], stops: ['Via San Lorenzo', 'Viale del Fante', 'Via Villa Rosato', 'Via Alba Gulì'] },
+  { id: 'arenella', name: 'Arenella', c: [38.1480, 13.3700], stops: ['Via Papa Sergio Primo', 'Via Cardinale Guglielmo Massaia'] },
+  { id: 'sperone', name: 'Sperone', c: [38.1030, 13.3950], stops: ['Via Sperone', 'Via Gino Funaioli', 'Via Portella Ginestra', 'Via Messina Marine'] },
 ];
 const win = {}; vm.runInNewContext(fs.readFileSync(root + 'palermo-data.js', 'utf8'), { window: win });
 const K = 111320 * Math.cos(38.11572 * Math.PI / 180), proj = (la, lo) => [(lo - 13.36126) * K, -(la - 38.11572) * 110540];

@@ -1,4 +1,4 @@
-// The knife-grinders (gli arrotini): several Apes with a loudspeaker, each going round a loop of his own in a quarter of the city (src/arrotino-routes.js: Kalsa, Zisa, Noce, Brancaccio, Mondello, Libertà; baked
+// The knife-grinders (gli arrotini): several Apes with a loudspeaker, each going round a loop of his own in a quarter of the city (src/arrotino-routes.js: Kalsa, Zisa, Noce, Brancaccio, Mondello, Libertà, Borgo Vecchio, Uditore, Borgo Nuovo, San Lorenzo, Arenella, Sperone; baked
 // by tools/arrotino-routes.mjs), out and back to where he started, only by day (07:30 to 20:00 on the game's clock). Traffic only exists around the lapa and the road graph only where the tiles are, so a
 // knife-grinder is two things. Always he is a point on his loop: a distance s along it that moves at a steady pace with the clock (he is found where he should be when the lapa arrives, however long it
 // has been away), with a position for the minimap and the loudspeaker. When that point comes within about 200 m of the camera (and the road is there) he takes shape: an ordinary traffic vehicle

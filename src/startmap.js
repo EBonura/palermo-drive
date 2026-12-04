@@ -25,6 +25,7 @@ const EV_KEY = 'palermoDrive.mapEvents';
 
 const L = {
   spot: ['Puastu ri paittenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour ra Morti', 'Tour of Death'], shrine: ['Santuzza', 'Santuzza shrine'], friend: ['Amicu', 'Friend'],
+  arrotino: ['Arrotino: Garage a mità prezzu', 'Arrotino: Garage at half price'],
   tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta pigghiata', 'Tape collected'], player: ['N’avutru ca ghiuoca', 'Another player'], legend: ['Legenda', 'Legend'],
   here: ['Amunì, paiti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Si ccà', 'You are here'],
   fare: ['Cliente', 'Fare'], carro: ['Festino', 'Festino float'], urgent: ['Cuoisa ri prescia', 'Urgent fare'], food: ['Manciari', 'Food'], pub: ['Pub', 'Pub'], race: ['Cuoisa', 'Race'], rave: ['Rave', 'Rave'], leaf: ['Fuogghi', 'Leaves'], horns: ['Missioni', 'Mission'], dump: ['Discarica', 'Landfill'], penna: ['Pinni', 'Pens'], night: ['ri notti', 'at night'],
@@ -33,8 +34,8 @@ const L = {
   hint: ['Frecci: muovi · + e −: zoom · Tab: puasti · E: eventi · L: lista', 'Arrows: pan · + and −: zoom · Tab: places · E: events · L: list'],
 };
 const KIND = ICON_COLOR;
-const THING = new Set(['granita', 'grill', 'manci', 'shrine', 'friend', 'carro']);   // the minimap's markers that stay where they are: they are on this map too
-const LEGEND = ['spot', 'fare', 'urgent', 'food', 'pub', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'carro', 'granita', 'grill', 'manci', 'tour', 'shrine', 'friend', 'tape', 'tapeGot', 'player'];
+const THING = new Set(['granita', 'grill', 'manci', 'shrine', 'friend', 'carro', 'arrotino']);   // the minimap's markers that stay where they are: they are on this map too
+const LEGEND = ['spot', 'fare', 'urgent', 'food', 'pub', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'carro', 'granita', 'grill', 'manci', 'tour', 'shrine', 'friend', 'arrotino', 'tape', 'tapeGot', 'player'];
 
 // palette: warm paper land, pale sea, rosanero only for the pins and the major roads
 const C = {

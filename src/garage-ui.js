@@ -21,7 +21,7 @@ const S = {
   pick: ['Pìgghiati u mezzu', 'Choose your ride'], custom: ['Cancia', 'Customise'], step: ['Passu', 'Step'],
   speed: ['Vilocità', 'Speed'], accel: ['Ripresa', 'Accel'], grip: ['Tinuta', 'Grip'],
   back: ['Arrieri', 'Back'], vehicles: ['Mezzi', 'Vehicles'], next: ['Cancia', 'Customise'], done: ['Fattu', 'Done'],
-  buy: ['Accatta', 'Buy'], need: ['Ci vonnu avutri', 'Need'], bought: ['Accattatu!', 'Bought!'],
+  sale: ['Arrotino: tuttu a mità prezzu', 'Arrotino: everything half price'], buy: ['Accatta', 'Buy'], need: ['Ci vonnu avutri', 'Need'], bought: ['Accattatu!', 'Bought!'],
   stock: ['Ri serie', 'Stock'], mine: ['Tò', 'Owned'], inUse: ['Muntatu', 'In use'], none: ['Nenti', 'None'],
   livery: ['Livrea', 'Livery'], body: ['Carrozzeria', 'Body colour'], trim: ['Dettagli', 'Details'], auto: ['Originale', 'Original'],
   earn: ['Guadagna euro cu i missioni', 'Earn euros in Hungry tourists'],
@@ -349,7 +349,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       const v = vehicleById(sel);
       what = `<h2>${esc(shortName(v))}</h2>${[['speed', 0], ['accel', 1], ['grip', 2]].map(([k, i]) => `<p>${esc(tr(k))} ${v.stats[i]}</p>`).join('')}`;
       const from = lockedBy(sel);
-      pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(shortName(vehicleById(from)))}</b></div>` : garage.ownsVehicle(sel) ? `<button class="gx-buy" data-nav data-gx="next" type="button">${esc(tr('next'))}</button>` : payBox('buyv', v.price);
+      pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(shortName(vehicleById(from)))}</b></div>` : garage.ownsVehicle(sel) ? `<button class="gx-buy" data-nav data-gx="next" type="button">${esc(tr('next'))}</button>` : payBox('buyv', garage.price(v.price));
     } else if (step === 2) {
       let title = catName(cat), line = shortName(vehicleById(sel));
       if (cat !== 'paint') { const P = partById(cat), id = pending ? pending.id : fitted(cat), o = id && P.opts.find(x => x.id === id); title = o ? nm(o) : cat === 'cafudda' ? 'Buaffa' : tr('stock'); line = `${nm(P)}${P.hint_it ? '. ' + (li() === 0 ? P.hint_it : P.hint_en) : ''}`; 
@@ -361,6 +361,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       const r = drvRail().find(x => x[0] === D.rail), o = r && r[2] === 'pic' && D.M && D.spec && D.M.options[r[3]].find(x => x.id === D.spec[r[3]]);
       what = `<h2>${esc(o ? o.name[li()] : r ? tr(r[1]) : '')}</h2>`;
     }
+    const left = Math.ceil(garage.saleLeft());
+    if (left && !ob && step !== 3) what = `<p class="gx-sale">${esc(tr('sale'))} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</p>` + what;
     elWhat.innerHTML = what; elPay.innerHTML = pay;
     elName.hidden = step !== 3 || !!ob;
     $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
@@ -376,7 +378,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     const at = n => `calc(var(--u) * ${n})`;
     elBand.dataset.key = 'tree';
     elBand.innerHTML = `<div class="gx-tree"><svg viewBox="0 0 714 128" aria-hidden="true">${wires}</svg>${ORDER.map(id => {
-      const v = vehicleById(id), [x, y] = TREE[id], tag = garage.ownsVehicle(id) ? (garage.type === id ? tr('inUse') : tr('mine')) : eur(v.price);
+      const v = vehicleById(id), [x, y] = TREE[id], tag = garage.ownsVehicle(id) ? (garage.type === id ? tr('inUse') : tr('mine')) : eur(garage.price(v.price));
       return `<button class="gx-node${lockedBy(id) ? ' locked' : ''}" data-nav data-gx="base:${id}" aria-pressed="${sel === id}" style="left:${at(x)};top:${at(y)}" type="button"><img src="assets/ui/menu/v-${id}.jpg" alt=""><span>${esc(shortName(v))}<small>${esc(tag)}</small></span></button>`;
     }).join('')}</div>`;
   }
@@ -498,7 +500,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     const opts = partOpts(pid, sel), P = partById(pid), eq = fitted(pid) || '', pend = pending && pending.part === pid ? pending.id : null;
     return `<div class="gx-grid"><button class="gx-card" data-nav data-gx="opt:${pid}:" aria-pressed="${eq === ''}" type="button"><span>${esc(pid === 'cafudda' ? 'Buaffa' : pid === 'sub' || pid === 'roof' || pid === 'load' || pid === 'box' || pid === 'screen' || pid === 'swim' || pid === 'fly' ? tr('none') : tr('stock'))}</span></button>${opts.map(o => {
       const own = garage.ownsPart(pid, o.id), dot = pid === 'neon' ? `<span class="gx-dot${o.id === 'arcobaleno' ? ' rb' : ''}" style="--dot:${esc(o.color || '#fff')}"></span>` : '';
-      return `<i class="gx-link${own ? ' on' : ''}"></i><button class="gx-card${pend === o.id ? ' gx-pend' : ''}" data-nav data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}" type="button"><span>${dot}${esc(nm(o))}</span>${priceTag(own, o.price)}</button>`;
+      return `<i class="gx-link${own ? ' on' : ''}"></i><button class="gx-card${pend === o.id ? ' gx-pend' : ''}" data-nav data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}" type="button"><span>${dot}${esc(nm(o))}</span>${priceTag(own, garage.price(o.price))}</button>`;
     }).join('')}</div>`;
   }
   // ---- the driver screen: one section at a time; every click edits the spec, then the pictures are composed again (src/driver-compose.js)
@@ -623,7 +625,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     sel = id; pending = null;
     if (garage.ownsVehicle(id)) garage.setVehicle(id);
     paintAll(); showPreview();
-    if (!garage.ownsVehicle(id)) { if (lockedBy(id)) denyBuy(); else if (garage.cash < vehicleById(id).price) denyBuy(); else if (e && !e.detail) elPay.querySelector('button')?.focus({ preventScroll: true }); }
+    if (!garage.ownsVehicle(id)) { if (lockedBy(id)) denyBuy(); else if (garage.cash < garage.price(vehicleById(id).price)) denyBuy(); else if (e && !e.detail) elPay.querySelector('button')?.focus({ preventScroll: true }); }
   }
   function pickOpt(part, id) {
     if (id === '' || garage.ownsPart(part, id)) { pending = null; garage.setPart(part, id, sel); } else pending = { k: 'part', part, id };

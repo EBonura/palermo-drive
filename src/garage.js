@@ -102,7 +102,9 @@ export const PARTS = [
     O('ambra', 'Ambra', 'Amber', 15, { color: '#ffb020' }), O('arcobaleno', 'Arcobaleno', 'Rainbow', 45, { color: '#ffffff' })] },
   { id: 'stickers', name_it: 'Adesivi', name_en: 'Stickers', opts: [
     O('palermo', 'Palermo', 'Palermo', 10), O('rosanero', 'Strisce rosanero', 'Pink-black stripes', 10), O('trinacria', 'Trinacria', 'Trinacria', 15),
-    O('fiamme', 'Fiamme', 'Flames', 15), O('scacchi', 'Scacchi', 'Chequers', 12), O('numero', 'Numero da corsa', 'Race number', 12)] },
+    O('fiamme', 'Fiamme', 'Flames', 15), O('scacchi', 'Scacchi', 'Chequers', 12), O('numero', 'Numero da corsa', 'Race number', 12),
+    // (these two fill the part: the wire's partCodes have 3 bits for the option, so an adesivo more needs a wire change)
+    O('invidia', 'La tua invidia è la mia forza', 'La tua invidia è la mia forza', 15), O('800a', '800A', '800A', 12)] },
   { id: 'horn', name_it: 'Clacson', name_en: 'Horn', opts: [
     O('tarantella', 'Tarantella', 'Tarantella', 15), O('fanfara', 'Fanfara', 'Fanfare', 15), O('camion', 'Camion', 'Truck horn', 20),
     O('mandolino', 'Mandolino', 'Mandolin', 18), O('bip', 'Bip bip', 'Beep beep', 12)] },
@@ -126,6 +128,9 @@ export const PARTS = [
     O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400, { desc_it: 'Tieni premuto: tante mani schiaffeggiano tutto quello che hai intorno.', desc_en: 'Hold the button: many hands slap everything around you.' })] },
 ];
 export const partById = id => PARTS.find(p => p.id === id);
+// The arrotino's half price (src/city-audio.js): whoever finds him has the whole shop at half price for SALE_TIME seconds of play (the clock stands while the game is paused or in the Garage). Not saved.
+export const SALE_TIME = 300;
+let sale = 0;
 const fits = (x, v) => (!x.kinds || x.kinds.includes(v.kind)) && (!x.only || x.only.includes(v.id)) && !(x.not && x.not.includes(v.id));
 // the options of a part that fit a base (empty when the whole part does not apply)
 export const partOpts = (part, typeId) => { const p = partById(part), v = vehicleById(typeId); return p && fits(p, v) && v.kind !== 'horse' ? p.opts.filter(o => fits(o, v)) : []; };
@@ -221,15 +226,19 @@ export const garage = {
   look() { return this.lookOf(st.type); },
   ownsVehicle(id) { const v = vehicleById(id); return v.price === 0 || !!st.owned[ownedKey.v(id)]; },
   ownsPart(part, opt) { return !opt || !!st.owned[ownedKey.p(part, opt)]; },
-  partPrice(part, opt) { const p = partById(part); const o = p && p.opts.find(x => x.id === opt); return o ? o.price : 0; },
+  price: full => (sale > 0 ? Math.ceil(full / 2) : full),   // what a thing costs now, in whole euros
+  partPrice(part, opt) { const p = partById(part); const o = p && p.opts.find(x => x.id === opt); return o ? this.price(o.price) : 0; },
+  saleLeft: () => sale,
+  startSale() { const fresh = sale <= 0; sale = SALE_TIME; if (fresh) emit(); return fresh; },   // true when it was not already on
+  tickSale(dt) { if (sale > 0 && (sale -= dt) <= 0) { sale = 0; emit(); } },
   // everything below changes the saved state and notifies listeners
   setVehicle(id) { if (!VEHICLES.some(v => v.id === id)) return; st.type = id; save(); emit(); },
   setLivery(id, type = st.type) { if (!validLivery(type, id)) return; cfgOf(type).liv = id; save(); emit(); },
   setPart(part, opt, type = st.type) { if (partById(part)?.power) return; if (opt && partApplies(type, part, opt)) cfgOf(type).parts[part] = opt; else delete cfgOf(type).parts[part]; save(); emit(); },
   buyVehicle(id) {
     const v = vehicleById(id); if (this.ownsVehicle(id)) return true;
-    if (st.cash < v.price) return false;
-    st.cash -= v.price; st.owned[ownedKey.v(id)] = 1; save(); emit(); return true;
+    const pr = this.price(v.price); if (st.cash < pr) return false;
+    st.cash -= pr; st.owned[ownedKey.v(id)] = 1; save(); emit(); return true;
   },
   // 0 Buaffa, 1 Timpulata, 2 Tempiesta
   cafuddaLevel() { return !this.ownsPart('cafudda', 'timpulata') ? 0 : this.ownsPart('cafudda', 'tempiesta') ? 2 : 1; },
