@@ -9,7 +9,7 @@
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
 import { vp } from './viewport.js';
 import { driver } from './driver.js';
-import { garage, VEHICLES, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery } from './garage.js';
+import { garage, VEHICLES, PARTS, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery } from './garage.js';
 import { esc } from './esc.js';
 import { sfx } from './sfx.js';
 
@@ -25,6 +25,12 @@ const S = {
   livery: ['Livrea', 'Livery'], body: ['Carrozzeria', 'Body colour'], trim: ['Dettagli', 'Details'], auto: ['Originale', 'Original'],
   earn: ['Guadagna euro con i Turisti affamati', 'Earn euros in Hungry tourists'],
   set: ['montati', 'fitted'], drag: ['Trascina pi giriari', 'Drag to turn'], first: ['Prima accatta', 'First buy'],
+  ob_name: ['Nome', 'Name'], ob_driver: ['Autista', 'Driver'], ob_vehicle: ['Mezzo', 'Ride'], ob_radio: ['Radio', 'Radio'], ob_online: ['Online', 'Online'],
+  obGo: ['Amunì', 'Go'], obKeep: ['Tegnu chistu', 'Keep this'], obName: ['Comu ti chiami?', 'What’s your name?'], obNameNote: ['Si ghiuochi online, l’avutri u virinu. Megghiu un soprannome.', 'If you play online, the others see it. A nickname is better.'],
+  obWho: ['Cu si?', 'Who are you?'], obRide: ['A to lapa', 'Your ride'], obGiftNote: ['Un pezzo te lo regaliamo noi.', 'One part is on us.'], obPick: ['U rialu: scegline unu', 'Your present: pick one'], obFree: ['Gratis', 'Free'],
+  obHave: ['Chistu è chiddu c’hai ora. Tienilu o canciàlu.', 'This is what you have now. Keep it or change it.'], obChange: ['Cancia', 'Change'],
+  obRadio: ['Chi radio senti?', 'Which radio?'], obListen: ['Tocca pi sèntiri', 'Tap to listen'], obOnAir: ['In onda', 'On air'], obNet: ['Sulu o ca genti?', 'Alone or with people?'],
+  obOnline: ['Guidi con gli altri giocatori in città.', 'Drive with the other players in town.'], obOnline2: ['Vedono il tuo nome e dove sei.', 'They see your name and where you are.'], obOffline: ['Guidi da solo: nessuno ti vede.', 'Drive alone: nobody sees you.'], obOffline2: ['Puoi cambiare in Opzioni.', 'You can change it in Options.'], obPriv: ['Privacy e dati', 'Privacy and data'],
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stile', 'Style'], gSono: ['Sono', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Poteri', 'Powers'],
   driver: ['Il tuo autista', 'Your driver'], who: ['Chi guida?', 'Who drives?'], driverBtn: ['Autista', 'Driver'], random: ['Casuale', 'Random'], orig: ['Originale', 'Original'], loading: ['Un attimo…', 'One moment…'],
   nameL: ['Nome', 'Name'], nameP: ['Scrivi il tuo nome', 'Type your name'],
@@ -148,6 +154,39 @@ const CSS = `
 .gx-name input { width: calc(var(--u) * 150); box-sizing: border-box; min-height: calc(var(--u) * 28); padding: 0 8px; border: 0; border-radius: calc(var(--u) * 4); outline: none; color: #fff; background: rgba(20,12,17,.75); box-shadow: inset 0 0 0 1px var(--ln); font: 700 calc(var(--u) * 14)/1 var(--pd-cond); }
 .gx-name input:focus { box-shadow: inset 0 0 0 1.5px var(--p); }
 .gx-root [hidden] { display: none !important; }
+/* the first-run screens */
+.gx-root.ob .gx-title { margin: 0; width: 0; }
+.gx-root.ob .gx-cash { margin-left: auto; }
+.gx-step { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 6) calc(var(--u) * 11) 0; font-weight: 700; font-size: calc(var(--u) * 16); border-bottom: 2px solid transparent; opacity: .7; }
+.gx-step small { font-size: calc(var(--u) * 11); }
+.gx-step.done { color: var(--p); opacity: 1; }
+.gx-step.on { opacity: 1; border-bottom-color: var(--p); }
+.gx-ok { width: calc(var(--u) * 150); height: calc(var(--u) * 38); border: 0; border-radius: calc(var(--u) * 4); background: var(--p); color: #140c11 !important; font: 400 calc(var(--u) * 17)/1 var(--pd-race) !important; text-transform: uppercase; }
+.gx-ok:disabled { background: #3a2c34; color: #9a8890 !important; cursor: default; }
+.gx-ob { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--u) * 54 + var(--pad-t)); padding: calc(var(--u) * 14) calc(var(--pad-r) + var(--u) * 20) calc(var(--pad-b) + var(--u) * 10) calc(var(--pad-l) + var(--u) * 20); box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 12); background: #140c11 center / cover; }
+.pd-screen.on .gx-ob { pointer-events: auto; }
+.gx-ob h2 { margin: 0; font: 400 calc(var(--u) * 28)/1.05 var(--pd-race); }
+.gx-ob p { margin: 0; font-weight: 600; font-size: calc(var(--u) * 13); opacity: .8; }
+.gx-obname { width: calc(var(--u) * 440); height: calc(var(--u) * 56); box-sizing: border-box; padding: 0 calc(var(--u) * 14); border: 0; border-radius: calc(var(--u) * 4); outline: none; background: #3a2330; box-shadow: inset 0 0 0 1px var(--p); color: #fff; font: 400 calc(var(--u) * 24)/1 var(--pd-race); }
+.gx-obrow { align-self: stretch; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 12); }
+.gx-obrow.net { grid-template-columns: 2.1fr 1fr; align-items: end; }
+.gx-obcard { min-height: calc(var(--u) * 160); display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: calc(var(--u) * 6); padding: calc(var(--u) * 14); text-align: left; border: 0; border-radius: calc(var(--u) * 4); background: rgba(32,19,27,.94); box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 14); }
+.gx-obrow .gx-obcard { background: linear-gradient(180deg, rgba(20,10,16,0) 20%, rgba(32,19,27,.96) 62%), url(assets/ui/menu/amuni.jpg) center top / cover; text-shadow: 0 1px 6px #000; }
+.gx-obrow .gx-obcard:nth-child(2) { background-image: linear-gradient(180deg, rgba(20,10,16,0) 20%, rgba(32,19,27,.96) 62%), url(assets/ui/menu/missioni.jpg); }
+.gx-obrow .gx-obcard:nth-child(3), .gx-obrow.net .gx-obcard:nth-child(2) { background-image: linear-gradient(180deg, rgba(20,10,16,0) 20%, rgba(32,19,27,.96) 62%), url(assets/ui/menu/garage.jpg); }
+.gx-obrow.net .gx-obcard:first-child { background-image: linear-gradient(180deg, rgba(20,10,16,0) 20%, rgba(32,19,27,.96) 70%), url(assets/ui/menu/missioni.jpg); }
+.gx-obcard b { font: 400 calc(var(--u) * 21)/1.1 var(--pd-race); }
+.gx-obcard.big { min-height: calc(var(--u) * 210); font-size: calc(var(--u) * 19); box-shadow: inset 0 0 0 1px var(--p); }
+.gx-obcard.big b { font-size: calc(var(--u) * 40); }
+.gx-obcard[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--p); }
+.gx-ob p.gx-rights { font-size: calc(var(--u) * 11.5); line-height: 1.35; }
+.gx-priv { overflow-y: auto; min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
+.gx-obride { position: absolute; left: calc(var(--pad-l) + var(--u) * 20); right: calc(var(--pad-r) + var(--u) * 20); top: calc(var(--u) * 12); bottom: calc(var(--pad-b) + var(--u) * 10); display: flex; gap: calc(var(--u) * 12); }
+.gx-obride.col { flex-direction: column; gap: calc(var(--u) * 10); font-weight: 700; font-size: calc(var(--u) * 15); }
+.pd-screen.on .gx-obride { pointer-events: auto; }
+.gx-have { flex: 2 1 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 6); padding: 0 calc(var(--u) * 16); border-radius: calc(var(--u) * 4); background: #3a2330; box-shadow: inset 0 0 0 1px var(--p); font-weight: 700; font-size: calc(var(--u) * 15); }
+.gx-have b { font: 400 calc(var(--u) * 24)/1 var(--pd-race); }
+.gx-card.gx-change { flex: 1 1 0; justify-content: center; align-items: center; font: 400 calc(var(--u) * 24)/1 var(--pd-race); }
 html.pd-in-garage .tc { visibility: hidden !important; }   /* the street HUD and the touch pads belong to the street */
 html.pd-in-garage-ui .pd-bar, html.pd-in-garage-ui .pd-fsbtn { visibility: hidden !important; }   /* the top bar is the whole top */
 `;
@@ -175,14 +214,21 @@ const DRAIL = {
 };
 const FACES = ['front', 'left', 'back', 'right'];   // 'right' is 'left' mirrored
 
-export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
+// ---- the first-run screens: five choices, one screen each (name, driver, vehicle, radio, online), a choice needed on every one ----
+const OB_KEY = 'palermoDrive.onboard.v1';
+export const onboardDone = () => { try { return localStorage.getItem(OB_KEY) === '1'; } catch (e) { return true; } };
+const OB_STEPS = ['name', 'driver', 'vehicle', 'radio', 'online'];
+const OB_GIFTS = [['horn', 'tarantella', ['Clacson Tarantella', 'Tarantella horn']], ['neon', 'rosa', ['Neon rosa', 'Pink neon']], ['stickers', 'trinacria', ['Trinacria', 'Trinacria']], ['rims', 'rosa', ['Cerchi rosa', 'Pink rims']]];
+const OB_ART = { name: 'autista', radio: 'amuni', online: 'missioni' };
+
+export function setupGarageUI({ screen, button, scene, getLang, onExit, radio }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const root = screen.querySelector('.gx-root'), card = screen.querySelector('.pd-garage');
   // the vehicle is framed in the middle of the screen, between the top bar and the band
   scene.setPanel(() => { const t = root.querySelector('.gx-top'), d = root.querySelector('.gx-band'); return t && d ? { top: t.offsetHeight * vp.z, bottom: d.offsetHeight * vp.z } : 0; });
   scene.setInput(screen, card);                          // drag to turn round the vehicle, pinch or wheel to zoom; not over the bar, the band or the buttons
   button.hidden = false;
-  let wantDriver = false, fromMenu = false;
+  let wantDriver = false, fromMenu = false, wantOb = null, ob = null;   // ob: the first-run screens, while they run
   const Q = new URLSearchParams(location.search);   // test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon
   let step = 1, sel = garage.type, group = 'stile', cat = 'paint', pending = null, hv = null, popT = 0, entered = false;
   const D = { dc: null, M: null, spec: null, tab: 'body', rail: 'build', face: 0, ver: 0, idle: null, thumbs: new Map() };   // the driver screen: the composer (loaded on first use), its manifest, the options being edited
@@ -195,9 +241,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
   root.innerHTML = '<div class="gx-top"><button data-nav data-gx="back" type="button">‹</button><h2 class="gx-title"></h2><div class="gx-tabs"></div><div class="gx-cash"></div></div>'
     + '<div class="gx-view"><div class="gx-turn" hidden><canvas class="side l" width="64" height="64"></canvas><canvas class="main" width="64" height="64"></canvas><canvas class="side r" width="64" height="64"></canvas><button class="l" data-nav data-gx="turn:-1" type="button">‹</button><button class="r" data-nav data-gx="turn:1" type="button">›</button></div>'
     + '<div class="gx-info"><div class="gx-what"></div><div class="gx-name" hidden><label for="gx-name-in"></label><input id="gx-name-in" type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><div class="gx-pay"></div></div><div class="gx-side"></div></div>'
-    + '<div class="gx-band"></div>';
+    + '<div class="gx-band"></div><div class="gx-ob" hidden></div>';
   const $ = q => root.querySelector(q);
-  const elTitle = $('.gx-title'), elTabs = $('.gx-tabs'), elCash = $('.gx-cash'), elTurn = $('.gx-turn'), elWhat = $('.gx-what'), elName = $('.gx-name'), elNameIn = $('.gx-name input'), elPay = $('.gx-pay'), elSide = $('.gx-side'), elBand = $('.gx-band');
+  const elTitle = $('.gx-title'), elTabs = $('.gx-tabs'), elCash = $('.gx-cash'), elTurn = $('.gx-turn'), elWhat = $('.gx-what'), elName = $('.gx-name'), elNameIn = $('.gx-name input'), elPay = $('.gx-pay'), elSide = $('.gx-side'), elBand = $('.gx-band'), elOb = $('.gx-ob');
   // the player's name (driver screen only): a plain text field, saved on every change. Its keys must not reach the driving shortcuts (W A S D, B, V, digits...): the shell (src/ui.js) lets text fields type, and we stop the rest here.
   elNameIn.addEventListener('input', () => { const c = cleanName(elNameIn.value); if (c !== readName()) writeName(c); });
   elNameIn.addEventListener('change', () => { elNameIn.value = readName(); });
@@ -209,11 +255,11 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
   function previewLook() {
     if (step === 3) return garage.lookOf('calessino');   // the driver sits in a lapa
     const l = garage.lookOf(sel);
-    if (step === 2) for (const o of [pending, hv]) { if (!o) continue; if (o.k === 'liv') l.livery = o.id; else if (o.id) l.parts[o.part] = o.id; else delete l.parts[o.part]; }
+    if (step === 2 || step === 4) for (const o of [pending, hv]) { if (!o) continue; if (o.k === 'liv') l.livery = o.id; else if (o.id) l.parts[o.part] = o.id; else delete l.parts[o.part]; }
     return l;
   }
   function showPreview() {
-    scene.setFocus(step === 2 ? FOCUS[FOCUS_OF[cat]] : step === 3 ? FOCUS.driver : null);
+    scene.setFocus(step === 2 || step === 4 ? FOCUS[FOCUS_OF[cat]] : step === 3 ? FOCUS.driver : null);
     scene.setLook(previewLook());
   }
 
@@ -236,6 +282,14 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
   }
   const tabBtn = (key, label, on, small) => `<button data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span>${small ? `<small>${small}</small>` : ''}</button>`;
   function paintTop() {
+    root.classList.toggle('ob', !!ob);
+    if (ob) {
+      const id = OB_STEPS[ob.i];
+      elTitle.textContent = ''; elCash.textContent = '';
+      elTabs.innerHTML = ob.steps.map((s, j) => `<span class="gx-step${s === ob.i ? ' on' : ''}${s < ob.i ? ' done' : ''}"><span>${esc(tr('ob_' + OB_STEPS[s]))}</span><small>${s < ob.i ? '✓' : j + 1}</small></span>`).join('');
+      elCash.innerHTML = `<button class="gx-ok" data-nav data-gx="obok" type="button"${ob.chosen[id] ? '' : ' disabled'}>${esc(ob.kept[id] ? tr('obKeep') : tr('obGo'))}</button>`;
+      return;
+    }
     elTitle.textContent = step === 3 ? tr('driverBtn') : 'Garage';
     elCash.textContent = popT > 0 ? popMsg : eur(garage.cash); elCash.classList.toggle('neg', garage.cash < 0); elCash.classList.toggle('pop', popT > 0);
     elTabs.innerHTML = step === 3 ? DTABS.map(([id, k]) => tabBtn('dtab:' + id, tr(k), D.tab === id)).join('')
@@ -246,7 +300,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
   const drvRail = () => DRAIL[D.tab].filter(r => r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap')));
   function paintInfo() {   // what is being looked at, and the one thing to do with it
     let what = '', pay = '';
-    if (step === 1) {
+    if (ob) what = step === 3 ? `<h2>${esc(tr('obWho'))}</h2>` : `<h2>${esc(tr('obRide'))}</h2>${ob.gift ? `<p>${esc(tr('obGiftNote'))}</p>` : ''}`;
+    else if (step === 1) {
       const v = vehicleById(sel);
       what = `<h2>${esc(shortName(v))}</h2>${[['speed', 0], ['accel', 1], ['grip', 2]].map(([k, i]) => `<p>${esc(tr(k))} ${v.stats[i]}</p>`).join('')}`;
       const from = lockedBy(sel);
@@ -261,11 +316,11 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
       what = `<h2>${esc(o ? o.name[li()] : r ? tr(r[1]) : '')}</h2>`;
     }
     elWhat.innerHTML = what; elPay.innerHTML = pay;
-    elName.hidden = step !== 3;
+    elName.hidden = step !== 3 || !!ob;
     $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
     if (document.activeElement !== elNameIn) elNameIn.value = readName();
     const act = (k, t) => `<button class="gx-act" data-nav data-gx="${k}" type="button">${esc(t)}</button>`;
-    elSide.innerHTML = `<span class="gx-hint">⟲ ${esc(tr('drag'))}</span>` + (step === 2 ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) + act('drorig', tr('orig')) : '');
+    elSide.innerHTML = `<span class="gx-hint">⟲ ${esc(tr('drag'))}</span>` + (step === 2 ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) + (ob ? '' : act('drorig', tr('orig'))) : '');
   }
   function paintTree() {
     const wires = Object.entries(TREE).filter(([, t]) => t[2]).map(([id, [x, y, from]]) => {
@@ -281,7 +336,78 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
   }
   const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes']];
   const railBtns = list => `<div class="gx-rail">${list.map(([id, label, on]) => `<button data-nav data-gx="rail:${id}" aria-pressed="${on}" type="button">${esc(label)}</button>`).join('')}</div>`;
+  // all the driver's sections in one rail (the top bar is taken by the steps)
+  const obRail = () => ['hair', 'body', 'head', 'clothes'].flatMap(t => DRAIL[t].filter(r => r[2] !== 'extra' && (r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap')))).map(r => [t + '.' + r[0], tr(r[1]), t === D.tab && r[0] === D.rail]));
+  function paintRide() {   // the vehicle step: its colour, and one part as a present
+    elBand.dataset.key = 'ob:ride';
+    const v = vehicleById(sel), list = LIVERIES[sel] || [], cur = garage.liveryOf(sel);
+    if (ob.returning && !ob.change) {
+      const fitted = Object.entries(garage.partsOf(sel)).map(([p, id]) => { const o = partById(p)?.opts.find(x => x.id === id); return o ? nm(o) : ''; }).filter(Boolean);
+      elBand.innerHTML = `<div class="gx-obride"><div class="gx-have"><b>${esc(shortName(v))}</b><span>${esc(fitted.join(' · '))}</span><span>${esc(tr('obHave'))}</span></div><button class="gx-card gx-change" data-nav data-gx="obchange" type="button">${esc(tr('obChange'))}</button></div>`;
+      return;
+    }
+    const gifts = ob.gift ? `<b>${esc(tr('obPick'))}</b><div class="gx-grid">${OB_GIFTS.map(([p, id, label]) => { const o = partById(p).opts.find(x => x.id === id), on = !!pending && pending.part === p && pending.id === id; return `<button class="gx-card" data-nav data-gx="gift:${p}:${id}" aria-pressed="${on}" type="button"><span>${esc(label[li()])}</span><span class="gx-tag"><s>${eur(o.price)}</s> ${esc(tr('obFree'))}</span></button>`; }).join('')}</div>` : '';
+    elBand.innerHTML = `<div class="gx-obride col"><div class="gx-chips">${list.map(l => `<button class="gx-chip" data-nav data-gx="liv:${l.id}" aria-pressed="${cur === l.id}" aria-label="${esc(nm(l))}" style="--sw:${esc(l.color)}" type="button"></button>`).join('')}</div>${gifts}</div>`;
+  }
+  let privacy = false;
+  function paintOb() {   // the steps with no workshop behind them: name, radio, online
+    const id = OB_STEPS[ob.i], flat = !!OB_ART[id];
+    elOb.hidden = !flat; if (!flat) { elOb.innerHTML = ''; elOb.dataset.step = ''; return; }
+    elOb.style.backgroundImage = `linear-gradient(rgba(20,10,16,.78), rgba(20,10,16,.86)), url(assets/ui/menu/${OB_ART[id]}.jpg)`;
+    if (id === 'name') {
+      if (elOb.dataset.step === 'name') return;   // never repaint under the player's typing
+      elOb.dataset.step = 'name';
+      elOb.innerHTML = `<h2>${esc(tr('obName'))}</h2><input data-nav class="gx-obname" type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(tr('nameP'))}"><p>${esc(tr('obNameNote'))}</p>`;
+      const inp = elOb.querySelector('input'); inp.value = readName();
+      inp.addEventListener('input', () => { writeName(cleanName(inp.value)); ob.kept.name = false; ob.chosen.name = !!cleanName(inp.value); paintTop(); });
+      inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); inp.blur(); if (ob.chosen.name) obNext(); } else if (e.key === 'Escape') inp.blur(); });
+      inp.addEventListener('keypress', e => e.stopPropagation());
+      return;
+    }
+    elOb.dataset.step = id;
+    const card = (key, title, lines, on, cls = '') => `<button class="gx-obcard${cls}" data-nav data-gx="${key}" aria-pressed="${on}" type="button"><b>${esc(title)}</b>${lines.map(l => `<span>${esc(l)}</span>`).join('')}</button>`;
+    if (id === 'radio') {
+      elOb.innerHTML = `<h2>${esc(tr('obRadio'))}</h2><div class="gx-obrow">${radio.list().map(x => card('station:' + x.id, x.name, [x.genre, ob.station === x.id ? '▮▮▮ ' + tr('obOnAir') : '▶ ' + tr('obListen')], ob.station === x.id)).join('')}</div><p class="gx-rights">${esc(radio.rights())}</p>`;
+      return;
+    }
+    if (privacy) {
+      const d = {}; dispatchEvent(new CustomEvent('pd-privacy-ask', { detail: d }));
+      elOb.innerHTML = `<div class="gx-priv">${(d.parts || []).map(t => `<p>${esc(t)}</p>`).join('')}</div><button class="gx-act" data-nav data-gx="obpriv" type="button">${esc(tr('back'))}</button>`;
+      return;
+    }
+    elOb.innerHTML = `<h2>${esc(tr('obNet'))}</h2><div class="gx-obrow net">${card('net:on', 'Online', [tr('obOnline'), tr('obOnline2')], ob.net === 'on', ' big')}${card('net:off', 'Offline', [tr('obOffline'), tr('obOffline2')], ob.net === 'off')}</div><button class="gx-act" data-nav data-gx="obpriv" type="button">ⓘ ${esc(tr('obPriv'))}</button>`;
+  }
+  function obShow(i) {
+    ob.i = i; privacy = false; pending = null; hv = null; D.ver++;
+    const id = OB_STEPS[i];
+    sel = garage.type; cat = 'paint';
+    if (id === 'driver') { D.tab = 'hair'; toDriver(); return; }
+    step = id === 'vehicle' ? 4 : 5;
+    if (id === 'vehicle' && ob.giftPick) pending = { k: 'part', part: ob.giftPick[0], id: ob.giftPick[1] };
+    paintAll(); showPreview(); focusFirst();
+  }
+  function obNext() {
+    if (!ob || !ob.chosen[OB_STEPS[ob.i]]) return;
+    const next = ob.steps[ob.steps.indexOf(ob.i) + 1];
+    if (next !== undefined) return obShow(next);
+    if (ob.giftPick) { const [p, id] = ob.giftPick; garage.gift(p, id); garage.setPart(p, id, garage.type); }
+    if (ob.net) dispatchEvent(new CustomEvent('pd-net-mode', { detail: ob.net === 'on' }));
+    try { localStorage.setItem(OB_KEY, '1'); } catch (e) { /* asked again next time */ }
+    const done = ob.done; ob = null; step = 1; done();
+  }
+  function obStart({ done, multiplayer }) {
+    let net = {}; try { net = netStore(); } catch (e) { /* none */ }
+    const owns = PARTS.some(p => p.opts.some(o => garage.ownsPart(p.id, o.id))) || VEHICLES.some(v => v.price && garage.ownsVehicle(v.id));
+    const had = { name: !!readName(), driver: !!driver.spec(), vehicle: owns || garage.cash > 0, radio: false, online: typeof net.offline === 'boolean' && !!net.name };
+    ob = { i: 0, steps: multiplayer ? [0, 1, 2, 3, 4] : [0, 1, 2, 3], done, returning: had.vehicle, gift: !had.vehicle && garage.ownsVehicle(garage.type), giftPick: null, change: false, station: null, net: had.online ? (net.offline ? 'off' : 'on') : null, kept: { ...had }, chosen: { ...had } };
+    obShow(0);
+  }
   function paintBand() {
+    if (ob && step === 4) return paintRide();
+    if (step === 5) { elBand.innerHTML = ''; return; }
+    if (ob && step === 3) {
+      elBand.innerHTML = railBtns(obRail()) + `<div class="gx-body">${paintDriver()}</div>`; elBand.dataset.key = 'd:' + D.tab + D.rail; paintThumbs(); return;
+    }
     if (step === 1) return paintTree();
     let rail, body;
     if (step === 2) {
@@ -379,15 +505,16 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
     if (!D.spec) return;
     const sp = { ...D.spec };
     if (field === 'old') sp.old = id === 'old'; else sp[field] = id;
-    D.spec = D.dc.cleanSpec(sp); paintAll(); composeDriver();
+    D.spec = D.dc.cleanSpec(sp); obChose('driver'); paintAll(); composeDriver();
   }
-  function toggleDrv(fx) { if (!D.spec) return; D.spec = D.dc.cleanSpec({ ...D.spec, [fx]: !D.spec[fx] }); paintAll(); composeDriver(); }
-  function randomDrv() { if (!D.dc || !D.M) return; D.spec = D.dc.randomSpec(); paintAll(); composeDriver(); }
+  function toggleDrv(fx) { if (!D.spec) return; obChose('driver'); D.spec = D.dc.cleanSpec({ ...D.spec, [fx]: !D.spec[fx] }); paintAll(); composeDriver(); }
+  function randomDrv() { if (!D.dc || !D.M) return; obChose('driver'); D.spec = D.dc.randomSpec(); paintAll(); composeDriver(); }
   function originalDrv() { driver.clear(); D.spec = null; D.idle = null; if (fromMenu && onExit) onExit(); else toStep(1); }   // back to the default driver; the next visit starts again from the default person
   function paintAll() {
     keep(() => {
       root.classList.toggle('drv', step === 3); elTurn.hidden = step !== 3;
       paintTop(); paintBand(); paintInfo(); if (step === 3) drawPortrait();
+      if (ob) paintOb(); else { elOb.hidden = true; elOb.dataset.step = ''; }
     });
   }
 
@@ -402,7 +529,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
     clearTimeout(nopeTimer); nopeTimer = setTimeout(() => n.classList.remove('gx-nope'), 900);
   }
   const byKey = k => root.querySelector(`[data-gx="${k}"]`);
-  const firstEl = () => (step === 1 ? byKey('base:' + sel) : step === 2 ? byKey('tab:' + group) : byKey('dtab:' + D.tab));
+  const firstEl = () => (ob ? elOb.querySelector('input, [data-gx]') || elBand.querySelector('[aria-pressed=true], [data-gx]') : step === 1 ? byKey('base:' + sel) : step === 2 ? byKey('tab:' + group) : byKey('dtab:' + D.tab));
   function focusFirst() { firstEl()?.focus({ preventScroll: true }); }
   function toStep(n) {
     step = n; pending = null; hv = null; D.ver++;
@@ -418,6 +545,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
   function setCat(c) { if (c === cat) return; cat = c; pending = null; hv = null; paintAll(); showPreview(); }
   function setRail(r) { if (r === D.rail) return; D.rail = r; paintAll(); }
   function goBack() {
+    if (ob) { if (privacy) { privacy = false; paintAll(); return true; } const prev = ob.steps[ob.steps.indexOf(ob.i) - 1]; if (prev === undefined) { ob = null; step = 1; return false; } obShow(prev); return true; }
     if (step === 2 || (step === 3 && !fromMenu)) { toStep(1); return true; }
     return false;
   }
@@ -473,15 +601,22 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
     const body = cu ? cu.body : ((LIVERIES[sel] || []).find(l => l.id === cur) || { color: '#f2f0ea' }).color;
     pickLiv(customLivery(body, hex ? '#' + hex : null));
   }
+  function obChose(id) { if (ob) { ob.chosen[id] = true; ob.kept[id] = false; } }
   function click(e) {
     if (e.target.closest && e.target.closest('.gx-need')) return denyBuy();
     const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
     const [k, a, c] = b.dataset.gx.split(':');
     if (k === 'base') pickBase(a, e);
     else if (k === 'tab') setGroup(a);
-    else if (k === 'rail') { if (step === 2) setCat(a); else setRail(a); }
+    else if (k === 'rail') { if (step === 2) setCat(a); else if (ob) { const [t, r] = a.split('.'); D.tab = t; D.rail = r; paintAll(); } else setRail(a); }
+    else if (k === 'obok') obNext();
+    else if (k === 'obchange') { ob.change = true; paintAll(); focusFirst(); }
+    else if (k === 'gift') { ob.giftPick = [a, c]; pending = { k: 'part', part: a, id: c }; if (a === 'horn') scene.testHorn(); cat = a; obChose('vehicle'); paintAll(); showPreview(); }
+    else if (k === 'station') { ob.station = a; radio.play(a); obChose('radio'); paintAll(); }
+    else if (k === 'net') { ob.net = a; obChose('online'); paintAll(); }
+    else if (k === 'obpriv') { privacy = !privacy; paintAll(); }
     else if (k === 'opt') pickOpt(a, c || '');
-    else if (k === 'liv') pickLiv(a);
+    else if (k === 'liv') { if (ob) { const keepGift = pending; garage.setLivery(a, sel); pending = keepGift; ob.kept.vehicle = false; if (!ob.gift) ob.chosen.vehicle = true; paintAll(); showPreview(); } else pickLiv(a); }
     else if (k === 'bd') pickBody(a);
     else if (k === 'tr') pickTrim(a);
     else if (k === 'next') { group = 'stile'; cat = null; toStep(2); }
@@ -523,7 +658,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
     const [k, a] = b.dataset.gx.split(':');
     if (k === 'base') { if (sel !== a) { sel = a; pending = null; keep(() => { paintInfo(); for (const n of elBand.querySelectorAll('.gx-node')) n.setAttribute('aria-pressed', String(n === b)); }); showPreview(); } }
     else if (k === 'tab') { if (b.matches(':focus-visible') || document.querySelector('.pd-kb')) setGroup(a); }
-    else if (k === 'rail') { if (document.querySelector('.pd-kb')) { if (step === 2) setCat(a); else setRail(a); } }
+    else if (k === 'rail') { if (!ob && document.querySelector('.pd-kb')) { if (step === 2) setCat(a); else setRail(a); } }
     else if (k === 'dtab') setDtab(a);
     else { browse(hvOf(b)); caption(b); }
   });
@@ -540,14 +675,17 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
     enter() {
       entered = true; sel = Q.get('gveh') && vehicleById(Q.get('gveh')) ? vehicleById(Q.get('gveh')).id : garage.type; pending = null; hv = null; popT = 0;
       document.documentElement.classList.add('pd-in-garage'); scene.enter(garage.lookOf(sel));
-      step = 1; fromMenu = false; paintAll(); showPreview();
+      step = 1; fromMenu = false; ob = null;
       document.documentElement.classList.add('pd-in-garage-ui');
+      if (wantOb) { const o = wantOb; wantOb = null; obStart(o); return; }
+      paintAll(); showPreview();
       if (Q.get('gstep') === '2' && garage.ownsVehicle(sel)) { const c = Q.get('gcat'), g = GROUPS.find(x => x[2] && c && x[2].includes(c)); group = g ? g[0] : 'stile'; cat = c; toStep(2); }
       if (wantDriver) { wantDriver = false; fromMenu = true; toDriver(); }   // the Autista card of the main menu and the welcome screen's button (src/ui.js)
       if (Q.get('gstep') === 'driver') { if (Q.get('gtab') && DTABS.some(t => t[0] === Q.get('gtab'))) D.tab = Q.get('gtab'); toDriver(); }
     },
+    onboardNext(o) { wantOb = o; },
     driverNext() { wantDriver = true; },
-    leave() { entered = false; if (document.activeElement === elNameIn) elNameIn.blur(); pending = null; hv = null; scene.leave(); document.documentElement.classList.remove('pd-in-garage', 'pd-in-garage-ui'); },
+    leave() { entered = false; ob = null; if (document.activeElement === elNameIn) elNameIn.blur(); pending = null; hv = null; scene.leave(); document.documentElement.classList.remove('pd-in-garage', 'pd-in-garage-ui'); },
     render() { if (entered) paintAll(); },
     applyLang() { if (entered) paintAll(); },
     // Esc / B: one step back; returns false at step 1 so the shell leaves the garage

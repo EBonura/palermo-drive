@@ -231,6 +231,8 @@ export const garage = {
     const pr = this.partPrice(part, opt); if (st.cash < pr) return false;
     st.cash -= pr; st.owned[ownedKey.p(part, opt)] = 1; save(); emit(); return true;
   },
+  // a present from the first-run screens (src/garage-ui.js): yours without paying
+  gift(part, opt) { if (!this.partPrice(part, opt)) return; st.owned[ownedKey.p(part, opt)] = 1; save(); emit(); },
   // Fines (src/police.js): takes at most what the wallet holds and returns what was actually taken.
   debit(amount) { amount = Math.min(Math.max(0, Math.round(+amount) || 0), Math.max(0, st.cash)); if (amount > 0) { st.cash -= amount; save(); emit(); } return amount; },
   // A price that is paid whatever the wallet holds (src/event-penna.js): the wallet may go below zero. Returns what was taken.

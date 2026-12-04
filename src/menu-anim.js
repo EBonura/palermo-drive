@@ -40,16 +40,44 @@ function garage(t) {
   if (p > 0 && p < 1) for (let i = 0; i < 14; i++) { const s = (i / 13 - .5) * 2, R = (6 + (i % 3) * 5) * (1 + p); a += box(422 + s * 420 * (.4 + .6 * out(p)) - R, H - 8 - R - 18 * out(p), 2 * R, 2 * R, `border-radius:50%;background:rgba(230,215,200,${.55 * (1 - p)})`); }
   return shake(a, t, 400, 6);
 }
-// the other cards: the card grows over the screen under its name, then clears
-const grow = (word, bg) => (t, r) => {
-  const g = io(P(t, 60, 420)), gone = P(t, 640, 900);
-  return layer(box(mix(r.x, 0, g), mix(r.y, 0, g), mix(r.w, W, g), mix(r.h, H, g), `border-radius:${4 * (1 - g)}px;background:${bg};box-shadow:0 0 0 ${1.5 * (1 - g)}px #f48fbc`) + (t > 260 ? letters(word || r.name, t, 260, 150, 70) : ''), `opacity:${1 - gone}`);
-};
+// Autista (the mockup's moment): the card grows, the two beside hop off, yours jumps onto the turntable, "U tò look"
+const crew = [];   // three drivers as pictures: yours in the middle (made when the menu opens)
+export async function readyCrew(mine) {
+  try {
+    const dc = await import('./driver-compose.js'); await dc.loadManifest();
+    const specs = [dc.randomSpec(), mine || dc.defaultSpec(), dc.randomSpec()];
+    for (let k = 0; k < 3; k++) {
+      if (k !== 1 && crew[k]) continue;
+      const f = (await dc.compose(specs[k])).idle.front, c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d'), im = g.createImageData(64, 64); im.data.set(f); g.putImageData(im, 0, 0); crew[k] = c.toDataURL();
+    }
+  } catch (e) { /* the plain card grows instead */ }
+}
+const sprite = (src, cx, bottom, k, o = 1, sx = 1, sy = 1) => `<img src="${src}" style="position:absolute;image-rendering:pixelated;width:${64 * k}px;height:${64 * k}px;left:${cx - 32 * k}px;top:${bottom - 61 * k}px;opacity:${o};transform-origin:50% 95%;transform:scale(${sx},${sy})">`;
+function autista(t, r) {
+  const g = out(P(t, 60, 420)), gone = P(t, 1350, 1600), e = io(g);
+  let a = box(mix(r.x, 0, e), mix(r.y, 0, e), mix(r.w, W, e), mix(r.h, H, e), 'background:radial-gradient(ellipse at 50% 80%,#5a2b44,#1a1016 75%)');
+  if (crew.length === 3 && crew.every(Boolean)) {
+    const away = P(t, 500, 900), j = P(t, 500, 950), jump = Math.sin(Math.PI * j);
+    a += box(312, 318, 220, 40, `border-radius:50%;background:#3b2c35;box-shadow:inset 0 0 0 5px #e8c64a;opacity:${g}`);
+    for (const [src, x, to, dir] of [[crew[0], 200, 222, -1], [crew[2], 640, 622, 1]]) a += sprite(src, mix(x, to, g) + dir * 420 * io(away), 340 - 70 * Math.sin(Math.PI * away), mix(1.8, 3, g), 1 - away * away);
+    a += sprite(crew[1], 422, mix(340, 338, io(j)) - 130 * jump, mix(3, 4.4, io(j)), 1, 1 - .08 * jump, 1 + .14 * jump);
+  }
+  if (t > 950) a += letters('U tò look', t, 950, 16, 56);
+  return layer(a, `opacity:${1 - gone}`);
+}
+// Missioni: the card grows, the count runs up and flies to the top
+function missions(t, r) {
+  const g = io(P(t, 60, 420)), fly = io(P(t, 800, 1100)), n = Math.round(r.done * out(P(t, 350, 750))), pop = 1 + .18 * Math.sin(Math.PI * P(t, 750, 900));
+  let a = box(mix(r.x, 0, g), mix(r.y, 0, g), mix(r.w, W, g), mix(r.h, H, g), 'background:radial-gradient(circle,#4a1f37,#1a1016 70%)');
+  if (t > 300) a += layer(letters(r.name, t, 300, 90, 56) + `<div style="position:absolute;left:0;width:${W}px;top:170px;text-align:center;font-size:76px;transform:scale(${pop})">${n} / ${r.total}</div>`, `transform-origin:50% 0;transform:translateY(${-90 * fly}px) scale(${1 - .55 * fly})`);
+  return layer(a, `opacity:${1 - P(t, 1150, 1400)}`);
+}
 const KINDS = {
   drive: { draw: amuni, at: 1850, end: 2150 },
   garage: { draw: garage, at: 700, end: 1250 },
-  welDriver: { draw: grow('U tò look', 'url(assets/ui/menu/autista.jpg) center/cover'), at: 520, end: 900 },
-  missions: { draw: grow('', 'url(assets/ui/menu/missioni.jpg) center/cover'), at: 520, end: 900 },
+  welDriver: { draw: autista, at: 1300, end: 1600 },
+  missions: { draw: missions, at: 1100, end: 1400 },
 };
 const SLIDE = { options: 'translateX(100%)', credits: 'translateY(100%)' };
 
@@ -66,16 +94,21 @@ export function menuAnim(ui, name, el, run, screenOf) {
   ui.append(stage);
   const k1 = box0.width / ui.offsetWidth || 1;   // the interface may be laid out on a scaled virtual screen (src/viewport.js)
   stage.style.left = ox / k1 + 'px'; stage.style.top = oy / k1 + 'px'; stage.style.transform = `scale(${s / k1})`;
-  const card = { name: el.querySelector('.pd-hname')?.textContent || '', x: (r.left - box0.left - ox) / s, y: (r.top - box0.top - oy) / s, w: r.width / s, h: r.height / s };
+  const counts = (el.querySelector('small')?.textContent || '').match(/\d+/g) || [0, 0];
+  const card = { done: +counts[0], total: +counts[1], name: el.querySelector('.pd-hname')?.textContent || '', x: (r.left - box0.left - ox) / s, y: (r.top - box0.top - oy) / s, w: r.width / s, h: r.height / s };
   el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.93)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], { duration: 230 });
-  let t0 = null, done = false;
+  let t0 = null, done = false, wait = false;
   const finish = () => { stage.remove(); busy = false; };
-  const act = () => { if (!done) { done = true; try { run(); } catch (e) { console.warn(e); } } };
+  const act = () => {
+    if (done) return; done = true;
+    try { const p = run(); if (p?.then) { wait = true; const go = () => { wait = false; t0 = null; }; p.then(go, go); } } catch (e) { console.warn(e); }
+  };
   const step = now => {
     if (!busy) return;
-    if (t0 === null) t0 = now;
+    if (wait) return requestAnimationFrame(step);   // the screen under the stage is still being made ready
+    if (t0 === null) t0 = done ? now - k.at / FAST : now;
     const t = (now - t0) * FAST;
-    if (t >= k.at && !done) { act(); t0 = now - k.at / FAST; stage.innerHTML = k.draw(k.at, card); return requestAnimationFrame(step); }   // opening may cost a long frame: the rest plays after it
+    if (t >= k.at && !done) { stage.innerHTML = k.draw(k.at, card); act(); t0 = null; return requestAnimationFrame(step); }   // opening may cost a long frame: the rest plays after it
     if (t >= k.end) return finish();
     stage.innerHTML = k.draw(t, card);
     requestAnimationFrame(step);
@@ -83,4 +116,17 @@ export function menuAnim(ui, name, el, run, screenOf) {
   requestAnimationFrame(step);
   setTimeout(() => { if (busy && stage.isConnected) { act(); finish(); } }, 6000);   // a hidden page draws no frames
   return true;
+}
+
+// back on the menu: the screen you leave folds into its card
+export function foldBack(ui, el) {
+  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = el.getBoundingClientRect(), o = ui.getBoundingClientRect(), k = o.width / ui.offsetWidth || 1;
+  const sheet = document.createElement('div');
+  sheet.style.cssText = 'position:absolute;inset:0;z-index:60;pointer-events:none;background:#1a1016';
+  ui.append(sheet);
+  const end = `inset(${(r.top - o.top) / k}px ${(o.right - r.right) / k}px ${(o.bottom - r.bottom) / k}px ${(r.left - o.left) / k}px round 4px)`;
+  const a = sheet.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }, { clipPath: end, opacity: .9, offset: .8 }, { clipPath: end, opacity: 0 }], { duration: 320, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
+  a.onfinish = a.oncancel = () => sheet.remove();
+  setTimeout(() => sheet.remove(), 1500);
 }

@@ -10,8 +10,9 @@
 // card, ?ui=start the picker, &view=list its list), ?tt=SECONDS shifts the title flyover, ?lang=en|it, ?ui=garage (with ?fakeliv to stub vehicle.LIVERIES),
 // ?fakeevents stubs missions.events() with a few pins (and ?fakeprogress the progress calls, the Cassette list too) until the events work lands.
 
-import { menuAnim } from './menu-anim.js';
-import { setupGarageUI, cleanName, readName, writeName } from './garage-ui.js';
+import { driver } from './driver.js';
+import { menuAnim, foldBack, readyCrew } from './menu-anim.js';
+import { setupGarageUI, cleanName, readName, writeName, onboardDone } from './garage-ui.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
 import { garage, VEHICLES, PARTS } from './garage.js';   // the menu and the welcome screen show the wallet, what is owned and the ride
 import { createGarageScene } from './garage-scene.js';   // the place it happens in: its own scene, not the street
@@ -332,7 +333,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   const saved = readSaved();
   if (Number.isFinite(saved.volume)) st.volume = clamp(saved.volume, 0, 1);
   st.musicVolume = Number.isFinite(saved.musicVolume) ? clamp(saved.musicVolume, 0, 1) : (st.musicVolume ?? 0.5); // car radio (src/radio.js)
-  st.radio = 'on'; st.radioStation = STATIONS[0].id;   // every game starts with the radio on, on Radio Abbanniata (the owner's choice, 21 Nov 2026); Options and the bar change it for the session. src/radio.js reads both
+  st.radio = 'on'; st.radioStation = STATIONS.some(x => x.id === saved.radioStation) ? saved.radioStation : STATIONS[0].id;   // the station chosen stays chosen   // every game starts with the radio on, on Radio Abbanniata (the owner's choice, 21 Nov 2026); Options and the bar change it for the session. src/radio.js reads both
   if (['kmh', 'mph'].includes(saved.units)) st.units = saved.units;
   if (Number.isInteger(saved.camera) && saved.camera >= 0 && saved.camera <= 6) st.camera = saved.camera;
   st.coords = saved.coords === 'on' ? 'on' : 'off';
@@ -655,6 +656,11 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       if (name === 'collections') renderCollections();
       if (name === 'missions') renderMissions();
       if (name === 'options') screens.options.querySelector('.pd-topcash').textContent = welEur(garage.cash);
+      if (name === 'menu') {
+        readyCrew(driver.spec());
+        const from = { garage: '.gar', missions: '.mis', options: '[data-do=options]', credits: '[data-do=credits]' }[cur];
+        if (from) requestAnimationFrame(() => foldBack(ui, screens.menu.querySelector(from)));
+      }
       if (name === 'controls') renderControls();
       let want = lastFocus[name];
       if (!want || !want.isConnected || !want.offsetParent) want = focusables(name)[0];
@@ -677,18 +683,24 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // The garage is a place of its own (src/garage-scene.js): in and out go through the checkerboard. While it is open main.js draws the garage
   // instead of the city and does not simulate it, so the street (title flyover or driving, camera, position, heading) is exactly as it was on the way out.
   const garageFrames = n => new Promise(r => { const f = () => (--n > 0 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });   // a few drawn frames, so the garage's shaders and textures are up before the reveal
+  // from a card of the main menu the card's own moment (src/menu-anim.js) is the transition: nothing else on top of it
+  const across = fn => (playing ? Promise.resolve(fn()) : transition(fn));
   function enterGarage() {
     if (busy) return; busy = true; gesture();
-    transition(async () => { go('garage', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
+    return across(async () => { go('garage', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
   }
   function enterWelcome() {   // through the checkerboard, as the Garage: the turntable's room is built and drawn under it
     if (busy) return; busy = true; gesture();
     welPick = null;   // every visit from the title starts on Online
-    transition(async () => { go('welcome', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
+    return across(async () => { go('welcome', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
   }
   function leaveWelcome() {
     if (busy) return; busy = true;
-    transition(async () => { go('start', { push: true }); await startMap.whenReady(4000); await garageFrames(2); }).catch(() => {}).then(() => { busy = false; });
+    return across(async () => { go('start', { push: true }); await startMap.whenReady(4000); await garageFrames(2); }).catch(() => {}).then(() => { busy = false; });
+  }
+  function leaveOnboard() {   // from the last choice to the start map; Back from there goes to the menu, not into the choices again
+    if (busy) return; busy = true;
+    transition(async () => { go('start', {}); stack = ['menu']; await startMap.whenReady(4000); await garageFrames(2); }).catch(() => {}).then(() => { busy = false; });
   }
   function leaveGarage() {
     if (busy) return; busy = true;
@@ -821,10 +833,17 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   let playing = false;
   function act(name, el) {
     // a card of the main menu plays its moment first (src/menu-anim.js), then does what it does
-    if (cur === 'menu' && el?.closest?.('.pd-s-menu') && !playing && menuAnim(ui, name, el, () => { playing = true; try { act(name, el); } finally { playing = false; } }, n => screens[n])) return;
+    if (cur === 'menu' && el?.closest?.('.pd-s-menu') && !playing && menuAnim(ui, name, el, () => { playing = true; try { return act(name, el); } finally { playing = false; } }, n => screens[n])) return;
     switch (name) {
       case 'optTab': return setOptTab(el.dataset.tab);
-      case 'drive': return game.state === 'title' ? enterWelcome() : go('start', { push: true });
+      case 'drive': {
+        if (game.state !== 'title') return go('start', { push: true });
+        // the first time (and once for those who already play): the five choices. After that, straight to the map. Test links (?help=0) keep the old welcome screen unless they ask with ?ob=1
+        if (params.get('help') === '0' && params.get('ob') !== '1') return enterWelcome();
+        if (onboardDone()) return leaveWelcome();
+        garageUI.onboardNext({ multiplayer: document.documentElement.classList.contains('pd-mp'), done: () => leaveOnboard() });
+        return enterGarage();
+      }
       case 'welGo': {   // Online is the default here (the owner, 22 Nov 2026): Parti with it still on puts the player online, and online needs a name
         welSaveName();
         if (welPick === null && !net?.isOnline?.()) {
@@ -857,7 +876,12 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
 
   // ---- garage: vehicle, paint and tamarro parts (src/garage-ui.js) in their own scene (src/garage-scene.js) ----
   const garageScene = createGarageScene({ renderer, vehicle, game });
-  const garageUI = setupGarageUI({ screen: screens.garage, button: ui.querySelector('[data-garage]'), scene: garageScene, getLang: () => lang, onExit: () => goBack() });
+  const garageUI = setupGarageUI({ screen: screens.garage, button: ui.querySelector('[data-garage]'), scene: garageScene, getLang: () => lang, onExit: () => goBack(),
+    radio: {
+      list: () => STATIONS.map(x => ({ id: x.id, name: x.name, genre: x.sub[lang === 'it' ? 0 : 1].split(' · ')[0] })),
+      rights: () => S.stationRights[lang === 'it' ? 0 : 1],
+      play: id => { setOpt('radioStation', id); getRadio?.()?.unlock(); },
+    } });
   { const wc = screens.welcome.querySelector('.pd-wel'), own = garageScene.panel; garageScene.setPanel(() => (cur === 'welcome' ? (wc?.offsetWidth || 0) * vp.z : own?.())); }   // the turntable frames the ride left of whichever panel is up
 
   // ---- the radio on screen: the bar, the top of the menu panel (both fed by the radio's view, src/radio.js), the busy warning, the fullscreen button ----
