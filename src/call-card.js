@@ -47,6 +47,9 @@ html.touch .pc-body, html.touch .pa { grid-column: 1 / -1; }
 html.touch #pd-call .pa button { min-height: 38px; }
 html.touch .pc-face { width: 44px; height: 44px; } html.touch .pc-body { gap: 9px; }
 html.touch .pc-who { font-size: 14px; } html.touch .pc-line { font-size: 11px; } html.touch .pc-where { font-size: 10px; } html.touch .pc-pay { font-size: 18px; padding-left: 0; justify-content: flex-end; }
+/* an answered card stays for the buttons' own animation (src/answer.js), then goes: a yes fades up, a no slides back out */
+#pd-call.yes:has(.pa.pick-yes) { transition: transform .3s ease-in .45s, opacity .3s .45s, visibility 0s .8s; }
+#pd-call:not(.on):has(.pa.pick-no) { transition: transform .28s ease-in .42s, visibility 0s .72s; }
 @media (prefers-reduced-motion: reduce) { #pd-call.on { animation: none; } }
 `;
 
