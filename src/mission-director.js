@@ -3,7 +3,8 @@
 // until it is empty, then shuffled again: every type comes up as often as any other however many places it has, and never twice in a row), looks for a place of that type near
 // the lapa and rings: the call card (src/call-card.js) says who it is, where, and what it pays. Answer, and the caller is at their place, with the route to them; ignore it and
 // nothing is lost. The encounters (the pen sellers, the races, the rave, the landfill, the pubs) are not jobs: they stay at their places and never ring.
-// createDirector(X, { slots, fares, card }) -> { update(dt, idle), taken(), cancel(), add(type, find), place(kind, far, ok), face(slot), state }
+// A circle on the ground asks too: stopping in an encounter's (a pub, a race, the rave...) brings up the same card, and it starts only on a yes (knock).
+// createDirector(X, { slots, fares, card }) -> { update(dt, idle), knock(slot, offer), taken(), cancel(), add(type, find), place(kind, far, ok), face(slot), state }
 //   A new job type is one module that calls director.add (and, when it runs its own event, sets X.kinds[kind] = { start(slot), update(dt), stop(), tick(dt) }): see docs/missions-director.md.
 //   X.offer is the slot whose call was answered: src/event-calls.js puts a caller on a job's kerb only for that one.
 // Test link: ?call rings 3 s after the start instead of FIRST (and ?call=<type> asks for that type first: food, fare, urgent or one a module added; &street makes every ride one from anywhere).
@@ -30,7 +31,7 @@ export function createDirector(X, { slots, fares, card }) {
   //   drop(): the call was not answered or was lost, undo what find() prepared.
   const makers = [];
   const add = (type, find) => { makers.push({ type, find }); };
-  let deck = [];
+  let deck = [], asking = null;   // asking: { slot, x, z }, the circle the card is up for and where the lapa stood
   const dist = s => Math.hypot(car.x - s.x, car.z - s.z);
   function deal() {   // the next type: the deck, shuffled, the first card never the one just played
     if (ask) { const a = ask; ask = null; if (makers.some(m => m.type === a)) return a; }
@@ -75,7 +76,23 @@ export function createDirector(X, { slots, fares, card }) {
     return false;
   }
   const drop = () => { st.offer?.drop?.(); if (X.offer) { X.offer = null; X.guide.off(); } st.offer = st.slot = null; st.mode = 'wait'; st.t = 0; };
+  const unask = () => { if (asking) { asking = null; card.hide(); } };
+  // called every frame the lapa stands in a circle. A no, or no answer, holds that one back (X.held) until the lapa has left
+  function knock(slot, o) {
+    if (asking?.slot === slot || X.held === slot) return;
+    if (st.mode === 'ring') drop();
+    asking = { slot, x: car.x, z: car.z }; card.show({ ...o, secs: RING });
+  }
   function update(dt, idle) {
+    if (asking) {
+      if (!idle || Math.hypot(car.x - asking.x, car.z - asking.z) > 12) unask();   // driven away: nothing is said
+      else {
+        const r = card.update(dt), s = asking.slot;
+        if (r === 'yes') { asking = null; X.start(s); return; }
+        if (r === 'gone') { asking = null; X.held = s; }
+        else if (st.mode !== 'go') return;   // no call rings over it
+      }
+    }
     if (!idle) { if (st.mode !== 'wait') { card.hide(); drop(); } st.beat = AFTER; return; }
     if (st.mode === 'wait') {
       if (car.type === 'sulky') return;
@@ -96,6 +113,6 @@ export function createDirector(X, { slots, fares, card }) {
     }
   }
   // a job or an encounter starts: the call, answered or still ringing, is over (the slot keeps what was quoted if it is the one that starts)
-  function taken(slot) { card.hide(); if (st.offer && st.slot !== slot) st.offer.drop?.(); else if (st.slot) { st.slot.offerPed = null; st.slot.offerV = -1; } if (X.offer) X.guide.off(); X.offer = null; st.offer = st.slot = null; st.mode = 'wait'; st.t = 0; }
-  return { update, taken, add, place, face, streets, cancel: () => { card.hide(); drop(); }, state: st };
+  function taken(slot) { asking = null; card.hide(); if (st.offer && st.slot !== slot) st.offer.drop?.(); else if (st.slot) { st.slot.offerPed = null; st.slot.offerV = -1; } if (X.offer) X.guide.off(); X.offer = null; st.offer = st.slot = null; st.mode = 'wait'; st.t = 0; }
+  return { update, knock, taken, add, place, face, streets, cancel: () => { asking = null; card.hide(); drop(); }, state: st };
 }

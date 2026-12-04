@@ -214,4 +214,23 @@ export const PUBS = [
       none: [['Nianti vinili? Allura stasira sunamu i cassetti.', 'No records? Then tonight we play cassettes.']],
     },
   },
+
+  // ---- Piazza Aragona 5-6 (Kalsa), a short way east of Piazza Sant'Anna: a record shop by day and a bar with DJs at night, open since 2015 (the logo reads "Downtown Palermo, Castigamatti, 2015").
+  // Photos (Restaurant Guru and Vinyl World listings, looking only): a wide dark square-headed doorway in a faded salmon-pink plaster wall with an iron trellis gate, a ceiling of stacked wooden
+  // crates inside, vintage armchairs and café tables with a mustard parasol on the cobbles, a little Piaggio Ape bar with a mint-green CASTIGAMATTI sign, string lights over the piazza.
+  // Added on the owner's request (4 Dec 2026). Every line is a DRAFT for the owner to correct.
+  {
+    id: 'castigamatti', name: 'Castigamatti', sub: 'Piazza Aragona 5-6', real: true,
+    lat: 38.1151423, lon: 13.3662175, along: -2, src: 'OpenStreetMap node 8898354089 (amenity=bar, name=Castigamatti, Piazza Aragona 5,6); front after the listing photos, docs/pubs.md section 14',
+    front: 'castigamatti', open: [15, 1],
+    crowd: { mix: { young: 0.55, night: 0.3, tourists: 0.15 }, props: 'beer', night: 10, day: 3, r: 3.4 },
+    caller: 'dj',
+    errand: {
+      item: 'dischi', n: 8, window: [18, 6], who: 'Il DJ', pay: 2.5, bonus: 12,
+      call: [['Ao! Mi sunnu scappati i vinili ru furgone! Aiutami!', 'Hey! My records fell off the van! Help me!'], ['Lapista! Stasira c’è u dj set e i dischi sunnu pi tutta a strata!', 'Driver! Tonight is the DJ set and the records are all over the road!'], ['Aiutu! Sienza dischi u Castigamatti è sulu ’nu bar!', 'Help! Without records Castigamatti is just a bar!']],
+      start: ['Attruova i dischi ’n vinili!', 'Find the vinyl records!'],
+      thanks: [['Sì ’nu mitu! Stasira u primu disco u mettu pi tia!', 'You are a legend! Tonight the first record is for you!'], ['Saivati i vinili! Veni a ballari, offru iu!', 'Records saved! Come and dance, it is on me!']],
+      none: [['Nianti dischi? Allura stasira sulu silenziu.', 'No records? Then tonight only silence.']],
+    },
+  },
 ];

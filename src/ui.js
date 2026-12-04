@@ -10,9 +10,11 @@
 // card, ?ui=start the picker, &view=list its list), ?tt=SECONDS shifts the title flyover, ?lang=en|it, ?ui=garage (with ?fakeliv to stub vehicle.LIVERIES),
 // ?fakeevents stubs missions.events() with a few pins (and ?fakeprogress the progress calls, the Cassette list too) until the events work lands.
 
-import { setupGarageUI, cleanName, readName, writeName } from './garage-ui.js';
+import { driver } from './driver.js';
+import { menuAnim, foldBack, readyCrew } from './menu-anim.js';
+import { setupGarageUI, cleanName, readName, writeName, onboardDone } from './garage-ui.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
-import { garage, VEHICLES } from './garage.js';   // the welcome screen shows the wallet and the ride   // the Garage screen (vehicles, paint, tamarro parts) lives in its own module
+import { garage, VEHICLES, PARTS } from './garage.js';   // the menu and the welcome screen show the wallet, what is owned and the ride
 import { createGarageScene } from './garage-scene.js';   // the place it happens in: its own scene, not the street
 import { transition } from './transition.js';     // rosanero squares + spinning lapa, covers loading
 import { createStartMap } from './startmap.js';   // the illustrated city map of the start picker
@@ -40,6 +42,8 @@ const S = {
   welFermo: ['Ogni quaittiari talìa: si fai truappu buiddiellu ti fannu u fiermu e ti futtinu i picciuli. Quannu parti a barra, sutta u nomu, in avutu a destra, niesci ru quaittiari prima ca finisci.', 'Every quarter is watching: cause too much chaos and you get stopped and robbed. When a bar starts under its name, top right, leave the quarter before it runs out.'], welGo: ['Parti', 'Drive'], welNeedName: ['Scrivi un nome per guidare online, o scegli Offline.', 'Type a name to drive online, or pick Offline.'], welEarn: ['Guadagni euro con le missioni in città, e ti sblocchi mezzi, vernici e pezzi.', 'Earn euros from missions around town to unlock rides, paint and parts.'],
   options: ['Opzioni', 'Options'],
   credits: ['Crediti', 'Credits'],
+  hubDriver: ['Autista', 'Driver'],
+  hubGo: ['Amunì', 'Drive'],
   back: ['Arrieri', 'Back'],
   menu: ['Menu', 'Menu'],
   quit: ['Menu principale', 'Main menu'],
@@ -116,6 +120,7 @@ const S = {
   credData: ['Dati e mappe', 'Data and maps'],
   credAssets: ['Modelli e suoni', 'Models and sound'],
   credFonts: ['Caratteri', 'Fonts'],
+  credWith: ['Con il contributo di', 'With contributions by'],
   credPale: ['Grazie a {h} per l’idea di PaleMMO', 'Thanks to {h} for the PaleMMO idea'],   // the splash over the logo (PaleMMO!) is his line, from a comment of 3 Dec
   credThanks: ['Grazie per aver guidato', 'Thanks for driving'],
   credStreet: ['Palermo, centro storico (clacson incluso)', 'Palermo\'s historic centre (horn included)'],
@@ -328,7 +333,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   const saved = readSaved();
   if (Number.isFinite(saved.volume)) st.volume = clamp(saved.volume, 0, 1);
   st.musicVolume = Number.isFinite(saved.musicVolume) ? clamp(saved.musicVolume, 0, 1) : (st.musicVolume ?? 0.5); // car radio (src/radio.js)
-  st.radio = 'on'; st.radioStation = STATIONS[0].id;   // every game starts with the radio on, on Radio Abbanniata (the owner's choice, 21 Nov 2026); Options and the bar change it for the session. src/radio.js reads both
+  st.radio = 'on'; st.radioStation = STATIONS.some(x => x.id === saved.radioStation) ? saved.radioStation : STATIONS[0].id;   // the station chosen stays chosen   // every game starts with the radio on, on Radio Abbanniata (the owner's choice, 21 Nov 2026); Options and the bar change it for the session. src/radio.js reads both
   if (['kmh', 'mph'].includes(saved.units)) st.units = saved.units;
   if (Number.isInteger(saved.camera) && saved.camera >= 0 && saved.camera <= 6) st.camera = saved.camera;
   st.coords = saved.coords === 'on' ? 'on' : 'off';
@@ -378,15 +383,13 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   const igLink = (h, k) => `<a class="pd-ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer"><b>@${h}</b><small data-k="${k}"></small></a>`;
   const igHandle = h => `<a href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer">${IG}@${h}</a>`;   // the menu's neon handles
   const NOTE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.2l12-2.2v13.5a3 3 0 1 1-2-2.83V7.4L9 8.87z"/></svg>';
-  mk('menu', '', `<div class="pd-mbody"><div class="pd-mleft"><div class="pd-logo">${logoSVG('m')}${SPLASH}</div>
-      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a></div></div>
-    <nav class="pd-menu">
-      <button class="pd-btn drive" data-nav data-do="drive" type="button" style="font-size:clamp(22px,calc(var(--vh, 1vh) * 5.4),34px)">${two('drive')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="garage" data-garage type="button" hidden>${two('garageName')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="missions" type="button">${two('missions')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="options" type="button">${two('options')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="credits" type="button">${two('credits')}${CHEV}</button>
-    </nav></div>
+  const hubCard = (cls, act, key, art, extra = '', count = false) => `<button class="pd-hcard ${cls}" data-nav data-do="${act}" ${extra} type="button"><i style="background-image:url(assets/ui/menu/${art}.jpg)"></i><span class="pd-hname" data-k="${key}"></span>${count ? '<small></small>' : ''}</button>`;
+  mk('menu', '', `<div class="pd-hlogo pd-logo">${logoSVG('m')}${SPLASH}</div>
+    <div class="pd-hrow">${hubCard('go', 'drive', 'hubGo', 'amuni')}${hubCard('gar', 'garage', 'garageName', 'garage', 'data-garage', true)}${hubCard('aut', 'welDriver', 'hubDriver', 'autista')}${hubCard('mis', 'missions', 'missions', 'missioni', '', true)}</div>
+    <div class="pd-hside"><div class="pd-hmoney"></div>
+      <div class="pd-hlinks"><button data-nav data-do="options" type="button"><span data-k="options"></span></button><button data-nav data-do="credits" type="button"><span data-k="credits"></span></button></div>
+      <div class="pd-menu"></div>
+      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b></a></div></div>
     <div class="pd-mfoot"><div class="pd-vslot"></div></div>
 `);
   // options
@@ -446,8 +449,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     </div>`;
   const PIN_ROW = `<div class="pd-row pd-pin"${navigator.standalone === true ? ' hidden' : ''}><div class="pd-lab"><span data-k="pinH"></span></div><p class="pd-pint" data-k="${IOS ? 'pinIos' : 'pinDroid'}"></p></div>`;
   mk('options', '', `<div class="pd-card">
-      <div class="pd-head"><h2 class="pd-h" data-k="options" data-two></h2></div>
-      <div class="pd-otabs" role="tablist">${OPT_TABS.map(([t, k]) => `<button class="pd-otab" data-nav data-do="optTab" data-tab="${t}" role="tab" type="button" aria-selected="false"><span data-k="${k}"></span></button>`).join('')}</div>
+      <div class="pd-head"><h2 class="pd-h" data-k="options" data-two></h2><span class="pd-topcash"></span></div>
+      <div class="pd-otabs" role="tablist">${OPT_TABS.map(([t, k]) => `<button class="pd-otab" data-nav data-do="optTab" data-tab="${t}" role="tab" type="button" aria-selected="false"><span data-k="${k}"></span></button>`).join('')}<button class="pd-ocomandi" data-nav data-do="controls" type="button"><span data-k="controls"></span></button></div>
       <div class="pd-scrollwrap">
         <div class="pd-grid">${OPT_TABS.map(([t]) => `<div class="pd-tabp" data-tab="${t}">${t === 'more' ? rowHTML(LANG_OPT) : ''}${OPTS.filter(o => o.tab === t).map(rowHTML).join('')}${t === 'more' ? NAME_ROW + (cloud ? CLOUD_ROW : '') + PIN_ROW : ''}</div>`).join('')}</div>
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
@@ -604,7 +607,30 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     if (typeof kickBars === 'function') kickBars();   // the bar may have come on screen
   }
   function focusables(name = cur) { return name ? [...screens[name].querySelectorAll('[data-nav]')].filter(e => e.offsetParent !== null) : []; }
+  // the main menu: the wallet and how much of the garage and of the missions is yours
+  function renderHub() {
+    const M = screens.menu, parts = PARTS.flatMap(p => p.opts.map(o => garage.ownsPart(p.id, o.id)));
+    const owned = [...VEHICLES.map(v => garage.ownsVehicle(v.id)), ...parts];
+    const ms = (missions?.events?.() || []).filter(e => !e.plain);
+    M.querySelector('.pd-hmoney').textContent = welEur(garage.cash);
+    M.querySelector('.gar small').textContent = `${owned.filter(Boolean).length} / ${owned.length}`;
+    M.querySelector('.mis small').textContent = ms.length ? `${ms.filter(e => missions?.status?.(e.id)?.done).length} / ${ms.length}` : '';
+  }
+  // The tap on the title: the logo flies from the middle of the screen to its corner of the menu while the cards come up (src/ui.css, .pd-opening)
+  let openingT = 0;
+  function openMenu(from) {
+    const M = screens.menu, logo = M.querySelector('.pd-hlogo');
+    clearTimeout(openingT); M.classList.add('pd-opening');
+    const to = logo.getBoundingClientRect(), k = from.width / to.width;
+    if (to.width && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      logo.animate([{ transform: `translate(${(from.left - to.left) / vp.z}px, ${(from.top - to.top) / vp.z}px) scale(${k})` },
+        { transform: `translate(${(from.left - to.left) / vp.z * .45}px, ${(from.top - to.top) / vp.z * .45 - 14}px) scale(${1 + (k - 1) * .45}) rotate(-4deg)`, offset: .55 },
+        { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.45,0,.2,1)' });
+    }
+    openingT = setTimeout(() => M.classList.remove('pd-opening'), 1000);
+  }
   function go(name, { push = false, back = false } = {}) {
+    const titleLogo = cur === 'title' && name === 'menu' ? screens.title.querySelector('.pd-logo').getBoundingClientRect() : null;
     if (cur && push) stack.push(cur);
     if (!push && !back) stack = [];
     if (cur) { const a = document.activeElement; if (a && screens[cur].contains(a)) lastFocus[cur] = a; }
@@ -620,6 +646,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     lockUntil = now() + 260;
     game.noRender = false; // the start map is opaque: main.js skips drawing the world under it
     syncState();
+    if (name === 'menu') renderHub();
+    if (titleLogo) openMenu(titleLogo);
     if (name) {
       if (name === 'options') { if (game.time) st.timeNow = Math.round(game.time.hour * 2) / 2 % 24; syncOptions(); syncName(); } // the time slider opens on the current game time
       if (name === 'start') openStart();
@@ -627,6 +655,12 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       if (name === 'side') syncSide();
       if (name === 'collections') renderCollections();
       if (name === 'missions') renderMissions();
+      if (name === 'options') screens.options.querySelector('.pd-topcash').textContent = welEur(garage.cash);
+      if (name === 'menu') {
+        readyCrew(driver.spec());
+        const from = { garage: '.gar', missions: '.mis', options: '[data-do=options]', credits: '[data-do=credits]' }[cur];
+        if (from) requestAnimationFrame(() => foldBack(ui, screens.menu.querySelector(from)));
+      }
       if (name === 'controls') renderControls();
       let want = lastFocus[name];
       if (!want || !want.isConnected || !want.offsetParent) want = focusables(name)[0];
@@ -649,18 +683,24 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // The garage is a place of its own (src/garage-scene.js): in and out go through the checkerboard. While it is open main.js draws the garage
   // instead of the city and does not simulate it, so the street (title flyover or driving, camera, position, heading) is exactly as it was on the way out.
   const garageFrames = n => new Promise(r => { const f = () => (--n > 0 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });   // a few drawn frames, so the garage's shaders and textures are up before the reveal
+  // from a card of the main menu the card's own moment (src/menu-anim.js) is the transition: nothing else on top of it
+  const across = fn => (playing ? Promise.resolve(fn()) : transition(fn));
   function enterGarage() {
     if (busy) return; busy = true; gesture();
-    transition(async () => { go('garage', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
+    return across(async () => { go('garage', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
   }
   function enterWelcome() {   // through the checkerboard, as the Garage: the turntable's room is built and drawn under it
     if (busy) return; busy = true; gesture();
     welPick = null;   // every visit from the title starts on Online
-    transition(async () => { go('welcome', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
+    return across(async () => { go('welcome', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
   }
   function leaveWelcome() {
     if (busy) return; busy = true;
-    transition(async () => { go('start', { push: true }); await startMap.whenReady(4000); await garageFrames(2); }).catch(() => {}).then(() => { busy = false; });
+    return across(async () => { go('start', { push: true }); await startMap.whenReady(4000); await garageFrames(2); }).catch(() => {}).then(() => { busy = false; });
+  }
+  function leaveOnboard() {   // from the last choice to the start map; Back from there goes to the menu, not into the choices again
+    if (busy) return; busy = true;
+    transition(async () => { go('start', {}); stack = ['menu']; await startMap.whenReady(4000); await garageFrames(2); }).catch(() => {}).then(() => { busy = false; });
   }
   function leaveGarage() {
     if (busy) return; busy = true;
@@ -790,10 +830,20 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       else (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
     } catch (e) { /* refused */ }
   }
+  let playing = false;
   function act(name, el) {
+    // a card of the main menu plays its moment first (src/menu-anim.js), then does what it does
+    if (cur === 'menu' && el?.closest?.('.pd-s-menu') && !playing && menuAnim(ui, name, el, () => { playing = true; try { return act(name, el); } finally { playing = false; } }, n => screens[n])) return;
     switch (name) {
       case 'optTab': return setOptTab(el.dataset.tab);
-      case 'drive': return game.state === 'title' ? enterWelcome() : go('start', { push: true });
+      case 'drive': {
+        if (game.state !== 'title') return go('start', { push: true });
+        // the first time (and once for those who already play): the five choices. After that, straight to the map. Test links (?help=0) keep the old welcome screen unless they ask with ?ob=1
+        if (params.get('help') === '0' && params.get('ob') !== '1') return enterWelcome();
+        if (onboardDone()) return leaveWelcome();
+        garageUI.onboardNext({ multiplayer: document.documentElement.classList.contains('pd-mp'), done: () => leaveOnboard() });
+        return enterGarage();
+      }
       case 'welGo': {   // Online is the default here (the owner, 22 Nov 2026): Parti with it still on puts the player online, and online needs a name
         welSaveName();
         if (welPick === null && !net?.isOnline?.()) {
@@ -826,8 +876,13 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
 
   // ---- garage: vehicle, paint and tamarro parts (src/garage-ui.js) in their own scene (src/garage-scene.js) ----
   const garageScene = createGarageScene({ renderer, vehicle, game });
-  const garageUI = setupGarageUI({ screen: screens.garage, button: ui.querySelector('[data-garage]'), scene: garageScene, getLang: () => lang, onExit: () => goBack() });
-  { const gc = screens.garage.querySelector('.pd-garage'), wc = screens.welcome.querySelector('.pd-wel'); garageScene.setPanel(() => ((cur === 'welcome' ? wc : gc)?.offsetWidth || 0) * vp.z); }   // the turntable frames the ride left of whichever panel is up
+  const garageUI = setupGarageUI({ screen: screens.garage, button: ui.querySelector('[data-garage]'), scene: garageScene, getLang: () => lang, onExit: () => goBack(),
+    radio: {
+      list: () => STATIONS.map(x => ({ id: x.id, name: x.name, genre: x.sub[lang === 'it' ? 0 : 1].split(' · ')[0] })),
+      rights: () => S.stationRights[lang === 'it' ? 0 : 1],
+      play: id => { setOpt('radioStation', id); getRadio?.()?.unlock(); },
+    } });
+  { const wc = screens.welcome.querySelector('.pd-wel'), own = garageScene.panel; garageScene.setPanel(() => (cur === 'welcome' ? (wc?.offsetWidth || 0) * vp.z : own?.())); }   // the turntable frames the ride left of whichever panel is up
 
   // ---- the radio on screen: the bar, the top of the menu panel (both fed by the radio's view, src/radio.js), the busy warning, the fullscreen button ----
   const npL = screens.side.querySelector('.pd-npl'), npN = screens.side.querySelector('.pd-npn'), npS = screens.side.querySelector('.pd-nps');
@@ -994,7 +1049,9 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     const row = (keys, k) => `<div class="pd-ctlr"><span class="pd-ctlk">${keys.map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span class="pd-ctlt">${esc(S[k][i])}</span></div>`;
     const kb = [[['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['E'], 'ctlExitCar'], [['Q'], 'ctlEnterCar'], [['E'], 'ctlStealCar'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['B'], 'ctlDrink'], [['F'], 'ctlFly'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['Z', 'X'], 'ctlFootLook'], [['R'], 'ctlReset'],
       [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['L'], 'ctlLights'], [['[', ']'], 'ctlBlink'], [['X'], 'ctlHazard'], [['O'], 'ctlDoors'], [['J'], 'ctlHood'], [['T'], 'ctlTalk'], [['Q'], 'ctlAnswer'], [['E'], 'ctlRefuse'], [['Y', 'N'], 'ctlOffer'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis']];
+    const hold = k => (i ? 'hold ' : 'tinuto ') + k;
     const pad = [[['◎'], 'ctlPadSteer'], [['◎'], 'ctlPadWalk'], [['RS'], 'ctlFootLook'], [['RT'], 'ctlPadGas'], [['RT'], 'ctlPadRun'], [['LT'], 'ctlPadRev'], [['A'], 'ctlFootJump'], [['X'], 'ctlPadPunch'], [['B'], 'ctlHorn'], [['LB'], 'ctlPadExit'], [['RB'], 'ctlFly'], [['RB'], 'ctlPadEnter'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['X'], 'ctlAnswer'], [['LB'], 'ctlRefuse'], [['D-pad'], 'ctlPadMore'],
+      [['RS ↑'], 'ctlLights'], [['RS ← →'], 'ctlBlink'], [['RS ↓'], 'ctlHazard'], [['X'], 'ctlDoors'], [[hold('X')], 'ctlHood'], [[hold('D-pad →')], 'ctlStation'], [[hold('L3')], 'ctlSwap'],
       [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'], [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom']];
     const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['RETRO'], 'ctlRev'], [['FRENO'], 'ctlHand'], [['NOS'], 'ctlNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
@@ -1318,7 +1375,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     rollIn.innerHTML = `
       <div class="pd-logo">${logoSVG('c')}</div>
       <h3>${T('credCreated')}</h3><div class="pd-big">Emanuele Bonura</div><p class="pd-motto">${esc(MOTTO)}</p>
-      <p class="pd-motto">${T('credPale').replace('{h}', '<a href="https://www.instagram.com/giulioaterno/" target="_blank" rel="noopener noreferrer">Giulio “Giù nel Dungeon” Aterno</a>')}</p>
+      <h3>${T('credWith')}</h3><div class="pd-big">Marco Costanza</div>
       <h3>${T('credData')}</h3>
       <p><b>Map data © OpenStreetMap contributors</b>ODbL · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">openstreetmap.org/copyright</a></p>
       <p><b>Lidar DTM/DSM</b>© Ministero dell'Ambiente e della Sicurezza Energetica, Geoportale Nazionale (CC BY 4.0)</p>
@@ -1328,6 +1385,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       <div class="pd-assets">${assetsHTML}</div>
       <h3>${T('credFonts')}</h3>
       <p><b>Mr Dafoe, Racing Sans One, Barlow, Barlow Condensed</b>SIL Open Font License 1.1 · Google Fonts</p>
+      <p>${T('credPale').replace('{h}', '<a href="https://www.instagram.com/giulioaterno/" target="_blank" rel="noopener noreferrer">Giulio “Giù nel Dungeon” Aterno</a>')}</p>
       <div class="pd-end">${esc(S.credThanks[i])}</div>
       <p style="margin-top:calc(var(--vh, 1vh) * 2);opacity:.7"><small>${esc(S.credStreet[i])}</small></p>`;
   }
@@ -1366,6 +1424,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       if (s < bs) { bs = s; best = it; }
     }
     if (best) { best.focus({ preventScroll: true }); best.scrollIntoView?.({ block: 'nearest' }); }
+    else if (dir === 'up' || dir === 'down') (cur === 'controls' ? ctlGrid : cur === 'collections' ? colRows : null)?.scrollBy({ top: dir === 'up' ? -90 : 90 });   // lists to read, with little or nothing to focus
   }
   // The side menu is one column (Up/Down walk it in order); the radio buttons on top, the Missions and Collections pair and the quick buttons are rows for Left/Right.
   function sideMove(dir, a) {

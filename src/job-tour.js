@@ -244,7 +244,7 @@ export default function setup(X) {
         const slow = Math.abs(car.vf) < 2.5 && ds < JOIN_R + 1.5 && X.calls.armed();
         stopT = slow ? stopT + dt : Math.max(0, stopT - dt * 2);
         hud.set({ label: tx(TOUR.title), title: tx(TOUR.door.title), sub: tx(TOUR.door.sub), time: '', frac: stopT / 1.1, target: slot });
-        if (stopT >= 1.1) { stopT = 0; X.start(slot); }
+        if (stopT >= 1.1) { stopT = 0; X.knock(slot); }
       } else if (!R) stopT = 0;
       if (DBG && !dbgDone && X.game && X.game.state === 'play' && (dbgT += dt) > 1.5) {   // ?debug&tour=1: the lapa goes to the ring in front of the tabaccheria; &auto starts the tour a few seconds later
         dbgDone = true; dbgGo = 3;

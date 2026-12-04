@@ -79,8 +79,8 @@ export function createCallCard({ T, eur }) {
     place(); void el.offsetWidth;   // (in its place before it slides in)
     el.style.setProperty('--k', o.col || '#ff3d9a'); el.classList.remove('yes');
     q('.pc-tag').textContent = o.tag || ''; q('.pc-who').textContent = o.who || ''; q('.pc-line').textContent = o.line || ''; q('.pc-where').textContent = o.where || '';
-    q('.pc-pay').innerHTML = esc(eur(o.pay)) + (o.note ? `<small>${esc(o.note)}</small>` : '');
-    el.setAttribute('aria-label', `${o.who}: ${o.line} ${eur(o.pay)}`);
+    q('.pc-pay').innerHTML = o.pay == null ? '' : esc(eur(o.pay)) + (o.note ? `<small>${esc(o.note)}</small>` : '');   // (a circle's card tells no pay)
+    el.setAttribute('aria-label', `${o.who}: ${o.line}${o.pay == null ? '' : ' ' + eur(o.pay)}`);
     paint(o.ped);
     ans.show({ yes: T('Arrispunni', 'Answer'), no: T('No mi siddia', 'Not now'), secs: o.secs || 9 }); on = true; el.classList.add('on'); sfx('ring');
   }

@@ -29,7 +29,7 @@ const ROLL = 0.16, YAW = 0.06, PITCH = 0.025, ZOOM = 0.04, SIDE = 0.45;   // the
 const IDLE = 2;             // seconds sober before the render target is freed
 
 // What a pub pours (the drink of its own errand where there is one) and what the rave has; [palermitan, english] pairs are for the owner to correct.
-const DRINK = { krust: 'Moretti', whisky: 'Whisky', taverna: 'Zibibbu', punkfunk: 'Birra', magione: 'Birra', lizard: 'Birra', monkey: 'Paulaner', sanlorenzo: 'Birra artigianali', polacco: 'Birra polacca', drunks: 'Shot', mindhouse: 'Birra' };
+const DRINK = { krust: 'Moretti', whisky: 'Whisky', taverna: 'Zibibbu', punkfunk: 'Birra', magione: 'Birra', lizard: 'Birra', monkey: 'Paulaner', sanlorenzo: 'Birra artigianali', polacco: 'Birra polacca', drunks: 'Shot', mindhouse: 'Birra', castigamatti: 'Cocktail' };
 const RAVE_DRINKS = ['Vodka e Red Bull', 'Spritz', 'Amaro', 'Birra a canna'];
 // after the nth drink of the stack
 const LINES = [
