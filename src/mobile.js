@@ -2,7 +2,8 @@
 // QUALITY is read by main.js while it sets up the renderer; setupMobile runs once input is ready.
 //
 // Controls (landscape): left thumb has two big adjacent steering pads (A / D), the right thumb has
-// a tall accelerate pad (W), a brake/reverse pad (S) and a handbrake pad (Space) and a nitro pad (ShiftLeft) above the gas. Every pad tracks
+// a tall accelerate pad (W), one brake pad that also reverses (S), and nitro (ShiftLeft) and horn above them; the space above the brake is for getting out. On foot the same spots
+// hold walk forward and back, jump (Space), CAFUḌḌA and one button for the vehicle (get in, steal, call it): those are main.js's own buttons, taken in by adopt(). Every pad tracks
 // its pointer by position, so a thumb can slide from one pad to its neighbour without lifting.
 // The pads write into the same `keys` map as the keyboard. Camera, back on the road, swap vehicle and fullscreen are in the in-game
 // side menu (src/ui.js), not on the screen. ?touch forces the touch UI on a desktop browser (for testing).
@@ -24,8 +25,8 @@ const ICON = {
   right: '<svg viewBox="0 0 48 48"><path d="M20 10l14 14-14 14" /></svg>',
   up: '<svg viewBox="0 0 48 48"><path d="M10 30l14-14 14 14M10 40l14-14 14 14" /></svg>',
   down: '<svg viewBox="0 0 48 48"><path d="M10 18l14 14 14-14" /></svg>',
+  jump: '<svg viewBox="0 0 48 48"><path d="M24 34V9M13 20 24 9l11 11M12 41h24" /></svg>',
   nos: '<svg viewBox="0 0 48 48"><path d="M27 5 12 27h10l-3 16 17-24H26z" /></svg>',
-  brake: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="13" /><path d="M24 15v11M24 31v2" /></svg>',
   wing: '<svg viewBox="0 0 48 48"><path d="M6 30c4-1 8-5 10-10 2 3 3 6 3 9 2-2 4-6 4-10 3 3 4 7 3 11 4-1 7-4 9-9 1 5-1 11-5 14-5 3-14 3-24-5z" /></svg>',
 };
 
@@ -110,13 +111,19 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   steer.append(pad('p-left', 'KeyA', ICON.left), pad('p-right', 'KeyD', ICON.right));
   const drive = el('div', 'tc-drive');
   drive.append(
-    pad('p-hb', 'Space', ICON.brake, 'FRENO'),
-    pad('p-brake', 'KeyS', ICON.down, 'RETRO'),
+    pad('p-jump', 'Space', ICON.jump, T('SALTA', 'JUMP')),   // on foot only
+    pad('p-brake', 'KeyS', ICON.down, 'FRENO'),
     pad('p-gas', 'KeyW', ICON.up, 'GAS'),
     pad('p-nos', 'ShiftLeft', ICON.nos, 'NOS'),
     pad('p-horn', 'KeyH', HORN_ICON, 'CLACSON'),
     pad('p-fly', 'KeyF', ICON.wing, 'VOLA'));   // only shown with wings fitted (html.pd-wings, src/vehicle.js)
   ui.append(steer, drive);
+  onLang(() => { drive.querySelector('.p-jump b').textContent = T('SALTA', 'JUMP'); });
+
+  // main.js's buttons for getting out, in, stealing, calling the vehicle and CAFUḌḌA stand among the pads while the touch UI is on. They stay buttons (a tap or a hold of their
+  // own, not a finger sliding between pads); which of them shows is CSS (src/mobile.css, .tp).
+  let own = null;
+  function takeIn() { if (own && enabled) for (const [name, b] of Object.entries(own)) { b.classList.add('tp', 'tp-' + name); drive.appendChild(b); } }
 
   // pointerId -> key currently under that finger (null while it is over nothing)
   const fingers = new Map();
@@ -189,6 +196,7 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     enabled = true;
     root.classList.add('touch');
     document.body.append(ui, rotate);
+    takeIn();
     rotate.hidden = false;
     lockPage();
     secondFingerClicks();
@@ -209,5 +217,5 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   else addEventListener('pointerdown', e => { if (e.pointerType === 'touch') enable(); }, { once: false, capture: true, passive: true });
   // true while the "turn your phone" prompt covers the screen (touch UI on, portrait): src/main.js holds the game while it shows
   const portraitMQ = matchMedia('(orientation: portrait)');
-  return { rotatePrompt: () => enabled && !rotate.hidden && portraitMQ.matches };
+  return { adopt: buttons => { own = buttons; takeIn(); }, rotatePrompt: () => enabled && !rotate.hidden && portraitMQ.matches };
 }

@@ -28,6 +28,7 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
   });
   parent.appendChild(button);
   return {
+    el: button,
     show(info) {
       const english = language() === 'en', touch = isTouch();
       if (info === previous && english === previousLanguage && touch === previousTouch) return;
@@ -35,7 +36,7 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
       button.classList.toggle('is-visible', !!info);
       button.tabIndex = info ? 0 : -1;
       if (!info) return;
-      const label = info.recover ? (english ? 'Get in' : 'Acchiana') : (english ? 'Steal vehicle' : 'Futti a màchina');
+      const label = info.recover ? (english ? 'Get in' : 'Acchiana') : touch ? (english ? 'Steal' : 'Futti') : (english ? 'Steal vehicle' : 'Futti a màchina');   // short on the touch pad
       const model = (english && ENGLISH[info.model]) || NAMES[info.model] || (info.model ? info.model.replace(/([a-z])([A-Z])/g, '$1 $2') : english ? 'Nearby vehicle' : 'Mezzo vicino');
       action.textContent = label;
       title.textContent = model;
