@@ -1197,6 +1197,27 @@ function isTrafficPaintable(mat, topGroupName) {
  * THREE.BufferGeometry compatible with assets/traffic/models.js's makeMaterial()
  * and src/traffic.js's InstancedMesh wheel spin/steer animation.
  */
+
+// The outside of the car only, for the cars of the traffic (Manny, 4 Dec): no cabin, no wheel-well liners, no bolts, discs, emblems or spokes, and
+// each tyre and rim a plain 12-sided drum. The car you are in keeps the full model. Through the tinted glass the missing cabin does not show at traffic distance.
+const SHELL_DROP = new Set(['cabinInterior', 'wheelWellLiners', 'wheelBolts', 'brakeDisc', 'hubEmblem', 'centerHub', 'rimSpokes']);
+function shellOnly(root) {
+  const drop = []; let tyre = null;
+  root.traverse(o => {
+    if (SHELL_DROP.has(o.name)) { drop.push(o); return; }
+    if (o.isMesh && (o.name === 'tire' || o.name === 'rimBarrel')) {
+      o.geometry.computeBoundingBox();
+      const b = o.geometry.boundingBox, cx = (b.max.x + b.min.x) / 2, cy = (b.max.y + b.min.y) / 2, cz = (b.max.z + b.min.z) / 2;
+      let r = Math.max(b.max.y - b.min.y, b.max.z - b.min.z) / 2, w = b.max.x - b.min.x;
+      if (o.name === 'tire') tyre = { r, w };
+      else if (tyre) { r = Math.min(r, tyre.r * 0.68); w = tyre.w + 0.012; }   // the rim pokes just out of the tyre: a flat disc of its colour on each side
+      const drum = new THREE.CylinderGeometry(r, r, w, 12, 1).rotateZ(Math.PI / 2).translate(cx, cy, cz);
+      o.geometry.dispose(); o.geometry = drum;
+    }
+  });
+  for (const o of drop) o.parent?.remove(o);
+}
+
 export function buildParametricTrafficGeometry(familyId, options = {}) {
   const family = getVehicleFamily(familyId);
   if (!family) {
@@ -1213,6 +1234,7 @@ export function buildParametricTrafficGeometry(familyId, options = {}) {
       mirrors: family.defaultPalette.trim,
     },
   });
+  if (options.shell) shellOnly(car.root);
 
   try {
     const fallbackColor = new THREE.Color('#cccccc');
