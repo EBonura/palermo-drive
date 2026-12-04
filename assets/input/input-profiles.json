@@ -73,7 +73,7 @@
     "onFoot": {
       "priority": 30,
       "propagate": true,
-      "actions": ["moveForward", "moveBackward", "moveLeft", "moveRight", "sprint", "jump", "interact", "enterCar", "vehiclePart", "punch", "camera", "pause", "map", "controls", "radioToggle", "radioNext", "talk", "drink"]
+      "actions": ["moveForward", "moveBackward", "moveLeft", "moveRight", "sprint", "sprintBoost", "jump", "lookLeft", "lookRight", "interact", "enterCar", "vehiclePart", "punch", "camera", "pause", "map", "controls", "radioToggle", "radioNext", "talk", "drink"]
     },
     "drive": {
       "priority": 20,
@@ -176,6 +176,21 @@
       "label": { "it": "Apri / Chiudi parte", "en": "Toggle Vehicle Part" },
       "keys": ["KeyO"],
       "gamepad": ["X"]
+    },
+    "sprintBoost": {
+      "label": { "it": "Scatto", "en": "Sprint Boost" },
+      "keys": ["ControlLeft", "ControlRight"],
+      "gamepad": []
+    },
+    "lookLeft": {
+      "label": { "it": "Guarda a sinistra", "en": "Look Left" },
+      "keys": ["KeyZ"],
+      "gamepad": []
+    },
+    "lookRight": {
+      "label": { "it": "Guarda a destra", "en": "Look Right" },
+      "keys": ["KeyX"],
+      "gamepad": []
     },
     "punch": {
       "label": { "it": "Futti a lignati", "en": "Throw Hands" },

@@ -703,14 +703,14 @@ const clearOfWalls = (x, z) => {
   return clear && !world?.insideSolidBuilding?.(x, z, footFloorRef);
 };
 function walkPhysics(dt) {
-  const look = Number(input.isPressed('wheelie')) - Number(!!keys.KeyZ);
+  const look = input.getAxis('lookLeft', 'lookRight');
   if (look) vehicle.turnFootView(look * PLAYER_CONTROLLER.camera.keyboardYawSensitivity * dt);
   const forward = input.getAxis('moveBackward', 'moveForward');
   const strafe = input.getAxis('moveLeft', 'moveRight');
   const viewAngle = filmCam || freeCam
     ? Math.atan2(car.x - camera.position.x, car.z - camera.position.z)
     : car.footViewHeading;
-  const run = input.isPressed('sprint'), sprint = run && !!(keys.ControlLeft || keys.ControlRight);
+  const run = input.isPressed('sprint'), sprint = run && input.isPressed('sprintBoost');
   advanceFootMotion(car, forward, strafe, run, sprint, viewAngle, dt, footMotion);
   car.vx = footMotion.vx; car.vz = footMotion.vz;
   car.th += Math.atan2(Math.sin(footMotion.heading - car.th), Math.cos(footMotion.heading - car.th));

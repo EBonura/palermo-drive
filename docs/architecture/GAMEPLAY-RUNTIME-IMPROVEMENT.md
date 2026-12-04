@@ -20,7 +20,8 @@ Problems found by reading and probing the code:
 
 - `assets/characters/player-controller.json` and `src/player-controller.js`: a `vertical` section (`jumpSpeed`, `gravity`, `fallAcceleration`, `maxFallSpeed`, `coyoteTime`, `jumpBuffer`) with clamping limits and fallbacks, like the other sections.
 - `src/player-controller.js`: `createFootVertical`, `resetFootVertical`, `advanceFootVertical` (jump with buffer and coyote time, fixed-step independent), `advanceFootFall` and `resolveFootClimb` (keeps the part of a move that can still be made). They are pure functions with injected terrain and wall callbacks, so they are unit-tested without the renderer.
-- `src/main.js`: the five loose variables became one `footVertical` record; `walkPhysics` calls the shared functions; the climb test and the fall integration moved out; the two helper closures are created once at module level, so the step allocates nothing new. The debug `pedestrianState` now reports `jumpHeight`.
+- `src/main.js` and `assets/input/input-profiles.json`: added `sprintBoost`, `lookLeft`, and `lookRight` actions to the `onFoot` context and replaced raw `keys.KeyZ` / `keys.ControlLeft` / `wheelie` reads in `walkPhysics` with `input.getAxis('lookLeft', 'lookRight')` and `input.isPressed('sprintBoost')`. This fixed a bug where `KeyX` (look right) had zero effect on foot because `wheelie` was gated out of `onFoot`.
+- Added reusable browser test `tools/tests/runtime-foot-controls.mjs` verifying `KeyZ`/`KeyX` camera yaw, `Shift` vs `Shift+Ctrl` sprint boost, buffered jump, diagonal wall sliding, and all 4 sprite direction frames (front, left, right, back).
 
 The character behaviour stays separate from its sprite: `advanceFoot*` and `resolveFootClimb` know nothing about sprites, and the sprite is still driven only through `updatePedestrianSprite`, so a 3D model can replace it without touching the movement code.
 
