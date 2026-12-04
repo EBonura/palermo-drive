@@ -125,7 +125,9 @@ export function createGarageScene({ renderer, vehicle, game }) {
   // ---- the camera: the turntable does the turning, the camera only stands, breathes and moves in on what is being looked at ----
   function frame(dt, sec) {
     if (!open || !room) return;
-    const W = vp.w, H = vp.h, land = W > H * 1.1, pw = land ? clamp(panelPx(), 0, W * 0.8) : 0;
+    const W = vp.w, H = vp.h, land = W > H * 1.1, panel = panelPx();
+    // a panel on the right (a width), or a bar above and a band below ({ top, bottom }): the vehicle is framed in what is left
+    const band = typeof panel === 'object' ? panel : null, pw = !band && land ? clamp(panel, 0, W * 0.8) : 0, ph = band ? Math.min(band.top + band.bottom, H * 0.7) : 0;
     const k = kind === 'bike' ? 0.72 : kind === 'car' ? 1.18 : 1, kh = k < 1 ? 0.8 : 1, fix = Q.has('gfix');
     // the turntable
     const Y = S.yaw, F = focus, azBase = room.cam.az;
@@ -141,7 +143,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     }
     // framing: the vehicle fills the part of the screen the menu panel leaves free
     const rs = Math.max(0.5 * Math.hypot(size.len, size.wid) * 1.04, size.hgt * 0.62);
-    const tv = Math.tan(FOV * Math.PI / 360), th = tv * (W - pw) / H, fit = rs / Math.sin(Math.atan(Math.min(tv, th))) * 1.5;
+    const t0 = Math.tan(FOV * Math.PI / 360), tv = t0 * (H - ph) / H, th = t0 * (W - pw) / H, fit = rs / Math.sin(Math.atan(Math.min(tv, th))) * (band ? 1.2 : 1.5);
     const zoom = clamp(F.d / 8.4, 0.85, 1);
     const sk = clamp(size.hgt / 1.6, 0.6, 1.2);
     const dT = Math.max(fit * zoom * U.zoom, rs * 1.15), lyT = room.top + Math.max(F.ly * sk * 1.05, size.hgt * 0.4), elT = clamp(Math.atan2(F.h * kh - F.ly, F.d * k), 0.14, 0.3) + U.el;
@@ -152,8 +154,8 @@ export function createGarageScene({ renderer, vehicle, game }) {
     const px = clamp(Math.sin(S.az.x) * hz, b.x0, b.x1), pz = clamp(Math.cos(S.az.x) * hz, b.z0, b.z1), py = Math.min(S.ly.x + d * Math.sin(S.el.x) + (fix ? 0 : Math.sin(sec * 0.17) * 0.06), b.y1);
     if (room.platform) { const ps = clamp(0.5 * Math.hypot(size.len, size.wid) * 1.15 / room.radius, 0.7, 1.2); if (S.fresh > 0 || fix) S.plat.x = ps; else spring(S.plat, ps, 4, dt); room.platform.scale.set(S.plat.x, 1, S.plat.x); }   // the platform grows or shrinks to the vehicle
     room.turntable.rotation.y = Y.x;
-    camera.aspect = W / H; camera.fov = FOV;
-    if (pw > 1) camera.setViewOffset(W, H, pw / 2, 0, W, H); else camera.clearViewOffset();
+    camera.aspect = W / H; camera.fov = FOV; camera.zoom = band ? 0.66 : 1;   // the strip between the bar and the band is short: a wider lens fits the whole vehicle in it, the walls being too close to step back
+    if (pw > 1 || ph > 1) camera.setViewOffset(W, H, pw / 2, band ? (band.bottom - band.top) / 2 : 0, W, H); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.position.set(px, py, pz); camera.lookAt(0, S.ly.x, 0);
     // the vehicle: wheels and rims that spin, a subwoofer that pumps, sounds
@@ -178,7 +180,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     get room() { return room; },
     stats() { return room ? { tris: room.tris, draws: room.draws, texKB: room.texKB } : null; },
     // the menu panel's width in pixels (the vehicle is framed in the space left of it)
-    setPanel(fn) { panelPx = fn; },
+    setPanel(fn) { panelPx = fn; }, get panel() { return panelPx; },
     available: availableGarages,
     select(id) { if (GARAGES.some(d => d.id === id && d.unlock(garage))) current = id; return current; },
     get selected() { return current; },

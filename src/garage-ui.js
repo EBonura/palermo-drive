@@ -9,7 +9,7 @@
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
 import { vp } from './viewport.js';
 import { driver } from './driver.js';
-import { garage, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery } from './garage.js';
+import { garage, VEHICLES, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery } from './garage.js';
 import { esc } from './esc.js';
 import { sfx } from './sfx.js';
 
@@ -18,17 +18,18 @@ const eur = v => (v < 0 ? '−€ ' : '€ ') + (Math.round(Math.abs(v) * 2) / 2
 
 const S = {
   pick: ['Scegli il mezzo', 'Choose your ride'], custom: ['Personalizza', 'Customise'], step: ['Passo', 'Step'],
-  speed: ['Velocità', 'Speed'], accel: ['Accelerazione', 'Accel'], grip: ['Tenuta', 'Grip'],
+  speed: ['Velocità', 'Speed'], accel: ['Ripresa', 'Accel'], grip: ['Tenuta', 'Grip'],
   back: ['Arrieri', 'Back'], vehicles: ['Mezzi', 'Vehicles'], next: ['Personalizza', 'Customise'], done: ['Fatto', 'Done'],
-  buy: ['Compra', 'Buy'], need: ['Servono altri', 'Need'], bought: ['Comprato!', 'Bought!'],
+  buy: ['Accatta', 'Buy'], need: ['Servono altri', 'Need'], bought: ['Comprato!', 'Bought!'],
   stock: ['Di serie', 'Stock'], mine: ['Tuo', 'Owned'], inUse: ['In uso', 'In use'], none: ['Nessuno', 'None'],
   livery: ['Livrea', 'Livery'], body: ['Carrozzeria', 'Body colour'], trim: ['Dettagli', 'Details'], auto: ['Originale', 'Original'],
   earn: ['Guadagna euro con i Turisti affamati', 'Earn euros in Hungry tourists'],
-  set: ['montati', 'fitted'],
+  set: ['montati', 'fitted'], drag: ['Trascina pi giriari', 'Drag to turn'],
+  gMezzi: ['Mezzi', 'Rides'], gStile: ['Stile', 'Style'], gSono: ['Sono', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Poteri', 'Powers'],
   driver: ['Il tuo autista', 'Your driver'], who: ['Chi guida?', 'Who drives?'], driverBtn: ['Autista', 'Driver'], random: ['Casuale', 'Random'], orig: ['Originale', 'Original'], loading: ['Un attimo…', 'One moment…'],
   nameL: ['Nome', 'Name'], nameP: ['Scrivi il tuo nome', 'Type your name'],
-  tBody: ['Corpo', 'Body'], tHair: ['Capelli', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vestiti', 'Clothes'],
-  sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Pelle', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Taglio', 'Style'], sHairCol: ['Colore', 'Colour'], sBeard: ['Barba', 'Beard'],
+  tBody: ['Aspetto', 'Look'], tHair: ['Capelli', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vestiti', 'Clothes'],
+  sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Pelle', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagli', 'Style'], sHairCol: ['Colore', 'Colour'], sBeard: ['Barba', 'Beard'],
   sGlasses: ['Occhiali', 'Glasses'], sHat: ['Cappello', 'Hat'], sHatCol: ['Colore del cappello', 'Hat colour'], sTop: ['Maglia', 'Top'], sTopCol: ['Colore della maglia', 'Top colour'],
   sBottom: ['Sotto', 'Bottom'], sBotCol: ['Colore', 'Colour'], sShoes: ['Scarpe', 'Shoes'], sShoeCol: ['Colore delle scarpe', 'Shoe colour'], sExtra: ['Extra', 'Extras'],
   man: ['Uomo', 'Man'], woman: ['Donna', 'Woman'], young: ['Giovane', 'Young'], older: ['Anziano', 'Older'],
@@ -57,126 +58,96 @@ export function writeName(name) {
 }
 
 const CSS = `
-.pd-garage { width: min(calc(var(--vw, 1vw) * 54), 520px); }
-.gx-root { display: flex; flex-direction: column; gap: clamp(6px, calc(var(--vh, 1vh) * 1.5), 12px); min-height: 0; flex: 1 1 auto; }
-.gx-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: clamp(30px, calc(var(--vh, 1vh) * 6.4), 44px); }
-.gx-ttl { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.gx-ttl .pd-h { font-size: clamp(21px, calc(var(--vh, 1vh) * 5), 34px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gx-crumb { font: 600 clamp(10px, calc(var(--vh, 1vh) * 2.2), 13px)/1 var(--pd-cond); letter-spacing: .24em; text-transform: uppercase; color: var(--pd-amber); white-space: nowrap; }
-.gx-crumb.pop { color: #fff; }
-.gx-cash { flex: 0 0 auto; font: 700 clamp(17px, calc(var(--vh, 1vh) * 3.8), 24px)/1 var(--pd-cond); letter-spacing: .08em; color: var(--pd-amber); background: rgba(255,255,255,.08); padding: 5px 10px; border-radius: 3px; box-shadow: inset 0 0 0 2px rgba(245,169,201,.35); white-space: nowrap; }
-.gx-cash.neg { color: #ff5a4a; box-shadow: inset 0 0 0 2px rgba(255,90,74,.6); }   /* in debt (src/garage.js charge) */
-.gx-name { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 4px; }
-.gx-name[hidden] { display: none; }
-.gx-name label { flex: 0 0 auto; font: 700 clamp(12px, calc(var(--vh, 1vh) * 2.8), 17px)/1 var(--pd-cond); letter-spacing: .16em; text-transform: uppercase; color: var(--pd-amber); }
-.gx-name input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: clamp(34px, calc(var(--vh, 1vh) * 7.4), 46px); padding: 0 12px; border: 0; border-radius: 3px; outline: none; color: #fff; background: rgba(0,0,0,.4); box-shadow: inset 0 0 0 2px rgba(255,255,255,.32); font: 700 18px/1 var(--pd-cond); letter-spacing: .06em; }   /* 16px at least, or iOS zooms the page when the field takes focus */
-.gx-name input::placeholder { color: rgba(255,255,255,.5); font-weight: 600; }
-.gx-name input:focus { box-shadow: inset 0 0 0 2px var(--pd-amber); background: rgba(0,0,0,.55); }
-.gx-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(6px, calc(var(--vh, 1vh) * 1.5), 12px); }
-.gx-main[hidden], .gx-tabs[hidden] { display: none; }
-
-/* step 1: the bases and the detail card */
-.gx-bases { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(5px, calc(var(--vh, 1vh) * 1.3), 9px) clamp(5px, calc(var(--vw, 1vw) * 1), 9px); padding: 2px 10px 2px 8px; flex: 0 0 auto; }
-.gx-bases .gx-base { min-height: clamp(42px, calc(var(--vh, 1vh) * 9), 58px); padding: 4px 4px; flex-direction: column; justify-content: center; align-items: stretch; font-size: clamp(12px, calc(var(--vh, 1vh) * 2.9), 17px); }
-.gx-bases .gx-base > .pd-in { padding-left: 4px; gap: 3px; align-items: center; text-align: center; }
-.gx-base .pd-l1 { line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.gx-base .gx-sub { font: 600 clamp(10px, calc(var(--vh, 1vh) * 2.2), 13px)/1 var(--pd-cond); letter-spacing: .1em; color: var(--pd-amber); }
-.gx-base[aria-pressed=true] .gx-sub { color: var(--pd-ink); }
-.gx-base.gx-lock { opacity: .88; }
-.gx-detail { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(4px, calc(var(--vh, 1vh) * 1.1), 9px); padding: clamp(6px, calc(var(--vh, 1vh) * 1.5), 12px) clamp(10px, calc(var(--vh, 1vh) * 2), 16px) clamp(6px, calc(var(--vh, 1vh) * 1.4), 12px); background: rgba(255,255,255,.06); border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(245,169,201,.22); }
-.gx-dh { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.gx-dname { font: 400 clamp(20px, calc(var(--vh, 1vh) * 4.8), 32px)/1 var(--pd-race); letter-spacing: .05em; text-transform: uppercase; color: #fff; text-shadow: 0 0 14px rgba(232,85,154,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gx-dtag { flex: 0 0 auto; font: 700 clamp(15px, calc(var(--vh, 1vh) * 3.4), 22px)/1 var(--pd-cond); letter-spacing: .08em; color: var(--pd-amber); text-transform: uppercase; }
-.gx-ddesc { font: 400 clamp(12px, calc(var(--vh, 1vh) * 2.7), 16px)/1.28 var(--pd-sans); color: rgba(255,255,255,.88); }
-.gx-stats { display: flex; flex-direction: column; gap: clamp(3px, calc(var(--vh, 1vh) * .9), 7px); margin-top: auto; }
-.gx-stat { display: grid; grid-template-columns: clamp(78px, calc(var(--vh, 1vh) * 17), 118px) 1fr; align-items: center; gap: 8px; font: 700 clamp(11px, calc(var(--vh, 1vh) * 2.5), 15px)/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: var(--pd-amber); }
-.gx-bar { display: flex; gap: 3px; }
-.gx-bar i { flex: 1; height: clamp(7px, calc(var(--vh, 1vh) * 1.7), 11px); background: rgba(255,255,255,.17); transform: skewX(-11deg); }
-.gx-bar i.on { background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); box-shadow: 0 0 8px rgba(232,85,154,.5); }
-
-/* step 2: category tabs, sections of options */
-.gx-tabs { display: flex; gap: 4px; flex-wrap: wrap; flex: 0 0 auto; padding: 0 6px 0 4px; }
-.gx-tabs .pd-segb { flex: 0 0 auto; min-height: clamp(30px, calc(var(--vh, 1vh) * 6.4), 40px); padding: 0 clamp(8px, calc(var(--vh, 1vh) * 1.6), 13px); font-size: clamp(12px, calc(var(--vh, 1vh) * 2.9), 17px); }
-.gx-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 10px 4px 8px; touch-action: pan-y; scrollbar-width: thin; display: flex; flex-direction: column; gap: clamp(5px, calc(var(--vh, 1vh) * 1.3), 10px); }
-.gx-sec { display: flex; flex-direction: column; gap: clamp(4px, calc(var(--vh, 1vh) * 1), 7px); flex: 0 0 auto; }
-.gx-sh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: clamp(22px, calc(var(--vh, 1vh) * 4.6), 30px); }
-.gx-sn { font: 700 clamp(12px, calc(var(--vh, 1vh) * 2.8), 17px)/1 var(--pd-cond); letter-spacing: .16em; text-transform: uppercase; color: var(--pd-amber); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gx-sn small { margin-left: 8px; font-weight: 600; letter-spacing: .1em; color: #fff; opacity: .85; }
-.gx-stock { flex: 0 0 auto; min-height: clamp(22px, calc(var(--vh, 1vh) * 4.6), 30px); padding: 0 10px; border: 0; border-radius: 3px; cursor: pointer; color: #fff; font: 700 clamp(11px, calc(var(--vh, 1vh) * 2.5), 15px)/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 2px rgba(255,255,255,.2); transform: skewX(-11deg); touch-action: manipulation; -webkit-appearance: none; appearance: none; }
-.gx-stock > span { display: block; transform: skewX(11deg); white-space: nowrap; }
-.gx-stock[aria-pressed=true] { background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); color: var(--pd-ink); box-shadow: inset 0 0 0 2px rgba(255,255,255,.65); }
-@media (hover: hover) { .gx-stock:hover { background: rgba(255,255,255,.24); } .gx-stock[aria-pressed=true]:hover { background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); } }
-.gx-stock:focus { outline: none; }
-.pd-kb .gx-stock:focus { outline: 3px solid #fff; outline-offset: 2px; }
-.gx-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(5px, calc(var(--vh, 1vh) * 1.2), 9px) clamp(5px, calc(var(--vw, 1vw) * 1), 9px); }
-.gx-grid .gx-card { min-height: clamp(44px, calc(var(--vh, 1vh) * 9.4), 62px); padding: 5px 4px 5px 4px; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 2px; font-size: clamp(12px, calc(var(--vh, 1vh) * 2.8), 16px); }
-.gx-grid .gx-card > .pd-in { padding-left: 10px; gap: 0; flex: 1 1 auto; justify-content: center; }
-.gx-card .pd-l1 { white-space: normal; line-height: 1.04; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.gx-card .gx-tag { align-self: flex-end; padding-right: 8px; transform: skewX(11deg); font: 700 clamp(11px, calc(var(--vh, 1vh) * 2.5), 15px)/1 var(--pd-cond); letter-spacing: .06em; color: var(--pd-amber); }
-.gx-card[aria-pressed=true] .gx-tag { color: var(--pd-ink); }
-.gx-card.gx-lock .gx-tag { color: #fff; opacity: .9; }
-.gx-card.gx-pend { box-shadow: inset 0 0 0 2px #fff, 0 0 16px rgba(255,255,255,.4); }
-.gx-dot { display: inline-block; width: .8em; height: .8em; margin-right: 6px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 2px rgba(255,255,255,.75); vertical-align: -.05em; }
-.gx-dot.rb { background: conic-gradient(#ff2f9e, #ffb020, #37ff6a, #18e6ff, #9b4dff, #ff2f9e); }
-.gx-chips { display: flex; flex-wrap: wrap; gap: clamp(5px, calc(var(--vh, 1vh) * 1.2), 8px); }
-.gx-chip { position: relative; width: clamp(30px, calc(var(--vh, 1vh) * 7), 40px); height: clamp(30px, calc(var(--vh, 1vh) * 7), 40px); padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: var(--sw); box-shadow: 0 0 0 2px rgba(255,255,255,.35), 0 2px 6px rgba(0,0,0,.4); touch-action: manipulation; -webkit-appearance: none; appearance: none; transition: transform .1s, box-shadow .1s; }
-.gx-chip[aria-pressed=true] { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--pd-pink), 0 0 14px rgba(232,85,154,.7); transform: scale(1.04); }
-.gx-chip.none { background: repeating-linear-gradient(135deg, #2a1c23 0 5px, #3d2a34 5px 10px); }
-.gx-chip.none::after { content: ''; position: absolute; left: 50%; top: 14%; bottom: 14%; width: 3px; margin-left: -1.5px; background: #fff; opacity: .85; transform: rotate(40deg); border-radius: 2px; }
-@media (hover: hover) { .gx-chip:hover { transform: scale(1.12); box-shadow: 0 0 0 3px #fff, 0 0 14px rgba(255,255,255,.5); } }
-.gx-chip:focus { outline: none; }
-.pd-kb .gx-chip:focus { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--pd-orange), 0 0 16px rgba(255,255,255,.6); transform: scale(1.1); }
-
-/* footer */
-.gx-foot { display: flex; gap: 10px; flex: 0 0 auto; align-items: stretch; }
-.gx-foot .pd-btn { width: auto; flex: 0 0 auto; min-width: 0; min-height: clamp(38px, calc(var(--vh, 1vh) * 8.4), 52px); }
-.gx-foot .gx-go { flex: 1 1 auto; }
-.gx-foot .pd-btn.drive.sm { min-height: clamp(38px, calc(var(--vh, 1vh) * 8.4), 52px); }
-.gx-need { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 0 10px; border-radius: 3px; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); font: 600 clamp(12px, calc(var(--vh, 1vh) * 2.8), 17px)/1.1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.8); text-align: center; }
-.gx-need b { color: var(--pd-amber); margin-left: .4em; }
-.gx-need.gx-nope { background: rgba(255,70,70,.28); box-shadow: inset 0 0 0 2px #ff5a5a, 0 0 18px rgba(255,70,70,.55); color: #fff; animation: gx-shake .5s ease-in-out; }   /* a try to buy what the wallet cannot pay: the box goes red and shakes */
+/* The garage is laid out on an 844 x 390 drawing: --u is one pixel of it. Top bar (tabs, wallet), the place itself in the middle, a band of choices below. */
+#pd-ui .pd-s-garage { padding: 0; display: block; }
+#pd-ui .pd-card.pd-garage { position: absolute; inset: 0; width: auto; max-height: none; display: block; padding: 0; border-radius: 0; background: none; box-shadow: none; pointer-events: none; }
+#pd-ui .pd-card.pd-garage::before { display: none; }
+#pd-ui[data-screen=garage] .pd-scrim { opacity: 0; }
+.gx-root { --u: min(calc(var(--vh, 1vh) * 100 / 390), calc(var(--vw, 1vw) * 100 / 844)); --ink: rgba(20,12,17,.96); --ln: rgba(255,249,246,.2); --p: #f48fbc; position: absolute; inset: 0; color: #fff9f6; font-family: var(--pd-cond); pointer-events: none; }
+.gx-root button { font-family: var(--pd-cond); color: inherit; cursor: pointer; touch-action: manipulation; }
+.pd-screen.on .gx-root :is(button, input, .gx-body, .gx-rail, .gx-turn) { pointer-events: auto; }
+.gx-root button:focus { outline: none; }
+.pd-kb .gx-root button:focus { outline: 3px solid #fff; outline-offset: -1px; }
+.gx-top { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--u) * 54 + var(--pad-t)); padding: var(--pad-t) var(--pad-r) 0 var(--pad-l); display: flex; align-items: stretch; background: var(--ink); }
+#pd-ui .gx-top [data-gx=back] { position: static; min-width: 0; min-height: 0; margin: 0; width: calc(var(--u) * 40); border: 0; background: none; box-shadow: none; padding: 0; font: 700 calc(var(--u) * 28)/1 var(--pd-cond); }
+.gx-title { align-self: center; margin: 0 calc(var(--u) * 20) 0 calc(var(--u) * 6); font: 400 calc(var(--u) * 19)/1 var(--pd-race); white-space: nowrap; }
+.gx-tabs { display: flex; min-width: 0; flex: 1 1 auto; }
+.gx-tabs button { flex: 0 0 auto; border: 0; background: none; padding: calc(var(--u) * 6) calc(var(--u) * 13) 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 3); font-weight: 700; font-size: calc(var(--u) * 17); line-height: 1; border-bottom: 2px solid transparent; opacity: .75; }
+.gx-tabs button[aria-pressed=true] { opacity: 1; border-bottom-color: var(--p); }
+.gx-tabs small { font-size: calc(var(--u) * 11); opacity: .7; }
+.gx-cash { align-self: center; margin: 0 calc(var(--u) * 16); font: 400 calc(var(--u) * 19)/1 var(--pd-race); white-space: nowrap; }
+.gx-cash.neg { color: #ff5a4a; }
+.gx-cash.pop { color: var(--p); }
+.gx-band { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 184 + var(--pad-b)); background: var(--ink); border-top: 1px solid var(--ln); }
+.gx-view { position: absolute; left: var(--pad-l); right: var(--pad-r); top: calc(var(--u) * 54 + var(--pad-t)); bottom: calc(var(--u) * 184 + var(--pad-b)); }
+.gx-info { position: absolute; left: calc(var(--u) * 20); top: 0; bottom: 0; width: calc(var(--u) * 190); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: calc(var(--u) * 5); text-shadow: 0 1px 6px #000, 0 0 14px #000; }
+.gx-info h2 { margin: 0; font: 400 calc(var(--u) * 24)/1.05 var(--pd-race); }
+.gx-info p { margin: 0; font-weight: 600; font-size: calc(var(--u) * 13); line-height: 1.15; }
+.gx-buy { margin-top: calc(var(--u) * 6); width: calc(var(--u) * 150); min-height: calc(var(--u) * 40); border: 0; border-radius: calc(var(--u) * 4); background: var(--p); color: #140c11 !important; font-weight: 700; font-size: calc(var(--u) * 17); text-shadow: none; }
+.gx-need { margin-top: calc(var(--u) * 6); width: calc(var(--u) * 150); min-height: calc(var(--u) * 40); box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: calc(var(--u) * 4); background: rgba(20,12,17,.75); box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 14); }
+.gx-need b { color: var(--p); margin-left: .35em; }
+.pd-screen.on .gx-need { pointer-events: auto; }
+.gx-need.gx-nope { background: rgba(255,70,70,.45); box-shadow: inset 0 0 0 1px #ff5a5a; animation: gx-shake .5s ease-in-out; }
 .gx-need.gx-nope b { color: #fff; }
 @keyframes gx-shake { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-8px); } 35% { transform: translateX(7px); } 55% { transform: translateX(-5px); } 75% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .gx-need.gx-nope { animation: none; } }
-.gx-need.earn { font-size: clamp(11px, calc(var(--vh, 1vh) * 2.4), 14px); }
+.gx-side { position: absolute; right: calc(var(--u) * 20); top: calc(var(--u) * 10); bottom: calc(var(--u) * 10); display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: calc(var(--u) * 8); }
+.gx-hint { font-weight: 600; font-size: calc(var(--u) * 13); opacity: .85; text-shadow: 0 1px 6px #000; }
+.gx-act { min-width: calc(var(--u) * 96); min-height: calc(var(--u) * 32); padding: 0 calc(var(--u) * 12); border: 0; border-radius: calc(var(--u) * 4); background: rgba(20,12,17,.8); box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 14); }
 
-@media (max-height: 460px) {
-  .pd-garage { gap: 5px; padding-top: 8px; padding-bottom: 8px; width: min(calc(var(--vw, 1vw) * 54), 470px); }
-  .gx-root { gap: 5px; }
-  .gx-main { gap: 5px; }
-  .gx-head { min-height: 30px; }
-  .gx-name input { height: 34px; }
-  .gx-ttl .pd-h { font-size: 22px; }
-  .gx-crumb { font-size: 10px; letter-spacing: .2em; }
-  .gx-cash { font-size: 17px; padding: 4px 8px; }
-  .gx-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; scrollbar-width: none; padding-bottom: 2px; }
-  .gx-tabs::-webkit-scrollbar { display: none; }
-  .gx-tabs .pd-segb { min-height: 32px; font-size: 14px; padding: 0 9px; }
-  .gx-bases .gx-base { min-height: 38px; font-size: 13px; }
-  .gx-bases { gap: 5px 6px; }
-  .gx-detail { padding: 6px 10px; gap: 4px; }
-  .gx-dname { font-size: 21px; } .gx-dtag { font-size: 16px; }
-  .gx-ddesc { font-size: 12px; line-height: 1.22; }
-  .gx-stat { grid-template-columns: 88px 1fr; font-size: 11px; } .gx-bar i { height: 7px; }
-  .gx-stats { gap: 3px; }
-  .gx-grid .gx-card { min-height: 42px; font-size: 13px; }
-  .gx-card .gx-tag { font-size: 12px; }
-  .gx-sec { gap: 3px; } .gx-sh, .gx-stock { min-height: 22px; }
-  .gx-chip { width: 33px; height: 33px; }
-  .gx-chips { gap: 7px; }
-  .gx-foot .pd-btn { min-height: 38px; }
-}
-@media (max-aspect-ratio: 1/1) { .pd-garage { width: min(calc(var(--vw, 1vw) * 94), 520px); } }
-@media (max-height: 260px) { .gx-m3 .gx-port { display: none; } }   /* a landscape phone with its keyboard open: the name field, the tabs and the options stay, the portraits make room */
-/* the driver screen */
-.gx-port { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 4px 8px; background: rgba(255,255,255,.06); border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); }
-.gx-port canvas { height: clamp(66px, calc(var(--vh, 1vh) * 17), 118px); width: auto; image-rendering: pixelated; }
-.gx-wait { padding: 18px 4px; text-align: center; font: 700 clamp(13px, calc(var(--vh, 1vh) * 3), 18px)/1.2 var(--pd-cond); letter-spacing: .16em; text-transform: uppercase; color: var(--pd-amber); }
-.gx-foot.f3 .pd-btn { flex: 1 1 0; min-width: 0; padding-left: 2px; padding-right: 2px; }
-.gx-foot.f3 .pd-l1 { font-size: clamp(12px, calc(var(--vh, 1vh) * 2.9), 17px); }
-.gx-foot.f3 .gx-go, .gx-foot.f3 .gx-need { flex: 1.5 1 0; }
-.gx-foot.f3 .gx-need { font-size: clamp(11px, calc(var(--vh, 1vh) * 2.5), 15px); }
+/* the tree of vehicles */
+.gx-tree { position: absolute; left: max(var(--pad-l), calc((100% - var(--u) * 844) / 2)); top: 0; width: calc(var(--u) * 844); height: calc(var(--u) * 184); }
+.gx-tree svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gx-tree path { fill: none; stroke: rgba(255,249,246,.3); stroke-width: 1.5; }
+.gx-tree path.on { stroke: var(--p); }
+.gx-node { position: absolute; width: calc(var(--u) * 164); height: calc(var(--u) * 54); display: flex; align-items: center; gap: calc(var(--u) * 8); padding: 0 calc(var(--u) * 4) 0 0; overflow: hidden; text-align: left; border: 0; border-radius: calc(var(--u) * 4); background: #24171f; box-shadow: inset 0 0 0 1px var(--ln); }
+.gx-node img { width: calc(var(--u) * 90); height: 100%; object-fit: cover; flex: 0 0 auto; }
+.gx-node span { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 3); font-weight: 700; font-size: calc(var(--u) * 13.5); line-height: 1; white-space: nowrap; }
+.gx-node small { font-size: calc(var(--u) * 12.5); opacity: .75; }
+.gx-node[aria-pressed=true] { background: #3b2431; box-shadow: inset 0 0 0 1.5px var(--p); }
+
+/* the rail of sections and their choices */
+.gx-rail { position: absolute; left: calc(var(--pad-l) + var(--u) * 20); top: calc(var(--u) * 6); bottom: calc(var(--pad-b) + var(--u) * 6); width: calc(var(--u) * 120); overflow-y: auto; touch-action: pan-y; scrollbar-width: none; display: flex; flex-direction: column; gap: calc(var(--u) * 4); }
+.gx-rail button { flex: 0 0 auto; min-height: calc(var(--u) * 38); padding: 0 calc(var(--u) * 12); text-align: left; border: 0; border-radius: calc(var(--u) * 4); background: none; font-weight: 700; font-size: calc(var(--u) * 15); opacity: .75; }
+.gx-rail button[aria-pressed=true] { background: #3b2431; opacity: 1; }
+.gx-body { position: absolute; left: calc(var(--pad-l) + var(--u) * 160); right: calc(var(--pad-r) + var(--u) * 20); top: calc(var(--u) * 6); bottom: calc(var(--pad-b) + var(--u) * 6); overflow-y: auto; overflow-x: hidden; touch-action: pan-y; scrollbar-width: thin; display: flex; flex-direction: column; gap: calc(var(--u) * 8); }
+.gx-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 6); grid-auto-rows: calc(var(--u) * 80); flex: 0 0 auto; }
+.gx-card { position: relative; min-width: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: calc(var(--u) * 3); padding: calc(var(--u) * 6) calc(var(--u) * 8); text-align: left; border: 0; border-radius: calc(var(--u) * 4); background: #24171f; box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 13.5); line-height: 1.05; }
+.gx-card[aria-pressed=true] { background: #3b2431; box-shadow: inset 0 0 0 1.5px var(--p); }
+.gx-card.gx-pend { box-shadow: inset 0 0 0 1.5px #fff; }
+.gx-card .gx-tag { font-size: calc(var(--u) * 12); opacity: .75; }
+.gx-card canvas { position: absolute; left: 50%; top: 0; height: 100%; aspect-ratio: 1; transform: translateX(-50%); image-rendering: pixelated; }
+.gx-card.pic { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+.gx-card.pic .l { position: relative; }
+.gx-card.pic.face canvas { height: 165%; top: -22%; }   /* hair, beards, glasses, hats: the head and shoulders */
+.gx-sec { display: flex; flex-direction: column; gap: calc(var(--u) * 6); flex: 0 0 auto; }
+.gx-sn { font-weight: 700; font-size: calc(var(--u) * 13); }
+.gx-sn small { margin-left: 8px; font-size: inherit; opacity: .7; }
+.gx-chips { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 8); padding: 2px; }
+.gx-chip { position: relative; width: calc(var(--u) * 36); height: calc(var(--u) * 36); padding: 0; border: 0; border-radius: calc(var(--u) * 4); background: var(--sw); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+.gx-chip[aria-pressed=true] { box-shadow: 0 0 0 2px var(--p), inset 0 0 0 2px #140c11; }
+.gx-chip.none { background: repeating-linear-gradient(135deg, #2a1c23 0 5px, #3d2a34 5px 10px); }
+.gx-dot { display: inline-block; width: .8em; height: .8em; margin-right: 6px; border-radius: 50%; background: var(--dot); vertical-align: -.05em; }
+.gx-dot.rb { background: conic-gradient(#ff2f9e, #ffb020, #37ff6a, #18e6ff, #9b4dff, #ff2f9e); }
+.gx-wait { padding: 18px 4px; text-align: center; font-weight: 700; font-size: calc(var(--u) * 15); }
+
+/* the driver: the person on a turntable over the blurred workshop, the two other sides faint beside */
+.gx-root.drv .gx-view::before { content: ''; position: absolute; left: calc(var(--pad-l) * -1); right: calc(var(--pad-r) * -1); top: 0; bottom: 0; background: rgba(32,22,28,.62); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.gx-root.drv .gx-info { justify-content: flex-end; bottom: calc(var(--u) * 10); }
+.gx-turn { position: absolute; left: 50%; bottom: 0; width: calc(var(--u) * 420); height: 100%; transform: translateX(-50%); touch-action: none; }
+.gx-turn canvas { position: absolute; image-rendering: pixelated; aspect-ratio: 1; }
+.gx-turn canvas.main { left: 50%; bottom: 0; height: 98%; transform: translateX(-50%); }
+.gx-turn canvas.side { bottom: 0; height: 66%; opacity: .6; }
+.gx-turn canvas.l { left: calc(var(--u) * 8); } .gx-turn canvas.r { right: calc(var(--u) * 8); }
+.gx-turn::before { content: ''; position: absolute; left: 50%; bottom: calc(var(--u) * 1); width: calc(var(--u) * 158); height: calc(var(--u) * 24); transform: translateX(-50%); box-sizing: border-box; border: 2px solid #e8c64a; border-radius: 50%; background: #3b2c35; }
+.gx-turn button { position: absolute; bottom: calc(var(--u) * 14); width: calc(var(--u) * 36); height: calc(var(--u) * 36); border: 0; background: none; font-size: calc(var(--u) * 26); font-weight: 700; }
+.gx-turn button.l { left: calc(var(--u) * 99); } .gx-turn button.r { right: calc(var(--u) * 99); }
+.gx-name { display: flex; flex-direction: column; gap: calc(var(--u) * 3); font-weight: 600; font-size: calc(var(--u) * 12); }
+.gx-name input { width: calc(var(--u) * 150); box-sizing: border-box; min-height: calc(var(--u) * 28); padding: 0 8px; border: 0; border-radius: calc(var(--u) * 4); outline: none; color: #fff; background: rgba(20,12,17,.75); box-shadow: inset 0 0 0 1px var(--ln); font: 700 calc(var(--u) * 14)/1 var(--pd-cond); }
+.gx-name input:focus { box-shadow: inset 0 0 0 1.5px var(--p); }
+.gx-root [hidden] { display: none !important; }
 html.pd-in-garage .tc { visibility: hidden !important; }   /* the street HUD and the touch pads belong to the street */
+html.pd-in-garage-ui .pd-bar, html.pd-in-garage-ui .pd-fsbtn { visibility: hidden !important; }   /* the top bar is the whole top */
 `;
 
 // camera focus for the category being browsed: where to look from
@@ -186,38 +157,49 @@ const FOCUS = {
   driver: { mode: 'orbit', d: 4.6, h: 2.3, ly: 1.2 }, stickers: { mode: 'side', d: 5.6, h: 1.4, ly: 0.7 }, neon: { mode: 'orbit', d: 5.8, h: 0.9, ly: 0.2 }, horn: { mode: 'orbit', d: 7, h: 2.2, ly: 0.7 },
 };
 
+// the tabs along the top: the vehicles, then the parts in four groups ('paint' is the colour screen)
+const GROUPS = [['mezzi', 'gMezzi'], ['stile', 'gStile', ['rims', 'stance', 'chrome', 'exhaust', 'spoiler', 'neon', 'stickers']], ['sono', 'gSono', ['horn', 'sub']], ['roba', 'gRoba', ['roof', 'load', 'box', 'screen']], ['poteri', 'gPoteri', ['swim', 'fly']]];
+const FOCUS_OF = { paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade' };
+// the tree: where each vehicle stands in the band (pixels of the 844 x 184 drawing) and which one it hangs from. A picture of how they relate: any of them can be bought at any time.
+const TREE = { calessino: [20, 66], lapa50: [226, 7, 'calessino'], motorino: [226, 66, 'calessino'], tascia: [226, 125, 'calessino'], cassone: [430, 7, 'lapa50'], vespa: [430, 66, 'motorino'], scooterone: [634, 66, 'vespa'] };
+// the driver's sections, by tab: [id, name, kind, field]
+const DRAIL = {
+  body: [['build', 'sBody', 'build'], ['skin', 'sSkin', 'col', 'skin'], ['eye', 'sEye', 'col', 'eye']],
+  hair: [['hair', 'sHair', 'pic', 'hair'], ['hairCol', 'sHairCol', 'col', 'hairCol'], ['beard', 'sBeard', 'pic', 'beard']],
+  head: [['glasses', 'sGlasses', 'pic', 'glasses'], ['hat', 'sHat', 'pic', 'hat'], ['hatCol', 'sHatCol', 'col', 'hatCol'], ['extra', 'sExtra', 'extra']],
+  clothes: [['top', 'sTop', 'pic', 'top'], ['topCol', 'sTopCol', 'col', 'topCol'], ['bottom', 'sBottom', 'pic', 'bottom'], ['botCol', 'sBotCol', 'col', 'botCol'], ['shoes', 'sShoes', 'pic', 'shoes'], ['shoeCol', 'sShoeCol', 'col', 'shoeCol'], ['extra', 'sExtra', 'extra']],
+};
+const FACES = ['front', 'left', 'back', 'right'];   // 'right' is 'left' mirrored
+
 export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const root = screen.querySelector('.gx-root'), card = screen.querySelector('.pd-garage');
-  scene.setPanel(() => card ? card.offsetWidth * vp.z : 0);   // (the panel is laid out on the virtual screen of src/viewport.js; the scene works in real pixels)
-  scene.setInput(screen, card);                          // drag to turn round the vehicle, pinch or wheel to zoom; not over the panel   // the scene frames the vehicle in the space left of the panel
+  // the vehicle is framed in the middle of the screen, between the top bar and the band
+  scene.setPanel(() => { const t = root.querySelector('.gx-top'), d = root.querySelector('.gx-band'); return t && d ? { top: t.offsetHeight * vp.z, bottom: d.offsetHeight * vp.z } : 0; });
+  scene.setInput(screen, card);                          // drag to turn round the vehicle, pinch or wheel to zoom; not over the bar, the band or the buttons
   button.hidden = false;
-let wantDriver = false;
+  let wantDriver = false, fromMenu = false;
   const Q = new URLSearchParams(location.search);   // test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon
-  let step = 1, sel = garage.type, cat = 'paint', pending = null, hv = null, popMsg = '', popT = 0, entered = false, lastPtr = 'mouse', downSel = null;
-  const lastCat = {};
-  const D = { dc: null, M: null, spec: null, tab: 'body', ver: 0, idle: null, wait: false };   // the driver screen: the composer (loaded on first use), its manifest, the options being edited
+  let step = 1, sel = garage.type, group = 'stile', cat = 'paint', pending = null, hv = null, popT = 0, entered = false;
+  const D = { dc: null, M: null, spec: null, tab: 'body', rail: 'build', face: 0, ver: 0, idle: null, thumbs: new Map() };   // the driver screen: the composer (loaded on first use), its manifest, the options being edited
   const li = () => getLang() === 'it' ? 0 : 1;
   const tr = k => S[k][li()];
   const nm = o => li() === 0 ? o.name_it : o.name_en;
   const baseName = v => nm(v);
   const shortName = v => (SHORT[v.id] ? SHORT[v.id][li()] : nm(v));
 
-  root.innerHTML = '<div class="gx-head"></div><div class="gx-name" hidden><label for="gx-name-in"></label><input id="gx-name-in" type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><div class="gx-tabs" hidden></div><div class="gx-main gx-m1"></div><div class="gx-main gx-m2" hidden></div><div class="gx-main gx-m3" hidden></div><div class="gx-foot"></div>';
+  root.innerHTML = '<div class="gx-top"><button data-nav data-gx="back" type="button">‹</button><h2 class="gx-title"></h2><div class="gx-tabs"></div><div class="gx-cash"></div></div>'
+    + '<div class="gx-view"><div class="gx-turn" hidden><canvas class="side l" width="64" height="64"></canvas><canvas class="main" width="64" height="64"></canvas><canvas class="side r" width="64" height="64"></canvas><button class="l" data-nav data-gx="turn:-1" type="button">‹</button><button class="r" data-nav data-gx="turn:1" type="button">›</button></div>'
+    + '<div class="gx-info"><div class="gx-what"></div><div class="gx-name" hidden><label for="gx-name-in"></label><input id="gx-name-in" type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><div class="gx-pay"></div></div><div class="gx-side"></div></div>'
+    + '<div class="gx-band"></div>';
   const $ = q => root.querySelector(q);
-  const elHead = $('.gx-head'), elName = $('.gx-name'), elNameIn = $('.gx-name input'), elTabs = $('.gx-tabs'), elM1 = $('.gx-m1'), elM2 = $('.gx-m2'), elM3 = $('.gx-m3'), elFoot = $('.gx-foot');
-  const elBody = () => (step === 3 ? elM3 : elM2);
+  const elTitle = $('.gx-title'), elTabs = $('.gx-tabs'), elCash = $('.gx-cash'), elTurn = $('.gx-turn'), elWhat = $('.gx-what'), elName = $('.gx-name'), elNameIn = $('.gx-name input'), elPay = $('.gx-pay'), elSide = $('.gx-side'), elBand = $('.gx-band');
   // the player's name (driver screen only): a plain text field, saved on every change. Its keys must not reach the driving shortcuts (W A S D, B, V, digits...): the shell (src/ui.js) lets text fields type, and we stop the rest here.
   elNameIn.addEventListener('input', () => { const c = cleanName(elNameIn.value); if (c !== readName()) writeName(c); });
   elNameIn.addEventListener('change', () => { elNameIn.value = readName(); });
   elNameIn.addEventListener('blur', () => { elNameIn.value = readName(); });
   elNameIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); elNameIn.blur(); } });
   elNameIn.addEventListener('keypress', e => e.stopPropagation());
-  function paintName() {
-    elName.hidden = step !== 3;
-    $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
-    if (document.activeElement !== elNameIn) elNameIn.value = readName();
-  }
 
   // ---- what is shown on the vehicle: the base you browse, its saved setup, then the option you clicked (pending) and the one under the pointer / focus (hv) ----
   function previewLook() {
@@ -227,47 +209,86 @@ let wantDriver = false;
     return l;
   }
   function showPreview() {
-    scene.setFocus(step === 2 ? FOCUS[cat] : step === 3 ? FOCUS.driver : null);
+    scene.setFocus(step === 2 ? FOCUS[FOCUS_OF[cat]] : step === 3 ? FOCUS.driver : null);
     scene.setLook(previewLook());
   }
 
   // ---- small renderers ----
-  const priceTag = (owned, price) => owned ? '<span class="gx-tag">✓</span>' : `<span class="gx-tag">${eur(price)}</span>`;
+  const priceTag = (owned, price) => `<span class="gx-tag">${owned ? esc(tr('mine')) : eur(price)}</span>`;
   function keep(fn) {   // run a repaint and put the focus back on the same control
-    const a = document.activeElement, fk = a && root.contains(a) ? a.dataset.gx : null, sc = elBody().querySelector('.gx-body') ? elBody().querySelector('.gx-body').scrollTop : 0;
+    const a = document.activeElement, fk = a && root.contains(a) ? a.dataset.gx : null;
+    const sc = q => elBand.querySelector(q)?.scrollTop || 0, y = sc('.gx-body'), r = sc('.gx-rail'), key = elBand.dataset.key;
     fn();
-    const b = elBody().querySelector('.gx-body'); if (b) b.scrollTop = sc;
+    if (elBand.dataset.key === key) { const b = elBand.querySelector('.gx-body'); if (b) b.scrollTop = y; }
+    const rl = elBand.querySelector('.gx-rail'); if (rl) rl.scrollTop = r;
     if (fk) { const el = [...root.querySelectorAll('[data-gx]')].find(e => e.dataset.gx === fk); if (el && el !== document.activeElement) el.focus({ preventScroll: true }); }
   }
-  function paintHead() {
-    const v = vehicleById(sel);
-    const crumb = popT > 0 ? `<span class="gx-crumb pop">${esc(popMsg)}</span>` : `<span class="gx-crumb">${step === 3 ? esc(tr('who')) : `${esc(tr('step'))} ${step} / 2`}</span>`;
-    elHead.innerHTML = `<div class="gx-ttl"><h2 class="pd-h">${esc(step === 1 ? tr('pick') : step === 3 ? tr('driver') : baseName(v))}</h2>${crumb}</div><div class="gx-cash${garage.cash < 0 ? ' neg' : ''}">${eur(garage.cash)}</div>`;
+  const partsOf = (g, id) => (GROUPS.find(x => x[0] === g)[2] || []).filter(p => partOpts(p, id).length);
+  const catsOf = (g, id) => (g === 'stile' ? ['paint', ...partsOf(g, id)] : partsOf(g, id));
+  const groupsOf = id => GROUPS.filter(g => g[0] === 'mezzi' || catsOf(g[0], id).length);
+  function countOf(g) {   // how much of it is yours, of all there is
+    const all = g === 'mezzi' ? VEHICLES.map(v => garage.ownsVehicle(v.id)) : GROUPS.find(x => x[0] === g)[2].flatMap(p => partById(p).opts.map(o => garage.ownsPart(p, o.id)));
+    return `${all.filter(Boolean).length}/${all.length}`;
   }
-  function paintBases() {
-    elM1.innerHTML = `<div class="gx-bases">${ORDER.map(id => {
-      const v = vehicleById(id), own = garage.ownsVehicle(id), use = garage.type === id;
-      return `<button class="pd-btn sm pd-liv gx-base${own ? '' : ' gx-lock'}" data-nav data-gx="base:${id}" aria-pressed="${sel === id}" type="button"><span class="pd-in"><span class="pd-l1">${esc(shortName(v))}</span><span class="gx-sub">${own ? (use ? '✓' : esc(tr('mine'))) : eur(v.price)}</span></span></button>`;
-    }).join('')}</div><div class="gx-detail"></div>`;
-    paintDetail();
+  const tabBtn = (key, label, on, small) => `<button data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span>${small ? `<small>${small}</small>` : ''}</button>`;
+  function paintTop() {
+    elTitle.textContent = step === 3 ? tr('driverBtn') : 'Garage';
+    elCash.textContent = popT > 0 ? popMsg : eur(garage.cash); elCash.classList.toggle('neg', garage.cash < 0); elCash.classList.toggle('pop', popT > 0);
+    elTabs.innerHTML = step === 3 ? DTABS.map(([id, k]) => tabBtn('dtab:' + id, tr(k), D.tab === id)).join('')
+      : groupsOf(step === 1 ? garage.type : sel).map(([id, k]) => tabBtn('tab:' + id, tr(k), id === (step === 1 ? 'mezzi' : group), countOf(id))).join('');
   }
-  function paintDetail() {
-    const d = elM1.querySelector('.gx-detail'); if (!d) return;
-    const v = vehicleById(sel), own = garage.ownsVehicle(sel);
-    const tag = own ? (garage.type === sel ? tr('inUse') + ' ✓' : tr('mine')) : eur(v.price);
-    const bar = n => `<span class="gx-bar">${Array.from({ length: 10 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
-    d.innerHTML = `<div class="gx-dh"><span class="gx-dname">${esc(baseName(v))}</span><span class="gx-dtag">${esc(tag)}</span></div>
-      <div class="gx-ddesc">${esc(li() === 0 ? v.desc_it : v.desc_en)}</div>
-      <div class="gx-stats">${[['speed', 0], ['accel', 1], ['grip', 2]].map(([k, i]) => `<div class="gx-stat"><span>${esc(tr(k))}</span>${bar(v.stats[i])}</div>`).join('')}</div>`;
-    for (const b of elM1.querySelectorAll('.gx-base')) b.setAttribute('aria-pressed', String(b.dataset.gx === 'base:' + sel));
+  const payBox = (key, price) => (garage.cash >= price ? `<button class="gx-buy" data-nav data-gx="${key}" type="button">${esc(tr('buy'))} ${eur(price)}</button>` : `<div class="gx-need">${esc(tr('need'))}<b>${eur(price - garage.cash)}</b></div>`);
+  const catName = c => (c === 'paint' ? tr('livery') : nm(partById(c)));
+  const drvRail = () => DRAIL[D.tab].filter(r => r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap')));
+  function paintInfo() {   // what is being looked at, and the one thing to do with it
+    let what = '', pay = '';
+    if (step === 1) {
+      const v = vehicleById(sel);
+      what = `<h2>${esc(shortName(v))}</h2>${[['speed', 0], ['accel', 1], ['grip', 2]].map(([k, i]) => `<p>${esc(tr(k))} ${v.stats[i]}</p>`).join('')}`;
+      pay = garage.ownsVehicle(sel) ? `<button class="gx-buy" data-nav data-gx="next" type="button">${esc(tr('next'))}</button>` : payBox('buyv', v.price);
+    } else if (step === 2) {
+      let title = catName(cat), line = shortName(vehicleById(sel));
+      if (cat !== 'paint') { const P = partById(cat), id = pending ? pending.id : garage.partsOf(sel)[cat], o = id && P.opts.find(x => x.id === id); title = o ? nm(o) : tr('stock'); line = `${nm(P)}${P.hint_it ? '. ' + (li() === 0 ? P.hint_it : P.hint_en) : ''}`; }
+      what = `<h2>${esc(title)}</h2><p>${esc(line)}</p>`;
+      if (pending) pay = payBox('buyp', garage.partPrice(pending.part, pending.id));
+    } else {
+      const r = drvRail().find(x => x[0] === D.rail), o = r && r[2] === 'pic' && D.M && D.spec && D.M.options[r[3]].find(x => x.id === D.spec[r[3]]);
+      what = `<h2>${esc(o ? o.name[li()] : r ? tr(r[1]) : '')}</h2>`;
+    }
+    elWhat.innerHTML = what; elPay.innerHTML = pay;
+    elName.hidden = step !== 3;
+    $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
+    if (document.activeElement !== elNameIn) elNameIn.value = readName();
+    const act = (k, t) => `<button class="gx-act" data-nav data-gx="${k}" type="button">${esc(t)}</button>`;
+    elSide.innerHTML = `<span class="gx-hint">⟲ ${esc(tr('drag'))}</span>` + (step === 2 ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) + act('drorig', tr('orig')) : '');
+  }
+  function paintTree() {
+    const wires = Object.entries(TREE).filter(([, t]) => t[2]).map(([id, [x, y, from]]) => {
+      const [px, py] = TREE[from], x1 = px + 164, y1 = py + 27, y2 = y + 27, m = (x1 + x) / 2;
+      return `<path class="${garage.ownsVehicle(id) ? 'on' : ''}" d="M${x1} ${y1}H${m}V${y2}H${x}"/>`;
+    }).sort((a, b) => a.includes('"on"') - b.includes('"on"')).join('');
+    const at = n => `calc(var(--u) * ${n})`;
+    elBand.dataset.key = 'tree';
+    elBand.innerHTML = `<div class="gx-tree"><svg viewBox="0 0 844 184" aria-hidden="true">${wires}</svg>${ORDER.map(id => {
+      const v = vehicleById(id), [x, y] = TREE[id], tag = garage.ownsVehicle(id) ? (garage.type === id ? tr('inUse') : tr('mine')) : eur(v.price);
+      return `<button class="gx-node" data-nav data-gx="base:${id}" aria-pressed="${sel === id}" style="left:${at(x)};top:${at(y)}" type="button"><img src="assets/ui/menu/v-${id}.jpg" alt=""><span>${esc(shortName(v))}<small>${esc(tag)}</small></span></button>`;
+    }).join('')}</div>`;
   }
   const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes']];
-  function paintTabs() {
-    if (step === 3) { elTabs.innerHTML = DTABS.map(([id, k]) => `<button class="pd-segb" data-nav data-gx="dtab:${id}" aria-pressed="${D.tab === id}" type="button"><span>${esc(tr(k))}</span></button>`).join(''); return; }
-    const cats = categoriesFor(sel);
-    if (!cats.some(c => c.id === cat)) cat = 'paint';
-    elTabs.innerHTML = cats.map(c => `<button class="pd-segb" data-nav data-gx="tab:${c.id}" aria-pressed="${cat === c.id}" type="button"><span>${esc(nm(c))}</span></button>`).join('');
-    const on = elTabs.querySelector('[aria-pressed=true]'); if (on && on.scrollIntoView && elTabs.scrollWidth > elTabs.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const railBtns = list => `<div class="gx-rail">${list.map(([id, label, on]) => `<button data-nav data-gx="rail:${id}" aria-pressed="${on}" type="button">${esc(label)}</button>`).join('')}</div>`;
+  function paintBand() {
+    if (step === 1) return paintTree();
+    let rail, body;
+    if (step === 2) {
+      rail = catsOf(group, sel).map(c => [c, catName(c), c === cat]);
+      body = cat === 'paint' ? paintColour() : paintParts(cat);
+      elBand.dataset.key = 'v:' + cat;
+    } else {
+      rail = drvRail().map(r => [r[0], tr(r[2] === 'col' && D.tab !== 'body' ? 'sBotCol' : r[1]), r[0] === D.rail]);
+      body = paintDriver(); elBand.dataset.key = 'd:' + D.tab + D.rail;
+    }
+    elBand.innerHTML = railBtns(rail) + `<div class="gx-body">${body}</div>`;
+    if (step === 3) paintThumbs();
   }
   // the colour tab: presets, then a body colour and a details colour from the palette
   function paintColour() {
@@ -286,43 +307,53 @@ let wantDriver = false;
       <div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr('trim'))}<small data-def="${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}">${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}</small></span></div>
         <div class="gx-chips">${chip('tr:', '#2a1c23', tr('auto'), !!cu && !trimHex, ' none')}${trimPal.map(p => chip('tr:' + hex(p.color), p.color, nm(p), !!cu && trimHex === hex(p.color))).join('')}</div></div>`;
   }
-  function paintParts(c) {
-    return c.parts.map(pid => {
-      const opts = partOpts(pid, sel); if (!opts.length) return '';
-      const P = partById(pid), eq = garage.partsOf(sel)[pid] || '', pend = pending && pending.part === pid ? pending.id : null;
-      return `<div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(nm(P))}${P.hint_it ? `<small>${esc(li() === 0 ? P.hint_it : P.hint_en)}</small>` : ''}</span><button class="gx-stock" data-nav data-gx="opt:${pid}:" aria-pressed="${eq === ''}" type="button"><span>${esc(pid === 'sub' || pid === 'roof' || pid === 'load' || pid === 'box' || pid === 'screen' || pid === 'swim' || pid === 'fly' ? tr('none') : tr('stock'))}</span></button></div>
-        <div class="gx-grid">${opts.map(o => {
-          const own = garage.ownsPart(pid, o.id), dot = pid === 'neon' ? `<span class="gx-dot${o.id === 'arcobaleno' ? ' rb' : ''}" style="--dot:${esc(o.color || '#fff')}"></span>` : '';
-          return `<button class="pd-btn sm pd-liv gx-card${own ? '' : ' gx-lock'}${pend === o.id ? ' gx-pend' : ''}" data-nav data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}" type="button"><span class="pd-in"><span class="pd-l1">${dot}${esc(nm(o))}</span></span>${priceTag(own, o.price)}</button>`;
-        }).join('')}</div></div>`;
-    }).join('');
+  function paintParts(pid) {
+    const opts = partOpts(pid, sel), P = partById(pid), eq = garage.partsOf(sel)[pid] || '', pend = pending && pending.part === pid ? pending.id : null;
+    return `<div class="gx-grid"><button class="gx-card" data-nav data-gx="opt:${pid}:" aria-pressed="${eq === ''}" type="button"><span>${esc(pid === 'sub' || pid === 'roof' || pid === 'load' || pid === 'box' || pid === 'screen' || pid === 'swim' || pid === 'fly' ? tr('none') : tr('stock'))}</span></button>${opts.map(o => {
+      const own = garage.ownsPart(pid, o.id), dot = pid === 'neon' ? `<span class="gx-dot${o.id === 'arcobaleno' ? ' rb' : ''}" style="--dot:${esc(o.color || '#fff')}"></span>` : '';
+      return `<button class="gx-card${pend === o.id ? ' gx-pend' : ''}" data-nav data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}" type="button"><span>${dot}${esc(nm(o))}</span>${priceTag(own, o.price)}</button>`;
+    }).join('')}</div>`;
   }
-  // ---- the driver screen: rows of choices for the tab; every click edits the spec, then the picture is composed again (src/driver-compose.js)
+  // ---- the driver screen: one section at a time; every click edits the spec, then the pictures are composed again (src/driver-compose.js)
   function paintDriver() {
     if (!D.M || !D.spec) return `<div class="gx-wait">${esc(tr('loading'))}</div>`;
-    const sp = D.spec, O = D.M.options, nameOf = o => o.name[li()], vis = list => list.filter(o => o.bodies.includes(sp.body));
-    const chips = (field, list, cur) => `<div class="gx-chips">${list.map(o => `<button class="gx-chip" data-nav data-gx="dsp:${field}:${o.id}" data-name="${esc(nameOf(o))}" aria-pressed="${cur === o.id}" aria-label="${esc(nameOf(o))}" title="${esc(nameOf(o))}" style="--sw:${esc(o.sw)}" type="button"></button>`).join('')}</div>`;
-    const cards = (field, list, cur) => `<div class="gx-grid">${list.map(o => `<button class="pd-btn sm pd-liv gx-card" data-nav data-gx="dsp:${field}:${o.id}" aria-pressed="${cur === o.id}" type="button"><span class="pd-in"><span class="pd-l1">${esc(nameOf(o))}</span></span></button>`).join('')}</div>`;
-    const sec = (k, cur, list, body) => { const n = cur && list ? (list.find(o => o.id === cur) || { name: ['', ''] }).name[li()] : ''; return `<div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr(k))}${cur !== undefined ? `<small data-def="${esc(n)}">${esc(n)}</small>` : ''}</span></div>${body}</div>`; };
-    const toggle = (fx, on) => `<button class="pd-btn sm pd-liv gx-card" data-nav data-gx="dtg:${fx}" aria-pressed="${on}" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr(fx))}</span></span></button>`;
-    const two = (field, a, b, cur) => `<div class="gx-grid">${[a, b].map(([id, k]) => `<button class="pd-btn sm pd-liv gx-card" data-nav data-gx="dsp:${field}:${id}" aria-pressed="${cur === id}" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr(k))}</span></span></button>`).join('')}</div>`;
-    const hatTints = sp.hat === 'coppola' || sp.hat === 'cap';
-    if (D.tab === 'body') return sec('sBody', undefined, null, two('body', ['male', 'man'], ['female', 'woman'], sp.body)) + sec('sAge', undefined, null, two('old', ['young', 'young'], ['old', 'older'], sp.old ? 'old' : 'young'))
-      + sec('sSkin', sp.skin, O.skin, chips('skin', O.skin, sp.skin)) + sec('sEye', sp.eye, O.eye, chips('eye', O.eye, sp.eye));
-    if (D.tab === 'hair') return sec('sHair', undefined, null, cards('hair', vis(O.hair), sp.hair)) + sec('sHairCol', sp.hairCol, O.hairCol, chips('hairCol', O.hairCol, sp.hairCol)) + sec('sBeard', undefined, null, cards('beard', vis(O.beard), sp.beard));
-    if (D.tab === 'head') return sec('sGlasses', undefined, null, cards('glasses', O.glasses, sp.glasses)) + sec('sHat', undefined, null, cards('hat', O.hat, sp.hat))
-      + (hatTints ? sec('sHatCol', sp.hatCol, O.cloth, chips('hatCol', O.cloth, sp.hatCol)) : '') + sec('sExtra', undefined, null, `<div class="gx-grid">${toggle('earring', sp.earring)}</div>`);
-    return sec('sTop', undefined, null, cards('top', vis(O.top), sp.top)) + sec('sTopCol', sp.topCol, O.cloth, chips('topCol', O.cloth, sp.topCol))
-      + sec('sBottom', undefined, null, cards('bottom', vis(O.bottom), sp.bottom)) + sec('sBotCol', sp.botCol, O.cloth, chips('botCol', O.cloth, sp.botCol))
-      + sec('sShoes', undefined, null, cards('shoes', vis(O.shoes), sp.shoes)) + sec('sShoeCol', sp.shoeCol, O.cloth, chips('shoeCol', O.cloth, sp.shoeCol))
-      + sec('sExtra', undefined, null, `<div class="gx-grid">${toggle('scarf', sp.scarf)}${toggle('chain', sp.chain)}${toggle('tattoo', sp.tattoo)}${/^(long|longpolo)$/.test(sp.top) ? toggle('leather', sp.leather) : ''}</div>`);
+    const sp = D.spec, O = D.M.options, r = drvRail().find(x => x[0] === D.rail) || drvRail()[0], [, , kind, field] = r;
+    const card = (key, label, on) => `<button class="gx-card" data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span></button>`;
+    if (kind === 'build') return `<div class="gx-grid">${card('dsp:body:male', tr('man'), sp.body === 'male')}${card('dsp:body:female', tr('woman'), sp.body === 'female')}${card('dsp:old:young', tr('young'), !sp.old)}${card('dsp:old:old', tr('older'), sp.old)}</div>`;
+    if (kind === 'extra') { const fx = D.tab === 'head' ? ['earring'] : ['scarf', 'chain', 'tattoo', ...(/^(long|longpolo)$/.test(sp.top) ? ['leather'] : [])]; return `<div class="gx-grid">${fx.map(f => card('dtg:' + f, tr(f), !!sp[f])).join('')}</div>`; }
+    if (kind === 'col') {
+      const list = field === 'skin' ? O.skin : field === 'eye' ? O.eye : field === 'hairCol' ? O.hairCol : O.cloth, cur = list.find(o => o.id === sp[field]);
+      return `<div class="gx-sec"><span class="gx-sn">${esc(tr(r[1]))}<small data-def="${esc(cur ? cur.name[li()] : '')}">${esc(cur ? cur.name[li()] : '')}</small></span><div class="gx-chips">${list.map(o => `<button class="gx-chip" data-nav data-gx="dsp:${field}:${o.id}" data-name="${esc(o.name[li()])}" aria-pressed="${sp[field] === o.id}" aria-label="${esc(o.name[li()])}" style="--sw:${esc(o.sw)}" type="button"></button>`).join('')}</div></div>`;
+    }
+    const list = O[field].filter(o => !o.bodies || o.bodies.includes(sp.body));
+    return `<div class="gx-grid">${list.map(o => `<button class="gx-card pic${field === 'top' || field === 'bottom' || field === 'shoes' ? '' : ' face'}" data-nav data-gx="dsp:${field}:${o.id}" data-thumb="${field}:${o.id}" aria-pressed="${sp[field] === o.id}" type="button"><canvas width="64" height="64"></canvas><span class="l">${esc(o.name[li()])}</span></button>`).join('')}</div>`;
   }
-  function drawPortrait() {   // the standing person, front, side and back, next to each other (the pictures are 64 pixels, shown big and sharp)
-    const cv = elM3.querySelector('.gx-port canvas'); if (!cv || !D.idle) return;
-    const g = cv.getContext('2d'), im = g.createImageData(192, 64);
-    ['front', 'left', 'back'].forEach((d, k) => { const f = D.idle[d]; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const i = (y * 64 + x) * 4, o = (y * 192 + k * 64 + x) * 4; im.data[o] = f[i]; im.data[o + 1] = f[i + 1]; im.data[o + 2] = f[i + 2]; im.data[o + 3] = f[i + 3]; } });
+  function put(cv, f, mirror) {   // one 64 pixel frame onto a canvas
+    const g = cv.getContext('2d'), im = g.createImageData(64, 64);
+    if (!mirror) im.data.set(f); else for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const i = (y * 64 + x) * 4, o = (y * 64 + 63 - x) * 4; im.data.set(f.subarray(o, o + 4), i); }
     g.putImageData(im, 0, 0);
   }
+  // each choice with a picture: the person as they would look with it (composed one after the other, kept for the next visit)
+  async function paintThumbs() {
+    const key = elBand.dataset.key;
+    for (const b of [...elBand.querySelectorAll('[data-thumb]')]) {
+      const [field, id] = b.dataset.thumb.split(':'), sp = D.dc.cleanSpec({ ...D.spec, [field]: id }), k = JSON.stringify(sp);
+      let f = D.thumbs.get(k);
+      if (!f) { try { f = (await D.dc.compose(sp)).idle.front; } catch (e) { continue; } if (D.thumbs.size > 120) D.thumbs.clear(); D.thumbs.set(k, f); }
+      if (step !== 3 || elBand.dataset.key !== key) return;
+      if (b.isConnected) put(b.firstChild, f);
+    }
+  }
+  function drawPortrait() {   // the standing person big in the middle, the sides before and after it faint beside
+    if (!D.idle) return;
+    const cv = elTurn.querySelectorAll('canvas');
+    [-1, 0, 1].forEach((d, k) => { const face = FACES[(D.face + d + 4) % 4]; put(cv[k], D.idle[face === 'right' ? 'left' : face], face === 'right'); });
+  }
+  const turn = d => { D.face = (D.face + d + 4) % 4; drawPortrait(); };
+  let drag = null;
+  elTurn.addEventListener('pointerdown', e => { if (e.target.tagName !== 'BUTTON') drag = e.clientX; });
+  elTurn.addEventListener('pointermove', e => { if (drag === null) return; const dx = e.clientX - drag; if (Math.abs(dx) > 40) { turn(dx > 0 ? -1 : 1); drag = e.clientX; } });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) elTurn.addEventListener(ev, () => { drag = null; });
   async function composeDriver() {
     const my = ++D.ver;
     try {
@@ -331,7 +362,7 @@ let wantDriver = false;
     } catch (e) { console.warn('driver compose failed', e); }
   }
   async function toDriver() {
-    step = 3; pending = null; hv = null; paintAll(); showPreview(); focusFirst();
+    step = 3; pending = null; hv = null; D.face = 0; D.rail = DRAIL[D.tab][0][0]; paintAll(); showPreview(); focusFirst();
     try {
       if (!D.dc) { D.dc = await import('./driver-compose.js'); D.M = await D.dc.loadManifest(); }
       if (step !== 3) return;
@@ -347,69 +378,49 @@ let wantDriver = false;
   }
   function toggleDrv(fx) { if (!D.spec) return; D.spec = D.dc.cleanSpec({ ...D.spec, [fx]: !D.spec[fx] }); paintAll(); composeDriver(); }
   function randomDrv() { if (!D.dc || !D.M) return; D.spec = D.dc.randomSpec(); paintAll(); composeDriver(); }
-  function originalDrv() { driver.clear(); D.spec = null; D.idle = null; flash(tr('orig') + ' ✓'); toStep(1); }   // back to the default driver; the next visit starts again from the default person
-  function paintBody() {
-    if (step === 3) { elM3.innerHTML = `<div class="gx-port"><canvas width="192" height="64"></canvas></div><div class="gx-body">${paintDriver()}</div>`; drawPortrait(); return; }
-    const c = categoriesFor(sel).find(x => x.id === cat) || categoriesFor(sel)[0];
-    elM2.innerHTML = `<div class="gx-body">${c.paint ? paintColour() : paintParts(c)}</div>`;
-  }
-  function paintFoot() {
-    const back = `<button class="pd-btn sm" data-nav data-gx="back" type="button"><span class="pd-in"><span class="pd-l1">${esc(step === 1 ? tr('back') : '◀ ' + tr('vehicles'))}</span></span></button>`;
-    const drv = `<button class="pd-btn sm" data-nav data-gx="driver" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('driverBtn'))}</span></span></button>`;
-    let main = '';
-    if (step === 3) {
-      elFoot.className = 'gx-foot f3'; elFoot.innerHTML = back + `<button class="pd-btn sm" data-nav data-gx="drrnd" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('random'))}</span></span></button><button class="pd-btn sm" data-nav data-gx="drorig" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('orig'))}</span></span></button><button class="pd-btn sm drive gx-go" data-nav data-gx="done" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('done'))} ✓</span></span></button>`;
-      return;
-    }
-    if (step === 1) {
-      const v = vehicleById(sel);
-      if (garage.ownsVehicle(sel)) main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="next" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('next'))} ▶</span></span></button>`;
-      else if (garage.cash >= v.price) main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="buyv" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('buy'))} · ${eur(v.price)}</span></span></button>`;
-      else main = `<div class="gx-need">${esc(tr('need'))}<b>${eur(v.price - garage.cash)}</b></div>`;
-    } else if (pending) {
-      const price = garage.partPrice(pending.part, pending.id);
-      if (garage.cash >= price) main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="buyp" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('buy'))} · ${eur(price)}</span></span></button>`;
-      else main = `<div class="gx-need">${esc(tr('need'))}<b>${eur(price - garage.cash)}</b></div>`;
-    } else main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="done" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('done'))} ✓</span></span></button>`;
-    const rnd = `<button class="pd-btn sm" data-nav data-gx="rndlook" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('random'))}</span></span></button>`;
-    elFoot.className = 'gx-foot f3'; elFoot.innerHTML = back + (step === 1 ? drv : rnd) + main;
-  }
+  function originalDrv() { driver.clear(); D.spec = null; D.idle = null; if (fromMenu && onExit) onExit(); else toStep(1); }   // back to the default driver; the next visit starts again from the default person
   function paintAll() {
     keep(() => {
-      elTabs.hidden = step === 1; elM1.hidden = step !== 1; elM2.hidden = step !== 2; elM3.hidden = step !== 3;
-      paintHead(); paintName(); paintFoot();
-      if (step === 1) paintBases(); else { paintTabs(); paintBody(); }
+      root.classList.toggle('drv', step === 3); elTurn.hidden = step !== 3;
+      paintTop(); paintBand(); paintInfo(); if (step === 3) drawPortrait();
     });
   }
 
   // ---- actions ----
+  let popMsg = '';
   const flash = msg => { popMsg = msg; popT = 1.6; };
   let nopeTimer = 0;
   function denyBuy() {   // tried to buy something the wallet cannot pay: the sound, and the "Servono altri" box goes red and shakes
     sfx('no');
-    const n = elFoot.querySelector('.gx-need'); if (!n) return;
+    const n = elPay.querySelector('.gx-need'); if (!n) return;
     n.classList.remove('gx-nope'); void n.offsetWidth; n.classList.add('gx-nope');
     clearTimeout(nopeTimer); nopeTimer = setTimeout(() => n.classList.remove('gx-nope'), 900);
   }
-  function focusFirst() {
-    const el = step === 1 ? elM1.querySelector(`[data-gx="base:${sel}"]`) : elTabs.querySelector('[aria-pressed=true]');
-    if (el) el.focus({ preventScroll: true });
-  }
+  const byKey = k => root.querySelector(`[data-gx="${k}"]`);
+  const firstEl = () => (step === 1 ? byKey('base:' + sel) : step === 2 ? byKey('tab:' + group) : byKey('dtab:' + D.tab));
+  function focusFirst() { firstEl()?.focus({ preventScroll: true }); }
   function toStep(n) {
     step = n; pending = null; hv = null; D.ver++;
-    if (n === 2) { garage.setVehicle(sel); const cats = categoriesFor(sel); cat = cats.some(c => c.id === lastCat[sel]) ? lastCat[sel] : 'paint'; if (Q.get('gcat') && cats.some(c => c.id === Q.get('gcat')) && !lastCat[sel]) cat = Q.get('gcat'); }
+    if (n === 1) sel = garage.type;
+    if (n === 2) { if (garage.ownsVehicle(sel)) garage.setVehicle(sel); else sel = garage.type; if (!groupsOf(sel).some(g => g[0] === group)) group = 'stile'; if (!catsOf(group, sel).includes(cat)) cat = catsOf(group, sel)[0]; }
     paintAll(); showPreview(); focusFirst();
   }
-  function setCat(c) { if (c === cat) return; cat = c; lastCat[sel] = c; pending = null; hv = null; paintAll(); showPreview(); }
+  function setGroup(g) {
+    if (g === 'mezzi') { if (step !== 1) toStep(1); return; }
+    if (step === 2 && g === group) return;
+    group = g; cat = null; toStep(2);
+  }
+  function setCat(c) { if (c === cat) return; cat = c; pending = null; hv = null; paintAll(); showPreview(); }
+  function setRail(r) { if (r === D.rail) return; D.rail = r; paintAll(); }
   function goBack() {
-    if (step === 2 || step === 3) { toStep(1); return true; }
+    if (step === 2 || (step === 3 && !fromMenu)) { toStep(1); return true; }
     return false;
   }
   function buyVehicle() {
     const had = garage.ownsVehicle(sel);
     if (!garage.buyVehicle(sel)) { sfx('no'); return; }
     if (!had) sfx('buy');
-    flash(tr('bought')); toStep(2);
+    flash(tr('bought')); garage.setVehicle(sel); paintAll(); showPreview(); focusFirst();
   }
   function buyPart() {
     if (!pending) return;
@@ -418,12 +429,11 @@ let wantDriver = false;
     if (!garage.buyPart(p.part, p.id)) sfx('no');
     else { if (!had) sfx('buy'); pending = null; garage.setPart(p.part, p.id, sel); flash(tr('bought')); paintAll(); showPreview(); }
   }
-  function pickBase(id, e) {
-    const was = downSel; sel = id; pending = null;
-    const touchFirst = lastPtr === 'touch' && e.detail && was !== id;
-    if (garage.ownsVehicle(id) && !touchFirst) return toStep(2);
-    paintDetail(); paintFoot(); showPreview();
-    if (!garage.ownsVehicle(id) && !touchFirst && garage.cash < vehicleById(id).price) denyBuy();   // a click on a vehicle that is not yours and not affordable
+  function pickBase(id, e) {   // one of yours: it is the one in use. One that is not: look at it, and the button to buy it is beside
+    sel = id; pending = null;
+    if (garage.ownsVehicle(id)) garage.setVehicle(id);
+    paintAll(); showPreview();
+    if (!garage.ownsVehicle(id)) { if (garage.cash < vehicleById(id).price) denyBuy(); else if (e && !e.detail) elPay.querySelector('button')?.focus({ preventScroll: true }); }
   }
   function pickOpt(part, id) {
     if (id === '' || garage.ownsPart(part, id)) { pending = null; garage.setPart(part, id, sel); } else pending = { k: 'part', part, id };
@@ -462,24 +472,25 @@ let wantDriver = false;
     const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
     const [k, a, c] = b.dataset.gx.split(':');
     if (k === 'base') pickBase(a, e);
-    else if (k === 'tab') setCat(a);
+    else if (k === 'tab') setGroup(a);
+    else if (k === 'rail') { if (step === 2) setCat(a); else setRail(a); }
     else if (k === 'opt') pickOpt(a, c || '');
     else if (k === 'liv') pickLiv(a);
     else if (k === 'bd') pickBody(a);
     else if (k === 'tr') pickTrim(a);
-    else if (k === 'next') toStep(2);
-    else if (k === 'driver') toDriver();
-    else if (k === 'dtab') { D.tab = a; paintAll(); }
+    else if (k === 'next') { group = 'stile'; cat = null; toStep(2); }
+    else if (k === 'dtab') setDtab(a);
     else if (k === 'dsp') setDrv(a, c);
     else if (k === 'dtg') toggleDrv(a);
+    else if (k === 'turn') turn(+a);
     else if (k === 'drrnd') randomDrv();
     else if (k === 'drorig') originalDrv();
     else if (k === 'rndlook') randomLook();
     else if (k === 'back') { if (!goBack() && onExit) onExit(); }
-    else if (k === 'done') { if (onExit) onExit(); }
     else if (k === 'buyv') buyVehicle();
     else if (k === 'buyp') buyPart();
   }
+  function setDtab(a) { if (D.tab === a) return; D.tab = a; D.rail = DRAIL[a][0][0]; paintAll(); }
   // browsing: the option under the pointer or the keyboard focus is previewed without being fitted
   function browse(next) {
     const same = (hv === null && next === null) || (hv && next && hv.k === next.k && hv.id === next.id && hv.part === next.part);
@@ -488,7 +499,7 @@ let wantDriver = false;
   }
   // colour chips carry no label: the row caption shows the name of the one under the pointer or focus
   function caption(el) {
-    for (const sm of elBody().querySelectorAll('.gx-sn small[data-def]')) sm.textContent = sm.dataset.def;
+    for (const sm of elBand.querySelectorAll('.gx-sn small[data-def]')) sm.textContent = sm.dataset.def;
     const sec = el && el.closest && el.closest('.gx-sec'), sm = sec && sec.querySelector('.gx-sn small[data-def]');
     if (sm && el.dataset.name) sm.textContent = el.dataset.name;
   }
@@ -501,21 +512,20 @@ let wantDriver = false;
     return null;
   };
   root.addEventListener('click', click);
-  root.addEventListener('pointerdown', e => { lastPtr = e.pointerType || 'mouse'; downSel = sel; }, true);
   root.addEventListener('focusin', e => {
     const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
     const [k, a] = b.dataset.gx.split(':');
-    if (k === 'base') { if (sel !== a) { sel = a; pending = null; paintDetail(); paintFoot(); showPreview(); } }
-    else if (k === 'tab') setCat(a);
-    else if (k === 'dtab') { if (D.tab !== a) { D.tab = a; paintAll(); } }
+    if (k === 'base') { if (sel !== a) { sel = a; pending = null; keep(() => { paintInfo(); for (const n of elBand.querySelectorAll('.gx-node')) n.setAttribute('aria-pressed', String(n === b)); }); showPreview(); } }
+    else if (k === 'tab') { if (b.matches(':focus-visible') || document.querySelector('.pd-kb')) setGroup(a); }
+    else if (k === 'rail') { if (document.querySelector('.pd-kb')) { if (step === 2) setCat(a); else setRail(a); } }
+    else if (k === 'dtab') setDtab(a);
     else { browse(hvOf(b)); caption(b); }
   });
   root.addEventListener('pointerover', e => {
     if (e.pointerType !== 'mouse') return;
     const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
-    const [k, a] = b.dataset.gx.split(':');
-    if (k === 'base') { if (sel !== a) { sel = a; pending = null; paintDetail(); paintFoot(); showPreview(); } }
-    else { browse(hvOf(b)); caption(b); }
+    const [k] = b.dataset.gx.split(':');
+    if (k === 'opt' || k === 'liv' || k === 'bd' || k === 'tr') { browse(hvOf(b)); caption(b); }
   });
   root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { if (hv) browse(null); caption(null); } });
   garage.onChange(() => { if (entered) { paintAll(); } });   // a fare paid while the garage is open updates the wallet
@@ -524,19 +534,20 @@ let wantDriver = false;
     enter() {
       entered = true; sel = Q.get('gveh') && vehicleById(Q.get('gveh')) ? vehicleById(Q.get('gveh')).id : garage.type; pending = null; hv = null; popT = 0;
       document.documentElement.classList.add('pd-in-garage'); scene.enter(garage.lookOf(sel));
-      step = 1; paintAll(); showPreview();
-      if (Q.get('gstep') === '2' && garage.ownsVehicle(sel)) toStep(2);
-      if (wantDriver) { wantDriver = false; toDriver(); }   // the welcome screen's Autista button (src/ui.js)
+      step = 1; fromMenu = false; paintAll(); showPreview();
+      document.documentElement.classList.add('pd-in-garage-ui');
+      if (Q.get('gstep') === '2' && garage.ownsVehicle(sel)) { const c = Q.get('gcat'), g = GROUPS.find(x => x[2] && c && x[2].includes(c)); group = g ? g[0] : 'stile'; cat = c; toStep(2); }
+      if (wantDriver) { wantDriver = false; fromMenu = true; toDriver(); }   // the Autista card of the main menu and the welcome screen's button (src/ui.js)
       if (Q.get('gstep') === 'driver') { if (Q.get('gtab') && DTABS.some(t => t[0] === Q.get('gtab'))) D.tab = Q.get('gtab'); toDriver(); }
     },
     driverNext() { wantDriver = true; },
-    leave() { entered = false; if (document.activeElement === elNameIn) elNameIn.blur(); pending = null; hv = null; scene.leave(); document.documentElement.classList.remove('pd-in-garage'); },
+    leave() { entered = false; if (document.activeElement === elNameIn) elNameIn.blur(); pending = null; hv = null; scene.leave(); document.documentElement.classList.remove('pd-in-garage', 'pd-in-garage-ui'); },
     render() { if (entered) paintAll(); },
     applyLang() { if (entered) paintAll(); },
     // Esc / B: one step back; returns false at step 1 so the shell leaves the garage
     back() { return entered ? goBack() : false; },
     // the control the shell focuses when the screen opens
-    focusEl() { return step === 1 ? elM1.querySelector(`[data-gx="base:${sel}"]`) : elTabs.querySelector('[aria-pressed=true]'); },
-    tick(dt) { if (popT > 0) { popT -= dt; if (popT <= 0) keep(paintHead); } },
+    focusEl: firstEl,
+    tick(dt) { if (popT > 0) { popT -= dt; if (popT <= 0) keep(paintTop); } },
   };
 }
