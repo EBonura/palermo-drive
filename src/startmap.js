@@ -24,13 +24,13 @@ const K_MAX = 1.4;                     // px per metre at full zoom (a street is
 const EV_KEY = 'palermoDrive.mapEvents';
 
 const L = {
-  spot: ['Luogo di partenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour ra Morti', 'Tour of Death'], shrine: ['Santuzza', 'Santuzza shrine'], friend: ['Amico', 'Friend'],
-  tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta presa', 'Tape collected'], player: ['Altro giocatore', 'Another player'], legend: ['Legenda', 'Legend'],
-  here: ['Amunì, paiti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sei qui', 'You are here'],
-  fare: ['Cliente', 'Fare'], carro: ['Festino', 'Festino float'], urgent: ['Corsa urgente', 'Urgent fare'], food: ['Cibo', 'Food'], pub: ['Pub', 'Pub'], race: ['Gara', 'Race'], rave: ['Rave', 'Rave'], leaf: ['Fuogghi', 'Leaves'], horns: ['Missione', 'Mission'], dump: ['Discarica', 'Landfill'], penna: ['Pinni', 'Pens'], night: ['di notte', 'at night'],
-  zin: ['Ingrandisci', 'Zoom in'], zout: ['Riduci', 'Zoom out'],
-  hintPad: ['Levetta sinistra: muovi · destra: puntatore · A: clicca · LT e RT: zoom · X: eventi · Y: lista', 'Left stick: pan · right stick: pointer · A: click · LT and RT: zoom · X: events · Y: list'],
-  hint: ['Frecce: muovi · + e −: zoom · Tab: luoghi · E: eventi · L: lista', 'Arrows: pan · + and −: zoom · Tab: places · E: events · L: list'],
+  spot: ['Puastu ri paittenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour ra Morti', 'Tour of Death'], shrine: ['Santuzza', 'Santuzza shrine'], friend: ['Amicu', 'Friend'],
+  tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta pigghiata', 'Tape collected'], player: ['N’avutru ca ghiuoca', 'Another player'], legend: ['Legenda', 'Legend'],
+  here: ['Amunì, paiti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Si ccà', 'You are here'],
+  fare: ['Cliente', 'Fare'], carro: ['Festino', 'Festino float'], urgent: ['Cuoisa ri prescia', 'Urgent fare'], food: ['Manciari', 'Food'], pub: ['Pub', 'Pub'], race: ['Cuoisa', 'Race'], rave: ['Rave', 'Rave'], leaf: ['Fuogghi', 'Leaves'], horns: ['Missioni', 'Mission'], dump: ['Discarica', 'Landfill'], penna: ['Pinni', 'Pens'], night: ['ri notti', 'at night'],
+  zin: ['Cchiù ranni', 'Zoom in'], zout: ['Cchiù nicu', 'Zoom out'],
+  hintPad: ['Levetta sinistra: muovi · destra: puntaturi · A: clicca · LT e RT: zoom · X: eventi · Y: lista', 'Left stick: pan · right stick: pointer · A: click · LT and RT: zoom · X: events · Y: list'],
+  hint: ['Frecci: muovi · + e −: zoom · Tab: puasti · E: eventi · L: lista', 'Arrows: pan · + and −: zoom · Tab: places · E: events · L: list'],
 };
 const KIND = ICON_COLOR;
 const THING = new Set(['granita', 'grill', 'manci', 'shrine', 'friend', 'carro']);   // the minimap's markers that stay where they are: they are on this map too
