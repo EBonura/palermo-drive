@@ -75,7 +75,7 @@ export const PUBS = [
     caller: 'vendor2',
     errand: {
       item: 'fiaschi', n: 8, window: [18, 6], who: 'Pietro', pay: 2.5, bonus: 12,
-      call: [['Ajutu! Mi sunnu cadduti i fiaschi ri Sangue ri Sicilia rû carrettu!', 'Help! My flasks of Sangue di Sicilia fell off the cart!'], ['Ni viremu â Taverna... ma sienza vinu un c’è Taverna!', 'See you at the Taverna... but with no wine there is no Taverna!'], ['Ao! U vinu duci sta ruzzuliannu pi tutta a città!', 'Hey! The sweet wine is rolling all over town!']],
+      call: [['Ajutu! Mi sciḍḍicaru i fiaschi ri Sangue ri Sicilia rû carrettu!', 'Help! My flasks of Sangue di Sicilia fell off the cart!'], ['Ni viremu â Taverna... ma sienza vinu un c’è Taverna!', 'See you at the Taverna... but with no wine there is no Taverna!'], ['Ao! U vinu duci sta ruzzuliannu pi tutta a città!', 'Hey! The sweet wine is rolling all over town!']],
       start: ['Attruova i fiaschi ri Sangue ri Sicilia!', 'Find the Sangue di Sicilia flasks!'],
       thanks: [['Sì n’angilu! Ti tegnu nu bicchieri ri Zibibbu!', 'You are an angel! I will keep a glass of Zibibbo for you!'], ['Saivata a serata! Veni â Taverna, offru iu!', 'Evening saved! Come to the Taverna, it is on me!']],
       none: [['Nianti? Mi tuccherà vinniri l’acqua...', 'Nothing? I will have to sell water...']],
