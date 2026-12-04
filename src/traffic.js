@@ -321,7 +321,7 @@ Object.assign(MODELS, buildPoliceModels());
   function biasRoute(v, outs, ws) {
     if (v.rt && arrotini) { arrotini.guide(v, outs, ws); return; }   // a knife-grinder keeps to his loop (src/arrotini.js)
     let gx, gz, away = false;
-    if (v.cop && v.cop.pursue) { gx = car.x; gz = car.z; }
+    if (v.cop && v.cop.pursue) { const a = v.cop.mob ? car : police.aim(); gx = a.x; gz = a.z; }   // the police drive to where they last saw you, the picciotti know their streets
     else if (v.flee) { gx = car.x; gz = car.z; away = true; }
     else if (v.home && (v.x - v.home[0]) ** 2 + (v.z - v.home[1]) ** 2 > 90 * 90) { gx = v.home[0]; gz = v.home[1]; }
     else return;
