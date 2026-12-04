@@ -695,6 +695,16 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     if (busy) return; busy = true;
     return across(async () => { go('start', { push: true }); await startMap.whenReady(4000); await garageFrames(2); }).catch(() => {}).then(() => { busy = false; });
   }
+  // The tap on the title. Who has not made the first choices yet (new players, and once those who already play) goes straight into them; Back from the first one is the menu, and Amunì asks again.
+  // Test links (?help=0) skip them unless they ask with ?ob=1.
+  const firstChoices = () => !onboardDone() && !(params.get('help') === '0' && params.get('ob') !== '1');
+  function leaveTitle() {
+    if (busy) return;
+    go('menu');
+    if (!firstChoices()) return;
+    garageUI.onboardNext({ multiplayer: document.documentElement.classList.contains('pd-mp'), done: () => leaveOnboard() });
+    enterGarage();
+  }
   function leaveOnboard() {   // from the last choice to the start map; Back from there goes to the menu, not into the choices again
     if (busy) return; busy = true;
     transition(async () => { go('start', {}); stack = ['menu']; await startMap.whenReady(4000); await garageFrames(2); }).catch(() => {}).then(() => { busy = false; });
@@ -1437,7 +1447,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     if (busy) return;
     if (game.state === 'over') return; // the sea's game-over overlay handles its own input
     if (game.state === 'play') { if (arrived && (a === 'ok' || a === 'back')) return answerArrival(a === 'ok'); if (a === 'pause' || a === 'back') openPause(); else if (a === 'map') openMap(); return; }
-    if (cur === 'title') { if (a === 'ok') go('menu'); return; }
+    if (cur === 'title') { if (a === 'ok') leaveTitle(); return; }
     if (a === 'pause' && game.state === 'pause') return closePause();
     if (a === 'back') { if (cur === 'garage' && garageUI.back()) return; if (cur === 'start' && startView === 'map' && startMap.closePop()) return; if (cur === 'missions' && (closeAsk() || closeCat())) return; if (stack.length) goBack(); else if (game.state === 'pause') closePause(); return; }
     if (a === 'ok') { const el = document.activeElement; if (cur && screens[cur] && el && el.closest && screens[cur].contains(el)) el.click(); return; }
@@ -1484,7 +1494,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     if (t !== menuBtn && t.dataset.do !== 'resume' && !t.classList.contains('pd-s-title')) sfx(t.dataset.do === 'back' || t.dataset.do === 'quit' ? 'back' : 'tick');   // (the menu button and Torna a guidare have the pause menu's own two sounds)
     if (t === menuBtn) return openPause();   // (the bar's own buttons, play or pause and next, carry data-do like the panel's)
     if (t === fsBtn) return fullscreen();
-    if (t.classList.contains('pd-s-title')) { gesture(); return go('menu'); }
+    if (t.classList.contains('pd-s-title')) { gesture(); return leaveTitle(); }
     if (t.dataset.v != null) { const o = OPTS.find(x => x.key === t.closest('[data-opt]').dataset.opt); return setOpt(o.key, typeof o.vals[0][0] === 'number' ? +t.dataset.v : t.dataset.v); }
     if (t.dataset.pt != null) return startFromList(t.dataset.pt);
     if (t.dataset.tape != null) return void tapes?.play?.(t.dataset.tape);   // the radio then announces the tape ('pd-radio') and the row is marked
