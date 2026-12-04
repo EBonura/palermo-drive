@@ -140,7 +140,7 @@ export default function setup(X) {
   let marker = null;
   const pin = { id: 'carro:festino', kind: 'carro', plain: true, name: 'Carro di Santa Rosalia', x: 0, z: 0, go: null };   // read by the start map through missions.events() (X.pins)
   const slot = { id: 'festino:1', kind: 'festino', sub: 'festino', name: 'Festino di Santa Rosalia', x: 0, z: 0, dx: 1, dz: 0, w: 6, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null, ped: 'nonno', callLine: L.call,
-    leash: () => ({ a: [slot.x, slot.z], b: slot.dest ? [slot.dest.x, slot.dest.z] : [slot.x, slot.z], r: 520 }), dest: null };
+    leash: () => ({ a: [slot.x, slot.z], b: slot.dest ? [slot.dest.x, slot.dest.z] : [slot.x, slot.z], r: slot.dest ? Math.max(520, 0.6 * Math.hypot(slot.dest.x - slot.x, slot.dest.z - slot.z) + 300) : 520 }), dest: null };
 
   // ---- a small kit: boxes, cylinders and spheres merged with their vertex colours
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
@@ -467,7 +467,10 @@ export default function setup(X) {
     start(s) {
       busy = true;
       const dest = s.dest || hospitalFor(s.x, s.z).dest, len = s.len || Math.hypot(dest.x - car.x, dest.z - car.z) * 1.35, base = s.pay || Math.round((8 + len / 90) * PAY_X * 2) / 2;
-      e = { slot: s, dest, phase: 'board', chars: s.callers.slice().map((id, i) => ({ id, seated: false, slot: i, next: 0 })), base, tips: 0, limit: len / 12 + 25, left: 0, t: 0, talkT: rnd(9, 14), doorT: 0, total: 0, dropT: 0 };
+      // the clock: the way to the hospital is far longer than the straight line (from 40 points along the Cassaro to the nearest hospital on the city's road graph: 1.9 times it
+      // at the median, 2.7 at most), so the limit is twice the straight line at 9 m/s plus 30 s; the old len / 12 + 25 asked for 14 m/s along the whole way at the median, and ran out
+      // some 200 m before the Civico in a test drive at a steady 40 km/h with no stop
+      e = { slot: s, dest, phase: 'board', chars: s.callers.slice().map((id, i) => ({ id, seated: false, slot: i, next: 0 })), base, tips: 0, limit: len / 1.35 * 2 / 9 + 30, left: 0, t: 0, talkT: rnd(9, 14), doorT: 0, total: 0, dropT: 0 };
       e.left = e.limit; s.callers = [];
       const i0 = e.chars[0] && pedestrians.info(e.chars[0].id);
       if (i0) { const id = pedestrians.spawnScripted(pick(LOOKS), i0.x + 0.8, i0.z + 0.4); if (id >= 0) e.chars.push({ id, seated: false, slot: 1, next: 0 }); }
