@@ -853,7 +853,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // ---- garage: vehicle, paint and tamarro parts (src/garage-ui.js) in their own scene (src/garage-scene.js) ----
   const garageScene = createGarageScene({ renderer, vehicle, game });
   const garageUI = setupGarageUI({ screen: screens.garage, button: ui.querySelector('[data-garage]'), scene: garageScene, getLang: () => lang, onExit: () => goBack() });
-  { const gc = screens.garage.querySelector('.pd-garage'), wc = screens.welcome.querySelector('.pd-wel'); garageScene.setPanel(() => ((cur === 'welcome' ? wc : gc)?.offsetWidth || 0) * vp.z); }   // the turntable frames the ride left of whichever panel is up
+  { const wc = screens.welcome.querySelector('.pd-wel'), own = garageScene.panel; garageScene.setPanel(() => (cur === 'welcome' ? (wc?.offsetWidth || 0) * vp.z : own?.())); }   // the turntable frames the ride left of whichever panel is up
 
   // ---- the radio on screen: the bar, the top of the menu panel (both fed by the radio's view, src/radio.js), the busy warning, the fullscreen button ----
   const npL = screens.side.querySelector('.pd-npl'), npN = screens.side.querySelector('.pd-npn'), npS = screens.side.querySelector('.pd-nps');
