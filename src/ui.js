@@ -43,7 +43,6 @@ const S = {
   welFermo: ['Ogni quaittiari talìa: si fai truappu buiḍḍiellu ti fannu u fiermu e ti futtinu i pìcciuli. Quannu parti a barra, sutta u nomu, in avutu a destra, niesci ru quaittiari prima ca finisci.', 'Every quarter is watching: cause too much chaos and you get stopped and robbed. When a bar starts under its name, top right, leave the quarter before it runs out.'], welGo: ['Parti', 'Drive'], welNeedName: ['Scrivi un nomu pi guidari online, o metti Offline.', 'Type a name to drive online, or pick Offline.'], welEarn: ['Guadagni euro cu i missioni pâ città, e ti sblocchi mezzi, vernici e pezzi.', 'Earn euros from missions around town to unlock rides, paint and parts.'],
   options: ['Opzioni', 'Options'],
   credits: ['Crediti', 'Credits'],
-  hubDriver: ['Autista', 'Driver'],
   hubGo: ['Amunì', 'Drive'],
   back: ['Arrieri', 'Back'],
   menu: ['Menu', 'Menu'],
