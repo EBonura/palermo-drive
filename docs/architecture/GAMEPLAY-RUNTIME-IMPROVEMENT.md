@@ -55,7 +55,16 @@ The jump arc is unchanged. Sliding and the buffered jump are new behaviour and w
 
 ### Commits
 
-Listed in the final table.
+- `0cb7c646` Move walker jump, fall and climb rules into the player controller profile and add jump buffer, coyote time and wall sliding
+- `0df680c4` Align texture-engine wall material assertions with the lease API
+- `8c8a6204` Start the gameplay runtime improvement report with the on-foot phase
+
+## Open items, in the order they will be taken
+
+1. Phase 1: rider posture. `src/vehicles/two-wheel-riders.js` draws the stock seated driver atlas on every two-wheeler and says in its own comment that correct hands and feet need dedicated rider artwork; `assets/peds/rider-atlas.js` and `assets/peds/rider-pose.js` exist but were not audited. The next step is a close-up capture of every two-wheeler category from the three view angles, then a decision on dedicated poses. Not started, and no new NPC rider model will be enabled before posture, movement, collisions and cost are checked.
+2. Phase 1: sprite orientation, stairs, slopes on streamed terrain and monument collisions need their own probes; the climb rule is covered by a synthetic wall, not yet by a staircase in the city.
+3. Phase 5: the intermittent `runtime-collision-browser` failure described above (the test waits for `detailAt === 2` at the car, which can already be true before the `world.teleport` callback has moved the car, and the title flyover camera can then take the streaming focus away).
+4. Phases 2, 3, 4 and 6 as listed below.
 
 ## Remaining phases
 
