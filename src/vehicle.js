@@ -12,7 +12,7 @@
 // The rolling-ball model in src/vehicle-sphere.js is the default for the yaw, grip, movement and wall part (same inputs and car fields); ?physics=classic gets the bicycle model.
 // ?speed=N scales every vehicle's speed and acceleration (default 1.5, 1 is the original feel); see SPEED_SCALE.
 import * as THREE from 'three';
-import { D, groundY, hooks } from './core.js';
+import { D, groundY, hooks, typing } from './core.js';
 import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
 import { buildVehicleModel, buildLocalRig, repaint, tickShared, geoKey } from './vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
@@ -1030,7 +1030,7 @@ export function createVehicle(env) {
     return nextOpen;
   }
   addEventListener('keydown', e => {
-    if (e.repeat || e.ctrlKey || e.metaKey) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || typing(e)) return;
     if (e.code === 'KeyV') cycleVehicle();
     else if (e.code === 'KeyL' && !car.onFoot) cycleLights();
     else if (e.code === 'BracketLeft' && !car.onFoot) lights.toggleIndicator('left');

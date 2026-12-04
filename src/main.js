@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear, groundY,
   Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer } from './core.js';
-import { hooks } from './core.js';
+import { hooks, typing } from './core.js';
 import { T } from './lang.js';   // one language at a time (src/lang.js)
 import { buildStreets, CURB } from './streets.js'; // street building moved out of main.js so world tiles reuse it
 import { createWorld } from './world.js';
@@ -324,6 +324,7 @@ function closestOnSeg(px, pz, s) {
 
 const keys = {};
 addEventListener('keydown', e => {
+  if (typing(e)) return;   // a name being typed is not driving: no camera, no reset, no jump to a spot on a digit
   keys[e.code] = true;
   if (e.code === 'KeyC' && !e.repeat) vehicle.cycleCamera();
   if (e.code === 'KeyR' && !e.repeat) { if (car.onFoot) { if (game.state === 'play') callVehicle(); } else placeAt(car.x, car.z); }

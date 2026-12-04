@@ -217,3 +217,6 @@ export function rasterMask(layers, aoi, k) {
   const it = rasterMaskIter(layers, aoi, k);
   for (;;) { const r = it.next(); if (r.done) return r.value; }
 }
+
+// true while the key goes into a text field (a name, the cloud code): the game's own keys leave those alone
+export const typing = e => { const t = e.target; return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')); };
