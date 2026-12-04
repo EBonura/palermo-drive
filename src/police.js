@@ -272,11 +272,14 @@ export function createPolice(env, T) {
   #pd-wanted .pw-bar { flex: 0 0 100%; height: 2px; margin-top: 3px; border-radius: 1px; background: rgba(255,255,255,.14); overflow: hidden; }   /* how close the escape is, under the line */
   #pd-wanted .pw-bar b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f5a9c9, #e8559a); transition: width .3s linear; }
   #pd-wanted.clear .pw-t { color: #fff; text-shadow: 0 0 8px #e8559a; }
-  #pd-busted { display: none; transform: skewX(-6deg); box-sizing: border-box; min-width: max(var(--obj), min(300px, 92vw)); max-width: var(--wide); padding: 10px 22px 12px; text-align: center; pointer-events: none;
+  #pd-busted { display: none; transform: skewX(-6deg); box-sizing: border-box; min-width: max(var(--obj), min(300px, 92vw)); max-width: var(--wide); padding: 10px 22px 12px; text-align: center; pointer-events: auto; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
     background: linear-gradient(90deg, rgba(11,7,9,.92), rgba(48,12,32,.9)); border-top: 4px solid #e8559a; border-bottom: 4px solid #1a1114; box-shadow: 0 6px 30px rgba(0,0,0,.55), 0 0 0 2px #e8559a; color: #fff;
     font-family: 'Racing Sans One','Barlow Condensed',Impact,sans-serif; }
   #pd-busted.on { display: block; animation: pd-busted-in .25s ease-out; }
   @keyframes pd-busted-in { from { opacity: 0; transform: skewX(-6deg) scale(.92); } }
+  #pd-busted.on.off { animation: pd-busted-out .2s ease-in forwards; pointer-events: none; }   /* sent away: a tap, a click, Enter or A on a pad, or its time is up */
+  @keyframes pd-busted-out { to { opacity: 0; scale: .92; } }
+  #pd-busted button { display: inline-flex; align-items: center; justify-content: center; min-width: 140px; min-height: 40px; margin: 10px 0 0; padding: 0 18px; border: 0; border-radius: 14px; cursor: pointer; color: #fff; font: 700 15px/1 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .08em; text-transform: uppercase; background: linear-gradient(90deg, #ff9a2e, #ff2d95); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); }
   .hz-moment:has(#pd-busted.on) .ev-result { display: none; }   /* one moment at a time: src/hud.js */
   #pd-busted > * { transform: skewX(6deg); }
   @media (max-width: 900px) {   /* a phone: the column it sits in is only as wide as the gap between the bars, so the card hangs centred under the top HUD instead, at its own width */
@@ -317,11 +320,17 @@ export function createPolice(env, T) {
   const card = document.createElement('div');
   card.id = 'pd-busted';
   zone('moment').appendChild(card);
+  const shut = () => { if (card.classList.contains('on')) card.classList.add('off'); };
+  card.addEventListener('animationend', e => { if (e.animationName === 'pd-busted-out') card.classList.remove('on', 'off'); });
+  // the player sends the card away and drives on at once; the fine is paid and the police leave you alone as long as before
+  function dismiss() { if (busted > 0) { busted = 0; shut(); } }
+  card.addEventListener('click', dismiss);
+  addEventListener('keydown', e => { if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && busted > 0 && !covered()) { e.preventDefault(); dismiss(); } });
   function bust() {
     const lv = Math.max(1, level()), want = FINE_PER_LEVEL * lv, fine = garage.debit(Math.min(want, garage.cash));
     const line = BUSTED_LINES[(Math.random() * BUSTED_LINES.length) | 0][langIdx()];   // the line in the language shown, no subtitle
-    card.innerHTML = `<h3>T’INCUCCIARU!</h3><p>${line}</p><div class="fine">${fine > 0 ? 'MULTA −€' + fine : 'MULTA €0 · SEI AL VERDE'}</div>`;
-    sfx('bust'); card.classList.add('on'); busted = 4.2; grace = 9; heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0;
+    card.innerHTML = `<h3>T’INCUCCIARU!</h3><p>${line}</p><div class="fine">${fine > 0 ? 'MULTA −€' + fine : 'MULTA €0 · SEI AL VERDE'}</div><button type="button"><i class="pdk" data-k="A"></i><span>${langIdx() ? 'Let’s go' : 'Amunì'}</span></button>`;
+    sfx('bust'); card.classList.remove('off'); card.classList.add('on'); busted = 4.2; grace = 9; heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0;
     for (const v of pursuers()) disengage(v);
     canotti.release();
     try { dispatchEvent(new CustomEvent('pd-busted', { detail: { fine } })); } catch (e) { /* no events */ }
@@ -448,7 +457,7 @@ export function createPolice(env, T) {
     if (document.documentElement.classList.contains('pd-title')) resetTrouble();   // and no neighbourhood score either
     if (heat > 0 && document.documentElement.classList.contains('pd-title')) { heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0; toastT = 0; for (const v of pursuers()) disengage(v); }
     if (toastT > 0) toastT -= dt;
-    if (busted > 0) { busted -= dt; if (busted <= 0) card.classList.remove('on'); }
+    if (busted > 0) { busted -= dt; if (busted <= 0) shut(); }
     if (grace > 0) grace -= dt;
     tickT += dt;
     if (tickT >= 0.25) { const d = tickT; tickT = 0; tick(d); }
