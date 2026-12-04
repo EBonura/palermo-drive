@@ -150,6 +150,9 @@ export async function compose(spec, { includeWalk = false } = {}) {
   const sp = cleanSpec(spec), st = stackOf(sp);
   const [sit, idle] = await Promise.all([frames(sp, st, 'sit', 2), frames(sp, st, 'idle', 0)]);
   if (!includeWalk) return { spec: sp, sit, idle };
-  const walk = await Promise.all([1, 3, 5, 7].map(i => frames(sp, st, 'walk', i)));
+  // The walk is only asked for when the player gets out on foot, so mid drive: one frame at a time, giving the screen back in between, instead of
+  // twelve sheets laid over one another in one go (a frame of 120 ms on the phone test)
+  const walk = [];
+  for (const i of [1, 3, 5, 7]) { await new Promise(r => setTimeout(r, 0)); walk.push(await frames(sp, st, 'walk', i)); }
   return { spec: sp, sit, idle, walk };
 }
