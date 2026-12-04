@@ -462,13 +462,9 @@ const pedestrian = (() => {
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.025; shadow.visible = false; shadow.renderOrder = 1; scene.add(shadow);
   return { sprite, shadow, uv, t: 0, cell: -1, flip: null, ready: false };
 })();
-// Jobs done in the vehicle: with one running you stay at the wheel (the passengers and the load ride on the vehicle, the clock and the
-// finish ring are the vehicle's). The university jobs have steps on foot and the pubs are places to stand in, so they are not here.
-const RIDE_JOBS = new Set(['fare', 'urgent', 'food', 'delivery', 'tour', 'festino', 'hit', 'quiet', 'wanderer', 'race', 'pedalo']);
 function setOnFoot(on) {
   if (on === onFoot) return;
   if (on && answerUp()) return;   // a call or a tape is asking: answer it first, by key, pad or tap alike (the keyboard's E already waited)
-  if (on && RIDE_JOBS.has(missions.state?.ev?.slot?.kind)) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Prima finisci u travagghiu!', 'Finish the job first!') } })); return; }   // DRAFT words for the owner
   if (on && (car.flying || car.wet > 0.05 || car.agl > 2)) return;
   if (on && Math.hypot(car.vx, car.vz) > 1) return;
   const exit = on ? safeExitPoint() : null;

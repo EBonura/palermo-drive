@@ -758,8 +758,13 @@ function build(env) {
   // ------------------------------------------------------------------------------------ the leash (every event)
   // Each event has an area (a ride: the corridor from the pick-up to the destination; the food and pub hunts: the place; a race: its track; the rave missions say their own, slot.leash()).
   // Leave it by more than the radius and the HUD tells you to come back, with a countdown; the countdown runs out and the mission is over (a failure: no pay, the usual result card).
+  // Out of the vehicle during a job that is done in it (the passengers and the load ride on it, the clock and the finish ring are its own): the same
+  // countdown, to get back in. The job itself stands still meanwhile (see update), so nothing is delivered on foot and no clock is gained by walking.
+  // The university jobs have steps on foot and the pubs are places to stand in, so they are not here.
   const LEASH_T = 20, LEASH_BACK = 45;   // seconds to come back; metres of margin to be counted as back inside
-  const leash = { t: LEASH_T, out: false };
+  const RIDE = new Set(['fare', 'urgent', 'food', 'delivery', 'tour', 'festino', 'hit', 'quiet', 'wanderer', 'race', 'pedalo']);
+  const afoot = () => !!car.onFoot && !!S.ev && RIDE.has(S.ev.slot.kind);
+  const leash = { t: LEASH_T, out: false, foot: false };
   const segDist = (px, pz, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = l2 ? clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / l2, 0, 1) : 0; return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t); };
   function leashArea(s) {
     if (s.leash) return s.leash();
@@ -771,22 +776,24 @@ function build(env) {
     if (s.kind === 'race') { const T0 = TRACKS[s.def.id], p = T0 && T0.pts; if (p && p.length > 1) { let cx = 0, cz = 0; for (let i = 0; i < p.length; i += 2) { cx += p[i]; cz += p[i + 1]; } cx /= p.length / 2; cz /= p.length / 2; let r = 0; for (let i = 0; i < p.length; i += 2) r = Math.max(r, Math.hypot(p[i] - cx, p[i + 1] - cz)); return { a: [cx, cz], b: [cx, cz], r: r + 320 }; } }
     return { a: [s.x, s.z], b: [s.x, s.z], r: s.kind === 'pub' ? 480 : 520 };
   }
-  function failEvent() {   // too far for too long: the card, a short pause, then the event is over like any failed one
+  function failEvent(foot) {   // too far for too long: the card, a short pause, then the event is over like any failed one
     const ev = S.ev; if (!ev || ev.failT > 0) return;
-    ev.failT = 3.6; leash.t = LEASH_T; leash.out = false; hud.leash(false); aim.on = false; S.phase = 'done';
-    hud.result(`<h3>${T('Finiu a missioni', 'Mission over')}</h3><div class="row"><span>${T("Ma runni stai jennu? Cos’inutili!", 'Where are you going? You useless thing!')}</span></div>`, 3.2);
+    ev.failT = 3.6; leash.t = LEASH_T; leash.out = leash.foot = false; hud.leash(false); aim.on = false; S.phase = 'done';
+    hud.result(`<h3>${T('Finiu a missioni', 'Mission over')}</h3><div class="row"><span>${foot ? T('U lassasti a mità!', 'You left it half done!') : T("Ma runni stai jennu? Cos’inutili!", 'Where are you going? You useless thing!')}</span></div>`, 3.2);
     say(pick(LEASH_LINES), driverPos, 0.2); raves.leashed(); horns.leashed(); dumps.leashed();   // a friend riding along (src/event-rave.js) gets out
   }
   const LEASH_LINES = [['Unni stai jennu?! Era ri ḍḍa banna!', 'Where are you going?! It was somewhere else!'], ['Vabbè, lassamu piàiddiri. Un mi puazzu firari i nuḍḍu.', 'Fine, I give up. You cannot count on anyone.']];
   function updateLeash(dt) {
     const ev = S.ev; if (!ev || S.phase === 'done' || ev.failT > 0) { if (leash.out) { leash.out = false; leash.t = LEASH_T; hud.leash(false); } return; }
-    const A = leashArea(ev.slot), d = segDist(car.x, car.z, A.a, A.b);
-    if (!leash.out && d > A.r) { leash.out = true; leash.t = LEASH_T; }
-    else if (leash.out && d < A.r - LEASH_BACK) { leash.out = false; leash.t = LEASH_T; hud.leash(false); }
+    const A = leashArea(ev.slot), d = segDist(car.x, car.z, A.a, A.b), foot = afoot();
+    if (foot !== leash.foot) { leash.foot = foot; if (foot && !leash.out) leash.t = LEASH_T; }   // stepping out starts the count; getting back in while far away keeps the one that was running
+    if (!leash.out && (d > A.r || foot)) { leash.out = true; if (!foot) leash.t = LEASH_T; }
+    else if (leash.out && !foot && d < A.r - LEASH_BACK) { leash.out = false; leash.t = LEASH_T; hud.leash(false); }
     if (!leash.out) return;
     leash.t -= dt;
-    hud.leash(true, T("Cosa nùtile unni stai jeannu? ", 'Where are you going, you useless thing? ') + Math.max(0, Math.ceil(leash.t)), T('Tuinna ccà ai a finiri a missioni!!!', 'Come back, you have to finish the mission!!!') + ' · ' + Math.round(Math.max(0, d - A.r + LEASH_BACK) / 10) * 10 + ' m');
-    if (leash.t <= 0) failEvent();
+    if (foot) hud.leash(true, T('Acchiana arrè! ', 'Get back in! ') + Math.max(0, Math.ceil(leash.t)), T('Sennò u travagghiu è piersu', 'Or the job is lost'));   // DRAFT words for the owner
+    else hud.leash(true, T("Cosa nùtile unni stai jeannu? ", 'Where are you going, you useless thing? ') + Math.max(0, Math.ceil(leash.t)), T('Tuinna ccà ai a finiri a missioni!!!', 'Come back, you have to finish the mission!!!') + ' · ' + Math.round(Math.max(0, d - A.r + LEASH_BACK) / 10) * 10 + ' m');
+    if (leash.t <= 0) failEvent(foot);
   }
 
   // ------------------------------------------------------------------------------------ test links: ?event=kind:id
@@ -816,6 +823,7 @@ function build(env) {
       else if (raceGo) knock(raceGo);
       else if (pubGo) knock(pubGo);
     } else if (S.ev.failT > 0) { if ((S.ev.failT -= dt) <= 0) endEvent(false, S.ev.slot.kind === 'race'); }
+    else if (afoot()) updateLeash(dt);   // out of the vehicle: the job waits, the countdown does not
     else { fares.update(dt); food.update(dt); pubs.updateEvent(dt); raves.update(dt); horns.update(dt); dumps.update(dt); pennas.update(dt); for (const k in X.kinds) X.kinds[k].update?.(dt); updateLeash(dt); }
     updateTalk(dt);
     hud.update(dt);
