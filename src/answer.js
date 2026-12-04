@@ -18,6 +18,21 @@ const CSS = `
 .pa button > span { overflow: hidden; text-overflow: ellipsis; }
 html.touch .pa button { min-height: 42px; font-size: 14px; }
 .pa button:active { filter: brightness(1.25); }
+/* the choice: the chosen button answers (a yes swells with a ring and a flash of light, a no is pressed in and shakes its head) while the other steps back; whoever
+   holds the card waits PICK_MS before taking it away */
+.pa.pick-yes, .pa.pick-no { pointer-events: none; }
+.pa.pick-yes, .pa.pick-yes .pa-yes { overflow: visible; }
+.pa.pick-yes .pa-yes { z-index: 1; animation: pa-yes .45s cubic-bezier(.2,1.4,.4,1) both; }
+.pa.pick-yes .pa-yes::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; animation: pa-flash .45s ease-out; }
+.pa.pick-yes .pa-no { animation: pa-back .3s ease-out both; }
+.pa.pick-no .pa-no { background: rgba(245,169,201,.4); animation: pa-no .42s ease-in-out both; }
+.pa.pick-no .pa-fill { display: none; }
+.pa.pick-no .pa-yes { animation: pa-back .3s ease-out both; }
+@keyframes pa-yes { 0% { transform: scale(1); box-shadow: inset 0 0 0 1.5px #fff, 0 0 0 0 rgba(255,154,46,.9); } 25% { transform: scale(.93); } 60% { transform: scale(1.12); } 100% { transform: scale(1.06); box-shadow: inset 0 0 0 2px #fff, 0 0 0 14px rgba(255,45,149,0); } }
+@keyframes pa-flash { 0% { opacity: 0; } 25% { opacity: .75; } 100% { opacity: 0; } }
+@keyframes pa-no { 0% { transform: translateX(0) scale(1); } 15% { transform: translateX(-7px) scale(.94); } 35% { transform: translateX(6px) scale(.94); } 55% { transform: translateX(-4px) scale(.95); } 75% { transform: translateX(2px) scale(.96); } 100% { transform: translateX(0) scale(.96); } }
+@keyframes pa-back { to { transform: scale(.88); opacity: .25; filter: grayscale(1); } }
+@media (prefers-reduced-motion: reduce) { .pa button, .pa button::after { animation-duration: 1ms !important; } }
 `;
 let styled = false;
 const live = new Set();   // the controls that are up, for the keys
@@ -37,7 +52,7 @@ export function createAnswer({ T, rank = 0 }) {
   const yes = el.querySelector('.pa-yes'), no = el.querySelector('.pa-no');
   let left = 0, secs = 1, on = false, said = null;
   const drain = () => { no.firstChild.style.transform = `scaleX(${Math.max(0, left / secs)})`; };   // (the fill is rewritten with the words, so it is looked up each time)
-  const self = { rank, press: k => { if (on && !said) said = k; } };
+  const self = { rank, press: k => { if (on && !said) { said = k; el.classList.add('pick-' + k); } } };
   yes.addEventListener('click', e => { e.stopPropagation(); self.press('yes'); });
   no.addEventListener('click', e => { e.stopPropagation(); self.press('no'); });
   function retext(o) {
@@ -47,7 +62,7 @@ export function createAnswer({ T, rank = 0 }) {
     drain();
   }
   function show(o) {
-    said = null; left = secs = o.secs || 9; on = true; live.add(self); retext(o);
+    said = null; el.classList.remove('pick-yes', 'pick-no'); left = secs = o.secs || 9; on = true; live.add(self); retext(o);
   }
   const stop = () => { on = false; live.delete(self); };
   function update(dt) {

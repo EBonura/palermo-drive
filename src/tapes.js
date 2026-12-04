@@ -35,6 +35,7 @@ html.touch:has(#pd-call.on) .pd-tapeoffer .pa button > span { display: none; }
 html.touch:has(#pd-call.on) .pd-tapeoffer .pa button::before { position: relative; z-index: 1; }
 html.touch:has(#pd-call.on) .pd-tapeoffer .pa-yes::before { content: ''; margin-left: 3px; border: solid transparent; border-width: 7px 0 7px 11px; border-left-color: #fff; }
 html.touch:has(#pd-call.on) .pd-tapeoffer .pa-no::before { content: '\\2715'; font-size: 15px; }
+.pd-tapeoffer:not(.on):has(.pick-yes, .pick-no) { transition: opacity .2s .42s, transform .2s .42s, visibility 0s .62s; }
 @media (prefers-reduced-motion: reduce) { .pd-tapeoffer { transition: none; } }
 `;
 
