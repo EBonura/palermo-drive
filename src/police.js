@@ -375,7 +375,7 @@ export function createPolice(env, T) {
     if (mobArea >= 0) for (const v of ps) if (!v.fly && areaId(v.x, v.z) === mobArea) v.stopT = Math.max(v.stopT || 0, 0.4);   // inside the quarter that hunts you: the police stand and wait
     if (heat > 0) {
       if (seen) { unseenT = 0; armed = true; } else if (mobArea >= 0) { /* the police wait at the border: the heat waits with them */ } else { unseenT += dt; if (unseenT > HIDE_S && (armed || time > startT + 15)) heat -= dt * COOL_RATE; } // cops that never found you let the heat go too
-      if (heat <= 0) { heat = 0; armed = false; toastT = 2.6; sfx('cool'); for (const v of ps) disengage(v); }
+      if (heat <= 0) { heat = 0; armed = false; toastT = 2.6; dispatchEvent(new Event('pd-escaped')); sfx('cool'); for (const v of ps) disengage(v); }
     }
     // box in: close cops with a line of sight leave the road graph and take a slot around the lapa
     let slot = 0;

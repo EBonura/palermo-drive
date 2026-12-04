@@ -315,10 +315,11 @@ export function createOnline(env) {
     panel.line(f.info.name || 'Player', SAID[lang()], PHRASES[f.phrase], false); chirp('say');
   }
   let lastSaid = -1e9;
+  let toldOnline = false;   // src/goals.js: you have been online
   function say(idx) {
     const now = performance.now(); if (!(idx >= 0 && idx < PHRASES.length) || now - lastSaid < SAY_GAP_MS) return false;
     if (!inSayReach() || !tx(sayFrame(idx))) { toast(tr('Nessuno vicino', 'Nobody close enough'), tr('Entro 1 km', 'Within 1 km'), true); return false; }
-    lastSaid = now;
+    lastSaid = now; dispatchEvent(new Event('pd-said'));
     panel.line(myName, SAID[lang()], PHRASES[idx], true);   // what you said, in the same form as on their screens (the bubble is over your car on theirs)
     return true;
   }
@@ -415,7 +416,7 @@ export function createOnline(env) {
     const p = followTarget(h); if (!p) { toast(tr('Non lo vedo ancora', 'Not in sight yet'), tr('Riprova tra un attimo', 'Try again in a moment'), true); return false; }   // in the list but not yet among the players the relay sends us (a tap that did nothing said nothing)
     following = h; followAt.x = p.x; followAt.z = p.z; followClock = 0; fguide.to(p.x, p.z);
     toast(tr(`Segui ${p.name || 'Player'}`, `Following ${p.name || 'Player'}`), tr('La strada blu sulla mappa', 'The blue way on the map'));
-    ev('follow', { handle: h }); return true;
+    ev('follow', { handle: h }); dispatchEvent(new Event('pd-followed')); return true;
   }
   function stopFollow(why) {
     if (!following) return;
@@ -506,6 +507,7 @@ export function createOnline(env) {
     if (freeLeft() <= 0 && garage.cash < DRINK_PRICE) { toast(tr('Sienza picciuli!', 'Not enough money'), `${DRINK_PRICE} €`, true); return false; }
     const id = (offerSeq = (offerSeq + 1) & 255);
     if (!sendOffer(best, new Uint8Array([4, kind, id]))) { toast(tr(`${nameOf(best)} un c’è cchiù`, `${nameOf(best)} is gone`), '', true); return false; }
+    dispatchEvent(new Event('pd-offered'));
     lastOfferAt = now; myOffer = { to: best, name: nameOf(best), id, kind, until: now + OFFER_TTL_MS };
     note(tr(`Offerta mandata a ${nameOf(best)}`, `Offer sent to ${nameOf(best)}`) + (freeLeft() > 0 ? tr(' · gratis', ' · free') : ''));
     return true;
@@ -788,6 +790,7 @@ export function createOnline(env) {
       const total = Math.max(onlineCount, linked + 1);
       let hear = 0; for (const p of others.values()) if (Number.isFinite(p.x) && now - p.lastRx < STALE_FAR_MS && Math.hypot(p.x - car.x, p.z - car.z) <= SAY_R) hear++;
       const near = inReach();
+      if (!toldOnline) { toldOnline = true; dispatchEvent(new Event('pd-online')); }
       panel.set({
         show: true, idle: !near, open: wheel.isOpen, label: tr('Abbannìa', 'Shout'), word: tr('Abbannìa', 'Shout'),
         title: total > 1 ? tr(`${total} giocatori online`, `${total} players online`) : 'Online',   // everybody connected, us included (the relay's count): the players the relay sends us are only the nearest few plus two far ones, so that was always 2 or so

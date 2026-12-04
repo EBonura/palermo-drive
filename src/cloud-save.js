@@ -15,7 +15,8 @@ import { RELAY_URL } from './online/relay-url.js';
 import { getLang } from './lang.js';
 
 const STORE = 'palermoDrive.cloud.v1';
-const KEYS = ['palermoDrive.garage.v1', 'palermoDrive.events.v1', 'palermoDrive.secrets.v1', 'palermoDrive.suca', 'palermoDrive.stadium.best.v1', 'palermoDrive.tapes.v1', 'palermoDrive.settings.v1'];   // the options stay last: KEYS.slice(0, -1) is the progress
+const KEYS = ['palermoDrive.garage.v1', 'palermoDrive.events.v1', 'palermoDrive.secrets.v1', 'palermoDrive.suca', 'palermoDrive.stadium.best.v1', 'palermoDrive.tapes.v1', 'palermoDrive.goals.v1', 'palermoDrive.settings.v1'];   // the options stay last: KEYS.slice(0, -1) is the progress
+const GOALS = 'palermoDrive.goals.v1';
 const NET = 'palermoDrive.net.v1', DRIVER = 'pd.driver';
 const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 // PERIOD: how often the page looks for a change (nothing is sent unless one is found). MIN_GAP: the least time between two uploads while the page is open and visible; 60 s since the owner's
@@ -45,7 +46,7 @@ export function createCloudSave() {
   const now = () => Date.now();
 
   // ---------- what is saved ----------
-  const progress = () => KEYS.slice(0, -1).some(k => rd(k) !== null);   // anything worth keeping (the options alone are not)
+  const progress = () => KEYS.slice(0, -2).some(k => rd(k) !== null);   // anything worth keeping (the options alone are not)
   function snapshot() {
     const e = {};
     for (const k of KEYS) { const v = rd(k); if (v !== null) e[k] = v; }
@@ -107,6 +108,7 @@ export function createCloudSave() {
     const apply = () => {
       restoring = true;   // the page is about to go: no upload of the old state
       for (const key of KEYS) if (typeof e[key] === 'string') wr(key, e[key]);
+      if (typeof e[GOALS] !== 'string') { try { localStorage.removeItem(GOALS); } catch (err) { /* ignore */ } }   // an older save: the goals it already meets are marked again, without paying (src/goals.js)
       if (typeof e[NET] === 'string') { const n = parse(e[NET]), cur = parse(rd(NET)) || {}; if (n && typeof n.name === 'string') wr(NET, JSON.stringify({ ...cur, name: n.name })); }
       if (typeof e[DRIVER] === 'string') { const d = parse(e[DRIVER]); if (d && typeof o.driver === 'string') wr(DRIVER, JSON.stringify({ ...d, png: o.driver })); }
       st.k = k; st.t = now(); st.h = undefined; st.hd = undefined; st.off = false; persist();   // this device now saves under that code
