@@ -639,7 +639,7 @@ export const TOUR = {
       serve: [['Teni, cavura cavura: manciala prima ca ti ripenti.', 'Here, piping hot: eat it before you change your mind.'], ['Eccuti a mafalda. Ti ricumannu u limuni.', 'Here is your mafalda. I recommend the lemon.']],
       driver: [['Una ri tri. U stòmucu ancora ci cridi.', 'One of three. The stomach still believes in it.'], ['Mafalda fatta. Uora u triplo, e s’avi a vìdiri.', 'Mafalda done. Now the triplo, and we shall see.']] },
     { name: ['FRIGGITORIA ra Stazioni', 'The friggitoria at the station'], item: ['Triplo', 'Triplo'],
-      arrive: [['Un triplo! Panella, crocchè e muddica: u cuntu u fai doppu.', 'A triplo! Panelle, croquette and breadcrumbs: do the maths afterwards.'], ['Cu veni ri u Tour ra Morti mancia ccà ô secunnu pizzuḍḍu.', 'Whoever comes on the Tour of Death eats here at the second leg.']],
+      arrive: [['Un triplo! Panella, crocchè e muḍḍica: u cuntu u fai doppu.', 'A triplo! Panelle, croquette and breadcrumbs: do the maths afterwards.'], ['Cu veni ri u Tour ra Morti mancia ccà ô secunnu pizzuḍḍu.', 'Whoever comes on the Tour of Death eats here at the second leg.']],
       serve: [['Ecculu, unto e cavuru. Un lu sbagghiari ri via.', 'There it is, greasy and hot. Do not drop it on the way.'], ['Triplo pi tia. Tantu u stòmucu è to.', 'A triplo for you. The stomach is yours anyway.']],
       driver: [['Du’ ri tri. Un mi sentu cchiù i gammi.', 'Two of three. I cannot feel my legs.'], ['Triplo fattu. Â gilateria ci vaju ’n carrozza.', 'Triplo done. I will go to the gelateria by carriage.']] },
     { name: ['GELATERIA CICCIU', 'Gelateria Cicciu'], item: ['Brioscia cu gelato', 'Brioche with gelato'],
@@ -1037,7 +1037,7 @@ export const FOOD = {
 // The rave missions: toasts, results and what people say. Palermitan, written by an agent (for the owner to correct); [Sicilian, English].
 export const RAVE_LINES = {
   thanks: [['Bravu! Uora sì ca s’abballa!', 'Well done! Now we dance!'], ['Casse sani sani! Sì u miegghiu lapista râ città!', 'Speakers safe and sound! You are the best driver in the city!']],
-  broken: [['Chi sfaciddu! I casse sunnu rutte... u rave finisci prima ri accuminciari.', 'What a mess! The speakers are broken... the rave is over before it starts.']],
+  broken: [['Chi sfaciḍḍu! I casse sunnu rutte... u rave finisci prima ri accuminciari.', 'What a mess! The speakers are broken... the rave is over before it starts.']],
   late: [['Taiddu assai! A genti si ni iu a casa.', 'Far too late! The people have gone home.']],
   hit: [['Crac! Attientu a i casse!', 'Crack! Mind the speakers!'], ['Ahia! Sunnu dilicati, ti l’aju dittu!', 'Ouch! They are delicate, I told you!']],
   leafThanks: [['Ahhh, chi bieḍḍa ciauru r’allegria! Grazzi, amicu.', 'Ahhh, what a lovely smell of cheer! Thanks, friend.']],

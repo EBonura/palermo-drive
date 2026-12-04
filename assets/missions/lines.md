@@ -1176,7 +1176,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### stop 2: FRIGGITORIA ra Stazioni (Triplo): the seller on arrival
 
-- Un triplo! Panella, crocchè e muddica: u cuntu u fai doppu.  
+- Un triplo! Panella, crocchè e muḍḍica: u cuntu u fai doppu.  
   _A triplo! Panelle, croquette and breadcrumbs: do the maths afterwards._
 - Cu veni ri u Tour ra Morti mancia ccà ô secunnu pizzuḍḍu.  
   _Whoever comes on the Tour of Death eats here at the second leg._

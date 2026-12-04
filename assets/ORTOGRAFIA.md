@@ -13,11 +13,11 @@ The game speaks **Palermitan**, written with the conventions of Cademia Sicilian
 ## The four Cademia conventions
 
 **ḍḍ** (U+1E0D, capital Ḍ U+1E0C) for the retroflex sound that comes from an old "ll". Always double, also at the start of a word.
-nuḍḍu, chiḍḍu, iḍḍu, bieḍḍu, cavaḍḍu, capiḍḍu, cappeḍḍu, cutiaḍḍu, ḍḍà, Turiḍḍu, Munnieḍḍu, siḍḍiari.
-Plain dd stays where the sound is not that one: taiddu, fridda, arrifriddari, addumannari, piàiddiri.
+nuḍḍu, chiḍḍu, iḍḍu, bieḍḍu, cavaḍḍu, capiḍḍu, cappeḍḍu, cutiaḍḍu, ḍḍà, Turiḍḍu, Munnieḍḍu, siḍḍiari, muḍḍica, sfaciḍḍu.
+Plain dd stays where the sound is not that one: taiddu, fridda, arrifriddari, addumannari, piàiddiri, cadduti, buiddiellu, and borrowed names such as Liddu (Lidl).
 Never ddr, ddh or a plain d in its place.
 
-**j** for the semiconsonant: aju (not haiu), vaju, staju, ajutu, jornu, jurnata, jocu, jennu, jittari (jeccati, bbajecca), telaju. Forms of "aviri" take no h: avìa.
+**j** where the sound comes from an old consonant (jornu, jiri) or separates two vowels (aju), not for a broken vowel (ieiba, bieḍḍu): aju (not haiu), vaju, staju, ajutu, jornu, jurnata, jocu, jennu, jittari (jeccati, bbajecca), telaju. Forms of "aviri" take no h: avìa.
 The owner's ghiucari and gghiri stay.
 
 **No apostrophe** where a sound is gone for good: na, nu, sta, stu, sti, nùtile, ccà, n'angilu (not ’na, ’sti). The preposition ’n keeps it: ’n vacanza.
@@ -35,6 +35,10 @@ Also when a word ends in two vowels that are separate syllables and the first is
 - No apostrophe on nta, ncapu, ntô. ppì and mmia keep the double consonant.
 - The curly apostrophe (’).
 - Buttons that mean "go" say "Amunì". The refuse button is "No mi siḍḍia".
+
+## No exempt words
+
+There is no list of words the standard skips. A word keeps its spelling only when the rules themselves leave it as it is. If its origin is unclear, ask the owner; don't leave it silently.
 
 ## What this does not touch
 
