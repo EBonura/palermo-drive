@@ -477,6 +477,7 @@ function setOnFoot(on) {
   footJumpHeld = !!keys.Space;
   footJumpRequested = false;
   footCoyote = footBuffer = 0;
+  footTurn = 0;
   if (on) {
     const dimensions = vehicle.getDimensions();
     lastVehiclePose = { x: car.x, z: car.z, y: groundY(car.x, car.z) + car.lift + car.hop, deck: car.deck || 0, th: car.th, exit, ...dimensions };
@@ -725,26 +726,29 @@ callButton.addEventListener('click', () => { if (game.state === 'play' && onFoot
 zone('act').appendChild(callButton);
 // On the touch pads there is no run button: on foot you always run (the owner, 4 Dec 2026). A keyboard or a controller walks and runs as before.
 const touchRun = () => { const c = document.documentElement.classList; return c.contains('touch') && !c.contains('pd-gp'); };
+// Left and right turn the walker and the camera together, they never step sideways (the owner, 4 December 2026). Forward is where the camera looks; back is a slower step
+// backwards, still facing ahead, so the camera never has to swing round. A turn of the view is positive to the left.
+const FOOT_TURN = 2.4;   // rad/s
+let footTurn = 0;
 function walkPhysics(dt) {
-  const look = Number(!!keys.KeyX) - Number(!!keys.KeyZ);
-  if (look) vehicle.turnFootView(look * 2.4 * dt);
+  const look = Number(!!keys.KeyZ) - Number(!!keys.KeyX);
+  if (look) vehicle.turnFootView(look * FOOT_TURN * dt);
   const forward = Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown));
-  const strafe = Number(!!(keys.KeyD || keys.ArrowRight)) - Number(!!(keys.KeyA || keys.ArrowLeft));
-  const moveLen = Math.hypot(forward, strafe), run = !!(keys.ShiftLeft || keys.ShiftRight) || touchRun();
-  const speed = run ? 6.2 : 1.55;
+  const side = Number(!!(keys.KeyA || keys.ArrowLeft)) - Number(!!(keys.KeyD || keys.ArrowRight));
+  const turn = Math.max(-1, Math.min(1, side - (car.footStick || 0)));   // car.footStick: the pad's left stick, in proportion (src/gamepad.js)
+  footTurn += (turn * FOOT_TURN - footTurn) * (1 - Math.exp(-(turn ? 9 : 25) * dt));   // a tap is a small turn, and it stops as soon as you let go
+  if (Math.abs(footTurn) > 0.01) { vehicle.turnFootView(footTurn * dt); car.th = car.footViewHeading; }
+  const run = !!(keys.ShiftLeft || keys.ShiftRight) || touchRun(), moveLen = Math.abs(forward);
+  const speed = (run ? 6.2 : 1.55) * (forward < 0 ? 0.5 : 1);
   let targetX = 0, targetZ = 0;
   const slapped = brawl.stunned();
   if (slapped) { car.vx = targetX = slapped.vx; car.vz = targetZ = slapped.vz; }
-  else if (moveLen > 0) {
-    // Move relative to the chase camera: W/S forward and A/D strafe, as expected on foot.
+  else if (forward) {
     const viewAngle = filmCam || freeCam
       ? Math.atan2(car.x - camera.position.x, car.z - camera.position.z)
       : car.footViewHeading;
-    const f = forward / moveLen, s = strafe / moveLen;
-    const dx = Math.sin(viewAngle) * f + Math.cos(viewAngle) * s;
-    const dz = Math.cos(viewAngle) * f - Math.sin(viewAngle) * s;
-    car.th = Math.atan2(dx, dz);
-    targetX = dx * speed; targetZ = dz * speed;
+    car.th = viewAngle;
+    targetX = Math.sin(viewAngle) * forward * speed; targetZ = Math.cos(viewAngle) * forward * speed;
   }
   const blend = 1 - Math.exp(-(moveLen ? 12 : 18) * dt);
   car.vx += (targetX - car.vx) * blend; car.vz += (targetZ - car.vz) * blend;
@@ -1039,7 +1043,7 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointermove', e => {
   if (!footLookDrag || footLookDrag.id !== e.pointerId || !canLookOnFoot()) return;
-  vehicle.turnFootView((e.clientX - footLookDrag.x) * 0.006, (e.clientY - footLookDrag.y) * 0.004);
+  vehicle.turnFootView((footLookDrag.x - e.clientX) * 0.006, (e.clientY - footLookDrag.y) * 0.004);
   footLookDrag.x = e.clientX;
   footLookDrag.y = e.clientY;
 });

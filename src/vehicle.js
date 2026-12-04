@@ -727,7 +727,7 @@ export function createVehicle(env) {
     }
     if (rig) rig.driver.visible = !walking;
     let dist0 = 5.8 * T.camK, h = 2.7 * T.camK;
-    if (walking) { dist0 = 4.2; h = 2.15 + (car.footViewPitch || 0) * 3; }
+    if (walking) { dist0 = 6.4; h = 3.3 + (car.footViewPitch || 0) * 3; }
     else if (overhead) { dist0 = 3; h = 130; }
     else if (carViews && m === 3) { dist0 = 10 * T.camK; h = 5 * T.camK; }
     else if (!carViews && m === 1) { dist0 = 13 * T.camK; h = 7 * T.camK; }
@@ -751,13 +751,15 @@ export function createVehicle(env) {
       if (viewBlock) t = Math.min(t, viewBlock(car.x, car.z, p.x, p.z));   // trunks, poles, kiosks: the same pull-in as a wall
       const kT = t < 1 ? Math.max(0.15, t * 0.85) : 1;
       cam.pull += (kT - cam.pull) * (kT < cam.pull ? 1 : Math.min(1, 5 * dt));   // in at once, back out over a fraction of a second: a pole going by is a nudge, not a jolt
-      if (cam.pull < 0.995) { const k = cam.pull; p.x = car.x + (p.x - car.x) * k; p.z = car.z + (p.z - car.z) * k; p.y += (1 - k) * 2.5; }
+      if (cam.pull < 0.995) { const k = cam.pull; p.x = car.x + (p.x - car.x) * k; p.z = car.z + (p.z - car.z) * k;
+        if (walking) p.y -= (1 - k) * Math.max(0, p.y - gy - 2.5);   // on foot a wall behind brings the camera in and down to just over the head: from straight above the walker was a flat disc
+        else p.y += (1 - k) * 2.5; }
     }
     if (!overhead && !car.flying) camClear.apply(p, car, gy, dt, Math.abs(sy) + car.hop * 0.6);   // under the roof of a tunnel, a gate or a flyover (src/camera-clear.js)
     const lvC = car.flying || !hooks.level ? NaN : hooks.level(p.x, p.z, gy + 1.2);   // the deck or tunnel floor under the camera itself: the car may be out of the tunnel while the camera is still in it, or the other way round
     p.y = Math.max(p.y, (lvC === lvC ? lvC : groundY(p.x, p.z) + (car.flying ? 0 : car.deck || 0)) + 1.2);   // (on a deck the camera stays above the deck, in a tunnel under the roof)
     camera.position.set(p.x + sx, p.y + sy + (overhead ? 0 : car.hop * 0.6), p.z + sz);
-    const look = f.clone().multiplyScalar(walking ? 0.65 : overhead ? 0 : 3.5).add(_p.set(car.x, walking ? gy + 1.0 : camState.lookY, car.z));
+    const look = f.clone().multiplyScalar(walking ? 1.8 * cam.pull * cam.pull : overhead ? 0 : 3.5).add(_p.set(car.x, walking ? gy + 1.0 : camState.lookY, car.z));
     camera.lookAt(look);
     if (cam.roll) camera.rotateZ(cam.roll);
     // Near plane: depth precision far away grows with it, so it sits as far out as the view allows (0.5 m let distant walls fight on phones with a coarse
