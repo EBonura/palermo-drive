@@ -105,21 +105,47 @@ const mul = (a, b) => new THREE.Matrix4().multiplyMatrices(a, b);
 const tr = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 const rotY = (a) => new THREE.Matrix4().makeRotationY(a);
 
+function addPart(parent, k, geo) {
+  const m = MATS[k];
+  const { noShadow, ...mo } = m.opts;   // noShadow is ours (castShadow below), not a material parameter
+  const mat = m.mat || (m.mat = new THREE.MeshStandardMaterial({ map: m.map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo }));
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = !m.opts.noShadow; mesh.receiveShadow = true; mesh.name = 'landmarks-' + k;
+  parent.add(mesh);
+  return mesh;
+}
 function finish(parent) {
   const out = {};
   for (const k in MATS) {
     if (!BINS[k].length) continue;
     const merged = mergeGeometries(BINS[k], false);
-    const m = MATS[k];
-    const { noShadow, ...mo } = m.opts;   // noShadow is ours (castShadow below), not a material parameter
-    const mat = m.mat || (m.mat = new THREE.MeshStandardMaterial({ map: m.map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo }));
-    const mesh = new THREE.Mesh(merged, mat);
-    mesh.castShadow = !m.opts.noShadow; mesh.receiveShadow = true; mesh.name = 'landmarks-' + k;
-    parent.add(mesh); out[k] = merged.attributes.position.count / 3;
+    addPart(parent, k, merged); out[k] = merged.attributes.position.count / 3;
     weld(merged);
     BINS[k] = [];
   }
   return out;
+}
+
+// A model is built again when the lapa comes back to a tile that was dropped, in one go, and that is a long frame (Quattro Canti some 160 ms on a slow phone).
+// So a copy of the last few models' geometry is kept in memory and used instead, while the ground under them reads the same as when they were built (a
+// neighbour tile that was not in yet gives other heights, and then the model is built again). The picture is the same: the same arrays, the same materials.
+// ?lmcache=off builds every time, as before.
+const REBUILT = new Map(), REBUILT_MAX = 24 * 1024 * 1024;   // name -> { probe, parts: [[material key, geometry]], tris, lamps, bytes }; at most 24 MB in all, the oldest go first
+let rebuiltBytes = 0;
+function groundProbe(name) {   // the ground at the model's centre and at eight points around it
+  const [x, z, r] = BUILD_AT[name], out = [groundY(x, z)];
+  for (let i = 0; i < 8; i++) out.push(groundY(x + Math.cos(i * Math.PI / 4) * r * 0.7, z + Math.sin(i * Math.PI / 4) * r * 0.7));
+  return out;
+}
+function keepBuilt(name, probe, group, tris) {
+  const parts = [], bytesOf = g => (g.index ? g.index.array.byteLength : 0) + Object.values(g.attributes).reduce((a, at) => a + at.array.byteLength, 0);
+  let bytes = 0;
+  for (const mesh of group.children) { const g = mesh.geometry.clone(); bytes += bytesOf(g); parts.push([mesh.name.slice('landmarks-'.length), g]); }
+  const old = REBUILT.get(name); if (old) { rebuiltBytes -= old.bytes; REBUILT.delete(name); }
+  if (bytes > REBUILT_MAX) return;
+  REBUILT.set(name, { probe, parts, tris, lamps: name === 'Quattro Canti' ? QC_LAMPS.slice() : null, bytes }); rebuiltBytes += bytes;
+  for (const [n, e] of REBUILT) { if (rebuiltBytes <= REBUILT_MAX) break; rebuiltBytes -= e.bytes; REBUILT.delete(n); }
+  if (location.search.includes('lmstats')) console.log('landmark kept', name, (bytes / 1e6).toFixed(2), 'MB, all kept', (rebuiltBytes / 1e6).toFixed(2), 'MB');
 }
 
 // ---------- painters ----------
@@ -2658,8 +2684,17 @@ export const CENTRO_LANDMARKS = BUILDERS.map(([name, fn]) => ({
     const t0 = performance.now();
     initMaterials();
     const group = new THREE.Group(); group.name = 'landmark ' + name;
-    try { CUR = name; fn(ctx); } catch (e) { console.error('landmark ' + name + ' failed', e); }
-    const per = finish(group), tris = Object.values(per).reduce((a, b) => a + b, 0);
+    const probe = groundProbe(name), kept = REBUILT.get(name);
+    let tris;
+    if (kept && kept.probe.every((y, i) => y === probe[i])) {   // the same ground as when it was built: the kept geometry, not the whole model again
+      for (const [k, geo] of kept.parts) addPart(group, k, geo.clone());
+      tris = kept.tris;
+      if (name === 'Quattro Canti') { QC_LAMPS.length = 0; QC_LAMPS.push(...kept.lamps); }
+    } else {
+      try { CUR = name; fn(ctx); } catch (e) { console.error('landmark ' + name + ' failed', e); }
+      const per = finish(group); tris = Object.values(per).reduce((a, b) => a + b, 0);
+      if (!location.search.includes('lmcache=off')) keepBuilt(name, probe, group, tris);
+    }
     STATS[name] = tris; group.userData.tris = tris;
     if (name === 'Quattro Canti' && QC_LAMPS.length) { group.userData.lampPts = new Float32Array(QC_LAMPS); setTimeout(() => dispatchEvent(new Event('pd-lamps-changed')), 0); }
     window.__landmarkTris = { total: Math.round(Object.values(STATS).reduce((a, b) => a + b, 0)), per: STATS };
