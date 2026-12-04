@@ -37,6 +37,7 @@ import { dumpGround, dumpSurf } from './discarica-ground.js';   // the pit and t
 import { raveGround, raveSurf, raveWood, raveWoodTile } from './rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/rave.js)
 import { treeCleared } from './tree-clear.js';
 import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, disposeQuayMeshes } from './quays.js';   // the harbour's quays (board item n10)
+import { buildLater, finishNext } from './lmc-kit.js';   // the landmark models' painting and welding, done a piece at a time
 import { CENTRO_LANDMARKS } from './landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
 
 const T = 500;
@@ -1504,8 +1505,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const l of lms) { // landmark models standing in for those generic buildings
       // a model reads the ground under its whole footprint: wait (8 s at most) for the tiles round it that are on their way, so it stands on the streamed ground and not on the far grid
       for (let t0 = performance.now(); t.want >= 2 && performance.now() - t0 < 8000 && lmNeighboursPending(l);) yield new Promise(r => setTimeout(r, 200));
-      try { const o = l.build(ctx); if (o) { bg.add(o); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/engine-lean.js)
+      try { const o = buildLater(() => l.build(ctx)); if (o) { bg.add(o); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/engine-lean.js)
     }
+    while (finishNext()) if (sliceOver()) yield;   // the models' textures and welds, one at a time (src/lmc-kit.js): all done before they go into the scene
     if (t.want < 2) { disposeObj(bg); return; }
     yield* place(t, 'bldFull', bg);
     setPart(t, 'bldLow', null);
