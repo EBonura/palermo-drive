@@ -34,6 +34,7 @@ const SOON = 250;      // m: a turn nearer than this is announced
 const BEND = 0.8;      // rad of change of heading over 24 m of route that counts as a turn
 
 export function createTurnSign({ car, guide, T }) {
+  const viewTh = () => (car.onFoot && car.footViewHeading != null ? car.footViewHeading : car.th);   // heading up means the way the camera looks: on foot that is the view, not the way the walker faces
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'pd-turn';
   el.innerHTML = '<svg viewBox="0 0 48 48"><path fill="none" stroke="#ff4fa3" stroke-width="8"/></svg><div><span></span><small></small></div>';
@@ -82,7 +83,7 @@ export function createTurnSign({ car, guide, T }) {
     wait = 0.2;
     const r = guide.route();
     if (!r) {
-      const rel = Math.atan2(x - car.x, z - car.z) - car.th;
+      const rel = Math.atan2(x - car.x, z - car.z) - viewTh();
       set('straight', dist(Math.hypot(x - car.x, z - car.z)), '', Math.round(-rel * 180 / Math.PI) + 'deg');
       show(true, false); return;
     }
@@ -91,7 +92,7 @@ export function createTurnSign({ car, guide, T }) {
       for (let i = 1; i < cum.length; i++) cum[i] = cum[i - 1] + Math.hypot(r[i * 2] - r[i * 2 - 2], r[i * 2 + 1] - r[i * 2 - 1]);
     }
     const s0 = guide.state().s0, left = cum[cum.length - 1] - s0, h = heading(s0 + 5), turn = nextTurn(s0);
-    if (Math.cos(h - car.th) < -0.5 && left > 30) set('back', dist(left), T('gira', 'turn round'), '0deg');
+    if (Math.cos(h - viewTh()) < -0.5 && left > 30) set('back', dist(left), T('gira', 'turn round'), '0deg');
     else if (turn) set(turn.a > 0 ? 'left' : 'right', dist(turn.d), T('poi ', 'then ') + dist(left), '0deg');
     else set('straight', dist(left), T('dritto', 'straight on'), '0deg');
     show(true, true);
