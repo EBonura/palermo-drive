@@ -47,14 +47,26 @@ export function defMat(key, w, h, texM, paint, opts = {}) {
   if (!d) DEFS[key] = { w, h, texM, paint, opts };
   else if (!CLASH.has(key) && (d.w !== w || d.h !== h || String(d.texM) !== String(texM) || String(d.paint) !== String(paint) || JSON.stringify(d.opts) !== JSON.stringify(opts))) { CLASH.add(key); console.warn(`defMat: material key "${key}" is defined twice with different settings, the first definition is used`); }
 }
+// A model built for the streamed city (src/world.js) leaves its painting and welding for later: built in one go a monument was a 20 to 65 ms step on the throttled
+// phone test, painting two fifths of it. buildLater() queues them, and the caller runs finishNext() until it answers false, giving the screen back in between,
+// before the model goes into the scene. Anyone else who asks for a material that is still waiting gets it painted there and then.
+let LATER = false;
+const JOBS = [], UNPAINTED = new Map();   // key -> its paint job
+export function buildLater(fn) { LATER = true; try { return fn(); } finally { LATER = false; } }
+export function finishNext() { const job = JOBS.shift(); if (job) job(); return JOBS.length > 0; }
 function getMat(key) {
-  if (CACHE[key]) return CACHE[key];
+  if (CACHE[key]) { if (!LATER) UNPAINTED.get(key)?.(); return CACHE[key]; }
   const d = DEFS[key]; let map = null;
   if (d.paint) {
     const cv = document.createElement('canvas'); cv.width = d.w; cv.height = d.h;
     const coat = coatOf(key, d.w), paint = coat ? (g, w, h) => { d.paint(g, w, h); weather(g, w, h, key, coat); } : d.paint;   // (the coat is part of the painter, so a repaint keeps it)
-    paint(cv.getContext('2d'), d.w, d.h);
-    map = freeCanvas(new THREE.CanvasTexture(cv), paint); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+    const t = map = new THREE.CanvasTexture(cv);
+    const draw = () => { paint(cv.getContext('2d'), d.w, d.h); freeCanvas(t, paint); t.needsUpdate = true; };
+    if (LATER) {
+      const job = () => { if (UNPAINTED.delete(key)) draw(); };
+      UNPAINTED.set(key, job); JOBS.push(job);
+    } else draw();
+    map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   }
   const { noShadow, ...mo } = d.opts;
   return CACHE[key] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo });
@@ -68,7 +80,7 @@ export function end(name) {
     const merged = mergeGeometries(BINS[k], false);
     const mesh = new THREE.Mesh(merged, getMat(k));
     mesh.castShadow = !DEFS[k].opts.noShadow; mesh.receiveShadow = true; mesh.name = name + ':' + k;
-    weld(merged);
+    if (LATER) JOBS.push(() => weld(merged)); else weld(merged);
     g.add(mesh);
   }
   g.userData.tris = Math.round(TRIS);
@@ -103,12 +115,12 @@ export function part(key, g0, o = {}) {
   const uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
   const tm = DEFS[key].texM;
   _c.set(o.c || '#ffffff');
-  const keep = o.uv === 'keep', uk = o.uvk || [1, 1], uo = o.uvo || [0, 0];
+  const P = pos.array, N = nor?.array, keep = o.uv === 'keep', uk = o.uvk || [1, 1], uo = o.uvo || [0, 0];
   for (let i = 0; i < n; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
     if (keep) { uv[i * 2] = g.attributes.uv.getX(i) * uk[0] + uo[0]; uv[i * 2 + 1] = g.attributes.uv.getY(i) * uk[1] + uo[1]; }
     else {
-      const nx = nor.getX(i), ny = nor.getY(i), nz = nor.getZ(i);
+      const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
       if (Math.abs(ny) > 0.6) { uv[i * 2] = x / tm[0]; uv[i * 2 + 1] = z / tm[1]; }
       else { uv[i * 2] = (x * nz - z * nx) / tm[0]; uv[i * 2 + 1] = y / tm[1]; }
       uv[i * 2] += uo[0]; uv[i * 2 + 1] += uo[1];
