@@ -525,6 +525,7 @@ function updateFootButton() {
   jumpButton.hidden = !onFoot || game.state !== 'play';
   punchButton.hidden = !onFoot || game.state !== 'play';
   callButton.hidden = !onFoot || game.state !== 'play';
+  document.documentElement.classList.toggle('pd-foot', onFoot);   // the touch pads change with it (src/mobile.css)
   updateStealPrompt();
 }
 addEventListener('pd-lang', updateFootButton);
@@ -719,12 +720,14 @@ const labelCall = () => { callButton.replaceChildren(...keyed('B', T('R · CHIAM
 labelCall(); addEventListener('pd-lang', labelCall);
 callButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) callVehicle(); });
 zone('act').appendChild(callButton);
+// On the touch pads there is no run button: on foot you always run (the owner, 4 Dec 2026). A keyboard or a controller walks and runs as before.
+const touchRun = () => { const c = document.documentElement.classList; return c.contains('touch') && !c.contains('pd-gp'); };
 function walkPhysics(dt) {
   const look = Number(!!keys.KeyX) - Number(!!keys.KeyZ);
   if (look) vehicle.turnFootView(look * 2.4 * dt);
   const forward = Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown));
   const strafe = Number(!!(keys.KeyD || keys.ArrowRight)) - Number(!!(keys.KeyA || keys.ArrowLeft));
-  const moveLen = Math.hypot(forward, strafe), run = !!(keys.ShiftLeft || keys.ShiftRight);
+  const moveLen = Math.hypot(forward, strafe), run = !!(keys.ShiftLeft || keys.ShiftRight) || touchRun();
   const speed = run ? 6.2 : 1.55;
   let targetX = 0, targetZ = 0;
   const slapped = brawl.stunned();
@@ -900,6 +903,7 @@ function updateHud(dt) {
 // ---------- loop ----------
 // Touch controls, landscape prompt and HUD layout for phones write into the same keys map.
 const mobile = setupMobile({ keys, camState, renderer, camera });
+mobile.adopt({ exit: actionButton, steal: vehiclePrompt.el, call: callButton, punch: punchButton });   // in this order: src/mobile.css shows the first that applies
 placeAt(0, 0);
 { // ?spot=2&cam=1&turn=135 starts at a teleport spot, camera mode and heading offset in degrees
   const q = new URLSearchParams(location.search), spot = +q.get('spot'), turn = +q.get('turn');
