@@ -17,6 +17,7 @@
 import { vp } from './viewport.js';
 import { T } from './lang.js';
 import { answerUp } from './answer.js';
+import { padFamily } from './pad-icons.js';
 
 const root = document.documentElement;
 const KEYNAME = { Enter: 'Enter', Escape: 'Escape', Backspace: 'Backspace', Tab: 'Tab', Space: ' ', Equal: '=', Minus: '-', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ShiftLeft: 'Shift' };
@@ -83,6 +84,7 @@ export function setupGamepad({ game, car, turnFootView }) {
   let padMode = false;
   function setPadMode(on) { if (on === padMode) return; padMode = on; root.classList.toggle('pd-gp', on); dispatchEvent(new Event('pd-padmode')); }
   addEventListener('pointerdown', () => setPadMode(false), true);
+  addEventListener('keydown', e => { if (e.isTrusted) setPadMode(false); }, true);   // a real key, not one the pad presses: back to the keyboard's own signs
   addEventListener('blur', releaseAll);
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
@@ -151,7 +153,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     const gp = list.find(g => g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > 0.5)) || list[0];
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4);
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
-    if (gp.buttons.some(x => x && (x.pressed || x.value > 0.4)) || gp.axes.some(v => Math.abs(v) > 0.5)) { if (!seen) { seen = true; root.classList.add('pd-gp-seen'); } setPadMode(true); }
+    if (gp.buttons.some(x => x && (x.pressed || x.value > 0.4)) || gp.axes.some(v => Math.abs(v) > 0.5)) { if (!seen) { seen = true; root.classList.add('pd-gp-seen'); } root.dataset.pad = padFamily(gp.id); setPadMode(true); }
     const c = context(t);
     cur.classList.toggle('on', c === 'map' && padMode);
     if (c !== 'drive') wasMode = '';

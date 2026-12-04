@@ -1351,7 +1351,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     const desc = missions?.describe?.(e.id), go = wrong ? S[e.night ? 'mSkipNight' : 'mSkipDay'] : S.mStart;
     askEl.innerHTML = `<div class="sea-card pd-mc"><p class="sea-sub pd-mc-k">${esc(S.mKick[i])} \u00b7 ${esc(nearestQ(e.x, e.z))}</p>
       <h2 class="pd-mc-h${(e.title || e.name).length > 24 ? ' long' : ''}">${esc(e.title || e.name)}</h2>${desc ? `<p class="sea-it pd-mc-d">${esc(desc[i])}</p>` : ''}${wrong ? `<p class="pd-mc-w">${esc(S[e.night ? 'mOnlyNight' : 'mOnlyDay'][i])}</p>` : ''}
-      <div class="sea-btns"><button type="button" class="sea-btn main" data-a="go"><span>${esc(go[i])}</span></button><button type="button" class="sea-btn" data-a="stay"><span>${esc(S.mNotNow[i])}</span></button></div></div>`;
+      <div class="sea-btns"><button type="button" class="sea-btn main" data-a="go"><span><i class="pdk" data-k="A"></i> ${esc(go[i])}</span></button><button type="button" class="sea-btn" data-a="stay"><span><i class="pdk" data-k="B"></i> ${esc(S.mNotNow[i])}</span></button></div></div>`;
     arrived = { e, hour: wrong ? (e.night ? NIGHT_HOUR : DAY_HOUR) : undefined, x: car.x, z: car.z };
     vehicle.holdSim?.(true);
     syncAsk();

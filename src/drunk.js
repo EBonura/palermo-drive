@@ -117,7 +117,7 @@ export function createDrunk({ game, car, camera, missions }) {
   // ------------------------------------------------------------------ the button
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   const box = document.createElement('div'); box.id = 'pd-drink'; box.setAttribute('aria-hidden', 'true');
-  box.innerHTML = '<button type="button" tabindex="-1"><kbd>B</kbd><span><b></b><small></small></span></button>';
+  box.innerHTML = '<button type="button" tabindex="-1"><i class="pdk" data-k="DD"></i><kbd class="pd-nokey">B</kbd><span><b></b><small></small></span></button>';
   zone('act').appendChild(box);
   const elB = box.querySelector('b'), elS = box.querySelector('small');
   box.querySelector('button').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); drink(); });   // on the press, like the driving pads

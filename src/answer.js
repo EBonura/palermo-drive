@@ -42,8 +42,8 @@ export function createAnswer({ T, rank = 0 }) {
   no.addEventListener('click', e => { e.stopPropagation(); self.press('no'); });
   function retext(o) {
     yes.setAttribute('aria-label', o.yes); no.setAttribute('aria-label', o.no);   // (a slim button shows a sign, src/tapes.js)
-    yes.innerHTML = `<span>${esc(o.yes)}</span>`;   // no key on the button: Q and E (X and LB on a pad) are in the Controls screen (the owner, 2 Dec 2026)
-    no.innerHTML = `<i class="pa-fill"></i><span>${esc(o.no)}</span>`;
+    yes.innerHTML = `<i class="pdk" data-k="X"></i><span>${esc(o.yes)}</span>`;   // no keyboard key on the button (the owner, 2 Dec 2026); a pad in use shows its own sign (src/pad-icons.js, the owner, 4 Dec)
+    no.innerHTML = `<i class="pa-fill"></i><i class="pdk" data-k="LB" style="position:relative"></i><span>${esc(o.no)}</span>`;
     drain();
   }
   function show(o) {
