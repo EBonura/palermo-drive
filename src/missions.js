@@ -791,7 +791,7 @@ function build(env) {
     else if (leash.out && !foot && d < A.r - LEASH_BACK) { leash.out = false; leash.t = LEASH_T; hud.leash(false); }
     if (!leash.out) return;
     leash.t -= dt;
-    if (foot) hud.leash(true, T('Acchiana arrè! ', 'Get back in! ') + Math.max(0, Math.ceil(leash.t)), T('Sennò u travagghiu è piersu', 'Or the job is lost'));   // DRAFT words for the owner
+    if (foot) hud.leash(true, T('Acchiana arrè! ', 'Get back in! ') + Math.max(0, Math.ceil(leash.t)), T('Sennò è piersu', 'Or the job is lost'));   // DRAFT words for the owner
     else hud.leash(true, T("Cosa nùtile unni stai jeannu? ", 'Where are you going, you useless thing? ') + Math.max(0, Math.ceil(leash.t)), T('Tuinna ccà ai a finiri a missioni!!!', 'Come back, you have to finish the mission!!!') + ' · ' + Math.round(Math.max(0, d - A.r + LEASH_BACK) / 10) * 10 + ' m');
     if (leash.t <= 0) failEvent(foot);
   }

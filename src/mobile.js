@@ -67,7 +67,7 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     <div class="rot-t"></div>
     <div class="rot-card"><i aria-hidden="true">i</i><p class="rot-it"></p></div>`);
   const rotateText = () => {   // in the language shown, and again when it changes
-    rotate.querySelector('.rot-t').textContent = T('Ruota il telefono in orizzontale', 'Turn your phone sideways');
+    rotate.querySelector('.rot-t').textContent = T('Gira u telefunu ri latu', 'Turn your phone sideways');
     rotate.querySelector('.rot-it').textContent = T('Se la pagina non gira (succede aprendo il link da Instagram o Facebook), àprila nel browser del telefono: menu \u22ee o \u22ef, poi "Apri nel browser".', 'If the page doesn\'t rotate (it happens inside Instagram or Facebook), open it in your phone\'s browser: menu \u22ee or \u22ef, then "Open in browser".');
   };
   rotateText(); onLang(rotateText);
@@ -111,14 +111,14 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   steer.append(pad('p-left', 'KeyA', ICON.left), pad('p-right', 'KeyD', ICON.right));
   const drive = el('div', 'tc-drive');
   drive.append(
-    pad('p-jump', 'Space', ICON.jump, T('SALTA', 'JUMP')),   // on foot only
+    pad('p-jump', 'Space', ICON.jump, T('SAUTA', 'JUMP')),   // on foot only
     pad('p-brake', 'KeyS', ICON.down, 'FRENO'),
     pad('p-gas', 'KeyW', ICON.up, 'GAS'),
     pad('p-nos', 'ShiftLeft', ICON.nos, 'NOS'),
     pad('p-horn', 'KeyH', HORN_ICON, 'CLACSON'),
     pad('p-fly', 'KeyF', ICON.wing, 'VOLA'));   // only shown with wings fitted (html.pd-wings, src/vehicle.js)
   ui.append(steer, drive);
-  onLang(() => { drive.querySelector('.p-jump b').textContent = T('SALTA', 'JUMP'); });
+  onLang(() => { drive.querySelector('.p-jump b').textContent = T('SAUTA', 'JUMP'); });
 
   // main.js's buttons for getting out, in, stealing, calling the vehicle and CAFUḌḌA stand among the pads while the touch UI is on. They stay buttons (a tap or a hold of their
   // own, not a finger sliding between pads); which of them shows is CSS (src/mobile.css, .tp).
