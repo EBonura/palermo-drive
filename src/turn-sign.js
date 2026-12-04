@@ -1,4 +1,4 @@
-// The turn sign: under the mission card, what to do next on the way the guide shows (src/route-guide.js): the next turn and how far it is, or straight on and how far
+// The turn sign: inside the mission card, at its right, what to do next on the way the guide shows (src/route-guide.js): the next turn and how far it is, or straight on and how far
 // the place is; turn round when the lapa heads the wrong way along it. With no route (off the roads, afloat) an arrow turned straight at the place.
 // createTurnSign({ car, guide, T }) -> { update(dt, on, x, z) }   (x, z: the place, as given to the missions' aim)
 import { zone } from './hud.js';
@@ -9,6 +9,19 @@ const CSS = `
 #pd-turn.on { display: flex; }
 #pd-turn svg { width: 38px; height: 38px; }
 #pd-turn small { display: block; margin-top: 2px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
+/* part of the mission card (src/event-hud.js) while there is one: a column at its right, the icon over the metres to the turn */
+.ev-card.with-turn { padding-right: 70px; min-height: 56px; justify-content: center; }
+.ev-card.with-turn .ev-bar { right: 70px; }
+.ev-card #pd-turn { position: absolute; right: 0; top: 0; bottom: 0; width: 60px; flex-direction: column; justify-content: center; gap: 2px; padding: 0; border: 0; border-left: 1px solid rgba(255,255,255,.18); border-radius: 0; background: none; font-size: 15px; text-align: center; }
+.ev-card #pd-turn svg { width: 30px; height: 30px; }
+.ev-card #pd-turn small { display: none; }
+.ev-card #pd-turn.word small { display: block; margin: 0; font-size: 10px; }
+.ev-card #pd-turn.word span { display: none; }
+/* a small phone: while a way is shown the map capsule gives up part of its words, so that it does not cover the card */
+@media (max-width: 760px) {
+  html.touch:is(.pd-routed, :has(#ev-hud.on)) #hud { --cap: 190px; }
+  html.touch #ev-hud.on { min-width: 236px; max-width: 236px; }
+}
 @media (max-height: 520px) { #pd-turn { font-size: 20px; } #pd-turn svg { width: 32px; height: 32px; } #pd-turn small { font-size: 11px; } }
 `;
 const ICON = {
@@ -25,6 +38,11 @@ export function createTurnSign({ car, guide, T }) {
   const el = document.createElement('div'); el.id = 'pd-turn';
   el.innerHTML = '<svg viewBox="0 0 48 48"><path fill="none" stroke="#ff4fa3" stroke-width="8"/></svg><div><span></span><small></small></div>';
   zone('obj').appendChild(el);
+  function place() {   // in the mission card while there is one, else on its own in the same zone
+    const hud = document.getElementById('ev-hud'), card = hud && hud.classList.contains('on') ? hud.firstElementChild : null, home = card || zone('obj');
+    if (el.parentNode !== home) { el.parentNode.classList.remove('with-turn'); home.appendChild(el); }
+    if (card) card.classList.toggle('with-turn', el.classList.contains('on'));
+  }
   const svg = el.querySelector('svg'), path = el.querySelector('path'), big = el.querySelector('span'), small = el.querySelector('small');
   let route = null, cum = null, wait = 0, shown = '';
 
@@ -50,10 +68,11 @@ export function createTurnSign({ car, guide, T }) {
   function set(icon, text, sub, turn) {
     const key = icon + text + sub + turn;
     if (key === shown) return; shown = key;
-    path.setAttribute('d', ICON[icon]); svg.style.rotate = turn; big.textContent = text; small.textContent = sub;
+    el.classList.toggle('word', icon === 'back' || (icon === 'straight' && !!sub)); path.setAttribute('d', ICON[icon]); svg.style.rotate = turn; big.textContent = text; small.textContent = sub;
   }
   function show(on, routed) {
     el.classList.toggle('on', on);
+    place();
     document.documentElement.classList.toggle('pd-routed', on && routed);   // src/event-hud.js hides its arrow at the edge of the screen then
     if (!on) { shown = ''; wait = 0; }
   }
