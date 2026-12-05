@@ -45,7 +45,7 @@ export const INSULTS = [
   'Ma com’è allallatu?',
   'Ma chi cuinnutu sì',
   'Va scùpati u mari',
-  'Catu i lippi',
+  'Cat’i lippo',
   'U fagnu confronto a tia è acqua distillaita',
   'Muoitta sugnu',
   'Ma ti susisti pi consumari a mmia?',
