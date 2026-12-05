@@ -87,7 +87,7 @@ for (const t of Object.values(TYPES)) {
 
 // The ambient monopattini (the owner tunes these): their weight in the spawn lottery on ordinary roads (vespa has 14) and on pedestrian streets (vespa has 2), the share of them
 // that ride on the pavement where there is one, the speed they keep up there, and the slower one at which they go round a person (m/s).
-const MONOPATTINO_ROAD = 28, MONOPATTINO_PED_STREET = 10, PAVEMENT_SHARE = 1 / 3, PAVEMENT_SPEED = 3, PAVEMENT_PASS_SPEED = 1.5;
+const MONOPATTINO_ROAD = 28, MONOPATTINO_PED_STREET = 10, PAVEMENT_SHARE = 1 / 3, PAVEMENT_SPEED = 3, PAVEMENT_PASS_SPEED = 1.5, RECKLESS_SPEED = 7;
 
 const pickW = list => {
   let t = 0; for (const e of list) t += e[1];
@@ -748,7 +748,7 @@ Object.assign(MODELS, buildPoliceModels());
       if (dist > 70) break;
     }
     if (v.hornT > 0) { v.hornT -= dt; v0 *= 0.55; }
-    if (v.pav) v0 = Math.min(v0, v.pavD ? PAVEMENT_PASS_SPEED : PAVEMENT_SPEED);
+    if (v.pav) v0 = Math.min(v0, v.reckless ? RECKLESS_SPEED : v.pavD ? PAVEMENT_PASS_SPEED : PAVEMENT_SPEED);   // reckless: the civic offence of src/job-civic.js
     v0 = Math.max(v0, 0.6);
     if (v.hold2) { v.acc = v.hold2 === 2 ? -Math.min(b * 2.2, sp * 4 + 1) : -clamp(sp * 1.1 + 0.6, 0, 4.5); return; } // double-parked (src/gags.js): 1 pulling up, 2 stopped
     if (v.stopT > 0) { v.acc = -Math.min(b * 2.2, sp * 4 + 1); return; }
@@ -843,7 +843,7 @@ Object.assign(MODELS, buildPoliceModels());
       if (psh !== 0 && !e0.ow) psh = Math.max(psh, ty.W / 2 + 0.1 - (laneOff(e0, v) + v.lat));   // a two-way road: keep to its own half, the oncoming traffic needs the other
     }
     if (v.pav && psh !== 0) { v.pavO = 0; v.pavNext = time + 6; v.pav = false; }   // a parked car in the way on the pavement: the road's way round it, and the pavement again later
-    if (v.amb && (v.pav || e0.ped) && time >= v.walkNo) {   // people on foot ahead, on the pavement or in a pedestrian street: the crowd does not step aside for a rider, so the rider goes round them where the pavement has room, else slows
+    if (v.amb && !v.reckless && (v.pav || e0.ped) && time >= v.walkNo) {   // people on foot ahead, on the pavement or in a pedestrian street: the crowd does not step aside for a rider, so the rider goes round them where the pavement has room, else slows
       const half = ty.W / 2 + 0.3, len = 2 + sp * 1.2;
       const lc = (v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz, sh = v.pav ? (v.pavD || v.pavO) - lc : 0;   // (the strip is asked along the line it is following)
       const wd = peds ? peds.walkerAhead(v.x + e0.rx * sh, v.z + e0.rz * sh, fx, fz, len, half) : 1e9;
@@ -1307,25 +1307,26 @@ Object.assign(MODELS, buildPoliceModels());
     v.v = 0; v.dwell = 0; v.filtO = null; v.stopT = 0; v.latT = 0; v.ot = null; v.rv = 0;
   }
   // The Timpulata sends vehicles flying too (main.js): the nearest within reach of (x, z), in front of (fx, fz) or all round when they are 0. Returns where it was, or null.
-  function slap(x, z, fx, fz, reach) {
+  // only: that vehicle and no other, and no chaos for the police (an offender's car, src/job-civic.js)
+  function slap(x, z, fx, fz, reach, only) {
     let best = null, bd = 1e9;
-    for (const o of vs) {
+    for (const o of only ? [only] : vs) {
       if (o.fly || o.dead || o.ty.mass > 5) continue;   // (not a bus)
       const dx = o.x - x, dz = o.z - z, d = hyp2(dx, dz) - o.ty.L * 0.4;
       if (d >= reach || d >= bd || dx * fx + dz * fz < 0) continue;
       best = o; bd = d;
     }
     if (!best) return null;
-    return yeet(best, x, z);
+    return yeet(best, x, z, 8.5, !!only);
   }
-  // v sent flying away from (x, z), as the Timpulata does (and the end of A Boccia, src/boccia.js). Returns where it was.
-  function yeet(v, x, z, up = 8.5) {
+  // v sent flying away from (x, z), as the Timpulata does (and the end of A Boccia, src/boccia.js). Returns where it was. quiet: no chaos for the police (an offender's car, src/job-civic.js)
+  function yeet(v, x, z, up = 8.5, quiet = false) {
     if (v.fly || v.dead) return null;
     v.pinT = 0;
     const dx = v.x - x, dz = v.z - z, d = hyp2(dx, dz) || 1, hs = v.ty.mass <= 1.3 ? 13 : 10;
     const at = { x: v.x, y: baseY(v) + 1.1, z: v.z };
     launch(v, dx / d * hs, dz / d * hs, up, 0);
-    shoutAt(v); v.honkAt = time + 0.5; if (!(v.cop && v.cop.mob)) police.chaos(v.cop ? 'hitcop' : 'yeet'); sfx('crunch', 0.5);
+    shoutAt(v); v.honkAt = time + 0.5; if (!quiet && !(v.cop && v.cop.mob)) police.chaos(v.cop ? 'hitcop' : 'yeet'); sfx('crunch', 0.5);
     return at;
   }
   // A Boccia (src/boccia.js): the nearest vehicle that can be slapped, within reach of (x, z) and in front of (fx, fz) when there is one there, else all round. Buses are left alone, as by the Timpulata.

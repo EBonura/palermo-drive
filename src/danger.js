@@ -107,7 +107,8 @@ export const resetTrouble = () => { if (areas.size || tr.score) { areas.clear();
 export function createDanger({ car }) {
   let night = false, caught = false, lookT = 0, seed = SEED, hot = -1, hotOut = 0, seedT = 0, seedId = -1;   // hot: the area where the bar was running, hotOut: seconds since you left it
   addEventListener('pd-time', e => { night = !!(e.detail && e.detail.isNight); });
-  addEventListener('pd-gang-catch', () => { caught = true; });   // the picciotti boxed the lapa in (src/police.js)
+  addEventListener('pd-gang-catch', () => { caught = true; });
+  addEventListener('pd-gang-beaten', () => { areas.delete(upl(car.x, car.z)); hot = -1; caught = false; });   // every picciotto of the hunt slapped out cold (src/brawl.js): the quarter lets you be   // the picciotti boxed the lapa in (src/police.js)
   const here = () => { const id = upl(car.x, car.z); let a = areas.get(id); if (!a) areas.set(id, a = { s: 0, quiet: 0, bar: 1 }); return a; };
   const add = pts => { const a = here(); a.s = Math.min(TUNE.max, Math.max(0, a.s + pts)); a.quiet = 0; };
   // the police's chaos events, as they happen (src/police.js): the same crash that brings the police adds to the score of the area it happened in

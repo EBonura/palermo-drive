@@ -29,6 +29,7 @@ import { createPedestrians } from './pedestrians.js';
 import { createSlap } from './slap.js';
 import { createBrawl } from './brawl.js';
 import { createTempiesta, RANGE as STORM_R } from './tempiesta.js';
+import { strikeHooks, aroundHooks } from './civic-hook.js';   // the civic offenders and the steamed-up cars take the slap before the crowd (src/job-civic.js, src/job-foot.js)
 import { createBoccia } from './boccia.js';
 import { nearAlbero, QUIET_R } from './albero-falcone.js';
 // the Cafuḍḍa stays off the Albero Falcone: a slap reaches 2.5 m, so it is off a little past the quiet circle, and the storm further still, so nothing inside it is ever hit
@@ -666,9 +667,11 @@ function slapParked(target, x, z) {
 function slapContact() {
   if (!onFoot) return null;
   const fx = Math.sin(car.th), fz = Math.cos(car.th);
-  const at = brawl.strike(car.x, car.z, fx, fz) || pedestrians.strikeNearest(car.x, car.z, fx, fz, 2);
-  if (at) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return at; }
   const heavy = wallet.cafuddaLevel() >= 1;
+  let at = brawl.strike(car.x, car.z, fx, fz);
+  for (let i = 0; !at && i < strikeHooks.length; i++) at = strikeHooks[i](car.x, car.z, fx, fz, heavy);
+  at = at || stadium.ball?.slap?.(car.x, car.z, fx, fz) || pedestrians.strikeNearest(car.x, car.z, fx, fz, 2);   // the Barbera's ball: a slap sends it high (src/stadium-ball.js)
+  if (at) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return at; }
   if (heavy) { const hit = traffic.slap(car.x, car.z, fx, fz, 2.2); if (hit) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.35 }); return hit; } }
   const target = closestParkedCar(heavy ? 2.4 : 1.9); if (!target) return null;
   if (heavy) { slapParked(target, car.x, car.z); vehicle.camFx?.({ trauma: 0.35 }); }
@@ -870,6 +873,7 @@ const pedestrians = createPedestrians({ ...worldEnv, traffic, props: propsApi })
 const nearbyForStorm = [];
 const tempiesta = createTempiesta({ scene, camera, hit(range) {
   let n = pedestrians.strikeAround(car.x, car.z, range, 2);
+  for (const h of aroundHooks) n += h(car.x, car.z, range);
   for (let i = 0; i < 4; i++) { const a = car.th + i * Math.PI / 2; if (brawl.strike(car.x, car.z, Math.sin(a), Math.cos(a), range)) { n++; break; } }
   if (traffic.slap(car.x, car.z, 0, 0, range)) n++;
   const m = parked.near(car.x, car.z, range, nearbyForStorm);
