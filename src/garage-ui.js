@@ -327,7 +327,10 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 .gx-root.side .gx-tree.parts { position: relative; left: 0 !important; top: 0 !important; }
 .gx-root.side .gx-tree > svg path { stroke: rgba(255,249,246,.28); stroke-width: 1.3; }
 .gx-root.side .gx-tree > svg path.on { stroke: var(--p); }
-#pd-ui .gx-root.side .gx-node.gx-tg { gap: 0; padding: 0; align-items: stretch; border-radius: calc(var(--u) * 5); background: #24171f; box-shadow: inset 0 0 0 1px rgba(255,249,246,.16); }
+#pd-ui .gx-root.side .gx-node.gx-tg { gap: 0; padding: 0; align-items: stretch; overflow: hidden; border-radius: calc(var(--u) * 5); background: #24171f; box-shadow: none; outline: none; }
+/* one box: the frame, the selected outline, the fit outline and the focus ring are drawn by an overlay above the picture, so they wrap the whole card */
+#pd-ui .gx-root.side .gx-tg::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255,249,246,.16); pointer-events: none; z-index: 2; }
+#pd-ui .gx-root.side .gx-tg .gx-nu { z-index: 3; }
 #pd-ui .gx-root.side .gx-tg > :is(img, canvas, .gx-ic) { flex: 0 0 38%; width: 38%; max-width: calc(var(--u) * 84); height: 100%; object-fit: cover; background: #2e1e27; border-radius: calc(var(--u) * 5) 0 0 calc(var(--u) * 5); }
 #pd-ui .gx-root.side .gx-tg > .gx-ic { display: flex; align-items: center; justify-content: center; } #pd-ui .gx-root.side .gx-tg > .gx-ic svg { width: 80%; height: 80%; }
 #pd-ui .gx-root.side .gx-tg .gx-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 3); padding: 0 calc(var(--u) * 30) 0 calc(var(--u) * 8); white-space: normal; }
@@ -335,11 +338,15 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .gx-root.side .gx-tg .gx-tx small { font: 600 calc(var(--u) * 12.5)/1 var(--pd-cond); opacity: .75; }
 #pd-ui .gx-root.side .gx-tg .gx-tx small.in { color: var(--p); opacity: 1; }
 .gx-tg .gx-nu { position: absolute; top: calc(var(--u) * 5); right: calc(var(--u) * 7); padding-bottom: calc(var(--u) * 2); border-bottom: 1px solid rgba(247,217,230,.35); font: italic 400 calc(var(--u) * 15)/1 Georgia, 'Times New Roman', serif; color: rgba(247,217,230,.75); }
-#pd-ui .gx-root.side .gx-tg[aria-pressed=true] { background: #3b2431; box-shadow: inset 0 0 0 1.5px var(--p); }
+#pd-ui .gx-root.side .gx-tg[aria-pressed=true] { background: #3b2431; box-shadow: none; }
+#pd-ui .gx-root.side .gx-tg[aria-pressed=true]::after { box-shadow: inset 0 0 0 1.5px var(--p); }
 .gx-tg[aria-pressed=true] .gx-nu { color: var(--p); border-bottom-color: var(--p); }
 #pd-ui .gx-root.side .gx-tg.locked > :is(img, canvas, .gx-ic) { filter: grayscale(1) brightness(.5); }
 #pd-ui .gx-root.side .gx-tg.locked .gx-tx { opacity: .6; }
-#pd-ui .gx-root.side .gx-tg.fit:not([aria-pressed=true]) { box-shadow: inset 0 0 0 1px var(--p); }
+#pd-ui .gx-root.side .gx-tg.fit:not([aria-pressed=true])::after { box-shadow: inset 0 0 0 1px var(--p); }
+.pd-kb #pd-ui .gx-root.side .gx-tg:focus, #pd-ui.pd-kb .gx-root.side .gx-tg:focus { outline: none; }
+.pd-kb #pd-ui .gx-root.side .gx-tg:focus::after, #pd-ui.pd-kb .gx-root.side .gx-tg:focus::after { box-shadow: inset 0 0 0 3px #fff; }
+.pd-kb #pd-ui .gx-root.side .gx-tg[aria-pressed=true]:focus::after, #pd-ui.pd-kb .gx-root.side .gx-tg[aria-pressed=true]:focus::after { box-shadow: inset 0 0 0 1.5px var(--p), inset 0 0 0 3px #fff; }
 /* Puteri: two rows on one screen, a label column, wide cards with what each one does */
 .gx-root.side .gx-tree.pow { left: calc(var(--u) * 12); }
 .gx-pl { position: absolute; left: 0; width: calc(var(--u) * 56); display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 3); color: #f7d9e6; }
