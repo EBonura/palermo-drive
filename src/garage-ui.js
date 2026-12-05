@@ -28,7 +28,7 @@ const S = {
   earn: ['Guadagna euro cu i missioni', 'Earn euros in Hungry tourists'],
   set: ['montati', 'fitted'], drag: ['Trascina pi giriari', 'Drag to turn'], first: ['Prima accatta', 'First buy'],
   ob_name: ['Nomu', 'Name'], ob_driver: ['Autista', 'Driver'], ob_vehicle: ['Mezzu', 'Ride'], ob_radio: ['Radio', 'Radio'], ob_online: ['Online', 'Online'],
-  obGo: ['Amunì', 'Go'], obKeep: ['Avanti', 'Next'], obName: ['Comu ti chiami?', 'What’s your name?'], obNameNote: ['Si ghiuochi online, l’avutri u vìrinu. Megghiu un soprannome.', 'If you play online, the others see it. A nickname is better.'],
+  obGo: ['Amunì', 'Go'], obKeep: ['Avanti', 'Next'], obWhyName: ['Scrivi un nomu pi gghiri avanti', 'Type a name to go on'], obWhy: ['Scegghi una pi gghiri avanti', 'Pick one to go on'], obName: ['Comu ti chiami?', 'What’s your name?'], obNameNote: ['Si ghiuochi online, l’avutri u vìrinu. Megghiu un soprannome.', 'If you play online, the others see it. A nickname is better.'],
   obWho: ['Cu si?', 'Who are you?'], obRide: ['A to lapa', 'Your ride'], obGiftNote: ['Un pezzu tû rialamu nuavutri.', 'One part is on us.'], obPick: ['U rialu: pìgghiatinni unu', 'Your present: pick one'], obFree: ['Aggratis', 'Free'],
   obMore: ['L’avutri mezzi i sblocchi nô Garage.', 'More rides unlock in the Garage.'], obGiftTab: ['U rialu', 'Present'],
   obRadio: ['Chi radio senti?', 'Which radio?'], obListen: ['Tocca pi sèntiri', 'Tap to listen'], obOnAir: ['Sta sunannu', 'On air'], obNet: ['Sulu o ca genti?', 'Alone or with people?'],
@@ -177,6 +177,8 @@ const CSS = `
 @keyframes gx-jiggle { 0%, 42%, 100% { transform: none; } 6% { transform: rotate(-4deg) scale(1.07); } 12% { transform: rotate(4deg) scale(1.07); } 18% { transform: rotate(-3deg) scale(1.05); } 24% { transform: rotate(3deg) scale(1.04); } 31% { transform: rotate(-1deg); } }
 @keyframes gx-nudge { 0%, 40%, 100% { transform: none; } 12%, 28% { transform: translateX(5px); } 20% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .gx-ok.jiggle, .gx-ok.jiggle i { animation: none; } }
+.gx-root.ob .gx-cash { display: flex; align-items: center; gap: calc(var(--u) * 12); }
+.gx-why { white-space: normal; font: 700 calc(var(--u) * 13)/1.15 var(--pd-cond); opacity: .8; text-align: right; max-width: calc(var(--u) * 190); line-height: 1.15; }
 .gx-ok:disabled { background: #3a2c34; color: #9a8890 !important; cursor: default; }
 .gx-ob { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--u) * 54 + var(--pad-t)); padding: calc(var(--u) * 14) calc(var(--pad-r) + var(--u) * 20) calc(var(--pad-b) + var(--u) * 10) calc(var(--pad-l) + var(--u) * 20); box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 12); background: #140c11 center / cover; }
 .pd-screen.on .gx-ob { pointer-events: auto; }
@@ -311,6 +313,9 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .pd-screen .gx-root.side .gx-rail button { flex: 0 0 auto; height: calc(var(--u) * 26); min-height: 0; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; font: 700 calc(var(--u) * 14)/1 var(--pd-cond); opacity: .62; }
 #pd-ui .pd-screen .gx-root.side .gx-rail button[aria-pressed=true] { background: none; border-bottom-color: #f48fbc; opacity: 1; }
 .gx-rail .gx-pk { flex: none; font-size: calc(var(--u) * 13); }
+.gx-sub { flex: 0 0 auto; display: flex; align-items: center; gap: calc(var(--u) * 18); height: calc(var(--u) * 28); overflow-x: auto; scrollbar-width: none; }
+.gx-sub button { flex: 0 0 auto; height: calc(var(--u) * 26); padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; font: 700 calc(var(--u) * 14)/1 var(--pd-cond); opacity: .62; }
+.gx-sub button[aria-pressed=true] { border-bottom-color: #f48fbc; opacity: 1; }
 #pd-ui .pd-screen .gx-root.side .gx-rail .gx-rnd { margin-left: auto; display: inline-flex; align-items: center; gap: .35em; height: calc(var(--u) * 24); padding: 0 calc(var(--u) * 8); border: 0; border-radius: calc(var(--u) * 4); background: rgba(20,12,17,.6); box-shadow: inset 0 0 0 1px var(--ln); font: 700 calc(var(--u) * 12.5)/1 var(--pd-cond); opacity: .9; }
 #pd-ui .pd-screen .gx-root.side .gx-body { left: calc(var(--u) * 12); top: calc(var(--u) * 40); }
 #pd-ui .pd-screen .gx-root.side .gx-grid.gx-two .gx-card { height: calc(var(--u) * 50); }
@@ -501,8 +506,10 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       const id = OB_STEPS[ob.i];
       elTitle.textContent = ''; elCash.textContent = '';
       elTabs.innerHTML = ob.steps.map((s, j) => `<button class="gx-step${s === ob.i ? ' on' : ''}${obDone(s) ? ' done' : ''}" data-nav data-gx="obstep:${s}" type="button"${s === ob.i ? ' aria-current="step"' : ''}><span>${esc(tr('ob_' + OB_STEPS[s]))}</span><small>${obDone(s) ? '✓' : j + 1}</small></button>`).join('');
-      elCash.innerHTML = `<button class="gx-ok" data-nav data-gx="obok" type="button"${ob.chosen[id] ? '' : ' disabled'}>${esc(ob.kept[id] ? tr('obKeep') : tr('obGo'))}<i aria-hidden="true">→</i></button>`;
-      elCash.firstElementChild.classList.toggle('jiggle', !!ob.chosen[id] && !ob.kept[id]);
+      // Amunì only on the press that starts the game (every other step done); Avanti before that. Grey says why beside it.
+      const last = ob.steps.every(s => s === ob.i || obDone(s));
+      elCash.innerHTML = `${ob.chosen[id] ? '' : `<span class="gx-why">${esc(tr(id === 'name' ? 'obWhyName' : 'obWhy'))}</span>`}<button class="gx-ok" data-nav data-gx="obok" type="button"${ob.chosen[id] ? '' : ' disabled'}>${esc(last ? tr('obGo') : tr('obKeep'))}<i aria-hidden="true">→</i></button>`;
+      elCash.querySelector('.gx-ok').classList.toggle('jiggle', !!ob.chosen[id] && !ob.kept[id]);
       return;
     }
     elTitle.textContent = step === 3 ? tr('driverBtn') : 'Garage';
@@ -644,7 +651,6 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes']];
   const railBtns = (list, extra = '') => { const pk = k => (root.classList.contains('side') && !ob ? `<i class="pdk gx-pk" data-k="${k}"></i>` : ''); return `<div class="gx-rail">${pk('LT')}${list.map(([id, label, on]) => `<button data-nav data-gx="rail:${id}" aria-pressed="${on}" type="button">${esc(label)}</button>`).join('')}${pk('RT')}${extra}</div>`; };
   // all the driver's sections in one rail (the top bar is taken by the steps)
-  const obRail = () => ['hair', 'body', 'head', 'clothes'].flatMap(t => DRAIL[t].filter(r => r[2] !== 'extra' && (r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap')))).map(r => [t + '.' + r[0], tr(r[1]), t === D.tab && r[0] === D.rail]));
   function paintRide() {   // the vehicle step: its colour, and one part as a present
     elBand.dataset.key = 'ob:ride';
     const v = vehicleById(sel);
@@ -719,7 +725,11 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (ob && step === 4) return paintRide();
     if (step === 5) { elBand.innerHTML = ''; return; }
     if (ob && step === 3) {
-      elBand.innerHTML = railBtns(obRail()) + `<div class="gx-body">${paintDriver()}</div>`; elBand.dataset.key = 'd:' + D.tab + D.rail; paintThumbs(); return;
+      // the menu's layout (the owner, 5 December 2026): Aspettu, Capiddi, Testa, Vistiti in the column, the sections of the one chosen as underlined tabs over the cards
+      const secs = t => DRAIL[t].filter(r => r[2] !== 'extra' && (r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap'))));
+      const col = railBtns(DTABS.map(([t, k]) => [t + '.' + (t === D.tab ? D.rail : secs(t)[0][0]), tr(k), t === D.tab]));
+      const sub = `<div class="gx-sub">${secs(D.tab).map(r => `<button data-nav data-gx="rail:${D.tab}.${r[0]}" aria-pressed="${r[0] === D.rail}" type="button">${esc(tr(r[2] === 'col' && D.tab !== 'body' ? 'sBotCol' : r[1]))}</button>`).join('')}</div>`;
+      elBand.innerHTML = col + `<div class="gx-body">${sub}${paintDriver()}</div>`; elBand.dataset.key = 'd:' + D.tab + D.rail; paintThumbs(); return;
     }
     if (step === 1) return paintTree();
     if (step === 2 && group === 'poteri') return paintPowers();
