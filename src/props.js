@@ -368,9 +368,8 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   MODELS.aleppo = { geo: treeGeo('aleppo'), mat: 'tree', tint: true };    // n4: the Aleppo pine (the hills, Monte Gallo, the Favorita)
   MODELS.shrub = { geo: treeGeo('oleander'), mat: 'tree', tint: false };   // oleander: an upright clump of arching stems with pink flower tips (src/treegeo.js); and the clipped hedge block
   const hd = new MB(); hd.box(-1.5, 0, -0.45, 1.5, 1.1, 0.45, C('#3f6a30'), 0.6, 1); def('hedge', hd, { tint: true });
-  // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts, 80 triangles: four lumps, white so the tint of the place colours it
-  const mc = new MB(); for (const [x, y, z, rx, ry, rz, k, sd] of [[0, 0.55, 0, 1.0, 0.7, 0.9, 1, 1], [0.75, 0.42, 0.3, 0.7, 0.5, 0.65, 0.92, 2], [-0.6, 0.38, -0.45, 0.65, 0.48, 0.6, 0.86, 3], [-0.1, 1.0, 0.15, 0.55, 0.45, 0.5, 1.06, 4]]) mc.lump(x, y, z, rx, ry, rz, C('#ffffff').multiplyScalar(k), 0, 0.22, 0.5, sd);
-  def('macchia', mc, { tint: true });
+  // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts, about 240 triangles, near-white so the tint of the place colours it
+  MODELS.macchia = { geo: treeGeo('macchia'), mat: 'tree', tint: true };   // (src/treegeo.js: leaf cards round dark cores, like the trees)
 }
 
 // Market stall: table, crates of produce, square umbrella, tilted canopy; front is +z

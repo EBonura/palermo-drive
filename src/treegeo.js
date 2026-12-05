@@ -398,12 +398,21 @@ const BUILD = {
   oleander() {
     const m = new Mini(), r = rnd(77), pink = ['#e0668c', '#ee86a6', '#d4547c'].map(C);
     const L = [{ c: [0, 0.6, 0], r: [1.0, 1.1, 1.0], d: 0, n: 3, flat: 0.55 }, { c: [0.12, 1.6, 0.06], r: [0.8, 0.95, 0.8], d: 0, n: 3, flat: 0.6 }];
-    crown(m, L, { leaf: 1, card: 0.8, clump: 0.6, seed: 77, cols: ['#4c6e3c', '#58793f', '#42643a', '#5f8244'].map(C), cen: [0.05, 1.4, 0.03], R: [1.1, 1.6, 1.1], size: 0.6, kLow: 0.6, inside: 0.7, bias: 0.5, jit: 0.4, gain: 1.15 });
-    for (let i = 0; i < 6; i++) {   // flower clusters: small bright triangles on the outside of the upper lobe
-      const lb = L[i < 4 ? 1 : 0], a = i * 2.4 + r(), y = 0.25 + 0.7 * r(), rr = Math.sqrt(1 - y * y), q = 0.24 + 0.08 * r();
-      const p = [lb.c[0] + Math.cos(a) * rr * lb.r[0] * 1.02, lb.c[1] + y * lb.r[1], lb.c[2] + Math.sin(a) * rr * lb.r[2] * 1.02], nx = Math.cos(a) * rr, nz = Math.sin(a) * rr;
-      m.tri([p[0] - nz * q, p[1] - q * 0.5, p[2] + nx * q], [p[0] + nz * q, p[1] - q * 0.4, p[2] - nx * q], [p[0] + nx * q * 0.6, p[1] + q, p[2] + nz * q * 0.6], pink[i % 3], 1.2, [nx, 0.5, nz], 0.6);
+    crown(m, L, { leaf: 1, card: 0.65, clump: 0.5, cards: 1.1, core: 0.62, coreMin: 0.5, open: 0.3, seed: 77, cols: ['#4c6e3c', '#58793f', '#42643a', '#5f8244'].map(C), cen: [0.05, 1.4, 0.03], R: [1.1, 1.6, 1.1], size: 0.6, kLow: 0.6, inside: 0.7, bias: 0.5, jit: 0.4, gain: 1.15 });
+    for (let i = 0; i < 14; i++) {   // flower clusters: a few small pink blossoms (tiny triangles, 6 to 9 cm) bunched on the outside of the lobes, so they read as flowers and not as shards
+      const lb = L[i < 8 ? 1 : 0], a = i * 2.4 + r(), y = 0.2 + 0.75 * r(), rr = Math.sqrt(1 - y * y), nx = Math.cos(a) * rr, nz = Math.sin(a) * rr;
+      const p = [lb.c[0] + nx * lb.r[0] * 1.05, lb.c[1] + y * lb.r[1], lb.c[2] + nz * lb.r[2] * 1.05];
+      for (let k = 0; k < 6; k++) {
+        const q = 0.06 + 0.03 * r(), o = [p[0] + (r() - 0.5) * 0.26, p[1] + (r() - 0.5) * 0.18, p[2] + (r() - 0.5) * 0.26];
+        m.tri([o[0] - nz * q, o[1] - q * 0.5, o[2] + nx * q], [o[0] + nz * q, o[1] - q * 0.4, o[2] - nx * q], [o[0] + nx * q * 0.6, o[1] + q, o[2] + nz * q * 0.6], pink[(i + k) % 3], 1.15, [nx, 0.5, nz], 0.6);
+      }
     }
+    return m.geo();
+  },
+  // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts (src/props.js): four low lobes of small-leaf cards round dark cores, near-white so the tint of the place colours it
+  macchia() {
+    const m = new Mini(), L = [[0, 0.55, 0, 1.0, 0.7, 0.9], [0.75, 0.42, 0.3, 0.7, 0.5, 0.65], [-0.6, 0.38, -0.45, 0.65, 0.48, 0.6], [-0.1, 1.0, 0.15, 0.55, 0.45, 0.5]].map(([x, y, z, rx, ry, rz]) => ({ c: [x, y, z], r: [rx, ry, rz], n: 1 }));
+    crown(m, L, { leaf: 1, card: 0.65, clump: 0.5, cards: 1.1, core: 0.7, coreMin: 0.4, open: 0.35, flat: 0.5, under: 0.7, seed: 91, cols: ['#d8ddd0', '#c4cbbb', '#e6e8de', '#b8c0ad'].map(C), cen: [0, 0.6, 0], R: [1.4, 0.9, 1.3], size: 0.6, kLow: 0.62, gain: 0.85 });
     return m.geo();
   },
   // Jacaranda mimosifolia (Via Ruggero Settimo, the squares of the old avenues in June): a spreading, slightly flat crown of light feathery green that is half lilac with blossom
