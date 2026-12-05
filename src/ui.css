@@ -947,7 +947,8 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-btn .pd-bcount + .pd-chev { margin-left: 0; }
 .pd-s-menu .pd-menu { gap: clamp(5px, calc(var(--vh, 1vh) * 1.5), 14px); width: min(calc(var(--vw, 1vw) * 27), 290px); }   /* narrower than the live column: the labels are short (owner, 5 Dec) */
 .pd-menu .pd-hlinks { gap: 8px; }
-.pd-menu .pd-hlinks button { flex: 1 1 0; min-width: 0; height: clamp(30px, calc(var(--vh, 1vh) * 7), 40px); font-size: clamp(13px, calc(var(--vh, 1vh) * 3), 16px); letter-spacing: .06em; text-transform: uppercase; box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.38); }
+.pd-menu .pd-hlinks button { flex: 1 1 0; min-width: 0; height: clamp(30px, calc(var(--vh, 1vh) * 7), 40px); font-size: clamp(13px, calc(var(--vh, 1vh) * 3), 16px); letter-spacing: .06em; text-transform: uppercase; box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.38); transform: skewX(-11deg); }
+.pd-menu .pd-hlinks button > span { display: block; transform: skewX(11deg); }   /* slanted like the big buttons above */
 @media (hover: hover) { .pd-menu .pd-hlinks button:hover { background: rgba(232,85,154,.35); } }
 .pd-opening, .pd-opening.on { transition: none; opacity: 1; }
 .pd-opening .pd-hcard { animation: pd-hup .4s cubic-bezier(.3,1.45,.5,1) both; }

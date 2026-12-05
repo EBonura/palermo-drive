@@ -54,7 +54,7 @@ export const INSULTS = [
   'Minchia ra cataprasima',
   'Sì una banniara i cannavazzu',
   'Muru muru cû spitali',
-  'L’acqua mi vagna, u vientu m’asciuca',
+  'L’acqua mi vagna, u vientu meshuggah',
   'Ti rassi cu na cuoidda vagnata',
   'Va vìnniti i luppina',
   'Arrivaru uagghiu fitusu e parieḍḍa spunnata',
