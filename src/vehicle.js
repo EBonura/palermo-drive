@@ -617,17 +617,21 @@ export function createVehicle(env) {
   }
   const _p = new THREE.Vector3(), _c = new THREE.Vector3();
   const COCKPIT_FOV = 60;   // the lens the cabins were laid out for (assets/vehicles/cockpit-cabins.json)
+  // camState.mode (and the saved Opzioni choice) always counts in the car's seven views: 0 Ri fora, 1 Ri rintra, 2 Cofanu, 3 Luntanu, 4 Tablet,
+  // 5 Specchi, 6 Ri supra, or -1 for the default (Luntanu). It is never rewritten here: a vehicle with no cabin shows the nearest of its four
+  // views (Ri fora, Luntanu, Cofanu, Ri supra; a view from the cabin becomes Cofanu) and getting back in a car finds the choice as it was.
+  // (It used to be rewritten with the four-view number, and those numbers mean other views: Luntanu, 3, came back as Ri supra after the lapa.)
+  const OTHER_VIEWS = [0, 3, 2, 6];   // the four views of a vehicle with no cabin, as car view numbers, in their own order
   function normalizeCameraMode(mode, carViews) {
-    if (mode < 0) return carViews ? 3 : 1;   // -1, the default until the player picks one in Opzioni: Distante, the chase camera a little higher and further back (the owner, 5 December 2026)
-    const index = Math.max(0, Math.trunc(mode) || 0);
-    if (carViews) return index % carCameraNames.length;
-    if (index === 6) return 3;
-    return index < otherCameraNames.length ? index : 0;
+    const index = mode < 0 ? 3 : Math.max(0, Math.trunc(mode) || 0) % carCameraNames.length;   // -1, the default until the player picks one in Opzioni: Luntanu (the owner, 5 December 2026)
+    if (carViews) return index;
+    return index === 0 ? 0 : index === 3 ? 1 : index === 6 ? 3 : 2;
   }
   function cycleCamera() {
     if (car.onFoot) { resetFootView(); return; }
-    const carViews = isCameraCar();
-    camState.mode = (normalizeCameraMode(camState.mode, carViews) + 1) % (carViews ? carCameraNames.length : otherCameraNames.length);
+    const carViews = isCameraCar(), m = normalizeCameraMode(camState.mode, carViews);
+    camState.mode = carViews ? (m + 1) % carCameraNames.length : OTHER_VIEWS[(m + 1) % OTHER_VIEWS.length];
+    dispatchEvent(new CustomEvent('pd-camera', { detail: camState.mode }));   // src/ui.js keeps it as the saved choice, as if picked in Opzioni
   }
   function resetFootView() {
     car.footViewHeading = car.th;
@@ -655,7 +659,7 @@ export function createVehicle(env) {
     cam.t += dt;
     const carViews = isCameraCar();
     const busLength = carViews && streetData && !previewing && streetCockpitEyes.get(streetData.model) === busEye ? streetData.length : 0;
-    const m = camState.mode = normalizeCameraMode(camState.mode, carViews);
+    const m = normalizeCameraMode(camState.mode, carViews);   // the view this vehicle shows; camState.mode keeps the player's choice as it is
     const walking = !!car.onFoot;
     const showMirrors = carViews && m === 5;
     const showDisplays = carViews && (m === 4 || showMirrors);
