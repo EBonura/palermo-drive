@@ -300,7 +300,7 @@ export function createPolice(env, T) {
   const dangerHud = createDangerHud(car);
   document.getElementById('pd-info').append(...dangerHud.els, hud);
   // the words of the police line: the one place to change them
-  const WANTED_TEXT = { escaped: 'SEMINATI!', seen: 'SBIRRI!', alert: 'ACCURA…', hidden: 'RIESTA AMMUCCIATU…' };
+  const WANTED_TEXT = { escaped: 'SEMINATI!', seen: 'SBIRRI!', alert: 'ACCURA!', hidden: 'AMMÙCCIATI!' };   // short enough for the capsule's row on a phone
   const elT = hud.querySelector('.pw-t'), pips = [...hud.querySelectorAll('.pw-pips i')], elBar = hud.querySelector('.pw-bar b');
   let hLevel = -1, hSeen = null, hText = '', hBar = -1;
   function drawHud() {

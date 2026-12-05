@@ -148,7 +148,8 @@ export function createShouts(camera) {
   function update(dt) {
     clock += dt;
     const w = vp.w, h = vp.h;
-    if (live.length && (boxT += dt) > 0.25) { boxT = 0; readBoxes(); }
+    // ten times a second: the HUD's boxes, and each balloon's real box on the screen (scale and tilt included) against them
+    if (live.length && (boxT += dt) > 0.1) { boxT = 0; readBoxes(); for (const s of live) { if (s.behind || !s.tf) continue; const r = s.el.getBoundingClientRect(); s.hid = r.width > 0 && overHud(r.left, r.top, r.right, r.bottom); } }
     for (let i = live.length - 1; i >= 0; i--) {
       const s = live[i];
       s.t += dt;
@@ -169,7 +170,7 @@ export function createShouts(camera) {
       const ox = s.side * 18, ax = s.side < 0 ? -100 : 0;
       // it stays on the screen, and on a desktop out of the map's column on the right (a phone's column ends in the top band)
       const sw = s.w * (s.crowd ? 1 : SIZE), sh = s.h * (s.crowd ? 1 : SIZE), bx = s.side < 0 ? Math.max(8 + sw, x + ox) : Math.min(w - 8 - sw - (h >= 520 && y - sh < 340 ? 222 : 0), x + ox);
-      const bl = s.side < 0 ? bx - sw : bx, hid = overHud(bl, y - sh, bl + sw, y);
+      const bl = s.side < 0 ? bx - sw : bx, hid = s.hid || overHud(bl, y - sh, bl + sw, y);
       const tf = `translate(${bx.toFixed(0)}px, ${y.toFixed(0)}px) translate(${ax}%, -100%) rotate(var(--tilt)) scale(${((0.6 + 0.4 * pop) * (s.crowd ? 1 : SIZE)).toFixed(2)})`, op = hid ? '0.00' : (fade * (1 - SEE)).toFixed(2);
       if (tf !== s.tf) s.el.style.transform = s.tf = tf;
       if (op !== s.op) s.el.style.opacity = s.op = op;

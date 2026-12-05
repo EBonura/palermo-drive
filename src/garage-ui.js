@@ -102,9 +102,11 @@ const CSS = `
 .gx-side { position: absolute; right: calc(var(--u) * 20); top: calc(var(--u) * 10); bottom: calc(var(--u) * 10); display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: calc(var(--u) * 8); }
 .gx-sx { display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 8); }
 .gx-side .gx-pay .gx-buy, .gx-side .gx-pay .gx-need { margin-top: 0; }
-.gx-conf { display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 6); }
-.gx-conf > span { font-weight: 700; font-size: calc(var(--u) * 15); text-shadow: 0 1px 6px #000; }
-.gx-conf .gx-buy, .gx-conf .gx-no { margin-top: 0; width: calc(var(--u) * 150); }
+.gx-conf { display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 5); }
+.gx-crow { display: flex; align-items: center; justify-content: space-between; width: calc(var(--u) * 150); height: calc(var(--u) * 24); }
+.gx-crow > span { font-weight: 700; font-size: calc(var(--u) * 15); text-shadow: 0 1px 6px #000; }
+.gx-crow .gx-no { display: inline-flex; align-items: center; gap: .35em; height: calc(var(--u) * 24); padding: 0 calc(var(--u) * 10); border: 0; border-radius: calc(var(--u) * 4); background: rgba(20,12,17,.8); box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 13); }
+.gx-conf .gx-buy { margin-top: 0; }
 .gx-buy, .gx-act { display: inline-flex; align-items: center; justify-content: center; }
 .gx-hint { font-weight: 600; font-size: calc(var(--u) * 13); opacity: .85; text-shadow: 0 1px 6px #000; }
 .gx-act { min-width: calc(var(--u) * 96); min-height: calc(var(--u) * 32); padding: 0 calc(var(--u) * 12); border: 0; border-radius: calc(var(--u) * 4); background: rgba(20,12,17,.8); box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 14); }
@@ -555,7 +557,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   let armed = null;
   const buyItem = key => key + ':' + (key === 'buyv' ? sel : pending ? pending.part + ':' + pending.id : '');
   const payBox = (key, price) => (garage.cash < price ? `<div class="gx-need">${esc(tr('need'))}<b>${eur(price - garage.cash)}</b></div>`
-    : armed === buyItem(key) ? `<div class="gx-conf"><span>${esc(tr('sure'))}</span><button class="gx-buy" data-nav data-gx="${key}" type="button"><i class="pdk" data-k="A"></i><span>${esc(tr('yesBuy'))} ${eur(price)}</span></button><button class="gx-act gx-no" data-nav data-gx="nobuy" type="button"><i class="pdk" data-k="B"></i><span>${esc(tr('noBuy'))}</span></button></div>`
+    : armed === buyItem(key) ? `<div class="gx-conf"><div class="gx-crow"><span>${esc(tr('sure'))}</span><button class="gx-no" data-nav data-gx="nobuy" type="button"><i class="pdk" data-k="B"></i>${esc(tr('noBuy'))}</button></div><button class="gx-buy" data-nav data-gx="${key}" type="button"><i class="pdk" data-k="A"></i><span>${esc(tr('yesBuy'))} ${eur(price)}</span></button></div>`
     : `<button class="gx-buy" data-nav data-gx="${key}" type="button"><i class="pdk" data-k="A"></i><span>${esc(tr('buy'))} ${eur(price)}</span></button>`);
   // the first press arms the item and shows the question; the second press on the same item buys it
   function confirmed(key) {
