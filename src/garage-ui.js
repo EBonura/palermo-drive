@@ -22,7 +22,7 @@ const S = {
   speed: ['Vilocità', 'Speed'], accel: ['Ripresa', 'Accel'], grip: ['Tinuta', 'Grip'],
   tier: ['Liveḍḍu', 'Tier'], perTick: ['pi ogni tacca', 'per tick'], ticks: ['tacchi rê pezzi', 'ticks from parts'], finish: ['Finitura', 'Finish'], finFrom: ['Si rapi ô liveḍḍu', 'Opens at tier'], withThis: ['Cu chistu', 'With this'], statHint: ['Tocca na statìstica pi sapiri chi fa', 'Tap a stat to see what it does'],
   back: ['Arrieri', 'Back'], vehicles: ['Mezzi', 'Vehicles'], next: ['Cancia', 'Customise'], done: ['Fattu', 'Done'],
-  sale: ['Arrotino: tuttu a mità prezzu', 'Arrotino: everything half price'], buy: ['Accatta', 'Buy'], need: ['Ci vonnu avutri', 'Need'], bought: ['Accattatu!', 'Bought!'],
+  sale: ['Arrotino: tuttu a mità prezzu', 'Arrotino: everything half price'], buy: ['Accatta', 'Buy'], sure: ['Sicuru?', 'Sure?'], yesBuy: ['Sì, accatta', 'Yes, buy'], noBuy: ['No', 'No'], need: ['Ci vonnu avutri', 'Need'], bought: ['Accattatu!', 'Bought!'],
   stock: ['Ri serie', 'Stock'], mine: ['Tò', 'Owned'], inUse: ['Muntatu', 'In use'], none: ['Nenti', 'None'],
   livery: ['Livrea', 'Livery'], body: ['Carrozzeria', 'Body colour'], trim: ['Dettagli', 'Details'], auto: ['Originale', 'Original'],
   earn: ['Guadagna euro cu i missioni', 'Earn euros in Hungry tourists'],
@@ -102,6 +102,9 @@ const CSS = `
 .gx-side { position: absolute; right: calc(var(--u) * 20); top: calc(var(--u) * 10); bottom: calc(var(--u) * 10); display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: calc(var(--u) * 8); }
 .gx-sx { display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 8); }
 .gx-side .gx-pay .gx-buy, .gx-side .gx-pay .gx-need { margin-top: 0; }
+.gx-conf { display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 6); }
+.gx-conf > span { font-weight: 700; font-size: calc(var(--u) * 15); text-shadow: 0 1px 6px #000; }
+.gx-conf .gx-buy, .gx-conf .gx-no { margin-top: 0; width: calc(var(--u) * 150); }
 .gx-buy, .gx-act { display: inline-flex; align-items: center; justify-content: center; }
 .gx-hint { font-weight: 600; font-size: calc(var(--u) * 13); opacity: .85; text-shadow: 0 1px 6px #000; }
 .gx-act { min-width: calc(var(--u) * 96); min-height: calc(var(--u) * 32); padding: 0 calc(var(--u) * 12); border: 0; border-radius: calc(var(--u) * 4); background: rgba(20,12,17,.8); box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 14); }
@@ -272,8 +275,7 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 .gx-tree.parts .gx-node .gx-ic { display: flex; align-items: center; justify-content: center; } .gx-tree.parts .gx-node .gx-ic svg { width: 78%; height: 78%; }
 .gx-tree.parts .gx-node.locked canvas, .gx-tree.parts .gx-node.locked .gx-ic { filter: grayscale(1) brightness(.5); }
 .gx-tree.pow .gx-node .gx-ic { flex: 0 0 auto; width: calc(var(--u) * 58); height: 100%; display: flex; align-items: center; justify-content: center; background: #2e1e27; } .gx-tree.pow .gx-node .gx-ic svg { width: 80%; height: 80%; }
-.gx-tree.pow .gx-node.locked .gx-ic { filter: grayscale(1) brightness(.5); } .gx-tree.pow .gx-node.fit { box-shadow: inset 0 0 0 1px var(--p); } .gx-tree.pow .gx-node[aria-pressed=true] { box-shadow: inset 0 0 0 1.5px var(--p); }
-.gx-tree.parts .gx-node.fit { box-shadow: inset 0 0 0 1px var(--p); }
+.gx-tree.pow .gx-node.locked .gx-ic { filter: grayscale(1) brightness(.5); } .gx-tree.pow .gx-node[aria-pressed=true] { box-shadow: inset 0 0 0 1.5px var(--p); }
 .gx-fins { position: absolute; left: 0; top: calc(var(--u) * 50); display: flex; align-items: center; gap: calc(var(--u) * 6); font-weight: 700; font-size: calc(var(--u) * 12.5); white-space: nowrap; }
 .gx-fins .gx-chip { width: calc(var(--u) * 24); height: calc(var(--u) * 24); flex: 0 0 auto; }
 .gx-fins .gx-fin { flex: 0 0 auto; height: calc(var(--u) * 26); padding: 0 calc(var(--u) * 8); border: 0; border-radius: calc(var(--u) * 4); background: #24171f; box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 12.5); }
@@ -309,6 +311,7 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .pd-screen .gx-root.side .gx-rail button { flex: 0 0 auto; height: calc(var(--u) * 26); min-height: 0; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; font: 700 calc(var(--u) * 14)/1 var(--pd-cond); opacity: .62; }
 #pd-ui .pd-screen .gx-root.side .gx-rail button[aria-pressed=true] { background: none; border-bottom-color: #f48fbc; opacity: 1; }
 .gx-rail .gx-pk { flex: none; font-size: calc(var(--u) * 13); }
+#pd-ui .pd-screen .gx-root.side .gx-rail .gx-rnd { margin-left: auto; display: inline-flex; align-items: center; gap: .35em; height: calc(var(--u) * 24); padding: 0 calc(var(--u) * 8); border: 0; border-radius: calc(var(--u) * 4); background: rgba(20,12,17,.6); box-shadow: inset 0 0 0 1px var(--ln); font: 700 calc(var(--u) * 12.5)/1 var(--pd-cond); opacity: .9; }
 #pd-ui .pd-screen .gx-root.side .gx-body { left: calc(var(--u) * 12); top: calc(var(--u) * 40); }
 #pd-ui .pd-screen .gx-root.side .gx-grid.gx-two .gx-card { height: calc(var(--u) * 50); }
 /* the stats: six rows, 15 ticks each (pink yours, cyan what the node in focus would add, outlined orange what it would take) */
@@ -330,20 +333,16 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .gx-root.side .gx-node.gx-tg { gap: 0; padding: 0; align-items: stretch; overflow: hidden; border-radius: calc(var(--u) * 5); background: #24171f; box-shadow: none; outline: none; }
 /* one box: the frame, the selected outline, the fit outline and the focus ring are drawn by an overlay above the picture, so they wrap the whole card */
 #pd-ui .gx-root.side .gx-tg::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255,249,246,.16); pointer-events: none; z-index: 2; }
-#pd-ui .gx-root.side .gx-tg .gx-nu { z-index: 3; }
 #pd-ui .gx-root.side .gx-tg > :is(img, canvas, .gx-ic) { flex: 0 0 38%; width: 38%; max-width: calc(var(--u) * 84); height: 100%; object-fit: cover; background: #2e1e27; border-radius: calc(var(--u) * 5) 0 0 calc(var(--u) * 5); }
 #pd-ui .gx-root.side .gx-tg > .gx-ic { display: flex; align-items: center; justify-content: center; } #pd-ui .gx-root.side .gx-tg > .gx-ic svg { width: 80%; height: 80%; }
-#pd-ui .gx-root.side .gx-tg .gx-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 3); padding: 0 calc(var(--u) * 30) 0 calc(var(--u) * 8); white-space: normal; }
+#pd-ui .gx-root.side .gx-tg .gx-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 3); padding: 0 calc(var(--u) * 8); white-space: normal; }
 #pd-ui .gx-root.side .gx-tg .gx-tx b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 700 calc(var(--u) * 15)/1.02 var(--pd-cond); }
 #pd-ui .gx-root.side .gx-tg .gx-tx small { font: 600 calc(var(--u) * 12.5)/1 var(--pd-cond); opacity: .75; }
 #pd-ui .gx-root.side .gx-tg .gx-tx small.in { color: var(--p); opacity: 1; }
-.gx-tg .gx-nu { position: absolute; top: calc(var(--u) * 5); right: calc(var(--u) * 7); padding-bottom: calc(var(--u) * 2); border-bottom: 1px solid rgba(247,217,230,.35); font: italic 400 calc(var(--u) * 15)/1 Georgia, 'Times New Roman', serif; color: rgba(247,217,230,.75); }
 #pd-ui .gx-root.side .gx-tg[aria-pressed=true] { background: #3b2431; box-shadow: none; }
 #pd-ui .gx-root.side .gx-tg[aria-pressed=true]::after { box-shadow: inset 0 0 0 1.5px var(--p); }
-.gx-tg[aria-pressed=true] .gx-nu { color: var(--p); border-bottom-color: var(--p); }
 #pd-ui .gx-root.side .gx-tg.locked > :is(img, canvas, .gx-ic) { filter: grayscale(1) brightness(.5); }
 #pd-ui .gx-root.side .gx-tg.locked .gx-tx { opacity: .68; }   /* .68 keeps the price line (.75 of that) above 4.5:1 on the card */
-#pd-ui .gx-root.side .gx-tg.fit:not([aria-pressed=true])::after { box-shadow: inset 0 0 0 1px var(--p); }
 .pd-kb #pd-ui .gx-root.side .gx-tg:focus, #pd-ui.pd-kb .gx-root.side .gx-tg:focus { outline: none; }
 .pd-kb #pd-ui .gx-root.side .gx-tg:focus::after, #pd-ui.pd-kb .gx-root.side .gx-tg:focus::after { box-shadow: inset 0 0 0 3px #fff; }
 .pd-kb #pd-ui .gx-root.side .gx-tg[aria-pressed=true]:focus::after, #pd-ui.pd-kb .gx-root.side .gx-tg[aria-pressed=true]:focus::after { box-shadow: inset 0 0 0 1.5px var(--p), inset 0 0 0 3px #fff; }
@@ -353,7 +352,7 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 /* the row label reads like the column's own labels: title case, no tracking, a quieter second line */
 .gx-pl b { font: 700 calc(var(--u) * 14)/1.05 var(--pd-cond); white-space: nowrap; }
 .gx-pl small { font: 600 calc(var(--u) * 11.5)/1.05 var(--pd-cond); opacity: .7; }
-#pd-ui .gx-root.side .gx-tg.gx-pw > .gx-ic { flex: 0 0 calc(var(--u) * 40); width: calc(var(--u) * 40); }
+#pd-ui .gx-root.side .gx-tg.gx-pw > .gx-ic { flex: 0 0 calc(var(--u) * 70); width: calc(var(--u) * 70); }   /* the picture slot of a Targa card, not a small icon */
 .gx-uprobe { position: absolute; left: 0; top: 0; width: calc(var(--u) * 100); height: 0; visibility: hidden; pointer-events: none; }
 /* a Puteri card on a fixed rhythm: name at the top and price or state pinned to the bottom, so both line up across a row whatever the description's length;
    the description is two lines at most (the whole of it is in the header above when the card is chosen) */
@@ -395,7 +394,6 @@ const FOCUS_OF = { paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'tr
 // the tree: where each vehicle stands in the band (pixels of the 700 x 142 drawing: columns 176 apart, rows 49) and which one it hangs from
 const TREE = { calessino: [0, 49], lapa50: [176, 0, 'calessino'], motorino: [176, 49, 'calessino'], tascia: [176, 98, 'calessino'], cassone: [352, 0, 'lapa50'], vespa: [352, 49, 'motorino'], scooterone: [528, 49, 'vespa'] };
 // the numeral in a Targa card's corner: a dash for stock (or the first column), then the tier
-const NUMERAL = ['–', 'I', 'II', 'III', 'IV', 'V'];
 // a tree's line from one card's right edge to the next one's left, with rounded elbows halfway
 const wire = (x1, y1, x2, y2, on) => {
   const m = (x1 + x2) / 2, s = Math.sign(y2 - y1), r = Math.min(6, Math.abs(y2 - y1) / 2, (x2 - x1) / 2);
@@ -495,7 +493,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   // measured against a probe 100 drawing pixels wide in the same box, so the page's zoom and the safe areas need no arithmetic here; 12 on the left, at least 10 on the right
   const bandRoom = () => { const u = (root.querySelector('.gx-uprobe')?.getBoundingClientRect().width || 0) / 100, w = elBand.getBoundingClientRect().width; return u && w ? Math.min(700, w / u - 22) : 690; };
   // a Targa card (Design A): the picture on the left, the name and the price or state, the numeral in the corner
-  const targa = ({ key, x, y, w, h, pic, name, tag, tagIn, nu, desc, pressed, locked, fit, cls = '' }) => `<button class="gx-node gx-tg${cls}${locked ? ' locked' : ''}${fit ? ' fit' : ''}" data-nav data-gx="${key}" aria-pressed="${pressed}" style="left:${at(x)};top:${at(y)};width:${at(w)};height:${at(h)}" type="button">${pic}<span class="gx-tx"><b>${esc(name)}</b>${desc !== undefined ? `<em>${esc(desc)}</em>` : ''}<small${tagIn ? ' class="in"' : ''}>${esc(tag)}</small></span>${nu !== undefined ? `<i class="gx-nu">${nu}</i>` : ''}</button>`;
+  const targa = ({ key, x, y, w, h, pic, name, tag, tagIn, desc, pressed, locked, fit, cls = '' }) => `<button class="gx-node gx-tg${cls}${locked ? ' locked' : ''}${fit ? ' fit' : ''}" data-nav data-gx="${key}" aria-pressed="${pressed}" style="left:${at(x)};top:${at(y)};width:${at(w)};height:${at(h)}" type="button">${pic}<span class="gx-tx"><b>${esc(name)}</b>${desc !== undefined ? `<em>${esc(desc)}</em>` : ''}<small${tagIn ? ' class="in"' : ''}>${tagIn && tag ? '✓ ' : ''}${esc(tag)}</small></span></button>`;
   const tabBtn = (key, label, on, small) => `<button data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span>${small ? `<small>${small}</small>` : ''}</button>`;
   function paintTop() {
     root.classList.toggle('ob', !!ob);
@@ -539,7 +537,20 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     return `<div class="gx-stats">${html}</div>${line}`;
   }
   const nodeIn = o => (o && o.k === 'node' && o.part === cat ? o : null);
-  const payBox = (key, price) => (garage.cash >= price ? `<button class="gx-buy" data-nav data-gx="${key}" type="button"><i class="pdk" data-k="A"></i><span>${esc(tr('buy'))} ${eur(price)}</span></button>` : `<div class="gx-need">${esc(tr('need'))}<b>${eur(price - garage.cash)}</b></div>`);
+  // A purchase takes two presses (the owner, 5 December 2026): Accatta, then "Sicuru?" with Sì, accatta and No. armed is the item waiting for the second press.
+  let armed = null;
+  const buyItem = key => key + ':' + (key === 'buyv' ? sel : pending ? pending.part + ':' + pending.id : '');
+  const payBox = (key, price) => (garage.cash < price ? `<div class="gx-need">${esc(tr('need'))}<b>${eur(price - garage.cash)}</b></div>`
+    : armed === buyItem(key) ? `<div class="gx-conf"><span>${esc(tr('sure'))}</span><button class="gx-buy" data-nav data-gx="${key}" type="button"><i class="pdk" data-k="A"></i><span>${esc(tr('yesBuy'))} ${eur(price)}</span></button><button class="gx-act gx-no" data-nav data-gx="nobuy" type="button"><i class="pdk" data-k="B"></i><span>${esc(tr('noBuy'))}</span></button></div>`
+    : `<button class="gx-buy" data-nav data-gx="${key}" type="button"><i class="pdk" data-k="A"></i><span>${esc(tr('buy'))} ${eur(price)}</span></button>`);
+  // the first press arms the item and shows the question; the second press on the same item buys it
+  function confirmed(key) {
+    const it = buyItem(key);
+    if (armed === it) { armed = null; return true; }
+    armed = it; sfx('tick'); paintInfo(); elPay.querySelector('.gx-buy')?.focus({ preventScroll: true });
+    return false;
+  }
+  function unarm() { if (!armed) return; armed = null; paintInfo(); }
   // what is on: the fitted part, or for the Cafuḍḍa the highest level owned
   const fitted = pid => (pid === 'cafudda' ? ['', 'timpulata', 'tempiesta'][garage.cafuddaLevel()] : garage.partsOf(sel)[pid]);
   const catName = c => (c === 'paint' ? tr('livery') : nm(partById(c)));
@@ -551,7 +562,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       const v = vehicleById(sel);
       what = `<h2>${esc(shortName(v))}</h2><div class="gx-sbox">${statBars(sel, null, false)}</div>`;
       const from = lockedBy(sel);
-      pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(shortName(vehicleById(from)))}</b></div>` : garage.ownsVehicle(sel) ? `<button class="gx-buy" data-nav data-gx="next" type="button"><i class="pdk" data-k="A"></i><span>${esc(tr('next'))}</span></button>` : payBox('buyv', garage.price(v.price));
+      pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(shortName(vehicleById(from)))}</b></div>` : garage.ownsVehicle(sel) ? '' : payBox('buyv', garage.price(v.price));
     } else if (step === 2) {
       let title = catName(cat), line = shortName(vehicleById(sel));
       if (cat !== 'paint') { const P = partById(cat), id = pending ? pending.id : fitted(cat), o = id && P.opts.find(x => x.id === id); title = o ? nm(o) : cat === 'cafudda' ? 'Buaffa' : cat === 'swim' || cat === 'fly' ? tr('none') : tr('stock'); line = `${nm(P)}${P.hint_it ? '. ' + (li() === 0 ? P.hint_it : P.hint_en) : ''}`; 
@@ -577,7 +588,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
     if (document.activeElement !== elNameIn) elNameIn.value = readName();
     const act = (k, t) => `<button class="gx-act" data-nav data-gx="${k}" type="button"><i class="pdk" data-k="Y"></i><span>${esc(t)}</span></button>`;
-    elSide.innerHTML = (step === 2 && !ob && TREES[cat] && treeNodes(cat, sel).length ? finsBox(cat) : '') + (step === 2 ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) : '');
+    elSide.innerHTML = (step === 2 && !ob && TREES[cat] && treeNodes(cat, sel).length ? finsBox(cat) : '') + (step === 2 && ob ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) : '');
     $('.gx-drag').textContent = '⟲ ' + tr('drag');
   }
   function paintTree() {   // Mezzi: Targa cards 162 x 44, columns 176 apart, rows 49
@@ -587,7 +598,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     elBand.dataset.key = 'tree';
     elBand.innerHTML = `<div class="gx-tree"><svg viewBox="0 0 700 142" aria-hidden="true">${wires}</svg>${ORDER.map(id => {
       const v = vehicleById(id), [x, y] = TREE[id], use = garage.type === id && garage.ownsVehicle(id), tag = garage.ownsVehicle(id) ? (use ? tr('inUse') : tr('mine')) : eur(garage.price(v.price));
-      return targa({ key: 'base:' + id, x, y, w: W, h: H, pic: `<img src="assets/ui/menu/v-${id}.jpg" alt="">`, name: shortName(v), tag, tagIn: use, nu: NUMERAL[Math.round(x / 176)], pressed: sel === id, locked: !!lockedBy(id) });
+      return targa({ key: 'base:' + id, x, y, w: W, h: H, pic: `<img src="assets/ui/menu/v-${id}.jpg" alt="">`, name: shortName(v), tag, tagIn: use, pressed: sel === id, locked: !!lockedBy(id) });
     }).join('')}</div>`;
   }
   // Puteri (the owner, 5 December 2026): two trees on one screen, drawn like Mezzi. Above, the sea then the sky (each level wears the ones before it); below, the Cafuḍḍa.
@@ -612,7 +623,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
         const desc = o ? (L ? o.desc_it : o.desc_en) || '' : p === 'cafudda' ? (L ? caf.stock_it : caf.stock_en) || '' : '';
         const tag = i === lv ? tr('inUse') : powOwn(p, id) ? tr('mine') : eur(garage.partPrice(p, id));
         const locked = (id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata')) || (p === 'fly' && !garage.ownsPart('swim', 'galleggianti'));
-        nodes += targa({ key: `pow:${p}:${id}`, x, y, w: CW, h: CH, pic: `<b class="gx-ic">${POW_ICON[ic]}</b>`, name, desc, tag, tagIn: i === lv, pressed: look || (!pending && i === lv), locked, fit: i === lv, cls: ' gx-pw' });
+        nodes += targa({ key: `pow:${p}:${id}`, x, y, w: CW, h: CH, pic: `<b class="gx-ic">${POW_ICON[ic]}</b>`, name, desc, tag, tagIn: i === lv, pressed: look || (!pending && i === lv && r === (cat === 'cafudda' ? 1 : 0)), locked, fit: i === lv, cls: ' gx-pw' });
       });
     });
     elBand.dataset.key = 'pow';
@@ -622,7 +633,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function pickPow(part, id, e) {
     const again = e && !e.detail && pending && pending.k === 'part' && pending.part === part && pending.id === id;
     if (again && document.querySelector('.gx-pay .gx-buy')) return buyPart();
-    cat = part; statFocus = null;
+    cat = part; statFocus = null; if (!again) armed = null;
     if (powOwn(part, id)) {
       pending = null;
       if (part === 'swim' || part === 'fly') { const sea = id ? 'galleggianti' : ''; if (!sea || garage.ownsPart('swim', sea)) garage.setPart('swim', sea, sel); garage.setPart('fly', part === 'fly' ? id : '', sel); }
@@ -631,7 +642,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (pending && (document.querySelector('.gx-pay .gx-need'))) denyBuy();
   }
   const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes']];
-  const railBtns = list => { const pk = k => (root.classList.contains('side') && !ob ? `<i class="pdk gx-pk" data-k="${k}"></i>` : ''); return `<div class="gx-rail">${pk('LT')}${list.map(([id, label, on]) => `<button data-nav data-gx="rail:${id}" aria-pressed="${on}" type="button">${esc(label)}</button>`).join('')}${pk('RT')}</div>`; };
+  const railBtns = (list, extra = '') => { const pk = k => (root.classList.contains('side') && !ob ? `<i class="pdk gx-pk" data-k="${k}"></i>` : ''); return `<div class="gx-rail">${pk('LT')}${list.map(([id, label, on]) => `<button data-nav data-gx="rail:${id}" aria-pressed="${on}" type="button">${esc(label)}</button>`).join('')}${pk('RT')}${extra}</div>`; };
   // all the driver's sections in one rail (the top bar is taken by the steps)
   const obRail = () => ['hair', 'body', 'head', 'clothes'].flatMap(t => DRAIL[t].filter(r => r[2] !== 'extra' && (r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap')))).map(r => [t + '.' + r[0], tr(r[1]), t === D.tab && r[0] === D.rail]));
   function paintRide() {   // the vehicle step: its colour, and one part as a present
@@ -721,7 +732,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       rail = drvRail().map(r => [r[0], tr(r[2] === 'col' && D.tab !== 'body' ? 'sBotCol' : r[1]), r[0] === D.rail]);
       body = paintDriver(); elBand.dataset.key = 'd:' + D.tab + D.rail;
     }
-    elBand.innerHTML = railBtns(rail) + `<div class="gx-body">${body}</div>`;
+    // A cummegghè sits at the right end of the tab row (the owner, 5 December 2026), off the picture of the lapa
+    const rnd = step === 2 && !ob ? `<button class="gx-rnd" data-nav data-gx="rndlook" type="button"><i class="pdk" data-k="Y"></i>${esc(tr('random'))}</button>` : '';
+    elBand.innerHTML = railBtns(rail, rnd) + `<div class="gx-body">${body}</div>`;
     if (step === 3) paintThumbs();
     if (step === 2) partThumbs();
   }
@@ -756,7 +769,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       const p = n.from ? ns.find(m => m.id === n.from) : null;
       return wire((p ? X(p.tier) : 0) + W, Y(p ? row[p.id] : 0) + H / 2, X(n.tier), Y(row[n.id]) + H / 2, garage.ownsNode(pid, n.id));
     }).sort((a, b) => a.includes('"on"') - b.includes('"on"')).join('');
-    const node = (id, tier, name, tag, locked) => targa({ key: `node:${pid}:${id}`, x: X(tier), y: Y(id ? row[id] : 0), w: W, h: H, pic: ICON_PART[pid] ? `<b class="gx-ic">${partIcon(pid, tier)}</b>` : `<canvas data-tn="${id}"></canvas>`, name, tag, tagIn: id === (fit || ''), nu: NUMERAL[tier] || String(tier), pressed: id === (look || ''), locked, fit: id === fit });
+    const node = (id, tier, name, tag, locked) => targa({ key: `node:${pid}:${id}`, x: X(tier), y: Y(id ? row[id] : 0), w: W, h: H, pic: ICON_PART[pid] ? `<b class="gx-ic">${partIcon(pid, tier)}</b>` : `<canvas data-tn="${id}"></canvas>`, name, tag, tagIn: id === (fit || ''), pressed: id === (look || ''), locked, fit: id === fit });
     const tag = n => (n.id === fit ? tr('inUse') : garage.ownsNode(pid, n.id) ? tr('mine') : eur(garage.nodePrice(pid, n.id, sel)));
     return `<div class="gx-tree parts" style="width:${at(bw)} !important;height:${at(bh)} !important"><svg viewBox="0 0 ${bw} ${bh}" aria-hidden="true">${wires}</svg>${node('', 0, tr('stock'), fit ? '' : tr('inUse'), false)}${ns.map(n => node(n.id, n.tier, nm(n), tag(n), !!garage.nodeLockedBy(pid, n.id, sel))).join('')}</div>`;
   }
@@ -894,12 +907,14 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const bodyIn = () => slideIn([elBand.querySelector('.gx-body')], 0, 14);
   function setRail(r) { if (r === D.rail) return; D.rail = r; paintAll(); bodyIn(); }
   function goBack() {
+    if (armed) { unarm(); return true; }   // B or Back first answers No to Sicuru?
     if (ob) { if (privacy) { privacy = false; paintAll(); return true; } const prev = ob.steps[ob.steps.indexOf(ob.i) - 1]; if (prev === undefined) { ob = null; step = 1; return false; } obShow(prev); return true; }
     if (step === 2 || (step === 3 && !fromMenu)) { toStep(1); return true; }
     return false;
   }
   function buyVehicle() {
     if (lockedBy(sel)) { sfx('no'); return; }
+    if (!garage.ownsVehicle(sel) && garage.cash >= garage.price(vehicleById(sel).price) && !confirmed('buyv')) return;
     const had = garage.ownsVehicle(sel);
     if (!garage.buyVehicle(sel)) { sfx('no'); return; }
     if (!had) sfx('buy');
@@ -907,13 +922,14 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   }
   function buyPart() {
     if (!pending) return;
+    if (!garage.ownsPart(pending.part, pending.id) && garage.cash >= garage.partPrice(pending.part, pending.id) && !confirmed('buyp')) return;
     const p = pending;
     const had = garage.ownsPart(p.part, p.id);
     if (!garage.buyPart(p.part, p.id)) sfx('no');
     else { if (!had) sfx('buy'); pending = null; garage.setPart(p.part, p.id, sel); flash(tr('bought')); paintAll(); showPreview(); }
   }
   function pickBase(id, e) {   // one of yours: it is the one in use. One that is not: look at it, and the button to buy it is beside
-    sel = id; pending = null;
+    sel = id; pending = null; armed = null;
     if (garage.ownsVehicle(id)) garage.setVehicle(id);
     paintAll(); showPreview();
     if (!garage.ownsVehicle(id)) { if (lockedBy(id)) denyBuy(); else if (garage.cash < garage.price(vehicleById(id).price)) denyBuy(); else if (e && !e.detail) elPay.querySelector('button')?.focus({ preventScroll: true }); }
@@ -923,7 +939,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     // keys and pad: the focus already put this node up for sale (focusin), so pressing on it again is the green button, as A buys in Mezzi
     const again = e && !e.detail && pending && pending.k === 'node' && pending.part === part && pending.id === id;
     if (again && !garage.nodeLockedBy(part, id, sel) && garage.cash >= garage.nodePrice(part, id, sel)) return buyNode();
-    statFocus = null;
+    statFocus = null; if (!again) armed = null;
     if (id === '' || garage.ownsNode(part, id)) { pending = null; garage.setNode(part, id, sel); } else pending = { k: 'node', part, id };
     if (part === 'horn' && id) scene.testHorn();
     hv = { k: 'node', part, id };
@@ -932,6 +948,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   }
   function buyNode() {
     if (!pending || pending.k !== 'node') return;
+    if (!garage.ownsNode(pending.part, pending.id) && !garage.nodeLockedBy(pending.part, pending.id, sel) && garage.cash >= garage.nodePrice(pending.part, pending.id, sel) && !confirmed('buyn')) return;
     const p = pending, had = garage.ownsNode(p.part, p.id);
     if (!garage.buyNode(p.part, p.id, sel)) { denyBuy(); return; }
     if (!had) sfx('buy');
@@ -1014,6 +1031,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'buyv') buyVehicle();
     else if (k === 'buyp') buyPart();
     else if (k === 'buyn') buyNode();
+    else if (k === 'nobuy') { unarm(); sfx('tick'); }
   }
   function setDtab(a) { if (D.tab === a) return; D.tab = a; D.rail = DRAIL[a][0][0]; paintAll(); slideIn(elBand.children, 0, 14, 40); }
   // browsing: the option under the pointer or the keyboard focus is previewed without being fitted
