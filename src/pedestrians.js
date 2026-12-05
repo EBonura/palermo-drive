@@ -1223,10 +1223,10 @@ export function createPedestrians(env) {
   //   setSize(id, k)                         scale the sprite (1 = as the crowd)
   //   info(id) -> { x, y, z, state }         state: 'stand' | 'walk' | 'seat'
   //   remove(id); near(x, z, r) -> crowd members within r; onKnock(fn(x, z, variant)) when the lapa sends a crowd member flying
-  const SC = 96, RC = 96, DNC = 28;   // 96 places for the missions and the groups, 96 more for the people riding the monopattini and the vespas of the traffic (spawnRider), who are in nobody's way, and 28 for the folk dancers and their onlookers (spawnDancer)
-  const sPos = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC) * 3), 3).setUsage(THREE.DynamicDrawUsage);
-  const sA = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  const sB = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const SC = 96, RC = 96, DNC = 28, OC = 64;   // (and 64 at the end for the people in the traffic's cars, see occupant)   // 96 places for the missions and the groups, 96 more for the people riding the monopattini and the vespas of the traffic (spawnRider), who are in nobody's way, and 28 for the folk dancers and their onlookers (spawnDancer)
+  const sPos = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const sA = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const sB = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
   const mkGeoS = () => {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(quadPos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(quadUv, 2));
@@ -1271,6 +1271,36 @@ export function createPedestrians(env) {
   function spawnRider(x, z, fn) {
     const id = spawnScripted(RIDERS[(Math.random() * RIDERS.length) | 0], x, z, true); if (id < 0) return id;
     const c = scripted.get(id); c.size = 0.97 + Math.random() * 0.06; c.att = fn; c.state = 'ride'; return id;
+  }
+  // The people in the traffic's cars (src/traffic.js writeInstances): the crowd's own sprites, never a model. They are no puppets: nothing is kept for them and nothing
+  // steps them. Each frame the traffic, where it writes a car's matrix, calls occupant() for each person aboard a car near the camera, and that writes one more
+  // instance after the scripted ones into the same buffers: the same mesh, material, atlas and draw call (no shadow: they sit inside). The legs are hidden like any
+  // seated passenger's (iB.w) and the car's own body covers the rest up to the windows; the glass lets them through (src/vehicles/cabin.js).
+  //   occupantsBegin(cam); occupant(who, x, hipY, z, th, fade) ...; occupantsEnd()      who: any whole number, the same every frame for the same person
+  const OCC_SIZE = 0.62, OCC_BRIGHT = 0.62, OCC_SUN = 0.35;   // three fifths of the crowd's size, whose heads are big, to fit under a car's roof (the carriages' passengers are 0.84), and in the shade of the roof behind tinted glass
+  let sK = 0, occN = 0, occCast = null, occX = 0, occY = 0, occZ = 0;
+  function occupantsBegin(cam) {
+    occN = 0; occX = cam.position.x; occY = cam.position.y; occZ = cam.position.z;
+    if (!occCast) { occCast = []; for (let i = 0; i < VARIANTS.length; i++) { const v = VARIANTS[i]; if (v.w[1] > 0 && !v.pair && !v.dog && !v.chair && !v.stroller && !v.run && !v.bare && !(v.h < 1.5) && !(v.hat && (v.hat.type === 'straw' || v.hat.type === 'helmet')) && i !== WCV && i !== HEALV && i !== CHAIRV) occCast.push(i); } if (!occCast.length) occCast.push(0); }   // ordinary people of the streets by day, one to a sprite
+  }
+  function occupant(who, x, hipY, z, th, fade) {
+    if (occN >= OC) return;
+    let vi = occCast[who % occCast.length];
+    if (!atlas.farDone[vi]) { atlas.prioritise(vi); vi = occCast[(who >>> 4) % occCast.length]; if (!atlas.farDone[vi]) return; }   // not drawn into the atlas yet (the first seconds): somebody else, or the seat is empty for now
+    const dx = occX - x, dz = occZ - z, up = occY - hipY;
+    if (up > 0 && up * up > 6 * (dx * dx + dz * dz)) return;   // seen from almost straight above (steeper than 68 degrees) nobody shows under the roof, and a sprite on edge is a line of stray texels through it
+    const i = sK + occN++, dist = hyp2(dx, dz) || 1, wx = Math.sin(th), wz = Math.cos(th), s = (wx * dx + wz * dz) / dist, cc = (wx * dz - wz * dx) / dist;
+    const leg = LPC ? LPC_HIP + 1 : (VARIANTS[vi].leg || 19) * LK, sp = sPos.array, sa = sA.array, sb = sB.array;
+    lodSee = false; lodPick(vi, Math.abs(s) >= Math.abs(cc) ? (s > 0 ? 0 : 1) : (cc > 0 ? 3 : 2), 0, dist, OCC_SIZE, false);
+    sp[i * 3] = x; sp[i * 3 + 1] = hipY - (leg - 1) * PX * OCC_SIZE; sp[i * 3 + 2] = z;
+    sa[i * 4] = lodX; sa[i * 4 + 1] = lodY; sa[i * 4 + 2] = OCC_SIZE; sa[i * 4 + 3] = 0;
+    sb[i * 4] = fade; sb[i * 4 + 1] = OCC_SUN * (1 - nightK); sb[i * 4 + 2] = OCC_BRIGHT; sb[i * 4 + 3] = (GROUND + leg - 1.3) / CELL_H;
+  }
+  function occupantsEnd() {
+    const n = sK + occN, g = sSprites.geometry;
+    if (occN) sPos.needsUpdate = sA.needsUpdate = sB.needsUpdate = true;
+    if (g.instanceCount !== n) g.instanceCount = n;
+    sShow(n > 0, sOnB);
   }
   // The people of the dance of Piazza Bellini (src/dancers.js): a person of the cast placed by the dance every frame, the dancers with a cell of their own (DANCE_CAST of the atlas), the onlookers standing.
   //   spawnDancer(variant number) -> id (-1 when the places are taken)    dance(id, x, z, th, pose, lift): where, which way, which cell (-1 stands or walks as a person of the crowd does), metres off the ground
@@ -1387,7 +1417,7 @@ export function createPedestrians(env) {
   function updateScripted(dt, cam) {
     dt = clamp(dt, 0, 0.05); scriptClock += dt;
     const cpx = cam.position.x, cpz = cam.position.z;
-    if (!scripted.size) { sSprites.geometry.instanceCount = sShadows.geometry.instanceCount = 0; sShow(false, false); return; }
+    if (!scripted.size) { sK = 0; sSprites.geometry.instanceCount = sShadows.geometry.instanceCount = 0; sShow(false, false); return; }
     const sp = sPos.array, sa = sA.array, sb = sB.array;
     let k = 0;
     const order = scriptOrder; order.length = 0;
@@ -1434,7 +1464,7 @@ export function createPedestrians(env) {
       sb[i * 4] = 1; sb[i * 4 + 1] = 0.8 * (1 - nightK); sb[i * 4 + 2] = 1; sb[i * 4 + 3] = seatedNow ? (GROUND + leg - 1.3) / CELL_H : 0;
     }
     sPos.needsUpdate = sA.needsUpdate = sB.needsUpdate = true;
-    sSprites.geometry.instanceCount = k; sShadows.geometry.instanceCount = standing; sShow(k > 0, standing > 0);
+    sK = k; sSprites.geometry.instanceCount = k; sShadows.geometry.instanceCount = standing; sShow(k > 0, standing > 0);
   }
 
 
@@ -1678,7 +1708,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police.js, src/gags.js) use this API
   return api;

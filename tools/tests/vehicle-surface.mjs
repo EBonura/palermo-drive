@@ -11,12 +11,16 @@ const { bakeOcclusion, bakeShade, SURF } = await import('../../src/vehicles/surf
 const TRIS = { 'city-micro': [640, 5680], 'modern-hatch': [706, 6162] };   // traffic shell, whole model: as before the surfaces
 for (const id of Object.keys(TRIS)) {
   const shell = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false }), whole = buildParametricTrafficGeometry(id, { lodLevel: 0 });
-  // the people aboard (src/vehicles/occupants.js): only in the shell of a family that asks; its glass becomes the pane class, the whole car's does not
+  // the cabin behind the glass (src/vehicles/cabin.js): only in the shell of a family that asks; its glass becomes the pane class, the whole car's does not.
+  // Seat backs and a floor and NOBODY: the people are sprites (src/pedestrians.js occupant) at geometry.userData.seats, never triangles.
   const full = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true }), asks = !!VEHICLE_FAMILIES[id].surface?.occupants, n = full.attributes.position.count / 3 - TRIS[id][0];
-  assert.ok(asks ? n > 60 && n <= 120 : n === 0, id + ': ' + n + ' triangles of people');
+  assert.equal(n, asks ? 28 : 0, id + ': ' + n + ' triangles of cabin');
+  assert.equal(!!full.userData.seats, asks, id + ': seats only with a cabin'); assert.ok(!shell.userData.seats && !whole.userData.seats);
   if (asks) { const S = full.attributes.surf.array, T = full.attributes.tint.array, C = full.attributes.color.array, by = {};
-    for (let i = 0; i < T.length; i++) { const c = S[i * 2]; by[c] = (by[c] || 0) + 1; if (c >= SURF.occ) { assert.equal(T[i], 0); assert.ok(c <= SURF.occ + 3 && S[i * 2 + 1] >= 0 && S[i * 2 + 1] <= 1 && C[i * 3] <= 1); } }
-    assert.ok(!by[SURF.glass] && by[SURF.pane] > 0 && by[SURF.occ] && by[SURF.occ + 1] && by[SURF.occ + 2] && by[SURF.occ + 3], id + ': panes, the driver and three passengers');
+    for (let i = 0; i < T.length; i++) { const c = S[i * 2]; by[c] = (by[c] || 0) + 1; if (c >= SURF.occ) { assert.equal(c, SURF.occ, 'no class beyond the seats: nobody is modelled'); assert.equal(T[i], 0); assert.equal(S[i * 2 + 1], 0); assert.ok(Math.max(C[i * 3], C[i * 3 + 1], C[i * 3 + 2]) < 0.2, 'dark: seats and floor, no skin'); } }
+    assert.ok(!by[SURF.glass] && by[SURF.pane] > 0 && by[SURF.occ] === 28 * 3, id + ': panes, seats and floor');
+    assert.equal(Object.keys(SURF).length, SURF.occ + 1);
+    assert.equal(full.userData.seats.length, 4); for (const p of full.userData.seats) assert.ok(p.length === 3 && p.every(Number.isFinite) && p[1] > 0.4 && p[1] < 0.9, 'a seat inside the car');
     assert.ok(![...whole.attributes.surf.array].some((c, i) => i % 2 === 0 && c >= SURF.pane), id + ': the whole car has neither'); }
   assert.deepEqual([shell.attributes.position.count / 3, whole.attributes.position.count / 3], TRIS[id], id + ': triangles');
   assert.equal(!!shell.attributes.surf, !!VEHICLE_FAMILIES[id].surface, id + ': surf only with a surface block');

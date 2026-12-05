@@ -15,7 +15,7 @@ import {
 } from './vehicle-construction.js';
 import { TRAFFIC_PANEL_SLOTS } from './appearance-engine.js';
 import { SURF, VSURF, OCCUPANTS } from './surface.js';
-import { addOccupants } from './occupants.js';
+import { addCabin } from './cabin.js';
 import { createMaterialRegistry, deepFreeze, resolveSurfaceMaterial } from '../texture-engine.js';
 import { createMovingPartsController } from './moving-parts.js';
 import { buildPeriodBody } from './period-cars.js';
@@ -1264,12 +1264,12 @@ function toneWheels(geometry) {
   }
 }
 
-// Where the people sit, from the family's own numbers.
+// The cabin that shows through the glass, from the family's own numbers.
 function cabinOf(family) {
   const ref = defineChassisReference(family).cockpit, L = family.dimensions[2];
   return { eye: ref.driverEye, halfWidth: ref.cabinInnerHalfW, yFoot: family.beltlineHeight - 0.06, z0: -L / 2 + 0.12, z1: family.wheelbase / 2 - 0.3 };
 }
-// The glass of a car with people in it: lighter towards the roof, where the sky comes in through the far windows, darker at the waist. In the colours: no triangle is added.
+// The glass of a car whose cabin shows: lighter towards the roof, where the sky comes in through the far windows, darker at the waist. In the colours: no triangle is added.
 const PANE_SKY = new THREE.Color('#5b6f80').toArray();
 function tonePanes(geometry) {
   const P = geometry.attributes.position.array, C = geometry.attributes.color.array, S = geometry.attributes.surf.array;
@@ -1296,15 +1296,16 @@ export function buildParametricTrafficGeometry(familyId, options = {}) {
   });
   if (options.shell) shellOnly(car.root);
   const surface = VSURF && family.surface ? family.surface : null;   // a family with a `surface` block says what its vertices are made of (src/vehicles/surface.js)
-  // The people aboard (src/vehicles/occupants.js): only in the traffic's shell (the car you take is empty until you sit in it), only for a family that asks, not on the low tier
-  const people = options.shell && surface?.occupants && OCCUPANTS && options.occupants !== false ? addOccupants(car.root, cabinOf(family)) : null;
+  // The seats and the floor behind the glass (src/vehicles/cabin.js): only in the traffic's shell, only for a family that asks, not on the low tier. The people in the
+  // seats are sprites the traffic draws; geometry.userData.seats says where.
+  const people = options.shell && surface?.occupants && OCCUPANTS && options.occupants !== false ? addCabin(car.root, cabinOf(family)) : null;
 
   try {
     const fallbackColor = new THREE.Color('#cccccc');
     const geometry = bakeTrafficGeometry(car.root, (obj, mat) => {
       const topGroup = childWithin(obj, car.root);
       const groupName = topGroup?.name || '';
-      if (groupName === 'occupants') return { tint: 0, color: mat.color, surf: obj.userData.surf, vary: obj.userData.vary };
+      if (groupName === 'cabin') return { tint: 0, color: mat.color, surf: obj.userData.surf };
       const wheel = topGroup === car.groups.wheels ? childWithin(obj, topGroup) : null;
       const pivot = wheel
         ? [family.wheelRadius, wheel.position.z, wheel.position.z > 0 ? 1 : 0, wheel.position.x]
@@ -1320,7 +1321,7 @@ export function buildParametricTrafficGeometry(familyId, options = {}) {
       return { pivot, tint, slot, color: tint ? null : (mat?.color || fallbackColor), surf: people && surf === SURF.glass ? SURF.pane : surf };
     }, { generateNormals: true, surface });
     if (surface) toneWheels(geometry);
-    if (people) tonePanes(geometry);
+    if (people) { tonePanes(geometry); geometry.userData.seats = people.seats; }
     return geometry;
   } finally {
     people?.dispose();

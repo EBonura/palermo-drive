@@ -20,7 +20,9 @@ import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
 import { buildModels, makeMaterial, busSignGeometry } from '../assets/traffic/models.js';
 import { prebake } from './vehicles/car-prebake.js';
-import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';   // Marco's car families: traffic draws only their outside (shell)
+import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';
+import { OCCUPANTS } from './vehicles/surface.js';
+import { seatPeople } from './vehicles/cabin.js';   // Marco's car families: traffic draws only their outside (shell)
 import { BUS_ROUTES, BUS_STOPS } from '../assets/traffic/bus-routes.js';
 import { buildPoliceModels, makePoliceDecal } from '../assets/traffic/police-models.js';
 import { makeCarrettoDecal } from '../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
@@ -145,6 +147,8 @@ export function createTraffic(env) {
   }
   // one profile for every device (docs/PERF.md): same traffic on desktop and phone
   const MAXV = 60;
+  let occOn = true;   // setQuality(): the sprites in the cars' seats, off on 'low'
+  const OCC_R = 48, OCC_FADE = 1 / (OCC_R * OCC_R - 38 * 38);   // metres from the camera: all there within 38 m, thinned out to nothing at 48 (a head is 4 pixels there)
   let densK = 1;   // graphics setQuality(): a share of MAXV (src/perf.js lowers it last, on a device that cannot hold the frame rate)
   const CAPS = { bus: 3, carrozza: 2, carretto: 1 };
 
@@ -242,6 +246,7 @@ Object.assign(MODELS, buildPoliceModels());
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
     m.instanceColor.setUsage(THREE.DynamicDrawUsage);
     m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
+    m.userData.seats = MODELS[name].userData.seats || null;   // a car whose cabin shows: where its people sit (writeInstances)
     m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;   // named for the measuring tools (src/bench.js hides the traffic by it)
   }
   const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
@@ -1174,6 +1179,10 @@ Object.assign(MODELS, buildPoliceModels());
   function writeInstances(cam, sunDir, loose) {
     for (const k in MESH) MESH[k].count = 0;
     const cull = !!cam && !loose;
+    // The people in the cars whose cabin shows (src/vehicles/cabin.js): sprites of the crowd (src/pedestrians.js occupant), ALWAYS sprites, written here from the matrix
+    // just written, for the cars the camera sees within OCC_R. Nothing is kept for them: who is aboard is a hash of the vehicle's id. Not on the low tier.
+    const occ = OCCUPANTS && occOn && cam && peds && peds.occupant ? peds : null, ocx = cam ? cam.position.x : 0, ocz = cam ? cam.position.z : 0;
+    if (occ) occ.occupantsBegin(cam);
     let lx = 0, ly = 0, lz = 0, sinE = 1;
     if (cull) {
       cam.updateMatrixWorld(); dInv.copy(cam.matrixWorld).invert(); dFm.multiplyMatrices(cam.projectionMatrix, dInv); dFr.setFromProjectionMatrix(dFm);
@@ -1181,12 +1190,14 @@ Object.assign(MODELS, buildPoliceModels());
     }
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], c = Math.cos(v.h), s = Math.sin(v.h);
+      let seen = true;   // false: only its shadow can show
       const ahead = v.fly ? 0 : v.v * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
       const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0);
       if (cull) {
         const ty = v.ty, r = Math.hypot(ty.L * 0.5, ty.W * 0.5, 2.4) + 1;   // the body, thrown about or not, lies inside this ball (the model stands up to about 4 m)
         dSp.center.set(px, py + 2, pz); dSp.radius = r;
         if (!dFr.intersectsSphere(dSp)) {
+          seen = false;
           const T = sinE > 0.0625 ? Math.min(80, (v.fly ? 60 : 4.5) / sinE) : 80, h = T * 0.5;
           dSw.center.set(px + lx * h, py + 2 + ly * h, pz + lz * h); dSw.radius = r + h;
           if (!dFr.intersectsSphere(dSw)) continue;
@@ -1200,13 +1211,21 @@ Object.assign(MODELS, buildPoliceModels());
       A[o + 8] = s * cp; A[o + 9] = -sp; A[o + 10] = c * cp; A[o + 11] = 0;
       // the simulation steps 30 times a second: on a faster screen the vehicle is drawn where it has got to since the last step, or it would judder against the camera
       A[o + 12] = px; A[o + 13] = py; A[o + 14] = pz; A[o + 15] = 1;
+      const S = m.userData.seats;
+      if (S && occ && seen) {
+        const dx = px - ocx, dz = pz - ocz, d2 = dx * dx + dz * dz;
+        if (d2 < OCC_R * OCC_R) {
+          seatPeople(occ, S, v.id, A, o, v.h, Math.min(1, (OCC_R * OCC_R - d2) * OCC_FADE));
+        }
+      }
       if (v.name === 'bus') (m === MESH.bus ? SIGN_ROW : SIGN_ROW_O).array[n] = v.plan ? v.plan.row : v.row || 0;
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
-      if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b + (v.id & 15) / 2048; m.instanceColor.needsUpdate = true; }   // (the sixteenths of a shade nobody sees: who sits in a car goes by its colour, src/vehicles/occupants.js, and two cars of one paint should not carry the same people)
+      if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; m.instanceColor.needsUpdate = true; }
     }
     for (const k in MESH) { const m = MESH[k]; if (!m.count) continue; const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true; }   // only the slots in use, and nothing for a model with no vehicle on the road
     if (SIGN) { SIGN.count = MESH.bus.count; if (SIGN.count) SIGN_ROW.needsUpdate = true; SIGN_O.count = MESH.busOld.count; if (SIGN_O.count) SIGN_ROW_O.needsUpdate = true; SIGN_T.count = MESH.teamBus.count; }
     DECAL.count = MESH.apePol.count; CART_DECAL.count = MESH.carretto.count;
+    if (occ) occ.occupantsEnd();
   }
 
   // ---------- tiles: roads in as tiles reach full detail, out when they drop ----------
@@ -1599,7 +1618,7 @@ Object.assign(MODELS, buildPoliceModels());
       removeAt(i);
       return stolen;
     },
-    setQuality(q) { densK = q === 'low' ? 0.5 : 1; },   // 'low' halves the cap on cars (the cars already there leave as they pass out of range); low / medium / high from main.js applySettings
+    setQuality(q) { densK = q === 'low' ? 0.5 : 1; occOn = q !== 'low'; },   // 'low' halves the cap on cars (the cars already there leave as they pass out of range); low / medium / high from main.js applySettings
     setVolume(v) { audio.vol = clamp(+v || 0, 0, 1); if (audio.master) audio.master.gain.value = audio.vol * 0.12; police.setVolume(v); },
     bindPedestrians(api) { peds = api; police.bindPedestrians(api); gags.bindPedestrians(api); carrozze.bindPedestrians(api); },   // called by pedestrians.js once it is built
     // The cross-tile road graph, for routing (missions, minimap route line). Only tiles at full detail are in it.

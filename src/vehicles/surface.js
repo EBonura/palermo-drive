@@ -14,14 +14,14 @@ import * as THREE from 'three';
 const QS = typeof location === 'object' && location ? new URLSearchParams(location.search) : null;
 export const VSURF = !QS || QS.get('vsurf') !== 'off';
 const COAT = VSURF && !(QS && QS.get('gfx') === 'low');
-export const OCCUPANTS = COAT;   // the people in the traffic's cars: not on the low tier, where the shells are what they were
+export const OCCUPANTS = COAT;   // the cabins that show through the traffic's glass and the sprites sitting in them: not on the low tier, where the shells are what they were
 
 export const VEH_LAMPS = { value: 0 };   // 0 by day, 1 with the lamps on (src/daynight.js). One float shared by every vehicle program.
 
 // The classes. 0 is a vertex that says nothing: the material's old roughness 0.5 and metalness 0.25.
 export const SURF = { legacy: 0, paint: 1, glass: 2, chrome: 3, plastic: 4, rubber: 5, head: 6, tail: 7, amber: 8, cabin: 9, steel: 10, sidewall: 11,
-  pane: 12,   // the glass of a car with people in it (src/vehicles/occupants.js): drawn PANE_DEPTH deeper than it is, so the cabin shows in front of it
-  occ: 13 };  // what is in that cabin: 13 in every car (the seats, the driver), 14, 15 and 16 a passenger each, in some cars. Their second number is how far the instance recolours them
+  pane: 12,   // the glass of a car whose cabin shows (src/vehicles/cabin.js): drawn PANE_DEPTH deeper than it is, so the cabin and the sprites in it show in front of it
+  occ: 13 };  // what is in that cabin: the seats and the floor (the people are sprites, never vertices)
 //             roughness, metalness, sky mirrored (clear coat, glass), lamp glow at night (a tenth of it by day)
 const CLASS = [
   [0.5, 0.25, 0, 0],      // legacy
@@ -37,7 +37,7 @@ const CLASS = [
   [0.5, 0.55, 0.25, 0],   // pressed steel wheels, hub caps
   [0.84, 0, 0, 0],        // the tyre's sidewall: rubber a shade lighter and less matt than the tread (the colour is in the vertices)
   [0.85, 0, 2.6, 0],      // a pane with the cabin showing: glass
-  [0.9, 0, 0, 0], [0.9, 0, 0, 0], [0.9, 0, 0, 0], [0.9, 0, 0, 0],   // the driver and the seats, three passengers
+  [0.9, 0, 0, 0],         // the seats and the floor behind it
 ];
 export const PANE_DEPTH = 1.0;   // metres: less than a cabin is wide, so what stands beyond the car never shows through it
 // Roughness: paint and lenses stay at the material's old 0.5. Their sharp mirror is the coat's term, which reads no texture; three's own reflection is then
@@ -75,21 +75,12 @@ export function surfTraffic(sh) {
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', `#include <common>\nattribute vec2 surf;\nvarying vec4 vSurf;\nvarying float vWear;\nconst vec4 SURF_K[${CLASS.length}] = vec4[${CLASS.length}]( ${CLASS.map(c => `vec4( ${c.map(f).join(', ')} )`).join(', ')} );`)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSurf = SURF_K[ int( surf.x + 0.5 ) ]; vWear = surf.x > 11.5 ? 0.0 : surf.y;')
-    // the people in the cars (src/vehicles/occupants.js): a pane goes PANE_DEPTH deeper along the line of sight (depth only: it is drawn where it is); a passenger
-    // is aboard in some instances by a hash of the instance's colour, and that hash shifts hair and clothes
+    // a pane (src/vehicles/cabin.js) goes PANE_DEPTH deeper along the line of sight (depth only: it is drawn where it is), so the seats and the sprites of the
+    // people aboard, which are behind it, are drawn in front
     .replace('#include <project_vertex>', `#include <project_vertex>
-	if ( surf.x > 11.5 ) {
-		if ( surf.x < 12.5 ) {
-			vec4 vehDeep = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 + ${f(PANE_DEPTH)} / max( length( mvPosition.xyz ), 0.5 ) ), 1.0 );
-			gl_Position.z = vehDeep.z / vehDeep.w * gl_Position.w;
-		} else {
-			float vehWho = surf.x - 13.0, vehH = 0.37;
-			#ifdef USE_INSTANCING_COLOR
-				vehH = fract( sin( dot( instanceColor.xyz, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 );
-			#endif
-			if ( vehWho > 0.5 && fract( vehH * ( 3.0 + vehWho * 4.0 ) ) > ( vehWho < 1.5 ? 0.45 : 0.22 ) ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
-			vColor.rgb *= mix( vec3( 1.0 ), 0.4 + 1.3 * fract( vehH * vec3( 5.1, 9.7, 17.3 ) + vehWho * 0.37 ), surf.y );
-		}
+	if ( surf.x > 11.5 && surf.x < 12.5 ) {
+		vec4 vehDeep = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 + ${f(PANE_DEPTH)} / max( length( mvPosition.xyz ), 0.5 ) ), 1.0 );
+		gl_Position.z = vehDeep.z / vehDeep.w * gl_Position.w;
 	}`);
   sh.fragmentShader = sh.fragmentShader
     .replace('uniform float roughness;', 'float roughness;\nuniform float uVehLamps;\nvarying vec4 vSurf;\nvarying float vWear;').replace('uniform float metalness;', 'float metalness;')

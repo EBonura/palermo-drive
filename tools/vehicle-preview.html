@@ -70,10 +70,22 @@ if (garage.includes(m) && !q.get('traffic')) {
   const geo = VEHICLE_FAMILIES[m] ? buildParametricTrafficGeometry(m, q.get('lod') === '0' ? { lodLevel: 0 } : { lodLevel: 1, shell: true })
     : q.get('parked') ? buildParkedModels()[m] : buildModels()[m] || buildPoliceModels()[m];   // &parked=1: the lighter copy that stands along the kerbs (src/props.js)
   if (!geo) throw new Error('no model ' + m);
-  const N = +q.get('n') || 1, cols = (q.get('col') || 'f2f2f0').split(',');   // &n=5: a row of them (one draw), &col=a,b,c their paints; the people aboard go by the instance's colour as in src/traffic.js
+  const N = +q.get('n') || 1, cols = (q.get('col') || 'f2f2f0').split(',');   // &n=5: a row of them (one draw), &col=a,b,c their paints
   const mesh = new THREE.InstancedMesh(geo, makeMaterial(), N);
-  for (let i = 0; i < N; i++) { mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i - (N - 1) / 2) * 2.3, 0, 0)); const c = new THREE.Color('#' + cols[i % cols.length]); c.b += (i * 7 & 15) / 2048; mesh.setColorAt(i, c); }
+  for (let i = 0; i < N; i++) { mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i - (N - 1) / 2) * 2.3, 0, 0)); mesh.setColorAt(i, new THREE.Color('#' + cols[i % cols.length])); }
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root = mesh;
+  // The people aboard a car whose cabin shows: the crowd's own sprites, written as src/traffic.js writeInstances writes them (src/vehicles/cabin.js seatPeople), by the
+  // game's own crowd (src/pedestrians.js) standing on a world of nothing. &people=0: none; &ids=3,8: which vehicle ids the row has (who is aboard goes by the id).
+  if (geo.userData.seats && q.get('people') !== '0') {
+    const { createPedestrians } = await import('../src/pedestrians.js'), { seatPeople } = await import('../src/vehicles/cabin.js');
+    const cam0 = new THREE.PerspectiveCamera(), ids = (q.get('ids') || '').split(',').filter(Boolean).map(Number);
+    const peds = createPedestrians({ scene, camera: cam0, car: { x: 0, z: 0, vx: 0, vz: 0, h: 0 }, groundY: () => 0, raisedMask: () => 0, CURB: 0.12, walls2d: null, D: { streets: { aoi: [-40, -40, 40, 40] }, roads: [] }, world: { onTile() {}, isLand: () => true, manifest: null }, props: { items: [], nearModel: () => null } });
+    renderer.render(scene, cam0);   // (the crowd takes the renderer from its first draw)
+    for (let k = 0; k < 300 && !peds.stats.atlas.loaded; k++) await new Promise(r => setTimeout(r, 50));   // its atlas (assets/peds/lpc)
+    peds.update(0.016, cam0);
+    window.__people = cam => { peds.occupantsBegin(cam); for (let i = 0; i < N; i++) seatPeople(peds, geo.userData.seats, ids[i] ?? i, mesh.instanceMatrix.array, i * 16, 0, 1); peds.occupantsEnd(); };
+    window.__peds = peds;
+  }
 }
 scene.add(root);
 if (!root.isInstancedMesh) await new Promise(r => setTimeout(r, 700));   // the driver's picture (src/driver.js) arrives a moment later
@@ -88,6 +100,7 @@ views.forEach((v, i) => {
   const cam = new THREE.PerspectiveCamera(24, VW / VH, 0.1, 200), d = new THREE.Vector3(...(DIR[v] || (v.includes(';') ? v.split(';').map(Number) : DIR.front34))).normalize();
   cam.position.copy(c).addScaledVector(d, R / Math.tan(12 * Math.PI / 180) * (v === 'side' ? 0.86 : 0.98)); cam.lookAt(c);
   renderer.setViewport(i * VW, 0, VW, VH); renderer.setScissor(i * VW, 0, VW, VH);
+  cam.updateMatrixWorld(); window.__people?.(cam);
   renderer.shadowMap.enabled = false; scene.remove(ground); renderer.info.reset();
   const t0 = performance.now(); renderer.render(scene, cam); if (!i) { const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); firstMs = Math.round(performance.now() - t0); }   // the vehicle alone: its own draw calls and triangles (firstMs: with its programs compiled and linked)
   calls = renderer.info.render.calls; tris = renderer.info.render.triangles;
