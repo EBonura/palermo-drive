@@ -1068,6 +1068,11 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-hubview svg { width: calc(var(--hu) * 17); height: calc(var(--hu) * 17); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .pd-hubbar .pd-hubview button[aria-pressed=true] { background: #f48fbc; color: #140c11; }
 html.pd-gp .pd-hubview [data-do=viewMap] { display: none; }   /* a pad swaps with Y */
+#pd-ui .pd-hubbar .pd-hubgo { white-space: nowrap; }
+.pd-hubbar[data-tab=map] .pd-hubtabs button { padding: 0 calc(var(--hu) * 10); }   /* the map's controls need the room */
+html.pd-gp .pd-mp-btn .pdk, html.pd-gp .pd-hubview .pdk { font-size: calc(var(--hu) * 14); }
+html.pd-gp .pd-hubbar[data-tab=map] .pd-hubend { gap: calc(var(--hu) * 6); }
+html.pd-gp .pd-mp-ev { padding: 0 calc(var(--hu) * 8); }
 .pd-startnote { position: absolute; z-index: 3; left: var(--pad-l); top: 8px; padding: 5px 10px; border-radius: 4px; background: rgba(11,7,9,.8); color: #ffe94a; font: 700 13px/1.2 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
 .pd-startnote[hidden] { display: none; }
 .pd-hubcash { font: 400 calc(var(--hu) * 16)/1 var(--pd-race); white-space: nowrap; }   /* the balance on every tab of the menu (Design A) */
