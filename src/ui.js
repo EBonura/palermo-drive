@@ -606,9 +606,9 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     clearTimeout(openingT); M.classList.add('pd-opening');
     const to = logo.getBoundingClientRect(), k = from.width / to.width;
     if (to.width && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // one straight glide into place, easing out (the owner, 5 Dec 2026: the hop and tilt halfway made it go up, then left)
       logo.animate([{ transform: `translate(${(from.left - to.left) / vp.z}px, ${(from.top - to.top) / vp.z}px) scale(${k})` },
-        { transform: `translate(${(from.left - to.left) / vp.z * .45}px, ${(from.top - to.top) / vp.z * .45 - 14}px) scale(${1 + (k - 1) * .45}) rotate(-4deg)`, offset: .55 },
-        { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.45,0,.2,1)' });
+        { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.22,.8,.24,1)' });
     }
     openingT = setTimeout(() => M.classList.remove('pd-opening'), 1000);
   }
