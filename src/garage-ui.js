@@ -345,7 +345,8 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 .gx-pl { position: absolute; left: 0; width: calc(var(--u) * 56); display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 3); color: #f7d9e6; }
 .gx-pl b { font: 700 calc(var(--u) * 12)/1.05 var(--pd-cond); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
 .gx-pl small { font: 600 calc(var(--u) * 11)/1.05 var(--pd-cond); opacity: .8; }
-#pd-ui .gx-root.side .gx-tg.gx-pw > .gx-ic { flex: 0 0 calc(var(--u) * 48); width: calc(var(--u) * 48); }
+#pd-ui .gx-root.side .gx-tg.gx-pw > .gx-ic { flex: 0 0 calc(var(--u) * 40); width: calc(var(--u) * 40); }
+.gx-uprobe { position: absolute; left: 0; top: 0; width: calc(var(--u) * 100); height: 0; visibility: hidden; pointer-events: none; }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx { gap: calc(var(--u) * 2); padding-right: calc(var(--u) * 8); }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx b { -webkit-line-clamp: 1; }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: 500 calc(var(--u) * 11)/1.13 var(--pd-cond); font-style: normal; opacity: .85; }
@@ -432,7 +433,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   root.innerHTML = '<div class="gx-top"><button data-nav data-gx="back" type="button"><i class="pdk" data-k="B"></i><span>‹</span></button><h2 class="gx-title"></h2><div class="gx-tabs"></div><div class="gx-cash"></div></div>'
     + '<div class="gx-view"><div class="gx-turn" hidden><canvas class="side l" width="64" height="64"></canvas><canvas class="main" width="64" height="64"></canvas><canvas class="side r" width="64" height="64"></canvas><button class="l" data-nav data-gx="turn:-1" type="button">‹</button><button class="r" data-nav data-gx="turn:1" type="button">›</button></div>'
     + '<div class="gx-info"><div class="gx-what"></div><div class="gx-name" hidden><label for="gx-name-in"></label><input id="gx-name-in" type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"></div></div><div class="gx-side"><div class="gx-sx"></div><div class="gx-pay"></div><span class="gx-hint gx-drag"></span></div></div>'
-    + '<div class="gx-band"></div><div class="gx-ob" hidden></div>';
+    + '<div class="gx-band"></div><div class="gx-ob" hidden></div><i class="gx-uprobe" aria-hidden="true"></i>';
   const $ = q => root.querySelector(q);
   const elTitle = $('.gx-title'), elTabs = $('.gx-tabs'), elCash = $('.gx-cash'), elTurn = $('.gx-turn'), elWhat = $('.gx-what'), elName = $('.gx-name'), elNameIn = $('.gx-name input'), elPay = $('.gx-pay'), elInfo = $('.gx-info'), elSide = $('.gx-sx'), elBand = $('.gx-band'), elOb = $('.gx-ob');
   // the player's name (driver screen only): a plain text field, saved on every change. Its keys must not reach the driving shortcuts (W A S D, B, V, digits...): the shell (src/ui.js) lets text fields type, and we stop the rest here.
@@ -480,7 +481,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   }
   const at = n => `calc(var(--u) * ${n})`;
   // the band's width in drawing pixels, less the 12 on the left and a little on the right: on a phone with a notch the column takes the safe area too, so the band is under 716
-  const bandRoom = () => { const u = Math.min(vp.h / vp.z / 390, vp.w / vp.z / 844); return Math.min(700, elBand.clientWidth ? elBand.clientWidth / u - 16 : 700); };
+  // measured against a probe 100 drawing pixels wide in the same box, so the page's zoom and the safe areas need no arithmetic here; 12 on the left, at least 10 on the right
+  const bandRoom = () => { const u = (root.querySelector('.gx-uprobe')?.getBoundingClientRect().width || 0) / 100, w = elBand.getBoundingClientRect().width; return u && w ? Math.min(700, w / u - 22) : 690; };
   // a Targa card (Design A): the picture on the left, the name and the price or state, the numeral in the corner
   const targa = ({ key, x, y, w, h, pic, name, tag, tagIn, nu, desc, pressed, locked, fit, cls = '' }) => `<button class="gx-node gx-tg${cls}${locked ? ' locked' : ''}${fit ? ' fit' : ''}" data-nav data-gx="${key}" aria-pressed="${pressed}" style="left:${at(x)};top:${at(y)};width:${at(w)};height:${at(h)}" type="button">${pic}<span class="gx-tx"><b>${esc(name)}</b>${desc !== undefined ? `<em>${esc(desc)}</em>` : ''}<small${tagIn ? ' class="in"' : ''}>${esc(tag)}</small></span>${nu !== undefined ? `<i class="gx-nu">${nu}</i>` : ''}</button>`;
   const tabBtn = (key, label, on, small) => `<button data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span>${small ? `<small>${small}</small>` : ''}</button>`;
@@ -585,7 +587,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const powLevel = r => (r === 0 ? (garage.partsOf(sel).fly ? 2 : garage.partsOf(sel).swim ? 1 : 0) : garage.cafuddaLevel());
   const powOwn = (p, id) => !id || garage.ownsPart(p, id);
   function paintPowers() {   // a label column, then cards 210 x 70, 220 apart, the two rows 76 apart
-    const rows = powRows(), L = li() === 0, X0 = 62, CW = Math.min(210, Math.floor((bandRoom() - X0 - 20) / 3)), CH = 70, Y = [0, 76];
+    const rows = powRows(), L = li() === 0, X0 = 66, CW = Math.min(210, Math.floor((bandRoom() - X0 - 20) / 3)), CH = 70, Y = [0, 76];
     const sea = partById('swim'), sky = partById('fly'), caf = partById('cafudda');
     const labels = [[nm(sea), nm(sky)], [nm(caf), L ? caf.hint_it : caf.hint_en]];
     let wires = '', nodes = '';
@@ -736,6 +738,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     const maxTier = Math.max(1, ...ns.map(n => n.tier)), rows = 1 + Math.max(0, ...ns.map(n => row[n.id]));
     const room = bandRoom(); let W = maxTier >= 4 ? 128 : maxTier === 3 ? 150 : 166, step = Math.min(176, Math.floor((room - W) / maxTier));
     if (step < 136) { step = 136; W = Math.floor(room - maxTier * step); }   // a narrow band: the gaps close first, then the cards
+    if (W < 110) { W = 110; step = Math.floor((room - W) / maxTier); }
     const H = 48;
     const X = t => t * step, Y = r => r * 54, bw = X(maxTier) + W, bh = Y(rows - 1) + H;
     const wires = ns.map(n => {
