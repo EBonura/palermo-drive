@@ -575,7 +575,7 @@ export function createVehicle(env) {
   let nosShown = -1, overShown = -1, nosHidden = true;
 
   // ---------- camera ----------
-  const camState = { mode: 0, init: false, pos: new THREE.Vector3(), lookY: 0, lookLag: false };
+  const camState = { mode: -1, init: false, pos: new THREE.Vector3(), lookY: 0, lookLag: false };
   let cockpit = null, carCabin = null, busCabin = null, tablet = null, phone = null, mirrors = null, lastCameraMode = null, interiorActive = false;
   const carCameraNames = ['Esterna', 'Interna', 'Cofano', 'Distante', 'Interna con tablet', 'Interna con specchietti', 'Dall’alto'];
   const otherCameraNames = ['Esterna', 'Distante', 'Cofano', 'Dall’alto'];
