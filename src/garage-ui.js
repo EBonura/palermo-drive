@@ -349,14 +349,18 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 .pd-kb #pd-ui .gx-root.side .gx-tg[aria-pressed=true]:focus::after, #pd-ui.pd-kb .gx-root.side .gx-tg[aria-pressed=true]:focus::after { box-shadow: inset 0 0 0 1.5px var(--p), inset 0 0 0 3px #fff; }
 /* Puteri: two rows on one screen, a label column, wide cards with what each one does */
 .gx-root.side .gx-tree.pow { left: calc(var(--u) * 12); }
-.gx-pl { position: absolute; left: 0; width: calc(var(--u) * 56); display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 3); color: #f7d9e6; }
-.gx-pl b { font: 700 calc(var(--u) * 12)/1.05 var(--pd-cond); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
-.gx-pl small { font: 600 calc(var(--u) * 11)/1.05 var(--pd-cond); opacity: .8; }
+.gx-pl { position: absolute; left: 0; width: calc(var(--u) * 56); display: flex; flex-direction: column; justify-content: flex-start; gap: calc(var(--u) * 3); padding-top: calc(var(--u) * 7); color: #f7d9e6; }
+/* the row label reads like the column's own labels: title case, no tracking, a quieter second line */
+.gx-pl b { font: 700 calc(var(--u) * 14)/1.05 var(--pd-cond); white-space: nowrap; }
+.gx-pl small { font: 600 calc(var(--u) * 11.5)/1.05 var(--pd-cond); opacity: .7; }
 #pd-ui .gx-root.side .gx-tg.gx-pw > .gx-ic { flex: 0 0 calc(var(--u) * 40); width: calc(var(--u) * 40); }
 .gx-uprobe { position: absolute; left: 0; top: 0; width: calc(var(--u) * 100); height: 0; visibility: hidden; pointer-events: none; }
-#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx { gap: calc(var(--u) * 2); padding-right: calc(var(--u) * 8); }
-#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx b { -webkit-line-clamp: 1; }
-#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: 500 calc(var(--u) * 11)/1.13 var(--pd-cond); font-style: normal; opacity: .85; }
+/* a Puteri card on a fixed rhythm: name at the top and price or state pinned to the bottom, so both line up across a row whatever the description's length;
+   the description is two lines at most (the whole of it is in the header above when the card is chosen) */
+#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx { justify-content: flex-start; gap: calc(var(--u) * 2); padding: calc(var(--u) * 7) calc(var(--u) * 10) calc(var(--u) * 7); }
+#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx b { -webkit-line-clamp: 1; flex: none; }
+#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; font: 500 calc(var(--u) * 11)/1.2 var(--pd-cond); font-style: normal; opacity: .78; }
+#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx small { margin-top: auto; flex: none; }
 `;
 
 // camera focus for the category being browsed: where to look from
