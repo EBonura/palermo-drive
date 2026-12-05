@@ -256,12 +256,25 @@ export function paintMaterial(P) {
   return m;
 }
 // The surface knobs of the vehicles moved over to src/vehicles/surface.js (SURFACE_DEFAULTS there says what each does). A type that is not here is built as before.
+// `coat`: how much of a mirror each of the type's painted materials is, where it is not paintwork (the Vespa's trim is its saddle, the sulky's body its horse).
 export const SURFACE = SURF_PAL ? {
+  calessino: { ao: 0.72, grad: 0.14, top: 0.16, dust: 0.16, dustTop: 0.45, fade: 0.04, age: 0.2 },
+  cassone: { ao: 0.75, grad: 0.16, top: 0.18, dust: 0.24, dustTop: 0.5, fade: 0.1, age: 0.5 },      // a working pickup
   lapa50: { ao: 0.75, grad: 0.16, top: 0.18, dust: 0.22, dustTop: 0.5, fade: 0.1, age: 0.55 },   // a working van: dust up to the sills, a roof the sun has had for years
+  vespa: { ao: 0.7, grad: 0.1, top: 0.16, dust: 0.06, dustTop: 0.3, fade: 0, age: 0.1, cell: 0.05, coat: { trim: 0 } },
+  scooterone: { ao: 0.7, grad: 0.1, top: 0.16, dust: 0.05, dustTop: 0.3, fade: 0, age: 0, cell: 0.05 },
+  motorino: { ao: 0.7, grad: 0.1, top: 0.16, dust: 0.12, dustTop: 0.35, fade: 0.04, age: 0.35, cell: 0.05 },
+  tascia: { ao: 0.75, grad: 0.2, top: 0.18, dust: 0.04, dustTop: 0.35, fade: 0, age: 0 },           // waxed every Sunday
+  sulky: { ao: 0.6, grad: 0.06, top: 0.16, dust: 0, fade: 0, age: 0, cell: 0.05, coat: { body: 0 } },
+  camion: { ao: 0.75, grad: 0.12, top: 0.18, dust: 0.3, dustTop: 0.7, fade: 0.14, age: 0.7, cell: 0.09 },   // thirty summers
+  autobus: { ao: 0.7, grad: 0.08, top: 0.16, dust: 0.16, dustTop: 0.6, fade: 0, age: 0.1, cell: 0.12 },
 } : {};
+export const BRIGHT_TRIM = SURF_PAL ? MAT.chrome : MAT.dark;   // lamp rims, bumper bars, handles, mirror backs: chrome, and the old dark plastic with ?vsurf=off
 // How much of a mirror a plain material is (src/vehicles/surface.js CLASS; the painted ones are PAINT_MIRROR, src/vehicle-models.js packPlain).
 export const PAINT_MIRROR = mirrorOf(SURF.paint);
-export const coatOf = m => m === MAT.chrome ? mirrorOf(SURF.chrome) : m === MAT.gold || m === MAT.alu ? 3 : m === MAT.lamp ? mirrorOf(SURF.head) : m === MAT.tail ? mirrorOf(SURF.tail) : m === MAT.black ? 0.5 : 0;
+const COATS = new Map();
+export const setCoat = (m, k) => { COATS.set(m, k); return m; };   // a material of one model's own (the bus's bonded glass, a steel rim)
+export const coatOf = m => COATS.has(m) ? COATS.get(m) : m === MAT.chrome ? mirrorOf(SURF.chrome) : m === MAT.gold || m === MAT.alu ? 3 : m === MAT.lamp ? mirrorOf(SURF.head) : m === MAT.tail ? mirrorOf(SURF.tail) : m === MAT.black ? 0.5 : 0;
 
 // neon: self-lit tube material per colour (toneMapped off so it stays saturated), plus the additive glow decal on the road
 const neonTube = new Map(), neonGlow = new Map();
