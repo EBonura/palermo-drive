@@ -76,7 +76,6 @@ const S = {
   camera: ['Camera', 'Camera'],
   fov: ['Campu visivu', 'Field of view'], mapPos: ['Minimappa', 'Minimap'], mapTop: ['In avutu', 'Top'], mapBottom: ['In vasciu', 'Bottom'],
   cam0: ['Ri fora', 'Chase'], cam1: ['Ri rintra', 'Cockpit'], cam2: ['Cofanu', 'Hood'], cam3: ['Luntanu', 'Far chase'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Ri supra', 'Top-down'],
-  camo1: ['Luntanu', 'Far chase'], camo3: ['Ri supra', 'Top-down'],   // a vehicle with no cabin to sit in has four views (src/vehicle.js otherCameraNames)
   language: ['Lingua', 'Language'],
   cloudH: ['Saibbari ntô cloud', 'Cloud save'],
   cloudNote: ['I tò progressi si saibbanu suli ntô nostru server (nta l’UE) cu stu còdici a casu. Scrìvilu a quacchi banna: nta n’avutru dispositivu, o si cancelli i dati rû browser, ti sierbi pi truvalli arrè.', 'Your progress saves itself to our server (in the EU) under this random code. Write it down: on another device, or after you clear your browser data, you need it to get it back.'],
@@ -1241,11 +1240,12 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // (it used to show seven with two meanings each, 'Interna / distante', and three of them did nothing in a lapa). The saved number is the
   // same as ever; src/vehicle.js normalizeCameraMode reads it the same way.
   function syncCamRow() {
-    const carViews = !!vehicle?.cameraCar?.(), c = st.camera < 0 ? (carViews ? 3 : 1) : st.camera, at = carViews ? c % 7 : c === 6 ? 3 : c < 4 ? c : 0;
+    // the saved number always counts in the car's seven views (src/vehicle.js normalizeCameraMode); a vehicle with no cabin shows four of the
+    // same buttons (Ri fora, Cofanu, Luntanu, Ri supra) and marks the one it is really using, so a choice made there means the same in a car
+    const carViews = !!vehicle?.cameraCar?.(), c = st.camera < 0 ? 3 : st.camera % 7, at = carViews ? c : [0, 3, 6].includes(c) ? c : 2;
     for (const b of screens.options.querySelectorAll('[data-opt="camera"] .pd-segb')) {
-      const v = +b.dataset.v, sp = b.firstElementChild, k = !carViews && (v === 1 || v === 3) ? 'camo' + v : 'cam' + v;
-      b.hidden = !carViews && v > 3; b.setAttribute('aria-pressed', String(v === at));
-      if (sp.dataset.k !== k) { sp.dataset.k = k; applyLangTo(sp); }
+      const v = +b.dataset.v;
+      b.hidden = !carViews && ![0, 2, 3, 6].includes(v); b.setAttribute('aria-pressed', String(v === at));
     }
   }
   // Live preview (Design A): in the pause, while the field of view or the hour is being moved, the menu fades and only that row stays, so the street behind shows the change.
@@ -1262,6 +1262,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // (src/vehicle.js snaps while paused), so the view can be judged and the next one picked. Mouse and touch: the next tap outside the row
   // only brings the menu back (it lands on nothing that was hidden). Pad and keys: Left/Right walk the views, Up/Down or Back leave the row and the menu returns.
   const camRow = screens.options.querySelector('[data-opt="camera"]');
+  addEventListener('pd-camera', e => { st.camera = e.detail; save(); syncCamRow(); });   // C or the quick camera button changed the view: that is the choice now (src/vehicle.js cycleCamera)
   let camPeeking = false;
   function camPeek(on) {
     camPeeking = on && game.state === 'pause' && cur === 'options';
