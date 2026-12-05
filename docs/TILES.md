@@ -486,3 +486,19 @@ OSM's coastline of the port is a polyline; the terrain fell from the town to the
 - **The floating dry dock** of the shipyard (`w1349488887`, `dock=floating`, 104 x 33 m in the water): `src/lmc-port.js`, a hull pontoon at the water line with two wing walls, two travelling cranes. It floats, as the real one does.
 
 The live world was patched in place with the same bake (`quays_once.py`: the `quays` record, the band `pier` areas and the strip paving in the 19 tiles from x 0 to 2 and z -7 to -1); a full bake does it from `tiles.py`.
+
+## Pavements to the wall (tools/pave_to_wall.py)
+
+A patch over the baked tiles, run after `tools/tiles.py` (like `tools/zen_portals.py`). The Comune street polygons and the OSM footprints disagree by a metre
+or two, so the bake left a strip of bare ground between many walls and their street (41 % of the street-facing wall samples of the central city, 74 % of the
+walls facing east) and let the footprints swallow the pavement band on the other side. The whole survey is not moved, because the asphalt is centred on the
+OSM road lines the traffic and the markings follow. Per tile, with a 20 m margin of its neighbours:
+
+- **gap**: ground narrower than `GAP` (3.5 m) between a wall and the street, in no street layer, joins the layer it touches: `raised` first; beside bare
+  asphalt it becomes a pavement of its own (`raised`), or more asphalt when it is a sliver under `SLIVER` (0.6 m); then `paving`, then `verge`;
+- **band**: where asphalt reaches a wall, the carriageway is at least `WIDE` (7.5 m) and a pavement lies within `NEAR_PAVE` (25 m), a `BAND` (1.5 m)
+  pavement is cut out of the asphalt along the wall;
+- `curbs` are drawn again with the bake's rule. `streets.ptw = 1` marks a patched tile; a second run leaves it alone.
+
+First run (2026-12-05): 633 of 1,122 tiles changed, 697,000 m2 of gaps closed, 18,000 m2 of bands cut. Walls meeting a pavement went from 40 % to 68 % of
+the street-facing samples, walls with a gap from 41 % to 16 % (what is left is mostly side yards and courtyard mouths). Street vertices +7 %.
