@@ -108,9 +108,9 @@ const CSS = `
 
 /* the tree of vehicles */
 .gx-tree { position: absolute; left: max(var(--pad-l), calc((100% - var(--u) * 844) / 2)); top: 0; width: calc(var(--u) * 844); height: calc(var(--u) * 184); }
-.gx-tree svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.gx-tree path { fill: none; stroke: rgba(255,249,246,.3); stroke-width: 1.5; }
-.gx-tree path.on { stroke: var(--p); }
+.gx-tree > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gx-tree > svg path { fill: none; stroke: rgba(255,249,246,.3); stroke-width: 1.5; }
+.gx-tree > svg path.on { stroke: var(--p); }
 .gx-node { position: absolute; width: calc(var(--u) * 164); height: calc(var(--u) * 54); display: flex; align-items: center; gap: calc(var(--u) * 8); padding: 0 calc(var(--u) * 4) 0 0; overflow: hidden; text-align: left; border: 0; border-radius: calc(var(--u) * 4); background: #24171f; box-shadow: inset 0 0 0 1px var(--ln); }
 .gx-node img { width: calc(var(--u) * 90); height: 100%; object-fit: cover; flex: 0 0 auto; }
 .gx-node span { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 3); font-weight: 700; font-size: calc(var(--u) * 13.5); line-height: 1; white-space: nowrap; }
