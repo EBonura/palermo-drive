@@ -23,6 +23,7 @@ const CSS = `
   #pd-hood .ph-t { display: none; margin-top: 1px; font: 600 10px/1.1 'Barlow Condensed', system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #d9c3cd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #pd-hood.ex .ph-t { display: block; }
   #pd-hood .ph-r { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+  #pd-hood .ph-k { font: 600 10px/1 'Barlow Condensed', system-ui, sans-serif; letter-spacing: .04em; color: #d9c3cd; }   /* the number's name stays beside it after the long label fades */
   #pd-hood .ph-lv { min-width: 11px; padding: 0 3px; border-radius: 5px; font: 700 9px/12px 'Barlow Condensed', system-ui, sans-serif; text-align: center; color: var(--hc, #f5a9c9); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hc, #f5a9c9) 55%, transparent); }   /* the area's level, 1..5: a quiet outlined number in the area's tint, the diamonds beside it carry the colour */
   #pd-gang { display: none; pointer-events: none; flex-wrap: wrap; align-items: center; gap: 0 6px; margin-top: 5px;
     font-family: 'Racing Sans One','Barlow Condensed',Impact,sans-serif; color: #fff; }   /* the same shape as the police row under it; no rule above it, its own bar is the line */
@@ -48,10 +49,11 @@ const CSS = `
 
 // the words of the gang row, by stage: DRAFT Palermitan for the owner to correct, then the English (one language at a time, src/lang.js)
 const WORDS = {
-  1: ['TI SINTIERU…', 'THEY HEARD YOU…'],
-  2: ['TI STANNU TALIANNU…', 'THEY\'RE WATCHING YOU…'],
-  3: ['TI STANNU CIRCANNU!', 'THEY\'RE HUNTING YOU!'],
-  4: ['NIESCI RU QUAITTIARI!', 'GET OUT OF THE QUARTER!'],
+  // short enough for the capsule's row on a phone (they were cut off): the bar under them tells the rest
+  1: ['TI SINTIERU', 'THEY HEARD YOU'],
+  2: ['TI TALÌANU', 'THEY\'RE WATCHING'],
+  3: ['TI CÌRCANU!', 'THEY\'RE HUNTING!'],
+  4: ['NIESCI!', 'GET OUT!'],
   safe: ['TI SAIBBASTI!', 'YOU MADE IT!'],
 };
 const HOOD_C = ['#9fd39a', '#f2d36b', '#f0a04b', '#ef6a4b', '#ff3b5c'];   // quiet green to ZEN red
@@ -67,10 +69,10 @@ export function popPips(pips, from, to, color) {
 export function createDangerHud(car) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
   const hood = document.createElement('div'); hood.id = 'pd-hood';
-  hood.innerHTML = '<div class="ph-row"><div class="ph-n"></div><span class="ph-r"><span class="ph-lv"></span></span></div><div class="ph-t"></div>';
+  hood.innerHTML = '<div class="ph-row"><div class="ph-n"></div><span class="ph-r"><small class="ph-k"></small><span class="ph-lv"></span></span></div><div class="ph-t"></div>';
   const gang = document.createElement('div'); gang.id = 'pd-gang';
   gang.innerHTML = '<svg class="pg-ico" viewBox="0 0 24 24"><path d="M2 12c3-5 7-7 10-7s7 2 10 7c-3 5-7 7-10 7s-7-2-10-7z" fill="none" stroke="#ffc27a" stroke-width="1.8" stroke-linejoin="round"/><circle class="pu" cx="12" cy="12" r="3.2" fill="#ef6a4b"/></svg><div class="pg-t"></div><span class="pg-pips"><i></i><i></i><i></i><i></i><i></i></span><div class="pg-bar"><b></b></div>';
-  const elN = hood.querySelector('.ph-n'), elLv = hood.querySelector('.ph-lv'), elT = hood.querySelector('.ph-t');
+  const elK = hood.querySelector('.ph-k'), elN = hood.querySelector('.ph-n'), elLv = hood.querySelector('.ph-lv'), elT = hood.querySelector('.ph-t');
   const elG = gang.querySelector('.pg-t'), elBar = gang.querySelector('.pg-bar b'), pips = [...gang.querySelectorAll('.pg-pips i')];
   let on = null, name = '', lv = -1, filled = -1, lang = '', ex = 0, gOn = false, gKey = '', gBar = -1;
   function draw() {
@@ -81,7 +83,7 @@ export function createDangerHud(car) {
     if (n !== name) { name = n; elN.textContent = n; ex = performance.now() + EX_MS; hood.classList.add('ex'); }
     else if (ex && performance.now() > ex) { ex = 0; hood.classList.remove('ex'); }
     const lg = document.documentElement.lang === 'en' ? 'en' : 'it';
-    if (lg !== lang) { lang = lg; elT.textContent = lg === 'en' ? 'Neighbourhood danger' : 'Pericolosità quartiere'; }
+    if (lg !== lang) { lang = lg; elK.textContent = lg === 'en' ? 'Danger' : 'Pirìculu'; elT.textContent = lg === 'en' ? 'Neighbourhood danger' : 'Pericolosità quartiere'; }
     if (l !== lv) { lv = l; elLv.textContent = l; hood.style.setProperty('--hc', HOOD_C[l - 1] || HOOD_C[0]); }
     // the eyes: 20 points each, so the first one opens with the first damage; the row shows from there, as the police row does from the first siren
     const f = tr.score > 0 ? Math.min(5, Math.ceil(tr.score / (TUNE.max / 5) - 1e-6)) : 0;

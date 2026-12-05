@@ -24,6 +24,7 @@ import { KIND_COLOR } from './event-calls.js';   // the colour of each kind of m
 import { getLang, setLang } from './lang.js';   // the one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
 import { STATIONS } from './radio.js';   // the radio's stations, for the Options row
+import { eur } from './money.js';   // one way to write money (src/money.js)
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
@@ -1043,7 +1044,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
 
   // ---- the welcome screen: the same name store and online switch as Options, the wallet, the ride, and the next things money buys ----
   const W = screens.welcome, welName = W.querySelector('.pd-welname'), welNet = [...W.querySelectorAll('[data-wnet]')];
-  const welEur = v => (v < 0 ? '−€ ' : '€ ') + (Math.round(Math.abs(v) * 2) / 2).toString().replace('.', ',');   // as the Garage writes it
+  const welEur = eur;   // as the Garage writes it (src/money.js)
   function welSaveName() { const n = cleanName(welName.value); if (n && n !== readName()) writeName(n); welName.value = readName(); }
   welName.addEventListener('change', welSaveName);
   welName.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Enter') welSaveName(); else welName.value = readName(); welName.blur(); } });
@@ -1323,7 +1324,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   const jScreen = screens.missions, jCard = jScreen.querySelector('.pd-j'), jGrid = jScreen.querySelector('.pd-jgrid'), jList = jScreen.querySelector('.pd-jlist'), msAsk = jScreen.querySelector('.pd-msask');
   let jCat = null, jGoals = [], askFor = null, jDealt = false;
   const nightNow = () => game.state === 'title' ? st.timeStart === 'night' : !!(game.time && game.time.isNight);   // from the title the game opens at the chosen start time
-  const eur = v => '€ ' + v.toFixed(2).replace('.', ',');
   function nearestQ(x, z) { let q = '', bd = Infinity; for (const c of QX) { const d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z); if (d < bd) { bd = d; q = c.name; } } return q; }
   // the mission an "Amunì" starts: one not yet done if there is one, the nearest to the lapa
   function missionFor(goal) {

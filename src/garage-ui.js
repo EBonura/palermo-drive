@@ -15,7 +15,7 @@ import { esc } from './esc.js';
 import { sfx } from './sfx.js';
 
 
-const eur = v => (v < 0 ? '−€ ' : '€ ') + (Math.round(Math.abs(v) * 2) / 2).toString().replace('.', ',');   // a debt (src/garage.js charge) shows with a minus sign
+import { eur } from './money.js';   // a debt (src/garage.js charge) shows with a minus sign
 
 const S = {
   pick: ['Pìgghiati u mezzu', 'Choose your ride'], custom: ['Cancia', 'Customise'], step: ['Passu', 'Step'],
