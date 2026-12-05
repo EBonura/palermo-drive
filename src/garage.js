@@ -22,8 +22,8 @@ const SETTINGS_KEY = 'palermoDrive.settings.v1';
 // stats: the six of STATS below, out of 10 (speed, acceleration, grip, stability, nitro, style). They rise with price and depth in the Mezzi tree, every vehicle at least
 // as good as the one it hangs from and the cheaper ones (the owner's rebalance, 5 December 2026), and the handling in src/vehicle.js PRESET follows them: top gear speed
 // from speed, first gear thrust from acceleration, lateral grip from grip, the tipping threshold of the lapas from stability, the seconds of nitro from nitro.
-const CAMION_PRICE = 200;                   // PLACEHOLDER (Garage thread): the dearest vehicle so far is the Macchina tascia at 120
-const CAMION_STATS = [3, 1, 4, 9, 5, 6];    // PLACEHOLDER (Garage thread): what src/vehicle.js PRESET.camion gives by the rule above
+const CAMION_PRICE = 200;                   // the top of the cargo line, after the Cassone (the owner, 5 December 2026)
+const CAMION_STATS = [7, 7, 7, 9, 7, 7];    // the owner, 5 December 2026: better than the Cassone everywhere, slower than the Tascia. NOT YET what src/vehicle.js PRESET.camion drives like (by the rule above it gives 3, 1, 4, 9, 5)
 const V = (id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en) => ({ id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en });
 export const VEHICLES = [
   V('calessino', 'lapa', 'Calessino', 'Calessino', 'Il taxi dei turisti', 'The tourist taxi', 0, [6, 6, 5, 5, 5, 1],
@@ -41,10 +41,7 @@ export const VEHICLES = [
   V('tascia', 'car', 'Macchina tascia', 'Tamarro hatchback', 'Bassa, rumorosa, tutta adesivi', 'Low, loud, all stickers', 120, [9, 9, 9, 8, 8, 5],
     'La tamarra: bassa, rumorosa, bassi nel baule e adesivi ovunque.', 'The tamarro special: low, loud, bass in the boot and stickers everywhere.'),
   // The lorry (the vehicle work, 5 December 2026). APPENDED LAST: the online info frame carries the index in this list (src/online/wire.js), so a game from before
-  // reads a lorry as the lapa. The model, the liveries and the handling are done; its place in the Garage is the Garage thread's: until src/garage-ui.js gives it a
-  // slot (ORDER, TREE: what it hangs from) it is not shown there and cannot be bought, only driven with ?veh=camion or ?own=all. CAMION_PRICE and CAMION_STATS
-  // below are placeholders for that thread to set; the stats are the honest ones of the handling preset (slow, heavy, steady) and so break the "at least as good
-  // as the cheaper ones" rule above on purpose.
+  // reads a lorry as the lapa. In the Mezzi tree it follows the Cassone (src/garage-ui.js TREE), at CAMION_PRICE with the owner's CAMION_STATS.
   V('camion', 'car', 'Camion', 'Lorry', 'Il bestione del mercato', 'The market heavyweight', CAMION_PRICE, CAMION_STATS,
     'Il vecchio camion dell’ortofrutta: lento a partire, largo in curva, lungo in frenata.', 'The old lorry from the fruit market: slow off the line, wide in the bends, long on the brakes.'),
 ];

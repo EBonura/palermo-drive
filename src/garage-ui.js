@@ -44,7 +44,7 @@ const S = {
   scarf: ['Sciaippa rosanero', 'Rosanero scarf'], chain: ['Catina r’oru', 'Gold chain'], earring: ['Ricchinu', 'Earring'], tattoo: ['Tatuaggi', 'Tattoos'], leather: ['Giubbottu ri peḍḍi', 'Leather jacket'],
 };
 const SHORT = { cassone: ['Cassone', 'Cargo'], tascia: ['Tascia', 'Hatch'], scooterone: ['Scooterone', 'Big scooter'], motorino: ['Motorino', 'Minibike'] };
-const ORDER = ['calessino', 'cassone', 'lapa50', 'tascia', 'vespa', 'scooterone', 'motorino'];
+const ORDER = ['calessino', 'cassone', 'camion', 'lapa50', 'tascia', 'vespa', 'scooterone', 'motorino'];
 const BODY_IDS = ['rosso', 'arancio', 'giallo', 'lime', 'verde', 'azzurro', 'blu', 'viola', 'rosa', 'bianco', 'grigio', 'nero'];
 const TRIM_IDS = ['nero', 'bianco', 'rosa', 'oro', 'bordeaux', 'grigio', 'rosso', 'blu'];
 
@@ -416,7 +416,7 @@ const POW_ICON = (() => {
 const TVIEW_OF = { rims: 'rims', stance: 'stance', chrome: 'chrome', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', roof: 'top', load: 'top', box: 'top', screen: 'top' };
 const FOCUS_OF = { paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade', cafudda: 'upgrade' };
 // the tree: where each vehicle stands in the band (pixels of the 700 x 142 drawing: columns 176 apart, rows 49) and which one it hangs from
-const TREE = { calessino: [0, 49], lapa50: [176, 0, 'calessino'], motorino: [176, 49, 'calessino'], tascia: [176, 98, 'calessino'], cassone: [352, 0, 'lapa50'], vespa: [352, 49, 'motorino'], scooterone: [528, 49, 'vespa'] };
+const TREE = { calessino: [0, 49], lapa50: [176, 0, 'calessino'], motorino: [176, 49, 'calessino'], tascia: [176, 98, 'calessino'], cassone: [352, 0, 'lapa50'], camion: [528, 0, 'cassone'], vespa: [352, 49, 'motorino'], scooterone: [528, 49, 'vespa'] };
 // the numeral in a Targa card's corner: a dash for stock (or the first column), then the tier
 // a tree's line from one card's right edge to the next one's left, with rounded elbows halfway
 const wire = (x1, y1, x2, y2, on) => {
