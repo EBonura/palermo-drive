@@ -393,7 +393,10 @@ export function createOnline(env) {
     for (const p of held) if (!seen.has(p.id)) out.push(p);
     return out;
   }
+  // online not working: the capsule opens on the reason instead of a list of players (the owner, 5 Dec 2026: the line above the capsule pushed the call card about on a phone)
+  const whyText = () => { const why = whyNot.state, bad = why && describe(why, lang(), Date.now()); return bad ? bad.msg : (lang() === 'en' ? 'Connecting…' : 'Mi staiu cunnittiennu…'); };
   function listView(now) {
+    if (!ready) return { open: true, empty: whyText(), rows: [] };
     const en = lang() === 'en', wait = Math.ceil((JUMP_GAP_MS - (now - lastJump)) / 1000), ents = rosterEntries();
     return {
       open: true,
@@ -414,9 +417,9 @@ export function createOnline(env) {
   }
   function toggleList() {
     if (listOpen) { closeList(); return; }
-    if (!ready || game.state !== 'play') return;
+    if (game.state !== 'play') return;
     listOpen = true; if (wheel.isOpen) wheel.close();
-    askRoster(performance.now());
+    if (ready) askRoster(performance.now());
     panel.setList(listView(performance.now()));
   }
   function followTarget(h) { const p = others.get(h); return p && p.x !== undefined && performance.now() - p.lastRx < 8000 ? p : null; }
@@ -792,7 +795,7 @@ export function createOnline(env) {
     const listHold = listPaused && game.state === 'pause';   // paused by the Online list: the capsule and the list stay
     if (!on || !(playing || listHold)) panel.set({ show: false, title: '', sub: '', label: '' });
     else if (!ready) {   // nobody to talk to: connecting (quiet), or the reason there is nobody
-      panel.set(bad ? { show: true, tone: bad.tone, title: bad.pill, sub: '', msg: bad.msg, idle: true, label: '' } : { show: true, tone: 'wait', title: 'Online…', sub: '', idle: true, label: '' });
+      panel.set(bad ? { show: true, tone: bad.tone, title: bad.pill, sub: '', idle: true, label: '' } : { show: true, tone: 'wait', title: 'Online…', sub: '', idle: true, label: '' });
     } else {   // the multiplayer section: how many are connected, how many of them can see what we say (within DRAW_R)
       let linked = 0; for (const p of others.values()) if (p.held !== false) linked++;
       const total = Math.max(onlineCount, linked + 1);
@@ -807,9 +810,9 @@ export function createOnline(env) {
     }
     if (wheel.isOpen && !(on && playing && inReach())) wheel.close();   // nobody within reach any more, or paused: nothing to say
     if (listOpen && listPaused && playing) { listPaused = false; game.hold = false; closeList(false); }   // something else resumed the game (Escape in the page's own menu handling): the list goes with the pause
-    if (listOpen && !(on && ready && (playing || listPaused && game.state === 'pause'))) closeList();
+    if (listOpen && !(on && (playing || listPaused && game.state === 'pause'))) closeList();
     if (on && ready && playing) followTick(dt, now); else if (following && !on) stopFollow('');
-    if (listOpen) { if (now - rosterAsked > ROSTER_EVERY_MS) askRoster(now); if (now - listAt > 250) { listAt = now; panel.setList(listView(now)); } }
+    if (listOpen) { if (ready && now - rosterAsked > ROSTER_EVERY_MS) askRoster(now); if (now - listAt > 250) { listAt = now; panel.setList(listView(now)); } }
     offerClocks(now, playing); if (playing) arrivals(now);
     if (!started) { if (game.state !== 'play') { if (on && mapOpen) link.want(true); return; } started = true; ev('start', { x: Math.round(car.x), z: Math.round(car.z) }); if (!(named && agreed) && !answered && !screenshots) setTimeout(openName, 800); }
     link.want(on && now - activeAt < IDLE);
