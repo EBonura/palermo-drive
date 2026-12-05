@@ -1,4 +1,4 @@
-// Garage data: the seven bases, the customisation catalogue, the fare wallet and the saved setup of each base. Owned by the driving work.
+// Garage data: the bases (seven, and the lorry), the customisation catalogue, the fare wallet and the saved setup of each base. Owned by the driving work.
 // Pure data and persistence (no three.js), so the shell (src/garage-ui.js) and the vehicle (src/vehicle.js) can both import it.
 //
 // The garage works in two steps: choose a BASE vehicle (VEHICLES), then customise it by category (CATEGORIES -> PARTS, LIVERIES).
@@ -22,6 +22,8 @@ const SETTINGS_KEY = 'palermoDrive.settings.v1';
 // stats: the six of STATS below, out of 10 (speed, acceleration, grip, stability, nitro, style). They rise with price and depth in the Mezzi tree, every vehicle at least
 // as good as the one it hangs from and the cheaper ones (the owner's rebalance, 5 December 2026), and the handling in src/vehicle.js PRESET follows them: top gear speed
 // from speed, first gear thrust from acceleration, lateral grip from grip, the tipping threshold of the lapas from stability, the seconds of nitro from nitro.
+const CAMION_PRICE = 200;                   // PLACEHOLDER (Garage thread): the dearest vehicle so far is the Macchina tascia at 120
+const CAMION_STATS = [3, 1, 4, 9, 5, 6];    // PLACEHOLDER (Garage thread): what src/vehicle.js PRESET.camion gives by the rule above
 const V = (id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en) => ({ id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en });
 export const VEHICLES = [
   V('calessino', 'lapa', 'Calessino', 'Calessino', 'Il taxi dei turisti', 'The tourist taxi', 0, [6, 6, 5, 5, 5, 1],
@@ -38,6 +40,13 @@ export const VEHICLES = [
     'Il cinquantino nervoso: due ruote, zero pazienza, mille impennate.', 'The twitchy little bike: two wheels, zero patience, a thousand wheelies.'),
   V('tascia', 'car', 'Macchina tascia', 'Tamarro hatchback', 'Bassa, rumorosa, tutta adesivi', 'Low, loud, all stickers', 120, [9, 9, 9, 8, 8, 5],
     'La tamarra: bassa, rumorosa, bassi nel baule e adesivi ovunque.', 'The tamarro special: low, loud, bass in the boot and stickers everywhere.'),
+  // The lorry (the vehicle work, 5 December 2026). APPENDED LAST: the online info frame carries the index in this list (src/online/wire.js), so a game from before
+  // reads a lorry as the lapa. The model, the liveries and the handling are done; its place in the Garage is the Garage thread's: until src/garage-ui.js gives it a
+  // slot (ORDER, TREE: what it hangs from) it is not shown there and cannot be bought, only driven with ?veh=camion or ?own=all. CAMION_PRICE and CAMION_STATS
+  // below are placeholders for that thread to set; the stats are the honest ones of the handling preset (slow, heavy, steady) and so break the "at least as good
+  // as the cheaper ones" rule above on purpose.
+  V('camion', 'car', 'Camion', 'Lorry', 'Il bestione del mercato', 'The market heavyweight', CAMION_PRICE, CAMION_STATS,
+    'Il vecchio camion dell’ortofrutta: lento a partire, largo in curva, lungo in frenata.', 'The old lorry from the fruit market: slow off the line, wide in the bends, long on the brakes.'),
 ];
 // Event-only vehicles: not in the garage, never saved as your vehicle (the "corse clandestine" night event swaps one in).
 export const EVENT_VEHICLES = [{ id: 'sulky', kind: 'horse', name_it: 'Calesse da corsa', name_en: 'Racing sulky', price: 0 }];
@@ -61,6 +70,7 @@ export const LIVERIES = {
   motorino: [P('nero', 'Nero opaco', 'Matt black', '#2a2b2e'), P('rosso', 'Rosso', 'Red', '#c42f2a'), P('arancio', 'Arancio', 'Orange', '#ee7a1e'), P('verde', 'Verde acido', 'Acid green', '#9ad12e'), ROSANERO,
     P('bianco', 'Bianco', 'White', '#f2f0ea'), P('blu', 'Blu', 'Blue', '#1d4fd0'), P('viola', 'Viola', 'Violet', '#7a3bc0')],
   sulky: [P('baio', 'Baio', 'Bay', '#7a4a2a'), P('sauro', 'Sauro', 'Chestnut', '#a8582a'), P('morello', 'Morello', 'Black', '#26262a'), P('grigio', 'Grigio', 'Grey', '#aaaaaa')],
+  camion: [P('blu', 'Blu sbiadito', 'Faded blue', '#5f90b8'), P('rosso', 'Rosso', 'Red', '#b3382c'), P('verde', 'Verde Conca d\'Oro', 'Conca d\'Oro green', '#3f7a4e'), P('bianco', 'Bianco e rosso', 'White and red', '#ece9de'), ROSANERO],
   tascia: [P('viola', 'Viola metallizzato', 'Metallic purple', '#7a3bc0'), P('arancio', 'Arancio sole', 'Sun orange', '#f07a14'), P('giallo', 'Giallo', 'Yellow', '#f2d020'), P('nero', 'Nero lucido', 'Gloss black', '#1b1b20'), ROSANERO,
     P('rosso', 'Rosso', 'Red', '#c9342a'), P('azzurro', 'Azzurro elettrico', 'Electric blue', '#2aa6e0'), P('bianco', 'Bianco', 'White', '#f2f0ea')],
 };
