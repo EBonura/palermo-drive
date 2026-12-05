@@ -37,7 +37,7 @@ const START = at(0, -16), TH0 = Math.atan2(NX, NZ);            // the ring on th
 const BUILD_R = 600, DROP_R = 700, JOIN_R = 16, RING_SHOW = 180;
 // the course in the shore frame [u, v]: the line P0 (the grid's front row), five buoys, the finish F back by the beach
 const P0 = [0, 30], BUOYS = [[-60, 140], [-80, 260], [20, 330], [110, 250], [90, 130]].map(b => [b[0] * 1.9, b[1] * 1.9]), FIN = [20, 25], PASS = 3.5;   // PASS: metres the racing line keeps inside each buoy
-const PRIZE = [55, 24, 10];                                     // euro for first, second, third, times PAY_X (RACES: 60 to 80 for 1.9 km of road, this is about 1.4 km of water)
+const PRIZE = [15, 7, 3];                                       // euro for first, second, third, times PAY_X (the pay rebalance of 5 Dec 2026: about 15 euro a minute, 1.5 times for a race; 60 to 90 s)
 const VMAX = 23;                                                // m/s of the fastest rival (21 let a clean driver win by a quarter of a minute: no race) at SPEED_SCALE 1.5 (measured: the lapa on its floats holds 25 m/s there); scaled by SS / 1.5
 const HOOP_R = 6.5, HOOP_NEAR = 150, HOOP_FULL = 95, BEAM_W = 0.35;
 const COLS = ['#d8352a', '#f2c230', '#2f6fd0', '#f4f1ea'], BUOY_COLS = ['#f2a21a', '#e8e4d6'], NEXT_COL = '#ff4fa3';

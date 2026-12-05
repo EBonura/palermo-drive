@@ -442,7 +442,7 @@ export default function setup(X) {
     if (Math.hypot(car.x - C.x, car.z - C.z) > CALL_R) return null;
     const sn = placeCall(), hs = hospitalFor(sn.x, sn.z); if (!hs) return null;
     Object.assign(slot, { x: sn.x, z: sn.z, dx: sn.dx, dz: sn.dz, w: sn.w, kerb: null, coolUntil: 0, ped: pick(LOOKS), dest: hs.dest });
-    const len = hs.d * 1.35, pay = Math.round((8 + len / 90) * PAY_X * 2) / 2; slot.len = len; slot.pay = pay;
+    const len = hs.d * 1.35, pay = Math.round((4 + len / 110) * PAY_X * 2) / 2; slot.len = len; slot.pay = pay;
     return { slot, ped: X.director.face(slot), col: KIND_COLOR.festino, tag: T('Fistinu', 'Festino'), pay, note: T('cchiù i manci', 'plus tips'), where: '→ ' + hs.dest.name, who: tx(L.who), line: X.calls.lineFor(slot),
       drop: () => { slot.offerPed = null; slot.offerV = -1; } };
   });
@@ -453,7 +453,7 @@ export default function setup(X) {
     const d = e.dest, dx = d.vx - d.x, dz = d.vz - d.z, dl = Math.hypot(dx, dz) || 1, step = ok ? Math.min(dl, 7) : 9;
     e.chars.forEach((c, i) => { pedestrians.detach(c.id); c.seated = false; pedestrians.walkTo(c.id, ok ? d.x + dx / dl * step + i * 0.8 : car.x + Math.sin(car.th + 1.2 + i) * 9, ok ? d.z + dz / dl * step : car.z + Math.cos(car.th + 1.2 + i) * 9, ok ? 2.2 : 3.2); });
     if (!ok) { X.say(tx(L.late), X.seatPos, 0.4); hud.result(`<h3>${esc(tx(L.timeUp))}</h3><div class="row"><span>${esc(tx(L.noPay))}</span></div>`, 3); e.total = 0; return; }
-    const frac = clamp(e.left / e.limit, 0, 1), speedTip = Math.round(e.base * 1.4 * frac * 2) / 2, total = e.base + e.tips + speedTip;
+    const frac = clamp(e.left / e.limit, 0, 1), speedTip = Math.round(e.base * 0.6 * frac * 2) / 2, total = e.base + e.tips + speedTip;
     e.total = total; X.addFare(total); X.say(tx(L.arrive), X.seatPos, 0.8);
     hud.result(`<h3>${esc(d.name)}</h3><div class="row"><span>${esc(tx(L.fare))}</span><span>${eur(e.base)}</span></div><div class="row"><span>${esc(tx(L.tipQ))}</span><span>+ ${eur(speedTip)}</span></div><div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(total)}</span></div>`, 4.2);
     if (total >= e.base * 1.4) hud.burst();
@@ -466,7 +466,7 @@ export default function setup(X) {
   X.kinds.festino = {
     start(s) {
       busy = true;
-      const dest = s.dest || hospitalFor(s.x, s.z).dest, len = s.len || Math.hypot(dest.x - car.x, dest.z - car.z) * 1.35, base = s.pay || Math.round((8 + len / 90) * PAY_X * 2) / 2;
+      const dest = s.dest || hospitalFor(s.x, s.z).dest, len = s.len || Math.hypot(dest.x - car.x, dest.z - car.z) * 1.35, base = s.pay || Math.round((4 + len / 110) * PAY_X * 2) / 2;
       // the clock: the way to the hospital is far longer than the straight line (from 40 points along the Cassaro to the nearest hospital on the city's road graph: 1.9 times it
       // at the median, 2.7 at most), so the limit is twice the straight line at 9 m/s plus 30 s; the old len / 12 + 25 asked for 14 m/s along the whole way at the median, and ran out
       // some 200 m before the Civico in a test drive at a steady 40 km/h with no stop

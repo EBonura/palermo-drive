@@ -1,7 +1,7 @@
 // The hit job (a job module of the director, docs/missions-director.md): a shady character rings and wants N people knocked over in a time limit. "Prendi tot persone di petto."
 // Nobody to meet, so the offer is instant: it starts the moment the call is answered, wherever the lapa is. The count is the police's own 'pd-chaos' of kind 'knock' (src/police.js
 // sends one for each person sent flying, already thinned there), so the loose 0.25 euro a hit (src/hit-pay.js) is still paid on top while the job runs.
-//   N is 5 to 10 people at random, the time is about 6 s each plus a margin (JITTER scales it a little at random); the pay is PER_HEAD euro each plus BASE, 35 to 60 euro in all,
+//   N is 5 to 10 people at random, the time is about 6 s each plus a margin (JITTER scales it a little at random); the pay is PER_HEAD euro each plus BASE, 20 to 35 euro in all,
 //   shown on the card and paid in full by X.addFare when the last one goes down (it is final euro, not multiplied by PAY_X: the card says what the wallet gets). Time out: nothing.
 //   Offered only where there are people: pedestrians.near() counts the crowd within CROWD_R metres of the lapa (the crowd only exists around the camera, so this is "right here"),
 //   and find returns null under CROWD_MIN, so the fast roads and the empty hills never ring this one.
@@ -12,7 +12,7 @@ import { esc } from './esc.js';
 
 const MIN_N = 5, MAX_N = 10;            // people to knock over
 const PER_PERSON = 6, MARGIN = 10, JITTER = 0.2;   // seconds each, seconds on top, and how much the per-person time may wander (+-)
-const BASE = 10, PER_HEAD = 5;          // euro: 35 for five people, 60 for ten
+const BASE = 5, PER_HEAD = 3;           // euro: 20 for five people, 35 for ten
 const CROWD_R = 60, CROWD_MIN = 8;      // metres and people: the crowd round the lapa that makes it a place for this job
 const LEASH_R = 3000;                   // metres from where it started: effectively never (the time limit is the end of it)
 const CARD_T = 4.2, LOW_T = 10;         // seconds the result card stays, and when the clock turns red

@@ -43,7 +43,7 @@ export const PUBS = [
     crowd: { mix: { metal: 0.7, night: 0.3 }, props: 'beer', night: 10, day: 4, r: 3.4 },
     music: 'terrorage', musicInfo: { label: 'KRUST', title: 'DIY Violence', artist: 'Terrorage' },
     errand: {
-      item: 'moretti', n: 8, window: [18, 6], who: 'Vincenzo', pay: 2.5, bonus: 12,
+      item: 'moretti', n: 8, window: [18, 6], who: 'Vincenzo', pay: 1.6, bonus: 7,
       call: [['Ao! M’arrubbaru i casci ri Moretti! Ajùtami!', 'Hey! Someone stole my Moretti crates! Help me!'], ['Fèrmati! Ci vo a birra, a serata è longa!', 'Stop! We need beer, the night is long!'], ['Lapista! I casci ri Moretti sunnu scumparsi!', 'Driver! The Moretti crates are gone!']],
       start: ['Attruova i casci ri Moretti!', 'Find the Moretti crates!'],
       thanks: [['Sì nu mitu! Stasira a birra è gratis, pi tia!', 'You are a legend! Tonight the beer is on the house, for you!'], ['\\m/ Acchiana a vìviri, picciotto!', '\\m/ Come in and drink, kid!']],
@@ -59,7 +59,7 @@ export const PUBS = [
     crowd: { mix: { young: 0.6, night: 0.4 }, props: 'beer', night: 9, day: 2, r: 3 },
     caller: 'nightboy2',
     errand: {
-      item: 'whisky', n: 8, window: [18, 6], who: 'Sasà', pay: 2.5, bonus: 12,
+      item: 'whisky', n: 8, window: [18, 6], who: 'Sasà', pay: 1.6, bonus: 7,
       call: [['Minchia, mi sunnu scumparsi i casci ri whisky râ furgunetta!', 'Damn, the cases of whisky vanished off my van!'], ['Ao! U currieri l’ha pirduti nta strata! Ajùtami!', 'Hey! The courier dropped them on the road! Help me!'], ['Lapista! Sienza whisky a birirìa è n’acqua minirali!', 'Driver! Without whisky this place is a mineral water bar!']],
       start: ['Attruova i buttigghi ri whisky!', 'Find the whisky bottles!'],
       thanks: [['Ti offru nu bicchierinu, ma unu sulu!', 'I\'ll buy you a shot, but only one!'], ['Sì nu granni! Stasira si brinna!', 'You are great! Tonight we toast!']],
@@ -74,7 +74,7 @@ export const PUBS = [
     crowd: { mix: { young: 0.55, night: 0.45 }, props: 'beer', night: 12, day: 4, r: 2.6 },
     caller: 'vendor2',
     errand: {
-      item: 'fiaschi', n: 8, window: [18, 6], who: 'Pietro', pay: 2.5, bonus: 12,
+      item: 'fiaschi', n: 8, window: [18, 6], who: 'Pietro', pay: 1.6, bonus: 7,
       call: [['Ajutu! Mi sciḍḍicaru i fiaschi ri Sangue ri Sicilia rû carrettu!', 'Help! My flasks of Sangue di Sicilia fell off the cart!'], ['Ni viremu â Taverna... ma sienza vinu un c’è Taverna!', 'See you at the Taverna... but with no wine there is no Taverna!'], ['Ao! U vinu duci sta ruzzuliannu pi tutta a città!', 'Hey! The sweet wine is rolling all over town!']],
       start: ['Attruova i fiaschi ri Sangue ri Sicilia!', 'Find the Sangue di Sicilia flasks!'],
       thanks: [['Sì n’angilu! Ti tegnu nu bicchieri ri Zibibbu!', 'You are an angel! I will keep a glass of Zibibbo for you!'], ['Saivata a serata! Veni â Taverna, offru iu!', 'Evening saved! Come to the Taverna, it is on me!']],
@@ -89,7 +89,7 @@ export const PUBS = [
     crowd: { mix: { night: 0.45, metal: 0.25, young: 0.3 }, props: 'beer', night: 9, day: 2, r: 3 },
     caller: 'dj',
     errand: {
-      item: 'dischi', n: 8, window: [18, 6], who: 'Il DJ', pay: 2.5, bonus: 12,
+      item: 'dischi', n: 8, window: [18, 6], who: 'Il DJ', pay: 1.6, bonus: 7,
       call: [['Ao! M’è vulata via a cascia ri dischi! Sunnu trentatrì giri, un frisbee!', 'Hey! My box of records flew off! They are LPs, not frisbees!'], ['Ajutu! I vinili rû Record Store Day sunnu scumparsi!', 'Help! The Record Store Day vinyls are gone!'], ['Sienza dischi stasira c’è sulu u silenziu!', 'Without records tonight there is only silence!']],
       start: ['Attruova i dischi ’n vinili!', 'Find the vinyl records!'],
       thanks: [['Rock! Stasira u primu giru u offru iu!', 'Rock! The first round tonight is on me!'], ['Sì u me roadie prifiritu!', 'You are my favourite roadie!']],
@@ -105,7 +105,7 @@ export const PUBS = [
     crowd: { mix: { young: 1 }, props: 'beer', night: 18, day: 14, r: 8, pose: 'sit', anywhere: true, atVenue: true },
     caller: 'nightgirl2',
     errand: {
-      item: 'fusti', n: 7, window: [18, 6], who: 'Gigi', pay: 2.5, bonus: 12,
+      item: 'fusti', n: 7, window: [18, 6], who: 'Gigi', pay: 1.6, bonus: 7,
       call: [['Ao! I fusti mi sunnu ruzzuliati pi tutta a chiazza!', 'Hey! The kegs rolled away across the whole piazza!'], ['Ajutu! U pratu è siccu, sienza fusti!', 'Help! The lawn is dry without the kegs!'], ['Lapista! Ricupèrami i fusti ri birra!', 'Driver! Get my beer kegs back!']],
       start: ['Attruova i fusti ri birra!', 'Find the beer kegs!'],
       thanks: [['Sì nu granni! Assèttati supra u pratu e vivi!', 'You are great! Sit on the lawn and drink!'], ['Evviva! A chiazza è saiva!', 'Hooray! The piazza is saved!']],
@@ -121,7 +121,7 @@ export const PUBS = [
     crowd: { mix: { young: 0.5, night: 0.35, tourists: 0.15 }, props: 'beer', night: 10, day: 2, r: 2.8 },
     caller: 'nightgirl3',
     errand: {
-      item: 'chitarre', n: 8, window: [18, 6], who: 'Il batterista', pay: 2.5, bonus: 12,
+      item: 'chitarre', n: 8, window: [18, 6], who: 'Il batterista', pay: 1.6, bonus: 7,
       call: [['Ao! U furgoni râ band pirdìu i chitarre nta strata!', 'Hey! The band\'s van dropped the guitars on the road!'], ['Ajutu! Stasira c’è u cuncertu e i chitarre sunnu scumparsi!', 'Help! Tonight is the gig and the guitars are gone!'], ['Lapista! Sienza chitarre è sulu karaoke!', 'Driver! Without guitars it is just karaoke!']],
       start: ['Attruova i chitarre!', 'Find the guitars!'],
       thanks: [['Ti mettu nta lista, trasi gratis pi sempri!', 'I will put you on the list, you get in free forever!'], ['Sì u nostru roadie! Nu applausu!', 'You are our roadie! A round of applause!']],
@@ -136,7 +136,7 @@ export const PUBS = [
     crowd: { mix: { young: 0.5, night: 0.3, tourists: 0.2 }, props: 'beer', night: 12, day: 3, r: 4 },
     caller: 'ragazzo2',
     errand: {
-      item: 'barili', n: 8, window: [18, 6], who: 'Il cameriere', pay: 2.5, bonus: 12,
+      item: 'barili', n: 8, window: [18, 6], who: 'Il cameriere', pay: 1.6, bonus: 7,
       call: [['Ao! I varrili ri tàvuli sunnu ruzzuliati ngiù pâ chiazza!', 'Hey! The table barrels rolled down the piazza!'], ['Ajutu! U Monkey è sienza tàvuli, puàittami i varrili!', 'Help! The Monkey has no tables, bring me the barrels!'], ['Lapista! Un si po vìviri ’n peri tutta a sira!', 'Driver! You cannot drink standing up all evening!']],
       start: ['Attruova i varrili ri tàvuli!', 'Find the table barrels!'],
       thanks: [['Grazzi! Ti puaittu na Paulaner, offri a casa!', 'Thanks! I will bring you a Paulaner, on the house!'], ['Sì nu mitu! I tàvuli sunnu saivi!', 'You are a legend! The tables are saved!']],
@@ -151,7 +151,7 @@ export const PUBS = [
     crowd: { mix: { locals: 0.4, young: 0.4, tourists: 0.2 }, props: 'beer', night: 12, day: 4, r: 3.4 },
     caller: 'vendor',
     errand: {
-      item: 'boccali', n: 8, window: [18, 6], who: 'Il birraio', pay: 2.5, bonus: 12,
+      item: 'boccali', n: 8, window: [18, 6], who: 'Il birraio', pay: 1.6, bonus: 7,
       call: [['Ajutu! I buccali sunnu finuti nta strata, e ni sièivunu trecientu ô jornu!', 'Help! The mugs ended up on the road, and we need three hundred a day!'], ['Ao! Sienza buccali a birra artigianali un si sieivi!', 'Hey! Without mugs the craft beer cannot be served!'], ['Lapista! M’annu puaittatu via i buccali rû carrellu!', 'Driver! They took the mugs off my cart!']],
       start: ['Attruova i buccali ri birra!', 'Find the beer mugs!'],
       thanks: [['Sì nu tisoru! Stasira a prima birra è pi tia!', 'You are a treasure! Tonight the first beer is yours!'], ['Saivati i buccali! Brinnamu ô Mircatu!', 'Mugs saved! A toast to the Mercato!']],
@@ -170,7 +170,7 @@ export const PUBS = [
     crowd: { mix: { locals: 0.55, young: 0.45 }, props: 'beer', night: 7, day: 2, r: 2.6 },
     caller: 'ragazzo',
     errand: {
-      item: 'polacca', n: 8, window: [18, 6], who: 'Il polacco', pay: 2.5, bonus: 12,
+      item: 'polacca', n: 8, window: [18, 6], who: 'Il polacco', pay: 1.6, bonus: 7,
       call: [['Ao! Mi sunnu scumparsi i casci ri birra polacca! Ajùtami!', 'Hey! My crates of Polish beer have vanished! Help me!'], ['Lapista! Sutta casa c’è sempri u pub, ma stasira un c’è a birra!', 'Driver! There is always a pub under the house, but tonight there is no beer!'], ['Fèrmati! U furgunettu ra Polonia pirdìu tuttu nta strata!', 'Stop! The van from Poland dropped everything on the road!']],
       start: ['Attruova i casci ri birra polacca!', 'Find the crates of Polish beer!'],
       thanks: [['Na zdrowie! Stasira a prima birra a offru iu!', 'Na zdrowie! Tonight the first beer is on me!'], ['Si nu frati! Dal polacco a puaitta è sempri aperta pi tia!', 'You are a brother! At Dal polacco the door is always open for you!']],
@@ -188,7 +188,7 @@ export const PUBS = [
     crowd: { mix: { young: 0.6, night: 0.25, tourists: 0.15 }, props: 'beer', night: 11, day: 2, r: 3.2 },
     caller: 'nightboy2',
     errand: {
-      item: 'birre', n: 8, window: [18, 6], who: 'Il barista', pay: 2.5, bonus: 12,
+      item: 'birre', n: 8, window: [18, 6], who: 'Il barista', pay: 1.6, bonus: 7,
       call: [['Ao! U furgone ri birra s’aprìu e i buttigghi sunnu pi tutta a chiazza!', 'Hey! The beer van opened and the bottles are all over the piazza!'], ['Lapista! Sienza birra u Drunks un è cchiù u Drunks!', 'Driver! Without beer Drunks is not Drunks any more!'], ['Ajutu! A birra a un euro finìu, attruovami i buttigghi!', 'Help! The one-euro beer ran out, find me the bottles!']],
       start: ['Attruova i buttigghi ri birra!', 'Find the beer bottles!'],
       thanks: [['Sì nu mitu! U primu shot è pi tia!', 'You are a legend! The first shot is on me!'], ['Saivata a serata! Brinnamu a Sant’Anna!', 'The night is saved! A toast to Sant’Anna!']],
@@ -207,7 +207,7 @@ export const PUBS = [
     crowd: { mix: { metal: 0.45, young: 0.4, night: 0.15 }, props: 'beer', night: 10, day: 1, r: 3.4 },
     caller: 'dj',
     errand: {
-      item: 'dischi', n: 8, window: [18, 6], who: 'Valerio', pay: 2.5, bonus: 12,
+      item: 'dischi', n: 8, window: [18, 6], who: 'Valerio', pay: 1.6, bonus: 7,
       call: [['Ao! Ajuta a Valerio a ricupirari i vinili! Ciarreru ru furgone!', 'Hey! Help Valerio get his records back! They fell off the van!'], ['Lapista! Stasira c’è u dj set e i vinili sunnu ruzzuliati pi tutta a strata!', 'Driver! There is a DJ set tonight and the records rolled all down the street!'], ['Ajutu! Sienza vinili a Mind è muta!', 'Help! Without records the Mind is silent!']],
       start: ['Ajuta a Valerio a ricupirari i vinili!', 'Help Valerio get his records back!'],
       thanks: [['Grazzi! Pi tia l’ingressu è sempri aggratis!', 'Thanks! For you the entrance is always free!'], ['Saivati i vinili! U dj set ri stasira u dèdicu a tia!', 'Records saved! Tonight’s DJ set is for you!']],
@@ -226,7 +226,7 @@ export const PUBS = [
     crowd: { mix: { young: 0.55, night: 0.3, tourists: 0.15 }, props: 'beer', night: 10, day: 3, r: 3.4 },
     caller: 'dj',
     errand: {
-      item: 'dischi', n: 8, window: [18, 6], who: 'Il DJ', pay: 2.5, bonus: 12,
+      item: 'dischi', n: 8, window: [18, 6], who: 'Il DJ', pay: 1.6, bonus: 7,
       call: [['Ao! Mi sunnu scappati i vinili ru furgone! Ajùtami!', 'Hey! My records fell off the van! Help me!'], ['Lapista! Stasira c’è u dj set e i dischi sunnu pi tutta a strata!', 'Driver! Tonight is the DJ set and the records are all over the road!'], ['Ajutu! Sienza dischi u Castigamatti è sulu nu bar!', 'Help! Without records Castigamatti is just a bar!']],
       start: ['Attruova i dischi ’n vinili!', 'Find the vinyl records!'],
       thanks: [['Sì nu mitu! Stasira u primu disco u mettu pi tia!', 'You are a legend! Tonight the first record is for you!'], ['Saivati i vinili! Veni a ballari, offru iu!', 'Records saved! Come and dance, it is on me!']],

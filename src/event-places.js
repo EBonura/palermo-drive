@@ -158,12 +158,12 @@ export const URGENT = [
 //   opp: opponents, [kind, livery or look]. kinds: car (tuned tamarro hatchback), lapa, scooter, carrozza (horse carriage), sulky.
 export const RACES = [
   { id: 'regione', name: 'Sprint sulla Regione Siciliana', en: 'Regione Siciliana sprint', kind: 'sprint', road: 'Viale Regione Siciliana Nord Ovest', near: [-2850, -1500], dir: [0, 1], len: 1900,
-    opp: ['car:viola', 'car:arancio', 'car:nero', 'lapa:rosanero', 'scooter:rosso'], prize: [70, 30, 12] },
+    opp: ['car:viola', 'car:arancio', 'car:nero', 'lapa:rosanero', 'scooter:rosso'], prize: [20, 9, 3] },
   { id: 'scienze', name: 'Giri al Campus', en: 'Campus laps', kind: 'laps', laps: 2, road: 'Viale delle Scienze', start: [-815, 1000], loopA: [-666, 825], loopB: [-1108, 1336],   // loopB was the end of the campus road at (-1246, 1643): a one-way ring round a fenced yard, no way to turn a lapa there at speed (e9)
    
-    opp: ['scooter:verde', 'scooter:rosanero', 'lapa:rosso', 'carrozza', 'car:azzurro'], prize: [60, 25, 10] },
+    opp: ['scooter:verde', 'scooter:rosanero', 'lapa:rosso', 'carrozza', 'car:azzurro'], prize: [23, 10, 4] },
   { id: 'olimpo', name: 'Giro dell\'Olimpo', en: 'Olimpo laps', kind: 'laps', laps: 2, road: 'Viale dell\'Olimpo', start: [-4705, -8106], loopA: [-4705, -8106], loopB: [-4683, -8088],
-    opp: ['car:giallo', 'car:rosanero', 'carrozza', 'scooter:arancio', 'lapa:blu'], prize: [80, 35, 15] },
+    opp: ['car:giallo', 'car:rosanero', 'carrozza', 'scooter:arancio', 'lapa:blu'], prize: [37, 16, 7] },
   // The night race that was in vehicle-events.js: horse and sulky, scooters escorting, a crowd. Night only. It starts in front of the University (Viale delle Scienze) and, since the friend's idea
   // "La corsa illegale chi cavaddi" (the owner's title, the same in both languages), it goes on along the outbound carriageway of Via Ernesto Basile to the bridge that carries the road over Viale
   // Regione Siciliana: `track` is the start (hand points on Viale delle Scienze), `via` the places the baker then routes through on the roads, one-ways obeyed, always in the direction of travel
@@ -171,7 +171,7 @@ export const RACES = [
   // stands on the ground beside the road and the bridge rises ahead of the finish line.
   { id: 'corse', name: 'La corsa illegale chi cavaḍḍi', en: 'La corsa illegale chi cavaḍḍi', kind: 'sprint', night: true, sulky: true, track: [[-815, 1000], [-868, 1057], [-910, 1106], [-1000, 1209], [-1108, 1336], [-1212, 1445]],
     via: [[-1339, 1947], [-1434, 2062], [-1631, 2195], [-1890, 2366]], finish: [-1860, 2347],
-    opp: ['sulky:sauro', 'sulky:morello', 'sulky:grigio', 'sulky:baio'], prize: [70, 30, 12], crowd: true },
+    opp: ['sulky:sauro', 'sulky:morello', 'sulky:grigio', 'sulky:baio'], prize: [20, 9, 3], crowd: true },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------- the rave missions

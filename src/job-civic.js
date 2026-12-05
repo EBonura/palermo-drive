@@ -36,7 +36,7 @@ const isCar = v => !v.ty.scooter && !NOT_CARS.test(v.name) && (v.ty.mass || 1) <
 const LITTERERS = ['ragazzo', 'ragazzo2', 'tuta', 'suit', 'coppola', 'signora2', 'teen'];
 const DRIVERS = ['suit', 'suit2', 'coppola', 'borsa', 'tuta'];
 const WITNESS = ['nonna', 'nonna2', 'nonna3'];
-const PURSE = [5, 6, 8, 11, 15];   // euro for beating the picciotti of a hunt, by the quarter's level
+const PURSE = [15, 18, 22, 28, 35];   // euro for beating the picciotti of a hunt, by the quarter's level
 
 // [palermitan, english]: DRAFTS
 const L = {

@@ -9,7 +9,7 @@
 //   FULL METER: failed, and the quarter wakes up: the job sends the neighbourhood score of src/danger.js over its hunt limit with a big 'pd-chaos' of kind 'wall' (nothing pays for
 //   that kind in src/hit-pay.js), once the event is over; the HUD of the quarter then runs the hunt and the picciotti come as for any damage done there. That is the public way
 //   src/danger.js offers (it listens to pd-chaos), no private call is needed.
-//   ARRIVING: inside the ring (destBeacon) and stopped for HOLD seconds: paid PAY_BASE + the distance / PAY_PER_M euro, rounded to 5. It is the best paid job per minute (the
+//   ARRIVING: inside the ring (destBeacon) and stopped for HOLD seconds: paid PAY_BASE + the distance / PAY_PER_M euro, rounded to 5. It pays about 1.5 times the taxi rate per minute (the
 //   speed limit makes it slow and a mistake costs the pay and the quarter). Time limit: LIMIT_BASE seconds plus LIMIT_PER_M seconds a metre. The slot's leash covers the line from
 //   where it started to the place, with LEASH_R metres either side. Final euro, not multiplied by PAY_X.
 // Nothing is built or drawn while the job is not running (the one beacon is the missions' own destBeacon). The words are Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026.
@@ -21,7 +21,7 @@ const NEAR_R = 900, GRID = 100;                     // metres: how far an area o
 const MIN_D = 400, MAX_D = 900;                     // metres: how far the place is from the lapa
 const QUIET_V = 30 / 3.6;                           // m/s, 30 km/h: any faster is noise
 const RATE_V = 0.14, HORN = 0.12, NITRO = 0.6, HIT = 0.5, SCRAPE = 0.2, SCRAPE_V = 2.5, DRAIN = 0.035;   // the meter, per second or per event
-const HOLD = 0.8, PAY_BASE = 60, PAY_PER_M = 10, LIMIT_BASE = 40, LIMIT_PER_M = 0.2, LEASH_R = 450;
+const HOLD = 0.8, PAY_BASE = 25, PAY_PER_M = 15, LIMIT_BASE = 40, LIMIT_PER_M = 0.2, LEASH_R = 450;
 const CARD_T = 4.2, FAIL_T = 3.4, WAKE_AMT = 4;     // seconds of the result cards; the size of the 'pd-chaos' that wakes the quarter (past the hunt limit even in level 4)
 const GOLD = '#f5d27a';
 
