@@ -17,7 +17,7 @@
 // Rules: the offender, his bag and his car are fair game, their slaps send no 'pd-chaos' (no police heat, no quarter score). Hitting someone else of the crowd while an offence is near ends it:
 // the offender gets away. Slap an offender twice more after he has given in and a vigile writes the player a fine. Nobody is hurt: stars, an arc, a boing, and up again.
 // Pay: final euro of the card (base numbers times PAY_X of src/economy.js), through 'pd-fare'. Events for the goals and secrets: 'pd-civic' { type, bonus, clean } and 'pd-picciotto-ko' { n, need }.
-// Words: Palermitan DRAFTS for the owner, written to assets/ORTOGRAFIA.md. Test link: ?civic=munnizza|tripla|monopattino puts one 30 to 70 m away three seconds into the drive.
+// Words: Palermitan DRAFTS for the owner, written to assets/ORTOGRAFIA.md. Test link: ?civic=munnizza|tripla|monopattino asks for one a second into the drive and again twice a second until it is made: 30 to 70 m away, or for the vehicles anywhere within reach (a car of the traffic is stopped wherever it is when no street fits).
 import * as THREE from 'three';
 import { strikeHooks, aroundHooks } from './civic-hook.js';
 import { sfx } from './sfx.js';
@@ -26,7 +26,7 @@ import { garage } from './garage.js';
 import { PAY_X } from './economy.js';
 import { dangerAt, areaAt } from './danger.js';
 
-const FIRST = [60, 90], EVERY = [90, 180], NEAR = [110, 260], TEST_NEAR = [30, 70], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35;
+const FIRST = [60, 90], EVERY = [90, 180], NEAR = [110, 260], TEST_NEAR = [30, 70], LOOSE = [80, 320], TEST_LOOSE = [8, 260], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35;
 const PAY = { munnizza: [3, 3], tripla: [3, 5], monopattino: [4, 2] };   // [basic, bonus] before PAY_X
 const CLEAN = 1, FINE = 5;
 const NOT_CARS = /vespa|monopatt|ape|carr|bus|polizia|police|carab|arrotino|sulky/i;   // a car of the traffic, old models or the new families: no two-wheelers, Apes, carriages, buses or police
@@ -138,6 +138,7 @@ export default function setup(X) {
   // ------------------------------------------------------------------ places
   const inView = (() => { const fr = new THREE.Frustum(), m = new THREE.Matrix4(), s = new THREE.Sphere(new THREE.Vector3(), 2); return (x, y, z) => { camera.updateMatrixWorld(); m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(m); s.center.set(x, y, z); return fr.intersectsSphere(s); }; })();
   const near = () => (force ? TEST_NEAR : NEAR);
+  const loose = () => (force ? TEST_LOOSE : LOOSE);   // the vehicles' types look wider when the close ring has none (and a test takes anything in sight)
   // a pavement point beside a street 110 to 260 m away (closer for a test), ahead of the player when one is found there; { x, z, rx, rz, dx, dz } (r: from the road to the pavement)
   function pavementSpot() {
     const [n0, n1] = near();
@@ -159,7 +160,7 @@ export default function setup(X) {
   }
 
   // ------------------------------------------------------------------ the offence that is on, and its common end
-  let cur = null, timer = force ? 3 : rand(...FIRST), deck = [], last = '';
+  let cur = null, timer = force ? 1 : rand(...FIRST), deck = [], last = '';
   const TYPES = { munnizza: mkMunnizza, tripla: mkTripla, monopattino: mkMonopattino };
   function deal() {
     if (force && TYPES[force]) return force;
@@ -282,13 +283,12 @@ export default function setup(X) {
 
   // ================================================================== Tripla fila
   function mkTripla() {
-    const vs = traffic.vehicles, [n0, n1] = near(), c = [];
-    for (const v of vs) {
-      if (!isCar(v) || v.fly || v.cop || v.hold2 || v.dp || v.hide || v.stopT > 0 || v.v < 2.5) continue;
-      const e = v.route && v.route[0]; if (!e || e.ped || e.fr || e.w < 6 || e.rank < 2 || e.len < 40 || v.t < 10 || e.len - v.t < 24) continue;
-      const d = Math.hypot(v.x - car.x, v.z - car.z); if (d < n0 || d > n1) continue;
-      c.push(v);
-    }
+    // three tries, each looser: a good street in the ring; a shorter street further out; (a test only) any car of the traffic within reach, wherever it is
+    const vs = traffic.vehicles, free = v => isCar(v) && !v.fly && !v.cop && !v.hold2 && !v.dp && !v.hide && !v.dead && !(v.stopT > 0);
+    const find = (ring, minV, ok) => { const c = []; for (const v of vs) { if (!free(v) || v.v < minV) continue; const e = v.route && v.route[0]; if (!ok(e, v)) continue; const d = Math.hypot(v.x - car.x, v.z - car.z); if (d >= ring[0] && d <= ring[1]) c.push(v); } return c; };
+    let c = find(near(), 2.5, (e, v) => e && !e.ped && !e.fr && e.w >= 6 && e.rank >= 2 && e.len >= 40 && v.t >= 10 && e.len - v.t >= 24);
+    if (!c.length) c = find(loose(), 1.5, (e, v) => e && !e.ped && !e.fr && e.w >= 5 && e.len >= 20 && v.t >= 3 && e.len - v.t >= 10);
+    if (!c.length && force) c = find([0, 400], 0, e => !e || !e.ped);
     if (!c.length) return null;
     const v = pick(c); v.hold2 = 1; v.civ = true;
     const o = { type: 'tripla', v, x: v.x, z: v.z, who: 0, state: 'arrive', t0: 0, honk: 3 };
@@ -352,7 +352,7 @@ export default function setup(X) {
     for (const v of traffic.vehicles) {
       if (v.name !== 'monopattino' || v.look || v.fly || v.dead || v.hide || !(v.rid > 0)) continue;
       const e = v.route && v.route[0]; if (!e || e.fast || e.br || e.fr) continue;
-      const d = Math.hypot(v.x - car.x, v.z - car.z); if (d < n0 * 0.6 || d > n1) continue;
+      const d = Math.hypot(v.x - car.x, v.z - car.z), [m0, m1] = loose(); if (d < Math.min(n0 * 0.6, m0) || d > Math.max(n1, m1)) continue;
       c.push(v);
     }
     if (!c.length) return null;
@@ -406,7 +406,7 @@ export default function setup(X) {
       for (let k = 0; k < 3; k++) {   // a type with no place here passes its turn
         const type = deal(), made = TYPES[type]();
         if (made) { last = type; made.t = 0; made.after = 0; cur = made; pin = X.addMarker?.(made.x, made.z, '#ff3b30', 5, 'triangle') || null; if (dbg) console.log('[civic]', type); break; }
-        if (force) { timer = 2; break; }
+        if (force) { timer = 0.5; break; }   // a test asks again twice a second until the traffic has one
       }
       return;
     }
