@@ -1119,3 +1119,5 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 #pd-ui.pd-live :is(.pd-hubbar, .pd-dim, .pd-scrim), #pd-ui.pd-live .pd-s-options :is(.pd-otabs, .pd-quick, .pd-rail, .pd-more, .pd-tabp > :not(.pd-liverow)) { opacity: 0 !important; }
 #pd-ui.pd-live .pd-s-options .pd-card { background: transparent !important; }
 #pd-ui.pd-live .pd-s-options .pd-row.pd-liverow { background: rgba(20,12,17,.88); border-radius: 8px; padding: 0 12px; margin: 0 -12px; border-bottom-color: transparent; }
+/* a menu open in game: the call card, its answer buttons and the tape offer stand aside and come back on resume (the owner, 5 Dec 2026) */
+html.pd-paused #pd-call, html.pd-paused .pd-tapeoffer, html.pd-paused .pa { visibility: hidden !important; }

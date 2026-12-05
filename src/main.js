@@ -949,9 +949,9 @@ const game = {
   state: 'title', titleCam: null, noRender: false, garage: null, // garage: set while the Garage is open (src/garage-scene.js): its own scene, the city is neither simulated nor drawn
   time: { hour: 16.5, isNight: false, night: 0, dusk: 0 }, // [day/night] filled in by src/daynight.js every frame; modules may also listen for 'pd-time'
   settings: { quality: 'high', drawDistance: 1, volume: 0.8, units: 'kmh', camera: 0, ...{} },
-  start() { this.state = 'play'; camState.mode = this.settings.camera; camState.init = false; showKeyHint(); },
-  pause() { if (this.state === 'play') this.state = 'pause'; },
-  resume() { if (this.state === 'pause') { this.state = 'play'; last = performance.now(); } },
+  start() { this.state = 'play'; document.documentElement.classList.remove('pd-paused'); camState.mode = this.settings.camera; camState.init = false; showKeyHint(); },
+  pause() { if (this.state === 'play') { this.state = 'pause'; document.documentElement.classList.add('pd-paused'); } },   // pd-paused: the call card and the tape offer stand aside while a menu is open (src/ui.css)
+  resume() { if (this.state === 'pause') { this.state = 'play'; last = performance.now(); document.documentElement.classList.remove('pd-paused'); } },
 };
 game.ownVehicleBack = () => callVehicle({ own: true, here: false });
 addEventListener('pd-own-vehicle-back', () => { if (onFoot) callVehicle({ own: true, here: false }); });   // the gang block or the black-out caught you on foot (src/vehicle-events.js)
