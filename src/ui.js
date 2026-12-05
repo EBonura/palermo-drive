@@ -72,7 +72,6 @@ const S = {
   tabAudio: ['Audio e radio', 'Audio & radio'], tabDrive: ['Guida e camera', 'Driving & camera'], tabTime: ['Tiempu', 'Time'], tabMore: ['Avutru', 'More'], radioStation: ['Cancia stazioni', 'Change station'], radioVideo: ['Talìa u video', 'Watch the video'], radioChannel: ['Talìa u canali', 'Watch the channel'],
   units: ['Unità', 'Units'],
   camera: ['Camera', 'Camera'],
-  physics: ['Guida', 'Handling'], phClassic: ['Classica', 'Classic'], phSphere: ['Arcade', 'Arcade'],
   fov: ['Campu visivu', 'Field of view'], mapPos: ['Minimappa', 'Minimap'], mapTop: ['In avutu', 'Top'], mapBottom: ['In vasciu', 'Bottom'],
   cam0: ['Ri fora', 'Chase'], cam1: ['Ri rintra', 'Cockpit'], cam2: ['Cofanu', 'Hood'], cam3: ['Luntanu', 'Far chase'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Ri supra', 'Top-down'],
   camo1: ['Luntanu', 'Far chase'], camo3: ['Ri supra', 'Top-down'],   // a vehicle with no cabin to sit in has four views (src/vehicle.js otherCameraNames)
@@ -347,8 +346,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   st.balloonAlpha = Number.isFinite(saved.balloonAlpha) ? clamp(saved.balloonAlpha, 0, 0.8) : 0; dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: st.balloonAlpha }));
   st.timeStart = ['morning', 'afternoon', 'sunset', 'night'].includes(saved.timeStart) ? saved.timeStart : (st.timeStart ?? 'morning'); // day/night clock (src/daynight.js reads these)
   st.timeSpeed = ['off', 'slow', 'normal', 'fast'].includes(saved.timeSpeed) ? saved.timeSpeed : (st.timeSpeed ?? 'normal');
-  // handling: sphere (default) or classic physics (src/vehicle.js); a ?physics= link wins over the saved choice
-  st.handling = params.has('physics') ? (params.get('physics') === 'classic' ? 'classic' : 'sphere') : saved.handling === 'classic' ? 'classic' : 'sphere';   // the sphere is the default; the key is new so an old saved 'classic' default does not stick
+  // handling: Arcade (the sphere physics of src/vehicle.js) is the only driving style (owner, 5 Dec 2026); a save that chose Classica drives Arcade too
+  st.handling = 'sphere';
   vehicle?.setPhysics?.(st.handling);
   let livery = typeof saved.livery === 'string' ? saved.livery : null;
   let lang = getLang();   // ?lang=, then the saved choice, then Palermitan: decided in src/lang.js
@@ -410,7 +409,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     { key: 'camera', tab: 'drive', label: 'camera', type: 'seg', vals: [[0, 'cam0'], [1, 'cam1'], [2, 'cam2'], [3, 'cam3'], [4, 'cam4'], [5, 'cam5'], [6, 'cam6']] },
     { key: 'fov', tab: 'drive', label: 'fov', type: 'slider', min: 50, max: 90, step: 5, fmt: v => v + '°' },
     { key: 'mapPos', tab: 'drive', label: 'mapPos', type: 'seg', vals: [['top', 'mapTop'], ['bottom', 'mapBottom']] },
-    { key: 'handling', tab: 'drive', label: 'physics', type: 'seg', vals: [['sphere', 'phSphere'], ['classic', 'phClassic']] },
     { key: 'timeStart', tab: 'time', label: 'timeStart', type: 'seg', vals: [['morning', 'tMorning'], ['afternoon', 'tAfternoon'], ['sunset', 'tSunset'], ['night', 'tNight']] },
     { key: 'timeNow', tab: 'time', label: 'timeNow', type: 'slider', min: 0, max: 23.5, step: 0.5, fmt: v => `${Math.floor(v)}:${v % 1 ? '30' : '00'}` }, // sets the clock now (src/daynight.js)
     { key: 'timeSpeed', tab: 'time', label: 'timeSpeed', type: 'seg', vals: [['off', 'tOff'], ['slow', 'tSlow'], ['normal', 'tNormal'], ['fast', 'tFast']] },
