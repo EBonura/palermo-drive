@@ -16,6 +16,7 @@ const ENG = {
   scooterone: { f0: 68, fr: 120, o2: 1.5, o2g: 0.22, lfo0: 5, lfor: 26, depth: 0.16, am: 0.8, lp0: 600, lpr: 2400, pkf: 650, pkg: 6, rasp: 0.03, out: 0.3 },
   motorino:   { f0: 76, fr: 300, o2: 2.0, o2g: 0.3, lfo0: 8, lfor: 66, depth: 0.28, am: 0.7, lp0: 900, lpr: 5200, pkf: 1300, pkg: 6, rasp: 0.08, out: 0.34 },
   sulky:      { f0: 60, fr: 100, o2: 2, o2g: 0.2, lfo0: 4, lfor: 10, depth: 0.2, am: 0.7, lp0: 400, lpr: 800, pkf: 500, pkg: 2, rasp: 0, out: 0 },   // silent: the hooves are drawn in update()
+  camion:     { f0: 34, fr: 82, o2: 2.01, o2g: 0.5, lfo0: 5, lfor: 30, depth: 0.46, am: 0.6, lp0: 420, lpr: 1900, pkf: 420, pkg: 9, rasp: 0.05, out: 0.44 },   // the lorry's big slow diesel
   tascia:     { f0: 58, fr: 215, o2: 2.0, o2g: 0.5, lfo0: 14, lfor: 84, depth: 0.2, am: 0.74, lp0: 700, lpr: 3400, pkf: 750, pkg: 9, rasp: 0.06, out: 0.4 },
 };
 // exhaust parts: louder, throatier, rougher

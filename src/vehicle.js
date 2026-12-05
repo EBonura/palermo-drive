@@ -66,6 +66,8 @@ const BASE = {
   rollGain: 0.0085, rollMax: 0.16, pitchK: 0.0075, pitchMax: 0.09,
   bike: false, bankGain: 0, bankMax: 0.6, wheelie: 0, wheelV: 14,   // bikes: lean per m/s^2, max lean, max wheelie (rad), speed where it fades
   R: 0.74, AXLE: 0.72,   // collision: two circles of radius R, AXLE metres ahead of and behind the centre
+  probes: [1, -1],       // where the circles are, in AXLE (a long vehicle has more than two, or a pole would pass between them)
+  nose: 0.3,             // how far ahead of the centre the bonnet camera stands, m
   camK: 1, camH: 1.3, eye: 1.55,   // chase camera scale, look-at height, bonnet camera height
   glk: 1,            // share of the grip lost to potholes, gravel and kerbs that bites (Stability ticks from the Garage parts lower it, see applyPreset)
 };
@@ -85,6 +87,11 @@ const PRESET = {
   sulky: { L: 3.2, lock: 0.45, lockV: 18, aGrip: 8.5, aDrift: 6.5, kGrip: 9, sigMax: 0.5, nG: 1, cvt: true, gearV: [0, 25], gearA: [0, 8.8], brake: 9, hbrake: 3.5, tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.002, rollMax: 0.04, pitchK: 0.004, R: 0.6, AXLE: 1.0, camK: 1.25, camH: 1.6, eye: 1.9, nosThrust: 4, nosTop: 1.1 },
   // tamarro hatchback: grippy, quick, flat, a long wheelbase for stability
   tascia: { L: 2.4, lock: 0.62, aGrip: 15.5, aDrift: 10.8, kGrip: 18, gearV: [0, 8, 14, 21, 28, 35], gearA: [0, 11, 8.53, 6.51, 5.05, 4.04], tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.0042, rollMax: 0.08, pitchK: 0.006, R: 0.8, AXLE: 0.95, camK: 1.1, camH: 1.2, eye: 1.25, brake: 16, hbrake: 5.5, nosThrust: 6.4, nosTime: 4.22 },
+  // the lorry: 8.9 m and many tonnes. A long wheelbase (twice the hatchback's turning circle), a steering lock that fades sooner with speed, little thrust and a low top
+  // gear, brakes that take their time, tyres that let go early and catch slowly, a body that rolls and nods on its springs; it never tips. Four circles for its length,
+  // the camera twice as far back. (Garage stats 3, 1, 4, 9, 5 by the rule of the others: top gear 20 + 1.67 a point, grip 8.75 + 0.75, nitro 3.4 s; its first gear is below the scale, 5.2 where a 1 would be 6.2.)
+  camion: { L: 4.75, lock: 0.7, lockV: 10, aGrip: 11.75, aDrift: 8.2, kGrip: 11, kDrift: 2, sigMax: 0.45, gearV: [0, 5.77, 10.1, 15.39, 20.67, 25], gearA: [0, 5.2, 4.1, 3.1, 2.4, 1.9], brake: 7, hbrake: 3, reverseV: 4, reverseA: 3.2,
+    tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.012, rollMax: 0.13, pitchK: 0.022, pitchMax: 0.08, R: 1.2, AXLE: 3.1, probes: [1, 0.36, -0.36, -1], camK: 1.9, camH: 2.0, eye: 2.3, nose: 4.6, nosThrust: 4.5, nosTime: 3.4 },
 };
 // Owner request: everything faster. SPEED_SCALE multiplies top speeds, engine and nitro acceleration; braking, coasting drag, grip and the speed-sensitive
 // steering lock scale with it so the handling keeps its character (see applyPreset). ?speed=1 gives the original feel. races.js reads it for the opponents.
@@ -257,7 +264,7 @@ export function createVehicle(env) {
   function collide() {
     const sn = Math.sin(car.th), cs = Math.cos(car.th);
     let touched = false;
-    for (const sgn of [1, -1]) {
+    for (const sgn of T.probes) {
       const a = T.AXLE * sgn;
       const cx = car.x + sn * a, cz = car.z + cs * a;
       let px = 0, pz = 0;
@@ -722,7 +729,7 @@ export function createVehicle(env) {
       return;
     }
     if (m === 2 && !walking) { // bonnet
-      const front = busLength ? busLength / 2 + 0.15 : 0.3, eyeH = busLength ? busEye.y : T.eye;   // on a bus: from the top of its nose
+      const front = busLength ? busLength / 2 + 0.15 : T.nose, eyeH = busLength ? busEye.y : T.eye;   // on a bus: from the top of its nose
       _p.set(car.x + f.x * front + sx, gy0 + car.lift + car.hop * 0.7 + eyeH + sy, car.z + f.z * front + sz);
       if (!camState.init) camState.pos.copy(_p); else camState.pos.lerp(_p, 1 - Math.exp(-12 * dt));
       camera.position.copy(camState.pos);
@@ -877,27 +884,29 @@ export function createVehicle(env) {
       : A.kind === 'lapa' ? [[0, (A.front?.y ?? 0.74) + 0.06, (A.front?.z ?? (A.len || 3.1) * 0.46) + 0.02]]
       : A.kind === 'bike' ? [[0, 0.9, (A.len || 1.9) * 0.42]]
       : [];
+    // A.headRound: round lamps of that radius (the lorry) in place of the rectangular ones of assets/vehicles/player-lighting.json
+    const round = A.headRound > 0 ? (() => { const r = A.headRound, c = new THREE.CylinderGeometry(r * 1.12, r * 1.12, PLAYER_LIGHTING.front.housing[2], 14).rotateX(PI / 2), g = [c, new THREE.CircleGeometry(r * 0.9, 14), new THREE.CircleGeometry(r, 14)]; runtimeDisposables.push(...g); return g; })() : null;
     for (const [x, y, z] of headPositions) {
-      const size = A.kind === 'car' ? 1 : 0.72;
+      const size = round ? 1 : A.kind === 'car' ? 1 : 0.72;
       const hz = A.heads?.length ? z + PLAYER_LIGHTING.front.bodyOffset : Math.max(z + PLAYER_LIGHTING.front.bodyOffset, (A.len || 2) * 0.5 + PLAYER_LIGHTING.front.bodyOffset);   // a model that says where its lamps are (A.heads: the face they sit on) is taken at its word
-      const housing = new THREE.Mesh(HEAD_CASE_G, headCaseMat);
+      const housing = new THREE.Mesh(round ? round[0] : HEAD_CASE_G, headCaseMat);
       housing.position.set(x - tp[0], y - tp[1], hz - tp[2]);
       housing.scale.set(size, size, 1);
-      const reflector = new THREE.Mesh(HEAD_REFLECTOR_G, headReflectorMat);
+      const reflector = new THREE.Mesh(round ? round[1] : HEAD_REFLECTOR_G, headReflectorMat);
       reflector.position.set(x - tp[0], y - tp[1], hz - tp[2] + PLAYER_LIGHTING.front.housing[2] * 0.5 + PLAYER_LIGHTING.front.sectionGap);
       reflector.scale.set(size, size, 1);
       const lensZ = hz + PLAYER_LIGHTING.front.housing[2] * 0.5 + PLAYER_LIGHTING.front.sectionGap * 2;
-      const lens = new THREE.Mesh(HEAD_LENS_G, headLensMat);
+      const lens = new THREE.Mesh(round ? round[2] : HEAD_LENS_G, headLensMat);
       lens.position.set(x - tp[0], y - tp[1], lensZ - tp[2]); lens.scale.set(size, size, 1);
       fixed.add(housing, reflector); rig.tilt.add(lens);
-      const h = new THREE.Mesh(HEAD_G, headMat);
+      const h = new THREE.Mesh(round ? round[2] : HEAD_G, headMat);
       h.position.set(x - tp[0], y - tp[1], lensZ - tp[2] + PLAYER_LIGHTING.front.sectionGap);
       h.scale.set(size, size, 1);
       h.visible = headMat.opacity > 0;
       rig.tilt.add(h);
       headLamps.push(h);
       if (Math.abs(x) > 0.05) {
-        addInd(x > 0 ? 'left' : 'right', x + Math.sign(x) * 0.16, y, hz + 0.03);   // at the face of the lamp housing, not inside the body
+        addInd(x > 0 ? 'left' : 'right', x + Math.sign(x) * (round ? A.headRound + 0.12 : 0.16), y, hz + (round ? -0.035 : 0.03));   // at the face of the lamp housing, not inside the body
       } else {
         const ix = A.kind === 'lapa' ? 0.44 : 0.18;
         addInd('left', ix, y - 0.06, hz + 0.03);
@@ -935,7 +944,7 @@ export function createVehicle(env) {
         }
       }
     }
-    if (A.kind === 'car') {
+    if (A.kind === 'car' && A.lids !== false) {   // (lids: false: a model with no opening doors, bonnet or boot, the lorry)
       const bodyMat = rig.tpl?.bodyMat || rig.tpl?.pal?.[0] || panelFallbackMat;   // the body paint itself: slot 0 of the palette is whatever plain material the builder happened to add first
       const halfW = A.flank?.x ?? (A.track || 0.78) + 0.03;
       const doorY = (A.flank?.y ?? 0.42) + 0.14;
@@ -1054,7 +1063,7 @@ export function createVehicle(env) {
     return mode;
   }
   function toggleDoors() {
-    if (car.capabilities?.hasDoors === false || car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
+    if (car.capabilities?.hasDoors === false || rig?.A?.lids === false || car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
     const l = movingParts.getState('frontLeftDoor'), r = movingParts.getState('frontRightDoor');
     const nextOpen = !(l === 'open' || l === 'opening' || r === 'open' || r === 'opening');
     movingParts.setTarget('frontLeftDoor', nextOpen);
@@ -1062,7 +1071,7 @@ export function createVehicle(env) {
     return nextOpen;
   }
   function toggleHoodTrunk() {
-    if ((car.capabilities?.hasHood === false && car.capabilities?.hasTrunk === false) || car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
+    if ((car.capabilities?.hasHood === false && car.capabilities?.hasTrunk === false) || rig?.A?.lids === false || car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
     const h = car.capabilities?.hasHood === false ? null : movingParts.getState('hood');
     const t = car.capabilities?.hasTrunk === false ? null : movingParts.getState('trunk');
     if (h == null && t == null) return false;

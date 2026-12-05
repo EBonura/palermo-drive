@@ -731,7 +731,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     if (!beamGroup.visible) return;
     decalMat.opacity = on * 1.0; coneMat.opacity = on * 0.1;
     const rig = vehicle?.rig, len = rig?.tpl?.spec?.len ?? 3.1, kind = car.kind || 'lapa';
-    const bike = kind === 'bike', hx = bike ? 0 : kind === 'car' ? 0.52 : 0.27, hy = bike ? 0.95 : kind === 'car' ? 0.62 : 0.88, hz = len * 0.43;
+    const bm = rig?.A?.beam;   // a model that says where its lamps are (the lorry)
+    const bike = kind === 'bike', hx = bm ? bm.x : bike ? 0 : kind === 'car' ? 0.52 : 0.27, hy = bm ? bm.y : bike ? 0.95 : kind === 'car' ? 0.62 : 0.88, hz = bm ? bm.z : len * 0.43;
     const sn = Math.sin(car.th), cs = Math.cos(car.th), gy = groundY(car.x, car.z) + (car.lift || 0);
     heads.forEach((h, i) => {
       const side = bike ? 0 : i ? 1 : -1;

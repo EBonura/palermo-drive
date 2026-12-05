@@ -30,6 +30,7 @@ const TUNE = {
   scooterone: { kGrip: 11, kSlide: 2.1, wDrift: 1.65, hbKick: 0.9, e: 0.2, mu: 0.14, resp: 14, bumpK: 0.55, slopeMax: 0.85 },
   motorino: { kGrip: 11.5, kSlide: 2.5, wDrift: 1.95, hbKick: 1.2, e: 0.22, mu: 0.14, resp: 16, align: 1.2, bumpK: 0.5, slopeMax: 0.9 },
   sulky: { kGrip: 6.5, kSlide: 2.5, wDrift: 1.0, hbKick: 0.3, e: 0.12, resp: 8, align: 1.2, bumpK: 0.9, wMul: 1.0 },
+  camion: { kGrip: 7, kSlide: 1.5, wDrift: 0.9, hbKick: 0.35, keep: 0.8, e: 0.06, mu: 0.14, resp: 5.5, align: 0.8, bumpK: 1.8, slopeMax: 0.7, wMul: 1 },   // the lorry: the heading follows the wheel slowly, the tail hardly steps out, a wall takes its speed
   tascia: { kGrip: 14, kSlide: 2.4, wDrift: 1.3, hbKick: 0.85, keep: 0.9, e: 0.1, mu: 0.08, resp: 13, bumpK: 0.7, slopeMax: 0.85, wMul: 1 },
 };
 
@@ -83,7 +84,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
   function collide() {
     const sn = Math.sin(car.th), cs = Math.cos(car.th);
     let touched = false;
-    for (const sgn of [1, -1]) {
+    for (const sgn of T.probes || [1, -1]) {
       const a = T.AXLE * sgn, cx = car.x + sn * a, cz = car.z + cs * a;
       let px = 0, pz = 0;
       walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
