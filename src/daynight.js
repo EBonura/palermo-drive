@@ -878,8 +878,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     { const mS = wS, mM = wM * 0.5, tw = mS + mM + 1e-4; sun.color.setRGB((P.sun.r * mS + MOON.r * mM) / tw, (P.sun.g * mS + MOON.g * mM) / tw, (P.sun.b * mS + MOON.b * mM) / tw); }
     sun.intensity = P.sunI + moonI;
 
-    // the street the vehicles mirror (src/vehicles/surface.js): repainted there only when this has changed enough to see
-    vehEnvIn.dir = lightDir; vehEnvIn.col = sun.color; vehEnvIn.sunI = sun.intensity * (1 - 0.9 * WX.hide); vehEnvIn.lamps = ss(3.5, -6.5, altD); setVehEnv(vehEnvIn, realNow);
+    // the street the vehicles mirror (src/vehicles/surface.js): five shared vectors
+    vehEnvIn.dir = lightDir; vehEnvIn.col = sun.color; vehEnvIn.sunI = sun.intensity * (1 - 0.9 * WX.hide); vehEnvIn.lamps = ss(3.5, -6.5, altD); setVehEnv(vehEnvIn);
 
     hemi.color.copy(P.hemiS); hemi.groundColor.copy(P.hemiG); hemi.intensity = P.hemiI;
     renderer.toneMappingExposure = P.expo;

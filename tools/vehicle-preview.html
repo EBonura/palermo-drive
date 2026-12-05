@@ -54,7 +54,25 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI
 
 let root, note = '';
 const garage = ['calessino', 'cassone', 'lapa50', 'vespa', 'scooterone', 'motorino', 'tascia', 'camion', 'autobus', 'sulky'];
-if (garage.includes(m) && !q.get('traffic')) {
+if (m === 'mix') {
+  // &m=mix: a street's worth, drawn as the game draws it: each traffic model one instanced mesh of the traffic's one material (src/traffic.js), two parked cars
+  // (src/props.js) and two players' rigs. For counting triangles, draws and programs and timing a frame of mixed vehicles (&bench=N).
+  const { buildModels, buildParkedModels, makeMaterial } = await import('../assets/traffic/models.js');
+  const { buildParametricTrafficGeometry, VEHICLE_FAMILIES } = await import('../src/vehicles/parametric-vehicles.js');
+  const { buildPoliceModels } = await import('../assets/traffic/police-models.js');
+  const { buildVehicleModel } = await import('../src/vehicle-models.js');
+  const M = { ...buildModels(), ...buildPoliceModels() }, PK = buildParkedModels(), mat = makeMaterial(); root = new THREE.Group();
+  for (const id of Object.keys(VEHICLE_FAMILIES)) M[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false });
+  const row = [['city-micro', 'c9342a'], ['modern-hatch', '35638f'], ['compact-suv', '5b6c5d'], ['station-wagon', '7c858e'], ['urban-coupe', 'b8252a'], ['delivery-minivan', 'f2f3f0'],
+    ['panda', 'e8e6de'], ['punto', '2a4f8a'], ['smart', 'e9e2c8'], ['taxi', 'f2f2f0'], ['van', 'e8e6de'], ['polizia', 'f4f4f2'],
+    ['vespa', '8fd0b0'], ['monopattino', '37c8a0'], ['apePick', '6aa7d8'], ['apeFrutta', 'f0c92a'], ['carrozzaTour', '26262a'], ['carretto', 'a8582a'],
+    ['P:panda', '7a8088'], ['P:punto', '8a1f1f'], ['bus', 'f4f3ee'], ['teamBus', '17131a']];
+  const at = i => i < 18 ? [(i % 6 - 2.5) * 3.3, 0, 4 - Math.floor(i / 6) * 6.4] : i < 20 ? [(i - 18.5) * 3.3 - 9.9, 0, -15] : [(i - 20.5) * 4.2 + 3, 0, -19];
+  row.forEach(([name, c], i) => { const g = name.startsWith('P:') ? PK[name.slice(2)] : M[name], mesh = new THREE.InstancedMesh(g, mat, 1);
+    mesh.setMatrixAt(0, new THREE.Matrix4().makeRotationY(i >= 20 ? 0.5 : 0.25).setPosition(...at(i))); mesh.setColorAt(0, new THREE.Color('#' + c)); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; root.add(mesh); });
+  for (const [type, x, z] of [['lapa50', -9.9, -8.8], ['tascia', -6.6, -8.8]]) { const rig = buildVehicleModel({ type, parts: {} }, false); rig.root.position.set(x, 0, z); rig.root.rotation.y = 0.25;
+    rig.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); root.add(rig.root); }
+} else if (garage.includes(m) && !q.get('traffic')) {
   const { buildVehicleModel, templateStats } = await import('../src/vehicle-models.js');
   const look = { type: m, livery: q.get('livery') || undefined, parts: {} };
   for (const kv of (q.get('parts') || '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); look.parts[k] = v; }

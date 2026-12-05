@@ -4,14 +4,24 @@
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
 import * as THREE from 'three';
 import { SHARE } from '../../src/mat-share.js';
-import { surfTraffic, SURF_TRAFFIC_KEY } from '../../src/vehicles/surface.js';
+import { surfTraffic, SURF_TRAFFIC_KEY, SURF, VSURF, bakeShade } from '../../src/vehicles/surface.js';
 import { Panels, drawPeriodShape } from '../../src/vehicles/period-cars.js';
 
 const cc = new Map();
 const col = h => { let c = cc.get(h); if (!c) cc.set(h, c = new THREE.Color(h)); return c; };
 
+// What a face is made of (src/vehicles/surface.js SURF): the paint is what takes the instance colour; the rest is known by its colour (KIND: tyres, glass, lamps,
+// bright metal) or by its part's name (the period cars, PART_KIND), and what says nothing is plastic. b.as(kind, fn): what fn draws is that, where its colour does not say.
+const KIND = new Map(), kind = (k, ...hex) => { for (const h of hex) KIND.set(col(h), k); };
+kind(SURF.rubber, '#151517'); kind(SURF.sidewall, '#2b2c2f'); kind(SURF.steel, '#a7aaae', '#9a9a96');
+kind(SURF.glass, '#27343d', '#1c2730', '#36444f', '#07090c', '#161c22', '#9cc4cf');
+kind(SURF.head, '#f1eedd'); kind(SURF.tail, '#9a1b1b'); kind(SURF.amber, '#e8891c', '#f0e7b8');                 // (the taxi's roof sign lights with the lamps)
+kind(SURF.chrome, '#c9ccd0', '#e4e8ec', '#b9bdc2', '#b9bcc0', '#8c8f94', '#e0b64a');                             // bright metal, and the brass of the carriages
+kind(SURF.paint, '#22389c', '#1b2f96', '#f0900f', '#ec6d12', '#e6e5e0', '#f7b4d3', '#e0b535', '#d8d2c0');       // painted panels in a livery's fixed colours (the buses, the coach, the taxi's band)
+const SURFACE = { ao: 0.7, grad: 0.14, top: 0.16, dust: 0.22, dustTop: 0.5, fade: 0.04, age: 0.15 };            // a model's own knobs (new MB({ .. })) go over these
 class MB {
-  constructor() { this.p = []; this.c = []; this.t = []; }
+  constructor(surface) { this.p = []; this.c = []; this.t = []; this.s = []; this.kind = 0; this.surface = surface || null; }
+  as(k, fn) { const was = this.kind; this.kind = k; try { fn(); } finally { this.kind = was; } return this; }
   // Convex planar face given in boundary order; winding is corrected to face away from ctr.
   face(vs, ctr, c, tint) {
     let nx = 0, ny = 0, nz = 0;
@@ -24,6 +34,8 @@ class MB {
     for (let i = 1; i < o.length - 1; i++) for (const v of [o[0], o[i], o[i + 1]]) {
       this.p.push(v[0], v[1], v[2]); this.c.push(c.r, c.g, c.b); this.t.push(tint);
     }
+    const k = KIND.get(c) || this.kind || (tint ? SURF.paint : SURF.plastic);
+    for (let i = 0, n = (o.length - 2) * 3; i < n; i++) this.s.push(k);
   }
   // Hexahedron: P[0..3] bottom ring, P[4..7] top ring in the same order.
   hexa(P, c, tint = 0) {
@@ -62,7 +74,20 @@ class MB {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('tint', new THREE.Float32BufferAttribute(this.t, 1));
     g.computeVertexNormals(); // non-indexed: flat shading, which is what we want
+    if (VSURF) this.bake(g);
     return g;
+  }
+  // The surfaces (src/vehicles/surface.js), once a model: the class and the wear of every vertex in `surf`, the occlusion and the paint's tone in the colours. No
+  // triangle is added, and the material is the one it was. A parked car's lamps are out for good: its lenses are the classes that mirror and do not glow.
+  bake(g) {
+    const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, K = this.s, n = K.length, S = new Float32Array(n * 2);
+    const lens = k => k === SURF.head || k === SURF.tail || k === SURF.amber;
+    const { dark, wear } = bakeShade(P, N, { ...SURFACE, ...this.surface }, { paint: i => K[i] === SURF.paint, clean: i => lens(K[i]), bright: i => K[i] === SURF.chrome });
+    for (let i = 0; i < n; i++) {
+      const k = 1 - dark[i]; C[i * 3] *= k; C[i * 3 + 1] *= k; C[i * 3 + 2] *= k;
+      S[i * 2] = LITE_WHEELS && lens(K[i]) ? (K[i] === SURF.head ? SURF.steel : SURF.paint) : K[i]; S[i * 2 + 1] = K[i] === SURF.rubber || K[i] === SURF.sidewall || K[i] === SURF.steel ? Math.min(wear[i], 1) * 0.4 : wear[i];   // (a wheel turns: its dust is thin and even)
+    }
+    g.setAttribute('surf', new THREE.BufferAttribute(S, 2));
   }
 }
 
@@ -87,16 +112,19 @@ function wheel(b, x, z, r, w = 0.2, seg = 8) {
 // geometry: paintwork takes the instance colour, the rest is fixed. Each is a different car of the streets of Palermo:
 //   panda  the tall city car of the two-thousands        punto  the square family hatchback of the late eighties
 //   smart  the little rear-engined car of the sixties     taxi, polizia, carab  the three-box saloon of the nineties      van  the forward-control van of the seventies
-const UNDER = col('#17191c'), ORANGE = col('#e8891c'), PLATE = col('#e9e6d8'), CHROME = col('#c9ccd0'), PLASTIC = col('#3c4046');
+const UNDER = col('#17191c'), ORANGE = col('#e8891c'), PLATE = col('#e9e6d8'), CHROME = col('#c9ccd0'), PLASTIC = col('#3c4046'), BRIGHT = col('#e4e8ec'), WALL = col('#2b2c2f');
 const PART = { lowerHull: 1, doorPanel: 1, hoodPanel: 1, trunkPanel: 1, roofPanel: 1, frontPillar: 1, rearPillar: 1, spoiler: 1,
   underbody: UNDER, exhaust: UNDER, spareTyre: UNDER, canvas: UNDER, windshield: GLASS, rearWindshield: GLASS, doorWindow: GLASS, quarterWindow: GLASS,
   headlight_L: LAMP, headlight_R: LAMP, rearLight_L: TAIL, rearLight_R: TAIL, indicators: ORANGE, plate: PLATE, grilleBars: PLATE, spareHub: PLATE,
   sideTrim: CHROME, frontBumperBlade: CHROME, rearBumperBlade: CHROME, lampRim: CHROME };   // anything else (bumpers, grille, seams, handles, mirrors, rails) is the model's trim colour
+// what a part is made of, where its colour does not say (KIND above); `bright`: the parts that are chrome on that car and plastic on a later one (handles, mirror backs)
+const PART_KIND = { underbody: SURF.cabin, exhaust: SURF.cabin, canvas: SURF.cabin, spareTyre: SURF.rubber, plate: SURF.plastic, grilleBars: SURF.chrome, spareHub: SURF.chrome };
 class MBPanels extends Panels {
-  constructor(b, trim) { super(); this.b = b; this.trim = trim; }
+  constructor(b, trim, bright) { super(); this.b = b; this.trim = trim; this.bright = bright || []; }
   face(part, pts, out) {
-    const m = PART[part.slice(part.indexOf('/') + 1)] ?? this.trim, c = m === 1 ? WHITE : m, t = m === 1 ? 1 : 0, p = this.wound(pts, out), b = this.b;
-    for (let i = 1; i < p.length - 1; i++) for (const v of [p[0], p[i], p[i + 1]]) { b.p.push(v[0], v[1], v[2]); b.c.push(c.r, c.g, c.b); b.t.push(t); }
+    const name = part.slice(part.indexOf('/') + 1), m = PART[name] ?? this.trim, t = m === 1 ? 1 : 0, p = this.wound(pts, out), b = this.b;
+    const k = t ? SURF.paint : this.bright.includes(name) ? SURF.chrome : PART_KIND[name] || KIND.get(m) || SURF.plastic, c = t ? WHITE : k === SURF.chrome ? BRIGHT : m;
+    for (let i = 1; i < p.length - 1; i++) for (const v of [p[0], p[i], p[i + 1]]) { b.p.push(v[0], v[1], v[2]); b.c.push(c.r, c.g, c.b); b.t.push(t); b.s.push(k); }
   }
 }
 // A car's wheel: the tread, the outer wall of the tyre and the hub cap on it. No inner wall (the body hides it); a parked car's has eight sides and no tread up in the arch.
@@ -104,19 +132,19 @@ function carWheel(b, x, z, r, w, n = 10) {
   const seg = LITE_WHEELS ? 8 : n, s = Math.sign(x), ring = (xx, rr) => Array.from({ length: seg }, (_, i) => { const a = (i + 0.5) / seg * Math.PI * 2; return [xx, r + Math.cos(a) * rr, z + Math.sin(a) * rr]; });
   const A = ring(x - s * w / 2, r), B = ring(x + s * w / 2, r), ctr = [x, r, z];
   for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; if (LITE_WHEELS && A[i][1] + A[j][1] > 2 * r + r) continue; b.face([A[i], A[j], B[j], B[i]], ctr, TYRE, 0); }
-  b.face(B, ctr, TYRE, 0); b.face(ring(x + s * (w / 2 + 0.012), r * 0.6), ctr, HUB, 0);
+  b.face(B, ctr, VSURF ? WALL : TYRE, 0); b.face(ring(x + s * (w / 2 + 0.012), r * 0.6), ctr, HUB, 0);
 }
 function hatch(o, trim = o.trim || DARK) {
-  const b = new MB(); drawPeriodShape(o.shape, LITE_WHEELS ? { ...o, lite: true } : o, new MBPanels(b, trim));
+  const b = new MB(o.surface); drawPeriodShape(o.shape, LITE_WHEELS ? { ...o, lite: true } : o, new MBPanels(b, trim, VSURF ? o.bright : null));
   for (const s of [1, -1]) for (const z of [o.wheelbase / 2, -o.wheelbase / 2]) carWheel(b, s * o.trackWidth / 2, z, o.wheelRadius, o.wheelWidth);
   return b;
 }
 const car = (shape, W, H, L, wheelbase, trackWidth, wheelRadius, wheelWidth, beltlineHeight, trim) => ({ shape, W, H, L, dimensions: [W, H, L], wheelbase, trackWidth, wheelRadius, wheelWidth, beltlineHeight, trim, exhaust: false });
 const PANDA = car('city-tall', 1.64, 1.55, 3.65, 2.3, 1.42, 0.29, 0.19, 0.9, PLASTIC);
 const PUNTO = car('family-hatch', 1.69, 1.48, 4.06, 2.54, 1.46, 0.3, 0.2, 0.88, PLASTIC);
-const SMART = car('cinquino', 1.36, 1.3, 2.75, 1.8, 1.14, 0.25, 0.14, 0.78);
+const SMART = { ...car('cinquino', 1.36, 1.3, 2.75, 1.8, 1.14, 0.25, 0.14, 0.78), bright: ['doorHandle', 'mirror_L', 'mirror_R'], surface: { age: 0.45, fade: 0.1 } };   // chrome handles and mirror backs, as in the sixties
 const SEDAN = car('saloon', 1.78, 1.46, 4.5, 2.66, 1.56, 0.31, 0.2, 0.9);
-const VAN = car('forward-van', 1.82, 1.92, 4.45, 2.5, 1.6, 0.32, 0.21, 1.02, col('#b9bcc0'));
+const VAN = { ...car('forward-van', 1.82, 1.92, 4.45, 2.5, 1.6, 0.32, 0.21, 1.02, col('#b9bcc0')), surface: { age: 0.5, dust: 0.3, dustTop: 0.6, fade: 0.1 } };
 
 function taxi() {
   const b = hatch(SEDAN);
@@ -137,7 +165,7 @@ const van = () => hatch(VAN);
 // the driver's side. Both: axles 2.7 m from the nose and 3.1 m from the tail, big wheels in their arches, mirrors hanging from their arms, the engine tower closing
 // the driver's side rear corner, a short high rear window over the engine cover, lamps up the corners, the air conditioning and the tanks' fairing on the roof.
 function bus(o = {}) {
-  const old = !!o.old, rig = !!o.rig, b = new MB(), hw = 1.25, f = 5.9, C = [0, 1.6, 0], body = [WHITE, 1], blue = [col(old ? '#22389c' : '#1b2f96'), 0], org = [col(old ? '#f0900f' : '#ec6d12'), 0], roof = old ? body : [col('#e6e5e0'), 0];
+  const old = !!o.old, rig = !!o.rig, b = new MB({ cell: 0.12, grad: 0.08, dust: old ? 0.26 : 0.16, dustTop: 0.6, age: old ? 0.4 : 0.1 }), hw = 1.25, f = 5.9, C = [0, 1.6, 0], body = [WHITE, 1], blue = [col(old ? '#22389c' : '#1b2f96'), 0], org = [col(old ? '#f0900f' : '#ec6d12'), 0], roof = old ? body : [col('#e6e5e0'), 0];
   const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t), glass = [col('#1c2730'), 0], blk = [BLACK, 0], dark = [DARK, 0], dg = [col('#36444f'), 0];
   const R = 0.5, wz = [3.2, -2.82], y0 = 0.32, yS = 0.46, yB = 0.74, yL = 1.1, yW = 1.3, yT = 2.46, yE = 2.86, H = 3.0, zc = f - 0.3, xn = hw - 0.14, zo = 4.05;   // wheel radius and axles; sill, top of the old bus's orange strip, of the blue band, of the skirt, of the waist, of the glass, eave, roof; where the nose's cut corners start; where the orange of the front end stops
   const side = (s, z1, z2, ya, yb, m, dx = 0) => q([[s * (hw + dx), ya, z1], [s * (hw + dx), yb, z1], [s * (hw + dx), yb, z2], [s * (hw + dx), ya, z2]], m, [0, (ya + yb) / 2, (z1 + z2) / 2]);
@@ -206,7 +234,7 @@ const rectAt = (x0, x1, y0, y1, z) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x
 // one, polished hub caps. The livery: three pale pink slashes that lean back across the rear half of each flank, the first right up to the eave, and the team's name
 // in gold under the windows ahead of them, as a row of seven gold blocks (no letters, no crest, no maker's badge).
 function coach() {
-  const b = new MB(), hw = 1.25, f = 5.9, C = [0, 1.8, 0], body = [WHITE, 1], flap = [col('#cfcfcf'), 1], glass = [col('#07090c'), 0], dark = [col('#0e0e10'), 0], dg = [col('#161c22'), 0], pink = [col('#f7b4d3'), 0], gold = [col('#e0b535'), 0];
+  const b = new MB({ cell: 0.12, grad: 0.08, dust: 0.1, dustTop: 0.5, age: 0, fade: 0 }), hw = 1.25, f = 5.9, C = [0, 1.8, 0], body = [WHITE, 1], flap = [col('#cfcfcf'), 1], glass = [col('#07090c'), 0], dark = [col('#0e0e10'), 0], dg = [col('#161c22'), 0], pink = [col('#f7b4d3'), 0], gold = [col('#e0b535'), 0];
   const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t);
   const R = 0.52, wz = [3.2, -2.7], y0 = 0.34, yL = 1.3, yW = 1.8, yT = 3.0, yE = 3.2, H = 3.44, zc = f - 0.28, xn = hw - 0.16, xr = hw - 0.3, rk = y => Math.max(0, y - yL) * 0.36, zR = f - rk(H) - 0.22;   // wheels; sill, foot of the screen, of the side glass, its top, eave, roof; the nose's cut corners; the screen leans 0.36 m back per metre
   const sp = (s, pts, m, dx = 0) => q(pts.map(([z, y]) => [s * (hw + dx), y, z]), m, [0, pts[0][1], pts[0][0]]);          // a flat piece of a flank, as [z, y] corners
@@ -270,7 +298,7 @@ function spokedWheel(b, x, cy, cz, r, seg, rimC, hubC) {
 // handlebar (1.0 up, 0.48 ahead of the middle). The classic shape: a leg shield leaning back from the front mudguard to the headset with its lamp, a flat floor, and
 // behind it the pear of the body with a bulging cowl each side of the rear wheel, a long saddle on top.
 function scooter() {
-  const b = new MB(), T = 1, sad = col('#2a2a2c');
+  const b = new MB({ dust: 0.1, dustTop: 0.3, cell: 0.05, age: 0.3 }), T = 1, sad = col('#2a2a2c');
   midWheel(b, 0.62, 0.22, 0.1); midWheel(b, -0.58, 0.22, 0.11);
   b.box(-0.2, 0.2, 0.33, 0.4, -0.2, 0.5, WHITE, T);                                                                       // floor
   b.hexa([[-0.22, 0.33, 0.46], [0.22, 0.33, 0.46], [0.22, 0.4, 0.56], [-0.22, 0.4, 0.56], [-0.19, 1.0, 0.34], [0.19, 1.0, 0.34], [0.16, 0.98, 0.44], [-0.16, 0.98, 0.44]], WHITE, T);   // leg shield
@@ -289,6 +317,7 @@ function scooter() {
 // open under it, a raked screen, glazed doors, a lid of a roof. Everything behind the cab (z < -0.12) is each model's own.
 function apeBase(b, cabBody) {
   const zb = -0.12, zm = 0.8, zs = 0.92, zn = 1.25, yw = 0.95, yr = 1.57, T = 1;
+  b.surface = { dust: 0.28, dustTop: 0.5, age: 0.5, fade: 0.1 };   // a working Ape
   b.box(-0.5, 0.5, 0.22, 0.38, -1.55, 0.78, DARK);
   midWheel(b, 1.05, 0.23, 0.12);
   for (const s of [1, -1]) carWheel(b, s * 0.7, -0.95, 0.25, 0.14, 8);
@@ -388,6 +417,7 @@ function apeFood() {
 }
 
 // ---------- horse-drawn ----------
+const HORSE_DRAWN = { dust: 0, fade: 0, age: 0, grad: 0.08 };   // the surface knobs of what a horse pulls: no dust line up a horse's legs
 // A horse in harness, its rump at z0 (1.6 long without the head): a body deeper at the girth than at chest and croup, a neck up to a long head carried forward,
 // legs in two joints, the near ones a little ahead of the off ones as at a walk, mane, tail, collar and girth. The coat takes the instance colour.
 function horse(b, z0, plume) {
@@ -412,14 +442,15 @@ function horse(b, z0, plume) {
 // Nobody is modelled on it: the coachman is a sprite of the crowd on the box (src/carrozze.js, src/races.js), like every person in every vehicle.
 // tour: the carrozza of the tourist loop (src/carrozze.js): the hood folded behind the seat so the passengers sit in the open, red plume, brass lamps
 function carrozza(tour = false) {
-  const b = new MB(), blk = col('#17171a'), red = col('#6e1a22'), brass = col('#e0b64a');
-  horse(b, 2.55, tour);
+  const b = new MB(HORSE_DRAWN), blk = col('#17171a'), red = col('#6e1a22'), brass = col('#e0b64a'), LACQUER = VSURF ? SURF.paint : 0, HIDE = VSURF ? SURF.cabin : 0;   // coach lacquer mirrors as paint does; leather and cloth do not
+  b.as(HIDE, () => horse(b, 2.55, tour));
   // the body: a shallow boat between the wheels, deeper at the passengers' feet, rising to the coachman's box in front
-  b.hexa([[-0.42, 0.62, -0.95], [0.42, 0.62, -0.95], [0.42, 0.62, 0.3], [-0.42, 0.62, 0.3], [-0.55, 1.18, -1.2], [0.55, 1.18, -1.2], [0.55, 1.18, 0.5], [-0.55, 1.18, 0.5]], blk, 0);
-  b.hexa([[-0.4, 0.9, 0.5], [0.4, 0.9, 0.5], [0.34, 0.86, 1.32], [-0.34, 0.86, 1.32], [-0.46, 1.5, 0.5], [0.46, 1.5, 0.5], [0.42, 1.42, 1.12], [-0.42, 1.42, 1.12]], col('#2d2118'), 0);   // the box and its footboard
+  b.kind = LACQUER; b.hexa([[-0.42, 0.62, -0.95], [0.42, 0.62, -0.95], [0.42, 0.62, 0.3], [-0.42, 0.62, 0.3], [-0.55, 1.18, -1.2], [0.55, 1.18, -1.2], [0.55, 1.18, 0.5], [-0.55, 1.18, 0.5]], blk, 0);
+  b.kind = HIDE; b.hexa([[-0.4, 0.9, 0.5], [0.4, 0.9, 0.5], [0.34, 0.86, 1.32], [-0.34, 0.86, 1.32], [-0.46, 1.5, 0.5], [0.46, 1.5, 0.5], [0.42, 1.42, 1.12], [-0.42, 1.42, 1.12]], col('#2d2118'), 0);   // the box and its footboard
   b.box(-0.5, 0.5, 1.18, 1.42, -1.0, -0.25, red);                               // passenger seat
   b.hexa([[-0.5, 1.18, -1.2], [0.5, 1.18, -1.2], [0.5, 1.18, -1.02], [-0.5, 1.18, -1.02], [-0.52, 1.86, -1.3], [0.52, 1.86, -1.3], [0.52, 1.86, -1.16], [-0.52, 1.86, -1.16]], red, 0);   // back rest
   if (tour) b.wedge(-0.54, 0.54, 1.4, -1.6, 2.0, -1.3, 1.8, blk, 0, 0.03); else b.wedge(-0.54, 0.54, 1.5, -1.3, 2.25, -0.1, 2.0, blk, 0, 0.04);   // the hood, folded or half raised
+  b.kind = LACQUER;                                                             // wheels and shafts
   for (const s of [1, -1]) {
     spokedWheel(b, s * 0.64, 0.66, -0.55, 0.66, 8, red, blk); spokedWheel(b, s * 0.6, 0.46, 0.98, 0.46, 8, red, blk);
     b.box(s * 0.45 - 0.02, s * 0.45 + 0.02, 0.86, 0.9, 1.25, 2.85, blk);        // shafts
@@ -446,8 +477,9 @@ function cartWheel(b, x, cy, cz, r, yel, red) {
   b.cyl(x, cy, cz, 0.1, 0.2, yel, 0, 8); b.cyl(x + Math.sign(x) * 0.1, cy, cz, 0.05, 0.05, red, 0, 6); b.cyl(x, cy, cz, 0.03, 0.4, ink, 0, 5);
 }
 function carretto() {
-  const b = new MB(), yel = col('#eab81c'), red = col('#c0261c'), blue = col('#274f94'), grn = col('#2c7a45'), blk = col('#17171a'), wood = col('#7a4a26'), gold = col('#e0b64a'), wht = col('#f3efe2');
+  const b = new MB(HORSE_DRAWN), yel = col('#eab81c'), red = col('#c0261c'), blue = col('#274f94'), grn = col('#2c7a45'), blk = col('#17171a'), wood = col('#7a4a26'), gold = col('#e0b64a'), wht = col('#f3efe2');
   const { y0, z0, z1, hw, wy, wz, wx, HZ } = CT;
+  b.kind = VSURF ? SURF.cabin : 0;   // the horse and its finery: hide, cloth and feathers; the brass says so itself
   horse(b, HZ, true);
   // the horse's finery: a tall plume of three feathers on the poll, red pompons down the neck, a blue saddle cloth with a yellow edge, brass bells on a red sash, blinkers
   const zf = HZ + 1.6;
@@ -459,6 +491,7 @@ function carretto() {
   for (const s of [1, -1]) { b.box(s * 0.3 - 0.015, s * 0.3 + 0.015, 1.2, 1.5, HZ + 0.7, HZ + 0.76, red); b.box(s * 0.3 - 0.03, s * 0.3 + 0.03, 1.12, 1.2, HZ + 0.69, HZ + 0.77, gold); b.box(s * 0.12 - 0.02, s * 0.12 + 0.02, 1.9, 2.0, zf + 0.5, zf + 0.58, blk); }
   b.box(-0.04, 0.04, 1.74, 1.82, HZ + 0.7, HZ + 0.78, gold);
   // body: floor, side boards that lean out, a back board and the dashboard in front, rails on top
+  b.kind = VSURF ? SURF.paint : 0;   // the cart: oil paint under varnish
   b.box(-hw, hw, y0 - 0.06, y0, z0, z1, yel);
   for (const s of [1, -1]) {
     b.hexa([[s * (hw - 0.04), y0, z0], [s * (hw - 0.04), y0, z1], [s * (hw + 0.02), y0, z1], [s * (hw + 0.02), y0, z0], [s * (hw + 0.05), y0 + 0.52, z0], [s * (hw + 0.05), y0 + 0.52, z1], [s * (hw + 0.11), y0 + 0.52, z1], [s * (hw + 0.11), y0 + 0.52, z0]], yel, 0);
@@ -476,6 +509,7 @@ function carretto() {
   b.box(-hw - 0.1, hw + 0.1, y0 + 0.5, y0 + 0.58, z1 + 0.0, z1 + 0.09, red);
   b.box(-0.12, 0.12, y0 - 0.16, y0 - 0.06, z0 + 0.05, z1 - 0.05, red);                                                 // central beam
   b.box(-0.07, 0.07, y0 - 0.12, y0 - 0.04, wz - 0.04, wz + 0.04, blk); b.box(-wx, wx, wy - 0.03, wy + 0.03, wz - 0.03, wz + 0.03, blk);   // axle
+  b.kind = VSURF ? SURF.cabin : 0;
   b.box(-0.5, 0.5, y0 + 0.2, y0 + 0.26, z1 - 0.5, z1 - 0.1, wood);                                                      // the carrettiere's plank
   b.box(-0.5, 0.5, y0 + 0.26, y0 + 0.56, z1 - 0.1, z1 - 0.05, wood);
   b.box(-0.2, 0.2, y0 + 0.02, y0 + 0.5, z0 + 0.35, z0 + 0.7, col('#b9892b')); b.box(-0.18, 0.18, y0 + 0.5, y0 + 0.62, z0 + 0.38, z0 + 0.66, col('#8a1f1a'));   // crates and a sack on the floor
@@ -556,4 +590,4 @@ export function busSignGeometry(coach = false) {
   return g;
 }
 
-export { MB, col, wheel, hatch, bus, coach, apePick, SEDAN, PUNTO, PANDA, DARK, GLASS, WHITE, BLACK, LAMP, TAIL, SKIN };
+export { kind, MB, col, wheel, hatch, bus, coach, apePick, SEDAN, PUNTO, PANDA, DARK, GLASS, WHITE, BLACK, LAMP, TAIL, SKIN };
