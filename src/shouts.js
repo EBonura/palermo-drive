@@ -141,7 +141,7 @@ export function createShouts(camera, blocked = () => false) {   // blocked(): a 
   };
 
   // The HUD's boxes, read four times a second: a balloon that would touch one is not drawn while it does (the owner, 5 December 2026: no balloon over the HUD, ever)
-  const HUD_SEL = '.pd-bar, .tc .pad, #hud .hz-status > *, #hud .hz-top > div > *, #pd-card, #hud .hz-social > *, #hud .hz-act > *, #hud .hz-gauges > *';
+  const HUD_SEL = '.pd-bar, .tc .pad, .tc .tp, #hud .hz-status > *, #hud .hz-top > div > *, #pd-card, #hud .hz-social > *, #hud .hz-act > *, #hud .hz-gauges > *';
   let boxes = [], boxT = 1;
   function readBoxes() {
     boxes = [];
