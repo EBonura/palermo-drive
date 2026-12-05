@@ -1,0 +1,32 @@
+<!DOCTYPE html><html><head><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./build/node_modules/three/build/three.module.js"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search), v = q.get('v') || 'new', sp = (q.get('sp') || 'plane').split(','), W = +(q.get('w') || 640), Hh = +(q.get('h') || 640);
+// tools/tree-preview.html: the trees of src/treegeo.js one by one or in a row, for renders against photos. ?sp=plane,ficus &row &n=6 &gap=14 &cam=x,y,z &look=x,y,z &w &h &fov (old: a copy of the old src in ./old)
+const { treeGeo } = await import(`${v === 'old' ? './old' : '../src'}/treegeo.js`);
+const { treeDetail, treeWind } = await import(`${v === 'old' ? './old' : '../src'}/tree-detail.js`);
+const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); r.setSize(W, Hh); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fc3e6'); scene.fog = new THREE.Fog('#b8cfe2', 60, 260);
+scene.add(new THREE.HemisphereLight('#cfe3ff', '#6b5f4a', 1.3));
+const sun = new THREE.DirectionalLight('#fff1d8', 3.0); sun.position.set(30, 45, 20); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, far: 200 }); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: '#8a8478', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(400, 9), new THREE.MeshStandardMaterial({ color: '#3d3d40', roughness: 1 })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, -8); road.receiveShadow = true; scene.add(road);
+const mat = treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }));
+const TINT = { tree: '#7f9a74', olive: '#a9b48a' };
+const gap = +(q.get('gap') || 14), row = q.has('row');
+let tris = 0;
+sp.forEach((n, i) => {
+  const name = n === 'olive' ? 'tree' : n, g = treeGeo(name), cnt = row ? +(q.get('n') || 6) : 1;
+  const m = new THREE.InstancedMesh(g, mat, cnt); m.castShadow = m.receiveShadow = true;
+  for (let k = 0; k < cnt; k++) { const o = new THREE.Object3D(); o.position.set(row ? k * gap - (cnt - 1) * gap / 2 : (i - (sp.length - 1) / 2) * gap, 0, row ? -2 : 0); o.rotation.y = k * 1.7 + i; o.updateMatrix(); m.setMatrixAt(k, o.matrix); m.setColorAt(k, new THREE.Color(TINT[n] || '#ffffff')); }
+  scene.add(m); tris += g.attributes.position.count / 3;
+});
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 50), W / Hh, 0.1, 600);
+const cp = (q.get('cam') || '0,6,26').split(',').map(Number), lk = (q.get('look') || '0,6,0').split(',').map(Number);
+cam.position.set(...cp); cam.lookAt(...lk);
+if (treeWind) treeWind.value = 1.3;
+r.render(scene, cam);
+document.title = 'done ' + tris;
+</script></body></html>
