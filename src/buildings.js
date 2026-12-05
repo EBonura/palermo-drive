@@ -817,15 +817,15 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           if (!CLUTTER) return;
           if (w2 > 2.2) { const n = Math.round(w2 / 1.3), sw = w2 / n; for (let k = 0; k < n; k++) { const o = -w2 + sw * (2 * k + 1); clut(hb, cx + ux * o, cz + uz * o, yt, rt, sw, dp, false, false, yFloor); } return; }
           const F = { ux, uz, nx, nz }, s = hh(cx * 1.31 + yFloor * 0.71, cz * 0.87 - yFloor * 1.13), s2 = hh(cz * 2.1 + yFloor, cx * 0.6 + 3.3), s3 = hh(cx * 0.37 - yFloor * 2.2, cz * 1.9 + 1.1), s4 = hh(cx + cz * 0.5 + yFloor * 3.7, cz - 7.1);
-          const side = s2 < 0.5 ? -1 : 1, free = sd => sd < 0 ? freeL : freeR;
+          const side = s2 < 0.5 ? -1 : 1, free = sd => sd < 0 ? freeL : freeR, onWall = (x, z, m) => { const t = (x - ax) * ux + (z - az) * uz; return t > m && t < len - m; };   // never past the end of this wall (onto a party wall or into the air)
           if (s < hb.ac && w2 > 0.75) { const o = side * (w2 - 0.5); CL.acUnit(gbuf, cx + ux * o, yt, cz + uz * o, F, s2 < 0.3 || s2 > 0.8, false); }
-          else if (s < hb.ac + hb.acWall) { const sd = free(side) ? side : -side; if (free(sd)) { const o = sd * (w2 + 0.55); CL.acUnit(gbuf, cx + ux * o, yt + 0.8, cz + uz * o, F, true, true); } }
+          else if (s < hb.ac + hb.acWall) { const sd = free(side) ? side : -side; if (free(sd)) { const o = sd * (w2 + 0.55); if (onWall(cx + ux * o, cz + uz * o, 0.45)) CL.acUnit(gbuf, cx + ux * o, yt + 0.8, cz + uz * o, F, true, true); } }
           if (s3 < hb.pots && dp > 0.5 && w2 > 0.6) {
             const n = 1 + (s3 < hb.pots * 0.6) + (s3 < hb.pots * 0.25), o = -side * (w2 - 0.22);
             CL.pots(gbuf, ch.r, cx + ux * o + nx * (dp - 0.4), yt, cz + uz * o + nz * (dp - 0.4), { ux: ux * side, uz: uz * side, nx, nz }, Math.min(n, Math.floor(w2 * 1.6)));
           }
           if (s4 < hb.wash) { const e = w2 - 0.12, ox = nx * (dp + 0.06), oz = nz * (dp + 0.06); CL.washing(ch.r, cx - ux * e + ox, cz - uz * e + oz, cx + ux * e + ox, cz + uz * e + oz, rt + 0.04, F, 0.8 + 0.25 * s2); }
-          else if (s4 > 1 - hb.dish) { const sd = free(-side) ? -side : side; if (free(sd)) { const o = sd * (w2 + 0.4); CL.dish(ch.r, cx + ux * o, rt + 0.3, cz + uz * o, F); } }
+          else if (s4 > 1 - hb.dish) { const sd = free(-side) ? -side : side; if (free(sd)) { const o = sd * (w2 + 0.4); if (onWall(cx + ux * o, cz + uz * o, 0.5)) CL.dish(gbuf, cx + ux * o, rt + 0.3, cz + uz * o, F); } }
         }
       }
       // cables (src/clutter.js): a bundle along the street front under the first floor, and now and then one slung across the street to the building opposite.

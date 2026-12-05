@@ -14,7 +14,7 @@ const SD = [0, Math.sin(43 * Math.PI / 180), Math.cos(43 * Math.PI / 180)];
 export const COUNT = { ac: 0, acHung: 0, dish: 0, pots: 0, wash: 0, cable: 0, run: 0 };   // how many of each were built (for ?debug and the tri budget)
 
 export function makeClutter({ KIT, BLANK, col }) {
-  const AC = col('#e4e2db'), DISH = col('#dddbd4'), ARM = col('#6b6a66'), WHITE = col('#ffffff'), WIRE = col('#1e1e20'), WIRE2 = col('#3a3936');
+  const AC = col('#e4e2db'), DISH = col('#dddbd4'), DISHB = col('#c9c7c0'), ARM = col('#6b6a66'), WHITE = col('#ffffff'), WIRE = col('#1e1e20'), WIRE2 = col('#3a3936');
   const [a0, b0, a1, b1] = KIT_UV.ac, [w0, x0, w1, x1] = KIT_UV.wash, [l0, m0, l1, m1] = KIT_UV.leaf, [p0, q0, p1, q1] = KIT_UV.pot;
 
   // a box against the wall: bottom centre (x, y, z) on the wall plane, w along the wall, h up, d out; front face pictured (uv rect) or plain
@@ -38,7 +38,7 @@ export function makeClutter({ KIT, BLANK, col }) {
   }
 
   // a dish on a short arm off the wall (or a rail post) at (x, y, z); left out on walls facing north, where it would see the building
-  function dish(rb, x, y, z, F) {
+  function dish(gb, x, y, z, F) {
     const { nx, nz } = F;
     if (nx * SD[0] + nz * SD[2] / Math.hypot(SD[0], SD[2]) < -0.25) return false;
     const cx = x + nx * 0.42, cz = z + nz * 0.42, cy = y + 0.1, R = 0.3; COUNT.dish++;
@@ -46,12 +46,17 @@ export function makeClutter({ KIT, BLANK, col }) {
     const e1 = [1, 0, 0], e2 = [SD[1] * e1[2] - SD[2] * e1[1], SD[2] * e1[0] - SD[0] * e1[2], SD[0] * e1[1] - SD[1] * e1[0]];
     const ring = Array.from({ length: 6 }, (_, i) => { const a = i / 6 * 6.2832, c = Math.cos(a) * R, s = Math.sin(a) * R * 0.92; return [cx + e1[0] * c + e2[0] * s, cy + e1[1] * c + e2[1] * s, cz + e1[2] * c + e2[2] * s]; });
     const mid = [cx + SD[0] * 0.05, cy + SD[1] * 0.05, cz + SD[2] * 0.05];
+    const bl = Math.hypot(nx, 0.4, nz), BN = [nx / bl, 0.4 / bl, nz / bl];
     for (let i = 0; i < 6; i++) {
       const p = ring[i], q = ring[(i + 1) % 6];
-      rb.t([mid[0], mid[1], mid[2], 0, 0, 1], [p[0], p[1], p[2], .1, 0, .95], [q[0], q[1], q[2], .1, .1, .95], SD[0], SD[1], SD[2], BLANK, DISH);   // the cutout mesh is two-sided: one fan serves both faces
+      gb.t([mid[0], mid[1], mid[2], 0, 0, 1], [p[0], p[1], p[2], .1, 0, .95], [q[0], q[1], q[2], .1, .1, .95], SD[0], SD[1], SD[2], BLANK, DISH);
+      // the back, as its own fan lit like the wall it hangs on (a two-sided face lit from below read as a dark brown blob)
+      const v0 = gb.n;
+      gb.t([cx - SD[0] * 0.04, cy - SD[1] * 0.04, cz - SD[2] * 0.04, 0, 0, .9], [p[0], p[1], p[2], .1, 0, .9], [q[0], q[1], q[2], .1, .1, .9], -SD[0], -SD[1], -SD[2], BLANK, DISHB);
+      for (let v = v0; v < gb.n; v++) { gb.N[v * 3] = BN[0]; gb.N[v * 3 + 1] = BN[1]; gb.N[v * 3 + 2] = BN[2]; }   // wound to face away from the satellite, shaded as if it faced the street
     }
     // the arm: a thin strip from the wall to the back of the dish
-    rb.q([x, y, z, 0, 0, .8], [cx, cy - 0.02, cz, .1, 0, .8], [cx, cy + 0.03, cz, .1, .1, .9], [x, y + 0.05, z, 0, .1, .9], F.ux, 0, F.uz, BLANK, ARM);
+    gb.q([x, y, z, 0, 0, .8], [cx, cy - 0.02, cz, .1, 0, .8], [cx, cy + 0.03, cz, .1, .1, .9], [x, y + 0.05, z, 0, .1, .9], F.ux, 0, F.uz, BLANK, ARM);
     return true;
   }
 
@@ -67,13 +72,17 @@ export function makeClutter({ KIT, BLANK, col }) {
     }
   }
 
-  // washing hung on a line from (xa, za) to (xb, zb), top at y, in front of the wall (normal F): one picture every ~1.1 m, every other one mirrored
+  // washing hung on a line from (xa, za) to (xb, zb), top at y, in front of the wall (normal F). Pieces of about 0.6 m, each showing its own half of the picture
+  // (one of four starting points, mirrored or not, a little longer or shorter), so a line never repeats the same washing every metre.
   function washing(rb, xa, za, xb, zb, y, F, h = 0.75) {
-    const len = Math.hypot(xb - xa, zb - za), n = Math.max(1, Math.round(len / 1.1)); COUNT.wash += n;
+    const len = Math.hypot(xb - xa, zb - za), n = Math.max(1, Math.round(len / 0.6)), hw = (w1 - w0) / 2; COUNT.wash += n;
+    let seed = Math.abs(Math.floor(xa * 7.3 + za * 3.1 + y * 11.7)) % 9973;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed % 1000) / 1000; };
     for (let i = 0; i < n; i++) {
       const t0 = i / n, t1 = (i + 1) / n, X0 = xa + (xb - xa) * t0, Z0 = za + (zb - za) * t0, X1 = xa + (xb - xa) * t1, Z1 = za + (zb - za) * t1;
-      const [ua, ub] = (i + Math.round(xa * 3 + za * 5)) % 2 ? [w0, w1] : [w1, w0];
-      rb.q([X0, y - h, Z0, ua, x0, 1], [X1, y - h, Z1, ub, x0, 1], [X1, y, Z1, ub, x1, 1], [X0, y, Z0, ua, x1, 1], F.nx, 0, F.nz, KIT, WHITE);
+      const s0 = w0 + hw * Math.floor(rnd() * 4) / 3, [ua, ub] = rnd() < 0.5 ? [s0, s0 + hw] : [s0 + hw, s0], hh = h * (0.8 + 0.35 * rnd());
+      const vb = x1 - (x1 - x0) * Math.min(1, hh / h);   // a shorter piece shows only the top of the picture, so nothing is squashed
+      rb.q([X0, y - hh, Z0, ua, vb, 1], [X1, y - hh, Z1, ub, vb, 1], [X1, y, Z1, ub, x1, 1], [X0, y, Z0, ua, x1, 1], F.nx, 0, F.nz, KIT, WHITE);
     }
   }
 
