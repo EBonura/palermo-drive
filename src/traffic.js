@@ -25,6 +25,7 @@ import { BUS_ROUTES, BUS_STOPS } from '../assets/traffic/bus-routes.js';
 import { buildPoliceModels, makePoliceDecal } from '../assets/traffic/police-models.js';
 import { makeCarrettoDecal } from '../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
 import { createPolice, createBeacons } from './police.js';   // wanted system, police chase, siren, HUD
+import { FOOT } from './player-footprint.js';                    // the player's collision circles (car.foot: the lorry has four)
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
 import { createCarrozze } from './carrozze.js';                 // the tourist carrozze: their loop, coachman and passengers
 import { createVendors } from './vendors.js';                   // the Apes and carrozze that call out now and then
@@ -68,8 +69,8 @@ const TYPES = {
 };
 TYPES.vespaB = { ...TYPES.vespa, model: 'vespaB' };
 TYPES.bus.hy = 3.6;
-// Police (src/police.js): copV is the speed they reach when boxing the lapa in off the road graph.
 TYPES.busOld = { ...TYPES.bus, model: 'busOld', cols: [['#ece3c2', 3], ['#e6dcb8', 1]] };   // the cream bus of before (the 806 to Mondello): another model, the same bus in every other way (a vehicle's name stays 'bus')
+// Police (src/police.js): copV is the speed they reach when boxing the lapa in off the road graph.
 TYPES.polizia = { model: 'polizia', L: 4.5, W: 1.78, mass: 1.3, circ: [[1.4, 0.95], [0, 0.95], [-1.4, 0.95]], cols: [['#f2f2f0', 1]], rmin: 4.8, copV: 25 };
 TYPES.carab = { ...TYPES.polizia, model: 'carab', cols: [['#1f2f5c', 1]] };
 TYPES.apePol = { model: 'apePol', L: 3.2, W: 1.4, mass: 0.9, circ: [[0.8, 0.78], [-0.7, 0.78]], vf: 0.75, a: 1.8, rmin: 3.6, vcap: 12, ped: true, copV: 12, cols: [['#e3ebf3', 1]] };
@@ -542,7 +543,7 @@ Object.assign(MODELS, buildPoliceModels());
   const otNo = k => { OT.no[k] = (OT.no[k] || 0) + 1; return null; };   // (why a look for a way round found none, counted)
   const oX = o => o === 'player' ? car.x : o.x, oZ = o => o === 'player' ? car.z : o.z, oV = o => o === 'player' ? hyp2(car.vx, car.vz) : o.v;
   const otExt = (o, dx, dz) => {   // half extents along and across a road of direction (dx, dz)
-    const h = o === 'player' ? car.th : o.h, hl = o === 'player' ? 1.5 : o.ty.L / 2, hw = o === 'player' ? 0.75 : o.ty.W / 2;
+    const h = o === 'player' ? car.th : o.h, hl = o === 'player' ? (car.foot || FOOT).hl : o.ty.L / 2, hw = o === 'player' ? (car.foot || FOOT).hw : o.ty.W / 2;
     const cj = Math.abs(Math.sin(h) * dx + Math.cos(h) * dz), sj = Math.sqrt(Math.max(0, 1 - cj * cj));
     return [cj * hl + sj * hw, sj * hl + cj * hw];
   };
@@ -567,7 +568,7 @@ Object.assign(MODELS, buildPoliceModels());
       if (Math.abs(o.x - v.x) > 110 || Math.abs(o.z - v.z) > 110) continue;
       if (inWay(o.x, o.z, o.h, o.v, o.ty.L / 2, o.ty.W / 2)) return false;
     }
-    return p.o.includes('player') || !inWay(car.x, car.z, car.th, hyp2(car.vx, car.vz), 1.5, 0.75);
+    return p.o.includes('player') || !inWay(car.x, car.z, car.th, hyp2(car.vx, car.vz), (car.foot || FOOT).hl, (car.foot || FOOT).hw);
   }
   function planOt(v, e0, o0) {
     OT.tried++;
@@ -638,7 +639,7 @@ Object.assign(MODELS, buildPoliceModels());
     return sides.length ? null : otNo('narrow');
   }
   function circGap(v, o, ahead) {   // the least distance between the collision circles of v (moved ahead metres on) and of o (the lapa: its two circles)
-    const s = Math.sin(v.h), c = Math.cos(v.h), vx = v.x + s * ahead, vz = v.z + c * ahead, pl = o === 'player', os = Math.sin(pl ? car.th : o.h), oc = Math.cos(pl ? car.th : o.h), oc2 = pl ? null : o.ty.circ;
+    const s = Math.sin(v.h), c = Math.cos(v.h), vx = v.x + s * ahead, vz = v.z + c * ahead, pl = o === 'player', os = Math.sin(pl ? car.th : o.h), oc = Math.cos(pl ? car.th : o.h), oc2 = pl ? null : o.ty.circ, F = car.foot || FOOT;
     let m = 1e9;
     for (const [zo, r] of v.ty.circ) for (let j = 0, nj = pl ? F.a.length : oc2.length; j < nj; j++) {
       const zo2 = pl ? F.a[j] : oc2[j][0], r2 = pl ? F.r : oc2[j][1], ox = (pl ? car.x : o.x) + os * zo2, oz = (pl ? car.z : o.z) + oc * zo2;
@@ -656,7 +657,7 @@ Object.assign(MODELS, buildPoliceModels());
     if (v.t - L2 < 2.5) return false;
     for (const o of e.veh) if (o !== v && o.t < v.t && v.t - L2 - (o.t + o.ty.L / 2) < 1.2) return false;
     const dx = car.x - v.x, dz = car.z - v.z, fx = Math.sin(v.h), fz = Math.cos(v.h), al = dx * fx + dz * fz;
-    return !(al < 0 && al > -(L2 + 3.5) && Math.abs(dx * fz - dz * fx) < 2);
+    return !(al < 0 && al > -(L2 + 2 + (car.foot || FOOT).hl) && Math.abs(dx * fz - dz * fx) < 1.25 + (car.foot || FOOT).hw);
   }
   function stepOt(v, p) {   // false: done or given up (v.ot is cleared)
     const L2 = v.ty.L / 2;
@@ -810,8 +811,8 @@ Object.assign(MODELS, buildPoliceModels());
         const al = dx * fx + dz * fz;
         if (al > 0 && al < reach + L2 + 2) {
           const pfx = Math.sin(car.th), pfz = Math.cos(car.th), cj = pfx * fx + pfz * fz, sj = Math.abs(pfx * rx + pfz * rz), acj = Math.abs(cj);
-          const hl = car.onFoot ? FOOT_RADIUS : acj * 1.5 + sj * 0.75;
-          const hw = car.onFoot ? FOOT_RADIUS : sj * 1.5 + acj * 0.75, lt = dx * rx + dz * rz;
+          const F = car.foot || FOOT, hl = car.onFoot ? FOOT_RADIUS : acj * F.hl + sj * F.hw;
+          const hw = car.onFoot ? FOOT_RADIUS : sj * F.hl + acj * F.hw, lt = dx * rx + dz * rz;
           if (Math.abs(lt) < hw + ty.W / 2 + 0.2 &&
               (!car.onFoot || Math.abs(baseY(v) - (groundY(car.x, car.z) + (car.deck || 0))) <= 2.6)) {
             const gap = !car.onFoot && ot && ot.includes('player') ? swingGap(v, 'player') + ty.s0 - 0.2 : al - L2 - hl;
@@ -1374,7 +1375,7 @@ Object.assign(MODELS, buildPoliceModels());
   }
 
   // ---------- the player ----------
-  const PR = 0.74, PAX = 0.72, I_YAW = 1.7, E = 0.25;
+  const E = 0.25;   // the player's circles and yaw inertia: car.foot (src/player-footprint.js)
   function wallPush(v) {
     const s = Math.sin(v.h), c = Math.cos(v.h);
     for (const [zo, r] of v.ty.circ) {
@@ -1389,14 +1390,14 @@ Object.assign(MODELS, buildPoliceModels());
   }
   function collidePlayer(pc) {
     police.collide(pc);
-    const sn = Math.sin(pc.th), cs = Math.cos(pc.th);
+    const sn = Math.sin(pc.th), cs = Math.cos(pc.th), F = pc.foot || FOOT, FA = F.a, NA = FA.length, PR = F.r, I_YAW = F.iy;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], ty = v.ty, dx = v.x - pc.x, dz = v.z - pc.z, reach = ty.L / 2 + F.reach;
       if (v.fly || dx * dx + dz * dz > reach * reach) continue;
       let touched = false;
       const vsn = Math.sin(v.h), vcs = Math.cos(v.h);
-      for (let sg = 0; sg < 2; sg++) {
-        const a = sg ? -PAX : PAX;
+      for (let sg = 0; sg < NA; sg++) {
+        const a = FA[sg];
         for (let k = 0; k < ty.circ.length; k++) {
           const px = pc.x + sn * a, pz = pc.z + cs * a, zo = ty.circ[k][0], r = ty.circ[k][1];
           let nx = px - (v.x + vsn * zo), nz = pz - (v.z + vcs * zo), d = hyp2(nx, nz);
@@ -1576,8 +1577,8 @@ Object.assign(MODELS, buildPoliceModels());
       if (!MODELS[model]) return null;
       const extras = [];
       if (model === 'bus' && SIGN) extras.push({ geometry: SIGN.geometry, material: SIGN.material, row: 0 });
-      if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
       if (model === 'busOld' && SIGN_O) extras.push({ geometry: SIGN_O.geometry, material: SIGN_O.material, row: 0 });
+      if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
       if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       return { model, geometry: MODELS[model], material: MAT, extras };

@@ -32,6 +32,7 @@ import { QUALITY } from './mobile.js';
 import { vp } from './viewport.js';
 import { createCameraClear } from './camera-clear.js';   // the chase camera stays under tunnel roofs, gate vaults and flyover decks
 import { sfx } from './sfx.js';
+import { footprintOf } from './player-footprint.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -791,6 +792,7 @@ export function createVehicle(env) {
   }
   function applyPreset(type) {
     Object.assign(T, BASE, PRESET[type] || {});
+    car.foot = footprintOf(PRESET[type]);   // what the traffic collides with (src/player-footprint.js)
     if (SS !== 1) {   // speeds and accelerations x SS; braking, resistance, tyre force and tip thresholds (all accelerations) x SS too, drag per speed squared / SS, steering lock speed x SS
       T.gearV = T.gearV.map(v => v * SS); T.gearA = T.gearA.map(a => a * SS);
       for (const k of ['nosThrust', 'brake', 'hbrake', 'reverseV', 'reverseA', 'roll', 'aGrip', 'aDrift', 'scrubSlip', 'scrubDrift', 'tipA0', 'tipA1', 'lockV', 'wheelV']) T[k] *= SS;
