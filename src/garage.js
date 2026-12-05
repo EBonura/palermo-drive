@@ -122,8 +122,8 @@ export const PARTS = [
   { id: 'sub', name_it: 'Subwoofer', name_en: 'Subwoofer', opts: [O('sub', 'Subwoofer', 'Subwoofer', 35)] },
   // The two endgame upgrades (floats: drive on the sea, src/vehicle-water.js; wings: fly, src/vehicle-air.js). Far dearer than anything else (the next dearest part is 55, the dearest vehicle 120),
   // so they take real play to earn. Fitted like any part (per base), so "None" switches them off. hint_*: the line under the section name in the Garage.
-  { id: 'swim', name_it: 'Mare', name_en: 'Sea', hint_it: 'Guida sull’acqua', hint_en: 'Drive on the sea', opts: [O('galleggianti', 'Galleggianti e fuoribordo', 'Floats and outboard', 250)] },
-  { id: 'fly', name_it: 'Cielo', name_en: 'Sky', hint_it: 'Tieni F per salire', hint_en: 'Hold F to climb', opts: [O('ali', 'Ali', 'Wings', 600)] },
+  { id: 'swim', name_it: 'Mare', name_en: 'Sea', hint_it: 'Guida sull’acqua', hint_en: 'Drive on the sea', opts: [O('galleggianti', 'Galleggianti e fuoribordo', 'Floats and outboard', 250, { desc_it: 'Galleggianti e un fuoribordu: u mezzu camina supra u mari, comu na varca.', desc_en: 'Floats and an outboard: your ride drives on the sea like a boat.' })] },
+  { id: 'fly', name_it: 'Cielo', name_en: 'Sky', hint_it: 'Tieni F per salire', hint_en: 'Hold F to climb', opts: [O('ali', 'Ali', 'Wings', 600, { desc_it: 'Teni F pi acchianari e vula supra a cità. Veni doppu i galleggianti.', desc_en: 'Hold F to climb and fly over the city. Comes after the floats.' })] },
   // The on-foot slap (the owner, 4 December 2026): Buaffa is everyone's, then Timpulata (cars fly too), then Tempiesta i timpulate (hold the button). A power of the person, not of a vehicle:
   // never fitted to a base, only owned (cafuddaLevel below), and the two are bought in order.
   { id: 'cafudda', name_it: 'Cafuḍḍa', name_en: 'Cafuḍḍa', power: true, hint_it: 'A piedi', hint_en: 'On foot', stock_it: 'Uno schiaffo a chi hai davanti, e vola.', stock_en: 'Slaps whoever is in front of you. They fly.', opts: [
@@ -418,6 +418,7 @@ export const garage = {
   buyPart(part, opt) {
     if (this.ownsPart(part, opt)) return true;
     if (part === 'cafudda' && opt === 'tempiesta' && !this.ownsPart(part, 'timpulata')) return false;   // in order
+    if (part === 'fly' && !this.ownsPart('swim', 'galleggianti')) return false;   // the powers are a tree too: the sea, then the sky (the owner, 5 December 2026)
     const pr = this.partPrice(part, opt); if (st.cash < pr) return false;
     st.cash -= pr; st.owned[ownedKey.p(part, opt)] = 1; save(); emit(); return true;
   },

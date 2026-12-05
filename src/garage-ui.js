@@ -266,6 +266,8 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 .gx-tree.parts .gx-node canvas { opacity: 0; transition: opacity .25s; } .gx-tree.parts .gx-node canvas.on { opacity: 1; }
 .gx-tree.parts .gx-node .gx-ic { display: flex; align-items: center; justify-content: center; } .gx-tree.parts .gx-node .gx-ic svg { width: 78%; height: 78%; }
 .gx-tree.parts .gx-node.locked canvas, .gx-tree.parts .gx-node.locked .gx-ic { filter: grayscale(1) brightness(.5); }
+.gx-tree.pow .gx-node .gx-ic { flex: 0 0 auto; width: calc(var(--u) * 58); height: 100%; display: flex; align-items: center; justify-content: center; background: #2e1e27; } .gx-tree.pow .gx-node .gx-ic svg { width: 80%; height: 80%; }
+.gx-tree.pow .gx-node.locked .gx-ic { filter: grayscale(1) brightness(.5); } .gx-tree.pow .gx-node.fit { box-shadow: inset 0 0 0 1px var(--p); } .gx-tree.pow .gx-node[aria-pressed=true] { box-shadow: inset 0 0 0 1.5px var(--p); }
 .gx-tree.parts .gx-node.fit { box-shadow: inset 0 0 0 1px var(--p); }
 .gx-fins { position: absolute; left: 0; top: calc(var(--u) * 50); display: flex; align-items: center; gap: calc(var(--u) * 6); font-weight: 700; font-size: calc(var(--u) * 12.5); white-space: nowrap; }
 .gx-fins .gx-chip { width: calc(var(--u) * 24); height: calc(var(--u) * 24); flex: 0 0 auto; }
@@ -289,6 +291,18 @@ const FIN_SW = { rims: { neri: '#1b1b20', bianchi: '#f2f0ea', cromati: '#c9ced4'
 const ICON_PART = { horn: 'M7 13h6l13-8v22l-13-8H7z', sub: 'M6 5h22v22H6zM17 20.5a5.5 5.5 0 1 0 0-.01M17 10.5a1.6 1.6 0 1 0 0-.01' };
 const partIcon = (pid, tier) => `<svg viewBox="0 0 52 32" aria-hidden="true"><path d="${ICON_PART[pid]}" fill="${pid === 'horn' ? '#f5a9c9' : 'none'}" stroke="#f5a9c9" stroke-width="2" stroke-linejoin="round"/>${[0, 1, 2, 3].map(k => `<path d="M${32 + k * 5} ${11 - k * 2.2}q${3.5 + k * 1.2} ${5 + k * 2.2} 0 ${10 + k * 4.4}" fill="none" stroke="${k < tier ? '#fff' : 'rgba(255,255,255,.18)'}" stroke-width="2" stroke-linecap="round"/>`).join('')}</svg>`;
 // the view each tree's pictures are taken from (src/garage-scene.js TVIEW)
+const POW_NAME = { galleggianti: ['Galleggianti', 'Floats'], ali: ['Ali', 'Wings'], timpulata: ['Timpulata', 'Timpulata'], tempiesta: ['Tempiesta', 'Tempiesta'] };
+const POW_ICON = (() => {
+  const sv = b => `<svg viewBox="0 0 48 32" aria-hidden="true" fill="none" stroke="#f5a9c9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+  const hand = '<path d="M17 28V15a2 2 0 0 1 4 0v-4a2 2 0 0 1 4 0v-1a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v11c0 3.5-2.5 6-6.5 6h-2.5c-3 0-5-1.5-6-3.5z" fill="#f5a9c9" stroke="none"/>';
+  const lines = n => [0, 1, 2].slice(0, n).map(k => `<path d="M${11 - k * 3} ${11 + k * 6}h${-4 + k}" stroke="#fff"/>`).join('');
+  return {
+    nenti: sv('<circle cx="24" cy="16" r="9" opacity=".5"/><path d="M17.5 22.5l13-13" opacity=".5"/>'),
+    swim: sv('<path d="M10 19h28l-5 6H15z" fill="#f5a9c9" stroke="none"/><path d="M22 19V9l8 7h-8"/><path d="M5 28q4.5-3 9 0t9 0 9 0 9 0" stroke="#fff"/>'),
+    fly: sv('<path d="M24 19C17 9 9 8 4 10c5 1 9 4 11 9zM24 19c7-10 15-11 20-9-5 1-9 4-11 9z" fill="#f5a9c9" stroke="none"/><path d="M24 13v10" stroke="#fff"/>'),
+    hand0: sv(hand), hand1: sv(hand + lines(2)), hand2: sv(hand + lines(3) + '<path d="M38 7l3-3M41 13h4M38 19l3 3" stroke="#fff"/>'),
+  };
+})();
 const TVIEW_OF = { rims: 'rims', stance: 'stance', chrome: 'chrome', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', roof: 'top', load: 'top', box: 'top', screen: 'top' };
 const FOCUS_OF = { paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade', cafudda: 'upgrade' };
 // the tree: where each vehicle stands in the band (pixels of the 714 x 128 drawing) and which one it hangs from
@@ -439,6 +453,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       let title = catName(cat), line = shortName(vehicleById(sel));
       if (cat !== 'paint') { const P = partById(cat), id = pending ? pending.id : fitted(cat), o = id && P.opts.find(x => x.id === id); title = o ? nm(o) : cat === 'cafudda' ? 'Buaffa' : tr('stock'); line = `${nm(P)}${P.hint_it ? '. ' + (li() === 0 ? P.hint_it : P.hint_en) : ''}`; 
         if (cat === 'cafudda') line = li() === 0 ? o?.desc_it || P.stock_it : o?.desc_en || P.stock_en;   // what each level does
+        else if (o && o.desc_it) line = li() === 0 ? o.desc_it : o.desc_en;   // the sea and the sky say what they do
       }
       if (TREES[cat] && treeNodes(cat, sel).length) {   // an upgrade tree: the node looked at (bought or not), its tier and finish, and the stats it would give
         const o = nodeIn(pending) || nodeIn(hv), id = o ? o.id : garage.nodeOf(cat, sel), n = id ? treeNode(cat, id, sel) : null, P = partById(cat);
@@ -447,7 +462,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
         const pn = nodeIn(pending);
         if (pn) { const from = garage.nodeLockedBy(cat, pn.id, sel); pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(nm(treeNode(cat, from, sel)))}</b></div>` : payBox('buyn', garage.nodePrice(cat, pn.id, sel)); }
       } else what = `<h2>${esc(title)}</h2><p>${esc(line)}</p>`;
-      if (pending && pending.k === 'part') pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
+      if (pending && pending.k === 'part') pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : pending.part === 'fly' && !garage.ownsPart('swim', 'galleggianti') ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(POW_NAME.galleggianti[li()])}</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
     } else {
       const r = drvRail().find(x => x[0] === D.rail), o = r && r[2] === 'pic' && D.M && D.spec && D.M.options[r[3]].find(x => x.id === D.spec[r[3]]);
       what = `<h2>${esc(o ? o.name[li()] : r ? tr(r[1]) : '')}</h2>`;
@@ -472,6 +487,39 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       const v = vehicleById(id), [x, y] = TREE[id], tag = garage.ownsVehicle(id) ? (garage.type === id ? tr('inUse') : tr('mine')) : eur(garage.price(v.price));
       return `<button class="gx-node${lockedBy(id) ? ' locked' : ''}" data-nav data-gx="base:${id}" aria-pressed="${sel === id}" style="left:${at(x)};top:${at(y)}" type="button"><img src="assets/ui/menu/v-${id}.jpg" alt=""><span>${esc(shortName(v))}<small>${esc(tag)}</small></span></button>`;
     }).join('')}</div>`;
+  }
+  // Puteri (the owner, 5 December 2026): two trees on one screen, drawn like Mezzi. Above, the sea then the sky (each level wears the ones before it); below, the Cafuḍḍa.
+  const powRows = () => [
+    [['swim', '', 'nenti'], ['swim', 'galleggianti', 'swim'], ['fly', 'ali', 'fly']].filter(([p, id]) => !id || partOpts(p, sel).some(o => o.id === id)),
+    [['cafudda', '', 'hand0'], ['cafudda', 'timpulata', 'hand1'], ['cafudda', 'tempiesta', 'hand2']],
+  ];
+  const powLevel = r => (r === 0 ? (garage.partsOf(sel).fly ? 2 : garage.partsOf(sel).swim ? 1 : 0) : garage.cafuddaLevel());
+  const powOwn = (p, id) => !id || garage.ownsPart(p, id);
+  function paintPowers() {
+    const at = n => `calc(var(--u) * ${n})`, rows = powRows(), Y = [10, 74];
+    let wires = '', nodes = '';
+    rows.forEach((row, r) => row.forEach(([p, id, ic], i) => {
+      const x = i * 176, y = Y[r], lv = powLevel(r), look = pending && pending.k === 'part' && pending.part === p && pending.id === id;
+      if (i) wires += `<path class="${powOwn(p, id) ? 'on' : ''}" d="M${x - 12} ${y + 19}H${x}"/>`;
+      const name = id ? (POW_NAME[id] || [])[li()] || nm(partById(p).opts.find(o => o.id === id)) : r ? 'Buaffa' : tr('none');
+      const tag = i === lv ? tr('inUse') : powOwn(p, id) ? tr('mine') : eur(garage.partPrice(p, id));
+      const locked = (id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata')) || (p === 'fly' && !garage.ownsPart('swim', 'galleggianti'));
+      nodes += `<button class="gx-node${locked ? ' locked' : ''}${i === lv ? ' fit' : ''}" data-nav data-gx="pow:${p}:${id}" aria-pressed="${look || (!pending && i === lv)}" style="left:${at(x)};top:${at(y)}" type="button"><b class="gx-ic">${POW_ICON[ic]}</b><span>${esc(name)}<small>${esc(tag)}</small></span></button>`;
+    }));
+    elBand.dataset.key = 'pow';
+    elBand.innerHTML = `<div class="gx-tree pow"><svg viewBox="0 0 714 128" aria-hidden="true">${wires}</svg>${nodes}</div>`;
+  }
+  // a power: one of yours is put on at once (the sky wears the sea under it); one that is not is looked at, with the button to buy it
+  function pickPow(part, id, e) {
+    const again = e && !e.detail && pending && pending.k === 'part' && pending.part === part && pending.id === id;
+    if (again && document.querySelector('.gx-pay .gx-buy')) return buyPart();
+    cat = part; statFocus = null;
+    if (powOwn(part, id)) {
+      pending = null;
+      if (part === 'swim' || part === 'fly') { const sea = id ? 'galleggianti' : ''; if (!sea || garage.ownsPart('swim', sea)) garage.setPart('swim', sea, sel); garage.setPart('fly', part === 'fly' ? id : '', sel); }
+    } else pending = { k: 'part', part, id };
+    hv = null; paintAll(); showPreview();
+    if (pending && (document.querySelector('.gx-pay .gx-need'))) denyBuy();
   }
   const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes']];
   const railBtns = list => `<div class="gx-rail">${list.map(([id, label, on]) => `<button data-nav data-gx="rail:${id}" aria-pressed="${on}" type="button">${esc(label)}</button>`).join('')}</div>`;
@@ -558,6 +606,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       elBand.innerHTML = railBtns(obRail()) + `<div class="gx-body">${paintDriver()}</div>`; elBand.dataset.key = 'd:' + D.tab + D.rail; paintThumbs(); return;
     }
     if (step === 1) return paintTree();
+    if (step === 2 && group === 'poteri') return paintPowers();
     let rail, body;
     if (step === 2) {
       rail = catsOf(group, sel).map(c => [c, catName(c), c === cat]);
@@ -839,6 +888,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'obpriv') { privacy = !privacy; paintAll(); moveIn(0, 14); }
     else if (k === 'opt') pickOpt(a, c || '');
     else if (k === 'node') pickNode(a, c || '', e);
+    else if (k === 'pow') pickPow(a, c || '', e);
     else if (k === 'fin') pickFin(a, c);
     else if (k === 'stat') { statFocus = statFocus === a ? null : a; keep(paintInfo); }
     else if (k === 'statnext') { const ids = STATS.map(x => x.id), at = ids.indexOf(statFocus || lastAuto); statFocus = ids[(at + 1) % ids.length]; keep(paintInfo); }
@@ -889,6 +939,10 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'rail') { if (!ob && document.querySelector('.pd-kb')) { if (step === 2) setCat(a); else setRail(a); } }
     else if (k === 'dtab') setDtab(a);
     else if (k === 'stat' || k === 'statnext') { /* the stat names only explain */ }
+    else if (k === 'pow') {   // keys and pad: as a node, the power under the focus is looked at, and one not owned is up for sale
+      const id = b.dataset.gx.split(':')[2] || '';
+      if (document.querySelector('.pd-kb')) { cat = a; pending = powOwn(a, id) ? null : { k: 'part', part: a, id }; showPreview(); keep(() => { paintInfo(); for (const n of elBand.querySelectorAll('.gx-node')) n.setAttribute('aria-pressed', String(n === b)); }); }
+    }
     else if (k === 'node') {   // keys and pad: the node under the focus is the one looked at, with its stats and price, as a vehicle in Mezzi
       const o = hvOf(b);
       if (document.querySelector('.pd-kb')) pending = o.id && !garage.ownsNode(o.part, o.id) ? o : null;
