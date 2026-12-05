@@ -80,6 +80,7 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
     strike, clear,
     count: () => list.length,
     // what the walker does while slapped: a velocity to carry them off and how far over they lean (radians), or null
+    fighting: () => list.reduce((n, f) => n + (f.out ? 0 : 1), 0),   // picciotti still on their feet (src/main.js: two quick slaps are two slaps for them, not A Boccia)
     stunned: () => (stun > 0 ? { vx: kx * stun / STUN, vz: kz * stun / STUN, lean: Math.sin((1 - stun / STUN) * Math.PI) * 1.2 * Math.sign(kx || 1) } : null),
     update(dt, onFoot) {
       if (stun > 0) stun -= dt;

@@ -25,6 +25,8 @@ import { esc } from './esc.js';
 import { garage } from './garage.js';
 import { PAY_X } from './economy.js';
 import { dangerAt, areaAt } from './danger.js';
+import { nearAlbero, QUIET_R } from './albero-falcone.js';
+const ALBERO_KEEP = QUIET_R + 30;   // no offence starts this close to the Albero Falcone (src/albero-falcone.js), and one that comes within QUIET_R + 5 of it is called off
 
 const FIRST = [60, 90], EVERY = [90, 180], NEAR = [110, 260], TEST_NEAR = [30, 70], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35;
 const PAY = { munnizza: [3, 3], tripla: [3, 5], monopattino: [4, 2] };   // [basic, bonus] before PAY_X
@@ -149,7 +151,7 @@ export default function setup(X) {
       for (const sd of Math.random() < 0.5 ? [1, -1] : [-1, 1]) {
         for (let o = e.w / 2 + 1; o <= e.w / 2 + 4; o += 0.75) {
           const x = x0 + e.rx * sd * o, z = z0 + e.rz * sd * o;
-          if (!peds.pavementAt(x, z)) continue;
+          if (!peds.pavementAt(x, z) || nearAlbero(x, z, ALBERO_KEEP)) continue;
           if (!force && inView(x, groundAt(x, z) + 1, z) && Math.hypot(x - car.x, z - car.z) < 180) break;
           return { x, z, rx: -e.rx * sd, rz: -e.rz * sd, dx: e.dx, dz: e.dz };
         }
@@ -286,7 +288,7 @@ export default function setup(X) {
     for (const v of vs) {
       if (!isCar(v) || v.fly || v.cop || v.hold2 || v.dp || v.hide || v.stopT > 0 || v.v < 2.5) continue;
       const e = v.route && v.route[0]; if (!e || e.ped || e.fr || e.w < 6 || e.rank < 2 || e.len < 40 || v.t < 10 || e.len - v.t < 24) continue;
-      const d = Math.hypot(v.x - car.x, v.z - car.z); if (d < n0 || d > n1) continue;
+      const d = Math.hypot(v.x - car.x, v.z - car.z); if (d < n0 || d > n1 || nearAlbero(v.x, v.z, ALBERO_KEEP)) continue;
       c.push(v);
     }
     if (!c.length) return null;
@@ -352,7 +354,7 @@ export default function setup(X) {
     for (const v of traffic.vehicles) {
       if (v.name !== 'monopattino' || v.look || v.fly || v.dead || v.hide || !(v.rid > 0)) continue;
       const e = v.route && v.route[0]; if (!e || e.fast || e.br || e.fr) continue;
-      const d = Math.hypot(v.x - car.x, v.z - car.z); if (d < n0 * 0.6 || d > n1) continue;
+      const d = Math.hypot(v.x - car.x, v.z - car.z); if (d < n0 * 0.6 || d > n1 || nearAlbero(v.x, v.z, ALBERO_KEEP)) continue;
       c.push(v);
     }
     if (!c.length) return null;
@@ -411,6 +413,7 @@ export default function setup(X) {
       return;
     }
     o.t += dt; o.update(dt);
+    if (o.state !== 'done' && nearAlbero(o.x, o.z, QUIET_R + 5)) { o.escape?.(); end(o); return; }   // an offender who comes to the Albero Falcone is let go: nobody is chased or slapped there
     o.engaged = Math.hypot(o.x - car.x, o.z - car.z) < ENGAGE;
     if (pin) { pin.x = o.x; pin.z = o.z; }
     if (o.state !== 'done' && o.state !== 'gone') {

@@ -653,7 +653,7 @@ let cafuddaLastDown = -1;
 function cafuddaDown() {
   if (nearAlbero(car.x, car.z, SLAP_OFF)) return;   // none of the Cafuḍḍa at the Albero Falcone: nothing happens and nothing is spent
   const now = performance.now(), twice = now - cafuddaLastDown < 320; cafuddaLastDown = twice ? -1 : now;
-  if (twice && wallet.cafuddaLevel() >= 3 && !tempiesta.active() && boccia.call(car.x, car.z, Math.sin(car.th), Math.cos(car.th))) return;
+  if (twice && wallet.cafuddaLevel() >= 3 && !tempiesta.active() && !brawl.fighting() && boccia.call(car.x, car.z, Math.sin(car.th), Math.cos(car.th))) return;
   punchOnFoot(); if (wallet.cafuddaLevel() >= 2) tempiesta.press();
 }
 const cafuddaUp = () => tempiesta.release();

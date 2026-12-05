@@ -72,7 +72,8 @@ export function createBoccia({ scene, camera, pedestrians, traffic, groundY, sho
     call(x, z, fx, fz) {
       if (phase !== 0 || rest > 0) return false;
       const quiet = (a, b) => nearAlbero(a, b, QUIET_R + 2);
-      const car = traffic.pick(x, z, fx, fz, VICTIM, quiet), man = pedestrians.nearestPerson(x, z, fx, fz, VICTIM, quiet);
+      const car = traffic.pick(x, z, fx, fz, VICTIM, (a, b, v) => quiet(a, b) || v.civ || v.reckless),   // (not the car or scooter of a civic offence: src/job-civic.js has its own ending for them)
+        man = pedestrians.nearestPerson(x, z, fx, fz, VICTIM, quiet);
       const useCar = car && (!man || (car.ahead !== man.ahead ? car.ahead : car.d - car.v.ty.L * 0.4 <= man.d));
       if (useCar) { vic = { car: car.v, h0: car.v.h, r0: car.v.roll || 0 }; traffic.pin(car.v, 99); }
       else if (man) {
