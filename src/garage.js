@@ -25,7 +25,7 @@ const SETTINGS_KEY = 'palermoDrive.settings.v1';
 const CAMION_PRICE = 200;                   // the top of the cargo line, after the Cassone (the owner, 5 December 2026)
 const CAMION_STATS = [7, 7, 7, 9, 7, 7];    // the owner, 5 December 2026: better than the Cassone everywhere, slower than the Tascia; src/vehicle.js PRESET.camion drives to them
 const AUTOBUS_PRICE = 300;                  // the city bus, after the camion (200)
-const AUTOBUS_STATS = [1, 1, 2, 9, 5, 7];   // PLACEHOLDER (Garage thread): what src/vehicle.js PRESET.autobus gives by the rule above (its top gear and first gear are below the scale: 1)
+const AUTOBUS_STATS = [8, 8, 8, 9, 8, 8];    // the owner, 5 December 2026: better than the Camion (7, 7, 7, 9, 7, 7) everywhere; src/vehicle.js PRESET.autobus drives to them
 const V = (id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en) => ({ id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en });
 export const VEHICLES = [
   V('calessino', 'lapa', 'Calessino', 'Calessino', 'Il taxi dei turisti', 'The tourist taxi', 0, [6, 6, 5, 5, 5, 1],
@@ -47,7 +47,7 @@ export const VEHICLES = [
   V('camion', 'car', 'Camion', 'Lorry', 'Il bestione del mercato', 'The market heavyweight', CAMION_PRICE, CAMION_STATS,
     'Il vecchio camion dell’ortofrutta: lento a partire, largo in curva, lungo in frenata.', 'The old lorry from the fruit market: slow off the line, wide in the bends, long on the brakes.'),
   // The city bus of AMAT, twelve metres (the vehicle work, 5 December 2026: "the 803 should be buyable"). APPENDED LAST, AFTER THE LORRY, for the same reason: its
-  // index is what the online info frame carries. In the Mezzi tree it follows the camion (src/garage-ui.js TREE, a PROVISIONAL slot for the owner to confirm);
+  // index is what the online info frame carries. In the Mezzi tree it follows the camion (src/garage-ui.js TREE; the owner, 5 December 2026);
   // it is also what a bus taken from the street drives as (src/main.js vehicleTypeForStreetModel).
   // AUTOBUS_PRICE and AUTOBUS_STATS are placeholders. The line on its destination board is the part 'line' below.
   V('autobus', 'car', 'Autobus', 'City bus', 'L’ottocentotré, quando passa', 'The 803, when it turns up', AUTOBUS_PRICE, AUTOBUS_STATS,

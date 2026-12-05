@@ -94,13 +94,13 @@ const PRESET = {
   // first gear 9.8, grip 14, nitro 3.94 s, brakes 14; how heavy it feels (slow heading, tail that hardly steps out) is src/vehicle-sphere.js TUNE.camion
   camion: { L: 4.75, lock: 0.7, lockV: 10, aGrip: 14, aDrift: 9.77, kGrip: 11, kDrift: 2, sigMax: 0.45, gearV: [0, 7.32, 12.81, 19.51, 26.21, 31.7], gearA: [0, 9.8, 7.73, 5.84, 4.52, 3.58], brake: 14, hbrake: 3, reverseV: 4, reverseA: 3.2,
     tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.012, rollMax: 0.13, pitchK: 0.022, pitchMax: 0.08, R: 1.2, AXLE: 3.1, probes: [1, 0.36, -0.36, -1], camK: 1.9, camH: 2.0, eye: 2.3, nose: 4.6, nosThrust: 6, nosTime: 3.94 },
-  // the city bus: 11.8 m, the heaviest thing there is to drive. Axles 6.02 m apart and it turns about the rear one (pivot: the middle of the bus is 2.82 m ahead of
-  // it), so the nose and the 2.7 m of overhang ahead of the front axle sweep wide and the 3.1 m of tail swings out the other way; little lock at speed. The least
-  // thrust and the lowest top gear of all (16.5 m/s before the game's speed scale), brakes of 5.2, tyres that let go early, a body that rolls on its air springs and
-  // nods when it stops (little of it: at 0.035 rad the nose is already 0.2 m down); it never tips. Seven circles of 1.25 m for its length, the camera 2.4 times as far.
-  // (Garage stats 1, 1, 2, 9, 5: its top gear and first gear are below the scale of the others.) A bus taken from the street drives as this (src/main.js).
-  autobus: { L: 6.02, pivot: 2.82, lock: 0.72, lockV: 8, aGrip: 10.25, aDrift: 7.4, kGrip: 10, kDrift: 2, sigMax: 0.35, gearV: [0, 3.8, 6.7, 10.1, 13.6, 16.5], gearA: [0, 3.5, 2.8, 2.15, 1.65, 1.3], brake: 5.2, hbrake: 2.4, reverseV: 3, reverseA: 2.4,
-    driftV: 9, brakeTurnV: 99, tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.013, rollMax: 0.11, pitchK: 0.02, pitchMax: 0.035, R: 1.25, AXLE: 4.65, probes: [1, 0.667, 0.333, 0, -0.333, -0.667, -1], camK: 2.4, camH: 2.3, eye: 2.4, nose: 5.95, nosThrust: 3.2, nosTime: 3.4 },
+  // the city bus: 11.8 m, the longest thing there is to drive. Axles 6.02 m apart and it turns about the rear one (pivot: the middle of the bus is 2.82 m ahead of
+  // it), so the nose and the 2.7 m of overhang ahead of the front axle sweep wide and the 3.1 m of tail swings out the other way; little lock at speed. It drives to
+  // its Garage stats 8, 8, 8, 9, 8 (the owner, 5 Dec 2026: after the Camion and better than it, as every unlock): the Camion's gears scaled to a top gear of 33.4 and a
+  // first gear of 10.4, grip 14.75, brakes 15 and nitro 4.22 s, a step above the Camion's. A body that rolls on its air springs and nods when it stops (little of it: at
+  // 0.035 rad the nose is already 0.2 m down); it never tips. Seven circles of 1.25 m for its length, the camera 2.4 times as far. A bus taken from the street drives as this (src/main.js).
+  autobus: { L: 6.02, pivot: 2.82, lock: 0.72, lockV: 8, aGrip: 14.75, aDrift: 10.29, kGrip: 10, kDrift: 2, sigMax: 0.35, gearV: [0, 7.71, 13.5, 20.56, 27.62, 33.4], gearA: [0, 10.4, 8.2, 6.2, 4.8, 3.8], brake: 15, hbrake: 2.4, reverseV: 3, reverseA: 2.4,
+    driftV: 9, brakeTurnV: 99, tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.013, rollMax: 0.11, pitchK: 0.02, pitchMax: 0.035, R: 1.25, AXLE: 4.65, probes: [1, 0.667, 0.333, 0, -0.333, -0.667, -1], camK: 2.4, camH: 2.3, eye: 2.4, nose: 5.95, nosThrust: 6.2, nosTime: 4.22 },
 };
 // Owner request: everything faster. SPEED_SCALE multiplies top speeds, engine and nitro acceleration; braking, coasting drag, grip and the speed-sensitive
 // steering lock scale with it so the handling keeps its character (see applyPreset). ?speed=1 gives the original feel. races.js reads it for the opponents.

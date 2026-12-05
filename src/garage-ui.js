@@ -417,7 +417,7 @@ const POW_ICON = (() => {
 const TVIEW_OF = { rims: 'rims', stance: 'stance', chrome: 'chrome', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', roof: 'top', load: 'top', box: 'top', screen: 'top' };
 const FOCUS_OF = { line: 'line', paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade', cafudda: 'upgrade' };
 // the tree: where each vehicle stands in the band (column and row of the 700 x 142 drawing, see paintTree) and which one it hangs from
-const TREE = { calessino: [0, 1], lapa50: [1, 0, 'calessino'], motorino: [1, 1, 'calessino'], tascia: [1, 2, 'calessino'], cassone: [2, 0, 'lapa50'], camion: [3, 0, 'cassone'], autobus: [4, 0, 'camion'], vespa: [2, 1, 'motorino'], scooterone: [3, 1, 'vespa'] };   // autobus: PROVISIONAL slot after the camion, for the owner to confirm
+const TREE = { calessino: [0, 1], lapa50: [1, 0, 'calessino'], motorino: [1, 1, 'calessino'], tascia: [1, 2, 'calessino'], cassone: [2, 0, 'lapa50'], camion: [3, 0, 'cassone'], autobus: [4, 0, 'camion'], vespa: [2, 1, 'motorino'], scooterone: [3, 1, 'vespa'] };   // autobus after the camion (the owner, 5 December 2026)
 // the numeral in a Targa card's corner: a dash for stock (or the first column), then the tier
 // a tree's line from one card's right edge to the next one's left, with rounded elbows halfway
 const wire = (x1, y1, x2, y2, on) => {
