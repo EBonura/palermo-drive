@@ -49,6 +49,7 @@ import { createGuide } from './route-guide.js';
 import { createTurnSign } from './turn-sign.js';
 import { transition } from './transition.js';
 import { sfx } from './sfx.js';
+import { ALBERO_XZ, nearAlbero, createAlberoCaption } from './albero-falcone.js';   // the Albero Falcone: its caption, its marker, and no event spot beside it
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -527,6 +528,7 @@ function build(env) {
       let x, z;
       if (ahead) { const d = rand(minD, maxD), lat = (Math.random() < 0.5 ? 1 : -1) * rand(3.5, 6.5); x = car.x + Math.sin(car.th) * d + Math.cos(car.th) * lat; z = car.z + Math.cos(car.th) * d - Math.sin(car.th) * lat; }   // beside the road ahead
       else { const a = rand(0, TAU), d = rand(minD, maxD); x = car.x + Math.sin(a) * d; z = car.z + Math.cos(a) * d; }
+      if (nearAlbero(x, z)) continue;   // nothing is staged at the Albero Falcone (src/albero-falcone.js)
       const wd = wallDist(x, z); if (wd < 0.9 || !pathClear(car.x, car.z, x, z)) continue;
       const sc = (raisedMask(x, z) ? 3 : 0) + Math.min(wd, 2.5) + rand(0, 0.6);
       if (sc > bs) { bs = sc; best = { x, z }; }
@@ -661,7 +663,9 @@ function build(env) {
   const fares = createFares(X), food = createFood(X), races = createRaces(X), raves = createRaveEvents(X, rave), horns = createHornsEvents(X, { game });
   const dump = createDiscarica({ scene, camera, car, game, groundY: groundAt, isNight, walls2d, vehicle }), dumps = createDumpEvents(X, dump);   // the landfill: yard, pit, rubbish; the plunge over its rim is the ball model's (src/vehicle-sphere.js hooks.plunge)
   hooks.plunge = dump.plunge;
-  { const [px, pz] = env.proj(DUMP.site.lat, DUMP.site.lon); addMarker(px, pz, '#8a6a3a', 6, 'triangle', 'dump'); }   // the landfill on the minimap, always: brown, like the callers of its mission
+  { const [px, pz] = env.proj(DUMP.site.lat, DUMP.site.lon); addMarker(px, pz, '#8a6a3a', 6, 'triangle', 'dump'); }
+  addMarker(ALBERO_XZ[0], ALBERO_XZ[1], '#8fbf8a', 5, undefined, 'memorial');   // the Albero Falcone, quiet: on the minimap only when near, and on the big map
+  const albero = createAlberoCaption({ car, toast, lang });   // the landfill on the minimap, always: brown, like the callers of its mission
   const pennas = createPennaEvents(X);
   X.knock = knock;
   X.kinds = {}; X.slots = slots; X.start = slot => startEvent(slot); X.snapRoad = snapRoad; X.findSpot = findSpot; X.walls2d = walls2d; X.game = game; X.proj = env.proj;   // for the job modules
@@ -828,6 +832,7 @@ function build(env) {
     else if (afoot()) updateLeash(dt);   // out of the vehicle: the job waits, the countdown does not
     else { fares.update(dt); food.update(dt); pubs.updateEvent(dt); raves.update(dt); horns.update(dt); dumps.update(dt); pennas.update(dt); for (const k in X.kinds) X.kinds[k].update?.(dt); updateLeash(dt); }
     showOff.update(dt, fareTalk());
+    albero.update();
     updateTalk(dt);
     hud.update(dt);
     if (!hudUsed) hud.hide();

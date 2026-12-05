@@ -5,6 +5,7 @@
 // Pay goes to the Garage wallet through 'pd-fare', like every other payout.
 // createShowOff(X) -> { update(dt, riding) }; X is the context built in src/missions.js.
 import { garage } from './garage.js';
+import { nearAlbero } from './albero-falcone.js';
 
 const SEEN_R = 25;                  // metres: someone must be this close to see it
 const GAP = 2, CAP = 6, WINDOW = 60;   // one payout every 2 s at most, 6 in any minute
@@ -30,7 +31,7 @@ export function createShowOff(X) {
 
   function update(dt, riding) {
     clock += dt; missCool = Math.max(0, missCool - dt);
-    if (riding || car.onFoot || car.flying) { driftT = 0; wheelT = 0; jump = null; return; }
+    if (riding || car.onFoot || car.flying || nearAlbero(car.x, car.z)) { driftT = 0; wheelT = 0; jump = null; return; }   // no showing off at the Albero Falcone (src/albero-falcone.js)
     const sp = speed();
     // a drift pays when it ends, after a second or more of it: 1 s is the base, up to twice that for 3 s and longer
     if (car.drift > 0.55 && sp > 7) driftT += dt;
