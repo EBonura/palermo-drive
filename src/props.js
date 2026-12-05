@@ -368,6 +368,9 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   MODELS.aleppo = { geo: treeGeo('aleppo'), mat: 'tree', tint: true };    // n4: the Aleppo pine (the hills, Monte Gallo, the Favorita)
   MODELS.shrub = { geo: treeGeo('oleander'), mat: 'dbl', tint: false };   // oleander: an upright clump of arching stems with pink flower tips (src/treegeo.js); and the clipped hedge block
   const hd = new MB(); hd.box(-1.5, 0, -0.45, 1.5, 1.1, 0.45, C('#3f6a30'), 0.6, 1); def('hedge', hd, { tint: true });
+  // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts, 80 triangles: four lumps, white so the tint of the place colours it
+  const mc = new MB(); for (const [x, y, z, rx, ry, rz, k, sd] of [[0, 0.55, 0, 1.0, 0.7, 0.9, 1, 1], [0.75, 0.42, 0.3, 0.7, 0.5, 0.65, 0.92, 2], [-0.6, 0.38, -0.45, 0.65, 0.48, 0.6, 0.86, 3], [-0.1, 1.0, 0.15, 0.55, 0.45, 0.5, 1.06, 4]]) mc.lump(x, y, z, rx, ry, rz, C('#ffffff').multiplyScalar(k), 0, 0.22, 0.5, sd);
+  def('macchia', mc, { tint: true });
 }
 
 // Market stall: table, crates of produce, square umbrella, tilted canopy; front is +z
@@ -771,6 +774,7 @@ const SPECS = {
   monument: { kind: 'solid', c: [[0, 0, 0.85]] },
   monument_s: { kind: 'solid', c: [[0, 0, 0.85]] },
   kiosk: { kind: 'solid', c: [[-0.8, 0, 1.1], [0.8, 0, 1.1]] },
+  macchia: { kind: 'soft', c: [[0, 0, 0.8]], thr: 2.5, H: 1.2, crown: 1.1 },   // wild scrub: driven through like a bush
   hedge: { kind: 'hedge', c: [[-1.0, 0, 0.5], [0, 0, 0.5], [1.0, 0, 0.5]], thr: 1.8, H: 1.1, crown: 1.5 },   // a clipped hedge block (the Libertà ones): bursts into leaves and clumps above 1.8 m/s (effective, see src/fences.js) and leaves a gap for the session
   fountain: { kind: 'solid', c: [[0, 0, 1.6]] },
   smk_totem: { kind: 'solid', c: [[-0.9, 0, 0.2], [0.9, 0, 0.2]] },
@@ -803,7 +807,7 @@ const MESH_R = { ficus: 9.5, plane: 6.5, plane_bare: 4.5, pine: 6.5, holm: 5.2, 
 const BASE_R = { ficus: 2.0, plane: 0.6, plane_bare: 0.6, pine: 0.5, holm: 0.7, jacaranda: 0.4, tree: 0.35, aleppo: 0.35, orange: 0.3, palm_date_a: 0.55, palm_date_b: 0.6, palm_fan_a: 0.35, palm_fan_b: 0.35, palm_fan_c: 0.35 };
 const TREE_VARIANT = new Set(['plane', 'plane_bare', 'pine', 'holm']);   // models with a second individual (name + '_b')
 const TREE_LIKE = new Set(['jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
-const SCALE_R = new Set(['jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'shrub', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
+const SCALE_R = new Set(['macchia', 'jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'shrub', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
 
 
 function makePhysics(env) {
@@ -1728,10 +1732,10 @@ function* generate(S, BUD) {
   const placeTree = (x, z, kind, canopy = 0.95, tc = null) => {
     const hush = hushed(x, z);
     if (!inBounds(x, z) || road(x, z) || inB(x, z) || (!hush && treeCleared(x, z))) return false;
-    const r = { ficus: 3.2, tree: 2.2, jacaranda: 2.2, holm: 2.8, orange: 1.4, pine: 2, plane: 2.4, plane_bare: 2.4, aleppo: 2, shrub: 0.8, hedge: 0.9 }[kind] ?? 0.5;
+    const r = { ficus: 3.2, tree: 2.2, jacaranda: 2.2, holm: 2.8, orange: 1.4, pine: 2, plane: 2.4, plane_bare: 2.4, aleppo: 2, shrub: 0.8, macchia: 0.9, hedge: 0.9 }[kind] ?? 0.5;
     if (TREE_VARIANT.has(kind) && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) kind += '_b';   // (by position, not from the random stream of the tile)
     if (occHit(x, z, Math.min(r, 1.6) * 0.6)) return false;
-    const wd = nearWall(x, z, 1.1); if (wd && kind !== 'shrub') return false;
+    const wd = nearWall(x, z, 1.1); if (wd && kind !== 'shrub' && kind !== 'macchia') return false;
     let s = R(0.85, 1.2) * canopy;
     // Kerb clearance by size (the trees used to be checked only at the trunk point, so a big one at the kerb put its trunk or buttress roots on the carriageway): the trunk and its roots must clear the
     // asphalt by their own radius. A tree that is too close is moved straight away from the road to where it fits (the crown may still lean over the road, as street trees do); if it cannot be moved
@@ -2740,6 +2744,52 @@ function* generate(S, BUD) {
       }
       stats.trees_median = mn;
     }
+    // Outskirts: the walls along a lane hold back overgrown plots (photos su17 Via Palmerino, su19 Via Falsomiele, zi28 Via Roccazzo: reeds, carob, olive, cypress and oleander spill over
+    // every tufa wall). Behind each mapped wall that runs within 14 m of a road, on the side away from it, a ragged band of bushes and small trees on the bare ground: nothing in the old
+    // city, nothing where houses, asphalt or another wall are in the way. Positions come from the wall itself (hash3), so a wall grows the same band every time.
+    {
+      let wn = 0; const cap = 520 * DEN, GREENS_W = ['#5f7f3a', '#6f8a45', '#4f6f38', '#7a8f52', '#8a9160'].map(h => C(h));
+      for (let fi = 0; fi < S.fences.length && wn < cap; fi++) {
+        const f = S.fences[fi]; if (f.k !== 'w' && f.k !== 'r') continue;
+        const p = f.p; if (!p || p.length < 4) continue;
+        if (BUD.over()) yield;
+        for (let i = 0; i + 3 < p.length && wn < cap; i += 2) {
+          const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, L = hyp2(dx, dz); if (L < 3) continue;
+          const mx = ax + dx / 2, mz = az + dz / 2;
+          if (oldCity(mx, mz) || builtUp(mx, mz) > 0.6) continue;
+          const nr = nearRoad(mx, mz, 14); if (!nr) continue;
+          let nx = -dz / L, nz = dx / L; if ((nr.px - mx) * nx + (nr.pz - mz) * nz > 0) { nx = -nx; nz = -nz; }   // away from the road
+          for (let t = 0.8, q = 0; t < L - 0.5; q++) {
+            const h1 = hash3(ax * 0.37 + q, az * 0.61, 1.3), h2 = hash3(ax * 0.53, az * 0.29 + q, 2.7), h3 = hash3(q * 1.7, ax + az, 4.1);
+            t += 1.1 + h1 * 2.4;
+            const o = 1.2 + h2 * 3.2, x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
+            if (!S.inBounds(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z) || asphaltNear(x, z, 1.5)[0] < 1.5) continue;
+            const big = h3 < 0.14, kind = big ? (h3 < 0.04 ? 'aleppo' : 'tree') : h3 < 0.24 ? 'shrub' : h3 < 0.4 ? 'tree' : 'macchia';
+            if (placeTree(x, z, kind, big ? 0.75 + h2 * 0.35 : kind === 'shrub' ? 0.95 + h1 * 0.5 : kind === 'macchia' ? 0.9 + h1 * 1.1 : 0.34 + h1 * 0.3, GREENS_W[(q + fi) % GREENS_W.length])) wn++;
+          }
+        }
+      }
+      stats.trees_wild = wn;
+      // ...and the plots themselves: the bare ground of the outskirts (no street layer, no mapped land cover, no house within 3 m) is not bare in the photos but scrub, carob and olive
+      // in clumps with clearings between (a value noise of 50 m decides where the clumps are, so they have shape, and a spot always gets the same answer).
+      const kerbed = yield* rasterMaskIter([S.raised, S.green, S.paving], S.aoi, 1);
+      const anyArea = (S.areas || []).map(q => { const pts = pairs(q.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const v of pts) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < z0) z0 = v[1]; if (v[1] > z1) z1 = v[1]; } return { pts, x0, z0, x1, z1 }; });
+      const inArea = (x, z) => { for (const q of anyArea) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return true; return false; };
+      const vn = (x, z) => { const fx = x / 50, fz = z / 50, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v), h = (i, j) => hash3(i * 1.31, j * 2.17, 9.9); return (h(ix, iz) * (1 - su) + h(ix + 1, iz) * su) * (1 - sv) + (h(ix, iz + 1) * (1 - su) + h(ix + 1, iz + 1) * su) * sv; };
+      let pn = 0; const pcap = 650 * DEN, STEP = 6.5;
+      for (let gx = Math.ceil(S.x0 / STEP); gx * STEP < S.x1 && pn < pcap; gx++) {
+        if (BUD.over()) yield;
+        for (let gz = Math.ceil(S.z0 / STEP); gz * STEP < S.z1 && pn < pcap; gz++) {
+          const h1 = hash3(gx * 0.71, gz * 1.13, 5.5), h2 = hash3(gx * 1.37, gz * 0.59, 6.6), h3 = hash3(gx * 0.33, gz * 0.47, 7.7);
+          const x = (gx + h1 - 0.5) * STEP, z = (gz + h2 - 0.5) * STEP, n = vn(x, z);
+          if (n < 0.47 || h3 > (n - 0.47) * 3.2 + 0.25) continue;   // clearings, and thinner at the edge of a clump
+          if (!S.inBounds(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || nearWall(x, z, 3) || asphaltNear(x, z, 2.5)[0] < 2.5) continue;
+          const u = hash3(gx, gz, 8.8), kind = u < 0.02 ? 'aleppo' : u < 0.05 ? 'shrub' : u < 0.2 ? 'tree' : 'macchia', big = u > 0.12;
+          if (placeTree(x, z, kind, kind === 'tree' ? (big ? 0.8 + h1 * 0.4 : 0.36 + h1 * 0.34) : kind === 'shrub' ? 1 + h1 * 0.5 : kind === 'macchia' ? 0.9 + h1 * 1.4 : 0.7 + h1 * 0.3, GREENS_W[(gx + gz) & 3])) pn++;
+        }
+      }
+      stats.trees_plots = pn;
+    }
     // piazza palms: big paved squares with only a few trees get a loose ring
     let pn = 0;
     for (const a of S.areas) {
@@ -3337,7 +3387,7 @@ function* generate(S, BUD) {
 // How far (m) each model is drawn; the cell meshes are culled by distance in the scene's onBeforeRender
 const FAR = { bag_pile3: 260, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 220, bag_pile1: 220, bag_pile2: 220, bin_over: 380, cardboard: 220, dump_mattress: 260, dump_fridge: 260, dump_chair: 260, dump_sofa: 260, dump_wreck: 260, litter0: 110, litter1: 110, litter_cafe: 110, mwaste0: 160, mwaste1: 160, mcrates: 200, cafe_set: 280, cafe_set_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
   signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
-  shrub: 350, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
+  shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
 const WHITE_IC = new THREE.Color(1, 1, 1);
 let ZEBRA_MAT = null, PANEL_MAT = null;
@@ -3456,7 +3506,7 @@ export function buildProps(ctx) {
       x0, z0, x1, z1, aoi: [x0, z0, x1, z1], inBounds: (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1,
       idx: makeIndex(blds), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/streets.js sideZebrasIter, made with the tile's paint)
-      roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], green: (st.green || []).concat(st.verge || []),
+      roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], raised: (st.raised || []).concat(st.median || []), green: (st.green || []).concat(st.verge || []),
       sand: sandRings(d),
       fences: d.fences || [], areas: d.areas || [], den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
     };
