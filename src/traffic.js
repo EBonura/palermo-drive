@@ -1329,10 +1329,10 @@ Object.assign(MODELS, buildPoliceModels());
     return at;
   }
   // A Boccia (src/boccia.js): the nearest vehicle that can be slapped, within reach of (x, z) and in front of (fx, fz) when there is one there, else all round. Buses are left alone, as by the Timpulata.
-  function pick(x, z, fx, fz, reach) {
+  function pick(x, z, fx, fz, reach, skip) {   // skip(x, z): leave that one alone
     let ahead = null, ad = reach, any = null, nd = reach;
     for (const o of vs) {
-      if (o.fly || o.dead || o.ty.mass > 5) continue;
+      if (o.fly || o.dead || o.ty.mass > 5 || (skip && skip(o.x, o.z))) continue;
       const dx = o.x - x, dz = o.z - z, d = hyp2(dx, dz);
       if (d < nd) { nd = d; any = o; }
       if (d < ad && dx * fx + dz * fz > 0) { ad = d; ahead = o; }

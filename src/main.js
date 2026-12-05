@@ -28,9 +28,11 @@ import { resolveParkedContact } from './vehicle-contact.js';
 import { createPedestrians } from './pedestrians.js';
 import { createSlap } from './slap.js';
 import { createBrawl } from './brawl.js';
-import { createTempiesta } from './tempiesta.js';
+import { createTempiesta, RANGE as STORM_R } from './tempiesta.js';
 import { createBoccia } from './boccia.js';
-import { nearAlbero } from './albero-falcone.js';
+import { nearAlbero, QUIET_R } from './albero-falcone.js';
+// the Cafuḍḍa stays off the Albero Falcone: a slap reaches 2.5 m, so it is off a little past the quiet circle, and the storm further still, so nothing inside it is ever hit
+const SLAP_OFF = QUIET_R + 2.5, STORM_OFF = QUIET_R + STORM_R;
 import { createDancers } from './dancers.js';
 import { createMissions } from './missions.js';
 import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
@@ -642,13 +644,13 @@ function stealNearbyCar() {
 }
 const slap = createSlap({ scene, camera });
 function punchOnFoot() {
-  if (tempiesta.active() || nearAlbero(car.x, car.z)) return;   // no slapping at the Albero Falcone (src/albero-falcone.js)
+  if (tempiesta.active() || nearAlbero(car.x, car.z, SLAP_OFF)) return;   // no slapping at the Albero Falcone (src/albero-falcone.js)
   if (slap.start(slapContact)) sfx('swish', 1);
 }
 // the button goes down and up: a press slaps at once, and held on it is the storm for whoever has the Tempiesta; two quick presses call A Boccia for whoever has that (src/boccia.js)
 let cafuddaLastDown = -1;
 function cafuddaDown() {
-  if (nearAlbero(car.x, car.z)) return;   // none of the Cafuḍḍa at the Albero Falcone: nothing happens and nothing is spent
+  if (nearAlbero(car.x, car.z, SLAP_OFF)) return;   // none of the Cafuḍḍa at the Albero Falcone: nothing happens and nothing is spent
   const now = performance.now(), twice = now - cafuddaLastDown < 320; cafuddaLastDown = twice ? -1 : now;
   if (twice && wallet.cafuddaLevel() >= 3 && !tempiesta.active() && boccia.call(car.x, car.z, Math.sin(car.th), Math.cos(car.th))) return;
   punchOnFoot(); if (wallet.cafuddaLevel() >= 2) tempiesta.press();
@@ -1184,7 +1186,7 @@ function frame(now) {
   } else acc = 0;
   if (game.state !== 'pause') { traffic.update?.(dt, camera); pedestrians.update?.(dt, camera); }
   brawl.update(game.state === 'play' ? dt : 0, onFoot);
-  tempiesta.update(game.state === 'play' ? dt : 0, onFoot && game.state !== 'title' && !nearAlbero(car.x, car.z), car.x, groundY(car.x, car.z) + (car.deck || 0), car.z);
+  tempiesta.update(game.state === 'play' ? dt : 0, onFoot && game.state !== 'title' && !nearAlbero(car.x, car.z, STORM_OFF), car.x, groundY(car.x, car.z) + (car.deck || 0), car.z);
   boccia.update(game.state === 'play' ? dt : 0, car.x, car.z);
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);

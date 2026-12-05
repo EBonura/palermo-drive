@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { handArt } from './slap.js';
 import { sfx } from './sfx.js';
+import { nearAlbero, ALBERO_XZ, QUIET_R } from './albero-falcone.js';
 
 const VICTIM = 25, GATHER = 30, CROWD = 6, AT_LEAST = 4, LASTS = 2, GATHER_MAX = 3, REST = 12, TICK = 0.13, SCATTER = 3.5, SCATTER_MAX = 9;   // metres, seconds
 const STREET = ['coppola', 'coppola2', 'nonno', 'nonna', 'ragazzo', 'ragazzo2', 'borsa', 'signora', 'suit', 'tuta', 'teen'];   // who comes running from off the screen
@@ -17,17 +18,22 @@ export function createBoccia({ scene, camera, pedestrians, traffic, groundY, sho
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tw = new THREE.Quaternion(), roll = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), pr = new THREE.Vector3();
   let phase = 0, t = 0, rest = 0, tick = 0, vic = null, crowd = [], fromX = 0, fromZ = 0;   // phase 0 idle, 1 running in, 2 slapping, 3 walking off
 
+  // the Albero Falcone is left alone (src/albero-falcone.js): no victim and nobody of the crowd inside its quiet circle, and nobody's straight run in or off crosses it
+  const crosses = (x0, z0, x1, z1) => {
+    const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((ALBERO_XZ[0] - x0) * dx + (ALBERO_XZ[1] - z0) * dz) / l2));
+    return nearAlbero(x0 + dx * u, z0 + dz * u, QUIET_R + 1);
+  };
   const vx = () => (vic.car ? vic.car.x : vic.x), vz = () => (vic.car ? vic.car.z : vic.z);
   const offScreen = (x, y, z) => { pr.set(x, y + 1, z).project(camera); return pr.z > 1 || Math.abs(pr.x) > 1.08 || Math.abs(pr.y) > 1.08; };
   function spotOffScreen(cx, cz) {   // somewhere 13 to 18 m from the victim that the camera does not see, on ground people walk on where possible
     let best = null;
     for (let k = 0; k < 28; k++) {
       const a = Math.random() * Math.PI * 2, r = 13 + Math.random() * 5, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-      if (!offScreen(x, groundY(x, z), z)) continue;
+      if (!offScreen(x, groundY(x, z), z) || crosses(x, z, cx, cz)) continue;
       if (pedestrians.walkAt(x, z)) return [x, z];
       best ||= [x, z];
     }
-    return best || [cx + 16, cz];
+    return best || (crosses(cx + 16, cz, cx, cz) ? [cx - 16, cz] : [cx + 16, cz]);
   }
   function ringUp() {   // a place on the ring for each, in the order they stand round the victim, and off they run
     const cx = vx(), cz = vz(), R = vic.car ? vic.car.ty.L / 2 + 0.9 : 1.1;
@@ -45,7 +51,8 @@ export function createBoccia({ scene, camera, pedestrians, traffic, groundY, sho
     mesh.visible = false;
     for (const c of crowd) {
       const i = pedestrians.info(c.id); if (!i) continue;
-      const a = Math.atan2(i.x - cx, i.z - cz) + (Math.random() - 0.5) * 0.8;
+      let a = Math.atan2(i.x - cx, i.z - cz) + (Math.random() - 0.5) * 0.8;
+      for (let k = 0; k < 6 && crosses(i.x, i.z, i.x + Math.sin(a) * 20, i.z + Math.cos(a) * 20); k++) a += Math.PI / 3;   // walk off the other way round the Albero Falcone
       pedestrians.setBounce(c.id, false); pedestrians.walkTo(c.id, i.x + Math.sin(a) * 20, i.z + Math.cos(a) * 20, 4 + Math.random());
     }
     phase = 3; t = 0; rest = REST;
@@ -59,12 +66,13 @@ export function createBoccia({ scene, camera, pedestrians, traffic, groundY, sho
 
   return {
     active: () => phase !== 0,
-    state: () => ({ phase, t, rest, crowd: crowd.length, there: crowd.filter(c => c.there).length, victim: vic ? (vic.car ? 'car:' + vic.car.ty.model + (vic.car.cop ? ':cop' : '') : 'person') : null }),   // for the tests (?debug)
+    state: () => ({ phase, t, rest, crowd: crowd.length, there: crowd.filter(c => c.there).length, at: vic ? [vx(), vz()] : null, people: crowd.map(c => { const i = pedestrians.info(c.id); return i ? [i.x, i.z] : null; }), victim: vic ? (vic.car ? 'car:' + vic.car.ty.model + (vic.car.cop ? ':cop' : '') : 'person') : null }),   // for the tests (?debug)
     ready: () => phase === 0 && rest <= 0,
     // two quick presses on foot at (x, z) facing (fx, fz): true when a Boccia starts
     call(x, z, fx, fz) {
       if (phase !== 0 || rest > 0) return false;
-      const car = traffic.pick(x, z, fx, fz, VICTIM), man = pedestrians.nearestPerson(x, z, fx, fz, VICTIM);
+      const quiet = (a, b) => nearAlbero(a, b, QUIET_R + 2);
+      const car = traffic.pick(x, z, fx, fz, VICTIM, quiet), man = pedestrians.nearestPerson(x, z, fx, fz, VICTIM, quiet);
       const useCar = car && (!man || (car.ahead !== man.ahead ? car.ahead : car.d - car.v.ty.L * 0.4 <= man.d));
       if (useCar) { vic = { car: car.v, h0: car.v.h, r0: car.v.roll || 0 }; traffic.pin(car.v, 99); }
       else if (man) {
@@ -74,7 +82,7 @@ export function createBoccia({ scene, camera, pedestrians, traffic, groundY, sho
       } else return false;
       fromX = x; fromZ = z;
       const cx = vx(), cz = vz();
-      for (const r of pedestrians.recruit(cx, cz, GATHER, CROWD)) { const id = pedestrians.spawnScripted(r.v, r.x, r.z); if (id >= 0) crowd.push({ id }); }
+      for (const r of pedestrians.recruit(cx, cz, GATHER, CROWD, (a, b) => nearAlbero(a, b, QUIET_R + 1) || crosses(a, b, cx, cz))) { const id = pedestrians.spawnScripted(r.v, r.x, r.z); if (id >= 0) crowd.push({ id }); }
       while (crowd.length < AT_LEAST) {
         const [sx, sz] = spotOffScreen(cx, cz), id = pedestrians.spawnScripted(STREET[(Math.random() * STREET.length) | 0], sx, sz);
         if (id < 0) break; crowd.push({ id });

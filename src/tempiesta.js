@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { handArt } from './slap.js';
 import { sfx } from './sfx.js';
 
-const HANDS = 14, RANGE = 6.5, AFTER = 0.4, LASTS = 2.5, REST = 6, TICK = 0.11;   // seconds, metres
+export const RANGE = 6.5;   // metres: how far the storm hits (src/main.js keeps it off the Albero Falcone with it)
+const HANDS = 14, AFTER = 0.4, LASTS = 2.5, REST = 6, TICK = 0.11;   // seconds, metres
 
 export function createTempiesta({ scene, camera, hit }) {   // hit(range): slap one or two of whatever is within range; true when somebody was
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.85, 0.85), new THREE.MeshBasicMaterial({ map: handArt(), alphaTest: 0.4, side: THREE.DoubleSide, toneMapped: false }), HANDS);

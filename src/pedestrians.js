@@ -1401,10 +1401,10 @@ export function createPedestrians(env) {
     return out;
   }
   // the nearest of the crowd within r of (x, z), in front of (fx, fz) when there is one there, else all round: { x, z, d, ahead } or null (A Boccia's victim)
-  function nearestPerson(x, z, fx, fz, r) {
+  function nearestPerson(x, z, fx, fz, r, skip) {   // skip(x, z): leave that one alone
     let ai = -1, ad = r, ni = -1, nd = r;
     for (let i = 0; i < N.n; i++) {
-      if (ST[i] >= FLY || VAR[i] === WCV || VAR[i] === HEALV || VAR[i] === CHAIRV) continue;
+      if (ST[i] >= FLY || VAR[i] === WCV || VAR[i] === HEALV || VAR[i] === CHAIRV || (skip && skip(X[i], Z[i]))) continue;
       const dx = X[i] - x, dz = Z[i] - z, d = hyp2(dx, dz);
       if (d < nd) { nd = d; ni = i; }
       if (d < ad && dx * fx + dz * fz > 0) { ad = d; ai = i; }
