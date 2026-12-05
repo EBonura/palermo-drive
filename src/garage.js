@@ -131,7 +131,7 @@ export const PARTS = [
     O('timpulata', 'Timpulata', 'Timpulata', 150, { desc_it: 'A stissa buaffa, ma vulanu puru i machini.', desc_en: 'The same slap, and cars fly too.' }),
     O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400, { desc_it: 'Teni premutu: timpulati runnegghé.', desc_en: 'Hold the button: many hands slap everything around you.' }),
     // the last (the owner, 5 December 2026): two quick presses and the people around run in, ring one victim and slap it all together (src/boccia.js)
-    O('boccia', 'A Boccia', 'A Boccia', 600, { desc_it: "Unu 'n menzu e tutti l'avutri ci rùnunu timpulati 'nsèmmula.", desc_en: 'One in the middle, and everyone else slaps them at once.' })] },
+    O('boccia', 'A Boccia', 'A Boccia', 600, { desc_it: "Tocca rui voti: unu 'n menzu e tutti l'avutri ci rùnunu timpulati 'nsèmmula.", desc_en: 'Double-tap: one in the middle, and everyone else slaps them at once.' })] },
 ];
 // ---------------------------------------------------------------------------------------------
 // Stats (the owner, 5 December 2026): six, shown in the Garage as bars of STAT_TICKS ticks. A vehicle fills up to 9 with its own stats (VEHICLES), the parts it wears
