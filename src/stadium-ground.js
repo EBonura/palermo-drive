@@ -23,8 +23,18 @@ export function pitchDepth(x, z) {
   }
   return inside ? Math.sqrt(d2) : -1;
 }
+// The Stadio delle Palme (src/lmc-venues.js draws its track and pitch) stands on a platform too: the terrain under its oval varies from 47.3 to 47.9 m, and drawn on the ground the
+// pitch went under it where the tile's fine heights came after the model. The platform is the 400 m oval out to the apron plus PALME_RAMP metres of ramp (PALME_R from the axis).
+export const PALME_Y = 48.0, PALME_C = [-1807.5, -4332.0], PALME_TH = 1.0516, PALME_S = 84.39, PALME_R = 53, PALME_RAMP = 5;
+const PA_A = [Math.cos(PALME_TH), Math.sin(PALME_TH)];
+function palmeDepth(x, z) {
+  const dx = x - PALME_C[0], dz = z - PALME_C[1]; if (dx * dx + dz * dz > (PALME_S / 2 + PALME_R) ** 2) return -1;
+  const s = dx * PA_A[0] + dz * PA_A[1], t = -dx * PA_A[1] + dz * PA_A[0], sc = Math.max(-PALME_S / 2, Math.min(PALME_S / 2, s)), d = PALME_R - Math.hypot(s - sc, t);
+  return d > 0 ? d : -1;
+}
 // the terrain y at a point, pulled up to the platform
 export function pitchGround(x, z, y) {
+  const e = palmeDepth(x, z); if (e > 0) { const t = Math.min(1, e / PALME_RAMP); return y + (PALME_Y - y) * t * t * (3 - 2 * t); }
   const d = pitchDepth(x, z); if (d < 0) return y;
   const t = Math.min(1, d / PITCH_RAMP);
   return y + (PITCH_Y - y) * t * t * (3 - 2 * t);

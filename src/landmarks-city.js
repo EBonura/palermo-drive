@@ -62,7 +62,8 @@ import { MONUMENTS } from './lmc-monuments.js';   // statues, columns, obelisks,
 import { UNI } from './lmc-uni.js';   // the University campus (src/lmc-uni.js)
 import { ALBERO_FALCONE } from './lmc-falcone.js';
 import { SCHOOL_LANDMARKS } from './lmc-schools.js';
-import { CULTURE_LANDMARKS } from './lmc-culture.js';   // the puppet theatres, the Fontana del Garraffello, the mosque's board, the stations of the passante (src/lmc-culture.js)   // every school, kindergarten, liceo and university site: railings, gate, name board, flags, warning signs (src/lmc-schools.js)   // the Albero Falcone on Via Notarbartolo, a quiet memorial (src/lmc-falcone.js)
+import { CULTURE_LANDMARKS } from './lmc-culture.js';   // the puppet theatres, the Fontana del Garraffello, the mosque's board, the stations of the passante (src/lmc-culture.js)
+import { VENUE_LANDMARKS } from './lmc-venues.js';   // the Stadio delle Palme, the Palasport di Fondo Patti, the PalaOreto, the Ecomuseo in the ex Deposito Locomotive (src/lmc-venues.js)
 
 export const CITY_LANDMARKS = [
   POLITEAMA, STADIO, UTVEGGIO, SANTUARIO, ZISA, CUBA, EREMITI, PONTE_AMM, NORMANNI,
@@ -89,6 +90,7 @@ export const CITY_LANDMARKS = [
   ...UNI,
   ALBERO_FALCONE,
   ...CULTURE_LANDMARKS,
+  ...VENUE_LANDMARKS,
 ];
 // the schools go last: a school whose street front is a building another landmark replaces keeps its railing and gate but hangs no board or flags on that front
 { const taken = new Set(CITY_LANDMARKS.flatMap(l => l.skipIds || [])); for (const l of SCHOOL_LANDMARKS) { if (l.school && taken.has(l.school.wb)) l.school.wall = null; CITY_LANDMARKS.push(l); } }
