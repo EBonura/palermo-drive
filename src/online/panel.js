@@ -70,11 +70,40 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
 .mpx-go.fol { background: none; box-shadow: inset 0 0 0 1.5px #00c8f0; color: #00e1ff; }   /* Smetti */
 .mpx-go:disabled { background: rgba(255,255,255,.1); color: rgba(255,255,255,.5); cursor: default; }
 @media (max-height: 460px) { .mpx-list { max-height: calc(100vh - 170px); } .mpx-r { padding-top: 4px; padding-bottom: 4px; } }
+.mpx-txt small { text-transform: uppercase; }
+.mpx.t-drop { --mpx-tone: #ffb020; }   /* dropped and coming back: amber, turning */
+.mpx.t-drop .mpx-ring { border-color: #ffb020; border-style: dotted; }
+.mpx.t-wait .mpx-ring, .mpx.t-drop .mpx-ring { animation: mpx-spin 1.6s linear infinite; }
+@keyframes mpx-spin { to { transform: rotate(360deg); } }
+.mpx.t-drop .mpx-talk { display: none; } .mpx.t-drop .mpx-cap { padding-right: 12px; }
+.mpx-stat { padding: 9px 8px 6px; }
+.mpx-steps { display: flex; gap: 4px; }
+.mpx-st { flex: 1; display: flex; flex-direction: column; gap: 4px; font: 600 10.5px/1 var(--pd-cond, system-ui, sans-serif); letter-spacing: .07em; text-transform: uppercase; }
+.mpx-st i { display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); }
+.mpx-st.ok i { background: #3ddc84; } .mpx-st.ok { color: #bff3d5; }
+.mpx-st.now i { background: linear-gradient(90deg, #8a949a 0 55%, rgba(255,255,255,.14) 55%); }
+.mpx-st.bad i { background: var(--mpx-tone); } .mpx-st.bad { color: var(--mpx-tone); }
+.mpx-st.off { opacity: .45; }
+.mpx-sm { margin: 9px 0 0; font: 600 12.5px/1.35 var(--pd-sans, system-ui, sans-serif); }
+.mpx-sm:empty { display: none; }
+.mpx-srow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.mpx-srow[hidden] { display: none; }
+.mpx-bar { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+.mpx-bar b { display: block; height: 100%; background: var(--mpx-tone); transition: width .25s linear; }
+.mpx-bar[hidden] { display: none; }
+.mpx-cnt { flex: none; font: 700 11.5px/1 var(--pd-cond, system-ui, sans-serif); letter-spacing: .05em; color: var(--mpx-tone); }
+.mpx-note { flex: 1; font: 500 11.5px/1.2 var(--pd-sans, system-ui, sans-serif); opacity: .8; }
+.mpx-note:empty, .mpx-cnt:empty { display: none; }
+.mpx-retry { flex: none; height: 26px; padding: 0 11px; border: 0; border-radius: 13px; background: none; box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.45); color: #f5c4da; font: 700 11px/26px var(--pd-cond, system-ui, sans-serif); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.mpx-retry.hot { background: #e8559a; color: #1a0b12; box-shadow: none; }
+.mpx-retry[hidden] { display: none; }
+.mpx-stat + .mpx-le, .mpx-stat + .mpx-le + .mpx-r { border-top: 1px solid rgba(255,255,255,.07); }
+@media (prefers-reduced-motion: reduce) { .mpx.t-wait .mpx-ring, .mpx.t-drop .mpx-ring { animation: none; } }
 `;
 const GO = { follow: '<path d="M12 3l7 17-7-4-7 4z"/>', join: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.300"/>', stop: '<path d="M6 6l12 12M18 6L6 18"/>', wait: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>' };
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L15 5v14L3 13.5z"/><path d="M6 14.5l1.2 5h3L9.500 16"/><path d="M18 9l3-1.500M18.500 12H22M18 15l3 1.500"/></svg>';   // a megaphone with lines coming out: the button is for shouting
 
-export function createPanel({ zone, onTalk, onList, onGo }) {
+export function createPanel({ zone, onTalk, onList, onGo, onRetry }) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const root = el('div', 'mpx pd-p2p'); root.setAttribute('role', 'group');   // pd-p2p: hidden in the Garage by the page rule in src/p2p/p2p.js
@@ -114,7 +143,21 @@ export function createPanel({ zone, onTalk, onList, onGo }) {
   // The rows are kept and only their words change: rebuilding them four times a second while players move swallowed a tap that fell between a press and its release.
   let listSig = '';
   const emptyEl = el('div', 'mpx-le'), rowsBy = new Map();
-  list.append(emptyEl);
+  // the connection status at the top of the open card: three steps (Internet, Server, City) lit as far as the connection gets, a sentence, and a countdown or a count with Retry where it helps
+  const stat = el('div', 'mpx-stat'), steps = el('div', 'mpx-steps'), stEls = [0, 1, 2].map(() => { const d = el('div', 'mpx-st'); d.append(el('i'), el('span')); steps.appendChild(d); return d; });
+  const sMsg = el('p', 'mpx-sm'), sRow = el('div', 'mpx-srow'), bar = el('div', 'mpx-bar'), barB = el('b'), cnt = el('span', 'mpx-cnt'), note = el('span', 'mpx-note'), retry = el('button', 'mpx-retry');
+  retry.type = 'button'; bar.appendChild(barB); sRow.append(bar, note, cnt, retry); stat.append(steps, sMsg, sRow); stat.setAttribute('role', 'status');
+  press(retry, e => { e.stopPropagation?.(); retry.blur(); onRetry?.(); });
+  list.append(stat, emptyEl);
+  function setStat(S) {
+    stat.hidden = !S; if (!S) return;
+    S.steps.forEach((k, i) => { stEls[i].className = 'mpx-st ' + k; stEls[i].lastChild.textContent = S.labels[i]; });
+    sMsg.textContent = S.msg || '';
+    const hasBar = S.bar != null; bar.hidden = !hasBar; if (hasBar) barB.style.width = Math.round(Math.max(0, Math.min(1, S.bar)) * 100) + '%';
+    cnt.textContent = S.cnt || ''; note.textContent = S.note || '';
+    retry.hidden = !S.retry; retry.textContent = S.retry || ''; retry.classList.toggle('hot', !!S.hot);
+    sRow.hidden = !hasBar && !S.cnt && !S.note && !S.retry;
+  }
   function rowFor(h) {
     let r = rowsBy.get(h); if (r) return r;
     const row = el('div', 'mpx-r'), t = el('div', 'mpx-rt'), n = el('div', 'mpx-rn'), l = el('div', 'mpx-rl'), name = el('b'), veh = el('small'), place = el('span'), dist = el('span'), b = el('button', 'mpx-go');
@@ -126,7 +169,7 @@ export function createPanel({ zone, onTalk, onList, onGo }) {
     root.classList.toggle('list', !!L.open);
     if (!L.open) { listSig = ''; return; }
     const sig = JSON.stringify(L); if (sig === listSig) return; listSig = sig;
-    emptyEl.textContent = L.empty; emptyEl.hidden = L.rows.length > 0;
+    setStat(L.status); emptyEl.textContent = L.empty || ''; emptyEl.hidden = L.rows.length > 0 || !L.empty;
     const keep = new Set();
     L.rows.forEach((d, i) => {
       const r = rowFor(d.h); keep.add(d.h);
@@ -138,7 +181,7 @@ export function createPanel({ zone, onTalk, onList, onGo }) {
       if (r.bt.textContent !== d.goLabel) r.bt.textContent = d.goLabel;
       if (r.ik !== d.kind) { r.ik = d.kind; r.bi.innerHTML = GO[d.kind] || ''; }
       r.b.className = 'mpx-go' + (d.fol ? ' fol' : d.near ? ' near' : ''); r.b.disabled = !d.go;
-      if (list.children[i + 1] !== r.row) list.insertBefore(r.row, list.children[i + 1] || null);   // in order, moved only when the order changed
+      if (list.children[i + 2] !== r.row) list.insertBefore(r.row, list.children[i + 2] || null);   // in order, moved only when the order changed
     });
     for (const [h, r] of rowsBy) if (!keep.has(h)) { r.row.remove(); rowsBy.delete(h); }
   }

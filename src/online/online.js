@@ -394,12 +394,54 @@ export function createOnline(env) {
     return out;
   }
   // online not working: the capsule opens on the reason instead of a list of players (the owner, 5 Dec 2026: the line above the capsule pushed the call card about on a phone)
-  const whyText = () => { const why = whyNot.state, bad = why && describe(why, lang(), Date.now()); return bad ? bad.msg : (lang() === 'en' ? 'Connecting…' : 'Mi staiu cunnittiennu…'); };
+  // The exact connection state, from what the game knows: the phone's network (navigator.onLine), the link's attempts and waits (src/online/link.js), the relay's own reason (src/online/status.js),
+  // and whether we were connected a moment ago. It gives the closed capsule its title and small line, and the open card its three steps, sentence, countdown and Retry (the owner's approved mockups, 5 Dec 2026).
+  // PALERMITAN: drafts, for the owner's corrections.
+  let hadReady = false, waitTotal = 0, lastWait = 0;
+  const hhmm = t => { try { return new Date(t).toLocaleTimeString(lang() === 'en' ? 'en-GB' : 'it-IT', { hour: '2-digit', minute: '2-digit', hour12: false }); } catch (e) { return ''; } };
+  const secs = ms => { const s = Math.max(1, Math.ceil(ms / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const inTime = ms => { const s = Math.max(1, Math.ceil(ms / 1000)); if (s < 60) return `${s} s`; const m = Math.ceil(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+  function netPhase() {
+    const L = [tr('Internet', 'Internet'), tr('Server', 'Server'), tr('Città', 'City')], T = link.tries, n = Math.min(T, link.fails + 1);
+    const wait = link.waitMs; if (wait > lastWait + 50) waitTotal = wait; lastWait = wait;
+    const fill = waitTotal > 0 ? 1 - wait / waitTotal : 0, retry = tr('Riprova ora', 'Try now');
+    if (ready) return { tone: '', steps: ['ok', 'ok', 'ok'], labels: L };
+    if (typeof navigator !== 'undefined' && navigator.onLine === false)
+      return { tone: 'off', title: tr('Sienza internet', 'No internet'), sub: tr('u telefonu un è cunnissu', 'the phone is offline'), steps: ['bad', 'off', 'off'], labels: L,
+        msg: tr('U telefonu un àvi rete. Comu torna, mi cunnettu sulu.', 'The phone has no network. When it comes back the game connects by itself.') };
+    const why = whyNot.state;
+    if (why === 'quota' || why === 'budget') {
+      const d = new Date(), back = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1), bad = describe(why, lang(), Date.now());
+      return { tone: 'done', title: bad.pill, sub: tr(`torna i ${hhmm(back)} · tra ${inTime(back - Date.now())}`, `back at ${hhmm(back)} · in ${inTime(back - Date.now())}`), steps: ['ok', 'ok', 'bad'], labels: L, msg: bad.msg };
+    }
+    if (why === 'full') {
+      const w = link.state === 'wait';
+      return { tone: 'full', title: tr('Online chinu', 'Online full'), sub: w ? tr(`riprovu tra ${inTime(wait)}`, `retrying in ${inTime(wait)}`) : tr('riprovu ora', 'retrying now'), steps: ['ok', 'ok', 'bad'], labels: L,
+        msg: tr('U server c’è, ma ora siemu truappu. Appena si libbira un postu trasi.', 'The server is there, but the city is full. You get in as soon as a place frees up.'),
+        bar: w ? fill : null, cnt: w ? secs(wait) : '', retry: w ? retry : '' };
+    }
+    if (link.state === 'wait' && link.stopped) {
+      if (hadReady) hadReady = false;   // given up on coming back: it is no longer a drop
+      return { tone: 'off', title: tr('Online un funziona', 'Online not working'), sub: tr(`prossimu versu i ${hhmm(Date.now() + wait)}`, `next try around ${hhmm(Date.now() + wait)}`), steps: ['ok', 'bad', 'off'], labels: L,
+        msg: tr(`${T} tentativi e nenti. Riprovu sulu na vota ogni ura, pi un consumari.`, `${T} tries and nothing. The game now tries once an hour, to save data.`),
+        note: link.lastAt ? tr(`Urtimu tentativu: ${hhmm(link.lastAt)}`, `Last try: ${hhmm(link.lastAt)}`) : '', retry, hot: true };
+    }
+    if (hadReady) {   // we were connected a moment ago
+      return { tone: 'drop', title: tr('Cunnissioni persa', 'Connection lost'), sub: tr(`mi ricunnettu… ${n} ri ${T}`, `reconnecting… ${n} of ${T}`), steps: ['ok', 'now', 'off'], labels: L,
+        msg: tr('A cunnissioni cariu. L’avutri tuòrnanu appena mi ricunnettu.', 'The connection dropped. The others come back as soon as it reconnects.'), bar: n / T, cnt: `${n} / ${T}` };
+    }
+    if (link.state === 'wait')
+      return { tone: 'off', title: tr('U server un rispunni', 'Server not answering'), sub: tr(`riprovu tra ${inTime(wait)}`, `retrying in ${inTime(wait)}`), steps: ['ok', 'bad', 'off'], labels: L,
+        msg: tr('Internet c’è, ma u server un rispunni. Tu intantu joca.', 'The internet works, but the server does not answer. Keep playing meanwhile.'), bar: fill, cnt: secs(wait), retry };
+    return { tone: 'wait', title: tr('Mi cunnettu…', 'Connecting…'), sub: tr(`tentativu ${n} ri ${T}`, `attempt ${n} of ${T}`), steps: ['ok', 'now', 'off'], labels: L,
+      msg: tr('Staiu circannu u server ri Palermu Drive.', 'Looking for the Palermo Drive server.'), bar: n / T, cnt: `${n} / ${T}` };
+  }
   function listView(now) {
-    if (!ready) return { open: true, empty: whyText(), rows: [] };
+    const ph = netPhase();
+    if (!ready) return { open: true, status: ph, empty: '', rows: [] };
     const en = lang() === 'en', wait = Math.ceil((JUMP_GAP_MS - (now - lastJump)) / 1000), ents = rosterEntries();
     return {
-      open: true,
+      open: true, status: ph,
       empty: roster || onlineCount <= 1 ? (en ? 'Nobody else is online right now.' : 'Nessun altro è online adesso.') : (en ? 'Asking who is online…' : 'Cerco chi è online…'),
       rows: ents.map(({ e, x, z, d }) => {
         const near = d < DRAW_R, v = e.info.vehicle === FOOT ? { name_it: 'A piedi', name_en: 'On foot' } : VEHICLES[e.info.vehicle] || VEHICLES[0];
@@ -458,7 +500,7 @@ export function createOnline(env) {
     ev('join', { handle: h, d: Math.round(it.d) }); stopFollow(''); pendingFollow = h; pendingUntil = now + 30000;   // once there, follow them
     game.goTo(it.x, it.z);
   }
-  const panel = createPanel({ zone: zone('social'), onTalk: toggleWheel, onList: toggleList, onGo: joinPlayer });
+  const panel = createPanel({ zone: zone('social'), onTalk: toggleWheel, onList: toggleList, onGo: joinPlayer, onRetry: () => { link.ask(); if (listOpen) panel.setList(listView(performance.now())); } });
   addEventListener('pointerdown', e => { if (listOpen && !panel.root.contains(e.target)) closeList(); }, true);   // a tap anywhere else folds the list away (and still does what it was for: the pads keep driving)
   // T opens and closes it, 1 to 8 pick, Escape closes: in the capture phase, ahead of the game's own handler (src/ui.js adds its listener later)
   addEventListener('keydown', e => {
@@ -750,7 +792,7 @@ export function createOnline(env) {
 
 
   // Solo by choice means no connection at all: the socket is closed and not reopened until the player says yes again. A page that starts solo never opens it.
-  function goOffline() { link.want(false); whyNot.reset(); forgetAll(); }
+  function goOffline() { link.want(false); whyNot.reset(); forgetAll(); hadReady = false; }
   // a page that is not being played (paused, in the Garage, in the background) has no frames, so update() below does not run there: this timer is what lets go of the relay after IDLE ms. The next frame back reopens it
   setInterval(() => { if (link.state !== 'idle' && performance.now() - activeAt > IDLE) link.want(false); }, 5000);
   addEventListener('offline', () => link.want(false));
@@ -789,23 +831,24 @@ export function createOnline(env) {
     const now = performance.now();
     const playing = game.state === 'play', on = online();
     if (playing || (mapOpen && on)) activeAt = now;   // the start map counts as being played, for IDLE
-    if (link.state === 'idle' && whyNot.state) whyNot.reset();   // not trying any more (solo, paused too long): an old reason is not shown when it starts again
+    if (link.state === 'idle') { if (whyNot.state) whyNot.reset(); hadReady = false; }   // not trying any more (solo, paused too long): an old reason is not shown when it starts again
     const why = on && !ready ? whyNot.state : null, bad = why && describe(why, lang(), Date.now());
     netToasts(on && (playing || started), bad, why);   // (nothing about the relay over the title or the start map before the first drive)
     const listHold = listPaused && game.state === 'pause';   // paused by the Online list: the capsule and the list stay
     if (!on || !(playing || listHold)) panel.set({ show: false, title: '', sub: '', label: '' });
     else if (!ready) {   // nobody to talk to: connecting (quiet), or the reason there is nobody
-      panel.set(bad ? { show: true, tone: bad.tone, title: bad.pill, sub: '', idle: true, label: '' } : { show: true, tone: 'wait', title: 'Online…', sub: '', idle: true, label: '' });
+      const ph = netPhase(); panel.set({ show: true, tone: ph.tone, title: ph.title, sub: ph.sub, idle: true, label: '' });
     } else {   // the multiplayer section: how many are connected, how many of them can see what we say (within DRAW_R)
       let linked = 0; for (const p of others.values()) if (p.held !== false) linked++;
       const total = Math.max(onlineCount, linked + 1);
       let hear = 0; for (const p of others.values()) if (Number.isFinite(p.x) && now - p.lastRx < STALE_FAR_MS && Math.hypot(p.x - car.x, p.z - car.z) <= SAY_R) hear++;
       const near = inReach();
+      hadReady = true;
       if (!toldOnline) { toldOnline = true; dispatchEvent(new Event('pd-online')); }
       panel.set({
         show: true, idle: !near, open: wheel.isOpen, label: tr('Abbannìa', 'Shout'), word: tr('Abbannìa', 'Shout'),
         title: total > 1 ? tr(`${total} giocatori online`, `${total} players online`) : 'Online',   // everybody connected, us included (the relay's count): the players the relay sends us are only the nearest few plus two far ones, so that was always 2 or so
-        sub: total <= 1 ? tr('ancora nessuno', 'no one yet') : hear ? tr(`${hear} ${hear === 1 ? 'vicino' : 'vicini'}`, `${hear} nearby`) : tr('nessuno vicino', 'nobody nearby'),   // the players who hear what you say (within SAY_R), not a distance (the owner, 21 Nov 2026)
+        sub: tr('cunnissu · ', 'connected · ') + (total <= 1 ? tr('ancora nessuno', 'no one yet') : hear ? tr(`${hear} ${hear === 1 ? 'vicino' : 'vicini'}`, `${hear} nearby`) : tr('nessuno vicino', 'nobody nearby')),   // the players who hear what you say (within SAY_R), not a distance (the owner, 21 Nov 2026)
       });
     }
     if (wheel.isOpen && !(on && playing && inReach())) wheel.close();   // nobody within reach any more, or paused: nothing to say
