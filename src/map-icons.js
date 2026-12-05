@@ -84,7 +84,6 @@ export function drawIcon(g, kind, x, y, r, o = {}) {
     g.stroke();
     glyph(g, kind);
     if (o.night) { g.fillStyle = '#c8d4ff'; g.beginPath(); g.arc(12, -12, 6, 0, 7); g.fill(); g.fillStyle = '#1d2a5a'; g.beginPath(); g.arc(14.5, -13.5, 5, 0, 7); g.fill(); }
-    if (o.on) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 14.5, 0, 7); g.stroke(); }
   }
   g.restore();
 }

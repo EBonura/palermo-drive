@@ -45,13 +45,14 @@ const C = {
 };
 
 export function createStartMap({ host, world, D, spots, quarters, getLang, getCar, getEvents, getPlayers, getTapes, getMarkers, onStart }) {
-  host.innerHTML = `<canvas class="pd-mp-cv" aria-hidden="true"></canvas>
+  host.innerHTML = `<canvas class="pd-mp-cv" aria-hidden="true"></canvas><canvas class="pd-mp-sel" aria-hidden="true" style="display:none"></canvas>
     <div class="pd-mp-bar"><button class="pd-mp-ev" type="button" data-nav data-map="events" aria-pressed="true"><i></i><span data-t="events"></span></button><button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button><span class="pd-mp-tools"><button class="pd-mp-btn" type="button" data-nav data-map="zout" data-t="zout" data-a="1">&minus;</button><button class="pd-mp-btn" type="button" data-nav data-map="zin" data-t="zin" data-a="1">+</button></span></div>
     <div class="pd-mp-leg" hidden></div>
     <div class="pd-mp-pop" hidden><div class="pd-mp-pt"></div><div class="pd-mp-ps"></div>
       <button class="pd-btn sm drive" type="button" data-nav data-do="mapgo"><span class="pd-in"><span class="pd-l1" data-t="here"></span></span></button></div>
     <div class="pd-mp-hint"></div>`;
   const cv = host.querySelector('.pd-mp-cv'), g = cv.getContext('2d');
+  const ov = host.querySelector('.pd-mp-sel'), og = ov.getContext('2d');   // the chosen pin alone, on its own small canvas, so it can hop every frame without the whole map being drawn again
   cv.style.opacity = '0';   // shown only once every layer is in (the owner, 22 Nov 2026: wait a moment longer rather than see the map fill in)
   const pop = host.querySelector('.pd-mp-pop'), popT = pop.querySelector('.pd-mp-pt'), popS = pop.querySelector('.pd-mp-ps'), hint = host.querySelector('.pd-mp-hint');
   const evBtn = host.querySelector('.pd-mp-ev'), lgBtn = host.querySelector('.pd-mp-lg'), legEl = host.querySelector('.pd-mp-leg');
@@ -282,21 +283,41 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     for (const p of order) {
       const x = sx(p.x), y = sy(p.z); if (x < -40 || y < -50 || x > W + 40 || y > H + 40) continue;
       const on = sel && sel.ref === p.ref;
-      g.save(); g.translate(x, y); g.scale(on ? sz * 1.25 : sz, on ? sz * 1.25 : sz);
-      if (p.kind === 'spot') {
-        g.shadowColor = 'rgba(20,8,16,.35)'; g.shadowBlur = 4; g.shadowOffsetY = 2;
-        g.fillStyle = on ? '#ff7ab8' : '#e8559a'; g.fill(PIN); g.shadowColor = 'transparent';
-        g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(PIN);
-        g.fillStyle = '#0b0709'; g.beginPath(); g.arc(0, -17, 3.6, 0, 7); g.fill();
-        if (on) { g.lineWidth = 2.5; g.strokeStyle = '#f48fbc'; g.beginPath(); g.arc(0, -17, 13, 0, 7); g.stroke(); }   // the chosen pin wears a pink ring, the one the popup's tail points at
-      } else { eventPin(p.ref, on); if (on) { g.lineWidth = 2.5; g.strokeStyle = '#f48fbc'; g.beginPath(); g.arc(0, -14, 16, 0, 7); g.stroke(); } }
-      g.restore();
+      if (!on) { g.save(); g.translate(x, y); g.scale(sz, sz); pinShape(g, p, false); g.restore(); }   // the chosen one hops on its own canvas (drawSel)
       if (k >= 0.12 && p.kind === 'spot') pinLabels.push([p.ref.name.replace(/ \(.*/, ''), x, y + 11, 12]);
     }
     if (sel) { const x = sx(sel.x), y = sy(sel.z); if (!(k >= 0.12 && sel.kind === 'spot')) pinLabels.push([sel.name.replace(/ \(.*/, ''), x, y + 12, 13]); }
   }
-  function eventPin(e, on) { // the kind's own icon (src/map-icons.js); a night event gets a dark ring and a moon
-    drawIcon(g, e.kind, 0, -14, 12, { night: !!e.night, on });
+  function pinShape(c, p, on) { // a place's pink pin or an event's own icon (src/map-icons.js; a night event gets a dark ring and a moon), its tip at the origin
+    if (p.kind === 'spot') {
+      c.shadowColor = 'rgba(20,8,16,.35)'; c.shadowBlur = 4; c.shadowOffsetY = 2;
+      c.fillStyle = on ? '#ff7ab8' : '#e8559a'; c.fill(PIN); c.shadowColor = 'transparent';
+      c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(PIN);
+      c.fillStyle = '#0b0709'; c.beginPath(); c.arc(0, -17, 3.6, 0, 7); c.fill();
+    } else drawIcon(c, p.ref.kind, 0, -14, 12, { night: !!p.ref.night, on });
+  }
+  // The chosen pin: no ring round it, it hops instead (the owner, 5 Dec 2026: "remove the circle and do a nice loop animation for the pin"). Up and down, a little
+  // squash as it lands, its shadow shrinking under it while it is up, then a rest; 1.3 s a loop. Still, a touch raised, for players who ask the system for less motion.
+  const OW = 80, OH = 92, OX = 40, OY = 70;   // the small canvas, CSS px, and where the pin's tip (or a thing's foot) sits in it
+  let ovOn = false;
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function drawSel() {
+    if (!sel || !shown || cv.style.opacity === '0') { if (ovOn) { ov.style.display = 'none'; ovOn = false; } return false; }
+    const x = sx(sel.x), y = sy(sel.z), w = Math.round(OW * dpr), h = Math.round(OH * dpr);
+    if (!ovOn) { ov.style.display = ''; ovOn = true; }
+    if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; } else { og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, w, h); }
+    ov.style.transform = `translate(${(x - OX).toFixed(1)}px, ${(y - OY).toFixed(1)}px)`;
+    const still = calm(), ph = still ? 0 : (performance.now() % 1300) / 1300;
+    const up = still ? 0.35 : ph < 0.5 ? Math.sin(Math.PI * ph / 0.5) : 0, sq = !still && ph >= 0.5 && ph < 0.72 ? Math.sin(Math.PI * (ph - 0.5) / 0.22) : 0;
+    const ease = up * (2 - up);   // a softer top
+    og.setTransform(dpr, 0, 0, dpr, 0, 0); og.translate(OX, OY);
+    let foot = 0, s = 1;
+    if (sel.kind === 'thing') { s = clamp(6.5 + k * 9, 6.5, 10) * 1.3; foot = s; } else s = clamp(0.8 + k * 1.2, 0.8, 1.15) * 1.25;
+    og.fillStyle = `rgba(20,8,16,${(0.3 - 0.16 * ease).toFixed(3)})`; og.beginPath(); og.ellipse(0, foot, (sel.kind === 'thing' ? s * 0.7 : 7 * s) * (1 - 0.3 * ease), 2.6 * s ** (sel.kind === 'thing' ? 0 : 1) * (1 - 0.3 * ease), 0, 0, 7); og.fill();
+    og.translate(0, foot - (sel.kind === 'thing' ? s * 0.5 : 6.5 * s) * ease); og.scale(1 + 0.1 * sq, 1 - 0.12 * sq);   // squashed from its foot
+    if (sel.kind === 'thing') drawIcon(og, sel.icon, 0, -foot, s, { found: sel.found });
+    else { og.scale(s, s); pinShape(og, { kind: sel.kind, ref: sel.ref }, true); }
+    return !still;
   }
   // ---------- things: the tapes (src/tapes.js) and the stalls, the shrine and the friends' stops of the minimap. Small, at their own spot, over the pins' tips; a tap names them (no start from them) ----------
   const things = [];
@@ -309,8 +330,8 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     const r = clamp(6.5 + k * 9, 6.5, 10);
     for (const t of things) {
       const x = sx(t.x), y = sy(t.z); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
-      const on = sel && sel.kind === 'thing' && sel.x === t.x && sel.z === t.z;
-      drawIcon(g, t.icon, x, y, on ? r * 1.3 : r, { found: t.found, on });
+      if (sel && sel.kind === 'thing' && sel.x === t.x && sel.z === t.z) continue;   // the chosen one hops on its own canvas (drawSel)
+      drawIcon(g, t.icon, x, y, r, { found: t.found });
     }
   }
   function pickThing(px, py, thr) {
@@ -366,13 +387,14 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     if (dirty) draw();
     if (cv.style.opacity === '0' && isReady()) cv.style.opacity = '';   // the first frame with everything drawn
     placePop();
+    if (drawSel()) schedule();   // the chosen pin keeps hopping while it is chosen
     if (terrainJob || !M || !data || !isReady()) schedule();
   }
 
   // ---------- popup ----------
   function placePop() {
     if (!sel || pop.hidden) return;
-    const x = sx(sel.x), y = sy(sel.z), up = sel.kind === 'thing' ? 12 : sel.kind === 'event' ? 32 : 30, top = y - up - popH - 8 < 56;
+    const x = sx(sel.x), y = sy(sel.z), up = sel.kind === 'thing' ? 20 : sel.kind === 'event' ? 40 : 38, top = y - up - popH - 8 < 56;
     const px = clamp(x, popW / 2 + 8, W - popW / 2 - 8), py = top ? y + 12 : y - up - 8;
     pop.style.transform = `translate(${Math.round(px - popW / 2)}px, ${Math.round(top ? py : py - popH)}px)`;
     pop.style.setProperty('--tx', clamp(x - (px - popW / 2), 16, popW - 16) + 'px');
@@ -514,7 +536,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       const place = () => { W = 0; resize(); if (!W && shown && tries++ < 60) { requestAnimationFrame(place); return; } limits(); fit(); clampView(); mark(); };
       place();
     },
-    hide() { shown = false; clearInterval(playersT); closePop(); toggleLegend(false); if (raf) { cancelAnimationFrame(raf); raf = 0; } cv.width = cv.height = 1; },   // a full-screen canvas is 15 MB at pixel ratio 2: show() sizes it again
+    hide() { shown = false; clearInterval(playersT); closePop(); toggleLegend(false); if (raf) { cancelAnimationFrame(raf); raf = 0; } cv.width = cv.height = 1; ov.style.display = 'none'; ovOn = false; },   // a full-screen canvas is 15 MB at pixel ratio 2: show() sizes it again
     resize,
     applyLang,
     isOpenPop: () => !!sel,
