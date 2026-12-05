@@ -758,7 +758,7 @@ function walkPhysics(dt) {
   footTurn += (turn * FOOT_TURN - footTurn) * (1 - Math.exp(-(turn ? 9 : 25) * dt));   // a tap is a small turn, and it stops as soon as you let go
   if (Math.abs(footTurn) > 0.01) { vehicle.turnFootView(footTurn * dt); car.th = car.footViewHeading; }
   const run = !!(keys.ShiftLeft || keys.ShiftRight) || touchRun(), moveLen = Math.abs(forward);
-  const speed = (run ? 18 : 4.2) * (forward < 0 ? 0.5 : 1);   // a brisk walk and a run almost as fast as a car (the owner, 5 Dec 2026: walking was far too slow); were 1.55 and 6.2
+  const speed = (run ? 18 : 3.3) * (forward < 0 ? 0.5 : 1);   // a walk and a run almost as fast as a car (the owner, 5 Dec 2026: walking was far too slow, then 4.2 too fast); were 1.55 and 6.2
   let targetX = 0, targetZ = 0;
   const slapped = brawl.stunned();
   if (slapped) { car.vx = targetX = slapped.vx; car.vz = targetZ = slapped.vz; }
@@ -1220,7 +1220,7 @@ function frame(now) {
   const carPos = vehicle.updateVisual(dt);
   if (onFoot) {
     const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0), moving = Math.abs(car.vf) > 0.12;
-    pedestrian.t += dt * (moving ? Math.min(1.5, Math.abs(car.vf) / 1.45) : 0);
+    pedestrian.t += dt * (moving ? Math.min(2.3, Math.abs(car.vf) / 1.45) : 0);
     pedestrian.sprite.position.set(car.x, floorY + footJump, car.z);
     pedestrian.shadow.position.set(car.x, floorY + 0.025, car.z);
     const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));
