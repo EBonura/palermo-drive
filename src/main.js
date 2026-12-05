@@ -758,7 +758,7 @@ function walkPhysics(dt) {
   footTurn += (turn * FOOT_TURN - footTurn) * (1 - Math.exp(-(turn ? 9 : 25) * dt));   // a tap is a small turn, and it stops as soon as you let go
   if (Math.abs(footTurn) > 0.01) { vehicle.turnFootView(footTurn * dt); car.th = car.footViewHeading; }
   const run = !!(keys.ShiftLeft || keys.ShiftRight) || touchRun(), moveLen = Math.abs(forward);
-  const speed = (run ? 18 : 3.3) * (forward < 0 ? 0.5 : 1);   // a walk and a run almost as fast as a car (the owner, 5 Dec 2026: walking was far too slow, then 4.2 too fast); were 1.55 and 6.2
+  const speed = (run ? 18 : 2.8) * (forward < 0 ? 0.5 : 1);   // a walk and a run almost as fast as a car (the owner, 5 Dec 2026: walking was far too slow, then 4.2 and 3.3 too fast); were 1.55 and 6.2
   let targetX = 0, targetZ = 0;
   const slapped = brawl.stunned();
   if (slapped) { car.vx = targetX = slapped.vx; car.vz = targetZ = slapped.vz; }
