@@ -948,8 +948,11 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-s-menu .pd-hside .pd-menulang { margin: 0; }
 .pd-s-menu .pd-hside .pd-menulang .pd-segb { min-height: 28px; font-size: 13px; }
 .pd-s-menu .pd-hside .pd-msoc { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 11px; }
-.pd-s-menu .pd-hside .pd-msoc :is(.pd-msh, .pd-msn) { display: flex; flex-direction: row; gap: 8px; padding: 0; margin: 0; background: none; border: 0; box-shadow: none; font-size: 11px; }
+.pd-s-menu .pd-hside .pd-msoc .pd-msh { display: flex; flex-direction: row; gap: 8px; padding: 0; margin: 0; background: none; border: 0; box-shadow: none; font-size: 11px; }
 .pd-s-menu .pd-hside .pd-msoc svg { width: 12px; height: 12px; }
+/* the call to Palermo's musicians keeps its neon frame and its whole line, as on the old menu: a message on Instagram */
+.pd-s-menu .pd-hside .pd-msoc .pd-msn { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; margin-top: 4px; padding: 6px 12px; max-width: min(340px, calc(var(--vw, 1vw) * 34)); box-sizing: border-box; border: 1.5px solid #f5a9c9; border-radius: 8px; background: rgba(20,6,16,.55); box-shadow: 0 0 12px rgba(232,85,154,.6), inset 0 0 8px rgba(232,85,154,.35); text-align: right; font-size: 11px; white-space: normal; }
+.pd-s-menu .pd-hside .pd-msoc .pd-msn > span { font-size: 12px; line-height: 1.2; text-transform: none; letter-spacing: .02em; }
 .pd-s-menu .pd-mfoot { position: absolute; right: var(--pad-r); bottom: 1px; padding: 0; }
 .pd-opening, .pd-opening.on { transition: none; opacity: 1; }
 .pd-opening .pd-hcard { animation: pd-hup .4s cubic-bezier(.3,1.45,.5,1) both; }

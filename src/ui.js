@@ -106,7 +106,7 @@ const S = {
   ctlTapMap: ['Tocca a minimappa: mappa ranni, cancia puastu', 'Tap the minimap: big map, change place'], ctlTapMenu: ['Menu: missioni, garage, autista, mappa, opzioni', 'Menu: missions, garage, driver, map, options'],
   ctlTapTalk: ['Parra cu cu è vicinu (online)', 'Talk to nearby players (online)'], ctlTapDrink: ['Vivi: u buttuni niesci nta pub e ô rave', 'Drink: the button shows up at pubs and at the rave'],
   timeStart: ['Ura ri paittenza', 'Start time'], tMorning: ['Matina', 'Morning'], tAfternoon: ['Doppupranzu', 'Afternoon'], tSunset: ['Tramuntu', 'Sunset'], tNight: ['Notti', 'Night'],
-  igMe: ['Cu fici u jocu', 'Game creator'], igStudio: ['U studiu, jochi PS1', 'The studio, PS1 games'], igHead: ['Palermitani, a radio è a vostra', 'Palermo musicians, the radio is yours'], igMusic: ['Sei di Palermo e vuoi la tua mùsica aggiunta alla radiu ri stu jocu? Màndami n’email a bonniestudiosdev@gmail.com ca nn’uigganizzamu', 'From Palermo and want your music on this game\'s radio? Email bonniestudiosdev@gmail.com and we\'ll sort it out'],
+  igMe: ['Cu fici u jocu', 'Game creator'], igStudio: ['U studiu, jochi PS1', 'The studio, PS1 games'], igHead: ['Palermitani, a radio è a vostra', 'Palermo musicians, the radio is yours'], igMusic: ['Sei di Palermo e vuoi la tua mùsica aggiunta alla radiu ri stu jocu? Màndami un messaggiu su IG ca nn’uigganizzamu', 'From Palermo and want your music on this game\'s radio? Message me on IG and we\'ll sort it out'],
   balloons: ['Fumetti', 'Speech balloons'], bS: ['Nichi', 'Small'], bM: ['Menzani', 'Medium'], bL: ['Ranni', 'Large'], balloonAlpha: ['Trasparenza ri fumetti', 'Balloon transparency'],
   coords: ['Debug', 'Debug'], cOff: ['Stutati', 'Off'], cOn: ['Addumati', 'On'],
   timeNow: ['Ura', 'Time'], timeSpeed: ['Comu passa u tiempu', 'Time flow'], tOff: ['Fiaimmu', 'Frozen'], tSlow: ['Araciu', 'Slow'], tNormal: ['Normali', 'Normal'], tFast: ['Viloci', 'Fast'],
@@ -393,7 +393,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     <div class="pd-hside"><div class="pd-hmoney"></div>
       <div class="pd-hlinks"><button data-nav data-do="options" type="button"><span data-k="options"></span></button><button data-nav data-do="credits" type="button"><span data-k="credits"></span></button></div>
       <div class="pd-menu"></div>
-      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="mailto:bonniestudiosdev@gmail.com"><b>${NOTE}<span data-k="igHead"></span></b></a></div></div>
+      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a></div></div>
     <div class="pd-mfoot"><div class="pd-vslot"></div></div>
 `);
   // options
