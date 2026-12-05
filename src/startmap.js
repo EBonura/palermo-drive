@@ -34,6 +34,7 @@ const L = {
   hint: ['Frecci: muovi · + e −: zoom · Tab: puasti · E: eventi · L: lista', 'Arrows: pan · + and −: zoom · Tab: places · E: events · L: list'],
 };
 const KIND = ICON_COLOR;
+const SCHOOL_K = 0.12;                 // px per metre from which the schools show (the zoom at which the places get their names)
 const THING = new Set(['granita', 'grill', 'manci', 'shrine', 'friend', 'carro', 'arrotino', 'memorial', 'school']);   // the minimap's markers that stay where they are: they are on this map too
 const LEGEND = ['spot', 'fare', 'urgent', 'food', 'pub', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'carro', 'granita', 'grill', 'manci', 'tour', 'shrine', 'memorial', 'school', 'friend', 'arrotino', 'tape', 'tapeGot', 'player'];
 
@@ -329,6 +330,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   function drawThings() {
     const r = clamp(6.5 + k * 9, 6.5, 10);
     for (const t of things) {
+      if (t.icon === 'school' && k < SCHOOL_K) continue;   // 200 schools: only once the map is close enough to name the places
       const x = sx(t.x), y = sy(t.z); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
       if (sel && sel.kind === 'thing' && sel.x === t.x && sel.z === t.z) continue;   // the chosen one hops on its own canvas (drawSel)
       drawIcon(g, t.icon, x, y, r, { found: t.found });
@@ -336,7 +338,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   }
   function pickThing(px, py, thr) {
     let best = null, bd = thr * thr;
-    for (const t of things) { const d = (sx(t.x) - px) ** 2 + (sy(t.z) - py) ** 2; if (d <= bd) { bd = d; best = t; } }
+    for (const t of things) { if (t.icon === 'school' && k < SCHOOL_K) continue; const d = (sx(t.x) - px) ** 2 + (sy(t.z) - py) ** 2; if (d <= bd) { bd = d; best = t; } }
     return best;
   }
   // Other players, everybody online (src/online/online.js asks the relay for the roster while this map is open): the ones we hold at their exact place, the others at their 50 m square. Without a roster answer, only the ones we hold. A cyan ring like the minimap's, the name beside it (canvas text only: the names come from strangers).

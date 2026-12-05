@@ -6,7 +6,7 @@ from shapely.strtree import STRtree
 from shapely.ops import unary_union
 W = sys.argv[1]; raw = json.load(open(sys.argv[2]))
 pairs = lambda f: [(f[i], f[i + 1]) for i in range(0, len(f) - 1, 2)]
-B, R, F, FT = [], [], [], []
+B, R, F, FT, AS = [], [], [], [], []
 for fn in glob.glob(W + '/world/tiles/*.json'):
     d = json.load(open(fn)); tk = os.path.basename(fn)[:-5]
     for b in d.get('buildings', []):
@@ -16,6 +16,16 @@ for fn in glob.glob(W + '/world/tiles/*.json'):
         except Exception: pass
     for r in d.get('roads', []) + d.get('er', []):
         if len(r['p']) >= 4: R.append((LineString(pairs(r['p'])), r))
+    # the asphalt (roads, driveways) and the car parks: a railing never crosses them (it would cut a driveway and stand where cars park)
+    for poly in (d.get('streets') or {}).get('asphalt', []):
+        try:
+            q = poly[0] if poly and isinstance(poly[0], list) else poly
+            if len(q) >= 6: AS.append(Polygon(pairs(q)).buffer(0.4))
+        except Exception: pass
+    for a in (d.get('props') or {}).get('areas', []):
+        if a.get('k') == 'parking' and len(a['p']) >= 6:
+            try: AS.append(Polygon(pairs(a['p'])).buffer(0))
+            except Exception: pass
     for f in d.get('fences', []):
         if len(f['p']) >= 4: F.append(LineString(pairs(f['p']))); FT.append((tk, f))
 seen = {}; Bu = []
@@ -23,6 +33,7 @@ for pg, b, tk in B:
     if b['id'] in seen: continue
     seen[b['id']] = 1; Bu.append((pg, b, tk))
 B = Bu
+AS = [a for a in AS if not a.is_empty]; ast = STRtree(AS)
 bt = STRtree([x[0] for x in B]); rt = STRtree([x[0] for x in R]); ft = STRtree(F)
 print('buildings', len(B), 'roads', len(R), 'fences', len(F))
 KIND = lambda t: ('uni' if t.get('amenity') == 'university' or t.get('building') == 'university' else
@@ -133,7 +144,7 @@ for s in sites:
         cur = []
         for k in range(n + 1):
             p = ext.interpolate(k * ext.length / n)
-            blocked = any(g.buffer(1.2).contains(p) for g in near) or any(f.distance(p) < 1.6 for f in fences)
+            blocked = any(g.buffer(1.2).contains(p) for g in near) or any(f.distance(p) < 1.6 for f in fences) or any(AS[j].contains(p) for j in ast.query(p))
             if blocked:
                 if len(cur) >= 2: runs.append(cur)
                 cur = []

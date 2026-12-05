@@ -821,6 +821,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           const side = s2 < 0.5 ? -1 : 1, free = sd => sd < 0 ? freeL : freeR, onWall = (x, z, m) => { const t = (x - ax) * ux + (z - az) * uz; return t > m && t < len - m; };   // never past the end of this wall (onto a party wall or into the air)
           if (s < hb.ac && w2 > 0.75) { const o = side * (w2 - 0.5); CL.acUnit(gbuf, cx + ux * o, yt, cz + uz * o, F, s2 < 0.3 || s2 > 0.8, false); }
           else if (s < hb.ac + hb.acWall) { const sd = free(side) ? side : -side; if (free(sd)) { const o = sd * (w2 + 0.55); if (onWall(cx + ux * o, cz + uz * o, 0.45)) CL.acUnit(gbuf, cx + ux * o, yt + 0.8, cz + uz * o, F, true, true); } }
+          if (B.school) return;   // a school's balconies: an AC unit at most
           if (s3 < hb.pots && dp > 0.5 && w2 > 0.6) {
             const n = 1 + (s3 < hb.pots * 0.6) + (s3 < hb.pots * 0.25), o = -side * (w2 - 0.22);
             CL.pots(gbuf, ch.r, cx + ux * o + nx * (dp - 0.4), yt, cz + uz * o + nz * (dp - 0.4), { ux: ux * side, uz: uz * side, nx, nz }, Math.min(n, Math.floor(w2 * 1.6)));
@@ -1005,7 +1006,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
-      if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') B.gl = SCHOOL_GROUND;   // a school: windows, doors and blank wall below, never shops
+      if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/clutter.js)
       B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);
       if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns
         B.brick = brick; if (brick) B.up = 'pwbw';
