@@ -73,7 +73,7 @@ export function createBump({ send, crunch = () => {}, feel = () => {} }) {
     let touched = false, hardest = 0;
     for (const r of remotes.values()) {
       const q = r.pose;
-      if (!q || r.far || !r.model || r.alpha < 0.6) continue;
+      if (!q || r.far || !r.model || r.alpha < 0.6 || r.type === 'foot') continue;   // a player on foot steps out of our way on their own page (pushWalker)
       const dx = q.x - car.x, dz = q.z - car.z;
       if (dx * dx + dz * dz > REACH2 || Math.abs((q.h || 0) - (car.agl || 0)) > 1.5) continue;
       const rsn = Math.sin(q.th), rcs = Math.cos(q.th), rvx = rsn * q.v, rvz = rcs * q.v, rlx = rcs, rlz = -rsn;
@@ -140,5 +140,21 @@ export function createBump({ send, crunch = () => {}, feel = () => {} }) {
     return true;
   }
 
-  return { collide, flush, receive, stats, per };
+  // we are on foot: the cars of other players push us aside, the way a wall does (they feel nothing; nobody is knocked over online)
+  function pushWalker(car, remotes) {
+    for (const r of remotes.values()) {
+      const q = r.pose;
+      if (!q || r.far || !r.model || r.alpha < 0.6 || r.type === 'foot') continue;
+      const dx = car.x - q.x, dz = car.z - q.z;
+      if (dx * dx + dz * dz > REACH2 || Math.abs((q.h || 0) - (car.agl || 0)) > 1.5) continue;
+      const rsn = Math.sin(q.th), rcs = Math.cos(q.th), rs = PR + 0.3;
+      for (const b of [PAX, -PAX]) {
+        let nx = car.x - (q.x + rsn * b), nz = car.z - (q.z + rcs * b), d = Math.hypot(nx, nz);
+        if (d >= rs) continue;
+        if (d < 1e-4) { nx = rcs; nz = -rsn; d = 1e-4; }
+        car.x += nx / d * (rs - d); car.z += nz / d * (rs - d);
+      }
+    }
+  }
+  return { collide, pushWalker, flush, receive, stats, per };
 }
