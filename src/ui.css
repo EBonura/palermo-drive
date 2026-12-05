@@ -922,9 +922,6 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-tape.run .pd-tapeb svg { color: var(--pd-amber); }
 
 /* ---------- main menu: the logo in its corner, the city free, one low row of cards (the owner's choice, 4 Dec 2026) ---------- */
-.pd-s-menu, .pd-s-menu.on { display: block; padding: 0; transform: none; }
-#pd-ui[data-screen=menu] .pd-scrim { background: linear-gradient(transparent 30%, rgba(18,10,15,.85)); }
-.pd-s-menu .pd-hlogo { position: absolute; left: var(--pad-l); top: calc(var(--pad-t) + 42px); width: min(calc(var(--vw, 1vw) * 35.5), calc(var(--vh, 1vh) * 76), 520px); }   /* under the radio bar */
 .pd-hrow { position: absolute; left: var(--pad-l); right: var(--pad-r); bottom: calc(var(--pad-b) + 12px); display: flex; align-items: flex-end; justify-content: center; gap: 7px; height: min(calc(var(--vh, 1vh) * 30), 190px); max-width: 1120px; margin: 0 auto; }
 .pd-hcard { position: relative; flex: 150 1 0; min-width: 0; height: 80%; padding: 0 10px 8px; border: 0; border-radius: 4px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; text-align: left; color: #fff9f6; cursor: pointer; overflow: hidden;
   background: #20131b; isolation: isolate; box-shadow: inset 0 0 0 1px rgba(255,249,246,.14); transition: transform .12s ease; }
@@ -939,21 +936,18 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-kb .pd-hcard:focus, .pd-hcard.pd-hot { outline: 2px solid #fff; outline-offset: 2px; }
 .pd-hcard:focus { outline: none; }
 @media (hover: hover) { .pd-hcard:hover { box-shadow: inset 0 0 0 2px #f48fbc; } }
-.pd-hside { position: absolute; right: var(--pad-r); top: calc(var(--pad-t) + 40px); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .pd-hmoney { font: 400 20px/1.2 'Racing Sans One', 'Barlow Condensed', Impact, sans-serif; text-shadow: 0 2px 8px #000; }   /* under the fullscreen button */
 .pd-hlinks { display: flex; gap: 6px; }
 .pd-hlinks button { min-width: 78px; height: 32px; padding: 0 10px; border: 0; border-radius: 4px; background: rgba(20,12,17,.75); color: #fff9f6; font: 700 14px var(--pd-cond); cursor: pointer; }
 .pd-kb .pd-hlinks button:focus { outline: 2px solid #fff; }
-.pd-s-menu .pd-hside .pd-menu { width: 162px; gap: 0; }
-.pd-s-menu .pd-hside .pd-menulang { margin: 0; }
-.pd-s-menu .pd-hside .pd-menulang .pd-segb { min-height: 28px; font-size: 13px; }
-.pd-s-menu .pd-hside .pd-msoc { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 11px; }
-.pd-s-menu .pd-hside .pd-msoc .pd-msh { display: flex; flex-direction: row; gap: 8px; padding: 0; margin: 0; background: none; border: 0; box-shadow: none; font-size: 11px; }
-.pd-s-menu .pd-hside .pd-msoc svg { width: 12px; height: 12px; }
-/* the call to Palermo's musicians keeps its neon frame and its whole line, as on the old menu: a message on Instagram */
-.pd-s-menu .pd-hside .pd-msoc .pd-msn { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; margin-top: 4px; padding: 6px 12px; max-width: min(340px, calc(var(--vw, 1vw) * 34)); box-sizing: border-box; border: 1.5px solid #f5a9c9; border-radius: 8px; background: rgba(20,6,16,.55); box-shadow: 0 0 12px rgba(232,85,154,.6), inset 0 0 8px rgba(232,85,154,.35); text-align: right; font-size: 11px; white-space: normal; }
-.pd-s-menu .pd-hside .pd-msoc .pd-msn > span { font-size: 12px; line-height: 1.2; text-transform: none; letter-spacing: .02em; }
-.pd-s-menu .pd-mfoot { position: absolute; right: var(--pad-r); bottom: 1px; padding: 0; }
+/* the main menu in the live game's format (5 Dec 2026): the wallet in the top right corner, the counts of Garage and Missioni inside their buttons, Opzioni and Crediti small under them */
+.pd-s-menu .pd-hmoney { position: absolute; right: calc(var(--pad-r) + 76px); top: calc(var(--pad-t) + 20px); z-index: 1; }   /* left of the fullscreen button, above the buttons on a small phone too */
+.pd-btn .pd-bcount { margin-left: auto; transform: skewX(11deg); padding: 0 12px 0 8px; font: 600 clamp(12px, calc(var(--vh, 1vh) * 3), 18px)/1 var(--pd-cond); letter-spacing: .04em; opacity: .75; }
+.pd-btn .pd-bcount:empty { display: none; }
+.pd-btn .pd-bcount + .pd-chev { margin-left: 0; }
+.pd-menu .pd-hlinks { gap: 8px; }
+.pd-menu .pd-hlinks button { flex: 1 1 0; height: clamp(30px, calc(var(--vh, 1vh) * 7), 40px); font-size: clamp(13px, calc(var(--vh, 1vh) * 3), 16px); letter-spacing: .06em; text-transform: uppercase; box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.38); }
+@media (hover: hover) { .pd-menu .pd-hlinks button:hover { background: rgba(232,85,154,.35); } }
 .pd-opening, .pd-opening.on { transition: none; opacity: 1; }
 .pd-opening .pd-hcard { animation: pd-hup .4s cubic-bezier(.3,1.45,.5,1) both; }
 .pd-opening .pd-hcard.go { animation-delay: .27s; }
