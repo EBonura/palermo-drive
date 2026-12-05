@@ -5,6 +5,7 @@
       "traffic": { "mass": 0.88, "circ": [[0.85, 0.82], [-0.85, 0.82]], "rmin": 3.6 },
       "family": "civilian-car",
       "label": "City Micro",
+      "silhouette": "utility-hatch",
       "dimensions": [1.58, 1.46, 3.35],
       "wheelbase": 2.18,
       "trackWidth": 1.36,
@@ -26,14 +27,14 @@
         "style": "single-left",
         "position": [0.42, 0.2, -1.64]
       },
-      "headlightShape": "round",
-      "rearLightShape": "round-compact",
+      "headlightShape": "angular",
+      "rearLightShape": "vertical-van",
       "defaultRim": "classic-hubcap",
       "defaultPalette": {
         "body": "#f2efe6",
         "roof": "#f2efe6",
         "bumper": "#e6e2d8",
-        "trim": "#2b2f36",
+        "trim": "#555a61",
         "glass": "#1e2d3b"
       },
       "capabilities": {

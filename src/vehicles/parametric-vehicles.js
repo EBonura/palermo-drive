@@ -16,6 +16,7 @@ import {
 import { TRAFFIC_PANEL_SLOTS } from './appearance-engine.js';
 import { createMaterialRegistry, deepFreeze, resolveSurfaceMaterial } from '../texture-engine.js';
 import { createMovingPartsController } from './moving-parts.js';
+import { buildPeriodBody } from './period-cars.js';
 import rawVehicleData from '../../assets/vehicles/vehicle-families.json' with { type: 'json' };
 
 export const VEHICLE_FAMILIES = deepFreeze(rawVehicleData.families);
@@ -690,6 +691,18 @@ export function buildParametricCar(familyId, appearance = {}) {
   const cockpitEnvelope = buildVehicleCockpitEnvelope(chassisRef);
   const compoundCollider = buildVehicleCompoundCollider(chassisRef, wheelR, wheelW);
 
+  // A family with a silhouette of its own (src/vehicles/period-cars.js) takes its body from there; the wheels and everything a caller is handed are the same.
+  if (family.silhouette) {
+    buildPeriodBody(THREE, family, { body, frontLeftDoor, frontRightDoor, hood, trunk, frontBumper, rearBumper, roof, mirrors }, {
+      body: bodyMat, frontLeftDoor: frontLeftDoorMat, frontRightDoor: frontRightDoorMat, hood: hoodMat, trunk: trunkMat, frontBumper: frontBumperMat, rearBumper: rearBumperMat,
+      roof: roofMat, mirrors: mirrorsMat, trim: trimMat, glass: glassMat, headlight: headlightMat, rearLight: rearLightMat,
+      indicator: acquireMaterial(registry, acquiredKeys, 'car:indicator', () => createSurfaceMaterial('plastic', '#e8891c', { roughness: 0.55, metalness: 0.1 })),
+      under: acquireMaterial(registry, acquiredKeys, 'car:under', () => createSurfaceMaterial('plastic', '#17191c', { roughness: 0.8, metalness: 0.05 })),
+      plate: acquireMaterial(registry, acquiredKeys, 'car:plate', () => createSurfaceMaterial('plastic', '#e9e6d8', { roughness: 0.6, metalness: 0.05 })),
+    });
+    return finishCar();
+  }
+
   const lowerHullGeo = buildSculptedLowerBodyGeometry(THREE, family, chassisRef);
   const lowerHull = new THREE.Mesh(lowerHullGeo, bodyMat);
   lowerHull.name = 'lowerHull';
@@ -1087,7 +1100,10 @@ export function buildParametricCar(familyId, appearance = {}) {
     mirrors.add(mirrorUnit);
   }
 
-  // --- 8. PARAMETRIC WHEELS (4 corners) ---
+  return finishCar();
+
+  // --- 8. PARAMETRIC WHEELS (4 corners), and what the caller is handed ---
+  function finishCar() {
   const wheelPlacements = [
     { name: 'wheelFL', x: halfTrack, z: halfWB, side: 1 },
     { name: 'wheelFR', x: -halfTrack, z: halfWB, side: -1 },
@@ -1166,6 +1182,7 @@ export function buildParametricCar(familyId, appearance = {}) {
     step: (dt) => movingParts.step(dt),
     dispose,
   };
+  }
 }
 
 const TRAFFIC_PAINTABLE_GROUPS = new Set([
