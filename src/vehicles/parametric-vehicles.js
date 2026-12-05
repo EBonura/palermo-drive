@@ -695,7 +695,7 @@ export function buildParametricCar(familyId, appearance = {}) {
   if (family.silhouette) {
     buildPeriodBody(THREE, family, { body, frontLeftDoor, frontRightDoor, hood, trunk, frontBumper, rearBumper, roof, mirrors }, {
       body: bodyMat, frontLeftDoor: frontLeftDoorMat, frontRightDoor: frontRightDoorMat, hood: hoodMat, trunk: trunkMat, frontBumper: frontBumperMat, rearBumper: rearBumperMat,
-      roof: roofMat, mirrors: mirrorsMat, trim: trimMat, glass: glassMat, headlight: headlightMat, rearLight: rearLightMat,
+      roof: roofMat, mirrors: mirrorsMat, trim: trimMat, chrome: chromeMat, glass: glassMat, headlight: headlightMat, rearLight: rearLightMat,
       indicator: acquireMaterial(registry, acquiredKeys, 'car:indicator', () => createSurfaceMaterial('plastic', '#e8891c', { roughness: 0.55, metalness: 0.1 })),
       under: acquireMaterial(registry, acquiredKeys, 'car:under', () => createSurfaceMaterial('plastic', '#17191c', { roughness: 0.8, metalness: 0.05 })),
       plate: acquireMaterial(registry, acquiredKeys, 'car:plate', () => createSurfaceMaterial('plastic', '#e9e6d8', { roughness: 0.6, metalness: 0.05 })),

@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Vehicle preview harness: renders one vehicle with the game's real model builders, in daylight like the game's (src/main.js: ACES, exposure 0.85, the hemisphere and the sun).
-     ?m=<garage vehicle id | traffic model name | car family id>  &views=front34,side,rear34,top  &livery=..  &col=rrggbb  &lod=0|1
+     ?m=<garage vehicle id | traffic or police model name | car family id>  &parked=1  &views=front34,side,rear34,top  &livery=..  &col=rrggbb  &lod=0|1
      window.__stats = { tris, calls, meshes } once drawn (tools/vehicle-preview.mjs screenshots it). Serve the repo root and open /tools/vehicle-preview.html?m=lapa50 -->
 <html><head><meta charset="utf-8"><title>vehicle preview</title>
 <style>html,body{margin:0;background:#a9a8a4;overflow:hidden}canvas{display:block}</style>
@@ -39,7 +39,10 @@ if (garage.includes(m) && !q.get('traffic')) {
 } else {
   const { buildModels, makeMaterial } = await import('../assets/traffic/models.js');
   const { buildParametricTrafficGeometry, VEHICLE_FAMILIES } = await import('../src/vehicles/parametric-vehicles.js');
-  const geo = VEHICLE_FAMILIES[m] ? buildParametricTrafficGeometry(m, q.get('lod') === '0' ? { lodLevel: 0 } : { lodLevel: 1, shell: true }) : buildModels()[m];
+  const { buildPoliceModels } = await import('../assets/traffic/police-models.js');
+  const { buildParkedModels } = await import('../assets/traffic/models.js');
+  const geo = VEHICLE_FAMILIES[m] ? buildParametricTrafficGeometry(m, q.get('lod') === '0' ? { lodLevel: 0 } : { lodLevel: 1, shell: true })
+    : q.get('parked') ? buildParkedModels()[m] : buildModels()[m] || buildPoliceModels()[m];   // &parked=1: the lighter copy that stands along the kerbs (src/props.js)
   if (!geo) throw new Error('no model ' + m);
   const mesh = new THREE.InstancedMesh(geo, makeMaterial(), 1);
   mesh.setMatrixAt(0, new THREE.Matrix4()); mesh.setColorAt(0, new THREE.Color('#' + (q.get('col') || 'f2f2f0')));

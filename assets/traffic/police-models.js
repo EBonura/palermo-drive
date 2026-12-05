@@ -20,22 +20,28 @@ function bar(b, y, z, hw) {
   b.box(0.02, hw, y + 0.05, y + 0.14, z - 0.1, z + 0.1, LRED);
 }
 
+// The stripe over the bonnet of a patrol car, lying on its slope (the saloon of src/vehicles/period-cars.js: the bonnet falls from the screen to the nose).
+function bonnetStripe(b, hw, c) {
+  const z0 = SEDAN.wheelbase / 2 - 0.46, z1 = SEDAN.L / 2 - 0.12, y0 = SEDAN.beltlineHeight + 0.02, y1 = 0.762;
+  b.hexa([[-hw, y0 - 0.01, z0], [hw, y0 - 0.01, z0], [hw, y1 - 0.01, z1], [-hw, y1 - 0.01, z1], [-hw, y0 + 0.008, z0], [hw, y0 + 0.008, z0], [hw, y1 + 0.008, z1], [-hw, y1 + 0.008, z1]], c, 0);
+}
+const FLANK = SEDAN.trackWidth / 2 + SEDAN.wheelWidth / 2 - 0.005;   // just proud of the doors
 // Polizia: white body, blue band on the doors and a blue stripe over the bonnet. Instance colour stays white-ish.
 function polizia() {
   const b = hatch(SEDAN);
   for (const s of [1, -1]) {
-    b.box(s * 0.89 - 0.006, s * 0.89 + 0.006, 0.4, 0.74, -1.95, 1.95, BLUE);
-    b.box(s * 0.89 - 0.006, s * 0.89 + 0.006, 0.74, 0.8, -1.95, 1.95, WHITE);
+    b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.7, 0.8, -2.0, 1.7, BLUE);
+    b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.8, 0.82, -2.0, 1.55, WHITE);
   }
-  b.box(-0.2, 0.2, SEDAN.H - 0.56, SEDAN.H - 0.5, 0.5, 2.1, BLUE);
+  bonnetStripe(b, 0.2, BLUE);
   bar(b, SEDAN.H, 0, 0.36);
   return b;
 }
 // Carabinieri-style: dark blue body (instance colour) with one red stripe along the flanks.
 function carab() {
   const b = hatch(SEDAN);
-  for (const s of [1, -1]) b.box(s * 0.89 - 0.006, s * 0.89 + 0.006, 0.62, 0.74, -1.95, 1.95, RED);
-  b.box(-0.04, 0.04, SEDAN.H - 0.52, SEDAN.H - 0.5, 0.5, 2.1, RED);
+  for (const s of [1, -1]) b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.71, 0.8, -2.0, 1.7, RED);
+  bonnetStripe(b, 0.04, RED);
   bar(b, SEDAN.H, 0, 0.36);
   return b;
 }
@@ -86,16 +92,11 @@ function monopattino() {
   return b;
 }
 
-// The team bus: the city bus in rosanero pink (instance colour) with black skirt, roof and flashes.
+// The team bus: the city bus in rosanero pink (instance colour) with a black roof, a black line under the glass and black flashes along the band under the windows.
 function teamBus() {
-  const b = bus(), hw = 1.25, f = 5.9;
-  b.box(-hw - 0.012, hw + 0.012, 0.45, 1.0, -f + 0.1, f - 0.1, PINK_BLACK);
-  b.box(-hw - 0.012, hw + 0.012, 1.38, 1.46, -f + 0.1, f - 0.1, PINK_BLACK);
-  b.box(-hw + 0.1, hw - 0.1, 2.42, 2.5, -f + 0.1, f - 0.1, PINK_BLACK);
-  for (const s of [1, -1]) for (const z of [-3.1, -1.9, 2.3, 3.2]) { // diagonal black flashes on the flanks
-    b.wedge(s * (hw + 0.002) - 0.006, s * (hw + 0.002) + 0.006, 1.0, z - 0.35, 1.0, z + 0.25, 1.38, PINK_BLACK, 0, 0);
-  }
-  b.box(-hw + 0.2, hw - 0.2, 0.9, 1.0, f - 0.02, f + 0.04, PINK_BLACK);
+  const b = bus({ roof: [PINK_BLACK, 0] }), hw = 1.25, f = 5.9;
+  for (const s of [1, -1]) b.box(s * (hw + 0.004) - 0.006, s * (hw + 0.004) + 0.006, 1.34, 1.42, -f, f - 0.3, PINK_BLACK);   // a black line under the glass
+  for (const s of [1, -1]) for (const z of [-2.2, -1.4, 1.6, 2.4]) b.wedge(s * (hw + 0.002) - 0.006, s * (hw + 0.002) + 0.006, 1.12, z - 0.3, 1.12, z + 0.25, 1.42, PINK_BLACK, 0, 0);   // diagonal black flashes on the flanks
   return b;
 }
 
