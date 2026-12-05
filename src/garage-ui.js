@@ -287,11 +287,19 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 .gx-tree.parts .gx-node.locked canvas, .gx-tree.parts .gx-node.locked .gx-ic { filter: grayscale(1) brightness(.5); }
 .gx-tree.pow .gx-node .gx-ic { flex: 0 0 auto; width: calc(var(--u) * 58); height: 100%; display: flex; align-items: center; justify-content: center; background: #2e1e27; } .gx-tree.pow .gx-node .gx-ic svg { width: 80%; height: 80%; }
 .gx-tree.pow .gx-node.locked .gx-ic { filter: grayscale(1) brightness(.5); } .gx-tree.pow .gx-node[aria-pressed=true] { box-shadow: inset 0 0 0 1.5px var(--p); }
-.gx-fins { position: absolute; left: 0; top: calc(var(--u) * 50); display: flex; align-items: center; gap: calc(var(--u) * 6); font-weight: 700; font-size: calc(var(--u) * 12.5); white-space: nowrap; }
-.gx-fins .gx-chip { width: calc(var(--u) * 24); height: calc(var(--u) * 24); flex: 0 0 auto; }
-.gx-fins .gx-fin { flex: 0 0 auto; height: calc(var(--u) * 26); padding: 0 calc(var(--u) * 8); border: 0; border-radius: calc(var(--u) * 4); background: #24171f; box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 12.5); }
-.gx-fins .gx-fin[aria-pressed=true] { background: #3b2431; box-shadow: inset 0 0 0 1.5px var(--p); }
-.gx-fins .off { opacity: .35; }
+/* the finishes (design A, Riga sutta, the owner's pick of 5 Dec 2026): one line inside the band, under the tier cards; what the fitted tier allows, then each higher tier's behind a
+   divider, dim and locked. Too long for the band: it scrolls sideways */
+.gx-finrow { position: absolute; display: flex; align-items: center; gap: calc(var(--u) * 6); height: calc(var(--u) * 28); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; font-weight: 700; font-size: calc(var(--u) * 12.5); white-space: nowrap; }
+.gx-finrow::-webkit-scrollbar { display: none; }
+.gx-finrow > span { flex: 0 0 auto; margin-right: calc(var(--u) * 2); opacity: .8; }
+.gx-finrow .gx-chip { flex: 0 0 auto; width: calc(var(--u) * 24); height: calc(var(--u) * 24); }
+.gx-finrow .gx-fin { flex: 0 0 auto; display: inline-flex; align-items: center; gap: calc(var(--u) * 4); height: calc(var(--u) * 24); padding: 0 calc(var(--u) * 8); border: 0; border-radius: calc(var(--u) * 4); background: #24171f; box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 12.5); }
+.gx-finrow .gx-fin[aria-pressed=true] { background: #3b2431; box-shadow: inset 0 0 0 1.5px var(--p); }
+.gx-finrow .off { opacity: .45; }
+.gx-finrow .gx-lk { flex: 0 0 auto; width: calc(var(--u) * 9); height: calc(var(--u) * 11); fill: none; stroke: currentColor; stroke-width: 1.4; }
+.gx-finrow .gx-chip .gx-lk { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; filter: drop-shadow(0 0 1px #000); }
+.gx-finrow .gx-fdiv { flex: 0 0 auto; width: 1px; height: calc(var(--u) * 18); margin: 0 calc(var(--u) * 4); background: rgba(255,249,246,.22); }
+.gx-finrow small { flex: 0 0 auto; font: 700 calc(var(--u) * 11)/1 var(--pd-cond); opacity: .6; }
 /* Design A, Colonna (the owner's pick, 5 Dec 2026): one shell for Garage, Autista and Opzioni. A 128 wide column of rows on the left, the place in the middle with the
    name and stats over it and the actions in a column on the right, a band below with a row of underlined tabs and the tree as Targa cards (picture, name, price, numeral) */
 .gx-root.side { --colw: calc(var(--pad-l) + var(--u) * 128); --bh: calc(var(--u) * 154 + var(--pad-b)); }
@@ -314,8 +322,6 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .pd-screen .gx-root.side .gx-side { right: calc(var(--u) * 16); top: calc(var(--u) * 8); bottom: calc(var(--u) * 8); gap: calc(var(--u) * 8); }
 .gx-root.side .gx-drag { position: absolute; right: 0; bottom: 0; white-space: nowrap; }
 .gx-root:not(.side) .gx-drag { display: none; }
-.gx-side .gx-fins { position: static; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 5); text-shadow: 0 1px 6px #000; }
-.gx-side .gx-fins .gx-frow { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(var(--u) * 5); max-width: calc(var(--u) * 150); white-space: normal; }
 #pd-ui .pd-screen .gx-root.side .gx-band { left: var(--colw); height: var(--bh); background: rgba(20,12,17,.96); border-top: 1px solid rgba(255,249,246,.14); }
 /* the second level: underlined text tabs, LT and RT at both ends */
 #pd-ui .pd-screen .gx-root.side .gx-rail { left: calc(var(--u) * 12); right: var(--pad-r); top: calc(var(--u) * 6); height: calc(var(--u) * 28); width: auto; flex-direction: row; align-items: center; gap: calc(var(--u) * 18); overflow-x: auto; overflow-y: hidden; }
@@ -602,6 +608,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
         const fin = n && n.look === undefined ? partById(cat).opts.find(x => x.id === (garage.nodeOf(cat, sel) === id ? garage.finOf(cat, sel) : nodeLook(sel, cat, id, garage.finPick(cat, sel)))) : null;
         what = `<h2>${esc(n ? nm(n) : tr('stock'))}</h2><p>${esc(nm(P))}${n ? ` · ${esc(tr('tier'))} ${n.tier}` : ''}${fin ? ` · ${esc(nm(fin))}` : ''}</p><div class="gx-sbox">${statBars(sel, o ? { part: cat, id: o.id } : null, true)}</div>`;
         const pn = nodeIn(pending);
+        if (hv && hv.k === 'fin' && !(garage.nodeOf(cat, sel) && nodeFinishes(cat, garage.nodeOf(cat, sel), sel).includes(hv.id))) pay = `<div class="gx-need">${esc(tr('finFrom'))}&nbsp;<b>${TREES[cat].fin[hv.id]}</b></div>`;   // a locked finish: from which tier
         if (pn) { const from = garage.nodeLockedBy(cat, pn.id, sel); pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(nm(treeNode(cat, from, sel)))}</b></div>` : payBox('buyn', garage.nodePrice(cat, pn.id, sel)); }
       } else what = `<h2>${esc(title)}</h2><p>${esc(line)}</p>`;
       if (pending && pending.k === 'part') pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : pending.id === 'boccia' && !garage.ownsPart('cafudda', 'tempiesta') ? `<div class="gx-need">${esc(tr('first'))}<b>Tempiesta</b></div>` : pending.part === 'fly' && !garage.ownsPart('swim', 'galleggianti') ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(POW_NAME.galleggianti[li()])}</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
@@ -616,7 +623,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
     if (document.activeElement !== elNameIn) elNameIn.value = readName();
     const act = (k, t) => `<button class="gx-act" data-nav data-gx="${k}" type="button"><i class="pdk" data-k="Y"></i><span>${esc(t)}</span></button>`;
-    elSide.innerHTML = (step === 2 && !ob && TREES[cat] && treeNodes(cat, sel).length ? finsBox(cat) : '') + (step === 2 && ob ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) : '');
+    elSide.innerHTML = (step === 2 && ob ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) : '');
     $('.gx-drag').textContent = '⟲ ' + tr('drag');
   }
   function paintTree() {   // Mezzi: Targa cards 126 x 44, five columns 141 apart (690 across, as the four of 162 were before the bus), rows 49
@@ -789,7 +796,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       <div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr('trim'))}<small data-def="${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}">${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}</small></span></div>
         <div class="gx-chips">${chip('tr:', '#2a1c23', tr('auto'), !!cu && !trimHex, ' none')}${trimPal.map(p => chip('tr:' + hex(p.color), p.color, nm(p), !!cu && trimHex === hex(p.color))).join('')}</div></div>`;
   }
-  // a part's upgrade tree as Targa cards: stock on the left, a tier a column, a fork on a second row; the finishes are in the right column (finsBox)
+  // a part's upgrade tree as Targa cards: stock on the left, a tier a column, a fork on a second row; the finishes in a row of their own (finsRow)
   function paintPartTree(pid) {
     const ns = treeNodes(pid, sel), fit = garage.nodeOf(pid, sel), look = nodeIn(pending) ? pending.id : fit;
     const row = {}; for (const n of ns) row[n.id] = n.from && row[n.from] ? 1 : ns.some(m => m.tier === n.tier && m.id !== n.id && ns.indexOf(m) < ns.indexOf(n)) ? 1 : 0;
@@ -805,17 +812,25 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     }).sort((a, b) => a.includes('"on"') - b.includes('"on"')).join('');
     const node = (id, tier, name, tag, locked) => targa({ key: `node:${pid}:${id}`, x: X(tier), y: Y(id ? row[id] : 0), w: W, h: H, pic: ICON_PART[pid] ? `<b class="gx-ic">${partIcon(pid, tier)}</b>` : `<canvas data-tn="${id}"></canvas>`, name, tag, tagIn: id === (fit || ''), pressed: id === (look || ''), locked, fit: id === fit });
     const tag = n => (n.id === fit ? tr('inUse') : garage.ownsNode(pid, n.id) ? tr('mine') : eur(garage.nodePrice(pid, n.id, sel)));
-    return `<div class="gx-tree parts" style="width:${at(bw)} !important;height:${at(bh)} !important"><svg viewBox="0 0 ${bw} ${bh}" aria-hidden="true">${wires}</svg>${node('', 0, tr('stock'), fit ? '' : tr('inUse'), false)}${ns.map(n => node(n.id, n.tier, nm(n), tag(n), !!garage.nodeLockedBy(pid, n.id, sel))).join('')}</div>`;
+    // the finishes' row: under the cards (one row of cards), or in the second row's empty lane left of its first card (two rows), so the band keeps its height
+    const r1 = ns.filter(n => row[n.id] === 1).map(n => n.tier), lane = r1.length ? X(Math.min(...r1)) - 12 : 0;
+    const fy = lane ? Y(1) + (H - 28) / 2 : bh + 6, fins = finsRow(pid, fy, lane || Math.max(bw, room)), th = lane ? bh : fins ? bh + 34 : bh;
+    return `<div class="gx-tree parts" style="width:${at(bw)} !important;height:${at(th)} !important"><svg viewBox="0 0 ${bw} ${bh}" aria-hidden="true" style="height:${at(bh)}">${wires}</svg>${node('', 0, tr('stock'), fit ? '' : tr('inUse'), false)}${ns.map(n => node(n.id, n.tier, nm(n), tag(n), !!garage.nodeLockedBy(pid, n.id, sel))).join('')}${fins}</div>`;
   }
-  // the finishes of the fitted node, in the right column over A casu (only for a part that has them)
-  function finsBox(pid) {
+  const LOCK = '<svg class="gx-lk" viewBox="0 0 9 11" aria-hidden="true"><rect x="1" y="4.6" width="7" height="5.6" rx="1.2"/><path d="M2.6 4.6V3.2a1.9 1.9 0 0 1 3.8 0v1.4"/></svg>';
+  // the finishes (Riga sutta): those the fitted tier allows, then each higher tier's, locked; none when the fitted piece has its own look (it takes no finish)
+  function finsRow(pid, y, w) {
     const all = partFinishes(pid, sel); if (!all.length) return '';
-    const fit = garage.nodeOf(pid, sel), can = fit ? nodeFinishes(pid, fit, sel) : [], cur = garage.finOf(pid, sel), sw = FIN_SW[pid] || {};
-    return `<div class="gx-fins"><span>${esc(tr('finish'))}</span><div class="gx-frow">${all.map(f => {
-      const o = partById(pid).opts.find(x => x.id === f.id), label = nm(o) + (can.includes(f.id) ? '' : ` (${tr('finFrom')} ${f.tier})`), col = sw[f.id] || o.color;
-      return col ? `<button class="gx-chip${can.includes(f.id) ? '' : ' off'}" data-nav data-gx="fin:${pid}:${f.id}" data-name="${esc(label)}" aria-pressed="${cur === f.id}" aria-label="${esc(label)}" title="${esc(label)}" style="--sw:${esc(col)}" type="button"></button>`
-        : `<button class="gx-fin${can.includes(f.id) ? '' : ' off'}" data-nav data-gx="fin:${pid}:${f.id}" aria-pressed="${cur === f.id}" title="${esc(label)}" type="button">${esc(nm(o))}</button>`;
-    }).join('')}</div></div>`;
+    const fit = garage.nodeOf(pid, sel), fn = fit ? treeNode(pid, fit, sel) : null; if (fn && fn.look !== undefined) return '';
+    const can = fit ? nodeFinishes(pid, fit, sel) : [], cur = garage.finOf(pid, sel), sw = FIN_SW[pid] || {};
+    const chip = (f, off) => {
+      const o = partById(pid).opts.find(x => x.id === f.id), label = nm(o) + (off ? ` (${tr('finFrom')} ${f.tier})` : ''), col = sw[f.id] || o.color;
+      const a = `class="${col ? 'gx-chip' : 'gx-fin'}${off ? ' off' : ''}" data-nav data-gx="fin:${pid}:${f.id}" aria-pressed="${!off && cur === f.id}"${off ? ' aria-disabled="true"' : ''} title="${esc(label)}" type="button"`;
+      return col ? `<button ${a} data-name="${esc(label)}" aria-label="${esc(label)}" style="--sw:${esc(col)}">${off ? LOCK : ''}</button>` : `<button ${a}>${off ? LOCK : ''}${esc(nm(o))}</button>`;
+    };
+    const shut = all.filter(f => !can.includes(f.id)), tiers = [...new Set(shut.map(f => f.tier))].sort((a, b) => a - b);
+    return `<div class="gx-finrow" style="left:0;top:${at(y)};width:${at(w)}"><span>${esc(tr('finish'))}</span>${all.filter(f => can.includes(f.id)).map(f => chip(f, false)).join('')}`
+      + tiers.map(t => `<i class="gx-fdiv"></i><small>${esc(tr('tier'))} ${t}</small>${shut.filter(f => f.tier === t).map(f => chip(f, true)).join('')}`).join('') + '</div>';
   }
   // the pictures on a tree's nodes: this vehicle, its colour and fitted parts, with that node's piece (and the finish last picked), kept for the next visit
   const TH = new Map();
@@ -996,7 +1011,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   }
   function pickFin(part, fin) {
     const n = garage.nodeOf(part, sel);
-    if (!n || !nodeFinishes(part, n, sel).includes(fin)) { sfx('no'); return; }
+    if (!n || !nodeFinishes(part, n, sel).includes(fin)) { sfx('no'); hv = { k: 'fin', part, id: fin }; keep(paintInfo); return; }   // locked: say from which tier
     pending = null; hv = null; garage.setFinish(part, fin, sel); sfx('tick'); paintAll(); showPreview();
   }
   function pickOpt(part, id) {
@@ -1115,13 +1130,13 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       hv = o; statFocus = null; showPreview();
       keep(() => { paintInfo(); for (const n of elBand.querySelectorAll('.gx-node')) n.setAttribute('aria-pressed', String(n === b)); });
     }
-    else { browse(hvOf(b)); caption(b); }
+    else { browse(hvOf(b)); caption(b); if (k === 'fin') keep(paintInfo); }
   });
   root.addEventListener('pointerover', e => {
     if (e.pointerType !== 'mouse') return;
     const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
     const [k] = b.dataset.gx.split(':');
-    if (k === 'opt' || k === 'liv' || k === 'bd' || k === 'tr' || k === 'fin') { browse(hvOf(b)); caption(b); }
+    if (k === 'opt' || k === 'liv' || k === 'bd' || k === 'tr' || k === 'fin') { browse(hvOf(b)); caption(b); if (k === 'fin') keep(paintInfo); }
     else if (k === 'node') { browse(hvOf(b)); keep(paintInfo); }   // the stats show what the node would give
   });
   root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { if (hv) browse(null); caption(null); } });
@@ -1149,7 +1164,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     return best;
   }
   const pressedIn = list => list.find(e => e.getAttribute('aria-pressed') === 'true') || list[0];
-  const goTo = el => { if (el) el.focus({ preventScroll: true }); return true; };
+  const goTo = el => { if (el) { el.focus({ preventScroll: true }); if (el.closest('.gx-finrow')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return true; };   // (the finishes' row scrolls sideways to the one in focus)
   const colRow = () => pressedIn(groupEls.col());
   const intoBand = () => { const b = groupEls.band(); return goTo(b.length ? pressedIn(b) : pressedIn(groupEls.rail())); };
   // returns true when the arrow was taken here (src/ui.js move asks first)
@@ -1169,7 +1184,10 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       return true;
     }
     if (g === 'band') {
-      const n = nearest(a, list, dir); if (n) return goTo(n);
+      const fr = a.closest('.gx-finrow');
+      if (fr && (dir === 'left' || dir === 'right')) { const r = [...fr.querySelectorAll('[data-nav]')], m = r[r.indexOf(a) + (dir === 'right' ? 1 : -1)]; if (m) return goTo(m); if (dir === 'right') return true; }
+      if (fr && dir === 'down') return true;
+      const n = nearest(a, fr ? list.filter(e => !fr.contains(e)) : list, dir); if (n) return goTo(n);
       if (dir === 'left') return goTo(colRow());
       if (dir === 'right') return goTo(groupEls.side()[0]);
       if (dir === 'up') return goTo(pressedIn(groupEls.rail()));
