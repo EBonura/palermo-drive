@@ -103,12 +103,15 @@ export function createVehicle(env) {
   // rig.root (world position and yaw) > lean (tips or banks) > tilt (pitch, roll) > [driver, bar, wheels, parts]. See vehicle-models.js.
   let borrowed = false, borrowedLook = null;   // driving a vehicle taken from the street (or one left on the street and taken back): the Garage's own choice stays in the save, untouched
   let rig = null, curLook = null, savedLook = null, previewing = false, vehicleVisible = true, streetVisual = null, streetData = null, parkedPose = null;
+  let driverHome = null;   // where the rider sits on your own rig while it rides a stolen two-wheeler's street model
   function applyVehicleVisibility() {
     if (rig?.root) rig.root.visible = vehicleVisible && (!streetVisual || previewing) && !interiorActive;
     if (streetVisual) streetVisual.visible = vehicleVisible && !previewing && !interiorActive;
   }
   function clearStreetVisual() {
     if (!streetVisual) return;
+    if (driverHome && rig?.driver?.parent === streetVisual) driverHome.add(rig.driver);   // the rider goes back on your own vehicle's rig
+    driverHome = null;
     scene.remove(streetVisual);
     streetVisual.traverse(node => { if (node.isInstancedMesh) node.dispose(); });
     for (const geometry of streetVisual.userData.ownedGeometries || []) geometry.dispose();
@@ -1281,6 +1284,9 @@ export function createVehicle(env) {
     car.wings = false; car.floats = false; air.reset(); water.reset();
     document.documentElement.classList.remove('pd-wings');
     setStreetVisual(street);
+    // a stolen two-wheeler (Vespa, motorino, monopattino) shows its own street model, which has no rider, and the rig that carries yours is hidden:
+    // your rider rides on the street model instead (the owner, 5 Dec 2026: no sprite on a stolen monopattino)
+    if (streetVisual && rig?.driver && VEHICLES.find(v => v.id === type)?.kind === 'bike') { driverHome = rig.driver.parent; streetVisual.add(rig.driver); }
     applyVehicleVisibility();
     return true;
   };

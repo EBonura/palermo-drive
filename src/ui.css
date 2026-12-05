@@ -1103,3 +1103,12 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 #pd-ui[data-st] .pd-hubbed.pd-s-collections .pd-card { width: min(calc(var(--vw, 1vw) * 92), 620px); height: 100%; max-height: 100%; padding: 10px 18px; border-radius: 6px; }
 #pd-ui .gx-info p.gx-sale { margin: 0 0 4px; color: #ffe94a; font-weight: 700; text-transform: uppercase; }
 .pd-row.pd-obagain[hidden] { display: none; }
+/* A pad or the keyboard highlights a button exactly as the mouse does (the owner, 5 Dec 2026): each focus below is that element's hover, with no extra outline */
+.pd-kb .pd-menu .pd-hlinks button:focus { outline: none; background: rgba(232,85,154,.35); }
+.pd-kb .pd-segb:focus { outline: none; background: rgba(255,255,255,.22); }
+.pd-kb .pd-segb[aria-pressed=true]:focus { background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); }
+.pd-kb .pd-s-options .pd-tabp .pd-segb:not([aria-pressed=true]):focus { background: rgba(255,255,255,.14); }
+.pd-kb .pd-bbtn:focus, .pd-kb .pd-menubtn:focus { outline: none; background: rgba(255,255,255,.26); }
+.pd-kb .pd-otab:focus, .pd-kb .pd-s-options .pd-otab:focus { outline: none; color: #fff; }
+.pd-kb .pd-hcard:focus { outline: none; box-shadow: inset 0 0 0 2px #f48fbc; }
+.pd-kb .pd-mp-ev:focus, .pd-kb .pd-mp-btn:focus { outline: none; background: rgba(60,20,40,.95); }
