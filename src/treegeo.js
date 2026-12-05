@@ -334,7 +334,7 @@ const BUILD = {
     const tips = boughs(m, trunk[2], [0, 1, 0], v ? 3.4 : 3.0, 0.24, { levels: 3, fan: 1, kids: lv => lv === 0 ? (v ? 3 : 4) : 2, fork0: v ? 0.7 : 0.62, fork: 0.55, shrink: 0.72, up: 0.3, wob: 0.35, col: bark, col2: bark2, mot: 0.3, nseg: [2, 2, 1], segs: [5, 4, 3] }, 23 + 40 * v);
     const L = tips.slice(0, v ? 5 : 6).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.5, t.p[1] + 1.0 + t.d[1] * 0.3, t.p[2] + t.d[2] * 0.5], r: [3.5 + 0.4 * (i & 1), 2.6, 3.5 + 0.4 * (i & 1)], n: 2, d: i < 2 ? 1 : 0 }));
     L.push({ c: [0.1, v ? 10.4 : 10.0, 0], r: [3.4, 2.4, 3.4], n: 2, d: 1 });
-    crown(m, L, { leaf: 0, cards: 0.85, sat: 2, seed: 14 + 17 * v, cols: ['#7a9448', '#86a050', '#6d8a40', '#93a85a'].map(C), cen: [0.1, 8.6, 0], R: [6.3, 3.9, 6.3], size: 0.95, kLow: 0.55, gain: 1.1, inside: 0.62, bias: 0.55 });
+    crown(m, L, { leaf: 0, cards: 0.95, core: 0, sat: 2, seed: 14 + 17 * v, cols: ['#7a9448', '#86a050', '#6d8a40', '#93a85a'].map(C), cen: [0.1, 8.6, 0], R: [6.3, 3.9, 6.3], size: 0.95, kLow: 0.55, gain: 1.1, inside: 0.62, bias: 0.55 });
     return m.geo();
   },
   // Pinus pinea: a tall straight trunk, orange-brown in plates, that rises bare to 9 m and spreads into a few stout limbs, and a wide, flat-topped umbrella of dark green clouds with the sky between
