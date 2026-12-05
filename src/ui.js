@@ -388,7 +388,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   const igHandle = h => `<a href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer">${IG}@${h}</a>`;   // the menu's neon handles
   const NOTE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.2l12-2.2v13.5a3 3 0 1 1-2-2.83V7.4L9 8.87z"/></svg>';
   // the main menu in the live game's format (owner, 5 Dec 2026): the logo and the call to Palermo's musicians on the left, the big buttons stacked on the right
-  // (Amunì, Garage, Autista, Missioni), Opzioni and Crediti small under them, then the language
+  // (Amunì, Garage and Missioni with their counts, Autista, Opzioni, Crediti), then the language
   mk('menu', '', `<div class="pd-hmoney"></div><div class="pd-mbody"><div class="pd-mleft"><div class="pd-hlogo pd-logo">${logoSVG('m')}${SPLASH}</div>
       <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a></div></div>
     <nav class="pd-menu">
@@ -396,7 +396,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       <button class="pd-btn gar" data-nav data-do="garage" data-garage type="button">${two('garageName')}<small class="pd-bcount"></small>${CHEV}</button>
       <button class="pd-btn aut" data-nav data-do="welDriver" type="button">${two('hubDriver')}${CHEV}</button>
       <button class="pd-btn mis" data-nav data-do="missions" type="button">${two('missions')}<small class="pd-bcount"></small>${CHEV}</button>
-      <div class="pd-hlinks"><button data-nav data-do="options" type="button"><span data-k="options"></span></button><button data-nav data-do="credits" type="button"><span data-k="credits"></span></button></div>
+      <button class="pd-btn" data-nav data-do="options" type="button">${two('options')}${CHEV}</button>
+      <button class="pd-btn" data-nav data-do="credits" type="button">${two('credits')}${CHEV}</button>
     </nav></div>
     <div class="pd-mfoot"><div class="pd-vslot"></div></div>
 `);
