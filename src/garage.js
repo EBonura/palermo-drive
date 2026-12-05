@@ -1,4 +1,4 @@
-// Garage data: the bases (seven, and the lorry), the customisation catalogue, the fare wallet and the saved setup of each base. Owned by the driving work.
+// Garage data: the bases (seven, the lorry and the city bus), the customisation catalogue, the fare wallet and the saved setup of each base. Owned by the driving work.
 // Pure data and persistence (no three.js), so the shell (src/garage-ui.js) and the vehicle (src/vehicle.js) can both import it.
 //
 // The garage works in two steps: choose a BASE vehicle (VEHICLES), then customise it by category (CATEGORIES -> PARTS, LIVERIES).
@@ -24,6 +24,8 @@ const SETTINGS_KEY = 'palermoDrive.settings.v1';
 // from speed, first gear thrust from acceleration, lateral grip from grip, the tipping threshold of the lapas from stability, the seconds of nitro from nitro.
 const CAMION_PRICE = 200;                   // PLACEHOLDER (Garage thread): the dearest vehicle so far is the Macchina tascia at 120
 const CAMION_STATS = [3, 1, 4, 9, 5, 6];    // PLACEHOLDER (Garage thread): what src/vehicle.js PRESET.camion gives by the rule above
+const AUTOBUS_PRICE = 300;                  // PLACEHOLDER (Garage thread): the city bus; the lorry's placeholder is 200
+const AUTOBUS_STATS = [1, 1, 2, 9, 5, 7];   // PLACEHOLDER (Garage thread): what src/vehicle.js PRESET.autobus gives by the rule above (its top gear and first gear are below the scale: 1)
 const V = (id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en) => ({ id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en });
 export const VEHICLES = [
   V('calessino', 'lapa', 'Calessino', 'Calessino', 'Il taxi dei turisti', 'The tourist taxi', 0, [6, 6, 5, 5, 5, 1],
@@ -47,6 +49,12 @@ export const VEHICLES = [
   // as the cheaper ones" rule above on purpose.
   V('camion', 'car', 'Camion', 'Lorry', 'Il bestione del mercato', 'The market heavyweight', CAMION_PRICE, CAMION_STATS,
     'Il vecchio camion dell’ortofrutta: lento a partire, largo in curva, lungo in frenata.', 'The old lorry from the fruit market: slow off the line, wide in the bends, long on the brakes.'),
+  // The city bus of AMAT, twelve metres (the vehicle work, 5 December 2026: "the 803 should be buyable"). APPENDED LAST, AFTER THE LORRY, for the same reason: its
+  // index is what the online info frame carries. As the lorry it has no slot in the Garage's Mezzi tree yet (src/garage-ui.js ORDER, TREE): until the Garage thread
+  // gives it one it is driven with ?veh=autobus or ?own=all, and it is what a bus taken from the street drives as (src/main.js vehicleTypeForStreetModel).
+  // AUTOBUS_PRICE and AUTOBUS_STATS are placeholders. The line on its destination board is the part 'line' below.
+  V('autobus', 'car', 'Autobus', 'City bus', 'L’ottocentotré, quando passa', 'The 803, when it turns up', AUTOBUS_PRICE, AUTOBUS_STATS,
+    'Dodici metri di AMAT: parte piano, frena lungo e in curva la coda va dove vuole lei. Il numero lo scegli tu.', 'Twelve metres of AMAT: slow away, long on the brakes, and in a bend the tail goes where it likes. You choose the number.'),
 ];
 // Event-only vehicles: not in the garage, never saved as your vehicle (the "corse clandestine" night event swaps one in).
 export const EVENT_VEHICLES = [{ id: 'sulky', kind: 'horse', name_it: 'Calesse da corsa', name_en: 'Racing sulky', price: 0 }];
@@ -71,6 +79,7 @@ export const LIVERIES = {
     P('bianco', 'Bianco', 'White', '#f2f0ea'), P('blu', 'Blu', 'Blue', '#1d4fd0'), P('viola', 'Viola', 'Violet', '#7a3bc0')],
   sulky: [P('baio', 'Baio', 'Bay', '#7a4a2a'), P('sauro', 'Sauro', 'Chestnut', '#a8582a'), P('morello', 'Morello', 'Black', '#26262a'), P('grigio', 'Grigio', 'Grey', '#aaaaaa')],
   camion: [P('blu', 'Blu sbiadito', 'Faded blue', '#5f90b8'), P('rosso', 'Rosso', 'Red', '#b3382c'), P('verde', 'Verde Conca d\'Oro', 'Conca d\'Oro green', '#3f7a4e'), P('bianco', 'Bianco e rosso', 'White and red', '#ece9de'), ROSANERO],
+  autobus: [P('amat', 'Bianco e blu AMAT', 'AMAT white and blue', '#f4f3ee'), P('crema', 'Crema dell’806', 'Cream of the 806', '#ece3c2'), ROSANERO, P('giallo', 'Giallo scuolabus', 'School-bus yellow', '#f0c92a'), P('verde', 'Verde', 'Green', '#3f7a4e')],
   tascia: [P('viola', 'Viola metallizzato', 'Metallic purple', '#7a3bc0'), P('arancio', 'Arancio sole', 'Sun orange', '#f07a14'), P('giallo', 'Giallo', 'Yellow', '#f2d020'), P('nero', 'Nero lucido', 'Gloss black', '#1b1b20'), ROSANERO,
     P('rosso', 'Rosso', 'Red', '#c9342a'), P('azzurro', 'Azzurro elettrico', 'Electric blue', '#2aa6e0'), P('bianco', 'Bianco', 'White', '#f2f0ea')],
 };
