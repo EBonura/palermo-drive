@@ -879,7 +879,7 @@ export function createVehicle(env) {
       : [];
     for (const [x, y, z] of headPositions) {
       const size = A.kind === 'car' ? 1 : 0.72;
-      const hz = Math.max(z + PLAYER_LIGHTING.front.bodyOffset, (A.len || 2) * 0.5 + PLAYER_LIGHTING.front.bodyOffset);
+      const hz = A.heads?.length ? z + PLAYER_LIGHTING.front.bodyOffset : Math.max(z + PLAYER_LIGHTING.front.bodyOffset, (A.len || 2) * 0.5 + PLAYER_LIGHTING.front.bodyOffset);   // a model that says where its lamps are (A.heads: the face they sit on) is taken at its word
       const housing = new THREE.Mesh(HEAD_CASE_G, headCaseMat);
       housing.position.set(x - tp[0], y - tp[1], hz - tp[2]);
       housing.scale.set(size, size, 1);
