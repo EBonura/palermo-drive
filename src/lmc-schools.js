@@ -1,0 +1,210 @@
+// Every school of the map (src/schools-data.js, baked by tools/schools_bake.py): what makes a Palermo school read as one from the street, built in code on top of the
+// generic buildings, as city landmarks (src/landmarks-city.js) built with the full-detail tile that holds the site's centre:
+//   - the railing round a school plot that OSM maps as grounds: a low plastered wall topped with iron bars, square pillars every few metres, painted the school's colour
+//     (rust red, bottle green, grey or the blue of the Comune), left out where a building wall or an OSM fence already stands;
+//   - the gate on the side nearest the street: two plastered pillars and a double iron gate, its leaves swung open in school hours;
+//   - the name board: white with blue letters, the emblem of the Republic and the line of the PON/EU logos, over the door of the main building (and on the gate);
+//   - the flags: Italy, Europe and, at the state schools, Sicily, on short poles slanting out of the street front above the door;
+//   - the "bambini" warning triangle on both approaches of the street (not for the university).
+// Sources: OSM (amenity=school/kindergarten/college/university/music_school, building=school/university, the plots and the buildings); street photos of Palermo schools
+// (IC Colozza-Bonfiglio, IC Uditore-Setti Carraro, IC Lombardo Radice, the schools of Sperone and Brancaccio): long beige or ochre blocks, a parapet wall with iron bars,
+// flags over the door, the white-and-blue name board with the PON strip. Not verified, drawn as the likeliest reading: each school's railing colour (seeded from its OSM id),
+// the exact door position (the middle of the street front nearest the gate), how many flags each school flies.
+import * as THREE from 'three';
+import { PI, bx, cyl, defMat, panel, frame, groundY, initShared, RNG, begin, end } from './lmc-kit.js';
+import { SCHOOLS } from './schools-data.js';
+
+const RAIL_COL = ['#8e3a2c', '#7a2f26', '#2f5a3e', '#26473a', '#6f7478', '#5b6166', '#2c5a8a', '#9a4a2a'];
+const WALL_COL = ['#d9cdb4', '#cbbd9c', '#bdb8ac', '#b3ada0', '#c9bfa8', '#a9a69e'];   // worn plaster and bare grey concrete
+const seedOf = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+
+let MATS = false;
+function mats() {
+  if (MATS) return; MATS = true; initShared();
+  // iron bars over a low wall: white so the vertex colour paints them; a top and bottom rail, bars every 12 cm with a spear tip
+  defMat('schBars', 64, 64, [1, 1], (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff';
+    g.fillRect(0, 8, w, 4); g.fillRect(0, h - 5, w, 5);
+    for (let x = 3; x < w; x += 8) { g.fillRect(x, 3, 2.5, h - 3); g.beginPath(); g.moveTo(x - 1, 4); g.lineTo(x + 1.25, 0); g.lineTo(x + 3.5, 4); g.fill(); }
+  }, { alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 });
+  // a gate leaf: frame, bars, a solid band at the foot and a middle rail
+  defMat('schGate', 64, 128, [1, 1], (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, w, 5); g.fillRect(0, 0, 5, h); g.fillRect(w - 5, 0, 5, h); g.fillRect(0, h - 30, w, 30); g.fillRect(0, h * 0.45, w, 4);
+    for (let x = 10; x < w - 6; x += 9) g.fillRect(x, 0, 3, h);
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(4, h - 26, w - 8, 2); g.fillRect(4, h - 6, w - 8, 2);
+  }, { alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 });
+  defMat('schPlaster', 128, 64, [3, 1.2], (g, w, h) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); const r = RNG(7101);
+    for (let i = 0; i < 500; i++) { g.fillStyle = r() < 0.6 ? 'rgba(90,70,50,0.09)' : 'rgba(255,255,255,0.12)'; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
+    const gb = g.createLinearGradient(0, h, 0, h * 0.55); gb.addColorStop(0, 'rgba(50,40,30,0.32)'); gb.addColorStop(1, 'rgba(50,40,30,0)'); g.fillStyle = gb; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(60,50,40,0.18)'; g.fillRect(0, 0, w, 3);
+    for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '40,60,140' : r() < 0.5 ? '150,40,40' : '30,30,30'},${0.12 + r() * 0.2})`; g.fillRect(r() * w, h * (0.2 + r() * 0.45), 8 + r() * 20, 4 + r() * 8); }   // tags
+    g.lineWidth = 1.6; for (let i = 0; i < 5; i++) { g.strokeStyle = `rgba(${['30,30,30', '40,70,160', '170,40,50', '60,120,60'][i % 4]},0.55)`; g.beginPath(); let x = r() * w, y = h * (0.3 + r() * 0.35); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += 2 + r() * 5; y += (r() - 0.5) * 9; g.lineTo(x, y); } g.stroke(); }   // scrawled graffiti
+  });
+  defMat('schPole', 0, 0, [1, 1], null, { roughness: 0.45, metalness: 0.3 });
+  // a flag hangs limp from its slanting pole: the hoist runs along the top of the cloth, so each is painted turned a quarter, the hoist edge up
+  const flag = (key, paint) => defMat(key, 64, 96, [1, 1], (g, w, h) => { g.save(); g.translate(w, 0); g.rotate(PI / 2); paint(g, h, w); g.restore(); }, { side: THREE.DoubleSide, roughness: 0.85, noShadow: true });
+  flag('schFlagIT', (g, w, h) => { g.fillStyle = '#119246'; g.fillRect(0, 0, w / 3, h); g.fillStyle = '#f4f5f0'; g.fillRect(w / 3, 0, w / 3, h); g.fillStyle = '#ce2b37'; g.fillRect(2 * w / 3, 0, w / 3 + 1, h); });
+  flag('schFlagEU', (g, w, h) => {
+    g.fillStyle = '#1f3f9a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f7d116';
+    for (let i = 0; i < 12; i++) { const a = i * PI / 6, x = w / 2 + Math.cos(a) * h * 0.33, y = h / 2 + Math.sin(a) * h * 0.33; g.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 1.4 : 3.4, b = -PI / 2 + k * PI / 5; g.lineTo(x + Math.cos(b) * rr, y + Math.sin(b) * rr); } g.fill(); }
+  });
+  flag('schFlagSIC', (g, w, h) => {   // the Trinacria flag: red and yellow halves on the diagonal, the head with three legs in the middle
+    g.fillStyle = '#c8202f'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4c21b'; g.beginPath(); g.moveTo(w, 0); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    g.fillStyle = '#e9c48f'; g.beginPath(); g.arc(w / 2, h / 2, 6, 0, 7); g.fill(); g.strokeStyle = '#e9c48f'; g.lineWidth = 3;
+    for (let i = 0; i < 3; i++) { const a = -PI / 2 + i * 2 * PI / 3; g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 + Math.cos(a) * 15, h / 2 + Math.sin(a) * 15); g.lineTo(w / 2 + Math.cos(a + 0.9) * 19, h / 2 + Math.sin(a + 0.9) * 19); g.stroke(); }
+  });
+  // the warning triangle "bambini" (figura II.26 of the Codice della Strada): red border, white field, two children walking
+  defMat('schKids', 64, 64, [1, 1], (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const tri = (m, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(w / 2, 4 + m); g.lineTo(w - 3 - m * 0.87, h - 6 - m * 0.5); g.lineTo(3 + m * 0.87, h - 6 - m * 0.5); g.fill(); };
+    tri(0, '#c8202f'); tri(7, '#f6f6f2');
+    g.fillStyle = '#1a1a1a';
+    const kid = (x, s) => { g.beginPath(); g.arc(x, 30 - 6 * s, 3.2 * s, 0, 7); g.fill(); g.fillRect(x - 2.4 * s, 30 - 2 * s, 4.8 * s, 9 * s); g.fillRect(x - 2.4 * s, 30 + 7 * s, 1.8 * s, 8 * s); g.fillRect(x + 0.8 * s, 30 + 7 * s, 1.8 * s, 8 * s); };
+    kid(26, 1.15); kid(38, 0.95); g.fillRect(28, 33, 9, 1.6);
+  }, { alphaTest: 0.5, side: THREE.DoubleSide, noShadow: true });
+  defMat('schSignBack', 0, 0, [1, 1], null, { roughness: 0.7 });
+}
+
+// "Istituto Comprensivo Statale "Antonio Ugo"" -> ['ISTITUTO COMPRENSIVO STATALE', 'ANTONIO UGO']
+const PREFIX = /^((istituto|ist\.|i\.?c\.?s?\.?|iiss|i\.i\.s\.s\.|iis|itis|iti|itc|itet|ipsia|ipssar|ipseoa|ipsseoa|ipsscst|ips|convitto|nazionale|educandato|statale|comprensivo|omnicomprensivo|scuola|scuole|plesso|sede|succursale|centrale|primaria|elementare|media|secondaria|di|del|dell'|dell’|della|dei|delle|i|ii|primo|secondo|1°|2°|grado|infanzia|materna|asilo|nido|liceo|classico|scientifico|linguistico|artistico|musicale|coreutico|europeo|internazionale|delle scienze umane|scienze|umane|tecnico|tecnologico|economico|professionale|superiore|d'istruzione|d’istruzione|istruzione|direzione|didattica|circolo|paritaria|paritario|settore|per|il|l'|l’|e|ed|commercio|turismo|geometri|industriale|alberghiero|ristorazione|servizi|agrario|nautico|conservatorio|musica|accademia|belle|arti|università|universita|degli|studi|dipartimento|facoltà|facolta|polo|didattico|aula|aule|edificio)\s+)+/i;
+export function signLines(o) {
+  const raw = (o.n && o.n[0]) || '';
+  if (!raw) return o.k === 'uni' ? ['UNIVERSITÀ DEGLI STUDI', 'PALERMO'] : [o.k === 'asilo' ? "SCUOLA DELL'INFANZIA" : 'SCUOLA STATALE', o.street ? o.street.toUpperCase() : 'PALERMO'];
+  let top = '', main = raw.replace(/\s+-\s+.*$/, '');
+  const q = main.match(/^(.*?)[«"“”]\s*([^"«»“”]+?)\s*[»"“”]?\s*$/);
+  if (q && q[2].length > 2) { top = q[1]; main = q[2]; }
+  else { const m = main.match(PREFIX); if (m && m[0].length < main.length - 2) { top = m[0]; main = main.slice(m[0].length); } }
+  top = top.replace(/[\s"«“]+$/, '').trim();
+  if (!top) top = o.k === 'uni' ? 'UNIVERSITÀ DEGLI STUDI DI PALERMO' : o.k === 'asilo' ? "SCUOLA DELL'INFANZIA" : o.k === 'music' ? 'SCUOLA DI MUSICA' : 'SCUOLA';
+  return [top.toUpperCase(), main.replace(/["«»“”]/g, '').trim().toUpperCase()];
+}
+function fitText(g, text, x, y, maxW, size, weight = 'bold') {
+  let s = size; g.font = `${weight} ${s}px "Helvetica Neue", Arial, sans-serif`;
+  while (s > 8 && g.measureText(text).width > maxW) { s -= 1; g.font = `${weight} ${s}px "Helvetica Neue", Arial, sans-serif`; }
+  g.fillText(text, x, y);
+}
+// the name board: 512 x 128, white, a blue frame, the emblem on the left, the two lines of the name, the strip of EU logos along the foot
+function paintSign(o) {
+  const [top, main] = signLines(o), uni = o.k === 'uni';
+  return (g, w, h) => {
+    g.fillStyle = '#f7f7f2'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = uni ? '#7a1e2a' : '#1d4f9c'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+    // the emblem of the Republic (or the university's seal): a star in a cog wreath, drawn small
+    const ex = 52, ey = 50; g.strokeStyle = '#4f6a3a'; g.lineWidth = 4; g.beginPath(); g.arc(ex, ey, 26, 0.4, PI * 2 - 0.4); g.stroke();
+    g.fillStyle = '#9aa0a6'; g.beginPath(); g.arc(ex, ey, 17, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.beginPath();
+    for (let k = 0; k < 10; k++) { const rr = k % 2 ? 5 : 12, b = -PI / 2 + k * PI / 5; g.lineTo(ex + Math.cos(b) * rr, ey + Math.sin(b) * rr); } g.fill();
+    if (uni) { g.fillStyle = '#7a1e2a'; g.beginPath(); g.arc(ex, ey, 22, 0, 7); g.fill(); g.fillStyle = '#f7f7f2'; g.font = 'bold 22px Georgia, serif'; g.textAlign = 'center'; g.fillText('U', ex, ey + 8); }
+    g.textAlign = 'center'; g.fillStyle = uni ? '#7a1e2a' : '#1d4f9c';
+    const cx = (100 + w - 14) / 2, tw = w - 120;
+    if (top) { fitText(g, top, cx, 34, tw, 20, '600'); fitText(g, main, cx, 76, tw, 38); }
+    else fitText(g, main, cx, 64, tw, 40);
+    if (!uni) {   // the PON strip: a row of small coloured logos
+      g.fillStyle = '#e9edf2'; g.fillRect(8, h - 30, w - 16, 22);
+      const cols = ['#1f3f9a', '#119246', '#ce2b37', '#1d4f9c', '#f4c21b', '#5a6a7a', '#1f3f9a'];
+      for (let i = 0; i < cols.length; i++) { g.fillStyle = cols[i]; g.fillRect(40 + i * 64, h - 26, 34, 14); }
+    }
+  };
+}
+
+function buildSchool(o, idx) {
+  mats();
+  const seed = seedOf(o.osm), r = RNG(seed), rail = RAIL_COL[seed % RAIL_COL.length], wallC = WALL_COL[(seed >> 4) % WALL_COL.length];
+  const signKey = 'schSign' + idx; defMat(signKey, 512, 128, [1, 1], paintSign(o), { roughness: 0.55 });
+  begin(groundY(o.x, o.z));
+  // ---- the railing round the plot ----
+  const gate = o.gate, GATE_W = o.k === 'uni' ? 6 : 4.4, WH = 0.6 + ((seed >> 9) % 8) * 0.1, BH = 1.1 + ((seed >> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m
+  const nearGate = (x, z) => gate && Math.hypot(x - gate[0], z - gate[1]) < GATE_W / 2 + 0.4;
+  for (const run of o.rail || []) {
+    for (let i = 0; i + 3 < run.length; i += 2) {
+      const ax = run[i], az = run[i + 1], cx = run[i + 2], cz = run[i + 3];
+      const mx = (ax + cx) / 2, mz = (az + cz) / 2, L = Math.hypot(cx - ax, cz - az); if (L < 0.3 || L > 6) continue;
+      if (nearGate(mx, mz)) continue;
+      const ga = groundY(ax, az), gc = groundY(cx, cz), lo = Math.min(ga, gc), y = (ga + gc) / 2;
+      const ux = (cx - ax) / L, uz = (cz - az) / L, M = frame(mx, y, mz, -uz, ux);
+      bx('schPlaster', M, -L / 2 - 0.01, L / 2 + 0.01, lo - y - 0.3, WH, -0.13, 0.13, { c: wallC, noao: true, uvo: [i * 0.37, 0] });
+      bx('flat', M, -L / 2 - 0.02, L / 2 + 0.02, WH, WH + 0.07, -0.16, 0.16, { c: '#bfb8aa', noao: true });   // the coping
+      panel('schBars', L, BH, { M, p: [0, WH + 0.07, 0], c: rail, uvk: [L / 0.95, 1] });
+      if (i % 4 === 0) bx('flat', M, -L / 2 - 0.2, -L / 2 + 0.2, WH, WH + BH + 0.1, -0.2, 0.2, { c: wallC });   // a pillar every other bay
+    }
+  }
+  // ---- the gate (on a ground site: on its outline; on a building-only site: none, the door is on the street) ----
+  if (o.gr && gate && o.road) {
+    let nx = o.road[0] - gate[0], nz = o.road[1] - gate[1]; const d = Math.hypot(nx, nz) || 1; nx /= d; nz /= d;
+    if (o.rdir) { const t = nx * o.rdir[0] + nz * o.rdir[1]; nx -= t * o.rdir[0]; nz -= t * o.rdir[1]; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; }
+    const y = groundY(gate[0], gate[1]), M = frame(gate[0], y, gate[1], nx, nz), hw = GATE_W / 2;
+    for (const s of [-1, 1]) {
+      bx('flat', M, s * hw, s * (hw + 0.6), -0.4, 2.6, -0.3, 0.3, { c: wallC });
+      bx('flat', M, s * (hw - 0.05), s * (hw + 0.65), 2.6, 2.72, -0.35, 0.35, { c: '#c9c2b4', noao: true });
+      // a leaf swung open towards the yard
+      const LW = hw - 0.05, a = 1.25;   // hinged on the pillar, swung in by a = 72 degrees
+      panel('schGate', LW, 2.1, { M, p: [s * hw - s * Math.cos(a) * LW / 2, 0.05, -Math.sin(a) * LW / 2], ry: s > 0 ? PI - a : a, c: rail });
+    }
+    // the board over the gate, on a bar between the pillars
+    bx('schPole', M, -hw, hw, 2.95, 3.02, -0.04, 0.04, { c: rail, noao: true });
+    bx('schSignBack', M, -1.7, 1.7, 2.75, 3.6, -0.06, -0.02, { c: '#d6d6d0', noao: true });
+    panel(signKey, 3.3, 0.82, { M, p: [0, 2.77, -0.015] });
+  }
+  // ---- the street front of the main building: the board over the door and the flags ----
+  if (o.wall) {
+    const [wx, wz, nx, nz, wl] = o.wall, bh = o.bh || 10;
+    const y = groundY(wx, wz), M = frame(wx, y, wz, nx, nz);
+    const doorY = 3.1, flagY = Math.max(3.9, Math.min(bh * 0.5, 5.6));   // the flags hang from the first floor, under the roofline of a low school
+    bx('schSignBack', M, -1.9, 1.9, doorY - 0.05, doorY + 1.0, 0.02, 0.08, { c: '#d6d6d0', noao: true });
+    panel(signKey, 3.7, 0.92, { M, p: [0, doorY, 0.085] });
+    // the door: an aluminium-framed glass double door on two steps, under a concrete canopy
+    bx('flat', M, -1.6, 1.6, -0.3, 0.16, 0.0, 0.9, { c: '#bdb7aa' }); bx('flat', M, -1.6, 1.6, -0.3, 0.32, 0.0, 0.5, { c: '#c6c0b3' });
+    bx('flat', M, -1.35, 1.35, 0.3, 2.75, 0.0, 0.06, { c: '#8f9396', noao: true });
+    bx('glass', M, -1.25, -0.04, 0.38, 2.65, 0.06, 0.08, { c: '#3d4a52', noao: true }); bx('glass', M, 0.04, 1.25, 0.38, 2.65, 0.06, 0.08, { c: '#3d4a52', noao: true });
+    bx('flat', M, -1.8, 1.8, doorY - 0.35, doorY - 0.2, 0.02, 1.3, { c: '#8d8a84', noao: true });
+    if (bh > 4.5) {
+      const flags = o.k === 'uni' || o.pv ? ['schFlagIT', 'schFlagEU'] : ['schFlagIT', 'schFlagEU', 'schFlagSIC'];
+      const tilt = 0.62, PL = 2.4;   // poles slant 35 degrees out of the wall
+      flags.forEach((fk, i) => {
+        const px = (i - (flags.length - 1) / 2) * 0.9;
+        const base = [px, flagY, 0.06];
+        cyl('schPole', 0.025, 0.025, PL, 5, { M, p: base, rx: tilt, c: '#d8d8d8', noao: true });
+        bx('schPole', M, px - 0.08, px + 0.08, flagY - 0.1, flagY + 0.1, 0.02, 0.1, { c: '#bcbcbc', noao: true });
+        // the cloth hangs from the upper half of the pole, a little fold to it
+        const ty = flagY + Math.cos(tilt) * PL, tz = 0.06 + Math.sin(tilt) * PL, fl = 1.05, fh = 0.7;
+        const sway = (r() - 0.5) * 0.5;
+        panel(fk, fh, fl, { M, p: [px, ty - fl - 0.05, tz - fh / 2 + 0.05], ry: PI / 2 + sway });
+      });
+    }
+  }
+  // ---- the warning triangles on both approaches ----
+  if (o.k !== 'uni' && o.road && o.rdir && o.gate) {
+    const [rx, rz] = o.road, [dx, dz] = o.rdir, side = Math.sign((o.gate[0] - rx) * -dz + (o.gate[1] - rz) * dx) || 1, off = (o.rw || 6) / 2 + 0.6;
+    for (const s of [-1, 1]) {
+      const px = rx + dx * s * 28 - dz * side * off, pz = rz + dz * s * 28 + dx * side * off, gy = groundY(px, pz);
+      // facing the traffic coming towards the school: the sign's front looks out along the road, away from the gate
+      const M = frame(px, gy, pz, dx * s, dz * s);
+      cyl('schPole', 0.03, 0.03, 2.55, 5, { M, c: '#9a9a9a', noao: true });
+      panel('schKids', 0.9, 0.9, { M, p: [0, 1.75, 0.04] });
+    }
+  }
+  return end('school:' + ((o.n && o.n[0]) || o.osm));
+}
+
+// the railing's collision: the same runs, less the gate opening, as wall segments for src/world.js
+function railWalls(o) {
+  const out = [], gate = o.gate, GATE_W = o.k === 'uni' ? 6 : 4.4;
+  for (const run of o.rail || []) for (let i = 0; i + 3 < run.length; i += 2) {
+    const ax = run[i], az = run[i + 1], cx = run[i + 2], cz = run[i + 3], L = Math.hypot(cx - ax, cz - az);
+    if (L < 0.3 || L > 6 || (gate && Math.hypot((ax + cx) / 2 - gate[0], (az + cz) / 2 - gate[1]) < GATE_W / 2 + 0.4)) continue;
+    out.push([ax, az, cx, cz]);
+  }
+  return out;
+}
+
+const T = 500;   // the world tile (src/world.js): a landmark is handed the fences of the tile that holds its anchor only
+const dropper = pts => f => f.filter(e => !pts.some(d => Math.abs(e.p[0] - d[0]) < 0.05 && Math.abs(e.p[1] - d[1]) < 0.05));
+export const SCHOOL_LANDMARKS = SCHOOLS.flatMap((o, i) => {
+  const home = Math.floor(o.x / T) + '_' + Math.floor(o.z / T), drop = o.dropF || {};
+  const lm = { name: 'school ' + ((o.n && o.n[0]) || o.osm), x: o.x, z: o.z, radius: 30, school: o, walls: railWalls(o), build: () => buildSchool(o, i) };
+  if (drop[home]) lm.clearFences = dropper(drop[home]);   // the OSM fences and walls along the outline that the railing replaces
+  // the same in the neighbouring tiles a big plot reaches: an empty landmark there that only takes those fences out
+  const extra = Object.keys(drop).filter(k => k !== home).map(k => { const [ti, tj] = k.split('_').map(Number); return { name: lm.name + ' (fences ' + k + ')', x: ti * T + T / 2, z: tj * T + T / 2, radius: 0, clearFences: dropper(drop[k]), build: () => null }; });
+  return [lm, ...extra];
+});
