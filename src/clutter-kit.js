@@ -28,7 +28,7 @@ export function paintKit(g, r) {
   g.fillStyle = 'rgba(90,70,40,.22)'; for (let i = 0; i < 6; i++) g.fillRect(4 + r() * 118, 100 + r() * 20, 1.5, 6 + r() * 14);   // rust and drip streaks below
   // ---- washing on a line (128..256, 0..128)
   g.strokeStyle = '#d8d8d2'; g.lineWidth = 2; g.beginPath(); g.moveTo(128, 9); g.lineTo(256, 9); g.stroke();
-  const cloth = ['#f2f0ea', '#e8e6df', '#9fb8d4', '#e7a9b4', '#e9d68a', '#5f6f8c', '#c8c0b0', '#f2f0ea', '#b04a43', '#7fa06e', '#2e2e34'];
+  const cloth = ['#f4f2ec', '#3f78c8', '#e2557a', '#f0c23a', '#2f3f6e', '#d83a32', '#5aa04a', '#f4f2ec', '#8a5bb0', '#f08a3a', '#26262c', '#7fc0e0', '#e9e4d6'];   // a real line is mostly colour: blues, reds, yellows, a few whites
   let x = 130;
   while (x < 252) {   // pieces side by side with small gaps, so the line reads as washing and not as bunting
     const kind = r(), c = cloth[(r() * cloth.length) | 0];

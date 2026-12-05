@@ -829,19 +829,23 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         }
       }
       // cables (src/clutter.js): a bundle along the street front under the first floor, and now and then one slung across the street to the building opposite.
-      // A pair of fronts is crossed once: only from the wall whose normal points to +x (or +z), out to the first building along the normal, 5 to 32 m away.
+      // A pair of fronts is crossed once: only from the wall whose normal points to +x (or +z), out to the first building along the normal, 5 to 56 m away.
       if (CLUTTER && kind === 'street' && len >= 5 && nUp > 0 && !S.church) {
         const F = { ux, uz, nx, nz }, yR = yg - 0.25 + 0.1 * hh(ax, az);
-        if (hh(ax * 0.31, az * 0.27) < 0.55) CL.wallRun(ch.r, ax, az, F, 0.4, len - 0.4, yR);
+        if (hh(ax * 0.31, az * 0.27) < 0.55) {
+          CL.wallRun(ch.r, ax, az, F, 0.4, len - 0.4, yR);
+          const yU = Math.min(yTop - 0.5, yR + 3 + 6 * hh(az, ax * 1.3));   // a cable or two up the front from the bundle to an upper floor
+          if (yU > yR + 2) { const t = 0.6 + (len - 1.2) * hh(ax * 2.3, az * 1.7); CL.wallDrop(ch.r, ax + ux * t, az + uz * t, F, yR - 0.05, yU); if (hh(ax, az * 4.1) < 0.4) CL.wallDrop(ch.r, ax + ux * (t + 0.12), az + uz * (t + 0.12), F, yR - 0.05, yU - 2.4); }
+        }
         if (nx + 0.3 * nz > 0) for (let t = 6 + 8 * hh(az, ax); t < len - 2; t += 14 + 10 * hh(ax + t, az - t)) {
           const px = ax + ux * t, pz = az + uz * t;
           if (hh(px * 0.7, pz * 0.9) > 0.5) continue;
           let far = 0;
-          for (let d = 5; d <= 32; d += 1) { if (inBuilding(px + nx * d, pz + nz * d, B.self)) { far = d; break; } }
-          if (!far) continue;
+          for (let d = 5; d <= 56; d += d < 32 ? 1 : 2) { if (inBuilding(px + nx * d, pz + nz * d, B.self)) { far = d; break; } }
+          if (!far || (far > 32 && hh(px * 1.9, pz * 0.3) > 0.6)) continue;   // the wide avenues (Notarbartolo, Lazio) are crossed less often
           const y0 = Math.min(yTop - 1, yg + 2.5 + 3.5 * hh(px, pz)), y1 = y0 - 0.6 + 1.2 * hh(pz, px), skew = (hh(px + 3, pz) - 0.5) * 4;
           if (y0 < yg + 1.5) continue;
-          CL.cable(ch.r, px + nx * 0.05, y0, pz + nz * 0.05, px + nx * (far - 0.05) + ux * skew, y1, pz + nz * (far - 0.05) + uz * skew, 0.25 + far * 0.03, Math.max(4, Math.round(far / 3)));
+          CL.cable(ch.r, px + nx * 0.05, y0, pz + nz * 0.05, px + nx * (far - 0.05) + ux * skew, y1, pz + nz * (far - 0.05) + uz * skew, 0.25 + far * 0.03, Math.max(4, Math.round(far / 3)), 0.045 + far * 0.0008);   // the long spans are the heavy cables (and stay visible)
           if (hh(px, pz + 9) < 0.4) CL.cable(ch.r, px + nx * 0.05 + ux * 0.4, y0 - 0.3, pz + nz * 0.05 + uz * 0.4, px + nx * (far - 0.05) + ux * (skew + 1.5), y1 + 0.4, pz + nz * (far - 0.05) + uz * (skew + 1.5), 0.4 + far * 0.03, Math.max(4, Math.round(far / 3)));
         }
       }

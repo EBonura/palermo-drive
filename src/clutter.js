@@ -100,7 +100,13 @@ export function makeClutter({ KIT, BLANK, col }) {
     }
   }
 
-  return { acUnit, dish, pots, washing, box, cable, wallRun };
+  // a cable straight up the front at (x, z) from y0 to y1, clipped close to the wall
+  function wallDrop(rb, x, z, F, y0, y1, wd = 0.05) {
+    const { ux, uz, nx, nz } = F, o = 0.05, h = wd / 2, px = x + nx * o, pz = z + nz * o;
+    rb.q([px - ux * h, y0, pz - uz * h, 0, 0, 1], [px + ux * h, y0, pz + uz * h, .1, 0, 1], [px + ux * h, y1, pz + uz * h, .1, .1, 1], [px - ux * h, y1, pz - uz * h, 0, .1, 1], nx, 0, nz, BLANK, WIRE2);
+  }
+
+  return { acUnit, dish, pots, washing, box, cable, wallRun, wallDrop };
 }
 
 // what one balcony carries, decided from its own hash (0..1 values): a = AC, w = washing, p = pots, d = dish. Old-town and post-war habits differ.
