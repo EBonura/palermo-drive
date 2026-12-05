@@ -88,11 +88,11 @@ const PRESET = {
   sulky: { L: 3.2, lock: 0.45, lockV: 18, aGrip: 8.5, aDrift: 6.5, kGrip: 9, sigMax: 0.5, nG: 1, cvt: true, gearV: [0, 25], gearA: [0, 8.8], brake: 9, hbrake: 3.5, tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.002, rollMax: 0.04, pitchK: 0.004, R: 0.6, AXLE: 1.0, camK: 1.25, camH: 1.6, eye: 1.9, nosThrust: 4, nosTop: 1.1 },
   // tamarro hatchback: grippy, quick, flat, a long wheelbase for stability
   tascia: { L: 2.4, lock: 0.62, aGrip: 15.5, aDrift: 10.8, kGrip: 18, gearV: [0, 8, 14, 21, 28, 35], gearA: [0, 11, 8.53, 6.51, 5.05, 4.04], tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.0042, rollMax: 0.08, pitchK: 0.006, R: 0.8, AXLE: 0.95, camK: 1.1, camH: 1.2, eye: 1.25, brake: 16, hbrake: 5.5, nosThrust: 6.4, nosTime: 4.22 },
-  // the lorry: 8.9 m and many tonnes. A long wheelbase (twice the hatchback's turning circle), a steering lock that fades sooner with speed, little thrust and a low top
-  // gear, brakes that take their time, tyres that let go early and catch slowly, a body that rolls and nods on its springs; it never tips. Four circles for its length,
-  // the camera twice as far back. (Garage stats 3, 1, 4, 9, 5 by the rule of the others: top gear 20 + 1.67 a point, grip 8.75 + 0.75, nitro 3.4 s; its first gear is below the scale, 5.2 where a 1 would be 6.2.)
-  camion: { L: 4.75, lock: 0.7, lockV: 10, aGrip: 11.75, aDrift: 8.2, kGrip: 11, kDrift: 2, sigMax: 0.45, gearV: [0, 5.77, 10.1, 15.39, 20.67, 25], gearA: [0, 5.2, 4.1, 3.1, 2.4, 1.9], brake: 7, hbrake: 3, reverseV: 4, reverseA: 3.2,
-    tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.012, rollMax: 0.13, pitchK: 0.022, pitchMax: 0.08, R: 1.2, AXLE: 3.1, probes: [1, 0.36, -0.36, -1], camK: 1.9, camH: 2.0, eye: 2.3, nose: 4.6, nosThrust: 4.5, nosTime: 3.4 },
+  // the lorry: 8.9 m long. A long wheelbase (twice the hatchback's turning circle), a steering lock that fades sooner with speed, a body that rolls and nods on its
+  // springs; it never tips. Four circles for its length, the camera twice as far back. It drives to its Garage stats 7, 7, 7, 9, 7 (the owner, 5 Dec 2026): the Cassone's gears,
+  // first gear 9.8, grip 14, nitro 3.94 s, brakes 14; how heavy it feels (slow heading, tail that hardly steps out) is src/vehicle-sphere.js TUNE.camion
+  camion: { L: 4.75, lock: 0.7, lockV: 10, aGrip: 14, aDrift: 9.77, kGrip: 11, kDrift: 2, sigMax: 0.45, gearV: [0, 7.32, 12.81, 19.51, 26.21, 31.7], gearA: [0, 9.8, 7.73, 5.84, 4.52, 3.58], brake: 14, hbrake: 3, reverseV: 4, reverseA: 3.2,
+    tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.012, rollMax: 0.13, pitchK: 0.022, pitchMax: 0.08, R: 1.2, AXLE: 3.1, probes: [1, 0.36, -0.36, -1], camK: 1.9, camH: 2.0, eye: 2.3, nose: 4.6, nosThrust: 6, nosTime: 3.94 },
 };
 // Owner request: everything faster. SPEED_SCALE multiplies top speeds, engine and nitro acceleration; braking, coasting drag, grip and the speed-sensitive
 // steering lock scale with it so the handling keeps its character (see applyPreset). ?speed=1 gives the original feel. races.js reads it for the opponents.
