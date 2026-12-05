@@ -542,7 +542,7 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 .pd-mp-bar > * + * { border-left: 1px solid rgba(255,255,255,.16); }
 .pd-mp-ev, .pd-mp-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; height: 100%; margin: 0; border: 0; border-radius: 0; cursor: pointer; color: #fff; touch-action: manipulation;
   background: transparent; -webkit-appearance: none; appearance: none; }
-.pd-mp-ev { padding: 0 calc(var(--hu) * 11); font: 700 calc(var(--hu) * 15)/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; }
+.pd-mp-ev { padding: 0 calc(var(--hu) * 9); font: 700 calc(var(--hu) * 15)/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; }
 
 .pd-mp-ev[hidden] { display: none; }
 .pd-mp-ev[hidden] + * { border-left: 0; }
@@ -1067,12 +1067,10 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-hubview { height: calc(var(--hu) * 34); border-radius: calc(var(--hu) * 17); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,249,246,.2); }
 .pd-hubbar .pd-hubview button { display: flex; align-items: center; gap: 4px; padding: 0 calc(var(--hu) * 10); }
 .pd-hubview svg { width: calc(var(--hu) * 17); height: calc(var(--hu) * 17); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.pd-hubbar .pd-hubview button[aria-pressed=true] { background: #f48fbc; color: #140c11; }
-html.pd-gp .pd-hubview [data-do=viewMap] { display: none; }   /* a pad swaps with Y */
+.pd-hubbar:not([data-view=list]) .pd-hubview [data-do=viewMap], .pd-hubbar[data-view=list] .pd-hubview [data-do=viewList] { display: none; }   /* one round button that goes to the other view (Y on a pad) */
 #pd-ui .pd-hubbar .pd-hubgo { white-space: nowrap; }
-.pd-hubbar[data-tab=map] .pd-hubtabs button { padding: 0 calc(var(--hu) * 10); }   /* the map's controls need the room */
 html.pd-gp .pd-mp-btn .pdk, html.pd-gp .pd-hubview .pdk { font-size: calc(var(--hu) * 14); }
-html.pd-gp .pd-hubbar[data-tab=map] .pd-hubend { gap: calc(var(--hu) * 6); }
+html.pd-gp .pd-mp-tools { display: none; }   /* a pad zooms with LT and RT (said in the hint line): the row keeps the tabs and Arrieri exactly as on every other tab (the owner, 5 Dec 2026) */
 html.pd-gp .pd-mp-ev { padding: 0 calc(var(--hu) * 8); }
 .pd-startnote { position: absolute; z-index: 3; left: var(--pad-l); top: 8px; padding: 5px 10px; border-radius: 4px; background: rgba(11,7,9,.8); color: #ffe94a; font: 700 13px/1.2 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
 .pd-startnote[hidden] { display: none; }
