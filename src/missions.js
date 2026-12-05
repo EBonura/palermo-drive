@@ -30,6 +30,7 @@ import { createDirector } from './mission-director.js';
 import { createCallCard } from './call-card.js';
 import { loadJobs } from './jobs.js';
 import { createFares } from './event-fares.js';
+import { createShowOff } from './show-off.js';
 import { createFood } from './event-food.js';
 import { createRaces } from './races.js';
 import { createPubs } from './pubs.js';
@@ -656,6 +657,7 @@ function build(env) {
   const calls = X.calls = createCalls(X);
   calls.setSlots(slots);
   const rave = createRave({ scene, camera, car, game, pedestrians, groundY: groundAt, isNight, walls2d });   // the rave in the woods of the Favorita: dance floor, stage, lights, crowd and music at night
+  const showOff = createShowOff(X);   // Style: showing off near people pays (src/show-off.js)
   const fares = createFares(X), food = createFood(X), races = createRaces(X), raves = createRaveEvents(X, rave), horns = createHornsEvents(X, { game });
   const dump = createDiscarica({ scene, camera, car, game, groundY: groundAt, isNight, walls2d, vehicle }), dumps = createDumpEvents(X, dump);   // the landfill: yard, pit, rubbish; the plunge over its rim is the ball model's (src/vehicle-sphere.js hooks.plunge)
   hooks.plunge = dump.plunge;
@@ -825,6 +827,7 @@ function build(env) {
     } else if (S.ev.failT > 0) { if ((S.ev.failT -= dt) <= 0) endEvent(false, S.ev.slot.kind === 'race'); }
     else if (afoot()) updateLeash(dt);   // out of the vehicle: the job waits, the countdown does not
     else { fares.update(dt); food.update(dt); pubs.updateEvent(dt); raves.update(dt); horns.update(dt); dumps.update(dt); pennas.update(dt); for (const k in X.kinds) X.kinds[k].update?.(dt); updateLeash(dt); }
+    showOff.update(dt, fareTalk());
     updateTalk(dt);
     hud.update(dt);
     if (!hudUsed) hud.hide();

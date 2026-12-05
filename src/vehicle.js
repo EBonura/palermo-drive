@@ -391,6 +391,7 @@ export function createVehicle(env) {
     if (car.gripLoss > 0) { aDrive *= 1 - 0.4 * car.gripLoss * T.glk; brakeA *= 1 - 0.5 * car.gripLoss * T.glk; }   // e6: gravel, sand and grass (src/world.js drivePlayer) and potholes: the tyres spin and lock before they bite
     // in the air nothing rolls or brakes the engine, so the speed holds when the throttle is let go; on the water what is above the water top speed is dragged off
     const jumping = SPHERE && sphere.state.air;   // off a ramp (the sphere model): the wheels spin on nothing
+    car.airT = jumping ? (car.airT || 0) + dt : 0;   // how long this jump has lasted (src/show-off.js pays for a long one near people)
     if (jumping) { aDrive *= 0.15; brakeA = 0; }
     const coast = flying || jumping ? 0.25 + 0.5 * T.drag * vf * vf : (thrOn ? 0 : 1.1 * SS) + T.roll + T.drag * vf * vf + wet * 0.55 * Math.max(0, Math.abs(vf) - WET_TOP * T.gearV[T.nG]);
     // Gravity along the slope: the Cassaro really does climb towards Porta Nuova.
@@ -410,7 +411,7 @@ export function createVehicle(env) {
     if (nosWant && !nosFree) car.nos = Math.max(0, car.nos - dt / T.nosTime);
     else {
       const sp01 = clamp(vf / (28 * SS), 0, 1);
-      if (car.nos < 1) car.nos = Math.min(1, car.nos + (T.nosSpeedFill * sp01 + T.nosDriftFill * d * clamp(sa / 0.35, 0, 1) * clamp(vf / 10, 0, 1)) * dt);
+      if (car.nos < 1) car.nos = Math.min(1, car.nos + (T.nosSpeedFill * sp01 + T.nosDriftFill * d * clamp(sa / 0.35, 0, 1) * clamp(vf / 10, 0, 1)) * (T.styleK || 1) * dt);
     }
 
     // rebuild world velocity after the drive forces
@@ -550,6 +551,8 @@ export function createVehicle(env) {
 
   // touch-down after a ramp (src/ramps.js, the sphere model's air): the body bounces, the camera shakes, a thump and dust, and a very hard one costs some speed
   function landed(hit) {
+    if ((car.airT || 0) > 0.45) dispatchEvent(new CustomEvent('pd-stunt', { detail: { kind: 'jump', t: car.airT } }));   // a real jump off a ramp, not a kerb hop
+    car.airT = 0;
     airEvent('land', Math.min(hit, 8), 'ground');
     if (hit > 12) { const k = 1 - Math.min(0.2, (hit - 12) * 0.02); car.vx *= k; car.vz *= k; }
   }
@@ -793,6 +796,7 @@ export function createVehicle(env) {
     T.aGrip *= f('T'); T.aDrift *= f('T');
     T.tipA0 *= f('S'); T.glk = Math.max(0.3, 1 - 1.3 * pc.S * (b.S || 0));   // 6% a tick: +6% before a lapa lifts, about 8% less grip lost on rough ground
     T.nosTime *= f('N'); T.nosThrust *= 1 + 0.03 * (b.N || 0);
+    T.styleK = 1 + 0.06 * garage.styleTicks(type);   // Style: the nitro bar refills 6% faster a tick (the owner's pick, 5 December 2026)
     sphere.tune(type, { grip: f('T'), bump: T.glk });
     car.gear = Math.min(car.gear, T.nG);
   }

@@ -143,7 +143,7 @@ export const STATS = [
   ST('T', 'Tinuta', 'Grip', 'Quantu poi curvari prima ri sciḍḍicari.', 'How hard you can corner before you slide.', 4, 'tinuta nê curvi', 'cornering grip'),
   ST('S', 'Stabilità', 'Stability', 'Quantu reggi buchi, sterratu e botti senza ribbaltàriti.', 'How well you take potholes, rough ground and knocks without tipping.', 6, 'stabilità', 'stability'),
   ST('N', 'Nitro', 'Nitro', 'Quantu dura u nitro e quantu spinci.', 'How long the nitro lasts and how hard it pushes.', 8, 'durata rû nitro', 'nitro time'),
-  ST('St', 'Stile', 'Style', 'Quantu ti talìanu: cchiù stile, cchiù manci rê turisti.', 'How much people stare: more style, bigger tips from tourists.', 3, 'manci', 'tips'),
+  ST('St', 'Stile', 'Style', 'Quantu ti talìanu: cchiù stili, cchiù manci rê turisti, sordi quannu fai u spacchiusu e nitro cchiù prestu.', 'How much people stare: more style, bigger tips, cash for showing off and faster nitro.', 3, 'manci', 'tips'),
 ];
 export const STAT_TICKS = 15, PART_CAP = 6;
 
@@ -408,7 +408,9 @@ export const garage = {
   // [{ stat, base, bonus }] for the bars
   statsOf(type = st.type, over = null) { const v = vehicleById(type), b = this.bonusOf(type, over); return STATS.map((s, i) => ({ stat: s, base: (v.stats && v.stats[i]) || 0, bonus: b[s.id] })); },
   // Style raises the fare tips (src/event-fares.js): STATS' per percent for every tick of the vehicle you drive, its own and its parts'
-  tipMul() { const i = STATS.findIndex(s => s.id === 'St'), v = vehicleById(st.type); return 1 + STATS[i].per / 100 * Math.max(0, ((v.stats && v.stats[i]) || 0) + this.bonusOf(st.type).St); },
+  tipMul() { const i = STATS.findIndex(s => s.id === 'St'); return 1 + STATS[i].per / 100 * this.styleTicks(); },
+  // the Style ticks of a vehicle, its own and its parts' (the tips above, the pay for showing off in src/show-off.js, the nitro refill in src/vehicle.js)
+  styleTicks(type = st.type) { const i = STATS.findIndex(s => s.id === 'St'), v = vehicleById(type); return Math.max(0, ((v && v.stats && v.stats[i]) || 0) + this.bonusOf(type).St); },
   buyVehicle(id) {
     const v = vehicleById(id); if (this.ownsVehicle(id)) return true;
     const pr = this.price(v.price); if (st.cash < pr) return false;
