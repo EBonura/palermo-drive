@@ -47,6 +47,10 @@ html.touch .pc-body, html.touch .pa { grid-column: 1 / -1; }
 html.touch #pd-call .pa button { min-height: 38px; }
 html.touch .pc-face { width: 44px; height: 44px; } html.touch .pc-body { gap: 9px; }
 html.touch .pc-who { font-size: 14px; } html.touch .pc-line { font-size: 11px; } html.touch .pc-where { font-size: 10px; } html.touch .pc-pay { font-size: 18px; padding-left: 0; justify-content: flex-end; }
+/* the pill keeps its whole word and the small \"cchiù i manci\" goes under the amount, so neither is cut (the owner, 5 Dec 2026) */
+html.touch .pc-tag { flex: none; max-width: none; overflow: visible; }
+html.touch .pc-pay { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: 2px; }
+html.touch .pc-pay small { font-size: 9px; }
 /* an answered card stays for the buttons' own animation (src/answer.js), then goes: a yes fades up, a no slides back out */
 #pd-call.yes:has(.pa.pick-yes) { transition: transform .3s ease-in .45s, opacity .3s .45s, visibility 0s .8s; }
 #pd-call:not(.on):has(.pa.pick-no) { transition: transform .28s ease-in .42s, visibility 0s .72s; }

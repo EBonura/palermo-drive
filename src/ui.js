@@ -527,7 +527,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       </div>
       <div class="pd-welcust">
         <button class="pd-welcard" data-nav data-do="garage" type="button"><small data-k="welRide"></small><b class="pd-welveh"></b><span data-k="welCustom"></span><svg class="pd-weled" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
-        <button class="pd-welcard" data-nav data-do="welDriver" type="button"><small data-k="welDriverT"></small><b data-k="welEdit"></b><span data-k="welDriver"></span><svg class="pd-weled" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
+        <button class="pd-welcard" data-nav data-do="welDriver" type="button"><small data-k="welDriverT"></small><b class="pd-weldrv"></b><span data-k="welDriver"></span><svg class="pd-weled" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
       </div>
       <div class="pd-weltips">
         <div class="pd-weltiph" data-k="welTips"></div>
@@ -1045,7 +1045,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // ---- the welcome screen: the same name store and online switch as Options, the wallet, the ride, and the next things money buys ----
   const W = screens.welcome, welName = W.querySelector('.pd-welname'), welNet = [...W.querySelectorAll('[data-wnet]')];
   const welEur = eur;   // as the Garage writes it (src/money.js)
-  function welSaveName() { const n = cleanName(welName.value); if (n && n !== readName()) writeName(n); welName.value = readName(); }
+  function welSaveName() { const n = cleanName(welName.value); if (n && n !== readName()) writeName(n); welName.value = readName(); W.querySelector('.pd-weldrv').textContent = readName() || S.welEdit[lang === 'it' ? 0 : 1]; }
   welName.addEventListener('change', welSaveName);
   welName.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Enter') welSaveName(); else welName.value = readName(); welName.blur(); } });
   let welPick = null;   // what the player pressed on this screen in this visit; null: nothing yet, and Online shows as chosen
@@ -1077,6 +1077,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (document.activeElement !== welName) welName.value = readName();
     W.querySelector('.pd-welcash b').textContent = welEur(garage.cash);
     W.querySelector('.pd-welveh').textContent = i ? v.name_en : v.name_it;
+    W.querySelector('.pd-weldrv').textContent = readName() || S.welEdit[i];   // the driver's name, as the card above shows the vehicle
     const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the radio switch, and what the station is
     for (const b of W.querySelectorAll('.pd-welst3 button')) b.setAttribute('aria-pressed', String(b.dataset.st === stn.id));
     W.querySelector('.pd-welradnote').textContent = `${stn.name} · ${stn.sub[i]} · ${stn.tracks.length} ${i ? 'tracks' : 'brani'}`;
