@@ -682,10 +682,10 @@ function slapContact() {
   sfx('slap', 0.7);
   return { x: car.x + fx * 1.2, y: groundY(car.x, car.z) + (car.deck || 0) + 1, z: car.z + fz * 1.2 };
 }
-// Your vehicle back. callVehicle(): on foot, the vehicle you last got out of comes to the road beside you and you are in it (R, the pad's B, the
-// button on the touch screen). callVehicle({ own: true, here: false }): a teleport (the start map, the Missioni list, Raggiungi, the spots) puts you in
+// Your vehicle back. callVehicle(): on foot, your own Garage vehicle, as the Garage has it now, comes to the road beside you and you are in it (R, the pad's B, the
+// button on the touch screen), not a stolen car you last got out of (the owner, 5 Dec 2026); in the night race the sulky stays. callVehicle({ own: true, here: false }): a teleport (the start map, the Missioni list, Raggiungi, the spots) puts you in
 // your own Garage vehicle, as the Garage has it now: off your feet, out of a stolen car, and your lapa left on the street goes away.
-function callVehicle({ own = false, here = true } = {}) {
+function callVehicle({ own = car.type !== 'sulky', here = true } = {}) {
   if (onFoot) { lastVehiclePose = null; setOnFoot(false); stealTarget = stealPromptInfo = null; vehiclePrompt.show(null); }
   if (own) {
     if (vehicle.borrowed()) vehicle.restoreOwn();
