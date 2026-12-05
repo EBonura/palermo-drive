@@ -13,7 +13,7 @@
 //                                   LB RB  the screen's own tabs         LT RT  the menu's tabs (on the map, where the triggers zoom: LB RB)
 //   X doors (kept down: bonnet)      right stick: up lights, left / right indicators, down hazards      kept down: d-pad right station, L3 next vehicle
 //   Start menu    L3 reset car      The map: left stick pans, right stick moves a pointer, A clicks, LT / RT zoom
-//   R3 players    In menus: LB / RB turn the tabs (Garage, Options). d-pad up talk, down drink, left radio on or off, right next song
+//   R3 players    In menus: LB / RB turn the tabs (Garage, Options); in the Garage X explains the next stat, Y is Casuale. d-pad up talk, down drink, left radio on or off, right next song
 // The first press of a button on a page is what makes the browser announce a pad ('gamepadconnected'): the popup says so, and says so again when it goes.
 import { vp } from './viewport.js';
 import { T } from './lang.js';
@@ -243,7 +243,8 @@ export function setupGamepad({ game, car, turnFootView }) {
       const go = (document.activeElement?.dataset?.gx || '').startsWith('base:') && document.querySelector('[data-name=garage].on .gx-go, [data-name=garage].on .gx-need');   // (the "Servono altri" box answers with a no)
       if (go) go.click(); else tap('Enter');
     }
-    if (B) tap('Escape'); if (START) tap('KeyP'); if (X) tap('KeyE');
+    if (B) tap('Escape'); if (START) tap('KeyP');
+    if (X) { const sn = document.querySelector('[data-name=garage].on [data-gx=statnext]'); if (sn) sn.click(); else tap('KeyE'); }   // in the Garage, X explains the next stat
     if (Y) { const rnd = document.querySelector('[data-name=garage].on [data-gx=rndlook], [data-name=garage].on [data-gx=drrnd]'); if (rnd) rnd.click(); else tap('KeyL'); }   // in the Garage, Y is Casuale
     if (LB) tabStep(-1); if (RB) tabStep(1);
     if (LT) hubStep(-1); if (RT) hubStep(1);   // LT and RT turn the tabs of the menu itself (Missioni, Garage, Autista, Mappa, Opzioni)

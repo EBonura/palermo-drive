@@ -122,9 +122,54 @@ export function createGarageScene({ renderer, vehicle, game }) {
     if (room.onLook) room.onLook(look);
   }
 
+  // ---- pictures of a part on the vehicle, for the nodes of a part's tree (the owner, 5 December 2026: show the piece, not a tier mark) ----
+  // Drawn in the bottom-left corner of the canvas just before the frame, copied out to a small canvas, then the frame paints over it: no second WebGL context, one a frame.
+  // A view: t the point looked at as a fraction of the vehicle's box (x across, y up, z back to front; the front is +z), dir where the camera stands from it, k how much of the box's longest side the picture holds.
+  const TVIEW = {
+    rims: { wheel: true, dir: [1, 0.12, 0.1] }, stance: { t: [0.5, 0.3, 0.5], dir: [1, 0.08, 0.25], k: 0.72 },
+    chrome: { t: [0.5, 0.42, 0.92], dir: [0.55, 0.3, 0.8], k: 0.5 }, exhaust: { t: [0.62, 0.25, 0.06], dir: [0.45, 0.22, -0.85], k: 0.36 },
+    spoiler: { t: [0.5, 0.82, 0.12], dir: [0.4, 0.5, -0.8], k: 0.5 }, neon: { t: [0.5, 0.12, 0.5], dir: [0.95, 0.16, 0.35], k: 0.72 },
+    stickers: { t: [0.5, 0.55, 0.42], dir: [1, 0.12, 0.05], k: 0.58 }, top: { t: [0.5, 0.86, 0.38], dir: [0.6, 0.62, -0.5], k: 0.62 },
+  };
+  const thumbQ = [];
+  let tScene = null, tCam = null;
+  const _v2 = new THREE.Vector2(), _c = new THREE.Vector3(), _s = new THREE.Vector3(), _d = new THREE.Vector3();
+  function drawThumb(j) {
+    if (!tScene) {
+      tScene = new THREE.Scene(); tScene.background = new THREE.Color('#2e1e27');
+      tScene.add(new THREE.HemisphereLight(0xfff2ea, 0x3a2430, 1.5));
+      const dl = new THREE.DirectionalLight(0xffffff, 2.4); dl.position.set(4, 7, 5); tScene.add(dl);
+      tCam = new THREE.PerspectiveCamera(28, 1, 0.05, 60);
+    }
+    tScene.environment = envRT ? envRT.texture : null;
+    const r = vehicle.buildVehicleModel(j.look, false), V = TVIEW[j.view] || TVIEW.top;
+    tScene.add(r.root); r.pose({ t: 0 }); r.root.updateMatrixWorld(true);
+    const bx = new THREE.Box3(); for (const m of r.meshes) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); bx.union(_b); }
+    bx.getSize(_s);
+    let ext;
+    if (V.wheel) { const w = r.wheels.find(x => !x.front) || r.wheels[0]; w.pivot.getWorldPosition(_c); _c.x = Math.max(_c.x, bx.max.x - 0.05); ext = w.r * 2.7; }
+    else { _c.set(bx.min.x + _s.x * V.t[0], bx.min.y + _s.y * V.t[1], bx.min.z + _s.z * V.t[2]); ext = Math.max(_s.x, _s.y, _s.z) * V.k; }
+    const asp = j.w / j.h, dist = ext / 2 / (Math.tan(14 * Math.PI / 180) * Math.min(1, asp)) * 1.08;
+    _d.set(...V.dir).normalize(); tCam.aspect = asp; tCam.updateProjectionMatrix();
+    tCam.position.copy(_c).addScaledVector(_d, dist); tCam.lookAt(_c);
+    const pr = renderer.getPixelRatio(), dom = renderer.domElement, pw = Math.max(1, Math.round(j.w * pr)), ph = Math.max(1, Math.round(j.h * pr));
+    renderer.getSize(_v2);
+    renderer.setScissorTest(true); renderer.setViewport(0, 0, j.w, j.h); renderer.setScissor(0, 0, j.w, j.h);
+    try {
+      renderer.render(tScene, tCam);
+      const c = document.createElement('canvas'); c.width = pw; c.height = ph;
+      c.getContext('2d').drawImage(dom, 0, dom.height - ph, pw, ph, 0, 0, pw, ph);   // the drawing buffer is still whole within this task
+      j.done(c);
+    } finally {
+      renderer.setScissorTest(false); renderer.setViewport(0, 0, _v2.x, _v2.y);
+      tScene.remove(r.root); r.dispose();
+    }
+  }
+
   // ---- the camera: the turntable does the turning, the camera only stands, breathes and moves in on what is being looked at ----
   function frame(dt, sec) {
     if (!open || !room) return;
+    if (thumbQ.length) { try { drawThumb(thumbQ.shift()); } catch (e) { console.warn('garage thumb', e); } }
     const W = vp.w, H = vp.h, land = W > H * 1.1, panel = panelPx();
     // a panel on the right (a width), or a bar above and a band below ({ top, bottom }): the vehicle is framed in what is left
     const band = typeof panel === 'object' ? panel : null, pw = !band && land ? clamp(panel, 0, W * 0.8) : 0, ph = band ? Math.min(band.top + band.bottom, H * 0.7) : 0;
@@ -186,6 +231,9 @@ export function createGarageScene({ renderer, vehicle, game }) {
     select(id) { if (GARAGES.some(d => d.id === id && d.unlock(garage))) current = id; return current; },
     get selected() { return current; },
     setInput, setLook, testHorn() { hornT = 1.6; },
+    // a picture of a look for a tree node: view is a TVIEW key, w x h its size in CSS pixels; done(canvas) is called a frame or more later
+    thumb(look, view, w, h, done) { thumbQ.push({ look, view, w: Math.round(w), h: Math.round(h), done }); },
+    clearThumbs() { thumbQ.length = 0; },
     // what the camera looks at: { mode: 'orbit' | 'side' | 'rear', d, h, ly } (the garage UI picks one per category)
     setFocus(f) { focus = f || { mode: 'orbit', d: 8.4, h: 3.0, ly: 0.75 }; },
     enter(look) {
@@ -198,7 +246,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     },
     leave() {
       if (!open) return;
-      open = false; game.garage = null; renderer.toneMappingExposure = savedExposure;
+      open = false; game.garage = null; thumbQ.length = 0; renderer.toneMappingExposure = savedExposure;
       dropRig(); shownKey = '';
       if (vehicle.audio) { vehicle.audio.bassUpdate(false, 0, FAR, FAR); vehicle.audio.hornUpdate('', false, 0, FAR, FAR); }
     },
