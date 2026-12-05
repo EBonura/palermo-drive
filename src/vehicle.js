@@ -114,7 +114,7 @@ export function createVehicle(env) {
   let rig = null, curLook = null, savedLook = null, previewing = false, vehicleVisible = true, streetVisual = null, streetData = null, parkedPose = null;
   let driverHome = null;   // where the rider sits on your own rig while it rides a stolen two-wheeler's street model
   function applyVehicleVisibility() {
-    if (rig?.root) rig.root.visible = vehicleVisible && (!streetVisual || previewing) && !interiorActive;
+    if (rig?.root) rig.root.visible = vehicleVisible && (!streetVisual || previewing) && (!interiorActive || !!rig.A?.cabin);   // a vehicle with a modelled cabin stays: its bonnet is seen from the seat
     if (streetVisual) streetVisual.visible = vehicleVisible && !previewing && !interiorActive;
   }
   function clearStreetVisual() {
@@ -726,6 +726,7 @@ export function createVehicle(env) {
       camera.rotateZ(cam.roll * 0.5 + car.roll * 0.35);
       setNear(0.08); cockpit.position.copy(camera.position); cockpit.quaternion.copy(camera.quaternion); cockpit.visible = true;
       if (!busLength) carCabin.update(car);
+      if (rig) rig.driver.visible = false;   // (the eye is in the driver's head: a model that stays in this view, A.cabin, is drawn without them)
       camState.init = true;
       return;
     }

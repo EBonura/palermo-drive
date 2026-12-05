@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, box, cyl, cylX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
-import { MAT, colMat, paintedSet, paintSet, clonedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial, SURFACE, coatOf } from './vehicle-art.js';
+import { MAT, colMat, paintedSet, paintSet, clonedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial, SURFACE, coatOf, SEE_IN } from './vehicle-art.js';
 import { SURF_PAL, bakeShade } from './vehicles/surface.js';
 import { cleanLook, lookKey } from './garage.js';
 import { driver } from './driver.js';
@@ -411,25 +411,60 @@ class KitPanels extends Panels {
     for (const [m, l] of this.by) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(l.length / 3 * 2), 2)); g.computeVertexNormals(); T.add(m, g); }
   }
 }
+// The tascia's cabin, seen through its smoked glass (MAT.smoke): a tub (floor, door cards with a band of the paint, the shelf under the back glass with its two
+// speakers), the dashboard with its binnacle and tunnel, two low sports seats and the bench with a stripe of the paint, the dice on their string. About 230
+// triangles, all of plain materials: they go into the body's one palette mesh, so no draw call and no material is added. Car frame; the driver sits at x 0.3.
+const CABIN_M = colMat('#2b2a30', 0.9), CABIN_D = colMat('#17171a', 0.9);
+const quad = (a, b, c, d) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2)); g.computeVertexNormals(); return g; };
+function tasciaCabin(T, M) {
+  const X = 0.8, Y0 = 0.2, YB = 0.79, ZF = 0.76, ZR = -1.3;                                     // half width inside the doors, floor, waist, bulkhead, the foot of the back glass
+  T.add(CABIN_D, quad([-X, Y0, ZR], [-X, Y0, ZF], [X, Y0, ZF], [X, Y0, ZR]));                   // floor
+  for (const s of [-1, 1]) {                                                                    // door cards and the rear quarters, with a band of the paint
+    const q = (m, x, y0, y1, z0, z1) => T.add(m, s > 0 ? quad([x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1]) : quad([-x, y0, z1], [-x, y1, z1], [-x, y1, z0], [-x, y0, z0]));
+    q(CABIN_M, X, Y0, YB, ZR, ZF); q(M.body, X - 0.006, 0.52, 0.68, -0.62, 0.5);
+  }
+  T.add(CABIN_M, quad([-X, YB - 0.02, ZR], [-X, YB - 0.02, -0.9], [X, YB - 0.02, -0.9], [X, YB - 0.02, ZR]));   // the shelf, two speakers on it
+  for (const s of [-1, 1]) { T.add(MAT.chrome, cyl(0.1, 0.1, 0.012, 8), s * 0.45, YB - 0.012, -1.1); T.add(CABIN_D, cyl(0.07, 0.085, 0.014, 8, true), s * 0.45, YB - 0.004, -1.1); }
+  // dashboard: a wedge under the screen down to the floor, the binnacle before the driver, the tunnel with the gear lever
+  T.add(CABIN_M, hexa([[-X, Y0, 0.56], [X, Y0, 0.56], [X, Y0, ZF], [-X, Y0, ZF], [-X, 0.74, 0.48], [X, 0.74, 0.48], [X, YB, ZF], [-X, YB, ZF]]));
+  T.add(CABIN_D, hexa([[0.12, 0.72, 0.46], [0.48, 0.72, 0.46], [0.48, 0.74, 0.66], [0.12, 0.74, 0.66], [0.14, 0.8, 0.5], [0.46, 0.8, 0.5], [0.46, 0.79, 0.66], [0.14, 0.79, 0.66]]));
+  T.add(CABIN_D, box(0.2, 0.16, 1.0), 0, Y0 + 0.08, 0.06); T.limb(MAT.chrome, [0, 0.34, 0.22], [0, 0.52, 0.17], 0.022); T.add(MAT.black, box(0.05, 0.05, 0.05), 0, 0.54, 0.165);
+  // the two seats: cushion, a low back with a stripe of the paint (no head rest: the chase camera looks at the back of the driver's head)
+  for (const s of [-1, 1]) {
+    const x = s * 0.3;
+    T.add(CABIN_M, box(0.44, 0.12, 0.46), x, 0.26, 0.04);
+    T.add(CABIN_M, hexa([[x - 0.22, 0.26, -0.2], [x + 0.22, 0.26, -0.2], [x + 0.22, 0.26, -0.08], [x - 0.22, 0.26, -0.08], [x - 0.2, 0.84, -0.3], [x + 0.2, 0.84, -0.3], [x + 0.2, 0.84, -0.2], [x - 0.2, 0.84, -0.2]]));
+    T.add(M.body, quad([x - 0.07, 0.34, -0.092], [x + 0.07, 0.34, -0.092], [x + 0.07, 0.82, -0.194], [x - 0.07, 0.82, -0.194]));
+    T.add(M.body, quad([x + 0.07, 0.82, -0.306], [x + 0.07, 0.4, -0.232], [x - 0.07, 0.4, -0.232], [x - 0.07, 0.82, -0.306]));
+  }
+  // the bench
+  T.add(CABIN_M, box(1.5, 0.12, 0.42), 0, 0.3, -0.7);
+  T.add(CABIN_M, hexa([[-0.75, 0.3, -0.98], [0.75, 0.3, -0.98], [0.75, 0.3, -0.86], [-0.75, 0.3, -0.86], [-0.75, 0.8, -1.06], [0.75, 0.8, -1.06], [0.75, 0.8, -0.96], [-0.75, 0.8, -0.96]]));
+  for (const s of [-1, 1]) T.add(M.body, quad([s * 0.36 - 0.07, 0.38, -0.87], [s * 0.36 + 0.07, 0.38, -0.87], [s * 0.36 + 0.07, 0.78, -0.953], [s * 0.36 - 0.07, 0.78, -0.953]));
+  // the mirror and the dice
+  T.add(MAT.black, box(0.2, 0.05, 0.02), 0, 1.15, 0.2);
+  T.add(PINKM, box(0.06, 0.06, 0.06), -0.03, 1.02, 0.2, 0.3, 0.5, 0.2); T.add(MAT.white, box(0.06, 0.06, 0.06), 0.035, 0.98, 0.21, 0.2, 0.2, 0.5); T.add(MAT.black, box(0.008, 0.11, 0.008), 0, 1.08, 0.2);
+}
 const TASCIA = { dimensions: [1.76, 1.3, 3.62], wheelbase: 2.2, trackWidth: 1.56, wheelRadius: 0.29, wheelWidth: 0.2, beltlineHeight: 0.78, exhaust: false };
 function buildTascia(K, M, P, A) {
   K.spec.tiltPivot = [0, 0.3, 0]; K.spec.barPos = [0, 0.8, 0.4];
   K.group('tilt', [0, 0.3, 0]).group('bar', [0, 0.8, 0.4]);
   const T = K.on('tilt'), hw = TASCIA.trackWidth / 2 + TASCIA.wheelWidth / 2 - 0.01;
   K.stage = 1;
-  const S = new KitPanels({ underbody: MAT.dark, windshield: MAT.tint, rearWindshield: MAT.tint, doorWindow: MAT.tint, quarterWindow: MAT.tint, headlight_L: MAT.lamp, headlight_R: MAT.lamp,
+  const S = new KitPanels({ underbody: MAT.dark, windshield: MAT.smoke, rearWindshield: MAT.smoke, doorWindow: MAT.smoke, quarterWindow: MAT.smoke, headlight_L: MAT.lamp, headlight_R: MAT.lamp,
     rearLight_L: MAT.tail, rearLight_R: MAT.tail, indicators: MAT.orange, grille: MAT.black, doorSeam: MAT.dark, doorHandle: MAT.black, sideCladding: M.trim, frontBumperMain: M.trim, rearBumperMain: M.trim }, M.body);
   drawPeriodShape('hot-hatch', TASCIA, S); S.into(T);
   // front lip, plates, a banner-ready screen, the stock lip of a spoiler over the glass
   T.add(M.trim, box(1.5, 0.03, 0.14), 0, 0.165, 1.78); T.add(MAT.white, box(0.42, 0.11, 0.015), 0, 0.3, 1.818); T.add(MAT.white, box(0.42, 0.11, 0.015), 0, 0.33, -1.818);
   T.add(M.body, box(1.1, 0.03, 0.16), 0, 1.255, -0.86, 0.12);
+  if (SEE_IN) tasciaCabin(T, M);
   K.stage = null;
   // 4 wheels (the front pair steers); wide tyres under low arches
   for (const sz of [1, -1]) for (const sx of [-1, 1]) { const w = K.wheel(sx * 0.78, 0.29, sz * 1.1, 0.29, 0.2, sz > 0); addWheel(K, w, 'car', P.rims); }
   // the bare chassis (what is left after the ZEN): two rails, cross members, a steering wheel on the floor pan
   for (const sx of [-1, 1]) T.add(MAT.dark, box(0.08, 0.08, 3.3), sx * 0.45, 0.3, 0);
   for (const z of [-1.5, -0.3, 0.8, 1.6]) T.add(MAT.dark, box(1.0, 0.06, 0.08), 0, 0.3, z);
-  T.add(MAT.dark, box(0.5, 0.04, 0.9), 0.3, 0.34, -0.2); T.tube(MAT.dark, [0.3, 0.4, 0.55], [0.3, 0.9, 0.2], 0.02); T.add(MAT.dark, tor(0.14, 0.02, 4, 14), 0.3, 0.93, 0.18, -0.9, 0, 0);
+  T.add(MAT.dark, box(0.5, 0.04, 0.9), 0.3, 0.34, -0.2); T.tube(MAT.dark, [0.3, 0.4, 0.66], [0.3, 0.8, 0.4], 0.02); T.add(MAT.dark, tor(0.14, 0.02, 4, 14), 0.3, 0.815, 0.39, -0.99, 0, 0);
   // the fat stock exhaust: big oval can with a flared tip, right of centre
   T.add(MAT.chrome, cylZ(0.07, 0.085, 0.22, 12, false), 0.5, 0.22, -1.88); T.add(MAT.dark, cylZ(0.05, 0.05, 0.24, 10, false), 0.5, 0.22, -1.88);
   Object.assign(A, {
@@ -441,7 +476,7 @@ function buildTascia(K, M, P, A) {
     heads: [[-0.52, 0.535, 1.75], [0.52, 0.535, 1.75]],
     exh: [[0.5, 0.22, -1.97], [-0.5, 0.22, -1.97]], tails: [[-0.56, 0.64, -1.75], [0.56, 0.64, -1.75]], sub: { x: 0, y: 0.95, z: -1.1, w: 0.9, h: 0.3, d: 0.4, inCabin: true },
     seats: [{ x: -0.3, z: -0.5, y: 0.7 }, { x: 0.3, z: -0.5, y: 0.7 }], barK: 0, steerMax: 0.5, tipMax: 0, track: 0.78, rearTrack: 0.78, wheelR: 0.29, len: 3.6,
-    cockpitEye: { x: 0.30, y: 1.20, z: -0.40 },
+    cockpitEye: { x: 0.30, y: 1.20, z: -0.40 }, cabin: SEE_IN,   // cabin: the model stays in the picture in the views from the driver's seat (src/vehicle.js): your own bonnet, mirrors and dice past the drawn dashboard
     chrome(C, m) { C.add(m, box(0.8, 0.04, 0.05), 0, 0.46, 1.82); C.add(m, box(1.0, 0.03, 0.04), 0, 0.5, -1.82); for (const sx of [-1, 1]) { C.add(m, box(0.04, 0.03, 1.2), sx * (hw + 0.02), 0.3, 0); } C.add(m, box(0.5, 0.04, 0.04), 0, 0.6, 1.76); },
   });
 }
