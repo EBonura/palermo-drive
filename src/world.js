@@ -480,7 +480,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // in the first frame that draws the tile, all at once (Box3.setFromBufferAttribute was a fifth of the worst frames while driving).
   function* place(t, name, obj, tris) {
     if (obj) { const ms = []; obj.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.boundingSphere && o.geometry.attributes.position?.array) ms.push(o.geometry); });
-      for (const g of ms) { g.computeBoundingSphere(); if (sliceOver()) yield; } }
+      for (const g of ms) { g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); if (sliceOver()) yield; } }   // (the box too: the street-canyon culling asks for it, and made them in the middle of a draw, 25 to 34 ms of one on the throttled phone test, src/engine-lean.js)
     setPart(t, name, obj, tris);
   }
   function setPart(t, name, obj, tris) {

@@ -11,6 +11,7 @@ import { TAPES } from './tapes-data.js';
 import { SESSANTA_BY } from './radio.js';
 import { T as T_, onLang } from './lang.js';
 import { createAnswer } from './answer.js';
+import { zone } from './hud.js';
 import { drawIcon } from './map-icons.js';
 
 const FONT = "'Barlow Condensed','Arial Narrow',system-ui,sans-serif";
@@ -151,6 +152,10 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   drawIcon(panel.querySelector('.to-ico').getContext('2d'), 'tape', 40, 28, 34);
   const style = document.createElement('style'); style.textContent = OFFER_CSS; document.head.appendChild(style);
   let offer = null, showing = false;   // offer: the tape asked about; showing: it is on the panel
+  // The column under the bar (the call card, the players: the social zone) moves down by the panel's height. The height is told to that zone alone, when it changes: set on
+  // the whole page it restyled every element (some 20 ms on the throttled phone test, in the frame a tape is collected), and reading it every frame forced a layout.
+  const column = () => zone('social'), tall = new ResizeObserver(() => { if (showing) column()?.style.setProperty('--offer-h', Math.round(panel.getBoundingClientRect().height + 6) + 'px'); });
+  tall.observe(panel);
   const words = () => ({ yes: T_('Ascolta', 'Play'), no: T_('No mi siḍḍia', 'Not now') });
   function fill(t) {
     panel.querySelector('.to-tag').textContent = T_('Cassetta', 'Tape'); panel.querySelector('.to-who').textContent = t.title; panel.querySelector('.to-n').textContent = progress().found + '/' + progress().total;
@@ -158,7 +163,7 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   }
   onLang(() => { if (showing) { fill(offer); ans.retext(words()); } });
   function close() {
-    panel.classList.remove('on'); document.documentElement.style.removeProperty('--offer-h'); offer = null; showing = false;
+    panel.classList.remove('on'); column()?.style.removeProperty('--offer-h'); offer = null; showing = false;
   }
   function offerUpdate(dt) {
     if (!offer) return;
@@ -169,7 +174,6 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
     }
     const r = ans.update(dt);
     if (r) { if (r === 'yes') getRadio()?.playTape(credit(offer)); close(); return; }   // refused (the radio has not started, a pub song has the line): the tape still counts, and plays again from the menu list
-    document.documentElement.style.setProperty('--offer-h', Math.round(panel.getBoundingClientRect().height + 6) + 'px');   // the column under the bar (the call card, the players) moves down by that much
   }
 
   // minimap: an uncollected, resolved tape within MAP_R (a little amber cassette, the SUCA tags are pink crosses)
