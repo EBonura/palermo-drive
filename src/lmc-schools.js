@@ -65,12 +65,36 @@ function mats() {
     kid(26, 1.15); kid(38, 0.95); g.fillRect(28, 33, 9, 1.6);
   }, { alphaTest: 0.5, side: THREE.DoubleSide, noShadow: true });
   defMat('schSignBack', 0, 0, [1, 1], null, { roughness: 0.7 });
+  // hospitals: the blue H road sign (figura II.354 kind), the red PRONTO SOCCORSO sign, the barrier arm, the ambulance's sides and front
+  defMat('schHosp', 64, 64, [1, 1], (g, w, h) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, w, h); g.fillStyle = '#1e4f95'; g.fillRect(3, 3, w - 6, h - 6); g.fillStyle = '#f7f7f7'; g.fillRect(18, 14, 8, 36); g.fillRect(38, 14, 8, 36); g.fillRect(18, 28, 28, 8); }, { noShadow: true });
+  defMat('schPS', 256, 64, [1, 1], (g, w, h) => {
+    g.fillStyle = '#d4202c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#ffffff'; g.fillRect(14, 18, 28, 8); g.fillRect(24, 8, 8, 28);   // a white cross
+    g.textAlign = 'center'; fitText(g, 'PRONTO SOCCORSO', 150, 33, 190, 30); fitText(g, 'EMERGENCY · 118', 150, 53, 190, 14, '600');
+  }, { noShadow: true, emissive: '#5a0a0e' });
+  defMat('schBoom', 64, 8, [1.2, 0.12], (g, w, h) => { for (let x = 0; x < w; x += 16) { g.fillStyle = (x / 16) % 2 ? '#ffffff' : '#d4202c'; g.fillRect(x, 0, 16, h); } });
+  defMat('schAmbSide', 256, 128, [1, 1], (g, w, h) => {
+    g.fillStyle = '#f6f6f2'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ff6a13'; g.fillRect(0, h * 0.56, w, h * 0.1); g.fillStyle = '#1e4f95'; g.fillRect(0, h * 0.68, w, h * 0.06);   // the orange and blue bands
+    g.fillStyle = '#2b3238'; g.fillRect(w * 0.04, h * 0.12, w * 0.2, h * 0.3); g.fillRect(w * 0.82, h * 0.12, w * 0.15, h * 0.3);   // the windows of the box and the cab
+    g.fillStyle = '#d4202c'; g.font = 'bold 34px Arial, sans-serif'; g.textAlign = 'center'; g.fillText('118', w * 0.52, h * 0.44);
+    g.fillStyle = '#ff6a13'; g.fillRect(w * 0.36, h * 0.16, w * 0.06, h * 0.06);
+  });
+  defMat('schAmbFront', 128, 128, [1, 1], (g, w, h) => {
+    g.fillStyle = '#f6f6f2'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b3238'; g.fillRect(w * 0.08, h * 0.08, w * 0.84, h * 0.36);   // the windscreen
+    g.fillStyle = '#d4202c'; g.font = 'bold 15px Arial, sans-serif'; g.textAlign = 'center'; g.save(); g.translate(w / 2, h * 0.58); g.scale(-1, 1); g.fillText('AMBULANZA', 0, 0); g.restore();   // read in the mirror
+    g.fillStyle = '#ff6a13'; g.fillRect(0, h * 0.66, w, h * 0.08); g.fillStyle = '#e8e4c8'; g.fillRect(w * 0.06, h * 0.78, w * 0.18, h * 0.08); g.fillRect(w * 0.76, h * 0.78, w * 0.18, h * 0.08); g.fillStyle = '#2a2a2a'; g.fillRect(w * 0.3, h * 0.78, w * 0.4, h * 0.12);
+  });
 }
 
 // "Istituto Comprensivo Statale "Antonio Ugo"" -> ['ISTITUTO COMPRENSIVO STATALE', 'ANTONIO UGO']
 const PREFIX = /^((istituto|ist\.|i\.?c\.?s?\.?|iiss|i\.i\.s\.s\.|iis|itis|iti|itc|itet|ipsia|ipssar|ipseoa|ipsseoa|ipsscst|ips|convitto|nazionale|educandato|statale|comprensivo|omnicomprensivo|scuola|scuole|plesso|sede|succursale|centrale|primaria|elementare|media|secondaria|di|del|dell'|dell’|della|dei|delle|i|ii|primo|secondo|1°|2°|grado|infanzia|materna|asilo|nido|liceo|classico|scientifico|linguistico|artistico|musicale|coreutico|europeo|internazionale|delle scienze umane|scienze|umane|tecnico|tecnologico|economico|professionale|superiore|d'istruzione|d’istruzione|istruzione|direzione|didattica|circolo|paritaria|paritario|settore|per|il|l'|l’|e|ed|commercio|turismo|geometri|industriale|alberghiero|ristorazione|servizi|agrario|nautico|conservatorio|musica|accademia|belle|arti|università|universita|degli|studi|dipartimento|facoltà|facolta|polo|didattico|aula|aule|edificio)\s+)+/i;
 export function signLines(o) {
   const raw = (o.n && o.n[0]) || '';
+  if (o.k === 'hosp') {   // 'Ospedale Civico e Benefratelli "G. Di Cristina" e "M. Ascoli"' -> ['OSPEDALE CIVICO E BENEFRATELLI', 'G. DI CRISTINA E M. ASCOLI']
+    const i = raw.search(/[«"“]/), clean = t => t.replace(/["«»“”]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+    return i > 0 ? [clean(raw.slice(0, i)), clean(raw.slice(i))] : ['', clean(raw)];
+  }
   if (!raw) return o.k === 'uni' ? ['UNIVERSITÀ DEGLI STUDI', 'PALERMO'] : [o.k === 'asilo' ? "SCUOLA DELL'INFANZIA" : 'SCUOLA STATALE', o.street ? o.street.toUpperCase() : 'PALERMO'];
   let top = '', main = raw.replace(/\s+-\s+.*$/, '');
   const q = main.match(/^(.*?)[«"“”]\s*([^"«»“”]+?)\s*[»"“”]?\s*$/);
@@ -88,6 +112,12 @@ function fitText(g, text, x, y, maxW, size, weight = 'bold') {
 // the name board: 512 x 128, white, a blue frame, the emblem on the left, the two lines of the name, the strip of EU logos along the foot
 function paintSign(o) {
   const [top, main] = signLines(o), uni = o.k === 'uni';
+  if (o.k === 'hosp') return (g, w, h) => {   // a hospital's board: white letters on the blue of the health service, a white H on the left
+    g.fillStyle = '#1e4f95'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f2f4f7'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#f2f4f7'; g.fillRect(22, 22, 70, h - 44); g.fillStyle = '#1e4f95'; g.fillRect(36, 34, 12, h - 68); g.fillRect(66, 34, 12, h - 68); g.fillRect(36, h / 2 - 6, 42, 12);
+    g.textAlign = 'center'; g.fillStyle = '#f7f8fa'; const cx = (104 + w - 14) / 2, tw = w - 130;
+    if (top) { fitText(g, top, cx, 50, tw, 26, '600'); fitText(g, main, cx, 92, tw, 34); } else fitText(g, main, cx, 76, tw, 40);
+  };
   return (g, w, h) => {
     g.fillStyle = '#f7f7f2'; g.fillRect(0, 0, w, h);
     g.strokeStyle = uni ? '#7a1e2a' : '#1d4f9c'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
@@ -114,7 +144,7 @@ function buildSchool(o, idx) {
   const signKey = 'schSign' + idx; defMat(signKey, 512, 128, [1, 1], paintSign(o), { roughness: 0.55 });
   begin(groundY(o.x, o.z));
   // ---- the railing round the plot ----
-  const gate = o.gate, GATE_W = o.k === 'uni' ? 6 : 4.4, WH = 0.6 + ((seed >> 9) % 8) * 0.1, BH = 1.1 + ((seed >> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m
+  const gate = o.gate, GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4, WH = 0.6 + ((seed >> 9) % 8) * 0.1, BH = 1.1 + ((seed >> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m
   const nearGate = (x, z) => gate && Math.hypot(x - gate[0], z - gate[1]) < GATE_W / 2 + 0.4;
   for (const run of o.rail || []) {
     for (let i = 0; i + 3 < run.length; i += 2) {
@@ -145,6 +175,12 @@ function buildSchool(o, idx) {
     bx('schPole', M, -hw, hw, 2.95, 3.02, -0.04, 0.04, { c: rail, noao: true });
     bx('schSignBack', M, -1.7, 1.7, 2.75, 3.6, -0.06, -0.02, { c: '#d6d6d0', noao: true });
     panel(signKey, 3.3, 0.82, { M, p: [0, 2.77, -0.015] });
+    if (o.k === 'hosp') {   // the car park barrier, its arm up, and the porter's booth inside the gate
+      bx('flat', M, hw - 0.9, hw - 0.5, 0, 1.0, -1.4, -1.0, { c: '#d8c23a' });
+      bx('schBoom', M, -hw + 0.6, hw - 0.7, 0.95, 1.05, -1.25, -1.15, { c: '#ffffff', noao: true });
+      bx('flat', M, -hw - 2.4, -hw - 0.4, 0, 2.5, -3.2, -1.2, { c: '#cfc9bc' }); bx('flat', M, -hw - 2.5, -hw - 0.3, 2.5, 2.65, -3.3, -1.1, { c: '#8d8a84', noao: true });
+      bx('glass', M, -hw - 2.3, -hw - 0.5, 1.0, 2.2, -1.22, -1.18, { c: '#3d4a52', noao: true });
+    }
   }
   // ---- the street front of the main building: the board over the door and the flags ----
   if (o.wall) {
@@ -158,7 +194,7 @@ function buildSchool(o, idx) {
     bx('flat', M, -1.35, 1.35, 0.3, 2.75, 0.0, 0.06, { c: '#8f9396', noao: true });
     bx('glass', M, -1.25, -0.04, 0.38, 2.65, 0.06, 0.08, { c: '#3d4a52', noao: true }); bx('glass', M, 0.04, 1.25, 0.38, 2.65, 0.06, 0.08, { c: '#3d4a52', noao: true });
     bx('flat', M, -1.8, 1.8, doorY - 0.35, doorY - 0.2, 0.02, 1.3, { c: '#8d8a84', noao: true });
-    if (bh > 4.5) {
+    if (bh > 4.5 && o.k !== 'hosp') {
       const flags = o.k === 'uni' || o.pv ? ['schFlagIT', 'schFlagEU'] : ['schFlagIT', 'schFlagEU', 'schFlagSIC'];
       const tilt = 0.62, PL = 2.4;   // poles slant 35 degrees out of the wall
       flags.forEach((fk, i) => {
@@ -174,22 +210,43 @@ function buildSchool(o, idx) {
     }
   }
   // ---- the warning triangles on both approaches ----
-  if (o.k !== 'uni' && o.road && o.rdir && o.gate) {
-    const [rx, rz] = o.road, [dx, dz] = o.rdir, side = Math.sign((o.gate[0] - rx) * -dz + (o.gate[1] - rz) * dx) || 1, off = (o.rw || 6) / 2 + 0.6;
+  if (o.k !== 'uni' && o.road && o.rdir && o.gate) {   // (a hospital: the blue H instead, further out)
+    const [rx, rz] = o.road, [dx, dz] = o.rdir, side = Math.sign((o.gate[0] - rx) * -dz + (o.gate[1] - rz) * dx) || 1, off = (o.rw || 6) / 2 + 0.6, far = o.k === 'hosp' ? 45 : 28;
     for (const s of [-1, 1]) {
-      const px = rx + dx * s * 28 - dz * side * off, pz = rz + dz * s * 28 + dx * side * off, gy = groundY(px, pz);
+      const px = rx + dx * s * far - dz * side * off, pz = rz + dz * s * far + dx * side * off, gy = groundY(px, pz);
       // facing the traffic coming towards the school: the sign's front looks out along the road, away from the gate
       const M = frame(px, gy, pz, dx * s, dz * s);
       cyl('schPole', 0.03, 0.03, 2.55, 5, { M, c: '#9a9a9a', noao: true });
-      panel('schKids', 0.9, 0.9, { M, p: [0, 1.75, 0.04] });
+      panel(o.k === 'hosp' ? 'schHosp' : 'schKids', o.k === 'hosp' ? 0.75 : 0.9, o.k === 'hosp' ? 0.75 : 0.9, { M, p: [0, 1.8, 0.04] });
     }
   }
+  if (o.ps) emergency(o, r);
   return end('school:' + ((o.n && o.n[0]) || o.osm));
+}
+
+// The pronto soccorso: a concrete canopy out from the front over the ambulance bay, the red sign along its edge, an ambulance parked under it nose out, a bollard each side.
+function emergency(o, r) {
+  const [x, z, nx, nz] = o.ps, y = groundY(x, z), M = frame(x, y, z, nx, nz), CW = 4.6, CD = 6;
+  bx('flat', M, -CW, CW, 3.6, 3.9, 0, CD, { c: '#cfcac0', noao: true });   // the canopy
+  for (const sx of [-CW + 0.3, CW - 0.3]) bx('flat', M, sx - 0.18, sx + 0.18, -0.2, 3.6, CD - 0.5, CD - 0.14, { c: '#bdb7aa' });
+  bx('schSignBack', M, -2.6, 2.6, 3.95, 4.75, CD - 0.3, CD - 0.1, { c: '#a01820', noao: true });
+  panel('schPS', 5.1, 0.76, { M, p: [0, 3.97, CD - 0.08] });
+  panel('schPS', 3.6, 0.54, { M, p: [0, 3.0, 0.07] });   // and over the doors
+  bx('glass', M, -1.4, 1.4, 0.05, 2.6, 0.02, 0.08, { c: '#3d4a52', noao: true });
+  bx('flat', M, -CW, CW, -0.3, 0.12, 0, CD, { c: '#6d6d6a' });   // the bay's asphalt apron, a touch raised
+  // the ambulance: a white van box body, nose out to the street
+  const ax = (r() - 0.5) * 2.2, A = (x0, x1, y0, y1, z0, z1, c, k = 'flat') => bx(k, M, ax + x0, ax + x1, y0, y1, z0, z1, { c, noao: true });
+  A(-1.0, 1.0, 0.45, 2.55, 0.8, 4.4, '#f6f6f2', 'flat'); A(-1.0, 1.0, 0.45, 1.75, 4.4, 5.7, '#f6f6f2');   // the box and the cab
+  A(-0.95, 0.95, 1.75, 2.35, 4.4, 5.05, '#2b3238', 'glass');   // the windscreen
+  panel('schAmbSide', 4.9, 2.1, { M, p: [ax + 1.005, 0.45, 3.25], ry: PI / 2 }); panel('schAmbSide', 4.9, 2.1, { M, p: [ax - 1.005, 0.45, 3.25], ry: -PI / 2 });
+  panel('schAmbFront', 2.0, 1.3, { M, p: [ax, 0.45, 5.705] });
+  A(-0.7, 0.7, 2.55, 2.72, 4.0, 4.35, '#2a6fd6', 'glass');   // the blue light bar
+  for (const [wx, wz] of [[-0.9, 1.6], [0.9, 1.6], [-0.9, 4.8], [0.9, 4.8]]) cyl('dark', 0.36, 0.36, 0.26, 8, { M, p: [ax + wx + 0.13, 0.36, wz], rz: PI / 2, c: '#202020', noao: true });
 }
 
 // the railing's collision: the same runs, less the gate opening, as wall segments for src/world.js
 function railWalls(o) {
-  const out = [], gate = o.gate, GATE_W = o.k === 'uni' ? 6 : 4.4;
+  const out = [], gate = o.gate, GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4;
   for (const run of o.rail || []) for (let i = 0; i + 3 < run.length; i += 2) {
     const ax = run[i], az = run[i + 1], cx = run[i + 2], cz = run[i + 3], L = Math.hypot(cx - ax, cz - az);
     if (L < 0.3 || L > 6 || (gate && Math.hypot((ax + cx) / 2 - gate[0], (az + cz) / 2 - gate[1]) < GATE_W / 2 + 0.4)) continue;
