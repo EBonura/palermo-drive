@@ -525,9 +525,10 @@ function updateFootButton() {
   }
   const actionHidden = game.state !== 'play' || (onFoot && !ownInteractionVisible);
   if (actionButton.hidden !== actionHidden) actionButton.hidden = actionHidden;
-  jumpButton.hidden = !onFoot || game.state !== 'play';
-  punchButton.hidden = !onFoot || game.state !== 'play';
-  callButton.hidden = !onFoot || game.state !== 'play';
+  const footHidden = !onFoot || game.state !== 'play';   // written only when it changes: this runs every frame
+  if (jumpButton.hidden !== footHidden) jumpButton.hidden = footHidden;
+  if (punchButton.hidden !== footHidden) punchButton.hidden = footHidden;
+  if (callButton.hidden !== footHidden) callButton.hidden = footHidden;
   document.documentElement.classList.toggle('pd-foot', onFoot);   // the touch pads change with it (src/mobile.css)
   updateStealPrompt();
 }

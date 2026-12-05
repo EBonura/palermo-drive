@@ -155,7 +155,7 @@ export function createVehicle(env) {
   const TAIL_LENS_G = new THREE.PlaneGeometry(...PLAYER_LIGHTING.rear.lens);
   const headCaseMat = new THREE.MeshStandardMaterial({ color: '#171a20', roughness: 0.5, metalness: 0.24 });
   const headReflectorMat = new THREE.MeshStandardMaterial({ color: '#dfe6e8', roughness: 0.2, metalness: 0.7 });
-  const headLensMat = new THREE.MeshPhysicalMaterial({ color: '#d9e9f1', roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide });
+  const headLensMat = new THREE.MeshPhysicalMaterial({ color: '#d9e9f1', roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });   // (a flat lens: three's two passes for a see-through double face drew it twice and set its program up again both times, every frame)
   const tailCaseMat = new THREE.MeshStandardMaterial({ color: '#24272d', roughness: 0.55, metalness: 0.18 });
   const tailLensMat = new THREE.MeshStandardMaterial({ color: '#8d2022', roughness: 0.2, metalness: 0.08, emissive: '#4b0809', emissiveIntensity: 0.12 });
   const leftIndMat = new THREE.MeshBasicMaterial({ color: '#ff9b1a', transparent: true, opacity: 0, depthWrite: false, fog: false });
