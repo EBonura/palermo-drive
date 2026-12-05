@@ -486,7 +486,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   const HUB = [['missions', 'missions', '<path d="M5 3v18M5 4h13l-3 4 3 4H5"/>'], ['garage', 'garageName', '<path d="M3 11l9-7 9 7v9H3zM7 20v-6h10v6"/>'], ['welDriver', 'hubDriver', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>'],
     ['map', 'hubMap', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'], ['options', 'options', '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>']];
   const hub = h('div', 'pd-hubbar', `<div class="pd-hubtabs">${HUB.map(([t, k, icon]) => `<button data-nav data-hub="${t}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span data-k="${k}"></span></button>`).join('')}</div>
-    <div class="pd-hubend"><button class="pd-bbtn pd-bpow" data-nav data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-nav data-do="radioNext" type="button">${ICON_NEXT}</button><span class="pd-hubcash"></span>
+    <div class="pd-hubend"><div class="pd-hubview" role="group"><button data-nav data-do="viewMap" aria-pressed="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg></button><button data-nav data-do="viewList" aria-pressed="false" type="button"><i class="pdk" data-k="Y"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button></div><button class="pd-bbtn pd-bpow" data-nav data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-nav data-do="radioNext" type="button">${ICON_NEXT}</button><span class="pd-hubcash"></span>
       <button class="pd-hubgo" data-nav data-do="resume" type="button"><span data-k="hubResume"></span> →</button><button class="pd-hubgo pd-hubback" data-nav data-do="back" type="button"><span data-k="back"></span></button></div>`);
   ui.append(hub);
   // collections: what the player has found or won so far
@@ -539,12 +539,10 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     </div>`);   // the panel stands on the right, the garage's turntable shows the ride on the left (src/garage-scene.js)
 
   // start picker: the map fills the screen, or a list grouped by quartiere docks on the right
+  // The one map (the owner, 5 Dec 2026): from the minimap, from Amunì and from its tab it is the Mappa tab of the menu, under the same top row: the tabs on the left, the map's own
+  // controls (Eventi | Legenda | zoom, map or list) on the right of that row, so the map has every pixel under it
   mk('start', '', `<div class="pd-mp" data-view="map"></div>
-    <div class="pd-sbar">
-      <button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button>
-      <h2 class="pd-h" data-k="startQ" data-two></h2>
-      <div class="pd-seg pd-starttabs"><button class="pd-segb" data-nav data-do="viewMap" aria-pressed="true" type="button"><span data-k="tabMap"></span></button><button class="pd-segb" data-nav data-do="viewList" aria-pressed="false" type="button"><span data-k="tabList"></span></button></div>
-    </div>
+    <div class="pd-startnote" data-k="whereBusy" hidden></div>
     <div class="pd-sl pd-card"><div class="pd-stack pd-liveries pd-startlist"></div></div>`);
 
   const menuBtn = h('button', 'pd-menubtn', ICON_MENU, { type: 'button', 'aria-label': 'Menu' });
@@ -615,15 +613,15 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     openingT = setTimeout(() => M.classList.remove('pd-opening'), 1000);
   }
   const HUB_OF = { missions: 'missions', collections: 'missions', options: 'options', garage: 'garage', start: 'map' };
-  let hubMap = false, lastHub = 'missions';   // hubMap: the big map was opened from its tab (from the minimap it is on its own); lastHub: the pause opens where it was left
+  let lastHub = 'missions';   // the pause opens where it was left
   const hubTab = () => (cur === 'garage' && garageUI.view() === 'driver' ? 'welDriver' : HUB_OF[cur]);
   function syncHub(name) {
-    const on = !!HUB_OF[name] && (name !== 'start' || hubMap) && !(name === 'garage' && garageUI.onboarding()) && stack.every(x => x === 'menu' || (HUB_OF[x] && x !== 'start'));
+    const on = !!HUB_OF[name] && !(name === 'garage' && garageUI.onboarding()) && (name === 'start' || stack.every(x => x === 'menu' || (HUB_OF[x] && x !== 'start')));   // the map is always the Mappa tab, however it was reached
     if (name) screens[name].classList.toggle('pd-hubbed', on);   // kept by the screen when it is left, so that the way out is drawn as it was
     hub.classList.toggle('on', on); ui.toggleAttribute('data-hub', on);
     if (!on) return;
     const paused = game.state === 'pause', tab = hubTab();
-    hub.classList.toggle('paused', paused);
+    hub.classList.toggle('paused', paused); hub.dataset.tab = tab;   // on Mappa the row holds the map's controls (ui.css)
     for (const b of hub.querySelectorAll('[data-hub]')) b.setAttribute('aria-selected', String(b.dataset.hub === tab));
     const hc = hub.querySelector('.pd-hubcash');   // the balance on every tab (Design A); the garage also flashes what was just bought in it (src/garage-ui.js paintTop)
     hc.textContent = welEur(garage.cash); hc.classList.remove('pop'); hc.classList.toggle('neg', garage.cash < 0);
@@ -633,7 +631,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     const paused = game.state === 'pause';
     stack = paused ? [] : ['menu'];
     if (!paused) fromCard = CARD_SEL[tab] ? tab : null;   // going back shrinks into this tab's card
-    hubMap = tab === 'map';
     if (tab === 'garage' || tab === 'welDriver') {
       if (cur === 'garage') { garageUI.show(tab === 'welDriver' ? 'driver' : 'garage'); syncHub(cur); return; }
       if (tab === 'welDriver') garageUI.driverNext();
@@ -827,12 +824,15 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   }
   function closePause() {
     if (game.state !== 'pause') return;
-    stack = []; hubMap = false; go(null); game.resume(); gesture(); sfx('close');
+    stack = []; go(null); game.resume(); gesture(); sfx('close');
   }
-  // The minimap opens the big map: that is how a player changes place. The game waits behind it (as under the side menu), Back goes straight back to the street.
+  // The minimap opens the big map: that is how a player changes place. It is the pause on its Mappa tab (the one map, the owner, 5 Dec 2026); Back goes straight back to the street,
+  // and the next pause still opens where the player left it
   function openMap() {
     if (game.state !== 'play' || busy) return;
-    game.pause(); stack = []; hubMap = false; delete lastFocus.start; go('start');
+    const was = lastHub;
+    for (const k in screens) delete lastFocus[k];
+    game.pause(); showTab('map'); lastHub = was; sfx('open');
   }
   const miniEl = document.getElementById('mini');
   // A tap opens the map from pointerup as well as click: while another finger holds a steering pad the browser sends the second finger's tap no click at all (pointerdown,
@@ -1160,14 +1160,19 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     onStart: (x, z, it) => it?.kind === 'event' && !it.ref.plain ? startAt(x, z, { ask: it.ref }) : it?.ref?.go ? startAt(it.ref.go[0], it.ref.go[1]) : startAt(x, z),
   });
   if (params.has('mapdebug')) window.__pdMap = startMap;
+  hub.querySelector('.pd-hubend').insertBefore(startMap.bar, hub.querySelector('.pd-hubview'));   // Eventi | Legenda | zoom in the menu's top row, shown on the Mappa tab (ui.css)
   function setView(v) {
     startView = v;
     screens.start.dataset.view = v;
-    for (const b of screens.start.querySelectorAll('.pd-starttabs [data-do]')) b.setAttribute('aria-pressed', String((b.dataset.do === 'viewMap') === (v === 'map')));
+    for (const b of hub.querySelectorAll('.pd-hubview [data-do]')) b.setAttribute('aria-pressed', String((b.dataset.do === 'viewMap') === (v === 'map')));
+    hub.dataset.view = v;
     game.noRender = cur === 'start' && v === 'map';
     if (v === 'map') startMap.show(); else { startMap.hide(); renderList(); }
   }
-  function openStart() { const h = screens.start.querySelector('.pd-h'); h.dataset.k = game.state === 'title' ? 'startQ' : missions?.busy?.() ? 'whereBusy' : 'whereQ'; applyLangTo(h); setView(startView); if (startView === 'map') lastFocus.start = screens.start.querySelector('.pd-starttabs [aria-pressed=true]'); }
+  function openStart() {
+    const note = screens.start.querySelector('.pd-startnote'); note.hidden = game.state === 'title' || !missions?.busy?.(); applyLangTo(note);   // leaving now drops the event under way: said in a line over the map
+    setView(startView); if (startView === 'map') lastFocus.start = hub.querySelector('.pd-hubview [aria-pressed=true]');
+  }
   function renderList() {
     if (!listDone) {
       listDone = true;

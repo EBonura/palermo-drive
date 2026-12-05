@@ -46,7 +46,7 @@ const C = {
 
 export function createStartMap({ host, world, D, spots, quarters, getLang, getCar, getEvents, getPlayers, getTapes, getMarkers, onStart }) {
   host.innerHTML = `<canvas class="pd-mp-cv" aria-hidden="true"></canvas>
-    <div class="pd-mp-bar"><button class="pd-mp-ev" type="button" data-nav data-map="events" aria-pressed="true"><i></i><span data-t="events"></span></button><button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button><span class="pd-mp-tools"><button class="pd-mp-btn" type="button" data-nav data-map="zout" data-t="zout" data-a="1">&minus;</button><button class="pd-mp-btn" type="button" data-nav data-map="zin" data-t="zin" data-a="1">+</button></span></div>
+    <div class="pd-mp-bar"><button class="pd-mp-ev" type="button" data-nav data-map="events" aria-pressed="true"><i class="pdk" data-k="X"></i><i class="pd-mp-dot"></i><span data-t="events"></span></button><button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button><span class="pd-mp-tools"><button class="pd-mp-btn" type="button" data-nav data-map="zout" data-t="zout" data-a="1"><i class="pdk" data-k="LT"></i><b>&minus;</b></button><button class="pd-mp-btn" type="button" data-nav data-map="zin" data-t="zin" data-a="1"><i class="pdk" data-k="RT"></i><b>+</b></button></span></div>
     <div class="pd-mp-leg" hidden></div>
     <div class="pd-mp-pop" hidden><div class="pd-mp-pt"></div><div class="pd-mp-ps"></div>
       <button class="pd-btn sm drive" type="button" data-nav data-do="mapgo"><span class="pd-in"><span class="pd-l1" data-t="here"></span></span></button></div>
@@ -54,7 +54,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   const cv = host.querySelector('.pd-mp-cv'), g = cv.getContext('2d');
   cv.style.opacity = '0';   // shown only once every layer is in (the owner, 22 Nov 2026: wait a moment longer rather than see the map fill in)
   const pop = host.querySelector('.pd-mp-pop'), popT = pop.querySelector('.pd-mp-pt'), popS = pop.querySelector('.pd-mp-ps'), hint = host.querySelector('.pd-mp-hint');
-  const evBtn = host.querySelector('.pd-mp-ev'), lgBtn = host.querySelector('.pd-mp-lg'), legEl = host.querySelector('.pd-mp-leg');
+  const evBtn = host.querySelector('.pd-mp-ev'), lgBtn = host.querySelector('.pd-mp-lg'), legEl = host.querySelector('.pd-mp-leg'), bar = host.querySelector('.pd-mp-bar');   // (the menu's bar of tabs takes the bar in: src/ui.js)
   const li = () => getLang() === 'it' ? 0 : 1;
 
   // ---------- state ----------
@@ -372,7 +372,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   // ---------- popup ----------
   function placePop() {
     if (!sel || pop.hidden) return;
-    const x = sx(sel.x), y = sy(sel.z), up = sel.kind === 'thing' ? 12 : sel.kind === 'event' ? 32 : 30, top = y - up - popH - 8 < 56;
+    const x = sx(sel.x), y = sy(sel.z), up = sel.kind === 'thing' ? 12 : sel.kind === 'event' ? 32 : 30, top = y - up - popH - 8 < 8;   // the map starts under the menu's top row: nothing of the map's own covers its top any more
     const px = clamp(x, popW / 2 + 8, W - popW / 2 - 8), py = top ? y + 12 : y - up - 8;
     pop.style.transform = `translate(${Math.round(px - popW / 2)}px, ${Math.round(top ? py : py - popH)}px)`;
     pop.style.setProperty('--tx', clamp(x - (px - popW / 2), 16, popW - 16) + 'px');
@@ -440,7 +440,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), e.offsetX, e.offsetY); }, { passive: false });
   cv.addEventListener('dblclick', e => zoomAt(2, e.offsetX, e.offsetY));
-  host.addEventListener('click', e => {
+  bar.addEventListener('click', e => {   // on the bar itself, wherever it stands (the menu's top row holds it, src/ui.js)
     const b = e.target.closest && e.target.closest('[data-map]'); if (!b) return;
     if (b.dataset.map === 'zin') zoomAt(1.6, W / 2, H / 2);
     else if (b.dataset.map === 'zout') zoomAt(1 / 1.6, W / 2, H / 2);
@@ -489,7 +489,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   function setHint() { hint.textContent = (document.documentElement.classList.contains('pd-gp') ? L.hintPad : L.hint)[li()]; }   // the pad's buttons while a pad is in use (src/gamepad.js)
   addEventListener('pd-padmode', setHint);
   function applyLang() {
-    for (const e of host.querySelectorAll('[data-t]')) {
+    for (const e of [...host.querySelectorAll('[data-t]'), ...bar.querySelectorAll('[data-t]')]) {
       const key = e.dataset.t, i = li();
       if (e.dataset.a) e.setAttribute('aria-label', L[key][i]);
       else e.textContent = L[key][i];
@@ -517,6 +517,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     hide() { shown = false; clearInterval(playersT); closePop(); toggleLegend(false); if (raf) { cancelAnimationFrame(raf); raf = 0; } cv.width = cv.height = 1; },   // a full-screen canvas is 15 MB at pixel ratio 2: show() sizes it again
     resize,
     applyLang,
+    bar,   // Eventi | Legenda | zoom: src/ui.js puts it in the menu's top row
     isOpenPop: () => !!sel,
     closePop,
     key(code, shift) {
