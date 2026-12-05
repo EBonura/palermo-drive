@@ -8,7 +8,7 @@ registerHooks({ resolve(specifier, context, next) { return specifier === 'three'
 const { buildParametricTrafficGeometry, VEHICLE_FAMILIES } = await import('../../src/vehicles/parametric-vehicles.js');
 const { bakeOcclusion, bakeShade, SURF, setVehEnv, VEH_ENV, surfTraffic } = await import('../../src/vehicles/surface.js');
 
-const TRIS = { 'city-micro': [640, 5680], 'modern-hatch': [706, 6162] };   // traffic shell, whole model: as before the surfaces
+const TRIS = { 'city-micro': [652, 5692], 'modern-hatch': [718, 6174] };   // traffic shell, whole model: as before the surfaces, and the 12 triangles of the belly (src/vehicles/period-cars.js)
 for (const id of Object.keys(TRIS)) {
   const shell = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false }), whole = buildParametricTrafficGeometry(id, { lodLevel: 0 });
   // the cabin behind the glass (src/vehicles/cabin.js): only in the shell of a family that asks; its glass becomes the pane class, the whole car's does not.

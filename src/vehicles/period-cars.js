@@ -44,6 +44,20 @@ class Skin extends Panels {
   }
 }
 
+// The belly: what closes a car from below, so that nothing shows through it when it is seen from the road's level, in the air or on its roof. One dark sheet from
+// flank to flank: level at the sill from the front of one arch to the back of the other, and under each overhang, a step higher (the foot of the nose or the tail),
+// the outline of what is there: the bumper bar with its cut corners, or the nose itself. ends: [{ z0: the outer end of the well, y: the height under the overhang,
+// out: [[x, z], ...] the half outline from there to the tip, x0: the half width at z0 where it is not the first of them }] for the nose and the tail. 14 triangles with cut corners, 10 without.
+function belly(S, hw, y0, ends) {
+  const D = [0, -1, 0], part = 'body/underbody', [F, R] = ends;
+  S.face(part, [[-hw, y0, R.z0], [hw, y0, R.z0], [hw, y0, F.z0], [-hw, y0, F.z0]], D);
+  for (const e of ends) {
+    const x1 = e.x0 ?? e.out[0][0], o = [[x1, e.z0], ...e.out];
+    S.face(part, [[-x1, y0, e.z0], [x1, y0, e.z0], [x1, e.y, e.z0], [-x1, e.y, e.z0]], [0, 0, e.z0 - o[o.length - 1][1] > 0 ? -1 : 1]);
+    S.face(part, [...o.map(([x, z]) => [x, e.y, z]), ...o.slice().reverse().map(([x, z]) => [-x, e.y, z])], D);
+  }
+}
+
 // The boxy little utility hatchback of the eighties that half of Sicily still drives: two flat boxes, upright glass all round, a near-vertical tailgate, trapezoid wheel
 // arches, small wheels flush with tall narrow flanks, a broad band of grey plastic along the sills joining the two bumpers, square lamps either side of a black grille.
 function utilityHatch(S, f) {
@@ -135,7 +149,8 @@ function utilityHatch(S, f) {
     S.both(part, [[xb, yb, zArch], [xb, yBump, zArch], [hw, yBump, zArch], [hw, yb, zArch]], [0, 0, -s]);
   }
   // ---- dark core (wheel wells, floor), mirrors, exhaust
-  S.box('body/underbody', -xi, xi, y0, yB - 0.1, zR + 0.05, zF - 0.05, ['x+', 'x-', 'y-', 'z+', 'z-']);
+  S.box('body/underbody', -xi, xi, y0, yB - 0.1, -zA - a0, zA + a0, ['x+', 'x-', 'z+', 'z-']);   // (from arch to arch: under the overhangs the belly is a step higher)
+  belly(S, hw, y0, [1, -1].map(s => ({ z0: s * (zA + a0), y: y0 + 0.04, out: [[hw + 0.015, (s > 0 ? zF : zR) - s * 0.02], [hw - 0.055, (s > 0 ? zF : zR) + s * 0.06]] })));
   S.box('mirrors/mirror_L', hw - 0.01, hw + 0.1, yB + 0.03, yB + 0.13, zS - 0.2, zS - 0.14);
   S.box('mirrors/mirror_R', -hw - 0.1, -hw + 0.01, yB + 0.03, yB + 0.13, zS - 0.2, zS - 0.14);
   const [ex, ey] = f.exhaust?.position || [0.4, 0.2];
@@ -186,7 +201,13 @@ function shaped(S, f, o) {
     for (let i = 0; i < a.length - 1; i++) { const [za, ya] = a[i], [zb, yb] = a[i + 1]; S.both('body/underbody', [[hwAt(za), ya, za], [hwAt(zb), yb, zb], [xi, yb, zb], [xi, ya, za]], [0, wr - (ya + yb) / 2, zc - (za + zb) / 2]); }
     S.both('body/underbody', a.map(([z, y]) => [xi, y, z]), X);
   }
-  if (!lite) S.face('body/underbody', [[-hw, y0, zR + 0.05], [hw, y0, zR + 0.05], [hw, y0, zF - 0.05], [-hw, y0, zF - 0.05]], [0, -1, 0]);
+  // the belly (a parked car has it too: it is seen when one is thrown into the air)
+  const under = (s, zP, z0, st, yEnd, c) => {   // (a cut corner may begin behind the arch's end, on the smallest cars)
+    const zc = zP - s * (st && !st.blade ? Math.max(c, 0.02) : c), mid = (zc - z0) * s > 1e-3;
+    if (st && !st.blade) { const d = 0.015; return { z0, y: y0 + 0.04, out: [...(mid ? [[hw + d, zc]] : []), [c ? hwAt(zP) + d : hw + d - 0.07, zP + s * 0.06]], x0: mid ? hw + d : hwAt(z0) + d }; }
+    return { z0, y: yEnd, out: [...(c && mid ? [[hw, zc]] : []), [hwAt(zP), zP]], x0: hwAt(z0) };
+  };
+  belly(S, hw, y0, [under(1, zF, Math.max(...fa.map(p => p[0])), o.bumperF, yBF, cF), under(-1, zR, Math.min(...ra.map(p => p[0])), o.bumperR, yBR, cR)]);   // (a round arch bulges past its foot)
   // ---- across the car: nose, bonnet, the ledge of the waist, deck, tail
   const brk = [zF - cF, zR + cR];
   for (let i = 0; i < sh.length - 1; i++) {
@@ -250,7 +271,7 @@ function shaped(S, f, o) {
   // ---- mirrors, exhaust, door shut lines and handles
   const flank = (part, z1, z2, ya, yb, partR = part, dx = 0.006) => S.both(part, [[hw + dx, ya, z1], [hw + dx, yb, z1], [hw + dx, yb, z2], [hw + dx, ya, z2]], X, partR);
   const mz = o.zMirror ?? zS - 0.2, my = yB + 0.03;
-  S.box('mirrors/mirror_L', hw - 0.01, hw + 0.1, my, my + 0.1, mz, mz + 0.06, lite && ['x+', 'y+', 'z+', 'z-']); S.box('mirrors/mirror_R', -hw - 0.1, -hw + 0.01, my, my + 0.1, mz, mz + 0.06, lite && ['x-', 'y+', 'z+', 'z-']);
+  S.box('mirrors/mirror_L', hw - 0.01, hw + 0.1, my, my + 0.1, mz, mz + 0.06, lite && ['x+', 'y+', 'y-', 'z+', 'z-']); S.box('mirrors/mirror_R', -hw - 0.1, -hw + 0.01, my, my + 0.1, mz, mz + 0.06, lite && ['x-', 'y+', 'y-', 'z+', 'z-']);
   if (!lite && f.exhaust !== false) for (const [ex, ey] of o.exhausts || [f.exhaust?.position || [0.4, 0.2]]) S.box('body/exhaust', ex - 0.03, ex + 0.03, ey - 0.03, ey + 0.03, zR - 0.09, zR + 0.1, ['x+', 'x-', 'y+', 'y-', 'z-']);
   const seam = (z, top = at(sh, z)) => flank('body/doorSeam', z, z - 0.014, Math.max(bot(z - 0.007), yC), top);
   if (!lite) {
@@ -284,7 +305,7 @@ function roundLamps(c, x, y, r, sides = 8) {   // (six sides: the little ones)
 }
 // Two rails and three bars on the roof.
 function roofRack(S, x, y, z0, z1, lite) {
-  for (const sx of [1, -1]) S.box('roof/roofRails', sx * x - 0.02, sx * x + 0.02, y + 0.03, y + 0.065, z1, z0, ['x+', 'x-', 'y+']);
+  for (const sx of [1, -1]) S.box('roof/roofRails', sx * x - 0.02, sx * x + 0.02, y + 0.03, y + 0.065, z1, z0, ['x+', 'x-', 'y+', 'y-']);
   if (!lite) for (const k of [0.08, 0.5, 0.92]) { const z = z0 + (z1 - z0) * k; S.box('roof/roofRails', -x, x, y + 0.04, y + 0.06, z - 0.02, z + 0.02, ['y+', 'z+', 'z-']); }
 }
 
