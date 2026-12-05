@@ -247,9 +247,10 @@ html.pd-in-garage-ui .pd-bar, html.pd-in-garage-ui .pd-fsbtn { visibility: hidde
 .gx-info p.gx-sline { width: calc(var(--u) * 190); font-size: calc(var(--u) * 11.5); }
 .gx-sline b { color: #f5a9c9; } .gx-sline span { opacity: .8; }
 /* a part's tree: the vehicles' tree with narrower nodes, a tier badge in place of the picture, and the finishes under the trunk */
-.gx-tree.parts { position: relative; left: 0 !important; top: 0 !important; width: calc(var(--u) * 700) !important; height: calc(var(--u) * 92) !important; flex: 0 0 auto; }
-.gx-tree.parts .gx-node { width: calc(var(--u) * 132); }
-.gx-tree.parts .gx-node b { flex: 0 0 auto; width: calc(var(--u) * 30); height: 100%; display: flex; align-items: center; justify-content: center; background: #3a2a32; font: 400 calc(var(--u) * 15)/1 var(--pd-race); }
+.gx-tree.parts { position: relative; left: 0 !important; top: 0 !important; width: calc(var(--u) * 640) !important; height: calc(var(--u) * 92) !important; flex: 0 0 auto; }
+.gx-tree.parts .gx-node { width: calc(var(--u) * 120); }
+.gx-tree.parts .gx-node span { font-size: calc(var(--u) * 12.5); }
+.gx-tree.parts .gx-node b { flex: 0 0 auto; width: calc(var(--u) * 24); height: 100%; display: flex; align-items: center; justify-content: center; background: #3a2a32; font: 400 calc(var(--u) * 15)/1 var(--pd-race); }
 .gx-tree.parts .gx-node.locked b { opacity: .5; }
 .gx-tree.parts .gx-node.fit { box-shadow: inset 0 0 0 1px var(--p); }
 .gx-fins { position: absolute; left: 0; top: calc(var(--u) * 50); display: flex; align-items: center; gap: calc(var(--u) * 6); font-weight: 700; font-size: calc(var(--u) * 12.5); white-space: nowrap; }
@@ -570,7 +571,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function paintPartTree(pid) {
     const ns = treeNodes(pid, sel), fit = garage.nodeOf(pid, sel), look = nodeIn(pending) ? pending.id : fit;
     const row = {}; for (const n of ns) row[n.id] = n.from && row[n.from] ? 1 : ns.some(m => m.tier === n.tier && m.id !== n.id && ns.indexOf(m) < ns.indexOf(n)) ? 1 : 0;
-    const X = t => t * 140, Y = r => r * 46, W = 132, H = 38;
+    const X = t => t * 128, Y = r => r * 46, W = 120, H = 38;
     const at = n => `calc(var(--u) * ${n})`;
     const wires = ns.map(n => {
       const p = n.from ? ns.find(m => m.id === n.from) : null, x1 = (p ? X(p.tier) : 0) + W, y1 = Y(p ? row[p.id] : 0) + H / 2, x = X(n.tier), y2 = Y(row[n.id]) + H / 2, m = (x1 + x) / 2;
@@ -588,7 +589,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
           : `<button class="gx-fin${can.includes(f.id) ? '' : ' off'}" data-nav data-gx="fin:${pid}:${f.id}" aria-pressed="${cur === f.id}" title="${esc(label)}" type="button">${esc(nm(o))}</button>`;
       }).join('')}</div>`;
     }
-    return `<div class="gx-tree parts"><svg viewBox="0 0 700 92" aria-hidden="true">${wires}</svg>${node('', ROMAN[0], tr('stock'), fit ? '' : tr('inUse'), false)}${ns.map(n => node(n.id, ROMAN[n.tier], nm(n), tag(n), !!garage.nodeLockedBy(pid, n.id, sel))).join('')}${fins}</div>`;
+    return `<div class="gx-tree parts"><svg viewBox="0 0 640 92" aria-hidden="true">${wires}</svg>${node('', ROMAN[0], tr('stock'), fit ? '' : tr('inUse'), false)}${ns.map(n => node(n.id, ROMAN[n.tier], nm(n), tag(n), !!garage.nodeLockedBy(pid, n.id, sel))).join('')}${fins}</div>`;
   }
   function paintParts(pid) {
     if (TREES[pid] && treeNodes(pid, sel).length) return paintPartTree(pid);
