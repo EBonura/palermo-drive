@@ -91,6 +91,20 @@ function palette(hour) {
   for (const n of NUMS) P[n] = lerp(a[n], b[n], e);
 }
 
+// The light of one hour on its own, for tools/vehicle-preview.html: the keyframes above and the sums of update() below, without the weather. Nothing in the game calls it.
+export function lightingAt(hour) {
+  const sunV = new THREE.Vector3(), dir = new THREE.Vector3(), altD = sunVector(hour, sunV) / DEG;
+  palette(hour);
+  const moonI = 0.5 * ss(-1, -9, altD) * ss(0.02, 0.14, -sunV.y), wS = P.sunI / 2.9, wM = moonI / 0.5 * 0.75, mM = wM * 0.5, tw = wS + mM + 1e-4;
+  dir.copy(sunV).multiplyScalar(wS + 1e-4).addScaledVector(sunV, -wM);
+  if (dir.lengthSq() < 1e-8) dir.copy(sunV).negate();
+  dir.normalize();
+  if (dir.y < 0.07) { const h = Math.hypot(dir.x, dir.z) || 1, k = Math.sqrt(1 - 0.0049) / h; dir.set(dir.x * k, 0.07, dir.z * k); }
+  return { dir, sun: new THREE.Color((P.sun.r * wS + MOON.r * mM) / tw, (P.sun.g * wS + MOON.g * mM) / tw, (P.sun.b * wS + MOON.b * mM) / tw), sunI: P.sunI + moonI,
+    hemiS: P.hemiS.clone(), hemiG: P.hemiG.clone(), hemiI: P.hemiI, expo: P.expo, envZ: P.envZ.clone(), envH: P.envH.clone(), envB: P.envB.clone(), fog: P.fog.clone(),
+    lampOn: ss(3.5, -6.5, altD), headOn: ss(5, -4, altD) };
+}
+
 // ------------------------------------------------------------------------------------------------ the sky shader
 // day sky targets (style guide section 6): horizon #8ac8f7, zenith #3a7ebf; in the shader's own (pre-tone-mapping) space, calibrated against the rendered pixels
 const DAY_SKY_H = '#6cc2fb', DAY_SKY_Z = '#1a58b0';
