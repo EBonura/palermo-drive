@@ -13,13 +13,14 @@
 //   cross           a SUCA tag to spray
 //   ring            another player
 //   cassette        a tape (grey and faint once collected)
+//   tree            a memorial: the Albero Falcone (src/albero-falcone.js), sage green, quiet
 //
 //   drawIcon(g, kind, x, y, r, { color, found, night, on })   centred on (x, y); r is half the icon's height in the canvas's own units
 
 const INK = '#0b0709';
 export const ICON_COLOR = {
   fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',
-  granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d',
+  granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d', memorial: '#8fbf8a',
   pickup: '#ffd24a', target: '#e8559a', suca: '#ff4fd8', player: '#00e1ff', tape: '#ffb347',
 };
 const SQUARE = new Set(['food', 'pub', 'granita', 'grill', 'manci', 'tour']);
@@ -46,6 +47,7 @@ function glyph(g, kind) {
     case 'tour': g.beginPath(); g.arc(0, -1.6, 5.4, 0, 7); g.fill(); g.fillRect(-3.2, 1.4, 6.4, 5.4); g.fillStyle = '#ffe3d6'; g.beginPath(); g.arc(-2.1, -1.8, 1.5, 0, 7); g.arc(2.1, -1.8, 1.5, 0, 7); g.fill(); g.fillRect(-0.7, 2.4, 1.4, 3.2); break;   // a skull: the Tour of Death
     case 'shrine': g.fillRect(-1.4, -5, 2.8, 12); g.fillRect(-4.4, -2, 8.8, 2.8); break;   // a cross
     case 'friend': g.beginPath(); g.arc(0, -3.6, 3.1, 0, 7); g.fill(); g.beginPath(); g.arc(0, 6.6, 5.4, Math.PI, 0); g.closePath(); g.fill(); break;   // head and shoulders
+    case 'memorial': g.fillRect(-1.2, 1, 2.4, 6.5); g.beginPath(); g.arc(0, -2, 5.2, 0, 7); g.fill(); break;   // a tree: a round crown on its trunk
     case 'arrotino': g.rotate(-Math.PI / 4); g.fillRect(-7.8, -1.5, 5, 3); g.beginPath(); g.moveTo(-1.6, -2.3); g.lineTo(7.8, -2.3); g.lineTo(4.6, 1.9); g.lineTo(-1.6, 1.9); g.closePath(); g.fill(); break;   // the knife he sharpens: handle and blade
   }
 }
@@ -74,6 +76,7 @@ export function drawIcon(g, kind, x, y, r, o = {}) {
     if (kind === 'urgent') { g.moveTo(0, -13); g.lineTo(13, 10); g.lineTo(-13, 10); g.closePath(); }
     else if (SQUARE.has(kind)) rrect(g, -11, -11, 22, 22, 6);
     else if (kind === 'race') g.rect(-11, -11, 22, 22);
+    else if (kind === 'memorial') { g.moveTo(-6, 12); g.lineTo(-6, 7); g.arc(0, -1.5, 10.5, 2.2, 0.94); g.lineTo(6, 12); g.closePath(); }   // a crown on a short wide trunk
     else if (kind === 'shrine') { g.moveTo(-9, 12); g.lineTo(-9, -3); g.arc(0, -3, 9, Math.PI, 0); g.lineTo(9, 12); g.closePath(); }
     else g.arc(0, 0, 12, 0, 7);
     g.fill();

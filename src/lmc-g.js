@@ -20,7 +20,7 @@ const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i
 // ====================================================================================================
 // shared vegetation and garden materials
 // ====================================================================================================
-function gardenMats() {
+export function gardenMats() {
   ensureTrunk();
   const leaves = (g, w, h, base, seed, cols) => { g.fillStyle = base; g.fillRect(0, 0, w, h); const r = RNG(seed); for (let i = 0; i < 900; i++) { g.fillStyle = cols[(r() * cols.length) | 0]; g.beginPath(); g.ellipse(r() * w, r() * h, 1.4 + r() * 2.2, 0.8 + r() * 1.2, r() * 3.14, 0, 7); g.fill(); } };
   defMat('g_leaf', 128, 128, [4, 4], (g, w, h) => leaves(g, w, h, '#628c40', 901, ['#3e6c2a', '#86b054', '#a6c664', '#2e5424', '#6e9c46']));
@@ -39,7 +39,7 @@ function gardenMats() {
 }
 
 // a jittered lump of foliage (low poly, flat shaded); `ky` flattens it
-function blob(key, x, y, z, r, o = {}) {
+export function blob(key, x, y, z, r, o = {}) {
   const g = new THREE.IcosahedronGeometry(1, o.det === undefined ? 1 : o.det), pos = g.attributes.position, sd = o.seed || 1;
   const hv = (a, b, c) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719 + sd * 3.7) * 43758.5453; return s - Math.floor(s); };
   for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i), k = 1 + (hv(px, py, pz) - 0.5) * (o.jit === undefined ? 0.36 : o.jit); pos.setXYZ(i, px * k, py * k, pz * k); }
@@ -88,7 +88,7 @@ function bench(x, z, fx, fz) {
 // Not verified: the real positions of the individual limbs and roots.
 // ====================================================================================================
 // a tapered tube along [x, y, z] points with one radius per point, `sides` faces round it, open ends; uv in metres of the bark texture
-function stem(key, pts, radii, sides, o = {}) {
+export function stem(key, pts, radii, sides, o = {}) {
   const V = pts.map(p => new THREE.Vector3(...p)), pos = [], nor = [], uv = []; let len = 0;
   const rings = V.map((p, i) => {
     const t = V[Math.min(V.length - 1, i + 1)].clone().sub(V[Math.max(0, i - 1)]).normalize();

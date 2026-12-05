@@ -60,6 +60,7 @@ import { EUFEMIA } from './lmc-eufemia.js';   // the sign of the Hotel Eufemia i
 import { SANTANNA_POLE } from './lmc-santanna.js';   // the lamp post of Piazza Sant'Anna and the trees kept out of the square (src/lmc-santanna.js)
 import { MONUMENTS } from './lmc-monuments.js';   // statues, columns, obelisks, the Capaci stelae and the Fontana d'Ercole (src/lmc-monuments.js)
 import { UNI } from './lmc-uni.js';   // the University campus (src/lmc-uni.js)
+import { ALBERO_FALCONE } from './lmc-falcone.js';   // the Albero Falcone on Via Notarbartolo, a quiet memorial (src/lmc-falcone.js)
 
 export const CITY_LANDMARKS = [
   POLITEAMA, STADIO, UTVEGGIO, SANTUARIO, ZISA, CUBA, EREMITI, PONTE_AMM, NORMANNI,
@@ -84,4 +85,5 @@ export const CITY_LANDMARKS = [
   ...TOWN_LANDMARKS,
   ...MONUMENTS,
   ...UNI,
+  ALBERO_FALCONE,
 ];

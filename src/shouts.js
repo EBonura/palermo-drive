@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { vp } from './viewport.js';
 import { areaAt } from './danger.js';
 import { MARKETS } from './markets-data.js';
+import { nearAlbero } from './albero-falcone.js';
 
 // Supplied by the owner, born in Palermo: keep them exactly as written.
 export const INSULTS = [
@@ -116,6 +117,7 @@ export function createShouts(camera) {
     // During a fare (focus) only the passenger talks: one pink balloon at a time, everything else is dropped.
     const pax = !!opts?.pax, crowd = !!opts?.crowd;
     if (focused && !pax) return;
+    if (!pax && !crowd && nearAlbero(x, z)) return;   // nobody yells or swears at the Albero Falcone (src/albero-falcone.js)
     if (pax) for (let i = live.length - 1; i >= 0; i--) if (live[i].pax) drop(i);
     // Random insults are rate-limited so a pile-up doesn't fill the screen; scripted lines (the wheelchair
     // miracle, vendors, tourists) always show.
