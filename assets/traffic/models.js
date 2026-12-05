@@ -128,13 +128,16 @@ function taxi() {
 
 const van = () => hatch(VAN);
 
-// The city bus, twelve metres: a low body on big wheels in their arches, a band of dark glass down each side and across the back, three double doors on the kerb
-// side only (the driver's right, -x), a deep screen over a black mask with the lamps in it, the destination display's black housing over the screen, mirrors on
-// their arms, a pale roof with the air conditioning on it. o: { low, roof } = [colour, tint] of the skirt up to the arches and of the roof (the team bus).
+// The city bus: the twelve-metre, three-door, low-floor bus of the AMAT fleet (the methane Urbanway class of 2019), in the company's white with a blue sill and an
+// orange line under the glass. Short front overhang and long wheelbase (axles 2.7 m from the nose and 3.1 m from the tail), big wheels in their arches, one band of
+// black bonded glass down each side, three double doors on the kerb side only (the driver's right, -x): ahead of the front axle, between the axles, behind the rear
+// one. A deep screen over a black mask with the lamps in it, the destination display's black housing over the screen, mirrors hanging from their arms; at the back
+// the engine tower closes the driver's side corner, a short high rear window over the engine cover, lamps up the corners. On the roof the fairing of the methane
+// tanks ahead and the air conditioning behind it. o: { band, stripe, roof } = [colour, tint] of the sill band, of the line under the glass and of the roof (the team bus).
 function bus(o = {}) {
-  const b = new MB(), hw = 1.25, f = 5.9, C = [0, 1.6, 0], body = [WHITE, 1], low = o.low || body, roof = o.roof || [col('#d9d8d3'), 0];
-  const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t), glass = [col('#1c2730'), 0], blk = [BLACK, 0], dark = [DARK, 0];
-  const R = 0.5, wz = [3.55, -3.3], y0 = 0.34, yL = 1.12, yW = 1.42, yT = 2.46, yE = 2.86, H = 3.0, zc = f - 0.3, xn = hw - 0.14;   // wheel radius and axles; sill, top of the skirt, of the waist, of the glass, eave, roof; where the nose's cut corners start
+  const b = new MB(), hw = 1.25, f = 5.9, C = [0, 1.6, 0], body = [WHITE, 1], band = o.band || [col('#1d4f9e'), 0], stripe = o.stripe || [col('#ee8a1d'), 0], roof = o.roof || [col('#e4e3de'), 0];
+  const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t), glass = [col('#1c2730'), 0], blk = [BLACK, 0], dark = [DARK, 0], dg = [col('#36444f'), 0];
+  const R = 0.5, wz = [3.2, -2.82], y0 = 0.32, yB = 0.66, yL = 1.1, yS = 1.2, yW = 1.3, yT = 2.46, yE = 2.86, H = 3.0, zc = f - 0.3, xn = hw - 0.14;   // wheel radius and axles; sill, top of the blue band, of the skirt, of the orange line, of the waist, of the glass, eave, roof; where the nose's cut corners start
   const side = (s, z1, z2, ya, yb, m, dx = 0) => q([[s * (hw + dx), ya, z1], [s * (hw + dx), yb, z1], [s * (hw + dx), yb, z2], [s * (hw + dx), ya, z2]], m, [0, (ya + yb) / 2, (z1 + z2) / 2]);
   const ra = R + 0.07, t0 = Math.asin((y0 - R) / ra), arch = zw => Array.from({ length: 5 }, (_, i) => { const t = t0 + (Math.PI - 2 * t0) * i / 4; return [zw + ra * Math.cos(t), R + ra * Math.sin(t)]; });
   const A = wz.map(arch), xi = hw - 0.42;
@@ -142,32 +145,36 @@ function bus(o = {}) {
   const bot = z => { for (const a of A) if (z < a[0][0] && z > a[4][0]) return yAt(a, z); return y0; };
   const cuts = [zc, -f, ...A.flatMap(a => a.map(p => p[0]))].sort((u, v) => v - u);
   for (const s of [1, -1]) {
-    for (let i = 0; i < cuts.length - 1; i++) { const z1 = cuts[i], z2 = cuts[i + 1]; q([[s * hw, bot(z1 - 1e-5), z1], [s * hw, yL, z1], [s * hw, yL, z2], [s * hw, bot(z2 + 1e-5), z2]], low, [0, 0.7, (z1 + z2) / 2]); }   // skirt, round the arches
+    const zg = s > 0 ? -f + 1.25 : -f + 0.3;                                                                               // where the glass ends: at the engine tower on the driver's side
+    for (let i = 0; i < cuts.length - 1; i++) { const z1 = cuts[i], z2 = cuts[i + 1]; q([[s * hw, bot(z1 - 1e-5), z1], [s * hw, yL, z1], [s * hw, yL, z2], [s * hw, bot(z2 + 1e-5), z2]], body, [0, 0.7, (z1 + z2) / 2]); }   // skirt, round the arches
     for (const a of A) { for (let i = 0; i < 4; i++) q([[s * hw, a[i][1], a[i][0]], [s * hw, a[i + 1][1], a[i + 1][0]], [s * xi, a[i + 1][1], a[i + 1][0]], [s * xi, a[i][1], a[i][0]]], dark, [s * hw, 3, (a[i][0] + a[i + 1][0]) / 2]);
       q(a.map(([z, y]) => [s * xi, y, z]), dark, [0, R, a[2][0]]); }                                                    // the wells
-    side(s, zc, -f, yL, yW, body); side(s, zc, -f, yT, yE, body); side(s, zc, -f + 0.3, yW, yT, glass); side(s, -f + 0.3, -f, yW, yT, body);   // waist, cove, the glass and its end
-    // the nose's cut corner: skirt, mask, glass, cove
-    for (const [ya, yb, m] of [[y0, 0.66, dark], [0.66, 1.22, body], [1.22, 2.62, glass], [2.62, yE, blk]]) q([[s * hw, ya, zc], [s * hw, yb, zc], [s * xn, yb, f], [s * xn, ya, f]], m);
+    for (const [z1, z2] of [[zc, wz[0] + ra + 0.02], [wz[0] - ra - 0.02, wz[1] + ra + 0.02], [wz[1] - ra - 0.02, -f]]) side(s, z1, z2, y0, yB, band, 0.005);   // the blue band along the sill, between the arches
+    side(s, zc, -f, yL, yS, stripe); side(s, zc, -f, yS, yW, body); side(s, zc, -f, yT, yE, body); side(s, zc, zg, yW, yT, glass); side(s, zg, -f, yW, yT, body);   // the orange line, waist, cove, the glass and its end
+    // the nose's cut corner: bumper, mask, glass, cove
+    for (const [ya, yb, m] of [[y0, 0.6, dark], [0.6, 1.16, body], [1.16, 2.62, glass], [2.62, yE, blk]]) q([[s * hw, ya, zc], [s * hw, yb, zc], [s * xn, yb, f], [s * xn, ya, f]], m);
     q([[s * hw, yE, zc], [s * hw, yE, -f], [s * (hw - 0.16), H, -f + 0.12], [s * (hw - 0.16), H, zc - 0.05]], roof); q([[s * hw, yE, zc], [s * xn, yE, f], [s * (hw - 0.16), H, zc - 0.05]], roof);   // the roof's canted edge
-    q(rectAt(s * 0.82 - 0.2, s * 0.82 + 0.2, 0.82, 1.08, f + 0.012), [LAMP, 0]); q(rectAt(s * 0.5 - 0.07, s * 0.5 + 0.07, 0.82, 1.08, f + 0.012), [col('#e8891c'), 0]);                       // lamps in the mask
-    q(rectAt(s * (hw - 0.14) - 0.08, s * (hw - 0.14) + 0.08, 0.8, 1.3, -f - 0.012), [TAIL, 0]);
-    b.box(s * (hw + 0.2) - 0.05, s * (hw + 0.2) + 0.05, 1.75, 2.35, f - 0.42, f - 0.32, DARK); b.box(s * hw - 0.02, s * (hw + 0.22), 2.3, 2.36, f - 0.4, f - 0.34, DARK);                    // mirrors on their arms
+    q(rectAt(s * 0.84 - 0.19, s * 0.84 + 0.19, 0.7, 0.96, f + 0.012), [LAMP, 0]); q(rectAt(s * 0.54 - 0.07, s * 0.54 + 0.07, 0.7, 0.96, f + 0.012), [col('#e8891c'), 0]);                     // lamps in the mask
+    q(rectAt(s * (hw - 0.13) - 0.08, s * (hw - 0.13) + 0.08, 0.78, 1.5, -f - 0.012), [TAIL, 0]); q(rectAt(s * (hw - 0.13) - 0.08, s * (hw - 0.13) + 0.08, 2.5, 2.72, -f - 0.012), [TAIL, 0]);   // lamps up the rear corners, and the high ones
+    b.box(s * (hw + 0.22) - 0.05, s * (hw + 0.22) + 0.05, 1.7, 2.3, f - 0.02, f + 0.1, DARK);                                                                                                // mirrors hanging from their arms
+    q([[s * (hw - 0.1), 2.52, f + 0.05], [s * (hw + 0.26), 2.3, f + 0.05], [s * (hw + 0.26), 2.22, f + 0.05], [s * (hw - 0.1), 2.44, f + 0.05]], dark, [s * hw, 2.4, f - 1]);
     for (const z of wz) carWheel(b, s * (hw - 0.17), z, R, 0.3);
   }
-  for (const [z1, z2] of [[5.42, 4.2], [0.85, -0.45], [-4.05, -5.25]]) {   // the doors (kerb side): two glazed leaves each, down to the floor
-    const zm = (z1 + z2) / 2, dg = [col('#2b3640'), 0];
-    side(-1, z1, zm + 0.02, 0.5, yT - 0.04, dg, 0.012); side(-1, zm - 0.02, z2, 0.5, yT - 0.04, dg, 0.012);
+  for (const [z1, z2] of [[5.45, 4.15], [0.45, -0.85], [-3.65, -4.95]]) {   // the doors (kerb side): two glazed leaves each, down to the floor
+    const zm = (z1 + z2) / 2;
+    side(-1, z1, zm + 0.02, 0.44, yT - 0.04, dg, 0.012); side(-1, zm - 0.02, z2, 0.44, yT - 0.04, dg, 0.012);
   }
-  side(1, 5.3, 4.3, yW + 0.1, yT - 0.1, [col('#2b3640'), 0], 0.012);                                                     // the driver's window
+  side(1, 5.3, 4.25, 1.14, yT - 0.1, dg, 0.012);                                                                          // the driver's window, deeper than the rest
+  side(1, -f + 1.1, -f + 0.2, 1.5, 2.3, dark, 0.012);                                                                     // the engine tower's grille
   // nose: bumper, mask, screen, the display's housing; tail: bumper, engine cover, glass, cove
-  for (const [ya, yb, m] of [[y0, 0.66, dark], [0.66, 1.22, body], [1.22, 2.62, glass], [2.62, H, blk]]) q(rectAt(-xn, xn, ya, yb, f), m);
-  q(rectAt(-xn + 0.04, xn - 0.04, 0.78, 1.12, f + 0.006), blk);
-  for (const [ya, yb, m] of [[y0, 0.7, dark], [0.7, 1.55, body], [1.55, 2.4, glass], [2.4, yE, body]]) q(rectAt(-hw, hw, ya, yb, -f), m);
-  q(rectAt(-0.8, 0.8, 0.8, 1.3, -f - 0.012), dark); q(rectAt(-0.26, 0.26, 0.42, 0.56, -f - 0.012), [col('#e9e6d8'), 0]); q(rectAt(-0.26, 0.26, 0.5, 0.64, f + 0.012), [col('#e9e6d8'), 0]);
+  for (const [ya, yb, m] of [[y0, 0.6, dark], [0.6, 1.16, body], [1.16, 2.62, glass], [2.62, H, blk]]) q(rectAt(-xn, xn, ya, yb, f), m);
+  q(rectAt(-xn + 0.04, xn - 0.04, 0.66, 1.0, f + 0.006), blk);
+  for (const [ya, yb, m] of [[y0, 0.62, dark], [0.62, 1.72, body], [1.72, 2.42, glass], [2.42, yE, body]]) q(rectAt(-hw, hw, ya, yb, -f), m);
+  q(rectAt(-0.85, 0.85, 0.76, 1.36, -f - 0.012), dark); q(rectAt(-0.26, 0.26, 0.4, 0.54, -f - 0.012), [col('#e9e6d8'), 0]); q(rectAt(-0.26, 0.26, 0.4, 0.54, f + 0.012), [col('#e9e6d8'), 0]);
   q([[-hw + 0.16, H, zc - 0.05], [hw - 0.16, H, zc - 0.05], [hw - 0.16, H, -f + 0.12], [-hw + 0.16, H, -f + 0.12]], roof);                                                                   // roof
   q([[-xn, yE, f], [xn, yE, f], [hw - 0.16, H, zc - 0.05], [-hw + 0.16, H, zc - 0.05]], [BLACK, 0]); q([[-hw, yE, -f], [hw, yE, -f], [hw - 0.16, H, -f + 0.12], [-hw + 0.16, H, -f + 0.12]], roof);
   q([[-hw, y0, -f], [hw, y0, -f], [hw, y0, zc], [-hw, y0, zc]], dark, [0, 1, 0]);                                                                                                             // floor
-  for (const [x, y, z0, z1] of [[0.75, 3.34, -4.2, -1.0], [0.6, 3.2, 1.2, 3.0]]) b.prism([-x, x, z0, z1], H, [-x + 0.08, x - 0.08, z0 + 0.15, z1 - 0.15], y, col('#c8c8c4'));                 // air conditioning
+  for (const [x, y, z0, z1] of [[0.98, 3.3, 0.5, 4.9], [0.8, 3.26, -3.4, -0.9]]) b.prism([-x, x, z0, z1], H, [-x + 0.1, x - 0.1, z0 + 0.25, z1 - 0.12], y, roof[0], roof[1]);                 // the methane tanks' fairing, the air conditioning
   return b;
 }
 const rectAt = (x0, x1, y0, y1, z) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]];

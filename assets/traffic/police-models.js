@@ -95,11 +95,10 @@ function monopattino() {
   return b;
 }
 
-// The team bus: the city bus in rosanero pink (instance colour) with a black roof, a black line under the glass and black flashes along the band under the windows.
+// The team bus: the city bus in rosanero pink (instance colour) with a black roof, a black sill, a black line under the glass and black flashes along the flanks.
 function teamBus() {
-  const b = bus({ roof: [PINK_BLACK, 0] }), hw = 1.25, f = 5.9;
-  for (const s of [1, -1]) b.box(s * (hw + 0.004) - 0.006, s * (hw + 0.004) + 0.006, 1.34, 1.42, -f, f - 0.3, PINK_BLACK);   // a black line under the glass
-  for (const s of [1, -1]) for (const z of [-2.2, -1.4, 1.6, 2.4]) b.wedge(s * (hw + 0.002) - 0.006, s * (hw + 0.002) + 0.006, 1.12, z - 0.3, 1.12, z + 0.25, 1.42, PINK_BLACK, 0, 0);   // diagonal black flashes on the flanks
+  const K = [PINK_BLACK, 0], b = bus({ roof: K, band: K, stripe: K }), hw = 1.25 + 0.005;
+  for (const s of [1, -1]) for (const z of [-1.9, -1.1, 1.3, 2.1]) b.face([[s * hw, 0.66, z - 0.3], [s * hw, 0.66, z + 0.05], [s * hw, 1.1, z + 0.5], [s * hw, 1.1, z + 0.15]], [0, 0.9, z], PINK_BLACK, 0);   // diagonal black flashes on the flanks
   return b;
 }
 
