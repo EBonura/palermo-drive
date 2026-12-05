@@ -304,7 +304,7 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 .gx-side .gx-fins { position: static; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 5); text-shadow: 0 1px 6px #000; }
 .gx-side .gx-fins .gx-frow { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(var(--u) * 5); max-width: calc(var(--u) * 150); white-space: normal; }
 #pd-ui .pd-screen .gx-root.side .gx-band { left: var(--colw); height: var(--bh); background: rgba(20,12,17,.96); border-top: 1px solid rgba(255,249,246,.14); }
-/* the second level: underlined text tabs, the bumpers at both ends */
+/* the second level: underlined text tabs, LT and RT at both ends */
 #pd-ui .pd-screen .gx-root.side .gx-rail { left: calc(var(--u) * 12); right: var(--pad-r); top: calc(var(--u) * 6); height: calc(var(--u) * 28); width: auto; flex-direction: row; align-items: center; gap: calc(var(--u) * 18); overflow-x: auto; overflow-y: hidden; }
 #pd-ui .pd-screen .gx-root.side .gx-rail button { flex: 0 0 auto; height: calc(var(--u) * 26); min-height: 0; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; font: 700 calc(var(--u) * 14)/1 var(--pd-cond); opacity: .62; }
 #pd-ui .pd-screen .gx-root.side .gx-rail button[aria-pressed=true] { background: none; border-bottom-color: #f48fbc; opacity: 1; }
@@ -500,7 +500,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     elCash.textContent = popT > 0 ? popMsg : eur(garage.cash); elCash.classList.toggle('neg', garage.cash < 0); elCash.classList.toggle('pop', popT > 0);
     elTabs.innerHTML = step === 3 ? DTABS.map(([id, k]) => tabBtn('dtab:' + id, tr(k), D.tab === id)).join('')
       : groupsOf(step === 1 ? garage.type : sel).map(([id, k]) => tabBtn('tab:' + id, tr(k), id === (step === 1 ? 'mezzi' : group), countOf(id))).join('');
-    if (!root.classList.contains('side')) { elTabs.insertAdjacentHTML('afterbegin', '<i class="pdk gx-pk" data-k="LB"></i>'); elTabs.insertAdjacentHTML('beforeend', '<i class="pdk gx-pk" data-k="RB"></i>'); }   // the bumpers turn these tabs (src/gamepad.js tabStep); in the column they turn the band's tabs
+    if (!root.classList.contains('side')) { elTabs.insertAdjacentHTML('afterbegin', '<i class="pdk gx-pk" data-k="LT"></i>'); elTabs.insertAdjacentHTML('beforeend', '<i class="pdk gx-pk" data-k="RT"></i>'); }   // LT and RT turn these tabs (src/gamepad.js tabStep)
     const hc = root.closest('.pd-hubbed') && document.querySelector('.pd-hubbar.on .pd-hubcash');   // the balance sits in the menu's bar, left of Arrieri
     if (hc) { hc.textContent = elCash.textContent; hc.classList.toggle('neg', garage.cash < 0); hc.classList.toggle('pop', popT > 0); }
   }
@@ -620,7 +620,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (pending && (document.querySelector('.gx-pay .gx-need'))) denyBuy();
   }
   const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes']];
-  const railBtns = list => { const pk = k => (root.classList.contains('side') && !ob ? `<i class="pdk gx-pk" data-k="${k}"></i>` : ''); return `<div class="gx-rail">${pk('LB')}${list.map(([id, label, on]) => `<button data-nav data-gx="rail:${id}" aria-pressed="${on}" type="button">${esc(label)}</button>`).join('')}${pk('RB')}</div>`; };
+  const railBtns = list => { const pk = k => (root.classList.contains('side') && !ob ? `<i class="pdk gx-pk" data-k="${k}"></i>` : ''); return `<div class="gx-rail">${pk('LT')}${list.map(([id, label, on]) => `<button data-nav data-gx="rail:${id}" aria-pressed="${on}" type="button">${esc(label)}</button>`).join('')}${pk('RT')}</div>`; };
   // all the driver's sections in one rail (the top bar is taken by the steps)
   const obRail = () => ['hair', 'body', 'head', 'clothes'].flatMap(t => DRAIL[t].filter(r => r[2] !== 'extra' && (r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap')))).map(r => [t + '.' + r[0], tr(r[1]), t === D.tab && r[0] === D.rail]));
   function paintRide() {   // the vehicle step: its colour, and one part as a present

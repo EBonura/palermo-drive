@@ -10,7 +10,7 @@ export function padFamily(id = '') {
 
 const LETTER = {   // in a 24 x 24 box, centred
   A: 'M8.6 16.6L12 7.4l3.4 9.2M10 13.4h4', B: 'M9.3 7.4v9.2h3.4a2.4 2.4 0 0 0 0-4.8H9.3h3a2.2 2.2 0 0 0 0-4.4z', X: 'M8.8 7.6l6.4 8.8M15.2 7.6l-6.4 8.8', Y: 'M8.6 7.4L12 12.2l3.4-4.8M12 12.2v4.4',
-  L: 'M9.8 7.8v8.4h4.8', R: 'M9.6 16.2V7.8h2.7a2.3 2.3 0 0 1 0 4.6H9.6m2.7 0l2.4 3.8', 1: 'M10.4 9.6l2.2-1.8v8.4',
+  L: 'M9.8 7.8v8.4h4.8', T: 'M8.8 7.8h6.4M12 7.8v8.4', Z: 'M9.4 7.8h5.2l-5.2 8.4h5.2', 2: 'M9.9 9.6a2.2 2.2 0 1 1 3.7 1.7L9.9 16.2h4.4', R: 'M9.6 16.2V7.8h2.7a2.3 2.3 0 0 1 0 4.6H9.6m2.7 0l2.4 3.8', 1: 'M10.4 9.6l2.2-1.8v8.4',
 };
 const SHAPE = { cross: 'M8.4 8.4l7.2 7.2M15.6 8.4l-7.2 7.2', circle: 'M12 7.4a4.6 4.6 0 1 1 0 9.2 4.6 4.6 0 0 1 0-9.2z', square: 'M7.9 7.9h8.2v8.2H7.9z', triangle: 'M12 6.9l5 8.8H7z' };
 const line = (d, extra = '') => `<path d="${d}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
@@ -21,9 +21,9 @@ const pill = (...c) => ({ w: 32, body: `<rect x="1" y="3" width="30" height="18"
 // the d-pad with its lower arm lit
 const dpadDown = { w: 24, body: '<path d="M8.5 2h7v6.5h6.5v7h-6.5V22h-7v-6.5H2v-7h6.5z" fill="#14090e" stroke="#f5a9c9" stroke-width="1.6" stroke-linejoin="round"/><rect x="9.6" y="13.6" width="4.8" height="7.3" rx="1" fill="#fff"/>' };
 const SIGNS = {
-  xbox: { A: face(LETTER.A), B: face(LETTER.B), X: face(LETTER.X), Y: face(LETTER.Y), LB: pill('L', 'B'), RB: pill('R', 'B'), DD: dpadDown },
-  ps: { A: face(SHAPE.cross), B: face(SHAPE.circle), X: face(SHAPE.square), Y: face(SHAPE.triangle), LB: pill('L', 1), RB: pill('R', 1), DD: dpadDown },
-  switch: { A: face(LETTER.B), B: face(LETTER.A), X: face(LETTER.Y), Y: face(LETTER.X), LB: pill('L'), RB: pill('R'), DD: dpadDown },
+  xbox: { A: face(LETTER.A), B: face(LETTER.B), X: face(LETTER.X), Y: face(LETTER.Y), LB: pill('L', 'B'), RB: pill('R', 'B'), LT: pill('L', 'T'), RT: pill('R', 'T'), DD: dpadDown },
+  ps: { A: face(SHAPE.cross), B: face(SHAPE.circle), X: face(SHAPE.square), Y: face(SHAPE.triangle), LB: pill('L', 1), RB: pill('R', 1), LT: pill('L', 2), RT: pill('R', 2), DD: dpadDown },
+  switch: { A: face(LETTER.B), B: face(LETTER.A), X: face(LETTER.Y), Y: face(LETTER.X), LB: pill('L'), RB: pill('R'), LT: pill('Z', 'L'), RT: pill('Z', 'R'), DD: dpadDown },
 };
 const url = s => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s.w} 24">${s.body}</svg>`)}")`;
 const rules = Object.entries(SIGNS).flatMap(([fam, set]) => Object.entries(set).map(([k, s]) =>

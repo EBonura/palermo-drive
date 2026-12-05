@@ -10,10 +10,10 @@
 //   A nitro       and handbrake     Start  close the menu                offer card: A accept, B refuse
 //   B horn        Y camera          Y  map or list (the picker)          X / LB accept / refuse a call or a tape          arrival card: A yes, B no
 //   RB fly        Select big map    X  events on the map
-//                                   LB RB  the screen's own tabs         LT RT  the menu's tabs (on the map, where the triggers zoom: LB RB)
+//                                   LB RB  the menu's tabs (everywhere)   LT RT  the screen's own tabs (on the map the triggers zoom)
 //   X doors (kept down: bonnet)      right stick: up lights, left / right indicators, down hazards      kept down: d-pad right station, L3 next vehicle
 //   Start menu    L3 reset car      The map: left stick pans, right stick moves a pointer, A clicks, LT / RT zoom
-//   R3 players    In menus: LB / RB turn the tabs (Garage, Options); in the Garage X explains the next stat, Y is Casuale. d-pad up talk, down drink, left radio on or off, right next song
+//   R3 players    In menus: LB / RB turn the menu's tabs, LT / RT a screen's own (Garage band, driver); in the Garage X explains the next stat, Y is Casuale. d-pad up talk, down drink, left radio on or off, right next song
 // The first press of a button on a page is what makes the browser announce a pad ('gamepadconnected'): the popup says so, and says so again when it goes.
 import { vp } from './viewport.js';
 import { T } from './lang.js';
@@ -246,8 +246,8 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (B) tap('Escape'); if (START) tap('KeyP');
     if (X) { const sn = document.querySelector('[data-name=garage].on [data-gx=statnext]'); if (sn) sn.click(); else tap('KeyE'); }   // in the Garage, X explains the next stat
     if (Y) { const rnd = document.querySelector('[data-name=garage].on [data-gx=rndlook], [data-name=garage].on [data-gx=drrnd]'); if (rnd) rnd.click(); else tap('KeyL'); }   // in the Garage, Y is Casuale
-    if (LB) tabStep(-1); if (RB) tabStep(1);
-    if (LT) hubStep(-1); if (RT) hubStep(1);   // LT and RT turn the tabs of the menu itself (Missioni, Garage, Autista, Mappa, Opzioni)
+    if (LB) hubStep(-1); if (RB) hubStep(1);   // LB and RB always turn the tabs of the menu itself (Missioni, Garage, Autista, Mappa, Opzioni), from any screen and any focus (the owner, 5 Dec 2026)
+    if (LT) tabStep(-1); if (RT) tabStep(1);   // LT and RT turn a screen's own second-level tabs (the Garage band's, the driver's sections)
   }
   // The bar of tabs the main menu and the pause share (src/ui.js, [data-hub]): one step left or right, from any control of the screen
   function hubStep(d) {
@@ -256,7 +256,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     const at = tabs.findIndex(e => e.getAttribute('aria-selected') === 'true'), n = tabs[Math.max(0, Math.min(tabs.length - 1, (at < 0 ? 0 : at) + d))];
     if (n && n !== tabs[at]) n.click();
   }
-  // LB and RB turn the tabs of a screen (the Garage's categories and the driver's, the tabs of Options), as on a console
+  // LT and RT turn the tabs of a screen (the Garage band's, the driver's sections; the tabs of Options), as on a console
   function tabStep(d) {
     const sc = document.querySelector('.pd-screen.on'); if (!sc) return;
     // the Garage's column layout (Design A): the bumpers turn the band's underlined tabs, from anywhere on the screen; Mezzi and Puteri have none
