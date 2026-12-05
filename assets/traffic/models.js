@@ -4,14 +4,24 @@
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
 import * as THREE from 'three';
 import { SHARE } from '../../src/mat-share.js';
-import { surfTraffic, SURF_TRAFFIC_KEY } from '../../src/vehicles/surface.js';
+import { surfTraffic, SURF_TRAFFIC_KEY, SURF, VSURF, bakeShade } from '../../src/vehicles/surface.js';
 import { Panels, drawPeriodShape } from '../../src/vehicles/period-cars.js';
 
 const cc = new Map();
 const col = h => { let c = cc.get(h); if (!c) cc.set(h, c = new THREE.Color(h)); return c; };
 
+// What a face is made of (src/vehicles/surface.js SURF): the paint is what takes the instance colour; the rest is known by its colour (KIND: tyres, glass, lamps,
+// bright metal) or by its part's name (the period cars, PART_KIND), and what says nothing is plastic. b.as(kind, fn): what fn draws is that, where its colour does not say.
+const KIND = new Map(), kind = (k, ...hex) => { for (const h of hex) KIND.set(col(h), k); };
+kind(SURF.rubber, '#151517'); kind(SURF.sidewall, '#2b2c2f'); kind(SURF.steel, '#a7aaae', '#9a9a96');
+kind(SURF.glass, '#27343d', '#9cc4cf');
+kind(SURF.head, '#f1eedd'); kind(SURF.tail, '#9a1b1b'); kind(SURF.amber, '#e8891c', '#f0e7b8');                 // (the taxi's roof sign lights with the lamps)
+kind(SURF.chrome, '#c9ccd0', '#e4e8ec', '#b9bcc0', '#8c8f94', '#e0b64a');                             // bright metal, and the brass of the carriages
+kind(SURF.paint, '#d8d2c0');   // a painted panel in a livery's fixed colour (the taxi's band)
+const SURFACE = { ao: 0.7, grad: 0.14, top: 0.16, dust: 0.22, dustTop: 0.5, fade: 0.04, age: 0.15 };            // a model's own knobs (new MB({ .. })) go over these
 class MB {
-  constructor() { this.p = []; this.c = []; this.t = []; }
+  constructor(surface) { this.p = []; this.c = []; this.t = []; this.s = []; this.kind = 0; this.surface = surface || null; }
+  as(k, fn) { const was = this.kind; this.kind = k; try { fn(); } finally { this.kind = was; } return this; }
   // Convex planar face given in boundary order; winding is corrected to face away from ctr.
   face(vs, ctr, c, tint) {
     let nx = 0, ny = 0, nz = 0;
@@ -24,6 +34,8 @@ class MB {
     for (let i = 1; i < o.length - 1; i++) for (const v of [o[0], o[i], o[i + 1]]) {
       this.p.push(v[0], v[1], v[2]); this.c.push(c.r, c.g, c.b); this.t.push(tint);
     }
+    const k = KIND.get(c) || this.kind || (tint ? SURF.paint : SURF.plastic);
+    for (let i = 0, n = (o.length - 2) * 3; i < n; i++) this.s.push(k);
   }
   // Hexahedron: P[0..3] bottom ring, P[4..7] top ring in the same order.
   hexa(P, c, tint = 0) {
@@ -62,7 +74,20 @@ class MB {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('tint', new THREE.Float32BufferAttribute(this.t, 1));
     g.computeVertexNormals(); // non-indexed: flat shading, which is what we want
+    if (VSURF) this.bake(g);
     return g;
+  }
+  // The surfaces (src/vehicles/surface.js), once a model: the class and the wear of every vertex in `surf`, the occlusion and the paint's tone in the colours. No
+  // triangle is added, and the material is the one it was. A parked car's lamps are out for good: its lenses are the classes that mirror and do not glow.
+  bake(g) {
+    const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, K = this.s, n = K.length, S = new Float32Array(n * 2);
+    const lens = k => k === SURF.head || k === SURF.tail || k === SURF.amber;
+    const { dark, wear } = bakeShade(P, N, { ...SURFACE, ...this.surface }, { paint: i => K[i] === SURF.paint, clean: i => lens(K[i]), bright: i => K[i] === SURF.chrome });
+    for (let i = 0; i < n; i++) {
+      const k = 1 - dark[i]; C[i * 3] *= k; C[i * 3 + 1] *= k; C[i * 3 + 2] *= k;
+      S[i * 2] = LITE_WHEELS && lens(K[i]) ? (K[i] === SURF.head ? SURF.steel : SURF.paint) : K[i]; S[i * 2 + 1] = K[i] === SURF.rubber || K[i] === SURF.sidewall || K[i] === SURF.steel ? Math.min(wear[i], 1) * 0.4 : wear[i];   // (a wheel turns: its dust is thin and even)
+    }
+    g.setAttribute('surf', new THREE.BufferAttribute(S, 2));
   }
 }
 
@@ -87,16 +112,19 @@ function wheel(b, x, z, r, w = 0.2, seg = 8) {
 // geometry: paintwork takes the instance colour, the rest is fixed. Each is a different car of the streets of Palermo:
 //   panda  the tall city car of the two-thousands        punto  the square family hatchback of the late eighties
 //   smart  the little rear-engined car of the sixties     taxi, polizia, carab  the three-box saloon of the nineties      van  the forward-control van of the seventies
-const UNDER = col('#17191c'), ORANGE = col('#e8891c'), PLATE = col('#e9e6d8'), CHROME = col('#c9ccd0'), PLASTIC = col('#3c4046');
+const UNDER = col('#17191c'), ORANGE = col('#e8891c'), PLATE = col('#e9e6d8'), CHROME = col('#c9ccd0'), PLASTIC = col('#3c4046'), BRIGHT = col('#e4e8ec'), WALL = col('#2b2c2f');
 const PART = { lowerHull: 1, doorPanel: 1, hoodPanel: 1, trunkPanel: 1, roofPanel: 1, frontPillar: 1, rearPillar: 1, spoiler: 1,
   underbody: UNDER, exhaust: UNDER, spareTyre: UNDER, canvas: UNDER, windshield: GLASS, rearWindshield: GLASS, doorWindow: GLASS, quarterWindow: GLASS,
   headlight_L: LAMP, headlight_R: LAMP, rearLight_L: TAIL, rearLight_R: TAIL, indicators: ORANGE, plate: PLATE, grilleBars: PLATE, spareHub: PLATE,
   sideTrim: CHROME, frontBumperBlade: CHROME, rearBumperBlade: CHROME, lampRim: CHROME };   // anything else (bumpers, grille, seams, handles, mirrors, rails) is the model's trim colour
+// what a part is made of, where its colour does not say (KIND above); `bright`: the parts that are chrome on that car and plastic on a later one (handles, mirror backs)
+const PART_KIND = { underbody: SURF.cabin, exhaust: SURF.cabin, canvas: SURF.cabin, spareTyre: SURF.rubber, plate: SURF.plastic, grilleBars: SURF.chrome, spareHub: SURF.chrome };
 class MBPanels extends Panels {
-  constructor(b, trim) { super(); this.b = b; this.trim = trim; }
+  constructor(b, trim, bright) { super(); this.b = b; this.trim = trim; this.bright = bright || []; }
   face(part, pts, out) {
-    const m = PART[part.slice(part.indexOf('/') + 1)] ?? this.trim, c = m === 1 ? WHITE : m, t = m === 1 ? 1 : 0, p = this.wound(pts, out), b = this.b;
-    for (let i = 1; i < p.length - 1; i++) for (const v of [p[0], p[i], p[i + 1]]) { b.p.push(v[0], v[1], v[2]); b.c.push(c.r, c.g, c.b); b.t.push(t); }
+    const name = part.slice(part.indexOf('/') + 1), m = PART[name] ?? this.trim, t = m === 1 ? 1 : 0, p = this.wound(pts, out), b = this.b;
+    const k = t ? SURF.paint : this.bright.includes(name) ? SURF.chrome : PART_KIND[name] || KIND.get(m) || SURF.plastic, c = t ? WHITE : k === SURF.chrome ? BRIGHT : m;
+    for (let i = 1; i < p.length - 1; i++) for (const v of [p[0], p[i], p[i + 1]]) { b.p.push(v[0], v[1], v[2]); b.c.push(c.r, c.g, c.b); b.t.push(t); b.s.push(k); }
   }
 }
 // A car's wheel: the tread, the outer wall of the tyre and the hub cap on it. No inner wall (the body hides it); a parked car's has eight sides and no tread up in the arch.
@@ -104,19 +132,19 @@ function carWheel(b, x, z, r, w, n = 10) {
   const seg = LITE_WHEELS ? 8 : n, s = Math.sign(x), ring = (xx, rr) => Array.from({ length: seg }, (_, i) => { const a = (i + 0.5) / seg * Math.PI * 2; return [xx, r + Math.cos(a) * rr, z + Math.sin(a) * rr]; });
   const A = ring(x - s * w / 2, r), B = ring(x + s * w / 2, r), ctr = [x, r, z];
   for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; if (LITE_WHEELS && A[i][1] + A[j][1] > 2 * r + r) continue; b.face([A[i], A[j], B[j], B[i]], ctr, TYRE, 0); }
-  b.face(B, ctr, TYRE, 0); b.face(ring(x + s * (w / 2 + 0.012), r * 0.6), ctr, HUB, 0);
+  b.face(B, ctr, VSURF ? WALL : TYRE, 0); b.face(ring(x + s * (w / 2 + 0.012), r * 0.6), ctr, HUB, 0);
 }
 function hatch(o, trim = o.trim || DARK) {
-  const b = new MB(); drawPeriodShape(o.shape, LITE_WHEELS ? { ...o, lite: true } : o, new MBPanels(b, trim));
+  const b = new MB(o.surface); drawPeriodShape(o.shape, LITE_WHEELS ? { ...o, lite: true } : o, new MBPanels(b, trim, VSURF ? o.bright : null));
   for (const s of [1, -1]) for (const z of [o.wheelbase / 2, -o.wheelbase / 2]) carWheel(b, s * o.trackWidth / 2, z, o.wheelRadius, o.wheelWidth);
   return b;
 }
 const car = (shape, W, H, L, wheelbase, trackWidth, wheelRadius, wheelWidth, beltlineHeight, trim) => ({ shape, W, H, L, dimensions: [W, H, L], wheelbase, trackWidth, wheelRadius, wheelWidth, beltlineHeight, trim, exhaust: false });
 const PANDA = car('city-tall', 1.64, 1.55, 3.65, 2.3, 1.42, 0.29, 0.19, 0.9, PLASTIC);
 const PUNTO = car('family-hatch', 1.69, 1.48, 4.06, 2.54, 1.46, 0.3, 0.2, 0.88, PLASTIC);
-const SMART = car('cinquino', 1.36, 1.3, 2.75, 1.8, 1.14, 0.25, 0.14, 0.78);
+const SMART = { ...car('cinquino', 1.36, 1.3, 2.75, 1.8, 1.14, 0.25, 0.14, 0.78), bright: ['doorHandle', 'mirror_L', 'mirror_R'], surface: { age: 0.45, fade: 0.1 } };   // chrome handles and mirror backs, as in the sixties
 const SEDAN = car('saloon', 1.78, 1.46, 4.5, 2.66, 1.56, 0.31, 0.2, 0.9);
-const VAN = car('forward-van', 1.82, 1.92, 4.45, 2.5, 1.6, 0.32, 0.21, 1.02, col('#b9bcc0'));
+const VAN = { ...car('forward-van', 1.82, 1.92, 4.45, 2.5, 1.6, 0.32, 0.21, 1.02, col('#b9bcc0')), surface: { age: 0.5, dust: 0.3, dustTop: 0.6, fade: 0.1 } };
 
 function taxi() {
   const b = hatch(SEDAN);
@@ -556,4 +584,4 @@ export function busSignGeometry(coach = false) {
   return g;
 }
 
-export { MB, col, wheel, hatch, bus, coach, apePick, SEDAN, PUNTO, PANDA, DARK, GLASS, WHITE, BLACK, LAMP, TAIL, SKIN };
+export { kind, MB, col, wheel, hatch, bus, coach, apePick, SEDAN, PUNTO, PANDA, DARK, GLASS, WHITE, BLACK, LAMP, TAIL, SKIN };

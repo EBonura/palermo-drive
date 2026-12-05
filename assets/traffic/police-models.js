@@ -2,10 +2,12 @@
 // Same conventions as models.js: +z forward, y up, one non-indexed geometry with per-vertex colour and a `tint`
 // attribute (1 = multiplied by the per-instance colour). Generic liveries only: no crests, names or real logos.
 import * as THREE from 'three';
-import { MB, col, wheel, hatch, coach, apePick, SEDAN, DARK, GLASS, WHITE, BLACK, LAMP } from './models.js';
+import { kind, MB, col, wheel, hatch, coach, apePick, SEDAN, DARK, GLASS, WHITE, BLACK, LAMP } from './models.js';
+import { SURF } from '../../src/vehicles/surface.js';
 
 const BLUE = col('#1b3f94'), RED = col('#b3202a'), BAR = col('#1a1b1e'), LBLUE = col('#2f62ff'), LRED = col('#ff3030');
 const PINK_BLACK = col('#141214');
+kind(SURF.paint, '#1b3f94', '#b3202a', '#2f62ff', '#ff3030');   // the liveries' bands, and the light bar's lenses: they shine and do not glow (src/police.js draws their light)
 
 // Where the flashing light bar sits on each model (local metres): glow points are drawn here by src/police.js.
 export const LIGHTBARS = {
