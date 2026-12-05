@@ -509,10 +509,11 @@ html.touch #hud .nosbar { width: 84px; }
 /* Speech balloons from src/shouts.js: comic style, readable on a phone. */
 .shouts { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
 .shout { position: absolute; left: 0; top: 0; max-width: min(calc(var(--vw, 1vw) * 28), 170px); padding: 4px 7px 5px;
-  background: rgba(255,255,255,.72); color: #120a0e; border: 2px solid rgba(18,10,14,.85); border-radius: 12px;
-  backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
-  font: 800 clamp(10px, calc(var(--vw, 1vw) * 1.7), 13px)/1.15 system-ui, sans-serif; text-align: center;
-  box-shadow: 2px 2px 0 rgba(232,85,154,.7); will-change: transform, opacity; white-space: normal; }
+  background: rgba(255,255,255,.84); color: #120a0e; border: 2px solid rgba(18,10,14,.85); border-radius: 12px;
+  font: 800 clamp(10px, calc(var(--vw, 1vw) * 1.7), 13px)/1.15 system-ui, sans-serif; text-align: center; text-shadow: none;
+  box-shadow: 2px 2px 0 rgba(232,85,154,.7); white-space: normal; }
+/* Crisp letters (the owner, 5 December 2026: no glow round the text): no backdrop blur and no will-change, which made the browser
+   paint the balloon once as a small bitmap during its pop and then stretch it, so the dark letters came out soft with a halo. */
 .shout::after { content: ''; position: absolute; bottom: -9px; border: 5px solid transparent; border-top: 8px solid rgba(18,10,14,.85); border-bottom: 0; }
 .shout.right::after { left: 6px; transform: skewX(30deg); }   /* balloon to the right: tail points back left to the head */
 .shout.left::after { right: 6px; transform: skewX(-30deg); }
