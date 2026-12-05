@@ -61,6 +61,8 @@ class G {
 }
 
 // ------------------------------------------------------------------ the models (front of the table is +z, y up, 2.2 m wide)
+// Landmarks standing in a market, kept clear of stalls [x, z, radius]: the Fontana del Garraffello in the Vucciria (src/lmc-culture.js, basin 2.3 m across the lobes)
+const KEEP_CLEAR = [[325, -247, 7.5]];
 const WOOD = C('#a98a5a'), WOODD = C('#6b5238'), POLE = C('#5d5a55'), CLOTH = C('#efe9d8');
 function base(g, top = WOOD) {   // trestle table and the four poles of the frame (the canopy is a separate model)
   g.box(-1.05, 0.74, -0.42, 1.05, 0.8, 0.42, top);
@@ -175,7 +177,7 @@ export function createMarkets(env) {
   const cratePos = s => [s[0] + Math.cos(s[2]) * 1.55 + Math.sin(s[2]) * 0.55, s[1] - Math.sin(s[2]) * 1.55 + Math.cos(s[2]) * 0.55];   // the pile beside the stall, a little to its front
 
   const markets = MARKETS.map(M => {
-    const n = M.s.length, S = M.s;
+    const S = M.s.filter(s => !KEEP_CLEAR.some(([x, z, r]) => Math.hypot(s[0] - x, s[1] - z) < r)), n = S.length;   // (no stall on a landmark that stands in the market)
     // which stalls go to which mesh
     const byBody = [[], [], [], [], []], byAw = [[], [], [], []], tarps = [], cr = [];
     S.forEach((s, i) => { byBody[s[3]].push(i); if (s[4] < 4) byAw[s[4]].push(i); else tarps.push(i); if (s[5]) cr.push(i); });

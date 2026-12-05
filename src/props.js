@@ -2553,7 +2553,7 @@ function* generate(S, BUD) {
       rows.forEach((v, ri) => {
         for (let i = 0; i < n; i++) {
           const u = (i - (n - 1) / 2) * GAP + (ri % 2) * GAP / 2 + R(-0.15, 0.15), x = w.px + w.nx * v + tx * u, z = w.pz + w.nz * v + tz * u;
-          if (!walkable(x, z) || occHit(x, z, 0.7) || nearWall(x, z, 1.0)) continue;
+          if (!walkable(x, z) || occHit(x, z, 0.7) || nearWall(x, z, 1.0) || treeCleared(x, z)) continue;   // (no table on a landmark's clear ground, e.g. round the Fontana del Garraffello)
           const rot = Math.atan2(w.nx, w.nz) + R(-0.35, 0.35);
           put(rand() < 0.5 ? 'cafe_set' : 'cafe_set_b', x, gy(x, z), z, rot, 1); occAdd(x, z, 0.8); sets++; placed++;
           if (rand() < 0.6) put('umbrella', x, gy(x, z), z, R(0, TAU), 0.85, C(pick(UMB)));
