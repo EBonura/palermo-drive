@@ -17,7 +17,7 @@ const PX = 0.0215;                      // metres per pixel on the lapa's seat: 
 const SEAT_ROW = 47;                    // the row of the frame where the hips are in the seated pose
 const SEAT = { y: 1.06, z: 0.14 };      // the top of the seat cushion and where the driver sits (vehicle units of the lapa, before the Lapa 50's 0.86 scale)
 const SPOT = {                          // where the bottom middle of the sprite is in the driver group of the others (x, y, z of the vehicle's tilt group): on the saddle, the car's driving seat, the sulky's bench
-  vespa: [0, 0.188, 0.2628], scooterone: [0, 0.298, 0.5803], motorino: [0, 0.103, 0.3056], tascia: [0.3, -0.367, 0.1064], camion: [0.6, 0.5345, 3.2], sulky: [0, 0.0792, -0.333],
+  vespa: [0, 0.188, 0.2628], scooterone: [0, 0.298, 0.5803], motorino: [0, 0.103, 0.3056], tascia: [0.3, -0.367, 0.1064], camion: [0.6, 0.5345, 3.2], autobus: [0.64, 0.42, 4.55], sulky: [0, 0.0792, -0.333],
 };
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _c = new THREE.Vector3(), _f = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0), _z = new THREE.Vector3(0, 0, 1), _u = new THREE.Vector3(), _q3 = new THREE.Quaternion();

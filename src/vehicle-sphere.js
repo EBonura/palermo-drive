@@ -31,6 +31,7 @@ const TUNE = {
   motorino: { kGrip: 11.5, kSlide: 2.5, wDrift: 1.95, hbKick: 1.2, e: 0.22, mu: 0.14, resp: 16, align: 1.2, bumpK: 0.5, slopeMax: 0.9 },
   sulky: { kGrip: 6.5, kSlide: 2.5, wDrift: 1.0, hbKick: 0.3, e: 0.12, resp: 8, align: 1.2, bumpK: 0.9, wMul: 1.0 },
   camion: { kGrip: 7, kSlide: 1.5, wDrift: 0.9, hbKick: 0.35, keep: 0.8, e: 0.06, mu: 0.14, resp: 5.5, align: 0.8, bumpK: 1.8, slopeMax: 0.7, wMul: 1 },   // the lorry: the heading follows the wheel slowly, the tail hardly steps out, a wall takes its speed
+  autobus: { kGrip: 6, kSlide: 1.5, wDrift: 0.6, hbKick: 0.2, keep: 0.8, e: 0.04, mu: 0.16, resp: 4, align: 0.9, bumpK: 2, slopeMax: 0.65, wMul: 1 },   // the bus: slower still to answer the wheel, no tail to throw, a wall stops it
   tascia: { kGrip: 14, kSlide: 2.4, wDrift: 1.3, hbKick: 0.85, keep: 0.9, e: 0.1, mu: 0.08, resp: 13, bumpK: 0.7, slopeMax: 0.85, wMul: 1 },
 };
 
@@ -155,6 +156,10 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
       const wetG = (1 - WET_GRIP * (car.wet || 0)) * (S.air ? 0.2 : 1);   // on the water the lapa slides (src/vehicle-water.js)
       const kG = (P.kGrip + (P.kSlide - P.kGrip) * d) * wetG;
       const aCap = (T.aGrip + (T.aDrift - T.aGrip) * d) * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss * (T.glk || 1)) * wetG;
+      // T.pivot (the bus): the vehicle turns about a point that far behind its middle, where the ball is. The tyres hold that point to the heading, so the ball itself
+      // moves sideways at pivot x yaw rate, into the bend: the nose sweeps wide and the tail swings out the other way. What the grip eats is the rest.
+      const piv = T.pivot ? T.pivot * car.w : 0;
+      vl -= piv;
       const dv = Math.min(Math.abs(vl), Math.min(Math.abs(vl) * kG, aCap) * dt);
       if (dv > 0) {
         const keep = P.keep + (P.keepD - P.keep) * d, vl0 = Math.abs(vl);
@@ -163,6 +168,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
         vf += Math.sign(vf || 1) * Math.min(keep * dv * vl0 / Math.max(Math.abs(vf), 1.5), dv);
         const hv0 = Math.hypot(vf, vl), sp = T.scrubDrift * d + 0.6 * T.scrubSlip * (hv0 > 0.5 ? Math.abs(vl) / hv0 : 0), hv = Math.hypot(vf, vl), m = hv > 0 ? Math.max(0, hv - sp * dt) / hv : 1;
         vf *= m; vl *= m;
+        vl += piv;
         car.vx = sn * vf + cs * vl; car.vz = cs * vf - sn * vl;
       }
     }

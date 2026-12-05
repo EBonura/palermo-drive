@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { D, groundY, proj, freeCanvas } from './core.js';
 import { MAT } from './vehicle-art.js';
-import { VEH_LAMPS } from './vehicles/surface.js';
+import { VEH_LAMPS, setVehEnv } from './vehicles/surface.js';
 import { SHADE, envProbe } from './shading.js';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';
 import { WX } from './weather.js';
@@ -102,7 +102,7 @@ export function lightingAt(hour) {
   dir.normalize();
   if (dir.y < 0.07) { const h = Math.hypot(dir.x, dir.z) || 1, k = Math.sqrt(1 - 0.0049) / h; dir.set(dir.x * k, 0.07, dir.z * k); }
   return { dir, sun: new THREE.Color((P.sun.r * wS + MOON.r * mM) / tw, (P.sun.g * wS + MOON.g * mM) / tw, (P.sun.b * wS + MOON.b * mM) / tw), sunI: P.sunI + moonI,
-    hemiS: P.hemiS.clone(), hemiG: P.hemiG.clone(), hemiI: P.hemiI, expo: P.expo, envZ: P.envZ.clone(), envH: P.envH.clone(), envB: P.envB.clone(), fog: P.fog.clone(),
+    hemiS: P.hemiS.clone(), hemiG: P.hemiG.clone(), hemiI: P.hemiI, expo: P.expo, envZ: P.envZ.clone(), envH: P.envH.clone(), envB: P.envB.clone(), fog: P.fog.clone(), skyZ: P.skyZ.clone(), skyH: P.skyH.clone(), dome: P.dome.clone(),
     lampOn: ss(3.5, -6.5, altD), headOn: ss(5, -4, altD) };
 }
 
@@ -429,6 +429,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   let envRT = null, lastBake = -1e9;
   const envProbeLight = SHADE ? new THREE.LightProbe() : null;   // not a light of its own: the numbers for the shaders, src/shading.js
   if (envProbeLight) scene.add(envProbeLight);
+  const vehEnvIn = { skyZ: P.skyZ, skyH: P.skyH, envZ: P.envZ, envH: P.envH, envB: P.envB, dome: P.dome, dir: null, col: null, sunI: 0, lamps: 0 };
   const baked = { Z: new THREE.Color(-1, 0, 0), H: new THREE.Color(), B: new THREE.Color() };
   renderer.domElement.addEventListener('webglcontextrestored', () => { baked.Z.r = -1; lastBake = -1e9; });   // a lost GL context takes the bake with it (phones can do this in the background), and the colours alone would not ask for a new one
   function bakeEnv(now) {
@@ -876,6 +877,9 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     if (lightDir.y < 0.07) { const h = Math.hypot(lightDir.x, lightDir.z) || 1, k = Math.sqrt(1 - 0.0049) / h; lightDir.set(lightDir.x * k, 0.07, lightDir.z * k); } // never grazing: keeps shadows sane
     { const mS = wS, mM = wM * 0.5, tw = mS + mM + 1e-4; sun.color.setRGB((P.sun.r * mS + MOON.r * mM) / tw, (P.sun.g * mS + MOON.g * mM) / tw, (P.sun.b * mS + MOON.b * mM) / tw); }
     sun.intensity = P.sunI + moonI;
+
+    // the street the vehicles mirror (src/vehicles/surface.js): repainted there only when this has changed enough to see
+    vehEnvIn.dir = lightDir; vehEnvIn.col = sun.color; vehEnvIn.sunI = sun.intensity * (1 - 0.9 * WX.hide); vehEnvIn.lamps = ss(3.5, -6.5, altD); setVehEnv(vehEnvIn, realNow);
 
     hemi.color.copy(P.hemiS); hemi.groundColor.copy(P.hemiG); hemi.intensity = P.hemiI;
     renderer.toneMappingExposure = P.expo;

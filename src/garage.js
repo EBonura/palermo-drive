@@ -1,4 +1,4 @@
-// Garage data: the bases (seven, and the lorry), the customisation catalogue, the fare wallet and the saved setup of each base. Owned by the driving work.
+// Garage data: the bases (seven, the lorry and the city bus), the customisation catalogue, the fare wallet and the saved setup of each base. Owned by the driving work.
 // Pure data and persistence (no three.js), so the shell (src/garage-ui.js) and the vehicle (src/vehicle.js) can both import it.
 //
 // The garage works in two steps: choose a BASE vehicle (VEHICLES), then customise it by category (CATEGORIES -> PARTS, LIVERIES).
@@ -24,6 +24,8 @@ const SETTINGS_KEY = 'palermoDrive.settings.v1';
 // from speed, first gear thrust from acceleration, lateral grip from grip, the tipping threshold of the lapas from stability, the seconds of nitro from nitro.
 const CAMION_PRICE = 200;                   // the top of the cargo line, after the Cassone (the owner, 5 December 2026)
 const CAMION_STATS = [7, 7, 7, 9, 7, 7];    // the owner, 5 December 2026: better than the Cassone everywhere, slower than the Tascia. NOT YET what src/vehicle.js PRESET.camion drives like (by the rule above it gives 3, 1, 4, 9, 5)
+const AUTOBUS_PRICE = 300;                  // PLACEHOLDER (Garage thread): the city bus; the lorry's placeholder is 200
+const AUTOBUS_STATS = [1, 1, 2, 9, 5, 7];   // PLACEHOLDER (Garage thread): what src/vehicle.js PRESET.autobus gives by the rule above (its top gear and first gear are below the scale: 1)
 const V = (id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en) => ({ id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en });
 export const VEHICLES = [
   V('calessino', 'lapa', 'Calessino', 'Calessino', 'Il taxi dei turisti', 'The tourist taxi', 0, [6, 6, 5, 5, 5, 1],
@@ -44,6 +46,12 @@ export const VEHICLES = [
   // reads a lorry as the lapa. In the Mezzi tree it follows the Cassone (src/garage-ui.js TREE), at CAMION_PRICE with the owner's CAMION_STATS.
   V('camion', 'car', 'Camion', 'Lorry', 'Il bestione del mercato', 'The market heavyweight', CAMION_PRICE, CAMION_STATS,
     'Il vecchio camion dell’ortofrutta: lento a partire, largo in curva, lungo in frenata.', 'The old lorry from the fruit market: slow off the line, wide in the bends, long on the brakes.'),
+  // The city bus of AMAT, twelve metres (the vehicle work, 5 December 2026: "the 803 should be buyable"). APPENDED LAST, AFTER THE LORRY, for the same reason: its
+  // index is what the online info frame carries. As the lorry it has no slot in the Garage's Mezzi tree yet (src/garage-ui.js ORDER, TREE): until the Garage thread
+  // gives it one it is driven with ?veh=autobus or ?own=all, and it is what a bus taken from the street drives as (src/main.js vehicleTypeForStreetModel).
+  // AUTOBUS_PRICE and AUTOBUS_STATS are placeholders. The line on its destination board is the part 'line' below.
+  V('autobus', 'car', 'Autobus', 'City bus', 'L’ottocentotré, quando passa', 'The 803, when it turns up', AUTOBUS_PRICE, AUTOBUS_STATS,
+    'Dodici metri di AMAT: parte piano, frena lungo e in curva la coda va dove vuole lei. Il numero lo scegli tu.', 'Twelve metres of AMAT: slow away, long on the brakes, and in a bend the tail goes where it likes. You choose the number.'),
 ];
 // Event-only vehicles: not in the garage, never saved as your vehicle (the "corse clandestine" night event swaps one in).
 export const EVENT_VEHICLES = [{ id: 'sulky', kind: 'horse', name_it: 'Calesse da corsa', name_en: 'Racing sulky', price: 0 }];
@@ -68,6 +76,7 @@ export const LIVERIES = {
     P('bianco', 'Bianco', 'White', '#f2f0ea'), P('blu', 'Blu', 'Blue', '#1d4fd0'), P('viola', 'Viola', 'Violet', '#7a3bc0')],
   sulky: [P('baio', 'Baio', 'Bay', '#7a4a2a'), P('sauro', 'Sauro', 'Chestnut', '#a8582a'), P('morello', 'Morello', 'Black', '#26262a'), P('grigio', 'Grigio', 'Grey', '#aaaaaa')],
   camion: [P('blu', 'Blu sbiadito', 'Faded blue', '#5f90b8'), P('rosso', 'Rosso', 'Red', '#b3382c'), P('verde', 'Verde Conca d\'Oro', 'Conca d\'Oro green', '#3f7a4e'), P('bianco', 'Bianco e rosso', 'White and red', '#ece9de'), ROSANERO],
+  autobus: [P('amat', 'Bianco e blu AMAT', 'AMAT white and blue', '#f4f3ee'), P('crema', 'Crema dell’806', 'Cream of the 806', '#ece3c2'), ROSANERO, P('giallo', 'Giallo scuolabus', 'School-bus yellow', '#f0c92a'), P('verde', 'Verde', 'Green', '#3f7a4e')],
   tascia: [P('viola', 'Viola metallizzato', 'Metallic purple', '#7a3bc0'), P('arancio', 'Arancio sole', 'Sun orange', '#f07a14'), P('giallo', 'Giallo', 'Yellow', '#f2d020'), P('nero', 'Nero lucido', 'Gloss black', '#1b1b20'), ROSANERO,
     P('rosso', 'Rosso', 'Red', '#c9342a'), P('azzurro', 'Azzurro elettrico', 'Electric blue', '#2aa6e0'), P('bianco', 'Bianco', 'White', '#f2f0ea')],
 };
@@ -93,6 +102,7 @@ const validLivery = (type, id) => (LIVERIES[type] || LIVERIES.calessino).some(l 
 // ---------------------------------------------------------------------------------------------
 const O = (id, name_it, name_en, price, extra = {}) => ({ id, name_it, name_en, price, ...extra });
 const LC = ['lapa', 'car'], BIKE = ['bike'];
+const L = (ref, to) => O(ref, ref + ' ' + to.replace(/\B[A-Z]/g, c => c.toLowerCase()), ref + ' ' + to.replace(/\B[A-Z]/g, c => c.toLowerCase()), 0, { ref, to });   // a line of the bus: '803', 'MONDELLO' -> "803 Mondello"
 export const PARTS = [
   { id: 'rims', name_it: 'Cerchi', name_en: 'Rims', opts: [
     O('neri', 'Cerchi neri', 'Black rims', 15), O('cromati', 'Cerchi cromati', 'Chrome rims', 18), O('oro', 'Cerchi dorati', 'Gold rims', 30),
@@ -139,7 +149,18 @@ export const PARTS = [
     O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400, { desc_it: 'Teni premutu: timpulati runnegghé.', desc_en: 'Hold the button: many hands slap everything around you.' }),
     // the last (the owner, 5 December 2026): two quick presses and the people around run in, ring one victim and slap it all together (src/boccia.js)
     O('boccia', 'A Boccia', 'A Boccia', 600, { desc_it: 'Tocca dui voti: unu ’n menzu e tutti l’avutri ci rùnunu timpulati nsèmmula.', desc_en: 'Double-tap: one in the middle, and everyone else slaps them at once.' })] },
+  // The line on the city bus's LED destination board (src/vehicles/led-board.js; the owner, 5 December 2026: "you should be able to decide the number"). Eight lines,
+  // which is all a part can hold (3 bits on the wire). ref and to are what the board shows; the lines and their ends are those of AMAT's own timetable feed
+  // (assets/traffic/bus-routes.js), except the 803, which that feed does not have: it is the owner's bus, and its destination here is a PLACEHOLDER for him to
+  // correct. No option fitted ('' = stock) shows the first, the 803. Prices are PLACEHOLDERS (0: free).
+  // wire: this part is the seventeenth and a part code has 4 bits for the part, so on the wire it borrows the codes of 'screen' (the flyscreen, two-wheelers only:
+  // never worn by the bus), see partCodes below. Nothing changes for the relay or for a game from before, which shows a bus as the lapa and drops a flyscreen on it.
+  { id: 'line', name_it: 'Linea', name_en: 'Line', only: ['autobus'], wire: 'screen', hint_it: 'U nummaru supra u tabelluni', hint_en: 'The number on the destination board', opts: [
+    L('803', 'MONDELLO'), L('806', 'MONDELLO'), L('101', 'STADIO'), L('102', 'STAZIONE NOTARBARTOLO'),
+    L('108', 'OSPEDALE CIVICO'), L('389', 'MONREALE'), L('704', 'MONDELLO VALDESI'), L('812', 'MONTEPELLEGRINO')] },
 ];
+// what the bus's board shows for a look's parts: { ref, to }
+export const busLine = parts => { const o = PARTS.find(p => p.id === 'line').opts; return o.find(x => x.id === (parts && parts.line)) || o[0]; };
 // ---------------------------------------------------------------------------------------------
 // Stats (the owner, 5 December 2026): six, shown in the Garage as bars of STAT_TICKS ticks. A vehicle fills up to 9 with its own stats (VEHICLES), the parts it wears
 // add at most PART_CAP more to each. Every tick of a part changes the handling by `per` percent of the vehicle's own preset (src/vehicle.js applyPreset), and Style
@@ -255,6 +276,7 @@ export const CATEGORIES = [
   { id: 'stickers', name_it: 'Adesivi', name_en: 'Stickers', parts: ['stickers'] },
   { id: 'horn', name_it: 'Clacson', name_en: 'Horn', parts: ['horn'] },
   { id: 'extra', name_it: 'Extra', name_en: 'Extras', parts: ['roof', 'load', 'box', 'screen', 'sub'] },
+  { id: 'line', name_it: 'Linea', name_en: 'Line', parts: ['line'] },   // the city bus only
   { id: 'upgrade', name_it: 'Mare e cielo', name_en: 'Sea and sky', parts: ['swim', 'fly', 'cafudda'] },
 ];
 // the tabs a base shows: paint always, the others only when something fits
@@ -466,13 +488,16 @@ export const lookKey = l => `${l.type}|${l.livery}|${PARTS.map(p => (l.parts && 
 
 // Parts on the wire (src/online/wire.js carries them as invisible tag characters after the name): one 7 bit code for each fitted part, part index in PARTS (4 bits) then option index in that part (3 bits).
 // PARTS and every part's options may only grow at the end, or a page from before would read the codes wrongly.
+// A part past the sixteenth has no index of its own in 4 bits: it names (wire) an earlier part that never fits the same vehicle and travels under that part's index
+// (the bus's line as the two-wheelers' flyscreen). The vehicle says which of the two a code means.
+const wireIndex = p => (p.wire ? PARTS.findIndex(q => q.id === p.wire) : PARTS.indexOf(p));
 export const partCodes = (type, parts) => {
   const out = [];
-  if (parts && type !== 'sulky') PARTS.forEach((p, pi) => { const oi = p.opts.findIndex(o => o.id === parts[p.id]); if (oi >= 0 && oi < 8 && pi < 16 && partApplies(type, p.id, parts[p.id])) out.push(pi << 3 | oi); });
+  if (parts && type !== 'sulky') PARTS.forEach(p => { const pi = wireIndex(p), oi = p.opts.findIndex(o => o.id === parts[p.id]); if (oi >= 0 && oi < 8 && pi >= 0 && pi < 16 && partApplies(type, p.id, parts[p.id])) out.push(pi << 3 | oi); });
   return out;
 };
 export const partsFromCodes = (type, codes) => {
   const parts = {};
-  for (const c of codes || []) { const p = PARTS[c >> 3], o = p && p.opts[c & 7]; if (o) parts[p.id] = o.id; }
+  for (const c of codes || []) { const q = PARTS[c >> 3], p = (q && PARTS.find(x => x.wire === q.id && partOpts(x.id, type).length)) || q, o = p && p.opts[c & 7]; if (o) parts[p.id] = o.id; }
   return cleanParts(type, parts);
 };

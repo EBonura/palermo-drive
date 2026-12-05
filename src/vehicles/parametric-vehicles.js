@@ -1239,8 +1239,9 @@ function shellOnly(root) {
 
 // What a mesh of the car is made of, from its name, its group and its material.
 const CABIN_PARTS = new Set(['underbody', 'exhaust', 'cabinInterior', 'wheelWellLiners', 'spareTyre', 'canvas', 'brakeDisc']);
-function surfaceClass(name, groupName, mat, tint) {
+function surfaceClass(name, groupName, mat, tint, bright) {
   if (tint) return SURF.paint;
+  if (bright?.includes(name)) return SURF.chrome;   // the family's bright trim (`chrome` in its surface block: mesh names)
   if (name.startsWith('headlight')) return SURF.head;
   if (name.startsWith('rearLight')) return SURF.tail;
   if (name.startsWith('indicators')) return SURF.amber;
@@ -1251,7 +1252,7 @@ function surfaceClass(name, groupName, mat, tint) {
 }
 // Tyres and wheels, in the colours: the sidewall a shade lighter than the tread, and on the traffic's plain drums the wheel dished to a darker hub. The drum's flat
 // side is a fan from the axle, so a tone given to its middle fades to the edge by itself: no triangle is added.
-const SIDEWALL = new THREE.Color('#4a4b4d').toArray(), HUB = 0.42;
+const SIDEWALL = new THREE.Color('#4a4b4d').toArray(), HUB = 0.42, CHROME = new THREE.Color('#e4e8ec');
 function toneWheels(geometry) {
   const P = geometry.attributes.position.array, N = geometry.attributes.normal.array, C = geometry.attributes.color.array, S = geometry.attributes.surf.array, W = geometry.attributes.wheelPivot.array;
   for (let i = 0, n = P.length / 3; i < n; i++) {
@@ -1317,8 +1318,8 @@ export function buildParametricTrafficGeometry(familyId, options = {}) {
       if (groupName === 'mirrors' && obj.material?.roughness < 0.5) {
         slot = obj.parent?.name === 'mirror_L' ? TRAFFIC_PANEL_SLOTS.leftMirror : TRAFFIC_PANEL_SLOTS.rightMirror;
       }
-      const surf = surface ? surfaceClass(obj.name, groupName, mat, tint) : 0;
-      return { pivot, tint, slot, color: tint ? null : (mat?.color || fallbackColor), surf: people && surf === SURF.glass ? SURF.pane : surf };
+      const surf = surface ? surfaceClass(obj.name, groupName, mat, tint, surface.chrome) : 0;
+      return { pivot, tint, slot, color: tint ? null : surf === SURF.chrome ? CHROME : (mat?.color || fallbackColor), surf: people && surf === SURF.glass ? SURF.pane : surf };
     }, { generateNormals: true, surface });
     if (surface) toneWheels(geometry);
     if (people) { tonePanes(geometry); geometry.userData.seats = people.seats; }

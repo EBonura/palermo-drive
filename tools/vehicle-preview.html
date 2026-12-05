@@ -3,7 +3,7 @@
      ?m=<garage vehicle id | traffic or police model name | car family id>  &parked=1  &views=front34,side,rear34,top  &livery=..  &col=rrggbb  &lod=0|1
      &hour=12.5|18.9|22 lights it as the game does at that hour (src/daynight.js lightingAt: the sun or moon, the sky's ambient, the exposure, the gradient the game bakes for reflections and
      its light probe, src/shading.js's chunks; after dark the vehicle lamps come on and one street lamp of the game's stands 6 m off). Without it: the old daylight with three's room for reflections.
-     &n=5&col=a,b,c a row of a traffic model in those paints (one instanced draw).
+     &n=5&col=a,b,c a row of a traffic model in those paints (one instanced draw). &yaw=30 turns the vehicle on the spot (degrees), to watch its mirror slide.
      &bench=N draws the first view N times and reports the time of a frame (window.__stats.frameMs; firstMs is the first frame, programs compiled in it), &zoom=k moves the camera in.
      window.__stats = { tris, calls, meshes } once drawn (tools/vehicle-preview.mjs screenshots it). Serve the repo root and open /tools/vehicle-preview.html?m=lapa50 -->
 <html><head><meta charset="utf-8"><title>vehicle preview</title>
@@ -47,19 +47,20 @@ if (q.get('hour')) {   // the game's light at that hour
   const spot = new THREE.SpotLight('#fff0cf', 0, 42, 0.5, 0.75, 1.5); scene.add(spot, spot.target);
   // the vehicle lamps (daynight.js setVehicleLamps)
   const { MAT, tickShared } = await import('../src/vehicle-art.js'); MAT.lamp.emissiveIntensity = 0.55 + 3.4 * lampOn; MAT.tail.emissiveIntensity = 0.5 + 1.1 * lampOn;
-  try { (await import('../src/vehicles/surface.js')).VEH_LAMPS.value = lampOn; } catch (e) {}
+  try { const S = await import('../src/vehicles/surface.js'); S.VEH_LAMPS.value = lampOn; S.setVehEnv?.({ ...L, dir: d, col: L.sun, lamps: lampOn }); window.__surf = S; } catch (e) { console.error(e); }
   window.__tick = tickShared;
 } else { scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.3; }
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: groundCol, roughness: 0.95 })); ground.receiveShadow = true; scene.add(ground);
 
 let root, note = '';
-const garage = ['calessino', 'cassone', 'lapa50', 'vespa', 'scooterone', 'motorino', 'tascia', 'camion', 'sulky'];
+const garage = ['calessino', 'cassone', 'lapa50', 'vespa', 'scooterone', 'motorino', 'tascia', 'camion', 'autobus', 'sulky'];
 if (garage.includes(m) && !q.get('traffic')) {
   const { buildVehicleModel, templateStats } = await import('../src/vehicle-models.js');
   const look = { type: m, livery: q.get('livery') || undefined, parts: {} };
   for (const kv of (q.get('parts') || '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); look.parts[k] = v; }
   const rig = buildVehicleModel(look, false); root = rig.root;
   if (rig.pose) try { rig.pose({ steer: +q.get('steer') || 0 }); } catch (e) {}
+  root.rotation.y = (+q.get('yaw') || 0) * Math.PI / 180;
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (o.isSprite && q.get('driver') === '0') o.visible = false; });
   note = JSON.stringify({ ...templateStats(look), palette: rig.tpl.pal.length });
 } else {
@@ -72,7 +73,7 @@ if (garage.includes(m) && !q.get('traffic')) {
   if (!geo) throw new Error('no model ' + m);
   const N = +q.get('n') || 1, cols = (q.get('col') || 'f2f2f0').split(',');   // &n=5: a row of them (one draw), &col=a,b,c their paints
   const mesh = new THREE.InstancedMesh(geo, makeMaterial(), N);
-  for (let i = 0; i < N; i++) { mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i - (N - 1) / 2) * 2.3, 0, 0)); mesh.setColorAt(i, new THREE.Color('#' + cols[i % cols.length])); }
+  for (let i = 0; i < N; i++) { mesh.setMatrixAt(i, new THREE.Matrix4().makeRotationY((+q.get('yaw') || 0) * Math.PI / 180).setPosition((i - (N - 1) / 2) * 2.3, 0, 0)); mesh.setColorAt(i, new THREE.Color('#' + cols[i % cols.length])); }
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root = mesh;
   // The people aboard a car whose cabin shows: the crowd's own sprites, written as src/traffic.js writeInstances writes them (src/vehicles/cabin.js seatPeople), by the
   // game's own crowd (src/pedestrians.js) standing on a world of nothing. &people=0: none; &ids=3,8: which vehicle ids the row has (who is aboard goes by the id).

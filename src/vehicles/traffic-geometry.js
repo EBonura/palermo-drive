@@ -102,7 +102,7 @@ export function bakeTrafficGeometry(root, describeMesh, { generateNormals = fals
     }
   });
   if (surfs) {
-    const { dark, wear } = bakeShade(positions, normals, surface, { paint: i => surfs[i * 2] === SURF.paint, clean: i => { const c = surfs[i * 2]; return c === SURF.head || c === SURF.tail || c === SURF.amber; } });
+    const { dark, wear } = bakeShade(positions, normals, surface, { paint: i => surfs[i * 2] === SURF.paint, clean: i => { const c = surfs[i * 2]; return c === SURF.head || c === SURF.tail || c === SURF.amber; }, bright: i => surfs[i * 2] === SURF.chrome });
     for (let i = 0; i < total; i++) { if (surfs[i * 2] >= SURF.occ) continue;   // the seats and the floor behind the glass (src/vehicles/cabin.js) keep their colours and wear nothing
       const k = 1 - dark[i]; colors[i * 3] *= k; colors[i * 3 + 1] *= k; colors[i * 3 + 2] *= k; surfs[i * 2 + 1] = wear[i]; }
   }
