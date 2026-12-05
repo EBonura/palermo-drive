@@ -182,8 +182,11 @@ export const TREES = {
   stickers: { def: 'palermo', fin: { palermo: 1, '800a': 1, numero: 1, rosanero: 2, scacchi: 2, fiamme: 3, trinacria: 3, invidia: 3 }, nodes: [
     TN('piccoli', 'Adesivi piccoli', 'Small stickers', 1, '', { St: 1 }), TN('strisce', 'Strisce', 'Stripes', 2, 'piccoli', { St: 2 }),
     TN('grafica', 'Grafica intera', 'Full graphics', 3, 'strisce', { St: 3 }), TN('livrea', 'Livrea da corsa', 'Race livery', 4, 'grafica', { St: 3, N: 1 })] },
-  horn: { def: 'tarantella', fin: { tarantella: 2, fanfara: 2, mandolino: 2 }, nodes: [
-    TN('bip', 'Bip bip', 'Beep beep', 1, '', { St: 1 }, { look: 'bip' }), TN('melodia', 'Melodia', 'Tune', 2, 'bip', { St: 2 }), TN('camion', 'Camion', 'Truck horn', 3, 'melodia', { St: 3 }, { look: 'camion' })] },
+  // the tunes are horns of their own in the tree (the owner, 5 December 2026: no Finitura for the horn); Melodia, the old tune node, is migrated at load (MELODIA below)
+  horn: { nodes: [
+    TN('bip', 'Bip bip', 'Beep beep', 1, '', { St: 1 }, { look: 'bip' }),
+    TN('tarantella', 'Tarantella', 'Tarantella', 2, 'bip', { St: 2 }, { look: 'tarantella' }), TN('camion', 'Camion', 'Truck horn', 3, 'tarantella', { St: 3 }, { look: 'camion' }),
+    TN('fanfara', 'Fanfara', 'Fanfare', 2, 'bip', { St: 2 }, { look: 'fanfara' }), TN('mandolino', 'Mandolino', 'Mandolin', 3, 'fanfara', { St: 3 }, { look: 'mandolino' })] },
   sub: { nodes: [
     TN('sub', 'Subwoofer', 'Subwoofer', 1, '', { St: 1 }, { look: 'sub' }), TN('doppio', 'Doppio sub', 'Twin sub', 2, 'sub', { St: 2 }, { look: 'sub' }), TN('impianto', 'Impianto', 'Full system', 3, 'doppio', { St: 3 }, { look: 'sub' })] },
   roof: { nodes: [
@@ -304,6 +307,9 @@ try {
     if (VEHICLES.some(v => v.id === s.type)) st.type = s.type;
     if (s.owned && typeof s.owned === 'object') st.owned = s.owned;
     if (Number.isFinite(s.cash)) st.cash = s.cash;   // a debt is kept (charge below)
+    // Melodia (a horn node whose tunes were finishes) became Tarantella, Fanfara and Mandolino: whoever owned it owns all three, and the tune they had on is fitted as its node
+    if (st.owned['n:horn:melodia']) { delete st.owned['n:horn:melodia']; for (const id of ['tarantella', 'fanfara', 'mandolino']) st.owned['n:horn:' + id] = 1; }
+    if (s.cfg && typeof s.cfg === 'object') for (const k of Object.keys(s.cfg)) { const c = s.cfg[k]; if (c && c.tree && c.tree.horn === 'melodia') c.tree.horn = ['tarantella', 'fanfara', 'mandolino'].includes(c.fin && c.fin.horn) ? c.fin.horn : 'tarantella'; }
     if (s.cfg && typeof s.cfg === 'object') {              // ver 2: a setup per base
       for (const v of VEHICLES) { const c = s.cfg[v.id]; if (c && typeof c === 'object') st.cfg[v.id] = { liv: validLivery(v.id, c.liv) ? c.liv : defaultLivery(v.id), parts: cleanParts(v.id, c.parts), tree: {}, fin: {} }; }
       if (s.ver >= 3) for (const v of VEHICLES) {           // ver 3: the upgrade trees

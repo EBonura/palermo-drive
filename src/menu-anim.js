@@ -184,6 +184,8 @@ export function goingOut(el) {
   const copy = el.cloneNode(true);
   for (const n of [copy, ...copy.querySelectorAll('*')]) for (const a of ['id', 'data-nav']) n.removeAttribute(a);
   copy.style.pointerEvents = 'none'; copy.inert = true;
+  const src = el.querySelectorAll('canvas'), dst = copy.querySelectorAll('canvas');   // a clone's canvases are blank: copy the pictures too
+  src.forEach((c, i) => { const d = dst[i]; if (!d || !c.width || !c.height) return; d.width = c.width; d.height = c.height; try { d.getContext('2d').drawImage(c, 0, 0); } catch (e) { /* a WebGL canvas, left blank */ } });
   return (dx = 0) => {
     el.after(copy);
     const a = copy.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: `${dx}px 0` }], { duration: 200, easing: 'ease-out', fill: 'forwards' });

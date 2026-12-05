@@ -7,7 +7,7 @@ import { zone } from './hud.js';
 const CSS = `
 #pd-wallet { position: relative; transform-origin: 100% 50%; flex: none; min-width: 4.6ch; text-align: right; font-size: 30px; font-weight: 800; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; color: #f5d27a; pointer-events: none; transition: color .15s; }   /* the same type as #speed (index.html); min-width: the pill does not jump as the number grows */
 #pd-wallet .c { font-size: .62em; letter-spacing: 0; }   /* the cents, smaller, like the small digits on a price tag */
-#pd-wallet small { font-size: 11px; font-weight: 600; margin-left: 3px; }
+#pd-wallet small { font-size: 11px; font-weight: 600; margin-right: 3px; }
 #pd-wallet.neg { color: #ff5a4a; }
 #pd-wallet.up { color: #7be08a; animation: pd-wbump .45s ease-out; }
 @keyframes pd-wbump { 0% { transform: scale(1); } 25% { transform: scale(1.28); } 100% { transform: scale(1); } }
@@ -21,7 +21,7 @@ html.touch .pd-wpop { font-size: 12px; }
 @keyframes pd-wpop-still { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pd-wpop { animation-name: pd-wpop-still; } }
 `;
-const cents = v => { const n = Math.round(Math.abs(v) * 100); return [Math.floor(n / 100), String(n % 100).padStart(2, '0')]; };
+import { parts, plusEur } from './money.js';
 
 export function createWalletHud({ garage }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
@@ -34,8 +34,8 @@ export function createWalletHud({ garage }) {
     const c = Math.round(garage.cash * 100) / 100;
     if (c === shown) return;
     const was = shown; shown = c;
-    const [e, ct] = cents(c);
-    num.innerHTML = (c < 0 ? '−' : '') + e + '<span class="c">,' + ct + '</span><small>€</small>';   // euro and cents, then the unit, like the speed next to it
+    const m = parts(c);
+    num.innerHTML = (m.neg ? '−' : '') + '<small>€</small>' + m.whole + '<span class="c">,' + m.cents + '</span>';   // € first, the euros, the cents smaller (src/money.js)
     el.classList.toggle('neg', c < 0);
     if (was !== null) {
       el.classList.remove('up', 'down'); el.classList.add(c > was ? 'up' : 'down');
@@ -46,8 +46,8 @@ export function createWalletHud({ garage }) {
   return {
     pop(amount) {
       if (!(amount > 0)) return;
-      const [e, ct] = cents(amount), p = document.createElement('span');
-      p.className = 'pd-wpop'; p.textContent = `+${e},${ct} €`;
+      const p = document.createElement('span');
+      p.className = 'pd-wpop'; p.textContent = plusEur(amount);
       p.addEventListener('animationend', () => p.remove(), { once: true });
       el.appendChild(p);
       while (el.querySelectorAll('.pd-wpop').length > 4) el.querySelector('.pd-wpop').remove();   // a burst of hits never piles up more than a few

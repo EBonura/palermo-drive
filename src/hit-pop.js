@@ -11,7 +11,7 @@ const CSS = `
   -webkit-text-stroke: 2px rgba(10,14,10,.5); paint-order: stroke fill; text-shadow: 0 1px 4px rgba(0,0,0,.45); will-change: transform, opacity; }
 .pd-hitpop.big { color: #ffe27a; font-size: clamp(17px, 2.1vw, 26px); }   /* the car sent flying: a little bigger and gold */
 `;
-const euro = v => { const n = Math.round(v * 100); return `+${Math.floor(n / 100)},${String(n % 100).padStart(2, '0')} €`; };
+import { plusEur as euro } from './money.js';
 
 export function createHitPop(camera) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);

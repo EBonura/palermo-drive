@@ -1121,3 +1121,19 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 #pd-ui.pd-live .pd-s-options .pd-row.pd-liverow { background: rgba(20,12,17,.88); border-radius: 8px; padding: 0 12px; margin: 0 -12px; border-bottom-color: transparent; }
 /* a menu open in game: the call card, its answer buttons and the tape offer stand aside and come back on resume (the owner, 5 Dec 2026) */
 html.pd-paused #pd-call, html.pd-paused .pd-tapeoffer, html.pd-paused .pa { visibility: hidden !important; }
+
+/* Flat pink everywhere, the Design A way (the owner, 5 December 2026): the older screens' orange-to-pink gradient on pressed and primary buttons becomes the Garage's pink, dark words on it */
+.pd-btn.drive, .pd-btn.pd-hot, .pd-kb .pd-btn:focus, .pd-segb[aria-pressed=true], .pd-liv[aria-pressed=true], .pd-s-options .pd-tabp .pd-segb[aria-pressed=true], .pd-kb .pd-segb[aria-pressed=true]:focus { background: #f48fbc; color: #140c11; text-shadow: none; box-shadow: none; }
+@media (hover: hover) { .pd-btn:hover, .pd-segb[aria-pressed=true]:hover { background: #f48fbc; color: #140c11; text-shadow: none; box-shadow: none; } }
+/* Opzioni's scrollbar is quiet (the owner, 5 December 2026): a 4px neutral track and thumb (the 26px rail stays as the touch target) and a plain chevron, so the options are the loudest thing */
+.pd-rail::before { left: 11px; right: 11px; border-radius: 2px; background: rgba(255,249,246,.12); box-shadow: none; }
+.pd-railthumb { left: 11px; right: 11px; border-radius: 2px; background: rgba(255,249,246,.55); box-shadow: none; }
+.pd-railthumb::after { display: none; }
+.pd-more { background: none; box-shadow: none; color: rgba(255,249,246,.7); animation: none; }
+/* the map list: a quarter's places always hang under it, so its chevron points down at them */
+.pd-sl .pd-qh .pd-chev { transform: skewX(11deg) rotate(90deg); }
+/* the map popup's tail: bigger, and edged in the box's pink, so the box visibly hangs from its pin */
+.pd-mp-pop::before { content: ''; position: absolute; bottom: -13px; left: var(--tx); margin-left: -12px; border: 12px solid transparent; border-top: 13px solid rgba(245,169,201,.75); border-bottom: 0; }
+.pd-mp-pop.below::before { bottom: auto; top: -13px; border-top: 0; border-bottom: 13px solid rgba(245,169,201,.75); }
+.pd-mp-pop::after { bottom: -10px; margin-left: -10px; border-width: 10px; border-top-width: 10px; }
+.pd-mp-pop.below::after { top: -10px; border-bottom-width: 10px; }

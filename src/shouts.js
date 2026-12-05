@@ -137,9 +137,18 @@ export function createShouts(camera) {
     if (on) for (let i = live.length - 1; i >= 0; i--) if (!live[i].pax) drop(i);
   };
 
+  // The HUD's boxes, read four times a second: a balloon that would touch one is not drawn while it does (the owner, 5 December 2026: no balloon over the HUD, ever)
+  const HUD_SEL = '.pd-bar, .tc .pad, #hud .hz-status > *, #hud .hz-top > div > *, #pd-card, #hud .hz-social > *, #hud .hz-act > *, #hud .hz-gauges > *';
+  let boxes = [], boxT = 1;
+  function readBoxes() {
+    boxes = [];
+    for (const e of document.querySelectorAll(HUD_SEL)) { const r = e.getBoundingClientRect(); if (r.width > 1 && r.height > 1) boxes.push(r); }
+  }
+  const overHud = (l, t, r, b) => boxes.some(q => l < q.right + 4 && r > q.left - 4 && t < q.bottom + 4 && b > q.top - 4);
   function update(dt) {
     clock += dt;
     const w = vp.w, h = vp.h;
+    if (live.length && (boxT += dt) > 0.25) { boxT = 0; readBoxes(); }
     for (let i = live.length - 1; i >= 0; i--) {
       const s = live[i];
       s.t += dt;
@@ -160,7 +169,8 @@ export function createShouts(camera) {
       const ox = s.side * 18, ax = s.side < 0 ? -100 : 0;
       // it stays on the screen, and on a desktop out of the map's column on the right (a phone's column ends in the top band)
       const sw = s.w * (s.crowd ? 1 : SIZE), sh = s.h * (s.crowd ? 1 : SIZE), bx = s.side < 0 ? Math.max(8 + sw, x + ox) : Math.min(w - 8 - sw - (h >= 520 && y - sh < 340 ? 222 : 0), x + ox);
-      const tf = `translate(${bx.toFixed(0)}px, ${y.toFixed(0)}px) translate(${ax}%, -100%) rotate(var(--tilt)) scale(${((0.6 + 0.4 * pop) * (s.crowd ? 1 : SIZE)).toFixed(2)})`, op = (fade * (1 - SEE)).toFixed(2);
+      const bl = s.side < 0 ? bx - sw : bx, hid = overHud(bl, y - sh, bl + sw, y);
+      const tf = `translate(${bx.toFixed(0)}px, ${y.toFixed(0)}px) translate(${ax}%, -100%) rotate(var(--tilt)) scale(${((0.6 + 0.4 * pop) * (s.crowd ? 1 : SIZE)).toFixed(2)})`, op = hid ? '0.00' : (fade * (1 - SEE)).toFixed(2);
       if (tf !== s.tf) s.el.style.transform = s.tf = tf;
       if (op !== s.op) s.el.style.opacity = s.op = op;
     }

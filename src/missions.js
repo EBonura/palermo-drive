@@ -54,7 +54,7 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
-const eur = v => (v < 0 ? '−€ ' : '€ ') + Math.abs(v).toFixed(2).replace('.', ',');   // below zero (a wallet in debt, src/event-penna.js): a minus sign in front
+import { eur } from './money.js';   // below zero (a wallet in debt, src/event-penna.js): a minus sign in front
 const PROG_KEY = 'palermoDrive.events.v1';
 
 export function createMissions(env) {

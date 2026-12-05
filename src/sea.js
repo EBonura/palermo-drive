@@ -1008,7 +1008,7 @@ function buildOverlay() {
   transform: skewX(-11deg); transition: transform .12s ease, background .12s ease, box-shadow .12s ease; }
 .sea-btn::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: linear-gradient(180deg, #f5a9c9, #e8559a); transition: width .12s ease; }
 .sea-btn > * { display: block; transform: skewX(11deg); padding-left: 10px; }
-.sea-btn.main { background: linear-gradient(90deg, #ff9a2e, #ff2d95); box-shadow: inset 0 0 0 2px rgba(255,255,255,.55), 0 0 28px rgba(232,85,154,.45); }
+.sea-btn.main { background: #f48fbc; color: #140c11; text-shadow: none; box-shadow: none; }   /* flat pink, the Design A way */
 .sea-btn.main::before { background: #fff; }
 .sea-btn:focus { outline: none; }
 .sea-btn:focus-visible, .sea-btn.hot { background: linear-gradient(90deg, #f08ab8, #e8559a); box-shadow: inset 0 0 0 2px rgba(255,255,255,.85), 0 0 26px rgba(232,85,154,.6); transform: skewX(-11deg) translateX(4px); }
