@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, groundY, hooks, typing } from './core.js';
-import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
+import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES, STATS } from './garage.js';
 import { buildVehicleModel, buildLocalRig, repaint, tickShared, geoKey } from './vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createCarCabin, createBusCabin, layoutCockpitDisplays } from './cockpit-display.js';
@@ -67,6 +67,7 @@ const BASE = {
   bike: false, bankGain: 0, bankMax: 0.6, wheelie: 0, wheelV: 14,   // bikes: lean per m/s^2, max lean, max wheelie (rad), speed where it fades
   R: 0.74, AXLE: 0.72,   // collision: two circles of radius R, AXLE metres ahead of and behind the centre
   camK: 1, camH: 1.3, eye: 1.55,   // chase camera scale, look-at height, bonnet camera height
+  glk: 1,            // share of the grip lost to potholes, gravel and kerbs that bites (Stability ticks from the Garage parts lower it, see applyPreset)
 };
 const PRESET = {
   calessino: {},
@@ -384,7 +385,7 @@ export function createVehicle(env) {
       else if (vf > -T.reverseV) { aDrive = -T.reverseA; car.gear = g = 1; }
     }
     if (hb) brakeA += T.hbrake * (SPHERE ? 0.45 : 1);   // sphere: the handbrake is mostly a yaw flick and a grip cut, not a brake
-    if (car.gripLoss > 0) { aDrive *= 1 - 0.4 * car.gripLoss; brakeA *= 1 - 0.5 * car.gripLoss; }   // e6: gravel, sand and grass (src/world.js drivePlayer) and potholes: the tyres spin and lock before they bite
+    if (car.gripLoss > 0) { aDrive *= 1 - 0.4 * car.gripLoss * T.glk; brakeA *= 1 - 0.5 * car.gripLoss * T.glk; }   // e6: gravel, sand and grass (src/world.js drivePlayer) and potholes: the tyres spin and lock before they bite
     // in the air nothing rolls or brakes the engine, so the speed holds when the throttle is let go; on the water what is above the water top speed is dragged off
     const jumping = SPHERE && sphere.state.air;   // off a ramp (the sphere model): the wheels spin on nothing
     if (jumping) { aDrive *= 0.15; brakeA = 0; }
@@ -417,7 +418,7 @@ export function createVehicle(env) {
       // ----- yaw -----
       const v1 = Math.hypot(car.vx, car.vz);
       const delta = T.lock / (1 + (v1 / T.lockV) ** 2);
-      const wCap = T.aGrip * 0.92 * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss) / Math.max(Math.abs(vf), 3);
+      const wCap = T.aGrip * 0.92 * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss * T.glk) / Math.max(Math.abs(vf), 3);
       const wN = clamp(vf * Math.tan(delta * car.sIn) / T.L, -wCap, wCap) * (1 - 0.5 * car.wheelie / (T.wheelie || 1));
       let wT = wN;
       if (d > 0.01) {
@@ -442,7 +443,7 @@ export function createVehicle(env) {
         let psi = Math.atan2(car.vx, car.vz);
         const fwd = car.vx * sn + car.vz * cs >= 0;
         const e = wrap((fwd ? car.th : car.th + PI) - psi);
-        const wetG = 1 - WET_GRIP * wet, aCap = lerp(T.aGrip, T.aDrift, d) * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss) * wetG, kG = lerp(T.kGrip, T.kDrift, d) * wetG;
+        const wetG = 1 - WET_GRIP * wet, aCap = lerp(T.aGrip, T.aDrift, d) * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss * T.glk) * wetG, kG = lerp(T.kGrip, T.kDrift, d) * wetG;
         const rMax = aCap / Math.max(v, 4);
         let dpsi = clamp(e * kG, -rMax, rMax) * dt;
         if (Math.abs(dpsi) > Math.abs(e)) dpsi = e;
@@ -782,7 +783,14 @@ export function createVehicle(env) {
       for (const k of ['nosThrust', 'brake', 'hbrake', 'reverseV', 'reverseA', 'roll', 'aGrip', 'aDrift', 'scrubSlip', 'scrubDrift', 'tipA0', 'tipA1', 'lockV', 'wheelV']) T[k] *= SS;
       for (const k of ['drag', 'rollGain', 'bankGain', 'pitchK']) T[k] /= SS;   // lean and dive follow the (now larger) accelerations, so the look stays
     }
-    sphere.tune(type);
+    // the Garage upgrades (src/garage.js TREES): each tick of a stat the fitted parts add changes these by STATS' per percent of this vehicle's own values
+    const b = garage.bonusOf(type), pc = Object.fromEntries(STATS.map(s => [s.id, s.per / 100]));
+    const f = k => Math.max(0.5, 1 + pc[k] * (b[k] || 0));
+    T.gearV = T.gearV.map(v => v * f('V')); T.gearA = T.gearA.map(a => a * f('R'));
+    T.aGrip *= f('T'); T.aDrift *= f('T');
+    T.tipA0 *= f('S'); T.glk = Math.max(0.3, 1 - 1.3 * pc.S * (b.S || 0));   // 6% a tick: +6% before a lapa lifts, about 8% less grip lost on rough ground
+    T.nosTime *= f('N'); T.nosThrust *= 1 + 0.03 * (b.N || 0);
+    sphere.tune(type, { grip: f('T'), bump: T.glk });
     car.gear = Math.min(car.gear, T.nG);
   }
   function groupAt(x, y, z) {
@@ -836,6 +844,7 @@ export function createVehicle(env) {
     if (prev && prev.type === look.type && prev.geo === geoKey(look)) { // only the paint or the horn changed: no rebuild
       if (look.livery !== prev.livery) { repaint(look.type, look.livery); prev.livery = look.livery; }
       curLook = look; car.livery = look.livery; applyStrip();
+      applyPreset(look.type);   // an upgrade that draws the same (src/garage.js TREES) still changes the handling
       return;
     }
     while (runtimeDisposables.length) runtimeDisposables.pop().dispose();

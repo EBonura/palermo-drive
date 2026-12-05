@@ -50,7 +50,8 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     const g = groundY(x, z), w = waterAt ? waterAt(x, z) : NaN;
     return w > g ? w : g;
   };
-  function tune(type) { P = { ...BASE, ...(TUNE[type] || {}) }; }
+  // mods (src/vehicle.js applyPreset, the Garage upgrades): grip scales the grip rates, bump the jolt and the grip lost on rough ground
+  function tune(type, mods = null) { P = { ...BASE, ...(TUNE[type] || {}) }; if (mods) { P.kGrip *= mods.grip; P.kSlide *= mods.grip; P.bumpK *= mods.bump; P.glk = mods.bump; } }
   function reset() { S.ready = false; S.vy = S.vb = 0; }
 
   // ---------- the surface the ball rolls on ----------
@@ -131,7 +132,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     // ----- steering: the heading follows the input, not the ball -----
     const aK = S.air ? 0.25 : 1;   // off the ground the wheels steer and grip very little: the lapa lands the way it took off
     const delta = T.lock / (1 + (v1 / T.lockV) ** 2) * aK;
-    const wCap = T.aGrip * 0.95 * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss) / Math.max(Math.abs(vf), 3);
+    const wCap = T.aGrip * 0.95 * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss * (T.glk || 1)) / Math.max(Math.abs(vf), 3);
     const wN = clamp(vf * Math.tan(delta * car.sIn) / T.L * P.wMul, -wCap, wCap) * (1 - 0.5 * car.wheelie / (T.wheelie || 1));
     let wT = wN;
     if (d > 0.01) {
@@ -152,7 +153,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     {
       const wetG = (1 - WET_GRIP * (car.wet || 0)) * (S.air ? 0.2 : 1);   // on the water the lapa slides (src/vehicle-water.js)
       const kG = (P.kGrip + (P.kSlide - P.kGrip) * d) * wetG;
-      const aCap = (T.aGrip + (T.aDrift - T.aGrip) * d) * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss) * wetG;
+      const aCap = (T.aGrip + (T.aDrift - T.aGrip) * d) * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss * (T.glk || 1)) * wetG;
       const dv = Math.min(Math.abs(vl), Math.min(Math.abs(vl) * kG, aCap) * dt);
       if (dv > 0) {
         const keep = P.keep + (P.keepD - P.keep) * d, vl0 = Math.abs(vl);

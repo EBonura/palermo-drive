@@ -5,6 +5,7 @@
 // createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/missions.js.
 import { TOURIST, DRIVER, FAVORITA, NIGHT_CLIENTS, PULLE, URGENT_LINES, NATIONS, FRIEND, STORIES, favoritaFor } from '../assets/missions/lines.js';
 import { PAY_X } from './economy.js';
+import { garage } from './garage.js';
 import { esc } from './esc.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -38,7 +39,8 @@ export function createFares(X) {
     const L = f && f.cl ? f.cl.driver[key] : f && f.urgent && key === 'board' ? URGENT_LINES.driver : null;
     const src = L || DRIVER[key]; if (src) say(pick(src), driverPos, delay);
   };
-  function tip(amount, label) { amount *= PAY_X; f.tips += amount; toast('+' + eur(amount), label); }
+  function tip(amount, label) { amount = Math.round(amount * PAY_X * garage.tipMul() * 2) / 2; f.tips += amount;   // Style (src/garage.js tipMul) raises every tip
+  toast('+' + eur(amount), label); }
 
   const routesOf = slot => (X.ROUTES[slot.key] || []).filter(r => r[0] !== lastDest || X.ROUTES[slot.key].length < 2);
   const basePay = (slot, len) => Math.round((slot.kind === 'urgent' ? 8 + len / 90 : slot.sub === 'pulle' || slot.sub === 'nightc' ? 9 + len / 70 : 4 + len / 110) * PAY_X * 2) / 2;
@@ -172,7 +174,7 @@ export function createFares(X) {
       f.total = 0; return;
     }
     // tip by speed: the more of the clock is left, the bigger it is; a streak of small tips came on the way
-    const frac = clamp(f.left / f.limit, 0, 1), speedTip = Math.round(f.base * (f.urgent ? 1.4 : 0.9) * frac * 2) / 2;
+    const frac = clamp(f.left / f.limit, 0, 1), speedTip = Math.round(f.base * (f.urgent ? 1.4 : 0.9) * frac * garage.tipMul() * 2) / 2;
     let discretion = 0;
     if (f.sub === 'pulle' || f.sub === 'nightc') discretion = Math.round(f.base * 0.4 * 2) / 2;
     const total = f.base + f.tips + speedTip + discretion;

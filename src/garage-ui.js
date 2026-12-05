@@ -10,7 +10,7 @@
 import { vp } from './viewport.js';
 import { driver } from './driver.js';
 import { slideIn, goingOut } from './menu-anim.js';
-import { garage, VEHICLES, PARTS, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery } from './garage.js';
+import { garage, VEHICLES, PARTS, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery, TREES, treeNodes, treeNode, nodeFinishes, partFinishes, nodeLook, STAT_TICKS } from './garage.js';
 import { esc } from './esc.js';
 import { sfx } from './sfx.js';
 
@@ -20,6 +20,7 @@ const eur = v => (v < 0 ? '−€ ' : '€ ') + (Math.round(Math.abs(v) * 2) / 2
 const S = {
   pick: ['Pìgghiati u mezzu', 'Choose your ride'], custom: ['Cancia', 'Customise'], step: ['Passu', 'Step'],
   speed: ['Vilocità', 'Speed'], accel: ['Ripresa', 'Accel'], grip: ['Tinuta', 'Grip'],
+  tier: ['Liveḍḍu', 'Tier'], perTick: ['pi ogni tacca', 'per tick'], ticks: ['tacchi rê pezzi', 'ticks from parts'], finish: ['Finitura', 'Finish'], finFrom: ['Si rapi ô liveḍḍu', 'Opens at tier'], withThis: ['Cu chistu', 'With this'],
   back: ['Arrieri', 'Back'], vehicles: ['Mezzi', 'Vehicles'], next: ['Cancia', 'Customise'], done: ['Fattu', 'Done'],
   sale: ['Arrotino: tuttu a mità prezzu', 'Arrotino: everything half price'], buy: ['Accatta', 'Buy'], need: ['Ci vonnu avutri', 'Need'], bought: ['Accattatu!', 'Bought!'],
   stock: ['Ri serie', 'Stock'], mine: ['Tò', 'Owned'], inUse: ['Muntatu', 'In use'], none: ['Nenti', 'None'],
@@ -230,6 +231,32 @@ const CSS = `
 .gx-root.side .gx-node small { font-size: calc(var(--u) * 11.5); }
 html.pd-in-garage .tc { visibility: hidden !important; }   /* the street HUD and the touch pads belong to the street */
 html.pd-in-garage-ui .pd-bar, html.pd-in-garage-ui .pd-fsbtn { visibility: hidden !important; }   /* the top bar is the whole top */
+/* the stats as ticks (the owner, 5 December 2026): base, from the parts, and the preview of a node (gain cyan, loss outlined orange) */
+.gx-stats { display: grid; grid-template-columns: auto 1fr calc(var(--u) * 18); align-items: center; column-gap: calc(var(--u) * 6); row-gap: calc(var(--u) * 3); width: calc(var(--u) * 190); margin: calc(var(--u) * 2) 0; }
+#pd-ui .gx-stats button { border: 0; background: none; padding: 0; margin: 0; min-height: 0; min-width: 0; box-shadow: none; text-align: left; font-weight: 700; font-size: calc(var(--u) * 12); line-height: 1.1; color: inherit; text-shadow: inherit; }
+.pd-screen.on .gx-stats button { pointer-events: auto; }
+#pd-ui .gx-stats button[aria-pressed=true] { text-decoration: underline 2px var(--p); text-underline-offset: 3px; }
+.gx-ticks { display: flex; gap: 2px; }
+.gx-ticks i { flex: 1; height: calc(var(--u) * 6); transform: skewX(-11deg); background: rgba(255,255,255,.22); }
+.gx-ticks i.b { background: linear-gradient(90deg, #e8559a, #f5a9c9); }
+.gx-ticks i.p { background: #fff1c2; box-shadow: 0 0 5px rgba(255,214,120,.6); }
+.gx-ticks i.g { background: #18c8ff; box-shadow: 0 0 6px rgba(24,200,255,.6); }
+.gx-ticks i.l { background: transparent; box-shadow: inset 0 0 0 1.5px #ff8a3d; }
+.gx-stats .d { font-weight: 700; font-size: calc(var(--u) * 12); }
+.gx-stats .d.up { color: #18c8ff; } .gx-stats .d.dn { color: #ff8a3d; }
+.gx-info p.gx-sline { width: calc(var(--u) * 190); font-size: calc(var(--u) * 11.5); }
+.gx-sline b { color: #f5a9c9; } .gx-sline span { opacity: .8; }
+/* a part's tree: the vehicles' tree with narrower nodes, a tier badge in place of the picture, and the finishes under the trunk */
+.gx-tree.parts { position: relative; left: 0 !important; top: 0 !important; width: calc(var(--u) * 700) !important; height: calc(var(--u) * 92) !important; flex: 0 0 auto; }
+.gx-tree.parts .gx-node { width: calc(var(--u) * 132); }
+.gx-tree.parts .gx-node b { flex: 0 0 auto; width: calc(var(--u) * 30); height: 100%; display: flex; align-items: center; justify-content: center; background: #3a2a32; font: 400 calc(var(--u) * 15)/1 var(--pd-race); }
+.gx-tree.parts .gx-node.locked b { opacity: .5; }
+.gx-tree.parts .gx-node.fit { box-shadow: inset 0 0 0 1px var(--p); }
+.gx-fins { position: absolute; left: 0; top: calc(var(--u) * 50); display: flex; align-items: center; gap: calc(var(--u) * 6); font-weight: 700; font-size: calc(var(--u) * 12.5); white-space: nowrap; }
+.gx-fins .gx-chip { width: calc(var(--u) * 24); height: calc(var(--u) * 24); flex: 0 0 auto; }
+.gx-fins .gx-fin { flex: 0 0 auto; height: calc(var(--u) * 26); padding: 0 calc(var(--u) * 8); border: 0; border-radius: calc(var(--u) * 4); background: #24171f; box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 12.5); }
+.gx-fins .gx-fin[aria-pressed=true] { background: #3b2431; box-shadow: inset 0 0 0 1.5px var(--p); }
+.gx-fins .off { opacity: .35; }
 `;
 
 // camera focus for the category being browsed: where to look from
@@ -241,6 +268,9 @@ const FOCUS = {
 
 // the tabs along the top: the vehicles, then the parts in four groups ('paint' is the colour screen)
 const GROUPS = [['mezzi', 'gMezzi'], ['stile', 'gStile', ['rims', 'stance', 'chrome', 'exhaust', 'spoiler', 'neon', 'stickers']], ['sono', 'gSono', ['horn', 'sub']], ['roba', 'gRoba', ['roof', 'load', 'box', 'screen']], ['poteri', 'gPoteri', ['swim', 'fly', 'cafudda']]];
+// the swatch of a colour finish (src/garage.js TREES fin); finishes without one (sticker designs, horn tunes) are named buttons
+const FIN_SW = { rims: { neri: '#1b1b20', bianchi: '#f2f0ea', cromati: '#c9ced4', rosa: '#f08cb4', oro: '#c9a23a' }, chrome: { cromo: '#c9ced4', nero: '#1b1b20', rosa: '#f08cb4', oro: '#c9a23a' } };
+const ROMAN = ['–', 'I', 'II', 'III', 'IV'];
 const FOCUS_OF = { paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade', cafudda: 'upgrade' };
 // the tree: where each vehicle stands in the band (pixels of the 714 x 128 drawing) and which one it hangs from
 const TREE = { calessino: [0, 44], lapa50: [176, 4, 'calessino'], motorino: [176, 44, 'calessino'], tascia: [176, 84, 'calessino'], cassone: [352, 4, 'lapa50'], vespa: [352, 44, 'motorino'], scooterone: [528, 44, 'vespa'] };
@@ -266,12 +296,16 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const root = screen.querySelector('.gx-root'), card = screen.querySelector('.pd-garage');
   // the vehicle is framed in the middle of the screen, between the top bar and the band
-  scene.setPanel(() => { const t = root.querySelector('.gx-top'), d = root.querySelector('.gx-band'); return t && d ? { top: (t.offsetTop + (root.classList.contains('side') ? 0 : t.offsetHeight)) * vp.z, bottom: d.offsetHeight * vp.z } : 0; });
+  scene.setPanel(() => {
+    const t = root.querySelector('.gx-top'), d = root.querySelector('.gx-band'), v = root.querySelector('.gx-view'), i = root.querySelector('.gx-info'), side = root.classList.contains('side');
+    // left: the section column and the stats beside the vehicle, so it stands to their right (the owner, 5 December 2026)
+    return t && d ? { top: (t.offsetTop + (side ? 0 : t.offsetHeight)) * vp.z, bottom: d.offsetHeight * vp.z, left: side && v && i ? (v.offsetLeft + i.offsetLeft + i.offsetWidth) * vp.z : 0 } : 0;
+  });
   scene.setInput(screen, card);                          // drag to turn round the vehicle, pinch or wheel to zoom; not over the bar, the band or the buttons
   button.hidden = false;
   let wantDriver = false, fromMenu = false, wantOb = null, ob = null;   // ob: the first-run screens, while they run
   const Q = new URLSearchParams(location.search);   // test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon
-  let step = 1, sel = garage.type, group = 'stile', cat = 'paint', pending = null, hv = null, popT = 0, entered = false;
+  let step = 1, sel = garage.type, group = 'stile', cat = 'paint', pending = null, hv = null, popT = 0, entered = false, statFocus = null;
   const D = { dc: null, M: null, spec: null, tab: 'body', rail: 'build', face: 0, ver: 0, idle: null, thumbs: new Map() };   // the driver screen: the composer (loaded on first use), its manifest, the options being edited
   const li = () => getLang() === 'it' ? 0 : 1;
   const tr = k => S[k][li()];
@@ -296,7 +330,14 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function previewLook() {
     if (step === 3) return garage.lookOf('calessino');   // the driver sits in a lapa
     const l = garage.lookOf(sel);
-    if (step === 2 || step === 4) for (const o of [pending, hv]) { if (!o) continue; if (o.k === 'liv') l.livery = o.id; else if (o.id) l.parts[o.part] = o.id; else delete l.parts[o.part]; }
+    if (step === 2 || step === 4) for (const o of [pending, hv]) {
+      if (!o) continue;
+      if (o.k === 'liv') { l.livery = o.id; continue; }
+      let id = o.id;
+      if (o.k === 'node') id = o.id ? nodeLook(sel, o.part, o.id, garage.finPick(o.part, sel)) : '';   // an upgrade: what it draws with the finish last picked
+      else if (o.k === 'fin') { const n = garage.nodeOf(o.part, sel); if (!n || !nodeFinishes(o.part, n, sel).includes(o.id)) continue; }   // a finish shows only on a node that takes it
+      if (id) l.parts[o.part] = id; else delete l.parts[o.part];
+    }
     return l;
   }
   function showPreview() {
@@ -318,7 +359,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const catsOf = (g, id) => (g === 'stile' ? ['paint', ...partsOf(g, id)] : partsOf(g, id));
   const groupsOf = id => GROUPS.filter(g => g[0] === 'mezzi' || catsOf(g[0], id).length);
   function countOf(g) {   // how much of it is yours, of all there is
-    const all = g === 'mezzi' ? VEHICLES.map(v => garage.ownsVehicle(v.id)) : GROUPS.find(x => x[0] === g)[2].flatMap(p => partById(p).opts.map(o => garage.ownsPart(p, o.id)));
+    const all = g === 'mezzi' ? VEHICLES.map(v => garage.ownsVehicle(v.id)) : GROUPS.find(x => x[0] === g)[2].flatMap(p => (TREES[p] ? TREES[p].nodes.map(n => garage.ownsNode(p, n.id)) : partById(p).opts.map(o => garage.ownsPart(p, o.id))));
     return `${all.filter(Boolean).length}/${all.length}`;
   }
   const tabBtn = (key, label, on, small) => `<button data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span>${small ? `<small>${small}</small>` : ''}</button>`;
@@ -337,6 +378,29 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     elTabs.innerHTML = step === 3 ? DTABS.map(([id, k]) => tabBtn('dtab:' + id, tr(k), D.tab === id)).join('')
       : groupsOf(step === 1 ? garage.type : sel).map(([id, k]) => tabBtn('tab:' + id, tr(k), id === (step === 1 ? 'mezzi' : group), countOf(id))).join('');
   }
+  // the six stats as tick bars: the base's own, what its fitted parts add, and the change a previewed node would make (over = { part, id })
+  function statBars(type, over, explain) {
+    const now = garage.statsOf(type), nxt = over ? garage.statsOf(type, over) : now;
+    let auto = null, big = 0;
+    const rows = now.map((r, i) => {
+      const e0 = Math.max(0, Math.min(STAT_TICKS, r.base + r.bonus)), e1 = Math.max(0, Math.min(STAT_TICKS, r.base + nxt[i].bonus)), d = e1 - e0, b = Math.min(r.base, e0);
+      if (Math.abs(d) > big) { big = Math.abs(d); auto = r.stat.id; }
+      let ticks = '';
+      for (let j = 0; j < STAT_TICKS; j++) ticks += `<i class="${j < b ? (d < 0 && j >= e1 ? 'l' : 'b') : j < e0 ? (d < 0 && j >= e1 ? 'l' : 'p') : d > 0 && j < e1 ? 'g' : ''}"></i>`;
+      return { r, d, ticks };
+    });
+    const focus = statFocus || (explain ? auto : null);
+    const html = rows.map(({ r, d, ticks }) => `<button data-nav data-gx="stat:${r.stat.id}" aria-pressed="${focus === r.stat.id}" type="button">${esc(nm(r.stat))}</button><span class="gx-ticks">${ticks}</span><span class="d${d > 0 ? ' up' : d < 0 ? ' dn' : ''}">${d ? (d > 0 ? '+' : '') + d : ''}</span>`).join('');
+    let line = '';
+    if (focus) {
+      const k = rows.findIndex(x => x.r.stat.id === focus), { r, d } = rows[k], s = r.stat, what = li() === 0 ? s.what_it : s.what_en;
+      const pc = n => `${n > 0 ? '+' : ''}${n * s.per}% ${what}`;
+      const eff = d ? `${tr('withThis')}: ${pc(d)}` : r.bonus ? `${r.bonus > 0 ? '+' : ''}${r.bonus} ${tr('ticks')}: ${pc(r.bonus)}` : `${pc(1)} ${tr('perTick')}`;
+      line = `<p class="gx-sline"><b>${esc(nm(s))}:</b> ${esc(li() === 0 ? s.line_it : s.line_en)} <span>${esc(eff)}.</span></p>`;
+    }
+    return `<div class="gx-stats">${html}</div>${line}`;
+  }
+  const nodeIn = o => (o && o.k === 'node' && o.part === cat ? o : null);
   const payBox = (key, price) => (garage.cash >= price ? `<button class="gx-buy" data-nav data-gx="${key}" type="button">${esc(tr('buy'))} ${eur(price)}</button>` : `<div class="gx-need">${esc(tr('need'))}<b>${eur(price - garage.cash)}</b></div>`);
   // what is on: the fitted part, or for the Cafuḍḍa the highest level owned
   const fitted = pid => (pid === 'cafudda' ? ['', 'timpulata', 'tempiesta'][garage.cafuddaLevel()] : garage.partsOf(sel)[pid]);
@@ -347,7 +411,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (ob) what = step === 3 ? `<h2>${esc(tr('obWho'))}</h2>` : `<h2>${esc(tr('obRide'))}</h2>${ob.gift ? `<p>${esc(tr('obGiftNote'))}</p>` : ''}`;
     else if (step === 1) {
       const v = vehicleById(sel);
-      what = `<h2>${esc(shortName(v))}</h2>${[['speed', 0], ['accel', 1], ['grip', 2]].map(([k, i]) => `<p>${esc(tr(k))} ${v.stats[i]}</p>`).join('')}`;
+      what = `<h2>${esc(shortName(v))}</h2>${statBars(sel, null, false)}`;
       const from = lockedBy(sel);
       pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(shortName(vehicleById(from)))}</b></div>` : garage.ownsVehicle(sel) ? `<button class="gx-buy" data-nav data-gx="next" type="button">${esc(tr('next'))}</button>` : payBox('buyv', garage.price(v.price));
     } else if (step === 2) {
@@ -355,8 +419,14 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       if (cat !== 'paint') { const P = partById(cat), id = pending ? pending.id : fitted(cat), o = id && P.opts.find(x => x.id === id); title = o ? nm(o) : cat === 'cafudda' ? 'Buaffa' : tr('stock'); line = `${nm(P)}${P.hint_it ? '. ' + (li() === 0 ? P.hint_it : P.hint_en) : ''}`; 
         if (cat === 'cafudda') line = li() === 0 ? o?.desc_it || P.stock_it : o?.desc_en || P.stock_en;   // what each level does
       }
-      what = `<h2>${esc(title)}</h2><p>${esc(line)}</p>`;
-      if (pending) pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
+      if (TREES[cat] && treeNodes(cat, sel).length) {   // an upgrade tree: the node looked at (bought or not), its tier and finish, and the stats it would give
+        const o = nodeIn(pending) || nodeIn(hv), id = o ? o.id : garage.nodeOf(cat, sel), n = id ? treeNode(cat, id, sel) : null, P = partById(cat);
+        const fin = n && n.look === undefined ? partById(cat).opts.find(x => x.id === (garage.nodeOf(cat, sel) === id ? garage.finOf(cat, sel) : nodeLook(sel, cat, id, garage.finPick(cat, sel)))) : null;
+        what = `<h2>${esc(n ? nm(n) : tr('stock'))}</h2><p>${esc(nm(P))}${n ? ` · ${esc(tr('tier'))} ${n.tier}` : ''}${fin ? ` · ${esc(nm(fin))}` : ''}</p>${statBars(sel, o ? { part: cat, id: o.id } : null, true)}`;
+        const pn = nodeIn(pending);
+        if (pn) { const from = garage.nodeLockedBy(cat, pn.id, sel); pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(nm(treeNode(cat, from, sel)))}</b></div>` : payBox('buyn', garage.nodePrice(cat, pn.id, sel)); }
+      } else what = `<h2>${esc(title)}</h2><p>${esc(line)}</p>`;
+      if (pending && pending.k === 'part') pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
     } else {
       const r = drvRail().find(x => x[0] === D.rail), o = r && r[2] === 'pic' && D.M && D.spec && D.M.options[r[3]].find(x => x.id === D.spec[r[3]]);
       what = `<h2>${esc(o ? o.name[li()] : r ? tr(r[1]) : '')}</h2>`;
@@ -496,7 +566,32 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       <div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr('trim'))}<small data-def="${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}">${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}</small></span></div>
         <div class="gx-chips">${chip('tr:', '#2a1c23', tr('auto'), !!cu && !trimHex, ' none')}${trimPal.map(p => chip('tr:' + hex(p.color), p.color, nm(p), !!cu && trimHex === hex(p.color))).join('')}</div></div>`;
   }
+  // a part's upgrade tree, laid out like the vehicles': stock on the left, a tier a column, a fork on a second row; the finishes under the trunk
+  function paintPartTree(pid) {
+    const ns = treeNodes(pid, sel), fit = garage.nodeOf(pid, sel), look = nodeIn(pending) ? pending.id : fit;
+    const row = {}; for (const n of ns) row[n.id] = n.from && row[n.from] ? 1 : ns.some(m => m.tier === n.tier && m.id !== n.id && ns.indexOf(m) < ns.indexOf(n)) ? 1 : 0;
+    const X = t => t * 140, Y = r => r * 46, W = 132, H = 38;
+    const at = n => `calc(var(--u) * ${n})`;
+    const wires = ns.map(n => {
+      const p = n.from ? ns.find(m => m.id === n.from) : null, x1 = (p ? X(p.tier) : 0) + W, y1 = Y(p ? row[p.id] : 0) + H / 2, x = X(n.tier), y2 = Y(row[n.id]) + H / 2, m = (x1 + x) / 2;
+      return `<path class="${garage.ownsNode(pid, n.id) ? 'on' : ''}" d="M${x1} ${y1}H${m}V${y2}H${x}"/>`;
+    }).sort((a, b) => a.includes('"on"') - b.includes('"on"')).join('');
+    const node = (id, tierTxt, name, tag, locked) => `<button class="gx-node${locked ? ' locked' : ''}${id === fit ? ' fit' : ''}" data-nav data-gx="node:${pid}:${id}" aria-pressed="${id === (look || '')}" style="left:${at(X(id ? treeNode(pid, id, sel).tier : 0))};top:${at(Y(id ? row[id] : 0))}" type="button"><b>${tierTxt}</b><span>${esc(name)}<small>${esc(tag)}</small></span></button>`;
+    const tag = n => (n.id === fit ? tr('inUse') : garage.ownsNode(pid, n.id) ? tr('mine') : eur(garage.nodePrice(pid, n.id, sel)));
+    let fins = '';
+    const all = partFinishes(pid, sel);
+    if (all.length) {
+      const can = fit ? nodeFinishes(pid, fit, sel) : [], cur = garage.finOf(pid, sel), sw = FIN_SW[pid] || {};
+      fins = `<div class="gx-fins"><span>${esc(tr('finish'))}</span>${all.map(f => {
+        const o = partById(pid).opts.find(x => x.id === f.id), label = nm(o) + (can.includes(f.id) ? '' : ` (${tr('finFrom')} ${f.tier})`), col = sw[f.id] || o.color;
+        return col ? `<button class="gx-chip${can.includes(f.id) ? '' : ' off'}" data-nav data-gx="fin:${pid}:${f.id}" data-name="${esc(label)}" aria-pressed="${cur === f.id}" aria-label="${esc(label)}" title="${esc(label)}" style="--sw:${esc(col)}" type="button"></button>`
+          : `<button class="gx-fin${can.includes(f.id) ? '' : ' off'}" data-nav data-gx="fin:${pid}:${f.id}" aria-pressed="${cur === f.id}" title="${esc(label)}" type="button">${esc(nm(o))}</button>`;
+      }).join('')}</div>`;
+    }
+    return `<div class="gx-tree parts"><svg viewBox="0 0 700 92" aria-hidden="true">${wires}</svg>${node('', ROMAN[0], tr('stock'), fit ? '' : tr('inUse'), false)}${ns.map(n => node(n.id, ROMAN[n.tier], nm(n), tag(n), !!garage.nodeLockedBy(pid, n.id, sel))).join('')}${fins}</div>`;
+  }
   function paintParts(pid) {
+    if (TREES[pid] && treeNodes(pid, sel).length) return paintPartTree(pid);
     const opts = partOpts(pid, sel), P = partById(pid), eq = fitted(pid) || '', pend = pending && pending.part === pid ? pending.id : null;
     return `<div class="gx-grid"><button class="gx-card" data-nav data-gx="opt:${pid}:" aria-pressed="${eq === ''}" type="button"><span>${esc(pid === 'cafudda' ? 'Buaffa' : pid === 'sub' || pid === 'roof' || pid === 'load' || pid === 'box' || pid === 'screen' || pid === 'swim' || pid === 'fly' ? tr('none') : tr('stock'))}</span></button>${opts.map(o => {
       const own = garage.ownsPart(pid, o.id), dot = pid === 'neon' ? `<span class="gx-dot${o.id === 'arcobaleno' ? ' rb' : ''}" style="--dot:${esc(o.color || '#fff')}"></span>` : '';
@@ -627,6 +722,27 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     paintAll(); showPreview();
     if (!garage.ownsVehicle(id)) { if (lockedBy(id)) denyBuy(); else if (garage.cash < garage.price(vehicleById(id).price)) denyBuy(); else if (e && !e.detail) elPay.querySelector('button')?.focus({ preventScroll: true }); }
   }
+  // an upgrade: one of yours is fitted at once, one that is not is looked at with the button to buy it (or what to buy first)
+  function pickNode(part, id) {
+    statFocus = null;
+    if (id === '' || garage.ownsNode(part, id)) { pending = null; garage.setNode(part, id, sel); } else pending = { k: 'node', part, id };
+    if (part === 'horn' && id) scene.testHorn();
+    hv = { k: 'node', part, id };
+    paintAll(); showPreview();
+    if (pending && (garage.nodeLockedBy(part, id, sel) || garage.cash < garage.nodePrice(part, id, sel))) denyBuy();
+  }
+  function buyNode() {
+    if (!pending || pending.k !== 'node') return;
+    const p = pending, had = garage.ownsNode(p.part, p.id);
+    if (!garage.buyNode(p.part, p.id, sel)) { denyBuy(); return; }
+    if (!had) sfx('buy');
+    pending = null; garage.setNode(p.part, p.id, sel); flash(tr('bought')); paintAll(); showPreview();
+  }
+  function pickFin(part, fin) {
+    const n = garage.nodeOf(part, sel);
+    if (!n || !nodeFinishes(part, n, sel).includes(fin)) { sfx('no'); return; }
+    pending = null; hv = null; garage.setFinish(part, fin, sel); sfx('tick'); paintAll(); showPreview();
+  }
   function pickOpt(part, id) {
     if (id === '' || garage.ownsPart(part, id)) { pending = null; garage.setPart(part, id, sel); } else pending = { k: 'part', part, id };
     if (part === 'horn' && id) scene.testHorn();
@@ -651,6 +767,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     }
     for (const pid of categoriesFor(sel).flatMap(c => c.parts || [])) {
       if (pid === 'swim' || pid === 'fly' || pid === 'cafudda') continue;
+      if (TREES[pid]) { const mine = treeNodes(pid, sel).filter(n => garage.ownsNode(pid, n.id)); garage.setNode(pid, !mine.length || Math.random() < 0.4 ? '' : pick(mine).id, sel); continue; }
       const mine = partOpts(pid, sel).filter(o => garage.ownsPart(pid, o.id));
       if (!mine.length || Math.random() < 0.4) garage.setPart(pid, '', sel); else garage.setPart(pid, pick(mine).id, sel);
     }
@@ -680,6 +797,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'net') { ob.net = a; obChose('online'); paintAll(); }
     else if (k === 'obpriv') { privacy = !privacy; paintAll(); moveIn(0, 14); }
     else if (k === 'opt') pickOpt(a, c || '');
+    else if (k === 'node') pickNode(a, c || '');
+    else if (k === 'fin') pickFin(a, c);
+    else if (k === 'stat') { statFocus = statFocus === a ? null : a; keep(paintInfo); }
     else if (k === 'liv') pickLiv(a);
     else if (k === 'bd') pickBody(a);
     else if (k === 'tr') pickTrim(a);
@@ -693,6 +813,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'back') { if (!goBack() && onExit) onExit(); }
     else if (k === 'buyv') buyVehicle();
     else if (k === 'buyp') buyPart();
+    else if (k === 'buyn') buyNode();
   }
   function setDtab(a) { if (D.tab === a) return; D.tab = a; D.rail = DRAIL[a][0][0]; paintAll(); slideIn(elBand.children, 0, 14, 40); }
   // browsing: the option under the pointer or the keyboard focus is previewed without being fitted
@@ -710,6 +831,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const hvOf = el => {
     const [k, a, c] = el.dataset.gx.split(':');
     if (k === 'opt') return { k: 'part', part: a, id: c || '' };
+    if (k === 'node') return { k: 'node', part: a, id: c || '' };
+    if (k === 'fin') return { k: 'fin', part: a, id: c };
     if (k === 'liv') return { k: 'liv', id: a };
     if (k === 'bd') { const cu = parseLivery(garage.liveryOf(sel)); return { k: 'liv', id: customLivery('#' + a, cu && cu.trim ? cu.trim : null) }; }
     if (k === 'tr') { const cur = garage.liveryOf(sel), cu = parseLivery(cur), body = cu ? cu.body : ((LIVERIES[sel] || []).find(l => l.id === cur) || { color: '#f2f0ea' }).color; return { k: 'liv', id: customLivery(body, a ? '#' + a : null) }; }
@@ -723,13 +846,15 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'tab') { if (b.matches(':focus-visible') || document.querySelector('.pd-kb')) setGroup(a); }
     else if (k === 'rail') { if (!ob && document.querySelector('.pd-kb')) { if (step === 2) setCat(a); else setRail(a); } }
     else if (k === 'dtab') setDtab(a);
+    else if (k === 'stat') { /* the stat names only explain */ }
     else { browse(hvOf(b)); caption(b); }
   });
   root.addEventListener('pointerover', e => {
     if (e.pointerType !== 'mouse') return;
     const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
     const [k] = b.dataset.gx.split(':');
-    if (k === 'opt' || k === 'liv' || k === 'bd' || k === 'tr') { browse(hvOf(b)); caption(b); }
+    if (k === 'opt' || k === 'liv' || k === 'bd' || k === 'tr' || k === 'fin') { browse(hvOf(b)); caption(b); }
+    else if (k === 'node') { browse(hvOf(b)); keep(paintInfo); }   // the stats show what the node would give
   });
   root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { if (hv) browse(null); caption(null); } });
   garage.onChange(() => { if (entered) { paintAll(); } });   // a fare paid while the garage is open updates the wallet

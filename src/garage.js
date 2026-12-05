@@ -13,26 +13,29 @@
 // ?veh=vespa&liv=rosso&parts=spoiler:gt,neon:rosa,rims:spinner (forces the look for screenshots, nothing saved).
 // A custom colour is a livery id "c" + body hex, optionally "-" + trim hex: ?liv=cc42f2a-f2f0ea
 
+import { TIER_PRICE } from './economy.js';
+
 const KEY = 'palermoDrive.garage.v1';        // the save format is versioned inside the payload (ver 2: per-base setups)
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
 // kind: 'lapa' (three wheels, tips), 'bike' (two wheels, leans, wheelies), 'car' (four wheels, grips)
-// stats: speed, acceleration and grip out of 10, read off the handling presets in src/vehicle.js (top gear speed, first gear thrust, lateral grip).
+// stats: the six of STATS below, out of 10 (speed, acceleration, grip, stability, nitro, style). The first three are read off the handling presets in src/vehicle.js
+// (top gear speed, first gear thrust, lateral grip); stability, nitro and style were set by hand with the upgrade trees (5 December 2026).
 const V = (id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en) => ({ id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en });
 export const VEHICLES = [
-  V('calessino', 'lapa', 'Calessino', 'Calessino', 'Il taxi dei turisti', 'The tourist taxi', 0, [6, 6, 5],
+  V('calessino', 'lapa', 'Calessino', 'Calessino', 'Il taxi dei turisti', 'The tourist taxi', 0, [6, 6, 5, 5, 5, 1],
     'Scarrozza i turisti da Quattro Canti al Foro Italico, musica a palla.', 'Carries tourists from Quattro Canti to Foro Italico, music blasting.'),
-  V('cassone', 'lapa', 'Lapa Cassone', 'Cargo lapa', 'Cassoni di arance', 'Crates of oranges', 30, [4, 4, 4],
+  V('cassone', 'lapa', 'Lapa Cassone', 'Cargo lapa', 'Cassoni di arance', 'Crates of oranges', 30, [4, 4, 4, 7, 4, 1],
     'Cassoni di arance e limoni: lenta, carica e pronta a ribaltarsi.', 'Crates of oranges and lemons: slow, loaded and ready to tip over.'),
-  V('lapa50', 'lapa', 'Lapa 50', 'Lapa 50', 'Il furgoncino', 'The little van', 20, [4, 5, 4],
+  V('lapa50', 'lapa', 'Lapa 50', 'Lapa 50', 'Il furgoncino', 'The little van', 20, [4, 5, 4, 3, 4, 1],
     'Il furgoncino di Ballarò: piccolo, svelto e sempre in ritardo.', 'The Ballarò market van: small, quick and always late.'),
-  V('vespa', 'bike', 'Vispinu', 'Vispinu', 'Classica, rotonda', 'Classic and round', 60, [6, 7, 6],
+  V('vespa', 'bike', 'Vispinu', 'Vispinu', 'Classica, rotonda', 'Classic and round', 60, [6, 7, 6, 5, 6, 4],
     'Mezza Palermo ci va al mare: rotonda, scattante, pronta all’impennata.', 'Half of Palermo rides one to the beach: round, nippy, ready to wheelie.'),
-  V('scooterone', 'bike', 'Scooterone', 'Big-wheel scooter', 'Ruote grandi, bauletto', 'Big wheels, top box', 80, [8, 4, 7],
+  V('scooterone', 'bike', 'Scooterone', 'Big-wheel scooter', 'Ruote grandi, bauletto', 'Big wheels, top box', 80, [8, 4, 7, 8, 6, 3],
     'Ruote grandi e bauletto: si mangia le buche e non si ferma mai.', 'Big wheels and a top box: eats potholes and never slows down.'),
-  V('motorino', 'bike', 'Motorino', 'Little motorbike', 'Nudo, nervoso', 'Naked and twitchy', 50, [9, 9, 7],
+  V('motorino', 'bike', 'Motorino', 'Little motorbike', 'Nudo, nervoso', 'Naked and twitchy', 50, [9, 9, 7, 3, 7, 3],
     'Il cinquantino nervoso: due ruote, zero pazienza, mille impennate.', 'The twitchy little bike: two wheels, zero patience, a thousand wheelies.'),
-  V('tascia', 'car', 'Macchina tascia', 'Tamarro hatchback', 'Bassa, rumorosa, tutta adesivi', 'Low, loud, all stickers', 120, [9, 8, 9],
+  V('tascia', 'car', 'Macchina tascia', 'Tamarro hatchback', 'Bassa, rumorosa, tutta adesivi', 'Low, loud, all stickers', 120, [9, 8, 9, 8, 7, 5],
     'La tamarra: bassa, rumorosa, bassi nel baule e adesivi ovunque.', 'The tamarro special: low, loud, bass in the boot and stickers everywhere.'),
 ];
 // Event-only vehicles: not in the garage, never saved as your vehicle (the "corse clandestine" night event swaps one in).
@@ -88,7 +91,7 @@ export const PARTS = [
     O('spinner', 'Spinner', 'Spinners', 45), O('rosa', 'Cerchi rosa', 'Pink rims', 20), O('bianchi', 'Cerchi bianchi', 'White rims', 16)] },
   { id: 'stance', name_it: 'Assetto', name_en: 'Suspension', kinds: LC, opts: [
     O('basso', 'Ribassato', 'Lowered', 20), O('raso', 'Rasoterra', 'Slammed', 35), O('alto', 'Rialzato', 'Lifted', 25)] },
-  { id: 'chrome', name_it: 'Cromature', name_en: 'Trim', opts: [
+  { id: 'chrome', name_it: 'Paraurti', name_en: 'Bodywork', opts: [
     O('cromo', 'Cromature', 'Chrome trim', 22), O('oro', 'Dorature', 'Gold trim', 40), O('nero', 'Nero lucido', 'Gloss black', 18), O('rosa', 'Rosa Palermo', 'Palermo pink', 20)] },
   { id: 'exhaust', name_it: 'Scarico', name_en: 'Exhaust', opts: [
     O('marmitta', 'Marmitta sportiva', 'Sport exhaust', 18), O('doppio', 'Doppio scarico', 'Twin exhaust', 35),
@@ -127,6 +130,97 @@ export const PARTS = [
     O('timpulata', 'Timpulata', 'Timpulata', 150, { desc_it: 'Lo stesso schiaffo, ma volano pure le macchine.', desc_en: 'The same slap, and cars fly too.' }),
     O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400, { desc_it: 'Tieni premuto: tante mani schiaffeggiano tutto quello che hai intorno.', desc_en: 'Hold the button: many hands slap everything around you.' })] },
 ];
+// ---------------------------------------------------------------------------------------------
+// Stats (the owner, 5 December 2026): six, shown in the Garage as bars of STAT_TICKS ticks. A vehicle fills up to 9 with its own stats (VEHICLES), the parts it wears
+// add at most PART_CAP more to each. Every tick of a part changes the handling by `per` percent of the vehicle's own preset (src/vehicle.js applyPreset), and Style
+// raises the fare tips (src/event-fares.js). line_* is what the player reads when they tap the name.
+// ---------------------------------------------------------------------------------------------
+const ST = (id, name_it, name_en, line_it, line_en, per, what_it, what_en) => ({ id, name_it, name_en, line_it, line_en, per, what_it, what_en });
+export const STATS = [
+  ST('V', 'Vilocità', 'Speed', 'Quantu vai forti a tavuliatta.', 'How fast you go flat out.', 4, 'vilocità massima', 'top speed'),
+  ST('R', 'Ripresa', 'Accel', 'Quantu scatti ri fermu e all’uscita râ curva.', 'How quickly you pull away from a stop or out of a turn.', 5, 'spinta rû muturi', 'engine pull'),
+  ST('T', 'Tinuta', 'Grip', 'Quantu poi curvari prima ri sciḍḍicari.', 'How hard you can corner before you slide.', 4, 'tinuta nê curvi', 'cornering grip'),
+  ST('S', 'Stabilità', 'Stability', 'Quantu reggi buchi, sterratu e botti senza ribbaltàriti.', 'How well you take potholes, rough ground and knocks without tipping.', 6, 'stabilità', 'stability'),
+  ST('N', 'Nitro', 'Nitro', 'Quantu dura u nitro e quantu spinci.', 'How long the nitro lasts and how hard it pushes.', 8, 'durata rû nitro', 'nitro time'),
+  ST('St', 'Stile', 'Style', 'Quantu ti talìanu: cchiù stile, cchiù manci rê turisti.', 'How much people stare: more style, bigger tips from tourists.', 3, 'manci', 'tips'),
+];
+export const STAT_TICKS = 15, PART_CAP = 6;
+
+// ---------------------------------------------------------------------------------------------
+// Upgrade trees (the owner, 5 December 2026): every part is a tree like the vehicles' one. A node opens when the one it hangs from (from, '' = stock) is yours,
+// and each is stronger than its parent (gain: ticks per stat, see STATS). The price is TIER_PRICE by tier (src/economy.js).
+// The criterion: the SHAPE climbs the tree and moves the stats; the FINISH (a colour, a sticker design, a horn tune) is a free pick and never does.
+//   look: the PARTS option the model draws for this node ('' = the stock look). No look: the finish picked decides it, from fin { option: tier it opens from }.
+// What the model draws and the wire carries is still a PARTS option (cfg.parts, partCodes), so remote players see the same thing as before; the node is only ours.
+// ---------------------------------------------------------------------------------------------
+const TN = (id, name_it, name_en, tier, from, gain, x = {}) => ({ id, name_it, name_en, tier, from, gain, ...x });
+export const TREES = {
+  rims: { def: 'cromati', fin: { neri: 1, bianchi: 1, cromati: 1, rosa: 1, oro: 3 }, nodes: [
+    TN('lega', 'In lega', 'Alloy', 1, '', { T: 1 }), TN('sportivi', 'Sportivi', 'Sport', 2, 'lega', { T: 1, R: 1 }),
+    TN('larghi', 'Larghi', 'Wide', 3, 'sportivi', { T: 3 }), TN('slick', 'Slick', 'Slicks', 4, 'larghi', { T: 4, S: 1 }),
+    TN('leggeri', 'Leggeri', 'Forged', 3, 'sportivi', { R: 2, T: 1 }), TN('spinner', 'Spinner', 'Spinners', 4, 'leggeri', { R: 3, T: 1, St: 1 }, { look: 'spinner' })] },
+  stance: { nodes: [
+    TN('sportivo', 'Sportivo', 'Sport', 1, '', { T: 1 }, { look: '' }), TN('regolabile', 'Regolabile', 'Adjustable', 2, 'sportivo', { T: 1, S: 1 }, { look: 'basso' }),
+    TN('ribassato', 'Ribassato', 'Lowered', 3, 'regolabile', { T: 3 }, { look: 'basso' }), TN('rasoterra', 'Rasoterra', 'Slammed', 4, 'ribassato', { T: 5, S: -1 }, { look: 'raso' }),
+    TN('rialzato', 'Rialzato', 'Lifted', 3, 'regolabile', { S: 3 }, { look: 'alto' }), TN('fuoristrada', 'Fuoristrada', 'Off-road', 4, 'rialzato', { S: 4, T: 1, V: -1 }, { look: 'alto' })] },
+  chrome: { def: 'cromo', fin: { cromo: 1, nero: 1, rosa: 1, oro: 3 }, nodes: [
+    TN('profili', 'Profili', 'Trim strips', 1, '', { S: 1 }), TN('rinforzati', 'Rinforzati', 'Reinforced', 2, 'profili', { S: 2 }),
+    TN('bullbar', 'Bull bar', 'Bull bar', 3, 'rinforzati', { S: 3 }), TN('rostro', 'Rostro', 'Ram', 4, 'bullbar', { S: 4 }),
+    TN('minigonne', 'Minigonne', 'Side skirts', 3, 'rinforzati', { T: 1, S: 1, V: 1 }), TN('kitlargo', 'Kit largo', 'Wide kit', 4, 'minigonne', { T: 2, S: 1, V: 1 })] },
+  exhaust: { nodes: [
+    TN('marmitta', 'Marmitta sportiva', 'Sport exhaust', 1, '', { R: 1 }, { look: 'marmitta' }), TN('doppio', 'Doppio scarico', 'Twin exhaust', 2, 'marmitta', { R: 1, V: 1 }, { look: 'doppio' }),
+    TN('tromba', 'Tromba', 'Trumpet', 3, 'doppio', { R: 2, V: 1 }, { look: 'tromba' }), TN('sparafiamme', 'Sparafiamme', 'Flamethrower', 4, 'tromba', { R: 2, V: 1, N: 1 }, { look: 'tromba' }),
+    TN('racing', 'Racing', 'Racing', 3, 'doppio', { V: 2, R: 1 }, { look: 'doppio' }), TN('oro', 'Doppio dorato', 'Gold twin', 4, 'racing', { V: 3, R: 1 }, { look: 'oro' })] },
+  spoiler: { nodes: [
+    TN('basso', 'Alettone basso', 'Lip spoiler', 1, '', { T: 1 }, { look: 'basso' }), TN('anatra', 'Coda d’anatra', 'Ducktail', 2, 'basso', { T: 1, V: 1 }, { look: 'anatra' }),
+    TN('gt', 'Alettone GT', 'GT wing', 3, 'anatra', { T: 3 }, { look: 'gt' }), TN('gigante', 'Alettone gigante', 'Giant wing', 4, 'gt', { T: 5, V: -1 }, { look: 'gigante' }),
+    TN('biplano', 'Biplano', 'Biplane', 3, 'anatra', { V: 2, T: 1 }, { look: 'biplano' }), TN('biracing', 'Biplano racing', 'Racing biplane', 4, 'biplano', { V: 3, T: 1 }, { look: 'biplano' })] },
+  neon: { def: 'rosa', fin: { rosa: 1, ciano: 1, verde: 1, viola: 1, ambra: 1 }, nodes: [
+    TN('sotto', 'Neon sotto', 'Underglow', 1, '', { St: 1 }), TN('doppio', 'Neon doppio', 'Double neon', 2, 'sotto', { St: 2 }),
+    TN('arcobaleno', 'Arcobaleno', 'Rainbow', 3, 'doppio', { St: 2, N: 1 }, { look: 'arcobaleno' }), TN('strobo', 'Strobo a tempo', 'Beat strobe', 4, 'arcobaleno', { St: 3, N: 1 }, { look: 'arcobaleno' })] },
+  stickers: { def: 'palermo', fin: { palermo: 1, '800a': 1, numero: 1, rosanero: 2, scacchi: 2, fiamme: 3, trinacria: 3, invidia: 3 }, nodes: [
+    TN('piccoli', 'Adesivi piccoli', 'Small stickers', 1, '', { St: 1 }), TN('strisce', 'Strisce', 'Stripes', 2, 'piccoli', { St: 2 }),
+    TN('grafica', 'Grafica intera', 'Full graphics', 3, 'strisce', { St: 3 }), TN('livrea', 'Livrea da corsa', 'Race livery', 4, 'grafica', { St: 3, N: 1 })] },
+  horn: { def: 'tarantella', fin: { tarantella: 2, fanfara: 2, mandolino: 2 }, nodes: [
+    TN('bip', 'Bip bip', 'Beep beep', 1, '', { St: 1 }, { look: 'bip' }), TN('melodia', 'Melodia', 'Tune', 2, 'bip', { St: 2 }), TN('camion', 'Camion', 'Truck horn', 3, 'melodia', { St: 3 }, { look: 'camion' })] },
+  sub: { nodes: [
+    TN('sub', 'Subwoofer', 'Subwoofer', 1, '', { St: 1 }, { look: 'sub' }), TN('doppio', 'Doppio sub', 'Twin sub', 2, 'sub', { St: 2 }, { look: 'sub' }), TN('impianto', 'Impianto', 'Full system', 3, 'doppio', { St: 3 }, { look: 'sub' })] },
+  roof: { nodes: [
+    TN('antenna', 'Antenna e bandierina', 'Aerial and pennant', 1, '', { St: 1 }, { look: 'antenna' }), TN('insegna', 'Insegna taxi', 'Taxi sign', 2, 'antenna', { St: 2 }, { look: 'insegna' }),
+    TN('megafono', 'Megafono', 'Loudspeaker', 3, 'insegna', { St: 3 }, { look: 'megafono' })] },
+  load: { nodes: [
+    TN('materasso', 'Materasso', 'Mattress', 1, '', { S: 1 }, { look: 'materasso' }), TN('valigie', 'Valigie', 'Suitcases', 2, 'materasso', { S: 2 }, { look: 'valigie' }), TN('casse', 'Casse', 'Crates', 3, 'valigie', { S: 3 }, { look: 'casse' })] },
+  box: { nodes: [TN('bauletto', 'Bauletto', 'Top box', 1, '', { S: 1 }, { look: 'bauletto' }), TN('borse', 'Borse laterali', 'Saddlebags', 2, 'bauletto', { S: 2 }, { look: 'borse' })] },
+  screen: { nodes: [TN('basso', 'Cupolino basso', 'Flyscreen', 1, '', { V: 1 }, { look: 'basso' }), TN('alto', 'Cupolino alto', 'Tall screen', 2, 'basso', { V: 1, S: 1 }, { look: 'alto' })] },
+};
+export const treeOf = part => TREES[part] || null;
+const nodeOf = (part, id) => (TREES[part] ? TREES[part].nodes.find(n => n.id === id) : null);
+const nodeFits = (type, part, n) => (n.look ? partApplies(type, part, n.look) : partOpts(part, type).length > 0);
+// the nodes of a part that fit a base, each with its price and the node it hangs from on that base (a parent that does not fit is skipped, e.g. the top box on the Scooterone)
+export function treeNodes(part, type) {
+  const t = TREES[part]; if (!t || !partOpts(part, type).length) return [];
+  const fit = t.nodes.filter(n => nodeFits(type, part, n)), ids = new Set(fit.map(n => n.id));
+  const up = n => { let f = n.from; while (f && !ids.has(f)) f = nodeOf(part, f).from; return f || ''; };
+  return fit.map(n => ({ ...n, from: up(n), price: TIER_PRICE[n.tier] || 0 }));
+}
+export const treeNode = (part, id, type) => treeNodes(part, type).find(n => n.id === id) || null;
+// the finishes a node takes on a base: option ids of PARTS, those open at its tier ([] when the node has its own look)
+export function nodeFinishes(part, id, type) {
+  const t = TREES[part], n = nodeOf(part, id);
+  if (!t || !n || n.look !== undefined || !t.fin) return [];
+  return Object.keys(t.fin).filter(f => t.fin[f] <= n.tier && partApplies(type, part, f));
+}
+// every finish of a part with the tier it opens from (for the swatch row)
+export const partFinishes = (part, type) => (TREES[part] && TREES[part].fin ? Object.keys(TREES[part].fin).filter(f => partApplies(type, part, f)).map(f => ({ id: f, tier: TREES[part].fin[f] })) : []);
+// what the model draws for a node and a finish
+function lookFor(type, part, id, fin) {
+  const n = nodeOf(part, id); if (!n) return '';
+  if (n.look !== undefined) return n.look;
+  const fs = nodeFinishes(part, id, type), t = TREES[part];
+  return fs.includes(fin) ? fin : fs.includes(t.def) ? t.def : fs[0] || '';
+}
+const clampTick = x => Math.max(-PART_CAP, Math.min(PART_CAP, x));
+export const nodeLook = (type, part, id, fin) => lookFor(type, part, id, fin);
 export const partById = id => PARTS.find(p => p.id === id);
 // The arrotino's half price (src/city-audio.js): whoever finds him has the whole shop at half price for SALE_TIME seconds of play (the clock stands while the game is paused or in the Garage). Not saved.
 export const SALE_TIME = 300;
@@ -154,7 +248,8 @@ export const CATEGORIES = [
 export const categoriesFor = typeId => CATEGORIES.filter(c => c.paint || c.parts.some(p => partOpts(p, typeId).length));
 
 // ---------------------------------------------------------------------------------------------
-// State: st.cfg[base] = { liv, parts } is the saved setup of each base; st.type is the base you drive
+// State: st.cfg[base] = { liv, parts, tree, fin } is the saved setup of each base; st.type is the base you drive.
+// tree { part: node } is the upgrade fitted on each part, fin { part: option } the finish picked for it; parts is what the model draws, kept in step by fitNode.
 // ---------------------------------------------------------------------------------------------
 const st = { type: 'calessino', cfg: {}, owned: {}, cash: 0 };
 let forced = false;       // test link overrides: nothing is saved
@@ -166,7 +261,40 @@ const cleanParts = (type, parts) => {
   if (parts && typeof parts === 'object') for (const p of PARTS) if (!p.power) { const o = parts[p.id]; if (typeof o === 'string' && partApplies(type, p.id, o)) out[p.id] = o; }
   return out;
 };
-const cfgOf = type => st.cfg[type] || (st.cfg[type] = { liv: defaultLivery(type), parts: {} });
+const cfgOf = type => st.cfg[type] || (st.cfg[type] = { liv: defaultLivery(type), parts: {}, tree: {}, fin: {} });
+const ownsNodeKey = (part, id) => !id || !!st.owned[`n:${part}:${id}`];
+// a node fitted on a base: what the model draws follows it (and the finish), the stats follow the node
+function fitNode(type, part, id) {
+  const c = cfgOf(type);
+  if (!id || !treeNode(part, id, type)) { delete c.tree[part]; delete c.parts[part]; return; }
+  c.tree[part] = id;
+  const l = lookFor(type, part, id, c.fin[part]);
+  if (l && partApplies(type, part, l)) c.parts[part] = l; else delete c.parts[part];
+}
+// Before the trees a part option was bought whole (owned 'p:part:option'). Each one opens the node that draws it, or, for a colour or design that is now a finish,
+// the first branch of the tree up to the tier that finish opens at (gold rims: In lega, Sportivi and Larghi), so nothing anyone paid for is lost. Also the first-run present.
+function grantOld(part, opt) {
+  const t = TREES[part]; if (!t) return;
+  const own = n => { while (n) { st.owned[`n:${part}:${n.id}`] = 1; n = n.from ? nodeOf(part, n.from) : null; } };
+  const drawn = t.nodes.find(n => n.look === opt && n.look);
+  if (drawn) { own(drawn); return; }
+  const tier = t.fin && t.fin[opt]; if (!tier) return;
+  let n = t.nodes.find(x => !x.from);
+  while (n && n.tier < tier) n = t.nodes.find(x => x.from === n.id);
+  if (n) own(n);
+}
+// the node to fit for a look option (a saved setup from before the trees, a present, a test link): the one that draws it, else the lowest owned node that takes it as a finish
+function nodeForLook(type, part, opt, owned = true) {
+  const ns = treeNodes(part, type).filter(n => !owned || ownsNodeKey(part, n.id));
+  const drawn = ns.find(n => n.look === opt && n.look);
+  if (drawn) return { id: drawn.id };
+  const f = ns.filter(n => nodeFinishes(part, n.id, type).includes(opt)).sort((a, b) => a.tier - b.tier)[0];
+  return f ? { id: f.id, fin: opt } : null;
+}
+function adoptLooks(type) {   // a setup without nodes: fit the node of every part it draws
+  const c = cfgOf(type);
+  for (const part of Object.keys(c.parts)) if (TREES[part] && !c.tree[part]) { const m = nodeForLook(type, part, c.parts[part]); if (m) { if (m.fin) c.fin[part] = m.fin; fitNode(type, part, m.id); } }
+}
 for (const v of VEHICLES) cfgOf(v.id);
 
 try {
@@ -176,7 +304,12 @@ try {
     if (s.owned && typeof s.owned === 'object') st.owned = s.owned;
     if (Number.isFinite(s.cash)) st.cash = s.cash;   // a debt is kept (charge below)
     if (s.cfg && typeof s.cfg === 'object') {              // ver 2: a setup per base
-      for (const v of VEHICLES) { const c = s.cfg[v.id]; if (c && typeof c === 'object') st.cfg[v.id] = { liv: validLivery(v.id, c.liv) ? c.liv : defaultLivery(v.id), parts: cleanParts(v.id, c.parts) }; }
+      for (const v of VEHICLES) { const c = s.cfg[v.id]; if (c && typeof c === 'object') st.cfg[v.id] = { liv: validLivery(v.id, c.liv) ? c.liv : defaultLivery(v.id), parts: cleanParts(v.id, c.parts), tree: {}, fin: {} }; }
+      if (s.ver >= 3) for (const v of VEHICLES) {           // ver 3: the upgrade trees
+        const c = s.cfg[v.id], my = cfgOf(v.id); if (!c || typeof c !== 'object') continue;
+        if (c.fin && typeof c.fin === 'object') for (const part of Object.keys(TREES)) if (typeof c.fin[part] === 'string' && partApplies(v.id, part, c.fin[part])) my.fin[part] = c.fin[part];
+        if (c.tree && typeof c.tree === 'object') for (const part of Object.keys(TREES)) if (typeof c.tree[part] === 'string' && ownsNodeKey(part, c.tree[part])) fitNode(v.id, part, c.tree[part]);
+      }
     } else {                                               // ver 1: one livery per vehicle and one set of parts worn by whatever you drove
       if (s.liv && typeof s.liv === 'object') for (const v of VEHICLES) if (validLivery(v.id, s.liv[v.id])) cfgOf(v.id).liv = s.liv[v.id];
       if (s.parts && typeof s.parts === 'object') cfgOf(st.type).parts = cleanParts(st.type, s.parts);
@@ -185,11 +318,15 @@ try {
     const old = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
     if (old && typeof old.livery === 'string' && LIVERIES.calessino.some(l => l.id === old.livery)) cfgOf('calessino').liv = old.livery;
   }
+  if (!s || !(s.ver >= 3)) {   // from before the trees: what was bought opens its nodes, what was fitted is fitted again as a node
+    for (const k of Object.keys(st.owned)) { const m = /^p:([^:]+):(.+)$/.exec(k); if (m && TREES[m[1]]) grantOld(m[1], m[2]); }
+    for (const v of VEHICLES) adoptLooks(v.id);
+  }
 } catch (e) { /* storage unavailable or damaged: defaults */ }
 
 function save() {
   if (forced) return;
-  try { localStorage.setItem(KEY, JSON.stringify({ ver: 2, type: st.type, cfg: st.cfg, owned: st.owned, cash: st.cash })); } catch (e) { /* storage unavailable */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ver: 3, type: st.type, cfg: st.cfg, owned: st.owned, cash: st.cash })); } catch (e) { /* storage unavailable */ }
 }
 const emit = () => { for (const f of listeners) { try { f(); } catch (e) { console.warn('garage listener', e); } } };
 
@@ -198,6 +335,7 @@ if (params.get('own') === 'all') {
   forced = true;
   for (const v of VEHICLES) st.owned['v:' + v.id] = 1;
   for (const p of PARTS) for (const o of p.opts) st.owned[`p:${p.id}:${o.id}`] = 1;
+  for (const part of Object.keys(TREES)) for (const n of TREES[part].nodes) st.owned[`n:${part}:${n.id}`] = 1;
 }
 if (params.has('veh') || params.has('liv') || params.has('parts')) {
   forced = true;
@@ -207,6 +345,8 @@ if (params.has('veh') || params.has('liv') || params.has('parts')) {
     const raw = {};
     for (const kv of params.get('parts').split(',')) { const [k, o] = kv.split(':'); if (k && o && partById(k)) raw[k] = o; }
     cfgOf(st.type).parts = cleanParts(st.type, raw);
+    const c = cfgOf(st.type); c.tree = {};
+    for (const part of Object.keys(c.parts)) if (TREES[part]) { const m = nodeForLook(st.type, part, c.parts[part], false); if (m) c.tree[part] = m.id; }   // the stats of what is shown
   }
 }
 
@@ -234,7 +374,40 @@ export const garage = {
   // everything below changes the saved state and notifies listeners
   setVehicle(id) { if (!VEHICLES.some(v => v.id === id)) return; st.type = id; save(); emit(); },
   setLivery(id, type = st.type) { if (!validLivery(type, id)) return; cfgOf(type).liv = id; save(); emit(); },
-  setPart(part, opt, type = st.type) { if (partById(part)?.power) return; if (opt && partApplies(type, part, opt)) cfgOf(type).parts[part] = opt; else delete cfgOf(type).parts[part]; save(); emit(); },
+  setPart(part, opt, type = st.type) {
+    if (partById(part)?.power) return;
+    if (TREES[part]) { const m = opt && nodeForLook(type, part, opt); if (m && m.fin) cfgOf(type).fin[part] = m.fin; fitNode(type, part, m ? m.id : ''); save(); emit(); return; }   // a look on a tree part: its node
+    if (opt && partApplies(type, part, opt)) cfgOf(type).parts[part] = opt; else delete cfgOf(type).parts[part]; save(); emit();
+  },
+  // ---- the upgrade trees ----
+  ownsNode: (part, id) => ownsNodeKey(part, id),
+  nodeOf(part, type = st.type) { return cfgOf(type).tree[part] || ''; },
+  finPick(part, type = st.type) { return cfgOf(type).fin[part] || ''; },   // the finish last picked for a part, kept while a node without finishes is fitted
+  finOf(part, type = st.type) { const c = cfgOf(type), id = c.tree[part]; return id && nodeOf(part, id).look === undefined ? c.parts[part] || '' : ''; },
+  // a node can be bought once the one it hangs from is yours ('' = what it hangs from when it is stock)
+  nodeLockedBy(part, id, type = st.type) { const n = treeNode(part, id, type); return n && n.from && !ownsNodeKey(part, id) && !ownsNodeKey(part, n.from) ? n.from : null; },
+  nodePrice(part, id, type = st.type) { const n = treeNode(part, id, type); return n ? this.price(n.price) : 0; },
+  setNode(part, id, type = st.type) { if (id && !ownsNodeKey(part, id)) return; fitNode(type, part, id); save(); emit(); },
+  setFinish(part, fin, type = st.type) { const c = cfgOf(type); if (!c.tree[part] || !nodeFinishes(part, c.tree[part], type).includes(fin)) return; c.fin[part] = fin; fitNode(type, part, c.tree[part]); save(); emit(); },
+  buyNode(part, id, type = st.type) {
+    if (ownsNodeKey(part, id)) return true;
+    if (!treeNode(part, id, type) || this.nodeLockedBy(part, id, type)) return false;
+    const pr = this.nodePrice(part, id, type); if (st.cash < pr) return false;
+    st.cash -= pr; st.owned[`n:${part}:${id}`] = 1; save(); emit(); return true;
+  },
+  // the ticks the fitted parts add to each stat ({ V, R, T, S, N, St }, each within ±PART_CAP); over = { part, id } swaps one node for a preview ('' = stock)
+  bonusOf(type = st.type, over = null) {
+    const out = {}; for (const s of STATS) out[s.id] = 0;
+    if (!VEHICLES.some(v => v.id === type)) return out;
+    const tree = { ...cfgOf(type).tree }; if (over) { if (over.id) tree[over.part] = over.id; else delete tree[over.part]; }
+    for (const part of Object.keys(tree)) { const n = treeNode(part, tree[part], type); if (n) for (const k of Object.keys(n.gain)) out[k] += n.gain[k]; }
+    for (const k of Object.keys(out)) out[k] = clampTick(out[k]);
+    return out;
+  },
+  // [{ stat, base, bonus }] for the bars
+  statsOf(type = st.type, over = null) { const v = vehicleById(type), b = this.bonusOf(type, over); return STATS.map((s, i) => ({ stat: s, base: (v.stats && v.stats[i]) || 0, bonus: b[s.id] })); },
+  // Style raises the fare tips (src/event-fares.js): STATS' per percent for every tick of the vehicle you drive, its own and its parts'
+  tipMul() { const i = STATS.findIndex(s => s.id === 'St'), v = vehicleById(st.type); return 1 + STATS[i].per / 100 * Math.max(0, ((v.stats && v.stats[i]) || 0) + this.bonusOf(st.type).St); },
   buyVehicle(id) {
     const v = vehicleById(id); if (this.ownsVehicle(id)) return true;
     const pr = this.price(v.price); if (st.cash < pr) return false;
@@ -249,7 +422,7 @@ export const garage = {
     st.cash -= pr; st.owned[ownedKey.p(part, opt)] = 1; save(); emit(); return true;
   },
   // a present from the first-run screens (src/garage-ui.js): yours without paying
-  gift(part, opt) { if (!this.partPrice(part, opt)) return; st.owned[ownedKey.p(part, opt)] = 1; save(); emit(); },
+  gift(part, opt) { if (!this.partPrice(part, opt)) return; st.owned[ownedKey.p(part, opt)] = 1; grantOld(part, opt); save(); emit(); },
   // Fines (src/police.js): takes at most what the wallet holds and returns what was actually taken.
   debit(amount) { amount = Math.min(Math.max(0, Math.round(+amount) || 0), Math.max(0, st.cash)); if (amount > 0) { st.cash -= amount; save(); emit(); } return amount; },
   // A price that is paid whatever the wallet holds (src/event-penna.js): the wallet may go below zero. Returns what was taken.
