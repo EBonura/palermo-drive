@@ -896,14 +896,16 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     step = n; pending = null; hv = null; D.ver++;
     if (n === 1) sel = garage.type;
     if (n === 2) { if (garage.ownsVehicle(sel)) garage.setVehicle(sel); else sel = garage.type; if (!groupsOf(sel).some(g => g[0] === group)) group = 'stile'; if (!catsOf(group, sel).includes(cat)) cat = catsOf(group, sel)[0]; }
-    paintAll(); showPreview(); focusFirst(); moveIn(0, 14);
+    // the band crossfades (the old cards leave on the same clock as the new ones arrive), so it is never empty between two sections
+    const old = elBand.childElementCount ? goingOut(elBand) : null;
+    paintAll(); showPreview(); focusFirst(); moveIn(0, 14); if (old) old(0);
   }
   function setGroup(g) {
     if (g === 'mezzi') { if (step !== 1) toStep(1); return; }
     if (step === 2 && g === group) return;
     group = g; cat = null; toStep(2);
   }
-  function setCat(c) { if (c === cat) return; cat = c; pending = null; hv = null; paintAll(); showPreview(); slideIn([elBand.querySelector('.gx-body'), ...elInfo.children], 0, 14); }
+  function setCat(c) { if (c === cat) return; cat = c; pending = null; hv = null; const old = goingOut(elBand); paintAll(); old(0); showPreview(); slideIn([elBand.querySelector('.gx-body'), ...elInfo.children], 0, 14); }
   const bodyIn = () => slideIn([elBand.querySelector('.gx-body')], 0, 14);
   function setRail(r) { if (r === D.rail) return; D.rail = r; paintAll(); bodyIn(); }
   function goBack() {
