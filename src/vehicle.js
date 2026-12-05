@@ -585,9 +585,9 @@ export function createVehicle(env) {
   // ---------- camera ----------
   const camState = { mode: -1, init: false, pos: new THREE.Vector3(), lookY: 0, lookLag: false };
   let cockpit = null, carCabin = null, busCabin = null, tablet = null, phone = null, mirrors = null, lastCameraMode = null, interiorActive = false;
-  const carCameraNames = ['Esterna', 'Interna', 'Cofano', 'Distante', 'Interna con tablet', 'Interna con specchietti', 'Dall’alto'];
-  const otherCameraNames = ['Esterna', 'Distante', 'Cofano', 'Dall’alto'];
-  const carCameraEnglish = ['Chase', 'Cockpit', 'Hood', 'Far chase', 'Cockpit with tablet', 'Cockpit with mirrors', 'Top-down'];
+  const carCameraNames = ['Ri fora', 'Ri rintra', 'Cofanu', 'Luntanu', 'Tablet', 'Specchi', 'Ri supra'];   // the same names as the camera row in Opzioni (src/ui.js cam0-cam6)
+  const otherCameraNames = ['Ri fora', 'Luntanu', 'Cofanu', 'Ri supra'];
+  const carCameraEnglish = ['Chase', 'Cockpit', 'Hood', 'Far chase', 'Tablet', 'Mirrors', 'Top-down'];
   const otherCameraEnglish = ['Chase', 'Far chase', 'Hood', 'Top-down'];
   // Model-space driver eye, below the roof and behind the front glass.
   // The taxi and the two police models use the same sedan shell.
