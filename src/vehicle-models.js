@@ -30,6 +30,8 @@ function addWheel(K, W, style, rimOpt, M) {
     K.stage = null;
   } else if (style === 'lapa') {
     S.add(MAT.white, cylX(r * 0.78, r * 0.78, w + 0.012, 14)); S.add(MAT.chrome, cylX(r * 0.4, r * 0.4, w + 0.026, 10)); S.add(MAT.dark, box(w + 0.03, 0.03, r * 0.5));
+  } else if (style === 'ape') { // the Ape's little steel wheel: a fat tyre, a pressed rim sunk into it, a dark hub cap and the ring of nuts. The rim is of a material that casts a shadow like the tyre, so a wheel is one mesh
+    S.add(RIM_STEEL, cylX(r * 0.6, r * 0.6, w + 0.008, 12)); S.add(RIM_WELL, cylX(r * 0.4, r * 0.4, w + 0.016, 10)); S.add(RIM_STEEL, cylX(r * 0.17, r * 0.17, w + 0.04, 8));
   } else if (style === 'bike') {
     S.add(MAT.alu, cylX(r * 0.74, r * 0.74, w + 0.01, 14)); S.add(MAT.chrome, cylX(r * 0.2, r * 0.2, w + 0.03, 10)); spokes(MAT.dark, 3, 1.3, 0.1);
   } else { // flashy stock rims of the tamarro car: dark dish, chrome star, gold hub
@@ -42,6 +44,8 @@ function addWheel(K, W, style, rimOpt, M) {
     K.stage = null;
   }
 }
+
+const RIM_STEEL = new THREE.MeshStandardMaterial({ color: '#c9ccce', roughness: 0.5, metalness: 0.35 }), RIM_WELL = new THREE.MeshStandardMaterial({ color: '#3a3c40', roughness: 0.7, metalness: 0.2 });
 
 // Decal quad on a flat surface. face: 'x+' 'x-' 'z-' 'z+' 'y+'. w along the reading direction, h across.
 function decal(T, key, cx, cy, cz, w, h, face) {
@@ -160,31 +164,90 @@ function buildCassone(K, M, P, A) {
   });
 }
 
+// The Lapa 50 is the little Ape van (the "furgoncino"), drawn after the real thing: a cab narrower than the load box that tapers to a blunt prow, one headlamp in the
+// middle of the nose, a big raked windscreen, the single front wheel in the open under the nose with its mudguard, small steel wheels, a plain box with two rear doors.
+// Model units like the other lape (the kit scales them by 0.86): the wheels, the seat, the handlebar and the pivots are where they were, so the driver, the physics and the
+// tuning parts are untouched. The body is now as long as the 2.7 m the game takes it for (A.len), so the lamps src/vehicle.js mounts at that length sit on the panels.
 function buildLapa50(K, M, P, A) {
   const s = 0.86; K.s = s;
   K.spec.tiltPivot = [0, 0.45 * s, 0]; K.spec.barPos = [0, 1.12 * s, 0.62 * s];
   K.group('tilt', [0, 0.45 * s, 0]).group('bar', [0, 1.12 * s, 0.62 * s]);
-  const T = K.on('tilt');
-  lapaFront(K, M, { tailZ: -1.3, rims: P.rims });
-  // cab roof, then a van box behind it
-  T.add(M.trim, box(1.36, 0.06, 0.9), 0, 1.84, 0.34);
-  for (const sx of [-1, 1]) { T.add(MAT.glass, box(0.02, 0.5, 0.7), sx * 0.66, 1.5, 0.36); T.add(M.body, box(0.04, 0.34, 0.9), sx * 0.66, 0.98, 0.35); T.add(M.trim, box(0.05, 0.98, 0.05), sx * 0.66, 1.3, -0.1); }
-  T.add(M.body, box(1.32, 1.0, 1.3), 0, 1.06, -0.72);       // van box
-  T.add(M.trim, box(1.34, 0.08, 1.32), 0, 1.6, -0.72);       // roof edge
-  T.add(M.body, box(1.3, 0.06, 1.46), 0, 0.5, -0.8);         // sill
-  T.add(MAT.dark, box(0.02, 0.8, 0.02), 0, 1.06, -1.38); T.add(MAT.dark, box(1.0, 0.02, 0.02), 0, 1.0, -1.375);
-  for (const sx of [-1, 1]) { T.add(M.arch || M.body, cylX(0.29, 0.29, 0.2, 14, false, 0, PI), sx * 0.66, 0.23, -0.7); T.add(M.trim, box(0.03, 0.12, 1.1), sx * 0.67, 1.1, -0.72); T.add(MAT.glass, box(0.02, 0.26, 0.5), sx * 0.67, 1.3, -0.5); }
-  T.add(MAT.tail, box(0.12, 0.05, 0.03), 0.52, 0.7, -1.38); T.add(MAT.tail, box(0.12, 0.05, 0.03), -0.52, 0.7, -1.38);
+  const T = K.on('tilt'), B = K.on('bar');
+  const Z0 = -0.14, Z1 = 0.84, ZW = 1.3, ZN = 1.6, ZB = -1.6, BW = 0.66, BH = 1.82;   // cab back, wheel recess, windscreen foot, nose tip, box tail; half width and height of the box
+  const hw = z => 0.62 - (z - Z0) * (0.12 / (ZW - Z0)), yaw = Math.atan2(0.12, ZW - Z0);   // half width of the cab at z (it narrows forwards), and the angle of its flanks
+  const ring = (y, za, zb, xa = hw(za), xb = hw(zb)) => [[-xa, y, za], [xa, y, za], [xb, y, zb], [-xb, y, zb]];
+  const solid = (mat, lo, hi) => T.add(mat, hexa([...lo, ...hi]));
+  // chassis and seat stay on a stripped vehicle; everything else is bodywork (stage 1)
+  T.add(MAT.dark, box(0.96, 0.1, 2.3), 0, 0.27, -0.35);
+  T.add(MAT.seat, box(0.55, 0.28, 0.45), 0, 0.92, 0.18); T.add(MAT.seat, box(0.55, 0.42, 0.09), 0, 1.2, -0.07);
+  K.stage = 1;
+  // --- cab: tub, raised nose over the front wheel, prow in two facets, thin flanks up to the waist ---
+  solid(M.body, ring(0.34, Z0, Z1), ring(0.8, Z0, Z1));
+  solid(M.body, ring(0.52, Z1, ZW), ring(0.8, Z1, ZW));
+  solid(M.body, ring(0.52, ZW, 1.5, hw(ZW), 0.38), ring(1.02, ZW, 1.5, hw(ZW), 0.38));
+  solid(M.body, ring(0.56, 1.5, ZN, 0.38, 0.25), [[-0.38, 1.02, 1.5], [0.38, 1.02, 1.5], [0.25, 0.97, ZN], [-0.25, 0.97, ZN]]);
+  for (const sx of [-1, 1]) {
+    const o = z => sx * hw(z), i = z => sx * (hw(z) - 0.04);
+    T.add(M.body, hexa([[o(Z0), 0.8, Z0], [o(ZW), 0.8, ZW], [i(ZW), 0.8, ZW], [i(Z0), 0.8, Z0], [o(Z0), 1.02, Z0], [o(ZW), 1.02, ZW], [i(ZW), 1.02, ZW], [i(Z0), 1.02, Z0]]));
+    // posts, the side glass with its quarter-light bar, door seams and handle, the mirror on its stalk, the indicator
+    T.limb(M.body, [sx * 0.475, 1.0, ZW - 0.01], [sx * 0.455, 1.86, 0.87], 0.06);
+    T.limb(M.body, [sx * 0.595, 1.0, Z0 + 0.03], [sx * 0.575, 1.86, Z0 + 0.01], 0.06);
+    const gx = (z, top) => sx * ((top ? 0.6 - (z - Z0) * 0.11 : hw(z)) - 0.02);
+    T.add(MAT.glass, hexa([[gx(Z0), 1.02, Z0 + 0.04], [gx(ZW), 1.02, ZW - 0.04], [gx(ZW) - sx * 0.012, 1.02, ZW - 0.04], [gx(Z0) - sx * 0.012, 1.02, Z0 + 0.04],
+      [gx(Z0, 1), 1.85, Z0 + 0.03], [gx(0.86, 1), 1.85, 0.86], [gx(0.86, 1) - sx * 0.012, 1.85, 0.86], [gx(Z0, 1) - sx * 0.012, 1.85, Z0 + 0.03]]));
+    T.limb(MAT.dark, [sx * (hw(0.9) - 0.012), 1.02, 0.9], [sx * (0.6 - 1.0 * 0.11 - 0.012), 1.85, 0.72], 0.025);
+    for (const z of [0, 0.86]) T.add(MAT.dark, box(0.012, 0.62, 0.016), sx * (hw(z) + 0.001), 0.7, z, 0, -sx * yaw, 0);
+    T.add(MAT.dark, box(0.012, 0.016, 0.86), sx * (hw(0.43) + 0.001), 0.39, 0.43, 0, -sx * yaw, 0);
+    T.add(MAT.dark, box(0.03, 0.03, 0.1), sx * (hw(0.1) + 0.01), 0.82, 0.1, 0, -sx * yaw, 0);
+    T.limb(MAT.dark, [sx * 0.5, 1.12, 1.2], [sx * 0.69, 1.3, 1.24], 0.018); T.add(MAT.dark, box(0.1, 0.16, 0.03), sx * 0.72, 1.36, 1.24);
+    T.add(MAT.orange, box(0.09, 0.06, 0.03), sx * 0.335, 0.8, 1.56, 0, sx * 0.92, 0);
+    // rear wheel under the box, an open arch lip over it
+    const wr = K.wheel(sx * 0.66, 0.23, -0.7, 0.23, 0.15, false); addWheel(K, wr, 'ape', P.rims);
+    T.add(M.body, cylX(0.3, 0.3, 0.2, 12, true, 0, PI), sx * 0.66, 0.23, -0.7);
+    // the waist stripe along the box and the door, the box's rain gutter, tail lamp, door handle and hinges
+    T.add(M.trim, box(0.016, 0.1, Z0 - 0.14 - ZB), sx * (BW + 0.002), 0.93, (Z0 - 0.04 + ZB) / 2); T.add(M.trim, box(0.012, 0.1, 0.82), sx * (hw(0.43) + 0.002), 0.93, 0.43, 0, -sx * yaw, 0);
+    T.add(M.body, box(0.02, 0.03, Z0 - 0.04 - ZB), sx * (BW + 0.004), BH - 0.14, (Z0 - 0.04 + ZB) / 2);
+    T.add(MAT.tail, box(0.14, 0.07, 0.03), sx * 0.52, 0.7, ZB - 0.004); T.add(MAT.dark, box(0.05, 0.04, 0.03), sx * 0.2, 1.0, ZB - 0.006);
+    for (const y of [0.62, 1.5]) T.add(MAT.dark, box(0.03, 0.07, 0.03), sx * (BW - 0.03), y, ZB - 0.004);
+  }
+  // roof (a crowned lid with a brow over the screen), back wall, windscreen in its rubber, wiper, dash, steering column
+  solid(M.body, [[-0.6, 1.84, Z0 - 0.03], [0.6, 1.84, Z0 - 0.03], [0.49, 1.84, 0.92], [-0.49, 1.84, 0.92]], [[-0.6, 1.89, Z0 - 0.03], [0.6, 1.89, Z0 - 0.03], [0.48, 1.89, 0.86], [-0.48, 1.89, 0.86]]);
+  solid(M.body, [[-0.6, 1.89, Z0 - 0.03], [0.6, 1.89, Z0 - 0.03], [0.48, 1.89, 0.86], [-0.48, 1.89, 0.86]], [[-0.52, 1.925, Z0 + 0.03], [0.52, 1.925, Z0 + 0.03], [0.42, 1.925, 0.74], [-0.42, 1.925, 0.74]]);
+  T.add(M.body, box(1.2, 0.86, 0.05), 0, 1.43, Z0 - 0.005);
+  { const rake = Math.atan2(ZW - 0.02 - 0.87, 0.84), W = K.on('tilt', 0, 1.02, ZW - 0.02, -rake, 0, 0);
+    W.add(MAT.glass, box(0.9, 0.92, 0.016), 0, 0.47, 0);
+    W.add(MAT.dark, box(0.96, 0.04, 0.03), 0, 0.01, 0); W.add(MAT.dark, box(0.92, 0.03, 0.03), 0, 0.925, 0);
+    W.add(MAT.dark, box(0.42, 0.014, 0.014), 0.14, 0.1, 0.02, 0, 0, 0.16); W.add(MAT.dark, box(0.02, 0.05, 0.03), -0.06, 0.05, 0.015); }
+  T.add(MAT.dark, box(0.9, 0.05, 0.2), 0, 1.0, 1.19); T.limb(MAT.dark, [0, 1.06, 0.66], [0, 0.8, 1.02], 0.035);
+  // nose: the one headlamp in its dark bezel, the bumper bar under it
+  T.add(MAT.dark, box(0.36, 0.17, 0.02), 0, 0.76, ZN); T.add(MAT.lamp, box(0.3, 0.12, 0.03), 0, 0.76, ZN + 0.004);
+  T.add(MAT.dark, box(0.56, 0.07, 0.07), 0, 0.59, ZN - 0.005); T.add(MAT.dark, box(0.07, 0.07, 0.2), 0.3, 0.59, ZN - 0.11, 0, 0.66, 0); T.add(MAT.dark, box(0.07, 0.07, 0.2), -0.3, 0.59, ZN - 0.11, 0, -0.66, 0);
+  // --- load box: sides down to just over the wheels, a crowned roof, two doors with their seam, hinges, handles, the number plate ---
+  T.add(M.body, prism([-BW, BW, ZB, Z0 - 0.04], 0.42, [-BW, BW, ZB, Z0 - 0.04], BH - 0.07));
+  T.add(M.body, prism([-BW, BW, ZB, Z0 - 0.04], BH - 0.07, [-BW + 0.07, BW - 0.07, ZB + 0.05, Z0 - 0.09], BH));
+  T.add(MAT.dark, box(0.016, 1.2, 0.016), 0, 1.1, ZB - 0.002); T.add(MAT.dark, box(1.22, 0.016, 0.016), 0, 0.49, ZB - 0.002);
+  T.add(MAT.white, box(0.3, 0.1, 0.02), 0, 0.57, ZB - 0.004);
+  T.add(MAT.dark, box(1.1, 0.07, 0.06), 0, 0.4, ZB + 0.01);
+  K.stage = null;
+  // handlebar (turns with the front wheel)
+  B.add(MAT.chrome, cylX(0.015, 0.015, 0.7, 8), 0, 0, 0); B.add(MAT.chrome, box(0.03, 0.2, 0.03), 0, -0.1, 0);
+  for (const sx of [-1, 1]) B.add(MAT.dark, cylX(0.022, 0.022, 0.1, 8), sx * 0.36, 0, 0);
+  // front wheel with its fork and the deep mudguard that turns with it
+  const wf = K.wheel(0, 0.23, 1.15, 0.23, 0.15, true);
+  for (const sx of [-1, 1]) wf.p.add(MAT.dark, box(0.025, 0.5, 0.04), sx * 0.1, 0.25, 0);
+  wf.p.add(M.body, cylX(0.285, 0.285, 0.21, 12, false, -0.25, PI * 0.82), 0, 0, 0);
+  addWheel(K, wf, 'ape', P.rims);
   const k = s;
   Object.assign(A, {
-    kind: 'lapa', spoil: { y: 1.7 * k, z: -1.42 * k, w: 1.2, h: 0.14 }, neon: { x: 0.57, z0: -1.25, z1: 1.0, y: 0.22 }, glow: { w: 2.3, l: 3.4, z: -0.1 },
-    roof: { y: 1.87, z: 0.34, w: 1.1 }, rack: { y: 1.65, z: -0.72, w: 1.1, l: 1.1 },   // the roof and rack anchors are in model units (the kit scales them)
-    flank: { x: 0.675 * k, y: 1.06 * k, z: -0.72 * k, l: 1.0, h: 0.6 * k }, top: null, back: { y: 1.0 * k, z: -1.4 * k, w: 0.8, h: 0.5 * k }, front: { y: 0.74 * k, z: 1.43 * k, w: 0.3, h: 0.3 },
-    // the van box's own skin, in model units like all the geometry: under the side stripe and over the arches, and on the doors above their bars
-    decals: { flank: { x: 0.672, y: 0.8, z: -0.72, l: 1.2, h: 0.4 }, back: { y: 1.27, z: -1.395, w: 0.9, h: 0.3 }, front: { y: 0.74, z: 1.43, w: 0.34, h: 0.34 } },
-    exh: [[0.28, 0.28, -1.3], [-0.28, 0.28, -1.3]], tails: [[-0.52 * k, 0.7 * k, -1.39 * k], [0.52 * k, 0.7 * k, -1.39 * k]], sub: { x: 0, y: 0.62, z: -1.6, w: 0.8, h: 0.36, d: 0.3 },
+    kind: 'lapa', spoil: { y: (BH + 0.06) * k, z: (ZB - 0.04) * k, w: 1.2, h: 0.14 }, neon: { x: 0.57, z0: -1.3, z1: 0.7, y: 0.22 }, glow: { w: 2.3, l: 3.4, z: -0.1 },
+    roof: { y: 1.93, z: 0.34, w: 0.9 }, rack: { y: BH + 0.01, z: -0.88, w: 1.1, l: 1.2 },   // the roof and rack anchors are in model units (the kit scales them)
+    flank: { x: 0.675 * k, y: 1.06 * k, z: -0.88 * k, l: 1.1, h: 0.6 * k }, top: null, back: { y: 1.0 * k, z: (ZB - 0.02) * k, w: 0.8, h: 0.5 * k }, front: { y: 0.76 * k, z: ZN * k, w: 0.3, h: 0.3 },
+    heads: [[0, 0.76 * k, ZN * k - 0.06]],   // the one lamp, on the nose
+    // the van box's own skin, in model units like all the geometry: on the tall panel over the side stripe, on the doors above their handles, and a small one over the headlamp
+    decals: { flank: { x: BW + 0.012, y: 1.3, z: -0.88, l: 1.3, h: 0.44 }, back: { y: 1.36, z: ZB - 0.015, w: 0.9, h: 0.3 }, front: { y: 0.91, z: ZN + 0.004, w: 0.11, h: 0.1 } },
+    exh: [[0.28, 0.28, -1.42], [-0.28, 0.28, -1.42]], tails: [[-0.52 * k, 0.7 * k, -1.34], [0.52 * k, 0.7 * k, -1.34]], sub: { x: 0, y: 0.62, z: -1.6, w: 0.8, h: 0.36, d: 0.3 },
     seats: [{ x: -0.22, z: -0.4, y: 0.75 }, { x: 0.22, z: -0.4, y: 0.75 }], barK: 0.9, steerMax: 0.66, tipMax: 0.2, track: 0.66 * k, rearTrack: 0.66 * k, wheelR: 0.23 * k, len: 2.7,
-    chrome(C, m) { C.add(m, box(0.06, 0.06, 2.0), 0.7, 0.3, -0.2); C.add(m, box(0.06, 0.06, 2.0), -0.7, 0.3, -0.2); C.add(m, box(1.0, 0.05, 0.05), 0, 1.95, 0.84); C.add(m, box(0.04, 0.5, 0.04), 0.36, 0.78, 1.43); C.add(m, box(0.04, 0.5, 0.04), -0.36, 0.78, 1.43); },
+    chrome(C, m) { C.add(m, box(0.05, 0.05, 1.5), 0.68, 0.38, -0.85); C.add(m, box(0.05, 0.05, 1.5), -0.68, 0.38, -0.85); C.add(m, box(0.86, 0.04, 0.04), 0, 1.92, 0.84); C.add(m, box(0.035, 0.44, 0.035), 0.2, 0.74, ZN + 0.04); C.add(m, box(0.035, 0.44, 0.035), -0.2, 0.74, ZN + 0.04); },
   });
 }
 
