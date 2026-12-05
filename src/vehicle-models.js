@@ -1,4 +1,4 @@
-// The seven vehicles and the tamarro parts, as merged-geometry templates. Owned by the driving work.
+// The garage vehicles and the tamarro parts, as merged-geometry templates. Owned by the driving work.
 //   buildVehicleModel({ type, livery, parts }) -> a rig for one vehicle (used for the local car and for remote players, src/online/online.js)
 // A rig is { root, lean, tilt, bar, wheels, meshes, ... , pose(p), dispose() }, see instantiate() at the bottom.
 // Everything is built from boxes, cylinders and spheres in car-frame coordinates (origin on the ground under the middle of the
@@ -447,6 +447,132 @@ function buildTascia(K, M, P, A) {
 
 
 // ===================================================================================================================
+// THE CAMION: the forward-control Italian lorry of the fifties to the seventies that still works the Sicilian markets. A flat-fronted cab on its front axle with a
+// split windscreen, the wide barred grille, round lamps low over the bumper, black wings, mirrors on arms; two axles (twin rear wheels) under a wooden-floored
+// bed with a headboard, drop sides and a tailgate in the body's colour, a load under its tarpaulin and crates of fruit. 8.9 m long, 2.5 m wide, no badge.
+// ===================================================================================================================
+const CANVAS_TARP = colMat('#b7a57a', 0.95), ORANGES = colMat('#e8861c', 0.8);
+// A lorry wheel: a tall tyre on a painted steel disc, the hub standing proud at the front, twin tyres with a deep dish at the back. One mesh while the rim is stock.
+function truckWheel(K, W, rimOpt, M, twin) {
+  const r = W.r, w = W.w, S = W.s, sd = Math.sign(W.cx) || 1;
+  if (twin) { S.add(MAT.tyre, cylX(r, r, 0.29, 14), sd * (w / 2 - 0.145)); S.add(MAT.tyre, cylX(r, r, 0.29, 8), -sd * (w / 2 - 0.145)); }
+  else S.add(MAT.tyre, cylX(r, r, w, 14));
+  const rm = rimOpt === 'oro' ? MAT.gold : rimOpt === 'neri' ? MAT.black : (rimOpt === 'cromati' || rimOpt === 'spinner') ? MAT.chrome : rimOpt === 'rosa' ? PINKM : rimOpt === 'bianchi' ? MAT.white : null;
+  K.stage = rm ? 1 : 0;   // the stock rim is in the trim paint and stays with the tyre; a chosen one is a tuning part
+  const rim = rm || M.trim, hubOut = (a, b, len, x) => S.add(rim, sd > 0 ? cylX(b, a, len, 8) : cylX(a, b, len, 8), sd * x);
+  S.add(rim, cylX(r * 0.6, r * 0.6, w + 0.012, 12));
+  if (twin) { S.add(RIM_WELL, cylX(r * 0.44, r * 0.44, w + 0.02, 10)); hubOut(r * 0.24, r * 0.24, 0.1, w / 2 - 0.02); }
+  else hubOut(r * 0.3, r * 0.17, 0.16, w / 2 + 0.05);
+  if (rimOpt === 'spinner') { K.stage = 1;
+    for (let k = 0; k < 3; k++) W.x.add(MAT.chrome, box(0.02, r * 0.17, r * 1.5), sd * (w / 2 + 0.14), 0, 0, k * PI / 3);
+    W.x.add(MAT.gold, cylX(r * 0.16, r * 0.16, 0.04, 8), sd * (w / 2 + 0.15), 0, 0); }
+  K.stage = null;
+}
+function buildCamion(K, M, P, A) {
+  const TP = [0, 0.7, 0], BAR = [0.6, 2.0, 3.72];
+  K.spec.tiltPivot = TP; K.spec.barPos = BAR;
+  K.group('tilt', TP).group('bar', BAR);
+  const T = K.on('tilt'), B = K.on('bar'), H = (m, pts) => T.add(m, hexa(pts));
+  const WR = 0.52, ZFA = 3.15, ZRA = -1.6;                                       // wheel radius, front and rear axles (wheelbase 4.75 m)
+  const CW = 1.2, ZN = 4.3, ZC = 4.08, ZK = 2.42, yW = 1.86, yR = 2.55;         // cab: half width, nose, where the nose starts to narrow, back wall, waist, roof rail
+  const BW = 1.24, ZH = 2.3, ZT = -4.45, yF = 1.32, yS = 1.9;                   // bed: half width, headboard, tail, floor, top of the sides
+  const zb = (ZH + ZT) / 2, lb = ZH - ZT;
+  // a strip bent round an axle (a wing): n flat pieces between the angles a0 and a1 (from the nose, upwards), x0 to x1 wide
+  const arc = (mat, cz, cy, x0, x1, r0, r1, a0, a1, n) => { for (let i = 0; i < n; i++) {
+    const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n, p = (t, r) => [cy + r * Math.sin(t), cz + r * Math.cos(t)];
+    H(mat, [[x0, ...p(a, r0)], [x1, ...p(a, r0)], [x1, ...p(b, r0)], [x0, ...p(b, r0)], [x0, ...p(a, r1)], [x1, ...p(a, r1)], [x1, ...p(b, r1)], [x0, ...p(b, r1)]]); } };
+
+  // ---- what the ZEN leaves: the ladder frame, the axles, the engine under the cab, the tank, the spare under the tail, the steering column ----
+  for (const sx of [-1, 1]) T.add(MAT.dark, box(0.1, 0.24, 8.3), sx * 0.43, 0.9, -0.2);
+  for (const z of [-4.28, -0.4, 3.9]) T.add(MAT.dark, box(0.86, 0.1, 0.1), 0, 0.9, z);
+  T.add(MAT.dark, box(2.0, 0.1, 0.12), 0, WR - 0.02, ZFA); T.add(MAT.dark, box(1.5, 0.17, 0.17), 0, WR, ZRA); T.add(MAT.dark, cylZ(0.25, 0.25, 0.3, 8), 0, WR, ZRA);
+  T.tube(MAT.dark, [0, 0.62, 2.7], [0, WR + 0.02, ZRA + 0.15], 0.045, 5);
+  T.add(MAT.dark, box(0.74, 0.58, 1.1), 0, 0.98, 3.3);
+  T.add(MAT.alu, cylZ(0.27, 0.27, 1.15, 8), 0.84, 0.72, 0.9); T.add(MAT.dark, box(0.46, 0.4, 0.7), -0.84, 0.74, 0.9);
+  T.add(MAT.dark, cyl(0.47, 0.47, 0.26, 12), 0, 0.68, -3.45);
+  T.limb(MAT.dark, [0.6, 1.3, 4.0], [0.6, 1.99, 3.725], 0.05);
+  B.add(MAT.dark, tor(0.23, 0.02, 4, 12), 0, 0, 0, PI / 2, 0, 0); B.add(MAT.dark, box(0.44, 0.02, 0.045), 0, -0.005, 0, 0, PI / 4, 0); B.add(MAT.dark, box(0.44, 0.02, 0.045), 0, -0.005, 0, 0, -PI / 4, 0);
+
+  K.stage = 1;
+  // ---- cab: a tub to the waist with its nose narrowing in plan, the apron down to the bumper, the skirt behind the wheel ----
+  T.add(M.body, prism([-CW, CW, ZK, ZC], 1.2, [-CW, CW, ZK, ZC], yW));
+  H(M.body, [[-CW, 0.8, ZC], [CW, 0.8, ZC], [1.06, 0.8, ZN], [-1.06, 0.8, ZN], [-CW, yW, ZC], [CW, yW, ZC], [1.06, yW, ZN], [-1.06, yW, ZN]]);
+  T.add(M.body, prism([-CW, CW, 3.8, ZC], 0.8, [-CW, CW, 3.8, ZC], 1.2)); T.add(M.body, prism([-CW, CW, ZK, 2.55], 0.9, [-CW, CW, ZK, 2.55], 1.2));
+  // roof: a rail with a brow over the screen, a crowned lid; the back wall above the waist
+  T.add(M.body, prism([-1.15, 1.15, ZK - 0.02, 4.22], yR, [-1.15, 1.15, ZK - 0.02, 4.2], 2.64)); T.add(M.body, prism([-1.15, 1.15, ZK - 0.02, 4.2], 2.64, [-0.98, 0.98, ZK + 0.1, 4.0], 2.74));
+  T.add(M.body, box(2.28, yR - yW, 0.05), 0, (yR + yW) / 2, ZK + 0.025);
+  T.add(M.trim, box(2.14, 0.025, 0.2), 0, yR + 0.01, 4.3, 0.22);   // the sun visor
+  // the split screen: two panes meeting at a post, in their rubber, a wiper each
+  T.limb(M.body, [0, yW, ZN - 0.02], [0, yR, 4.2], 0.07);
+  for (const sx of [-1, 1]) {
+    H(MAT.glass, [[0, yW, ZN - 0.02], [sx * 1.04, yW, 4.21], [sx * 1.04, yW, 4.195], [0, yW, ZN - 0.035], [0, yR, 4.2], [sx * 1.0, yR, 4.13], [sx * 1.0, yR, 4.115], [0, yR, 4.185]]);
+    T.limb(MAT.dark, [sx * 0.03, yW + 0.015, ZN - 0.012], [sx * 1.05, yW + 0.015, 4.218], 0.035);
+    T.limb(MAT.dark, [sx * 0.2, yW + 0.05, ZN - 0.02], [sx * 0.62, yW + 0.3, 4.215], 0.02);
+    // corner posts, the side glass with its quarter-light bar, the waist line, the door's seams and handle
+    T.limb(M.body, [sx * 1.11, yW, 4.15], [sx * 1.07, yR + 0.01, 4.08], 0.11); T.limb(M.body, [sx * 1.15, yW, ZK + 0.05], [sx * 1.1, yR + 0.01, ZK + 0.05], 0.1);
+    H(MAT.glass, [[sx * 1.17, yW, ZK + 0.1], [sx * 1.17, yW, 4.1], [sx * 1.155, yW, 4.1], [sx * 1.155, yW, ZK + 0.1], [sx * 1.12, yR, ZK + 0.1], [sx * 1.12, yR, 4.06], [sx * 1.105, yR, 4.06], [sx * 1.105, yR, ZK + 0.1]]);
+    T.limb(MAT.dark, [sx * 1.165, yW, 3.72], [sx * 1.115, yR, 3.7], 0.03);
+    T.add(M.trim, box(0.016, 0.08, ZC - ZK), sx * (CW + 0.003), 1.76, (ZC + ZK) / 2);
+    for (const z of [2.6, 3.98]) T.add(MAT.dark, box(0.012, 0.62, 0.02), sx * (CW + 0.002), 1.53, z);
+    T.add(MAT.alu, box(0.03, 0.03, 0.14), sx * (CW + 0.012), 1.62, 2.76);
+    // mirror on its arm, the indicator on the corner, the round lamp in its ring
+    T.limb(MAT.dark, [sx * 1.12, 2.0, 4.12], [sx * 1.46, 2.2, 4.2], 0.025); T.add(MAT.dark, box(0.17, 0.3, 0.03), sx * 1.5, 2.2, 4.2);
+    T.add(MAT.orange, box(0.07, 0.12, 0.08), sx * 1.135, 1.5, 4.2, 0, sx * 0.55, 0);
+    T.add(MAT.chrome, cylZ(0.165, 0.165, 0.05, 10), sx * 0.8, 1.0, ZN); T.add(MAT.lamp, cylZ(0.125, 0.125, 0.07, 8), sx * 0.8, 1.0, ZN);
+    // black wings: round over the front wheel, flat over the twins with a flap behind
+    arc(MAT.dark, ZFA, WR, sx * 0.8, sx * 1.24, 0.63, 0.68, 0.26, PI - 0.26, 5);
+    for (const [za, ya, zc, yc] of [[ZRA + 0.74, 0.74, ZRA + 0.58, 1.14], [ZRA + 0.58, 1.14, ZRA - 0.58, 1.14], [ZRA - 0.58, 1.14, ZRA - 0.74, 0.74]])
+      H(MAT.dark, [[sx * 0.66, ya, za], [sx * 1.24, ya, za], [sx * 1.24, yc, zc], [sx * 0.66, yc, zc], [sx * 0.66, ya + 0.04, za], [sx * 1.24, ya + 0.04, za], [sx * 1.24, yc + 0.04, zc], [sx * 0.66, yc + 0.04, zc]]);
+    T.add(MAT.dark, box(0.56, 0.42, 0.02), sx * 0.95, 0.55, ZRA - 0.76);
+  }
+  // the grille: a dark mouth with three bright bars and the bar down its middle; the waist line carried across, the bumper, the plate
+  T.add(MAT.black, box(1.5, 0.44, 0.02), 0, 1.42, ZN + 0.004);
+  for (const y of [1.28, 1.42, 1.56]) T.add(MAT.alu, box(1.6, 0.045, 0.035), 0, y, ZN + 0.02);
+  T.add(MAT.alu, box(0.08, 0.5, 0.045), 0, 1.42, ZN + 0.022); T.add(M.trim, box(2.06, 0.08, 0.016), 0, 1.76, ZN + 0.004);
+  T.add(M.trim, box(2.46, 0.2, 0.1), 0, 0.7, ZN + 0.05); T.add(MAT.white, box(0.5, 0.12, 0.015), 0, 0.7, ZN + 0.105);
+  T.add(MAT.seat, box(2.0, 0.62, 0.1), 0, 2.02, 2.66);
+  // ---- bed: bearers on the frame, the plank floor, the headboard, drop sides between iron posts, the tailgate ----
+  for (const sx of [-1, 1]) T.add(MAT.dark, box(0.12, 0.13, lb - 0.1), sx * 0.43, 1.085, zb);
+  for (const k of [0.04, 0.5, 0.97]) T.add(MAT.dark, box(2 * BW - 0.06, 0.08, 0.1), 0, 1.19, ZT + lb * k);
+  T.add(MAT.wood, box(lb - 0.14, 0.09, 2 * BW - 0.08), 0, yF - 0.045, zb - 0.03, 0, PI / 2, 0);
+  T.add(M.body, box(2 * BW, 2.62 - yF, 0.06), 0, (2.62 + yF) / 2, ZH - 0.03); T.add(M.trim, box(2 * BW + 0.02, 0.06, 0.08), 0, 2.62, ZH - 0.03);
+  for (const sx of [-1, 1]) {
+    T.add(M.body, box(0.05, yS - yF + 0.1, lb - 0.06), sx * (BW - 0.025), (yS + yF) / 2 - 0.05, zb - 0.03); T.add(M.trim, box(0.065, 0.045, lb - 0.04), sx * (BW - 0.025), yS, zb - 0.02);
+    T.add(MAT.dark, box(0.008, 0.014, lb - 0.1), sx * (BW + 0.002), yF + (yS - yF) * 0.5, zb - 0.03);
+    for (const k of [0.01, 0.34, 0.67, 0.99]) T.add(MAT.dark, box(0.04, yS - yF + 0.16, 0.09), sx * (BW + 0.012), (yS + yF) / 2 - 0.06, ZT + lb * k);
+    T.add(MAT.dark, box(0.06, yS - yF + 0.62, 0.08), sx * (BW - 0.05), yS + 0.3, ZH - 0.09);
+    T.add(MAT.dark, box(0.36, 0.13, 0.03), sx * 1.0, 0.96, ZT + 0.03); T.add(MAT.tail, box(0.2, 0.09, 0.03), sx * 0.95, 0.96, ZT + 0.012);
+  }
+  T.add(M.body, box(2 * BW - 0.1, yS - yF + 0.1, 0.05), 0, (yS + yF) / 2 - 0.05, ZT + 0.025); T.add(M.trim, box(2 * BW - 0.06, 0.045, 0.065), 0, yS, ZT + 0.025);
+  T.add(MAT.dark, box(2 * BW - 0.14, 0.014, 0.008), 0, yF + (yS - yF) * 0.5, ZT - 0.002);
+  T.add(MAT.dark, box(2.3, 0.14, 0.08), 0, 0.8, ZT + 0.05); T.add(MAT.white, box(0.5, 0.12, 0.015), 0, 0.96, ZT + 0.005);
+  // ---- the load: a heap under its tarpaulin tied down with a rope, and crates of oranges behind it ----
+  T.add(CANVAS_TARP, prism([-1.1, 1.1, 0.25, 2.14], yF, [-0.98, 0.98, 0.4, 2.0], 2.22));
+  T.limb(MAT.dark, [-1.07, yF + 0.2, 1.2], [-0.99, 2.225, 1.2], 0.025); T.limb(MAT.dark, [-0.99, 2.225, 1.2], [0.99, 2.225, 1.2], 0.025); T.limb(MAT.dark, [1.07, yF + 0.2, 1.2], [0.99, 2.225, 1.2], 0.025);
+  const crate = (x, y, z) => { T.add(MAT.wood, box(0.74, 0.36, 0.56), x, y + 0.18, z); T.add(ORANGES, box(0.66, 0.05, 0.48), x, y + 0.365, z); };
+  crate(-0.6, yF, -0.2); crate(0.6, yF, -0.2); crate(-0.6, yF, -0.84); crate(0.3, yF + 0.36, -0.22);
+  K.stage = null;
+
+  // ---- wheels: the front pair steers, the twins drive ----
+  for (const sx of [-1, 1]) truckWheel(K, K.wheel(sx * 1.02, WR, ZFA, WR, 0.3, true), P.rims, M, false);
+  for (const sx of [-1, 1]) truckWheel(K, K.wheel(sx * 0.93, WR, ZRA, WR, 0.62, false), P.rims, M, true);
+
+  Object.assign(A, {
+    kind: 'car', lids: false,   // lids: false = no opening doors, bonnet or boot (src/vehicle.js)
+    spoil: { y: 2.74, z: 2.62, w: 1.9, h: 0.16 }, neon: { x: 1.0, z0: -4.2, z1: 4.0, y: 0.4 }, glow: { w: 4.4, l: 10.6, z: 0 },
+    roof: { y: 2.74, z: 3.3, w: 1.6 }, rack: { y: yF, z: -3.1, w: 1.1, l: 1.3 },
+    flank: { x: BW + 0.014, y: 1.6, z: -1.1, l: 3.6, h: 0.5 }, top: null, hood: null, back: { y: 1.6, z: ZT - 0.012, w: 1.8, h: 0.44 }, front: null,
+    decals: { flank: { x: BW + 0.014, y: 1.6, z: -1.1, l: 3.6, h: 0.5 }, back: { y: 1.6, z: ZT - 0.012, w: 1.8, h: 0.44 }, front: null },
+    heads: [[-0.8, 1.0, ZN + 0.035], [0.8, 1.0, ZN + 0.035]], headRound: 0.125, beam: { x: 0.8, y: 1.0, z: ZN },   // round lamps (src/vehicle.js), and where the beams start (src/daynight.js)
+    exh: [[0.62, 0.72, ZT + 0.1], [-0.62, 0.72, ZT + 0.1]], tails: [[-0.95, 0.96, ZT], [0.95, 0.96, ZT]], sub: { x: 0, y: yF + 0.32, z: -3.95, w: 1.6, h: 0.6, d: 0.5, inBed: true },
+    wingAt: { x: BW - 0.02, y: 2.3, z: 1.2, sc: 1.6 }, floatR: 0.3,
+    seats: [{ x: -0.5, z: -1.9, y: yF + 0.1 }, { x: 0.5, z: -1.9, y: yF + 0.1 }], barK: 1.6, steerMax: 0.5, tipMax: 0, track: 1.02, rearTrack: 0.93, wheelR: WR, len: 8.86,
+    cockpitEye: { x: 0.6, y: 2.3, z: 3.3 },
+    chrome(C, m) { C.add(m, box(2.5, 0.05, 0.05), 0, 0.83, ZN + 0.09); for (const y of [1.28, 1.42, 1.56]) C.add(m, box(1.62, 0.05, 0.02), 0, y, ZN + 0.04); for (const sx of [-1, 1]) { C.add(m, box(0.05, 0.05, lb - 0.2), sx * (BW + 0.02), yF - 0.02, zb); C.add(m, box(0.03, 0.05, ZC - ZK), sx * (CW + 0.014), 1.2, (ZC + ZK) / 2); } C.add(m, box(2.2, 0.05, 0.05), 0, yF - 0.02, ZT - 0.01); },
+  });
+}
+
+// ===================================================================================================================
 // HORSE AND SULKY (calesse da corsa): the vehicle of the "corse clandestine" night event, not in the garage. Cartoon horse, always happy.
 // ===================================================================================================================
 function buildSulky(K, M, P, A) {
@@ -491,7 +617,7 @@ function buildSulky(K, M, P, A) {
   });
 }
 
-export const BUILD = { sulky: buildSulky, calessino: buildCalessino, cassone: buildCassone, lapa50: buildLapa50, vespa: buildVespa, scooterone: buildScooterone, motorino: buildMotorino, tascia: buildTascia };
+export const BUILD = { sulky: buildSulky, calessino: buildCalessino, cassone: buildCassone, lapa50: buildLapa50, vespa: buildVespa, scooterone: buildScooterone, motorino: buildMotorino, tascia: buildTascia, camion: buildCamion };
 
 // ===================================================================================================================
 // PARTS
@@ -673,7 +799,7 @@ function addParts(K, M, P, A) {
 }
 // Floats: a pontoon either side of the wheels on two struts, and a little outboard on the tail with its propeller just above the road (src/vehicle-water.js).
 function addFloats(T, A) {
-  const F = A.flank, bike = A.kind === 'bike', car = A.kind === 'car', r = bike ? 0.085 : car ? 0.17 : 0.15, xo = F.x + (bike ? 0.36 : 0.3), L = A.len * (bike ? 0.55 : 0.64), z0 = F.z * 0.45, y = 0.2;
+  const F = A.flank, bike = A.kind === 'bike', car = A.kind === 'car', r = A.floatR || (bike ? 0.085 : car ? 0.17 : 0.15), xo = F.x + (bike ? 0.36 : 0.3), L = A.len * (bike ? 0.55 : 0.64), z0 = F.z * 0.45, y = 0.2;
   for (const sx of [-1, 1]) {
     T.add(MAT.orange, cylZ(r, r, L - 2 * r, 12), sx * xo, y, z0);
     for (const e of [-1, 1]) T.add(MAT.orange, sph(r, 10, 8), sx * xo, y, z0 + e * (L / 2 - r), 0, 0, 0, 1, 1, e > 0 ? 1.9 : 1.2);
@@ -688,7 +814,8 @@ function addFloats(T, A) {
 }
 // Wings: an angel's pair of five-feather fans on the shoulders, white with rosanero tips (src/vehicle-air.js).
 function addWings(T, M, A) {
-  const F = A.flank, bike = A.kind === 'bike', car = A.kind === 'car', y0 = bike ? 1.2 : car ? 1.05 : F.y + 0.8, x0 = bike ? 0.12 : car ? F.x - 0.04 : F.x - 0.02, z0 = bike ? -0.36 : car ? -0.55 : F.z * 0.4, sc = bike ? 0.8 : 1;
+  const F = A.flank, W = A.wingAt, bike = A.kind === 'bike', car = A.kind === 'car';   // wingAt: a base that says where its shoulders are (the lorry)
+  const y0 = W ? W.y : bike ? 1.2 : car ? 1.05 : F.y + 0.8, x0 = W ? W.x : bike ? 0.12 : car ? F.x - 0.04 : F.x - 0.02, z0 = W ? W.z : bike ? -0.36 : car ? -0.55 : F.z * 0.4, sc = W ? W.sc || 1 : bike ? 0.8 : 1;
   const LEN = [0.7, 0.95, 1.1, 0.95, 0.72];   // the feathers, top to bottom, in metres
   for (let i = 0; i < 5; i++) {
     const a = 0.95 - i * 0.34, len = LEN[i] * sc;

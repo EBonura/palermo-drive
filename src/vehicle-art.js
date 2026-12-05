@@ -280,6 +280,7 @@ const PAINT = {
   scooterone: { grigio: ['#8e949b', '#1b1b1e'], nero: ['#25262a', '#1b1b1e'], perla: ['#f2f0ea', '#25252a'], rosso: ['#c42f2a', '#1b1b1e'], rosanero: ['#f08cb4', '#17131a'], blu: ['#1d3f8a', '#1b1b1e'], verde: ['#2f6b4a', '#d8d0b8'], oro: ['#c9a23a', '#1b1b1e'] },
   motorino: { nero: ['#2a2b2e', '#c9a23a'], rosso: ['#c42f2a', '#1f1f22'], arancio: ['#ee7a1e', '#1f1f22'], verde: ['#9ad12e', '#1f1f22'], rosanero: ['#f08cb4', '#17131a'], bianco: ['#f2f0ea', '#c42f2a'], blu: ['#1d4fd0', '#1f1f22'], viola: ['#7a3bc0', '#1f1f22'] },
   sulky: { baio: ['#7a4a2a', '#e04a2a'], sauro: ['#a8582a', '#f2c200'], morello: ['#26262a', '#f27aa8'], grigio: ['#aaaaaa', '#1d6fd0'] },
+  camion: { blu: ['#5f90b8', '#e9e2cc'], rosso: ['#b3382c', '#ece6d0'], verde: ['#3f7a4e', '#e6c74a'], bianco: ['#ece9de', '#b3382c'], rosanero: ['#f08cb4', '#17131a'] },
   tascia: { viola: ['#7a3bc0', '#1b1320'], arancio: ['#f07a14', '#1b1b1e'], giallo: ['#f2d020', '#1b1b1e'], nero: ['#1b1b20', '#c9a23a'], rosanero: ['#f08cb4', '#17131a'], rosso: ['#c9342a', '#1b1b1e'], azzurro: ['#2aa6e0', '#1b1b20'], bianco: ['#f2f0ea', '#1b1b20'] },
 };
 const makeSet = type => {
@@ -288,7 +289,7 @@ const makeSet = type => {
     m.roof.map = m.door.map = T_CANVAS; m.roof.side = THREE.DoubleSide; m.arch.side = THREE.DoubleSide;
     return m;
   }
-  const gloss = type === 'tascia' ? [0.18, 0.5] : type === 'motorino' ? [0.4, 0.2] : [0.34, 0.25];
+  const gloss = type === 'tascia' ? [0.18, 0.5] : type === 'motorino' ? [0.4, 0.2] : type === 'camion' ? [0.5, 0.12] : [0.34, 0.25];   // (the lorry's paint has seen thirty summers)
   return { body: std('#888888', gloss[0], gloss[1]), trim: std('#222222', 0.7) };
 };
 const sets = {};
