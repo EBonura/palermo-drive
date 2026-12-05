@@ -6,7 +6,7 @@ const threeUrl = new URL('../build/node_modules/three/build/three.module.js', im
 registerHooks({ resolve(specifier, context, next) { return specifier === 'three' ? { url: threeUrl.href, shortCircuit: true } : next(specifier, context); } });
 
 const { buildParametricTrafficGeometry, VEHICLE_FAMILIES } = await import('../../src/vehicles/parametric-vehicles.js');
-const { bakeOcclusion, bakeShade, SURF } = await import('../../src/vehicles/surface.js');
+const { bakeOcclusion, bakeShade, SURF, setVehEnv, VEH_ENV, ENV_W, ENV_H, envU } = await import('../../src/vehicles/surface.js');
 
 const TRIS = { 'city-micro': [640, 5680], 'modern-hatch': [706, 6162] };   // traffic shell, whole model: as before the surfaces
 for (const id of Object.keys(TRIS)) {
@@ -45,4 +45,29 @@ const occ = bakeOcclusion(pos, nor, { cell: 0.05 });
 assert.ok(occ[0] > 0.5, 'under the lid: occluded (' + occ[0] + ')'); assert.ok(occ[6] < 0.05, 'on the lid: open (' + occ[6] + ')');
 const { dark, wear } = bakeShade(pos, nor, { ao: 0.5, grad: 0, dust: 0.4, dustTop: 0.55, fade: 0 });
 assert.ok(dark[0] > 0.25 && dark[6] < 0.03 && wear[6] < 0 && wear[0] > 0, 'dark and wear follow');
+
+// the family's bright trim is the chrome class, and none of it is paint
+{ const g = buildParametricTrafficGeometry('city-micro', { lodLevel: 1, shell: true, occupants: false }), S = g.attributes.surf.array, T = g.attributes.tint.array; let n = 0;
+  for (let i = 0; i < T.length; i++) if (S[i * 2] === SURF.chrome) { n++; assert.equal(T[i], 0); }
+  assert.ok(n > 0 && VEHICLE_FAMILIES['city-micro'].surface.chrome.length, 'chrome trim'); }
+// age: more wear on the paint, never beyond 1; what faces the sky is the lightest
+{ const a = bakeShade(pos, nor, { ao: 0, grad: 0, dust: 0, fade: 0, age: 0 }), b = bakeShade(pos, nor, { ao: 0, grad: 0, dust: 0, fade: 0, age: 1 });
+  assert.ok(b.wear.every((w, i) => w >= Math.max(a.wear[i], 0) && w <= 1) && b.wear.some(w => w > 0.1), 'age wears'); assert.ok(a.dark.every(d => d === 0), 'a face to the sky is not darkened');
+  const side = new Float32Array(36); for (let i = 0; i < 36; i += 3) side[i] = 1;
+  assert.ok(bakeShade(pos, side, { ao: 0, grad: 0, dust: 0, top: 0.2 }).dark.every(d => Math.abs(d - 0.2) < 1e-6), 'a flank is'); }
+
+// the street the vehicles mirror: 64 by 32 texels, repainted only when the hour has changed enough to see
+{ const C = (r, g, b) => ({ r, g, b }), day = { skyZ: C(0.05, 0.2, 0.55), skyH: C(0.4, 0.6, 0.9), envZ: C(0.27, 0.38, 0.5), envH: C(0.68, 0.66, 0.6), envB: C(0.27, 0.21, 0.14), dome: C(0, 0, 0),
+    dir: { x: 0.6, y: 0.8, z: 0, dot(o) { return this.x * o.x + this.y * o.y + this.z * o.z; } }, col: C(1, 0.9, 0.75), sunI: 2.9, lamps: 0 };
+  const D = VEH_ENV.value.image.data, at = (x, y) => [...D.slice((x + y * ENV_W) * 4, (x + y * ENV_W) * 4 + 4)];
+  assert.equal(D.length, ENV_W * ENV_H * 4); assert.equal(VEH_ENV.value.generateMipmaps, false);
+  assert.equal(setVehEnv(day, 10), true); const v = VEH_ENV.value.version;
+  assert.equal(setVehEnv(day, 20), false, 'nothing changed: not repainted'); assert.equal(VEH_ENV.value.version, v);
+  const sx = Math.floor(envU(0.6, 0) * ENV_W), sy = Math.floor((0.8 * 0.5 + 0.5) * ENV_H);
+  assert.equal(at(sx, sy)[3], 255, 'the sun shines over white'); assert.ok(at(5, ENV_H - 1)[2] > at(5, ENV_H - 1)[0] * 1.5, 'a blue sky overhead'); assert.ok(at(5, 2)[3] === 0 && at(5, 2)[0] > at(5, 2)[2], 'the road underneath');
+  let lit = 0; for (let i = 3; i < D.length; i += 4) if (D[i] > 200) lit++; assert.equal(lit, 4, 'by day only the sun');
+  const night = { ...day, skyZ: C(0.003, 0.008, 0.04), skyH: C(0.01, 0.025, 0.12), envZ: C(0.01, 0.025, 0.12), envH: C(0.1, 0.05, 0.02), envB: C(0.03, 0.02, 0.012), dome: C(0.58, 0.17, 0.023), col: C(0.5, 0.6, 0.9), sunI: 0.5, lamps: 1 };
+  assert.equal(setVehEnv(night, 10.1), false, 'not twice in a moment'); assert.equal(setVehEnv(night, 21), true);
+  let lamps = 0; for (let i = 0; i < D.length; i += 4) if (D[i + 3] > 200 && D[i] > 200 && D[i + 2] < 120) lamps++; assert.ok(lamps >= 3, 'sodium lamps after dark: ' + lamps);
+  const cols = new Set(); for (let i = 0; i < D.length; i += 4) cols.add(D[i] << 16 | D[i + 1] << 8 | D[i + 2]); assert.ok(cols.size < 64, 'few colours: ' + cols.size); }
 console.log('vehicle-surface: ok');

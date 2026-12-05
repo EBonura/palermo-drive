@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, box, cyl, cylX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
-import { MAT, colMat, paintedSet, paintSet, clonedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial, SURFACE, coatOf, SEE_IN } from './vehicle-art.js';
-import { SURF_PAL, bakeShade } from './vehicles/surface.js';
+import { MAT, colMat, paintedSet, paintSet, clonedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial, SURFACE, coatOf, PAINT_MIRROR, SEE_IN } from './vehicle-art.js';
+import { SURF_PAL, SURF, mirrorOf, bakeShade } from './vehicles/surface.js';
 import { cleanLook, lookKey } from './garage.js';
 import { driver } from './driver.js';
 import { Panels, drawPeriodShape } from './vehicles/period-cars.js';
@@ -68,7 +68,7 @@ function decal(T, key, cx, cy, cz, w, h, face) {
 //   o.closed  a hard roof, glazed doors, a back wall (the van and the pickup); else open sides and a bare screen frame (the Calessino)
 //   o.flank   the material of the cab's flanks (the Calessino's painted cab), o.post of the screen posts, o.wheel the wheel style
 function apeCab(K, M, P, o = {}) {
-  const T = K.on('tilt'), B = K.on('bar'), flankM = o.flank || M.body, postM = o.post || M.body, GLASS = o.glass || MAT.glass;
+  const T = K.on('tilt'), B = K.on('bar'), flankM = o.flank || M.body, postM = o.post || M.body, GLASS = o.glass || MAT.glass, BRIGHT = o.bright || MAT.dark;   // o.bright: the bright trim of a vehicle on src/vehicles/surface.js (the lamp's rim, the bumper bar, the handles, the mirror's back)
   const Z0 = -0.14, Z1 = 0.84, ZW = 1.3, ZN = 1.6;                                              // cab back, wheel recess, windscreen foot, nose tip
   const hw = z => 0.62 - (z - Z0) * (0.12 / (ZW - Z0)), yaw = Math.atan2(0.12, ZW - Z0);        // half width of the cab at z (it narrows forwards), and the angle of its flanks
   const ring = (y, za, zb, xa = hw(za), xb = hw(zb)) => [[-xa, y, za], [xa, y, za], [xb, y, zb], [-xb, y, zb]];
@@ -97,10 +97,10 @@ function apeCab(K, M, P, o = {}) {
       T.limb(MAT.dark, [sx * (hw(0.9) - 0.012), 1.02, 0.9], [sx * (0.6 - 1.0 * 0.11 - 0.012), 1.85, 0.72], 0.025);
       for (const z of [0, 0.86]) T.add(MAT.dark, box(0.012, 0.62, 0.016), sx * (hw(z) + 0.001), 0.7, z, 0, -sx * yaw, 0);
       T.add(MAT.dark, box(0.012, 0.016, 0.86), sx * (hw(0.43) + 0.001), 0.39, 0.43, 0, -sx * yaw, 0);
-      T.add(MAT.dark, box(0.03, 0.03, 0.1), sx * (hw(0.1) + 0.01), 0.82, 0.1, 0, -sx * yaw, 0);
+      T.add(BRIGHT, box(0.03, 0.03, 0.1), sx * (hw(0.1) + 0.01), 0.82, 0.1, 0, -sx * yaw, 0);
     }
     // the mirror on its stalk, the indicator
-    T.limb(MAT.dark, [sx * 0.5, 1.12, 1.2], [sx * 0.69, 1.3, 1.24], 0.018); T.add(MAT.dark, box(0.1, 0.16, 0.03), sx * 0.72, 1.36, 1.24);
+    T.limb(MAT.dark, [sx * 0.5, 1.12, 1.2], [sx * 0.69, 1.3, 1.24], 0.018); T.add(BRIGHT, box(0.1, 0.16, 0.03), sx * 0.72, 1.36, 1.24);
     T.add(MAT.orange, box(0.09, 0.06, 0.03), sx * 0.335, 0.8, 1.56, 0, sx * 0.92, 0);
   }
   if (o.closed) {   // roof (a crowned lid with a brow over the screen) and back wall
@@ -115,8 +115,8 @@ function apeCab(K, M, P, o = {}) {
     W.add(MAT.dark, box(0.42, 0.014, 0.014), 0.14, 0.1, 0.02, 0, 0, 0.16); W.add(MAT.dark, box(0.02, 0.05, 0.03), -0.06, 0.05, 0.015); }
   T.add(MAT.dark, box(0.9, 0.05, 0.2), 0, 1.0, 1.19); T.limb(MAT.dark, [0, 1.06, 0.66], [0, 0.8, 1.02], 0.035);
   // nose: the one headlamp in its dark bezel, the bumper bar under it
-  T.add(MAT.dark, box(0.36, 0.17, 0.02), 0, 0.76, ZN); T.add(MAT.lamp, box(0.3, 0.12, 0.03), 0, 0.76, ZN + 0.004);
-  T.add(MAT.dark, box(0.56, 0.07, 0.07), 0, 0.59, ZN - 0.005); T.add(MAT.dark, box(0.07, 0.07, 0.2), 0.3, 0.59, ZN - 0.11, 0, 0.66, 0); T.add(MAT.dark, box(0.07, 0.07, 0.2), -0.3, 0.59, ZN - 0.11, 0, -0.66, 0);
+  T.add(BRIGHT, box(0.36, 0.17, 0.02), 0, 0.76, ZN); T.add(MAT.lamp, box(0.3, 0.12, 0.03), 0, 0.76, ZN + 0.004);
+  T.add(BRIGHT, box(0.56, 0.07, 0.07), 0, 0.59, ZN - 0.005); T.add(BRIGHT, box(0.07, 0.07, 0.2), 0.3, 0.59, ZN - 0.11, 0, 0.66, 0); T.add(BRIGHT, box(0.07, 0.07, 0.2), -0.3, 0.59, ZN - 0.11, 0, -0.66, 0);
   K.stage = null;
   // handlebar (turns with the front wheel)
   B.add(MAT.chrome, cylX(0.015, 0.015, 0.7, 8), 0, 0, 0); B.add(MAT.chrome, box(0.03, 0.2, 0.03), 0, -0.1, 0);
@@ -224,14 +224,15 @@ function buildLapa50(K, M, P, A) {
   K.spec.tiltPivot = [0, 0.45 * s, 0]; K.spec.barPos = [0, 1.12 * s, 0.62 * s];
   K.group('tilt', [0, 0.45 * s, 0]).group('bar', [0, 1.12 * s, 0.62 * s]);
   const T = K.on('tilt'), ZB = -1.6, BW = 0.66, BH = 1.82;   // box tail; half width and height of the box
-  const { Z0, ZN, hw, yaw } = apeCab(K, M, P, { closed: true, glass: MAT.glaze });
+  const { Z0, ZN, hw, yaw } = apeCab(K, M, P, { closed: true, glass: MAT.glaze, bright: SURFACE.lapa50 ? MAT.chrome : null });
+  const BRIGHT = SURFACE.lapa50 ? MAT.chrome : MAT.dark;
   apeRearWheels(K, M, P);
   K.stage = 1;
   for (const sx of [-1, 1]) {
     // the waist stripe along the box and the door, the box's rain gutter, tail lamp, door handle and hinges
     T.add(M.trim, box(0.016, 0.1, Z0 - 0.14 - ZB), sx * (BW + 0.002), 0.93, (Z0 - 0.04 + ZB) / 2); T.add(M.trim, box(0.012, 0.1, 0.82), sx * (hw(0.43) + 0.002), 0.93, 0.43, 0, -sx * yaw, 0);
     T.add(M.body, box(0.02, 0.03, Z0 - 0.04 - ZB), sx * (BW + 0.004), BH - 0.14, (Z0 - 0.04 + ZB) / 2);
-    T.add(MAT.tail, box(0.14, 0.07, 0.03), sx * 0.52, 0.7, ZB - 0.004); T.add(MAT.dark, box(0.05, 0.04, 0.03), sx * 0.2, 1.0, ZB - 0.006);
+    T.add(MAT.tail, box(0.14, 0.07, 0.03), sx * 0.52, 0.7, ZB - 0.004); T.add(BRIGHT, box(0.05, 0.04, 0.03), sx * 0.2, 1.0, ZB - 0.006);
     for (const y of [0.62, 1.5]) T.add(MAT.dark, box(0.03, 0.07, 0.03), sx * (BW - 0.03), y, ZB - 0.004);
   }
   // --- load box: sides down to just over the wheels, a crowned roof, two doors with their seam, hinges, handles, the number plate ---
@@ -239,7 +240,7 @@ function buildLapa50(K, M, P, A) {
   T.add(M.body, prism([-BW, BW, ZB, Z0 - 0.04], BH - 0.07, [-BW + 0.07, BW - 0.07, ZB + 0.05, Z0 - 0.09], BH));
   T.add(MAT.dark, box(0.016, 1.2, 0.016), 0, 1.1, ZB - 0.002); T.add(MAT.dark, box(1.22, 0.016, 0.016), 0, 0.49, ZB - 0.002);
   T.add(MAT.white, box(0.3, 0.1, 0.02), 0, 0.57, ZB - 0.004);
-  T.add(MAT.dark, box(1.1, 0.07, 0.06), 0, 0.4, ZB + 0.01);
+  T.add(BRIGHT, box(1.1, 0.07, 0.06), 0, 0.4, ZB + 0.01);
   K.stage = null;
   const k = s;
   Object.assign(A, {
@@ -904,10 +905,10 @@ function surfacePlain(groups, K, plain, o, painted) {
   let n = 0; for (const q of body) n += q.b.geom.attributes.position.count;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), mats = new Array(n); n = 0;
   for (const q of body) { pos.set(frame(q.b.geom, K.g[q.name].o), n * 3); nor.set(q.b.geom.attributes.normal.array, n * 3); const c = q.b.geom.attributes.position.count; mats.fill(q.b.mat, n, n + c); q.at = n; n += c; }
-  const { dark, wear } = bakeShade(pos, nor, o, { paint: i => painted.has(mats[i]), clean: i => mats[i] === MAT.lamp || mats[i] === MAT.tail, occluders });
-  for (const q of body) { const coat = painted.has(q.b.mat) ? 1 : coatOf(q.b.mat); for (let i = 0, c = q.a.length / 4; i < c; i++) { q.a[i * 4 + 1] = dark[q.at + i]; q.a[i * 4 + 2] = coat; q.a[i * 4 + 3] = wear[q.at + i]; } }
+  const { dark, wear } = bakeShade(pos, nor, o, { paint: i => painted.has(mats[i]), clean: i => mats[i] === MAT.lamp || mats[i] === MAT.tail, bright: i => mats[i] === MAT.chrome, occluders });
+  for (const q of body) { const coat = painted.has(q.b.mat) ? PAINT_MIRROR : coatOf(q.b.mat); for (let i = 0, c = q.a.length / 4; i < c; i++) { q.a[i * 4 + 1] = dark[q.at + i]; q.a[i * 4 + 2] = coat; q.a[i * 4 + 3] = wear[q.at + i]; } }
   for (const q of plain) if (spins(q.name)) {
-    const P = q.b.geom.attributes.position.array, N = q.b.geom.attributes.normal.array, tyre = q.b.mat === MAT.tyre, coat = coatOf(q.b.mat);
+    const P = q.b.geom.attributes.position.array, N = q.b.geom.attributes.normal.array, tyre = q.b.mat === MAT.tyre, coat = q.b.mat === RIM_STEEL ? mirrorOf(SURF.steel) : coatOf(q.b.mat);
     for (let i = 0, c = q.a.length / 4; i < c; i++) {
       q.a[i * 4 + 2] = coat;
       if (Math.abs(N[i * 3]) > 0.6 && Math.hypot(P[i * 3 + 1], P[i * 3 + 2]) < 0.01) q.a[i * 4 + 1] = tyre ? -16 : 0.4;

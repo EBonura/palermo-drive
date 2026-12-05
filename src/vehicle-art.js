@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { freeCanvas } from './core.js';
 import { PI, TAU, MAT_STAGE } from './vehicle-kit.js';
 import { parseLivery } from './garage.js';
-import { SURF_PAL, SURF_PAL_KEY, surfPalette, surfGlass } from './vehicles/surface.js';
+import { SURF_PAL, SURF_PAL_KEY, surfPalette, surfGlass, SURF, mirrorOf } from './vehicles/surface.js';
 
 // ---------- canvas textures ----------
 const rngOf = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
@@ -248,7 +248,7 @@ export function paintMaterial(P) {
       .replace('uniform vec3 diffuse;', `uniform vec4 uPal[${P.n * 2}];\nflat varying float vPal;\n${SURF_PAL ? 'varying vec3 vPalS;\n' : ''}vec3 diffuse;`)
       .replace('uniform vec3 emissive;', 'vec3 emissive;').replace('uniform float roughness;', 'float roughness;').replace('uniform float metalness;', 'float metalness;')
       .replace('void main() {', 'void main() {\n\tint pi = int(vPal + 0.5) * 2; vec4 pa = uPal[pi], pb = uPal[pi + 1];\n\tdiffuse = pa.rgb; roughness = pa.a; emissive = pb.rgb; metalness = pb.a;'
-        + (SURF_PAL ? '\n\tfloat vehWear = clamp( vPalS.z, 0.0, 1.0 ), vehCoatK = vPalS.y * ( 1.0 - vehWear );\n\troughness = mix( roughness, 0.92, vehWear ); metalness *= 1.0 - vehWear;' : ''));
+        + (SURF_PAL ? '\n\tfloat vehWear = clamp( vPalS.z, 0.0, 1.0 ), vehCoatK = vPalS.y * ( 1.0 - vehWear );\n\troughness = vehWear > 0.5 ? 0.92 : roughness; metalness *= 1.0 - vehWear;' : ''));
     if (SURF_PAL) surfPalette(sh);
   };
   m.customProgramCacheKey = () => 'vehiclepal' + P.n + SURF_PAL_KEY;
@@ -257,10 +257,11 @@ export function paintMaterial(P) {
 }
 // The surface knobs of the vehicles moved over to src/vehicles/surface.js (SURFACE_DEFAULTS there says what each does). A type that is not here is built as before.
 export const SURFACE = SURF_PAL ? {
-  lapa50: { ao: 0.6, grad: 0.14, dust: 0.22, dustTop: 0.5, fade: 0.1 },   // a working van: dust up to the sills, a roof the sun has had for years
+  lapa50: { ao: 0.75, grad: 0.16, top: 0.18, dust: 0.22, dustTop: 0.5, fade: 0.1, age: 0.55 },   // a working van: dust up to the sills, a roof the sun has had for years
 } : {};
-// How much sky a plain material's clear coat mirrors (the painted ones are 1, src/vehicle-models.js packPlain).
-export const coatOf = m => m === MAT.chrome || m === MAT.gold || m === MAT.alu ? 0.5 : m === MAT.lamp ? 1.2 : m === MAT.tail ? 0.6 : m === MAT.black ? 0.3 : 0;
+// How much of a mirror a plain material is (src/vehicles/surface.js CLASS; the painted ones are PAINT_MIRROR, src/vehicle-models.js packPlain).
+export const PAINT_MIRROR = mirrorOf(SURF.paint);
+export const coatOf = m => m === MAT.chrome ? mirrorOf(SURF.chrome) : m === MAT.gold || m === MAT.alu ? 3 : m === MAT.lamp ? mirrorOf(SURF.head) : m === MAT.tail ? mirrorOf(SURF.tail) : m === MAT.black ? 0.5 : 0;
 
 // neon: self-lit tube material per colour (toneMapped off so it stays saturated), plus the additive glow decal on the road
 const neonTube = new Map(), neonGlow = new Map();
