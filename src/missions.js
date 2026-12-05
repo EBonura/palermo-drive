@@ -785,7 +785,7 @@ function build(env) {
   function failEvent(foot) {   // too far for too long: the card, a short pause, then the event is over like any failed one
     const ev = S.ev; if (!ev || ev.failT > 0) return;
     ev.failT = 3.6; leash.t = LEASH_T; leash.out = leash.foot = false; hud.leash(false); aim.on = false; S.phase = 'done';
-    hud.result(`<h3>${T('Finiu a missioni', 'Mission over')}</h3><div class="row"><span>${foot ? T('U lassasti a mità!', 'You left it half done!') : T("Ma runni stai jennu? Cos’inutili!", 'Where are you going? You useless thing!')}</span></div>`, 3.2);
+    hud.result(`<h3>${T('Finìu a missioni', 'Mission over')}</h3><div class="row"><span>${foot ? T('U lassasti a mità!', 'You left it half done!') : T("Ma runni stai jennu? Cos’inutili!", 'Where are you going? You useless thing!')}</span></div>`, 3.2);
     say(pick(LEASH_LINES), driverPos, 0.2); raves.leashed(); horns.leashed(); dumps.leashed();   // a friend riding along (src/event-rave.js) gets out
   }
   const LEASH_LINES = [['Unni stai jennu?! Era ri ḍḍa banna!', 'Where are you going?! It was somewhere else!'], ['Vabbè, lassamu piàiddiri. Un mi puazzu firari i nuḍḍu.', 'Fine, I give up. You cannot count on anyone.']];

@@ -25,16 +25,18 @@ Never ddr, ddh or a plain d in its place.
 **j** where the sound comes from an old consonant (jornu, jiri) or separates two vowels (aju), not for a broken vowel (ieibba, bieḍḍu): aju (not haiu), vaju, staju, ajutu, jornu, jurnata, jocu, jennu, jittari (jeccati, bbajecca), telaju. Forms of "aviri" take no h: avìa.
 The owner's ghiucari and gghiri stay.
 
-**No apostrophe** where a sound is gone for good: na, nu, sta, stu, sti, nùtile, ccà, n'angilu (not ’na, ’sti). The preposition ’n keeps it: ’n vacanza.
+**No apostrophe** where a sound is gone for good: na, nu, sta, stu, sti, nùtile, ccà, n'angilu (not ’na, ’sti). The preposition ’n keeps it: ’n vacanza. A word that lost its in- for good takes none: nsèmmula, nzirtari, nterra.
 
 **Grave accent** when the stress is not on the last-but-one syllable: pìcciuli, màchina, sèntiri, fìmmina, pìgghiati, aspèttami, puàittali.
-Also when a word ends in two vowels that are separate syllables and the first is stressed: pulizzìa, cumpagnìa, finìu, talìa, sapìanu.
+Also when a word ends in two vowels that are separate syllables and the first is stressed: pulizzìa, cumpagnìa, finìu, talìa, sapìanu, carìu.
+More found on 5 Dec: pàittiri, lìbbira, Ùrtimu, talìati, màchini. "You are" is **sì** (Cu sì?, Sì ccà, unni sì), as the owner writes it, to tell it from si (if, oneself). Forms of aviri may go without the accent (avi, aju): the game writes avi.
 
 ## Palermitan, as the owner writes it (keep, even where standard Sicilian differs)
 
 - Stressed vowels break: truappu, nuavu, vuata, sienza, biaddu.
 - r before a consonant becomes i: puaitta, quaittiari, saibbatu.
 - d often becomes r: ri, râ, rû, rintra, rici.
+- "Two" is **dui**, never rui: Cademia keeps the D of Latin DUO (page 14) and the game already says dui ri novembri, dui euru, supra dui ruoti. (5 Dec 2026)
 - "un" for "not" (not nun); iu; cchiù; siemu; nuavutri; vuavutri; vuai; araciu; picca; tuinnari (never turnari); grazzi; fuaissi; viaru; Shumaiker; cucì.
 - Contracted articles with the circumflex: pâ, pû, câ, cû, ô, ntô, râ, rû.
 - No apostrophe on nta, ncapu, ntô. ppì and mmia keep the double consonant.

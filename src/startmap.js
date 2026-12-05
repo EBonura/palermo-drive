@@ -27,7 +27,7 @@ const L = {
   spot: ['Puastu ri paittenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour ra Morti', 'Tour of Death'], shrine: ['Santuzza', 'Santuzza shrine'], memorial: ['Albero Falcone', 'Albero Falcone'], friend: ['Amicu', 'Friend'],
   arrotino: ['Arrotino: Garage a mità prezzu', 'Arrotino: Garage at half price'],
   tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta pigghiata', 'Tape collected'], player: ['N’avutru ca ghiuoca', 'Another player'], legend: ['Legenda', 'Legend'],
-  here: ['Amunì, paiti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Si ccà', 'You are here'],
+  here: ['Amunì, paiti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sì ccà', 'You are here'],
   fare: ['Cliente', 'Fare'], carro: ['Festino', 'Festino float'], urgent: ['Cuoisa ri prescia', 'Urgent fare'], food: ['Manciari', 'Food'], pub: ['Pub', 'Pub'], race: ['Cuoisa', 'Race'], rave: ['Rave', 'Rave'], leaf: ['Fuogghi', 'Leaves'], horns: ['Missioni', 'Mission'], dump: ['Discarica', 'Landfill'], penna: ['Pinni', 'Pens'], night: ['ri notti', 'at night'],
   zin: ['Cchiù ranni', 'Zoom in'], zout: ['Cchiù nicu', 'Zoom out'],
   hintPad: ['Levetta sinistra: muovi · destra: puntaturi · A: clicca · LT e RT: zoom · X: eventi · Y: lista', 'Left stick: pan · right stick: pointer · A: click · LT and RT: zoom · X: events · Y: list'],

@@ -8,7 +8,7 @@ export const LINES = {
   apeFood: ['Panelle e crocchè, càvuri càvuri!', 'Pani e panelle! Pani e panelle!', 'Cu voli i panelle? Sunnu càvudi!'],
   apeFrutta: ['Aranci duci, aranci!', 'Frutta frisca! Bieḍḍa frutta frisca!', 'Chi bieḍḍa frutta, signura! Pigghiatilla!'],
   carrozza: ['Giru in carrozza, signuri! Giru in carrozza!', 'Cu voli fari u giru? Quattru Canti e Tiatru!'],
-  carretto: ['U carrettu sicilianu, signuri! Bieḍḍu comu u suli!', 'Taliati i pitturi, taliati! Orlandu e i paladini!', 'Faciti a fotografia cû carrettu, signuri!'],
+  carretto: ['U carrettu sicilianu, signuri! Bieḍḍu comu u suli!', 'Talìati i pitturi, talìati! Orlandu e i paladini!', 'Faciti a fotografia cû carrettu, signuri!'],
 };
 const GAP = 9, RANGE = [8, 46];
 
