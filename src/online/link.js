@@ -22,7 +22,7 @@ const dayOf = t => Math.floor(t / DAY_MS);     // the UTC day of a time in ms
 // Socket, setTimer, clearTimer, random, now and wall are parameters only so that tools/online/link-check.mjs can run this with no browser (now is the page's clock, wall the calendar's)
 export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, Socket = globalThis.WebSocket, setTimer = setTimeout, clearTimer = clearTimeout, random = Math.random, now = () => performance.now(), wall = () => Date.now() }) {
   let ws = null, wanted = false, timer = null, fails = 0, openedAt = 0, state = 'idle', connectTimer = null, nextAt = 0;
-  let mode = 'backoff';                   // what the wait in progress is for: 'backoff' (the next step), 'hour' (the next of the hourly attempts) or 'day' (midnight UTC)
+  let mode = 'backoff', lastWall = 0;                   // what the wait in progress is for: 'backoff' (the next step), 'hour' (the next of the hourly attempts) or 'day' (midnight UTC)
   let stoppedAt = -1, doneSlot = -1, pick = null;   // the hours are counted from when it stopped; doneSlot is the hour that has had its attempt; pick is the random moment chosen for an hour
   let dailyDay = -1;                      // the UTC day for which a daily reason is known
   let lastNudge = -1e12, askNext = false, nudgeNext = false, asked = false;   // askNext and nudgeNext: said while nothing was wanted, used when it is
@@ -35,7 +35,7 @@ export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, S
     timer = null; if (!wanted || ws || !url) return;
     const byPlayer = asked; asked = false;
     if (stoppedAt >= 0) doneSlot = slotNow();   // an attempt of any kind uses up its hour
-    state = 'connecting';
+    state = 'connecting'; lastWall = wall();
     let s;
     try { s = new Socket(url); } catch (e) { onFail({ asked: byPlayer }); failed(); return; }   // a bad address, or a page policy that refuses it
     ws = s; s.binaryType = 'arraybuffer';
@@ -99,5 +99,5 @@ export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, S
     if (state !== 'open' || !ws || ws.readyState !== 1 || ws.bufferedAmount > MAX_BUFFERED) return false;
     try { ws.send(bytes); return true; } catch (e) { return false; }
   }
-  return { want, send, ask, retryNow, daily, get state() { return state; }, get fails() { return fails; }, get stopped() { return state === 'wait' && mode !== 'backoff'; }, get waitMs() { return state === 'wait' ? Math.max(0, nextAt - now()) : 0; } };
+  return { want, send, ask, retryNow, daily, get state() { return state; }, get fails() { return fails; }, get stopped() { return state === 'wait' && mode !== 'backoff'; }, get waitMs() { return state === 'wait' ? Math.max(0, nextAt - now()) : 0; }, get mode() { return mode; }, get lastAt() { return lastWall; }, tries: TRIES };
 }
