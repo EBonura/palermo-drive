@@ -69,6 +69,7 @@ const BASE = {
   R: 0.74, AXLE: 0.72,   // collision: two circles of radius R, AXLE metres ahead of and behind the centre
   probes: [1, -1],       // where the circles are, in AXLE (a long vehicle has more than two, or a pole would pass between them)
   nose: 0.3,             // how far ahead of the centre the bonnet camera stands, m
+  pivot: 0,              // how far behind the centre the vehicle turns about, m (the bus: its rear axle, so the nose swings wide and the tail swings out the other way; 0: about its middle)
   camK: 1, camH: 1.3, eye: 1.55,   // chase camera scale, look-at height, bonnet camera height
   glk: 1,            // share of the grip lost to potholes, gravel and kerbs that bites (Stability ticks from the Garage parts lower it, see applyPreset)
 };
@@ -93,6 +94,13 @@ const PRESET = {
   // the camera twice as far back. (Garage stats 3, 1, 4, 9, 5 by the rule of the others: top gear 20 + 1.67 a point, grip 8.75 + 0.75, nitro 3.4 s; its first gear is below the scale, 5.2 where a 1 would be 6.2.)
   camion: { L: 4.75, lock: 0.7, lockV: 10, aGrip: 11.75, aDrift: 8.2, kGrip: 11, kDrift: 2, sigMax: 0.45, gearV: [0, 5.77, 10.1, 15.39, 20.67, 25], gearA: [0, 5.2, 4.1, 3.1, 2.4, 1.9], brake: 7, hbrake: 3, reverseV: 4, reverseA: 3.2,
     tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.012, rollMax: 0.13, pitchK: 0.022, pitchMax: 0.08, R: 1.2, AXLE: 3.1, probes: [1, 0.36, -0.36, -1], camK: 1.9, camH: 2.0, eye: 2.3, nose: 4.6, nosThrust: 4.5, nosTime: 3.4 },
+  // the city bus: 11.8 m, the heaviest thing there is to drive. Axles 6.02 m apart and it turns about the rear one (pivot: the middle of the bus is 2.82 m ahead of
+  // it), so the nose and the 2.7 m of overhang ahead of the front axle sweep wide and the 3.1 m of tail swings out the other way; little lock at speed. The least
+  // thrust and the lowest top gear of all (16.5 m/s before the game's speed scale), brakes of 5.2, tyres that let go early, a body that rolls on its air springs and
+  // nods when it stops (little of it: at 0.035 rad the nose is already 0.2 m down); it never tips. Seven circles of 1.25 m for its length, the camera 2.4 times as far.
+  // (Garage stats 1, 1, 2, 9, 5: its top gear and first gear are below the scale of the others.) A bus taken from the street drives as this (src/main.js).
+  autobus: { L: 6.02, pivot: 2.82, lock: 0.72, lockV: 8, aGrip: 10.25, aDrift: 7.4, kGrip: 10, kDrift: 2, sigMax: 0.35, gearV: [0, 3.8, 6.7, 10.1, 13.6, 16.5], gearA: [0, 3.5, 2.8, 2.15, 1.65, 1.3], brake: 5.2, hbrake: 2.4, reverseV: 3, reverseA: 2.4,
+    driftV: 9, brakeTurnV: 99, tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.013, rollMax: 0.11, pitchK: 0.02, pitchMax: 0.035, R: 1.25, AXLE: 4.65, probes: [1, 0.667, 0.333, 0, -0.333, -0.667, -1], camK: 2.4, camH: 2.3, eye: 2.4, nose: 5.95, nosThrust: 3.2, nosTime: 3.4 },
 };
 // Owner request: everything faster. SPEED_SCALE multiplies top speeds, engine and nitro acceleration; braking, coasting drag, grip and the speed-sensitive
 // steering lock scale with it so the handling keeps its character (see applyPreset). ?speed=1 gives the original feel. races.js reads it for the opponents.
@@ -341,7 +349,7 @@ export function createVehicle(env) {
     let sn = Math.sin(car.th), cs = Math.cos(car.th);
     let vf = car.vx * sn + car.vz * cs, vl = car.vx * cs - car.vz * sn;
     const v0 = Math.hypot(vf, vl);
-    car.slip = v0 > 2 && vf > 0.5 ? clamp(Math.atan2(-vl, vf), -1.4, 1.4) : 0;   // + = nose left of the velocity
+    car.slip = v0 > 2 && vf > 0.5 ? clamp(Math.atan2(-(vl - T.pivot * car.w), vf), -1.4, 1.4) : 0;   // + = nose left of the velocity
 
     // ----- nitro -----
     if (car.nosFreeT > 0) car.nosFreeT = Math.max(0, car.nosFreeT - dt);   // a miracle of the Santuzza (src/job-festino.js): the nitro never runs out for car.nosFreeT seconds
@@ -454,7 +462,7 @@ export function createVehicle(env) {
       if (v > 0.3) {
         let psi = Math.atan2(car.vx, car.vz);
         const fwd = car.vx * sn + car.vz * cs >= 0;
-        const e = wrap((fwd ? car.th : car.th + PI) - psi);
+        const e = wrap((fwd ? car.th + (T.pivot ? Math.atan2(T.pivot * car.w, Math.max(v, 1)) : 0) : car.th + PI) - psi);   // (pivot: the middle of a bus moves towards the inside of the bend as its tail holds the line)
         const wetG = 1 - WET_GRIP * wet, aCap = lerp(T.aGrip, T.aDrift, d) * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss * T.glk) * wetG, kG = lerp(T.kGrip, T.kDrift, d) * wetG;
         const rMax = aCap / Math.max(v, 4);
         let dpsi = clamp(e * kG, -rMax, rMax) * dt;
@@ -652,7 +660,7 @@ export function createVehicle(env) {
     dt = clamp(dt, 0, 0.1);
     cam.t += dt;
     const carViews = isCameraCar();
-    const busLength = carViews && streetData && !previewing && streetCockpitEyes.get(streetData.model) === busEye ? streetData.length : 0;
+    const busLength = !carViews || previewing ? 0 : streetData ? (streetCockpitEyes.get(streetData.model) === busEye ? streetData.length : 0) : rig?.A?.busCab ? rig.A.len : 0;   // a bus from the street, or your own (A.busCab)
     const m = camState.mode = normalizeCameraMode(camState.mode, carViews);
     const walking = !!car.onFoot;
     const showMirrors = carViews && m === 5;
@@ -748,7 +756,7 @@ export function createVehicle(env) {
     else if (overhead) { dist0 = 3; h = 130; }
     else if (carViews && m === 3) { dist0 = 10 * T.camK; h = 5 * T.camK; }
     else if (!carViews && m === 1) { dist0 = 13 * T.camK; h = 7 * T.camK; }
-    if (busLength && !walking && !overhead) { dist0 += busLength * 0.29; h += 0.65; }   // a bus is long: the chase camera sits further back and higher
+    if (busLength && T.camK < 1.5 && !walking && !overhead) { dist0 += busLength * 0.29; h += 0.65; }   // a bus is long: the chase camera sits further back and higher (the bus's own preset, autobus, already says so: camK)
     const hi = car.flying ? sstep(0, 25, car.agl) : 0;   // up in the air the camera backs off a little, to show the city under the wings
     const chaseEffects = !walking && m < 2;
     const dist = dist0 + (chaseEffects ? sp01 * 1.8 + cam.nosEnv * 0.7 + hi * 3.5 + cam.mom * 7 : 0);   // cam.mom: a scripted moment (api.camMoment) backs the camera off
@@ -1107,7 +1115,7 @@ export function createVehicle(env) {
     const wv = car.wet || 0;   // floats: the body bobs and sways on the water
     const visualPose = parkedPose || car;
     g.position.set(visualPose.x, parkedPose ? (parkedPose.y ?? groundY(visualPose.x, visualPose.z)) : groundY(visualPose.x, visualPose.z) + car.lift + car.hop + wv * 0.07 * Math.sin(now * 2.3), visualPose.z); g.rotation.y = visualPose.th;
-    if (streetVisual) { streetVisual.position.copy(g.position); streetVisual.rotation.y = visualPose.th; }
+    if (streetVisual) { streetVisual.position.copy(g.position); if (T.pivot && !parkedPose) streetVisual.rotation.set(car.pitch, visualPose.th, car.roll, 'YXZ'); else streetVisual.rotation.set(0, visualPose.th, 0); }   // (a bus taken from the street rolls and nods as your own does)
     const P = _pose; P.speed = Math.abs(car.vf); P.pitch = car.pitch + wv * 0.03 * Math.sin(now * 1.7); P.roll = car.roll + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = car.lean; P.steer = car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!keys.Space && Math.abs(car.vf) > 1;
     rig.pose(P);
     if (rig.wheels?.length) {
