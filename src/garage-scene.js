@@ -126,7 +126,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
   // Drawn in the bottom-left corner of the canvas just before the frame, copied out to a small canvas, then the frame paints over it: no second WebGL context, one a frame.
   // A view: t the point looked at as a fraction of the vehicle's box (x across, y up, z back to front; the front is +z), dir where the camera stands from it, k how much of the box's longest side the picture holds.
   const TVIEW = {
-    rims: { wheel: true, dir: [1, 0.12, 0.1] }, stance: { t: [0.5, 0.3, 0.5], dir: [1, 0.08, 0.25], k: 0.72 },
+    rims: { wheel: true, dir: [1, 0.04, 0.12] }, stance: { t: [0.5, 0.3, 0.5], dir: [1, 0.08, 0.25], k: 0.72 },
     chrome: { t: [0.5, 0.42, 0.92], dir: [0.55, 0.3, 0.8], k: 0.5 }, exhaust: { t: [0.62, 0.25, 0.06], dir: [0.45, 0.22, -0.85], k: 0.36 },
     spoiler: { t: [0.5, 0.82, 0.12], dir: [0.4, 0.5, -0.8], k: 0.5 }, neon: { t: [0.5, 0.12, 0.5], dir: [0.95, 0.16, 0.35], k: 0.72 },
     stickers: { t: [0.5, 0.55, 0.42], dir: [1, 0.12, 0.05], k: 0.58 }, top: { t: [0.5, 0.86, 0.38], dir: [0.6, 0.62, -0.5], k: 0.62 },
@@ -147,7 +147,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     const bx = new THREE.Box3(); for (const m of r.meshes) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); bx.union(_b); }
     bx.getSize(_s);
     let ext;
-    if (V.wheel) { const w = r.wheels.find(x => !x.front) || r.wheels[0]; w.pivot.getWorldPosition(_c); _c.x = Math.max(_c.x, bx.max.x - 0.05); ext = w.r * 2.7; }
+    if (V.wheel) { let w = null, wb = null; for (const x of r.wheels) { const b = new THREE.Box3(); x.pivot.updateMatrixWorld(true); x.pivot.traverse(o => { if (o.isMesh) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b.union(_b); } }); if (b.isEmpty()) continue; if (!wb || (x.front ? 0 : 1) * 10 + b.max.x > (w.front ? 0 : 1) * 10 + wb.max.x) { w = x; wb = b; } } if (wb) { wb.getCenter(_c); ext = Math.max(wb.max.y - wb.min.y, wb.max.z - wb.min.z) * 1.45; } else { const x = r.wheels[0]; x.pivot.getWorldPosition(_c); ext = x.r * 2.9; } }
     else { _c.set(bx.min.x + _s.x * V.t[0], bx.min.y + _s.y * V.t[1], bx.min.z + _s.z * V.t[2]); ext = Math.max(_s.x, _s.y, _s.z) * V.k; }
     const asp = j.w / j.h, dist = ext / 2 / (Math.tan(14 * Math.PI / 180) * Math.min(1, asp)) * 1.08;
     _d.set(...V.dir).normalize(); tCam.aspect = asp; tCam.updateProjectionMatrix();
