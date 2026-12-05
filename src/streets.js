@@ -2,6 +2,7 @@
 // Moved out of main.js so the centro map (D.streets) and the streamed world tiles (src/world.js) build the same way.
 // buildStreets(streets, opts) returns a Group; streetsIter is the same thing as a generator that yields every few polygons,
 // so the world streamer can spread a tile over several frames.
+import { surfStreet } from './city-surface.js';
 import * as THREE from 'three';
 import { groundY, FBuf, weld, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from './core.js';
 import { sliceOver } from './slice.js';
@@ -226,10 +227,10 @@ function drape(buf, a, b, c, lift, col, m, max, depth = 0) {
   }
   if (NUDGE) {   // a piece cut along a tunnel's cutting: its corners on the wall line read the ground on their own side of it (a hair towards the middle)
     const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3;
-    for (const p of [a, b, c]) buf.v(p.x, GROUND(p.x + (cx - p.x) * 0.02, p.y + (cy - p.y) * 0.02) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, p.x / m, p.y / m);
+    for (const p of [a, b, c]) buf.v(p.x, GROUND(p.x + (cx - p.x) * 0.02, p.y + (cy - p.y) * 0.02) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, ROT ? (ROT[0] * p.x + ROT[1] * p.y) / m : p.x / m, ROT ? (ROT[0] * p.y - ROT[1] * p.x) / m : p.y / m);
     return;
   }
-  for (const p of [a, b, c]) buf.v(p.x, GROUND(p.x, p.y) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, p.x / m, p.y / m);
+  for (const p of [a, b, c]) buf.v(p.x, GROUND(p.x, p.y) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, ROT ? (ROT[0] * p.x + ROT[1] * p.y) / m : p.x / m, ROT ? (ROT[0] * p.y - ROT[1] * p.x) / m : p.y / m);
 }
 let NUDGE = false;
 // drape a triangle, split first along the walls of any tunnel cutting it crosses (src/bridges.js cutPieces): draped whole it hung from the top of the wall to the floor
@@ -239,6 +240,25 @@ function drapeCut(buf, a, b, c, lift, col, m, max) {
   NUDGE = true;
   for (const P of pc.out.concat(pc.in)) for (let q = 2; q + 3 < P.length; q += 2) drape(buf, new THREE.Vector2(P[0], P[1]), new THREE.Vector2(P[q], P[q + 1]), new THREE.Vector2(P[q + 2], P[q + 3]), lift, col, m, max);
   NUDGE = false;
+}
+// The pavement's slabs lie square to the road: a raised triangle's uvs are turned to the direction of the kerb nearest its middle (ROT: cos, sin of that turn;
+// a square grid, so the turn is taken within a quarter turn, in steps of 5 degrees so that neighbours along a straight kerb agree). src/city-surface.js reads the slabs' picture with these uvs.
+let ROT = null;
+function kerbDirs(curbs) {   // the kerb lines' segments in 6 m cells: [ax, az, bx, bz]
+  const g = new Map();
+  for (const flat of curbs || []) for (let i = 0; i + 3 < flat.length; i += 2) {
+    const ax = flat[i], az = flat[i + 1], bx = flat[i + 2], bz = flat[i + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3));
+    for (let q = 0; q <= n; q++) { const k = Math.floor((ax + (bx - ax) * q / n) / 6) * 100003 + Math.floor((az + (bz - az) * q / n) / 6); let a = g.get(k); if (!a) g.set(k, a = []); if (a[a.length - 4] !== ax || a[a.length - 3] !== az) a.push(ax, az, bx, bz); }
+  }
+  return g;
+}
+function kerbTurn(g, x, z, period = Math.PI / 2) {   // period: a quarter turn for the square slabs, a half turn for the road, whose picture has a grain (it runs with the kerb)
+  let best = 324, th = 0;
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const a = g.get((Math.floor(x / 6) + i) * 100003 + Math.floor(z / 6) + j); if (!a) continue;
+    for (let q = 0; q < a.length; q += 4) { const dx = a[q + 2] - a[q], dz = a[q + 3] - a[q + 1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[q]) * dx + (z - a[q + 1]) * dz) / l2)), ex = a[q] + dx * t - x, ez = a[q + 1] + dz * t - z, d = ex * ex + ez * ez;
+      if (d < best && l2 > 1) { best = d; th = Math.atan2(dz, dx); } } }
+  const Q = period, S5 = Math.PI / 36; th = Math.round((((th % Q) + Q) % Q) / S5) * S5;
+  return th ? [Math.cos(th), Math.sin(th)] : null;
 }
 let TINT = null;   // opts.tint(layer) -> (x, z) -> THREE.Color: the colours of the orthophotos relative to the layer's own texture (tile.gt, src/world.js)
 export const LAYERS = { asphalt: 0.0, paving: 0.01, sand: 0.005, verge: 0.004, water: -0.25, raised: CURB, median: CURB, green: CURB + 0.01 };
@@ -256,6 +276,7 @@ function layerMaterial(layer, offset) {
     : new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: layer === 'asphalt' ? 0.85 : 0.95 });
   if (layer === 'yard') mat.color.setRGB(1.8, 1.78, 1.72);   // the texture is drawn dark so it can hold dark cracks; this brings the dust and asphalt to the grey of the photos
   if (offset && layer === 'raised') gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/gardens.js
+  surfStreet(mat, layer, tex && tex.metres);   // patches, slabs and polished balate (src/city-surface.js)
   if (offset) { const [f, u] = POLY_OFFSET[layer]; mat.polygonOffset = true; mat.polygonOffsetFactor = f; mat.polygonOffsetUnits = u; }
   matCache.set(key, mat);
   return mat;
@@ -277,6 +298,7 @@ export function* streetsIter(streets, group, opts = {}) {
     const tex = { asphalt: TEX.asphalt, paving: TEX.balate, raised: TEX.sidewalk, median: TEX.median, green: TEX.grass, sand: TEX.sand, verge: TEX.verge }[layer];
     const m = tex ? tex.metres : 1, lift = LAYERS[layer], bufs = new Map(), ybufs = new Map(), ym = TEX.yard.metres, yw = offset && YARD_WIDTH[layer];
     TINT = opts.tint ? opts.tint(layer) : null;
+    const kd = (layer === 'raised' || layer === 'asphalt') && streets.curbs && streets.curbs.length ? kerbDirs(streets.curbs) : null;
     for (const poly of polys) {
       // one mesh per chunk (opts.chunk metres, default 250; 0 = a single mesh, as the streamed world tiles want) so frustum culling helps
       const ck = chunk ? Math.floor(poly[0][0] / chunk) * 100003 + Math.floor(poly[0][1] / chunk) : 0;
@@ -290,7 +312,8 @@ export function* streetsIter(streets, group, opts = {}) {
       for (const t of tris3) {
         let [a, b, c] = t.map(i => all[i]);
         if ((b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) < 0) [b, c] = [c, b];
-        drapeCut(buf, a, b, c, lift, WHITE, yard ? ym : m, dmax);
+        ROT = kd && !yard ? kerbTurn(kd, (a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, layer === 'asphalt' ? Math.PI : Math.PI / 2) : null;
+        drapeCut(buf, a, b, c, lift, WHITE, yard ? ym : m, dmax); ROT = null;
         if (sliceOver()) { const tt = TINT; yield; GROUND = g0; FINE = f0; TINT = tt; }
       }
     }
@@ -310,21 +333,24 @@ export function* streetsIter(streets, group, opts = {}) {
   if (opts.curbs !== false && streets.curbs && streets.curbs.length) {
     const curb = new FBuf(), stone = new THREE.Color('#d6d1cb'), TOP = 0.28;
     for (const flat of streets.curbs) {
-      const p = pairs(flat);
+      const p = pairs(flat); let run = 0;   // run: metres along the kerb line, for the stones' picture (u: 2 m to a repeat; v: 0 the pavement's side of the top, 0.5 the road's edge, 1 the gutter)
       for (let i = 0; i < p.length - 1; i++) {
         const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
         if (len < 0.01) continue;
+        const ua = run / 2, ub = (run += len) / 2;
         const nx = -dz / len, nz = dx / len; // towards the road
         const ga = GROUND(a[0], a[1]), gb = GROUND(b[0], b[1]);
         const A0 = [a[0], ga, a[1]], B0 = [b[0], gb, b[1]], A1 = [a[0], ga + CURB + 0.005, a[1]], B1 = [b[0], gb + CURB + 0.005, b[1]];
-        for (const q of [A0, B0, A1, B0, B1, A1]) curb.v(q[0], q[1], q[2], nx, 0, nz, stone, 0, 0, 0.8);
+        [[A0, ua, 1], [B0, ub, 1], [A1, ua, 0.5], [B0, ub, 1], [B1, ub, 0.5], [A1, ua, 0.5]].forEach(([q, u, w]) => curb.v(q[0], q[1], q[2], nx, 0, nz, stone, u, w, 0.8));
         const Ai = [a[0] - nx * TOP, ga + CURB + 0.005, a[1] - nz * TOP], Bi = [b[0] - nx * TOP, gb + CURB + 0.005, b[1] - nz * TOP];
-        for (const q of [A1, B1, Ai, B1, Bi, Ai]) curb.v(q[0], q[1], q[2], 0, 1, 0, stone);
+        [[A1, ua, 0.5], [B1, ub, 0.5], [Ai, ua, 0], [B1, ub, 0.5], [Bi, ub, 0], [Ai, ua, 0]].forEach(([q, u, w]) => curb.v(q[0], q[1], q[2], 0, 1, 0, stone, u, w));
       }
       if (sliceOver()) { yield; GROUND = g0; }
     }
     if (curb.n) {
       curbMat = curbMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+      curbMat.userData.detailLayer = 8;   // the kerb stones' picture (src/detail-tex.js DL.kerb)
+      curbMat.polygonOffset = true; curbMat.polygonOffsetFactor = -6; curbMat.polygonOffsetUnits = -6;   // the stone's top shows as a band of its own between the pavement's slabs and the road (the raised layer is pulled -4)
       const curbMesh = curb.mesh(curbMat);
       weld(curbMesh.geometry);
       curbMesh.receiveShadow = true;

@@ -21,6 +21,7 @@ import { VEH_LAMPS, setVehEnv } from './vehicles/surface.js';
 import { SHADE, envProbe } from './shading.js';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';
 import { WX } from './weather.js';
+import { detailWorld, DETAIL_KEY } from './city-surface.js';   // detail textures on the plain materials
 
 // Shared uniforms other modules read (buildings.js facade shader): imported, never copied.
 export const NIGHT = { win: { value: 0 } };
@@ -325,8 +326,10 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     if (prev.dnwash) return;   // a module copied a washed callback onto another material
     if (!night && !CLOUD_SHADOWS) return;
     const own = key !== DEFAULT_KEY;   // the default key is onBeforeCompile's source, which after this would be the same for every material
+    const plain = night && !m.map && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && !m.transparent && !m.userData.noDetail;   // a flat colour: it takes a detail texture (src/detail-tex.js)
     m.onBeforeCompile = function (sh, r) {
       prev.call(this, sh, r);
+      if (plain) detailWorld(sh, m.userData.detailLayer);
       if (!sh.fragmentShader.includes('#include <common>')) return;   // a callback that rewrote the shader's head: leave it alone
       let f = sh.fragmentShader;
       if (night) {
@@ -342,7 +345,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
       sh.fragmentShader = f;
     };
     m.onBeforeCompile.dnwash = true;
-    m.customProgramCacheKey = function () { return (own ? key.call(this) : prev.toString()) + (night ? '|dnwash' : '|dncloud'); };
+    m.customProgramCacheKey = function () { return (own ? key.call(this) : prev.toString()) + (night ? '|dnwash' : '|dncloud') + (plain ? DETAIL_KEY + (m.userData.detailLayer ?? '') : ''); };
   }
   scene.traverse(o => { if (o.userData.honestLight) o.traverse(q => { for (const m of matsOf(q)) if (!seenMats.has(m)) { seenMats.add(m); if (m.isMeshStandardMaterial) wash(m, false); } }); });
   scene.traverse(o => { for (const m of matsOf(o)) if (m.isMeshStandardMaterial && !seenMats.has(m)) { seenMats.add(m); wash(m); } });
