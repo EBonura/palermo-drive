@@ -14,9 +14,11 @@ import { PUB_ROUTES } from './pub-routes.js';
 import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
 import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from './probe.js';
+import { makeClutter, HABIT, CLUTTER } from './clutter.js';   // AC units, dishes, pots and washing on the balconies and walls
 import * as workPool from './work-pool.js';
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/pub-fronts.js) doors: see pubSign below
 
+const CL = makeClutter({ KIT: LID.kit, BLANK: LID.blank, col: c => new THREE.Color(c) });
 const RC = new THREE.Color(), ROOF_BASE_FLAT = new THREE.Color('#d3ccbf'), ROOF_BASE_TILE = new THREE.Color('#7d7f80');   // roof tints: the photo colour over the base colour of the roof texture
 const GRPV = Array.from({ length: 32 }, () => new THREE.Vector2(0, 1));
 GROUP_SPAN.forEach((s, i) => GRPV[i].set(s[0], s[1]));   // uGrp[index] = (first layer, count)
@@ -703,6 +705,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
                 pwBalc(t, floorBase(f), w2, B.pdp, f > 1 && hh(ax * 0.3 + i * 5.1, az * 0.8 + f * 3.3) < 0.1 ? B.pr[2] : rl1, f === 1, !(i > 0 && pcol[i - 1]), !(i < nb - 1 && pcol[i + 1]));
               }
             }
+            if (CLUTTER && pcol) for (let i = 0; i < nb; i++) {   // a split unit hung under a plain window, now and then (src/clutter.js)
+              if (pcol[i]) continue;
+              for (let f = 1; f <= nUp; f++) {
+                const t = (i + 0.5) / nb, cx = ax + dx * t, cz = az + dz * t, s = hh(cx * 0.77 + f * 1.9, cz * 1.3 - f * 0.7), o = (s < 0.06 ? -0.28 : 0.28) * bw;
+                if (s < 0.12) CL.acUnit(gbuf, cx + ux * o, floorBase(f) + 0.3, cz + uz * o, { ux, uz, nx, nz }, true, true);
+              }
+            }
           } else if (bmode === 'cont') {
             for (let f = 1; f <= (W.contFloors || S.contFloors || 1) && f <= nUp; f++) balcony(0.5, floorBase(f), Math.max(0.8, len / 2 - 0.5), (W.balc ? true : f === 1), Math.max(2, Math.round((len - 1) / 2.6)), rail); // [tri budget] slab brackets every 2.6 m, and only on the floor a pedestrian can see
           } else {
@@ -758,6 +767,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           ch.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, white);
           ch.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, white);
           ch.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, white);
+          clut(HABIT.old, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
         }
         function pwBalc(t, yFloor, w2, dp, rl0, top, sl0, sr0) {   // a deep post-war balcony: slab front, soffit and (on the first floor, where a camera can see it) the top; rail on the front and on the sides that are not against a neighbouring balcony, 8 to 12 triangles
@@ -772,6 +782,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           ch.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, rc);
           if (sl0) ch.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, rc);
           if (sr0) ch.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, rc);
+          clut(HABIT.pw, cx, cz, yt, rt, w2, dp, sl0, sr0, yFloor);
           stats.balconies++;
         }
         function balcony(t, yFloor, w2, brackets, nBr, rl0) {
@@ -797,7 +808,41 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           ch.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, white);
           ch.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, white);
           ch.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, white);
+          clut(HABIT.pal, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
+        }
+        // the clutter of one balcony (src/clutter.js), decided by its own hash: an AC unit on the slab or on the wall beside it, pots in a corner, washing over the rail,
+        // a dish on the wall next to it. freeL / freeR: no balcony right beside it on that side. A long continuous balcony is taken in flats of about 2.6 m.
+        function clut(hb, cx, cz, yt, rt, w2, dp, freeL, freeR, yFloor) {
+          if (!CLUTTER) return;
+          if (w2 > 2.2) { const n = Math.round(w2 / 1.3), sw = w2 / n; for (let k = 0; k < n; k++) { const o = -w2 + sw * (2 * k + 1); clut(hb, cx + ux * o, cz + uz * o, yt, rt, sw, dp, false, false, yFloor); } return; }
+          const F = { ux, uz, nx, nz }, s = hh(cx * 1.31 + yFloor * 0.71, cz * 0.87 - yFloor * 1.13), s2 = hh(cz * 2.1 + yFloor, cx * 0.6 + 3.3), s3 = hh(cx * 0.37 - yFloor * 2.2, cz * 1.9 + 1.1), s4 = hh(cx + cz * 0.5 + yFloor * 3.7, cz - 7.1);
+          const side = s2 < 0.5 ? -1 : 1, free = sd => sd < 0 ? freeL : freeR;
+          if (s < hb.ac && w2 > 0.75) { const o = side * (w2 - 0.5); CL.acUnit(gbuf, cx + ux * o, yt, cz + uz * o, F, s2 < 0.3 || s2 > 0.8, false); }
+          else if (s < hb.ac + hb.acWall) { const sd = free(side) ? side : -side; if (free(sd)) { const o = sd * (w2 + 0.55); CL.acUnit(gbuf, cx + ux * o, yt + 0.8, cz + uz * o, F, true, true); } }
+          if (s3 < hb.pots && dp > 0.5 && w2 > 0.6) {
+            const n = 1 + (s3 < hb.pots * 0.6) + (s3 < hb.pots * 0.25), o = -side * (w2 - 0.22);
+            CL.pots(gbuf, ch.r, cx + ux * o + nx * (dp - 0.4), yt, cz + uz * o + nz * (dp - 0.4), { ux: ux * side, uz: uz * side, nx, nz }, Math.min(n, Math.floor(w2 * 1.6)));
+          }
+          if (s4 < hb.wash) { const e = w2 - 0.12, ox = nx * (dp + 0.06), oz = nz * (dp + 0.06); CL.washing(ch.r, cx - ux * e + ox, cz - uz * e + oz, cx + ux * e + ox, cz + uz * e + oz, rt + 0.04, F, 0.8 + 0.25 * s2); }
+          else if (s4 > 1 - hb.dish) { const sd = free(-side) ? -side : side; if (free(sd)) { const o = sd * (w2 + 0.4); CL.dish(ch.r, cx + ux * o, rt + 0.3, cz + uz * o, F); } }
+        }
+      }
+      // cables (src/clutter.js): a bundle along the street front under the first floor, and now and then one slung across the street to the building opposite.
+      // A pair of fronts is crossed once: only from the wall whose normal points to +x (or +z), out to the first building along the normal, 5 to 32 m away.
+      if (CLUTTER && kind === 'street' && len >= 5 && nUp > 0 && !S.church) {
+        const F = { ux, uz, nx, nz }, yR = yg - 0.25 + 0.1 * hh(ax, az);
+        if (hh(ax * 0.31, az * 0.27) < 0.55) CL.wallRun(ch.r, ax, az, F, 0.4, len - 0.4, yR);
+        if (nx + 0.3 * nz > 0) for (let t = 6 + 8 * hh(az, ax); t < len - 2; t += 14 + 10 * hh(ax + t, az - t)) {
+          const px = ax + ux * t, pz = az + uz * t;
+          if (hh(px * 0.7, pz * 0.9) > 0.5) continue;
+          let far = 0;
+          for (let d = 5; d <= 32; d += 1) { if (inBuilding(px + nx * d, pz + nz * d, B.self)) { far = d; break; } }
+          if (!far) continue;
+          const y0 = Math.min(yTop - 1, yg + 2.5 + 3.5 * hh(px, pz)), y1 = y0 - 0.6 + 1.2 * hh(pz, px), skew = (hh(px + 3, pz) - 0.5) * 4;
+          if (y0 < yg + 1.5) continue;
+          CL.cable(ch.r, px + nx * 0.05, y0, pz + nz * 0.05, px + nx * (far - 0.05) + ux * skew, y1, pz + nz * (far - 0.05) + uz * skew, 0.25 + far * 0.03, Math.max(4, Math.round(far / 3)));
+          if (hh(px, pz + 9) < 0.4) CL.cable(ch.r, px + nx * 0.05 + ux * 0.4, y0 - 0.3, pz + nz * 0.05 + uz * 0.4, px + nx * (far - 0.05) + ux * (skew + 1.5), y1 + 0.4, pz + nz * (far - 0.05) + uz * (skew + 1.5), 0.4 + far * 0.03, Math.max(4, Math.round(far / 3)));
         }
       }
       // projecting cornice at the roof line (an old-town front: one piece per house, each as deep as its own house)

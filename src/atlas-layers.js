@@ -4,6 +4,7 @@
 import { heroLayers } from './hero-facades.js';
 import { uniLayers } from './uni-facades.js';
 import { rng } from './rng.js';
+import { paintKit } from './clutter-kit.js';
 
 
 export const T = 256;
@@ -1302,6 +1303,8 @@ for (const [name, first, n] of [['res_up', 'res_a', 5], ['n19_up', 'n19_up_g', 3
   LID[name] = 200 + GROUPS.length; GROUP_SPAN.push([LID[first], n]); GROUPS.push(name);
   for (let i = 0; i < n; i++) UPGRP[LAYERS[LID[first] + i].name] = name;
 }
+// the street clutter's pictures (src/clutter-kit.js): appended last, as a one-layer group, so no other layer moves and every seed stays the same
+layer('kit_0', paintKit); LID.kit = 200 + GROUPS.length; GROUP_SPAN.push([LID.kit_0, 1]); GROUPS.push('kit');
 
 
 // one layer drawn on g (a T x T canvas): cleared first, seeded by its place in the atlas
