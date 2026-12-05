@@ -342,7 +342,7 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .gx-root.side .gx-tg[aria-pressed=true]::after { box-shadow: inset 0 0 0 1.5px var(--p); }
 .gx-tg[aria-pressed=true] .gx-nu { color: var(--p); border-bottom-color: var(--p); }
 #pd-ui .gx-root.side .gx-tg.locked > :is(img, canvas, .gx-ic) { filter: grayscale(1) brightness(.5); }
-#pd-ui .gx-root.side .gx-tg.locked .gx-tx { opacity: .6; }
+#pd-ui .gx-root.side .gx-tg.locked .gx-tx { opacity: .68; }   /* .68 keeps the price line (.75 of that) above 4.5:1 on the card */
 #pd-ui .gx-root.side .gx-tg.fit:not([aria-pressed=true])::after { box-shadow: inset 0 0 0 1px var(--p); }
 .pd-kb #pd-ui .gx-root.side .gx-tg:focus, #pd-ui.pd-kb .gx-root.side .gx-tg:focus { outline: none; }
 .pd-kb #pd-ui .gx-root.side .gx-tg:focus::after, #pd-ui.pd-kb .gx-root.side .gx-tg:focus::after { box-shadow: inset 0 0 0 3px #fff; }
