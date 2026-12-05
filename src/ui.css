@@ -241,7 +241,7 @@ html.touch .pd-row.pd-pin:not([hidden]) { display: flex; }
 }
 .pd-fsbtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
 /* the bar: one dark capsule like the map's. Only the buttons take taps. On the street and on the menus that leave the corner free (title, main menu, credits, garage, missions); not while the menu panel or the map picker is open */
-.pd-bar { position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); box-sizing: border-box; width: var(--bar-w); height: 50px; display: none; align-items: center; gap: 2px; padding: 0 14px 0 3px;
+.pd-bar { position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: max(6px, env(safe-area-inset-left)); box-sizing: border-box; width: var(--bar-w); height: 50px; display: none; align-items: center; gap: 2px; padding: 0 14px 0 3px;
   border-radius: 25px; background: rgba(13,7,10,.8); box-shadow: 0 2px 10px rgba(0,0,0,.3); pointer-events: none; color: #fff; -webkit-user-select: none; user-select: none; }
 /* the same place on every screen, as while driving (the menus leave room for it: see .pd-screen); the tape offer under it is only for the street */
 #pd-ui .pd-bar { display: flex; }
@@ -350,7 +350,7 @@ html.pd-map-low #hud { --gap: calc(calc(var(--rvw, 1vw) * 100) - 2 * (var(--bar-
 #pd-loc { font: 700 18px/1.12 var(--pd-cond); color: #fff; }
 #pd-loc > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #street:empty, #landmark:empty, #pd-loc:has(#landmark:not(:empty)) #street { display: none; }   /* a landmark takes the street's place; no street and no landmark: no row at all */
-.hz-social { left: var(--sl); top: calc(var(--st) + 58px + var(--offer-h, 0px)); flex-direction: column-reverse; align-items: flex-start; width: max-content; max-width: var(--bar-w); pointer-events: none; }   /* the multiplayer section (src/online/panel.js), bottom left; on a touch screen it stands above the steering pads (src/mobile.css, .tc-steer: edge + 1.3 pads high) */
+.hz-social { left: calc(max(6px, env(safe-area-inset-left)) * var(--ui-z, 1)); top: calc(var(--st) + 50px * var(--ui-z, 1) + var(--offer-h, 0px)); flex-direction: column-reverse; align-items: flex-end; width: var(--bar-w); max-width: var(--bar-w); pointer-events: none; }   /* the multiplayer section (src/online/panel.js), bottom left; on a touch screen it stands above the steering pads (src/mobile.css, .tc-steer: edge + 1.3 pads high) */
 .hz-bottom { left: 50%; bottom: var(--sb); transform: translateX(-50%); width: max-content; align-items: center; gap: 8px; }
 .hz-act { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .pd-context {
