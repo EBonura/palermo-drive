@@ -6,7 +6,7 @@
       "family": "civilian-car",
       "label": "City Micro",
       "silhouette": "utility-hatch",
-      "surface": { "ao": 0.55, "grad": 0.1, "dust": 0.3, "dustTop": 0.55, "fade": 0.12 },
+      "surface": { "ao": 0.55, "grad": 0.1, "dust": 0.3, "dustTop": 0.55, "fade": 0.12, "occupants": true },
       "dimensions": [1.58, 1.46, 3.35],
       "wheelbase": 2.18,
       "trackWidth": 1.36,

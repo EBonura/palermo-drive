@@ -3,6 +3,7 @@
      ?m=<garage vehicle id | traffic or police model name | car family id>  &parked=1  &views=front34,side,rear34,top  &livery=..  &col=rrggbb  &lod=0|1
      &hour=12.5|18.9|22 lights it as the game does at that hour (src/daynight.js lightingAt: the sun or moon, the sky's ambient, the exposure, the gradient the game bakes for reflections and
      its light probe, src/shading.js's chunks; after dark the vehicle lamps come on and one street lamp of the game's stands 6 m off). Without it: the old daylight with three's room for reflections.
+     &n=5&col=a,b,c a row of a traffic model in those paints (one instanced draw).
      &bench=N draws the first view N times and reports the time of a frame (window.__stats.frameMs; firstMs is the first frame, programs compiled in it), &zoom=k moves the camera in.
      window.__stats = { tris, calls, meshes } once drawn (tools/vehicle-preview.mjs screenshots it). Serve the repo root and open /tools/vehicle-preview.html?m=lapa50 -->
 <html><head><meta charset="utf-8"><title>vehicle preview</title>
@@ -69,14 +70,15 @@ if (garage.includes(m) && !q.get('traffic')) {
   const geo = VEHICLE_FAMILIES[m] ? buildParametricTrafficGeometry(m, q.get('lod') === '0' ? { lodLevel: 0 } : { lodLevel: 1, shell: true })
     : q.get('parked') ? buildParkedModels()[m] : buildModels()[m] || buildPoliceModels()[m];   // &parked=1: the lighter copy that stands along the kerbs (src/props.js)
   if (!geo) throw new Error('no model ' + m);
-  const mesh = new THREE.InstancedMesh(geo, makeMaterial(), 1);
-  mesh.setMatrixAt(0, new THREE.Matrix4()); mesh.setColorAt(0, new THREE.Color('#' + (q.get('col') || 'f2f2f0')));
+  const N = +q.get('n') || 1, cols = (q.get('col') || 'f2f2f0').split(',');   // &n=5: a row of them (one draw), &col=a,b,c their paints; the people aboard go by the instance's colour as in src/traffic.js
+  const mesh = new THREE.InstancedMesh(geo, makeMaterial(), N);
+  for (let i = 0; i < N; i++) { mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i - (N - 1) / 2) * 2.3, 0, 0)); const c = new THREE.Color('#' + cols[i % cols.length]); c.b += (i * 7 & 15) / 2048; mesh.setColorAt(i, c); }
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root = mesh;
 }
 scene.add(root);
 if (!root.isInstancedMesh) await new Promise(r => setTimeout(r, 700));   // the driver's picture (src/driver.js) arrives a moment later
 const box = new THREE.Box3().setFromObject(root), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
-if (root.isInstancedMesh) { root.geometry.computeBoundingBox(); box.copy(root.geometry.boundingBox); box.getCenter(c); box.getSize(s); }
+if (root.isInstancedMesh) { root.geometry.computeBoundingBox(); box.copy(root.geometry.boundingBox); box.getCenter(c); box.getSize(s); s.x += (root.count - 1) * 2.3; }
 const R = (Math.max(s.x, s.y, s.z) * 0.5 + 0.25) / (+q.get('zoom') || 1);
 window.__tick?.(0);
 const DIR = { front34: [-0.72, 0.36, 1], side: [-1, 0.06, 0], rear34: [0.8, 0.4, -1], front: [0, 0.1, 1], rear: [0, 0.1, -1], top: [0.001, 1, 0.001] };

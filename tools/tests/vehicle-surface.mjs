@@ -10,7 +10,14 @@ const { bakeOcclusion, bakeShade, SURF } = await import('../../src/vehicles/surf
 
 const TRIS = { 'city-micro': [640, 5680], 'modern-hatch': [706, 6162] };   // traffic shell, whole model: as before the surfaces
 for (const id of Object.keys(TRIS)) {
-  const shell = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true }), whole = buildParametricTrafficGeometry(id, { lodLevel: 0 });
+  const shell = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false }), whole = buildParametricTrafficGeometry(id, { lodLevel: 0 });
+  // the people aboard (src/vehicles/occupants.js): only in the shell of a family that asks; its glass becomes the pane class, the whole car's does not
+  const full = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true }), asks = !!VEHICLE_FAMILIES[id].surface?.occupants, n = full.attributes.position.count / 3 - TRIS[id][0];
+  assert.ok(asks ? n > 60 && n <= 120 : n === 0, id + ': ' + n + ' triangles of people');
+  if (asks) { const S = full.attributes.surf.array, T = full.attributes.tint.array, C = full.attributes.color.array, by = {};
+    for (let i = 0; i < T.length; i++) { const c = S[i * 2]; by[c] = (by[c] || 0) + 1; if (c >= SURF.occ) { assert.equal(T[i], 0); assert.ok(c <= SURF.occ + 3 && S[i * 2 + 1] >= 0 && S[i * 2 + 1] <= 1 && C[i * 3] <= 1); } }
+    assert.ok(!by[SURF.glass] && by[SURF.pane] > 0 && by[SURF.occ] && by[SURF.occ + 1] && by[SURF.occ + 2] && by[SURF.occ + 3], id + ': panes, the driver and three passengers');
+    assert.ok(![...whole.attributes.surf.array].some((c, i) => i % 2 === 0 && c >= SURF.pane), id + ': the whole car has neither'); }
   assert.deepEqual([shell.attributes.position.count / 3, whole.attributes.position.count / 3], TRIS[id], id + ': triangles');
   assert.equal(!!shell.attributes.surf, !!VEHICLE_FAMILIES[id].surface, id + ': surf only with a surface block');
   for (const g of [shell, whole]) {
@@ -19,7 +26,7 @@ for (const id of Object.keys(TRIS)) {
     const S = g.attributes.surf.array, T = g.attributes.tint.array, seen = new Set();
     for (let i = 0; i < T.length; i++) {
       const c = S[i * 2]; seen.add(c);
-      assert.ok(Number.isInteger(c) && c > 0 && c < Object.keys(SURF).length, 'a class of SURF');
+      assert.ok(Number.isInteger(c) && c > 0 && c < SURF.pane, 'a class of SURF');
       assert.equal(c === SURF.paint, T[i] === 1, 'the tinted vertices are the paint');
       assert.ok(S[i * 2 + 1] <= 1 && Number.isFinite(S[i * 2 + 1]), 'wear at most 1');
     }
