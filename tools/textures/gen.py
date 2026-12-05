@@ -201,6 +201,22 @@ def asphalt():
     M*=np.array((1.04,1.02,0.98))
     return M
 
+def asphalt2():
+    """the same road where nothing has happened to it: grit, a few hairline cracks, the odd drip of oil. The shader lays this on most of the road and lets the
+    patched, cracked picture (asphalt) show through in patches, so its pothole and trench do not come round every 3.2 m"""
+    r=R(173); M=new(); g=r.random((S,S))
+    lo=fbm(r,[2,4,8],[.5,.3,.2]); M*=(1+0.12*(lo-.5))[...,None]
+    c2=np.kron(r.random((S//2,S//2)),np.ones((2,2))); M*=(1+0.07*(c2-.5))[...,None]
+    M*=(1+0.10*(g-.5))[...,None]; M[g<0.12]*=1.20; M[g<0.03]*=1.10; M[g>0.91]*=0.80
+    r2=R(211)
+    for (x0,y0,n) in [(10,40,50),(70,100,40)]:
+        for (py,px) in walk(r2,x0,y0,n,1,(r2.random()-.5)*0.6,0,1.5):
+            if r2.random()<0.8: M[py,px]*=0.74
+    for i in range(4):
+        m=blob(R(i+31),int(r2.integers(0,S)),int(r2.integers(0,S)),1.5+2*r2.random(),0.5); M[m]*=0.88
+    M*=np.array((1.04,1.02,0.98))
+    return M
+
 def slabs(r,M,rows,lens_opts,joint=0.6):
     out=[]
     bh=S//rows
@@ -348,7 +364,7 @@ def quant(M,n=16,dith=0.045):
     A=np.clip((M+d*dith)*128,0,255).astype(np.uint8)
     im=Image.fromarray(A).quantize(n,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE).convert('RGB')
     return im
-TEX={'plaster':plaster,'stone':stone,'paint':paint,'roof':roof,'wood':wood,'plastic':plastic,'asphalt':asphalt,'balate':balate,'kerb':kerb,'shutter':shutter,'paving':paving}
+TEX={'plaster':plaster,'stone':stone,'paint':paint,'roof':roof,'wood':wood,'plastic':plastic,'asphalt':asphalt,'balate':balate,'kerb':kerb,'shutter':shutter,'paving':paving,'asphalt2':asphalt2}
 if __name__=='__main__':
     out=sys.argv[1]; os.makedirs(out,exist_ok=True)
     for k,f in TEX.items(): quant(f(),16,0.0 if k in ('paint','plastic') else 0.03).save(f'{out}/{k}.png'); print(k)

@@ -1,4 +1,4 @@
-// Detail textures: eleven small pictures of Palermo's surfaces, drawn from photographs of its streets (plaster with rain streaks and hairline cracks, calcarenite
+// Detail textures: a dozen small pictures of Palermo's surfaces, drawn from photographs of its streets (plaster with rain streaks and hairline cracks, calcarenite
 // in courses, dusty car paint with the rings dried rain leaves, the tar membrane of the flat roofs, boards, bumper plastic, patched asphalt, balate of Billiemi,
 // its kerb stones, louvred shutters, the pavements' irregular grey slabs). Each is 128 texels square, 16 colours, tileable, and a MULTIPLIER: 128 is 1.0, so a
 // red car stays red and a yellow palazzo yellow. They are laid with no uvs: a surface takes the picture along the axis it faces most (one read, a texture per face
@@ -10,8 +10,8 @@ import * as THREE from 'three';
 const QS = new URLSearchParams(location.search);
 export const DETAIL_ON = QS.get('detail') !== 'off' && QS.get('msurf') !== 'off';
 export const DS = 128;
-export const DL = { plaster: 0, stone: 1, paint: 2, roof: 3, wood: 4, plastic: 5, asphalt: 6, balate: 7, kerb: 8, shutter: 9, paving: 10 };
-export const DETAIL_LAYERS = 11;
+export const DL = { plaster: 0, stone: 1, paint: 2, roof: 3, wood: 4, plastic: 5, asphalt: 6, balate: 7, kerb: 8, shutter: 9, paving: 10, asphalt2: 11 };
+export const DETAIL_LAYERS = 12;
 
 let TEX = null;
 export function detailTexture() {
