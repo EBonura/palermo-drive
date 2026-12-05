@@ -536,6 +536,7 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 .pd-mp { position: absolute; inset: 0; overflow: hidden; background: #9fcde0; touch-action: none; }
 .pd-mp-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .pd-mp-cv:active { cursor: grabbing; }
+.pd-mp-sel { position: absolute; left: 0; top: 0; width: 80px; height: 92px; pointer-events: none; will-change: transform; }   /* the chosen pin, hopping (src/startmap.js drawSel) */
 /* the map's controls (the owner, 5 Dec 2026): one bar at the top right, events | legend | zoom, split by hairlines; the legend opens under it and never covers a button */
 .pd-mp-bar { display: flex; align-items: stretch; height: calc(var(--hu) * 34); }   /* in the menu's top row (src/ui.js), only on the Mappa tab */
 .pd-mp-bar > * + * { border-left: 1px solid rgba(255,255,255,.16); }
@@ -1144,3 +1145,6 @@ html.pd-paused #pd-call, html.pd-paused .pd-tapeoffer, html.pd-paused .pa { visi
 .pd-mp-pop.below::before { bottom: auto; top: -13px; border-top: 0; border-bottom: 13px solid rgba(245,169,201,.75); }
 .pd-mp-pop::after { bottom: -10px; margin-left: -10px; border-width: 10px; border-top-width: 10px; }
 .pd-mp-pop.below::after { top: -10px; border-bottom-width: 10px; }
+
+/* ---------- the echo of a press (src/press.js): a white tint and a pink ring that grows out of the element's edge ---------- */
+.pd-echo { position: fixed; z-index: 2147483000; pointer-events: none; box-sizing: border-box; background: rgba(255,255,255,.2); contain: layout style; }

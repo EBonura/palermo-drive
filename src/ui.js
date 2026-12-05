@@ -24,7 +24,8 @@ import { KIND_COLOR } from './event-calls.js';   // the colour of each kind of m
 import { getLang, setLang } from './lang.js';   // the one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
 import { STATIONS } from './radio.js';   // the radio's stations, for the Options row
-import { eur } from './money.js';   // one way to write money (src/money.js)
+import { eur } from './money.js';
+import { setupPress, pressBlocker } from './press.js';   // every press shows it was taken (src/press.js)   // one way to write money (src/money.js)
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
@@ -1579,6 +1580,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
 
   let idleAtDown = false;   // the radio had not started when this press began: the first gesture starts it (src/radio.js), and the press on the play button must not undo that
   addEventListener('pointerdown', () => { const r = getRadio?.(); idleAtDown = !!r && r.view.mode === 'idle'; if (idleAtDown) setTimeout(() => { idleAtDown = false; }, 700); }, true);
+  setupPress(); pressBlocker(e => ui.contains(e.target) && (busy || (e.detail && now() < lockUntil)));   // the echo: none for the taps dropped just below
   // pointer: one delegated click handler (click, not pointerdown, so a tap never lands on the next screen)
   ui.addEventListener('click', e => {
     if (busy || (e.detail && now() < lockUntil)) return; // pointer taps right after a screen change are ignored; keyboard clicks (detail 0) are not
