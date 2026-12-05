@@ -4,6 +4,7 @@
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
 import * as THREE from 'three';
 import { SHARE } from '../../src/mat-share.js';
+import { surfTraffic, SURF_TRAFFIC_KEY } from '../../src/vehicles/surface.js';
 import { Panels, drawPeriodShape } from '../../src/vehicles/period-cars.js';
 
 const cc = new Map();
@@ -521,8 +522,9 @@ export function makeMaterial() {
       .replace('#include <color_vertex>',
         // vColor became a vec4 in r180: initialise it as one when this three.js has the vec4 chunk
         `${V4 ? 'vColor = vec4(1.0);' : 'vColor = vec3(1.0);'}\n#ifdef USE_COLOR\nvColor.rgb *= color.rgb;\n#endif\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix(vec3(1.0), instanceColor.xyz, tint);\n#endif`);
+    surfTraffic(sh);   // what each vertex is made of (src/vehicles/surface.js): a model without the `surf` attribute reads zeros and is drawn as before
   };
-  m.customProgramCacheKey = () => 'traffic-tint';
+  m.customProgramCacheKey = () => 'traffic-tint' + SURF_TRAFFIC_KEY;
   if (SHARE) SHARED = m;
   return m;
 }

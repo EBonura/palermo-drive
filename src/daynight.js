@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { D, groundY, proj, freeCanvas } from './core.js';
 import { MAT } from './vehicle-art.js';
+import { VEH_LAMPS } from './vehicles/surface.js';
 import { SHADE, envProbe } from './shading.js';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';
 import { WX } from './weather.js';
@@ -763,6 +764,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     if (Math.abs(on - lampMatOn) < 0.01) return;
     lampMatOn = on;
     MAT.lamp.emissiveIntensity = 0.55 + 3.4 * on; MAT.tail.emissiveIntensity = 0.5 + 1.1 * on;
+    VEH_LAMPS.value = on;   // the lamp lenses in the traffic's vertices (src/vehicles/surface.js)
   }
 
   // ------------------------------------------------------------------------------------------ a handful of real lights

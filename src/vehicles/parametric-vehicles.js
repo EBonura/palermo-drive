@@ -14,6 +14,7 @@ import {
   buildAerodynamicMirrorGeometry,
 } from './vehicle-construction.js';
 import { TRAFFIC_PANEL_SLOTS } from './appearance-engine.js';
+import { SURF, VSURF } from './surface.js';
 import { createMaterialRegistry, deepFreeze, resolveSurfaceMaterial } from '../texture-engine.js';
 import { createMovingPartsController } from './moving-parts.js';
 import { buildPeriodBody } from './period-cars.js';
@@ -1235,6 +1236,33 @@ function shellOnly(root) {
   for (const o of drop) o.parent?.remove(o);
 }
 
+// What a mesh of the car is made of, from its name, its group and its material.
+const CABIN_PARTS = new Set(['underbody', 'exhaust', 'cabinInterior', 'wheelWellLiners', 'spareTyre', 'canvas', 'brakeDisc']);
+function surfaceClass(name, groupName, mat, tint) {
+  if (tint) return SURF.paint;
+  if (name.startsWith('headlight')) return SURF.head;
+  if (name.startsWith('rearLight')) return SURF.tail;
+  if (name.startsWith('indicators')) return SURF.amber;
+  if (mat?.transparent) return SURF.glass;
+  if (groupName === 'wheels') return name === 'tire' ? SURF.rubber : mat?.metalness > 0.5 ? SURF.steel : SURF.plastic;
+  if (mat?.metalness > 0.6) return SURF.chrome;
+  return CABIN_PARTS.has(name) ? SURF.cabin : SURF.plastic;
+}
+// Tyres and wheels, in the colours: the sidewall a shade lighter than the tread, and on the traffic's plain drums the wheel dished to a darker hub. The drum's flat
+// side is a fan from the axle, so a tone given to its middle fades to the edge by itself: no triangle is added.
+const SIDEWALL = new THREE.Color('#4a4b4d').toArray(), HUB = 0.42;
+function toneWheels(geometry) {
+  const P = geometry.attributes.position.array, N = geometry.attributes.normal.array, C = geometry.attributes.color.array, S = geometry.attributes.surf.array, W = geometry.attributes.wheelPivot.array;
+  for (let i = 0, n = P.length / 3; i < n; i++) {
+    const r = W[i * 4]; if (r <= 0) continue;
+    const c = S[i * 2], t = Math.hypot(P[i * 3 + 1] - r, P[i * 3 + 2] - W[i * 4 + 1]) / r, side = Math.abs(N[i * 3]) > 0.6;
+    if (c === SURF.rubber && side) {
+      const k = t < 0.3 ? 3 : Math.min(1, Math.max(0, (0.97 - t) / 0.2));   // the middle of a drum's fan overshoots, so that the ring left in view round the wheel is the sidewall's tone
+      if (k > 0) { for (let j = 0; j < 3; j++) C[i * 3 + j] += (SIDEWALL[j] - C[i * 3 + j]) * k; S[i * 2] = SURF.sidewall; }
+    } else if (c === SURF.steel && side && t < 0.2) for (let j = 0; j < 3; j++) C[i * 3 + j] *= HUB;
+  }
+}
+
 export function buildParametricTrafficGeometry(familyId, options = {}) {
   const family = getVehicleFamily(familyId);
   if (!family) {
@@ -1255,7 +1283,8 @@ export function buildParametricTrafficGeometry(familyId, options = {}) {
 
   try {
     const fallbackColor = new THREE.Color('#cccccc');
-    return bakeTrafficGeometry(car.root, (obj, mat) => {
+    const surface = VSURF && family.surface ? family.surface : null;   // a family with a `surface` block says what its vertices are made of (src/vehicles/surface.js)
+    const geometry = bakeTrafficGeometry(car.root, (obj, mat) => {
       const topGroup = childWithin(obj, car.root);
       const groupName = topGroup?.name || '';
       const wheel = topGroup === car.groups.wheels ? childWithin(obj, topGroup) : null;
@@ -1269,8 +1298,10 @@ export function buildParametricTrafficGeometry(familyId, options = {}) {
       if (groupName === 'mirrors' && obj.material?.roughness < 0.5) {
         slot = obj.parent?.name === 'mirror_L' ? TRAFFIC_PANEL_SLOTS.leftMirror : TRAFFIC_PANEL_SLOTS.rightMirror;
       }
-      return { pivot, tint, slot, color: tint ? null : (mat?.color || fallbackColor) };
-    }, { generateNormals: true });
+      return { pivot, tint, slot, color: tint ? null : (mat?.color || fallbackColor), surf: surface ? surfaceClass(obj.name, groupName, mat, tint) : 0 };
+    }, { generateNormals: true, surface });
+    if (surface) toneWheels(geometry);
+    return geometry;
   } finally {
     car.dispose();
   }
