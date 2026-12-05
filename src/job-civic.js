@@ -29,7 +29,8 @@ import { dangerAt, areaAt } from './danger.js';
 const FIRST = [60, 90], EVERY = [90, 180], NEAR = [110, 260], TEST_NEAR = [30, 70], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35;
 const PAY = { munnizza: [3, 3], tripla: [3, 5], monopattino: [4, 2] };   // [basic, bonus] before PAY_X
 const CLEAN = 1, FINE = 5;
-const CARS = new Set(['panda', 'punto', 'smart', 'taxi', 'van']);
+const NOT_CARS = /vespa|monopatt|ape|carr|bus|polizia|police|carab|arrotino|sulky/i;   // a car of the traffic, old models or the new families: no two-wheelers, Apes, carriages, buses or police
+const isCar = v => !v.ty.scooter && !NOT_CARS.test(v.name) && (v.ty.mass || 1) <= 2.5 && v.ty.W > 1.3;
 const LITTERERS = ['ragazzo', 'ragazzo2', 'tuta', 'suit', 'coppola', 'signora2', 'teen'];
 const DRIVERS = ['suit', 'suit2', 'coppola', 'borsa', 'tuta'];
 const WITNESS = ['nonna', 'nonna2', 'nonna3'];
@@ -283,8 +284,8 @@ export default function setup(X) {
   function mkTripla() {
     const vs = traffic.vehicles, [n0, n1] = near(), c = [];
     for (const v of vs) {
-      if (!CARS.has(v.name) || v.fly || v.cop || v.hold2 || v.dp || v.hide || v.stopT > 0 || v.v < 2.5) continue;
-      const e = v.route && v.route[0]; if (!e || e.ped || e.fr || e.w < 7 || e.rank < 3 || e.len < 40 || v.t < 10 || e.len - v.t < 24) continue;
+      if (!isCar(v) || v.fly || v.cop || v.hold2 || v.dp || v.hide || v.stopT > 0 || v.v < 2.5) continue;
+      const e = v.route && v.route[0]; if (!e || e.ped || e.fr || e.w < 6 || e.rank < 2 || e.len < 40 || v.t < 10 || e.len - v.t < 24) continue;
       const d = Math.hypot(v.x - car.x, v.z - car.z); if (d < n0 || d > n1) continue;
       c.push(v);
     }
