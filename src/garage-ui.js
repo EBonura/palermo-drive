@@ -43,8 +43,8 @@ const S = {
   man: ['Màsculu', 'Man'], woman: ['Fìmmina', 'Woman'], young: ['Picciuottu', 'Young'], older: ['Granni', 'Older'],
   scarf: ['Sciaippa rosanero', 'Rosanero scarf'], chain: ['Catina r’oru', 'Gold chain'], earring: ['Ricchinu', 'Earring'], tattoo: ['Tatuaggi', 'Tattoos'], leather: ['Giubbottu ri peḍḍi', 'Leather jacket'],
 };
-const SHORT = { cassone: ['Cassone', 'Cargo'], tascia: ['Tascia', 'Hatch'], scooterone: ['Scooterone', 'Big scooter'], motorino: ['Motorino', 'Minibike'] };
-const ORDER = ['calessino', 'cassone', 'camion', 'lapa50', 'tascia', 'vespa', 'scooterone', 'motorino'];
+const SHORT = { cassone: ['Cassone', 'Cargo'], autobus: ['Autobus', 'Bus'], tascia: ['Tascia', 'Hatch'], scooterone: ['Scooterone', 'Big scooter'], motorino: ['Motorino', 'Minibike'] };
+const ORDER = ['calessino', 'cassone', 'camion', 'autobus', 'lapa50', 'tascia', 'vespa', 'scooterone', 'motorino'];
 const BODY_IDS = ['rosso', 'arancio', 'giallo', 'lime', 'verde', 'azzurro', 'blu', 'viola', 'rosa', 'bianco', 'grigio', 'nero'];
 const TRIM_IDS = ['nero', 'bianco', 'rosa', 'oro', 'bordeaux', 'grigio', 'rosso', 'blu'];
 
@@ -387,11 +387,12 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 const FOCUS = {
   wheels: { mode: 'side', d: 5.4, h: 1.1, ly: 0.4 }, stance: { mode: 'side', d: 5.2, h: 0.8, ly: 0.4 }, trim: { mode: 'orbit', d: 6.4, h: 1.7, ly: 0.7 },
   spoiler: { mode: 'rear', d: 5.6, h: 1.9, ly: 0.9 }, exhaust: { mode: 'rear', d: 5.0, h: 1.0, ly: 0.45 }, extra: { mode: 'rear', d: 6.4, h: 2.4, ly: 1.0 }, upgrade: { mode: 'orbit', d: 7.4, h: 2.3, ly: 0.9 },
+  line: { mode: 'front', d: 7.4, h: 2.3, ly: 1.4 },   // the bus's board, above the windscreen
   driver: { mode: 'orbit', d: 4.6, h: 2.3, ly: 1.2 }, stickers: { mode: 'side', d: 5.6, h: 1.4, ly: 0.7 }, neon: { mode: 'orbit', d: 5.8, h: 0.9, ly: 0.2 }, horn: { mode: 'orbit', d: 7, h: 2.2, ly: 0.7 },
 };
 
 // the tabs along the top: the vehicles, then the parts in four groups ('paint' is the colour screen)
-const GROUPS = [['mezzi', 'gMezzi'], ['stile', 'gStile', ['rims', 'stance', 'chrome', 'exhaust', 'spoiler', 'neon', 'stickers']], ['sono', 'gSono', ['horn', 'sub']], ['roba', 'gRoba', ['roof', 'load', 'box', 'screen']], ['poteri', 'gPoteri', ['swim', 'fly', 'cafudda']]];
+const GROUPS = [['mezzi', 'gMezzi'], ['stile', 'gStile', ['line', 'rims', 'stance', 'chrome', 'exhaust', 'spoiler', 'neon', 'stickers']], ['sono', 'gSono', ['horn', 'sub']], ['roba', 'gRoba', ['roof', 'load', 'box', 'screen']], ['poteri', 'gPoteri', ['swim', 'fly', 'cafudda']]];
 // the swatch of a colour finish (src/garage.js TREES fin); finishes without one (sticker designs, horn tunes) are named buttons
 const FIN_SW = { rims: { neri: '#1b1b20', bianchi: '#f2f0ea', cromati: '#c9ced4', rosa: '#f08cb4', oro: '#c9a23a' }, chrome: { cromo: '#c9ced4', nero: '#1b1b20', rosa: '#f08cb4', oro: '#c9a23a' } };
 // the parts that make a sound and show little or nothing: an icon whose waves grow with the tier, in place of a picture
@@ -414,9 +415,9 @@ const POW_ICON = (() => {
   };
 })();
 const TVIEW_OF = { rims: 'rims', stance: 'stance', chrome: 'chrome', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', roof: 'top', load: 'top', box: 'top', screen: 'top' };
-const FOCUS_OF = { paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade', cafudda: 'upgrade' };
-// the tree: where each vehicle stands in the band (pixels of the 700 x 142 drawing: columns 176 apart, rows 49) and which one it hangs from
-const TREE = { calessino: [0, 49], lapa50: [176, 0, 'calessino'], motorino: [176, 49, 'calessino'], tascia: [176, 98, 'calessino'], cassone: [352, 0, 'lapa50'], camion: [528, 0, 'cassone'], vespa: [352, 49, 'motorino'], scooterone: [528, 49, 'vespa'] };
+const FOCUS_OF = { line: 'line', paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade', cafudda: 'upgrade' };
+// the tree: where each vehicle stands in the band (column and row of the 700 x 142 drawing, see paintTree) and which one it hangs from
+const TREE = { calessino: [0, 1], lapa50: [1, 0, 'calessino'], motorino: [1, 1, 'calessino'], tascia: [1, 2, 'calessino'], cassone: [2, 0, 'lapa50'], camion: [3, 0, 'cassone'], autobus: [4, 0, 'camion'], vespa: [2, 1, 'motorino'], scooterone: [3, 1, 'vespa'] };   // autobus: PROVISIONAL slot after the camion, for the owner to confirm
 // the numeral in a Targa card's corner: a dash for stock (or the first column), then the tier
 // a tree's line from one card's right edge to the next one's left, with rounded elbows halfway
 const wire = (x1, y1, x2, y2, on) => {
@@ -618,13 +619,13 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     elSide.innerHTML = (step === 2 && !ob && TREES[cat] && treeNodes(cat, sel).length ? finsBox(cat) : '') + (step === 2 && ob ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) : '');
     $('.gx-drag').textContent = '⟲ ' + tr('drag');
   }
-  function paintTree() {   // Mezzi: Targa cards 162 x 44, columns 176 apart, rows 49
-    const W = 162, H = 44;
-    const wires = Object.entries(TREE).filter(([, t]) => t[2]).map(([id, [x, y, from]]) => { const [px, py] = TREE[from]; return wire(px + W, py + H / 2, x, y + H / 2, garage.ownsVehicle(id)); })
+  function paintTree() {   // Mezzi: Targa cards 126 x 44, five columns 141 apart (690 across, as the four of 162 were before the bus), rows 49
+    const W = 126, H = 44, at2 = ([c, r]) => [c * 141, r * 49];
+    const wires = Object.entries(TREE).filter(([, t]) => t[2]).map(([id, t]) => { const [x, y] = at2(t), [px, py] = at2(TREE[t[2]]); return wire(px + W, py + H / 2, x, y + H / 2, garage.ownsVehicle(id)); })
       .sort((a, b) => a.includes('"on"') - b.includes('"on"')).join('');
     elBand.dataset.key = 'tree';
     elBand.innerHTML = `<div class="gx-tree"><svg viewBox="0 0 700 142" aria-hidden="true">${wires}</svg>${ORDER.map(id => {
-      const v = vehicleById(id), [x, y] = TREE[id], use = garage.type === id && garage.ownsVehicle(id), tag = garage.ownsVehicle(id) ? (use ? tr('inUse') : tr('mine')) : eur(garage.price(v.price));
+      const v = vehicleById(id), [x, y] = at2(TREE[id]), use = garage.type === id && garage.ownsVehicle(id), tag = garage.ownsVehicle(id) ? (use ? tr('inUse') : tr('mine')) : eur(garage.price(v.price));
       return targa({ key: 'base:' + id, x, y, w: W, h: H, pic: `<img src="assets/ui/menu/v-${id}.jpg" alt="">`, name: shortName(v), tag, tagIn: use, pressed: sel === id, locked: !!lockedBy(id) });
     }).join('')}</div>`;
   }
@@ -835,6 +836,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function paintParts(pid) {
     if (TREES[pid] && treeNodes(pid, sel).length) return paintPartTree(pid);
     const opts = partOpts(pid, sel), P = partById(pid), eq = fitted(pid) || '', pend = pending && pending.part === pid ? pending.id : null;
+    // the bus's line has no 'stock' card: stock is the first line, the 803, and every line is free
+    if (pid === 'line') return `<div class="gx-grid">${opts.map((o, i) => `<button class="gx-card" data-nav data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id || (!eq && !i)}" type="button"><span>${esc(nm(o))}</span></button>`).join('')}</div>`;
     return `<div class="gx-grid"><button class="gx-card" data-nav data-gx="opt:${pid}:" aria-pressed="${eq === ''}" type="button"><span>${esc(pid === 'cafudda' ? 'Buaffa' : pid === 'sub' || pid === 'roof' || pid === 'load' || pid === 'box' || pid === 'screen' || pid === 'swim' || pid === 'fly' ? tr('none') : tr('stock'))}</span></button>${opts.map(o => {
       const own = garage.ownsPart(pid, o.id), dot = pid === 'neon' ? `<span class="gx-dot${o.id === 'arcobaleno' ? ' rb' : ''}" style="--dot:${esc(o.color || '#fff')}"></span>` : '';
       return `<i class="gx-link${own ? ' on' : ''}"></i><button class="gx-card${pend === o.id ? ' gx-pend' : ''}" data-nav data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}" type="button"><span>${dot}${esc(nm(o))}</span>${priceTag(own, garage.price(o.price))}</button>`;

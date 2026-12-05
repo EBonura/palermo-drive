@@ -186,7 +186,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     else if (F.mode === 'orbit') { Y.x += TURN * resume * dt; Y.v = TURN * resume; }
     else {
       const sway = Math.sin(sec * 0.4) * (F.mode === 'rear' ? 0.45 : 0.3);
-      const goal = F.mode === 'rear' ? azBase + Math.PI + sway : azBase - Math.PI / 2 + 0.3 + sway;
+      const goal = F.mode === 'rear' ? azBase + Math.PI + sway : F.mode === 'front' ? azBase + 0.35 + sway : azBase - Math.PI / 2 + 0.3 + sway;   // front: the bus's line board
       spring(Y, angTo(Y.x, goal), 2.4, dt); Y.v = clamp(Y.v, -0.9, 0.9);
     }
     // framing: the vehicle fills the part of the screen the menu panel leaves free
@@ -236,7 +236,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     // a picture of a look for a tree node: view is a TVIEW key, w x h its size in CSS pixels; done(canvas) is called a frame or more later
     thumb(look, view, w, h, done) { thumbQ.push({ look, view, w: Math.round(w), h: Math.round(h), done }); },
     clearThumbs() { thumbQ.length = 0; },
-    // what the camera looks at: { mode: 'orbit' | 'side' | 'rear', d, h, ly } (the garage UI picks one per category)
+    // what the camera looks at: { mode: 'orbit' | 'side' | 'rear' | 'front', d, h, ly } (the garage UI picks one per category)
     setFocus(f) { focus = f || { mode: 'orbit', d: 8.4, h: 3.0, ly: 0.75 }; },
     enter(look) {
       buildRoom();

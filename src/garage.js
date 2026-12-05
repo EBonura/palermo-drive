@@ -23,8 +23,8 @@ const SETTINGS_KEY = 'palermoDrive.settings.v1';
 // as good as the one it hangs from and the cheaper ones (the owner's rebalance, 5 December 2026), and the handling in src/vehicle.js PRESET follows them: top gear speed
 // from speed, first gear thrust from acceleration, lateral grip from grip, the tipping threshold of the lapas from stability, the seconds of nitro from nitro.
 const CAMION_PRICE = 200;                   // the top of the cargo line, after the Cassone (the owner, 5 December 2026)
-const CAMION_STATS = [7, 7, 7, 9, 7, 7];    // the owner, 5 December 2026: better than the Cassone everywhere, slower than the Tascia. NOT YET what src/vehicle.js PRESET.camion drives like (by the rule above it gives 3, 1, 4, 9, 5)
-const AUTOBUS_PRICE = 300;                  // PLACEHOLDER (Garage thread): the city bus; the lorry's placeholder is 200
+const CAMION_STATS = [7, 7, 7, 9, 7, 7];    // the owner, 5 December 2026: better than the Cassone everywhere, slower than the Tascia; src/vehicle.js PRESET.camion drives to them
+const AUTOBUS_PRICE = 300;                  // the city bus, after the camion (200)
 const AUTOBUS_STATS = [1, 1, 2, 9, 5, 7];   // PLACEHOLDER (Garage thread): what src/vehicle.js PRESET.autobus gives by the rule above (its top gear and first gear are below the scale: 1)
 const V = (id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en) => ({ id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en });
 export const VEHICLES = [
@@ -47,8 +47,8 @@ export const VEHICLES = [
   V('camion', 'car', 'Camion', 'Lorry', 'Il bestione del mercato', 'The market heavyweight', CAMION_PRICE, CAMION_STATS,
     'Il vecchio camion dell’ortofrutta: lento a partire, largo in curva, lungo in frenata.', 'The old lorry from the fruit market: slow off the line, wide in the bends, long on the brakes.'),
   // The city bus of AMAT, twelve metres (the vehicle work, 5 December 2026: "the 803 should be buyable"). APPENDED LAST, AFTER THE LORRY, for the same reason: its
-  // index is what the online info frame carries. As the lorry it has no slot in the Garage's Mezzi tree yet (src/garage-ui.js ORDER, TREE): until the Garage thread
-  // gives it one it is driven with ?veh=autobus or ?own=all, and it is what a bus taken from the street drives as (src/main.js vehicleTypeForStreetModel).
+  // index is what the online info frame carries. In the Mezzi tree it follows the camion (src/garage-ui.js TREE, a PROVISIONAL slot for the owner to confirm);
+  // it is also what a bus taken from the street drives as (src/main.js vehicleTypeForStreetModel).
   // AUTOBUS_PRICE and AUTOBUS_STATS are placeholders. The line on its destination board is the part 'line' below.
   V('autobus', 'car', 'Autobus', 'City bus', 'L’ottocentotré, quando passa', 'The 803, when it turns up', AUTOBUS_PRICE, AUTOBUS_STATS,
     'Dodici metri di AMAT: parte piano, frena lungo e in curva la coda va dove vuole lei. Il numero lo scegli tu.', 'Twelve metres of AMAT: slow away, long on the brakes, and in a bend the tail goes where it likes. You choose the number.'),
@@ -155,7 +155,7 @@ export const PARTS = [
   // correct. No option fitted ('' = stock) shows the first, the 803. Prices are PLACEHOLDERS (0: free).
   // wire: this part is the seventeenth and a part code has 4 bits for the part, so on the wire it borrows the codes of 'screen' (the flyscreen, two-wheelers only:
   // never worn by the bus), see partCodes below. Nothing changes for the relay or for a game from before, which shows a bus as the lapa and drops a flyscreen on it.
-  { id: 'line', name_it: 'Linea', name_en: 'Line', only: ['autobus'], wire: 'screen', hint_it: 'U nummaru supra u tabelluni', hint_en: 'The number on the destination board', opts: [
+  { id: 'line', name_it: 'Linea', name_en: 'Line', only: ['autobus'], wire: 'screen', hint_it: 'Scegghi u nùmmaru', hint_en: 'The number on the destination board', opts: [
     L('803', 'MONDELLO'), L('806', 'MONDELLO'), L('101', 'STADIO'), L('102', 'STAZIONE NOTARBARTOLO'),
     L('108', 'OSPEDALE CIVICO'), L('389', 'MONREALE'), L('704', 'MONDELLO VALDESI'), L('812', 'MONTEPELLEGRINO')] },
 ];
@@ -403,7 +403,7 @@ export const garage = {
   lookOf(type) { return { type, livery: this.liveryOf(type), parts: { ...cfgOf(type).parts } }; },
   look() { return this.lookOf(st.type); },
   ownsVehicle(id) { const v = vehicleById(id); return v.price === 0 || !!st.owned[ownedKey.v(id)]; },
-  ownsPart(part, opt) { return !opt || !!st.owned[ownedKey.p(part, opt)]; },
+  ownsPart(part, opt) { return !opt || !!st.owned[ownedKey.p(part, opt)] || partById(part)?.opts.find(x => x.id === opt)?.price === 0; },   // a free option (the bus's lines) is everyone's
   price: full => (sale > 0 ? Math.ceil(full / 2) : full),   // what a thing costs now, in whole euros
   partPrice(part, opt) { const p = partById(part); const o = p && p.opts.find(x => x.id === opt); return o ? this.price(o.price) : 0; },
   saleLeft: () => sale,
