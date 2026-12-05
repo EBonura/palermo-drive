@@ -466,7 +466,7 @@ function setOnFoot(on) {
   if (on === onFoot) return;
   if (on && answerUp()) return;   // a call or a tape is asking: answer it first, by key, pad or tap alike (the keyboard's E already waited)
   if (on && (car.flying || car.wet > 0.05 || car.agl > 2)) return;
-  if (on && Math.hypot(car.vx, car.vz) > 1) return;
+  const bailV = on ? [car.vx, car.vz] : null;   // getting out while moving is allowed (the owner, 5 Dec 2026): the vehicle stops where you jump and you land with a little of its speed
   const exit = on ? safeExitPoint() : null;
   if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spaziu pi scìnniri!', 'No room to get out!') } })); return; }
   onFoot = on;
@@ -487,6 +487,7 @@ function setOnFoot(on) {
     car.deck = exit.floor - groundY(exit.x, exit.z);
     car.lift = car.deck + (raisedMask(exit.x, exit.z) ? CURB : 0);
     ownInteractionAt = 0;
+    car.vx = bailV[0] * 0.35; car.vz = bailV[1] * 0.35;
   } else {
     vehicle.parkAt(null);
   }
@@ -506,7 +507,7 @@ function keyed(pad, label) {   // 'KEY · WORDS' -> the pad's sign (hidden witho
 function updateFootButton() {
   const label = onFoot ? T('Q · ACCHIANA', 'Q · GET IN') : T('E · SCINNI', 'E · GET OUT');
   const aria = onFoot ? T('Acchiana nta màchina', 'Get into a car') : T('Scinni râ màchina', 'Get out of the car');
-  const disabled = !onFoot && (car.flying || car.wet > 0.05 || car.agl > 2 || Math.hypot(car.vx, car.vz) > 1);
+  const disabled = !onFoot && (car.flying || car.wet > 0.05 || car.agl > 2);
   if (actionButton.dataset.label !== label) {   // 'E · SCINNI': the key gives way to the pad's button while a pad is in use
     actionButton.dataset.label = label;
     actionButton.replaceChildren(...keyed(onFoot ? 'RB' : 'LB', label));
@@ -740,7 +741,7 @@ function walkPhysics(dt) {
   footTurn += (turn * FOOT_TURN - footTurn) * (1 - Math.exp(-(turn ? 9 : 25) * dt));   // a tap is a small turn, and it stops as soon as you let go
   if (Math.abs(footTurn) > 0.01) { vehicle.turnFootView(footTurn * dt); car.th = car.footViewHeading; }
   const run = !!(keys.ShiftLeft || keys.ShiftRight) || touchRun(), moveLen = Math.abs(forward);
-  const speed = (run ? 6.2 : 1.55) * (forward < 0 ? 0.5 : 1);
+  const speed = (run ? 18 : 4.2) * (forward < 0 ? 0.5 : 1);   // a brisk walk and a run almost as fast as a car (the owner, 5 Dec 2026: walking was far too slow); were 1.55 and 6.2
   let targetX = 0, targetZ = 0;
   const slapped = brawl.stunned();
   if (slapped) { car.vx = targetX = slapped.vx; car.vz = targetZ = slapped.vz; }
@@ -770,7 +771,7 @@ function walkPhysics(dt) {
   const ox = car.x, oz = car.z;
   const oldFloor = groundY(ox, oz) + (car.deck || 0);
   // the move is taken in steps of at most 0.16 m, under the walker's 0.28 m radius, so a sprint on a slow frame cannot step clean through a thin wall (Marco's substeps)
-  const stepDx = car.vx * dt, stepDz = car.vz * dt, substeps = Math.max(1, Math.min(8, Math.ceil(Math.hypot(stepDx, stepDz) / 0.16)));
+  const stepDx = car.vx * dt, stepDz = car.vz * dt, substeps = Math.max(1, Math.min(24, Math.ceil(Math.hypot(stepDx, stepDz) / 0.16)));
   let px = ox, pz = oz;
   for (let sub = 0; sub < substeps; sub++) {
     px += stepDx / substeps; pz += stepDz / substeps;

@@ -113,7 +113,7 @@ const S = {
   startQ: ["Runni vo’ paittiri?", 'Where do you start?'], whereQ: ['Unni vai?', 'Where to?'], whereBusy: ['Unni vai? Lassi a missioni a mità', 'Where to? You drop the current event'],
   tabMap: ['Mappa', 'Map'], tabList: ['Lista', 'List'],
   pickLivery: ['Pìgghiati a livrea', 'Choose a livery'],
-  pinH: ['A schermu sanu comu n’app', 'Full screen, like an app'],
+  pinH: ['A schermu sanu comu n’app', 'Full screen, like an app'], obAgainH: ['I primi scelti', 'First choices'], obAgain: ['Rifalli ri capu', 'Do them again'],
   pinDroid: ['Menu rû browser (⋮), poi «Aggiungi a schermata Home». S’apri a schermu sanu, sienza barra.', 'Browser menu (⋮), then “Add to Home screen”. It opens full screen, with no browser bar.'],
   pinIos: ['Tocca Condividi, poi «Aggiungi alla schermata Home». S’apri a schermu sanu, sienza barra.', 'Tap Share, then “Add to Home Screen”. It opens full screen, with no browser bar.'],
   menuBtn: ['Menu', 'Menu'], openMap: ['Rapi a mappa', 'Open map'],
@@ -453,12 +453,14 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
         <p class="pd-pint pd-cloudmsg"></p>
       </div>
     </div>`;
+  // the five first-run screens again (the owner, 5 Dec 2026); from the main menu only, so the row hides in game (see case 'options')
+  const OBAGAIN_ROW = `<div class="pd-row pd-obagain"><div class="pd-lab"><span data-k="obAgainH"></span></div><div class="pd-namerow"><button class="pd-btn sm" data-nav data-do="obAgain" type="button"><span data-k="obAgain"></span></button></div></div>`;
   const PIN_ROW = `<div class="pd-row pd-pin"${navigator.standalone === true ? ' hidden' : ''}><div class="pd-lab"><span data-k="pinH"></span></div><p class="pd-pint" data-k="${IOS ? 'pinIos' : 'pinDroid'}"></p></div>`;
   mk('options', '', `<div class="pd-card">
       <div class="pd-head"><h2 class="pd-h" data-k="options" data-two></h2><span class="pd-topcash"></span></div>
       <div class="pd-otabs" role="tablist">${OPT_TABS.map(([t, k]) => `<button class="pd-otab" data-nav data-do="optTab" data-tab="${t}" role="tab" type="button" aria-selected="false"><span data-k="${k}"></span></button>`).join('')}</div>
       <div class="pd-scrollwrap">
-        <div class="pd-grid">${OPT_TABS.map(([t]) => `<div class="pd-tabp" data-tab="${t}">${t === 'more' ? rowHTML(LANG_OPT) : ''}${OPTS.filter(o => o.tab === t).map(rowHTML).join('')}${t === 'more' ? NAME_ROW + (cloud ? CLOUD_ROW : '') + PIN_ROW : ''}${t === 'controls' ? '<div class="pd-ctlgrid"></div>' : ''}</div>`).join('')}</div>
+        <div class="pd-grid">${OPT_TABS.map(([t]) => `<div class="pd-tabp" data-tab="${t}">${t === 'more' ? rowHTML(LANG_OPT) : ''}${OPTS.filter(o => o.tab === t).map(rowHTML).join('')}${t === 'more' ? NAME_ROW + (cloud ? CLOUD_ROW : '') + OBAGAIN_ROW + PIN_ROW : ''}${t === 'controls' ? '<div class="pd-ctlgrid"></div>' : ''}</div>`).join('')}</div>
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
         <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
       </div>
@@ -649,6 +651,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     const titleLogo = cur === 'title' && name === 'menu' ? screens.title.querySelector('.pd-logo').getBoundingClientRect() : null;
     if (cur && push) stack.push(cur);
     if (!push && !back) stack = [];
+    if (name === 'options') { const r = screens.options.querySelector('.pd-obagain'); if (r) r.hidden = game.state !== 'title'; }   // the first choices again only from the main menu
     if (cur) { const a = document.activeElement; if (a && screens[cur].contains(a)) lastFocus[cur] = a; }
     setCam();
     if (cur === 'garage' && name !== 'garage') garageUI.leave();
@@ -895,6 +898,11 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       case 'viewMap': case 'viewList': { const v = name === 'viewMap' ? 'map' : 'list'; return v === startView ? undefined : setView(v); }
       case 'mapgo': return startMap.startSelected();
       case 'options': return go('options', { push: true });
+      case 'obAgain': {
+        if (game.state !== 'title') return;
+        garageUI.onboardNext({ multiplayer: document.documentElement.classList.contains('pd-mp'), done: () => leaveOnboard() });
+        return enterGarage();
+      }
       case 'credits': return go('credits', { push: true });
       case 'garage': return enterGarage();
       case 'collections': return go('collections', { push: true });

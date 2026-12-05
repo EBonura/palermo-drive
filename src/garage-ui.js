@@ -30,7 +30,7 @@ const S = {
   ob_name: ['Nomu', 'Name'], ob_driver: ['Autista', 'Driver'], ob_vehicle: ['Mezzu', 'Ride'], ob_radio: ['Radio', 'Radio'], ob_online: ['Online', 'Online'],
   obGo: ['Amunì', 'Go'], obKeep: ['Avanti', 'Next'], obName: ['Comu ti chiami?', 'What’s your name?'], obNameNote: ['Si ghiuochi online, l’avutri u vìrinu. Megghiu un soprannome.', 'If you play online, the others see it. A nickname is better.'],
   obWho: ['Cu si?', 'Who are you?'], obRide: ['A to lapa', 'Your ride'], obGiftNote: ['Un pezzu tû rialamu nuavutri.', 'One part is on us.'], obPick: ['U rialu: pìgghiatinni unu', 'Your present: pick one'], obFree: ['Aggratis', 'Free'],
-  obHave: ['Chistu è chiḍḍu c’hai ora. Tiènilu o canciàlu.', 'This is what you have now. Keep it or change it.'], obChange: ['Cancia', 'Change'], obGiftTab: ['U rialu', 'Present'],
+  obMore: ['L’avutri mezzi i sblocchi nô Garage.', 'More rides unlock in the Garage.'], obGiftTab: ['U rialu', 'Present'],
   obRadio: ['Chi radio senti?', 'Which radio?'], obListen: ['Tocca pi sèntiri', 'Tap to listen'], obOnAir: ['Sta sunannu', 'On air'], obNet: ['Sulu o ca genti?', 'Alone or with people?'],
   obOnline: ['Guidi cu l’avutri ca ghiuòcanu.', 'Drive with the other players in town.'], obOnline2: ['Vìrinu u tò nomu e unni si.', 'They see your name and where you are.'], obOffline: ['Guidi sulu: un ti viri nuḍḍu.', 'Drive alone: nobody sees you.'], obOffline2: ['U poi cangiari nta Opzioni.', 'You can change it in Options.'], obPriv: ['Privacy e dati', 'Privacy and data'],
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stili', 'Style'], gSono: ['Sonu', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Puteri', 'Powers'],
@@ -182,6 +182,14 @@ const CSS = `
 .gx-obname { width: calc(var(--u) * 440); height: calc(var(--u) * 56); box-sizing: border-box; padding: 0 calc(var(--u) * 14); border: 0; border-radius: calc(var(--u) * 4); outline: none; background: #3a2330; box-shadow: inset 0 0 0 1px var(--p); color: #fff; font: 400 calc(var(--u) * 24)/1 var(--pd-race); }
 .gx-obrow { align-self: stretch; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 12); }
 .gx-obrow.net { grid-template-columns: 2.1fr 1fr; align-items: end; }
+.gx-obsw { align-self: stretch; display: flex; align-items: center; gap: calc(var(--u) * 22); padding: calc(var(--u) * 22) calc(var(--u) * 26); border: 0; border-radius: calc(var(--u) * 6); background: rgba(32,19,27,.9); box-shadow: inset 0 0 0 1px rgba(245,169,201,.35); color: #fff9f6; text-align: left; cursor: pointer; font: inherit; pointer-events: auto; }
+.gx-obsw[aria-checked="true"] { box-shadow: inset 0 0 0 1px var(--p); }
+.gx-swk { flex: none; position: relative; width: calc(var(--u) * 84); height: calc(var(--u) * 44); border-radius: calc(var(--u) * 22); background: rgba(255,255,255,.18); transition: background .18s; }
+.gx-swk i { position: absolute; top: calc(var(--u) * 4); left: calc(var(--u) * 4); width: calc(var(--u) * 36); height: calc(var(--u) * 36); border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.5); transition: transform .18s; }
+.gx-obsw[aria-checked="true"] .gx-swk { background: linear-gradient(90deg, #f08a3c, #e8559a); }
+.gx-obsw[aria-checked="true"] .gx-swk i { transform: translateX(calc(var(--u) * 40)); }
+.gx-swt { display: flex; flex-direction: column; gap: calc(var(--u) * 6); font-size: calc(var(--u) * 17); }
+.gx-swt b { font: 400 calc(var(--u) * 36)/1 var(--pd-race); }
 .gx-obcard { min-height: calc(var(--u) * 160); display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: calc(var(--u) * 6); padding: calc(var(--u) * 14); text-align: left; border: 0; border-radius: calc(var(--u) * 4); background: rgba(32,19,27,.94); box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 14); }
 .gx-obrow .gx-obcard { background: linear-gradient(180deg, rgba(20,10,16,0) 20%, rgba(32,19,27,.96) 62%), url(assets/ui/menu/amuni.jpg) center top / cover; text-shadow: 0 1px 6px #000; }
 .gx-obrow .gx-obcard:nth-child(2) { background-image: linear-gradient(180deg, rgba(20,10,16,0) 20%, rgba(32,19,27,.96) 62%), url(assets/ui/menu/missioni.jpg); }
@@ -200,9 +208,6 @@ const CSS = `
 .gx-body.gx-obpaint .gx-chip { width: calc(var(--u) * 31); height: calc(var(--u) * 31); }
 .gx-body.gx-obpaint .gx-sec { gap: calc(var(--u) * 3); }
 .gx-body.gx-obpaint.wide { left: calc(var(--pad-l) + var(--u) * 20); }
-.gx-have { flex: 2 1 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 6); padding: 0 calc(var(--u) * 16); border-radius: calc(var(--u) * 4); background: #3a2330; box-shadow: inset 0 0 0 1px var(--p); font-weight: 700; font-size: calc(var(--u) * 15); }
-.gx-have b { font: 400 calc(var(--u) * 24)/1 var(--pd-race); }
-.gx-card.gx-change { flex: 1 1 0; justify-content: center; align-items: center; font: 400 calc(var(--u) * 24)/1 var(--pd-race); }
 /* the vehicle's side of the Garage: the sections stand in a column on the left, a short drawer of choices lies under the vehicle, every section laid out as a line or a tree */
 .gx-root.side { --colw: calc(var(--pad-l) + var(--u) * 124); --bh: calc(var(--u) * 138 + var(--pad-b)); }
 #pd-ui .pd-screen .gx-root.side .gx-top { right: auto; bottom: 0; width: var(--colw); height: auto; flex-direction: column; box-sizing: border-box; padding: var(--pad-t) 0 var(--pad-b) var(--pad-l); border-right: 1px solid var(--ln); }
@@ -443,7 +448,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const drvRail = () => DRAIL[D.tab].filter(r => r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap')));
   function paintInfo() {   // what is being looked at, and the one thing to do with it
     let what = '', pay = '';
-    if (ob) what = step === 3 ? `<h2>${esc(tr('obWho'))}</h2>` : `<h2>${esc(tr('obRide'))}</h2>${ob.gift ? `<p>${esc(tr('obGiftNote'))}</p>` : ''}`;
+    if (ob) what = step === 3 ? `<h2>${esc(tr('obWho'))}</h2>` : `<h2>${esc(tr('obRide'))}</h2>${ob.gift ? `<p>${esc(tr('obGiftNote'))}</p>` : ''}<p>${esc(tr('obMore'))}</p>`;
     else if (step === 1) {
       const v = vehicleById(sel);
       what = `<div class="gx-sbox"><h2>${esc(shortName(v))}</h2>${statBars(sel, null, false)}</div>`;
@@ -528,11 +533,6 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function paintRide() {   // the vehicle step: its colour, and one part as a present
     elBand.dataset.key = 'ob:ride';
     const v = vehicleById(sel);
-    if (ob.returning && !ob.change) {
-      const fitted = Object.entries(garage.partsOf(sel)).map(([p, id]) => { const o = partById(p)?.opts.find(x => x.id === id); return o ? nm(o) : ''; }).filter(Boolean);
-      elBand.innerHTML = `<div class="gx-obride"><div class="gx-have"><b>${esc(shortName(v))}</b><span>${esc(fitted.join(' · '))}</span><span>${esc(tr('obHave'))}</span></div><button class="gx-card gx-change" data-nav data-gx="obchange" type="button">${esc(tr('obChange'))}</button></div>`;
-      return;
-    }
     const gifts = ob.gift ? `<b>${esc(tr('obPick'))}</b><div class="gx-grid">${OB_GIFTS.map(([p, id, label]) => { const o = partById(p).opts.find(x => x.id === id), on = !!pending && pending.part === p && pending.id === id; return `<button class="gx-card" data-nav data-gx="gift:${p}:${id}" aria-pressed="${on}" type="button"><span>${esc(label[li()])}</span><span class="gx-tag"><s>${eur(o.price)}</s> ${esc(tr('obFree'))}</span></button>`; }).join('')}</div>` : '';
     const tab = ob.gift ? (ob.rideTab || 'gift') : 'paint';
     elBand.innerHTML = (ob.gift ? railBtns([['gift', tr('obGiftTab'), tab === 'gift'], ['paint', tr('livery'), tab === 'paint']]) : '')
@@ -565,7 +565,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       elOb.innerHTML = `<div class="gx-priv">${(d.parts || []).map(t => `<p>${esc(t)}</p>`).join('')}</div><button class="gx-act" data-nav data-gx="obpriv" type="button">${esc(tr('back'))}</button>`;
       return;
     }
-    elOb.innerHTML = `<h2>${esc(tr('obNet'))}</h2><div class="gx-obrow net">${card('net:on', 'Online', [tr('obOnline'), tr('obOnline2')], ob.net === 'on', ' big')}${card('net:off', 'Offline', [tr('obOffline'), tr('obOffline2')], ob.net === 'off')}</div><button class="gx-act" data-nav data-gx="obpriv" type="button">ⓘ ${esc(tr('obPriv'))}</button>`;
+    elOb.innerHTML = `<h2>${esc(tr('obNet'))}</h2>${(() => { const on = ob.net !== 'off'; return `<button class="gx-obsw" data-nav data-gx="net:${on ? 'off' : 'on'}" role="switch" aria-checked="${on}" type="button"><span class="gx-swk" aria-hidden="true"><i></i></span><span class="gx-swt"><b>${on ? 'Online' : 'Offline'}</b><span>${esc(tr(on ? 'obOnline' : 'obOffline'))}</span><span>${esc(tr(on ? 'obOnline2' : 'obOffline2'))}</span></span></button>`; })()}<button class="gx-act" data-nav data-gx="obpriv" type="button">ⓘ ${esc(tr('obPriv'))}</button>`;
   }
   // what is inside the screen moves in; the band and the flat screen keep their backgrounds still
   const moveIn = (dx, dy = 0) => { slideIn(elBand.children, dx, dy, 40); slideIn(elInfo.children, dx, dy); slideIn(elOb.children, dx, dy, 40); if (step === 3) slideIn([elTurn], 0, 14); };
@@ -573,6 +573,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     const dir = Math.sign(i - ob.i), old = !elOb.hidden && elOb.childElementCount ? goingOut(elOb) : null;
     ob.i = i; privacy = false; pending = null; hv = null; D.ver++;
     const id = OB_STEPS[i];
+    if (id === 'online') ob.chosen.online = true;   // the switch always shows a choice, so reaching the step is enough to go on
     sel = garage.type; cat = 'paint';
     const arrive = () => { if (old) old(-30 * dir); else if (!elOb.hidden) elOb.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); moveIn(36 * dir); };
     if (id === 'driver') { D.tab = 'hair'; toDriver(); arrive(); return; }
@@ -596,7 +597,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     let net = {}; try { net = netStore(); } catch (e) { /* none */ }
     const owns = PARTS.some(p => p.opts.some(o => garage.ownsPart(p.id, o.id))) || VEHICLES.some(v => v.price && garage.ownsVehicle(v.id));
     const had = { name: !!readName(), driver: !!driver.spec(), vehicle: owns || garage.cash > 0, radio: false, online: typeof net.offline === 'boolean' && !!net.name };
-    ob = { i: 0, steps: multiplayer ? [0, 1, 2, 3, 4] : [0, 1, 2, 3], done, returning: had.vehicle, gift: !had.vehicle && garage.ownsVehicle(garage.type), giftPick: null, change: false, station: null, net: had.online ? (net.offline ? 'off' : 'on') : null, kept: { ...had }, chosen: { ...had }, ok: {} };
+    ob = { i: 0, steps: multiplayer ? [0, 1, 2, 3, 4] : [0, 1, 2, 3], done, returning: had.vehicle, gift: !had.vehicle && garage.ownsVehicle(garage.type), giftPick: null, station: null, net: had.online ? (net.offline ? 'off' : 'on') : 'on', kept: { ...had }, chosen: { ...had }, ok: {} };   // online is a switch, on unless turned off (the owner, 5 Dec 2026)
     obShow(0);
   }
   function paintBand() {
@@ -881,7 +882,6 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'rail') { if (step === 2) setCat(a); else if (ob && step === 3) { const [t, r] = a.split('.'); D.tab = t; D.rail = r; paintAll(); bodyIn(); } else if (ob) { if (a !== ob.rideTab) { ob.rideTab = a; paintAll(); bodyIn(); } } else setRail(a); }
     else if (k === 'obok') obNext();
     else if (k === 'obstep') { if (+a !== ob.i) obShow(+a); }
-    else if (k === 'obchange') { ob.change = true; paintAll(); focusFirst(); moveIn(0, 14); }
     else if (k === 'gift') { ob.giftPick = [a, c]; pending = { k: 'part', part: a, id: c }; if (a === 'horn') scene.testHorn(); cat = a; obChose('vehicle'); paintAll(); showPreview(); }
     else if (k === 'station') { ob.station = a; radio.play(a); obChose('radio'); paintAll(); }
     else if (k === 'net') { ob.net = a; obChose('online'); paintAll(); }
