@@ -346,7 +346,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   st.mapPos = saved.mapPos === 'bottom' ? 'bottom' : 'top'; document.documentElement.classList.toggle('pd-map-low', st.mapPos === 'bottom');   // where the map capsule stands (src/ui.css, .pd-map-low)
   st.balloons = ['s', 'm', 'l'].includes(saved.balloons) ? saved.balloons : 'm'; dispatchEvent(new CustomEvent('pd-balloon', { detail: st.balloons }));   // the size of the speech balloons (src/shouts.js)
   st.balloonAlpha = Number.isFinite(saved.balloonAlpha) ? clamp(saved.balloonAlpha, 0, 0.8) : 0; dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: st.balloonAlpha }));
-  st.timeStart = ['morning', 'afternoon', 'sunset', 'night'].includes(saved.timeStart) ? saved.timeStart : (st.timeStart ?? 'morning'); // day/night clock (src/daynight.js reads these)
+  st.timeStart = 'morning'; // every game opens in the morning (the owner, 5 Dec 2026: the Ura ri paittenza row is gone, the Ura slider sets the clock); src/daynight.js reads it
   st.timeSpeed = ['off', 'slow', 'normal', 'fast'].includes(saved.timeSpeed) ? saved.timeSpeed : (st.timeSpeed ?? 'normal');
   // handling: Arcade (the sphere physics of src/vehicle.js) is the only driving style (owner, 5 Dec 2026); a save that chose Classica drives Arcade too
   st.handling = 'sphere';
@@ -411,7 +411,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     { key: 'camera', tab: 'drive', label: 'camera', type: 'seg', vals: [[0, 'cam0'], [1, 'cam1'], [2, 'cam2'], [3, 'cam3'], [4, 'cam4'], [5, 'cam5'], [6, 'cam6']] },
     { key: 'fov', tab: 'drive', label: 'fov', type: 'slider', min: 50, max: 90, step: 5, fmt: v => v + '°' },
     { key: 'mapPos', tab: 'drive', label: 'mapPos', type: 'seg', vals: [['top', 'mapTop'], ['bottom', 'mapBottom']] },
-    { key: 'timeStart', tab: 'time', label: 'timeStart', type: 'seg', vals: [['morning', 'tMorning'], ['afternoon', 'tAfternoon'], ['sunset', 'tSunset'], ['night', 'tNight']] },
     { key: 'timeNow', tab: 'time', label: 'timeNow', type: 'slider', min: 0, max: 23.5, step: 0.5, fmt: v => `${Math.floor(v)}:${v % 1 ? '30' : '00'}` }, // sets the clock now (src/daynight.js)
     { key: 'timeSpeed', tab: 'time', label: 'timeSpeed', type: 'seg', vals: [['off', 'tOff'], ['slow', 'tSlow'], ['normal', 'tNormal'], ['fast', 'tFast']] },
     { key: 'balloons', tab: 'more', label: 'balloons', type: 'seg', vals: [['s', 'bS'], ['m', 'bM'], ['l', 'bL']] }, // how big the speech balloons are (src/shouts.js)
@@ -431,9 +430,9 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       </div>
       <p class="pd-stnote" hidden data-k="stationRights"></p>
     </div>`;
-  const LIVE = ['fov', 'timeNow'];   // the sliders whose change is seen on the street: in the pause the menu fades while one is held (livePeek)
+  const LIVE = ['fov', 'timeNow'];   // the sliders whose change is seen on the street: in the pause the menu fades while one is held (livePeek); the camera row does the same (camPeek)
   const rowHTML = o => o.key === 'radioStation' ? stationHTML(o) : `<div class="pd-row" data-opt="${o.key}">
-      <div class="pd-lab"><span data-k="${o.label}" data-two></span>${LIVE.includes(o.key) ? '<span class="pd-livetag" aria-hidden="true">● live</span>' : ''}${o.type === 'slider' ? '<span class="pd-val"></span>' : ''}</div>
+      <div class="pd-lab"><span data-k="${o.label}" data-two></span>${o.type === 'slider' ? '<span class="pd-val"></span>' : ''}</div>
       ${o.type === 'seg'
         ? `<div class="pd-seg" role="group">${o.vals.map(v => `<button class="pd-segb" data-nav type="button" data-v="${v[0]}" aria-pressed="false"><span ${v[1] ? `data-k="${v[1]}"` : ''}>${v[2] || ''}</span></button>`).join('')}</div>`
         : `<div class="pd-slider" data-nav role="slider" tabindex="0" aria-valuemin="${o.min}" aria-valuemax="${o.max}"><div class="pd-track"><div class="pd-fill"></div></div><div class="pd-thumb"></div></div>`}
@@ -655,6 +654,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     const titleLogo = cur === 'title' && name === 'menu' ? screens.title.querySelector('.pd-logo').getBoundingClientRect() : null;
     if (cur && push) stack.push(cur);
     if (!push && !back) stack = [];
+    ui.classList.remove('pd-live');   // leaving Opzioni (or the pause) brings the whole menu back (a held live row, the camera row's peek)
     if (name === 'options') { const r = screens.options.querySelector('.pd-obagain'); if (r) r.hidden = game.state !== 'title'; }   // the first choices again only from the main menu
     if (cur) { const a = document.activeElement; if (a && screens[cur].contains(a)) lastFocus[cur] = a; }
     setCam();
@@ -1252,6 +1252,25 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     for (const r of screens.options.querySelectorAll('.pd-liverow')) if (r !== row || !show) r.classList.remove('pd-liverow');
     if (show) row.classList.add('pd-liverow');
   }
+  // The camera row (the owner, 5 Dec 2026): in the pause, picking a view hides the menu but that row and the game camera jumps to it behind
+  // (src/vehicle.js snaps while paused), so the view can be judged and the next one picked. Mouse and touch: the next tap outside the row
+  // only brings the menu back (it lands on nothing that was hidden). Pad and keys: Left/Right walk the views, Up/Down or Back leave the row and the menu returns.
+  const camRow = screens.options.querySelector('[data-opt="camera"]');
+  let camPeeking = false;
+  function camPeek(on) {
+    camPeeking = on && game.state === 'pause' && cur === 'options';
+    livePeek(camRow, camPeeking);
+  }
+  camRow.addEventListener('click', e => { if (e.target.closest('.pd-segb')) setTimeout(() => camPeek(true)); });   // after the delegated handler has set the camera
+  camRow.addEventListener('focusout', e => { if (camPeeking && !camRow.contains(e.relatedTarget) && e.relatedTarget) camPeek(false); });
+  addEventListener('pointerdown', e => {
+    if (!camPeeking) return;
+    if (!ui.classList.contains('pd-live')) { camPeeking = false; return; }   // the menu came back another way (a screen change)
+    if (camRow.contains(e.target)) return;
+    camPeek(false); e.preventDefault(); e.stopPropagation();
+    const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };   // the tap that brings the menu back does nothing else
+    addEventListener('click', swallow, { capture: true, once: true }); setTimeout(() => removeEventListener('click', swallow, true), 600);
+  }, true);
   function sliderEvents(row, o) {
     const sl = row.querySelector('.pd-slider'), live = LIVE.includes(o.key);
     const fromEvent = e => {
