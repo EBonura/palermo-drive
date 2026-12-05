@@ -408,7 +408,7 @@ export function createOnline(env) {
     if (ready) return { tone: '', steps: ['ok', 'ok', 'ok'], labels: L };
     if (typeof navigator !== 'undefined' && navigator.onLine === false)
       return { tone: 'off', title: tr('Sienza internet', 'No internet'), sub: tr('u telefonu un è cunnissu', 'the phone is offline'), steps: ['bad', 'off', 'off'], labels: L,
-        msg: tr('U telefonu un àvi rete. Comu torna, mi cunnettu sulu.', 'The phone has no network. When it comes back the game connects by itself.') };
+        msg: tr('U telefonu un avi rete. Comu torna, mi cunnettu sulu.', 'The phone has no network. When it comes back the game connects by itself.') };
     const why = whyNot.state;
     if (why === 'quota' || why === 'budget') {
       const d = new Date(), back = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1), bad = describe(why, lang(), Date.now());
@@ -417,24 +417,24 @@ export function createOnline(env) {
     if (why === 'full') {
       const w = link.state === 'wait';
       return { tone: 'full', title: tr('Online chinu', 'Online full'), sub: w ? tr(`riprovu tra ${inTime(wait)}`, `retrying in ${inTime(wait)}`) : tr('riprovu ora', 'retrying now'), steps: ['ok', 'ok', 'bad'], labels: L,
-        msg: tr('U server c’è, ma ora siemu truappu. Appena si libbira un postu trasi.', 'The server is there, but the city is full. You get in as soon as a place frees up.'),
+        msg: tr('U server c’è, ma ora siemu truappu. Appena si lìbbira un postu trasi.', 'The server is there, but the city is full. You get in as soon as a place frees up.'),
         bar: w ? fill : null, cnt: w ? secs(wait) : '', retry: w ? retry : '' };
     }
     if (link.state === 'wait' && link.stopped) {
       if (hadReady) hadReady = false;   // given up on coming back: it is no longer a drop
       return { tone: 'off', title: tr('Online un funziona', 'Online not working'), sub: tr(`prossimu versu i ${hhmm(Date.now() + wait)}`, `next try around ${hhmm(Date.now() + wait)}`), steps: ['ok', 'bad', 'off'], labels: L,
         msg: tr(`${T} tentativi e nenti. Riprovu sulu na vota ogni ura, pi un consumari.`, `${T} tries and nothing. The game now tries once an hour, to save data.`),
-        note: link.lastAt ? tr(`Urtimu tentativu: ${hhmm(link.lastAt)}`, `Last try: ${hhmm(link.lastAt)}`) : '', retry, hot: true };
+        note: link.lastAt ? tr(`Ùrtimu tentativu: ${hhmm(link.lastAt)}`, `Last try: ${hhmm(link.lastAt)}`) : '', retry, hot: true };
     }
     if (hadReady) {   // we were connected a moment ago
       return { tone: 'drop', title: tr('Cunnissioni persa', 'Connection lost'), sub: tr(`mi ricunnettu… ${n} ri ${T}`, `reconnecting… ${n} of ${T}`), steps: ['ok', 'now', 'off'], labels: L,
-        msg: tr('A cunnissioni cariu. L’avutri tuòrnanu appena mi ricunnettu.', 'The connection dropped. The others come back as soon as it reconnects.'), bar: n / T, cnt: `${n} / ${T}` };
+        msg: tr('A cunnissioni carìu. L’avutri tuòrnanu appena mi ricunnettu.', 'The connection dropped. The others come back as soon as it reconnects.'), bar: n / T, cnt: `${n} / ${T}` };
     }
     if (link.state === 'wait')
       return { tone: 'off', title: tr('U server un rispunni', 'Server not answering'), sub: tr(`riprovu tra ${inTime(wait)}`, `retrying in ${inTime(wait)}`), steps: ['ok', 'bad', 'off'], labels: L,
         msg: tr('Internet c’è, ma u server un rispunni. Tu intantu joca.', 'The internet works, but the server does not answer. Keep playing meanwhile.'), bar: fill, cnt: secs(wait), retry };
     return { tone: 'wait', title: tr('Mi cunnettu…', 'Connecting…'), sub: tr(`tentativu ${n} ri ${T}`, `attempt ${n} of ${T}`), steps: ['ok', 'now', 'off'], labels: L,
-      msg: tr('Staiu circannu u server ri Palermu Drive.', 'Looking for the Palermo Drive server.'), bar: n / T, cnt: `${n} / ${T}` };
+      msg: tr('Staju circannu u server ri Palermu Drive.', 'Looking for the Palermo Drive server.'), bar: n / T, cnt: `${n} / ${T}` };
   }
   function listView(now) {
     const ph = netPhase();

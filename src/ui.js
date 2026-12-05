@@ -110,7 +110,7 @@ const S = {
   coords: ['Debug', 'Debug'], cOff: ['Stutati', 'Off'], cOn: ['Addumati', 'On'],
   timeNow: ['Ura', 'Time'], timeSpeed: ['Comu passa u tiempu', 'Time flow'], tOff: ['Fiaimmu', 'Frozen'], tSlow: ['Araciu', 'Slow'], tNormal: ['Normali', 'Normal'], tFast: ['Viloci', 'Fast'],
   garage: ['U tò mezzu', 'Your ride'], garageName: ['Garage', 'Garage'],
-  startQ: ["Runni vo’ paittiri?", 'Where do you start?'], whereQ: ['Unni vai?', 'Where to?'], whereBusy: ['Unni vai? Lassi a missioni a mità', 'Where to? You drop the current event'],
+  startQ: ["Runni vo’ pàittiri?", 'Where do you start?'], whereQ: ['Unni vai?', 'Where to?'], whereBusy: ['Unni vai? Lassi a missioni a mità', 'Where to? You drop the current event'],
   tabMap: ['Mappa', 'Map'], tabList: ['Lista', 'List'],
   pickLivery: ['Pìgghiati a livrea', 'Choose a livery'],
   pinH: ['A schermu sanu comu n’app', 'Full screen, like an app'], obAgainH: ['I primi scelti', 'First choices'], obAgain: ['Rifalli ri capu', 'Do them again'],

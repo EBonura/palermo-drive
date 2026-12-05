@@ -187,7 +187,7 @@ export function createHornsEvents(X, opts = {}) {
     }
     // done: the card; the people beyond the arch laugh; then the mission ends
     X.aim(0, 0, false);
-    hud.set({ label: e.pay > 0 ? T('Bravu!', 'Well done!') : T('Finiu', 'Over'), title: T('Arcu ri Cutò', 'Arco di Cutò'), sub: '', time: '', frac: null, target: null });
+    hud.set({ label: e.pay > 0 ? T('Bravu!', 'Well done!') : T('Finìu', 'Over'), title: T('Arcu ri Cutò', 'Arco di Cutò'), sub: '', time: '', frac: null, target: null });
     if ((e.thanks -= dt) <= 0) X.endEvent(e.pay > 0);
   }
   function crossed() {

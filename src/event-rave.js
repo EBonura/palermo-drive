@@ -67,7 +67,7 @@ export function createRaveEvents(X, rave) {
         ledger: [T('Casse ', 'Speakers ') + Math.round(e.integ) + '%'] });
     } else {
       X.aim(0, 0, false);
-      hud.set({ label: ok_(e) ? T('Si abballa!', 'Let\'s dance!') : T('Finiu', 'Over'), title: RAVE.site.name, sub: '', time: '', frac: null, target: null });
+      hud.set({ label: ok_(e) ? T('Si abballa!', 'Let\'s dance!') : T('Finìu', 'Over'), title: RAVE.site.name, sub: '', time: '', frac: null, target: null });
       if ((e.thanks -= dt) <= 0) X.endEvent(e.pay > 0);
     }
   }
@@ -198,7 +198,7 @@ export function createRaveEvents(X, rave) {
       if (e.left <= 0) { finishLeaf(false, 'late'); return; }
       hud.set({ label: T('Puàittali ô cumpari', 'Take them to the pal'), title: A.name, sub: e.got + ' ' + T('fuogghi', 'leaves'), time: mmss(Math.max(0, e.left)), low: e.left < 15, frac: e.left / HAND_TIME, target: A });
     } else {
-      X.aim(0, 0, false); hud.set({ label: e.pay > 0 ? T('Grazzi!', 'Thank you!') : T('Finiu', 'Over'), title: A.name, sub: '', time: '', frac: null, target: null });
+      X.aim(0, 0, false); hud.set({ label: e.pay > 0 ? T('Grazzi!', 'Thank you!') : T('Finìu', 'Over'), title: A.name, sub: '', time: '', frac: null, target: null });
       if (e.pay > 0 && !e.leave && e.thanks < 2.2) { e.leave = 1; leaveTogether(); }
       if ((e.thanks -= dt) <= 0) X.endEvent(e.pay > 0);
     }
