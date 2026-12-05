@@ -129,7 +129,7 @@ export const PARTS = [
   // never fitted to a base, only owned (cafuddaLevel below), and the two are bought in order.
   { id: 'cafudda', name_it: 'Cafuḍḍa', name_en: 'Cafuḍḍa', power: true, hint_it: 'A pedi', hint_en: 'On foot', stock_it: 'Na buaffa a cu hai davanti, e vola.', stock_en: 'Slaps whoever is in front of you. They fly.', opts: [
     O('timpulata', 'Timpulata', 'Timpulata', 150, { desc_it: 'A stissa buaffa, ma vulanu puru i machini.', desc_en: 'The same slap, and cars fly too.' }),
-    O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400, { desc_it: 'Timpulati runnegghé.', desc_en: 'Hold the button: many hands slap everything around you.' })] },
+    O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400, { desc_it: 'Teni premutu: timpulati runnegghé.', desc_en: 'Hold the button: many hands slap everything around you.' })] },
 ];
 // ---------------------------------------------------------------------------------------------
 // Stats (the owner, 5 December 2026): six, shown in the Garage as bars of STAT_TICKS ticks. A vehicle fills up to 9 with its own stats (VEHICLES), the parts it wears
