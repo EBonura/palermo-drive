@@ -11,7 +11,7 @@ const PINK_BLACK = col('#141214');
 export const LIGHTBARS = {
   polizia: { y: SEDAN.H + 0.16, z: 0.0, x: 0.32 },
   carab: { y: SEDAN.H + 0.16, z: 0.0, x: 0.32 },
-  apePol: { y: 1.78, z: 0.42, x: 0.3 },
+  apePol: { y: 1.79, z: 0.25, x: 0.3 },
 };
 
 function bar(b, y, z, hw) {
@@ -49,8 +49,8 @@ function carab() {
 function apePol() {
   const b = apePick('');
   for (const s of [1, -1]) b.box(s * 0.74 - 0.008, s * 0.74 + 0.008, 0.48, 0.52, -1.58, -0.12, BLUE);
-  b.box(-0.6, 0.6, 1.0, 1.06, 1.18, 1.22, BLUE);
-  bar(b, 1.6, 0.42, 0.34);
+  b.face([[-0.5, 0.955, 0.92], [0.5, 0.955, 0.92], [0.2, 0.905, 1.25], [-0.2, 0.905, 1.25]], [0, 0, 1], BLUE, 0);   // the prow's top in blue
+  bar(b, 1.615, 0.25, 0.34);
   return b;
 }
 // "POLIZIA" on both sides of the bed: two quads, textured by makePoliceDecal.
@@ -80,15 +80,18 @@ export function makePoliceDecal(model, cap) {
 }
 
 // An electric stand-up scooter (monopattino), the lookouts' and the ambient ones: the rider is a sprite of the crowd on the deck (src/traffic.js placeRider), not part of this model. The body takes the instance colour.
+// A long low deck between two small wheels, the battery in it, a mudguard over each wheel, the stem leaning back from the front wheel to a T bar with a lamp.
 function monopattino() {
-  const b = new MB();
-  wheel(b, 0, 0.46, 0.11, 0.05, 8); wheel(b, 0, -0.44, 0.1, 0.06, 8);
-  b.box(-0.09, 0.09, 0.13, 0.19, -0.55, 0.42, WHITE, 1);                              // deck
-  b.box(-0.07, 0.07, 0.19, 0.27, -0.55, -0.3, WHITE, 1);                               // battery bulge over the rear
-  b.wedge(-0.025, 0.025, 0.16, 0.42, 0.2, 0.48, 0.72, col('#c9ccd0'), 0, 0);           // stem (short: the bar is at the height of the rider's fists)
-  b.box(-0.29, 0.29, 0.70, 0.75, 0.4, 0.48, DARK);                                     // handlebar
-  b.box(-0.03, 0.03, 0.54, 0.62, 0.5, 0.54, LAMP);                                      // head lamp
-  b.box(-0.06, 0.06, 0.22, 0.24, -0.6, -0.5, col('#9a1b1b'));
+  const b = new MB(), alu = col('#c9ccd0');
+  for (const [z, r, w] of [[0.46, 0.11, 0.05], [-0.44, 0.1, 0.06]]) { b.cyl(0, r, z, r, w, col('#151517'), 0, 8); b.cyl(0, r, z, r * 0.5, w + 0.02, col('#a7aaae'), 0, 6); }
+  b.hexa([[-0.07, 0.1, -0.3], [0.07, 0.1, -0.3], [0.07, 0.1, 0.28], [-0.07, 0.1, 0.28], [-0.09, 0.19, -0.36], [0.09, 0.19, -0.36], [0.09, 0.19, 0.34], [-0.09, 0.19, 0.34]], WHITE, 1);   // deck (its top 0.19 up)
+  b.hexa([[-0.05, 0.19, -0.36], [0.05, 0.19, -0.36], [0.05, 0.21, -0.3], [-0.05, 0.21, -0.3], [-0.05, 0.2, -0.6], [0.05, 0.2, -0.6], [0.05, 0.24, -0.58], [-0.05, 0.24, -0.58]], DARK, 0);   // rear mudguard
+  b.hexa([[-0.03, 0.13, 0.3], [0.03, 0.13, 0.3], [0.03, 0.13, 0.4], [-0.03, 0.13, 0.4], [-0.03, 0.26, 0.4], [0.03, 0.26, 0.4], [0.03, 0.26, 0.5], [-0.03, 0.26, 0.5]], WHITE, 1);          // the neck up to the head tube
+  b.hexa([[-0.025, 0.22, 0.44], [0.025, 0.22, 0.44], [0.025, 0.22, 0.5], [-0.025, 0.22, 0.5], [-0.022, 0.72, 0.4], [0.022, 0.72, 0.4], [0.022, 0.72, 0.45], [-0.022, 0.72, 0.45]], alu, 0);   // stem
+  b.hexa([[-0.04, 0.2, 0.42], [0.04, 0.2, 0.42], [0.04, 0.22, 0.6], [-0.04, 0.22, 0.6], [-0.04, 0.24, 0.42], [0.04, 0.24, 0.42], [0.04, 0.25, 0.58], [-0.04, 0.25, 0.58]], DARK, 0);         // front mudguard
+  b.box(-0.29, 0.29, 0.70, 0.75, 0.39, 0.45, DARK);                                    // handlebar
+  b.box(-0.03, 0.03, 0.56, 0.63, 0.43, 0.48, LAMP);                                    // head lamp
+  b.face([[-0.05, 0.2, -0.602], [0.05, 0.2, -0.602], [0.05, 0.24, -0.602], [-0.05, 0.24, -0.602]], [0, 0.2, 0], col('#9a1b1b'), 0);
   return b;
 }
 

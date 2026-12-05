@@ -99,8 +99,8 @@ class MBPanels extends Panels {
   }
 }
 // A car's wheel: the tread, the outer wall of the tyre and the hub cap on it. No inner wall (the body hides it); a parked car's has eight sides and no tread up in the arch.
-function carWheel(b, x, z, r, w) {
-  const seg = LITE_WHEELS ? 8 : 10, s = Math.sign(x), ring = (xx, rr) => Array.from({ length: seg }, (_, i) => { const a = (i + 0.5) / seg * Math.PI * 2; return [xx, r + Math.cos(a) * rr, z + Math.sin(a) * rr]; });
+function carWheel(b, x, z, r, w, n = 10) {
+  const seg = LITE_WHEELS ? 8 : n, s = Math.sign(x), ring = (xx, rr) => Array.from({ length: seg }, (_, i) => { const a = (i + 0.5) / seg * Math.PI * 2; return [xx, r + Math.cos(a) * rr, z + Math.sin(a) * rr]; });
   const A = ring(x - s * w / 2, r), B = ring(x + s * w / 2, r), ctr = [x, r, z];
   for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; if (LITE_WHEELS && A[i][1] + A[j][1] > 2 * r + r) continue; b.face([A[i], A[j], B[j], B[i]], ctr, TYRE, 0); }
   b.face(B, ctr, TYRE, 0); b.face(ring(x + s * (w / 2 + 0.012), r * 0.6), ctr, HUB, 0);
@@ -173,34 +173,66 @@ function bus(o = {}) {
 const rectAt = (x0, x1, y0, y1, z) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]];
 
 // ---------- two and three wheelers ----------
-// The vespa without its rider: the person on the saddle is a sprite of the crowd (src/traffic.js placeRider), seated.
+// A wheel on the centre line, seen from both sides: the tyre and a hub that shows on each face of it.
+function midWheel(b, z, r, w, seg = 8) { b.cyl(0, r, z, r, w, TYRE, 0, seg); b.cyl(0, r, z, r * 0.55, w + 0.024, HUB, 0, 6); }
+// A spoked wheel of a carriage, seen from both sides: the rim, four bars across it, the hub.
+function spokedWheel(b, x, cy, cz, r, seg, rimC, hubC) {
+  const s = Math.sign(x) || 1, t = 0.035, pt = (xx, rr, a) => [xx, cy + Math.cos(a) * rr, cz + Math.sin(a) * rr], C = [x, cy, cz];
+  for (let i = 0; i < seg; i++) {
+    const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+    b.face([pt(x - t, r, a0), pt(x - t, r, a1), pt(x + t, r, a1), pt(x + t, r, a0)], C, rimC, 0);
+    for (const k of [1, -1]) b.face([pt(x + k * t, r * 0.86, a0), pt(x + k * t, r * 0.86, a1), pt(x + k * t, r, a1), pt(x + k * t, r, a0)], [x - k, cy, cz], rimC, 0);
+  }
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI + 0.2, w = 0.03 / r, q = [pt(x, r * 0.88, a - w), pt(x, r * 0.88, a + w), pt(x, r * 0.88, a + Math.PI - w), pt(x, r * 0.88, a + Math.PI + w)];
+    b.face(q, [x - 1, cy, cz], rimC, 0); b.face(q, [x + 1, cy, cz], rimC, 0); }
+  for (const k of [1, -1]) b.face(Array.from({ length: 6 }, (_, i) => pt(x + k * (t + 0.03), 0.09, i / 6 * Math.PI * 2)), [x - k, cy, cz], hubC, 0);
+}
+
+// The vespa without its rider: the person is a sprite of the crowd (src/traffic.js placeRider) standing on the floorboard (its top 0.40 up) with the fists at the
+// handlebar (1.0 up, 0.48 ahead of the middle). The classic shape: a leg shield leaning back from the front mudguard to the headset with its lamp, a flat floor, and
+// behind it the pear of the body with a bulging cowl each side of the rear wheel, a long saddle on top.
 function scooter() {
-  const b = new MB();
-  wheel(b, 0, 0.62, 0.25, 0.1, 8); wheel(b, 0, -0.58, 0.24, 0.12, 8);
-  b.box(-0.2, 0.2, 0.28, 0.4, -0.15, 0.5, DARK);                       // floor
-  b.wedge(-0.19, 0.19, 0.3, 0.38, 0.35, 0.58, 1.05, WHITE, 1, 0);      // leg shield
-  b.box(-0.17, 0.17, 0.32, 0.55, 0.55, 0.88, WHITE, 1);                // front mudguard
-  b.prism([-0.22, 0.22, -0.88, -0.1], 0.3, [-0.19, 0.19, -0.84, -0.14], 0.74, WHITE, 1); // engine cowl
-  b.box(-0.16, 0.16, 0.74, 0.84, -0.7, 0.02, col('#2a2a2c'));         // seat
-  b.box(-0.36, 0.36, 1.0, 1.06, 0.44, 0.52, DARK);                     // handlebar
-  b.box(-0.08, 0.08, 1.02, 1.17, 0.5, 0.62, LAMP);
-  b.box(-0.07, 0.07, 0.62, 0.7, -0.92, -0.86, TAIL);
+  const b = new MB(), T = 1, sad = col('#2a2a2c');
+  midWheel(b, 0.62, 0.22, 0.1); midWheel(b, -0.58, 0.22, 0.11);
+  b.box(-0.2, 0.2, 0.33, 0.4, -0.2, 0.5, WHITE, T);                                                                       // floor
+  b.hexa([[-0.22, 0.33, 0.46], [0.22, 0.33, 0.46], [0.22, 0.4, 0.56], [-0.22, 0.4, 0.56], [-0.19, 1.0, 0.34], [0.19, 1.0, 0.34], [0.16, 0.98, 0.44], [-0.16, 0.98, 0.44]], WHITE, T);   // leg shield
+  b.hexa([[-0.08, 0.38, 0.52], [0.08, 0.38, 0.52], [0.08, 0.3, 0.9], [-0.08, 0.3, 0.9], [-0.08, 0.5, 0.5], [0.08, 0.5, 0.5], [0.07, 0.47, 0.84], [-0.07, 0.47, 0.84]], WHITE, T);     // front mudguard
+  b.hexa([[-0.1, 0.98, 0.34], [0.1, 0.98, 0.34], [0.07, 0.98, 0.6], [-0.07, 0.98, 0.6], [-0.1, 1.1, 0.36], [0.1, 1.1, 0.36], [0.07, 1.1, 0.58], [-0.07, 1.1, 0.58]], WHITE, T);       // headset
+  b.face([[-0.06, 0.995, 0.602], [0.06, 0.995, 0.602], [0.06, 1.085, 0.582], [-0.06, 1.085, 0.582]], [0, 1, 0], LAMP, 0);
+  b.box(-0.36, 0.36, 1.02, 1.06, 0.44, 0.5, DARK);                                                                         // handlebar
+  b.hexa([[-0.13, 0.33, -0.95], [0.13, 0.33, -0.95], [0.16, 0.33, -0.12], [-0.16, 0.33, -0.12], [-0.09, 0.66, -0.98], [0.09, 0.66, -0.98], [0.13, 0.76, -0.16], [-0.13, 0.76, -0.16]], WHITE, T);   // body
+  for (const s of [1, -1]) b.hexa([[s * 0.12, 0.3, -0.9], [s * 0.2, 0.28, -0.82], [s * 0.25, 0.28, -0.4], [s * 0.12, 0.3, -0.26], [s * 0.12, 0.6, -0.92], [s * 0.19, 0.6, -0.84], [s * 0.23, 0.64, -0.42], [s * 0.12, 0.64, -0.3]], WHITE, T);   // the cowls
+  b.hexa([[-0.14, 0.74, -0.72], [0.14, 0.74, -0.72], [0.12, 0.76, -0.08], [-0.12, 0.76, -0.08], [-0.12, 0.84, -0.7], [0.12, 0.84, -0.7], [0.1, 0.85, -0.12], [-0.1, 0.85, -0.12]], sad, 0);         // saddle
+  b.face([[-0.05, 0.5, -0.972], [0.05, 0.5, -0.972], [0.05, 0.58, -0.98], [-0.05, 0.58, -0.98]], [0, 0.5, 0], TAIL, 0);
   return b;
 }
 
+// The Ape of the traffic and of the vendors, the cab of the garage's lape in a few panels: a tub that narrows to a blunt prow with one lamp, the front wheel in the
+// open under it, a raked screen, glazed doors, a lid of a roof. Everything behind the cab (z < -0.12) is each model's own.
 function apeBase(b, cabBody) {
-  const hw = 0.7;
-  b.box(-0.55, 0.55, 0.22, 0.4, -1.55, 1.1, DARK);
-  wheel(b, 0, 1.05, 0.23, 0.12, 8);
-  for (const s of [1, -1]) wheel(b, s * 0.7, -0.95, 0.25, 0.14, 8);
-  b.box(-0.2, 0.2, 0.4, 0.52, 0.85, 1.4, cabBody, 1);                       // front mudguard
-  b.prism([-0.62, 0.62, -0.12, 1.2], 0.4, [-0.52, 0.52, 0.02, 0.9], 1.55, cabBody, 1); // cab
-  b.hexa([[-0.44, 0.95, 1.13], [0.44, 0.95, 1.13], [0.44, 0.95, 1.2], [-0.44, 0.95, 1.2],
-    [-0.44, 1.5, 0.84], [0.44, 1.5, 0.84], [0.44, 1.5, 0.9], [-0.44, 1.5, 0.9]], GLASS, 0); // windscreen
-  for (const s of [1, -1]) b.box(s * 0.58 - 0.005, s * 0.58 + 0.04, 0.95, 1.45, 0.0, 0.8, GLASS);
-  b.box(-0.58, 0.58, 1.55, 1.6, -0.02, 0.92, cabBody, 1);
-  b.box(-0.1, 0.1, 0.62, 0.72, 1.17, 1.24, LAMP);
-  b.box(-0.3, 0.3, 0.3, 0.45, 1.05, 1.15, DARK);
+  const zb = -0.12, zm = 0.8, zs = 0.92, zn = 1.25, yw = 0.95, yr = 1.57, T = 1;
+  b.box(-0.5, 0.5, 0.22, 0.38, -1.55, 0.78, DARK);
+  midWheel(b, 1.05, 0.23, 0.12);
+  for (const s of [1, -1]) carWheel(b, s * 0.7, -0.95, 0.25, 0.14, 8);
+  const hw = z => 0.6 - (z - zb) * 0.1 / (zs - zb);
+  b.hexa([[-0.6, 0.36, zb], [0.6, 0.36, zb], [hw(zm), 0.36, zm], [-hw(zm), 0.36, zm], [-0.6, yw, zb], [0.6, yw, zb], [hw(zm), yw, zm], [-hw(zm), yw, zm]], cabBody, T);            // tub
+  b.hexa([[-hw(zm), 0.52, zm], [hw(zm), 0.52, zm], [0.5, 0.52, zs], [-0.5, 0.52, zs], [-hw(zm), yw, zm], [hw(zm), yw, zm], [0.5, yw, zs], [-0.5, yw, zs]], cabBody, T);              // over the wheel
+  b.hexa([[-0.5, 0.52, zs], [0.5, 0.52, zs], [0.2, 0.56, zn], [-0.2, 0.56, zn], [-0.5, yw, zs], [0.5, yw, zs], [0.2, 0.9, zn], [-0.2, 0.9, zn]], cabBody, T);                          // prow
+  const G = [[-0.6, yw, zb], [0.6, yw, zb], [0.5, yw, zs], [-0.5, yw, zs], [-0.56, yr, zb + 0.02], [0.56, yr, zb + 0.02], [0.44, yr, 0.52], [-0.44, yr, 0.52]];
+  b.hexa(G, cabBody, T);                                                                                                                                                           // glasshouse
+  const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const pane = (a, c, d, e, u0, u1, t0, t1, off, c2 = GLASS) => {   // a rectangle let into the face a c d e (bottom pair, then top pair)
+    const P = (u, t) => { const q = mix(mix(a, c, u), mix(e, d, u), t); return [q[0] + off[0], q[1] + off[1], q[2] + off[2]]; };
+    b.face([P(u0, t0), P(u1, t0), P(u1, t1), P(u0, t1)], [0, 1.2, 0.4], c2, 0);
+  };
+  pane(G[3], G[2], G[6], G[7], 0.07, 0.93, 0.08, 0.93, [0, 0.004, 0.008]);                                                  // windscreen
+  pane(G[2], G[1], G[5], G[6], 0.1, 0.9, 0.1, 0.92, [0.008, 0, 0]); pane(G[0], G[3], G[7], G[4], 0.1, 0.9, 0.1, 0.92, [-0.008, 0, 0]);   // door glass
+  pane(G[1], G[0], G[4], G[5], 0.2, 0.8, 0.25, 0.85, [0, 0, -0.008]);                                                       // rear window
+  b.prism([-0.58, 0.58, zb - 0.02, 0.6], yr, [-0.5, 0.5, zb + 0.04, 0.48], yr + 0.045, cabBody, T);                         // roof
+  b.box(-0.085, 0.085, 0.46, 0.52, 0.8, 1.32, cabBody, T);                                                                  // front mudguard
+  b.face([[-0.15, 0.6, zn + 0.004], [0.15, 0.6, zn + 0.004], [0.15, 0.76, zn + 0.004], [-0.15, 0.76, zn + 0.004]], [0, 0.7, 0], DARK, 0);
+  b.face([[-0.12, 0.63, zn + 0.01], [0.12, 0.63, zn + 0.01], [0.12, 0.73, zn + 0.01], [-0.12, 0.73, zn + 0.01]], [0, 0.7, 0], LAMP, 0);
+  b.box(-0.28, 0.28, 0.5, 0.57, zn - 0.04, zn + 0.05, DARK);
 }
 // The fruit seller: crates stepped up towards the back with oranges, lemons, tomatoes and melons on top, a striped parasol, a chalkboard.
 function apeFrutta() {
@@ -278,43 +310,44 @@ function apeFood() {
 }
 
 // ---------- horse-drawn ----------
+// A horse in harness, its rump at z0 (1.6 long without the head): a body deeper at the girth than at chest and croup, a neck up to a long head carried forward,
+// legs in two joints, the near ones a little ahead of the off ones as at a walk, mane, tail, collar and girth. The coat takes the instance colour.
 function horse(b, z0, plume) {
-  const zf = z0 + 1.6, leg = col('#33261d'), mane = col('#1a1410');
-  b.prism([-0.27, 0.27, z0, zf], 0.95, [-0.24, 0.24, z0 + 0.05, zf - 0.05], 1.7, WHITE, 1);
-  for (const s of [1, -1]) for (const z of [z0 + 0.2, zf - 0.22]) {
-    b.box(s * 0.13 - 0.055, s * 0.13 + 0.055, 0.08, 1.0, z - 0.06, z + 0.06, leg);
-    b.box(s * 0.13 - 0.06, s * 0.13 + 0.06, 0, 0.1, z - 0.07, z + 0.09, BLACK);
+  const zf = z0 + 1.6, zm = z0 + 0.85, leg = col('#33261d'), mane = col('#1a1410'), tack = col('#2a1c14'), T = 1;
+  const ring = (z, w, ya, yb) => [[-w, ya, z], [w, ya, z], [w, yb, z], [-w, yb, z]], tube = (A, B, c, t) => b.hexa([A[0], A[1], B[1], B[0], A[3], A[2], B[2], B[3]], c, t);
+  const R0 = ring(z0, 0.19, 1.1, 1.62), R1 = ring(zm, 0.27, 0.96, 1.68), R2 = ring(zf, 0.21, 1.1, 1.66);
+  tube(R0, R1, WHITE, T); tube(R1, R2, WHITE, T);                                                                               // croup to girth, girth to chest
+  tube(ring(zf - 0.26, 0.13, 1.3, 1.3).map((q, i) => i > 1 ? [q[0], 1.3, zf + 0.06] : q), [[-0.09, 1.98, zf + 0.12], [0.09, 1.98, zf + 0.12], [0.09, 2.02, zf + 0.42], [-0.09, 2.02, zf + 0.42]], WHITE, T);   // neck
+  b.hexa([[-0.09, 1.82, zf + 0.34], [0.09, 1.82, zf + 0.34], [0.06, 1.66, zf + 0.84], [-0.06, 1.66, zf + 0.84], [-0.1, 2.14, zf + 0.2], [0.1, 2.14, zf + 0.2], [0.06, 1.84, zf + 0.88], [-0.06, 1.84, zf + 0.88]], WHITE, T);   // head
+  b.hexa([[-0.09, 2.12, zf + 0.2], [0.09, 2.12, zf + 0.2], [0.09, 2.12, zf + 0.27], [-0.09, 2.12, zf + 0.27], [-0.1, 2.27, zf + 0.18], [0.1, 2.27, zf + 0.18], [0.1, 2.27, zf + 0.22], [-0.1, 2.27, zf + 0.22]], mane, 0);     // ears and forelock
+  b.hexa([[-0.03, 1.5, zf - 0.3], [0.03, 1.5, zf - 0.3], [0.03, 1.36, zf - 0.2], [-0.03, 1.36, zf - 0.2], [-0.03, 2.16, zf + 0.06], [0.03, 2.16, zf + 0.06], [0.03, 2.1, zf + 0.2], [-0.03, 2.1, zf + 0.2]], mane, 0);         // mane
+  b.hexa([[-0.035, 0.8, z0 - 0.2], [0.035, 0.8, z0 - 0.2], [0.035, 0.78, z0 - 0.08], [-0.035, 0.78, z0 - 0.08], [-0.05, 1.56, z0 - 0.06], [0.05, 1.56, z0 - 0.06], [0.05, 1.6, z0 + 0.04], [-0.05, 1.6, z0 + 0.04]], mane, 0);   // tail
+  for (const s of [1, -1]) for (const [z, fore] of [[z0 + 0.2, 0], [zf - 0.2, 1]]) {
+    const st = s * (fore ? 0.1 : -0.1), x = s * 0.13, zk = z + st * 0.5 + (fore ? 0.03 : -0.05), zh = z + st;   // stride: the knee (or hock) and the hoof
+    b.hexa([[x - 0.045, 0.52, zk - 0.05], [x + 0.045, 0.52, zk - 0.05], [x + 0.045, 0.52, zk + 0.05], [x - 0.045, 0.52, zk + 0.05], [x - 0.07, 1.12, z - 0.1], [x + 0.07, 1.12, z - 0.1], [x + 0.07, 1.12, z + 0.1], [x - 0.07, 1.12, z + 0.1]], WHITE, T);
+    b.hexa([[x - 0.055, 0, zh - 0.06], [x + 0.055, 0, zh - 0.06], [x + 0.055, 0, zh + 0.08], [x - 0.055, 0, zh + 0.08], [x - 0.04, 0.54, zk - 0.045], [x + 0.04, 0.54, zk - 0.045], [x + 0.04, 0.54, zk + 0.045], [x - 0.04, 0.54, zk + 0.045]], leg, 0);
   }
-  b.hexa([[-0.14, 1.1, zf - 0.3], [0.14, 1.1, zf - 0.3], [0.14, 1.1, zf + 0.1], [-0.14, 1.1, zf + 0.1],
-    [-0.09, 2.08, zf + 0.15], [0.09, 2.08, zf + 0.15], [0.09, 2.08, zf + 0.45], [-0.09, 2.08, zf + 0.45]], WHITE, 1);          // neck
-  b.hexa([[-0.09, 1.78, zf + 0.35], [0.09, 1.78, zf + 0.35], [0.07, 1.78, zf + 0.85], [-0.07, 1.78, zf + 0.85],
-    [-0.1, 2.14, zf + 0.38], [0.1, 2.14, zf + 0.38], [0.07, 1.9, zf + 0.85], [-0.07, 1.9, zf + 0.85]], WHITE, 1);                 // head
-  b.box(-0.03, 0.03, 1.5, 2.16, zf - 0.12, zf + 0.2, mane);
-  b.box(-0.09, -0.05, 2.12, 2.26, zf + 0.35, zf + 0.4, mane); b.box(0.05, 0.09, 2.12, 2.26, zf + 0.35, zf + 0.4, mane);
-  b.box(-0.04, 0.04, 0.85, 1.55, z0 - 0.14, z0 + 0.02, mane);
-  b.box(-0.255, 0.255, 1.0, 1.72, zf - 0.55, zf - 0.45, col('#2a1c14')); // harness
-  b.box(-0.17, 0.17, 1.1, 1.8, zf - 0.28, zf - 0.12, col('#2a1c14'));    // collar
-  if (plume) { b.box(-0.03, 0.03, 2.2, 2.55, zf + 0.34, zf + 0.4, col('#c0262c')); b.box(-0.2, 0.2, 1.74, 1.8, z0 + 0.3, zf - 0.6, col('#c0262c')); }
+  tube(ring(zf - 0.2, 0.235, 1.06, 1.72), ring(zf - 0.08, 0.225, 1.1, 1.7), tack, 0);                                           // collar
+  b.box(-0.275, 0.275, 0.95, 1.7, zm - 0.12, zm - 0.04, tack);                                                                  // girth
+  if (plume) { b.box(-0.03, 0.03, 2.2, 2.55, zf + 0.2, zf + 0.26, col('#c0262c')); b.box(-0.2, 0.2, 1.68, 1.74, z0 + 0.3, zm - 0.14, col('#c0262c')); }
 }
 // tour: the carrozza of the tourist loop (src/carrozze.js): no modelled coachman (a sprite sits on the box), the hood folded behind the seat so the passengers sit in the open, red plume, brass lamps
 function carrozza(tour = false) {
-  const b = new MB(), blk = col('#17171a'), red = col('#6e1a22');
+  const b = new MB(), blk = col('#17171a'), red = col('#6e1a22'), brass = col('#e0b64a');
   horse(b, 2.55, tour);
-  b.box(-0.55, 0.55, 0.5, 0.56, -1.2, 1.3, blk);                              // chassis
-  b.prism([-0.52, 0.52, -1.1, 1.3], 0.56, [-0.55, 0.55, -1.1, 1.3], 1.15, blk);  // body
-  b.box(-0.5, 0.5, 1.15, 1.45, -1.0, 0.25, red);                                // passenger seat
-  b.box(-0.5, 0.5, 1.15, 1.85, -1.05, -0.9, red);                               // back rest
-  if (tour) b.wedge(-0.5, 0.5, 1.3, -1.32, 2.05, -1.04, 1.7, blk, 0, 0.03); else b.wedge(-0.52, 0.52, 1.5, -1.12, 2.2, 0.05, 1.95, blk, 0, 0.04);   // folded canopy
-  b.box(-0.45, 0.45, 1.15, 1.5, 0.55, 1.15, col('#2d2118'));                    // coachman's box
-  if (!tour) { b.box(-0.14, 0.14, 1.5, 1.95, 0.7, 0.95, blk); b.box(-0.1, 0.1, 1.95, 2.18, 0.74, 0.92, SKIN);  // driver
-    b.cyl(0, 2.2, 0.83, 0.12, 0.22, blk, 0, 6, 'y'); b.cyl(0, 2.2, 0.83, 0.17, 0.03, blk, 0, 6, 'y'); }
-  if (tour) for (const s of [1, -1]) { b.box(s * 0.5 - 0.04, s * 0.5 + 0.04, 1.5, 1.78, 0.5, 0.6, col('#e0b64a')); b.box(s * 0.5 - 0.03, s * 0.5 + 0.03, 1.78, 1.84, 0.51, 0.59, col('#fff2b0')); }   // brass lamps on the box
+  // the body: a shallow boat between the wheels, deeper at the passengers' feet, rising to the coachman's box in front
+  b.hexa([[-0.42, 0.62, -0.95], [0.42, 0.62, -0.95], [0.42, 0.62, 0.3], [-0.42, 0.62, 0.3], [-0.55, 1.18, -1.2], [0.55, 1.18, -1.2], [0.55, 1.18, 0.5], [-0.55, 1.18, 0.5]], blk, 0);
+  b.hexa([[-0.4, 0.9, 0.5], [0.4, 0.9, 0.5], [0.34, 0.86, 1.32], [-0.34, 0.86, 1.32], [-0.46, 1.5, 0.5], [0.46, 1.5, 0.5], [0.42, 1.42, 1.12], [-0.42, 1.42, 1.12]], col('#2d2118'), 0);   // the box and its footboard
+  b.box(-0.5, 0.5, 1.18, 1.42, -1.0, -0.25, red);                               // passenger seat
+  b.hexa([[-0.5, 1.18, -1.2], [0.5, 1.18, -1.2], [0.5, 1.18, -1.02], [-0.5, 1.18, -1.02], [-0.52, 1.86, -1.3], [0.52, 1.86, -1.3], [0.52, 1.86, -1.16], [-0.52, 1.86, -1.16]], red, 0);   // back rest
+  if (tour) b.wedge(-0.54, 0.54, 1.4, -1.6, 2.0, -1.3, 1.8, blk, 0, 0.03); else b.wedge(-0.54, 0.54, 1.5, -1.3, 2.25, -0.1, 2.0, blk, 0, 0.04);   // the hood, folded or half raised
+  if (!tour) { b.box(-0.14, 0.14, 1.5, 1.95, 0.6, 0.85, blk); b.box(-0.1, 0.1, 1.95, 2.18, 0.64, 0.82, SKIN);  // driver
+    b.prism([-0.16, 0.16, 0.57, 0.89], 2.18, [-0.1, 0.1, 0.64, 0.82], 2.38, blk); }
   for (const s of [1, -1]) {
-    b.cyl(s * 0.6, 0.66, -0.5, 0.66, 0.06, red, 0, 12); b.cyl(s * 0.6, 0.66, -0.5, 0.1, 0.1, blk, 0, 6);
-    b.cyl(s * 0.6, 0.46, 1.0, 0.46, 0.06, red, 0, 10); b.cyl(s * 0.6, 0.46, 1.0, 0.08, 0.1, blk, 0, 6);
-    b.box(s * 0.45 - 0.02, s * 0.45 + 0.02, 0.85, 0.89, 1.3, 2.8, blk);        // shafts
+    spokedWheel(b, s * 0.64, 0.66, -0.55, 0.66, 8, red, blk); spokedWheel(b, s * 0.6, 0.46, 0.98, 0.46, 8, red, blk);
+    b.box(s * 0.45 - 0.02, s * 0.45 + 0.02, 0.86, 0.9, 1.25, 2.85, blk);        // shafts
+    if (tour) b.box(s * 0.5 - 0.04, s * 0.5 + 0.04, 1.5, 1.8, 0.42, 0.52, brass);   // brass lamps on the box
   }
-  b.box(-0.03, 0.03, 1.55, 1.85, 1.21, 1.27, col('#e0b64a'));                   // lantern
   const g = b.geometry(); g.translate(0, 0, -1.9); return g;
 }
 // ---------- the carretto siciliano (c6): a painted Sicilian cart with a decorated horse ----------
