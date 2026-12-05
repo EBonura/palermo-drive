@@ -90,7 +90,7 @@ const CROWD_MAX = 8, CROWD_LIFE = 3.2;
 
 const RARE = 'Con la rucola o seeeeeeeeenza?', RARE_CHANCE = 0.03;   // a treat, about one shout in thirty
 
-export function createShouts(camera) {
+export function createShouts(camera, blocked = () => false) {   // blocked(): a menu, the Garage or another overlay is open: no balloon is made, and the ones on the street go
   const layer = document.createElement('div');
   layer.className = 'shouts';
   document.body.appendChild(layer);
@@ -116,6 +116,7 @@ export function createShouts(camera) {
   function shout(x, y, z, text, follow, opts) {
     // During a fare (focus) only the passenger talks: one pink balloon at a time, everything else is dropped.
     const pax = !!opts?.pax, crowd = !!opts?.crowd;
+    if (blocked()) return;
     if (focused && !pax) return;
     if (!pax && !crowd && nearAlbero(x, z)) return;   // nobody yells or swears at the Albero Falcone (src/albero-falcone.js)
     if (pax) for (let i = live.length - 1; i >= 0; i--) if (live[i].pax) drop(i);
@@ -148,6 +149,7 @@ export function createShouts(camera) {
   }
   const overHud = (l, t, r, b) => boxes.some(q => l < q.right + 4 && r > q.left - 4 && t < q.bottom + 4 && b > q.top - 4);
   function update(dt) {
+    if (blocked()) { for (let i = live.length - 1; i >= 0; i--) drop(i); return; }
     clock += dt;
     const w = vp.w, h = vp.h;
     // ten times a second: the HUD's boxes, and each balloon's real box on the screen (scale and tilt included) against them

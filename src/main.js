@@ -860,7 +860,7 @@ world?.bind({ placeAt }); // world: lets ?at=x,z / world.teleport place the car 
 // update(dt, camera) runs every frame while playing or on the title flyover; collidePlayer(car) runs
 // after each fixed physics step and may push the player (car.x/z/vx/vz) like a wall hit.
 // shout(x, y, z, text?) pops a swearing balloon over whoever the lapa just hit (src/shouts.js).
-const shouts = createShouts(camera);
+const shouts = createShouts(camera, () => game.state !== 'play' || !!game.garage);   // no balloon over a menu or the Garage (the owner, 5 Dec 2026)
 // Modules without env access (props) can raise a balloon with a 'pd-shout' event.
 addEventListener('pd-shout', e => { const d = e.detail || {}; shouts.shout(d.x, d.y, d.z, d.text, d.follow, d.crowd ? { crowd: true } : undefined); });   // crowd: the small balloon of the street's people (src/dancers.js onlookers); follow: a parked car in the air keeps its balloon (src/props.js)
 let horn; // created once game settings exist (volume)
@@ -1163,7 +1163,7 @@ function frame(now) {
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); const away = now - last; last = now; // never negative (headless virtual time)
   if (game.garage) { // the Garage: draw its scene and nothing else, so the street is exactly as it was when we come back (the flyover clock is held too)
     if (titleT0 >= 0) titleT0 += Math.max(0, away);
-    acc = 0; game.garage.frame(dt, now / 1000);
+    acc = 0; shouts.update(0); game.garage.frame(dt, now / 1000);   // (shouts: clears the street's balloons, which would stand over the Garage)
     clouds.noShadows?.();   // the vehicles' materials carry the clouds' shadows, and the Garage stands at the city's origin
     renderer.render(game.garage.scene, game.garage.camera);
     return;

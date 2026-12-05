@@ -1133,7 +1133,7 @@ html.pd-gp .pd-mp-ev { padding: 0 calc(var(--hu) * 8); }
 #pd-ui.pd-live .pd-s-options .pd-card { background: transparent !important; }
 #pd-ui.pd-live .pd-s-options .pd-row.pd-liverow { background: rgba(20,12,17,.88); border-radius: 8px; padding: 0 12px; margin: 0 -12px; border-bottom-color: transparent; }
 /* a menu open in game: the call card, its answer buttons and the tape offer stand aside and come back on resume (the owner, 5 Dec 2026) */
-html.pd-paused #pd-call, html.pd-paused .pd-tapeoffer, html.pd-paused .pa { visibility: hidden !important; }
+html.pd-paused #pd-call, html.pd-paused .pd-tapeoffer, html.pd-paused .pa, html.pd-paused .shouts { visibility: hidden !important; }
 
 /* Flat pink everywhere, the Design A way (the owner, 5 December 2026): the older screens' orange-to-pink gradient on pressed and primary buttons becomes the Garage's pink, dark words on it */
 .pd-btn.drive, .pd-btn.pd-hot, .pd-kb .pd-btn:focus, .pd-segb[aria-pressed=true], .pd-liv[aria-pressed=true], .pd-s-options .pd-tabp .pd-segb[aria-pressed=true], .pd-kb .pd-segb[aria-pressed=true]:focus { background: #f48fbc; color: #140c11; text-shadow: none; box-shadow: none; }
