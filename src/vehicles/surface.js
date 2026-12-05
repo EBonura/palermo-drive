@@ -60,8 +60,10 @@ const DUST_GLSL = (() => { const c = new THREE.Color(DUST); return `vec3( ${f(c.
 const ENV = [new THREE.Vector4(0.2, 0.35, 0.7, 0), new THREE.Vector4(0.6, 0.7, 0.85, 0), new THREE.Vector4(0.2, 0.18, 0.15, 0), new THREE.Vector4(0.5, 0.7, 0.5, 0), new THREE.Vector4(1, 1, 1, 0)];
 export const VEH_ENV = { value: ENV };   // zenith (w: the lamps, 0 by day .. 1); horizon; road; the sun's direction (w: how bright, 0..1); the sun's colour
 const BULGE = [0.5, 0.75, 0.3], BULGE_Y = 0.62;   // the lean per metre from the middle: across, up and along; and the height of the middle
+const BULGE_MAX = [0.9, 0.75];                    // the most it leans up and along: a car never gets there, a bus or a lorry is a car's length of crown and flat beyond it
 const BULGE_PARS = 'varying vec3 vVehB;', BULGE_GLSL = `
 	{ vec3 vehB = ( position - vec3( 0.0, ${f(BULGE_Y)}, 0.0 ) ) * vec3( ${BULGE.map(f).join(', ')} );
+	vehB.y = min( vehB.y, ${f(BULGE_MAX[0])} ); vehB.z = clamp( vehB.z, ${f(-BULGE_MAX[1])}, ${f(BULGE_MAX[1])} );
 	#ifdef USE_INSTANCING
 		vehB = mat3( instanceMatrix ) * vehB;
 	#endif

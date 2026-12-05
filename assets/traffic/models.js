@@ -14,10 +14,10 @@ const col = h => { let c = cc.get(h); if (!c) cc.set(h, c = new THREE.Color(h));
 // bright metal) or by its part's name (the period cars, PART_KIND), and what says nothing is plastic. b.as(kind, fn): what fn draws is that, where its colour does not say.
 const KIND = new Map(), kind = (k, ...hex) => { for (const h of hex) KIND.set(col(h), k); };
 kind(SURF.rubber, '#151517'); kind(SURF.sidewall, '#2b2c2f'); kind(SURF.steel, '#a7aaae', '#9a9a96');
-kind(SURF.glass, '#27343d', '#9cc4cf');
+kind(SURF.glass, '#27343d', '#1c2730', '#36444f', '#07090c', '#161c22', '#9cc4cf');
 kind(SURF.head, '#f1eedd'); kind(SURF.tail, '#9a1b1b'); kind(SURF.amber, '#e8891c', '#f0e7b8');                 // (the taxi's roof sign lights with the lamps)
-kind(SURF.chrome, '#c9ccd0', '#e4e8ec', '#b9bcc0', '#8c8f94', '#e0b64a');                             // bright metal, and the brass of the carriages
-kind(SURF.paint, '#d8d2c0');   // a painted panel in a livery's fixed colour (the taxi's band)
+kind(SURF.chrome, '#c9ccd0', '#e4e8ec', '#b9bdc2', '#b9bcc0', '#8c8f94', '#e0b64a');                             // bright metal, and the brass of the carriages
+kind(SURF.paint, '#22389c', '#1b2f96', '#f0900f', '#ec6d12', '#e6e5e0', '#f7b4d3', '#e0b535', '#d8d2c0');       // painted panels in a livery's fixed colours (the buses, the coach, the taxi's band)
 const SURFACE = { ao: 0.7, grad: 0.14, top: 0.16, dust: 0.22, dustTop: 0.5, fade: 0.04, age: 0.15 };            // a model's own knobs (new MB({ .. })) go over these
 class MB {
   constructor(surface) { this.p = []; this.c = []; this.t = []; this.s = []; this.kind = 0; this.surface = surface || null; }
@@ -165,7 +165,7 @@ const van = () => hatch(VAN);
 // the driver's side. Both: axles 2.7 m from the nose and 3.1 m from the tail, big wheels in their arches, mirrors hanging from their arms, the engine tower closing
 // the driver's side rear corner, a short high rear window over the engine cover, lamps up the corners, the air conditioning and the tanks' fairing on the roof.
 function bus(o = {}) {
-  const old = !!o.old, rig = !!o.rig, b = new MB(), hw = 1.25, f = 5.9, C = [0, 1.6, 0], body = [WHITE, 1], blue = [col(old ? '#22389c' : '#1b2f96'), 0], org = [col(old ? '#f0900f' : '#ec6d12'), 0], roof = old ? body : [col('#e6e5e0'), 0];
+  const old = !!o.old, rig = !!o.rig, b = new MB({ cell: 0.12, grad: 0.08, dust: old ? 0.26 : 0.16, dustTop: 0.6, age: old ? 0.4 : 0.1 }), hw = 1.25, f = 5.9, C = [0, 1.6, 0], body = [WHITE, 1], blue = [col(old ? '#22389c' : '#1b2f96'), 0], org = [col(old ? '#f0900f' : '#ec6d12'), 0], roof = old ? body : [col('#e6e5e0'), 0];
   const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t), glass = [col('#1c2730'), 0], blk = [BLACK, 0], dark = [DARK, 0], dg = [col('#36444f'), 0];
   const R = 0.5, wz = [3.2, -2.82], y0 = 0.32, yS = 0.46, yB = 0.74, yL = 1.1, yW = 1.3, yT = 2.46, yE = 2.86, H = 3.0, zc = f - 0.3, xn = hw - 0.14, zo = 4.05;   // wheel radius and axles; sill, top of the old bus's orange strip, of the blue band, of the skirt, of the waist, of the glass, eave, roof; where the nose's cut corners start; where the orange of the front end stops
   const side = (s, z1, z2, ya, yb, m, dx = 0) => q([[s * (hw + dx), ya, z1], [s * (hw + dx), yb, z1], [s * (hw + dx), yb, z2], [s * (hw + dx), ya, z2]], m, [0, (ya + yb) / 2, (z1 + z2) / 2]);
@@ -234,7 +234,7 @@ const rectAt = (x0, x1, y0, y1, z) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x
 // one, polished hub caps. The livery: three pale pink slashes that lean back across the rear half of each flank, the first right up to the eave, and the team's name
 // in gold under the windows ahead of them, as a row of seven gold blocks (no letters, no crest, no maker's badge).
 function coach() {
-  const b = new MB(), hw = 1.25, f = 5.9, C = [0, 1.8, 0], body = [WHITE, 1], flap = [col('#cfcfcf'), 1], glass = [col('#07090c'), 0], dark = [col('#0e0e10'), 0], dg = [col('#161c22'), 0], pink = [col('#f7b4d3'), 0], gold = [col('#e0b535'), 0];
+  const b = new MB({ cell: 0.12, grad: 0.08, dust: 0.1, dustTop: 0.5, age: 0, fade: 0 }), hw = 1.25, f = 5.9, C = [0, 1.8, 0], body = [WHITE, 1], flap = [col('#cfcfcf'), 1], glass = [col('#07090c'), 0], dark = [col('#0e0e10'), 0], dg = [col('#161c22'), 0], pink = [col('#f7b4d3'), 0], gold = [col('#e0b535'), 0];
   const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t);
   const R = 0.52, wz = [3.2, -2.7], y0 = 0.34, yL = 1.3, yW = 1.8, yT = 3.0, yE = 3.2, H = 3.44, zc = f - 0.28, xn = hw - 0.16, xr = hw - 0.3, rk = y => Math.max(0, y - yL) * 0.36, zR = f - rk(H) - 0.22;   // wheels; sill, foot of the screen, of the side glass, its top, eave, roof; the nose's cut corners; the screen leans 0.36 m back per metre
   const sp = (s, pts, m, dx = 0) => q(pts.map(([z, y]) => [s * (hw + dx), y, z]), m, [0, pts[0][1], pts[0][0]]);          // a flat piece of a flank, as [z, y] corners
