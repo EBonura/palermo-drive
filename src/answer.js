@@ -11,7 +11,7 @@ const CSS = `
 .pa { display: flex; gap: 8px; width: 100%; pointer-events: auto; }
 .pa button { position: relative; flex: 1 1 0; min-width: 0; min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0; padding: 0 10px; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer;
   color: #fff; font: 700 15px/1 ${COND}; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-appearance: none; appearance: none; }
-.pa-yes { flex-grow: 1.3; background: linear-gradient(90deg, #ff9a2e, #ff2d95); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5), 0 0 14px rgba(232,85,154,.4); }
+.pa-yes { flex-grow: 1.3; background: #f48fbc; color: #140c11 !important; text-shadow: none; box-shadow: none; }   /* flat pink, the Design A way */
 .pa-no { background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.45); }
 .pa-fill { position: absolute; z-index: 0; inset: 0; background: rgba(245,169,201,.5); transform-origin: left; pointer-events: none; }
 .pa button > span { position: relative; }

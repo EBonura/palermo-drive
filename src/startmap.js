@@ -290,7 +290,8 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
         g.fillStyle = on ? '#ff7ab8' : '#e8559a'; g.fill(PIN); g.shadowColor = 'transparent';
         g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(PIN);
         g.fillStyle = '#0b0709'; g.beginPath(); g.arc(0, -17, 3.6, 0, 7); g.fill();
-      } else eventPin(p.ref, on);
+        if (on) { g.lineWidth = 2.5; g.strokeStyle = '#f48fbc'; g.beginPath(); g.arc(0, -17, 13, 0, 7); g.stroke(); }   // the chosen pin wears a pink ring, the one the popup's tail points at
+      } else { eventPin(p.ref, on); if (on) { g.lineWidth = 2.5; g.strokeStyle = '#f48fbc'; g.beginPath(); g.arc(0, -14, 16, 0, 7); g.stroke(); } }
       g.restore();
       if (k >= 0.12 && p.kind === 'spot') pinLabels.push([p.ref.name.replace(/ \(.*/, ''), x, y + 11, 12]);
     }

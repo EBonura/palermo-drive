@@ -280,7 +280,7 @@ export function createPolice(env, T) {
   @keyframes pd-busted-in { from { opacity: 0; transform: skewX(-6deg) scale(.92); } }
   #pd-busted.on.off { animation: pd-busted-out .2s ease-in forwards; pointer-events: none; }   /* sent away: a tap, a click, Enter or A on a pad, or its time is up */
   @keyframes pd-busted-out { to { opacity: 0; scale: .92; } }
-  #pd-busted button { display: inline-flex; align-items: center; justify-content: center; min-width: 140px; min-height: 40px; margin: 10px 0 0; padding: 0 18px; border: 0; border-radius: 14px; cursor: pointer; color: #fff; font: 700 15px/1 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .08em; text-transform: uppercase; background: linear-gradient(90deg, #ff9a2e, #ff2d95); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); }
+  #pd-busted button { display: inline-flex; align-items: center; justify-content: center; min-width: 140px; min-height: 40px; margin: 10px 0 0; padding: 0 18px; border: 0; border-radius: 14px; cursor: pointer; color: #fff; font: 700 15px/1 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .08em; text-transform: uppercase; background: #f48fbc; color: #140c11; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); }
   .hz-moment:has(#pd-busted.on) .ev-result { display: none; }   /* one moment at a time: src/hud.js */
   #pd-busted > * { transform: skewX(6deg); }
   @media (max-width: 900px) {   /* a phone: the column it sits in is only as wide as the gap between the bars, so the card hangs centred under the top HUD instead, at its own width */

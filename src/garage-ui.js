@@ -198,7 +198,7 @@ const CSS = `
 .gx-obsw[aria-checked="true"] { box-shadow: inset 0 0 0 1px var(--p); }
 .gx-swk { flex: none; position: relative; width: calc(var(--u) * 84); height: calc(var(--u) * 44); border-radius: calc(var(--u) * 22); background: rgba(255,255,255,.18); transition: background .18s; }
 .gx-swk i { position: absolute; top: calc(var(--u) * 4); left: calc(var(--u) * 4); width: calc(var(--u) * 36); height: calc(var(--u) * 36); border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.5); transition: transform .18s; }
-.gx-obsw[aria-checked="true"] .gx-swk { background: linear-gradient(90deg, #f08a3c, #e8559a); }
+.gx-obsw[aria-checked="true"] .gx-swk { background: #f48fbc; }
 .gx-obsw[aria-checked="true"] .gx-swk i { transform: translateX(calc(var(--u) * 40)); }
 .gx-swt { display: flex; flex-direction: column; gap: calc(var(--u) * 6); font-size: calc(var(--u) * 17); }
 .gx-swt b { font: 400 calc(var(--u) * 36)/1 var(--pd-race); }
