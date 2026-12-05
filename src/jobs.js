@@ -10,6 +10,8 @@ const MODULES = [
   () => import('./job-tour.js'),        // the Tour della Morte: three food stops for zio Fabri
   () => import('./job-wanderer.js'),    // the Sicilian Wanderer: a drive for his video, and back to do it again
   () => import('./job-uni.js'),         // the university jobs of Viale delle Scienze, most of them on foot
+  () => import('./job-civic.js'),       // Senzu cìvicu: bad civic behaviour to slap right, on foot, anywhere
+  () => import('./job-foot.js'),        // on foot: a pint at the pub, the steamed-up cars of Monte Pellegrino
 ];
 export function loadJobs(X) {
   for (const load of MODULES) load().then(m => m.default(X)).catch(e => { if (X.params.has('debug')) console.warn('[missions] job module not loaded:', e && e.message); });

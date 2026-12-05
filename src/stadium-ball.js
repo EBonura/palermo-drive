@@ -52,6 +52,7 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
   const axis = new THREE.Vector3();
 
   // state (plain numbers: nothing is allocated per frame)
+  let lastFoot = false, lastSlap = -1e9;   // who touched the ball last (on foot?) and when it was slapped: for the goal's event
   let tension = 0, hitT = -1e9, missT = -1e9, over = false, side = 0, bx = cx, by = SURF + R, bz = cz, vx = 0, vy = 0, vz = 0, active = false, gol = 0, appear = 0, goals = 0, points = 0, streak = 0, lastGoalT = -1e9, lastPayT = -1e9, clock = 0, outT = 0;
   const reset = () => { bx = cx; bz = cz; by = SURF + R + 0.01; vx = vy = vz = 0; gol = 0; appear = 0; };
 
@@ -73,13 +74,13 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
     const dx = bx - px, dz = bz - pz, d = Math.hypot(dx, dz), m = R + 0.14;
     if (d < m && by - SURF < BAR + 0.2) { const nx = dx / (d || 1), nz = dz / (d || 1); bx = px + nx * m; bz = pz + nz * m; const vn = vx * nx + vz * nz; if (vn < 0) { vx -= 1.6 * vn * nx; vz -= 1.6 * vn * nz; if (vn < -6) miss('post'); } }
   }
-  function lapa(cxp, czp) {   // one of the two circles that stand for the lapa's body
-    const dx = bx - cxp, dz = bz - czp, d = Math.hypot(dx, dz), m = R + 1.1;
+  function lapa(cxp, czp, body = 1.1, kick = 1) {   // one of the two circles that stand for the lapa's body (on foot: one small circle for the player's legs, kicking harder for its size)
+    const dx = bx - cxp, dz = bz - czp, d = Math.hypot(dx, dz), m = R + body;
     if (d >= m || by - SURF > R + 1.7) return;
     const nx = dx / (d || 1), nz = dz / (d || 1), sp = Math.hypot(car.vx, car.vz);
     bx = cxp + nx * m; bz = czp + nz * m;
     const rvn = (vx - car.vx) * nx + (vz - car.vz) * nz;
-    if (rvn < 0) { if (rvn < -2.5 && clock - hitT > 0.5) { hitT = clock; react.hit?.(-rvn); } vx += -1.9 * rvn * nx; vz += -1.9 * rvn * nz; vx += car.vx * 0.35; vz += car.vz * 0.35; vy = Math.max(vy, Math.min(7, 1.2 + sp * 0.22)); aim(sp); }
+    if (rvn < 0) { if (rvn < -2.5 && clock - hitT > 0.5) { hitT = clock; react.hit?.(-rvn); } vx += -1.9 * kick * rvn * nx; vz += -1.9 * kick * rvn * nz; vx += car.vx * 0.35; vz += car.vz * 0.35; vy = Math.max(vy, Math.min(7, 1.2 + sp * 0.22 * kick)); aim(sp); lastFoot = !!car.onFoot; }
   }
   // Aim assist (the owner, 3 Dec: "kinda auto aim at the goal"). The two circles throw the ball off along the line between their centre and the ball, so a touch off the middle sent it sideways.
   // A ball struck in front goes mostly the way the lapa is going (FWD of the way), and when that is within AIM_ANG of the goal the lapa faces, it is bent towards the middle of the mouth, harder
@@ -107,7 +108,7 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
     banner.innerHTML = `GOL!<small>+${add} ${it ? 'punti' : 'points'}${pay ? ' · +€ ' + pay : ''}${streak ? ' · ' + (it ? 'serie ' : 'streak ') + (streak + 1) : ''}</small>`; banner.classList.remove('on'); void banner.offsetWidth; banner.classList.add('on');
     boost(7); react.goal?.(side);
     const s = seat(); if (s) shout(s[0], s[1], s[2], GOL_CHANTS[(Math.random() * GOL_CHANTS.length) | 0]);
-    dispatchEvent(new CustomEvent('pd-stadium-goal', { detail: { n: goals, points, add, side } }));
+    dispatchEvent(new CustomEvent('pd-stadium-goal', { detail: { n: goals, points, add, side, foot: lastFoot, slap: clock - lastSlap < 4 } }));
     showCard();
   }
   let cardKey = '';
@@ -124,7 +125,8 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
     if (by < floor) { by = floor; if (vy < -1.4) vy = -vy * 0.62; else vy = 0; }
     if (by <= floor + 0.02) { const k = Math.max(0, 1 - 0.5 * h); vx *= k; vz *= k; } else { const k = 1 - 0.04 * h; vx *= k; vz *= k; }
     if (gol <= 0) {
-      lapa(car.x + Math.sin(car.th) * 0.9, car.z + Math.cos(car.th) * 0.9); lapa(car.x - Math.sin(car.th) * 0.9, car.z - Math.cos(car.th) * 0.9);
+      if (car.onFoot) lapa(car.x, car.z, 0.45, 1.15);   // on foot: the player's feet (the friends' idea, 5 December 2026: football on foot at the Barbera)
+      else { lapa(car.x + Math.sin(car.th) * 0.9, car.z + Math.cos(car.th) * 0.9); lapa(car.x - Math.sin(car.th) * 0.9, car.z - Math.cos(car.th) * 0.9); }
       for (let s = -1; s <= 1; s += 2) for (let t = -1; t <= 1; t += 2) posts(cx + ux * LINE * s + vx_ * MOUTH * t, cz + uz * LINE * s + vz_ * MOUTH * t);
       const u = (bx - cx) * ux + (bz - cz) * uz, v = (bx - cx) * vx_ + (bz - cz) * vz_;
       if (Math.abs(u) > LINE && Math.abs(v) < MOUTH - 0.1) {
@@ -157,5 +159,14 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
     mesh.position.set(bx, by, bz); mesh.scale.setScalar(sc);
     const hgt = by - R - SURF; shadow.position.set(bx, SURF + 0.03, bz); shadow.scale.setScalar(R * (1.05 - Math.min(0.5, hgt / 14)) * sc); shadow.material.opacity = 0.38 * (1 - Math.min(0.7, hgt / 10));
   }
-  return { update, get tension() { return tension; }, get score() { return points; }, get goals() { return goals; }, get state() { return { bx, by, bz, vx, vy, vz, gol, active }; }, set(x, y, z, a, b, c) { bx = x; by = y; bz = z; vx = a; vy = b; vz = c; } };
+  // the Cafuḍḍa on the ball (src/main.js): in front of the player and within reach, it goes high and long the way the player faces, bent towards the goal like a kick. The point hit, or null
+  function slap(px, pz, fx, fz) {
+    if (!active || gol > 0) return null;
+    const dx = bx - px, dz = bz - pz, d = Math.hypot(dx, dz);
+    if (d > R + 1.6 || dx * fx + dz * fz < 0 || by - SURF > 2.4) return null;
+    vx = fx * 17; vz = fz * 17; vy = 7.5; aim(0); lastFoot = true; lastSlap = clock;
+    react.hit?.(14);
+    return { x: bx, y: by, z: bz };
+  }
+  return { update, slap, get tension() { return tension; }, get score() { return points; }, get goals() { return goals; }, get state() { return { bx, by, bz, vx, vy, vz, gol, active }; }, set(x, y, z, a, b, c) { bx = x; by = y; bz = z; vx = a; vy = b; vz = c; } };
 }

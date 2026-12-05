@@ -1,0 +1,428 @@
+// Senzu cìvicu: small acts of bad civic behaviour that turn up on a street near the player, anywhere in the city, to be put right on foot with the Cafuḍḍa (the owner, 5 December 2026:
+// "punish bad behaviours: rubbish thrown in the street, the man in triple file, the monopattino on the pavement"). An encounter in the world like the roadworks (src/job-roadworks.js):
+// no call, no route. Design: the "On-foot civic missions" doc of the project.
+//
+// Rhythm: the first offence 60 to 90 s into free roam, then one every 90 to 180 s, one alive at a time, never while a job or event runs. The type comes from a shuffled deck (never the same
+// twice running); a type that finds no place near the player gives its turn to the next card. It is placed 110 to 260 m away, ahead of the player where it can be, and is marked with a red "!"
+// over the offender (visible from far) and a pin on the minimap. It ends by itself after EXPIRE seconds, or when the player is FAR_OUT metres away: nothing is lost.
+//
+// The types:
+//   munnizza     a person on the pavement throws a bin bag into the street when the player comes near, and strolls off. Pick the bag up on foot (walk over it) and slap him: with his own
+//                bag in hand it bursts over him (the bonus). Slapped without it, he goes back and picks it up himself.
+//   tripla       a car of the traffic stops in the lane with its hazards on, the driver walks off to have a coffee. Slap the car: from the Timpulata on it flies (basic pay); with the Buaffa it only
+//                rocks and the driver comes running. Slap the driver (the bonus): he runs to his car and drives off.
+//   monopattino  a rider on the pavement, twice as fast as the others and with no slowing for people (src/traffic.js v.reckless). Stand in his way and slap him off it: the scooter stays behind.
+// The picciotti (src/brawl.js): each one slapped out cold is counted on a toast, and beating every one a hunt needs ends it ('pd-gang-beaten', src/danger.js) with a purse.
+//
+// Rules: the offender, his bag and his car are fair game, their slaps send no 'pd-chaos' (no police heat, no quarter score). Hitting someone else of the crowd while an offence is near ends it:
+// the offender gets away. Slap an offender twice more after he has given in and a vigile writes the player a fine. Nobody is hurt: stars, an arc, a boing, and up again.
+// Pay: final euro of the card (base numbers times PAY_X of src/economy.js), through 'pd-fare'. Events for the goals and secrets: 'pd-civic' { type, bonus, clean } and 'pd-picciotto-ko' { n, need }.
+// Words: Palermitan DRAFTS for the owner, written to assets/ORTOGRAFIA.md. Test link: ?civic=munnizza|tripla|monopattino puts one 30 to 70 m away three seconds into the drive.
+import * as THREE from 'three';
+import { strikeHooks, aroundHooks } from './civic-hook.js';
+import { sfx } from './sfx.js';
+import { esc } from './esc.js';
+import { garage } from './garage.js';
+import { PAY_X } from './economy.js';
+import { dangerAt, areaAt } from './danger.js';
+
+const FIRST = [60, 90], EVERY = [90, 180], NEAR = [110, 260], TEST_NEAR = [30, 70], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35;
+const PAY = { munnizza: [3, 3], tripla: [3, 5], monopattino: [4, 2] };   // [basic, bonus] before PAY_X
+const CLEAN = 1, FINE = 5;
+const CARS = new Set(['panda', 'punto', 'smart', 'taxi', 'van']);
+const LITTERERS = ['ragazzo', 'ragazzo2', 'tuta', 'suit', 'coppola', 'signora2', 'teen'];
+const DRIVERS = ['suit', 'suit2', 'coppola', 'borsa', 'tuta'];
+const WITNESS = ['nonna', 'nonna2', 'nonna3'];
+const PURSE = [5, 6, 8, 11, 15];   // euro for beating the picciotti of a hunt, by the quarter's level
+
+// [palermitan, english]: DRAFTS
+const L = {
+  toss: [['Tantu u Cumuni a scupa!', 'The council sweeps it anyway!'], ['E chi è, un sacchettu sulu!', 'It is only one bag!']],
+  witness: [['Talìa a chistu! Ccà un è a discarica!', 'Look at him! This is not the landfill!']],
+  bagSorry: [['Va bbuonu, va bbuonu, a pigghiu iu!', 'All right, all right, I will pick it up!']],
+  bagBurst: [['Mi ricrìu tuttu!', 'Covered in it!']],
+  coffee: [['Un minutu sulu, mi pigghiu u cafè!', 'Just one minute, I am having a coffee!']],
+  queue: [['Cu è u patruni ri sta màchina?!', 'Whose car is this?!']],
+  running: [['Unn’a tuccari a me màchina!', 'Do not touch my car!']],
+  levu: [['A levu, a levu!', 'I am moving it, I am moving it!']],
+  flewCar: [['A me màchina!!!', 'My car!!!']],
+  rider: [['Livàtivi ri mmienzu, ca passu!', 'Out of the way, I am coming through!'], ['Sciò, sciò!', 'Shoo, shoo!']],
+  riderDown: [['Unn’è u me monopattinu?!', 'Where is my scooter?!']],
+  escaped: [['Ah ah, un m’acchiappi cchiù!', 'Ha ha, you will never catch me now!']],
+  vigile: [['Puru tu, giuvanottu! Cincu euro ri multa.', 'You too, young man! Five euro fine.']],
+};
+const TITLE = { munnizza: ['Munnizza riturnata ô mittenti', 'Rubbish returned to sender'], tripla: ['Tripla fila, tripla timpulata', 'Triple parking, triple slap'], monopattino: ['Fermata obbligatoria', 'Compulsory stop'] };
+const BONUS = { munnizza: ['Cû so stissu sacchettu', 'With his own bag'], tripla: ['L’autista mannatu a casa', 'The driver sent packing'], monopattino: ['Firmatu pulitu', 'A clean stop'] };
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[(Math.random() * a.length) | 0];
+
+export default function setup(X) {
+  const { car, scene, camera, traffic, pedestrians: peds, T, hud, eur, params, groundAt } = X;
+  const G = traffic && traffic.debug && traffic.debug.G;
+  if (!scene || !peds || !traffic || !G || !traffic.graph) return;
+  const shout = X.shout || (() => {});
+  const dbg = params.has('debug'), force = params.get('civic');
+  const line = l => T(...pick(l));
+  const EF = { e: null, t: 0, d: 0 };
+
+  // ------------------------------------------------------------------ the marker: a red "!" over the offender, and a pin on the minimap
+  const markTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = '#3a0d12'; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill();
+    g.fillStyle = '#ff3b30'; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 44px Arial Black, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 32, 35);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, depthTest: false, depthWrite: false, transparent: true, toneMapped: false }));
+  mark.renderOrder = 7; mark.visible = false; scene.add(mark);
+  let pin = null;
+  const lamp = () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffa020, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); m.scale.setScalar(0.55); m.visible = false; scene.add(m); return m; };
+  const lamps = [lamp(), lamp()];   // the hazard lights of the car in triple file
+
+  // ------------------------------------------------------------------ the bin bag, and its burst
+  const bag = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 7), new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.45, metalness: 0.1 }));
+  bag.scale.set(1, 1.25, 1); bag.visible = false; scene.add(bag);
+  const BITS = 16, bits = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.16), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), BITS);
+  bits.visible = false; bits.frustumCulled = false; scene.add(bits);
+  { const cols = ['#f4f1e6', '#d9c27a', '#7fb35a', '#c9452f', '#8a6b4a', '#e8e8e8']; const c = new THREE.Color(); for (let i = 0; i < BITS; i++) bits.setColorAt(i, c.set(cols[i % cols.length])); }
+  const bitV = new Float32Array(BITS * 6); let bitT = -1;
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E3 = new THREE.Euler(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3(1, 1, 1);
+  function burst(x, y, z) {
+    bitT = 0; bits.visible = true;
+    for (let i = 0; i < BITS; i++) { const a = Math.random() * 6.283, s = rand(1.5, 4); bitV.set([x, y, z, Math.sin(a) * s, rand(3, 6.5), Math.cos(a) * s], i * 6); }
+    sfx('rustle', 1); sfx('bonk', 0.6);
+  }
+  function stepBits(dt) {
+    if (bitT < 0) return;
+    bitT += dt; if (bitT > 1.6) { bitT = -1; bits.visible = false; return; }
+    for (let i = 0; i < BITS; i++) {
+      const o = i * 6; bitV[o + 4] -= 12 * dt; bitV[o] += bitV[o + 3] * dt; bitV[o + 1] = Math.max(groundAt(bitV[o], bitV[o + 2]) + 0.05, bitV[o + 1] + bitV[o + 4] * dt); bitV[o + 2] += bitV[o + 5] * dt;
+      E3.set(bitT * (3 + i), bitT * (2 + i * 0.5), 0); bits.setMatrixAt(i, M4.compose(P3.set(bitV[o], bitV[o + 1], bitV[o + 2]), Q.setFromEuler(E3), S3));
+    }
+    bits.instanceMatrix.needsUpdate = true;
+  }
+
+  // ------------------------------------------------------------------ people: spawn, say, and the slap's flight (as the picciotti fly, src/brawl.js)
+  const ids = new Set();
+  const spawn = (v, x, z) => { const id = peds.spawnScripted(v, x, z); if (id > 0) ids.add(id); return id; };
+  const drop = id => { if (id > 0) { peds.remove(id); ids.delete(id); } };
+  const say = (id, text) => { const i = peds.info(id); if (!i || Math.hypot(i.x - camera.position.x, i.z - camera.position.z) > 90) return; shout(i.x, i.y + 1.9, i.z, text, () => { const k = peds.info(id); return k ? { x: k.x, y: k.y + 1.9, z: k.z } : null; }); };
+  const flights = [];
+  const AIR = 1.3, LIE = 1.6;
+  function launch(id, fromX, fromZ, then) {
+    const c = peds.puppet(id); if (!c) return null;
+    const a = Math.atan2(c.x - fromX, c.z - fromZ) + 0.8, at = { x: c.x, y: c.y + 1.25, z: c.z };
+    for (let i = flights.length - 1; i >= 0; i--) if (flights[i].id === id) flights.splice(i, 1);
+    c.state = 'stand'; flights.push({ id, c, t: 0, vx: Math.sin(a) * 5.5, vz: Math.cos(a) * 5.5, spin: Math.random() < 0.5 ? 1 : -1, then });
+    return at;
+  }
+  function stepFlights(dt) {
+    for (let i = flights.length - 1; i >= 0; i--) {
+      const f = flights[i], c = f.c; f.t += dt;
+      if (!peds.puppet(f.id)) { flights.splice(i, 1); continue; }
+      if (f.t < AIR) { const u = f.t / AIR; c.x += f.vx * dt; c.z += f.vz * dt; c.lift = 10.4 * u * (1 - u); c.roll = f.spin * u * Math.PI * 4.5; c.size = 1.35; continue; }
+      if (f.t - dt < AIR) sfx('boing', 0.9);
+      c.lift = 0; c.size = 1; c.roll = f.spin * Math.PI / 2;
+      if (f.t > AIR + LIE) { c.roll = 0; flights.splice(i, 1); f.then?.(); }
+    }
+  }
+  const flying = id => flights.some(f => f.id === id);
+  // in front of the player and within reach of (x, z)? a scripted person
+  function reachPed(id, x, z, fx, fz, r = 2.3) {
+    const c = peds.puppet(id); if (!c || flying(id)) return false;
+    const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); return d < r && dx * fx + dz * fz > -0.2 * d;
+  }
+
+  // ------------------------------------------------------------------ places
+  const inView = (() => { const fr = new THREE.Frustum(), m = new THREE.Matrix4(), s = new THREE.Sphere(new THREE.Vector3(), 2); return (x, y, z) => { camera.updateMatrixWorld(); m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(m); s.center.set(x, y, z); return fr.intersectsSphere(s); }; })();
+  const near = () => (force ? TEST_NEAR : NEAR);
+  // a pavement point beside a street 110 to 260 m away (closer for a test), ahead of the player when one is found there; { x, z, rx, rz, dx, dz } (r: from the road to the pavement)
+  function pavementSpot() {
+    const [n0, n1] = near();
+    for (let n = 0; n < 18; n++) {
+      const a = car.th + (n < 12 ? (Math.random() - 0.5) * 2.4 : Math.random() * 6.283), d = rand(n0, n1), qx = car.x + Math.sin(a) * d, qz = car.z + Math.cos(a) * d;
+      if (!traffic.graph.edgeFor(qx, qz, 0, 0, 60, EF)) continue;
+      const e = EF.e; if (e.fast || e.br || e.svc || e.fr || e.len < 16) continue;
+      const t = Math.max(6, Math.min(e.len - 6, EF.t)), x0 = G.NX[e.a] + e.dx * t, z0 = G.NZ[e.a] + e.dz * t;
+      for (const sd of Math.random() < 0.5 ? [1, -1] : [-1, 1]) {
+        for (let o = e.w / 2 + 1; o <= e.w / 2 + 4; o += 0.75) {
+          const x = x0 + e.rx * sd * o, z = z0 + e.rz * sd * o;
+          if (!peds.pavementAt(x, z)) continue;
+          if (!force && inView(x, groundAt(x, z) + 1, z) && Math.hypot(x - car.x, z - car.z) < 180) break;
+          return { x, z, rx: -e.rx * sd, rz: -e.rz * sd, dx: e.dx, dz: e.dz };
+        }
+      }
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------------ the offence that is on, and its common end
+  let cur = null, timer = force ? 3 : rand(...FIRST), deck = [], last = '';
+  const TYPES = { munnizza: mkMunnizza, tripla: mkTripla, monopattino: mkMonopattino };
+  function deal() {
+    if (force && TYPES[force]) return force;
+    if (!deck.length) { deck = Object.keys(TYPES).sort(() => Math.random() - 0.5); if (deck[deck.length - 1] === last && deck.length > 1) deck.unshift(deck.pop()); }
+    return deck.pop();
+  }
+  function end(o) {   // take everything of the offence away
+    if (!o) return;
+    o.clear?.();
+    for (const id of [...ids]) if (!o.keep || !o.keep.has(id)) drop(id);
+    mark.visible = false; bag.visible = false; for (const l of lamps) l.visible = false;
+    if (pin) { X.dropMarker?.(pin); pin = null; }
+    if (cur === o) cur = null;
+  }
+  // the result: basic pay, the bonus if it was earned, a little more for not hitting anybody else on the way
+  function win(o, bonus) {
+    if (o.won) return; o.won = true; o.state = 'done';
+    const [b, k] = PAY[o.type], base = b * PAY_X, plus = bonus ? k * PAY_X : 0, clean = o.dirty ? 0 : CLEAN * PAY_X, tot = base + plus + clean;
+    dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: tot } }));
+    dispatchEvent(new CustomEvent('pd-civic', { detail: { type: o.type, bonus: !!bonus, clean: !o.dirty, area: areaAt(car.x, car.z) || '' } }));
+    hud.result(`<h3>${esc(T(...TITLE[o.type]))}</h3>
+      <div class="row"><span>${esc(T('Senzu cìvicu', 'Civic duty'))}</span><span>${esc(eur(base))}</span></div>
+      ${bonus ? `<div class="row"><span>${esc(T(...BONUS[o.type]))}</span><span>${esc(eur(plus))}</span></div>` : ''}
+      ${clean ? `<div class="row"><span>${esc(T('Sienza fari dannu', 'No harm to anyone else'))}</span><span>${esc(eur(clean))}</span></div>` : ''}
+      <div class="row tot"><span>${esc(T('Pìcciuli', 'Pay'))}</span><span>${esc(eur(tot))}</span></div>`, 4.2);
+    hud.burst?.();
+    cheer(o.x, o.z);
+    mark.visible = false; if (pin) { X.dropMarker?.(pin); pin = null; }
+    o.after = 6;   // seconds before the people go
+  }
+  function cheer(x, z) {   // the people round about hop for joy, as for the team bus (the crowd's own bounce)
+    sfx('win', 0.5);
+  }
+  // slapping an offender who has already given in: twice and the vigile fines the player
+  function overdo(o) {
+    o.extra = (o.extra || 0) + 1;
+    if (o.extra === 2 && !o.fined) {
+      o.fined = true; const got = garage.cash > 0 ? garage.debit(FINE) : 0;
+      const v = spawn('vigile', car.x + Math.sin(car.th + 2.2) * 3, car.z + Math.cos(car.th + 2.2) * 3);
+      if (v > 0) { peds.face(v, car.x, car.z); say(v, line(L.vigile)); }
+      hud.toast(T('Multa!', 'Fined!'), got ? '− ' + eur(got) : T('Un hai mancu i pìcciuli ri pagalla', 'You cannot even pay it'), true);
+    }
+  }
+  // someone of the crowd knocked over while an offence is near: the offender gets away
+  addEventListener('pd-chaos', e => {
+    const o = cur; if (!o || o.state === 'done' || !o.engaged) return;
+    const k = e.detail && e.detail.kind; if (k !== 'knock' && k !== 'yeet') return;
+    o.dirty = true;
+    if (k === 'knock' && car.onFoot) {
+      if (o.who > 0) say(o.who, line(L.escaped));
+      hud.toast(T('Scappò!', 'He got away!'), T('Pigghiasti a n’avutru', 'You hit someone else'), true);
+      o.escape?.(); o.state = 'done'; o.after = 4; mark.visible = false;
+    }
+  });
+
+  // the slap: the offence's own targets come before the crowd (src/main.js)
+  strikeHooks.push((x, z, fx, fz, heavy) => {
+    const o = cur; if (!o || o.after <= 0 && o.state === 'gone') return null;
+    return o.strike ? o.strike(x, z, fx, fz, heavy) : null;
+  });
+  aroundHooks.push((x, z, r) => {
+    const o = cur; if (!o || !o.strike) return 0;
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; if (o.strike(x, z, Math.sin(a), Math.cos(a), true, r)) return 1; }
+    return 0;
+  });
+
+  // ================================================================== U Munnizzaru
+  function mkMunnizza() {
+    const s = pavementSpot(); if (!s) return null;
+    const who = spawn(pick(LITTERERS), s.x, s.z); if (who < 0) return null;
+    peds.face(who, s.x - s.rx * 5, s.z - s.rz * 5);
+    const o = { type: 'munnizza', x: s.x, z: s.z, who, state: 'wait', held: false, bx: 0, bz: 0, by: 0, bvy: 0, bt: -1, wit: 0 };
+    const head = () => { const i = peds.info(who); return i ? [i.x, i.y + 2.6, i.z] : null; };
+    o.head = head;
+    o.update = dt => {
+      const i = peds.info(who); if (!i) { o.state = 'gone'; return; }
+      o.x = i.x; o.z = i.z;
+      const d = Math.hypot(i.x - car.x, i.z - car.z);
+      if (o.state === 'wait' && d < 55) {   // the toss, in front of the player
+        o.state = 'tossed'; peds.face(who, i.x - s.rx * 3, i.z - s.rz * 3); say(who, line(L.toss)); sfx('swish', 0.7);
+        o.bx = i.x; o.bz = i.z; o.by = i.y + 1.3; o.bt = 0; o.tx = i.x - s.rx * 2.2 + s.dx * 0.6; o.tz = i.z - s.rz * 2.2 + s.dz * 0.6; bag.visible = true;
+        setTimeout(() => {   // a nonna who saw it
+          if (cur !== o || o.state === 'done') return;
+          const w = spawn(pick(WITNESS), i.x + s.dx * 5 + s.rx * 0.6, i.z + s.dz * 5 + s.rz * 0.6); o.wit = w;
+          if (w > 0) { peds.face(w, i.x, i.z); say(w, line(L.witness)); peds.setBounce(w, true); setTimeout(() => peds.setBounce(w, false), 1600); }
+        }, 1300);
+        setTimeout(() => { if (cur === o && o.state === 'tossed' && !flying(who)) peds.walkTo(who, i.x + s.dx * 28, i.z + s.dz * 28, 0.9); }, 2200);
+      }
+      if (o.bt >= 0 && o.bt < 1) {   // the bag in the air
+        o.bt = Math.min(1, o.bt + dt / 0.7); const u = o.bt;
+        bag.position.set(o.bx + (o.tx - o.bx) * u, o.by + (groundAt(o.tx, o.tz) + 0.35 - o.by) * u + 2.2 * u * (1 - u), o.bz + (o.tz - o.bz) * u);
+        if (o.bt >= 1) { sfx('thump', 0.7); o.bx = o.tx; o.bz = o.tz; }
+      } else if (o.bt >= 1 && !o.held && o.state !== 'done') {
+        bag.position.set(o.bx, groundAt(o.bx, o.bz) + 0.35, o.bz);
+        if (car.onFoot && Math.hypot(car.x - o.bx, car.z - o.bz) < 1.5) { o.held = true; sfx('rustle', 0.8); hud.toast(T('U sacchettu è tò', 'You have the bag'), T('Ora ciù porti nnarrè', 'Now take it back to him')); }
+      }
+      if (o.held && o.state !== 'done') {
+        if (!car.onFoot) { o.held = false; o.bx = car.x; o.bz = car.z; }   // back in the vehicle: the bag is left on the road
+        else bag.position.set(car.x + Math.sin(car.th + 0.6) * 0.55, groundAt(car.x, car.z) + (car.deck || 0) + 0.85, car.z + Math.cos(car.th + 0.6) * 0.55);
+      }
+    };
+    o.strike = (x, z, fx, fz, heavy, r) => {
+      if (!reachPed(who, x, z, fx, fz, r || 2.3)) return null;
+      if (o.state === 'done') { overdo(o); return launch(who, x, z); }
+      if (o.state === 'wait') return null;   // he has done nothing yet
+      const withBag = o.held, at = launch(who, x, z, () => {
+        if (withBag) { say(who, line(L.bagBurst)); win(o, true); }
+        else {   // he goes back for it himself
+          say(who, line(L.bagSorry)); o.state = 'fetch';
+          peds.walkTo(who, o.bx, o.bz, 1.6, () => { bag.visible = false; win(o, false); });
+        }
+      });
+      if (withBag) { o.held = false; bag.visible = false; const c = peds.puppet(who); if (c) burst(c.x, c.y + 1.4, c.z); }
+      o.state = 'slapped';
+      return at;
+    };
+    o.escape = () => { const i = peds.info(who); if (i) peds.walkTo(who, i.x + s.dx * 40, i.z + s.dz * 40, 3.4); bag.visible = o.bt >= 1; };
+    return o;
+  }
+
+  // ================================================================== Tripla fila
+  function mkTripla() {
+    const vs = traffic.vehicles, [n0, n1] = near(), c = [];
+    for (const v of vs) {
+      if (!CARS.has(v.name) || v.fly || v.cop || v.hold2 || v.dp || v.hide || v.stopT > 0 || v.v < 2.5) continue;
+      const e = v.route && v.route[0]; if (!e || e.ped || e.fr || e.w < 7 || e.rank < 3 || e.len < 40 || v.t < 10 || e.len - v.t < 24) continue;
+      const d = Math.hypot(v.x - car.x, v.z - car.z); if (d < n0 || d > n1) continue;
+      c.push(v);
+    }
+    if (!c.length) return null;
+    const v = pick(c); v.hold2 = 1; v.civ = true;
+    const o = { type: 'tripla', v, x: v.x, z: v.z, who: 0, state: 'arrive', t0: 0, honk: 3 };
+    o.head = () => [v.x, groundAt(v.x, v.z) + 2.6, v.z];
+    const fwd = () => [Math.sin(v.h), Math.cos(v.h)], right = () => [-Math.cos(v.h), Math.sin(v.h)];
+    o.update = dt => {
+      if (v.dead) { o.state = o.state === 'done' ? 'done' : 'gone'; return; }
+      o.x = v.x; o.z = v.z; o.t0 += dt;
+      if (o.state === 'arrive') {
+        if (v.v < 0.4) {   // stopped: hazards on, the driver gets out and goes for a coffee
+          v.hold2 = 2; o.state = 'parked';
+          const [rx, rz] = right(), [fx, fz] = fwd(), off = v.ty.W / 2 + 0.8;
+          let px = v.x + rx * off, pz = v.z + rz * off;
+          for (let k = 1; k <= 8; k++) { const qx = v.x + rx * (off + k * 0.6), qz = v.z + rz * (off + k * 0.6); if (peds.pavementAt(qx, qz)) { px = qx + fx * 16; pz = qz + fz * 16; break; } }
+          o.who = spawn(pick(DRIVERS), v.x + rx * off, v.z + rz * off);
+          if (o.who > 0) peds.walkTo(o.who, px, pz, 1.3, () => { if (cur === o && o.state === 'parked') { peds.face(o.who, v.x, v.z); say(o.who, line(L.coffee)); } });
+        } else if (o.t0 > 14) { v.hold2 = 0; v.civ = false; o.state = 'gone'; }
+        return;
+      }
+      const on = ((o.t0 * 1.5) % 1) < 0.5 && o.state !== 'gone' && !v.fly, [fx, fz] = fwd(), [rx, rz] = right(), y = groundAt(v.x, v.z) + 0.75;
+      for (let k = 0; k < 2; k++) { const s = k ? 1 : -1, l = lamps[k]; l.visible = on && o.state !== 'done'; l.position.set(v.x - fx * v.ty.L * 0.48 + rx * s * v.ty.W * 0.42, y, v.z - fz * v.ty.L * 0.48 + rz * s * v.ty.W * 0.42); }
+      if (o.state === 'parked' && (o.honk -= dt) <= 0) {   // the queue behind it lets you know
+        o.honk = rand(4, 7);
+        for (const q of traffic.vehicles) if (q !== v && q.blocker === v && !q.fly) { sfx('tock', 0); if (Math.hypot(q.x - camera.position.x, q.z - camera.position.z) < 70) shout(q.x, groundAt(q.x, q.z) + 2, q.z, line(L.queue)); break; }
+      }
+      if (v.fly && o.state !== 'done' && o.state !== 'flown') {   // sent flying by the Timpulata: the basic job
+        o.state = 'flown';
+        if (o.who > 0) { say(o.who, line(L.flewCar)); peds.setBounce(o.who, true); }
+        setTimeout(() => { if (cur === o) win(o, false); }, 1200);
+      }
+    };
+    function leave() {   // the driver back at his car: in, and off
+      drop(o.who); o.who = 0; v.hold2 = 0; v.civ = false; v.boost = 1.6; win(o, true);
+    }
+    o.strike = (x, z, fx, fz, heavy, r) => {
+      if (o.who > 0 && reachPed(o.who, x, z, fx, fz, r || 2.3)) {
+        if (o.state === 'done') { overdo(o); return launch(o.who, x, z); }
+        if (o.state === 'arrive' || o.state === 'flown') return launch(o.who, x, z);
+        o.state = 'going';
+        return launch(o.who, x, z, () => {
+          say(o.who, line(L.levu));
+          const [rx, rz] = right(); peds.walkTo(o.who, v.x + rx * (v.ty.W / 2 + 0.4), v.z + rz * (v.ty.W / 2 + 0.4), 3.4, () => { if (cur === o) leave(); });
+        });
+      }
+      if (v.fly || o.state === 'arrive' || o.state === 'done' || o.state === 'going') return null;
+      const dx = v.x - x, dz = v.z - z, d = Math.hypot(dx, dz) - v.ty.L * 0.4;
+      if (d > (r || 2.6) || dx * fx + dz * fz < 0) return null;
+      if (heavy) { const at = traffic.slap(x, z, fx, fz, (r || 2.6) + 0.5, v); if (at) return at; }
+      sfx('crunch', 0.35);   // the Buaffa only rocks it: the driver comes running
+      if (o.state === 'parked' && o.who > 0) { o.state = 'called'; say(o.who, line(L.running)); const [rx, rz] = right(); peds.walkTo(o.who, v.x + rx * (v.ty.W / 2 + 1.2), v.z + rz * (v.ty.W / 2 + 1.2), 3.2); }
+      return { x: v.x - fx * 0.5, y: groundAt(v.x, v.z) + 1.1, z: v.z - fz * 0.5 };
+    };
+    o.escape = () => { v.hold2 = 0; v.civ = false; if (o.who > 0) peds.walkTo(o.who, v.x, v.z, 3.4, () => drop(o.who)); };
+    o.clear = () => { if (!v.dead && v.civ) { v.hold2 = 0; v.civ = false; } };
+    return o;
+  }
+
+  // ================================================================== U Monopattinaru
+  function mkMonopattino() {
+    const [n0, n1] = near(), c = [];
+    for (const v of traffic.vehicles) {
+      if (v.name !== 'monopattino' || v.look || v.fly || v.dead || v.hide || !(v.rid > 0)) continue;
+      const e = v.route && v.route[0]; if (!e || e.fast || e.br || e.fr) continue;
+      const d = Math.hypot(v.x - car.x, v.z - car.z); if (d < n0 * 0.6 || d > n1) continue;
+      c.push(v);
+    }
+    if (!c.length) return null;
+    const v = pick(c); v.pavy = true; v.reckless = true; v.pavNext = 0;
+    const o = { type: 'monopattino', v, x: v.x, z: v.z, who: 0, state: 'ride', bell: 1, said: false };
+    o.head = () => (o.who > 0 ? (() => { const i = peds.info(o.who); return i ? [i.x, i.y + 2.6, i.z] : null; })() : [v.x, groundAt(v.x, v.z) + 2.7, v.z]);
+    o.update = dt => {
+      if (o.state === 'ride') {
+        if (v.dead || v.fly) { o.state = 'gone'; return; }
+        o.x = v.x; o.z = v.z;
+        const d = Math.hypot(v.x - car.x, v.z - car.z);
+        if (v.pav && d < 80 && (o.bell -= dt) <= 0) { o.bell = rand(1.2, 2.4); sfx('bell', Math.max(0.2, 1 - d / 80)); if (peds.near(v.x, v.z, 6) > 0) sfx('scatter', 0.5); }
+        if (!o.said && d < 40) { o.said = true; shout(v.x, groundAt(v.x, v.z) + 2.1, v.z, line(L.rider), () => (v.dead ? null : { x: v.x, y: groundAt(v.x, v.z) + 2.1, z: v.z })); }
+      } else if (o.who > 0) { const i = peds.info(o.who); if (i) { o.x = i.x; o.z = i.z; } }
+    };
+    o.strike = (x, z, fx, fz, heavy, r) => {
+      if (o.who > 0 && reachPed(o.who, x, z, fx, fz, r || 2.3)) { if (o.state === 'done') overdo(o); return launch(o.who, x, z); }
+      if (o.state !== 'ride' || v.dead || v.fly) return null;
+      const dx = v.x - x, dz = v.z - z, d = Math.hypot(dx, dz);
+      if (d > (r || 2.8) || dx * fx + dz * fz < -0.3 * d) return null;
+      const variant = traffic.unride(v); if (variant == null) return null;
+      v.reckless = false; v.hold2 = 2; v.civ = true;
+      o.who = spawn(variant, v.x, v.z); o.state = 'off';
+      const at = launch(o.who, x, z, () => { say(o.who, line(L.riderDown)); win(o, !o.dirty); });
+      return at || { x: v.x, y: groundAt(v.x, v.z) + 1.2, z: v.z };
+    };
+    o.escape = () => { v.reckless = false; };
+    o.clear = () => { if (!v.dead) { v.reckless = false; if (v.civ) { v.hold2 = 0; v.hide = true; } } };
+    return o;
+  }
+
+  // ================================================================== the picciotti: counted when slapped out cold (src/brawl.js), a purse when the hunt is beaten
+  addEventListener('pd-picciotto-ko', e => { const d = e.detail || {}; hud.toast(T('Picciottu KO', 'Picciotto down'), `${d.n} / ${d.need}`); });
+  addEventListener('pd-gang-beaten', () => {
+    const lv = dangerAt(car.x, car.z), purse = PURSE[Math.max(0, lv - 1)] || 5;
+    dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: purse } }));
+    hud.result(`<h3>${esc(T('U quaitteri ti rispetta', 'The quarter respects you'))}</h3>
+      <div class="row"><span>${esc(T('I picciotti si nni ieru', 'The picciotti went home'))}</span><span></span></div>
+      <div class="row tot"><span>${esc(T('Pìcciuli', 'Pay'))}</span><span>${esc(eur(purse))}</span></div>`, 4.5);
+    hud.burst?.();
+  });
+
+  // ================================================================== the tick (every frame, src/missions.js)
+  const tick = (dt, idle) => {
+    stepFlights(dt); stepBits(dt);
+    const o = cur;
+    if (!o) {
+      if (!idle || X.game?.state !== 'play' || car.flying) return;
+      if ((timer -= dt) > 0) return;
+      timer = rand(...EVERY);
+      for (let k = 0; k < 3; k++) {   // a type with no place here passes its turn
+        const type = deal(), made = TYPES[type]();
+        if (made) { last = type; made.t = 0; made.after = 0; cur = made; pin = X.addMarker?.(made.x, made.z, '#ff3b30', 5, 'triangle') || null; if (dbg) console.log('[civic]', type); break; }
+        if (force) { timer = 2; break; }
+      }
+      return;
+    }
+    o.t += dt; o.update(dt);
+    o.engaged = Math.hypot(o.x - car.x, o.z - car.z) < ENGAGE;
+    if (pin) { pin.x = o.x; pin.z = o.z; }
+    if (o.state !== 'done' && o.state !== 'gone') {
+      const h = o.head(); if (h) { mark.visible = true; const d = Math.hypot(h[0] - camera.position.x, h[2] - camera.position.z); mark.position.set(h[0], h[1] + 0.12 * Math.sin(o.t * 5), h[2]); mark.scale.setScalar(Math.max(1, d * 0.035)); }
+    }
+    const far = Math.hypot(o.x - car.x, o.z - car.z) > FAR_OUT;
+    if (o.state === 'gone' || ((o.t > EXPIRE || far) && o.state !== 'done')) { end(o); return; }
+    if (o.state === 'done' && (o.after -= dt) <= 0) {
+      for (const id of ids) { const i = peds.info(id); if (i) peds.walkTo(id, i.x + rand(-20, 20), i.z + rand(-20, 20), 1.1); }
+      const keep = new Set(ids); o.keep = keep; end(o);
+      setTimeout(() => { for (const id of keep) drop(id); }, 9000);
+    }
+  };
+  X.kinds.civic = { tick, start() {}, update() {}, stop() {} };
+  if (dbg) window.__civic = { get cur() { return cur; }, spawn(type) { if (cur) end(cur); const m = TYPES[type]?.(); if (m) { m.t = 0; m.after = 0; cur = m; } return m; } };
+}

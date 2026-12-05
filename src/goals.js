@@ -54,6 +54,14 @@ export const GOALS = [
   g('malu', 'rave', 'I cassi ô rave', 'Speakers to the rave', 'Ri notti, ri l’ex Karcere.', 'At night, from the ex Karcere.', M, 1, done('rave:karcere'), kind('rave')),
   g('malu', 'horns', 'I cuainna', 'The horns', 'Sutta l’Arcu ri Cutò.', 'Under the Cutò arch.', S, 1, done('horns:cuto'), kind('horns')),
   g('malu', 'dump', 'Bellolampo', 'Bellolampo', 'Un sautu â discarica.', 'A jump into the landfill.', M, 1, done('dump:bellolampo'), kind('dump')),
+  // Senzu cìvicu and the picciotti (src/job-civic.js, src/brawl.js), the steamed-up cars (src/job-foot.js): DRAFT words for the owner
+  g('malu', 'civ-munnizza', 'Munnizza ô mittenti', 'Return to sender', 'Unu ca jetta a munnizza pâ strata.', 'Someone throwing rubbish in the street.', S, 1, count('civ:munnizza'), null),
+  g('malu', 'civ-tripla', 'Tripla fila', 'Triple parking', 'Na màchina ferma ammenzu â strata.', 'A car stopped in the middle of the road.', S, 1, count('civ:tripla'), null),
+  g('malu', 'civ-monopattino', 'Fermata obbligatoria', 'Compulsory stop', 'Un monopattinu supra u marciapiede.', 'A scooter on the pavement.', S, 1, count('civ:monopattino'), null),
+  g('malu', 'civ-10', 'Senzu cìvicu', 'Civic duty', 'Metti a postu 10 maleducati.', 'Put 10 rude people right.', M, 10, count('civic'), null),
+  g('malu', 'civ-quaittiari', 'Senzu cìvicu ovunqui', 'Civic duty everywhere', 'Nta cincu quaittiari riversi.', 'In five different quarters.', M, 5, setSize('civq'), null),
+  g('malu', 'gang', 'U quaitteri ti rispetta', 'The quarter respects you', 'Scinni e cafuḍḍa i picciotti ca t’assicùtanu.', 'Get out and slap the picciotti chasing you.', M, 1, count('beaten'), null),
+  g('malu', 'knock', 'U guastafesti', 'The spoilsport', 'Ri notti, supra u Munti Pillirinu.', 'At night, up on Monte Pellegrino.', S, 5, count('knock'), { at: [[38.157, 13.352]], night: true }),
   g('malu', 'penna', 'Sienza penna', 'No pen', 'Scappa ri Fratelli La Penna.', 'Get away from the La Penna brothers.', S, 1, c => Math.min(1, keys(c.ev.done, 'penna:')), kind('penna')),
 
   g('food', 'lost', 'Manciari truvatu', 'Lost food', 'Truova u manciari ri 21 puasti.', 'Find the food of 21 places.', L, 21, c => Object.keys(c.ev.food || {}).length, kind('food')),
@@ -61,6 +69,7 @@ export const GOALS = [
   g('food', 'stops', 'Tutti i pezzi', 'Every counter', 'Fèrmati nta tutti i 6 Manci.', 'Stop at the 6 Manci shops.', M, MANCI_SITES.length, setSize('manci'), { at: MANCI_SITES.map(p => [p.lat, p.lon]) }),
   g('food', 'street', 'Manciate pi strata', 'Street food', 'Stigghiola, pollanche, granita, cornetto.', 'Stigghiola, corn, granita, cornetto.', M, 4, c => STREET_FOOD.filter(k => c.s.street?.[k]).length, { at: CORNETTI.map(p => [p.lat, p.lon]), night: true }),
   g('food', 'drink', 'A prima bevuta', 'First drink', 'Â puaitta ri un pub, ri sira.', 'At a pub door, after dark.', S, 1, count('drinks'), { at: PUBS.map(p => [p.lat, p.lon]), night: true }),
+  g('food', 'pubfoot', 'Giru ri pub a pieri', 'Pub crawl on foot', 'Na birra a pieri nta ogni pub.', 'A pint on foot at every pub.', L, PUBS.length, setSize('pubfoot'), { at: PUBS.map(p => [p.lat, p.lon]), night: true }),
   g('food', 'passout', 'T’addurmiscisti', 'Passed out', 'Sei bicchieri unu appriessu a l’avutru.', 'Six drinks in a row.', S, 1, count('passout'), { at: PUBS.map(p => [p.lat, p.lon]), night: true }),
 
   g('race', 'regione', 'Regione', 'Regione', 'Arriva nta primi tri.', 'Finish in the top three.', M, 1, c => (c.ev.races?.regione === 1 ? 1 : 0), { missions: id => id === 'race:regione' }),
@@ -73,6 +82,7 @@ export const GOALS = [
   g('coll', 'tapes', 'Cassetti', 'Tapes', 'Truova tutti i cassetti.', 'Find every tape.', L, 31, c => c.tapes, null),
 
   g('town', 'goals', 'Bomber', 'Striker', 'Fai 10 gol ô Barbera.', 'Score 10 goals at the Barbera.', M, 10, count('goals'), { at: BARBERA }),
+  g('town', 'footgoals', 'Bomber a pieri', 'Striker on foot', 'Fai 5 gol a pieri ô Barbera.', 'Score 5 goals on foot at the Barbera.', M, 5, count('footgoals'), { at: BARBERA }),
   g('town', 'best', 'Serie ô Barbera', 'Barbera streak', 'Fai 50 punti nta na paittita.', 'Score 50 points in one go.', M, 50, c => c.best, { at: BARBERA }),
   g('town', 'fly', 'Vulari', 'Take off', 'Ci vonnu i ali, rû Garage.', 'You need wings, from the Garage.', S, 1, count('fly'), { garage: true }),
   g('town', 'sea', 'Supra u mari', 'On the water', 'Ci vonnu i galleggianti, rû Garage.', 'You need floats, from the Garage.', S, 1, count('sea'), { garage: true }),
@@ -143,9 +153,12 @@ export function createGoals({ game, car, proj, quartieri }) {
   const on = (ev, fn) => addEventListener(ev, e => { fn(e.detail || {}); setTimeout(check, 50); });
   on('pd-fare', d => { if (d.amount > 0) bump('money', d.amount); });
   on('pd-food', d => { if (d.kind === 'manci') mark('manci', d.id); else mark('street', d.kind); });
-  on('pd-drink', () => bump('drinks'));
+  on('pd-drink', d => { bump('drinks'); if (d.foot && d.id && d.id.startsWith('pub:')) mark('pubfoot', d.id); });
   on('pd-pass-out', () => once('passout'));
-  on('pd-stadium-goal', () => bump('goals'));
+  on('pd-stadium-goal', d => { bump('goals'); if (d.foot) bump('footgoals'); });
+  on('pd-civic', d => { bump('civic'); bump('civ:' + d.type); if (d.area) mark('civq', d.area); });
+  on('pd-gang-beaten', () => bump('beaten'));
+  on('pd-pellegrino-knock', () => bump('knock'));
   on('pd-blessed', () => once('pray'));
   on('pd-escaped', e => { if (e.detail?.chased) once('escape'); });   // heat that cooled with no patrol ever seeing you is not a chase
   on('pd-miracle', () => once('miracle'));
