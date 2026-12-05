@@ -63,6 +63,7 @@ import { createHitPay } from './hit-pay.js'; // a few cents for a person knocked
 import { watchVersion } from './version.js'; // "new version" button on the title screen (src/version.js)
 import { createPerf } from './perf.js'; // Auto graphics: holds 60 fps on any device by moving resolution, draw distance, shadows and crowd (src/perf.js, docs/PERF.md)
 import { createClouds } from './clouds.js';   // 3D fair-weather cumulus round the camera, one draw (src/clouds.js)
+import { treeWind } from './tree-detail.js'; // the wind clock of the tree crowns and leaf cards
 import { createDayNight } from './daynight.js'; // day/night cycle: sun, sky, fog, lamps, windows, headlights (src/daynight.js)
 import { createWeather } from './weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/weather.js), stepped by the day/night cycle
 import { createMinimap } from './minimap.js'; // round minimap, per-tile pieces (src/minimap.js)
@@ -1216,6 +1217,7 @@ function frame(now) {
   // world: the baked coastline only covers the centro, so outside it the manifest's land polygon decides what is dry
   if (!onFoot && game.state === 'play' && !(world && world.isLand(car.x, car.z))) sea.checkPlayer?.({ car, game, vehicle, placeAt, shout: shouts.shout });
 
+  treeWind.value = (treeWind.value + Math.min(dt, 0.1)) % 600;   // the trees sway (src/tree-detail.js)
   dayNight.update(dt); // advances the clock (play only) and relights everything; rewrites SUN_DIR
   drawBlend(true);
   const carPos = vehicle.updateVisual(dt);
