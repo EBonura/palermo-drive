@@ -28,7 +28,7 @@ const S = {
   earn: ['Guadagna euro cu i missioni', 'Earn euros in Hungry tourists'],
   set: ['montati', 'fitted'], drag: ['Trascina pi giriari', 'Drag to turn'], first: ['Prima accatta', 'First buy'],
   ob_name: ['Nomu', 'Name'], ob_driver: ['Autista', 'Driver'], ob_vehicle: ['Mezzu', 'Ride'], ob_radio: ['Radio', 'Radio'], ob_online: ['Online', 'Online'],
-  obGo: ['Amunì', 'Go'], obKeep: ['Avanti', 'Next'], obWhyName: ['Scrivi un nomu pi gghiri avanti', 'Type a name to go on'], obWhy: ['Scegghi una pi gghiri avanti', 'Pick one to go on'], obName: ['Comu ti chiami?', 'What’s your name?'], obNameNote: ['Si ghiuochi online, l’avutri u vìrinu. Megghiu un soprannome.', 'If you play online, the others see it. A nickname is better.'],
+  obGo: ['Amunì', 'Go'], obKeep: ['Avanti', 'Next'], obSeen: ['Accussì ti vìrinu', 'This is how they see you'], obWhyName: ['Scrivi un nomu pi gghiri avanti', 'Type a name to go on'], obWhy: ['Scegghi una pi gghiri avanti', 'Pick one to go on'], obName: ['Comu ti chiami?', 'What’s your name?'], obNameNote: ['Si ghiuochi online, l’avutri u vìrinu. Megghiu un soprannome.', 'If you play online, the others see it. A nickname is better.'],
   obWho: ['Cu si?', 'Who are you?'], obRide: ['A to lapa', 'Your ride'], obGiftNote: ['Un pezzu tû rialamu nuavutri.', 'One part is on us.'], obPick: ['U rialu: pìgghiatinni unu', 'Your present: pick one'], obFree: ['Aggratis', 'Free'],
   obMore: ['L’avutri mezzi i sblocchi nô Garage.', 'More rides unlock in the Garage.'], obGiftTab: ['U rialu', 'Present'],
   obRadio: ['Chi radio senti?', 'Which radio?'], obListen: ['Tocca pi sèntiri', 'Tap to listen'], obOnAir: ['Sta sunannu', 'On air'], obNet: ['Sulu o ca genti?', 'Alone or with people?'],
@@ -136,7 +136,8 @@ const CSS = `
 .gx-card canvas { position: absolute; left: 50%; top: 0; height: 100%; aspect-ratio: 1; transform: translateX(-50%); image-rendering: pixelated; }
 .gx-card.pic { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
 .gx-card.pic .l { position: relative; }
-.gx-card.pic.face canvas { height: 165%; top: -22%; }   /* hair, beards, glasses, hats: the head and shoulders */
+.gx-card.pic.face canvas { height: 260%; top: -48%; left: 70%; }   /* hair, beards, glasses, hats: the head at about 2x, set to the right */
+.gx-card.pic.face .l { max-width: 52%; z-index: 1; }   /* the name in its own lane, bottom left, clear of the head */
 .gx-sec { display: flex; flex-direction: column; gap: calc(var(--u) * 6); flex: 0 0 auto; }
 .gx-sn { font-weight: 700; font-size: calc(var(--u) * 13); }
 .gx-sn small { margin-left: 8px; font-size: inherit; opacity: .7; }
@@ -183,6 +184,12 @@ const CSS = `
 .gx-ob { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--u) * 54 + var(--pad-t)); padding: calc(var(--u) * 14) calc(var(--pad-r) + var(--u) * 20) calc(var(--pad-b) + var(--u) * 10) calc(var(--pad-l) + var(--u) * 20); box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 12); background: #140c11 center / cover; }
 .pd-screen.on .gx-ob { pointer-events: auto; }
 .gx-ob h2 { margin: 0; font: 400 calc(var(--u) * 28)/1.05 var(--pd-race); }
+.gx-ob[data-step=name] { padding-top: calc(var(--u) * 30); }
+.gx-tagpv { position: absolute; left: calc(var(--pad-l) + var(--u) * 560); top: calc(var(--u) * 90); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 8); opacity: 0; transition: opacity .2s; }
+.gx-tagpv.on { opacity: 1; }
+.gx-tagpv small { font: 700 calc(var(--u) * 12)/1 var(--pd-cond); letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.gx-tagpv b { padding: calc(var(--u) * 5) calc(var(--u) * 12); border-radius: calc(var(--u) * 6); background: #2a1621; box-shadow: inset 0 0 0 1.5px #f48fbc; font: 700 calc(var(--u) * 20)/1 var(--pd-cond); }
+.gx-tagpv i { width: 1.5px; height: calc(var(--u) * 40); background: linear-gradient(#f48fbc, transparent); }
 .gx-ob p { margin: 0; font-weight: 600; font-size: calc(var(--u) * 13); opacity: .8; }
 .gx-obname { width: calc(var(--u) * 440); height: calc(var(--u) * 56); box-sizing: border-box; padding: 0 calc(var(--u) * 14); border: 0; border-radius: calc(var(--u) * 4); outline: none; background: #3a2330; box-shadow: inset 0 0 0 1px var(--p); color: #fff; font: 400 calc(var(--u) * 24)/1 var(--pd-race); }
 .gx-obrow { align-self: stretch; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 12); }
@@ -664,13 +671,16 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function paintOb() {   // the steps with no workshop behind them: name, radio, online
     const id = OB_STEPS[ob.i], flat = !!OB_ART[id];
     elOb.hidden = !flat; if (!flat) { elOb.innerHTML = ''; elOb.dataset.step = ''; return; }
-    elOb.style.backgroundImage = `linear-gradient(rgba(20,10,16,.78), rgba(20,10,16,.86)), url(assets/ui/menu/${OB_ART[id]}.jpg)`;
+    // the name step gets a deeper veil: its picture's big sprites fight the field (the other steps keep theirs)
+    elOb.style.backgroundImage = id === 'name' ? `linear-gradient(rgba(20,10,16,.9), rgba(20,10,16,.94)), url(assets/ui/menu/${OB_ART[id]}.jpg)` : `linear-gradient(rgba(20,10,16,.78), rgba(20,10,16,.86)), url(assets/ui/menu/${OB_ART[id]}.jpg)`;
     if (id === 'name') {
       if (elOb.dataset.step === 'name') return;   // never repaint under the player's typing
       elOb.dataset.step = 'name';
-      elOb.innerHTML = `<h2>${esc(tr('obName'))}</h2><input data-nav class="gx-obname" type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(tr('nameP'))}"><p>${esc(tr('obNameNote'))}</p>`;
-      const inp = elOb.querySelector('input'); inp.value = readName();
-      inp.addEventListener('input', () => { writeName(cleanName(inp.value)); ob.kept.name = false; ob.chosen.name = !!cleanName(inp.value); paintTop(); });
+      elOb.innerHTML = `<h2>${esc(tr('obName'))}</h2><input data-nav class="gx-obname" type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(tr('nameP'))}"><p>${esc(tr('obNameNote'))}</p><div class="gx-tagpv" aria-hidden="true"><small>${esc(tr('obSeen'))}</small><b></b><i></i></div>`;
+      const inp = elOb.querySelector('input'), pv = elOb.querySelector('.gx-tagpv'); inp.value = readName();
+      const showTag = () => { const n = cleanName(inp.value); pv.querySelector('b').textContent = n; pv.classList.toggle('on', !!n); };   // the tag over the lapa, as the others will see it
+      showTag();
+      inp.addEventListener('input', () => { showTag(); writeName(cleanName(inp.value)); ob.kept.name = false; ob.chosen.name = !!cleanName(inp.value); paintTop(); });
       inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); inp.blur(); if (ob.chosen.name) obNext(); } else if (e.key === 'Escape') inp.blur(); });
       inp.addEventListener('keypress', e => e.stopPropagation());
       return;
@@ -822,7 +832,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (!D.M || !D.spec) return `<div class="gx-wait">${esc(tr('loading'))}</div>`;
     const sp = D.spec, O = D.M.options, r = drvRail().find(x => x[0] === D.rail) || drvRail()[0], [, , kind, field] = r;
     const card = (key, label, on) => `<button class="gx-card" data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span></button>`;
-    if (kind === 'build') return `<div class="gx-grid gx-two">${card('dsp:body:male', tr('man'), sp.body === 'male')}${card('dsp:body:female', tr('woman'), sp.body === 'female')}</div><div class="gx-grid gx-two">${card('dsp:old:young', tr('young'), !sp.old)}${card('dsp:old:old', tr('older'), sp.old)}</div>`;
+    // Aspettu: each tile shows the person with that body or age, like the other picture cards
+    const bcard = (f, id, label, on) => `<button class="gx-card pic" data-nav data-gx="dsp:${f}:${id}" data-thumb="${f}:${id}" aria-pressed="${on}" type="button"><canvas width="64" height="64"></canvas><span class="l">${esc(label)}</span></button>`;
+    if (kind === 'build') return `<div class="gx-grid">${bcard('body', 'male', tr('man'), sp.body === 'male')}${bcard('body', 'female', tr('woman'), sp.body === 'female')}${bcard('old', 'young', tr('young'), !sp.old)}${bcard('old', 'old', tr('older'), sp.old)}</div>`;
     if (kind === 'extra') { const fx = D.tab === 'head' ? ['earring'] : ['scarf', 'chain', 'tattoo', ...(/^(long|longpolo)$/.test(sp.top) ? ['leather'] : [])]; return `<div class="gx-grid">${fx.map(f => card('dtg:' + f, tr(f), !!sp[f])).join('')}</div>`; }
     if (kind === 'col') {
       const list = field === 'skin' ? O.skin : field === 'eye' ? O.eye : field === 'hairCol' ? O.hairCol : O.cloth, cur = list.find(o => o.id === sp[field]);
@@ -840,7 +852,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   async function paintThumbs() {
     const key = elBand.dataset.key;
     for (const b of [...elBand.querySelectorAll('[data-thumb]')]) {
-      const [field, id] = b.dataset.thumb.split(':'), sp = D.dc.cleanSpec({ ...D.spec, [field]: id }), k = JSON.stringify(sp);
+      const [field, id] = b.dataset.thumb.split(':'), sp = D.dc.cleanSpec({ ...D.spec, [field]: field === 'old' ? id === 'old' : id }), k = JSON.stringify(sp);
       let f = D.thumbs.get(k);
       if (!f) { try { f = (await D.dc.compose(sp)).idle.front; } catch (e) { continue; } if (D.thumbs.size > 120) D.thumbs.clear(); D.thumbs.set(k, f); }
       if (step !== 3 || elBand.dataset.key !== key) return;
