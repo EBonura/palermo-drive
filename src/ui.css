@@ -521,17 +521,9 @@ html.touch #hud .nosbar { width: 84px; }
 .pd-s-start { display: block; padding: 0; }
 .pd-btn.drive.sm { min-height: clamp(40px, calc(var(--vh, 1vh) * 9), 54px); font-size: clamp(18px, calc(var(--vh, 1vh) * 4.2), 26px); }
 html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=options], [data-screen=credits], [data-screen=side], [data-screen=collections]) .pd-fsbtn.ok { display: none; }
-.pd-sbar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: clamp(8px, calc(var(--vw, 1vw) * 2), 20px); pointer-events: none;
-  padding: var(--pad-t) var(--pad-r) 14px calc(max(10px, env(safe-area-inset-left)) + var(--bar-w) + 14px); background: linear-gradient(180deg, rgba(11,7,9,.9), rgba(11,7,9,.6) 62%, rgba(11,7,9,0)); }
-.pd-sbar > * { pointer-events: auto; }
-.pd-sbar .pd-btn { width: auto; flex: 0 0 auto; min-width: min(calc(var(--vw, 1vw) * 26), 150px); }
-.pd-sbar .pd-h { flex: 1 1 auto; min-width: 0; font-size: clamp(18px, calc(var(--vh, 1vh) * 4.6), 30px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pd-sbar .pd-h .pd-l2 { margin-left: 12px; }
-.pd-starttabs { flex: 0 0 auto; width: min(calc(var(--vw, 1vw) * 34), 250px); margin: 0 10px 0 0; }
-.pd-starttabs .pd-segb { min-height: clamp(36px, calc(var(--vh, 1vh) * 7.6), 46px); font-size: clamp(14px, calc(var(--vh, 1vh) * 3), 19px); }
 .pd-s-start[data-view=list] .pd-mp { display: none; }
 .pd-s-start[data-view=map] .pd-sl { display: none; }
-.pd-sl { position: absolute; right: var(--pad-r); top: calc(var(--pad-t) + clamp(50px, calc(var(--vh, 1vh) * 12), 66px)); bottom: calc(var(--pad-b) + 62px); width: min(calc(var(--vw, 1vw) * 54), 480px); max-height: none; z-index: 2; padding: 10px 6px 10px 10px; }
+.pd-sl { position: absolute; right: var(--pad-r); top: 8px; bottom: calc(var(--pad-b) + 62px); width: min(calc(var(--vw, 1vw) * 54), 480px); max-height: none; z-index: 2; padding: 10px 6px 10px 10px; }
 .pd-sl .pd-startlist { flex: 1 1 auto; min-height: 0; gap: clamp(5px, calc(var(--vh, 1vh) * 1.2), 9px); }
 .pd-sl .pd-btn { min-height: clamp(34px, calc(var(--vh, 1vh) * 7.4), 46px); font-size: clamp(15px, calc(var(--vh, 1vh) * 3.3), 21px); flex: 0 0 auto; }
 .pd-sl .pd-qh { background: linear-gradient(90deg, rgba(232,85,154,.62), rgba(232,85,154,.16)); letter-spacing: .12em; }
@@ -545,31 +537,32 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 .pd-mp-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .pd-mp-cv:active { cursor: grabbing; }
 /* the map's controls (the owner, 5 Dec 2026): one bar at the top right, events | legend | zoom, split by hairlines; the legend opens under it and never covers a button */
-.pd-mp-bar { position: absolute; z-index: 5; right: var(--pad-r); top: calc(var(--pad-t) + clamp(46px, calc(var(--vh, 1vh) * 11), 60px)); display: flex; align-items: stretch; height: 40px; border-radius: 20px; overflow: hidden;
-  background: rgba(11,7,9,.88); box-shadow: inset 0 0 0 2px rgba(245,169,201,.55), 0 3px 10px rgba(0,0,0,.3); }
+.pd-mp-bar { display: flex; align-items: stretch; height: calc(var(--hu) * 34); }   /* in the menu's top row (src/ui.js), only on the Mappa tab */
 .pd-mp-bar > * + * { border-left: 1px solid rgba(255,255,255,.16); }
 .pd-mp-ev, .pd-mp-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; height: 100%; margin: 0; border: 0; border-radius: 0; cursor: pointer; color: #fff; touch-action: manipulation;
   background: transparent; -webkit-appearance: none; appearance: none; }
-.pd-mp-ev { padding: 0 14px; font: 700 15px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; }
-.pd-mp-ev:first-child { padding-left: 15px; }
+.pd-mp-ev { padding: 0 calc(var(--hu) * 11); font: 700 calc(var(--hu) * 15)/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; }
+
 .pd-mp-ev[hidden] { display: none; }
 .pd-mp-ev[hidden] + * { border-left: 0; }
 .pd-mp-ev.pd-mp-lg[aria-pressed=false] { color: #fff; }
 .pd-mp-ev.pd-mp-lg[aria-pressed=true] { color: #f48fbc; background: rgba(245,169,201,.14); }
-.pd-mp-leg { position: absolute; z-index: 4; right: var(--pad-r); top: calc(var(--pad-t) + clamp(46px, calc(var(--vh, 1vh) * 11), 60px) + 48px); bottom: calc(var(--pad-b) + 70px); max-height: max-content; width: min(340px, calc(var(--vw, 1vw) * 70));
+.pd-mp-leg { position: absolute; z-index: 4; right: var(--pad-r); top: 8px; bottom: calc(var(--pad-b) + 70px); max-height: max-content; width: min(340px, calc(var(--vw, 1vw) * 70));
   display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 2px 10px; padding: 10px 12px; border-radius: 6px; background: rgba(14,8,11,.94); box-shadow: inset 0 0 0 1px rgba(245,169,201,.3), 0 6px 20px rgba(0,0,0,.4); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .pd-mp-leg[hidden] { display: none; }
 .pd-mp-leg div { display: flex; align-items: center; gap: 8px; min-height: 28px; color: #fff; font: 600 clamp(12px, calc(var(--vh, 1vh) * 3), 15px)/1.1 var(--pd-cond); letter-spacing: .04em; }
 .pd-mp-leg canvas { width: 26px; height: 26px; flex: none; }
-.pd-mp-ev i { width: 12px; height: 12px; border-radius: 50%; background: #ffc83d; box-shadow: 0 0 0 2px #0b0709; }
+.pd-mp-ev .pd-mp-dot { width: 12px; height: 12px; border-radius: 50%; background: #ffc83d; box-shadow: 0 0 0 2px #0b0709; }
 .pd-mp-ev[aria-pressed=false] { color: rgba(255,255,255,.6); }
-.pd-mp-ev[aria-pressed=false] i { background: #8a7f84; }
+.pd-mp-ev[aria-pressed=false] .pd-mp-dot { background: #8a7f84; }
 .pd-mp-ev:focus, .pd-mp-btn:focus { outline: none; }
 .pd-kb .pd-mp-ev:focus, .pd-kb .pd-mp-btn:focus { outline: 3px solid #fff; outline-offset: 2px; }
 .pd-mp-tools { display: flex; }
-.pd-mp-btn { width: 44px; padding: 0; font: 500 24px/1 system-ui, sans-serif; }
+.pd-mp-btn { width: calc(var(--hu) * 36); padding: 0; font: 500 calc(var(--hu) * 22)/1 system-ui, sans-serif; }
+.pd-mp-btn b { font-weight: inherit; }
+html.pd-gp .pd-mp-btn b { display: none; }   /* a pad zooms with LT and RT: the buttons show those */
+html.pd-gp .pd-mp-btn { width: auto; padding: 0 calc(var(--hu) * 4); }
 .pd-mp-btn + .pd-mp-btn { border-left: 1px solid rgba(255,255,255,.16); }
-.pd-mp-tools .pd-mp-btn:last-child { width: 46px; padding-right: 2px; }
 @media (hover: hover) { .pd-mp-btn:hover, .pd-mp-ev:hover { background: rgba(232,85,154,.22); } }
 .pd-mp-pop { position: absolute; left: 0; top: 0; z-index: 4; width: max-content; min-width: min(236px, calc(var(--vw, 1vw) * 70)); max-width: min(340px, calc(var(--vw, 1vw) * 86)); padding: 10px 12px 12px;   /* as wide as its words need, so a castle's name and the button's line do not wrap in a narrow box */
   border-radius: 6px; --tx: 50%;
@@ -632,7 +625,6 @@ html.touch .pd-mp-hint { display: none; }
 @media (max-height: 460px) {
   .pd-np { min-height: 48px; padding-top: 4px; padding-bottom: 4px; } .pd-np .pd-bbtn { width: 36px; height: 36px; } .pd-npn { font-size: 15px; } .pd-nps { font-size: 10px; }
   .pd-quick { gap: 4px; } .pd-qbtn { min-height: 40px; padding-top: 3px; padding-bottom: 3px; } .pd-qbtn svg { width: 16px; height: 16px; }
-  .pd-sbar .pd-h .pd-l2 { display: none; }
   .pd-sl .pd-btn { min-height: 34px; }
 }
 
@@ -1065,8 +1057,19 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-hubtabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--hu) * 2); padding: 0 calc(var(--hu) * 13); font-weight: 700; font-size: calc(var(--hu) * 13); line-height: 1; border-bottom: 2px solid transparent; opacity: .65; }
 .pd-hubtabs svg { width: calc(var(--hu) * 19); height: calc(var(--hu) * 19); fill: none; stroke: currentColor; stroke-width: 1.8; }
 .pd-hubtabs button[aria-selected=true] { opacity: 1; border-bottom-color: #f48fbc; }
-.pd-hubbar:not(.paused) [data-hub=map], .pd-hubbar:not(.paused) [data-do=resume], .pd-hubbar.paused .pd-hubback { display: none; }
+.pd-hubbar:not(.paused) [data-do=resume], .pd-hubbar.paused .pd-hubback { display: none; }
 .pd-hubend { margin-left: auto; display: flex; align-items: center; gap: calc(var(--hu) * 10); }
+/* the Mappa tab: its controls join the row on the right (Eventi | Legenda | zoom, then map or list), the radio's two buttons step aside to make room */
+.pd-hubbar .pd-mp-bar, .pd-hubview { display: none; }
+.pd-hubbar[data-tab=map] .pd-hubview, .pd-hubbar[data-tab=map]:not([data-view=list]) .pd-mp-bar { display: flex; }
+.pd-hubbar[data-tab=map] :is(.pd-bpow, .pd-bnext) { display: none; }
+.pd-hubview { height: calc(var(--hu) * 34); border-radius: calc(var(--hu) * 17); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,249,246,.2); }
+.pd-hubbar .pd-hubview button { display: flex; align-items: center; gap: 4px; padding: 0 calc(var(--hu) * 10); }
+.pd-hubview svg { width: calc(var(--hu) * 17); height: calc(var(--hu) * 17); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.pd-hubbar .pd-hubview button[aria-pressed=true] { background: #f48fbc; color: #140c11; }
+html.pd-gp .pd-hubview [data-do=viewMap] { display: none; }   /* a pad swaps with Y */
+.pd-startnote { position: absolute; z-index: 3; left: var(--pad-l); top: 8px; padding: 5px 10px; border-radius: 4px; background: rgba(11,7,9,.8); color: #ffe94a; font: 700 13px/1.2 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
+.pd-startnote[hidden] { display: none; }
 .pd-hubcash { font: 400 calc(var(--hu) * 16)/1 var(--pd-race); white-space: nowrap; }   /* the balance on every tab of the menu (Design A) */
 #pd-ui .pd-hubbar .pd-hubgo { height: calc(var(--hu) * 38); padding: 0 calc(var(--hu) * 16); border-radius: calc(var(--hu) * 4); background: #f48fbc; color: #140c11; font: 400 calc(var(--hu) * 16)/1 var(--pd-race); text-transform: uppercase; }
 .pd-kb .pd-hubbar button:focus { outline: 3px solid #fff; outline-offset: -2px; }
@@ -1094,7 +1097,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 #pd-ui .pd-hubbed.pd-s-options .pd-otabs { padding-top: calc(var(--u) * 8); }
 #pd-ui .pd-hubbed :is(.pd-actions, .pd-head) { display: none !important; }
 #pd-ui[data-st=pause][data-screen=garage] .pd-dim { opacity: 0; }   /* the garage is the picture */
-#pd-ui .pd-s-start.pd-hubbed .pd-sbar [data-do=back], #pd-ui .pd-s-start.pd-hubbed [data-do=back] { display: none; }
+#pd-ui .pd-s-start.pd-hubbed [data-do=back] { display: none; }
 /* two rows of tabs over the garage leave it less height: the name and numbers beside it tighten */
 #pd-ui .pd-hubbed .gx-info { gap: calc(var(--u) * 2); }
 #pd-ui .pd-hubbed .gx-info h2 { font-size: calc(var(--u) * 18); }
