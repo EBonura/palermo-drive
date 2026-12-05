@@ -15,7 +15,7 @@ import { PI, bx, cyl, defMat, panel, frame, groundY, initShared, RNG, begin, end
 import { SCHOOLS } from './schools-data.js';
 
 const RAIL_COL = ['#8e3a2c', '#7a2f26', '#2f5a3e', '#26473a', '#6f7478', '#5b6166', '#2c5a8a', '#9a4a2a'];
-const WALL_COL = ['#d9cdb4', '#cbbd9c', '#bdb8ac', '#b3ada0', '#c9bfa8', '#a9a69e'];   // worn plaster and bare grey concrete
+const WALL_COL = ['#b9ae98', '#ada084', '#a19c92', '#989388', '#aba28e', '#908d86'];   // worn plaster and bare grey concrete
 const seedOf = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
 let MATS = false;
