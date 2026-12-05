@@ -34,7 +34,7 @@ const S = {
   obRadio: ['Chi radio senti?', 'Which radio?'], obListen: ['Tocca pi sèntiri', 'Tap to listen'], obOnAir: ['Sta sunannu', 'On air'], obNet: ['Sulu o ca genti?', 'Alone or with people?'],
   obOnline: ['Guidi cu l’avutri ca ghiuòcanu.', 'Drive with the other players in town.'], obOnline2: ['Vìrinu u tò nomu e unni si.', 'They see your name and where you are.'], obOffline: ['Guidi sulu: un ti viri nuḍḍu.', 'Drive alone: nobody sees you.'], obOffline2: ['U poi cangiari nta Opzioni.', 'You can change it in Options.'], obPriv: ['Privacy e dati', 'Privacy and data'],
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stili', 'Style'], gSono: ['Sonu', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Puteri', 'Powers'],
-  driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], driverBtn: ['Autista', 'Driver'], random: ['A casu', 'Random'], loading: ['Un mumentu…', 'One moment…'],
+  driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], driverBtn: ['Autista', 'Driver'], random: ['A cummegghé', 'Random'], loading: ['Un mumentu…', 'One moment…'],
   nameL: ['Nomu', 'Name'], nameP: ['Scrivi u tò nomu', 'Type your name'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Peḍḍi', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagghi', 'Style'], sHairCol: ['Culuri', 'Colour'], sBeard: ['Vaibba', 'Beard'],
