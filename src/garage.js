@@ -19,23 +19,24 @@ const KEY = 'palermoDrive.garage.v1';        // the save format is versioned ins
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
 // kind: 'lapa' (three wheels, tips), 'bike' (two wheels, leans, wheelies), 'car' (four wheels, grips)
-// stats: the six of STATS below, out of 10 (speed, acceleration, grip, stability, nitro, style). The first three are read off the handling presets in src/vehicle.js
-// (top gear speed, first gear thrust, lateral grip); stability, nitro and style were set by hand with the upgrade trees (5 December 2026).
+// stats: the six of STATS below, out of 10 (speed, acceleration, grip, stability, nitro, style). They rise with price and depth in the Mezzi tree, every vehicle at least
+// as good as the one it hangs from and the cheaper ones (the owner's rebalance, 5 December 2026), and the handling in src/vehicle.js PRESET follows them: top gear speed
+// from speed, first gear thrust from acceleration, lateral grip from grip, the tipping threshold of the lapas from stability, the seconds of nitro from nitro.
 const V = (id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en) => ({ id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en });
 export const VEHICLES = [
   V('calessino', 'lapa', 'Calessino', 'Calessino', 'Il taxi dei turisti', 'The tourist taxi', 0, [6, 6, 5, 5, 5, 1],
     'Scarrozza i turisti da Quattro Canti al Foro Italico, musica a palla.', 'Carries tourists from Quattro Canti to Foro Italico, music blasting.'),
-  V('cassone', 'lapa', 'Lapa Cassone', 'Cargo lapa', 'Cassoni di arance', 'Crates of oranges', 30, [4, 4, 4, 7, 4, 1],
+  V('cassone', 'lapa', 'Lapa Cassone', 'Cargo lapa', 'Cassoni di arance', 'Crates of oranges', 30, [7, 7, 6, 8, 5, 2],
     'Cassoni di arance e limoni: lenta, carica e pronta a ribaltarsi.', 'Crates of oranges and lemons: slow, loaded and ready to tip over.'),
-  V('lapa50', 'lapa', 'Lapa 50', 'Lapa 50', 'Il furgoncino', 'The little van', 20, [4, 5, 4, 3, 4, 1],
+  V('lapa50', 'lapa', 'Lapa 50', 'Lapa 50', 'Il furgoncino', 'The little van', 20, [6, 7, 6, 5, 5, 2],
     'Il furgoncino di Ballarò: piccolo, svelto e sempre in ritardo.', 'The Ballarò market van: small, quick and always late.'),
-  V('vespa', 'bike', 'Vispinu', 'Vispinu', 'Classica, rotonda', 'Classic and round', 60, [6, 7, 6, 5, 6, 4],
+  V('vespa', 'bike', 'Vispinu', 'Vispinu', 'Classica, rotonda', 'Classic and round', 60, [8, 8, 7, 6, 7, 4],
     'Mezza Palermo ci va al mare: rotonda, scattante, pronta all’impennata.', 'Half of Palermo rides one to the beach: round, nippy, ready to wheelie.'),
-  V('scooterone', 'bike', 'Scooterone', 'Big-wheel scooter', 'Ruote grandi, bauletto', 'Big wheels, top box', 80, [8, 4, 7, 8, 6, 3],
+  V('scooterone', 'bike', 'Scooterone', 'Big-wheel scooter', 'Ruote grandi, bauletto', 'Big wheels, top box', 80, [9, 8, 8, 8, 7, 4],
     'Ruote grandi e bauletto: si mangia le buche e non si ferma mai.', 'Big wheels and a top box: eats potholes and never slows down.'),
-  V('motorino', 'bike', 'Motorino', 'Little motorbike', 'Nudo, nervoso', 'Naked and twitchy', 50, [9, 9, 7, 3, 7, 3],
+  V('motorino', 'bike', 'Motorino', 'Little motorbike', 'Nudo, nervoso', 'Naked and twitchy', 50, [8, 8, 6, 5, 6, 3],
     'Il cinquantino nervoso: due ruote, zero pazienza, mille impennate.', 'The twitchy little bike: two wheels, zero patience, a thousand wheelies.'),
-  V('tascia', 'car', 'Macchina tascia', 'Tamarro hatchback', 'Bassa, rumorosa, tutta adesivi', 'Low, loud, all stickers', 120, [9, 8, 9, 8, 7, 5],
+  V('tascia', 'car', 'Macchina tascia', 'Tamarro hatchback', 'Bassa, rumorosa, tutta adesivi', 'Low, loud, all stickers', 120, [9, 9, 9, 8, 8, 5],
     'La tamarra: bassa, rumorosa, bassi nel baule e adesivi ovunque.', 'The tamarro special: low, loud, bass in the boot and stickers everywhere.'),
 ];
 // Event-only vehicles: not in the garage, never saved as your vehicle (the "corse clandestine" night event swaps one in).
