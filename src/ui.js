@@ -665,7 +665,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if ((cur === 'start') !== (name === 'start')) dispatchEvent(new CustomEvent('pd-start-map', { detail: name === 'start' }));   // the start map opens or closes (src/online/online.js joins the relay to show who is playing)
     cur = name;
     for (const k in screens) { screens[k].classList.toggle('on', k === name); if (k === name) screens[k].classList.toggle('pd-gone', false); }   // (.pd-gone comes back when it has faded out again)
-    lockUntil = now() + 260;
+    lockUntil = name === 'menu' && back ? 0 : now() + 260;   // back on the main menu the next tap counts at once (the owner, 5 Dec 2026: the first tap on Amunì after Arrieri was lost); the Back tap itself was a click, so no ghost of it can land here
     syncHub(name);
     game.noRender = false; // the start map is opaque: main.js skips drawing the world under it
     syncState();
