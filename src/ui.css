@@ -946,7 +946,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-btn .pd-bcount:empty { display: none; }
 .pd-btn .pd-bcount + .pd-chev { margin-left: 0; }
 /* six buttons where the live menu had five: a little shorter each, so they and the language still fit a phone held sideways */
-.pd-s-menu .pd-menu { gap: clamp(5px, calc(var(--vh, 1vh) * 1.5), 14px); }
+.pd-s-menu .pd-menu { gap: clamp(5px, calc(var(--vh, 1vh) * 1.5), 14px); width: min(calc(var(--vw, 1vw) * 27), 290px); }   /* narrower than the live column: the labels are short (owner, 5 Dec) */
 .pd-s-menu .pd-menu .pd-btn { min-height: clamp(38px, calc(var(--vh, 1vh) * 9.6), 66px); }
 .pd-s-menu .pd-menu .pd-btn.drive { min-height: clamp(44px, calc(var(--vh, 1vh) * 12), 84px); }
 .pd-opening, .pd-opening.on { transition: none; opacity: 1; }
