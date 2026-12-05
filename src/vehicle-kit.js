@@ -15,6 +15,14 @@ export const box = (w, h, d) => G(`b${w},${h},${d}`, () => new THREE.BoxGeometry
 export const cyl = (r0, r1, h, s = 12, open = false, a0 = 0, a1 = TAU) => G(`c${r0},${r1},${h},${s},${open},${a0},${a1}`, () => new THREE.CylinderGeometry(r0, r1, h, s, 1, open, a0, a1));
 // cylinder along x (wheels, axles, handlebars)
 export const cylX = (r0, r1, len, s = 12, open = false, a0 = 0, a1 = TAU) => G(`cx${r0},${r1},${len},${s},${open},${a0},${a1}`, () => cyl(r0, r1, len, s, open, a0, a1).clone().rotateZ(PI / 2));
+// the inside of an open arc of a cylinder along x (a mudguard's liner): the same arc wound the other way, so that it is seen from the axle and not from outside
+export const linerX = (r, len, s = 4, a0 = 0, a1 = PI) => G(`lx${r},${len},${s},${a0},${a1}`, () => {
+  const g = cylX(r, r, len, s, true, a0, a1).toNonIndexed();
+  for (const k of ['position', 'normal', 'uv']) { const A = g.attributes[k], n = A.itemSize, v = A.array;
+    for (let t = 0; t < v.length; t += 3 * n) for (let j = 0; j < n; j++) { const q = v[t + n + j]; v[t + n + j] = v[t + 2 * n + j]; v[t + 2 * n + j] = q; }
+    if (k === 'normal') for (let i = 0; i < v.length; i++) v[i] = -v[i]; }
+  return g;
+});
 // cylinder along z (exhausts, lamps)
 export const cylZ = (r0, r1, len, s = 12, open = false) => G(`cz${r0},${r1},${len},${s},${open}`, () => cyl(r0, r1, len, s, open).clone().rotateX(PI / 2));
 export const sph = (r, ws = 10, hs = 8) => G(`s${r},${ws},${hs}`, () => new THREE.SphereGeometry(r, ws, hs));

@@ -127,12 +127,12 @@ class MBPanels extends Panels {
     for (let i = 1; i < p.length - 1; i++) for (const v of [p[0], p[i], p[i + 1]]) { b.p.push(v[0], v[1], v[2]); b.c.push(c.r, c.g, c.b); b.t.push(t); b.s.push(k); }
   }
 }
-// A car's wheel: the tread, the outer wall of the tyre and the hub cap on it. No inner wall (the body hides it); a parked car's has eight sides and no tread up in the arch.
+// A car's wheel: the tread, the two walls of the tyre and the hub cap on the outer one; a parked car's has eight sides and no tread up in the arch.
 function carWheel(b, x, z, r, w, n = 10) {
   const seg = LITE_WHEELS ? 8 : n, s = Math.sign(x), ring = (xx, rr) => Array.from({ length: seg }, (_, i) => { const a = (i + 0.5) / seg * Math.PI * 2; return [xx, r + Math.cos(a) * rr, z + Math.sin(a) * rr]; });
   const A = ring(x - s * w / 2, r), B = ring(x + s * w / 2, r), ctr = [x, r, z];
   for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; if (LITE_WHEELS && A[i][1] + A[j][1] > 2 * r + r) continue; b.face([A[i], A[j], B[j], B[i]], ctr, TYRE, 0); }
-  b.face(B, ctr, VSURF ? WALL : TYRE, 0); b.face(ring(x + s * (w / 2 + 0.012), r * 0.6), ctr, HUB, 0);
+  b.face(B, ctr, VSURF ? WALL : TYRE, 0); b.face(A, ctr, TYRE, 0); b.face(ring(x + s * (w / 2 + 0.012), r * 0.6), ctr, HUB, 0);   // (the inner wall: seen under the car when it is in the air or on its roof)
 }
 function hatch(o, trim = o.trim || DARK) {
   const b = new MB(o.surface); drawPeriodShape(o.shape, LITE_WHEELS ? { ...o, lite: true } : o, new MBPanels(b, trim, VSURF ? o.bright : null));
@@ -210,7 +210,7 @@ function bus(o = {}) {
   q(rectAt(-0.85, 0.85, 0.82, 1.4, -f - 0.012), dark); q(rectAt(-0.26, 0.26, 0.5, 0.64, -f - 0.012), [col('#e9e6d8'), 0]); q(rectAt(-0.26, 0.26, 0.5, 0.64, f + 0.012), [col('#e9e6d8'), 0]);
   q([[-hw + 0.16, H, zc - 0.05], [hw - 0.16, H, zc - 0.05], [hw - 0.16, H, -f + 0.12], [-hw + 0.16, H, -f + 0.12]], roof);                                                                   // roof
   q([[-xn, yE, f], [xn, yE, f], [hw - 0.16, H, zc - 0.05], [-hw + 0.16, H, zc - 0.05]], org); q([[-hw, yE, -f], [hw, yE, -f], [hw - 0.16, H, -f + 0.12], [-hw + 0.16, H, -f + 0.12]], roof);
-  q([[-hw, y0, -f], [hw, y0, -f], [hw, y0, zc], [-hw, y0, zc]], dark, [0, 1, 0]);                                                                                                             // floor
+  q([[-hw, y0, -f], [hw, y0, -f], [hw, y0, zc], [xn, y0, f], [-xn, y0, f], [-hw, y0, zc]], dark, [0, 1, 0]);                                                                                 // floor, out under the nose's cut corners
   for (const [x, y, z0, z1] of [[0.98, 3.3, 0.5, 4.9], [0.8, 3.26, -3.4, -0.9]]) b.prism([-x, x, z0, z1], H, [-x + 0.1, x - 0.1, z0 + 0.25, z1 - 0.12], y, roof[0], roof[1]);                 // the tanks' fairing, the air conditioning
   return b;
 }
@@ -273,7 +273,7 @@ function coach() {
   for (const [ya, yb, m] of [[y0, 0.62, dark], [0.62, 2.0, body], [2.0, yT, glass], [yT, yE, body]]) q(rectAt(-hw, hw, ya, yb, -f), m);
   q(rectAt(-0.8, 0.8, 0.76, 1.3, -f - 0.012), dark);
   q([[-xr, H, zR], [xr, H, zR], [xr, H, -f + 0.1], [-xr, H, -f + 0.1]], body); q([[-hw, yE, -f], [hw, yE, -f], [xr, H, -f + 0.1], [-xr, H, -f + 0.1]], body);          // roof
-  q([[-hw, y0, -f], [hw, y0, -f], [hw, y0, zc], [-hw, y0, zc]], dark, [0, 1, 0]);                                                                                         // floor
+  q([[-hw, y0, -f], [hw, y0, -f], [hw, y0, zc], [xn, y0, f], [-xn, y0, f], [-hw, y0, zc]], dark, [0, 1, 0]);                                                             // floor, out under the nose's cut corners
   b.prism([-0.8, 0.8, 0.1, 2.5], H, [-0.7, 0.7, 0.3, 2.3], H + 0.15, dark[0]);                                                                                           // the air conditioning
   return b;
 }

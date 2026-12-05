@@ -5,7 +5,7 @@
 // vehicle, +z forward, +x left, y up) by src/vehicle-kit.js, one merged mesh per material per group. A few thousand triangles each.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Kit, box, cyl, cylX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
+import { Kit, box, cyl, cylX, linerX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
 import { MAT, colMat, paintedSet, paintSet, clonedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial, SURFACE, coatOf, setCoat, BRIGHT_TRIM, PAINT_MIRROR, SEE_IN } from './vehicle-art.js';
 import { SURF_PAL, SURF, mirrorOf, bakeShade } from './vehicles/surface.js';
 import { cleanLook, lookKey, busLine } from './garage.js';
@@ -128,6 +128,7 @@ function apeCab(K, M, P, o = {}) {
   const wf = K.wheel(0, 0.23, 1.15, 0.23, 0.15, true);
   for (const sx of [-1, 1]) wf.p.add(MAT.dark, box(0.025, 0.5, 0.04), sx * 0.1, 0.25, 0);
   wf.p.add(o.arch || M.body, cylX(0.285, 0.285, 0.21, 12, false, -0.25, PI * 0.82), 0, 0, 0);
+  wf.p.add(MAT.dark, linerX(0.282, 0.21, 4, -0.25, PI * 0.82), 0, 0, 0);   // its inside, seen from under the nose
   addWheel(K, wf, o.wheel || 'ape', P.rims);
   return { T, Z0, ZW, ZN, hw, yaw };
 }
@@ -136,7 +137,7 @@ function apeRearWheels(K, M, P, o = {}) {
   const T = K.on('tilt');
   for (const sx of [-1, 1]) {
     const wr = K.wheel(sx * 0.66, 0.23, -0.7, 0.23, 0.15, false); addWheel(K, wr, o.wheel || 'ape', P.rims);
-    K.stage = 1; T.add(o.arch || M.body, cylX(0.3, 0.3, 0.2, 12, true, 0, PI), sx * 0.66, 0.23, -0.7); K.stage = null;
+    K.stage = 1; T.add(o.arch || M.body, cylX(0.3, 0.3, 0.2, 12, true, 0, PI), sx * 0.66, 0.23, -0.7); T.add(MAT.dark, linerX(0.297, 0.2), sx * 0.66, 0.23, -0.7); K.stage = null;   // the lip, and its inside
   }
 }
 const apeChrome = ZN => (C, m) => { C.add(m, box(0.035, 0.44, 0.035), 0.2, 0.74, ZN + 0.04); C.add(m, box(0.035, 0.44, 0.035), -0.2, 0.74, ZN + 0.04); };
