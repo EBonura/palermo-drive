@@ -137,7 +137,7 @@ const van = () => hatch(VAN);
 // the driver's side. Both: axles 2.7 m from the nose and 3.1 m from the tail, big wheels in their arches, mirrors hanging from their arms, the engine tower closing
 // the driver's side rear corner, a short high rear window over the engine cover, lamps up the corners, the air conditioning and the tanks' fairing on the roof.
 function bus(o = {}) {
-  const old = !!o.old, b = new MB(), hw = 1.25, f = 5.9, C = [0, 1.6, 0], body = [WHITE, 1], blue = [col(old ? '#22389c' : '#1b2f96'), 0], org = [col(old ? '#f0900f' : '#ec6d12'), 0], roof = old ? body : [col('#e6e5e0'), 0];
+  const old = !!o.old, rig = !!o.rig, b = new MB(), hw = 1.25, f = 5.9, C = [0, 1.6, 0], body = [WHITE, 1], blue = [col(old ? '#22389c' : '#1b2f96'), 0], org = [col(old ? '#f0900f' : '#ec6d12'), 0], roof = old ? body : [col('#e6e5e0'), 0];
   const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t), glass = [col('#1c2730'), 0], blk = [BLACK, 0], dark = [DARK, 0], dg = [col('#36444f'), 0];
   const R = 0.5, wz = [3.2, -2.82], y0 = 0.32, yS = 0.46, yB = 0.74, yL = 1.1, yW = 1.3, yT = 2.46, yE = 2.86, H = 3.0, zc = f - 0.3, xn = hw - 0.14, zo = 4.05;   // wheel radius and axles; sill, top of the old bus's orange strip, of the blue band, of the skirt, of the waist, of the glass, eave, roof; where the nose's cut corners start; where the orange of the front end stops
   const side = (s, z1, z2, ya, yb, m, dx = 0) => q([[s * (hw + dx), ya, z1], [s * (hw + dx), yb, z1], [s * (hw + dx), yb, z2], [s * (hw + dx), ya, z2]], m, [0, (ya + yb) / 2, (z1 + z2) / 2]);
@@ -158,26 +158,26 @@ function bus(o = {}) {
       const n = Math.max(2, Math.round((z1 - z2) / 0.8)), top = i => wave(z1 + (z2 - z1) * i / n) + (i & 1 ? 0.1 : -0.06);
       for (let i = 0; i < n; i++) { const za = z1 + (z2 - z1) * i / n, zb = z1 + (z2 - z1) * (i + 1) / n; q([[s * (hw + 0.005), yS, za], [s * (hw + 0.005), top(i), za], [s * (hw + 0.005), top(i + 1), zb], [s * (hw + 0.005), yS, zb]], blue, [0, 0.6, (za + zb) / 2]); }
     }
-    side(s, zc, zo, yL, yW, org); side(s, zo, -f, yL, yW, body); side(s, zc, zo, yT, yE, org); side(s, zo, -f, yT, yE, body); side(s, zc, zg, yW, yT, glass); side(s, zg, -f, yW, yT, body);   // waist, cove, the glass and its end
+    side(s, zc, zo, yL, yW, org); side(s, zo, -f, yL, yW, body); side(s, zc, zo, yT, yE, org); side(s, zo, -f, yT, yE, body); side(s, rig && s > 0 ? 4.25 : zc, zg, yW, yT, glass); side(s, zg, -f, yW, yT, body);   // waist, cove, the glass and its end
     // the nose's cut corner: bumper, face, the screen's wrapped end (a painted pillar on the old bus), cove
-    for (const [ya, yb, m] of [...low, [yB, 1.18, org], [1.18, 2.62, old ? org : glass], [2.62, yE, org]]) q([[s * hw, ya, zc], [s * hw, yb, zc], [s * xn, yb, f], [s * xn, ya, f]], m);
+    for (const [ya, yb, m] of [...low, [yB, 1.18, org], [1.18, 2.62, old ? org : glass], [2.62, yE, org]]) if (!rig || m !== glass) q([[s * hw, ya, zc], [s * hw, yb, zc], [s * xn, yb, f], [s * xn, ya, f]], m);
     q([[s * hw, yE, zc], [s * hw, yE, -f], [s * (hw - 0.16), H, -f + 0.12], [s * (hw - 0.16), H, zc - 0.05]], roof); q([[s * hw, yE, zc], [s * xn, yE, f], [s * (hw - 0.16), H, zc - 0.05]], org);   // the roof's canted edge
     if (!old) q([[s * 0.5, 0.8, f + 0.012], [s * 1.08, 0.8, f + 0.012], [s * 1.08, 1.14, f + 0.012], [s * 0.66, 1.14, f + 0.012]], [col('#b9bdc2'), 0]);                                  // the lamp cluster's silver housing
     q(rectAt(s * 0.86 - 0.15, s * 0.86 + 0.15, 0.86, 1.06, f + 0.02), [LAMP, 0]);                                                                                                           // lamps
     q(rectAt(s * (hw - 0.13) - 0.08, s * (hw - 0.13) + 0.08, 0.78, 1.5, -f - 0.012), [TAIL, 0]); q(rectAt(s * (hw - 0.13) - 0.08, s * (hw - 0.13) + 0.08, 2.5, 2.72, -f - 0.012), [TAIL, 0]);   // lamps up the rear corners, and the high ones
     b.box(s * (hw + 0.22) - 0.05, s * (hw + 0.22) + 0.05, 1.62, 2.3, f - 0.02, f + 0.12, BLACK);                                                                                             // mirrors hanging from their arms
     q([[s * (hw - 0.1), 2.56, f + 0.05], [s * (hw + 0.26), 2.3, f + 0.05], [s * (hw + 0.26), 2.2, f + 0.05], [s * (hw - 0.1), 2.46, f + 0.05]], blk, [s * hw, 2.4, f - 1]);
-    for (const z of wz) carWheel(b, s * (hw - 0.17), z, R, 0.3);
+    if (!rig) for (const z of wz) carWheel(b, s * (hw - 0.17), z, R, 0.3);
   }
   for (const [z1, z2] of old ? [[5.45, 4.15], [0.45, -0.85]] : [[5.45, 4.15], [0.45, -0.85], [-3.65, -4.95]]) {   // the doors (kerb side): two glazed leaves each, down to the floor
     const zm = (z1 + z2) / 2;
     side(-1, z1, zm + 0.02, 0.44, yT - 0.04, dg, 0.012); side(-1, zm - 0.02, z2, 0.44, yT - 0.04, dg, 0.012);
   }
-  side(1, 5.3, 4.25, 1.14, yT - 0.1, dg, 0.012);                                                                          // the driver's window, deeper than the rest
+  if (!rig) side(1, 5.3, 4.25, 1.14, yT - 0.1, dg, 0.012);                                                                        // the driver's window, deeper than the rest
   side(1, -f + 1.1, -f + 0.2, 1.5, 2.3, dark, 0.012);                                                                     // the engine tower's grille
   if (old) side(1, -0.95, -1.95, 0.9, 1.28, [col('#8f8f88'), 0], 0.012);                                                  // the engine's louvres, low on the driver's side
   // nose: bumper, face, screen, the display's housing; tail: bumper, engine cover, glass, cove
-  for (const [ya, yb, m] of [...low, [yB, 1.18, org], [1.18, 2.62, glass], [2.62, H, blk]]) q(rectAt(-xn, xn, ya, yb, f), m);
+  for (const [ya, yb, m] of [...low, [yB, 1.18, org], [1.18, 2.62, glass], [2.62, H, blk]]) if (!rig || m !== glass) q(rectAt(-xn, xn, ya, yb, f), m);
   for (const [ya, yb, m] of [...low, [yB, 1.72, body], [1.72, 2.42, glass], [2.42, yE, body]]) q(rectAt(-hw, hw, ya, yb, -f), m);
   q(rectAt(-0.85, 0.85, 0.82, 1.4, -f - 0.012), dark); q(rectAt(-0.26, 0.26, 0.5, 0.64, -f - 0.012), [col('#e9e6d8'), 0]); q(rectAt(-0.26, 0.26, 0.5, 0.64, f + 0.012), [col('#e9e6d8'), 0]);
   q([[-hw + 0.16, H, zc - 0.05], [hw - 0.16, H, zc - 0.05], [hw - 0.16, H, -f + 0.12], [-hw + 0.16, H, -f + 0.12]], roof);                                                                   // roof
@@ -185,6 +185,18 @@ function bus(o = {}) {
   q([[-hw, y0, -f], [hw, y0, -f], [hw, y0, zc], [-hw, y0, zc]], dark, [0, 1, 0]);                                                                                                             // floor
   for (const [x, y, z0, z1] of [[0.98, 3.3, 0.5, 4.9], [0.8, 3.26, -3.4, -0.9]]) b.prism([-x, x, z0, z1], H, [-x + 0.1, x - 0.1, z0 + 0.25, z1 - 0.12], y, roof[0], roof[1]);                 // the tanks' fairing, the air conditioning
   return b;
+}
+// The present bus as the player's own (src/vehicle-models.js buildAutobus), the same faces as the traffic's: bus({ rig: true }) leaves out the wheels (the rig's turn
+// and steer), the screen with its wrapped ends and the driver's window (the rig glazes them, so that the driver shows). busShell() hands it over as runs of one
+// colour: [{ hex, tint (1: the paint), pos }], in the frame of the traffic's models (the driver's right is -x, as the rig's).
+export function busShell() {
+  const b = bus({ rig: true }), by = new Map(), c = new THREE.Color();
+  for (let i = 0; i < b.t.length; i++) {
+    const k = b.t[i] + '|' + c.setRGB(b.c[i * 3], b.c[i * 3 + 1], b.c[i * 3 + 2]).getHexString();
+    let r = by.get(k); if (!r) by.set(k, r = { hex: '#' + k.split('|')[1], tint: b.t[i], pos: [] });
+    r.pos.push(b.p[i * 3], b.p[i * 3 + 1], b.p[i * 3 + 2]);
+  }
+  return [...by.values()];
 }
 const rectAt = (x0, x1, y0, y1, z) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]];
 

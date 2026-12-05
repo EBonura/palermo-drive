@@ -8,7 +8,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, box, cyl, cylX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
 import { MAT, colMat, paintedSet, paintSet, clonedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial, SURFACE, coatOf, PAINT_MIRROR, SEE_IN } from './vehicle-art.js';
 import { SURF_PAL, SURF, mirrorOf, bakeShade } from './vehicles/surface.js';
-import { cleanLook, lookKey } from './garage.js';
+import { cleanLook, lookKey, busLine } from './garage.js';
+import { busShell } from '../assets/traffic/models.js';   // the city bus is the traffic's own, face for face
+import { ledBoard, LED } from './vehicles/led-board.js';
 import { driver } from './driver.js';
 import { Panels, drawPeriodShape } from './vehicles/period-cars.js';
 
@@ -654,7 +656,90 @@ function buildSulky(K, M, P, A) {
   });
 }
 
-export const BUILD = { sulky: buildSulky, calessino: buildCalessino, cassone: buildCassone, lapa50: buildLapa50, vespa: buildVespa, scooterone: buildScooterone, motorino: buildMotorino, tascia: buildTascia, camion: buildCamion };
+// ===================================================================================================================
+// AUTOBUS: the AMAT city bus, twelve metres (the Citymood look of assets/traffic/models.js bus(), the same faces), as a player's vehicle
+// ===================================================================================================================
+// The shell is the traffic's bus without its wheels, its screen and its driver's window (busShell). Here: the paint (the flanks are the livery's body colour, the
+// skirt and bumpers its trim), wheels that turn and steer in the arches, a screen and a driver's window you see through, the cab behind them (floor, dashboard, seat,
+// the wall behind the driver: enough that the glass does not show the street through the bus), the big flat steering wheel, and the LED boards: front, both sides
+// and the number on the tail, one texture for the line chosen (P.line, src/garage.js PARTS 'line'; src/vehicles/led-board.js).
+const BUS_GLASS = colMat('#1c2730', 0.12, 0.35), BUS_ORANGE = colMat('#ec6d12', 0.45, 0.1), BUS_ROOF = colMat('#e6e5e0', 0.6), BUS_DOOR = colMat('#36444f', 0.15, 0.3), BUS_PLATE = colMat('#e9e6d8', 0.7), BUS_SILVER = colMat('#b9bdc2', 0.4, 0.4);
+const runGeo = pos => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); return g; };
+// a quad of the board: corners a, b (bottom, left to right as read), c, d (top, right to left), showing the columns u0 to u1 of the texture
+const ledQuad = (a, b, c, d, u0 = 0, u1 = 1) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1], 2)); g.computeVertexNormals(); return g; };
+function busWheel(K, W, rimOpt) {
+  const r = W.r, w = W.w, S = W.s, sd = Math.sign(W.cx) || 1;
+  S.add(MAT.tyre, cylX(r, r, w, 16));
+  const rm = rimOpt === 'oro' ? MAT.gold : rimOpt === 'neri' ? MAT.black : (rimOpt === 'cromati' || rimOpt === 'spinner') ? MAT.chrome : rimOpt === 'rosa' ? PINKM : rimOpt === 'bianchi' ? MAT.white : null;
+  K.stage = rm ? 1 : 0;   // the stock steel wheel stays with the tyre; a chosen rim is a tuning part
+  S.add(rm || RIM_STEEL, cylX(r * 0.6, r * 0.6, w + 0.012, 12)); S.add(RIM_WELL, cylX(r * 0.42, r * 0.42, w + 0.02, 10)); S.add(rm || RIM_STEEL, cylX(r * 0.2, r * 0.2, w + 0.036, 8));
+  if (rimOpt === 'spinner') { K.stage = 1;
+    for (let k = 0; k < 3; k++) W.x.add(MAT.chrome, box(0.02, r * 0.15, r * 1.3), sd * (w / 2 + 0.02), 0, 0, k * PI / 3);
+    W.x.add(MAT.gold, cylX(r * 0.16, r * 0.16, 0.04, 8), sd * (w / 2 + 0.03), 0, 0); }
+  K.stage = null;
+}
+function buildAutobus(K, M, P, A) {
+  const TP = [0, 0.7, 0], BAR = [0.64, 1.5, 5.12];
+  K.spec.tiltPivot = TP; K.spec.barPos = BAR;
+  K.group('tilt', TP).group('bar', BAR);
+  const T = K.on('tilt'), B = K.on('bar');
+  const hw = 1.25, f = 5.9, WR = 0.5, ZFA = 3.2, ZRA = -2.82, zc = f - 0.3, xn = hw - 0.14, ZB = 4.2;   // half width, half length, wheels and axles (as the traffic's bus), where the nose's cut corners start, the wall behind the driver
+
+  // ---- what the ZEN leaves: the frame rails and cross members, the axles, the engine at the tail, the driver's seat and the steering column ----
+  for (const sx of [-1, 1]) T.add(MAT.dark, box(0.12, 0.22, 11.2), sx * 0.5, 0.62, 0);
+  for (const z of [-5.4, -1.2, 1.4, 5.3]) T.add(MAT.dark, box(1.0, 0.1, 0.1), 0, 0.62, z);
+  T.add(MAT.dark, box(1.9, 0.12, 0.14), 0, WR, ZFA); T.add(MAT.dark, box(1.7, 0.2, 0.2), 0, WR, ZRA); T.add(MAT.dark, cylZ(0.26, 0.26, 0.32, 8), 0, WR, ZRA);
+  T.add(MAT.dark, box(0.9, 0.7, 1.3), 0.1, 0.9, -5.0);
+  T.add(MAT.seat, box(0.5, 0.1, 0.5), 0.64, 1.22, 4.62); T.add(MAT.seat, box(0.5, 0.74, 0.1), 0.64, 1.62, 4.36); T.add(MAT.dark, box(0.12, 0.5, 0.12), 0.64, 0.92, 4.62);
+  T.limb(MAT.dark, [0.64, 0.9, 5.45], [0.64, 1.49, 5.13], 0.05);
+  B.add(MAT.dark, tor(0.25, 0.022, 4, 12), 0, 0, 0, PI / 2 - 0.5, 0, 0); B.add(MAT.dark, box(0.48, 0.022, 0.05), 0, -0.005, 0, -0.5, 0, 0); B.add(MAT.dark, box(0.05, 0.022, 0.48), 0, -0.005, 0, -0.5, 0, 0);
+
+  K.stage = 1;
+  // ---- the shell, by colour: the flanks are the paint, the blue of the skirt and the bumpers the trim ----
+  const of = { '#1b2f96': M.trim, '#ec6d12': BUS_ORANGE, '#1c2730': BUS_GLASS, '#e6e5e0': BUS_ROOF, '#36444f': BUS_DOOR, '#e9e6d8': BUS_PLATE, '#b9bdc2': BUS_SILVER, '#222326': MAT.dark, '#161617': MAT.black, '#f1eedd': MAT.lamp, '#9a1b1b': MAT.tail };
+  for (const r of busShell()) T.add(r.tint ? M.body : of[r.hex] || colMat(r.hex), runGeo(r.pos));
+  // ---- the cab: floor, the wall behind the driver, the kerb side's lining, the ceiling under the display, the dashboard with its binnacle ----
+  T.add(MAT.dark, box(2.44, 0.04, f - ZB), 0, 0.72, (f + ZB) / 2 - 0.02); T.add(MAT.dark, box(2.44, 2.0, 0.04), 0, 1.66, ZB); T.add(MAT.dark, box(0.03, 2.0, f - ZB - 0.3), -1.225, 1.66, (zc + ZB) / 2);
+  T.add(MAT.dark, box(0.03, 0.6, zc - ZB), 1.225, 1.0, (zc + ZB) / 2); T.add(MAT.dark, box(2.44, 0.03, f - ZB), 0, 2.645, (f + ZB) / 2 - 0.02);
+  T.add(MAT.dark, hexa([[-1.1, 0.74, 5.3], [1.1, 0.74, 5.3], [1.1, 0.74, 5.86], [-1.1, 0.74, 5.86], [-1.1, 1.22, 5.42], [1.1, 1.22, 5.42], [1.1, 1.3, 5.86], [-1.1, 1.3, 5.86]]));
+  T.add(MAT.black, box(0.62, 0.16, 0.2), 0.64, 1.34, 5.5, -0.5);
+  // ---- the glass you see through: the screen, its wrapped ends, the driver's window; two wipers, the screen's middle post ----
+  T.add(MAT.glaze, box(2 * xn, 1.44, 0.012), 0, 1.9, f);
+  for (const sx of [-1, 1]) {
+    T.add(MAT.glaze, hexa([[sx * hw, 1.18, zc], [sx * xn, 1.18, f], [sx * (xn - 0.01), 1.18, f - 0.012], [sx * (hw - 0.012), 1.18, zc - 0.006], [sx * hw, 2.62, zc], [sx * xn, 2.62, f], [sx * (xn - 0.01), 2.62, f - 0.012], [sx * (hw - 0.012), 2.62, zc - 0.006]]));
+    T.limb(MAT.black, [sx * xn, 1.18, f], [sx * xn, 2.62, f], 0.06); T.limb(MAT.black, [sx * hw, 1.18, zc], [sx * hw, 2.62, zc], 0.07);
+    T.limb(MAT.black, [sx * 0.12, 1.24, f + 0.02], [sx * 0.86, 1.62, f + 0.02], 0.025);
+  }
+  T.add(MAT.glaze, box(0.012, 1.16, zc - 4.25), hw, 1.88, (zc + 4.25) / 2); T.limb(MAT.black, [hw, 1.3, 4.25], [hw, 2.46, 4.25], 0.06);
+  T.add(MAT.black, box(0.05, 1.44, 0.03), 0, 1.9, f + 0.004);
+  // ---- the LED boards: the front one in the display's housing, one high on each flank, the number on the tail ----
+  const line = busLine(P), led = ledBoard(line.ref, line.to), un = LED.NUM / LED.COLS;
+  T.add(led, ledQuad([-0.92, 2.7, f + 0.03], [0.92, 2.7, f + 0.03], [0.92, 2.96, f + 0.03], [-0.92, 2.96, f + 0.03]));
+  T.add(led, ledQuad([hw + 0.012, 2.52, 5.2], [hw + 0.012, 2.52, 3.4], [hw + 0.012, 2.76, 3.4], [hw + 0.012, 2.76, 5.2]));
+  T.add(led, ledQuad([-hw - 0.012, 2.52, 3.4], [-hw - 0.012, 2.52, 5.2], [-hw - 0.012, 2.76, 5.2], [-hw - 0.012, 2.76, 3.4]));
+  T.add(MAT.black, box(0.6, 0.3, 0.01), 0.55, 2.24, -f - 0.008); T.add(led, ledQuad([0.82, 2.11, -f - 0.016], [0.28, 2.11, -f - 0.016], [0.28, 2.37, -f - 0.016], [0.82, 2.37, -f - 0.016], 0, un));
+  K.stage = null;
+
+  // ---- wheels: the front pair steers ----
+  for (const sx of [-1, 1]) busWheel(K, K.wheel(sx * (hw - 0.17), WR, ZFA, WR, 0.3, true), P.rims);
+  for (const sx of [-1, 1]) busWheel(K, K.wheel(sx * (hw - 0.2), WR, ZRA, WR, 0.36, false), P.rims);
+
+  Object.assign(A, {
+    kind: 'car', lids: false, busCab: true,   // lids: false = no opening doors, bonnet or boot; busCab: the views from the seat are the bus's (src/vehicle.js)
+    spoil: { y: 3.0, z: -5.45, w: 2.0, h: 0.16 }, neon: { x: 1.05, z0: -5.6, z1: 5.5, y: 0.3 }, glow: { w: 4.4, l: 13.8, z: 0 },
+    roof: { y: 3.3, z: 2.7, w: 1.6 }, rack: { y: 3.0, z: -0.2, w: 1.1, l: 1.3 },
+    flank: { x: hw + 0.016, y: 1.86, z: 2.2, l: 2.8, h: 0.5 }, top: null, hood: null, back: { y: 1.56, z: -f - 0.016, w: 1.6, h: 0.28 }, front: null,
+    decals: { flank: { x: hw + 0.016, y: 1.86, z: 2.2, l: 2.8, h: 0.5 }, back: { y: 1.56, z: -f - 0.016, w: 1.6, h: 0.28 }, front: null },
+    heads: [[-0.86, 0.96, f + 0.03], [0.86, 0.96, f + 0.03]], beam: { x: 0.86, y: 0.96, z: f },
+    exh: [[0.7, 0.4, -f + 0.1], [-0.7, 0.4, -f + 0.1]], tails: [[-1.12, 1.14, -f], [1.12, 1.14, -f]], sub: { x: 0, y: 3.32, z: -4.3, w: 1.6, h: 0.6, d: 0.5, inBed: true },
+    wingAt: { x: hw - 0.02, y: 2.7, z: 1.0, sc: 1.9 }, floatR: 0.34,
+    seats: [{ x: -0.5, z: 2.0, y: 1.0 }, { x: 0.5, z: 2.0, y: 1.0 }], barK: 1.6, steerMax: 0.42, tipMax: 0, track: hw - 0.17, rearTrack: hw - 0.2, wheelR: WR, len: 2 * f,
+    cockpitEye: { x: 0.64, y: 2.26, z: 4.62 },
+    chrome(C, m) { for (const z of [f + 0.012, -f - 0.012]) C.add(m, box(2.2, 0.05, 0.03), 0, 0.72, z); for (const sx of [-1, 1]) C.add(m, box(0.03, 0.05, 5.2), sx * (hw + 0.012), 0.72, 0.2); },
+  });
+}
+
+export const BUILD = { autobus: buildAutobus, sulky: buildSulky, calessino: buildCalessino, cassone: buildCassone, lapa50: buildLapa50, vespa: buildVespa, scooterone: buildScooterone, motorino: buildMotorino, tascia: buildTascia, camion: buildCamion };
 
 // ===================================================================================================================
 // PARTS
@@ -866,7 +951,7 @@ export const NEON = Object.fromEntries([['rosa', '#ff2f9e'], ['ciano', '#18e6ff'
 // ===================================================================================================================
 // TEMPLATES AND RIGS
 // ===================================================================================================================
-const GEO_PARTS = ['spoiler', 'neon', 'chrome', 'rims', 'stickers', 'exhaust', 'sub', 'stance', 'roof', 'load', 'box', 'screen', 'swim', 'fly'];   // the parts that change geometry (not the horn)
+const GEO_PARTS = ['spoiler', 'neon', 'chrome', 'rims', 'stickers', 'exhaust', 'sub', 'stance', 'roof', 'load', 'box', 'screen', 'swim', 'fly', 'line'];   // the parts that change geometry (not the horn)
 const tplKey = l => l.type + '|' + GEO_PARTS.map(k => l.parts[k] || '').join(',');
 const tplCache = new Map();
 // The plain materials of a template (vehicle-art.js plainMat) become, in each group, at most two geometries (casts a shadow, does not) whose vertices carry the

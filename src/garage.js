@@ -96,6 +96,7 @@ const validLivery = (type, id) => (LIVERIES[type] || LIVERIES.calessino).some(l 
 // ---------------------------------------------------------------------------------------------
 const O = (id, name_it, name_en, price, extra = {}) => ({ id, name_it, name_en, price, ...extra });
 const LC = ['lapa', 'car'], BIKE = ['bike'];
+const L = (ref, to) => O(ref, ref + ' ' + to.replace(/\B[A-Z]/g, c => c.toLowerCase()), ref + ' ' + to.replace(/\B[A-Z]/g, c => c.toLowerCase()), 0, { ref, to });   // a line of the bus: '803', 'MONDELLO' -> "803 Mondello"
 export const PARTS = [
   { id: 'rims', name_it: 'Cerchi', name_en: 'Rims', opts: [
     O('neri', 'Cerchi neri', 'Black rims', 15), O('cromati', 'Cerchi cromati', 'Chrome rims', 18), O('oro', 'Cerchi dorati', 'Gold rims', 30),
@@ -140,7 +141,18 @@ export const PARTS = [
   { id: 'cafudda', name_it: 'Cafuḍḍa', name_en: 'Cafuḍḍa', power: true, hint_it: 'A pedi', hint_en: 'On foot', stock_it: 'Na buaffa a cu hai davanti, e vola.', stock_en: 'Slaps whoever is in front of you. They fly.', opts: [
     O('timpulata', 'Timpulata', 'Timpulata', 150, { desc_it: 'A stissa buaffa, ma vulanu puru i machini.', desc_en: 'The same slap, and cars fly too.' }),
     O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400, { desc_it: 'Teni premutu: timpulati runnegghé.', desc_en: 'Hold the button: many hands slap everything around you.' })] },
+  // The line on the city bus's LED destination board (src/vehicles/led-board.js; the owner, 5 December 2026: "you should be able to decide the number"). Eight lines,
+  // which is all a part can hold (3 bits on the wire). ref and to are what the board shows; the lines and their ends are those of AMAT's own timetable feed
+  // (assets/traffic/bus-routes.js), except the 803, which that feed does not have: it is the owner's bus, and its destination here is a PLACEHOLDER for him to
+  // correct. No option fitted ('' = stock) shows the first, the 803. Prices are PLACEHOLDERS (0: free).
+  // wire: this part is the seventeenth and a part code has 4 bits for the part, so on the wire it borrows the codes of 'screen' (the flyscreen, two-wheelers only:
+  // never worn by the bus), see partCodes below. Nothing changes for the relay or for a game from before, which shows a bus as the lapa and drops a flyscreen on it.
+  { id: 'line', name_it: 'Linea', name_en: 'Line', only: ['autobus'], wire: 'screen', hint_it: 'U nummaru supra u tabelluni', hint_en: 'The number on the destination board', opts: [
+    L('803', 'MONDELLO'), L('806', 'MONDELLO'), L('101', 'STADIO'), L('102', 'STAZIONE NOTARBARTOLO'),
+    L('108', 'OSPEDALE CIVICO'), L('389', 'MONREALE'), L('704', 'MONDELLO VALDESI'), L('812', 'MONTEPELLEGRINO')] },
 ];
+// what the bus's board shows for a look's parts: { ref, to }
+export const busLine = parts => { const o = PARTS.find(p => p.id === 'line').opts; return o.find(x => x.id === (parts && parts.line)) || o[0]; };
 // ---------------------------------------------------------------------------------------------
 // Stats (the owner, 5 December 2026): six, shown in the Garage as bars of STAT_TICKS ticks. A vehicle fills up to 9 with its own stats (VEHICLES), the parts it wears
 // add at most PART_CAP more to each. Every tick of a part changes the handling by `per` percent of the vehicle's own preset (src/vehicle.js applyPreset), and Style
@@ -253,6 +265,7 @@ export const CATEGORIES = [
   { id: 'stickers', name_it: 'Adesivi', name_en: 'Stickers', parts: ['stickers'] },
   { id: 'horn', name_it: 'Clacson', name_en: 'Horn', parts: ['horn'] },
   { id: 'extra', name_it: 'Extra', name_en: 'Extras', parts: ['roof', 'load', 'box', 'screen', 'sub'] },
+  { id: 'line', name_it: 'Linea', name_en: 'Line', parts: ['line'] },   // the city bus only
   { id: 'upgrade', name_it: 'Mare e cielo', name_en: 'Sea and sky', parts: ['swim', 'fly', 'cafudda'] },
 ];
 // the tabs a base shows: paint always, the others only when something fits
@@ -460,13 +473,16 @@ export const lookKey = l => `${l.type}|${l.livery}|${PARTS.map(p => (l.parts && 
 
 // Parts on the wire (src/online/wire.js carries them as invisible tag characters after the name): one 7 bit code for each fitted part, part index in PARTS (4 bits) then option index in that part (3 bits).
 // PARTS and every part's options may only grow at the end, or a page from before would read the codes wrongly.
+// A part past the sixteenth has no index of its own in 4 bits: it names (wire) an earlier part that never fits the same vehicle and travels under that part's index
+// (the bus's line as the two-wheelers' flyscreen). The vehicle says which of the two a code means.
+const wireIndex = p => (p.wire ? PARTS.findIndex(q => q.id === p.wire) : PARTS.indexOf(p));
 export const partCodes = (type, parts) => {
   const out = [];
-  if (parts && type !== 'sulky') PARTS.forEach((p, pi) => { const oi = p.opts.findIndex(o => o.id === parts[p.id]); if (oi >= 0 && oi < 8 && pi < 16 && partApplies(type, p.id, parts[p.id])) out.push(pi << 3 | oi); });
+  if (parts && type !== 'sulky') PARTS.forEach(p => { const pi = wireIndex(p), oi = p.opts.findIndex(o => o.id === parts[p.id]); if (oi >= 0 && oi < 8 && pi >= 0 && pi < 16 && partApplies(type, p.id, parts[p.id])) out.push(pi << 3 | oi); });
   return out;
 };
 export const partsFromCodes = (type, codes) => {
   const parts = {};
-  for (const c of codes || []) { const p = PARTS[c >> 3], o = p && p.opts[c & 7]; if (o) parts[p.id] = o.id; }
+  for (const c of codes || []) { const q = PARTS[c >> 3], p = (q && PARTS.find(x => x.wire === q.id && partOpts(x.id, type).length)) || q, o = p && p.opts[c & 7]; if (o) parts[p.id] = o.id; }
   return cleanParts(type, parts);
 };

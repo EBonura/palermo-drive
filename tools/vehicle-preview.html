@@ -53,7 +53,7 @@ if (q.get('hour')) {   // the game's light at that hour
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: groundCol, roughness: 0.95 })); ground.receiveShadow = true; scene.add(ground);
 
 let root, note = '';
-const garage = ['calessino', 'cassone', 'lapa50', 'vespa', 'scooterone', 'motorino', 'tascia', 'camion', 'sulky'];
+const garage = ['calessino', 'cassone', 'lapa50', 'vespa', 'scooterone', 'motorino', 'tascia', 'camion', 'autobus', 'sulky'];
 if (garage.includes(m) && !q.get('traffic')) {
   const { buildVehicleModel, templateStats } = await import('../src/vehicle-models.js');
   const look = { type: m, livery: q.get('livery') || undefined, parts: {} };
