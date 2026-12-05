@@ -609,6 +609,7 @@ export function createVehicle(env) {
   }
   const _p = new THREE.Vector3(), _c = new THREE.Vector3();
   function normalizeCameraMode(mode, carViews) {
+    if (mode < 0) return carViews ? 3 : 1;   // -1, the default until the player picks one in Opzioni: Distante, the chase camera a little higher and further back (the owner, 5 December 2026)
     const index = Math.max(0, Math.trunc(mode) || 0);
     if (carViews) return index % carCameraNames.length;
     if (index === 6) return 3;

@@ -1235,7 +1235,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // (it used to show seven with two meanings each, 'Interna / distante', and three of them did nothing in a lapa). The saved number is the
   // same as ever; src/vehicle.js normalizeCameraMode reads it the same way.
   function syncCamRow() {
-    const carViews = !!vehicle?.cameraCar?.(), c = st.camera, at = carViews ? c % 7 : c === 6 ? 3 : c < 4 ? c : 0;
+    const carViews = !!vehicle?.cameraCar?.(), c = st.camera < 0 ? (carViews ? 3 : 1) : st.camera, at = carViews ? c % 7 : c === 6 ? 3 : c < 4 ? c : 0;
     for (const b of screens.options.querySelectorAll('[data-opt="camera"] .pd-segb')) {
       const v = +b.dataset.v, sp = b.firstElementChild, k = !carViews && (v === 1 || v === 3) ? 'camo' + v : 'cam' + v;
       b.hidden = !carViews && v > 3; b.setAttribute('aria-pressed', String(v === at));
