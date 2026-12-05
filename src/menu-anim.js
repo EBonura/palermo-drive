@@ -96,7 +96,10 @@ function makeStage(ui) {
   return { stage, toCard };
 }
 export function menuAnim(ui, name, el, run, screenOf) {
-  if (busy) return true;   // a second tap while it plays is not a second action
+  // A tap on the menu while the way back from a screen is still shrinking into its card is a real tap (the owner, 5 December 2026: the first tap on Amunì used to be lost):
+  // the shrink ends at once and the tap goes on. A second tap while an opening plays is still not a second action.
+  if (busy && exitEnd) exitEnd();
+  if (busy) return true;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   if (SLIDE[name]) { run(); screenOf(name)?.animate([{ transform: SLIDE[name] }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' }); return true; }
   const k = KINDS[name]; if (!k) return false;
@@ -134,6 +137,7 @@ export function menuExit(ui, name, run, card, screen, scene, bar) {
   return true;
 }
 // A picture of the screen being left (its canvases and, for a 3D one, the scene behind) is laid over the menu and shrunk into the button.
+let exitEnd = null;   // while the way back shrinks: ends it at once (menuAnim)
 function shrink(run, card, screen, scene, bar) {
   busy = true;
   // the next frame, so that the 3D canvas still holds the picture the game has just drawn
@@ -155,7 +159,8 @@ function shrink(run, card, screen, scene, bar) {
     wrap.append(copy);
     if (bar) { const b = bar.cloneNode(true); b.style.transition = 'none'; wrap.append(b); }   // the tab bar goes with its screen
     const parent = screen.parentNode;
-    const end = () => { wrap.remove(); busy = false; };
+    const end = () => { wrap.remove(); busy = false; exitEnd = null; };
+    exitEnd = end;
     screen.style.transition = 'none';   // the copy is the way out: the screen itself goes at once, no fade of its own underneath
     try { run(); } catch (e) { console.warn(e); }
     setTimeout(() => { screen.style.transition = ''; }, 400);

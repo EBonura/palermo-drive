@@ -338,6 +338,28 @@ export function createRemotes(env) {
   const ensure = id => { let r = remotes.get(id); if (!r) { r = makeRemote(id); remotes.set(id, r); } return r; };
   const remove = id => { const r = remotes.get(id); if (r) { remotes.delete(id); retire(r); } };
 
+  // A name tag never hides behind the map capsule (#pd-card): where it would, it is drawn just under the capsule instead, easing there and back (the owner, 5 Dec 2026)
+  const tv = new THREE.Vector3(), ts = new THREE.Vector3();
+  let hudBox = null, hudAt = -1;
+  function tagOffHud(r, dt) {
+    const t = r.tag; if (!t) return;
+    if (t.userData.c0 === undefined) t.userData.c0 = t.center.y;
+    const c0 = t.userData.c0; let want = c0;
+    const now = performance.now();
+    if (now - hudAt > 250) { hudAt = now; const el = document.getElementById('pd-card'); const b = el && el.getClientRects().length ? el.getBoundingClientRect() : null; hudBox = b && b.width > 0 ? b : null; }
+    if (hudBox && t.material.opacity > 0.02) {
+      t.getWorldPosition(tv).project(camera);
+      if (tv.z < 1) {
+        const W = innerWidth, H = innerHeight, k = H / 2 / Math.tan(camera.fov * Math.PI / 360);
+        ts.setFromMatrixScale(t.matrixWorld);
+        const h = ts.y * k, w = ts.x * k, sx = (tv.x + 1) / 2 * W, sy = (1 - tv.y) / 2 * H;
+        const top = sy - (1 - c0) * h, bot = top + h, gap = 4;
+        if (sx + w / 2 > hudBox.left && sx - w / 2 < hudBox.right && bot > hudBox.top && top < hudBox.bottom + gap) want = 1 - (sy - hudBox.bottom - gap) / h;
+      }
+    }
+    t.center.y += (want - t.center.y) * Math.min(1, 12 * dt);
+  }
+
   function update(dt, now) {
     if (remotes.size || dying.length) {
       for (const r of remotes.values()) {
@@ -346,7 +368,7 @@ export function createRemotes(env) {
         if (r.have) { r.alpha = Math.min(1, r.alpha + dt / FADE); }
         if (r.tagA === undefined) r.tagA = 0;
         if (!r.have) continue;
-        poseRemote(r, dt, now); applyAlpha(r);
+        poseRemote(r, dt, now); tagOffHud(r, dt); applyAlpha(r);
       }
       for (let i = dying.length - 1; i >= 0; i--) {
         const r = dying[i]; r.alpha = Math.max(0, r.alpha - dt / FADE);
