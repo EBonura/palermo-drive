@@ -725,7 +725,7 @@ const punchButton = document.createElement('button');
   punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.replaceChildren(...keyed('X', 'F · CAFUḌḌA')); punchButton.hidden = true;
   punchButton.setAttribute('aria-label', 'Cafuḍḍa');
 // A Boccia is two quick presses (src/boccia.js): once it is owned the button wears a small ×2, so nobody has to guess
-const punchX2 = Object.assign(document.createElement('b'), { className: 'pd-x2', textContent: '×2', title: T('A Boccia: tocca rui voti', 'A Boccia: double-tap') });
+const punchX2 = Object.assign(document.createElement('b'), { className: 'pd-x2', textContent: '×2', title: T('A Boccia: tocca dui voti', 'A Boccia: double-tap') });
 const showPunchX2 = () => { const on = wallet.cafuddaLevel() >= 3; if (on !== (punchX2.parentNode === punchButton)) { if (on) punchButton.append(punchX2); else punchX2.remove(); } };
 showPunchX2(); wallet.onChange(showPunchX2);
 punchButton.addEventListener('pointerdown', () => { if (game.state === 'play' && onFoot) cafuddaDown(); });

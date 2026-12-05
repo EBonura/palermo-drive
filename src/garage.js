@@ -124,14 +124,14 @@ export const PARTS = [
   // The two endgame upgrades (floats: drive on the sea, src/vehicle-water.js; wings: fly, src/vehicle-air.js). Far dearer than anything else (the next dearest part is 55, the dearest vehicle 120),
   // so they take real play to earn. Fitted like any part (per base), so "None" switches them off. hint_*: the line under the section name in the Garage.
   { id: 'swim', name_it: 'Mare', name_en: 'Sea', hint_it: 'Guida puru supra u mari', hint_en: 'Drive on the sea', opts: [O('galleggianti', 'Galleggianti e fuoribordo', 'Floats and outboard', 250, { desc_it: 'Galleggianti e un fuoribordu: guida puru supra u mari, comu na varca.', desc_en: 'Floats and an outboard: your ride drives on the sea like a boat.' })] },
-  { id: 'fly', name_it: 'Cielo', name_en: 'Sky', hint_it: 'Vola comu n’aciaddu', hint_en: 'Hold F to climb', opts: [O('ali', 'Ali', 'Wings', 600, { desc_it: 'Teni F p’acchianari e vola comu n’aciaddu supra a cità. Veni doppu i galleggianti.', desc_en: 'Hold F to climb and fly over the city. Comes after the floats.' })] },
+  { id: 'fly', name_it: 'Cielo', name_en: 'Sky', hint_it: 'Vola comu n’aciaddu', hint_en: 'Hold F to climb', opts: [O('ali', 'Ali', 'Wings', 600, { desc_it: 'Teni F p’acchianari e vola comu n’aciaddu supra a città. Veni doppu i galleggianti.', desc_en: 'Hold F to climb and fly over the city. Comes after the floats.' })] },
   // The on-foot slap (the owner, 4 December 2026): Buaffa is everyone's, then Timpulata (cars fly too), then Tempiesta i timpulate (hold the button). A power of the person, not of a vehicle:
   // never fitted to a base, only owned (cafuddaLevel below), and the levels are bought in order.
   { id: 'cafudda', name_it: 'Cafuḍḍa', name_en: 'Cafuḍḍa', power: true, hint_it: 'A pedi', hint_en: 'On foot', stock_it: 'Na buaffa a cu hai davanti, e vola.', stock_en: 'Slaps whoever is in front of you. They fly.', opts: [
-    O('timpulata', 'Timpulata', 'Timpulata', 150, { desc_it: 'A stissa buaffa, ma vulanu puru i machini.', desc_en: 'The same slap, and cars fly too.' }),
+    O('timpulata', 'Timpulata', 'Timpulata', 150, { desc_it: 'A stissa buaffa, ma vulanu puru i màchini.', desc_en: 'The same slap, and cars fly too.' }),
     O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400, { desc_it: 'Teni premutu: timpulati runnegghé.', desc_en: 'Hold the button: many hands slap everything around you.' }),
     // the last (the owner, 5 December 2026): two quick presses and the people around run in, ring one victim and slap it all together (src/boccia.js)
-    O('boccia', 'A Boccia', 'A Boccia', 600, { desc_it: "Tocca rui voti: unu 'n menzu e tutti l'avutri ci rùnunu timpulati 'nsèmmula.", desc_en: 'Double-tap: one in the middle, and everyone else slaps them at once.' })] },
+    O('boccia', 'A Boccia', 'A Boccia', 600, { desc_it: 'Tocca dui voti: unu ’n menzu e tutti l’avutri ci rùnunu timpulati nsèmmula.', desc_en: 'Double-tap: one in the middle, and everyone else slaps them at once.' })] },
 ];
 // ---------------------------------------------------------------------------------------------
 // Stats (the owner, 5 December 2026): six, shown in the Garage as bars of STAT_TICKS ticks. A vehicle fills up to 9 with its own stats (VEHICLES), the parts it wears
@@ -143,7 +143,7 @@ export const STATS = [
   ST('V', 'Vilocità', 'Speed', 'Quantu vai forti a tavuliatta.', 'How fast you go flat out.', 4, 'vilocità massima', 'top speed'),
   ST('R', 'Ripresa', 'Accel', 'Quantu scatti ri fermu e all’uscita râ curva.', 'How quickly you pull away from a stop or out of a turn.', 5, 'spinta rû muturi', 'engine pull'),
   ST('T', 'Tinuta', 'Grip', 'Quantu poi curvari prima ri sciḍḍicari.', 'How hard you can corner before you slide.', 4, 'tinuta nê curvi', 'cornering grip'),
-  ST('S', 'Stabilità', 'Stability', 'Quantu reggi buchi, sterratu e botti senza ribbaltàriti.', 'How well you take potholes, rough ground and knocks without tipping.', 6, 'stabilità', 'stability'),
+  ST('S', 'Stabilità', 'Stability', 'Quantu reggi buchi, sterratu e botti sienza ribbaltàriti.', 'How well you take potholes, rough ground and knocks without tipping.', 6, 'stabilità', 'stability'),
   ST('N', 'Nitro', 'Nitro', 'Quantu dura u nitro e quantu spinci.', 'How long the nitro lasts and how hard it pushes.', 8, 'durata rû nitro', 'nitro time'),
   ST('St', 'Stile', 'Style', 'Quantu ti talìanu: cchiù stili, cchiù manci rê turisti, sordi quannu fai u spacchiusu e nitro cchiù prestu.', 'How much people stare: more style, bigger tips, cash for showing off and faster nitro.', 3, 'manci', 'tips'),
 ];

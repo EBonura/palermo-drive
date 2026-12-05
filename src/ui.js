@@ -93,7 +93,7 @@ const S = {
   ctlExitCar: ['Scinni râ màchina e camina', 'Get out and walk'], ctlEnterCar: ['Acchiana nta tò màchina', 'Get into your car'], ctlStealCar: ['Futti a màchina vicina', 'Steal a nearby car'], ctlWalk: ['Scinni / acchiana (buttuni ntô schermu)', 'Get out / get in (on-screen button)'],
   ctlPadWalk: ['Camina câ levetta', 'Move on foot with the stick'], ctlPadRun: ['Curri a pieri', 'Run on foot'], ctlPadPunch: ['Cafuḍḍa a pieri', 'Cafuḍḍa (slap) on foot'],
   ctlFootLook: ['Talìa attuornu a pieri', 'Look around on foot'],
-  ctlBoccia: ['A Boccia: tocca rui voti', 'A Boccia: double-tap'],   // shown once A Boccia is owned (src/boccia.js)
+  ctlBoccia: ['A Boccia: tocca dui voti', 'A Boccia: double-tap'],   // shown once A Boccia is owned (src/boccia.js)
   ctlPadEnter: ['Acchiana ntô mezzu ca lassasti', 'Get back into your vehicle'],
   ctlPadExit: ['Scinni / acchiana', 'Get out / get in'],
   ctlMap: ['Mappa ranni, cancia puastu (o clicca a minimappa)', 'Big map, change place (or click the minimap)'],
