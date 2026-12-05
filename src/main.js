@@ -30,6 +30,7 @@ import { createSlap } from './slap.js';
 import { createBrawl } from './brawl.js';
 import { createTempiesta } from './tempiesta.js';
 import { createBoccia } from './boccia.js';
+import { nearAlbero } from './albero-falcone.js';
 import { createDancers } from './dancers.js';
 import { createMissions } from './missions.js';
 import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
@@ -641,12 +642,13 @@ function stealNearbyCar() {
 }
 const slap = createSlap({ scene, camera });
 function punchOnFoot() {
-  if (tempiesta.active()) return;
+  if (tempiesta.active() || nearAlbero(car.x, car.z)) return;   // no slapping at the Albero Falcone (src/albero-falcone.js)
   if (slap.start(slapContact)) sfx('swish', 1);
 }
 // the button goes down and up: a press slaps at once, and held on it is the storm for whoever has the Tempiesta; two quick presses call A Boccia for whoever has that (src/boccia.js)
 let cafuddaLastDown = -1;
 function cafuddaDown() {
+  if (nearAlbero(car.x, car.z)) return;   // none of the Cafuḍḍa at the Albero Falcone: nothing happens and nothing is spent
   const now = performance.now(), twice = now - cafuddaLastDown < 320; cafuddaLastDown = twice ? -1 : now;
   if (twice && wallet.cafuddaLevel() >= 3 && !tempiesta.active() && boccia.call(car.x, car.z, Math.sin(car.th), Math.cos(car.th))) return;
   punchOnFoot(); if (wallet.cafuddaLevel() >= 2) tempiesta.press();
@@ -1182,7 +1184,7 @@ function frame(now) {
   } else acc = 0;
   if (game.state !== 'pause') { traffic.update?.(dt, camera); pedestrians.update?.(dt, camera); }
   brawl.update(game.state === 'play' ? dt : 0, onFoot);
-  tempiesta.update(game.state === 'play' ? dt : 0, onFoot && game.state !== 'title', car.x, groundY(car.x, car.z) + (car.deck || 0), car.z);
+  tempiesta.update(game.state === 'play' ? dt : 0, onFoot && game.state !== 'title' && !nearAlbero(car.x, car.z), car.x, groundY(car.x, car.z) + (car.deck || 0), car.z);
   boccia.update(game.state === 'play' ? dt : 0, car.x, car.z);
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
