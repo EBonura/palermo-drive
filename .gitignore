@@ -8,6 +8,8 @@ __pycache__/
 .DS_Store
 # performance agent: build output and tool dependencies (dist/ is built by the Pages workflow)
 dist/
+dist.building/
+dist.old/
 node_modules/
 joinlog/target/
 tools/build/.cache/

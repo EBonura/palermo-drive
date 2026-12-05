@@ -28,7 +28,10 @@ const DIAG_SOURCEMAP = SMAP === true || SMAP === 'true' || SMAP === 'external';
 const SPLIT = flag('split', false) === true || flag('split', false) === 'true';
 // the play log (src/playlog.js): the address in src/playlog-url.js, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
 const PLAYLOG = flag('playlog', '') || PLAYLOG_URL;
-const OUT = path.resolve(ROOT, flag('out', 'dist'));
+// The build is written next to the target and swapped in at the end, so a server on the target folder never
+// serves a half-built site (requests made while it was being rebuilt used to 404, and pages kept the broken images).
+const FINAL = path.resolve(ROOT, flag('out', 'dist'));
+const OUT = FINAL + '.building';
 const hash = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
 const kb = n => (n / 1024).toFixed(1) + ' KB';
 
@@ -227,3 +230,10 @@ if (DATA_MODE === 'raw') for (const f of ['palermo-data.js', 'props-data.js', 'c
 let total = 0, totalGz = 0, n = 0;
 (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { const b = fs.readFileSync(p); n++; total += b.length; totalGz += /\.(js|css|json|html|bin|svg|md|webmanifest)$/.test(p) ? zlib.gzipSync(b, { level: 6 }).length : b.length; } } })(OUT);
 console.log(`dist: ${n} files, ${kb(total)} raw, ~${kb(totalGz)} on the wire (gzip 6 for text types), data=${DATA_MODE}`);
+
+// ---------- swap into place ----------
+const OLD = FINAL + '.old';
+fs.rmSync(OLD, { recursive: true, force: true });
+if (fs.existsSync(FINAL)) fs.renameSync(FINAL, OLD);
+fs.renameSync(OUT, FINAL);
+fs.rmSync(OLD, { recursive: true, force: true });
