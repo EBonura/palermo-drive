@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { D, groundY, proj, freeCanvas } from './core.js';
 import { MAT } from './vehicle-art.js';
+import { VEH_LAMPS } from './vehicles/surface.js';
 import { SHADE, envProbe } from './shading.js';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';
 import { WX } from './weather.js';
@@ -89,6 +90,20 @@ function palette(hour) {
   const a = KEYS[i], b = KEYS[i + 1], t = clamp((hour - a.h) / (b.h - a.h), 0, 1), e = t * t * (3 - 2 * t);
   for (const c of COLS) P[c].copy(a[c]).lerp(b[c], e);
   for (const n of NUMS) P[n] = lerp(a[n], b[n], e);
+}
+
+// The light of one hour on its own, for tools/vehicle-preview.html: the keyframes above and the sums of update() below, without the weather. Nothing in the game calls it.
+export function lightingAt(hour) {
+  const sunV = new THREE.Vector3(), dir = new THREE.Vector3(), altD = sunVector(hour, sunV) / DEG;
+  palette(hour);
+  const moonI = 0.5 * ss(-1, -9, altD) * ss(0.02, 0.14, -sunV.y), wS = P.sunI / 2.9, wM = moonI / 0.5 * 0.75, mM = wM * 0.5, tw = wS + mM + 1e-4;
+  dir.copy(sunV).multiplyScalar(wS + 1e-4).addScaledVector(sunV, -wM);
+  if (dir.lengthSq() < 1e-8) dir.copy(sunV).negate();
+  dir.normalize();
+  if (dir.y < 0.07) { const h = Math.hypot(dir.x, dir.z) || 1, k = Math.sqrt(1 - 0.0049) / h; dir.set(dir.x * k, 0.07, dir.z * k); }
+  return { dir, sun: new THREE.Color((P.sun.r * wS + MOON.r * mM) / tw, (P.sun.g * wS + MOON.g * mM) / tw, (P.sun.b * wS + MOON.b * mM) / tw), sunI: P.sunI + moonI,
+    hemiS: P.hemiS.clone(), hemiG: P.hemiG.clone(), hemiI: P.hemiI, expo: P.expo, envZ: P.envZ.clone(), envH: P.envH.clone(), envB: P.envB.clone(), fog: P.fog.clone(),
+    lampOn: ss(3.5, -6.5, altD), headOn: ss(5, -4, altD) };
 }
 
 // ------------------------------------------------------------------------------------------------ the sky shader
@@ -731,7 +746,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     if (!beamGroup.visible) return;
     decalMat.opacity = on * 1.0; coneMat.opacity = on * 0.1;
     const rig = vehicle?.rig, len = rig?.tpl?.spec?.len ?? 3.1, kind = car.kind || 'lapa';
-    const bike = kind === 'bike', hx = bike ? 0 : kind === 'car' ? 0.52 : 0.27, hy = bike ? 0.95 : kind === 'car' ? 0.62 : 0.88, hz = len * 0.43;
+    const bm = rig?.A?.beam;   // a model that says where its lamps are (the lorry)
+    const bike = kind === 'bike', hx = bm ? bm.x : bike ? 0 : kind === 'car' ? 0.52 : 0.27, hy = bm ? bm.y : bike ? 0.95 : kind === 'car' ? 0.62 : 0.88, hz = bm ? bm.z : len * 0.43;
     const sn = Math.sin(car.th), cs = Math.cos(car.th), gy = groundY(car.x, car.z) + (car.lift || 0);
     heads.forEach((h, i) => {
       const side = bike ? 0 : i ? 1 : -1;
@@ -748,6 +764,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     if (Math.abs(on - lampMatOn) < 0.01) return;
     lampMatOn = on;
     MAT.lamp.emissiveIntensity = 0.55 + 3.4 * on; MAT.tail.emissiveIntensity = 0.5 + 1.1 * on;
+    VEH_LAMPS.value = on;   // the lamp lenses in the traffic's vertices (src/vehicles/surface.js)
   }
 
   // ------------------------------------------------------------------------------------------ a handful of real lights

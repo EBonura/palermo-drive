@@ -14,8 +14,11 @@ import {
   buildAerodynamicMirrorGeometry,
 } from './vehicle-construction.js';
 import { TRAFFIC_PANEL_SLOTS } from './appearance-engine.js';
+import { SURF, VSURF, OCCUPANTS } from './surface.js';
+import { addCabin } from './cabin.js';
 import { createMaterialRegistry, deepFreeze, resolveSurfaceMaterial } from '../texture-engine.js';
 import { createMovingPartsController } from './moving-parts.js';
+import { buildPeriodBody } from './period-cars.js';
 import rawVehicleData from '../../assets/vehicles/vehicle-families.json' with { type: 'json' };
 
 export const VEHICLE_FAMILIES = deepFreeze(rawVehicleData.families);
@@ -690,6 +693,18 @@ export function buildParametricCar(familyId, appearance = {}) {
   const cockpitEnvelope = buildVehicleCockpitEnvelope(chassisRef);
   const compoundCollider = buildVehicleCompoundCollider(chassisRef, wheelR, wheelW);
 
+  // A family with a silhouette of its own (src/vehicles/period-cars.js) takes its body from there; the wheels and everything a caller is handed are the same.
+  if (family.silhouette) {
+    buildPeriodBody(THREE, family, { body, frontLeftDoor, frontRightDoor, hood, trunk, frontBumper, rearBumper, roof, mirrors }, {
+      body: bodyMat, frontLeftDoor: frontLeftDoorMat, frontRightDoor: frontRightDoorMat, hood: hoodMat, trunk: trunkMat, frontBumper: frontBumperMat, rearBumper: rearBumperMat,
+      roof: roofMat, mirrors: mirrorsMat, trim: trimMat, chrome: chromeMat, glass: glassMat, headlight: headlightMat, rearLight: rearLightMat,
+      indicator: acquireMaterial(registry, acquiredKeys, 'car:indicator', () => createSurfaceMaterial('plastic', '#e8891c', { roughness: 0.55, metalness: 0.1 })),
+      under: acquireMaterial(registry, acquiredKeys, 'car:under', () => createSurfaceMaterial('plastic', '#17191c', { roughness: 0.8, metalness: 0.05 })),
+      plate: acquireMaterial(registry, acquiredKeys, 'car:plate', () => createSurfaceMaterial('plastic', '#e9e6d8', { roughness: 0.6, metalness: 0.05 })),
+    });
+    return finishCar();
+  }
+
   const lowerHullGeo = buildSculptedLowerBodyGeometry(THREE, family, chassisRef);
   const lowerHull = new THREE.Mesh(lowerHullGeo, bodyMat);
   lowerHull.name = 'lowerHull';
@@ -1087,7 +1102,10 @@ export function buildParametricCar(familyId, appearance = {}) {
     mirrors.add(mirrorUnit);
   }
 
-  // --- 8. PARAMETRIC WHEELS (4 corners) ---
+  return finishCar();
+
+  // --- 8. PARAMETRIC WHEELS (4 corners), and what the caller is handed ---
+  function finishCar() {
   const wheelPlacements = [
     { name: 'wheelFL', x: halfTrack, z: halfWB, side: 1 },
     { name: 'wheelFR', x: -halfTrack, z: halfWB, side: -1 },
@@ -1166,6 +1184,7 @@ export function buildParametricCar(familyId, appearance = {}) {
     step: (dt) => movingParts.step(dt),
     dispose,
   };
+  }
 }
 
 const TRAFFIC_PAINTABLE_GROUPS = new Set([
@@ -1218,6 +1237,47 @@ function shellOnly(root) {
   for (const o of drop) o.parent?.remove(o);
 }
 
+// What a mesh of the car is made of, from its name, its group and its material.
+const CABIN_PARTS = new Set(['underbody', 'exhaust', 'cabinInterior', 'wheelWellLiners', 'spareTyre', 'canvas', 'brakeDisc']);
+function surfaceClass(name, groupName, mat, tint) {
+  if (tint) return SURF.paint;
+  if (name.startsWith('headlight')) return SURF.head;
+  if (name.startsWith('rearLight')) return SURF.tail;
+  if (name.startsWith('indicators')) return SURF.amber;
+  if (mat?.transparent) return SURF.glass;
+  if (groupName === 'wheels') return name === 'tire' ? SURF.rubber : mat?.metalness > 0.5 ? SURF.steel : SURF.plastic;
+  if (mat?.metalness > 0.6) return SURF.chrome;
+  return CABIN_PARTS.has(name) ? SURF.cabin : SURF.plastic;
+}
+// Tyres and wheels, in the colours: the sidewall a shade lighter than the tread, and on the traffic's plain drums the wheel dished to a darker hub. The drum's flat
+// side is a fan from the axle, so a tone given to its middle fades to the edge by itself: no triangle is added.
+const SIDEWALL = new THREE.Color('#4a4b4d').toArray(), HUB = 0.42;
+function toneWheels(geometry) {
+  const P = geometry.attributes.position.array, N = geometry.attributes.normal.array, C = geometry.attributes.color.array, S = geometry.attributes.surf.array, W = geometry.attributes.wheelPivot.array;
+  for (let i = 0, n = P.length / 3; i < n; i++) {
+    const r = W[i * 4]; if (r <= 0) continue;
+    const c = S[i * 2], t = Math.hypot(P[i * 3 + 1] - r, P[i * 3 + 2] - W[i * 4 + 1]) / r, side = Math.abs(N[i * 3]) > 0.6;
+    if (c === SURF.rubber && side) {
+      const k = t < 0.3 ? 3 : Math.min(1, Math.max(0, (0.97 - t) / 0.2));   // the middle of a drum's fan overshoots, so that the ring left in view round the wheel is the sidewall's tone
+      if (k > 0) { for (let j = 0; j < 3; j++) C[i * 3 + j] += (SIDEWALL[j] - C[i * 3 + j]) * k; S[i * 2] = SURF.sidewall; }
+    } else if (c === SURF.steel && side && t < 0.2) for (let j = 0; j < 3; j++) C[i * 3 + j] *= HUB;
+  }
+}
+
+// The cabin that shows through the glass, from the family's own numbers.
+function cabinOf(family) {
+  const ref = defineChassisReference(family).cockpit, L = family.dimensions[2];
+  return { eye: ref.driverEye, halfWidth: ref.cabinInnerHalfW, yFoot: family.beltlineHeight - 0.06, z0: -L / 2 + 0.12, z1: family.wheelbase / 2 - 0.3 };
+}
+// The glass of a car whose cabin shows: lighter towards the roof, where the sky comes in through the far windows, darker at the waist. In the colours: no triangle is added.
+const PANE_SKY = new THREE.Color('#5b6f80').toArray();
+function tonePanes(geometry) {
+  const P = geometry.attributes.position.array, C = geometry.attributes.color.array, S = geometry.attributes.surf.array;
+  let y0 = Infinity, y1 = -Infinity;
+  for (let i = 0, n = P.length / 3; i < n; i++) if (S[i * 2] === SURF.pane) { const y = P[i * 3 + 1]; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  for (let i = 0, n = P.length / 3; i < n; i++) if (S[i * 2] === SURF.pane) { const k = 0.6 * (P[i * 3 + 1] - y0) / (y1 - y0 || 1); for (let j = 0; j < 3; j++) C[i * 3 + j] += (PANE_SKY[j] - C[i * 3 + j]) * k; }
+}
+
 export function buildParametricTrafficGeometry(familyId, options = {}) {
   const family = getVehicleFamily(familyId);
   if (!family) {
@@ -1235,12 +1295,17 @@ export function buildParametricTrafficGeometry(familyId, options = {}) {
     },
   });
   if (options.shell) shellOnly(car.root);
+  const surface = VSURF && family.surface ? family.surface : null;   // a family with a `surface` block says what its vertices are made of (src/vehicles/surface.js)
+  // The seats and the floor behind the glass (src/vehicles/cabin.js): only in the traffic's shell, only for a family that asks, not on the low tier. The people in the
+  // seats are sprites the traffic draws; geometry.userData.seats says where.
+  const people = options.shell && surface?.occupants && OCCUPANTS && options.occupants !== false ? addCabin(car.root, cabinOf(family)) : null;
 
   try {
     const fallbackColor = new THREE.Color('#cccccc');
-    return bakeTrafficGeometry(car.root, (obj, mat) => {
+    const geometry = bakeTrafficGeometry(car.root, (obj, mat) => {
       const topGroup = childWithin(obj, car.root);
       const groupName = topGroup?.name || '';
+      if (groupName === 'cabin') return { tint: 0, color: mat.color, surf: obj.userData.surf };
       const wheel = topGroup === car.groups.wheels ? childWithin(obj, topGroup) : null;
       const pivot = wheel
         ? [family.wheelRadius, wheel.position.z, wheel.position.z > 0 ? 1 : 0, wheel.position.x]
@@ -1252,9 +1317,14 @@ export function buildParametricTrafficGeometry(familyId, options = {}) {
       if (groupName === 'mirrors' && obj.material?.roughness < 0.5) {
         slot = obj.parent?.name === 'mirror_L' ? TRAFFIC_PANEL_SLOTS.leftMirror : TRAFFIC_PANEL_SLOTS.rightMirror;
       }
-      return { pivot, tint, slot, color: tint ? null : (mat?.color || fallbackColor) };
-    }, { generateNormals: true });
+      const surf = surface ? surfaceClass(obj.name, groupName, mat, tint) : 0;
+      return { pivot, tint, slot, color: tint ? null : (mat?.color || fallbackColor), surf: people && surf === SURF.glass ? SURF.pane : surf };
+    }, { generateNormals: true, surface });
+    if (surface) toneWheels(geometry);
+    if (people) { tonePanes(geometry); geometry.userData.seats = people.seats; }
+    return geometry;
   } finally {
+    people?.dispose();
     car.dispose();
   }
 }

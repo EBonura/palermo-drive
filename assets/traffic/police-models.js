@@ -2,7 +2,7 @@
 // Same conventions as models.js: +z forward, y up, one non-indexed geometry with per-vertex colour and a `tint`
 // attribute (1 = multiplied by the per-instance colour). Generic liveries only: no crests, names or real logos.
 import * as THREE from 'three';
-import { MB, col, wheel, hatch, bus, apePick, SEDAN, DARK, GLASS, WHITE, BLACK, LAMP } from './models.js';
+import { MB, col, wheel, hatch, coach, apePick, SEDAN, DARK, GLASS, WHITE, BLACK, LAMP } from './models.js';
 
 const BLUE = col('#1b3f94'), RED = col('#b3202a'), BAR = col('#1a1b1e'), LBLUE = col('#2f62ff'), LRED = col('#ff3030');
 const PINK_BLACK = col('#141214');
@@ -11,7 +11,7 @@ const PINK_BLACK = col('#141214');
 export const LIGHTBARS = {
   polizia: { y: SEDAN.H + 0.16, z: 0.0, x: 0.32 },
   carab: { y: SEDAN.H + 0.16, z: 0.0, x: 0.32 },
-  apePol: { y: 1.78, z: 0.42, x: 0.3 },
+  apePol: { y: 1.79, z: 0.25, x: 0.3 },
 };
 
 function bar(b, y, z, hw) {
@@ -20,22 +20,28 @@ function bar(b, y, z, hw) {
   b.box(0.02, hw, y + 0.05, y + 0.14, z - 0.1, z + 0.1, LRED);
 }
 
+// The stripe over the bonnet of a patrol car, lying on its slope (the saloon of src/vehicles/period-cars.js: the bonnet falls from the screen to the nose).
+function bonnetStripe(b, hw, c) {
+  const z0 = SEDAN.wheelbase / 2 - 0.46, z1 = SEDAN.L / 2 - 0.12, y0 = SEDAN.beltlineHeight + 0.02, y1 = 0.762;
+  b.hexa([[-hw, y0 - 0.01, z0], [hw, y0 - 0.01, z0], [hw, y1 - 0.01, z1], [-hw, y1 - 0.01, z1], [-hw, y0 + 0.008, z0], [hw, y0 + 0.008, z0], [hw, y1 + 0.008, z1], [-hw, y1 + 0.008, z1]], c, 0);
+}
+const FLANK = SEDAN.trackWidth / 2 + SEDAN.wheelWidth / 2 - 0.005;   // just proud of the doors
 // Polizia: white body, blue band on the doors and a blue stripe over the bonnet. Instance colour stays white-ish.
 function polizia() {
   const b = hatch(SEDAN);
   for (const s of [1, -1]) {
-    b.box(s * 0.89 - 0.006, s * 0.89 + 0.006, 0.4, 0.74, -1.95, 1.95, BLUE);
-    b.box(s * 0.89 - 0.006, s * 0.89 + 0.006, 0.74, 0.8, -1.95, 1.95, WHITE);
+    b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.7, 0.8, -2.0, 1.7, BLUE);
+    b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.8, 0.82, -2.0, 1.55, WHITE);
   }
-  b.box(-0.2, 0.2, SEDAN.H - 0.56, SEDAN.H - 0.5, 0.5, 2.1, BLUE);
+  bonnetStripe(b, 0.2, BLUE);
   bar(b, SEDAN.H, 0, 0.36);
   return b;
 }
 // Carabinieri-style: dark blue body (instance colour) with one red stripe along the flanks.
 function carab() {
   const b = hatch(SEDAN);
-  for (const s of [1, -1]) b.box(s * 0.89 - 0.006, s * 0.89 + 0.006, 0.62, 0.74, -1.95, 1.95, RED);
-  b.box(-0.04, 0.04, SEDAN.H - 0.52, SEDAN.H - 0.5, 0.5, 2.1, RED);
+  for (const s of [1, -1]) b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.71, 0.8, -2.0, 1.7, RED);
+  bonnetStripe(b, 0.04, RED);
   bar(b, SEDAN.H, 0, 0.36);
   return b;
 }
@@ -43,8 +49,8 @@ function carab() {
 function apePol() {
   const b = apePick('');
   for (const s of [1, -1]) b.box(s * 0.74 - 0.008, s * 0.74 + 0.008, 0.48, 0.52, -1.58, -0.12, BLUE);
-  b.box(-0.6, 0.6, 1.0, 1.06, 1.18, 1.22, BLUE);
-  bar(b, 1.6, 0.42, 0.34);
+  b.face([[-0.5, 0.955, 0.92], [0.5, 0.955, 0.92], [0.2, 0.905, 1.25], [-0.2, 0.905, 1.25]], [0, 0, 1], BLUE, 0);   // the prow's top in blue
+  bar(b, 1.615, 0.25, 0.34);
   return b;
 }
 // "POLIZIA" on both sides of the bed: two quads, textured by makePoliceDecal.
@@ -74,30 +80,23 @@ export function makePoliceDecal(model, cap) {
 }
 
 // An electric stand-up scooter (monopattino), the lookouts' and the ambient ones: the rider is a sprite of the crowd on the deck (src/traffic.js placeRider), not part of this model. The body takes the instance colour.
+// A long low deck between two small wheels, the battery in it, a mudguard over each wheel, the stem leaning back from the front wheel to a T bar with a lamp.
 function monopattino() {
-  const b = new MB();
-  wheel(b, 0, 0.46, 0.11, 0.05, 8); wheel(b, 0, -0.44, 0.1, 0.06, 8);
-  b.box(-0.09, 0.09, 0.13, 0.19, -0.55, 0.42, WHITE, 1);                              // deck
-  b.box(-0.07, 0.07, 0.19, 0.27, -0.55, -0.3, WHITE, 1);                               // battery bulge over the rear
-  b.wedge(-0.025, 0.025, 0.16, 0.42, 0.2, 0.48, 0.72, col('#c9ccd0'), 0, 0);           // stem (short: the bar is at the height of the rider's fists)
-  b.box(-0.29, 0.29, 0.70, 0.75, 0.4, 0.48, DARK);                                     // handlebar
-  b.box(-0.03, 0.03, 0.54, 0.62, 0.5, 0.54, LAMP);                                      // head lamp
-  b.box(-0.06, 0.06, 0.22, 0.24, -0.6, -0.5, col('#9a1b1b'));
+  const b = new MB(), alu = col('#c9ccd0');
+  for (const [z, r, w] of [[0.46, 0.11, 0.05], [-0.44, 0.1, 0.06]]) { b.cyl(0, r, z, r, w, col('#151517'), 0, 8); b.cyl(0, r, z, r * 0.5, w + 0.02, col('#a7aaae'), 0, 6); }
+  b.hexa([[-0.07, 0.1, -0.3], [0.07, 0.1, -0.3], [0.07, 0.1, 0.28], [-0.07, 0.1, 0.28], [-0.09, 0.19, -0.36], [0.09, 0.19, -0.36], [0.09, 0.19, 0.34], [-0.09, 0.19, 0.34]], WHITE, 1);   // deck (its top 0.19 up)
+  b.hexa([[-0.05, 0.19, -0.36], [0.05, 0.19, -0.36], [0.05, 0.21, -0.3], [-0.05, 0.21, -0.3], [-0.05, 0.2, -0.6], [0.05, 0.2, -0.6], [0.05, 0.24, -0.58], [-0.05, 0.24, -0.58]], DARK, 0);   // rear mudguard
+  b.hexa([[-0.03, 0.13, 0.3], [0.03, 0.13, 0.3], [0.03, 0.13, 0.4], [-0.03, 0.13, 0.4], [-0.03, 0.26, 0.4], [0.03, 0.26, 0.4], [0.03, 0.26, 0.5], [-0.03, 0.26, 0.5]], WHITE, 1);          // the neck up to the head tube
+  b.hexa([[-0.025, 0.22, 0.44], [0.025, 0.22, 0.44], [0.025, 0.22, 0.5], [-0.025, 0.22, 0.5], [-0.022, 0.72, 0.4], [0.022, 0.72, 0.4], [0.022, 0.72, 0.45], [-0.022, 0.72, 0.45]], alu, 0);   // stem
+  b.hexa([[-0.04, 0.2, 0.42], [0.04, 0.2, 0.42], [0.04, 0.22, 0.6], [-0.04, 0.22, 0.6], [-0.04, 0.24, 0.42], [0.04, 0.24, 0.42], [0.04, 0.25, 0.58], [-0.04, 0.25, 0.58]], DARK, 0);         // front mudguard
+  b.box(-0.29, 0.29, 0.70, 0.75, 0.39, 0.45, DARK);                                    // handlebar
+  b.box(-0.03, 0.03, 0.56, 0.63, 0.43, 0.48, LAMP);                                    // head lamp
+  b.face([[-0.05, 0.2, -0.602], [0.05, 0.2, -0.602], [0.05, 0.24, -0.602], [-0.05, 0.24, -0.602]], [0, 0.2, 0], col('#9a1b1b'), 0);
   return b;
 }
 
-// The team bus: the city bus in rosanero pink (instance colour) with black skirt, roof and flashes.
-function teamBus() {
-  const b = bus(), hw = 1.25, f = 5.9;
-  b.box(-hw - 0.012, hw + 0.012, 0.45, 1.0, -f + 0.1, f - 0.1, PINK_BLACK);
-  b.box(-hw - 0.012, hw + 0.012, 1.38, 1.46, -f + 0.1, f - 0.1, PINK_BLACK);
-  b.box(-hw + 0.1, hw - 0.1, 2.42, 2.5, -f + 0.1, f - 0.1, PINK_BLACK);
-  for (const s of [1, -1]) for (const z of [-3.1, -1.9, 2.3, 3.2]) { // diagonal black flashes on the flanks
-    b.wedge(s * (hw + 0.002) - 0.006, s * (hw + 0.002) + 0.006, 1.0, z - 0.35, 1.0, z + 0.25, 1.38, PINK_BLACK, 0, 0);
-  }
-  b.box(-hw + 0.2, hw - 0.2, 0.9, 1.0, f - 0.02, f + 0.04, PINK_BLACK);
-  return b;
-}
+// The team bus: the team's coach (assets/traffic/models.js coach), matt black with its pink slashes.
+const teamBus = coach;
 
 // the parked patrol car of Piazza Bellini (src/dancers.js): the polizia model on its own, no light bar glow, no chase
 export const buildPolizia = () => polizia().geometry();

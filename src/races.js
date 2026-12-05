@@ -110,7 +110,13 @@ export function createRaces(X) {
   }
   function rigFor(spec, i) {
     const [kind, liv] = spec.split(':');
-    if (kind === 'carrozza') { const m = carrozzaMesh(); scene.add(m); return { kind, root: m, mesh: m, pose() {}, dispose() { scene.remove(m); } }; }
+    if (kind === 'carrozza') {
+      const m = carrozzaMesh(); scene.add(m);
+      // its coachman: a sprite of the crowd seated on the box where the tourist carrozze have theirs (src/carrozze.js BOX), never a model
+      const P = X.pedestrians, cid = P && P.spawnScripted && P.attachTo ? P.spawnScripted('cocchiere', m.position.x, m.position.z) : -1;
+      if (cid >= 0) { P.setSize?.(cid, 0.84); P.attachTo(cid, o => { const h = m.rotation.y; o.x = m.position.x - Math.sin(h) * 1.05; o.z = m.position.z - Math.cos(h) * 1.05; o.y = m.position.y + 1.5; o.th = h; }, { seated: true }); }
+      return { kind, root: m, mesh: m, pose() {}, dispose() { scene.remove(m); if (cid >= 0) P.remove(cid); } };
+    }
     let look;
     if (kind === 'car') look = { type: 'tascia', livery: liv, parts: pick(TUNED) };
     else if (kind === 'lapa') look = { type: 'calessino', livery: liv, parts: { exhaust: 'tromba', rims: 'cromati' } };

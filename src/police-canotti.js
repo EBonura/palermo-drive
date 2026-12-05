@@ -34,10 +34,10 @@ function put(list, g, x, y, z, rx, ry, rz, sx, sy, sz, col) {
   list.push(q);
 }
 // one canotto, origin on the waterline under the middle, +z the bow: two grey tubes meeting at the bow with a blue stripe, a dark floor and a transom, an outboard with its leg in the
-// water, a console with a screen, two officers in dark blue with caps, and a mast with the lamp
+// water, a console with a screen, and a mast with the lamp. The two officers aboard are sprites of the crowd (createCanotti), never part of the model
 function canottoGeometry() {
   const SPH = new THREE.SphereGeometry(1, 10, 5), BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 8);
-  const L = [], TUBE = '#555b63', STRIPE = '#2f67b8', DECK = '#2c2f33', NAVY = '#16233f', SKIN = '#c99a78', MOTOR = '#1d2024';
+  const L = [], TUBE = '#555b63', STRIPE = '#2f67b8', DECK = '#2c2f33', MOTOR = '#1d2024';
   for (const sx of [-1, 1]) {
     put(L, SPH, sx * 0.78, 0.2, -0.05, 0, 0, 0, 0.36, 0.33, 2.1, TUBE);                 // a tube
     put(L, SPH, sx * 0.5, 0.26, 1.85, 0, sx * -0.5, 0, 0.34, 0.31, 0.9, TUBE);           // the tube turning in at the bow
@@ -50,12 +50,6 @@ function canottoGeometry() {
   put(L, CYL, 0, 0.0, -2.25, 0, 0, 0, 0.07, 0.7, 0.07, MOTOR);                           // its leg, down into the water
   put(L, BOX, 0, 0.5, -0.35, 0, 0, 0, 0.56, 0.42, 0.34, '#d9dde2');                      // the console
   put(L, BOX, 0, 0.84, -0.18, -0.5, 0, 0, 0.5, 0.26, 0.04, '#3b4a63');                   // its screen
-  for (const sx of [-1, 1]) {   // the two officers, behind the console
-    put(L, BOX, sx * 0.34, 0.66, -0.9, 0, 0, 0, 0.36, 0.52, 0.26, NAVY);                 // body
-    put(L, SPH, sx * 0.34, 1.1, -0.9, 0, 0, 0, 0.12, 0.13, 0.12, SKIN);                   // head
-    put(L, BOX, sx * 0.34, 1.22, -0.9, 0, 0, 0, 0.26, 0.07, 0.28, NAVY);                  // cap
-    put(L, BOX, sx * 0.34, 1.0, -0.9, 0, 0, 0, 0.1, 0.05, 0.1, '#d9dde2');                // collar
-  }
   put(L, CYL, 0, 1.2, LB_Z - 0.0, 0, 0, 0, 0.025, 1.0, 0.025, '#8d949c');                // the mast
   put(L, SPH, 0, LB_Y - 0.2, LB_Z, 0, 0, 0, 0.1, 0.1, 0.1, '#3d78ff');                   // the lamp
   const g = mergeGeometries(L, false); for (const q of L) q.dispose(); SPH.dispose(); BOX.dispose(); CYL.dispose(); return g;
@@ -68,12 +62,24 @@ function foamGeometry() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); return g;
 }
 
-export function createCanotti({ scene, car, sea, T, slotTarget, los }) {
+export function createCanotti({ scene, car, sea, T, slotTarget, los, peds }) {   // peds: () => the crowd (src/pedestrians.js) once it is bound, for the officers
   const isWater = sea && sea.isWater ? sea.isWater : () => false;
   const shore = sea && sea.shoreAt ? sea.shoreAt : () => 1000;
   const pool = [];
   for (let i = 0; i < MAXB; i++) pool.push({ on: false, leave: false, x: 0, z: 0, h: 0, v: 0, yaw: 0, ex: 0, ez: 0, slot: i, tx: 0, tz: 0, ph: i * 2.1, los: false, idleT: 0 });
   let mesh = null, foam = null, time = 0, nextSpawn = 0, active = false;
+  // The two officers aboard a canotto: carabinieri of the crowd's cast, sprites seated behind the console (the hips CREW_Y above the waterline), placed with the boat
+  // every frame like the coachman of a carrozza (src/carrozze.js). People are never modelled.
+  const CREW_X = 0.34, CREW_Y = 0.45, CREW_Z = -0.9;
+  for (const b of pool) {
+    b.y = SEA_Y; b.crew = [-1, -1];
+    b.seat = [-1, 1].map(sx => o => { const s = Math.sin(b.h), c = Math.cos(b.h); o.x = b.x + c * sx * CREW_X + s * CREW_Z; o.z = b.z - s * sx * CREW_X + c * CREW_Z; o.y = b.y + CREW_Y; o.th = b.h; });
+  }
+  function embark(b) {
+    const P = peds && peds(); if (!P || !P.spawnScripted || !P.attachTo) return;
+    for (let k = 0; k < 2; k++) { const id = b.crew[k] = P.spawnScripted('carabiniere', b.x, b.z); if (id >= 0) { P.setSize?.(id, 0.84); P.attachTo(id, b.seat[k], { seated: true }); } }
+  }
+  function land(b) { const P = peds && peds(); for (let k = 0; k < 2; k++) { if (b.crew[k] >= 0 && P) P.remove(b.crew[k]); b.crew[k] = -1; } }
 
   function build() {   // the first time one is needed
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -117,9 +123,10 @@ export function createCanotti({ scene, car, sea, T, slotTarget, los }) {
     b.on = true; b.leave = false; b.idleT = 0; b.v = 4; b.yaw = 0; b.ex = b.ez = 0; b.los = false;
     b.x = bx; b.z = bz; b.h = Math.atan2(car.x - bx, car.z - bz);
     if (!mesh) build();
+    b.y = SEA_Y; embark(b);
     return true;
   }
-  function remove(b) { b.on = false; }
+  function remove(b) { b.on = false; land(b); }
 
   // a step that keeps a boat on the water: its next place is water, and a couple of metres off the shore unless it is already closer and the step does not take it nearer
   const afloat = (x, z, nx, nz) => { if (!isWater(nx, nz)) return false; const s1 = shore(nx, nz); return s1 > 2 || s1 >= shore(x, z); };
@@ -166,7 +173,7 @@ export function createCanotti({ scene, car, sea, T, slotTarget, los }) {
       if ((b.leave || d > 320) && !T.inView(b.x, 1, b.z, 5)) { remove(b); continue; }   // gone once out of view (or left far behind)
       const t = time + b.ph, sp = clamp(b.v / VMAX, 0, 1);
       const heave = 0.05 * Math.sin(t * 1.9) + 0.025 * Math.sin(t * 3.1 + 1.3), pitch = 0.035 * Math.sin(t * 1.4 + 0.7) - 0.06 * sp, roll = 0.045 * Math.sin(t * 1.15 + 2.0) - b.yaw * 0.05 * sp;
-      const y = SEA_Y + 0.02 + heave;
+      const y = b.y = SEA_Y + 0.02 + heave;
       _m.compose(_p.set(b.x, y, b.z), _q.setFromEuler(_e.set(pitch, b.h, roll)), _s.set(1, 1, 1)); mesh.setMatrixAt(k, _m);
       const w = Math.max(0.001, clamp(b.v / 4 - 0.15, 0, 1.6));   // the foam grows with the speed
       _m.compose(_p.set(b.x, SEA_Y + 0.1, b.z), _q.setFromEuler(_e2.set(0, b.h, 0)), _s.set(1, 1, w)); foam.setMatrixAt(k, _m);

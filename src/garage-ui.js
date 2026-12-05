@@ -425,7 +425,8 @@ const wire = (x1, y1, x2, y2, on) => {
   return `<path class="${on ? 'on' : ''}" d="${d}"/>`;
 };
 // vehicles open in order along the tree: the one it hangs from must be yours first (what is already yours stays yours)
-const lockedBy = id => { const from = TREE[id][2]; return from && !garage.ownsVehicle(id) && !garage.ownsVehicle(from) ? from : null; };
+const lockedBy = id => { const from = (TREE[id] || [])[2];   // (a vehicle with no slot in the tree yet, the lorry: nothing locks it)
+  return from && !garage.ownsVehicle(id) && !garage.ownsVehicle(from) ? from : null; };
 // the driver's sections, by tab: [id, name, kind, field]
 const DRAIL = {
   body: [['build', 'sBody', 'build'], ['skin', 'sSkin', 'col', 'skin'], ['eye', 'sEye', 'col', 'eye']],

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildTwoWheeler, getTwoWheelModel } from './two-wheel-builder.js';
+import { bakeShade, SURF } from './surface.js';
 
 const FIXED_PIVOT = [-1, -1, 0, 0];
 
@@ -34,7 +35,9 @@ function plain(attribute) {
   return out;
 }
 
-export function bakeTrafficGeometry(root, describeMesh, { generateNormals = false, missingAttributes, skipMesh } = {}) {
+// surface: the model's knobs for src/vehicles/surface.js (describeMesh then also answers `surf`, the class of the mesh): the geometry gains `surf` = (class, wear),
+// and the occlusion and the paint's tone go into the colours. Without it the geometry is what it always was.
+export function bakeTrafficGeometry(root, describeMesh, { generateNormals = false, missingAttributes, skipMesh, surface } = {}) {
   root.updateMatrixWorld(true);
   // sized up front and written in place: growing plain lists and copying them into typed arrays was most of the garbage of a bake
   let total = 0;
@@ -45,13 +48,14 @@ export function bakeTrafficGeometry(root, describeMesh, { generateNormals = fals
   });
   const positions = new Float32Array(total * 3), normals = new Float32Array(total * 3), colors = new Float32Array(total * 3);
   const tints = new Float32Array(total), slots = new Float32Array(total), pivots = new Float32Array(total * 4);
+  const surfs = surface ? new Float32Array(total * 2) : null;
   let at = 0;
   const normalMatrix = new THREE.Matrix3();
   const instanceMatrix = new THREE.Matrix4(), worldMatrix = new THREE.Matrix4();
   root.traverse(node => {
     if (!node.isMesh || !node.geometry || skipMesh?.(node)) return;
     const material = Array.isArray(node.material) ? node.material[0] : node.material;
-    const { color, tint, slot = 0, pivot = FIXED_PIVOT } = describeMesh(node, material);
+    const { color, tint, slot = 0, pivot = FIXED_PIVOT, surf = 0 } = describeMesh(node, material);
     const source = node.geometry;
     // Missing normals must be generated on expanded triangles to preserve flat shading.
     const geometry = generateNormals && !source.attributes.normal && source.index ? source.toNonIndexed() : source;
@@ -88,6 +92,7 @@ export function bakeTrafficGeometry(root, describeMesh, { generateNormals = fals
           colors[at3] = r; colors[at3 + 1] = g; colors[at3 + 2] = b;
           tints[at] = tint;
           slots[at] = slot;
+          if (surfs) surfs[at * 2] = surf;
           pivots[at4] = p0; pivots[at4 + 1] = p1; pivots[at4 + 2] = p2; pivots[at4 + 3] = p3;
           at++;
         }
@@ -96,7 +101,13 @@ export function bakeTrafficGeometry(root, describeMesh, { generateNormals = fals
       if (geometry !== source) geometry.dispose();
     }
   });
+  if (surfs) {
+    const { dark, wear } = bakeShade(positions, normals, surface, { paint: i => surfs[i * 2] === SURF.paint, clean: i => { const c = surfs[i * 2]; return c === SURF.head || c === SURF.tail || c === SURF.amber; } });
+    for (let i = 0; i < total; i++) { if (surfs[i * 2] >= SURF.occ) continue;   // the seats and the floor behind the glass (src/vehicles/cabin.js) keep their colours and wear nothing
+      const k = 1 - dark[i]; colors[i * 3] *= k; colors[i * 3 + 1] *= k; colors[i * 3 + 2] *= k; surfs[i * 2 + 1] = wear[i]; }
+  }
   const geometry = new THREE.BufferGeometry();
+  if (surfs) geometry.setAttribute('surf', new THREE.BufferAttribute(surfs, 2));
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
