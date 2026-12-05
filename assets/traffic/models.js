@@ -397,7 +397,8 @@ function horse(b, z0, plume) {
   b.box(-0.275, 0.275, 0.95, 1.7, zm - 0.12, zm - 0.04, tack);                                                                  // girth
   if (plume) { b.box(-0.03, 0.03, 2.2, 2.55, zf + 0.2, zf + 0.26, col('#c0262c')); b.box(-0.2, 0.2, 1.68, 1.74, z0 + 0.3, zm - 0.14, col('#c0262c')); }
 }
-// tour: the carrozza of the tourist loop (src/carrozze.js): no modelled coachman (a sprite sits on the box), the hood folded behind the seat so the passengers sit in the open, red plume, brass lamps
+// Nobody is modelled on it: the coachman is a sprite of the crowd on the box (src/carrozze.js, src/races.js), like every person in every vehicle.
+// tour: the carrozza of the tourist loop (src/carrozze.js): the hood folded behind the seat so the passengers sit in the open, red plume, brass lamps
 function carrozza(tour = false) {
   const b = new MB(), blk = col('#17171a'), red = col('#6e1a22'), brass = col('#e0b64a');
   horse(b, 2.55, tour);
@@ -407,8 +408,6 @@ function carrozza(tour = false) {
   b.box(-0.5, 0.5, 1.18, 1.42, -1.0, -0.25, red);                               // passenger seat
   b.hexa([[-0.5, 1.18, -1.2], [0.5, 1.18, -1.2], [0.5, 1.18, -1.02], [-0.5, 1.18, -1.02], [-0.52, 1.86, -1.3], [0.52, 1.86, -1.3], [0.52, 1.86, -1.16], [-0.52, 1.86, -1.16]], red, 0);   // back rest
   if (tour) b.wedge(-0.54, 0.54, 1.4, -1.6, 2.0, -1.3, 1.8, blk, 0, 0.03); else b.wedge(-0.54, 0.54, 1.5, -1.3, 2.25, -0.1, 2.0, blk, 0, 0.04);   // the hood, folded or half raised
-  if (!tour) { b.box(-0.14, 0.14, 1.5, 1.95, 0.6, 0.85, blk); b.box(-0.1, 0.1, 1.95, 2.18, 0.64, 0.82, SKIN);  // driver
-    b.prism([-0.16, 0.16, 0.57, 0.89], 2.18, [-0.1, 0.1, 0.64, 0.82], 2.38, blk); }
   for (const s of [1, -1]) {
     spokedWheel(b, s * 0.64, 0.66, -0.55, 0.66, 8, red, blk); spokedWheel(b, s * 0.6, 0.46, 0.98, 0.46, 8, red, blk);
     b.box(s * 0.45 - 0.02, s * 0.45 + 0.02, 0.86, 0.9, 1.25, 2.85, blk);        // shafts

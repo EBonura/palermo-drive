@@ -252,7 +252,7 @@ export function createPolice(env, T) {
   }
 
   // ---------- the canotti (src/police-canotti.js) ----------
-  const canotti = createCanotti({ scene: env.scene, car, sea, T, slotTarget, los });
+  const canotti = createCanotti({ scene: env.scene, car, sea, T, slotTarget, los, peds: () => peds });
 
   // ---------- HUD ----------
   const css = document.createElement('style');
