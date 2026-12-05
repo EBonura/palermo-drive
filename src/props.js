@@ -369,7 +369,11 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   MODELS.shrub = { geo: treeGeo('oleander'), mat: 'tree', tint: false };   // oleander: an upright clump of arching stems with pink flower tips (src/treegeo.js); and the clipped hedge block
   const hd = new MB(); hd.box(-1.5, 0, -0.45, 1.5, 1.1, 0.45, C('#3f6a30'), 0.6, 1); def('hedge', hd, { tint: true });
   // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts, about 240 triangles, near-white so the tint of the place colours it
-  MODELS.macchia = { geo: treeGeo('macchia'), mat: 'tree', tint: true };   // (src/treegeo.js: leaf cards round dark cores, like the trees)
+  MODELS.macchia = { geo: treeGeo('macchia'), mat: 'tree', tint: true };
+  // the far versions of the leaf-card models (src/treegeo.js treeGeo(name, true)): a cell further than LOD_D is drawn with them (instantiate, and the culling in onBeforeRender)
+  const LO_SRC = { palm_fan_a: 'palm_fan_a', palm_fan_b: 'palm_fan_b', palm_fan_c: 'palm_fan_c', palm_date_a: 'palm_date_a', palm_date_b: 'palm_date_b', ficus: 'ficus', orange: 'orange', tree: 'tree', pine: 'stone', pine_b: 'stone_b',
+    plane_bare: 'plane_bare', plane_bare_b: 'plane_bare_b', holm: 'holm', holm_b: 'holm_b', plane: 'plane', plane_b: 'plane_b', jacaranda: 'jacaranda', aleppo: 'aleppo', shrub: 'oleander', macchia: 'macchia' };
+  for (const [n, src] of Object.entries(LO_SRC)) if (MODELS[n]) MODELS[n].lo = treeGeo(src, true);   // (src/treegeo.js: leaf cards round dark cores, like the trees)
 }
 
 // Market stall: table, crates of produce, square umbrella, tilted canopy; front is +z
@@ -3388,6 +3392,8 @@ const FAR = { bag_pile3: 260, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 4
   signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
   shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
+// distance (m, from the camera to a cell's culling sphere) beyond which the trees and bushes of a cell are drawn in their far versions: in practice the cell you are in and the ones you touch keep the full ones
+const LOD_D = 40;
 const WHITE_IC = new THREE.Color(1, 1, 1);
 let ZEBRA_MAT = null, PANEL_MAT = null;
 const zebraMat = () => ZEBRA_MAT ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
@@ -3430,6 +3436,13 @@ function* instantiate(res, parent, BUD) {
         im.userData.lampPts = new Float32Array(lp);
       }
       meshes.push(im); meshOf[name + '|' + ckey] = im; parent.add(im); tris += per * n; total += n;
+      if (M.lo) {   // level of detail: the far version shares the instances (matrices, colours, culling sphere: a felled tree falls in both) and takes over beyond LOD_D
+        const lo = new THREE.InstancedMesh(M.lo, im.material, n); lo.name = im.name + '_lo'; lo.matrixAutoUpdate = false;
+        lo.instanceMatrix = im.instanceMatrix; lo.instanceColor = im.instanceColor; lo.boundingSphere = im.boundingSphere;
+        lo.castShadow = im.castShadow; lo.receiveShadow = true; lo.userData.kind = name; lo.userData.maxd = im.userData.maxd; lo.userData.mind = LOD_D; if (im.userData.shadowd) lo.userData.shadowd = im.userData.shadowd;
+        im.userData.maxd = Math.min(im.userData.maxd, LOD_D);
+        meshes.push(lo); parent.add(lo);
+      }
     }
     if (BUD.over()) yield;
   }
@@ -3594,7 +3607,7 @@ export function buildProps(ctx) {
     camera.getWorldPosition(cp);
     pump(performance.now());
     // [perf pass] sqrt instead of Math.hypot: hypot boxed a heap number per cell mesh per frame
-    for (let i = 0; i < cull.length; i++) { const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; im.visible = d < im.userData.maxd; if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
+    for (let i = 0; i < cull.length; i++) { const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; im.visible = d < im.userData.maxd && !(d < im.userData.mind); if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };

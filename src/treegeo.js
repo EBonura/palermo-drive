@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
-const SOLID = [0.875, 0.25];   // the opaque white cell of the leaf atlas
+const SOLID = [0.875, 0.25];
+let LO = false;   // building the far version (treeGeo(name, true)): crowns of fewer, bigger leaf cards, no clumps on the branch tips, no bark detail   // the opaque white cell of the leaf atlas
 const C = h => new THREE.Color(h);
 const rnd = seed => { let s = (Math.imul(Math.floor(seed * 1000) | 0, 2654435761) ^ 0x9e3779b9) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
@@ -57,6 +58,7 @@ class Mini {
   }
   // a branch or trunk: a tube along a polyline (a bend or two make it organic), radii[i] at path[i], seg sides, bark colour col (col2: the other patch colour of a mottled bark, mot: how much of it)
   tube(path, radii, seg, col, o = {}) {
+    if (LO) seg = Math.max(3, Math.round(seg * 0.6));
     const r = rnd(o.seed ?? 1), rings = []; let U = null;
     for (let i = 0; i < path.length; i++) {
       const T = norm(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)]));
@@ -207,7 +209,7 @@ function boughs(m, p0, d0, L0, r0, o, seed, level = 0, out = []) {
 // and not of facets. Lighting: each card takes the crown's outward normal, so the crown shades as one soft volume; colour darker below and inside, lighter and warmer on the sunlit top.
 // o.cards: cards per square metre of lobe shell (density), o.card: card size in metres, o.core: the core's size as a share of the lobe, o.open: how far in from the shell the cards may go (0 shell only, 1 to the centre)
 function cardCrown(m, lobes, o) {
-  const r = rnd(o.seed * 13 + 1), cols = o.cols, cen = o.cen, R = o.R, kLow = Math.max(0.68, o.kLow ?? 0.55), gain = (o.gain ?? 1.1) * (o.cardGain ?? 1.3), core = o.core ?? 0.45, sz = o.card ?? 1.85 * (o.size ?? 1), dens = (o.cards ?? 1.1) * 0.85, open = o.open ?? 0.45;
+  const r = rnd(o.seed * 13 + 1), cols = o.cols, cen = o.cen, R = o.R, kLow = Math.max(0.68, o.kLow ?? 0.55), gain = (o.gain ?? 1.1) * (o.cardGain ?? 1.3), core = o.core ?? 0.45, sz = (o.card ?? 1.85 * (o.size ?? 1)) * (LO ? 1.7 : 1), dens = (o.cards ?? 1.1) * 0.85 * (LO ? 0.42 : 1), open = o.open ?? 0.45;
   const darkCols = cols.map(c => c.clone().multiplyScalar(0.72));
   lobes.forEach((l, i) => { if (core > 0 && l.r[0] > (o.coreMin ?? 1.6)) m.lobe(l.c, l.r[0] * core, l.r[1] * core, l.r[2] * core, darkCols[0], o.seed * 3 + i * 17, { detail: 0, jit: 0.3, flat: 0.7, cols: darkCols, cen, R, kLow, bias: 0.8, gain, others: [], w: 0.9 }); });
   // the cards gather in clumps (a few leafy masses on the shell of every lobe, with sky between them), the way a real crown is a cluster of branch ends and not an even ball
@@ -223,7 +225,7 @@ function cardCrown(m, lobes, o) {
       if (!hiddenAt(cc, li)) C0.push({ cc, own: norm([dx, y, dz]), crs: clump * (0.75 + 0.5 * r()), li });
     }
   });
-  for (const t of m.tips) {
+  for (const t of LO ? [] : m.tips) {
     if (t[1] < cen[1] - R[1] * 1.3) continue;   // a root or a low limb of a ficus: not a branch end of the crown
     if (C0.some(c => len(sub(c.cc, t)) < clump * 0.7)) continue;
     const own = norm([(t[0] - cen[0]) / R[0], (t[1] - cen[1]) / R[1] + 0.3, (t[2] - cen[2]) / R[2]]);
@@ -278,7 +280,7 @@ function fanPalm(H, n, seed, o = {}) {
     const hub = [top[0] + dx * ce * Ls, top[1] + 0.25 + se * Ls - (tier ? 0.3 : 0), top[2] + dz * ce * Ls], mid = lerp([top[0], top[1] + 0.2, top[2]], hub, 0.5);
     mid[1] += 0.3 * Ls * (tier === 2 ? 0.2 : 1);
     m.tri([mid[0] + px * 0.04, mid[1], mid[2] + pz * 0.04], [hub[0] + px * 0.035, hub[1], hub[2] + pz * 0.035], [hub[0] - px * 0.035, hub[1], hub[2] - pz * 0.035], C('#6a7a3a'), 1, [px, 0.2, pz], 0.5);   // the petiole
-    const col = greens[(i + tier) % 4], M = 9, fan = 2.0 + 0.3 * r(), Lb = [1.7, 2.1, 2.4][tier] * (0.9 + 0.2 * r()), droop = [0.5, 0.9, 1.5][tier];
+    const col = greens[(i + tier) % 4], M = LO ? 5 : 9, fan = 2.0 + 0.3 * r(), Lb = [1.7, 2.1, 2.4][tier] * (0.9 + 0.2 * r()), droop = [0.5, 0.9, 1.5][tier];
     for (let j = 0; j < M; j++) {   // a segment of the blade: a kite with a kink, rising from the hub and falling at the tip
       const f = (j / (M - 1) - 0.5) * fan, ang = a + f, cx = Math.cos(ang), cz = Math.sin(ang), w = 0.6 + 0.4 * Math.cos(f * 1.3), L = Lb * (0.7 + 0.35 * w) * (0.9 + 0.2 * r()), tx = -Math.sin(ang), tz = Math.cos(ang);
       const kin = [hub[0] + cx * L * 0.5, hub[1] + 0.25 * L * (tier === 2 ? 0.2 : 1) - droop * L * 0.08, hub[2] + cz * L * 0.5], tip = [hub[0] + cx * L, hub[1] - droop * L * (0.3 + 0.35 * Math.abs(f)) * 0.6, hub[2] + cz * L];
@@ -312,7 +314,7 @@ function datePalm(H, n, seed) {
       const NS = 9, rach = [top.slice()]; let q = top.slice();
       for (let st = 1; st <= NS; st++) { const t = st / NS, pitch = p0 - bend * Math.pow(t, 1.15), cp = Math.cos(pitch), sp = Math.sin(pitch); q = [q[0] + dx * cp * Lr / NS, q[1] + sp * Lr / NS, q[2] + dz * cp * Lr / NS]; rach.push(q); }
       const col = dry ? dead : greens[(idx + ti) % greens.length], col2 = tint(col, 1.12, 1.1, 0.92);
-      for (let st = 0; st < NS; st++) {   // the rachis: a thin ribbon
+      for (let st = 0; st < (LO ? 0 : NS); st++) {   // the rachis: a thin ribbon (the far version leaves it to the frond card)
         const A = rach[st], B = rach[st + 1], w = 0.05 * (1 - st / NS) + 0.012;
         m.tri([A[0] - px * w, A[1], A[2] - pz * w], [A[0] + px * w, A[1], A[2] + pz * w], [B[0] - px * w, B[1], B[2] - pz * w], tint(col, 0.85, 0.85, 0.7), 0.9, [0, 1, 0], 0.7);
       }
@@ -375,7 +377,7 @@ const BUILD = {
     const L = tips.map((t, i) => ({ c: [t.p[0] + t.d[0] * 1.2, t.p[1] + 1.1, t.p[2] + t.d[2] * 1.2], r: [2.3 + 0.5 * (i % 3), 1.5, 2.3 + 0.5 * ((i + 1) % 3)], n: 2, d: i < 3 ? 1 : 0 }));
     L.push({ c: [0, 8.8, 0], r: [2.8, 1.9, 2.8], n: 2, d: 1 });
     // aerial roots: a curtain of thin columns from the limbs to the ground, and a few thick ones against the trunks
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < (LO ? 6 : 16); i++) {
       const t = tips[i % tips.length], k = 0.25 + 0.7 * ((i * 0.37) % 1), x = t.p[0] * k, z = t.p[2] * k, y0 = (t.p[1] - 2.6) * k + 2.7, sway = 0.15 * Math.sin(i * 1.7);
       m.tube([[x, y0, z], [x * 1.01 + sway, y0 * 0.55, z * 1.01], [x * 1.02, 0.12, z * 1.02 - sway]], [0.07 + 0.03 * (i % 3), 0.06, 0.05], 4, bark2, { seed: 5 + i, dark: 0.85 });
     }
@@ -423,7 +425,7 @@ const BUILD = {
   // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts (src/props.js): four low lobes of small-leaf cards round dark cores, near-white so the tint of the place colours it
   macchia() {
     const m = new Mini(), L = [[0, 0.55, 0, 1.0, 0.7, 0.9], [0.75, 0.42, 0.3, 0.7, 0.5, 0.65], [-0.6, 0.38, -0.45, 0.65, 0.48, 0.6], [-0.1, 1.0, 0.15, 0.55, 0.45, 0.5]].map(([x, y, z, rx, ry, rz]) => ({ c: [x, y, z], r: [rx, ry, rz], n: 1 }));
-    crown(m, L, { leaf: 1, card: 0.65, clump: 0.5, cards: 1.1, core: 0.7, coreMin: 0.4, open: 0.35, flat: 0.5, under: 0.7, seed: 91, cols: ['#d8ddd0', '#c4cbbb', '#e6e8de', '#b8c0ad'].map(C), cen: [0, 0.6, 0], R: [1.4, 0.9, 1.3], size: 0.6, kLow: 0.62, gain: 0.85 });
+    crown(m, L, { leaf: 1, card: 0.7, clump: 0.55, cards: 0.8, core: 0.7, coreMin: LO ? 0.8 : 0.4, open: 0.35, flat: 0.5, under: 0.7, seed: 91, cols: ['#d8ddd0', '#c4cbbb', '#e6e8de', '#b8c0ad'].map(C), cen: [0, 0.6, 0], R: [1.4, 0.9, 1.3], size: 0.6, kLow: 0.62, gain: 0.85 });
     return m.geo();
   },
   // Jacaranda mimosifolia (Via Ruggero Settimo, the squares of the old avenues in June): a spreading, slightly flat crown of light feathery green that is half lilac with blossom
@@ -491,4 +493,5 @@ const BUILD = {
   palm_date_b() { return datePalm(7.5, 20, 2); },
 };
 
-export const treeGeo = name => cache[name] || (cache[name] = BUILD[name]());
+// treeGeo(name): the model; treeGeo(name, true): its far version for the props' level of detail (src/props.js), the same trunk and crown shape in about a third of the triangles
+export const treeGeo = (name, lo = false) => { const k = lo ? name + '~lo' : name; if (cache[k]) return cache[k]; LO = lo; try { return cache[k] = BUILD[name](); } finally { LO = false; } };
