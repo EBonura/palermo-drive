@@ -7,7 +7,7 @@
 // with pilasters, tall arched windows framed in dark green, a terracotta roof with a raised lantern along the ridge, arches in the gable ends).
 // The track was fitted to the OSM field and stands by tools/venues_bake.py (a standard 400 m track: straights 84.39 m, inner radius 36.5 m, eight lanes of 1.22 m); the stands of the
 // ring follow the OSM building, column by column. Not verified, drawn as the likeliest reading: which way Fondo Patti's saddle turns, the PalaOreto's walls and entrance, the colours.
-// The generic buildings these replace were drawn wrong: the Palme's stand ring was a 21 m curved block of flats with windows, Fondo Patti a 35 m box.
+// The generic buildings these replace were drawn wrong: the Palme's stand ring was a 21 m curved block of flats with windows, Fondo Patti a 35 m box (with a block of flats, w285431066, standing in its corner).
 import * as THREE from 'three';
 import { PI, bx, cyl, defMat, panel, frame, groundY, initShared, begin, end, gridMesh, gable, extrude, RNG } from './lmc-kit.js';
 import { TREE_CLEAR } from './tree-clear.js';
@@ -46,7 +46,7 @@ function mats() {
   defMat('vnSteel', 0, 0, [1, 1], null, { roughness: 0.5, metalness: 0.4 });
   defMat('vnLamp', 0, 0, [1, 1], null, { color: '#fffbe8', emissive: '#fff3c4', emissiveIntensity: 0.6, roughness: 0.4 });
   defMat('vnDark', 0, 0, [1, 1], null, { roughness: 0.3, metalness: 0.2, color: '#2c3238', side: THREE.DoubleSide });
-  defMat('vnRib', 64, 64, [3, 3], (g, w, h) => { g.fillStyle = '#a9a69f'; g.fillRect(0, 0, w, h); const r = RNG(9204); for (let i = 0; i < 160; i++) { g.fillStyle = 'rgba(60,58,50,0.18)'; g.fillRect(r() * w, r() * h, 1.5, 3 + r() * 6); } }, { side: THREE.DoubleSide });
+  defMat('vnRib', 64, 64, [3, 3], (g, w, h) => { g.fillStyle = '#d6d4cd'; g.fillRect(0, 0, w, h); const r = RNG(9204); for (let i = 0; i < 160; i++) { g.fillStyle = 'rgba(60,58,50,0.18)'; g.fillRect(r() * w, r() * h, 1.5, 3 + r() * 6); } }, { side: THREE.DoubleSide });
   defMat('vnRoof', 128, 128, [6, 6], (g, w, h) => { g.fillStyle = '#9fa3a3'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,40,40,0.18)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 1, h); const r = RNG(9205); for (let i = 0; i < 300; i++) { g.fillStyle = 'rgba(80,70,50,0.12)'; g.fillRect(r() * w, r() * h, 3, 3); } });
   defMat('vnSalmon', 128, 64, [3, 1.5], (g, w, h) => { g.fillStyle = '#c9876b'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(90,40,25,0.25)'; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 1); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8; x < w; x += 16) g.fillRect(x, y, 1, 8); });
   defMat('vnCream', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#e3d6b8'; g.fillRect(0, 0, w, h); const r = RNG(9206); for (let i = 0; i < 400; i++) { g.fillStyle = r() < 0.5 ? 'rgba(120,100,70,0.12)' : 'rgba(255,255,245,0.14)'; g.fillRect(r() * w, r() * h, 3, 3); } });
@@ -130,12 +130,6 @@ function buildPalme() {
     const [x, z] = at(j, r); return [x, base + h, z];
   }));
   gridMesh('vnConc', tRows, (i, j, p) => [(p[0] + p[2]) / 4, p[1] / 4], { flip: true, skip: (i, j) => !(isT(j) && isT(j + 1)) });
-  // a steel railing on the front wall
-  for (let j = 0; j < N; j++) if (isT(j) && isT(j + 1)) {
-    const [px, pz] = at(j, T(j)[1]), [qx, qz] = at(j + 1, T(j + 1)[1]), L = Math.hypot(qx - px, qz - pz), y = groundY(px, pz) + 1.1;
-    const M = frame((px + qx) / 2, y, (pz + qz) / 2, (qz - pz) / L, -(qx - px) / L);
-    bx('vnSteel', M, -0.03, 0.03, 0.95, 1.0, -L / 2, L / 2, { c: '#3d5a7a', noao: true }); bx('vnSteel', M, -0.03, 0.03, 0, 1.0, -0.03, 0.03, { c: '#3d5a7a', noao: true });
-  }
   // the grandstand: twelve rows with blue seats, a back wall, the canopy on steel posts, the name on the back
   {
     const [p0, p1, p2] = PALME_GS, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), D = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
@@ -179,11 +173,13 @@ function palmeWalls() {
   for (let j = 0; j < N; j++) {
     const s = stands[j], t = stands[(j + 1) % N];
     if (!(s && t && s[0] === 't' && t[0] === 't')) continue;
-    for (const k of [1, 2]) { const [ax, az] = at(j, s[k]), [bx_, bz] = at(j + 1, t[k]); w.push([ax, az, bx_, bz]); }
+    for (const k of [1, 2]) { const o = k === 1 ? -0.9 : 0, [ax, az] = at(j, s[k] + o), [bx_, bz] = at(j + 1, t[k] + o); w.push([ax, az, bx_, bz]); }   // (the front one 0.9 m out, so the lapa's nose stops at the steps, not in them)
   }
   for (let i = 0; i < 4; i++) { const p = PALME_GS[i], q = PALME_GS[(i + 1) % 4]; w.push([p[0], p[1], q[0], q[1]]); }
   return w;
 }
+// no tree in front of the Ecomuseo's board
+TREE_CLEAR.push([DEPOT.c[0] + DEPOT.n[0] * (DEPOT.hd + 6), DEPOT.c[1] + DEPOT.n[1] * (DEPOT.hd + 6), 7]);
 // no tree on the track, the pitch or the stands
 for (const s of [-66, -33, 0, 33, 66]) TREE_CLEAR.push([PALME.c[0] + PA.a[0] * s, PALME.c[1] + PA.a[1] * s, 58]);
 
@@ -294,7 +290,7 @@ function buildDepot() {
 
 export const VENUE_LANDMARKS = [
   { name: 'Stadio delle Palme', x: PALME.c[0], z: PALME.c[1], radius: 75, skipIds: ['w634816567', 'w634816565'], dropWalls: ['w634816567', 'w634816565'], build: buildPalme, walls: palmeWalls() },
-  { name: 'Palasport Fondo Patti', x: (PATTI[0][0] + PATTI[2][0]) / 2, z: (PATTI[0][1] + PATTI[2][1]) / 2, radius: 50, skipIds: ['w228992300'], dropWalls: ['w228992300'], build: buildPatti, walls: pattiWalls() },
+  { name: 'Palasport Fondo Patti', x: (PATTI[0][0] + PATTI[2][0]) / 2, z: (PATTI[0][1] + PATTI[2][1]) / 2, radius: 50, skipIds: ['w228992300', 'w285431066'], dropWalls: ['w228992300', 'w285431066'], build: buildPatti, walls: pattiWalls() },
   { name: 'PalaOreto', x: ORETO.c[0], z: ORETO.c[1], radius: 30, skipIds: ['x82552'], build: buildOreto },
   { name: 'Ecomuseo Mare Memoria Viva', x: DEPOT.c[0], z: DEPOT.c[1], radius: 30, skipIds: ['w49706741'], build: buildDepot },
 ];
