@@ -608,6 +608,7 @@ export function createVehicle(env) {
     return tMin;
   }
   const _p = new THREE.Vector3(), _c = new THREE.Vector3();
+  const COCKPIT_FOV = 60;   // the lens the cabins were laid out for (assets/vehicles/cockpit-cabins.json)
   function normalizeCameraMode(mode, carViews) {
     if (mode < 0) return carViews ? 3 : 1;   // -1, the default until the player picks one in Opzioni: Distante, the chase camera a little higher and further back (the owner, 5 December 2026)
     const index = Math.max(0, Math.trunc(mode) || 0);
@@ -657,7 +658,7 @@ export function createVehicle(env) {
     if (!walking && lastCameraMode !== m) {
       if (lastCameraMode !== null) {
         camState.pos.copy(camera.position);
-        camState.init = !overhead;
+        camState.init = !overhead && dt > 0;   // paused (dt 0, the camera row in Opzioni): jump to the new view at once, or the glide would never move and the menu would show the old view
         const english = document.documentElement.lang === 'en';
         const names = carViews ? (english ? carCameraEnglish : carCameraNames) : (english ? otherCameraEnglish : otherCameraNames);
         dispatchEvent(new CustomEvent('pd-toast', { detail: { text: names[m], ms: 1500 } }));
@@ -704,7 +705,9 @@ export function createVehicle(env) {
       if (!phone) phone = createNavigationPhone(cockpit);
       if (!mirrors) mirrors = createCockpitMirrors(cockpit);   // made with the cabin (hidden) so their shaders are compiled before they first show
       const horizontalScale = Math.min(1, camera.aspect / 1.55);
-      cockpit.scale.x = horizontalScale;
+      // Campu visivu (and the speed widening) is for the street only: the cabin is stretched across and up by the same ratio the wider lens shrinks it, so it fills the screen as it does at 60 degrees
+      const fovK = Math.tan(camera.fov * Math.PI / 360) / Math.tan(COCKPIT_FOV * Math.PI / 360);
+      cockpit.scale.set(horizontalScale * fovK, fovK, 1);
       layoutCockpitDisplays(tablet, phone, busLength ? 'bus' : 'car', showDisplays);
       if (mirrors) { mirrors.root.visible = showMirrors; if (showMirrors) mirrors.setBusLength(busLength); }
       const street = previewing ? null : streetData;

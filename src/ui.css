@@ -1119,8 +1119,6 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-kb .pd-hcard:focus { outline: none; box-shadow: inset 0 0 0 2px #f48fbc; }
 .pd-kb .pd-mp-ev:focus, .pd-kb .pd-mp-btn:focus { outline: none; background: rgba(232,85,154,.3); }
 /* Live preview (src/ui.js livePeek): in the pause, holding the field of view or the hour fades the menu to the street; the touched row stays where it was on a dark backing */
-.pd-livetag { font: 700 12px/1 var(--pd-cond); color: #7fe3ff; white-space: nowrap; }
-#pd-ui:not([data-st=pause]) .pd-livetag { display: none; }
 #pd-ui[data-st=pause] :is(.pd-hubbar, .pd-dim, .pd-scrim), #pd-ui[data-st=pause] .pd-s-options :is(.pd-card, .pd-otabs, .pd-quick, .pd-rail, .pd-more, .pd-tabp > *) { transition: opacity .15s ease, background-color .15s ease; }
 #pd-ui.pd-live :is(.pd-hubbar, .pd-dim, .pd-scrim), #pd-ui.pd-live .pd-s-options :is(.pd-otabs, .pd-quick, .pd-rail, .pd-more, .pd-tabp > :not(.pd-liverow)) { opacity: 0 !important; }
 #pd-ui.pd-live .pd-s-options .pd-card { background: transparent !important; }
