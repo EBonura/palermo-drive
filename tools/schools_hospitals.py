@@ -48,6 +48,29 @@ for x in S:
     if 'ps' not in o and not noem and any(k.lower() in ' '.join(x['names']).lower() for k in PS_KNOWN) and o.get('wall'):
         w = o['wall']; sh = min(9, w[4] / 2 - 2.5) if w[4] > 9 else 0
         o['ps'] = [round(w[0] - w[3] * sh, 2), round(w[1] + w[2] * sh, 2), w[2], w[3], w[4]]   # along the main front, beside the board
+    if 'ps' in o and o.get('gate'):
+        x0, z0, nx, nz, L = o['ps']; ux, uz = -nz, nx
+        if math.hypot(x0 - o['gate'][0], z0 - o['gate'][1]) < 14:   # too near the gate: slide along the front away from it, or give it up
+            sgn = 1 if (x0 - o['gate'][0]) * ux + (z0 - o['gate'][1]) * uz >= 0 else -1; moved = False
+            for d in (6, 9, 12, 15):
+                if d > L / 2 - 4.6: break   # the canopy stays on the front
+                qx, qz = x0 + ux * sgn * d, z0 + uz * sgn * d
+                if math.hypot(qx - o['gate'][0], qz - o['gate'][1]) >= 14: o['ps'] = [round(qx, 2), round(qz, 2), nx, nz, L]; moved = True; break
+            if not moved: o.pop('ps')
+    if 'ps' in o and o.get('rail'):
+        # the bay and its way out to the street: no railing across it (the canopy is 9.2 m wide and 6 m deep; the way runs on 30 m)
+        x0, z0, nx, nz, L = o['ps']; ux, uz = -nz, nx
+        zone = Polygon([(x0 + ux * a + nx * b, z0 + uz * a + nz * b) for a, b in ((-6.5, -1), (6.5, -1), (6.5, 30), (-6.5, 30))])
+        runs = []
+        for r in o['rail']:
+            cur = []
+            for i in range(0, len(r), 2):
+                if zone.contains(Point(r[i], r[i + 1])):
+                    if len(cur) >= 4: runs.append(cur)
+                    cur = []
+                else: cur += [r[i], r[i + 1]]
+            if len(cur) >= 4: runs.append(cur)
+        o['rail'] = runs
     out.append(o)
 json.dump(out, open(sys.argv[4], 'w'), ensure_ascii=False)
 for o in out: print(o['n'][:1], 'ps' in o, 'gate' in o, 'wall' in o)

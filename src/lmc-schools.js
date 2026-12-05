@@ -172,9 +172,9 @@ function buildSchool(o, idx) {
       panel('schGate', LW, 2.1, { M, p: [s * hw - s * Math.cos(a) * LW / 2, 0.05, -Math.sin(a) * LW / 2], ry: s > 0 ? PI - a : a, c: rail });
     }
     // the board over the gate, on a bar between the pillars
-    bx('schPole', M, -hw, hw, 2.95, 3.02, -0.04, 0.04, { c: rail, noao: true });
-    bx('schSignBack', M, -1.7, 1.7, 2.75, 3.6, -0.06, -0.02, { c: '#d6d6d0', noao: true });
-    panel(signKey, 3.3, 0.82, { M, p: [0, 2.77, -0.015] });
+    bx('schPole', M, -hw - 0.6, hw + 0.6, 2.72, 2.82, -0.1, 0.1, { c: rail, noao: true });   // a beam from pillar top to pillar top, the board standing on it
+    bx('schSignBack', M, -1.7, 1.7, 2.82, 3.67, -0.06, -0.02, { c: '#d6d6d0', noao: true });
+    panel(signKey, 3.3, 0.82, { M, p: [0, 2.84, -0.015] });
     if (o.k === 'hosp') {   // the car park barrier, its arm up, and the porter's booth inside the gate
       bx('flat', M, hw - 0.9, hw - 0.5, 0, 1.0, -1.4, -1.0, { c: '#d8c23a' });
       bx('schBoom', M, -hw + 0.6, hw - 0.7, 0.95, 1.05, -1.25, -1.15, { c: '#ffffff', noao: true });
