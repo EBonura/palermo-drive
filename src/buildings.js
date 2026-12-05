@@ -12,6 +12,7 @@ import { NIGHT } from './daynight.js'; // [day/night] shared uniform: share of l
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from './districts.js';
 import { PUB_ROUTES } from './pub-routes.js';
 import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
+import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school plots: school ground floors (src/lmc-schools.js)
 import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from './probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';   // AC units, dishes, pots and washing on the balconies and walls
@@ -1004,6 +1005,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
+      if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') B.gl = SCHOOL_GROUND;   // a school: windows, doors and blank wall below, never shops
       B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);
       if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns
         B.brick = brick; if (brick) B.up = 'pwbw';
@@ -1109,6 +1111,7 @@ function groundMix(S, B) {
   const E = SHOP_EXTRA[ctx];
   return m[ctx] = [...S.ground.map(([l, w]) => [l, w * E.k * (l === 'g_shop_s' || l === 'g_garage' ? (E.sh ?? 1) : 1)]), ...E.add];   // the shutters-down shops thin out: it is daytime
 }
+const SCHOOL_GROUND = [['g_win', 3], ['g_door2', 0.8], ['blank_g', 1.2]];
 const GROUND_MODES = {
   shops: [['g_shop_s', 3], ['g_shop_o', 2]], arcade: [['g_arch', 1]], blind: [['blank_g', 3], ['g_win', 1]], rustic: [['g_rust_win', 1]],
 };
