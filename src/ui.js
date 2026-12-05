@@ -429,8 +429,9 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       </div>
       <p class="pd-stnote" hidden data-k="stationRights"></p>
     </div>`;
+  const LIVE = ['fov', 'timeNow'];   // the sliders whose change is seen on the street: in the pause the menu fades while one is held (livePeek)
   const rowHTML = o => o.key === 'radioStation' ? stationHTML(o) : `<div class="pd-row" data-opt="${o.key}">
-      <div class="pd-lab"><span data-k="${o.label}" data-two></span>${o.type === 'slider' ? '<span class="pd-val"></span>' : ''}</div>
+      <div class="pd-lab"><span data-k="${o.label}" data-two></span>${LIVE.includes(o.key) ? '<span class="pd-livetag" aria-hidden="true">● live</span>' : ''}${o.type === 'slider' ? '<span class="pd-val"></span>' : ''}</div>
       ${o.type === 'seg'
         ? `<div class="pd-seg" role="group">${o.vals.map(v => `<button class="pd-segb" data-nav type="button" data-v="${v[0]}" aria-pressed="false"><span ${v[1] ? `data-k="${v[1]}"` : ''}>${v[2] || ''}</span></button>`).join('')}</div>`
         : `<div class="pd-slider" data-nav role="slider" tabindex="0" aria-valuemin="${o.min}" aria-valuemax="${o.max}"><div class="pd-track"><div class="pd-fill"></div></div><div class="pd-thumb"></div></div>`}
@@ -623,7 +624,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     const paused = game.state === 'pause', tab = hubTab();
     hub.classList.toggle('paused', paused);
     for (const b of hub.querySelectorAll('[data-hub]')) b.setAttribute('aria-selected', String(b.dataset.hub === tab));
-    hub.querySelector('.pd-hubcash').textContent = name === 'garage' ? '' : welEur(garage.cash);   // the garage shows its own, which flashes what was just bought
+    const hc = hub.querySelector('.pd-hubcash');   // the balance on every tab (Design A); the garage also flashes what was just bought in it (src/garage-ui.js paintTop)
+    hc.textContent = welEur(garage.cash); hc.classList.remove('pop'); hc.classList.toggle('neg', garage.cash < 0);
     if (paused) lastHub = tab;
   }
   function showTab(tab) {   // put a tab's screen up, with no way back but out of the menu
@@ -682,7 +684,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       if (name === 'options') renderControls();
       let want = lastFocus[name];
       if (!want || !want.isConnected || !want.offsetParent) want = focusables(name)[0];
-      if (name === 'garage') want = garageUI.focusEl() || want;   // the garage focuses the current base (step 1) or tab (step 2)
+      if (name === 'garage') want = garageUI.focusEl() || want;
+      if (name === 'options') want = screens.options.querySelector('.pd-otab[aria-selected=true]') || want;   // the column row of the open tab (Design A)   // the garage focuses the current base (step 1) or tab (step 2)
       if (want && name !== 'title') want.focus({ preventScroll: true });
       if (name === 'credits') startRoll();
     } else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -1232,8 +1235,18 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       if (sp.dataset.k !== k) { sp.dataset.k = k; applyLangTo(sp); }
     }
   }
+  // Live preview (Design A): in the pause, while the field of view or the hour is being moved, the menu fades and only that row stays, so the street behind shows the change.
+  // The touched row keeps its place on a dark backing; the menu comes back on release, or 0.8 s after the last pad or key step.
+  let liveT = 0;
+  function livePeek(row, on) {
+    clearTimeout(liveT);
+    const show = on && game.state === 'pause' && cur === 'options';
+    ui.classList.toggle('pd-live', show);
+    for (const r of screens.options.querySelectorAll('.pd-liverow')) if (r !== row || !show) r.classList.remove('pd-liverow');
+    if (show) row.classList.add('pd-liverow');
+  }
   function sliderEvents(row, o) {
-    const sl = row.querySelector('.pd-slider');
+    const sl = row.querySelector('.pd-slider'), live = LIVE.includes(o.key);
     const fromEvent = e => {
       const r = sl.getBoundingClientRect(), t = clamp((e.clientX - r.left - 8) / (r.width - 16), 0, 1);
       const v = clamp(Math.round((o.min + t * (o.max - o.min)) / o.step) * o.step, o.min, o.max);
@@ -1244,25 +1257,27 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     let drag = false, id = -1, x0 = 0, y0 = 0, moved = false;
     sl.addEventListener('pointerdown', e => {
       sl.focus({ preventScroll: true });
-      if (e.pointerType !== 'touch') { drag = true; sl.setPointerCapture(e.pointerId); fromEvent(e); e.preventDefault(); return; }
+      if (e.pointerType !== 'touch') { drag = true; sl.setPointerCapture(e.pointerId); if (live) livePeek(row, true); fromEvent(e); e.preventDefault(); return; }
       id = e.pointerId; x0 = e.clientX; y0 = e.clientY; moved = false;
     });
     sl.addEventListener('pointermove', e => {
       if (drag) return fromEvent(e);
       if (e.pointerId !== id) return;
       const dx = e.clientX - x0, dy = e.clientY - y0;
-      if (Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy)) { drag = true; sl.setPointerCapture(e.pointerId); fromEvent(e); }
+      if (Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy)) { drag = true; sl.setPointerCapture(e.pointerId); if (live) livePeek(row, true); fromEvent(e); }
       else if (Math.abs(dy) > 7) id = -1; // going vertical: the list scrolls
     });
     const end = e => {
       if (e.type === 'pointerup' && !drag && e.pointerId === id && now() - lastListScroll > 160) fromEvent(e); // a tap, not the end of a fling
       drag = false; id = -1;
+      if (live) livePeek(row, false);
     };
     sl.addEventListener('pointerup', end); sl.addEventListener('pointercancel', end);
   }
   function stepSlider(el, dir) {
-    const o = OPTS.find(x => x.key === el.closest('[data-opt]').dataset.opt);
+    const row = el.closest('[data-opt]'), o = OPTS.find(x => x.key === row.dataset.opt);
     setOpt(o.key, +clamp(st[o.key] + dir * o.step, o.min, o.max).toFixed(2), false);
+    if (LIVE.includes(o.key)) { livePeek(row, true); liveT = setTimeout(() => livePeek(row, false), 800); }
   }
   OPTS.forEach(o => { if (o.type === 'slider') sliderEvents(screens.options.querySelector(`[data-opt="${o.key}"]`), o); });
   // The options list is a scroll area with a rail you can see and drag, a fade and a "more below" arrow while there is more.
@@ -1455,7 +1470,9 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (cur === 'credits') { rollPause = now() + 3500; if (dir === 'up' || dir === 'down') { roll.scrollBy({ top: dir === 'up' ? -90 : 90 }); return; } }
     const items = focusables(), a = document.activeElement;
     if (!items.length) return;
+    if (cur === 'garage' && !(a && hub.contains(a)) && garageUI.nav?.(dir)) return;   // the Garage's column layout walks its own groups (src/garage-ui.js nav)
     if (!items.includes(a)) { items[0].focus({ preventScroll: true }); return; }
+    if (cur === 'options' && optNav(a, dir)) return;
     if (a.classList.contains('pd-slider') && (dir === 'left' || dir === 'right')) { stepSlider(a, dir === 'left' ? -1 : 1); return; }
     const r = a.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     let best = null, bs = Infinity;
@@ -1474,13 +1491,35 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (best) { best.focus({ preventScroll: true }); best.scrollIntoView?.({ block: 'nearest' }); }
     else if (dir === 'up' || dir === 'down') (cur === 'options' && optTab === 'controls' ? screens.options.querySelector('.pd-grid') : cur === 'collections' ? colRows : null)?.scrollBy({ top: dir === 'up' ? -90 : 90 });   // lists to read, with little or nothing to focus
   }
+  // Options in the column layout: Up and Down walk the tabs on the left (each opens on focus), Right enters the open panel;
+  // in the panel Left and Right change a choice or step a slider, and Left from a row's first choice goes back to the tabs
+  function optNav(a, dir) {
+    const tabs = [...screens.options.querySelectorAll('.pd-otab')].filter(e => e.offsetParent !== null);
+    if (a.classList.contains('pd-otab')) {
+      if (dir === 'up' || dir === 'down') { const n = tabs[tabs.indexOf(a) + (dir === 'down' ? 1 : -1)]; if (n) { n.focus({ preventScroll: true }); n.click(); } return true; }
+      if (dir === 'right') { const f = [...screens.options.querySelectorAll('.pd-tabp.on [data-nav]')].find(e => e.offsetParent !== null); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView?.({ block: 'nearest' }); } return true; }
+      return dir === 'left';
+    }
+    if (!a.closest('.pd-tabp.on')) return false;
+    const toTab = () => { const t = tabs.find(e => e.getAttribute('aria-selected') === 'true') || tabs[0]; t?.focus({ preventScroll: true }); return true; };
+    if (a.classList.contains('pd-segb') && (dir === 'left' || dir === 'right')) {
+      const seg = [...a.parentElement.querySelectorAll('.pd-segb')].filter(e => !e.hidden && e.offsetParent !== null), n = seg[seg.indexOf(a) + (dir === 'right' ? 1 : -1)];
+      if (n) { n.focus({ preventScroll: true }); n.click(); return true; }
+      return dir === 'left' ? toTab() : true;
+    }
+    if (dir === 'left' && !a.classList.contains('pd-slider')) {   // a field or a button with nothing to its left in the panel
+      const r = a.getBoundingClientRect(), left = [...screens.options.querySelectorAll('.pd-tabp.on [data-nav]')].some(e => { const q = e.getBoundingClientRect(); return e !== a && q.right <= r.left + 2 && q.bottom > r.top && q.top < r.bottom; });
+      if (!left) return toTab();
+    }
+    return false;
+  }
   function input(a) {
     if (busy) return;
     if (game.state === 'over') return; // the sea's game-over overlay handles its own input
     if (game.state === 'play') { if (arrived && (a === 'ok' || a === 'back')) return answerArrival(a === 'ok'); if (a === 'pause' || a === 'back') openPause(); else if (a === 'map') openMap(); return; }
     if (cur === 'title') { if (a === 'ok') leaveTitle(); return; }
     if (a === 'pause' && game.state === 'pause') return closePause();
-    if (a === 'back') { if (cur === 'garage' && garageUI.back()) return; if (cur === 'start' && startView === 'map' && startMap.closePop()) return; if (cur === 'missions' && (closeAsk() || closeCat())) return; if (stack.length) goBack(); else if (game.state === 'pause') closePause(); return; }
+    if (a === 'back') { if (cur === 'garage' && garageUI.back()) return; if (cur === 'options') { const el = document.activeElement, t = screens.options.querySelector('.pd-otab[aria-selected=true]'); if (el && t && el.closest('.pd-tabp.on')) { t.focus({ preventScroll: true }); return; } } if (cur === 'start' && startView === 'map' && startMap.closePop()) return; if (cur === 'missions' && (closeAsk() || closeCat())) return; if (stack.length) goBack(); else if (game.state === 'pause') closePause(); return; }
     if (a === 'ok') { const el = document.activeElement; if (cur && screens[cur] && el && el.closest && (screens[cur].contains(el) || hub.contains(el))) el.click(); return; }
     if (['up', 'down', 'left', 'right'].includes(a)) { if (cur === 'start' && startView === 'map') startMap.key(MAPKEY[a]); else move(a); }
   }

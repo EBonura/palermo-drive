@@ -259,6 +259,10 @@ export function setupGamepad({ game, car, turnFootView }) {
   // LB and RB turn the tabs of a screen (the Garage's categories and the driver's, the tabs of Options), as on a console
   function tabStep(d) {
     const sc = document.querySelector('.pd-screen.on'); if (!sc) return;
+    // the Garage's column layout (Design A): the bumpers turn the band's underlined tabs, from anywhere on the screen; Mezzi and Puteri have none
+    const rail = [...sc.querySelectorAll('[data-gx^="rail:"]')].filter(e => e.offsetParent !== null);
+    if (rail.length >= 2) { const at = rail.findIndex(e => e.getAttribute('aria-pressed') === 'true'), n = rail[(Math.max(0, at) + d + rail.length) % rail.length]; n.focus({ preventScroll: true }); n.click(); return; }
+    if (sc.querySelector('.gx-root.side')) return;
     const tabs = [...sc.querySelectorAll('[data-gx^="tab:"], [data-gx^="dtab:"], .pd-otab')].filter(e => e.offsetParent !== null);
     if (tabs.length < 2) return;
     const at = tabs.findIndex(e => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-selected') === 'true');
