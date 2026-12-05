@@ -597,7 +597,7 @@ export function createVehicle(env) {
     ['punto', { x: 0.32, y: 1.27, z: -0.22 }],
     ['smart', { x: 0.28, y: 1.34, z: 0.02 }],
     ['taxi', sedanEye], ['polizia', sedanEye], ['carab', sedanEye],
-    ['bus', busEye], ['teamBus', busEye],
+    ['bus', busEye], ['busOld', busEye], ['teamBus', busEye],
     ...Object.entries(VEHICLE_FAMILIES).map(([id, family]) => { const [x, y, z] = defineChassisReference(family).cockpit.driverEye; return [id, { x, y, z }]; }),   // Marco's car families, stolen from traffic
   ]);
   function isCameraCar() { return streetData && !previewing ? streetCockpitEyes.has(streetData.model) : !!rig?.A?.cockpitEye; }

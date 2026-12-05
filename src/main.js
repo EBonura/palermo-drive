@@ -552,7 +552,7 @@ function vehicleTypeForStreetModel(model) {
   if (/motorino|monopattino/.test(model)) return 'motorino';
   if (/scooter/.test(model)) return 'scooterone';
   if (/^(ape|apetaxi|apePick|apeCrate|apeFrutta|apeSfincione|apeFood|apePol)$/.test(model)) return 'calessino';
-  if (/^(van|bus|teamBus)$/.test(model)) return 'lapa50';
+  if (/^(van|bus|busOld|teamBus)$/.test(model)) return 'lapa50';
   return 'tascia';
 }
 function closestStealableVehicle(preferred = null) {

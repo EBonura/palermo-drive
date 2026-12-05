@@ -57,7 +57,7 @@ const DIR = { front34: [-0.72, 0.36, 1], side: [-1, 0.06, 0], rear34: [0.8, 0.4,
 renderer.setScissorTest(true);
 let calls = 0, tris = 0;
 views.forEach((v, i) => {
-  const cam = new THREE.PerspectiveCamera(24, VW / VH, 0.1, 200), d = new THREE.Vector3(...(DIR[v] || DIR.front34)).normalize();
+  const cam = new THREE.PerspectiveCamera(24, VW / VH, 0.1, 200), d = new THREE.Vector3(...(DIR[v] || (v.includes(';') ? v.split(';').map(Number) : DIR.front34))).normalize();
   cam.position.copy(c).addScaledVector(d, R / Math.tan(12 * Math.PI / 180) * (v === 'side' ? 0.86 : 0.98)); cam.lookAt(c);
   renderer.setViewport(i * VW, 0, VW, VH); renderer.setScissor(i * VW, 0, VW, VH);
   renderer.shadowMap.enabled = false; scene.remove(ground); renderer.info.reset(); renderer.render(scene, cam);   // the vehicle alone: its own draw calls and triangles

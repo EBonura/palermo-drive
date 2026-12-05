@@ -7,7 +7,7 @@
 export const FOOT = 255, STREET_BASE = 128;
 export const STREET_MODELS = ['panda', 'punto', 'smart', 'taxi', 'van', 'bus', 'vespa', 'vespaB', 'apePick', 'apeCrate', 'apeFood', 'apeFrutta', 'apeSfincione',
   'carrozza', 'carrozzaTour', 'carretto', 'polizia', 'carab', 'apePol', 'monopattino', 'teamBus',
-  'city-micro', 'modern-hatch', 'compact-suv', 'station-wagon', 'urban-coupe', 'delivery-minivan'];
+  'city-micro', 'modern-hatch', 'compact-suv', 'station-wagon', 'urban-coupe', 'delivery-minivan', 'busOld'];
 export const streetCode = model => { const i = STREET_MODELS.indexOf(model); return i < 0 ? -1 : STREET_BASE + i; };
 export const streetModel = code => code >= STREET_BASE && code < STREET_BASE + STREET_MODELS.length ? STREET_MODELS[code - STREET_BASE] : null;
 // a colour (0xRRGGBB) in one byte and back: enough to tell a red Punto from a white one

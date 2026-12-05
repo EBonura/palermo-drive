@@ -69,13 +69,14 @@ const TYPES = {
 TYPES.vespaB = { ...TYPES.vespa, model: 'vespaB' };
 TYPES.bus.hy = 3.6;
 // Police (src/police.js): copV is the speed they reach when boxing the lapa in off the road graph.
+TYPES.busOld = { ...TYPES.bus, model: 'busOld', cols: [['#ece3c2', 3], ['#e6dcb8', 1]] };   // the cream bus of before (the 806 to Mondello): another model, the same bus in every other way (a vehicle's name stays 'bus')
 TYPES.polizia = { model: 'polizia', L: 4.5, W: 1.78, mass: 1.3, circ: [[1.4, 0.95], [0, 0.95], [-1.4, 0.95]], cols: [['#f2f2f0', 1]], rmin: 4.8, copV: 25 };
 TYPES.carab = { ...TYPES.polizia, model: 'carab', cols: [['#1f2f5c', 1]] };
 TYPES.apePol = { model: 'apePol', L: 3.2, W: 1.4, mass: 0.9, circ: [[0.8, 0.78], [-0.7, 0.78]], vf: 0.75, a: 1.8, rmin: 3.6, vcap: 12, ped: true, copV: 12, cols: [['#e3ebf3', 1]] };
 // Lookouts and the team bus (src/gags.js)
 TYPES.monopattino = { model: 'monopattino', L: 1.2, W: 0.55, mass: 0.2, circ: [[0.3, 0.4], [-0.2, 0.4]], vf: 1.15, a: 3.0, T: 0.7, s0: 1.0, rmin: 2.2, scooter: true, ped: true, hy: 1.95,
   cols: [['#c23b3b', 2], ['#2f6f9a', 2], ['#2a2a2c', 2], ['#d8c36a', 1], ['#5a7a4a', 1], ['#e8559a', 1]] };
-TYPES.teamBus = { ...TYPES.bus, model: 'teamBus', cols: [['#ee6aa6', 1]] };
+TYPES.teamBus = { ...TYPES.bus, model: 'teamBus', cols: [['#3c3c40', 1]] };   // the team's coach, matt black
 TYPES.arrotino = { ...TYPES.apeCrate, cols: [['#c2362c', 1]], vcap: 7 };   // l'arrotino, the knife-grinder (src/arrotini.js, his loudspeaker is src/city-audio.js): an Ape that goes round a loop of its own
 // Marco's six car families (assets/vehicles/vehicle-families.json), with the same paint choices as the hatchbacks
 const FAMILIES = Object.values(VEHICLE_FAMILIES).filter(f => f.traffic);
@@ -248,7 +249,8 @@ Object.assign(MODELS, buildPoliceModels());
   const TEAM_ROW = ROWS.length; if (BUS_ROUTES.length) ROWS.push({ ref: '', to: 'ROSANERO' });   // the team bus's LED board
   // LED destination boards: one atlas row per line, picked per instance
   const SIGN_ROW = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
-  let SIGN = null, SIGN_T = null;
+  const SIGN_ROW_O = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);   // the old bus's
+  let SIGN = null, SIGN_T = null, SIGN_O = null;
   if (ROWS.length) {
     const cv = document.createElement('canvas'), W = 128, H = 16;
     cv.width = W * 2; cv.height = H * 2 * ROWS.length;
@@ -274,10 +276,13 @@ Object.assign(MODELS, buildPoliceModels());
     SIGN = new THREE.InstancedMesh(geo, mat, CAP);
     SIGN.instanceMatrix = MESH.bus.instanceMatrix; SIGN.count = 0; SIGN.frustumCulled = false;
     SIGN_ROW.setUsage(THREE.DynamicDrawUsage); scene.add(SIGN);
-    const geoT = busSignGeometry(); geoT.setAttribute('row', new THREE.InstancedBufferAttribute(new Float32Array(CAP).fill(TEAM_ROW), 1));
+    const geoO = busSignGeometry(); geoO.setAttribute('row', SIGN_ROW_O);
+    SIGN_O = new THREE.InstancedMesh(geoO, mat, CAP);
+    SIGN_O.instanceMatrix = MESH.busOld.instanceMatrix; SIGN_O.count = 0; SIGN_O.frustumCulled = false; SIGN_ROW_O.setUsage(THREE.DynamicDrawUsage); scene.add(SIGN_O);
+    const geoT = busSignGeometry(true); geoT.setAttribute('row', new THREE.InstancedBufferAttribute(new Float32Array(CAP).fill(TEAM_ROW), 1));
     SIGN_T = new THREE.InstancedMesh(geoT, mat, CAP);
     SIGN_T.instanceMatrix = MESH.teamBus.instanceMatrix; SIGN_T.count = 0; SIGN_T.frustumCulled = false; scene.add(SIGN_T);
-    SIGN.name = SIGN_T.name = 'traffic_sign';
+    SIGN.name = SIGN_T.name = SIGN_O.name = 'traffic_sign';
   }
   for (const t of Object.values(TYPES)) t.colObjs = t.cols.map(([h, w]) => [new THREE.Color(h), w]);
 
@@ -431,7 +436,8 @@ Object.assign(MODELS, buildPoliceModels());
   function trySpawnBus(name = 'bus', cands = null) {   // cands: [plan, edge index] pairs to choose from instead of the bus lines (the tourist carrozze)
     if (!cands && !busCand.length) return false;
     const list = cands || (name === 'bus' && busStopCand.length && Math.random() < 0.7 ? busStopCand : busCand); // most buses start a little before a stop
-    const [pl, i] = list[(Math.random() * list.length) | 0], e = pl.edges[i], ty = TYPES[name];
+    const [pl, i] = list[(Math.random() * list.length) | 0], e = pl.edges[i];
+    const ty = name === 'bus' && ((pl.old ??= ROWS[pl.row]?.ref === '806') || Math.random() < 0.2) ? TYPES.busOld : TYPES[name];   // the 806 is always the old cream bus, and one in five elsewhere
     const t = ty.L * 0.5 + 1 + Math.random() * Math.max(0, e.len - ty.L - 2);
     const x = NX[e.a] + e.dx * t + e.rx * Math.min(e.w / 4, 2.6), z = NZ[e.a] + e.dz * t + e.rz * Math.min(e.w / 4, 2.6);
     const dc = hyp2(x - camera.position.x, z - camera.position.z);
@@ -634,8 +640,8 @@ Object.assign(MODELS, buildPoliceModels());
   function circGap(v, o, ahead) {   // the least distance between the collision circles of v (moved ahead metres on) and of o (the lapa: its two circles)
     const s = Math.sin(v.h), c = Math.cos(v.h), vx = v.x + s * ahead, vz = v.z + c * ahead, pl = o === 'player', os = Math.sin(pl ? car.th : o.h), oc = Math.cos(pl ? car.th : o.h), oc2 = pl ? null : o.ty.circ;
     let m = 1e9;
-    for (const [zo, r] of v.ty.circ) for (let j = 0, nj = pl ? 2 : oc2.length; j < nj; j++) {
-      const zo2 = pl ? (j ? -PAX : PAX) : oc2[j][0], r2 = pl ? PR : oc2[j][1], ox = (pl ? car.x : o.x) + os * zo2, oz = (pl ? car.z : o.z) + oc * zo2;
+    for (const [zo, r] of v.ty.circ) for (let j = 0, nj = pl ? F.a.length : oc2.length; j < nj; j++) {
+      const zo2 = pl ? F.a[j] : oc2[j][0], r2 = pl ? F.r : oc2[j][1], ox = (pl ? car.x : o.x) + os * zo2, oz = (pl ? car.z : o.z) + oc * zo2;
       const d = hyp2(vx + s * zo - ox, vz + c * zo - oz) - r - r2; if (d < m) m = d;
     }
     return m;
@@ -1193,12 +1199,12 @@ Object.assign(MODELS, buildPoliceModels());
       A[o + 8] = s * cp; A[o + 9] = -sp; A[o + 10] = c * cp; A[o + 11] = 0;
       // the simulation steps 30 times a second: on a faster screen the vehicle is drawn where it has got to since the last step, or it would judder against the camera
       A[o + 12] = px; A[o + 13] = py; A[o + 14] = pz; A[o + 15] = 1;
-      if (v.name === 'bus') SIGN_ROW.array[n] = v.plan ? v.plan.row : v.row || 0;
+      if (v.name === 'bus') (m === MESH.bus ? SIGN_ROW : SIGN_ROW_O).array[n] = v.plan ? v.plan.row : v.row || 0;
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
       if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; m.instanceColor.needsUpdate = true; }
     }
     for (const k in MESH) { const m = MESH[k]; if (!m.count) continue; const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true; }   // only the slots in use, and nothing for a model with no vehicle on the road
-    if (SIGN) { SIGN.count = MESH.bus.count; if (SIGN.count) SIGN_ROW.needsUpdate = true; SIGN_T.count = MESH.teamBus.count; }
+    if (SIGN) { SIGN.count = MESH.bus.count; if (SIGN.count) SIGN_ROW.needsUpdate = true; SIGN_O.count = MESH.busOld.count; if (SIGN_O.count) SIGN_ROW_O.needsUpdate = true; SIGN_T.count = MESH.teamBus.count; }
     DECAL.count = MESH.apePol.count; CART_DECAL.count = MESH.carretto.count;
   }
 
@@ -1385,7 +1391,7 @@ Object.assign(MODELS, buildPoliceModels());
     police.collide(pc);
     const sn = Math.sin(pc.th), cs = Math.cos(pc.th);
     for (let i = 0; i < vs.length; i++) {
-      const v = vs[i], ty = v.ty, dx = v.x - pc.x, dz = v.z - pc.z, reach = ty.L / 2 + 2.6;
+      const v = vs[i], ty = v.ty, dx = v.x - pc.x, dz = v.z - pc.z, reach = ty.L / 2 + F.reach;
       if (v.fly || dx * dx + dz * dz > reach * reach) continue;
       let touched = false;
       const vsn = Math.sin(v.h), vcs = Math.cos(v.h);
@@ -1571,6 +1577,7 @@ Object.assign(MODELS, buildPoliceModels());
       const extras = [];
       if (model === 'bus' && SIGN) extras.push({ geometry: SIGN.geometry, material: SIGN.material, row: 0 });
       if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
+      if (model === 'busOld' && SIGN_O) extras.push({ geometry: SIGN_O.geometry, material: SIGN_O.material, row: 0 });
       if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       return { model, geometry: MODELS[model], material: MAT, extras };
@@ -1578,7 +1585,7 @@ Object.assign(MODELS, buildPoliceModels());
     takeVehicle(v) {
       const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;
       const model = v.ty.model, extras = [];
-      if (model === 'bus' && SIGN) extras.push({ geometry: SIGN.geometry, material: SIGN.material, row: v.plan ? v.plan.row : v.row || 0 });
+      if ((model === 'bus' || model === 'busOld') && SIGN) extras.push({ geometry: SIGN.geometry, material: SIGN.material, row: v.plan ? v.plan.row : v.row || 0 });
       if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
       if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });

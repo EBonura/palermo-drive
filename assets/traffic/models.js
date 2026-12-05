@@ -128,56 +128,114 @@ function taxi() {
 
 const van = () => hatch(VAN);
 
-// The city bus: the twelve-metre, three-door, low-floor bus of the AMAT fleet (the methane Urbanway class of 2019), in the company's white with a blue sill and an
-// orange line under the glass. Short front overhang and long wheelbase (axles 2.7 m from the nose and 3.1 m from the tail), big wheels in their arches, one band of
-// black bonded glass down each side, three double doors on the kerb side only (the driver's right, -x): ahead of the front axle, between the axles, behind the rear
-// one. A deep screen over a black mask with the lamps in it, the destination display's black housing over the screen, mirrors hanging from their arms; at the back
-// the engine tower closes the driver's side corner, a short high rear window over the engine cover, lamps up the corners. On the roof the fairing of the methane
-// tanks ahead and the air conditioning behind it. o: { band, stripe, roof } = [colour, tint] of the sill band, of the line under the glass and of the roof (the team bus).
+// The city bus of AMAT, twelve metres, low floor, after photographs of the fleet. bus(): the present one (the Citymood class): an orange face and front corners, a deep
+// blue bumper and skirt, white flanks (the instance colour) over the blue, one band of black bonded glass, the black destination display in the top of a deep screen,
+// lamp clusters in silver housings, three double doors on the kerb side only (the driver's right, -x): ahead of the front axle, between the axles, behind the rear one.
+// bus({ old: true }): the one before it, as it ran on the 806 to Mondello: cream flanks and roof (the instance colour), the whole front end orange back to the first
+// door, a blue band along the sill whose top rolls in waves and rises to the tail, an orange strip under it, two doors (front and middle), the engine's louvres low on
+// the driver's side. Both: axles 2.7 m from the nose and 3.1 m from the tail, big wheels in their arches, mirrors hanging from their arms, the engine tower closing
+// the driver's side rear corner, a short high rear window over the engine cover, lamps up the corners, the air conditioning and the tanks' fairing on the roof.
 function bus(o = {}) {
-  const b = new MB(), hw = 1.25, f = 5.9, C = [0, 1.6, 0], body = [WHITE, 1], band = o.band || [col('#1d4f9e'), 0], stripe = o.stripe || [col('#ee8a1d'), 0], roof = o.roof || [col('#e4e3de'), 0];
+  const old = !!o.old, b = new MB(), hw = 1.25, f = 5.9, C = [0, 1.6, 0], body = [WHITE, 1], blue = [col(old ? '#22389c' : '#1b2f96'), 0], org = [col(old ? '#f0900f' : '#ec6d12'), 0], roof = old ? body : [col('#e6e5e0'), 0];
   const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t), glass = [col('#1c2730'), 0], blk = [BLACK, 0], dark = [DARK, 0], dg = [col('#36444f'), 0];
-  const R = 0.5, wz = [3.2, -2.82], y0 = 0.32, yB = 0.66, yL = 1.1, yS = 1.2, yW = 1.3, yT = 2.46, yE = 2.86, H = 3.0, zc = f - 0.3, xn = hw - 0.14;   // wheel radius and axles; sill, top of the blue band, of the skirt, of the orange line, of the waist, of the glass, eave, roof; where the nose's cut corners start
+  const R = 0.5, wz = [3.2, -2.82], y0 = 0.32, yS = 0.46, yB = 0.74, yL = 1.1, yW = 1.3, yT = 2.46, yE = 2.86, H = 3.0, zc = f - 0.3, xn = hw - 0.14, zo = 4.05;   // wheel radius and axles; sill, top of the old bus's orange strip, of the blue band, of the skirt, of the waist, of the glass, eave, roof; where the nose's cut corners start; where the orange of the front end stops
   const side = (s, z1, z2, ya, yb, m, dx = 0) => q([[s * (hw + dx), ya, z1], [s * (hw + dx), yb, z1], [s * (hw + dx), yb, z2], [s * (hw + dx), ya, z2]], m, [0, (ya + yb) / 2, (z1 + z2) / 2]);
   const ra = R + 0.07, t0 = Math.asin((y0 - R) / ra), arch = zw => Array.from({ length: 5 }, (_, i) => { const t = t0 + (Math.PI - 2 * t0) * i / 4; return [zw + ra * Math.cos(t), R + ra * Math.sin(t)]; });
   const A = wz.map(arch), xi = hw - 0.42;
   const yAt = (a, z) => { for (let i = 0; i < 4; i++) if (z <= a[i][0] + 1e-9 && z >= a[i + 1][0] - 1e-9) return a[i][1] + (a[i + 1][1] - a[i][1]) * (a[i][0] - z) / (a[i][0] - a[i + 1][0]); return y0; };
   const bot = z => { for (const a of A) if (z < a[0][0] && z > a[4][0]) return yAt(a, z); return y0; };
-  const cuts = [zc, -f, ...A.flatMap(a => a.map(p => p[0]))].sort((u, v) => v - u);
+  const cuts = [zc, zo, -f, ...A.flatMap(a => a.map(p => p[0]))].sort((u, v) => v - u), low = old ? [[y0, yS, org], [yS, yB, blue]] : [[y0, yB, blue]];   // the bumper's colours, nose and tail
+  const spans = [[zc, wz[0] + ra + 0.02], [wz[0] - ra - 0.02, wz[1] + ra + 0.02], [wz[1] - ra - 0.02, -f]], wave = z => 0.72 + 0.3 * (f - z) / (2 * f);   // the sill between the arches; the old band's top rises to the tail
   for (const s of [1, -1]) {
     const zg = s > 0 ? -f + 1.25 : -f + 0.3;                                                                               // where the glass ends: at the engine tower on the driver's side
-    for (let i = 0; i < cuts.length - 1; i++) { const z1 = cuts[i], z2 = cuts[i + 1]; q([[s * hw, bot(z1 - 1e-5), z1], [s * hw, yL, z1], [s * hw, yL, z2], [s * hw, bot(z2 + 1e-5), z2]], body, [0, 0.7, (z1 + z2) / 2]); }   // skirt, round the arches
+    for (let i = 0; i < cuts.length - 1; i++) { const z1 = cuts[i], z2 = cuts[i + 1]; q([[s * hw, bot(z1 - 1e-5), z1], [s * hw, yL, z1], [s * hw, yL, z2], [s * hw, bot(z2 + 1e-5), z2]], z2 >= zo ? org : body, [0, 0.7, (z1 + z2) / 2]); }   // skirt, round the arches
     for (const a of A) { for (let i = 0; i < 4; i++) q([[s * hw, a[i][1], a[i][0]], [s * hw, a[i + 1][1], a[i + 1][0]], [s * xi, a[i + 1][1], a[i + 1][0]], [s * xi, a[i][1], a[i][0]]], dark, [s * hw, 3, (a[i][0] + a[i + 1][0]) / 2]);
       q(a.map(([z, y]) => [s * xi, y, z]), dark, [0, R, a[2][0]]); }                                                    // the wells
-    for (const [z1, z2] of [[zc, wz[0] + ra + 0.02], [wz[0] - ra - 0.02, wz[1] + ra + 0.02], [wz[1] - ra - 0.02, -f]]) side(s, z1, z2, y0, yB, band, 0.005);   // the blue band along the sill, between the arches
-    side(s, zc, -f, yL, yS, stripe); side(s, zc, -f, yS, yW, body); side(s, zc, -f, yT, yE, body); side(s, zc, zg, yW, yT, glass); side(s, zg, -f, yW, yT, body);   // the orange line, waist, cove, the glass and its end
-    // the nose's cut corner: bumper, mask, glass, cove
-    for (const [ya, yb, m] of [[y0, 0.6, dark], [0.6, 1.16, body], [1.16, 2.62, glass], [2.62, yE, blk]]) q([[s * hw, ya, zc], [s * hw, yb, zc], [s * xn, yb, f], [s * xn, ya, f]], m);
-    q([[s * hw, yE, zc], [s * hw, yE, -f], [s * (hw - 0.16), H, -f + 0.12], [s * (hw - 0.16), H, zc - 0.05]], roof); q([[s * hw, yE, zc], [s * xn, yE, f], [s * (hw - 0.16), H, zc - 0.05]], roof);   // the roof's canted edge
-    q(rectAt(s * 0.84 - 0.19, s * 0.84 + 0.19, 0.7, 0.96, f + 0.012), [LAMP, 0]); q(rectAt(s * 0.54 - 0.07, s * 0.54 + 0.07, 0.7, 0.96, f + 0.012), [col('#e8891c'), 0]);                     // lamps in the mask
+    for (const [z1, z2] of spans) {                                                                                       // the blue along the sill, between the arches
+      if (!old) { side(s, z1, z2, y0, yB, blue, 0.005); continue; }
+      side(s, z1, z2, y0, yS, org, 0.005);
+      const n = Math.max(2, Math.round((z1 - z2) / 0.8)), top = i => wave(z1 + (z2 - z1) * i / n) + (i & 1 ? 0.1 : -0.06);
+      for (let i = 0; i < n; i++) { const za = z1 + (z2 - z1) * i / n, zb = z1 + (z2 - z1) * (i + 1) / n; q([[s * (hw + 0.005), yS, za], [s * (hw + 0.005), top(i), za], [s * (hw + 0.005), top(i + 1), zb], [s * (hw + 0.005), yS, zb]], blue, [0, 0.6, (za + zb) / 2]); }
+    }
+    side(s, zc, zo, yL, yW, org); side(s, zo, -f, yL, yW, body); side(s, zc, zo, yT, yE, org); side(s, zo, -f, yT, yE, body); side(s, zc, zg, yW, yT, glass); side(s, zg, -f, yW, yT, body);   // waist, cove, the glass and its end
+    // the nose's cut corner: bumper, face, the screen's wrapped end (a painted pillar on the old bus), cove
+    for (const [ya, yb, m] of [...low, [yB, 1.18, org], [1.18, 2.62, old ? org : glass], [2.62, yE, org]]) q([[s * hw, ya, zc], [s * hw, yb, zc], [s * xn, yb, f], [s * xn, ya, f]], m);
+    q([[s * hw, yE, zc], [s * hw, yE, -f], [s * (hw - 0.16), H, -f + 0.12], [s * (hw - 0.16), H, zc - 0.05]], roof); q([[s * hw, yE, zc], [s * xn, yE, f], [s * (hw - 0.16), H, zc - 0.05]], org);   // the roof's canted edge
+    if (!old) q([[s * 0.5, 0.8, f + 0.012], [s * 1.08, 0.8, f + 0.012], [s * 1.08, 1.14, f + 0.012], [s * 0.66, 1.14, f + 0.012]], [col('#b9bdc2'), 0]);                                  // the lamp cluster's silver housing
+    q(rectAt(s * 0.86 - 0.15, s * 0.86 + 0.15, 0.86, 1.06, f + 0.02), [LAMP, 0]);                                                                                                           // lamps
     q(rectAt(s * (hw - 0.13) - 0.08, s * (hw - 0.13) + 0.08, 0.78, 1.5, -f - 0.012), [TAIL, 0]); q(rectAt(s * (hw - 0.13) - 0.08, s * (hw - 0.13) + 0.08, 2.5, 2.72, -f - 0.012), [TAIL, 0]);   // lamps up the rear corners, and the high ones
-    b.box(s * (hw + 0.22) - 0.05, s * (hw + 0.22) + 0.05, 1.7, 2.3, f - 0.02, f + 0.1, DARK);                                                                                                // mirrors hanging from their arms
-    q([[s * (hw - 0.1), 2.52, f + 0.05], [s * (hw + 0.26), 2.3, f + 0.05], [s * (hw + 0.26), 2.22, f + 0.05], [s * (hw - 0.1), 2.44, f + 0.05]], dark, [s * hw, 2.4, f - 1]);
+    b.box(s * (hw + 0.22) - 0.05, s * (hw + 0.22) + 0.05, 1.62, 2.3, f - 0.02, f + 0.12, BLACK);                                                                                             // mirrors hanging from their arms
+    q([[s * (hw - 0.1), 2.56, f + 0.05], [s * (hw + 0.26), 2.3, f + 0.05], [s * (hw + 0.26), 2.2, f + 0.05], [s * (hw - 0.1), 2.46, f + 0.05]], blk, [s * hw, 2.4, f - 1]);
     for (const z of wz) carWheel(b, s * (hw - 0.17), z, R, 0.3);
   }
-  for (const [z1, z2] of [[5.45, 4.15], [0.45, -0.85], [-3.65, -4.95]]) {   // the doors (kerb side): two glazed leaves each, down to the floor
+  for (const [z1, z2] of old ? [[5.45, 4.15], [0.45, -0.85]] : [[5.45, 4.15], [0.45, -0.85], [-3.65, -4.95]]) {   // the doors (kerb side): two glazed leaves each, down to the floor
     const zm = (z1 + z2) / 2;
     side(-1, z1, zm + 0.02, 0.44, yT - 0.04, dg, 0.012); side(-1, zm - 0.02, z2, 0.44, yT - 0.04, dg, 0.012);
   }
   side(1, 5.3, 4.25, 1.14, yT - 0.1, dg, 0.012);                                                                          // the driver's window, deeper than the rest
   side(1, -f + 1.1, -f + 0.2, 1.5, 2.3, dark, 0.012);                                                                     // the engine tower's grille
-  // nose: bumper, mask, screen, the display's housing; tail: bumper, engine cover, glass, cove
-  for (const [ya, yb, m] of [[y0, 0.6, dark], [0.6, 1.16, body], [1.16, 2.62, glass], [2.62, H, blk]]) q(rectAt(-xn, xn, ya, yb, f), m);
-  q(rectAt(-xn + 0.04, xn - 0.04, 0.66, 1.0, f + 0.006), blk);
-  for (const [ya, yb, m] of [[y0, 0.62, dark], [0.62, 1.72, body], [1.72, 2.42, glass], [2.42, yE, body]]) q(rectAt(-hw, hw, ya, yb, -f), m);
-  q(rectAt(-0.85, 0.85, 0.76, 1.36, -f - 0.012), dark); q(rectAt(-0.26, 0.26, 0.4, 0.54, -f - 0.012), [col('#e9e6d8'), 0]); q(rectAt(-0.26, 0.26, 0.4, 0.54, f + 0.012), [col('#e9e6d8'), 0]);
+  if (old) side(1, -0.95, -1.95, 0.9, 1.28, [col('#8f8f88'), 0], 0.012);                                                  // the engine's louvres, low on the driver's side
+  // nose: bumper, face, screen, the display's housing; tail: bumper, engine cover, glass, cove
+  for (const [ya, yb, m] of [...low, [yB, 1.18, org], [1.18, 2.62, glass], [2.62, H, blk]]) q(rectAt(-xn, xn, ya, yb, f), m);
+  for (const [ya, yb, m] of [...low, [yB, 1.72, body], [1.72, 2.42, glass], [2.42, yE, body]]) q(rectAt(-hw, hw, ya, yb, -f), m);
+  q(rectAt(-0.85, 0.85, 0.82, 1.4, -f - 0.012), dark); q(rectAt(-0.26, 0.26, 0.5, 0.64, -f - 0.012), [col('#e9e6d8'), 0]); q(rectAt(-0.26, 0.26, 0.5, 0.64, f + 0.012), [col('#e9e6d8'), 0]);
   q([[-hw + 0.16, H, zc - 0.05], [hw - 0.16, H, zc - 0.05], [hw - 0.16, H, -f + 0.12], [-hw + 0.16, H, -f + 0.12]], roof);                                                                   // roof
-  q([[-xn, yE, f], [xn, yE, f], [hw - 0.16, H, zc - 0.05], [-hw + 0.16, H, zc - 0.05]], [BLACK, 0]); q([[-hw, yE, -f], [hw, yE, -f], [hw - 0.16, H, -f + 0.12], [-hw + 0.16, H, -f + 0.12]], roof);
+  q([[-xn, yE, f], [xn, yE, f], [hw - 0.16, H, zc - 0.05], [-hw + 0.16, H, zc - 0.05]], org); q([[-hw, yE, -f], [hw, yE, -f], [hw - 0.16, H, -f + 0.12], [-hw + 0.16, H, -f + 0.12]], roof);
   q([[-hw, y0, -f], [hw, y0, -f], [hw, y0, zc], [-hw, y0, zc]], dark, [0, 1, 0]);                                                                                                             // floor
-  for (const [x, y, z0, z1] of [[0.98, 3.3, 0.5, 4.9], [0.8, 3.26, -3.4, -0.9]]) b.prism([-x, x, z0, z1], H, [-x + 0.1, x - 0.1, z0 + 0.25, z1 - 0.12], y, roof[0], roof[1]);                 // the methane tanks' fairing, the air conditioning
+  for (const [x, y, z0, z1] of [[0.98, 3.3, 0.5, 4.9], [0.8, 3.26, -3.4, -0.9]]) b.prism([-x, x, z0, z1], H, [-x + 0.1, x - 0.1, z0 + 0.25, z1 - 0.12], y, roof[0], roof[1]);                 // the tanks' fairing, the air conditioning
   return b;
 }
 const rectAt = (x0, x1, y0, y1, z) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]];
+
+// The team's coach, after photographs of the one Palermo travels in: a high-floor touring coach twelve metres long, matt black all over (the instance colour), the
+// glass a black band high along the flanks that drops at the cab, a tall raked screen between painted pillars, the mirrors hanging ahead of it from long arms off the
+// roof's corners, one door on the kerb side (the driver's right, -x) behind the screen, luggage flaps low between the axles and the engine's louvres behind the rear
+// one, polished hub caps. The livery: three pale pink slashes that lean back across the rear half of each flank, the first right up to the eave, and the team's name
+// in gold under the windows ahead of them, as a row of seven gold blocks (no letters, no crest, no maker's badge).
+function coach() {
+  const b = new MB(), hw = 1.25, f = 5.9, C = [0, 1.8, 0], body = [WHITE, 1], flap = [col('#cfcfcf'), 1], glass = [col('#07090c'), 0], dark = [col('#0e0e10'), 0], dg = [col('#161c22'), 0], pink = [col('#f7b4d3'), 0], gold = [col('#e0b535'), 0];
+  const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t);
+  const R = 0.52, wz = [3.2, -2.7], y0 = 0.34, yL = 1.3, yW = 1.8, yT = 3.0, yE = 3.2, H = 3.44, zc = f - 0.28, xn = hw - 0.16, xr = hw - 0.3, rk = y => Math.max(0, y - yL) * 0.36, zR = f - rk(H) - 0.22;   // wheels; sill, foot of the screen, of the side glass, its top, eave, roof; the nose's cut corners; the screen leans 0.36 m back per metre
+  const sp = (s, pts, m, dx = 0) => q(pts.map(([z, y]) => [s * (hw + dx), y, z]), m, [0, pts[0][1], pts[0][0]]);          // a flat piece of a flank, as [z, y] corners
+  const ra = R + 0.07, t0 = Math.asin((y0 - R) / ra), arch = zw => Array.from({ length: 5 }, (_, i) => { const t = t0 + (Math.PI - 2 * t0) * i / 4; return [zw + ra * Math.cos(t), R + ra * Math.sin(t)]; });
+  const A = wz.map(arch), xi = hw - 0.44;
+  const yAt = (a, z) => { for (let i = 0; i < 4; i++) if (z <= a[i][0] + 1e-9 && z >= a[i + 1][0] - 1e-9) return a[i][1] + (a[i + 1][1] - a[i][1]) * (a[i][0] - z) / (a[i][0] - a[i + 1][0]); return y0; };
+  const bot = z => { for (const a of A) if (z < a[0][0] && z > a[4][0]) return yAt(a, z); return y0; };
+  const cuts = [zc, -f, ...A.flatMap(a => a.map(p => p[0]))].sort((u, v) => v - u);
+  for (const s of [1, -1]) {
+    for (let i = 0; i < cuts.length - 1; i++) { const z1 = cuts[i], z2 = cuts[i + 1]; sp(s, [[z1, bot(z1 - 1e-5)], [z1, yL], [z2, yL], [z2, bot(z2 + 1e-5)]], body); }   // the lower flank, round the arches
+    for (const a of A) { for (let i = 0; i < 4; i++) q([[s * hw, a[i][1], a[i][0]], [s * hw, a[i + 1][1], a[i + 1][0]], [s * xi, a[i + 1][1], a[i + 1][0]], [s * xi, a[i][1], a[i][0]]], dark, [s * hw, 3, (a[i][0] + a[i + 1][0]) / 2]);
+      q(a.map(([z, y]) => [s * xi, y, z]), dark, [0, R, a[2][0]]); }                                                    // the wells
+    sp(s, [[zc, yL], [4.9, yL], [4.4, yW], [4.4, yT], [zc - rk(yT), yT]], glass); sp(s, [[4.9, yL], [4.4, yL], [4.4, yW]], body);   // the cab's deep glass, stepping up to the saloon's
+    sp(s, [[4.4, yL], [4.4, yW], [-f, yW], [-f, yL]], body); sp(s, [[4.4, yW], [4.4, yT], [-f + 0.45, yT], [-f + 0.45, yW]], glass); sp(s, [[-f + 0.45, yW], [-f + 0.45, yT], [-f, yT], [-f, yW]], body);
+    sp(s, [[zc - rk(yT), yT], [zc - rk(yE), yE], [-f, yE], [-f, yT]], body);                                              // cove
+    q([[s * hw, yE, zc - rk(yE)], [s * hw, yE, -f], [s * xr, H, -f + 0.1], [s * xr, H, zR]], body); q([[s * xn, yE, f - rk(yE)], [s * hw, yE, zc - rk(yE)], [s * xr, H, zR]], body);   // the roof's canted edge, the dome's corner
+    for (const [ya, yb, m] of [[y0, 0.62, dark], [0.62, yL, body]]) q([[s * hw, ya, zc], [s * hw, yb, zc], [s * xn, yb, f], [s * xn, ya, f]], m);                     // the nose's cut corner, and the screen's pillar over it
+    q([[s * hw, yL, zc], [s * hw, yE, zc - rk(yE)], [s * xn, yE, f - rk(yE)], [s * xn, yL, f]], body);
+    for (let i = 0; i < 3; i++) sp(s, [[2.47 - i * 1.5, 0.46], [2.47 - i * 1.5, 1.22], [1.01 - i * 1.5, 1.22], [1.01 - i * 1.5, 0.46]], flap, 0.006);                   // luggage flaps
+    for (const z of [-3.5, -4.6]) sp(s, [[z, 0.7], [z, 1.26], [z - 1, 1.26], [z - 1, 0.7]], dark, 0.006);                                                              // the engine's louvres
+    for (let i = 0; i < 7; i++) sp(s, [[3.3 - i * 0.35, 1.38], [3.3 - i * 0.35, 1.68], [3.03 - i * 0.35, 1.68], [3.03 - i * 0.35, 1.38]], gold, 0.008);              // the name in gold
+    for (const P of [[[0.8, y0], [-0.1, y0], [-1.25, 2.2], [-0.25, 2.2]], [[-0.25, 2.2], [-1.25, 2.2], [-2.5, 3.0], [-0.95, yE]],                                      // the three pink slashes, each bending back at its top
+      [[-0.4, y0], [-1.2, y0], [-2.1, 1.6], [-1.25, 1.6]], [[-1.25, 1.6], [-2.1, 1.6], [-3.3, 2.3], [-1.9, 2.5]],
+      [[-1.45, y0], [-2.08, y0], [-2.2, 0.9], [-1.84, 0.9]], [[-1.84, 0.9], [-2.2, 0.9], [-2.72, 1.16], [-3.6, 1.65], [-2.3, 1.55]]]) sp(s, P, pink, 0.012);
+    q(rectAt(s * 0.84 - 0.2, s * 0.84 + 0.2, 0.72, 0.92, f + 0.012), [LAMP, 0]);                                                                                           // lamps
+    q(rectAt(s * (hw - 0.17) - 0.09, s * (hw - 0.17) + 0.09, 1.0, 1.72, -f - 0.012), [TAIL, 0]);
+    const ax = s * (hw - 0.02), ay = 3.08, az = zc - rk(3.08), mx = s * (hw + 0.34), my = 2.84, mz = f + 0.22, t = 0.045, ring = (x, y, z) => [[x - t, y - t, z], [x + t, y - t, z], [x + t, y + t, z], [x - t, y + t, z]];
+    b.hexa([...ring(ax, ay, az), ...ring(mx, my, mz)], dark[0]); b.box(mx - 0.07, mx + 0.07, 2.2, 2.86, mz - 0.07, mz + 0.07, dark[0]);                                   // the mirror on its long arm
+    for (const z of wz) carWheel(b, s * (hw - 0.17), z, R, 0.32);
+  }
+  sp(-1, [[5.45, 0.44], [5.45, 1.72], [4.95, yT - 0.04], [4.5, yT - 0.04], [4.5, 0.44]], dg, 0.012);                       // the door (kerb side)
+  // nose: bumper, face, the raked screen, the dome; tail: bumper, engine cover, glass, cove
+  for (const [ya, yb, m] of [[y0, 0.62, dark], [0.62, yL, body]]) q(rectAt(-xn, xn, ya, yb, f), m);
+  q([[-xn, yL, f], [xn, yL, f], [xn, yE, f - rk(yE)], [-xn, yE, f - rk(yE)]], glass); q([[-xn, yE, f - rk(yE)], [xn, yE, f - rk(yE)], [xr, H, zR], [-xr, H, zR]], body);
+  q(rectAt(-0.98, -0.34, 1.06, 1.2, f + 0.012), gold); q(rectAt(-0.26, 0.26, 0.42, 0.56, f + 0.012), [col('#e9e6d8'), 0]); q(rectAt(-0.26, 0.26, 0.42, 0.56, -f - 0.012), [col('#e9e6d8'), 0]);
+  for (const [ya, yb, m] of [[y0, 0.62, dark], [0.62, 2.0, body], [2.0, yT, glass], [yT, yE, body]]) q(rectAt(-hw, hw, ya, yb, -f), m);
+  q(rectAt(-0.8, 0.8, 0.76, 1.3, -f - 0.012), dark);
+  q([[-xr, H, zR], [xr, H, zR], [xr, H, -f + 0.1], [-xr, H, -f + 0.1]], body); q([[-hw, yE, -f], [hw, yE, -f], [xr, H, -f + 0.1], [-xr, H, -f + 0.1]], body);          // roof
+  q([[-hw, y0, -f], [hw, y0, -f], [hw, y0, zc], [-hw, y0, zc]], dark, [0, 1, 0]);                                                                                         // floor
+  b.prism([-0.8, 0.8, 0.1, 2.5], H, [-0.7, 0.7, 0.3, 2.3], H + 0.15, dark[0]);                                                                                           // the air conditioning
+  return b;
+}
 
 // ---------- two and three wheelers ----------
 // A wheel on the centre line, seen from both sides: the tyre and a hub that shows on each face of it.
@@ -437,7 +495,7 @@ export const carrettoModel = () => carretto();   // the cart and its horse as on
 export function buildModels() {
   const g = b => b.geometry ? b.geometry() : b, vespaG = g(scooter());
   return {
-    panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), taxi: g(taxi()), van: g(van()), bus: g(bus()),
+    panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), taxi: g(taxi()), van: g(van()), bus: g(bus()), busOld: g(bus({ old: true })),
     vespa: vespaG, vespaB: vespaG,
     apePick: g(apePick('')), apeCrate: g(apePick('crates')), apeFood: g(apeFood()), apeFrutta: g(apeFrutta()), apeSfincione: g(apeSfincione()),
     carrozza: carrozza(), carrozzaTour: carrozza(true), carretto: carretto(),
@@ -471,16 +529,18 @@ export function makeMaterial() {
 
 // LED destination displays for the bus: front, and both sides. Each quad has uv 0..1; the shader
 // picks the atlas row from the per-instance `row` attribute (see traffic.js).
-export function busSignGeometry() {
+// coach: the team coach's (assets/traffic/models.js coach): the front one lies on the raked screen, under its top, the side ones in the first windows of the saloon.
+export function busSignGeometry(coach = false) {
   const p = [], uv = [], f = 5.9, hw = 1.25;
   const quad = (a, b, c, d) => { p.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };
-  quad([-0.92, 2.72, f + 0.036], [0.92, 2.72, f + 0.036], [0.92, 2.98, f + 0.036], [-0.92, 2.98, f + 0.036]);               // front, faces +z
-  quad([hw + 0.012, 2.46, 3.4], [hw + 0.012, 2.46, 5.2], [hw + 0.012, 2.7, 5.2], [hw + 0.012, 2.7, 3.4]);                  // left side (+x), faces +x
-  quad([-hw - 0.012, 2.46, 5.2], [-hw - 0.012, 2.46, 3.4], [-hw - 0.012, 2.7, 3.4], [-hw - 0.012, 2.7, 5.2]);              // right side (-x), faces -x
+  const [ya, yb, za, zb, y0, y1, z0, z1] = coach ? [2.82, 3.08, f - 0.52, f - 0.61, 2.72, 2.96, 2.9, 4.3] : [2.72, 2.98, f + 0.036, f + 0.036, 2.46, 2.7, 3.4, 5.2];
+  quad([-0.92, ya, za], [0.92, ya, za], [0.92, yb, zb], [-0.92, yb, zb]);                                                  // front, faces +z
+  quad([hw + 0.012, y0, z0], [hw + 0.012, y0, z1], [hw + 0.012, y1, z1], [hw + 0.012, y1, z0]);                            // left side (+x), faces +x
+  quad([-hw - 0.012, y0, z1], [-hw - 0.012, y0, z0], [-hw - 0.012, y1, z0], [-hw - 0.012, y1, z1]);                        // right side (-x), faces -x
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return g;
 }
 
-export { MB, col, wheel, hatch, bus, apePick, SEDAN, PUNTO, PANDA, DARK, GLASS, WHITE, BLACK, LAMP, TAIL, SKIN };
+export { MB, col, wheel, hatch, bus, coach, apePick, SEDAN, PUNTO, PANDA, DARK, GLASS, WHITE, BLACK, LAMP, TAIL, SKIN };

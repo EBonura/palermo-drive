@@ -2,7 +2,7 @@
 // Same conventions as models.js: +z forward, y up, one non-indexed geometry with per-vertex colour and a `tint`
 // attribute (1 = multiplied by the per-instance colour). Generic liveries only: no crests, names or real logos.
 import * as THREE from 'three';
-import { MB, col, wheel, hatch, bus, apePick, SEDAN, DARK, GLASS, WHITE, BLACK, LAMP } from './models.js';
+import { MB, col, wheel, hatch, coach, apePick, SEDAN, DARK, GLASS, WHITE, BLACK, LAMP } from './models.js';
 
 const BLUE = col('#1b3f94'), RED = col('#b3202a'), BAR = col('#1a1b1e'), LBLUE = col('#2f62ff'), LRED = col('#ff3030');
 const PINK_BLACK = col('#141214');
@@ -95,12 +95,8 @@ function monopattino() {
   return b;
 }
 
-// The team bus: the city bus in rosanero pink (instance colour) with a black roof, a black sill, a black line under the glass and black flashes along the flanks.
-function teamBus() {
-  const K = [PINK_BLACK, 0], b = bus({ roof: K, band: K, stripe: K }), hw = 1.25 + 0.005;
-  for (const s of [1, -1]) for (const z of [-1.9, -1.1, 1.3, 2.1]) b.face([[s * hw, 0.66, z - 0.3], [s * hw, 0.66, z + 0.05], [s * hw, 1.1, z + 0.5], [s * hw, 1.1, z + 0.15]], [0, 0.9, z], PINK_BLACK, 0);   // diagonal black flashes on the flanks
-  return b;
-}
+// The team bus: the team's coach (assets/traffic/models.js coach), matt black with its pink slashes.
+const teamBus = coach;
 
 // the parked patrol car of Piazza Bellini (src/dancers.js): the polizia model on its own, no light bar glow, no chase
 export const buildPolizia = () => polizia().geometry();
