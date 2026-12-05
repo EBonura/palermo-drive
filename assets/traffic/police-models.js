@@ -84,7 +84,7 @@ export function makePoliceDecal(model, cap) {
 // An electric stand-up scooter (monopattino), the lookouts' and the ambient ones: the rider is a sprite of the crowd on the deck (src/traffic.js placeRider), not part of this model. The body takes the instance colour.
 // A long low deck between two small wheels, the battery in it, a mudguard over each wheel, the stem leaning back from the front wheel to a T bar with a lamp.
 function monopattino() {
-  const b = new MB(), alu = col('#c9ccd0');
+  const b = new MB({ dust: 0, cell: 0.04, grad: 0 }), alu = col('#c9ccd0');
   for (const [z, r, w] of [[0.46, 0.11, 0.05], [-0.44, 0.1, 0.06]]) { b.cyl(0, r, z, r, w, col('#151517'), 0, 8); b.cyl(0, r, z, r * 0.5, w + 0.02, col('#a7aaae'), 0, 6); }
   b.hexa([[-0.07, 0.1, -0.3], [0.07, 0.1, -0.3], [0.07, 0.1, 0.28], [-0.07, 0.1, 0.28], [-0.09, 0.19, -0.36], [0.09, 0.19, -0.36], [0.09, 0.19, 0.34], [-0.09, 0.19, 0.34]], WHITE, 1);   // deck (its top 0.19 up)
   b.hexa([[-0.05, 0.19, -0.36], [0.05, 0.19, -0.36], [0.05, 0.21, -0.3], [-0.05, 0.21, -0.3], [-0.05, 0.2, -0.6], [0.05, 0.2, -0.6], [0.05, 0.24, -0.58], [-0.05, 0.24, -0.58]], DARK, 0);   // rear mudguard

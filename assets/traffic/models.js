@@ -298,7 +298,7 @@ function spokedWheel(b, x, cy, cz, r, seg, rimC, hubC) {
 // handlebar (1.0 up, 0.48 ahead of the middle). The classic shape: a leg shield leaning back from the front mudguard to the headset with its lamp, a flat floor, and
 // behind it the pear of the body with a bulging cowl each side of the rear wheel, a long saddle on top.
 function scooter() {
-  const b = new MB(), T = 1, sad = col('#2a2a2c');
+  const b = new MB({ dust: 0.1, dustTop: 0.3, cell: 0.05, age: 0.3 }), T = 1, sad = col('#2a2a2c');
   midWheel(b, 0.62, 0.22, 0.1); midWheel(b, -0.58, 0.22, 0.11);
   b.box(-0.2, 0.2, 0.33, 0.4, -0.2, 0.5, WHITE, T);                                                                       // floor
   b.hexa([[-0.22, 0.33, 0.46], [0.22, 0.33, 0.46], [0.22, 0.4, 0.56], [-0.22, 0.4, 0.56], [-0.19, 1.0, 0.34], [0.19, 1.0, 0.34], [0.16, 0.98, 0.44], [-0.16, 0.98, 0.44]], WHITE, T);   // leg shield
@@ -317,6 +317,7 @@ function scooter() {
 // open under it, a raked screen, glazed doors, a lid of a roof. Everything behind the cab (z < -0.12) is each model's own.
 function apeBase(b, cabBody) {
   const zb = -0.12, zm = 0.8, zs = 0.92, zn = 1.25, yw = 0.95, yr = 1.57, T = 1;
+  b.surface = { dust: 0.28, dustTop: 0.5, age: 0.5, fade: 0.1 };   // a working Ape
   b.box(-0.5, 0.5, 0.22, 0.38, -1.55, 0.78, DARK);
   midWheel(b, 1.05, 0.23, 0.12);
   for (const s of [1, -1]) carWheel(b, s * 0.7, -0.95, 0.25, 0.14, 8);
@@ -416,6 +417,7 @@ function apeFood() {
 }
 
 // ---------- horse-drawn ----------
+const HORSE_DRAWN = { dust: 0, fade: 0, age: 0, grad: 0.08 };   // the surface knobs of what a horse pulls: no dust line up a horse's legs
 // A horse in harness, its rump at z0 (1.6 long without the head): a body deeper at the girth than at chest and croup, a neck up to a long head carried forward,
 // legs in two joints, the near ones a little ahead of the off ones as at a walk, mane, tail, collar and girth. The coat takes the instance colour.
 function horse(b, z0, plume) {
@@ -440,14 +442,15 @@ function horse(b, z0, plume) {
 // Nobody is modelled on it: the coachman is a sprite of the crowd on the box (src/carrozze.js, src/races.js), like every person in every vehicle.
 // tour: the carrozza of the tourist loop (src/carrozze.js): the hood folded behind the seat so the passengers sit in the open, red plume, brass lamps
 function carrozza(tour = false) {
-  const b = new MB(), blk = col('#17171a'), red = col('#6e1a22'), brass = col('#e0b64a');
-  horse(b, 2.55, tour);
+  const b = new MB(HORSE_DRAWN), blk = col('#17171a'), red = col('#6e1a22'), brass = col('#e0b64a'), LACQUER = VSURF ? SURF.paint : 0, HIDE = VSURF ? SURF.cabin : 0;   // coach lacquer mirrors as paint does; leather and cloth do not
+  b.as(HIDE, () => horse(b, 2.55, tour));
   // the body: a shallow boat between the wheels, deeper at the passengers' feet, rising to the coachman's box in front
-  b.hexa([[-0.42, 0.62, -0.95], [0.42, 0.62, -0.95], [0.42, 0.62, 0.3], [-0.42, 0.62, 0.3], [-0.55, 1.18, -1.2], [0.55, 1.18, -1.2], [0.55, 1.18, 0.5], [-0.55, 1.18, 0.5]], blk, 0);
-  b.hexa([[-0.4, 0.9, 0.5], [0.4, 0.9, 0.5], [0.34, 0.86, 1.32], [-0.34, 0.86, 1.32], [-0.46, 1.5, 0.5], [0.46, 1.5, 0.5], [0.42, 1.42, 1.12], [-0.42, 1.42, 1.12]], col('#2d2118'), 0);   // the box and its footboard
+  b.kind = LACQUER; b.hexa([[-0.42, 0.62, -0.95], [0.42, 0.62, -0.95], [0.42, 0.62, 0.3], [-0.42, 0.62, 0.3], [-0.55, 1.18, -1.2], [0.55, 1.18, -1.2], [0.55, 1.18, 0.5], [-0.55, 1.18, 0.5]], blk, 0);
+  b.kind = HIDE; b.hexa([[-0.4, 0.9, 0.5], [0.4, 0.9, 0.5], [0.34, 0.86, 1.32], [-0.34, 0.86, 1.32], [-0.46, 1.5, 0.5], [0.46, 1.5, 0.5], [0.42, 1.42, 1.12], [-0.42, 1.42, 1.12]], col('#2d2118'), 0);   // the box and its footboard
   b.box(-0.5, 0.5, 1.18, 1.42, -1.0, -0.25, red);                               // passenger seat
   b.hexa([[-0.5, 1.18, -1.2], [0.5, 1.18, -1.2], [0.5, 1.18, -1.02], [-0.5, 1.18, -1.02], [-0.52, 1.86, -1.3], [0.52, 1.86, -1.3], [0.52, 1.86, -1.16], [-0.52, 1.86, -1.16]], red, 0);   // back rest
   if (tour) b.wedge(-0.54, 0.54, 1.4, -1.6, 2.0, -1.3, 1.8, blk, 0, 0.03); else b.wedge(-0.54, 0.54, 1.5, -1.3, 2.25, -0.1, 2.0, blk, 0, 0.04);   // the hood, folded or half raised
+  b.kind = LACQUER;                                                             // wheels and shafts
   for (const s of [1, -1]) {
     spokedWheel(b, s * 0.64, 0.66, -0.55, 0.66, 8, red, blk); spokedWheel(b, s * 0.6, 0.46, 0.98, 0.46, 8, red, blk);
     b.box(s * 0.45 - 0.02, s * 0.45 + 0.02, 0.86, 0.9, 1.25, 2.85, blk);        // shafts
@@ -474,8 +477,9 @@ function cartWheel(b, x, cy, cz, r, yel, red) {
   b.cyl(x, cy, cz, 0.1, 0.2, yel, 0, 8); b.cyl(x + Math.sign(x) * 0.1, cy, cz, 0.05, 0.05, red, 0, 6); b.cyl(x, cy, cz, 0.03, 0.4, ink, 0, 5);
 }
 function carretto() {
-  const b = new MB(), yel = col('#eab81c'), red = col('#c0261c'), blue = col('#274f94'), grn = col('#2c7a45'), blk = col('#17171a'), wood = col('#7a4a26'), gold = col('#e0b64a'), wht = col('#f3efe2');
+  const b = new MB(HORSE_DRAWN), yel = col('#eab81c'), red = col('#c0261c'), blue = col('#274f94'), grn = col('#2c7a45'), blk = col('#17171a'), wood = col('#7a4a26'), gold = col('#e0b64a'), wht = col('#f3efe2');
   const { y0, z0, z1, hw, wy, wz, wx, HZ } = CT;
+  b.kind = VSURF ? SURF.cabin : 0;   // the horse and its finery: hide, cloth and feathers; the brass says so itself
   horse(b, HZ, true);
   // the horse's finery: a tall plume of three feathers on the poll, red pompons down the neck, a blue saddle cloth with a yellow edge, brass bells on a red sash, blinkers
   const zf = HZ + 1.6;
@@ -487,6 +491,7 @@ function carretto() {
   for (const s of [1, -1]) { b.box(s * 0.3 - 0.015, s * 0.3 + 0.015, 1.2, 1.5, HZ + 0.7, HZ + 0.76, red); b.box(s * 0.3 - 0.03, s * 0.3 + 0.03, 1.12, 1.2, HZ + 0.69, HZ + 0.77, gold); b.box(s * 0.12 - 0.02, s * 0.12 + 0.02, 1.9, 2.0, zf + 0.5, zf + 0.58, blk); }
   b.box(-0.04, 0.04, 1.74, 1.82, HZ + 0.7, HZ + 0.78, gold);
   // body: floor, side boards that lean out, a back board and the dashboard in front, rails on top
+  b.kind = VSURF ? SURF.paint : 0;   // the cart: oil paint under varnish
   b.box(-hw, hw, y0 - 0.06, y0, z0, z1, yel);
   for (const s of [1, -1]) {
     b.hexa([[s * (hw - 0.04), y0, z0], [s * (hw - 0.04), y0, z1], [s * (hw + 0.02), y0, z1], [s * (hw + 0.02), y0, z0], [s * (hw + 0.05), y0 + 0.52, z0], [s * (hw + 0.05), y0 + 0.52, z1], [s * (hw + 0.11), y0 + 0.52, z1], [s * (hw + 0.11), y0 + 0.52, z0]], yel, 0);
@@ -504,6 +509,7 @@ function carretto() {
   b.box(-hw - 0.1, hw + 0.1, y0 + 0.5, y0 + 0.58, z1 + 0.0, z1 + 0.09, red);
   b.box(-0.12, 0.12, y0 - 0.16, y0 - 0.06, z0 + 0.05, z1 - 0.05, red);                                                 // central beam
   b.box(-0.07, 0.07, y0 - 0.12, y0 - 0.04, wz - 0.04, wz + 0.04, blk); b.box(-wx, wx, wy - 0.03, wy + 0.03, wz - 0.03, wz + 0.03, blk);   // axle
+  b.kind = VSURF ? SURF.cabin : 0;
   b.box(-0.5, 0.5, y0 + 0.2, y0 + 0.26, z1 - 0.5, z1 - 0.1, wood);                                                      // the carrettiere's plank
   b.box(-0.5, 0.5, y0 + 0.26, y0 + 0.56, z1 - 0.1, z1 - 0.05, wood);
   b.box(-0.2, 0.2, y0 + 0.02, y0 + 0.5, z0 + 0.35, z0 + 0.7, col('#b9892b')); b.box(-0.18, 0.18, y0 + 0.5, y0 + 0.62, z0 + 0.38, z0 + 0.66, col('#8a1f1a'));   // crates and a sack on the floor
