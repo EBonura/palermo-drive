@@ -29,6 +29,7 @@ import { createPedestrians } from './pedestrians.js';
 import { createSlap } from './slap.js';
 import { createBrawl } from './brawl.js';
 import { createTempiesta } from './tempiesta.js';
+import { createBoccia } from './boccia.js';
 import { createDancers } from './dancers.js';
 import { createMissions } from './missions.js';
 import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
@@ -643,8 +644,13 @@ function punchOnFoot() {
   if (tempiesta.active()) return;
   if (slap.start(slapContact)) sfx('swish', 1);
 }
-// the button goes down and up: a press slaps at once, and held on it is the storm for whoever has the Tempiesta
-function cafuddaDown() { punchOnFoot(); if (wallet.cafuddaLevel() >= 2) tempiesta.press(); }
+// the button goes down and up: a press slaps at once, and held on it is the storm for whoever has the Tempiesta; two quick presses call A Boccia for whoever has that (src/boccia.js)
+let cafuddaLastDown = -1;
+function cafuddaDown() {
+  const now = performance.now(), twice = now - cafuddaLastDown < 320; cafuddaLastDown = twice ? -1 : now;
+  if (twice && wallet.cafuddaLevel() >= 3 && !tempiesta.active() && boccia.call(car.x, car.z, Math.sin(car.th), Math.cos(car.th))) return;
+  punchOnFoot(); if (wallet.cafuddaLevel() >= 2) tempiesta.press();
+}
 const cafuddaUp = () => tempiesta.release();
 addEventListener('keyup', e => { if (e.code === 'KeyF') cafuddaUp(); });
 addEventListener('blur', cafuddaUp);
@@ -862,6 +868,7 @@ const tempiesta = createTempiesta({ scene, camera, hit(range) {
   for (let i = 0; i < m; i++) { const v = nearbyForStorm[i]; if (!v.dead && !v.ramp && v.sp?.kind === 'park' && Math.hypot(v.x - car.x, v.z - car.z) < range && slapParked(v, car.x, car.z) === 2) { n++; break; } }
   return n > 0;
 } });
+const boccia = createBoccia({ scene, camera, pedestrians, traffic, groundY, shout: shouts.shout, shake: k => vehicle.camFx?.({ trauma: k }) });
 const brawl = createBrawl({ scene, camera, car, pedestrians, groundY, shout: shouts.shout, cam: o => vehicle.camFx?.(o), onFermo: () => { callVehicle(); dispatchEvent(new Event('pd-gang-catch')); } });
 const carretto = createCarrettoProp({ ...worldEnv, proj }); carretto.bindPedestrians(pedestrians);
 const markets = createMarkets({ ...worldEnv, proj, props: propsApi }); markets.bindPedestrians(pedestrians);
@@ -943,6 +950,7 @@ const signage = createSignageEngine({ scene, world, car, groundY, raisedMask, cu
 if (location.search.includes('debug')) window.game = { ramps, perf, world, car, keys, physics, renderer, scene, camera, placeAt, proj, updateCamera, groundY, walls2d, markets, shout: shouts.shout, props: propsApi, signage, hooks, pedestrians, vehicle, get pedestrianState() { const target = stealTarget?.vehicle; let color = target?.col?.getHex?.() ?? null; if (stealTarget?.kind === 'parked' && target.im?.instanceColor) { const c = new THREE.Color(); target.im.getColorAt(target.i, c); color = c.getHex(); } return { onFoot, jumpHeight: footJump, current: lastVehiclePose && { ...lastVehiclePose }, target: stealTarget?.kind || null, targetInfo: target ? { id: target.id ?? null, model: target.ty?.model || target.model || target.streetData?.model || target.look?.type, color } : null, abandoned: abandonedVehicles.map(v => ({ id: v.id, pose: { ...v.pose }, length: v.length, width: v.width, model: v.streetData?.model || v.look?.type })) }; }, set filmCam(f) { filmCam = typeof f === 'function' ? f : null; } };   // props, hooks: tools/route-check reads the solid props and the bridge levels
 // ---------- game state and settings (title screen, menus and options live in src/ui.js) ----------
 if (window.game) window.game.mapRoute = mapRoute;
+if (window.game) window.game.boccia = boccia;
 // state: 'title' (menus over a flyover, no driving), 'play', 'pause'. ui.js may set game.titleCam
 // to a function (camera, seconds) that moves the camera while not playing.
 const game = {
@@ -1175,6 +1183,7 @@ function frame(now) {
   if (game.state !== 'pause') { traffic.update?.(dt, camera); pedestrians.update?.(dt, camera); }
   brawl.update(game.state === 'play' ? dt : 0, onFoot);
   tempiesta.update(game.state === 'play' ? dt : 0, onFoot && game.state !== 'title', car.x, groundY(car.x, car.z) + (car.deck || 0), car.z);
+  boccia.update(game.state === 'play' ? dt : 0, car.x, car.z);
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
   if (game.state === 'play') missions.update?.(dt);

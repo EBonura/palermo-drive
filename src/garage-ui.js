@@ -348,6 +348,7 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 /* one box: the frame, the selected outline, the fit outline and the focus ring are drawn by an overlay above the picture, so they wrap the whole card */
 #pd-ui .gx-root.side .gx-tg::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255,249,246,.16); pointer-events: none; z-index: 2; }
 #pd-ui .gx-root.side .gx-tg > :is(img, canvas, .gx-ic) { flex: 0 0 38%; width: 38%; max-width: calc(var(--u) * 84); height: 100%; object-fit: cover; background: #2e1e27; border-radius: calc(var(--u) * 5) 0 0 calc(var(--u) * 5); }
+#pd-ui .gx-root.side .gx-tree.pow .gx-tg > .gx-ic { flex-basis: 27%; width: 27%; }   /* the powers' rows are four cards across since A Boccia: the words get the room */
 #pd-ui .gx-root.side .gx-tg > .gx-ic { display: flex; align-items: center; justify-content: center; } #pd-ui .gx-root.side .gx-tg > .gx-ic svg { width: 80%; height: 80%; }
 #pd-ui .gx-root.side .gx-tg .gx-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 3); padding: 0 calc(var(--u) * 8); white-space: normal; }
 #pd-ui .gx-root.side .gx-tg .gx-tx b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 700 calc(var(--u) * 15)/1.02 var(--pd-cond); }
@@ -391,7 +392,7 @@ const FIN_SW = { rims: { neri: '#1b1b20', bianchi: '#f2f0ea', cromati: '#c9ced4'
 const ICON_PART = { horn: 'M7 13h6l13-8v22l-13-8H7z', sub: 'M6 5h22v22H6zM17 20.5a5.5 5.5 0 1 0 0-.01M17 10.5a1.6 1.6 0 1 0 0-.01' };
 const partIcon = (pid, tier) => `<svg viewBox="0 0 52 32" aria-hidden="true"><path d="${ICON_PART[pid]}" fill="${pid === 'horn' ? '#f5a9c9' : 'none'}" stroke="#f5a9c9" stroke-width="2" stroke-linejoin="round"/>${[0, 1, 2, 3].map(k => `<path d="M${32 + k * 5} ${11 - k * 2.2}q${3.5 + k * 1.2} ${5 + k * 2.2} 0 ${10 + k * 4.4}" fill="none" stroke="${k < tier ? '#fff' : 'rgba(255,255,255,.18)'}" stroke-width="2" stroke-linecap="round"/>`).join('')}</svg>`;
 // the view each tree's pictures are taken from (src/garage-scene.js TVIEW)
-const POW_NAME = { galleggianti: ['Galleggianti', 'Floats'], ali: ['Ali', 'Wings'], timpulata: ['Timpulata', 'Timpulata'], tempiesta: ['Tempiesta', 'Tempiesta'] };
+const POW_NAME = { galleggianti: ['Galleggianti', 'Floats'], ali: ['Ali', 'Wings'], timpulata: ['Timpulata', 'Timpulata'], tempiesta: ['Tempiesta', 'Tempiesta'], boccia: ['A Boccia', 'A Boccia'] };
 const POW_ICON = (() => {
   const sv = b => `<svg viewBox="0 0 48 32" aria-hidden="true" fill="none" stroke="#f5a9c9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
   const hand = '<path d="M17 28V15a2 2 0 0 1 4 0v-4a2 2 0 0 1 4 0v-1a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v11c0 3.5-2.5 6-6.5 6h-2.5c-3 0-5-1.5-6-3.5z" fill="#f5a9c9" stroke="none"/>';
@@ -401,6 +402,9 @@ const POW_ICON = (() => {
     swim: sv('<path d="M10 19h28l-5 6H15z" fill="#f5a9c9" stroke="none"/><path d="M22 19V9l8 7h-8"/><path d="M5 28q4.5-3 9 0t9 0 9 0 9 0" stroke="#fff"/>'),
     fly: sv('<path d="M24 19C17 9 9 8 4 10c5 1 9 4 11 9zM24 19c7-10 15-11 20-9-5 1-9 4-11 9z" fill="#f5a9c9" stroke="none"/><path d="M24 13v10" stroke="#fff"/>'),
     hand0: sv(hand), hand1: sv(hand + lines(2)), hand2: sv(hand + lines(3) + '<path d="M38 7l3-3M41 13h4M38 19l3 3" stroke="#fff"/>'),
+    // A Boccia: a ring of small hands, fingers in, round the one in the middle
+    hand3: sv('<circle cx="24" cy="16" r="3.6" fill="#fff" stroke="none"/>' + [0, 1, 2, 3, 4, 5].map(k => { const a = k * Math.PI / 3 + Math.PI / 6, x = 24 + Math.cos(a) * 15, y = 16 + Math.sin(a) * 10.5, r = Math.atan2(16 - y, 24 - x) * 180 / Math.PI + 90;
+      return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(0)}) scale(.4) translate(-25 -19)">${hand}</g>`; }).join('')),
   };
 })();
 const TVIEW_OF = { rims: 'rims', stance: 'stance', chrome: 'chrome', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', roof: 'top', load: 'top', box: 'top', screen: 'top' };
@@ -568,7 +572,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   }
   function unarm() { if (!armed) return; armed = null; paintInfo(); }
   // what is on: the fitted part, or for the Cafuḍḍa the highest level owned
-  const fitted = pid => (pid === 'cafudda' ? ['', 'timpulata', 'tempiesta'][garage.cafuddaLevel()] : garage.partsOf(sel)[pid]);
+  const fitted = pid => (pid === 'cafudda' ? ['', 'timpulata', 'tempiesta', 'boccia'][garage.cafuddaLevel()] : garage.partsOf(sel)[pid]);
   const catName = c => (c === 'paint' ? tr('livery') : nm(partById(c)));
   const drvRail = () => DRAIL[D.tab].filter(r => r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap')));
   function paintInfo() {   // what is being looked at, and the one thing to do with it
@@ -592,7 +596,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
         const pn = nodeIn(pending);
         if (pn) { const from = garage.nodeLockedBy(cat, pn.id, sel); pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(nm(treeNode(cat, from, sel)))}</b></div>` : payBox('buyn', garage.nodePrice(cat, pn.id, sel)); }
       } else what = `<h2>${esc(title)}</h2><p>${esc(line)}</p>`;
-      if (pending && pending.k === 'part') pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : pending.part === 'fly' && !garage.ownsPart('swim', 'galleggianti') ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(POW_NAME.galleggianti[li()])}</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
+      if (pending && pending.k === 'part') pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : pending.id === 'boccia' && !garage.ownsPart('cafudda', 'tempiesta') ? `<div class="gx-need">${esc(tr('first'))}<b>Tempiesta</b></div>` : pending.part === 'fly' && !garage.ownsPart('swim', 'galleggianti') ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(POW_NAME.galleggianti[li()])}</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
     } else {
       const r = drvRail().find(x => x[0] === D.rail), o = r && r[2] === 'pic' && D.M && D.spec && D.M.options[r[3]].find(x => x.id === D.spec[r[3]]);
       what = `<h2>${esc(o ? o.name[li()] : r ? tr(r[1]) : '')}</h2>`;
@@ -620,12 +624,12 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   // Puteri (the owner, 5 December 2026): two trees on one screen, drawn like Mezzi. Above, the sea then the sky (each level wears the ones before it); below, the Cafuḍḍa.
   const powRows = () => [
     [['swim', '', 'nenti'], ['swim', 'galleggianti', 'swim'], ['fly', 'ali', 'fly']].filter(([p, id]) => !id || partOpts(p, sel).some(o => o.id === id)),
-    [['cafudda', '', 'hand0'], ['cafudda', 'timpulata', 'hand1'], ['cafudda', 'tempiesta', 'hand2']],
+    [['cafudda', '', 'hand0'], ['cafudda', 'timpulata', 'hand1'], ['cafudda', 'tempiesta', 'hand2'], ['cafudda', 'boccia', 'hand3']],
   ];
   const powLevel = r => (r === 0 ? (garage.partsOf(sel).fly ? 2 : garage.partsOf(sel).swim ? 1 : 0) : garage.cafuddaLevel());
   const powOwn = (p, id) => !id || garage.ownsPart(p, id);
-  function paintPowers() {   // a label column, then cards 210 x 70, 220 apart, the two rows 76 apart
-    const rows = powRows(), L = li() === 0, X0 = 66, CW = Math.min(210, Math.floor((bandRoom() - X0 - 20) / 3)), CH = 70, Y = [0, 76];
+  function paintPowers() {   // a label column, then cards up to 210 x 70 (as many across as the longer row has), the two rows 76 apart
+    const rows = powRows(), L = li() === 0, X0 = 66, CW = Math.min(210, Math.floor((bandRoom() - X0 - 20) / Math.max(...rows.map(r => r.length)) - 10)), CH = 70, Y = [0, 76];
     const sea = partById('swim'), sky = partById('fly'), caf = partById('cafudda');
     const labels = [[nm(sea), nm(sky)], [nm(caf), L ? caf.hint_it : caf.hint_en]];
     let wires = '', nodes = '';
@@ -638,7 +642,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
         const name = id ? (POW_NAME[id] || [])[li()] || nm(o) : r ? 'Buaffa' : tr('none');
         const desc = o ? (L ? o.desc_it : o.desc_en) || '' : p === 'cafudda' ? (L ? caf.stock_it : caf.stock_en) || '' : '';
         const tag = i === lv ? tr('inUse') : powOwn(p, id) ? tr('mine') : eur(garage.partPrice(p, id));
-        const locked = (id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata')) || (p === 'fly' && !garage.ownsPart('swim', 'galleggianti'));
+        const locked = (id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata')) || (id === 'boccia' && !garage.ownsPart('cafudda', 'tempiesta')) || (p === 'fly' && !garage.ownsPart('swim', 'galleggianti'));
         nodes += targa({ key: `pow:${p}:${id}`, x, y, w: CW, h: CH, pic: `<b class="gx-ic">${POW_ICON[ic]}</b>`, name, desc, tag, tagIn: i === lv, pressed: look || (!pending && i === lv && r === (cat === 'cafudda' ? 1 : 0)), locked, fit: i === lv, cls: ' gx-pw' });
       });
     });

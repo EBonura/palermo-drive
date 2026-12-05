@@ -941,6 +941,7 @@ Object.assign(MODELS, buildPoliceModels());
 
   function integrate(v, dt) {
     if (v.fly) { stepFly(v, dt); return; }
+    if (v.pinT > 0) { v.pinT -= dt; v.v = 0; v.acc = 0; v.stuck = 0; return; }   // ringed by the crowd of A Boccia (src/boccia.js)
     if (v.cop && v.cop.mode === 'direct') { police.drive(v, dt); collideAbandoned(v); return; }   // boxing the lapa in, off the road graph
     const ty = v.ty, route = v.route;
     v.stopT = Math.max(0, v.stopT - dt);
@@ -1315,12 +1316,31 @@ Object.assign(MODELS, buildPoliceModels());
       best = o; bd = d;
     }
     if (!best) return null;
-    const dx = best.x - x, dz = best.z - z, d = hyp2(dx, dz) || 1, hs = best.ty.mass <= 1.3 ? 13 : 10;
-    const at = { x: best.x, y: baseY(best) + 1.1, z: best.z };
-    launch(best, dx / d * hs, dz / d * hs, 8.5, 0);
-    shoutAt(best); best.honkAt = time + 0.5; if (!(best.cop && best.cop.mob)) police.chaos(best.cop ? 'hitcop' : 'yeet'); sfx('crunch', 0.5);
+    return yeet(best, x, z);
+  }
+  // v sent flying away from (x, z), as the Timpulata does (and the end of A Boccia, src/boccia.js). Returns where it was.
+  function yeet(v, x, z, up = 8.5) {
+    if (v.fly || v.dead) return null;
+    v.pinT = 0;
+    const dx = v.x - x, dz = v.z - z, d = hyp2(dx, dz) || 1, hs = v.ty.mass <= 1.3 ? 13 : 10;
+    const at = { x: v.x, y: baseY(v) + 1.1, z: v.z };
+    launch(v, dx / d * hs, dz / d * hs, up, 0);
+    shoutAt(v); v.honkAt = time + 0.5; if (!(v.cop && v.cop.mob)) police.chaos(v.cop ? 'hitcop' : 'yeet'); sfx('crunch', 0.5);
     return at;
   }
+  // A Boccia (src/boccia.js): the nearest vehicle that can be slapped, within reach of (x, z) and in front of (fx, fz) when there is one there, else all round. Buses are left alone, as by the Timpulata.
+  function pick(x, z, fx, fz, reach) {
+    let ahead = null, ad = reach, any = null, nd = reach;
+    for (const o of vs) {
+      if (o.fly || o.dead || o.ty.mass > 5) continue;
+      const dx = o.x - x, dz = o.z - z, d = hyp2(dx, dz);
+      if (d < nd) { nd = d; any = o; }
+      if (d < ad && dx * fx + dz * fz > 0) { ad = d; ahead = o; }
+    }
+    return ahead ? { v: ahead, d: ad, ahead: true } : any ? { v: any, d: nd, ahead: false } : null;
+  }
+  // held where it stands for s seconds, rocking a little (the crowd of A Boccia is round it); 0 lets it go
+  function pin(v, s) { v.pinT = s; if (s > 0) { v.v = 0; v.acc = 0; } }
   function stepFly(v, dt) {
     const f = v.fly, ty = v.ty;
     f.t += dt;
@@ -1559,7 +1579,7 @@ Object.assign(MODELS, buildPoliceModels());
   arrotini = createArrotini(T, { NX, NZ, NOUT, nearestNode: G.nearestNode });
 
   const api = {
-    update, draw: writeInstances, collidePlayer, slap,
+    update, draw: writeInstances, collidePlayer, slap, yeet, pick, pin,
     agents: () => agentsOut,
     vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work from 07:30 to 20:00
     prepareNear(x, z) {   // the player is on foot at (x, z): have the whole model ready for the families close by
