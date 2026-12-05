@@ -467,7 +467,22 @@ function forwardVan(S, f) {
   vanDetails(S, c, { zR, yB, yR, zSl: c.zDr - 1.15, lampY: [0.6, 0.74] });
 }
 
-const SHAPES = { 'utility-hatch': utilityHatch, supermini, estate, 'small-4x4': small4x4, 'wedge-coupe': wedgeCoupe, 'box-van': boxVan, 'city-tall': cityTall, 'family-hatch': familyHatch, cinquino, saloon, 'forward-van': forwardVan };
+// The garage's own car (src/vehicle-models.js buildTascia): the square sporting three-door of the eighties, low on wide wheels. A flat bonnet behind four lamps in
+// a black slot, a steep screen, a short roof, a glass back falling to a stub of a deck, deep bumpers and sills in the trim colour.
+function hotHatch(S, f) {
+  const [, H, L] = f.dimensions, zA = f.wheelbase / 2, yB = f.beltlineHeight + 0.02, y0 = 0.14, zF = L / 2 - 0.06, zR = -L / 2 + 0.06, yR = H - 0.06;
+  const zS = 0.78, zWT = 0.26, zHB = zR + 0.45, zHT = zHB + 0.46;
+  const c = shaped(S, f, { zF, zR, y0, yB, zS, zHB, arch: 5, door: 1.08, hatch: true, yBF: 0.44, yBR: 0.46, yC: 0.27, rearFrame: 0.08, rearSill: 0.05,
+    sh: [[zF, 0.6], [zF - 0.05, 0.73], [zF - 0.13, yB - 0.01], [zS, yB], [zHB, yB], [zR, yB + 0.014]], rail: [[zWT, yR - 0.02], [zWT - 0.3, yR], [zHT, yR - 0.03]],
+    chamferF: [0.13, 0.05], posts: [{ at: 'B', w: 0.07 }], tailPost: { zb: zHB + 0.4, zt: zHT + 0.12 }, bumperF: {}, bumperR: {} });
+  const xn = c.hwAt(zF), hw = c.hw;
+  c.nose.rect('body/grille', -xn + 0.02, xn - 0.02, 0.475, 0.59, 0.004);
+  for (const [x0, x1] of [[0.44, xn - 0.05], [0.2, 0.4]]) c.nose.pair('body/headlight_L', x0, x1, 0.49, 0.575, 0.009, 'body/headlight_R');
+  c.tail.pair('body/rearLight_L', 0.3, hw - 0.02, yB - 0.24, yB - 0.08, 0.006, 'body/rearLight_R'); c.tail.pair('body/indicators', hw - 0.14, hw - 0.02, yB - 0.24, yB - 0.08, 0.009);
+  c.tail.rect('body/grille', -0.3, 0.3, yB - 0.24, yB - 0.08);
+}
+
+const SHAPES = { 'utility-hatch': utilityHatch, supermini, estate, 'small-4x4': small4x4, 'wedge-coupe': wedgeCoupe, 'box-van': boxVan, 'city-tall': cityTall, 'family-hatch': familyHatch, cinquino, saloon, 'forward-van': forwardVan, 'hot-hatch': hotHatch };
 // Draws a shape on any Panels (the traffic's own cars, assets/traffic/models.js). f: { dimensions: [W, H, L], wheelbase, trackWidth, wheelRadius, wheelWidth, beltlineHeight, lite }
 export function drawPeriodShape(name, f, panels) { SHAPES[name](panels, f); }
 

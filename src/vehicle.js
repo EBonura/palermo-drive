@@ -936,7 +936,7 @@ export function createVehicle(env) {
       }
     }
     if (A.kind === 'car') {
-      const bodyMat = rig.tpl?.pal?.[0] || panelFallbackMat;
+      const bodyMat = rig.tpl?.bodyMat || rig.tpl?.pal?.[0] || panelFallbackMat;   // the body paint itself: slot 0 of the palette is whatever plain material the builder happened to add first
       const halfW = A.flank?.x ?? (A.track || 0.78) + 0.03;
       const doorY = (A.flank?.y ?? 0.42) + 0.14;
       const doorFrontZ = (A.flank?.z ?? -0.1) + 0.52;
