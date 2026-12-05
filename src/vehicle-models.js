@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, box, cyl, cylX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
-import { MAT, colMat, paintedSet, paintSet, clonedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial } from './vehicle-art.js';
+import { MAT, colMat, paintedSet, paintSet, clonedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial, SURFACE, coatOf } from './vehicle-art.js';
+import { SURF_PAL, bakeShade } from './vehicles/surface.js';
 import { cleanLook, lookKey } from './garage.js';
 import { driver } from './driver.js';
 import { Panels, drawPeriodShape } from './vehicles/period-cars.js';
@@ -67,7 +68,7 @@ function decal(T, key, cx, cy, cz, w, h, face) {
 //   o.closed  a hard roof, glazed doors, a back wall (the van and the pickup); else open sides and a bare screen frame (the Calessino)
 //   o.flank   the material of the cab's flanks (the Calessino's painted cab), o.post of the screen posts, o.wheel the wheel style
 function apeCab(K, M, P, o = {}) {
-  const T = K.on('tilt'), B = K.on('bar'), flankM = o.flank || M.body, postM = o.post || M.body;
+  const T = K.on('tilt'), B = K.on('bar'), flankM = o.flank || M.body, postM = o.post || M.body, GLASS = o.glass || MAT.glass;
   const Z0 = -0.14, Z1 = 0.84, ZW = 1.3, ZN = 1.6;                                              // cab back, wheel recess, windscreen foot, nose tip
   const hw = z => 0.62 - (z - Z0) * (0.12 / (ZW - Z0)), yaw = Math.atan2(0.12, ZW - Z0);        // half width of the cab at z (it narrows forwards), and the angle of its flanks
   const ring = (y, za, zb, xa = hw(za), xb = hw(zb)) => [[-xa, y, za], [xa, y, za], [xb, y, zb], [-xb, y, zb]];
@@ -91,7 +92,7 @@ function apeCab(K, M, P, o = {}) {
     if (o.closed) {
       T.limb(M.body, [sx * 0.595, 1.0, Z0 + 0.03], [sx * 0.575, 1.86, Z0 + 0.01], 0.06);
       const gx = (z, top) => sx * ((top ? 0.6 - (z - Z0) * 0.11 : hw(z)) - 0.02);
-      T.add(MAT.glass, hexa([[gx(Z0), 1.02, Z0 + 0.04], [gx(ZW), 1.02, ZW - 0.04], [gx(ZW) - sx * 0.012, 1.02, ZW - 0.04], [gx(Z0) - sx * 0.012, 1.02, Z0 + 0.04],
+      T.add(GLASS, hexa([[gx(Z0), 1.02, Z0 + 0.04], [gx(ZW), 1.02, ZW - 0.04], [gx(ZW) - sx * 0.012, 1.02, ZW - 0.04], [gx(Z0) - sx * 0.012, 1.02, Z0 + 0.04],
         [gx(Z0, 1), 1.85, Z0 + 0.03], [gx(0.86, 1), 1.85, 0.86], [gx(0.86, 1) - sx * 0.012, 1.85, 0.86], [gx(Z0, 1) - sx * 0.012, 1.85, Z0 + 0.03]]));
       T.limb(MAT.dark, [sx * (hw(0.9) - 0.012), 1.02, 0.9], [sx * (0.6 - 1.0 * 0.11 - 0.012), 1.85, 0.72], 0.025);
       for (const z of [0, 0.86]) T.add(MAT.dark, box(0.012, 0.62, 0.016), sx * (hw(z) + 0.001), 0.7, z, 0, -sx * yaw, 0);
@@ -109,7 +110,7 @@ function apeCab(K, M, P, o = {}) {
   }
   // windscreen in its rubber, wiper, dash, steering column
   { const rake = Math.atan2(ZW - 0.02 - 0.87, 0.84), W = K.on('tilt', 0, 1.02, ZW - 0.02, -rake, 0, 0);
-    W.add(MAT.glass, box(0.9, 0.92, 0.016), 0, 0.47, 0);
+    W.add(GLASS, box(0.9, 0.92, 0.016), 0, 0.47, 0);
     W.add(MAT.dark, box(0.96, 0.04, 0.03), 0, 0.01, 0); W.add(o.closed ? MAT.dark : postM, box(o.closed ? 0.92 : 0.98, o.closed ? 0.03 : 0.05, o.closed ? 0.03 : 0.05), 0, 0.925, 0);
     W.add(MAT.dark, box(0.42, 0.014, 0.014), 0.14, 0.1, 0.02, 0, 0, 0.16); W.add(MAT.dark, box(0.02, 0.05, 0.03), -0.06, 0.05, 0.015); }
   T.add(MAT.dark, box(0.9, 0.05, 0.2), 0, 1.0, 1.19); T.limb(MAT.dark, [0, 1.06, 0.66], [0, 0.8, 1.02], 0.035);
@@ -223,7 +224,7 @@ function buildLapa50(K, M, P, A) {
   K.spec.tiltPivot = [0, 0.45 * s, 0]; K.spec.barPos = [0, 1.12 * s, 0.62 * s];
   K.group('tilt', [0, 0.45 * s, 0]).group('bar', [0, 1.12 * s, 0.62 * s]);
   const T = K.on('tilt'), ZB = -1.6, BW = 0.66, BH = 1.82;   // box tail; half width and height of the box
-  const { Z0, ZN, hw, yaw } = apeCab(K, M, P, { closed: true });
+  const { Z0, ZN, hw, yaw } = apeCab(K, M, P, { closed: true, glass: MAT.glaze });
   apeRearWheels(K, M, P);
   K.stage = 1;
   for (const sx of [-1, 1]) {
@@ -834,17 +835,20 @@ const tplKey = l => l.type + '|' + GEO_PARTS.map(k => l.parts[k] || '').join(','
 const tplCache = new Map();
 // The plain materials of a template (vehicle-art.js plainMat) become, in each group, at most two geometries (casts a shadow, does not) whose vertices carry the
 // slot of their material in aPal; pal lists the materials by slot. The geometry is shared by every instance, which gives each its own palette (instantiate).
-function packPlain(groups) {
-  const pal = [];
+function packPlain(groups, K, type) {
+  const pal = [], W = SURF_PAL ? 4 : 1, plain = [];   // plain: what goes to the palette material, before it is merged
+  for (const name in groups) for (const b of groups[name]) {
+    if (!plainMat(b.mat)) continue;
+    let i = pal.indexOf(b.mat); if (i < 0) i = pal.push(b.mat) - 1;
+    b.geom.deleteAttribute('uv');
+    const a = new Float32Array(b.geom.attributes.position.count * W); for (let k = 0; k < a.length; k += W) a[k] = i;
+    b.geom.setAttribute('aPal', new THREE.BufferAttribute(a, W));
+    plain.push({ name, b, a });
+  }
+  if (SURFACE[type]) surfacePlain(groups, K, plain, SURFACE[type], new Set(Object.values(paintedSet(type))));
   for (const name in groups) {
     const keep = [], by = [[], []];
-    for (const b of groups[name]) {
-      if (!plainMat(b.mat)) { keep.push(b); continue; }
-      let i = pal.indexOf(b.mat); if (i < 0) i = pal.push(b.mat) - 1;
-      b.geom.deleteAttribute('uv');
-      b.geom.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(b.geom.attributes.position.count).fill(i), 1));
-      by[b.shadow ? 0 : 1].push(b.geom);
-    }
+    for (const b of groups[name]) { if (b.geom.attributes.aPal) by[b.shadow ? 0 : 1].push(b.geom); else keep.push(b); }
     for (const k of [0, 1]) {
       const gs = by[k]; if (!gs.length) continue;
       const geom = gs.length === 1 ? gs[0] : mergeGeometries(gs, false);
@@ -855,6 +859,26 @@ function packPlain(groups) {
   }
   return pal;
 }
+// The surface bake of a player vehicle (src/vehicles/surface.js), once per template: darkening (occlusion, the paint's tone from roof to sill), clear coat and wear into
+// aPal.yzw of the plain geometries. Everything opaque shades; what spins (the wheels) is not shaded by the body, it gets its tones round the axle: the tyre's sidewall
+// a shade lighter than the tread and the wheel dished to a darker middle, both through the fan of a drum's flat side, so no triangle is added.
+function surfacePlain(groups, K, plain, o, painted) {
+  const spins = n => /^w\d+[sx]/.test(n), frame = (geom, org) => { const p = geom.attributes.position.array.slice(); for (let i = 0; i < p.length; i += 3) { p[i] += org[0]; p[i + 1] += org[1]; p[i + 2] += org[2]; } return p; };
+  const body = plain.filter(q => !spins(q.name)), occluders = [];
+  for (const name in groups) for (const b of groups[name]) if (!b.mat.transparent && b.mat !== MAT.sticker && !body.some(q => q.b === b)) occluders.push(frame(b.geom, K.g[name].o));
+  let n = 0; for (const q of body) n += q.b.geom.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), mats = new Array(n); n = 0;
+  for (const q of body) { pos.set(frame(q.b.geom, K.g[q.name].o), n * 3); nor.set(q.b.geom.attributes.normal.array, n * 3); const c = q.b.geom.attributes.position.count; mats.fill(q.b.mat, n, n + c); q.at = n; n += c; }
+  const { dark, wear } = bakeShade(pos, nor, o, { paint: i => painted.has(mats[i]), clean: i => mats[i] === MAT.lamp || mats[i] === MAT.tail, occluders });
+  for (const q of body) { const coat = painted.has(q.b.mat) ? 1 : coatOf(q.b.mat); for (let i = 0, c = q.a.length / 4; i < c; i++) { q.a[i * 4 + 1] = dark[q.at + i]; q.a[i * 4 + 2] = coat; q.a[i * 4 + 3] = wear[q.at + i]; } }
+  for (const q of plain) if (spins(q.name)) {
+    const P = q.b.geom.attributes.position.array, N = q.b.geom.attributes.normal.array, tyre = q.b.mat === MAT.tyre, coat = coatOf(q.b.mat);
+    for (let i = 0, c = q.a.length / 4; i < c; i++) {
+      q.a[i * 4 + 2] = coat;
+      if (Math.abs(N[i * 3]) > 0.6 && Math.hypot(P[i * 3 + 1], P[i * 3 + 2]) < 0.01) q.a[i * 4 + 1] = tyre ? -16 : 0.4;
+    }
+  }
+}
 function template(look) {
   const key = tplKey(look); let t = tplCache.get(key);
   if (t) { tplCache.delete(key); tplCache.set(key, t); return t; }   // most recently used last
@@ -862,7 +886,7 @@ function template(look) {
   BUILD[look.type](K, M, look.parts, A);
   addParts(K, M, look.parts, A);
   A.type = look.type;
-  const groups = K.finish(), pal = packPlain(groups);
+  const groups = K.finish(), pal = packPlain(groups, K, look.type);
   t = { key, type: look.type, A, groups, pal, bodyMat: M.body, wheels: K.wheels, anims: K.anims, spec: { wheelsIn: 'lean', leanMode: 'tip', len: A.len, ...K.spec }, users: 0, tris: 0 };
   for (const name in t.groups) for (const b of t.groups[name]) t.tris += b.geom.attributes.position.count / 3;
   tplCache.set(key, t);

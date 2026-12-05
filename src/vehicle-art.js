@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { freeCanvas } from './core.js';
 import { PI, TAU, MAT_STAGE } from './vehicle-kit.js';
 import { parseLivery } from './garage.js';
+import { SURF_PAL, SURF_PAL_KEY, surfPalette, surfGlass } from './vehicles/surface.js';
 
 // ---------- canvas textures ----------
 const rngOf = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
@@ -196,7 +197,10 @@ export const MAT = {
   sticker: tiny(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, metalness: 0, alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })),
 };
 MAT.sticker.map = stickerAtlas();
-for (const m of [MAT.glass, MAT.tint, MAT.plastic, MAT.lamp, MAT.tail, MAT.sticker, MAT.seat, MAT.wood, MAT.orange, MAT.lemon, MAT.leaf]) MAT_STAGE.set(m, 1);
+// Glazing for the vehicles moved over to src/vehicles/surface.js: a darker pane that mirrors the sky at a glancing look and lets less through there (one program for all of
+// it; with ?vsurf=off or ?gfx=low it is the plain glass above).
+MAT.glaze = surfGlass(() => tiny(new THREE.MeshStandardMaterial({ color: '#1c2a33', roughness: 0.08, metalness: 0, transparent: true, opacity: 0.42, depthWrite: false }))) || MAT.glass;
+for (const m of [MAT.glaze, MAT.glass, MAT.tint, MAT.plastic, MAT.lamp, MAT.tail, MAT.sticker, MAT.seat, MAT.wood, MAT.orange, MAT.lemon, MAT.leaf]) MAT_STAGE.set(m, 1);
 const colMats = new Map();
 export const colMat = (c, r = 0.8, m = 0) => { const k = `${c}|${r}|${m}`; let x = colMats.get(k); if (!x) { x = std(c, r, m); x.userData.noShadow = true; colMats.set(k, x); } return x; };
 
@@ -229,18 +233,29 @@ const syncPalettes = () => { for (const P of palettes) syncPalette(P); };
 // the material: P is shared by clones (src/remotes.js clones a material to fade a car in and out)
 export function paintMaterial(P) {
   const m = new THREE.MeshStandardMaterial();
+  // SURF_PAL (src/vehicles/surface.js): aPal is (slot, darkening, clear coat, wear) and not the slot alone. The three are baked into the vertices of a vehicle that has
+  // its knobs in SURFACE below and are zeros on the others, which this same program then draws as before.
   m.onBeforeCompile = sh => {
     sh.uniforms.uPal = { value: P.v };
-    sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aPal;\nflat varying float vPal;\nvoid main() {\n\tvPal = aPal;');
+    sh.vertexShader = sh.vertexShader.replace('void main() {', SURF_PAL ? 'attribute vec4 aPal;\nflat varying float vPal;\nvarying vec3 vPalS;\nvoid main() {\n\tvPal = aPal.x; vPalS = aPal.yzw;'
+      : 'attribute float aPal;\nflat varying float vPal;\nvoid main() {\n\tvPal = aPal;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('uniform vec3 diffuse;', `uniform vec4 uPal[${P.n * 2}];\nflat varying float vPal;\nvec3 diffuse;`)
+      .replace('uniform vec3 diffuse;', `uniform vec4 uPal[${P.n * 2}];\nflat varying float vPal;\n${SURF_PAL ? 'varying vec3 vPalS;\n' : ''}vec3 diffuse;`)
       .replace('uniform vec3 emissive;', 'vec3 emissive;').replace('uniform float roughness;', 'float roughness;').replace('uniform float metalness;', 'float metalness;')
-      .replace('void main() {', 'void main() {\n\tint pi = int(vPal + 0.5) * 2; vec4 pa = uPal[pi], pb = uPal[pi + 1];\n\tdiffuse = pa.rgb; roughness = pa.a; emissive = pb.rgb; metalness = pb.a;');
+      .replace('void main() {', 'void main() {\n\tint pi = int(vPal + 0.5) * 2; vec4 pa = uPal[pi], pb = uPal[pi + 1];\n\tdiffuse = pa.rgb; roughness = pa.a; emissive = pb.rgb; metalness = pb.a;'
+        + (SURF_PAL ? '\n\tfloat vehWear = clamp( vPalS.z, 0.0, 1.0 ), vehCoatK = vPalS.y * ( 1.0 - vehWear );\n\troughness = mix( roughness, 0.92, vehWear ); metalness *= 1.0 - vehWear;' : ''));
+    if (SURF_PAL) surfPalette(sh);
   };
-  m.customProgramCacheKey = () => 'vehiclepal' + P.n;
+  m.customProgramCacheKey = () => 'vehiclepal' + P.n + SURF_PAL_KEY;
   m.clone = () => paintMaterial(P);
   return m;
 }
+// The surface knobs of the vehicles moved over to src/vehicles/surface.js (SURFACE_DEFAULTS there says what each does). A type that is not here is built as before.
+export const SURFACE = SURF_PAL ? {
+  lapa50: { ao: 0.6, grad: 0.14, dust: 0.22, dustTop: 0.5, fade: 0.1 },   // a working van: dust up to the sills, a roof the sun has had for years
+} : {};
+// How much sky a plain material's clear coat mirrors (the painted ones are 1, src/vehicle-models.js packPlain).
+export const coatOf = m => m === MAT.chrome || m === MAT.gold || m === MAT.alu ? 0.5 : m === MAT.lamp ? 1.2 : m === MAT.tail ? 0.6 : m === MAT.black ? 0.3 : 0;
 
 // neon: self-lit tube material per colour (toneMapped off so it stays saturated), plus the additive glow decal on the road
 const neonTube = new Map(), neonGlow = new Map();
