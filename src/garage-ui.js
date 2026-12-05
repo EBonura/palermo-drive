@@ -375,6 +375,12 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx b { -webkit-line-clamp: 1; flex: none; }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; font: 500 calc(var(--u) * 11)/1.2 var(--pd-cond); font-style: normal; opacity: .78; }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx small { margin-top: auto; flex: none; }
+/* a short screen (a phone on its side): the band of a parts tree is 18 shorter and the stats a little tighter, so the stats never run into the band (the owner, 5 Dec 2026) */
+@media (max-height: 460px) {
+  .gx-root.side[data-step="2"]:not(:has(.gx-tree.pow)) { --bh: calc(var(--u) * 136 + var(--pad-b)); }   /* not Puteri: no stats there, and its cards are taller */
+  #pd-ui .pd-screen .gx-root.side .gx-stats { row-gap: calc(var(--u) * 2); }
+  #pd-ui .pd-screen .gx-root.side .gx-info { top: calc(var(--u) * 4); }
+}
 `;
 
 // camera focus for the category being browsed: where to look from
