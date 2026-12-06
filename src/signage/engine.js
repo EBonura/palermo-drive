@@ -14,7 +14,7 @@ import { inPoly } from '../core.js';
 const SIGN_HEIGHT = 2.55;
 const POST_HEIGHT = SIGN_HEIGHT;
 const RAD = Math.PI / 180;
-const PAINT_COLORS = { paid: 0x4281c6, free: 0xdedbd0, reserved: 0xe7bd42, control: 0xdedbd0 };
+const PAINT_COLORS = { paid: 0x3b8bd2, free: 0xdedbd0, reserved: 0xe7bd42, control: 0xdedbd0 };
 
 function facingFromDirection(direction) {
   if (direction == null || String(direction).trim() === '') return null;
@@ -169,7 +169,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     const bayY = world.parkingSurfaceAt
       ? (x, z) => world.parkingSurfaceAt(x, z) ? groundY(x, z) + 0.029 : NaN
       : sampleY;
-    const paint = parkingPaint(parking, bayY);
+    const paint = parkingPaint(parking, bayY, (x, z) => raisedMask(x, z) || (world.asphaltAt ? !world.asphaltAt(x, z) : false));
     const conflicts = controlPoints.length || lanePoints.length || cycleRoads.length ? (tile.data.props?.items || [])
       .filter(prop => prop.k === 'crossing' || prop.k === 'signal')
       .concat(data?.crossings || [], tile.sideZebras || []) : [];
