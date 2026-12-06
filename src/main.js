@@ -748,11 +748,10 @@ const labelCall = () => { callButton.replaceChildren(...keyed('B', T('R · CHIAM
 labelCall(); addEventListener('pd-lang', labelCall);
 callButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) callVehicle(); });
 zone('act').appendChild(callButton);
-// On the touch pads there is no run button: on foot you always go at a jog (the owner, 4 Dec 2026, it was the full run). A keyboard walks, and runs with Shift.
+// The touch pads walk with the forward pad and run with the CURRI pad above it (the owner, 6 Dec 2026: Cafuḍḍa went over the arrows to make room; src/mobile.js). A keyboard walks, and runs with Shift.
 // A controller's left stick is in proportion: a light push walks, a full push jogs, and RT runs (src/gamepad.js sets car.footFwd).
 // Speeds against real gait at the game's 1 unit = 1 m: a stroll is 1.4 m/s (the crowd walks at 1.1), a jog 3 to 3.5, a hard run 6 to 7, a sprinter 10.
 // The walk stays the owner's 2.8 (5 Dec, a game's brisk walk); the run was 18 m/s, 65 km/h, faster than Bolt (12.4) and a car in town (6 Dec: way too fast).
-const touchRun = () => { const c = document.documentElement.classList; return c.contains('touch') && !c.contains('pd-gp'); };
 // Left and right turn the walker and the camera together, they never step sideways (the owner, 4 December 2026). Forward is where the camera looks; back is a slower step
 // backwards, still facing ahead, so the camera never has to swing round. A turn of the view is positive to the left.
 const FOOT_TURN = 2.4;   // rad/s
@@ -767,7 +766,7 @@ function walkPhysics(dt) {
   footTurn += (turn * FOOT_TURN - footTurn) * (1 - Math.exp(-(turn ? 9 : 25) * dt));   // a tap is a small turn, and it stops as soon as you let go
   if (Math.abs(footTurn) > 0.01) { vehicle.turnFootView(footTurn * dt); car.th = car.footViewHeading; }
   const run = !!(keys.ShiftLeft || keys.ShiftRight), moveLen = Math.abs(forward), stick = car.footFwd || 0;
-  const speed = (run ? FOOT_RUN : touchRun() || stick > 0.8 ? FOOT_JOG : FOOT_WALK) * (forward < 0 ? 0.5 : 1);   // were 1.55 and 6.2, then 2.8 and 18 (5 Dec)
+  const speed = (run ? FOOT_RUN : stick > 0.8 ? FOOT_JOG : FOOT_WALK) * (forward < 0 ? 0.5 : 1);   // were 1.55 and 6.2, then 2.8 and 18 (5 Dec)
   let targetX = 0, targetZ = 0;
   const slapped = brawl.stunned();
   if (slapped) { car.vx = targetX = slapped.vx; car.vz = targetZ = slapped.vz; }
