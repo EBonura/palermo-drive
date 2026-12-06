@@ -478,32 +478,28 @@ function apeFood() {
 
 // ---------- horse-drawn ----------
 const HORSE_DRAWN = { dust: 0, fade: 0, age: 0, grad: 0.08 };   // the surface knobs of what a horse pulls: no dust line up a horse's legs
-// A horse in harness, its rump at z0 (1.6 long without the head): a body deeper at the girth than at chest and croup, a neck up to a long head carried forward,
-// legs in two joints, the near ones a little ahead of the off ones as at a walk, mane, tail, collar and girth. The coat takes the instance colour.
-function horse(b, z0, plume) {
-  const zf = z0 + 1.6, zm = z0 + 0.85, leg = col('#33261d'), mane = col('#1a1410'), tack = col('#2a1c14'), T = 1;
-  const ring = (z, w, ya, yb) => [[-w, ya, z], [w, ya, z], [w, yb, z], [-w, yb, z]], tube = (A, B, c, t) => b.hexa([A[0], A[1], B[1], B[0], A[3], A[2], B[2], B[3]], c, t);
-  const R0 = ring(z0, 0.19, 1.1, 1.62), R1 = ring(zm, 0.27, 0.96, 1.68), R2 = ring(zf, 0.21, 1.1, 1.66);
-  tube(R0, R1, WHITE, T); tube(R1, R2, WHITE, T);                                                                               // croup to girth, girth to chest
-  tube(ring(zf - 0.26, 0.13, 1.3, 1.3).map((q, i) => i > 1 ? [q[0], 1.3, zf + 0.06] : q), [[-0.09, 1.98, zf + 0.12], [0.09, 1.98, zf + 0.12], [0.09, 2.02, zf + 0.42], [-0.09, 2.02, zf + 0.42]], WHITE, T);   // neck
-  b.hexa([[-0.09, 1.82, zf + 0.34], [0.09, 1.82, zf + 0.34], [0.06, 1.66, zf + 0.84], [-0.06, 1.66, zf + 0.84], [-0.1, 2.14, zf + 0.2], [0.1, 2.14, zf + 0.2], [0.06, 1.84, zf + 0.88], [-0.06, 1.84, zf + 0.88]], WHITE, T);   // head
-  b.hexa([[-0.09, 2.12, zf + 0.2], [0.09, 2.12, zf + 0.2], [0.09, 2.12, zf + 0.27], [-0.09, 2.12, zf + 0.27], [-0.1, 2.27, zf + 0.18], [0.1, 2.27, zf + 0.18], [0.1, 2.27, zf + 0.22], [-0.1, 2.27, zf + 0.22]], mane, 0);     // ears and forelock
-  b.hexa([[-0.03, 1.5, zf - 0.3], [0.03, 1.5, zf - 0.3], [0.03, 1.36, zf - 0.2], [-0.03, 1.36, zf - 0.2], [-0.03, 2.16, zf + 0.06], [0.03, 2.16, zf + 0.06], [0.03, 2.1, zf + 0.2], [-0.03, 2.1, zf + 0.2]], mane, 0);         // mane
-  b.hexa([[-0.035, 0.8, z0 - 0.2], [0.035, 0.8, z0 - 0.2], [0.035, 0.78, z0 - 0.08], [-0.035, 0.78, z0 - 0.08], [-0.05, 1.56, z0 - 0.06], [0.05, 1.56, z0 - 0.06], [0.05, 1.6, z0 + 0.04], [-0.05, 1.6, z0 + 0.04]], mane, 0);   // tail
-  for (const s of [1, -1]) for (const [z, fore] of [[z0 + 0.2, 0], [zf - 0.2, 1]]) {
-    const st = s * (fore ? 0.1 : -0.1), x = s * 0.13, zk = z + st * 0.5 + (fore ? 0.03 : -0.05), zh = z + st;   // stride: the knee (or hock) and the hoof
-    b.hexa([[x - 0.045, 0.52, zk - 0.05], [x + 0.045, 0.52, zk - 0.05], [x + 0.045, 0.52, zk + 0.05], [x - 0.045, 0.52, zk + 0.05], [x - 0.07, 1.12, z - 0.1], [x + 0.07, 1.12, z - 0.1], [x + 0.07, 1.12, z + 0.1], [x - 0.07, 1.12, z + 0.1]], WHITE, T);
-    b.hexa([[x - 0.055, 0, zh - 0.06], [x + 0.055, 0, zh - 0.06], [x + 0.055, 0, zh + 0.08], [x - 0.055, 0, zh + 0.08], [x - 0.04, 0.54, zk - 0.045], [x + 0.04, 0.54, zk - 0.045], [x + 0.04, 0.54, zk + 0.045], [x - 0.04, 0.54, zk + 0.045]], leg, 0);
+// The carrozze's horse (Dec 2026): the carretto's round body (horseBody, below) in a plain dark harness, no plumes: collar, saddle pad and girth, breeching round the
+// quarters, traces back to the shafts, bridle with noseband and blinkers, all in black leather with a few brass fittings.
+function horse(b, z0) {
+  const zf = z0 + 1.6, zm = z0 + 0.85, tack = col('#1d1612'), brass = col('#e0b64a');
+  horseBody(b, z0);
+  loft(b, [slice(zf - 0.16, 1.6, 0.2, 0.25), slice(zf - 0.04, 1.62, 0.19, 0.24)], tack, 0);                                                                       // collar
+  loft(b, [slice(zm - 0.06, 1.3, 0.29, 0.34), slice(zm + 0.04, 1.3, 0.29, 0.34)], tack, 0);                                                                      // girth
+  b.box(-0.2, 0.2, 1.62, 1.68, zm - 0.22, zm + 0.08, tack);                                                                                                      // saddle pad
+  for (const sx of [1, -1]) {
+    tube(b, [sx * 0.25, 1.42, zf - 0.12], [sx * 0.28, 1.36, z0 + 0.25], 0.018, 0.018, 4, tack);                                                                  // the trace along the flank
+    tube(b, [sx * 0.24, 1.38, z0 + 0.25], [sx * 0.12, 1.2, z0 - 0.06], 0.02, 0.02, 4, tack);                                                                     // breeching round the quarters
+    b.box(sx * 0.1 - 0.012, sx * 0.1 + 0.012, 1.94, 2.04, zf + 0.36, zf + 0.46, tack);                                                                            // blinkers
+    pom(b, sx * 0.205, 1.62, zf - 0.1, 0.03, brass);                                                                                                             // the collar's brass knobs
   }
-  tube(ring(zf - 0.2, 0.235, 1.06, 1.72), ring(zf - 0.08, 0.225, 1.1, 1.7), tack, 0);                                           // collar
-  b.box(-0.275, 0.275, 0.95, 1.7, zm - 0.12, zm - 0.04, tack);                                                                  // girth
-  if (plume) { b.box(-0.03, 0.03, 2.2, 2.55, zf + 0.2, zf + 0.26, col('#c0262c')); b.box(-0.2, 0.2, 1.68, 1.74, z0 + 0.3, zm - 0.14, col('#c0262c')); }
+  loft(b, [slice(zf + 0.6, 1.83, 0.082, 0.1, 6), slice(zf + 0.66, 1.8, 0.08, 0.098, 6)], tack, 0);                                                               // noseband
+  loft(b, [slice(zf + 0.3, 2.06, 0.1, 0.14, 6), slice(zf + 0.34, 2.05, 0.1, 0.14, 6)], tack, 0);                                                                 // headpiece behind the ears
 }
 // Nobody is modelled on it: the coachman is a sprite of the crowd on the box (src/carrozze.js, src/races.js), like every person in every vehicle.
 // tour: the carrozza of the tourist loop (src/carrozze.js): the hood folded behind the seat so the passengers sit in the open, red plume, brass lamps
 function carrozza(tour = false) {
   const b = new MB(HORSE_DRAWN), blk = col('#17171a'), red = col('#6e1a22'), brass = col('#e0b64a'), LACQUER = VSURF ? SURF.paint : 0, HIDE = VSURF ? SURF.cabin : 0;   // coach lacquer mirrors as paint does; leather and cloth do not
-  b.as(HIDE, () => horse(b, 2.55, tour));
+  b.as(HIDE, () => horse(b, 2.55));
   // the body: a shallow boat between the wheels, deeper at the passengers' feet, rising to the coachman's box in front
   b.kind = LACQUER; b.hexa([[-0.42, 0.62, -0.95], [0.42, 0.62, -0.95], [0.42, 0.62, 0.3], [-0.42, 0.62, 0.3], [-0.55, 1.18, -1.2], [0.55, 1.18, -1.2], [0.55, 1.18, 0.5], [-0.55, 1.18, 0.5]], blk, 0);
   b.kind = HIDE; b.hexa([[-0.4, 0.9, 0.5], [0.4, 0.9, 0.5], [0.34, 0.86, 1.32], [-0.34, 0.86, 1.32], [-0.46, 1.5, 0.5], [0.46, 1.5, 0.5], [0.42, 1.42, 1.12], [-0.42, 1.42, 1.12]], col('#2d2118'), 0);   // the box and its footboard
@@ -590,9 +586,10 @@ function cascia(b, y0, wy, wz, red, yel, grn) {
 }
 // The horse of the festa: a round coat (the instance colour) in lofted slices, jointed legs at a walk, and the bardatura of the carretto's day out: a tall pennacchio of
 // feathers over a red pompom on the poll, a saddle pad with its own plume, a red cloth down each flank fringed with pompoms, a collar with brass bells, blinkers.
-function festaHorse(b, z0) {
-  const zf = z0 + 1.6, zm = z0 + 0.85, T = 1, coat = WHITE, hoof = col('#241a14'), mane = col('#1a1410');
-  const red = col('#c0262c'), yel = col('#eab81c'), grn = col('#2c7a45'), blu = col('#274f94'), wht = col('#f3efe2'), blk = col('#17171a'), brass = col('#e0b64a');
+// The horse's body, shared by the carretto's and the carrozze's: the coat (the instance colour) in lofted slices from rump to chest, neck and head, ears, mane, tail,
+// and four legs at a walk, the near pair a little ahead of the off pair, the hind hocks behind the line. Rump at z0, chest at z0 + 1.6.
+function horseBody(b, z0) {
+  const zf = z0 + 1.6, T = 1, coat = WHITE, hoof = col('#241a14'), mane = col('#1a1410');
   loft(b, [slice(z0 - 0.06, 1.37, 0.13, 0.16), slice(z0 + 0.12, 1.34, 0.23, 0.29), slice(z0 + 0.5, 1.3, 0.27, 0.32), slice(z0 + 0.95, 1.3, 0.28, 0.33), slice(z0 + 1.35, 1.33, 0.25, 0.31), slice(zf, 1.38, 0.17, 0.22)], coat, T, 'ab');   // rump to chest
   loft(b, [slice(zf - 0.16, 1.55, 0.15, 0.24, 6), slice(zf + 0.1, 1.8, 0.12, 0.2, 6), slice(zf + 0.3, 2.0, 0.095, 0.14, 6)], coat, T);                       // neck
   loft(b, [slice(zf + 0.22, 2.06, 0.1, 0.14, 6), slice(zf + 0.5, 1.92, 0.095, 0.125, 6), slice(zf + 0.82, 1.7, 0.072, 0.095, 6)], coat, T, 'ab');            // head
@@ -604,6 +601,11 @@ function festaHorse(b, z0) {
     tube(b, [x, 1.15, z], [x, 0.52, zk], [0.1, 0.15], [0.062, 0.068], 4, coat, T); tube(b, [x, 0.53, zk], [x, 0.13, z + 0.02], [0.056, 0.062], [0.05, 0.055], 4, coat, T);
     tube(b, [x, 0.13, z + 0.02], [x, 0, z + 0.05], [0.052, 0.058], [0.066, 0.075], 4, hoof, 0, 'b');
   }
+}
+function festaHorse(b, z0) {
+  const zf = z0 + 1.6, zm = z0 + 0.85;
+  const red = col('#c0262c'), yel = col('#eab81c'), grn = col('#2c7a45'), blu = col('#274f94'), wht = col('#f3efe2'), blk = col('#17171a'), brass = col('#e0b64a');
+  horseBody(b, z0);
   // the bardatura
   loft(b, [slice(zf - 0.16, 1.6, 0.2, 0.25), slice(zf - 0.04, 1.62, 0.19, 0.24)], red, 0);                                                                       // collar
   for (const sx of [1, -1]) pom(b, sx * 0.21, 1.42, zf - 0.08, 0.06, brass);                                                                                      // bells
