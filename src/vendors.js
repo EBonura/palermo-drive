@@ -7,9 +7,11 @@ export const LINES = {
   apeSfincione: ['Sfinciuni càvudu! Sfinciuni!', 'Cu voli u sfinciuni? Càvudu càvudu!', 'Sfinciuni, sfinciuni ri Bagheria!'],
   apeFood: ['Panelle e crocchè, càvuri càvuri!', 'Pani e panelle! Pani e panelle!', 'Cu voli i panelle? Sunnu càvudi!'],
   apeFrutta: ['Aranci duci, aranci!', 'Frutta frisca! Bieḍḍa frutta frisca!', 'Chi bieḍḍa frutta, signura! Pigghiatilla!'],
+  bummularu: ['Bùmmuli! Bùmmuli dû gassu!', 'Gassu! Cu voli u gassu?', 'Signura, a bùmmula! Ci a portu supra!', 'Arrivau u bummularu! Bùmmuli chini!'],
   carrozza: ['Giru in carrozza, signuri! Giru in carrozza!', 'Cu voli fari u giru? Quattru Canti e Tiatru!'],
   carretto: ['U carrettu sicilianu, signuri! Bieḍḍu comu u suli!', 'Talìati i pitturi, talìati! Orlandu e i paladini!', 'Faciti a fotografia cû carrettu, signuri!'],
 };
+LINES.bummularuB = LINES.apeBummuli = LINES.bummularu;   // u bummularu calls the same on the vespa and on the Ape
 const GAP = 9, RANGE = [8, 46];
 
 export function createVendors(env, T) {

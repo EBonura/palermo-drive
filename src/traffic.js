@@ -81,6 +81,10 @@ TYPES.monopattino = { model: 'monopattino', L: 1.2, W: 0.55, mass: 0.2, circ: [[
   cols: [['#c23b3b', 2], ['#2f6f9a', 2], ['#2a2a2c', 2], ['#d8c36a', 1], ['#5a7a4a', 1], ['#e8559a', 1]] };
 TYPES.teamBus = { ...TYPES.bus, model: 'teamBus', cols: [['#3c3c40', 1]] };   // the team's coach, matt black
 TYPES.arrotino = { ...TYPES.apeCrate, cols: [['#c2362c', 1]], vcap: 7 };   // l'arrotino, the knife-grinder (src/arrotini.js, his loudspeaker is src/city-audio.js): an Ape that goes round a loop of its own
+// u bummularu, the gas seller (assets/traffic/models.js scooterGas, apeGas): a vespa with a bottle strapped over the tail, or an Ape full of bottles; both call out (src/vendors.js)
+TYPES.bummularu = { ...TYPES.vespa, model: 'bummularu', mass: 0.34, vf: 0.95 };
+TYPES.bummularuB = { ...TYPES.bummularu, model: 'bummularuB' };
+TYPES.apeBummuli = { ...TYPES.apePick, model: 'apeBummuli', mass: 1.1, vf: 0.68, vcap: 8, cols: [['#e9e4d2', 3], ['#7fa3c0', 2], ['#4e7a4c', 2], ['#c9cdd0', 2]] };
 // Marco's six car families (assets/vehicles/vehicle-families.json), with the same paint choices as the hatchbacks
 const FAMILIES = Object.values(VEHICLE_FAMILIES).filter(f => f.traffic);
 for (const { id, dimensions: [W, hy, L], traffic } of FAMILIES) TYPES[id] = { ...traffic, model: id, W, hy, L, cols: hatchCols };
@@ -393,12 +397,12 @@ Object.assign(MODELS, buildPoliceModels());
     const room = k => (c[k] || 0) < CAPS[k];
     if (e.ped) {
       if (e.transit) return pickW([['apePick', 2], ['van', 1], ['vespa', 2]]);
-      return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 3], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET]]);
+      return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 3], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET], ['bummularu', 0.6], ['apeBummuli', 0.8]]);
     }
     if (e.fast) return pickW([['panda', 12], ['punto', 11], ['smart', 3], ['taxi', 4], ['van', 4], ['city-micro', 4], ['modern-hatch', 9], ['compact-suv', 6], ['station-wagon', 5], ['urban-coupe', 4], ['delivery-minivan', 4]]);
     const near = nearSite(NX[e.a], NZ[e.a]);
     const opts = [['panda', 12], ['punto', 11], ['smart', 6], ['taxi', 5], ['van', e.w >= 3.5 ? 4 : 0], ['city-micro', 6], ['modern-hatch', 9], ['compact-suv', 5], ['station-wagon', 4], ['urban-coupe', 3], ['delivery-minivan', e.w >= 3.5 ? 3 : 0], ['vespa', 14], ['vespaB', 7], ['monopattino', MONOPATTINO_ROAD],
-      ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1]];   // the carrozze are not here: they run their own loop (tourPlan below)
+      ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1], ['bummularu', 1.4], ['bummularuB', 0.9], ['apeBummuli', 1.2]];   // the carrozze are not here: they run their own loop (tourPlan below)
     return pickW(opts);
   }
   function inView(x, y, z, r) { fs.center.set(x, y, z); fs.radius = r; return frustum.intersectsSphere(fs); }

@@ -393,6 +393,42 @@ function apePick(load) {
   }
   return b;
 }
+// U bummularu, the man who sells the gas: bottles (bùmmuli) of the gas for the kitchen, 10 to 15 kilos, about 0.3 m across and 0.6 m tall, painted by the company
+// (teal, grey, orange, blue in the Palermo photos), a dark foot ring, a domed shoulder and a ring that guards the valve. Lying or standing, seen from both ends.
+const GAS = ['#3d9aa0', '#858b91', '#d9672a', '#2f62a8'], GAS_DK = col('#2e3033');
+function bombola(b, x, y, z, c, lying, h = 0.46) {
+  const C = col(c), cy = (a, r, l, k, seg) => lying ? b.cyl(x + a, y, z, r, l, k, 0, seg, 'x') : b.cyl(x, y + a, z, r, l, k, 0, seg, 'y');
+  cy(0.035, 0.135, 0.07, GAS_DK, 8);                 // the foot ring
+  cy(0.07 + h / 2, 0.15, h, C, 8);                   // the body
+  cy(0.095 + h, 0.11, 0.05, C, 8);                   // the shoulder
+  cy(0.16 + h, 0.075, 0.08, GAS_DK, 6);              // the ring round the valve
+}
+// The vespa of the bummularu: the traffic's vespa with a rack over the tail and one bottle strapped across it, the way they go round the quarters (the rider is the
+// crowd's sprite, as on every vespa), and a little loudspeaker on the headset that calls out (src/vendors.js).
+function scooterGas(c) {
+  const b = scooter(), ch = col('#b9bdc2'), strap = col('#1a1a1c');
+  for (const s of [1, -1]) { b.box(s * 0.17 - 0.012, s * 0.17 + 0.012, 0.86, 0.885, -1.08, -0.7, ch); b.box(s * 0.13 - 0.012, s * 0.13 + 0.012, 0.66, 0.87, -1.0, -0.97, ch); }   // the rack's rails and legs
+  for (const z of [-1.06, -0.9, -0.74]) b.box(-0.18, 0.18, 0.86, 0.885, z - 0.012, z + 0.012, ch);
+  bombola(b, -0.31, 1.035, -0.9, c, true);
+  for (const x of [-0.12, 0.12]) b.cyl(x, 1.035, -0.9, 0.156, 0.035, strap, 0, 8, 'x');                         // the straps
+  const g = col('#a7abb0'), d = col('#26272a'), y = 1.12, z = 0.5;                                                // the loudspeaker on a stalk over the lamp
+  b.box(-0.02, 0.02, 1.1, y + 0.06, z - 0.02, z + 0.02, d);
+  b.box(-0.05, 0.05, y + 0.02, y + 0.14, z - 0.1, z, d);
+  b.hexa([[-0.035, y + 0.045, z], [0.035, y + 0.045, z], [0.035, y + 0.115, z], [-0.035, y + 0.115, z], [-0.13, y - 0.02, z + 0.26], [0.13, y - 0.02, z + 0.26], [0.13, y + 0.18, z + 0.26], [-0.13, y + 0.18, z + 0.26]], g, 0);
+  b.box(-0.11, 0.11, y, y + 0.16, z + 0.26, z + 0.27, d);
+  return b;
+}
+// The bummularu's Ape: the pick-up's bed full of bottles standing three abreast, a loudspeaker on the cab and the orange danger plate on the tailgate (Sicily, Bari:
+// the photos in the project files, bummularu/refs).
+function apeGas() {
+  const b = apePick(''), mix = [0, 1, 0, 0, 2, 1, 0, 1, 0, 0, 1, 3];
+  let k = 0;
+  for (const z of [-1.4, -1.06, -0.72, -0.38]) for (const x of [-0.46, 0, 0.46]) bombola(b, x + (k % 2 ? 0.02 : -0.02), 0.46, z, GAS[mix[k++]], false, 0.6);
+  horn(b, 0, 1.615, 0.15);
+  b.box(-0.2, 0.2, 0.55, 0.8, -1.615, -1.6, col('#e57a1e'));
+  b.box(-0.2, 0.2, 0.672, 0.678, -1.618, -1.614, DARK);
+  return b;
+}
 // A roof loudspeaker: a post, a driver box and a horn flaring towards the front (the vendors' Apes call out of it, src/vendors.js)
 function horn(b, x, y, z) {
   const g = col('#8c8f94'), d = col('#26272a');
@@ -542,7 +578,7 @@ export function buildModels() {
   const g = b => b.geometry ? b.geometry() : b, vespaG = g(scooter());
   return {
     panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), taxi: g(taxi()), van: g(van()), bus: g(bus()), busOld: g(bus({ old: true })),
-    vespa: vespaG, vespaB: vespaG,
+    vespa: vespaG, vespaB: vespaG, bummularu: g(scooterGas(GAS[0])), bummularuB: g(scooterGas(GAS[2])), apeBummuli: g(apeGas()),
     apePick: g(apePick('')), apeCrate: g(apePick('crates')), apeFood: g(apeFood()), apeFrutta: g(apeFrutta()), apeSfincione: g(apeSfincione()),
     carrozza: carrozza(), carrozzaTour: carrozza(true), carretto: carretto(),
   };

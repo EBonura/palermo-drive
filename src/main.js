@@ -555,10 +555,10 @@ function closestParkedCar(radius = 3.1) {
   return best;
 }
 function vehicleTypeForStreetModel(model) {
-  if (/^(vespa|vespaB)$/.test(model)) return 'vespa';
+  if (/^(vespa|vespaB|bummularu|bummularuB)$/.test(model)) return 'vespa';
   if (/motorino|monopattino/.test(model)) return 'motorino';
   if (/scooter/.test(model)) return 'scooterone';
-  if (/^(ape|apetaxi|apePick|apeCrate|apeFrutta|apeSfincione|apeFood|apePol)$/.test(model)) return 'calessino';
+  if (/^(ape|apetaxi|apePick|apeCrate|apeFrutta|apeSfincione|apeFood|apePol|apeBummuli)$/.test(model)) return 'calessino';
   if (/^(bus|busOld|teamBus)$/.test(model)) return 'autobus';   // a bus drives as a bus (it drove as the Lapa 50: the owner, 5 December 2026, "it drives like an elongated car")
   if (model === 'van') return 'lapa50';
   return 'tascia';

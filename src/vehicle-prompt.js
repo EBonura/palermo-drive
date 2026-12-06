@@ -7,6 +7,7 @@ const NAMES = {
   calessino: 'Calessino', lapa50: 'Lapa 50', tascia: 'Tascia', apetaxi: 'Ape Taxi',
   ape: 'Ape', monopattino: 'Monopattino', apePick: 'Ape Pick-up', apeCrate: 'Ape', apeFrutta: 'Ape Frutta',
   apeSfincione: 'Ape Sfincione', apeFood: 'Ape', apePol: 'Ape della polizia',
+  bummularu: 'Bummularu', bummularuB: 'Bummularu', apeBummuli: 'Ape dû gassu',
   carrozzaTour: 'Carrozza', carretto: 'Carretto', polizia: 'Polizia', carab: 'Carabinieri',
 };
 const ENGLISH = { bus: 'Bus', busOld: 'Bus', teamBus: 'Team bus', van: 'Van', carrozzaTour: 'Carriage', carretto: 'Cart' };
