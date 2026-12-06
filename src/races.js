@@ -8,6 +8,7 @@
 // createRaces(X) -> { slots, update(dt, allowed) -> slot to start | null, start(slot), stop(), active(), stageOf() }
 import * as THREE from 'three';
 import { PAY_X } from './economy.js';
+import { hooks } from './core.js';
 import { Kit, box, sph } from './vehicle-kit.js';
 import { buildModels, makeMaterial } from '../assets/traffic/models.js';
 import { SPEED_SCALE as SS } from './vehicle.js';   // the player's speed scale (?speed=): opponents' speeds and accelerations follow it
@@ -108,6 +109,9 @@ export function createRaces(X) {
   const defs = new Map(), tracks = new Map();
   let slots = [], stage = null, R = null, beacon = null, startRing = null, phaseCool = 0;
   let models = null, carMat = null;
+  // the surface the racing line is on at (x, z): the deck of a bridge or flyover the line has climbed onto (src/bridges.js levels, followed from yRef, the height just before, as the car's
+  // own ball does), else the ground; a line under a deck (a trench, an underpass) stays on the ground below it. Without this the rivals and the hoop sat inside the flyover of Viale Regione Siciliana
+  const surfY = (x, z, yRef) => { const g = groundAt(x, z), l = hooks.level ? hooks.level(x, z, yRef === undefined || yRef !== yRef ? g + 0.5 : yRef + 0.6) : NaN; return l === l && l > g ? l : g; };
   const forcedNight = () => X.params.get('event') === 'race:corse' || X.params.get('night') === '1';
   const trackOf = def => { let t = tracks.get(def.id); if (!t) { t = makeTrack(X.TRACKS[def.id]); tracks.set(def.id, t); } return t; };
 
@@ -151,7 +155,7 @@ export function createRaces(X) {
   function gridSlot(k, trk) { const row = k >> 1, side = k & 1 ? 1 : -1, lat = clamp(trk.w * 0.18, 1.0, 2.2); return { s: -(5 + row * 7.5), lat: side * lat }; }
   function place(r, s, lat, ahead = 0) {
     const a = R ? R.trk.at(s) : stage.trk.at(s), x = a.x - a.tz * lat, z = a.z + a.tx * lat;
-    r.rig.root.position.set(x, groundAt(x, z) + (r.kind === 'carrozza' ? 0 : 0), z); r.rig.root.rotation.y = Math.atan2(a.tx, a.tz); r.x = x; r.z = z;
+    r.y = surfY(x, z); r.rig.root.position.set(x, r.y, z); r.rig.root.rotation.y = Math.atan2(a.tx, a.tz); r.x = x; r.z = z;
   }
 
   // ---- crowd and escorts (the night race has both; the day races only a few spectators)
@@ -353,7 +357,11 @@ export function createRaces(X) {
       X.scene.add(hoop.g);
     }
     hoop.g.visible = k > 0; if (!k) return;
-    hoop.g.position.set(x, groundAt(x, z) - 0.2, z); hoop.g.rotation.y = Math.atan2(tx, tz); hoop.g.scale.setScalar(0.7 + 0.3 * k);
+    // its height: walked along the line from the lapa to the checkpoint, deck by deck, as the rivals are
+    let y = groundAt(car.x, car.z) + (car.lift || 0);
+    if (R && hooks.level) { const s1 = R.cps[Math.min(R.cpi, R.cps.length - 1)]; for (let s = Math.min(R.total, s1); s < s1; s += 5) { const a = R.trk.at(s); y = surfY(a.x, a.z, y); } }
+    y = surfY(x, z, y);
+    hoop.g.position.set(x, y - 0.2, z); hoop.g.rotation.y = Math.atan2(tx, tz); hoop.g.scale.setScalar(0.7 + 0.3 * k);
     hoop.tube.opacity = 0.8 * k; hoop.core.opacity = 0.95 * k;
   }
   function rivalsUpdate(dt, go) {
@@ -370,7 +378,7 @@ export function createRaces(X) {
       } else r.v = 0;
       const lat = r.lat + Math.sin(R.t * 0.5 + r.wob) * 0.5 * Math.min(1, r.v / 8), a = trk.at(r.s);
       const x = a.x - a.tz * lat, z = a.z + a.tx * lat; r.x = x; r.z = z; r.spin += r.v * dt / (r.rig.A ? (r.rig.A.wheelR || 0.3) : 0.5);
-      r.rig.root.position.set(x, groundAt(x, z) + (r.kind === 'carrozza' ? Math.abs(Math.sin(r.spin * 0.6)) * 0.07 * Math.min(1, r.v / 6) : 0), z); r.rig.root.rotation.y = Math.atan2(a.tx, a.tz);
+      r.y = surfY(x, z, r.y); r.rig.root.position.set(x, r.y + (r.kind === 'carrozza' ? Math.abs(Math.sin(r.spin * 0.6)) * 0.07 * Math.min(1, r.v / 6) : 0), z); r.rig.root.rotation.y = Math.atan2(a.tx, a.tz);
       r.rig.pose({ pitch: 0, roll: 0, lean: 0, steer: 0, spin: r.spin, t: R.clock, speed: r.v });
     }
   }
