@@ -665,7 +665,7 @@ function build(env) {
   const dump = createDiscarica({ scene, camera, car, game, groundY: groundAt, isNight, walls2d, vehicle }), dumps = createDumpEvents(X, dump);   // the landfill: yard, pit, rubbish; the plunge over its rim is the ball model's (src/vehicle-sphere.js hooks.plunge)
   hooks.plunge = dump.plunge;
   { const [px, pz] = env.proj(DUMP.site.lat, DUMP.site.lon); addMarker(px, pz, '#8a6a3a', 6, 'triangle', 'dump'); }
-  for (const m of MEMORIALS) addMarker(m.xz[0], m.xz[1], '#8fbf8a', 5, undefined, 'memorial');   // the Albero Falcone and the olive of Via D'Amelio, quiet: on the minimap only when near, and on the big map
+  for (const m of MEMORIALS) addMarker(m.xz[0], m.xz[1], '#8fbf8a', 5, undefined, 'memorial');   // every memorial (Albero Falcone, Via D'Amelio, Circonvallazione, Capaci), quiet: on the minimap only when near, and on the big map
   // the schools have no map pins: they have no part in the game (Manny, 6 Dec), the buildings, gates and boards stay (src/lmc-schools.js)
   const albero = createAlberoCaption({ car, toast, lang, radio: getRadio });   // the landfill on the minimap, always: brown, like the callers of its mission
   const pennas = createPennaEvents(X);
