@@ -17,6 +17,8 @@ const BUSTS = [
 ].map(([n, x, z]) => ({ n, x, z, to: [675, -205] }));
 BUSTS.push({ n: 'Benedetto Cairoli', x: -852, z: -1783, to: [-880, -1770] });
 BUSTS.push({ n: 'Giuseppe Pitrè', x: -675, z: -784, to: [-675, -760] });   // Piazza Sant'Oliva garden (OSM n4111865011; photo: "Giardino Pitrè, Piazza Sant'Oliva": a white bust on a tall pale shaft among hedges). Facing not verified
+BUSTS.push({ n: 'Pietro Novelli', x: -6073, z: 3667, to: [-6100, 3640], col: true, lift: 1.4 });   // Monreale, by the Duomo (OSM n11549840827; photo: Getty "Pietro Novelli" bust, the painter bearded and long-haired on a tall pale column, the Duomo's towers behind)
+BUSTS.push({ n: "Benedetto D'Acquisto", x: -6062, z: 3693, to: [-6021, 3713], shaven: true });   // Monreale (OSM n11549840819; photo: westend61 "bust of archbishop Benedetto D'Acquisto": white bust on a pale pedestal among hedges); which way both face is a guess
 for (const b of BUSTS) TREE_CLEAR.push([b.x, b.z, 1.6]);   // no generic tree or bollard on the pedestal
 
 let MATS = false;
@@ -59,19 +61,19 @@ function buildBust(B) {
   mats();
   const y = groundY(B.x, B.z), dx = B.to[0] - B.x, dz = B.to[1] - B.z, l = Math.hypot(dx, dz) || 1, M = frame(B.x, y, B.z, dx / l, dz / l);
   begin(y);
-  const st = '#bdb8ac';
+  const st = '#bdb8ac', L = B.lift || 0;   // lift: a taller shaft (Novelli's column)
   bx('flat', M, -0.95, 0.95, -0.3, 0.12, -0.95, 0.95, { c: '#a9a498' }); bx('flat', M, -0.75, 0.75, 0.12, 0.3, -0.75, 0.75, { c: st }); bx('flat', M, -0.6, 0.6, 0.3, 0.48, -0.6, 0.6, { c: st });   // three steps
   bx('flat', M, -0.48, 0.48, 0.48, 0.7, -0.48, 0.48, { c: '#c9c4b8' });   // the plinth
-  bx('flat', M, -0.36, 0.36, 0.7, 2.05, -0.36, 0.36, { c: st });   // the shaft
-  box('bsPlate', 0.46, 0.7, 0.02, { M, p: [0, 1.05, 0.365], uv: 'keep' });
-  bx('flat', M, -0.45, 0.45, 2.05, 2.2, -0.45, 0.45, { c: '#cdc8bc' }); bx('flat', M, -0.4, 0.4, 2.2, 2.3, -0.4, 0.4, { c: '#d6d1c6' });   // the moulded cap
+  if (B.col) cyl('flat', 0.27, 0.3, 1.35 + L, 12, { M, p: [0, 0.7, 0], c: st }); else bx('flat', M, -0.36, 0.36, 0.7, 2.05 + L, -0.36, 0.36, { c: st });   // the shaft, square or a round column
+  box('bsPlate', 0.46, 0.7, 0.02, { M, p: [0, 1.05, B.col ? 0.305 : 0.365], uv: 'keep' });
+  bx('flat', M, -0.45, 0.45, 2.05 + L, 2.2 + L, -0.45, 0.45, { c: '#cdc8bc' }); bx('flat', M, -0.4, 0.4, 2.2 + L, 2.3 + L, -0.4, 0.4, { c: '#d6d1c6' });   // the moulded cap
   // the bust: a round socle, the chest and shoulders, the neck and the head, all white marble
   const W = '#ece8df';
-  cyl('bsMarble', 0.16, 0.2, 0.14, 10, { M, p: [0, 2.3, 0], c: W });
-  sphere('bsMarble', 0.3, { M, p: [0, 2.62, 0], ky: 0.62, kz: 0.55, c: W, seg: 10 });   // chest and shoulders
-  cyl('bsMarble', 0.075, 0.09, 0.16, 8, { M, p: [0, 2.74, 0.01], c: W });
-  sphere('bsMarble', 0.125, { M, p: [0, 3.0, 0.02], ky: 1.2, kz: 1.08, c: W, seg: 10 });   // the head
-  sphere('bsMarble', 0.06, { M, p: [0, 2.92, 0.11], ky: 1.1, kz: 0.8, c: '#e2ddd3', seg: 6 });   // the beard of most of them
+  cyl('bsMarble', 0.16, 0.2, 0.14, 10, { M, p: [0, 2.3 + L, 0], c: W });
+  sphere('bsMarble', 0.3, { M, p: [0, 2.62 + L, 0], ky: 0.62, kz: 0.55, c: W, seg: 10 });   // chest and shoulders
+  cyl('bsMarble', 0.075, 0.09, 0.16, 8, { M, p: [0, 2.74 + L, 0.01], c: W });
+  sphere('bsMarble', 0.125, { M, p: [0, 3.0 + L, 0.02], ky: 1.2, kz: 1.08, c: W, seg: 10 });   // the head
+  if (!B.shaven) sphere('bsMarble', 0.06, { M, p: [0, 2.92 + L, 0.11], ky: 1.1, kz: 0.8, c: '#e2ddd3', seg: 6 });   // the beard of most of them
   return end(B.n);
 }
 
@@ -189,7 +191,7 @@ function buildCirc() {
   box('bsPlate', 0.9, 0.38, 0.02, { M, p: [0, 0.17, 0.33], uv: 'keep' });   // the plaque on the front
   bx('bsMarble', M, -0.3, 0.3, 0.66, 1.45, -0.08, 0.08, { c: W });   // the stele
   cyl('bsMarble', 0.3, 0.3, 0.16, 12, { M, p: [0, 1.45, -0.08], rx: Math.PI / 2, c: W });   // its rounded top (the lower half sits in the stele)
-  for (const s of [-1, 1]) { cyl('flat', 0.16, 0.12, 0.3, 8, { M, p: [s * 1.05, 0, 0.1], c: '#a85a3a' }); sphere('flat', 0.22, { M, p: [s * 1.05, 0.4, 0.1], ky: 0.8, c: '#4f7a38', seg: 6 }); }   // potted plants
+  for (const s of [-1, 1]) { cyl('flat', 0.16, 0.12, 0.5, 8, { M, p: [s * 1.05, -0.2, 0.1], c: '#a85a3a' });   /* bare ground draws 0.2 m below groundY */ sphere('flat', 0.22, { M, p: [s * 1.05, 0.4, 0.1], ky: 0.8, c: '#4f7a38', seg: 6 }); }   // potted plants
   return end('Strage della Circonvallazione');
 }
 BUST_LANDMARKS.push({ name: 'Strage della Circonvallazione', x: CIRC.x, z: CIRC.z, radius: 2.5, build: buildCirc, walls: ringSegs([[CIRC.x - 0.85, CIRC.z - 0.45], [CIRC.x + 0.85, CIRC.z - 0.45], [CIRC.x + 0.85, CIRC.z + 0.45], [CIRC.x - 0.85, CIRC.z + 0.45]]) });
