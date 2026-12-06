@@ -22,7 +22,7 @@ export const VEH_LAMPS = { value: 0 };   // 0 by day, 1 with the lamps on (src/d
 export const SURF = { legacy: 0, paint: 1, glass: 2, chrome: 3, plastic: 4, rubber: 5, head: 6, tail: 7, amber: 8, cabin: 9, steel: 10, sidewall: 11,
   pane: 12,   // the glass of a car whose cabin shows (src/vehicles/cabin.js): drawn PANE_DEPTH deeper than it is, so the cabin and the sprites in it show in front of it
   occ: 13 };  // what is in that cabin: the seats and the floor (the people are sprites, never vertices)
-//             roughness, metalness, how much of a mirror (0 none; vehMirror below: a seventh of it face on, all of it at a glancing look, at most 0.94), lamp glow at night (a tenth of it by day)
+//             roughness, metalness, how much of a mirror (0 none; 1 paint, at most 15% of it and nearly none on top; 5 glass and chrome: coatAt below), lamp glow at night (a tenth of it by day)
 const CLASS = [
   [0.5, 0.25, 0, 0],      // legacy
   [0.5, 0.12, 1, 0],      // paint: a little glossier than the plastics, under a clear coat
@@ -58,7 +58,12 @@ const DUST_GLSL = (() => { const c = new THREE.Color(DUST); return `vec3( ${f(c.
 // Glass and chrome are nearly all mirror, paint a little and more at a glancing look (its edges catch the sky), rubber and plastic none (the class's third number).
 // src/daynight.js sets five shared vectors where it sets the light (setVehEnv); nothing runs per vehicle, and there is no texture.
 const ENV = [new THREE.Vector4(0.2, 0.35, 0.7, 0), new THREE.Vector4(0.6, 0.7, 0.85, 0), new THREE.Vector4(0.2, 0.18, 0.15, 0), new THREE.Vector4(0.5, 0.7, 0.5, 0), new THREE.Vector4(1, 1, 1, 0)];
-export const VEH_ENV = { value: ENV };   // zenith (w: the lamps, 0 by day .. 1); horizon; road; the sun's direction (w: how bright, 0..1); the sun's colour
+export const VEH_ENV = { value: ENV };   // zenith (w: the lamps, 0 by day .. 1); horizon; road; the sun's direction (w: how bright, 0..1); the sun's colour (w: VEH_GLOSS)
+// How strong the whole mirror is, one knob for paint, glass, chrome and the glint: 1 the toned-down mirror at full (level A of 6 Dec 2026), 0.5 B, 0.25 C, 0 none.
+// The owner found the first mirror washed the paint out (6 Dec 2026: the glow covered the colour of the car); B is the default until he picks. ?vgloss=0.75 tries another.
+const VG = QS && QS.get('vgloss') !== null && QS.get('vgloss') !== '' ? +QS.get('vgloss') : NaN;
+export const VEH_GLOSS = Number.isFinite(VG) ? Math.max(0, VG) : 0.5;
+ENV[4].w = VEH_GLOSS;
 const BULGE = [0.5, 0.75, 0.3], BULGE_Y = 0.62;   // the lean per metre from the middle: across, up and along; and the height of the middle
 const BULGE_MAX = [0.9, 0.75];                    // the most it leans up and along: a car never gets there, a bus or a lorry is a car's length of crown and flat beyond it
 const BULGE_PARS = 'varying vec3 vVehB;', BULGE_GLSL = `
@@ -109,21 +114,24 @@ export function setVehEnv({ skyZ, skyH, envZ, envH, envB, dome, dir, col, sunI, 
   ENV[2].set(envB.r + dome.r * 0.08, envB.g + dome.g * 0.08, envB.b + dome.b * 0.08, 0);
   const k = Math.min(1, sunI / 2.6);
   ENV[3].set(dir.x, dir.y, dir.z, k * (1.6 + 2.4 * k));
-  ENV[4].set(m(col.r, 1, 0.4), m(col.g, 1, 0.4), m(col.b, 1, 0.4), 0);
+  ENV[4].set(m(col.r, 1, 0.4), m(col.g, 1, 0.4), m(col.b, 1, 0.4), VEH_GLOSS);
   return true;
 }
-// k: the GLSL float that says how much of a mirror this pixel is (0 none). A weak mirror (paint) keeps its own colour where it mirrors the dark of the road, as a
-// clear coat over a colour does, so a red car stays red and never looks dirty; glass and chrome mirror the street as it is.
+// k: the GLSL float that says how much of a mirror this pixel is (0 none). Paint (k up to 1) mirrors the street tinted by its own colour, blended at most 15% (4% face on),
+// almost nothing on what faces up (a roof or a bonnet under the high camera), and no sun glint: the paint's colour reads first, a red car stays red and a white one white.
+// Glass (k 5, not metal) shows a modest, darkened sky, at most half, and a thin glint; chrome (k 5 and metal) mirrors the street as it is. All of it times VEH_GLOSS.
 const coatAt = (sh, k) => {
   if (!COAT) return;
   sh.uniforms.uVehEnv = VEH_ENV;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + BULGE_PARS).replace('#include <project_vertex>', '#include <project_vertex>' + BULGE_GLSL);
   sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>' + ENV_GLSL)
     .replace('#include <opaque_fragment>', `if ( ${k} > 0.0 ) { vehLook( normal );
-		float vehT = clamp( ${k} - 1.0, 0.0, 1.0 ), vehW = min( ${k} * ( 0.15 + 0.9 * vehF ), 0.45 + 0.47 * vehT );
+		float vehT = clamp( ${k} - 1.0, 0.0, 1.0 ), vehC = vehT * smoothstep( 0.5, 0.8, metalness ), vehG = uVehEnv[ 4 ].w;
+		float vehUp = smoothstep( 0.45, 0.9, dot( normal, viewMatrix[ 1 ].xyz ) );
+		float vehW = mix( min( ${k}, 1.0 ) * ( 0.04 + 0.11 * vehF ) * ( 1.0 - 0.85 * vehUp ), mix( min( 0.16 + 0.34 * vehF, 0.5 ), min( ${k} * ( 0.15 + 0.9 * vehF ), 0.92 ), vehC ), vehT );
 		vec3 vehE = vehEnv();
-		vehE = mix( max( vehE * ( 0.42 + 0.85 * diffuseColor.rgb ), outgoingLight * 0.8 ), vehE, vehT );
-		outgoingLight = mix( outgoingLight, vehE, vehW ) + vehSun( vehT ) * ( min( ${k}, 2.0 ) * 0.5 ); }\n\t#include <opaque_fragment>`);
+		vehE = mix( max( vehE * diffuseColor.rgb * 1.15, outgoingLight * 0.85 ), vehE * mix( 0.65, 1.0, vehC ), vehT );
+		outgoingLight = mix( outgoingLight, vehE, vehW * vehG ) + vehSun( vehT ) * ( vehT * mix( 0.45, 1.0, vehC ) * vehG ); }\n\t#include <opaque_fragment>`);
 };
 
 // ---- the traffic's material (assets/traffic/models.js makeMaterial calls this after its own tint lines): attributes tint, surf = (class, wear)
@@ -165,7 +173,7 @@ export function surfGlass(make) {
     // the pane mirrors the street, and where what it mirrors is bright (the sky, the sun, a lamp) you see that and not the cab behind it
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + BULGE_PARS).replace('#include <project_vertex>', '#include <project_vertex>' + BULGE_GLSL);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>' + ENV_GLSL)
-      .replace('#include <opaque_fragment>', `{ vehLook( normal ); vec3 vehE = vehEnv(), vehG = vehSun( 1.0 ); float vehW = min( 0.3 + 2.0 * vehF, 0.92 );
+      .replace('#include <opaque_fragment>', `{ vehLook( normal ); vec3 vehE = vehEnv() * 0.7, vehG = vehSun( 1.0 ) * ( 0.45 * uVehEnv[ 4 ].w ); float vehW = min( 0.18 + 0.6 * vehF, 0.45 ) * uVehEnv[ 4 ].w;
 		outgoingLight = mix( outgoingLight, vehE, vehW ) + vehG; diffuseColor.a = clamp( mix( diffuseColor.a, 0.9, vehW * clamp( dot( vehE, vec3( 0.6 ) ), 0.12, 1.0 ) ) + dot( vehG, vec3( 0.4 ) ), 0.0, 1.0 ); }\n\t#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'vehglaze';
