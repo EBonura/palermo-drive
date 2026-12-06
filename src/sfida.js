@@ -11,7 +11,7 @@ import { createSlap } from './slap.js';
 import { T } from './lang.js';
 import { nearAlbero } from './albero-falcone.js';
 import { strikeHooks } from './civic-hook.js';
-import { createDuel, act, charge, flee, intent, canUse, tap, power, addFoe, MAX_FOES, APPLAUSU_MAX, FINALE, MOVES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { createDuel, act, charge, flee, intent, canUse, tap, power, addFoe, MAX_FOES, MOVES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
 const RING_R = 4.2;        // the chalk circle's radius
@@ -35,14 +35,6 @@ const CSS = `
 html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida .tc, html.pd-sfida .pd-act, html.pd-sfida #pd-wallet { display: none !important; }
 .sf-root { position: fixed; inset: 0; pointer-events: none; z-index: 45; font-family: var(--pd-sans); color: #fff; -webkit-user-select: none; user-select: none; overflow: hidden; }
 .sf-root[hidden] { display: none; }
-.sf-plate { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: min(300px, 36vw); padding: 8px 10px 9px; background: rgba(11,7,9,.84); border-radius: 10px; border: 1.5px solid rgba(255,255,255,.08); transition: border-color .2s, box-shadow .2s; }
-.sf-plate.you { left: max(12px, env(safe-area-inset-left)); }
-.sf-foes { position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: min(300px, 36vw); display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
-.sf-foes .sf-plate { position: relative; top: auto; width: auto; cursor: pointer; }
-.sf-plate.them.small { padding: 5px 9px 6px; } .sf-plate.them.small b { font-size: 14px; } .sf-plate.them.small .sf-ticks i { height: 5px; } .sf-plate.them.small .sf-atb { height: 3px; margin-top: 3px; }
-.sf-plate.tgt { border-color: var(--pd-pink); } .sf-plate.down { opacity: .45; } .sf-plate.down small { color: #ffd25e; opacity: 1; }
-.sf-mark { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); color: var(--pd-pink); font: 700 22px/1 system-ui; -webkit-text-stroke: 2px #120a0e; paint-order: stroke fill; animation: sf-bob .5s infinite alternate; pointer-events: none; }
-.sf-mark[hidden] { display: none; } @keyframes sf-bob { to { margin-top: -6px; } }
 .sf-trans { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
 .sf-trans .flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: sf-tflash 1.5s forwards; }
 .sf-trans .lines { position: absolute; left: 50%; top: 50%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax; background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.9) 0 1.2deg, transparent 1.2deg 9deg); opacity: 0; animation: sf-tlines 1.5s forwards; }
@@ -53,61 +45,15 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 @keyframes sf-tbar { 0% { transform: translateX(-120%) skewX(-24deg); } 30%, 62% { transform: translateX(0) skewX(-24deg); } 100% { transform: translateX(130%) skewX(-24deg); } }
 @keyframes sf-tlines { 0%, 20% { opacity: 0; transform: rotate(0); } 32% { opacity: .55; } 70% { opacity: .55; } 100% { opacity: 0; transform: rotate(40deg); } }
 @keyframes sf-ttitle { 0%, 22% { opacity: 0; transform: translate(-50%, -50%) scale(3) rotate(-8deg); } 32% { opacity: 1; transform: translate(-50%, -50%) scale(.9) rotate(-8deg); } 38%, 66% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-8deg); } 82%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.3) rotate(-8deg); } }
-.sf-plate.full { border-color: rgba(255,196,77,.85); box-shadow: 0 0 14px rgba(255,196,77,.35); }
-.sf-plate.hit { animation: sf-shake .32s; }
-.sf-plate .row { display: flex; align-items: baseline; gap: 7px; }
-.sf-plate b { font: 700 18px/1 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; }
-.sf-plate em { font: 700 10px/1 var(--pd-cond); font-style: normal; letter-spacing: .12em; text-transform: uppercase; padding: 3px 5px 2px; border-radius: 4px; background: rgba(255,255,255,.14); }
-.sf-plate em.bless { background: #f5d77a; color: #120a0e; }
-.sf-plate small { margin-left: auto; font: 600 12px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; opacity: .75; white-space: nowrap; }
-.sf-ticks { display: grid; grid-template-columns: repeat(${TICKS}, 1fr); gap: 2px; margin-top: 7px; }
-.sf-ticks i { height: 8px; border-radius: 2px; background: rgba(255,255,255,.14); transition: background .25s; }
-.sf-ticks i.on { background: var(--pd-pink); } .sf-ticks i.lost { background: #fff; }
-.sf-atb { position: relative; height: 5px; margin-top: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
-.sf-atb i { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, #6fb6ff, #9fe0ff); }
-.sf-plate.full .sf-atb i { background: linear-gradient(90deg, #ffb13b, #ffe08a); animation: sf-glow .6s infinite alternate; }
-.sf-plate .tag { position: absolute; right: 8px; bottom: -9px; font: 700 10px/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; padding: 3px 6px 2px; border-radius: 4px; background: #ffb13b; color: #120a0e; }
-.sf-plate .tag[hidden] { display: none; }
-.sf-int { position: absolute; left: 0; top: 0; padding: 4px 9px 5px; background: rgba(255,255,255,.94); color: #120a0e; border: 2px solid rgba(18,10,14,.85); border-radius: 12px;
-  font: 800 13px/1.15 system-ui, sans-serif; text-align: center; text-shadow: none; white-space: nowrap; transform: translate(-50%, -100%); }   /* crisp: no glow, no shadow (the owner, 5 and 6 Dec 2026) */
-.sf-int::after { content: ''; position: absolute; left: 50%; margin-left: -5px; bottom: -9px; border: 5px solid transparent; border-top: 8px solid rgba(18,10,14,.85); border-bottom: 0; }
-.sf-int[hidden] { display: none; }
-.sf-int em { font-style: normal; font-weight: 600; opacity: .7; margin-right: 4px; }
 .sf-pop { position: absolute; left: 0; top: 0; font: 700 30px/1 var(--pd-cond); color: #fff; -webkit-text-stroke: 1.5px #120a0e; paint-order: stroke fill; transform: translate(-50%, -50%); white-space: nowrap; text-align: center; }
 .sf-pop.mine { color: #fff; } .sf-pop.theirs { color: #ff8a8a; }
 .sf-pop.strong { font-size: 44px; color: #ffd25e; } .sf-pop.weak { font-size: 22px; color: #c9c3c6; }
 .sf-pop small { display: block; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--pd-amber); }
 .sf-pop.strong small { font-size: 18px; color: #fff; }
 .sf-banner { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; }
-.sf-banner.move { padding: 6px 22px 7px; font: 700 22px/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; background: rgba(11,7,9,.86); border-left: 4px solid var(--pd-pink); animation: sf-slide .9s forwards; }
-.sf-banner.move.them { border-left-color: #ff8a8a; } .sf-banner.move small { margin-left: 10px; font-size: 13px; opacity: .7; }
 .sf-banner.big { top: 38%; font: 400 96px/1 var(--pd-script); color: #fff; -webkit-text-stroke: 2px var(--pd-pink); paint-order: stroke fill; text-shadow: 0 6px 24px rgba(0,0,0,.6); animation: sf-slam 1.4s forwards; }
 .sf-flash { position: absolute; inset: 0; background: #fff; animation: sf-fade .22s forwards; }
 .sf-hurt { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(210,20,40,.55)); animation: sf-fade .45s forwards; }
-.sf-panel { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; gap: 8px; align-items: stretch; pointer-events: auto; }
-.sf-moves { display: grid; grid-template-columns: repeat(2, minmax(120px, 15vw)); gap: 8px; }
-.sf-side { display: flex; flex-direction: column; gap: 8px; }
-.sf-card, .sf-flee, .sf-time, .sf-end button { font: inherit; color: #fff; text-align: left; background: rgba(11,7,9,.86); border: 1.5px solid rgba(255,255,255,.22); border-radius: 10px; padding: 8px 10px 9px; cursor: pointer; touch-action: manipulation; }
-.sf-card b { display: block; font: 700 17px/1.05 var(--pd-cond); letter-spacing: .03em; text-transform: uppercase; }
-.sf-card span { display: block; margin-top: 3px; font: 600 12px/1.1 var(--pd-cond); letter-spacing: .08em; text-transform: uppercase; opacity: .78; }
-.sf-card:disabled { opacity: .38; cursor: default; }
-.sf-card.focus:not(:disabled), .sf-card:not(:disabled):hover { border-color: var(--pd-pink); background: rgba(232,85,154,.32); }
-.sf-card.picked { border-color: #ffb13b; background: rgba(255,177,59,.28); opacity: 1; }
-.sf-panel.ready .sf-card:not(:disabled) { animation: sf-ready .9s infinite alternate; }
-.sf-panel.wait .sf-card:not(.picked) { opacity: .38; pointer-events: none; }
-.sf-flee, .sf-time { position: relative; overflow: hidden; flex: 1; display: flex; flex-direction: column; justify-content: center; font: 700 13px/1.1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; }
-.sf-time small { font-size: 11px; opacity: .7; }
-.sf-flee i { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--pd-pink); }
-.sf-breath { margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.1); display: grid; gap: 5px; }   /* under the player's health bar (the owner, 6 Dec 2026) */
-.sf-breath .mt { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 8px; }
-.sf-breath small { font: 600 11px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
-.sf-pips { display: flex; gap: 3px; } .sf-pips i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.3); transition: background .2s; }
-.sf-app { position: relative; height: 7px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
-.sf-app i { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, #f5d77a, #ff8fb8); transition: transform .35s; }
-.sf-breath.full .sf-app i { animation: sf-glow .5s infinite alternate; }
-.sf-card.finale { border-color: #f5d77a; background: linear-gradient(135deg, rgba(245,215,122,.4), rgba(232,85,154,.35)); }
-.sf-card.finale:not(:disabled) { animation: sf-ready .5s infinite alternate; }
-.sf-pips i.on { background: var(--pd-pink); border-color: var(--pd-pink); }
 .sf-tapper { position: absolute; inset: 0; pointer-events: none; } .sf-root.sf-acting .sf-tapper { pointer-events: auto; }
 .sf-pop.tap { font-size: 26px; letter-spacing: .06em; text-transform: uppercase; } .sf-pop.precisu { color: #ffd25e; } .sf-pop.paratu { color: #8fd0ff; }
 .sf-offer { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 46; display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: rgba(11,7,9,.88); border-radius: 12px; color: #fff; font-family: var(--pd-sans); animation: sf-up .3s; }
@@ -115,38 +61,17 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-offer button { font: 700 14px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; color: #fff; background: rgba(255,255,255,.08); border: 1.5px solid rgba(255,255,255,.25); border-radius: 9px; padding: 9px 12px; cursor: pointer; }
 .sf-offer button[data-do=yes] { border-color: var(--pd-pink); background: rgba(232,85,154,.32); } .sf-offer small { font-size: 10px; opacity: .7; margin-left: 4px; }
 .sf-fade { position: fixed; inset: 0; z-index: 47; background: #000; pointer-events: none; animation: sf-dip .7s forwards; } @keyframes sf-dip { 0% { opacity: 0; } 40%, 55% { opacity: 1; } 100% { opacity: 0; } }
-.sf-qte { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
-.sf-qte .ring { position: absolute; left: 0; top: 0; width: 86px; height: 86px; border-radius: 50%; border: 5px solid #fff; box-sizing: border-box; transform: translate(-50%, -50%) scale(2.9); opacity: .9; }
-.sf-qte b { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); min-width: 62px; height: 62px; padding: 0 10px; box-sizing: border-box; border-radius: 31px; display: flex; align-items: center; justify-content: center;
-  font: 700 24px/1 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; color: #120a0e; background: #ffd25e; border: 3px solid #120a0e; box-shadow: 0 4px 0 #120a0e; white-space: nowrap; }
-.sf-qte.def b { background: #8fd0ff; }
-.sf-qte span { position: absolute; left: 0; top: 46px; transform: translateX(-50%); font: 700 16px/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; -webkit-text-stroke: 3px #120a0e; paint-order: stroke fill; }
-.sf-qte.now .ring { border-color: #7dff8a; border-width: 7px; } .sf-qte.now b { animation: sf-qnow .12s infinite alternate; background: #7dff8a; }
-.sf-qte.lost { opacity: .35; filter: grayscale(1); }
-/* hold and release (the Timpulata's wind-up): a bar over the player, a needle swinging up and down it, the gold zone near the top */
-.sf-wind { position: absolute; left: 50%; top: 27%; transform: translate(-50%, 0); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
-.sf-wind .lab { font: 700 22px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; color: #fff; white-space: nowrap; -webkit-text-stroke: 3px #120a0e; paint-order: stroke fill; }
-.sf-wind .bar { position: relative; width: min(320px, 70vw); height: 30px; border-radius: 15px; background: #120a0e; border: 3px solid #fff; overflow: hidden; }
-.sf-wind .bar .good { position: absolute; top: 0; bottom: 0; left: 45%; width: 55%; background: #3a2a32; }
-.sf-wind .bar .gold { position: absolute; top: 0; bottom: 0; left: 80%; width: 15%; background: #f5d77a; }
-.sf-wind .bar .ndl { position: absolute; top: -2px; bottom: -2px; left: 0; width: 8px; margin-left: -4px; background: #ff4f8b; border-radius: 3px; }
-.sf-wind .key { min-width: 54px; height: 40px; padding: 0 10px; box-sizing: border-box; border-radius: 20px; display: flex; align-items: center; justify-content: center; background: #ffd25e; color: #120a0e; font: 800 17px/1 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; animation: sf-qnow .35s infinite alternate; }
-.sf-wind.in .bar { border-color: #f5d77a; } .sf-wind.in .lab { color: #f5d77a; }
-.sf-wind.held .key { animation: none; background: #7dff8a; }
-.sf-wind.q-gold .bar { border-color: #f5d77a; } .sf-wind.q-gold .lab { color: #f5d77a; } .sf-wind.q-weak { opacity: .6; } .sf-wind.out { transition: opacity .35s; opacity: 0; }
 @keyframes sf-qnow { from { transform: translate(-50%, -50%) scale(1.08); } to { transform: translate(-50%, -50%) scale(1.22); } }
 .sf-qres { position: absolute; transform: translate(-50%, -50%); font: 700 40px/1 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; -webkit-text-stroke: 4px #120a0e; paint-order: stroke fill; animation: sf-qres .9s forwards; pointer-events: none; }
 .sf-qres.precisu { color: #ffd25e; } .sf-qres.paratu { color: #8fd0ff; } .sf-qres.miss { color: #c9c3c6; font-size: 26px; }
 @keyframes sf-qres { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.25); opacity: 1; } 30% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; transform: translate(-50%, -80%); } 100% { opacity: 0; transform: translate(-50%, -110%); } }
-.sf-help { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); font: 600 13px/1.2 var(--pd-cond); letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 4px #000; white-space: nowrap; }
 .sf-end { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); min-width: min(360px, 80vw); padding: 18px 20px; background: rgba(11,7,9,.9); border-radius: 14px; text-align: center; pointer-events: auto; animation: sf-up .35s; }
 .sf-end h2 { margin: 0 0 6px; font: 400 44px/1 var(--pd-script); color: #fff; -webkit-text-stroke: 1px var(--pd-pink); paint-order: stroke fill; }
 .sf-end p { margin: 0 0 14px; font: 600 15px/1.3 var(--pd-sans); opacity: .85; }
 .sf-end div { display: flex; gap: 10px; justify-content: center; }
 .sf-end button { font: 700 15px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; padding: 10px 16px; }
 .sf-end button.focus, .sf-end button:hover { border-color: var(--pd-pink); background: rgba(232,85,154,.32); }
-.sf-fight .sf-panel { animation: sf-up .3s; }
-.sf-root:not(.sf-fight) .sf-panel, .sf-root:not(.sf-fight) .sf-int { visibility: hidden; }
+.sf-root:not(.sf-fight) :is(.sf-panel, .sf-int, .sf-turn) { visibility: hidden; }
 @keyframes sf-shake { 0%,100% { transform: none; } 20% { transform: translate(-6px, 2px); } 40% { transform: translate(5px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
 @keyframes sf-glow { from { filter: brightness(1); } to { filter: brightness(1.35); } }
 @keyframes sf-ready { from { box-shadow: 0 0 0 rgba(255,177,59,0); } to { box-shadow: 0 0 12px rgba(255,177,59,.55); } }
@@ -155,7 +80,115 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 @keyframes sf-fade { from { opacity: .85; } to { opacity: 0; } }
 @keyframes sf-up { from { opacity: 0; transform: translateY(14px); } }
 .sf-end { animation-name: sf-endup; } @keyframes sf-endup { from { opacity: 0; transform: translate(-50%, -40%); } to { opacity: 1; transform: translate(-50%, -50%); } }
-@media (max-height: 420px) { .sf-moves { grid-template-columns: repeat(2, minmax(104px, 17vw)); } .sf-card b { font-size: 15px; } .sf-plate b { font-size: 15px; } .sf-plate { top: calc(max(8px, env(safe-area-inset-top)) + 44px); } .sf-banner.big { font-size: 70px; } }
+/* ---- the HUD: design B3 "Persona x E33" (the owner picked layout B, then a Fable design pass, 6 Dec 2026; mockups https://claude.ai/artifact/2egDoieK2MbTLAkCHD5cbB).
+   One leaning dock at the bottom (skewX -12deg): the four moves on top, you (health, time bar) bottom-left, Sciatu and Scappa bottom-right. Every timed prompt
+   (attack, defence, the Timpulata's wind-up) has ONE home: the moves' row, where a rail shows two markers meeting under a diamond at contact. Foes: a name chip and
+   a health bar over the head; their white balloon only when they wind up a hit. Sizes in u: 1px on a phone in landscape, up to 1.25px on a desktop. No glow anywhere. */
+.sf-root { --u: clamp(1px, min(calc(100vw / 844), calc(100vh / 390)), 1.25px); --pk: #e8559a; --am: #f5a9c9; --gd: #ffcf4a; --ink: #120a0e; --well: #3a2530; font-family: var(--pd-cond); }
+.sf-root button { font: inherit; color: inherit; margin: 0; cursor: pointer; touch-action: manipulation; }
+.sf-help, .sf-mark { display: none !important; }
+.sf-turn { position: absolute; top: max(calc(12 * var(--u)), env(safe-area-inset-top)); right: calc(-14 * var(--u)); display: flex; transform: skewX(-12deg); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--ink); transition: transform .15s, opacity .15s; }
+.sf-turn[hidden] { display: flex; opacity: 0; transform: skewX(-12deg) translateX(40%); }
+.sf-turn b { background: var(--pk); color: var(--ink); font: 700 calc(20 * var(--u))/calc(34 * var(--u)) var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; padding: 0 calc(14 * var(--u)); white-space: nowrap; }
+.sf-turn span { background: var(--ink); color: #fff; font: 600 calc(12.5 * var(--u))/calc(34 * var(--u)) var(--pd-cond); letter-spacing: .16em; text-transform: uppercase; padding: 0 calc(30 * var(--u)) 0 calc(12 * var(--u)); white-space: nowrap; }
+.sf-turn.foe b { background: #fff; }
+.sf-dock { position: absolute; left: 50%; bottom: max(calc(8 * var(--u)), env(safe-area-inset-bottom)); width: calc(780 * var(--u)); margin-left: calc(-390 * var(--u)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(6 * var(--u)); transform: skewX(-12deg); transform-origin: 50% calc(24 * var(--u)); pointer-events: auto; }
+.sf-panel { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(6 * var(--u)); height: calc(48 * var(--u)); }
+.sf-dock.homing .sf-panel { display: none; }
+.sf-card { position: relative; display: grid; grid-template-columns: calc(38 * var(--u)) minmax(0, 1fr); height: calc(48 * var(--u)); box-sizing: border-box; padding: 0; border: calc(2 * var(--u)) solid #fff; background: var(--ink); text-align: left; transition: transform .12s, box-shadow .12s; animation: sf-cardin .15s backwards; }
+.sf-card:nth-child(2) { animation-delay: .04s; } .sf-card:nth-child(3) { animation-delay: .08s; } .sf-card:nth-child(4) { animation-delay: .12s; }
+@keyframes sf-cardin { from { opacity: 0; transform: translateY(calc(14 * var(--u))); } }
+.sf-card .ic { display: flex; align-items: center; justify-content: center; background: var(--well); color: var(--am); }
+.sf-card .ic svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); transform: skewX(12deg); }
+.sf-card .tx { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; row-gap: calc(4 * var(--u)); padding: 0 calc(9 * var(--u)); min-width: 0; }
+.sf-card b { font: 700 calc(20 * var(--u))/1 var(--pd-cond); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+.sf-card small { grid-column: 1 / -1; font: 600 calc(11.5 * var(--u))/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-card .cost { display: flex; gap: calc(5 * var(--u)); align-items: center; font: 700 calc(12 * var(--u))/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; color: var(--am); }
+.sf-card .cost i { width: calc(7 * var(--u)); height: calc(7 * var(--u)); background: var(--pk); transform: rotate(45deg); }
+.sf-card .k { position: absolute; left: calc(-7 * var(--u)); top: calc(-9 * var(--u)); min-width: calc(16 * var(--u)); height: calc(16 * var(--u)); box-sizing: border-box; padding: 0 calc(4 * var(--u)); background: #fff; color: var(--ink); box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink); font: 700 calc(12 * var(--u))/calc(16 * var(--u)) var(--pd-cond); text-align: center; display: none; }
+@media (pointer: fine) { .sf-card .k { display: block; } }
+.sf-card.focus:not(:disabled), .sf-card:not(:disabled):hover { background: #fff; color: var(--ink); border-color: var(--ink); box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 var(--pk); transform: translateY(calc(-7 * var(--u))); }
+.sf-card.focus:not(:disabled) .ic, .sf-card:not(:disabled):hover .ic { background: var(--pk); color: var(--ink); }
+.sf-card.focus:not(:disabled) :is(small, .cost), .sf-card:not(:disabled):hover :is(small, .cost) { color: var(--ink); }
+.sf-card.picked { background: var(--pk); color: var(--ink); border-color: var(--ink); box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 #fff; transform: translateY(calc(-7 * var(--u))); }
+.sf-card.picked .ic { background: var(--ink); color: var(--pk); } .sf-card.picked :is(small, .cost) { color: var(--ink); } .sf-card.picked .cost i { background: var(--ink); }
+.sf-card:disabled { border-color: rgba(255,255,255,.4); cursor: default; } .sf-card:disabled :is(.ic, .tx) { opacity: .45; }
+.sf-panel.wait .sf-card:not(.picked) { border-color: rgba(255,255,255,.4); pointer-events: none; } .sf-panel.wait .sf-card:not(.picked) :is(.ic, .tx) { opacity: .5; }
+.sf-plate.you, .sf-res { position: relative; height: calc(56 * var(--u)); box-sizing: border-box; background: var(--ink); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); display: grid; align-items: center; }
+.sf-plate.you { grid-template-columns: calc(62 * var(--u)) minmax(0, 1fr); column-gap: calc(12 * var(--u)); padding-right: calc(12 * var(--u)); }
+.sf-plate.hit { animation: sf-shake .32s; }
+.sf-who { align-self: stretch; background: var(--pk); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(4 * var(--u)); }
+.sf-who b { font: 700 calc(28 * var(--u))/.8 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; }
+.sf-who span { font: 700 calc(10.5 * var(--u))/1 var(--pd-cond); letter-spacing: .18em; text-transform: uppercase; }
+.sf-who em { font: 700 calc(9 * var(--u))/1 var(--pd-cond); font-style: normal; letter-spacing: .12em; text-transform: uppercase; background: var(--gd); padding: calc(2 * var(--u)) calc(4 * var(--u)); }
+.sf-bars { display: grid; grid-template-columns: minmax(0, 1fr) calc(68 * var(--u)); column-gap: calc(10 * var(--u)); row-gap: calc(6 * var(--u)); align-items: center; }
+.sf-ticks { display: grid; grid-template-columns: repeat(${TICKS}, 1fr); gap: calc(2 * var(--u)); height: calc(14 * var(--u)); }
+.sf-ticks i { background: var(--well); transition: background .25s; } .sf-ticks i.on { background: var(--pk); } .sf-ticks i.lost { background: #fff; }
+.sf-num { font: 700 calc(23 * var(--u))/1 var(--pd-cond); text-align: right; white-space: nowrap; }
+.sf-num small { font: 600 calc(13 * var(--u))/1 var(--pd-cond); color: rgba(255,255,255,.72); }
+.sf-atb { position: relative; height: calc(6 * var(--u)); background: var(--well); overflow: hidden; }
+.sf-atb i { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); background: #fff; }
+.sf-plate.full .sf-atb i { background: var(--gd); }
+.sf-rdy { justify-self: end; font: 700 calc(11.5 * var(--u))/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.72); }
+.sf-plate.full .sf-rdy { color: var(--ink); background: var(--gd); padding: calc(3 * var(--u)) calc(6 * var(--u)) calc(3 * var(--u)) calc(7 * var(--u)); }
+.sf-res { grid-template-columns: minmax(0, 1fr) calc(96 * var(--u)); column-gap: calc(12 * var(--u)); padding: 0 calc(6 * var(--u)) 0 calc(14 * var(--u)); }
+.sf-meter { display: grid; grid-template-columns: auto minmax(0, 1fr) calc(22 * var(--u)); column-gap: calc(10 * var(--u)); align-items: center; }
+.sf-lab { font: 600 calc(11.5 * var(--u))/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.78); }
+.sf-pips { display: flex; gap: calc(6 * var(--u)); padding-left: calc(2 * var(--u)); }
+.sf-pips i { width: calc(9 * var(--u)); height: calc(9 * var(--u)); box-sizing: border-box; transform: rotate(45deg); border: calc(1.5 * var(--u)) solid rgba(255,255,255,.45); transition: background .2s; }
+.sf-pips i.on { background: var(--pk); border-color: var(--pk); }
+.sf-val { font: 700 calc(15 * var(--u))/1 var(--pd-cond); text-align: right; }
+.sf-flee { position: relative; overflow: hidden; height: calc(44 * var(--u)); box-sizing: border-box; padding: 0; border: calc(2 * var(--u)) solid #fff; background: var(--ink); font: 700 calc(16 * var(--u))/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; }
+.sf-flee small { display: block; margin-top: calc(4 * var(--u)); font: 600 calc(10.5 * var(--u))/1 var(--pd-cond); letter-spacing: .16em; color: rgba(255,255,255,.75); }
+.sf-flee i { position: absolute; left: 0; bottom: 0; height: calc(4 * var(--u)); width: 0; background: var(--pk); }
+.sf-home { grid-column: 1 / -1; position: relative; height: calc(48 * var(--u)); display: none; }
+.sf-dock.homing .sf-home { display: block; }
+.sf-home .rail { position: absolute; left: 0; right: 0; top: calc(12 * var(--u)); height: calc(24 * var(--u)); box-sizing: border-box; background: var(--ink); border: calc(2 * var(--u)) solid #fff; }
+.sf-home .rail i { position: absolute; top: 0; bottom: 0; }
+.sf-home .rail .tk { width: 1.5px; margin-left: -.75px; background: rgba(255,255,255,.34); }
+.sf-home .rail .fl { background: var(--pk); } .sf-home.atk .rail .fl { background: #fff; }
+.sf-home .rail .fl.l { left: 0; } .sf-home .rail .fl.r { right: 0; }
+.sf-home .rail .zone { left: 40%; width: 20%; background: var(--gd); z-index: 1; }
+.sf-home .rail .good { background: #8a3a62; } .sf-home .rail .gold { background: var(--gd); }
+.sf-home.wind .rail .zone, .sf-home:not(.wind) .rail :is(.good, .gold) { display: none; }
+.sf-home .rail .mk { top: calc(-9 * var(--u)); bottom: calc(-9 * var(--u)); width: calc(6 * var(--u)); margin-left: calc(-3 * var(--u)); background: #fff; box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink); z-index: 2; }
+.sf-home.armed .rail :is(.mk, .fl) { display: none; }
+.sf-home .dia { position: absolute; left: 50%; top: 50%; width: calc(44 * var(--u)); height: calc(44 * var(--u)); margin: calc(-22 * var(--u)) 0 0 calc(-22 * var(--u)); box-sizing: border-box; transform: skewX(12deg) rotate(45deg); background: var(--ink); border: calc(2.5 * var(--u)) solid #fff; box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink); display: flex; align-items: center; justify-content: center; z-index: 3; }
+.sf-home .dia span { transform: rotate(-45deg); font: 700 calc(13 * var(--u))/1 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.sf-home.now .dia { background: var(--gd); color: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 calc(2.5 * var(--u)) #fff, 0 0 0 calc(4.5 * var(--u)) var(--ink); }
+.sf-home .verb { position: absolute; left: 50%; bottom: 100%; margin-bottom: calc(12 * var(--u)); transform: translateX(-50%) rotate(-4deg); padding: calc(1 * var(--u)) calc(14 * var(--u)) calc(3 * var(--u)); background: var(--pk); color: var(--ink); border: calc(2.5 * var(--u)) solid var(--ink); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #fff; font: 700 calc(30 * var(--u))/1 var(--pd-cond); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.sf-home.atk .verb { background: #fff; box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); }
+.sf-home.now .verb { background: var(--gd); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--ink); }
+.sf-home.wind .verb { font-size: calc(22 * var(--u)); padding: calc(3 * var(--u)) calc(12 * var(--u)) calc(5 * var(--u)); }
+.sf-home.armed .verb { background: var(--ink); color: #fff; border-color: #fff; box-shadow: none; font-size: calc(18 * var(--u)); letter-spacing: .14em; padding: calc(4 * var(--u)) calc(12 * var(--u)) calc(5 * var(--u)); }
+.sf-home.lost .rail { border-color: rgba(255,255,255,.45); } .sf-home.lost .rail :is(.fl, .zone) { background: #5c4a53; } .sf-home.lost .dia { border-color: rgba(255,255,255,.45); color: rgba(255,255,255,.6); }
+.sf-home.done .verb, .sf-home.done .rail .mk { display: none; }
+.sf-slam { position: absolute; left: 50%; bottom: calc(5 * var(--u)); transform: translateX(-50%) rotate(-5deg); z-index: 5; display: flex; flex-direction: column; align-items: flex-end; animation: sf-slamin .18s backwards; pointer-events: none; }
+@keyframes sf-slamin { from { transform: translateX(-50%) rotate(-5deg) scale(1.6); opacity: 0; } }
+.sf-slam b { display: block; background: #fff; color: var(--ink); border: calc(3 * var(--u)) solid var(--ink); box-shadow: calc(7 * var(--u)) calc(7 * var(--u)) 0 var(--pk); padding: calc(2 * var(--u)) calc(28 * var(--u)) calc(10 * var(--u)) calc(22 * var(--u)); font: 400 calc(58 * var(--u))/1 var(--pd-script); white-space: nowrap; }
+.sf-slam b span { display: inline-block; transform: skewX(12deg); }
+.sf-slam small { position: relative; margin: calc(-7 * var(--u)) calc(16 * var(--u)) 0 0; background: var(--ink); color: #fff; font: 700 calc(12 * var(--u))/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; padding: calc(5 * var(--u)) calc(9 * var(--u)); white-space: nowrap; }
+.sf-slam small:empty { display: none; }
+.sf-slam.gd b { background: var(--gd); box-shadow: calc(7 * var(--u)) calc(7 * var(--u)) 0 #fff; }
+.sf-slam.miss { bottom: calc(14 * var(--u)); } .sf-slam.miss b { background: var(--ink); color: #fff; border: calc(2 * var(--u)) solid #fff; box-shadow: none; padding: calc(5 * var(--u)) calc(16 * var(--u)) calc(6 * var(--u)); font: 700 calc(26 * var(--u))/1 var(--pd-cond); letter-spacing: .08em; text-transform: uppercase; } .sf-slam.miss b span { transform: none; }
+.sf-foes { position: absolute; inset: 0; pointer-events: none; }
+.sf-foes .sf-plate { position: absolute; left: 0; top: 0; width: 0; display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--u)); transform: translateY(-100%); pointer-events: auto; }
+.sf-foes .sf-plate .car { display: none; width: calc(12 * var(--u)); height: calc(10 * var(--u)); margin-bottom: 1px; }
+.sf-foes .sf-plate b { background: var(--ink); color: #fff; font: 700 calc(12.5 * var(--u))/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; padding: calc(3 * var(--u)) calc(8 * var(--u)) calc(3.5 * var(--u)); transform: skewX(-12deg); }
+.sf-foes .sf-ticks { width: calc(72 * var(--u)); height: calc(7 * var(--u)); gap: 0; background: var(--well); box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink); transform: skewX(-12deg); }
+.sf-foes .sf-ticks i { background: transparent; } .sf-foes .sf-ticks i.on { background: var(--pk); } .sf-foes .sf-ticks i.lost { background: #fff; }
+.sf-foes .sf-plate.tgt .car { display: block; }
+.sf-foes .sf-plate.tgt b { background: #fff; color: var(--ink); font-size: calc(14 * var(--u)); box-shadow: calc(3 * var(--u)) calc(3 * var(--u)) 0 var(--pk); }
+.sf-foes .sf-plate.tgt .sf-ticks { width: calc(92 * var(--u)); height: calc(8 * var(--u)); margin-top: calc(3 * var(--u)); }
+.sf-foes .sf-plate.down b { opacity: .62; } .sf-foes .sf-plate.down b::after { content: ' · KO'; } .sf-foes .sf-plate.down .sf-ticks { display: none; }
+.sf-int { position: absolute; left: 0; top: 0; margin-top: calc(-56 * var(--u)); display: flex; align-items: center; gap: calc(7 * var(--u)); padding: calc(5 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) calc(11 * var(--u)); background: #fff; color: var(--ink); border: calc(2 * var(--u)) solid var(--ink); font: 600 calc(16 * var(--u))/1 var(--pd-sans); white-space: nowrap; transform: translate(-50%, -100%); animation: sf-sayin .15s backwards; }   /* crisp: no glow, no shadow (the owner, 5 and 6 Dec 2026) */
+@keyframes sf-sayin { from { transform: translate(-50%, -60%) scale(.6); opacity: 0; } }
+.sf-int[hidden] { display: none; }
+.sf-int::after { content: ''; position: absolute; left: 50%; bottom: calc(-6.5 * var(--u)); width: calc(9 * var(--u)); height: calc(9 * var(--u)); margin-left: calc(-5 * var(--u)); background: #fff; transform: rotate(45deg); box-shadow: calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--ink); }
+.sf-int em { min-width: calc(20 * var(--u)); height: calc(20 * var(--u)); box-sizing: border-box; padding: 0 calc(5 * var(--u)); background: var(--ink); color: #fff; font: 700 calc(14 * var(--u))/calc(20 * var(--u)) var(--pd-cond); font-style: normal; text-align: center; }
+.sf-int .bang { position: absolute; right: calc(-13 * var(--u)); top: calc(-13 * var(--u)); width: calc(20 * var(--u)); height: calc(20 * var(--u)); box-sizing: border-box; background: var(--pk); border: calc(2 * var(--u)) solid var(--ink); transform: rotate(45deg); display: flex; align-items: center; justify-content: center; }
+.sf-int .bang b { transform: rotate(-45deg); font: 700 calc(16 * var(--u))/1 var(--pd-cond); color: var(--ink); }
+.sf-end button { font: inherit; color: #fff; background: var(--ink); border: 2px solid #fff; padding: 8px 14px; cursor: pointer; }
 `;
 
 // ---------------------------------------------------------------- little canvas pictures for the effects and the dressing
@@ -314,26 +347,42 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function slotMark(k) { const [du, dn] = SLOTS[k % SLOTS.length]; return { x: S.cx + S.ux * (MARK + du) + S.nx * dn, z: S.cz + S.uz * (MARK + du) + S.nz * dn }; }
 
   // ---------------------------------------------------------------- the DOM
+  // the style icons on the move cards (line drawings, no fill)
+  const ICON = {
+    manu: '<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+    testa: '<circle cx="12" cy="8" r="4.5"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+    vuci: '<path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/>',
+    cori: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  };
+  const svg = st => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[st] || ICON.cori}</svg>`;
   function build() {
-    const d = S.duel;
+    const d = S.duel, tk = [12.5, 25, 37.5, 62.5, 75, 87.5].map(v => `<i class="tk" style="left:${v}%"></i>`).join('');
     root.innerHTML = `
-      <div class="sf-plate you"><div class="row"><b>${esc(T('Tu', 'You'))}</b><em>${esc(styleName(d.you.style))}</em>${d.blessed ? `<em class="bless">${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}<small data-n="you"></small></div><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-atb"><i data-a="you"></i></div><div class="sf-breath"><div class="mt"><small>${esc(T('Sciatu', 'Breath'))}</small><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div><div class="mt"><small>${esc(T('Applausu', 'Applause'))}</small><div class="sf-app"><i></i></div></div></div><span class="tag" data-g="you" hidden>${esc(T('Pronti', 'Ready'))}</span></div>
+      <div class="sf-turn" hidden><b></b><span></span></div>
       <div class="sf-foes"></div>
       <div class="sf-tapper"></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
-      <div class="sf-panel wait"><div class="sf-moves">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div>
-        <div class="sf-side"><button class="sf-flee" type="button">${esc(T('Scappa', 'Run'))}<i></i></button></div></div>`;
+      <div class="sf-dock">
+        <div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div>
+        <div class="sf-home"><span class="verb"></span><div class="rail">${tk}<i class="fl l"></i><i class="fl r"></i><i class="zone"></i><i class="good" style="left:22.5%;width:17.5%"></i><i class="gold" style="left:40%;width:7.5%"></i><i class="gold" style="left:52.5%;width:7.5%"></i><i class="good" style="left:60%;width:17.5%"></i><i class="mk l"></i><i class="mk r"></i></div><span class="dia"><span></span></span></div>
+        <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span></div></div>
+        <div class="sf-res"><div class="sf-meter"><span class="sf-lab">${esc(T('Sciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div><span class="sf-val"></span></div><button class="sf-flee" type="button">${esc(T('Scappa', 'Run'))}<small>${esc(T('teni', 'hold'))}</small><i></i></button></div>
+      </div>`;
     const q = s => root.querySelector(s);
     S.el = {
       you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
-      help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), app: q('.sf-app i'), breath: q('.sf-breath'), panel: q('.sf-panel'),
+      help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), val: q('.sf-val'), panel: q('.sf-panel'),
       cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'),
+      dock: q('.sf-dock'), home: q('.sf-home'), verb: q('.sf-home .verb'), dia: q('.sf-home .dia span'), mkL: q('.mk.l'), mkR: q('.mk.r'), flL: q('.fl.l'), flR: q('.fl.r'),
+      turn: q('.sf-turn'), turnB: q('.sf-turn b'), turnS: q('.sf-turn span'),
     };
     S.el.cards.forEach((b, i) => {
       b.addEventListener('click', () => choose(i));
       b.addEventListener('pointerenter', () => { S && (S.focus = i, paintFocus()); });
     });
-    S.el.tapper.addEventListener('pointerdown', e => { e.preventDefault(); windPress() || tapPress(); });
-    for (const n of ['pointerup', 'pointercancel']) S.el.tapper.addEventListener(n, () => windRelease());
+    for (const el of [S.el.tapper, S.el.home]) {
+      el.addEventListener('pointerdown', e => { e.preventDefault(); windPress() || tapPress(); });
+      for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => windRelease());
+    }
     const f = S.el.flee;
     f.addEventListener('pointerdown', e => { e.preventDefault(); S && (S.fleeHeld.pointer = true); });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) f.addEventListener(ev, () => { if (S) S.fleeHeld.pointer = false; });
@@ -342,54 +391,61 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (const foe of S.foes) plateFor(foe);
     paintBars(); paintPanel(); paintTime();
   }
-  // a foe's plate on the right (the first full size, the rest compact) and its balloon; a tap on the plate makes it the target
+  // a foe's name chip and health bar over its head (the target gets the white chip and a caret), and its balloon, shown only while it winds up a hit; a tap on the chip makes it the target
   function plateFor(foe) {
     const r = S.duel.foes[foe.k], t = TYPES[foe.type], p = document.createElement('div');
-    p.className = 'sf-plate them' + (foe.k ? ' small' : '');
-    p.innerHTML = `<div class="row"><b>${esc(nm(t))}${foe.k ? ' ' + (foe.k + 1) : ''}</b><em>${esc(styleName(r.style))}</em><small></small></div><div class="sf-ticks">${'<i></i>'.repeat(TICKS)}</div><div class="sf-atb"><i></i></div>`;
+    p.className = 'sf-plate them';
+    p.innerHTML = `<svg class="car" viewBox="0 0 12 10" aria-hidden="true"><path d="M1 1h10L6 9z" fill="#e8559a" stroke="#120a0e" stroke-width="1.5" stroke-linejoin="round"/></svg><b>${esc(nm(t))}${foe.k ? ' ' + (foe.k + 1) : ''}</b><div class="sf-ticks">${'<i></i>'.repeat(TICKS)}</div>`;
     p.addEventListener('pointerdown', e => { e.preventDefault(); setTarget(foe); });
     S.el.foes.appendChild(p);
     const int = document.createElement('div'); int.className = 'sf-int'; int.hidden = true; root.appendChild(int);
-    foe.el = { p, ticks: p.querySelector('.sf-ticks'), n: p.querySelector('small'), atb: p.querySelector('.sf-atb i'), int };
+    foe.el = { p, ticks: p.querySelector('.sf-ticks'), int };
     foe.shown = r.pac;
   }
   function paintTime() {}
   function ticks(el, f, shown) { const on = Math.ceil(f.pac / f.max * TICKS), was = Math.ceil(shown / f.max * TICKS); [...el.children].forEach((i, k) => { i.classList.toggle('on', k < on); i.classList.toggle('lost', k >= on && k < was); }); }
   function paintBars() {
     if (!S?.el) return;
-    const y = S.duel.you; ticks(S.el.you, y, S.shownYou); S.el.nYou.textContent = `${y.pac} / ${y.max}`;   // a plain health bar: no label (the owner, 6 Dec 2026)
-    for (const foe of S.foes) { const r = S.duel.foes[foe.k]; ticks(foe.el.ticks, r, foe.shown); foe.el.n.textContent = r.down ? 'KO' : `${r.pac} / ${r.max}`; foe.el.p.classList.toggle('down', r.down); foe.el.p.classList.toggle('tgt', foe === S.target && !r.down); }
+    const y = S.duel.you; ticks(S.el.you, y, S.shownYou); S.el.nYou.innerHTML = `${y.pac}<small> / ${y.max}</small>`;   // a plain health bar: no label (the owner, 6 Dec 2026)
+    for (const foe of S.foes) { const r = S.duel.foes[foe.k]; ticks(foe.el.ticks, r, foe.shown); foe.el.p.classList.toggle('down', r.down); foe.el.p.classList.toggle('tgt', foe === S.target && !r.down); }
   }
   const queued = side => S.queue.some(q => q.side === side) || (S.cur && S.cur.side === side);
   const ready = () => S && S.phase === 'fight' && S.youBar >= 1 && !queued('you');
-  // the move in slot i: the fourth slot turns into the finisher while the Applausu is full (design doc)
-  const moveAt = i => (i === 3 && S.duel.you.app >= APPLAUSU_MAX ? FINALE : S.duel.you.moves[i]);
-  function cardHtml(id) { const m = MOVES[id]; return `<b>${esc(nm(m))}</b><span>${id === FINALE ? esc(T('Applausu chinu!', 'Full applause!')) : esc(styleName(m.style)) + ' · ' + (m.cost ? esc(T('sciatu ', 'breath ')) + m.cost : esc(T('gratis', 'free')))}</span>`; }
+  const moveAt = i => S.duel.you.moves[i];
+  function cardHtml(id, i) {
+    const m = MOVES[id], cost = !m.cost ? esc(T('gratis', 'free')) : m.cost <= 3 ? '<i></i>'.repeat(m.cost) : `${m.cost}<i></i>`;
+    const sub = id === 'timpulata' ? T('teni e lassa', 'hold and release') : m.hits > 1 ? T(`${m.hits === 3 ? 'tri' : m.hits} corpa`, `${m.hits} hits`) : '';
+    return `<span class="ic">${svg(m.style)}</span><span class="tx"><b>${esc(nm(m))}</b><span class="cost">${cost}</span><small>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''}</small></span><span class="k">${i + 1}</span>`;
+  }
+  // the turn banner, top right: whose turn it is and what is happening
+  function setTurn(who, sub) {
+    const t = S?.el?.turn; if (!t) return;
+    if (!who) { t.hidden = true; return; }
+    t.hidden = false; t.classList.toggle('foe', who === 'foe');
+    S.el.turnB.textContent = who === 'foe' ? T('Tocca a iddu', 'Their turn') : T('Tocca a tia', 'Your turn');
+    S.el.turnS.textContent = sub || '';
+  }
   function paintPanel() {
     if (!S?.el) return;
     const d = S.duel, r = ready();
     S.el.panel.classList.toggle('wait', !r); S.el.panel.classList.toggle('ready', r);
     const mine = S.queue.find(q => q.side === 'you') || (S.cur?.side === 'you' ? S.cur : null), picked = mine?.move || null;
-    S.el.cards.forEach((b, i) => { const id = moveAt(i); if (b.dataset.m !== id) { b.dataset.m = id; b.innerHTML = cardHtml(id); b.classList.toggle('finale', id === FINALE); } b.disabled = !canUse(d, id); b.classList.toggle('picked', id === picked); });
-    S.el.app.style.transform = `scaleX(${(d.you.app / APPLAUSU_MAX).toFixed(3)})`; S.el.breath.classList.toggle('full', d.you.app >= APPLAUSU_MAX);
+    S.el.cards.forEach((b, i) => { const id = moveAt(i); if (b.dataset.m !== id) { b.dataset.m = id; b.innerHTML = cardHtml(id, i); } b.disabled = !canUse(d, id); b.classList.toggle('picked', id === picked); });
     [...S.el.pips.children].forEach((i, k) => i.classList.toggle('on', k < d.you.sciatu));
+    S.el.val.textContent = d.you.sciatu;
     paintFocus();
-    for (const foe of S.foes) {
-      const fr = d.foes[foe.k], it = !d.over && !fr.down && intent(d, foe.k), mv = it && MOVES[it.move];
-      foe.el.int.hidden = !it || S.phase !== 'fight' || !!S.cur || !foe.inPlace;
-      if (it) foe.el.int.innerHTML = `<em>${esc(T('Appressu', 'Next'))}</em>${esc(nm(mv))} ${it.total}`;
-    }
+    for (const foe of S.foes) foe.el.int.hidden = S.tele !== foe || S.phase !== 'fight';
     root.classList.toggle('sf-acting', S.phase === 'fight' && !!S.cur);
-    S.el.help.textContent = S.phase !== 'fight' ? '' : S.cur ? '' : r ? (liveFoes().length > 1 ? T('Scegghi na mossa · tocca un nemicu pi cangiari', 'Pick a move · tap a foe to switch') : T('Scegghi na mossa', 'Pick a move')) : picked ? T('Mossa pronta', 'Move queued') : '';
+    if (S.phase !== 'fight') setTurn(null);
+    else if (!S.cur) setTurn(r ? 'you' : null, liveFoes().length > 1 ? T('Scegghi na mossa · tocca un nemicu', 'Pick a move · tap a foe') : T('Scegghi na mossa', 'Pick a move'));
     paintBars();
   }
   function paintFocus() { if (!S?.el) return; S.el.cards.forEach((b, i) => b.classList.toggle('focus', S.padSeen && i === S.focus)); }
   function paintAtb() {
     if (!S?.el) return;
     S.el.aYou.style.transform = `scaleX(${S.youBar.toFixed(3)})`;
-    const fy = S.phase === 'fight' && S.youBar >= 1;
-    S.el.pYou.classList.toggle('full', fy); S.el.tagYou.hidden = !fy || queued('you');
-    for (const foe of S.foes) { foe.el.atb.style.transform = `scaleX(${foe.bar.toFixed(3)})`; foe.el.p.classList.toggle('full', S.phase === 'fight' && foe.bar >= 1 && !S.duel.foes[foe.k].down); }
+    const fy = S.phase === 'fight' && S.youBar >= 1 && !queued('you');
+    S.el.pYou.classList.toggle('full', fy); S.el.tagYou.textContent = fy ? T('Prontu!', 'Ready!') : '';
   }
   function setTarget(foe) {
     if (!S || !foe || S.duel.foes[foe.k].down) return;
@@ -600,16 +656,28 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     }
     paintPanel();
   }
+  // the pacing (the owner, 6 Dec 2026: defence gave "0 time to understand", the attack prompt was somewhere else): every prompt lives in the moves' row.
+  // Their move: the turn banner names it, the foe leans back with its balloon, "Accura!" for WARN seconds, then the rail runs RAIL seconds and its markers meet at contact.
+  // Your move: the card stays lit a moment, then the same rail. The Timpulata winds up in the same place.
+  const RAIL = 1.2, WARN = 0.8, LEAD = { slap: 0.28 + 0.11, shout: 0.62, trick: 0.6 };
   function run(ev) {
-    const mv = MOVES[ev.move], mine = ev.side === 'you';
-    banner(nm(mv), mine ? 'you' : 'them', styleName(mv.style));
+    const mv = MOVES[ev.move], mine = ev.side === 'you', def = mine ? ev.foe : 'you';
+    setTurn(mine ? 'you' : 'foe', mine ? nm(mv) : `${nm(TYPES[ev.foe.type])} · ${nm(mv)}`);
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
-    if (mine && ev.move === 'timpulata') windUp(ev, () => playSlap(ev)); else if (mv.kind === 'slap') playSlap(ev); else if (mv.kind === 'trick') playTrick(ev); else if (mv.kind === 'finale') playFinale(ev); else playShout(ev);
+    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); mv.kind === 'slap' ? playSlap(ev) : mv.kind === 'trick' ? playTrick(ev) : playShout(ev); };
+    if (mine && ev.move === 'timpulata') return later(0.3, () => S && windUp(ev, go));
+    const railed = () => { if (!S) return; homeArm(def, RAIL); ev.armed = true; later(RAIL - (LEAD[mv.kind] || 0.4), go); };
+    if (mine) { tw(S.youA, 'f', -0.2, 0.4); later(0.3, railed); return; }
+    const first = !S.defSeen, a = ev.foe.a;
+    homeShow('def', T('Accura!', 'Watch out!'));
+    S.tele = ev.foe; ev.foe.el.int.innerHTML = `${esc(nm(mv))}! <em>${ev.total}</em><span class="bang"><b>!</b></span>`; ev.foe.el.int.hidden = false;
+    tw(a, 'f', -0.3, 0.5); tw(a, 'roll', -0.14, 0.5);
+    later(first ? WARN + 0.5 : WARN, railed);
   }
   function done(ev) {
     if (!S) return;
-    S.cur = null;
+    S.cur = null; S.tele = null; homeHide();
     S.shownYou = S.duel.you.pac; for (const f of S.foes) f.shown = S.duel.foes[f.k].pac; paintBars();
     if (S.duel.over) return ko(S.duel.over, ev);
     if (ev.bis) { const c = chest(ev.side === 'you' ? 'you' : ev.foe); pop(c.x, c.y, c.z, 'Bis!', T('mezzu tempu', 'half bar'), 'strong'); }
@@ -619,6 +687,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // one hit lands on def ('you' or a foe)
   function impact(def, k, ev, last) {
     if (!S) return;
+    if (isYou(def) && S.tele) { S.tele.el.int.hidden = true; S.tele = null; }   // the balloon goes when the hit lands
     // the timed tap: on time (within TAP_WIN before contact, no early press during this cue) = Precisu on your hit, Paratu on theirs; a tap up to LATE_WIN after still counts
     const kind = isYou(def) ? 'paratu' : 'precisu', locked = S.tapLock, onTime = !locked && S.clock - S.tapT <= TAP_WIN;
     S.tapT = -9; S.tapLock = false; S.cueEnd = -1;
@@ -659,7 +728,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (let i = 0; i < 3; i++) later(0.04 + i * 0.06, () => { if (!S) return; const p = posOf(atk); streak(p.x, floorY(p.x, p.z) + 0.9 + rnd(-0.3, 0.3), p.z); });
     dust(p0.x, p0.z, 3);
     const gp = 0.45, hits = ev.hits;
-    if (!ev.noTap) cue(def, 0.28 + 0.11);   // the slap lands CONTACT (src/slap.js, 0.11 s) after the swing starts
+    if (!ev.noTap && !ev.armed) cue(def, 0.28 + 0.11);   // the slap lands CONTACT (src/slap.js, 0.11 s) after the swing starts
     later(0.28, () => {
       if (!S) return; o.run = 0;
       hits.forEach((n, k) => later(k * gp, () => {
@@ -676,28 +745,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       });
     });
   }
-  // the finisher: the crowd roars, the player leaps high over the ring and comes down with a slap that shakes the ground
-  function playFinale(ev) {
-    const o = S.youA, foe = ev.foe, dist = gap('you', foe) - REACH;
-    bigBanner(T('Gran Finali!', 'Grand Finale!')); play('sf-cheer', 1); cheer(1); slowmo(0.5, 0.45);
-    later(0.35, () => { if (!S) return; play('sf-dash', 1); tw(o, 'f', dist, 0.7, k => k); hop(o, 1.7, 0.7); tw(o, 'roll', Math.PI * 2, 0.7, k => k); });
-    cue(foe, 0.35 + 0.7);
-    later(1.05, () => {
-      if (!S) return; o.roll = 0;
-      const p = posOf(foe), y = floorY(p.x, p.z);
-      impact(foe, 0, ev, true); S.trauma = 1; slowmo(0.35, 0.15);
-      for (let i = 0; i < 3; i++) later(i * 0.08, () => S && spawn(art().ring, { x: p.x, y: y + 0.1 + i * 0.25, z: p.z, s0: 0.5, s1: 4.5 + i, life: 0.5, op: 0.9, color: 0xf5d77a }));
-      dust(p.x, p.z, 12); play('sf-land', 1);
-    });
-    later(1.6, () => { if (!S) return; tw(o, 'f', 0, 0.45); hop(o, 0.6, 0.45); });
-    later(2.3, () => done(ev));
-  }
   // a feint: the player hops aside, the target lunges past and trips
   function playTrick(ev) {
     const you = S.youA, foe = ev.foe, fa = foe.a;
     shout(car.x, floorY(car.x, car.z) + 1.9, car.z, T('Ccà sugnu!', 'Over here!'));
     tw(you, 's', -1.1, 0.25); hop(you, 0.35, 0.3); play('sf-dash', 0.6);
-    cue(foe, 0.6);
+    if (!ev.armed) cue(foe, 0.6);
     later(0.2, () => { if (!S) return; fa.run = 1; tw(fa, 'f', gap('you', foe) + 0.4, 0.4, k => k * k); play('sf-dash', 0.8); });
     later(0.6, () => {
       if (!S) return; fa.run = 0; impact(foe, 0, ev, true);
@@ -718,43 +771,63 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (!S) return; const p = chest(atk), q = chest(def), d = 0.5;
       spawn(art().ring, { x: p.x, y: p.y + 0.3, z: p.z, s0: 0.3, s1: 1.4, life: d, vx: (q.x - p.x) / d, vy: -0.4, vz: (q.z - p.z) / d, op: 0.7 });
     });
-    cue(def, 0.62); later(0.62, () => impact(def, 0, ev, true));
+    if (!ev.armed) cue(def, 0.62);
+    later(0.62, () => impact(def, 0, ev, true));
     later(0.8, () => S && tw(o, 'f', 0, 0.3));
     later(1.3, () => done(ev));
   }
-  // the tap cue: a ring round the target that closes exactly when the hit lands (yellow: your hit, tap for Precisu; blue: theirs, tap for Paratu)
-  function cue(def, t) {
+  // the prompt's home (design B3): the moves' row turns into a rail; two markers come in from its ends and meet under the diamond exactly when the hit lands.
+  // Pink: theirs, tap to block (Paratu); white: yours, tap for Precisu. The zone in the middle is the tap window (TAP_WIN of the rail's time).
+  const glyph = () => (S.padSeen ? 'A' : matchMedia('(pointer: coarse)').matches ? T('Tocca!', 'Tap!') : T('Spaziu', 'Space'));
+  function homeShow(mode, verb) {   // mode: 'def', 'atk' or 'wind'; shown "armed" (no markers yet) until homeArm
+    S.home = { mode, end: -1, d: RAIL, armed: true };
+    if (S.slam) { S.slam.el.remove(); S.slam = null; }
+    S.el.home.className = 'sf-home armed ' + mode + (mode === 'wind' ? ' atk' : '');
+    S.el.verb.textContent = verb; S.el.dia.textContent = glyph();
+    S.el.mkL.style.left = '0%'; S.el.mkR.style.left = '100%'; S.el.flL.style.width = S.el.flR.style.width = '0%';
+    S.el.dock.classList.add('homing');
+  }
+  function homeArm(def, d) {
+    const mine = !isYou(def);
+    if (!S.home || S.home.mode === 'wind') homeShow(mine ? 'atk' : 'def', '');
+    const H = S.home; H.end = S.clock + d; H.d = d; H.armed = false;
+    S.cueEnd = H.end; S.tapLock = false;
+    S.el.home.classList.remove('armed', 'done', 'lost', 'now');
+    if (S.slam) { S.slam.el.remove(); S.slam = null; }
+    S.el.verb.textContent = mine ? T('Dàcci!', 'Hit it!') : T('Parala!', 'Block it!'); S.el.dia.textContent = glyph();
+    if (!mine && !S.defSeen) { S.defSeen = true; slowmo(d / 0.55, 0.55); }   // the first block of a fight comes in slower, to be read
+  }
+  function homeHide() {
+    if (!S?.el) return;
+    S.home = null; S.cueEnd = -1;
+    if (!S.slam) S.el.dock.classList.remove('homing');   // else when the result has been read (updateHome)
+  }
+  function updateHome() {
+    if (S.slam && S.clock > S.slam.until) { S.slam.el.remove(); S.slam = null; if (!S.home) S.el.dock.classList.remove('homing'); }
+    const H = S.home; if (!H || H.armed || H.mode === 'wind') return;
+    const left = H.end - S.clock, k = clamp01(1 - left / H.d), p = (k * 50).toFixed(2) + '%';
+    S.el.mkL.style.left = p; S.el.mkR.style.left = (100 - k * 50).toFixed(2) + '%'; S.el.flL.style.width = S.el.flR.style.width = p;
+    const h = S.el.home; h.classList.toggle('now', left <= TAP_WIN && left > -LATE_WIN && !S.tapLock); h.classList.toggle('lost', !!S.tapLock);
+    if (left < -LATE_WIN) h.classList.add('done');
+  }
+  function cue(def, t) {   // a later hit of the same move (the Tempiesta): the rail runs again, shorter
     if (!S) return;
-    const d = Math.min(CUE_S, t), start_ = () => { if (!S) return; const q = chest(def); S.cueEnd = S.clock + d; S.tapLock = false; qteShow(def, d); spawn(art().ring, { ...q, s0: 1.9, s1: 0.5, life: d, lin: true, op: 0.95, color: isYou(def) ? 0x8fd0ff : 0xffd25e }); };
+    const d = Math.min(CUE_S, t), start_ = () => S && homeArm(def, d);
     if (t > d) later(t - d, start_); else start_();
   }
-  // the big prompt (Paper Mario style, the owner 6 Dec 2026: "make it painfully clear"): a button over the target and a ring closing on it; it lights up when it's time
-  const glyph = () => (S.padSeen ? 'A' : matchMedia('(pointer: coarse)').matches ? T('Tocca!', 'Tap!') : T('Spaziu', 'Space'));
-  function qteShow(def, d) {
-    qteDrop();
-    const el = document.createElement('div'); el.className = 'sf-qte ' + (isYou(def) ? 'def' : 'atk');
-    el.innerHTML = `<i class="ring"></i><b>${esc(glyph())}</b><span>${esc(isYou(def) ? T('Parala!', 'Block it!') : T('Precisu!', 'Precise!'))}</span>`;
-    root.appendChild(el); S.qte = { el, def, end: S.clock + d, d };
-    if (!S.qteSeen) { S.qteSeen = true; slowmo(d, 0.55); }   // the first one of a fight comes in slow, to be read
-  }
-  function qteDrop() { if (S?.qte) { S.qte.el.remove(); S.qte = null; } }
-  function qteResult(text, cls) {
-    const at = S.qte ? { x: parseFloat(S.qte.el.style.left), y: parseFloat(S.qte.el.style.top) } : { x: innerWidth / 2, y: innerHeight * 0.4 };
-    qteDrop();
-    const el = dom('sf-qres ' + cls, esc(text), 0.9); el.style.left = at.x + 'px'; el.style.top = at.y + 'px';
-  }
-  function updateQte() {
-    const q = S.qte; if (!q) return;
-    const p = chest(q.def), sc = toScreen(p.x, p.y + 0.35, p.z), left = q.end - S.clock, k = clamp01(left / q.d);
-    q.el.style.left = Math.round(sc.x) + 'px'; q.el.style.top = Math.round(sc.y) + 'px';
-    q.el.firstChild.style.transform = `translate(-50%, -50%) scale(${(1 + 1.9 * k).toFixed(3)})`;
-    q.el.classList.toggle('now', left <= TAP_WIN && !S.tapLock); q.el.classList.toggle('lost', S.tapLock);
-    if (left < -LATE_WIN - 0.05 && !S.late) qteDrop();
+  // the result slams onto the rail: Precisu (gold), Paratu (white), a miss (small, dark)
+  function qteResult(text, cls, sub = '') {
+    if (!S?.el) return;
+    if (S.slam) { S.slam.el.remove(); S.slam = null; }
+    const el = document.createElement('div'); el.className = 'sf-slam ' + ({ precisu: 'gd', gold: 'gd', paratu: '', miss: 'miss' }[cls] ?? cls);
+    el.innerHTML = `<b><span>${esc(text)}</span></b><small>${esc(sub)}</small>`;
+    S.el.home.appendChild(el); S.el.home.classList.add('done');
+    S.slam = { el, until: S.clock + 0.75 };
   }
   // a tap that counted: the rules change the hit (src/sfida-rules.js tap), the screen says so
   function judge(def, k, ev, kind, late) {
     const n = tap(S.duel, ev, k, kind);
-    qteResult(kind === 'precisu' ? T('Precisu!', 'Precise!') : T('Paratu!', 'Blocked!'), kind);
+    qteResult(kind === 'precisu' ? T('Precisu!', 'Precise!') : T('Paratu!', 'Blocked!'), kind, !n ? '' : kind === 'precisu' ? T(`+${n} dannu`, `+${n} damage`) : T('Mezzu dannu', 'Half damage'));
     play(kind === 'precisu' ? 'sf-crit' : 'sf-ready', 0.8);
     const q = chest(def), r = rulesOf(def);
     if (kind === 'paratu') spawn(art().ring, { ...q, s0: 0.4, s1: 1.8, life: 0.3, color: 0x8fd0ff });
@@ -767,28 +840,31 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (!S || !S.cur || S.phase !== 'fight') return false;
     if (S.late && S.clock <= S.late.until) { const l = S.late; S.late = null; judge(l.def, l.k, l.ev, l.kind, true); return true; }
     if (S.cueEnd < 0) return true;
-    if (S.cueEnd - S.clock > TAP_WIN) S.tapLock = true;   // too early: this ring is lost
+    const left = S.cueEnd - S.clock; S.lastTap = +left.toFixed(3);
+    if (left > 0.6) return true;   // well before the window: ignored (the markers are still far apart)
+    if (left > TAP_WIN) S.tapLock = true;   // too early: this one is lost
     else S.tapT = S.clock;
     return true;
   }
   // hold and release (the owner picked it for the Timpulata, 6 Dec 2026): before the swing, hold Space / A / the screen and a needle swings up and down the power bar;
   // let go in the gold zone for a harder slap (src/sfida-rules.js power), too soon or too late for a softer one. Never pressed: a plain one. Held too long: it lets go by itself
   const WIND = { period: 0.9, gold: [0.8, 0.95], good: 0.45, wait: 3.2, hold: 2.7 };
+  // on the same rail: the two needles swing in from the ends while held and meet near the middle; the gold is just short of meeting
   function windUp(ev, then) {
-    const el = document.createElement('div'); el.className = 'sf-wind';
-    el.innerHTML = `<span class="lab">${esc(T('Teni… e lassa ’ntô giallu!', 'Hold… let go in the gold!'))}</span><div class="bar"><i class="good"></i><i class="gold"></i><b class="ndl"></b></div><span class="key">${esc(glyph())}</span>`;
-    root.appendChild(el); S.wind = { el, ev, then, t: 0, held: false, ht: 0, v: 0 };
+    homeShow('wind', T('Teni… e lassa ’ntô giallu!', 'Hold… let go in the gold!'));
+    S.el.home.classList.remove('armed'); S.home.armed = false;
+    S.wind = { ev, then, t: 0, held: false, ht: 0, v: 0 };
     if (!S.windSeen) { S.windSeen = true; S.wind.wait = WIND.wait + 1.5; }   // the first one of a fight waits longer, to be read
   }
-  function windPress() { const w = S?.wind; if (!w) return false; if (!w.held) { w.held = true; w.el.classList.add('held'); play('sf-dash', 0.4); } return true; }
+  function windPress() { const w = S?.wind; if (!w) return false; if (!w.held) { w.held = true; S.el.dia.textContent = T('Lassa!', 'Let go!'); play('sf-dash', 0.4); } return true; }
   function windRelease() { const w = S?.wind; if (!w || !w.held) return false; windEnd(); return true; }
   function windEnd() {
     const w = S.wind; S.wind = null;
     const v = w.v, q = !w.held ? 'good' : v >= WIND.gold[0] && v <= WIND.gold[1] ? 'gold' : v >= WIND.good ? 'good' : 'weak';
-    power(S.duel, w.ev, q); w.ev.noTap = true;   // one prompt per hit: the wind-up replaces the timed tap on this slap
-    w.el.classList.remove('held'); w.el.classList.add('q-' + q);
-    w.el.querySelector('.lab').textContent = q === 'gold' ? T('Pirfettu!', 'Perfect!') : q === 'weak' ? T('Moddu…', 'Soft…') : T('Bonu', 'Good');
-    setTimeout(() => w.el.classList.add('out'), 450); setTimeout(() => w.el.remove(), 850);
+    const n = power(S.duel, w.ev, q); w.ev.noTap = true;   // one prompt per hit: the wind-up replaces the timed tap on this slap
+    S.el.home.classList.remove('now');
+    if (q === 'good') { S.el.verb.textContent = T('Bonu', 'Good'); S.el.dia.textContent = '✓'; }
+    else qteResult(q === 'gold' ? T('Pirfettu!', 'Perfect!') : T('Moddu…', 'Soft…'), q === 'gold' ? 'gd' : 'miss', !n ? '' : n > 0 ? T(`+${n} dannu`, `+${n} damage`) : T(`−${-n} dannu`, `−${-n} damage`));
     if (q === 'gold') { play('sf-crit', 0.9); slowmo(0.25, 0.3); S.punch = 0.3; } else play('click', 0.5);
     w.then();
   }
@@ -797,8 +873,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     w.t += dt;
     if (w.held) { w.ht += dt; const ph = (w.ht / WIND.period) % 2; w.v = ph < 1 ? ph : 2 - ph; }
     S.youA.f = -0.35 * w.v; S.youA.roll = 0.12 * w.v;   // leaning back into the wind-up
-    w.el.classList.toggle('in', w.held && w.v >= WIND.gold[0] && w.v <= WIND.gold[1]);   // the needle in the gold: let go now
-    w.el.querySelector('.ndl').style.left = (w.v * 100).toFixed(1) + '%';
+    S.el.home.classList.toggle('now', w.held && w.v >= WIND.gold[0] && w.v <= WIND.gold[1]);   // the needles in the gold: let go now
+    S.el.mkL.style.left = (w.v * 50).toFixed(1) + '%'; S.el.mkR.style.left = (100 - w.v * 50).toFixed(1) + '%';
     if (w.held ? w.ht > WIND.hold : w.t > (w.wait || WIND.wait)) { S.youA.roll = 0; windEnd(); }
   }
   function slowmo(d, k) { if (!S) return; if (S.slow <= 0 || k <= S.slowK) { S.slow = d; S.slowK = k; } }
@@ -1047,7 +1123,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         c.lift = foe.a.lift + bob; c.roll = foe.a.roll;
       }
       c.th = Math.atan2(car.x - c.x, car.z - c.z);
-      if (!foe.el.int.hidden) { const s = toScreen(c.x, c.y + c.lift + 2.25, c.z); foe.el.int.style.left = Math.round(s.x) + 'px'; foe.el.int.style.top = Math.round(s.y) + 'px'; foe.el.int.style.visibility = s.ok ? '' : 'hidden'; }
+      { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z); foe.el.p.style.left = Math.round(s.x) + 'px'; foe.el.p.style.top = Math.round(s.y) + 'px'; foe.el.p.style.visibility = s.ok ? '' : 'hidden'; }   // the foe's name and health over its head
+      if (!foe.el.int.hidden) { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z);   /* same point as the name chip; the CSS lifts it above */ foe.el.int.style.left = Math.round(s.x) + 'px'; foe.el.int.style.top = Math.round(s.y) + 'px'; foe.el.int.style.visibility = s.ok ? '' : 'hidden'; }
     }
     const tc = S.target?.c, hc = (S.hander || S.target)?.c;
     if (hc) theirHand.update(sdt, hc.x, hc.y, hc.z, hc.th);
@@ -1063,7 +1140,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.el.fleeBar.style.width = Math.min(100, S.fleeT / HOLD_FLEE * 100) + '%';
     if (S.fleeT >= HOLD_FLEE) { S.fleeT = 0; S.fleeReq = true; }
     if (S.late && S.clock > S.late.until) { S.late = null; qteResult(T('Mancatu', 'Missed'), 'miss'); }
-    updateQte(); updateWind(dt);
+    updateHome(); updateWind(dt);
     S.shot.t += dt;
     updateFx(sdt); updatePops(dt);
   }
@@ -1120,7 +1197,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     start, close,
     active: () => !!S,
     findRing, heat, maybeFight, runway: () => G && { phase: G.phase, t: +G.t.toFixed(2), x: G.c?.x, z: G.c?.z }, join: () => S && join(),
-    debug: () => S && { cue: S.cueEnd < 0 ? null : +(S.cueEnd - S.clock).toFixed(3), blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length, swept: S.swept, wind: S.wind && { v: +S.wind.v.toFixed(3), held: S.wind.held } },
+    debug: () => S && { cue: S.cueEnd < 0 ? null : +(S.cueEnd - S.clock).toFixed(3), blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length, swept: S.swept, wind: S.wind && { v: +S.wind.v.toFixed(3), held: S.wind.held }, lastTap: S.lastTap, home: S.home && { mode: S.home.mode, armed: S.home.armed, left: +(S.home.end - S.clock).toFixed(2) } },
     downed: () => downed.length, downedInfo: () => downed.map(o => ({ id: o.id, x: o.x, z: o.z, roll: o.c?.roll, st: o.c?.state, cx: o.c?.x, stars: o.stars.map(f => [f.t.toFixed(1), f.life, fx.includes(f)]) })),
     choose,
     camOn: () => !!S || !!leaving,
