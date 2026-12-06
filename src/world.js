@@ -33,7 +33,8 @@ import { fastIndex } from './expressway.js';   // where the fast roads are: the 
 import { initFences, buildFences, dropFences } from './fences.js';   // walls and fences
 import { initTrams, buildTram, drawTrams } from './trams.js';   // tram tracks, poles, platforms and the trams
 import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut } from './bridges.js'; // bridges, viaducts, tunnels
-import { pitchGround, pitchDepth } from './stadium-ground.js';
+import { pitchGround, pitchDepth, pitchCentre } from './stadium-ground.js';
+const STADIUM_APRON = 175;   // metres from the centre of the pitch: the bowl and the asphalt apron round it (src/props.js keeps the lot scrub and weeds off the same circle)
 import { dumpGround, dumpSurf } from './discarica-ground.js';   // the pit and the pad of the landfill mission (src/discarica.js)
 import { raveGround, raveSurf, raveWood, raveWoodTile } from './rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/rave.js)
 import { treeCleared } from './tree-clear.js';
@@ -192,6 +193,12 @@ function terrainMaterial() {
             }` : ''}
             sampledDiffuseColor = mix( sampledDiffuseColor, vec4( yC, 1.0 ), vYard * ( 1.0 - side ) );
           }
+          { // round the stadium the ground is its apron: grey asphalt and parking all round the bowl, as in every aerial photo, not the dark soil of the orthophoto tint
+            float ap = 1.0 - smoothstep( ${(STADIUM_APRON - 14).toFixed(1)}, ${STADIUM_APRON.toFixed(1)}, distance( vTpPos.xz, vec2( ${pitchCentre.x.toFixed(1)}, ${pitchCentre.z.toFixed(1)} ) ) );
+            if ( ap > 0.01 ) { vec2 aP = vTpPos.xz;   // plain worn tarmac: a grey with slow blotches and a fine grain (the yard picture tiled visibly over so wide a field)
+              vec3 aC = vec3( 0.56, 0.57, 0.59 ) * ( 0.8 + 0.4 * tvn( aP / 23.0 + 5.3 ) ) * ( 0.9 + 0.2 * tvn( aP / 2.1 + 1.7 ) ) * ( 0.94 + 0.12 * tvn( aP * 2.3 ) );
+              sampledDiffuseColor = mix( sampledDiffuseColor, vec4( aC, 1.0 ), ap * ( 1.0 - side ) ); }
+          }
         }
         dtL = dot( sampledDiffuseColor.rgb, vec3( 0.3333 ) );
         diffuseColor *= sampledDiffuseColor;
@@ -200,7 +207,7 @@ function terrainMaterial() {
       .replace('#include <color_fragment>', '#include <color_fragment>' + ROCK_GLSL.replaceAll('HPOS', 'vTpPos').replaceAll('HDT', 'dtL').replaceAll('HNY', 'abs( normalize( vTpNrm ).y )').replaceAll('HROAD', 'vRoad') + HAZE_GLSL.replaceAll('HZPOS', 'vTpPos'))   // after the vertex colours, so the haze is not tinted by them
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${TERRAIN_FILL.toFixed(2)} * ( 1.0 - smoothstep( 0.25, 0.85, abs( normalize( vTpNrm ).y ) ) );`);   // t6: the same sky fill as the far terrain, so a shaded cliff is not a black wedge
   };
-  m.customProgramCacheKey = () => 'terrain-triplanar-fill-haze-nf-tile-pave-yard-hz-rk-road' + (DETAIL_ON ? '-earth' : '');
+  m.customProgramCacheKey = () => 'terrain-triplanar-fill-haze-nf-tile-pave-yard-hz-rk-road' + (DETAIL_ON ? '-earth' : '') + '-apron3';
   return m;
 }
 
