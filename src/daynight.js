@@ -745,7 +745,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   scene.add(beamGroup);
   function updateHeadlights(on) {
     if (!car) return;
-    if (car.stripped || car.kind === 'horse') on = 0; // the ZEN gag strips the lights, the race sulky has none
+    if (car.stripped || car.kind === 'horse' || car.onFoot) on = 0; // the ZEN gag strips the lights, the race sulky has none, and a player on foot carries no headlights (the owner, 6 December 2026)
     beamGroup.visible = on > 0.01;
     if (!beamGroup.visible) return;
     decalMat.opacity = on * 1.0; coneMat.opacity = on * 0.1;
@@ -826,7 +826,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     if (car) {
       const sn = Math.sin(car.th), cs = Math.cos(car.th), gy = groundY(car.x, car.z);
       rl.spot.position.set(car.x + sn * 1.3, gy + 0.9, car.z + cs * 1.3); rl.spot.target.position.set(car.x + sn * 14, gy - 0.2, car.z + cs * 14);
-      rl.spot.intensity = (car.stripped || car.kind === 'horse') ? 0 : 90 * headOn;
+      rl.spot.intensity = (car.stripped || car.kind === 'horse' || car.onFoot) ? 0 : 90 * headOn;
     }
     if (holdLights) holdDark();
   }
