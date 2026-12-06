@@ -349,6 +349,7 @@ export function* streetsIter(streets, group, opts = {}) {
         const ua = run / 2, ub = (run += len) / 2;
         const nx = -dz / len, nz = dx / len; // towards the road
         const ga = GROUND(a[0], a[1]), gb = GROUND(b[0], b[1]);
+        if (Math.abs(ga - gb) > 1.2 && Math.abs(ga - gb) > len * 0.6) continue;   // a kerb that crosses the wall of a cutting: one end on the street, one on the trench floor, it stood as a pale blade up the wall
         const A0 = [a[0], ga, a[1]], B0 = [b[0], gb, b[1]], A1 = [a[0], ga + CURB + 0.005, a[1]], B1 = [b[0], gb + CURB + 0.005, b[1]];
         [[A0, ua, 1], [B0, ub, 1], [A1, ua, 0.5], [B0, ub, 1], [B1, ub, 0.5], [A1, ua, 0.5]].forEach(([q, u, w]) => curb.v(q[0], q[1], q[2], nx, 0, nz, stone, u, w, 0.8));
         const Ai = [a[0] - nx * TOP, ga + CURB + 0.005, a[1] - nz * TOP], Bi = [b[0] - nx * TOP, gb + CURB + 0.005, b[1] - nz * TOP];
