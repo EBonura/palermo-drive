@@ -3,6 +3,7 @@ import { canvasStats } from './canvas-tally.js';   // first of all: notes every 
 import { onViewport } from './viewport.js';
 import { prewarmAudio } from './audio-recover.js';   // first: wraps AudioContext so every context the game makes is resumed when the page comes back (phones)
 import { SHADE, CHUNKS0 } from './shading.js';   // cheaper shader chunks, before anything compiles (src/shading.js)
+import './grade.js';   // the colour grade, folded into the tone mapping before anything compiles (src/grade.js, ?grade=)
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { PLACE_STREETS } from './place-streets.js';
