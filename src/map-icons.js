@@ -13,7 +13,8 @@
 //   cross           a SUCA tag to spray
 //   ring            another player
 //   cassette        a tape (grey and faint once collected)
-//   tree            a memorial: the Albero Falcone (src/albero-falcone.js), sage green, quiet
+//   tree            a memorial tree: the Albero Falcone and the D'Amelio olive (src/albero-falcone.js), sage green, quiet
+//   stele           a memorial stone or plaque (Circonvallazione, Capaci, via Carini): a slab on a base, stone grey, quiet
 //   schoolhouse     a school or kindergarten (src/lmc-schools.js): a chip with a pitched roof, an open book on it, school blue
 //
 //   drawIcon(g, kind, x, y, r, { color, found, night, on })   centred on (x, y); r is half the icon's height in the canvas's own units
@@ -21,7 +22,7 @@
 const INK = '#0b0709';
 export const ICON_COLOR = {
   fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',
-  granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d', memorial: '#8fbf8a', school: '#6aaee8',
+  granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d', memorial: '#8fbf8a', stele: '#c8c2b4', school: '#6aaee8',
   pickup: '#ffd24a', target: '#e8559a', suca: '#ff4fd8', player: '#00e1ff', tape: '#ffb347',
 };
 const SQUARE = new Set(['food', 'pub', 'granita', 'grill', 'manci', 'tour']);
@@ -49,6 +50,7 @@ function glyph(g, kind) {
     case 'shrine': g.fillRect(-1.4, -5, 2.8, 12); g.fillRect(-4.4, -2, 8.8, 2.8); break;   // a cross
     case 'friend': g.beginPath(); g.arc(0, -3.6, 3.1, 0, 7); g.fill(); g.beginPath(); g.arc(0, 6.6, 5.4, Math.PI, 0); g.closePath(); g.fill(); break;   // head and shoulders
     case 'school': g.beginPath(); g.moveTo(0, -1.6); g.quadraticCurveTo(-3.4, -4.2, -7, -3.2); g.lineTo(-7, 4.6); g.quadraticCurveTo(-3.4, 3.6, 0, 6); g.quadraticCurveTo(3.4, 3.6, 7, 4.6); g.lineTo(7, -3.2); g.quadraticCurveTo(3.4, -4.2, 0, -1.6); g.closePath(); g.fill(); g.strokeStyle = '#6aaee8'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -1); g.lineTo(0, 5.4); g.stroke(); break;   // an open book
+    case 'stele': g.fillRect(-4, -2.5, 8, 1.6); g.fillRect(-4, 0.6, 8, 1.6); g.fillRect(-2.6, 3.7, 5.2, 1.6); break;   // the lines of the inscription
     case 'memorial': g.fillRect(-1.2, 1, 2.4, 6.5); g.beginPath(); g.arc(0, -2, 5.2, 0, 7); g.fill(); break;   // a tree: a round crown on its trunk
     case 'arrotino': g.rotate(-Math.PI / 4); g.fillRect(-7.8, -1.5, 5, 3); g.beginPath(); g.moveTo(-1.6, -2.3); g.lineTo(7.8, -2.3); g.lineTo(4.6, 1.9); g.lineTo(-1.6, 1.9); g.closePath(); g.fill(); break;   // the knife he sharpens: handle and blade
   }
@@ -79,6 +81,7 @@ export function drawIcon(g, kind, x, y, r, o = {}) {
     else if (SQUARE.has(kind)) rrect(g, -11, -11, 22, 22, 6);
     else if (kind === 'race') g.rect(-11, -11, 22, 22);
     else if (kind === 'memorial') { g.moveTo(-6, 12); g.lineTo(-6, 7); g.arc(0, -1.5, 10.5, 2.2, 0.94); g.lineTo(6, 12); g.closePath(); }   // a crown on a short wide trunk
+    else if (kind === 'stele') { g.moveTo(-11, 12); g.lineTo(-11, 8); g.lineTo(-7.5, 8); g.lineTo(-7.5, -5); g.arc(0, -5, 7.5, Math.PI, 0); g.lineTo(7.5, 8); g.lineTo(11, 8); g.lineTo(11, 12); g.closePath(); }   // a slab with a round top on its base
     else if (kind === 'school') { g.moveTo(-11, 11); g.lineTo(-11, -3); g.lineTo(0, -13); g.lineTo(11, -3); g.lineTo(11, 11); g.closePath(); }   // a schoolhouse
     else if (kind === 'shrine') { g.moveTo(-9, 12); g.lineTo(-9, -3); g.arc(0, -3, 9, Math.PI, 0); g.lineTo(9, 12); g.closePath(); }
     else g.arc(0, 0, 12, 0, 7);

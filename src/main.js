@@ -179,6 +179,7 @@ SPOTS.push(
   ['Acqua dei Corsari (Via Corselli ai Corsari)', 38.0918427, 13.4303969],
   ['Croce Verde (Via Ciaculli)', 38.0695557, 13.4175119],
 );
+SPOTS.push(['Albero Falcone (Via Notarbartolo)', 38.132688, 13.3457466], ["Ulivo di via D'Amelio", 38.1430985, 13.3548153]);   // the two memorial trees (Manny, 6 Dec: fast travel to both): the nearest point of the street in front of each (src/albero-falcone.js)
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('view');
