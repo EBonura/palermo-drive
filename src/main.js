@@ -3,7 +3,7 @@ import { canvasStats } from './canvas-tally.js';   // first of all: notes every 
 import { onViewport } from './viewport.js';
 import { prewarmAudio } from './audio-recover.js';   // first: wraps AudioContext so every context the game makes is resumed when the page comes back (phones)
 import { SHADE, CHUNKS0 } from './shading.js';   // cheaper shader chunks, before anything compiles (src/shading.js)
-import './grade.js';   // the colour grade, folded into the tone mapping before anything compiles (src/grade.js, ?grade=)
+import { gradeRenderer } from './grade.js';   // the colour grade, folded into the tone mapping before anything compiles (src/grade.js, Opzioni Filtru, ?grade=)
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { PLACE_STREETS } from './place-streets.js';
@@ -211,6 +211,7 @@ renderer.shadowMap.enabled = true;
 // PCFSoftShadowMap was folded into PCFShadowMap in r182 (PCFShadowMap is the soft one now). [perf pass]
 renderer.shadowMap.type = +THREE.REVISION >= 182 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+gradeRenderer(renderer);   // the Filtru style picks the tone mapping mode (src/grade.js)
 renderer.toneMappingExposure = 0.85;
 
 const HAZE = new THREE.Color('#a9c4da'); // distance haze, towards the hazed-blue mountains
