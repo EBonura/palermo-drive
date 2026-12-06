@@ -1,136 +1,59 @@
-cut    332.4 m  w317815868                                        parking        3676 m2 h 7.8   on service                            service             at -4155,-5258
-cut     72.6 m  c307833.577                                                      2302 m2 h 11.2  on Chiasso Baracca                    residential         at -6627,3917
-cut     71.3 m  x17325                                                            422 m2 h 7.0   on service                            service             at -5925,-6831
-cut     58.4 m  c310585.1622                                                     4262 m2 h 21.4  on Salita S. Cristofaro               residential         at -6139,3661
-cut     58.1 m  c240157.3151                                                     1236 m2 h 11.2  on Via Abate Meli                     residential         at -10637,-6020
-cut     55.6 m  c310552.1593                                                     3809 m2 h 14.6  on Via G. B. Greco                    residential         at -6186,4005
-cut     54.5 m  x21471                                                            635 m2 h 9.6   on service                            service             at -4333,-5921
-cut     51.3 m  w80635784                                                         371 m2 h 3.9   on residential                        residential         at 4881,2039
-cut     46.9 m  c307191.318                                                      1294 m2 h 21.4  on Chiasso Finzi                      residential         at -6444,3745
-cut     43.3 m  x82307                                                            250 m2 h 2.5   on residential                        residential         at 1781,1860
-cut     41.9 m  c310583.1620                                                     1020 m2 h 14.6  on Vicolo Cestai                      residential         at -6266,3580
-cut     40.4 m  x27196                                                            627 m2 h 5.0   on service                            service             at -3723,-4552
-cut     34.9 m  x98453                                                            366 m2 h 4.6   on service                            service             at 4419,3145
-cut     30.8 m  x53498                                                            422 m2 h 6.5   on Via Filippo Patti                  service             at 577,-860
-cut     29.0 m  x85325                                                            360 m2 h 2.5   on Via Guglielmo Pecori Giraldi       residential         at 2963,1808
-cut     28.0 m  c306468.118                                                      3166 m2 h 21.4  on residential                        residential         at -6663,4000
-cut     27.3 m  w153050979                                                        122 m2 h 21.4  on pedestrian                         pedestrian          at -1812,1872
-cut     27.0 m  x17353                                                            204 m2 h 3.8   on service                            service             at -4774,-7381
-cut     26.2 m  x33391                                                            673 m2 h 8.1   on service                            service             at -15,-3628
-cut     24.5 m  w80635760                                                         121 m2 h 3.0   on residential                        residential         at 4927,2049
-cut     24.5 m  c306353.7                                                        1455 m2 h 21.4  on Chiasso Salerno                    residential         at -6674,3947
-cut     24.4 m  x17359                                                            452 m2 h 2.6   on service                            service             at -4730,-7356
-cut     23.7 m  c379515.2987                                                     1417 m2 h 18.0  on Via Torrente Santa Caterina        service             at 2743,7593
-cut     23.2 m  x53633                                                            291 m2 h 5.4   on service                            service             at 525,-1022
-cut     21.7 m  x83073                                                            379 m2 h 3.9   on service                            service             at 1159,1786
-cut     21.6 m  c307790.568                                                       343 m2 h 14.6  on Via Biagio Giordano                residential         at -6689,4201
-cut     19.2 m  w279888394                                        apartments      266 m2 h 12.2  on Piazza Baronio Manfredi            service             at -220,480
-cut     19.1 m  w153946207                                                        157 m2 h 12.0  on Cortile Cannata                    residential         at -600,567
-cut     18.7 m  c307194.321                                                      1143 m2 h 21.4  on Via San Martino                    residential         at -6413,3637
-cut     18.6 m  c306376.30                                                        572 m2 h 14.6  on Via della Repubblica               residential         at -6760,4172
-cut     18.3 m  x58186                                                            379 m2 h 11.6  on service                            service             at -2925,-458
-cut     18.0 m  x75066                                                            298 m2 h 4.7   on service                            service             at 658,990
-cut     17.7 m  c310595.1628                                                     1386 m2 h 21.4  on Via Umberto I                      residential         at -5982,3462
-cut     17.5 m  x46494                                                            219 m2 h 3.4   on service                            service             at -32,-1431
-cut     17.2 m  x98523                                                            172 m2 h 2.8   on service                            service             at 5613,3381
-cut     17.0 m  c306384.38                                                        874 m2 h 18.0  on Chiasso Di Bella                   residential         at -6568,3901
-cut     16.7 m  c358654.2585                                                      773 m2 h 18.0  on Via Daniele Manin                  residential         at 2453,7305
-cut     16.6 m  w153946195                                                        171 m2 h 16.2  on Cortile Cannata                    residential         at -590,577
-cut     16.5 m  c310562.1602                                                     3304 m2 h 21.4  on residential                        residential         at -6270,3881
-cut     16.1 m  w153757685                                                         99 m2 h 10.1  on Piazzetta Dello Zucchero           residential         at -539,602
-cut     16.1 m  c315135.1686                                                      268 m2 h 21.4  on residential                        residential         at -5645,2979
-cut     16.0 m  c310577.1614                                                      949 m2 h 14.6  on Via Randazzo                       residential         at -6237,3702
-cut     15.6 m  w279883847                                        apartments      396 m2 h 18.9  on Piazza Baronio Manfredi            service             at -219,543
-cut     15.6 m  c379506.2978                                                      667 m2 h 18.0  on Via Torrente Santa Caterina        service             at 2756,7643
-cut     15.2 m  r2071922.0                                                       1636 m2 h 12.1  on Piazzetta Dello Zucchero           residential         at -551,647
-cut     14.7 m  c379523.2995                                                      633 m2 h 11.2  on Via Torrente Santa Caterina        service             at 2711,7560
-cut     14.5 m  c240158.3152                                                      879 m2 h 18.0  on Via Abate Meli                     residential         at -10671,-5937
-cut     14.5 m  c307374.460                                                       217 m2 h 14.6  on Via Albano                         residential         at -6873,4333
-cut     14.4 m  x33496                                                             92 m2 h 5.1   on Via della Trasfigurazione          service             at 657,-4762
-cut     14.1 m  c310016.1454                                                      923 m2 h 11.2  on Via Ugo Foscolo                    residential         at -6181,3607
-cut     14.1 m  c379428.2904                                                      739 m2 h 14.6  on Via Don Giovanni Minzoni           residential         at 2783,7482
-cut     13.7 m  c379435.2911                                                     2314 m2 h 14.6  on unclassified                       unclassified        at 2753,7440
-cut     13.7 m  w990890872                                                        254 m2 h 5.8   on service                            service             at -597,-2396
-cut     13.3 m  x56398                                                            163 m2 h 3.8   on service                            service             at -4579,-1337
-cut     13.1 m  x30008                                                            109 m2 h 2.8   on service                            service             at -201,-2752
-cut     12.9 m  x71410                                                             88 m2 h 3.5   on Via Gaetano Lodato                 residential         at 51,1444
-cut     12.7 m  x50044                                                            194 m2 h 13.9  on Vicolo Giuseppe Vitale             service             at -1085,-706
-cut     12.7 m  x53337                                                            280 m2 h 12.3  on service                            service             at 511,-617
-cut     12.6 m  w278476926                                                         50 m2 h 9.3   on unclassified                       unclassified        at 458,-5664
-cut     12.5 m  r3785724.0                                                        247 m2 h 11.4  on via Canepa                         residential         at -7186,-9490
-cut     12.0 m  x27204                                                             91 m2 h 5.0   on Viale Francia                      residential         at -3415,-4294
-cut     11.9 m  x46472                                                            129 m2 h 2.5   on service                            service             at -55,-1487
-cut     11.9 m  c310570.1607                                                      540 m2 h 21.4  on Chiasso Finzi                      residential         at -6397,3708
-cut     11.6 m  w80589018                                                         129 m2 h 14.6  on service                            service             at 6028,3453
-cut     11.6 m  c315496.1782                                                      195 m2 h 21.4  on Via M19                            residential         at -5974,4596
-cut     11.6 m  x58185                                                            162 m2 h 4.4   on service                            service             at -2968,-456
-cut     11.5 m  x27855                                                             67 m2 h 3.2   on service                            service             at -2094,-4284
-cut     11.4 m  x5023                                                              46 m2 h 2.5   on Via Platone                        residential         at -6992,-8840
-cut     11.3 m  w279888153                                        apartments      215 m2 h 11.5  on Piazza Baronio Manfredi            service             at -180,476
-cut     11.2 m  c247560.3548                                                      889 m2 h 21.4  on Via Sotto Capaci                   residential         at -10774,-6061
-cut     11.2 m  c307372.459                                                       254 m2 h 21.4  on Via Albano                         residential         at -6825,4371
-cut     11.1 m  w280094947                                        apartments      699 m2 h 33.9  on service                            service             at -2700,-3965
-cut     11.1 m  x57860                                                             89 m2 h 2.5   on service                            service             at -2601,-32
-cut     11.0 m  c308211.737                                                       192 m2 h 21.4  on Via M19                            residential         at -5973,4625
-cut     10.9 m  c307754.551                                                       235 m2 h 21.4  on Via del Monte                      residential         at -7050,4207
-cut     10.7 m  x46473                                                            296 m2 h 3.9   on service                            service             at -67,-1476
-cut     10.6 m  x82313                                                            104 m2 h 2.5   on residential                        residential         at 1803,1860
-cut     10.4 m  x5028                                                              51 m2 h 2.5   on Via Platone                        residential         at -7006,-8824
-cut     10.2 m  c307195.322                                                       322 m2 h 21.4  on Via Gioacchino Vaglica             residential         at -6421,3607
-cut     10.2 m  x17358                                                            111 m2 h 3.1   on service                            service             at -4749,-7357
-cut      9.9 m  w279886059                                                        238 m2 h 21.0  on Piazza Baronio Manfredi            service             at -248,511
-cut      9.9 m  w280099213                                        bridge           83 m2 h 14.2  on service                            service             at -4204,-4290
-cut      9.7 m  x21013                                                            121 m2 h 4.0   on Via Giovanni Spadolini             tertiary            at -4227,-6151
-cut      9.7 m  x71031                                                             34 m2 h 2.8   on Vicolo Leone                       service             at -555,547
-cut      9.2 m  w153757729                                                        164 m2 h 18.0  on Piazzetta Dello Zucchero           residential         at -564,611
-cut      8.8 m  c241325.2049                                                      428 m2 h 11.2  on service                            service             at -10087,-9096
-cut      8.7 m  x84489                                                            334 m2 h 3.0   on Via Scudamiglio                    service             at 1676,1580
-cut      8.4 m  c379238.2787                                                      513 m2 h 21.4  on Via Gaetano Salvemini              residential         at 2624,7647
-cut      8.1 m  c307178.307                                                      1025 m2 h 18.0  on Via San Martino                    residential         at -6476,3681
-cut      8.1 m  x17308                                                            146 m2 h 2.8   on service                            service             at -5947,-6900
-cut      8.1 m  c310203.1484                                                      246 m2 h 21.4  on Via M19                            residential         at -6007,4570
-cut      7.8 m  w285426880                                                        210 m2 h 10.1  on Via Pitea da Marsiglia             residential         at -1311,-7969
-cut      7.6 m  c307998.599                                                       150 m2 h 14.6  on residential                        residential         at -6149,5001
-cut      7.5 m  x71684                                                             89 m2 h 3.0   on service                            service             at 466,797
-cut      7.2 m  w153946187                                                         97 m2 h 11.3  on Cortile Cannata                    residential         at -602,584
-cut      7.0 m  x29065                                                             68 m2 h 3.5   on service                            service             at -2929,-3572
-cut      6.8 m  c306381.35                                                       1511 m2 h 21.4  on Via Tripi                          residential         at -6477,3843
-cut      6.7 m  x67511                                                            122 m2 h 3.4   on residential                        residential         at -438,721
-cut      6.7 m  x69484                                                            133 m2 h 8.8   on service                            service             at -695,820
-cut      6.7 m  w279884028                                        apartments       24 m2 h 17.1  on Vicolo Meschita                    service             at 138,173
-cut      6.7 m  x34299                                                            117 m2 h 3.9   on residential                        residential         at -5301,-2234
-cut      6.6 m  w153757715                                                         81 m2 h 8.7   on Piazzetta Dello Zucchero           residential         at -552,604
-cut      6.3 m  x21357                                                             55 m2 h 3.9   on service                            service      bridge at -4157,-5287
-cut      6.1 m  x98454                                                             49 m2 h 3.6   on service                            service             at 4477,3161
-cut      6.0 m  x16234                                                             37 m2 h 5.7   on service                            service             at -4750,-7374
-cut      6.0 m  x84019                                                            122 m2 h 3.0   on service                            service             at 533,3054
-cut      5.9 m  x17326                                                             69 m2 h 8.2   on service                            service             at -5906,-6839
-cut      5.9 m  w279887542                                                        104 m2 h 8.3   on Piazza Baronio Manfredi            service             at -187,470
-cut      5.9 m  x72975                                                            297 m2 h 2.7   on Corso dei Mille                    tertiary            at 1438,1310
-cut      5.6 m  w280099454                                                         27 m2 h 8.5   on service                            service             at -2574,-3694
-cut      5.6 m  c240418.3240                                                      230 m2 h 18.0  on residential                        residential         at -10427,-6162
-cut      5.6 m  x15301                                                            163 m2 h 3.1   on Cortile Secco                      tertiary            at -6073,-7574
-cut      5.5 m  c306646.220                                                       126 m2 h 14.6  on Via Pietro Novelli                 unclassified        at -7365,4464
-cut      5.5 m  c379434.2910                                                      298 m2 h 11.2  on unclassified                       unclassified        at 2809,7442
-cut      5.4 m  x90248                                                             19 m2 h 9.2   on unclassified                       unclassified        at -4705,3971
-cut      5.3 m  c379517.2989                                                      120 m2 h 11.2  on Via Torrente Santa Caterina        service             at 2759,7666
-cut      5.2 m  w153757693                                                         44 m2 h 7.9   on Piazzetta Dello Zucchero           residential         at -565,622
-cut      5.2 m  c315497.1783                                                       32 m2 h 3.9   on Via M19                            residential         at -5989,4587
-cut      5.2 m  c307314.409                                                       214 m2 h 11.2  on Via Filippo Turati                 residential         at -6679,4347
-cut      5.1 m  w280098330                                                         35 m2 h 24.9  on service                            service             at -3016,-3837
-cut      5.1 m  c310576.1613                                                     1348 m2 h 18.0  on Salita Valenza                     residential         at -6266,3705
-cut      5.0 m  c240432.3253                                                      337 m2 h 21.4  on Via Coste                          residential         at -10208,-6702
-cut      4.9 m  c240160.3154                                                      850 m2 h 21.4  on Via del Fante                      residential         at -10621,-5981
-cut      4.7 m  w80635761                                                         308 m2 h 2.9   on residential                        residential         at 4958,2083
-cut      4.5 m  x5288                                                              79 m2 h 6.5   on residential                        residential         at -6740,-8433
-cut      4.5 m  x16547                                                             50 m2 h 3.3   on service                            service             at -4710,-7344
-cut      4.4 m  w279883987                                                         28 m2 h 9.4   on Piazza Baronio Manfredi            service             at -168,509
-cut      4.4 m  c379536.3007                                                      288 m2 h 14.6  on Via Giuseppe Benigno               residential         at 3192,7732
-cut      4.3 m  x85483                                                             19 m2 h 2.5   on residential                        residential         at 2419,2182
-cut      4.2 m  x83072                                                             32 m2 h 2.5   on service                            service             at 1187,1789
-cut      4.2 m  w153946276                                                         54 m2 h 8.5   on Cortile Cannata                    residential         at -610,576
-cut      4.1 m  c379439.2915                                                      197 m2 h 11.2  on Via Rosario di Salvo               residential         at 2926,7510
+cut      0.0 m  w24890500      Stazione di Palermo Notarbartolo   train_statio   2191 m2 h 11.7  on footway                            path         bridge at -1701,-1841
+fence    0.0 m  f                                                                   0 m2 h 1.7   on tertiary                           path                at -4915,-5459
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via G. Spadolini                   path                at -4516,-5752
+fence    0.0 m  w                                                                   0 m2 h 2.2   on Via Strada Ferrata                 path                at -5467,3323
+fence    0.0 m  w                                                                   0 m2 h 2.2   on Via Strada Ferrata                 path                at -5463,3355
+fence    0.0 m  w                                                                   0 m2 h 2.0   on Via Strada Ferrata                 path                at -5416,3324
+fence    0.0 m  w                                                                   0 m2 h 2.1   on Via Strada Ferrata                 path                at -5537,3331
+fence    0.0 m  w                                                                   0 m2 h 2.1   on Via Strada Ferrata                 path                at -5537,3331
+fence    0.0 m  w                                                                   0 m2 h 2.1   on Via Strada Ferrata                 path                at -5541,3335
+fence    0.0 m  w                                                                   0 m2 h 1.8   on Via Strada Ferrata                 path                at -5521,3316
+fence    0.0 m  f                                                                   0 m2 h 1.3   on tertiary                           path                at -6434,5766
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Viale Regione Siciliana Nord Ovest path                at -6643,-7923
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Viale Regione Siciliana Nord Ovest path                at -6510,-7822
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via Pietro Calandra                path                at -6946,-8283
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via Pietro Calandra                path                at -6952,-8280
+fence    0.0 m  w                                                                   0 m2 h 1.8   on Viale Leone                        path                at -7734,-8931
+fence    0.0 m  r                                                                   0 m2 h 0.0   on secondary                          path                at -9431,-9034
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via delle Industrie                path                at -9363,-9031
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via Padre Ennio Pintacuda          path                at -477,-4230
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via Padre Ennio Pintacuda          path                at -496,-4278
+fence    0.0 m  w                                                                   0 m2 h 2.1   on residential                        path                at -10599,-7339
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via Emanuele Notarbartolo          path                at -1735,-1799
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via Mater Dolorosa                 path                at -2457,-6507
+fence    0.0 m  w                                                                   0 m2 h 2.5   on Via Giorgio Maniace                path                at -2104,123
+fence    0.0 m  w                                                                   0 m2 h 2.5   on secondary                          path                at -2492,3295
+fence    0.0 m  w                                                                   0 m2 h 2.0   on secondary                          path                at -2448,3286
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Viale Regione Siciliana Nord Ovest path                at -2972,-3644
+fence    0.0 m  w                                                                   0 m2 h 2.0   on footway                            path                at -2758,914
+fence    0.0 m  f                                                                   0 m2 h 1.1   on tertiary                           path                at -2684,1283
+fence    0.0 m  f                                                                   0 m2 h 1.1   on tertiary                           path                at -2758,1346
+fence    0.0 m  w                                                                   0 m2 h 1.8   on secondary                          path                at -2595,3276
+fence    0.0 m  w                                                                   0 m2 h 2.3   on secondary                          path                at -2583,3274
+fence    0.0 m  r                                                                   0 m2 h 0.0   on secondary                          path                at -2905,3518
+fence    0.0 m  r                                                                   0 m2 h 0.0   on rotatoria Rosario Di Salvo         path                at -3163,-3739
+fence    0.0 m  g                                                                   0 m2 h 0.8   on rotatoria Rosario Di Salvo         path                at -3074,-3637
+fence    0.0 m  w                                                                   0 m2 h 2.5   on Strada statale Palermo-Sciacca     path                at -3492,5369
+fence    0.0 m  f                                                                   0 m2 h 1.6   on unclassified                       path                at -3152,4713
+fence    0.0 m  f                                                                   0 m2 h 1.8   on Strada statale Palermo-Sciacca     path                at -3615,5437
+fence    0.0 m  h                                                                   0 m2 h 1.1   on service                            path                at -4188,-6498
+fence    0.0 m  w                                                                   0 m2 h 2.5   on service                            path                at -4140,-6534
+fence    0.0 m  w                                                                   0 m2 h 2.0   on service                            path                at -4125,-6518
+fence    0.0 m  r                                                                   0 m2 h 0.0   on motorway_link                      path                at 7087,3598
+fence    0.0 m  r                                                                   0 m2 h 0.0   on motorway_link                      path                at 7019,3595
+fence    0.0 m  w                                                                   0 m2 h 2.1   on Via Alcide De Gasperi              path                at 7732,3498
+fence    0.0 m  r                                                                   0 m2 h 0.0   on unclassified                       path                at 1049,1204
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via Decollati                      path                at 1029,1190
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via Decollati                      path                at 1027,1143
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via Buonriposo                     path                at 1157,1303
+fence    0.0 m  w                                                                   0 m2 h 2.3   on Via Messina Marine                 path                at 1614,682
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via San Giovanni di Dio            path                at 1917,1943
+fence    0.0 m  w                                                                   0 m2 h 2.4   on Via Emiro Giafar                   path                at 2464,2278
+fence    0.0 m  w                                                                   0 m2 h 2.2   on Via Emiro Giafar                   path                at 2418,2239
+fence    0.0 m  r                                                                   0 m2 h 0.0   on Via Giovanni Di Stefano            path                at 3888,3155
+fence    0.0 m  w                                                                   0 m2 h 1.8   on Via Chiaravelli                    path                at 4759,3243
 left  1874.6 m  w197367305     Centro Commerciale La Torre        commercial    33959 m2 h 21.4  on service                            service             at -5327,-2051
+left   271.4 m  w317815868                                        parking        3402 m2 h 7.8   on service                            service             at -4157,-5260
 left   158.9 m  x36192                                                           1519 m2 h 9.5   on service                            service             at -2642,-2131
 left   154.1 m  x8911                                                            6607 m2 h 8.3   on service                            service             at -5821,-8229
 left   126.5 m  w34356856      Edificio 19 - Polididattico        university     6021 m2 h 14.6  on service                            service             at -1020,1275
@@ -151,7 +74,7 @@ left    18.8 m  c240324.3178                                                    
 left    15.9 m  c379520.2992                                                     1198 m2 h 18.0  on Via Torrente Santa Caterina        service             at 2712,7501
 left    15.5 m  w1447672285                                       grandstand     3771 m2 h 18.0  on service                            service             at -4215,-6405
 left    12.9 m  c379505.2977                                                     2012 m2 h 18.0  on Via Torrente Santa Caterina        service             at 2723,7616
-left    10.8 m  w24890500      Stazione di Palermo Notarbartolo   train_statio   2401 m2 h 11.7  on Via Domenico Cimarosa              service             at -1704,-1840
+left    12.3 m  c379515.2987                                                     1364 m2 h 18.0  on Via Torrente Santa Caterina        service             at 2745,7593
 left     8.7 m  c358680.2605                                                     1686 m2 h 14.6  on Via Capizzi                        service             at 2157,7290
 left     8.0 m  c379514.2986                                                     1033 m2 h 11.2  on Via Torrente Santa Caterina        service             at 2699,7580
 left     7.9 m  w81370360                                         apartments     1119 m2 h 33.6  on service                            service             at -2198,951
@@ -179,7 +102,6 @@ roof    15.8 m  w784341302                                        roof          
 roof    15.7 m  w1426338195                                       roof            131 m2 h 2.5   on service                            service             at -29,-1596
 roof    15.6 m  w523608685                                        roof            104 m2 h 3.3   on service                            service             at -8277,5636
 roof    15.5 m  w81943381                                         roof            114 m2 h 3.7   on service                            service             at -3810,1945
-roof    15.5 m  w979723163                                        roof           1921 m2 h 3.7   on Via Emanuele Notarbartolo          tertiary     bridge at -1703,-1840
 roof    14.9 m  w443169962                                        roof            312 m2 h 3.2   on service                            service             at -2817,-1364
 roof    14.7 m  w523608677                                        roof            264 m2 h 3.2   on service                            service             at -4293,2178
 roof    14.7 m  w562034314                                        roof            223 m2 h 3.6   on service                            service             at -2214,2575
@@ -190,7 +112,6 @@ roof    14.3 m  w699349495                                        roof          
 roof    13.8 m  w153255373                                        roof            109 m2 h 3.6   on service                            service             at -6534,4040
 roof    13.7 m  w80711192                                         roof            267 m2 h 4.8   on service                            service             at 1803,2725
 roof    13.5 m  w1363788411                                       roof            112 m2 h 4.4   on service                            service             at -5930,-7049
-roof    13.4 m  w979723162                                        roof           1702 m2 h 3.9   on Via Emanuele Notarbartolo          tertiary     bridge at -1716,-1838
 roof    13.3 m  w699349494                                        roof             49 m2 h 2.5   on service                            service             at 1378,1270
 roof    12.1 m  w1217825843                                       roof             32 m2 h 4.7   on service                            service             at -958,-2475
 roof    11.8 m  w443169954                                        roof            194 m2 h 3.6   on service                            service             at -2992,-3458
