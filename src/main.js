@@ -1047,7 +1047,8 @@ if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a
     if (!onFoot) setOnFoot(true);
     if (!onFoot || !sfida.start(type, { x: x0, z: z0, a: deg * Math.PI / 180 })) setTimeout(go, 500);
   };
-  placeAt(x0, z0); if (world) world.teleport(x0, z0, () => { placeAt(x0, z0); setTimeout(go, 800); }); else setTimeout(go, 800);
+  const a0 = deg * Math.PI / 180, px = x0 - Math.cos(a0) * 10, pz = z0 + Math.sin(a0) * 10;   // the vehicle parks 10 m off the ring, on the far side from the camera, so it never stands on a mark
+  placeAt(px, pz); if (world) world.teleport(px, pz, () => { placeAt(px, pz); setTimeout(go, 800); }); else setTimeout(go, 800);
   if (window.game) window.game.sfida = sfida;
 }
 // ---------- game modes and multiplayer (src/missions.js, src/online/online.js) ----------
