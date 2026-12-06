@@ -1324,7 +1324,7 @@ export function createPedestrians(env) {
         const cdx = X[i] - car.x, cdz = Z[i] - car.z;
         if (car.onFoot) {   // on foot: a person's own space, 0.55 m, and a bump when you come at them at a jog or a run (the street's mind)
           const cd2 = cdx * cdx + cdz * cdz;
-          if (cd2 < 0.3025 && cd2 > 1e-4) { const cd = Math.sqrt(cd2); if (carSpd > 3.2 && BMP[i] <= 0 && st <= WAIT) bump(i, cdx / cd, cdz / cd); else pushOut(i, cdx / cd, cdz / cd, (0.55 - cd) * 3 * dti); }
+          if (cd2 < 0.3025 && cd2 > 1e-4) { const cd = Math.sqrt(cd2); if (carSpd > 6.5 && BMP[i] <= 0 && st <= WAIT) bump(i, cdx / cd, cdz / cd); else pushOut(i, cdx / cd, cdz / cd, (0.55 - cd) * 3 * dti); }
         } else if (cdx * cdx + cdz * cdz < 16) {
           // distance to the lapa's centre line (3.2 m long)
           const al = clamp(cdx * sfx + cdz * sfz, -1.2, 1.2), qx = cdx - sfx * al, qz = cdz - sfz * al, qd = hyp2(qx, qz);
