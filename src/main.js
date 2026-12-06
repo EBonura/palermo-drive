@@ -748,11 +748,15 @@ const labelCall = () => { callButton.replaceChildren(...keyed('B', T('R · CHIAM
 labelCall(); addEventListener('pd-lang', labelCall);
 callButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) callVehicle(); });
 zone('act').appendChild(callButton);
-// On the touch pads there is no run button: on foot you always run (the owner, 4 Dec 2026). A keyboard or a controller walks and runs as before.
+// On the touch pads there is no run button: on foot you always go at a jog (the owner, 4 Dec 2026, it was the full run). A keyboard walks, and runs with Shift.
+// A controller's left stick is in proportion: a light push walks, a full push jogs, and RT runs (src/gamepad.js sets car.footFwd).
+// Speeds against real gait at the game's 1 unit = 1 m: a stroll is 1.4 m/s (the crowd walks at 1.1), a jog 3 to 3.5, a hard run 6 to 7, a sprinter 10.
+// The walk stays the owner's 2.8 (5 Dec, a game's brisk walk); the run was 18 m/s, 65 km/h, faster than Bolt (12.4) and a car in town (6 Dec: way too fast).
 const touchRun = () => { const c = document.documentElement.classList; return c.contains('touch') && !c.contains('pd-gp'); };
 // Left and right turn the walker and the camera together, they never step sideways (the owner, 4 December 2026). Forward is where the camera looks; back is a slower step
 // backwards, still facing ahead, so the camera never has to swing round. A turn of the view is positive to the left.
 const FOOT_TURN = 2.4;   // rad/s
+const FOOT_WALK = 2.8, FOOT_JOG = 4.5, FOOT_RUN = 7;   // m/s, see above
 let footTurn = 0;
 function walkPhysics(dt) {
   const look = Number(!!keys.KeyZ) - Number(!!keys.KeyX);
@@ -762,8 +766,8 @@ function walkPhysics(dt) {
   const turn = Math.max(-1, Math.min(1, side - (car.footStick || 0)));   // car.footStick: the pad's left stick, in proportion (src/gamepad.js)
   footTurn += (turn * FOOT_TURN - footTurn) * (1 - Math.exp(-(turn ? 9 : 25) * dt));   // a tap is a small turn, and it stops as soon as you let go
   if (Math.abs(footTurn) > 0.01) { vehicle.turnFootView(footTurn * dt); car.th = car.footViewHeading; }
-  const run = !!(keys.ShiftLeft || keys.ShiftRight) || touchRun(), moveLen = Math.abs(forward);
-  const speed = (run ? 18 : 2.8) * (forward < 0 ? 0.5 : 1);   // a walk and a run almost as fast as a car (the owner, 5 Dec 2026: walking was far too slow, then 4.2 and 3.3 too fast); were 1.55 and 6.2
+  const run = !!(keys.ShiftLeft || keys.ShiftRight), moveLen = Math.abs(forward), stick = car.footFwd || 0;
+  const speed = (run ? FOOT_RUN : touchRun() || stick > 0.8 ? FOOT_JOG : FOOT_WALK) * (forward < 0 ? 0.5 : 1);   // were 1.55 and 6.2, then 2.8 and 18 (5 Dec)
   let targetX = 0, targetZ = 0;
   const slapped = brawl.stunned();
   if (slapped) { car.vx = targetX = slapped.vx; car.vz = targetZ = slapped.vz; }
@@ -1228,7 +1232,7 @@ function frame(now) {
   const carPos = vehicle.updateVisual(dt);
   if (onFoot) {
     const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0), moving = Math.abs(car.vf) > 0.12;
-    pedestrian.t += dt * (moving ? Math.min(2.3, Math.abs(car.vf) / 1.45) : 0);
+    pedestrian.t += dt * (moving ? Math.min(3.2, 1.15 * Math.sqrt(Math.abs(car.vf))) : 0);   // walk cycles a second: a faster gait is a longer stride as well as a quicker one (the same 1.9 at the walk, 2.4 at the jog, 3 at the run; was capped at 2.3, so the run slid)
     pedestrian.sprite.position.set(car.x, floorY + footJump, car.z);
     pedestrian.shadow.position.set(car.x, floorY + 0.025, car.z);
     const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));
