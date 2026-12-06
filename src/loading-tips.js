@@ -5,19 +5,26 @@
 // Every tip says something the game really does (checked against the code); the first one is always about the two upgrades of the Garage.
 (function () {
   'use strict';
-  var TIPS = [   // [Palermitan, English]
+  var TIPS = [   // [Palermitan, English]: what there is to do in the game, not which key does it (the owner, 6 December 2026)
     ['Ô Garage ti poi accattari i galleggianti: cu chiḍḍi guidi supra u mari.', 'You can buy floats in the Garage: with them you drive on the sea.'],
-    ['Ô Garage c’è macari i ali: tieni F (o VOLA) pi acchianari e vuli supra a città.', 'The Garage also sells wings: hold F (or VOLA) to climb and fly over the city.'],
+    ['Ô Garage c’è macari i ali: cu chiḍḍi vuli supra a città.', 'The Garage also sells wings: with them you fly over the city.'],
     ['Puaitta i turisti e guadagni euro: ô Garage ti accatti mezzi nuavi e pezzi.', 'Drive tourists and earn euros: spend them on new vehicles and parts in the Garage.'],
     ['Ô Garage poi cangiari culuri, cerchi, alettuni, neon e macari u clacson.', 'In the Garage you can change colours, rims, spoilers, neon and even the horn.'],
-    ['A radio: M cancia a canzuna, N a stuta.', 'The radio: M plays the next track, N turns it on or off.'],
-    ['Nta Opzioni poi cangiari a qualità, u volumi, a lingua e puru l’ura rû jornu.', 'In Options you can change the quality, the volume, the language and even the time of day.'],
-    ['Ri notti i pub su apierti: fèrmati â puaitta e premi B pi vìviri.', 'At night the pubs are open: stop at the door and press B to have a drink.'],
+    ['U telefunu sona mentri guidi: rispunni e parti na missioni.', 'The phone rings while you drive: answer it and a mission starts.'],
+    ['Cu jetta a munnizza nta strata o lassa a màchina in terza fila? Scinni e dàcci na buaffa.', 'Someone dumping rubbish or parked in triple file? Get out and give them a slap.'],
+    ['Duni troppi buaffi e a genti ti rispunni: parti a Sciarra, cû quarteri ca fa u tifu.', 'Slap too many people and they slap back: a Sciarra starts, with the whole street cheering.'],
+    ['Si i picciotti rû quarteri ti vennu appressu, scinni e fàcci vìdiri tu.', 'If a quarter’s picciotti come after you, get out and show them who’s boss.'],
+    ['A pedi ti poi jittari a mari e natari.', 'On foot you can jump in the sea and swim.'],
+    ['Ri notti i pub su apierti: fèrmati â puaitta e pìgghiati na birra. Doppu tri, a strata abballa.', 'At night the pubs are open: stop at the door for a beer. After three, the street starts to dance.'],
+    ['Ô Festinu passa vicinu ô carru râ Santuzza: ti fa u miràculu.', 'At the Festino, drive close to the Santuzza’s carro: she grants you a miracle.'],
+    ['Pâ città ci sunnu 31 cassetti ammucciati: pìgghiali e sèntili nta radio.', '31 cassette tapes are hidden around the city: pick them up and play them on the radio.'],
+    ['Tri radio pi tri gusti: Abbanniata, Lamiera e Palifornia.', 'Three radio stations for three tastes: Abbanniata, Lamiera and Palifornia.'],
+    ['Ri jornu l’arrotinu gira u so quarteri cû megafonu: u senti prima ri vìdirlu.', 'By day the knife-grinder tours his quarter with a loudspeaker: you hear him before you see him.'],
+    ['Nta via Notarbartolo c’è l’Àrbulu Falcone: passacci chianu chianu.', 'On Via Notarbartolo stands the Albero Falcone: go past it slowly.'],
+    ['Online a città è china ri genti: nta lista viri unn’è ognunu, e cu Raggiungi ci arrivi.', 'Online the city fills up: the list shows where everyone is, and Raggiungi takes you there.'],
     ['Ô stadiu Barbera c’è un palluni: spìngilu cû lapa e fai gol.', 'At the Barbera stadium there is a ball: push it with the lapa and score.'],
     ['Reti, muretti e siepi ri giardinu si ruimpinu si ci vai forti.', 'Fences, garden walls and hedges break if you hit them hard enough.'],
     ['Paliaimmu ha tanti segreti: nta Collezioni sunnu ??? finu a quannu un li trovi.', 'Palermo has plenty of secrets: they show as ??? in Collections until you find them.'],
-    ['Shift è u nitro: si ricarica cû cùrriri e cê sbandati.', 'Shift is the nitro: it refills as you go fast and as you drift.'],
-    ['Si ti ncastri, premi R: ti rimetti nta strata.', 'If you get stuck, press R: it puts you back on the road.'],
     ['Si fai truappu buiḍḍiellu arriva a pulizzìa: si ti fiaimmi ti fannu puru a multa.', 'Cause too much chaos and the police come: if you stop, they fine you too.'],
     ['Ni trovi supra Instagram: @bonnie_studios_.', 'Find us on Instagram: @bonnie_studios_.'],
   ];
