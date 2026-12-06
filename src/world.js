@@ -22,7 +22,7 @@ import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, H
 import * as workPool from './work-pool.js';
 import { PALETTE } from './terrain-task.js';
 import { slice, sliceOver } from './slice.js';
-import { buildBuildingsIter, warmBuildings, rasterRoof } from './buildings.js';
+import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from './buildings.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { treeGeo as makeTreeGeo } from './treegeo.js';
 import { treeDetail } from './tree-detail.js';
@@ -862,9 +862,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       solids.length = 0;
       let sh = d.near ? 0 : -b.g; // survey heights (e): eave above the lowest ground under the building, see buildings.js
       if (b.e) { let lo = Infinity; for (let i = 0; i < b.p.length; i += 2) lo = Math.min(lo, groundY(b.p[i], b.p[i + 1])); sh = lo - b.g; }
-      if (b.r === undefined) solids.push([b.p, null]);
-      else if (rasterRoof(b) !== null) solids.push([b.p, rasterRoof(b) + sh]);   // a raster-split building stands as one block, as at full detail (src/buildings.js rasterRoof)
-      else if (!b.split) solids.push([b.p, b.r + sh]);
+      if (b.r === undefined) solids.push([smoothOutline(b), null]);
+      else if (rasterRoof(b) !== null) solids.push([smoothOutline(b), rasterRoof(b) + sh]);   // a raster-split building stands as one block, as at full detail (src/buildings.js rasterRoof)
+      else if (!b.split) solids.push([smoothOutline(b), b.r + sh]);
       else for (const [poly, rr] of b.parts || []) solids.push([poly, rr + sh]);
       for (const [flat, roofAbs] of solids) {
         const pts = pairs(flat); if (pts.length < 3) continue;
