@@ -22,6 +22,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const OPEN_SPAN = 6000;               // metres across the shorter side of the map when it opens
 const K_MAX = 1.4;                     // px per metre at full zoom (a street is wide)
 const EV_KEY = 'palermoDrive.mapEvents';
+const VIEW_KEY = 'palermoDrive.mapView';   // where the map was looking and how close, so it opens there again (the owner, 6 Dec 2026: no reset on every opening)
 
 const L = {
   spot: ['Puastu ri paittenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour ra Morti', 'Tour of Death'], shrine: ['Santuzza', 'Santuzza shrine'], memorial: ['Àrbuli râ mimoria', 'Memorial trees'], stele: ['Lapidi', 'Memorial stones'], school: ['Scola', 'School'], friend: ['Amicu', 'Friend'],
@@ -535,6 +536,11 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     if (!showEvents && sel && sel.kind === 'event') closePop();
     buildPins(); mark();
   }
+  function saveView() { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ vx: Math.round(vx), vz: Math.round(vz), k: +k.toFixed(5) })); } catch (e) { /* private mode */ } }
+  function restoreView() {   // false the first time (or with a broken value): the map then opens on the city centre (fit)
+    try { const v = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null'); if (!v || ![v.vx, v.vz, v.k].every(Number.isFinite) || v.k <= 0) return false; vx = v.vx; vz = v.vz; k = v.k; return true; } catch (e) { return false; }
+  }
+  addEventListener('pagehide', () => { if (shown && W) saveView(); });   // a reload with the map open keeps its view too
   function cycle(dir) { // Tab: next / previous pin in the order spots, events
     if (!pins.length) return;
     let i = sel ? pins.findIndex(p => p.ref === sel.ref) : -1;
@@ -578,10 +584,10 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       prepManifest(); applyLang(); load();
       // the screen may still be hidden or mid-transition when this runs: fit and centre only once the map has a real size
       let tries = 0;
-      const place = () => { W = 0; resize(); if (!W && shown && tries++ < 60) { requestAnimationFrame(place); return; } limits(); fit(); clampView(); mark(); };
+      const place = () => { W = 0; resize(); if (!W && shown && tries++ < 60) { requestAnimationFrame(place); return; } limits(); if (!restoreView()) fit(); clampView(); mark(); };
       place();
     },
-    hide() { shown = false; clearInterval(playersT); closePop(); toggleLegend(false); if (raf) { cancelAnimationFrame(raf); raf = 0; } cv.width = cv.height = 1; ov.style.display = 'none'; ovOn = false; },   // a full-screen canvas is 15 MB at pixel ratio 2: show() sizes it again
+    hide() { if (shown && W) saveView(); shown = false; clearInterval(playersT); closePop(); toggleLegend(false); if (raf) { cancelAnimationFrame(raf); raf = 0; } cv.width = cv.height = 1; ov.style.display = 'none'; ovOn = false; },   // a full-screen canvas is 15 MB at pixel ratio 2: show() sizes it again
     resize,
     applyLang,
     bar,   // Eventi | Legenda | zoom: src/ui.js puts it in the menu's top row
