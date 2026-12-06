@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { createSlap } from './slap.js';
 import { T } from './lang.js';
-import { createDuel, act, charge, flee, intent, canUse, MOVES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { createDuel, act, charge, flee, intent, canUse, tap, MOVES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
 const RING_R = 4.2;        // the chalk circle's radius
@@ -19,6 +19,7 @@ const CROWD = 10;          // people round the ring
 const STREET = ['coppola', 'vendor', 'teen', 'signora', 'nonno', 'ragazzo2', 'teen2', 'coppola2', 'tifoso', 'tifosa', 'skinny', 'shopper', 'macellaio', 'nonna3', 'cameriere'];
 const CHEERS = [['Dàcci!', 'Go on!'], ['Uuuh!', 'Ooh!'], ['Forza!', 'Come on!'], ['Chi timpulata!', 'What a slap!'], ['Talìa, talìa!', 'Look, look!'], ['Bravu!', 'Nice!']];   // DRAFTS (Cademia Siciliana check)
 const DEBUG = location.search.includes('debug');
+const TAP_WIN = 0.24, CUE_S = 0.5;   // the timed tap: seconds before contact that count, and how long the closing ring shows
 const HOLD_FLEE = 1;       // seconds Scappa must be held
 const TICKS = 15;          // a Pacienza bar is drawn in ticks, like the Garage's stat bars
 const WAIT_KEY = 'pd.sfida.wait';
@@ -84,6 +85,8 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-breath small { font: 600 12px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
 .sf-pips { display: flex; gap: 4px; margin-top: 6px; } .sf-pips i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.3); transition: background .2s; }
 .sf-pips i.on { background: var(--pd-pink); border-color: var(--pd-pink); }
+.sf-tapper { position: absolute; inset: 0; pointer-events: none; } .sf-root.sf-acting .sf-tapper { pointer-events: auto; }
+.sf-pop.tap { font-size: 26px; letter-spacing: .06em; text-transform: uppercase; } .sf-pop.precisu { color: #ffd25e; } .sf-pop.paratu { color: #8fd0ff; }
 .sf-help { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); font: 600 13px/1.2 var(--pd-cond); letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 4px #000; white-space: nowrap; }
 .sf-end { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); min-width: min(360px, 80vw); padding: 18px 20px; background: rgba(11,7,9,.9); border-radius: 14px; text-align: center; pointer-events: auto; animation: sf-up .35s; }
 .sf-end h2 { margin: 0 0 6px; font: 400 44px/1 var(--pd-script); color: #fff; -webkit-text-stroke: 1px var(--pd-pink); paint-order: stroke fill; }
@@ -151,10 +154,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
 
   // ---------------------------------------------------------------- the effects: a small pool of camera-facing sprites
   const fx = [];
-  function spawn(map, { x, y, z, s0 = 0.5, s1 = 1, life = 0.4, vx = 0, vy = 0, vz = 0, g = 0, add = true, rot = 0, spin = 0, op = 1, orbit = null }) {
-    const m = new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: !add, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false, opacity: op, rotation: rot });
+  function spawn(map, { x, y, z, s0 = 0.5, s1 = 1, life = 0.4, vx = 0, vy = 0, vz = 0, g = 0, add = true, rot = 0, spin = 0, op = 1, orbit = null, lin = false, color = 0xffffff }) {
+    const m = new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: !add, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false, opacity: op, rotation: rot, color });
     const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.setScalar(s0); sp.renderOrder = 7; sp.frustumCulled = false; scene.add(sp);
-    fx.push({ sp, t: 0, life, vx, vy, vz, g, s0, s1, spin, op, orbit });
+    fx.push({ sp, t: 0, life, vx, vy, vz, g, s0, s1, spin, op, orbit, lin });
   }
   function updateFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -162,9 +165,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); fx.splice(i, 1); continue; }
       if (f.orbit) { const o = f.orbit, a = o.a + f.t * o.w; f.sp.position.set(o.x + Math.cos(a) * o.r, o.y + Math.sin(f.t * 5 + o.a) * 0.05, o.z + Math.sin(a) * o.r); }
       else { f.vy -= f.g * dt; f.sp.position.x += f.vx * dt; f.sp.position.y += f.vy * dt; f.sp.position.z += f.vz * dt; }
-      f.sp.scale.setScalar(f.s0 + (f.s1 - f.s0) * Math.sqrt(k));
+      f.sp.scale.setScalar(f.s0 + (f.s1 - f.s0) * (f.lin ? k : Math.sqrt(k)));
       f.sp.material.rotation += f.spin * dt;
-      f.sp.material.opacity = f.op * (f.orbit ? Math.min(1, (1 - k) * 4) : 1 - k * k);
+      f.sp.material.opacity = f.op * (f.orbit ? Math.min(1, (1 - k) * 4) : f.lin ? Math.min(1, k * 3) : 1 - k * k);
     }
   }
   const clearFx = () => { for (const f of fx) { scene.remove(f.sp); f.sp.material.dispose(); } fx.length = 0; };
@@ -246,7 +249,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     root.innerHTML = `
       <div class="sf-plate you"><div class="row"><b>${esc(T('Tu', 'You'))}</b><em>${esc(styleName(d.you.style))}</em>${d.blessed ? `<em class="bless">${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}<small data-n="you"></small></div><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-atb"><i data-a="you"></i></div><span class="tag" data-g="you" hidden>${esc(T('Pronti', 'Ready'))}</span></div>
       <div class="sf-plate them"><div class="row"><b>${esc(nm(t))}</b><em>${esc(styleName(d.them.style))}</em><small data-n="them"></small></div><div class="sf-ticks" data-t="them">${'<i></i>'.repeat(TICKS)}</div><div class="sf-atb"><i data-a="them"></i></div></div>
-      <div class="sf-help"></div>
+      <div class="sf-tapper"></div><div class="sf-help"></div>
       <div class="sf-int" hidden></div>
       <div class="sf-breath"><small>${esc(T('Sciatu', 'Breath'))}</small><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div>
       <div class="sf-panel wait"><div class="sf-moves">${d.you.moves.map((id, i) => { const m = MOVES[id]; return `<button class="sf-card" type="button" data-i="${i}"><b>${esc(nm(m))}</b><span>${esc(styleName(m.style))} · ${m.cost ? esc(T('sciatu ', 'breath ')) + m.cost : esc(T('gratis', 'free'))}</span></button>`; }).join('')}</div>
@@ -254,7 +257,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const q = s => root.querySelector(s);
     S.el = {
       you: q('[data-t=you]'), them: q('[data-t=them]'), nYou: q('[data-n=you]'), nThem: q('[data-n=them]'), aYou: q('[data-a=you]'), aThem: q('[data-a=them]'),
-      pYou: q('.sf-plate.you'), pThem: q('.sf-plate.them'), tagYou: q('[data-g=you]'), help: q('.sf-help'), int: q('.sf-int'), pips: q('.sf-pips'), panel: q('.sf-panel'),
+      pYou: q('.sf-plate.you'), pThem: q('.sf-plate.them'), tagYou: q('[data-g=you]'), help: q('.sf-help'), tapper: q('.sf-tapper'), int: q('.sf-int'), pips: q('.sf-pips'), panel: q('.sf-panel'),
       cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'), time: q('.sf-time'),
     };
     S.el.cards.forEach((b, i) => {
@@ -262,6 +265,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       b.addEventListener('pointerenter', () => { S && (S.focus = i, paintFocus()); });
     });
     S.el.time.addEventListener('click', toggleWait);
+    S.el.tapper.addEventListener('pointerdown', e => { e.preventDefault(); tapPress(); });
     const f = S.el.flee;
     f.addEventListener('pointerdown', e => { e.preventDefault(); S && (S.fleeHeld.pointer = true); });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) f.addEventListener(ev, () => { if (S) S.fleeHeld.pointer = false; });
@@ -292,7 +296,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const it = !d.over && intent(d), mv = it && MOVES[it.move];
     S.el.int.hidden = !it || S.phase !== 'fight' || !!S.cur;   // only between actions: during one the camera swings round and it would fly off
     if (it) S.el.int.innerHTML = `<em>${esc(T('Appressu', 'Next'))}</em>${esc(nm(mv))} · ${esc(styleName(mv.style))} ${it.total}`;
-    S.el.help.textContent = S.phase !== 'fight' ? '' : r ? T('Scegghi na mossa', 'Pick a move') : picked ? T('Mossa pronta', 'Move queued') : '';
+    root.classList.toggle('sf-acting', S.phase === 'fight' && !!S.cur);
+    S.el.help.textContent = S.phase !== 'fight' ? '' : S.cur ? (S.cur.side === 'you' ? T('Tocca quannu u cìrculu si chiui: Precisu!', 'Tap as the ring closes: Precise!') : T('Tocca quannu u cìrculu si chiui: Paratu!', 'Tap as the ring closes: Block!')) : r ? T('Scegghi na mossa', 'Pick a move') : picked ? T('Mossa pronta', 'Move queued') : '';
   }
   function paintFocus() { if (!S?.el) return; S.el.cards.forEach((b, i) => b.classList.toggle('focus', S.padSeen && i === S.focus)); }
   function paintAtb() {
@@ -343,7 +348,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (id < 0) return false;
     S = { type, duel: createDuel(type, { blessed: blessT > 0 }), id, c: pedestrians.puppet(id), cx: x, cz: z, a, ux, uz, nx: 0, nz: 0, you, them, phase: 'intro', t: 0, focus: 0, padSeen: false,
       bars: { you: 0, them: 0 }, queue: [], cur: null, fleeHeld: { pointer: false, key: false, pad: false }, fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1,
-      shot: { name: 'intro', t: 0, side: 'you' }, cam: null, trauma: 0, punch: 0, endEl: null };
+      shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, tapT: -9, tapLock: false, cueEnd: -1, cam: null, trauma: 0, punch: 0, endEl: null };
     F.you = fresh(); F.them = fresh();
     car.x = you.x; car.z = you.z; car.vx = car.vz = car.vf = 0; car.th = Math.atan2(them.x - you.x, them.z - you.z);
     pedestrians.walkTo(id, them.x, them.z, 2.6);
@@ -447,9 +452,16 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     setShot('idle'); paintPanel();
   }
   // one hit lands on def
-  function impact(def, n, ev, last) {
+  function impact(def, k, ev, last) {
     if (!S) return;
-    const p = chest(def), strong = ev.m > 1, weak = ev.m < 1, big = strong || MOVES[ev.move].big;
+    // the timed tap: on time (within TAP_WIN before contact, no early press during this cue) = Precisu on your hit, Paratu on his
+    const onTime = !S.tapLock && S.clock - S.tapT <= TAP_WIN, kind = def === 'them' ? 'precisu' : 'paratu';
+    S.tapT = -9; S.tapLock = false; S.cueEnd = -1;
+    let tapped = 0;
+    if (onTime) tapped = tap(S.duel, ev, k, kind);
+    if (onTime) { const q = chest(def); pop(q.x, q.y + 1.15, q.z, kind === 'precisu' ? T('Precisu!', 'Precise!') : T('Paratu!', 'Blocked!'), '', 'tap ' + kind); play(kind === 'precisu' ? 'sf-crit' : 'sf-ready', 0.7); if (kind === 'paratu') spawn(art().ring, { ...q, s0: 0.4, s1: 1.6, life: 0.3, color: 0x8fd0ff }); }
+    if (tapped && kind === 'paratu') { S.shown.you = Math.min(S.duel.you.max, S.shown.you); }
+    const n = ev.hits[k], p = chest(def), strong = ev.m > 1, weak = ev.m < 1, big = strong || MOVES[ev.move].big;
     S.shown[def] = Math.max(S.duel[def].pac, S.shown[def] - n);
     const sub = !last ? '' : strong ? T('Forti!', 'Strong!') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 sciatu', '−1 breath') : '';
     pop(p.x, p.y + 0.55, p.z, `−${n}`, sub, (strong && last ? 'strong ' : weak ? 'weak ' : '') + (def === 'you' ? 'theirs' : 'mine'));
@@ -471,11 +483,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (let i = 0; i < 3; i++) later(0.04 + i * 0.06, () => { if (!S) return; const p = posOf(atk); streak(p.x - S.ux * 0.2 * (mine ? 1 : -1), floorY(p.x, p.z) + 0.9 + rnd(-0.3, 0.3), p.z); });
     dust(p0.x, p0.z, 3);
     const gap = 0.45, hits = ev.hits;
+    cue(def, 0.28 + 0.11);   // the slap lands CONTACT (src/slap.js, 0.11 s) after the swing starts
     later(0.28, () => {
       if (!S) return; o.run = 0;
       hits.forEach((n, k) => later(k * gap, () => {
+        if (k + 1 < hits.length) cue(def, gap + 0.11);   // the next hit's ring
         if (!S) return;
-        const contact = () => { impact(def, n, ev, k === hits.length - 1); return chest(def); };
+        const contact = () => { impact(def, k, ev, k === hits.length - 1); return chest(def); };
         if (mine) { if (!swing(contact)) contact(); else play('swish', 0.7); }
         else { if (theirHand.start(contact)) play('swish', 0.7); else contact(); }
         o.lift = 0; hop(o, 0.12, 0.2);
@@ -491,9 +505,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const you = F.you, them = F.them;
     shout(car.x, floorY(car.x, car.z) + 1.9, car.z, T('Ccà sugnu!', 'Over here!'));
     tw(you, 's', -1.1, 0.25); hop(you, 0.35, 0.3); play('sf-dash', 0.6);
+    cue('them', 0.6);
     later(0.2, () => { if (!S) return; them.run = 1; tw(them, 'f', MARK * 2 + 0.4, 0.4, k => k * k); play('sf-dash', 0.8); });
     later(0.6, () => {
-      if (!S) return; them.run = 0; impact('them', ev.hits[0], ev, true);
+      if (!S) return; them.run = 0; impact('them', 0, ev, true);
       them.roll = -1.1; tw(them, 'roll', 0, 0.6); const p = posOf('them'); dust(p.x, p.z, 6); play('sf-land', 1);
     });
     later(1.1, () => { if (!S) return; tw(them, 'f', 0, 0.5); hop(them, 0.4, 0.5); tw(you, 's', 0, 0.35); });
@@ -510,9 +525,22 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (!S) return; const p = chest(atk), q = chest(def), d = 0.5;
       spawn(art().ring, { x: p.x, y: p.y + 0.3, z: p.z, s0: 0.3, s1: 1.4, life: d, vx: (q.x - p.x) / d, vy: -0.4, vz: (q.z - p.z) / d, op: 0.7 });
     });
-    later(0.62, () => impact(def, ev.hits[0], ev, true));
+    cue(def, 0.62); later(0.62, () => impact(def, 0, ev, true));
     later(0.8, () => S && tw(o, 'f', 0, 0.3));
     later(1.3, () => done(ev));
+  }
+  // the tap cue: a ring round the target that closes exactly when the hit lands (yellow: your hit, tap for Precisu; blue: his, tap for Paratu)
+  function cue(def, t) {
+    if (!S) return;
+    const d = Math.min(CUE_S, t), start = () => { if (!S) return; const q = chest(def); S.cueEnd = S.clock + d; S.tapLock = false; spawn(art().ring, { ...q, s0: 1.9, s1: 0.5, life: d, lin: true, op: 0.95, color: def === 'them' ? 0xffd25e : 0x8fd0ff }); };
+    if (t > d) later(t - d, start); else start();
+  }
+  function tapPress() {
+    if (!S || !S.cur || S.phase !== 'fight') return false;
+    if (S.cueEnd < 0) return true;
+    if (S.cueEnd - S.clock > TAP_WIN) S.tapLock = true;   // too early: this ring is lost
+    else S.tapT = S.clock;
+    return true;
   }
   function slowmo(d, k) { if (!S) return; if (S.slow <= 0 || k <= S.slowK) { S.slow = d; S.slowK = k; } }
 
@@ -573,6 +601,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       return;
     }
     if (e.code === 'KeyT' && !e.repeat) { toggleWait(); return; }
+    if ((e.code === 'Space' || ((e.code === 'Enter' || e.code === 'NumpadEnter') && S.cur)) && !e.repeat) { e.preventDefault(); tapPress(); return; }
     const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
     if (n !== undefined && !e.repeat) { e.preventDefault(); choose(n); return; }
     if (e.code === 'KeyR') { S.fleeHeld.key = true; e.preventDefault(); return; }
@@ -592,7 +621,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (edge('y')) toggleWait();
     const mv = edge('l') ? -1 : edge('r') ? 1 : edge('u') ? -2 : edge('d') ? 2 : 0;
     if (mv) { S.focus = (S.focus + mv + 4) % 4; paintFocus(); }
-    if (edge('a')) choose(S.focus);
+    if (edge('a') && !(S.cur && tapPress())) choose(S.focus);
   }
 
   // ---------------------------------------------------------------- every frame
@@ -607,7 +636,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     pollPad();
     // hit-stop and slow motion: the fight's own time
     let sdt = dt; if (S.slow > 0) { S.slow -= dt; sdt = dt * S.slowK; }
-    S.sdt = sdt;
+    S.sdt = sdt; S.clock += sdt;
     for (let i = 0; i < timers.length; i++) { const k = timers[i]; k.t -= sdt; if (k.t <= 0) { timers.splice(i--, 1); k.fn(); if (!S) return; } }
     for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += sdt; const k = clamp01(w.t / w.d); if (w.k !== 'lift') w.o[w.k] = w.a + (w.b - w.a) * w.e(k); if (k >= 1) tweens.splice(i, 1); }
     for (const side of ['you', 'them']) { const o = F[side]; if (o.hopD > 0) { o.hopT += sdt; const k = clamp01(o.hopT / o.hopD); o.lift = o.hopH * 4 * k * (1 - k); if (k >= 1) { o.hopD = 0; o.lift = 0; } } }
@@ -702,7 +731,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   return {
     start, close,
     active: () => !!S,
-    debug: () => S && { blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { ...S.bars }, queue: S.queue.length, cur: S.cur && S.cur.side, shot: S.shot.name, wait: waitMode, c: S.c && [S.c.x, S.c.z, S.c.state], duel: S.duel, crowd: S.crowd.length },
+    debug: () => S && { cue: S.cueEnd < 0 ? null : +(S.cueEnd - S.clock).toFixed(3), blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { ...S.bars }, queue: S.queue.length, cur: S.cur && S.cur.side, shot: S.shot.name, wait: waitMode, c: S.c && [S.c.x, S.c.z, S.c.state], duel: S.duel, crowd: S.crowd.length },
     choose,
     camOn: () => !!S || !!leaving,
     camera: camera_,

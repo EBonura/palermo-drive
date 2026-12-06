@@ -12,6 +12,7 @@
 export const BEATS = { manu: 'vuci', vuci: 'testa', testa: 'manu' };
 export const mult = (atk, def) => (BEATS[atk] === def ? 1.5 : BEATS[def] === atk ? 0.5 : 1);
 export const SCIATU_MAX = 10, SCIATU_START = 2, SCIATU_CHARGE = 2, BIS_REFILL = 0.5;
+export const PRECISU = 2;   // a tap on time on your own hit adds this much; a tap on time on his (Paratu) takes half the hit off
 
 export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], testa: ['Testa', 'Wits'], cori: ['Cori', 'Heart'] };
 
@@ -83,6 +84,22 @@ export function act(d, side, moveId) {
   const ev = { side, move: moveId, hits, total: dm.total, m: dm.m, bis: dm.m > 1, drained, over: null };
   if (def.pac <= 0) { d.over = side; ev.over = side; }
   return ev;
+}
+// a timed tap on hit k of ev (src/sfida.js judges the timing): 'precisu' on the player's own hit, 'paratu' on the opponent's. Changes ev.hits[k], ev.total and the
+// defender's Pacienza (a Paratu can take back a KO that act() had given). Returns how much changed
+export function tap(d, ev, k, kind) {
+  const def = ev.side === 'you' ? d.them : d.you;
+  if (kind === 'precisu' && ev.side === 'you') {
+    const n = Math.min(PRECISU, def.pac); def.pac -= n; ev.hits[k] += n; ev.total += n;
+    if (def.pac <= 0) { d.over = 'you'; ev.over = 'you'; }
+    return n;
+  }
+  if (kind === 'paratu' && ev.side === 'them') {
+    const n = Math.floor(ev.hits[k] / 2); def.pac += n; ev.hits[k] -= n; ev.total -= n;
+    if (def.pac > 0 && d.over === 'them') { d.over = null; ev.over = null; }
+    return n;
+  }
+  return 0;
 }
 // leaving the ring: nothing else is lost
 export function flee(d) { if (d.over) return false; d.over = 'fled'; return true; }
