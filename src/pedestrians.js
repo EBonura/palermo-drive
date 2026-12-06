@@ -1223,7 +1223,7 @@ export function createPedestrians(env) {
   //   setSize(id, k)                         scale the sprite (1 = as the crowd)
   //   info(id) -> { x, y, z, state }         state: 'stand' | 'walk' | 'seat'
   //   remove(id); near(x, z, r) -> crowd members within r; onKnock(fn(x, z, variant)) when the lapa sends a crowd member flying
-  const SC = 96, RC = 96, DNC = 28;   // 96 places for the missions and the groups, 96 more for the people riding the monopattini and the vespas of the traffic (spawnRider), who are in nobody's way, and 28 for the folk dancers and their onlookers (spawnDancer)
+  const SC = 96, RC = 96, DNC = 48;   // 96 places for the missions and the groups, 96 more for the people riding the monopattini and the vespas of the traffic (spawnRider), who are in nobody's way, and 48 for the folk dancers and their onlookers and the dancehall of Piazza Magione (spawnDancer)
   const sPos = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC) * 3), 3).setUsage(THREE.DynamicDrawUsage);
   const sA = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
   const sB = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -1274,13 +1274,13 @@ export function createPedestrians(env) {
   }
   // The people of the dance of Piazza Bellini (src/dancers.js): a person of the cast placed by the dance every frame, the dancers with a cell of their own (DANCE_CAST of the atlas), the onlookers standing.
   //   spawnDancer(variant number) -> id (-1 when the places are taken)    dance(id, x, z, th, pose, lift): where, which way, which cell (-1 stands or walks as a person of the crowd does), metres off the ground
-  //   setSolids([x, z, r, x, z, r...]) more round obstacles of the same kind (the parked police car), [] to take them away
+  //   setSolids([x, z, r, x, z, r...], key) more round obstacles of the same kind (the parked police car, the dancehall's stage and speakers), [] to take them away
   //   walkAt(x, z) -> the walkability mask's class there (0 blocked or not drawn yet, 1 paving, 2 carriageway or grass, 3 zebra)
   // Nobody of them can be knocked over: the lapa meets them like a bollard (collideDancers), stopped and pushed back, no flight, no noise.
   function spawnDancer(v) { return spawnScripted(v, 0, 0, false, true); }
   function dance(id, x, z, th, pose, lift) { const c = scripted.get(id); if (!c) return; c.x = x; c.z = z; c.th = th; c.pose = pose; c.lift = lift; }
-  let solids = [];
-  const setSolids = list => { solids = list; };
+  let solids = []; const solidsBy = {};
+  const setSolids = (list, key = 'dance') => { solidsBy[key] = list; solids = [].concat(...Object.values(solidsBy)); };   // key: whose they are (the dance of Piazza Bellini, the dancehall of Piazza Magione), so one does not take away the other's
   // the lapa against the dancers, the onlookers and the other solids (runs at 120 Hz with the crowd's): its three circles against a circle of 0.3 m, the same push as a solid prop's (src/props.js solid)
   function bumpSolid(c, x, z, r, sfx2, sfz2) {
     const dx0 = x - c.x, dz0 = z - c.z;
