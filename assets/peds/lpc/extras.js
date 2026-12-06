@@ -21,49 +21,73 @@ const lit = (R, cx, cy) => (x, y) => { const k = (x - cx) * 0.35 + (y - cy) * 0.
 const sideOf = dir => dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
 
 // ---------- headwear ----------
-export function peakedCap(f, A, col = 'white', band = 'navy') {   // the vigile's cap: a white crown, a dark band with a gold badge, a black visor
-  const { hd: h, dir } = A, s = sideOf(dir), cx = Math.round(h.cx), top = h.y0 - 2, w = h.w, white = col === 'white';
-  const R = white ? [[70, 72, 84], [172, 176, 188], [222, 224, 232], [244, 244, 248], [255, 255, 255]] : ramp('cloth', col).slice(1), N = [[14, 18, 36], [30, 38, 70], [52, 62, 104]], V = [[10, 10, 14], [30, 30, 38], [58, 58, 68]], GOLD = [[120, 84, 20], [214, 170, 56], [250, 224, 120]];
-  const x0 = Math.round(cx - w / 2) - 1, x1 = Math.round(cx + w / 2) + 1;
-  shape(f, ellipse(cx + s, top + 4, w / 2 + 1.7, 4.6).filter(p => p[1] <= top + 5), lit(R.length > 4 ? R : [R[0], ...R], cx - 3, top + 1), R[0]);   // the crown, a little wider than the head
-  for (let y = top + 6; y <= top + 7; y++) for (let x = x0 + (dir === 'front' ? 0 : 1); x <= x1 - (dir === 'front' ? 0 : 1); x++) put(f, x, y, y === top + 6 ? N[2] : N[1]);   // the dark band
-  for (let x = x0; x <= x1; x++) put(f, x, top + 8, N[0]);
-  if (dir === 'front') {
-    shape(f, rect(cx - 1, top + 5, cx + 1, top + 7), (x, y) => y === top + 5 ? GOLD[2] : GOLD[1], GOLD[0]);   // the badge
-    shape(f, rect(cx - Math.round(w / 3), top + 9, cx + Math.round(w / 3), top + 10), (x, y) => y === top + 9 ? V[2] : V[1], V[0]);   // the visor
-  } else if (dir !== 'back') {
-    const vx = cx + s * (Math.round(w / 2) - 1); shape(f, rect(s < 0 ? vx - 5 : vx, top + 8, s < 0 ? vx : vx + 5, top + 9), (x, y) => y === top + 8 ? V[2] : V[1], V[0]);
-    put(f, cx + s * 2, top + 6, GOLD[1]);
+// Every hat is fitted to the head it sits on: headFit reads the frame itself (the head and its hair as composed) for the top of the hair and the outline of each row down to the brow
+// (five rows above the eyes; from behind, where no eye shows, at the same height on the skull), so the crown wraps the head and hides the hair under it instead of perching on top of it.
+function headFit(f, A) {
+  const { hd: h, dir, eyes } = A, ey = eyes && eyes.length ? Math.min(...eyes.map(e => e.y0)) : (A.ey ?? h.y0 + Math.round(h.h * 0.67));
+  const brow = Math.max(h.y0 + 6, ey - 5), xa = Math.round(h.x0) - 3, xb = Math.round(h.x1) + 3, rows = [];
+  let top = 64;
+  for (let y = 0; y <= brow; y++) { let x0 = -1, x1 = -1; for (let x = xa; x <= xb; x++) if (a(f, x, y) && !(y > h.y0 + 2 && A.torso && A.torso[y * F + x])) { if (x0 < 0) x0 = x; x1 = x; } if (x0 >= 0) { if (top > y) top = y; rows.push([y, x0, x1]); } }
+  if (!rows.length) rows.push([brow, xa + 3, xb - 3]);
+  const last = rows[rows.length - 1], cx = (last[1] + last[2]) / 2, s = sideOf(dir);
+  for (let y = 0; y < h.y0 + 1; y++) for (let x = xa; x <= xb; x++) { const i = (y * F + x) * 4; if (f[i + 3]) f[i + 3] = 0; }   // the hat presses the hair down: whatever stood above the skull goes
+  return { top: h.y0, brow, rows, cx, x0: last[1], x1: last[2], w: last[2] - last[1] + 1, s, dir };
+}
+// the crown of a soft hat: the head's own outline from `from` down to `to`, one pixel wider each side, toned by tone(x, y), outlined dark; rows above the hair's top are rounded off
+function shell(f, H, from, to, tone, line, grow = 1, rnd = [3, 1]) {
+  const pts = [], byY = new Map(H.rows.map(r => [r[0], r]));
+  for (let y = from; y <= to; y++) {   // as wide as the head at the brow (or the hair, where that is wider), the top corners rounded off
+    const r = byY.get(y), k = y - from, round = rnd[k] || 0, x0 = Math.min(H.x0, r && y > H.top + 2 ? r[1] : 99), x1 = Math.max(H.x1, r && y > H.top + 2 ? r[2] : -1);
+    for (let x = x0 - grow + round; x <= x1 + grow - round; x++) pts.push([x, y]);
   }
+  shape(f, pts, tone, line);
 }
-export function topHat(f, A, col = 'black') {   // the coachman's top hat: a tall crown with a red band, a brim wider than the head
-  const { hd: h, dir } = A, R = ramp('cloth', col), top = h.y0 - 5, cx = Math.round(h.cx), w = h.w, s = sideOf(dir), cw = Math.max(4, Math.round(w * 0.36));   // kept low: the atlas's cell is cut to the tallest figure, and a taller hat would push the feet out of it
-  shape(f, rect(cx - cw + s, top, cx + cw + s, top + 4), lit(R, cx - 3, top), R[0]);
-  for (let x = cx - cw + s; x <= cx + cw + s; x++) { put(f, x, top + 3, [132, 30, 40]); put(f, x, top + 2, [92, 22, 30]); }
-  shape(f, ellipse(cx + s, top + 5.4, w / 2 + 2.6, 1.5), (x, y) => (y < top + 5.6 ? R[4] : R[2]), R[0]);
+const litX = (R, x0, x1) => (x, y) => { const u = (x - x0) / Math.max(1, x1 - x0); return R[u < 0.22 ? 4 : u < 0.55 ? 3 : u < 0.85 ? 2 : 1]; };
+export function peakedCap(f, A, col = 'white', band = 'navy') {   // the vigile's cap: a white crown, a dark band with a gold badge, a black visor
+  const H = headFit(f, A), { dir, s } = H, white = col === 'white';
+  const R = white ? [[70, 72, 84], [172, 176, 188], [222, 224, 232], [244, 244, 248], [255, 255, 255]] : [ramp('cloth', col)[0], ...ramp('cloth', col).slice(1)], N = [[14, 18, 36], [30, 38, 70], [52, 62, 104]], V = [[10, 10, 14], [30, 30, 38], [58, 58, 68]], GOLD = [[120, 84, 20], [214, 170, 56], [250, 224, 120]];
+  const b = H.brow - 1, cx = Math.round(H.cx);
+  const pts = ellipse(H.cx + s, b - 3.5, H.w / 2 + 2.2, 3.6).filter(p => p[1] <= b - 2); shape(f, pts, litX(R, H.x0 - 2, H.x1 + 2), R[0]);   // the flat top, wider than the head
+  for (let y = b - 1; y <= b; y++) for (let x = H.x0; x <= H.x1; x++) put(f, x, y, y === b - 1 ? N[2] : N[1]);   // the dark band round the head
+  for (let x = H.x0; x <= H.x1; x++) put(f, x, b + 1, N[0]);
+  if (dir === 'front') { shape(f, rect(cx - 1, b - 2, cx + 1, b - 1), (x, y) => y === b - 2 ? GOLD[2] : GOLD[1], GOLD[0]); shape(f, rect(cx - Math.round(H.w / 3), b + 1, cx + Math.round(H.w / 3), b + 2), (x, y) => y === b + 1 ? V[2] : V[1], V[0]); }
+  else if (dir !== 'back') { const vx = s < 0 ? H.x0 : H.x1; shape(f, rect(s < 0 ? vx - 4 : vx, b + 1, s < 0 ? vx : vx + 4, b + 1), () => V[2], V[0]); put(f, Math.round(H.cx + s * 3), b - 1, GOLD[1]); }
 }
-export function strawHat(f, A, col = 'tan', band = 'red') {
-  const { hd: h } = A, R = ramp('cloth', col), Bd = ramp('cloth', band), top = h.y0 - 3, cx = h.cx, w = h.w;
-  shape(f, ellipse(cx, top + 6, w / 2 + 5, 2.4), (x, y) => ((x + y) & 1) ? R[3] : R[2], R[0]); shape(f, ellipse(cx, top + 3, w / 2 - 0.5, 3.2).filter(p => p[1] <= top + 5), lit(R, cx - 2, top), R[0]);
-  for (let x = Math.round(cx - w / 2 + 1); x <= Math.round(cx + w / 2 - 1); x++) put(f, x, top + 5, Bd[3]);
+export function topHat(f, A, col = 'black') {   // the coachman's top hat: a crown over the head with a red band, a brim wider than the head (kept low: the atlas cell is cut to the tallest figure)
+  const H = headFit(f, A), R = ramp('cloth', col), b = H.brow - 1, cw = Math.max(4, Math.round(H.w * 0.4)), cx = Math.round(H.cx) + H.s, t = Math.max(9, H.top - 4);
+  shape(f, rect(cx - cw, t, cx + cw, b - 1), litX(R, cx - cw, cx + cw), R[0]);
+  for (let x = cx - cw; x <= cx + cw; x++) { put(f, x, b - 2, [132, 30, 40]); put(f, x, b - 3, [92, 22, 30]); }
+  shape(f, rect(H.x0 - 2, b, H.x1 + 2, b), (x) => x < cx ? R[4] : R[2], R[0]);
 }
-export function flatCap(f, A, col = 'brown') {   // the coppola
-  const { hd: h, dir } = A, R = ramp('cloth', col), top = h.y0 - 1, cx = h.cx, w = h.w, s = sideOf(dir);
-  shape(f, ellipse(cx + s, top + 3, w / 2 + 1.5, 3.2).filter(p => p[1] <= top + 4), lit(R, cx - 2, top), R[0]);
-  if (dir !== 'back') shape(f, rect(Math.round(cx + s * 2 - 3), top + 5, Math.round(cx + s * 2 + 3), top + 5), () => R[1], R[0]);
-  for (let x = Math.round(cx - w / 2); x < cx + w / 2; x += 2) put(f, x, top + 1, R[4]);
+export function strawHat(f, A, col = 'tan', band = 'red') {   // the paglietta: a woven crown over the head, a band, a wide flat brim at the brow
+  const H = headFit(f, A), R = ramp('cloth', col), Bd = ramp('cloth', band), b = H.brow - 1;
+  shell(f, H, H.top - 2, b - 1, (x, y) => ((x + y) & 1) ? R[3] : R[2], R[0], 0);
+  for (let x = H.x0; x <= H.x1; x++) { put(f, x, b - 1, Bd[3]); put(f, x, b - 2, Bd[2]); }
+  shape(f, ellipse(H.cx, b + 0.5, H.w / 2 + 4, 1.6), (x, y) => ((x + y) & 1) ? R[3] : R[4], R[0]);
 }
-export function helmet(f, A, col = 'white') {
-  const { hd: h, dir } = A, R = ramp('cloth', col), top = h.y0 - 2, cx = h.cx, w = h.w, s = sideOf(dir), D = ramp('cloth', 'charcoal');
-  shape(f, ellipse(cx, top + 6, w / 2 + 1.5, 6.3).filter(p => p[1] <= top + (dir === 'front' ? 10 : 12)), lit(R, cx - 3, top + 1), R[0]);
-  if (dir === 'front') { for (let x = Math.round(cx - w / 2); x <= Math.round(cx + w / 2); x++) put(f, x, top + 10, D[1]); shape(f, rect(Math.round(cx - 2), top + 10, Math.round(cx + 2), top + 11), () => D[2], D[0]); }
-  if (dir === 'left' || dir === 'right') { for (let x = Math.round(cx - w / 2 + 3); x <= Math.round(cx + w / 2); x++) put(f, x, top + 11, D[1]); }
+export function flatCap(f, A, col = 'brown') {   // the coppola: a soft flat crown over the head, pulled forward, with a short stiff peak
+  const H = headFit(f, A), R = ramp('cloth', col), b = H.brow - 1, { dir, s } = H;
+  shell(f, H, H.top - 1, b, litX(R, H.x0, H.x1), R[0], 1);
+  for (let x = H.x0 + 1; x <= H.x1 - 1; x += 2) put(f, x, H.top + 1, R[4]);   // the stitching of the panels
+  if (dir === 'front') shape(f, rect(H.x0 + 2, b + 1, H.x1 - 2, b + 1), () => R[1], R[0]);
+  else if (dir !== 'back') { const vx = s < 0 ? H.x0 - 1 : H.x1 + 1; shape(f, rect(s < 0 ? vx - 3 : vx, b, s < 0 ? vx : vx + 3, b), () => R[1], R[0]); }
 }
-export function dark_cap(f, A, col = 'black') {   // a baseball cap worn backwards
-  const { hd: h, dir } = A, R = ramp('cloth', col), top = h.y0 - 1, cx = h.cx, w = h.w, s = sideOf(dir);
-  shape(f, ellipse(cx, top + 3, w / 2 + 1, 3.4).filter(p => p[1] <= top + 4), lit(R, cx - 2, top), R[0]);
-  const bx = dir === 'front' ? null : dir === 'back' ? [Math.round(cx - 3), Math.round(cx + 3)] : [Math.round(cx - s * (w / 2) + (s < 0 ? 0 : -3)), Math.round(cx - s * (w / 2) + (s < 0 ? 3 : 0))];
-  if (bx) shape(f, rect(bx[0], top + 4, bx[1], top + 4), () => R[1], R[0]);
+export function helmet(f, A, col = 'white') {   // a scooter helmet: a hard shell over the head, down to the brow in front and lower behind, a dark trim and a little visor
+  const H = headFit(f, A), R = ramp('cloth', col), D = ramp('cloth', 'charcoal'), { dir } = H, b = H.brow + (dir === 'front' ? 0 : 2);
+  shell(f, H, H.top - 2, b, lit(R, H.cx - 3, H.top), R[0], 1, [5, 3, 1, 1]);
+  for (let x = H.x0 - 1; x <= H.x1 + 1; x++) put(f, x, b, D[1]);
+  if (dir === 'front') shape(f, rect(Math.round(H.cx - 2), b, Math.round(H.cx + 2), b + 1), () => D[2], D[0]);
+}
+// a baseball cap: a smooth low crown over the head, a button on top; the visor out at the front (or the back: backwards), the strap gap over the forehead when it is worn backwards
+export function dark_cap(f, A, col = 'black', backwards = true) {
+  const H = headFit(f, A), R = ramp('cloth', col), b = H.brow - 1, { dir, s } = H, cx = Math.round(H.cx);
+  shell(f, H, H.top + 1, b, litX(R, H.x0, H.x1), R[0], 1, [3, 1]);   // a low, close-fitting crown
+  put(f, cx + s, H.top + 1, R[4]);   // the button
+  const visorFront = !backwards, show = visorFront ? (dir === 'front' ? 'front' : dir === 'back' ? null : 'fwd') : (dir === 'back' ? 'front' : dir === 'front' ? null : 'rear');
+  const V = [R[0], R[1], R[2]];
+  if (show === 'front') { shape(f, rect(H.x0 - 1, b + 1, H.x1 + 1, b + 1), (x) => x < cx ? R[5] || R[4] : R[4], V[0]); shape(f, rect(H.x0 + 1, b + 2, H.x1 - 1, b + 2), () => R[2], V[0]); }   // the visor seen from in front of it: a band below the crown
+  else if (show) { const fwd = show === 'fwd' ? s : -s, vx = fwd < 0 ? H.x0 - 1 : H.x1 + 1; shape(f, rect(fwd < 0 ? vx - 4 : vx, b, fwd < 0 ? vx : vx + 4, b), () => V[2], V[0]); }
+  if (backwards && dir === 'front') { for (let y = b - 2; y <= b; y++) for (let x = cx - 1; x <= cx + 1; x++) if (A.skinAt && !A.skinAt(x, y + 3)) put(f, x, y, y === b ? R[0] : R[1]); }   // the strap gap
 }
 // the nonna's fazzoletto: a black cloth over the hair, knotted under the chin
 export function fazzoletto(f, A, col = 'black') {
@@ -437,4 +461,80 @@ export function filming(f, A, skin) {
     for (let y = t; y <= ft + 1; y++) for (let d = 2; d <= 5; d++) put(f, hx - sg * d, y, (d === 2 || d === 5 || y === t) ? K : d === 4 ? (y === t + 1 ? RED : SCR) : SCR2);   // seen from the side and a little from behind: the lit screen towards him, the red recording mark at its top
     grip(Math.min(hx - sg * 2, hx - sg * 5), Math.max(hx - sg * 2, hx - sg * 5), ft + 1);
   }
+}
+
+// ---------- Shakalab, the Palermo reggae and dancehall crew (src/dancehall.js): the signature looks of their 2023-24 press photos ----------
+// dark sunglasses: filled lenses over the eyes with a glint, the frame of rectGlasses
+export function shades(f, A) {
+  const { dir, eyes } = A; if (dir === 'back' || !eyes || !eyes.length) return;
+  const K = [16, 14, 18], L = [44, 40, 50], G = [190, 196, 210];
+  for (const e of eyes) { for (let y = e.y0 - 1; y <= e.y1 + 1; y++) for (let x = e.x0 - 1; x <= e.x1 + 1; x++) put(f, x, y, (y === e.y0 - 1) ? K : L); put(f, e.x0, e.y0, G); lens(f, e, K, false); }
+  frameParts(f, A, K);
+}
+// a trilby: a pinched crown narrower than the head standing on it, a dark band, a short brim at the brow turned down at the front
+export function trilby(f, A, col = 'tan', band = 'black') {
+  const H = headFit(f, A), R = ramp('cloth', col), Bd = ramp('cloth', band), b = H.brow - 2, { dir, s } = H, cw = Math.max(4, Math.round(H.w * 0.36)), cx = Math.round(H.cx) + s, t = Math.max(9, H.top - 3);
+  shape(f, rect(cx - cw, t + 1, cx + cw, b - 1), litX(R, cx - cw, cx + cw), R[0]);
+  for (let x = cx - cw + 1; x <= cx + cw - 1; x++) put(f, x, t, R[3]);   // the rounded top of the crown
+  if (dir === 'front' || dir === 'back') { put(f, cx, t + 1, R[1]); put(f, cx, t + 2, R[2]); }   // the pinch
+  for (let x = cx - cw; x <= cx + cw; x++) { put(f, x, b - 1, Bd[2]); put(f, x, b - 2, Bd[1]); }
+  shape(f, rect(H.x0 - 2, b, H.x1 + 2, b), (x) => (x < cx ? R[4] : R[2]), R[0]);   // the brim
+  if (dir === 'front') shape(f, rect(H.x0 + 2, b + 1, H.x1 - 2, b + 1), () => R[2], R[0]);   // snapped down at the front
+  else if (dir !== 'back') { const vx = s < 0 ? H.x0 - 2 : H.x1 + 2; put(f, vx, b + 1, R[1]); }
+}
+// a knitted beanie pulled down over the head: a tall soft dome (taller than a cap's crown, no visor), ribbed in vertical lines, a folded cuff, and a band of another colour under it at
+// the brow (Br1's black beanie over a green headband)
+export function beanie(f, A, col = 'black', band = 'green') {
+  const H = headFit(f, A), R = ramp('cloth', col), Bd = ramp('cloth', band), b = H.brow - 1, { dir } = H, cx = Math.round(H.cx);
+  shell(f, H, H.top - 4, b - 2, (x, y) => (x & 1) ? R[1] : R[3], R[0], 1, [6, 4, 2, 1, 1]);   // a slouchy dome, well above the head
+  for (let x = H.x0 - 1; x <= H.x1 + 1; x++) { put(f, x, b - 3, R[4]); put(f, x, b - 2, (x & 1) ? R[3] : R[4]); }   // the cuff, folded up and lit
+  for (let x = H.x0; x <= H.x1; x++) { put(f, x, b - 1, Bd[4]); put(f, x, b, Bd[2]); }   // the headband
+  if (dir === 'front') put(f, cx, b - 1, [250, 250, 250]);
+}
+// split the torso mask of one row into the arms (the outer pixels) and the body, front and back views
+function armRows(A, fn) {
+  const { torso, hd: h, dir } = A; if (dir === 'left' || dir === 'right') return false;
+  for (let y = h.y1 + 1; y < F; y++) { let x0 = -1, x1 = -1; for (let x = 0; x < F; x++) if (torso[y * F + x]) { if (x0 < 0) x0 = x; x1 = x; } if (x0 >= 0) fn(y, x0, x1); }
+  return true;
+}
+// a varsity jacket: the body in its colour (the shirt layer), black sleeves, white ribbing at the cuffs, the waist and the collar, a white patch on the chest
+export function varsity(f, A, sleeve = 'black', rib = 'white') {
+  const { hd: h, dir, torso } = A, S = ramp('cloth', sleeve), W = [236, 236, 236], K = [24, 26, 28], cx = Math.round(h.cx);
+  const rows = []; armRows(A, (y, x0, x1) => rows.push([y, x0, x1]));
+  if (rows.length) {
+    const last = rows[rows.length - 1][0], chestW = rows[3] ? rows[3][2] - rows[3][1] : 0;
+    for (const [y, x0, x1] of rows) {
+      const arm = Math.max(3, Math.round((x1 - x0 + 1 - chestW * 0.62) / 2));
+      for (let x = x0; x < x0 + arm; x++) putOn(f, torso, x, y, (x === x0) ? S[1] : S[2]); for (let x = x1 - arm + 1; x <= x1; x++) putOn(f, torso, x, y, (x === x1) ? S[1] : S[2]);
+      if (y >= last - 1) for (let x = x0; x <= x1; x++) putOn(f, torso, x, y, (x + y) & 1 ? W : K);   // cuffs and waistband in stripes
+    }
+    const y1 = h.y1; for (let x = cx - 3; x <= cx + 3; x++) putOn(f, torso, x, y1 + 1, W);   // the collar
+    if (dir === 'front') { for (let y = y1 + 3; y < y1 + 16; y++) putOn(f, torso, cx, y, (y & 1) ? W : K); for (let y = y1 + 5; y <= y1 + 7; y++) for (let x = cx - 5; x <= cx - 3; x++) putOn(f, torso, x, y, W); }   // snaps down the front, the chest patch
+  } else {   // the side: the near arm is a band down the side of the torso
+    const s = sideOf(dir);
+    for (let y = h.y1 + 3; y < F; y++) for (let x = cx - 2 - s; x <= cx + 2 - s; x++) putOn(f, torso, x, y, S[2]);
+  }
+}
+// a zipped track jacket: white stripes down the outer edge of each sleeve, a white collar trim and a zip
+export function trackTop(f, A, col = 'white') {
+  const { hd: h, dir, torso } = A, W = [240, 240, 240], cx = Math.round(h.cx), y1 = h.y1;
+  armRows(A, (y, x0, x1) => { if (y > y1 + 3) { putOn(f, torso, x0 + 1, y, W); putOn(f, torso, x1 - 1, y, W); } });
+  if (dir === 'left' || dir === 'right') { const s = sideOf(dir); for (let y = y1 + 3; y < y1 + 20; y++) putOn(f, torso, cx - s, y, W); return; }
+  for (let x = cx - 3; x <= cx + 3; x++) putOn(f, torso, x, y1 + 1, W);
+  if (dir === 'front') { for (let y = y1 + 2; y < y1 + 17; y++) putOn(f, torso, cx, y, y & 1 ? [200, 200, 205] : [120, 30, 30]); putOn(f, torso, cx - 4, y1 + 4, W); putOn(f, torso, cx - 5, y1 + 4, W); }   // the zip, a small white logo
+}
+// a hoodie with the hood down: the hood bunched round the back of the neck, a front pocket and the drawstrings
+export function hoodie(f, A, col = 'yellow') {
+  const { hd: h, dir, torso } = A, R = ramp('cloth', col), cx = Math.round(h.cx), y1 = h.y1, s = sideOf(dir);
+  if (dir === 'back') return;   // the dreadlocks cover the hood from behind
+  if (dir !== 'front') shape(f, ellipse(cx - s * (h.w / 2 - 3), y1 + 1, 2, 1.6), (x, y) => y <= y1 ? R[4] : R[3], R[1]);
+  else {
+    for (const dx of [-2, 2]) for (let k = 0; k < 5; k++) putOn(f, torso, cx + dx, y1 + 2 + k, [236, 232, 220]);   // drawstrings
+    for (let y = y1 + 11; y <= y1 + 15; y++) for (let x = cx - 4; x <= cx + 4; x++) putOn(f, torso, x, y, (y === y1 + 11 || x === cx - 4 || x === cx + 4) ? R[1] : R[3]);   // the pocket
+  }
+}
+// grey strands through the hair (Jahmento's dreadlocks going grey): every third column of the hair's own colours swapped for the same step of a grey ramp
+export function greyStreaks(f, A, hairName = 'light_brown', grey = 'gray') {
+  const H = ramp('hair', hairName), G = ramp('hair', grey), k = c => (c[0] << 16) | (c[1] << 8) | c[2], map = new Map(H.map((c, i) => [k(c), G[i]])), { hd: h } = A;
+  for (let y = Math.max(0, h.y0 - 3); y < Math.min(F, h.y1 + 16); y++) for (let x = 0; x < F; x++) { if ((x + (y >> 2)) % 3) continue; const i = (y * F + x) * 4; if (!f[i + 3]) continue; const g = map.get((f[i] << 16) | (f[i + 1] << 8) | f[i + 2]); if (g) put(f, x, y, g); }
 }

@@ -144,6 +144,20 @@ const TYPES = [
   // ---- the founder of the folk group that dances in Piazza Bellini (src/dancers.js), as he made his own driver in the game (the creator's settings he sent, 3 Dec 2026): bald, light skin, a full dark brown beard,
   // a white t-shirt, navy shorts, black shoes, no glasses. The ramps are the creator's own colour names, so the look is the same. Not in the crowd; he stands among the onlookers of the dance.
   { id: 'founder', gen: false, glasses: false, age: 'adult', sex: 'm', skin: '#e4a47c', hair: '#421603', hairStyle: 'bald', beard: '#421603', top: '#f0eee8', sleeve: 'short', bottom: { type: 'shorts', col: '#322d6a' }, shoes: '#22282a', ramps: { skin: 'light', top: 'white', bottom: 'navy', shoes: 'black', beard: 'dark_brown' }, speed: 1.0 },
+  // ---- Shakalab, the Palermo reggae / dancehall crew, as a likeness of each of the four singers in the looks of their 2023-24 press photos (the "Giganti" shoot on a basketball court and the club tour
+  // poster): they perform at the dancehall of src/dancehall.js and dance with the dance poses. Not in the crowd. paint: painters of assets/peds/lpc/extras.js named here (tools/lpc/cast.mjs).
+  // Jahmento: long brown dreadlocks going grey, a grey beard, a yellow hoodie with the hood down, dark trousers, blue trainers
+  { id: 'shaka_jahmento', gen: false, dance: true, age: 'adult', sex: 'm', skin: '#cc8665', hair: '#60350f', hairStyle: 'dreads', face: { beard: 'full' }, top: '#d8b03a', sleeve: 'long', bottom: { type: 'trousers', col: '#22243a' }, shoes: '#3a52a8',
+    ramps: { skin: 'light', top: 'yellow', bottom: 'charcoal', shoes: 'blue', beard: 'white' }, paint: [['hoodie', 'yellow'], ['greyStreaks', 'light_brown', 'gray']], speed: 1.0 },
+  // Davide Lorrè: a tan trilby, dark sunglasses, a full dark beard, a red zipped track jacket with white stripes, beige trousers, white trainers
+  { id: 'shaka_lorre', gen: false, dance: true, age: 'adult', sex: 'm', skin: '#cc8665', hair: '#101414', hairStyle: 'buzz', face: { beard: 'full' }, top: '#b8202a', sleeve: 'long', bottom: { type: 'trousers', col: '#c8b48e' }, shoes: '#f0f0f0',
+    ramps: { skin: 'light', top: 'red', bottom: 'tan', shoes: 'white', beard: 'black' }, paint: [['trackTop'], ['trilby', 'tan', 'black'], ['shades']], speed: 1.0 },
+  // Br1: a black beanie over a green headband, dark sunglasses, a dark beard, a green varsity jacket with black sleeves, blue jeans, black boots
+  { id: 'shaka_br1', gen: false, dance: true, age: 'adult', sex: 'm', skin: '#cc8665', hair: '#101414', hairStyle: 'buzz', face: { beard: 'full' }, top: '#2a9a4a', sleeve: 'long', bottom: { type: 'trousers', col: '#3a5a9a', jeans: true }, shoes: '#1c1c1c', boots: true,
+    ramps: { skin: 'light', top: 'green', shoes: 'black', beard: 'black' }, paint: [['varsity', 'black'], ['beanie', 'black', 'green'], ['shades']], speed: 1.0 },
+  // Marcolizzo: a black baseball cap (visor forward, so it reads apart from Br1's beanie), dark sunglasses, a full dark beard, a black leather bomber open over a white tee, black trousers, black and white trainers
+  { id: 'shaka_marcolizzo', gen: false, dance: true, age: 'adult', sex: 'm', skin: '#cc8665', hair: '#101414', hairStyle: 'buzz', face: { beard: 'full' }, top: '#1c2222', sleeve: 'long', bottom: { type: 'trousers', col: '#1c2222' }, shoes: '#1c1c1c', hat: { type: 'cap', col: '#1c2222', forward: true },
+    ramps: { skin: 'light', top: 'black', bottom: 'black', shoes: 'black', beard: 'black' }, paint: [['leather', 'black', true, '#f0eee8'], ['shades']], speed: 1.0 },
 ];
 
 // who is who: sex (default m) and age group (default adult); varyTop / varyBottom let the generator change the colours of the generic everyday types
@@ -163,7 +177,7 @@ const W = {
   tifoso: [4, 5, 2, 3, 14], tifoso2: [3, 4, 2, 2, 12], tifosa: [3, 4, 1, 2, 10], tifoso_kid: [2, 2, 1, 1, 6], tifoso_nonno: [1.5, 1.5, 1.5, 0.5, 5],
   tuta: [5, 4, 3, 2, 3], skinny: [4, 5, 3, 3, 3], motorino: [3, 2, 3, 1, 2], motorina: [2, 2, 2, 1, 2], nonno_gilet: [5, 2, 5, 1, 1], nonna2: [6, 3, 7, 1, 1.5], nonna3: [5, 2, 5, 1, 1],
   pescivendolo: [0.5, 0, 8, 0, 0], macellaio: [0.3, 0, 4, 0, 0], shopper: [2, 5, 3, 3, 3], beach_m: [0.5, 1.5, 0.5, 3, 0.5], beach_w: [0.5, 1.5, 0.5, 3, 0.5], mamma: [3, 3, 2, 2, 2],
-  wheelchair: [0.5, 1.2, 2, 0.8, 0.3], healed: [0, 0, 0, 0, 0], chair_empty: [0, 0, 0, 0, 0], cocchiere: [0, 0, 0, 0, 0], carrettiere: [0, 0, 0, 0, 0], wanderer: [0, 0, 0, 0, 0], wanderer_tweed: [0, 0, 0, 0, 0], founder: [0, 0, 0, 0, 0],
+  wheelchair: [0.5, 1.2, 2, 0.8, 0.3], healed: [0, 0, 0, 0, 0], chair_empty: [0, 0, 0, 0, 0], cocchiere: [0, 0, 0, 0, 0], carrettiere: [0, 0, 0, 0, 0], wanderer: [0, 0, 0, 0, 0], wanderer_tweed: [0, 0, 0, 0, 0], founder: [0, 0, 0, 0, 0], shaka_jahmento: [0, 0, 0, 0, 0], shaka_lorre: [0, 0, 0, 0, 0], shaka_br1: [0, 0, 0, 0, 0], shaka_marcolizzo: [0, 0, 0, 0, 0],
   swim_m: [0, 0, 0, 0, 0], swim_w: [0, 0, 0, 0, 0], swim_w2: [0, 0, 0, 0, 0], summer_m: [0, 0, 0, 0, 0], summer_w: [0, 0, 0, 0, 0],   // the places add these (see the header of the summer types above)
   scuola: [2, 1, 1, 1, 1], suora: [1, 1, 0.3, 3, 0.2], vigile: [0.5, 1.5, 0.5, 1.5, 1.5], cameriere: [1, 3, 1, 3, 1],
 };
@@ -208,7 +222,7 @@ export const VARIANTS = [];
       else { sp = makePerson(t, k, seed); if (t.bare) sp.top = sp.skin; }
       sp.n = n; sp.w = wz.map(x => x / n); sp.wn = wn.map(x => x / n);
       sp.sit = !sp.pair && !sp.dog && !sp.chair && !sp.stroller && !t.run && !(t.hat && (t.hat.type === 'peaked' || t.hat.type === 'helmet')) && (!!sp.drink || SIT_TYPES.has(t.id));   // can sit on the ground (spawnCrowd pose 'sit'): people with a drink and the young everyday types
-      sp.ride = RIDE_TYPES.includes(t.id); sp.dance = DANCE_CAST.includes(VARIANTS.length);
+      sp.ride = RIDE_TYPES.includes(t.id); sp.dance = DANCE_CAST.includes(VARIANTS.length) || !!t.dance;
       VARIANTS.push(sp);
     }
   }
