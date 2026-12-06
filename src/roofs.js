@@ -95,18 +95,22 @@ export function fitRing(rings, dMax) {
 }
 
 // The slopes: one quad per wall from the eave (y0) to the set-back line (y1). Texture laid along the wall and up the slope (3 m a tile, as the hipped roofs).
-export function ringSlopes(gb, rings, inner, y0, pitch, lay, col, k = 1) {   // each set-back vertex stands pitch * its set-back above the eave (inner[r][i][2])
+export function ringSlopes(gb, rings, inner, y0, pitch, lay, col, k = 1, eave = 0.35, fascia = null) {   // each set-back vertex stands pitch * its set-back above the eave (inner[r][i][2])
+  // the eave: the coppi run on past the wall by `eave` metres (the same plane, so lower), ending in a thin fascia (the gutter board)
+  const out = eave > 0 ? insetRings(rings, -eave) : null, ye = y0 - eave * pitch;
   for (let r = 0; r < rings.length; r++) {
-    const P = rings[r], Q = inner[r], N = P.length;
+    const P = out ? out[r] : rings[r], Q = inner[r], N = P.length, yb = out ? ye : y0;
     for (let i = 0; i < N; i++) {
       const a = P[i], b = P[(i + 1) % N], A = Q[i], B = Q[(i + 1) % N];
       const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 0.02) continue;
       const ux = dx / l, uz = dz / l, nx = uz, nz = -ux, u = p => (p[0] * ux + p[1] * uz) / 3;
-      const de = (A[2] + B[2]) / 2, sl = Math.hypot(de * pitch, de), ny = de / sl, nh = de * pitch / sl, v = sl * 1.15 / 3;
+      const de = (A[2] + B[2]) / 2 + (out ? eave : 0), sl = Math.hypot(de * pitch, de), ny = de / sl, nh = de * pitch / sl, v = sl * 1.15 / 3;
       const kk = k * (0.96 + 0.08 * (((i * 7 + r * 3) % 5) / 4));   // each slope a touch lighter or darker, as the sun and the moss have it
-      gb.q([a[0], y0, a[1], u(a), 0, kk * 0.92], [b[0], y0, b[1], u(b), 0, kk * 0.92], [B[0], y0 + B[2] * pitch, B[1], u(B), v, kk], [A[0], y0 + A[2] * pitch, A[1], u(A), v, kk], nx * nh, ny, nz * nh, lay, col);
+      gb.q([a[0], yb, a[1], u(a), 0, kk * 0.92], [b[0], yb, b[1], u(b), 0, kk * 0.92], [B[0], y0 + B[2] * pitch, B[1], u(B), v, kk], [A[0], y0 + A[2] * pitch, A[1], u(A), v, kk], nx * nh, ny, nz * nh, lay, col);
+      if (out && fascia) gb.q([a[0], yb - 0.14, a[1], 0, 0, .8], [b[0], yb - 0.14, b[1], .3, 0, .8], [b[0], yb, b[1], .3, .1, .85], [a[0], yb, a[1], 0, .1, .85], nx, 0, nz, fascia.L, fascia.col);
     }
   }
+  return !!out;
 }
 
 // The colour of an old-town coppi roof, as a multiplier over the 'tiles' layer (already terracotta): most a warm faded orange, some newer and redder,

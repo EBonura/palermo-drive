@@ -946,6 +946,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           gbuf.q([ox0, yb, oz0, 0, 0, .95], [ox1, yb, oz1, ll, 0, .95], [ox1, yt, oz1, ll, 1, 1], [ox0, yt, oz0, 0, 1, 1], nx, 0, nz, L.cornice, st);
           gbuf.q([x0, yb, z0, 0, 0, .55], [x1, yb, z1, 1, 0, .55], [ox1, yb, oz1, 1, .3, .55], [ox0, yb, oz0, 0, .3, .55], 0, -1, 0, L.blank, st);
           gbuf.q([x0, yt, z0, 0, 0, 1], [x1, yt, z1, 1, 0, 1], [ox1, yt, oz1, 1, .3, 1], [ox0, yt, oz0, 0, .3, 1], 0, 1, 0, L.blank, st);
+          if (ROOFS && d >= 0.25 && (B.old || S.nobile)) {   // [rooftops] a crowning cornice is stepped: a second, shallower moulding (the architrave band) under the main one
+            const d2 = d * 0.45, yb2 = yb - 0.34, px0 = x0 + nx * d2, pz0 = z0 + nz * d2, px1 = x1 + nx * d2, pz1 = z1 + nz * d2;
+            gbuf.q([px0, yb2, pz0, 0, 0, .9], [px1, yb2, pz1, ll, 0, .9], [px1, yb, pz1, ll, .7, .97], [px0, yb, pz0, 0, .7, .97], nx, 0, nz, L.cornice, st);
+            gbuf.q([x0, yb2, z0, 0, 0, .5], [x1, yb2, z1, 1, 0, .5], [px1, yb2, pz1, 1, .3, .5], [px0, yb2, pz0, 0, .3, .5], 0, -1, 0, L.blank, st);
+          }
         }
       }
       // parapet around the terrace
@@ -1027,7 +1032,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         const tris = THREE.ShapeUtils.triangulateShape(contour, hs), all = contour.concat(...hs), V = i => [all[i].x, yTop - 0.02, all[i].y, all[i].x / 3, all[i].y / 3, 0.8];
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), lay, B.roofColP || B.roofCol);
       } catch (e) { /* skip */ }
-      ringSlopes(gbuf, hipRing.rings, hipRing.inner, yTop, hipRing.pitch, lay, B.roofColP || B.roofCol, B.roofK);
+      ringSlopes(gbuf, hipRing.rings, hipRing.inner, yTop, hipRing.pitch, lay, B.roofColP || B.roofCol, B.roofK, 0.38, { L: LID.blank, col: B.stone || B.col });   // [rooftops] the coppi run 38 cm past the walls
       { let sd = (Math.abs(Math.floor(outerPts[0][0] * 37.1 + outerPts[0][1] * 91.7)) % 2147483646) + 1; const R2 = () => (sd = (sd * 16807) % 2147483647) / 2147483647; chimneys(gbuf, hipRing.rings, hipRing.inner, yTop, hipRing.pitch, B.col, Math.min(4, Math.round(R2() * 1.6 + area / 260)), R2, LID.blank); }   // comignoli on the slopes
       try {   // the middle: a terrace at ridge height on a deep block, a ridge on a narrow wing
         const io = hipRing.inner[0], ih = hipRing.inner.slice(1), pc = hipRing.pitch;
@@ -1084,15 +1089,25 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       let round = false;
       if (Z.elig && pts0.length >= 10 && area > 25) { let per = 0; for (let i = 0; i < pts0.length; i++) { const a = pts0[i], q = pts0[(i + 1) % pts0.length]; per += Math.hypot(q[0] - a[0], q[1] - a[1]); } round = 4 * Math.PI * area / (per * per) > 0.82; }
       const key = spec && spec.style || chooseStyle(b, H0, area, zone, r, { fl: nFl, round, u: hh(cx * 1.7 + .3, cz * 2.3 + .7), u2: hh(cx * 0.9 + 5.1, cz * 1.9 + 1.3) });
+      let tiledSplit = false;
       if (b.r === undefined || key === 'ruin') {
         const street = Math.max(...pts0.map(p => groundY(p[0], p[1])));
         if (key === 'ruin') solids.push([b.p, b.holes, street + 1.7 + 3.2 * hh(cz * 0.7, cx * 1.1)]); // a shell or a rubble lot, never a full building
         else solids.push([smoothOutline(b), b.holes, street + (nFl ? H0 : b.h)]);
       } else {
-        if (rast !== null) solids.push([smoothOutline(b), b.holes, rast + shift]);   // [side walls] a raster-split building: one block (rasterRoof)
+        // [rooftops] a split palazzo of the historic core: the lidar cut its pitched roof into steps (eave, slopes, ridge), so it is drawn as one block with its tiled roof (src/roofs.js),
+        // the ridge at the 70th percentile of its parts by area
+        const tileSplit = ROOFS && rast === null && b.split && b.parts && b.parts.length > 1 && CORE_Z.has(zone) && TILE_KEYS.has(key) && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && area < 15000;
+        if (tileSplit) {
+          const hs = b.parts.map(([poly, rr]) => { const q = pairs(poly); return [rr, Math.abs(signedArea(q))]; }).sort((p, q) => p[0] - q[0]);
+          const tot = hs.reduce((t, h) => t + h[1], 0); let acc = 0, v = hs[hs.length - 1][0];
+          for (const h of hs) { acc += h[1]; if (acc >= tot * 0.7) { v = h[0]; break; } }
+          solids.push([smoothOutline(b), b.holes, v + shift]); tiledSplit = true;
+        }
+        else if (rast !== null) solids.push([smoothOutline(b), b.holes, rast + shift]);   // [side walls] a raster-split building: one block (rasterRoof)
         else if (!b.split) solids.push([smoothOutline(b), b.holes, b.r + shift]);
         // upper parts of an unsplit building stand on the base mass (their walls start at its roof, never coplanar with its own walls)
-        if (rast === null) for (const [poly, rr] of b.parts || []) solids.push(b.split ? [poly, null, rr + shift] : [poly, null, rr + shift, true]);
+        if (rast === null && !tileSplit) for (const [poly, rr] of b.parts || []) solids.push(b.split ? [poly, null, rr + shift] : [poly, null, rr + shift, true]);
       }
       let S = STYLES[key];
       if (spec) { stats.specs++; S = { ...S }; if (spec.bay) S.bay = spec.bay; if (spec.fh) S.fh = spec.fh; if (spec.corn !== undefined) S.corn = spec.corn; if (spec.rail) S.rail = spec.rail; }
@@ -1150,7 +1165,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         B.roofCol = tint(RC, ROOF_BASE_FLAT).multiplyScalar(0.97 + 0.06 * r()); B.roofColP = tint(RC, ROOF_BASE_TILE).multiplyScalar(0.97 + 0.06 * r());
       }
       // [rooftops] who gets the coppi ring roof: the palazzi and houses of the historic core (most of them), of the 19th c. town round it (about half), and the hill borgate
-      if (ROOFS && !S.church && !S.ind && !S.ruin && !Z.beach && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && TILE_KEYS.has(key)) B.tileP = CORE_Z.has(zone) ? 0.86 : OLDZ.has(zone) ? 0.45 : Z.town ? 0.6 : 0;
+      if (ROOFS && !S.church && !S.ind && !S.ruin && !Z.beach && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && TILE_KEYS.has(key)) B.tileP = tiledSplit ? 1.01 : CORE_Z.has(zone) ? 0.86 : OLDZ.has(zone) ? 0.45 : Z.town ? 0.6 : 0;
       if (ROOFS && !B.old && (S.pwf || key === 'pal' || key === 'blk' || key === 'pw') && hh(cx * 0.61 + 3.7, cz * 0.43 + 9.1) < 0.45) B.roofRail = B.pr ? B.pr[0] : S.rail;   // [rooftops] a rail on top of the parapet
       if (ROOFS && (B.old || B.tileP) && !S.ind && !S.ruin && !Z.beach) { B.pitchLay = LID.tiles; B.roofColP = coppiTint(THREE, hh(cx * 0.83 + 1.9, cz * 0.47 + 7.7), hh(cx * 0.29, cz * 1.13)); }   // [rooftops] old-town roofs are coppi: terracotta, whatever grey the 2012-13 orthophoto gives them
       let stackY;
