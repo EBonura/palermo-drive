@@ -16,12 +16,13 @@ import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school 
 import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from './probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
+import { KIT_UV } from './clutter-kit.js';
 import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
 import * as workPool from './work-pool.js';
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/pub-fronts.js) doors: see pubSign below
 
 const CL = makeClutter({ KIT: LID.kit, BLANK: LID.blank, col: c => new THREE.Color(c) });
-const TER = makeTerrace({ THREE, LID, CL, inPoly });   // [rooftops] terrace life: casotti, tank clusters, aerials, dishes, solar heaters, washing (src/roofs.js)
+const TER = makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF: KIT_UV.leaf });   // [rooftops] terrace life: casotti, tank clusters, aerials, dishes, solar heaters, washing (src/roofs.js)
 const RC = new THREE.Color(), ROOF_BASE_FLAT = new THREE.Color('#d3ccbf'), ROOF_BASE_TILE = new THREE.Color('#7d7f80');   // roof tints: the photo colour over the base colour of the roof texture
 const GRPV = Array.from({ length: 32 }, () => new THREE.Vector2(0, 1));
 GROUP_SPAN.forEach((s, i) => GRPV[i].set(s[0], s[1]));   // uGrp[index] = (first layer, count)

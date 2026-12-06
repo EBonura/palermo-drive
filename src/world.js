@@ -24,6 +24,7 @@ import { PALETTE } from './terrain-task.js';
 import { slice, sliceOver } from './slice.js';
 import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from './buildings.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
+import { ROOFS as ROOF_ON } from './roofs.js';   // [rooftops] far tiles: the old town's roofs are coppi too
 import { treeGeo as makeTreeGeo } from './treegeo.js';
 import { treeDetail } from './tree-detail.js';
 import { createFarCity } from './context.js';
@@ -302,7 +303,7 @@ function getLowMats() {
 }
 const PLASTER = ['#dccfb2', '#d2c2a2', '#c9b79c', '#d0b49c', '#c4a288', '#e0d5bd', '#c4ac88', '#d6c6a4', '#cfc3ab', '#d9c9a8'].map(c => new THREE.Color(c));
 const _lr = new THREE.Color();
-const ROOFS = ['#b4aa9c', '#a69d90', '#bdb4a4', '#9d958a'].map(c => new THREE.Color(c)), TERRACOTTA = new THREE.Color('#a8654c');
+const ROOFS = ['#b4aa9c', '#a69d90', '#bdb4a4', '#9d958a'].map(c => new THREE.Color(c)), TERRACOTTA = new THREE.Color('#a8654c'), COPPI_FAR = ['#ad6a50', '#a8705a', '#b37a5e', '#9c7466'].map(c => new THREE.Color(c)), CORE_FAR = new Set(['corso', 'roma', 'old', 'kalsa', 'alberg']);   // (not 'centro': with no street name it is the fallback of half the city)
 
 export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE }) {
   const root = new THREE.Group(); root.name = 'world'; scene.add(root);
@@ -894,7 +895,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         }
         try {
           const contour = pts.map(p => new THREE.Vector2(p[0], p[1])), tris = THREE.ShapeUtils.triangulateShape(contour, []);
-          const rcol = b.rc ? _lr.set('#' + b.rc) : (roof - gmin < 9 && (b.c & 3) === 0) ? TERRACOTTA : ROOFS[b.c % ROOFS.length];   // b.rc: the orthophoto roof colour
+          let fx = 0, fz = 0; for (const p of pts) { fx += p[0]; fz += p[1]; } fx /= pts.length; fz /= pts.length;
+          const coppi = ROOF_ON && (b.c % 100) < 78 && fx > -1500 && fx < 1500 && fz > -1500 && fz < 1500 && CORE_FAR.has(zoneAt(fx, fz));   // [rooftops] seen from afar the centro storico is terracotta, as at full detail (src/roofs.js)
+          const rcol = coppi ? COPPI_FAR[b.c % COPPI_FAR.length] : b.rc ? _lr.set('#' + b.rc) : (roof - gmin < 9 && (b.c & 3) === 0) ? TERRACOTTA : ROOFS[b.c % ROOFS.length];   // b.rc: the orthophoto roof colour
           const rr = rcol.r * v, rg = rcol.g * v, rbl = rcol.b * v;
           rp = roomF(rp, (rv + tris.length * 3) * 3); rc = roomF(rc, (rv + tris.length * 3) * 3);
           for (const tr of tris) {
