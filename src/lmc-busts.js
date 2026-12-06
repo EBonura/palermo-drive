@@ -242,3 +242,24 @@ function buildPescatore() {
   return end('Fontana del Pescatore');
 }
 BUST_LANDMARKS.push({ name: 'Fontana del Pescatore', x: PESC[0], z: PESC[1], radius: 6, build: buildPescatore, walls: ringSegs([...Array(8)].map((_, i) => [PESC[0] + Math.cos(i * Math.PI / 4) * (R_PESC), PESC[1] + Math.sin(i * Math.PI / 4) * R_PESC])) });
+
+// Obelisco di Gibilrossa (Basile, 1882): Garibaldi's camp before Palermo. Stepped stone base, a block with the plaque, a tall
+// four-sided shaft to a rod; the paths and curved wall round it are already in the tiles. High on the hill, facing the city.
+const GIB = [6090, 6476], GIBF = [-0.685, -0.729];
+TREE_CLEAR.push([GIB[0], GIB[1], 12]);
+function buildGibilrossa() {
+  mats();
+  const [x, z] = GIB, gs = [...Array(12)].map((_, i) => groundY(x + Math.cos(i * Math.PI / 6) * 6, z + Math.sin(i * Math.PI / 6) * 6)).concat([groundY(x, z)]);
+  const y = (Math.min(...gs) + Math.max(...gs)) / 2, drop = y - Math.min(...gs) + 0.5, M = frame(x, y, z, GIBF[0], GIBF[1]);
+  begin(y);
+  const S = ['#b8ab8c', '#ad9f80'];
+  for (let k = 0; k < 6; k++) { const h = 5.6 - k * 0.45; bx('flat', M, -h, h, k ? 0.3 + k * 0.5 : -drop, 0.8 + k * 0.5, -h, h, { c: S[k % 2] }); }   // the stepped base, the lowest step carried down the slope
+  bx('flat', M, -3.1, 3.1, 3.3, 5.7, -3.1, 3.1, { c: '#b3a585' });   // the block
+  bx('flat', M, -3.25, 3.25, 5.55, 5.8, -3.25, 3.25, { c: '#c0b394' });   // its cornice
+  panel('bsPlate', 1.6, 1.9, { M, p: [0, 3.55, 3.12] });   // the plaque toward the city
+  cyl('flat', 0.14, 2.45 * Math.SQRT2, 13.8, 4, { M: mul(M, rotY(Math.PI / 4)), p: [0, 5.8, 0], c: '#b6a888' });   // the shaft
+  bx('flat', M, -0.55, 0.55, 8.6, 9.9, 1.55, 1.95, { c: '#9a8e74' });   // the emblem panel
+  cyl('flat', 0.03, 0.03, 1.2, 4, { M, p: [0, 19.4, 0], c: '#4a4a46' });   // the rod on top
+  return end('Obelisco di Gibilrossa');
+}
+BUST_LANDMARKS.push({ name: 'Obelisco di Gibilrossa', x: GIB[0], z: GIB[1], radius: 8, build: buildGibilrossa, walls: ringSegs([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [GIB[0] + 5.6 * (u * -GIBF[1] + v * GIBF[0]), GIB[1] + 5.6 * (u * GIBF[0] + v * GIBF[1])])) });
