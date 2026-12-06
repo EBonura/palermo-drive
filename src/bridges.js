@@ -69,7 +69,8 @@ function profile(st) {
   for (let k = 0; k < n; k++) {
     const s = cum[k];
     let y = y0 + (y1 - y0) * s / L;
-    if (r.k === 'b' && r.ov) {
+    if (r.k === 'b' && r.pr) y += prAt(r.pr, s, L);   // the baked rise (tools/bridge_profiles.py): ramps at a road's grade, joined decks at one height, a level deck over a trench
+    else if (r.k === 'b' && r.ov) {
       const q = Math.min(1, s / Math.min(RAMP, L / 2), (L - s) / Math.min(RAMP, L / 2));   // ramps at both ends (the whole of a short bridge is ramp)
       let rise = q * q * (3 - 2 * q);
       if (r.oc && r.oc.length) {   // the roads below are known: lift only around them (the interchange ramps of Isola delle Femmine were slabs 5 m above the field for 190 m)
@@ -82,6 +83,13 @@ function profile(st) {
   }
   st.cum = cum; st.ys = ys; st.L = L;
   return st;
+}
+const PR_STEP = 6;   // rec.pr: a value every PR_STEP m of the deck's length, and at its end (tools/bridge_profiles.py)
+function prAt(pr, s, L) {
+  const m = pr.length - 1, u = Math.max(0, Math.min(L, s)), k = Math.min(m - 1, Math.floor(u / PR_STEP));
+  if (m < 1) return pr[0] || 0;
+  const a = k * PR_STEP, b = k + 1 === m ? L : (k + 1) * PR_STEP;
+  return pr[k] + (pr[k + 1] - pr[k]) * Math.max(0, Math.min(1, (u - a) / ((b - a) || 1)));
 }
 const yAt = (st, s) => { // linear along the polyline
   const cum = st.cum, n = cum.length; let k = 1; while (k < n - 1 && cum[k] < s) k++;
@@ -158,6 +166,7 @@ function underRoads(st) {
 // terrain mesh is cut along the walls (cutPieces, src/world.js) and so are the street layers (src/streets.js), and buildTunnel draws the walls, the floor of
 // the ramps and a concrete headwall over every portal.
 const PG_STEP = 4;                     // rec.pg: a sample every PG_STEP m of the tunnel's baked line (tools/structures.py)
+const CUT_SIDE = 1.3;                  // a road in a trench under a bridge: this much beside its carriageway to the wall
 const CUT_T = 0.5, CUT_PAR = 1.0;      // retaining wall thickness; parapet over the ground at the top of a deep cutting (a shallow one gets less)
 const cutGrid = hits(new Map());
 const lin = (xs, ys, s) => {   // piecewise linear, held at the ends
@@ -188,6 +197,11 @@ function cutPath(st) {
   P.push(...ramp(0).reverse());
   for (let k = 0; k < n; k++) P.push({ x: p[2 * k], z: p[2 * k + 1], f: st.ys[k], g: G(st.cum[k], p[2 * k], p[2 * k + 1], st.ys[k]), t: 1 });
   P.push(...ramp(1));
+  return cutGeom(P, r.id, r.id, r.w / 2 - 0.3, st);
+}
+// A walled cutting along the path P ([{ x, z, f: floor, g: ground, t: 1 on a tunnel's own line }]): the tunnels' mouths and ramps, and (cid = the bridge's id + a number) the
+// trench of a road that passes under a level bridge (rec.ud[].d, rec.uc, tools/bridge_profiles.py).
+function cutGeom(P, id, cid, hw, st) {
   // the points where the depth of the floor under the ground crosses TUN_COVER (a portal) or 0 (where a cutting runs out)
   const Q = [P[0]];
   for (let k = 1; k < P.length; k++) {
@@ -209,7 +223,7 @@ function cutPath(st) {
     const a = Q[k], b = Q[k + 1], da = a.g - a.f, db = b.g - b.f;
     seg[k] = a.t && b.t && Math.min(da, db) >= TUN_COVER - 1e-3 ? 2 : Math.max(da, db) > 0.02 && Math.min(da, db) > -1e-3 ? 1 : 0;
   }
-  const hw = r.w / 2 - 0.3, W = hw + CUT_T, quads = [];
+  const W = hw + CUT_T, quads = [];
   for (let k = 0; k + 1 < m; k++) {
     if (seg[k] !== 1) continue;
     const a = Q[k], b = Q[k + 1];
@@ -219,18 +233,43 @@ function cutPath(st) {
     const pl = [];   // inside: nx * x + nz * z <= d for each edge
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, ex = c[2 * j] - c[2 * i], ez = c[2 * j + 1] - c[2 * i + 1], l = hh(ex, ez) || 1, nx = ez / l, nz = -ex / l; pl.push(nx, nz, nx * c[2 * i] + nz * c[2 * i + 1]); }
     const xs = [c[0], c[2], c[4], c[6]], zs = [c[1], c[3], c[5], c[7]];
-    quads.push({ id: r.id, st, k, ax: a.x, az: a.z, dx: b.x - a.x, dz: b.z - a.z, l2: (b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1, fa: a.f, fb: b.f, hw, c, pl,
+    quads.push({ id, cid, st, k, ax: a.x, az: a.z, dx: b.x - a.x, dz: b.z - a.z, l2: (b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1, fa: a.f, fb: b.f, hw, c, pl,
       bx0: Math.min(...xs), bz0: Math.min(...zs), bx1: Math.max(...xs), bz1: Math.max(...zs) });
   }
-  return { Q, seg, hw, W, quads };
+  return { Q, seg, hw, W, quads, cid };
+}
+// A walled embankment along the line of rec.fl (tools/bridge_profiles.py): the ramp of a flyover on the road at its end, or of a road that joins that ramp. Within its
+// walls the ground is the ramp (carve lifts it), outside them it is the ground as it is; the terrain mesh and the street layers are cut along the walls like a cutting's.
+function fillGeom(f, id, cid, st) {
+  const n = f.p.length / 2, Q = [];
+  for (let k = 0; k < n; k++) Q.push({ x: f.p[2 * k], z: f.p[2 * k + 1], g: f.g[k], r: f.r[k], f: f.g[k] + f.r[k] });
+  for (let k = 0; k < n; k++) {
+    const a = Q[Math.max(0, k - 1)], b = Q[Math.min(n - 1, k + 1)], l = hh(b.x - a.x, b.z - a.z) || 1;
+    Q[k].nx = -(b.z - a.z) / l; Q[k].nz = (b.x - a.x) / l; Q[k].s = k ? Q[k - 1].s + hh(Q[k].x - Q[k - 1].x, Q[k].z - Q[k - 1].z) : 0;
+  }
+  const hw = f.w / 2, quads = [], seg = new Uint8Array(Math.max(0, n - 1));
+  for (let k = 0; k + 1 < n; k++) {
+    const a = Q[k], b = Q[k + 1];
+    if (Math.max(a.r, b.r) < 0.03 || hh(b.x - a.x, b.z - a.z) < 0.05) continue;
+    seg[k] = 1;
+    let c = [a.x + a.nx * hw, a.z + a.nz * hw, b.x + b.nx * hw, b.z + b.nz * hw, b.x - b.nx * hw, b.z - b.nz * hw, a.x - a.nx * hw, a.z - a.nz * hw];
+    let ar = 0; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; ar += c[2 * i] * c[2 * j + 1] - c[2 * j] * c[2 * i + 1]; }
+    if (ar < 0) c = [c[6], c[7], c[4], c[5], c[2], c[3], c[0], c[1]];
+    const pl = [];
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, ex = c[2 * j] - c[2 * i], ez = c[2 * j + 1] - c[2 * i + 1], l = hh(ex, ez) || 1, nx = ez / l, nz = -ex / l; pl.push(nx, nz, nx * c[2 * i] + nz * c[2 * i + 1]); }
+    const xs = [c[0], c[2], c[4], c[6]], zs = [c[1], c[3], c[5], c[7]];
+    quads.push({ id, cid, st, k, fill: true, ax: a.x, az: a.z, dx: b.x - a.x, dz: b.z - a.z, l2: (b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1, fa: a.f, fb: b.f, hw, c, pl,
+      bx0: Math.min(...xs), bz0: Math.min(...zs), bx1: Math.max(...xs), bz1: Math.max(...zs) });
+  }
+  return { Q, seg, hw, quads, cid, e: f.e, w: f.w };
 }
 const inQuad = (q, x, z) => { const p = q.pl; return p[0] * x + p[1] * z <= p[2] + 1e-6 && p[3] * x + p[4] * z <= p[5] + 1e-6 && p[6] * x + p[7] * z <= p[8] + 1e-6 && p[9] * x + p[10] * z <= p[11] + 1e-6; };
 const quadFloor = (q, x, z) => q.fa + (q.fb - q.fa) * Math.max(0, Math.min(1, ((x - q.ax) * q.dx + (z - q.az) * q.dz) / q.l2));
 // is (x, z) on the floor of another tunnel's open cutting (the walls of two cuttings side by side, the carriageways of the Viale over Via Emily Balch, stand in each other's road)
-function inOtherCut(id, x, z) {
+function inOtherCut(cid, x, z, fill = false) {
   const a = cutGrid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))); if (!a) return false;
   for (const q of a) {
-    if (q.id === id || x < q.bx0 || x > q.bx1 || z < q.bz0 || z > q.bz1) continue;
+    if (q.cid === cid || !q.fill !== !fill || x < q.bx0 || x > q.bx1 || z < q.bz0 || z > q.bz1) continue;
     const t = ((x - q.ax) * q.dx + (z - q.az) * q.dz) / q.l2; if (t < 0 || t > 1) continue;
     if (hh(x - q.ax - q.dx * t, z - q.az - q.dz * t) < q.hw - 0.05) return true;
   }
@@ -310,7 +349,7 @@ export function registerStructs(d, key) {
     let st = S.get(rec.id);
     if (st) { st.tiles.add(key); continue; }
     if (rec.y0 === undefined) continue;
-    if (rec.k === 'b' && rec.ly >= 1 && !rec.rv && !rec.ov && Math.abs(rec.y1 - rec.y0) < 2.5) {   // a flat layer-1 bridge that is not over water and is short: a flyover whose road below was not flagged (tools/structures.py misses it when the road under it is split at the crossing). Left flat its deck lay on the ground and its parapets walled the road off (Viale Regione at Piazza Einstein, the sprint's line)
+    if (rec.k === 'b' && !rec.md && rec.ly >= 1 && !rec.rv && !rec.ov && Math.abs(rec.y1 - rec.y0) < 2.5) {   // a flat layer-1 bridge that is not over water and is short: a flyover whose road below was not flagged (tools/structures.py misses it when the road under it is split at the crossing). Left flat its deck lay on the ground and its parapets walled the road off (Viale Regione at Piazza Einstein, the sprint's line)
       let L = 0; for (let k = 2; k < rec.p.length; k += 2) L += hh(rec.p[k] - rec.p[k - 2], rec.p[k + 1] - rec.p[k - 1]);
       if (L >= 25 && L <= 260) rec.ov = 1;
     }
@@ -341,7 +380,21 @@ export function registerStructs(d, key) {
       if (!inTiles(q.ax, q.az) || !inTiles(q.ax + q.dx, q.az + q.dz)) continue;
       st.carve = true; gridAdd(cutGrid, q.bx0, q.bz0, q.bx1, q.bz1, q);
     }
-    if (r.k === 'b' && r.ov && r.ud && r.oc && r.ud.length === r.oc.length) for (const u of r.ud) chans.push(makeChannel(r.id, u.p, u.w, 0, null, Infinity, 'dip', r, u.f, u));
+    if (r.k === 'b' && r.md) {   // baked (tools/bridge_profiles.py): the trench of each road under a level bridge and of the roads that join it, the embankments of a flyover's ramps
+      st.cuts = []; st.fills = [];
+      const lows = (r.ud || []).filter(u => u.d).concat(r.uc || []);
+      lows.forEach((u, i) => {
+        const P = []; for (let k = 0; k < u.d.length; k++) P.push({ x: u.p[2 * k], z: u.p[2 * k + 1], g: u.f[k], f: u.f[k] - u.d[k], t: 0 });
+        let a = 0, b = P.length - 1; while (a + 1 < b && u.d[a + 1] <= 0) a++; while (b - 1 > a && u.d[b - 1] <= 0) b--;
+        if (u.o && u.o[0] && a === 0) P[0].open = true; if (u.o && u.o[1] && b === P.length - 1) P[b].open = true;
+        const cut = cutGeom(P.slice(a, b + 1), r.id, r.id + ':c' + i, u.w / 2 + CUT_SIDE, st); if (cut) st.cuts.push(cut);
+      });
+      (r.fl || []).forEach((f, i) => st.fills.push(fillGeom(f, r.id, r.id + ':f' + i, st)));
+      for (const c of st.cuts.concat(st.fills)) for (const q of c.quads) {
+        if (!inTiles(q.ax, q.az) || !inTiles(q.ax + q.dx, q.az + q.dz)) continue;
+        st.carve = true; st.fine = true; gridAdd(cutGrid, q.bx0, q.bz0, q.bx1, q.bz1, q);
+      }
+    } else if (r.k === 'b' && r.ov && r.ud && r.oc && r.ud.length === r.oc.length) for (const u of r.ud) chans.push(makeChannel(r.id, u.p, u.w, 0, null, Infinity, 'dip', r, u.f, u));
     st.chans = chans;
     for (const c of chans) { st.carve = true; gridAdd(chanGrid, c.bx0, c.bz0, c.bx1, c.bz1, c); }
     fresh.push(st);
@@ -350,7 +403,7 @@ export function registerStructs(d, key) {
   byTile.set(key, mine);
 }
 
-export const tileCarved = key => { const m = byTile.get(key); if (!m) return 0; let r = 0; for (const id of m) { const st = S.get(id); if (st && st.carve) r = Math.max(r, st.rec.k === 't' ? 2 : 1); } return r; };   // 0 none, 1 river trench (5 m cells), 2 tunnel cutting (2.5 m cells)   // the terrain mesh of this tile needs fine cells
+export const tileCarved = key => { const m = byTile.get(key); if (!m) return 0; let r = 0; for (const id of m) { const st = S.get(id); if (st && st.carve) r = Math.max(r, st.rec.k === 't' || st.fine ? 2 : 1); } return r; };   // 0 none, 1 river trench (5 m cells), 2 tunnel cutting (2.5 m cells)   // the terrain mesh of this tile needs fine cells
 
 export function unregisterStructs(key) {
   const mine = byTile.get(key); if (!mine) return;
@@ -424,12 +477,13 @@ export function carve(x, z, y, noCut) {
     const bh = nearest(c, x, z), w = Math.max(0, c.d - c.hw) * 0.9;
     if (bh + w < y) y = bh + w;
   }
-  const q = cu ? cutGrid.get(cell) : null;
+  const q = cu ? cutGrid.get(cell) : null; let up = -Infinity, cut = false;
   if (q) for (const c of q) {   // a tunnel's open cutting: the floor within its walls, the ground untouched outside them
     if (x < c.bx0 || x > c.bx1 || z < c.bz0 || z > c.bz1 || !inQuad(c, x, z)) continue;
-    const f = quadFloor(c, x, z); if (f < y) y = f;
+    const f = quadFloor(c, x, z);
+    if (c.fill) { if (f > up) up = f; } else if (f < y) { y = f; cut = true; }
   }
-  return y;
+  return up > y && !cut ? up : y;   // (an embankment lifts the ground; a cutting through it wins)
 }
 
 // ---------- the level the car stands on ----------
@@ -463,10 +517,109 @@ function inOtherLane(id, x, z, y) {
   }
   return false;
 }
+// the deck of a bridge (not a tunnel's floor) over or under (x, z), within its whole width: its height there, or NaN
+function deckAt(x, z) {
+  const a = levelGrid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))); if (!a) return NaN;
+  let best = NaN;
+  for (const e of a) {
+    if (e.tun) continue;
+    const t = ((x - e.x0) * e.dx + (z - e.z0) * e.dz) / e.l2; if (t < -0.002 || t > 1.002) continue;
+    if (hh(x - e.x0 - e.dx * t, z - e.z0 - e.dz * t) > e.st.rec.w / 2 + 0.2) continue;
+    const y = e.y0 + (e.y1 - e.y0) * Math.max(0, Math.min(1, t)); if (!(y <= best)) best = y;
+  }
+  return best;
+}
+// Does the deck of a baked bridge (rec.md) get a parapet on side sg of segment k? Where it stands 0.6 m or more over what is beside it: on its ramp, over the trench
+// of the road below, over a valley. A level deck on the ground has none (the roundabout of Piazza Einstein is a street, with the Viale in its trench under two short spans).
+const PAR_MIN = 0.6;
+function parOn(st, k, sg) {
+  const r = st.rec, p = r.p, mx = (p[2 * k] + p[2 * k + 2]) / 2, mz = (p[2 * k + 1] + p[2 * k + 3]) / 2, dx = p[2 * k + 2] - p[2 * k], dz = p[2 * k + 3] - p[2 * k + 1], l = hh(dx, dz) || 1;
+  const y = (st.ys[k] + st.ys[k + 1]) / 2;
+  for (const o of [r.w / 2 + 0.7, r.w / 2 + 2.2]) {
+    const x = mx - dz / l * o * sg, z = mz + dx / l * o * sg;
+    if (inCutOnly(x, z)) return true;
+    const g = rawGround(x, z); if (g !== undefined && y - carve(x, z, g) >= PAR_MIN) return true;
+  }
+  if (r.pr && prAt(r.pr, (st.cum[k] + st.cum[k + 1]) / 2, st.L) >= PAR_MIN) return true;
+  return false;
+}
+// No tree, lamp or parked car stands here (src/props.js): in a cutting or within r of its walls (the things of the street stood on the trench floor against the wall),
+// and for the tall ones (trees, tall = true) in or beside an embankment and under or beside a deck, where a crown came up through the road.
+export function propBlocked(x, z, r = 1.6, tall = false) {
+  const R = tall ? Math.max(r, 3) : r;
+  const ix0 = Math.floor((x - R) / CELL), ix1 = Math.floor((x + R) / CELL), iz0 = Math.floor((z - R) / CELL), iz1 = Math.floor((z + R) / CELL);
+  for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) {
+    const a = cutGrid.size ? cutGrid.get(ck(ix, iz)) : null;
+    if (a) for (const q of a) {
+      if (q.fill && !tall) continue;
+      const m = q.fill ? R : r; if (x < q.bx0 - m || x > q.bx1 + m || z < q.bz0 - m || z > q.bz1 + m) continue;
+      const t = Math.max(0, Math.min(1, ((x - q.ax) * q.dx + (z - q.az) * q.dz) / q.l2));
+      if (hh(x - q.ax - q.dx * t, z - q.az - q.dz * t) < q.hw + m) return true;
+    }
+    if (!tall) continue;
+    const b = levelGrid.get(ck(ix, iz));
+    if (b) for (const e of b) {
+      if (e.tun || e.st.rec.f) continue;
+      const t = Math.max(0, Math.min(1, ((x - e.x0) * e.dx + (z - e.z0) * e.dz) / e.l2));
+      if (hh(x - e.x0 - e.dx * t, z - e.z0 - e.dz * t) < e.st.rec.w / 2 + R) return true;
+    }
+  }
+  return false;
+}
+// within the walls of a cutting (not of an embankment)?
+function inCutOnly(x, z) {
+  const a = cutGrid.size ? cutGrid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))) : null; if (!a) return false;
+  for (const q of a) if (!q.fill && x >= q.bx0 && x <= q.bx1 && z >= q.bz0 && z <= q.bz1 && inQuad(q, x, z)) return true;
+  return false;
+}
+// The walls of a cutting and of an embankment stop a car on both of their levels: the one in the trench (or beside the embankment) cannot drive up through the wall onto
+// the ground above it, the one on the ground (or on the ramp) is kept by the parapet. Tagged with their level like a deck's parapets (src/vehicle-sphere.js).
+function addCutWalls(st, cut, ramps) {
+  const { Q, seg, hw } = cut, tk = 's' + st.rec.id;
+  for (let k = 0; k + 1 < Q.length; k++) {
+    if (seg[k] !== 1) continue;
+    const a = Q[k], b = Q[k + 1];
+    if (ramps && a.t && b.t) continue;   // (a tunnel's own line has its lining's walls already)
+    if (!cut.quads.length) continue;
+    for (const sg of cut.fill ? [] : [1, -1]) {
+      const x0 = a.x + a.nx * hw * sg, z0 = a.z + a.nz * hw * sg, x1 = b.x + b.nx * hw * sg, z1 = b.z + b.nz * hw * sg, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+      if (inOtherCut(cut.cid, mx, mz)) continue;
+      const lo = [x0, z0, x1, z1]; lo.lv = (a.f + b.f) / 2; walls.addSeg(tk, lo, x0, z0, x1, z1);
+      const dep = (a.g - a.f + b.g - b.f) / 2, dk = deckAt(mx, mz);
+      if (dep > 1.6 && !(dk === dk)) { const hi = [x0, z0, x1, z1]; hi.lv = (a.g + b.g) / 2; walls.addSeg(tk, hi, x0, z0, x1, z1); }   // (not under the bridge: it would close the road on the deck)
+    }
+  }
+}
+function addFillWalls(st, F) {
+  const { Q, seg, hw } = F, tk = 's' + st.rec.id, off = hw - PARAPET_W * 0.5;
+  for (let k = 0; k + 1 < Q.length; k++) {
+    if (seg[k] !== 1) continue;
+    const a = Q[k], b = Q[k + 1], rise = (a.r + b.r) / 2;
+    if (rise < FILL_PAR) continue;   // the foot of the ramp is open: a kerb's height
+    for (const sg of [1, -1]) {
+      const x0 = a.x + a.nx * off * sg, z0 = a.z + a.nz * off * sg, x1 = b.x + b.nx * off * sg, z1 = b.z + b.nz * off * sg;
+      if (inOtherCut(F.cid, (x0 + x1) / 2 + a.nx * sg * 0.3, (z0 + z1) / 2 + a.nz * sg * 0.3, true)) continue;   // where a road joins the ramp
+      const hi = [x0, z0, x1, z1]; hi.lv = (a.f + b.f) / 2; walls.addSeg(tk, hi, x0, z0, x1, z1);
+      if (rise > 1.6) { const lo = [x0, z0, x1, z1]; lo.lv = (a.g + b.g) / 2; walls.addSeg(tk, lo, x0, z0, x1, z1); }
+    }
+  }
+}
+const FILL_PAR = 0.45;   // an embankment gets its parapet (and its collider) from this height
 function addWalls(st) {
   if (!walls) return;
   const r = st.rec, p = r.p, n = p.length / 2, off = r.w / 2 - PARAPET_W * 0.5, jump = r.k === 'b' && LANDMARK_ZONES.some(z => z.jump && z.structs.includes(r.id));
+  if (st.cut) addCutWalls(st, st.cut, true);
+  for (const c of st.cuts || []) addCutWalls(st, c, false);
+  for (const f of st.fills || []) addFillWalls(st, f);
   for (let k = 0; k + 1 < n; k++) {
+    if (r.md) { for (const sg of [1, -1]) {
+      if (!parOn(st, k, sg)) continue;
+      const dx = p[2 * k + 2] - p[2 * k], dz = p[2 * k + 3] - p[2 * k + 1], l = hh(dx, dz) || 1, nx = -dz / l, nz = dx / l;
+      const a = [p[2 * k] + nx * off * sg, p[2 * k + 1] + nz * off * sg, p[2 * k + 2] + nx * off * sg, p[2 * k + 3] + nz * off * sg];
+      a.lv = (st.ys[k] + st.ys[k + 1]) / 2;
+      if (inOtherLane(r.id, (a[0] + a[2]) / 2, (a[1] + a[3]) / 2, a.lv)) continue;
+      walls.addSeg('s' + r.id, a, a[0], a[1], a[2], a[3]);
+    } continue; }
     if (r.ov && Math.min(st.cum[k], st.L - st.cum[k + 1]) < END_OPEN) {   // where a flyover starts, the deck is still on the ground and roads join it from the side (the ring of Piazza Einstein): a wall there closes the junction, so no wall until the deck is a metre up
       const m = (st.cum[k] + st.cum[k + 1]) / 2; if ((st.ys[k] + st.ys[k + 1]) / 2 - (r.y0 + (r.y1 - r.y0) * m / st.L) < END_OPEN_RISE) continue;
     }
@@ -497,7 +650,243 @@ function quad(b, a, bb, c, d, nx, ny, nz, col, uv = null, k = 1) { // a b c d co
   b.v(a[0], a[1], a[2], nx, ny, nz, col, u[0], u[1], k); b.v(c[0], c[1], c[2], nx, ny, nz, col, u[4], u[5], k); b.v(d[0], d[1], d[2], nx, ny, nz, col, u[6], u[7], k);
 }
 
+// ---------- the road bridge ----------
+// A deck on girders: the slab's edge beam (fascia) and a cantilever each side, the girders under it, piers of one or two columns under a cap, a parapet where the deck stands
+// over something (a New Jersey barrier on the fast roads, a kerb with an iron railing on the streets), and the same road carried on over the walled embankments of its ramps.
+const GIRDER = 1.4, FASCIA = 0.55, CANT = 0.9, JERSEY_H = 0.85, UPSTAND = 0.3, RAIL_H = 1.05;
+let matMetal = null;
+const concBuf = () => { const b = new Buf(); b.cc = []; return b; };
+const facing = (p0, p1, p2, nx, ny, nz) => ((p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1])) * nx + ((p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2])) * ny + ((p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0])) * nz >= 0;
+// a quad of the textured concrete (src/wall-tex.js): u = [metres along, above the foot, below the top, dirt] at each corner; wound to face its normal
+function cquad(b, p0, p1, p2, p3, nx, ny, nz, col, u0, u1, u2, u3, k = 1) {
+  const L = facing(p0, p1, p2, nx, ny, nz) ? [[p0, u0], [p1, u1], [p2, u2], [p0, u0], [p2, u2], [p3, u3]] : [[p0, u0], [p2, u2], [p1, u1], [p0, u0], [p3, u3], [p2, u2]];
+  for (const [q, u] of L) { b.v(q[0], q[1], q[2], nx, ny, nz, col, 0, 0, k); b.cc.push(u[0], u[1], u[2], u[3]); }
+}
+function fquad(b, p0, p1, p2, p3, nx, ny, nz, col, uv = null, k = 1) {   // quad(), wound to face its normal
+  if (facing(p0, p1, p2, nx, ny, nz)) quad(b, p0, p1, p2, p3, nx, ny, nz, col, uv, k); else quad(b, p0, p3, p2, p1, nx, ny, nz, col, uv ? [uv[0], uv[1], uv[6], uv[7], uv[4], uv[5], uv[2], uv[3]] : null, k);
+}
+const TOPS_U = 6, NOTOP_U = 9;   // a horizontal face of the concrete: up the layer clear of the foot, no streaks (as in buildTunnel)
+// The cross-section of the road swept along V = [{ x, z, y, nx, nz, s }] (left normal, metres along), segments k0..k1.
+// o: { cw, po, fill, on(k): draw this segment, par(k, sg): parapet on that side, foot(v, sg): the ground beside an embankment, jersey, tone, B: { conc, asph, metal } }
+function ribbon(V, o) {
+  const { cw, po, B } = o, ph = cw / 2 + SIDEWALK, M = TEX.asphalt.metres, tone = o.tone || 1;
+  const cC = CONC.clone().multiplyScalar(tone * 1.12), cF = new THREE.Color('#cfcac0').multiplyScalar(tone), cD = new THREE.Color('#77736a').multiplyScalar(tone), cP = PAVE.clone().multiplyScalar(tone);
+  const pt = (v, off, dy) => [v.x + v.nx * off, v.y + dy, v.z + v.nz * off];
+  const U = (v, y, h, d = 0.5) => [v.s + (o.u0 || 0), y, h - y, d];   // on a face h high, y above its foot
+  for (let k = 0; k + 1 < V.length; k++) {
+    if (o.on && !o.on(k)) continue;
+    const a = V[k], b = V[k + 1], seg = b.s - a.s;
+    const top = (o0, o1, dy, col, buf = B.conc) => {
+      const a0 = pt(a, o0, dy), a1 = pt(a, o1, dy), b1 = pt(b, o1, dy), b0 = pt(b, o0, dy);
+      if (buf === B.asph) fquad(buf, a0, a1, b1, b0, 0, 1, 0, col, [o0 / M, a.s / M, o1 / M, a.s / M, o1 / M, b.s / M, o0 / M, b.s / M]);
+      else cquad(buf, a0, a1, b1, b0, 0, 1, 0, col, [a.s, TOPS_U + o0, NOTOP_U, 0.3], [a.s, TOPS_U + o1, NOTOP_U, 0.3], [b.s, TOPS_U + o1, NOTOP_U, 0.3], [b.s, TOPS_U + o0, NOTOP_U, 0.3]);
+    };
+    const under = (o0, o1, dy, col) => cquad(B.conc, pt(a, o0, dy), pt(a, o1, dy), pt(b, o1, dy), pt(b, o0, dy), 0, -1, 0, col, [a.s, TOPS_U, NOTOP_U, 0.2], [a.s, TOPS_U + 1, NOTOP_U, 0.2], [b.s, TOPS_U + 1, NOTOP_U, 0.2], [b.s, TOPS_U, NOTOP_U, 0.2], 0.8);
+    // a face at lateral offset off from dy0 up to dy1 (a's and b's own feet for an embankment), its normal to side sn (+1 left)
+    const face = (off, ya0, ya1, yb0, yb1, sn, col, d = 0.5, k2 = 0.95) => {
+      const nx = (a.nx + b.nx) / 2 * sn, nz = (a.nz + b.nz) / 2 * sn, ha = ya1 - ya0, hb = yb1 - yb0;
+      cquad(B.conc, [a.x + a.nx * off, ya0, a.z + a.nz * off], [b.x + b.nx * off, yb0, b.z + b.nz * off], [b.x + b.nx * off, yb1, b.z + b.nz * off], [a.x + a.nx * off, ya1, a.z + a.nz * off], nx, 0, nz, col,
+        [a.s + (o.u0 || 0), 0, ha, d], [b.s + (o.u0 || 0), 0, hb, d], [b.s + (o.u0 || 0), hb, 0, d], [a.s + (o.u0 || 0), ha, 0, d], k2);
+    };
+    const F = (off, dy0, dy1, sn, col, d, k2) => face(off, a.y + dy0, a.y + dy1, b.y + dy0, b.y + dy1, sn, col, d, k2);
+    top(-cw / 2, cw / 2, o.fill ? -0.02 : 0, WHITE, B.asph);
+    for (const sg of [1, -1]) {
+      const par = o.par(k, sg), tp = KERB + (par ? (o.jersey ? JERSEY_H : UPSTAND) : 0);
+      F(sg * cw / 2, 0, KERB, -sg, cP, 0.2);                                         // kerb
+      sg > 0 ? top(cw / 2, par ? ph : po, KERB, cP) : top(-(par ? ph : po), -cw / 2, KERB, cP);   // pavement
+      if (par && o.jersey) {   // New Jersey barrier: a foot, a sloped face, a narrow top
+        F(sg * ph, KERB, KERB + 0.22, -sg, cF, 0.35);
+        const i0 = sg * ph, i1 = sg * (ph + 0.16), nx = -(a.nx + b.nx) / 2 * sg * 0.95, nz = -(a.nz + b.nz) / 2 * sg * 0.95;
+        cquad(B.conc, pt(a, i0, KERB + 0.22), pt(b, i0, KERB + 0.22), pt(b, i1, tp), pt(a, i1, tp), nx, 0.3, nz, cF, U(a, 0.2, 0.9, 0.35), U(b, 0.2, 0.9, 0.35), U(b, 0.85, 0.9, 0.35), U(a, 0.85, 0.9, 0.35));
+        sg > 0 ? top(ph + 0.16, po, tp, cF) : top(-po, -(ph + 0.16), tp, cF);
+      } else if (par) {        // a kerb's upstand with an iron railing on it
+        F(sg * ph, KERB, tp, -sg, cF, 0.3);
+        sg > 0 ? top(ph, po, tp, cF) : top(-po, -ph, tp, cF);
+        const ro = sg * (ph + po) / 2, mc = o.metal, y0 = tp, y1 = tp + RAIL_H - UPSTAND;
+        const rail = (ya, yb2) => fquad(B.metal, pt(a, ro, ya), pt(b, ro, ya), pt(b, ro, yb2), pt(a, ro, yb2), -a.nx * sg, 0, -a.nz * sg, mc);
+        rail(y1 - 0.09, y1); rail(y0 + (y1 - y0) * 0.5 - 0.03, y0 + (y1 - y0) * 0.5 + 0.03); rail(y0 + 0.1, y0 + 0.15);
+        fquad(B.metal, pt(a, ro - 0.05, y1), pt(a, ro + 0.05, y1), pt(b, ro + 0.05, y1), pt(b, ro - 0.05, y1), 0, 1, 0, mc, null, 1.15);
+        const np = Math.max(1, Math.round(seg / 2));
+        for (let i = 0; i < np; i++) {   // posts
+          const t = (i + 0.5) / np, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t, nx = a.nx + (b.nx - a.nx) * t, nz = a.nz + (b.nz - a.nz) * t, tx = nz, tz = -nx;
+          const c = (al, ac, yy) => [x + nx * (ro + ac) + tx * al, y + yy, z + nz * (ro + ac) + tz * al];
+          fquad(B.metal, c(-0.04, 0, y0), c(0.04, 0, y0), c(0.04, 0, y1), c(-0.04, 0, y1), -nx * sg, 0, -nz * sg, mc, null, 0.9);
+          fquad(B.metal, c(0, -0.04, y0), c(0, 0.04, y0), c(0, 0.04, y1), c(0, -0.04, y1), tx, 0, tz, mc, null, 0.8);
+        }
+      }
+      if (o.fill) {            // the retaining wall of the embankment, from under the ground beside it
+        const fa = o.foot(a, sg) - 0.6, fb = o.foot(b, sg) - 0.6;
+        if (o.wall(k, sg)) face(sg * po, Math.min(fa, a.y + tp - 0.1), a.y + tp, Math.min(fb, b.y + tp - 0.1), b.y + tp, sg, cC, 0.8, 1);
+      } else {                 // the edge beam, the cantilever's soffit, the outer girder
+        F(sg * po, -FASCIA, tp, sg, cF, 0.6, 1);
+        sg > 0 ? under(po - CANT, po, -FASCIA, cC) : under(-po, -(po - CANT), -FASCIA, cC);
+        F(sg * (po - CANT), -GIRDER, -FASCIA, sg, cC, 0.7, 0.82);
+      }
+    }
+    if (!o.fill) under(-(po - CANT), po - CANT, -GIRDER, cD);
+  }
+}
+// An open spandrel deck arch under a deck. a: { span: metres, ribs, rise: the most }. Returns [s0, s1], the stretch it carries.
+const ARCHES = { b81030481: { span: 92, ribs: 3, rise: 15 }, b81030484: { span: 92, ribs: 3, rise: 15 } };
+function archUnder(st, V, B, a, tone) {
+  const r = st.rec, po = r.w / 2, mid = st.chans && st.chans.length ? (() => { let best = st.L / 2, bd = 1e9; const c = st.chans[0]; for (let k = 0; k < V.length; k++) { const d = hh(V[k].x - c.pts[2 * c.si], V[k].z - c.pts[2 * c.si + 1]); if (d < bd) { bd = d; best = V[k].s; } } return best; })() : st.L / 2;
+  const half = Math.min(a.span / 2, mid - 8, st.L - mid - 8); if (half < 15) return null;
+  const P = s => { let k = 1; while (k < V.length - 1 && V[k].s < s) k++; const u = V[k - 1], v = V[k], t = Math.max(0, Math.min(1, (s - u.s) / ((v.s - u.s) || 1))); return { x: u.x + (v.x - u.x) * t, z: u.z + (v.z - u.z) * t, y: u.y + (v.y - u.y) * t, nx: v.nx, nz: v.nz }; };
+  const gnd = s => { const q = P(s), g0 = rawGround(q.x, q.z); return g0 === undefined ? q.y - 8 : carve(q.x, q.z, g0); };
+  const crown = P(mid).y - GIRDER - 0.35, rise = Math.max(6, Math.min(a.rise, crown - Math.min(gnd(mid - half), gnd(mid + half)) + 1.5));
+  const yA = s => crown - rise * ((s - mid) / half) ** 2;   // the rib's top
+  const cR = new THREE.Color('#bdb8ac').multiplyScalar(tone), cS = new THREE.Color('#c9c4b8').multiplyScalar(tone), RW = 0.75, RD = 1.15, N = 14;
+  const offs = []; for (let i = 0; i < a.ribs; i++) offs.push(a.ribs === 1 ? 0 : -(po - 1.6) + 2 * (po - 1.6) * i / (a.ribs - 1));
+  const box = (q0, q1, y0a, y1a, y0b, y1b, o2, hw2, col, u) => {   // a bar between two stations, hw2 half its width across, from y0 to y1 at each end
+    const c = (q, ac, y) => [q.x + q.nx * (o2 + ac), y, q.z + q.nz * (o2 + ac)], tx = q1.x - q0.x, tz = q1.z - q0.z, l = hh(tx, tz) || 1, H = y1a - y0a;
+    for (const sg of [1, -1]) cquad(B.conc, c(q0, sg * hw2, y0a), c(q1, sg * hw2, y0b), c(q1, sg * hw2, y1b), c(q0, sg * hw2, y1a), q0.nx * sg, 0, q0.nz * sg, col, [u, 0, H, 0.7], [u + l, 0, H, 0.7], [u + l, H, 0, 0.7], [u, H, 0, 0.7]);
+    cquad(B.conc, c(q0, -hw2, y0a), c(q0, hw2, y0a), c(q1, hw2, y0b), c(q1, -hw2, y0b), 0, -1, 0, col, [u, TOPS_U, NOTOP_U, 0.2], [u, TOPS_U + 1, NOTOP_U, 0.2], [u + l, TOPS_U + 1, NOTOP_U, 0.2], [u + l, TOPS_U, NOTOP_U, 0.2], 0.75);
+    cquad(B.conc, c(q0, -hw2, y1a), c(q0, hw2, y1a), c(q1, hw2, y1b), c(q1, -hw2, y1b), 0, 1, 0, col, [u, TOPS_U, NOTOP_U, 0.3], [u, TOPS_U + 1, NOTOP_U, 0.3], [u + l, TOPS_U + 1, NOTOP_U, 0.3], [u + l, TOPS_U, NOTOP_U, 0.3]);
+  };
+  for (let i = 0; i < N; i++) {
+    const s0 = mid - half + 2 * half * i / N, s1 = mid - half + 2 * half * (i + 1) / N, q0 = P(s0), q1 = P(s1);
+    for (const o2 of offs) box(q0, q1, yA(s0) - RD, yA(s0), yA(s1) - RD, yA(s1), o2, RW / 2, cR, s0);
+  }
+  // the columns on the ribs (none near the crown, where the rib meets the deck), a cross beam on each row; and the abutment blocks at the springings
+  const nc = Math.max(2, Math.round(2 * half / 8));
+  for (let i = 0; i <= nc; i++) {
+    const s = mid - half + 2 * half * i / nc, q = P(s), top = q.y - GIRDER, bot = yA(s) - 0.1, tx = q.nz, tz = -q.nx;
+    if (top - bot < 0.9) continue;
+    const c = (al, ac, y) => [q.x + tx * al + q.nx * ac, y, q.z + tz * al + q.nz * ac], H = top - bot, w = 0.28;
+    for (const o2 of offs) for (let f = 0; f < 4; f++) {
+      const crn = [[-w, -w], [w, -w], [w, w], [-w, w]], A = crn[f], Bq = crn[(f + 1) % 4], nn = [[0, -1], [1, 0], [0, 1], [-1, 0]][f];
+      cquad(B.conc, c(A[0], o2 + A[1], bot), c(Bq[0], o2 + Bq[1], bot), c(Bq[0], o2 + Bq[1], top), c(A[0], o2 + A[1], top), tx * nn[0] + q.nx * nn[1], 0, tz * nn[0] + q.nz * nn[1], cS, [s + f, 0, H, 0.6], [s + f + 0.56, 0, H, 0.6], [s + f + 0.56, H, 0, 0.6], [s + f, H, 0, 0.6]);
+    }
+    const y0 = top - 0.5, e = po - 1.0;   // cross beam
+    for (const al of [-0.3, 0.3]) cquad(B.conc, c(al, -e, y0), c(al, e, y0), c(al, e, top), c(al, -e, top), tx * Math.sign(al), 0, tz * Math.sign(al), cS, [0, 0, 0.5, 0.5], [2 * e, 0, 0.5, 0.5], [2 * e, 0.5, 0, 0.5], [0, 0.5, 0, 0.5]);
+    cquad(B.conc, c(-0.3, -e, y0), c(0.3, -e, y0), c(0.3, e, y0), c(-0.3, e, y0), 0, -1, 0, cS, [0, TOPS_U, NOTOP_U, 0.2], [0.6, TOPS_U, NOTOP_U, 0.2], [0.6, TOPS_U + 1, NOTOP_U, 0.2], [0, TOPS_U + 1, NOTOP_U, 0.2], 0.75);
+  }
+  for (const sg of [-1, 1]) {
+    const s = mid + sg * half, q = P(s), tx = q.nz, tz = -q.nx, top = yA(s) + 0.6, bot = Math.min(gnd(s), top - RD - 1.5) - 1.5, e = po - 0.8, H = top - bot;
+    const c = (al, ac, y) => [q.x + tx * al + q.nx * ac, y, q.z + tz * al + q.nz * ac];
+    const crn = [[-2.2, -e], [2.2, -e], [2.2, e], [-2.2, e]], nn = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    for (let f = 0; f < 4; f++) { const A = crn[f], Bq = crn[(f + 1) % 4], l = f % 2 ? 2 * e : 4.4; cquad(B.conc, c(A[0], A[1], bot), c(Bq[0], Bq[1], bot), c(Bq[0], Bq[1], top), c(A[0], A[1], top), tx * nn[f][0] + q.nx * nn[f][1], 0, tz * nn[f][0] + q.nz * nn[f][1], cR, [f * 9, 0, H, 0.8], [f * 9 + l, 0, H, 0.8], [f * 9 + l, H, 0, 0.8], [f * 9, H, 0, 0.8]); }
+    cquad(B.conc, c(-2.2, -e, top), c(2.2, -e, top), c(2.2, e, top), c(-2.2, e, top), 0, 1, 0, cR, [0, TOPS_U, NOTOP_U, 0.3], [4.4, TOPS_U, NOTOP_U, 0.3], [4.4, TOPS_U + 1, NOTOP_U, 0.3], [0, TOPS_U + 1, NOTOP_U, 0.3]);
+  }
+  return [mid - half, mid + half];
+}
+function buildRoadDeck(st) {
+  const r = st.rec, p = r.p, n = p.length / 2;
+  for (let k = 0; k < n; k++) if (!inTiles(p[2 * k], p[2 * k + 1])) return null;   // (see initStructs)
+  const g = new THREE.Group(); g.name = 'struct_' + r.id;
+  const ys = st.ys, cw = r.cw, po = r.w / 2, h0 = idHash(r.id), h1 = idHash(r.id + ':m'), tone = 0.94 + 0.1 * h0;
+  const B = { conc: concBuf(), asph: new Buf(), metal: new Buf() }, M = TEX.asphalt.metres;
+  const jersey = /^(motorway|trunk|primary)/.test(r.hw) && !ARCHES[r.id];
+  const metal = new THREE.Color(h1 < 0.4 ? '#4f6157' : h1 < 0.7 ? '#6a6f73' : '#7a5a44');   // railings: green, grey, or rust brown
+  const V = [];
+  for (let k = 0; k < n; k++) {
+    const a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1); let dx = p[2 * b] - p[2 * a], dz = p[2 * b + 1] - p[2 * a + 1]; const l = hh(dx, dz) || 1;
+    V.push({ x: p[2 * k], z: p[2 * k + 1], y: ys[k], nx: -dz / l, nz: dx / l, s: st.cum[k] });
+  }
+  const parK = [1, -1].map(sg => { const o = []; for (let k = 0; k + 1 < n; k++) o.push(r.md ? parOn(st, k, sg) : true); return o; });
+  ribbon(V, { cw, po, B, jersey, metal, tone, u0: h0 * 131, par: (k, sg) => parK[sg > 0 ? 0 : 1][k] });
+  // lane paint: edge lines, and a dashed centre line on two-way decks
+  const ln = new THREE.Color('#d9d6cb'), at = (v, off, dy) => [v.x + v.nx * off, v.y + dy, v.z + v.nz * off];
+  for (let k = 0; k + 1 < n; k++) {
+    const a = V[k], b = V[k + 1], seg = b.s - a.s; if (seg < 2) continue;
+    for (const off of [-cw / 2 + 0.25, cw / 2 - 0.25]) fquad(B.asph, at(a, off - 0.07, 0.012), at(a, off + 0.07, 0.012), at(b, off + 0.07, 0.012), at(b, off - 0.07, 0.012), 0, 1, 0, ln, [0, 0, 0, 0, 0, 0, 0, 0]);
+    if (!r.ow && cw >= 6 && k % 2 === 0) {
+      const t1 = Math.min(1, 3 / seg), q = (o2, t) => [a.x + (b.x - a.x) * t + a.nx * o2, a.y + (b.y - a.y) * t + 0.014, a.z + (b.z - a.z) * t + a.nz * o2];
+      fquad(B.asph, q(-0.08, 0), q(0.08, 0), q(0.08, t1), q(-0.08, t1), 0, 1, 0, ln, [0, 0, 0, 0, 0, 0, 0, 0]);
+    }
+  }
+  // the embankments of its ramps, and of the roads that join them
+  const fillAt = [false, false];
+  for (const F of st.fills || []) {
+    if (!F.quads.length) continue;
+    if (F.e === 0 || F.e === 1) fillAt[F.e] = true;
+    const W = F.Q.map(q => ({ x: q.x, z: q.z, y: q.f, nx: q.nx, nz: q.nz, s: q.s, r: q.r, g: q.g })), hw = F.hw, fcw = Math.max(3, F.w - 2 * (SIDEWALK + PARAPET_W));
+    const mid = (k, sg, o2) => [(W[k].x + W[k + 1].x) / 2 + W[k].nx * sg * o2, (W[k].z + W[k + 1].z) / 2 + W[k].nz * sg * o2];
+    ribbon(W, { cw: fcw, po: hw, B, jersey, metal, tone, fill: true, u0: h0 * 131 + 40, on: k => F.seg[k] === 1 && IN2(W[k]) && IN2(W[k + 1]),
+      par: (k, sg) => (W[k].r + W[k + 1].r) / 2 >= FILL_PAR && !inOtherCut(F.cid, ...mid(k, sg, hw - 0.05), true),
+      wall: (k, sg) => !inOtherCut(F.cid, ...mid(k, sg, hw + 0.05), true),
+      foot: (v, sg) => { const t = rawGround(v.x + v.nx * sg * (hw + 0.4), v.z + v.nz * sg * (hw + 0.4)); return t === undefined ? v.g : Math.min(t, v.y); } });
+  }
+  // ends: the slab's cross-section and the abutment down to the ground, where no embankment carries the road on
+  const cA = CONC.clone().multiplyScalar(tone * 1.1);
+  for (const end of [0, n - 1]) {
+    if (fillAt[end ? 1 : 0]) continue;
+    const v = V[end], sg = end ? 1 : -1, fx = v.nz * sg, fz = -v.nx * sg, gr = rawGround(v.x, v.z), gy = Math.min(gr === undefined ? v.y : carve(v.x, v.z, gr), v.y) - 0.5, h = v.y - gy;
+    const L = at(v, po, 0), R = at(v, -po, 0);
+    cquad(B.conc, [L[0], gy, L[2]], [R[0], gy, R[2]], [R[0], v.y, R[2]], [L[0], v.y, L[2]], fx, 0, fz, cA, [0, 0, h, 0.6], [2 * po, 0, h, 0.6], [2 * po, h, 0, 0.6], [0, h, 0, 0.6], 0.9);
+  }
+  // the approach apron (see buildDeck): from an end at the ground, the deck's asphalt runs on under the street layers
+  for (const end of [0, n - 1]) {
+    if (fillAt[end ? 1 : 0]) continue;
+    const v = V[end], sg = end ? 1 : -1, ox = v.nz * sg, oz = -v.nx * sg;
+    const pts = [-po, -cw / 2, cw / 2, po].map(o => { const a = at(v, o, 0), x = a[0] + ox * APRON, z = a[2] + oz * APRON, g0 = rawGround(x, z), gq = g0 === undefined ? NaN : carve(x, z, g0); return { o, a, b: [x, gq - APRON_DEEP, z], g: gq }; });
+    if (!pts.every(q => Math.abs(v.y - q.g) <= APRON_MAX)) continue;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const road = i === 1, p0 = pts[i], p1 = pts[i + 1];
+      if (road) fquad(B.asph, p0.a, p1.a, p1.b, p0.b, 0, 1, 0, WHITE, [p0.o / M, v.s / M, p1.o / M, v.s / M, p1.o / M, (v.s + sg * APRON) / M, p0.o / M, (v.s + sg * APRON) / M]);
+      else cquad(B.conc, p0.a, p1.a, p1.b, p0.b, 0, 1, 0, cA, [0, TOPS_U, NOTOP_U, 0.3], [1, TOPS_U, NOTOP_U, 0.3], [1, TOPS_U + 1, NOTOP_U, 0.3], [0, TOPS_U + 1, NOTOP_U, 0.3]);
+    }
+  }
+  // Ponte Corleone: each deck stands on a flat concrete arch of parallel ribs, thin columns from the ribs up to the deck (the 1962 bridge over the Oreto)
+  const arch = ARCHES[r.id] ? archUnder(st, V, B, ARCHES[r.id], tone) : null;
+  // piers: every 24 to 32 m, one column under a hammerhead cap or two on a wide deck; never on a road below, in its trench, or where the deck is low
+  if (st.L > 34) {
+    const bed = r.rv && st.bed !== undefined ? st.bed : null, np = Math.max(1, Math.round(st.L / 28));
+    const cP = CONC.clone().multiplyScalar(tone * 1.05), cCap = new THREE.Color('#c6c1b6').multiplyScalar(tone);
+    let lastPier = -99;
+    for (let i = 1; i < np; i++) {
+      let s = st.L * i / np;
+      const blocked = (q, m = 3.2) => (r.oc || []).some((c, j) => Math.abs(q - c) < ((r.ud && r.ud[j] ? r.ud[j].w : 8) / 2 + m));
+      if (arch && s > arch[0] - 5 && s < arch[1] + 5) continue;
+      if (blocked(s)) {   // ... it moves to the nearest verge or median between the roads below, down to a strip 3.4 m wide (the 85 m of Via Basile over six carriageways of the Viale had no pier at all)
+        let ok = false;
+        for (const m of [3.2, 1.7]) { for (let d = 0.5; d <= 14 && !ok; d += 0.5) for (const e of [d, -d]) if (!blocked(s + e, m) && s + e > 6 && s + e < st.L - 6 && Math.abs(s + e - lastPier) > 9) { s += e; ok = true; break; } if (ok) break; }
+        if (!ok) continue;
+      }
+      lastPier = s;
+      const k = (() => { let q = 1; while (q < n - 1 && st.cum[q] < s) q++; return q; })();
+      const t = (s - st.cum[k - 1]) / ((st.cum[k] - st.cum[k - 1]) || 1), x = p[2 * k - 2] + (p[2 * k] - p[2 * k - 2]) * t, z = p[2 * k - 1] + (p[2 * k + 1] - p[2 * k - 1]) * t;
+      const nx = V[k].nx, nz = V[k].nz, tx = nz, tz = -nx, soff = yAt(st, s) - GIRDER, CAPH = 1.1, cols = po > 5.4 ? [-po * 0.48, po * 0.48] : [0], R = po > 5.4 ? 0.7 : 0.95;
+      const gAt = o2 => { const gx = x + nx * o2, gz = z + nz * o2, g0 = rawGround(gx, gz); return bed !== null ? Math.min(bed, g0 === undefined ? bed : carve(gx, gz, g0)) : g0 === undefined ? NaN : carve(gx, gz, g0); };
+      const feet = cols.map(gAt); if (feet.some(f => !(f === f)) || soff - Math.max(...feet) < 2.2) continue;
+      if (cols.some(o2 => inCut(x + nx * o2, z + nz * o2))) continue;
+      // the cap: a beam across under the girders, its underside cut back towards the columns
+      const cw2 = po - CANT + 0.15, cb = cols.length > 1 ? cw2 : Math.min(cw2, R + 0.9), c = (al, ac, y) => [x + tx * al + nx * ac, y, z + tz * al + nz * ac], y1 = soff, y0 = soff - CAPH, ym = soff - 0.45;
+      for (const al of [-0.85, 0.85]) {
+        const fn = Math.sign(al);
+        cquad(B.conc, c(al, -cw2, ym), c(al, cw2, ym), c(al, cw2, y1), c(al, -cw2, y1), tx * fn, 0, tz * fn, cCap, [0, 0.65, 0.45, 0.7], [2 * cw2, 0.65, 0.45, 0.7], [2 * cw2, 1.1, 0, 0.7], [0, 1.1, 0, 0.7]);
+        cquad(B.conc, c(al, -cb, y0), c(al, cb, y0), c(al, cw2, ym), c(al, -cw2, ym), tx * fn, 0, tz * fn, cCap, [cw2 - cb, 0, 1.1, 0.7], [cw2 + cb, 0, 1.1, 0.7], [2 * cw2, 0.65, 0.45, 0.7], [0, 0.65, 0.45, 0.7]);
+      }
+      for (const sg of [1, -1]) {
+        cquad(B.conc, c(-0.85, sg * cw2, ym), c(0.85, sg * cw2, ym), c(0.85, sg * cw2, y1), c(-0.85, sg * cw2, y1), nx * sg, 0, nz * sg, cCap, [0, 0.65, 0.45, 0.7], [1.7, 0.65, 0.45, 0.7], [1.7, 1.1, 0, 0.7], [0, 1.1, 0, 0.7]);
+        cquad(B.conc, c(-0.85, sg * cb, y0), c(0.85, sg * cb, y0), c(0.85, sg * cw2, ym), c(-0.85, sg * cw2, ym), nx * sg * 0.6, -0.8, nz * sg * 0.6, cCap, [0, 0, 1.1, 0.5], [1.7, 0, 1.1, 0.5], [1.7, 0.65, 0.45, 0.5], [0, 0.65, 0.45, 0.5], 0.85);
+      }
+      cquad(B.conc, c(-0.85, -cb, y0), c(0.85, -cb, y0), c(0.85, cb, y0), c(-0.85, cb, y0), 0, -1, 0, cCap, [0, TOPS_U, NOTOP_U, 0.2], [1.7, TOPS_U, NOTOP_U, 0.2], [1.7, TOPS_U + 1, NOTOP_U, 0.2], [0, TOPS_U + 1, NOTOP_U, 0.2], 0.75);
+      cols.forEach((o2, ci) => {   // the columns: octagons
+        const foot = feet[ci] - 0.4, H = y0 - foot;
+        for (let q = 0; q < 8; q++) {
+          const a0 = q * Math.PI / 4 + Math.PI / 8, a1 = a0 + Math.PI / 4, am = (a0 + a1) / 2, P = an => [x + nx * o2 + (tx * Math.cos(an) + nx * Math.sin(an)) * R, z + nz * o2 + (tz * Math.cos(an) + nz * Math.sin(an)) * R];
+          const A = P(a0), Bq = P(a1), fnx = tx * Math.cos(am) + nx * Math.sin(am), fnz = tz * Math.cos(am) + nz * Math.sin(am), u = q * 0.6 + h0 * 50 + i * 7;
+          cquad(B.conc, [A[0], foot, A[1]], [Bq[0], foot, Bq[1]], [Bq[0], y0, Bq[1]], [A[0], y0, A[1]], fnx, 0, fnz, cP, [u, 0, H, 0.8], [u + 0.6, 0, H, 0.8], [u + 0.6, H, 0, 0.8], [u, H, 0, 0.8]);
+        }
+      });
+    }
+  }
+  mats();
+  if (!matMetal) matMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25, side: THREE.DoubleSide });
+  const mc = B.conc.mesh(concreteMaterial()), ma = B.asph.mesh(matAsph);
+  mc.geometry.setAttribute('aConc', new THREE.BufferAttribute(new Float32Array(B.conc.cc), 4));
+  mc.castShadow = true; mc.receiveShadow = true; ma.receiveShadow = true;
+  g.add(mc, ma);
+  if (B.metal.p.length) { const mm = B.metal.mesh(matMetal); mm.castShadow = true; g.add(mm); }
+  // the trench of the road below: its retaining walls (the abutments under the deck) and floor, built like a tunnel's open cutting
+  for (const c of st.cuts || []) { if (!c.quads.length) continue; try { const t = buildTunnel(st, c); if (t) g.add(t); } catch (e) { console.error('[bridges] trench', r.id, e); } }
+  addRiver(st, g);
+  return g;
+}
+const IN2 = q => inTiles(q.x, q.z);
 function buildDeck(st) {
+  if (!st.rec.f) return buildRoadDeck(st);
   const r = st.rec, p = r.p, n = p.length / 2;
   for (let k = 0; k < n; k++) if (!inTiles(p[2 * k], p[2 * k + 1])) return null;   // (see initStructs)
   const g = new THREE.Group(); g.name = 'struct_' + r.id;
@@ -611,31 +1000,44 @@ function buildDeck(st) {
   const mc = conc.mesh(matConc), ma = asph.mesh(matAsph);
   mc.castShadow = true; mc.receiveShadow = true; ma.receiveShadow = true;
   g.add(mc, ma);
+  addRiver(st, g);
+  return g;
+}
+function addRiver(st, g) {
+  const r = st.rec;
   // the river: a bed strip and the water, under the deck
   if (r.rv) {
     const water = new Buf(), bedb = new Buf();
     for (const rv of r.rv) {
-      const m = rv.length / 2;
+      const m = rv.length / 2, on = new Uint8Array(m), he = r.rw / 2 + 1.0, hw = r.rw * 0.4, hb = r.rw / 2 + 1.0, w = new THREE.Color(1, 1, 1);
+      const N = k => { const a = Math.max(0, k - 1), b = Math.min(m - 1, k + 1), dx = rv[2 * b] - rv[2 * a], dz = rv[2 * b + 1] - rv[2 * a + 1], l = hh(dx, dz) || 1; return [-dz / l, dx / l]; };
       for (let k = 0; k + 1 < m; k++) {
         const ax = rv[2 * k], az = rv[2 * k + 1], bx = rv[2 * k + 2], bz = rv[2 * k + 3], l = hh(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l;
-        const ca = chanBed(st, rv, k), cb = chanBed(st, rv, k + 1), hw = r.rw * 0.4;
+        const ca = chanBed(st, rv, k), cb = chanBed(st, rv, k + 1);
         if (waterHangs(ax, az, ca) || waterHangs(bx, bz, cb)) continue;   // past the end of the trench the water would hang in the air
-        const w = new THREE.Color(1, 1, 1);
-        quad(water, [ax + nx * hw, ca + WATER_UP, az + nz * hw], [bx + nx * hw, cb + WATER_UP, bz + nz * hw], [bx - nx * hw, cb + WATER_UP, bz - nz * hw], [ax - nx * hw, ca + WATER_UP, az - nz * hw], 0, 1, 0, w, [0, 0, 1, 0, 1, 1, 0, 1]);
-        const hb = r.rw / 2 + 1.0;
-        quad(bedb, [ax + nx * hb, ca + 0.04, az + nz * hb], [bx + nx * hb, cb + 0.04, bz + nz * hb], [bx - nx * hb, cb + 0.04, bz - nz * hb], [ax - nx * hb, ca + 0.04, az - nz * hb], 0, 1, 0, w);
+        // ... and so would its edges where the valley side falls away below the bed (the pool of the Oreto under Ponte Corleone ended as a slab in the air)
+        if (waterHangs(ax + nx * he, az + nz * he, ca - 0.6) || waterHangs(ax - nx * he, az - nz * he, ca - 0.6) || waterHangs(bx + nx * he, bz + nz * he, cb - 0.6) || waterHangs(bx - nx * he, bz - nz * he, cb - 0.6)) continue;
+        on[k] = 1;
+      }
+      // the water and its bed narrow to a point over the last two stretches of each run: the pool ended in a blunt rectangle on the valley floor
+      const fac = k => { let f = 1; for (const d of [1, 2]) { if (!(k - d >= 0 && on[k - d])) f = Math.min(f, (d - 1) / 2); if (!(k + d - 1 < m - 1 && on[k + d - 1])) f = Math.min(f, (d - 1) / 2); } return f; };
+      for (let k = 0; k + 1 < m; k++) {
+        if (!on[k]) continue;
+        const ax = rv[2 * k], az = rv[2 * k + 1], bx = rv[2 * k + 2], bz = rv[2 * k + 3], [nax, naz] = N(k), [nbx, nbz] = N(k + 1), fa = fac(k), fb = fac(k + 1);
+        const ca = chanBed(st, rv, k), cb = chanBed(st, rv, k + 1);
+        quad(water, [ax + nax * hw * fa, ca + WATER_UP, az + naz * hw * fa], [bx + nbx * hw * fb, cb + WATER_UP, bz + nbz * hw * fb], [bx - nbx * hw * fb, cb + WATER_UP, bz - nbz * hw * fb], [ax - nax * hw * fa, ca + WATER_UP, az - naz * hw * fa], 0, 1, 0, w, [0, 0, 1, 0, 1, 1, 0, 1]);
+        quad(bedb, [ax + nax * hb * fa, ca + 0.04, az + naz * hb * fa], [bx + nbx * hb * fb, cb + 0.04, bz + nbz * hb * fb], [bx - nbx * hb * fb, cb + 0.04, bz - nbz * hb * fb], [ax - nax * hb * fa, ca + 0.04, az - naz * hb * fa], 0, 1, 0, w);
       }
     }
     const mw = water.mesh(matWater), mb = bedb.mesh(matBed); mw.renderOrder = 2; mb.receiveShadow = true;
     g.add(mb, mw);
   }
-  return g;
 }
 let matLamp = null;
 const idHash = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
-function buildTunnel(st) {
+function buildTunnel(st, cut = st.cut) {
   const r = st.rec, g = new THREE.Group(); g.name = 'struct_' + r.id;
-  const { Q, seg, hw, W } = st.cut, m = Q.length, buf = new Buf(), road = new Buf(), lamps = new Buf(), M = TEX.asphalt.metres;
+  const { Q, seg, hw, W } = cut, m = Q.length, buf = new Buf(), road = new Buf(), lamps = new Buf(), M = TEX.asphalt.metres;
   // the concrete (src/wall-tex.js, concreteMaterial): a warm grey, a little warmer or cooler, lighter or darker from tunnel to tunnel; the texture darkens it to about the old flat grey
   const h0 = idHash(r.id), h1 = idHash(r.id + ':s'), tone = 0.95 + 0.1 * h0;
   const conc = (hex) => new THREE.Color(hex).lerp(new THREE.Color(hex).offsetHSL(-0.02, -0.03, 0), h1).multiplyScalar(tone);
@@ -651,7 +1053,8 @@ function buildTunnel(st) {
   const TOPS = 6, NOTOP = 9;   // horizontal faces: up the layer, clear of the foot; and no streaks
   const sideU = sg => (sg > 0 ? 0 : 211.7) + h0 * 97;   // the two walls of a cutting, and two tunnels, are not the same stretch of the texture
   // the top of the wall on side sg at vertex q: the ground just outside it, plus the parapet
-  const topAt = (q, sg) => { const x = q.x + q.nx * sg * (W + 0.3), z = q.z + q.nz * sg * (W + 0.3), t = rawAt(x, z, q); return [t + parOf(t - q.f), t]; };
+  // (under a bridge's deck the wall is its abutment: it stops under the girders)
+  const topAt = (q, sg) => { const x = q.x + q.nx * sg * (W + 0.3), z = q.z + q.nz * sg * (W + 0.3), t = rawAt(x, z, q), dk = r.k === 'b' ? deckAt(q.x + q.nx * sg * hw, q.z + q.nz * sg * hw) : NaN; return dk === dk ? [Math.max(q.f + 1, Math.min(t + parOf(t - q.f), dk - GIRDER)), t] : [t + parOf(t - q.f), t]; };
   let nextLamp = 6;
   const IN = q => inTiles(q.x, q.z);   // (see initStructs)
   for (let k = 0; k + 1 < m; k++) {
@@ -683,7 +1086,7 @@ function buildTunnel(st) {
       cq(A(a, o, a.f - 0.3), A(b, o, b.f - 0.3), A(b, o, b.f + 0.6), A(a, o, a.f + 0.6), -a.nx * sg, 0, -a.nz * sg, wallC, [ua, 0, 0.9, 1], [ub, 0, 0.9, 1], [ub, 0.9, 0, 1], [ua, 0.9, 0, 1], 0.95);
     } else if (s === 1) for (const sg of [1, -1]) {   // open cutting: a retaining wall each side, its coping a parapet over the ground beside it
       const mx = (a.x + b.x) / 2 + (a.nx + b.nx) / 2 * sg * hw, mz = (a.z + b.z) / 2 + (a.nz + b.nz) / 2 * sg * hw;
-      if (inOtherCut(r.id, mx, mz)) continue;   // inside the next carriageway's cutting
+      if (inOtherCut(cut.cid, mx, mz)) continue;   // inside the next carriageway's cutting
       const [ta, ga] = topAt(a, sg), [tb, gb] = topAt(b, sg), o = hw * sg, O = W * sg, nx = a.nx * sg, nz = a.nz * sg, ua = a.s + sideU(sg), ub = b.s + sideU(sg);
       const ha = ta - (a.f - 0.3), hb = tb - (b.f - 0.3);   // the wall's height from its foot
       cq(A(a, o, a.f - 0.3), A(b, o, b.f - 0.3), A(b, o, tb), A(a, o, ta), -nx, 0, -nz, wallC, [ua, 0, ha, 1], [ub, 0, hb, 1], [ub, hb, 0, 1], [ua, ha, 0, 1]);
@@ -696,6 +1099,7 @@ function buildTunnel(st) {
   for (let k = 0; k < m; k++) {
     const before = k > 0 ? seg[k - 1] : -1, after = k + 1 < m ? seg[k] : -1;
     if ((before === 1) === (after === 1) || before === 2 || after === 2 || !IN(Q[k])) continue;
+    if (Q[k].open) continue;   // the cutting goes on as the next bridge's (tools/bridge_profiles.py)
     const q = Q[k], tx = q.nz, tz = -q.nx;
     for (const sg of [1, -1]) {
       const [t] = topAt(q, sg), u = q.s + sideU(sg), h = t - (q.f - 0.3);
@@ -723,7 +1127,7 @@ function buildTunnel(st) {
     for (let i = 0; i < N; i++) {
       const o0 = os[i], o1 = os[i + 1], mid = c((o0 + o1) / 2, 0, 0.45);
       if (ts[i] <= yh + 0.01 && ts[i + 1] <= yh + 0.01) continue;
-      if (inOtherCut(r.id, mid[0], mid[2])) continue;
+      if (inOtherCut(cut.cid, mid[0], mid[2])) continue;
       cq(c(o0, yh, 0), c(o1, yh, 0), c(o1, ts[i + 1], 0), c(o0, ts[i], 0), -fx, 0, -fz, portC, P(o0, yh), P(o1, yh), P(o1, ts[i + 1]), P(o0, ts[i]), 0.95);   // face
       cq(c(o0, ts[i], 0), c(o1, ts[i + 1], 0), c(o1, ts[i + 1], 0.9), c(o0, ts[i], 0.9), 0, 1, 0, capC, T(o0, 0), T(o1, 0), T(o1, 0.9), T(o0, 0.9));       // coping
       const b0 = Math.min(yh, gs[i] - 0.6), b1 = Math.min(yh, gs[i + 1] - 0.6);

@@ -14,6 +14,7 @@ import { speciesFor, SP } from './species.js';
 import { treeGeo } from './treegeo.js';
 import { treeDetail } from './tree-detail.js';
 import { treeCleared, TREE_CLEAR } from './tree-clear.js';
+import { propBlocked } from './bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
 import { buildParkedModels, makeMaterial } from '../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
 import { BUS_STOPS } from '../assets/traffic/bus-routes.js';
 import { placed as rampZones } from './ramp-spots.js';   // the road works around the ramps: no parked cars inside (src/ramps.js)
@@ -1505,6 +1506,7 @@ function* generate(S, BUD) {
   const res = { buckets, colls, stats, decals: [], rails: null, wires: null };
   function put(model, x, y, z, rot = 0, s = 1, col = null) {
     const m = MODELS[model]; if (!m) return;
+    if (propBlocked(x, z, 1.6, TREE_LIKE.has(model) || model === 'macchia' || model === 'shrub')) return;   // (decided as anywhere else, only not put)
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
     if (park && PARKED_TAKEN.has(slot)) return;
     if (park) {   // a parked car the lapa knocked somewhere stays there for the session, also when its tile is built again
