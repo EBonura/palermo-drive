@@ -310,3 +310,28 @@ function buildSemaforo() {
   return end('il Semaforo');
 }
 BUST_LANDMARKS.push({ name: 'il Semaforo', x: SEM.x, z: SEM.z, radius: 12, skipIds: ['r3785516.0', 'w285434412', 'w285438320', 'w285443911'], build: buildSemaforo, walls: ringSegs([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [SEM.x + 7 * u * SEM.f[1] + 6 * v * SEM.f[0], SEM.z - 7 * u * SEM.f[0] + 6 * v * SEM.f[1]])) });
+
+// Monreale: the Immacolata in Piazza Guglielmo before the Duomo (OSM n3074967308). Photos: alamy "statue in front of the historic Cathedral
+// of Santa Maria Nuova", dreamstime "statue of the Immaculate in front of Monreale Cathedral": a white marble Virgin, hands to her breast, a
+// metal crown and a ring of stars, on a tall moulded baroque pedestal with a putto at each corner of its upper die. Facing the square (a guess).
+const IMM_M = { x: -6110, z: 3745, f: [-0.94, 0.34] };
+TREE_CLEAR.push([IMM_M.x, IMM_M.z, 3]);
+function buildImmMonreale() {
+  mats();
+  const P = IMM_M, y = groundY(P.x, P.z), M = frame(P.x, y, P.z, P.f[0], P.f[1]), W = '#e3ddd0', S = '#d2cab9';
+  begin(y);
+  bx('flat', M, -1.3, 1.3, -0.4, 0.2, -1.3, 1.3, { c: '#bdb5a4' });   // the step
+  bx('flat', M, -1.05, 1.05, 0.2, 0.55, -1.05, 1.05, { c: S });   // the base moulding
+  bx('flat', M, -0.9, 0.9, 0.55, 2.0, -0.9, 0.9, { c: W });   // the die
+  panel('bsPlate', 0.8, 0.9, { M, p: [0, 0.85, 0.91] });   // the inscription toward the square
+  bx('flat', M, -1.05, 1.05, 2.0, 2.25, -1.05, 1.05, { c: S });   // the cornice
+  bx('flat', M, -0.7, 0.7, 2.25, 2.95, -0.7, 0.7, { c: W });   // the upper die
+  bx('flat', M, -0.8, 0.8, 2.95, 3.12, -0.8, 0.8, { c: S });
+  for (const [px, pz] of [[-0.85, -0.85], [0.85, -0.85], [0.85, 0.85], [-0.85, 0.85]]) statue('bsMarble', mul(M, mul(tr(px, 2.25, pz), rotY(Math.atan2(px, pz)))), 0.62, { c: W });   // the putti
+  const H = 2.0, Y0 = 3.12;
+  statue('bsMarble', mul(M, tr(0, Y0, 0)), H, { c: '#eee9df' });   // the Virgin
+  cyl('flat', 0.1, 0.085, 0.09, 8, { M, p: [0, Y0 + 0.91 * H, 0], c: '#b89a48' });   // the crown
+  for (let k = 0; k < 12; k++) { const t = k / 12 * Math.PI * 2; sphere('flat', 0.035, { M, p: [Math.cos(t) * 0.3, Y0 + 0.86 * H + Math.sin(t) * 0.3, -0.06], c: '#c9a43a', seg: 5 }); }   // the ring of stars
+  return end('Immacolata, Monreale');
+}
+BUST_LANDMARKS.push({ name: 'Immacolata (Monreale)', x: IMM_M.x, z: IMM_M.z, radius: 3, build: buildImmMonreale, walls: ringSegs([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [IMM_M.x + 1.3 * (u * IMM_M.f[1] + v * IMM_M.f[0]), IMM_M.z + 1.3 * (-u * IMM_M.f[0] + v * IMM_M.f[1])])) });
