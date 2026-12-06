@@ -1,7 +1,7 @@
 // The colour grade: one last look over the whole picture (warm Sicilian sun, sun-bleached colours, deep shadows), folded into the tone mapping
 // that every material already runs, so it costs a few multiply-adds per pixel and no extra pass, render target or draw call.
 // It is three's ACES curve followed by a small curve on its result, written into the shader chunk before anything compiles (imported by main.js
-// right after src/shading.js). ?grade=off (or no parameter while the default is off) leaves the chunk as three ships it.
+// right after src/shading.js). Chosen in Opzioni (Filtru); ?grade=name overrides it for a session.
 // Styles: sole (light), estate (medium), cinema (strong, warm highlights and cool deep shadows), pellicola (faded warm film).
 import * as THREE from 'three';
 
@@ -15,16 +15,18 @@ const STYLES = {
 };
 const DEFAULT = 'off';   // the look the game ships with until a style is chosen
 
+// Each style gets a tone mapping mode of its own (three's other curves are never used by the game), so choosing one in Opzioni changes renderer.toneMapping:
+// three then relinks every material at its next draw, and a style already seen comes back at once from three's program cache.
+export const GRADES = ['off', 'sole', 'estate', 'cinema', 'pellicola'];
+const MODE = { off: THREE.ACESFilmicToneMapping, sole: THREE.ReinhardToneMapping, estate: THREE.CineonToneMapping, cinema: THREE.AgXToneMapping, pellicola: THREE.NeutralToneMapping };
+const FN = { sole: 'ReinhardToneMapping', estate: 'CineonToneMapping', cinema: 'AgXToneMapping', pellicola: 'NeutralToneMapping' };
 const q = new URLSearchParams(location.search).get('grade');
-export const GRADE = q === null ? DEFAULT : (q in STYLES || q === 'off' ? q : DEFAULT);
+export const URL_GRADE = GRADES.includes(q) ? q : null;   // ?grade= wins over the Opzioni choice, for comparing
+export const GRADE_DEFAULT = DEFAULT;
 
 const f = n => (+n).toFixed(4), v3 = a => `vec3( ${a.map(f).join(', ')} )`;
-if (GRADE !== 'off') {
-  const s = STYLES[GRADE], C = THREE.ShaderChunk;
-  const src = C.tonemapping_pars_fragment.replace('vec3 ACESFilmicToneMapping( vec3 color ) {', 'vec3 ACESFilmicToneMapping0( vec3 color ) {');
-  if (src !== C.tonemapping_pars_fragment) C.tonemapping_pars_fragment = src + `
-vec3 ACESFilmicToneMapping( vec3 color ) {
-	vec3 p = sqrt( ACESFilmicToneMapping0( color ) );   // to display space (gamma 2, close enough for a grade and cheaper than pow)
+const body = s => `
+	vec3 p = sqrt( ACESFilmicToneMapping( color ) );   // to display space (gamma 2, close enough for a grade and cheaper than pow)
 	float l = dot( p, vec3( 0.299, 0.587, 0.114 ) );
 	p = min( p * ${f(s.gain)}, vec3( 1.0 ) );   // white point
 	p = mix( p, p * p * ( 3.0 - 2.0 * p ), ${f(s.con)} );   // contrast: an S-curve, ends pinned
@@ -34,6 +36,14 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
 	float g = dot( p, vec3( 0.299, 0.587, 0.114 ) );
 	p = mix( vec3( g ), p, ${f(s.sat)} - ${f(s.bleach)} * hi );   // saturation, less of it where the sun bleaches
 	p = saturate( p );
-	return p * p;
-}`;
+	return p * p;`;
+{
+  const C = THREE.ShaderChunk; let src = C.tonemapping_pars_fragment, ok = true;
+  for (const n in FN) { const a = `vec3 ${FN[n]}( vec3 color ) {`; if (!src.includes(a)) ok = false; src = src.replace(a, `vec3 ${FN[n]}0( vec3 color ) {`); }
+  if (ok) C.tonemapping_pars_fragment = src + Object.keys(FN).map(n => `\nvec3 ${FN[n]}( vec3 color ) {${body(STYLES[n])}\n}`).join('\n');
 }
+
+let R = null, cur = DEFAULT;
+export function setGrade(name) { cur = URL_GRADE || (GRADES.includes(name) ? name : DEFAULT); if (R) R.toneMapping = MODE[cur]; }
+export function gradeRenderer(renderer) { R = renderer; setGrade(cur); }   // main.js, right after it sets the tone mapping
+addEventListener('pd-grade', e => setGrade(e.detail));   // the Opzioni row (src/ui.js)
