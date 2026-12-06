@@ -283,6 +283,7 @@ BUST_LANDMARKS.push({ name: 'Obelisco di Gibilrossa', x: GIB[0], z: GIB[1], radi
 // il Semaforo on the top of Monte Gallo: the old signal station, later a hermit's home. A weathered one-storey block with a cornice,
 // the white portal with orange stars, two arched windows each side, an octagonal tower on the roof. Replaces the tile block.
 const SEM = { x: -4411.5, z: -11277.5, f: [0.21, 0.978] };
+const SEM_ANNEX = [[1.9, 6.9, -10.9, -7.2, 5.8], [-7.3, -2.6, -17.9, -14.3, 5.5], [-7.7, -1.6, -10.4, -7.2, 3.7]];   // local boxes of the tile outbuildings (their tile ground floats too)
 TREE_CLEAR.push([SEM.x, SEM.z, 12]);
 function buildSemaforo() {
   mats();
@@ -300,6 +301,10 @@ function buildSemaforo() {
   cyl('flat', 2.0, 2.1, 4.4, 8, { M: T, p: [0, H, -1.2 / 1], c: '#dccdab' });   // the octagonal tower
   cyl('flat', 2.35, 2.35, 0.3, 8, { M: T, p: [0, H + 4.3, -1.2], c: '#e2d6bc' });   // its cornice
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; panel('bsSemWin', 0.75, 1.4, { M: mul(M, mul(tr(Math.sin(a) * 1.87, 0, Math.cos(a) * 1.87 - 1.2), rotY(a))), p: [0, H + 1.9, 0] }); }
+  for (const [u0, u1, v0, v1, h] of SEM_ANNEX) {   // the outbuildings behind, each levelled on its own patch of the summit
+    const g = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => groundY(SEM.x + u * SEM.f[1] + v * SEM.f[0], SEM.z - u * SEM.f[0] + v * SEM.f[1])), b = (Math.min(...g) + Math.max(...g)) / 2 - y, lo = Math.min(...g) - y - 0.5;
+    bx('flat', M, u0, u1, lo, b + h * 0.7, v0, v1, { c: '#cbbd9c' }); bx('flat', M, u0 - 0.1, u1 + 0.1, b + h * 0.7, b + h * 0.7 + 0.25, v0 - 0.1, v1 + 0.1, { c: '#ddd1b6' });
+  }
   return end('il Semaforo');
 }
-BUST_LANDMARKS.push({ name: 'il Semaforo', x: SEM.x, z: SEM.z, radius: 9, skipIds: ['r3785516.0'], build: buildSemaforo, walls: ringSegs([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [SEM.x + 7 * u * SEM.f[1] + 6 * v * SEM.f[0], SEM.z - 7 * u * SEM.f[0] + 6 * v * SEM.f[1]])) });
+BUST_LANDMARKS.push({ name: 'il Semaforo', x: SEM.x, z: SEM.z, radius: 12, skipIds: ['r3785516.0', 'w285434412', 'w285438320', 'w285443911'], build: buildSemaforo, walls: ringSegs([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [SEM.x + 7 * u * SEM.f[1] + 6 * v * SEM.f[0], SEM.z - 7 * u * SEM.f[0] + 6 * v * SEM.f[1]])) });
