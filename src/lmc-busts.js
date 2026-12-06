@@ -16,6 +16,7 @@ const BUSTS = [
   ['Nicola Balcescu', 666, -256], ['Giuseppe La Massa', 709, -236], ['Enrico Albanese', 695, -243], ['Giuseppe Garibaldi', 668, -248],
 ].map(([n, x, z]) => ({ n, x, z, to: [675, -205] }));
 BUSTS.push({ n: 'Benedetto Cairoli', x: -852, z: -1783, to: [-880, -1770] });
+BUSTS.push({ n: 'Giuseppe Pitrè', x: -675, z: -784, to: [-675, -760] });   // Piazza Sant'Oliva garden (OSM n4111865011; photo: "Giardino Pitrè, Piazza Sant'Oliva": a white bust on a tall pale shaft among hedges). Facing not verified
 for (const b of BUSTS) TREE_CLEAR.push([b.x, b.z, 1.6]);   // no generic tree or bollard on the pedestal
 
 let MATS = false;
