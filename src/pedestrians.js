@@ -1541,17 +1541,19 @@ export function createPedestrians(env) {
   // steps them. Each frame the traffic, where it writes a car's matrix, calls occupant() for each person aboard a car near the camera, and that writes one more
   // instance after the scripted ones into the same buffers: the same mesh, material, atlas and draw call (no shadow: they sit inside). The legs are hidden like any
   // seated passenger's (iB.w) and the car's own body covers the rest up to the windows; the glass lets them through (src/vehicles/cabin.js).
-  //   occupantsBegin(cam); occupant(who, x, hipY, z, th, fade) ...; occupantsEnd()      who: any whole number, the same every frame for the same person
+  //   occupantsBegin(cam); occupant(who, x, hipY, z, th, fade, law) ...; occupantsEnd()      who: any whole number, the same every frame for the same person; law: an officer
   const OCC_SIZE = 0.62, OCC_BRIGHT = 0.62, OCC_SUN = 0.35;   // three fifths of the crowd's size, whose heads are big, to fit under a car's roof (the carriages' passengers are 0.84), and in the shade of the roof behind tinted glass
   let sK = 0, occN = 0, occCast = null, occX = 0, occY = 0, occZ = 0;
   function occupantsBegin(cam) {
     occN = 0; occX = cam.position.x; occY = cam.position.y; occZ = cam.position.z;
     if (!occCast) { occCast = []; for (let i = 0; i < VARIANTS.length; i++) { const v = VARIANTS[i]; if (v.w[1] > 0 && !v.pair && !v.dog && !v.chair && !v.stroller && !v.run && !v.bare && !(v.h < 1.5) && !(v.hat && (v.hat.type === 'straw' || v.hat.type === 'helmet')) && i !== WCV && i !== HEALV && i !== CHAIRV) occCast.push(i); } if (!occCast.length) occCast.push(0); }   // ordinary people of the streets by day, one to a sprite
   }
-  function occupant(who, x, hipY, z, th, fade) {
+  // law: an officer (the patrol cars, src/vehicles/cabin.js CREW.law): the carabiniere, the one uniform of the cast, and nobody else while he is not in the atlas yet
+  const LAWV = VARIANTS.findIndex(v => v.id === 'carabiniere');
+  function occupant(who, x, hipY, z, th, fade, law) {
     if (occN >= OC) return;
-    let vi = occCast[who % occCast.length];
-    if (!atlas.farDone[vi]) { atlas.prioritise(vi); vi = occCast[(who >>> 4) % occCast.length]; if (!atlas.farDone[vi]) return; }   // not drawn into the atlas yet (the first seconds): somebody else, or the seat is empty for now
+    let vi = law && LAWV >= 0 ? LAWV : occCast[who % occCast.length];
+    if (!atlas.farDone[vi]) { atlas.prioritise(vi); if (vi === LAWV) return; vi = occCast[(who >>> 4) % occCast.length]; if (!atlas.farDone[vi]) return; }   // not drawn into the atlas yet (the first seconds): somebody else, or the seat is empty for now
     const dx = occX - x, dz = occZ - z, up = occY - hipY;
     if (up > 0 && up * up > 6 * (dx * dx + dz * dz)) return;   // seen from almost straight above (steeper than 68 degrees) nobody shows under the roof, and a sprite on edge is a line of stray texels through it
     const i = sK + occN++, dist = hyp2(dx, dz) || 1, wx = Math.sin(th), wz = Math.cos(th), s = (wx * dx + wz * dz) / dist, cc = (wx * dz - wz * dx) / dist;

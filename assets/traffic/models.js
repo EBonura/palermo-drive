@@ -4,7 +4,8 @@
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
 import * as THREE from 'three';
 import { SHARE } from '../../src/mat-share.js';
-import { surfTraffic, SURF_TRAFFIC_KEY, SURF, VSURF, bakeShade } from '../../src/vehicles/surface.js';
+import { surfTraffic, SURF_TRAFFIC_KEY, SURF, VSURF, OCCUPANTS, bakeShade } from '../../src/vehicles/surface.js';
+import { cabinTris, SEAT_COLOUR, FLOOR_COLOUR, CREW } from '../../src/vehicles/cabin.js';
 import { Panels, drawPeriodShape } from '../../src/vehicles/period-cars.js';
 
 const cc = new Map();
@@ -75,7 +76,18 @@ class MB {
     g.setAttribute('tint', new THREE.Float32BufferAttribute(this.t, 1));
     g.computeVertexNormals(); // non-indexed: flat shading, which is what we want
     if (VSURF) this.bake(g);
+    if (this.cab) this.addCab(g);
     return g;
+  }
+  // The seats and the floor behind the glass (src/vehicles/cabin.js), added after the bake so the outside is shaded exactly as without them; the people are sprites.
+  addCab(g) {
+    const { floor, seat, seats } = this.cab, n0 = g.attributes.position.count, P = [...g.attributes.position.array, ...floor, ...seat], n = P.length / 3;
+    const C = new Float32Array(n * 3), T = new Float32Array(n), S = new Float32Array(n * 2), f = col(FLOOR_COLOUR), s = col(SEAT_COLOUR);
+    C.set(g.attributes.color.array); T.set(g.attributes.tint.array); S.set(g.attributes.surf.array);
+    for (let i = n0; i < n; i++) { const c = i < n0 + floor.length / 3 ? f : s; C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b; S[i * 2] = SURF.occ; }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    g.setAttribute('tint', new THREE.BufferAttribute(T, 1)); g.setAttribute('surf', new THREE.BufferAttribute(S, 2));
+    g.computeVertexNormals(); g.userData.seats = seats; g.userData.crew = this.crew || 0;
   }
   // The surfaces (src/vehicles/surface.js), once a model: the class and the wear of every vertex in `surf`, the occlusion and the paint's tone in the colours. No
   // triangle is added, and the material is the one it was. A parked car's lamps are out for good: its lenses are the classes that mirror and do not glow.
@@ -123,7 +135,8 @@ class MBPanels extends Panels {
   constructor(b, trim, bright) { super(); this.b = b; this.trim = trim; this.bright = bright || []; }
   face(part, pts, out) {
     const name = part.slice(part.indexOf('/') + 1), m = PART[name] ?? this.trim, t = m === 1 ? 1 : 0, p = this.wound(pts, out), b = this.b;
-    const k = t ? SURF.paint : this.bright.includes(name) ? SURF.chrome : PART_KIND[name] || KIND.get(m) || SURF.plastic, c = t ? WHITE : k === SURF.chrome ? BRIGHT : m;
+    let k = t ? SURF.paint : this.bright.includes(name) ? SURF.chrome : PART_KIND[name] || KIND.get(m) || SURF.plastic; const c = t ? WHITE : k === SURF.chrome ? BRIGHT : m;
+    if (k === SURF.glass && b.cab) k = SURF.pane;   // a car whose cabin shows: its glass is drawn deeper, so the seats and the people win in front of it
     for (let i = 1; i < p.length - 1; i++) for (const v of [p[0], p[i], p[i + 1]]) { b.p.push(v[0], v[1], v[2]); b.c.push(c.r, c.g, c.b); b.t.push(t); b.s.push(k); }
   }
 }
@@ -135,7 +148,9 @@ function carWheel(b, x, z, r, w, n = 10) {
   b.face(B, ctr, VSURF ? WALL : TYRE, 0); b.face(A, ctr, TYRE, 0); b.face(ring(x + s * (w / 2 + 0.012), r * 0.6), ctr, HUB, 0);   // (the inner wall: seen under the car when it is in the air or on its roof)
 }
 function hatch(o, trim = o.trim || DARK) {
-  const b = new MB(o.surface); drawPeriodShape(o.shape, LITE_WHEELS ? { ...o, lite: true } : o, new MBPanels(b, trim, VSURF ? o.bright : null));
+  const b = new MB(o.surface);
+  if (CABINS && o.cab && !LITE_WHEELS) b.cab = cabinTris(o.cab);   // (before the shape: its glass becomes panes)
+  drawPeriodShape(o.shape, LITE_WHEELS ? { ...o, lite: true } : o, new MBPanels(b, trim, VSURF ? o.bright : null));
   for (const s of [1, -1]) for (const z of [o.wheelbase / 2, -o.wheelbase / 2]) carWheel(b, s * o.trackWidth / 2, z, o.wheelRadius, o.wheelWidth);
   return b;
 }
@@ -145,9 +160,18 @@ const PUNTO = car('family-hatch', 1.69, 1.48, 4.06, 2.54, 1.46, 0.3, 0.2, 0.88, 
 const SMART = { ...car('cinquino', 1.36, 1.3, 2.75, 1.8, 1.14, 0.25, 0.14, 0.78), bright: ['doorHandle', 'mirror_L', 'mirror_R'], surface: { age: 0.45, fade: 0.1 } };   // chrome handles and mirror backs, as in the sixties
 const SEDAN = car('saloon', 1.78, 1.46, 4.5, 2.66, 1.56, 0.31, 0.2, 0.9);
 const VAN = { ...car('forward-van', 1.82, 1.92, 4.45, 2.5, 1.6, 0.32, 0.21, 1.02, col('#b9bcc0')), surface: { age: 0.5, dust: 0.3, dustTop: 0.6, fade: 0.1 } };
+// Where the people sit in the moving ones (src/vehicles/cabin.js; the parked ones are empty): the driver on the left, the eyes 0.35 m behind the top of the screen (zWT of the
+// shape in src/vehicles/period-cars.js) and at two thirds of the glass, as src/vehicles/vehicle-construction.js puts a family's. front: the two front seats only.
+const cabOf = (o, zWT, front = false, z1 = o.wheelbase / 2 - 0.3) => ({ front, z1, z0: -o.L / 2 + 0.12, halfWidth: o.W / 2 - 0.12, yFoot: o.beltlineHeight - 0.06,
+  eye: [o.W * 0.18, Math.min(o.H - 0.18, o.beltlineHeight + 0.02 + (o.H - 0.08 - o.beltlineHeight) * 0.64), zWT - 0.35] });
+PANDA.cab = cabOf(PANDA, 0.45); PUNTO.cab = cabOf(PUNTO, 0.37); SMART.cab = cabOf(SMART, 0.33, true); SEDAN.cab = cabOf(SEDAN, 0.29);
+VAN.cab = cabOf(VAN, 1.695, true, 1.9);   // the forward-control van: the driver over the front wheels, the load behind
+// The cabins are built only for the traffic's own pools (src/traffic.js), not for the races, the parked cars or a car the player has taken: withCabins(build).
+let CABINS = false;
+export function withCabins(build) { CABINS = OCCUPANTS && VSURF; try { return build(); } finally { CABINS = false; } }
 
 function taxi() {
-  const b = hatch(SEDAN);
+  const b = hatch(SEDAN); b.crew = CREW.driver;
   b.box(-0.27, 0.27, SEDAN.H, SEDAN.H + 0.17, -0.12, 0.2, col('#f0e7b8'));
   b.box(-0.28, 0.28, SEDAN.H + 0.05, SEDAN.H + 0.1, -0.125, 0.205, BLACK);
   // a pale band along the doors so it reads as a taxi from a distance
@@ -574,6 +598,10 @@ export function carrettoDecalGeometry() {
 export const CARRETTO = CT;
 export const carrettoModel = () => carretto();   // the cart and its horse as one geometry (the standing one, src/carretto.js, uses it too)
 
+// One car of buildModels on its own, without a cabin: the one the player has taken (src/traffic.js takeVehicle), whose glass is as it was.
+const ONE = { panda: () => hatch(PANDA), punto: () => hatch(PUNTO), smart: () => hatch(SMART), taxi, van };
+export function buildModel(name) { return ONE[name] ? ONE[name]().geometry() : null; }
+
 export function buildModels() {
   const g = b => b.geometry ? b.geometry() : b, vespaG = g(scooter());
   return {
@@ -626,4 +654,4 @@ export function busSignGeometry(coach = false) {
   return g;
 }
 
-export { kind, MB, col, wheel, hatch, bus, coach, apePick, SEDAN, PUNTO, PANDA, DARK, GLASS, WHITE, BLACK, LAMP, TAIL, SKIN };
+export { kind, MB, col, wheel, hatch, bus, coach, apePick, SEDAN, PUNTO, PANDA, DARK, GLASS, WHITE, BLACK, LAMP, TAIL, SKIN, CREW };

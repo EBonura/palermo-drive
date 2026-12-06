@@ -2,7 +2,7 @@
 // Same conventions as models.js: +z forward, y up, one non-indexed geometry with per-vertex colour and a `tint`
 // attribute (1 = multiplied by the per-instance colour). Generic liveries only: no crests, names or real logos.
 import * as THREE from 'three';
-import { kind, MB, col, wheel, hatch, coach, apePick, SEDAN, DARK, GLASS, WHITE, BLACK, LAMP } from './models.js';
+import { kind, MB, col, wheel, hatch, coach, apePick, SEDAN, DARK, GLASS, WHITE, BLACK, LAMP, CREW } from './models.js';
 import { SURF } from '../../src/vehicles/surface.js';
 
 const BLUE = col('#1b3f94'), RED = col('#b3202a'), BAR = col('#1a1b1e'), LBLUE = col('#2f62ff'), LRED = col('#ff3030');
@@ -30,7 +30,7 @@ function bonnetStripe(b, hw, c) {
 const FLANK = SEDAN.trackWidth / 2 + SEDAN.wheelWidth / 2 - 0.005;   // just proud of the doors
 // Polizia: white body, blue band on the doors and a blue stripe over the bonnet. Instance colour stays white-ish.
 function polizia() {
-  const b = hatch(SEDAN);
+  const b = hatch(SEDAN); b.crew = CREW.law;   // two officers in front (src/vehicles/cabin.js), when the traffic builds it with its cabin
   for (const s of [1, -1]) {
     b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.7, 0.8, -2.0, 1.7, BLUE);
     b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.8, 0.82, -2.0, 1.55, WHITE);
@@ -41,7 +41,7 @@ function polizia() {
 }
 // Carabinieri-style: dark blue body (instance colour) with one red stripe along the flanks.
 function carab() {
-  const b = hatch(SEDAN);
+  const b = hatch(SEDAN); b.crew = CREW.law;   // two officers in front (src/vehicles/cabin.js), when the traffic builds it with its cabin
   for (const s of [1, -1]) b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.71, 0.8, -2.0, 1.7, RED);
   bonnetStripe(b, 0.04, RED);
   bar(b, SEDAN.H, 0, 0.36);
@@ -103,6 +103,8 @@ const teamBus = coach;
 // the parked patrol car of Piazza Bellini (src/dancers.js): the polizia model on its own, no light bar glow, no chase
 export const buildPolizia = () => polizia().geometry();
 
+// One patrol car on its own, without a cabin: the one the player has taken (src/traffic.js takeVehicle).
+export function buildPoliceModel(name) { return name === 'polizia' ? polizia().geometry() : name === 'carab' ? carab().geometry() : null; }
 export function buildPoliceModels() {
   return { polizia: polizia().geometry(), carab: carab().geometry(), apePol: apePol().geometry(), monopattino: monopattino().geometry(), teamBus: teamBus().geometry() };
 }

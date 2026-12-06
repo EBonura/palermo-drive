@@ -68,4 +68,21 @@ assert.ok(dark[0] > 0.25 && dark[6] < 0.03 && wear[6] < 0 && wear[0] > 0, 'dark 
   // the shader lines go into the traffic's material once, and share the one uniform
   const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>', fragmentShader: 'uniform float roughness;\nuniform float metalness;\n#include <lights_physical_pars_fragment>\nvoid main() {\n#include <color_fragment>\n#include <opaque_fragment>\n}' };
   surfTraffic(sh); assert.equal(sh.uniforms.uVehEnv, VEH_ENV); assert.ok(!/sampler2D|texture2D/.test(sh.fragmentShader), 'no texture read'); assert.ok(/vehLook\( normal \)/.test(sh.fragmentShader) && /vVehB =/.test(sh.vertexShader)); }
+// every family has its cabin now; the delivery van's is the front seats only (no bench: 22 triangles, two seats)
+for (const id of Object.keys(VEHICLE_FAMILIES)) assert.ok(VEHICLE_FAMILIES[id].surface?.occupants, id + ': a cabin');
+{ const off = buildParametricTrafficGeometry('delivery-minivan', { lodLevel: 1, shell: true, occupants: false }), on = buildParametricTrafficGeometry('delivery-minivan', { lodLevel: 1, shell: true });
+  assert.equal(on.attributes.position.count / 3 - off.attributes.position.count / 3, 22, 'the van: two seat backs and the floor'); assert.equal(on.userData.seats.length, 2, 'the van: two seats'); }
+// the traffic's own cars (assets/traffic/models.js): a cabin only with withCabins, added after the bake so the outside is shaded as without it; never in the parked ones
+globalThis.location ??= { search: '' };   // (src/mat-share.js reads the query string at import)
+{ const M = await import('../../assets/traffic/models.js'), PM = await import('../../assets/traffic/police-models.js');
+  const on = { ...M.withCabins(M.buildModels), ...M.withCabins(PM.buildPoliceModels) }, off = { ...M.buildModels(), ...PM.buildPoliceModels() }, parked = M.buildParkedModels();
+  const want = { panda: [28, 4, 0], punto: [28, 4, 0], smart: [22, 2, 0], taxi: [28, 4, M.CREW.driver], van: [22, 2, 0], polizia: [28, 4, M.CREW.law], carab: [28, 4, M.CREW.law] };
+  for (const [id, [tris, seats, crew]] of Object.entries(want)) {
+    const a = on[id], b = off[id], n = b.attributes.position.count;
+    assert.equal(a.attributes.position.count - n, tris * 3, id + ': cabin triangles'); assert.equal(a.userData.seats.length, seats, id + ': seats'); assert.equal(a.userData.crew, crew, id + ': crew');
+    assert.ok(!b.userData.seats && !parked[id]?.userData.seats && !(M.buildModel(id) ?? PM.buildPoliceModel(id)).userData.seats, id + ': none without');
+    assert.deepEqual(a.attributes.color.array.slice(0, n * 3), b.attributes.color.array, id + ': the outside shaded as before');
+    const S = a.attributes.surf.array; let pane = 0; for (let i = 0; i < S.length; i += 2) { if (S[i] === SURF.glass) assert.fail(id + ': glass left'); if (S[i] === SURF.pane) pane++; }
+    assert.ok(pane > 0, id + ': panes'); for (const p of a.userData.seats) assert.ok(p.every(Number.isFinite) && p[1] > 0.4 && p[1] < 1.2, id + ': a seat inside the car'); }
+  for (const id of ['bus', 'vespa', 'apePick']) assert.ok(!on[id].userData.seats, id + ': no cabin'); }
 console.log('vehicle-surface: ok');
