@@ -113,7 +113,14 @@ class MB {
 
 // ------------------------------------------------------------------ models
 const MODELS = {}; // name -> { geo, mat: 'std'|'dbl', tint }
-const SPRITE_CELLS = 6, SPRITES = { spr_grass: [0, 1.3, 1.3], spr_weed: [1, 1.6, 1.6], spr_cane: [2, 3.6, 3.6], spr_bush: [3, 2.3, 2.3], spr_pear: [4, 2.4, 2.4], spr_fennel: [5, 2.3, 2.3] };
+const SPRITE_COLS = 8, SPRITE_ROWS = 3;   // the strip of 2D plants: name -> [column, row, size in metres]
+const SPRITES = { spr_grass: [0, 0, 1.3], spr_grass_b: [1, 0, 1.1], spr_oats: [2, 0, 1.6], spr_weed: [3, 0, 1.6], spr_weed_b: [4, 0, 1.7], spr_cane: [5, 0, 3.6], spr_cane_b: [6, 0, 3.2], spr_cane_c: [7, 0, 3.6],
+  spr_bush: [0, 1, 2.3], spr_lentisk: [1, 1, 2.4], spr_pear: [2, 1, 2.4], spr_pear_b: [3, 1, 2.0], spr_fennel: [4, 1, 2.3], spr_fennel_b: [5, 1, 2.1], spr_thistle: [6, 1, 1.7], spr_agave: [7, 1, 1.9],
+  spr_daisies: [0, 2, 1.1], spr_ailanthus: [1, 2, 2.6] };
+// what grows where: on the open lots (mostly the small things), and at the foot of a wall (the tall ones). Picked by a fixed hash, so a name listed twice is twice as common.
+const SPR_LOT = ['spr_grass', 'spr_grass', 'spr_grass_b', 'spr_grass_b', 'spr_oats', 'spr_oats', 'spr_weed', 'spr_weed_b', 'spr_daisies', 'spr_daisies', 'spr_fennel', 'spr_fennel_b', 'spr_thistle', 'spr_thistle', 'spr_ailanthus', 'spr_bush', 'spr_lentisk', 'spr_pear', 'spr_pear_b', 'spr_agave'];
+const SPR_WALL = ['spr_cane', 'spr_cane_b', 'spr_cane_c', 'spr_cane', 'spr_bush', 'spr_lentisk', 'spr_bush', 'spr_pear', 'spr_pear_b', 'spr_ailanthus', 'spr_ailanthus', 'spr_weed_b', 'spr_fennel_b', 'spr_oats'];
+const SPR_CANE = ['spr_cane', 'spr_cane_b', 'spr_cane_c'];
 const def = (name, mb, o = {}) => { MODELS[name] = { geo: mb.geo(), mat: o.dbl ? 'dbl' : 'std', tint: !!o.tint }; };
 
 const GLASS = C('#262e35'), TYRE = C('#1a1a1c'), WHITE = C('#ffffff'), BLACKMET = C('#26262b');
@@ -372,10 +379,10 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts, about 240 triangles, near-white so the tint of the place colours it
   MODELS.macchia = { geo: treeGeo('macchia'), mat: 'tree', tint: true };
   // The weeds of the empty lots are 2D: one upright quad each, turned to the camera by its material (MATS.sprite), a cell of the strip assets/textures/sprites/scrub.png
-  // (drawn by tools/textures/sprites.py: dry grass, a green clump, canes, bramble, prickly pear, dry wild fennel). [cell, width m, height m]
-  for (const [n, [cell, w, h]] of Object.entries(SPRITES)) {
-    const g = new THREE.BufferGeometry(), P = [], U = [], N = [], u0 = (cell + 0.008) / SPRITE_CELLS, u1 = (cell + 0.992) / SPRITE_CELLS;
-    for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push((x - 0.5) * w, y * h, 0); U.push(u0 + (u1 - u0) * x, 0.008 + 0.984 * y); N.push(0, 1, 0); }
+  // (painted by tools/textures/sprites.py; SPRITES lists them)
+  for (const [n, [col, row, w]] of Object.entries(SPRITES)) {
+    const g = new THREE.BufferGeometry(), P = [], U = [], N = [], u0 = (col + 0.004) / SPRITE_COLS, u1 = (col + 0.996) / SPRITE_COLS, v0 = 1 - (row + 0.996) / SPRITE_ROWS, v1 = 1 - (row + 0.004) / SPRITE_ROWS;
+    for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push((x - 0.5) * w, y * w, 0); U.push(u0 + (u1 - u0) * x, v0 + (v1 - v0) * y); N.push(0, 1, 0); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
     MODELS[n] = { geo: g, mat: 'sprite', tint: true };
   }
@@ -691,10 +698,11 @@ function spriteMaterial() {
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\ntransformedNormal = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );')
       .replace('#include <project_vertex>', `vec4 bbO = modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
 vec3 bbU = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), bbR = normalize( cross( bbU, vec3( 0.0, 0.0, 1.0 ) ) );
-vec4 mvPosition = bbO + vec4( ( bbR * transformed.x + bbU * transformed.y ) * length( instanceMatrix[ 1 ].xyz ), 0.0 );
+float bbF = fract( sin( dot( instanceMatrix[ 3 ].xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) < 0.5 ? -1.0 : 1.0;   // every other plant is the picture mirrored
+vec4 mvPosition = bbO + vec4( ( bbR * transformed.x * bbF + bbU * transformed.y ) * length( instanceMatrix[ 1 ].xyz ), 0.0 );
 gl_Position = projectionMatrix * mvPosition;`);
   };
-  m.customProgramCacheKey = () => 'scrub-sprite';
+  m.customProgramCacheKey = () => 'scrub-sprite-2';
   return m;
 }
 const MATS = {
@@ -2803,7 +2811,7 @@ function* generate(S, BUD) {
             t += 0.9 + g1 * 1.8; if (g3 > 0.78 || t > L - 0.4) continue;
             const o = 0.7 + g2 * 1.3, x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
             if (!S.inBounds(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z)) continue;
-            put(g3 < 0.34 ? 'spr_cane' : g3 < 0.56 ? 'spr_bush' : g3 < 0.68 ? 'spr_pear' : 'spr_weed', x, gy(x, z), z, 0, 0.85 + 0.5 * g2, C('#ffffff').multiplyScalar(0.85 + 0.25 * g1));
+            put(SPR_WALL[Math.floor(hash3(q * 0.9 + ax, az * 0.31, 24.4) * SPR_WALL.length) % SPR_WALL.length], x, gy(x, z), z, 0, 0.8 + 0.6 * g2, C('#ffffff').setRGB(0.82 + 0.3 * g1, 0.86 + 0.24 * g2, 0.74 + 0.3 * g3));
           }
         }
       }
@@ -2838,7 +2846,8 @@ function* generate(S, BUD) {
           const h2 = hash3(gx * 1.57, gz * 0.39, 16.6), h3 = hash3(gx * 0.43, gz * 0.77, 17.7), x = (gx + h2 - 0.5) * ST, z = (gz + h3 - 0.5) * ST;
           if (!S.inBounds(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 0.4)) continue;
           const u = hash3(gx, gz, 18.8), canes = vn(gx * ST * 1.6 + 400, gz * ST * 1.6 - 170) > 0.74 && u < 0.6;   // canes come in stands (a 30 m noise), not one by one
-          put(canes ? 'spr_cane' : u < 0.42 ? 'spr_grass' : u < 0.66 ? 'spr_weed' : u < 0.8 ? 'spr_fennel' : u < 0.93 ? 'spr_bush' : 'spr_pear', x, gy(x, z), z, 0, 0.75 + 0.6 * h2, C('#ffffff').multiplyScalar(0.84 + 0.26 * h3)); sn++;
+          const list = canes ? SPR_CANE : SPR_LOT, h4 = hash3(gx * 0.27, gz * 1.91, 19.9);
+          put(list[Math.floor(hash3(gx * 1.11, gz * 0.67, 20.2) * list.length) % list.length], x, gy(x, z), z, 0, 0.7 + 0.7 * h2 * h2 + 0.15 * h4, C('#ffffff').setRGB(0.82 + 0.3 * h3, 0.86 + 0.24 * h4, 0.74 + 0.3 * h2)); sn++;
         }
       }
       stats.sprites_plots = sn;
@@ -3440,7 +3449,7 @@ function* generate(S, BUD) {
 // How far (m) each model is drawn; the cell meshes are culled by distance in the scene's onBeforeRender
 const FAR = { bag_pile3: 260, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 220, bag_pile1: 220, bag_pile2: 220, bin_over: 380, cardboard: 220, dump_mattress: 260, dump_fridge: 260, dump_chair: 260, dump_sofa: 260, dump_wreck: 260, litter0: 110, litter1: 110, litter_cafe: 110, mwaste0: 160, mwaste1: 160, mcrates: 200, cafe_set: 280, cafe_set_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
   signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
-  shrub: 350, macchia: 450, spr_grass: 240, spr_weed: 240, spr_cane: 420, spr_bush: 360, spr_pear: 360, spr_fennel: 300, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
+  shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
 // distance (m, from the camera to a cell's culling sphere) beyond which the trees and bushes of a cell are drawn in their far versions: in practice the cell you are in and the ones you touch keep the full ones
 const LOD_D = 40;
@@ -3479,7 +3488,7 @@ function* instantiate(res, parent, BUD) {
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
       im.castShadow = !/^(bags|spr_\w+)$/.test(name); im.receiveShadow = true;
-      im.userData.kind = name; /* [day/night] src/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? 450) * PFAR; if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
+      im.userData.kind = name; /* [day/night] src/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? (SPRITES[name] ? 130 + 80 * SPRITES[name][2] : 450)) * PFAR;   // (a 2D plant is drawn as far as its size carries) if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
       if (name === 'billboard') {   // its two lamps light at night like the lamps on wires (src/daynight.js reads userData.lampPts: x, ground y, z, height of the lens)
         const lp = [];
         for (let i = 0; i < n; i++) { const r = e.m[i * 5 + 3], c = Math.cos(r), s = Math.sin(r); for (const lx of BB_LAMPS) lp.push(e.m[i * 5] + lx * c + 0.94 * s, e.m[i * 5 + 1], e.m[i * 5 + 2] - lx * s + 0.94 * c, BB_LAMP_Y); }

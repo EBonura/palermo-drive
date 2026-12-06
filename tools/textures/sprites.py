@@ -61,12 +61,18 @@ def finish(im):
     return Image.fromarray((np.clip(out,0,1)*255).astype(np.uint8),'RGBA')
 R=math.radians
 
-def cane():
-    im,d=new(); rnd=random.Random(3)
+def cane(v=0):
+    im,d=new(); rnd=random.Random(3+v*7)
     LEAF=(128,156,96); STALK=(176,174,96); DRY=(196,176,116); PLUME=(222,210,182)
     back=[(-9,-24,92,0),(-3,-11,106,1),(3,4,112,0),(9,19,98,1),(14,31,78,0),(-14,-33,74,0)]
     mid=[(-6,-17,100,1),(4,11,104,1),(-11,-27,70,0),(11,30,66,0)]
     front=[(-1,-4,88,0),(8,22,84,0),(1,2,60,0),(-5,-14,64,0)]
+    if v==1:   # a young stand: fewer canes, all green, leaning one way, no plumes yet
+        LEAF=(116,160,90); DRY=LEAF
+        back=[(-6,-8,96,0),(2,10,108,0),(8,24,90,0)]; mid=[(-3,2,100,0),(5,18,82,0),(-9,-16,70,0)]; front=[(0,8,76,0),(6,30,58,0),(-4,-6,56,0)]
+    if v==2:   # an old dry stand, mostly straw, many plumes
+        LEAF=(170,166,104); STALK=(190,176,110)
+        back=[(-10,-20,100,1),(-2,-6,114,1),(6,10,108,1),(12,26,92,0)]; mid=[(-7,-14,96,1),(3,6,100,0),(10,20,84,1)]; front=[(-3,-9,80,0),(5,14,74,0),(0,0,64,0)]
     for layer,stalks in enumerate((back,mid,front)):
         dk=DEPTH[layer]
         for k,(x0,deg,L,pl) in enumerate(stalks):
@@ -84,7 +90,7 @@ def cane():
             else: leaf(d,pts[-1][0],pts[-1][1],a,16,4.2,tone(LEAF,dk),bend=R(deg)*0.8)
     return finish(im)
 
-def pear():
+def pear(v=0):
     im,d=new()
     PAD=(118,150,104); OLD=(138,132,90); FR=[(186,70,58),(206,150,60),(160,70,116)]
     def pad(cx,cy,rx,ry,rot,dk,base=PAD,fruit=()):
@@ -99,6 +105,12 @@ def pear():
         for (ang,fi) in fruit:
             t=R(ang)+a; fx=cx+math.sin(t)*(rx+1.6); fy=cy-math.cos(t)*(ry+2.0); fc=tone(FR[fi],dk+0.04)
             blob(d,fx,fy,2.5,3.8,math.degrees(t),tone(fc,0.74)); blob(d,fx-0.5,fy-0.5,1.9,3.1,math.degrees(t),fc); d.dot(fx-0.9,fy-1.1,0.6,tone(fc,1.25))
+    if v==1:   # a younger plant, lopsided, in flower (yellow) instead of fruit
+        FR[0]=FR[1]=FR[2]=(226,196,70)
+        pad(60,110,12,15,-6,0.7,mix(OLD,PAD,0.4)); pad(42,90,12,16,-34,0.72); pad(74,88,13,17,16,0.8)
+        pad(26,68,11,15,-26,0.84,fruit=[(-20,0),(14,0)]); pad(52,66,11,15,2,0.9); pad(92,64,12,16,34,0.86,fruit=[(10,0)])
+        pad(70,58,11,15,-10,0.96); pad(60,36,10,13,-4,1.0,fruit=[(-24,0),(4,0),(30,0)]); pad(108,42,9,12,30,0.94,fruit=[(0,0)]); pad(86,30,9,12,12,1.0,fruit=[(-14,0),(20,0)])
+        return finish(im)
     pad(64,110,12,15,0,0.7,OLD)
     pad(44,92,13,17,-32,0.66,mix(OLD,PAD,0.5)); pad(84,92,13,17,30,0.66); pad(64,84,13,17,-2,0.8)
     pad(27,70,12,16,-30,0.8,fruit=[(-30,0),(5,1)]); pad(101,70,12,16,32,0.8,fruit=[(28,0),(-8,2)])
@@ -108,10 +120,11 @@ def pear():
     pad(62,40,10,13,4,1.0,fruit=[(-20,0),(18,1)])
     return finish(im)
 
-def bush():
-    im,d=new(); rnd=random.Random(11)
+def bush(v=0):
+    im,d=new(); rnd=random.Random(11+v)
     G=(92,124,62); CANE=(120,96,70)
     clumps=[(64,58,15),(48,70,16),(80,70,16),(34,90,17),(64,86,20),(94,90,17),(22,108,13),(46,108,18),(72,110,19),(98,108,16),(112,112,10)]
+    if v==1: G=(84,112,66); clumps=[(40,84,15),(66,78,17),(92,86,15),(20,104,13),(44,104,17),(70,102,19),(96,106,16),(114,112,10)]   # lentisk: a low wide dark mound
     for (cx,cy,r) in clumps: d.dot(cx,cy,r*0.93,tone(G,0.36))                # the dark inside of the mound
     def arch(x,y,deg,L,bend,dk):
         pts=curve(x,y,R(deg),L,R(bend),12); stroke(d,pts,1.8,1.0,tone(CANE,dk))
@@ -119,7 +132,7 @@ def bush():
             px,py=pts[i]
             for s in (-1,1): leaf(d,px,py,R(deg)+R(bend)*i/12+s*R(65),7.5,4.0,tone(G,dk*rnd.uniform(0.9,1.1)))
         leaf(d,pts[-1][0],pts[-1][1],R(deg+bend),8,4.2,tone(G,dk))
-    arch(46,62,-38,34,-70,0.7); arch(84,60,35,36,75,0.7); arch(66,52,6,26,50,0.8)
+    if v==0: arch(46,62,-38,34,-70,0.7); arch(84,60,35,36,75,0.7); arch(66,52,6,26,50,0.8)
     for layer in range(3):                                                  # small oval leaves in sprays, three depths, lighter towards the upper left of each clump
         for (cx,cy,r) in clumps:
             for i in range(int(r*r/(9,7,8)[layer])):
@@ -129,14 +142,19 @@ def bush():
                 if layer==0 and lit>0.6: continue
                 k=DEPTH[layer]*(1+0.10*lit)*rnd.uniform(0.92,1.08)
                 leaf(d,x,y,rnd.uniform(-math.pi,math.pi),rnd.uniform(5.5,8),3.6,tone(G,k),shade=0.9)
+    if v==1:
+        for (x,y) in [(36,82),(60,74),(74,92),(96,84),(48,100),(88,104),(24,104),(66,84)]:
+            for k in range(4): d.dot(x+(k%2)*1.6,y+(k//2)*1.6,0.9,(150,48,44) if k else (196,84,66))   # its red berries
+        return finish(im)
     for (x,y) in [(40,66),(74,80),(96,96),(30,100),(58,104),(84,64)]:        # bramble flowers, small and pale
         for k in range(5): t=k/5*2*math.pi; d.dot(x+math.cos(t)*1.1,y+math.sin(t)*1.1,0.8,(226,212,214))
         d.dot(x,y,0.5,(196,170,120))
     return finish(im)
 
-def fennel():
+def fennel(v=0):
     im,d=new()
     ST=(176,156,100); UM=(170,138,66); GR=(104,138,72)
+    if v==1: ST=(128,158,84); UM=(222,200,70)   # in flower: green stalks, yellow umbels
     def umbel(x,y,ang,r,dk):
         for k in range(-4,5):
             t=ang+R(k*17); ex=x+math.sin(t)*r*(1-abs(k)*0.035); ey=y-math.cos(t)*r*(1-abs(k)*0.035); d.line([x,y,ex,ey],fill=tone(ST,dk*0.9),width=0.4)
@@ -153,14 +171,17 @@ def fennel():
         dk=DEPTH[min(2,li//3)]; p=curve(64+x*0.5,126,R(deg),L,R(deg)*0.5,10); stroke(d,p,1.3,0.7,tone(GR,dk))
         for i in range(2,len(p),1):
             for s in (-1,1): d.line([p[i][0],p[i][1],p[i][0]+math.sin(R(deg)+s*1.0)*6,p[i][1]-math.cos(R(deg)+s*1.0)*6],fill=tone(GR,dk*(1.08 if s<0 else 0.9)),width=0.4)
+    if v==1:
+        stalk(-10,-28,64,[(0.6,-1,16)],DEPTH[0]); stalk(8,22,80,[(0.55,1,20),(0.78,-1,14)],DEPTH[1]); stalk(-2,-8,96,[(0.5,-1,22),(0.7,1,20)],DEPTH[2]); stalk(3,6,58,[(0.6,1,14)],DEPTH[2])
+        return finish(im)
     stalk(10,30,70,[(0.6,1,18)],DEPTH[0])
     stalk(-6,-20,86,[(0.55,-1,22),(0.75,1,18)],DEPTH[1])
     stalk(5,15,94,[(0.5,1,24),(0.7,-1,18)],DEPTH[1]+0.08)
     stalk(-1,-4,112,[(0.52,-1,26),(0.66,1,24),(0.82,-1,16)],DEPTH[2])
     return finish(im)
 
-def mallow():
-    im,d=new(); rnd=random.Random(5)
+def mallow(v=0):
+    im,d=new(); rnd=random.Random(5+v)
     G=(104,140,72); FL=(196,128,178)
     def lf(cx,cy,r,rot,dk):
         col=tone(G,dk*rnd.uniform(0.95,1.05)); P=[]
@@ -178,6 +199,15 @@ def mallow():
         for k in range(5): t=k/5*2*math.pi-math.pi/2; d.dot(x+math.cos(t)*2.2,y+math.sin(t)*2.2,1.7,c if k not in (1,2) else tone(c,0.82))
         for k in range(5): t=k/5*2*math.pi-math.pi/2; d.line([x,y,x+math.cos(t)*2.8,y+math.sin(t)*2.8],fill=tone(c,0.72),width=0.3)
         d.dot(x,y,0.7,(236,222,190))
+    if v==1:   # a taller, leaning plant with pale flowers up the stems
+        G=(112,146,80); FL=(226,196,214)
+        for (x0,deg,L) in [(-6,-22,78),(2,4,92),(8,26,70)]: stroke(d,curve(64+x0,126,R(deg),L,R(deg)*0.3),2.2,1.2,tone((112,130,74),0.62))
+        for (cx,cy,r,rot) in [(40,58,10,-25),(70,40,10,5),(92,66,10,28)]: lf(cx,cy,r,rot,DEPTH[0])
+        for (cx,cy,r,rot) in [(50,76,12,-14),(74,62,12,8),(88,86,11,24),(34,84,10,-30)]: lf(cx,cy,r,rot,DEPTH[1])
+        for (x,y) in [(44,48),(68,30),(62,52),(84,54)]: flower(x,y,0.9)
+        for (cx,cy,r,rot) in [(44,104,13,-16),(68,96,13,2),(90,108,12,20),(24,112,9,-34)]: lf(cx,cy,r,rot,DEPTH[2])
+        for (x,y) in [(58,84),(78,78),(36,96)]: flower(x,y,1.0)
+        return finish(im)
     for (x0,deg,L) in [(-8,-30,58),(0,-6,66),(8,22,60),(-14,-52,44),(14,48,46)]: stroke(d,curve(64+x0,126,R(deg),L,R(deg)*0.3),2.0,1.2,tone((112,130,74),0.6))
     for (cx,cy,r,rot) in [(64,62,12,0),(44,72,12,-20),(84,72,12,20)]: lf(cx,cy,r,rot,DEPTH[0])
     for (cx,cy,r,rot) in [(26,90,12,-30),(50,88,13,-8),(76,88,13,10),(100,92,12,30)]: lf(cx,cy,r,rot,DEPTH[1])
@@ -186,7 +216,7 @@ def mallow():
     for (x,y) in [(34,98),(72,98),(104,104)]: flower(x,y,1.0)
     return finish(im)
 
-def grass():
+def grass(v=0):
     im,d=new()
     S=(206,184,116); GR=(112,140,72)
     def blade(x0,deg,L,dk,w=3.4,head=False):
@@ -197,14 +227,91 @@ def grass():
             s=1 if deg>=0 else -1
             for i in (n-2,n-4,n-6,n-8):
                 x,y=pts[i]; d.line([x,y,x+s*3,y+3],fill=tone(col,0.9),width=0.35); d.polygon([(x+s*3,y+2),(x+s*5.4,y+5),(x+s*3.4,y+9.5),(x+s*1.4,y+5)],fill=tone(col,1.1))
+    if v==1:   # still half green, shorter, blown to one side, no seed yet
+        S=(150,160,92)
+        for (x0,deg,L) in [(-9,-34,40),(-6,-20,56),(-3,-6,66),(0,8,72),(3,22,70),(6,36,60),(9,50,46),(11,62,34)]: blade(x0,deg,L,DEPTH[0]+0.06)
+        for (x0,deg,L) in [(-7,-26,34),(-4,-10,48),(-1,4,58),(2,18,60),(5,32,52),(8,46,40)]: blade(x0,deg,L,DEPTH[1]+0.06)
+        for (x0,deg,L) in [(-3,-4,36),(1,14,42),(5,30,34)]: blade(x0,deg,L,1.04,w=2.8)
+        return finish(im)
+    if v==2:   # a tall thin stand of oats gone to seed
+        for (x0,deg,L) in [(-6,-16,96),(-2,-5,110),(2,7,104),(6,18,90)]: blade(x0,deg,L,DEPTH[0]+0.08,head=True)
+        for (x0,deg,L) in [(-8,-30,60),(-4,-11,84),(0,1,92),(4,13,80),(8,28,62)]: blade(x0,deg,L,DEPTH[1]+0.08,head=abs(deg)<14)
+        for (x0,deg,L) in [(-3,-8,50),(2,9,56)]: blade(x0,deg,L,1.04,w=2.8)
+        return finish(im)
     for (x0,deg,L) in [(-12,-50,50),(-10,-40,66),(-7,-29,80),(-4,-18,92),(-1,-7,100),(2,5,98),(5,16,90),(8,27,78),(10,38,64),(12,49,48)]: blade(x0,deg,L,DEPTH[0]+0.06,head=abs(deg)<20)
     for (x0,deg,L) in [(-10,-56,34),(-8,-45,46),(-6,-34,60),(-3,-23,72),(-1,-12,70),(1,0,80),(3,11,76),(5,22,66),(7,33,56),(9,44,42),(11,55,32)]: blade(x0,deg,L,DEPTH[1]+0.06,head=deg in (-23,22,0))
     for (x0,deg,L) in [(-5,-26,40),(-2,-8,50),(2,9,46),(6,28,38)]: blade(x0,deg,L,1.04,w=2.8)
     for (x0,deg,L) in [(-7,-40,22),(-3,-14,30),(3,12,28),(8,38,20)]: leaf(d,64+x0,126,R(deg),L,3.2,tone(GR,0.9),bend=R(deg)*0.8)
     return finish(im)
 
-CELLS=[grass,mallow,cane,bush,pear,fennel]
+def thistle():   # cardoon (carduni): grey spiny leaves arching from the foot, stiff stalks with purple heads
+    im,d=new(); rnd=random.Random(21)
+    G=(140,156,128); ST=(150,150,112); HEAD=(150,96,170)
+    def spiny(x,y,deg,L,dk,bend):
+        a=R(deg); pts=curve(x,y,a,L,R(bend),14); col=tone(G,dk); stroke(d,pts,2.2,0.6,tone(col,1.1))
+        for i in range(2,len(pts)-1):                                        # the lobes: short pointed leaflets both sides, smaller to the tip
+            t=i/len(pts); l=(7.5-4*t)
+            for sgn in (-1,1): leaf(d,pts[i][0],pts[i][1],a+R(bend)*t+sgn*R(62),l,2.6,tone(col,1.0 if sgn<0 else 0.86),rib=False)
+    def head(x,y,dk):
+        d.dot(x,y+1.5,3.4,tone((120,132,96),dk))                             # the scaly cup
+        for k in range(-4,5): d.line([x,y,x+math.sin(R(k*16))*5.2,y-math.cos(R(k*16))*5.2],fill=tone(HEAD,dk*(1.1 if k<0 else 0.9)),width=0.9)
+    for (deg,L,bend,dk) in [(-70,44,-50,DEPTH[0]),(68,42,52,DEPTH[0]),(-44,50,-40,DEPTH[1]),(40,52,44,DEPTH[1]),(-16,40,-20,DEPTH[1])]: spiny(64,124,deg,L,dk,bend)
+    for (x0,deg,L,dk) in [(-4,-12,84,DEPTH[1]),(4,10,96,DEPTH[2]),(1,26,66,DEPTH[1])]:
+        pts=curve(64+x0,124,R(deg),L,R(deg)*0.2,12); stroke(d,pts,2.4,1.4,tone(ST,dk))
+        for i in (4,7,10): leaf(d,pts[i][0],pts[i][1],R(deg)+(1 if i%2 else -1)*R(60),9,3,tone(G,dk),rib=False)
+        head(pts[-1][0],pts[-1][1],dk+0.06)
+    for (deg,L,bend) in [(-56,34,-46),(54,36,48),(-26,38,-30),(22,36,30)]: spiny(64,126,deg,L,DEPTH[2],bend)
+    return finish(im)
+
+def agave():     # a century plant: a rosette of thick grey-blue blades with a spine at the tip, some bent over
+    im,d=new()
+    G=(128,156,144); EDGE=(206,208,170)
+    def blade(deg,L,dk,bend=0.0,w=11):
+        a=R(deg); pts=curve(64,122,a,L,R(bend),14); col=tone(G,dk); prof=lambda t:w/2*(0.75+0.25*math.sin(math.pi*t))*(1-t)**0.6+0.2
+        Lp,Rp=ribbon(pts,prof); d.polygon(Lp+Rp[::-1],fill=col)
+        sa=sum(p[1]+0.4*p[0] for p in Lp); sb=sum(p[1]+0.4*p[0] for p in Rp); d.polygon((Lp if sa>sb else Rp)+pts[::-1],fill=tone(col,0.8))
+        d.line((Rp if sa>sb else Lp)[1:-1],fill=tone(EDGE,dk),width=0.4)       # the pale toothed edge
+        d.dot(pts[-1][0],pts[-1][1],0.7,tone((90,60,40),dk+0.1))
+    for (deg,L,bend) in [(-78,50,-20),(78,52,22),(-58,60,-12),(60,58,10),(-36,68,-6),(38,66,8),(0,70,0)]: blade(deg,L,DEPTH[0])
+    for (deg,L,bend) in [(-68,44,-34),(66,46,36),(-46,56,-8),(48,54,10),(-22,62,-4),(20,64,4)]: blade(deg,L,DEPTH[1])
+    for (deg,L,bend) in [(-54,36,-60),(52,38,64),(-30,46,-10),(28,48,12),(-8,52,-2),(8,50,2)]: blade(deg,L,DEPTH[2],w=12)
+    return finish(im)
+
+def daisies():   # the yellow of the lots in spring: crown daisy and wood sorrel in a low drift
+    im,d=new(); rnd=random.Random(31)
+    G=(112,148,74); Y=(232,204,60); W=(238,232,212)
+    stems=[]
+    for layer in range(3):
+        for i in range((9,10,8)[layer]):
+            x0=rnd.uniform(-22,22); deg=x0*1.6+rnd.uniform(-10,10); L=rnd.uniform(30,62)-layer*6; dk=DEPTH[layer]
+            pts=curve(64+x0,126,R(deg),L,R(deg)*0.3,10); stroke(d,pts,1.2,0.7,tone(G,dk*0.9))
+            for j in range(2,9,2): leaf(d,pts[j][0],pts[j][1],R(deg)+(1 if (i+j)%4<2 else -1)*R(55),rnd.uniform(7,11),3.2,tone(G,dk*rnd.uniform(0.92,1.08)))
+            stems.append((pts[-1],dk,i))
+        for (p,dk,i) in stems[-(9,10,8)[layer]:]:
+            c=W if i%4==0 else Y; x,y=p
+            for k in range(9): t=k/9*2*math.pi; d.dot(x+math.cos(t)*2.6,y+math.sin(t)*2.0,1.25,tone(c,dk+0.04 if math.sin(t)<0.3 else dk*0.86))
+            d.dot(x,y,1.3,tone((214,150,40),dk+0.04))
+    return finish(im)
+
+def ailanthus(): # tree of heaven: the sapling that comes up through every crack, a thin stem and long feathered leaves
+    im,d=new(); rnd=random.Random(41)
+    G=(110,150,78); ST=(132,112,86); RED=(170,110,90)
+    def frond(x,y,deg,L,dk,bend):
+        a=R(deg); pts=curve(x,y,a,L,R(bend),12); stroke(d,pts,1.0,0.5,tone(RED,dk))
+        for i in range(2,len(pts)):
+            t=i/len(pts)
+            for sgn in (-1,1): leaf(d,pts[i][0],pts[i][1],a+R(bend)*t+sgn*R(58),8.5-2.5*t,3.0,tone(G,dk*(1.04 if sgn<0 else 0.9)),bend=sgn*0.3)
+        leaf(d,pts[-1][0],pts[-1][1],a+R(bend),7,3,tone(G,dk))
+    for (x0,deg,L,dk,fr) in [(-10,-10,70,DEPTH[0],[(0.5,-60,30,-40),(0.75,50,28,40),(1,-20,26,-30)]),(8,8,96,DEPTH[1],[(0.4,62,32,40),(0.58,-64,34,-44),(0.76,54,30,36),(0.9,-48,28,-34),(1,10,26,20)]),(-2,-4,54,DEPTH[2],[(0.55,-58,26,-40),(0.8,56,26,42),(1,-6,22,-10)])]:
+        pts=curve(64+x0,126,R(deg),L,R(deg)*0.2,20); stroke(d,pts,2.6,1.2,tone(ST,dk))
+        for (t,fd,fl,fb) in fr: i=min(len(pts)-1,int(t*(len(pts)-1))); frond(pts[i][0],pts[i][1],fd,fl,dk,fb)
+    return finish(im)
+
+ROWS=[[grass,lambda:grass(1),lambda:grass(2),mallow,lambda:mallow(1),cane,lambda:cane(1),lambda:cane(2)],
+      [bush,lambda:bush(1),pear,lambda:pear(1),fennel,lambda:fennel(1),thistle,agave],
+      [daisies,ailanthus]]
 if __name__=='__main__':
-    W=Image.new('RGBA',(OUTPX*len(CELLS),OUTPX),(0,0,0,0))
-    for i,f in enumerate(CELLS): W.paste(f(),(i*OUTPX,0))
+    n=8; W=Image.new('RGBA',(OUTPX*n,OUTPX*len(ROWS)),(0,0,0,0))
+    for j,row in enumerate(ROWS):
+        for i,f in enumerate(row): W.paste(f(),(i*OUTPX,j*OUTPX))
     W.save(sys.argv[1])
