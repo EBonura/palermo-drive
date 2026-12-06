@@ -1,0 +1,10 @@
+# The staging site (docs/STAGING.md): a Cloudflare Worker that only serves files, at stg.palermo-drive.it. tools/release/stage.sh builds a branch with
+# `node tools/build/build.mjs --env=stg --out=dist-stg` and deploys it with this file. No script runs per request, so requests are not counted or billed.
+name = "palermo-drive-stg"
+compatibility_date = "2026-06-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "stg.palermo-drive.it", custom_domain = true }]
+
+[assets]
+directory = "../../dist-stg"

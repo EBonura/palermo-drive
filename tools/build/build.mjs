@@ -7,7 +7,7 @@
 //   - the other runtime assets copied (tooling and source-only files skipped)
 // The development tree and its import map / dev server are never touched.
 //
-// Flags: --data=bin|raw (default bin)   --no-prune (keep every context building)   --simplify=0.06 (metres, 0 = off)   --out=dist   --minify=false (readable bundle for profiling)   --sourcemap (diagnostic-only external source map for the app bundle)   --online=false (leave out the multiplayer client)   --test-relay (let the page policy reach a relay on localhost, for tools/online)   --src=<project dir>
+// Flags: --data=bin|raw (default bin)   --no-prune (keep every context building)   --simplify=0.06 (metres, 0 = off)   --out=dist   --minify=false (readable bundle for profiling)   --sourcemap (diagnostic-only external source map for the app bundle)   --online=false (leave out the multiplayer client)   --test-relay (let the page policy reach a relay on localhost, for tools/online)   --src=<project dir>   --env=stg (the staging site, stg.palermo-drive.it: its own relay, no play log, kept out of search engines; see docs/STAGING.md)
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +27,12 @@ const SMAP = flag('sourcemap', false);
 const DIAG_SOURCEMAP = SMAP === true || SMAP === 'true' || SMAP === 'external';
 const SPLIT = flag('split', false) === true || flag('split', false) === 'true';
 // the play log (src/playlog.js): the address in src/playlog-url.js, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
-const PLAYLOG = flag('playlog', '') || PLAYLOG_URL;
+// --env=stg builds the staging site (docs/STAGING.md): the page talks to the staging relay (its own rooms and cloud saves, never the live players'), sends no play log,
+// and is kept out of search engines (robots.txt, an X-Robots-Tag header on every file through Cloudflare's _headers, no sitemap). The title starts with STG.
+const STG = flag('env', '') === 'stg';
+const STG_RELAY = 'wss://relay-stg.palermo-drive.it/r';
+const RELAY = STG ? STG_RELAY : RELAY_URL;
+const PLAYLOG = STG ? '' : flag('playlog', '') || PLAYLOG_URL;
 // The build is written next to the target and swapped in at the end, so a server on the target folder never
 // serves a half-built site (requests made while it was being rebuilt used to 404, and pages kept the broken images).
 const FINAL = path.resolve(ROOT, flag('out', 'dist'));
@@ -74,6 +79,11 @@ const plugin = {
   name: 'pd',
   setup(b) {
     b.onResolve({ filter: /\/(bench|rec)\.js$/ }, a => a.kind === 'dynamic-import' && sideFiles[path.basename(a.path, '.js')] ? { path: './' + sideFiles[path.basename(a.path, '.js')], external: true } : null);
+    if (STG) b.onLoad({ filter: /[\\/]online[\\/]relay-url\.js$/ }, a => {   // the staging relay in place of the live one
+      const src = fs.readFileSync(a.path, 'utf8'), out = src.replace(/(export const RELAY_URL = )'[^']*'/, `$1${JSON.stringify(STG_RELAY)}`);
+      if (out === src) throw new Error('src/online/relay-url.js changed: cannot set the staging relay (update tools/build/build.mjs)');
+      return { contents: out, loader: 'js' };
+    });
     b.onResolve({ filter: /^pd-boot-data$/ }, () => ({ path: 'pd-boot-data', namespace: 'pd' }));
     b.onLoad({ filter: /.*/, namespace: 'pd' }, () => ({
       contents: `import { loadBlobs } from ${JSON.stringify(path.join(HERE, 'runtime/loader.js'))};\n` +
@@ -200,8 +210,9 @@ mustReplace(/<head>/, `<head>\n<meta name="pd-version" content="${version}" data
 // Checked on the built site: title, play, Garage, a race event and the credits raise no violation. The dev tree has no policy. If a new feature loads something from elsewhere, widen it here.
 // The multiplayer client (docs/ONLINE.md) talks to one host, the relay in src/online/relay-url.js: the socket (wss) and the one GET /status it asks after a failed connect (https, named too so that it never depends on a browser matching wss to https). Its origin is added only when that constant is set, so with it empty the policy allows no relay at all. --test-relay also allows a relay on this machine (tools/online), for a build that is only run in tests.
 // The play log (src/playlog.js) needs its one service host, the origin of PLAYLOG_URL (src/playlog-url.js): added only when that constant is set, so with it empty the policy allows no extra host.
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:" + (MUSIC_BASE ? ' ' + new URL(MUSIC_BASE).origin : '') + "; font-src 'self'; connect-src 'self'" + (flag('online', true) !== 'false' && RELAY_URL ? ' ' + new URL(RELAY_URL).origin + ' https://' + new URL(RELAY_URL).host : '') + (flag('test-relay', false) ? ' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*' : '') + (PLAYLOG ? ' ' + new URL(PLAYLOG).origin : '') + "; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'";
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:" + (MUSIC_BASE ? ' ' + new URL(MUSIC_BASE).origin : '') + "; font-src 'self'; connect-src 'self'" + (flag('online', true) !== 'false' && RELAY ? ' ' + new URL(RELAY).origin + ' https://' + new URL(RELAY).host : '') + (flag('test-relay', false) ? ' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*' : '') + (PLAYLOG ? ' ' + new URL(PLAYLOG).origin : '') + "; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'";
 mustReplace(/<head>/, `<head>\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`, 'the <head> tag (policy)');
+if (STG) mustReplace(/<title>/, '<title>STG · ', 'the <title> tag');
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ v: version, name: versionName }));
 
@@ -221,6 +232,11 @@ copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
 fs.copyFileSync(path.join(ROOT, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
 // the files a search engine asks for at the site root
 for (const f of ['favicon.ico', 'robots.txt', 'sitemap.xml']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+if (STG) {   // staging: nothing to index (Cloudflare serves _headers as rules, never as a file)
+  fs.writeFileSync(path.join(OUT, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
+  fs.rmSync(path.join(OUT, 'sitemap.xml'));
+  fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Robots-Tag: noindex, nofollow\n');
+}
 // the static content pages (stampa, monumenti, radio, come-si-gioca, novita): plain HTML with their own images and the PDF, one stylesheet in assets/ui/pagine.css. They never load the game.
 for (const dir of ['stampa', 'monumenti', 'radio', 'come-si-gioca', 'novita']) fs.cpSync(path.join(ROOT, dir), path.join(OUT, dir), { recursive: true, filter: s => !path.basename(s).startsWith('.') });
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');

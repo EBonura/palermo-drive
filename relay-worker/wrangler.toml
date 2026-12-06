@@ -49,3 +49,20 @@ new_sqlite_classes = ["Tables"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["Saves"]
+
+# The staging relay (docs/STAGING.md): `npx wrangler deploy --env stg` deploys the Worker pd-relay-stg at relay-stg.palermo-drive.it, with Durable Objects of its own,
+# so staging has its own rooms and cloud saves and never meets the live players. A plain `npx wrangler deploy` still deploys the live relay above.
+# Routes, vars and Durable Object bindings are not inherited by an environment, so they are all named again here.
+[env.stg]
+name = "pd-relay-stg"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "relay-stg.palermo-drive.it", custom_domain = true }]
+
+[env.stg.vars]
+ORIGINS = "https://stg.palermo-drive.it"
+JURISDICTION = "eu"
+TABLE_ORIGINS = ""
+
+[env.stg.durable_objects]
+bindings = [{ name = "RELAY", class_name = "Relay" }, { name = "TABLES", class_name = "Tables" }, { name = "SAVES", class_name = "Saves" }]

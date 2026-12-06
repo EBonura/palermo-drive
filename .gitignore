@@ -10,6 +10,9 @@ __pycache__/
 dist/
 dist.building/
 dist.old/
+dist-stg/
+dist-stg.building/
+dist-stg.old/
 node_modules/
 joinlog/target/
 tools/build/.cache/
