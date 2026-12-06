@@ -201,3 +201,24 @@ function buildNike() {
   return end('Nike');
 }
 BUST_LANDMARKS.push({ name: 'Nike', x: NIKE.x, z: NIKE.z, radius: 3, build: buildNike, walls: ringSegs([[NIKE.x - 1, NIKE.z - 0.6], [NIKE.x + 1, NIKE.z - 0.6], [NIKE.x + 1, NIKE.z + 0.4], [NIKE.x - 1, NIKE.z + 0.4]]) });
+
+// The lighthouse of Capo Gallo (OSM n683310366): the round white tower rising from the seaward end of the keeper's house (the map's r3785554 has the tower's footprint as a hole,
+// w285429668 is its stump), a railed gallery, the lantern's glass and a grey dome; the house itself is white through assets/facades/specs.js. Photos: Bing Images "Faro di Capo Gallo"
+// (palermoviva.it, PalermoToday): weathered white render, the lantern about 3 m above the roof. Heights are read from the photos, not surveyed.
+const FARO = { x: -3907.0, z: -11914.3, r: 1.15, g: 35.4 };   // g: the house's ground in the tile (the terrain under it is lower)
+function buildFaro() {
+  mats();
+  const y = Math.max(groundY(FARO.x, FARO.z), FARO.g), M = frame(FARO.x, y, FARO.z, 0, -1), W = '#eeece6', H = 8.8;
+  begin(y);
+  cyl('flat', FARO.r, FARO.r + 0.08, H, 14, { M, p: [0, -0.5, 0], c: W });   // the tower
+  cyl('flat', FARO.r + 0.35, FARO.r + 0.35, 0.18, 14, { M, p: [0, H - 0.5, 0], c: '#d8d5cc' });   // the gallery floor
+  for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; cyl('flat', 0.025, 0.025, 0.9, 4, { M, p: [Math.cos(a) * (FARO.r + 0.3), H - 0.32, Math.sin(a) * (FARO.r + 0.3)], c: '#3a3d40' }); }
+  cyl('flat', FARO.r + 0.32, FARO.r + 0.32, 0.05, 14, { M, p: [0, H + 0.55, 0], c: '#3a3d40', open: true });   // the rail
+  cyl('flat', 0.72, 0.72, 0.35, 12, { M, p: [0, H - 0.32, 0], c: W });   // the lantern's base
+  cyl('flat', 0.68, 0.68, 1.15, 12, { M, p: [0, H + 0.03, 0], c: '#6f8794' });   // the glass
+  sphere('flat', 0.74, { M, p: [0, H + 1.18, 0], ky: 0.6, c: '#5b6166', seg: 10 });   // the dome
+  cyl('flat', 0.04, 0.06, 0.5, 5, { M, p: [0, H + 1.55, 0], c: '#3a3d40' });   // the vent and rod
+  for (const yy of [2.2, 5.0]) bx('flat', mul(M, rotY(0.4)), -0.28, 0.28, -0.5 + yy, 0.3 + yy, FARO.r - 0.02, FARO.r + 0.04, { c: '#3b3f44' });   // two small windows
+  return end('Faro di Capo Gallo');
+}
+BUST_LANDMARKS.push({ name: 'Faro di Capo Gallo', x: FARO.x, z: FARO.z, radius: 4, skipIds: ['w285429668'], build: buildFaro, walls: ringSegs([...Array(10)].map((_, i) => [FARO.x + Math.cos(i * Math.PI / 5) * (FARO.r + 0.1), FARO.z + Math.sin(i * Math.PI / 5) * (FARO.r + 0.1)])) });

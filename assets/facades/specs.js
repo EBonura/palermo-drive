@@ -111,6 +111,8 @@ export default {
     src: 'https://commons.wikimedia.org/wiki/File:Palermo,_Palazzo_Jung_01.jpg' },
   // Piazzale Castronovo, Borgo Nuovo (photo: Giornale di Sicilia, Jan 2026): the stepped row of case popolari south-west of the square is faded salmon (its end walls are terracotta), the blocks to the east cream
   w279175420: { col: '#dcb39a', grime: 0.35, src: 'gds.it piazzale Castronovo' },
+  'r3785554.0': { col: '#eceae4', grime: 0.4, src: 'Bing Images: Faro di Capo Gallo (white keeper house, weathered)' },
+  w285429364: { col: '#e8e6df', grime: 0.45, src: 'Bing Images: Faro di Capo Gallo' },
   w279173733: { col: '#dcb39a', grime: 0.35, src: 'gds.it piazzale Castronovo' },
   w279174326: { col: '#dcb39a', grime: 0.35, src: 'gds.it piazzale Castronovo' },
   w279173699: { col: '#dcb39a', grime: 0.35, src: 'gds.it piazzale Castronovo' },
