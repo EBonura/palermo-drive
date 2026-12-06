@@ -1,6 +1,7 @@
 import './gl-recorder.js';   // first of all: with ?glrec it wraps the WebGL contexts before any is made (it does nothing without the parameter)
 import { canvasStats } from './canvas-tally.js';   // first of all: notes every canvas, for the ?coords box
 import { onViewport } from './viewport.js';
+import { LPC_PX, LPC_GROUND } from '../assets/peds/lpc/cast.js';   // the crowd's scale: the player on foot is drawn at it too
 import { prewarmAudio } from './audio-recover.js';   // first: wraps AudioContext so every context the game makes is resumed when the page comes back (phones)
 import { SHADE, CHUNKS0 } from './shading.js';   // cheaper shader chunks, before anything compiles (src/shading.js)
 import './grade.js';   // the colour grade, folded into the tone mapping before anything compiles (src/grade.js; ?grade=off to compare)
@@ -465,7 +466,8 @@ let footJump = 0, footJumpV = 0, footJumpHeld = false, footJumpRequested = false
 const COYOTE_TIME = 0.1, JUMP_BUFFER = 0.12;
 let footCoyote = 0, footBuffer = 0;
 const pedestrian = (() => {
-  const geo = new THREE.PlaneGeometry(1.65, 1.65).translate(0, 0.825, 0), uv = geo.attributes.uv;
+  // one size for everybody on foot (the owner, 6 Dec 2026): the 64 px LPC frame at the crowd's metres per pixel (LPC_PX), soles LPC_GROUND px over the frame's bottom like the crowd's cells
+  const FOOT_S = 64 * LPC_PX, geo = new THREE.PlaneGeometry(FOOT_S, FOOT_S).translate(0, FOOT_S / 2 - LPC_GROUND * LPC_PX, 0), uv = geo.attributes.uv;
   const mat = new THREE.MeshBasicMaterial({ map: driver.streetTexture(), transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
   const sprite = new THREE.Mesh(geo, mat); sprite.frustumCulled = false; sprite.renderOrder = 3; sprite.visible = false; scene.add(sprite);
   sprite.name = 'player-on-foot';
