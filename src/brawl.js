@@ -26,6 +26,24 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
     shout(x, groundY(x, z) + 1.9, z, SAY[(Math.random() * SAY.length) | 0][document.documentElement.lang === 'en' ? 1 : 0]);
   });
 
+  // Living streets (src/pedestrians.js, 'pd-grudge'): someone of the crowd you slapped or bumped comes back for one slap of their own, then goes on their way. No fermo, no gang count.
+  // This is the hook for the street battle rings (thread "Design street battle rings"): a listener added before this one can take the person over instead and set detail.ok.
+  addEventListener('pd-grudge', e => {
+    const d = e.detail; if (d.ok || list.length >= MAX) return;
+    const id = pedestrians.spawnScripted(d.v, d.x, d.z); if (id < 0) return;
+    list.push({ id, c: pedestrians.puppet(id), air: 0, vx: 0, vz: 0, spin: 1, took: 0, out: false, grudge: true, ttl: 10 });
+    d.ok = true; if (next < 0.6) next = 0.6;
+    shout(d.x, groundY(d.x, d.z) + 1.9, d.z);   // no text: an insult of the place (src/shouts.js)
+  });
+  // a grudge settled (or given up): off they go, and out of the crowd once far
+  function leave(f) {
+    const i = list.indexOf(f); if (i >= 0) list.splice(i, 1);
+    if (swinger === f) { swinger = null; hand.cancel(); }
+    const id = f.id, a = Math.atan2(f.c.x - car.x, f.c.z - car.z); f.c.state = 'stand';
+    pedestrians.walkTo(id, f.c.x + Math.sin(a) * 25, f.c.z + Math.cos(a) * 25, 1.3, () => pedestrians.remove(id));
+    setTimeout(() => pedestrians.remove(id), 20000);
+  }
+
   // the player's slap: the nearest fighter in front goes flying. Returns the point hit, or null
   function strike(x, z, fx, fz, r = 2) {
     let best = null, bd = r * r;
@@ -36,7 +54,7 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
     }
     if (!best) return null;
     const at = { x: best.c.x, y: best.c.y + 1.25, z: best.c.z }, a = Math.atan2(best.c.x - x, best.c.z - z) + 0.8;
-    if (++best.took >= OUT) best.out = true;
+    if (++best.took >= (best.grudge ? 1 : OUT)) best.out = true;
     best.air = 0.001; best.vx = Math.sin(a) * 5.5; best.vz = Math.cos(a) * 5.5; best.spin = Math.random() < 0.5 ? 1 : -1; best.c.state = 'stand';
     if (swinger === best) { swinger = null; hand.cancel(); }
     return at;
@@ -60,6 +78,7 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
     shout(f.c.x, groundY(f.c.x, f.c.z) + 1.9, f.c.z, document.documentElement.lang === 'en' ? 'Fine, fine, I am going!' : 'Bbonu, bbonu, mi nni vaju!');   // DRAFT for the owner
     const id = f.id, a = Math.atan2(f.c.x - car.x, f.c.z - car.z); pedestrians.walkTo(id, f.c.x + Math.sin(a) * 25, f.c.z + Math.cos(a) * 25, 1.2, () => pedestrians.remove(id));
     setTimeout(() => pedestrians.remove(id), 20000);
+    if (f.grudge) return;   // a passer-by, not the gang: nothing to count
     kos++;
     const need = Math.min(MAX, NEED[Math.max(0, dangerAt(car.x, car.z) - 1)] || 3);
     dispatchEvent(new CustomEvent('pd-picciotto-ko', { detail: { n: Math.min(kos, need), need } }));
@@ -69,9 +88,11 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
   function playerHit(f) {
     const dx = car.x - f.c.x, dz = car.z - f.c.z, d = Math.hypot(dx, dz) || 1;
     if (d > REACH + 0.7) return null;   // you got out of the way
-    stun = STUN; kx = dx / d * 4.5; kz = dz / d * 4.5; since = 0; hits++; next = BETWEEN;
+    stun = STUN; kx = dx / d * 4.5; kz = dz / d * 4.5; since = 0; next = BETWEEN;
     sfx('slap', 1); cam({ trauma: 0.5 });
     const at = { x: car.x, y: groundY(car.x, car.z) + 1.4, z: car.z };
+    if (f.grudge) { f.ttl = Math.min(f.ttl, 1.2); return at; }   // one slap back is enough: they go on their way
+    hits++;
     if (hits >= HITS) { clear(); onFermo(); }
     return at;
   }
@@ -87,11 +108,12 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
       if (!list.length) return;
       if (!onFoot) { clear(); return; }
       if (hits && (since += dt) > FORGET) hits = 0;
-      gang.box = hits / HITS; gang.close = true;
+      if (list.some(f => !f.grudge)) { gang.box = hits / HITS; gang.close = true; }
       next -= dt;
       for (const f of list) {
         const c = f.c;
         if (f.air > 0) { fall(f, dt); if (!list.includes(f)) break; continue; }
+        if (f.grudge && f !== swinger && (f.ttl -= dt) <= 0) { leave(f); break; }
         const dx = car.x - c.x, dz = car.z - c.z, d = Math.hypot(dx, dz) || 1;
         c.th = Math.atan2(dx, dz);
         if (f === swinger) { c.state = 'stand'; continue; }

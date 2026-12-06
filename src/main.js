@@ -676,7 +676,7 @@ function slapContact() {
   let at = brawl.strike(car.x, car.z, fx, fz);
   for (let i = 0; !at && i < strikeHooks.length; i++) at = strikeHooks[i](car.x, car.z, fx, fz, heavy);
   at = at || stadium.ball?.slap?.(car.x, car.z, fx, fz) || pedestrians.strikeNearest(car.x, car.z, fx, fz, 2);   // the Barbera's ball: a slap sends it high (src/stadium-ball.js)
-  if (at) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return at; }
+  if (at) { pedestrians.stimulus?.('slap', at.x, at.z, 15); sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return at; }   // the street sees the slap (src/pedestrians.js, the street's mind)
   if (heavy) { const hit = traffic.slap(car.x, car.z, fx, fz, 2.2); if (hit) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.35 }); return hit; } }
   const target = closestParkedCar(heavy ? 2.4 : 1.9); if (!target) return null;
   if (heavy) { slapParked(target, car.x, car.z); vehicle.camFx?.({ trauma: 0.35 }); }
