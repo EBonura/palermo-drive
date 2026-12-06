@@ -11,7 +11,7 @@ import { createSlap } from './slap.js';
 import { T } from './lang.js';
 import { nearAlbero } from './albero-falcone.js';
 import { strikeHooks } from './civic-hook.js';
-import { createDuel, act, charge, flee, intent, canUse, tap, power, addFoe, MAX_FOES, MOVES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { createDuel, act, charge, flee, intent, canUse, tap, power, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
 const RING_R = 4.2;        // the chalk circle's radius
@@ -103,6 +103,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-card .tx { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; row-gap: calc(4 * var(--u)); padding: 0 calc(9 * var(--u)); min-width: 0; }
 .sf-card b { font: 700 calc(20 * var(--u))/1 var(--pd-cond); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
 .sf-card small { grid-column: 1 / -1; font: 600 calc(11.5 * var(--u))/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-card .tx.long b { font-size: calc(14 * var(--u)); line-height: 1; white-space: normal; } .sf-card .tx.long small { display: none; }
 .sf-card .cost { display: flex; gap: calc(5 * var(--u)); align-items: center; font: 700 calc(12 * var(--u))/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; color: var(--am); }
 .sf-card .cost i { width: calc(7 * var(--u)); height: calc(7 * var(--u)); background: var(--pk); transform: rotate(45deg); }
 .sf-card .k { position: absolute; left: calc(-7 * var(--u)); top: calc(-9 * var(--u)); min-width: calc(16 * var(--u)); height: calc(16 * var(--u)); box-sizing: border-box; padding: 0 calc(4 * var(--u)); background: #fff; color: var(--ink); box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink); font: 700 calc(12 * var(--u))/calc(16 * var(--u)) var(--pd-cond); text-align: center; display: none; }
@@ -415,7 +416,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function cardHtml(id, i) {
     const m = MOVES[id], cost = !m.cost ? esc(T('gratis', 'free')) : m.cost <= 3 ? '<i></i>'.repeat(m.cost) : `${m.cost}<i></i>`;
     const sub = id === 'timpulata' ? T('teni e lassa', 'hold and release') : m.hits > 1 ? T(`${m.hits === 3 ? 'tri' : m.hits} corpa`, `${m.hits} hits`) : '';
-    return `<span class="ic">${svg(m.style)}</span><span class="tx"><b>${esc(nm(m))}</b><span class="cost">${cost}</span><small>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''}</small></span><span class="k">${i + 1}</span>`;
+    return `<span class="ic">${svg(m.style)}</span><span class="tx${nm(m).length > 11 ? ' long' : ''}"><b>${esc(nm(m))}</b><span class="cost">${cost}</span><small>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''}</small></span><span class="k">${i + 1}</span>`;
   }
   // the turn banner, top right: whose turn it is and what is happening
   function setTurn(who, sub) {
@@ -494,6 +495,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (opts.trans) { transition(() => begin(type, opts)); return true; }
     return begin(type, opts);
   }
+  // the four moves the player has on: ?mossi=a,b,c,d (test link) or the saved pick (localStorage pd.sfida.moves), else the starting kit (src/sfida-rules.js PLAYER)
+  function loadout() {
+    const q = new URLSearchParams(location.search).get('mossi'); let m = q ? q.split(',') : null;
+    if (!m) try { m = JSON.parse(localStorage.getItem('pd.sfida.moves') || 'null'); } catch (e) { m = null; }
+    return Array.isArray(m) && m.length === 4 && m.every(id => POOL.includes(id)) ? m : null;
+  }
+  const pickType = () => FOE_TYPES[(Math.random() * FOE_TYPES.length) | 0];
   function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false } = {}) {
     if (S) return false;
     // the camera films from the side with more room; the player always stands on the left of that view, the foes on the right, like their bars (the owner, 6 Dec 2026)
@@ -501,7 +509,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     { const nx = Math.cos(a) * side, nz = -Math.sin(a) * side; if (Math.cos(a) * nx - Math.sin(a) * nz > 0) { a += Math.PI; side = -side; } }
     const t = TYPES[type], ux = Math.sin(a), uz = Math.cos(a);
     const n = Math.max(1, Math.min(MAX_FOES, variants ? variants.length : foes));
-    S = { type, street, duel: createDuel(type, { blessed: blessT > 0, foes: n }), cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
+    const types = Array.from({ length: n }, (_, k) => (k ? pickType() : type)), lapa = parked?.();
+    S = { type, street, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, ride: !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25 }), cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
       you: { x: x - ux * MARK, z: z - uz * MARK }, them0: { x: x + ux * MARK, z: z + uz * MARK }, youA: fresh(), youBar: 0, foes: [], target: null, queue: [], cur: null,
       fleeHeld: { pointer: false, key: false, pad: false }, fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(9, 15) / (1 + heat() * 0.15), joins: 0,
       shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, tapT: -9, tapLock: false, cueEnd: -1, cam: null, trauma: 0, punch: 0, endEl: null };
@@ -528,10 +537,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   // a foe walks in from outside the ring to its place. joined: during the fight, with a plate of its own
   function spawnFoe(k, variant, joined) {
-    const t = TYPES[S.type], m = slotMark(k), dx = m.x - S.cx, dz = m.z - S.cz, d = Math.hypot(dx, dz) || 1;
+    const ty = S.duel.foes[k]?.type || S.type, t = TYPES[ty], m = slotMark(k), dx = m.x - S.cx, dz = m.z - S.cz, d = Math.hypot(dx, dz) || 1;
     const id = pedestrians.spawnScripted(variant ?? t.variants[(Math.random() * t.variants.length) | 0], S.cx + dx / d * (RING_R + 6), S.cz + dz / d * (RING_R + 6));
     if (id < 0) return null;
-    const foe = { k, id, c: pedestrians.puppet(id), mark: m, a: fresh(), bar: 0, shown: 0, el: null, type: S.type, inPlace: false, born: S.t };
+    const foe = { k, id, c: pedestrians.puppet(id), mark: m, a: fresh(), bar: 0, shown: 0, el: null, type: ty, inPlace: false, born: S.t };
     S.foes.push(foe);
     pedestrians.walkTo(id, m.x, m.z, 3.2, () => { foe.inPlace = true; });
     return foe;
@@ -539,10 +548,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // "X chiamò so cucinu": somebody joins in the middle of the fight (the owner, 6 Dec 2026). The more slaps lately, the sooner and the more often
   function join() {
     const callers = liveFoes(); if (!callers.length) return;
-    const k = addFoe(S.duel, S.type); if (k < 0) return;
+    const k = addFoe(S.duel, pickType()); if (k < 0) return;
     const foe = spawnFoe(S.foes.length, null, true); if (!foe) { S.duel.foes.length = S.foes.length; return; }
     foe.k = k; plateFor(foe); S.joins++;
-    const who = callers[(Math.random() * callers.length) | 0], c = chest(who), the = TYPES[S.type].the;
+    const who = callers[(Math.random() * callers.length) | 0], c = chest(who), the = TYPES[who.type].the;
     shout(c.x, c.y + 0.8, c.z, T('Cucì! Veni ccà!', 'Cousin! Over here!'));
     banner(T(`${the[0]} chiamò so cucinu!`, `${the[1]} called his cousin!`), 'them');   // DRAFT spelling (Cademia Siciliana check)
     play('sf-boo', 0.6); cheer(0.6, false);
@@ -651,7 +660,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (!foe || (q.side !== 'you' && (S.duel.foes[foe.k].down || !foe.inPlace))) continue;
       const ev = act(S.duel, q.side === 'you' ? 'you' : 'them', q.move, foe.k);
       if (!ev) continue;
-      S.cur = q; if (q.side === 'you') { S.youBar = ev.bis ? BIS_REFILL : 0; S.target = foe; } else foe.bar = ev.bis ? BIS_REFILL : 0;
+      S.cur = q; if (q.side === 'you') { S.youBar = Math.max(ev.bis ? BIS_REFILL : 0, MOVES[ev.move].refill || 0); S.target = foe; } else foe.bar = ev.bis ? BIS_REFILL : 0;
       ev.foe = foe; run(ev); return;
     }
     paintPanel();
@@ -659,14 +668,15 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the pacing (the owner, 6 Dec 2026: defence gave "0 time to understand", the attack prompt was somewhere else): every prompt lives in the moves' row.
   // Their move: the turn banner names it, the foe leans back with its balloon, "Accura!" for WARN seconds, then the rail runs RAIL seconds and its markers meet at contact.
   // Your move: the card stays lit a moment, then the same rail. The Timpulata winds up in the same place.
-  const RAIL = 1.2, WARN = 0.8, LEAD = { slap: 0.28 + 0.11, shout: 0.62, trick: 0.6 };
+  const RAIL = 1.2, WARN = 0.8, LEAD = { slap: 0.28 + 0.11, shout: 0.62, trick: 0.6, stare: 0.6, horn: 0.5 };
   function run(ev) {
     const mv = MOVES[ev.move], mine = ev.side === 'you', def = mine ? ev.foe : 'you';
     setTurn(mine ? 'you' : 'foe', mine ? nm(mv) : `${nm(TYPES[ev.foe.type])} · ${nm(mv)}`);
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
-    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); mv.kind === 'slap' ? playSlap(ev) : mv.kind === 'trick' ? playTrick(ev) : playShout(ev); };
+    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath }[mv.kind] || playShout)(ev); };
     if (mine && ev.move === 'timpulata') return later(0.3, () => S && windUp(ev, go));
+    if (ev.self) return later(0.3, go);   // a breather: nothing to time
     const railed = () => { if (!S) return; homeArm(def, RAIL); ev.armed = true; later(RAIL - (LEAD[mv.kind] || 0.4), go); };
     if (mine) { tw(S.youA, 'f', -0.2, 0.4); later(0.3, railed); return; }
     const first = !S.defSeen, a = ev.foe.a;
@@ -765,15 +775,65 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk);
     tw(o, 'f', 0.5, 0.2); o.roll = mine ? -0.15 : 0.15; tw(o, 'roll', 0, 0.8);
     const a = chest(atk);
-    shout(a.x, a.y + 0.8, a.z, mine ? T('Oooh!', 'Oi!') : T('Ma cu ti cunusci?!', 'Who even are you?!'));
+    const ln = MOVES[ev.move].line; shout(a.x, a.y + 0.8, a.z, mine ? (ln ? T(ln[0], ln[1]) : T('Oooh!', 'Oi!')) : T('Ma cu ti cunusci?!', 'Who even are you?!'));
     play('sf-shout', 1);
     for (let i = 0; i < 4; i++) later(0.12 + i * 0.1, () => {
       if (!S) return; const p = chest(atk), q = chest(def), d = 0.5;
       spawn(art().ring, { x: p.x, y: p.y + 0.3, z: p.z, s0: 0.3, s1: 1.4, life: d, vx: (q.x - p.x) / d, vy: -0.4, vz: (q.z - p.z) / d, op: 0.7 });
     });
     if (!ev.armed) cue(def, 0.62);
-    later(0.62, () => impact(def, 0, ev, true));
+    if (mine) for (const s of ev.splash) { const f = S.foes.find(o => o.k === s.i); if (f) for (let i = 0; i < 3; i++) later(0.16 + i * 0.1, () => { if (!S) return; const p = chest(atk), q = chest(f), d = 0.46; spawn(art().ring, { x: p.x, y: p.y + 0.3, z: p.z, s0: 0.3, s1: 1.2, life: d, vx: (q.x - p.x) / d, vy: -0.4, vz: (q.z - p.z) / d, op: 0.6 }); }); }
+    later(0.62, () => { impact(def, 0, ev, true); splash(ev); });
     later(0.8, () => S && tw(o, 'f', 0, 0.3));
+    later(1.3, () => done(ev));
+  }
+  // a move that hits everyone: the others standing take theirs as the target takes its own
+  function splash(ev) {
+    if (!S || !ev.splash?.length) return;
+    for (const s of ev.splash) {
+      const foe = S.foes.find(f => f.k === s.i); if (!foe) continue;
+      const p = chest(foe), o = foe.a;
+      foe.shown = Math.max(S.duel.foes[s.i].pac, foe.shown - s.n);
+      pop(p.x, p.y + 0.55, p.z, `−${s.n}`, '', 'mine'); burst(p, false); plateHit(foe);
+      o.f = Math.max(-0.9, o.f - 0.3); tw(o, 'f', 0, 0.45, k => 1 - (1 - k) * (1 - k));
+      if (s.down) later(0.05, () => S && knockDown(foe, false));
+    }
+    paintBars();
+  }
+  // the stare (Taliata): the starer leans in and says it low, the other one wobbles; their next move is softer
+  function playStare(ev) {
+    const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk), od = animOf(def), a = chest(atk), ln = MOVES[ev.move].line;
+    tw(o, 'f', 0.7, 0.35);
+    shout(a.x, a.y + 0.8, a.z, mine && ln ? T(ln[0], ln[1]) : T('Chi talìi?', 'What you looking at?'));
+    if (!ev.armed) cue(def, 0.6);
+    for (let i = 0; i < 5; i++) later(0.25 + i * 0.07, () => { if (S) od.roll = (i % 2 ? 1 : -1) * 0.12; });
+    later(0.6, () => { if (!S) return; od.roll = 0; impact(def, 0, ev, true); const q = chest(def); pop(q.x, q.y + 1.0, q.z, T('cchiù moddu', 'softer'), T(`−${MOVES[ev.move].push} â prossima`, `−${MOVES[ev.move].push} next hit`), 'weak'); });
+    later(0.9, () => S && tw(o, 'f', 0, 0.35));
+    later(1.4, () => done(ev));
+  }
+  // the horn (Clacsonata): your parked ride blasts, rings of sound roll from it over every foe
+  function playHorn(ev) {
+    const foe = ev.foe, l = parked?.(), from = l ? { x: l.x, y: floorY(l.x, l.z) + 1.0, z: l.z } : chest('you');
+    play('go', 1); S.trauma = Math.min(1, S.trauma + 0.3);
+    shout(from.x, from.y + 0.9, from.z, T('PIIII-PÒ!', 'HONK HONK!'));
+    if (!ev.armed) cue(foe, 0.5);
+    const all = [foe, ...ev.splash.map(s => S.foes.find(f => f.k === s.i)).filter(Boolean)];
+    for (const f of all) for (let i = 0; i < 4; i++) later(i * 0.08, () => { if (!S) return; const q = chest(f), d = 0.42; spawn(art().ring, { ...from, s0: 0.4, s1: 1.8, life: d, vx: (q.x - from.x) / d, vy: (q.y - from.y) / d, vz: (q.z - from.z) / d, op: 0.75, color: 0xffd25e }); });
+    later(0.5, () => { impact(foe, 0, ev, true); splash(ev); });
+    later(1.3, () => done(ev));
+  }
+  // a breather (Rifiatu): the player steps back, breathes out, gets some patience and breath back
+  function playBreath(ev) {
+    const o = S.youA, p = chest('you');
+    tw(o, 'f', -0.4, 0.4); hop(o, 0.1, 0.3);
+    shout(p.x, p.y + 0.8, p.z, T('Fffhhh…', 'Fffhhh…'));
+    later(0.5, () => {
+      if (!S) return; const q = chest('you');
+      S.shownYou = S.duel.you.pac; paintBars(); paintPanel(); play('sf-ready', 0.6);
+      pop(q.x, q.y + 0.6, q.z, `+${ev.healed}`, ev.gained ? T(`+${ev.gained} sciatu`, `+${ev.gained} breath`) : '', 'tap paratu');
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; spawn(art().dust, { x: q.x + Math.cos(a) * 0.3, y: q.y - 0.4, z: q.z + Math.sin(a) * 0.3, s0: 0.2, s1: 0.6, life: 0.6, vy: 1.2, add: false, op: 0.5, color: 0xbfe8ff }); }
+    });
+    later(0.9, () => S && tw(o, 'f', 0, 0.35));
     later(1.3, () => done(ev));
   }
   // the prompt's home (design B3): the moves' row turns into a rail; two markers come in from its ends and meet under the diamond exactly when the hit lands.
@@ -810,7 +870,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const h = S.el.home; h.classList.toggle('now', left <= TAP_WIN && left > -LATE_WIN && !S.tapLock); h.classList.toggle('lost', !!S.tapLock);
     if (left < -LATE_WIN) h.classList.add('done');
   }
-  function cue(def, t) {   // a later hit of the same move (the Tempiesta): the rail runs again, shorter
+  function cue(def, t) {   // a later hit of the same move (the Timpesta): the rail runs again, shorter
     if (!S) return;
     const d = Math.min(CUE_S, t), start_ = () => S && homeArm(def, d);
     if (t > d) later(t - d, start_); else start_();
