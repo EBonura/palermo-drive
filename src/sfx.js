@@ -93,6 +93,16 @@ const CUES = {
   slap:   ['world', 0.1, (o, t, k) => sample(o, t, 'slap', 0.8 * k, 0.92 + Math.random() * 0.18)],   // the CAFUḌḌA: a slapstick's clack (the owner chose it, 4 December), never twice at the same pitch
   swish:  ['world', 0.1, (o, t, k) => hiss(o, t, 0.13, 0.22 * k, 'bandpass', 600, 1.4, 3200, 0.07)],   // the arm through the air
   boing:  ['world', 0.1, (o, t, k) => { tone(o, t, 150, 0.22, 0.28 * k, 'triangle', 340, 0.005); tone(o, t, 75, 0.12, 0.3 * k, 'sine', 45); }],   // somebody slapped, bouncing
+  // the Sfida, the street duel (src/sfida.js)
+  'sf-hit':   ['world', 0.06, (o, t, k) => { tone(o, t, 110, 0.22, 0.5 * k, 'sine', 38, 0.003); hiss(o, t, 0.09, 0.32 * k, 'lowpass', 1600); sample(o, t + 0.005, 'slap', 0.6 * k, 0.8 + Math.random() * 0.1); }],   // a heavy smack: a low thud under the clack
+  'sf-crit':  ['world', 0.2, (o, t, k) => notes(o, t, [1047, 1568, 2093], 0.05, 0.18, 0.12 * k, 'triangle')],   // a strong hit: three bright notes up
+  'sf-dash':  ['world', 0.1, (o, t, k) => hiss(o, t, 0.22, 0.2 * k, 'bandpass', 900, 1.1, 2600, 0.04)],   // a quick run in: air past the ears
+  'sf-land':  ['world', 0.08, (o, t, k) => { tone(o, t, 90, 0.12, 0.35 * k, 'sine', 50, 0.003); hiss(o, t, 0.06, 0.18 * k, 'lowpass', 600); }],   // feet back on the ground
+  'sf-shout': ['world', 0.3, (o, t, k) => { for (let i = 0; i < 3; i++) tone(o, t + i * 0.11, 260 + i * 40, 0.16, 0.16 * k, 'sawtooth', 200 + i * 60, 0.01); hiss(o, t, 0.4, 0.12 * k, 'bandpass', 1100, 2, 700, 0.05); }],   // a shout: a rough rising voice
+  'sf-ready': ['ui', 0.15, (o, t, k) => { tone(o, t, 1319, 0.08, 0.14 * k, 'sine'); tone(o, t + 0.07, 1976, 0.14, 0.12 * k, 'sine'); }],   // your bar is full: a two-note pip
+  'sf-ko':    ['world', 1, (o, t, k) => { for (let i = 0; i < 3; i++) { tone(o, t + i * 0.32, 1480, 0.9, 0.22 * k, 'sine', 0, 0.002); tone(o, t + i * 0.32, 2960, 0.5, 0.08 * k, 'sine', 0, 0.002); } }],   // the bell: ding, ding, ding
+  'sf-cheer': ['world', 0.6, (o, t, k) => { for (let i = 0; i < 7; i++) hiss(o, t + i * 0.07, 0.5, 0.07 * k, 'bandpass', 900 + Math.random() * 900, 0.8, 1400, 0.12); }],   // the crowd round the ring: a rush of voices
+  'sf-boo':   ['world', 0.6, (o, t, k) => { tone(o, t, 180, 0.7, 0.12 * k, 'sawtooth', 120, 0.08); hiss(o, t, 0.6, 0.08 * k, 'lowpass', 500); }],   // the crowd booing a runaway
   // traffic and the city
   clop:   ['world', 0.07, (o, t, k) => { tone(o, t, 950 + Math.random() * 250, 0.045, 0.25 * k, 'triangle', 600, 0.002); tone(o, t, 180, 0.07, 0.2 * k, 'sine', 90, 0.002); }],   // one hoof on stone
   tram:   ['world', 4, (o, t, k) => sample(o, t, 'tram-bell', 1.2 * k, 1)],   // a recording of a tram's bell
