@@ -2314,7 +2314,7 @@ function* generate(S, BUD) {
   let carCount = 0;
   const parkingSurfaceAt = S.parkingSurfaceAt || ((x, z) => (road(x, z) || paving(x, z)) && !raisedMask(x, z) && !inB(x, z));
   const mappedBays = parkingBays(SIGNAGE_BAYS ? S.signage?.bays : undefined)
-    .filter(bay => bay.provenance !== 'inferred' || parkingBayFits(bay, parkingSurfaceAt));
+    .filter(bay => bay.provenance !== 'inferred' || parkingBayFits(bay, parkingSurfaceAt, 0.45));
   const nearbyBays = parkingBays(SIGNAGE_BAYS ? S.nearbyBays : undefined);
   const inferredBays = parkingLotBays(SIGNAGE_BAYS ? S.signage?.lots : undefined, mappedBays.concat(nearbyBays), inPoly, parkingSurfaceAt);
   const allBays = mappedBays.concat(inferredBays);
@@ -2471,7 +2471,8 @@ function* generate(S, BUD) {
       if (BUD.over()) yield;
       if (bay.reserved || !inBounds(bay.x, bay.z) || blocked(bay.x, bay.z, bay.hx, bay.hz, bay.length)) continue;
       const random = rng(S.seed3 + Math.round(bay.x * 17 + bay.z * 41));
-      if (random() < 0.28) continue;
+      // a paid kerb bay (AMAT) is nearly always taken, as in the photos of Mondello, Sferracavallo and the centre; a lot stall or a free bay less so
+      if (random() < (bay.color === 'paid' ? 0.1 : 0.28)) continue;
       const model = bay.length >= 4.3 && random() < 0.6 ? 'punto' : bay.length >= 3.9 ? 'panda' : 'smart';
       let direction = 1;
       const street = bay.parallel ? nearRoad(bay.x, bay.z, 9) : null;
@@ -2480,7 +2481,9 @@ function* generate(S, BUD) {
         const flow = street.road.o || side;
         if ((bay.hx * street.tx + bay.hz * street.tz) * flow < 0) direction = -1;
       }
-      if (placeCar(bay.x, bay.z, bay.hx * direction, bay.hz * direction, model, paintBy(model, random(), random()), 0, bay)) bayCars++;
+      const inset = bay.provenance === 'inferred' ? 0.35 : 0;   // (a kerb bay: the wheels may sit on the very edge of the asphalt, as along the plain kerbs)
+      if (placeCar(bay.x, bay.z, bay.hx * direction, bay.hz * direction, model, paintBy(model, random(), random()), inset, bay) ||
+          (model !== 'smart' && placeCar(bay.x, bay.z, bay.hx * direction, bay.hz * direction, 'smart', paintBy('smart', random(), random()), inset, bay))) bayCars++;   // a bay too short for the first pick takes a small car
     }
     stats.cars_signage_bays = bayCars;
     // The tile's budget (PK_CAP) used to be spent in the order the roads come in the tile, so in a dense tile the last streets got no car at all (zs22: the cap of 900
