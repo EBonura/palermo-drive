@@ -277,7 +277,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   const WASH_DECL = 'uniform vec4 uNightK;\nuniform float uWet;\n' + FLOOD_GLSL + 'uniform sampler2D uLampTex;\nuniform vec4 uLampBox;\nuniform sampler2D uLampWin;\nuniform vec4 uLampWinK;\n';
   const WASH_ROUGH = `
     #ifndef FLAT_SHADED
-    if (uNightK.x > 0.002) { vec3 gn = normalize(vNormal) * mat3(viewMatrix); roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.4), uNightK.x * uNightK.w * smoothstep(0.85, 0.97, gn.y)); }
+    if (uNightK.x > 0.002) { vec3 gn = normalize(vNormal) * mat3(viewMatrix); float gsat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));   // grass and earth (the saturated colours) stay matte: a lawn does not mirror a lamp
+      roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.4), uNightK.x * uNightK.w * smoothstep(0.85, 0.97, gn.y) * (1.0 - smoothstep(0.05, 0.14, gsat))); }
     if (uWet > 0.002) {   // rain (src/weather.js): wet stone and asphalt go darker and glossy, so they mirror the grey sky; grass and earth (the saturated colours) only darker, walls a little
       vec3 gw = normalize(vNormal) * mat3(viewMatrix); float up = smoothstep(0.55, 0.9, gw.y);
       float grey = 1.0 - smoothstep(0.06, 0.2, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
