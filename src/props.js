@@ -2902,18 +2902,20 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       const wild = (x, z) => { const th = oldCity(x, z) ? 0.62 : builtUp(x, z) > 0.6 ? 0.52 : 0.43; return Math.max(0, Math.min(1, (negl(x, z) - th) / 0.16)); };   // 0 = tended, 1 = overgrown
       const SPR_LOW = ['spr_grass', 'spr_grass_b', 'spr_grass_b', 'spr_oats', 'spr_grass', 'spr_weed', 'spr_daisies', 'spr_grass_b'];
       // a line of clumps from (ax, az) along (dx, dz) of length L, pushed o0..o1 to the side (nx, nz): runs of touching tufts, gaps between, thicker where it is wilder
-      const line = (ax, az, dx, dz, L, nx, nz, o0, o1, sz, seed, ok) => {
+      const line = (ax, az, dx, dz, L, nx, nz, o0, o1, sz, seed, ok, wide) => {
         for (let t = 0.2 + hash3(ax * 0.37, az * 0.53, seed) * 0.8, k = 0; t < L - 0.15; k++) {
           const x0 = ax + dx * t / L, z0 = az + dz * t / L, w = wild(x0, z0);
           if (w <= 0) { t += 2.5; continue; }
           const run = vn(x0 * 9 + seed * 7, z0 * 9 - seed * 3);              // a 5.5 m noise: where on the line the clumps sit
           if (run < 0.62 - 0.3 * w) { t += 0.9; continue; }
           const h1 = hash3(ax * 0.41 + k, az * 0.67, seed + 0.3), h2 = hash3(ax * 0.23, az * 0.89 + k, seed + 1.7), h3 = hash3(k * 1.9, ax - az, seed + 2.1);
-          const o = o0 + (o1 - o0) * h2, x = x0 + nx * o, z = z0 + nz * o;
+          const big = h3 > 0.955 && w > 0.5 && sz > 0.6;                     // in the worst stretches a real one: ailanthus or fig sapling, fennel, a bush
+          const kind = sprPick(big ? SPR_WALL : h3 < 0.2 ? SPR_CRACK : SPR_LOW, hash3(k * 0.7 + ax, az * 0.37, seed + 3.4)), kk = big ? 0.45 + 0.3 * h2 : sz * (0.6 + 0.5 * w * h1 + 0.35 * h2 * h2);
+          // out from the line by a third of the plant's own width as well: the card turns to the camera, and seen along a wall a plant nearer than that was cut by the wall face
+          const o = o0 + (o1 - o0) * h2 + (wide ? 0.33 * SPRITES[kind][2] * kk : 0), x = x0 + nx * o, z = z0 + nz * o;
           t += 0.3 + h1 * 0.55;                                              // close enough to touch: a clump, not a row of single plants
           if (!S.inBounds(x, z) || inB(x, z) || nearBridge(x, z) || occHit(x, z, 0.2) || (ok && !ok(x, z))) continue;
-          const big = h3 > 0.955 && w > 0.5 && sz > 0.6;                     // in the worst stretches a real one: ailanthus or fig sapling, fennel, a bush
-          spr(sprPick(big ? SPR_WALL : h3 < 0.2 ? SPR_CRACK : SPR_LOW, hash3(k * 0.7 + ax, az * 0.37, seed + 3.4)), x, z, big ? 0.45 + 0.3 * h2 : sz * (0.6 + 0.5 * w * h1 + 0.35 * h2 * h2), h1, h2, h3); tn++;
+          spr(kind, x, z, kk, h1, h2, h3); tn++;
         }
       };
       for (let bi = 0; bi < own.length; bi++) {                              // the foot of the house walls (0.36 m out: shop fronts and plinths stand proud of the outline)
@@ -2923,7 +2925,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz); if (L < 0.8) continue;
           let nx = dz / L, nz = -dx / L; const mx = A[0] + dx / 2, mz = A[1] + dz / 2;
           if (inB(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; if (inB(mx + nx * 0.5, mz + nz * 0.5)) continue; }   // a party wall: houses on both sides
-          line(A[0], A[1], dx, dz, L, nx, nz, 0.36, 0.5, 0.75, 31, null);
+          line(A[0], A[1], dx, dz, L, nx, nz, 0.36, 0.5, 0.75, 31, null, true);
         }
       }
       for (let fi = 0; fi < S.fences.length; fi++) {                         // the foot of the walls, fences and railings, both sides
@@ -2932,7 +2934,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
         for (let i = 0; i + 3 < p.length; i += 2) {
           const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, L = hyp2(dx, dz); if (L < 1) continue;
           const nx = -dz / L, nz = dx / L, notRoad = (x, z) => !asphalt(x, z);
-          line(ax, az, dx, dz, L, nx, nz, 0.14, 0.3, 0.85, 41, notRoad); line(ax, az, dx, dz, L, -nx, -nz, 0.14, 0.3, 0.85, 45, notRoad);
+          line(ax, az, dx, dz, L, nx, nz, 0.14, 0.3, 0.85, 41, notRoad, true); line(ax, az, dx, dz, L, -nx, -nz, 0.14, 0.3, 0.85, 45, notRoad, true);
         }
       }
       for (const flat of S.curbs) {                                         // the kerb edge of the pavement: the other line of the photos, just inside the kerb stone
