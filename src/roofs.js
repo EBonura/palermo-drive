@@ -111,13 +111,29 @@ export function ringSlopes(gb, rings, inner, y0, pitch, lay, col, k = 1) {   // 
 
 // The colour of an old-town coppi roof, as a multiplier over the 'tiles' layer (already terracotta): most a warm faded orange, some newer and redder,
 // some grey with age and lichen. h is a 0..1 hash of the building.
-export function coppiTint(THREE, h, h2) {
+export function coppiTint(THREE, h, h2) {   // multipliers over the 'tiles' layer: blue above red takes the orange down to the dusty, sun-bleached coppi of the photos
   const c = new THREE.Color();
-  if (h < 0.18) c.setRGB(0.82, 1.08, 1.3);         // weathered, greyed by lichen and dust
-  else if (h < 0.32) c.setRGB(1.06, 0.98, 0.94);   // newer, brighter
-  else if (h < 0.42) c.setRGB(0.9, 0.84, 0.8);     // dark and old
-  else c.setRGB(0.97, 0.93, 0.92);                  // most: a dusty faded orange
-  return c.multiplyScalar(0.9 + 0.12 * h2);
+  if (h < 0.18) c.setRGB(0.82, 1.1, 1.36);         // weathered, greyed by lichen and dust
+  else if (h < 0.3) c.setRGB(1.02, 1.0, 1.0);      // newer, brighter
+  else if (h < 0.4) c.setRGB(0.86, 0.86, 0.88);    // dark and old
+  else c.setRGB(0.93, 1.0, 1.1);                   // most: a dusty faded orange
+  return c.multiplyScalar(0.92 + 0.12 * h2);
+}
+
+// Chimneys (comignoli) on a ring roof: a plastered stack standing on a slope, a little cap on top. n of them, on the longer walls.
+export function chimneys(gb, rings, inner, y0, pitch, col, n, R, L) {
+  const P = rings[0], Q = inner[0], N = P.length;
+  for (let j = 0; j < n; j++) {
+    const i = (R() * N) | 0, a = P[i], b = P[(i + 1) % N], A = Q[i], B = Q[(i + 1) % N], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 4) continue;
+    const t = 0.2 + 0.6 * R(), s = 0.45 + 0.35 * R(), ex = a[0] + (b[0] - a[0]) * t, ez = a[1] + (b[1] - a[1]) * t, ix = A[0] + (B[0] - A[0]) * t, iz = A[1] + (B[1] - A[1]) * t, de = A[2] + (B[2] - A[2]) * t;
+    const x = ex + (ix - ex) * s, z = ez + (iz - ez) * s, y = y0 + de * s * pitch, w = 0.5 + 0.25 * R(), h = 0.9 + 0.6 * R(), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+    const C4 = (hw, hd) => [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([u, v]) => [x + ux * u - uz * v, z + uz * u + ux * v]);
+    const side = (Pp, y1, y2, c, k) => { for (let q = 0; q < 4; q++) { const p = Pp[q], r = Pp[(q + 1) % 4], dx = r[0] - p[0], dz = r[1] - p[1], ll = Math.hypot(dx, dz) || 1; gb.q([p[0], y1, p[1], 0, 0, k * .85], [r[0], y1, r[1], .2, 0, k * .85], [r[0], y2, r[1], .2, .3, k], [p[0], y2, p[1], 0, .3, k], dz / ll, 0, -dx / ll, L, c); } };
+    const S = C4(w / 2, w / 2), T = C4(w / 2 + 0.08, w / 2 + 0.08);
+    side(S, y - 0.4, y + h, col, 1);
+    side(T, y + h, y + h + 0.1, col, 0.8);
+    gb.q([T[0][0], y + h + 0.1, T[0][1], 0, 0, .7], [T[1][0], y + h + 0.1, T[1][1], 1, 0, .7], [T[2][0], y + h + 0.1, T[2][1], 1, 1, .7], [T[3][0], y + h + 0.1, T[3][1], 0, 1, .7], 0, 1, 0, L, col);
+  }
 }
 
 // ---------- terrace life ----------
