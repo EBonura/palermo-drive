@@ -9,7 +9,7 @@
 // their garden (the photos show them turned to the paths, the exact bearing is not known).
 import { TREE_CLEAR } from './tree-clear.js';
 import * as THREE from 'three';
-import { bx, box, sphere, cyl, panel, frame, groundY, initShared, defMat, begin, end, ringSegs, statue, mul, tr, rotY } from './lmc-kit.js';
+import { bx, box, sphere, cyl, panel, extrude, frame, groundY, initShared, defMat, begin, end, ringSegs, statue, mul, tr, rotY } from './lmc-kit.js';
 
 const BUSTS = [
   ['Aloysio Tüköry', 690, -238], ['Giovanni Corrao', 642, -251], ['Giuseppe Mazzini', 641, -228], ['Rosolino Pilo', 654, -250],
@@ -177,3 +177,27 @@ function buildCirc() {
   return end('Strage della Circonvallazione');
 }
 BUST_LANDMARKS.push({ name: 'Strage della Circonvallazione', x: CIRC.x, z: CIRC.z, radius: 2.5, build: buildCirc, walls: ringSegs([[CIRC.x - 0.85, CIRC.z - 0.45], [CIRC.x + 0.85, CIRC.z - 0.45], [CIRC.x + 0.85, CIRC.z + 0.45], [CIRC.x - 0.85, CIRC.z + 0.45]]) });
+
+// Nike (OSM n11291210187), by the Palazzo di Giustizia: two great wings of green bronze standing on the paving, the left one tall and broad, the right one narrower and set
+// behind it, their faces worked like feathers (photo: palermoepalermitani.it "Nike, le grandi ali nella piazza ..."). About 3 m high by the people in the photo; facing not verified.
+const NIKE = { x: -802, z: -259, f: [0, 1] };
+TREE_CLEAR.push([NIKE.x, NIKE.z, 2.5]);
+function buildNike() {
+  mats();
+  defMat('bsFeather', 128, 256, [1, 1], (g, w, h) => {
+    g.fillStyle = '#4f8f7c'; g.fillRect(0, 0, w, h);
+    for (let y = -20; y < h + 20; y += 14) for (let x = (y / 14) % 2 ? -10 : 0; x < w + 20; x += 20) { g.fillStyle = (x + y) % 3 ? '#3b7363' : '#6aa892'; g.beginPath(); g.ellipse(x, y, 10, 16, 0.4, 0, Math.PI); g.fill(); }
+    g.fillStyle = 'rgba(30,50,44,0.25)'; for (let i = 0; i < 30; i++) g.fillRect((i * 37) % w, 0, 2, h);
+  });
+  const P = NIKE, y = groundY(P.x, P.z), M = frame(P.x, y, P.z, P.f[0], P.f[1]);
+  begin(y);
+  const wing = (x0, w, h, lean, dz, ry) => {
+    const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(w * 0.35, 0); s.bezierCurveTo(w * 0.7, h * 0.3, w * 1.05, h * 0.6, w * 0.9, h); s.bezierCurveTo(w * 0.55, h * 0.97, w * 0.1, h * 0.85, -w * 0.05, h * 0.55); s.lineTo(0, 0);
+    extrude('bsFeather', s, 0.12, { M: mul(M, mul(tr(x0, 0, dz), rotY(ry))), rz: lean, uv: 'keep', uvk: [1 / w, 1 / h], noao: true });
+  };
+  wing(-0.9, 1.4, 3.1, 0.05, 0, 0.15);   // the big wing
+  wing(0.15, 0.8, 2.6, -0.08, -0.3, -0.25);   // the smaller one behind
+  bx('flat', M, -1.0, 1.0, -0.05, 0.03, -0.6, 0.4, { c: '#9a958a' });   // its slab
+  return end('Nike');
+}
+BUST_LANDMARKS.push({ name: 'Nike', x: NIKE.x, z: NIKE.z, radius: 3, build: buildNike, walls: ringSegs([[NIKE.x - 1, NIKE.z - 0.6], [NIKE.x + 1, NIKE.z - 0.6], [NIKE.x + 1, NIKE.z + 0.4], [NIKE.x - 1, NIKE.z + 0.4]]) });
