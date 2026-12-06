@@ -86,10 +86,10 @@ const LAMIERA = [   // [id, title, artist]
   ['inside-the-hole-beer-sex-and-fuckin-roll', "Beer! Sex!... And Fuckin' Roll!!!", 'Inside The Hole'],
   ['lemmerde-playboy', 'Playboy', 'Lemmerde'],
   ['cerberus-heads-mind-eulogy', 'Mind Eulogy', 'Cerberus Heads'],
+  ['not-another-prayer-24-luglio', '24 Luglio', 'Not Another Prayer'],
 ].map(([id, title, by]) => ({ id, title, by }));
 // Radio Palifornia: the owner adds tracks as they arrive (21 Nov 2026). Sources and permissions: assets/music/CREDITS.md.
 const PALIFORNIA = [   // [id, title, artist]
-  ['not-another-prayer-24-luglio', '24 Luglio', 'Not Another Prayer'],
   ['diastema-al-gelido-gia-perso', 'Al Gelido Già Perso', 'Diastema'],
   ['enneo2-spirito-funky-45', 'Spirito Funky', 'Enneo 2 feat. Dalila Galati e Izzy Bonura'],
   ['collateral-effect-dissociazione', 'Dissociazione', 'Collateral Effect'],

@@ -94,6 +94,7 @@ Changes made to every track: leading silence trimmed, loudness normalised to abo
 | Beer! Sex!... And Fuckin' Roll!!! (`inside-the-hole-beer-sex-and-fuckin-roll`) | Inside The Hole (from Impressions, 2011) | https://www.youtube.com/watch?v=5CaJfw7rFS0 (Inside the Hole - Topic) |
 | Playboy (`lemmerde-playboy`) | Lemmerde (from Catarsiaddosso) | File shared by Francesco Less on Google Drive |
 | Mind Eulogy (`cerberus-heads-mind-eulogy`) | Cerberus Heads | WAV sent by email |
+| 24 Luglio (`not-another-prayer-24-luglio`) | Not Another Prayer | WAV sent by email |
 
 ## Radio Palifornia
 
@@ -101,7 +102,6 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 
 | Title (file id) | Artist | Source |
 | --- | --- | --- |
-| 24 Luglio (`not-another-prayer-24-luglio`) | Not Another Prayer | WAV sent by email |
 | Al Gelido Già Perso (`diastema-al-gelido-gia-perso`) | Diastema | WAV sent by email |
 | Spirito Funky (`enneo2-spirito-funky-45`, video intro removed: the song from 0:45) | Enneo 2 feat. Dalila Galati e Izzy Bonura (Street Label Records, 2014) | https://www.youtube.com/watch?v=2dU1ytNn7JI |
 | Dissociazione (`collateral-effect-dissociazione`) | Collateral Effect (their first single) | https://www.youtube.com/watch?v=R6WX0IAMjG4 |
