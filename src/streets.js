@@ -777,6 +777,42 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
       n++; break;
     }
   }
+  // give way where a side street meets a main road with no signal and no mapped stop or give-way (the photos of the outskirts and the borgate: a dashed line across the lane
+  // that arrives, often faded, and the painted triangle before it). Only the arriving half of a two-way street; a one-way street only where it arrives.
+  if (amask) {
+    const MAJOR = new Set(['primary', 'secondary', 'tertiary', 'primary_link', 'secondary_link']), MINOR = new Set(['residential', 'unclassified', 'living_street']);
+    const ctrls = (tile && tile.controls) || [], sigs = (tile && tile.signals) || [];
+    for (let id = 0; id < roads.length; id++) {
+      const r = roads[id]; if (!MINOR.has(r.k) || r.br || r.tn || r.j === 'roundabout' || cw(r) < THIN) continue;
+      const p = r.p; if (p.length < 4) continue;
+      for (const end of [0, 1]) {
+        if (r.o === 1 && end === 0 || r.o === -1 && end === 1) continue;   // a one-way street leaving the junction here
+        const ex = end ? p[p.length - 2] : p[0], ez = end ? p[p.length - 1] : p[1];
+        if (skip && skip(ex, ez)) continue;
+        let main = null; for (const sg of grid.get(Math.floor(ex / cell) * 100003 + Math.floor(ez / cell)) || []) { const m = roads[sg.id]; if (sg.id !== id && MAJOR.has(m.k) && !m.br && !m.tn && distSeg(ex, ez, sg) < sg.hw + 1.5) { main = sg; break; } }
+        if (!main || sigs.some(q => Math.hypot(q.x - ex, q.z - ez) < 30) || ctrls.some(q => Math.hypot(q.x - ex, q.z - ez) < 18)) continue;
+        // walk back up the side street to just clear of the main road's carriageway
+        const ix = end ? p.length - 4 : 2, iz = ix + 1, dx0 = p[ix] - ex, dz0 = p[iz] - ez, L0 = Math.hypot(dx0, dz0); if (L0 < 6) continue;
+        const tx = dx0 / L0, tz = dz0 / L0, ax = -tx, az = -tz, rx = -az, rz = ax;   // (tx, tz) up the side street; the traffic arrives along (ax, az), its right (rx, rz)
+        let back = main.hw + 1.2; while (back < Math.min(L0 - 1, main.hw + 6) && !clear(ex + tx * back, ez + tz * back, id, 0.6)) back += 0.4;
+        const x = ex + tx * back, z = ez + tz * back;
+        if (back >= L0 - 1 || !clear(x, z, id, 0.6) || !amask(x, z) || zebraAt(x, z, ZB_CLEAR + 1)) continue;
+        let eR = 0, eL = 0; for (let q = 0.3; q <= 6 && amask(x + rx * q, z + rz * q); q += 0.3) eR = q; for (let q = 0.3; q <= 6 && amask(x - rx * q, z - rz * q); q += 0.3) eL = q;
+        const c0 = r.o ? -Math.min(eL, cw(r) / 2) + 0.3 : 0.3, c1 = Math.min(eR, cw(r) / 2) - 0.3;
+        if (c1 - c0 < 1.6) continue;
+        const shade = 0.7 + 0.3 * rng();   // faded more often than not
+        for (let q = c0; q + 0.5 <= c1; q += 1.0) quad(x + rx * q, z + rz * q, x + rx * (q + 0.5), z + rz * (q + 0.5), 0.15, shade);   // the dashes, 50 cm on, 50 off
+        const m = (c0 + c1) / 2, f = 2.6;   // the triangle, its point toward the driver, 2.6 m before the line
+        if (L0 > back + f + 3 && amask(x + tx * (f + 2.2) + rx * m, z + tz * (f + 2.2) + rz * m) && ![0, 1.2, 2.5].some(fw => zebraAt(x + tx * (f + fw) + rx * m, z + tz * (f + fw) + rz * m, ZB_CLEAR + 1))) {   // (never on a zebra)
+          const P0 = (fw, l) => [x + tx * fw + rx * (m + l), z + tz * fw + rz * (m + l)];
+          const A = P0(f, -0.5), B = P0(f, 0.5), C = P0(f + 2.5, 0);   // long and narrow, an outline as on the Italian roads (photo ref), not a filled wedge
+          for (const [a, b] of [[A, B], [B, C], [C, A]]) quad(a[0], a[1], b[0], b[1], 0.07, shade);
+        }
+        n++;
+      }
+      if ((id & 31) === 31 && sliceOver()) yield;
+    }
+  }
   // gore hatching: where a slip road leaves or joins a fast road the wedge between the two carriageways is painted with diagonal bars (the chevrons)
   if (mask) for (let id = 0; id < roads.length; id++) {
     const lk = roads[id]; if (!(lk.k === 'motorway_link' || lk.k === 'trunk_link' || lk.k === 'primary_link') || lk.tn || lk.br || lk.p.length < 4) continue;
