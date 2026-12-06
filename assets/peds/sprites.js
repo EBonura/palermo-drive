@@ -11,6 +11,11 @@ export const POSE_RIDE = 7;   // standing with both hands forward at the handleb
 export const POSE_UP = 5, POSE_JUMP = 6, POSE_SIDE = 7;   // the dancers' own cells (src/pedestrians.js): arms up on the accent, a hop, the arms out to the side; the slots of drink, sit and sit-and-sip, which no dancer uses
 export const DANCE_CAST = [106, 70, 60, 19, 62, 41, 30, 124, 73, 16, 88, 68];   // the entries of the cast (numbers in VARIANTS) who dance in Piazza Bellini, ordinary people of the crowd (src/dancers.js): the six men first, then the six women. The LPC atlas holds the dance cells for these entries only; none of them sits, holds a drink or rides, whose cells the dance poses share
 export const RIDE_TYPES = ['teen', 'teen2', 'ragazzo', 'ragazzo2', 'skinny', 'motorino', 'summer_m', 'summer_w', 'borsa', 'shopper'];   // who rides the monopattini of the traffic (src/pedestrians.js spawnRider); the LPC atlas holds the ride cell for these only
+// Poses of their own, only for the types that use them (the owner, 6 Dec 2026), in a slot they leave empty so the atlas grows little: pose 5 is a phone held up filming for the
+// young who hold no drink, an arm out pointing for the vendors who hold none (the street's mind, src/pedestrians.js); the elderly also get the sitting poses (they cower in them).
+// tools/lpc/build.mjs and append.mjs draw them.
+export const EXTRA_POSE = sp => sp.drink || sp.chair || sp.pair || sp.dance ? null : /^(teen|nightgirl|nightboy|ragazzo|tourist|glam)/.test(sp.id) ? 'film' : /^(vendor|fruttivendolo|pescivendolo|macellaio|carrettiere)/.test(sp.id) ? 'point' : null;
+export const SIT_TOO = sp => /^nonn/.test(sp.id);
 export const CELLS_PER_ENTRY = DIRS_DRAWN * POSES;   // cell number inside an entry = direction * POSES + pose
 export const FRONT = 0, BACK = 1, LEFT = 2, RIGHT = 3;
 

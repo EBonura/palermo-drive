@@ -30,7 +30,7 @@ import { zoneAt as districtAt } from './districts.js';
 import { fastAt } from './road-class.js';
 import { pitchCentre } from './stadium-ground.js';
 import { inYard } from './discarica-ground.js';
-import { VARIANTS as ALL_VARIANTS, CELL_W as CELL_W0, CELL_H as CELL_H0, GROUND as GROUND0, POSES, CELLS_PER_ENTRY, POSE_SIT, POSE_SIT_SIP, POSE_RIDE, RIDE_TYPES } from '../assets/peds/sprites.js';
+import { VARIANTS as ALL_VARIANTS, CELL_W as CELL_W0, CELL_H as CELL_H0, GROUND as GROUND0, POSES, CELLS_PER_ENTRY, POSE_SIT, POSE_SIT_SIP, POSE_RIDE, RIDE_TYPES, EXTRA_POSE } from '../assets/peds/sprites.js';
 import { LPC_CELL, LPC_GROUND, LPC_PX, LPC_HIP } from '../assets/peds/lpc/cast.js';
 import { createLpcAtlas } from '../assets/peds/lpc/atlas.js';
 import { createPedAtlas } from '../assets/peds/atlas.js';
@@ -875,7 +875,7 @@ export function createPedestrians(env) {
         if (ST[i] >= DODGE || CALM[VAR[i]] || RX[i] === R_FLEE) continue;
         const dx = X[i] - car.x, dz = Z[i] - car.z, d2 = dx * dx + dz * dz; if (d2 < bd && dx * fx + dz * fz > 0) { bd = d2; best = i; }
       }
-      if (best >= 0) { talkT = 6; EYC[best] = 12; react(best, R_EYE, car.x, car.z, rand(2.5, 4)); const l = placeLine(X[best], Z[best]); if (l) yell(best, l); }
+      if (best >= 0) { talkT = 6; EYC[best] = 30; react(best, R_EYE, car.x, car.z, rand(2.5, 4)); const l = placeLine(X[best], Z[best]); if (l) yell(best, l); }
     }
     for (let i = 0; i < N.n; i++) {
       if (RX[i] || ST[i] >= DODGE || ST[i] === WAIT || EYC[i] > 0) continue;
@@ -895,6 +895,7 @@ export function createPedestrians(env) {
   const SPOTK = { cafe: 1, bench: 2, busstop: 3, fountain: 4, monument: 5, shop: 7 }, K_CHAT = 6;
   let rainK = 1; const spotTmp = [];
   const TOUR = U(NV), YOUNG = U(NV), FRIEND = F(NV);
+  const POINTS = U(NV); VARIANTS.forEach((sp, v) => { POINTS[v] = EXTRA_POSE(sp) === 'point' ? 1 : 0; });   // vendors have a pointing cell (pose 5): used when they call out to you
   for (let v = 0; v < NV; v++) { const id = VARIANTS[v].id || ''; TOUR[v] = /^tourist/.test(id) ? 1 : 0; YOUNG[v] = /^(teen|ragazz|nightg|nightb|scuola|kid|metal|tuta|hooded|glam|amico)/.test(id) ? 1 : 0; FRIEND[v] = TOUR[v] ? 0.2 : Math.min(1, 0.4 + NOSY[v] * 0.6); }
   function spotWeight(k, v) {
     const h = hourNow === null ? 12 : ((hourNow % 24) + 24) % 24, wet = WX.precip || 0;
@@ -1383,7 +1384,7 @@ export function createPedestrians(env) {
         const s = wx * tx + wz * tz, c = wx * tz - wz * tx;     // c > 0: walking to the right on screen
         dir = Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
         if (st === DODGE) pose = 1;
-        else if (V[i] < 0.12) { pose = RX[i] === R_COWER ? POSE_SIT : RX[i] === R_FILM ? 5 : 0; if (!RX[i] && POSEF[i]) pose = POSEF[i]; else if (!RX[i] && ACT[i] === 2 && GKND[i] === 1 && ((lodClock + i * 1.913) % 5.1) < 2.2) pose = 5; else if (!RX[i] && VARIANTS[VAR[i]].drink && ((lodClock + i * 1.913) % 7.3) < 1.7) pose = 5; }   // idle: now and then a sip
+        else if (V[i] < 0.12) { pose = RX[i] === R_COWER ? POSE_SIT : RX[i] === R_FILM || (RX[i] === R_EYE && POINTS[VAR[i]] && EYC[i] > 26) ? 5 : 0; if (!RX[i] && POSEF[i]) pose = POSEF[i]; else if (!RX[i] && ACT[i] === 2 && GKND[i] === 1 && ((lodClock + i * 1.913) % 5.1) < 2.2) pose = 5; else if (!RX[i] && VARIANTS[VAR[i]].drink && ((lodClock + i * 1.913) % 7.3) < 1.7) pose = 5; }   // idle: now and then a sip
         else { const ph = Math.floor((PH[i] % 1) * 4) & 3; pose = VAR[i] === WCV ? ph : ph + 1; }
       }
       lodSee = dxc * camFwdX + dzc * camFwdZ < 0;
