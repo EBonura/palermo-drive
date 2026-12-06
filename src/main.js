@@ -763,7 +763,7 @@ function walkPhysics(dt) {
   if (look) vehicle.turnFootView(look * FOOT_TURN * dt);
   const forward = Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown));
   const side = Number(!!(keys.KeyA || keys.ArrowLeft)) - Number(!!(keys.KeyD || keys.ArrowRight));
-  const turn = Math.max(-1, Math.min(1, side - (car.footStick || 0)));   // car.footStick: the pad's left stick, in proportion (src/gamepad.js)
+  const turn = Math.max(-1, Math.min(1, side - (car.footStick || 0))) * (forward < 0 ? -1 : 1);   // car.footStick: the pad's left stick, in proportion (src/gamepad.js). Stepping back, left and right swap, as when reversing the lapa: left backs you towards the left (the owner, 6 Dec 2026)
   footTurn += (turn * FOOT_TURN - footTurn) * (1 - Math.exp(-(turn ? 9 : 25) * dt));   // a tap is a small turn, and it stops as soon as you let go
   if (Math.abs(footTurn) > 0.01) { vehicle.turnFootView(footTurn * dt); car.th = car.footViewHeading; }
   const run = !!(keys.ShiftLeft || keys.ShiftRight), moveLen = Math.abs(forward), stick = car.footFwd || 0;
