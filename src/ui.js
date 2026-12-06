@@ -26,7 +26,6 @@ import { sfx } from './sfx.js';
 import { STATIONS } from './radio.js';   // the radio's stations, for the Options row
 import { eur } from './money.js';
 import { setupPress, pressBlocker } from './press.js';   // every press shows it was taken (src/press.js)   // one way to write money (src/money.js)
-import { GRADES, GRADE_DEFAULT } from './grade.js';   // the Filtru row's choices and the default (src/grade.js)
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
@@ -111,7 +110,6 @@ const S = {
   igMe: ['Cu fici u jocu', 'Game creator'], igStudio: ['U studiu, jochi PS1', 'The studio, PS1 games'], igHead: ['Palermitani, a radio è a vostra', 'Palermo musicians, the radio is yours'], igMusic: ['Sei di Palermo e vuoi la tua mùsica aggiunta alla radiu ri stu jocu? Màndami un messaggiu su IG ca nn’uigganizzamu', 'From Palermo and want your music on this game\'s radio? Message me on IG and we\'ll sort it out'],
   balloons: ['Fumetti', 'Speech balloons'], bS: ['Nichi', 'Small'], bM: ['Menzani', 'Medium'], bL: ['Ranni', 'Large'], balloonAlpha: ['Trasparenza ri fumetti', 'Balloon transparency'],
   coords: ['Debug', 'Debug'], cOff: ['Stutati', 'Off'], cOn: ['Addumati', 'On'],
-  grade: ['Filtru', 'Filter'], gOff: ['Nenti', 'Off'], gEstate: ['Estati', 'Summer'], gCinema: ['Cinema', 'Cinema'], gPellicola: ['Pillicula', 'Film'], gRetro: ['Retrò', 'Retro'],
   timeNow: ['Ura', 'Time'], timeSpeed: ['Comu passa u tiempu', 'Time flow'], tOff: ['Fiaimmu', 'Frozen'], tSlow: ['Araciu', 'Slow'], tNormal: ['Normali', 'Normal'], tFast: ['Viloci', 'Fast'],
   garage: ['U tò mezzu', 'Your ride'], garageName: ['Garage', 'Garage'],
   startQ: ["Runni vo’ pàittiri?", 'Where do you start?'], whereQ: ['Unni vai?', 'Where to?'], whereBusy: ['Unni vai? Lassi a missioni a mità', 'Where to? You drop the current event'],
@@ -349,7 +347,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   st.balloons = ['s', 'm', 'l'].includes(saved.balloons) ? saved.balloons : 'm'; dispatchEvent(new CustomEvent('pd-balloon', { detail: st.balloons }));   // the size of the speech balloons (src/shouts.js)
   st.balloonAlpha = Number.isFinite(saved.balloonAlpha) ? clamp(saved.balloonAlpha, 0, 0.8) : 0; dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: st.balloonAlpha }));
   st.timeStart = 'morning'; // every game opens in the morning (the owner, 5 Dec 2026: the Ura ri paittenza row is gone, the Ura slider sets the clock); src/daynight.js reads it
-  st.grade = GRADES.includes(saved.grade) ? saved.grade : GRADE_DEFAULT; dispatchEvent(new CustomEvent('pd-grade', { detail: st.grade }));   // the colour grade (src/grade.js)
   st.timeSpeed = ['off', 'slow', 'normal', 'fast'].includes(saved.timeSpeed) ? saved.timeSpeed : (st.timeSpeed ?? 'normal');
   // handling: Arcade (the sphere physics of src/vehicle.js) is the only driving style (owner, 5 Dec 2026); a save that chose Classica drives Arcade too
   st.handling = 'sphere';
@@ -416,7 +413,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     { key: 'mapPos', tab: 'drive', label: 'mapPos', type: 'seg', vals: [['top', 'mapTop'], ['bottom', 'mapBottom']] },
     { key: 'timeNow', tab: 'time', label: 'timeNow', type: 'slider', min: 0, max: 23.5, step: 0.5, fmt: v => `${Math.floor(v)}:${v % 1 ? '30' : '00'}` }, // sets the clock now (src/daynight.js)
     { key: 'timeSpeed', tab: 'time', label: 'timeSpeed', type: 'seg', vals: [['off', 'tOff'], ['slow', 'tSlow'], ['normal', 'tNormal'], ['fast', 'tFast']] },
-    { key: 'grade', tab: 'time', label: 'grade', type: 'seg', vals: [['off', 'gOff'], ['estate', 'gEstate'], ['cinema', 'gCinema'], ['pellicola', 'gPellicola'], ['retro', 'gRetro']] }, // the colour grade over the whole picture (src/grade.js)
     { key: 'balloons', tab: 'more', label: 'balloons', type: 'seg', vals: [['s', 'bS'], ['m', 'bM'], ['l', 'bL']] }, // how big the speech balloons are (src/shouts.js)
     { key: 'balloonAlpha', tab: 'more', label: 'balloonAlpha', type: 'slider', min: 0, max: 0.8, step: 0.1, fmt: v => Math.round(v * 100) + '%' }, // how see-through they are (src/shouts.js)
     { key: 'coords', tab: 'more', label: 'coords', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] }, // position on screen, for reporting a spot (src/coords.js)
@@ -1210,9 +1206,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       if (key === 'fov') vehicle?.setFov?.(value);
       if (key === 'mapPos') document.documentElement.classList.toggle('pd-map-low', value === 'bottom');
       if (key === 'balloons') dispatchEvent(new CustomEvent('pd-balloon', { detail: value }));
-      if (key === 'grade') dispatchEvent(new CustomEvent('pd-grade', { detail: value }));
       if (key === 'balloonAlpha') dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: value }));
-      if (key === 'units' || key === 'fov' || key === 'mapPos' || key === 'balloons' || key === 'balloonAlpha' || key === 'timeStart' || key === 'timeSpeed' || key === 'timeNow' || key === 'handling' || key === 'grade') { /* main.js / src/daynight.js read it every frame */ } else if (immediate) applySettings(); else scheduleApply();
+      if (key === 'units' || key === 'fov' || key === 'mapPos' || key === 'balloons' || key === 'balloonAlpha' || key === 'timeStart' || key === 'timeSpeed' || key === 'timeNow' || key === 'handling') { /* main.js / src/daynight.js read it every frame */ } else if (immediate) applySettings(); else scheduleApply();
     }
     save(); syncOptions();
   }
@@ -1269,15 +1264,13 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // only brings the menu back (it lands on nothing that was hidden). Pad and keys: Left/Right walk the views, Up/Down or Back leave the row and the menu returns.
   const camRow = screens.options.querySelector('[data-opt="camera"]');
   addEventListener('pd-camera', e => { st.camera = e.detail; save(); syncCamRow(); });   // C or the quick camera button changed the view: that is the choice now (src/vehicle.js cycleCamera)
-  // The Filtru row does the same (the owner, 6 Dec 2026): picking a style shows the street behind in that style, like the views.
-  const gradeRow = screens.options.querySelector('[data-opt="grade"]');
   let camPeeking = false, peekRow = camRow;
   function camPeek(on, row = peekRow) {
     peekRow = row;
     camPeeking = on && game.state === 'pause' && cur === 'options';
     livePeek(row, camPeeking);
   }
-  for (const row of [camRow, gradeRow].filter(Boolean)) {
+  for (const row of [camRow]) {
     row.addEventListener('click', e => { if (e.target.closest('.pd-segb')) setTimeout(() => camPeek(true, row)); });   // after the delegated handler has set the choice
     row.addEventListener('focusout', e => { if (camPeeking && peekRow === row && !row.contains(e.relatedTarget) && e.relatedTarget) camPeek(false); });
   }
