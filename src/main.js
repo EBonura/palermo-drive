@@ -69,7 +69,8 @@ import { createClouds } from './clouds.js';   // 3D fair-weather cumulus round t
 import { treeWind } from './tree-detail.js'; // the wind clock of the tree crowns and leaf cards
 import { createDayNight } from './daynight.js'; // day/night cycle: sun, sky, fog, lamps, windows, headlights (src/daynight.js)
 import { createWeather } from './weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/weather.js), stepped by the day/night cycle
-import { createMinimap } from './minimap.js'; // round minimap, per-tile pieces (src/minimap.js)
+import { createMinimap } from './minimap.js';
+import { createMapPin } from './map-pin.js';   // the player's own pin and Pòrtami ddà (src/map-pin.js) // round minimap, per-tile pieces (src/minimap.js)
 import { zone } from './hud.js'; // the HUD's zones: one place for each kind of message (src/hud.js)
 import { watchGlContext } from './glcontext.js';
 import { createPlayLog } from './playlog.js'; // anonymous play and performance counts to our own service, off until src/playlog-url.js has an address (src/playlog.js)
@@ -916,13 +917,14 @@ const mapRoute = []; // [x, z] points of the current route, drawn as a line on t
 
 // ---------- minimap (src/minimap.js) ----------
 const followRoute = []; // the way to the player we follow (src/online/online.js), blue on the minimap
-const minimap = createMinimap({ canvas: document.getElementById('mini'), car, world, DRIVABLE, mapMarkers, mapRoute, followRoute });
+const pinRoute = []; // the way to the player's own pin (src/map-pin.js), gold on the minimap and the big map
+const minimap = createMinimap({ canvas: document.getElementById('mini'), car, world, DRIVABLE, mapMarkers, mapRoute, followRoute, pinRoute });
 let groundGuide = null;   // marks on the road along the route to the next objective (src/ground-guide.js): a mission's way (pink) or a player we follow (blue)
 { const q = new URLSearchParams(location.search), gg = q.get('gg'), to = (q.get('ggto') || '').split(',').map(Number);   // ?gg=0: no marks; ?ggto=x,z: a test route from the car to there
   if (gg !== '0') Promise.all([import('./ground-guide.js'), import('./route-guide.js')]).then(([m, rg]) => {
     const testRoute = [], tg = rg.createGuide({ car, mapRoute: testRoute, graph: () => traffic.graph });
     let asked = !(to.length === 2 && to.every(Number.isFinite));
-    groundGuide = m.createGroundGuide({ scene, car, groundY, heightAt: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), routes: [[testRoute, '#ff8ac0'], [mapRoute, '#ff8ac0'], [followRoute, '#5fe3ff']] });
+    groundGuide = m.createGroundGuide({ scene, car, groundY, heightAt: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), routes: [[testRoute, '#ff8ac0'], [mapRoute, '#ff8ac0'], [followRoute, '#5fe3ff'], [pinRoute, '#ffd35a']] });
     const upd = groundGuide.update; groundGuide.update = dt => { if (!asked && game.state === 'play') { asked = true; tg.to(to[0], to[1]); } if (testRoute.length) tg.update(dt); upd(dt); };
     if (window.game) { window.game.gg = groundGuide; window.game.ggTo = (x, z) => { asked = true; tg.to(x, z); }; window.game.ggPath = pts => { asked = true; tg.path(pts, { fixed: true }); }; }
   }); }
@@ -1071,6 +1073,8 @@ if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a
 // Both get the world, the player and the shell state. update(dt) runs every frame (missions only while
 // playing); they draw their own DOM and push minimap markers into mapMarkers.
 const missions = createMissions({ ...worldEnv, game, vehicle, pedestrians, traffic, mapMarkers, mapRoute, placeAt, proj });
+const mapPin = createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMarkers, host: document.getElementById('where') });   // the player's own pin and the way there (Pòrtami ddà on the big map)
+if (window.game) window.game.mapPin = mapPin;
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
 const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute }) : {};
 const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.statsName?.() || '', getPlayers: () => net.players?.().length || 0, getMissionId: () => missions.state?.ev?.slot?.id, getShadow: () => renderer.shadowMap.enabled ? sun.shadow.mapSize.x : 0, getGfx: () => params.get('gfx') || 'high' });
@@ -1095,7 +1099,7 @@ const placeStart = (x, z) => new Promise(done => {
   world.teleport(x, z, () => { placeAt(x, z); clearTimeout(t); done(); });
 });
 const cloud = createCloudSave(); cloud.start();
-setupUI({ getArrotini: () => traffic.arrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
+setupUI({ getArrotini: () => traffic.arrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, mapPin, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
 setupGamepad({ game, car, turnFootView: vehicle.turnFootView });
 let footLookDrag = null;
 const canLookOnFoot = () => game.state === 'play' && !game.garage && car.onFoot && !freeCam && !filmCam;
@@ -1241,7 +1245,7 @@ function frame(now) {
   sfida?.update(dt);
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
-  if (game.state === 'play') missions.update?.(dt);
+  if (game.state === 'play') { missions.update?.(dt); mapPin.update(dt); }
   drunk.update(dt);
   if (game.state === 'play') { suca.update(dt, car); tapes.update(dt, car); }
   if (game.state === 'play') { stadium.update(dt); carretto.update(dt); ramps.update(dt); markets.update(dt); }
