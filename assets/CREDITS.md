@@ -188,6 +188,7 @@ Rock and metal from Palermo bands. Re-encoded for the web and loudness normalise
 | Beer! Sex!... And Fuckin' Roll!!! | Inside The Hole | ℗ 2011 Rosalino Zappia | Album Impressions (2011) |
 | Playboy | Lemmerde |  | Album Catarsiaddosso |
 | Mind Eulogy | Cerberus Heads |  | WAV sent by email |
+| 24 Luglio | Not Another Prayer | Independent release | Single 24 Luglio (2023) |
 
 ## Car radio: Radio Palifornia
 
@@ -195,7 +196,6 @@ Music from Palermo. Re-encoded for the web and loudness normalised.
 
 | Title | Author | Licence | Source |
 | --- | --- | --- | --- |
-| 24 Luglio | Not Another Prayer | Independent release | Single 24 Luglio (2023) |
 | Al Gelido Già Perso | Diastema |  | Studio recording |
 | Spirito Funky | Enneo 2 feat. Dalila Galati e Izzy Bonura | ℗ & © 2014 Street Label Records | Video release (2014) |
 | Dissociazione | Collateral Effect |  | First single (video, 2013) |
