@@ -25,6 +25,7 @@ import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';   // the 
 import { crossingHasPaint, paintRoadStrip, paintZebraCrossing, zebraLengthForRoad } from './signage/markings.js';
 import { stampLetters } from './signage/controls.js';
 import { parkingBayFits, parkingBays, parkingLotBays } from './signage/parking.js';
+import { AMAT_STREETS } from './signage/amat-streets.js';   // the streets the AMAT zone orders make paid: procedural blue goes on these only
 import { reservedCorridors, carIntersectsReservedCorridors } from './signage/reserved-lanes.js';
 
 const signageParams = new URLSearchParams(location.search);
@@ -2590,7 +2591,9 @@ function* generate(S, BUD) {
       const rb = rng(S.seed3 + ri * 7919 + 5101), mid = at(len / 2); seg = 0;
       // the AMAT paid belt reaches the avenues only as far as Notarbartolo and Lazio: the Viale Regione Siciliana, Viale Leonardo da Vinci, Viale del Fante and the streets
       // beyond (Strasburgo, San Lorenzo) are free, and the photos show cars on the kerbs and pavements there, no paint
-      const blueZone = (x, z, n) => { const zn = zoneOf(x, z); return BLUE_ZONES.has(zn) && !(zn === 'avenue' && hyp2(x, z) > 3000) && !/Regione Siciliana|Leonardo da Vinci|Viale del Fante/.test(n || ''); };
+      // and only the streets the AMAT orders list are paid at all: the rest of a zone (Stazione's side streets, Resuttana, a Via Roma in another
+      // town) keeps bare kerbs, and nothing paid lies more than 6 km out
+      const blueZone = (x, z, n) => { const zn = zoneOf(x, z); return BLUE_ZONES.has(zn) && AMAT_STREETS.has((n || '').toLowerCase()) && hyp2(x, z) < 6000 && !(zn === 'avenue' && hyp2(x, z) > 3000) && !/Regione Siciliana|Leonardo da Vinci|Viale del Fante/.test(n || ''); };
       const blue = SIGNAGE_BAYS && !r.br && !r.tn && blueZone(mid[0], mid[1], r.n) && rb() < BLUE_SHARE;
       const blueCol = blueCols[Math.floor(rb() * 4)], blueShade = 0.8 + rb() * 0.2;
       if (!blue && carCount >= PK_CAP) continue;
