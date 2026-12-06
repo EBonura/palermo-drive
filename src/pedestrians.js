@@ -24,6 +24,7 @@
 //   PROFILES name their kind, and a district, a PLACES circle or the sand next to the sea (beaches, found from the tiles' sand polygons) picks the profile.
 // - Beaches: bathers wade, swim and chat in the shallows, sunbathers sit on towels on the sand (section "the beaches"). They share the crowd's sprite draw, and by day only.
 import { FLEW, placeLine } from './shouts.js';
+import { talkLine, talkKind } from './street-talk.js';   // what people say when you stop next to them (placeholder lines, the owner reviews them)
 import * as THREE from 'three';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';   // the clouds' shadows on the crowd
 import { zoneAt as districtAt } from './districts.js';
@@ -866,16 +867,28 @@ export function createPedestrians(env) {
   }
   // every quarter second on foot: someone within 6 m who has you in front of them may look at you for a moment; a kid may tag along behind you (phase 3);
   // stand still next to someone and they turn to you, and in a market a vendor calls out their wares
-  let standT = 0, talkT = 0;
+  // a chat: stand next to someone and they greet you; keep standing there and they say a couple more things, then goodbye (street-talk.js). Walk off and it ends.
+  // Walking past, a nonna, a nonno or a vendor may say hello.
+  let standT = 0, talkT = 0, talkI = -1, talkStep = 0, greetT = 0;
+  const TK = VARIANTS.map(sp => talkKind(sp.id || ''));
   function noticeWalker() {
     let followN = 0; for (let i = 0; i < N.n; i++) if (RX[i] === R_FOLLOW) followN++;
-    if (standT > 1.2 && talkT <= 0) {
+    if (greetT > 0) greetT -= 0.25;
+    if (talkI >= 0) {
+      const i = talkI;
+      if (i >= N.n || ST[i] >= DODGE || RX[i] === R_FLEE || standT < 0.2 || hyp2(X[i] - car.x, Z[i] - car.z) > 3.2) talkI = -1;
+      else if (talkT <= 0) {
+        talkStep++; EYC[i] = 30; react(i, R_EYE, car.x, car.z, 4); yell(i, talkLine(TK[VAR[i]], talkStep, hourNow)); talkT = 3.8;
+        if (talkStep >= 3) { talkI = -1; talkT = 8; greetT = 6; }
+      } else if (RX[i] === R_EYE) { RXT[i] = Math.max(RXT[i], 1); RXX[i] = car.x; RXZ[i] = car.z; }
+    }
+    if (talkI < 0 && standT > 1.2 && talkT <= 0) {
       const fx = Math.sin(car.th), fz = Math.cos(car.th); let best = -1, bd = 2.2 * 2.2;
       for (let i = 0; i < N.n; i++) {
         if (ST[i] >= DODGE || CALM[VAR[i]] || RX[i] === R_FLEE) continue;
         const dx = X[i] - car.x, dz = Z[i] - car.z, d2 = dx * dx + dz * dz; if (d2 < bd && dx * fx + dz * fz > 0) { bd = d2; best = i; }
       }
-      if (best >= 0) { talkT = 6; EYC[best] = 30; react(best, R_EYE, car.x, car.z, rand(2.5, 4)); const l = placeLine(X[best], Z[best]); if (l) yell(best, l); }
+      if (best >= 0) { talkT = 3.8; talkI = best; talkStep = 0; greetT = 6; EYC[best] = 30; react(best, R_EYE, car.x, car.z, 4); const l = TK[VAR[best]] === 'vendor' && Math.random() < 0.5 ? placeLine(X[best], Z[best]) : null; yell(best, l || talkLine(TK[VAR[best]], 0, hourNow)); }
     }
     for (let i = 0; i < N.n; i++) {
       if (RX[i] || ST[i] >= DODGE || ST[i] === WAIT || EYC[i] > 0) continue;
@@ -884,7 +897,10 @@ export function createPedestrians(env) {
       if (Math.random() > (ST[i] === WALK ? 0.1 : 0.2) * (0.5 + NOSY[VAR[i]])) continue;
       EYC[i] = rand(10, 20);
       if (KIDF[VAR[i]] && followN < 3 && Math.random() < 0.35) { react(i, R_FOLLOW, car.x, car.z, rand(12, 25)); followN++; }
-      else react(i, R_EYE, car.x, car.z, rand(1.2, 2.6));
+      else {
+        react(i, R_EYE, car.x, car.z, rand(1.2, 2.6));
+        const k = TK[VAR[i]]; if (greetT <= 0 && talkI < 0 && d2 < 16 && (k === 'nonna' || k === 'nonno' || k === 'vendor') && Math.random() < 0.4) { greetT = 7; yell(i, talkLine(k, 0, hourNow)); }
+      }
     }
   }
 
