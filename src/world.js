@@ -39,6 +39,8 @@ import { dumpGround, dumpSurf } from './discarica-ground.js';   // the pit and t
 import { raveGround, raveSurf, raveWood, raveWoodTile } from './rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/rave.js)
 import { treeCleared } from './tree-clear.js';
 import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, disposeQuayMeshes } from './quays.js';   // the harbour's quays (board item n10)
+import { inLane } from './bridges.js';   // the lane of a deck at street level: fences stand clear of it
+import { buildCanopies } from './canopies.js';
 import { buildLater, finishNext } from './lmc-kit.js';   // the landmark models' painting and welding, done a piece at a time
 import { CENTRO_LANDMARKS } from './landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
 
@@ -307,7 +309,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const tiles = new Map(), cache = new Map(); // tiles: nk -> Tile; cache: parsed JSON of tiles that are not resident (LRU by insertion)
   const wallGrid = new SegGrid(16), nameGrid = new SegGrid(30);
   walls2d.ext = wallGrid; streets.ext = nameGrid;
-  initStructs({ wallGrid, ground: (x, z) => tileGround(x, z), hasTile: (x, z) => !M || !!M.tiles[Math.floor(x / T) + '_' + Math.floor(z / T)] }); initQuays({ wallGrid }); setStructRoot(root); initFences({ wall: wallGrid, scene: root });
+  initStructs({ wallGrid, ground: (x, z) => tileGround(x, z), exact: (x, z) => { const t = tiles.get(nk(Math.floor(x / T), Math.floor(z / T))); return t && !t.dead && t.nearS ? tileGround(x, z) : undefined; }, hasTile: (x, z) => !M || !!M.tiles[Math.floor(x / T) + '_' + Math.floor(z / T)] }); initQuays({ wallGrid }); setStructRoot(root); initFences({ wall: wallGrid, scene: root });
   let M = null, farM = () => 0, world = null, landPoly = null, farCity = null, farTask = null, wantedOnce = false, visPending = 1, farMissing = 0;
   let tasks = [], pending = [], inflight = 0;
   // City landmarks (src/landmarks-city.js, written by the landmarks work): CITY_LANDMARKS = [{ name, x, z, radius, skipIds, build(ctx) -> Object3D }].
@@ -333,7 +335,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     farM = gridSampler(M.far);
     hooks.bounds = [M.bbox[0], M.bbox[1], M.bbox[2], M.bbox[3]];
     hooks.ground = (x, z) => { const y = tileGround(x, z); return y === undefined ? y : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); }; // + the river trenches and tunnel cuttings (src/bridges.js), then the platform of the stadium's playing area (src/stadium-ground.js) and the dance floor of the rave (src/rave-ground.js), then the pad and the pit of the landfill (src/discarica-ground.js)
-    hooks.level = levelY; hooks.fall = carTick; hooks.cutPieces = cutPieces; hooks.inCut = inCut;   // (the street layers and the fences split along / are cut short at the walls of a tunnel's cutting, src/streets.js, src/fences.js)
+    hooks.level = levelY; hooks.fall = carTick; hooks.cutPieces = cutPieces; hooks.inCut = inCut; hooks.inLane = inLane;   // (the street layers and the fences split along / are cut short at the walls of a tunnel's cutting, src/streets.js, src/fences.js)
     initTrams({ raised: (x, z) => raised(x, z), scene: root });   // after hooks.fall: the trams wrap it
     { const pts = pairs(M.land); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
@@ -966,7 +968,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (drop.has(b.id) || b.yb) { if (sliceOver()) yield; continue; }
       addRing(b.p, top); if (b.holes) b.holes.forEach(h => addRing(h, top)); if (sliceOver()) yield;
     }
-    for (const l of lms) { let top = -1e9; for (const id of l.dropWalls || []) top = Math.max(top, tops.get(id) ?? -1e9); for (const w of l.walls || []) { w.top = top > -1e9 ? top : groundY(w[0], w[1]) + 25; wallGrid.addSeg(t.k, w, w[0], w[1], w[2], w[3]); } }
+    for (const l of lms) { let top = -1e9; for (const id of l.dropWalls || []) top = Math.max(top, tops.get(id) ?? -1e9); for (const w of l.walls || []) { w.lm = 1; w.top = top > -1e9 ? top : groundY(w[0], w[1]) + 25; wallGrid.addSeg(t.k, w, w[0], w[1], w[2], w[3]); } }
     for (const r of d.roads) {
       const p = pairs(r.p);
       for (let i = 0; i < p.length - 1; i++) {
@@ -1427,6 +1429,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const d = t.data;
     if (d.near) { t.nearS = gridSampler(d.near); t.nearStep = d.near.s; t.benched = !!d.near.bench; }
     registerStructs(d, t.k); registerQuays(d, t.k);
+    // roofs without walls (building=roof) are not buildings: src/canopies.js draws them, and nothing treats them as solid
+    if (d.buildings && !d.canopies) { d.canopies = d.buildings.filter(b => b.t === 'roof'); if (d.canopies.length) d.buildings = d.buildings.filter(b => b.t !== 'roof'); }
     // A small building that stands in an open cutting (its outline crosses the walls: the bakery across the mouth of the Via Spadolini underpass) is not built:
     // its walls went down to the trench floor and closed the road. Big ones stay (a corner over the wall's top is the lesser evil).
     if (d.buildings && d.structs && d.structs.length) d.buildings = d.buildings.filter(b => {
@@ -1538,6 +1542,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const occ = hooks.occ?.begin(t);   // the lean renderer: the building solids of this tile become its occluder grid (src/engine-lean.js)
     const tctx = lms.length || occ ? { ...ctx, skip: new Set([...ctx.skip, ...lms.flatMap(l => l.skipIds || [])]), onSolid: occ?.add } : ctx;
     yield* buildBuildingsIter(tctx, t.data, bg);
+    if (typeof location !== 'undefined' && location.search.includes('canopies')) try { const cg = buildCanopies(t.data.canopies, t.data.roads); if (cg) bg.add(cg); } catch (e) { console.error('[world] canopies', e); }
     freeAfterUpload(bg);   // (the landmark models added next keep their arrays: src/camera-clear.js reads them)
     for (const l of lms) { // landmark models standing in for those generic buildings
       // a model reads the ground under its whole footprint: wait (8 s at most) for the tiles round it that are on their way, so it stands on the streamed ground and not on the far grid

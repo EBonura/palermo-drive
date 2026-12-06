@@ -415,7 +415,10 @@ export function createVehicle(env) {
     if (jumping) { aDrive *= 0.15; brakeA = 0; }
     const coast = flying || jumping ? 0.25 + 0.5 * T.drag * vf * vf : (thrOn ? 0 : 1.1 * SS) + T.roll + T.drag * vf * vf + wet * 0.55 * Math.max(0, Math.abs(vf) - WET_TOP * T.gearV[T.nG]);
     // Gravity along the slope: the Cassaro really does climb towards Porta Nuova.
-    const slope = flying ? 0 : (gB(car.x + sn * 1.2, car.z + cs * 1.2) - gB(car.x - sn * 1.2, car.z - cs * 1.2)) / 2.4;
+    // (the sphere model reads the floor at the ball's own height: from the open cutting before a tunnel's mouth the terrain 1.2 m ahead is the hill over the portal,
+    // a "slope" of 500 % that stopped the car dead at the mouths of the Monte Ercta tunnel and of a car park ramp, x -891, z -380; the same off the end of a deck onto its embankment)
+    const gS = SPHERE && sphere.state.ready ? (x, z) => sphere.floorAt(x, z, sphere.state.y) : gB;
+    const slope = flying ? 0 : (gS(car.x + sn * 1.2, car.z + cs * 1.2) - gS(car.x - sn * 1.2, car.z - cs * 1.2)) / 2.4;
     vf += (aDrive - 9.81 * slope) * dt;
     if (flying && car.agl > 3 && vf > AIR_CAP) vf -= (vf - AIR_CAP) * Math.min(1, 4 * dt);   // the tile streamer cannot build the city faster than this (measured, see CAP in src/vehicle-air.js)
     const resist = (brakeA + coast) * dt;

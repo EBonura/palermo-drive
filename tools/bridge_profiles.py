@@ -605,6 +605,32 @@ def main():
                 rr[-1] = 0.0
                 v["fl"].append({"w": R.pieces[j][1]["w"] + 2.4, "p": [round(q, 1) for pt in SP for q in pt], "g": [round(gnd(pt, ye), 2) for pt in SP], "r": rr})
 
+    # a joint of two decks that is still up in the air, where roads on the ground leave too: each gets its own ramp down (the two bridges of Via Chiaravelli met 3 m up,
+    # and the two streets out of that corner ended in a 3 m drop)
+    for nd, ks in joint.items():
+        if len(ks) < 2 or rise[min(ks)] < 0.4:
+            continue
+        id_, e = min(ks)
+        v = info[id_]
+        E = rise[(id_, e)]
+        p = v["pts"][0] if e == 0 else v["pts"][-1]
+        used = set()
+        for k in ks:
+            used |= info[k[0]]["own"]
+        ye = v["r"]["y0"] if e == 0 else v["r"]["y1"]
+        for j, _e in R.at_end(p):
+            if j in used or R.pieces[j][1].get("br") or R.pieces[j][1].get("tn"):
+                continue
+            used.add(j)
+            SP = side_line(R, j, p, E / G_RAMP + AP_STEP)
+            if not SP:
+                v["flag"].append(f"end {e}: a road leaves the joint {E:.1f} m up and gets no ramp")
+                continue
+            c = cum_of(SP)
+            rr = [round(max(0.0, E - G_RAMP * x), 2) for x in c]
+            rr[-1] = 0.0
+            v["fl"].append({"e": e, "w": R.pieces[j][1]["w"] + 2.4, "p": [round(q, 1) for pt in SP for q in pt], "g": [round(gnd(pt, ye), 2) for pt in SP], "r": rr})
+
     # ---- report ----
     rows = []
     for id_, v in sorted(info.items(), key=lambda kv: kv[1]["pts"][0]):

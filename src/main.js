@@ -7,7 +7,6 @@ import { SHADE, CHUNKS0 } from './shading.js';   // cheaper shader chunks, befor
 import './grade.js';   // the colour grade, folded into the tone mapping before anything compiles (src/grade.js; ?grade=off to compare)
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { PLACE_STREETS } from './place-streets.js';
 import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear, groundY,
   Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer } from './core.js';
 import { hooks, typing } from './core.js';
@@ -39,7 +38,6 @@ import { nearAlbero, QUIET_R } from './albero-falcone.js';
 // the Cafuḍḍa stays off the Albero Falcone: a slap reaches 2.5 m, so it is off a little past the quiet circle, and the storm further still, so nothing inside it is ever hit
 const SLAP_OFF = QUIET_R + 2.5, STORM_OFF = QUIET_R + STORM_R;
 import { createDancers } from './dancers.js';
-import { createDancehall } from './dancehall.js';
 import { createMissions } from './missions.js';
 import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
 import { createDrunk } from './drunk.js';   // a drink at a pub's door or at the rave: the screen wobbles (src/drunk.js)
@@ -323,7 +321,6 @@ for (const r of D.roads) {
     if (DRIVABLE.has(r.k)) roadVerts.push([a[0], a[1], Math.atan2(b[0] - a[0], b[1] - a[1])]);
   }
 }
-for (const [n, x0, z0, x1, z1, w] of PLACE_STREETS) streets.addSeg([x0, z0, x1, z1, n, w], x0, z0, x1, z1);   // squares OSM leaves unnamed (src/place-streets.js)
 
 // ---------- world streaming (src/world.js) ----------
 // Streams the whole-city tiles around the camera: terrain, streets, buildings, per-tile walls/road names/road vertices.
@@ -562,10 +559,10 @@ function closestParkedCar(radius = 3.1) {
   return best;
 }
 function vehicleTypeForStreetModel(model) {
-  if (/^(vespa|vespaB|bummularu|bummularuB)$/.test(model)) return 'vespa';
+  if (/^(vespa|vespaB)$/.test(model)) return 'vespa';
   if (/motorino|monopattino/.test(model)) return 'motorino';
   if (/scooter/.test(model)) return 'scooterone';
-  if (/^(ape|apetaxi|apePick|apeCrate|apeFrutta|apeSfincione|apeFood|apePol|apeBummuli)$/.test(model)) return 'calessino';
+  if (/^(ape|apetaxi|apePick|apeCrate|apeFrutta|apeSfincione|apeFood|apePol)$/.test(model)) return 'calessino';
   if (/^(bus|busOld|teamBus)$/.test(model)) return 'autobus';   // a bus drives as a bus (it drove as the Lapa 50: the owner, 5 December 2026, "it drives like an elongated car")
   if (model === 'van') return 'lapa50';
   return 'tascia';
@@ -814,6 +811,7 @@ function walkPhysics(dt) {
     px += stepDx / substeps; pz += stepDz / substeps;
     walls2d.query(px - 0.28, pz - 0.28, px + 0.28, pz + 0.28, s => {
       if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
+      if (s.lv === undefined && (Math.abs(car.deck || 0) > 2.5 || hooks.inCut?.(px, pz))) return;   // a house or a fence on the ground, under a deck or over a tunnel
       const [qx, qz] = closestOnSeg(px, pz, s), dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
       if (d < 0.28) {
         const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1;
@@ -847,7 +845,7 @@ function walkPhysics(dt) {
   if (blocked) {
     // too high to step up: keep whichever part of the move along x or z stays low enough, so a diagonal walk into a kerb or a wall slides along it instead of stopping dead
     const mx = car.x, mz = car.z, floorAt = (x, z) => { const l = hooks.level ? hooks.level(x, z, oldFloor + 0.3) : NaN; return Number.isFinite(l) ? l : groundY(x, z); };
-    const clear = (x, z) => { let ok = true; walls2d.query(x - 0.28, z - 0.28, x + 0.28, z + 0.28, sg => { if (!ok || (sg.lv !== undefined && Math.abs(oldFloor - sg.lv) > 2.6)) return; const [qx, qz] = closestOnSeg(x, z, sg); if (Math.hypot(x - qx, z - qz) < 0.28) ok = false; }); return ok; };
+    const clear = (x, z) => { let ok = true; walls2d.query(x - 0.28, z - 0.28, x + 0.28, z + 0.28, sg => { if (!ok || (sg.lv !== undefined && Math.abs(oldFloor - sg.lv) > 2.6) || (sg.lv === undefined && (Math.abs(car.deck || 0) > 2.5 || hooks.inCut?.(x, z)))) return; const [qx, qz] = closestOnSeg(x, z, sg); if (Math.hypot(x - qx, z - qz) < 0.28) ok = false; }); return ok; };
     const okX = Math.abs(mx - ox) > 1e-6 && floorAt(mx, oz) <= oldFloor + 0.65 && clear(mx, oz), okZ = Math.abs(mz - oz) > 1e-6 && floorAt(ox, mz) <= oldFloor + 0.65 && clear(ox, mz);
     car.x = ox; car.z = oz;
     if (okX && (!okZ || Math.abs(mx - ox) >= Math.abs(mz - oz))) car.x = mx;
@@ -989,6 +987,7 @@ if (location.search.includes('debug')) window.game = { ramps, perf, world, car, 
 // ---------- game state and settings (title screen, menus and options live in src/ui.js) ----------
 if (window.game) window.game.mapRoute = mapRoute;
 if (window.game) window.game.boccia = boccia;
+if (window.game) Object.assign(window.game, { walkPhysics, setOnFoot, footStep: () => vehicle.footStep() });   // the bridge traversal test (tools/traverse) walks and drives without the frame loop
 // state: 'title' (menus over a flyover, no driving), 'play', 'pause'. ui.js may set game.titleCam
 // to a function (camera, seconds) that moves the camera while not playing.
 const game = {
@@ -1078,7 +1077,6 @@ const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarke
 if (window.game) window.game.suca = suca;
 let radio = null;   // (made below, after the UI)
 const dancers = createDancers({ pedestrians, props: propsApi, game, camera, scene, groundY, anchor: proj(SPOTS.find(s => s[0] === 'Piazza Bellini')[1], SPOTS.find(s => s[0] === 'Piazza Bellini')[2]) });   // the folk dancers of Piazza Bellini on summer evenings (src/dancers.js)
-const dancehall = createDancehall({ pedestrians, game, camera, scene, groundY });   // the Shakalab dancehall on the lawn of Piazza Magione, nights (src/dancehall.js)
 const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, getRadio: () => radio, getVolume: () => game.settings.volume ?? 0.8, QUARTIERI });
 if (window.game) window.game.tapes = tapes;
 const goals = createGoals({ game, car, proj, quartieri: QUARTIERI });
@@ -1241,7 +1239,6 @@ function frame(now) {
   boccia.update(game.state === 'play' ? dt : 0, car.x, car.z);
   sfida?.update(dt);
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
-  dancehall.update(dt);   // the Shakalab dancehall of Piazza Magione at night (src/dancehall.js), the same way
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
   if (game.state === 'play') missions.update?.(dt);
   drunk.update(dt);

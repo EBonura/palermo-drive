@@ -90,6 +90,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
       let px = 0, pz = 0;
       walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
         if (s.lv !== undefined && (Math.abs(S.y - s.lv) > 2.6 || S.air)) return;   // a parapet or tunnel wall on another level (the road under a deck, a car in the air)
+        if (s.lv === undefined && !car.flying && S.ready && !S.air && (Math.abs(S.y - groundY(cx, cz)) > 2.5 || (hooks.inCut && hooks.inCut(cx, cz)))) return;   // a house or a fence stands on the ground: a car on a deck over it or in a tunnel under it is on another level, and so is one in a cutting (the house stands on the street over it, its walls came down to the trench floor). Tunnels under buildings and fences across a tunnel's line stopped cars in 14 structures (tools/traverse)
         if (car.flying && s.lv === undefined && S.y > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // a flying lapa clears a wall above its top (a roof, a fence, src/world.js); a roof is walked on 0.9 m under it
         const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
         const dx = cx + px - qx, dz = cz + pz - qz, d = Math.hypot(dx, dz);
@@ -195,7 +196,8 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
 
     // ----- height: the ball sticks to the surface; a seam in the data (a tile edge) or a kerb becomes a quick ramp, never a pop -----
     if (hooks.level && (!S.ready || Math.hypot(car.x - S.px, car.z - S.pz) > 4)) { // placed somewhere new (a mission, ?at=): take the highest deck or floor there
-      const y = hooks.level(car.x, car.z, 1e9); if (y === y) { S.y = y; S.vy = 0; S.fv = 0; S.air = false; S.ready = true; }
+      const want = car.placeY, y = hooks.level(car.x, car.z, want === undefined ? 1e9 : want + 0.5), gy = groundY(car.x, car.z); car.placeY = undefined;   // (placeY: a caller that knows the height it wants, tools/traverse)
+      if (y === y && (want !== undefined || !(y < gy - 2.5))) { S.y = y; S.vy = 0; S.fv = 0; S.air = false; S.ready = true; }
     }
     const h = surface(dt, sn, cs);
     if (S.air) { // in the air (a vaulted parapet): free fall until the ground is there
