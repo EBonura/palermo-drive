@@ -64,6 +64,7 @@ import { ALBERO_FALCONE } from './lmc-falcone.js';
 import { SCHOOL_LANDMARKS } from './lmc-schools.js';
 import { CULTURE_LANDMARKS } from './lmc-culture.js';   // the puppet theatres, the Fontana del Garraffello, the mosque's board, the stations of the passante (src/lmc-culture.js)
 import { VENUE_LANDMARKS } from './lmc-venues.js';   // the Stadio delle Palme, the Palasport di Fondo Patti, the PalaOreto, the Ecomuseo in the ex Deposito Locomotive (src/lmc-venues.js)
+import { AMELIO } from './lmc-amelio.js';   // the olive of Via D'Amelio (src/lmc-amelio.js), a quiet memorial like the Albero Falcone
 import { BUST_LANDMARKS } from './lmc-busts.js';   // marble busts: the Risorgimento heroes of the Villa Garibaldi, Cairoli in the Giardino Inglese (src/lmc-busts.js)
 import { PIAZZE_LANDMARKS } from './lmc-piazze.js';   // piazzali of the outskirts OSM maps only as a junction: Piazzale Castronovo in Borgo Nuovo (src/lmc-piazze.js)
 import { OLDTOWN_LANDMARKS } from './lmc-oldtown.js';   // Palazzo Galletti (src/lmc-oldtown.js)
@@ -97,6 +98,7 @@ export const CITY_LANDMARKS = [
   ...OLDTOWN_LANDMARKS,
   ...PIAZZE_LANDMARKS,
   ...BUST_LANDMARKS,
+  AMELIO,
 ];
 // the schools go last: a school whose street front is a building another landmark replaces keeps its railing and gate but hangs no board or flags on that front
 { const taken = new Set(CITY_LANDMARKS.flatMap(l => l.skipIds || [])); for (const l of SCHOOL_LANDMARKS) { if (l.school && taken.has(l.school.wb)) l.school.wall = null; CITY_LANDMARKS.push(l); } }
