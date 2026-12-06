@@ -336,6 +336,49 @@ function buildImmMonreale() {
 }
 BUST_LANDMARKS.push({ name: 'Immacolata (Monreale)', x: IMM_M.x, z: IMM_M.z, radius: 3, build: buildImmMonreale, walls: ringSegs([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [IMM_M.x + 1.3 * (u * IMM_M.f[1] + v * IMM_M.f[0]), IMM_M.z + 1.3 * (-u * IMM_M.f[0] + v * IMM_M.f[1])])) });
 
+// Villa Giulia: the Fontana del Genio (OSM w551739404). Photo: lasiciliainrete "Fontana del Genio di Palermo": a round marble basin on two
+// round steps, in it a heap of grey rocks with the white Genio seated on top, a small white beast beside him and a white inscription stone
+// leaning on the rocks. Facing the entrance on Via Lincoln (a guess).
+const GVG = { x: 1162, z: 302, f: [0, -1] };
+TREE_CLEAR.push([GVG.x, GVG.z, 8]);
+function buildGenioVG() {
+  mats();
+  const P = GVG, gs = [...Array(8)].map((_, i) => groundY(P.x + Math.cos(i * Math.PI / 4) * 4.4, P.z + Math.sin(i * Math.PI / 4) * 4.4)), y = (Math.min(...gs) + Math.max(...gs)) / 2, drop = y - Math.min(...gs) + 0.4;
+  const M = frame(P.x, y, P.z, P.f[0], P.f[1]), W = '#e9e5dc', R = '#6e6b63';
+  begin(y);
+  cyl('flat', 4.4, 4.4, 0.25 + drop, 24, { M, p: [0, -drop, 0], c: '#a9a69d' });   // the outer step
+  cyl('flat', 4.0, 4.0, 0.25, 24, { M, p: [0, 0.25, 0], c: '#b3b0a7' });   // the inner step
+  cyl('flat', 3.45, 3.5, 0.7, 24, { M, p: [0, 0.5, 0], c: '#bdbab1' });   // the basin
+  cyl('bsWater', 3.15, 3.15, 0.04, 24, { M, p: [0, 1.0, 0] });   // the water
+  for (const [rx, ry, rz, r, k] of [[0, 1.0, 0, 1.4, 0.75], [0.7, 1.2, 0.5, 0.8, 0.8], [-0.7, 1.2, 0.4, 0.8, 0.7], [0.2, 1.1, -0.8, 0.9, 0.7], [0, 1.9, 0, 0.85, 0.9], [-0.1, 2.5, -0.1, 0.55, 0.8]]) sphere('flat', r, { M, p: [rx, ry, rz], ky: k, c: R, seg: 7 });   // the rocks
+  statue('bsMarble', mul(M, tr(0, 2.7, -0.1)), 1.7, { c: W });   // the Genio
+  sphere('bsMarble', 0.32, { M, p: [0.8, 2.35, 0.35], ky: 0.8, kz: 1.4, c: W, seg: 7 });   // the beast beside him
+  box('bsPlate', 0.95, 0.5, 0.08, { M: mul(M, rotY(0.35)), p: [-0.75, 1.55, 1.05], rx: -0.35, uv: 'keep' });   // the inscription stone
+  return end('Fontana del Genio (Villa Giulia)');
+}
+BUST_LANDMARKS.push({ name: 'Fontana del Genio (Villa Giulia)', x: GVG.x, z: GVG.z, radius: 5, build: buildGenioVG, walls: ringSegs([...Array(12)].map((_, i) => [GVG.x + Math.cos(i * Math.PI / 6) * 4.4, GVG.z + Math.sin(i * Math.PI / 6) * 4.4])) });
+
+// The lighthouse of the Diga Foranea, the outer breakwater of the port (OSM n1340857549). Photo: flickr 6327189649 "Diga Foranea Lighthouse,
+// Palermo": a white round tower tapering up from a grey base, a railed gallery, a small white lantern with a dark dome.
+const DIGA = { x: 1216, z: -1193 };
+TREE_CLEAR.push([DIGA.x, DIGA.z, 3]);
+function buildDiga() {
+  mats();
+  const y = groundY(DIGA.x, DIGA.z), M = frame(DIGA.x, y, DIGA.z, 0, 1), W = '#f0eee8', H = 8.0;
+  begin(y);
+  cyl('flat', 1.25, 1.35, 1.4, 12, { M, p: [0, -0.4, 0], c: '#9a9890' });   // the grey base
+  cyl('flat', 0.75, 1.05, H, 14, { M, p: [0, 1.0, 0], c: W });   // the tower
+  bx('flat', M, -0.22, 0.22, 2.0, 2.6, 1.0, 1.06, { c: '#3b3f44' }); bx('flat', M, -0.2, 0.2, 5.0, 5.5, 0.84, 0.9, { c: '#3b3f44' });   // two small windows
+  cyl('flat', 1.1, 1.1, 0.16, 14, { M, p: [0, H + 1.0, 0], c: '#dcd9d0' });   // the gallery floor
+  for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7; cyl('flat', 0.022, 0.022, 0.85, 4, { M, p: [Math.cos(a) * 1.02, H + 1.16, Math.sin(a) * 1.02], c: '#d8d6d0' }); }
+  cyl('flat', 1.04, 1.04, 0.05, 14, { M, p: [0, H + 1.98, 0], c: '#d8d6d0', open: true });   // the rail
+  cyl('flat', 0.42, 0.42, 1.0, 10, { M, p: [0, H + 1.16, 0], c: W });   // the lantern room
+  cyl('bsWater', 0.4, 0.4, 0.55, 10, { M, p: [0, H + 1.5, 0] });   // its glass
+  sphere('flat', 0.44, { M, p: [0, H + 2.16, 0], ky: 0.6, c: '#3a3d40', seg: 8 });   // the dome
+  return end('Faro della Diga Foranea');
+}
+BUST_LANDMARKS.push({ name: 'Faro della Diga Foranea', x: DIGA.x, z: DIGA.z, radius: 3, build: buildDiga, walls: ringSegs([...Array(10)].map((_, i) => [DIGA.x + Math.cos(i * Math.PI / 5) * 1.35, DIGA.z + Math.sin(i * Math.PI / 5) * 1.35])) });
+
 // Via Isidoro Carini: the memorial of the massacre of 3 September 1982 (Carlo Alberto dalla Chiesa, Emanuela Setti Carraro, Domenico Russo;
 // OSM "ricordo della strage di via Carini"). Photo: tripadvisor "Lapide a Memoria della Strage di Via Carini": on the beige wall of the
 // palazzo, beside a green shutter, a dark green bronze relief of figures bent over the fallen, and under it a stone panel in the three colours.
