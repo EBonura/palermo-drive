@@ -459,6 +459,37 @@ function buildMalfitano() {
 BUST_LANDMARKS.push({ name: 'Fontana di Villa Malfitano', x: MALF.x, z: MALF.z, radius: 4, build: buildMalfitano, clearFences: (f) => f.filter(o => !(o.p && Math.hypot(o.p[0] + 1685.2, o.p[1] + 860.3) < 0.5)),   // the OSM 2.5 m wall drawn on the basin outline
   walls: ringSegs([...Array(12)].map((_, i) => [MALF.x + Math.cos(i * Math.PI / 6) * MALF.r, MALF.z + Math.sin(i * Math.PI / 6) * MALF.r])) });
 
+// Piazza Sant'Erasmo: the marble obelisk of August 1782, set up when the roads to Agrigento, Sciacca, Siracusa, Licata and Catania were
+// opened (OSM n4684812296 "Obelisco"; balarm "Gli obelischi di Palermo", Street View header photo): stepped base, a square plinth with
+// the Bourbon arms, the arms of the Kingdom and the Trinacria on three faces and Torremuzza's inscription, a cornice, an attic, a tall
+// pale shaft and an iron star of rays on top, about 16 m in all.
+const SER = { x: 1290, z: 61, f: [0, 1] };
+TREE_CLEAR.push([SER.x, SER.z, 3.5]);
+function buildSErasmo() {
+  mats();
+  const P = SER, gs = [[-1.8, -1.8], [1.8, -1.8], [1.8, 1.8], [-1.8, 1.8]].map(([a, b]) => groundY(P.x + a, P.z + b)), y = Math.max(...gs), drop = y - Math.min(...gs) + 0.3;
+  const M = frame(P.x, y, P.z, P.f[0], P.f[1]), C = '#d3cab4', C2 = '#c3b9a2', D = '#3a3a36';
+  begin(y);
+  [[1.8, 0.22], [1.55, 0.22], [1.3, 0.22]].forEach(([w, h], i) => bx('flat', M, -w, w, i ? 0.22 * i : -drop, 0.22 * (i + 1), -w, w, { c: i % 2 ? C2 : C }));   // the steps
+  bx('flat', M, -1.1, 1.1, 0.66, 3.0, -1.1, 1.1, { c: C });   // the plinth
+  bx('flat', M, -1.25, 1.25, 0.66, 0.86, -1.25, 1.25, { c: C2 });
+  for (let k = 0; k < 4; k++) {
+    const R = mul(M, rotY(k * Math.PI / 2));
+    bx('flat', R, -0.75, 0.75, 1.05, 2.75, 1.1, 1.13, { c: '#e2dccb' });   // the framed panel
+    if (k === 0) { for (let r = 0; r < 5; r++) bx('flat', R, -0.6, 0.6, 1.3 + r * 0.26, 1.36 + r * 0.26, 1.13, 1.15, { c: '#8d8571' }); }   // Torremuzza's inscription
+    else { bx('flat', R, -0.34, 0.34, 1.6, 2.35, 1.13, 1.17, { c: '#a89f88' }); bx('flat', R, -0.22, 0.22, 1.45, 1.6, 1.13, 1.17, { c: '#a89f88' }); }   // the arms
+  }
+  bx('flat', M, -1.32, 1.32, 3.0, 3.28, -1.32, 1.32, { c: C2 });   // the cornice
+  bx('flat', M, -0.85, 0.85, 3.28, 4.25, -0.85, 0.85, { c: C });   // the attic
+  bx('flat', M, -0.95, 0.95, 4.25, 4.45, -0.95, 0.95, { c: C2 });
+  cyl('flat', 0.32 * Math.SQRT2, 0.62 * Math.SQRT2, 10.6, 4, { M: mul(M, rotY(Math.PI / 4)), p: [0, 4.45, 0], c: '#cbc1a8' });   // the shaft
+  cyl('flat', 0.02, 0.32 * Math.SQRT2, 0.6, 4, { M: mul(M, rotY(Math.PI / 4)), p: [0, 15.05, 0], c: C2 });   // its tip
+  cyl('flat', 0.03, 0.03, 0.9, 4, { M, p: [0, 15.5, 0], c: D });   // the iron rod
+  for (let k = 0; k < 4; k++) bx('flat', mul(M, rotY(k * Math.PI / 4)), -0.42, 0.42, 16.17, 16.23, -0.03, 0.03, { c: D }); bx('flat', M, -0.03, 0.03, 15.8, 16.6, -0.03, 0.03, { c: D });   // the star of rays
+  return end("Obelisco di Sant'Erasmo");
+}
+BUST_LANDMARKS.push({ name: "Obelisco di Sant'Erasmo", x: SER.x, z: SER.z, radius: 3, build: buildSErasmo, walls: ringSegs([[-1.8, -1.8], [1.8, -1.8], [1.8, 1.8], [-1.8, 1.8]].map(([a, b]) => [SER.x + a, SER.z + b])) });
+
 // Via Isidoro Carini: the memorial of the massacre of 3 September 1982 (Carlo Alberto dalla Chiesa, Emanuela Setti Carraro, Domenico Russo;
 // OSM "ricordo della strage di via Carini"). Photo: tripadvisor "Lapide a Memoria della Strage di Via Carini": on the beige wall of the
 // palazzo, beside a green shutter, a dark green bronze relief of figures bent over the fallen, and under it a stone panel in the three colours.
