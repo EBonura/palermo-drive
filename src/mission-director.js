@@ -30,7 +30,7 @@ export function createDirector(X, { slots, fares, card }) {
   //   stops next to them, as ever. instant: true starts it the moment the call is answered (a job with nobody to meet: X.start(slot), handled by X.kinds[slot.kind]).
   //   drop(): the call was not answered or was lost, undo what find() prepared.
   const makers = [];
-  const add = (type, find) => { makers.push({ type, find }); };
+  const add = (type, find, opts = {}) => { makers.push({ type, find, foot: !!opts.foot }); };   // opts.foot: this type may ring while the player is on foot (src/job-civic.js)
   let deck = [], asking = null;   // asking: { slot, x, z }, the circle the card is up for and where the lapa stood
   const dist = s => Math.hypot(car.x - s.x, car.z - s.z);
   function deal() {   // the next type: the deck, shuffled, the first card never the one just played
@@ -65,10 +65,11 @@ export function createDirector(X, { slots, fares, card }) {
     return { slot: s, ped: face(s), col: KIND_COLOR[s.kind], tag: TAG[type] ? T(TAG[type][0], TAG[type][1]) : '', pay: q.pay, note: q.note || T('cchiù i manci', 'plus tips'), where: q.dest ? '→ ' + q.dest : '', drop: () => unface(s),
       who: type === 'food' ? s.who : s.title || (type === 'urgent' ? s.name : T('Un passiggeri', 'A passenger')), line: X.calls.lineFor(s) };
   });
-  function ring() {
+  function ring(foot = false) {
     const n0 = makers.length;
     for (let n = 0; n < n0 * 2; n++) {   // a type with nothing near here gives its turn to the next card; a whole round with none, and the second round looks farther
-      const type = deal(), m = makers.find(k => k.type === type), o = m && m.find(n < n0 ? FAR : FAR_OUT); if (!o) continue;
+      const type = deal(), m = makers.find(k => k.type === type); if (foot && !m?.foot) continue;
+      const o = m && m.find(n < n0 ? FAR : FAR_OUT); if (!o) continue;
       const far = o.instant ? '' : Math.round(dist(o.slot) / 10) * 10 + ' m';
       card.show({ ped: o.ped, tag: o.tag || '', col: o.col || KIND_COLOR[o.slot.kind], secs: RING, pay: o.pay, note: o.note || '', who: o.who, line: o.line, where: [o.where, far].filter(Boolean).join('  ·  ') });
       st.mode = 'ring'; st.offer = o; st.slot = o.slot; st.last = type; return true;
@@ -95,9 +96,10 @@ export function createDirector(X, { slots, fares, card }) {
     }
     if (!idle) { if (st.mode !== 'wait') { card.hide(); drop(); } st.beat = AFTER; return; }
     if (st.mode === 'wait') {
-      if (car.type === 'sulky' || car.onFoot) return;   // no call rings on foot
+      if (car.type === 'sulky') return;
+      const foot = !!car.onFoot;   // on foot only the foot types ring (the civic offences)
       st.t += dt;
-      if (st.t >= st.beat && speed() > 3) { if (ring()) st.beat = BEAT; else st.t = st.beat - 8; }   // nothing near: ask again in a moment
+      if (st.t >= st.beat && (foot || speed() > 3)) { if (ring(foot)) st.beat = BEAT; else st.t = st.beat - 8; }   // nothing near: ask again in a moment
     } else if (st.mode === 'ring') {
       const r = card.update(dt);
       if (r === 'yes') {

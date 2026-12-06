@@ -113,7 +113,8 @@ export default function setup(X) {
 
   // ------------------------------------------------------------------ people: spawn, say, and the slap's flight (as the picciotti fly, src/brawl.js)
   const ids = new Set();
-  const spawn = (v, x, z) => { const id = peds.spawnScripted(v, x, z); if (id > 0) ids.add(id); return id; };
+  const vOf = new Map();   // the look each one was spawned with: the Sciarra brings the offender back as its foe
+  const spawn = (v, x, z) => { const id = peds.spawnScripted(v, x, z); if (id > 0) { ids.add(id); vOf.set(id, v); } return id; };
   const drop = id => { if (id > 0) { peds.remove(id); ids.delete(id); } };
   const say = (id, text) => { const i = peds.info(id); if (!i || Math.hypot(i.x - camera.position.x, i.z - camera.position.z) > 90) return; shout(i.x, i.y + 1.9, i.z, text, () => { const k = peds.info(id); return k ? { x: k.x, y: k.y + 1.9, z: k.z } : null; }); };
   const flights = [];
@@ -184,6 +185,7 @@ export default function setup(X) {
   }
   // the result: basic pay, the bonus if it was earned, a little more for not hitting anybody else on the way
   function win(o, bonus) {
+    if (o.called && !o.fought && o.who > 0 && peds.puppet(o.who) && o.state !== 'fight') { fightFor(o, bonus); return; }
     if (o.won) return; o.won = true; o.state = 'done';
     const [b, k] = PAY[o.type], base = b * PAY_X, plus = bonus ? k * PAY_X : 0, clean = o.dirty ? 0 : CLEAN * PAY_X, tot = base + plus + clean;
     dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: tot } }));
@@ -240,7 +242,10 @@ export default function setup(X) {
 
   // the slap: the offence's own targets come before the crowd (src/main.js)
   strikeHooks.push((x, z, fx, fz, heavy) => {
-    const o = cur; if (!o || o.after <= 0 && o.state === 'gone') return null;
+    const o = cur; if (!o || o.after <= 0 && o.state === 'gone' || o.state === 'fight') return null;
+    if (o.called && !o.fought && o.who > 0 && !/^(wait|arrive|done|gone)$/.test(o.state) && reachPed(o.who, x, z, fx, fz, 2.3)) {   // the offender slapped in person: a Sciarra, every time (the owner, 6 Dec 2026)
+      const c = peds.puppet(o.who), at = c ? { x: c.x, y: c.y + 1.25, z: c.z } : null; fightFor(o, o.type === 'munnizza' ? o.held : true); return at;
+    }
     return o.strike ? o.strike(x, z, fx, fz, heavy) : null;
   });
   aroundHooks.push((x, z, r) => {
@@ -422,7 +427,7 @@ export default function setup(X) {
     stepFlights(dt); stepBits(dt);
     const o = cur;
     if (!o) {
-      if (!idle || X.game?.state !== 'play' || car.flying) return;
+      if (!force || !idle || X.game?.state !== 'play' || car.flying) return;   // they come as calls now (the director, below); ?civic=type still puts one in the street
       if ((timer -= dt) > 0) return;
       timer = rand(...EVERY);
       for (let k = 0; k < 3; k++) {   // a type with no place here passes its turn
@@ -432,21 +437,91 @@ export default function setup(X) {
       }
       return;
     }
-    o.t += dt; o.update(dt);
+    o.t += dt; if (o.state !== 'fight') o.update(dt);
     if (o.state !== 'done' && nearAlbero(o.x, o.z, QUIET_R + 5)) { o.escape?.(); end(o); return; }   // an offender who comes to the Albero Falcone is let go: nobody is chased or slapped there
     o.engaged = Math.hypot(o.x - car.x, o.z - car.z) < ENGAGE;
     if (pin) { pin.x = o.x; pin.z = o.z; }
-    if (o.state !== 'done' && o.state !== 'gone') {
+    if (o.state !== 'done' && o.state !== 'gone' && o.state !== 'fight') {
       const rh = o.rep > 0 && o.t < REP_T ? peds.info(o.rep) : null, h = rh ? [rh.x, rh.y + 2.6, rh.z] : o.head(); if (h) { mark.visible = true; const d = Math.hypot(h[0] - camera.position.x, h[2] - camera.position.z); mark.position.set(h[0], h[1] + 0.12 * Math.sin(o.t * 5), h[2]); mark.scale.setScalar(Math.max(1, d * 0.035)); }
     }
     const far = Math.hypot(o.x - car.x, o.z - car.z) > FAR_OUT;
-    if (o.state === 'gone' || ((o.t > EXPIRE || far) && o.state !== 'done')) { end(o); return; }
+    if (o.state === 'gone' || ((o.t > EXPIRE || far) && o.state !== 'done' && !o.called && o !== offered)) { end(o); return; }   // a called one lasts as long as the job (its leash)
     if (o.state === 'done' && (o.after -= dt) <= 0) {
       for (const id of ids) { const i = peds.info(id); if (i) peds.walkTo(id, i.x + rand(-20, 20), i.z + rand(-20, 20), 1.1); }
       const keep = new Set(ids); o.keep = keep; end(o);
       setTimeout(() => { for (const id of keep) drop(id); }, 9000);
     }
   };
-  X.kinds.civic = { tick, start() {}, update() {}, stop() {} };
+  // ------------------------------------------------------------------ as a call, like every driving job (the owner, 6 Dec 2026: "they should use the same exact modal as driving missions",
+  // "the navigation should guide you there and when you slap the sciarra starts automatically"). A vigile rings (src/call-card.js, also on foot: src/mission-director.js foot types);
+  // answered, the route leads to the offender (X.guide, the minimap line, the marks on the road) with the job card on the HUD, and slapping the offender opens a Sciarra (src/sfida.js
+  // 'pd-sfida-want'): win it and the job pays as before. The offence is made when the call rings, out of sight 110 to 260 m away, and taken away if the call is not answered.
+  let offered = null, ev = null;
+  const slot = { id: 'civic:1', kind: 'civic', sub: 'civic', name: 'Senzu cìvicu', x: 0, z: 0, dx: 0, dz: 1, w: 6, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null,
+    leash: () => { const o = ev?.o || offered; return { a: [o ? o.x : slot.x, o ? o.z : slot.z], b: [o ? o.x : slot.x, o ? o.z : slot.z], r: 700 }; } };
+  const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: null, target: null };
+  X.director?.add('civic', () => {
+    if (cur || X.game?.state !== 'play') return null;
+    for (let k = 0; k < 3; k++) {
+      const type = deal(), made = TYPES[type](); if (!made) continue;
+      last = type; made.t = 0; made.after = 0; made.called = true; cur = offered = made; slot.x = made.x; slot.z = made.z;
+      const area = areaAt(made.x, made.z);
+      return { slot, instant: true, ped: 'vigile', col: '#ff3b30', tag: T('Senzu cìvicu', 'Civic duty'), pay: (PAY[type][0] + PAY[type][1] + CLEAN) * PAY_X, note: T('ô màssimu', 'at most'),
+        who: T('U vigili', 'The vigile'), line: T(...REPORT[type][0]), where: area || T('ccà vicinu', 'nearby'),
+        drop: () => { if (offered === made) { offered = null; if (cur === made && !ev) end(made); } } };
+    }
+    return null;
+  }, { foot: true });
+  addEventListener('pd-sfida-end', e => {
+    const o = cur; if (!o || o.state !== 'fight') return;
+    if (e.detail?.won || e.detail?.failed) { o.state = 'fought'; win(o, o.bonus); }   // failed: the ring could not open after all, the job ends as it used to
+    else { hud.result(`<h3>${esc(T('Ti vinciu iḍḍu', 'He beat you'))}</h3><div class="row"><span>${esc(T(...NEWS[o.type]))}</span><span></span></div>`, 3.4); o.state = 'gone'; }
+  });
+  function fightFor(o, bonus) {
+    const c = peds.puppet(o.who), v = vOf.get(o.who);
+    if (!c) { o.fought = true; win(o, bonus); return; }
+    const d = { x: c.x, z: c.z, variants: [v], ok: false };
+    o.state = 'fight'; o.fought = true; o.bonus = bonus; mark.visible = false;
+    dispatchEvent(new CustomEvent('pd-sfida-want', { detail: d }));
+    if (!d.ok) { o.state = 'fought'; win(o, bonus); return; }   // nowhere for a ring: the job ends as it used to
+    drop(o.who); o.who = 0;   // the Sciarra brings them back as its foe
+  }
+  X.kinds.civic = {
+    tick,
+    start(s) {
+      const o = offered || cur; offered = null; if (!o) { X.endEvent(false); return; }
+      o.called = true; ev = { o, t: 0, gx: o.x, gz: o.z, done: 0, marker: X.addMarker?.(o.x, o.z, '#ff3b30', 8, 'target') || null };
+      if (pin) { X.dropMarker?.(pin); pin = null; }
+      X.setPhase?.('run'); X.guide.to(o.x, o.z);
+    },
+    update(dt) {
+      if (!ev) return;
+      const o = ev.o; ev.t += dt;
+      if (o.won) {   // the result card is up (win): a moment, then the job is over
+        if (!ev.done) { ev.done = 1; X.guide.off(); X.setPhase?.('done'); }
+        if ((ev.done += dt) > 4.4) { ev = null; X.endEvent(true); }
+        return;
+      }
+      if (cur !== o || o.state === 'gone') {   // got away, called off, or the Sciarra was lost
+        if (!ev.done) { ev.done = 1; X.guide.off(); if (cur !== o) hud.result(`<h3>${esc(T('Scappò!', 'He got away!'))}</h3>`, 3); }
+        if ((ev.done += dt) > 3.2) { ev = null; X.endEvent(false); }
+        return;
+      }
+      if (o.state === 'fight') return;   // the Sciarra has the screen
+      if (Math.hypot(o.x - ev.gx, o.z - ev.gz) > 12) { ev.gx = o.x; ev.gz = o.z; X.guide.to(o.x, o.z); }   // he moved (a scooter, a car): the way follows
+      if (ev.marker) { ev.marker.x = o.x; ev.marker.z = o.z; }
+      const d = X.guide.left ? X.guide.left(o.x, o.z) : Math.hypot(o.x - car.x, o.z - car.z);
+      hudO.label = T('Senzu cìvicu', 'Civic duty'); hudO.title = T(...NEWS[o.type]);
+      hudO.sub = (d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m') + '  ·  ' + (car.onFoot ? T('dàcci na timpulata', 'slap them') : T('scinni ri ccà vicinu', 'get out when you are close'));
+      hudO.target = { x: o.x, z: o.z }; hud.set(hudO);
+      X.aim?.(o.x, o.z, true);
+    },
+    stop() {
+      if (!ev) return; const o = ev.o;
+      if (ev.marker) X.dropMarker?.(ev.marker); X.guide.off(); X.aim?.(0, 0, false);
+      if (cur === o && !o.won && o.state !== 'fight') end(o);
+      ev = null;
+    },
+  };
   if (dbg) window.__civic = { get cur() { return cur; }, spawn(type) { if (cur) end(cur); const m = TYPES[type]?.(); if (m) { m.t = 0; m.after = 0; cur = m; } return m; } };
 }
