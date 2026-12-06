@@ -395,6 +395,7 @@ const CAR_W = { motorway: 8, motorway_link: 4.5, trunk: 9, trunk_link: 4.5, prim
 const EDGE_LINED = new Set(['motorway', 'trunk', 'primary', 'motorway_link', 'trunk_link', 'primary_link', 'secondary', 'secondary_link']);
 const EDGE_IF_FAST = new Set(['tertiary', 'tertiary_link', 'unclassified']);   // these too when OSM gives them a limit of 50 or more
 const PAINT = new THREE.Color('#dedbd0');
+const CENTRO_MAIN = new Set(['primary', 'secondary', 'tertiary']);
 const DASH = 2.2, PERIOD = 5.9, SAMPLE = 1.2, APPROACH = 15, STOP_BACK = 6.5, SHOULDER_IN = 1.3, THIN = 4.8;
 const NOEXP = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noexpressway');
 const fastRoad = isFastRoad;   // (src/road-class.js: the motorways, the expressways and their slip roads, and the Viale's carriageways whatever the data says their class is)
@@ -555,7 +556,10 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     }
     if (S.length < 3) continue;
     const m = S.length, hwr = w / 2, lane = isLane(r), fastOpen = lane ? S.map(s => !builtAt(s.x, s.z)) : null;   // fastOpen: where a lane is a fast road (nothing built beside it)
-    const blocked = S.map(s => (skip && skip(s.x, s.z)) || !clear(s.x, s.z, id, hwr + 2.2) || zebraAt(s.x, s.z) !== null);   // (a junction, the centro or a zebra)
+    // the centro is left to src/roadwear.js, except its through roads (Via Roma, Via Maqueda's car stretch, Corso Tukory, Via Lincoln: a 2014-2026 photo of Via Roma shows dashed
+    // white lane lines and edge lines, which roadwear never paints), so a main road at least 7.5 m wide keeps its lines there
+    const centroMain = CENTRO_MAIN.has(r.k) && (r.cw || r.w || 0) >= 7.5;
+    const blocked = S.map(s => (skip && !centroMain && skip(s.x, s.z)) || !clear(s.x, s.z, id, hwr + 2.2) || zebraAt(s.x, s.z) !== null);   // (a junction, the centro or a zebra)
     const near = new Array(m).fill(1e9);   // metres of arc to the nearest blocked sample
     for (let i = 0, d = 1e9; i < m; i++) { d = blocked[i] ? 0 : d + SAMPLE; near[i] = d; }
     for (let i = m - 1, d = 1e9; i >= 0; i--) { d = blocked[i] ? 0 : d + SAMPLE; if (d < near[i]) near[i] = d; }

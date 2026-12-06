@@ -23,6 +23,7 @@ import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, cl
 import { sfx } from './sfx.js';   // what a thing sounds like when the lapa knocks it over
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
 import { crossingHasPaint, paintRoadStrip, paintZebraCrossing, zebraLengthForRoad } from './signage/markings.js';
+import { stampLetters } from './signage/controls.js';
 import { parkingBayFits, parkingBays, parkingLotBays } from './signage/parking.js';
 import { reservedCorridors, carIntersectsReservedCorridors } from './signage/reserved-lanes.js';
 
@@ -31,6 +32,11 @@ const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
 // the districts of the AMAT paid-parking belt (src/districts.js zones) and the share of their streets with strisce blu (the rest are free, white or unpainted); ?blue=off for none
 const BLUE_ZONES = new Set(signageParams.get('blue') === 'off' ? [] : ['politeama', 'viaLib', 'sacco', 'avenue', 'roma', 'centro', 'stazione', 'calat', 'fiera', 'resut']);
 const BLUE_SHARE = 0.8;
+const SPX = signageParams.has('yellowtest') ? 6 : 1;   // ?yellowtest: six times the yellow bays, to review them
+// block letters for the yellow road marks (3 x 5 cells, read from the top row)
+const LET = { B: ['110', '101', '110', '101', '110'], U: ['101', '101', '101', '101', '111'], S: ['111', '100', '111', '001', '111'], M: ['101', '111', '111', '101', '101'],
+  E: ['111', '100', '111', '100', '111'], R: ['110', '101', '110', '101', '101'], C: ['111', '100', '100', '100', '111'], I: ['111', '010', '010', '010', '111'] };
+const BUS_WORD = [...'BUS'].map(c => LET[c]), MERCI = [...'MERCI'].map(c => LET[c]);
 // the Barbera's car park (8b): a frame on Viale del Fante beside the covered Tribuna (u along the road, NNE; the stalls run u0..u1) and its bounding box for the tile test
 const SBL = (() => { const ox = -1836, oz = -4140, dx = -1762 - ox, dz = -4000 - oz, l = Math.hypot(dx, dz), tx = dx / l, tz = dz / l, u0 = -30, u1 = 140;
   const xs = [], zs = []; for (const u of [u0, u1]) for (const v of [0, 55]) { xs.push(ox + tx * u + tz * v); zs.push(oz + tz * u - tx * v); }
@@ -2506,10 +2512,31 @@ function* generate(S, BUD) {
     // at each end of a bay toward the kerb, and no line along the kerb itself. Not every street of the belt is paid (BLUE_SHARE), and none within reach of a mapped bay.
     const blueCells = new Map(), BC = 8;   // the mapped bays (AMAT, OSM) by 8 m cell: a slot within 6 m of one is theirs
     for (const bay of allBays.concat(nearbyBays)) { const k = Math.floor(bay.x / BC) * 65536 + Math.floor(bay.z / BC); if (!blueCells.has(k)) blueCells.set(k, []); blueCells.get(k).push(bay); }
-    const nearMappedBay = (x, z) => { const i = Math.floor(x / BC), j = Math.floor(z / BC); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of blueCells.get((i + a) * 65536 + j + b) || []) if (hyp2(q.x - x, q.z - z) < 6) return true; return false; };
+    const nearMappedBay = (x, z) => { const i = Math.floor(x / BC), j = Math.floor(z / BC); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of blueCells.get((i + a) * 65536 + j + b) || []) if (hyp2(q.x - x, q.z - z) < Math.hypot(q.length || 5, q.width || 2.5) / 2 + 3.5) return true; return false; };
     const bb = new MB(), blueCols = [C('#3b8bd2'), C('#4a97d8'), C('#5d9fcf'), C('#7ea9c6')];   // fresh, a little faded, sun-bleached, nearly gone
-    let blueBays = 0;
+    let blueBays = 0; const paintedBays = new Map();
+    const crossBay = (x, z, ri) => { const i = Math.floor(x / BC), j = Math.floor(z / BC); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of paintedBays.get((i + a) * 65536 + j + b) || []) if (q[2] !== ri && hyp2(q[0] - x, q[1] - z) < 6) return true; return false; };
     const bayLine = (x0, z0, x1, z1, col, shade) => paintRoadStrip(x0, z0, x1, z1, 0.06, groundY, 0.03, corners => bb.face(col, corners, shade));
+    const yellow = C('#e2b43e'), panel = C('#2f6fb8'), white = C('#e6e4dc');
+    const quad = (pts, col, shade = 1) => {   // a flat quad on the ground, wound to face up whatever order its corners come in
+      let v = pts.map(([x, z]) => [x, groundY(x, z) + 0.032, z]); if (!v.every(q => Number.isFinite(q[1]))) return;
+      if ((v[1][2] - v[0][2]) * (v[2][0] - v[0][0]) - (v[1][0] - v[0][0]) * (v[2][2] - v[0][2]) < 0) v = v.reverse();
+      bb.face(col, v, shade);
+    };
+    // local frame of a mark: f along the street, g toward the kerb
+    const at2 = (mx, mz, tx, tz, nx, nz) => (f, g) => [mx + tx * f + nx * g, mz + tz * f + nz * g];
+    const wheelchair = (mx, mz, tx, tz, nx, nz, k) => {   // a blue square with a white wheelchair, about 1.1 m (the newer AMAT bays; the older ones are yellow only)
+      const P = at2(mx, mz, tx, tz, nx, nz), hs = 0.55 * k;
+      quad([P(-hs, -hs), P(hs, -hs), P(hs, hs), P(-hs, hs)], panel, 0.95);
+      const st = (a, b2, w = 0.05) => paintRoadStrip(...P(a[0] * k, a[1] * k), ...P(b2[0] * k, b2[1] * k), w * k, groundY, 0.036, cs => bb.face(white, cs, 1));
+      const ring = 10; for (let i = 0; i < ring; i++) { const a0 = Math.PI * (0.25 + 1.6 * i / ring), a1 = Math.PI * (0.25 + 1.6 * (i + 1) / ring); st([-0.08 + Math.cos(a0) * 0.26, -0.06 + Math.sin(a0) * 0.26], [-0.08 + Math.cos(a1) * 0.26, -0.06 + Math.sin(a1) * 0.26], 0.04); }
+      st([0.34, -0.15], [0.12, -0.15]); st([0.12, -0.15], [0.12, 0.2]); st([0.12, 0.2], [-0.16, 0.2]); st([-0.16, 0.2], [-0.3, 0.42]);
+      st([0.4, -0.15], [0.44, -0.15], 0.07);   // the head
+    };
+    const letters = (mx, mz, tx, tz, nx, nz, word, sw, rh, col, shade) => {   // block letters (3 x 5 cells), read by a driver coming along +t
+      const P = at2(mx, mz, tx, tz, nx, nz);
+      stampLetters((s0, s1, f0, f1) => quad([P(f0 - 0.03, s0 - 0.03), P(f1 + 0.03, s0 - 0.03), P(f1 + 0.03, s1 + 0.03), P(f0 - 0.03, s1 + 0.03)], col, shade), word, rh * 2.5, sw, rh);
+    };
     for (let ri = 0; ri < S.roads.length; ri++) {   // (past the budget a street of the paid belt still gets its paint; see below)
       const r = S.roads[ri], pl = plan[ri]; if (BUD.over()) yield;
       if (!pl) continue;
@@ -2546,7 +2573,7 @@ function* generate(S, BUD) {
           let painted = false;
           if (blue) {   // the bay is painted whether a car stands in it or not; a slot that takes no bay (a mapped bay is there, a junction, a narrow spot) is a plain slot below
             const c = at(sc), A = at(sc - pitch / 2), B = at(sc + pitch / 2), cl = hyp2(B[0] - A[0], B[1] - A[1]) || 1;
-            const tx = (B[0] - A[0]) / cl, tz = (B[1] - A[1]) / cl, nx = -tz * sg, nz = tx * sg;
+            const tx = (B[0] - A[0]) / cl, tz = (B[1] - A[1]) / cl, nx = -tz * sg, nz = tx * sg, rtx0 = tx, rtz0 = tz;
             const e = march(c[0], c[1], nx, nz, 9, road), e2 = march(c[0], c[1], -nx, -nz, 9, road);
             const depth = mode === 'p' ? 2.0 : 4.8, free = r.o ? 2.7 : 4.6;
             const wideB = e + e2 - 2 * (depth + 0.1) >= free;
@@ -2557,9 +2584,21 @@ function* generate(S, BUD) {
               const h = pitch / 2, skew = mode === 'd' ? 1.75 : 0;   // a diagonal bay's ticks lean with the traffic
               const corner = (px, pz, u) => [px + tx * u, pz + tz * u];
               const [ax, az] = corner(ix, iz, -h), [bx, bz] = corner(ix, iz, h);
-              if (road(ax, az) && road(bx, bz) && road(...corner(kx - nx * 0.4, kz - nz * 0.4, -h)) && road(...corner(kx - nx * 0.4, kz - nz * 0.4, h))) {
-                bayLine(ax, az, bx, bz, blueCol, blueShade);
-                for (const u of [-h, h]) { const [p0x, p0z] = corner(ix, iz, u), [p1x, p1z] = corner(kx - nx * 0.15, kz - nz * 0.15, u + skew); bayLine(p0x, p0z, p1x, p1z, blueCol, blueShade); }
+              const bmx = c[0] + nx * (e - depth / 2), bmz = c[1] + nz * (e - depth / 2);
+              if (road(ax, az) && road(bx, bz) && road(...corner(kx - nx * 0.4, kz - nz * 0.4, -h)) && road(...corner(kx - nx * 0.4, kz - nz * 0.4, h)) &&
+                  !crossBay(bmx, bmz, ri)) {   // (at a corner two streets' bays would cross)
+                { const k = Math.floor(bmx / BC) * 65536 + Math.floor(bmz / BC); let a2 = paintedBays.get(k); if (!a2) paintedBays.set(k, a2 = []); a2.push([bmx, bmz, ri]); }
+                // now and then the bay is a yellow one (photos: Via Lavaggi, Via Arcoleo): for the disabled, with the blue panel and the white wheelchair, or for loading, MERCI
+                const ry = rng(S.seed3 + Math.round(c[0] * 13.7 + c[1] * 7.3))(), special = ry < 0.045 * SPX ? 'dis' : ry < 0.075 * SPX ? 'merci' : null;
+                const lc = special ? yellow : blueCol, ls = special ? 0.85 + rshade * 0.15 : blueShade;
+                bayLine(ax, az, bx, bz, lc, ls);
+                for (const u of [-h, h]) { const [p0x, p0z] = corner(ix, iz, u), [p1x, p1z] = corner(kx - nx * 0.15, kz - nz * 0.15, u + skew); bayLine(p0x, p0z, p1x, p1z, lc, ls); }
+                if (special) {   // the mark in the middle of the bay, upright for a driver in the lane (forward = along the street, side = toward the kerb)
+                  const mx = c[0] + nx * (e - depth / 2), mz = c[1] + nz * (e - depth / 2);
+                  if (special === 'dis') wheelchair(mx, mz, tx, tz, nx, nz, Math.min(1, depth / 2.2));
+                  else { const f = r.o ? (r.o > 0 ? 1 : -1) : sg; letters(mx, mz, rtx0 * f, rtz0 * f, -rtz0 * f, rtx0 * f, MERCI, 0.13, 0.2, yellow, 0.9); }
+                  painted = true; blueBays++; s += step; continue;   // a reserved bay: no car from the street's run
+                }
                 blueBays++; painted = true;
                 if (rrun < Math.min(0.9, Math.max(0.78, occ)) * Math.max(0.6, pkScale) && carCount < PK_CAP * 1.2) {   // a car in most bays: the paid belt is full all day (Manny's street photos: jammed kerbs)
                   let f = r.o ? (r.o > 0 ? 1 : -1) : (sg > 0 ? 1 : -1); if (rflip < 0.06) f = -f;
@@ -2601,8 +2640,47 @@ function* generate(S, BUD) {
         }
       }
     }
+    // Bus stops: the yellow box of the Codice della Strada (fig. II 446; photo of a Palermo stop with the zigzag and BUS): along the kerb by the stop, 18 m, a zigzag on the
+    // lane side and BUS in the middle, upright for the bus that arrives. The stop is the shelter or pole beside the road (P.items busstop, the bus routes' stops).
+    let busBoxes = 0;
+    const seenStops = [];
+    for (const [sx, sz] of stops) {
+      if (!inBounds(sx, sz) || seenStops.some(q => hyp2(q[0] - sx, q[1] - sz) < 25)) continue;
+      const nr = nearRoad(sx, sz, 16, rr => !rr.br && !rr.tn && rr.k !== 'footway' && rr.k !== 'service'); if (!nr) continue;
+      const { px, pz, tx: rtx, tz: rtz } = nr, side = Math.sign(-(sx - px) * rtz + (sz - pz) * rtx) || 1;   // +1: the stop is right of the way's direction
+      const dir = nr.road.o ? (nr.road.o > 0 ? 1 : -1) : side;   // a one-way street's stop may be on its left (Via Roma)
+      const tx = rtx * dir, tz = rtz * dir, nx = -rtz * side, nz = rtx * side;   // traffic along t, the kerb of the stop toward n
+      const e = march(px, pz, nx, nz, 12, road); if (e < 3.2 || fastAt(nr.road, px, pz)) continue;
+      const kx = px + nx * (e - 0.15), kz = pz + nz * (e - 0.15), D = 2.6, Lh = 9;
+      const P = at2(kx, kz, tx, tz, nx, nz);
+      if (![[-Lh, -D], [Lh, -D], [-Lh, 0], [Lh, 0]].every(([f, g]) => road(...P(f, g - 0.3)))) continue;
+      const lw = (a, b2) => paintRoadStrip(...a, ...b2, 0.06, groundY, 0.033, cs => bb.face(yellow, cs, 0.9));
+      for (let f = -Lh; f < Lh - 0.01; f += 3) { lw(P(f, -D), P(f + 1.5, -0.5)); lw(P(f + 1.5, -0.5), P(f + 3, -D)); }   // the zigzag
+      lw(P(-Lh, -D), P(-Lh, 0)); lw(P(Lh, -D), P(Lh, 0));   // its two ends at the kerb
+      const g0 = -D / 2 - 0.15; letters(...P(0, g0), tx, tz, -tz, tx, BUS_WORD, 0.2, 0.42, yellow, 0.92);   // (the letters run to the driver's right)
+      seenStops.push([sx, sz]); busBoxes++;
+    }
+    // Bus lanes (corsie preferenziali, OSM busway/lanes:bus baked as signage.busCorridors, kept clear of parked cars above but never painted): a solid yellow line on the
+    // traffic side of the lane (photo: Via Roma), BUS every 60 m or so.
+    let busLanes = 0;
+    for (const cr of S.signage?.busCorridors || []) {
+      const p = cr.p; if (!Array.isArray(p) || p.length < 8) continue;
+      const pts = []; for (let i = 0; i < p.length; i += 2) pts.push([p[i], p[i + 1]]);
+      const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cz = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+      if (!inBounds(cx, cz)) continue;
+      let longest = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const [x0, z0] = pts[i], [x1, z1] = pts[(i + 1) % pts.length], l = hyp2(x1 - x0, z1 - z0); longest = Math.max(longest, l);
+        if (l < 1.5) continue;
+        const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, ox = mx - cx, oz = mz - cz, ol = hyp2(ox, oz) || 1;
+        if (ol < 0.8 || !road(mx + ox / ol * 0.6, mz + oz / ol * 0.6) || !road(mx - ox / ol * 0.4, mz - oz / ol * 0.4)) continue;   // the kerb side has no road beyond it; the lane side has traffic
+        paintRoadStrip(x0, z0, x1, z1, 0.075, groundY, 0.03, cs => bb.face(yellow, cs, 0.88));
+        busLanes++;
+      }
+    }
+    stats.bus_boxes = busBoxes; stats.bus_lane_lines = busLanes;
     stats.parked = n; stats.cars_proc = carCount; stats.blue_bays = blueBays;
-    if (blueBays) res.decals.push(bb.geo());
+    if (blueBays || busBoxes || busLanes) res.decals.push(bb.geo());
   }
 
   // ---------- 7. scooters along walls and kerbs, Ape taxis in the tourist piazze
