@@ -13,8 +13,6 @@
 export const BEATS = { manu: 'vuci', vuci: 'testa', testa: 'manu' };
 export const mult = (atk, def) => (BEATS[atk] === def ? 1.5 : BEATS[def] === atk ? 0.5 : 1);
 export const SCIATU_MAX = 10, SCIATU_START = 2, SCIATU_CHARGE = 2, BIS_REFILL = 0.5;
-export const APPLAUSU_MAX = 100, FINALE = 'granfinali';   // the crowd's meter (design doc): full unlocks the finisher, which empties it
-export const APP_GAIN = { act: 6, bis: 12, hurt: 4, precisu: 10, paratu: 10 };   // a good turn (a hit on time, a Bis) is about a fifth of the meter
 export const PRECISU = 2;   // a tap on time on your own hit adds this much; a tap on time on his (Paratu) takes half the hit off
 
 export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], testa: ['Testa', 'Wits'], cori: ['Cori', 'Heart'] };
@@ -29,8 +27,6 @@ export const MOVES = {
   // the picciottu's own
   vuciata: { it: 'Vuciata', en: 'Shout', style: 'vuci', cost: 0, dmg: 4, drain: 1, kind: 'shout' },
   timpuluni: { it: 'Timpuluni', en: 'Big slap', style: 'manu', cost: 0, dmg: 8, kind: 'slap', big: true },
-  // the finisher of the test kit (step 5 makes it the build's own, A Boccia from the Cafudda tree): needs a full Applausu, no Sciatu
-  granfinali: { it: 'Gran Finali', en: 'Grand Finale', style: 'cori', cost: 0, dmg: 12, kind: 'finale', big: true },
 };
 
 // the opponents. variants: the street cast entries (assets/peds/sprites.js) that can play them; cycle: the moves they make in turn; atb: seconds to fill the bar;
@@ -57,7 +53,7 @@ export function createDuel(type, { blessed = false, foes = 1 } = {}) {
   const d = {
     blessed,
     type,
-    you: { side: 'you', style: PLAYER.style, pac, max: pac, sciatu: blessed ? SCIATU_MAX : SCIATU_START, app: 0, moves: PLAYER.moves.slice(), weak: 0, atb: PLAYER.atb },
+    you: { side: 'you', style: PLAYER.style, pac, max: pac, sciatu: blessed ? SCIATU_MAX : SCIATU_START, moves: PLAYER.moves.slice(), weak: 0, atb: PLAYER.atb },
     foes: [],
     over: null, actions: 0,
   };
@@ -81,8 +77,8 @@ export function intent(d, i) {
   const f = d.foes[i], cyc = TYPES[f.type].cycle, move = cyc[f.step % cyc.length], dm = damage(move, f, d.you);
   return { move, total: dm.total, m: dm.m };
 }
-export const canUse = (d, moveId) => !d.over && (moveId === FINALE ? d.you.app >= APPLAUSU_MAX : d.you.moves.includes(moveId) && MOVES[moveId].cost <= d.you.sciatu);
-const applaud = (d, n) => { d.you.app = Math.min(APPLAUSU_MAX, d.you.app + n); };
+// (no Applausu: the owner took the crowd meter and its finisher out, 6 Dec 2026)
+export const canUse = (d, moveId) => !d.over && d.you.moves.includes(moveId) && MOVES[moveId].cost <= d.you.sciatu;
 // a bar has filled: the player catches their breath
 export function charge(d, side) { if (side === 'you') d.you.sciatu = Math.min(SCIATU_MAX, d.you.sciatu + SCIATU_CHARGE); }
 function settle(d, ev, def) {
@@ -97,7 +93,7 @@ export function act(d, side, moveId, i) {
   const foe = d.foes[i]; if (!foe || foe.down) return null;
   const atk = side === 'you' ? d.you : foe, def = side === 'you' ? foe : d.you;
   if (side === 'them') { moveId = intent(d, i).move; foe.step++; }
-  else { if (!canUse(d, moveId)) return null; d.you.sciatu -= MOVES[moveId].cost; if (moveId === FINALE) d.you.app = 0; }
+  else { if (!canUse(d, moveId)) return null; d.you.sciatu -= MOVES[moveId].cost; }
   const mv = MOVES[moveId], dm = damage(moveId, atk, def), hits = Array(dm.hits).fill(dm.per);
   hits[0] = Math.max(0, hits[0] - atk.weak); if (dm.hits === 1) hits[0] = dm.total;   // the push of a Timpulata comes off the first hit
   atk.weak = 0;
@@ -107,7 +103,6 @@ export function act(d, side, moveId, i) {
   if (mv.drain && def.side === 'you') { drained = Math.min(mv.drain, def.sciatu); def.sciatu -= drained; }
   d.actions++;
   const ev = { side, i, move: moveId, hits, total: dm.total, m: dm.m, bis: dm.m > 1, drained, down: false, over: null };
-  if (side === 'you' && moveId !== FINALE) applaud(d, APP_GAIN.act + (ev.bis ? APP_GAIN.bis : 0)); else if (side === 'them') applaud(d, APP_GAIN.hurt);
   settle(d, ev, def);
   return ev;
 }
@@ -116,12 +111,12 @@ export function act(d, side, moveId, i) {
 export function tap(d, ev, k, kind) {
   const foe = d.foes[ev.i];
   if (kind === 'precisu' && ev.side === 'you') {
-    const n = Math.min(PRECISU, foe.pac); foe.pac -= n; ev.hits[k] += n; ev.total += n; if (ev.move !== FINALE) applaud(d, APP_GAIN.precisu);
+    const n = Math.min(PRECISU, foe.pac); foe.pac -= n; ev.hits[k] += n; ev.total += n;
     settle(d, ev, foe);
     return n;
   }
   if (kind === 'paratu' && ev.side === 'them') {
-    const def = d.you, n = Math.floor(ev.hits[k] / 2); def.pac += n; ev.hits[k] -= n; ev.total -= n; applaud(d, APP_GAIN.paratu);
+    const def = d.you, n = Math.floor(ev.hits[k] / 2); def.pac += n; ev.hits[k] -= n; ev.total -= n;
     if (def.pac > 0 && d.over === 'them') { d.over = null; ev.over = null; }
     return n;
   }
@@ -134,7 +129,6 @@ export function power(d, ev, q) {
   const foe = d.foes[ev.i], k = ev.hits.length - 1, want = POWER[q] || 0; if (!foe || !want || (want < 0 && foe.down)) return 0;   // a soft one that still KOs stays a KO
   const n = want > 0 ? Math.min(want, foe.pac) : Math.max(want, 1 - ev.hits[k]);
   foe.pac = Math.max(0, foe.pac - n); ev.hits[k] += n; ev.total += n;
-  if (q === 'gold') applaud(d, APP_GAIN.precisu);
   settle(d, ev, foe);
   return n;
 }
