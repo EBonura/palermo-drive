@@ -52,8 +52,7 @@ function bannerTex() {
     g.fillStyle = '#111014'; g.fillRect(0, 0, w, h);
     const C = ['#c8202a', '#f0b820', '#1f8a3a']; for (let i = 0; i < 3; i++) { g.fillStyle = C[i]; g.fillRect(0, i * 10, w, 10); g.fillRect(0, h - 30 + i * 10, w, 10); }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 104px Impact, "Arial Black", sans-serif';
-    g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText('SHAKALAB', w / 2, h / 2 + 2); g.fillStyle = '#f0b820'; g.fillText('SHAKALAB', w / 2, h / 2 + 2);
-    g.font = 'bold 26px sans-serif'; g.fillStyle = '#f2ece0'; g.fillText('DANCEHALL  ·  PIAZZA MAGIONE', w / 2, h - 44);
+    g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText('SHAKALAB', w / 2, h / 2 + 2); g.fillStyle = '#f0b820'; g.fillText('SHAKALAB', w / 2, h / 2 + 2);   // the name alone (the owner took the place line off, 6 Dec 2026)
   });
 }
 
@@ -180,15 +179,18 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
   }
 
   // ---- the song (only once the crew's track is in SONG)
-  let missing = false, el = null, ctx = null, gain = null, lp = null, lvl = 0, wantPlay = false, taken = false;
+  let missing = false, el = null, ctx = null, gain = null, lp = null, ana = null, pan = null, lvl = 0, wantPlay = false, taken = false;
+  const fwd = new THREE.Vector3();
   const mv = () => Number.isFinite(game.settings && game.settings.musicVolume) ? game.settings.musicVolume : 0.5;
   function open() {
     if (el || !SONG || missing) return;
     el = new Audio(); el.preload = 'auto'; el.loop = true; el.setAttribute('playsinline', ''); if (musicCross) el.crossOrigin = 'anonymous'; { const me = el; me.addEventListener('error', () => { if (el === me && me.getAttribute('src')) { missing = true; close(); } }); } el.src = musicUrl(SONG);
-    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); const src = ctx.createMediaElementSource(el); gain = ctx.createGain(); gain.gain.value = 0; lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; src.connect(lp); lp.connect(gain); gain.connect(ctx.destination); } catch (e) { gain = null; lp = null; }
+    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); const src = ctx.createMediaElementSource(el); gain = ctx.createGain(); gain.gain.value = 0; lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; src.connect(lp); lp.connect(gain);
+      ana = ctx.createAnalyser(); ana.fftSize = 256; ana.smoothingTimeConstant = 0.6; src.connect(ana);   // only read (the radio card's bars), never connected on: as the pubs do (src/pubs.js, Krust and its Terrorage)
+      if (ctx.createStereoPanner) { pan = ctx.createStereoPanner(); gain.connect(pan); pan.connect(ctx.destination); } else gain.connect(ctx.destination); } catch (e) { gain = null; lp = null; ana = null; pan = null; }
   }
-  function close() { if (!el) return; el.pause(); el.removeAttribute('src'); el.load(); el = null; gain = null; wantPlay = false; lvl = 0; getRadio()?.duckFor?.(0); borrow(false); }
-  function borrow(on) { if (on === taken) return; taken = on; const r = getRadio(); if (!r) return; if (on) r.takeover?.({ label: 'Piazza Magione', title: SONG_TITLE, artist: SONG_BY, theme: 'metal', level: () => lvl }); else r.release?.(); }
+  function close() { if (!el) return; el.pause(); el.removeAttribute('src'); el.load(); el = null; gain = null; ana = null; pan = null; wantPlay = false; lvl = 0; getRadio()?.duckFor?.(0); borrow(false); }
+  function borrow(on) { if (on === taken) return; taken = on; const r = getRadio(); if (!r) return; if (on) r.takeover?.({ label: 'SHAKALAB', title: SONG_TITLE, artist: SONG_BY, theme: 'metal', analyser: ana, level: () => lvl }); else r.release?.(); }
   function sound(dt, paused, active) {
     if (!active) { if (el) close(); return; }
     if (!el) open(); if (!el) return;
@@ -197,6 +199,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
     if (on && t > 0.003 && !wantPlay) { wantPlay = true; ctx && ctx.resume && ctx.resume().catch(() => {}); const p = el.play(); if (p && p.catch) p.catch(() => { wantPlay = false; }); }
     else if ((!on || t <= 0.003) && wantPlay) { wantPlay = false; el.pause(); }
     if (lp) lp.frequency.setTargetAtTime(700 + quality * quality * 19000, ctx.currentTime, 0.1);   // knocked speakers sound muffled...
+    if (pan) { camera.getWorldDirection(fwd); const [sx, sz] = at(STAGE_D, 0); pan.pan.value = clamp(Math.sin(Math.atan2(sx - camera.position.x, sz - camera.position.z) - Math.atan2(fwd.x, fwd.z)) * 0.55, -0.6, 0.6); }   // the stage to the right of the view: sound to the right
     const v = lvl * mv() * 0.9 * (cut > 0 ? 0.04 : 0.7 + 0.3 * quality); if (gain) gain.gain.setTargetAtTime(v, ctx.currentTime, 0.08); else el.volume = clamp(v, 0, 1);
     getRadio()?.duckFor?.(lvl); borrow(taken ? lvl > 0.03 : lvl > 0.08);
   }
