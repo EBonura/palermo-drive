@@ -16,6 +16,7 @@ const BUSTS = [
   ['Nicola Balcescu', 666, -256], ['Giuseppe La Massa', 709, -236], ['Enrico Albanese', 695, -243], ['Giuseppe Garibaldi', 668, -248],
 ].map(([n, x, z]) => ({ n, x, z, to: [675, -205] }));
 BUSTS.push({ n: 'Benedetto Cairoli', x: -852, z: -1783, to: [-880, -1770] });
+BUSTS.push({ n: 'Giuseppe Pitrè', x: -675, z: -784, to: [-675, -760] });   // Piazza Sant'Oliva garden (OSM n4111865011; photo: "Giardino Pitrè, Piazza Sant'Oliva": a white bust on a tall pale shaft among hedges). Facing not verified
 for (const b of BUSTS) TREE_CLEAR.push([b.x, b.z, 1.6]);   // no generic tree or bollard on the pedestal
 
 let MATS = false;
@@ -138,3 +139,20 @@ function buildPio(P) {
   return end('Padre Pio');
 }
 for (const P of PIO) BUST_LANDMARKS.push({ name: 'Padre Pio (' + P.n + ')', x: P.x, z: P.z, radius: 3, build: () => buildPio(P), walls: ringSegs([[P.x - 0.85, P.z - 0.7], [P.x + 0.85, P.z - 0.7], [P.x + 0.85, P.z + 0.7], [P.x - 0.85, P.z + 0.7]]) });
+
+// Giovanni Meli (OSM n5395192234; photo: Flickr "Monumento a Giovanni Meli"): the poet standing in bronze, dark and green-grey, in a long cloak, on a tall pedestal of pale stone
+// (a moulded foot, the die, a projecting cap) in the hedged garden island (the hedges are already in the city). Facing not verified.
+const MELI = { x: -1263, z: -806, f: [0, 1] };
+TREE_CLEAR.push([MELI.x, MELI.z, 2.2]);
+function buildMeli() {
+  mats();
+  const P = MELI, y = groundY(P.x, P.z), M = frame(P.x, y, P.z, P.f[0], P.f[1]), ST = '#cfc9bb', BR = '#4c5550';
+  begin(y);
+  bx('flat', M, -0.8, 0.8, -0.3, 0.35, -0.8, 0.8, { c: '#bdb7a9' }); bx('flat', M, -0.66, 0.66, 0.35, 0.55, -0.66, 0.66, { c: ST });   // the foot
+  bx('flat', M, -0.55, 0.55, 0.55, 2.0, -0.55, 0.55, { c: '#d8d2c4' });   // the die
+  bx('flat', M, -0.7, 0.7, 2.0, 2.18, -0.7, 0.7, { c: ST }); bx('flat', M, -0.45, 0.45, 2.18, 2.3, -0.4, 0.4, { c: '#9a9c94' });   // the cap and the bronze plinth
+  statue('bsMarble', mul(M, tr(0, 2.3, 0)), 2.0, { c: BR });   // the poet
+  cyl('flat', 0.2, 0.42, 1.3, 8, { M, p: [0, 2.3, -0.06], c: '#434c47', open: true });   // the long cloak hanging behind
+  return end('Giovanni Meli');
+}
+BUST_LANDMARKS.push({ name: 'Monumento a Giovanni Meli', x: MELI.x, z: MELI.z, radius: 3, build: buildMeli, walls: ringSegs([[MELI.x - 0.85, MELI.z - 0.85], [MELI.x + 0.85, MELI.z - 0.85], [MELI.x + 0.85, MELI.z + 0.85], [MELI.x - 0.85, MELI.z + 0.85]]) });
