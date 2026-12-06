@@ -55,6 +55,8 @@ const L = {
   vigile: [['Puru tu, giuvanottu! Cincu euro ri multa.', 'You too, young man! Five euro fine.']],
 };
 const TITLE = { munnizza: ['Munnizza riturnata ô mittenti', 'Rubbish returned to sender'], tripla: ['Tripla fila, tripla timpulata', 'Triple parking, triple slap'], monopattino: ['Fermata obbligatoria', 'Compulsory stop'] };
+// said on a toast when one turns up, so the "!" means something (DRAFTS)
+const NEWS = { munnizza: ['Unu jetta a munnizza ’n terra', 'Someone is dumping rubbish in the street'], tripla: ['Na màchina ’n tripla fila', 'A car in triple parking'], monopattino: ['Monopattinu supra u marciapieri', 'A scooter on the pavement'] };
 const BONUS = { munnizza: ['Cû so stissu sacchettu', 'With his own bag'], tripla: ['L’autista mannatu a casa', 'The driver sent packing'], monopattino: ['Firmatu pulitu', 'A clean stop'] };
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -77,8 +79,8 @@ export default function setup(X) {
     g.fillStyle = '#fff'; g.font = 'bold 44px Arial Black, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 32, 35);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
-  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, depthTest: false, depthWrite: false, transparent: true, toneMapped: false }));
-  mark.renderOrder = 7; mark.visible = false; scene.add(mark);
+  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, depthTest: true, depthWrite: false, transparent: true, toneMapped: false }));
+  mark.renderOrder = 7; mark.visible = false; scene.add(mark);   // hidden by the buildings like everything else (the owner, 6 Dec 2026: a "!" showing through walls meant nothing); the minimap pin and the toast say where and what
   let pin = null;
   const lamp = () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffa020, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); m.scale.setScalar(0.55); m.visible = false; scene.add(m); return m; };
   const lamps = [lamp(), lamp()];   // the hazard lights of the car in triple file
@@ -407,7 +409,7 @@ export default function setup(X) {
       timer = rand(...EVERY);
       for (let k = 0; k < 3; k++) {   // a type with no place here passes its turn
         const type = deal(), made = TYPES[type]();
-        if (made) { last = type; made.t = 0; made.after = 0; cur = made; pin = X.addMarker?.(made.x, made.z, '#ff3b30', 5, 'triangle') || null; if (dbg) console.log('[civic]', type); break; }
+        if (made) { last = type; made.t = 0; made.after = 0; cur = made; pin = X.addMarker?.(made.x, made.z, '#ff3b30', 5, 'triangle') || null; hud.toast(T(...NEWS[type]), T('Scinni e dàcci na timpulata: talìa u «!» rossu', 'Get out and slap them: look for the red «!»')); if (dbg) console.log('[civic]', type); break; }
         if (force) { timer = 0.5; break; }   // a test asks again twice a second until the traffic has one
       }
       return;
