@@ -787,18 +787,18 @@ export function createPedestrians(env) {
   // Traits by cast type (bold, temper, nosy, 0..1) pick the answer, so the same slap sends a tourist running, a nonna to her knees, a ragazzo looking for you.
   // Events find people (stimulus asks only who is within its radius), so nobody checks every event. On foot you are a person among people: they keep
   // 0.55 m from you, look at you now and then, and a bump at a jog or a run makes them stumble and answer back.
-  const R_FLEE = 1, R_GAWK = 2, R_FILM = 3, R_COWER = 4, R_LOOK = 5, R_EYE = 6;   // R_LOOK: at something that happened; R_EYE: at you, following you with the eyes
+  const R_FLEE = 1, R_GAWK = 2, R_FILM = 3, R_COWER = 4, R_LOOK = 5, R_EYE = 6, R_FOLLOW = 7;   // R_FOLLOW: a kid tagging along behind you (phase 3)   // R_LOOK: at something that happened; R_EYE: at you, following you with the eyes
   const TRAITS = { nonna: [0.5, 0.8, 0.9], nonno: [0.4, 0.6, 0.8], nonno_gilet: [0.4, 0.6, 0.8], tifoso_nonno: [0.5, 0.7, 0.6], kid: [0.3, 0.3, 0.9], tifoso_kid: [0.3, 0.3, 0.9], scuola: [0.3, 0.3, 0.8],
     ragazzo: [0.8, 0.8, 0.6], hooded: [0.9, 0.8, 0.5], tuta: [0.9, 0.9, 0.5], nightboy: [0.7, 0.7, 0.6], teen: [0.6, 0.6, 0.8], tifoso: [0.8, 0.8, 0.6], tifosa: [0.6, 0.7, 0.7], skinny: [0.6, 0.7, 0.6],
     coppola: [0.6, 0.6, 0.7], macellaio: [0.8, 0.8, 0.5], pescivendolo: [0.8, 0.8, 0.6], fruttivendolo: [0.7, 0.7, 0.6], vendor: [0.6, 0.6, 0.6], carrettiere: [0.7, 0.8, 0.5], metal: [0.7, 0.5, 0.5], amico: [0.7, 0.6, 0.6],
     tourist: [0.2, 0.2, 0.9], suora: [0.1, 0.1, 0.5], priest: [0.2, 0.2, 0.6], suit: [0.3, 0.5, 0.4], signora: [0.3, 0.6, 0.8], mamma: [0.4, 0.7, 0.7], shopper: [0.3, 0.4, 0.7], glam: [0.3, 0.5, 0.7], nightgirl: [0.4, 0.5, 0.8],
     couple: [0.4, 0.4, 0.7], jogger: [0.5, 0.5, 0.3], dogwalker: [0.4, 0.5, 0.6], cameriere: [0.5, 0.5, 0.7], wanderer: [0.4, 0.4, 0.5] };
   const traitOf = id => TRAITS[id] || TRAITS[id.replace(/\d+$/, '')] || TRAITS[id.split('_')[0]] || TRAITS[id.replace(/\d*_.*$/, '')] || [0.4, 0.4, 0.6];
-  const NV = VARIANTS.length, BOLD = F(NV), TEMPER = F(NV), NOSY = F(NV), CALM = U(NV), PHONE = U(NV), NONNA = U(NV);
+  const NV = VARIANTS.length, BOLD = F(NV), TEMPER = F(NV), NOSY = F(NV), CALM = U(NV), PHONE = U(NV), NONNA = U(NV), KIDF = U(NV);
   for (let v = 0; v < NV; v++) {
     const s = VARIANTS[v], id = s.id || '', t = traitOf(id); BOLD[v] = t[0]; TEMPER[v] = t[1]; NOSY[v] = t[2];
     CALM[v] = s.chair || s.pair || /^(wheelchair|healed|chair_empty|dj|founder|motorin|carabiniere|vigile|swim|beach|shaka)/.test(id) ? 1 : 0;   // only ever look: riders, chairs, the law, the bathers, the guests
-    PHONE[v] = s.phone || /^(teen|nightgirl|nightboy|ragazzo|tourist|glam|scuola)/.test(id) ? 1 : 0; NONNA[v] = /^(nonna|nonno)/.test(id) ? 1 : 0;
+    PHONE[v] = s.phone || /^(teen|nightgirl|nightboy|ragazzo|tourist|glam|scuola)/.test(id) ? 1 : 0; NONNA[v] = /^(nonna|nonno)/.test(id) ? 1 : 0; KIDF[v] = /^(kid|tifoso_kid|scuola)/.test(id) ? 1 : 0;
   }
   const baseSpeed = i => (VARIANTS[VAR[i]].speed || 1.1) * rand(0.85, 1.15);
   const yell = (i, text) => env.shout?.(X[i], Y[i] + 1.9, Z[i], text, (() => { const id = i; return () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] }); })());   // no text: a line of the place, or an insult (src/shouts.js)
@@ -812,7 +812,7 @@ export function createPedestrians(env) {
   }
   function calmDown(i) {
     const k = RX[i]; RX[i] = 0; RXT[i] = 0;
-    if (k === R_FLEE) { V0[i] = baseSpeed(i); return; }
+    if (k === R_FLEE || k === R_FOLLOW) { V0[i] = baseSpeed(i); if (k === R_FLEE || ST[i] !== IDLE) return; ST[i] = WALK; THT[i] = TH[i] + rand(-1, 1); return; }
     if (ST[i] !== IDLE) return;
     if (RXW[i] || k === R_GAWK || k === R_FILM || k === R_COWER) { ST[i] = WALK; V0[i] = baseSpeed(i); THT[i] = RXW[i] ? RXH[i] : TH[i] + rand(-0.8, 0.8); STEER[i] = 0; }
     else TMR[i] = rand(0.5, 3);
@@ -864,15 +864,27 @@ export function createPedestrians(env) {
     if (BOLD[v] < 0.4) { react(i, R_FLEE, car.x, car.z, rand(4, 7)); if (u < 0.5) yell(i); return; }
     react(i, R_EYE, car.x, car.z, rand(1.5, 2.5)); yell(i);
   }
-  // every quarter second on foot: someone within 6 m who has you in front of them may look at you for a moment
+  // every quarter second on foot: someone within 6 m who has you in front of them may look at you for a moment; a kid may tag along behind you (phase 3);
+  // stand still next to someone and they turn to you, and in a market a vendor calls out their wares
+  let standT = 0, talkT = 0;
   function noticeWalker() {
+    let followN = 0; for (let i = 0; i < N.n; i++) if (RX[i] === R_FOLLOW) followN++;
+    if (standT > 1.2 && talkT <= 0) {
+      const fx = Math.sin(car.th), fz = Math.cos(car.th); let best = -1, bd = 2.2 * 2.2;
+      for (let i = 0; i < N.n; i++) {
+        if (ST[i] >= DODGE || CALM[VAR[i]] || RX[i] === R_FLEE) continue;
+        const dx = X[i] - car.x, dz = Z[i] - car.z, d2 = dx * dx + dz * dz; if (d2 < bd && dx * fx + dz * fz > 0) { bd = d2; best = i; }
+      }
+      if (best >= 0) { talkT = 6; EYC[best] = 12; react(best, R_EYE, car.x, car.z, rand(2.5, 4)); const l = placeLine(X[best], Z[best]); if (l) yell(best, l); }
+    }
     for (let i = 0; i < N.n; i++) {
       if (RX[i] || ST[i] >= DODGE || ST[i] === WAIT || EYC[i] > 0) continue;
       const dx = car.x - X[i], dz = car.z - Z[i], d2 = dx * dx + dz * dz; if (d2 > 36 || d2 < 0.4) continue;
       if (Math.sin(TH[i]) * dx + Math.cos(TH[i]) * dz < 0) continue;   // you are behind them
       if (Math.random() > (ST[i] === WALK ? 0.1 : 0.2) * (0.5 + NOSY[VAR[i]])) continue;
       EYC[i] = rand(10, 20);
-      react(i, R_EYE, car.x, car.z, rand(1.2, 2.6));
+      if (KIDF[VAR[i]] && followN < 3 && Math.random() < 0.35) { react(i, R_FOLLOW, car.x, car.z, rand(12, 25)); followN++; }
+      else react(i, R_EYE, car.x, car.z, rand(1.2, 2.6));
     }
   }
 
@@ -971,6 +983,13 @@ export function createPedestrians(env) {
     if (++TICK[i] % 5 === 0) SHT[i] = inSun(x, z);
     const st = ST[i];
     if (RX[i]) {   // reacting (the street's mind, above): face it, or run from it
+      if (RX[i] === R_FOLLOW) {   // tagging along: catch up, stop a couple of metres off, give up if you are long gone
+        const dx = car.x - x, dz = car.z - z, d = hyp2(dx, dz);
+        if (!car.onFoot || d > 25) { calmDown(i); return; }
+        if (d < 2.2) { ST[i] = IDLE; TMR[i] = 9; THT[i] = Math.atan2(dx, dz); return; }
+        let t = Math.atan2(dx, dz); if (!cell(x + Math.sin(t), z + Math.cos(t))) t = bestHeading(x, z, t, TURN_OFFS, 4, GP[ZN[i]]);
+        ST[i] = WALK; THT[i] = t; V0[i] = d > 6 ? 3.2 : 1.6; NUDGE[i] = 0; return;
+      }
       if (RX[i] === R_EYE && car.onFoot) { RXX[i] = car.x; RXZ[i] = car.z; }
       if (st === IDLE) { THT[i] = Math.atan2(RXX[i] - x, RXZ[i] - z); return; }
       if (RX[i] === R_FLEE && st === WALK && (TICK[i] & 7) === 0) THT[i] = Math.atan2(x - RXX[i], z - RXZ[i]);
@@ -1225,6 +1244,7 @@ export function createPedestrians(env) {
     stepDodgeChecks(dt);
     if (stimT.slap > 0) stimT.slap -= dt; if (stimT.crash > 0) stimT.crash -= dt; if (stimT.horn > 0) stimT.horn -= dt; if (grudgeT > 0) grudgeT -= dt;
     rainK = 1 + 0.3 * (WX.precip || 0);
+    standT = car.onFoot && carSpd < 0.3 ? standT + dt : 0; if (talkT > 0) talkT -= dt;
     if (car.onFoot && gameRef?.state === 'play' && (eyeT -= dt) <= 0) { eyeT = 0.25; noticeWalker(); }
 
     // spatial hash
@@ -1939,7 +1959,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; } return { n: N.n, rx, act, at, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; } return { n: N.n, rx, act, at, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police.js, src/gags.js) use this API
   return api;
