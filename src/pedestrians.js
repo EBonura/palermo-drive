@@ -632,7 +632,8 @@ export function createPedestrians(env) {
   const MIR = F(CAP);                                   // team-bus miracle countdown (seconds left standing up), 0 when seated
   const BUS = U(CAP);                                   // 1: waiting at a bus stop (moans about the bus when the lapa drives by)
   const ACC = F(CAP);                                   // seconds since this one was last stepped (see "what the camera can see" below)
-  const copyArrs = [X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC];
+  const RX = U(CAP), RXT = F(CAP), RXX = F(CAP), RXZ = F(CAP), RXW = U(CAP), RXH = F(CAP), BMP = F(CAP), EYC = F(CAP);   // the street's mind (below): a reaction, its seconds left, what it is to, whether they were walking and where; bump and look cooldowns
+  const copyArrs = [X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC, RX, RXT, RXX, RXZ, RXW, RXH, BMP, EYC];
   // ======================================================================== level of detail
   // The near atlas has three texels per design unit; it only helps when a near texel covers about a screen pixel or more, so the people close enough for that
   // (this depends on the screen: a phone at 1.25 pixel ratio gets about 8 m, a desktop at 1.5 about 17 m) ask for a near slot of their cast entry, and use it once built.
@@ -761,7 +762,7 @@ export function createPedestrians(env) {
     X[i] = x; Z[i] = z; Y[i] = groundY(x, z) + (raisedMask(x, z) ? CURB : 0); VAR[i] = vi; ZN[i] = zn; CLS[i] = cl; LEAVE[i] = -1; MIR[i] = 0;
     TH[i] = atIdle ? face : bestHeading(x, z, Math.random() * TAU, [0, 0.4, -0.4, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1], 8, GP[zn]);
     THT[i] = TH[i]; NUDGE[i] = 0; V[i] = 0; V0[i] = (v.speed || 1.1) * rand(0.85, 1.15); PH[i] = Math.random(); AGE[i] = !started || jumpedNow ? 5 : 0;
-    VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; SLAPPED[i] = 0; TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = rand(10, 35);
+    VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; SLAPPED[i] = 0; RX[i] = 0; RXT[i] = 0; BMP[i] = 0; EYC[i] = rand(0, 4); TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = rand(10, 35);
     SHC[i] = SHT[i] = inSun(x, z); BRI[i] = rand(0.92, 1.08); SIZE[i] = rand(0.96, 1.04); REACT[i] = -1; WAITT[i] = 0; TFLY[i] = 0;
     ST[i] = atIdle ? IDLE : WALK; TICK[i] = (Math.random() * 5) | 0; ACC[i] = Math.random() * 0.1;
     if (!atIdle) V[i] = V0[i];
@@ -777,6 +778,100 @@ export function createPedestrians(env) {
     }
     const alt = camera.position.y - groundY(cx, cz), altK = clamp(1 - (alt - 40) / 200, 0.4, 1);
     return Math.min(quality.cap, Math.round(sum / S * Math.PI * R * R * altK * 1.8));
+  }
+
+  // ======================================================================== the street's mind (Living streets, phases 0 and 1)
+  // A reaction pauses what someone is doing, plays out and lets them go back to it: RX the kind, RXT the seconds left, (RXX, RXZ) what it is to.
+  // Traits by cast type (bold, temper, nosy, 0..1) pick the answer, so the same slap sends a tourist running, a nonna to her knees, a ragazzo looking for you.
+  // Events find people (stimulus asks only who is within its radius), so nobody checks every event. On foot you are a person among people: they keep
+  // 0.55 m from you, look at you now and then, and a bump at a jog or a run makes them stumble and answer back.
+  const R_FLEE = 1, R_GAWK = 2, R_FILM = 3, R_COWER = 4, R_LOOK = 5, R_EYE = 6;   // R_LOOK: at something that happened; R_EYE: at you, following you with the eyes
+  const TRAITS = { nonna: [0.5, 0.8, 0.9], nonno: [0.4, 0.6, 0.8], nonno_gilet: [0.4, 0.6, 0.8], tifoso_nonno: [0.5, 0.7, 0.6], kid: [0.3, 0.3, 0.9], tifoso_kid: [0.3, 0.3, 0.9], scuola: [0.3, 0.3, 0.8],
+    ragazzo: [0.8, 0.8, 0.6], hooded: [0.9, 0.8, 0.5], tuta: [0.9, 0.9, 0.5], nightboy: [0.7, 0.7, 0.6], teen: [0.6, 0.6, 0.8], tifoso: [0.8, 0.8, 0.6], tifosa: [0.6, 0.7, 0.7], skinny: [0.6, 0.7, 0.6],
+    coppola: [0.6, 0.6, 0.7], macellaio: [0.8, 0.8, 0.5], pescivendolo: [0.8, 0.8, 0.6], fruttivendolo: [0.7, 0.7, 0.6], vendor: [0.6, 0.6, 0.6], carrettiere: [0.7, 0.8, 0.5], metal: [0.7, 0.5, 0.5], amico: [0.7, 0.6, 0.6],
+    tourist: [0.2, 0.2, 0.9], suora: [0.1, 0.1, 0.5], priest: [0.2, 0.2, 0.6], suit: [0.3, 0.5, 0.4], signora: [0.3, 0.6, 0.8], mamma: [0.4, 0.7, 0.7], shopper: [0.3, 0.4, 0.7], glam: [0.3, 0.5, 0.7], nightgirl: [0.4, 0.5, 0.8],
+    couple: [0.4, 0.4, 0.7], jogger: [0.5, 0.5, 0.3], dogwalker: [0.4, 0.5, 0.6], cameriere: [0.5, 0.5, 0.7], wanderer: [0.4, 0.4, 0.5] };
+  const traitOf = id => TRAITS[id] || TRAITS[id.replace(/\d+$/, '')] || TRAITS[id.split('_')[0]] || TRAITS[id.replace(/\d*_.*$/, '')] || [0.4, 0.4, 0.6];
+  const NV = VARIANTS.length, BOLD = F(NV), TEMPER = F(NV), NOSY = F(NV), CALM = U(NV), PHONE = U(NV), NONNA = U(NV);
+  for (let v = 0; v < NV; v++) {
+    const s = VARIANTS[v], id = s.id || '', t = traitOf(id); BOLD[v] = t[0]; TEMPER[v] = t[1]; NOSY[v] = t[2];
+    CALM[v] = s.chair || s.pair || /^(wheelchair|healed|chair_empty|dj|founder|motorin|carabiniere|vigile|swim|beach|shaka)/.test(id) ? 1 : 0;   // only ever look: riders, chairs, the law, the bathers, the guests
+    PHONE[v] = s.phone || /^(teen|nightgirl|nightboy|ragazzo|tourist|glam|scuola)/.test(id) ? 1 : 0; NONNA[v] = /^(nonna|nonno)/.test(id) ? 1 : 0;
+  }
+  const baseSpeed = i => (VARIANTS[VAR[i]].speed || 1.1) * rand(0.85, 1.15);
+  const yell = (i, text) => env.shout?.(X[i], Y[i] + 1.9, Z[i], text, (() => { const id = i; return () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] }); })());   // no text: a line of the place, or an insult (src/shouts.js)
+  function react(i, kind, x, z, t) {
+    if (ST[i] >= DODGE || VAR[i] === WCV || VAR[i] === HEALV) return false;
+    if (!RX[i]) { RXW[i] = ST[i] === WALK ? 1 : 0; RXH[i] = THT[i]; }
+    RX[i] = kind; RXT[i] = t; RXX[i] = x; RXZ[i] = z; STEER[i] = 0;
+    if (kind === R_FLEE) { ST[i] = WALK; V0[i] = rand(3, 3.8); THT[i] = Math.atan2(X[i] - x, Z[i] - z); WAITT[i] = -6; }
+    else { ST[i] = IDLE; TMR[i] = t + 1; THT[i] = Math.atan2(x - X[i], z - Z[i]); }
+    return true;
+  }
+  function calmDown(i) {
+    const k = RX[i]; RX[i] = 0; RXT[i] = 0;
+    if (k === R_FLEE) { V0[i] = baseSpeed(i); return; }
+    if (ST[i] !== IDLE) return;
+    if (RXW[i] || k === R_GAWK || k === R_FILM || k === R_COWER) { ST[i] = WALK; V0[i] = baseSpeed(i); THT[i] = RXW[i] ? RXH[i] : TH[i] + rand(-0.8, 0.8); STEER[i] = 0; }
+    else TMR[i] = rand(0.5, 3);
+  }
+  // slapped or bumped, someone bold and hot-headed comes back for a slap of their own (src/brawl.js plays them as a scripted fighter: one slap back, then off). Light on purpose, the real fights are a design of their own.
+  let grudgeT = 0, eyeT = 0;
+  function grudge(i) {
+    if (grudgeT > 0 || CALM[VAR[i]] || !car.onFoot) return false;
+    const e = new CustomEvent('pd-grudge', { detail: { v: VAR[i], x: X[i], z: Z[i], ok: false } }); dispatchEvent(e);
+    if (!e.detail.ok) return false;
+    grudgeT = 6; AGE[i] = -999; LEAVE[i] = -1; RX[i] = 0; return true;
+  }
+  // something happened at (x, z): who is within r and can see it answers by their traits. kind: 'slap' | 'crash' | 'horn'. skip: the one it happened to
+  const stimT = { slap: 0, crash: 0, horn: 0 };
+  function stimulus(kind, x, z, r = 15, skip = -1) {
+    if (!(kind in stimT) || stimT[kind] > 0) return; stimT[kind] = kind === 'horn' ? 1.5 : 0.8;
+    const r2 = r * r; let n = 0;
+    for (let i = 0; i < N.n && n < 10; i++) {
+      if (i === skip || ST[i] >= DODGE || RX[i] === R_FLEE) continue;
+      const dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz; if (d2 > r2) continue;
+      const v = VAR[i], d = Math.sqrt(d2), u = Math.random();
+      if (CALM[v]) { if (u < 0.5) react(i, R_LOOK, x, z, rand(1.5, 3)); n++; continue; }
+      if (kind === 'horn') { if (u < 0.5) { react(i, R_LOOK, x, z, rand(1, 2.2)); if (d < 12 && u < 0.5 * TEMPER[v] && n < 2) yell(i); n++; } continue; }
+      if (kind === 'slap' && d < 9 && BOLD[v] * TEMPER[v] > 0.55 && u < 0.3 && grudge(i)) { n++; continue; }
+      if (BOLD[v] < 0.35 && u < 0.75) react(i, NONNA[v] && u < 0.35 ? R_COWER : R_FLEE, x, z, rand(3, 6));
+      else if (NOSY[v] > 0.55 && u < 0.85) react(i, PHONE[v] && u < 0.45 ? R_FILM : R_GAWK, x, z, rand(4, 9));
+      else react(i, R_LOOK, x, z, rand(1.5, 3));
+      if (u < 0.15 && n < 3) yell(i);
+      n++;
+    }
+  }
+  addEventListener('pd-horn', e => { const d = e.detail || {}; if (Number.isFinite(d.x)) stimulus('horn', d.x, d.z, Math.min(d.r || 20, 20)); });
+  // on foot you came at them at a jog or a run: a stumble, then they answer by temper (a look, an insult, or a slap back)
+  function bump(i, nx, nz) {
+    BMP[i] = 3; const v = VAR[i], u = Math.random();
+    car.vx *= 0.55; car.vz *= 0.55; sfx('bonk', 0.5);
+    if (CALM[v] || VAR[i] === WCV || VAR[i] === HEALV) return;
+    if (BOLD[v] * TEMPER[v] > 0.6 && u < 0.35 && grudge(i)) return;
+    if (!RX[i]) { RXW[i] = ST[i] === WALK ? 1 : 0; RXH[i] = THT[i]; }
+    ST[i] = DODGE; TMR[i] = 0.25; VX[i] = nx * 2.4; VZ[i] = nz * 2.4; TH[i] = THT[i] = Math.atan2(-nx, -nz); V[i] = 0; REACT[i] = -2;
+    RX[i] = R_EYE; RXT[i] = rand(1.8, 3); RXX[i] = car.x; RXZ[i] = car.z;
+    if (u < 0.35 + 0.5 * TEMPER[v]) yell(i);
+  }
+  // back on their feet after your slap
+  function afterSlap(i) {
+    SLAPPED[i] = 0; const v = VAR[i], u = Math.random();
+    if (!car.onFoot || CALM[v]) return;
+    if (hyp2(car.x - X[i], car.z - Z[i]) < 12 && BOLD[v] * TEMPER[v] > 0.45 && u < 0.55 && grudge(i)) return;
+    if (BOLD[v] < 0.4) { react(i, R_FLEE, car.x, car.z, rand(4, 7)); if (u < 0.5) yell(i); return; }
+    react(i, R_EYE, car.x, car.z, rand(1.5, 2.5)); yell(i);
+  }
+  // every quarter second on foot: someone within 6 m who has you in front of them may look at you for a moment
+  function noticeWalker() {
+    for (let i = 0; i < N.n; i++) {
+      if (RX[i] || ST[i] >= DODGE || ST[i] === WAIT || EYC[i] > 0) continue;
+      const dx = car.x - X[i], dz = car.z - Z[i], d2 = dx * dx + dz * dz; if (d2 > 36 || d2 < 0.4) continue;
+      if (Math.sin(TH[i]) * dx + Math.cos(TH[i]) * dz < 0) continue;   // you are behind them
+      if (Math.random() > (ST[i] === WALK ? 0.1 : 0.2) * (0.5 + NOSY[VAR[i]])) continue;
+      EYC[i] = rand(10, 20);
+      react(i, R_EYE, car.x, car.z, rand(1.2, 2.6));
+    }
   }
 
   // ======================================================================== behaviour
@@ -795,6 +890,11 @@ export function createPedestrians(env) {
     }
     if (++TICK[i] % 5 === 0) SHT[i] = inSun(x, z);
     const st = ST[i];
+    if (RX[i]) {   // reacting (the street's mind, above): face it, or run from it
+      if (RX[i] === R_EYE && car.onFoot) { RXX[i] = car.x; RXZ[i] = car.z; }
+      if (st === IDLE) { THT[i] = Math.atan2(RXX[i] - x, RXZ[i] - z); return; }
+      if (RX[i] === R_FLEE && st === WALK && (TICK[i] & 7) === 0) THT[i] = Math.atan2(x - RXX[i], z - RXZ[i]);
+    }
     if (st === IDLE) {
       TMR[i] -= dt10;
       if (TMR[i] <= 0) { ST[i] = WALK; THT[i] = TH[i] + (Math.random() < 0.5 ? rand(-0.5, 0.5) : Math.PI + rand(-0.6, 0.6)); V0[i] = (VARIANTS[VAR[i]].speed || 1.1) * rand(0.85, 1.15); }
@@ -808,18 +908,23 @@ export function createPedestrians(env) {
     }
     if (st !== WALK) return;
     // sometimes stop and look around
-    if (Math.random() < IDLE_RATE[ZN[i]] * dt10 && cl === 1 && VAR[i] !== HEALV) { ST[i] = IDLE; TMR[i] = ZN[i] === 5 ? rand(15, 60) : rand(3, 14); return; }
+    if (!RX[i] && Math.random() < IDLE_RATE[ZN[i]] * dt10 && cl === 1 && VAR[i] !== HEALV) { ST[i] = IDLE; TMR[i] = ZN[i] === 5 ? rand(15, 60) : rand(3, 14); return; }
     const t = THT[i], ah = run(x, z, t, 3.2), pen = runPen;
     const ahead = cell(x + Math.sin(t) * 1.4, z + Math.cos(t) * 1.4);
     // about to step off the pavement onto a carriageway: wait for the traffic
-    if (cl === 1 && (ahead === 3 || ahead === 2) && WAITT[i] >= 0 && trafficNear(x + Math.sin(t) * 3.5, z + Math.cos(t) * 3.5, 1.5)) { ST[i] = WAIT; WAITT[i] = 0; return; }
+    if (!RX[i] && cl === 1 && (ahead === 3 || ahead === 2) && WAITT[i] >= 0 && trafficNear(x + Math.sin(t) * 3.5, z + Math.cos(t) * 3.5, 1.5)) { ST[i] = WAIT; WAITT[i] = 0; return; }
     if (WAITT[i] < 0) WAITT[i] = Math.min(0, WAITT[i] + dt10);
     const edge = ah < 2.2 || (cl === 1 && ahead === 2 && Math.random() < GE[ZN[i]]);
     if (edge) { THT[i] = bestHeading(x, z, t, TURN_OFFS, 6, GP[ZN[i]]); TRAV[i] = 0; NEXTT[i] = rand(10, 35); NUDGE[i] = 0; return; }
     // random turn into a side street after a while
-    if (TRAV[i] > NEXTT[i]) {
+    if (!RX[i] && TRAV[i] > NEXTT[i]) {
       TRAV[i] = 0; NEXTT[i] = rand(10, 35);
       if (Math.random() < 0.65) { const s = Math.random() < 0.5 ? 1 : -1; if (run(x, z, t + s * 1.57, 7) >= 6) THT[i] = t + s * 1.57; else if (run(x, z, t - s * 1.57, 7) >= 6) THT[i] = t - s * 1.57; }
+    }
+    // on foot, someone walking straight at you steps a little aside (Living streets phase 0)
+    if (car.onFoot && RX[i] !== R_FLEE) {
+      const dx = car.x - x, dz = car.z - z, fa = dx * Math.sin(t) + dz * Math.cos(t), lat = dx * Math.cos(t) - dz * Math.sin(t);
+      if (fa > 0 && fa < 3 && Math.abs(lat) < 0.8) THT[i] = t + (lat >= 0 ? -0.35 : 0.35);
     }
     // keep off the walls: nudge away from a blocked side
     const px = Math.cos(t), pz = -Math.sin(t), l = cell(x + px * 0.95, z + pz * 0.95), r = cell(x - px * 0.95, z - pz * 0.95);
@@ -849,7 +954,7 @@ export function createPedestrians(env) {
   function stepDodgeChecks(dt) {
     // car heading towards a pedestrian: hop out of the way after a short reaction time
     const cvx = car.vx, cvz = car.vz, c2 = cvx * cvx + cvz * cvz;
-    if (c2 < 12) return;
+    if (c2 < 12 || car.onFoot) return;   // on foot nobody leaps out of your way: they keep their space and you can bump them (the street's mind)
     const cs = Math.sqrt(c2), ux = cvx / cs, uz = cvz / cs;
     for (let i = 0; i < N.n; i++) {
       const st = ST[i]; if (st >= DODGE) continue;
@@ -942,6 +1047,7 @@ export function createPedestrians(env) {
     VX[i] = punch ? nx * reach : car.vx * 0.9 + nx * 3; VZ[i] = punch ? nz * reach : car.vz * 0.9 + nz * 3; VY[i] = vy; TFLY[i] = 2 * vy / 12;
     RD[i] = punch ? (Math.random() < 0.5 ? 1 : -1) : (car.vx * nz - car.vz * nx) >= 0 ? 1 : -1; ROLL[i] = 0; HOP[i] = 0.05; V[i] = 0;
     SLAPPED[i] = punch ? 1 : 0;
+    stimulus(punch ? 'slap' : 'crash', X[i], Z[i], punch ? 15 : 18, i);   // the street sees it (the street's mind)
   }
 
   // ======================================================================== what the camera can see
@@ -1034,6 +1140,8 @@ export function createPedestrians(env) {
     agents = env.traffic && env.traffic.agents ? env.traffic.agents() || [] : [];
     carSpd = hyp2(car.vx, car.vz);
     stepDodgeChecks(dt);
+    if (stimT.slap > 0) stimT.slap -= dt; if (stimT.crash > 0) stimT.crash -= dt; if (stimT.horn > 0) stimT.horn -= dt; if (grudgeT > 0) grudgeT -= dt;
+    if (car.onFoot && gameRef?.state === 'play' && (eyeT -= dt) <= 0) { eyeT = 0.25; noticeWalker(); }
 
     // spatial hash
     hHead.fill(-1); let mvx = 0, mvz = 0;   // how far anyone has gone, on each axis, from where these lists have them
@@ -1053,6 +1161,8 @@ export function createPedestrians(env) {
       if ((ACC[i] += dt) < every) continue;
       const dti = Math.min(ACC[i], 0.25); ACC[i] = 0;
       const hx = X[i], hz = Z[i];   // where the spatial hash has this one
+      if (RX[i] && (RXT[i] -= dti) <= 0) { calmDown(i); st = ST[i]; }
+      if (BMP[i] > 0) BMP[i] -= dti; if (EYC[i] > 0) EYC[i] -= dti;
       if (MIR[i] > 0) { MIR[i] -= dti; HOP[i] = MIR[i] > 0 ? 0.1 * Math.abs(Math.sin(MIR[i] * 9)) : 0; if (MIR[i] <= 0) seatAgain(i); }
       // decision tick, staggered (at half the rate for those off the screen or far away)
       if ((STEER[i] -= dti) <= 0 && st <= WAIT) { const slow = every >= 0.05; STEER[i] = slow ? 0.24 : 0.1 + Math.random() * 0.04; steer(i, slow ? 0.24 : 0.12); st = ST[i]; }
@@ -1091,7 +1201,10 @@ export function createPedestrians(env) {
           if (X[i] > xb && Z[i] < za) apart(i, (a2 ^ b0) & M, dti); if (X[i] > xb) apart(i, (a2 ^ b1) & M, dti); if (X[i] > xb && Z[i] > zb) apart(i, (a2 ^ b2) & M, dti);
         }
         const cdx = X[i] - car.x, cdz = Z[i] - car.z;
-        if (cdx * cdx + cdz * cdz < 16) {
+        if (car.onFoot) {   // on foot: a person's own space, 0.55 m, and a bump when you come at them at a jog or a run (the street's mind)
+          const cd2 = cdx * cdx + cdz * cdz;
+          if (cd2 < 0.3025 && cd2 > 1e-4) { const cd = Math.sqrt(cd2); if (carSpd > 3.2 && BMP[i] <= 0 && st <= WAIT) bump(i, cdx / cd, cdz / cd); else pushOut(i, cdx / cd, cdz / cd, (0.55 - cd) * 3 * dti); }
+        } else if (cdx * cdx + cdz * cdz < 16) {
           // distance to the lapa's centre line (3.2 m long)
           const al = clamp(cdx * sfx + cdz * sfz, -1.2, 1.2), qx = cdx - sfx * al, qz = cdz - sfz * al, qd = hyp2(qx, qz);
           if (qd < 1.7 && qd > 1e-4) pushOut(i, qx / qd, qz / qd, (1.7 - qd) * (1.5 + carSpd * 0.25) * dti * (carSpd > 0.3 ? 1 : 0.3));
@@ -1124,7 +1237,7 @@ export function createPedestrians(env) {
       } else if (st === GETUP) {
         TMR[i] += dti; const u = Math.min(1, TMR[i] / 0.45);
         ROLL[i] = RD[i] * Math.PI / 2 * (1 - u * u); HOP[i] = 0.25 * Math.sin(u * Math.PI);
-        if (u >= 1) { ST[i] = WALK; ROLL[i] = 0; HOP[i] = 0; REACT[i] = -1; THT[i] = TH[i] = rand(0, TAU); V0[i] = (VARIANTS[VAR[i]].speed || 1.1) * 1.15; V[i] = 0; STEER[i] = 0; }
+        if (u >= 1) { ST[i] = WALK; ROLL[i] = 0; HOP[i] = 0; REACT[i] = -1; THT[i] = TH[i] = rand(0, TAU); V0[i] = (VARIANTS[VAR[i]].speed || 1.1) * 1.15; V[i] = 0; STEER[i] = 0; } if (u >= 1 && SLAPPED[i]) afterSlap(i);
       }
 
       // ground height, eased so stepping onto a curb isn't a pop. Every other frame is plenty for the height (tile-aware groundY is the dearest call here), and someone standing still only looks now and then, for a tile that comes in under them
@@ -1166,7 +1279,7 @@ export function createPedestrians(env) {
         const s = wx * tx + wz * tz, c = wx * tz - wz * tx;     // c > 0: walking to the right on screen
         dir = Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
         if (st === DODGE) pose = 1;
-        else if (V[i] < 0.12) { pose = 0; if (VARIANTS[VAR[i]].drink && ((lodClock + i * 1.913) % 7.3) < 1.7) pose = 5; }   // idle: now and then a sip
+        else if (V[i] < 0.12) { pose = RX[i] === R_COWER ? POSE_SIT : RX[i] === R_FILM ? 5 : 0; if (!RX[i] && VARIANTS[VAR[i]].drink && ((lodClock + i * 1.913) % 7.3) < 1.7) pose = 5; }   // idle: now and then a sip
         else { const ph = Math.floor((PH[i] % 1) * 4) & 3; pose = VAR[i] === WCV ? ph : ph + 1; }
       }
       lodSee = dxc * camFwdX + dzc * camFwdZ < 0;
@@ -1742,7 +1855,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < N.n; i++) rx[RX[i]]++; return { n: N.n, rx }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police.js, src/gags.js) use this API
   return api;
