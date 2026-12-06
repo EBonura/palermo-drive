@@ -508,6 +508,7 @@ function setOnFoot(on) {
   pedestrian.shadow.visible = on;
   if (on) driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; driver.ensureSlapSprite(); }).catch(e => console.warn('[player] sprite composition failed', e));
   slap.cancel();
+  vehicle.camBlend(0.75);   // glide from the old view to the new one (src/vehicle.js camBlend)
   camState.init = false;
   updateFootButton();
 }
