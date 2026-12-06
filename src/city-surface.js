@@ -9,7 +9,6 @@
 //   - the shade side a touch cooler and the sun side a touch warmer, as a painter would, on what is not a vehicle.
 // ?msurf=off: the city as it was (the same programs as before), for comparing on a phone. ?msurf=soft: half the strength. ?gfx=low: no mirror, the grime stays.
 import * as THREE from 'three';
-import * as VSURF from './vehicles/surface.js';   // setVehDetail: the hook for the vehicles' paint and plastic pictures, when src/vehicles/surface.js has it
 import { DETAIL_ON, DL, detailTexture } from './detail-tex.js';
 
 
@@ -168,17 +167,3 @@ export function detailWorld(sh, forced) {
 		float leaf = ${forced !== undefined ? '0.0' : 'step( 0.25, sat ) * step( c.r * 1.05, c.g ) * step( c.b, c.g )'};   // foliage and grass are not plaster
 		diffuseColor.rgb *= mix( vec3( 1.0 ), ${forced === DL.kerb ? `texture( uDetail, vec3( vDtUv, ${f(DL.kerb)} ) ).rgb * 1.9922   /* the kerb stones, along the kerb line: src/streets.js gives the uvs */` : 'dtRead( vDtP, n, metres, layer )'}, far * ${DTK} * ( 1.0 - leaf ) ); }`);
 }
-// a vehicle's material (src/vehicles/surface.js): paint, the panels in the model's own space; w: GLSL weight (0 none: glass, chrome, lamps)
-export function detailVehicle(sh, w = '1.0') {
-  if (!DETAIL_ON || !DT_ALL) return;
-  sh.uniforms.uDetail = { value: detailTexture() }; sh.uniforms.uMsK = MSURF_K;
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDtP; varying vec3 vDtN;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvDtP = position; vDtN = objectNormal;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uMsK;' + DETAIL_PARS)
-    .replace('#include <color_fragment>', `#include <color_fragment>
-	{ float dtW = ${w} * ( 1.0 - smoothstep( 25.0, 70.0, length( vViewPosition ) ) ) * ${DTK};
-		if ( dtW > 0.0 ) { vec3 c = diffuseColor.rgb; float l = dot( c, vec3( 0.333 ) ), mx = max( c.r, max( c.g, c.b ) ), sat = ( mx - min( c.r, min( c.g, c.b ) ) ) / max( mx, 0.02 );
-			diffuseColor.rgb *= mix( vec3( 1.0 ), dtRead( vDtP, normalize( vDtN ), 1.2, l < 0.12 && sat < 0.2 ? ${f(DL.plastic)} : ${f(DL.paint)} ), dtW ); } }`);
-}
-
-if (VSURF.setVehDetail) VSURF.setVehDetail(detailVehicle);
