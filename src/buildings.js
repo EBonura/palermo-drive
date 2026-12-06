@@ -292,6 +292,11 @@ function* buildLookupsIter(data = D) {
     }
     if (sliceOver()) yield;
   }
+  const whoAt = (x, z, self) => {   // the building whose footprint holds (x, z), self left out (the neighbour of a party wall: how high it stands)
+    const l = bgrid.get(Math.floor(x / BC) * 100003 + Math.floor(z / BC)); if (!l) return null;
+    for (const i of l) { const q = binfo[i]; if (q.b === self) continue; if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return q; }
+    return null;
+  };
   const inBuilding = (x, z, self) => {   // `self`: a split building (parts on a footprint) leaves out its own outline, which the walls of its inset parts lie inside of ([texround2] they all read as party walls)
     const l = bgrid.get(Math.floor(x / BC) * 100003 + Math.floor(z / BC)); if (!l) return false;
     for (const i of l) { const q = binfo[i]; if (q.b === self) continue; if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return true; }
@@ -338,9 +343,31 @@ function* buildLookupsIter(data = D) {
       if (inside >= ring.length * 0.85) { dupIds.add(A.id); break; }
     }
   });
-  return { inBuilding, roadNear, dupIds };
+  return { whoAt, inBuilding, roadNear, dupIds };
 }
 
+// [side walls] A split building whose parts are lidar raster cells (most of their edges are 1 to 2 m steps) was drawn as a heap of stepped towers, every step a blind party wall too short for a
+// window: the tan windowless blocks with a jagged top (Piazza Verdi, Piazza Politeama). Such a building stands as its own outline (the clean footprint) at the area-weighted median height of
+// its parts, and gets the facades of any other building; the odd tall cell (a crane, a tree, a roof tank in the lidar) no longer rises out of it as a blind shaft. Parts that look drawn (long
+// straight edges: a tower, a dome drum, a set-back attic) are kept. Off with ?sidewalls=off.
+const RASTER = new WeakMap();
+export function rasterRoof(b) {   // the roof (lidar frame, as b.r) a raster-split building stands at, or null when it keeps its parts
+  if (!b.split || !b.parts || !b.parts.length || !SIDEW) return null;
+  if (RASTER.has(b)) return RASTER.get(b);
+  let n = 0, short = 0; const hs = [];
+  for (const [poly, rr] of b.parts) {
+    const k = poly.length >> 1; let a = 0;
+    for (let i = 0; i < k; i++) { const j = (i + 1) % k, x0 = poly[2 * i], z0 = poly[2 * i + 1], x1 = poly[2 * j], z1 = poly[2 * j + 1]; n++; if (Math.hypot(x1 - x0, z1 - z0) < 2.6) short++; a += x0 * z1 - x1 * z0; }
+    hs.push([rr, Math.abs(a) / 2]);
+  }
+  let v = null;
+  if (n >= 12 && short / n > 0.6) {
+    hs.sort((p, q) => p[0] - q[0]); const tot = hs.reduce((t, h) => t + h[1], 0); let acc = 0;
+    for (const h of hs) { acc += h[1]; if (acc >= tot / 2) { v = h[0]; break; } }
+  }
+  RASTER.set(b, v); return v;
+}
+const SIDEW = !(typeof location !== 'undefined' && /[?&]sidewalls=off\b/.test(location.search));   // [side walls] ?sidewalls=off: party walls blind from top to bottom, as before
 const BDBG = typeof location !== 'undefined' && /[?&]bdbg\b/.test(location.search); // ?bdbg: window.__bldDbg gets [id, x, z, zone, style, H, area, height source] per building (district checks)
 const hh = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 const pick = (list, r) => { let t = 0; for (const e of list) t += e[1]; t *= r(); for (const e of list) { t -= e[1]; if (t <= 0) return e[0]; } return list[0][0]; };
@@ -419,7 +446,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
   const t0 = performance.now();
   const { matMain, matRail } = yield* sharedIter();
   if (tile) applyDistrictHeights(data); // district-typical storeys where the baked height is only the generic estimate (idempotent; world.js may call it on tile load)
-  const { inBuilding, roadNear, dupIds } = yield* buildLookupsIter(data);
+  const { whoAt, inBuilding, roadNear, dupIds } = yield* buildLookupsIter(data);
   const white = new THREE.Color(1, 1, 1);
 
   let chunks = new Map(); const CH = 250; // [perf pass] was 400 for the centro: smaller chunks cull better (view and shadow pass): -16% triangles at Quattro Canti for +5% draw calls
@@ -572,7 +599,26 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         strip(0, 1, foot0, foot1, yc, yc, 0, (yc - lo) / 6.4, L.ch_mid, 0.72, 0.97, 0, len / 5);
         strip(0, 1, yc, yc, yTop, yTop, 0, 1, L.ch_top, 0.97, 0.93, 0, len / 5);
       } else if (kind === 'party' && !S.silo || len < 2.6 && !S.silo) {
-        strip(0, 1, foot0, foot1, yTop, yTop, 0, (yTop - Math.min(foot0, foot1)) / 4, B.stoneWall ? (B.old ? L.ost_wall : S.church ? L.ch_mid : L.ch_low) : B.old ? L.old_wall : L.blank_v, 0.72, 0.97, 0, len / 4);
+        // [side walls] A party wall is drawn whole, from the foot to the roof, and shows wherever it stands above what is against it: over a lower neighbour, or over a lower lidar part of the
+        // same building (a split building is a heap of parts, and every step between two of them was a party wall). It was blind from top to bottom, and on stone buildings bare ashlar: big tan
+        // blocks with no window (Manny, 6 Dec 2026: "ugly placeholder buildings", Piazza Politeama, Teatro Massimo). Palermo side walls are rendered, and where they stand free they have windows:
+        // so the blind part is render (the building's colour, never the blocks), and the storeys above the roof in front get windows: every bay on a step of the building itself, about half
+        // of the bays on a wall over a neighbour. ?sidewalls=off draws them the old way.
+        const lo0 = Math.min(foot0, foot1), blind = SIDEW ? (S.church ? L.ch_mid : B.old ? L.old_wall : L.blank_v) : B.stoneWall ? (B.old ? L.ost_wall : S.church ? L.ch_mid : L.ch_low) : B.old ? L.old_wall : L.blank_v;
+        const winL = L[B.upSide], nbS = SIDEW && kind === 'party' && E.nTop !== null && winL !== undefined && len >= 2.6 && nUp > 0 && !S.church && fh > 2.2 ? Math.max(1, Math.round(len / ((S.bay || 3.6) * (B.bayK || 1)))) : 0;
+        let kS = -1;
+        if (nbS) for (let k = 0; k < nUp; k++) if (yg + k * fh >= E.nTop + 0.4) { kS = k; break; }
+        if (kS >= 0) {
+          const yS = yg + kS * fh, nf = nUp - kS, bw = len / nbS;
+          strip(0, 1, foot0, foot1, yS, yS, 0, (yS - lo0) / 4, blind, 0.72, 0.9, 0, len / 4);
+          const on = []; for (let i = 0; i < nbS; i++) on.push(E.ownPart || hh(ax * 0.37 + i * 1.71 + 0.3, az * 0.53 + i * 0.91 + 0.7) < 0.55);
+          if (!on.some(Boolean)) on[nbS >> 1] = true;
+          for (let i = 0, j; i < nbS; i = j) {
+            for (j = i; j < nbS && on[j] === on[i]; j++);
+            if (on[i]) strip(i / nbS, j / nbS, yS, yS, yTop, yTop, 0, nf, winL, 0.9, 0.93, uo + i, uo + j);
+            else strip(i / nbS, j / nbS, yS, yS, yTop, yTop, 0, (yTop - yS) / 4, blind, 0.9, 0.97, i * bw / 4, j * bw / 4);
+          }
+        } else strip(0, 1, foot0, foot1, yTop, yTop, 0, (yTop - lo0) / 4, blind, 0.72, 0.97, 0, len / 4);
       } else {
         nb = W.bays ? Math.max(1, W.bays | 0) : Math.max(1, Math.round(len / ((W.bay || S.bay) * (B.bayK || 1))));
         const bw = len / nb;
@@ -875,6 +921,15 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
 
     // a wall is a party wall when another building stands against it; for a split building that includes its other parts, but not its own footprint line (the parts stand inside it)
     const touches = (x, z) => inBuilding(x, z, B.self) || (B.parts2 && B.parts2.some(q => q.flat !== flat && inPoly(q.pts, x, z)));
+    // [side walls] the roof of what stands against a party wall: another part of this building (a split building's lidar parts) or the neighbour. Above it the wall shows, and gets windows (edge, below)
+    const topOf = (x, z) => {
+      if (B.parts2) for (const q of B.parts2) if (q.flat !== flat && inPoly(q.pts, x, z)) return { top: q.rr, part: true };
+      const o = whoAt(x, z, B.self); if (!o) return null;
+      const ob = o.b, sh = ob.r !== undefined && !data.near ? -ob.g : 0;
+      const orr = rasterRoof(ob); if (orr !== null) return { top: orr + sh, part: false };
+      if (ob.split && ob.parts) for (const q of ob.parts) if (inPoly(pairs(q[0]), x, z)) return { top: q[1] + sh, part: false };
+      return { top: ob.r !== undefined ? ob.r + sh : groundY(x, z) + (ob.h || 0), part: false };
+    };
     for (const ring of rings) {
       const pts = ring.pts, N = pts.length;
       for (let i = 0; i < N; i++) {
@@ -884,10 +939,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         const ux = dx / len, uz = dz / len, nx = uz, nz = -ux;
         const crossA = (a[0] - pa[0]) * dz - (a[1] - pa[1]) * dx, crossB = dx * (pb[1] - b[1]) - dz * (pb[0] - b[0]);
         const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-        let kind;
+        let kind, nt = null;
         if (ring.hole) kind = 'court';
         else if (stack !== undefined) kind = 'back';
-        else if (touches(mx + nx * 0.6, mz + nz * 0.6) || touches(mx + nx * 1.3, mz + nz * 1.3)) kind = 'party';
+        else if (touches(mx + nx * 0.6, mz + nz * 0.6) || touches(mx + nx * 1.3, mz + nz * 1.3)) { kind = 'party'; nt = topOf(mx + nx * 0.6, mz + nz * 0.6) || topOf(mx + nx * 1.3, mz + nz * 1.3); }
         else {
           kind = roadNear(mx + nx * 2.2, mz + nz * 2.2).d < 3.2 ? 'street' : 'back';
           if (kind === 'back' && B.S.church && len >= 6 && !touches(mx + nx * 3, mz + nz * 3) && !touches(mx + nx * 9, mz + nz * 9)) kind = 'street';   // a church wall that looks onto open ground (a piazza, a churchyard) is its front: portal, rose window
@@ -899,7 +954,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
             if (roadNear(qx, qz).d < 1.2) { kind = 'street'; break; }
           }
         }
-        edge({ ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, ux, uz, nx, nz, len, reflexA: crossA < -0.05, reflexB: crossB < -0.05, kind, ga: stack !== undefined ? stack + 0.3 : groundY(a[0], a[1]), gb: stack !== undefined ? stack + 0.3 : groundY(b[0], b[1]) });
+        edge({ ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, ux, uz, nx, nz, len, reflexA: crossA < -0.05, reflexB: crossB < -0.05, kind, nTop: nt ? nt.top : null, ownPart: !!(nt && nt.part), ga: stack !== undefined ? stack + 0.3 : groundY(a[0], a[1]), gb: stack !== undefined ? stack + 0.3 : groundY(b[0], b[1]) });
       }
     }
 
@@ -952,6 +1007,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       const pts0 = pairs(b.p);
       // survey heights (e): the foot elevation is the Comune's, the game's ground off the lidar rasters can be several metres off (SRTM reads roofs), so stand the eave on the lowest ground under the building
       let shift = b.r !== undefined && !data.near ? -b.g : 0;
+      const rast = rasterRoof(b);   // [side walls] null, or the one height a raster-split building stands at
       if (b.e) { let lo = Infinity; for (const p of pts0) lo = Math.min(lo, groundY(p[0], p[1])); shift = lo - b.g; }
       let cx = 0, cz = 0, bestD = 1e9, near = null;
       for (const p of pts0) { cx += p[0]; cz += p[1]; const q = roadNear(p[0], p[1]); if (q.d < bestD) { bestD = q.d; near = q; } }
@@ -971,9 +1027,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         if (key === 'ruin') solids.push([b.p, b.holes, street + 1.7 + 3.2 * hh(cz * 0.7, cx * 1.1)]); // a shell or a rubble lot, never a full building
         else solids.push([b.p, b.holes, street + (nFl ? H0 : b.h)]);
       } else {
-        if (!b.split) solids.push([b.p, b.holes, b.r + shift]);
+        if (rast !== null) solids.push([b.p, b.holes, rast + shift]);   // [side walls] a raster-split building: one block (rasterRoof)
+        else if (!b.split) solids.push([b.p, b.holes, b.r + shift]);
         // upper parts of an unsplit building stand on the base mass (their walls start at its roof, never coplanar with its own walls)
-        for (const [poly, rr] of b.parts || []) solids.push(b.split ? [poly, null, rr + shift] : [poly, null, rr + shift, true]);
+        if (rast === null) for (const [poly, rr] of b.parts || []) solids.push(b.split ? [poly, null, rr + shift] : [poly, null, rr + shift, true]);
       }
       let S = STYLES[key];
       if (spec) { stats.specs++; S = { ...S }; if (spec.bay) S.bay = spec.bay; if (spec.fh) S.fh = spec.fh; if (spec.corn !== undefined) S.corn = spec.corn; if (spec.rail) S.rail = spec.rail; }
@@ -1001,7 +1058,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       const B = {
         S, r, ch: chunkOf(cx, cz), col, stone, slab: stone.clone().multiplyScalar(0.92), iron: C('#24242a'), lv: Number(b.lv) || spec && spec.floors || nFl || 0,
         railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < 0.35, roofK: 1,
-        spec, self: b.split ? b : undefined, parts2: b.split && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]) })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
+        spec, self: b.split && rast === null ? b : undefined, parts2: b.split && rast === null && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]), rr: q[1] + shift })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
         reach: Z.elig && !Z.shed ? (Z.front ?? 15) : OLDZ.has(zone) ? 13 : 0,   // the old-town zones that are not `elig` (a piazza in front of a facade, a pavement the road data does not reach) look 13 m for a street, as the others do
         sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
@@ -1015,6 +1072,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         B.conc = new THREE.Color(0.78, 0.77, 0.74).lerp(col, 0.15);
       }
       if (old) { B.old = true; B.town = !!Z.town; B.bayK = 0.82 + 0.5 * hh(cx * 0.37, cz * 0.61); B.corn = Math.max(S.corn, 0.28) * (0.8 + 0.7 * hh(cx * 0.9, cz * 1.3)); B.balcP = key === 'res' ? 0.5 : key === 'low' ? 0 : 0.62; B.habH = Z.habH || null; }   // habH: a zone's own balcony habit of plain houses (the hill borgate and Belmonte Mezzagno: a balcony on most upper floors)
+      B.upSide = spec ? B.up : old ? 'old_up' : B.up; if (!spec && B.upSide) B.upSide = UPGRP[B.upSide] || B.upSide;   // [side walls] plain windows, never the ashlar ones
       if (isStone && !S.church && S.up.length && key !== 'low') { const sh = r() < 0.6 ? 'g' : 'b'; B.up = old ? 'ost_up' : 'st_up_' + sh; if (old) B.nob = 'ost_nob'; }
       else if (old) { B.up = 'old_up'; B.nob = 'old_nob'; }
       if (!spec) { B.up = UPGRP[B.up] || B.up; if (B.nob) B.nob = UPGRP[B.nob] || B.nob; }
