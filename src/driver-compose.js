@@ -57,6 +57,7 @@ function stackOf(sp) {
   const M = manifest, L = [{ id: 'body/body', mat: { body: sp.skin } }, { id: M.heads[sp.old ? 'old' : 'young'][sp.body], mat: { body: sp.skin, eye: sp.eye } }];
   const opt = (list, id) => manifest.options[list].find(o => o.id === id), X_ = [], push = (list, id, mat) => { for (const l of opt(list, id).layers) L.push({ id: l, mat }); };
   push('bottom', sp.bottom, { cloth: sp.botCol }); push('shoes', sp.shoes, { cloth: sp.shoeCol }); push('top', sp.top, { cloth: sp.topCol });
+  if (sp.bottom === 'skirt') for (const l of L) if (l.id.startsWith('feet/boots/')) l.z = 19;   // the generator tucks trousers into boots (boots 25 over legs 20): a skirt goes over them (the owner, 6 December 2026)
   if (sp.hat !== 'fazzoletto') push('hair', sp.hair, { hair: sp.hairCol });
   if (sp.beard !== 'none') push('beard', sp.beard, { hair: sp.hairCol });
   if (sp.beard === 'stubble') X_.push(['stubble']);
@@ -85,7 +86,7 @@ async function composeAnim(layers, body, anim) {
   const parts = [];
   await Promise.all(layers.map(async L => {
     const defn = manifest.layers[L.id];
-    for (const [n, ly] of defn.entries()) { const rel = ly.rel[body]; if (!rel) continue; const sh = await sheet(rel, anim); if (sh) parts.push({ z: ly.z, n, id: L.id, sh, map: recolor(ly.mats, L.mat), order: layers.indexOf(L) }); }
+    for (const [n, ly] of defn.entries()) { const rel = ly.rel[body]; if (!rel) continue; const sh = await sheet(rel, anim); if (sh) parts.push({ z: L.z ?? ly.z, n, id: L.id, sh, map: recolor(ly.mats, L.mat), order: layers.indexOf(L) }); }
   }));
   parts.sort((a, b) => a.z - b.z || a.order - b.order || a.n - b.n);
   if (!parts.length) return null;
