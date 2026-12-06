@@ -748,8 +748,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function obStart({ done, multiplayer }) {
     let net = {}; try { net = netStore(); } catch (e) { /* none */ }
     const owns = PARTS.some(p => p.opts.some(o => garage.ownsPart(p.id, o.id))) || VEHICLES.some(v => v.price && garage.ownsVehicle(v.id));
-    const had = { name: !!readName(), driver: !!driver.spec(), vehicle: owns || garage.cash > 0, radio: false, online: typeof net.offline === 'boolean' && !!net.name };
-    ob = { i: 0, steps: multiplayer ? [0, 1, 2, 3, 4] : [0, 1, 2, 3], done, returning: had.vehicle, gift: !had.vehicle && garage.ownsVehicle(garage.type), giftPick: null, station: null, net: had.online ? (net.offline ? 'off' : 'on') : 'on', kept: { ...had }, chosen: { ...had }, ok: {} };   // online is a switch, on unless turned off (the owner, 5 Dec 2026)
+    const onAir = radio.on?.() || null;   // the station already playing shows as picked (the owner, 6 December 2026): pressing on keeps it
+    const had = { name: !!readName(), driver: !!driver.spec(), vehicle: owns || garage.cash > 0, radio: !!onAir, online: typeof net.offline === 'boolean' && !!net.name };
+    ob = { i: 0, steps: multiplayer ? [0, 1, 2, 3, 4] : [0, 1, 2, 3], done, returning: had.vehicle, gift: !had.vehicle && garage.ownsVehicle(garage.type), giftPick: null, station: onAir, net: had.online ? (net.offline ? 'off' : 'on') : 'on', kept: { ...had }, chosen: { ...had }, ok: {} };   // online is a switch, on unless turned off (the owner, 5 Dec 2026)
     obShow(0);
   }
   function paintBand() {
@@ -1036,15 +1037,18 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       const col = id => PALETTE.find(p => p.id === id).color;
       garage.setLivery(customLivery(col(pick(BODY_IDS)), Math.random() < 0.3 ? null : col(pick(TRIM_IDS))), sel);
     }
-    if (ob) { const gift = pending; hv = null; pending = gift; ob.kept.vehicle = false; if (!ob.gift) ob.chosen.vehicle = true; sfx('tick'); paintAll(); showPreview(); return; }   // the first-run vehicle step (the owner, 6 December 2026): only the colour, the present on show stays
+    if (ob) { const gift = pending; hv = null; pending = gift; ob.kept.vehicle = false; if (!ob.gift) ob.chosen.vehicle = true; sfx('tick'); paintAll(); dropBrowse(); return; }   // the first-run vehicle step (the owner, 6 December 2026): only the colour, the present on show stays
     for (const pid of categoriesFor(sel).flatMap(c => c.parts || [])) {
       if (pid === 'swim' || pid === 'fly' || pid === 'cafudda') continue;
       if (TREES[pid]) { const mine = treeNodes(pid, sel).filter(n => garage.ownsNode(pid, n.id)); garage.setNode(pid, !mine.length || Math.random() < 0.4 ? '' : pick(mine).id, sel); continue; }
       const mine = partOpts(pid, sel).filter(o => garage.ownsPart(pid, o.id));
       if (!mine.length || Math.random() < 0.4) garage.setPart(pid, '', sel); else garage.setPart(pid, pick(mine).id, sel);
     }
-    pending = null; hv = null; sfx('tick'); paintAll(); showPreview();
+    pending = null; hv = null; sfx('tick'); paintAll(); dropBrowse();
   }
+  // after A cummegghé the repaint puts the focus back on the colour chip it was on (Y with keys or a pad), and that focus previews the chip's colour over the new one:
+  // the picture and the captions show what was picked, not what is under the focus
+  function dropBrowse() { hv = null; caption(null); showPreview(); }
   function pickBody(hex) {
     const cu = parseLivery(garage.liveryOf(sel)); pickLiv(customLivery('#' + hex, cu && cu.trim ? cu.trim : null));
   }
