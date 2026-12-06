@@ -1372,12 +1372,19 @@ Object.assign(MODELS, buildPoliceModels());
   }
   // held where it stands for s seconds, rocking a little (the crowd of A Boccia is round it); 0 lets it go
   function pin(v, s) { v.pinT = s; if (s > 0) { v.v = 0; v.acc = 0; } }
+  // is there a building wall (walls2d, not a bridge or tunnel wall) within r of the point the flying car moves to
+  function hitsWall(x0, z0, x, z, r) {
+    let hit = false;
+    walls2d.query(x - r, z - r, x + r, z + r, seg => { if (hit || seg.lv !== undefined) return; const q = closestOnSeg(x, z, seg); if (hyp2(x - q[0], z - q[1]) < r && hyp2(x0 - q[0], z0 - q[1]) >= hyp2(x - q[0], z - q[1]) - 1e-3) hit = true; });
+    return hit;
+  }
   function stepFly(v, dt) {
     const f = v.fly, ty = v.ty;
     f.t += dt;
     const restY = 0.5 * (Math.abs(Math.sin(v.roll)) * ty.W * 0.9 + Math.abs(Math.sin(v.pitch || 0)) * ty.L * 0.2);
     if (f.phase === 0) { // in the air or sliding
       f.vy -= GRAV * dt; f.y += f.vy * dt;
+      if (f.y < 6 && hitsWall(v.x, v.z, v.x + f.vx * dt, v.z + f.vz * dt, Math.max(1, (v.ty.W || 1.6) * 0.5))) { f.vx *= -0.3; f.vz *= -0.3; f.yaw *= -0.5; }   // a building wall: back off it (the owner, 6 Dec 2026: cars vanished into buildings)
       v.x += f.vx * dt; v.z += f.vz * dt;
       v.h += f.yaw * dt; v.pitch = (v.pitch || 0) + f.sp * dt; v.roll += f.sr * dt;
       const speed = hyp2(f.vx, f.vz);
