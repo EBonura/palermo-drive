@@ -17,12 +17,20 @@ export const PRECISU = 2;   // a tap on time on your own hit adds this much; a t
 
 export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], testa: ['Testa', 'Wits'], cori: ['Cori', 'Heart'] };
 
-// dmg: per hit; hits: how many (the Tempiesta); push: the target's next move does that much less; drain: the target loses that much Sciatu. cost: Sciatu (the player's moves only)
-// kind: how src/sfida.js plays it (slap: steps in and slaps; trick: a feint and he stumbles; shout: rings of voice)
+// dmg: per hit; hits: how many (the Timpesta); push: the target's next move does that much less; drain: the target loses that much Sciatu. cost: Sciatu (the player's moves only)
+// all: every foe standing takes it; self: no target, heal Pacienza back and gain Sciatu; refill: the time bar comes back this full; need: 'ride' only with your vehicle parked by the ring;
+// line: [it, en] what the player shouts. kind: how src/sfida.js plays it (slap: steps in and slaps; trick: a feint and he stumbles; shout: rings of voice; stare; horn; breath)
+// All names and lines are DRAFTS (Cademia Siciliana check).
 export const MOVES = {
   buaffa: { it: 'Buaffa', en: 'Buaffa', style: 'manu', cost: 0, dmg: 5, kind: 'slap' },
   timpulata: { it: 'Timpulata', en: 'Timpulata', style: 'manu', cost: 2, dmg: 8, push: 2, kind: 'slap', big: true },
-  tempiesta: { it: 'Tempiesta', en: 'Tempiesta', style: 'manu', cost: 4, dmg: 3, hits: 3, kind: 'slap' },
+  timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 3, hits: 3, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
+  scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 3, refill: 0.6, kind: 'slap' },   // a quick flick on the back of the head: the bar comes back 60% full
+  taliata: { it: 'Taliata', en: 'The stare', style: 'testa', cost: 1, dmg: 2, push: 4, kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
+  abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 4, all: true, kind: 'shout', line: ['Frischi frischi, tutti pi vuàutri!', 'Fresh, fresh, all for you lot!'] },
+  sfuttuta: { it: 'Sfuttuta', en: 'Mockery', style: 'vuci', cost: 2, dmg: 6, kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
+  clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, all: true, need: 'ride', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
+  rifiatu: { it: 'Rifiatu', en: 'Breather', style: 'cori', cost: 0, self: true, heal: 4, gain: 3, kind: 'breath' },   // catch your breath: +4 Pacienza, +3 Sciatu
   finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
   // the picciottu's own
   vuciata: { it: 'Vuciata', en: 'Shout', style: 'vuci', cost: 0, dmg: 4, drain: 1, kind: 'shout' },
@@ -36,8 +44,20 @@ export const TYPES = {
     it: 'Picciottu', en: 'Picciotto', the: ['U picciottu', 'The picciotto'], variants: ['ragazzo', 'tuta'], style: 'manu', pac: 28, atb: 3.1, cycle: ['buaffa', 'vuciata', 'timpuluni'],
     hello: ['E allura? Facemu na sfida!', 'Well then? Let’s settle it!'], won: ['E chistu fussi u sfidanti?', 'And that was the challenger?'], lost: ['Bbonu, bbonu, mi nni vaju!', 'Fine, fine, I am going!'],
   },
+  // two more kinds of people who fight back (joiners and the second and third foe of a street fight are one of the three at random)
+  vucciaru: {
+    it: 'Vucciaru', en: 'Loudmouth', the: ['U vucciaru', 'The loudmouth'], variants: ['vendor', 'coppola'], style: 'vuci', pac: 24, atb: 3.3, cycle: ['vuciata', 'sfuttuta', 'vuciata', 'timpuluni'],
+    hello: ['Ora t’u fazzu sentiri iu!', 'Now you’ll hear me!'], won: ['Zittu e camina!', 'Hush and walk on!'], lost: ['Mi passò a vuci…', 'I lost my voice…'],
+  },
+  spertu: {
+    it: 'Spertu', en: 'Wise guy', the: ['U spertu', 'The wise guy'], variants: ['teen', 'skinny'], style: 'testa', pac: 22, atb: 2.9, cycle: ['taliata', 'buaffa', 'sfuttuta'],
+    hello: ['Iu sugnu cchiù spertu ri tia.', 'I’m smarter than you.'], won: ['Ti l’avia dittu.', 'Told you so.'], lost: ['Va beni, va beni, vincisti tu.', 'Fine, fine, you win.'],
+  },
 };
-export const PLAYER = { style: 'cori', pac: 40, atb: 2.6, moves: ['buaffa', 'timpulata', 'tempiesta', 'finta'] };
+export const FOE_TYPES = ['picciottu', 'vucciaru', 'spertu'];
+export const PLAYER = { style: 'cori', pac: 40, atb: 2.6, moves: ['buaffa', 'timpulata', 'timpesta', 'finta'] };
+// every move the player can equip (four at a time)
+export const POOL = ['buaffa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'clacsonata', 'rifiatu'];
 
 // blessed: the Santuzza's miracle is on (src/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
@@ -48,16 +68,17 @@ function newFoe(d, type, joined) {
   const k = d.foes.length, slow = 1 + 0.2 * k;
   return { side: 'them', k, type, style: t.style, pac: t.pac, max: t.pac, step: k, weak: 0, atb: t.atb * slow, down: false, joined: !!joined };
 }
-export function createDuel(type, { blessed = false, foes = 1 } = {}) {
+export function createDuel(type, { blessed = false, foes = 1, moves = null, ride = false, types = null } = {}) {
   const pac = PLAYER.pac + (blessed ? BLESS_PAC : 0);
   const d = {
     blessed,
     type,
-    you: { side: 'you', style: PLAYER.style, pac, max: pac, sciatu: blessed ? SCIATU_MAX : SCIATU_START, moves: PLAYER.moves.slice(), weak: 0, atb: PLAYER.atb },
+    ride,   // the player's vehicle is parked by the ring (moves with need: 'ride')
+    you: { side: 'you', style: PLAYER.style, pac, max: pac, sciatu: blessed ? SCIATU_MAX : SCIATU_START, moves: (moves && moves.length === 4 && moves.every(m => POOL.includes(m)) ? moves : PLAYER.moves).slice(), weak: 0, atb: PLAYER.atb },
     foes: [],
     over: null, actions: 0,
   };
-  for (let i = 0; i < Math.max(1, Math.min(MAX_FOES, foes)); i++) d.foes.push(newFoe(d, type, false));
+  for (let i = 0; i < Math.max(1, Math.min(MAX_FOES, foes)); i++) d.foes.push(newFoe(d, (types && TYPES[types[i]] && types[i]) || type, false));
   return d;
 }
 // someone joins the fight ("X chiamò so cucinu"): returns the new foe's index, or -1 when the ring is full or the fight is over
@@ -78,7 +99,7 @@ export function intent(d, i) {
   return { move, total: dm.total, m: dm.m };
 }
 // (no Applausu: the owner took the crowd meter and its finisher out, 6 Dec 2026)
-export const canUse = (d, moveId) => !d.over && d.you.moves.includes(moveId) && MOVES[moveId].cost <= d.you.sciatu;
+export const canUse = (d, moveId) => !d.over && d.you.moves.includes(moveId) && MOVES[moveId].cost <= d.you.sciatu && (!MOVES[moveId].need || !!d[MOVES[moveId].need]);
 // a bar has filled: the player catches their breath
 export function charge(d, side) { if (side === 'you') d.you.sciatu = Math.min(SCIATU_MAX, d.you.sciatu + SCIATU_CHARGE); }
 function settle(d, ev, def) {
@@ -94,6 +115,11 @@ export function act(d, side, moveId, i) {
   const atk = side === 'you' ? d.you : foe, def = side === 'you' ? foe : d.you;
   if (side === 'them') { moveId = intent(d, i).move; foe.step++; }
   else { if (!canUse(d, moveId)) return null; d.you.sciatu -= MOVES[moveId].cost; }
+  if (MOVES[moveId].self) {   // a breather: nobody is hit
+    const mv = MOVES[moveId], y = d.you, healed = Math.min(mv.heal || 0, y.max - y.pac), gained = Math.min(mv.gain || 0, SCIATU_MAX - y.sciatu);
+    y.pac += healed; y.sciatu += gained; d.actions++;
+    return { side, i, move: moveId, hits: [], total: 0, m: 1, bis: false, drained: 0, down: false, over: null, self: true, healed, gained, splash: [] };
+  }
   const mv = MOVES[moveId], dm = damage(moveId, atk, def), hits = Array(dm.hits).fill(dm.per);
   hits[0] = Math.max(0, hits[0] - atk.weak); if (dm.hits === 1) hits[0] = dm.total;   // the push of a Timpulata comes off the first hit
   atk.weak = 0;
@@ -102,7 +128,12 @@ export function act(d, side, moveId, i) {
   let drained = 0;
   if (mv.drain && def.side === 'you') { drained = Math.min(mv.drain, def.sciatu); def.sciatu -= drained; }
   d.actions++;
-  const ev = { side, i, move: moveId, hits, total: dm.total, m: dm.m, bis: dm.m > 1, drained, down: false, over: null };
+  const ev = { side, i, move: moveId, hits, total: dm.total, m: dm.m, bis: dm.m > 1, drained, down: false, over: null, splash: [] };
+  if (mv.all && side === 'you') for (const f of d.foes) {   // everyone else standing takes it too: { i, n, down }
+    if (f === foe || f.down) continue;
+    const n = damage(moveId, atk, f).total; f.pac = Math.max(0, f.pac - n); if (mv.push) f.weak = mv.push;
+    const s = { i: f.k, n, down: false }; if (f.pac <= 0) { f.down = true; s.down = true; } ev.splash.push(s);
+  }
   settle(d, ev, def);
   return ev;
 }
