@@ -566,6 +566,7 @@ export function propBlocked(x, z, r = 1.6, tall = false) {
   }
   return false;
 }
+export const inOpenCut = (x, z) => inCutOnly(x, z);
 // within the walls of a cutting (not of an embankment)?
 function inCutOnly(x, z) {
   const a = cutGrid.size ? cutGrid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))) : null; if (!a) return false;
@@ -1125,9 +1126,10 @@ function buildTunnel(st, cut = st.cut) {
   for (let k = 0; k + 1 < m; k++) {
     const a = Q[k], b = Q[k + 1], s = seg[k];
     if (!IN(a) || !IN(b)) continue;
-    if (a.t && b.t) flat(road, A(a, -hw, a.f + 0.01), A(a, hw, a.f + 0.01), A(b, hw, b.f + 0.01), A(b, -hw, b.f + 0.01), white);   // the tunnel's road, covered or open
-    else if (s === 1) for (const [o0, o1] of [[-hw, 0], [0, hw]]) {   // the floor of a ramp's cutting, under the street layers (carved ground: what the car drives on)
-      const y = (q, o) => { const x = q.x + q.nx * o, z = q.z + q.nz * o; return carve(x, z, rawAt(x, z, q)) - 0.02; };
+    const fw = s === 1 ? W + 0.05 : hw;   // (an open cutting's floor runs under its walls: where the cutting is too shallow for a wall the strip under it was a hole to the sky)
+    if (a.t && b.t) flat(road, A(a, -fw, a.f + 0.01), A(a, fw, a.f + 0.01), A(b, fw, b.f + 0.01), A(b, -fw, b.f + 0.01), white);   // the tunnel's road, covered or open
+    else if (s === 1) for (const [o0, o1] of [[-fw, 0], [0, fw]]) {   // the floor of a ramp's cutting, under the street layers (carved ground: what the car drives on)
+      const y = (q, o0) => { const o = Math.max(-hw + 0.1, Math.min(hw - 0.1, o0)), x = q.x + q.nx * o, z = q.z + q.nz * o; return carve(x, z, rawAt(x, z, q)) - 0.02; };   // (heights from inside the cutting: past the wall the carve is the street above)
       flat(road, A(a, o0, y(a, o0)), A(a, o1, y(a, o1)), A(b, o1, y(b, o1)), A(b, o0, y(b, o0)), white);
     }
     if (s === 2) {   // covered: lining, ceiling, lamps

@@ -31,7 +31,7 @@ import { GARDEN_REGION as GR } from './gardens.js';
 import { fastIndex } from './expressway.js';   // where the fast roads are: the pavements along them are shoulders
 import { initFences, buildFences, dropFences } from './fences.js';   // walls and fences
 import { initTrams, buildTram, drawTrams } from './trams.js';   // tram tracks, poles, platforms and the trams
-import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut, propBlocked } from './bridges.js'; // bridges, viaducts, tunnels
+import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut, inOpenCut, propBlocked } from './bridges.js'; // bridges, viaducts, tunnels
 import { pitchGround, pitchDepth } from './stadium-ground.js';
 import { dumpGround, dumpSurf } from './discarica-ground.js';   // the pit and the pad of the landfill mission (src/discarica.js)
 import { raveGround, raveSurf, raveWood, raveWoodTile } from './rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/rave.js)
@@ -728,12 +728,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (let q = 0; q < sk.length; q++) { const v = sk[q], a = v * 3, b = (nb + q) * 3; pos[b] = pos[a]; pos[b + 1] = pos[a + 1] - SKIRT; pos[b + 2] = pos[a + 2]; nor[b] = nor[a]; nor[b + 1] = nor[a + 1]; nor[b + 2] = nor[a + 2]; col[b] = col[a]; col[b + 1] = col[a + 1]; col[b + 2] = col[a + 2]; uv[(nb + q) * 2] = uv[v * 2]; uv[(nb + q) * 2 + 1] = uv[v * 2 + 1]; pav[nb + q] = pav[v]; yar[nb + q] = yar[v]; rda[nb + q] = rda[v]; }
     const nIdx = (n - 1) * (n - 1) * 6 + (n - 1) * 24, idx = total < 65536 ? new Uint16Array(nIdx) : new Uint32Array(nIdx); let ii = 0;
     const xv = [], xi = [];   // cut cells: their pieces outside the cutting, as new vertices (interpolated in the triangle, so the surface is unchanged) after the skirt's
-    const piece = (A, B, Cc, P) => {
+    const piece = (A, B, Cc, P, under) => {
+      let mx = 0, mz = 0; if (under) { for (let q = 0; q < P.length; q += 2) { mx += P[q]; mz += P[q + 1]; } mx /= P.length / 2; mz /= P.length / 2; }
       const ax = pos[A * 3], az = pos[A * 3 + 2], bx = pos[B * 3], bz = pos[B * 3 + 2], cx = pos[Cc * 3], cz = pos[Cc * 3 + 2], det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
       const ids = [];
       for (let q = 0; q < P.length; q += 2) {
         const x = P[q], z = P[q + 1], wa = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det, wb = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det, wc = 1 - wa - wb;
-        ids.push(total + xv.length); xv.push([A, B, Cc, wa, wb, wc]);
+        ids.push(total + xv.length); xv.push(under ? [A, B, Cc, wa, wb, wc, x, z, mx, mz] : [A, B, Cc, wa, wb, wc]);
       }
       for (let q = 1; q + 1 < ids.length; q++) xi.push(ids[0], ids[q], ids[q + 1]);
     };
@@ -741,6 +742,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const pc = clip ? cutPieces(pos[A * 3], pos[A * 3 + 2], pos[B * 3], pos[B * 3 + 2], pos[Cc * 3], pos[Cc * 3 + 2]) : null;
       if (!pc) { idx[ii++] = A; idx[ii++] = B; idx[ii++] = Cc; return; }
       for (const P of pc.out) piece(A, B, Cc, P);
+      for (const P of pc.in) piece(A, B, Cc, P, true);   // the ground inside a cutting, laid just under its floor: wherever a floor or a wall falls short there is earth, not a hole to the sky
     };
     for (let j = 0; j < n - 1; j++) {
       const cutRow = clip && cutTouches(x0 - 1, z0 + j * step - 1, x0 + T + 1, z0 + (j + 1) * step + 1);
@@ -765,6 +767,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const nv = total + xv.length, sz = [3, 3, 3, 2, 1, 1, 1];
       A = A.map((a, q) => { const b = new Float32Array(nv * sz[q]); b.set(a); const d = sz[q];
         for (let v = 0; v < xv.length; v++) { const [a0, a1, a2, w0, w1, w2] = xv[v], o = (total + v) * d; for (let c = 0; c < d; c++) b[o + c] = a[a0 * d + c] * w0 + a[a1 * d + c] * w1 + a[a2 * d + c] * w2; }
+        if (q === 0) for (let v = 0; v < xv.length; v++) if (xv[v].length > 6) { const o = (total + v) * 3; const [, , , , , , x, z, mx, mz] = xv[v], L = Math.hypot(mx - x, mz - z) || 1; let y = b[o + 1];   // (at the wall itself the carve is still the street above: the lowest of a few steps towards the middle of the piece)
+          for (const t of [0.08, 0.6, 1.5, L]) { const u = Math.min(t, L) / L; y = Math.min(y, carve(x + (mx - x) * u, z + (mz - z) * u, b[o + 1])); }
+          b[o + 1] = y - 0.15; }
         return b; });
       I = nv < 65536 ? new Uint16Array(ii + xi.length) : new Uint32Array(ii + xi.length); I.set(idx.subarray(0, ii)); I.set(xi, ii); ii += xi.length;
     }
@@ -1399,6 +1404,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const d = t.data;
     if (d.near) { t.nearS = gridSampler(d.near); t.nearStep = d.near.s; t.benched = !!d.near.bench; }
     registerStructs(d, t.k); registerQuays(d, t.k);
+    // A small building that stands in an open cutting (its outline crosses the walls: the bakery across the mouth of the Via Spadolini underpass) is not built:
+    // its walls went down to the trench floor and closed the road. Big ones stay (a corner over the wall's top is the lesser evil).
+    if (d.buildings && d.structs && d.structs.length) d.buildings = d.buildings.filter(b => {
+      const q = b.p, m = q.length / 2; let hit = 0, ar = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (let i = 0; i < m; i++) { const j = (i + 1) % m; ar += q[2 * i] * q[2 * j + 1] - q[2 * j] * q[2 * i + 1]; x0 = Math.min(x0, q[2 * i]); x1 = Math.max(x1, q[2 * i]); z0 = Math.min(z0, q[2 * i + 1]); z1 = Math.max(z1, q[2 * i + 1]); }
+      if (Math.abs(ar) / 2 > 600 || !cutTouches(x0, z0, x1, z1)) return true;
+      for (let i = 0; i < m && hit < 2; i++) { const j = (i + 1) % m, l = Math.hypot(q[2 * j] - q[2 * i], q[2 * j + 1] - q[2 * i + 1]), n = Math.max(1, Math.ceil(l / 2)); for (let k = 0; k < n && hit < 2; k++) if (inOpenCut(q[2 * i] + (q[2 * j] - q[2 * i]) * k / n, q[2 * i + 1] + (q[2 * j + 1] - q[2 * i + 1]) * k / n)) hit++; }
+      return hit < 2;
+    });
     t.gt = d.gt ? { t: decodeTint(d.gt.t), a: decodeTint(d.gt.a) } : null;   // relative ground colours from the orthophotos (tools/colours.py)
     t.urban = Math.min(1, (d.buildings.length) / 160) * 0.8;
     t.tint = (d.areas || []).filter(a => COVER[a.k]).sort((a, b) => COVER[a.k][2] - COVER[b.k][2]).map(a => {
