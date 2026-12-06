@@ -5,7 +5,7 @@ const hashN = (s, n) => { let h = 2166136261; for (let i = 0; i < s.length; i++)
 const HAIR = {
   short: ['hair/short/hair_parted3', 'hair/short/hair_cowlick', 'hair/short/hair_idol'], fade: ['hair/bald/hair_buzzcut'], buzz: ['hair/bald/hair_buzzcut'], quiff: ['hair/afro/hair_flat_top_straight', 'hair/short/hair_cowlick'], fringe: ['hair/bob/hair_bob_side_part', 'hair/short/hair_idol'], comb: ['hair/short/hair_parted3'],
   bun: ['hair/braids/hair_bangs_bun'], ponytail: ['hair/braids/hair_high_ponytail'], bob: ['hair/bob/hair_bob', 'hair/bob/hair_lob'], long: ['hair/long/hair_long_straight', 'hair/long/hair_long_center_part'], wavy: ['hair/long/hair_wavy'], curly: ['hair/curly/hair_curly_long', 'hair/curly/hair_curly_short'],
-  monk: ['hair/bald/hair_balding'], swept: ['hair/short/hair_cowlick'], curlylong: ['hair/curly/hair_curly_long'], bald: [],
+  monk: ['hair/bald/hair_balding'], dreads: ['hair/afro/hair_dreadlocks_long'], swept: ['hair/short/hair_cowlick'], curlylong: ['hair/curly/hair_curly_long'], bald: [],
 };
 const HAIR_FEM_SHORT = ['hair/bob/hair_bob', 'hair/bob/hair_lob'];
 const HAIR_KID = { m: ['hair/short/hair_swoop_side', 'hair/short/hair_parted_side_bangs'], f: ['hair/bob/hair_relm_short', 'hair/short/hair_parted_side_bangs'] };
@@ -75,8 +75,9 @@ export function stackOf(sp, idx) {
   if (sp.glasses) { const g = sp.glasses; X.push([g.style === 'round' ? 'roundGlasses' : 'rectGlasses', g.style, g.tortoise]); }
   // ----- hats
   const h = sp.hat;
-  if (h) { if (h.type === 'scarf') X.push(['fazzoletto', 'black']); else if (h.type === 'flatcap') X.push(['flatCap', cloth(h.col)]); else if (h.type === 'peaked') X.push(['peakedCap', lumOf(h.col) > 0.6 ? 'white' : 'navy', h.col2 && lumOf(h.col2) > 0.6 ? 'white' : 'yellow']); else if (h.type === 'straw') X.push(['strawHat', cloth(h.col), h.col2 ? cloth(h.col2) : 'red']); else if (h.type === 'helmet') X.push(['helmet', 'white']); else if (h.type === 'cap') X.push(['cap', cloth(h.col)]); else if (h.type === 'top') X.push(['topHat', 'black']); else if (h.type === 'hood') L.push({ id: 'headwear/coverings/hoods/hat_hood_cloth', mat: { cloth: cloth(h.col) } }); }
+  if (h) { if (h.type === 'scarf') X.push(['fazzoletto', 'black']); else if (h.type === 'flatcap') X.push(['flatCap', cloth(h.col)]); else if (h.type === 'peaked') X.push(['peakedCap', lumOf(h.col) > 0.6 ? 'white' : 'navy', h.col2 && lumOf(h.col2) > 0.6 ? 'white' : 'yellow']); else if (h.type === 'straw') X.push(['strawHat', cloth(h.col), h.col2 ? cloth(h.col2) : 'red']); else if (h.type === 'helmet') X.push(['helmet', 'white']); else if (h.type === 'cap') X.push(['cap', cloth(h.col), !!h.forward]); else if (h.type === 'top') X.push(['topHat', 'black']); else if (h.type === 'hood') L.push({ id: 'headwear/coverings/hoods/hat_hood_cloth', mat: { cloth: cloth(h.col) } }); }
   if (sp.swim) { const t = TOWEL[hashN(key + 'towel', TOWEL.length)]; X.push(['towel', t[0], t[1]]); if (!sp.glasses && hashN(key + 'shades', 5) < 2) X.push(['rectGlasses']); if (sp.swim !== 'trunks' && hashN(key + 'hat', 4) === 0 && !sp.hat) X.push(['strawHat', 'tan', swimCol]); }
+  if (sp.paint) for (const p of sp.paint) X.push(p);   // painters named by the entry itself (the Shakalab crew: shades, trilby, beanie, varsity, trackTop, hoodie)
   // ----- skin art and small things
   if (sp.tattoo && (sp.sleeveTattoo || sp.tattooForearm)) X.push(['tattoo', 'arms', sp.tattooSide]);
   if (sp.neckTattoo) X.push(['tattoo', 'neck']);
