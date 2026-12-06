@@ -31,6 +31,22 @@ function mats() {
     g.beginPath(); g.arc(128, 66, 16, Math.PI, 0); g.stroke(); for (let a = -2.6; a < -0.4; a += 0.45) { g.beginPath(); g.moveTo(128, 66); g.lineTo(128 + Math.cos(a) * 16, 66 + Math.sin(a) * 16); g.stroke(); }   // the shell
     g.fillStyle = '#6f6a60'; g.fillRect(120, 104, 16, 8); g.fillStyle = 'rgba(80,75,65,0.25)'; for (let i = 0; i < 40; i++) g.fillRect(10 + (i * 53) % 236, 70 + (i * 31) % 88, 18, 1.5);   // spout and veins
   }, { alphaTest: 0.5, side: THREE.DoubleSide });
+  // the Semaforo's portal: a white field with orange eight-point stars in an orange frame, a big star over the door
+  defMat('bsSemPortal', 128, 160, [1, 1], (g, w, h) => {
+    g.fillStyle = '#c9773f'; g.fillRect(0, 0, w, h); g.fillStyle = '#ece6da'; g.fillRect(12, 26, w - 24, h - 38);
+    g.fillStyle = '#e8e2d4'; g.fillRect(12, 4, w - 24, 18); g.fillStyle = '#8a8478'; for (let y = 8; y < 20; y += 4) g.fillRect(20, y, w - 40, 1.5);   // the inscription
+    const star = (cx, cy, r) => { g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, rr = i % 2 ? r * 0.45 : r; g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } g.closePath(); g.fill(); };
+    g.fillStyle = '#c9773f'; star(64, 44, 11); for (let i = 0; i < 6; i++) { star(24, 44 + i * 19, 6); star(104, 44 + i * 19, 6); } for (const x of [40, 88]) star(x, 44, 6);
+    g.fillStyle = '#c9773f'; g.beginPath(); g.moveTo(38, h - 12); g.lineTo(38, 82); g.arc(64, 82, 26, Math.PI, 0); g.lineTo(90, h - 12); g.fill();
+    g.fillStyle = '#9a958a'; g.beginPath(); g.moveTo(45, h - 12); g.lineTo(45, 84); g.arc(64, 84, 19, Math.PI, 0); g.lineTo(83, h - 12); g.fill();   // the door
+    g.fillStyle = '#6e6a62'; for (let x = 48; x < 82; x += 5) g.fillRect(x, 84, 1.5, h - 96);
+  });
+  // an arched window with faded shutters in a pale frame
+  defMat('bsSemWin', 64, 96, [1, 1], (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.fillStyle = '#d8cdb4'; g.beginPath(); g.moveTo(0, h); g.lineTo(0, 32); g.arc(32, 32, 32, Math.PI, 0); g.lineTo(w, h); g.fill();
+    g.fillStyle = '#b9a77a'; g.beginPath(); g.moveTo(7, h - 4); g.lineTo(7, 34); g.arc(32, 34, 25, Math.PI, 0); g.lineTo(57, h - 4); g.fill();
+    g.fillStyle = '#8c7a52'; for (let y = 14; y < h - 6; y += 5) g.fillRect(8, y, 48, 1.5);
+  }, { alphaTest: 0.5 });
   defMat('bsWater', 0, 0, [1, 1], null, { roughness: 0.15, metalness: 0.1, color: '#5f7f86' });
   // the inscription panel: a sunk slab with lines of carved letters (not readable)
   defMat('bsPlate', 64, 96, [1, 1], (g, w, h) => {
@@ -263,3 +279,27 @@ function buildGibilrossa() {
   return end('Obelisco di Gibilrossa');
 }
 BUST_LANDMARKS.push({ name: 'Obelisco di Gibilrossa', x: GIB[0], z: GIB[1], radius: 8, build: buildGibilrossa, walls: ringSegs([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [GIB[0] + 5.6 * (u * -GIBF[1] + v * GIBF[0]), GIB[1] + 5.6 * (u * GIBF[0] + v * GIBF[1])])) });
+
+// il Semaforo on the top of Monte Gallo: the old signal station, later a hermit's home. A weathered one-storey block with a cornice,
+// the white portal with orange stars, two arched windows each side, an octagonal tower on the roof. Replaces the tile block.
+const SEM = { x: -4411.5, z: -11277.5, f: [0.21, 0.978] };
+TREE_CLEAR.push([SEM.x, SEM.z, 12]);
+function buildSemaforo() {
+  mats();
+  const HW = 7, HD = 6, H = 5.0, gs = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([u, v]) => groundY(SEM.x + HW * u * SEM.f[1] + HD * v * SEM.f[0], SEM.z - HW * u * SEM.f[0] + HD * v * SEM.f[1]));
+  const y = (Math.min(...gs) + Math.max(...gs)) / 2 + 0.2, drop = y - Math.min(...gs) + 0.6, M = frame(SEM.x, y, SEM.z, SEM.f[0], SEM.f[1]), W = '#d6c6a2';   // on the terrain: the tile's own ground (523) floats over the summit
+  begin(y);
+  bx('flat', M, -HW, HW, -drop, H, -HD, HD, { c: W });   // the block, its foot carried into the rock
+  bx('flat', M, -HW - 0.2, HW + 0.2, H - 0.35, H - 0.1, -HD - 0.2, HD + 0.2, { c: '#e2d6bc' });   // the cornice
+  bx('flat', M, -HW + 0.1, HW - 0.1, H - 0.1, H + 0.45, -HD + 0.1, HD - 0.1, { c: '#cdbd98' });   // the parapet
+  bx('flat', M, -1.9, 1.9, -0.3, H + 0.15, HD - 0.2, HD + 0.25, { c: '#c9773f' });   // the portal frame
+  panel('bsSemPortal', 3.6, H + 0.2, { M, p: [0, -0.15, HD + 0.27] });
+  for (const sx of [-4.9, -2.9, 2.9, 4.9]) panel('bsSemWin', 1.1, 1.9, { M, p: [sx, 0.9, HD + 0.02] });
+  for (const sz of [-3, 0, 3]) for (const sd of [-1, 1]) panel('bsSemWin', 1.0, 1.7, { M: mul(M, rotY(sd * Math.PI / 2)), p: [sz * -sd, 1.0, HW + 0.02] });   // the sides
+  const T = mul(M, rotY(Math.PI / 8));
+  cyl('flat', 2.0, 2.1, 4.4, 8, { M: T, p: [0, H, -1.2 / 1], c: '#dccdab' });   // the octagonal tower
+  cyl('flat', 2.35, 2.35, 0.3, 8, { M: T, p: [0, H + 4.3, -1.2], c: '#e2d6bc' });   // its cornice
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; panel('bsSemWin', 0.75, 1.4, { M: mul(M, mul(tr(Math.sin(a) * 1.87, 0, Math.cos(a) * 1.87 - 1.2), rotY(a))), p: [0, H + 1.9, 0] }); }
+  return end('il Semaforo');
+}
+BUST_LANDMARKS.push({ name: 'il Semaforo', x: SEM.x, z: SEM.z, radius: 9, skipIds: ['r3785516.0'], build: buildSemaforo, walls: ringSegs([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [SEM.x + 7 * u * SEM.f[1] + 6 * v * SEM.f[0], SEM.z - 7 * u * SEM.f[0] + 6 * v * SEM.f[1]])) });
