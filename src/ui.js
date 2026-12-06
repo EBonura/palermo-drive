@@ -613,7 +613,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     openingT = setTimeout(() => M.classList.remove('pd-opening'), 1000);
   }
   const HUB_OF = { missions: 'missions', collections: 'missions', options: 'options', garage: 'garage', start: 'map' };
-  let lastHub = 'missions';   // the pause opens where it was left
+  let lastHub = 'options';   // the pause opens on Opzioni the first time, then where it was left (the owner, 6 December 2026)
   const hubTab = () => (cur === 'garage' && garageUI.view() === 'driver' ? 'welDriver' : HUB_OF[cur]);
   function syncHub(name) {
     const on = !!HUB_OF[name] && !(name === 'garage' && garageUI.onboarding()) && (name === 'start' || stack.every(x => x === 'menu' || (HUB_OF[x] && x !== 'start')));   // the map is always the Mappa tab, however it was reached
