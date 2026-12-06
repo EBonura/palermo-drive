@@ -16,7 +16,7 @@ import { DANCE_CAST } from '../assets/peds/sprites.js';
 export const DANCEHALL = { api: null };   // the sound system mission (src/job-sound.js) reaches the dancehall through this, once it exists
 
 const SPOT = [776, 156, 216];      // the middle of the crowd on the lawn of Piazza Magione (x, z) and the bearing to the stage (degrees from +z towards +x): in the big walled bed east of the church, the stage at its north-west end facing down the length of it
-const SONG = 'shakalab-reggaeby.m4a', SONG_TITLE = 'Reggaeby', SONG_BY = 'Shakalab feat. Sud Sound System', BPM = 92;   // the track the crew chose (6 Dec 2026); BPM to be measured on the file. Until the file is in the bucket it fails once and the dance keeps its silent beat   // the crew's track (a file of assets/music) and its tempo, when it comes; BPM also paces the silent dance
+const SONG = 'shakalab-reggaeby.m4a', SONG_TITLE = 'Reggaeby', SONG_BY = 'Shakalab feat. Sud Sound System', BPM = 89.1, BEAT0 = 0.6;   // the track the crew chose (6 Dec 2026); BPM and the first beat (seconds into the file) measured on the encoded file, steady over the whole song. Until the file is in the bucket it fails once and the dance keeps its silent beat   // the crew's track (a file of assets/music) and its tempo, when it comes; BPM also paces the silent dance
 const SPAWN_R = 130, DROP_R = 170, NEAR = 12, FAR = 140, HEAR = 50;
 const CREW = ['shaka_marcolizzo', 'shaka_lorre', 'shaka_br1', 'shaka_jahmento'];   // their real live frontline (the crew, 6 Dec 2026): as the crowd sees it, Jahmento, Br1, Lorrè, Marcolizzo from left to right (the first here stands at r < 0, which is the crowd's right)
 const CROWD_EXTRA = ['nightboy', 'nightgirl', 'nightboy2', 'nightgirl2', 'nightgirl3', 'ragazzo', 'ragazzo2', 'teen', 'teen2', 'skinny', 'tuta', 'glam1', 'glam2', 'glam3', 'hooded', 'metal_vest', 'metal_f',
@@ -245,7 +245,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
     if (!active || paused) return;
     say(dt);
     clock = el && !el.paused && el.readyState >= 2 ? el.currentTime : clock + dt;
-    const beat = clock * BPM / 60, bi = Math.floor(beat), bf = beat - bi, bar = Math.floor(bi / 4), hit = Math.max(0, 1 - bf * 2.2);   // hit: 1 on the beat, falling to 0 by half way to the next
+    const beat = Math.max(0, clock - BEAT0) * BPM / 60, bi = Math.floor(beat), bf = beat - bi, bar = Math.floor(bi / 4), hit = Math.max(0, 1 - bf * 2.2);   // hit: 1 on the beat, falling to 0 by half way to the next
     const drop = (bar % 8) === 7, y0 = stageY(), toward = Math.atan2(-FX, -FZ), facing = Math.atan2(FX, FZ), wait = plug === 'wait';
     if (!wait && quality < 0.95 && cut <= 0 && Math.random() < (1 - quality) * dt * 0.35) cut = rand(0.5, 1.4); cut -= dt;   // the battered speakers cut out now and then
     const still = wait || cut > 0, jump = 0.35 + 0.65 * quality;
