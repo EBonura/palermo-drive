@@ -1662,11 +1662,30 @@ export function createPedestrians(env) {
       if (d2 >= bd || dx * fx + dz * fz < 0.15) continue;
       bd = d2; best = i;
     }
+    // the people standing in a crowd (a pub's door, src/pubs.js) are scripted, and the slap used to go through them. One of them slapped fights back by the street's own way
+    // ('pd-grudge', with the mates of the crowd round them counted, src/sfida.js opens the Sciarra ring); when nobody takes it up, they fly like anyone else of the street.
+    let sc = null, sd = bd;
+    for (const c of scripted.values()) {
+      if (!slappable(c)) continue;
+      const dx = c.x - x, dz = c.z - z, d2 = dx * dx + dz * dz;
+      if (d2 >= sd || dx * fx + dz * fz < 0.15) continue;
+      sd = d2; sc = c;
+    }
+    if (sc) {
+      const dx = sc.x - x, dz = sc.z - z, d = Math.hypot(dx, dz) || 1, at = { x: sc.x, y: sc.y + 1.25, z: sc.z };
+      let mates = 0; for (const c of scripted.values()) if (c !== sc && slappable(c) && !CALM[c.v] && !NONNA[c.v] && !KIDF[c.v] && hyp2(c.x - sc.x, c.z - sc.z) < 7) mates++;
+      remove(sc.id);
+      const e = new CustomEvent('pd-grudge', { detail: { v: sc.v, x: sc.x, z: sc.z, ok: false, mates: Math.min(2, mates), crowd: true } });
+      if (!CALM[sc.v] && car.onFoot) dispatchEvent(e);
+      if (!e.detail.ok) fling(sc.v, sc.x, sc.z, dx / d, dz / d);
+      return at;
+    }
     if (best < 0) return null;
     const dx = X[best] - x, dz = Z[best] - z, d = Math.hypot(dx, dz) || 1, at = { x: X[best], y: Y[best] + 1.25, z: Z[best] };
     knock(best, dx / d, dz / d, true);
     return at;
   }
+  const slappable = c => c.crowd && !c.sit && !c.att && !c.rider && !c.dancer && c.state !== 'seat';
   // the storm of slaps (src/tempiesta.js): up to `max` of whoever is within r fly straight away from (x, z). Returns how many did
   function strikeAround(x, z, r, max) {
     let n = 0;
@@ -1688,10 +1707,19 @@ export function createPedestrians(env) {
       const d = hyp2(X[i] - x, Z[i] - z); if (d >= r || (skip && skip(X[i], Z[i]))) continue;
       recruitTmp.push(i, d);
     }
+    for (const c of scripted.values()) {   // the people standing in a crowd (a pub's door) join in too: as -1 - id
+      if (!slappable(c) || CALM[c.v] || NONNA[c.v] || KIDF[c.v]) continue;
+      const d = hyp2(c.x - x, c.z - z); if (d >= r || (skip && skip(c.x, c.z))) continue;
+      recruitTmp.push(-1 - c.id, d);
+    }
     const idx = []; for (let k = 0; k < recruitTmp.length; k += 2) idx.push(k);
     idx.sort((a, b) => recruitTmp[a + 1] - recruitTmp[b + 1]);
     const out = [], take = [];
-    for (const k of idx.slice(0, max)) { const i = recruitTmp[k]; out.push({ v: VAR[i], x: X[i], z: Z[i], th: TH[i], d: recruitTmp[k + 1] }); take.push(i); }
+    for (const k of idx.slice(0, max)) {
+      const i = recruitTmp[k];
+      if (i < 0) { const c = scripted.get(-1 - i); out.push({ v: c.v, x: c.x, z: c.z, th: c.th, d: recruitTmp[k + 1] }); remove(c.id); continue; }
+      out.push({ v: VAR[i], x: X[i], z: Z[i], th: TH[i], d: recruitTmp[k + 1] }); take.push(i);
+    }
     take.sort((a, b) => b - a); for (const i of take) removeAt(i);   // from the end, so the swaps of removeAt move nobody still to take
     return out;
   }

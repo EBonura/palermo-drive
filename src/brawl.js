@@ -28,13 +28,15 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
 
   // Living streets (src/pedestrians.js, 'pd-grudge'): someone of the crowd you slapped or bumped comes back for one slap of their own, then goes on their way. No fermo, no gang count.
   // This is the hook for the street battle rings (thread "Design street battle rings"): a listener added before this one can take the person over instead and set detail.ok.
-  addEventListener('pd-grudge', e => {
+  // registered a tick late, so that src/sfida.js's listener (made after this one in src/main.js) hears it first: at the window, Chrome calls the listeners in the order they were
+  // added whatever their capture flag, and this one took every grudge before the Sciarra ring could
+  setTimeout(() => addEventListener('pd-grudge', e => {
     const d = e.detail; if (d.ok || list.length >= MAX) return;
     const id = pedestrians.spawnScripted(d.v, d.x, d.z); if (id < 0) return;
     list.push({ id, c: pedestrians.puppet(id), air: 0, vx: 0, vz: 0, spin: 1, took: 0, out: false, grudge: true, ttl: 10 });
     d.ok = true; if (next < 0.6) next = 0.6;
     shout(d.x, groundY(d.x, d.z) + 1.9, d.z);   // no text: an insult of the place (src/shouts.js)
-  });
+  }), 0);
   // a grudge settled (or given up): off they go, and out of the crowd once far
   function leave(f) {
     const i = list.indexOf(f); if (i >= 0) list.splice(i, 1);

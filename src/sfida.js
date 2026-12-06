@@ -824,14 +824,14 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (kind === 'slap' && car.onFoot && Math.hypot(x - car.x, z - car.z) < 4) { slaps.push(performance.now() / 1000); maybeFight(x, z, null); }
     return out;
   };
-  addEventListener('pd-grudge', e => { const d = e.detail; if (d.ok) return; if (maybeFight(d.x, d.z, d.v)) d.ok = true; }, true);
-  function maybeFight(x, z, v) {
+  addEventListener('pd-grudge', e => { const d = e.detail; if (d.ok) return; if (maybeFight(d.x, d.z, d.v, d.mates || 0)) d.ok = true; }, true);
+  function maybeFight(x, z, v, mates = 0) {   // mates: a pub crowd's own, who join the one slapped at its door (src/pedestrians.js)
     if (STREET_OFF || S || pending || game.state !== 'play' || !car.onFoot) return false;
     if (performance.now() / 1000 - lastEnd < COOL_S || nearAlbero(car.x, car.z, 40)) return false;
     const h = heat(), chance = v != null ? Math.min(0.8, 0.5 + 0.1 * h) : 0.5;   // the owner, 6 Dec 2026: a slap leads to a fight about half the time
     if (Math.random() >= chance) return false;
     const ring = findRing(car.x, car.z); if (!ring) return false;
-    const want = Math.max(1, Math.min(MAX_FOES, 1 + Math.floor(h / 3))), others = want - (v != null ? 1 : 0);
+    const want = Math.max(1, Math.min(MAX_FOES, Math.max(1 + Math.floor(h / 3), 1 + mates))), others = want - (v != null ? 1 : 0);
     if (v == null && !pedestrians.recruit) return false;
     pending = true;
     // either the one slapped fights back, or someone near steps in for them (the owner: "either the person you're slapping is fighting back ... or someone else comes joining")
