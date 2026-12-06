@@ -314,4 +314,11 @@ if __name__=='__main__':
     n=8; W=Image.new('RGBA',(OUTPX*n,OUTPX*len(ROWS)),(0,0,0,0))
     for j,row in enumerate(ROWS):
         for i,f in enumerate(row): W.paste(f(),(i*OUTPX,j*OUTPX))
-    W.save(sys.argv[1])
+    # the file was 2 MB of colour nobody sees: finish() spreads each plant's colour right across its cell. Keep that spread for 8 px round the ink (what the
+    # filtering reads) and make the rest of the cell one flat colour, the plant's average, so it packs to nothing and the far mips still do not fringe
+    a=np.asarray(W).copy(); near=np.asarray(Image.fromarray(((a[...,3]>0)*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(17)))>0
+    for j in range(len(ROWS)):
+        for i in range(n):
+            cell=a[j*OUTPX:(j+1)*OUTPX,i*OUTPX:(i+1)*OUTPX]; m=cell[...,3]>128
+            cell[~near[j*OUTPX:(j+1)*OUTPX,i*OUTPX:(i+1)*OUTPX],:3]=cell[...,:3][m].mean(0).astype(np.uint8) if m.any() else 0
+    Image.fromarray(a,'RGBA').save(sys.argv[1],optimize=True)
