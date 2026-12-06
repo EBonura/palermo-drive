@@ -212,6 +212,7 @@ Music from Palermo. Re-encoded for the web and loudness normalised.
 | won't make a sound | adamel333 |  | WAV file sent by the artist |
 | Lacrima | Nudi a Palermo |  | MP3 sent by email |
 | Prima che il cielo si chiuda | Kid Gamma |  | WAV file sent by the artist |
+| Reggaeby | Shakalab feat. Sud Sound System (prod. Haz) |  | Chosen by the crew for the game |
 
 ## The Sicilian Wanderer
 
