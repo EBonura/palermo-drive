@@ -666,7 +666,20 @@ export function createVehicle(env) {
     if (cockpit) cockpit.visible = false;
     if (interiorActive) { interiorActive = false; applyVehicleVisibility(); }
   }
+  // Getting in or out (the owner, 6 Dec 2026: "the camera should transition smoothly"): camBlend(sec) keeps the view of that moment and glides from it to wherever the new view is,
+  // eased, over sec seconds. It works on the final camera, after any view (chase, foot, cockpit, bonnet) has placed it, so every pair of views blends the same way.
+  const blend = { t: 0, T: 0, p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 60 };
+  function camBlend(sec = 0.7) { blend.t = 0; blend.T = sec; blend.p.copy(camera.position); blend.q.copy(camera.quaternion); blend.fov = camera.fov; }
   function updateCamera(dt) {
+    updateCamera0(dt);
+    if (blend.t >= blend.T) return;
+    blend.t += clamp(dt, 0, 0.1); const u = clamp(blend.t / blend.T, 0, 1), k = u * u * (3 - 2 * u);   // smoothstep
+    camera.position.lerpVectors(blend.p, camera.position, k);
+    camera.quaternion.slerpQuaternions(blend.q, camera.quaternion.clone(), k);
+    const fv = blend.fov + (camera.fov - blend.fov) * k; if (Math.abs(fv - camera.fov) > 0.02) { camera.fov = fv; camera.updateProjectionMatrix(); }
+    if (u < 1 && camera.near > 0.3) { camera.near = 0.3; camera.updateProjectionMatrix(); }   // passing close to the walker or the cab
+  }
+  function updateCamera0(dt) {
     dt = clamp(dt, 0, 0.1);
     cam.t += dt;
     const carViews = isCameraCar();
@@ -1257,7 +1270,7 @@ export function createVehicle(env) {
   syncSaved();
   const api = {
     footStep: () => { footTicks++; },
-    car, camState, placeAt, physics, updateVisual, updateCamera, cycleCamera, cameraCar: isCameraCar, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit,
+    car, camState, placeAt, physics, updateVisual, updateCamera, camBlend, cycleCamera, cameraCar: isCameraCar, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,
     get LIVERIES() { return ALL_LIVERIES[curLook.type] || ALL_LIVERIES.calessino; },
