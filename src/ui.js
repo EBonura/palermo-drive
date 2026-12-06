@@ -1269,17 +1269,22 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // only brings the menu back (it lands on nothing that was hidden). Pad and keys: Left/Right walk the views, Up/Down or Back leave the row and the menu returns.
   const camRow = screens.options.querySelector('[data-opt="camera"]');
   addEventListener('pd-camera', e => { st.camera = e.detail; save(); syncCamRow(); });   // C or the quick camera button changed the view: that is the choice now (src/vehicle.js cycleCamera)
-  let camPeeking = false;
-  function camPeek(on) {
+  // The Filtru row does the same (the owner, 6 Dec 2026): picking a style shows the street behind in that style, like the views.
+  const gradeRow = screens.options.querySelector('[data-opt="grade"]');
+  let camPeeking = false, peekRow = camRow;
+  function camPeek(on, row = peekRow) {
+    peekRow = row;
     camPeeking = on && game.state === 'pause' && cur === 'options';
-    livePeek(camRow, camPeeking);
+    livePeek(row, camPeeking);
   }
-  camRow.addEventListener('click', e => { if (e.target.closest('.pd-segb')) setTimeout(() => camPeek(true)); });   // after the delegated handler has set the camera
-  camRow.addEventListener('focusout', e => { if (camPeeking && !camRow.contains(e.relatedTarget) && e.relatedTarget) camPeek(false); });
+  for (const row of [camRow, gradeRow].filter(Boolean)) {
+    row.addEventListener('click', e => { if (e.target.closest('.pd-segb')) setTimeout(() => camPeek(true, row)); });   // after the delegated handler has set the choice
+    row.addEventListener('focusout', e => { if (camPeeking && peekRow === row && !row.contains(e.relatedTarget) && e.relatedTarget) camPeek(false); });
+  }
   addEventListener('pointerdown', e => {
     if (!camPeeking) return;
     if (!ui.classList.contains('pd-live')) { camPeeking = false; return; }   // the menu came back another way (a screen change)
-    if (camRow.contains(e.target)) return;
+    if (peekRow.contains(e.target)) return;
     camPeek(false); e.preventDefault(); e.stopPropagation();
     const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };   // the tap that brings the menu back does nothing else
     addEventListener('click', swallow, { capture: true, once: true }); setTimeout(() => removeEventListener('click', swallow, true), 600);
