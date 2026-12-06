@@ -1175,7 +1175,7 @@ export function createPedestrians(env) {
       const ch = { x: X[i], z: Z[i], y: Y[i], th: TH[i], vx: 0, vz: 0, t: 0, rd: 1, ph: 0, sh: SHC[i], keep: true };
       chairs.push(ch);
       VAR[i] = HEALV; ST[i] = IDLE; V[i] = 0; TMR[i] = 6; MIR[i] = 3.2;
-      const id = i; env.shout?.(X[i], Y[i] + 1.9, Z[i], 'Oh Palermo \u00E8 miracoloso!', () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] }));
+      const id = i; env.shout?.(X[i], Y[i] + 1.9, Z[i], 'U paliaimmu \u00E8 miraculusu!', () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] }));
       return true;
     }
     return false;

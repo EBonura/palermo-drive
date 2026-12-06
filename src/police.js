@@ -450,6 +450,9 @@ export function createPolice(env, T) {
   }
 
   // a blessing at the shrine of Santa Rosalia (src/friend-stops.js): the chase is over and the neighbourhoods forget what you did
+  // an on-foot job is on (src/job-civic.js 'pd-police-quiet' { on }): no chase while it runs, it would only confuse (the owner, 6 Dec 2026)
+  let quiet = false;
+  addEventListener('pd-police-quiet', e => { quiet = !!e.detail?.on; if (quiet) { heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0; toastT = 0; for (const v of pursuers()) disengage(v); } });
   addEventListener('pd-blessed', () => { heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0; toastT = 0; grace = Math.max(grace, 5); for (const v of pursuers()) disengage(v); resetTrouble(); });
 
   function update(dt, fx) {
@@ -459,6 +462,7 @@ export function createPolice(env, T) {
     if (heat > 0 && document.documentElement.classList.contains('pd-title')) { heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0; toastT = 0; for (const v of pursuers()) disengage(v); }
     if (toastT > 0) toastT -= dt;
     if (busted > 0) { busted -= dt; if (busted <= 0) shut(); }
+    if (quiet) { grace = Math.max(grace, 0.5); heat = 0; }
     if (grace > 0) grace -= dt;
     tickT += dt;
     if (tickT >= 0.25) { const d = tickT; tickT = 0; tick(d); }

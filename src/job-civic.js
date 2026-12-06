@@ -493,6 +493,7 @@ export default function setup(X) {
       o.called = true; ev = { o, t: 0, gx: o.x, gz: o.z, done: 0, marker: X.addMarker?.(o.x, o.z, '#ff3b30', 8, 'target') || null };
       if (pin) { X.dropMarker?.(pin); pin = null; }
       X.setPhase?.('run'); X.guide.to(o.x, o.z);
+      dispatchEvent(new CustomEvent('pd-police-quiet', { detail: { on: true } }));   // no chase while the job runs (src/police.js)
     },
     update(dt) {
       if (!ev) return;
@@ -518,6 +519,7 @@ export default function setup(X) {
     },
     stop() {
       if (!ev) return; const o = ev.o;
+      dispatchEvent(new CustomEvent('pd-police-quiet', { detail: { on: false } }));
       if (ev.marker) X.dropMarker?.(ev.marker); X.guide.off(); X.aim?.(0, 0, false);
       if (cur === o && !o.won && o.state !== 'fight') end(o);
       ev = null;
