@@ -95,9 +95,12 @@ BUST_LANDMARKS.push({ name: 'Fontana del Glauco (Villa Trabia)', x: GLAUCO[0], z
 // Padre Pio in Piazza Magione (OSM n12248207482; photo: Flickriver "Palermo, Piazza Magione, Padre Pio"): a painted statue of the friar, brown habit and grey beard, on a block of
 // rough stone under a little timber shelter (four square posts, a gabled roof of old tiles), a tall climber-covered hedge behind it and round bushes either side, on the grass of the piazza.
 // The statue is one generic friar, not a portrait; which way it faces is not verified (here: away from the hedge, to the open piazza).
-const PIO = [{ x: 682, z: 121, f: [0, 1] }];
+const PIO = [{ x: 682, z: 121, f: [0, 1], n: 'Piazza Magione' }];
+// Padre Pio in the villetta of Viale Duca d'Aosta (OSM n12248175616, tagged a bust): the old statue burned and a new one was put up (photos: "Villetta di viale d'Aosta, collocata la nuova
+// statua di padre Pio", "Incendio distrugge la statua di Padre Pio nella villetta"): a brown friar with both arms held open, on a tall plinth of stone, among trees. Facing not verified.
+PIO.push({ x: -1577, z: -2553, f: [0, 1], n: "Viale d'Aosta", plinth: true });
 for (const p of PIO) TREE_CLEAR.push([p.x, p.z, 3.2]);
-function friar(M) {
+function friar(M, open) {
   const HAB = '#6a4a33', SKIN = '#d4a986';
   cyl('flat', 0.2, 0.3, 1.12, 10, { M, p: [0, 0, 0], c: HAB });   // the habit
   cyl('flat', 0.19, 0.2, 0.05, 10, { M, p: [0, 0.62, 0], c: '#e6dccb' });   // the white cord
@@ -105,6 +108,10 @@ function friar(M) {
   cyl('flat', 0.13, 0.17, 0.16, 8, { M, p: [0, 1.22, -0.05], c: '#5d402c' });   // the hood down at the back
   sphere('flat', 0.11, { M, p: [0, 1.42, 0.01], ky: 1.12, c: SKIN, seg: 8 });   // the head
   sphere('flat', 0.085, { M, p: [0, 1.35, 0.06], ky: 1.1, c: '#a29b92', seg: 7 });   // the beard
+  if (open) {   // both arms held open, out and forward
+    for (const s of [-1, 1]) { cyl('flat', 0.05, 0.065, 0.46, 6, { M: mul(M, tr(s * 0.2, 1.2, 0.02)), p: [0, 0, 0], rx: 0.5, rz: -s * 1.2, c: HAB }); sphere('flat', 0.045, { M, p: [s * 0.6, 1.36, 0.22], c: SKIN, seg: 6 }); }
+    return;
+  }
   cyl('flat', 0.05, 0.06, 0.4, 6, { M: mul(M, tr(0.2, 1.05, 0.08)), p: [0, 0, 0], rx: -0.9, rz: -0.3, c: HAB });   // the right arm raised in blessing
   sphere('flat', 0.045, { M, p: [0.27, 1.32, 0.33], c: SKIN, seg: 6 });
   cyl('flat', 0.05, 0.06, 0.38, 6, { M: mul(M, tr(-0.2, 1.05, 0.04)), p: [0, 0, 0], rx: -0.5, rz: 2.7, c: HAB });   // the left arm at the side
@@ -113,6 +120,12 @@ function buildPio(P) {
   mats();
   const y = groundY(P.x, P.z), M = frame(P.x, y, P.z, P.f[0], P.f[1]), WOOD = '#6e5640', TILE = '#8d4f36';
   begin(y);
+  if (P.plinth) {
+    bx('flat', M, -0.6, 0.6, -0.3, 0.25, -0.6, 0.6, { c: '#b5ae9f' }); bx('flat', M, -0.42, 0.42, 0.25, 1.45, -0.42, 0.42, { c: '#c9c2b3' }); bx('flat', M, -0.5, 0.5, 1.45, 1.58, -0.5, 0.5, { c: '#d3ccbd' });
+    panel('bsPlate', 0.4, 0.5, { M, p: [0, 0.65, 0.425] });
+    friar(mul(M, tr(0, 1.58, 0)), true);
+    return end('Padre Pio');
+  }
   bx('flat', M, -0.75, 0.75, -0.2, 0.32, -0.6, 0.6, { c: '#b8ab8f' }); bx('flat', M, -0.5, 0.5, 0.32, 0.62, -0.38, 0.38, { c: '#c4b89c' });   // the rough stone base
   friar(mul(M, tr(0, 0.62, 0)));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx('flat', M, sx * 0.72 - 0.06, sx * 0.72 + 0.06, 0, 2.45, sz * 0.58 - 0.06, sz * 0.58 + 0.06, { c: WOOD });   // the posts
@@ -124,4 +137,4 @@ function buildPio(P) {
   for (const sx of [-1, 1]) sphere('flat', 0.6, { M, p: [sx * 1.35, 0.42, 0.15], ky: 0.75, c: '#4b6a34', seg: 7 });   // the bushes either side
   return end('Padre Pio');
 }
-for (const P of PIO) BUST_LANDMARKS.push({ name: 'Padre Pio (Piazza Magione)', x: P.x, z: P.z, radius: 3, build: () => buildPio(P), walls: ringSegs([[P.x - 0.85, P.z - 0.7], [P.x + 0.85, P.z - 0.7], [P.x + 0.85, P.z + 0.7], [P.x - 0.85, P.z + 0.7]]) });
+for (const P of PIO) BUST_LANDMARKS.push({ name: 'Padre Pio (' + P.n + ')', x: P.x, z: P.z, radius: 3, build: () => buildPio(P), walls: ringSegs([[P.x - 0.85, P.z - 0.7], [P.x + 0.85, P.z - 0.7], [P.x + 0.85, P.z + 0.7], [P.x - 0.85, P.z + 0.7]]) });
