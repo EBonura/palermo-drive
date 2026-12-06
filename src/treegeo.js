@@ -58,7 +58,7 @@ class Mini {
   }
   // a branch or trunk: a tube along a polyline (a bend or two make it organic), radii[i] at path[i], seg sides, bark colour col (col2: the other patch colour of a mottled bark, mot: how much of it)
   tube(path, radii, seg, col, o = {}) {
-    if (LO) seg = Math.max(3, Math.round(seg * 0.6));
+    if (LO) seg = Math.max(3, Math.round(seg * (LO === 2 ? 0.45 : 0.6)));
     const r = rnd(o.seed ?? 1), rings = []; let U = null;
     for (let i = 0; i < path.length; i++) {
       const T = norm(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)]));
@@ -209,12 +209,12 @@ function boughs(m, p0, d0, L0, r0, o, seed, level = 0, out = []) {
 // and not of facets. Lighting: each card takes the crown's outward normal, so the crown shades as one soft volume; colour darker below and inside, lighter and warmer on the sunlit top.
 // o.cards: cards per square metre of lobe shell (density), o.card: card size in metres, o.core: the core's size as a share of the lobe, o.open: how far in from the shell the cards may go (0 shell only, 1 to the centre)
 function cardCrown(m, lobes, o) {
-  const r = rnd(o.seed * 13 + 1), cols = o.cols, cen = o.cen, R = o.R, kLow = Math.max(0.68, o.kLow ?? 0.55), gain = (o.gain ?? 1.1) * (o.cardGain ?? 1.3), core = o.core ?? 0.45, sz = (o.card ?? 1.85 * (o.size ?? 1)) * (LO ? 1.7 : 1), dens = (o.cards ?? 1.1) * 0.85 * (LO ? 0.42 : 1), open = o.open ?? 0.45;
+  const r = rnd(o.seed * 13 + 1), cols = o.cols, cen = o.cen, R = o.R, kLow = Math.max(0.68, o.kLow ?? 0.55), gain = (o.gain ?? 1.1) * (o.cardGain ?? 1.3), core = o.core ?? 0.45, sz = (o.card ?? 1.85 * (o.size ?? 1)) * (LO === 2 ? 2.4 : LO ? 1.7 : 1), dens = (o.cards ?? 1.1) * 0.85 * (LO === 2 ? 0.2 : LO ? 0.42 : 1), open = o.open ?? 0.45;
   const darkCols = cols.map(c => c.clone().multiplyScalar(0.72));
   lobes.forEach((l, i) => { if (core > 0 && l.r[0] > (o.coreMin ?? 1.6)) m.lobe(l.c, l.r[0] * core, l.r[1] * core, l.r[2] * core, darkCols[0], o.seed * 3 + i * 17, { detail: 0, jit: 0.3, flat: 0.7, cols: darkCols, cen, R, kLow, bias: 0.8, gain, others: [], w: 0.9 }); });
   // the cards gather in clumps (a few leafy masses on the shell of every lobe, with sky between them), the way a real crown is a cluster of branch ends and not an even ball
   const hiddenAt = (p, li) => { for (let lj = 0; lj < lobes.length; lj++) { if (lj === li) continue; const q = lobes[lj], v = [(p[0] - q.c[0]) / q.r[0], (p[1] - q.c[1]) / q.r[1], (p[2] - q.c[2]) / q.r[2]]; if (dot(v, v) < 0.6) return true; } return false; };
-  const clump = o.clump ?? 1.5;   // clump radius in metres
+  const clump = (o.clump ?? 1.5) * (LO === 2 ? 1.9 : 1);   // clump radius in metres (the very far version: fewer, bigger clumps)
   // the clump centres: spread over the shell of every lobe, and one on every branch tip and half-way along the last boughs, so no branch ends in thin air
   const C0 = [];
   lobes.forEach((l, li) => {
@@ -232,7 +232,7 @@ function cardCrown(m, lobes, o) {
     C0.push({ cc: add(t, mul(own, clump * 0.35)), own, crs: clump * (0.8 + 0.3 * r()), li: -1 });
   }
   C0.forEach(({ cc, own, crs, li }, ci) => {
-      const n = Math.max(3, Math.round(dens * 4 * crs * crs / (sz * sz) * 2.4));
+      const n = Math.max(LO === 2 ? 2 : 3, Math.round(dens * 4 * crs * crs / (sz * sz) * 2.4));
       for (let i = 0; i < n; i++) {
         const u = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1], ul = Math.max(0.3, len(u)), k = Math.min(crs * 0.9, crs * Math.pow(r(), 0.6) / ul);
         const p = [cc[0] + u[0] * k + own[0] * crs * 0.1, cc[1] + u[1] * k * 0.75 + own[1] * crs * 0.1, cc[2] + u[2] * k + own[2] * crs * 0.1];
@@ -494,4 +494,5 @@ const BUILD = {
 };
 
 // treeGeo(name): the model; treeGeo(name, true): its far version for the props' level of detail (src/props.js), the same trunk and crown shape in about a third of the triangles
-export const treeGeo = (name, lo = false) => { const k = lo ? name + '~lo' : name; if (cache[k]) return cache[k]; LO = lo; try { return cache[k] = BUILD[name](); } finally { LO = false; } };
+// treeGeo(name, 2): the very far version (cells beyond LOD_D2 in src/props.js), fewer and bigger cards again, for trees a few dozen pixels tall
+export const treeGeo = (name, lo = false) => { const k = lo ? name + '~lo' + (lo === 2 ? '2' : '') : name; if (cache[k]) return cache[k]; LO = lo; try { return cache[k] = BUILD[name](); } finally { LO = false; } };

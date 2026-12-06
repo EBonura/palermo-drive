@@ -374,6 +374,7 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   const LO_SRC = { palm_fan_a: 'palm_fan_a', palm_fan_b: 'palm_fan_b', palm_fan_c: 'palm_fan_c', palm_date_a: 'palm_date_a', palm_date_b: 'palm_date_b', ficus: 'ficus', orange: 'orange', tree: 'tree', pine: 'stone', pine_b: 'stone_b',
     plane_bare: 'plane_bare', plane_bare_b: 'plane_bare_b', holm: 'holm', holm_b: 'holm_b', plane: 'plane', plane_b: 'plane_b', jacaranda: 'jacaranda', aleppo: 'aleppo', shrub: 'oleander', macchia: 'macchia' };
   for (const [n, src] of Object.entries(LO_SRC)) if (MODELS[n]) MODELS[n].lo = treeGeo(src, true);   // (src/treegeo.js: leaf cards round dark cores, like the trees)
+  for (const [n, src] of Object.entries(LO_SRC)) if (MODELS[n] && !/^palm/.test(n)) MODELS[n].lo2 = treeGeo(src, 2);   // the very far versions for cells beyond LOD_D2; the palms' far fronds are already as few as they can be
 }
 
 // Market stall: table, crates of produce, square umbrella, tilted canopy; front is +z
@@ -3387,13 +3388,14 @@ function* generate(S, BUD) {
 }
 
 // ------------------------------------------------------------------ instances -> meshes
-// How far (m) each model is drawn; the cell meshes are culled by distance in the scene's onBeforeRender
-const FAR = { bag_pile3: 260, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 220, bag_pile1: 220, bag_pile2: 220, bin_over: 380, cardboard: 220, dump_mattress: 260, dump_fridge: 260, dump_chair: 260, dump_sofa: 260, dump_wreck: 260, litter0: 110, litter1: 110, litter_cafe: 110, mwaste0: 160, mwaste1: 160, mcrates: 200, cafe_set: 280, cafe_set_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
+// (the small rubbish trimmed on 6 Dec 2026: a cell is culled by its nearest edge, so beyond these every piece is a speck of a pixel or two) How far (m) each model is drawn; the cell meshes are culled by distance in the scene's onBeforeRender
+const FAR = { bag_pile3: 180, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 160, bag_pile1: 160, bag_pile2: 160, bin_over: 380, cardboard: 120, dump_mattress: 180, dump_fridge: 180, dump_chair: 180, dump_sofa: 180, dump_wreck: 180, litter0: 60, litter1: 60, litter_cafe: 60, mwaste0: 100, mwaste1: 100, mcrates: 200, cafe_set: 280, cafe_set_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
   signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
   shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
 // distance (m, from the camera to a cell's culling sphere) beyond which the trees and bushes of a cell are drawn in their far versions: in practice the cell you are in and the ones you touch keep the full ones
 const LOD_D = 40;
+const LOD_D2 = 140;   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
 const WHITE_IC = new THREE.Color(1, 1, 1);
 let ZEBRA_MAT = null, PANEL_MAT = null;
 const zebraMat = () => ZEBRA_MAT ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
@@ -3442,6 +3444,13 @@ function* instantiate(res, parent, BUD) {
         lo.castShadow = im.castShadow; lo.receiveShadow = true; lo.userData.kind = name; lo.userData.maxd = im.userData.maxd; lo.userData.mind = LOD_D; if (im.userData.shadowd) lo.userData.shadowd = im.userData.shadowd;
         im.userData.maxd = Math.min(im.userData.maxd, LOD_D);
         meshes.push(lo); parent.add(lo);
+        if (M.lo2) {   // the very far version: same instances again, from LOD_D2 out
+          const lo2 = new THREE.InstancedMesh(M.lo2, im.material, n); lo2.name = im.name + '_lo2'; lo2.matrixAutoUpdate = false;
+          lo2.instanceMatrix = im.instanceMatrix; lo2.instanceColor = im.instanceColor; lo2.boundingSphere = im.boundingSphere;
+          lo2.castShadow = im.castShadow; lo2.receiveShadow = true; lo2.userData.kind = name; lo2.userData.maxd = lo.userData.maxd; lo2.userData.mind = LOD_D2; if (im.userData.shadowd) lo2.userData.shadowd = im.userData.shadowd;
+          lo.userData.maxd = Math.min(lo.userData.maxd, LOD_D2);
+          meshes.push(lo2); parent.add(lo2);
+        }
       }
     }
     if (BUD.over()) yield;
