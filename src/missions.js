@@ -49,7 +49,8 @@ import { createGuide } from './route-guide.js';
 import { createTurnSign } from './turn-sign.js';
 import { transition } from './transition.js';
 import { sfx } from './sfx.js';
-import { ALBERO_XZ, nearAlbero, createAlberoCaption } from './albero-falcone.js';   // the Albero Falcone: its caption, its marker, and no event spot beside it
+import { MEMORIALS, nearAlbero, createAlberoCaption } from './albero-falcone.js';
+import { getRadio } from './radio.js';   // the Albero Falcone: its caption, its marker, and no event spot beside it
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -664,9 +665,9 @@ function build(env) {
   const dump = createDiscarica({ scene, camera, car, game, groundY: groundAt, isNight, walls2d, vehicle }), dumps = createDumpEvents(X, dump);   // the landfill: yard, pit, rubbish; the plunge over its rim is the ball model's (src/vehicle-sphere.js hooks.plunge)
   hooks.plunge = dump.plunge;
   { const [px, pz] = env.proj(DUMP.site.lat, DUMP.site.lon); addMarker(px, pz, '#8a6a3a', 6, 'triangle', 'dump'); }
-  addMarker(ALBERO_XZ[0], ALBERO_XZ[1], '#8fbf8a', 5, undefined, 'memorial');   // the Albero Falcone, quiet: on the minimap only when near, and on the big map
+  for (const m of MEMORIALS) addMarker(m.xz[0], m.xz[1], '#8fbf8a', 5, undefined, 'memorial');   // the Albero Falcone and the olive of Via D'Amelio, quiet: on the minimap only when near, and on the big map
   // the schools have no map pins: they have no part in the game (Manny, 6 Dec), the buildings, gates and boards stay (src/lmc-schools.js)
-  const albero = createAlberoCaption({ car, toast, lang });   // the landfill on the minimap, always: brown, like the callers of its mission
+  const albero = createAlberoCaption({ car, toast, lang, radio: getRadio });   // the landfill on the minimap, always: brown, like the callers of its mission
   const pennas = createPennaEvents(X);
   X.knock = knock;
   X.kinds = {}; X.slots = slots; X.start = slot => startEvent(slot); X.snapRoad = snapRoad; X.findSpot = findSpot; X.walls2d = walls2d; X.game = game; X.proj = env.proj;   // for the job modules

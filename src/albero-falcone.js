@@ -5,24 +5,33 @@
 export const ALBERO_XZ = [-1362.2, -1886.9];   // OSM n13004387627, the tree's foot
 export const QUIET_R = 25;
 // the quiet memorials: the Albero Falcone and the olive of Via D'Amelio (src/lmc-amelio.js); every check through nearAlbero keeps both quiet
-export const QUIET_SPOTS = [ALBERO_XZ, [-572, -3019]];
-export const nearAlbero = (x, z, r = QUIET_R) => QUIET_SPOTS.some(([qx, qz]) => (x - qx) ** 2 + (z - qz) ** 2 < r * r);
+export const nearAlbero = (x, z, r = QUIET_R) => MEMORIALS.some(({ xz: [qx, qz] }) => (x - qx) ** 2 + (z - qz) ** 2 < r * r);
 
-const CAPTION = ['Albero Falcone', 'Qui viveva Giovanni Falcone: dal 1992 Palermo gli lascia i suoi messaggi.'];
-const CAPTION_EN = ['Albero Falcone', 'Giovanni Falcone lived here: since 1992 Palermo has left him its messages.'];
+// the quiet memorials, each with its caption [palermitan, english]: shown once a visit, when you go past slowly; each has the 'memorial' marker (src/missions.js)
+export const MEMORIALS = [
+  { xz: ALBERO_XZ, it: ['Albero Falcone', 'Qui viveva Giovanni Falcone: dal 1992 Palermo gli lascia i suoi messaggi.'], en: ['Albero Falcone', 'Giovanni Falcone lived here: since 1992 Palermo has left him its messages.'] },
+  { xz: [-572, -3019], it: ["L'ulivu ri via D'Amelio", "Ccà, u 19 ri giugnettu 1992, ammazzaru Paolo Borsellino e a so scorta. L'ulivu crisci unni scuppiau a bumma."], en: ["The olive of Via D'Amelio", 'Here, on 19 July 1992, Paolo Borsellino and his escort were killed. The olive grows where the bomb went off.'] },
+];
+// the radio and the cassettes fall silent at a memorial: full hush inside QUIET_R, fading back in by HUSH_OUT (src/radio.js hush)
+const HUSH_OUT = 45;
+export const memorialHush = (x, z) => { let k = 0; for (const { xz } of MEMORIALS) { const d = Math.hypot(x - xz[0], z - xz[1]); k = Math.max(k, d <= QUIET_R ? 1 : d >= HUSH_OUT ? 0 : (HUSH_OUT - d) / (HUSH_OUT - QUIET_R)); } return k; };
 const SHOW_R = 22, SLOW = 9, REARM_R = 90, SHOW_MS = 6500;   // metres, metres a second (about 32 km/h), metres, ms
 
-// createAlberoCaption({ car, toast, lang }) -> { update() }; toast(text, sub, neg, ms) is the event HUD's line (src/event-hud.js)
-export function createAlberoCaption({ car, toast, lang }) {
-  let armed = true;
+// createAlberoCaption({ car, toast, lang, radio }) -> { update() }: the captions of every memorial, and the radio's hush near them (radio: () => the radio or null); toast(text, sub, neg, ms) is the event HUD's line (src/event-hud.js)
+export function createAlberoCaption({ car, toast, lang, radio }) {
+  const armed = MEMORIALS.map(() => true);
+  let hush = -1;
   return {
     update() {
-      const d2 = (car.x - ALBERO_XZ[0]) ** 2 + (car.z - ALBERO_XZ[1]) ** 2;
-      if (!armed) { if (d2 > REARM_R * REARM_R) armed = true; return; }
-      if (d2 > SHOW_R * SHOW_R || Math.hypot(car.vx || 0, car.vz || 0) > SLOW) return;
-      armed = false;
-      const [t, s] = lang() === 'en' ? CAPTION_EN : CAPTION;
-      toast(t, s, false, SHOW_MS);
+      const h = memorialHush(car.x, car.z); if (Math.abs(h - hush) > 0.01) { hush = h; radio?.()?.hush?.(h); }
+      MEMORIALS.forEach((m, i) => {
+        const d2 = (car.x - m.xz[0]) ** 2 + (car.z - m.xz[1]) ** 2;
+        if (!armed[i]) { if (d2 > REARM_R * REARM_R) armed[i] = true; return; }
+        if (d2 > SHOW_R * SHOW_R || Math.hypot(car.vx || 0, car.vz || 0) > SLOW) return;
+        armed[i] = false;
+        const [t, s] = lang() === 'en' ? m.en : m.it;
+        toast(t, s, false, SHOW_MS);
+      });
     },
   };
 }

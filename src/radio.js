@@ -163,6 +163,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
   });
   let cur = 0, started = false, blocked = false, failures = 0, duck = DUCK.title, lastSwitch = -1e9;
   let ambient = 1;   // duckAmbient(k): the city's own voices (the knife-grinder's loudspeaker, src/city-audio.js) turn the radio down a little; apart from outer so a pub's song does not undo it
+  let still = 1;   // hush(k): at a memorial (src/albero-falcone.js) the radio and the cassette fall silent, k 0 .. 1 silent
   let outer = 1;   // duckFor(k): other music nearby (a pub's song, src/pubs.js) turns the radio down without touching the player's volume
   let bag = [], last = -1, upcoming = null;
   let mem = null;   // a pause or a hand-over to a pub song: { track } on slots[cur] (its element keeps the position); resuming goes on there. Only next, or a track that ends, moves on
@@ -197,7 +198,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
   function applyGains(dt) {
     const onAir = tapeOnAir();
     duckGame(onAir && volume > 0 ? TAPE_DUCK : 1);
-    const m = enabled ? volume * 0.9 * duck * (onAir ? 1 : outer * ambient) : 0;   // the street's other music does not turn a cassette down: it is turned down itself
+    const m = enabled ? volume * 0.9 * duck * still * (onAir ? 1 : outer * ambient) : 0;   // the street's other music does not turn a cassette down: it is turned down itself
     if (useGain) {
       const t = ctx.currentTime;
       master.gain.setTargetAtTime(m, t, 0.12);
@@ -503,6 +504,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
     },
     get view() { return view; },   // what the bar and the menu panel show (src/ui.js)
     duckFor(k, depth = 0.88) { outer = 1 - depth * clamp(k || 0, 0, 1); },   // k: 0 (no other music) .. 1 (other music at full); depth 1 silences the radio at k = 1 (the stadium)
+    hush(k) { still = 1 - clamp(k || 0, 0, 1); },   // a memorial: 1 silences the radio and the cassette, 0 gives it back
     duckAmbient(k, depth = 0.4) { ambient = 1 - depth * clamp(k || 0, 0, 1); },   // k: 0 (nothing loud in the street) .. 1; depth 0.4 takes the radio down to 60 % at k = 1
     get duck() { return duck; },   // 1 while driving, lower under the pause menu and the title (the stadium's sound follows it)
     get context() { return ctx; },   // the radio's AudioContext (null until the first tap): src/stadium-audio.js builds the Barbera's sound on it, so it starts with the game's own first gesture
