@@ -40,7 +40,7 @@ function routeDirection(route, car) {
   return { kind: 'arrival', distance };
 }
 
-export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRoute, followRoute = [] }) {   // followRoute: the way to a player we follow (src/online/online.js), drawn in blue
+export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRoute, followRoute = [], pinRoute = [] }) {   // followRoute: the way to a player we follow (src/online/online.js), drawn in blue; pinRoute: the way to the player's own pin (src/map-pin.js), gold
   const viewTh = () => (car.onFoot && car.footViewHeading != null ? car.footViewHeading : car.th);   // heading up means the way the camera looks: on foot that is the view, not the way the walker faces
   const mini = canvas.getContext('2d');
   const RES = 256, S = RES / T, CAP = 18; // px per tile side, px per metre, pieces kept
@@ -234,6 +234,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     }
     drawTiles(Math.hypot(cx, cy) / k, ctx);
     ctx.restore();
+    paintRoute(ctx, pinRoute, '#ffc93c', cx, cy, ca, sa, k);
     paintRoute(ctx, followRoute, '#00c8f0', cx, cy, ca, sa, k);
     paintRoute(ctx, mapRoute, '#e8559a', cx, cy, ca, sa, k);
     for (const m of mapMarkers) {
@@ -246,7 +247,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     }
     paintArrow(ctx, cx, cy);
     ctx.restore();
-    return routeDirection(mapRoute.length > 1 ? mapRoute : followRoute, car);
+    return routeDirection(mapRoute.length > 1 ? mapRoute : followRoute.length > 1 ? followRoute : pinRoute, car);
   }
 
   // ---------- frame ----------
@@ -257,10 +258,11 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   function sameAsDrawn(note) {
     n = 0; same = true; noting = note;
     put(car.x); put(car.z); put(viewTh()); put(zoom); put(paintStamp); put(stats.dead); put(landPath);
-    put(mapRoute.length); put(mapRoute.i0 || 0); put(mapRoute.px); put(mapRoute.pz); put(followRoute.length); put(followRoute.i0 || 0); put(followRoute.px); put(followRoute.pz);
+    put(mapRoute.length); put(mapRoute.i0 || 0); put(mapRoute.px); put(mapRoute.pz); put(followRoute.length); put(followRoute.i0 || 0); put(followRoute.px); put(followRoute.pz); put(pinRoute.length); put(pinRoute.i0 || 0); put(pinRoute.px); put(pinRoute.pz);
     let rs = 0; for (let i = 0; i < mapRoute.length; i++) rs += (mapRoute[i][0] * 0.37 + mapRoute[i][1] * 0.11) * (i + 1);
     let fs = 0; for (let i = 0; i < followRoute.length; i++) fs += (followRoute[i][0] * 0.37 + followRoute[i][1] * 0.11) * (i + 1);
-    put(rs); put(fs); put(mapMarkers.length);
+    let ps = 0; for (let i = 0; i < pinRoute.length; i++) ps += (pinRoute[i][0] * 0.37 + pinRoute[i][1] * 0.11) * (i + 1);
+    put(rs); put(fs); put(ps); put(mapMarkers.length);
     for (const m of mapMarkers) { put(m.x); put(m.z); put(m.size); put(m.shape); put(m.icon); put(m.color); put(m.player); put(m.name); }
     if (note) drawn.length = n; else if (drawn.length !== n) same = false;
     return same;
@@ -283,7 +285,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     // a heading up map turning at that rate looks the same; twice a second for what the sum below cannot see, such as a marker changing colour or a move smaller than its steps;
     // and not at all while the picture would come out the same to the pixel (standing still): sameAsDrawn compares everything the picture is made of with what is on the canvas.
     sinceDraw += dt || 0.016;
-    let sig = Math.round(car.x * 4) * 1.7 + Math.round(car.z * 4) * 2.3 + Math.round(viewTh() * 200) * 31 + Math.round(zoom * 500) * 97 + mapRoute.length + (mapRoute.i0 || 0) + followRoute.length * 7 + (followRoute.i0 || 0) * 13;
+    let sig = Math.round(car.x * 4) * 1.7 + Math.round(car.z * 4) * 2.3 + Math.round(viewTh() * 200) * 31 + Math.round(zoom * 500) * 97 + mapRoute.length + (mapRoute.i0 || 0) + followRoute.length * 7 + (followRoute.i0 || 0) * 13 + pinRoute.length * 3 + (pinRoute.i0 || 0) * 5;
     for (const m of mapMarkers) sig += m.x * 0.7 + m.z * 1.3 + (m.size || 0);
     const tr = trouble(), zone = tr.score > TUNE.notice ? zoneOutline(car.x, car.z) : null;
     if (zone) sig += zone.id * 0.013 + (tr.stage >= 3 ? 5 : 3) + Math.round(performance.now() / 250) % 2 * 0.5;   // (the hunt's border blinks)
@@ -341,6 +343,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
         mini.beginPath(); mini.moveTo(tx + ux * 9, tz + uz * 9); mini.lineTo(tx - ux * 5 + nx * 7, tz - uz * 5 + nz * 7); mini.lineTo(tx - ux * 2, tz - uz * 2); mini.lineTo(tx - ux * 5 - nx * 7, tz - uz * 5 - nz * 7); mini.closePath(); mini.stroke(); mini.fill();
       }
     }
+    drawRoute(pinRoute, '#ffc93c');   // the player's own pin: gold, under everything (a mission's way hides it anyway, src/map-pin.js)
     drawRoute(followRoute, '#00c8f0');   // a player we follow: blue, under a mission's pink
     drawRoute(mapRoute, '#e8559a');
     let near = null, nearD = 1e9;   // the nearest other player on the map: its name is written beside it when the map is big enough to read it

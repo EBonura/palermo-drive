@@ -15,6 +15,7 @@
 //   cassette        a tape (grey and faint once collected)
 //   tree            a memorial tree: the Albero Falcone and the D'Amelio olive (src/albero-falcone.js), sage green, quiet
 //   stele           a memorial stone or plaque (Circonvallazione, Capaci, via Carini): a slab on a base, stone grey, quiet
+//   gold pin + flag the player's own pin (src/map-pin.js): the only teardrop, always gold
 //   schoolhouse     a school or kindergarten (src/lmc-schools.js): a chip with a pitched roof, an open book on it, school blue
 //
 //   drawIcon(g, kind, x, y, r, { color, found, night, on })   centred on (x, y); r is half the icon's height in the canvas's own units
@@ -23,7 +24,7 @@ const INK = '#0b0709';
 export const ICON_COLOR = {
   fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',
   granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d', memorial: '#8fbf8a', stele: '#c8c2b4', school: '#6aaee8',
-  pickup: '#ffd24a', target: '#e8559a', suca: '#ff4fd8', player: '#00e1ff', tape: '#ffb347',
+  pickup: '#ffd24a', target: '#e8559a', waypoint: '#ffc93c', suca: '#ff4fd8', player: '#00e1ff', tape: '#ffb347',
 };
 const SQUARE = new Set(['food', 'pub', 'granita', 'grill', 'manci', 'tour']);
 
@@ -70,6 +71,9 @@ export function drawIcon(g, kind, x, y, r, o = {}) {
     g.lineWidth = Math.max(8, 4.5 / s); g.stroke(); g.strokeStyle = col; g.lineWidth = Math.max(4, 2.2 / s); g.stroke();
   } else if (kind === 'player') {
     g.beginPath(); g.arc(0, 0, 9, 0, 7); g.lineWidth = Math.max(7, 6.5 / s); g.strokeStyle = INK; g.stroke(); g.lineWidth = Math.max(3.6, 3.4 / s); g.strokeStyle = col; g.stroke();
+  } else if (kind === 'waypoint') {   // a teardrop, tip down at y 13, a small flag on it
+    g.beginPath(); g.moveTo(0, 13); g.bezierCurveTo(-4, 6, -10, 2, -10, -3.5); g.arc(0, -3.5, 10, Math.PI, 0); g.bezierCurveTo(10, 2, 4, 6, 0, 13); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = INK; g.fillRect(-3.6, -9.5, 2, 12); g.beginPath(); g.moveTo(-1.8, -9.5); g.lineTo(5.4, -6.5); g.lineTo(-1.8, -3.5); g.closePath(); g.fill();
   } else if (kind === 'target') {
     g.beginPath(); g.arc(0, 0, 12, 0, 7); g.fillStyle = '#fff'; g.fill(); g.stroke();
     g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fillStyle = col; g.fill(); g.stroke();
