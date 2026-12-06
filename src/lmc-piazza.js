@@ -632,9 +632,27 @@ function buildLavoro() {
   box('pzBron', 0.07, 0.07, 0.07, { M: B, p: [0.2, 0.9, 0.44], c: IR[1], noao: true });
   return end('Lavoro');
 }
+// Balilla: the bronze of the Genoese boy throwing his stone, on a pale stone pedestal in the lawn at the west corner of the piazza (photos: Bing Images,
+// "Palermo, la statua di un balilla" and Alamy views of Piazza Castelnuovo); a boy of about 1.5 m, weight on the left leg, the right arm drawn back over
+// the shoulder with the stone, the left arm reaching forward. Same dark verdigris bronze as Nautica; the face and the clothes are not detailed.
+const BAL = [-598.0, -969.0];
+function buildBalilla() {
+  const M = bronzeSite(BAL), B = pedestal(M, 0.42, 0.42, 1.15), S = sculptor(B, 'pzBron');
+  const SK = ['#6f8a78', '#4c6253', '#2f3d34'], CL = ['#5f7868', '#41554a', '#29352e'];
+  bx('pzBron', B, -0.3, 0.3, 0, 0.06, -0.3, 0.3, { c: CL[1], noao: true });   // the bronze base
+  S.chain([[-0.08, 0.72, 0], [-0.1, 0.38, 0.03], [-0.11, 0.06, 0.02]], [0.075, 0.06, 0.05], CL, 7); S.ball([-0.11, 0.04, 0.07], [0.05, 0.035, 0.09], SK);   // the left leg, straight
+  S.chain([[0.08, 0.72, 0], [0.16, 0.42, -0.12], [0.2, 0.08, -0.24]], [0.075, 0.06, 0.05], CL, 7); S.ball([0.2, 0.05, -0.2], [0.05, 0.035, 0.09], SK);   // the right leg, back
+  S.loft([[0, 0.7, 0, 0.17, 0.11], [0, 0.88, 0.0, 0.16, 0.1], [0, 1.08, -0.02, 0.19, 0.11], [0, 1.2, -0.03, 0.2, 0.1], [0, 1.27, -0.03, 0.07, 0.06]], CL, 10, 0.04);   // the body, leaning back a little
+  S.chain([[0.18, 1.2, -0.03], [0.3, 1.33, -0.16], [0.24, 1.52, -0.26]], [0.05, 0.042, 0.034], SK, 6); S.ball([0.23, 1.56, -0.28], [0.045, 0.045, 0.045], ['#9a9a90', '#77776e', '#55554e']);   // the right arm up and back with the stone
+  S.chain([[-0.18, 1.2, -0.02], [-0.3, 1.12, 0.16], [-0.34, 1.08, 0.36]], [0.05, 0.042, 0.034], SK, 6);   // the left arm reaching forward
+  S.limb([0, 1.27, -0.03], [0, 1.34, -0.02], 0.04, 0.038, SK);
+  S.ball([0, 1.42, 0], [0.085, 0.1, 0.09], SK, 1); S.ball([0, 1.47, -0.02], [0.09, 0.06, 0.09], CL, 1);   // the head and the hair
+  return end('Balilla');
+}
 export const NAUTICA = { name: 'Nautica (Rutelli)', x: NAUT[0], z: NAUT[1], radius: 6, skipIds: [], build: buildNautica, walls: sq(NAUT[0], NAUT[1], 1.2) };
 export const SENZATETTO = { name: 'I Senzatetto (Civiletti)', x: SENZ[0], z: SENZ[1], radius: 6, skipIds: [], build: buildSenzatetto, walls: sq(SENZ[0], SENZ[1], 1.2) };
 export const LAVORO = { name: 'Lavoro (Civiletti)', x: LAV[0], z: LAV[1], radius: 6, skipIds: [], build: buildLavoro, walls: sq(LAV[0], LAV[1], 1.1) };
+export const BALILLA = { name: 'Balilla', x: BAL[0], z: BAL[1], radius: 4, skipIds: [], build: buildBalilla, walls: sq(BAL[0], BAL[1], 0.6) };
 
 // ---------------------------------------------------------------------------------------------------
 // Chiosco Ribaudo: the cream Liberty kiosk at the corner of the piazza (OSM w204272307, 5.0 x 3.9 m), its long side to the square and the palazzo behind it: an eight sided body with canted
@@ -725,4 +743,4 @@ function buildRibaudo() {
 }
 export const RIBAUDO = { name: 'Chiosco Ribaudo', x: (KIO[0][0] + KIO[2][0]) / 2, z: (KIO[0][1] + KIO[2][1]) / 2, radius: 8, skipIds: ['w204272307'], build: buildRibaudo };
 
-export const PIAZZA = [TEMPIETTO, SETTIMO, COTTONE, NAUTICA, SENZATETTO, LAVORO, RIBAUDO];
+export const PIAZZA = [TEMPIETTO, SETTIMO, COTTONE, NAUTICA, SENZATETTO, LAVORO, BALILLA, RIBAUDO];
