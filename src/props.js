@@ -539,6 +539,11 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     }
   };
   for (let v = 0; v < 3; v++) { const mb = new MB(); mound(mb, 5 + v * 2, 0, 0, 0.55 + v * 0.2, 0.5 + v * 0.15, 0.4 + v * 0.15, 0, 31 + v * 7); bottlesOn(mb, 2 + v, 0, 0, 0.9 + v * 0.3, 5 + v); def('bag_pile' + v, mb, { dbl: true }); }
+  // builders' rubble, as it is tipped on every vacant lot of the outskirts (the photos of the ZEN's lots): broken blocks, plaster and tiles in a low grey heap, a slab or two, a few bags
+  const RUBP = [['#b9b4a8', 8], ['#a39d90', 6], ['#d8d4c8', 5], ['#8a857a', 4], ['#c8b79a', 3], ['#b0704f', 2], ['#e6e2d8', 2]];
+  for (let v = 0; v < 3; v++) { const mb = new MB(); mound(mb, 10 + v * 5, 0, 0, 0.9 + v * 0.55, 0.7 + v * 0.3, 0.26 + v * 0.16, 0, 201 + v * 9, RUBP, 0.13, 0.3);
+    mb.box(-0.7 - v * 0.3, 0, 0.45, -0.1, 0.1, 0.85, C('#cfcac0'), 0.8, 1); mb.box(0.5, 0, -0.9 - v * 0.2, 1.0 + v * 0.3, 0.16, -0.55, C('#b0704f'), 0.8, 1);
+    mound(mb, 1 + v, 0.5 + v * 0.3, 0.4, 0.4, 0.3, 0.1, 0, 231 + v, BAGP, 0.18, 0.26); bottlesOn(mb, 2 + v, 0, 0, 1.6 + v * 0.5, 41 + v); def('rubble' + v, mb, { dbl: true }); }
   { const mb = new MB(); mound(mb, 13, 0, 0, 1.2, 0.95, 0.85, 0, 91, BAGP, 0.24, 0.4); mb.box(0.6, 0, 0.2, 1.2, 0.45, 0.7, C('#a98558'), 0.75, 1); bottlesOn(mb, 5, 0, 0, 1.4, 17); def('bag_pile3', mb, { dbl: true }); }
 
   const bo = new MB(), green = C('#4b6a5a');   // overflowing cassonetto, open lid at the back (-z), heap taller than the bin
@@ -2957,6 +2962,29 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
         }
       }
       stats.sprites_plots = sn;
+      // rubble and rubbish on the lots, as in the photos: tipped in heaps along the edge by the road (where a lorry can back up), several together, and loose
+      // litter thin over the dust further in. Built-up outskirts only; a 23 m noise says which edges are tips.
+      { let rn = 0; const RT7 = 7;
+        for (let gx = Math.ceil(S.x0 / RT7); gx * RT7 < S.x1; gx++) {
+          if (BUD.over()) yield;
+          for (let gz = Math.ceil(S.z0 / RT7); gz * RT7 < S.z1; gz++) {
+            const h1 = hash3(gx * 0.61, gz * 1.17, 81.5); if (h1 > 0.5) continue;
+            const h2 = hash3(gx * 1.33, gz * 0.47, 82.6), h3 = hash3(gx * 0.39, gz * 0.71, 83.7), x = (gx + h2 - 0.5) * RT7, z = (gz + h3 - 0.5) * RT7;
+            if (!S.inBounds(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 1.2)) continue;
+            const tip = vn(x * 2.2 + 70, z * 2.2 - 30) > 0.6 && builtUp(x, z) > 0.15, d = tip ? asphaltNear(x, z, 9)[0] : 9;
+            if (tip && d > 1.5 && d < 9) {
+              const u = hash3(gx * 0.87, gz * 0.29, 84.8), name = u < 0.55 ? 'rubble' + Math.floor(h2 * 3) : u < 0.8 ? 'bag_pile' + Math.floor(h3 * 4) : u < 0.9 ? 'cardboard' : ['dump_mattress', 'dump_chair', 'dump_sofa', 'dump_wreck'][Math.floor(h2 * 4)];
+              put(name, x, gy(x, z), z, h3 * TAU, name[0] === 'r' ? 1.5 + 1.1 * h2 : 0.9 + 0.5 * h2); occAdd(x, z, 1.6); rn++;
+              if (name[0] === 'r') for (let q = 0; q < 2; q++) {   // a tip is never one heap: two more beside it, smaller, so they run together into a band
+                const a2 = (h3 + q * 0.37) * TAU, bx = x + Math.cos(a2) * (1.8 + q * 0.9), bz = z + Math.sin(a2) * (1.8 + q * 0.9);
+                if (!inB(bx, bz) && !asphalt(bx, bz) && !kerbed(bx, bz)) { put('rubble' + ((q + Math.floor(h2 * 3)) % 3), bx, gy(bx, bz), bz, a2, 1.0 + 0.7 * h3); rn++; }
+              }
+              const lx = x + (h3 - 0.5) * 4, lz = z + (h2 - 0.5) * 4; if (!inB(lx, lz) && !asphalt(lx, lz)) { put('litter' + (u < 0.5 ? 0 : 1), lx, gy(lx, lz) + 0.01, lz, u * TAU, 1.1 + 0.5 * h3); rn++; }
+            } else if (h1 < 0.06 && builtUp(x, z) > 0.15) { put('litter' + (h2 < 0.5 ? 0 : 1), x, gy(x, z) + 0.01, z, h3 * TAU, 1 + 0.6 * h2); rn++; }
+          }
+        }
+        stats.lot_rubbish = rn;
+      }
       // ...and in the streets of the town, the way the photos of Palermo pavements show them (Via Nazario Sauro, Via degli Emiri, Via Titone): never sprinkled over the
       // slabs. They grow in two LINES, the joint at the foot of the wall and the kerb edge of the pavement, as low clumps that touch and run for some metres, and only on
       // the stretches nobody tends: whole blocks are clean, then one is overgrown. The strip where people walk stays bare, but for a broken patch here and there.
