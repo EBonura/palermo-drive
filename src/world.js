@@ -1522,7 +1522,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const crossings = items.filter(i => i.k === 'crossing').concat(t.data.signage?.crossings || []);
       // the zebras at the mouths of side streets: decided before the paint, which leaves them clear; src/props.js draws them (its tile seed, seed3 + 4241)
       t.sideZebras = yield* sideZebrasIter(t.data.roads, { streets: t.data.streets, buildings: t.data.buildings, crossings, raised, seed: 4242 + t.i * 7919 + t.j * 104729 + 4241 });
-      const mk = yield* roadMarksIter(t.data.roads, crossings, inC, { streets: t.data.streets, signals: items.filter(i => i.k === 'signal'), zebras: t.sideZebras });
+      const mk = yield* roadMarksIter(t.data.roads, crossings, inC, { streets: t.data.streets, signals: items.filter(i => i.k === 'signal'), zebras: t.sideZebras, laneMarks: (t.data.signage && t.data.signage.laneMarks) || [] });
       if (t.want < 2) { if (mk) disposeObj(mk); return; }
       if (mk) yield* place(t, 'paint', mk);
     }

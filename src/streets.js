@@ -396,7 +396,7 @@ const EDGE_LINED = new Set(['motorway', 'trunk', 'primary', 'motorway_link', 'tr
 const EDGE_IF_FAST = new Set(['tertiary', 'tertiary_link', 'unclassified']);   // these too when OSM gives them a limit of 50 or more
 const PAINT = new THREE.Color('#dedbd0');
 const CENTRO_MAIN = new Set(['primary', 'secondary', 'tertiary']);
-const DASH = 2.2, PERIOD = 5.9, SAMPLE = 1.2, APPROACH = 15, STOP_BACK = 6.5, SHOULDER_IN = 1.3, THIN = 4.8;
+const DASH = 2.2, PERIOD = 5.9, SAMPLE = 1.2, APPROACH = 15, STOP_BACK = 6.5, ARROW_BACK = 9, SHOULDER_IN = 1.3, THIN = 4.8;
 const NOEXP = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noexpressway');
 const fastRoad = isFastRoad;   // (src/road-class.js: the motorways, the expressways and their slip roads, and the Viale's carriageways whatever the data says their class is)
 let paintMat = null;
@@ -509,6 +509,25 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     }
     nq++;
   });
+  // a filled triangle of paint (x, z pairs), draped like the strips
+  const tri = (a, b, c, shade) => {
+    const e = 0.035, cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    for (const q of cr < 0 ? [a, b, c] : [a, c, b]) { P.push(q[0], groundY(q[0], q[1]) + e, q[1]); N.push(0, 1, 0); Cc.push(PAINT.r * shade, PAINT.g * shade, PAINT.b * shade); }
+    nq++;
+  };
+  // a lane arrow at (x, z) for traffic along (ax, az): turns holds 0 (straight), 1 (right), -1 (left). 4.5 m long, the urban size of the Codice della Strada figures.
+  const arrowAt = (x, z, ax, az, turns, shade) => {
+    const rx = -az, rz = ax, Q = (f, l) => [x + ax * f + rx * l, z + az * f + rz * l];
+    const strip = (f0, l0, f1, l1, hw) => { const a = Q(f0, l0), b = Q(f1, l1); quad(a[0], a[1], b[0], b[1], hw, shade); };
+    strip(-2.25, 0, turns.includes(0) ? 0.85 : 0.1, 0, 0.08);
+    if (turns.includes(0)) tri(Q(0.8, -0.3), Q(0.8, 0.3), Q(2.25, 0), shade);
+    for (const sd of [1, -1]) {
+      if (!turns.includes(sd)) continue;
+      strip(-0.2, 0, 0.55, sd * 0.55, 0.075);
+      tri(Q(0.25, sd * 0.42), Q(1.0, sd * 0.42), Q(0.72, sd * 1.05), shade);
+    }
+  };
+  const mappedArrow = (x, z) => ((tile && tile.laneMarks) || []).some(m => m.k === 'arrow' && Math.hypot(m.x - x, m.z - z) < 40);
   const mask = tile && tile.streets && tile.streets.aoi && !NOEXP && roads.some(fastRoad) ? yield* rasterMaskIter([tile.streets.asphalt || []], tile.streets.aoi, 2) : null;
   // the same asphalt mask (src/props.js asks for it next, so it is made once) for the width of the ordinary streets: see `thin` below
   const amask = mask || (tile && tile.streets && tile.streets.aoi && tile.streets.asphalt && tile.streets.asphalt.length ? yield* rasterMaskIter([tile.streets.asphalt], tile.streets.aoi, 2) : null);
@@ -706,6 +725,39 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
         if (c1 - c0 < 1) continue;
         quad(x + rx * c0, z + rz * c0, x + rx * c1, z + rz * c1, 0.2, 0.85 + 0.15 * rng());
         n++;
+        // lane arrows before the line, as on the Viale Regione Siciliana side lanes and the big streets of Palermo (photos): one in each lane of a road with two or more
+        // lanes toward the signal, ARROW_BACK m before the line. The outer lanes turn where a road leaves on that side; a lane goes straight where the way goes on.
+        const lanes = r.o ? (r.l || Math.round(cw(r) / 3.3)) : (r.l ? Math.floor(r.l / 2) : Math.round(hwr / 3.3)), lw = Math.min(3.4, (c1 - c0) / Math.max(1, lanes));
+        // the lanes of a two-way road start at its centre line; a one-way road's sit in the middle of the asphalt (a parked row may take either edge)
+        const l0 = r.o ? (c0 + c1) / 2 - lw * lanes / 2 : c0;
+        if (lanes >= 2 && lw >= 2.6 && !mappedArrow(x, z)) {
+          const sx = x, sz = z, back0 = Math.hypot(sx - sg.x, sz - sg.z);
+          walk(back0 + ARROW_BACK);
+          if (ok && !zebraAt(x, z, 4) && !(skip && skip(x, z))) {
+            let left = false, right = false, straight = false;
+            for (let i2 = ci - 1; i2 <= ci + 1; i2++) for (let j2 = cj - 1; j2 <= cj + 1; j2++) for (const o of grid.get(i2 * 100003 + j2) || []) {
+              if (distSeg(sg.x, sg.z, o) > 6) continue;
+              for (const [ex, ez] of [[o.x0, o.z0], [o.x1, o.z1]]) {   // the far end of each piece at the node: the way it leaves
+                const vx = ex - sg.x, vz = ez - sg.z, L = Math.hypot(vx, vz); if (L < 4) continue;
+                if (o.id === s.id && vx * tx + vz * tz > 0) continue;   // the leg this traffic comes along
+                const ro = roads[o.id]; if (ro.o && o.id !== s.id && ((ro.o === 1) === (Math.hypot(o.x0 - sg.x, o.z0 - sg.z) > Math.hypot(o.x1 - sg.x, o.z1 - sg.z)))) continue;   // a one-way leg the traffic can't enter
+                const f = (vx * ax + vz * az) / L, sd = (vx * rx + vz * rz) / L;
+                if (f > 0.8) straight = true; else if (sd > 0.5) right = true; else if (sd < -0.5) left = true;
+              }
+            }
+            if (!straight && !left && !right) straight = true;
+            for (let k = 0; k < lanes; k++) {
+              const lat = l0 + lw * (k + 0.5), px = x + rx * lat, pz = z + rz * lat;
+              if (amask && !(amask(px - tx * 2.4, pz - tz * 2.4) && amask(px + tx * 2.4, pz + tz * 2.4))) continue;
+              const turns = [];
+              if (straight || (k > 0 && k < lanes - 1)) turns.push(0);
+              if (k === lanes - 1 && right) turns.push(1);
+              if (k === 0 && left && (r.o || lanes >= 2)) turns.push(-1);
+              if (!turns.length) turns.push(k === lanes - 1 ? 1 : k === 0 ? -1 : 0);
+              arrowAt(px, pz, ax, az, turns, 0.85 + 0.15 * rng());
+            }
+          }
+        }
       }
     }
     if (sliceOver()) yield;
