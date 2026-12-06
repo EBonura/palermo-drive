@@ -909,7 +909,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     setTimeout(() => {
       if (G !== g) return;
       g.phase = 'dare'; g.t = 0;
-      shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Rifàllu, si hai curaggiu!', 'Do it again, if you dare!'));
+      shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Fallu arriari si tta firi!', 'Do it again if you have the nerve!'));
     }, 650);
   }
   function letGo() {
