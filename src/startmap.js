@@ -36,7 +36,7 @@ const L = {
 const KIND = ICON_COLOR;
 const SCHOOL_K = 0.12;                 // px per metre from which the schools show (the zoom at which the places get their names)
 const THING = new Set(['granita', 'grill', 'manci', 'shrine', 'friend', 'carro', 'arrotino', 'memorial', 'school']);   // the minimap's markers that stay where they are: they are on this map too
-const LEGEND = ['spot', 'fare', 'urgent', 'food', 'pub', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'carro', 'granita', 'grill', 'manci', 'tour', 'shrine', 'memorial', 'school', 'friend', 'arrotino', 'tape', 'tapeGot', 'player'];
+const LEGEND = ['spot', 'fare', 'urgent', 'food', 'pub', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'carro', 'granita', 'grill', 'manci', 'tour', 'shrine', 'memorial', 'friend', 'arrotino', 'tape', 'tapeGot', 'player'];
 
 // palette: warm paper land, pale sea, rosanero only for the pins and the major roads
 const C = {
