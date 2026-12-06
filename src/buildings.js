@@ -16,7 +16,7 @@ import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school 
 import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from './probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
-import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, ROOF_COUNT } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
+import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
 import * as workPool from './work-pool.js';
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/pub-fronts.js) doors: see pubSign below
 
@@ -1028,6 +1028,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), lay, B.roofColP || B.roofCol);
       } catch (e) { /* skip */ }
       ringSlopes(gbuf, hipRing.rings, hipRing.inner, yTop, hipRing.pitch, lay, B.roofColP || B.roofCol, B.roofK);
+      { let sd = (Math.abs(Math.floor(outerPts[0][0] * 37.1 + outerPts[0][1] * 91.7)) % 2147483646) + 1; const R2 = () => (sd = (sd * 16807) % 2147483647) / 2147483647; chimneys(gbuf, hipRing.rings, hipRing.inner, yTop, hipRing.pitch, B.col, Math.min(4, Math.round(R2() * 1.6 + area / 260)), R2, LID.blank); }   // comignoli on the slopes
       try {   // the middle: a terrace at ridge height on a deep block, a ridge on a narrow wing
         const io = hipRing.inner[0], ih = hipRing.inner.slice(1), pc = hipRing.pitch;
         const contour = io.map(p => new THREE.Vector2(p[0], p[1])), hs = ih.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
