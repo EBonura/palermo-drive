@@ -285,6 +285,8 @@ export default function setup(X) {
       rivals(dt, true);
       if (S.state === 'race') {
         let rank = 1; for (const b of racers) if (b.done || b.total > S.total) rank++; S.rank = rank;
+        // rounding the next buoy close by counts it whatever the line made of the progress (a wide cut across the bay can leave the nearest point of the line behind)
+        if (S.cpi < BUOYS.length && S.total < cps[S.cpi] && Math.hypot(car.x - buoyW[S.cpi][0], car.z - buoyW[S.cpi][1]) < 18) { S.total = cps[S.cpi]; S.prevS = cps[S.cpi]; }
         while (S.cpi < BUOYS.length && S.total >= cps[S.cpi]) { hud.toast(T('Boa ', 'Buoy ') + (S.cpi + 1) + '/' + BUOYS.length, fmtT(S.t)); S.cpi++; markNext(S.cpi < BUOYS.length ? S.cpi : -1); }
         if (S.total >= path.L - 6 || (S.cpi >= BUOYS.length && Math.hypot(car.x - path.x[path.N - 1], car.z - path.z[path.N - 1]) < 16)) endRace(true); else if (S.t > 50 + path.L / 6) endRace(false);
       } else if (S.state === 'finish') { S.resultT -= dt; if (S.resultT <= 0) leave(); }
