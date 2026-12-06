@@ -430,6 +430,35 @@ function buildMagliocco() {
 }
 BUST_LANDMARKS.push({ name: 'Fontana di via Magliocco', x: MAG.x, z: MAG.z, radius: 4, build: buildMagliocco, walls: ringSegs([[-387.8, -662.5], [-385.7, -658.7], [-382.0, -660.6], [-384.0, -664.5]]) });
 
+// Villa Malfitano: the fountain on the lawn in front of the villa (OSM w552851736 "Fontana Malfitano"). Photos (Bing, villa garden):
+// a round basin with a thick pale stone rim, green water, a rocky mound planted with ferns and agaves, and on it a three-tier fountain
+// of weathered grey stone (wide bowl, smaller bowl, small cup, a finial on top), about 3.5 m tall.
+const MALF = { x: -1688.9, z: -860.35, r: 3.65 };
+TREE_CLEAR.push([MALF.x, MALF.z, 5]);
+function buildMalfitano() {
+  mats();
+  const P = MALF, gs = [...Array(8)].map((_, i) => groundY(P.x + Math.cos(i * Math.PI / 4) * P.r, P.z + Math.sin(i * Math.PI / 4) * P.r)), y = (Math.min(...gs) + Math.max(...gs)) / 2, drop = y - Math.min(...gs) + 0.3;
+  const M = frame(P.x, y, P.z, 0, 1), S = '#77746a', S2 = '#88847a';
+  begin(y);
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, rr = P.r - 0.22, side = 2 * (rr + 0.22) * Math.tan(Math.PI / 24); bx('flat', mul(M, mul(tr(Math.cos(a) * rr, 0, Math.sin(a) * rr), rotY(-a - Math.PI / 2))), -side / 2 - 0.03, side / 2 + 0.03, -drop, 0.5, -0.24, 0.24, { c: '#d8d3c6' }); }   // the thick pale rim
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, rr = P.r - 0.22, side = 2 * (rr + 0.3) * Math.tan(Math.PI / 24); bx('flat', mul(M, mul(tr(Math.cos(a) * rr, 0, Math.sin(a) * rr), rotY(-a - Math.PI / 2))), -side / 2 - 0.04, side / 2 + 0.04, 0.5, 0.58, -0.3, 0.3, { c: '#e6e1d5' }); }   // its rounded cap
+  cyl('flat', P.r - 0.4, P.r - 0.4, 0.1, 24, { M, p: [0, -0.1, 0], c: '#33402c' });   // the dark floor
+  cyl('bsWater', P.r - 0.45, P.r - 0.45, 0.03, 24, { M, p: [0, 0.34, 0], c: '#9fb58f' });   // the green water
+  for (const [rx, ry, rz, r, k] of [[0, 0.3, 0, 1.25, 0.5], [0.5, 0.5, -0.3, 0.6, 0.7], [-0.45, 0.45, 0.35, 0.55, 0.7], [0.2, 0.75, 0.4, 0.45, 0.8]]) sphere('flat', r, { M, p: [rx, ry, rz], ky: k, c: '#6f6a5e', seg: 7 });   // the rocky mound
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, d = 0.7 + (i % 3) * 0.2; sphere('flat', 0.3 + (i % 2) * 0.1, { M, p: [Math.cos(a) * d, 0.75 + (i % 3) * 0.1, Math.sin(a) * d], ky: 0.8, c: i % 2 ? '#4f7038' : '#6b8a4a', seg: 6 }); }   // ferns and agaves on it
+  cyl('flat', 0.22, 0.3, 0.75, 10, { M, p: [0, 0.8, 0], c: S });   // the pedestal
+  cyl('flat', 0.85, 0.25, 0.3, 14, { M, p: [0, 1.55, 0], c: S2 }); cyl('flat', 0.88, 0.88, 0.06, 14, { M, p: [0, 1.85, 0], c: S });   // the wide bowl
+  cyl('flat', 0.14, 0.2, 0.55, 10, { M, p: [0, 1.85, 0], c: S });
+  cyl('flat', 0.55, 0.16, 0.24, 12, { M, p: [0, 2.4, 0], c: S2 }); cyl('flat', 0.57, 0.57, 0.05, 12, { M, p: [0, 2.64, 0], c: S });   // the smaller bowl
+  cyl('flat', 0.1, 0.14, 0.4, 8, { M, p: [0, 2.64, 0], c: S });
+  cyl('flat', 0.3, 0.1, 0.16, 10, { M, p: [0, 3.04, 0], c: S2 });   // the small cup
+  cyl('flat', 0.07, 0.1, 0.3, 8, { M, p: [0, 3.2, 0], c: S }); sphere('flat', 0.12, { M, p: [0, 3.58, 0], ky: 1.2, c: S2, seg: 6 });   // the finial
+  for (const [r, h] of [[0.8, 1.86], [0.5, 2.65]]) cyl('bsWater', r, r, 0.02, 14, { M, p: [0, h - 0.04, 0], c: '#c9d6c9' });
+  return end('Fontana di Villa Malfitano');
+}
+BUST_LANDMARKS.push({ name: 'Fontana di Villa Malfitano', x: MALF.x, z: MALF.z, radius: 4, build: buildMalfitano, clearFences: (f) => f.filter(o => !(o.p && Math.hypot(o.p[0] + 1685.2, o.p[1] + 860.3) < 0.5)),   // the OSM 2.5 m wall drawn on the basin outline
+  walls: ringSegs([...Array(12)].map((_, i) => [MALF.x + Math.cos(i * Math.PI / 6) * MALF.r, MALF.z + Math.sin(i * Math.PI / 6) * MALF.r])) });
+
 // Via Isidoro Carini: the memorial of the massacre of 3 September 1982 (Carlo Alberto dalla Chiesa, Emanuela Setti Carraro, Domenico Russo;
 // OSM "ricordo della strage di via Carini"). Photo: tripadvisor "Lapide a Memoria della Strage di Via Carini": on the beige wall of the
 // palazzo, beside a green shutter, a dark green bronze relief of figures bent over the fallen, and under it a stone panel in the three colours.
