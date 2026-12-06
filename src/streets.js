@@ -396,6 +396,7 @@ const EDGE_LINED = new Set(['motorway', 'trunk', 'primary', 'motorway_link', 'tr
 const EDGE_IF_FAST = new Set(['tertiary', 'tertiary_link', 'unclassified']);   // these too when OSM gives them a limit of 50 or more
 const PAINT = new THREE.Color('#dedbd0');
 const CENTRO_MAIN = new Set(['primary', 'secondary', 'tertiary']);
+const UNLINED = new Set(['residential', 'living_street']);   // no lane paint unless OSM maps lanes (see bareStreet)
 const DASH = 2.2, PERIOD = 5.9, SAMPLE = 1.2, APPROACH = 15, STOP_BACK = 6.5, ARROW_BACK = 9, SHOULDER_IN = 1.3, THIN = 4.8;
 const NOEXP = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noexpressway');
 const fastRoad = isFastRoad;   // (src/road-class.js: the motorways, the expressways and their slip roads, and the Viale's carriageways whatever the data says their class is)
@@ -657,7 +658,11 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
         }
       }
     };
-    if (r.o) {
+    // a residential street has no lane paint unless OSM maps its lanes (a lanes tag is put where lines are painted): the photos of the ZEN, Borgo Nuovo, Mondello and the
+    // other quarters show bare asphalt between two rows of parked cars, and Via Cannolicchio (zw22) the same
+    const bareStreet = UNLINED.has(r.k) && !r.l && !markedRing;
+    if (bareStreet) { /* no centre line, no dividers */ }
+    else if (r.o) {
       const count = markedRing ? r.l : wide;
       for (let i = 1; i < count; i++) line(i / count, 'dash', 0.075);
     } else if (w >= 11 && r.l >= 4 && r.l <= 8 && r.l % 2 === 0) {
