@@ -559,9 +559,9 @@ export function propBlocked(x, z, r = 1.6, tall = false) {
     if (!tall) continue;
     const b = levelGrid.get(ck(ix, iz));
     if (b) for (const e of b) {
-      if (e.tun || e.st.rec.f) continue;
+      if (e.tun) continue;
       const t = Math.max(0, Math.min(1, ((x - e.x0) * e.dx + (z - e.z0) * e.dz) / e.l2));
-      if (hh(x - e.x0 - e.dx * t, z - e.z0 - e.dz * t) < e.st.rec.w / 2 + R) return true;
+      if (hh(x - e.x0 - e.dx * t, z - e.z0 - e.dz * t) < e.st.rec.w / 2 + (e.st.rec.f ? 2.2 : R)) return true;
     }
   }
   return false;
@@ -885,6 +885,69 @@ function buildRoadDeck(st) {
   return g;
 }
 const IN2 = q => inTiles(q.x, q.z);
+// The steel of a footbridge, white like the passerelle of the Viale Regione: a railing of posts and three rails each side; over a raised span (rec.pr, 5 m over the
+// road) a truss each side with an arched top chord, posts and diagonals; the ramps at its ends become flights of steps, and a column stands under each stair head.
+const FOOT_UP = 0.12, FOOT_RAIL = 1.1, FOOT_END = 12, STEEL = new THREE.Color('#e9e8e2'), STEEL_D = new THREE.Color('#b9bbb8');
+function footSteel(st, B, po) {
+  const r = st.rec, p = r.p, n = p.length / 2, L = st.L;
+  const P = s => {   // the centreline at arc length s: x, z, left normal, height
+    s = Math.max(0, Math.min(L, s)); let k = 1; while (k < n - 1 && st.cum[k] < s) k++;
+    const t = (s - st.cum[k - 1]) / ((st.cum[k] - st.cum[k - 1]) || 1), dx = p[2 * k] - p[2 * k - 2], dz = p[2 * k + 1] - p[2 * k - 1], l = hh(dx, dz) || 1;
+    return { x: p[2 * k - 2] + dx * t, z: p[2 * k - 1] + dz * t, nx: -dz / l, nz: dx / l, y: yAt(st, s) };
+  };
+  // a flat bar from a to b in the plane of one side (seen from both sides), w wide
+  const bar = (a, b, w, nx, nz, col) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1;
+    let ex = nz * dy / l, ey = (nx * dz - nz * dx) / l, ez = -nx * dy / l; const el = Math.hypot(ex, ey, ez) || 1; ex *= w / 2 / el; ey *= w / 2 / el; ez *= w / 2 / el;
+    const q = [[a[0] - ex, a[1] - ey, a[2] - ez], [b[0] - ex, b[1] - ey, b[2] - ez], [b[0] + ex, b[1] + ey, b[2] + ez], [a[0] + ex, a[1] + ey, a[2] + ez]];
+    quad(B, q[0], q[1], q[2], q[3], nx, 0, nz, col, null, 1); quad(B, q[3], q[2], q[1], q[0], -nx, 0, -nz, col, null, 0.86);
+  };
+  const rise = r.pr ? Math.max(...r.pr) : 0, end = Math.min(FOOT_END, L / 3), raised = rise >= 2 && L - 2 * end > 6;
+  for (const sg of [1, -1]) {
+    const o = sg * (po - FOOT_UP / 2), S = s => { const q = P(s); return [q.x + q.nx * o, q.y + FOOT_UP, q.z + q.nz * o, q.nx * sg, q.nz * sg]; };
+    // the railing: a post every 2 m, three rails
+    const m = Math.max(1, Math.round(L / 2));
+    for (let i = 0; i < m; i++) {
+      const a = S(L * i / m), b = S(L * (i + 1) / m);
+      for (const h of [FOOT_RAIL, FOOT_RAIL * 0.62, FOOT_RAIL * 0.28]) bar([a[0], a[1] + h, a[2]], [b[0], b[1] + h, b[2]], h === FOOT_RAIL ? 0.08 : 0.045, a[3], a[4], STEEL);
+      bar([a[0], a[1], a[2]], [a[0], a[1] + FOOT_RAIL, a[2]], 0.06, a[3], a[4], STEEL);
+      if (i === m - 1) bar([b[0], b[1], b[2]], [b[0], b[1] + FOOT_RAIL, b[2]], 0.06, b[3], b[4], STEEL);
+    }
+    if (!raised) continue;
+    // the truss of the raised span
+    const s0 = end, s1 = L - end, span = s1 - s0, bays = Math.max(4, 2 * Math.round(span / 6)), top = u => 1.5 + 2.1 * Math.sin(Math.PI * u);
+    for (let i = 0; i < bays; i++) {
+      const u0 = i / bays, u1 = (i + 1) / bays, a = S(s0 + span * u0), b = S(s0 + span * u1), ta = [a[0], a[1] + top(u0), a[2]], tb = [b[0], b[1] + top(u1), b[2]];
+      bar(ta, tb, 0.26, a[3], a[4], STEEL);                                   // top chord
+      bar([a[0], a[1] - 0.3, a[2]], [b[0], b[1] - 0.3, b[2]], 0.3, a[3], a[4], STEEL);   // bottom chord, along the deck's edge
+      bar([a[0], a[1], a[2]], ta, 0.14, a[3], a[4], STEEL);                   // post
+      if (i === bays - 1) bar([b[0], b[1], b[2]], tb, 0.14, b[3], b[4], STEEL);
+      i < bays / 2 ? bar([a[0], a[1], a[2]], tb, 0.11, a[3], a[4], STEEL) : bar(ta, [b[0], b[1], b[2]], 0.11, a[3], a[4], STEEL);   // diagonals, towards the middle
+    }
+  }
+  if (!raised) return;
+  // the flights of steps over the two ramps
+  for (const [sa, sb] of [[0, end], [L, L - end]]) {
+    const ya = P(sa).y, yb = P(sb).y, nst = Math.max(2, Math.round(Math.abs(yb - ya) / 0.17)), w = po - FOOT_UP;
+    for (let i = 0; i < nst; i++) {
+      const a = P(sa + (sb - sa) * i / nst), b = P(sa + (sb - sa) * (i + 1) / nst), y = b.y + 0.02, A = (q, o, yy) => [q.x + q.nx * o, yy, q.z + q.nz * o];
+      const tx = (b.x - a.x), tz = (b.z - a.z), tl = hh(tx, tz) || 1, flip = (sb > sa) ? 1 : -1;
+      if (flip > 0) quad(B, A(a, w, y), A(b, w, y), A(b, -w, y), A(a, -w, y), 0, 1, 0, PAVE); else quad(B, A(a, -w, y), A(b, -w, y), A(b, w, y), A(a, w, y), 0, 1, 0, PAVE);
+      if (flip > 0) quad(B, A(a, w, a.y), A(a, w, y), A(a, -w, y), A(a, -w, a.y), -tx / tl, 0, -tz / tl, STEEL_D, null, 0.8); else quad(B, A(a, -w, a.y), A(a, -w, y), A(a, w, y), A(a, w, a.y), -tx / tl, 0, -tz / tl, STEEL_D, null, 0.8);
+    }
+  }
+  // a column under each stair head
+  for (const s of [end, L - end]) {
+    const q = P(s), g0 = rawGround(q.x, q.z); if (g0 === undefined) continue;
+    const bot = carve(q.x, q.z, g0) - 0.3, top = q.y - SLAB * 0.6, h = 0.3; if (top - bot < 2) continue;
+    for (const o of [-(po - 0.5), po - 0.5]) {
+      const cx = q.x + q.nx * o, cz = q.z + q.nz * o, tx = q.nz, tz = -q.nx;
+      const c = [[cx - tx * h - q.nx * h, cz - tz * h - q.nz * h], [cx + tx * h - q.nx * h, cz + tz * h - q.nz * h], [cx + tx * h + q.nx * h, cz + tz * h + q.nz * h], [cx - tx * h + q.nx * h, cz - tz * h + q.nz * h]];
+      for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4], ex = b[0] - a[0], ez = b[1] - a[1], l = hh(ex, ez) || 1; quad(B, [b[0], bot, b[1]], [a[0], bot, a[1]], [a[0], top, a[1]], [b[0], top, b[1]], ez / l, 0, -ex / l, STEEL_D, null, 0.9); quad(B, [a[0], bot, a[1]], [b[0], bot, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], -ez / l, 0, ex / l, STEEL_D, null, 0.9); }
+    }
+    for (const sgn of [1, -1]) { const o = po - 0.5, a = [q.x + q.nx * o, top - 0.5, q.z + q.nz * o], b = [q.x - q.nx * o, top - 0.5, q.z - q.nz * o]; bar(a, b, 0.5, q.nz * sgn, -q.nx * sgn, STEEL_D); }
+  }
+}
 function buildDeck(st) {
   if (!st.rec.f) return buildRoadDeck(st);
   const r = st.rec, p = r.p, n = p.length / 2;
@@ -923,11 +986,12 @@ function buildDeck(st) {
         wall(sg * po, -SLAB, KERB + PARAPET_H, CONC, 1);                    // outer face down to the underside of the slab
       }
     } else {
-      strip(-po + PARAPET_W, po - PARAPET_W, 0, PAVE);
+      // a footbridge: a thin deck with a low upstand each side; its steel (railings, the truss of a raised span, the steps) is added below
+      strip(-po + FOOT_UP, po - FOOT_UP, 0, PAVE);
       for (const sg of [1, -1]) {
-        wall(sg * (po - PARAPET_W), 0, PARAPET_H, CONC, -1);
-        sg > 0 ? strip(po - PARAPET_W, po, PARAPET_H, CONC2) : strip(-po, -po + PARAPET_W, PARAPET_H, CONC2);
-        wall(sg * po, -SLAB * 0.6, PARAPET_H, CONC, 1);
+        wall(sg * (po - FOOT_UP), 0, FOOT_UP, CONC, -1);
+        sg > 0 ? strip(po - FOOT_UP, po, FOOT_UP, CONC2) : strip(-po, -po + FOOT_UP, FOOT_UP, CONC2);
+        wall(sg * po, -SLAB * 0.6, FOOT_UP, CONC, 1);
       }
     }
     strip(-po, po, -SLAB, CONC2, false);                                       // underside
@@ -960,7 +1024,7 @@ function buildDeck(st) {
     if (!r.f) for (const sg of [1, -1]) {
       face(sg * po, sg * cw / 2, y, y + KERB);                    // pavement
       face(sg * po, sg * ph, y + KERB, y + KERB + PARAPET_H);     // parapet
-    } else for (const sg of [1, -1]) face(sg * po, sg * (po - PARAPET_W), y, y + PARAPET_H);
+    } else for (const sg of [1, -1]) face(sg * po, sg * (po - FOOT_UP), y, y + FOOT_UP);
   }
   // the approach: from each end an apron at the deck's height slopes down under the ground APRON m out, asphalt across the carriageway and concrete beyond it. The
   // terrain is drawn 0.2 m under the ground, so the slab's end stood as a thin grey edge between the approach and the deck (su17, Viadotto Argonauti); where a
@@ -996,6 +1060,7 @@ function buildDeck(st) {
       }
     }
   }
+  if (r.f) footSteel(st, conc, po);
   mats();
   const mc = conc.mesh(matConc), ma = asph.mesh(matAsph);
   mc.castShadow = true; mc.receiveShadow = true; ma.receiveShadow = true;
