@@ -762,7 +762,7 @@ zone('act').appendChild(callButton);
 const FOOT_TURN = 2.4;   // rad/s
 const FOOT_SWIM = 2, FOOT_SWIM_FAST = 3.4;   // m/s in the sea: a swim, and a crawl with run (the owner, 6 Dec 2026: "we should be able to swim")
 const inSea = (x, z) => !!world?.manifest && !world.isLand(x, z) && (!sea.isWater || sea.isWater(x, z));
-const SWIM_SINK = 0.7;   // the swimmer's feet this far under the surface: head and shoulders out
+const SWIM_SINK = 0.95;   // the swimmer's feet this far under the surface: head and shoulders out, a touch shallower than the crowd's swimmers (src/pedestrians.js, 1.0 to 1.1) so the shoulders show from behind, now that the player is drawn at the crowd's scale
 let swimFx = { x: 0, z: 0, th: 0, vf: 0, vx: 0, vz: 0, wet: 1 }, swimSplashT = 0;
 const FOOT_WALK = 4, FOOT_JOG = 6, FOOT_RUN = 10;   // m/s, see above (the owner, 6 Dec 2026: "the walk is way too slow, make both walk and run faster")
 let footTurn = 0;
