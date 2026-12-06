@@ -49,8 +49,7 @@ import { createGuide } from './route-guide.js';
 import { createTurnSign } from './turn-sign.js';
 import { transition } from './transition.js';
 import { sfx } from './sfx.js';
-import { ALBERO_XZ, nearAlbero, createAlberoCaption } from './albero-falcone.js';
-import { SCHOOLS } from './schools-data.js';   // every school and kindergarten: a marker each, near only on the minimap (src/lmc-schools.js)   // the Albero Falcone: its caption, its marker, and no event spot beside it
+import { ALBERO_XZ, nearAlbero, createAlberoCaption } from './albero-falcone.js';   // the Albero Falcone: its caption, its marker, and no event spot beside it
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -666,7 +665,7 @@ function build(env) {
   hooks.plunge = dump.plunge;
   { const [px, pz] = env.proj(DUMP.site.lat, DUMP.site.lon); addMarker(px, pz, '#8a6a3a', 6, 'triangle', 'dump'); }
   addMarker(ALBERO_XZ[0], ALBERO_XZ[1], '#8fbf8a', 5, undefined, 'memorial');   // the Albero Falcone, quiet: on the minimap only when near, and on the big map
-  for (const s of SCHOOLS) if (s.k !== 'uni' && s.k !== 'hosp') { const p = s.gate || [s.x, s.z]; addMarker(p[0], p[1], '#6aaee8', 4, undefined, 'school'); }   // the schools: at the gate, or the plot
+  // the schools have no map pins: they have no part in the game (Manny, 6 Dec), the buildings, gates and boards stay (src/lmc-schools.js)
   const albero = createAlberoCaption({ car, toast, lang });   // the landfill on the minimap, always: brown, like the callers of its mission
   const pennas = createPennaEvents(X);
   X.knock = knock;
