@@ -549,6 +549,24 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     car.vf = 0; lastEnd = performance.now() / 1000;
   }
   let leaving = null;   // the camera's glide back to the chase view after a Sciarra
+  // in the street the ring is laid on a busy pavement: people of the crowd standing in the chalk circle or between the camera and the fighters are taken out of the crowd
+  // (pedestrians.recruit) and walk out of the shot sideways, then go. Checked every second while the Sciarra lasts, so passers-by never wander into the picture
+  let clearT = 0;
+  function inShot(x, z) {
+    const rx = x - S.cx, rz = z - S.cz, du = rx * S.ux + rz * S.uz, dn = rx * S.nx + rz * S.nz;
+    return Math.hypot(rx, rz) < RING_R + 0.8 || (dn > 0 && dn < CAM.side + 6.5 && Math.abs(du) < 5.5);
+  }
+  function clearShot(dt) {
+    if (!S.street || !pedestrians.recruit || (clearT -= dt) > 0) return;
+    clearT = 1;
+    const got = pedestrians.recruit(S.cx + S.nx * 4, S.cz + S.nz * 4, 13, 6, (x, z) => !inShot(x, z));
+    for (const p of got) {
+      const id = pedestrians.spawnScripted(p.v, p.x, p.z); if (id < 0) continue;
+      const rx = p.x - S.cx, rz = p.z - S.cz, du = rx * S.ux + rz * S.uz, sg = du < 0 ? -1 : 1;
+      const tx = S.cx + S.ux * sg * 10 + S.nx * Math.max(-1, rx * S.nx + rz * S.nz), tz = S.cz + S.uz * sg * 10 + S.nz * Math.max(-1, rx * S.nx + rz * S.nz);
+      pedestrians.walkTo(id, tx, tz, rnd(1.8, 2.4), () => pedestrians.remove(id)); setTimeout(() => pedestrians.remove(id), 15000);
+    }
+  }
 
   // ---------------------------------------------------------------- the clock and the actions
   function choose(i) {
@@ -792,8 +810,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function paintEnd() { if (!S?.endEl) return; [...S.endEl.querySelectorAll('button')].forEach(b => b.classList.toggle('focus', S.padSeen)); }
 
   // ---------------------------------------------------------------- the Sciarra in the street: slapped people fight back (the owner, 6 Dec 2026)
-  // Every slap the player lands on someone of the crowd is counted (heat, the last HEAT_S seconds; src/main.js tells the street through pedestrians.stimulus). After a slap, by a
-  // chance that grows with the heat, the people standing round fight back: they are taken out of the crowd (pedestrians.recruit) and a ring opens in the nearest open area (findRing),
+  // Every slap the player lands on someone of the crowd is counted (heat, the last HEAT_S seconds; src/main.js tells the street through pedestrians.stimulus). After a slap, about half
+  // the time (the slapped one, or someone near stepping in for them), the people standing round fight back: they are taken out of the crowd (pedestrians.recruit) and a ring opens in the nearest open area (findRing),
   // with as many foes as the heat says. Living streets' 'pd-grudge' (someone bold comes back at you) also starts one by the same chance (a capture listener runs before src/brawl.js's).
   // Never in the Albero Falcone's quiet circle, never within COOL_S of the last one.
   const HEAT_S = 120, COOL_S = 25, SEARCH_R = 40, DOWN_S = 150;
@@ -810,18 +828,20 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function maybeFight(x, z, v) {
     if (STREET_OFF || S || pending || game.state !== 'play' || !car.onFoot) return false;
     if (performance.now() / 1000 - lastEnd < COOL_S || nearAlbero(car.x, car.z, 40)) return false;
-    const h = heat(), chance = v != null ? 0.5 + 0.1 * h : Math.min(0.65, 0.15 + 0.12 * (h - 1));   // even the first slap can start one
+    const h = heat(), chance = v != null ? Math.min(0.8, 0.5 + 0.1 * h) : 0.5;   // the owner, 6 Dec 2026: a slap leads to a fight about half the time
     if (Math.random() >= chance) return false;
     const ring = findRing(car.x, car.z); if (!ring) return false;
     const want = Math.max(1, Math.min(MAX_FOES, 1 + Math.floor(h / 3))), others = want - (v != null ? 1 : 0);
     if (v == null && !pedestrians.recruit) return false;
     pending = true;
-    shout(x, groundY(x, z) + 1.9, z, want > 1 ? T('Picciotti, tutti supra a iddu!', 'Lads, get him!') : T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
+    // either the one slapped fights back, or someone near steps in for them (the owner: "either the person you're slapping is fighting back ... or someone else comes joining")
+    const self = v != null || Math.random() < 0.5, skip = self ? null : (px, pz) => Math.hypot(px - x, pz - z) < 0.9;
+    shout(x, groundY(x, z) + 1.9, z, want > 1 ? T('Picciotti, tutti supra a iddu!', 'Lads, get him!') : self ? T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!') : T('Oi! Lassalu stari!', 'Oi! Leave him alone!'));
     setTimeout(() => {
       pending = false; if (S || game.state !== 'play') return;
       // the people round the slap are taken out of the crowd as the slashes cover the screen (src/pedestrians.js recruit), and come back as the foes in the ring
       transition(() => {
-        const got = others > 0 ? pedestrians.recruit?.(x, z, 14, others, null) || [] : [];
+        const got = others > 0 ? pedestrians.recruit?.(x, z, 14, others, skip) || [] : [];
         const variants = (v != null ? [v] : []).concat(got.map(p => p.v));
         if (variants.length) begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants, street: true });
       });
@@ -888,6 +908,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (game.state === 'play') { updateDowned(dt); if (!S) updateFx(dt); }
     if (!S) return;
     const paused = game.state !== 'play';
+    if (!paused) clearShot(dt);
     root.hidden = paused;
     if (paused) return;
     S.t += dt;
