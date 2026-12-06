@@ -623,7 +623,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
     if (document.activeElement !== elNameIn) elNameIn.value = readName();
     const act = (k, t) => `<button class="gx-act" data-nav data-gx="${k}" type="button"><i class="pdk" data-k="Y"></i><span>${esc(t)}</span></button>`;
-    elSide.innerHTML = (step === 2 && ob ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) : '');
+    elSide.innerHTML = (step === 4 && ob ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) : '');
     $('.gx-drag').textContent = '⟲ ' + tr('drag');
   }
   function paintTree() {   // Mezzi: Targa cards 126 x 44, five columns 141 apart (690 across, as the four of 162 were before the bus), rows 49
@@ -1036,6 +1036,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       const col = id => PALETTE.find(p => p.id === id).color;
       garage.setLivery(customLivery(col(pick(BODY_IDS)), Math.random() < 0.3 ? null : col(pick(TRIM_IDS))), sel);
     }
+    if (ob) { const gift = pending; hv = null; pending = gift; ob.kept.vehicle = false; if (!ob.gift) ob.chosen.vehicle = true; sfx('tick'); paintAll(); showPreview(); return; }   // the first-run vehicle step (the owner, 6 December 2026): only the colour, the present on show stays
     for (const pid of categoriesFor(sel).flatMap(c => c.parts || [])) {
       if (pid === 'swim' || pid === 'fly' || pid === 'cafudda') continue;
       if (TREES[pid]) { const mine = treeNodes(pid, sel).filter(n => garage.ownsNode(pid, n.id)); garage.setNode(pid, !mine.length || Math.random() < 0.4 ? '' : pick(mine).id, sel); continue; }
