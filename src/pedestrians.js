@@ -962,6 +962,7 @@ export function createPedestrians(env) {
   }
   function arrive(i) {
     const k = GKND[i], v = VAR[i];
+    if (k === K_BOARD) { ACT[i] = 0; AGE[i] = -999; return; }   // on the bus: gone (the despawn pass takes them)
     ACT[i] = 2; ST[i] = IDLE; STEER[i] = 0;
     TMR[i] = k === 1 ? rand(8, 25) : k === 2 ? rand(12, 45) : k === 3 ? rand(15, 60) : k === 7 ? rand(4, 12) : k === K_CHAT ? rand(10, 28) : rand(6, 20);
     THT[i] = Math.atan2(FX[i] - X[i], FZ[i] - Z[i]);
@@ -973,15 +974,45 @@ export function createPedestrians(env) {
   function goTo(i, x, z, dt10) {
     GT[i] -= dt10;
     const dx = GX[i] - x, dz = GZ[i] - z, d = hyp2(dx, dz);
-    if (d < 0.6) { arrive(i); return true; }
+    const board = GKND[i] === K_BOARD;
+    if (d < (board ? 1.2 : 0.6) || (board && GT[i] <= 0 && d < 5)) { arrive(i); return true; }
     if (GT[i] <= 0) { ACT[i] = 0; return false; }
     let t = Math.atan2(dx, dz);
+    if (board && d < 5) { THT[i] = t; NUDGE[i] = 0; return true; }   // the last steps off the kerb to the door, straight
     if (!cell(x + Math.sin(t) * 1.0, z + Math.cos(t) * 1.0)) t = bestHeading(x, z, t, TURN_OFFS, 4, GP[ZN[i]]);
     THT[i] = t;
     const px = Math.cos(t), pz = -Math.sin(t), l = cell(x + px * 0.95, z + pz * 0.95), r = cell(x - px * 0.95, z - pz * 0.95);
     NUDGE[i] = !l && r ? -0.4 : l && !r ? 0.4 : 0;
     return true;
   }
+
+  // A bus pulls in at a stop (src/traffic.js 'pd-bus-stop'): whoever waits there within 14 m walks to the front door and gets on, and one or two get off and walk away.
+  // The door is on the side of the bus that has the pavement.
+  const K_BOARD = 8;
+  addEventListener('pd-bus-stop', e => { const d = e.detail; if (d && Number.isFinite(d.x) && hyp2(d.x - car.x, d.z - car.z) < 160) busStop(d); });
+  function busStop(d) {
+    const fx = Math.sin(d.h), fz = Math.cos(d.h);
+    let sx = Math.cos(d.h), sz = -Math.sin(d.h);
+    const ca = cell(d.x + fx * 2.5 + sx * 2.4, d.z + fz * 2.5 + sz * 2.4), cb = cell(d.x + fx * 2.5 - sx * 2.4, d.z + fz * 2.5 - sz * 2.4);
+    if (cb === 1 && ca !== 1 || !ca && cb) { sx = -sx; sz = -sz; }
+    const gx = d.x + fx * 2.5 + sx * 1.6, gz = d.z + fz * 2.5 + sz * 1.6;
+    let n = 0;
+    for (let i = 0; i < N.n && n < 6; i++) {
+      if (!BUS[i] || ST[i] >= DODGE || RX[i] || (X[i] - gx) ** 2 + (Z[i] - gz) ** 2 > 196) continue;
+      ACT[i] = 1; GKND[i] = K_BOARD; GX[i] = gx; GZ[i] = gz; FX[i] = d.x; FZ[i] = d.z; GT[i] = Math.min(d.t, 9); ST[i] = WALK; V0[i] = Math.max(V0[i], 1.4); POSEF[i] = 0; BUS[i] = 0; n++;
+    }
+    const off = Math.random() < 0.75 ? 1 + (Math.random() < 0.4 ? 1 : 0) : 0;
+    for (let k = 0; k < off && N.n < CAP; k++) {
+      const ox = gx + sx * (1 + k * 0.6) - fx * k * 0.7, oz = gz + sz * (1 + k * 0.6) - fz * k * 0.7, cl = cell(ox, oz);
+      if (cl !== 1 && cl !== 2) continue;
+      const i = addAgent(ox, oz, cl, zoneCode(ox, oz), false, Math.atan2(sx, sz), 0);
+      if (i >= 0) { THT[i] = TH[i] = Math.atan2(sx, sz) + rand(-0.6, 0.6); AGE[i] = 5; }
+    }
+  }
+  // A crash of the lapa (a car sent flying, a smashed wall or fence, a hard knock on a wall) is seen by the street like a knocked-over person.
+  addEventListener('pd-chaos', e => { const k = e.detail?.kind; if (!car.onFoot && (k === 'yeet' || k === 'knock' || k === 'hitcop' || k === 'wall' || k === 'fence')) stimulus('crash', car.x, car.z, 22); });
+  let scrape0 = 0;
+  function crashWatch() { const s = car.scrape || 0; if (!car.onFoot && s > 7 && scrape0 <= 7) stimulus('crash', car.x, car.z, 18); scrape0 = s; }
 
   // ======================================================================== behaviour
   let agents = [], carSpd = 0;
@@ -1260,7 +1291,7 @@ export function createPedestrians(env) {
     carSpd = hyp2(car.vx, car.vz);
     stepDodgeChecks(dt);
     if (stimT.slap > 0) stimT.slap -= dt; if (stimT.crash > 0) stimT.crash -= dt; if (stimT.horn > 0) stimT.horn -= dt; if (grudgeT > 0) grudgeT -= dt;
-    rainK = 1 + 0.3 * (WX.precip || 0);
+    rainK = 1 + 0.3 * (WX.precip || 0); crashWatch();
     standT = car.onFoot && carSpd < 0.3 ? standT + dt : 0; if (talkT > 0) talkT -= dt;
     if (car.onFoot && gameRef?.state === 'play' && (eyeT -= dt) <= 0) { eyeT = 0.25; noticeWalker(); }
 
@@ -1976,7 +2007,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; } return { n: N.n, rx, act, at, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police.js, src/gags.js) use this API
   return api;
