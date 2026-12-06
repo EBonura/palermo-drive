@@ -2555,7 +2555,10 @@ function* generate(S, BUD) {
       // which is what lets a car the lapa moved be found again (PARKED_MOVED).
       const pk = r.pk || '--', r0 = rng(S.seed3 + ri * 7919), only = r0() < 0.5 ? 1 : -1;   // on a narrow street one side takes the cars
       const rb = rng(S.seed3 + ri * 7919 + 5101), mid = at(len / 2); seg = 0;
-      const blue = SIGNAGE_BAYS && !r.br && !r.tn && BLUE_ZONES.has(zoneOf(mid[0], mid[1])) && rb() < BLUE_SHARE && !/Regione Siciliana/.test(r.n || '');
+      // the AMAT paid belt reaches the avenues only as far as Notarbartolo and Lazio: the Viale Regione Siciliana, Viale Leonardo da Vinci, Viale del Fante and the streets
+      // beyond (Strasburgo, San Lorenzo) are free, and the photos show cars on the kerbs and pavements there, no paint
+      const blueZone = (x, z, n) => { const zn = zoneOf(x, z); return BLUE_ZONES.has(zn) && !(zn === 'avenue' && hyp2(x, z) > 3000) && !/Regione Siciliana|Leonardo da Vinci|Viale del Fante/.test(n || ''); };
+      const blue = SIGNAGE_BAYS && !r.br && !r.tn && blueZone(mid[0], mid[1], r.n) && rb() < BLUE_SHARE;
       const blueCol = blueCols[Math.floor(rb() * 4)], blueShade = 0.8 + rb() * 0.2;
       if (!blue && carCount >= PK_CAP) continue;
       for (const sg of [1, -1]) {
