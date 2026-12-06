@@ -117,6 +117,7 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | Cara Ninfa (`sidera-cara-ninfa`) | Sidéra (Sangue Acido Dischi) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
 | won't make a sound (`adamel333-wont-make-a-sound`, silence at the end removed) | adamel333 | WAV file sent by the artist for Palermo Drive through WeTransfer on 1 December 2026 |
 | Lacrima (`nudi-a-palermo-lacrima`) | Nudi a Palermo | MP3 sent by the band by email for Palermo Drive on 4 December 2026 |
+| Prima che il cielo si chiuda (`kid-gamma-prima-che-il-cielo-si-chiuda`) | Kid Gamma | WAV file sent by the artist for Palermo Drive on 6 December 2026 |
 
 ## Cassette (The Sicilian Wanderer)
 
