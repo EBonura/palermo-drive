@@ -1,4 +1,5 @@
-// The rules of a Sfida, the street duel (design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r).
+// The rules of a Sciarra, the street fight (the owner named it, 6 Dec 2026; design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r). The code still calls it sfida.
+// One player against one or more foes (d.foes): the more people the player slapped, the more come, and others join during the fight (src/sfida.js).
 // Pure: no three.js and no DOM, so a whole fight can be played in node. src/sfida.js puts it on the street and runs the clock.
 //   ATB       (the owner, 6 December 2026: "Can we use an ATB?") each fighter has a time bar that fills in atb seconds; a full bar is one action.
 //             The bars belong to src/sfida.js; here are only the numbers (atb) and what happens when one fills (charge) or is spent (act).
@@ -36,7 +37,7 @@ export const MOVES = {
 // lines: [it, en] said at the start, when they win and when they lose
 export const TYPES = {
   picciottu: {
-    it: 'Picciottu', en: 'Picciotto', variants: ['ragazzo', 'tuta'], style: 'manu', pac: 28, atb: 3.1, cycle: ['buaffa', 'vuciata', 'timpuluni'],
+    it: 'Picciottu', en: 'Picciotto', the: ['U picciottu', 'The picciotto'], variants: ['ragazzo', 'tuta'], style: 'manu', pac: 28, atb: 3.1, cycle: ['buaffa', 'vuciata', 'timpuluni'],
     hello: ['E allura? Facemu na sfida!', 'Well then? Let’s settle it!'], won: ['E chistu fussi u sfidanti?', 'And that was the challenger?'], lost: ['Bbonu, bbonu, mi nni vaju!', 'Fine, fine, I am going!'],
   },
 };
@@ -44,39 +45,58 @@ export const PLAYER = { style: 'cori', pac: 40, atb: 2.6, moves: ['buaffa', 'tim
 
 // blessed: the Santuzza's miracle is on (src/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
-export function createDuel(type, { blessed = false } = {}) {
+export const MAX_FOES = 4;
+// a foe: k is its place in d.foes (and in the ring); joined: came in during the fight (a little slower, so a crowd is not a wall of hits)
+function newFoe(d, type, joined) {
   const t = TYPES[type]; if (!t) throw new Error('no such opponent: ' + type);
+  const k = d.foes.length, slow = 1 + 0.2 * k;
+  return { side: 'them', k, type, style: t.style, pac: t.pac, max: t.pac, step: k, weak: 0, atb: t.atb * slow, down: false, joined: !!joined };
+}
+export function createDuel(type, { blessed = false, foes = 1 } = {}) {
   const pac = PLAYER.pac + (blessed ? BLESS_PAC : 0);
-  return {
+  const d = {
     blessed,
     type,
     you: { side: 'you', style: PLAYER.style, pac, max: pac, sciatu: blessed ? SCIATU_MAX : SCIATU_START, app: 0, moves: PLAYER.moves.slice(), weak: 0, atb: PLAYER.atb },
-    them: { side: 'them', style: t.style, pac: t.pac, max: t.pac, step: 0, weak: 0, atb: t.atb },
+    foes: [],
     over: null, actions: 0,
   };
+  for (let i = 0; i < Math.max(1, Math.min(MAX_FOES, foes)); i++) d.foes.push(newFoe(d, type, false));
+  return d;
 }
+// someone joins the fight ("X chiamò so cucinu"): returns the new foe's index, or -1 when the ring is full or the fight is over
+export function addFoe(d, type) {
+  if (d.over || alive(d).length >= MAX_FOES || d.foes.length >= 8) return -1;
+  d.foes.push(newFoe(d, type, true)); return d.foes.length - 1;
+}
+export const alive = d => d.foes.filter(f => !f.down);
 
 // what a move would take off the target now: { per, hits, total, m }
 export function damage(moveId, atk, def) {
   const mv = MOVES[moveId], m = mult(mv.style, def.style), per = Math.max(1, Math.round(mv.dmg * m)), hits = mv.hits || 1;
   return { per, hits, total: Math.max(1, per * hits - atk.weak), m };
 }
-// the opponent's next move, as its balloon shows it: { move, total, m }
-export function intent(d) {
-  const cyc = TYPES[d.type].cycle, move = cyc[d.them.step % cyc.length], dm = damage(move, d.them, d.you);
+// foe i's next move, as its balloon shows it: { move, total, m }
+export function intent(d, i) {
+  const f = d.foes[i], cyc = TYPES[f.type].cycle, move = cyc[f.step % cyc.length], dm = damage(move, f, d.you);
   return { move, total: dm.total, m: dm.m };
 }
 export const canUse = (d, moveId) => !d.over && (moveId === FINALE ? d.you.app >= APPLAUSU_MAX : d.you.moves.includes(moveId) && MOVES[moveId].cost <= d.you.sciatu);
 const applaud = (d, n) => { d.you.app = Math.min(APPLAUSU_MAX, d.you.app + n); };
 // a bar has filled: the player catches their breath
 export function charge(d, side) { if (side === 'you') d.you.sciatu = Math.min(SCIATU_MAX, d.you.sciatu + SCIATU_CHARGE); }
+function settle(d, ev, def) {
+  if (def.side === 'you') { if (def.pac <= 0) { d.over = 'them'; ev.over = 'them'; } return; }
+  if (def.pac <= 0) { def.down = true; ev.down = true; if (!alive(d).length) { d.over = 'you'; ev.over = 'you'; } }
+}
 
-// one action, spending a full bar. side 'them' ignores moveId and plays its intent. Returns what happened, for the show:
-// { side, move, hits: [n, ...], total, m, bis, drained, over } (bis: the attacker's bar comes back BIS_REFILL full)
-export function act(d, side, moveId) {
+// one action, spending a full bar. side 'you': the player's moveId on foe i; side 'them': foe i plays its intent (moveId ignored). Returns what happened, for the show:
+// { side, i, move, hits: [n, ...], total, m, bis, drained, down (foe i went down), over } (bis: the attacker's bar comes back BIS_REFILL full)
+export function act(d, side, moveId, i) {
   if (d.over) return null;
-  const atk = side === 'you' ? d.you : d.them, def = side === 'you' ? d.them : d.you;
-  if (side === 'them') { moveId = intent(d).move; d.them.step++; }
+  const foe = d.foes[i]; if (!foe || foe.down) return null;
+  const atk = side === 'you' ? d.you : foe, def = side === 'you' ? foe : d.you;
+  if (side === 'them') { moveId = intent(d, i).move; foe.step++; }
   else { if (!canUse(d, moveId)) return null; d.you.sciatu -= MOVES[moveId].cost; if (moveId === FINALE) d.you.app = 0; }
   const mv = MOVES[moveId], dm = damage(moveId, atk, def), hits = Array(dm.hits).fill(dm.per);
   hits[0] = Math.max(0, hits[0] - atk.weak); if (dm.hits === 1) hits[0] = dm.total;   // the push of a Timpulata comes off the first hit
@@ -86,22 +106,22 @@ export function act(d, side, moveId) {
   let drained = 0;
   if (mv.drain && def.side === 'you') { drained = Math.min(mv.drain, def.sciatu); def.sciatu -= drained; }
   d.actions++;
-  const ev = { side, move: moveId, hits, total: dm.total, m: dm.m, bis: dm.m > 1, drained, over: null };
+  const ev = { side, i, move: moveId, hits, total: dm.total, m: dm.m, bis: dm.m > 1, drained, down: false, over: null };
   if (side === 'you' && moveId !== FINALE) applaud(d, APP_GAIN.act + (ev.bis ? APP_GAIN.bis : 0)); else if (side === 'them') applaud(d, APP_GAIN.hurt);
-  if (def.pac <= 0) { d.over = side; ev.over = side; }
+  settle(d, ev, def);
   return ev;
 }
-// a timed tap on hit k of ev (src/sfida.js judges the timing): 'precisu' on the player's own hit, 'paratu' on the opponent's. Changes ev.hits[k], ev.total and the
+// a timed tap on hit k of ev (src/sfida.js judges the timing): 'precisu' on the player's own hit, 'paratu' on a foe's. Changes ev.hits[k], ev.total and the
 // defender's Pacienza (a Paratu can take back a KO that act() had given). Returns how much changed
 export function tap(d, ev, k, kind) {
-  const def = ev.side === 'you' ? d.them : d.you;
+  const foe = d.foes[ev.i];
   if (kind === 'precisu' && ev.side === 'you') {
-    const n = Math.min(PRECISU, def.pac); def.pac -= n; ev.hits[k] += n; ev.total += n; if (ev.move !== FINALE) applaud(d, APP_GAIN.precisu);
-    if (def.pac <= 0) { d.over = 'you'; ev.over = 'you'; }
+    const n = Math.min(PRECISU, foe.pac); foe.pac -= n; ev.hits[k] += n; ev.total += n; if (ev.move !== FINALE) applaud(d, APP_GAIN.precisu);
+    settle(d, ev, foe);
     return n;
   }
   if (kind === 'paratu' && ev.side === 'them') {
-    const n = Math.floor(ev.hits[k] / 2); def.pac += n; ev.hits[k] -= n; ev.total -= n; applaud(d, APP_GAIN.paratu);
+    const def = d.you, n = Math.floor(ev.hits[k] / 2); def.pac += n; ev.hits[k] -= n; ev.total -= n; applaud(d, APP_GAIN.paratu);
     if (def.pac > 0 && d.over === 'them') { d.over = null; ev.over = null; }
     return n;
   }
