@@ -83,12 +83,12 @@ if (m === 'mix') {
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (o.isSprite && q.get('driver') === '0') o.visible = false; });
   note = JSON.stringify({ ...templateStats(look), palette: rig.tpl.pal.length });
 } else {
-  const { buildModels, makeMaterial } = await import('../assets/traffic/models.js');
+  const { buildModels, makeMaterial, withCabins } = await import('../assets/traffic/models.js');
   const { buildParametricTrafficGeometry, VEHICLE_FAMILIES } = await import('../src/vehicles/parametric-vehicles.js');
   const { buildPoliceModels } = await import('../assets/traffic/police-models.js');
   const { buildParkedModels } = await import('../assets/traffic/models.js');
   const geo = VEHICLE_FAMILIES[m] ? buildParametricTrafficGeometry(m, q.get('lod') === '0' ? { lodLevel: 0 } : { lodLevel: 1, shell: true })
-    : q.get('parked') ? buildParkedModels()[m] : buildModels()[m] || buildPoliceModels()[m];   // &parked=1: the lighter copy that stands along the kerbs (src/props.js)
+    : q.get('parked') ? buildParkedModels()[m] : withCabins(buildModels)[m] || withCabins(buildPoliceModels)[m];   // &parked=1: the lighter copy that stands along the kerbs (src/props.js); a moving one is built with its cabin, as src/traffic.js builds it
   if (!geo) throw new Error('no model ' + m);
   const N = +q.get('n') || 1, cols = (q.get('col') || 'f2f2f0').split(',');   // &n=5: a row of them (one draw), &col=a,b,c their paints
   const mesh = new THREE.InstancedMesh(geo, makeMaterial(), N);
@@ -103,7 +103,7 @@ if (m === 'mix') {
     renderer.render(scene, cam0);   // (the crowd takes the renderer from its first draw)
     for (let k = 0; k < 300 && !peds.stats.atlas.loaded; k++) await new Promise(r => setTimeout(r, 50));   // its atlas (assets/peds/lpc)
     peds.update(0.016, cam0);
-    window.__people = cam => { peds.occupantsBegin(cam); for (let i = 0; i < N; i++) seatPeople(peds, geo.userData.seats, ids[i] ?? i, mesh.instanceMatrix.array, i * 16, 0, 1); peds.occupantsEnd(); };
+    window.__people = cam => { peds.occupantsBegin(cam); for (let i = 0; i < N; i++) seatPeople(peds, geo.userData.seats, ids[i] ?? i, mesh.instanceMatrix.array, i * 16, 0, 1, geo.userData.crew); peds.occupantsEnd(); };
     window.__peds = peds;
   }
 }

@@ -18,13 +18,13 @@ import { footBlocksVehicleStep, FOOT_RADIUS } from './foot-collisions.js';
 import { resolveParkedContact } from './vehicle-contact.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
-import { buildModels, makeMaterial, busSignGeometry } from '../assets/traffic/models.js';
+import { buildModels, buildModel, withCabins, makeMaterial, busSignGeometry } from '../assets/traffic/models.js';
 import { prebake } from './vehicles/car-prebake.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';
 import { OCCUPANTS } from './vehicles/surface.js';
 import { seatPeople } from './vehicles/cabin.js';   // Marco's car families: traffic draws only their outside (shell)
 import { BUS_ROUTES, BUS_STOPS } from '../assets/traffic/bus-routes.js';
-import { buildPoliceModels, makePoliceDecal } from '../assets/traffic/police-models.js';
+import { buildPoliceModels, buildPoliceModel, makePoliceDecal } from '../assets/traffic/police-models.js';
 import { makeCarrettoDecal } from '../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
 import { createPolice, createBeacons } from './police.js';   // wanted system, police chase, siren, HUD
 import { FOOT } from './player-footprint.js';                    // the player's collision circles (car.foot: the lorry has four)
@@ -236,8 +236,11 @@ export function createTraffic(env) {
   }
 
   // ---------- instanced meshes ----------
-  const MODELS = buildModels(), MAT = makeMaterial();
-Object.assign(MODELS, buildPoliceModels());
+  // the moving cars of the traffic's own (panda, punto, smart, taxi, van and the patrol cars) are built with their cabin, as the families are (src/vehicles/cabin.js)
+  const MODELS = withCabins(buildModels), MAT = makeMaterial();
+Object.assign(MODELS, withCabins(buildPoliceModels));
+  // a car of those once it is taken (by the player or by another one, src/remotes.js): built again without the cabin, the first time, so nobody empty shows through its glass
+  const PLAIN = {}, plain = m => MODELS[m].userData.seats && !FULL[m] ? PLAIN[m] || (PLAIN[m] = buildModel(m) || buildPoliceModel(m) || MODELS[m]) : MODELS[m];
   for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
   // The stolen one is built whole (cabin, spokes, discs): the player sits in it. Asked of a worker while the player on foot is near one (src/vehicles/car-prebake.js),
   // and built here at the theft only if that answer is not in.
@@ -250,7 +253,7 @@ Object.assign(MODELS, buildPoliceModels());
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
     m.instanceColor.setUsage(THREE.DynamicDrawUsage);
     m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
-    m.userData.seats = MODELS[name].userData.seats || null;   // a car whose cabin shows: where its people sit (writeInstances)
+    m.userData.seats = MODELS[name].userData.seats || null; m.userData.crew = MODELS[name].userData.crew || 0;   // a car whose cabin shows: where its people sit and who they are (writeInstances)
     m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;   // named for the measuring tools (src/bench.js hides the traffic by it)
   }
   const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
@@ -1220,7 +1223,7 @@ Object.assign(MODELS, buildPoliceModels());
       if (S && occ && seen) {
         const dx = px - ocx, dz = pz - ocz, d2 = dx * dx + dz * dz;
         if (d2 < OCC_R * OCC_R) {
-          seatPeople(occ, S, v.id, A, o, v.h, Math.min(1, (OCC_R * OCC_R - d2) * OCC_FADE));
+          seatPeople(occ, S, v.id, A, o, v.h, Math.min(1, (OCC_R * OCC_R - d2) * OCC_FADE), m.userData.crew);
         }
       }
       if (v.name === 'bus') (m === MESH.bus ? SIGN_ROW : SIGN_ROW_O).array[n] = v.plan ? v.plan.row : v.row || 0;
@@ -1625,7 +1628,7 @@ Object.assign(MODELS, buildPoliceModels());
       if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
       if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
-      return { model, geometry: MODELS[model], material: MAT, extras };
+      return { model, geometry: plain(model), material: MAT, extras };
     },
     takeVehicle(v) {
       const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;
@@ -1636,7 +1639,7 @@ Object.assign(MODELS, buildPoliceModels());
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
-      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: FULL[model] ? FULL[model]() : MODELS[model], material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: FULL[model] ? FULL[model]() : plain(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
       // taking a patrol's car brings the police (at least three sirens); taking a picciotto's scooter counts with his quarter, not with them
       if (v.cop && v.cop.mob) dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'steal', amt: 8 } }));
       else if (v.cop || model === 'polizia' || model === 'carab' || model === 'apePol') police.chaos('steal');

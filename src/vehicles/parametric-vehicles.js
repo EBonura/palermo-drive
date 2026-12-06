@@ -1266,9 +1266,10 @@ function toneWheels(geometry) {
 }
 
 // The cabin that shows through the glass, from the family's own numbers.
-function cabinOf(family) {
-  const ref = defineChassisReference(family).cockpit, L = family.dimensions[2];
-  return { eye: ref.driverEye, halfWidth: ref.cabinInnerHalfW, yFoot: family.beltlineHeight - 0.06, z0: -L / 2 + 0.12, z1: family.wheelbase / 2 - 0.3 };
+// front ("occupants": "front", the delivery van): the two front seats only, and 0.4 m further forward, over the front axle as a van's are, or the long roof hides their heads
+function cabinOf(family, front = false) {
+  const ref = defineChassisReference(family).cockpit, L = family.dimensions[2], [ex, ey, ez] = ref.driverEye;
+  return { eye: [ex, ey, front ? ez + 0.4 : ez], halfWidth: ref.cabinInnerHalfW, yFoot: family.beltlineHeight - 0.06, z0: -L / 2 + 0.12, z1: family.wheelbase / 2 - 0.3, front };
 }
 // The glass of a car whose cabin shows: lighter towards the roof, where the sky comes in through the far windows, darker at the waist. In the colours: no triangle is added.
 const PANE_SKY = new THREE.Color('#5b6f80').toArray();
@@ -1299,7 +1300,7 @@ export function buildParametricTrafficGeometry(familyId, options = {}) {
   const surface = VSURF && family.surface ? family.surface : null;   // a family with a `surface` block says what its vertices are made of (src/vehicles/surface.js)
   // The seats and the floor behind the glass (src/vehicles/cabin.js): only in the traffic's shell, only for a family that asks, not on the low tier. The people in the
   // seats are sprites the traffic draws; geometry.userData.seats says where.
-  const people = options.shell && surface?.occupants && OCCUPANTS && options.occupants !== false ? addCabin(car.root, cabinOf(family)) : null;
+  const people = options.shell && surface?.occupants && OCCUPANTS && options.occupants !== false ? addCabin(car.root, cabinOf(family, surface.occupants === 'front')) : null;
 
   try {
     const fallbackColor = new THREE.Color('#cccccc');

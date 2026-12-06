@@ -40,7 +40,7 @@ const CLASS = [
   [0.9, 0, 0, 0],         // the seats and the floor behind it
 ];
 export const mirrorOf = c => CLASS[c][2];
-export const PANE_DEPTH = 1.0;   // metres: less than a cabin is wide, so what stands beyond the car never shows through it
+export const PANE_DEPTH = 1.8;   // metres: enough for the front row to show through the rear glass of a chase camera (1.0 hid them from behind), about a cabin's width, so little beyond the car shows through it
 // Roughness: paint and lenses stay at the material's old 0.5. Their sharp mirror is THE MIRROR below, a few lines in the pixel and no texture read; three's own reflection is then
 // taken from the same small blurred level of the sky map as before (in the software renderer a lower roughness alone cost a quarter more time over the car's pixels:
 // sharper levels of the map). From 0.8 up src/shading.js skips that lookup altogether: the plastics, the rubber and the cabin are cheaper than before.
