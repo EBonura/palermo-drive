@@ -909,7 +909,7 @@ Object.assign(MODELS, buildPoliceModels());
         if ((v.cur + k) % n === st.i) {
           const gap = d0 + st.t - L2 + 3.5;
           if (gap < -2) v.si++;
-          else if (gap < 70) { interact(gap, 0, null); if (sp < 0.4 && gap < 4) { v.dwell = 6 + Math.random() * 6; } }
+          else if (gap < 70) { interact(gap, 0, null); if (sp < 0.4 && gap < 4) { v.dwell = 6 + Math.random() * 6; dispatchEvent(new CustomEvent('pd-bus-stop', { detail: { x: v.x, z: v.z, h: v.h, t: v.dwell } })); } }   // the people at the stop get on (src/pedestrians.js)
           break;
         }
         d0 = k === 0 ? rem : d0 + route[k].len; // distance to the start of route[k + 1]
