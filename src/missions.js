@@ -797,7 +797,12 @@ function build(env) {
     if (foot !== leash.foot) { leash.foot = foot; if (foot && !leash.out) leash.t = LEASH_T; }   // stepping out starts the count; getting back in while far away keeps the one that was running
     if (!leash.out && (d > A.r || foot)) { leash.out = true; if (!foot) leash.t = LEASH_T; }
     else if (leash.out && !foot && d < A.r - LEASH_BACK) { leash.out = false; leash.t = LEASH_T; hud.leash(false); }
+    // following the arrow back never runs the count out: a missed turn on a divided road (Via Crispi below the Cala) can send the way round a U-turn far outside the
+    // corridor; while the lapa is on the guide's line and the way left to the place keeps getting shorter, the count waits
+    const gs = guide.has() ? guide.state() : null, rem = gs && gs.len ? gs.len - gs.s0 : null, coming = !foot && rem !== null && leash.rem != null && gs.d < 30 && leash.rem - rem > 1.5 * dt;
+    leash.rem = rem;
     if (!leash.out) return;
+    if (coming) { leash.t = LEASH_T; hud.leash(false); return; }
     leash.t -= dt;
     if (foot) hud.leash(true, T('Acchiana arrè! ', 'Get back in! ') + Math.max(0, Math.ceil(leash.t)), T('Sennò è piersu', 'Or the job is lost'));   // DRAFT words for the owner
     else hud.leash(true, T("Cosa nùtile unni stai jeannu? ", 'Where are you going, you useless thing? ') + Math.max(0, Math.ceil(leash.t)), T('Tuinna ccà ai a finiri a missioni!!!', 'Come back, you have to finish the mission!!!') + ' · ' + Math.round(Math.max(0, d - A.r + LEASH_BACK) / 10) * 10 + ' m');
