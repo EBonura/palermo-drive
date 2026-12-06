@@ -1,6 +1,6 @@
 // The Shakalab dancehall of Piazza Magione: every night (from 21:00 to 03:00, window event 'pd-time' {hour}) the Palermo reggae and dancehall crew Shakalab play on a stage on the big lawn of the
 // piazza, east of the church of the Magione, between the garden's paths: a sound system of stacked speaker boxes, a truss with their banner and a string of bulbs, a DJ at the decks, the four
-// singers on the stage (Jahmento, Davide Lorrè, Br1 and Marcolizzo: the cast entries shaka_* of assets/peds/sprites.js) and a crowd in front of it dancing to the beat.
+// singers on the stage (Br1, Jahmento, Davide Lorrè and Marcolizzo, left to right as in their 2023 press photo, names confirmed by the crew: the cast entries shaka_* of assets/peds/sprites.js) and a crowd in front of it dancing to the beat.
 // Nothing is made until the camera is within SPAWN_R metres in the night; all of it goes again when the camera is far or the night is over. ?dancehall=on keeps it on at any hour,
 // ?dancehall=off takes it out, ?dancehall=x,z,deg puts it somewhere else (the middle of the crowd and the bearing from it to the stage, degrees from +z towards +x): it can be moved to
 // another piazza by changing SPOT below.
@@ -18,7 +18,7 @@ export const DANCEHALL = { api: null };   // the sound system mission (src/job-s
 const SPOT = [776, 156, 216];      // the middle of the crowd on the lawn of Piazza Magione (x, z) and the bearing to the stage (degrees from +z towards +x): in the big walled bed east of the church, the stage at its north-west end facing down the length of it
 const SONG = null, SONG_TITLE = '', BPM = 92;   // the crew's track (a file of assets/music) and its tempo, when it comes; BPM also paces the silent dance
 const SPAWN_R = 130, DROP_R = 170, NEAR = 12, FAR = 140, HEAR = 50;
-const CREW = ['shaka_lorre', 'shaka_jahmento', 'shaka_br1', 'shaka_marcolizzo'];
+const CREW = ['shaka_br1', 'shaka_jahmento', 'shaka_lorre', 'shaka_marcolizzo'];
 const CROWD_EXTRA = ['nightboy', 'nightgirl', 'nightboy2', 'nightgirl2', 'nightgirl3', 'ragazzo', 'ragazzo2', 'teen', 'teen2', 'skinny', 'tuta', 'glam1', 'glam2', 'glam3', 'hooded', 'metal_vest', 'metal_f',
   'shopper', 'borsa', 'signora', 'signora2', 'nonno', 'coppola2', 'suit', 'tifoso', 'tifosa', 'amico1_giacca', 'amico2_giacca', 'amico1_tuta', 'amico2_tuta', 'cameriere'];   // the young of the night and everybody else of Palermo, besides the dancers of the cast
 const CROWD_MAX = 320, GAP = 0.74, HALF_MAX = 12.8;   // the crowd: at most CROWD_MAX people, never nearer each other than GAP metres, never wider than HALF_MAX either side (the walls of the lawn's bed)
