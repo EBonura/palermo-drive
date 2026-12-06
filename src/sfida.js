@@ -5,12 +5,13 @@
 //   env: { scene, camera, car, pedestrians, groundY, floorY (the walking surface: kerbs and raised beds included), shout, sfx, shake(k), swing(contact) -> bool (the player's own slap, src/slap.js via main.js), game }
 // While one is open the player stands on their mark (main.js skips walkPhysics), the camera is ours, the street HUD steps aside (html.pd-sfida), and the opponent and the crowd are
 // scripted people of the street (pedestrians.spawnScripted). The ring's dressing (crates, chairs, poles, string lights) is a handful of instanced boxes made here and thrown away after.
-// ATB (the owner, 6 Dec 2026): both time bars fill all the time; a full bar is one action. Tempu "aspetta" (wait) freezes them while the player chooses (in-panel switch, pad Y, key T).
+// ATB (the owner, 6 Dec 2026): both time bars fill all the time; a full bar is one action. They always wait: the clock stops while the player chooses (no switch, the owner 6 Dec 2026).
 import * as THREE from 'three';
 import { createSlap } from './slap.js';
 import { T } from './lang.js';
 import { nearAlbero } from './albero-falcone.js';
-import { createDuel, act, charge, flee, intent, canUse, tap, addFoe, MAX_FOES, APPLAUSU_MAX, FINALE, MOVES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { strikeHooks } from './civic-hook.js';
+import { createDuel, act, charge, flee, intent, canUse, tap, power, addFoe, MAX_FOES, APPLAUSU_MAX, FINALE, MOVES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
 const RING_R = 4.2;        // the chalk circle's radius
@@ -23,7 +24,6 @@ const DEBUG = location.search.includes('debug');
 const TAP_WIN = 0.24, LATE_WIN = 0.12, CUE_S = 0.6;   // the timed tap: seconds before contact that count, and how long the closing ring shows
 const HOLD_FLEE = 1;       // seconds Scappa must be held
 const TICKS = 15;          // a Pacienza bar is drawn in ticks, like the Garage's stat bars
-const WAIT_KEY = 'pd.sfida.wait';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nm = o => T(o.it, o.en);
 const styleName = s => T(STYLE_NAME[s][0], STYLE_NAME[s][1]);
@@ -123,6 +123,17 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-qte span { position: absolute; left: 0; top: 46px; transform: translateX(-50%); font: 700 16px/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; -webkit-text-stroke: 3px #120a0e; paint-order: stroke fill; }
 .sf-qte.now .ring { border-color: #7dff8a; border-width: 7px; } .sf-qte.now b { animation: sf-qnow .12s infinite alternate; background: #7dff8a; }
 .sf-qte.lost { opacity: .35; filter: grayscale(1); }
+/* hold and release (the Timpulata's wind-up): a bar over the player, a needle swinging up and down it, the gold zone near the top */
+.sf-wind { position: absolute; left: 50%; top: 27%; transform: translate(-50%, 0); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.sf-wind .lab { font: 700 22px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; color: #fff; white-space: nowrap; -webkit-text-stroke: 3px #120a0e; paint-order: stroke fill; }
+.sf-wind .bar { position: relative; width: min(320px, 70vw); height: 30px; border-radius: 15px; background: #120a0e; border: 3px solid #fff; overflow: hidden; }
+.sf-wind .bar .good { position: absolute; top: 0; bottom: 0; left: 45%; width: 55%; background: #3a2a32; }
+.sf-wind .bar .gold { position: absolute; top: 0; bottom: 0; left: 80%; width: 15%; background: #f5d77a; }
+.sf-wind .bar .ndl { position: absolute; top: -2px; bottom: -2px; left: 0; width: 8px; margin-left: -4px; background: #ff4f8b; border-radius: 3px; }
+.sf-wind .key { min-width: 54px; height: 40px; padding: 0 10px; box-sizing: border-box; border-radius: 20px; display: flex; align-items: center; justify-content: center; background: #ffd25e; color: #120a0e; font: 800 17px/1 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; animation: sf-qnow .35s infinite alternate; }
+.sf-wind.in .bar { border-color: #f5d77a; } .sf-wind.in .lab { color: #f5d77a; }
+.sf-wind.held .key { animation: none; background: #7dff8a; }
+.sf-wind.q-gold .bar { border-color: #f5d77a; } .sf-wind.q-gold .lab { color: #f5d77a; } .sf-wind.q-weak { opacity: .6; } .sf-wind.out { transition: opacity .35s; opacity: 0; }
 @keyframes sf-qnow { from { transform: translate(-50%, -50%) scale(1.08); } to { transform: translate(-50%, -50%) scale(1.22); } }
 .sf-qres { position: absolute; transform: translate(-50%, -50%); font: 700 40px/1 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; -webkit-text-stroke: 4px #120a0e; paint-order: stroke fill; animation: sf-qres .9s forwards; pointer-events: none; }
 .sf-qres.precisu { color: #ffd25e; } .sf-qres.paratu { color: #8fd0ff; } .sf-qres.miss { color: #c9c3c6; font-size: 26px; }
@@ -182,11 +193,11 @@ function art() {
   return ART;
 }
 
-export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, game }) {
+export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, game }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   const root = document.createElement('div'); root.className = 'sf-root'; root.hidden = true; document.body.appendChild(root);
   const theirHand = createSlap({ scene, camera });
-  let waitMode = false; try { waitMode = localStorage.getItem(WAIT_KEY) === '1'; } catch (e) { /* private mode */ }
+  const waitMode = true;   // always "aspetta" (the owner, 6 Dec 2026: no Tempu switch): the clock stops while your bar is full and you choose
   // the Santuzza's miracle (src/job-festino.js fires pd-miracle): for BLESS_S seconds of play a Sfida starts blessed (more Pacienza, full Sciatu; src/sfida-rules.js)
   const BLESS_S = 60; let blessT = 0;
   addEventListener('pd-miracle', () => { blessT = BLESS_S; });
@@ -310,19 +321,19 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       <div class="sf-foes"></div>
       <div class="sf-tapper"></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
       <div class="sf-panel wait"><div class="sf-moves">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div>
-        <div class="sf-side"><button class="sf-time" type="button"></button><button class="sf-flee" type="button">${esc(T('Scappa', 'Run'))}<i></i></button></div></div>`;
+        <div class="sf-side"><button class="sf-flee" type="button">${esc(T('Scappa', 'Run'))}<i></i></button></div></div>`;
     const q = s => root.querySelector(s);
     S.el = {
       you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
       help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), app: q('.sf-app i'), breath: q('.sf-breath'), panel: q('.sf-panel'),
-      cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'), time: q('.sf-time'),
+      cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'),
     };
     S.el.cards.forEach((b, i) => {
       b.addEventListener('click', () => choose(i));
       b.addEventListener('pointerenter', () => { S && (S.focus = i, paintFocus()); });
     });
-    S.el.time.addEventListener('click', toggleWait);
-    S.el.tapper.addEventListener('pointerdown', e => { e.preventDefault(); tapPress(); });
+    S.el.tapper.addEventListener('pointerdown', e => { e.preventDefault(); windPress() || tapPress(); });
+    for (const n of ['pointerup', 'pointercancel']) S.el.tapper.addEventListener(n, () => windRelease());
     const f = S.el.flee;
     f.addEventListener('pointerdown', e => { e.preventDefault(); S && (S.fleeHeld.pointer = true); });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) f.addEventListener(ev, () => { if (S) S.fleeHeld.pointer = false; });
@@ -342,8 +353,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     foe.el = { p, ticks: p.querySelector('.sf-ticks'), n: p.querySelector('small'), atb: p.querySelector('.sf-atb i'), int };
     foe.shown = r.pac;
   }
-  function paintTime() { if (S?.el) S.el.time.innerHTML = `<small>${esc(T('Tempu', 'Time'))}</small>${esc(waitMode ? T('aspetta', 'wait') : T('attivu', 'active'))}`; }
-  function toggleWait() { waitMode = !waitMode; try { localStorage.setItem(WAIT_KEY, waitMode ? '1' : '0'); } catch (e) { /* private mode */ } paintTime(); play('click', 0.6); }
+  function paintTime() {}
   function ticks(el, f, shown) { const on = Math.ceil(f.pac / f.max * TICKS), was = Math.ceil(shown / f.max * TICKS); [...el.children].forEach((i, k) => { i.classList.toggle('on', k < on); i.classList.toggle('lost', k >= on && k < was); }); }
   function paintBars() {
     if (!S?.el) return;
@@ -442,6 +452,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (let k = 0; k < n; k++) if (!spawnFoe(k, variants ? variants[k] : k === 0 ? variant : null, false)) { if (!k) { S = null; return false; } S.duel.foes.length = S.foes.length; break; }
     S.target = S.foes[0];
     car.x = S.you.x; car.z = S.you.z; car.vx = car.vz = car.vf = 0; car.th = Math.atan2(ux, uz);
+    S.swept = sweep?.(x, z, RING_R + 0.8) || 0;   // the owner, 6 Dec 2026: everything in the ring is pushed out (parked cars, scooters, bins: src/props.js sweep)
     arena = makeArena(x, z, a, S.nx, S.nz);
     callCrowd();
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -594,7 +605,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     banner(nm(mv), mine ? 'you' : 'them', styleName(mv.style));
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
-    if (mv.kind === 'slap') playSlap(ev); else if (mv.kind === 'trick') playTrick(ev); else if (mv.kind === 'finale') playFinale(ev); else playShout(ev);
+    if (mine && ev.move === 'timpulata') windUp(ev, () => playSlap(ev)); else if (mv.kind === 'slap') playSlap(ev); else if (mv.kind === 'trick') playTrick(ev); else if (mv.kind === 'finale') playFinale(ev); else playShout(ev);
   }
   function done(ev) {
     if (!S) return;
@@ -611,7 +622,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     // the timed tap: on time (within TAP_WIN before contact, no early press during this cue) = Precisu on your hit, Paratu on theirs; a tap up to LATE_WIN after still counts
     const kind = isYou(def) ? 'paratu' : 'precisu', locked = S.tapLock, onTime = !locked && S.clock - S.tapT <= TAP_WIN;
     S.tapT = -9; S.tapLock = false; S.cueEnd = -1;
-    if (onTime) judge(def, k, ev, kind, false);
+    if (ev.noTap) { /* wound up: no tap on this one */ }
+    else if (onTime) judge(def, k, ev, kind, false);
     else if (!locked) S.late = { def, k, ev, kind, until: S.clock + LATE_WIN };
     else qteResult(T('Prestu!', 'Too early!'), 'miss');
     const n = ev.hits[k], p = chest(def), strong = ev.m > 1, weak = ev.m < 1, big = strong || MOVES[ev.move].big, r = rulesOf(def);
@@ -647,11 +659,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (let i = 0; i < 3; i++) later(0.04 + i * 0.06, () => { if (!S) return; const p = posOf(atk); streak(p.x, floorY(p.x, p.z) + 0.9 + rnd(-0.3, 0.3), p.z); });
     dust(p0.x, p0.z, 3);
     const gp = 0.45, hits = ev.hits;
-    cue(def, 0.28 + 0.11);   // the slap lands CONTACT (src/slap.js, 0.11 s) after the swing starts
+    if (!ev.noTap) cue(def, 0.28 + 0.11);   // the slap lands CONTACT (src/slap.js, 0.11 s) after the swing starts
     later(0.28, () => {
       if (!S) return; o.run = 0;
       hits.forEach((n, k) => later(k * gp, () => {
-        if (k + 1 < hits.length) cue(def, gp + 0.11);   // the next hit's ring
+        if (k + 1 < hits.length && !ev.noTap) cue(def, gp + 0.11);   // the next hit's ring
         if (!S) return;
         const contact = () => { impact(def, k, ev, k === hits.length - 1); return chest(def); };
         if (mine) { if (!swing(contact)) contact(); else play('swish', 0.7); }
@@ -759,6 +771,36 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     else S.tapT = S.clock;
     return true;
   }
+  // hold and release (the owner picked it for the Timpulata, 6 Dec 2026): before the swing, hold Space / A / the screen and a needle swings up and down the power bar;
+  // let go in the gold zone for a harder slap (src/sfida-rules.js power), too soon or too late for a softer one. Never pressed: a plain one. Held too long: it lets go by itself
+  const WIND = { period: 0.9, gold: [0.8, 0.95], good: 0.45, wait: 3.2, hold: 2.7 };
+  function windUp(ev, then) {
+    const el = document.createElement('div'); el.className = 'sf-wind';
+    el.innerHTML = `<span class="lab">${esc(T('Teni… e lassa ’ntô giallu!', 'Hold… let go in the gold!'))}</span><div class="bar"><i class="good"></i><i class="gold"></i><b class="ndl"></b></div><span class="key">${esc(glyph())}</span>`;
+    root.appendChild(el); S.wind = { el, ev, then, t: 0, held: false, ht: 0, v: 0 };
+    if (!S.windSeen) { S.windSeen = true; S.wind.wait = WIND.wait + 1.5; }   // the first one of a fight waits longer, to be read
+  }
+  function windPress() { const w = S?.wind; if (!w) return false; if (!w.held) { w.held = true; w.el.classList.add('held'); play('sf-dash', 0.4); } return true; }
+  function windRelease() { const w = S?.wind; if (!w || !w.held) return false; windEnd(); return true; }
+  function windEnd() {
+    const w = S.wind; S.wind = null;
+    const v = w.v, q = !w.held ? 'good' : v >= WIND.gold[0] && v <= WIND.gold[1] ? 'gold' : v >= WIND.good ? 'good' : 'weak';
+    power(S.duel, w.ev, q); w.ev.noTap = true;   // one prompt per hit: the wind-up replaces the timed tap on this slap
+    w.el.classList.remove('held'); w.el.classList.add('q-' + q);
+    w.el.querySelector('.lab').textContent = q === 'gold' ? T('Pirfettu!', 'Perfect!') : q === 'weak' ? T('Moddu…', 'Soft…') : T('Bonu', 'Good');
+    setTimeout(() => w.el.classList.add('out'), 450); setTimeout(() => w.el.remove(), 850);
+    if (q === 'gold') { play('sf-crit', 0.9); slowmo(0.25, 0.3); S.punch = 0.3; } else play('click', 0.5);
+    w.then();
+  }
+  function updateWind(dt) {
+    const w = S.wind; if (!w) return;
+    w.t += dt;
+    if (w.held) { w.ht += dt; const ph = (w.ht / WIND.period) % 2; w.v = ph < 1 ? ph : 2 - ph; }
+    S.youA.f = -0.35 * w.v; S.youA.roll = 0.12 * w.v;   // leaning back into the wind-up
+    w.el.classList.toggle('in', w.held && w.v >= WIND.gold[0] && w.v <= WIND.gold[1]);   // the needle in the gold: let go now
+    w.el.querySelector('.ndl').style.left = (w.v * 100).toFixed(1) + '%';
+    if (w.held ? w.ht > WIND.hold : w.t > (w.wait || WIND.wait)) { S.youA.roll = 0; windEnd(); }
+  }
   function slowmo(d, k) { if (!S) return; if (S.slow <= 0 || k <= S.slowK) { S.slow = d; S.slowK = k; } }
 
   // the end of the fight: the last foe (or the player) flies, spins, lands flat with stars; the winner hops; the crowd goes wild
@@ -810,12 +852,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function paintEnd() { if (!S?.endEl) return; [...S.endEl.querySelectorAll('button')].forEach(b => b.classList.toggle('focus', S.padSeen)); }
 
   // ---------------------------------------------------------------- the Sciarra in the street: slapped people fight back (the owner, 6 Dec 2026)
-  // Every slap the player lands on someone of the crowd is counted (heat, the last HEAT_S seconds; src/main.js tells the street through pedestrians.stimulus). After a slap, about half
-  // the time (the slapped one, or someone near stepping in for them), the people standing round fight back: they are taken out of the crowd (pedestrians.recruit) and a ring opens in the nearest open area (findRing),
-  // with as many foes as the heat says. Living streets' 'pd-grudge' (someone bold comes back at you) also starts one by the same chance (a capture listener runs before src/brawl.js's).
-  // Never in the Albero Falcone's quiet circle, never within COOL_S of the last one.
-  const HEAT_S = 120, COOL_S = 25, SEARCH_R = 40, DOWN_S = 150;
-  const slaps = []; let lastEnd = -1e9, pending = false;
+  // A runway, not a jump (the owner: "you'd slap, get slapped back, you slap one more time and it triggers"). After a slap on foot, about half the time somebody takes it up:
+  // the one slapped (once they are back on their feet) or someone near stepping in for them. They are taken out of the crowd (pedestrians.recruit), walk up to the player,
+  // slap them back and stand there daring them (DARE_S seconds). Slap them again and the Sciarra starts: the slashes cover the screen and a ring opens in the nearest open
+  // area (findRing) with them and, the more people slapped lately (heat, the last HEAT_S seconds), the more of the people round. Walk off and they go back about their day.
+  // Living streets' 'pd-grudge' (someone bold comes back at you) starts the same runway. Never in the Albero Falcone's quiet circle, never within COOL_S of the last fight.
+  const HEAT_S = 120, COOL_S = 25, SEARCH_R = 40, DOWN_S = 150, DARE_S = 9, BACK_D = 1.15;
+  const slaps = []; let lastEnd = -1e9, pending = false, G = null;   // G: the one who took it up { id, c, v, phase: 'come'|'slap'|'dare'|'go', t }
   const heat = () => { const now = performance.now() / 1000; while (slaps.length && now - slaps[0] > HEAT_S) slaps.shift(); return slaps.length; };
   const STREET_OFF = /[?&]nosciarra\b/.test(location.search);
   const stim0 = pedestrians.stimulus?.bind(pedestrians);
@@ -824,29 +867,82 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (kind === 'slap' && car.onFoot && Math.hypot(x - car.x, z - car.z) < 4) { slaps.push(performance.now() / 1000); maybeFight(x, z, null); }
     return out;
   };
-  addEventListener('pd-grudge', e => { const d = e.detail; if (d.ok) return; if (maybeFight(d.x, d.z, d.v, d.mates || 0)) d.ok = true; }, true);
+  addEventListener('pd-grudge', e => { const d = e.detail; if (d.ok) return; if (maybeFight(d.x, d.z, d.v, d.mates || 0)) d.ok = true; }, true);   // src/brawl.js listens a tick late, so this one hears it first
+  // the player's slap finds the one daring them before anybody of the crowd (src/civic-hook.js, read by src/main.js slapContact)
+  strikeHooks.push((x, z, fx, fz) => {
+    if (!G || G.phase !== 'dare' || !G.c) return null;
+    if (Math.hypot(G.c.x - x, G.c.z - z) > 2.4) return null;   // right in front of you: any slap while they stand there is for them
+    const at = { x: G.c.x, y: floorY(G.c.x, G.c.z) + 1.2, z: G.c.z }; fight(); return at;
+  });
+  const canRun = () => !(STREET_OFF || S || pending || G || game.state !== 'play' || !car.onFoot || performance.now() / 1000 - lastEnd < COOL_S || nearAlbero(car.x, car.z, 40));
+  // a slap (x, z: where it landed) or a grudge (v: the person, already out of the crowd): maybe somebody takes it up. True when the runway starts
   function maybeFight(x, z, v, mates = 0) {   // mates: a pub crowd's own, who join the one slapped at its door (src/pedestrians.js)
-    if (STREET_OFF || S || pending || game.state !== 'play' || !car.onFoot) return false;
-    if (performance.now() / 1000 - lastEnd < COOL_S || nearAlbero(car.x, car.z, 40)) return false;
-    const h = heat(), chance = v != null ? Math.min(0.8, 0.5 + 0.1 * h) : 0.5;   // the owner, 6 Dec 2026: a slap leads to a fight about half the time
-    if (Math.random() >= chance) return false;
-    const ring = findRing(car.x, car.z); if (!ring) return false;
-    const want = Math.max(1, Math.min(MAX_FOES, Math.max(1 + Math.floor(h / 3), 1 + mates))), others = want - (v != null ? 1 : 0);
+    if (!canRun()) return false;
+    if (Math.random() >= (v != null ? 0.8 : 0.5)) return false;   // the owner, 6 Dec 2026: a slap leads to a fight about half the time
     if (v == null && !pedestrians.recruit) return false;
+    const self = v != null || Math.random() < 0.5;   // the one slapped, or someone near stepping in for them
     pending = true;
-    // either the one slapped fights back, or someone near steps in for them (the owner: "either the person you're slapping is fighting back ... or someone else comes joining")
-    const self = v != null || Math.random() < 0.5, skip = self ? null : (px, pz) => Math.hypot(px - x, pz - z) < 0.9;
-    shout(x, groundY(x, z) + 1.9, z, want > 1 ? T('Picciotti, tutti supra a iddu!', 'Lads, get him!') : self ? T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!') : T('Oi! Lassalu stari!', 'Oi! Leave him alone!'));
-    setTimeout(() => {
-      pending = false; if (S || game.state !== 'play') return;
-      // the people round the slap are taken out of the crowd as the slashes cover the screen (src/pedestrians.js recruit), and come back as the foes in the ring
-      transition(() => {
-        const got = others > 0 ? pedestrians.recruit?.(x, z, 14, others, skip) || [] : [];
-        const variants = (v != null ? [v] : []).concat(got.map(p => p.v));
-        if (variants.length) begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants, street: true });
-      });
-    }, 500);
+    setTimeout(() => {   // the one slapped is back on their feet first
+      pending = false; if (!canRun()) return;
+      let p = v != null ? { v, x, z } : (pedestrians.recruit(x, z, self ? 3 : 9, 1, self ? null : (px, pz) => Math.hypot(px - x, pz - z) < 0.9) || [])[0];
+      if (!p) return;
+      const id = pedestrians.spawnScripted(p.v, p.x, p.z); if (id < 0) return;
+      G = { id, c: pedestrians.puppet(id), v: p.v, phase: 'come', t: 0, self, mates };
+      shout(p.x, floorY(p.x, p.z) + 1.9, p.z, self ? T('Ma chi fai?!', 'What are you doing?!') : T('Oi! Lassalu stari!', 'Oi! Leave him alone!'));
+      comeUp();
+    }, v != null ? 50 : 1100);
     return true;
+  }
+  function comeUp() {
+    const c = G.c, dx = c.x - car.x, dz = c.z - car.z, d = Math.hypot(dx, dz) || 1, g = G;
+    pedestrians.walkTo(g.id, car.x + dx / d * BACK_D, car.z + dz / d * BACK_D, 3.2, () => { if (G === g && g.phase === 'come') slapBack(); });
+  }
+  function slapBack() {
+    G.phase = 'slap'; G.t = 0; pedestrians.face(G.id, car.x, car.z);
+    const g = G;
+    theirHand.start(() => {
+      if (G !== g) return null;
+      play('slap', 1); shake?.(0.45); play('sf-hit', 0.6);
+      car.th = Math.atan2(g.c.x - car.x, g.c.z - car.z);   // the player turns to face whoever slapped them
+      return { x: car.x, y: floorY(car.x, car.z) + 1.45, z: car.z };
+    });
+    setTimeout(() => {
+      if (G !== g) return;
+      g.phase = 'dare'; g.t = 0;
+      shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Rifàllu, si hai curaggiu!', 'Do it again, if you dare!'));
+    }, 650);
+  }
+  function letGo() {
+    const g = G; G = null; if (!g) return;
+    const ax = g.c.x - car.x, az = g.c.z - car.z, d = Math.hypot(ax, az) || 1;
+    pedestrians.walkTo(g.id, g.c.x + ax / d * 25, g.c.z + az / d * 25, 1.4, () => pedestrians.remove(g.id)); setTimeout(() => pedestrians.remove(g.id), 20000);
+  }
+  // the second slap landed: the Sciarra starts, with the one who dared you and, the hotter the street, more of the people round
+  function fight() {
+    const g = G; G = null; if (!g) return;
+    const ring = findRing(car.x, car.z); if (!ring) { shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Ahi!', 'Ow!')); G = g; g.phase = 'go'; letGo(); return; }
+    const h = heat(), want = Math.max(1, Math.min(MAX_FOES, Math.max(1 + Math.floor(h / 3), 1 + (g.mates || 0)))), gx = g.c.x, gz = g.c.z;
+    pending = true;
+    shout(gx, floorY(gx, gz) + 1.9, gz, want > 1 ? T('Picciotti, tutti supra a iddu!', 'Lads, get him!') : T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
+    setTimeout(() => {
+      pending = false; pedestrians.remove(g.id); if (S || game.state !== 'play') return;
+      transition(() => {   // the people round are taken out of the crowd as the slashes cover the screen, and come back as the foes in the ring
+        const got = want > 1 ? pedestrians.recruit?.(gx, gz, 14, want - 1, null) || [] : [];
+        begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: [g.v].concat(got.map(p => p.v)), street: true });
+      });
+    }, 350);
+  }
+  function updateRunway(dt) {
+    if (!G) return;
+    const g = G; g.t += dt; if (!g.c) return letGo();
+    const d = Math.hypot(g.c.x - car.x, g.c.z - car.z);
+    if (!car.onFoot) return letGo();
+    if (g.phase === 'come') { if (g.t > 7 || d > 25) return letGo(); if (g.t > 0.6 && (g.t % 1.2) < dt) comeUp(); if (d < BACK_D + 0.35) { g.phase = 'slap0'; slapBack(); } }
+    if (g.phase === 'slap' || g.phase === 'dare') {
+      pedestrians.face(g.id, car.x, car.z);
+      theirHand.update(dt, g.c.x, g.c.y, g.c.z, Math.atan2(car.x - g.c.x, car.z - g.c.z));
+      if (g.phase === 'dare' && (g.t > DARE_S || d > 9)) { shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Accussì mi piaci.', 'That\'s what I thought.')); letGo(); }
+    }
   }
   // the nearest open area for a ring: a centre whose whole circle (RING_R + room for the crowd) is walkable ground on the same level, nearer is better, carriageway or grass
   // (walkAt class 2) costs a little more than paving, never in the Albero Falcone's quiet circle. Returns { x, z, a } (a: the fight's axis, across the way the player came) or null
@@ -875,9 +971,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (!S || game.state !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!/^(Escape|KeyP|Tab|F\d+)$/.test(e.code)) e.stopImmediatePropagation();   // nothing else of the street hears the keys (walk, jump, slap, call, the digits' teleports); the pause still does
     if (S.endEl) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); close(); } return; }
-    if (e.code === 'KeyT' && !e.repeat) { toggleWait(); return; }
     if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat) { cycleTarget(e.code === 'KeyE' ? 1 : -1); return; }
-    if ((e.code === 'Space' || ((e.code === 'Enter' || e.code === 'NumpadEnter') && S.cur)) && !e.repeat) { e.preventDefault(); tapPress(); return; }
+    if ((e.code === 'Space' || ((e.code === 'Enter' || e.code === 'NumpadEnter') && S.cur)) && (S.wind || !e.repeat)) { e.preventDefault(); if (!e.repeat) windPress() || tapPress(); return; }
     const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
     if (n !== undefined && !e.repeat) { e.preventDefault(); choose(n); return; }
     if (e.code === 'KeyR') { S.fleeHeld.key = true; e.preventDefault(); return; }
@@ -885,7 +980,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (mv) { e.preventDefault(); S.padSeen = true; S.focus = (S.focus + mv + 4) % 4; paintFocus(); return; }
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) { e.preventDefault(); choose(S.focus); }
   }, true);
-  addEventListener('keyup', e => { if (S && e.code === 'KeyR') S.fleeHeld.key = false; });
+  addEventListener('keyup', e => { if (S && e.code === 'KeyR') S.fleeHeld.key = false; if (S && /^(Space|Enter|NumpadEnter)$/.test(e.code)) windRelease(); });
   function pollPad() {
     const gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected); if (!gp) return;
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
@@ -894,10 +989,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (Object.values(now).some(Boolean)) S.padSeen = true;
     if (S.endEl) { if (edge('a')) close(); return; }
     S.fleeHeld.pad = now.bb;
-    if (edge('y')) toggleWait();
     if (edge('lb') || edge('rb')) cycleTarget(edge('rb') ? 1 : -1);
     const mv = edge('l') ? -1 : edge('r') ? 1 : edge('u') ? -2 : edge('d') ? 2 : 0;
     if (mv) { S.focus = (S.focus + mv + 4) % 4; paintFocus(); }
+    if (S.wind) { if (edge('a')) windPress(); else if (!now.a && was.a) windRelease(); return; }
     if (edge('a') && !(S.cur && tapPress())) choose(S.focus);
   }
 
@@ -905,7 +1000,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function update(dt) {
     if (leaving) leaving.t += dt;
     if (blessT > 0 && game.state === 'play') blessT = Math.max(0, blessT - dt);
-    if (game.state === 'play') { updateDowned(dt); if (!S) updateFx(dt); }
+    if (game.state === 'play') { updateDowned(dt); updateRunway(dt); if (!S) updateFx(dt); }
     if (!S) return;
     const paused = game.state !== 'play';
     if (!paused) clearShot(dt);
@@ -921,7 +1016,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (const o of [S.youA, ...S.foes.map(f => f.a)]) if (o.hopD > 0) { o.hopT += sdt; const k = clamp01(o.hopT / o.hopD); o.lift = o.hopH * 4 * k * (1 - k); if (k >= 1) { o.hopD = 0; o.lift = 0; } }
     // the ATB clock
     if (S.phase === 'fight') {
-      const frozen = waitMode && ready();
+      const frozen = (waitMode && ready()) || !!S.wind;   // nobody moves while you wind up a Timpulata either
       if (!frozen) {
         if (S.youBar < 1 && !queued('you')) { S.youBar = Math.min(1, S.youBar + sdt / S.duel.you.atb); if (S.youBar >= 1) { charge(S.duel, 'you'); play('sf-ready', 0.8); paintPanel(); } }
         for (const foe of S.foes) {
@@ -968,7 +1063,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.el.fleeBar.style.width = Math.min(100, S.fleeT / HOLD_FLEE * 100) + '%';
     if (S.fleeT >= HOLD_FLEE) { S.fleeT = 0; S.fleeReq = true; }
     if (S.late && S.clock > S.late.until) { S.late = null; qteResult(T('Mancatu', 'Missed'), 'miss'); }
-    updateQte();
+    updateQte(); updateWind(dt);
     S.shot.t += dt;
     updateFx(sdt); updatePops(dt);
   }
@@ -1024,8 +1119,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   return {
     start, close,
     active: () => !!S,
-    findRing, heat, maybeFight, join: () => S && join(),
-    debug: () => S && { cue: S.cueEnd < 0 ? null : +(S.cueEnd - S.clock).toFixed(3), blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length },
+    findRing, heat, maybeFight, runway: () => G && { phase: G.phase, t: +G.t.toFixed(2), x: G.c?.x, z: G.c?.z }, join: () => S && join(),
+    debug: () => S && { cue: S.cueEnd < 0 ? null : +(S.cueEnd - S.clock).toFixed(3), blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length, swept: S.swept, wind: S.wind && { v: +S.wind.v.toFixed(3), held: S.wind.held } },
     downed: () => downed.length, downedInfo: () => downed.map(o => ({ id: o.id, x: o.x, z: o.z, roll: o.c?.roll, st: o.c?.state, cx: o.c?.x, stars: o.stars.map(f => [f.t.toFixed(1), f.life, fx.includes(f)]) })),
     choose,
     camOn: () => !!S || !!leaving,
