@@ -335,3 +335,25 @@ function buildImmMonreale() {
   return end('Immacolata, Monreale');
 }
 BUST_LANDMARKS.push({ name: 'Immacolata (Monreale)', x: IMM_M.x, z: IMM_M.z, radius: 3, build: buildImmMonreale, walls: ringSegs([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [IMM_M.x + 1.3 * (u * IMM_M.f[1] + v * IMM_M.f[0]), IMM_M.z + 1.3 * (-u * IMM_M.f[0] + v * IMM_M.f[1])])) });
+
+// Via Isidoro Carini: the memorial of the massacre of 3 September 1982 (Carlo Alberto dalla Chiesa, Emanuela Setti Carraro, Domenico Russo;
+// OSM "ricordo della strage di via Carini"). Photo: tripadvisor "Lapide a Memoria della Strage di Via Carini": on the beige wall of the
+// palazzo, beside a green shutter, a dark green bronze relief of figures bent over the fallen, and under it a stone panel in the three colours.
+const CARINI = { x: -476.51, z: -1439.24, f: [0.894, -0.449] };   // on the wall of w278478525, facing the street
+function buildCarini() {
+  mats();
+  defMat('bsRelief', 160, 120, [1, 1], (g, w, h) => {
+    g.fillStyle = '#3c4a3e'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2b352d'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+    g.fillStyle = '#5d7060'; for (const [x, y, rx, ry] of [[44, 50, 16, 26], [78, 40, 14, 22], [112, 48, 15, 24], [74, 92, 40, 12], [58, 30, 8, 9], [92, 22, 8, 9], [118, 28, 7, 8]]) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.3); g.fill(); }   // the bent figures and the fallen
+    g.fillStyle = '#76887a'; for (const [x, y] of [[46, 40], [80, 32], [112, 38]]) g.fillRect(x - 6, y, 12, 3);
+  });
+  defMat('bsTricolore', 96, 24, [1, 1], (g, w, h) => { g.fillStyle = '#cfc8b8'; g.fillRect(0, 0, w, h); for (const [i, c] of [[0, '#3f8f4a'], [1, '#f1efe8'], [2, '#c23a33']]) { g.fillStyle = c; g.fillRect(4 + i * 29.3, 3, 29.3, h - 6); } });
+  const P = CARINI, y = groundY(P.x, P.z), M = frame(P.x, y, P.z, P.f[0], P.f[1]);
+  begin(y);
+  bx('flat', M, -0.86, 0.86, 2.55, 3.85, 0, 0.05, { c: '#2b352d' });   // the bronze plate's edge
+  panel('bsRelief', 1.66, 1.24, { M, p: [0, 2.58, 0.055] });
+  panel('bsTricolore', 1.5, 0.38, { M, p: [0, 1.75, 0.035] });
+  bx('flat', M, -0.78, 0.78, 1.72, 2.16, 0, 0.03, { c: '#bdb5a3' });
+  return end('Strage di via Carini');
+}
+BUST_LANDMARKS.push({ name: 'Strage di via Carini', x: CARINI.x, z: CARINI.z, radius: 1.5, build: buildCarini });

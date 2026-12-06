@@ -4,7 +4,7 @@
 //   - within QUIET_R of it: no street balloons (src/shouts.js), no spot for an event's characters (src/missions.js findSpot), no Style pay for stunts (src/show-off.js)
 export const ALBERO_XZ = [-1362.2, -1886.9];   // OSM n13004387627, the tree's foot
 export const QUIET_R = 25;
-// the quiet memorials (MEMORIALS below): the Albero Falcone, the olive of Via D'Amelio (src/lmc-amelio.js), the Capaci stelae...; every check through nearAlbero keeps them all quiet
+// the quiet memorials (MEMORIALS below): the Albero Falcone, the olive of Via D'Amelio (src/lmc-amelio.js), the Capaci stelae, via Carini...; every check through nearAlbero keeps them all quiet
 export const nearAlbero = (x, z, r = QUIET_R) => MEMORIALS.some(({ xz: [qx, qz], pad = 0 }) => (x - qx) ** 2 + (z - qz) ** 2 < (r + pad) ** 2);   // pad: a memorial spread wider than one spot
 
 // the quiet memorials, each with its caption [palermitan, english]: shown once a visit, when you go past slowly; each has the 'memorial' marker (src/missions.js)
@@ -12,6 +12,7 @@ export const MEMORIALS = [
   { xz: ALBERO_XZ, it: ['Albero Falcone', 'Qui viveva Giovanni Falcone: dal 1992 Palermo gli lascia i suoi messaggi.'], en: ['Albero Falcone', 'Giovanni Falcone lived here: since 1992 Palermo has left him its messages.'] },
   { xz: [-572, -3019], it: ["L'ulivu ri via D'Amelio", "Ccà, u 19 ri giugnettu 1992, ammazzaru Paolo Borsellino e a so scorta. L'ulivu crisci unni scuppiau a bumma."], en: ["The olive of Via D'Amelio", 'Here, on 19 July 1992, Paolo Borsellino and his escort were killed. The olive grows where the bomb went off.'] },
   { xz: [-5729, -6621], it: ['Strage della Circonvallazione', "Ccà, u 16 ri giugnu 1982, ammazzaru i carrabbineri Salvatore Raiti, Silvano Franzolin e Luigi Di Barca, l'autista Giuseppe Di Lavore e Alfio Ferlito, ca purtàvanu ô carzaru."], en: ['Circonvallazione massacre', 'Here, on 16 June 1982, carabinieri Salvatore Raiti, Silvano Franzolin and Luigi Di Barca, the driver Giuseppe Di Lavore and the prisoner they were moving, Alfio Ferlito, were killed.'] },   // the stele in src/lmc-busts.js (CIRC)
+  { xz: [-475.6, -1439.7], it: ['Via Carini', "Ccà, u 3 ri sittèmmiru 1982, ammazzaru u prefettu Carlo Alberto dalla Chiesa, so mugghieri Emanuela Setti Carraro e l'agenti râ scorta Domenico Russo."], en: ['Via Carini', 'Here, on 3 September 1982, Prefect Carlo Alberto dalla Chiesa, his wife Emanuela Setti Carraro and their escort officer Domenico Russo were killed.'] },   // the bronze relief in src/lmc-busts.js (CARINI)
   { xz: [-10184.7, -7429.8], pad: 8, it: ['A stele ri Capaci', 'Ccà, u 23 ri maiu 1992, ammazzaru Giovanni Falcone, Francesca Morvillo e i picciotti râ scorta: Antonio Montinaro, Rocco Dicillo, Vito Schifani.'], en: ['The Capaci memorial', 'Here, on 23 May 1992, Giovanni Falcone, Francesca Morvillo and their escort Antonio Montinaro, Rocco Dicillo and Vito Schifani were killed.'] },   // between the two stelae on the A29 (src/lmc-monuments.js), 55 m apart
 ];
 // the radio and the cassettes fall silent at a memorial: full hush inside QUIET_R, fading back in by HUSH_OUT (src/radio.js hush)
