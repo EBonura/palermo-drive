@@ -9,6 +9,7 @@ import { sliceOver } from './slice.js';
 import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from './gardens.js';
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
 import { crossingHasPaint, paintRoadStrip, zebraLengthForRoad } from './signage/markings.js';
+import { zoneAt } from './districts.js';   // (Monreale's old town: see oldTown)
 
 export const CURB = 0.15;
 
@@ -660,7 +661,10 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     };
     // a residential street has no lane paint unless OSM maps its lanes (a lanes tag is put where lines are painted): the photos of the ZEN, Borgo Nuovo, Mondello and the
     // other quarters show bare asphalt between two rows of parked cars, and Via Cannolicchio (zw22) the same
-    const bareStreet = UNLINED.has(r.k) && !r.l && !markedRing;
+    // Monreale's old town (Via Venero, Via Roma, Via Palermo up to the Duomo) is the same: narrow one-way streets, cars along one kerb, no lane divider in
+    // the photos (Via Venero keeps its edge line, so the edge lines below stay)
+    const pm = (r.p.length >> 2) << 1, oldTown = zoneAt(r.p[pm], r.p[pm + 1], r.n || '', 0) === 'monrealeOld';
+    const bareStreet = (UNLINED.has(r.k) || oldTown) && !r.l && !markedRing;
     if (bareStreet) { /* no centre line, no dividers */ }
     else if (r.o) {
       const count = markedRing ? r.l : wide;
