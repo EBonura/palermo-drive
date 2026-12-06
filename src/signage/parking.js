@@ -168,7 +168,9 @@ function reservedLabel(vertices, bay, label, surfaceY) {
   stampLetters(rect, [...label].map(letter => RESERVED_LETTERS[letter]), 2.5 * height, width, height);
 }
 
-export function parkingPaint(bays = [], surfaceY) {
+// offRoad(x, z): true off the carriageway (a pavement, a kerb). A paid kerb bay leaves its kerb side unpainted, as the strisce blu of the photos do (Via Liberta,
+// Via Sammartino): the line along the lane and the ticks between the bays, nothing along the kerb itself. The blue is 12 cm wide, the white and yellow 9 cm.
+export function parkingPaint(bays = [], surfaceY, offRoad = null) {
   const result = new Map();
   const edges = new Set();
   const pointKey = (x, z) => `${Math.round(x * 1000)},${Math.round(z * 1000)}`;
@@ -185,12 +187,16 @@ export function parkingPaint(bays = [], surfaceY) {
       const a = pointKey(x, z), b = pointKey(ex, ez);
       const key = `${bay.color}:${a < b ? a + ':' + b : b + ':' + a}`;
       if (edges.has(key)) continue;
+      if (offRoad && bay.color === 'paid') {   // the kerb side: just beyond this edge, away from the middle of the bay, there is no road
+        const mx = (x + ex) / 2, mz = (z + ez) / 2, ox = mx - bay.x, oz = mz - bay.z, ol = Math.hypot(ox, oz) || 1;
+        if (offRoad(mx + ox / ol * 0.45, mz + oz / ol * 0.45)) continue;
+      }
       const before = vertices.length;
       const sections = Math.ceil(Math.hypot(ex - x, ez - z) / 1.25);
       for (let section = 0; section < sections; section++) {
         const from = section / sections, to = (section + 1) / sections;
         appendStroke(vertices, x + (ex - x) * from, z + (ez - z) * from,
-          x + (ex - x) * to, z + (ez - z) * to, 0.045, surfaceY);
+          x + (ex - x) * to, z + (ez - z) * to, bay.color === 'paid' ? 0.06 : 0.045, surfaceY);
       }
       if (vertices.length !== before) edges.add(key);
     }

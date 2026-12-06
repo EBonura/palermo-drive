@@ -22,12 +22,19 @@ import { placed as rampZones } from './ramp-spots.js';   // the road works aroun
 import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, clock as signalClock, light as signalLight } from './signals.js';   // the traffic signals: where they stand, which road each head faces, the lamp it shows
 import { sfx } from './sfx.js';   // what a thing sounds like when the lapa knocks it over
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
-import { crossingHasPaint, paintZebraCrossing, zebraLengthForRoad } from './signage/markings.js';
+import { crossingHasPaint, paintRoadStrip, paintZebraCrossing, zebraLengthForRoad } from './signage/markings.js';
 import { parkingBayFits, parkingBays, parkingLotBays } from './signage/parking.js';
 import { reservedCorridors, carIntersectsReservedCorridors } from './signage/reserved-lanes.js';
 
 const signageParams = new URLSearchParams(location.search);
 const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
+// the districts of the AMAT paid-parking belt (src/districts.js zones) and the share of their streets with strisce blu (the rest are free, white or unpainted); ?blue=off for none
+const BLUE_ZONES = new Set(signageParams.get('blue') === 'off' ? [] : ['politeama', 'viaLib', 'sacco', 'avenue', 'roma', 'centro', 'stazione', 'calat', 'fiera', 'resut']);
+const BLUE_SHARE = 0.8;
+// the Barbera's car park (8b): a frame on Viale del Fante beside the covered Tribuna (u along the road, NNE; the stalls run u0..u1) and its bounding box for the tile test
+const SBL = (() => { const ox = -1836, oz = -4140, dx = -1762 - ox, dz = -4000 - oz, l = Math.hypot(dx, dz), tx = dx / l, tz = dz / l, u0 = -30, u1 = 140;
+  const xs = [], zs = []; for (const u of [u0, u1]) for (const v of [0, 55]) { xs.push(ox + tx * u + tz * v); zs.push(oz + tz * u - tx * v); }
+  return { ox, oz, tx, tz, u0, u1, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })();
 const SIGNAGE_VERTICAL = signageParams.get('signageVertical') !== 'off';
 const BRONZES = [[-568.7, -974.6], [-560.7, -960.7], [-552.2, -943.8]];
 // monuments modelled in src/lmc-monuments.js (Vittorio Emanuele II, the Caduti, Garibaldi, the Immacolata, the two Capaci stelae) and OSM nodes that are not obelisks: the mural at the Cala,
@@ -2486,7 +2493,17 @@ function* generate(S, BUD) {
     const pkScale = want > PK_CAP * 0.95 ? PK_CAP * 0.95 / want : 1;
     stats.parked_scale = Math.round(pkScale * 100) / 100;
     let n = 0;
-    for (let ri = 0; ri < S.roads.length && carCount < PK_CAP; ri++) {
+    // Strisce blu: the paid kerb bays of the AMAT belt (Politeama, Liberta, the 1960s grid, the avenues, Via Roma and the station). The AMAT orders place 3,400 of them
+    // (signage.bays, drawn by src/signage); the rest of the belt's streets get theirs here, in the same run of slots the parked cars use, so every car of such a
+    // street stands in a painted bay. Photos (Via Liberta side lane, Via Sammartino): light blue lines about 12 cm wide, worn; a long line on the lane side with a tick
+    // at each end of a bay toward the kerb, and no line along the kerb itself. Not every street of the belt is paid (BLUE_SHARE), and none within reach of a mapped bay.
+    const blueCells = new Map(), BC = 8;   // the mapped bays (AMAT, OSM) by 8 m cell: a slot within 6 m of one is theirs
+    for (const bay of allBays.concat(nearbyBays)) { const k = Math.floor(bay.x / BC) * 65536 + Math.floor(bay.z / BC); if (!blueCells.has(k)) blueCells.set(k, []); blueCells.get(k).push(bay); }
+    const nearMappedBay = (x, z) => { const i = Math.floor(x / BC), j = Math.floor(z / BC); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of blueCells.get((i + a) * 65536 + j + b) || []) if (hyp2(q.x - x, q.z - z) < 6) return true; return false; };
+    const bb = new MB(), blueCols = [C('#3b8bd2'), C('#4a97d8'), C('#5d9fcf'), C('#7ea9c6')];   // fresh, a little faded, sun-bleached, nearly gone
+    let blueBays = 0;
+    const bayLine = (x0, z0, x1, z1, col, shade) => paintRoadStrip(x0, z0, x1, z1, 0.06, groundY, 0.03, corners => bb.face(col, corners, shade));
+    for (let ri = 0; ri < S.roads.length; ri++) {   // (past the budget a street of the paid belt still gets its paint; see below)
       const r = S.roads[ri], pl = plan[ri]; if (BUD.over()) yield;
       if (!pl) continue;
       const { p, cum, len, outskirts } = pl, occ = pl.occ * pkScale;
@@ -2503,18 +2520,55 @@ function* generate(S, BUD) {
       // it is filled or not: a tile built again (its neighbours may differ this time: walls, other tiles' props) puts the same cars on the same spots,
       // which is what lets a car the lapa moved be found again (PARKED_MOVED).
       const pk = r.pk || '--', r0 = rng(S.seed3 + ri * 7919), only = r0() < 0.5 ? 1 : -1;   // on a narrow street one side takes the cars
+      const rb = rng(S.seed3 + ri * 7919 + 5101), mid = at(len / 2); seg = 0;
+      const blue = SIGNAGE_BAYS && !r.br && !r.tn && BLUE_ZONES.has(zoneOf(mid[0], mid[1])) && rb() < BLUE_SHARE && !/Regione Siciliana/.test(r.n || '');
+      const blueCol = blueCols[Math.floor(rb() * 4)], blueShade = 0.8 + rb() * 0.2;
+      if (!blue && carCount >= PK_CAP) continue;
       for (const sg of [1, -1]) {
         const tag = pk[sg > 0 ? 1 : 0], mode = tag === '-' ? 'p' : tag;
         if (mode === 'n') continue;
         const rs = rng(S.seed3 + ri * 7919 + (sg > 0 ? 1 : 2));
         let run = rs() < occ, s = 0.5 + rs() * 3.5;
-        while (s < len - 2 && carCount < PK_CAP) {
+        while (s < len - 2 && (blue || carCount < PK_CAP)) {
           const rm = rs(), rrun = rs(), rflip = rs(), rgap = rs(), rcol = rs(), rshade = rs(), rburn = rs();
           const model = pickBy(CARS, rm), sp = SPECS[model], L = sp.L, W = sp.W;
-          const pitch = mode === 'q' ? W + 0.8 : mode === 'd' ? (W + 0.7) * 1.41 : L + 0.4;
-          const step = pitch + (mode === 'p' ? rgap * 0.5 : 0);
+          const pitch = blue ? (mode === 'q' ? 2.5 : mode === 'd' ? 3.5 : 5.0) : mode === 'q' ? W + 0.8 : mode === 'd' ? (W + 0.7) * 1.41 : L + 0.4;
+          const step = pitch + (mode === 'p' && !blue ? rgap * 0.5 : 0);
           const sc = s + pitch / 2; if (sc > len) break;
           run = run ? rrun < pStay : rrun < pStart;
+          let painted = false;
+          if (blue) {   // the bay is painted whether a car stands in it or not; a slot that takes no bay (a mapped bay is there, a junction, a narrow spot) is a plain slot below
+            const c = at(sc), A = at(sc - pitch / 2), B = at(sc + pitch / 2), cl = hyp2(B[0] - A[0], B[1] - A[1]) || 1;
+            const tx = (B[0] - A[0]) / cl, tz = (B[1] - A[1]) / cl, nx = -tz * sg, nz = tx * sg;
+            const e = march(c[0], c[1], nx, nz, 9, road), e2 = march(c[0], c[1], -nx, -nz, 9, road);
+            const depth = mode === 'p' ? 2.0 : 4.8, free = r.o ? 2.7 : 4.6;
+            const wideB = e + e2 - 2 * (depth + 0.1) >= free;
+            const ok = inBounds(c[0], c[1]) && (r.pk || !fastAt(r, c[0], c[1])) && e >= depth && e + e2 - depth >= free && !(!wideB && sg !== only && tag === '-') &&
+              !nearMappedBay(c[0], c[1]) && !blocked(c[0] + nx * (e - depth / 2), c[1] + nz * (e - depth / 2), tx, tz, pitch);
+            if (ok) {
+              const kx = c[0] + nx * e, kz = c[1] + nz * e, ix = c[0] + nx * (e - depth), iz = c[1] + nz * (e - depth);   // the kerb and the lane side of the bay, at its middle
+              const h = pitch / 2, skew = mode === 'd' ? 1.75 : 0;   // a diagonal bay's ticks lean with the traffic
+              const corner = (px, pz, u) => [px + tx * u, pz + tz * u];
+              const [ax, az] = corner(ix, iz, -h), [bx, bz] = corner(ix, iz, h);
+              if (road(ax, az) && road(bx, bz) && road(...corner(kx - nx * 0.4, kz - nz * 0.4, -h)) && road(...corner(kx - nx * 0.4, kz - nz * 0.4, h))) {
+                bayLine(ax, az, bx, bz, blueCol, blueShade);
+                for (const u of [-h, h]) { const [p0x, p0z] = corner(ix, iz, u), [p1x, p1z] = corner(kx - nx * 0.15, kz - nz * 0.15, u + skew); bayLine(p0x, p0z, p1x, p1z, blueCol, blueShade); }
+                blueBays++; painted = true;
+                if (rrun < Math.min(0.9, Math.max(0.78, occ)) * Math.max(0.6, pkScale) && carCount < PK_CAP * 1.2) {   // a car in most bays: the paid belt is full all day (Manny's street photos: jammed kerbs)
+                  let f = r.o ? (r.o > 0 ? 1 : -1) : (sg > 0 ? 1 : -1); if (rflip < 0.06) f = -f;
+                  const model = pickBy(CARS, rm), sp = SPECS[model];
+                  let hx, hz, d;
+                  if (mode === 'q') { hx = nx; hz = nz; d = e - sp.L / 2 - 0.25; }
+                  else if (mode === 'd') { hx = (nx + tx * f) * 0.7071; hz = (nz + tz * f) * 0.7071; d = e - (sp.L + sp.W) * 0.35 - 0.25; }
+                  else { hx = tx * f; hz = tz * f; d = e - 1.0; }
+                  const col = paintBy(model, rcol, rshade);   // a wavy kerb: tried again 0.3 m further out from it, still inside the bay
+                  if (placeCar(c[0] + nx * d, c[1] + nz * d, hx, hz, model, col, 0) || placeCar(c[0] + nx * (d - 0.3), c[1] + nz * (d - 0.3), hx, hz, model, col, 0)) n++;
+                }
+              }
+            }
+            if (painted) { s += step; continue; }
+          }
+          if (carCount >= PK_CAP) { s += step; continue; }   // a paid street past the budget: paint only
           if (!run) { s += mode === 'p' ? L * 0.85 : pitch; continue; }
           const c = at(sc), A = at(sc - L * 0.45), B = at(sc + L * 0.45), cl = hyp2(B[0] - A[0], B[1] - A[1]) || 1;
           const tx = (B[0] - A[0]) / cl, tz = (B[1] - A[1]) / cl, nx = -tz * sg, nz = tx * sg;   // sg 1: right of travel
@@ -2540,7 +2594,8 @@ function* generate(S, BUD) {
         }
       }
     }
-    stats.parked = n; stats.cars_proc = carCount;
+    stats.parked = n; stats.cars_proc = carCount; stats.blue_bays = blueBays;
+    if (blueBays) res.decals.push(bb.geo());
   }
 
   // ---------- 7. scooters along walls and kerbs, Ape taxis in the tourist piazze
@@ -2725,6 +2780,40 @@ function* generate(S, BUD) {
       }
     });
     stats.cars_lots = n;
+  }
+
+  // ---------- 8b. the car park of the Stadio Renzo Barbera: the apron between the covered Tribuna and Viale del Fante (aerial photos: rows of nose-in cars in worn white
+  // stalls the whole length of the stand, aisles between them, the strip along the road kept for the coaches and the gates). The apron is grey tarmac in the ground shader
+  // (STADIUM_APRON in src/world.js), not an asphalt polygon, so the stalls and the cars are checked here against the buildings, the road, the kerbs and the trees.
+  if (S.x1 > SBL.x0 && S.x0 < SBL.x1 && S.z1 > SBL.z0 && S.z0 < SBL.z1) {
+    const sl = new MB(), white = C('#d8d6cc'), worn = C('#b9b8ae'), rl = rng(S.seed2 + 9091);
+    const { ox, oz, tx, tz } = SBL, nx = tz, nz = -tx;   // u along the road (NNE), v away from it toward the stand
+    const at = (u, v) => [ox + tx * u + nx * v, oz + tz * u + nz * v];
+    const clear = (x, z) => inBounds(x, z) && !inB(x, z) && !road(x, z) && !raisedMask(x, z) && hyp2(x - pitchCentre.x, z - pitchCentre.z) < 168 && !nearWall(x, z, 0.4);
+    const line = (a, b2, col, shade) => paintRoadStrip(a[0], a[1], b2[0], b2[1], 0.05, groundY, 0.03, corners => sl.face(col, corners, shade));
+    let stalls = 0, cars = 0;
+    // rows (v of the aisle side, v of the back, which way the noses point): one row facing the road strip, then pairs back to back with 6 m aisles
+    const ROWS = [[12, 17], [23, 18], [23, 28], [34, 29], [34, 39], [45, 40], [45, 50]];
+    for (const [va, vb] of ROWS) {
+      for (let u = SBL.u0; u < SBL.u1; u += 2.5) {
+        const rEmpty = rl(), rm = rl(), rcol = rl(), rshade = rl(), rw = rl();
+        const c = [at(u, va), at(u + 2.5, va), at(u + 2.5, vb), at(u, vb)], m = at(u + 1.25, (va + vb) / 2);
+        if (!c.every(q => clear(q[0], q[1])) || !clear(m[0], m[1])) continue;
+        const col = rw < 0.25 ? worn : white, shade = 0.75 + rw * 0.25;
+        line(c[0], c[3], col, shade); line(c[1], c[2], col, shade);   // the two sides of the stall
+        if (rw < 0.6) line(c[3], c[2], col, shade);   // the back line, worn away in places
+        stalls++;
+        if (rEmpty < 0.3) continue;   // a match day it is full; most days three in four
+        const model = pickBy(CARS, rm), sp = SPECS[model], sgn = Math.sign(vb - va), hx = nx * sgn, hz = nz * sgn;
+        const d = (va + vb) / 2 - sgn * (5 - sp.L) * 0.3, [x, z] = at(u + 1.25, d);
+        if (occHit(x, z, sp.L * 0.4) || occHit(x + hx * sp.L * 0.3, z + hz * sp.L * 0.3, 1) || occHit(x - hx * sp.L * 0.3, z - hz * sp.L * 0.3, 1)) continue;
+        put(model, x, groundY(x, z), z, Math.atan2(hx, hz), 1, paintBy(model, rcol, rshade));
+        occAdd(x, z, sp.L * 0.36); occAdd(x + hx * sp.L * 0.3, z + hz * sp.L * 0.3, 0.9); occAdd(x - hx * sp.L * 0.3, z - hz * sp.L * 0.3, 0.9);
+        carCount++; cars++;
+      }
+    }
+    if (stalls) res.decals.push(sl.geo());
+    stats.stadium_stalls = stalls; stats.stadium_cars = cars;
   }
 
   // ---------- 9. vegetation: parks, green strips, piazza palms
