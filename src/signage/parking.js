@@ -104,10 +104,13 @@ export function parkingLotBays(lots, mappedBays, contains, supports) {
   return bays;
 }
 
-export function parkingBayFits(bay, supports) {
+// inset (m): the outline is tested that far in toward the bay's middle. A bay laid along the kerb from the AMAT orders has its kerb edge on the kerb line, which the
+// asphalt raster puts a few tens of cm either side, so without it whole streets of painted bays (Mondello, Sferracavallo) were judged off the road and left empty.
+export function parkingBayFits(bay, supports, inset = 0) {
   if (!supports(bay.x, bay.z)) return false;
-  for (let i = 0; i < bay.points.length; i++) {
-    const [x, z] = bay.points[i], [ex, ez] = bay.points[(i + 1) % bay.points.length];
+  const pts = inset > 0 ? bay.points.map(([x, z]) => { const dx = bay.x - x, dz = bay.z - z, d = Math.hypot(dx, dz) || 1, k = Math.min(inset, d * 0.5) / d; return [x + dx * k, z + dz * k]; }) : bay.points;
+  for (let i = 0; i < pts.length; i++) {
+    const [x, z] = pts[i], [ex, ez] = pts[(i + 1) % pts.length];
     const steps = Math.ceil(Math.hypot(ex - x, ez - z) / 1.25);
     for (let j = 0; j < steps; j++) {
       const px = x + (ex - x) * j / steps, pz = z + (ez - z) * j / steps;
