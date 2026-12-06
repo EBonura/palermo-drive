@@ -22,6 +22,7 @@ import { Buf, Grow, groundY, hooks, rasterMaskIter } from './core.js';
 import { sliceOver } from './slice.js';
 import { wallMaterial, wallTextureSteps, LAYER } from './wall-tex.js';
 import { roadsideWalls } from './fence-walls.js';
+import { placeWalls } from './wall-place.js';
 import { dressWalls } from './wall-looks.js';
 import { expresswayRails, isFastRoad } from './expressway.js';
 import { buildSigns } from './direction-signs.js';
@@ -37,6 +38,7 @@ const KIND = {
   c: { th: 1.3, col: ['#d6bd8e', '#cdb486', '#dcc597'] },
   j: { th: 0.55, col: ['#c2c0b6', '#b8b6ac'] },
   h: { th: 0.95, col: ['#4c6b34', '#44622f', '#55723a', '#3e5c2d'] },   // hedges: leafy clumps (the texture), a green block
+  k: { th: 0.45, col: ['#d9c79f', '#d2bf94', '#ddcca6', '#cfbb90'] },   // the tufa kerb round a lawn bed in a square or a park, knee high (src/wall-place.js; Piazza Magione), on the big tufa blocks of the city wall layer
   // the street walls that replace the mapped fences beside a carriageway (src/fence-walls.js); they carry `fence`, so they collide and break as the fence did
   x: { th: 0.35, col: ['#e2dccd', '#d6cdb6', '#cfc8b8', '#dcd0b4', '#c9c3b4', '#e6ddc8', '#d3bfa0'] },        // worn plaster: patched, posters, tags
   s: { th: 0.5, col: ['#bcb39d', '#c8bea5', '#aca38d', '#d0c7ae', '#b6a98d'] },                    // rough stone (the rubble layer, at any height)
@@ -46,7 +48,7 @@ const KIND = {
   m: { th: 0.3, col: ['#d8d4c6', '#cfcab8', '#e0d9c4', '#c9c6ba'] },                               // old render, grey and mossy
   p: { th: 0.1, col: ['#8a9a86', '#b8b2a0', '#7f8c9a', '#a8654b', '#93928b', '#c9c1a8'] },       // hoarding: faded green, cream, blue-grey, rust, grey, beige
 };
-const LAYER_OF = { s: LAYER.r, q: LAYER.j };   // kinds that borrow a texture layer
+const LAYER_OF = { s: LAYER.r, q: LAYER.j, k: LAYER.c };   // kinds that borrow a texture layer
 // the speed (m/s, effective, see below) at which a piece breaks. Hedge lightest, dry-stone and a low wall next, a taller wall more, a concrete barrier the most; a retaining wall that holds up
 // real ground (a drop of 0.8 m or more between its two sides) and a city wall do not break at all (0)
 const breakSpeed = (k, h, drop) => k === 'h' ? 1.8 : k === 'd' ? 3.6 : k === 'w' ? (h < 1.6 ? 4.0 : h < 2.2 ? 5.2 : 6.6) : k === 'r' ? (drop < 0.8 ? 5.4 : 0) : k === 'j' ? 9.0 : 0;
@@ -339,6 +341,7 @@ const NOROAD = typeof location !== 'undefined' && new URLSearchParams(location.s
 export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and buildings, to tell the fences beside a street (src/fence-walls.js)
   if (!wallGrid || OFF) return null;
   if (ctx && ctx.streets && ctx.streets.aoi && ctx.roads && ctx.roads.some(r => isFastRoad(r) || r.k === 'primary_link')) yield* rasterMaskIter([ctx.streets.asphalt || []], ctx.streets.aoi, 2);   // (so that the rules below find it done)
+  if (ctx) list = placeWalls(list, ctx);   // the survey's walls where they really stand: bed borders in squares and parks low, walls mid-pavement and loose stubs out (src/wall-place.js)
   const rails = ctx ? expresswayRails(ctx, list) : [];   // the guard rails of the fast roads, by rule (src/expressway.js); asked first, so a mapped wall beside a fast road knows whether a rail already stands there
   if (ctx && !NOROAD && list && list.length) list = yield* roadsideWalls(list, ctx.er && ctx.roads ? ctx.roads.concat(ctx.er) : ctx.roads, ctx.buildings, ctx.tram, ctx.areas, rails);   // er: the neighbours' roads just past the tile's edge (tools/tiles.py EDGE_REACH), read by these rules only
   yield;
