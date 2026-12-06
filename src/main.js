@@ -32,6 +32,7 @@ import { createBrawl } from './brawl.js';
 import { createTempiesta, RANGE as STORM_R } from './tempiesta.js';
 import { strikeHooks, aroundHooks } from './civic-hook.js';   // the civic offenders and the steamed-up cars take the slap before the crowd (src/job-civic.js, src/job-foot.js)
 import { createBoccia } from './boccia.js';
+import { createSfida } from './sfida.js';   // the turn-based street duel, step 1: only the ?sfida test link opens one (design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r)
 import { nearAlbero, QUIET_R } from './albero-falcone.js';
 // the Cafuḍḍa stays off the Albero Falcone: a slap reaches 2.5 m, so it is off a little past the quiet circle, and the storm further still, so nothing inside it is ever hit
 const SLAP_OFF = QUIET_R + 2.5, STORM_OFF = QUIET_R + STORM_R;
@@ -758,6 +759,7 @@ const FOOT_TURN = 2.4;   // rad/s
 const FOOT_WALK = 2.8, FOOT_JOG = 4.5, FOOT_RUN = 7;   // m/s, see above
 let footTurn = 0;
 function walkPhysics(dt) {
+  if (sfida?.active()) { car.vx = car.vz = car.vf = 0; return; }   // in a Sfida the walker stands on their mark (src/sfida.js)
   const look = Number(!!keys.KeyZ) - Number(!!keys.KeyX);
   if (look) vehicle.turnFootView(look * FOOT_TURN * dt);
   const forward = Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown));
@@ -889,6 +891,7 @@ const tempiesta = createTempiesta({ scene, camera, hit(range) {
   return n > 0;
 } });
 const boccia = createBoccia({ scene, camera, pedestrians, traffic, groundY, shout: shouts.shout, shake: k => vehicle.camFx?.({ trauma: k }) });
+let sfida = null;   // made below, once the game's state exists (src/sfida.js)
 const brawl = createBrawl({ scene, camera, car, pedestrians, groundY, shout: shouts.shout, cam: o => vehicle.camFx?.(o), onFermo: () => { callVehicle(); dispatchEvent(new Event('pd-gang-catch')); } });
 const carretto = createCarrettoProp({ ...worldEnv, proj }); carretto.bindPedestrians(pedestrians);
 const markets = createMarkets({ ...worldEnv, proj, props: propsApi }); markets.bindPedestrians(pedestrians);
@@ -1032,7 +1035,21 @@ horn = createHorn({ keys, car, getVolume: () => game.settings.volume ?? 0.8 });
 addEventListener('pd-gesture', () => { vehicle.unlockAudio?.(); horn.unlock(); });
 for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, () => horn.unlock(), { passive: true });
 // Screenshot/debug links skip the title screen.
-if (['spot', 'campos', 'debug', 'play', 'bench'].some(k => params.has(k))) game.state = 'play';
+if (['spot', 'campos', 'debug', 'play', 'bench', 'sfida'].some(k => params.has(k))) game.state = 'play';
+sfida = createSfida({ scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: contact => slap.start(contact), game });
+if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a fixed test ring, on the lawn of Piazza Magione unless sfidaat says where (x, z from proj) and which way the fighters face (degrees)
+  const type = params.get('sfida') || 'picciottu', at = (params.get('sfidaat') || '').split(',').map(Number);
+  const [x0, z0] = at.length >= 2 && Number.isFinite(at[0]) && Number.isFinite(at[1]) ? at : [776, 156], deg = Number.isFinite(at[2]) ? at[2] : 0;   // the lawn of Piazza Magione (src/dancehall.js SPOT): open, flat and quiet by day
+  let tries = 0;
+  const go = () => {
+    if (++tries > 40) return;
+    if (game.state !== 'play') return setTimeout(go, 500);
+    if (!onFoot) setOnFoot(true);
+    if (!onFoot || !sfida.start(type, { x: x0, z: z0, a: deg * Math.PI / 180 })) setTimeout(go, 500);
+  };
+  placeAt(x0, z0); if (world) world.teleport(x0, z0, () => { placeAt(x0, z0); setTimeout(go, 800); }); else setTimeout(go, 800);
+  if (window.game) window.game.sfida = sfida;
+}
 // ---------- game modes and multiplayer (src/missions.js, src/online/online.js) ----------
 // Both get the world, the player and the shell state. update(dt) runs every frame (missions only while
 // playing); they draw their own DOM and push minimap markers into mapMarkers.
@@ -1205,6 +1222,7 @@ function frame(now) {
   brawl.update(game.state === 'play' ? dt : 0, onFoot);
   tempiesta.update(game.state === 'play' ? dt : 0, onFoot && game.state !== 'title' && !nearAlbero(car.x, car.z, STORM_OFF), car.x, groundY(car.x, car.z) + (car.deck || 0), car.z);
   boccia.update(game.state === 'play' ? dt : 0, car.x, car.z);
+  sfida?.update(dt);
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
   dancehall.update(dt);   // the Shakalab dancehall of Piazza Magione at night (src/dancehall.js), the same way
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
@@ -1251,7 +1269,7 @@ function frame(now) {
       pedestrian.cell = cell; pedestrian.flip = flip;
     }
     pedestrian.sprite.rotation.y = a;
-    pedestrian.sprite.rotation.z = brawl.stunned()?.lean || 0;   // knocked sideways by a slap
+    pedestrian.sprite.rotation.z = brawl.stunned()?.lean || sfida?.lean() || 0;   // knocked sideways by a slap
   }
   if (footDebug) footDebug.update({ actor: car, onFoot, traffic: traffic.vehicles, abandoned: abandonedVehicles, current: onFoot ? lastVehiclePose : { x: car.x, z: car.z, th: car.th, ...vehicle.getDimensions() }, selected: stealTarget, interactionRadius: INTERACTION_REACH, collision: footCollision });
   const sunY = car.flying ? Math.min(carPos.y, groundY(car.x, car.z) + 25) : carPos.y;   // up in the air the shadows stay on the city below (the shadow box is 320 m wide)
@@ -1259,6 +1277,7 @@ function frame(now) {
   sun.target.position.set(carPos.x, sunY, carPos.z);
 
   if (freeCam) { vehicle.hideCockpit(); freeCam(); }
+  else if (sfida?.camOn() && game.state !== 'title') { vehicle.hideCockpit(); sfida.camera(camera, game.state === 'pause' ? 0 : dt, () => updateCamera(dt)); }
   else if (filmCam && game.state === 'play') { vehicle.hideCockpit(); filmCam(camera, car, dt); }
   else if ((game.state === 'title' || game.state === 'pause') && game.titleCam) { vehicle.hideCockpit(); if (camera.near !== 1.5) { camera.near = 1.5; camera.updateProjectionMatrix(); } game.titleCam(camera, titleT0 < 0 ? 0 : (now - titleT0) / 1000); }   // flyover on the title, the garage turntable from the side menu; high above the roofs, so a far near plane and a sharp depth buffer
   else updateCamera(game.state === 'pause' ? 0 : dt);   // paused, the lapa stands still but keeps its speed: with time going on the camera's buzz (it grows with speed) shook the whole picture
