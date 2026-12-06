@@ -56,7 +56,7 @@ import { createHorn } from './horn.js';
 import { createSuca } from './suca.js'; // SUCA wall tags to collect (src/suca.js)
 import { createGoals } from './goals.js';   // everything there is to do, with its prize (src/goals.js)
 import { createTapes } from './tapes.js'; // cassette tapes to collect, each plays a Short (src/tapes.js)
-import { createSea } from './sea.js';
+import { createSea, SEA_Y } from './sea.js';
 import { createRadio } from './radio.js';
 import { POI_SPOTS } from './pub-places.js';
 import { createCoords } from './coords.js'; // ?coords or Options: position on screen for bug reports (src/coords.js)
@@ -759,6 +759,10 @@ zone('act').appendChild(callButton);
 // Left and right turn the walker and the camera together, they never step sideways (the owner, 4 December 2026). Forward is where the camera looks; back is a slower step
 // backwards, still facing ahead, so the camera never has to swing round. A turn of the view is positive to the left.
 const FOOT_TURN = 2.4;   // rad/s
+const FOOT_SWIM = 2, FOOT_SWIM_FAST = 3.4;   // m/s in the sea: a swim, and a crawl with run (the owner, 6 Dec 2026: "we should be able to swim")
+const inSea = (x, z) => !!world?.manifest && !world.isLand(x, z) && (!sea.isWater || sea.isWater(x, z));
+const SWIM_SINK = 0.7;   // the swimmer's feet this far under the surface: head and shoulders out
+let swimFx = { x: 0, z: 0, th: 0, vf: 0, vx: 0, vz: 0, wet: 1 }, swimSplashT = 0;
 const FOOT_WALK = 4, FOOT_JOG = 6, FOOT_RUN = 10;   // m/s, see above (the owner, 6 Dec 2026: "the walk is way too slow, make both walk and run faster")
 let footTurn = 0;
 function walkPhysics(dt) {
@@ -771,7 +775,8 @@ function walkPhysics(dt) {
   footTurn += (turn * FOOT_TURN - footTurn) * (1 - Math.exp(-(turn ? 9 : 25) * dt));   // a tap is a small turn, and it stops as soon as you let go
   if (Math.abs(footTurn) > 0.01) { vehicle.turnFootView(footTurn * dt); car.th = car.footViewHeading; }
   const run = !!(keys.ShiftLeft || keys.ShiftRight), moveLen = Math.abs(forward), stick = car.footFwd || 0;
-  const speed = (run ? FOOT_RUN : stick > 0.8 ? FOOT_JOG : FOOT_WALK) * (forward < 0 ? 0.5 : 1);   // were 1.55 and 6.2, then 2.8 and 18 (5 Dec)
+  const swimming = inSea(car.x, car.z);
+  const speed = (swimming ? (run ? FOOT_SWIM_FAST : FOOT_SWIM) : run ? FOOT_RUN : stick > 0.8 ? FOOT_JOG : FOOT_WALK) * (forward < 0 ? 0.5 : 1);   // were 1.55 and 6.2, then 2.8 and 18 (5 Dec)
   let targetX = 0, targetZ = 0;
   const slapped = brawl.stunned();
   if (slapped) { car.vx = targetX = slapped.vx; car.vz = targetZ = slapped.vz; }
@@ -788,6 +793,7 @@ function walkPhysics(dt) {
   const grounded = footJump <= 0.02 && footJumpV <= 0 && footFallVelocity === 0;
   footCoyote = grounded ? COYOTE_TIME : Math.max(0, footCoyote - dt);
   footBuffer = footJumpRequested || (jumpDown && !footJumpHeld) ? JUMP_BUFFER : Math.max(0, footBuffer - dt);
+  if (swimming) footBuffer = 0;   // no jumping out of the water
   if (footBuffer > 0 && footCoyote > 0) { footJumpV = 5.2; footFallVelocity = 0; footCoyote = footBuffer = 0; }
   footJumpRequested = false;
   footJumpHeld = jumpDown;
@@ -819,6 +825,7 @@ function walkPhysics(dt) {
   if (world?.manifest && !world.isLand(px, pz)) {
     const level = hooks.level?.(px, pz, oldFloor + 0.3);
     leavingLand = !Number.isFinite(level) || Math.abs(level - oldFloor) > 0.65;
+    if (leavingLand && inSea(px, pz)) leavingLand = false;   // into the sea: a swim
   }
   const bounds = hooks.bounds || D.bounds;
   if (!leavingLand && px >= bounds[0] && px <= bounds[2] && pz >= bounds[1] && pz <= bounds[3]) { car.x = px; car.z = pz; }
@@ -833,7 +840,9 @@ function walkPhysics(dt) {
   const terrain = groundY(car.x, car.z);
   const level = hooks.level ? hooks.level(car.x, car.z, oldFloor + 0.3) : NaN;
   const destinationFloor = Number.isFinite(level) ? level : terrain;
-  let blocked = destinationFloor > oldFloor + 0.65;
+  const wetNow = inSea(car.x, car.z);
+  if (wetNow && !swimming) { sea.dip?.(car.x, car.z, 3, car.vx, car.vz); }   // in with a splash
+  let blocked = !wetNow && !swimming && destinationFloor > oldFloor + 0.65;   // (out of the water up the beach: never a step too high)
   if (blocked) {
     // too high to step up: keep whichever part of the move along x or z stays low enough, so a diagonal walk into a kerb or a wall slides along it instead of stopping dead
     const mx = car.x, mz = car.z, floorAt = (x, z) => { const l = hooks.level ? hooks.level(x, z, oldFloor + 0.3) : NaN; return Number.isFinite(l) ? l : groundY(x, z); };
@@ -844,7 +853,8 @@ function walkPhysics(dt) {
     else if (okZ) car.z = mz;
     blocked = car.x === ox && car.z === oz;
   }
-  if (blocked) {
+  if (wetNow) { footFallVelocity = 0; car.deck = 0; car.lift = 0; }
+  else if (blocked) {
     footFallVelocity = 0;
   } else {
     const terrain = groundY(car.x, car.z), level = hooks.level ? hooks.level(car.x, car.z, oldFloor + 0.3) : NaN, destinationFloor = Number.isFinite(level) ? level : terrain;
@@ -861,6 +871,7 @@ function walkPhysics(dt) {
   const actualSpeed = Math.hypot(car.vx, car.vz), maxSpeed = intendedSpeed;
   if (actualSpeed > maxSpeed && actualSpeed > 0) { car.vx *= maxSpeed / actualSpeed; car.vz *= maxSpeed / actualSpeed; }
   car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th);
+  car.swim = wetNow; car.swimK = (car.swimK || 0) + ((wetNow ? 1 : 0) - (car.swimK || 0)) * (1 - Math.exp(-5 * dt));
 }
 ramps.bindCar(car);   // the cones and the barrier boards of the work zones fly when the lapa hits them (src/ramps.js)
 zone('gauges').append(document.querySelector('.nosbar'));   // the nitro bar: inside the gauges pill, along its bottom edge (src/ui.css)
@@ -1255,8 +1266,14 @@ function frame(now) {
   if (onFoot) {
     const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0), moving = Math.abs(car.vf) > 0.12;
     pedestrian.t += dt * (moving ? Math.min(3.6, 1.15 * Math.sqrt(Math.abs(car.vf))) : 0);   // walk cycles a second: a faster gait is a longer stride as well as a quicker one (the same 1.9 at the walk, 2.4 at the jog, 3 at the run; was capped at 2.3, so the run slid)
-    pedestrian.sprite.position.set(car.x, floorY + footJump + (sfida?.lift() || 0), car.z);
-    pedestrian.shadow.position.set(car.x, floorY + 0.025, car.z);
+    const sk = car.swimK || 0, swimY = SEA_Y - SWIM_SINK + 0.06 * Math.sin(performance.now() / 260);   // swimming: down to the shoulders, bobbing
+    pedestrian.sprite.position.set(car.x, sk > 0.01 ? floorY + (swimY - floorY) * sk : floorY + footJump + (sfida?.lift() || 0), car.z);
+    pedestrian.shadow.position.set(car.x, floorY + 0.025, car.z); pedestrian.shadow.visible = sk < 0.5;
+    if (car.swim && game.state === 'play') {   // the stroke's little wake, and a splash now and then
+      const sp = Math.abs(car.vf); Object.assign(swimFx, { x: car.x + Math.sin(car.th) * 1.1, z: car.z + Math.cos(car.th) * 1.1, th: car.th, vf: sp * 2.6, vx: car.vx, vz: car.vz });
+      sea.wake?.(swimFx, dt);
+      if (sp > 0.5 && (swimSplashT -= dt) <= 0) { swimSplashT = 1.4 - sp * 0.2; sea.dip?.(car.x + Math.sin(car.th) * 0.4, car.z + Math.cos(car.th) * 0.4, 0.6, car.vx, car.vz); }
+    }
     const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));
     let dir = 1, flip = false;
     if (Math.abs(rel) < Math.PI / 4) dir = 0;
