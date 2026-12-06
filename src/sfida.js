@@ -229,7 +229,7 @@ function art() {
   return ART;
 }
 
-export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, fixed = null, game }) {
+export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, fixed = null, traffic = null, game }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   const root = document.createElement('div'); root.className = 'sf-root'; root.hidden = true; document.body.appendChild(root);
   const theirHand = createSlap({ scene, camera });
@@ -503,6 +503,22 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     return m.length === 4 ? m : null;
   }
   const pickType = () => FOE_TYPES[(Math.random() * FOE_TYPES.length) | 0];
+  // A ring on a road closes it (the owner, 6 Dec 2026: traffic drove through the fight): a vehicle standing in the ring when it opens is taken off
+  // the street (the transition covers it), and one whose way runs into the ring is held where it is (traffic.pin) until the ring closes; the rest
+  // queue behind it on their own. A vehicle that would only pass by, or is driving away, goes on.
+  const HOLD_R = RING_R + 2.5, HOLD_REACH = 14;
+  function holdTraffic() {
+    const vs = traffic?.vehicles; if (!vs || !S) return;
+    for (let i = vs.length - 1; i >= 0; i--) {
+      const v = vs[i]; if (!v || v.dead || v.fly) continue;
+      const dx = S.cx - v.x, dz = S.cz - v.z, d = Math.hypot(dx, dz);
+      if (d > HOLD_R + HOLD_REACH) continue;
+      if (d < HOLD_R && traffic.drop?.(v)) { S.held.delete(v); continue; }
+      const fx = Math.sin(v.h), fz = Math.cos(v.h), along = dx * fx + dz * fz, off = Math.abs(dx * fz - dz * fx);
+      if (along > 0 && off < HOLD_R + 1) { traffic.pin(v, 1); S.held.add(v); }   // its nose points into the ring
+      else if (S.held.has(v)) { traffic.pin(v, 0); S.held.delete(v); }
+    }
+  }
   function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false, tight = false } = {}) {
     if (S) return false;
     // the camera films from the side with more room; the player always stands on the left of that view, the foes on the right, like their bars (the owner, 6 Dec 2026)
@@ -519,6 +535,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.target = S.foes[0];
     car.x = S.you.x; car.z = S.you.z; car.vx = car.vz = car.vf = 0; car.th = Math.atan2(ux, uz);
     S.swept = (sweep?.(x, z, RING_R + 2) || 0) + (sweep?.(x + S.nx * CAM.side * S.camK, z + S.nz * CAM.side * S.camK, 1.8) || 0);   // the ring and its dressing, and where the camera stands   // the owner, 6 Dec 2026: everything in the ring is pushed out (parked cars, scooters, bins: src/props.js sweep)
+    S.held = new Set(); holdTraffic();   // the road through the ring is closed while it is open (design doc: traffic.pin)
     arena = makeArena(x, z, a, S.nx, S.nz);
     callCrowd();
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -631,6 +648,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function close() {
     if (!S) return;
     const s = S; S = null; timers.length = 0; tweens.length = 0;
+    for (const v of s.held || []) traffic?.pin(v, 0);   // the road opens again
     for (const p of pops) p.el.remove(); pops.length = 0;
     for (let i = fx.length - 1; i >= 0; i--) if (!fx[i].orbit) { scene.remove(fx[i].sp); fx[i].sp.material.dispose(); fx.splice(i, 1); }   // the downed keep their stars
     root.hidden = true; root.innerHTML = ''; root.classList.remove('sf-fight'); theirHand.cancel();
@@ -1189,6 +1207,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (!paused) clearShot(dt);
     root.hidden = paused;
     if (paused) return;
+    holdTraffic();
     S.t += dt;
     pollPad();
     // hit-stop and slow motion: the fight's own time
