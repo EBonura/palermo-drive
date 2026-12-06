@@ -680,12 +680,12 @@ if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
   m.customProgramCacheKey = () => 'supermarket-sign';
   return SIGN_MAT = m;
 }
-// The 2D plants (SPRITES): a cut-out picture, unfiltered up close like the people of the game, on a quad that always faces the camera but stays upright (the instance gives
+// The 2D plants (SPRITES): a cut-out picture on a quad that always faces the camera but stays upright (the instance gives
 // the foot and the size; the quad is laid out along the screen's right and the world's up). Lit as the ground it stands on (normal up), and it throws no shadow.
 function spriteMaterial() {
   const map = new THREE.TextureLoader().load(new URL('../assets/textures/sprites/scrub.png', import.meta.url).href);
-  map.colorSpace = THREE.SRGBColorSpace; map.magFilter = THREE.NearestFilter; map.minFilter = THREE.LinearMipmapLinearFilter;
-  const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.4, roughness: 1, metalness: 0 });
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 2;   // filtered, soft-edged: painted like the trees' leaf cards (src/tree-detail.js), not pixel art
+  const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.35, roughness: 1, metalness: 0 });
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\ntransformedNormal = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );')
