@@ -104,6 +104,7 @@ const PRESET = {
   autobus: { L: 6.02, pivot: 2.82, lock: 0.72, lockV: 8, aGrip: 14.75, aDrift: 10.29, kGrip: 10, kDrift: 2, sigMax: 0.35, gearV: [0, 7.71, 13.5, 20.56, 27.62, 33.4], gearA: [0, 10.4, 8.2, 6.2, 4.8, 3.8], brake: 15, hbrake: 2.4, reverseV: 3, reverseA: 2.4,
     driftV: 9, brakeTurnV: 99, tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.013, rollMax: 0.11, pitchK: 0.02, pitchMax: 0.035, R: 1.25, AXLE: 4.65, probes: [1, 0.667, 0.333, 0, -0.333, -0.667, -1], camK: 2.4, camH: 2.3, camNear: [10.4, 4.1], camFar: [13, 5.4], camAhead: 6.4, eye: 2.4, nose: 5.95, nosThrust: 6.2, nosTime: 4.22 },
 };
+const BLESS = 2;   // stat ticks the Santuzza's miracle adds to the ride for its minute
 // Owner request: everything faster. SPEED_SCALE multiplies top speeds, engine and nitro acceleration; braking, coasting drag, grip and the speed-sensitive
 // steering lock scale with it so the handling keeps its character (see applyPreset). ?speed=1 gives the original feel. races.js reads it for the opponents.
 export const SPEED_SCALE = +new URLSearchParams(location.search).get('speed') || 1.5;
@@ -355,6 +356,7 @@ export function createVehicle(env) {
 
     // ----- nitro -----
     if (car.nosFreeT > 0) car.nosFreeT = Math.max(0, car.nosFreeT - dt);   // a miracle of the Santuzza (src/job-festino.js): the nitro never runs out for car.nosFreeT seconds
+    if ((car.nosFreeT > 0) !== blessed) { blessed = car.nosFreeT > 0; if (curLook) applyPreset(curLook.type); }   // and its stat ticks come and go with it (applyPreset reads car.nosFreeT)
     const nosFree = (car.flying && car.agl > 1) || car.nosFreeT > 0;   // up in the air the nitro never runs out (src/vehicle-air.js)
     if (!nosKey || nosFree) car.nosLock = false;
     const nosWant = !!nosKey && (nosFree || (car.nos > 0.002 && !car.nosLock)) && vf > -1;
@@ -810,6 +812,7 @@ export function createVehicle(env) {
     rig.setStripped(stripped); car.stripped = stripped;
     hornCustom = !!curLook.parts.horn && !stripped; audio.setVoice(curLook.type, stripped ? '' : curLook.parts.exhaust);
   }
+  let blessed = false;   // the Santuzza's stat ticks are in T (see applyPreset)
   function applyPreset(type) {
     Object.assign(T, BASE, PRESET[type] || {});
     car.foot = footprintOf(PRESET[type]);   // what the traffic collides with (src/player-footprint.js)
@@ -819,13 +822,14 @@ export function createVehicle(env) {
       for (const k of ['drag', 'rollGain', 'bankGain', 'pitchK']) T[k] /= SS;   // lean and dive follow the (now larger) accelerations, so the look stays
     }
     // the Garage upgrades (src/garage.js TREES): each tick of a stat the fitted parts add changes these by STATS' per percent of this vehicle's own values
-    const b = garage.bonusOf(type), pc = Object.fromEntries(STATS.map(s => [s.id, s.per / 100]));
+    // the Santuzza's miracle (src/job-festino.js) blesses the ride: BLESS ticks more on every stat while its free nitro lasts (the owner's pick, 6 December 2026)
+    const bless = car.nosFreeT > 0 ? BLESS : 0, b0 = garage.bonusOf(type), b = Object.fromEntries(Object.keys(b0).map(k => [k, b0[k] + bless])), pc = Object.fromEntries(STATS.map(s => [s.id, s.per / 100]));
     const f = k => Math.max(0.5, 1 + pc[k] * (b[k] || 0));
     T.gearV = T.gearV.map(v => v * f('V')); T.gearA = T.gearA.map(a => a * f('R'));
     T.aGrip *= f('T'); T.aDrift *= f('T');
     T.tipA0 *= f('S'); T.glk = Math.max(0.3, 1 - 1.3 * pc.S * (b.S || 0));   // 6% a tick: +6% before a lapa lifts, about 8% less grip lost on rough ground
     T.nosTime *= f('N'); T.nosThrust *= 1 + 0.03 * (b.N || 0);
-    T.styleK = 1 + 0.06 * garage.styleTicks(type);   // Style: the nitro bar refills 6% faster a tick (the owner's pick, 5 December 2026)
+    T.styleK = 1 + 0.06 * (garage.styleTicks(type) + bless);   // Style: the nitro bar refills 6% faster a tick (the owner's pick, 5 December 2026)
     sphere.tune(type, { grip: f('T'), bump: T.glk });
     car.gear = Math.min(car.gear, T.nG);
   }

@@ -37,11 +37,15 @@ export const TYPES = {
 };
 export const PLAYER = { style: 'cori', pac: 40, atb: 2.6, moves: ['buaffa', 'timpulata', 'tempiesta', 'finta'] };
 
-export function createDuel(type) {
+// blessed: the Santuzza's miracle is on (src/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
+export const BLESS_PAC = 10;
+export function createDuel(type, { blessed = false } = {}) {
   const t = TYPES[type]; if (!t) throw new Error('no such opponent: ' + type);
+  const pac = PLAYER.pac + (blessed ? BLESS_PAC : 0);
   return {
+    blessed,
     type,
-    you: { side: 'you', style: PLAYER.style, pac: PLAYER.pac, max: PLAYER.pac, sciatu: SCIATU_START, moves: PLAYER.moves.slice(), weak: 0, atb: PLAYER.atb },
+    you: { side: 'you', style: PLAYER.style, pac, max: pac, sciatu: blessed ? SCIATU_MAX : SCIATU_START, moves: PLAYER.moves.slice(), weak: 0, atb: PLAYER.atb },
     them: { side: 'them', style: t.style, pac: t.pac, max: t.pac, step: 0, weak: 0, atb: t.atb },
     over: null, actions: 0,
   };

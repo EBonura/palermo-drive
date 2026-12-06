@@ -40,6 +40,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-plate .row { display: flex; align-items: baseline; gap: 7px; }
 .sf-plate b { font: 700 18px/1 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; }
 .sf-plate em { font: 700 10px/1 var(--pd-cond); font-style: normal; letter-spacing: .12em; text-transform: uppercase; padding: 3px 5px 2px; border-radius: 4px; background: rgba(255,255,255,.14); }
+.sf-plate em.bless { background: #f5d77a; color: #120a0e; }
 .sf-plate small { margin-left: auto; font: 600 12px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; opacity: .75; white-space: nowrap; }
 .sf-ticks { display: grid; grid-template-columns: repeat(${TICKS}, 1fr); gap: 2px; margin-top: 7px; }
 .sf-ticks i { height: 8px; border-radius: 2px; background: rgba(255,255,255,.14); transition: background .25s; }
@@ -143,6 +144,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const root = document.createElement('div'); root.className = 'sf-root'; root.hidden = true; document.body.appendChild(root);
   const theirHand = createSlap({ scene, camera });
   let waitMode = false; try { waitMode = localStorage.getItem(WAIT_KEY) === '1'; } catch (e) { /* private mode */ }
+  // the Santuzza's miracle (src/job-festino.js fires pd-miracle): for BLESS_S seconds of play a Sfida starts blessed (more Pacienza, full Sciatu; src/sfida-rules.js)
+  const BLESS_S = 60; let blessT = 0;
+  addEventListener('pd-miracle', () => { blessT = BLESS_S; });
   const play = (name, k = 1) => { try { sfx(name, k); } catch (e) { /* a cue this build lacks */ } };
 
   // ---------------------------------------------------------------- the effects: a small pool of camera-facing sprites
@@ -240,7 +244,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function build() {
     const t = TYPES[S.type], d = S.duel;
     root.innerHTML = `
-      <div class="sf-plate you"><div class="row"><b>${esc(T('Tu', 'You'))}</b><em>${esc(styleName(d.you.style))}</em><small data-n="you"></small></div><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-atb"><i data-a="you"></i></div><span class="tag" data-g="you" hidden>${esc(T('Pronti', 'Ready'))}</span></div>
+      <div class="sf-plate you"><div class="row"><b>${esc(T('Tu', 'You'))}</b><em>${esc(styleName(d.you.style))}</em>${d.blessed ? `<em class="bless">${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}<small data-n="you"></small></div><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-atb"><i data-a="you"></i></div><span class="tag" data-g="you" hidden>${esc(T('Pronti', 'Ready'))}</span></div>
       <div class="sf-plate them"><div class="row"><b>${esc(nm(t))}</b><em>${esc(styleName(d.them.style))}</em><small data-n="them"></small></div><div class="sf-ticks" data-t="them">${'<i></i>'.repeat(TICKS)}</div><div class="sf-atb"><i data-a="them"></i></div></div>
       <div class="sf-help"></div>
       <div class="sf-int" hidden></div>
@@ -337,7 +341,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const you = { x: x - ux * MARK, z: z - uz * MARK }, them = { x: x + ux * MARK, z: z + uz * MARK };
     const id = pedestrians.spawnScripted(t.variants[(Math.random() * t.variants.length) | 0], x + ux * (MARK + 7), z + uz * (MARK + 7));
     if (id < 0) return false;
-    S = { type, duel: createDuel(type), id, c: pedestrians.puppet(id), cx: x, cz: z, a, ux, uz, nx: 0, nz: 0, you, them, phase: 'intro', t: 0, focus: 0, padSeen: false,
+    S = { type, duel: createDuel(type, { blessed: blessT > 0 }), id, c: pedestrians.puppet(id), cx: x, cz: z, a, ux, uz, nx: 0, nz: 0, you, them, phase: 'intro', t: 0, focus: 0, padSeen: false,
       bars: { you: 0, them: 0 }, queue: [], cur: null, fleeHeld: { pointer: false, key: false, pad: false }, fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1,
       shot: { name: 'intro', t: 0, side: 'you' }, cam: null, trauma: 0, punch: 0, endEl: null };
     F.you = fresh(); F.them = fresh();
@@ -350,6 +354,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.cam = { p: camera.position.clone(), look: camera.position.clone().addScaledVector(fwd, 8) };
     document.documentElement.classList.add('pd-sfida');
     root.hidden = false; root.classList.remove('sf-fight'); build();
+    if (S.duel.blessed) later(1.2, () => { if (!S) return; const p = posOf('you'); shout(p.x, floorY(p.x, p.z) + 1.9, p.z, T('A Santuzza è cu mia!', 'Santa Rosalia is with me!')); spawn(art().ring, { x: p.x, y: floorY(p.x, p.z) + 1, z: p.z, s0: 0.5, s1: 3, life: 0.8, op: 0.9 }); });
     later(0.6, () => S && shout(S.them.x, floorY(S.them.x, S.them.z) + 1.9, S.them.z, T(t.hello[0], t.hello[1])));
     later(1.9, () => { if (!S) return; bigBanner(T('Sfida!', 'Sfida!')); play('sf-crit', 0.8); play('sf-cheer', 0.7); S.trauma = 0.25; cheer(0.8); });
     later(2.9, () => {
@@ -593,6 +598,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // ---------------------------------------------------------------- every frame
   function update(dt) {
     if (leaving) leaving.t += dt;
+    if (blessT > 0 && game.state === 'play') blessT = Math.max(0, blessT - dt);
     if (!S) return;
     const paused = game.state !== 'play';
     root.hidden = paused;
@@ -696,7 +702,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   return {
     start, close,
     active: () => !!S,
-    debug: () => S && { phase: S.phase, t: +S.t.toFixed(2), bars: { ...S.bars }, queue: S.queue.length, cur: S.cur && S.cur.side, shot: S.shot.name, wait: waitMode, c: S.c && [S.c.x, S.c.z, S.c.state], duel: S.duel, crowd: S.crowd.length },
+    debug: () => S && { blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { ...S.bars }, queue: S.queue.length, cur: S.cur && S.cur.side, shot: S.shot.name, wait: waitMode, c: S.c && [S.c.x, S.c.z, S.c.state], duel: S.duel, crowd: S.crowd.length },
     choose,
     camOn: () => !!S || !!leaving,
     camera: camera_,
