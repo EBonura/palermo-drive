@@ -386,6 +386,11 @@ export function smoothOutline(b) {   // b.p, or its smoothed copy when it is a t
   if (!SIDEW) return b.p;
   if (SMOOTH.has(b)) return SMOOTH.get(b);
   const p = b.p, k = p.length >> 1; let out = p;
+  if (k >= 5) {   // nodes along a straight wall (OSM puts one at every entrance and party wall): each piece was a wall of its own, blind when under 2.6 m. Merged when within 15 cm of the line
+    const ring = []; for (let i = 0; i < k; i++) ring.push([p[2 * i], p[2 * i + 1]]);
+    const sm = dpRing(ring, 0.15);
+    if (sm.length >= 3 && sm.length < k) out = sm.flat();
+  }
   if (k >= 12) {
     let short = 0; for (let i = 0; i < k; i++) { const j = (i + 1) % k; if (Math.hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]) < 2.6) short++; }
     if (short / k > 0.6) {
@@ -1054,10 +1059,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       if (b.r === undefined || key === 'ruin') {
         const street = Math.max(...pts0.map(p => groundY(p[0], p[1])));
         if (key === 'ruin') solids.push([b.p, b.holes, street + 1.7 + 3.2 * hh(cz * 0.7, cx * 1.1)]); // a shell or a rubble lot, never a full building
-        else solids.push([smoothOutline(b), b.holes, street + (nFl ? H0 : b.h)]);
+        else solids.push([(spec ? b.p : smoothOutline(b)), b.holes, street + (nFl ? H0 : b.h)]);
       } else {
-        if (rast !== null) solids.push([smoothOutline(b), b.holes, rast + shift]);   // [side walls] a raster-split building: one block (rasterRoof)
-        else if (!b.split) solids.push([smoothOutline(b), b.holes, b.r + shift]);
+        if (rast !== null) solids.push([(spec ? b.p : smoothOutline(b)), b.holes, rast + shift]);   // [side walls] a raster-split building: one block (rasterRoof)
+        else if (!b.split) solids.push([(spec ? b.p : smoothOutline(b)), b.holes, b.r + shift]);
         // upper parts of an unsplit building stand on the base mass (their walls start at its roof, never coplanar with its own walls)
         if (rast === null) for (const [poly, rr] of b.parts || []) solids.push(b.split ? [poly, null, rr + shift] : [poly, null, rr + shift, true]);
       }
