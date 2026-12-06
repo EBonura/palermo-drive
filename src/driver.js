@@ -57,7 +57,7 @@ function paint(frames) {
   g.putImageData(out, 0, 0); mine.tex.needsUpdate = true;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 2, eyes: 1, spec, png: mine.canvas.toDataURL('image/png'), spritePng: spriteReady ? streetSprite.canvas.toDataURL('image/png') : undefined })); } catch (e) { /* private window or full: the driver lasts until the page is closed */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 2, eyes: 1, boots: 1, spec, png: mine.canvas.toDataURL('image/png'), spritePng: spriteReady ? streetSprite.canvas.toDataURL('image/png') : undefined })); } catch (e) { /* private window or full: the driver lasts until the page is closed */ }
 }
 (function load() {   // a saved driver: its pictures come back from the data URL (a few KB), no layers are fetched
   let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { return; }
@@ -65,7 +65,7 @@ function save() {
   const img = new Image();
   img.onload = () => {
     if (made) return; spec = s.spec; made = true; draw(mine, img); for (const f of listeners) f();
-    if (s.eyes !== 1 && spec.glasses && spec.glasses !== 'none') repaint();   // a picture made when the glasses sat on the forehead
+    if ((s.eyes !== 1 && spec.glasses && spec.glasses !== 'none') || (s.boots !== 1 && spec.bottom === 'skirt' && spec.shoes === 'boots')) repaint();   // a picture made when the glasses sat on the forehead, or the boots over the skirt
   };
   img.src = s.png;
   if (typeof s.spritePng === 'string' && s.spritePng.startsWith('data:image/png;base64,')) {
