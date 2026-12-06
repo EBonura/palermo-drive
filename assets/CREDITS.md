@@ -210,6 +210,7 @@ Music from Palermo. Re-encoded for the web and loudness normalised.
 | Svegliami (se puoi) | DHARMA | Sangue Acido Dischi | WAV file sent by the label |
 | Cara Ninfa | Sidéra | Sangue Acido Dischi | WAV file sent by the label |
 | won't make a sound | adamel333 |  | WAV file sent by the artist |
+| Lacrima | Nudi a Palermo |  | MP3 sent by email |
 
 ## The Sicilian Wanderer
 
