@@ -330,6 +330,8 @@ export function floorsAt(Z, cx, cz, area, dens = 0) {
 // Replace the generic baked heights of a tile in place by district-typical ones, once per tile. Measured (lidar) heights, OSM building:levels,
 // named, church, historic and special buildings are left alone. Call it as soon as a tile is parsed so the low-detail extrusions agree.
 const DONE = new WeakSet();
+const SUNK_OFF = typeof location !== 'undefined' && /[?&]sunk=off\b/.test(location.search);   // ?sunk=off: the baked heights as they are
+const SUNK_T = new Set(['apartments', 'house', 'residential', 'detached', 'semidetached_house', 'school', 'university', 'college', 'commercial', 'retail', 'office', 'public', 'hotel', 'dormitory', 'hospital', 'civic']);
 export function applyDistrictHeights(data, zoneFor) {
   if (!data || !data.buildings || DONE.has(data)) return;
   DONE.add(data);
@@ -348,6 +350,18 @@ export function applyDistrictHeights(data, zoneFor) {
     const fx = (Math.min(cx + C, dens.x1) - Math.max(cx - C, dens.x0)) / (2 * C), fz = (Math.min(cz + C, dens.z1) - Math.max(cz - C, dens.z0)) / (2 * C);
     return (c - 1) / Math.max(0.3, Math.min(1, fx) * Math.min(1, fz));
   };
+  // Sunk buildings: the lidar (2012-13) is older than some buildings (the new houses on Piazza Magione) and reads the ground where they stand now, so the bake gives them its 2.5 m floor: a roof
+  // at the paving, the ground floor arches half under it (Manny, 6 Dec 2026, "submerged buildings"). Where the map says people live or work in it, it stands as tall as the district's buildings.
+  for (const b of data.buildings) {
+    if (SUNK_OFF || b.r === undefined || b.sunk || b.r - b.g >= 3.6 || !SUNK_T.has(b.t)) continue;
+    const p = b.p; let cx = 0, cz = 0, a = 0, n = p.length / 2;
+    for (let i = 0; i < p.length; i += 2) { cx += p[i]; cz += p[i + 1]; const j = (i + 2) % p.length; a += p[i] * p[j + 1] - p[j] * p[i + 1]; }
+    cx /= n; cz /= n; a = Math.abs(a) / 2;
+    if (a < 60) continue;
+    const Z = ZONES[zoneFor ? zoneFor(cx, cz) : zoneAt(cx, cz, '', 1e9)] || {};
+    const fl = b.lv ? Number(b.lv) : Math.max(2, Math.min(5, floorsAt(Z, cx, cz, a) || 3)), fh = Z.fh || 3.2;
+    b.r = b.g + fh + 0.8 + (fl - 1) * fh + 0.9; b.sunk = 1;
+  }
   for (const b of data.buildings) {
     if (b.r !== undefined || b.lv || (b.t && b.t !== 'terrace') || b.k || b.hi || b.am || b.dh) continue;   // (a name alone keeps the baked height too, except in the towns: Villabate's named villino and old station carry the generic 18 to 21 m of an unmeasured named building)
     const pat = (b.h - 1) / 3.4;

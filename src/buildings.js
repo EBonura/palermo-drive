@@ -281,7 +281,7 @@ const REPEATABLE = new Set(['pwg', 'og_door', 'og_shop', 'og_low', 'g_shop_s', '
 // =====================================================================================
 // Spatial lookups
 // =====================================================================================
-function* buildLookupsIter(data = D) {
+function* buildLookupsIter(data = D, skip = null) {
   const BC = 30, bgrid = new Map(), binfo = [];
   for (let i = 0; i < data.buildings.length; i++) {
     const b = data.buildings[i], pts = pairs(b.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -335,9 +335,13 @@ function* buildLookupsIter(data = D) {
     const seen = new Set(), areaA = Math.abs(signedArea(ring)), hA = A.r !== undefined ? A.r : A.h;
     for (let gx = Math.floor(q.x0 / BC); gx <= Math.floor(q.x1 / BC); gx++) for (let gz = Math.floor(q.z0 / BC); gz <= Math.floor(q.z1 / BC); gz++) for (const j of bgrid.get(gx * 100003 + gz) || []) {
       if (j === i || seen.has(j)) continue; seen.add(j);
-      const Bq = data.buildings[j], rb = binfo[j]; if (A.holes || Bq.holes && Bq.holes.length) continue;
+      const Bq = data.buildings[j], rb = binfo[j], nhA = A.holes ? A.holes.length : 0, nhB = Bq.holes ? Bq.holes.length : 0;
       const hB = Bq.r !== undefined ? Bq.r : Bq.h; if (Math.abs(hA - hB) > 2) continue;
-      const areaB = Math.abs(signedArea(rb.pts)); if (areaA > areaB || (areaA === areaB && i < j)) continue;
+      const areaB = Math.abs(signedArea(rb.pts));
+      if (nhA || nhB) {   // a building mapped twice, once as a way and once as a multipolygon with its courtyard (Palazzo Sambuca on Piazza Magione, Palermo Centrale: 32 in the city): the two copies z-fought, balconies doubled. Same outline: the one with the courtyard stays
+        if (Math.abs(areaA - areaB) > 0.05 * Math.max(areaA, areaB)) continue;
+        if (!(skip && skip.has(Bq.id)) && (nhA > nhB || (nhA === nhB && i < j))) continue;   // the copy of a building a landmark model stands in for goes too (r4781649 under the Palazzo Sambuca model)
+      } else if (!(skip && skip.has(Bq.id)) && (areaA > areaB || (areaA === areaB && i < j))) continue;
       if (!inPoly(rb.pts, cx, cz)) continue;
       let inside = 0; for (const p of ring) if (inPoly(rb.pts, cx + (p[0] - cx) * 0.9, cz + (p[1] - cz) * 0.9)) inside++;
       if (inside >= ring.length * 0.85) { dupIds.add(A.id); break; }
@@ -480,7 +484,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
   const t0 = performance.now();
   const { matMain, matRail } = yield* sharedIter();
   if (tile) applyDistrictHeights(data); // district-typical storeys where the baked height is only the generic estimate (idempotent; world.js may call it on tile load)
-  const { whoAt, inBuilding, roadNear, dupIds } = yield* buildLookupsIter(data);
+  const { whoAt, inBuilding, roadNear, dupIds } = yield* buildLookupsIter(data, ctx.skip);
   const white = new THREE.Color(1, 1, 1);
 
   let chunks = new Map(); const CH = 250; // [perf pass] was 400 for the centro: smaller chunks cull better (view and shadow pass): -16% triangles at Quattro Canti for +5% draw calls
