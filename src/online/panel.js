@@ -97,7 +97,7 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
 .mpx-retry { flex: none; height: 26px; padding: 0 11px; border: 0; border-radius: 13px; background: none; box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.45); color: #f5c4da; font: 700 11px/26px var(--pd-cond, system-ui, sans-serif); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
 .mpx-retry.hot { background: #e8559a; color: #1a0b12; box-shadow: none; }
 .mpx-retry[hidden] { display: none; }
-.mpx-stat + .mpx-le, .mpx-stat + .mpx-le + .mpx-r { border-top: 1px solid rgba(255,255,255,.07); }
+.mpx-stat:not([hidden]) + .mpx-le, .mpx-stat:not([hidden]) + .mpx-le + .mpx-r { border-top: 1px solid rgba(255,255,255,.07); }
 @media (prefers-reduced-motion: reduce) { .mpx.t-wait .mpx-ring, .mpx.t-drop .mpx-ring { animation: none; } }
 `;
 const GO = { follow: '<path d="M12 3l7 17-7-4-7 4z"/>', join: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.300"/>', stop: '<path d="M6 6l12 12M18 6L6 18"/>', wait: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>' };
@@ -150,7 +150,8 @@ export function createPanel({ zone, onTalk, onList, onGo, onRetry }) {
   press(retry, e => { e.stopPropagation?.(); retry.blur(); onRetry?.(); });
   list.append(stat, emptyEl);
   function setStat(S) {
-    stat.hidden = !S; if (!S) return;
+    // three green steps say nothing the dot and the line above do not (the owner, 6 December 2026): the status shows only when a step is not green or it has something to say
+    stat.hidden = !S || (S.steps.every(k => k === 'ok') && !S.msg && S.bar == null && !S.cnt && !S.note && !S.retry); if (stat.hidden) return;
     S.steps.forEach((k, i) => { stEls[i].className = 'mpx-st ' + k; stEls[i].lastChild.textContent = S.labels[i]; });
     sMsg.textContent = S.msg || '';
     const hasBar = S.bar != null; bar.hidden = !hasBar; if (hasBar) barB.style.width = Math.round(Math.max(0, Math.min(1, S.bar)) * 100) + '%';
