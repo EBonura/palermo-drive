@@ -17,12 +17,12 @@
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import * as THREE from 'three';
 import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld } from './core.js';
+import { DETAIL_ON, DL, detailTexture } from './detail-tex.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
 import { PALETTE } from './terrain-task.js';
 import { slice, sliceOver } from './slice.js';
-import { buildBuildingsIter, warmBuildings } from './buildings.js';
-import { buildCanopies } from './canopies.js';
+import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from './buildings.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { treeGeo as makeTreeGeo } from './treegeo.js';
 import { treeDetail } from './tree-detail.js';
@@ -32,12 +32,15 @@ import { GARDEN_REGION as GR } from './gardens.js';
 import { fastIndex } from './expressway.js';   // where the fast roads are: the pavements along them are shoulders
 import { initFences, buildFences, dropFences } from './fences.js';   // walls and fences
 import { initTrams, buildTram, drawTrams } from './trams.js';   // tram tracks, poles, platforms and the trams
-import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut, inLane, inOpenCut, propBlocked } from './bridges.js'; // bridges, viaducts, tunnels
-import { pitchGround, pitchDepth } from './stadium-ground.js';
+import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut, inOpenCut, propBlocked } from './bridges.js'; // bridges, viaducts, tunnels
+import { pitchGround, pitchDepth, pitchCentre } from './stadium-ground.js';
+const STADIUM_APRON = 175;   // metres from the centre of the pitch: the bowl and the asphalt apron round it (src/props.js keeps the lot scrub and weeds off the same circle)
 import { dumpGround, dumpSurf } from './discarica-ground.js';   // the pit and the pad of the landfill mission (src/discarica.js)
 import { raveGround, raveSurf, raveWood, raveWoodTile } from './rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/rave.js)
 import { treeCleared } from './tree-clear.js';
 import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, disposeQuayMeshes } from './quays.js';   // the harbour's quays (board item n10)
+import { inLane } from './bridges.js';   // the lane of a deck at street level: fences stand clear of it
+import { buildCanopies } from './canopies.js';
 import { buildLater, finishNext } from './lmc-kit.js';   // the landmark models' painting and welding, done a piece at a time
 import { CENTRO_LANDMARKS } from './landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
 
@@ -156,10 +159,10 @@ function terrainMaterial() {
   const m = new THREE.MeshStandardMaterial({ map: GROUND_TEX.terrain, vertexColors: true, roughness: 1, side: THREE.DoubleSide });
   const k = (1 / GROUND_TEX.terrain.metres).toFixed(6);
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.paveMap = { value: GROUND_TEX.balate }; sh.uniforms.yardMap = { value: GROUND_TEX.yard }; sh.uniforms.rkNoise = { value: ROCK_NOISE };
+    sh.uniforms.paveMap = { value: GROUND_TEX.balate }; if (DETAIL_ON) sh.uniforms.uDetail = { value: detailTexture() }; sh.uniforms.yardMap = { value: GROUND_TEX.yard }; sh.uniforms.rkNoise = { value: ROCK_NOISE };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos; varying vec3 vTpNrm; attribute float aPave; varying float vPave; attribute float aYard; varying float vYard; attribute float aRoad; varying float vRoad;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTpPos = position; vTpNrm = normal; vPave = aPave; vYard = aYard; vRoad = aRoad;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat hzFog = 1.0, hzRk = 1.0, dtL = 0.8; varying vec3 vTpPos; varying vec3 vTpNrm; varying float vPave, vYard, vRoad; uniform sampler2D paveMap, yardMap, rkNoise;' + TILING_GLSL).replace('#include <fog_fragment>', FOG_HZ)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat hzFog = 1.0, hzRk = 1.0, dtL = 0.8; varying vec3 vTpPos; varying vec3 vTpNrm; varying float vPave, vYard, vRoad; uniform sampler2D paveMap, yardMap, rkNoise;' + (DETAIL_ON ? ' uniform highp sampler2DArray uDetail;' : '') + TILING_GLSL).replace('#include <fog_fragment>', FOG_HZ)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
         vec4 sampledDiffuseColor = texture2D( map, vMapUv );
         { // the detail texture repeats every 48 m, which reads as a regular grid on a hillside: a second sample, rotated and 3.2 times larger, multiplies it (the two periods never meet),
@@ -179,7 +182,24 @@ function terrainMaterial() {
           // the same kind of ground outside the historic centre (histW, src/streets.js): forecourts, lots and yards between the blocks are rough asphalt, dirt and weeds, not slabs; two samples at unrelated scales so the 12 m repeat does not show
           if ( vYard > 0.01 ) {
             vec2 yP = vTpPos.xz; vec3 y1 = texture2D( yardMap, yP * ${(1 / GROUND_TEX.yard.metres).toFixed(6)} ).rgb, y2 = texture2D( yardMap, vec2( 0.8387 * yP.x - 0.5446 * yP.y, 0.5446 * yP.x + 0.8387 * yP.y ) * 0.0331 + vec2( 0.4, 0.2 ) ).rgb;
-            sampledDiffuseColor = mix( sampledDiffuseColor, vec4( y1 * mix( vec3( 1.0 ), y2 * 1.25, 0.6 ) * 2.3, 1.0 ), vYard * ( 1.0 - side ) );
+            vec3 yC = y1 * mix( vec3( 1.0 ), y2 * 1.25, 0.6 ) * 2.3;
+            ${DETAIL_ON ? `{ // the open lots are not asphalt: dry earth, straw and weeds (the earth picture of src/detail-tex.js, a colour and not a multiplier), read at two scales so its 6.4 m
+              // repeat does not show, greener in some places and barer in others; the cracked asphalt of the yard texture is left in patches, as where something once stood
+              vec3 e1 = texture( uDetail, vec3( yP / 6.4, ${DL.earth}.0 ) ).rgb, e2 = texture( uDetail, vec3( vec2( 0.8387 * yP.x - 0.5446 * yP.y, 0.5446 * yP.x + 0.8387 * yP.y ) / 27.0 + vec2( 0.3, 0.7 ), ${DL.earth}.0 ) ).rgb;
+              float eG = tvn( yP / 38.0 + 3.1 ), eA = tvn( yP / 55.0 + 11.7 ) * 0.7 + tvn( yP / 17.0 + 2.9 ) * 0.3;
+              vec3 eC = pow( e1, vec3( 2.2 ) ) * ( 0.7 + 0.6 * dot( e2, vec3( 0.3333 ) ) ) * 2.3;
+              // dry scrub over the dust in large ragged patches: dull olive and straw, darker, mottled by the picture itself (no blades drawn: from a car it is a colour)
+              float eS = smoothstep( 0.50, 0.62, eG * 0.75 + tvn( yP / 6.0 + 9.2 ) * 0.25 + ( dot( e1, vec3( 0.3333 ) ) - 0.5 ) * 0.5 );
+              eC = mix( eC, eC * mix( vec3( 0.62, 0.64, 0.42 ), vec3( 0.50, 0.60, 0.36 ), tvn( yP / 21.0 + 4.4 ) ), eS * 0.85 );
+              yC = mix( eC, yC, smoothstep( 0.60, 0.68, eA ) );
+            }` : ''}
+            sampledDiffuseColor = mix( sampledDiffuseColor, vec4( yC, 1.0 ), vYard * ( 1.0 - side ) );
+          }
+          { // round the stadium the ground is its apron: grey asphalt and parking all round the bowl, as in every aerial photo, not the dark soil of the orthophoto tint
+            float ap = 1.0 - smoothstep( ${(STADIUM_APRON - 14).toFixed(1)}, ${STADIUM_APRON.toFixed(1)}, distance( vTpPos.xz, vec2( ${pitchCentre.x.toFixed(1)}, ${pitchCentre.z.toFixed(1)} ) ) );
+            if ( ap > 0.01 ) { vec2 aP = vTpPos.xz;   // plain worn tarmac: a grey with slow blotches and a fine grain (the yard picture tiled visibly over so wide a field)
+              vec3 aC = vec3( 0.56, 0.57, 0.59 ) * ( 0.8 + 0.4 * tvn( aP / 23.0 + 5.3 ) ) * ( 0.9 + 0.2 * tvn( aP / 2.1 + 1.7 ) ) * ( 0.94 + 0.12 * tvn( aP * 2.3 ) );
+              sampledDiffuseColor = mix( sampledDiffuseColor, vec4( aC, 1.0 ), ap * ( 1.0 - side ) ); }
           }
         }
         dtL = dot( sampledDiffuseColor.rgb, vec3( 0.3333 ) );
@@ -189,7 +209,7 @@ function terrainMaterial() {
       .replace('#include <color_fragment>', '#include <color_fragment>' + ROCK_GLSL.replaceAll('HPOS', 'vTpPos').replaceAll('HDT', 'dtL').replaceAll('HNY', 'abs( normalize( vTpNrm ).y )').replaceAll('HROAD', 'vRoad') + HAZE_GLSL.replaceAll('HZPOS', 'vTpPos'))   // after the vertex colours, so the haze is not tinted by them
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${TERRAIN_FILL.toFixed(2)} * ( 1.0 - smoothstep( 0.25, 0.85, abs( normalize( vTpNrm ).y ) ) );`);   // t6: the same sky fill as the far terrain, so a shaded cliff is not a black wedge
   };
-  m.customProgramCacheKey = () => 'terrain-triplanar-fill-haze-nf-tile-pave-yard-hz-rk-road';
+  m.customProgramCacheKey = () => 'terrain-triplanar-fill-haze-nf-tile-pave-yard-hz-rk-road' + (DETAIL_ON ? '-earth' : '') + '-apron3';
   return m;
 }
 
@@ -692,12 +712,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           // the first 3 m of ground beside the edge of a pavement or square polygon with a wall near (the apron of a row of shops or garages) is part of that pavement wherever it is; open ground further out is not
           const sl = Math.max(h, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
           if (w * sl > 0.004) { pav[j * n + i] = w * sl; _c.lerp(C.pave, w * sl * 0.9); }   // old town, or a strip: stone slabs
-          if (w * (1 - sl) > 0.004) { yar[j * n + i] = w * (1 - sl); _c.lerp(C.yard, Math.min(1, w * (1 - sl) * 1.15)); }   // elsewhere: a yard (see histW)
+          // (the big vacant lots of the built-up outskirts, the ZEN's and Brancaccio's, lie 100 m and more from any wall, past the reach of the rule above: in a built-up tile
+        // open ground within 110 to 200 m of a wall is such a lot too, pale dust in every photo, and not the dark soil of the country)
+        const wy = Math.max(w * (1 - sl), (1 - h) * smooth(0.08, 0.25, urban) * (1 - smooth(110, 200, dw)) * (1 - smooth(0.16, 0.34, slope)) * (1 - sl));
+        if (wy > 0.004) { yar[j * n + i] = wy; _c.lerp(C.yard, Math.min(1, wy * 1.15)); }   // elsewhere: a yard (see histW)
         }
         if (gtT) { const m = gtT(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
         if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[j * n + i] < 0.3) {
           if (rdf) _c.lerp(C.shoulder, (1 - smooth(4.5, 10, roadAt(rdf, x, z))) * (1 - smooth(0.1, 0.35, slope)) * 0.55);   // worn hard shoulder beside the asphalt, on flat ground only
-          outskirtsGrade(_c, (1 - histW(x, z)) * (x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)));   // half as much in the built-up tiles (their yards and open lots were the same pale tan), none in the villa quarters of Mondello
+          outskirtsGrade(_c, (1 - histW(x, z)) * (x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)) * (1 - yar[j * n + i]));   // half as much in the built-up tiles (their yards and open lots were the same pale tan), none in the villa quarters of Mondello
         }
         col[k] = _c.r; col[k + 1] = _c.g; col[k + 2] = _c.b;
         const q = (j * n + i) * 2; uv[q] = x * UVS; uv[q + 1] = z * UVS;
@@ -841,8 +864,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       solids.length = 0;
       let sh = d.near ? 0 : -b.g; // survey heights (e): eave above the lowest ground under the building, see buildings.js
       if (b.e) { let lo = Infinity; for (let i = 0; i < b.p.length; i += 2) lo = Math.min(lo, groundY(b.p[i], b.p[i + 1])); sh = lo - b.g; }
-      if (b.r === undefined) solids.push([b.p, null]);
-      else if (!b.split) solids.push([b.p, b.r + sh]);
+      if (b.r === undefined) solids.push([smoothOutline(b), null]);
+      else if (rasterRoof(b) !== null) solids.push([smoothOutline(b), rasterRoof(b) + sh]);   // a raster-split building stands as one block, as at full detail (src/buildings.js rasterRoof)
+      else if (!b.split) solids.push([smoothOutline(b), b.r + sh]);
       else for (const [poly, rr] of b.parts || []) solids.push([poly, rr + sh]);
       for (const [flat, roofAbs] of solids) {
         const pts = pairs(flat); if (pts.length < 3) continue;
@@ -1503,7 +1527,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const crossings = items.filter(i => i.k === 'crossing').concat(t.data.signage?.crossings || []);
       // the zebras at the mouths of side streets: decided before the paint, which leaves them clear; src/props.js draws them (its tile seed, seed3 + 4241)
       t.sideZebras = yield* sideZebrasIter(t.data.roads, { streets: t.data.streets, buildings: t.data.buildings, crossings, raised, seed: 4242 + t.i * 7919 + t.j * 104729 + 4241 });
-      const mk = yield* roadMarksIter(t.data.roads, crossings, inC, { streets: t.data.streets, signals: items.filter(i => i.k === 'signal'), zebras: t.sideZebras });
+      const mk = yield* roadMarksIter(t.data.roads, crossings, inC, { streets: t.data.streets, signals: items.filter(i => i.k === 'signal'), zebras: t.sideZebras, laneMarks: (t.data.signage && t.data.signage.laneMarks) || [], controls: (t.data.signage && t.data.signage.controls) || [] });
       if (t.want < 2) { if (mk) disposeObj(mk); return; }
       if (mk) yield* place(t, 'paint', mk);
     }
