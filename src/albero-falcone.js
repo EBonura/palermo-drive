@@ -4,7 +4,9 @@
 //   - within QUIET_R of it: no street balloons (src/shouts.js), no spot for an event's characters (src/missions.js findSpot), no Style pay for stunts (src/show-off.js)
 export const ALBERO_XZ = [-1362.2, -1886.9];   // OSM n13004387627, the tree's foot
 export const QUIET_R = 25;
-export const nearAlbero = (x, z, r = QUIET_R) => (x - ALBERO_XZ[0]) ** 2 + (z - ALBERO_XZ[1]) ** 2 < r * r;
+// the quiet memorials: the Albero Falcone and the olive of Via D'Amelio (src/lmc-amelio.js); every check through nearAlbero keeps both quiet
+export const QUIET_SPOTS = [ALBERO_XZ, [-572, -3019]];
+export const nearAlbero = (x, z, r = QUIET_R) => QUIET_SPOTS.some(([qx, qz]) => (x - qx) ** 2 + (z - qz) ** 2 < r * r);
 
 const CAPTION = ['Albero Falcone', 'Qui viveva Giovanni Falcone: dal 1992 Palermo gli lascia i suoi messaggi.'];
 const CAPTION_EN = ['Albero Falcone', 'Giovanni Falcone lived here: since 1992 Palermo has left him its messages.'];
