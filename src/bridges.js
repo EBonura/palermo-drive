@@ -344,6 +344,12 @@ export function registerStructs(d, key) {
   for (const rec of list) {
     // a footway underpass is a short tunnel that cannot get its 5.8 m of cover where the road above lies in a hollow: it would stay an open trench across the road (the sprint's line at Viale Regione, x -2790, z 263) and nobody drives through it
     if (rec.k === 't' && rec.f) continue;
+    // a short tunnel mapped under a bridge whose road below was put in a trench (tools/bridge_profiles.py, md 'T'): the trench and the bridge's deck are that underpass already. Drawn as well, the
+    // tunnel laid its own road, walls and portal at street level across the trench (Via Crispi under Piazza Tredici Vittime: a block in the cutting, sky through the gaps beside it)
+    if (rec.k === 't' && list.some(o => o.md === 'T' && o.ud && o.ud.some(u => { const mx = (rec.p[0] + rec.p[rec.p.length - 2]) / 2, mz = (rec.p[1] + rec.p[rec.p.length - 1]) / 2;
+      for (let k = 0; k + 3 < u.p.length; k += 2) { const dx = u.p[k + 2] - u.p[k], dz = u.p[k + 3] - u.p[k + 1], t = Math.max(0, Math.min(1, ((mx - u.p[k]) * dx + (mz - u.p[k + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        if (hh(mx - u.p[k] - dx * t, mz - u.p[k + 1] - dz * t) < u.w / 2 + 3 && (u.d ? u.d[k / 2] : 0) > 1.5) return true; }
+      return false; }))) continue;
     if (rec.id === 'b699377602') continue;   // Ponte dell'Ammiraglio: the stone landmark is the bridge (src/lmc-g.js), a generic deck would show through its arches
     mine.add(rec.id);
     let st = S.get(rec.id);
