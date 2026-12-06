@@ -148,12 +148,12 @@ export function chimneys(gb, rings, inner, y0, pitch, col, n, R, L) {
 // About 60 to 220 triangles a terrace, by its size.
 export const ROOF_COUNT = { terraces: 0, tanks: 0, casotti: 0, aerials: 0, dishes: 0, solar: 0, ac: 0, lines: 0, sheds: 0 };
 
-export function makeTerrace({ THREE, LID, CL, inPoly }) {
+export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
   const C = c => new THREE.Color(c), L = LID.blank;
   const TANK_UP = [C('#3f7fc4'), C('#3a74b8'), C('#e9e9e2'), C('#e3e1d6'), C('#2d2f31'), C('#d8cfb4'), C('#4a86c8')];   // upright plastic drums: mostly blue, some white, the odd black or beige
   const TANK_LY = [C('#a3a8aa'), C('#9a9fa0'), C('#3f7fc4'), C('#e6e6de'), C('#b0b2ad')];   // lying: galvanised steel or plastic
   const GUAINA = [C('#c4c8ca'), C('#b7bbbd'), C('#5e5d5a'), C('#7b4a3c'), C('#9b9a94')];   // silver paint, black membrane, red-brown, grey
-  const STAND = C('#6d6e6b'), DOOR = [C('#5b4a3a'), C('#3f5e4a'), C('#6b6f73'), C('#7a5536')], DARK = C('#3a3a3a'), PANEL = C('#2b3846'), FRAME = C('#b9bcbc'), POLE = C('#8d8f8c'), TIN = C('#8e938f'), TIN2 = C('#b2b5b0');
+  const WHITE = C('#ffffff'), STAND = C('#6d6e6b'), DOOR = [C('#5b4a3a'), C('#3f5e4a'), C('#6b6f73'), C('#7a5536')], DARK = C('#3a3a3a'), PANEL = C('#2b3846'), FRAME = C('#b9bcbc'), POLE = C('#8d8f8c'), TIN = C('#8e938f'), TIN2 = C('#b2b5b0');
 
   // a box: centre (cx, cz), w along angle a, d across, from y0 to y1; sides lit by their own normal
   function box(gb, cx, cz, w, d, a, y0, y1, col, k = 1, top = true, lay = L) {
@@ -346,6 +346,18 @@ export function makeTerrace({ THREE, LID, CL, inPoly }) {
         const A = c(-hw - 0.15, -hd - 0.2, y + h0), B = c(hw + 0.15, -hd - 0.2, y + h0), Cc = c(hw + 0.15, hd + 0.1, y + h1), D = c(-hw - 0.15, hd + 0.1, y + h1);
         gb.tUp([...A, 0, 0, 1], [...B, w / 1.2, 0, 1], [...Cc, w / 1.2, 1, 1], LID.roof_metal ?? L, TIN); gb.tUp([...A, 0, 0, 1], [...Cc, w / 1.2, 1, 1], [...D, 0, 1, 1], LID.roof_metal ?? L, TIN);
         taken.push([p[0], p[1], Math.max(w, d) / 2]); ROOF_COUNT.sheds++;
+      }
+    }
+    // a pergola: four posts and a roof of vine leaves (the kit's leaf picture, laid flat in the cutout buffer), over a corner of the terrace
+    if (rb && KIT_LEAF && R() < (o.pw ? 0.08 : 0.2)) {
+      const w = 2.4 + R() * 1.6, d = 2.2 + R() * 1.2, p = spot(Math.max(w, d) / 2 + 0.2);
+      if (p) {
+        const ca = Math.cos(ang), sa = Math.sin(ang), c = (u, v) => [p[0] + ca * u - sa * v, p[1] + sa * u + ca * v], yt = y + 2.25, [l0, m0, l1, m1] = KIT_LEAF;
+        const Q = [c(-w / 2, -d / 2), c(w / 2, -d / 2), c(w / 2, d / 2), c(-w / 2, d / 2)];
+        for (const q of Q) bar(gb, q[0], q[1], y, yt, 0.09, POLE);
+        rb.q([Q[0][0], yt, Q[0][1], l0, m0, 1], [Q[1][0], yt, Q[1][1], l1, m0, 1], [Q[2][0], yt, Q[2][1], l1, m1, 1], [Q[3][0], yt, Q[3][1], l0, m1, 1], 0, 1, 0, LID.kit, WHITE);
+        rb.q([Q[0][0], yt - 0.02, Q[0][1], l0, m0, .7], [Q[1][0], yt - 0.02, Q[1][1], l1, m0, .7], [Q[2][0], yt - 0.02, Q[2][1], l1, m1, .7], [Q[3][0], yt - 0.02, Q[3][1], l0, m1, .7], 0, -1, 0, LID.kit, WHITE);   // seen from below too
+        taken.push([p[0], p[1], Math.max(w, d) / 2]);
       }
     }
     // a row of pots along a parapet, facing in
