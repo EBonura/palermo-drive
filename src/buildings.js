@@ -636,7 +636,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         const lo0 = Math.min(foot0, foot1), blind = SIDEW ? (S.church ? L.ch_mid : B.old ? L.old_wall : L.blank_v) : B.stoneWall ? (B.old ? L.ost_wall : S.church ? L.ch_mid : L.ch_low) : B.old ? L.old_wall : L.blank_v;
         const winL = L[B.upSide], nbS = SIDEW && kind === 'party' && E.nTop !== null && winL !== undefined && len >= 2.6 && nUp > 0 && !S.church && fh > 2.2 ? Math.max(1, Math.round(len / ((S.bay || 3.6) * (B.bayK || 1)))) : 0;
         let kS = -1;
-        if (nbS) for (let k = 0; k < nUp; k++) if (yg + k * fh >= E.nTop + 0.4) { kS = k; break; }
+        if (nbS) for (let k = 0; k < nUp; k++) if (yg + (k + 0.6) * fh >= E.nTop) { kS = k; break; }   // the first storey whose top 40% shows over the roof in front (its sill may hide behind that parapet)
         if (kS >= 0) {
           const yS = yg + kS * fh, nf = nUp - kS, bw = len / nbS;
           strip(0, 1, foot0, foot1, yS, yS, 0, (yS - lo0) / 4, blind, 0.72, 0.9, 0, len / 4);
