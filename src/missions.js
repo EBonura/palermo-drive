@@ -762,7 +762,7 @@ function build(env) {
   // countdown, to get back in. The job itself stands still meanwhile (see update), so nothing is delivered on foot and no clock is gained by walking.
   // The university jobs have steps on foot and the pubs are places to stand in, so they are not here.
   const LEASH_T = 20, LEASH_BACK = 45;   // seconds to come back; metres of margin to be counted as back inside
-  const RIDE = new Set(['fare', 'urgent', 'food', 'delivery', 'tour', 'festino', 'hit', 'quiet', 'wanderer', 'race', 'pedalo']);
+  const RIDE = new Set(['fare', 'urgent', 'food', 'delivery', 'tour', 'festino', 'hit', 'quiet', 'wanderer', 'race', 'pedalo', 'sound']);
   const afoot = () => !!car.onFoot && !!S.ev && RIDE.has(S.ev.slot.kind);
   const leash = { t: LEASH_T, out: false, foot: false };
   const segDist = (px, pz, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = l2 ? clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / l2, 0, 1) : 0; return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t); };
