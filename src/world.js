@@ -710,12 +710,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           // the first 3 m of ground beside the edge of a pavement or square polygon with a wall near (the apron of a row of shops or garages) is part of that pavement wherever it is; open ground further out is not
           const sl = Math.max(h, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
           if (w * sl > 0.004) { pav[j * n + i] = w * sl; _c.lerp(C.pave, w * sl * 0.9); }   // old town, or a strip: stone slabs
-          if (w * (1 - sl) > 0.004) { yar[j * n + i] = w * (1 - sl); _c.lerp(C.yard, Math.min(1, w * (1 - sl) * 1.15)); }   // elsewhere: a yard (see histW)
+          // (the big vacant lots of the built-up outskirts, the ZEN's and Brancaccio's, lie 100 m and more from any wall, past the reach of the rule above: in a built-up tile
+        // open ground within 110 to 200 m of a wall is such a lot too, pale dust in every photo, and not the dark soil of the country)
+        const wy = Math.max(w * (1 - sl), (1 - h) * smooth(0.08, 0.25, urban) * (1 - smooth(110, 200, dw)) * (1 - smooth(0.16, 0.34, slope)) * (1 - sl));
+        if (wy > 0.004) { yar[j * n + i] = wy; _c.lerp(C.yard, Math.min(1, wy * 1.15)); }   // elsewhere: a yard (see histW)
         }
         if (gtT) { const m = gtT(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
         if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[j * n + i] < 0.3) {
           if (rdf) _c.lerp(C.shoulder, (1 - smooth(4.5, 10, roadAt(rdf, x, z))) * (1 - smooth(0.1, 0.35, slope)) * 0.55);   // worn hard shoulder beside the asphalt, on flat ground only
-          outskirtsGrade(_c, (1 - histW(x, z)) * (x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)));   // half as much in the built-up tiles (their yards and open lots were the same pale tan), none in the villa quarters of Mondello
+          outskirtsGrade(_c, (1 - histW(x, z)) * (x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)) * (1 - yar[j * n + i]));   // half as much in the built-up tiles (their yards and open lots were the same pale tan), none in the villa quarters of Mondello
         }
         col[k] = _c.r; col[k + 1] = _c.g; col[k + 2] = _c.b;
         const q = (j * n + i) * 2; uv[q] = x * UVS; uv[q + 1] = z * UVS;
