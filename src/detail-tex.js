@@ -10,8 +10,8 @@ import * as THREE from 'three';
 const QS = new URLSearchParams(location.search);
 export const DETAIL_ON = QS.get('detail') !== 'off' && QS.get('msurf') !== 'off';
 export const DS = 128;
-export const DL = { plaster: 0, stone: 1, paint: 2, roof: 3, wood: 4, plastic: 5, asphalt: 6, balate: 7, kerb: 8, shutter: 9, paving: 10, asphalt2: 11 };
-export const DETAIL_LAYERS = 12;
+export const DL = { plaster: 0, stone: 1, paint: 2, roof: 3, wood: 4, plastic: 5, asphalt: 6, balate: 7, kerb: 8, shutter: 9, paving: 10, asphalt2: 11, earth: 12 };
+export const DETAIL_LAYERS = 13;
 
 let TEX = null;
 export function detailTexture() {

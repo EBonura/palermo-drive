@@ -357,6 +357,42 @@ def paving():
     M*=np.array((0.74,0.69,0.63))
     return M
 
+def earth():
+    """the empty lots of the outskirts: dry packed earth the colour of tufo, pebbles, straw of last spring's grass lying flat, clumps of weeds still green, a little litter.
+    Unlike the others this is a COLOUR picture (the terrain shader lays it as it is): 128 is mid grey here too, so the tan is written at twice its value"""
+    r=R(307); y,x=np.mgrid[0:S,0:S]; g=r.random((S,S))
+    lo=fbm(r,[2,4,8],[.5,.3,.2]); mid=fbm(r,[8,16],[.6,.4])
+    C=np.ones((S,S,3))*np.array((0.60,0.51,0.37))
+    C*=(0.86+0.28*lo)[...,None]
+    pale=mid>0.60; C[pale]=C[pale]*0.6+np.array((0.70,0.64,0.50))*0.4            # dusty pale patches
+    dk=mid<0.36; C[dk]*=np.array((0.86,0.84,0.80))                               # damp darker earth
+    C*=(1+0.16*(g-.5))[...,None]; C[g<0.035]*=0.72; C[g>0.955]=np.array((0.80,0.77,0.68))   # grit, pits, pebbles
+    for i in range(7):                                                            # stones
+        cx,cy=r.integers(0,S,2); m=blob(r,cx,cy,1.6+1.6*r.random(),0.3); C[m]=np.array((0.74,0.72,0.66))*(0.9+0.2*r.random()); C[np.roll(m,1,0)&~m]*=0.7
+    for i in range(170):                                                          # straw: short pale strokes, mostly lying one way
+        cx,cy=r.integers(0,S,2)
+        if lo[cy,cx]<0.42: continue
+        n=int(r.integers(3,8)); dx=0.5+0.5*r.random(); dy=-(0.4+0.6*r.random())*(1 if r.random()<0.8 else -1)
+        col=np.array((0.80,0.71,0.42))*(0.8+0.3*r.random())
+        for (py,px) in walk(r,cx,cy,n,dx,dy,0.3,0.3): C[py,px]=col
+    for i in range(26):                                                           # weeds: green clumps with a shadow under them
+        cx,cy=r.integers(0,S,2)
+        if lo[cy,cx]<0.38 and r.random()<0.8: continue
+        rad=1.6+5.2*r.random()**2; m=blob(R(400+i),cx,cy,rad,0.9)|blob(R(500+i),cx+int(rad*0.8),cy-int(rad*0.5),rad*0.7,0.9)
+        for b in range(int(rad*3)):
+            for (py,px) in walk(r,cx+(r.random()-.5)*rad*1.6,cy+(r.random()-.5)*rad*1.2,int(r.integers(2,5)),(r.random()-.5)*1.6,-1,0.3,0): m[py,px]=True
+        sh=np.roll(np.roll(m,2,0),1,1)&~m
+        C[sh]*=0.66
+        gcol=np.array((0.30,0.40,0.16)) if r.random()<0.7 else np.array((0.42,0.44,0.18))
+        C[m]=gcol*(0.8+0.5*g[m])[...,None]
+        hi=m&(g>0.72); C[hi]=np.array((0.50,0.58,0.24)); lo2=m&(g<0.2); C[lo2]=np.array((0.18,0.26,0.11))
+    for i in range(60):                                                           # single blades away from the clumps
+        cx,cy=r.integers(0,S,2); col=np.array((0.36,0.45,0.18))
+        for (py,px) in walk(r,cx,cy,int(r.integers(2,4)),(r.random()-.5),-1,0.4,0): C[py,px]=col
+    for (cx,cy,col) in [(22,90,(0.92,0.92,0.90)),(97,31,(0.30,0.45,0.75)),(70,118,(0.90,0.88,0.80))]:   # litter
+        C[cy%S,cx%S]=col; C[cy%S,(cx+1)%S]=col; C[(cy+1)%S,cx%S]=np.array(col)*0.8
+    return C*2.0
+
 BAYER=np.array([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]])/16-0.47
 def quant(M,n=16,dith=0.045):
     """16 colours a texture, as a PS1 CLUT, with an ordered dither between them"""
@@ -364,7 +400,7 @@ def quant(M,n=16,dith=0.045):
     A=np.clip((M+d*dith)*128,0,255).astype(np.uint8)
     im=Image.fromarray(A).quantize(n,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE).convert('RGB')
     return im
-TEX={'plaster':plaster,'stone':stone,'paint':paint,'roof':roof,'wood':wood,'plastic':plastic,'asphalt':asphalt,'balate':balate,'kerb':kerb,'shutter':shutter,'paving':paving,'asphalt2':asphalt2}
+TEX={'plaster':plaster,'stone':stone,'paint':paint,'roof':roof,'wood':wood,'plastic':plastic,'asphalt':asphalt,'balate':balate,'kerb':kerb,'shutter':shutter,'paving':paving,'asphalt2':asphalt2,'earth':earth}
 if __name__=='__main__':
     out=sys.argv[1]; os.makedirs(out,exist_ok=True)
     for k,f in TEX.items(): quant(f(),16,0.0 if k in ('paint','plastic') else 0.03).save(f'{out}/{k}.png'); print(k)
