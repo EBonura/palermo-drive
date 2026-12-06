@@ -257,10 +257,10 @@ hooks.tick = tickFences;
 // ---------- building a tile ----------
 const hh = Math.hypot;
 // a wall or fence that runs into a tunnel's open cutting (src/bridges.js) stood on the ground the cutting took away: it was drawn from the top of the
-// retaining wall down to the floor, a tilted slab. It keeps the parts outside the cutting.
+// retaining wall down to the floor, a tilted slab. It keeps the parts outside the cutting. Nor does one stand on the road of a bridge at ground level (bridges.js inLane).
 function outOfCuts(r) {
   const pts = resample(r.p, 1), runs = []; let run = [];
-  for (const q of pts) { if (hooks.inCut(q[0], q[1])) { if (run.length >= 4) runs.push(run); run = []; } else run.push(q[0], q[1]); }
+  for (const q of pts) { if (hooks.inCut(q[0], q[1]) || (hooks.inLane && hooks.inLane(q[0], q[1]))) { if (run.length >= 4) runs.push(run); run = []; } else run.push(q[0], q[1]); }
   if (run.length === pts.length * 2) return [r];
   if (run.length >= 4) runs.push(run);
   return runs.map(p => ({ ...r, p }));

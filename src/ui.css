@@ -1159,3 +1159,11 @@ html.pd-paused #pd-call, html.pd-paused .pd-tapeoffer, html.pd-paused .pa, html.
 
 /* ---------- the echo of a press (src/press.js): a white tint and a pink ring that grows out of the element's edge ---------- */
 .pd-echo { position: fixed; z-index: 2147483000; pointer-events: none; box-sizing: border-box; background: rgba(255,255,255,.2); contain: layout style; }
+
+/* ---------- the way to the player's own pin (src/map-pin.js): a chip under the map capsule, a gold pin, the distance left, the place ---------- */
+.pd-pinchip { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px 0 8px; border-radius: 13px; background: var(--capsule, rgba(16,10,13,.88)); box-shadow: inset 0 0 0 1.5px #ffc93c, 0 2px 10px rgba(0,0,0,.3); color: #fff; white-space: nowrap; pointer-events: none; }
+.pd-pinchip[hidden], #where:not(:has(#pd-hood.on)) .pd-pinchip { display: none; }   /* not while the screen is covered (title, loading, transition), like the capsule */
+.pd-pinchip i { width: 11px; height: 15px; background: #ffc93c; border: 2px solid #1a0e14; border-radius: 50% 50% 50% 0; transform: rotate(-45deg) scale(.8); margin: -2px 1px 0 2px; }
+.pd-pinchip b { font: 700 16px/1 var(--pd-cond); letter-spacing: .02em; }
+.pd-pinchip span { max-width: 130px; overflow: hidden; text-overflow: ellipsis; font: 600 11px/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: #f5a9c9; }
+.pd-mp-pop .pd-btn.sm:not(.drive) { min-height: clamp(40px, calc(var(--vh, 1vh) * 9), 54px); font-size: clamp(18px, calc(var(--vh, 1vh) * 4.2), 26px); }   /* the second button (the jump, or Leva u puntu) as big as Pòrtami ddà above it, only darker */

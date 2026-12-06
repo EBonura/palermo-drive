@@ -30,7 +30,7 @@ import { reservedCorridors, carIntersectsReservedCorridors } from './signage/res
 const signageParams = new URLSearchParams(location.search);
 const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
 // the districts of the AMAT paid-parking belt (src/districts.js zones) and the share of their streets with strisce blu (the rest are free, white or unpainted); ?blue=off for none
-const BLUE_ZONES = new Set(signageParams.get('blue') === 'off' ? [] : ['politeama', 'viaLib', 'sacco', 'avenue', 'roma', 'centro', 'stazione', 'calat', 'fiera', 'resut']);
+const BLUE_ZONES = new Set(signageParams.get('blue') === 'off' ? [] : ['politeama', 'viaLib', 'sacco', 'avenue', 'roma', 'centro', 'stazione', 'fiera', 'resut']);   // (not 'calat': Corso Calatafimi, Tukory and Pisani are in none of the AMAT zone orders, and the 2026 photos of the Corso show unpainted kerbs)
 const BLUE_SHARE = 0.8;
 const SPX = signageParams.has('yellowtest') ? 6 : 1;   // ?yellowtest: six times the yellow bays, to review them
 // block letters for the yellow road marks (3 x 5 cells, read from the top row)

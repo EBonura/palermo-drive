@@ -7,7 +7,6 @@ import { SHADE, CHUNKS0 } from './shading.js';   // cheaper shader chunks, befor
 import './grade.js';   // the colour grade, folded into the tone mapping before anything compiles (src/grade.js; ?grade=off to compare)
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { PLACE_STREETS } from './place-streets.js';
 import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear, groundY,
   Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer } from './core.js';
 import { hooks, typing } from './core.js';
@@ -39,7 +38,6 @@ import { nearAlbero, QUIET_R } from './albero-falcone.js';
 // the Cafuḍḍa stays off the Albero Falcone: a slap reaches 2.5 m, so it is off a little past the quiet circle, and the storm further still, so nothing inside it is ever hit
 const SLAP_OFF = QUIET_R + 2.5, STORM_OFF = QUIET_R + STORM_R;
 import { createDancers } from './dancers.js';
-import { createDancehall } from './dancehall.js';
 import { createMissions } from './missions.js';
 import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
 import { createDrunk } from './drunk.js';   // a drink at a pub's door or at the rave: the screen wobbles (src/drunk.js)
@@ -71,7 +69,8 @@ import { createClouds } from './clouds.js';   // 3D fair-weather cumulus round t
 import { treeWind } from './tree-detail.js'; // the wind clock of the tree crowns and leaf cards
 import { createDayNight } from './daynight.js'; // day/night cycle: sun, sky, fog, lamps, windows, headlights (src/daynight.js)
 import { createWeather } from './weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/weather.js), stepped by the day/night cycle
-import { createMinimap } from './minimap.js'; // round minimap, per-tile pieces (src/minimap.js)
+import { createMinimap } from './minimap.js';
+import { createMapPin } from './map-pin.js';   // the player's own pin and Pòrtami ddà (src/map-pin.js) // round minimap, per-tile pieces (src/minimap.js)
 import { zone } from './hud.js'; // the HUD's zones: one place for each kind of message (src/hud.js)
 import { watchGlContext } from './glcontext.js';
 import { createPlayLog } from './playlog.js'; // anonymous play and performance counts to our own service, off until src/playlog-url.js has an address (src/playlog.js)
@@ -181,6 +180,7 @@ SPOTS.push(
   ['Acqua dei Corsari (Via Corselli ai Corsari)', 38.0918427, 13.4303969],
   ['Croce Verde (Via Ciaculli)', 38.0695557, 13.4175119],
 );
+SPOTS.push(['Albero Falcone (Via Notarbartolo)', 38.132688, 13.3457466], ["Ulivo di via D'Amelio", 38.1430985, 13.3548153]);   // the two memorial trees (Manny, 6 Dec: fast travel to both): the nearest point of the street in front of each (src/albero-falcone.js)
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('view');
@@ -323,7 +323,6 @@ for (const r of D.roads) {
     if (DRIVABLE.has(r.k)) roadVerts.push([a[0], a[1], Math.atan2(b[0] - a[0], b[1] - a[1])]);
   }
 }
-for (const [n, x0, z0, x1, z1, w] of PLACE_STREETS) streets.addSeg([x0, z0, x1, z1, n, w], x0, z0, x1, z1);   // squares OSM leaves unnamed (src/place-streets.js)
 
 // ---------- world streaming (src/world.js) ----------
 // Streams the whole-city tiles around the camera: terrain, streets, buildings, per-tile walls/road names/road vertices.
@@ -562,10 +561,10 @@ function closestParkedCar(radius = 3.1) {
   return best;
 }
 function vehicleTypeForStreetModel(model) {
-  if (/^(vespa|vespaB|bummularu|bummularuB)$/.test(model)) return 'vespa';
+  if (/^(vespa|vespaB)$/.test(model)) return 'vespa';
   if (/motorino|monopattino/.test(model)) return 'motorino';
   if (/scooter/.test(model)) return 'scooterone';
-  if (/^(ape|apetaxi|apePick|apeCrate|apeFrutta|apeSfincione|apeFood|apePol|apeBummuli)$/.test(model)) return 'calessino';
+  if (/^(ape|apetaxi|apePick|apeCrate|apeFrutta|apeSfincione|apeFood|apePol)$/.test(model)) return 'calessino';
   if (/^(bus|busOld|teamBus)$/.test(model)) return 'autobus';   // a bus drives as a bus (it drove as the Lapa 50: the owner, 5 December 2026, "it drives like an elongated car")
   if (model === 'van') return 'lapa50';
   return 'tascia';
@@ -762,7 +761,7 @@ zone('act').appendChild(callButton);
 const FOOT_TURN = 2.4;   // rad/s
 const FOOT_SWIM = 2, FOOT_SWIM_FAST = 3.4;   // m/s in the sea: a swim, and a crawl with run (the owner, 6 Dec 2026: "we should be able to swim")
 const inSea = (x, z) => !!world?.manifest && !world.isLand(x, z) && (!sea.isWater || sea.isWater(x, z));
-const SWIM_SINK = 0.7;   // the swimmer's feet this far under the surface: head and shoulders out
+const SWIM_SINK = 0.95;   // the swimmer's feet this far under the surface: head and shoulders out, a touch shallower than the crowd's swimmers (src/pedestrians.js, 1.0 to 1.1) so the shoulders show from behind, now that the player is drawn at the crowd's scale
 let swimFx = { x: 0, z: 0, th: 0, vf: 0, vx: 0, vz: 0, wet: 1 }, swimSplashT = 0;
 const FOOT_WALK = 4, FOOT_JOG = 6, FOOT_RUN = 10;   // m/s, see above (the owner, 6 Dec 2026: "the walk is way too slow, make both walk and run faster")
 let footTurn = 0;
@@ -814,6 +813,7 @@ function walkPhysics(dt) {
     px += stepDx / substeps; pz += stepDz / substeps;
     walls2d.query(px - 0.28, pz - 0.28, px + 0.28, pz + 0.28, s => {
       if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
+      if (s.lv === undefined && (Math.abs(car.deck || 0) > 2.5 || hooks.inCut?.(px, pz))) return;   // a house or a fence on the ground, under a deck or over a tunnel
       const [qx, qz] = closestOnSeg(px, pz, s), dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
       if (d < 0.28) {
         const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1;
@@ -847,7 +847,7 @@ function walkPhysics(dt) {
   if (blocked) {
     // too high to step up: keep whichever part of the move along x or z stays low enough, so a diagonal walk into a kerb or a wall slides along it instead of stopping dead
     const mx = car.x, mz = car.z, floorAt = (x, z) => { const l = hooks.level ? hooks.level(x, z, oldFloor + 0.3) : NaN; return Number.isFinite(l) ? l : groundY(x, z); };
-    const clear = (x, z) => { let ok = true; walls2d.query(x - 0.28, z - 0.28, x + 0.28, z + 0.28, sg => { if (!ok || (sg.lv !== undefined && Math.abs(oldFloor - sg.lv) > 2.6)) return; const [qx, qz] = closestOnSeg(x, z, sg); if (Math.hypot(x - qx, z - qz) < 0.28) ok = false; }); return ok; };
+    const clear = (x, z) => { let ok = true; walls2d.query(x - 0.28, z - 0.28, x + 0.28, z + 0.28, sg => { if (!ok || (sg.lv !== undefined && Math.abs(oldFloor - sg.lv) > 2.6) || (sg.lv === undefined && (Math.abs(car.deck || 0) > 2.5 || hooks.inCut?.(x, z)))) return; const [qx, qz] = closestOnSeg(x, z, sg); if (Math.hypot(x - qx, z - qz) < 0.28) ok = false; }); return ok; };
     const okX = Math.abs(mx - ox) > 1e-6 && floorAt(mx, oz) <= oldFloor + 0.65 && clear(mx, oz), okZ = Math.abs(mz - oz) > 1e-6 && floorAt(ox, mz) <= oldFloor + 0.65 && clear(ox, mz);
     car.x = ox; car.z = oz;
     if (okX && (!okZ || Math.abs(mx - ox) >= Math.abs(mz - oz))) car.x = mx;
@@ -917,13 +917,14 @@ const mapRoute = []; // [x, z] points of the current route, drawn as a line on t
 
 // ---------- minimap (src/minimap.js) ----------
 const followRoute = []; // the way to the player we follow (src/online/online.js), blue on the minimap
-const minimap = createMinimap({ canvas: document.getElementById('mini'), car, world, DRIVABLE, mapMarkers, mapRoute, followRoute });
+const pinRoute = []; // the way to the player's own pin (src/map-pin.js), gold on the minimap and the big map
+const minimap = createMinimap({ canvas: document.getElementById('mini'), car, world, DRIVABLE, mapMarkers, mapRoute, followRoute, pinRoute });
 let groundGuide = null;   // marks on the road along the route to the next objective (src/ground-guide.js): a mission's way (pink) or a player we follow (blue)
 { const q = new URLSearchParams(location.search), gg = q.get('gg'), to = (q.get('ggto') || '').split(',').map(Number);   // ?gg=0: no marks; ?ggto=x,z: a test route from the car to there
   if (gg !== '0') Promise.all([import('./ground-guide.js'), import('./route-guide.js')]).then(([m, rg]) => {
     const testRoute = [], tg = rg.createGuide({ car, mapRoute: testRoute, graph: () => traffic.graph });
     let asked = !(to.length === 2 && to.every(Number.isFinite));
-    groundGuide = m.createGroundGuide({ scene, car, groundY, heightAt: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), routes: [[testRoute, '#ff8ac0'], [mapRoute, '#ff8ac0'], [followRoute, '#5fe3ff']] });
+    groundGuide = m.createGroundGuide({ scene, car, groundY, heightAt: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), routes: [[testRoute, '#ff8ac0'], [mapRoute, '#ff8ac0'], [followRoute, '#5fe3ff'], [pinRoute, '#ffd35a']] });
     const upd = groundGuide.update; groundGuide.update = dt => { if (!asked && game.state === 'play') { asked = true; tg.to(to[0], to[1]); } if (testRoute.length) tg.update(dt); upd(dt); };
     if (window.game) { window.game.gg = groundGuide; window.game.ggTo = (x, z) => { asked = true; tg.to(x, z); }; window.game.ggPath = pts => { asked = true; tg.path(pts, { fixed: true }); }; }
   }); }
@@ -989,6 +990,7 @@ if (location.search.includes('debug')) window.game = { ramps, perf, world, car, 
 // ---------- game state and settings (title screen, menus and options live in src/ui.js) ----------
 if (window.game) window.game.mapRoute = mapRoute;
 if (window.game) window.game.boccia = boccia;
+if (window.game) Object.assign(window.game, { walkPhysics, setOnFoot, footStep: () => vehicle.footStep() });   // the bridge traversal test (tools/traverse) walks and drives without the frame loop
 // state: 'title' (menus over a flyover, no driving), 'play', 'pause'. ui.js may set game.titleCam
 // to a function (camera, seconds) that moves the camera while not playing.
 const game = {
@@ -1071,6 +1073,8 @@ if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a
 // Both get the world, the player and the shell state. update(dt) runs every frame (missions only while
 // playing); they draw their own DOM and push minimap markers into mapMarkers.
 const missions = createMissions({ ...worldEnv, game, vehicle, pedestrians, traffic, mapMarkers, mapRoute, placeAt, proj });
+const mapPin = createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMarkers, host: document.getElementById('where') });   // the player's own pin and the way there (Pòrtami ddà on the big map)
+if (window.game) window.game.mapPin = mapPin;
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
 const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute }) : {};
 const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.statsName?.() || '', getPlayers: () => net.players?.().length || 0, getMissionId: () => missions.state?.ev?.slot?.id, getShadow: () => renderer.shadowMap.enabled ? sun.shadow.mapSize.x : 0, getGfx: () => params.get('gfx') || 'high' });
@@ -1078,7 +1082,6 @@ const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarke
 if (window.game) window.game.suca = suca;
 let radio = null;   // (made below, after the UI)
 const dancers = createDancers({ pedestrians, props: propsApi, game, camera, scene, groundY, anchor: proj(SPOTS.find(s => s[0] === 'Piazza Bellini')[1], SPOTS.find(s => s[0] === 'Piazza Bellini')[2]) });   // the folk dancers of Piazza Bellini on summer evenings (src/dancers.js)
-const dancehall = createDancehall({ pedestrians, game, camera, scene, groundY });   // the Shakalab dancehall on the lawn of Piazza Magione, nights (src/dancehall.js)
 const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, getRadio: () => radio, getVolume: () => game.settings.volume ?? 0.8, QUARTIERI });
 if (window.game) window.game.tapes = tapes;
 const goals = createGoals({ game, car, proj, quartieri: QUARTIERI });
@@ -1096,7 +1099,7 @@ const placeStart = (x, z) => new Promise(done => {
   world.teleport(x, z, () => { placeAt(x, z); clearTimeout(t); done(); });
 });
 const cloud = createCloudSave(); cloud.start();
-setupUI({ getArrotini: () => traffic.arrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
+setupUI({ getArrotini: () => traffic.arrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, mapPin, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
 setupGamepad({ game, car, turnFootView: vehicle.turnFootView });
 let footLookDrag = null;
 const canLookOnFoot = () => game.state === 'play' && !game.garage && car.onFoot && !freeCam && !filmCam;
@@ -1241,9 +1244,8 @@ function frame(now) {
   boccia.update(game.state === 'play' ? dt : 0, car.x, car.z);
   sfida?.update(dt);
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
-  dancehall.update(dt);   // the Shakalab dancehall of Piazza Magione at night (src/dancehall.js), the same way
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
-  if (game.state === 'play') missions.update?.(dt);
+  if (game.state === 'play') { missions.update?.(dt); mapPin.update(dt); }
   drunk.update(dt);
   if (game.state === 'play') { suca.update(dt, car); tapes.update(dt, car); }
   if (game.state === 'play') { stadium.update(dt); carretto.update(dt); ramps.update(dt); markets.update(dt); }

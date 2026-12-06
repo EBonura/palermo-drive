@@ -1098,7 +1098,35 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       }
       if (best && best.cost <= r) break;   // nothing further out can beat it
     }
-    if (DEBUG && best) console.log('[sfida] ring at', best.x.toFixed(1), best.z.toFixed(1), 'cost', best.cost.toFixed(1));
+    if (!best) best = squeezeRing(px, pz, probe);
+    if (DEBUG && best) console.log('[sfida] ring at', best.x.toFixed(1), best.z.toFixed(1), 'cost', best.cost.toFixed(1), best.tight ? 'tight' : '');
+    return best;
+  }
+  // the old town's lanes and most pub doors have no room for the whole circle (9 of the 12 pubs, 6 Dec 2026): then the ring goes in the street itself, its axis along the lane,
+  // where both fighters' marks and the line between them stand on walkable ground and as much of the circle as can be is open (the chalk runs up the walls, as in a real alley)
+  function squeezeRing(px, pz, probe) {
+    let best = null; const lapa = parked?.(), REACH = MARK + 1.6;
+    for (let r = 0; r <= 24; r += 1.5) {
+      for (let k = 0, n = r ? Math.round(r * 2) : 1; k < n; k++) {
+        const x = px + Math.cos(k / n * 6.283) * r, z = pz + Math.sin(k / n * 6.283) * r;
+        if (nearAlbero(x, z, 30) || !pedestrians.walkAt(x, z)) continue;
+        if (lapa && Math.hypot(x - lapa.x, z - lapa.z) < MARK + 2.6) continue;
+        const y0 = floorY(x, z), okAt = (qx, qz) => pedestrians.walkAt(qx, qz) && Math.abs(floorY(qx, qz) - y0) <= 0.45;
+        let open = 0; for (const [dx, dz] of probe) if (okAt(x + dx, z + dz)) open++;
+        const frac = open / probe.length; if (frac < 0.4) continue;
+        let axis = null, axisRoom = -1;
+        for (let j = 0; j < 8; j++) {   // the fight's axis: the way with room for both marks and a step behind them
+          const a = j / 8 * Math.PI, ux = Math.sin(a), uz = Math.cos(a); let room = 0, ok = true;
+          for (let t = 0.5; t <= REACH; t += 0.5) { if (!okAt(x + ux * t, z + uz * t) || !okAt(x - ux * t, z - uz * t)) { ok = false; break; } }
+          if (!ok) continue;
+          for (const s of [-1.2, 1.2]) for (const t of [0, MARK]) if (okAt(x + uz * s + ux * t, z - ux * s + uz * t)) room++;
+          if (room > axisRoom) { axisRoom = room; axis = a; }
+        }
+        if (axis === null) continue;
+        const cost = r + (1 - frac) * 20 - axisRoom;
+        if (!best || cost < best.cost) best = { x, z, cost, a: axis, tight: true };
+      }
+    }
     return best;
   }
 

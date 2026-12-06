@@ -1,0 +1,93 @@
+b71513722||tertiary_|L 250|-10264,-8010|F|x2|rise 5.2 ends 0.0/3.7|deck 9%|trench 0.0 0% side 0|fills 1|
+b71513753||tertiary|L 250|-10193,-7921|F|x1|rise 4.0 ends 0.0/0.0|deck 9%|trench 0.0 0% side 0|fills 0|
+b71513709||tertiary_|L 272|-10032,-7936|F|x2|rise 5.3 ends 0.9/0.0|deck 9%|trench 0.0 0% side 0|fills 1|
+b71513730||tertiary|L 251|-10007,-7918|F|x1|rise 4.3 ends 0.0/0.0|deck 9%|trench 0.0 0% side 0|fills 0|
+b27490195|Via Nazionale|secondary|L 45|-9855,-7735|F|x3|rise 5.5 ends 5.6/5.3|deck 3%|trench 0.0 0% side 0|fills 2|
+b52981438|Via delle Industrie|unclassif|L 22|-9336,-9017|F|x2|rise 5.5 ends 5.3/5.5|deck 2%|trench 0.0 0% side 0|fills 2|
+b365855416||service|L 31|-8962,-9274|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b256537270||service|L 16|-8767,7528|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.4 9% side 0|fills 0|
+b256806946||residenti|L 21|-8238,7668|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.6 9% side 1|fills 0|
+b256806947||residenti|L 24|-7829,7891|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.4 9% side 0|fills 0|
+b50412942||unclassif|L 30|-7058,7892|F|x1|rise 6.0 ends 5.2/5.6|deck 7%|trench 0.0 0% side 0|fills 2|
+b34220836||motorway_|L 555|-6938,-8250|F|x6|rise 4.2 ends 3.0/0.0|deck 8%|trench 0.0 0% side 0|fills 1|
+b367479346||motorway_|L 117|-6827,-8295|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b34220831||motorway_|L 318|-6738,-8370|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b34220833||motorway_|L 234|-6738,-8370|F|x3|rise 4.9 ends 0.0/3.8|deck 9%|trench 0.0 0% side 0|fills 1|
+b86493923||motorway_|L 157|-6585,-8561|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b35172985|Viadotto Torrentella|primary|L 481|-6557,7812|F|x1|rise 4.7 ends 4.4/0.0|deck 9%|trench 0.0 0% side 0|fills 1|
+b368356928||motorway|L 24|-6536,-7844|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b368356929||motorway|L 23|-6509,-7847|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b50729750||tertiary|L 18|-6474,4494|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.3 9% side 1|fills 0|
+b616527540||tertiary|L 33|-6449,5762|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b34220834||motorway_|L 358|-6412,-8484|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b50729990||unclassif|L 71|-6074,4026|F|x1|rise 4.1 ends 0.0/4.1|deck 9%|trench 0.0 0% side 0|fills 1|
+b616527539||tertiary|L 33|-5946,5480|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b240805979|Via Benedetto d'Acquisto|tertiary|L 19|-5904,3522|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.5 9% side 0|fills 0|
+b802816239|Via Strada Ferrata|residenti|L 44|-5547,3286|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.4 9% side 0|fills 0|
+b35172979|Viadotto Argonauti|primary|L 256|-4532,6785|F|x1|rise 5.6 ends 3.7/0.0|deck 9%|trench 0.0 0% side 0|fills 1|
+b47036635||primary_l|L 245|-4443,6425|F|x1|rise 2.3 ends 0.0/0.0|deck 8%|trench 0.0 0% side 0|fills 0|
+b523829162||primary_l|L 16|-4443,6425|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b523829172||primary_l|L 127|-4439,6717|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b706194099||primary_l|L 17|-4426,6428|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b43245018||primary_l|L 68|-4393,6594|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b523829164||primary_l|L 45|-4343,6394|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b523829166||primary_l|L 33|-4335,6362|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b35172974|Viadotto Segreto II|primary|L 140|-4272,6276|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b1120152199||service|L 50|-4166,-5344|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b1120152194||service|L 21|-4099,-5211|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b35172972|Viadotto Segreto I|primary|L 207|-3985,5937|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b766343516|Strada statale Palermo-Sci|primary|L 37|-3502,5369|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.6 9% side 1|fills 0|
+b326465791|rotatoria Rosario Di Salvo|tertiary|L 38|-3063,-3699|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.6 25% side 0|fills 0|
+b326465786|rotatoria Rosario Di Salvo|tertiary|L 42|-3043,-3617|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.6 33% side 0|fills 0|
+b86319591|Via Belgio|tertiary|L 182|-2985,-3704|F|x1|rise 5.3 ends 3.0/0.0|deck 9%|trench 0.0 0% side 0|fills 1|
+b37939978||secondary|L 81|-2912,3409|F|x1|rise 5.6 ends 1.1/5.0|deck 9%|trench 0.0 0% side 0|fills 2|
+b86319581|Via Belgio|tertiary|L 182|-2844,-3820|F|x1|rise 5.3 ends 0.0/3.0|deck 9%|trench 0.0 0% side 0|fills 1|
+b296768735|Piazza Albert Einstein|tertiary|L 82|-2810,-1410|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.6 40% side 0|fills 0|
+b666947946|Via Giuseppe Pitrè|tertiary|L 30|-2768,570|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.5 9% side 0|fills 0|
+b666947947|Via Giuseppe Pitrè|tertiary|L 29|-2737,577|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b41711923|Piazza Albert Einstein|tertiary|L 124|-2718,-1483|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.5 38% side 0|fills 0|
+b48746212||tertiary|L 36|-2718,1391|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.6 9% side 0|fills 0|
+b666947948|Corso Calatafimi|secondary|L 37|-2717,1402|T|x3|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.7 9% side 1|fills 0|
+b41711905||tertiary|L 41|-2663,-2605|T|x3|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.5 9% side 0|fills 0|
+b36784803||tertiary|L 40|-2600,-2765|T|x3|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.6 9% side 0|fills 0|
+b50637371||secondary|L 28|-2542,3276|T|x3|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.4 9% side 3|fills 0|
+b598023961|Via Mater Dolorosa|tertiary|L 100|-2462,-6520|F|x1|rise 5.4 ends 0.0/5.3|deck 9%|trench 0.0 0% side 0|fills 2|
+b81531228||primary|L 20|-2122,2263|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b81531233||primary|L 21|-2096,2266|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b519739691||primary_l|L 21|-2086,2255|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b81531214||tertiary|L 21|-2086,2255|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b34015846|Via Ernesto Basile|secondary|L 84|-1980,2440|F|x6|rise 5.5 ends 5.0/5.3|deck 3%|trench 0.0 0% side 0|fills 4|
+b34015847|Via Ernesto Basile|secondary|L 85|-1918,2384|F|x6|rise 5.5 ends 5.1/5.1|deck 6%|trench 0.0 0% side 0|fills 5|
+b380595709|Via Emanuele Notarbartolo|tertiary|L 68|-1742,-1753|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b37229291|Via Emanuele Notarbartolo|tertiary|L 68|-1681,-1784|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.5 9% side 0|fills 0|
+b85972352|Via Autonomia Siciliana|residenti|L 54|-731,-2839|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b1491443813|Via Padre Ennio Pintacuda|service|L 18|-472,-4216|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.3 9% side 0|fills 0|
+b666947982|Ponte Bonagia|tertiary|L 32|-12,3092|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.6 9% side 0|fills 0|
+b666947981|Ponte Bonagia|tertiary|L 33|6,3121|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b389257525|Piazza Tredici Vittime|tertiary|L 20|313,-836|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.6 43% side 0|fills 0|
+b361705666|Piazza Tredici Vittime|tertiary|L 21|337,-743|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.9 36% side 0|fills 0|
+b666947958|Viadotto Carlo Perrier|tertiary|L 41|391,3004|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.6 9% side 0|fills 0|
+b175802593|Viadotto Carlo Perrier|tertiary|L 39|409,3041|T|x2|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b666947973|Via Emiro Giafar|tertiary|L 194|2090,2757|F|x5|rise 6.1 ends 0.0/2.9|deck 9%|trench 0.0 0% side 0|fills 1|
+b41711975|Via Emiro Giafar|tertiary|L 245|2486,2148|F|x2|rise 5.0 ends 0.0/0.0|deck 9%|trench 0.0 0% side 0|fills 0|
+b35672218||tertiary|L 98|3200,3190|F|x5|rise 6.0 ends 5.5/4.6|deck 7%|trench 0.0 0% side 0|fills 2|
+b666947963|Via Giovanni Di Stefano|tertiary|L 143|3805,3257|F|x3|rise 5.7 ends 5.4/1.1|deck 9%|trench 0.0 0% side 0|fills 1|
+b666947964|Via Giovanni Di Stefano|tertiary|L 144|3871,3132|F|x3|rise 5.7 ends 1.2/5.4|deck 9%|trench 0.0 0% side 0|fills 1|
+b35980745|Via Giovanni Di Stefano|tertiary|L 51|3879,3135|F|x0|rise 5.4 ends 1.1/5.4|deck 9%|trench 0.0 0% side 0|fills 0|
+b1517368020|Svincolo Brancaccio lato m|motorway_|L 121|3896,3088|F|x0|rise 5.5 ends 5.5/0.0|deck 9%|trench 0.0 0% side 0|fills 0|
+b35152473|Via Giovanni Di Stefano|tertiary|L 51|3896,3088|F|x0|rise 5.5 ends 5.5/1.2|deck 9%|trench 0.0 0% side 0|fills 0|
+b666947962|Via Giovanni Di Stefano|tertiary|L 111|3906,3092|F|x4|rise 5.4 ends 5.4/0.0|deck 9%|trench 0.0 0% side 0|fills 0|
+b1517368019|Svincolo Brancaccio lato m|motorway_|L 132|3947,3197|F|x0|rise 5.4 ends 0.0/5.4|deck 9%|trench 0.0 0% side 0|fills 0|
+b666947961|Via Giovanni Di Stefano|tertiary|L 112|3955,2992|F|x4|rise 5.5 ends 0.0/5.5|deck 9%|trench 0.0 0% side 0|fills 0|
+b676372124||tertiary|L 15|4059,3010|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.2 9% side 0|fills 0|
+b666947968|Via Chiaravelli|unclassif|L 83|4646,3243|F|x0|rise 3.0 ends 0.0/3.0|deck 8%|trench 0.0 0% side 0|fills 0|
+b175611499||unclassif|L 90|4729,3331|F|x4|rise 5.4 ends 5.4/3.0|deck 8%|trench 0.0 0% side 0|fills 1|
+b70109235|Diramazione per Via Giafar|motorway|L 279|5498,3297|F|x1|rise 2.7 ends 2.1/0.0|deck 8%|trench 0.0 0% side 0|fills 1|
+b70109246|Diramazione per Via Giafar|motorway|L 280|5778,3280|F|x1|rise 3.5 ends 0.0/3.2|deck 9%|trench 0.0 0% side 0|fills 1|
+b35152509|Via Galletti|secondary|L 14|6304,3233|F|x0|rise 4.6 ends 3.5/4.6|deck 8%|trench 0.0 0% side 0|fills 3|
+b800318639||secondary|L 35|6308,3255|F|x4|rise 5.5 ends 5.3/5.5|deck 3%|trench 0.0 0% side 0|fills 3|
+b97052977||primary|L 28|6750,3703|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b35152481||primary|L 27|6773,3687|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.5 9% side 3|fills 0|
+b631366874||primary|L 17|7045,3922|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.5 9% side 3|fills 0|
+b35152504||tertiary|L 35|7763,3254|F|x0|rise 0.0 ends 0.0/0.0|deck 0%|trench 0.0 0% side 0|fills 0|
+b46686494||unclassif|L 26|8042,4243|T|x1|rise 0.0 ends 0.0/0.0|deck 0%|trench 5.5 9% side 0|fills 0|

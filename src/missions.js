@@ -665,7 +665,7 @@ function build(env) {
   const dump = createDiscarica({ scene, camera, car, game, groundY: groundAt, isNight, walls2d, vehicle }), dumps = createDumpEvents(X, dump);   // the landfill: yard, pit, rubbish; the plunge over its rim is the ball model's (src/vehicle-sphere.js hooks.plunge)
   hooks.plunge = dump.plunge;
   { const [px, pz] = env.proj(DUMP.site.lat, DUMP.site.lon); addMarker(px, pz, '#8a6a3a', 6, 'triangle', 'dump'); }
-  for (const m of MEMORIALS) addMarker(m.xz[0], m.xz[1], '#8fbf8a', 5, undefined, 'memorial');   // every memorial (Albero Falcone, Via D'Amelio, Circonvallazione, Capaci, Via Carini), quiet: on the minimap only when near, and on the big map
+  for (const m of MEMORIALS) addMarker(m.xz[0], m.xz[1], m.icon === 'stele' ? '#c8c2b4' : '#8fbf8a', 5, undefined, m.icon || 'memorial');   // every memorial (Albero Falcone, Via D'Amelio, Circonvallazione, Capaci, Via Carini), quiet: on the minimap only when near, and on the big map
   // the schools have no map pins: they have no part in the game (Manny, 6 Dec), the buildings, gates and boards stay (src/lmc-schools.js)
   const albero = createAlberoCaption({ car, toast, lang, radio: getRadio });   // the landfill on the minimap, always: brown, like the callers of its mission
   const pennas = createPennaEvents(X);
@@ -797,7 +797,12 @@ function build(env) {
     if (foot !== leash.foot) { leash.foot = foot; if (foot && !leash.out) leash.t = LEASH_T; }   // stepping out starts the count; getting back in while far away keeps the one that was running
     if (!leash.out && (d > A.r || foot)) { leash.out = true; if (!foot) leash.t = LEASH_T; }
     else if (leash.out && !foot && d < A.r - LEASH_BACK) { leash.out = false; leash.t = LEASH_T; hud.leash(false); }
+    // following the arrow back never runs the count out: a missed turn on a divided road (Via Crispi below the Cala) can send the way round a U-turn far outside the
+    // corridor; while the lapa is on the guide's line and the way left to the place keeps getting shorter, the count waits
+    const gs = guide.has() ? guide.state() : null, rem = gs && gs.len ? gs.len - gs.s0 : null, coming = !foot && rem !== null && leash.rem != null && gs.d < 30 && leash.rem - rem > 1.5 * dt;
+    leash.rem = rem;
     if (!leash.out) return;
+    if (coming) { leash.t = LEASH_T; hud.leash(false); return; }
     leash.t -= dt;
     if (foot) hud.leash(true, T('Acchiana arrè! ', 'Get back in! ') + Math.max(0, Math.ceil(leash.t)), T('Sennò è piersu', 'Or the job is lost'));   // DRAFT words for the owner
     else hud.leash(true, T("Cosa nùtile unni stai jeannu? ", 'Where are you going, you useless thing? ') + Math.max(0, Math.ceil(leash.t)), T('Tuinna ccà ai a finiri a missioni!!!', 'Come back, you have to finish the mission!!!') + ' · ' + Math.round(Math.max(0, d - A.r + LEASH_BACK) / 10) * 10 + ' m');
