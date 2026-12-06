@@ -113,6 +113,7 @@ class MB {
 
 // ------------------------------------------------------------------ models
 const MODELS = {}; // name -> { geo, mat: 'std'|'dbl', tint }
+const SPRITE_CELLS = 6, SPRITES = { spr_grass: [0, 1.3, 1.3], spr_weed: [1, 1.6, 1.6], spr_cane: [2, 3.6, 3.6], spr_bush: [3, 2.3, 2.3], spr_pear: [4, 2.4, 2.4], spr_fennel: [5, 2.3, 2.3] };
 const def = (name, mb, o = {}) => { MODELS[name] = { geo: mb.geo(), mat: o.dbl ? 'dbl' : 'std', tint: !!o.tint }; };
 
 const GLASS = C('#262e35'), TYRE = C('#1a1a1c'), WHITE = C('#ffffff'), BLACKMET = C('#26262b');
@@ -370,6 +371,14 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   const hd = new MB(); hd.box(-1.5, 0, -0.45, 1.5, 1.1, 0.45, C('#3f6a30'), 0.6, 1); def('hedge', hd, { tint: true });
   // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts, about 240 triangles, near-white so the tint of the place colours it
   MODELS.macchia = { geo: treeGeo('macchia'), mat: 'tree', tint: true };
+  // The weeds of the empty lots are 2D: one upright quad each, turned to the camera by its material (MATS.sprite), a cell of the strip assets/textures/sprites/scrub.png
+  // (drawn by tools/textures/sprites.py: dry grass, a green clump, canes, bramble, prickly pear, dry wild fennel). [cell, width m, height m]
+  for (const [n, [cell, w, h]] of Object.entries(SPRITES)) {
+    const g = new THREE.BufferGeometry(), P = [], U = [], N = [], u0 = (cell + 0.008) / SPRITE_CELLS, u1 = (cell + 0.992) / SPRITE_CELLS;
+    for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push((x - 0.5) * w, y * h, 0); U.push(u0 + (u1 - u0) * x, 0.008 + 0.984 * y); N.push(0, 1, 0); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    MODELS[n] = { geo: g, mat: 'sprite', tint: true };
+  }
   // the far versions of the leaf-card models (src/treegeo.js treeGeo(name, true)): a cell further than LOD_D is drawn with them (instantiate, and the culling in onBeforeRender)
   const LO_SRC = { palm_fan_a: 'palm_fan_a', palm_fan_b: 'palm_fan_b', palm_fan_c: 'palm_fan_c', palm_date_a: 'palm_date_a', palm_date_b: 'palm_date_b', ficus: 'ficus', orange: 'orange', tree: 'tree', pine: 'stone', pine_b: 'stone_b',
     plane_bare: 'plane_bare', plane_bare_b: 'plane_bare_b', holm: 'holm', holm_b: 'holm_b', plane: 'plane', plane_b: 'plane_b', jacaranda: 'jacaranda', aleppo: 'aleppo', shrub: 'oleander', macchia: 'macchia' };
@@ -671,12 +680,30 @@ if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
   m.customProgramCacheKey = () => 'supermarket-sign';
   return SIGN_MAT = m;
 }
+// The 2D plants (SPRITES): a cut-out picture, unfiltered up close like the people of the game, on a quad that always faces the camera but stays upright (the instance gives
+// the foot and the size; the quad is laid out along the screen's right and the world's up). Lit as the ground it stands on (normal up), and it throws no shadow.
+function spriteMaterial() {
+  const map = new THREE.TextureLoader().load(new URL('../assets/textures/sprites/scrub.png', import.meta.url).href);
+  map.colorSpace = THREE.SRGBColorSpace; map.magFilter = THREE.NearestFilter; map.minFilter = THREE.LinearMipmapLinearFilter;
+  const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.4, roughness: 1, metalness: 0 });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\ntransformedNormal = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );')
+      .replace('#include <project_vertex>', `vec4 bbO = modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
+vec3 bbU = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), bbR = normalize( cross( bbU, vec3( 0.0, 0.0, 1.0 ) ) );
+vec4 mvPosition = bbO + vec4( ( bbR * transformed.x + bbU * transformed.y ) * length( instanceMatrix[ 1 ].xyz ), 0.0 );
+gl_Position = projectionMatrix * mvPosition;`);
+  };
+  m.customProgramCacheKey = () => 'scrub-sprite';
+  return m;
+}
 const MATS = {
   std: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.0 }),
   dbl: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide }),
   tree: treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide })),   // the trees: the same, with the leaf and bark detail texture (src/tree-detail.js)
   veh: makeMaterial(),   // the traffic material: instance colour tints only the paintwork
   sig: signalMaterial(),   // traffic signal heads: the red channel of the instance colour says which lens is lit
+  sprite: spriteMaterial(),   // the 2D weeds of the lots
   poster: posterMaterial(),   // the billboards: the red channel of the instance colour says which advert
 };
 
@@ -2770,6 +2797,14 @@ function* generate(S, BUD) {
             const big = h3 < 0.14, kind = big ? (h3 < 0.04 ? 'aleppo' : 'tree') : h3 < 0.24 ? 'shrub' : h3 < 0.4 ? 'tree' : 'macchia';
             if (placeTree(x, z, kind, big ? 0.75 + h2 * 0.35 : kind === 'shrub' ? 0.95 + h1 * 0.5 : kind === 'macchia' ? 0.9 + h1 * 1.1 : 0.34 + h1 * 0.3, GREENS_W[(q + fi) % GREENS_W.length])) wn++;
           }
+          // ...and at the wall's own foot on that side, what the photos show over every such wall: canes taller than it, bramble, a prickly pear, weeds (2D sprites, SPRITES), with gaps
+          for (let t = 0.6, q = 0; t < L - 0.4; q++) {
+            const g1 = hash3(ax * 0.71 + q, az * 0.23, 21.3), g2 = hash3(ax * 0.19, az * 0.83 + q, 22.7), g3 = hash3(q * 2.3, ax - az, 23.1);
+            t += 0.9 + g1 * 1.8; if (g3 > 0.78 || t > L - 0.4) continue;
+            const o = 0.7 + g2 * 1.3, x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
+            if (!S.inBounds(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z)) continue;
+            put(g3 < 0.34 ? 'spr_cane' : g3 < 0.56 ? 'spr_bush' : g3 < 0.68 ? 'spr_pear' : 'spr_weed', x, gy(x, z), z, 0, 0.85 + 0.5 * g2, C('#ffffff').multiplyScalar(0.85 + 0.25 * g1));
+          }
         }
       }
       stats.trees_wild = wn;
@@ -2792,6 +2827,21 @@ function* generate(S, BUD) {
         }
       }
       stats.trees_plots = pn;
+      // ...and all over them, the weeds (photos of the lots of the ZEN, Brancaccio and Bonagia: dry grass and mallow everywhere, stands of canes, bramble, a prickly pear, last year's
+      // wild fennel): 2D sprites (SPRITES), thicker where the clumps are, on a 3.4 m grid of fixed hashes so a lot always grows the same weeds
+      let sn = 0; const scap = 9000 * DEN, ST = 3.4;
+      for (let gx = Math.ceil(S.x0 / ST); gx * ST < S.x1 && sn < scap; gx++) {
+        if (BUD.over()) yield;
+        for (let gz = Math.ceil(S.z0 / ST); gz * ST < S.z1 && sn < scap; gz++) {
+          const h1 = hash3(gx * 0.91, gz * 1.27, 15.5), n = vn(gx * ST, gz * ST);
+          if (h1 > 0.2 + 0.5 * Math.max(0, n - 0.4)) continue;   // about one cell in four: the cap below is a guard, never the limit (a cap reached would leave the far side of the tile bare)
+          const h2 = hash3(gx * 1.57, gz * 0.39, 16.6), h3 = hash3(gx * 0.43, gz * 0.77, 17.7), x = (gx + h2 - 0.5) * ST, z = (gz + h3 - 0.5) * ST;
+          if (!S.inBounds(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 0.4)) continue;
+          const u = hash3(gx, gz, 18.8), canes = vn(gx * ST * 1.6 + 400, gz * ST * 1.6 - 170) > 0.74 && u < 0.6;   // canes come in stands (a 30 m noise), not one by one
+          put(canes ? 'spr_cane' : u < 0.42 ? 'spr_grass' : u < 0.66 ? 'spr_weed' : u < 0.8 ? 'spr_fennel' : u < 0.93 ? 'spr_bush' : 'spr_pear', x, gy(x, z), z, 0, 0.75 + 0.6 * h2, C('#ffffff').multiplyScalar(0.84 + 0.26 * h3)); sn++;
+        }
+      }
+      stats.sprites_plots = sn;
     }
     // piazza palms: big paved squares with only a few trees get a loose ring
     let pn = 0;
@@ -3390,7 +3440,7 @@ function* generate(S, BUD) {
 // How far (m) each model is drawn; the cell meshes are culled by distance in the scene's onBeforeRender
 const FAR = { bag_pile3: 260, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 220, bag_pile1: 220, bag_pile2: 220, bin_over: 380, cardboard: 220, dump_mattress: 260, dump_fridge: 260, dump_chair: 260, dump_sofa: 260, dump_wreck: 260, litter0: 110, litter1: 110, litter_cafe: 110, mwaste0: 160, mwaste1: 160, mcrates: 200, cafe_set: 280, cafe_set_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
   signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
-  shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
+  shrub: 350, macchia: 450, spr_grass: 240, spr_weed: 240, spr_cane: 420, spr_bush: 360, spr_pear: 360, spr_fennel: 300, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
 // distance (m, from the camera to a cell's culling sphere) beyond which the trees and bushes of a cell are drawn in their far versions: in practice the cell you are in and the ones you touch keep the full ones
 const LOD_D = 40;
@@ -3428,7 +3478,7 @@ function* instantiate(res, parent, BUD) {
       }
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
-      im.castShadow = !/^(bags)$/.test(name); im.receiveShadow = true;
+      im.castShadow = !/^(bags|spr_\w+)$/.test(name); im.receiveShadow = true;
       im.userData.kind = name; /* [day/night] src/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? 450) * PFAR; if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
       if (name === 'billboard') {   // its two lamps light at night like the lamps on wires (src/daynight.js reads userData.lampPts: x, ground y, z, height of the lens)
         const lp = [];

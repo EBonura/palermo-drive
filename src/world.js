@@ -184,7 +184,10 @@ function terrainMaterial() {
               // repeat does not show, greener in some places and barer in others; the cracked asphalt of the yard texture is left in patches, as where something once stood
               vec3 e1 = texture( uDetail, vec3( yP / 6.4, ${DL.earth}.0 ) ).rgb, e2 = texture( uDetail, vec3( vec2( 0.8387 * yP.x - 0.5446 * yP.y, 0.5446 * yP.x + 0.8387 * yP.y ) / 27.0 + vec2( 0.3, 0.7 ), ${DL.earth}.0 ) ).rgb;
               float eG = tvn( yP / 38.0 + 3.1 ), eA = tvn( yP / 55.0 + 11.7 ) * 0.7 + tvn( yP / 17.0 + 2.9 ) * 0.3;
-              vec3 eC = pow( e1, vec3( 2.2 ) ) * ( 0.55 + 0.9 * dot( e2, vec3( 0.3333 ) ) ) * mix( vec3( 1.06, 1.0, 0.92 ), vec3( 0.86, 0.98, 0.80 ), smoothstep( 0.35, 0.75, eG ) ) * 2.3;
+              vec3 eC = pow( e1, vec3( 2.2 ) ) * ( 0.7 + 0.6 * dot( e2, vec3( 0.3333 ) ) ) * 2.3;
+              // dry scrub over the dust in large ragged patches: dull olive and straw, darker, mottled by the picture itself (no blades drawn: from a car it is a colour)
+              float eS = smoothstep( 0.50, 0.62, eG * 0.75 + tvn( yP / 6.0 + 9.2 ) * 0.25 + ( dot( e1, vec3( 0.3333 ) ) - 0.5 ) * 0.5 );
+              eC = mix( eC, eC * mix( vec3( 0.62, 0.64, 0.42 ), vec3( 0.50, 0.60, 0.36 ), tvn( yP / 21.0 + 4.4 ) ), eS * 0.85 );
               yC = mix( eC, yC, smoothstep( 0.60, 0.68, eA ) );
             }` : ''}
             sampledDiffuseColor = mix( sampledDiffuseColor, vec4( yC, 1.0 ), vYard * ( 1.0 - side ) );

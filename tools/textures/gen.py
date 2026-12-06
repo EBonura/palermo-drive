@@ -358,38 +358,31 @@ def paving():
     return M
 
 def earth():
-    """the empty lots of the outskirts: dry packed earth the colour of tufo, pebbles, straw of last spring's grass lying flat, clumps of weeds still green, a little litter.
-    Unlike the others this is a COLOUR picture (the terrain shader lays it as it is): 128 is mid grey here too, so the tan is written at twice its value"""
+    """the empty lots of the outskirts, from photographs of them (ZEN, Brancaccio, Bonagia): pale grey-beige dust and packed rubble, low in contrast, gravel, the two ruts of the
+    cars that park there, small dry tufts, a burnt patch, bits of rubbish. No green: the scrub is laid over it by the terrain shader in large soft patches.
+    Unlike the others this is a COLOUR picture (the terrain shader lays it as it is), written at twice its value"""
     r=R(307); y,x=np.mgrid[0:S,0:S]; g=r.random((S,S))
     lo=fbm(r,[2,4,8],[.5,.3,.2]); mid=fbm(r,[8,16],[.6,.4])
-    C=np.ones((S,S,3))*np.array((0.60,0.51,0.37))
-    C*=(0.86+0.28*lo)[...,None]
-    pale=mid>0.60; C[pale]=C[pale]*0.6+np.array((0.70,0.64,0.50))*0.4            # dusty pale patches
-    dk=mid<0.36; C[dk]*=np.array((0.86,0.84,0.80))                               # damp darker earth
-    C*=(1+0.16*(g-.5))[...,None]; C[g<0.035]*=0.72; C[g>0.955]=np.array((0.80,0.77,0.68))   # grit, pits, pebbles
-    for i in range(7):                                                            # stones
-        cx,cy=r.integers(0,S,2); m=blob(r,cx,cy,1.6+1.6*r.random(),0.3); C[m]=np.array((0.74,0.72,0.66))*(0.9+0.2*r.random()); C[np.roll(m,1,0)&~m]*=0.7
-    for i in range(170):                                                          # straw: short pale strokes, mostly lying one way
+    C=np.ones((S,S,3))*np.array((0.66,0.62,0.55))
+    C*=(0.92+0.16*lo)[...,None]
+    pale=mid>0.62; C[pale]=C[pale]*0.7+np.array((0.76,0.73,0.67))*0.3            # dust
+    dk=mid<0.34; C[dk]*=np.array((0.90,0.89,0.87))                               # packed darker dirt
+    C*=(1+0.09*(g-.5))[...,None]; C[g<0.03]*=0.80; C[g>0.965]=np.array((0.80,0.78,0.73))   # grit, pits, gravel
+    for i in range(9):                                                            # stones and rubble
+        cx,cy=r.integers(0,S,2); m=blob(r,cx,cy,1.2+1.4*r.random(),0.3); C[m]=np.array((0.78,0.76,0.72))*(0.9+0.2*r.random()); C[np.roll(m,1,0)&~m]*=0.78
+    for x0 in (38,62):                                                            # two ruts, paler where the tyres pack the dust, wandering a little, wrapping
+        for yy in range(S):
+            xx=int(x0+5*np.sin(yy/S*2*np.pi)+0.5)
+            for w in range(-2,3):
+                if g[yy,(xx+w)%S]>0.25: C[yy,(xx+w)%S]=C[yy,(xx+w)%S]*0.6+np.array((0.77,0.74,0.68))*0.4
+    for i in range(34):                                                           # dry tufts: a few dull strokes and their shadow
         cx,cy=r.integers(0,S,2)
-        if lo[cy,cx]<0.42: continue
-        n=int(r.integers(3,8)); dx=0.5+0.5*r.random(); dy=-(0.4+0.6*r.random())*(1 if r.random()<0.8 else -1)
-        col=np.array((0.80,0.71,0.42))*(0.8+0.3*r.random())
-        for (py,px) in walk(r,cx,cy,n,dx,dy,0.3,0.3): C[py,px]=col
-    for i in range(26):                                                           # weeds: green clumps with a shadow under them
-        cx,cy=r.integers(0,S,2)
-        if lo[cy,cx]<0.38 and r.random()<0.8: continue
-        rad=1.6+5.2*r.random()**2; m=blob(R(400+i),cx,cy,rad,0.9)|blob(R(500+i),cx+int(rad*0.8),cy-int(rad*0.5),rad*0.7,0.9)
-        for b in range(int(rad*3)):
-            for (py,px) in walk(r,cx+(r.random()-.5)*rad*1.6,cy+(r.random()-.5)*rad*1.2,int(r.integers(2,5)),(r.random()-.5)*1.6,-1,0.3,0): m[py,px]=True
-        sh=np.roll(np.roll(m,2,0),1,1)&~m
-        C[sh]*=0.66
-        gcol=np.array((0.30,0.40,0.16)) if r.random()<0.7 else np.array((0.42,0.44,0.18))
-        C[m]=gcol*(0.8+0.5*g[m])[...,None]
-        hi=m&(g>0.72); C[hi]=np.array((0.50,0.58,0.24)); lo2=m&(g<0.2); C[lo2]=np.array((0.18,0.26,0.11))
-    for i in range(60):                                                           # single blades away from the clumps
-        cx,cy=r.integers(0,S,2); col=np.array((0.36,0.45,0.18))
-        for (py,px) in walk(r,cx,cy,int(r.integers(2,4)),(r.random()-.5),-1,0.4,0): C[py,px]=col
-    for (cx,cy,col) in [(22,90,(0.92,0.92,0.90)),(97,31,(0.30,0.45,0.75)),(70,118,(0.90,0.88,0.80))]:   # litter
+        if lo[cy,cx]<0.45: continue
+        col=np.array((0.50,0.47,0.33))*(0.85+0.3*r.random())
+        for b in range(int(r.integers(2,5))):
+            for (py,px) in walk(r,cx+b-1,cy,int(r.integers(2,4)),(r.random()-.5)*1.2,-1,0.3,0): C[py,px]=col
+        C[(cy+1)%S,cx%S]*=0.78; C[(cy+1)%S,(cx+1)%S]*=0.78
+    for (cx,cy,col) in [(22,90,(0.92,0.92,0.90)),(97,31,(0.35,0.47,0.70)),(70,118,(0.90,0.88,0.80)),(118,60,(0.88,0.88,0.86))]:   # rubbish
         C[cy%S,cx%S]=col; C[cy%S,(cx+1)%S]=col; C[(cy+1)%S,cx%S]=np.array(col)*0.8
     return C*2.0
 
