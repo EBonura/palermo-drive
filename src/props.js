@@ -1587,8 +1587,12 @@ function* generate(S, BUD) {
 
   const bl = S.idx.bl, own = bl.slice(0, S.ownCount), inB = S.idx.inB, nearWall = S.idx.nearWall;
   // a 2D plant (SPRITES): k scales its size, t1..t3 (0..1) vary its colour a little, warmer or greener or paler
+  // the sea and its beaches: nothing of the lots grows there (the sea floor is ground too, to the generator: weeds and scrub stood out of the water off the Arenella).
+  // Ground under 1.6 m is shore or sea bed (the terrain's own rule, src/terrain-task.js), and the sand polygons are the beaches.
+  const sandBox = (S.sand || []).map(r => { const pts = pairs(r); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const v of pts) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < z0) z0 = v[1]; if (v[1] > z1) z1 = v[1]; } return { pts, x0, z0, x1, z1 }; });
+  const shore = (x, z) => { if (groundY(x, z) < 1.6) return true; for (const q of sandBox) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return true; return false; };
   // (on bare ground a weed stands 0.2 m lower: the terrain is drawn that far under the ground the game answers, src/terrain-task.js, and a plant at the answered height hung in the air)
-  const spr = (kind, x, z, k, t1, t2, t3) => { const q = SPRITES[kind]; put('spr', x, gy(x, z) - (raisedMask(x, z) || asphalt(x, z) ? 0 : 0.2), z, (q[1] * SPRITE_COLS + q[0]) * SPR_TURN, q[2] * k, C('#ffffff').setRGB(0.82 + 0.3 * t1, 0.86 + 0.24 * t2, 0.74 + 0.3 * t3)); };
+  const spr = (kind, x, z, k, t1, t2, t3) => { if (shore(x, z)) return; const q = SPRITES[kind]; put('spr', x, gy(x, z) - (raisedMask(x, z) || asphalt(x, z) ? 0 : 0.2), z, (q[1] * SPRITE_COLS + q[0]) * SPR_TURN, q[2] * k, C('#ffffff').setRGB(0.82 + 0.3 * t1, 0.86 + 0.24 * t2, 0.74 + 0.3 * t3)); };
   const sprPick = (list, h) => list[Math.floor(h * list.length) % list.length];
   const wallClear = (x, z, r) => !inB(x, z) && !nearWall(x, z, r);
 
@@ -2996,7 +3000,7 @@ function* generate(S, BUD) {
             const h1 = hash3(ax * 0.37 + q, az * 0.61, 1.3), h2 = hash3(ax * 0.53, az * 0.29 + q, 2.7), h3 = hash3(q * 1.7, ax + az, 4.1);
             t += 1.1 + h1 * 2.4;
             const o = 1.2 + h2 * 3.2, x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
-            if (!S.inBounds(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z) || asphaltNear(x, z, 1.5)[0] < 1.5) continue;
+            if (!S.inBounds(x, z) || shore(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z) || asphaltNear(x, z, 1.5)[0] < 1.5) continue;
             const big = h3 < 0.14, kind = big ? (h3 < 0.04 ? 'aleppo' : 'tree') : h3 < 0.24 ? 'shrub' : h3 < 0.4 ? 'tree' : 'macchia';
             if (placeTree(x, z, kind, big ? 0.75 + h2 * 0.35 : kind === 'shrub' ? 0.95 + h1 * 0.5 : kind === 'macchia' ? 0.9 + h1 * 1.1 : 0.34 + h1 * 0.3, GREENS_W[(q + fi) % GREENS_W.length])) wn++;
           }
@@ -3025,7 +3029,7 @@ function* generate(S, BUD) {
           const h1 = hash3(gx * 0.71, gz * 1.13, 5.5), h2 = hash3(gx * 1.37, gz * 0.59, 6.6), h3 = hash3(gx * 0.33, gz * 0.47, 7.7);
           const x = (gx + h1 - 0.5) * STEP, z = (gz + h2 - 0.5) * STEP, n = vn(x, z);
           if (n < 0.47 || h3 > (n - 0.47) * 3.2 + 0.25) continue;   // clearings, and thinner at the edge of a clump
-          if (!S.inBounds(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || nearWall(x, z, 3) || asphaltNear(x, z, 2.5)[0] < 2.5) continue;
+          if (!S.inBounds(x, z) || shore(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || nearWall(x, z, 3) || asphaltNear(x, z, 2.5)[0] < 2.5) continue;
           const u = hash3(gx, gz, 8.8), kind = u < 0.02 ? 'aleppo' : u < 0.05 ? 'shrub' : u < 0.2 ? 'tree' : 'macchia', big = u > 0.12;
           if (placeTree(x, z, kind, kind === 'tree' ? (big ? 0.8 + h1 * 0.4 : 0.36 + h1 * 0.34) : kind === 'shrub' ? 1 + h1 * 0.5 : kind === 'macchia' ? 0.9 + h1 * 1.4 : 0.7 + h1 * 0.3, GREENS_W[(gx + gz) & 3])) pn++;
         }
@@ -3055,7 +3059,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           for (let gz = Math.ceil(S.z0 / RT7); gz * RT7 < S.z1; gz++) {
             const h1 = hash3(gx * 0.61, gz * 1.17, 81.5); if (h1 > 0.5) continue;
             const h2 = hash3(gx * 1.33, gz * 0.47, 82.6), h3 = hash3(gx * 0.39, gz * 0.71, 83.7), x = (gx + h2 - 0.5) * RT7, z = (gz + h3 - 0.5) * RT7;
-            if (!S.inBounds(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 1.2)) continue;
+            if (!S.inBounds(x, z) || shore(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 1.2)) continue;
             const tip = vn(x * 2.2 + 70, z * 2.2 - 30) > 0.6 && builtUp(x, z) > 0.15, d = tip ? asphaltNear(x, z, 9)[0] : 9;
             if (tip && d > 1.5 && d < 9) {
               const u = hash3(gx * 0.87, gz * 0.29, 84.8), name = u < 0.55 ? 'rubble' + Math.floor(h2 * 3) : u < 0.8 ? 'bag_pile' + Math.floor(h3 * 4) : u < 0.9 ? 'cardboard' : ['dump_mattress', 'dump_chair', 'dump_sofa', 'dump_wreck'][Math.floor(h2 * 4)];
