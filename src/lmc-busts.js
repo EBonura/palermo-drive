@@ -222,3 +222,23 @@ function buildFaro() {
   return end('Faro di Capo Gallo');
 }
 BUST_LANDMARKS.push({ name: 'Faro di Capo Gallo', x: FARO.x, z: FARO.z, radius: 4, skipIds: ['w285429668'], build: buildFaro, walls: ringSegs([...Array(10)].map((_, i) => [FARO.x + Math.cos(i * Math.PI / 5) * (FARO.r + 0.1), FARO.z + Math.sin(i * Math.PI / 5) * (FARO.r + 0.1)])) });
+
+// The Fontana del Pescatore (OSM w240817280): a broad grey stone basin of eight sides, dry and weedy, a mass of dark rock in the middle with white marble figures on it (the
+// fisherman on top, a figure lower down), among pines (photo: lasiciliainrete.it "Fontana del Pescatore"). Size read from the photo: about 9 m across, the rim 0.9 m high.
+const PESC = [-4951, 2656], R_PESC = 4.75;
+TREE_CLEAR.push([PESC[0], PESC[1], 6]);
+function buildPescatore() {
+  mats();
+  const [x, z] = PESC, gs = [...Array(8)].map((_, i) => groundY(x + Math.cos(i * Math.PI / 4) * 4.8, z + Math.sin(i * Math.PI / 4) * 4.8)), y = (Math.min(...gs) + Math.max(...gs)) / 2, M = frame(x, y, z, 0, 1), W = '#e6e2d8', R = 4.4;   // on a sloping island: level at the middle height, the foot carried down
+  begin(y);
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, side = 2 * R * Math.tan(Math.PI / 8); bx('flat', mul(M, mul(tr(Math.cos(a) * R, 0, Math.sin(a) * R), rotY(-a - Math.PI / 2))), -side / 2 - 0.05, side / 2 + 0.05, -2.5, 0.9, -0.3, 0.3, { c: i % 2 ? '#9d9c95' : '#a8a79f' }); }   // the rim
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, side = 2 * (R + 0.45) * Math.tan(Math.PI / 8); bx('flat', mul(M, mul(tr(Math.cos(a) * (R + 0.45), 0, Math.sin(a) * (R + 0.45)), rotY(-a - Math.PI / 2))), -side / 2, side / 2, -2.6, 0.2, -0.4, 0.4, { c: '#8f8e88' }); }   // the step round it
+  cyl('flat', R - 0.2, R - 0.2, 0.32, 8, { M, p: [0, -0.1, 0], c: '#6f6b60' });   // the dry floor
+  for (const [rx, rz, r, k] of [[0, 0, 1.6, 0.7], [0.9, 0.5, 1.0, 0.8], [-0.8, 0.4, 1.0, 0.7], [0.3, -0.9, 1.1, 0.6], [-0.5, -0.6, 0.9, 0.8]]) sphere('flat', r, { M, p: [rx, 0.3, rz], ky: k, c: '#4f4c47', seg: 7 });   // the rock mass
+  for (const [rx, ry, rz, r, k] of [[0.1, 1.2, 0, 1.0, 0.9], [-0.3, 1.9, 0.1, 0.6, 1.0], [-1.2, 0.9, 0.5, 0.7, 0.8]]) sphere('flat', r, { M, p: [rx, ry, rz], ky: k, c: '#55524c', seg: 7 });   // the rocks piled up
+  statue('bsMarble', mul(M, tr(-0.2, 2.3, 0.1)), 1.7, { c: W });   // the fisherman on top
+  statue('bsMarble', mul(M, mul(tr(-1.5, 1.35, 0.6), rotY(0.8))), 1.2, { c: W });   // the figure lower down
+  for (const [rx, rz] of [[2.2, -1.4], [-2.4, 1.2], [1.6, 2.2], [-1.8, -2.0]]) sphere('flat', 0.35, { M, p: [rx, 0.25, rz], ky: 0.8, c: '#6a7a44', seg: 6 });   // weeds in the basin
+  return end('Fontana del Pescatore');
+}
+BUST_LANDMARKS.push({ name: 'Fontana del Pescatore', x: PESC[0], z: PESC[1], radius: 6, build: buildPescatore, walls: ringSegs([...Array(8)].map((_, i) => [PESC[0] + Math.cos(i * Math.PI / 4) * (R_PESC), PESC[1] + Math.sin(i * Math.PI / 4) * R_PESC])) });
