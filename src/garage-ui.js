@@ -15,7 +15,9 @@ import { esc } from './esc.js';
 import { sfx } from './sfx.js';
 
 
-import { eur } from './money.js';   // a debt (src/garage.js charge) shows with a minus sign
+import { eur } from './money.js';
+import * as mossi from './mossi.js';   // the Sciarra moves: owned, the four on (the Mossi tab of Autista)
+import { MOVES, POOL } from './sfida-rules.js';   // a debt (src/garage.js charge) shows with a minus sign
 
 const S = {
   pick: ['Pìgghiati u mezzu', 'Choose your ride'], custom: ['Cancia', 'Customise'], step: ['Passu', 'Step'],
@@ -36,6 +38,7 @@ const S = {
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stili', 'Style'], gSono: ['Sonu', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Puteri', 'Powers'],
   driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], driverBtn: ['Autista', 'Driver'], random: ['A cummegghé', 'Random'], loading: ['Un mumentu…', 'One moment…'],
   nameL: ['Nomu', 'Name'], nameP: ['Scrivi u tò nomu', 'Type your name'],
+  tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Pi sbluccalla', 'To unlock'], mBreath: ['Sciatu', 'Breath'], mPick: ['Scegghi na mossa pi sta casella', 'Pick a move for this slot'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Peḍḍi', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagghi', 'Style'], sHairCol: ['Culuri', 'Colour'], sBeard: ['Vaibba', 'Beard'],
   sGlasses: ['Occhiali', 'Glasses'], sHat: ['Cappeḍḍu', 'Hat'], sHatCol: ['Culuri rû cappeḍḍu', 'Hat colour'], sTop: ['Magghia', 'Top'], sTopCol: ['Culuri râ magghia', 'Top colour'],
@@ -439,6 +442,7 @@ const DRAIL = {
   body: [['build', 'sBody', 'build'], ['skin', 'sSkin', 'col', 'skin'], ['eye', 'sEye', 'col', 'eye']],
   hair: [['hair', 'sHair', 'pic', 'hair'], ['hairCol', 'sHairCol', 'col', 'hairCol'], ['beard', 'sBeard', 'pic', 'beard']],
   head: [['glasses', 'sGlasses', 'pic', 'glasses'], ['hat', 'sHat', 'pic', 'hat'], ['hatCol', 'sHatCol', 'col', 'hatCol'], ['extra', 'sExtra', 'extra']],
+  mossi: [['m0', 'tMossi', 'moves']],   // the Sciarra moves (src/mossi.js): the sections are the four slots, m0 to m3 (paintBand)
   clothes: [['top', 'sTop', 'pic', 'top'], ['topCol', 'sTopCol', 'col', 'topCol'], ['bottom', 'sBottom', 'pic', 'bottom'], ['botCol', 'sBotCol', 'col', 'botCol'], ['shoes', 'sShoes', 'pic', 'shoes'], ['shoeCol', 'sShoeCol', 'col', 'shoeCol'], ['extra', 'sExtra', 'extra']],
 };
 const FACES = ['front', 'left', 'back', 'right'];   // 'right' is 'left' mirrored
@@ -464,7 +468,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   let wantDriver = false, fromMenu = false, wantOb = null, ob = null;   // ob: the first-run screens, while they run
   const Q = new URLSearchParams(location.search);   // test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon
   let step = 1, sel = garage.type, group = 'stile', cat = 'paint', pending = null, hv = null, popT = 0, entered = false, statFocus = null, lastAuto = null;
-  const D = { dc: null, M: null, spec: null, tab: 'body', rail: 'build', face: 0, ver: 0, idle: null, thumbs: new Map() };   // the driver screen: the composer (loaded on first use), its manifest, the options being edited
+  const D = { mlook: null, mlookAt: '', dc: null, M: null, spec: null, tab: 'body', rail: 'build', face: 0, ver: 0, idle: null, thumbs: new Map() };   // the driver screen: the composer (loaded on first use), its manifest, the options being edited
   const li = () => getLang() === 'it' ? 0 : 1;
   const tr = k => S[k][li()];
   const nm = o => li() === 0 ? o.name_it : o.name_en;
@@ -612,6 +616,13 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
         if (pn) { const from = garage.nodeLockedBy(cat, pn.id, sel); pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(nm(treeNode(cat, from, sel)))}</b></div>` : payBox('buyn', garage.nodePrice(cat, pn.id, sel)); }
       } else what = `<h2>${esc(title)}</h2><p>${esc(line)}</p>`;
       if (pending && pending.k === 'part') pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : pending.id === 'boccia' && !garage.ownsPart('cafudda', 'tempiesta') ? `<div class="gx-need">${esc(tr('first'))}<b>Tempiesta</b></div>` : pending.part === 'fly' && !garage.ownsPart('swim', 'galleggianti') ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(POW_NAME.galleggianti[li()])}</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
+    } else if (D.tab === 'mossi') {   // the move looked at (or the one in the chosen slot): what it does, and how to unlock it
+      const id = (D.mlookAt === D.rail && D.mlook) || mossi.loadout()[mslot()];
+      if (id) {
+        const m = MOVES[id];
+        what = `<h2>${esc(mossi.moveName(id, li()))}</h2><p>${esc(mossi.styleOf(id, li()))} · ${m.cost ? `${esc(tr('mBreath'))} ${m.cost}` : esc(tr('mFree'))}</p><p>${esc(mossi.DESC[id][li()])}</p>`;
+        if (!mossi.owns(id)) pay = `<div class="gx-need">${esc(tr('mUnlock'))}<b>${esc(mossi.UNLOCK[id][li() ? 'en' : 'it'])}</b></div>`;
+      }
     } else {
       const r = drvRail().find(x => x[0] === D.rail), o = r && r[2] === 'pic' && D.M && D.spec && D.M.options[r[3]].find(x => x.id === D.spec[r[3]]);
       what = `<h2>${esc(o ? o.name[li()] : r ? tr(r[1]) : '')}</h2>`;
@@ -676,7 +687,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     hv = null; paintAll(); showPreview();
     if (pending && (document.querySelector('.gx-pay .gx-need'))) denyBuy();
   }
-  const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes']];
+  const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes'], ['mossi', 'tMossi']];   // Mossi: the owner's pick, 6 Dec 2026 (not in the first-run screens)
+  const OB_DTABS = DTABS.filter(t => t[0] !== 'mossi');
   const railBtns = (list, extra = '') => { const pk = k => (root.classList.contains('side') && !ob ? `<i class="pdk gx-pk" data-k="${k}"></i>` : ''); return `<div class="gx-rail">${pk('LT')}${list.map(([id, label, on]) => `<button data-nav data-gx="rail:${id}" aria-pressed="${on}" type="button">${esc(label)}</button>`).join('')}${pk('RT')}${extra}</div>`; };
   // all the driver's sections in one rail (the top bar is taken by the steps)
   function paintRide() {   // the vehicle step: its colour, and one part as a present
@@ -759,7 +771,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (ob && step === 3) {
       // the menu's layout (the owner, 5 December 2026): Aspettu, Capiddi, Testa, Vistiti in the column, the sections of the one chosen as underlined tabs over the cards
       const secs = t => DRAIL[t].filter(r => r[2] !== 'extra' && (r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap'))));
-      const col = railBtns(DTABS.map(([t, k]) => [t + '.' + (t === D.tab ? D.rail : secs(t)[0][0]), tr(k), t === D.tab]));
+      const col = railBtns(OB_DTABS.map(([t, k]) => [t + '.' + (t === D.tab ? D.rail : secs(t)[0][0]), tr(k), t === D.tab]));
       const sub = `<div class="gx-sub">${secs(D.tab).map(r => `<button data-nav data-gx="rail:${D.tab}.${r[0]}" aria-pressed="${r[0] === D.rail}" type="button">${esc(tr(r[2] === 'col' && D.tab !== 'body' ? 'sBotCol' : r[1]))}</button>`).join('')}</div>`;
       elBand.innerHTML = col + `<div class="gx-body">${sub}${paintDriver()}</div>`; elBand.dataset.key = 'd:' + D.tab + D.rail; paintThumbs(); return;
     }
@@ -771,8 +783,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       body = cat === 'paint' ? paintColour() : paintParts(cat);
       elBand.dataset.key = 'v:' + cat;
     } else {
-      rail = drvRail().map(r => [r[0], tr(r[2] === 'col' && D.tab !== 'body' ? 'sBotCol' : r[1]), r[0] === D.rail]);
-      body = paintDriver(); elBand.dataset.key = 'd:' + D.tab + D.rail;
+      rail = D.tab === 'mossi' ? mossi.loadout().map((id, i) => ['m' + i, `${i + 1} · ${mossi.moveName(id, li())}`, 'm' + i === D.rail])
+        : drvRail().map(r => [r[0], tr(r[2] === 'col' && D.tab !== 'body' ? 'sBotCol' : r[1]), r[0] === D.rail]);
+      body = D.tab === 'mossi' ? paintMoves() : paintDriver(); elBand.dataset.key = 'd:' + D.tab + D.rail;
     }
     // A cummegghè sits at the right end of the tab row (the owner, 5 December 2026), off the picture of the lapa
     const rnd = step === 2 && !ob ? `<button class="gx-rnd" data-nav data-gx="rndlook" type="button"><i class="pdk" data-k="Y"></i>${esc(tr('random'))}</button>` : '';
@@ -858,6 +871,25 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       const own = garage.ownsPart(pid, o.id), dot = pid === 'neon' ? `<span class="gx-dot${o.id === 'arcobaleno' ? ' rb' : ''}" style="--dot:${esc(o.color || '#fff')}"></span>` : '';
       return `<i class="gx-link${own ? ' on' : ''}"></i><button class="gx-card${pend === o.id ? ' gx-pend' : ''}" data-nav data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}" type="button"><span>${dot}${esc(nm(o))}</span>${priceTag(own, garage.price(o.price))}</button>`;
     }).join('')}</div>`;
+  }
+  // ---- Mossi (the owner, 6 Dec 2026: "a Mossi row in Autista"): the four on as slots on top, every move below; a slot chosen, a move pressed goes in it
+  const mslot = () => (/^m[0-3]$/.test(D.rail) ? +D.rail[1] : 0);   // the slot being filled: the section tab chosen
+  function paintMoves() {
+    const L = li(), lo = mossi.loadout(), room = bandRoom(), cols = 5, W = Math.floor((room - (cols - 1) * 10) / cols), H = 44;
+    const card = (key, x, y, w, h, id, tag, tagIn, pressed, locked) => targa({ key, x, y, w, h, pic: `<b class="gx-ic">${mossi.styleIcon(MOVES[id].style)}</b>`, name: mossi.moveName(id, L), tag, tagIn, pressed, locked, fit: tagIn });
+    let html = '';
+    POOL.forEach((id, k) => {
+      const own = mossi.owns(id), on = lo.indexOf(id), m = MOVES[id];
+      const tag = on >= 0 ? `${tr('mSlot')} ${on + 1}` : !own ? mossi.UNLOCK[id].s[L] : m.cost ? '◆'.repeat(Math.min(m.cost, 4)) : tr('mFree');
+      html += card('mv:' + id, (k % cols) * (W + 10), Math.floor(k / cols) * (H + 6), W, H, id, tag, on >= 0, on === mslot() || (D.mlookAt === D.rail && D.mlook === id), !own);
+    });
+    return `<div class="gx-tree parts mossi" style="width:${at(room)} !important;height:${at(2 * H + 6)} !important">${html}</div>`;
+  }
+  function pickMove(id) {
+    D.mlook = id; D.mlookAt = D.rail;
+    if (!mossi.owns(id)) { denyBuy(); paintAll(); return; }
+    if (mossi.setSlot(mslot(), id)) sfx('tick');
+    paintAll();
   }
   // ---- the driver screen: one section at a time; every click edits the spec, then the pictures are composed again (src/driver-compose.js)
   function paintDriver() {
@@ -1082,6 +1114,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'tr') pickTrim(a);
     else if (k === 'next') { group = 'stile'; cat = null; toStep(2); }
     else if (k === 'dtab') setDtab(a);
+    else if (k === 'mv') pickMove(a);
     else if (k === 'dsp') setDrv(a, c);
     else if (k === 'dtg') toggleDrv(a);
     else if (k === 'turn') turn(+a);
@@ -1124,6 +1157,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'tab') { if (b.matches(':focus-visible') || document.querySelector('.pd-kb')) setGroup(a); }
     else if (k === 'rail') { if (!ob && document.querySelector('.pd-kb')) { if (step === 2) setCat(a); else setRail(a); } }
     else if (k === 'dtab') setDtab(a);
+    else if (k === 'mv') { if (document.querySelector('.pd-kb')) { D.mlook = a; D.mlookAt = D.rail; keep(paintInfo); } }
     else if (k === 'stat' || k === 'statnext') { /* the stat names only explain */ }
     else if (k === 'pow') {   // keys and pad: as a node, the power under the focus is looked at, and one not owned is up for sale
       const id = b.dataset.gx.split(':')[2] || '';

@@ -11,6 +11,7 @@ import { createSlap } from './slap.js';
 import { T } from './lang.js';
 import { nearAlbero } from './albero-falcone.js';
 import { strikeHooks } from './civic-hook.js';
+import { loadout as savedMoves, addWin, styleIcon, moveName } from './mossi.js';
 import { createDuel, act, charge, flee, intent, canUse, tap, power, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
@@ -67,6 +68,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 @keyframes sf-qres { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.25); opacity: 1; } 30% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; transform: translate(-50%, -80%); } 100% { opacity: 0; transform: translate(-50%, -110%); } }
 .sf-end { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); min-width: min(360px, 80vw); padding: 18px 20px; background: rgba(11,7,9,.9); border-radius: 14px; text-align: center; pointer-events: auto; animation: sf-up .35s; }
 .sf-end h2 { margin: 0 0 6px; font: 400 44px/1 var(--pd-script); color: #fff; -webkit-text-stroke: 1px var(--pd-pink); paint-order: stroke fill; }
+.sf-end .sf-new { color: #ffcf4a; } .sf-end .sf-new b { color: #fff; }
 .sf-end p { margin: 0 0 14px; font: 600 15px/1.3 var(--pd-sans); opacity: .85; }
 .sf-end div { display: flex; gap: 10px; justify-content: center; }
 .sf-end button { font: 700 15px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; padding: 10px 16px; }
@@ -348,14 +350,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function slotMark(k) { const [du, dn] = SLOTS[k % SLOTS.length]; return { x: S.cx + S.ux * (MARK + du) + S.nx * dn, z: S.cz + S.uz * (MARK + du) + S.nz * dn }; }
 
   // ---------------------------------------------------------------- the DOM
-  // the style icons on the move cards (line drawings, no fill)
-  const ICON = {
-    manu: '<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
-    testa: '<circle cx="12" cy="8" r="4.5"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
-    vuci: '<path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/>',
-    cori: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
-  };
-  const svg = st => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[st] || ICON.cori}</svg>`;
+  const svg = styleIcon;   // the style icons on the move cards (src/mossi.js)
   function build() {
     const d = S.duel, tk = [12.5, 25, 37.5, 62.5, 75, 87.5].map(v => `<i class="tk" style="left:${v}%"></i>`).join('');
     root.innerHTML = `
@@ -495,11 +490,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (opts.trans) { transition(() => begin(type, opts)); return true; }
     return begin(type, opts);
   }
-  // the four moves the player has on: ?mossi=a,b,c,d (test link) or the saved pick (localStorage pd.sfida.moves), else the starting kit (src/sfida-rules.js PLAYER)
+  // the four moves the player has on: ?mossi=a,b,c,d (test link), else the pick made in Autista, Mossi (src/mossi.js)
   function loadout() {
     const q = new URLSearchParams(location.search).get('mossi'); let m = q ? q.split(',') : null;
-    if (!m) try { m = JSON.parse(localStorage.getItem('pd.sfida.moves') || 'null'); } catch (e) { m = null; }
-    return Array.isArray(m) && m.length === 4 && m.every(id => POOL.includes(id)) ? m : null;
+    if (!(Array.isArray(m) && m.length === 4 && m.every(id => POOL.includes(id)))) m = savedMoves();   // the pick in Autista, Mossi (src/mossi.js)
+    return m.length === 4 ? m : null;
   }
   const pickType = () => FOE_TYPES[(Math.random() * FOE_TYPES.length) | 0];
   function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false } = {}) {
@@ -976,11 +971,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the end card: no rematch (the owner: the beaten stay down); just carry on
   function finish() {
     if (!S) return;
-    const d = S.duel, won = d.over === 'you', fled = d.over === 'fled', n = d.foes.filter(f => f.down).length;
+    const d = S.duel, won = d.over === 'you', fled = d.over === 'fled', n = d.foes.filter(f => f.down).length, nu = won ? addWin() : [];
     S.phase = 'end'; paintPanel();
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : T('Persi', 'You lost'))}</h2>
       <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ddà ’n terra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : T('Ti finìu a pacienza. Nun ti costa nenti.', 'You ran out of patience. It costs you nothing.'))}</p>
+      ${nu.length ? `<p class="sf-new">${esc(T('Mossa nova', 'New move'))}: <b>${nu.map(id => esc(moveName(id, T(0, 1)))).join(', ')}</b> · ${esc(T('mettila nta l’Autista, Mossi', 'put it on in Driver, Moves'))}</p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
     el.querySelector('[data-do=out]').addEventListener('click', close);
