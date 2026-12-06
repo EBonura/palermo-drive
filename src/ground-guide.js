@@ -5,7 +5,8 @@
 //   createGroundGuide({ scene, car, groundY, routes: [[route, colour], ...] }) -> { update(dt), mesh }
 import * as THREE from 'three';
 
-const N = 14, SPACING = 6, START = 8, STRETCH = 1.5, SIZE = 4.2;   // marks, metres between them, metres ahead of the car where the first one stands, length against width, metres across
+const N = 14, SPACING = 6, START = 8, STRETCH = 1.5, SIZE = 4.2;
+const F_SPACING = 2.6, F_START = 1.6, F_SIZE = 1.3;   // on foot: smaller marks, closer together, from the walker's feet (the owner, 6 Dec 2026: the arrows must lead everywhere on foot, not just on the road)   // marks, metres between them, metres ahead of the car where the first one stands, length against width, metres across
 
 const VERT = `
 attribute float aK;      // the mark's phase in the wave, growing along the way
@@ -62,19 +63,30 @@ export function createGroundGuide({ scene, car, groundY, heightAt = groundY, rou
     }
     P.ok = false; return P;
   }
+  const footPath = [], here = [0, 0], join = [0, 0];
   const sm = (a, b, x) => { const t2 = Math.min(1, Math.max(0, (x - a) / (b - a))); return t2 * t2 * (3 - 2 * t2); };
   function update(dt) {
     t += dt; mat.uniforms.uT.value = t;
     const pick = routes.find(([r]) => r.length > 1);
     if (!pick) { mesh.count = 0; return; }
-    const [route, col] = pick; mat.uniforms.uCol.value.set(col);
-    const s0 = carS(route), first = Math.ceil((s0 + START * 0.5) / SPACING), reach = START + N * SPACING;
+    const [road, col] = pick; mat.uniforms.uCol.value.set(col);
+    // on foot the walker is often off the route (a pavement, a piazza, a lane): the marks start at their feet and go straight to the route, then along it
+    const foot = !!car.onFoot; let route = road;
+    if (foot) {
+      const i0 = Math.min(road.i0 || 0, road.length - 1);
+      here[0] = car.x; here[1] = car.z; join[0] = road.px ?? road[i0][0]; join[1] = road.pz ?? road[i0][1];
+      footPath.length = 0; footPath.push(here); if (Math.hypot(join[0] - car.x, join[1] - car.z) > 0.5) footPath.push(join);
+      for (let i = i0; i < road.length; i++) footPath.push(road[i]);
+      route = footPath;
+    }
+    const SP = foot ? F_SPACING : SPACING, ST = foot ? F_START : START, SZ = foot ? F_SIZE : SIZE;
+    const s0 = foot ? 0 : carS(route), first = Math.ceil((s0 + ST * 0.5) / SP), reach = ST + N * SP;
     let n = 0;
     for (let k = first; k < first + N + 1 && n < N; k++) {
-      const s = k * SPACING, ahead = s - s0, p = at(route, s); if (!p.ok) break;
-      const fade = sm(START * 0.5, START + SPACING, ahead) * (1 - sm(reach - SPACING * 3, reach, ahead));   // in ahead of the lapa, out at the far end
+      const s = k * SP, ahead = s - s0, p = at(route, s); if (!p.ok) break;
+      const fade = sm(ST * 0.5, ST + SP, ahead) * (1 - sm(reach - SP * 3, reach, ahead));   // in ahead of the lapa, out at the far end
       if (fade <= 0.01) continue;
-      const y = heightAt(p.x, p.z) + 0.05, size = SIZE;
+      const y = heightAt(p.x, p.z) + 0.05, size = SZ;
       const slope = (heightAt(p.x + p.dx * 1.5, p.z + p.dz * 1.5) - heightAt(p.x - p.dx * 1.5, p.z - p.dz * 1.5)) / 3;   // tilted with the street, along the way
       q.setFromUnitVectors(FWD, dir.set(p.dx, slope, p.dz).normalize());   // the quad's forward (uv.y, which the flat plane has along -z) along the way
       pos.set(p.x, y, p.z); scl.set(size, 1, size * STRETCH); m4.compose(pos, q, scl); mesh.setMatrixAt(n, m4);
