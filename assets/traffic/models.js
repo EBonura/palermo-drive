@@ -519,8 +519,9 @@ function carrozza(tour = false) {
   const g = b.geometry(); g.translate(0, 0, -1.9); return g;
 }
 // ---------- the carretto siciliano (c6): a painted Sicilian cart with a decorated horse ----------
-// Yellow wheels with red spokes, a yellow box with its side boards, front and back painted in the decal (carrettoDecalGeometry, texture in assets/traffic/carretto-art.js),
-// a carved red and blue undercarriage, and a horse in a plumed headdress, red pompons, a blue saddle cloth and brass bells. About 1.7k triangles. A carrettiere (LPC sprite) sits on the bench.
+// Big yellow wheels with twelve red spokes, a yellow box with its side boards, front and back painted in the decal (carrettoDecalGeometry, texture in assets/traffic/carretto-art.js),
+// the cascia di fusu round the axle, and the festa horse (festaHorse): pennacchio, saddle plume, a fringed cloth down each flank. Rebuilt in December 2026 after the photos
+// of Palermo's carretti on Wikimedia Commons; the box, the boards and CT are as they were, so the decal, the bench and the collisions fit. A carrettiere (LPC sprite) sits on the bench.
 const CT = { y0: 0.86, z0: -1.2, z1: 1.0, hw: 0.64, wy: 0.72, wz: -0.08, wx: 0.84, HZ: 2.35, SH: -1.75 };   // floor height, body ends, half width, wheel centre and radius, horse start, the shift that centres the model
 function ringSeg(b, x, cy, cz, r0, r1, a0, a1, t, c) {   // a piece of a wheel's rim, between radii r0 and r1 and angles a0 and a1, 2t thick across x
   const pt = (xx, r, a) => [xx, cy + Math.cos(a) * r, cz + Math.sin(a) * r];
@@ -530,47 +531,127 @@ function spoke(b, x, cy, cz, r0, r1, a, w, t, c) {   // a straight spoke from ra
   const ca = Math.cos(a), sa = Math.sin(a), tx = -sa * w, tz = ca * w, pt = (xx, r, k) => [xx, cy + ca * r + tx * k, cz + sa * r + tz * k];
   b.hexa([pt(x - t, r0, -1), pt(x - t, r0, 1), pt(x - t, r1, 1), pt(x - t, r1, -1), pt(x + t, r0, -1), pt(x + t, r0, 1), pt(x + t, r1, 1), pt(x + t, r1, -1)], c, 0);
 }
+// ---- shapes for the carretto (Dec 2026 rebuild): lofted tubes instead of boxes, so the horse is round and the wheels are wheels ----
+// a tube from A to B: rings of n sides across the line (r: [across, along the other axis], at A and at B), the first axis across kept level where it can be
+function tubeRings(A, B, ra, rb, n, phase = 0.5) {
+  const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], l = Math.hypot(...d) || 1; d[0] /= l; d[1] /= l; d[2] /= l;
+  const ax = Math.abs(d[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0], k = ax[0] * d[0] + ax[1] * d[1] + ax[2] * d[2];
+  let u = [ax[0] - d[0] * k, ax[1] - d[1] * k, ax[2] - d[2] * k]; const ul = Math.hypot(...u); u = u.map(q => q / ul);
+  const v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+  const ring = (P, r) => Array.from({ length: n }, (_, i) => { const a = (i + phase) / n * Math.PI * 2, c = Math.cos(a) * r[0], s = Math.sin(a) * r[1]; return [P[0] + u[0] * c + v[0] * s, P[1] + u[1] * c + v[1] * s, P[2] + u[2] * c + v[2] * s]; });
+  return [ring(A, ra), ring(B, rb)];
+}
+const mid = R => [0, 1, 2].map(k => R.reduce((s, p) => s + p[k], 0) / R.length);
+// rings of the same count joined by quads; caps: 'a' the first ring, 'b' the last, 'ab' both
+function loft(b, rings, c, t = 0, caps = '') {
+  const n = rings[0].length;
+  for (let k = 0; k < rings.length - 1; k++) { const m0 = mid(rings[k]), m1 = mid(rings[k + 1]), m = [(m0[0] + m1[0]) / 2, (m0[1] + m1[1]) / 2, (m0[2] + m1[2]) / 2];
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; b.face([rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]], m, c, t); } }
+  if (caps.includes('a')) b.face(rings[0], mid(rings[1]), c, t);
+  if (caps.includes('b')) b.face(rings[rings.length - 1], mid(rings[rings.length - 2]), c, t);
+}
+const tube = (b, A, B, ra, rb, n, c, t = 0, caps = '') => loft(b, tubeRings(A, B, typeof ra === 'number' ? [ra, ra] : ra, typeof rb === 'number' ? [rb, rb] : rb, n), c, t, caps);
+// a vertical slice of a body at z: an n-gon round (cx, cy), rx across and ry up
+const slice = (z, cy, rx, ry, n = 8, cx = 0) => Array.from({ length: n }, (_, i) => { const a = (i + 0.5) / n * Math.PI * 2; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, z]; });
+// a pompom: a six-sided double cone, 12 triangles
+function pom(b, x, y, z, r, c) {
+  const top = [x, y + r, z], bot = [x, y - r, z], R = Array.from({ length: 6 }, (_, i) => { const a = i / 6 * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; }), C = [x, y, z];
+  for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; b.face([top, R[i], R[j]], C, c, 0); b.face([bot, R[j], R[i]], C, c, 0); }
+}
+// a big pompom of feathers: rounder, a ring above and below the middle, 24 triangles
+function ball(b, x, y, z, r, c) {
+  const R = k => Array.from({ length: 6 }, (_, i) => { const a = (i + k * 0.5) / 6 * Math.PI * 2; return [x + Math.cos(a) * r * 0.9, y + (k ? -0.45 : 0.45) * r, z + Math.sin(a) * r * 0.9]; });
+  const A = R(0), B = R(1), top = [x, y + r, z], bot = [x, y - r, z], C = [x, y, z];
+  for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; b.face([top, A[i], A[j]], C, c, 0); b.face([A[i], B[i], A[j]], C, c, 0); b.face([A[j], B[i], B[j]], C, c, 0); b.face([bot, B[j], B[i]], C, c, 0); }
+}
+// a feather of the plume: a blade from its foot at P, h long, leaning by (lx, lz) per metre, wide at two thirds and fine at the tip
+function feather(b, P, h, lx, lz, w, c) {
+  const at = k => [P[0] + lx * h * k, P[1] + h * k, P[2] + lz * h * k];
+  loft(b, [slice(0, 0, 0.012, 0.012, 4).map(q => [P[0] + q[0], P[1], P[2] + q[1]]), slice(0, 0, w, w * 0.4, 4).map(q => [at(0.65)[0] + q[0], at(0.65)[1], at(0.65)[2] + q[1]]),
+    slice(0, 0, 0.008, 0.008, 4).map(q => [at(1)[0] + q[0], at(1)[1], at(1)[2] + q[1]])], c, 0);
+}
+
+// The wheel of the carretto: a broad yellow felloe in fourteen pieces, its outer face banded red, twelve red spokes thicker at the nave, a big turned nave in yellow and red.
 function cartWheel(b, x, cy, cz, r, yel, red) {
-  const n = 10, ink = col('#16161a');
-  for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2; ringSeg(b, x, cy, cz, r * 0.86, r, a0, a1 + 0.02, 0.05, yel); ringSeg(b, x, cy, cz, r * 0.78, r * 0.86, a0, a1 + 0.02, 0.03, red); }
-  for (let i = 0; i < 6; i++) spoke(b, x, cy, cz, 0.08, r * 0.82, i / 6 * Math.PI * 2 + 0.26, 0.032, 0.03, red);
-  b.cyl(x, cy, cz, 0.1, 0.2, yel, 0, 8); b.cyl(x + Math.sign(x) * 0.1, cy, cz, 0.05, 0.05, red, 0, 6); b.cyl(x, cy, cz, 0.03, 0.4, ink, 0, 5);
+  const n = 16, ink = col('#16161a'), s = Math.sign(x);
+  for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2 + 0.01; ringSeg(b, x, cy, cz, r * 0.87, r, a0, a1, 0.055, i % 2 ? yel : col('#e39a1a')); }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + 0.13, ca = Math.cos(a), sa = Math.sin(a);
+    tube(b, [x, cy + ca * 0.12, cz + sa * 0.12], [x, cy + ca * r * 0.88, cz + sa * r * 0.88], [0.045, 0.034], [0.03, 0.024], 4, red); }
+  b.cyl(x, cy, cz, 0.13, 0.22, yel, 0, 8); b.cyl(x + s * 0.1, cy, cz, 0.075, 0.08, red, 0, 6); b.cyl(x + s * 0.15, cy, cz, 0.035, 0.04, ink, 0, 5);
+}
+// The cascia di fusu: the carved and painted iron box round the axle under the floor, here a lattice of red bars with yellow and green scrolls, front and back.
+function cascia(b, y0, wy, wz, red, yel, grn) {
+  const yt = y0 - 0.07, yb = wy - 0.16, hw0 = 0.6, hw1 = 0.42;
+  for (const zz of [wz - 0.26, wz + 0.26]) {
+    tube(b, [-hw0, yt, zz], [hw0, yt, zz], 0.025, 0.025, 4, red); tube(b, [-hw1, yb, zz], [hw1, yb, zz], 0.025, 0.025, 4, red);
+    for (const sx of [1, -1]) { tube(b, [sx * hw0, yt, zz], [sx * hw1, yb, zz], 0.022, 0.022, 4, red); tube(b, [sx * 0.12, yt, zz], [sx * 0.34, yb, zz], 0.018, 0.018, 4, yel); pom(b, sx * 0.3, (yt + yb) / 2, zz, 0.035, grn); }
+  }
+  for (const sx of [1, -1]) tube(b, [sx * hw1, yb, wz - 0.26], [sx * hw1, yb, wz + 0.26], 0.022, 0.022, 4, red);   // the bottom rails, front to back
+}
+// The horse of the festa: a round coat (the instance colour) in lofted slices, jointed legs at a walk, and the bardatura of the carretto's day out: a tall pennacchio of
+// feathers over a red pompom on the poll, a saddle pad with its own plume, a red cloth down each flank fringed with pompoms, a collar with brass bells, blinkers.
+function festaHorse(b, z0) {
+  const zf = z0 + 1.6, zm = z0 + 0.85, T = 1, coat = WHITE, hoof = col('#241a14'), mane = col('#1a1410');
+  const red = col('#c0262c'), yel = col('#eab81c'), grn = col('#2c7a45'), blu = col('#274f94'), wht = col('#f3efe2'), blk = col('#17171a'), brass = col('#e0b64a');
+  loft(b, [slice(z0 - 0.06, 1.37, 0.13, 0.16), slice(z0 + 0.12, 1.34, 0.23, 0.29), slice(z0 + 0.5, 1.3, 0.27, 0.32), slice(z0 + 0.95, 1.3, 0.28, 0.33), slice(z0 + 1.35, 1.33, 0.25, 0.31), slice(zf, 1.38, 0.17, 0.22)], coat, T, 'ab');   // rump to chest
+  loft(b, [slice(zf - 0.16, 1.55, 0.15, 0.24, 6), slice(zf + 0.1, 1.8, 0.12, 0.2, 6), slice(zf + 0.3, 2.0, 0.095, 0.14, 6)], coat, T);                       // neck
+  loft(b, [slice(zf + 0.22, 2.06, 0.1, 0.14, 6), slice(zf + 0.5, 1.92, 0.095, 0.125, 6), slice(zf + 0.82, 1.7, 0.072, 0.095, 6)], coat, T, 'ab');            // head
+  for (const sx of [1, -1]) tube(b, [sx * 0.05, 2.12, zf + 0.3], [sx * 0.07, 2.3, zf + 0.27], [0.03, 0.02], [0.006, 0.006], 4, coat, T);                      // ears
+  tube(b, [0, 1.72, zf - 0.16], [0, 2.14, zf + 0.26], [0.022, 0.05], [0.02, 0.04], 4, mane);                                                                     // mane
+  tube(b, [0, 1.52, z0 - 0.06], [0, 0.8, z0 - 0.24], [0.05, 0.06], [0.09, 0.06], 4, mane, 0, 'b');                                                          // tail
+  for (const sx of [1, -1]) for (const fore of [0, 1]) {   // legs: the near pair a little ahead of the off pair, as at a walk; the hind hock behind the line
+    const z = (fore ? zf - 0.24 : z0 + 0.24) + sx * (fore ? 0.07 : -0.07), x = sx * 0.15, zk = z + (fore ? 0.02 : -0.07);
+    tube(b, [x, 1.15, z], [x, 0.52, zk], [0.1, 0.15], [0.062, 0.068], 4, coat, T); tube(b, [x, 0.53, zk], [x, 0.13, z + 0.02], [0.056, 0.062], [0.05, 0.055], 4, coat, T);
+    tube(b, [x, 0.13, z + 0.02], [x, 0, z + 0.05], [0.052, 0.058], [0.066, 0.075], 4, hoof, 0, 'b');
+  }
+  // the bardatura
+  loft(b, [slice(zf - 0.16, 1.6, 0.2, 0.25), slice(zf - 0.04, 1.62, 0.19, 0.24)], red, 0);                                                                       // collar
+  for (const sx of [1, -1]) pom(b, sx * 0.21, 1.42, zf - 0.08, 0.06, brass);                                                                                      // bells
+  loft(b, [slice(zf + 0.6, 1.83, 0.082, 0.1, 6), slice(zf + 0.66, 1.8, 0.08, 0.098, 6)], red, 0);                                                                // noseband
+  for (const sx of [1, -1]) b.box(sx * 0.1 - 0.012, sx * 0.1 + 0.012, 1.94, 2.04, zf + 0.36, zf + 0.46, blk);                                                    // blinkers
+  b.box(-0.06, 0.06, 2.14, 2.22, zf + 0.22, zf + 0.34, yel);                                                                                                     // the plinth on the poll
+  ball(b, 0, 2.38, zf + 0.28, 0.2, red);                                                                                                                          // the big red pompom
+  [[red, 0.6, -0.3, 0.12], [yel, 0.68, 0.12, 0.16], [grn, 0.56, 0.36, -0.06], [wht, 0.72, -0.08, -0.14], [blu, 0.52, -0.38, -0.1], [red, 0.64, 0.28, 0.24], [yel, 0.58, -0.14, 0.3], [grn, 0.62, 0.05, -0.32]].forEach(([c, h, lx, lz]) => feather(b, [lx * 0.12, 2.48, zf + 0.28 + lz * 0.1], h, lx, lz, 0.09, c));   // the pennacchio
+  for (let i = 0; i < 3; i++) pom(b, 0, 2.0 - i * 0.15, zf + 0.12 - i * 0.12, 0.075, [yel, grn, red][i]);                                                        // pompoms down the crest
+  b.box(-0.31, 0.31, 1.62, 1.7, zm - 0.3, zm + 0.12, red); b.box(-0.32, 0.32, 1.57, 1.62, zm - 0.31, zm + 0.13, yel);                                          // saddle pad
+  tube(b, [0, 1.7, zm - 0.1], [0, 1.92, zm - 0.1], 0.03, 0.03, 4, brass); ball(b, 0, 2.06, zm - 0.1, 0.16, red);                                                  // its plume
+  [[yel, 0.5, -0.25], [grn, 0.55, 0.22], [wht, 0.6, 0], [blu, 0.48, 0.05]].forEach(([c, h, lx], i) => feather(b, [0, 2.16, zm - 0.1], h, lx, i === 3 ? 0.2 : -0.18, 0.07, c));
+  for (const sx of [1, -1]) {   // the cloth down each flank and its fringe of pompoms
+    const x0 = sx * 0.3, x1 = sx * 0.335, za = z0 + 0.14, zb = zf - 0.12, yl = 0.9;
+    b.hexa([[x0 + sx * 0.02, yl, za], [x1 + sx * 0.02, yl, za], [x1 + sx * 0.02, yl, zb], [x0 + sx * 0.02, yl, zb], [x0 - sx * 0.05, 1.62, za + 0.08], [x1 - sx * 0.05, 1.62, za + 0.08], [x1 - sx * 0.05, 1.62, zb - 0.08], [x0 - sx * 0.05, 1.62, zb - 0.08]], red, 0);
+    b.hexa([[x0 + sx * 0.025, yl - 0.04, za - 0.01], [x1 + sx * 0.025, yl - 0.04, za - 0.01], [x1 + sx * 0.025, yl - 0.04, zb + 0.01], [x0 + sx * 0.025, yl - 0.04, zb + 0.01], [x0 + sx * 0.012, yl + 0.1, za], [x1 + sx * 0.012, yl + 0.1, za], [x1 + sx * 0.012, yl + 0.1, zb], [x0 + sx * 0.012, yl + 0.1, zb]], yel, 0);
+    b.hexa([[x0 + sx * 0.002, 1.3, za + 0.04], [x1 + sx * 0.006, 1.3, za + 0.04], [x1 + sx * 0.006, 1.3, zb - 0.04], [x0 + sx * 0.002, 1.3, zb - 0.04], [x0 - sx * 0.01, 1.38, za + 0.05], [x1 - sx * 0.006, 1.38, za + 0.05], [x1 - sx * 0.006, 1.38, zb - 0.05], [x0 - sx * 0.01, 1.38, zb - 0.05]], grn, 0);   // a green band across the middle
+    for (let k = 0; k < 6; k++) pom(b, x1 + sx * 0.03, yl - 0.08, za + 0.06 + k * (zb - za - 0.12) / 5, 0.065, [red, grn, blu, yel][(k + (sx > 0 ? 0 : 2)) % 4]);
+  }
 }
 function carretto() {
-  const b = new MB(HORSE_DRAWN), yel = col('#eab81c'), red = col('#c0261c'), blue = col('#274f94'), grn = col('#2c7a45'), blk = col('#17171a'), wood = col('#7a4a26'), gold = col('#e0b64a'), wht = col('#f3efe2');
+  const b = new MB(HORSE_DRAWN), yel = col('#eab81c'), red = col('#c0261c'), blue = col('#274f94'), grn = col('#2c7a45'), blk = col('#17171a'), wood = col('#7a4a26');
   const { y0, z0, z1, hw, wy, wz, wx, HZ } = CT;
   b.kind = VSURF ? SURF.cabin : 0;   // the horse and its finery: hide, cloth and feathers; the brass says so itself
-  horse(b, HZ, true);
-  // the horse's finery: a tall plume of three feathers on the poll, red pompons down the neck, a blue saddle cloth with a yellow edge, brass bells on a red sash, blinkers
-  const zf = HZ + 1.6;
-  b.box(-0.05, 0.05, 2.2, 2.85, zf + 0.3, zf + 0.42, red); b.box(-0.04, 0.04, 2.5, 3.1, zf + 0.22, zf + 0.34, wht); b.box(-0.035, 0.035, 2.4, 2.95, zf + 0.42, zf + 0.54, yel);
-  for (const s2 of [1, -1]) { b.wedge(s2 * 0.1 - 0.025, s2 * 0.1 + 0.025, 2.2, zf + 0.3, 2.3, zf + 0.42, 2.7, red, 0, 0); b.wedge(s2 * 0.2 - 0.02, s2 * 0.2 + 0.02, 2.18, zf + 0.3, 2.26, zf + 0.42, 2.55, wht, 0, 0); }
-  b.box(-0.09, 0.09, 2.14, 2.24, zf + 0.3, zf + 0.46, red);
-  for (let i = 0; i < 4; i++) b.box(-0.045, 0.045, 1.98 - i * 0.14, 2.06 - i * 0.14, zf - 0.16 - i * 0.1, zf - 0.07 - i * 0.1, red);
-  b.box(-0.3, 0.3, 1.6, 1.74, HZ + 0.5, HZ + 1.1, blue); b.box(-0.3, 0.3, 1.58, 1.62, HZ + 0.5, HZ + 1.1, yel); b.box(-0.31, 0.31, 1.52, 1.6, HZ + 0.5, HZ + 0.56, red);
-  for (const s of [1, -1]) { b.box(s * 0.3 - 0.015, s * 0.3 + 0.015, 1.2, 1.5, HZ + 0.7, HZ + 0.76, red); b.box(s * 0.3 - 0.03, s * 0.3 + 0.03, 1.12, 1.2, HZ + 0.69, HZ + 0.77, gold); b.box(s * 0.12 - 0.02, s * 0.12 + 0.02, 1.9, 2.0, zf + 0.5, zf + 0.58, blk); }
-  b.box(-0.04, 0.04, 1.74, 1.82, HZ + 0.7, HZ + 0.78, gold);
-  // body: floor, side boards that lean out, a back board and the dashboard in front, rails on top
+  festaHorse(b, HZ);
+  // body: floor, side boards that lean out (their outer faces carry the painted decal), a back board and the dashboard in front, rails on top
   b.kind = VSURF ? SURF.paint : 0;   // the cart: oil paint under varnish
   b.box(-hw, hw, y0 - 0.06, y0, z0, z1, yel);
   for (const s of [1, -1]) {
-    b.hexa([[s * (hw - 0.04), y0, z0], [s * (hw - 0.04), y0, z1], [s * (hw + 0.02), y0, z1], [s * (hw + 0.02), y0, z0], [s * (hw + 0.05), y0 + 0.52, z0], [s * (hw + 0.05), y0 + 0.52, z1], [s * (hw + 0.11), y0 + 0.52, z1], [s * (hw + 0.11), y0 + 0.52, z0]], yel, 0);
-    b.box(s * (hw + 0.1) - 0.045, s * (hw + 0.1) + 0.045, y0 + 0.5, y0 + 0.58, z0 - 0.03, z1 + 0.03, red);          // top rail
-    for (const z of [z0, z1]) b.box(s * (hw + 0.08) - 0.06, s * (hw + 0.08) + 0.06, y0 - 0.04, y0 + 0.56, z - 0.07, z + 0.07, red);   // corner posts
-    b.box(s * (hw + 0.02) - 0.02, s * (hw + 0.02) + 0.02, y0 - 0.14, y0 - 0.06, z0 + 0.1, z1 - 0.1, blue);          // the carved skirt under the boards
-    for (let k = 0; k < 7; k++) b.box(s * (hw + 0.02) - 0.025, s * (hw + 0.02) + 0.025, y0 - 0.2, y0 - 0.12, z0 + 0.18 + k * 0.3, z0 + 0.34 + k * 0.3, k % 2 ? red : grn);
-    b.box(s * wx - 0.04, s * wx + 0.04, wy - 0.05, wy + 0.05, wz - 0.07, wz + 0.07, blk);                             // axle ends
-    b.box(s * 0.4 - 0.025, s * 0.4 + 0.025, y0 + 0.08, y0 + 0.14, z1, HZ + 0.9, wood);                                // shafts to the horse
+    b.hexa([[s * (hw - 0.04), y0, z0], [s * (hw - 0.04), y0, z1], [s * (hw + 0.02), y0, z1], [s * (hw + 0.02), y0, z0], [s * (hw + 0.05), y0 + 0.52, z0], [s * (hw + 0.05), y0 + 0.52, z1], [s * (hw + 0.11), y0 + 0.52, z1], [s * (hw + 0.11), y0 + 0.52, z0]], yel);
+    tube(b, [s * (hw + 0.1), y0 + 0.55, z0 - 0.06], [s * (hw + 0.1), y0 + 0.55, z1 + 0.06], 0.045, 0.045, 6, red, 0, 'ab');                         // top rail, turned
+    for (const z of [z0, z1]) { tube(b, [s * (hw + 0.08), y0 - 0.04, z], [s * (hw + 0.08), y0 + 0.55, z], 0.05, 0.05, 6, red); pom(b, s * (hw + 0.1), y0 + 0.64, z, 0.05, yel); }   // corner posts and their finials
+    b.box(s * (hw + 0.02) - 0.02, s * (hw + 0.02) + 0.02, y0 - 0.14, y0 - 0.06, z0 + 0.1, z1 - 0.1, blue);                                          // the carved skirt under the boards
+    for (let k = 0; k < 5; k++) b.box(s * (hw + 0.02) - 0.025, s * (hw + 0.02) + 0.025, y0 - 0.21, y0 - 0.12, z0 + 0.22 + k * 0.4, z0 + 0.44 + k * 0.4, [red, grn, yel, grn, red][k]);   // and its painted panels
+    b.box(s * wx - 0.04, s * wx + 0.04, wy - 0.05, wy + 0.05, wz - 0.07, wz + 0.07, blk);                                                             // axle ends
+    tube(b, [s * 0.4, y0 + 0.1, z1], [s * 0.36, y0 + 0.3, HZ + 0.95], [0.03, 0.035], [0.025, 0.03], 4, wood);                                        // shafts up to the collar
     cartWheel(b, s * wx, wy, wz, 0.72, yel, red);
   }
-  b.box(-hw - 0.1, hw + 0.1, y0 - 0.02, y0 + 0.5, z0 - 0.07, z0 - 0.02, yel);                                          // back board
+  tube(b, [-0.4, y0 + 0.17, HZ - 0.1], [0.4, y0 + 0.17, HZ - 0.1], 0.025, 0.025, 4, wood);                                                             // the bar between the shafts behind the horse
+  b.box(-hw - 0.1, hw + 0.1, y0 - 0.02, y0 + 0.5, z0 - 0.07, z0 - 0.02, yel);                                                                          // back board
   b.box(-hw - 0.1, hw + 0.1, y0 + 0.5, y0 + 0.58, z0 - 0.09, z0 - 0.0, red);
-  b.box(-hw - 0.1, hw + 0.1, y0 - 0.02, y0 + 0.5, z1 + 0.02, z1 + 0.07, yel);                                          // dashboard
+  b.box(-hw - 0.1, hw + 0.1, y0 - 0.02, y0 + 0.5, z1 + 0.02, z1 + 0.07, yel);                                                                          // dashboard
   b.box(-hw - 0.1, hw + 0.1, y0 + 0.5, y0 + 0.58, z1 + 0.0, z1 + 0.09, red);
-  b.box(-0.12, 0.12, y0 - 0.16, y0 - 0.06, z0 + 0.05, z1 - 0.05, red);                                                 // central beam
-  b.box(-0.07, 0.07, y0 - 0.12, y0 - 0.04, wz - 0.04, wz + 0.04, blk); b.box(-wx, wx, wy - 0.03, wy + 0.03, wz - 0.03, wz + 0.03, blk);   // axle
+  b.box(-0.12, 0.12, y0 - 0.16, y0 - 0.06, z0 + 0.05, z1 - 0.05, red);                                                                                 // central beam
+  tube(b, [-wx, wy, wz], [wx, wy, wz], 0.035, 0.035, 6, blk);                                                                                          // axle
+  cascia(b, y0, wy, wz, red, yel, grn);
   b.kind = VSURF ? SURF.cabin : 0;
-  b.box(-0.5, 0.5, y0 + 0.2, y0 + 0.26, z1 - 0.5, z1 - 0.1, wood);                                                      // the carrettiere's plank
+  b.box(-0.5, 0.5, y0 + 0.2, y0 + 0.26, z1 - 0.5, z1 - 0.1, wood);                                                                                      // the carrettiere's plank
   b.box(-0.5, 0.5, y0 + 0.26, y0 + 0.56, z1 - 0.1, z1 - 0.05, wood);
   b.box(-0.2, 0.2, y0 + 0.02, y0 + 0.5, z0 + 0.35, z0 + 0.7, col('#b9892b')); b.box(-0.18, 0.18, y0 + 0.5, y0 + 0.62, z0 + 0.38, z0 + 0.66, col('#8a1f1a'));   // crates and a sack on the floor
   const g = b.geometry(); g.translate(0, 0, CT.SH); return g;
