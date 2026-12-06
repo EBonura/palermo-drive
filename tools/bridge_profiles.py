@@ -278,6 +278,9 @@ def smooth(v, keep=None, n=2):
     return [max(a, b) for a, b in zip(v, keep)] if keep else v
 
 
+TN_ADDED = []
+
+
 def main():
     world = next((a for a in sys.argv[1:] if not a.startswith("--")), "world")
     dry = "--dry" in sys.argv
@@ -295,12 +298,21 @@ def main():
         pts = pts_of(r["p"])
         cum = cum_of(pts)
         L = cum[-1]
-        xs = []
+        xs, xt = [], []
         for k in range(len(pts) - 1):
             a, b = pts[k], pts[k + 1]
             for i, j in R.near_segs(a, b):
                 qp, q, qc = R.pieces[i]
-                if q.get("br") or q.get("tn") or q["k"] not in SURFACE:
+                if q.get("br") or q["k"] not in SURFACE:
+                    continue
+                if q.get("tn"):
+                    # the other carriageway of the road below, mapped as a short tunnel under the same deck (Via Crispi under Piazza Tredici Vittime): it goes in the
+                    # trench with its twin, or it climbed to the street under the bridge and walled the trench off
+                    x = seg_x(a, b, qp[j], qp[j + 1]) if qc[-1] < 60 else None
+                    if x:
+                        s = cum[k] + (cum[k + 1] - cum[k]) * x[0]
+                        if 2.0 < s < L - 2.0:
+                            xt.append((s, i, qc[j] + (qc[j + 1] - qc[j]) * x[1], 1.0))
                     continue
                 x = seg_x(a, b, qp[j], qp[j + 1])
                 if not x:
@@ -311,6 +323,9 @@ def main():
                     ux, uz, vx, vz = b[0] - a[0], b[1] - a[1], qp[j + 1][0] - qp[j][0], qp[j + 1][1] - qp[j][1]
                     sin = abs(ux * vz - uz * vx) / ((hyp(ux, uz) * hyp(vx, vz)) or 1.0)
                     xs.append((s, i, qc[j] + (qc[j + 1] - qc[j]) * x[1], sin))
+        if xs and xt:
+            xs += xt
+            TN_ADDED.append(r["id"])
         xs.sort()
         cross = []
         for c in xs:
@@ -417,6 +432,15 @@ def main():
                 u["k0"], u["open"][0] = max(u["k0"], m), 1
             o["P"][j], o["f"][j] = u["P"][m], u["f"][m]
             o["d"][j] = u["d"][m] = max(o["d"][j], u["d"][m])
+            DX = hyp(u["X"][0] - o["X"][0], u["X"][1] - o["X"][1])
+            if DX < 130.0:   # two bridges of one piazza over the same underpass (Via Crispi, Piazza Tredici Vittime): the floor runs straight from one to the other, no hump between them
+                fu, fo = u["f"][mid_u] - u["d"][mid_u], o["f"][mid_o] - o["d"][mid_o]
+                for k in range(min(mid_u, m), max(mid_u, m) + 1):
+                    t = min(1.0, hyp(u["P"][k][0] - u["X"][0], u["P"][k][1] - u["X"][1]) / DX)
+                    u["d"][k] = round(max(u["d"][k], u["f"][k] - (fu + (fo - fu) * t)), 2)
+                for k in range(min(mid_o, j), max(mid_o, j) + 1):
+                    t = 1.0 - min(1.0, hyp(o["P"][k][0] - o["X"][0], o["P"][k][1] - o["X"][1]) / DX)
+                    o["d"][k] = round(max(o["d"][k], o["f"][k] - (fu + (fo - fu) * t)), 2)
             if j < mid_o:
                 o["k0"], o["open"][0] = max(o["k0"], j), 1
             else:
