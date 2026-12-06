@@ -439,8 +439,14 @@ function plainAt(t, x, z) {   // [distance to the street's line, its baked groun
   const g = t.pg, m = g.length - 1, q = Math.max(0, Math.min(m, bs / L * m)), i = Math.min(m - 1, Math.floor(q));
   return [bd, m < 1 ? g[0] : g[i] + (g[i + 1] - g[i]) * (q - i)];
 }
+// is the tunnel rec under a bridge whose road below was put in a trench (see registerStructs)?
+const underDeck = (rec, list) => list.some(o => o.md === 'T' && o.ud && o.ud.some(u => { const mx = (rec.p[0] + rec.p[rec.p.length - 2]) / 2, mz = (rec.p[1] + rec.p[rec.p.length - 1]) / 2;
+      for (let k = 0; k + 3 < u.p.length; k += 2) { const dx = u.p[k + 2] - u.p[k], dz = u.p[k + 3] - u.p[k + 1], t = Math.max(0, Math.min(1, ((mx - u.p[k]) * dx + (mz - u.p[k + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        if (hh(mx - u.p[k] - dx * t, mz - u.p[k + 1] - dz * t) < u.w / 2 + 3 && (u.d ? u.d[k / 2] : 0) > 1.5) return true; }
+      return false; }));
 function isPlain(rec, list) {
   if (rec.k !== 't' || rec.f || !rec.pg || (rec.xc && rec.xc.length) || rec.y0 === undefined) return false;
+  if (underDeck(rec, list)) return false;   // the trench and the deck over it are that underpass: no street at ground level there (as a plain street it opened the deck's parapets over the trench, Piazza Tredici Vittime)
   const m = rec.pg.length, grade = k => rec.y0 + (rec.y1 - rec.y0) * k / ((m - 1) || 1);
   if (!rec.pg.every((g, k) => g - grade(k) < 1.5)) return false;
   const c = plainPath(rec), L = c[c.length - 1];
@@ -503,10 +509,7 @@ export function registerStructs(d, key) {
     if (rec.k === 't' && rec.f) continue;
     // a short tunnel mapped under a bridge whose road below was put in a trench (tools/bridge_profiles.py, md 'T'): the trench and the bridge's deck are that underpass already. Drawn as well, the
     // tunnel laid its own road, walls and portal at street level across the trench (Via Crispi under Piazza Tredici Vittime: a block in the cutting, sky through the gaps beside it)
-    if (rec.k === 't' && list.some(o => o.md === 'T' && o.ud && o.ud.some(u => { const mx = (rec.p[0] + rec.p[rec.p.length - 2]) / 2, mz = (rec.p[1] + rec.p[rec.p.length - 1]) / 2;
-      for (let k = 0; k + 3 < u.p.length; k += 2) { const dx = u.p[k + 2] - u.p[k], dz = u.p[k + 3] - u.p[k + 1], t = Math.max(0, Math.min(1, ((mx - u.p[k]) * dx + (mz - u.p[k + 1]) * dz) / (dx * dx + dz * dz || 1)));
-        if (hh(mx - u.p[k] - dx * t, mz - u.p[k + 1] - dz * t) < u.w / 2 + 3 && (u.d ? u.d[k / 2] : 0) > 1.5) return true; }
-      return false; }))) continue;
+    if (rec.k === 't' && underDeck(rec, list)) continue;
     if (rec.id === 'b699377602') continue;   // Ponte dell'Ammiraglio: the stone landmark is the bridge (src/lmc-g.js), a generic deck would show through its arches
     mine.add(rec.id);
     let st = S.get(rec.id);
@@ -677,10 +680,12 @@ export const topY = (x, z) => levelY(x, z, 1e9);
 
 // ---------- walls (parapets, tunnel lining) ----------
 // is (x, z) inside the lane of another deck within 2.6 m of the height y (the level tolerance of a parapet, src/vehicle-sphere.js)?
-function inOtherLane(id, x, z, y) {
+// (road: the wall is a road deck's. A footbridge beside it is no lane of its: the parapet of the Piazza Tredici Vittime deck was left out where the footbridge runs along
+// it, and a car that went straight on where the deck bends drove off its side into the trench, 5 m down)
+function inOtherLane(id, x, z, y, road) {
   const a = levelGrid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))); if (!a) return false;
   for (const e of a) {
-    if (e.id === id) continue;
+    if (e.id === id || (road && e.st.rec.f)) continue;
     const t = Math.max(0, Math.min(1, ((x - e.x0) * e.dx + (z - e.z0) * e.dz) / e.l2));
     if (hh(x - e.x0 - e.dx * t, z - e.z0 - e.dz * t) < e.hw - 0.3 && Math.abs(e.y0 + (e.y1 - e.y0) * t - y) < 2.6) return true;
   }
@@ -704,7 +709,7 @@ const PAR_MIN = 0.6;
 function parOn(st, k, sg) {
   const r = st.rec, p = r.p, mx = (p[2 * k] + p[2 * k + 2]) / 2, mz = (p[2 * k + 1] + p[2 * k + 3]) / 2, dx = p[2 * k + 2] - p[2 * k], dz = p[2 * k + 3] - p[2 * k + 1], l = hh(dx, dz) || 1;
   const y = (st.ys[k] + st.ys[k + 1]) / 2;
-  for (const o of [r.w / 2 + 0.7, r.w / 2 + 2.2]) {
+  for (const o of [r.w / 2 - 0.25, r.w / 2 + 0.7, r.w / 2 + 2.2]) {   // (the edge itself too: where a trench wall runs under the deck's corner on the skew, the ground is just beside an edge that is still over the trench)
     const x = mx - dz / l * o * sg, z = mz + dx / l * o * sg;
     if (inCutOnly(x, z)) return true;
     const g = rawGround(x, z); if (g !== undefined && y - carve(x, z, g) >= PAR_MIN) return true;
@@ -843,6 +848,12 @@ function addFillWalls(st, F) {
   }
 }
 const FILL_PAR = 0.45;   // an embankment gets its parapet (and its collider) from this height
+// the floor of the cutting at (x, z), or Infinity outside one
+function quadFloorAt(x, z) {
+  const a = cutGrid.size ? cutGrid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))) : null; if (!a) return Infinity;
+  let y = Infinity; for (const q of a) if (!q.fill && x >= q.bx0 && x <= q.bx1 && z >= q.bz0 && z <= q.bz1 && inQuad(q, x, z)) y = Math.min(y, quadFloor(q, x, z));
+  return y;
+}
 function addWalls(st) {
   if (!walls) return;
   const r = st.rec, p = r.p, n = p.length / 2, off = r.w / 2 - PARAPET_W * 0.5, jump = r.k === 'b' && LANDMARK_ZONES.some(z => z.jump && z.structs.includes(r.id));
@@ -851,16 +862,17 @@ function addWalls(st) {
   for (const f of st.fills || []) addFillWalls(st, f);
   for (let k = 0; k + 1 < n; k++) {
     if (r.md) { for (const sg of [1, -1]) {
-      if (!parOn(st, k, sg)) continue;
+      const on = parOn(st, k, sg);
       const dx = p[2 * k + 2] - p[2 * k], dz = p[2 * k + 3] - p[2 * k + 1], l = hh(dx, dz) || 1, nx = -dz / l, nz = dx / l;
       const a = [p[2 * k] + nx * off * sg, p[2 * k + 1] + nz * off * sg, p[2 * k + 2] + nx * off * sg, p[2 * k + 3] + nz * off * sg];
       a.lv = (st.ys[k] + st.ys[k + 1]) / 2;
-      if (inOtherLane(r.id, (a[0] + a[2]) / 2, (a[1] + a[3]) / 2, a.lv)) continue;
-      if (!PLAIN.size) { walls.addSeg('s' + r.id, a, a[0], a[1], a[2], a[3]); continue; }
-      const np = Math.max(1, Math.ceil(hh(a[2] - a[0], a[3] - a[1]) / 2));   // in pieces, open where a plain street crosses at the deck's height
+      if (inOtherLane(r.id, (a[0] + a[2]) / 2, (a[1] + a[3]) / 2, a.lv, !r.f)) continue;
+      const np = Math.max(1, Math.ceil(hh(a[2] - a[0], a[3] - a[1]) / 2));   // in pieces: open where a plain street crosses at the deck's height, and closed over a cutting even where the segment as a whole has no parapet
       for (let i = 0; i < np; i++) {
         const q = [a[0] + (a[2] - a[0]) * i / np, a[1] + (a[3] - a[1]) * i / np, a[0] + (a[2] - a[0]) * (i + 1) / np, a[1] + (a[3] - a[1]) * (i + 1) / np];
-        if (inPlain((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, a.lv)) continue;
+        const mx = (q[0] + q[2]) / 2, mz = (q[1] + q[3]) / 2;
+        if (!on && !(inCutOnly(mx, mz) && a.lv - quadFloorAt(mx, mz) > 1.2)) continue;
+        if (PLAIN.size && inPlain(mx, mz, a.lv)) continue;
         q.lv = a.lv; walls.addSeg('s' + r.id, q, q[0], q[1], q[2], q[3]);
       }
     } continue; }
@@ -871,7 +883,7 @@ function addWalls(st) {
     for (const sg of [1, -1]) {
       const a = [p[2 * k] + nx * off * sg, p[2 * k + 1] + nz * off * sg, p[2 * k + 2] + nx * off * sg, p[2 * k + 3] + nz * off * sg];
       a.lv = (st.ys[k] + st.ys[k + 1]) / 2; if (jump) a.jump = true;
-      if (inOtherLane(r.id, (a[0] + a[2]) / 2, (a[1] + a[3]) / 2, a.lv)) continue;   // where two ramps merge or part, one's parapet would stand across the other's lane
+      if (inOtherLane(r.id, (a[0] + a[2]) / 2, (a[1] + a[3]) / 2, a.lv, !r.f)) continue;   // where two ramps merge or part, one's parapet would stand across the other's lane
       const np = Math.max(1, Math.ceil(hh(a[2] - a[0], a[3] - a[1])));   // in pieces of a metre: inside a sharp corner (a footbridge's stairs that turn) the parapet of one leg crossed the lane of the other
       for (let i = 0; i < np; i++) {
         const q = [a[0] + (a[2] - a[0]) * i / np, a[1] + (a[3] - a[1]) * i / np, a[0] + (a[2] - a[0]) * (i + 1) / np, a[1] + (a[3] - a[1]) * (i + 1) / np];

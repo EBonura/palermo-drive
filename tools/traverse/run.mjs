@@ -102,6 +102,22 @@ function traverse(it) {   // in the page
     out[mode] = res === 'ok' ? 'ok' : { res, x: +car.x.toFixed(1), z: +car.z.toFixed(1), s: +s.toFixed(0), L: +L.toFixed(0), drop: +worstDrop.toFixed(1), dropAt: dropAt && dropAt.map(v => +v.toFixed(1)), lat: +maxLat.toFixed(1), dbg };
   }
   if (g.car.onFoot) g.setOnFoot(false);
+  // The edges of a road deck: wherever an edge stands more than 1.5 m over what is beside it, a wall of the deck's level must be there. A car that goes straight on where
+  // the deck bends, or keeps to its lane's side, meets that wall and not the drop (Piazza Tredici Vittime: 5 m into the trench through a parapet left open).
+  if (it.part.startsWith('deck') && it.lvl === 'top' && (HP || H) && it.w >= 5 && !it.lmCut) {
+    const hw = it.w / 2, gaps = []; let run = 0, worst = 0, at0 = null;
+    for (const sg of [1, -1]) { run = 0; for (let sp = E0 + 1; sp <= L - E1 - 1; sp += 1) {
+      const a = at(P, cum, sp - 0.5), b = at(P, cum, sp + 0.5), dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * sg, nz = dx / l * sg, c = at(P, cum, sp);
+      const yd = lvl(c[0] + nx * (hw - 0.9), c[1] + nz * (hw - 0.9), own(sp) + 0.6); let open = false;
+      if (yd === yd && Math.abs(yd - own(sp)) < 1.5) {
+        const ox = c[0] + nx * (hw + 0.9), oz = c[1] + nz * (hw + 0.9), lo = lvl(ox, oz, yd + 0.6), yo = lo === lo ? lo : g.groundY(ox, oz);
+        if (yd - yo > 1.5) { let wall = false; const ex = c[0] + nx * hw, ez = c[1] + nz * hw;
+          g.walls2d.query(ex - 1.6, ez - 1.6, ex + 1.6, ez + 1.6, w => { if (wall || w.lv === undefined || Math.abs(w.lv - yd) > 2.6) return; const wx = w[2] - w[0], wz = w[3] - w[1], l2 = wx * wx + wz * wz || 1, t = Math.max(0, Math.min(1, ((ex - w[0]) * wx + (ez - w[1]) * wz) / l2)); if (Math.hypot(ex - w[0] - wx * t, ez - w[1] - wz * t) < 1.3) wall = true; });
+          open = !wall; } }
+      if (open) { if (!run) at0 = [+(c[0] + nx * hw).toFixed(1), +(c[1] + nz * hw).toFixed(1)]; run++; if (run === 2) gaps.push(at0); worst = Math.max(worst, run); } else run = 0;
+    } }
+    out.edges = gaps.length ? { res: 'gap', n: gaps.length, worst, at: gaps.slice(0, 6), x: gaps[0][0], z: gaps[0][1], s: 0, L: +L.toFixed(0), drop: 0, lat: 0, dbg: {} } : 'ok';
+  }
   return out;
 }
 
