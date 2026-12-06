@@ -56,6 +56,9 @@ const L = {
 };
 const TITLE = { munnizza: ['Munnizza riturnata ô mittenti', 'Rubbish returned to sender'], tripla: ['Tripla fila, tripla timpulata', 'Triple parking, triple slap'], monopattino: ['Fermata obbligatoria', 'Compulsory stop'] };
 // said on a toast when one turns up, so the "!" means something (DRAFTS)
+// the vigile who points it out (the owner, 6 Dec 2026: the "!" should come from someone visible, like the police): [palermitan, english] DRAFTS
+const REPORT = { munnizza: [['Ou! Ddà unu jetta a munnizza ’n terra!', 'Hey! Someone over there is dumping rubbish!']], tripla: [['Talìa ddà: una ’n tripla fila! Vacci tu, ca iu staju facennu i multi.', 'Look there: one in triple parking! You go, I am writing tickets.']], monopattino: [['Chiḍḍu cû monopattinu supra u marciapieri! Fèimmalu!', 'That one on the scooter on the pavement! Stop him!']] };
+const REP_T = 4;   // seconds the "!" stays over the vigile before it goes to the offender
 const NEWS = { munnizza: ['Unu jetta a munnizza ’n terra', 'Someone is dumping rubbish in the street'], tripla: ['Na màchina ’n tripla fila', 'A car in triple parking'], monopattino: ['Monopattinu supra u marciapieri', 'A scooter on the pavement'] };
 const BONUS = { munnizza: ['Cû so stissu sacchettu', 'With his own bag'], tripla: ['L’autista mannatu a casa', 'The driver sent packing'], monopattino: ['Firmatu pulitu', 'A clean stop'] };
 
@@ -197,6 +200,21 @@ export default function setup(X) {
   }
   function cheer(x, z) {   // the people round about hop for joy, as for the team bus (the crowd's own bounce)
     sfx('win', 0.5);
+  }
+  // a vigile a few metres from the player, in view, calls out the offence with the "!" over his own cap, turns to point at it, then strolls that way; the "!" then goes over the
+  // offender (tick). None when the player is going fast or no pavement in view is near: the toast and the pin still say it.
+  function reporter(o, type) {
+    if (Math.hypot(car.vx || 0, car.vz || 0) > 9) return 0;
+    for (let n = 0; n < 16; n++) {
+      const a = car.th + (Math.random() - 0.5) * 1.6, d = rand(6, 13), x = car.x + Math.sin(a) * d, z = car.z + Math.cos(a) * d;
+      if (!peds.pavementAt(x, z) || nearAlbero(x, z, ALBERO_KEEP) || !inView(x, groundAt(x, z) + 1, z)) continue;
+      const v = spawn('vigile', x, z); if (v <= 0) return 0;
+      peds.face(v, car.x, car.z); say(v, line(REPORT[type]));
+      setTimeout(() => { if (cur === o) { peds.face(v, o.x, o.z); peds.setBounce(v, true); setTimeout(() => peds.setBounce(v, false), 900); } }, 2200);
+      setTimeout(() => { if (cur === o) peds.walkTo(v, x + (o.x - x) * 0.1, z + (o.z - z) * 0.1, 1.1); }, REP_T * 1000);
+      return v;
+    }
+    return 0;
   }
   // slapping an offender who has already given in: twice and the vigile fines the player
   function overdo(o) {
@@ -409,7 +427,7 @@ export default function setup(X) {
       timer = rand(...EVERY);
       for (let k = 0; k < 3; k++) {   // a type with no place here passes its turn
         const type = deal(), made = TYPES[type]();
-        if (made) { last = type; made.t = 0; made.after = 0; cur = made; pin = X.addMarker?.(made.x, made.z, '#ff3b30', 5, 'triangle') || null; hud.toast(T(...NEWS[type]), T('Scinni e dàcci na timpulata: talìa u «!» rossu', 'Get out and slap them: look for the red «!»')); if (dbg) console.log('[civic]', type); break; }
+        if (made) { last = type; made.t = 0; made.after = 0; cur = made; made.rep = reporter(made, type); pin = X.addMarker?.(made.x, made.z, '#ff3b30', 5, 'triangle') || null; hud.toast(T(...NEWS[type]), T('Scinni e dàcci na timpulata: talìa u «!» rossu', 'Get out and slap them: look for the red «!»')); if (dbg) console.log('[civic]', type); break; }
         if (force) { timer = 0.5; break; }   // a test asks again twice a second until the traffic has one
       }
       return;
@@ -419,7 +437,7 @@ export default function setup(X) {
     o.engaged = Math.hypot(o.x - car.x, o.z - car.z) < ENGAGE;
     if (pin) { pin.x = o.x; pin.z = o.z; }
     if (o.state !== 'done' && o.state !== 'gone') {
-      const h = o.head(); if (h) { mark.visible = true; const d = Math.hypot(h[0] - camera.position.x, h[2] - camera.position.z); mark.position.set(h[0], h[1] + 0.12 * Math.sin(o.t * 5), h[2]); mark.scale.setScalar(Math.max(1, d * 0.035)); }
+      const rh = o.rep > 0 && o.t < REP_T ? peds.info(o.rep) : null, h = rh ? [rh.x, rh.y + 2.6, rh.z] : o.head(); if (h) { mark.visible = true; const d = Math.hypot(h[0] - camera.position.x, h[2] - camera.position.z); mark.position.set(h[0], h[1] + 0.12 * Math.sin(o.t * 5), h[2]); mark.scale.setScalar(Math.max(1, d * 0.035)); }
     }
     const far = Math.hypot(o.x - car.x, o.z - car.z) > FAR_OUT;
     if (o.state === 'gone' || ((o.t > EXPIRE || far) && o.state !== 'done')) { end(o); return; }
