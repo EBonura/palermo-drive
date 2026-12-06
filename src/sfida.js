@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { createSlap } from './slap.js';
 import { T } from './lang.js';
-import { createDuel, act, charge, flee, intent, canUse, tap, MOVES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { createDuel, act, charge, flee, intent, canUse, tap, APPLAUSU_MAX, FINALE, MOVES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
 const RING_R = 4.2;        // the chalk circle's radius
@@ -84,6 +84,12 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-breath { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); padding: 8px 10px; background: rgba(11,7,9,.72); border-radius: 10px; }
 .sf-breath small { font: 600 12px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
 .sf-pips { display: flex; gap: 4px; margin-top: 6px; } .sf-pips i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.3); transition: background .2s; }
+.sf-breath small.ap { display: block; margin-top: 8px; }
+.sf-app { position: relative; height: 7px; margin-top: 5px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+.sf-app i { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, #f5d77a, #ff8fb8); transition: transform .35s; }
+.sf-breath.full .sf-app i { animation: sf-glow .5s infinite alternate; }
+.sf-card.finale { border-color: #f5d77a; background: linear-gradient(135deg, rgba(245,215,122,.4), rgba(232,85,154,.35)); }
+.sf-card.finale:not(:disabled) { animation: sf-ready .5s infinite alternate; }
 .sf-pips i.on { background: var(--pd-pink); border-color: var(--pd-pink); }
 .sf-tapper { position: absolute; inset: 0; pointer-events: none; } .sf-root.sf-acting .sf-tapper { pointer-events: auto; }
 .sf-pop.tap { font-size: 26px; letter-spacing: .06em; text-transform: uppercase; } .sf-pop.precisu { color: #ffd25e; } .sf-pop.paratu { color: #8fd0ff; }
@@ -251,13 +257,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       <div class="sf-plate them"><div class="row"><b>${esc(nm(t))}</b><em>${esc(styleName(d.them.style))}</em><small data-n="them"></small></div><div class="sf-ticks" data-t="them">${'<i></i>'.repeat(TICKS)}</div><div class="sf-atb"><i data-a="them"></i></div></div>
       <div class="sf-tapper"></div><div class="sf-help"></div>
       <div class="sf-int" hidden></div>
-      <div class="sf-breath"><small>${esc(T('Sciatu', 'Breath'))}</small><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div>
+      <div class="sf-breath"><small>${esc(T('Sciatu', 'Breath'))}</small><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div><small class="ap">${esc(T('Applausu', 'Applause'))}</small><div class="sf-app"><i></i></div></div>
       <div class="sf-panel wait"><div class="sf-moves">${d.you.moves.map((id, i) => { const m = MOVES[id]; return `<button class="sf-card" type="button" data-i="${i}"><b>${esc(nm(m))}</b><span>${esc(styleName(m.style))} · ${m.cost ? esc(T('sciatu ', 'breath ')) + m.cost : esc(T('gratis', 'free'))}</span></button>`; }).join('')}</div>
         <div class="sf-side"><button class="sf-time" type="button"></button><button class="sf-flee" type="button">${esc(T('Scappa', 'Run'))}<i></i></button></div></div>`;
     const q = s => root.querySelector(s);
     S.el = {
       you: q('[data-t=you]'), them: q('[data-t=them]'), nYou: q('[data-n=you]'), nThem: q('[data-n=them]'), aYou: q('[data-a=you]'), aThem: q('[data-a=them]'),
-      pYou: q('.sf-plate.you'), pThem: q('.sf-plate.them'), tagYou: q('[data-g=you]'), help: q('.sf-help'), tapper: q('.sf-tapper'), int: q('.sf-int'), pips: q('.sf-pips'), panel: q('.sf-panel'),
+      pYou: q('.sf-plate.you'), pThem: q('.sf-plate.them'), tagYou: q('[data-g=you]'), help: q('.sf-help'), tapper: q('.sf-tapper'), int: q('.sf-int'), pips: q('.sf-pips'), app: q('.sf-app i'), breath: q('.sf-breath'), panel: q('.sf-panel'),
       cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'), time: q('.sf-time'),
     };
     S.el.cards.forEach((b, i) => {
@@ -285,12 +291,16 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   const queued = side => S.queue.some(q => q.side === side) || (S.cur && S.cur.side === side);
   const ready = () => S && S.phase === 'fight' && S.bars.you >= 1 && !queued('you');
+  // the move in slot i: the fourth slot turns into the finisher while the Applausu is full (design doc)
+  const moveAt = i => (i === 3 && S.duel.you.app >= APPLAUSU_MAX ? FINALE : S.duel.you.moves[i]);
+  function cardHtml(id) { const m = MOVES[id]; return `<b>${esc(nm(m))}</b><span>${id === FINALE ? esc(T('Applausu chinu!', 'Full applause!')) : esc(styleName(m.style)) + ' · ' + (m.cost ? esc(T('sciatu ', 'breath ')) + m.cost : esc(T('gratis', 'free')))}</span>`; }
   function paintPanel() {
     if (!S?.el) return;
     const d = S.duel, r = ready();
     S.el.panel.classList.toggle('wait', !r); S.el.panel.classList.toggle('ready', r);
     const picked = S.queue.find(q => q.side === 'you')?.move || (S.cur?.side === 'you' ? S.cur.move : null);
-    S.el.cards.forEach((b, i) => { b.disabled = !canUse(d, d.you.moves[i]); b.classList.toggle('picked', d.you.moves[i] === picked); });
+    S.el.cards.forEach((b, i) => { const id = moveAt(i); if (b.dataset.m !== id) { b.dataset.m = id; b.innerHTML = cardHtml(id); b.classList.toggle('finale', id === FINALE); } b.disabled = !canUse(d, id); b.classList.toggle('picked', id === picked); });
+    S.el.app.style.transform = `scaleX(${(d.you.app / APPLAUSU_MAX).toFixed(3)})`; S.el.breath.classList.toggle('full', d.you.app >= APPLAUSU_MAX);
     [...S.el.pips.children].forEach((i, k) => i.classList.toggle('on', k < d.you.sciatu));
     paintFocus();
     const it = !d.over && intent(d), mv = it && MOVES[it.move];
@@ -424,7 +434,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // ---------------------------------------------------------------- the clock and the actions
   function choose(i) {
     if (!ready()) return;
-    const id = S.duel.you.moves[i]; if (!canUse(S.duel, id)) return;
+    const id = moveAt(i); if (!canUse(S.duel, id)) return;
     S.queue.push({ side: 'you', move: id }); play('click', 0.5); paintPanel();
   }
   function next() {
@@ -441,7 +451,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     banner(nm(mv), mine ? 'you' : 'them', styleName(mv.style));
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', ev.side);
-    if (mv.kind === 'slap') playSlap(ev); else if (mv.kind === 'trick') playTrick(ev); else playShout(ev);
+    if (mv.kind === 'slap') playSlap(ev); else if (mv.kind === 'trick') playTrick(ev); else if (mv.kind === 'finale') playFinale(ev); else playShout(ev);
   }
   function done(ev) {
     if (!S) return;
@@ -499,6 +509,22 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); later(0.25, () => done(ev)); });
       });
     });
+  }
+  // the finisher: the crowd roars, the player leaps high over the ring and comes down with a slap that shakes the ground
+  function playFinale(ev) {
+    const o = F.you, dist = MARK * 2 - REACH;
+    bigBanner(T('Gran Finali!', 'Grand Finale!')); play('sf-cheer', 1); cheer(1); slowmo(0.5, 0.45);
+    later(0.35, () => { if (!S) return; play('sf-dash', 1); tw(o, 'f', dist, 0.7, k => k); hop(o, 1.7, 0.7); tw(o, 'roll', Math.PI * 2, 0.7, k => k); });
+    cue('them', 0.35 + 0.7);
+    later(1.05, () => {
+      if (!S) return; o.roll = 0;
+      const p = posOf('them'), y = floorY(p.x, p.z);
+      impact('them', 0, ev, true); S.trauma = 1; slowmo(0.35, 0.15);
+      for (let i = 0; i < 3; i++) later(i * 0.08, () => S && spawn(art().ring, { x: p.x, y: y + 0.1 + i * 0.25, z: p.z, s0: 0.5, s1: 4.5 + i, life: 0.5, op: 0.9, color: 0xf5d77a }));
+      dust(p.x, p.z, 12); play('sf-land', 1);
+    });
+    later(1.6, () => { if (!S) return; tw(o, 'f', 0, 0.45); hop(o, 0.6, 0.45); });
+    later(2.3, () => done(ev));
   }
   // a feint: the player hops aside, he lunges past and trips
   function playTrick(ev) {
