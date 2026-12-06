@@ -109,4 +109,16 @@ export default {
       nob: ['hr_jung_n', 'hr_jung_ns', 'hr_jung_n', 'hr_jung_ns', 'hr_jung_n', 'hr_jung_ns', 'hr_jung_n', 'hr_jung_ns', 'hr_jung_n', 'hr_jung_ns', 'hr_jung_n', 'hr_jung_ns', 'hr_jung_n'],
       up: ['hr_jung_u'], top: ['hr_jung_t'] } } },
     src: 'https://commons.wikimedia.org/wiki/File:Palermo,_Palazzo_Jung_01.jpg' },
+  // Piazzale Castronovo, Borgo Nuovo (photo: Giornale di Sicilia, Jan 2026): the stepped row of case popolari south-west of the square is faded salmon (its end walls are terracotta), the blocks to the east cream
+  w279175420: { col: '#dcb39a', grime: 0.35, src: 'gds.it piazzale Castronovo' },
+  w279173733: { col: '#dcb39a', grime: 0.35, src: 'gds.it piazzale Castronovo' },
+  w279174326: { col: '#dcb39a', grime: 0.35, src: 'gds.it piazzale Castronovo' },
+  w279173699: { col: '#dcb39a', grime: 0.35, src: 'gds.it piazzale Castronovo' },
+  w279175591: { col: '#dcb39a', grime: 0.35, src: 'gds.it piazzale Castronovo' },
+  w279177410: { col: '#dcb39a', grime: 0.35, src: 'gds.it piazzale Castronovo' },
+  w279177603: { col: '#dcb39a', grime: 0.35, src: 'gds.it piazzale Castronovo' },
+  w279170760: { col: '#e6dac6', grime: 0.4, src: 'gds.it piazzale Castronovo' },
+  w279175281: { col: '#e6dac6', grime: 0.4, src: 'gds.it piazzale Castronovo' },
+  w279177378: { col: '#e6dac6', grime: 0.4, src: 'gds.it piazzale Castronovo' },
+  w279171278: { col: '#e6dac6', grime: 0.4, src: 'gds.it piazzale Castronovo' },
 };
