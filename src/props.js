@@ -1410,7 +1410,7 @@ function makePhysics(env) {
     let n = 0; const got = [];
     for (let i = Math.floor((x - r - 4) / 8); i <= Math.floor((x + r + 4) / 8); i++) for (let j = Math.floor((z - r - 4) / 8); j <= Math.floor((z + r + 4) / 8); j++) {
       const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
-      for (const c of lst) if (c && !c.dead && c.st === 0 && c.sp && SWEEP.has(c.sp.kind) && hyp2(c.x - x, c.z - z) < r + (c.sp.kind === 'park' || c.sp.kind === 'veh' ? 2 : 0.6) && !got.includes(c)) got.push(c);
+      for (const c of lst) if (c && !c.dead && c.st === 0 && c.sp && (SWEEP.has(c.sp.kind) || (c.sp.kind === 'bend' && c.sp.fly)) && hyp2(c.x - x, c.z - z) < r + (c.sp.kind === 'park' || c.sp.kind === 'veh' ? 2 : 0.6) && !got.includes(c)) got.push(c);
     }
     for (const c of got) {
       let nx = x - c.x, nz = z - c.z, d = hyp2(nx, nz); if (d < 1e-3) { nx = 1; nz = 0; d = 1; } nx /= d; nz /= d;
@@ -1429,6 +1429,18 @@ function makePhysics(env) {
     return false;
   }
   // is any solid prop (a parked car, a bin, a tree, a bench, a stall) within r metres of a spot: the folk dancers look for a bare patch of paving (src/dancers.js)
+  // anything that stays put (trees, poles, bollards, kiosks, fountains, benches bolted... everything sweep() would not move) within r of a spot: a Sciarra's ring is never opened on one
+  function fixedWithin(x, z, r) {
+    for (let i = Math.floor((x - r - 4) / 8); i <= Math.floor((x + r + 4) / 8); i++) for (let j = Math.floor((z - r - 4) / 8); j <= Math.floor((z + r + 4) / 8); j++) {
+      const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
+      for (let q = 0; q < lst.length; q++) {
+        const c = lst[q]; if (!c || c.dead || c.st === 'gone' || !c.circ || (c.sp && (SWEEP.has(c.sp.kind) || (c.sp.kind === 'bend' && c.sp.fly)))) continue;
+        const cr = Math.cos(c.rot), sr = Math.sin(c.rot);
+        for (let k = 0; k < c.circ.length; k++) { const o = c.circ[k], wx = c.x + o[0] * cr + o[1] * sr, wz = c.z - o[0] * sr + o[1] * cr, rr = r + o[2]; if ((wx - x) * (wx - x) + (wz - z) * (wz - z) < rr * rr) return true; }
+      }
+    }
+    return false;
+  }
   function solidWithin(x, z, r) {
     for (let i = Math.floor((x - r - 4) / 8); i <= Math.floor((x + r + 4) / 8); i++) for (let j = Math.floor((z - r - 4) / 8); j <= Math.floor((z + r + 4) / 8); j++) {
       const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
@@ -1496,7 +1508,7 @@ function makePhysics(env) {
       }
     }
   }
-  return { collidePlayer, stepLoose, sweep, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin };
+  return { collidePlayer, stepLoose, sweep, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
 }
 
 // ------------------------------------------------------------------ district tables (zones come from src/districts.js zoneAt)
@@ -4010,7 +4022,7 @@ export function buildProps(ctx) {
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };
-  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
+  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

@@ -11,6 +11,7 @@ import { createSlap } from './slap.js';
 import { T } from './lang.js';
 import { nearAlbero } from './albero-falcone.js';
 import { strikeHooks } from './civic-hook.js';
+import { loadout as savedMoves, addWin, styleIcon, moveName } from './mossi.js';
 import { createDuel, act, charge, flee, intent, canUse, tap, power, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
@@ -67,6 +68,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 @keyframes sf-qres { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.25); opacity: 1; } 30% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; transform: translate(-50%, -80%); } 100% { opacity: 0; transform: translate(-50%, -110%); } }
 .sf-end { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); min-width: min(360px, 80vw); padding: 18px 20px; background: rgba(11,7,9,.9); border-radius: 14px; text-align: center; pointer-events: auto; animation: sf-up .35s; }
 .sf-end h2 { margin: 0 0 6px; font: 400 44px/1 var(--pd-script); color: #fff; -webkit-text-stroke: 1px var(--pd-pink); paint-order: stroke fill; }
+.sf-end .sf-new { color: #ffcf4a; } .sf-end .sf-new b { color: #fff; }
 .sf-end p { margin: 0 0 14px; font: 600 15px/1.3 var(--pd-sans); opacity: .85; }
 .sf-end div { display: flex; gap: 10px; justify-content: center; }
 .sf-end button { font: 700 15px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; padding: 10px 16px; }
@@ -227,7 +229,7 @@ function art() {
   return ART;
 }
 
-export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, game }) {
+export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, fixed = null, game }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   const root = document.createElement('div'); root.className = 'sf-root'; root.hidden = true; document.body.appendChild(root);
   const theirHand = createSlap({ scene, camera });
@@ -345,17 +347,16 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const gap = (a, b) => { const p = isYou(a) ? S.you : a.mark, q = isYou(b) ? S.you : b.mark; return Math.hypot(p.x - q.x, p.z - q.z); };
   // the foes' places: the first opposite the player, the others behind and beside it (du along the fight, dn toward the camera), within the ring
   const SLOTS = [[0, 0], [1.2, -1.6], [1.2, 1.5], [2.1, -0.2], [0.6, -2.6], [0.6, 2.5]];
-  function slotMark(k) { const [du, dn] = SLOTS[k % SLOTS.length]; return { x: S.cx + S.ux * (MARK + du) + S.nx * dn, z: S.cz + S.uz * (MARK + du) + S.nz * dn }; }
+  function slotMark(k) {   // in a narrow street the places beside the first come in toward the axis (and never onto ground the people cannot stand on)
+    const [du, dn0] = SLOTS[k % SLOTS.length], y0 = floorY(S.cx, S.cz);
+    for (const f of [S.camK, S.camK * 0.5, 0]) {
+      const dn = dn0 * f, back = MARK + du + (f ? 0 : 0.4 * (k % 3)), x = S.cx + S.ux * back + S.nx * dn, z = S.cz + S.uz * back + S.nz * dn;   // on the axis: a step further back each
+      if (!f || (pedestrians.walkAt(x, z) && Math.abs(floorY(x, z) - y0) <= 0.45)) return { x, z };
+    }
+  }
 
   // ---------------------------------------------------------------- the DOM
-  // the style icons on the move cards (line drawings, no fill)
-  const ICON = {
-    manu: '<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
-    testa: '<circle cx="12" cy="8" r="4.5"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
-    vuci: '<path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/>',
-    cori: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
-  };
-  const svg = st => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[st] || ICON.cori}</svg>`;
+  const svg = styleIcon;   // the style icons on the move cards (src/mossi.js)
   function build() {
     const d = S.duel, tk = [12.5, 25, 37.5, 62.5, 75, 87.5].map(v => `<i class="tk" style="left:${v}%"></i>`).join('');
     root.innerHTML = `
@@ -416,7 +417,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function cardHtml(id, i) {
     const m = MOVES[id], cost = !m.cost ? esc(T('gratis', 'free')) : m.cost <= 3 ? '<i></i>'.repeat(m.cost) : `${m.cost}<i></i>`;
     const sub = id === 'timpulata' ? T('teni e lassa', 'hold and release') : m.hits > 1 ? T(`${m.hits === 3 ? 'tri' : m.hits} corpa`, `${m.hits} hits`) : '';
-    return `<span class="ic">${svg(m.style)}</span><span class="tx${nm(m).length > 11 ? ' long' : ''}"><b>${esc(nm(m))}</b><span class="cost">${cost}</span><small>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''}</small></span><span class="k">${i + 1}</span>`;
+    return `<span class="ic">${svg(m.style)}</span><span class="tx${nm(m).length > 9 ? ' long' : ''}"><b>${esc(nm(m))}</b><span class="cost">${cost}</span><small>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''}</small></span><span class="k">${i + 1}</span>`;
   }
   // the turn banner, top right: whose turn it is and what is happening
   function setTurn(who, sub) {
@@ -495,17 +496,17 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (opts.trans) { transition(() => begin(type, opts)); return true; }
     return begin(type, opts);
   }
-  // the four moves the player has on: ?mossi=a,b,c,d (test link) or the saved pick (localStorage pd.sfida.moves), else the starting kit (src/sfida-rules.js PLAYER)
+  // the four moves the player has on: ?mossi=a,b,c,d (test link), else the pick made in Autista, Mossi (src/mossi.js)
   function loadout() {
     const q = new URLSearchParams(location.search).get('mossi'); let m = q ? q.split(',') : null;
-    if (!m) try { m = JSON.parse(localStorage.getItem('pd.sfida.moves') || 'null'); } catch (e) { m = null; }
-    return Array.isArray(m) && m.length === 4 && m.every(id => POOL.includes(id)) ? m : null;
+    if (!(Array.isArray(m) && m.length === 4 && m.every(id => POOL.includes(id)))) m = savedMoves();   // the pick in Autista, Mossi (src/mossi.js)
+    return m.length === 4 ? m : null;
   }
   const pickType = () => FOE_TYPES[(Math.random() * FOE_TYPES.length) | 0];
-  function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false } = {}) {
+  function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false, tight = false } = {}) {
     if (S) return false;
     // the camera films from the side with more room; the player always stands on the left of that view, the foes on the right, like their bars (the owner, 6 Dec 2026)
-    let side = camSide(x, z, a);
+    let side, camK; ({ a, side, k: camK } = camPlan(x, z, a, tight));   // the axis and the camera's side where there is most room (the owner, 6 Dec 2026: the camera went into a building at Krust)
     { const nx = Math.cos(a) * side, nz = -Math.sin(a) * side; if (Math.cos(a) * nx - Math.sin(a) * nz > 0) { a += Math.PI; side = -side; } }
     const t = TYPES[type], ux = Math.sin(a), uz = Math.cos(a);
     const n = Math.max(1, Math.min(MAX_FOES, variants ? variants.length : foes));
@@ -513,11 +514,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S = { type, street, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, ride: !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25 }), cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
       you: { x: x - ux * MARK, z: z - uz * MARK }, them0: { x: x + ux * MARK, z: z + uz * MARK }, youA: fresh(), youBar: 0, foes: [], target: null, queue: [], cur: null,
       fleeHeld: { pointer: false, key: false, pad: false }, fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(9, 15) / (1 + heat() * 0.15), joins: 0,
-      shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, tapT: -9, tapLock: false, cueEnd: -1, cam: null, trauma: 0, punch: 0, endEl: null };
+      shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, tapT: -9, tapLock: false, cueEnd: -1, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
     for (let k = 0; k < n; k++) if (!spawnFoe(k, variants ? variants[k] : k === 0 ? variant : null, false)) { if (!k) { S = null; return false; } S.duel.foes.length = S.foes.length; break; }
     S.target = S.foes[0];
     car.x = S.you.x; car.z = S.you.z; car.vx = car.vz = car.vf = 0; car.th = Math.atan2(ux, uz);
-    S.swept = sweep?.(x, z, RING_R + 0.8) || 0;   // the owner, 6 Dec 2026: everything in the ring is pushed out (parked cars, scooters, bins: src/props.js sweep)
+    S.swept = (sweep?.(x, z, RING_R + 2) || 0) + (sweep?.(x + S.nx * CAM.side * S.camK, z + S.nz * CAM.side * S.camK, 1.8) || 0);   // the ring and its dressing, and where the camera stands   // the owner, 6 Dec 2026: everything in the ring is pushed out (parked cars, scooters, bins: src/props.js sweep)
     arena = makeArena(x, z, a, S.nx, S.nz);
     callCrowd();
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -558,19 +559,36 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     paintPanel();
   }
   // which side the camera films from: the one with more room (a ray from the ring to each candidate, against the city's solid meshes, once). Returns 1 or -1
-  function camSide(x, z, a) {
-    const nx = Math.cos(a), nz = -Math.sin(a), look = new THREE.Vector3(x, floorY(x, z) + CAM.look, z);
-    const ray = new THREE.Raycaster(); let best = 1, bestFree = -1;
-    for (const side of [1, -1]) {
-      const dir = new THREE.Vector3(nx * side * CAM.side, CAM.up - CAM.look, nz * side * CAM.side), len = dir.length() + 1; dir.normalize();
-      ray.set(look, dir); ray.far = len;
-      let free = len, hitName = '';
-      try { for (const h of ray.intersectObjects(scene.children, true)) { const o = h.object; if (!o.visible || o.material?.transparent || /crowd|shadow|sky|sfida/i.test(o.name || '') || o.isSprite) continue; free = h.distance; hitName = o.name || o.type; break; } } catch (e) { /* a mesh that cannot be ray-cast: take the full distance */ }
-      if (DEBUG) console.log('[sfida] camera side', side, 'free', free.toFixed(1), 'of', len.toFixed(1), hitName);
-      if (free > bestFree) { bestFree = free; best = side; }
-      if (free >= len) break;
+  // the camera and the walls. freeAlong: metres from `from` toward `to` before the first solid thing of the city (crowds, sprites, see-through and the ring's own dressing skipped)
+  const _ray = new THREE.Raycaster(), _rd = new THREE.Vector3();
+  const skipHit = o => !o.visible || o.material?.transparent || /crowd|shadow|sky|sfida/i.test(o.name || '') || o.isSprite || o.isPoints || o.isLine;
+  function freeAlong(from, to) {
+    _rd.subVectors(to, from); const len = _rd.length(); if (len < 1e-3) return 0; _rd.divideScalar(len);
+    _ray.set(from, _rd); _ray.far = len;
+    try { for (const h of _ray.intersectObjects(scene.children, true)) if (!skipHit(h.object)) return h.distance; } catch (e) { /* a mesh that cannot be ray-cast: take it as free */ }
+    return len;
+  }
+  // where to film from: the fight's axis turned a little either way (in a tight lane only where both marks stay on the walkable ground) and either side of it; for each, how much
+  // of the way from the ring's centre and from both marks to the side-view camera is clear. The clearest wins (the original axis a little preferred). k: the fraction of the side
+  // view's distance that fits, which shotPose uses to bring every shot nearer (and a little higher) where the street is narrow
+  function camPlan(x, z, a0, tight) {
+    const y0 = floorY(x, z), okAt = (qx, qz) => pedestrians.walkAt(qx, qz) && Math.abs(floorY(qx, qz) - y0) <= 0.45, need = CAM.side + 0.9;
+    let best = null;
+    for (const da of [0, 0.35, -0.35, 0.7, -0.7, Math.PI / 2]) {
+      const a = a0 + da, ux = Math.sin(a), uz = Math.cos(a);
+      if (da && tight) { let ok = true; for (const t of [0.6, MARK, MARK + 0.5]) if (!okAt(x + ux * t, z + uz * t) || !okAt(x - ux * t, z - uz * t)) { ok = false; break; } if (!ok) continue; }
+      for (const side of [1, -1]) {
+        const nx = Math.cos(a) * side, nz = -Math.sin(a) * side, cam = new THREE.Vector3(x + nx * need, y0 + CAM.up, z + nz * need);
+        let free = 1;
+        for (const t of [0, -MARK, MARK]) { const from = new THREE.Vector3(x + ux * t, y0 + CAM.look, z + uz * t); free = Math.min(free, freeAlong(from, cam) / from.distanceTo(cam)); }
+        const score = free - Math.abs(da) * 0.06;
+        if (!best || score > best.score) best = { a, side, free, score };
+      }
+      if (best.free >= 1 && !da) break;   // the axis as it came is clear: keep it
     }
-    return best;
+    const k = Math.max(0.4, Math.min(1, best.free * 0.92));
+    if (DEBUG) console.log('[sfida] camera plan: axis', ((best.a - a0) * 57.3).toFixed(0), 'deg, side', best.side, 'free', best.free.toFixed(2), 'k', k.toFixed(2), tight ? 'tight' : '');
+    return { a: best.a, side: best.side, k };
   }
   // the crowd: people of the street walk in and stand round the far half of the ring, cheering
   function callCrowd() {
@@ -977,11 +995,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the end card: no rematch (the owner: the beaten stay down); just carry on
   function finish() {
     if (!S) return;
-    const d = S.duel, won = d.over === 'you', fled = d.over === 'fled', n = d.foes.filter(f => f.down).length;
+    const d = S.duel, won = d.over === 'you', fled = d.over === 'fled', n = d.foes.filter(f => f.down).length, nu = won ? addWin() : [];
     S.phase = 'end'; paintPanel();
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : T('Persi', 'You lost'))}</h2>
       <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ddà ’n terra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : T('Ti finìu a pacienza. Nun ti costa nenti.', 'You ran out of patience. It costs you nothing.'))}</p>
+      ${nu.length ? `<p class="sf-new">${esc(T('Mossa nova', 'New move'))}: <b>${nu.map(id => esc(moveName(id, T(0, 1)))).join(', ')}</b> · ${esc(T('mettila nta l’Autista, Mossi', 'put it on in Driver, Moves'))}</p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
     el.querySelector('[data-do=out]').addEventListener('click', close);
@@ -994,7 +1013,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // slap them back and stand there daring them (DARE_S seconds). Slap them again and the Sciarra starts: the slashes cover the screen and a ring opens in the nearest open
   // area (findRing) with them and, the more people slapped lately (heat, the last HEAT_S seconds), the more of the people round. Walk off and they go back about their day.
   // Living streets' 'pd-grudge' (someone bold comes back at you) starts the same runway. Never in the Albero Falcone's quiet circle, never within COOL_S of the last fight.
-  const HEAT_S = 120, COOL_S = 25, SEARCH_R = 40, DOWN_S = 150, DARE_S = 9, BACK_D = 1.15;
+  const HEAT_S = 120, COOL_S = 25, SEARCH_R = 110, DOWN_S = 150, DARE_S = 9, BACK_D = 1.15;
   const slaps = []; let lastEnd = -1e9, pending = false, G = null;   // G: the one who took it up { id, c, v, phase: 'come'|'slap'|'dare'|'go', t }
   const heat = () => { const now = performance.now() / 1000; while (slaps.length && now - slaps[0] > HEAT_S) slaps.shift(); return slaps.length; };
   const STREET_OFF = /[?&]nosciarra\b/.test(location.search);
@@ -1074,7 +1093,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       pending = false; pedestrians.remove(g.id); if (S || game.state !== 'play') return;
       transition(() => {   // the people round are taken out of the crowd as the slashes cover the screen, and come back as the foes in the ring
         const got = want > 1 ? pedestrians.recruit?.(gx, gz, 14, want - 1, null) || [] : [];
-        begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: [g.v].concat(got.map(p => p.v)), street: true });
+        begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: [g.v].concat(got.map(p => p.v)), street: true, tight: !!ring.tight });
       });
     }, 350);
   }
@@ -1102,7 +1121,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         if (lapa && Math.hypot(x - lapa.x, z - lapa.z) < R + 2.6) continue;   // never round the vehicle the player just got out of
         const y0 = floorY(x, z); let road = 0, ok = true;
         for (const [dx, dz] of probe) { const w = pedestrians.walkAt(x + dx, z + dz); if (!w || Math.abs(floorY(x + dx, z + dz) - y0) > 0.45) { ok = false; break; } if (w === 2) road++; }
-        if (!ok) continue;
+        if (!ok || fixed?.(x, z, RING_R + 0.4)) continue;   // nothing that stays put (a tree, a pole, a kiosk) inside the circle
         const cost = r + road / probe.length * 12;
         if (!best || cost < best.cost) best = { x, z, cost, a: Math.atan2(x - px, z - pz) + Math.PI / 2 };
       }
@@ -1128,7 +1147,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         for (let j = 0; j < 8; j++) {   // the fight's axis: the way with room for both marks and a step behind them
           const a = j / 8 * Math.PI, ux = Math.sin(a), uz = Math.cos(a); let room = 0, ok = true;
           for (let t = 0.5; t <= REACH; t += 0.5) { if (!okAt(x + ux * t, z + uz * t) || !okAt(x - ux * t, z - uz * t)) { ok = false; break; } }
-          if (!ok) continue;
+          if (!ok || fixed?.(x + ux * MARK, z + uz * MARK, 0.6) || fixed?.(x - ux * MARK, z - uz * MARK, 0.6)) continue;   // no pole or tree on a fighter's mark
           for (const s of [-1.2, 1.2]) for (const t of [0, MARK]) if (okAt(x + uz * s + ux * t, z - ux * s + uz * t)) room++;
           if (room > axisRoom) { axisRoom = room; axis = a; }
         }
@@ -1248,7 +1267,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const _p = new THREE.Vector3(), _l = new THREE.Vector3(), _q = new THREE.Quaternion();
   function shotPose(out, look) {
     const s = S.shot, C = { x: S.cx, y: floorY(S.cx, S.cz), z: S.cz }, u = { x: S.ux, z: S.uz }, n = { x: S.nx, z: S.nz };
-    const at = (bx, by, bz, du, dn, h) => out.set(bx + u.x * du + n.x * dn, by + h, bz + u.z * du + n.z * dn);
+    const K = S.camK, at = (bx, by, bz, du, dn, h) => out.set(bx + u.x * du + n.x * dn * K, by + h + (1 - K) * 1.4, bz + u.z * du + n.z * dn * K);   // a narrow street: nearer and a little higher
     const wide = (S.foes.length > 1 ? 0.9 : 0) + (S.foes.length > 2 ? 0.6 : 0);   // more foes: a step back
     let rate = 3;
     // calm on purpose (the owner, 6 Dec 2026: "way too jarring"): every shot is a variation of the side view, eased slowly, no swings round the fighters
@@ -1261,8 +1280,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       at(C.x, C.y, C.z, du + 0.3 * wide, CAM.side - 0.9 + wide * 0.7, CAM.up - 0.1);
       look.set(C.x - u.x * du * 0.6, C.y + CAM.look, C.z - u.z * du * 0.6); rate = 1.5;
     } else if (s.name === 'ko') {   // closer on the one on the ground, drifting slowly
-      const L = S.koAt, a = s.t * 0.12, ly = floorY(L.x, L.z);
-      out.set(L.x + (n.x * Math.cos(a) + u.x * Math.sin(a)) * 3.6, ly + 1.4, L.z + (n.z * Math.cos(a) + u.z * Math.sin(a)) * 3.6);
+      const L = S.koAt, a = Math.sin(s.t * 0.25) * 0.35, ly = floorY(L.x, L.z), r = 3.6 * S.camK;   // a slow sway on the camera's side, not a turn round (which could go into a wall)
+      out.set(L.x + (n.x * Math.cos(a) + u.x * Math.sin(a)) * r, ly + 1.4 + (1 - S.camK) * 1.2, L.z + (n.z * Math.cos(a) + u.z * Math.sin(a)) * r);
       look.set(L.x, ly + 0.5, L.z); rate = 1.3;
     } else if (s.name === 'end') {   // back and up a little
       at(C.x, C.y, C.z, 0, CAM.side + 2.2 + wide, CAM.up + 1.2); look.set(C.x, C.y + 0.8, C.z); rate = 1.2;
@@ -1278,6 +1297,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       S.cam.p.lerp(_p, k); S.cam.look.lerp(_l, k);
       S.trauma = Math.max(0, S.trauma - dt * 1.6); S.punch = Math.max(0, S.punch - dt * 2.5);
       cam.position.copy(S.cam.p);
+      // never inside a wall: a ray from what it looks at to where it is, five times a second; something solid in between and the camera comes in front of it (fast), then eases back out
+      if ((S.camT -= dt) <= 0) { S.camT = 0.2; const len = S.cam.look.distanceTo(S.cam.p); S.camFitT = len > 0.05 ? Math.max(0.15, Math.min(1, (freeAlong(S.cam.look, S.cam.p) - 0.35) / len)) : 1; }
+      S.camFit += (S.camFitT - S.camFit) * Math.min(1, dt * (S.camFitT < S.camFit ? 14 : 2.5));
+      if (S.camFit < 0.999) cam.position.lerpVectors(S.cam.look, S.cam.p, S.camFit);
       if (S.punch > 0) cam.position.lerp(S.cam.look, S.punch * 0.05);
       const tr = S.trauma * S.trauma * 0.07; if (tr) cam.position.add(_p.set(rnd(-tr, tr), rnd(-tr, tr), rnd(-tr, tr)));
       cam.lookAt(S.cam.look);
