@@ -111,7 +111,7 @@ const S = {
   igMe: ['Cu fici u jocu', 'Game creator'], igStudio: ['U studiu, jochi PS1', 'The studio, PS1 games'], igHead: ['Palermitani, a radio è a vostra', 'Palermo musicians, the radio is yours'], igMusic: ['Sei di Palermo e vuoi la tua mùsica aggiunta alla radiu ri stu jocu? Màndami un messaggiu su IG ca nn’uigganizzamu', 'From Palermo and want your music on this game\'s radio? Message me on IG and we\'ll sort it out'],
   balloons: ['Fumetti', 'Speech balloons'], bS: ['Nichi', 'Small'], bM: ['Menzani', 'Medium'], bL: ['Ranni', 'Large'], balloonAlpha: ['Trasparenza ri fumetti', 'Balloon transparency'],
   coords: ['Debug', 'Debug'], cOff: ['Stutati', 'Off'], cOn: ['Addumati', 'On'],
-  grade: ['Filtru', 'Filter'], gOff: ['Nenti', 'Off'], gSole: ['Suli', 'Sun'], gEstate: ['Estati', 'Summer'], gCinema: ['Cinema', 'Cinema'], gPellicola: ['Pillicula', 'Film'],
+  grade: ['Filtru', 'Filter'], gOff: ['Nenti', 'Off'], gEstate: ['Estati', 'Summer'], gCinema: ['Cinema', 'Cinema'], gPellicola: ['Pillicula', 'Film'], gRetro: ['Retrò', 'Retro'],
   timeNow: ['Ura', 'Time'], timeSpeed: ['Comu passa u tiempu', 'Time flow'], tOff: ['Fiaimmu', 'Frozen'], tSlow: ['Araciu', 'Slow'], tNormal: ['Normali', 'Normal'], tFast: ['Viloci', 'Fast'],
   garage: ['U tò mezzu', 'Your ride'], garageName: ['Garage', 'Garage'],
   startQ: ["Runni vo’ pàittiri?", 'Where do you start?'], whereQ: ['Unni vai?', 'Where to?'], whereBusy: ['Unni vai? Lassi a missioni a mità', 'Where to? You drop the current event'],
@@ -416,7 +416,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     { key: 'mapPos', tab: 'drive', label: 'mapPos', type: 'seg', vals: [['top', 'mapTop'], ['bottom', 'mapBottom']] },
     { key: 'timeNow', tab: 'time', label: 'timeNow', type: 'slider', min: 0, max: 23.5, step: 0.5, fmt: v => `${Math.floor(v)}:${v % 1 ? '30' : '00'}` }, // sets the clock now (src/daynight.js)
     { key: 'timeSpeed', tab: 'time', label: 'timeSpeed', type: 'seg', vals: [['off', 'tOff'], ['slow', 'tSlow'], ['normal', 'tNormal'], ['fast', 'tFast']] },
-    { key: 'grade', tab: 'time', label: 'grade', type: 'seg', vals: [['off', 'gOff'], ['sole', 'gSole'], ['estate', 'gEstate'], ['cinema', 'gCinema'], ['pellicola', 'gPellicola']] }, // the colour grade over the whole picture (src/grade.js)
+    { key: 'grade', tab: 'time', label: 'grade', type: 'seg', vals: [['off', 'gOff'], ['estate', 'gEstate'], ['cinema', 'gCinema'], ['pellicola', 'gPellicola'], ['retro', 'gRetro']] }, // the colour grade over the whole picture (src/grade.js)
     { key: 'balloons', tab: 'more', label: 'balloons', type: 'seg', vals: [['s', 'bS'], ['m', 'bM'], ['l', 'bL']] }, // how big the speech balloons are (src/shouts.js)
     { key: 'balloonAlpha', tab: 'more', label: 'balloonAlpha', type: 'slider', min: 0, max: 0.8, step: 0.1, fmt: v => Math.round(v * 100) + '%' }, // how see-through they are (src/shouts.js)
     { key: 'coords', tab: 'more', label: 'coords', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] }, // position on screen, for reporting a spot (src/coords.js)
