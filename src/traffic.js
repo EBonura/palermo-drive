@@ -1611,6 +1611,7 @@ Object.assign(MODELS, buildPoliceModels());
 
   const api = {
     update, draw: writeInstances, collidePlayer, slap, yeet, pick, pin,
+    unride: v => T.unride(v),   // the civic scooter rider slapped off (src/job-civic.js): it called this on the api, where it was missing
     agents: () => agentsOut,
     vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work from 07:30 to 20:00
     prepareNear(x, z) {   // the player is on foot at (x, z): have the whole model ready for the families close by

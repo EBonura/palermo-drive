@@ -608,6 +608,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (let i = fx.length - 1; i >= 0; i--) if (!fx[i].orbit) { scene.remove(fx[i].sp); fx[i].sp.material.dispose(); fx.splice(i, 1); }   // the downed keep their stars
     root.hidden = true; root.innerHTML = ''; root.classList.remove('sf-fight'); theirHand.cancel();
     document.documentElement.classList.remove('pd-sfida');
+    dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: s.duel?.over === 'you', fled: s.duel?.over === 'fled' } }));   // src/job-civic.js: a civic job's Sciarra decides the job
     dropArena();
     leaving = { t: 0, p: camera.position.clone(), q: camera.quaternion.clone() };
     const away = (id, x, z, sp) => { const ax = x - s.cx, az = z - s.cz, d = Math.hypot(ax, az) || 1; pedestrians.walkTo(id, x + ax / d * 25, z + az / d * 25, sp, () => pedestrians.remove(id)); setTimeout(() => pedestrians.remove(id), 20000); };
@@ -943,6 +944,15 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (kind === 'slap' && car.onFoot && Math.hypot(x - car.x, z - car.z) < 4) { slaps.push(performance.now() / 1000); maybeFight(x, z, null); }
     return out;
   };
+  // a job asks for a Sciarra now (src/job-civic.js: the offender slapped): { x, z, variants } -> detail.ok when the ring opens. No chance, no runway: it always starts if a ring fits
+  addEventListener('pd-sfida-want', e => {
+    const d = e.detail; if (!d || d.ok || S || pending || game.state !== 'play') return;
+    if (G) { const g = G; G = null; pedestrians.remove(g.id); }
+    const ring = findRing(car.x, car.z); if (!ring) return;
+    d.ok = true; pending = true;
+    shout(d.x, floorY(d.x, d.z) + 1.9, d.z, T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
+    setTimeout(() => { pending = false; if (S || game.state !== 'play') { dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); return; } transition(() => { if (!begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: d.variants, street: true })) dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); }); }, 350);
+  });
   addEventListener('pd-grudge', e => { const d = e.detail; if (d.ok) return; if (maybeFight(d.x, d.z, d.v, d.mates || 0)) d.ok = true; }, true);   // src/brawl.js listens a tick late, so this one hears it first
   // the player's slap finds the one daring them before anybody of the crowd (src/civic-hook.js, read by src/main.js slapContact)
   strikeHooks.push((x, z, fx, fz) => {
