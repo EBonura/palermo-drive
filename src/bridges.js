@@ -1126,7 +1126,18 @@ function buildTunnel(st, cut = st.cut) {
   const sideU = sg => (sg > 0 ? 0 : 211.7) + h0 * 97;   // the two walls of a cutting, and two tunnels, are not the same stretch of the texture
   // the top of the wall on side sg at vertex q: the ground just outside it, plus the parapet
   // (under a bridge's deck the wall is its abutment: it stops under the girders)
-  const topAt = (q, sg) => { const x = q.x + q.nx * sg * (W + 0.3), z = q.z + q.nz * sg * (W + 0.3), t = rawAt(x, z, q), dk = r.k === 'b' ? deckAt(q.x + q.nx * sg * hw, q.z + q.nz * sg * hw) : NaN; return dk === dk ? [Math.max(q.f + 1, Math.min(t + parOf(t - q.f), dk - GIRDER)), t] : [t + parOf(t - q.f), t]; };
+  // (... and where the bridge's own road comes to the deck the wall has no parapet: its coping lay across the road at both ends of the deck, Piazza Tredici Vittime)
+  const onApproach = (x, z) => {
+    if (r.k !== 'b') return false;
+    const p = r.p, n = p.length / 2, lim = r.w / 2 + 1.5;
+    for (let k = 0; k + 1 < n; k++) {
+      const ax = p[2 * k], az = p[2 * k + 1], dx = p[2 * k + 2] - ax, dz = p[2 * k + 3] - az, l = hh(dx, dz) || 1;
+      const t = ((x - ax) * dx + (z - az) * dz) / l, lo = k === 0 ? -14 : 0, hi = k === n - 2 ? l + 14 : l;
+      if (t >= lo && t <= hi && Math.abs((x - ax) * dz - (z - az) * dx) / l < lim) return true;
+    }
+    return false;
+  };
+  const topAt = (q, sg) => { const x = q.x + q.nx * sg * (W + 0.3), z = q.z + q.nz * sg * (W + 0.3), t = rawAt(x, z, q), dk = r.k === 'b' ? deckAt(q.x + q.nx * sg * hw, q.z + q.nz * sg * hw) : NaN; return dk === dk ? [Math.max(q.f + 1, Math.min(t + parOf(t - q.f), dk - GIRDER)), t] : onApproach(q.x + q.nx * sg * W, q.z + q.nz * sg * W) ? [t - 0.04, t] : [t + parOf(t - q.f), t]; };
   let nextLamp = 6;
   const IN = q => inTiles(q.x, q.z);   // (see initStructs)
   for (let k = 0; k + 1 < m; k++) {
@@ -1166,6 +1177,7 @@ function buildTunnel(st, cut = st.cut) {
       cq(A(a, o, ta), A(b, o, tb), A(b, O, tb), A(a, O, ta), 0, 1, 0, capC, [ua, TOPS, NOTOP, 0.3], [ub, TOPS, NOTOP, 0.3], [ub, TOPS + 0.5, NOTOP, 0.3], [ua, TOPS + 0.5, NOTOP, 0.3]);
       const oa = ta - ga + 0.6, ob = tb - gb + 0.6;   // the outer face, from 0.6 m under the ground beside the cutting: its foot band at the ground
       cq(A(a, O, ga - 0.6), A(b, O, gb - 0.6), A(b, O, tb), A(a, O, ta), nx, 0, nz, wallC, [ua + 0.5, 0.3, oa, 0.7], [ub + 0.5, 0.3, ob, 0.7], [ub + 0.5, ob + 0.3, 0, 0.7], [ua + 0.5, oa + 0.3, 0, 0.7], 0.95);
+      if (ta < ga - 0.05 || tb < gb - 0.05) cq(A(a, O, Math.min(ta, ga)), A(b, O, Math.min(tb, gb)), A(b, O, gb), A(a, O, ga), -nx, 0, -nz, wallC, [ua, 0, 0.5, 1], [ub, 0, 0.5, 1], [ub, 0.5, 0, 1], [ua, 0.5, 0, 1], 0.9);   // an abutment's top is under the girders, below the ground behind it: the earth's face over it, or the strip beside a narrow deck was open
     }
   }
   // the ends of the walls where a cutting runs out at the ground
