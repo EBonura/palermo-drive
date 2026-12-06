@@ -17,8 +17,9 @@ const SPOT = [776, 156, 216];      // the middle of the crowd on the lawn of Pia
 const SONG = null, SONG_TITLE = '', BPM = 92;   // the crew's track (a file of assets/music) and its tempo, when it comes; BPM also paces the silent dance
 const SPAWN_R = 130, DROP_R = 170, NEAR = 12, FAR = 140, HEAR = 50;
 const CREW = ['shaka_lorre', 'shaka_jahmento', 'shaka_br1', 'shaka_marcolizzo'];
-const CROWD_EXTRA = ['nightboy', 'nightgirl', 'nightboy2', 'nightgirl2', 'nightgirl3', 'ragazzo', 'ragazzo2', 'teen', 'teen2', 'skinny', 'tuta'];   // the young of the night, besides the dancers of the cast
-const ROWS = [[5, 2.4], [6, 4.0], [6, 5.6], [5, 7.2]];   // the crowd: people per row and the row's distance from the stage front, metres
+const CROWD_EXTRA = ['nightboy', 'nightgirl', 'nightboy2', 'nightgirl2', 'nightgirl3', 'ragazzo', 'ragazzo2', 'teen', 'teen2', 'skinny', 'tuta', 'glam1', 'glam2', 'glam3', 'hooded', 'metal_vest', 'metal_f',
+  'shopper', 'borsa', 'signora', 'signora2', 'nonno', 'coppola2', 'suit', 'tifoso', 'tifosa', 'amico1_giacca', 'amico2_giacca', 'amico1_tuta', 'amico2_tuta', 'cameriere'];   // the young of the night and everybody else of Palermo, besides the dancers of the cast
+const CROWD_MAX = 320, CROWD_GAP = 1.05, CROWD_FRONT = 2.2, CROWD_DEEP = 21, CROWD_HALF = [3.8, 0.5, 12.8];   // the crowd: at most CROWD_MAX people on a grid of CROWD_GAP metres (jittered), from CROWD_FRONT to CROWD_DEEP metres before the stage, as wide as 3.8 m + half the distance each side, no wider than 12.8 (the walls of the lawn's bed)
 const STAGE_D = 9.5, STAGE_W = 7.5, STAGE_DEEP = 3.6, STAGE_H = 1.1;   // the stage: its middle's distance from the middle of the crowd, width, depth, height
 const CALLS = ['Shakalab!', 'Rewind!', 'Big up Palermo!', 'Forward!', 'Bomba!', 'Unn’è a lapa?'], CREW_CALLS = ['Palermu, manu all’aria!', 'Magione, chi siti stanchi?', 'Shakalab sound!', 'Cu balla, campa!'];
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rand = (a, b) => a + Math.random() * (b - a);
@@ -121,12 +122,17 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
     crew = []; crowd = [];
     for (let i = 0; i < CREW.length; i++) { const v = vOf(CREW[i]); if (v === undefined) continue; const id = pedestrians.spawnDancer(v); if (id < 0) break; crew.push({ id, home: (i - 1.5) * 1.75, ph: Math.random() * TAU, x: 0, z: 0 }); }
     const vdj = vOf('dj'); dj = vdj !== undefined ? pedestrians.spawnDancer(vdj) : -1;
-    const pool = [...DANCE_CAST, ...CROWD_EXTRA.flatMap(t => pedestrians.variantsOf(t) || [])];
-    let n = 0;
-    for (const [cnt, dist] of ROWS) for (let k = 0; k < cnt; k++) {
-      const v = pool[(n * 7 + 3) % pool.length], id = pedestrians.spawnDancer(v); if (id < 0) break; n++;
-      const r = (k - (cnt - 1) / 2) * 1.45 + rand(-0.25, 0.25), f = STAGE_D - STAGE_DEEP / 2 - dist + rand(-0.3, 0.3), [x, z] = at(f, r);
-      crowd.push({ id, x, z, dancer: DANCE_CAST.includes(v), ph: Math.random(), off: (Math.random() * 4) | 0 });
+    const pool = [...DANCE_CAST, ...DANCE_CAST, ...CROWD_EXTRA.flatMap(t => pedestrians.variantsOf(t) || [])];
+    let n = 0, seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };   // the same crowd every night
+    for (let d = CROWD_FRONT, row = 0; d <= CROWD_DEEP && n < CROWD_MAX; d += CROWD_GAP * 0.92, row++) {
+      const hw = Math.min(CROWD_HALF[2], CROWD_HALF[0] + d * CROWD_HALF[1]);
+      for (let r = -hw + (row & 1) * CROWD_GAP / 2; r <= hw && n < CROWD_MAX; r += CROWD_GAP) {
+        if (d > 12 && rnd() < (d - 12) / 14) continue;   // thinner at the back
+        const v = pool[(rnd() * pool.length) | 0], id = pedestrians.spawnDancer(v); if (id < 0) { n = CROWD_MAX; break; }
+        const [x, z] = at(STAGE_D - STAGE_DEEP / 2 - d + (rnd() - 0.5) * 0.5, r + (rnd() - 0.5) * 0.45); n++;
+        crowd.push({ id, x, z, d, dancer: DANCE_CAST.includes(v), ph: rnd(), off: (rnd() * 4) | 0, turn: (rnd() - 0.5) * 0.5 });
+      }
     }
     const solids = [];
     for (let k = -3; k <= 3; k++) { const [x, z] = at(STAGE_D, k * 1.1); solids.push(x, z, 1.4); }
@@ -188,11 +194,12 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
     const drop = (bar % 8) === 7, y0 = stageY(), toward = Math.atan2(-FX, -FZ), facing = Math.atan2(FX, FZ);
     // the crowd: a bounce on every beat (higher on the drop, the last bar of eight), a step from foot to foot, hands in the air on the drop
     for (const c of crowd) {
-      const own = (bi + c.off) & 3; let pose, lift = 0.05 * hit + (drop ? 0.12 * hit : 0);
+      const own = (bi + c.off) & 3; let pose, lift = (0.05 + (drop ? 0.16 : 0)) * hit * (c.d > 14 ? 0.5 : 1);
       if (drop && c.dancer) pose = own < 2 ? 7 : 5;
       else if (c.dancer && (bar + c.off) % 4 === 3 && own === 0) pose = 6;
-      else pose = 1 + ((bi + c.off) & 1) * 2;
-      pedestrians.dance(c.id, c.x + Math.sin(clock * 1.3 + c.ph * 9) * 0.06, c.z, facing, pose, lift);
+      else if (drop) pose = 1 + ((bi + c.off) & 3);
+      else pose = c.d > 14 && own === 3 ? 0 : 1 + ((bi + c.off) & 1) * 2;
+      pedestrians.dance(c.id, c.x + Math.sin(clock * 1.3 + c.ph * 9) * 0.06, c.z, facing + c.turn * (c.d > 8 ? 1 : 0.4), pose, lift);
     }
     // the singers: each walks about a spot of the stage front, now and then to the edge and back; arms raised on the drop, a leap on its first beat
     crew.forEach((c, i) => {
