@@ -397,6 +397,7 @@ const EDGE_LINED = new Set(['motorway', 'trunk', 'primary', 'motorway_link', 'tr
 const EDGE_IF_FAST = new Set(['tertiary', 'tertiary_link', 'unclassified']);   // these too when OSM gives them a limit of 50 or more
 const PAINT = new THREE.Color('#dedbd0');
 const CENTRO_MAIN = new Set(['primary', 'secondary', 'tertiary']);
+const TOWNS = new Set(['villabate', 'belmonte', 'capaci']);   // towns outside Palermo inside the map (see oldTown)
 const UNLINED = new Set(['residential', 'living_street']);   // no lane paint unless OSM maps lanes (see bareStreet)
 const DASH = 2.2, PERIOD = 5.9, SAMPLE = 1.2, APPROACH = 15, STOP_BACK = 6.5, ARROW_BACK = 9, SHOULDER_IN = 1.3, THIN = 4.8;
 const NOEXP = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noexpressway');
@@ -663,7 +664,9 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     // other quarters show bare asphalt between two rows of parked cars, and Via Cannolicchio (zw22) the same
     // Monreale's old town (Via Venero, Via Roma, Via Palermo up to the Duomo) is the same: narrow one-way streets, cars along one kerb, no lane divider in
     // the photos (Via Venero keeps its edge line, so the edge lines below stay)
-    const pm = (r.p.length >> 2) << 1, oldTown = zoneAt(r.p[pm], r.p[pm + 1], r.n || '', 0) === 'monrealeOld';
+    // and the narrow one-way streets of the towns round the edge (Villabate, Belmonte Mezzagno, Capaci): one lane between parked cars in the photos, never two
+    const pm = (r.p.length >> 2) << 1, zn = zoneAt(r.p[pm], r.p[pm + 1], r.n || '', 0);
+    const oldTown = zn === 'monrealeOld' || (!!r.o && (r.w || 0) <= 8 && TOWNS.has(zn));
     const bareStreet = (UNLINED.has(r.k) || oldTown) && !r.l && !markedRing;
     if (bareStreet) { /* no centre line, no dividers */ }
     else if (r.o) {
