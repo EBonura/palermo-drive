@@ -2,7 +2,7 @@
 // "punish bad behaviours: rubbish thrown in the street, the man in triple file, the monopattino on the pavement"). An encounter in the world like the roadworks (src/job-roadworks.js):
 // no call, no route. Design: the "On-foot civic missions" doc of the project.
 //
-// Rhythm: the first offence 60 to 90 s into free roam, then one every 90 to 180 s, one alive at a time, never while a job or event runs. The type comes from a shuffled deck (never the same
+// Rhythm: as often as the phone calls of the drive (src/mission-director.js: first at 15 s, then 40 s of free driving; the owner, 6 Dec 2026): the first offence 15 to 20 s into free roam, then one every 35 to 45 s, one alive at a time, never while a job or event runs. The type comes from a shuffled deck (never the same
 // twice running); a type that finds no place near the player gives its turn to the next card. It is placed 110 to 260 m away, ahead of the player where it can be, and is marked with a red "!"
 // over the offender (visible from far) and a pin on the minimap. It ends by itself after EXPIRE seconds, or when the player is FAR_OUT metres away: nothing is lost.
 //
@@ -28,7 +28,7 @@ import { dangerAt, areaAt } from './danger.js';
 import { nearAlbero, QUIET_R } from './albero-falcone.js';
 const ALBERO_KEEP = QUIET_R + 30;   // no offence starts this close to the Albero Falcone (src/albero-falcone.js), and one that comes within QUIET_R + 5 of it is called off
 
-const FIRST = [60, 90], EVERY = [90, 180], NEAR = [110, 260], TEST_NEAR = [30, 70], LOOSE = [80, 320], TEST_LOOSE = [8, 260], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35;
+const FIRST = [15, 20], EVERY = [35, 45], NEAR = [110, 260], TEST_NEAR = [30, 70], LOOSE = [80, 320], TEST_LOOSE = [8, 260], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35;
 const PAY = { munnizza: [3, 3], tripla: [3, 5], monopattino: [4, 2] };   // [basic, bonus] before PAY_X
 const CLEAN = 1, FINE = 5;
 const NOT_CARS = /vespa|monopatt|ape|carr|bus|polizia|police|carab|arrotino|sulky|bummul/i;   // a car of the traffic, old models or the new families: no two-wheelers, Apes, carriages, buses or police
