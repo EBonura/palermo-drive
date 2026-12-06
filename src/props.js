@@ -1093,6 +1093,7 @@ function makePhysics(env) {
     const restY = 0.5 * (Math.abs(Math.sin(c.roll)) * sp.W * 0.9 + Math.abs(Math.sin(c.pitch)) * sp.L * 0.2);
     if (f.phase === 0) {   // in the air or sliding
       f.vy -= G * dt; f.y += f.vy * dt;
+      if (inB(c.x + f.vx * dt * 3, c.z + f.vz * dt * 3)) { f.vx *= -0.3; f.vz *= -0.3; f.yaw *= -0.5; }   // a wall: back off it, as the loose props do (stepFly)
       c.x += f.vx * dt; c.z += f.vz * dt;
       c.h += f.yaw * dt; c.pitch += f.sp * dt; c.roll += f.sr * dt;
       const speed = hyp2(f.vx, f.vz);
