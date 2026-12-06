@@ -1,5 +1,7 @@
 // Small monuments. The Fontana della Doganella (Antonello Gagini's wall fountain by the old customs house, Via Cala corner; photos: Metro Italia, ZonzoFox):
 // a marble basin up four stepped tiers against the wall, a carved back slab with a scrolled top and a plaque over it.
+// The Fontana del Glauco in the Villa Trabia gardens (photos: Bing Images, "Palermo - Villa Trabia - Fontana del Glauco"): a round pond with a low stone rim,
+// a mound of rough rocks with plants in the middle and the white marble Glaucus on it, a muscular sea god twisting over a dolphin.
 // Marble busts on tall stone pedestals: the eight heroes of the Risorgimento along the paths of the Villa Garibaldi in Piazza Marina (Tüköry, Corrao,
 // Mazzini, Pilo, Balcescu, La Massa, Albanese, Garibaldi; OSM nodes 11602394xxx) and Benedetto Cairoli in the Giardino Inglese.
 // Photos (Bing Images, Alamy previews of the Villa Garibaldi): a white bust on a square shaft of pale grey stone with a moulded cap and an inscription
@@ -7,7 +9,7 @@
 // their garden (the photos show them turned to the paths, the exact bearing is not known).
 import { TREE_CLEAR } from './tree-clear.js';
 import * as THREE from 'three';
-import { bx, box, sphere, cyl, panel, frame, groundY, initShared, defMat, begin, end, ringSegs } from './lmc-kit.js';
+import { bx, box, sphere, cyl, panel, frame, groundY, initShared, defMat, begin, end, ringSegs, statue, mul, tr, rotY } from './lmc-kit.js';
 
 const BUSTS = [
   ['Aloysio Tüköry', 690, -238], ['Giovanni Corrao', 642, -251], ['Giuseppe Mazzini', 641, -228], ['Rosolino Pilo', 654, -250],
@@ -72,3 +74,20 @@ function buildDoganella() {
 
 export const BUST_LANDMARKS = BUSTS.map(B => ({ name: 'Busto di ' + B.n, x: B.x, z: B.z, radius: 2, build: () => buildBust(B), walls: ringSegs([[B.x - 0.9, B.z - 0.9], [B.x + 0.9, B.z - 0.9], [B.x + 0.9, B.z + 0.9], [B.x - 0.9, B.z + 0.9]]) }));   // the steps stop cars and walkers
 BUST_LANDMARKS.push({ name: 'Fontana della Doganella', x: DOGANELLA[0], z: DOGANELLA[1], radius: 3, build: buildDoganella });
+
+const GLAUCO = [-1189, -1548];
+TREE_CLEAR.push([GLAUCO[0], GLAUCO[1], 5]);
+function buildGlauco() {
+  mats();
+  const [x, z] = GLAUCO, y = groundY(x, z), M = frame(x, y, z, 0, 1), W = '#ece8df';
+  begin(y);
+  for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, r = 3.6; bx('flat', mul(M, mul(tr(Math.cos(a) * r, 0, Math.sin(a) * r), rotY(-a - Math.PI / 2))), -0.6, 0.6, -0.1, 0.45, -0.22, 0.22, { c: i % 2 ? '#bdb6a6' : '#c7c0b0' }); }   // the rim
+  cyl('bsWater', 3.45, 3.45, 0.3, 20, { M, p: [0, 0.0, 0], c: '#ffffff', noao: true });   // the water
+  for (const [rx, rz, r, k] of [[0, 0, 1.3, 0.55], [0.7, 0.4, 0.8, 0.6], [-0.6, 0.5, 0.75, 0.55], [0.3, -0.7, 0.8, 0.5], [-0.5, -0.5, 0.7, 0.6]]) sphere('flat', r, { M, p: [rx, 0.2, rz], ky: k, c: '#8f877a', seg: 7 });   // the rock mound
+  for (const [rx, rz] of [[1.2, -0.2], [-1.1, 0.1], [0.2, 1.1], [-0.2, -1.1]]) sphere('flat', 0.35, { M, p: [rx, 0.55, rz], ky: 0.8, c: '#4f6d3a', seg: 6 });   // the plants on it
+  sphere('bsMarble', 0.45, { M, p: [0.25, 1.05, 0.05], ky: 0.38, kz: 1.4, c: W, seg: 8 });   // the dolphin under him
+  cyl('bsMarble', 0.12, 0.02, 0.5, 6, { M, p: [0.25, 1.0, -0.7], rx: -1.1, c: W });   // its tail curling up
+  statue('bsMarble', mul(M, tr(-0.05, 1.05, 0.05)), 1.9, { c: W });   // Glaucus
+  return end('Fontana del Glauco');
+}
+BUST_LANDMARKS.push({ name: 'Fontana del Glauco (Villa Trabia)', x: GLAUCO[0], z: GLAUCO[1], radius: 5, build: buildGlauco, walls: ringSegs([...Array(16)].map((_, i) => [GLAUCO[0] + Math.cos(i * Math.PI / 8) * 3.8, GLAUCO[1] + Math.sin(i * Math.PI / 8) * 3.8])) });
