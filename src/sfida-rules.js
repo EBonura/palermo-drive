@@ -127,5 +127,16 @@ export function tap(d, ev, k, kind) {
   }
   return 0;
 }
+// the wind-up of a Timpulata (src/sfida.js: hold, a power bar swings, let go): 'gold' in the gold zone hits harder, 'weak' too soon or too late hits softer, 'good' as is.
+// Changes the last hit of ev and the foe's Pacienza like tap(). Returns how much changed
+export const POWER = { gold: 4, good: 0, weak: -3 };
+export function power(d, ev, q) {
+  const foe = d.foes[ev.i], k = ev.hits.length - 1, want = POWER[q] || 0; if (!foe || !want || (want < 0 && foe.down)) return 0;   // a soft one that still KOs stays a KO
+  const n = want > 0 ? Math.min(want, foe.pac) : Math.max(want, 1 - ev.hits[k]);
+  foe.pac = Math.max(0, foe.pac - n); ev.hits[k] += n; ev.total += n;
+  if (q === 'gold') applaud(d, APP_GAIN.precisu);
+  settle(d, ev, foe);
+  return n;
+}
 // leaving the ring: nothing else is lost
 export function flee(d) { if (d.over) return false; d.over = 'fled'; return true; }

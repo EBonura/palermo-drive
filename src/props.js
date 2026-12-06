@@ -1291,13 +1291,20 @@ function makePhysics(env) {
   }
 
   function collidePlayer(pc, dt = 1 / 120) {
+    stepLoose(dt);
+    const sn = Math.sin(pc.th), cs = Math.cos(pc.th);
+    collideCar(pc, sn, cs);
+  }
+  // what is flying, falling or lying broken moves on (also on foot, src/main.js, so things knocked over by a Sciarra's sweep land)
+  function stepLoose(dt) {
     simT += dt;
     if (dyn.length) for (let k = dyn.length - 1; k >= 0; k--) { const c = dyn[k]; if (c.st === 'fly') stepFly(c, dt); else if (c.st === 'fall') stepFall(c, dt); else if (c.st === 'pfly') stepPark(c, dt); }
     if (DEB.bag.n || DEB.board.n || DEB.bottle.n || leaves.length) stepDebris(dt);
     if (broken.size && (++tick % 60) === 0 && camPos) {
       for (const c of broken) if (!c.dead && simT - c.tb > 25 && c.st !== 'fly' && c.st !== 'fall' && hyp2(c.x0 - camPos.x, c.z0 - camPos.z) > 80 && hyp2(c.x - camPos.x, c.z - camPos.z) > 80) reset(c);
     }
-    const sn = Math.sin(pc.th), cs = Math.cos(pc.th);
+  }
+  function collideCar(pc, sn, cs) {
     for (let sg = 1; sg >= -1; sg -= 2) {
       const a = sg * PAX, px = pc.x + sn * a, pz = pc.z + cs * a;
       const i0 = Math.floor((px - 4) / 8), i1 = Math.floor((px + 4) / 8), j0 = Math.floor((pz - 4) / 8), j1 = Math.floor((pz + 4) / 8);
@@ -1394,6 +1401,24 @@ function makePhysics(env) {
     return tMin;
   }
   // is there a prop of one of these models (a Set) within r metres of a spot: the crowd of the beaches keeps its sunbathers off the sunbeds and the umbrella poles (src/pedestrians.js)
+  // a Sciarra opens its ring (src/sfida.js): everything loose standing in the circle (parked cars, scooters, bins, bags, boards, small objects) is knocked out of it,
+  // outward from the centre at v m/s, as if the lapa had hit it. Parked cars go quietly (no police chaos: nobody drove into them). Fixed things (trees, poles, benches) stay
+  const SWEEP = new Set(['veh', 'park', 'scooter', 'bin', 'bags', 'board', 'bits', 'object']);
+  function sweep(x, z, r, v = 10) {
+    let n = 0; const got = [];
+    for (let i = Math.floor((x - r - 4) / 8); i <= Math.floor((x + r + 4) / 8); i++) for (let j = Math.floor((z - r - 4) / 8); j <= Math.floor((z + r + 4) / 8); j++) {
+      const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
+      for (const c of lst) if (c && !c.dead && c.st === 0 && c.sp && SWEEP.has(c.sp.kind) && hyp2(c.x - x, c.z - z) < r + (c.sp.kind === 'park' || c.sp.kind === 'veh' ? 2 : 0.6) && !got.includes(c)) got.push(c);
+    }
+    for (const c of got) {
+      let nx = x - c.x, nz = z - c.z, d = hyp2(nx, nz); if (d < 1e-3) { nx = 1; nz = 0; d = 1; } nx /= d; nz /= d;
+      const pc = { x, z, th: Math.atan2(-nx, -nz), vx: -nx * v, vz: -nz * v, vf: v, vy: 0 };
+      if (c.sp.kind === 'park') { if (v >= c.sp.thr) launchParkV(c, nx, nz, v, pc.vx, pc.vz, 0.1, true); else continue; }
+      else hit(pc, c, nx, nz, 0.1, 0);
+      n++;
+    }
+    return n;
+  }
   function nearModel(x, z, r, models) {
     for (let i = Math.floor((x - r) / 8); i <= Math.floor((x + r) / 8); i++) for (let j = Math.floor((z - r) / 8); j <= Math.floor((z + r) / 8); j++) {
       const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
@@ -1469,7 +1494,7 @@ function makePhysics(env) {
       }
     }
   }
-  return { collidePlayer, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin };
+  return { collidePlayer, stepLoose, sweep, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin };
 }
 
 // ------------------------------------------------------------------ district tables (zones come from src/districts.js zoneAt)
@@ -3981,7 +4006,7 @@ export function buildProps(ctx) {
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };
-  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
+  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

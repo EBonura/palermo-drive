@@ -1049,7 +1049,7 @@ addEventListener('pd-gesture', () => { vehicle.unlockAudio?.(); horn.unlock(); }
 for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, () => horn.unlock(), { passive: true });
 // Screenshot/debug links skip the title screen.
 if (['spot', 'campos', 'debug', 'play', 'bench', 'sfida'].some(k => params.has(k))) game.state = 'play';
-sfida = createSfida({ scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: contact => slap.start(contact), parked: () => onFoot ? lastVehiclePose : null, game });
+sfida = createSfida({ scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: contact => slap.start(contact), parked: () => onFoot ? lastVehiclePose : null, sweep: (x, z, r) => propsApi.sweep?.(x, z, r) || 0, game });
 if (window.game) window.game.sfida = sfida;
 if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a fixed test ring, on the lawn of Piazza Magione unless sfidaat says where (x, z from proj) and which way the fighters face (degrees)
   const type = params.get('sfida') || 'picciottu', at = (params.get('sfidaat') || '').split(',').map(Number);
@@ -1219,7 +1219,7 @@ function frame(now) {
       // every fixed step, which can cancel the small walking displacement.
       // Foot movement already has its own wall and map-boundary collision in
       // walkPhysics; keep the vehicle-only props response out of this branch.
-      if (onFoot) { walkPhysics(STEP); vehicle.footStep(); net.pushWalker?.(car); }
+      if (onFoot) { walkPhysics(STEP); vehicle.footStep(); net.pushWalker?.(car); propsApi.stepLoose?.(STEP); }   // stepLoose: what was knocked flying (a Sciarra's sweep) still lands
       else physics(STEP);
       const high = car.agl > 3, wet = car.wet > 0.5;   // up in the air the street cannot touch the lapa (src/vehicle-air.js); on the water there are no potholes or sand
       if (!onFoot) {
