@@ -121,6 +121,10 @@ const SPRITES = { spr_grass: [0, 0, 1.3], spr_grass_b: [1, 0, 1.1], spr_oats: [2
 const SPR_LOT = ['spr_grass', 'spr_grass', 'spr_grass_b', 'spr_grass_b', 'spr_oats', 'spr_oats', 'spr_weed', 'spr_weed_b', 'spr_daisies', 'spr_daisies', 'spr_fennel', 'spr_fennel_b', 'spr_thistle', 'spr_thistle', 'spr_ailanthus', 'spr_bush', 'spr_lentisk', 'spr_pear', 'spr_pear_b', 'spr_agave'];
 const SPR_WALL = ['spr_cane', 'spr_cane_b', 'spr_cane_c', 'spr_cane', 'spr_bush', 'spr_lentisk', 'spr_bush', 'spr_pear', 'spr_pear_b', 'spr_ailanthus', 'spr_ailanthus', 'spr_weed_b', 'spr_fennel_b', 'spr_oats'];
 const SPR_CANE = ['spr_cane', 'spr_cane_b', 'spr_cane_c'];
+// in town: what comes up through the cracks at the foot of a house, along a kerb, on a lawn nobody mows
+const SPR_CRACK = ['spr_grass_b', 'spr_grass_b', 'spr_grass', 'spr_weed', 'spr_weed_b', 'spr_daisies', 'spr_oats', 'spr_thistle', 'spr_fennel_b', 'spr_ailanthus'];
+const SPR_LAWN = ['spr_daisies', 'spr_daisies', 'spr_grass_b', 'spr_grass_b', 'spr_weed', 'spr_oats', 'spr_thistle'];
+const SPR_TURN = Math.PI * 2 / 32;
 const def = (name, mb, o = {}) => { MODELS[name] = { geo: mb.geo(), mat: o.dbl ? 'dbl' : 'std', tint: !!o.tint }; };
 
 const GLASS = C('#262e35'), TYRE = C('#1a1a1c'), WHITE = C('#ffffff'), BLACKMET = C('#26262b');
@@ -380,11 +384,12 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   MODELS.macchia = { geo: treeGeo('macchia'), mat: 'tree', tint: true };
   // The weeds of the empty lots are 2D: one upright quad each, turned to the camera by its material (MATS.sprite), a cell of the strip assets/textures/sprites/scrub.png
   // (painted by tools/textures/sprites.py; SPRITES lists them)
-  for (const [n, [col, row, w]] of Object.entries(SPRITES)) {
-    const g = new THREE.BufferGeometry(), P = [], U = [], N = [], u0 = (col + 0.004) / SPRITE_COLS, u1 = (col + 0.996) / SPRITE_COLS, v0 = 1 - (row + 0.996) / SPRITE_ROWS, v1 = 1 - (row + 0.004) / SPRITE_ROWS;
-    for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push((x - 0.5) * w, y * w, 0); U.push(u0 + (u1 - u0) * x, v0 + (v1 - v0) * y); N.push(0, 1, 0); }
+  { // one model for all of them (one draw call a cell, however many kinds stand in it): a unit quad; the instance's scale is the plant's size in metres and its
+    // turn about the vertical, which a picture that always faces the camera has no use for, says which cell of the strip it shows (SPR_TURN a cell; MATS.sprite reads it back)
+    const g = new THREE.BufferGeometry(), P = [], U = [], N = [];
+    for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push(x - 0.5, y, 0); U.push(x, y); N.push(0, 1, 0); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-    MODELS[n] = { geo: g, mat: 'sprite', tint: true };
+    MODELS.spr = { geo: g, mat: 'sprite', tint: true };
   }
   // the far versions of the leaf-card models (src/treegeo.js treeGeo(name, true)): a cell further than LOD_D is drawn with them (instantiate, and the culling in onBeforeRender)
   const LO_SRC = { palm_fan_a: 'palm_fan_a', palm_fan_b: 'palm_fan_b', palm_fan_c: 'palm_fan_c', palm_date_a: 'palm_date_a', palm_date_b: 'palm_date_b', ficus: 'ficus', orange: 'orange', tree: 'tree', pine: 'stone', pine_b: 'stone_b',
@@ -696,13 +701,16 @@ function spriteMaterial() {
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\ntransformedNormal = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+{ float sI = floor( mod( atan( -instanceMatrix[ 0 ].z, instanceMatrix[ 0 ].x ) + 6.2831853, 6.2831853 ) / ${SPR_TURN.toFixed(8)} + 0.5 ), sC = mod( sI, ${SPRITE_COLS}.0 ), sR = floor( sI / ${SPRITE_COLS}.0 );
+  vMapUv = vec2( ( sC + 0.004 + uv.x * 0.992 ) / ${SPRITE_COLS}.0, 1.0 - ( sR + 0.004 + ( 1.0 - uv.y ) * 0.992 ) / ${SPRITE_ROWS}.0 ); }`)
       .replace('#include <project_vertex>', `vec4 bbO = modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
 vec3 bbU = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), bbR = normalize( cross( bbU, vec3( 0.0, 0.0, 1.0 ) ) );
 float bbF = fract( sin( dot( instanceMatrix[ 3 ].xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) < 0.5 ? -1.0 : 1.0;   // every other plant is the picture mirrored
 vec4 mvPosition = bbO + vec4( ( bbR * transformed.x * bbF + bbU * transformed.y ) * length( instanceMatrix[ 1 ].xyz ), 0.0 );
 gl_Position = projectionMatrix * mvPosition;`);
   };
-  m.customProgramCacheKey = () => 'scrub-sprite-2';
+  m.customProgramCacheKey = () => 'scrub-sprite-3';
   return m;
 }
 const MATS = {
@@ -1506,7 +1514,7 @@ function makeIndex(buildings) {
 
 // Parked cars: instanced in 100 m cells (a 500 m tile is hundreds of them: the distance cull has to be fine), and the ones the lapa moved are
 // remembered for the session by their slot (tile and original spot): tile key + ':' + x + ',' + z  ->  { x, z, h } where they stand now.
-const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100 };
+const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100, spr: 125 };   // (the 2D weeds are many and small: smaller cells, so the far ones are not drawn)
 // beyond this distance (m, to the cell's nearest instance) a mesh stops drawing into the shadow map (the shadow pass doubles what it draws). Parked cars at 60 m; [perf pass] so do the
 // things narrower than about a metre (their shadow is one to three texels of the 1024 map there, 0.31 m each, and the cell is still drawn), and the ones up to two metres at 80 m.
 const SHADOW_D = { panda: 60, punto: 60, smart: 60, van: 60,
@@ -1555,6 +1563,9 @@ function* generate(S, BUD) {
   }
 
   const bl = S.idx.bl, own = bl.slice(0, S.ownCount), inB = S.idx.inB, nearWall = S.idx.nearWall;
+  // a 2D plant (SPRITES): k scales its size, t1..t3 (0..1) vary its colour a little, warmer or greener or paler
+  const spr = (kind, x, z, k, t1, t2, t3) => { const q = SPRITES[kind]; put('spr', x, gy(x, z), z, (q[1] * SPRITE_COLS + q[0]) * SPR_TURN, q[2] * k, C('#ffffff').setRGB(0.82 + 0.3 * t1, 0.86 + 0.24 * t2, 0.74 + 0.3 * t3)); };
+  const sprPick = (list, h) => list[Math.floor(h * list.length) % list.length];
   const wallClear = (x, z, r) => !inB(x, z) && !nearWall(x, z, r);
 
   // ---------- street masks
@@ -2811,7 +2822,7 @@ function* generate(S, BUD) {
             t += 0.9 + g1 * 1.8; if (g3 > 0.78 || t > L - 0.4) continue;
             const o = 0.7 + g2 * 1.3, x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
             if (!S.inBounds(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z)) continue;
-            put(SPR_WALL[Math.floor(hash3(q * 0.9 + ax, az * 0.31, 24.4) * SPR_WALL.length) % SPR_WALL.length], x, gy(x, z), z, 0, 0.8 + 0.6 * g2, C('#ffffff').setRGB(0.82 + 0.3 * g1, 0.86 + 0.24 * g2, 0.74 + 0.3 * g3));
+            spr(sprPick(SPR_WALL, hash3(q * 0.9 + ax, az * 0.31, 24.4)), x, z, 0.8 + 0.6 * g2, g1, g2, g3);
           }
         }
       }
@@ -2837,20 +2848,96 @@ function* generate(S, BUD) {
       stats.trees_plots = pn;
       // ...and all over them, the weeds (photos of the lots of the ZEN, Brancaccio and Bonagia: dry grass and mallow everywhere, stands of canes, bramble, a prickly pear, last year's
       // wild fennel): 2D sprites (SPRITES), thicker where the clumps are, on a 3.4 m grid of fixed hashes so a lot always grows the same weeds
-      let sn = 0; const scap = 9000 * DEN, ST = 3.4;
+      let sn = 0; const scap = 14000 * DEN, ST = 3.4;
       for (let gx = Math.ceil(S.x0 / ST); gx * ST < S.x1 && sn < scap; gx++) {
         if (BUD.over()) yield;
         for (let gz = Math.ceil(S.z0 / ST); gz * ST < S.z1 && sn < scap; gz++) {
           const h1 = hash3(gx * 0.91, gz * 1.27, 15.5), n = vn(gx * ST, gz * ST);
-          if (h1 > 0.2 + 0.5 * Math.max(0, n - 0.4)) continue;   // about one cell in four: the cap below is a guard, never the limit (a cap reached would leave the far side of the tile bare)
+          if (h1 > 0.34 + 0.5 * Math.max(0, n - 0.4)) continue;   // about two cells in five: the cap below is a guard, never the limit (a cap reached would leave the far side of the tile bare)
           const h2 = hash3(gx * 1.57, gz * 0.39, 16.6), h3 = hash3(gx * 0.43, gz * 0.77, 17.7), x = (gx + h2 - 0.5) * ST, z = (gz + h3 - 0.5) * ST;
           if (!S.inBounds(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 0.4)) continue;
           const u = hash3(gx, gz, 18.8), canes = vn(gx * ST * 1.6 + 400, gz * ST * 1.6 - 170) > 0.74 && u < 0.6;   // canes come in stands (a 30 m noise), not one by one
           const list = canes ? SPR_CANE : SPR_LOT, h4 = hash3(gx * 0.27, gz * 1.91, 19.9);
-          put(list[Math.floor(hash3(gx * 1.11, gz * 0.67, 20.2) * list.length) % list.length], x, gy(x, z), z, 0, 0.7 + 0.7 * h2 * h2 + 0.15 * h4, C('#ffffff').setRGB(0.82 + 0.3 * h3, 0.86 + 0.24 * h4, 0.74 + 0.3 * h2)); sn++;
+spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 + 0.15 * h4, h3, h4, h2); sn++;
         }
       }
       stats.sprites_plots = sn;
+      // ...and all through the town, where nobody pulls them up (every photo of a Palermo street has them): at the foot of the houses, along the walls and fences, in the
+      // joint of the kerb, on the lawns and the planted strips. Small ones mostly; fewer in the old centre, where the paving is tight. Fixed hashes of the place, as above.
+      let tn = 0;
+      for (let bi = 0; bi < own.length; bi++) {                              // the foot of every house wall (0.4 m out: the shop fronts and plinths stand proud of the outline, and a weed nearer than that is buried in them)
+        if (BUD.over()) yield;
+        const ring = own[bi].outer;
+        for (let q = 0; q < ring.length; q++) {
+          const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz); if (L < 0.8) continue;
+          let nx = dz / L, nz = -dx / L; const mx = A[0] + dx / 2, mz = A[1] + dz / 2;
+          if (inB(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; if (inB(mx + nx * 0.5, mz + nz * 0.5)) continue; }   // a party wall: houses on both sides
+          const thin = oldCity(mx, mz) ? 1.5 : 1;
+          for (let t = 0, k = 0; ; k++) {
+            const h1 = hash3(A[0] * 0.41 + k, A[1] * 0.67, 31.3), h2 = hash3(A[0] * 0.23, A[1] * 0.89 + k, 32.7), h3 = hash3(k * 1.9, A[0] - A[1], 33.1);
+            t += (0.3 + h1 * 1.3) * thin; if (t > L - 0.15) break;
+            if (h3 < 0.14) { t += 2.5 * thin; continue; }                       // weeds come in runs, with clean stretches between
+            const o = 0.36 + h2 * 0.4, x = A[0] + dx * t / L + nx * o, z = A[1] + dz * t / L + nz * o;
+            if (!S.inBounds(x, z) || inB(x, z) || nearBridge(x, z) || occHit(x, z, 0.25)) continue;
+            const big = h3 > 0.93 && thin === 1;                             // now and then a real one: a fig or ailanthus sapling, fennel, a bush out of the foot of the wall
+            spr(sprPick(big ? SPR_WALL : SPR_CRACK, hash3(k * 0.7 + A[0], A[1] * 0.37, 34.4)), x, z, big ? 0.45 + 0.3 * h2 : (asphalt(x, z) ? 0.6 : 0.7) + 0.7 * h2 * h2, h1, h2, h3); tn++;
+          }
+        }
+      }
+      for (let fi = 0; fi < S.fences.length; fi++) {                         // both sides of every wall, fence and railing
+        const p = S.fences[fi].p; if (!p || p.length < 4) continue;
+        if (BUD.over()) yield;
+        for (let i = 0; i + 3 < p.length; i += 2) {
+          const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, L = hyp2(dx, dz); if (L < 2) continue;
+          const nx = -dz / L, nz = dx / L, thin = oldCity(ax, az) ? 1.5 : 1;
+          for (let t = 0, k = 0; ; k++) {
+            const h1 = hash3(ax * 0.47 + k, az * 0.61, 41.3), h2 = hash3(ax * 0.29, az * 0.83 + k, 42.7), h3 = hash3(k * 2.1, ax - az, 43.1);
+            t += (0.3 + h1 * 1.3) * thin; if (t > L - 0.2) break;
+            if (h3 < 0.16) { t += 2.5 * thin; continue; }
+            const o = (h3 < 0.62 ? 1 : -1) * (0.15 + h2 * 0.3), x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
+            if (!S.inBounds(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z) || occHit(x, z, 0.25)) continue;
+            spr(sprPick(SPR_CRACK, hash3(k * 0.9 + ax, az * 0.43, 44.4)), x, z, 0.7 + 0.7 * h2, h1, h2, h3); tn++;
+          }
+        }
+      }
+      for (const flat of S.curbs) {                                         // the joint between kerb and road: tufts, now and then
+        if (BUD.over()) yield;
+        const p = pairs(flat);
+        for (let i = 0; i < p.length - 1; i++) {
+          const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 1.5) continue;
+          const thin = oldCity(a[0], a[1]) ? 1.6 : 1;
+          for (let t = 0, k = 0; ; k++) {
+            const h1 = hash3(a[0] * 0.53 + k, a[1] * 0.71, 51.3), h2 = hash3(a[0] * 0.31, a[1] * 0.77 + k, 52.7);
+            t += (0.7 + h1 * 2.8) * thin; if (t > L) break;
+            const x = a[0] + dx * t / L + (h2 - 0.5) * 0.2, z = a[1] + dz * t / L + (h1 - 0.5) * 0.2;
+            if (!S.inBounds(x, z) || inB(x, z) || nearBridge(x, z)) continue;
+            spr(sprPick(SPR_LAWN, hash3(k * 0.6 + a[0], a[1] * 0.49, 54.4)), x, z, 0.45 + 0.55 * h2, h1, h2, h1 * h2); tn++;
+          }
+        }
+      }
+      { const lawn = yield* rasterMaskIter([S.green], S.aoi, 1), LT = 2.6;   // the lawns, medians and planted strips: daisies and long grass
+        for (let gx = Math.ceil(S.x0 / LT); gx * LT < S.x1; gx++) {
+          if (BUD.over()) yield;
+          for (let gz = Math.ceil(S.z0 / LT); gz * LT < S.z1; gz++) {
+            const h1 = hash3(gx * 0.83, gz * 1.19, 61.5); if (h1 > 0.6) continue;
+            const h2 = hash3(gx * 1.43, gz * 0.37, 62.6), h3 = hash3(gx * 0.39, gz * 0.73, 63.7), x = (gx + h2 - 0.5) * LT, z = (gz + h3 - 0.5) * LT;
+            if (!S.inBounds(x, z) || !lawn(x, z) || inB(x, z) || asphalt(x, z) || occHit(x, z, 0.3)) continue;
+            spr(sprPick(SPR_LAWN, hash3(gx * 1.07, gz * 0.61, 64.2)), x, z, 0.55 + 0.6 * h2 * h2, h3, h1 * 3, h2); tn++;
+          }
+        }
+      }
+      { const PT = 2.8;                                                     // and out of the cracks of the pavements and the paved squares, here and there
+        for (let gx = Math.ceil(S.x0 / PT); gx * PT < S.x1; gx++) {
+          if (BUD.over()) yield;
+          for (let gz = Math.ceil(S.z0 / PT); gz * PT < S.z1; gz++) {
+            const h1 = hash3(gx * 0.77, gz * 1.23, 71.5); if (h1 > 0.36) continue;
+            const h2 = hash3(gx * 1.49, gz * 0.41, 72.6), h3 = hash3(gx * 0.37, gz * 0.79, 73.7), x = (gx + h2 - 0.5) * PT, z = (gz + h3 - 0.5) * PT;
+            if (!S.inBounds(x, z) || !kerbed(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z) || occHit(x, z, 0.3) || (oldCity(x, z) && h1 > 0.16)) continue;
+            spr(sprPick(SPR_CRACK, hash3(gx * 1.03, gz * 0.63, 74.2)), x, z, 0.45 + 0.6 * h2 * h2, h3, h1 * 2.7, h2); tn++;
+          }
+        }
+      }
+      stats.sprites_town = tn;
     }
     // piazza palms: big paved squares with only a few trees get a loose ring
     let pn = 0;
@@ -3487,8 +3574,8 @@ function* instantiate(res, parent, BUD) {
       }
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
-      im.castShadow = !/^(bags|spr_\w+)$/.test(name); im.receiveShadow = true;
-      im.userData.kind = name; /* [day/night] src/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? (SPRITES[name] ? 130 + 80 * SPRITES[name][2] : 450)) * PFAR;   // (a 2D plant is drawn as far as its size carries) if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
+      im.castShadow = !/^(bags|spr)$/.test(name); im.receiveShadow = true;
+      im.userData.kind = name; /* [day/night] src/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? (name === 'spr' ? 300 : 450)) * PFAR; if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
       if (name === 'billboard') {   // its two lamps light at night like the lamps on wires (src/daynight.js reads userData.lampPts: x, ground y, z, height of the lens)
         const lp = [];
         for (let i = 0; i < n; i++) { const r = e.m[i * 5 + 3], c = Math.cos(r), s = Math.sin(r); for (const lx of BB_LAMPS) lp.push(e.m[i * 5] + lx * c + 0.94 * s, e.m[i * 5 + 1], e.m[i * 5 + 2] - lx * s + 0.94 * c, BB_LAMP_Y); }
