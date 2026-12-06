@@ -398,6 +398,38 @@ function buildVBonanno() {
 }
 BUST_LANDMARKS.push({ name: 'Fontana di Villa Bonanno', x: VBF.x, z: VBF.z, radius: 10, build: buildVBonanno, walls: ringSegs([...Array(16)].map((_, i) => [VBF.x + Math.cos(i * Math.PI / 8) * (VBF.r + 0.2), VBF.z + Math.sin(i * Math.PI / 8) * (VBF.r + 0.2)])) });
 
+// Via Magliocco: the modern fountain in the middle of the pedestrian street (OSM w552466295 "Magliocco"). Photos (Bing, livesicilia
+// "Fontana di via Magliocco"): a low rectangular basin clad in beige stone tiles with a pale cap, a taller square basin at one end that
+// spills into it, blue tiles inside, and a square jet post in the upper basin.
+const MAG = { x: -384.9, z: -661.6, f: [0.484, 0.875] };   // long axis of the OSM outline (4.3 x 4.2 m)
+TREE_CLEAR.push([MAG.x, MAG.z, 4]);
+function buildMagliocco() {
+  mats();
+  defMat('bsMagWall', 64, 64, [1.5, 1.5], (g, w, h) => {
+    g.fillStyle = '#e8dcc4'; g.fillRect(0, 0, w, h);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { const o = r % 2 ? 11 : 0; g.fillStyle = ['#c9a87c', '#c29f72', '#cfb087'][(r + c) % 3]; g.fillRect(((c * 22 + o) % 66) + 1, r * 16 + 1, 20, 14); }
+  });
+  const P = MAG, y = groundY(P.x, P.z), M = frame(P.x, y, P.z, P.f[0], P.f[1]);
+  begin(y);
+  const W = 2.1, L = 2.17, t = 0.25, h = 0.6;
+  for (const [x0, x1, z0, z1] of [[-W, W, -L, -L + t], [-W, W, L - t, L], [-W, -W + t, -L, L], [W - t, W, -L, L]]) {
+    bx('bsMagWall', M, x0, x1, -0.2, h, z0, z1, {}); bx('flat', M, x0 - 0.03, x1 + 0.03, h, h + 0.06, z0 - 0.03, z1 + 0.03, { c: '#ece6d8' });   // the low basin's walls and cap
+  }
+  bx('flat', M, -W + t, W - t, -0.2, 0.08, -L + t, L - t, { c: '#3f8fc7' });   // the blue floor
+  bx('bsWater', M, -W + t, W - t, 0.44, 0.46, -L + t, L - t, { c: '#ffffff', noao: true });
+  const u0 = 0.15, U = 1.15, H = 1.1;   // the taller square basin at the far end
+  for (const [x0, x1, z0, z1] of [[-U, U, u0, u0 + t], [-U, U, L - t, L], [-U, -U + t, u0, L], [U - t, U, u0, L]]) {
+    bx('bsMagWall', M, x0, x1, h, H, z0, z1, {}); bx('flat', M, x0 - 0.03, x1 + 0.03, H, H + 0.06, z0 - 0.03, z1 + 0.03, { c: '#ece6d8' });
+  }
+  bx('bsMagWall', M, -U + t, U - t, 0.46, h, u0 + t, L - t, {});   // its base inside the low basin
+  bx('flat', M, -U + t, U - t, h, 0.62, u0 + t, L - t, { c: '#3f8fc7' });
+  bx('bsWater', M, -U + t, U - t, 1.0, 1.02, u0 + t, L - t, { c: '#ffffff', noao: true });
+  bx('bsWater', M, -0.6, 0.6, 0.46, 1.06, u0 - 0.04, u0 - 0.02, { c: '#ffffff', noao: true });   // the spill into the low basin
+  bx('flat', M, -0.13, 0.13, 0.62, 1.6, 1.05, 1.31, { c: '#d9d2c2' });   // the jet post
+  return end('Fontana di via Magliocco');
+}
+BUST_LANDMARKS.push({ name: 'Fontana di via Magliocco', x: MAG.x, z: MAG.z, radius: 4, build: buildMagliocco, walls: ringSegs([[-387.8, -662.5], [-385.7, -658.7], [-382.0, -660.6], [-384.0, -664.5]]) });
+
 // Via Isidoro Carini: the memorial of the massacre of 3 September 1982 (Carlo Alberto dalla Chiesa, Emanuela Setti Carraro, Domenico Russo;
 // OSM "ricordo della strage di via Carini"). Photo: tripadvisor "Lapide a Memoria della Strage di Via Carini": on the beige wall of the
 // palazzo, beside a green shutter, a dark green bronze relief of figures bent over the fallen, and under it a stone panel in the three colours.
