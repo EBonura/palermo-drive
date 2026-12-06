@@ -752,11 +752,11 @@ zone('act').appendChild(callButton);
 // The touch pads walk with the forward pad and run with the CURRI pad above it (the owner, 6 Dec 2026: Cafuḍḍa went over the arrows to make room; src/mobile.js). A keyboard walks, and runs with Shift.
 // A controller's left stick is in proportion: a light push walks, a full push jogs, and RT runs (src/gamepad.js sets car.footFwd).
 // Speeds against real gait at the game's 1 unit = 1 m: a stroll is 1.4 m/s (the crowd walks at 1.1), a jog 3 to 3.5, a hard run 6 to 7, a sprinter 10.
-// The walk stays the owner's 2.8 (5 Dec, a game's brisk walk); the run was 18 m/s, 65 km/h, faster than Bolt (12.4) and a car in town (6 Dec: way too fast).
+// A game is quicker than life: walk 4, jog 6, run 10 (the owner, 6 Dec: 2.8 and 7 were way too slow; the run was once 18 m/s, way too fast). People are bumped only at a run (> 6.5).
 // Left and right turn the walker and the camera together, they never step sideways (the owner, 4 December 2026). Forward is where the camera looks; back is a slower step
 // backwards, still facing ahead, so the camera never has to swing round. A turn of the view is positive to the left.
 const FOOT_TURN = 2.4;   // rad/s
-const FOOT_WALK = 2.8, FOOT_JOG = 4.5, FOOT_RUN = 7;   // m/s, see above
+const FOOT_WALK = 4, FOOT_JOG = 6, FOOT_RUN = 10;   // m/s, see above (the owner, 6 Dec 2026: "the walk is way too slow, make both walk and run faster")
 let footTurn = 0;
 function walkPhysics(dt) {
   if (sfida?.active()) { car.vx = car.vz = car.vf = 0; return; }   // in a Sfida the walker stands on their mark (src/sfida.js)
@@ -1250,7 +1250,7 @@ function frame(now) {
   const carPos = vehicle.updateVisual(dt);
   if (onFoot) {
     const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0), moving = Math.abs(car.vf) > 0.12;
-    pedestrian.t += dt * (moving ? Math.min(3.2, 1.15 * Math.sqrt(Math.abs(car.vf))) : 0);   // walk cycles a second: a faster gait is a longer stride as well as a quicker one (the same 1.9 at the walk, 2.4 at the jog, 3 at the run; was capped at 2.3, so the run slid)
+    pedestrian.t += dt * (moving ? Math.min(3.6, 1.15 * Math.sqrt(Math.abs(car.vf))) : 0);   // walk cycles a second: a faster gait is a longer stride as well as a quicker one (the same 1.9 at the walk, 2.4 at the jog, 3 at the run; was capped at 2.3, so the run slid)
     pedestrian.sprite.position.set(car.x, floorY + footJump, car.z);
     pedestrian.shadow.position.set(car.x, floorY + 0.025, car.z);
     const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));
