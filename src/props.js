@@ -1570,7 +1570,8 @@ function* generate(S, BUD) {
 
   const bl = S.idx.bl, own = bl.slice(0, S.ownCount), inB = S.idx.inB, nearWall = S.idx.nearWall;
   // a 2D plant (SPRITES): k scales its size, t1..t3 (0..1) vary its colour a little, warmer or greener or paler
-  const spr = (kind, x, z, k, t1, t2, t3) => { const q = SPRITES[kind]; put('spr', x, gy(x, z), z, (q[1] * SPRITE_COLS + q[0]) * SPR_TURN, q[2] * k, C('#ffffff').setRGB(0.82 + 0.3 * t1, 0.86 + 0.24 * t2, 0.74 + 0.3 * t3)); };
+  // (on bare ground a weed stands 0.2 m lower: the terrain is drawn that far under the ground the game answers, src/terrain-task.js, and a plant at the answered height hung in the air)
+  const spr = (kind, x, z, k, t1, t2, t3) => { const q = SPRITES[kind]; put('spr', x, gy(x, z) - (raisedMask(x, z) || asphalt(x, z) ? 0 : 0.2), z, (q[1] * SPRITE_COLS + q[0]) * SPR_TURN, q[2] * k, C('#ffffff').setRGB(0.82 + 0.3 * t1, 0.86 + 0.24 * t2, 0.74 + 0.3 * t3)); };
   const sprPick = (list, h) => list[Math.floor(h * list.length) % list.length];
   const wallClear = (x, z, r) => !inB(x, z) && !nearWall(x, z, r);
 
