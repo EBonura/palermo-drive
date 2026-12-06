@@ -5,6 +5,7 @@ import { prewarmAudio } from './audio-recover.js';   // first: wraps AudioContex
 import { SHADE, CHUNKS0 } from './shading.js';   // cheaper shader chunks, before anything compiles (src/shading.js)
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { PLACE_STREETS } from './place-streets.js';
 import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear, groundY,
   Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer } from './core.js';
 import { hooks, typing } from './core.js';
@@ -318,6 +319,7 @@ for (const r of D.roads) {
     if (DRIVABLE.has(r.k)) roadVerts.push([a[0], a[1], Math.atan2(b[0] - a[0], b[1] - a[1])]);
   }
 }
+for (const [n, x0, z0, x1, z1, w] of PLACE_STREETS) streets.addSeg([x0, z0, x1, z1, n, w], x0, z0, x1, z1);   // squares OSM leaves unnamed (src/place-streets.js)
 
 // ---------- world streaming (src/world.js) ----------
 // Streams the whole-city tiles around the camera: terrain, streets, buildings, per-tile walls/road names/road vertices.
