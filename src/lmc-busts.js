@@ -91,3 +91,37 @@ function buildGlauco() {
   return end('Fontana del Glauco');
 }
 BUST_LANDMARKS.push({ name: 'Fontana del Glauco (Villa Trabia)', x: GLAUCO[0], z: GLAUCO[1], radius: 5, build: buildGlauco, walls: ringSegs([...Array(16)].map((_, i) => [GLAUCO[0] + Math.cos(i * Math.PI / 8) * 3.8, GLAUCO[1] + Math.sin(i * Math.PI / 8) * 3.8])) });
+
+// Padre Pio in Piazza Magione (OSM n12248207482; photo: Flickriver "Palermo, Piazza Magione, Padre Pio"): a painted statue of the friar, brown habit and grey beard, on a block of
+// rough stone under a little timber shelter (four square posts, a gabled roof of old tiles), a tall climber-covered hedge behind it and round bushes either side, on the grass of the piazza.
+// The statue is one generic friar, not a portrait; which way it faces is not verified (here: away from the hedge, to the open piazza).
+const PIO = [{ x: 682, z: 121, f: [0, 1] }];
+for (const p of PIO) TREE_CLEAR.push([p.x, p.z, 3.2]);
+function friar(M) {
+  const HAB = '#6a4a33', SKIN = '#d4a986';
+  cyl('flat', 0.2, 0.3, 1.12, 10, { M, p: [0, 0, 0], c: HAB });   // the habit
+  cyl('flat', 0.19, 0.2, 0.05, 10, { M, p: [0, 0.62, 0], c: '#e6dccb' });   // the white cord
+  sphere('flat', 0.23, { M, p: [0, 1.18, 0], ky: 0.55, c: HAB, seg: 8 });   // shoulders and the short cape
+  cyl('flat', 0.13, 0.17, 0.16, 8, { M, p: [0, 1.22, -0.05], c: '#5d402c' });   // the hood down at the back
+  sphere('flat', 0.11, { M, p: [0, 1.42, 0.01], ky: 1.12, c: SKIN, seg: 8 });   // the head
+  sphere('flat', 0.085, { M, p: [0, 1.35, 0.06], ky: 1.1, c: '#a29b92', seg: 7 });   // the beard
+  cyl('flat', 0.05, 0.06, 0.4, 6, { M: mul(M, tr(0.2, 1.05, 0.08)), p: [0, 0, 0], rx: -0.9, rz: -0.3, c: HAB });   // the right arm raised in blessing
+  sphere('flat', 0.045, { M, p: [0.27, 1.32, 0.33], c: SKIN, seg: 6 });
+  cyl('flat', 0.05, 0.06, 0.38, 6, { M: mul(M, tr(-0.2, 1.05, 0.04)), p: [0, 0, 0], rx: -0.5, rz: 2.7, c: HAB });   // the left arm at the side
+}
+function buildPio(P) {
+  mats();
+  const y = groundY(P.x, P.z), M = frame(P.x, y, P.z, P.f[0], P.f[1]), WOOD = '#6e5640', TILE = '#8d4f36';
+  begin(y);
+  bx('flat', M, -0.75, 0.75, -0.2, 0.32, -0.6, 0.6, { c: '#b8ab8f' }); bx('flat', M, -0.5, 0.5, 0.32, 0.62, -0.38, 0.38, { c: '#c4b89c' });   // the rough stone base
+  friar(mul(M, tr(0, 0.62, 0)));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx('flat', M, sx * 0.72 - 0.06, sx * 0.72 + 0.06, 0, 2.45, sz * 0.58 - 0.06, sz * 0.58 + 0.06, { c: WOOD });   // the posts
+  for (const sz of [-1, 1]) bx('flat', M, -0.85, 0.85, 2.38, 2.5, sz * 0.58 - 0.05, sz * 0.58 + 0.05, { c: WOOD });   // the beams
+  for (const sx of [-1, 1]) bx('flat', mul(M, mul(tr(sx * 0.5, 2.72, 0), rotY(0))), -0.06, 0.06, -0.06, 0.06, -0.85, 0.85, { c: WOOD });
+  for (const sx of [-1, 1]) { const R = mul(M, tr(sx * 0.48, 2.73, 0)); box('flat', 1.12, 0.07, 1.6, { M: R, p: [0, 0, 0], rz: sx * -0.6, c: TILE }); }   // the two roof slopes
+  box('flat', 0.12, 0.1, 1.66, { M, p: [0, 3.02, 0], c: '#7a4430' });   // the ridge
+  for (const [x, z, r, k] of [[0, -1.3, 1.5, 1.2], [-1.2, -1.0, 1.1, 1.3], [1.2, -1.0, 1.1, 1.3]]) sphere('flat', r, { M, p: [x, r * k * 0.8, z], ky: k, c: '#3e5a2e', seg: 8 });   // the hedge behind
+  for (const sx of [-1, 1]) sphere('flat', 0.6, { M, p: [sx * 1.35, 0.42, 0.15], ky: 0.75, c: '#4b6a34', seg: 7 });   // the bushes either side
+  return end('Padre Pio');
+}
+for (const P of PIO) BUST_LANDMARKS.push({ name: 'Padre Pio (Piazza Magione)', x: P.x, z: P.z, radius: 3, build: () => buildPio(P), walls: ringSegs([[P.x - 0.85, P.z - 0.7], [P.x + 0.85, P.z - 0.7], [P.x + 0.85, P.z + 0.7], [P.x - 0.85, P.z + 0.7]]) });
