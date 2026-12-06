@@ -20,6 +20,7 @@
 // front of the model faces the Politeama along the axis that also carries the Settimo and Cottone monuments). The Settimo monument is the 5.8 m square railing in the OSM fences (-461.8, -1010.3).
 // The Cottone monument has no OSM node: it stands on that axis at the centre of Piazza Castelnuovo (Commons geotag of the piazza 38.12456619 N 13.35530334 E).
 import * as THREE from 'three';
+import { TREE_CLEAR } from './tree-clear.js';
 import {
   PI, bx, box, cyl, lathe, sphere, cone, panel, extrude, gridMesh, part, begin, end, defMat, mul, tr, rotY, frame, initShared,
   noiseDots, streaks, RNG, groundRange, groundY, balus, gable,
@@ -654,6 +655,32 @@ export const SENZATETTO = { name: 'I Senzatetto (Civiletti)', x: SENZ[0], z: SEN
 export const LAVORO = { name: 'Lavoro (Civiletti)', x: LAV[0], z: LAV[1], radius: 6, skipIds: [], build: buildLavoro, walls: sq(LAV[0], LAV[1], 1.1) };
 export const BALILLA = { name: 'Balilla', x: BAL[0], z: BAL[1], radius: 4, skipIds: [], build: buildBalilla, walls: sq(BAL[0], BAL[1], 0.6) };
 
+// Il David, in the garden on the south side of the Politeama (OSM n5334038176): a young man in green bronze crouched on rocks in a round basin with plants, leaning forward, one knee down
+// (photo: dreamstime "Teil des Theaters Politeama ... mit einer Statue eines jungen Mannes"; looked at only). The pose is from the photo; its sculptor and the exact basin size are not verified.
+const DAV = [-420.0, -1002.0], DAVN = [-0.285, 0.958];   // facing away from the theatre
+TREE_CLEAR.push([DAV[0], DAV[1], 3.2]);
+function buildDavid() {
+  setup();
+  defMat('pzWater', 0, 0, [1, 1], null, { roughness: 0.15, metalness: 0.1, color: '#5f7f86' });
+  const gy = groundY(DAV[0], DAV[1]); begin(gy);
+  const M = frame(DAV[0], gy, DAV[1], DAVN[0], DAVN[1]), R = 1.9;
+  for (let i = 0; i < 16; i++) { const a = i * PI / 8; bx('pzMar', mul(M, mul(tr(Math.cos(a) * R, 0, Math.sin(a) * R), rotY(-a - PI / 2))), -0.39, 0.39, -0.2, 0.42, -0.14, 0.14, { c: i % 2 ? '#d6d2c6' : '#e0dccf', noao: true }); }   // the low white rim
+  cyl('pzWater', R - 0.1, R - 0.1, 0.3, 16, { M, p: [0, 0, 0], c: '#ffffff', noao: true });
+  for (const [x, z, r, k] of [[0, 0, 0.85, 0.6], [0.55, 0.3, 0.55, 0.6], [-0.5, 0.35, 0.5, 0.55], [0.2, -0.55, 0.6, 0.5]]) sphere('flat', r, { M, p: [x, 0.15, z], ky: k, c: '#9a8f80', seg: 7 });   // the rocks
+  for (const [x, z, r] of [[1.0, -0.3, 0.42], [-0.95, -0.1, 0.38], [0.7, 0.8, 0.32], [-0.6, -0.8, 0.4], [-0.1, 1.0, 0.3], [0.9, 0.35, 0.3]]) sphere('flat', r, { M, p: [x, 0.38, z], ky: 0.75, c: ['#5b7a3c', '#6c8a45', '#4a6833'][Math.floor((x + 2) * 3) % 3], seg: 6 });   // the plants round him
+  const B = mul(M, tr(0, 0.62, 0)), S = sculptor(B, 'pzBron');
+  const SK = ['#7fa08c', '#55705f', '#33443a'];
+  S.chain([[0.11, 0.5, -0.06], [0.14, 0.08, 0.14], [0.16, 0.05, -0.34]], [0.085, 0.065, 0.045], SK, 7); S.ball([0.16, 0.04, -0.4], [0.045, 0.03, 0.08], SK);   // the right leg, knee down
+  S.chain([[-0.11, 0.5, -0.06], [-0.15, 0.72, 0.34], [-0.15, 0.06, 0.42]], [0.085, 0.065, 0.045], SK, 7); S.ball([-0.15, 0.04, 0.48], [0.05, 0.03, 0.09], SK);   // the left leg, knee up
+  S.loft([[0, 0.46, -0.08, 0.17, 0.11], [0, 0.66, 0.0, 0.16, 0.1], [0, 0.86, 0.1, 0.19, 0.11], [0, 0.98, 0.18, 0.2, 0.11], [0, 1.03, 0.22, 0.07, 0.06]], SK, 10, 0.03);   // the body, bent forward
+  for (const s of [-1, 1]) S.chain([[s * 0.19, 0.97, 0.18], [s * 0.26, 0.74, 0.42], [s * 0.17, 0.5, 0.6]], [0.05, 0.042, 0.032], SK, 6);   // the arms reaching down in front
+  S.limb([0, 1.03, 0.22], [0, 1.09, 0.3], 0.04, 0.038, SK);
+  S.ball([0, 1.15, 0.36], [0.085, 0.1, 0.095], SK, 1); S.ball([0, 1.2, 0.33], [0.09, 0.06, 0.09], SK, 1);   // the head bowed and the hair
+  return end('Il David');
+}
+const davRim = () => [...Array(12)].map((_, i) => [DAV[0] + Math.cos(i * PI / 6) * (R0 + 0.15), DAV[1] + Math.sin(i * PI / 6) * (R0 + 0.15)]), R0 = 1.9;
+export const DAVID = { name: 'Il David (Politeama)', x: DAV[0], z: DAV[1], radius: 3, skipIds: [], build: buildDavid, walls: davRim().map((p, i, a) => [...p, ...a[(i + 1) % a.length]]) };
+
 // ---------------------------------------------------------------------------------------------------
 // Chiosco Ribaudo: the cream Liberty kiosk at the corner of the piazza (OSM w204272307, 5.0 x 3.9 m), its long side to the square and the palazzo behind it: an eight sided body with canted
 // corners on a grey marble foot, a tall door under an ogee arch on the front (windows over the marble on the sides), the name board over them, a broad canopy with rounded ends on scrolled
@@ -743,4 +770,4 @@ function buildRibaudo() {
 }
 export const RIBAUDO = { name: 'Chiosco Ribaudo', x: (KIO[0][0] + KIO[2][0]) / 2, z: (KIO[0][1] + KIO[2][1]) / 2, radius: 8, skipIds: ['w204272307'], build: buildRibaudo };
 
-export const PIAZZA = [TEMPIETTO, SETTIMO, COTTONE, NAUTICA, SENZATETTO, LAVORO, BALILLA, RIBAUDO];
+export const PIAZZA = [TEMPIETTO, SETTIMO, COTTONE, NAUTICA, SENZATETTO, LAVORO, BALILLA, DAVID, RIBAUDO];
