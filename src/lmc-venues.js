@@ -180,6 +180,7 @@ function palmeWalls() {
 }
 // no tree in front of the Ecomuseo's board
 TREE_CLEAR.push([DEPOT.c[0] + DEPOT.n[0] * (DEPOT.hd + 6), DEPOT.c[1] + DEPOT.n[1] * (DEPOT.hd + 6), 7]);
+for (const u of [-8, 0, 8]) TREE_CLEAR.push([DEPOT.c[0] + DEPOT.n[0] * (DEPOT.hd + 15) + DEPOT.n[1] * u, DEPOT.c[1] + DEPOT.n[1] * (DEPOT.hd + 15) - DEPOT.n[0] * u, 6]);   // and the street trees at the kerb of Via Messina Marine in front of it
 // no tree on the track, the pitch or the stands
 for (const s of [-66, -33, 0, 33, 66]) TREE_CLEAR.push([PALME.c[0] + PA.a[0] * s, PALME.c[1] + PA.a[1] * s, 58]);
 

@@ -235,35 +235,51 @@ const ORATORI_PORTO = {
 };
 
 // =====================================================================================================
-// Chiesa e Collegio di Santa Maria della Sapienza (r6201052.0): no photo found. A plain college block round a court, a stone portal in the middle of the 29 m edge on the open side.
+// Chiesa e Collegio di Santa Maria della Sapienza (r6201052.0). Photos (Bing Images, Dec 2026: "Palermo Chiesa di Santa Maria della Sapienza", Alamy; "EX CHIESA E COLLEGIO DELLA SAPIENZA",
+// Piazza Magione): the church front is honey stone in two orders, pilasters, a portal under a pediment, a window over it, a narrower upper order with volutes either side and a triangular
+// pediment on top; the college round it is a plain ochre block with rows of windows. The front stands in the middle of the 29 m edge on the open side.
 // =====================================================================================================
 const SA = { id: 'r6201052.0', p: [717.9, 116.8, 744, 97.9, 762, 120.6, 764.4, 123.7, 767.2, 127.3, 761.2, 132.4, 754.3, 138.3, 745.9, 145.5], holes: [[732.4, 113.5, 748.6, 130.7, 755, 126.2, 738.7, 108.6]], mid: [753, 109.3], n: [0.784, -0.621] };
-const SH = 12.4, SW = 9, SPH = 10.2;
+const SH = 12.4, SW = 11, SPH = 16.6, SO = 7.6, SUW = 6.4;   // the front: SW wide, the lower order up to SO, the upper SUW wide up to the pediment's foot at SPH - 2
+function sapienzaShape() {
+  const s = new THREE.Shape(), h = SW / 2, u = SUW / 2;
+  s.moveTo(-h, 0); s.lineTo(h, 0); s.lineTo(h, SO); s.lineTo(u + 1.6, SO); s.quadraticCurveTo(u + 0.2, SO + 0.4, u, SO + 2.2); s.lineTo(u, SPH - 2); s.lineTo(u + 0.3, SPH - 2);
+  s.lineTo(0, SPH); s.lineTo(-u - 0.3, SPH - 2); s.lineTo(-u, SPH - 2); s.lineTo(-u, SO + 2.2); s.quadraticCurveTo(-u - 0.2, SO + 0.4, -u - 1.6, SO); s.lineTo(-h, SO); s.lineTo(-h, 0);
+  return s;
+}
 function paintSapienzaFront(g, w, h) {
-  const T = tools(g, w, h, SW, SPH, -SW / 2), { R, arch, tri } = T, ST = '#c2a47a', STD = '#a6875f';
+  const T = tools(g, w, h, SW, SPH, -SW / 2), { R, arch, tri } = T, ST = '#cfae7c', STD = '#ab8a5c', LT = '#e0c597';
   g.fillStyle = ST; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 60, 2, 8401, ['rgba(150,110,60,0.10)', 'rgba(255,245,215,0.08)']);
-  paintAshlar(g, w, h, SW, SPH, 0.4, 1.0, ST, '#8f7550', 8402, 1.5, 0.07);
-  R(-1.6, 0.0, 1.6, 4.8, STD); R(-1.35, 0.0, 1.35, 4.6, ST); arch(0, 0.0, 4.0, 2.2, '#1e1612'); R(-1.9, 4.8, 1.9, 5.2, '#b6986c'); tri(-2.1, 2.1, 5.2, 0.9, STD);
-  R(-0.9, 6.1, 0.9, 9.0, STD); R(-0.65, 6.35, 0.65, 8.7, '#2b3238'); R(-1.3, 5.6, 1.3, 6.1, STD); R(-1.2, 9.0, 1.2, 9.4, STD); tri(-1.4, 1.4, 9.4, 0.7, STD);
-  for (const s of [-1, 1]) R(s * 4.2 - 0.3, 0, s * 4.2 + 0.3, SPH, STD);
-  weather(g, w, h, T, 8403, { patch: '#a98a64', patches: 3, blots: 20, streaks: 24, ledges: [5.2] });
+  paintAshlar(g, w, h, SW, SPH, 0.45, 1.1, ST, '#94784f', 8402, 1.5, 0.07);
+  R(-SW / 2, 0, SW / 2, 0.9, STD);
+  for (const x of [-5.1, -3.0, 3.0, 5.1]) { R(x - 0.35, 0.9, x + 0.35, SO - 0.6, LT); R(x + 0.35, 0.9, x + 0.45, SO - 0.6, 'rgba(60,45,30,0.3)'); }
+  R(-SW / 2, SO - 0.6, SW / 2, SO, LT); R(-SW / 2, SO - 0.75, SW / 2, SO - 0.6, STD);
+  R(-1.7, 0.9, 1.7, 5.0, LT); arch(0, 0.9, 4.6, 2.4, '#3d2a1c'); R(-1.2, 0.9, 1.2, 2.2, '#4a3523'); tri(-2.1, 2.1, 5.0, 1.0, LT); R(-2.1, 5.0, 2.1, 5.25, STD);
+  for (const x of [-4.05, 4.05]) { R(x - 0.6, 2.4, x + 0.6, 4.6, STD); R(x - 0.45, 2.55, x + 0.45, 4.45, '#2b3238'); }   // the niches
+  for (const x of [-2.6, 2.6]) { R(x - 0.3, SO, x + 0.3, SPH - 2.2, LT); }
+  R(-1.0, SO + 1.0, 1.0, SO + 4.4, STD); arch(0, SO + 1.2, SO + 4.3, 1.6, '#2b3238'); tri(-1.3, 1.3, SO + 4.5, 0.6, LT);
+  R(-SUW / 2 - 0.3, SPH - 2.3, SUW / 2 + 0.3, SPH - 2.0, LT);
+  g.strokeStyle = STD; g.lineWidth = Math.max(2, T.sx * 0.25); g.beginPath(); g.moveTo(T.X(-SUW / 2), T.Y(SPH - 1.95)); g.lineTo(T.X(0), T.Y(SPH - 0.15)); g.lineTo(T.X(SUW / 2), T.Y(SPH - 1.95)); g.stroke();
+  g.fillStyle = '#2b3238'; g.beginPath(); g.arc(T.X(0), T.Y(SPH - 1.15), 0.35 * T.sx, 0, 7); g.fill();   // the oculus in the pediment
+  for (const s of [-1, 1]) { g.fillStyle = LT; g.beginPath(); g.arc(T.X(s * (SUW / 2 + 0.9)), T.Y(SO + 0.9), 0.5 * T.sx, 0, 7); g.fill(); }   // the volutes' scrolls
+  weather(g, w, h, T, 8403, { patch: '#b29468', patches: 3, blots: 22, streaks: 26, ledges: [SO, 5.25] });
 }
 const SAPIENZA = {
   name: 'Chiesa e Collegio di Santa Maria della Sapienza', x: 742, z: 122, radius: 42, skipIds: [SA.id],
   build: () => {
     initShared();
     const { toW } = mkFrame(SA.mid, SA.n), pts = pairsOf(SA.p), holes = [pairsOf(SA.holes[0])], gr = groundRange(pts);
-    const y0 = Math.min(groundY(...toW(-4, 1)), groundY(...toW(4, 1)), groundY(...toW(0, 1)));
+    const y0 = Math.min(groundY(...toW(-5, 1)), groundY(...toW(5, 1)), groundY(...toW(0, 1)));
     const F = frame(SA.mid[0], y0, SA.mid[1], SA.n[0], SA.n[1]), at = (x, y, z) => mul(F, tr(x, y, z));
-    defMat('saF', 384, 384, [SW, SPH], paintSapienzaFront);
+    defMat('saF', 384, 576, [SW, SPH], paintSapienzaFront);
     defMat('saW', 128, 256, [4.5, SH], (g, w, h) => paintBay(g, w, h, SH, { base: '#d6b98c', plinth: '#a98a62', cornice: '#dcc79e', frame: '#c4a77c', patch: '#b59870', rows: [2.0, 6.6], wh: 2.8, seed: 8421 }));
     begin(y0);
     shell('saW', pts, holes, y0, SH, { lo: Math.min(gr.lo, y0) - 1.5, roof: '#a39a8c', cc: '#dcc79e' });
-    extrude('saF', rectFront(SW, SPH), 0.5, { M: at(0, 0, -0.1), uv: 'keep', uvk: [1 / SW, 1 / SPH], uvo: [0.5, 0], noao: true });
-    bx('flat', F, -SW / 2 - 0.2, SW / 2 + 0.2, SPH - 0.1, SPH + 0.3, -0.1, 0.6, { c: '#cdb184', noao: true });
+    extrude('saF', sapienzaShape(), 0.5, { M: at(0, 0, -0.1), uv: 'keep', uvk: [1 / SW, 1 / SPH], uvo: [0.5, 0], noao: true });
+    bx('flat', F, -SW / 2 - 0.2, SW / 2 + 0.2, SO - 0.1, SO + 0.25, -0.1, 0.6, { c: '#d9bd8e', noao: true });   // the cornice between the orders
     const o = end('Chiesa e Collegio di Santa Maria della Sapienza'); o.userData.solids = [[SA.p, SA.holes, y0 + SH]]; return o;
   },
 };
 
-// Oratori di Porto e Riporto and the Sapienza have no reference photo, so they are built but not registered (ORATORI_PORTO, SAPIENZA): the standing rule is not to draw a front we cannot check.
-export const BATCH_G = [ORATORIO_SANTA_CITA, MADONNA_REMEDI];
+// The Oratori di Porto e Riporto have no reference photo, so they are built but not registered (ORATORI_PORTO): the standing rule is not to draw a front we cannot check.
+export const BATCH_G = [ORATORIO_SANTA_CITA, MADONNA_REMEDI, SAPIENZA];

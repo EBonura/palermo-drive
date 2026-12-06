@@ -93,9 +93,9 @@ function clipZ(L, zmax) {   // a ring of [x, z] cut at z = zmax (keeps z <= zmax
 }
 const hash = (c, k) => { const s = Math.sin((c + 1) * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
 
-function makeChurch([id, name, flat, fr, bh, hc]) {
+function makeChurch([id, name, flat, fr, bh, hc, st]) {
   const ring = pairsOf(flat), [mx, mz, nx, nz, L] = fr;
-  const style = hash(hc, 1) < 0.5 ? 'baroque' : hash(hc, 1) < 0.78 ? 'gothic' : 'plain';
+  const style = st || (hash(hc, 1) < 0.5 ? 'baroque' : hash(hc, 1) < 0.78 ? 'gothic' : 'plain');   // (a row may name its style, read from photos of the real front)
   const FW = Math.max(9, Math.min(L, style === 'baroque' ? 28 : style === 'gothic' ? 20 : 15));
   const toW = (x, z) => [mx + x * nz + z * nx, mz - x * nx + z * nz];
   const toL = (p) => { const dx = p[0] - mx, dz = p[1] - mz; return [dx * nz - dz * nx, dx * nx + dz * nz]; };
