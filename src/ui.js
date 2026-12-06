@@ -931,6 +931,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       list: () => STATIONS.map(x => ({ id: x.id, name: x.name, genre: x.sub[lang === 'it' ? 0 : 1].split(' · ')[0] })),
       rights: () => S.stationRights[lang === 'it' ? 0 : 1],
       play: id => { setOpt('radioStation', id); getRadio?.()?.unlock(); },
+      on: () => { const r = getRadio?.(); return r ? (r.enabled ? r.station : null) : (st.radio === 'off' ? null : (STATIONS.find(x => x.id === st.radioStation) || STATIONS[0])?.id || null); },   // the station the game is already playing (none when the radio is off)
     } });
   { const wc = screens.welcome.querySelector('.pd-wel'), own = garageScene.panel; garageScene.setPanel(() => (cur === 'welcome' ? (wc?.offsetWidth || 0) * vp.z : own?.())); }   // the turntable frames the ride left of whichever panel is up
 
