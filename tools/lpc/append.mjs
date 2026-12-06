@@ -1,10 +1,10 @@
 // Adds the given cast entries to the atlas that is already built, without rebuilding the rest: ONLY=wanderer,wanderer_tweed node tools/lpc/append.mjs (an entry number in place of a type: ONLY=106,70)
-// REDO=1 paints entries that are already there again, in the cells they have (after a change to how they are drawn).
+// REDO=1 paints entries that are already there again, in the cells they have (after a change to how they are drawn); with NEWONLY=1 as well it only adds the cells they did not have (new poses).
 // The full build (build.mjs) needs the generator's clone for the layers of every type; this one only needs the layers of the entries it adds. The entries must be the LAST ones of VARIANTS
 // (assets/peds/sprites.js) so the cell numbers of everyone else stay as they are. It keeps the cell size and the crop of the existing atlas (12, 8 of the 64 px frame, found by matching a known figure).
 import fs from 'fs'; import path from 'path';
 import { sharp, ROOT } from './lib.mjs'; import { stackOf } from './cast.mjs'; import { personFrames } from './frames.mjs';
-const { VARIANTS } = await import(path.join(ROOT, 'assets/peds/sprites.js'));
+const { VARIANTS, EXTRA_POSE, SIT_TOO } = await import(path.join(ROOT, 'assets/peds/sprites.js'));
 const OUT = process.argv[2] || path.join(ROOT, 'assets/peds/lpc'), ONLY = (process.env.ONLY || '').split(',').filter(Boolean), CX0 = 12, CY0 = 8, DI = { front: 0, back: 1, left: 2 };
 if (!ONLY.length) throw new Error('say which entries: ONLY=id,id');
 const index = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'))), [CW, CH] = index.cell, cols = index.cols;
@@ -14,12 +14,12 @@ for (const id of ONLY) for (const e of /^\d+$/.test(id) ? [+id] : VARIANTS.flatM
   if (e < 0) throw new Error('no such entry ' + id);
   if (index.entries[e] && Object.keys(index.entries[e].cells).length) {
     if (!process.env.REDO) { console.log(id, 'is already in the atlas (entry', e + '); REDO=1 paints it again in the cells it has'); continue; }
-    const sp = VARIANTS[e], r = await personFrames(stackOf(sp, e), { drink: !!sp.drink && !sp.chair, sit: !!sp.sit, ride: !!sp.ride, dance: !!sp.dance });
-    for (const dir of ['front', 'back', 'left']) for (let pose = 0; pose < 8; pose++) { const n = index.entries[e].cells[DI[dir] * 8 + pose], f = r.frames[dir + pose]; if (n != null && f) redo.push([n, f]); else if (n == null && f) cells.push([e, DI[dir] * 8 + pose, f]); }   // a pose the entry has no cell for yet (the ride pose): a new cell at the end
+    const sp = VARIANTS[e], r = await personFrames(stackOf(sp, e), { drink: !!sp.drink && !sp.chair, sit: !!sp.sit || SIT_TOO(sp), ride: !!sp.ride, dance: !!sp.dance, extra: EXTRA_POSE(sp) });
+    for (const dir of ['front', 'back', 'left']) for (let pose = 0; pose < 8; pose++) { const n = index.entries[e].cells[DI[dir] * 8 + pose], f = r.frames[dir + pose]; if (n != null && f) { if (!process.env.NEWONLY) redo.push([n, f]); } else if (n == null && f) cells.push([e, DI[dir] * 8 + pose, f]); }   // a pose the entry has no cell for yet (the ride pose): a new cell at the end
     continue;
   }
   if (e !== index.entries.length) throw new Error(`${id} is entry ${e} but the atlas has ${index.entries.length}: only the last entries of VARIANTS can be appended, in order`);
-  const sp = VARIANTS[e], r = await personFrames(stackOf(sp, e), { drink: !!sp.drink && !sp.chair, sit: !!sp.sit, ride: !!sp.ride, dance: !!sp.dance });
+  const sp = VARIANTS[e], r = await personFrames(stackOf(sp, e), { drink: !!sp.drink && !sp.chair, sit: !!sp.sit || SIT_TOO(sp), ride: !!sp.ride, dance: !!sp.dance, extra: EXTRA_POSE(sp) });
   index.entries.push({ id: sp.id, cells: {} });
   for (const dir of ['front', 'back', 'left']) for (let pose = 0; pose < 8; pose++) if (r.frames[dir + pose]) cells.push([e, DI[dir] * 8 + pose, r.frames[dir + pose]]);
 }

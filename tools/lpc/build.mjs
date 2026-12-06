@@ -4,7 +4,7 @@
 import fs from 'fs'; import path from 'path';
 import { sharp, creditsOf, ROOT, HERE, CLONE, defFile, DEFS } from './lib.mjs';
 import { stackOf } from './cast.mjs'; import { personFrames, mergePair, swapPose } from './frames.mjs'; import { castJs } from './castjs.mjs';
-const { VARIANTS } = await import(path.join(ROOT, 'assets/peds/sprites.js'));
+const { VARIANTS, EXTRA_POSE, SIT_TOO } = await import(path.join(ROOT, 'assets/peds/sprites.js'));
 const OUT = process.argv[2] || path.join(ROOT, 'assets/peds/lpc'), ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null, DI = { front: 0, back: 1, left: 2 };
 const list = [], allUsed = [];
 for (let e = 0; e < VARIANTS.length; e++) {
@@ -16,7 +16,7 @@ for (let e = 0; e < VARIANTS.length; e++) {
     const sw = {}; for (const k of Object.keys(b.frames)) sw[k] = b.frames[k.slice(0, -1) + swapPose(+k.slice(-1))] || b.frames[k];
     frames = mergePair(a.frames, sw, 4);
   } else {
-    const P = stackOf(sp, e), r = await personFrames(P, { drink: !!sp.drink && !sp.chair, sit: !!sp.sit && !P.noSit, ride: !!sp.ride }); frames = r.frames; allUsed.push(...r.used);
+    const P = stackOf(sp, e), r = await personFrames(P, { drink: !!sp.drink && !sp.chair, sit: (!!sp.sit || SIT_TOO(sp)) && !P.noSit, ride: !!sp.ride, extra: EXTRA_POSE(sp) }); frames = r.frames; allUsed.push(...r.used);
   }
   list.push({ sp, frames });
   if (e % 20 === 0) console.log('entry', e, sp.id);
