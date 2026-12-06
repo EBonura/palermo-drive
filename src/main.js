@@ -1039,7 +1039,7 @@ addEventListener('pd-gesture', () => { vehicle.unlockAudio?.(); horn.unlock(); }
 for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, () => horn.unlock(), { passive: true });
 // Screenshot/debug links skip the title screen.
 if (['spot', 'campos', 'debug', 'play', 'bench', 'sfida'].some(k => params.has(k))) game.state = 'play';
-sfida = createSfida({ scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: contact => slap.start(contact), game });
+sfida = createSfida({ scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: contact => slap.start(contact), parked: () => onFoot ? lastVehiclePose : null, game });
 if (window.game) window.game.sfida = sfida;
 if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a fixed test ring, on the lawn of Piazza Magione unless sfidaat says where (x, z from proj) and which way the fighters face (degrees)
   const type = params.get('sfida') || 'picciottu', at = (params.get('sfidaat') || '').split(',').map(Number);
@@ -1049,7 +1049,7 @@ if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a
     if (++tries > 40) return;
     if (game.state !== 'play') return setTimeout(go, 500);
     if (!onFoot) { car.th = a0; setOnFoot(true); }
-    if (!onFoot || !sfida.start(type, { x: x0, z: z0, a: deg * Math.PI / 180 })) setTimeout(go, 500);
+    if (!onFoot || !sfida.start(type, { x: x0, z: z0, a: deg * Math.PI / 180, trans: true })) setTimeout(go, 500);
   };
   const a0 = deg * Math.PI / 180, px = x0 - Math.cos(a0) * 6.6, pz = z0 + Math.sin(a0) * 6.6;   // the vehicle parks right by the ring (the owner, 6 Dec 2026), just outside the chalk on the far side from the camera, along the fight
   placeAt(px, pz, a0); if (world) world.teleport(px, pz, () => { placeAt(px, pz, a0); setTimeout(go, 800); }); else setTimeout(go, 800);   // th given: exactly there, not the nearest road
