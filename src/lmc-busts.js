@@ -379,6 +379,25 @@ function buildDiga() {
 }
 BUST_LANDMARKS.push({ name: 'Faro della Diga Foranea', x: DIGA.x, z: DIGA.z, radius: 3, build: buildDiga, walls: ringSegs([...Array(10)].map((_, i) => [DIGA.x + Math.cos(i * Math.PI / 5) * 1.35, DIGA.z + Math.sin(i * Math.PI / 5) * 1.35])) });
 
+// Villa Bonanno: the big fountain by the Cathedral (OSM w1185594972, a water circle 9.7 m across the radius). Photos: Comune di Palermo and
+// balarm "Lavori di riqualificazione alla fontana di Villa Bonanno": a wide shallow pool painted pale blue inside, a low pale rim, a heap of
+// stones in the middle, small round planters standing in the water.
+const VBF = { x: -529.9, z: 368.2, r: 9.4 };
+TREE_CLEAR.push([VBF.x, VBF.z, 10.5]);
+function buildVBonanno() {
+  mats();
+  const P = VBF, gs = [...Array(8)].map((_, i) => groundY(P.x + Math.cos(i * Math.PI / 4) * P.r, P.z + Math.sin(i * Math.PI / 4) * P.r)), y = (Math.min(...gs) + Math.max(...gs)) / 2, drop = y - Math.min(...gs) + 0.3;
+  const M = frame(P.x, y, P.z, 0, 1);
+  begin(y);
+  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, rr = P.r + Math.sin(a * 3) * 0.5, side = 2 * rr * Math.tan(Math.PI / 28); bx('flat', mul(M, mul(tr(Math.cos(a) * rr, 0, Math.sin(a) * rr), rotY(-a - Math.PI / 2))), -side / 2 - 0.06, side / 2 + 0.06, -drop, 0.42, -0.22, 0.22, { c: i % 2 ? '#d6d2c8' : '#cfcbc0' }); }   // the low rim, gently lobed
+  cyl('flat', P.r - 0.1, P.r - 0.1, 0.12, 28, { M, p: [0, -0.02, 0], c: '#8fb9c9' });   // the pale blue floor
+  cyl('bsWater', P.r - 0.2, P.r - 0.2, 0.03, 28, { M, p: [0, 0.24, 0] });   // the shallow water
+  for (const [rx, ry, rz, r, k] of [[0, 0.3, 0, 1.8, 0.45], [0.4, 0.7, 0.2, 1.1, 0.5], [-0.3, 1.0, -0.1, 0.6, 0.7]]) sphere('flat', r, { M, p: [rx, ry, rz], ky: k, c: '#a39e92', seg: 7 });   // the heap of stones
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; cyl('flat', 0.6, 0.6, 0.55, 10, { M, p: [Math.cos(a) * 5.2, 0.05, Math.sin(a) * 5.2], c: '#d9d5cb' }); sphere('flat', 0.5, { M, p: [Math.cos(a) * 5.2, 0.75, Math.sin(a) * 5.2], ky: 0.7, c: '#5f7f3e', seg: 6 }); }   // the planters
+  return end('Fontana di Villa Bonanno');
+}
+BUST_LANDMARKS.push({ name: 'Fontana di Villa Bonanno', x: VBF.x, z: VBF.z, radius: 10, build: buildVBonanno, walls: ringSegs([...Array(16)].map((_, i) => [VBF.x + Math.cos(i * Math.PI / 8) * (VBF.r + 0.2), VBF.z + Math.sin(i * Math.PI / 8) * (VBF.r + 0.2)])) });
+
 // Via Isidoro Carini: the memorial of the massacre of 3 September 1982 (Carlo Alberto dalla Chiesa, Emanuela Setti Carraro, Domenico Russo;
 // OSM "ricordo della strage di via Carini"). Photo: tripadvisor "Lapide a Memoria della Strage di Via Carini": on the beige wall of the
 // palazzo, beside a green shutter, a dark green bronze relief of figures bent over the fallen, and under it a stone panel in the three colours.
