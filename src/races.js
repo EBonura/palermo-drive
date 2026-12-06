@@ -41,9 +41,20 @@ function makeTrack(T) {
   for (let pass = 0; pass < (T.closed ? 3 : 1); pass++) for (let i = N - 1 + (T.closed ? N : 0); i >= 0; i--) {
     const j = W(i), k = W(i + 1); vcap[j] = Math.min(vcap[j], Math.sqrt(vcap[k] * vcap[k] + 2 * 7 * SS * ds));
   }
+  // the turning points: where the line doubles back on itself (an out-and-back on a dual carriageway turns round at each end), at least 120 m apart. Checkpoints stand there so
+  // that the line cannot be cut short by turning round early, and a checkpoint is never shown just before a turn on the carriageway the lapa will only take after it
+  const cusps = [];
+  for (let i = 0; i < N; i++) {
+    const a = Math.atan2(tx[W(i - 4)], tz[W(i - 4)]), b = Math.atan2(tx[W(i + 4)], tz[W(i + 4)]);
+    let d = b - a; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+    if (d > 2.4 && (T.closed || (i > 4 && i < N - 5))) {
+      const s = i * ds, last = cusps[cusps.length - 1];
+      if (last && s - last.s < 120) { if (d > last.d) { last.s = s; last.d = d; } } else cusps.push({ s, d });
+    }
+  }
   const A = { x: 0, z: 0, tx: 0, tz: 1, cap: 60 };
   const trk = {
-    closed: T.closed, w: T.w, L, ds, N,
+    closed: T.closed, w: T.w, L, ds, N, cusps: cusps.map(c => c.s),
     at(s) {
       let i, u;
       if (T.closed) { s = ((s % L) + L) % L; i = Math.floor(s / ds); u = s / ds - i; }
@@ -54,11 +65,14 @@ function makeTrack(T) {
       A.x = x[i] + (x[j] - x[i]) * u; A.z = z[i] + (z[j] - z[i]) * u;
       let a = tx[i] + (tx[j] - tx[i]) * u, b = tz[i] + (tz[j] - tz[i]) * u; const l = Math.hypot(a, b) || 1; A.tx = a / l; A.tz = b / l; A.cap = Math.min(vcap[i], vcap[j]); return A;
     },
-    // arc length of the nearest point within +-win m of hint; -1 when the lapa is further than maxD from the line there
-    project(px, pz, hint, win, maxD) {
+    // arc length of the nearest point within +-win m of hint; -1 when the lapa is further than maxD from the line there. With a direction of travel (hx, hz), the parts of the
+    // line that run against it are left out: where the line comes back on itself a few metres away (the other carriageway of an out-and-back) the lapa would otherwise be
+    // taken for one going backwards on the leg it has already driven, and its progress would run back to the start (the "Giri al Campus" checkpoint that never counted)
+    project(px, pz, hint, win, maxD, hx = 0, hz = 0) {
       const c = Math.round(hint / ds), r = Math.ceil(win / ds); let best = 1e12, bi = -1;
       for (let k = -r; k <= r; k++) {
         const i = T.closed ? W(c + k) : c + k; if (i < 0 || i >= N) continue;
+        if ((hx || hz) && tx[i] * hx + tz[i] * hz < -0.35) continue;
         const d = (x[i] - px) ** 2 + (z[i] - pz) ** 2; if (d < best) { best = d; bi = T.closed ? c + k : i; }
       }
       if (bi < 0 || best > maxD * maxD) return -1;
@@ -249,9 +263,13 @@ export function createRaces(X) {
     stage = null;                                                  // the race owns the staged things now
     const total = def.kind === 'laps' ? def.laps * trk.L : trk.L - 2;
     R = { slot, def, trk, rivals: S.rivals, crowd: S.crowd, spec: S.spec, escorts: S.escorts, state: 'prep', t: 0, clock: 0, total: 0, prevS: 0, laps: def.kind === 'laps' ? def.laps : 1, finishS: total, cps: [], cpi: 0, rank: 1, done: false, hudT: 0, tcount: 0, resultT: 0, order: 0, sulky: !!def.sulky };
-    // checkpoints: four a lap (the line included), three on a sprint plus the finish
-    const per = def.kind === 'laps' ? 4 : 4;
-    for (let k = 1; k <= per * R.laps; k++) R.cps.push(k * (total / (per * R.laps)));
+    // checkpoints: four a lap (the line included), three on a sprint plus the finish; the turning points of the line first, then the longest stretches halved
+    {
+      const L0 = def.kind === 'laps' ? trk.L : total, one = trk.cusps.filter(s => s > 60 && s < L0 - 60).concat([L0]);
+      while (one.length < 4) { let g = 0, gi = 0; one.forEach((s, i) => { const d = s - (i ? one[i - 1] : 0); if (d > g) { g = d; gi = i; } }); one.splice(gi, 0, (gi ? one[gi - 1] : 0) + g / 2); }
+      for (let l = 0; l < R.laps; l++) for (const s of one) R.cps.push(l * L0 + s);
+      R.cps[R.cps.length - 1] = total;
+    }
     X.setPhase('race');
     X.calls.hideBeacon(); if (startRing) startRing.show(false);
     { const tp = X.TRACKS[def.id].pts; let gp = tp.slice(); for (let l = 1; l < R.laps; l++) gp = gp.concat(tp.slice(2)); X.guide.path(gp, { fixed: true }); }   // the guide arrow and the minimap follow the racing line
@@ -277,11 +295,23 @@ export function createRaces(X) {
     S.t += dt;
     crowdUpdate(S.crowd, S.clock, S.state !== 'prep');
     if (S.escorts) escortsUpdate(S.escorts, dt, S, S.state === 'race' || S.state === 'finish');
-    // player progress along the line (a signed, unwrapped distance)
-    const ps = trk.project(car.x, car.z, S.prevS, 70, 60);
+    // player progress along the line (a signed, unwrapped distance), on the parts of the line that go the way the lapa is moving
+    // (the way it moves is taken from where it was 2 m ago, not from its speed, which is near nothing in a three point turn; standing still it makes no progress)
+    if (S.mx === undefined) { S.mx = car.x; S.mz = car.z; S.hx = 0; S.hz = 0; }
+    const mv = Math.hypot(car.x - S.mx, car.z - S.mz), moved = mv >= 2 && mv < 80;
+    if (mv >= 2) { if (moved) { S.hx = (car.x - S.mx) / mv; S.hz = (car.z - S.mz) / mv; } S.mx = car.x; S.mz = car.z; }
+    const hx = S.hx, hz = S.hz;
+    const ps = moved ? trk.project(car.x, car.z, S.prevS, 70, 60, hx, hz) : -1;
     if (ps >= 0) {
       let d = ps - S.prevS; if (trk.closed) { if (d > trk.L / 2) d -= trk.L; else if (d < -trk.L / 2) d += trk.L; }
       S.total += d; S.prevS = ps;
+    }
+    // a checkpoint is also counted when the lapa passes through its hoop going the right way, wherever the line has put its progress: the hoop never lies
+    if (S.state === 'race' && S.cpi < S.cps.length) {
+      const cs = S.cps[S.cpi], g = trk.at(cs);
+      if (S.total < cs && Math.hypot(car.x - g.x, car.z - g.z) < Math.max(HOOP_R + 4, trk.w + 4) && (!(hx || hz) || hx * g.tx + hz * g.tz > -0.2 || trk.cusps.some(c => Math.abs(c - (trk.closed ? ((cs % trk.L) + trk.L) % trk.L : cs)) < 1))) {
+        S.total = cs; S.prevS = trk.closed ? ((cs % trk.L) + trk.L) % trk.L : cs;
+      }
     }
     if (S.state === 'count') {
       const n = 3 - Math.floor(S.t - 0.3);
