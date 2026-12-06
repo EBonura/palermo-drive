@@ -1044,11 +1044,11 @@ if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a
   const go = () => {
     if (++tries > 40) return;
     if (game.state !== 'play') return setTimeout(go, 500);
-    if (!onFoot) setOnFoot(true);
+    if (!onFoot) { car.th = a0; setOnFoot(true); }
     if (!onFoot || !sfida.start(type, { x: x0, z: z0, a: deg * Math.PI / 180 })) setTimeout(go, 500);
   };
-  const a0 = deg * Math.PI / 180, px = x0 - Math.cos(a0) * 10, pz = z0 + Math.sin(a0) * 10;   // the vehicle parks 10 m off the ring, on the far side from the camera, so it never stands on a mark
-  placeAt(px, pz); if (world) world.teleport(px, pz, () => { placeAt(px, pz); setTimeout(go, 800); }); else setTimeout(go, 800);
+  const a0 = deg * Math.PI / 180, px = x0 - Math.cos(a0) * 6.6, pz = z0 + Math.sin(a0) * 6.6;   // the vehicle parks right by the ring (the owner, 6 Dec 2026), just outside the chalk on the far side from the camera, along the fight
+  placeAt(px, pz, a0); if (world) world.teleport(px, pz, () => { placeAt(px, pz, a0); setTimeout(go, 800); }); else setTimeout(go, 800);   // th given: exactly there, not the nearest road
   if (window.game) window.game.sfida = sfida;
 }
 // ---------- game modes and multiplayer (src/missions.js, src/online/online.js) ----------
@@ -1251,13 +1251,13 @@ function frame(now) {
   if (onFoot) {
     const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0), moving = Math.abs(car.vf) > 0.12;
     pedestrian.t += dt * (moving ? Math.min(3.2, 1.15 * Math.sqrt(Math.abs(car.vf))) : 0);   // walk cycles a second: a faster gait is a longer stride as well as a quicker one (the same 1.9 at the walk, 2.4 at the jog, 3 at the run; was capped at 2.3, so the run slid)
-    pedestrian.sprite.position.set(car.x, floorY + footJump, car.z);
+    pedestrian.sprite.position.set(car.x, floorY + footJump + (sfida?.lift() || 0), car.z);
     pedestrian.shadow.position.set(car.x, floorY + 0.025, car.z);
     const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));
     let dir = 1, flip = false;
     if (Math.abs(rel) < Math.PI / 4) dir = 0;
     else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2;
-    else { dir = 1; flip = rel > 0; }
+    else { dir = 1; flip = rel < 0; }   // the side cell faces left: flip it when the camera sees the person's right side (was rel > 0, so side views faced backwards)
     const phase = Math.floor(pedestrian.t * 4) % 4; let cell = moving ? 3 + phase * 3 + dir : dir;
     slap.update(game.state === 'pause' ? 0 : dt, car.x, floorY + footJump, car.z, car.th);
     // during a swing the sprite shows the swing sheet (when this person has one)
