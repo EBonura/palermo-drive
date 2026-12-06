@@ -15,11 +15,13 @@ import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvas
 import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school plots: school ground floors (src/lmc-schools.js)
 import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from './probe.js';
-import { makeClutter, HABIT, CLUTTER } from './clutter.js';   // AC units, dishes, pots and washing on the balconies and walls
+import { makeClutter, HABIT, CLUTTER } from './clutter.js';
+import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, ROOF_COUNT } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
 import * as workPool from './work-pool.js';
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/pub-fronts.js) doors: see pubSign below
 
 const CL = makeClutter({ KIT: LID.kit, BLANK: LID.blank, col: c => new THREE.Color(c) });
+const TER = makeTerrace({ THREE, LID, CL, inPoly });   // [rooftops] terrace life: casotti, tank clusters, aerials, dishes, solar heaters, washing (src/roofs.js)
 const RC = new THREE.Color(), ROOF_BASE_FLAT = new THREE.Color('#d3ccbf'), ROOF_BASE_TILE = new THREE.Color('#7d7f80');   // roof tints: the photo colour over the base colour of the roof texture
 const GRPV = Array.from({ length: 32 }, () => new THREE.Vector2(0, 1));
 GROUP_SPAN.forEach((s, i) => GRPV[i].set(s[0], s[1]));   // uGrp[index] = (first layer, count)
@@ -259,6 +261,7 @@ const STYLES = {
 };
 // The old town: which zones, the palette of its plaster (real albedo before the 1.3 of the build; terracotta, salmon, ochre, cream, grey), and its ground floors by kind of street.
 const OLDZ = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg', 'politeama', 'stazione']);
+const CORE_Z = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg']), TILE_KEYS = new Set(['bar', 'n19', 'res', 'low', 'lib']);   // [rooftops] the historic core, and the styles that are tiled there
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
 const OLD_PAL = ['#ae6a52', '#b87258', '#a46048', '#cb9a86', '#c48c7a', '#c9a064', '#d0aa70', '#bf9158', '#d6bf84', '#dcc896', '#d2b672', '#dcd1ba', '#d6cbb4', '#bcb09c', '#aea492', '#d0a99c', '#a2745a', '#b5b8a4', '#e4dfd2', '#c29c70', '#8f8474', '#9a8c7c'].map(C);
 const PW_RAILS = [['rail_s', 2.2], ['rail_m', 2], ['rail_x', 2], ['rail_c', 1.6], ['rail_a', 1.6], ['rail_g', .8]];   // balcony rails of the post-war blocks
@@ -575,6 +578,14 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       const hw = (v1 - v0) / 2; rise = Math.min(hw * 0.42, 3.2);
       if (rise < 0.9) pitched = false;
       else { const mid = (u0 + u1) / 2, half = Math.max(0, (u1 - u0) / 2 - hw); ridge = { ua: mid - half, ub: mid + half, vm: (v0 + v1) / 2 }; }
+    }
+    // [rooftops] the old town is tiled: a hipped ring of coppi round any footprint (and its courtyards), the middle a terrace at ridge height (src/roofs.js)
+    let hipRing = null;
+    if (!pitched && B.tileP && area >= 18 && area < 15000 && outerPts.length <= 90 && hh(outerPts[0][0] * 0.37 + 5.1, outerPts[0][1] * 0.61 + 2.3) < B.tileP) {
+      const rr = [simplifyRing(outerPts)]; for (const h of holes || []) { const q = pairs(h); if (signedArea(q) > 0) q.reverse(); rr.push(simplifyRing(q)); }
+      let f = fitRing(rr, 6 + 2.5 * hh(outerPts[0][0], outerPts[0][1]));
+      if (!f && !(holes || []).length) { rr[0] = outerPts; f = fitRing(rr, 6); }   // the straightened outline folded: try the walls as they are
+      if (f) { let dm = 0; for (const R of f.inner) for (const p of R) dm = Math.max(dm, p[2]); hipRing = { rings: rr, inner: f.inner, pitch: 0.36 + 0.1 * hh(outerPts[0][1], outerPts[0][0]) }; rise = dm * hipRing.pitch; pitched = true; }
     }
     if (pitched) stats.tiled++; else stats.flat++;
     const parH = pitched ? 0 : S.parapet;
@@ -945,6 +956,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         const x0 = ax - ux * sA, z0 = az - uz * sA, x1 = bx + ux * sB, z1 = bz + uz * sB, ix0 = x0 - nx * t, iz0 = z0 - nz * t, ix1 = x1 - nx * t, iz1 = z1 - nz * t;
         gbuf.q([ix0, yTop, iz0, 0, 0, .85], [ix1, yTop, iz1, len / 4, 0, .85], [ix1, yTop + parH, iz1, len / 4, parH / 4, 1], [ix0, yTop + parH, iz0, 0, parH / 4, 1], -nx, 0, -nz, L.blank, col);
         gbuf.q([x0, yTop + parH, z0, 0, 0, 1], [x1, yTop + parH, z1, 1, 0, 1], [ix1, yTop + parH, iz1, 1, .2, 1], [ix0, yTop + parH, iz0, 0, .2, 1], 0, 1, 0, L.blank, B.stone);
+        if (B.roofRail && kind !== 'court') {   // [rooftops] a railing on the parapet: the post-war terraces are used (washing, chairs), so the low parapet carries a rail
+          const rl0 = B.roofRail, rl = L[rl0], rc = rl0 === 'rail_s' ? B.slab : white, rb = yTop + parH, rt = rb + 0.75, xm0 = x0 - nx * t / 2, zm0 = z0 - nz * t / 2, xm1 = x1 - nx * t / 2, zm1 = z1 - nz * t / 2, wu = len / 1.6;
+          ch.r.q([xm0, rb, zm0, 0, 0, 1], [xm1, rb, zm1, wu, 0, 1], [xm1, rt, zm1, wu, 0.75, 1], [xm0, rt, zm0, 0, 0.75, 1], nx, 0, nz, rl, rc);
+        }
       }
     }
 
@@ -1004,7 +1019,24 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         const k = B.roofK, V = i => [all[i].x, yTop, all[i].y, all[i].x / 3.5, all[i].y / 3.5, k];
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
       } catch (e) { /* skip broken ring */ }
-      if (!S.ruin && !S.silo) roofProps(gbuf, outerPts, hp, yTop, area, r);
+      if (!S.ruin && !S.silo) { if (ROOFS && !S.ind && !B.school) TER.terrace(gbuf, ch.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, pw: !!S.pwf || S.pal === 'pw' }); else roofProps(gbuf, outerPts, hp, yTop, area, r); }
+    } else if (hipRing) {
+      const lay = B.pitchLay ?? LID.tiles;
+      try {   // the flat roof at the eave, under the slopes: covers the few decimetres where the straightened outline parts from the walls
+        const hp = rings.slice(1).map(h => h.pts), contour = outerPts.map(p => new THREE.Vector2(p[0], p[1])), hs = hp.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
+        const tris = THREE.ShapeUtils.triangulateShape(contour, hs), all = contour.concat(...hs), V = i => [all[i].x, yTop - 0.02, all[i].y, all[i].x / 3, all[i].y / 3, 0.8];
+        for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), lay, B.roofColP || B.roofCol);
+      } catch (e) { /* skip */ }
+      ringSlopes(gbuf, hipRing.rings, hipRing.inner, yTop, hipRing.pitch, lay, B.roofColP || B.roofCol, B.roofK);
+      try {   // the middle: a terrace at ridge height on a deep block, a ridge on a narrow wing
+        const io = hipRing.inner[0], ih = hipRing.inner.slice(1), pc = hipRing.pitch;
+        const contour = io.map(p => new THREE.Vector2(p[0], p[1])), hs = ih.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
+        const tris = THREE.ShapeUtils.triangulateShape(contour, hs), allP = io.concat(...ih), k = B.roofK, V = i => [allP[i][0], yTop + allP[i][2] * pc, allP[i][1], allP[i][0] / 3.5, allP[i][1] / 3.5, k];
+        for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
+        const ia = Math.abs(signedArea(io)) - ih.reduce((s, h) => s + Math.abs(signedArea(h)), 0);
+        let flat = true; for (const p of allP) if (Math.abs(p[2] - allP[0][2]) > 0.05) { flat = false; break; }
+        if (ia > 60 && flat) TER.terrace(gbuf, ch.r, io, ih, yTop + allP[0][2] * pc, ia, io[0][0] * 131.7 + io[0][1] * 71.3, { col: B.col });
+      } catch (e) { /* skip broken ring */ }
     } else {
       const { ua, ub, vm } = ridge, lay = B.pitchLay ?? (B.greyRoof ? LID.tiles_grey : LID.tiles), k = B.roofK;
       const RP = p => { const u = p[0] * ax + p[1] * az, uc = Math.min(ub, Math.max(ua, u)); return [uc * ax - vm * az, uc * az + vm * ax, uc]; };
@@ -1116,6 +1148,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         B.terrLay = LID.terrace; B.pitchLay = LID.tiles_grey;
         B.roofCol = tint(RC, ROOF_BASE_FLAT).multiplyScalar(0.97 + 0.06 * r()); B.roofColP = tint(RC, ROOF_BASE_TILE).multiplyScalar(0.97 + 0.06 * r());
       }
+      // [rooftops] who gets the coppi ring roof: the palazzi and houses of the historic core (most of them), of the 19th c. town round it (about half), and the hill borgate
+      if (ROOFS && !S.church && !S.ind && !S.ruin && !Z.beach && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && TILE_KEYS.has(key)) B.tileP = CORE_Z.has(zone) ? 0.86 : OLDZ.has(zone) ? 0.45 : Z.town ? 0.6 : 0;
+      if (ROOFS && !B.old && (S.pwf || key === 'pal' || key === 'blk' || key === 'pw') && hh(cx * 0.61 + 3.7, cz * 0.43 + 9.1) < 0.45) B.roofRail = B.pr ? B.pr[0] : S.rail;   // [rooftops] a rail on top of the parapet
+      if (ROOFS && (B.old || B.tileP) && !S.ind && !S.ruin && !Z.beach) { B.pitchLay = LID.tiles; B.roofColP = coppiTint(THREE, hh(cx * 0.83 + 1.9, cz * 0.47 + 7.7), hh(cx * 0.29, cz * 1.13)); }   // [rooftops] old-town roofs are coppi: terracotta, whatever grey the 2012-13 orthophoto gives them
       let stackY;
       const ni0 = BDBG ? B.ch.m.ni + B.ch.r.ni : 0;
       for (const [flat, holes, roofY, stacked] of solids) {
