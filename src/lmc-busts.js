@@ -156,3 +156,24 @@ function buildMeli() {
   return end('Giovanni Meli');
 }
 BUST_LANDMARKS.push({ name: 'Monumento a Giovanni Meli', x: MELI.x, z: MELI.z, radius: 3, build: buildMeli, walls: ringSegs([[MELI.x - 0.85, MELI.z - 0.85], [MELI.x + 0.85, MELI.z - 0.85], [MELI.x + 0.85, MELI.z + 0.85], [MELI.x - 0.85, MELI.z + 0.85]]) });
+
+// The memorial of the Strage della Circonvallazione (16 June 1982; OSM n11551801094) on Viale Regione Siciliana: a white marble stele with a rounded top on a stepped base faced
+// with blue and white tiles, a plaque on the front, against the low wall of the verge under a tall oleander hedge (photos: PalermoToday, "Strage della Circonvallazione", 2015-2023).
+// Its size is read from the photos (people beside it); which way it faces is taken from the road beside it.
+const CIRC = { x: -5729, z: -6621, f: [0.894, -0.447] };   // facing the service road
+TREE_CLEAR.push([CIRC.x, CIRC.z, 2]);
+function buildCirc() {
+  mats();
+  defMat('bsTile', 64, 32, [0.5, 0.25], (g, w, h) => { for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 16) { g.fillStyle = ((x + y) / 16) % 2 ? '#f2f4f6' : '#2f64b8'; g.fillRect(x, y, 16, 16); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x + 6, y + 6, 4, 4); } });
+  const P = CIRC, y = groundY(P.x, P.z), M = frame(P.x, y, P.z, P.f[0], P.f[1]), W = '#eeebe4';
+  begin(y);
+  bx('flat', M, -0.85, 0.85, -0.3, 0.12, -0.45, 0.45, { c: '#cfcbc2' });   // the foot
+  bx('bsTile', M, -0.7, 0.7, 0.12, 0.6, -0.32, 0.32, {});   // the tiled block
+  bx('flat', M, -0.74, 0.74, 0.6, 0.66, -0.36, 0.36, { c: W });
+  box('bsPlate', 0.9, 0.38, 0.02, { M, p: [0, 0.17, 0.33], uv: 'keep' });   // the plaque on the front
+  bx('bsMarble', M, -0.3, 0.3, 0.66, 1.45, -0.08, 0.08, { c: W });   // the stele
+  cyl('bsMarble', 0.3, 0.3, 0.16, 12, { M, p: [0, 1.45, -0.08], rx: Math.PI / 2, c: W });   // its rounded top (the lower half sits in the stele)
+  for (const s of [-1, 1]) { cyl('flat', 0.16, 0.12, 0.3, 8, { M, p: [s * 1.05, 0, 0.1], c: '#a85a3a' }); sphere('flat', 0.22, { M, p: [s * 1.05, 0.4, 0.1], ky: 0.8, c: '#4f7a38', seg: 6 }); }   // potted plants
+  return end('Strage della Circonvallazione');
+}
+BUST_LANDMARKS.push({ name: 'Strage della Circonvallazione', x: CIRC.x, z: CIRC.z, radius: 2.5, build: buildCirc, walls: ringSegs([[CIRC.x - 0.85, CIRC.z - 0.45], [CIRC.x + 0.85, CIRC.z - 0.45], [CIRC.x + 0.85, CIRC.z + 0.45], [CIRC.x - 0.85, CIRC.z + 0.45]]) });
