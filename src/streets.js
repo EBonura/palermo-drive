@@ -43,15 +43,24 @@ export const TEX = {
     speckle(g, S, 5000, ['rgba(255,255,255,0.10)', 'rgba(0,0,0,0.09)'], 1, 3);
     for (let i = 0; i < 5; i++) { g.fillStyle = `rgba(60,55,48,${rnd(0.06, 0.14)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(10, 35), rnd(8, 25), 0, 0, 7); g.fill(); }
   }, 3),
-  sidewalk: canvasTex(512, (g, S) => { // pale grey stone slabs
-    g.fillStyle = '#8d8e86'; g.fillRect(0, 0, S, S);
-    const n = 4, w = S / n;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const v = rnd(-9, 9); g.fillStyle = `rgb(${[193, 195, 184].map(x => Math.round(x + v))})`;
-      g.fillRect(i * w + 2, j * w + 2, w - 4, w - 4);
+  sidewalk: canvasTex(512, (g, S) => {
+    // Worn grey stone slabs in running courses, as on the city's real pavements (billiemi and lava stone, patched with asphalt, stained): mid grey, never pale or clean
+    g.fillStyle = '#55554f'; g.fillRect(0, 0, S, S);
+    const rows = 4, h = S / rows;
+    for (let j = 0; j < rows; j++) {
+      const cuts = []; let x = 0; while (x < S - 70) { x += rnd(80, 190); if (x < S - 60) cuts.push(x); }
+      let x0 = 0; for (const x1 of [...cuts, S]) {
+        const patch = Math.random() < 0.04, v = rnd(-13, 13), c = patch ? [101, 100, 96] : [131 + rnd(-3, 5), 129, 121];
+        g.fillStyle = `rgb(${c.map(q => Math.round(q + v))})`; g.fillRect(x0 + 1.5, j * h + 1.5, x1 - x0 - 3, h - 3);
+        if (!patch && Math.random() < 0.3) { g.fillStyle = `rgba(60,58,52,${rnd(0.08, 0.2)})`; g.fillRect(x0 + 1.5, j * h + 1.5, x1 - x0 - 3, h - 3); }   // a slab weathered darker
+        x0 = x1;
+      }
     }
-    speckle(g, S, 6000, ['rgba(0,0,0,0.12)', 'rgba(255,255,255,0.10)'], 1, 2);
-    for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(40,35,30,${rnd(0.05, 0.12)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(10, 40), rnd(8, 30), 0, 0, 7); g.fill(); }
+    speckle(g, S, 9000, ['rgba(0,0,0,0.13)', 'rgba(255,255,255,0.08)'], 1, 2);
+    g.strokeStyle = 'rgba(30,30,28,0.3)'; g.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) { g.beginPath(); let x = rnd(0, S), y = rnd(0, S); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += rnd(-35, 35); y += rnd(10, 40); g.lineTo(x, y); } g.stroke(); }   // cracked slabs
+    for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(25,22,20,${rnd(0.07, 0.17)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(8, 42), rnd(6, 30), rnd(0, 3), 0, 7); g.fill(); }   // stains
+    for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(20,20,20,0.35)'; g.beginPath(); g.arc(rnd(0, S), rnd(0, S), rnd(1.2, 2.6), 0, 7); g.fill(); }   // old gum
   }, 2),
   median: canvasTex(256, (g, S) => { // the concrete strip between the two roadways of a dual carriageway: cast slabs, grey, not a pavement
     g.fillStyle = '#6f706b'; g.fillRect(0, 0, S, S);
