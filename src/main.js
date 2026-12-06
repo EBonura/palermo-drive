@@ -211,7 +211,7 @@ renderer.shadowMap.enabled = true;
 // PCFSoftShadowMap was folded into PCFShadowMap in r182 (PCFShadowMap is the soft one now). [perf pass]
 renderer.shadowMap.type = +THREE.REVISION >= 182 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-gradeRenderer(renderer);   // the Filtru style picks the tone mapping mode (src/grade.js)
+gradeRenderer(renderer);   // the Filtru style rides on the exposure uniform while drawing, so switching costs nothing (src/grade.js)
 renderer.toneMappingExposure = 0.85;
 
 const HAZE = new THREE.Color('#a9c4da'); // distance haze, towards the hazed-blue mountains
