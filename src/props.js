@@ -2862,57 +2862,57 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
         }
       }
       stats.sprites_plots = sn;
-      // ...and all through the town, where nobody pulls them up (every photo of a Palermo street has them): at the foot of the houses, along the walls and fences, in the
-      // joint of the kerb, on the lawns and the planted strips. Small ones mostly; fewer in the old centre, where the paving is tight. Fixed hashes of the place, as above.
+      // ...and in the streets of the town, the way the photos of Palermo pavements show them (Via Nazario Sauro, Via degli Emiri, Via Titone): never sprinkled over the
+      // slabs. They grow in two LINES, the joint at the foot of the wall and the kerb edge of the pavement, as low clumps that touch and run for some metres, and only on
+      // the stretches nobody tends: whole blocks are clean, then one is overgrown. The strip where people walk stays bare, but for a broken patch here and there.
+      // negl(): how neglected a place is, 0..1 (a 50 m noise with a 17 m one over it); the weeds start above a threshold that is higher where the town is denser.
       let tn = 0;
-      for (let bi = 0; bi < own.length; bi++) {                              // the foot of every house wall (0.4 m out: the shop fronts and plinths stand proud of the outline, and a weed nearer than that is buried in them)
+      const negl = (x, z) => 0.7 * vn(x + 310, z - 120) + 0.3 * vn(x * 3 - 90, z * 3 + 40);
+      const wild = (x, z) => { const th = oldCity(x, z) ? 0.62 : builtUp(x, z) > 0.6 ? 0.52 : 0.43; return Math.max(0, Math.min(1, (negl(x, z) - th) / 0.16)); };   // 0 = tended, 1 = overgrown
+      const SPR_LOW = ['spr_grass', 'spr_grass_b', 'spr_grass_b', 'spr_oats', 'spr_grass', 'spr_weed', 'spr_daisies', 'spr_grass_b'];
+      // a line of clumps from (ax, az) along (dx, dz) of length L, pushed o0..o1 to the side (nx, nz): runs of touching tufts, gaps between, thicker where it is wilder
+      const line = (ax, az, dx, dz, L, nx, nz, o0, o1, sz, seed, ok) => {
+        for (let t = 0.2 + hash3(ax * 0.37, az * 0.53, seed) * 0.8, k = 0; t < L - 0.15; k++) {
+          const x0 = ax + dx * t / L, z0 = az + dz * t / L, w = wild(x0, z0);
+          if (w <= 0) { t += 2.5; continue; }
+          const run = vn(x0 * 9 + seed * 7, z0 * 9 - seed * 3);              // a 5.5 m noise: where on the line the clumps sit
+          if (run < 0.62 - 0.3 * w) { t += 0.9; continue; }
+          const h1 = hash3(ax * 0.41 + k, az * 0.67, seed + 0.3), h2 = hash3(ax * 0.23, az * 0.89 + k, seed + 1.7), h3 = hash3(k * 1.9, ax - az, seed + 2.1);
+          const o = o0 + (o1 - o0) * h2, x = x0 + nx * o, z = z0 + nz * o;
+          t += 0.3 + h1 * 0.55;                                              // close enough to touch: a clump, not a row of single plants
+          if (!S.inBounds(x, z) || inB(x, z) || nearBridge(x, z) || occHit(x, z, 0.2) || (ok && !ok(x, z))) continue;
+          const big = h3 > 0.955 && w > 0.5 && sz > 0.6;                     // in the worst stretches a real one: ailanthus or fig sapling, fennel, a bush
+          spr(sprPick(big ? SPR_WALL : h3 < 0.2 ? SPR_CRACK : SPR_LOW, hash3(k * 0.7 + ax, az * 0.37, seed + 3.4)), x, z, big ? 0.45 + 0.3 * h2 : sz * (0.6 + 0.5 * w * h1 + 0.35 * h2 * h2), h1, h2, h3); tn++;
+        }
+      };
+      for (let bi = 0; bi < own.length; bi++) {                              // the foot of the house walls (0.36 m out: shop fronts and plinths stand proud of the outline)
         if (BUD.over()) yield;
         const ring = own[bi].outer;
         for (let q = 0; q < ring.length; q++) {
           const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz); if (L < 0.8) continue;
           let nx = dz / L, nz = -dx / L; const mx = A[0] + dx / 2, mz = A[1] + dz / 2;
           if (inB(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; if (inB(mx + nx * 0.5, mz + nz * 0.5)) continue; }   // a party wall: houses on both sides
-          const thin = oldCity(mx, mz) ? 1.5 : 1;
-          for (let t = 0, k = 0; ; k++) {
-            const h1 = hash3(A[0] * 0.41 + k, A[1] * 0.67, 31.3), h2 = hash3(A[0] * 0.23, A[1] * 0.89 + k, 32.7), h3 = hash3(k * 1.9, A[0] - A[1], 33.1);
-            t += (0.3 + h1 * 1.3) * thin; if (t > L - 0.15) break;
-            if (h3 < 0.14) { t += 2.5 * thin; continue; }                       // weeds come in runs, with clean stretches between
-            const o = 0.36 + h2 * 0.4, x = A[0] + dx * t / L + nx * o, z = A[1] + dz * t / L + nz * o;
-            if (!S.inBounds(x, z) || inB(x, z) || nearBridge(x, z) || occHit(x, z, 0.25)) continue;
-            const big = h3 > 0.93 && thin === 1;                             // now and then a real one: a fig or ailanthus sapling, fennel, a bush out of the foot of the wall
-            spr(sprPick(big ? SPR_WALL : SPR_CRACK, hash3(k * 0.7 + A[0], A[1] * 0.37, 34.4)), x, z, big ? 0.45 + 0.3 * h2 : (asphalt(x, z) ? 0.6 : 0.7) + 0.7 * h2 * h2, h1, h2, h3); tn++;
-          }
+          line(A[0], A[1], dx, dz, L, nx, nz, 0.36, 0.5, 0.75, 31, null);
         }
       }
-      for (let fi = 0; fi < S.fences.length; fi++) {                         // both sides of every wall, fence and railing
+      for (let fi = 0; fi < S.fences.length; fi++) {                         // the foot of the walls, fences and railings, both sides
         const p = S.fences[fi].p; if (!p || p.length < 4) continue;
         if (BUD.over()) yield;
         for (let i = 0; i + 3 < p.length; i += 2) {
-          const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, L = hyp2(dx, dz); if (L < 2) continue;
-          const nx = -dz / L, nz = dx / L, thin = oldCity(ax, az) ? 1.5 : 1;
-          for (let t = 0, k = 0; ; k++) {
-            const h1 = hash3(ax * 0.47 + k, az * 0.61, 41.3), h2 = hash3(ax * 0.29, az * 0.83 + k, 42.7), h3 = hash3(k * 2.1, ax - az, 43.1);
-            t += (0.3 + h1 * 1.3) * thin; if (t > L - 0.2) break;
-            if (h3 < 0.16) { t += 2.5 * thin; continue; }
-            const o = (h3 < 0.62 ? 1 : -1) * (0.15 + h2 * 0.3), x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
-            if (!S.inBounds(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z) || occHit(x, z, 0.25)) continue;
-            spr(sprPick(SPR_CRACK, hash3(k * 0.9 + ax, az * 0.43, 44.4)), x, z, 0.7 + 0.7 * h2, h1, h2, h3); tn++;
-          }
+          const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, L = hyp2(dx, dz); if (L < 1) continue;
+          const nx = -dz / L, nz = dx / L, notRoad = (x, z) => !asphalt(x, z);
+          line(ax, az, dx, dz, L, nx, nz, 0.14, 0.3, 0.85, 41, notRoad); line(ax, az, dx, dz, L, -nx, -nz, 0.14, 0.3, 0.85, 45, notRoad);
         }
       }
-      for (const flat of S.curbs) {                                         // the joint between kerb and road: tufts, now and then
+      for (const flat of S.curbs) {                                         // the kerb edge of the pavement: the other line of the photos, just inside the kerb stone
         if (BUD.over()) yield;
         const p = pairs(flat);
         for (let i = 0; i < p.length - 1; i++) {
-          const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 1.5) continue;
-          const thin = oldCity(a[0], a[1]) ? 1.6 : 1;
-          for (let t = 0, k = 0; ; k++) {
-            const h1 = hash3(a[0] * 0.53 + k, a[1] * 0.71, 51.3), h2 = hash3(a[0] * 0.31, a[1] * 0.77 + k, 52.7);
-            t += (0.7 + h1 * 2.8) * thin; if (t > L) break;
-            const x = a[0] + dx * t / L + (h2 - 0.5) * 0.2, z = a[1] + dz * t / L + (h1 - 0.5) * 0.2;
-            if (!S.inBounds(x, z) || inB(x, z) || nearBridge(x, z)) continue;
-            spr(sprPick(SPR_LAWN, hash3(k * 0.6 + a[0], a[1] * 0.49, 54.4)), x, z, 0.45 + 0.55 * h2, h1, h2, h1 * h2); tn++;
-          }
+          const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 1) continue;
+          let nx = dz / L, nz = -dx / L; const mx = a[0] + dx / 2, mz = a[1] + dz / 2;
+          if (!kerbed(mx + nx * 0.6, mz + nz * 0.6)) { nx = -nx; nz = -nz; if (!kerbed(mx + nx * 0.6, mz + nz * 0.6)) continue; }   // which side the pavement is
+          line(a[0], a[1], dx, dz, L, nx, nz, 0.3, 0.5, 0.7, 51, kerbed);
+          line(a[0], a[1], dx, dz, L, -nx, -nz, 0.05, 0.14, 0.42, 55, null);   // and small tufts in the gutter joint, fewer (its own run noise)
         }
       }
       { const lawn = yield* rasterMaskIter([S.green], S.aoi, 1), LT = 2.6;   // the lawns, medians and planted strips: daisies and long grass
@@ -2926,14 +2926,16 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           }
         }
       }
-      { const PT = 2.8;                                                     // and out of the cracks of the pavements and the paved squares, here and there
+      { const PT = 0.9;                                                     // broken patches of pavement in the wild stretches: a knot of low weeds, a few metres across, not a sprinkle
         for (let gx = Math.ceil(S.x0 / PT); gx * PT < S.x1; gx++) {
           if (BUD.over()) yield;
           for (let gz = Math.ceil(S.z0 / PT); gz * PT < S.z1; gz++) {
-            const h1 = hash3(gx * 0.77, gz * 1.23, 71.5); if (h1 > 0.36) continue;
+            const x0 = gx * PT, z0 = gz * PT; if (vn(x0 * 7 + 800, z0 * 7 - 260) < 0.8) continue;   // a 7 m noise, its top fifth
+            const w = wild(x0, z0); if (w < 0.45) continue;
+            const h1 = hash3(gx * 0.77, gz * 1.23, 71.5); if (h1 > 0.75) continue;
             const h2 = hash3(gx * 1.49, gz * 0.41, 72.6), h3 = hash3(gx * 0.37, gz * 0.79, 73.7), x = (gx + h2 - 0.5) * PT, z = (gz + h3 - 0.5) * PT;
-            if (!S.inBounds(x, z) || !kerbed(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z) || occHit(x, z, 0.3) || (oldCity(x, z) && h1 > 0.16)) continue;
-            spr(sprPick(SPR_CRACK, hash3(gx * 1.03, gz * 0.63, 74.2)), x, z, 0.45 + 0.6 * h2 * h2, h3, h1 * 2.7, h2); tn++;
+            if (!S.inBounds(x, z) || !kerbed(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z) || occHit(x, z, 0.3)) continue;
+            spr(sprPick(SPR_LOW, hash3(gx * 1.03, gz * 0.63, 74.2)), x, z, 0.4 + 0.35 * h2, h3, h1, h2); tn++;
           }
         }
       }
