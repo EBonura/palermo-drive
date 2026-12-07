@@ -45,7 +45,7 @@ export function owns(id) {
   return wins() >= (u.wins || 0);
 }
 // a Sciarra won: returns the moves it unlocked
-export function addWin(beaten = 1) { const had = POOL.filter(owns); put(WINS, wins() + 1); skills.earn(1 + beaten); return POOL.filter(id => owns(id) && !had.includes(id)); }
+export function addWin(beaten = 1) { const had = POOL.filter(owns); put(WINS, wins() + 1); skills.earn(beaten); return POOL.filter(id => owns(id) && !had.includes(id)); }
 // the four on: the saved pick where every one is still owned, else filled from the kit and then the rest owned
 export function loadout() {
   const s = get(KEY, null), out = [];

@@ -12,7 +12,7 @@ import { T } from './lang.js';
 import { nearAlbero } from './albero-falcone.js';
 import { strikeHooks } from './civic-hook.js';
 import { loadout as savedMoves, addWin, styleIcon, moveName } from './mossi.js';
-import { perks } from './skills.js';   // the skill tree's perks (Mastrìa)
+import { perks, winPay } from './skills.js';   // the skill tree's perks (Mastrìa)
 import { createDuel, act, charge, flee, intent, canUse, costOf, tap, power, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
@@ -1155,7 +1155,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : T('Persi', 'You lost'))}</h2>
       <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ddà ’n terra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : T('Ti finìu a pacienza. Nun ti costa nenti.', 'You ran out of patience. It costs you nothing.'))}</p>
-      ${won ? `<p class="sf-new">+${1 + n} ${esc(T('rispettu', 'respect'))} · <b>${esc(T('Picciuattu, Sciarra', 'Picciuattu, Sciarra'))}</b></p>` : ''}
+      ${won ? `<p class="sf-new">+€${winPay(n)} · <b>${esc(T('Picciuattu, Sciarra', 'Picciuattu, Sciarra'))}</b></p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
     el.querySelector('[data-do=out]').addEventListener('click', close);
