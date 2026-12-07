@@ -38,16 +38,15 @@ const CSS = `
 html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida .tc, html.pd-sfida .pd-act, html.pd-sfida #pd-wallet { display: none !important; }
 .sf-root { position: fixed; inset: 0; pointer-events: none; z-index: 45; font-family: var(--pd-sans); color: #fff; -webkit-user-select: none; user-select: none; overflow: hidden; }
 .sf-root[hidden] { display: none; }
-.sf-trans { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
-.sf-trans .flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: sf-tflash 1.5s forwards; }
-.sf-trans .lines { position: absolute; left: 50%; top: 50%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax; background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.9) 0 1.2deg, transparent 1.2deg 9deg); opacity: 0; animation: sf-tlines 1.5s forwards; }
-.sf-trans .bar { position: absolute; left: -30%; width: 160%; height: 40%; background: #120a0e; transform: translateX(-120%) skewX(-24deg); animation: sf-tbar 1.5s cubic-bezier(.7,0,.2,1) forwards; }
-.sf-trans .bar.b1 { top: -5%; background: var(--pd-pink); animation-delay: 0s; } .sf-trans .bar.b2 { top: 30%; animation-delay: .06s; } .sf-trans .bar.b3 { top: 65%; background: #ffd25e; animation-delay: .12s; }
-.sf-trans b { position: absolute; left: 50%; top: 50%; font: 400 min(22vw, 150px)/1 var(--pd-script); color: #fff; -webkit-text-stroke: 3px #120a0e; paint-order: stroke fill; text-shadow: 6px 6px 0 var(--pd-pink); transform: translate(-50%, -50%) scale(3) rotate(-8deg); opacity: 0; animation: sf-ttitle 1.5s forwards; white-space: nowrap; }
-@keyframes sf-tflash { 0% { opacity: .9; } 10% { opacity: 0; } 100% { opacity: 0; } }
-@keyframes sf-tbar { 0% { transform: translateX(-120%) skewX(-24deg); } 30%, 62% { transform: translateX(0) skewX(-24deg); } 100% { transform: translateX(130%) skewX(-24deg); } }
-@keyframes sf-tlines { 0%, 20% { opacity: 0; transform: rotate(0); } 32% { opacity: .55; } 70% { opacity: .55; } 100% { opacity: 0; transform: rotate(40deg); } }
-@keyframes sf-ttitle { 0%, 22% { opacity: 0; transform: translate(-50%, -50%) scale(3) rotate(-8deg); } 32% { opacity: 1; transform: translate(-50%, -50%) scale(.9) rotate(-8deg); } 38%, 66% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-8deg); } 82%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.3) rotate(-8deg); } }
+.sf-trans { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; perspective: 900px; transform-style: preserve-3d; }   /* FF8-style: the frame freezes, cracks and shatters (the owner, 7 Dec 2026) */
+.sf-trans > i, .sf-trans > div, .sf-trans svg { position: absolute; inset: 0; }
+.sf-trans .back { background: radial-gradient(circle at var(--cx, 50%) var(--cy, 60%), #7a2350 0, #2a0c1c 55%, #120a0e 100%); opacity: 0; }
+.sf-trans .shard { background: var(--img, #2a0c1c) center / 100% 100%; will-change: transform; }
+.sf-trans svg { width: 100%; height: 100%; } .sf-trans svg path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linejoin: round; }
+.sf-trans .band { inset: auto -10% auto -10%; top: 39%; height: 22%; transform: skewY(-6deg); }
+.sf-trans .band i { position: absolute; inset: 0; background: #120a0e; transform: scaleX(0); transform-origin: 0 50%; border-top: max(4px, .6vw) solid var(--pd-pink); border-bottom: max(4px, .6vw) solid var(--pd-pink); }
+.sf-trans b { position: absolute; left: 50%; top: 50%; font: italic 700 min(17vw, 24vh)/1 var(--pd-cond); text-transform: uppercase; letter-spacing: .01em; padding-right: .08em; color: #fff; text-shadow: max(4px, .7vw) max(4px, .7vw) 0 var(--pd-pink); white-space: nowrap; transform: translate(-50%, -50%) rotate(-6deg) scale(2.6); opacity: 0; }
+.sf-trans .wipe { background: #fff; opacity: 0; }
 .sf-pop { position: absolute; left: 0; top: 0; font: 700 30px/1 var(--pd-cond); color: #fff; -webkit-text-stroke: 1.5px #120a0e; paint-order: stroke fill; transform: translate(-50%, -50%); white-space: nowrap; text-align: center; }
 .sf-pop.mine { color: #fff; } .sf-pop.theirs { color: #ff8a8a; }
 .sf-pop.strong { font-size: 44px; color: #ffd25e; } .sf-pop.weak { font-size: 22px; color: #c9c3c6; }
@@ -547,8 +546,20 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       f.style.top = Math.round(top) + 'px';
       return;
     }
-    f.style.left = Math.round(Math.min(innerWidth - w - 46 * u, Math.max(12 * u, s.x + 70 * u))) + 'px';
-    f.style.top = Math.round(Math.max(top, Math.min(bot, s.y))) + 'px';
+    // NEVER over the player (the owner, 7 Dec 2026: "we need to be super careful ... so it can never possibly happen"): the player's box on screen and the
+    // banners' real extent (slants, animation) are measured every frame. The fan goes right of the player; where the screen is too narrow (portrait) it goes
+    // above the head; where neither fits, the idle camera pulls back (S.fanDu, shotPose) until one does, and until then the fan stays hidden
+    const y0 = floorY(car.x, car.z); let pr = -1e9, pt = 1e9;
+    for (const a of [-0.45, 0.45]) for (const b of [-0.3, 0.3]) for (const hh of [0, 1.8]) { const q = toScreen(car.x + S.ux * a + S.nx * b, y0 + hh, car.z + S.uz * a + S.nz * b); pr = Math.max(pr, q.x); pt = Math.min(pt, q.y); }
+    const fl = f.getBoundingClientRect().left; let lo = 0, hi = w;
+    for (const c of S.el.cards) { const r = c.getBoundingClientRect(); if (r.width) { lo = Math.min(lo, r.left - fl); hi = Math.max(hi, r.right - fl); } }
+    const want = pr + 16 * u - lo, room = innerWidth - 10 * u - hi, side = want <= room;
+    const upTop = pt - 12 * u - h, up = !side && upTop >= 50 * u && hi - lo <= innerWidth - 20 * u;
+    if (side) { f.style.left = Math.round(want) + 'px'; f.style.top = Math.round(Math.max(top, Math.min(bot, s.y))) + 'px'; }
+    else { f.style.left = Math.round(Math.max(10 * u - lo, room)) + 'px'; f.style.top = Math.round(upTop + h / 2) + 'px'; }   // top is the fan's middle (translateY -50%)
+    const fits = side || up, slack = side ? room - want : up ? upTop - 50 * u : -1;
+    if (S.fanOn && S.shot.name === 'idle') S.fanDu = !fits ? Math.min(6, (S.fanDu || 0) + 0.08) : slack > 90 * u ? Math.max(0, (S.fanDu || 0) - 0.004) : (S.fanDu || 0);
+    f.style.visibility = fits ? '' : 'hidden';
   }
   function paintFocus() { if (!S?.el) return; S.el.cards.forEach((b, i) => b.classList.toggle('focus', S.padSeen && i === S.focus)); }
   function paintAtb() {
@@ -588,13 +599,60 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
 
   // ---------------------------------------------------------------- the transition: slashes, speed lines and the title, covering the cut to the ring (the owner: "a sick transition")
+  // the owner, 7 Dec 2026 ("the FF8 one where the screen stills and shatters", then: no yellow, no cursive, centred): the last drawn frame is copied off the
+  // canvas (update() asks for it; a microtask after the frame, before the browser shows it), cracks from the slap, falls apart toward the camera, and
+  // SCIARRA! slams across on a black band; the ring is set up under the dark back while the pieces fly, and a white wipe hands over. Mockup: thread artifact.
+  let grab = null;
+  function snapshot() {
+    try { const v = document.getElementById('view'); if (!v?.width) return null; const c = document.createElement('canvas'); c.width = Math.min(v.width, 1280); c.height = Math.round(v.height * c.width / v.width); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return null; }
+  }
   function transition(onCovered) {
+    const p = toScreen(car.x, floorY(car.x, car.z) + 1.2, car.z), cx = Math.min(innerWidth * 0.8, Math.max(innerWidth * 0.2, p.ok ? p.x : innerWidth / 2)), cy = Math.min(innerHeight * 0.8, Math.max(innerHeight * 0.3, p.ok ? p.y : innerHeight * 0.6));
+    let done = false;
+    const go = img => { if (done) return; done = true; grab = null; shatter(img, cx, cy, onCovered); };
+    grab = go; setTimeout(() => go(snapshot()), 90);   // no frame drawn in time (paused, hidden tab): whatever the canvas still holds, or a plain colour
+  }
+  function shatter(img, cx, cy, onCovered) {
+    const W = innerWidth, H = innerHeight, R = Math.hypot(W, H), DUR = 1500, o = { duration: DUR, fill: 'forwards' }, rnd2 = (a, b) => a + Math.random() * (b - a);
     const el = document.createElement('div'); el.className = 'sf-trans';
-    el.innerHTML = `<i class="lines"></i><i class="bar b1"></i><i class="bar b2"></i><i class="bar b3"></i><b>${esc(T('Sciarra!', 'Sciarra!'))}</b><i class="flash"></i>`;
+    el.style.setProperty('--cx', (cx / W * 100).toFixed(1) + '%'); el.style.setProperty('--cy', (cy / H * 100).toFixed(1) + '%');
+    if (img) el.style.setProperty('--img', `url(${img})`);
+    el.innerHTML = '<i class="back"></i>';
+    // a web round the slap: rings of jittered points, cut into triangles and quads
+    const N = 11, radii = [0, 0.09, 0.22, 0.42, 0.75, 1.3], pts = radii.map((r, i) => Array.from({ length: N }, (_, k) => { const a = (k + (i ? rnd2(-0.3, 0.3) : 0)) / N * Math.PI * 2, rr = r * R * (i ? rnd2(0.85, 1.12) : 0); return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; }));
+    const polys = [], cracks = [];
+    for (let i = 0; i < radii.length - 1; i++) for (let k = 0; k < N; k++) {
+      const a = pts[i][k], b = pts[i][(k + 1) % N], c = pts[i + 1][(k + 1) % N], d = pts[i + 1][k];
+      if (!i) polys.push([a, c, d]); else if (Math.random() < 0.5) polys.push([a, b, c], [a, c, d]); else polys.push([a, b, c, d]);
+      cracks.push(`M${a}L${d}`, `M${d}L${c}`);
+    }
+    const shards = polys.map(q => {
+      const s = document.createElement('i'); s.className = 'shard'; s.style.clipPath = 'polygon(' + q.map(([x, y]) => `${(x / W * 100).toFixed(2)}% ${(y / H * 100).toFixed(2)}%`).join(',') + ')';
+      const mx = q.reduce((t, v) => t + v[0], 0) / q.length, my = q.reduce((t, v) => t + v[1], 0) / q.length; s.style.transformOrigin = `${mx}px ${my}px`; el.appendChild(s);
+      return { s, mx, my, d: Math.hypot(mx - cx, my - cy) / R };
+    });
+    const cr = document.createElement('div'); cr.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${cracks.map(d => `<path d="${d}"/>`).join('')}</svg>`; el.appendChild(cr);
+    el.insertAdjacentHTML('beforeend', `<div class="band"><i></i></div><b>${esc(T('Sciarra!', 'Sciarra!'))}</b><i class="wipe"></i>`);
     document.body.appendChild(el);
-    play('sf-crit', 1); play('sf-dash', 1);
-    setTimeout(() => { play('sf-hit', 1); onCovered?.(); }, 450);
-    setTimeout(() => el.remove(), 1500);
+    el.querySelector('.back').animate([{ opacity: 0 }, { opacity: 0, offset: 0.18 }, { opacity: 1, offset: 0.26 }, { opacity: 1, offset: 0.79 }, { opacity: 0, offset: 0.8 }, { opacity: 0 }], o);
+    for (const z of shards) {
+      const dx = (z.mx - cx) / W, start = 0.2 + z.d * 0.3, end = Math.min(0.97, start + rnd2(0.4, 0.55)), rx = rnd2(-160, 160), ry = rnd2(-160, 160), rz = rnd2(-90, 90);
+      z.s.animate([{ transform: 'none', filter: 'none' }, { transform: 'none', filter: 'saturate(.55) brightness(1.15)', offset: 0.04 }, { transform: 'none', filter: 'saturate(.55)', offset: start },
+        { transform: `translate3d(${dx * W * 0.08}px,${-H * 0.02}px,${rnd2(40, 90)}px) rotateX(${rx * 0.15}deg) rotateY(${ry * 0.15}deg) rotateZ(${rz * 0.15}deg)`, offset: start + (end - start) * 0.3 },
+        { transform: `translate3d(${dx * W * 0.35}px,${H * 0.25}px,${rnd2(80, 160)}px) rotateX(${rx * 0.5}deg) rotateY(${ry * 0.5}deg) rotateZ(${rz * 0.5}deg)`, filter: 'saturate(.55) brightness(.85)', offset: start + (end - start) * 0.65 },
+        { transform: `translate3d(${dx * W * 0.6}px,${H * 1.2}px,${rnd2(120, 220)}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`, filter: 'saturate(.55) brightness(.6)', offset: end },
+        { transform: `translate3d(${dx * W * 0.6}px,${H * 1.3}px,200px)`, filter: 'brightness(.6)' }], o);
+    }
+    cr.animate([{ opacity: 0 }, { opacity: 0, offset: 0.05 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.2 }, { opacity: 0, offset: 0.24 }, { opacity: 0 }], o);
+    cr.querySelectorAll('path').forEach(p => { const L = p.getTotalLength(); p.style.strokeDasharray = L; p.animate([{ strokeDashoffset: L }, { strokeDashoffset: L, offset: 0.05 }, { strokeDashoffset: 0, offset: 0.18 }, { strokeDashoffset: 0 }], o); });
+    el.querySelector('.band i').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(0)', offset: 0.28, easing: 'cubic-bezier(.2,.9,.2,1)' }, { transform: 'scaleX(1)', offset: 0.36 }, { transform: 'scaleX(1)', offset: 0.74, easing: 'cubic-bezier(.7,0,.9,.4)' }, { transform: 'translateX(110%)', offset: 0.86 }, { transform: 'translateX(110%)' }], o);
+    const tt = s => `translate(-50%,-50%) rotate(-6deg) scale(${s})`;
+    el.querySelector('b').animate([{ opacity: 0, transform: tt(2.6) }, { opacity: 0, transform: tt(2.6), offset: 0.3 }, { opacity: 1, transform: tt(0.92), offset: 0.36 }, { opacity: 1, transform: tt(1), offset: 0.42 }, { opacity: 1, transform: tt(1.04), offset: 0.72 }, { opacity: 0, transform: tt(1.4), offset: 0.84 }, { opacity: 0 }], o);
+    el.querySelector('.wipe').animate([{ opacity: 0.9 }, { opacity: 0, offset: 0.05 }, { opacity: 0, offset: 0.76 }, { opacity: 1, offset: 0.8 }, { opacity: 0, offset: 0.95 }, { opacity: 0 }], o);
+    play('sf-crit', 1);
+    setTimeout(() => play('sf-hit', 1), 0.28 * DUR);
+    setTimeout(() => { play('sf-dash', 1); onCovered?.(); }, 0.42 * DUR);   // the back is dark by now: the ring is built under it
+    setTimeout(() => el.remove(), DUR + 50);
   }
 
   // ---------------------------------------------------------------- opening and closing
@@ -1350,6 +1408,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (leaving) leaving.t += dt;
     if (blessT > 0 && game.state === 'play') blessT = Math.max(0, blessT - dt);
     if (game.state === 'play') { updateDowned(dt); updateRunway(dt); if (!S) updateFx(dt); }
+    if (grab) { const g = grab; queueMicrotask(() => { if (grab === g) g(snapshot()); }); }   // the frame drawn right after this update, for the shatter
     if (!S) return;
     const paused = game.state !== 'play';
     if (!paused) clearShot(dt);
@@ -1446,7 +1505,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       at(C.x, C.y, C.z, 0, CAM.side + 2.2 + wide, CAM.up + 1.2); look.set(C.x, C.y + 0.8, C.z); rate = 1.2;
     } else {   // idle: the side view, breathing a little
       // further out and looking a little higher (the owner, 7 Dec 2026: "move the fighters a bit", then "the camera should probably be further out"): the fighters sit lower, the fan above the gap
-      at(C.x, C.y, C.z, Math.sin(S.t * 0.25) * 0.3 + 0.3 * wide - 0.7, CAM.side + wide + (innerHeight < 500 ? 0.4 : 1.2), CAM.up + 0.35 + Math.sin(S.t * 0.4) * 0.04);
+      const fd = S.fanDu || 0;   // fanPlace: room for the moves beside you
+      at(C.x, C.y, C.z, Math.sin(S.t * 0.25) * 0.3 + 0.3 * wide - 0.7, CAM.side + wide + (innerHeight < 500 ? 0.4 : 1.2) + fd, CAM.up + 0.35 + Math.sin(S.t * 0.4) * 0.04);
       look.set(C.x + u.x * (0.3 * wide - 0.7), C.y + CAM.look + 0.4, C.z + u.z * (0.3 * wide - 0.7)); rate = 1.6;
     }
     return rate;
