@@ -78,7 +78,11 @@ export function placeLine(x, z, sand) {   // sand: the spot is on a beach (the c
 // Said now and then by someone the lapa sends flying, or who leaps out of its way (src/pedestrians.js). Owner's line, as written.
 export const FLEW = 'Minchia vulavu';
 
-const LIFE = 2.4, MAX = 4, COOLDOWN = 0.35;
+const LIFE = 2.4, MAX = 3, COOLDOWN = 0.7;
+// Players, Dec 2026: too many balloons hid the street. Street balloons are now held back a little (not cut):
+// at most MAX at once, one per speaker, a short gap between new ones once two are up, none from far away,
+// and when the screen is full a nearer speaker takes the place of the farthest one (a farther one just waits).
+const GAP = 0.45, FAR = 70, SAME = 2.5;
 // How big the balloons are drawn: the player's choice in Options (src/ui.js sends 'pd-balloon' with 's', 'm' or 'l'). Medium is the size they had until early Nov 2026.
 const SIZES = { s: 0.72, m: 1, l: 1.4 }; let SIZE = SIZES.m;   // one step smaller all round since 21 Nov 2026 (the owner): Large is the old Medium, Medium the old Small, Small new
 addEventListener('pd-balloon', e => { SIZE = SIZES[e.detail] || SIZES.m; });
@@ -96,7 +100,7 @@ export function createShouts(camera, blocked = () => false) {   // blocked(): a 
   document.body.appendChild(layer);
   const live = [], v = new THREE.Vector3();
   const spare = [];   // balloon elements of the crowd, kept for the next one
-  let last = -1, lastAt = -Infinity, clock = 0, focused = false;
+  let last = -1, lastAt = -Infinity, anyAt = -Infinity, clock = 0, focused = false;
   // the passenger's balloon: rosanero, so it stands out from the street's insults
   const style = document.createElement('style');
   style.textContent = '.shout.left { transform-origin: 100% 100%; } .shout.right { transform-origin: 0 100%; } .shout.pax { background: rgba(232,85,154,.94); color: #fff; } .shout.pax::after { border-top-color: rgba(232,85,154,.94); }'
@@ -123,10 +127,25 @@ export function createShouts(camera, blocked = () => false) {   // blocked(): a 
     // Random insults are rate-limited so a pile-up doesn't fill the screen; scripted lines (the wheelchair
     // miracle, vendors, tourists) always show.
     if (!text && clock - lastAt < COOLDOWN) return;
+    const far = (px, pz) => Math.hypot(px - camera.position.x, pz - camera.position.z);
+    const d = far(x, z);
+    if (!pax && !crowd) {
+      if (d > FAR) return;
+      let n = 0, fi = -1, fd = -1;
+      for (let i = 0; i < live.length; i++) {
+        const s = live[i]; if (s.crowd || s.pax) continue;
+        if (Math.hypot(s.p.x - x, s.p.z - z) < SAME) return;   // this speaker is already talking
+        n++; const sd = far(s.p.x, s.p.z); if (sd > fd) { fd = sd; fi = i; }
+      }
+      if (n >= 2 && clock - anyAt < GAP) return;
+      if (n >= MAX) { if (fd <= d) return; drop(fi); }   // full: the nearest speakers win
+      anyAt = clock;
+    } else {
+      let n = 0, oldest = -1;   // the oldest balloon of the same kind makes room
+      for (let i = 0; i < live.length; i++) if (live[i].crowd === crowd && !live[i].pax) { n++; if (oldest < 0) oldest = i; }
+      if (!pax && n >= CROWD_MAX) drop(oldest);
+    }
     if (!text) lastAt = clock;
-    let n = 0, oldest = -1;   // the oldest balloon of the same kind makes room
-    for (let i = 0; i < live.length; i++) if (live[i].crowd === crowd) { n++; if (oldest < 0) oldest = i; }
-    if (n >= (crowd ? CROWD_MAX : MAX)) drop(oldest);
     const el = (crowd && spare.pop()) || document.createElement('div');
     el.className = pax ? 'shout pax' : crowd ? 'shout crowd' : 'shout';
     el.textContent = text || pick(x, z);
