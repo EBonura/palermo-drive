@@ -99,6 +99,42 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
 .mpx-retry[hidden] { display: none; }
 .mpx-stat:not([hidden]) + .mpx-le, .mpx-stat:not([hidden]) + .mpx-le + .mpx-r { border-top: 1px solid rgba(255,255,255,.07); }
 @media (prefers-reduced-motion: reduce) { .mpx.t-wait .mpx-ring, .mpx.t-drop .mpx-ring { animation: none; } }
+/* One round button beside the menu's (the owner, 7 Dec 2026): the section is closed to a round button with the count of players, top left on the row of the menu button (src/ui.js, .pd-bar), and a tap
+   springs it open into the card with the list. The megaphone is a round button of its own beside it, there only while somebody is within reach (or, on a wide screen, while the card is open), so a shout
+   stays one tap. While the menu's card is open the buttons step right of it on a wide screen and wait hidden on a narrow one, and the lines said hide: nothing stands on anything else. */
+.mpx { --S: calc(50px * var(--ui-z, 1) / var(--tk, 1)); }
+.mpx-row { display: flex; align-items: flex-start; gap: calc(var(--S) * .12); margin-left: calc(var(--S) * 1.12); transition: transform .24s cubic-bezier(.5, 0, .8, .4) .08s, opacity .15s, visibility 0s; }
+.mpx .mpx-box { flex: none; width: var(--S); border-radius: calc(var(--S) / 2); transition: width .24s cubic-bezier(.5, 0, .8, .4), border-radius .2s; }
+.mpx.list .mpx-box { width: calc((var(--bar-w) - 56px * var(--ui-z, 1)) / var(--tk, 1)); border-radius: calc(var(--S) / 2) calc(var(--S) / 2) 18px 18px; transition: width .46s cubic-bezier(.3, 1.45, .45, 1); }
+.mpx .mpx-cap { position: relative; height: var(--S); padding: 0 12px 0 0 !important; gap: 6px; }
+.mpx:not(.list) .mpx-cap { padding: 0 !important; }
+.mpx-ico { flex: none; position: relative; width: var(--S); height: var(--S); }
+.mpx-ico::before { content: ''; position: absolute; inset: 16%; border-radius: 50%; background: rgba(255,255,255,.16); transition: background .12s; }
+.mpx-cap:active .mpx-ico::before { background: rgba(255,255,255,.4); }
+@media (hover: hover) { .mpx-cap:hover .mpx-ico::before { background: rgba(255,255,255,.26); } }
+.mpx-ico svg { position: absolute; inset: 30%; width: 40%; height: 40%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .36s cubic-bezier(.34, 1.4, .5, 1), opacity .16s; }
+.mpx-ico .x { opacity: 0; transform: rotate(-90deg) scale(.4); }
+.mpx.list .mpx-ico .p { opacity: 0; transform: rotate(90deg) scale(.4); } .mpx.list .mpx-ico .x { opacity: 1; transform: none; }
+.mpx-bdg { position: absolute; left: calc(var(--S) - 19px); top: 1px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: 8px; background: #e8559a; box-shadow: 0 0 0 2px #1a0e14; color: #fff; font: 700 11px/16px var(--pd-cond, system-ui, sans-serif); font-style: normal; text-align: center; transition: transform .2s; }
+.mpx-bdg:empty { display: none; } .mpx.list .mpx-bdg { transform: scale(0); }
+.mpx:not(.list) .mpx-ring { position: absolute; left: calc(var(--S) - 15px); top: 4px; background-color: #1a0e14; box-shadow: 0 0 0 2px #1a0e14; }
+.mpx:not(.list) .mpx-bdg:not(:empty) + .mpx-ring, .mpx:not(.list) .mpx-txt, .mpx-chev, .mpx-tw { display: none; }
+.mpx.list .mpx-txt, .mpx.list .mpx-ring { animation: mpx-in .42s cubic-bezier(.3, 1.5, .5, 1) .12s backwards; }
+@keyframes mpx-in { from { opacity: 0; transform: translateX(-14px) scale(.9); } }
+.mpx.list .mpx-list { animation: mpx-drop .44s cubic-bezier(.3, 1.5, .45, 1) .1s backwards; }
+@keyframes mpx-drop { from { max-height: 0; opacity: 0; } }
+.mpx .mpx-talk { flex: none; width: var(--S); height: var(--S) !important; margin: 0; padding: 0 !important; border-radius: 50% !important; background: rgba(13,7,10,.8); box-shadow: 0 2px 10px rgba(0,0,0,.3), inset 0 0 0 2px rgba(245,169,201,.55);
+  transition: transform .4s cubic-bezier(.3, 1.6, .5, 1), opacity .2s, visibility 0s, background .15s ease, color .15s ease; }
+.mpx .mpx-talk svg { width: 44%; height: 44%; }
+.mpx:not(.list) .mpx-talk.idle { transform: scale(0); opacity: 0; visibility: hidden; transition: transform .2s ease-in, opacity .2s, visibility 0s .2s; }   /* nobody within reach: no megaphone on the street */
+:root:has(#pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on))) .mpx-row { transform: translateX(calc((var(--bar-w) - 50px * var(--ui-z, 1)) / var(--tk, 1))); transition: transform .46s cubic-bezier(.3, 1.45, .45, 1), opacity .15s, visibility 0s; }
+:root:has(#pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on))) :is(.mpx-feed, .mpx-msg) { opacity: 0; visibility: hidden; }
+.mpx.list :is(.mpx-feed, .mpx-msg) { opacity: 0; visibility: hidden; }
+@media (max-width: 960px) {
+  :root:has(#pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on))) .mpx-row { transform: none; opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; }
+  .mpx.list .mpx-talk { transform: scale(0); opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .mpx-row, .mpx .mpx-box, .mpx .mpx-talk, .mpx-ico svg { transition: none !important; } .mpx.list :is(.mpx-txt, .mpx-ring, .mpx-list) { animation: none; } }
 `;
 const GO = { follow: '<path d="M12 3l7 17-7-4-7 4z"/>', join: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.300"/>', stop: '<path d="M6 6l12 12M18 6L6 18"/>', wait: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>' };
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L15 5v14L3 13.5z"/><path d="M6 14.5l1.2 5h3L9.500 16"/><path d="M18 9l3-1.500M18.500 12H22M18 15l3 1.500"/></svg>';   // a megaphone with lines coming out: the button is for shouting
@@ -115,7 +151,10 @@ export function createPanel({ zone, onTalk, onList, onGo, onRetry }) {
   const chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); chev.setAttribute('viewBox', '0 0 24 24'); chev.setAttribute('class', 'mpx-chev'); chev.innerHTML = '<path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>';
   const list = el('div', 'mpx-list'); list.setAttribute('role', 'list');
   // no T chip beside the button: the key is in the Controls screen (the owner, 2 Dec 2026)
-  cap.append(ring, txt, chev, talk); const box = el('div', 'mpx-box'); box.append(cap, list); root.append(feed, msg, box);
+  const ico = el('span', 'mpx-ico'); ico.innerHTML = '<svg class="p" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M2.8 19.5c.6-3.600 3-5.400 6.200-5.400s5.600 1.800 6.200 5.400"/><circle cx="17" cy="9.5" r="2.4"/><path d="M17.500 14.300c2.200.3 3.500 1.800 3.900 4.200"/></svg><svg class="x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const bdg = el('i', 'mpx-bdg');   // how many are online, on the closed button
+  cap.append(ico, bdg, ring, txt, chev); const box = el('div', 'mpx-box'); box.append(cap, list); const row = el('div', 'mpx-row'); row.append(box, talk); root.append(row, msg, feed);   // the round button (the card when open) and the megaphone on one row, what is said under them
+  addEventListener('pd-hud-card', () => { if (root.classList.contains('list')) onList?.(); });   // the menu's card opened by itself (a new station): one card at a time
   (zone || document.body).appendChild(root);
   // Taps act on the press, not on the click: a phone's click waits for the finger to lift without moving, and a thumb on the move while driving often fails that,
   // so the talk button, the capsule and the list's buttons took two or three tries. A mouse or the keyboard still uses click (Enter, Space).
@@ -132,9 +171,9 @@ export function createPanel({ zone, onTalk, onList, onGo, onRetry }) {
   let last = '';
   function set(s) {
     root.classList.toggle('on', !!s.show);
-    const sig = [s.title, s.sub, s.label, s.word, s.idle, s.open, s.tone, s.msg].join('|');
+    const sig = [s.title, s.sub, s.label, s.word, s.idle, s.open, s.tone, s.msg, s.count].join('|');
     if (sig !== last) {
-      last = sig; msg.textContent = s.msg || ''; msg.classList.toggle('on', !!s.msg);
+      last = sig; bdg.textContent = s.count > 1 ? String(s.count) : ''; msg.textContent = s.msg || ''; msg.classList.toggle('on', !!s.msg);
       root.className = root.className.replace(/ t-\w+/g, '') + (s.tone ? ' t-' + s.tone : ''); t1.textContent = s.title; t2.textContent = s.sub; tw.textContent = s.word || s.label || ''; talk.title = s.label; talk.setAttribute('aria-label', s.label); root.setAttribute('aria-label', s.title + ', ' + s.sub);
       talk.classList.toggle('idle', !!s.idle); talk.classList.toggle('call', !s.idle && !s.open); talk.setAttribute('aria-expanded', String(!!s.open)); root.classList.toggle('wheel', !!s.open);
     }

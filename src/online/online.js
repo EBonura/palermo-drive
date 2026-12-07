@@ -846,7 +846,7 @@ export function createOnline(env) {
       hadReady = true;
       if (!toldOnline) { toldOnline = true; dispatchEvent(new Event('pd-online')); }
       panel.set({
-        show: true, idle: !near, open: wheel.isOpen, label: tr('Abbannìa', 'Shout'), word: tr('Abbannìa', 'Shout'),
+        show: true, idle: !near, open: wheel.isOpen, count: total, label: tr('Abbannìa', 'Shout'), word: tr('Abbannìa', 'Shout'),
         title: total > 1 ? tr(`${total} giocatori online`, `${total} players online`) : 'Online',   // everybody connected, us included (the relay's count): the players the relay sends us are only the nearest few plus two far ones, so that was always 2 or so
         sub: tr('cunnissu · ', 'connected · ') + (total <= 1 ? tr('ancora nessuno', 'no one yet') : hear ? tr(`${hear} ${hear === 1 ? 'vicino' : 'vicini'}`, `${hear} nearby`) : tr('nessuno vicino', 'nobody nearby')),   // the players who hear what you say (within SAY_R), not a distance (the owner, 21 Nov 2026)
       });
