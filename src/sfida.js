@@ -808,6 +808,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     play('sf-dash', 0.8); o.run = 1; tw(o, 'f', dist, 0.26, k => k * (2 - k));
     for (let i = 0; i < 3; i++) later(0.04 + i * 0.06, () => { if (!S) return; const p = posOf(atk); streak(p.x, floorY(p.x, p.z) + 0.9 + rnd(-0.3, 0.3), p.z); });
     dust(p0.x, p0.z, 3);
+    const pile = MOVES[ev.move].pile ? liveFoes().filter(g => g !== atk) : [];   // a Boccia: the others pile in too
+    for (const g of pile) { g.a.run = 1; tw(g.a, 'f', gap(g, def) - REACH - 0.3, 0.3, k => k * (2 - k)); }
     const gp = 0.45, hits = ev.hits;
     if (!ev.noTap && !ev.armed) cue(def, 0.28 + 0.11);   // the slap lands CONTACT (src/slap.js, 0.11 s) after the swing starts
     later(0.28, () => {
@@ -818,10 +820,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         const contact = () => { impact(def, k, ev, k === hits.length - 1); return chest(def); };
         if (mine) { if (!swing(contact)) contact(); else play('swish', 0.7); }
         else { S.hander = atk; if (theirHand.start(contact)) play('swish', 0.7); else contact(); }
-        o.lift = 0; hop(o, 0.12, 0.2);
+        o.lift = 0; hop(o, 0.12, 0.2); for (const g of pile) { g.a.run = 0; hop(g.a, 0.12, 0.2); }
       }));
       later(gp * (hits.length - 1) + 0.5, () => {   // back to the mark with a hop
-        if (!S) return; tw(o, 'f', 0, 0.42); hop(o, 0.55, 0.42);
+        if (!S) return; tw(o, 'f', 0, 0.42); hop(o, 0.55, 0.42); for (const g of pile) { tw(g.a, 'f', 0, 0.42); hop(g.a, 0.55, 0.42); }
         later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); later(0.25, () => done(ev)); });
       });
     });

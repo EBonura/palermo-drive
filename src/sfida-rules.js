@@ -27,13 +27,14 @@ export const MOVES = {
   timpulata: { it: 'Timpulata', en: 'Timpulata', style: 'manu', cost: 2, dmg: 8, push: 2, kind: 'slap', big: true },
   timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 3, hits: 3, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
   scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 3, refill: 0.6, kind: 'slap' },   // a quick flick on the back of the head: the bar comes back 60% full
-  taliata: { it: 'Taliata', en: 'The stare', style: 'testa', cost: 1, dmg: 2, push: 4, kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
+  taliata: { it: 'Malataliata', en: 'The stare', style: 'testa', cost: 1, dmg: 2, push: 4, kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
   abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 4, all: true, kind: 'shout', line: ['Frischi frischi, tutti pi vuàutri!', 'Fresh, fresh, all for you lot!'] },
-  sfuttuta: { it: 'Sfuttuta', en: 'Mockery', style: 'vuci', cost: 2, dmg: 6, kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
+  sfuttuta: { it: 'Pigghiata pu\' culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 6, kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
   clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, all: true, need: 'ride', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
-  rifiatu: { it: 'Pigghia ciatu', en: 'Breather', style: 'cori', cost: 0, self: true, heal: 4, gain: 3, kind: 'breath' },   // catch your breath: +4 Pacienza, +3 Sciatu
+  rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 0, self: true, heal: 4, gain: 3, kind: 'breath' },   // catch your breath: +4 Pacienza, +3 Sciatu
   finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
-  // the picciottu's own
+  // the foes' own. Boccia (the owner, 7 Dec 2026): with two or more of them up, every third move of each is everyone piling in to slap you
+  boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 0, dmg: 3, hits: 3, kind: 'slap', pile: true },
   vuciata: { it: 'Vuciata', en: 'Shout', style: 'vuci', cost: 0, dmg: 4, drain: 1, kind: 'shout' },
   timpuluni: { it: 'Timpuluni', en: 'Big slap', style: 'manu', cost: 0, dmg: 8, kind: 'slap', big: true },
 };
@@ -58,7 +59,7 @@ export const TYPES = {
 export const FOE_TYPES = ['picciottu', 'vucciaru', 'spertu'];
 export const PLAYER = { style: 'cori', pac: 40, atb: 2.6, moves: ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'] };
 // every move the player can equip (four at a time)
-export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'clacsonata', 'rifiatu'];
+export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu'];   // (no Clacsonata: the owner took it out, 7 Dec 2026)
 
 // blessed: the Santuzza's miracle is on (src/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
@@ -96,7 +97,7 @@ export function damage(moveId, atk, def) {
 }
 // foe i's next move, as its balloon shows it: { move, total, m }
 export function intent(d, i) {
-  const f = d.foes[i], cyc = TYPES[f.type].cycle, move = cyc[f.step % cyc.length], dm = damage(move, f, d.you);
+  const f = d.foes[i], cyc = TYPES[f.type].cycle, move = alive(d).length >= 2 && f.step % 3 === 2 ? 'boccia' : cyc[f.step % cyc.length], dm = damage(move, f, d.you);
   return { move, total: dm.total, m: dm.m };
 }
 // (no Applausu: the owner took the crowd meter and its finisher out, 6 Dec 2026)

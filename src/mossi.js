@@ -22,12 +22,11 @@ export const DESC = {
   abbanniata: ['Abbanni comu ô mercatu: pigghia a tutti.', 'A market cry that hits everyone.'],
   sfuttuta: ['U sfutti davanti a tutti.', 'Mock him in front of everyone.'],
   clacsonata: ['U clacson rô tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
-  rifiatu: ['Pigghi ciatu: +4 pacienza, +3 ciatu.', 'Catch your breath: +4 patience, +3 breath.'],
+  rifiatu: ['Na lattina e torni comu novu: +4 pacienza, +3 ciatu.', 'A can and you are good as new: +4 patience, +3 breath.'],
 };
 // how a move is unlocked (none: from the start). it/en: what the screen says to do
 export const UNLOCK = {
   timpesta: { s: ['Garage', 'Garage'], cafudda: 'tempiesta', it: 'A Tempiesta nô Garage, Puteri', en: 'The Tempiesta in Garage, Powers' },
-  clacsonata: { s: ['Garage', 'Garage'], horn: true, it: 'Un clacson nô Garage, Sonu', en: 'A horn in Garage, Sound' },
   taliata: { s: ['1 sciarra', '1 win'], wins: 1, it: 'Vinci na sciarra', en: 'Win a fight' },
   sfuttuta: { s: ['3 sciarri', '3 wins'], wins: 3, it: 'Vinci 3 sciarri', en: 'Win 3 fights' },
   abbanniata: { s: ['5 sciarri', '5 wins'], wins: 5, it: 'Vinci 5 sciarri', en: 'Win 5 fights' },

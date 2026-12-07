@@ -11,6 +11,7 @@
 // ?fakeevents stubs missions.events() with a few pins (and ?fakeprogress the progress calls, the Cassette list too) until the events work lands.
 
 import { driver } from './driver.js';
+const picciuattu = () => (driver.spec()?.body === 'female' ? ['Picciuatta', 'Picciuatta'] : ['Picciuattu', 'Picciuattu']);
 import { CATS } from './goals.js';
 import { menuAnim, menuExit, readyCrew, slideIn } from './menu-anim.js';
 import { setupGarageUI, cleanName, readName, writeName, onboardDone } from './garage-ui.js';
@@ -69,7 +70,8 @@ const S = {
   volume: ['Volume', 'Volume'],
   musicVolume: ['Mùsica', 'Music'],
   radio: ['Radio', 'Radio'],
-  hubDriver: ['Autista', 'Driver'], hubMap: ['Mappa', 'Map'], hubResume: ['Cuntinua', 'Resume'],
+  get hubDriver() { return picciuattu(); },   // was Autista: the game is not only driving now (the owner, 7 Dec 2026); follows the body picked
+  hubMap: ['Mappa', 'Map'], hubResume: ['Cuntinua', 'Resume'],
   radioOn: ['Addumata', 'On'], radioOff: ['Stutata', 'Off'], station: ['Stazioni', 'Station'], stationRights: ['Tutti i brani e gli audio restano di proprietà dei rispettivi artisti, autori e titolari dei diritti, e sono trasmessi senza scopo di lucro per far conoscere la musica e la lingua palermitana. Per un credito diverso o la rimozione di un brano o di un audio manda un’email a bonniestudiosdev@gmail.com. I dettagli sono nei Crediti.', 'All songs and recordings remain the property of their artists, authors and rights holders, played without profit to support the music and the language of Palermo. To have a song or recording credited differently or removed, send an email to bonniestudiosdev@gmail.com. Details are in the Credits.'], onAir: ['Sta sunannu', 'On air'],
   tabAudio: ['Audio e radio', 'Audio & radio'], tabDrive: ['Guida e camera', 'Driving & camera'], tabTime: ['Tiempu', 'Time'], tabMore: ['Avutru', 'More'], radioStation: ['Cancia stazioni', 'Change station'], radioVideo: ['Talìa u video', 'Watch the video'], radioChannel: ['Talìa u canali', 'Watch the channel'],
   units: ['Unità', 'Units'],
