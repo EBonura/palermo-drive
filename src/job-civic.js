@@ -411,7 +411,7 @@ export default function setup(X) {
   }
 
   // ================================================================== the picciotti: counted when slapped out cold (src/brawl.js), a purse when the hunt is beaten
-  addEventListener('pd-picciotto-ko', e => { const d = e.detail || {}; hud.toast(T('Picciottu KO', 'Picciotto down'), `${d.n} / ${d.need}`); });
+  addEventListener('pd-picciotto-ko', e => { const d = e.detail || {}; hud.toast(T('Picciuattu KO', 'Picciotto down'), `${d.n} / ${d.need}`); });
   addEventListener('pd-gang-beaten', () => {
     const lv = dangerAt(car.x, car.z), purse = PURSE[Math.max(0, lv - 1)] || 5;
     dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: purse } }));
