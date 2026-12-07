@@ -843,7 +843,7 @@ export function createVehicle(env) {
     const f = k => Math.max(0.5, 1 + pc[k] * (b[k] || 0));
     T.gearV = T.gearV.map(v => v * f('V')); T.gearA = T.gearA.map(a => a * f('R'));
     T.aGrip *= f('T'); T.aDrift *= f('T');
-    T.tipA0 *= f('S'); T.glk = Math.max(0.3, 1 - 1.3 * pc.S * (b.S || 0));   // 6% a tick: +6% before a lapa lifts, about 8% less grip lost on rough ground
+    T.tipA0 *= 1 + 0.06 * (b.T || 0); T.glk = Math.max(0.3, 1 - 1.3 * 0.06 * (b.T || 0));   // Tinuta holds the old Stabilità too (7 Dec 2026): +6% a tick before a lapa lifts, about 8% less grip lost on rough ground
     T.nosTime *= f('N'); T.nosThrust *= 1 + 0.03 * (b.N || 0);
     T.styleK = 1 + 0.06 * (garage.styleTicks(type) + bless);   // Style: the nitro bar refills 6% faster a tick (the owner's pick, 5 December 2026)
     sphere.tune(type, { grip: f('T'), bump: T.glk });

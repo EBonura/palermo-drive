@@ -1,63 +1,65 @@
-// The player's skill tree for the Sciarra (the owner, 7 Dec 2026: "I want the full proper skill tree"), in the Picciuattu screen (src/garage-ui.js, tab Mastrìa).
-// Four branches of four nodes, bought in order with euros (the owner, 7 Dec 2026: no Rispettu, one currency; a won fight pays winPay()). Each node gives a perk the
-// fight reads (perks(), passed to createDuel in src/sfida-rules.js) or unlocks a move (src/mossi.js UNLOCK.skill). Kept on this device (localStorage).
-// All names and texts are DRAFTS (Cademia Siciliana check).
+// The player's five Sciarra stats (the owner, 7 Dec 2026: "the unlockables should be only moves, the stats should be purchased individually, and cost
+// progressively more"; "5 for the player and 5 for the driving"; everyone starts at level 1 and every stat goes to 10). Shown in the Picciuattu screen
+// (src/garage-ui.js, the Sciarra tab and the Mossi tab) with the Garage's own stat panel. The fight reads perks() (passed to createDuel in
+// src/sfida-rules.js). Bought with euros, kept on this device (localStorage pd.sfida.stats). The moves are bought in Mossi (src/mossi.js).
+// EFFECT is the one table the balance work tunes. All names and texts are DRAFTS (Cademia Siciliana check).
 import { garage } from './garage.js';
-const KEY = 'pd.sfida.skills';
-// every node is bought with money (the owner, 7 Dec 2026): moves at their price, perks by tier (EUR 15/min of play, src mission-pay rule)
-const EUR = { timpesta: 60, malataliata: 30, pigghiata: 30, abbanniata: 60, reddibull: 40 }, TIER_EUR = { 1: 25, 2: 50, 3: 80 };
+const KEY = 'pd.sfida.stats', OLD = 'pd.sfida.skills', MOVES_KEY = 'pd.sfida.bought';
 const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* this visit only */ } };
 
-// [id, cost, it name, en name, it text, en text, perk]
-export const BRANCHES = [
-  { id: 'manu', it: 'Manu', en: 'Hands', nodes: [
-    ['manuPisanti', 1, 'Manu pisanti', 'Heavy hands', '+1 dannu ê mossi ri Manu.', '+1 damage on Manu moves.', { dmg: { manu: 1 } }],
-    ['timpesta', 2, 'Timpesta ri timpulati', 'Storm of slaps', 'Sblocca a Timpesta: tri timpulati una arreri l’àutra.', 'Unlocks the Timpesta: three slaps in a row.', { move: 'timpesta' }],
-    ['manuFerru', 2, 'Manu ri ferru', 'Iron hands', 'Àutru +2 dannu ê mossi ri Manu.', 'Another +2 damage on Manu moves.', { dmg: { manu: 2 } }],
-    ['carrica', 3, 'Carricata', 'Wound up', 'Ogni tuccata carrica cchiù assai: u giallu arriva prima.', 'Each tap charges more: the gold comes sooner.', { windK: 1.35 }],
-  ] },
-  { id: 'testa', it: 'Testa', en: 'Head', nodes: [
-    ['malataliata', 1, 'Malataliata', 'Evil eye', 'Sblocca a Malataliata.', 'Unlocks the Malataliata.', { move: 'taliata' }],
-    ['occhiu', 2, 'Occhiu vispu', 'Sharp eye', 'Na parata leva dui terzi râ botta, no a mità.', 'A parry takes off two thirds of the hit, not half.', { parryK: 0.67 }],
-    ['testaFina', 2, 'Testa fina', 'Sharp mind', '+1 dannu ê mossi ri Testa.', '+1 damage on Testa moves.', { dmg: { testa: 1 } }],
-    ['cuntrattaccu', 3, 'Cuntrattaccu', 'Counter', 'Ogni parata ti duna 1 ciatu.', 'Every parry gives you 1 breath.', { parryCiatu: 1 }],
-  ] },
-  { id: 'vuci', it: 'Vuci', en: 'Voice', nodes: [
-    ['pigghiata', 1, 'Pigghiata pu’ culu', 'Mockery', 'Sblocca a Pigghiata pu’ culu.', 'Unlocks the mockery.', { move: 'sfuttuta' }],
-    ['vuciRossa', 2, 'Vuci rossa', 'Loud voice', '+1 dannu ê mossi ri Vuci.', '+1 damage on Vuci moves.', { dmg: { vuci: 1 } }],
-    ['abbanniata', 2, 'Abbanniata', 'Market cry', 'Sblocca l’Abbanniata: pigghia a tutti.', 'Unlocks the Abbanniata: hits everyone.', { move: 'abbanniata' }],
-    ['mircatu', 3, 'Vuci ri mircatu', 'Market voice', 'I mossi ri Vuci costanu 1 ciatu in menu.', 'Vuci moves cost 1 breath less.', { costLess: { vuci: 1 } }],
-  ] },
-  { id: 'cori', it: 'Cori', en: 'Heart', nodes: [
-    ['pacienza', 1, 'Santa pacienza', 'Patience', '+6 pacienza.', '+6 patience.', { pac: 6 }],
-    ['reddibull', 2, 'Reddibull', 'Reddibull', 'Sblocca u Reddibull: +4 pacienza, +3 ciatu.', 'Unlocks the Reddibull: +4 patience, +3 breath.', { move: 'rifiatu' }],
-    ['ciatuLongu', 2, 'Ciatu longu', 'Long breath', 'Accumenci cu 2 ciatu cchiossai.', 'Start with 2 more breath.', { ciatu0: 2 }],
-    ['sanguFriddu', 3, 'Sangu friddu', 'Cold blood', 'A tò barra s’inchi 15% cchiù prestu.', 'Your bar fills 15% faster.', { atbK: 0.85 }],
-  ] },
+export const MAX_LEVEL = 10;
+// the price of the next level, by the level you are at (1 -> 2 costs PRICE[1]); every step costs more (EUR 15/min of play, the mission-pay rule)
+export const PRICE = [0, 20, 30, 45, 65, 90, 120, 155, 195, 240];
+// [id, it name, en name, it line, en line, it "with this", en "with this"]
+export const STATS = [
+  { id: 'forza', it: 'Forza', en: 'Strength', line_it: 'Quantu fannu mali i tò mossi.', line_en: 'How much your moves hurt.', unit_it: 'dannu', unit_en: 'damage' },
+  { id: 'pacienza', it: 'Pacienza', en: 'Patience', line_it: 'Quantu reggi prima ri pèrdiri a sciarra.', line_en: 'How much you take before you lose the fight.', unit_it: 'pacienza', unit_en: 'patience' },
+  { id: 'ciatu', it: 'Ciatu', en: 'Breath', line_it: 'Quantu ciatu hai â partenza pi fari i mossi forti.', line_en: 'How much breath you start with for the strong moves.', unit_it: 'ciatu â partenza', unit_en: 'starting breath' },
+  { id: 'lestizza', it: 'Lestizza', en: 'Speed', line_it: 'Quantu prestu s’inchi a tò barra e carrichi a botta.', line_en: 'How fast your bar fills and your hit charges.', unit_it: '% cchiù lestu', unit_en: '% faster' },
+  { id: 'parata', it: 'Parata', en: 'Parry', line_it: 'Quantu botta leva na parata bona.', line_en: 'How much of a hit a good parry takes off.', unit_it: '% râ botta', unit_en: '% of the hit' },
 ];
-const NODES = new Map(); for (const b of BRANCHES) b.nodes.forEach((n, i) => NODES.set(n[0], { id: n[0], cost: n[1], it: n[2], en: n[3], dit: n[4], den: n[5], perk: n[6], eur: EUR[n[0]] || TIER_EUR[n[1]], branch: b.id, tier: i, prev: i ? b.nodes[i - 1][0] : null }));
-export const node = id => NODES.get(id) || null;
+// what each level gives (index = level - 1). Level 1 is what everyone has: the fight as it was tuned before the stats.
+export const EFFECT = {
+  forza: [0, 1, 1, 2, 2, 3, 3, 4, 4, 5],                                   // + damage on every hit of every move
+  pacienza: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36],                         // + Pacienza (40 at level 1)
+  ciatu: [0, 1, 1, 2, 2, 3, 3, 4, 4, 5],                                   // + breath at the start (2 at level 1)
+  lestizza: [1, 0.97, 0.94, 0.91, 0.88, 0.85, 0.82, 0.79, 0.76, 0.73],     // the bar's time (and the charge is 1/this faster)
+  parata: [0.5, 0.53, 0.56, 0.59, 0.62, 0.65, 0.68, 0.71, 0.74, 0.77],     // the share of a hit a good parry takes off
+};
+export const stat = id => STATS.find(s => s.id === id) || null;
+// the number the screen shows for a stat at a level ("Cu chistu: +1 dannu")
+export function amount(id, lv) {
+  const e = EFFECT[id][Math.max(1, Math.min(MAX_LEVEL, lv)) - 1];
+  return id === 'lestizza' ? Math.round((1 / e - 1) * 100) : id === 'parata' ? Math.round(e * 100) : e;
+}
 
-export const owned = () => { const s = get(KEY, []); return Array.isArray(s) ? s.filter(id => NODES.has(id)) : []; };
-export const has = id => owned().includes(id);
+// The skill tree of before (staging only, 7 Dec 2026) is gone: its perks are paid back once, its move nodes become bought moves.
+const OLD_PERK_EUR = { manuPisanti: 25, manuFerru: 50, carrica: 80, occhiu: 50, testaFina: 50, cuntrattaccu: 80, vuciRossa: 50, mircatu: 80, pacienza: 25, ciatuLongu: 50, sanguFriddu: 80 };
+const OLD_MOVE = { timpesta: 'timpesta', malataliata: 'taliata', pigghiata: 'sfuttuta', abbanniata: 'abbanniata', reddibull: 'rifiatu' };
+(function migrate() {
+  const old = get(OLD, null); if (!Array.isArray(old) || !old.length) return;
+  let back = 0; const moves = get(MOVES_KEY, []); const mv = Array.isArray(moves) ? moves : [];
+  for (const id of old) { if (OLD_PERK_EUR[id]) back += OLD_PERK_EUR[id]; else if (OLD_MOVE[id] && !mv.includes(OLD_MOVE[id])) mv.push(OLD_MOVE[id]); }
+  put(MOVES_KEY, mv); put(OLD, []);
+  if (back) try { garage.credit(back); } catch (e) { /* the garage pays it back next time */ }
+})();
+
+export function levels() { const s = get(KEY, {}), o = {}; for (const { id } of STATS) { const v = s && s[id] | 0; o[id] = Math.max(1, Math.min(MAX_LEVEL, v || 1)); } return o; }
+export const level = id => levels()[id] || 1;
+export const bought = () => STATS.reduce((n, s) => n + level(s.id) - 1, 0);   // levels bought, of STATS.length * (MAX_LEVEL - 1)
+export const total = () => STATS.length * (MAX_LEVEL - 1);
+export const nextPrice = id => { const lv = level(id); return lv >= MAX_LEVEL ? 0 : PRICE[lv]; };
+export const maxed = id => level(id) >= MAX_LEVEL;
+export const affords = id => !maxed(id) && garage.cash >= nextPrice(id);
+export const canBuy = id => !!stat(id) && affords(id);
+export function buy(id) { if (!canBuy(id)) return false; const p = nextPrice(id), s = levels(); garage.charge(p); s[id]++; put(KEY, s); return true; }
+
 export const winPay = beaten => 10 + 10 * Math.max(1, beaten | 0);   // a won fight pays: EUR 20 for one foe, +10 for each more
 export function earn(beaten) { const p = winPay(beaten); garage.credit(p); return p; }   // src/mossi.js addWin
-export function lockedBy(id) { const n = NODES.get(id); return n && n.prev && !has(n.prev) ? n.prev : null; }
-export const affords = id => { const n = NODES.get(id); return !!n && garage.cash >= n.eur; };
-export function canBuy(id) { const n = NODES.get(id); return !!n && !has(id) && !lockedBy(id) && affords(id); }
-export function buy(id) { if (!canBuy(id)) return false; const n = NODES.get(id); garage.charge(n.eur); put(KEY, [...owned(), id]); return true; }
-export const tierOf = branch => owned().filter(id => NODES.get(id).branch === branch).length;   // how far along that branch
 
-// what the owned nodes add up to, for the fight
-export function perks() {
-  const p = { dmg: {}, costLess: {}, pac: 0, ciatu0: 0, atbK: 1, parryK: 0.5, parryCiatu: 0, windK: 1 };
-  for (const id of owned()) {
-    const k = NODES.get(id).perk;
-    for (const s in k.dmg || {}) p.dmg[s] = (p.dmg[s] || 0) + k.dmg[s];
-    for (const s in k.costLess || {}) p.costLess[s] = (p.costLess[s] || 0) + k.costLess[s];
-    p.pac += k.pac || 0; p.ciatu0 += k.ciatu0 || 0; p.parryCiatu += k.parryCiatu || 0;
-    if (k.atbK) p.atbK *= k.atbK; if (k.windK) p.windK *= k.windK; if (k.parryK) p.parryK = Math.max(p.parryK, k.parryK);
-  }
-  return p;
+// what the levels add up to, for the fight (the same shape the skill tree gave, so src/sfida-rules.js reads it unchanged). lv: other levels (a preview, or a remote player)
+export function perks(lv = levels()) {
+  const at = (id) => EFFECT[id][Math.max(1, Math.min(MAX_LEVEL, lv[id] | 0 || 1)) - 1], f = at('forza'), atb = at('lestizza');
+  return { dmg: { manu: f, testa: f, vuci: f, cori: f }, costLess: {}, pac: at('pacienza'), ciatu0: at('ciatu'), atbK: atb, parryK: at('parata'), parryCiatu: 0, windK: 1 / atb };
 }
