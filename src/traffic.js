@@ -70,6 +70,10 @@ const TYPES = {
     cols: [['#2e2a26', 2], ['#6a4a30', 2]] },
 };
 TYPES.vespaB = { ...TYPES.vespa, model: 'vespaB' };
+// The police on two wheels (src/police.js, the escalation of 7 Dec 2026): the vigili's moped at one siren (it follows and calls it in, no copV so it never boxes you in), the police scooters
+// from two (copV: they box you in like the cars). The same Vespa model in the force's colours; the rider is the crowd's sprite of the force (riderV).
+TYPES.vespaVig = { ...TYPES.vespa, cols: [['#f2f2ee', 1]], riderV: 'vigile' };
+TYPES.vespaPol = { ...TYPES.vespaB, cols: [['#1f4fa0', 1]], riderV: 'carabiniere', copV: 17 };
 TYPES.bus.hy = 3.6;
 TYPES.busOld = { ...TYPES.bus, model: 'busOld', cols: [['#ece3c2', 3], ['#e6dcb8', 1]] };   // the cream bus of before (the 806 to Mondello): another model, the same bus in every other way (a vehicle's name stays 'bus')
 // Police (src/police.js): copV is the speed they reach when boxing the lapa in off the road graph.
@@ -476,7 +480,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN;
     o.x = px; o.z = pz; o.y = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0) + (mono ? RIDER_DECK : VESPA_DECK); o.th = v.h;
   }
-  function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o))); } }
+  function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o)), v.ty.riderV); } }
   function removeAt(i) { const v = vs[i]; if (v.rid > 0) peds.remove(v.rid); v.dead = true; counts[v.name]--; vs[i] = vs[vs.length - 1]; vs.pop(); }
 
   // ---------- driving ----------
@@ -1541,7 +1545,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const baseY = v => { const dk = v.route[0] && v.route[0].br ? topY(v.x, v.z) : NaN; return (dk === dk ? dk : groundY(v.x, v.z)) + (v.fly ? v.fly.y : 0); };   // where the vehicle's wheels are (bridge decks too)
 
   // ---------- police, lookouts, team bus, double parking: they steer ordinary vehicles through this small interface ----------
-  function spawnOffscreen(name, dmin, dmax, edgeOk) { // a new vehicle out of view, dmin..dmax metres from the lapa, on an edge edgeOk(midX, midZ, edge) accepts
+  function spawnOffscreen(name, dmin, dmax, edgeOk, hidden) { // a new vehicle out of view, dmin..dmax metres from the lapa, on an edge edgeOk(midX, midZ, edge) accepts; hidden(x, z), if given, replaces 'out of view' (a roadblock round a corner ahead)
     if (!candEdges.length) return null;
     const ty = TYPES[name], tot = candCum[candCum.length - 1];
     for (let k = 0; k < 40; k++) {
@@ -1552,7 +1556,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const t = Math.min(e.len - 0.5, ty.L * 0.5 + 0.5 + Math.random() * Math.max(0, e.len - ty.L - 1)), pref = Math.random() < 0.55 ? 1 : -1;
       const off = laneOff(e, { pref, ty }), x = NX[e.a] + e.dx * t + e.rx * off, z = NZ[e.a] + e.dz * t + e.rz * off;
       const dp = hyp2(x - car.x, z - car.z); if (dp < dmin || dp > dmax) continue;
-      if (hyp2(x - camera.position.x, z - camera.position.z) < R_SPAWN_MIN || inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3)) continue;
+      if (hyp2(x - camera.position.x, z - camera.position.z) < R_SPAWN_MIN || (hidden ? !hidden(x, z) : inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3))) continue;
       let clear = true; for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) { clear = false; break; }
       if (!clear) continue;
       const v = { id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
@@ -1593,6 +1597,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   const fx = createBeacons(scene, camera);
   const T = { vs, TYPES, car, camera, groundY, shoutAt, inView, snap, wallPush, stepFly, spawnOffscreen, spawnAt,
+    spawnOn: (name, dmin, dmax, ok, hidden) => spawnOffscreen(name, dmin, dmax, (mx, mz) => ok(mx, mz), hidden),   // out of view where ok(x, z) says, either way along its road (the police roadblocks)
     spawnWhere: (name, dmin, dmax, ok) => spawnOffscreen(name, dmin, dmax, (mx, mz, e) => ok(mx, mz) && hyp2(NX[e.b] - car.x, NZ[e.b] - car.z) < hyp2(NX[e.a] - car.x, NZ[e.a] - car.z) - 3),   // the picciotti of a quarter (src/police.js): out of view, on a road inside it, heading for the lapa   // the picciotti of a quarter (src/police.js): out of view, on a road inside it
     spawnCop: (name, dmin, dmax, toward) => spawnOffscreen(name, dmin, dmax, toward ? (mx, mz, e) => hyp2(NX[e.b] - car.x, NZ[e.b] - car.z) < hyp2(NX[e.a] - car.x, NZ[e.a] - car.z) - 5 : null),
     uturn(v) { // a police car heading away from the lapa swings round on a two-way road
