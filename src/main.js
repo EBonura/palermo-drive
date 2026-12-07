@@ -69,6 +69,7 @@ import { watchVersion } from './version.js'; // "new version" button on the titl
 import { createPerf } from './perf.js'; // Auto graphics: holds 60 fps on any device by moving resolution, draw distance, shadows and crowd (src/perf.js, docs/PERF.md)
 import { createClouds } from './clouds.js';   // 3D fair-weather cumulus round the camera, one draw (src/clouds.js)
 import { treeWind } from './tree-detail.js'; // the wind clock of the tree crowns and leaf cards
+import { createWindLitter } from './wind-litter.js';   // cartaccia, newspapers and dry leaves blown about round the player
 import { createDayNight } from './daynight.js'; // day/night cycle: sun, sky, fog, lamps, windows, headlights (src/daynight.js)
 import { createWeather } from './weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/weather.js), stepped by the day/night cycle
 import { createMinimap } from './minimap.js';
@@ -905,6 +906,7 @@ const shouts = createShouts(camera, () => game.state !== 'play' || !!game.garage
 addEventListener('pd-shout', e => { const d = e.detail || {}; shouts.shout(d.x, d.y, d.z, d.text, d.follow, d.crowd ? { crowd: true } : undefined); });   // crowd: the small balloon of the street's people (src/dancers.js onlookers); follow: a parked car in the air keeps its balloon (src/props.js)
 let horn; // created once game settings exist (volume)
 let clouds = null, weather = null, cloudTier = 'medium'; // src/clouds.js, made after the day/night cycle; applyLevel may run first and only leaves the tier here
+const windLitter = createWindLitter({ scene, car, camera, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), walls2d, closestOnSeg, isLand: (x, z) => !world?.manifest || world.isLand(x, z) });
 const worldEnv = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout: shouts.shout, world, sea }; // world: the tile streamer, see docs/TILES.md for onTile; sea: isWater and shoreAt (the police stay off the water, src/police.js)
 const stadium = createStadium({ ...worldEnv, vehicle });
 const traffic = createTraffic({ ...worldEnv, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
@@ -1281,6 +1283,7 @@ function frame(now) {
   if (!onFoot && game.state === 'play' && !(world && world.isLand(car.x, car.z))) sea.checkPlayer?.({ car, game, vehicle, placeAt, shout: shouts.shout });
 
   treeWind.value = (treeWind.value + Math.min(dt, 0.1)) % 600;   // the trees sway (src/tree-detail.js)
+  windLitter.update(game.state === 'pause' ? 0 : dt);   // the litter in the wind (src/wind-litter.js)
   dayNight.update(dt); // advances the clock (play only) and relights everything; rewrites SUN_DIR
   drawBlend(true);
   const carPos = vehicle.updateVisual(dt);

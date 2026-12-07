@@ -1,0 +1,189 @@
+// Litter in the wind: cartaccia, newspaper pages, flyers, dry leaves and the odd shopping bag lying about the street round the player, lifted and rolled along by the gusts
+// and by the lapa going past. One InstancedMesh (one draw call) of a folded card, an atlas painted here in code in the manner of the trees' leaf cards (src/tree-detail.js):
+// soft painted shapes, no outlines. The pieces live only near the player: one that falls behind or out of reach is laid down again on the ground ahead, upwind.
+// Never in the sea (the terrain's shore rule, groundY < 1.6, and world.isLand) and never through a wall (walls2d). ?litter=off turns it off, ?litter=N sets the count.
+import * as THREE from 'three';
+
+const TAU = Math.PI * 2;
+// kind: atlas cell, size in metres [min, max], drag (how fast it takes the wind), fall speed in the air, the gust it needs to move, lift (how readily it leaves the ground), flutter
+const KINDS = [
+  { name: 'cartaccia', cell: 0, size: [0.28, 0.42], drag: 1.6, fall: 1.1, need: 2.6, lift: 0.5, flut: 0.3, w: 18 },
+  { name: 'giornale', cell: 1, size: [0.55, 0.72], drag: 1.3, fall: 1.4, need: 3.2, lift: 0.7, flut: 0.6, w: 9 },
+  { name: 'volantino', cell: 2, size: [0.26, 0.36], drag: 1.8, fall: 0.9, need: 2.4, lift: 0.8, flut: 0.8, w: 8 },
+  { name: 'platano', cell: 3, size: [0.24, 0.34], drag: 2.2, fall: 0.75, need: 2.0, lift: 1.0, flut: 1.2, w: 18 },
+  { name: 'ficus', cell: 4, size: [0.18, 0.24], drag: 2.4, fall: 0.7, need: 1.9, lift: 1.0, flut: 1.3, w: 14 },
+  { name: 'foglia', cell: 5, size: [0.15, 0.2], drag: 2.4, fall: 0.65, need: 1.8, lift: 1.0, flut: 1.4, w: 14 },
+  { name: 'busta', cell: 6, size: [0.4, 0.52], drag: 2.6, fall: 0.35, need: 1.8, lift: 1.6, flut: 0.9, w: 6 },
+  { name: 'incarto', cell: 7, size: [0.2, 0.28], drag: 1.9, fall: 0.9, need: 2.3, lift: 0.7, flut: 0.6, w: 7 },
+];
+const KW = KINDS.reduce((a, k) => a + k.w, 0);
+
+// ---- the atlas: 512 x 256, eight cells of 128 px (4 across, 2 down), colour with alpha
+function paintAtlas() {
+  const S = 128, cv = document.createElement('canvas'); cv.width = 4 * S; cv.height = 2 * S;
+  const g = cv.getContext('2d');
+  let s = 4242; const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  const cell = c => [(c % 4) * S, Math.floor(c / 4) * S];
+  const poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
+  const clipCell = c => { const [x, y] = cell(c); g.save(); g.beginPath(); g.rect(x + 1, y + 1, S - 2, S - 2); g.clip(); return [x, y]; };
+  // 0: cartaccia, a crumpled sheet smoothed out again: an uneven outline, facets of light and shade along the creases
+  { const [x, y] = clipCell(0), cx = x + 64, cy = y + 64, out = [];
+    for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, r = 44 + rnd() * 16; out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.82]); }
+    poly(out, '#e9e6dc');
+    for (let i = 0; i < 11; i++) { const j = (i + 1) % 11, v = 200 + Math.floor(rnd() * 50); poly([[cx + (rnd() - 0.5) * 14, cy + (rnd() - 0.5) * 12], out[i], out[j]], `rgb(${v},${v - 3},${v - 12})`); }
+    g.restore(); }
+  // 1: a newspaper page, folded once: headline, columns of grey lines, a photo; the right half a shade darker
+  { const [x, y] = clipCell(1), x0 = x + 10, y0 = y + 14, w = 108, h = 100;
+    poly([[x0, y0], [x0 + w, y0 + 3], [x0 + w - 2, y0 + h], [x0 + 2, y0 + h - 2]], '#dcd8cc');
+    g.fillStyle = '#3c3a36'; g.fillRect(x0 + 8, y0 + 8, 90, 9);
+    g.fillStyle = '#7b7a74'; g.fillRect(x0 + 60, y0 + 24, 38, 28);
+    g.fillStyle = '#8f8d86'; for (let c = 0; c < 3; c++) for (let l = 0; l < 13; l++) { if (c === 2 && l < 5) continue; g.fillRect(x0 + 8 + c * 31, y0 + 24 + l * 5.6, 26 - (l % 4 === 3 ? 10 : 0), 2.2); }
+    g.fillStyle = 'rgba(60,50,30,0.16)'; g.fillRect(x0 + w / 2, y0, w / 2, h);
+    g.restore(); }
+  // 2: a flyer (volantino): pink with a yellow band and a block of print
+  { const [x, y] = clipCell(2), x0 = x + 26, y0 = y + 12;
+    poly([[x0, y0], [x0 + 76, y0 + 2], [x0 + 75, y0 + 104], [x0 + 1, y0 + 102]], '#e78fae');
+    g.fillStyle = '#f3d23e'; g.fillRect(x0 + 1, y0 + 30, 74, 18); g.fillStyle = '#5a2236'; g.fillRect(x0 + 10, y0 + 10, 56, 10);
+    g.fillStyle = '#ffffff'; for (let l = 0; l < 6; l++) g.fillRect(x0 + 10, y0 + 58 + l * 7, 52 - (l % 3) * 9, 3);
+    g.restore(); }
+  // leaves: a lobed plane leaf, a ficus leaf, a small curled one; dry browns and dusty olive, light midrib and veins
+  const leaf = (c, lobed, w, fill, rib, curl) => { const [x, y] = clipCell(c), cx = x + 64, cy = y + 64;
+    g.save(); g.translate(cx, cy); g.rotate(-0.5); g.fillStyle = fill; g.beginPath();
+    if (lobed) { g.moveTo(0, 50); for (let k = 0; k <= 10; k++) { const t = Math.PI * (0.05 + 0.9 * k / 10), rr = k % 2 ? 30 : 52; g.lineTo(-Math.cos(t) * rr * 0.95, 10 - Math.sin(t) * rr); } g.closePath(); }
+    else { g.moveTo(0, 52); g.quadraticCurveTo(w, 0, 0, -54); g.quadraticCurveTo(-w * (curl ? 0.6 : 1), 0, 0, 52); }
+    g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.moveTo(0, 52); g.quadraticCurveTo(w * 0.9, 0, 0, -54); g.lineTo(0, 52); g.fill();   // one half in shade
+    g.strokeStyle = rib; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, 56); g.lineTo(0, lobed ? -36 : -48); g.stroke();
+    g.lineWidth = 1.2; for (let k = 0; k < 5; k++) { const yy = 34 - k * 16; g.beginPath(); g.moveTo(0, yy); g.lineTo(-w * 0.55, yy - 12); g.moveTo(0, yy); g.lineTo(w * 0.55, yy - 12); g.stroke(); }
+    g.restore(); g.restore(); };
+  leaf(3, true, 0, '#a26a34', '#d7b07a');
+  leaf(4, false, 26, '#9b9440', '#cfc983');
+  leaf(5, false, 20, '#8a4f26', '#c48a52', true);
+  // 6: a white shopping bag, crumpled, the handles up, a bit see-through grey in the folds
+  { const [x, y] = clipCell(6), cx = x + 64;
+    poly([[cx - 40, y + 30], [cx - 30, y + 8], [cx - 18, y + 30], [cx + 18, y + 30], [cx + 30, y + 8], [cx + 40, y + 30], [cx + 46, y + 108], [cx + 10, y + 120], [cx - 30, y + 116], [cx - 48, y + 100]], '#f1f0ea');
+    poly([[cx - 26, y + 34], [cx - 10, y + 40], [cx - 22, y + 104], [cx - 40, y + 98]], '#cfd1cf'); poly([[cx + 6, y + 44], [cx + 30, y + 36], [cx + 36, y + 100], [cx + 12, y + 110]], '#dcdcd6');
+    g.fillStyle = '#3f7fb5'; g.fillRect(cx - 14, y + 62, 30, 14);
+    g.restore(); }
+  // 7: a sweet or crisp wrapper: red with a silver lining showing at the twisted ends
+  { const [x, y] = clipCell(7), cx = x + 64, cy = y + 64;
+    poly([[cx - 34, cy - 20], [cx + 34, cy - 22], [cx + 36, cy + 20], [cx - 32, cy + 22]], '#c8282c');
+    poly([[cx - 34, cy - 20], [cx - 54, cy - 30], [cx - 50, cy + 30], [cx - 32, cy + 22]], '#c9ccd1'); poly([[cx + 34, cy - 22], [cx + 54, cy - 34], [cx + 56, cy + 28], [cx + 36, cy + 20]], '#b9bcc2');
+    g.fillStyle = '#f3d23e'; g.fillRect(cx - 18, cy - 8, 36, 14);
+    g.restore(); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return tex;
+}
+
+// a card of 1 x 1 folded down its middle (4 triangles), lying in the XZ plane; uv per cell from the instance (aCell)
+function cardGeo() {
+  const g = new THREE.BufferGeometry(), f = 0.12;   // the fold lifts the middle line a little
+  const P = [-0.5, 0, -0.5, 0, f, -0.5, 0.5, 0, -0.5, -0.5, 0, 0.5, 0, f, 0.5, 0.5, 0, 0.5];
+  const U = [0, 1, 0.5, 1, 1, 1, 0, 0, 0.5, 0, 1, 0];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setIndex([0, 3, 1, 1, 3, 4, 1, 4, 2, 2, 4, 5]); g.computeVertexNormals();
+  return g;
+}
+
+export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d, closestOnSeg, isLand }) {
+  const q = new URLSearchParams(location.search), arg = q.get('litter');
+  if (arg === 'off' || typeof document === 'undefined') return { update() {} };
+  const N = Math.max(0, Math.min(160, +arg || 96));
+  const map = paintAtlas();
+  const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.5 });
+  mat.onBeforeCompile = sh => {   // the atlas cell of each piece rides in an instanced attribute
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv = vec2((mod(aCell, 4.0) + uv.x) / 4.0, (1.0 - floor(aCell / 4.0) + uv.y) / 2.0);\n#endif');
+  };
+  mat.customProgramCacheKey = () => 'wind-litter-1';
+  const geo = cardGeo(), cellAttr = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+  geo.setAttribute('aCell', cellAttr);
+  const im = new THREE.InstancedMesh(geo, mat, N); im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.name = 'wind-litter';
+  scene.add(im);
+
+  let seed = 99173; const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
+  const pickKind = () => { let r = rnd() * KW; for (const k of KINDS) if ((r -= k.w) <= 0) return k; return KINDS[0]; };
+  const P = [];
+  for (let i = 0; i < N; i++) P.push({ k: KINDS[0], s: 0.2, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, air: false, ph: rnd() * TAU, live: false });
+  const dry = (x, z) => groundY(x, z) > 1.6 && (!isLand || isLand(x, z));   // the terrain's own shore rule (as props.js shore())
+  // nothing in the way from (ax, az) to (bx, bz): no wall segment crosses the line
+  const clearLine = (ax, az, bx, bz) => !walls2d.some(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), s => {
+    const d1x = bx - ax, d1z = bz - az, d2x = s[2] - s[0], d2z = s[3] - s[1], den = d1x * d2z - d1z * d2x; if (Math.abs(den) < 1e-9) return false;
+    const t = ((s[0] - ax) * d2z - (s[1] - az) * d2x) / den, u = ((s[0] - ax) * d1z - (s[1] - az) * d1x) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1; });
+
+  // the wind: a slow breeze off the sea that turns through the day, and gusts that sweep across the street every few seconds
+  const W = { t: 0, dir: 0.7 };
+  const wind = (x, z, out) => {
+    const t = W.t, a = W.dir + 0.35 * Math.sin(t * 0.021) + 0.25 * Math.sin(t * 0.13 + x * 0.01), ca = Math.cos(a), sa = Math.sin(a), along = x * ca + z * sa;
+    const g1 = Math.max(0, Math.sin(t * 0.55 - along * 0.06) - 0.35) * 2.4, g2 = Math.max(0, Math.sin(t * 1.3 - along * 0.15 + z * 0.05) - 0.55) * 2.2;
+    const sp = 0.8 + 3.2 * g1 * (0.6 + 0.4 * Math.sin(t * 0.07)) + 2.0 * g2;
+    out.x = ca * sp; out.z = sa * sp; out.s = sp; return out;
+  };
+  const wv = { x: 0, z: 0, s: 0 };
+
+  const place = (p, first) => {   // lay a piece down on the ground near the player, ahead and upwind, where it can be seen and nothing stands between
+    for (let tries = 0; tries < 6; tries++) {
+      wind(car.x, car.z, wv);
+      const heading = Math.atan2(car.vx || 0, car.vz || 0), fast = Math.hypot(car.vx || 0, car.vz || 0) > 3;
+      const a = rnd() < 0.5 ? Math.atan2(-wv.z, -wv.x) + (rnd() - 0.5) * 2.4 : fast ? Math.PI / 2 - heading + (rnd() - 0.5) * 1.6 : rnd() * TAU;   // upwind, or ahead of a moving lapa
+      const r = first ? 2 + rnd() * 14 : 8 + rnd() * 9, x = car.x + Math.cos(a) * r, z = car.z + Math.sin(a) * r;
+      if (!dry(x, z) || !clearLine(car.x, car.z, x, z)) continue;
+      p.k = pickKind(); p.s = p.k.size[0] + rnd() * (p.k.size[1] - p.k.size[0]);
+      p.x = x; p.z = z; p.y = floorY(x, z) + 0.015; p.vx = p.vy = p.vz = 0; p.air = false;
+      p.rx = (rnd() - 0.5) * 0.3; p.ry = rnd() * TAU; p.rz = (rnd() - 0.5) * 0.3; p.wx = p.wy = p.wz = 0; p.live = true;
+      cellAttr.array[P.indexOf(p)] = p.k.cell; cellAttr.needsUpdate = true;
+      return true;
+    }
+    p.live = false; p.y = -999; return false;
+  };
+
+  const o = new THREE.Object3D(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
+  let inited = false;
+  return {
+    update(dt) {
+      if (!car || !isFinite(car.x)) return;
+      if (!inited) { inited = true; P.forEach(p => place(p, true)); }
+      dt = Math.min(dt, 0.05); W.t += dt;
+      const cvx = car.vx || 0, cvz = car.vz || 0, csp = Math.hypot(cvx, cvz), cy = groundY(car.x, car.z);
+      for (let i = 0; i < N; i++) {
+        const p = P[i];
+        if (!p.live || Math.hypot(p.x - car.x, p.z - car.z) > 22) { place(p, false); if (!p.live) { im.setMatrixAt(i, hide); continue; } }
+        if (dt > 0) {
+          const k = p.k; wind(p.x, p.z, wv);
+          // the lapa's wake: what is close to a fast lapa is thrown up and along
+          const dx = p.x - car.x, dz = p.z - car.z, d = Math.hypot(dx, dz);
+          if (csp > 4 && d < 3.6 && Math.abs(p.y - cy) < 2.5) { const f = (1 - d / 3.6) * Math.min(1, csp / 14); p.vx += (cvx * 0.6 + dx / (d + 0.1) * 2) * f * dt * 6; p.vz += (cvz * 0.6 + dz / (d + 0.1) * 2) * f * dt * 6; if (!p.air) { p.air = true; p.vy = (1.6 + 2.4 * f) * k.lift; } p.wx += (rnd() - 0.5) * 12 * f; p.wz += (rnd() - 0.5) * 12 * f; }
+          const fl = floorY(p.x, p.z);
+          if (!p.air) {
+            const over = wv.s - k.need;
+            if (over > 0) {   // the gust takes it: it slides and rolls, and the stronger ones lift it
+              p.vx += (wv.x * 0.7 - p.vx) * Math.min(1, k.drag * dt * over * 0.4); p.vz += (wv.z * 0.7 - p.vz) * Math.min(1, k.drag * dt * over * 0.4);
+              p.wy += (rnd() - 0.5) * 6 * dt * over; p.wx += (rnd() - 0.5) * 10 * dt * over;
+              if (rnd() < dt * over * k.lift * 0.9) { p.air = true; p.vy = (0.8 + rnd() * 1.6) * k.lift * Math.min(2, over * 0.6); }
+            } else { const damp = Math.max(0, 1 - 6 * dt); p.vx *= damp; p.vz *= damp; p.wx *= damp; p.wy *= damp; p.wz *= damp; p.rx *= Math.max(0, 1 - 3 * dt); p.rz *= Math.max(0, 1 - 3 * dt); }
+            p.y = fl + 0.015;
+          } else {   // in the air: it takes the wind, falls at its own pace, leaves see-saw
+            p.vx += (wv.x - p.vx) * Math.min(1, k.drag * dt); p.vz += (wv.z - p.vz) * Math.min(1, k.drag * dt);
+            p.vy += (-k.fall - p.vy) * Math.min(1, 2.2 * dt) + (wv.s > k.need + 2 ? (rnd() - 0.4) * k.lift * 3 * dt : 0);
+            const fx = Math.sin(W.t * 3.1 * k.flut + p.ph) * k.flut * 0.9; p.vx += -wv.z / (wv.s + 0.1) * fx * dt * 2; p.vz += wv.x / (wv.s + 0.1) * fx * dt * 2;
+            p.wx += (Math.sin(W.t * 2.3 + p.ph) * 3 - p.wx) * dt; p.wz += (Math.cos(W.t * 1.9 + p.ph) * 3 * k.flut - p.wz) * dt; p.wy += (rnd() - 0.5) * 3 * dt;
+            p.y += p.vy * dt;
+            if (p.y <= fl + 0.015) { p.y = fl + 0.015; p.air = false; p.vy = 0; p.rx = (rnd() - 0.5) * 0.4; p.rz = (rnd() - 0.5) * 0.4; }
+            if (p.y > fl + 9) p.vy = Math.min(p.vy, -0.5);
+          }
+          // move, and stop at walls: a piece that would cross one bounces back off it (so the litter gathers in the corners and along the house fronts)
+          const nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
+          if (Math.abs(nx - p.x) + Math.abs(nz - p.z) > 1e-5) {
+            if (clearLine(p.x, p.z, nx, nz) && dry(nx, nz)) { p.x = nx; p.z = nz; }
+            else { p.vx *= -0.25; p.vz *= -0.25; p.wx *= 0.5; }
+          }
+          p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
+          if (!p.air) { p.rx = Math.max(-0.5, Math.min(0.5, p.rx)); p.rz = Math.max(-0.5, Math.min(0.5, p.rz)); }   // on the ground it stays more or less flat
+        }
+        o.position.set(p.x, p.y + p.s * 0.02, p.z); o.rotation.set(p.rx, p.ry, p.rz); o.scale.setScalar(p.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+    },
+    get count() { return N; },
+  };
+}

@@ -65,7 +65,7 @@ const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7
 
 // ------------------------------------------------------------------ geometry builder
 class MB {
-  constructor() { this.p = []; this.c = []; this.ctr = null; }
+  constructor() { this.p = []; this.c = []; this.ctr = null; this.nrm = null; }   // nrm: vertex index -> [nx, ny, nz] where a part wants smooth shading (the bags)
   vert(v, col, kk) { this.p.push(v[0], v[1], v[2]); const k = (v[3] === undefined ? 1 : v[3]) * kk; this.c.push(col.r * k, col.g * k, col.b * k); }
   // Polygon fan. With this.ctr set (convex solids) the winding is fixed to face away from it.
   face(col, vs, kk = 1) {
@@ -125,12 +125,14 @@ class MB {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.computeVertexNormals();
+    if (this.nrm) { const n = g.attributes.normal; for (const [i, v] of this.nrm) n.setXYZ(i, v[0], v[1], v[2]); }
     return g;
   }
 }
 
 // ------------------------------------------------------------------ models
 const MODELS = {}; // name -> { geo, mat: 'std'|'dbl', tint }
+export { MODELS as PROP_MODELS };   // (read by tools/munnizza-preview.html)
 const SPRITE_COLS = 8, SPRITE_ROWS = 3;   // the strip of 2D plants: name -> [column, row, size in metres]
 const SPRITES = { spr_grass: [0, 0, 1.3], spr_grass_b: [1, 0, 1.1], spr_oats: [2, 0, 1.6], spr_weed: [3, 0, 1.6], spr_weed_b: [4, 0, 1.7], spr_cane: [5, 0, 3.6], spr_cane_b: [6, 0, 3.2], spr_cane_c: [7, 0, 3.6],
   spr_bush: [0, 1, 2.3], spr_lentisk: [1, 1, 2.4], spr_pear: [2, 1, 2.4], spr_pear_b: [3, 1, 2.0], spr_fennel: [4, 1, 2.3], spr_fennel_b: [5, 1, 2.1], spr_thistle: [6, 1, 1.7], spr_agave: [7, 1, 1.9],
@@ -527,16 +529,78 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
 
 // Rubbish: overflowing cassonetto, bag piles, cardboard, bulky dumped items, litter, market waste
 {
-  // Palermo's heaps: mostly black, grey and translucent white bags, with blue, pink, green and orange supermarket bags
-  const BAGP = [['#1b1b1e', 9], ['#2a2a30', 5], ['#17181b', 5], ['#3a3d44', 3], ['#e1e2dc', 8], ['#eceae2', 6], ['#c9d6de', 4], ['#9fc0d8', 3], ['#d9a0b0', 2], ['#a9d0a8', 2], ['#d9892a', 2], ['#d9c15a', 1], ['#3a6f9a', 2]];
+  // Palermo's heaps (the photos of Via Arcoleo, Via Saline, the Zen, 2018-2024): mostly white and translucent shopping bags with the handles tied, pale blue, pink, green and yellow ones,
+  // fewer black bin bags (glossy), cardboard boxes with the flaps open, plastic crates, polystyrene. Tinted 'pale' entries show their contents through the plastic.
+  const BAGP = [['#1b1b1e', 6], ['#2a2a30', 3], ['#3a3d44', 2], ['#e8e8e2', 10], ['#f1efe8', 7], ['#d6dde2', 5], ['#a9c9e0', 4], ['#e3a9bf', 3], ['#9fd09c', 3], ['#e9d36a', 2], ['#d9892a', 1], ['#3f7fb5', 2], ['#5aa05a', 1]];
   const BURNP = [['#0f0e0d', 9], ['#191816', 8], ['#24221f', 6], ['#33302b', 4], ['#4f4b44', 3], ['#6a655c', 2], ['#7a3a1f', 1]];
   const pickP = (pal, h) => { let t = 0; for (const [, w] of pal) t += w; let r = h * t; for (const [c, w] of pal) { if ((r -= w) <= 0) return c; } return pal[0][0]; };
-  // n lumps on an elliptical mound centred at (ox, oz) on the ground y0, peak height h
-  const mound = (mb, n, ox, oz, rx, rz, h, y0, seed, pal = BAGP, rmin = 0.22, rmax = 0.38) => {
+  const DARKS = new Set(['#1b1b1e', '#2a2a30', '#3a3d44']), INSIDE = [C('#b4a284'), C('#8a9a6a'), C('#c88a5a'), C('#7f7a72')];
+  const LIT = new THREE.Vector3(-0.35, 0.85, 0.4).normalize();
+  // A tied bag: a sack of 6 sides wrinkled by a hash, flat bottom, belly, shoulder, a pinched neck with the knot and the two tied handles (ears) on top. 50 triangles.
+  // Laid at (x, y, z) by its lowest point, leaning `tilt` (0 standing, 1.5 lying) towards `yaw`. Glossy bin bags take a bright streak on the faces that see the sky.
+  const bagRings = [[0.04, 0.55], [0.3, 1.0], [0.68, 0.8], [0.9, 0.2]];
+  const bag = (mb, x, y, z, r, hex, tilt, yaw, seed, burnt) => {
+    const col = C(hex), dark = DARKS.has(hex) || burnt, pale = !dark && hex > '#c0', H = r * (dark ? 2.7 : 2.3), N = 6;
+    const ct = Math.cos(tilt), st = Math.sin(tilt), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const T = ([px, py, pz]) => { const y1 = py * ct - px * st, x1 = py * st + px * ct; return [x1 * cy - pz * sy, y1, x1 * sy + pz * cy]; };
+    const rings = bagRings.map(([t, f], k) => { const a = []; for (let i = 0; i < N; i++) { const an = (i + seed * 0.37) * TAU / N + k * 0.4, j = 1 + (hash3(seed, k, i) - 0.5) * 0.36;
+      a.push(T([Math.cos(an) * r * f * j, t * H * (k ? 1 + (hash3(seed, i, k + 9) - 0.5) * 0.12 : 1), Math.sin(an) * r * f * j * 0.92])); } return a; });
+    const bot = T([0, 0, 0]), knot = T([r * 0.04, H * 1.0, 0]), earA = T([-r * 0.26, H * 1.07, r * 0.06]), earB = T([r * 0.24, H * 1.08, -r * 0.05]), eB = T([0, H * 0.93, r * 0.12]);
+    const tris = [];
+    for (let i = 0; i < N; i++) { const j = (i + 1) % N; tris.push([bot, rings[0][j], rings[0][i]]);
+      for (let k = 0; k < 3; k++) { tris.push([rings[k][i], rings[k][j], rings[k + 1][j]], [rings[k][i], rings[k + 1][j], rings[k + 1][i]]); }
+      tris.push([rings[3][i], rings[3][j], knot]); }
+    tris.push([knot, earA, eB], [knot, eB, earB]);
+    let lo = 1e9; for (const t of tris) for (const v of t) lo = Math.min(lo, v[1]);
+    const ox = x, oy = y - lo, oz = z, Lp = new Map();   // smooth normals: out from the sack's own axis, a little up
+    const nOf = v => { let q = Lp.get(v); if (q) return q; const ax = [st * H * 0.45, ct * H * 0.45 - 0, 0], rx = v[0] - (ax[0] * cy), ry = v[1] - ax[1], rz = v[2] - (ax[0] * sy);
+      const l = Math.hypot(rx, ry * 1.3, rz) || 1; q = [rx / l, ry * 1.3 / l, rz / l]; Lp.set(v, q); return q; };
+    if (!mb.nrm) mb.nrm = [];
+    tris.forEach((t, n) => {   // wind every face outwards from the sack's axis (the material is double sided and lights a face by its winding)
+      const ax = st * H * 0.45, mx = (t[0][0] + t[1][0] + t[2][0]) / 3 - ax * cy, my = (t[0][1] + t[1][1] + t[2][1]) / 3 - ct * H * 0.45, mz = (t[0][2] + t[1][2] + t[2][2]) / 3 - ax * sy;
+      const ux = t[1][0] - t[0][0], uy = t[1][1] - t[0][1], uz = t[1][2] - t[0][2], wx = t[2][0] - t[0][0], wy = t[2][1] - t[0][1], wz = t[2][2] - t[0][2];
+      if ((uy * wz - uz * wy) * mx + (uz * wx - ux * wz) * my + (ux * wy - uy * wx) * mz < 0) tris[n] = [t[0], t[2], t[1]];
+    });
+    tris.forEach((t, n) => {
+      const [a, b, c] = t, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+      let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      const d = nx * LIT.x + ny * LIT.y + nz * LIT.z, hv = hash3(seed, n, 3), ear = n >= tris.length - 2;
+      let fc = col, kk = 0.97 + 0.06 * hv;
+      if (dark && d > 0.5 && hv > 0.3 && !ear) kk = burnt ? 1.3 : 2.2 + hv;   // the sheen of a black bag
+      else if (pale && hv < 0.12) fc = col.clone().lerp(INSIDE[(seed + n) % 4], 0.25);   // what is inside, seen through the plastic
+      [a, b, c].forEach(v => { const h = (v[1] - lo) / (H * 1.1); if (!ear) mb.nrm.push([mb.p.length / 3, nOf(v)]); mb.vert([ox + v[0], oy + v[1], oz + v[2], 0.62 + 0.38 * Math.min(1, h)], fc, kk); });
+    });
+  };
+  // A heap that settles: each piece lands on what is already there (a coarse height field), so nothing floats and the bags lean on each other. Blocks (the bins) raise the field.
+  class Heap {
+    constructor() { this.h = new Map(); }
+    key(x, z) { return Math.round(x / 0.15) + ',' + Math.round(z / 0.15); }
+    at(x, z, r) { let m = 0; for (let dx = -r; dx <= r + 1e-6; dx += 0.15) for (let dz = -r; dz <= r + 1e-6; dz += 0.15) if (dx * dx + dz * dz <= r * r + 0.01) m = Math.max(m, this.h.get(this.key(x + dx, z + dz)) || 0); return m; }
+    put(x, z, r, top) { for (let dx = -r; dx <= r + 1e-6; dx += 0.15) for (let dz = -r; dz <= r + 1e-6; dz += 0.15) { const q = dx * dx + dz * dz; if (q > r * r + 0.01) continue; const k = this.key(x + dx, z + dz), t = top - Math.sqrt(q) / r * Math.min(top, 0.35); if ((this.h.get(k) || 0) < t) this.h.set(k, t); } }
+    block(x0, z0, x1, z1, top) { for (let x = x0; x <= x1 + 1e-6; x += 0.15) for (let z = z0; z <= z1 + 1e-6; z += 0.15) this.h.set(this.key(x, z), top); }
+  }
+  // n bags dropped on an elliptical spot (ox, oz), denser at the middle, no higher than hmax: the first ones lie, the later ones sit up on the heap
+  const mound = (mb, n, ox, oz, rx, rz, hmax, y0, seed, pal = BAGP, rmin = 0.2, rmax = 0.32, H = null) => {
+    H = H || new Heap(); const burnt = pal === BURNP;
     for (let i = 0; i < n; i++) {
-      const a = hash3(seed, i, 1) * TAU, rr = Math.sqrt(hash3(seed, i, 2)) * 0.95, r = rmin + hash3(seed, i, 3) * (rmax - rmin);
-      const x = ox + Math.cos(a) * rx * rr, z = oz + Math.sin(a) * rz * rr, y = y0 + r * 0.65 + h * Math.pow(1 - rr * rr, 0.9);
-      mb.lump(x, y, z, r * 1.25, r * 0.72, r * (0.85 + hash3(seed, i, 5) * 0.3), C(pickP(pal, hash3(seed, i, 4))), 0, 0.34, 0.55, seed + i);
+      const hx = pickP(pal, hash3(seed, i, 4)), sz = hash3(seed, i, 3), r = (rmin + sz * sz * (rmax - rmin)) * (DARKS.has(hx) ? 1.2 : 1);
+      let x = 0, z = 0, base = 1e9;
+      for (let t = 0; t < 4; t++) { const a = hash3(seed, i, 1 + t * 11) * TAU, rr = Math.pow(hash3(seed, i, 2 + t * 11), 0.7) * 0.95, cx = ox + Math.cos(a) * rx * rr, cz = oz + Math.sin(a) * rz * rr, b = Math.max(y0, H.at(cx, cz, r * 0.6) - r * 0.5);
+        if (b < base && (t === 0 || b < y0 + hmax || b < base - 0.05)) { x = cx; z = cz; base = b; } if (t >= 1 && base < y0 + hmax) break; }   // a bag rolls off to the lower of two or three spots
+      const lying = hash3(seed, i, 6), tilt = burnt ? 1.3 + lying * 0.3 : lying < 0.55 ? 1.25 + lying * 0.6 : lying * 0.9, yaw = hash3(seed, i, 7) * TAU;
+      bag(mb, x, base, z, r, hx, tilt, yaw, seed * 7 + i, burnt);
+      H.put(x, z, r * 1.05, base + (tilt > 1 ? r * 1.6 : r * 2.1));
+    }
+    return H;
+  };
+  // the stones of a rubble heap: rough lumps, settled the same way
+  const stones = (mb, n, ox, oz, rx, rz, hmax, seed, pal, rmin, rmax) => {
+    const H = new Heap();
+    for (let i = 0; i < n; i++) {
+      const a = hash3(seed, i, 1) * TAU, rr = Math.sqrt(hash3(seed, i, 2)) * 0.95, r = rmin + hash3(seed, i, 3) * (rmax - rmin), x = ox + Math.cos(a) * rx * rr, z = oz + Math.sin(a) * rz * rr;
+      const b = Math.min(hmax, Math.max(0, H.at(x, z, r * 0.6) - r * 0.4)), ry = r * (0.45 + 0.3 * hash3(seed, i, 5));
+      mb.lump(x, b + ry * 0.8, z, r * 1.2, ry, r * (0.8 + hash3(seed, i, 5) * 0.4), C(pickP(pal, hash3(seed, i, 4))), 0, 0.4, 0.55, seed + i);
+      H.put(x, z, r, b + ry * 1.6);
     }
   };
   const bottlesOn = (mb, n, ox, oz, spread, seed) => {
@@ -546,39 +610,101 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
       mb.face(C(['#9ec4d4', '#3f7a5a', '#d8d8d0', '#7a4a22'][i % 4]), [[x - c, 0.05, z - sn - 0.03], [x + c, 0.05, z + sn - 0.03], [x + c, 0.05, z + sn + 0.03], [x - c, 0.05, z - sn + 0.03]], 1);
     }
   };
-  for (let v = 0; v < 3; v++) { const mb = new MB(); mound(mb, 5 + v * 2, 0, 0, 0.55 + v * 0.2, 0.5 + v * 0.15, 0.4 + v * 0.15, 0, 31 + v * 7); bottlesOn(mb, 2 + v, 0, 0, 0.9 + v * 0.3, 5 + v); def('bag_pile' + v, mb, { dbl: true }); }
+  // loose paper, flattened cardboard and a plastic bag or two blown flat round a heap
+  const scraps = (mb, n, ox, oz, rx, rz, seed) => {
+    for (let i = 0; i < n; i++) {
+      const a = hash3(seed, i, 21) * TAU, rr = 0.75 + hash3(seed, i, 22) * 0.5, x = ox + Math.cos(a) * rx * rr, z = oz + Math.sin(a) * rz * rr, w = 0.08 + hash3(seed, i, 23) * 0.18, d = w * (0.5 + hash3(seed, i, 24) * 0.5), ro = hash3(seed, i, 25) * TAU;
+      const c = Math.cos(ro), s = Math.sin(ro), col = C(['#ecebe4', '#d9c9a0', '#f2f0ea', '#a98558', '#cfd9e0', '#e3a9bf'][(seed + i) % 6]);
+      mb.face(col, [[-w, -d], [w, -d], [w, d], [-w, d]].map(([p, q], k) => [x + p * c - q * s, 0.014 + (k === 2 ? 0.03 : 0), z + p * s + q * c]), 0.95);
+    }
+  };
+  // a cardboard box with its flaps open, a plastic crate, a polystyrene box: what the shops leave on the heap
+  const BOARD = [C('#a98558'), C('#b8966a'), C('#9a7a4e')];
+  const box = (mb, x, y, z, w, h, d, rot, seed) => {
+    const c = Math.cos(rot), s = Math.sin(rot), P = (px, py, pz) => [x + px * c - pz * s, y + py, z + px * s + pz * c];
+    const col = BOARD[seed % 3], in_ = col.clone().multiplyScalar(0.62);
+    const v = [P(-w, 0, -d), P(w, 0, -d), P(w, 0, d), P(-w, 0, d), P(-w, h, -d), P(w, h, -d), P(w, h, d), P(-w, h, d)];
+    for (const [a, b, e, f, k] of [[0, 1, 5, 4, 0.8], [1, 2, 6, 5, 0.9], [2, 3, 7, 6, 1], [3, 0, 4, 7, 0.85]]) mb.face(col, [v[a], v[b], v[e], v[f]], k);
+    mb.face(in_, [P(-w, h * 0.3, -d), P(w, h * 0.3, -d), P(w, h * 0.3, d), P(-w, h * 0.3, d)], 1);
+    const fl = 0.55 + hash3(seed, 1, 1) * 0.5;   // the four flaps fall open
+    mb.face(col, [v[4], v[5], P(w, h + d * Math.cos(fl), -d - d * Math.sin(fl)), P(-w, h + d * Math.cos(fl), -d - d * Math.sin(fl))], 1.05);
+    mb.face(col, [v[7], v[6], P(w, h + d * Math.cos(fl + 0.3), d + d * Math.sin(fl + 0.3)), P(-w, h + d * Math.cos(fl + 0.3), d + d * Math.sin(fl + 0.3))], 1.1);
+    if (hash3(seed, 2, 2) > 0.4) mb.face(col, [v[5], v[6], P(w + w * 0.7, h + w * 0.6, d), P(w + w * 0.7, h + w * 0.6, -d)], 1.0);
+  };
+  const crate = (mb, x, y, z, rot, hex) => {
+    const w = 0.28, d = 0.2, h = 0.2, c = Math.cos(rot), s = Math.sin(rot), P = (px, py, pz) => [x + px * c - pz * s, y + py, z + px * s + pz * c], col = C(hex), dk = col.clone().multiplyScalar(0.55);
+    const v = [P(-w, 0, -d), P(w, 0, -d), P(w, 0, d), P(-w, 0, d), P(-w, h, -d), P(w, h, -d), P(w, h, d), P(-w, h, d)];
+    for (const [a, b, e, f] of [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) { mb.face(col, [v[a], v[b], v[e], v[f]], 0.95);
+      const m = (A, B, t) => A.map((q, i) => q + (B[i] - q) * t);   // the slots of the crate's sides
+      for (const t of [0.35, 0.65]) mb.face(dk, [m(v[a], v[f], t - 0.07), m(v[b], v[e], t - 0.07), m(v[b], v[e], t + 0.07), m(v[a], v[f], t + 0.07)].map(q => q.map((u, i) => i === 1 ? u : u)), 1); }
+    mb.face(dk, [v[0], v[1], v[2], v[3]].map(q => [q[0], q[1] + 0.03, q[2]]), 0.8);
+  };
+  // drop boxes and crates on a heap's field so they sit on the bags
+  const onHeap = (H, x, z, r) => H ? Math.max(0, H.at(x, z, r) - 0.12) : 0;
+
+  for (let v = 0; v < 3; v++) { const mb = new MB(), H = mound(mb, 7 + v * 4, 0, 0, 0.6 + v * 0.3, 0.5 + v * 0.2, 0.45 + v * 0.18, 0, 31 + v * 7, BAGP, 0.17, 0.3);
+    if (v > 0) box(mb, 0.55 + v * 0.1, onHeap(H, 0.55, 0.2, 0.2), 0.25, 0.22, 0.3, 0.18, 0.4 + v, v);
+    scraps(mb, 3 + v * 2, 0, 0, 0.8 + v * 0.25, 0.65 + v * 0.2, 5 + v); bottlesOn(mb, 1 + v, 0, 0, 0.9 + v * 0.3, 5 + v); def('bag_pile' + v, mb, { dbl: true }); }
   // builders' rubble, as it is tipped on every vacant lot of the outskirts (the photos of the ZEN's lots): broken blocks, plaster and tiles in a low grey heap, a slab or two, a few bags
   const RUBP = [['#b9b4a8', 8], ['#a39d90', 6], ['#d8d4c8', 5], ['#8a857a', 4], ['#c8b79a', 3], ['#b0704f', 2], ['#e6e2d8', 2]];
-  for (let v = 0; v < 3; v++) { const mb = new MB(); mound(mb, 10 + v * 5, 0, 0, 0.9 + v * 0.55, 0.7 + v * 0.3, 0.26 + v * 0.16, 0, 201 + v * 9, RUBP, 0.13, 0.3);
+  for (let v = 0; v < 3; v++) { const mb = new MB(); stones(mb, 10 + v * 5, 0, 0, 0.9 + v * 0.55, 0.7 + v * 0.3, 0.3 + v * 0.18, 201 + v * 9, RUBP, 0.13, 0.3);
     mb.box(-0.7 - v * 0.3, 0, 0.45, -0.1, 0.1, 0.85, C('#cfcac0'), 0.8, 1); mb.box(0.5, 0, -0.9 - v * 0.2, 1.0 + v * 0.3, 0.16, -0.55, C('#b0704f'), 0.8, 1);
-    mound(mb, 1 + v, 0.5 + v * 0.3, 0.4, 0.4, 0.3, 0.1, 0, 231 + v, BAGP, 0.18, 0.26); bottlesOn(mb, 2 + v, 0, 0, 1.6 + v * 0.5, 41 + v); def('rubble' + v, mb, { dbl: true }); }
-  { const mb = new MB(); mound(mb, 13, 0, 0, 1.2, 0.95, 0.85, 0, 91, BAGP, 0.24, 0.4); mb.box(0.6, 0, 0.2, 1.2, 0.45, 0.7, C('#a98558'), 0.75, 1); bottlesOn(mb, 5, 0, 0, 1.4, 17); def('bag_pile3', mb, { dbl: true }); }
+    mound(mb, 1 + v, 0.6 + v * 0.35, 0.5, 0.4, 0.3, 0.2, 0, 231 + v, BAGP, 0.18, 0.26); bottlesOn(mb, 2 + v, 0, 0, 1.6 + v * 0.5, 41 + v); def('rubble' + v, mb, { dbl: true }); }
+  { const mb = new MB(), H = mound(mb, 24, 0, 0, 1.5, 1.1, 0.95, 0, 91, BAGP, 0.18, 0.34);
+    box(mb, 0.85, onHeap(H, 0.85, 0.35, 0.25), 0.35, 0.3, 0.38, 0.24, 0.3, 1); crate(mb, -0.9, onHeap(H, -0.9, 0.5, 0.25), 0.5, 1.1, '#4f8a4a');
+    scraps(mb, 8, 0, 0, 1.5, 1.2, 17); bottlesOn(mb, 4, 0, 0, 1.4, 17); def('bag_pile3', mb, { dbl: true }); }
 
-  const bo = new MB(), green = C('#4b6a5a');   // overflowing cassonetto, open lid at the back (-z), heap taller than the bin
-  bo.frust(0.12, [-0.55, -0.62, 0.55, 0.62], 1.12, [-0.58, -0.66, 0.58, 0.66], green, 0.7, 1);
-  const lid = C('#3b4f44');
-  bo.face(lid, [[-0.58, 1.12, -0.66], [0.58, 1.12, -0.66], [0.58, 1.75, -1.0], [-0.58, 1.75, -1.0]], 1);
-  bo.face(lid, [[-0.58, 1.75, -1.0], [0.58, 1.75, -1.0], [0.58, 1.12, -0.66], [-0.58, 1.12, -0.66]], 0.7);
-  mound(bo, 11, 0, -0.05, 0.55, 0.5, 0.85, 1.0, 71, BAGP, 0.2, 0.34);
-  mound(bo, 6, 0.1, 0.95, 0.9, 0.5, 0.3, 0, 77, BAGP, 0.2, 0.32);
-  bo.face(C('#a98a5a'), [[-0.4, 0.05, 0.9], [0.1, 0.05, 1.05], [0.1, 0.05, 1.4], [-0.4, 0.05, 1.25]], 1);
+  // Palermo's cassonetto: the big galvanised grey bin of the RAP, a curved lid, red and white hazard stripes on the corners, a pedal bar. (The green plastic 1100 l bin is the same shape here.)
+  // Wall or kerb behind at -z; the front (+z) faces the street.
+  const cassonetto = (mb, x, col, lidOpen, burnt) => {
+    const body = C(col), dark = body.clone().multiplyScalar(0.62), grime = body.clone().lerp(C('#3a3328'), 0.45);
+    mb.frust(0.12, [x - 0.55, -0.6, x + 0.55, 0.6], 1.12, [x - 0.6, -0.64, x + 0.6, 0.66], body, 0.55, 1);
+    mb.box(x - 0.6, 0.12, -0.64, x + 0.6, 0.32, 0.68, grime, 0.6, 0.8, false);   // the dirty foot
+    for (const u of [-0.3, 0, 0.3]) mb.face(dark, [[x + u - 0.03, 0.35, 0.665], [x + u + 0.03, 0.35, 0.665], [x + u + 0.03, 1.05, 0.67], [x + u - 0.03, 1.05, 0.67]], 1);   // pressed ribs
+    if (!burnt) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {   // hazard stripes on the front corners
+      const y = 0.55 + k * 0.16; mb.face(C(k % 2 ? '#f2f2ee' : '#c8262a'), [[x + s * 0.6, y, 0.672], [x + s * 0.44, y + 0.1, 0.672], [x + s * 0.44, y + 0.2, 0.672], [x + s * 0.6, y + 0.1, 0.672]].map(p => s > 0 ? p : [p[0], p[1], p[2]]), 1); }
+    mb.box(x - 0.45, 0.06, 0.66, x + 0.45, 0.1, 0.78, C('#2a2b2e'), 0.8, 1, false);   // pedal bar
+    for (const s of [-1, 1]) mb.box(x + s * 0.48 - 0.06, 0, 0.45, x + s * 0.48 + 0.06, 0.14, 0.6, TYRE, 1, 1, false);
+    // curved lid across x: five strips round a half barrel, closed or lifted at the front
+    const lid = burnt ? C('#1c1a18') : body.clone().multiplyScalar(0.88), seg = 5, R = 0.66, open = lidOpen || 0;
+    const hinge = [1.12, -0.66];
+    const pt = (i, xx) => { const a = Math.PI * i / seg; let yy = 1.12 + Math.sin(a) * 0.16, zz = -Math.cos(a) * R;   // from the back (-z) over to the front
+      const dy = yy - hinge[0], dz = zz - hinge[1], co = Math.cos(open), si = Math.sin(open); return [xx, hinge[0] + dy * co + dz * si, hinge[1] + dz * co - dy * si]; };
+    for (let i = 0; i < seg; i++) mb.face(lid, [pt(i, x - 0.62), pt(i + 1, x - 0.62), pt(i + 1, x + 0.62), pt(i, x + 0.62)], 0.85 + 0.15 * Math.sin(Math.PI * (i + 0.5) / seg));
+    for (const s of [-1, 1]) { const P = [[x + s * 0.62, 1.12, -0.66]]; for (let i = 0; i <= seg; i++) P.push(pt(i, x + s * 0.62)); mb.face(lid, s > 0 ? P : P.slice().reverse(), 0.75); }
+    return [x - 0.6, -0.64, x + 0.6, 0.66];
+  };
+
+  { const mb = new MB(); cassonetto(mb, 0, '#8d9298', 0);   // the plain cassonetto (replaces the first sketch above), with faded tags on its side
+    for (const [u, y, sz, col] of [[-0.3, 0.55, 0.3, '#d8d2c0'], [0.2, 0.8, 0.22, '#3a6f9a'], [0.35, 0.42, 0.25, '#c7a24a']]) mb.face(C(col), [[0.59 + 0.02, y, u - sz], [0.59 + 0.02, y + 0.2, u - sz], [0.59 + 0.02, y + 0.2, u + sz], [0.59 + 0.02, y, u + sz]], 1);
+    def('bin_big', mb, { dbl: true });
+    const bg = new MB(); bag(bg, 0, 0, 0, 0.3, '#1b1b1e', 1.4, 0.3, 11); bag(bg, 0.45, 0, 0.12, 0.25, '#e8e8e2', 0.4, 2.0, 12); def('bags', bg, { dbl: true }); }
+  const bo = new MB();   // overflowing cassonetto: lid propped up on the heap, bags on and in it, more spilling in front
+  const fb = cassonetto(bo, 0, '#8d9298', 0.75);
+  const Hb = new Heap(); Hb.block(fb[0], fb[1], fb[2], fb[3], 1.0);
+  mound(bo, 7, 0, 0.0, 0.5, 0.45, 0.35, 1.0, 71, BAGP, 0.2, 0.3, Hb);
+  mound(bo, 12, 0.1, 1.15, 1.1, 0.55, 0.5, 0, 77, BAGP, 0.18, 0.3, Hb);
+  box(bo, -0.85, 0, 0.95, 0.25, 0.32, 0.2, 0.3, 0);
+  scraps(bo, 7, 0, 1.0, 1.2, 0.7, 77);
   def('bin_over', bo, { dbl: true });
 
-  // Signature mega-piles: wall at z=0, out +z. Two dark bins swallowed by a mound taller than they are, spilling
+  // Signature mega-piles: wall at z=0, out +z. Two bins swallowed by a mound taller than they are, spilling
   // across the pavement, with crates, boxes and bulky junk dumped alongside. The burnt ones are black and scorched.
   const megaPile = (name, seed, burnt, extra) => {
-    const mb = new MB(), pal = burnt ? BURNP : BAGP;
-    const binCols = burnt ? ['#2a2622', '#1f1c19'] : ['#4b6a5a', '#3d4248'];
-    [-0.95, 0.45].forEach((x, k) => { mb.frust(0.12, [x - 0.55, 0.15, x + 0.55, 1.4], 1.12, [x - 0.58, 0.12, x + 0.58, 1.44], C(binCols[k]), 0.7, 1); });
-    mound(mb, 22, -0.25, 0.8, 1.8, 0.75, 1.05, 1.0, seed, pal, 0.2, 0.36);       // on and around the bins
-    mound(mb, 24, 0.1, 1.7, 2.4, 1.0, 0.7, 0, seed + 50, pal, 0.18, 0.36);        // sprawl in front
-    mound(mb, 12, 0, 2.5, 2.8, 0.65, 0.1, 0, seed + 99, pal, 0.12, 0.22);          // spill fringe
-    const card = burnt ? '#3a342c' : '#a98558';
-    mb.box(1.7, 0, 0.5, 2.4, 0.5, 1.1, C(card), 0.75, 1); mb.box(1.8, 0.5, 0.6, 2.3, 0.85, 1.05, C(burnt ? '#2c2822' : '#b8966a'), 0.85, 1);
-    mb.box(-2.4, 0, 0.9, -1.8, 0.35, 1.5, C(card), 0.75, 1);
-    mb.face(C(card), [[-1.6, 0.012, 2.2], [-0.6, 0.012, 2.4], [-0.5, 0.012, 3.0], [-1.7, 0.012, 2.8]], 1);
-    bottlesOn(mb, 6, 0, 2.2, 2.0, seed);
-    if (!burnt) { mb.box(-2.2, 0, 1.8, -1.6, 0.26, 2.1, C('#b79a63'), 0.7, 1); mb.box(-2.15, 0.26, 1.82, -1.65, 0.52, 2.08, C('#4f8a4a'), 0.8, 1); }
+    const mb = new MB(), pal = burnt ? BURNP : BAGP, H = new Heap();
+    const binCols = burnt ? ['#2a2622', '#1f1c19'] : ['#8d9298', '#3f4a44'];
+    [-0.95, 0.45].forEach((x, k) => { const mbB = new MB(); cassonetto(mbB, 0, binCols[k], 0.55, burnt);   // the bins (built at the origin, moved back to the wall)
+      for (let i = 0; i < mbB.p.length; i += 3) { mb.p.push(mbB.p[i] + x, mbB.p[i + 1], mbB.p[i + 2] + 0.8); } mb.c.push(...mbB.c); H.block(x - 0.6, 0.15, x + 0.6, 1.45, 1.05); });
+    mound(mb, 18, -0.25, 0.8, 1.7, 0.7, 0.75, 1.0, seed, pal, 0.22, 0.34, H);       // on the bins
+    mound(mb, 26, 0.1, 1.9, 2.4, 1.0, 0.9, 0, seed + 50, pal, 0.2, 0.34, H);         // sprawl in front
+    mound(mb, 10, 0, 2.8, 2.8, 0.6, 0.2, 0, seed + 99, pal, 0.16, 0.24, H);          // spill fringe
+    const yOn = (x, z) => burnt ? 0 : onHeap(H, x, z, 0.3);
+    if (!burnt) { box(mb, 2.0, 0, 0.8, 0.38, 0.5, 0.3, 0.1, 0); box(mb, 2.05, 0.5, 0.82, 0.28, 0.34, 0.22, 0.4, 1); box(mb, -2.1, 0, 1.2, 0.3, 0.36, 0.3, -0.3, 2);
+      box(mb, 0.6, yOn(0.6, 2.2), 2.2, 0.26, 0.3, 0.2, 0.8, 1); crate(mb, -1.9, 0, 2.0, 0.2, '#4f8a4a'); crate(mb, -1.85, 0.2, 2.0, 0.35, '#c0472f'); }
+    else { mb.box(1.7, 0, 0.5, 2.4, 0.4, 1.1, C('#3a342c'), 0.75, 1); mb.box(-2.4, 0, 0.9, -1.8, 0.3, 1.5, C('#2c2822'), 0.75, 1); }
+    mb.face(C(burnt ? '#3a342c' : '#a98558'), [[-1.6, 0.012, 2.4], [-0.6, 0.012, 2.6], [-0.5, 0.012, 3.2], [-1.7, 0.012, 3.0]], 1);
+    if (!burnt) scraps(mb, 16, 0, 1.9, 3.0, 1.4, seed);
+    bottlesOn(mb, 6, 0, 2.4, 2.0, seed);
     if (extra === 'mattress') { mb.frust(0, [2.6, 0.55, 3.5, 0.75], 1.7, [2.6, 0.08, 3.5, 0.28], C('#d8d0bb'), 0.85, 1); }
     if (extra === 'fridge') { mb.box(2.6, 0, 0.3, 3.25, 1.7, 0.95, C(burnt ? '#2a2723' : '#e4e3dc'), 0.8, 1); mb.box(-3.0, 0, 1.3, -2.6, 0.47, 1.7, C('#6d4c30'), 0.9, 1); mb.box(-3.0, 0.47, 1.3, -2.6, 0.95, 1.36, C('#6d4c30'), 0.9, 1); }
     if (extra === 'sofa') { mb.box(2.4, 0, 0.3, 3.9, 0.45, 1.2, C(burnt ? '#26221e' : '#7a3b3b'), 0.7, 1); mb.box(2.4, 0.45, 0.3, 3.9, 0.95, 0.5, C(burnt ? '#26221e' : '#7a3b3b'), 0.8, 1); }
@@ -592,10 +718,10 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
   megaPile('mega0', 211, false, ''); megaPile('mega1', 233, false, 'mattress'); megaPile('mega2', 257, false, 'fridge');
   megaPile('mega_burnt0', 281, true, 'sofa'); megaPile('mega_burnt1', 303, true, '');
 
-  const cb = new MB(), paper = C('#a98558'), paper2 = C('#b8966a');   // cardboard from the shops
-  cb.box(-0.45, 0, -0.3, 0.15, 0.5, 0.25, paper, 0.75, 1); cb.box(-0.4, 0.5, -0.25, 0.1, 0.85, 0.15, paper2, 0.85, 1); cb.box(0.2, 0, -0.2, 0.7, 0.35, 0.25, paper2, 0.75, 1);
-  cb.face(paper2, [[-0.5, 0.01, 0.4], [0.5, 0.01, 0.5], [0.5, 0.01, 0.95], [-0.45, 0.01, 0.8]], 1); cb.face(paper, [[0.55, 0.01, 0.15], [1.1, 0.01, 0.3], [1.0, 0.01, 0.7], [0.5, 0.01, 0.55]], 0.9);
-  cb.face(paper, [[-0.6, 0.02, -0.3], [-0.6, 1.0, -0.2], [-0.5, 1.0, 0.0], [-0.5, 0.02, -0.1]], 0.9);
+  const cb = new MB();   // cardboard from the shops: boxes with the flaps open, one folded flat, a sheet leaning on the wall
+  box(cb, -0.15, 0, -0.05, 0.3, 0.42, 0.26, 0.05, 0); box(cb, -0.12, 0.42, -0.04, 0.22, 0.3, 0.18, -0.2, 1); box(cb, 0.48, 0, 0.0, 0.24, 0.3, 0.22, 0.3, 2);
+  cb.face(BOARD[1], [[-0.5, 0.01, 0.4], [0.5, 0.01, 0.5], [0.5, 0.01, 0.95], [-0.45, 0.01, 0.8]], 1); cb.face(BOARD[0], [[0.55, 0.01, 0.15], [1.1, 0.01, 0.3], [1.0, 0.01, 0.7], [0.5, 0.01, 0.55]], 0.9);
+  cb.face(BOARD[0], [[-0.6, 0.02, -0.3], [-0.6, 1.0, -0.2], [-0.5, 1.0, 0.0], [-0.5, 0.02, -0.1]], 0.9);
   def('cardboard', cb, { dbl: true });
 
   const mt = new MB();    // mattress leaning on a wall (wall at z=0, out +z)

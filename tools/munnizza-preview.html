@@ -1,0 +1,30 @@
+<!DOCTYPE html><html><head><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./build/node_modules/three/build/three.module.js","three/addons/":"./build/node_modules/three/examples/jsm/"}}</script><script src="../palermo-data.js"></script></head><body>
+<script type="module">
+// tools/munnizza-preview.html: rubbish models of src/props.js (PROP_MODELS) side by side on a pavement, for renders against photos.
+// ?m=bin_over,bag_pile2 &gap=4 &cam=x,y,z &look=x,y,z &w &h &fov &src=../src (or a copy of the old src)
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search), ms = (q.get('m') || 'bin_over,mega0,bag_pile2').split(','), W = +(q.get('w') || 960), Hh = +(q.get('h') || 600);
+const { PROP_MODELS } = await import(`${q.get('src') || '../src'}/props.js`);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, Hh); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fc3e6');
+scene.add(new THREE.HemisphereLight('#cfe3ff', '#6b5f4a', 1.3));
+const sun = new THREE.DirectionalLight('#fff1d8', 3.0); sun.position.set(-20, 40, 25); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, far: 120 }); scene.add(sun);
+const pav = new THREE.Mesh(new THREE.PlaneGeometry(80, 6), new THREE.MeshStandardMaterial({ color: '#a39d92', roughness: 1 })); pav.rotation.x = -Math.PI / 2; pav.position.set(0, 0, 1); pav.receiveShadow = true; scene.add(pav);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(80, 12), new THREE.MeshStandardMaterial({ color: '#4a4a4d', roughness: 1 })); road.rotation.x = -Math.PI / 2; road.position.set(0, -0.005, 10); road.receiveShadow = true; scene.add(road);
+const wall = new THREE.Mesh(new THREE.BoxGeometry(80, 8, 0.4), new THREE.MeshStandardMaterial({ color: '#d9c7a2', roughness: 1 })); wall.position.set(0, 4, -2.2); wall.receiveShadow = true; scene.add(wall);
+const MAT = { std: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), dbl: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }) };
+const gap = +(q.get('gap') || 4.5); let tris = 0;
+ms.forEach((n, i) => { const M = PROP_MODELS[n]; if (!M) return; const m = new THREE.Mesh(M.geo, MAT[M.mat] || MAT.std); m.castShadow = m.receiveShadow = true;
+  m.position.set((i - (ms.length - 1) / 2) * gap, 0, /^mega/.test(n) ? -2 : -0.9); scene.add(m); tris += M.geo.attributes.position.count / 3; });
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 45), W / Hh, 0.1, 400);
+cam.position.set(...(q.get('cam') || '0,2.6,8').split(',').map(Number)); cam.lookAt(...(q.get('look') || '0,0.6,-1').split(',').map(Number));
+if (q.has('litter')) {   // the wind litter (src/wind-litter.js) round a still car at the origin, after a few seconds of wind
+  const { createWindLitter } = await import(`${q.get('src') || '../src'}/wind-litter.js`);
+  const car = { x: 0, z: 0, vx: 0, vz: 0, th: 0 };
+  const wl = createWindLitter({ scene, car, camera: cam, groundY: () => 2, floorY: () => 0, walls2d: { some: () => false }, isLand: () => true });
+  for (let i = 0; i < +(q.get('t') || 120); i++) wl.update(1 / 30);
+}
+r.render(scene, cam); document.title = 'done ' + tris;
+</script></body></html>
