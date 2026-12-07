@@ -12,7 +12,7 @@
 
 export const BEATS = { manu: 'vuci', vuci: 'testa', testa: 'manu' };
 export const mult = (atk, def) => (BEATS[atk] === def ? 1.5 : BEATS[def] === atk ? 0.5 : 1);
-export const SCIATU_MAX = 10, SCIATU_START = 2, SCIATU_CHARGE = 2, BIS_REFILL = 0.5;
+export const SCIATU_MAX = 10, SCIATU_START = 2, SCIATU_CHARGE = 1, BIS_REFILL = 0.5;   // +1 breath a bar (was 2: it never ran out, so the strong moves were free; the balance sims, 7 Dec 2026). The Ciatu stat adds to it (perks.ciatuBar)
 export const PRECISU = 2;   // a tap on time on your own hit adds this much; a tap on time on his (Paratu) takes half the hit off
 
 export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], testa: ['Testa', 'Wits'], cori: ['Cori', 'Heart'] };
@@ -25,13 +25,13 @@ export const MOVES = {
   buaffa: { it: 'Buaffa', en: 'Buaffa', style: 'manu', cost: 0, dmg: 5, kind: 'slap' },
   arriviessa: { it: 'Buaffa \'arriviessa', en: 'Backhand', style: 'manu', cost: 1, dmg: 7, kind: 'slap' },   // the owner's, 7 Dec 2026
   timpulata: { it: 'Timpulata', en: 'Timpulata', style: 'manu', cost: 2, dmg: 8, push: 2, kind: 'slap', big: true },
-  timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 3, hits: 3, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
+  timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 5, hits: 3, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
   scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 3, refill: 0.6, kind: 'slap' },   // a quick flick on the back of the head: the bar comes back 60% full
-  taliata: { it: 'Malataliata', en: 'The stare', style: 'testa', cost: 1, dmg: 2, push: 4, kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
-  abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 4, all: true, kind: 'shout', line: ['Frischi frischi, tutti pi vuàutri!', 'Fresh, fresh, all for you lot!'] },
-  sfuttuta: { it: 'Pigghiata pu\' culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 6, kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
+  taliata: { it: 'Malataliata', en: 'The stare', style: 'testa', cost: 1, dmg: 3, push: 4, kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
+  abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 5, all: true, kind: 'shout', line: ['Frischi frischi, tutti pi vuàutri!', 'Fresh, fresh, all for you lot!'] },
+  sfuttuta: { it: 'Pigghiata pu\' culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 7, kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
   clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, all: true, need: 'ride', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
-  rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 0, self: true, heal: 4, gain: 3, kind: 'breath' },   // catch your breath: +4 Pacienza, +3 Sciatu
+  rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 0, self: true, heal: 6, gain: 2, kind: 'breath' },   // catch your breath: +6 Pacienza, +2 Sciatu (heal 8 made it unbeatable in PvP: the balance sims)
   finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
   // the foes' own. Boccia (the owner, 7 Dec 2026): with two or more of them up, every third move of each is everyone piling in to slap you
   boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 0, dmg: 3, hits: 3, kind: 'slap', pile: true },
@@ -69,11 +69,14 @@ export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpest
 // blessed: the Santuzza's miracle is on (src/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
 export const MAX_FOES = 4;
+export const FOE_DMG = 1.2, FOE_GROW = 0.5;   // the balance sims, 7 Dec 2026
 // a foe: k is its place in d.foes (and in the ring); joined: came in during the fight (a little slower, so a crowd is not a wall of hits)
 function newFoe(d, type, joined) {
   const t = TYPES[type]; if (!t) throw new Error('no such opponent: ' + type);
-  const k = d.foes.length, slow = 1 + 0.2 * k;
-  return { side: 'them', k, type, style: t.style, pac: t.pac, max: t.pac, step: k, weak: 0, atb: t.atb * slow, down: false, joined: !!joined };
+  const k = d.foes.length, slow = 1 + 0.5 * k;   // each more foe is slower, so a crowd is not a wall of hits (0.2 made 3 foes a wall: the balance sims)
+  // street foes grow with the player at half the rate (perks.lv: the average stat level, src/skills.js): +8% Pacienza and +7% damage a level, on top of FOE_DMG
+  const st = type !== 'rivale', L = st ? 1 + ((d.you?.perks?.lv || 1) - 1) * FOE_GROW : 1, pac = Math.round(t.pac * (1 + 0.08 * (L - 1)));   // (not another player: PvP counts its own)
+  return { side: 'them', k, type, style: t.style, pac, max: pac, perks: { dmgK: st ? FOE_DMG * (1 + 0.07 * (L - 1)) : 1 }, step: k, weak: 0, atb: t.atb * slow, down: false, joined: !!joined };
 }
 export function createDuel(type, { blessed = false, foes = 1, moves = null, ride = false, types = null, perks = null, rival = null } = {}) {
   const pk = perks || {}, pac = PLAYER.pac + (blessed ? BLESS_PAC : 0) + (pk.pac || 0);   // perks: the skill tree's (src/skills.js perks())
@@ -98,19 +101,20 @@ export const alive = d => d.foes.filter(f => !f.down);
 
 // what a move would take off the target now: { per, hits, total, m }
 export function damage(moveId, atk, def) {
-  const mv = MOVES[moveId], m = mult(mv.style, def.style), per = Math.max(1, Math.round(mv.dmg * m) + (atk.perks?.dmg?.[mv.style] || 0)), hits = mv.hits || 1;
+  const mv = MOVES[moveId], m = mult(mv.style, def.style), per = Math.max(1, Math.round(mv.dmg * m * (atk.perks?.dmgK || 1))), hits = mv.hits || 1;
   return { per, hits, total: Math.max(1, per * hits - atk.weak), m };
 }
 // foe i's next move, as its balloon shows it: { move, total, m }
 export function intent(d, i) {
-  const f = d.foes[i], cyc = TYPES[f.type].cycle, move = alive(d).length >= 2 && f.step % 3 === 2 ? 'boccia' : cyc[f.step % cyc.length], dm = damage(move, f, d.you);
+  const f = d.foes[i], cyc = TYPES[f.type].cycle, L = alive(d), move = L.length >= 2 && L[0] === f && f.step % 3 === 2 ? 'boccia' : cyc[f.step % cyc.length], dm = damage(move, f, d.you);
   return { move, total: dm.total, m: dm.m };
 }
 // (no Applausu: the owner took the crowd meter and its finisher out, 6 Dec 2026)
 export const costOf = (d, moveId) => Math.max(0, MOVES[moveId].cost - (d.you.perks?.costLess?.[MOVES[moveId].style] || 0));   // (Vuci ri mircatu: a Vuci move costs less)
 export const canUse = (d, moveId) => !d.over && d.you.moves.includes(moveId) && costOf(d, moveId) <= d.you.sciatu && (!MOVES[moveId].need || !!d[MOVES[moveId].need]);
 // a bar has filled: the player catches their breath
-export function charge(d, side) { if (side === 'you') d.you.sciatu = Math.min(SCIATU_MAX, d.you.sciatu + SCIATU_CHARGE); }
+// (the Ciatu stat adds a share of a breath each bar, perks.ciatuBar: the shares add up in y.sciK, and the whole breaths are given)
+export function charge(d, side) { if (side !== 'you') return; const y = d.you; y.sciK = (y.sciK || 0) + SCIATU_CHARGE + (y.perks?.ciatuBar || 0); const n = Math.floor(y.sciK + 1e-9); y.sciK -= n; y.sciatu = Math.min(SCIATU_MAX, y.sciatu + n); }
 function settle(d, ev, def) {
   if (def.side === 'you') { if (def.pac <= 0) { d.over = 'them'; ev.over = 'them'; } return; }
   if (def.remote) return;   // another player: down only when their KO comes (they judge their own parries)

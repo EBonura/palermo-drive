@@ -22,7 +22,7 @@ export const DESC = {
   abbanniata: ['Abbanni comu ô mercatu: pigghia a tutti.', 'A market cry that hits everyone.'],
   sfuttuta: ['U sfutti davanti a tutti.', 'Mock him in front of everyone.'],
   clacsonata: ['U clacson rô tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
-  rifiatu: ['Na lattina e torni comu novu: +4 pacienza, +3 ciatu.', 'A can and you are good as new: +4 patience, +3 breath.'],
+  rifiatu: ['Na lattina e torni comu novu: +6 pacienza, +2 ciatu.', 'A can and you are good as new: +6 patience, +2 breath.'],
 };
 // how a move is unlocked (none: from the start). The only unlocks are moves, bought here with euros (the owner, 7 Dec 2026); s: the card's tag
 export const UNLOCK = {

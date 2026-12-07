@@ -415,6 +415,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
 
   let S = null;   // the open Sciarra, or null
+  const tapWin = () => TAP_WIN * (S?.duel?.you?.perks?.parryWin || 1);   // the Parata stat widens the parry window (src/skills.js parataWin)
   const timers = [];   // [{ t, fn }]: the show's steps, run by update() in fight time (slowed by hit-stop and slow motion)
   const later = (t, fn) => timers.push({ t, fn });
   const tweens = [];   // [{ o, k, a, b, t, d, e }]: numbers eased over fight time (the fighters' offsets)
@@ -909,7 +910,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (!S) return;
     if (isYou(def) && S.tele) { S.tele.el.int.hidden = true; S.tele = null; }   // the balloon goes when the hit lands
     // the timed tap: on time (within TAP_WIN before contact, no early press during this cue) = Precisu on your hit, Paratu on theirs; a tap up to LATE_WIN after still counts
-    const kind = isYou(def) ? 'paratu' : 'precisu', locked = S.tapLock, onTime = !locked && S.clock - S.tapT <= TAP_WIN;
+    const kind = isYou(def) ? 'paratu' : 'precisu', locked = S.tapLock, onTime = !locked && S.clock - S.tapT <= tapWin();
     S.tapT = -9; S.tapLock = false; S.cueEnd = -1;
     if (ev.noTap) { /* wound up: no tap on this one */ }
     else if (onTime) judge(def, k, ev, kind, false);
@@ -1086,13 +1087,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (H.mode === 'def') {   // the pink square closes on the white one, meeting it at contact
       const left = H.end - S.clock, k = clamp01(1 - left / H.d), q = S.el.sq;
       S.el.sqO.style.scale = (1 + (1 - k) * 2.4).toFixed(3);
-      q.classList.toggle('now', left <= TAP_WIN && left > -LATE_WIN && !S.tapLock); q.classList.toggle('lost', !!S.tapLock);
+      q.classList.toggle('now', left <= tapWin() && left > -LATE_WIN && !S.tapLock); q.classList.toggle('lost', !!S.tapLock);
       if (left < -LATE_WIN) q.classList.add('done');
       return;
     }
     const left = H.end - S.clock, k = clamp01(1 - left / H.d), p = (k * 50).toFixed(2) + '%';
     S.el.mkL.style.left = p; S.el.mkR.style.left = (100 - k * 50).toFixed(2) + '%'; S.el.flL.style.width = S.el.flR.style.width = p;
-    const h = S.el.home; h.classList.toggle('now', left <= TAP_WIN && left > -LATE_WIN && !S.tapLock); h.classList.toggle('lost', !!S.tapLock);
+    const h = S.el.home; h.classList.toggle('now', left <= tapWin() && left > -LATE_WIN && !S.tapLock); h.classList.toggle('lost', !!S.tapLock);
     if (left < -LATE_WIN) h.classList.add('done');
   }
   function cue(def, t) {   // a later hit of the same move (the Timpesta): the rail runs again, shorter
@@ -1127,7 +1128,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S.cueEnd < 0) return true;
     const left = S.cueEnd - S.clock; S.lastTap = +left.toFixed(3);
     if (left > 0.6) return true;   // well before the window: ignored (the markers are still far apart)
-    if (left > TAP_WIN) S.tapLock = true;   // too early: this one is lost
+    if (left > tapWin()) S.tapLock = true;   // too early: this one is lost
     else S.tapT = S.clock;
     return true;
   }
@@ -1492,8 +1493,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
           foe.bar = Math.min(1, foe.bar + sdt / r.atb);
           if (foe.bar >= 1) S.queue.push({ side: foe });
         }
-        // somebody calls a cousin
-        if (!S.pvp && !S.cur && (S.joinT -= sdt) <= 0) { S.joinT = rnd(10, 18) / (1 + heat() * 0.15); if (S.joins < 1 + Math.floor(heat() / 2) && Math.random() < 0.7) join(); }
+        // somebody calls a cousin (the timer runs during moves too: it ran only between them, so cousins almost never came, the balance sims 7 Dec 2026)
+        if (!S.pvp && (S.joinT -= sdt) <= 0 && !S.cur) { S.joinT = rnd(10, 18) / (1 + heat() * 0.15); if (S.joins < 1 + Math.floor(heat() / 2) && Math.random() < 0.7) join(); }
       }
       next();
     }
