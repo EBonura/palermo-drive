@@ -616,6 +616,7 @@ function build(env) {
       case 'horns': return ['Mìttiti i cuainna e passa sutta l’Arcu ri Cutò.', 'Put on the horns and drive under the Arch of Cutò.'];
       case 'penna': return ['Passa ravanti ô Teatru Màssimu. Si ti fiàimmanu, o paghi a pinna o scappi.', 'Drive past the Teatro Massimo. If they stop you, pay for the pen or get away.'];   // DRAFT
       case 'tour': return ['Mancia a mafalda, u triplo e a brioscia cu gelato prima ca finisci u tiempu.', 'Eat the mafalda, the triplo and the brioche with gelato before the time is up.'];   // DRAFT
+      case 'sciarpi': return ['U ventu si purtò i sciaippi râ Curva: attruòvali tutti e rieci e puàittali a Ninu.', 'The wind took the Curva’s scarves: find all ten and bring them back to Ninu.'];   // DRAFT
       case 'race': return ['Fèrmati ccà e curri cu nuavutri: i primi tri vìncinu i pìcciuli.', 'Stop here and race: the first three win a prize.'];   // DRAFT; the first half is the line the racers shout
       case 'urgent': { const u = URGENT.find(x => 'urgent:' + x.id === id), d = u ? destName(u.to) : ''; return d ? ['Curri! Puaitta u passiggeri a ' + d + ' e un fari taiddu.', 'Hurry! Take the passenger to ' + d + ' and do not be late.'] : null; }   // DRAFT
       case 'fare': {
@@ -629,7 +630,7 @@ function build(env) {
   };
   // the card of a circle (director.knock): who is asking and what there is to do. A job already answered on the card, the pen sellers (they stop the lapa) and a
   // mission confirmed on the Missioni screen's own card (X.sure) start without a second question.
-  const FACE = { race: 'ragazzo', pedalo: 'ragazzo2', tour: 'nonno' }, TAGS = { race: ['Gara', 'Race'], pedalo: ['Gara', 'Race'], pub: ['Pub', 'Pub'], rave: ['Rave', 'Rave'] };
+  const FACE = { race: 'ragazzo', pedalo: 'ragazzo2', tour: 'nonno', sciarpi: 'tifoso' }, TAGS = { race: ['Gara', 'Race'], pedalo: ['Gara', 'Race'], pub: ['Pub', 'Pub'], rave: ['Rave', 'Rave'] };
   function knock(s) {
     if (JOBS.has(s.kind) || s.kind === 'penna' || X.sure === s.id) { X.sure = null; startEvent(s); return; }
     const d = describe(s.id), v = s.venue, tag = TAGS[s.kind] || ['Missione', 'Mission'];
@@ -772,7 +773,7 @@ function build(env) {
   // countdown, to get back in. The job itself stands still meanwhile (see update), so nothing is delivered on foot and no clock is gained by walking.
   // The university jobs have steps on foot and the pubs are places to stand in, so they are not here.
   const LEASH_T = 20, LEASH_BACK = 45;   // seconds to come back; metres of margin to be counted as back inside
-  const RIDE = new Set(['fare', 'urgent', 'food', 'delivery', 'tour', 'festino', 'hit', 'quiet', 'wanderer', 'race', 'pedalo', 'sound']);
+  const RIDE = new Set(['fare', 'urgent', 'food', 'delivery', 'tour', 'sciarpi', 'festino', 'hit', 'quiet', 'wanderer', 'race', 'pedalo', 'sound']);
   const afoot = () => !!car.onFoot && !!S.ev && RIDE.has(S.ev.slot.kind);
   const leash = { t: LEASH_T, out: false, foot: false };
   const segDist = (px, pz, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = l2 ? clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / l2, 0, 1) : 0; return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t); };

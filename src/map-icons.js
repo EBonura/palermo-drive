@@ -23,10 +23,10 @@
 const INK = '#0b0709';
 export const ICON_COLOR = {
   fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',
-  granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d', memorial: '#8fbf8a', stele: '#c8c2b4', school: '#6aaee8',
+  granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d', sciarpi: '#f29ac0', memorial: '#8fbf8a', stele: '#c8c2b4', school: '#6aaee8',
   pickup: '#ffd24a', target: '#e8559a', waypoint: '#ffc93c', suca: '#ff4fd8', player: '#00e1ff', tape: '#ffb347',
 };
-const SQUARE = new Set(['food', 'pub', 'granita', 'grill', 'manci', 'tour']);
+const SQUARE = new Set(['food', 'pub', 'granita', 'grill', 'manci', 'tour', 'sciarpi']);
 
 function rrect(g, x, y, w, h, r) { if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
 
@@ -48,6 +48,7 @@ function glyph(g, kind) {
     case 'grill': g.lineWidth = 1.8; g.beginPath(); g.moveTo(-6, 6); g.lineTo(6, -6); g.stroke(); for (const t of [-3.3, 0, 3.3]) { g.beginPath(); g.arc(t, -t, 2.4, 0, 7); g.fill(); } break;   // a skewer
     case 'manci': g.lineWidth = 2.8; g.beginPath(); g.moveTo(3, -6.6); g.lineTo(3, 2.4); g.arc(-0.2, 2.4, 3.2, 0, Math.PI); g.stroke(); break;   // a butcher's hook
     case 'tour': g.beginPath(); g.arc(0, -1.6, 5.4, 0, 7); g.fill(); g.fillRect(-3.2, 1.4, 6.4, 5.4); g.fillStyle = '#ffe3d6'; g.beginPath(); g.arc(-2.1, -1.8, 1.5, 0, 7); g.arc(2.1, -1.8, 1.5, 0, 7); g.fill(); g.fillRect(-0.7, 2.4, 1.4, 3.2); break;   // a skull: the Tour of Death
+    case 'sciarpi': g.save(); g.rotate(-0.35); g.fillRect(-7.2, -2.6, 14.4, 5.2); g.fillStyle = '#f29ac0'; g.fillRect(-4, -2.6, 2, 5.2); g.fillRect(2, -2.6, 2, 5.2); g.fillStyle = INK; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) g.fillRect(s > 0 ? 7.2 : -8.6, -2.2 + k * 1.8, 1.4, 0.8); g.restore(); break;   // a scarf: black with pink bands and a fringe
     case 'shrine': g.fillRect(-1.4, -5, 2.8, 12); g.fillRect(-4.4, -2, 8.8, 2.8); break;   // a cross
     case 'friend': g.beginPath(); g.arc(0, -3.6, 3.1, 0, 7); g.fill(); g.beginPath(); g.arc(0, 6.6, 5.4, Math.PI, 0); g.closePath(); g.fill(); break;   // head and shoulders
     case 'school': g.beginPath(); g.moveTo(0, -1.6); g.quadraticCurveTo(-3.4, -4.2, -7, -3.2); g.lineTo(-7, 4.6); g.quadraticCurveTo(-3.4, 3.6, 0, 6); g.quadraticCurveTo(3.4, 3.6, 7, 4.6); g.lineTo(7, -3.2); g.quadraticCurveTo(3.4, -4.2, 0, -1.6); g.closePath(); g.fill(); g.strokeStyle = '#6aaee8'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -1); g.lineTo(0, 5.4); g.stroke(); break;   // an open book

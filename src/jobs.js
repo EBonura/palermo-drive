@@ -13,6 +13,7 @@ const MODULES = [
   () => import('./job-civic.js'),       // Senzu cìvicu: bad civic behaviour to slap right, on foot, anywhere
   () => import('./job-foot.js'),        // on foot: a pint at the pub, the steamed-up cars of Monte Pellegrino
   () => import('./job-sound.js'),       // the sound system for the Shakalab dancehall of Piazza Magione (src/dancehall.js)
+  () => import('./job-sciarpi.js'),     // Sciaippi rosanero: ten Palermo scarves round the Barbera for Ninu râ Curva
 ];
 export function loadJobs(X) {
   for (const load of MODULES) load().then(m => m.default(X)).catch(e => { if (X.params.has('debug')) console.warn('[missions] job module not loaded:', e && e.message); });

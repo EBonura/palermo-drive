@@ -44,6 +44,7 @@ export const GOALS = [
   g('work', 'urgent', 'Cuoisi ri prescia', 'Urgent runs', 'Finisci i 4 cuoisi ri prescia.', 'Finish the 4 urgent runs.', 75, 4, c => keys(c.ev.done, 'urgent:'), kind('urgent')),
   g('work', 'delivery', 'Tutti i putìi', 'Every shop', 'Puaitta a roba pi tutti i 22 putìi.', 'Deliver for all 22 shops.', 150, 22, c => keys(c.ev.done, 'delivery:'), null),
   g('work', 'tour', 'Tour râ Morti', 'Tour of Death', 'Rû tabacchinu ri Piazza Olivella.', 'From the tobacconist in Piazza Olivella.', 20, 1, done('tour:morte'), kind('tour')),
+  g('work', 'sciarpi', 'Sciaippi rosanero', 'Rosanero scarves', 'Rû Barbera, â Curva Nord.', 'From the Barbera, by the Curva Nord.', 20, 1, done('sciarpi:curva'), kind('sciarpi')),   // DRAFT hint
   g('work', 'festino', 'U Festino', 'The Festino', 'A sira, cû carru nta strata.', 'In the evening, when the float is out.', 20, 1, done('festino:1'), null),
   g('work', 'hit', 'Travagghieḍḍu', 'A little job', ...phone, 5, 1, done('hit:1'), null),
   g('work', 'quiet', 'Mutu e araciu', 'Quiet and slow', 'Ri notti. Arriva cu na telefonata.', 'At night. It comes as a phone call.', 15, 1, done('quiet:1'), null),

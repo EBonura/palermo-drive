@@ -16,7 +16,7 @@ const LOCAL_POOL = ['suit', 'suit2', 'signora', 'signora2', 'borsa', 'shopper', 
 const NIGHT_POOL = ['nightboy', 'nightgirl', 'nightboy2', 'nightgirl2', 'nightgirl3'];
 const FRIEND_OUTFITS = ['giacca', 'tuta', 'mercato', 'rosanero', 'mondello'], FRIEND_CHANCE = 0.1;   // now and then a regular fare is one of the two cameo friends (assets/peds/sprites.js)
 const OWNER_POOL = ['vendor', 'vendor2', 'cameriere', 'fruttivendolo', 'vendor'];
-const COLORS = Object.fromEntries(['fare', 'urgent', 'food', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna'].map(k => [k, ICON_COLOR[k]]));   // one colour per kind everywhere: the map icons (src/map-icons.js), the beam over a caller, the call card, the Missioni list
+const COLORS = Object.fromEntries(['fare', 'urgent', 'food', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'sciarpi'].map(k => [k, ICON_COLOR[k]]));   // one colour per kind everywhere: the map icons (src/map-icons.js), the beam over a caller, the call card, the Missioni list
 const SPAWN_R = 210, DROP_R = 330, MAX_CALLERS = 6, ACCEPT_R = 8, PASS_R = 13;   // PASS_R: the pen sellers stop a lapa that passes this close
 export const KIND_COLOR = COLORS;
 export const JOBS = new Set(['fare', 'urgent', 'food']);   // the jobs: they reach the lapa as a call wherever it is; every other kind is an encounter that waits at its place
