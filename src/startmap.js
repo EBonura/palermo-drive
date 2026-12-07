@@ -31,7 +31,7 @@ const L = {
   here: ['Amunì, paiti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sì ccà', 'You are here'],
   fare: ['Cliente', 'Fare'], carro: ['Festino', 'Festino float'], urgent: ['Cuoisa ri prescia', 'Urgent fare'], food: ['Manciari', 'Food'], pub: ['Pub', 'Pub'], race: ['Cuoisa', 'Race'], rave: ['Rave', 'Rave'], leaf: ['Fuogghi', 'Leaves'], horns: ['Missioni', 'Mission'], dump: ['Discarica', 'Landfill'], penna: ['Pinni', 'Pens'], night: ['ri notti', 'at night'],
   zin: ['Cchiù ranni', 'Zoom in'], zout: ['Cchiù nicu', 'Zoom out'],
-  drive: ['Pòrtami ḍḍà', 'Take me there'], unpin: ['Leva u puntu', 'Remove pin'], mine: ['Puntu signatu', 'Your pin'],
+  drive: ['Pòrtami ḍḍà', 'Take me there'], unpin: ['Lassa u puntu', 'Remove pin'], mine: ['Puntu signatu', 'Your pin'],
   hintPad: ['Levetta sinistra: muovi · destra: puntaturi · A: clicca o metti u puntu · LT e RT: zoom · X: eventi · Y: lista', 'Left stick: pan · right stick: pointer · A: click or drop a pin · LT and RT: zoom · X: events · Y: list'],
   hint: ['Frecci: muovi · + e −: zoom · Tab: puasti · E: eventi · P: puntu · L: lista', 'Arrows: pan · + and −: zoom · Tab: places · E: events · P: pin · L: list'],
 };
@@ -59,7 +59,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   const ov = host.querySelector('.pd-mp-sel'), og = ov.getContext('2d');   // the chosen pin alone, on its own small canvas, so it can hop every frame without the whole map being drawn again
   cv.style.opacity = '0';   // shown only once every layer is in (the owner, 22 Nov 2026: wait a moment longer rather than see the map fill in)
   const pop = host.querySelector('.pd-mp-pop'), popT = pop.querySelector('.pd-mp-pt'), popS = pop.querySelector('.pd-mp-ps'), hint = host.querySelector('.pd-mp-hint');
-  const popB1 = pop.querySelector('.pd-mp-b1'), popB2 = pop.querySelector('.pd-mp-b2');   // b1: Pòrtami ddà (in a game only); b2: Amunì, paiti ri ccà (the jump), or Leva u puntu on the player's own pin
+  const popB1 = pop.querySelector('.pd-mp-b1'), popB2 = pop.querySelector('.pd-mp-b2');   // b1: Pòrtami ddà (in a game only); b2: Amunì, paiti ri ccà (the jump), or Lassa u puntu on the player's own pin
   let preview = null;   // the way from the car to the chosen place before it is taken (flat x, z), drawn gold
   const inGame = () => !!(pin && getCar && getCar());
   const evBtn = host.querySelector('.pd-mp-ev'), lgBtn = host.querySelector('.pd-mp-lg'), legEl = host.querySelector('.pd-mp-leg'), bar = host.querySelector('.pd-mp-bar');   // (the menu's bar of tabs takes the bar in: src/ui.js)
@@ -437,7 +437,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   function fillPop() {
     if (!sel) return;
     const game = inGame(), mine = sel.kind === 'mine';
-    // in a game: the way there first (Pòrtami ddà), the jump under it in the quieter dark button; the player's own pin: the way there and Leva u puntu (no jump: the owner, 6 Dec 2026)
+    // in a game: the way there first (Pòrtami ddà), the jump under it in the quieter dark button; the player's own pin: the way there and Lassa u puntu (no jump: the owner, 6 Dec 2026)
     preview = game ? pin.preview(sel.x, sel.z) : null;
     let len = 0; if (preview) for (let i = 2; i < preview.length; i += 2) len += Math.hypot(preview[i] - preview[i - 2], preview[i + 1] - preview[i - 1]);
     const car = game && getCar(), far = preview ? len : car ? Math.hypot(sel.x - car.x, sel.z - car.z) : 0;

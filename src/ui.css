@@ -1210,4 +1210,4 @@ html.pd-paused #pd-call, html.pd-paused .pd-tapeoffer, html.pd-paused .pa, html.
 .pd-pinchip i { width: 11px; height: 15px; background: #ffc93c; border: 2px solid #1a0e14; border-radius: 50% 50% 50% 0; transform: rotate(-45deg) scale(.8); margin: -2px 1px 0 2px; }
 .pd-pinchip b { font: 700 16px/1 var(--pd-cond); letter-spacing: .02em; }
 .pd-pinchip span { max-width: 130px; overflow: hidden; text-overflow: ellipsis; font: 600 11px/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: #f5a9c9; }
-.pd-mp-pop .pd-btn.sm:not(.drive) { min-height: clamp(40px, calc(var(--vh, 1vh) * 9), 54px); font-size: clamp(18px, calc(var(--vh, 1vh) * 4.2), 26px); }   /* the second button (the jump, or Leva u puntu) as big as Pòrtami ddà above it, only darker */
+.pd-mp-pop .pd-btn.sm:not(.drive) { min-height: clamp(40px, calc(var(--vh, 1vh) * 9), 54px); font-size: clamp(18px, calc(var(--vh, 1vh) * 4.2), 26px); }   /* the second button (the jump, or Lassa u puntu) as big as Pòrtami ddà above it, only darker */
