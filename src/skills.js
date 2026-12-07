@@ -1,11 +1,11 @@
 // The player's skill tree for the Sciarra (the owner, 7 Dec 2026: "I want the full proper skill tree"), in the Picciuattu screen (src/garage-ui.js, tab Mastrìa).
-// Four branches of four nodes, bought in order with Rispettu, which is earned by winning fights (1 + 1 for each foe beaten). Each node gives a perk the
+// Four branches of four nodes, bought in order with euros (the owner, 7 Dec 2026: no Rispettu, one currency; a won fight pays winPay()). Each node gives a perk the
 // fight reads (perks(), passed to createDuel in src/sfida-rules.js) or unlocks a move (src/mossi.js UNLOCK.skill). Kept on this device (localStorage).
 // All names and texts are DRAFTS (Cademia Siciliana check).
 import { garage } from './garage.js';
-const KEY = 'pd.sfida.skills', PTS = 'pd.sfida.rispettu';
-// the nodes that unlock a move are bought with money, not Rispettu (the owner, 7 Dec 2026)
-const EUR = { timpesta: 60, malataliata: 30, pigghiata: 30, abbanniata: 60, reddibull: 40 };
+const KEY = 'pd.sfida.skills';
+// every node is bought with money (the owner, 7 Dec 2026): moves at their price, perks by tier (EUR 15/min of play, src mission-pay rule)
+const EUR = { timpesta: 60, malataliata: 30, pigghiata: 30, abbanniata: 60, reddibull: 40 }, TIER_EUR = { 1: 25, 2: 50, 3: 80 };
 const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* this visit only */ } };
 
@@ -36,19 +36,17 @@ export const BRANCHES = [
     ['sanguFriddu', 3, 'Sangu friddu', 'Cold blood', 'A tò barra s’inchi 15% cchiù prestu.', 'Your bar fills 15% faster.', { atbK: 0.85 }],
   ] },
 ];
-const NODES = new Map(); for (const b of BRANCHES) b.nodes.forEach((n, i) => NODES.set(n[0], { id: n[0], cost: n[1], it: n[2], en: n[3], dit: n[4], den: n[5], perk: n[6], eur: EUR[n[0]] || 0, branch: b.id, tier: i, prev: i ? b.nodes[i - 1][0] : null }));
+const NODES = new Map(); for (const b of BRANCHES) b.nodes.forEach((n, i) => NODES.set(n[0], { id: n[0], cost: n[1], it: n[2], en: n[3], dit: n[4], den: n[5], perk: n[6], eur: EUR[n[0]] || TIER_EUR[n[1]], branch: b.id, tier: i, prev: i ? b.nodes[i - 1][0] : null }));
 export const node = id => NODES.get(id) || null;
 
 export const owned = () => { const s = get(KEY, []); return Array.isArray(s) ? s.filter(id => NODES.has(id)) : []; };
 export const has = id => owned().includes(id);
-const earned = () => get(PTS, 0) | 0;
-const spent = () => owned().reduce((t, id) => t + (NODES.get(id).eur ? 0 : NODES.get(id).cost), 0);
-export const points = () => Math.max(0, earned() - spent());
-export function earn(n) { put(PTS, earned() + Math.max(0, n | 0)); }   // src/mossi.js addWin: 1 + the foes beaten
+export const winPay = beaten => 10 + 10 * Math.max(1, beaten | 0);   // a won fight pays: EUR 20 for one foe, +10 for each more
+export function earn(beaten) { const p = winPay(beaten); garage.credit(p); return p; }   // src/mossi.js addWin
 export function lockedBy(id) { const n = NODES.get(id); return n && n.prev && !has(n.prev) ? n.prev : null; }
-export const affords = id => { const n = NODES.get(id); return !!n && (n.eur ? garage.cash >= n.eur : points() >= n.cost); };
+export const affords = id => { const n = NODES.get(id); return !!n && garage.cash >= n.eur; };
 export function canBuy(id) { const n = NODES.get(id); return !!n && !has(id) && !lockedBy(id) && affords(id); }
-export function buy(id) { if (!canBuy(id)) return false; const n = NODES.get(id); if (n.eur) garage.charge(n.eur); put(KEY, [...owned(), id]); return true; }
+export function buy(id) { if (!canBuy(id)) return false; const n = NODES.get(id); garage.charge(n.eur); put(KEY, [...owned(), id]); return true; }
 export const tierOf = branch => owned().filter(id => NODES.get(id).branch === branch).length;   // how far along that branch
 
 // what the owned nodes add up to, for the fight

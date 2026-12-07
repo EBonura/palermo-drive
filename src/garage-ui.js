@@ -40,7 +40,7 @@ const S = {
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stili', 'Style'], gSono: ['Sonu', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Puteri', 'Powers'],
   driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], get driverBtn() { return picciuattu(); }, random: ['A cummegghé', 'Random'], loading: ['Un mumentu…', 'One moment…'],
   nameL: ['Nomu', 'Name'], nameP: ['Scrivi u tò nomu', 'Type your name'],
-  tMastria: ['Sciarra', 'Sciarra'], kPts: ['Rispettu', 'Respect'], kEarn: ['Vinci sciarri pi aviri rispettu: 1 + 1 pi ogni nemicu abbattutu.', 'Win fights to earn respect: 1 + 1 for each foe beaten.'], kLearn: ['Amprenni', 'Learn'], kAgain: ['Tocca arrè pi amprènniri', 'Tap again to learn'], kHave: ['Amparata', 'Learned'],
+  tMastria: ['Sciarra', 'Sciarra'], kLearn: ['Amprenni', 'Learn'], kAgain: ['Tocca arrè pi amprènniri', 'Tap again to learn'], kHave: ['Amparata', 'Learned'],
   tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Pi sbluccalla', 'To unlock'], mBreath: ['Ciatu', 'Breath'], mPick: ['Scegghi na mossa pi sta casella', 'Pick a move for this slot'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Peḍḍi', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagghi', 'Style'], sHairCol: ['Culuri', 'Colour'], sBeard: ['Vaibba', 'Beard'],
@@ -165,6 +165,8 @@ const CSS = `
 .gx-turn canvas.main { left: 50%; bottom: 0; height: 98%; transform: translateX(-50%); }
 .gx-turn canvas.side { bottom: 0; height: 66%; opacity: .6; }
 .gx-turn canvas.l { left: calc(var(--u) * 8); } .gx-turn canvas.r { right: calc(var(--u) * 8); }
+/* portrait (4:5, 9:16): the view is tall, so the person would grow past the panel; cap it at a landscape-like size (the main menu got the same fix) */
+@media (max-aspect-ratio: 1/1) { .gx-turn canvas.main { height: min(98%, calc(var(--u) * 250)); } .gx-turn canvas.side { height: min(66%, calc(var(--u) * 165)); } }
 .gx-turn::before { content: ''; position: absolute; left: 50%; bottom: calc(var(--u) * 1); width: calc(var(--u) * 158); height: calc(var(--u) * 24); transform: translateX(-50%); box-sizing: border-box; border: 2px solid #e8c64a; border-radius: 50%; background: #3b2c35; }
 .gx-turn button { position: absolute; bottom: calc(var(--u) * 14); width: calc(var(--u) * 36); height: calc(var(--u) * 36); border: 0; background: none; font-size: calc(var(--u) * 26); font-weight: 700; }
 .gx-turn button.l { left: calc(var(--u) * 99); } .gx-turn button.r { right: calc(var(--u) * 99); }
@@ -620,14 +622,14 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
         if (pn) { const from = garage.nodeLockedBy(cat, pn.id, sel); pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(nm(treeNode(cat, from, sel)))}</b></div>` : payBox('buyn', garage.nodePrice(cat, pn.id, sel)); }
       } else what = `<h2>${esc(title)}</h2><p>${esc(line)}</p>`;
       if (pending && pending.k === 'part') pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : pending.id === 'boccia' && !garage.ownsPart('cafudda', 'tempiesta') ? `<div class="gx-need">${esc(tr('first'))}<b>Tempiesta</b></div>` : pending.part === 'fly' && !garage.ownsPart('swim', 'galleggianti') ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(POW_NAME.galleggianti[li()])}</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
-    } else if (D.tab === 'mastria') {   // the skill looked at (else the next one on this branch): what it does, its price in Rispettu, what comes first
+    } else if (D.tab === 'mastria') {   // the skill looked at (else the next one on this branch): what it does, its price, what comes first
       const br = kbranch(), id = (D.klook && skills.node(D.klook)?.branch === br.id && D.klook) || (br.nodes.find(n => !skills.has(n[0])) || br.nodes[br.nodes.length - 1])[0], n = skills.node(id);
-      const price = n.eur ? eur(n.eur) : `${n.cost} ${tr('kPts')}`;
-      what = `<p class="gx-sale">${esc(tr('kPts'))} · ${skills.points()}</p><h2>${esc(li() ? n.en : n.it)}</h2><p>${esc(li() ? br.en : br.it)} · ${esc(price)}</p><p>${esc(li() ? n.den : n.dit)}</p>`;
+      const price = eur(n.eur);
+      what = `<h2>${esc(li() ? n.en : n.it)}</h2><p>${esc(li() ? br.en : br.it)} · ${esc(price)}</p><p>${esc(li() ? n.den : n.dit)}</p>`;
       const from = skills.lockedBy(id);
       pay = skills.has(id) ? `<div class="gx-need"><b>${esc(tr('kHave'))}</b></div>`
         : from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(li() ? skills.node(from).en : skills.node(from).it)}</b></div>`
-        : !skills.affords(id) ? (n.eur ? `<div class="gx-need">${esc(tr('need'))}<b>${eur(n.eur - garage.cash)}</b></div>` : `<div class="gx-need">${esc(tr('kEarn'))}</div>`)
+        : !skills.affords(id) ? `<div class="gx-need">${esc(tr('need'))}<b>${eur(n.eur - garage.cash)}</b></div>`
         : `<div class="gx-need"><i class="pdk" data-k="A"></i>${esc(tr('kAgain'))} · <b>${esc(price)}</b></div>`;   // no buy button: a second tap on the node buys it (the owner, 7 Dec 2026)
     } else if (D.tab === 'mossi') {   // the move looked at (or the one in the chosen slot): what it does, and how to unlock it
       const id = (D.mlookAt === D.rail && D.mlook) || mossi.loadout()[mslot()];
@@ -896,7 +898,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     br.nodes.forEach(([id], i) => {
       const k = skills.node(id), x = i * (W + 22), own = skills.has(id), lock = !!skills.lockedBy(id);
       if (i) wires += wire(x - 22, H / 2, x, H / 2, own);
-      const tag = own ? tr('kHave') : k.eur ? eur(k.eur) : `${k.cost} ${tr('kPts')}`;
+      const tag = own ? tr('kHave') : eur(k.eur);
       html += targa({ key: 'sk:' + id, x, y: 0, w: W, h: H, pic: `<b class="gx-ic">${mossi.styleIcon(br.id)}</b>`, name: L ? k.en : k.it, desc: L ? k.den : k.dit, tag, tagIn: own, pressed: D.klook === id, locked: lock && !own, cls: ' gx-pw' });
     });
     return `<div class="gx-tree pow mastria" style="width:${at(room)} !important;height:${at(H)} !important"><svg viewBox="0 0 ${room} ${H}" aria-hidden="true">${wires}</svg>${html}</div>`;
