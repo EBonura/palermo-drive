@@ -73,7 +73,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-end div { display: flex; gap: 10px; justify-content: center; }
 .sf-end button { font: 700 15px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; padding: 10px 16px; }
 .sf-end button.focus, .sf-end button:hover { border-color: var(--pd-pink); background: rgba(232,85,154,.32); }
-.sf-root:not(.sf-fight) :is(.sf-panel, .sf-int, .sf-turn) { visibility: hidden; }
+.sf-root:not(.sf-fight) :is(.sf-fan, .sf-int, .sf-turn) { visibility: hidden; }
 @keyframes sf-shake { 0%,100% { transform: none; } 20% { transform: translate(-6px, 2px); } 40% { transform: translate(5px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
 @keyframes sf-glow { from { filter: brightness(1); } to { filter: brightness(1.35); } }
 @keyframes sf-ready { from { box-shadow: 0 0 0 rgba(255,177,59,0); } to { box-shadow: 0 0 12px rgba(255,177,59,.55); } }
@@ -95,28 +95,32 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-turn span { background: var(--ink); color: #fff; font: 600 calc(12.5 * var(--u))/calc(34 * var(--u)) var(--pd-cond); letter-spacing: .16em; text-transform: uppercase; padding: 0 calc(30 * var(--u)) 0 calc(12 * var(--u)); white-space: nowrap; }
 .sf-turn.foe b { background: #fff; }
 .sf-dock { position: absolute; left: 50%; bottom: max(calc(8 * var(--u)), env(safe-area-inset-bottom)); width: calc(780 * var(--u)); margin-left: calc(-390 * var(--u)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(6 * var(--u)); transform: skewX(-12deg); transform-origin: 50% calc(24 * var(--u)); pointer-events: auto; }
-.sf-panel { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(6 * var(--u)); height: calc(48 * var(--u)); }
-.sf-dock.homing .sf-panel { display: none; }
-.sf-card { position: relative; display: grid; grid-template-columns: calc(38 * var(--u)) minmax(0, 1fr); height: calc(48 * var(--u)); box-sizing: border-box; padding: 0; border: calc(2 * var(--u)) solid #fff; background: var(--ink); text-align: left; transition: transform .12s, box-shadow .12s; animation: sf-cardin .15s backwards; }
-.sf-card:nth-child(2) { animation-delay: .04s; } .sf-card:nth-child(3) { animation-delay: .08s; } .sf-card:nth-child(4) { animation-delay: .12s; }
-@keyframes sf-cardin { from { opacity: 0; transform: translateY(calc(14 * var(--u))); } }
-.sf-card .ic { display: flex; align-items: center; justify-content: center; background: var(--well); color: var(--am); }
-.sf-card .ic svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); transform: skewX(12deg); }
-.sf-card .tx { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; row-gap: calc(4 * var(--u)); padding: 0 calc(9 * var(--u)); min-width: 0; }
-.sf-card b { font: 700 calc(20 * var(--u))/1 var(--pd-cond); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
-.sf-card small { grid-column: 1 / -1; font: 600 calc(11.5 * var(--u))/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sf-card .tx.long b { font-size: calc(14 * var(--u)); line-height: 1; white-space: normal; } .sf-card .tx.long small { display: none; }
-.sf-card .cost { display: flex; gap: calc(5 * var(--u)); align-items: center; font: 700 calc(12 * var(--u))/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; color: var(--am); }
-.sf-card .cost i { width: calc(7 * var(--u)); height: calc(7 * var(--u)); background: var(--pk); transform: rotate(45deg); }
-.sf-card .k { position: absolute; left: calc(-7 * var(--u)); top: calc(-9 * var(--u)); min-width: calc(16 * var(--u)); height: calc(16 * var(--u)); box-sizing: border-box; padding: 0 calc(4 * var(--u)); background: #fff; color: var(--ink); box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink); font: 700 calc(12 * var(--u))/calc(16 * var(--u)) var(--pd-cond); text-align: center; display: none; }
-@media (pointer: fine) { .sf-card .k { display: block; } }
-.sf-card.focus:not(:disabled), .sf-card:not(:disabled):hover { background: #fff; color: var(--ink); border-color: var(--ink); box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 var(--pk); transform: translateY(calc(-7 * var(--u))); }
-.sf-card.focus:not(:disabled) .ic, .sf-card:not(:disabled):hover .ic { background: var(--pk); color: var(--ink); }
-.sf-card.focus:not(:disabled) :is(small, .cost), .sf-card:not(:disabled):hover :is(small, .cost) { color: var(--ink); }
-.sf-card.picked { background: var(--pk); color: var(--ink); border-color: var(--ink); box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 #fff; transform: translateY(calc(-7 * var(--u))); }
-.sf-card.picked .ic { background: var(--ink); color: var(--pk); } .sf-card.picked :is(small, .cost) { color: var(--ink); } .sf-card.picked .cost i { background: var(--ink); }
-.sf-card:disabled { border-color: rgba(255,255,255,.4); cursor: default; } .sf-card:disabled :is(.ic, .tx) { opacity: .45; }
-.sf-panel.wait .sf-card:not(.picked) { border-color: rgba(255,255,255,.4); pointer-events: none; } .sf-panel.wait .sf-card:not(.picked) :is(.ic, .tx) { opacity: .5; }
+/* the moves: a fan of slanted ink banners beside your fighter (the owner, 7 Dec 2026, after Persona 5: "quite sick"; no pink slash behind, a border on each,
+   the style and cost under the name). Placed every frame next to the player (fanPlace); gone while a move plays or a prompt is up. Each banner is a big tap target. */
+.sf-fan { position: absolute; left: 0; top: 0; transform: translateY(-50%); pointer-events: auto; transition: opacity .15s; }
+.sf-root.sf-acting .sf-fan, .sf-root:has(.sf-dock.homing) .sf-fan { opacity: 0; pointer-events: none; }
+.sf-panel { display: flex; flex-direction: column; align-items: flex-start; gap: calc(6 * var(--u)); }
+.sf-card { --cut: polygon(0 10%, 100% 0, 95% 100%, 2% 90%); position: relative; display: flex; align-items: center; gap: calc(9 * var(--u)); height: max(44px, calc(54 * var(--u))); min-width: calc(150 * var(--u)); box-sizing: border-box; padding: 0 calc(30 * var(--u)) 0 calc(18 * var(--u)); border: 0; background: none; color: #fff; text-align: left; filter: drop-shadow(calc(5 * var(--u)) calc(5 * var(--u)) 0 var(--pk)); transition: transform .12s, height .12s; animation: sf-cardin .15s backwards; }
+.sf-card::before { content: ""; position: absolute; inset: 0; background: var(--ink); clip-path: var(--cut); }
+.sf-card::after { content: ""; position: absolute; left: calc(10 * var(--u)); right: calc(16 * var(--u)); bottom: calc(8 * var(--u)); height: calc(2 * var(--u)); background: var(--pk); transform: skewX(-20deg); }
+.sf-card > * { position: relative; z-index: 1; }
+.sf-card:nth-child(1) { transform: rotate(-9deg) translateX(calc(52 * var(--u))); } .sf-card:nth-child(2) { transform: rotate(-6deg) translateX(calc(32 * var(--u))); animation-delay: .04s; }
+.sf-card:nth-child(3) { transform: rotate(-3deg) translateX(calc(15 * var(--u))); animation-delay: .08s; } .sf-card:nth-child(4) { transform: rotate(0deg) translateX(calc(4 * var(--u))); animation-delay: .12s; }
+@keyframes sf-cardin { from { opacity: 0; translate: calc(-30 * var(--u)) 0; } }
+.sf-card .tx { display: flex; flex-direction: column; min-width: 0; }
+.sf-card b { font: italic 800 calc(26 * var(--u))/1 var(--pd-cond); letter-spacing: .01em; text-transform: uppercase; white-space: nowrap; }
+.sf-card small { display: flex; align-items: center; gap: calc(5 * var(--u)); margin-top: calc(3 * var(--u)); font: 700 calc(11.5 * var(--u))/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; color: var(--am); white-space: nowrap; }
+.sf-card small i { width: calc(7 * var(--u)); height: calc(7 * var(--u)); background: var(--pk); transform: rotate(45deg); }
+.sf-card .k { display: none; place-items: center; flex: none; width: calc(28 * var(--u)); height: calc(28 * var(--u)); border-radius: 50%; background: #fff; color: var(--ink); font: 800 calc(15 * var(--u))/1 var(--pd-cond); }
+@media (pointer: fine) { .sf-card .k { display: grid; } }
+.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) { color: var(--ink); filter: drop-shadow(calc(7 * var(--u)) calc(7 * var(--u)) 0 var(--pk)); height: max(50px, calc(64 * var(--u))); }
+.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked)::before { background: #fff; }
+.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked)::after { background: var(--ink); }
+.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) b { font-size: calc(32 * var(--u)); color: var(--ink); }
+.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) small { color: #b02a68; }
+.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) .k { background: var(--pk); color: #fff; }
+.sf-card:disabled { cursor: default; filter: drop-shadow(calc(5 * var(--u)) calc(5 * var(--u)) 0 rgba(232,85,154,.35)); } .sf-card:disabled .tx { opacity: .45; }
+.sf-panel.wait .sf-card:not(.picked) { pointer-events: none; } .sf-panel.wait .sf-card:not(.picked) .tx { opacity: .5; }
 .sf-plate.you, .sf-res { position: relative; height: calc(56 * var(--u)); box-sizing: border-box; background: var(--ink); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); display: grid; align-items: center; }
 .sf-plate.you { grid-template-columns: calc(62 * var(--u)) minmax(0, 1fr); column-gap: calc(12 * var(--u)); padding-right: calc(12 * var(--u)); }
 .sf-plate.hit { animation: sf-shake .32s; }
@@ -363,8 +367,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       <div class="sf-turn" hidden><b></b><span></span></div>
       <div class="sf-foes"></div>
       <div class="sf-tapper"></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
+      <div class="sf-fan"><div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div></div>
       <div class="sf-dock">
-        <div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div>
         <div class="sf-home"><span class="verb"></span><div class="rail">${tk}<i class="fl l"></i><i class="fl r"></i><i class="zone"></i><i class="good" style="left:22.5%;width:17.5%"></i><i class="gold" style="left:40%;width:10%"></i><i class="gold" style="left:50%;width:10%"></i><i class="good" style="left:60%;width:17.5%"></i><i class="mk l"></i><i class="mk r"></i></div><span class="dia"><span></span></span></div>
         <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span></div></div>
         <div class="sf-res"><div class="sf-meter"><span class="sf-lab">${esc(T('Sciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div><span class="sf-val"></span></div><button class="sf-flee" type="button">${esc(T('Scappa', 'Run'))}<small>${esc(T('teni', 'hold'))}</small><i></i></button></div>
@@ -372,7 +376,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const q = s => root.querySelector(s);
     S.el = {
       you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
-      help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), val: q('.sf-val'), panel: q('.sf-panel'),
+      help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), val: q('.sf-val'), panel: q('.sf-panel'), fan: q('.sf-fan'),
       cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'),
       dock: q('.sf-dock'), home: q('.sf-home'), verb: q('.sf-home .verb'), dia: q('.sf-home .dia span'), mkL: q('.mk.l'), mkR: q('.mk.r'), flL: q('.fl.l'), flR: q('.fl.r'),
       turn: q('.sf-turn'), turnB: q('.sf-turn b'), turnS: q('.sf-turn span'),
@@ -416,8 +420,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const moveAt = i => S.duel.you.moves[i];
   function cardHtml(id, i) {
     const m = MOVES[id], cost = !m.cost ? esc(T('gratis', 'free')) : m.cost <= 3 ? '<i></i>'.repeat(m.cost) : `${m.cost}<i></i>`;
-    const sub = id === 'timpulata' ? T('teni e lassa', 'hold and release') : m.hits > 1 ? T(`${m.hits === 3 ? 'tri' : m.hits} corpa`, `${m.hits} hits`) : '';
-    return `<span class="ic">${svg(m.style)}</span><span class="tx${nm(m).length > 9 ? ' long' : ''}"><b>${esc(nm(m))}</b><span class="cost">${cost}</span><small>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''}</small></span><span class="k">${i + 1}</span>`;
+    const sub = m.hits > 1 ? T(`${m.hits === 3 ? 'tri' : m.hits} corpa`, `${m.hits} hits`) : '';
+    return `<span class="k">${i + 1}</span><span class="tx"><b>${esc(nm(m))}</b><small>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''} · ${cost}</small></span>`;
   }
   // the turn banner, top right: whose turn it is and what is happening
   function setTurn(who, sub) {
@@ -441,6 +445,14 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S.phase !== 'fight') setTurn(null);
     else if (!S.cur) setTurn(r ? 'you' : null, liveFoes().length > 1 ? T('Scegghi na mossa · tocca un nemicu', 'Pick a move · tap a foe') : T('Scegghi na mossa', 'Pick a move'));
     paintBars();
+  }
+  // the fan stands just right of the player's chest, kept clear of the turn banner on top and the dock at the bottom
+  function fanPlace() {
+    const f = S.el?.fan; if (!f) return;
+    const s = toScreen(car.x, floorY(car.x, car.z) + 1.1, car.z), u = parseFloat(getComputedStyle(root).getPropertyValue('--u')) || 1;
+    const h = f.offsetHeight, w = f.offsetWidth, top = 56 * u + h / 2, bot = innerHeight - S.el.dock.offsetHeight - 14 * u - h / 2;
+    f.style.left = Math.round(Math.min(innerWidth - w - 12 * u, Math.max(12 * u, s.x + 70 * u))) + 'px';
+    f.style.top = Math.round(Math.max(top, Math.min(bot, s.y))) + 'px';
   }
   function paintFocus() { if (!S?.el) return; S.el.cards.forEach((b, i) => b.classList.toggle('focus', S.padSeen && i === S.focus)); }
   function paintAtb() {
@@ -1257,6 +1269,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z); foe.el.p.style.left = Math.round(s.x) + 'px'; foe.el.p.style.top = Math.round(s.y) + 'px'; foe.el.p.style.visibility = s.ok ? '' : 'hidden'; }   // the foe's name and health over its head
       if (!foe.el.int.hidden) { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z);   /* same point as the name chip; the CSS lifts it above */ foe.el.int.style.left = Math.round(s.x) + 'px'; foe.el.int.style.top = Math.round(s.y) + 'px'; foe.el.int.style.visibility = s.ok ? '' : 'hidden'; }
     }
+    fanPlace();
     const tc = S.target?.c, hc = (S.hander || S.target)?.c;
     if (hc) theirHand.update(sdt, hc.x, hc.y, hc.z, hc.th);
     car.th = S.phase === 'ko' && S.duel.over === 'fled' ? Math.atan2(-S.ux, -S.uz) : tc ? Math.atan2(tc.x - car.x, tc.z - car.z) : car.th;
