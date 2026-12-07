@@ -477,6 +477,11 @@ const pedestrian = (() => {
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.025; shadow.visible = false; shadow.renderOrder = 1; scene.add(shadow);
   return { sprite, shadow, uv, t: 0, cell: -1, flip: null, ready: false };
 })();
+// getting in and out is a little hop (the owner, 7 Dec 2026: "the going inside or outside of the vehicle is jarring, we should have the sprite hop in or out"): out, the sprite
+// springs from the vehicle's side to where you land; in, it springs from where you stood into the vehicle and is gone the moment it is inside (the vehicle's own seated sprite takes over)
+const HOP_T = 0.34, HOP_H = 0.55;
+let hop = null;   // { mode: 'in'|'out', t, x, y, z } — x,y,z: the other end of the hop
+const hopArc = k => 4 * HOP_H * k * (1 - k);
 function setOnFoot(on) {
   if (on === onFoot) return;
   if (on && answerUp()) return;   // a call or a tape is asking: answer it first, by key, pad or tap alike (the keyboard's E already waited)
@@ -503,12 +508,16 @@ function setOnFoot(on) {
     car.lift = car.deck + (raisedMask(exit.x, exit.z) ? CURB : 0);
     ownInteractionAt = 0;
     car.vx = bailV[0] * 0.35; car.vz = bailV[1] * 0.35;
+    hop = { mode: 'out', t: 0, x: lastVehiclePose.x + (exit.x - lastVehiclePose.x) * 0.45, y: lastVehiclePose.y + 0.35, z: lastVehiclePose.z + (exit.z - lastVehiclePose.z) * 0.45 };
   } else {
     vehicle.parkAt(null);
+    const p = pedestrian.sprite.position;
+    hop = pedestrian.sprite.visible && Math.hypot(p.x - car.x, p.z - car.z) < 8 ? { mode: 'in', t: 0, x: p.x, y: p.y, z: p.z } : null;
   }
   vehicle.setVehicleVisible(true);
-  pedestrian.sprite.visible = on && pedestrian.ready;
+  pedestrian.sprite.visible = (on || !!hop) && pedestrian.ready;
   pedestrian.shadow.visible = on;
+  pedestrian.sprite.scale.setScalar(1);
   if (on) driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; driver.ensureSlapSprite(); }).catch(e => console.warn('[player] sprite composition failed', e));
   slap.cancel();
   vehicle.camBlend(0.75);   // glide from the old view to the new one (src/vehicle.js camBlend)
@@ -1302,7 +1311,22 @@ function frame(now) {
     }
     pedestrian.sprite.rotation.y = a;
     pedestrian.sprite.rotation.z = brawl.stunned()?.lean || sfida?.lean() || 0;   // knocked sideways by a slap
-  }
+    if (hop && hop.mode === 'out') {   // from the vehicle's side to the feet: the offset shrinks to nothing along a little arc
+      if (pedestrian.sprite.visible) hop.t += game.state === 'pause' ? 0 : dt;   // the first time out the sprite is still being put together: the hop waits for it
+      const k = Math.min(1, hop.t / HOP_T), e = 1 - (1 - k) * (1 - k), p = pedestrian.sprite.position;
+      p.set(hop.x + (p.x - hop.x) * e, hop.y + (p.y - hop.y) * e + hopArc(k), hop.z + (p.z - hop.z) * e);
+      pedestrian.sprite.scale.setScalar(0.8 + 0.2 * e);
+      if (k >= 1) { hop = null; pedestrian.sprite.scale.setScalar(1); }
+    }
+  } else if (hop && hop.mode === 'in') {   // from where you stood into the vehicle, shrinking a little; then no sprite at all
+    hop.t += game.state === 'pause' ? 0 : dt; const k = Math.min(1, hop.t / HOP_T), e = k * k, ty = carPos.y + 0.45;
+    if (k >= 1 || Math.hypot(car.x - hop.x, car.z - hop.z) > 9) { hop = null; pedestrian.sprite.visible = false; pedestrian.sprite.scale.setScalar(1); }
+    else {
+      pedestrian.sprite.position.set(hop.x + (car.x - hop.x) * e, hop.y + (ty - hop.y) * e + hopArc(k), hop.z + (car.z - hop.z) * e);
+      pedestrian.sprite.scale.setScalar(1 - 0.3 * e);
+      pedestrian.sprite.rotation.y = Math.atan2(camera.position.x - pedestrian.sprite.position.x, camera.position.z - pedestrian.sprite.position.z);
+    }
+  } else if (pedestrian.sprite.visible) pedestrian.sprite.visible = false;   // in a vehicle the walker is never drawn (the owner saw it still there after getting in)
   if (footDebug) footDebug.update({ actor: car, onFoot, traffic: traffic.vehicles, abandoned: abandonedVehicles, current: onFoot ? lastVehiclePose : { x: car.x, z: car.z, th: car.th, ...vehicle.getDimensions() }, selected: stealTarget, interactionRadius: INTERACTION_REACH, collision: footCollision });
   const sunY = car.flying ? Math.min(carPos.y, groundY(car.x, car.z) + 25) : carPos.y;   // up in the air the shadows stay on the city below (the shadow box is 320 m wide)
   sun.position.set(carPos.x, sunY, carPos.z).addScaledVector(SUN_DIR, 300);
