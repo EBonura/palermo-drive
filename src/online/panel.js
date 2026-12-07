@@ -127,11 +127,12 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
   transition: transform .4s cubic-bezier(.3, 1.6, .5, 1), opacity .2s, visibility 0s, background .15s ease, color .15s ease; }
 .mpx .mpx-talk svg { width: 44%; height: 44%; }
 .mpx:not(.list) .mpx-talk.idle { transform: scale(0); opacity: 0; visibility: hidden; transition: transform .2s ease-in, opacity .2s, visibility 0s .2s; }   /* nobody within reach: no megaphone on the street */
-:root:has(#pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on))) .mpx-row { transform: translateX(calc((var(--bar-w) - 50px * var(--ui-z, 1)) / var(--tk, 1))); transition: transform .46s cubic-bezier(.3, 1.45, .45, 1), opacity .15s, visibility 0s; }
-:root:has(#pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on))) :is(.mpx-feed, .mpx-msg) { opacity: 0; visibility: hidden; }
+/* (one :has, not two: a :has inside a :has is dropped, and the tape offer's case with it) */
+:root:has(#pd-ui[data-st=play] :is(.pd-bar.hud-open, .pd-bar .pd-tapeoffer.on)) .mpx-row { transform: translateX(calc((var(--bar-w) - 50px * var(--ui-z, 1)) / var(--tk, 1))); transition: transform .46s cubic-bezier(.3, 1.45, .45, 1), opacity .15s, visibility 0s; }
+:root:has(#pd-ui[data-st=play] :is(.pd-bar.hud-open, .pd-bar .pd-tapeoffer.on)) :is(.mpx-feed, .mpx-msg) { opacity: 0; visibility: hidden; }
 .mpx.list :is(.mpx-feed, .mpx-msg) { opacity: 0; visibility: hidden; }
 @media (max-width: 960px) {
-  :root:has(#pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on))) .mpx-row { transform: none; opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; }
+  :root:has(#pd-ui[data-st=play] :is(.pd-bar.hud-open, .pd-bar .pd-tapeoffer.on)) .mpx-row { transform: none; opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; }
   .mpx.list .mpx-talk { transform: scale(0); opacity: 0; visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .mpx-row, .mpx .mpx-box, .mpx .mpx-talk, .mpx-ico svg { transition: none !important; } .mpx.list :is(.mpx-txt, .mpx-ring, .mpx-list) { animation: none; } }
