@@ -57,6 +57,11 @@ export const TYPES = {
   },
 };
 export const FOE_TYPES = ['picciottu', 'vucciaru', 'spertu'];
+// another player online (src/online/sciarra-net.js): their own Pacienza comes over the wire, they move when their HIT comes (actRemote), never by a cycle. Cori like every player, so no style circle in PvP
+TYPES.rivale = {
+  it: 'Rivali', en: 'Rival', the: ['U rivali', 'The rival'], variants: ['ragazzo', 'tuta', 'teen', 'skinny'], style: 'cori', pac: 40, atb: 2.6, cycle: ['buaffa'],
+  hello: ['Facemu i cunti!', 'Let’s settle this!'], won: ['E chistu fussi?', 'Is that it?'], lost: ['Sta vota vincisti tu.', 'You win this time.'],
+};
 export const PLAYER = { style: 'cori', pac: 40, atb: 2.6, moves: ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'] };
 // every move the player can equip (four at a time)
 export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu'];   // (no Clacsonata: the owner took it out, 7 Dec 2026)
@@ -70,7 +75,7 @@ function newFoe(d, type, joined) {
   const k = d.foes.length, slow = 1 + 0.2 * k;
   return { side: 'them', k, type, style: t.style, pac: t.pac, max: t.pac, step: k, weak: 0, atb: t.atb * slow, down: false, joined: !!joined };
 }
-export function createDuel(type, { blessed = false, foes = 1, moves = null, ride = false, types = null, perks = null } = {}) {
+export function createDuel(type, { blessed = false, foes = 1, moves = null, ride = false, types = null, perks = null, rival = null } = {}) {
   const pk = perks || {}, pac = PLAYER.pac + (blessed ? BLESS_PAC : 0) + (pk.pac || 0);   // perks: the skill tree's (src/skills.js perks())
   const d = {
     blessed,
@@ -81,6 +86,7 @@ export function createDuel(type, { blessed = false, foes = 1, moves = null, ride
     over: null, actions: 0,
   };
   for (let i = 0; i < Math.max(1, Math.min(MAX_FOES, foes)); i++) d.foes.push(newFoe(d, (types && TYPES[types[i]] && types[i]) || type, false));
+  if (rival) { const f = d.foes[0]; f.remote = true; f.max = Math.max(1, rival.max || rival.pac || f.max); f.pac = Math.min(f.max, Math.max(1, rival.pac || f.max)); d.foes.length = 1; }   // PvP: one foe, the other player, whose Pacienza is theirs to count
   return d;
 }
 // someone joins the fight ("X chiamò so cucinu"): returns the new foe's index, or -1 when the ring is full or the fight is over
@@ -107,8 +113,25 @@ export const canUse = (d, moveId) => !d.over && d.you.moves.includes(moveId) && 
 export function charge(d, side) { if (side === 'you') d.you.sciatu = Math.min(SCIATU_MAX, d.you.sciatu + SCIATU_CHARGE); }
 function settle(d, ev, def) {
   if (def.side === 'you') { if (def.pac <= 0) { d.over = 'them'; ev.over = 'them'; } return; }
+  if (def.remote) return;   // another player: down only when their KO comes (they judge their own parries)
   if (def.pac <= 0) { def.down = true; ev.down = true; if (!alive(d).length) { d.over = 'you'; ev.over = 'you'; } }
 }
+// PvP messages (the first byte of a TO frame's direct field, src/online/sciarra-net.js; 4 to 7 are the drinks, 8 a bump): the fight's own, sent by src/sfida.js
+//   HIT [20, seq, move (index in POOL), hit1, hit2, hit3, push]  OUCH [21, seq, taken, pacienza left]  PAC [22, pacienza, max]  KO [23, why: 0 down, 1 ran, 2 left]
+export const PVP = { CHAL: 16, ACC: 17, START: 18, NO: 19, HIT: 20, OUCH: 21, PAC: 22, KO: 23 };
+// PvP: the other player's hit lands on you, as their game worked it out (hits: what each blow takes off; push: your next hit is that much softer)
+export function actRemote(d, i, moveId, hits, push = 0) {
+  if (d.over || !MOVES[moveId]) return null;
+  const foe = d.foes[i]; if (!foe || foe.down) return null;
+  const hs = hits.map(n => Math.max(0, n | 0)), total = hs.reduce((a, b) => a + b, 0), y = d.you, pac0 = y.pac;
+  y.pac = Math.max(0, y.pac - total); if (push) y.weak = push;
+  d.actions++;
+  const ev = { side: 'them', i, move: moveId, hits: hs, total, m: 1, bis: false, drained: 0, down: false, over: null, splash: [], pac0 };
+  settle(d, ev, y);
+  return ev;
+}
+// PvP: their KO came (or they ran, or left)
+export function rivalDown(d, i = 0) { const f = d.foes[i]; if (!f || d.over) return false; f.pac = 0; f.down = true; d.over = 'you'; return true; }
 
 // one action, spending a full bar. side 'you': the player's moveId on foe i; side 'them': foe i plays its intent (moveId ignored). Returns what happened, for the show:
 // { side, i, move, hits: [n, ...], total, m, bis, drained, down (foe i went down), over } (bis: the attacker's bar comes back BIS_REFILL full)
@@ -126,12 +149,13 @@ export function act(d, side, moveId, i) {
   const mv = MOVES[moveId], dm = damage(moveId, atk, def), hits = Array(dm.hits).fill(dm.per);
   hits[0] = Math.max(0, hits[0] - atk.weak); if (dm.hits === 1) hits[0] = dm.total;   // the push of a Timpulata comes off the first hit
   atk.weak = 0;
+  const pac0 = def.pac;   // (a parry gives back from here: Pacienza stops at 0, so giving back to what is left would make a fighter on a few points unbeatable)
   def.pac = Math.max(0, def.pac - dm.total);
   if (mv.push) def.weak = mv.push;
   let drained = 0;
   if (mv.drain && def.side === 'you') { drained = Math.min(mv.drain, def.sciatu); def.sciatu -= drained; }
   d.actions++;
-  const ev = { side, i, move: moveId, hits, total: dm.total, m: dm.m, bis: dm.m > 1, drained, down: false, over: null, splash: [] };
+  const ev = { side, i, move: moveId, hits, total: dm.total, m: dm.m, bis: dm.m > 1, drained, down: false, over: null, splash: [], pac0 };
   if (mv.all && side === 'you') for (const f of d.foes) {   // everyone else standing takes it too: { i, n, down }
     if (f === foe || f.down) continue;
     const n = damage(moveId, atk, f).total; f.pac = Math.max(0, f.pac - n); if (mv.push) f.weak = mv.push;
@@ -150,7 +174,8 @@ export function tap(d, ev, k, kind) {
     return n;
   }
   if (kind === 'paratu' && ev.side === 'them') {
-    const def = d.you, n = Math.floor(ev.hits[k] * (def.perks?.parryK || 0.5)); def.pac += n; ev.hits[k] -= n; ev.total -= n;
+    const def = d.you, n = Math.floor(ev.hits[k] * (def.perks?.parryK || 0.5)); ev.hits[k] -= n; ev.total -= n;
+    def.pac = ev.pac0 !== undefined ? Math.min(def.max, Math.max(0, ev.pac0 - ev.total)) : def.pac + n;
     if (def.perks?.parryCiatu) def.sciatu = Math.min(SCIATU_MAX, def.sciatu + def.perks.parryCiatu);   // (Cuntrattaccu)
     if (def.pac > 0 && d.over === 'them') { d.over = null; ev.over = null; }
     return n;
