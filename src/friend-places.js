@@ -35,7 +35,7 @@ export const CARRO = { on: true, id: 'carro', name: 'Carro di Santa Rosalia', la
 // Amedeo 182, "a pochi passi dal tribunale"), so number 10 is its eastern end, about 130 m from the Palazzo di Giustizia (src/lmc-d.js). Not "behind" the building: no source says that.
 // cornuit: the owner's own address, Gastronomia Cornuit, Via Giuseppe Lanza di Scalea 338-342, Palermo (90146, San Lorenzo; virgilio.it, twopos.it, cylex-italia.it agree). Nominatim has the street but not the
 // numbers and OpenStreetMap has no feature for it, so the stand is on that street at the point nearest to the coordinate that Virgilio gives for the address (38.167, 13.3167).
-export const CORNETTO_HOURS = [23.5, 6];
+export { NIGHT_HOURS as CORNETTO_HOURS } from './night-hours.js';   // the night's hours (was 23:30 to 06:00)
 export const CORNETTI = [
   { id: 'tribunale', name: 'At Cornetteria Chioschetto Court', sign: 'AT CORNETTERIA CHIOSCHETTO COURT', lat: 38.117365, lon: 13.350512, rx: 0.074, rz: 0.997, sure: 'street sure; number 10 is a low number, so the east end of Via Costantino Lascaris', src: 'seeker.io/place/i1_Pn90J7 (Via Costantino Lascaris 10); Nominatim: Via Costantino Lascaris' },
   { id: 'cornuit', name: 'Gastronomia Cornuit', sign: 'CORNUIT', lat: 38.166962, lon: 13.316626, rx: 0.843, rz: -0.539, sure: "the owner's address; the point along the street is the one nearest to the Virgilio coordinate", src: 'owner; aziende.virgilio.it/ristoranti/palermo-pa/cornuit (Via Lanza di Scalea 338, 38.167, 13.3167)' },

@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { garage } from './garage.js';
 import { zone } from './hud.js';
+import { nightEventsNow } from './night-hours.js';
 
 const PRICE = 2;            // euro per drink at a pub (garage.debit takes whole euro)
 const COOL = 1.4;           // seconds before the next drink can be asked for
@@ -130,7 +131,7 @@ export function createDrunk({ game, car, camera, missions }) {
   // ------------------------------------------------------------------ where a drink can be had
   function findSpot() {
     if (car.agl > 3) return null;   // up on the wings (src/vehicle-air.js) nothing is poured
-    const night = game.time && game.time.night > 0.5;
+    const night = nightEventsNow(game);   // src/night-hours.js
     if (missions?.state?.ev) { const k = missions.state.ev.slot && missions.state.ev.slot.kind; if (k !== 'pub' && k !== 'leaf') return null; }   // a fare, a race, a delivery: no button in a timed run (the pub errand and the leaves keep it)
     const r = missions?.rave;
     if (r && r.live() && Math.hypot(car.x - r.site.x, car.z - r.site.z) < RAVE_R) return { id: 'rave', free: r.powered(), name: '', rave: true };
@@ -186,7 +187,7 @@ export function createDrunk({ game, car, camera, missions }) {
   function update(dt) {
     if (game.state === 'title') { if (units || shown || visible || Object.keys(perks).length) reset(); }
     const play = game.state === 'play';
-    const dark = !!(game.time && game.time.night > 0.5);
+    const dark = nightEventsNow(game);
     if (dark && !wasDark) nightNo++;   // a new night: the free drinks of the last one are used up
     wasDark = dark;
     const er = missions?.pubs?.errand?.state;   // an errand that has just been brought home (src/event-pubs.js finish(true) sets pay)

@@ -517,7 +517,7 @@ export default function setup(X) {
         else for (let k = 0; k < 3; k++) { const a = (k - 1) * 1.6, x = P.x + P.dx * a + P.rx * oc, z = P.z + P.dz * a + P.rz * oc, y = yAt(x, z, true); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff); }
       }
     }
-    publish({ buf: b, lamps: L, mesh: cl.mesh, lampMesh: cl.lampMesh }); cl.lampMesh.visible = X.isNight();
+    publish({ buf: b, lamps: L, mesh: cl.mesh, lampMesh: cl.lampMesh }); cl.lampMesh.visible = X.isDark();
     cl.decks = decks; cl.on = true; return true;
   }
   function clDrop() { for (const seg of cl.segs) removeWall(seg); cl.segs.length = 0; if (cl.mesh) cl.mesh.visible = cl.lampMesh.visible = false; cl.on = false; }
@@ -541,7 +541,7 @@ export default function setup(X) {
   const P0 = {}, P1 = {}, NXa = G.NX, NZa = G.NZ;
   const clNear = (d, x, z) => { for (let k = 0; k + 1 < d.n; k++) { const p = d.p, ax = p[2 * k], az = p[2 * k + 1], ex = p[2 * k + 2] - ax, ez = p[2 * k + 3] - az, l2 = ex * ex + ez * ez, t = clamp(((x - ax) * ex + (z - az) * ez) / l2, 0, 1); if (Math.hypot(x - ax - ex * t, z - az - ez * t) < 6) return true; } return false; };
   function clTick(dt) {
-    if (cl.on) { const lit = X.isNight(); if (cl.lampMesh.visible !== lit) cl.lampMesh.visible = lit; }
+    if (cl.on) { const lit = X.isDark(); if (cl.lampMesh.visible !== lit) cl.lampMesh.visible = lit; }
     if ((cl.slowT -= dt) > 0) return; cl.slowT = 0.5;
     const d = Math.hypot(car.x - CL_MID[0], car.z - CL_MID[1]);
     if (!cl.on && d < CL_NEAR) clBuild();
@@ -554,7 +554,7 @@ export default function setup(X) {
     if (G.alive !== aliveRef) { aliveChanged++; zeroAlive(); }
     if (sites.length || cl.on) { const ph = (t * 1.6) % 1, k = ph < 0.45 ? 1 : 0.1 + 0.9 * Math.max(0, 1 - (ph - 0.45) * 6); lampMat.color.setRGB(1 * k, 0.62 * k, 0.1 * k); }
     if (sites.length) {
-      const night = X.isNight();
+      const night = X.isDark();
       for (const s of sites) s.slot.lampMesh.visible = night;
       for (let i = sites.length - 1; i >= 0; i--) {
         const s = sites[i]; s.slowT -= dt; if (s.slowT > 0) continue; s.slowT = 0.5;

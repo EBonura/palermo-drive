@@ -8,6 +8,7 @@
 import { musicUrl, musicCross } from './music-url.js';
 import * as THREE from 'three';
 import { hooks } from './core.js';
+import { nightEventsNow } from './night-hours.js';
 import { PUBS } from './pub-places.js';
 import { PUB_ROUTES } from './pub-routes.js';
 import { buildFrontIter } from './pub-fronts.js';
@@ -167,7 +168,7 @@ export function createPubs(X, { game }) {
         if (v.cheerT > 0 && (v.cheerT -= 0.5) <= 0) for (const id of v.crowd) pedestrians.setBounce(id, false);
       }
       // "the player stopped at the door at night" for the achievements: 'pd-pub-stop' { id, name, hour } once per visit (re-armed beyond 30 m)
-      if (d < 7 && speed() < 1.2 && game.time && game.time.night > 0.5) { if (!v.stopFired && (v.stopT += dt) > 1.5) { v.stopFired = true; dispatchEvent(new CustomEvent('pd-pub-stop', { detail: { id: v.def.id, name: v.def.name, hour: game.time.hour } })); } }
+      if (d < 7 && speed() < 1.2 && nightEventsNow(game)) { if (!v.stopFired && (v.stopT += dt) > 1.5) { v.stopFired = true; dispatchEvent(new CustomEvent('pd-pub-stop', { detail: { id: v.def.id, name: v.def.name, hour: game.time.hour } })); } }
       else { v.stopT = 0; if (d > 30) v.stopFired = false; }
       // notes, sound lines and horns drifting out of the door while the house song is audible
       if (v.music) { const lv = v.music.level; if (lv > 0.04 && !v.notes) v.notes = createNotes(scene); if (v.notes && (lv > 0.04 || v.notes.alive)) v.notes.update(dt, lv, v.door.x + v.n.x * 0.5, v.y + 1.7, v.door.z + v.n.z * 0.5, v.n.x, v.n.z); }

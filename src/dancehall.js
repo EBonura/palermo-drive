@@ -1,4 +1,4 @@
-// The Shakalab dancehall of Piazza Magione: every night (from 21:00 to 03:00, window event 'pd-time' {hour}) the Palermo reggae and dancehall crew Shakalab play on a stage on the big lawn of the
+// The Shakalab dancehall of Piazza Magione: every night (NIGHT_HOURS of src/night-hours.js, 19:00 to 04:00, window event 'pd-time' {hour}) the Palermo reggae and dancehall crew Shakalab play on a stage on the big lawn of the
 // piazza, east of the church of the Magione, between the garden's paths: a sound system of stacked speaker boxes, a truss with their banner and a string of bulbs, a DJ at the decks, the four
 // singers on the stage (Jahmento, Br1, Davide Lorrè and Marcolizzo, left to right as on their real stage, as the crew asked: the cast entries shaka_* of assets/peds/sprites.js) and a crowd in front of it dancing to the beat.
 // Nothing is made until the camera is within SPAWN_R metres in the night; all of it goes again when the camera is far or the night is over. ?dancehall=on keeps it on at any hour,
@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { musicUrl, musicCross } from './music-url.js';
 import { getRadio } from './radio.js';
+import { inNightHours, NIGHT_HOURS } from './night-hours.js';
 import { DANCE_CAST } from '../assets/peds/sprites.js';
 
 export const DANCEHALL = { api: null };   // the sound system mission (src/job-sound.js) reaches the dancehall through this, once it exists
@@ -68,7 +69,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
   const stageY = () => gy(...at(STAGE_D, 0));
   let night = false, hour = 12;
   let plug = q === 'wait' ? 'wait' : always ? 'on' : 'wait', quality = 1, keep = 1, coming = false, dirty = false, cut = 0, busy = false;   // plug: 'wait' (no sound system yet) or 'on'
-  const inNight = h => h >= 21 || h < 3;
+  const inNight = h => inNightHours(h);   // src/night-hours.js (was 21:00 to 03:00)
   const setHour = h => {
     if (!Number.isFinite(h)) return; hour = ((h % 24) + 24) % 24; const was = night; night = inNight(hour);
     if (night && !was && !always) { plug = 'wait'; quality = 1; keep = 1; coming = false; dirty = true; }   // a new night: unplugged again
@@ -238,7 +239,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
       gateT = 0.5; const on = always || night;
       if (active && (!on || camD > DROP_R)) { take(); unbuild(); active = false; }
       else if (!active && on && camD < SPAWN_R && (tryT -= 0.5) <= 0) { tryT = 2; if (!set) set = build(); if (place()) active = true; }
-      if (!always && night && plug === 'wait' && !busy && (hour >= BACKUP_H || hour < 3)) { plug = 'on'; quality = BACKUP_Q; keep = Math.min(keep, BACKUP_KEEP); dirty = true; }   // nobody brought it: a borrowed rig
+      if (!always && night && plug === 'wait' && !busy && (hour >= BACKUP_H || hour < NIGHT_HOURS[1])) { plug = 'on'; quality = BACKUP_Q; keep = Math.min(keep, BACKUP_KEEP); dirty = true; }   // nobody brought it: a borrowed rig
       if (active && dirty) { dirty = false; take(); place(); }
       else if (active && crowd.length > crowdAll + 2) for (let k = 0; k < 3 && crowd.length > crowdAll; k++) { const c = crowd.splice((Math.random() * crowd.length) | 0, 1)[0]; pedestrians.remove(c.id); }   // tired of waiting, a few go home
       dirty = false;

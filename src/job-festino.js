@@ -26,6 +26,7 @@ import { D } from './core.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
 import { PAY_X } from './economy.js';
 import { esc } from './esc.js';
+import { inNightHours } from './night-hours.js';
 
 const WALK = 1.2, PAUSE = 14, STEP = 2;            // m/s of the carro, seconds it waits at each end, metres between the resampled points of the route
 const BUILD_R = 500, DROP_R = 700, CALL_R = 1500, SKY_R = 2200;   // metres from the lapa: the cart and the crowd are built, dropped, a call may ring, the fireworks are drawn
@@ -415,7 +416,7 @@ export default function setup(X) {
     }
     miracleCd = Math.max(0, miracleCd - dt);
     if (d < MIRACLE_R && miracleCd <= 0) { miracleCd = MIRACLE_COOL; dispatchEvent(new Event('pd-miracle')); car.nosFreeT = MIRACLE_S; car.nosLock = false; hud.toast(L.miracle[0], tx([L.miracle[1], L.miracle[2]])); hud.burst(); shoutViva(); }
-    const sky = d < SKY_R && h >= 0 && (h >= 19.5 || h < 3) || (FORCE && d < SKY_R && X.isNight());
+    const sky = d < SKY_R && h >= 0 && inNightHours(h) || (FORCE && d < SKY_R && X.isNight());
     if (sky) { if (!fw && endSky) fireworksOn(); } else if (fw && d > SKY_R + 300) fireworksOff();
   }
   let busy = false;

@@ -1624,7 +1624,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     unride: v => T.unride(v),   // the civic scooter rider slapped off (src/job-civic.js): it called this on the api, where it was missing
     drop(v) { const i = vs.indexOf(v); if (i < 0 || v.cop || v.civ || v.fly) return false; removeAt(i); return true; },   // taken off the street at once (src/sfida.js: a car standing in a Sciarra ring when it opens); not a police car or a civic offence, they have their own endings
     agents: () => agentsOut,
-    vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work from 07:30 to 20:00
+    vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work the DAY hours, 04:00 to 19:00
     prepareNear(x, z) {   // the player is on foot at (x, z): have the whole model ready for the families close by
       for (const v of vs) { const id = v.ty.model; if (FULL[id] && !whole[id] && Math.abs(v.x - x) < 25 && Math.abs(v.z - z) < 25) prebake(id, g => { whole[id] ||= g; }); }
     },

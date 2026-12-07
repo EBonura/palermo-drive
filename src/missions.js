@@ -57,6 +57,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
 import { eur } from './money.js';   // below zero (a wallet in debt, src/event-penna.js): a minus sign in front
+import { nightEventsNow } from './night-hours.js';   // the night's events run 19:00 to 04:00, the day's 04:00 to 19:00
 const PROG_KEY = 'palermoDrive.events.v1';
 
 export function createMissions(env) {
@@ -75,7 +76,8 @@ function build(env) {
   const T = (it, en) => (lang() === 'en' ? en : it);
   const now = () => performance.now() / 1000;
   const worldOn = () => WORLD || !!window.PALERMO_WORLD;                       // the whole-city tiles (Favorita, Monte Pellegrino) are streamed in
-  const isNight = () => !!(pedestrians.night && pedestrians.night().night);   // day/night via the pedestrians module (game.time), daytime if unknown
+  const isDark = () => !!(pedestrians.night && pedestrians.night().night);   // the light: day/night via the pedestrians module (game.time), daytime if unknown
+  const isNight = () => nightEventsNow(game);   // the night's events: NIGHT_HOURS of src/night-hours.js (19:00 to 04:00), not the light
 
 
   // ------------------------------------------------------------------------------------ places
@@ -645,7 +647,7 @@ function build(env) {
   const progress = () => ({ secrets: secrets.list(), pubs: { done: pubs ? pubs.slots.filter(s => s.hours && prog.pubs[s.id]).length : 0, total: pubs ? pubs.slots.filter(s => s.hours).length : 0 }, food: { done: FOOD_PLACES.filter(p => HUNT_PLACES.has(p.id) && prog.food[p.id]).length, total: HUNT_PLACES.size }, races: { won: RACES.filter(r => prog.races[r.id] === 1).length, total: RACES.length }, fares: prog.fares });
 
   const X = {
-    scene, camera, car, vehicle, pedestrians, traffic, params, world: env.world, groundAt, T, lang, now, isNight, hud, eur, speed, say, driverPos, seatPos, seatFn, toast,
+    scene, camera, car, vehicle, pedestrians, traffic, params, world: env.world, groundAt, T, lang, now, isNight, isDark, hud, eur, speed, say, driverPos, seatPos, seatFn, toast,
     pins, makeBeacon, addMarker, dropMarker, guide, destBeacon, destMarker: null, vendors, charHead, ITEMS, ROUTES, HUNT, TRACKS, URGENT_DEF, destInfo, transition, phone: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches),
     URGENT_TIGHT: Object.fromEntries(URGENT.map(u => ['urgent:' + u.id, u.tight])), FAVORITA_FLAG: FAVORITA.client.flag,
     sideSpot, pathClear, shout: env.shout,
@@ -662,7 +664,7 @@ function build(env) {
   const rave = createRave({ scene, camera, car, game, pedestrians, groundY: groundAt, isNight, walls2d });   // the rave in the woods of the Favorita: dance floor, stage, lights, crowd and music at night
   const showOff = createShowOff(X);   // Style: showing off near people pays (src/show-off.js)
   const fares = createFares(X), food = createFood(X), races = createRaces(X), raves = createRaveEvents(X, rave), horns = createHornsEvents(X, { game });
-  const dump = createDiscarica({ scene, camera, car, game, groundY: groundAt, isNight, walls2d, vehicle }), dumps = createDumpEvents(X, dump);   // the landfill: yard, pit, rubbish; the plunge over its rim is the ball model's (src/vehicle-sphere.js hooks.plunge)
+  const dump = createDiscarica({ scene, camera, car, game, groundY: groundAt, isNight: isDark, walls2d, vehicle }), dumps = createDumpEvents(X, dump);   // the landfill: yard, pit, rubbish; the plunge over its rim is the ball model's (src/vehicle-sphere.js hooks.plunge)
   hooks.plunge = dump.plunge;
   { const [px, pz] = env.proj(DUMP.site.lat, DUMP.site.lon); addMarker(px, pz, '#8a6a3a', 6, 'triangle', 'dump'); }
   for (const m of MEMORIALS) addMarker(m.xz[0], m.xz[1], m.icon === 'stele' ? '#c8c2b4' : '#8fbf8a', 5, undefined, m.icon || 'memorial');   // every memorial (Albero Falcone, Via D'Amelio, Circonvallazione, Capaci, Via Carini), quiet: on the minimap only when near, and on the big map

@@ -1,4 +1,4 @@
-// The folk dancers of Piazza Bellini: every evening (from 19:00 to 01:00, window event 'pd-time' {hour, isNight, dusk}) a ring of twelve people dances a tarantella on the bare paving
+// The folk dancers of Piazza Bellini: every evening (NIGHT_HOURS of src/night-hours.js, 19:00 to 04:00, window event 'pd-time' {hour, isNight, dusk}) a ring of twelve people dances a tarantella on the bare paving
 // of the piazza, to the music of Radio Abbanniata's Bushwick Tarantella (Kevin MacLeod, CC BY 4.0, the same file as the radio's: assets/music/CREDITS.md), which plays from the ring.
 // Nothing is made until the camera is within SPAWN_R metres of the piazza in the evening: then the ring is found (the largest bare patch of paving near the start spot, checked against the
 // walkability mask of src/pedestrians.js and the solid props), twelve ordinary people of the cast are placed (the entries of DANCE_CAST in assets/peds/sprites.js, drawn by the crowd's
@@ -24,6 +24,7 @@
 import * as THREE from 'three';
 import { musicUrl, musicCross } from './music-url.js';
 import { getRadio } from './radio.js';
+import { inNightHours } from './night-hours.js';
 import { onAudioRecover } from './audio-recover.js';
 import { DANCE_CAST } from '../assets/peds/sprites.js';
 import { MARTORANA } from './lmc-martorana.js';
@@ -57,7 +58,7 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
   let px = 0, pz = 0;
 
   // ---- the evening
-  const inEvening = h => h >= 19 || h < 1;
+  const inEvening = h => inNightHours(h);   // src/night-hours.js (was 19:00 to 01:00)
   const setHour = h => { if (Number.isFinite(h)) evening = inEvening(((h % 24) + 24) % 24); };
   if (game.time) setHour(game.time.hour);
   addEventListener('pd-time', e => setHour(e.detail && e.detail.hour));

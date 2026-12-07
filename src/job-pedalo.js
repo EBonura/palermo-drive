@@ -164,7 +164,7 @@ export default function setup(X) {
   let mats = null, geoA = null, geoB = null, geoBuoy = null, meshes = null, buoyMesh = null, built = false, ring = null, hoop = null, beacon = null;
   const boats = [], racers = [];
   let clk = 0, stopT = 0, dbgT = 0, dbgDone = false, dbgGo = 0, R = null;
-  const night = () => X.isNight() && !DBG;
+  const night = () => X.isNight() && !DBG;   // the pedalò work the DAY hours of src/night-hours.js (04:00 to 19:00)
   const setCol = (mesh, i, hex) => { mesh.setColorAt(i, _c.set(hex)); mesh.instanceColor.needsUpdate = true; };
 
   function build() {
