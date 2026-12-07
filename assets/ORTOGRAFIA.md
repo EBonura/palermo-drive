@@ -39,6 +39,7 @@ More found on 5 Dec: pàittiri, lìbbira, Ùrtimu, talìati, màchini. "You are"
 - "Two" is **dui**, never rui: Cademia keeps the D of Latin DUO (page 14) and the game already says dui ri novembri, dui euru, supra dui ruoti. (5 Dec 2026)
 - "un" for "not" (not nun); iu; cchiù; siemu; nuavutri; vuavutri; vuai; araciu; picca; tuinnari (never turnari); grazzi; fuaissi; viaru; Shumaiker; cucì.
 - Contracted articles with the circumflex: pâ, pû, câ, cû, ô, ntô, râ, rû.
+- The owner settled these on 7 Dec 2026: râ (not ra), rû (not ru), pû (not pu') whenever they mean "of the", "from the" or "for the"; ra with no article stays plain: ra ccà, ra sèculi, ra l’una. ḍḍa banna (over there).
 - No apostrophe on nta, ncapu, ntô. ppì and mmia keep the double consonant.
 - The curly apostrophe (’).
 - Buttons that mean "go" say "Amunì". The refuse button is "No mi siḍḍia".

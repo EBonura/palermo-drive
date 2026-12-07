@@ -39,7 +39,7 @@ export const FOOD_PLACES = [
   // --- famous real places (OpenStreetMap features)
   { id: 'focacceria', name: 'Antica Focacceria San Francesco', who: 'La Focacceria San Francesco', g: 'f', item: 'panelle', real: true, lat: 38.116333, lon: 13.366144, src: OSM + ' (node 269456078)' },
   // Rocky Basile, "il re della Vucciria": pani ca meusa in Piazza Caracciolo (Nominatim, way 86565285), asked for by the owner, 2026-11-02. Sources: balarm.it, doeatbetterexperience.com.
-  { id: 'rocky', name: 'Rocky, u re ra Vucciria', who: 'Rocky', g: 'm', item: 'meusa', real: true, lat: 38.1173692, lon: 13.3636591, src: 'Piazza Caracciolo (Nominatim, way 86565285); balarm.it and doeatbetterexperience.com for the stall; the owner asked for him, 2026-11-02' },
+  { id: 'rocky', name: 'Rocky, u re râ Vucciria', who: 'Rocky', g: 'm', item: 'meusa', real: true, lat: 38.1173692, lon: 13.3636591, src: 'Piazza Caracciolo (Nominatim, way 86565285); balarm.it and doeatbetterexperience.com for the stall; the owner asked for him, 2026-11-02' },
   { id: 'nino', name: 'Nino u Ballerino', who: 'Nino u Ballerino', g: 'm', item: 'meusa', real: true, lat: 38.1187009, lon: 13.3490904, src: 'Corso Finocchiaro Aprile 76; owner confirmed the place, 2026-11-01' },
   { id: 'kepalle', name: 'Ke Palle', who: 'Ke Palle', g: 'm', item: 'arancine', real: true, lat: 38.11769, lon: 13.360081, src: OSM + ' (node 5476723060, Via Maqueda 270)' },
   { id: 'franco', name: 'Nni Franco u Vastiḍḍaru', who: 'Franco u Vastiḍḍaru', g: 'm', item: 'crocche', real: true, lat: 38.11788, lon: 13.367101, src: OSM + ' (node 2498795220, Piazza Marina 2)' },
@@ -113,7 +113,7 @@ export const FARE_SPOTS = [
   { id: 'tm', kind: 'tourist', title: 'Tri uri ri Verdi', name: 'Teatro Massimo', lat: 38.1199, lon: 13.3573, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'cat', kind: 'tourist', title: 'Prima a Cattedrali, poi a meusa', name: 'Cattedrale', lat: 38.1146, lon: 13.3558, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'pn', kind: 'tourist', title: 'U rre havi fami', name: 'Palazzo dei Normanni', lat: 38.1112, lon: 13.354, src: 'assets/missions/lines.js PICKUPS' },
-  { id: 'pp', kind: 'tourist', title: 'A Funtana ra Virgogna', name: 'Piazza Pretoria', lat: 38.1151, lon: 13.3622, src: 'assets/missions/lines.js PICKUPS' },
+  { id: 'pp', kind: 'tourist', title: 'A Funtana râ Virgogna', name: 'Piazza Pretoria', lat: 38.1151, lon: 13.3622, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'cala', kind: 'tourist', title: 'Scinneru râ barca', name: 'La Cala', lat: 38.1203, lon: 13.3676, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'stz', kind: 'tourist', title: 'Arancina o arancinu?', name: 'Stazione Centrale', lat: 38.1092, lon: 13.3655, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'tx-poli', kind: 'taxi', title: 'U spettàculu accumincia', name: 'Politeama', lat: 38.1247846, lon: 13.3559943, src: 'src/main.js SPOTS' },

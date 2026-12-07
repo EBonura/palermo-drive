@@ -27,8 +27,8 @@ export const INSULTS = [
   'Pigghialu stu nummaro i taigga',
   'Sì nuḍḍu immiscatu cu nianti',
   "Ma u ciaivviaḍḍu l’hai pi spàittiri ’aricchi?",
-  'Minchia ra niagghia',
-  'Minchia ra cosa inùtili',
+  'Minchia râ niagghia',
+  'Minchia râ cosa inùtili',
   'Minchia sì na ccuasa ppì ghiccari',
   "To matri sbatti l’uava chì minni",
   "T’annagghiù ti rugnu na timpulata ti fazzu a bbìriri u papa vistutu i comunioni",
@@ -52,7 +52,7 @@ export const INSULTS = [
   'Ma ti susisti pi consumari a mmia?',
   'Va jetta sagnu rû cuari',
   'Sì bistutu i pani e primusali',
-  'Minchia ra cataprasima',
+  'Minchia râ cataprasima',
   'Sì una banniara i cannavazzu',
   'Muru muru cû spitali',
   'L’acqua mi vagna, u vientu meshuggah',
@@ -64,7 +64,7 @@ export const INSULTS = [
   'Mi liavu a scaippa e ti tiru a quasiatta',
 ];
 // The owner's lines that belong to a place: the ZEN, Mondello's sand and the three markets, the last two by day. placeLine(x, z, sand) -> one of them at that spot, or null anywhere else.
-const ZEN_LINES = ['Cutiaḍḍu? Pistuala?'], MARKET_LINES = ['Si sta muriannu ra faaameee', 'Signora i limoni signoraaaaaaaahhhhh'];
+const ZEN_LINES = ['Cutiaḍḍu? Pistuala?'], MARKET_LINES = ['Si sta muriannu râ faaameee', 'Signora i limoni signoraaaaaaaahhhhh'];
 const MONDELLO_LINES = ['Buongioinno da Mondello!', 'Un cci nné! Un cci nné!', 'Coccobellooooooo', "Chessobelle polla’, pollancheeee!"];
 let hourNow = 12;
 addEventListener('pd-time', e => { if (Number.isFinite(e.detail?.hour)) hourNow = e.detail.hour; });

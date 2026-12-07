@@ -26,7 +26,7 @@ export const SECRETS = [
   { id: 'cicchetto-krust', title: ['Cicchettu ô Krust', 'A Shot at Krust'],
     note: ['Ti fiaimmasti â puaitta rû Krust, ri notti.', 'You stopped at the door of Krust, at night.'],
     on: { event: 'pd-pub-stop', when: d => d.id === 'krust' } },                                  // src/pubs.js fires it 1.5 s after the lapa stands still at a door after dark
-  { id: 'baby-luna', title: ['Bbajeccati ru baby luna', 'Bbajeccati ru baby luna'],
+  { id: 'baby-luna', title: ['Bbajeccati rû baby luna', 'Bbajeccati rû baby luna'],
     note: ['Ti jittasti rû Ponte Corleone, vicinu ô vecchiu Baby Luna.', 'You jumped off the Ponte Corleone, next to the old Baby Luna bar.'],
     on: { event: 'pd-landmark', when: d => d.id === 'baby-luna-jump' } },                         // src/bridges.js: the lapa fell off the Ponte Corleone (LANDMARK_ZONES)
   { id: 'primo-gol', title: ['Primu gol ô Barbera', 'First Goal at the Barbera'],
