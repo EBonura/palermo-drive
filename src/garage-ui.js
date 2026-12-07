@@ -40,7 +40,7 @@ const S = {
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stili', 'Style'], gSono: ['Sonu', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Puteri', 'Powers'],
   driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], get driverBtn() { return picciuattu(); }, random: ['A cummegghé', 'Random'], loading: ['Un mumentu…', 'One moment…'],
   nameL: ['Nomu', 'Name'], nameP: ['Scrivi u tò nomu', 'Type your name'],
-  tMastria: ['Sciarra', 'Sciarra'], kPts: ['Rispettu', 'Respect'], kEarn: ['Vinci sciarri pi aviri rispettu: 1 + 1 pi ogni nemicu abbattutu.', 'Win fights to earn respect: 1 + 1 for each foe beaten.'], kLearn: ['Amprenni', 'Learn'], kHave: ['Amparata', 'Learned'],
+  tMastria: ['Sciarra', 'Sciarra'], kPts: ['Rispettu', 'Respect'], kEarn: ['Vinci sciarri pi aviri rispettu: 1 + 1 pi ogni nemicu abbattutu.', 'Win fights to earn respect: 1 + 1 for each foe beaten.'], kLearn: ['Amprenni', 'Learn'], kAgain: ['Tocca arrè pi amprènniri', 'Tap again to learn'], kHave: ['Amparata', 'Learned'],
   tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Pi sbluccalla', 'To unlock'], mBreath: ['Ciatu', 'Breath'], mPick: ['Scegghi na mossa pi sta casella', 'Pick a move for this slot'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Peḍḍi', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagghi', 'Style'], sHairCol: ['Culuri', 'Colour'], sBeard: ['Vaibba', 'Beard'],
@@ -622,12 +622,13 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       if (pending && pending.k === 'part') pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : pending.id === 'boccia' && !garage.ownsPart('cafudda', 'tempiesta') ? `<div class="gx-need">${esc(tr('first'))}<b>Tempiesta</b></div>` : pending.part === 'fly' && !garage.ownsPart('swim', 'galleggianti') ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(POW_NAME.galleggianti[li()])}</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
     } else if (D.tab === 'mastria') {   // the skill looked at (else the next one on this branch): what it does, its price in Rispettu, what comes first
       const br = kbranch(), id = (D.klook && skills.node(D.klook)?.branch === br.id && D.klook) || (br.nodes.find(n => !skills.has(n[0])) || br.nodes[br.nodes.length - 1])[0], n = skills.node(id);
-      what = `<p class="gx-sale">${esc(tr('kPts'))} · ${skills.points()}</p><h2>${esc(li() ? n.en : n.it)}</h2><p>${esc(li() ? br.en : br.it)} · ${n.cost} ${esc(tr('kPts'))}</p><p>${esc(li() ? n.den : n.dit)}</p>`;
+      const price = n.eur ? eur(n.eur) : `${n.cost} ${tr('kPts')}`;
+      what = `<p class="gx-sale">${esc(tr('kPts'))} · ${skills.points()}</p><h2>${esc(li() ? n.en : n.it)}</h2><p>${esc(li() ? br.en : br.it)} · ${esc(price)}</p><p>${esc(li() ? n.den : n.dit)}</p>`;
       const from = skills.lockedBy(id);
       pay = skills.has(id) ? `<div class="gx-need"><b>${esc(tr('kHave'))}</b></div>`
         : from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(li() ? skills.node(from).en : skills.node(from).it)}</b></div>`
-        : skills.points() < n.cost ? `<div class="gx-need">${esc(tr('kEarn'))}</div>`
-        : `<button class="gx-buy" data-nav data-gx="skbuy:${id}" type="button"><i class="pdk" data-k="A"></i><span>${esc(tr('kLearn'))} · ${n.cost} ${esc(tr('kPts'))}</span></button>`;
+        : !skills.affords(id) ? (n.eur ? `<div class="gx-need">${esc(tr('need'))}<b>${eur(n.eur - garage.cash)}</b></div>` : `<div class="gx-need">${esc(tr('kEarn'))}</div>`)
+        : `<div class="gx-need"><i class="pdk" data-k="A"></i>${esc(tr('kAgain'))} · <b>${esc(price)}</b></div>`;   // no buy button: a second tap on the node buys it (the owner, 7 Dec 2026)
     } else if (D.tab === 'mossi') {   // the move looked at (or the one in the chosen slot): what it does, and how to unlock it
       const id = (D.mlookAt === D.rail && D.mlook) || mossi.loadout()[mslot()];
       if (id) {
@@ -895,12 +896,12 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     br.nodes.forEach(([id], i) => {
       const k = skills.node(id), x = i * (W + 22), own = skills.has(id), lock = !!skills.lockedBy(id);
       if (i) wires += wire(x - 22, H / 2, x, H / 2, own);
-      const tag = own ? tr('kHave') : `${k.cost} ${tr('kPts')}`;
+      const tag = own ? tr('kHave') : k.eur ? eur(k.eur) : `${k.cost} ${tr('kPts')}`;
       html += targa({ key: 'sk:' + id, x, y: 0, w: W, h: H, pic: `<b class="gx-ic">${mossi.styleIcon(br.id)}</b>`, name: L ? k.en : k.it, desc: L ? k.den : k.dit, tag, tagIn: own, pressed: D.klook === id, locked: lock && !own, cls: ' gx-pw' });
     });
     return `<div class="gx-tree pow mastria" style="width:${at(room)} !important;height:${at(H)} !important"><svg viewBox="0 0 ${room} ${H}" aria-hidden="true">${wires}</svg>${html}</div>`;
   }
-  function pickSkill(id) { D.klook = id; paintAll(); }
+  function pickSkill(id) { if (D.klook === id && !skills.has(id)) return buySkill(id); D.klook = id; paintAll(); }   // first tap looks, the second on the same node buys
   function buySkill(id) { if (skills.buy(id)) { sfx('buy'); D.klook = id; } else denyBuy(); paintAll(); }
   function paintMoves() {
     const L = li(), lo = mossi.loadout(), room = bandRoom(), cols = Math.ceil(POOL.length / 2), W = Math.floor((room - (cols - 1) * 10) / cols), H = 44;
