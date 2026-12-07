@@ -15,6 +15,7 @@ import { loadout as savedMoves, addWin, styleIcon, moveName } from './mossi.js';
 import { perks } from './skills.js';   // the skill tree's perks (Mastrìa)
 import { createDuel, act, charge, flee, intent, canUse, costOf, tap, power, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
+const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
 const RING_R = 4.2;        // the chalk circle's radius
 const REACH = 0.95;        // how close a step-in attack stops from the target
@@ -102,6 +103,10 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-fan { position: absolute; left: 0; top: 0; transform: translateY(-50%); pointer-events: auto; }
 .sf-root.sf-acting .sf-fan, .sf-root:has(.sf-dock.homing) .sf-fan { pointer-events: none; visibility: hidden; transition: visibility 0s .34s; }   /* hidden once the banners have folded away */
 .sf-panel { display: flex; flex-direction: column; align-items: flex-start; gap: calc(6 * var(--u)); }
+/* the fan on the left of the screen (the owner, 7 Dec 2026: "test having the mosse on the left"): right-aligned so a banner grows toward the fighters, mirrored slant offsets */
+.sf-fan.left .sf-panel { align-items: flex-end; }
+.sf-fan.left .sf-card:nth-child(1) { transform: rotate(-9deg) translateX(calc(-4 * var(--u))); } .sf-fan.left .sf-card:nth-child(2) { transform: rotate(-6deg) translateX(calc(-15 * var(--u))); }
+.sf-fan.left .sf-card:nth-child(3) { transform: rotate(-3deg) translateX(calc(-32 * var(--u))); } .sf-fan.left .sf-card:nth-child(4) { transform: rotate(0deg) translateX(calc(-52 * var(--u))); }
 .sf-card { --cut: polygon(0 10%, 100% 0, 95% 100%, 2% 90%); position: relative; display: flex; align-items: center; gap: calc(9 * var(--u)); height: max(44px, calc(52 * var(--u))); min-width: calc(150 * var(--u)); box-sizing: border-box; padding: 0 calc(30 * var(--u)) 0 calc(18 * var(--u)); border: 0; background: none; color: #fff; text-align: left; filter: drop-shadow(calc(5 * var(--u)) calc(5 * var(--u)) 0 var(--pk)); transition: height .18s var(--sp), padding .18s var(--sp), filter .18s; }
 .sf-card::before { content: ""; position: absolute; inset: 0; background: var(--ink); clip-path: var(--cut); transition: background-color .1s; }
 .sf-card > * { position: relative; z-index: 1; }
@@ -448,7 +453,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     root.innerHTML = `
       <div class="sf-foes"></div>
       <div class="sf-tapper"></div><div class="sf-sq" hidden><i class="t"></i><i class="o"></i><span class="g"></span><b class="v"></b></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
-      <div class="sf-fan"><div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div></div>
+      <div class="sf-fan${FAN_LEFT ? ' left' : ''}"><div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div></div>
       <div class="sf-dock">
         <div class="sf-turn" hidden><b></b><span></span></div>
         <div class="sf-home"><span class="verb"></span><div class="rail">${tk}<i class="fl l"></i><i class="fl r"></i><i class="zone"></i><i class="good" style="left:22.5%;width:17.5%"></i><i class="gold" style="left:40%;width:10%"></i><i class="gold" style="left:50%;width:10%"></i><i class="good" style="left:60%;width:17.5%"></i><i class="mk l"></i><i class="mk r"></i></div><div class="chg"><div class="bar"><i class="z1" style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%"></i><i class="z2" style="left:${WIND.gold * 100}%"></i><i class="fill"></i><em style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%">${esc(T('Forti', 'Strong'))}</em><em style="left:${WIND.gold * 100}%;right:0">${esc(T('Carricatu', 'Charged'))}</em><i class="pk"></i></div><div class="tm"><i></i></div></div><span class="dia"><span></span></span></div>
@@ -537,6 +542,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const f = S.el?.fan; if (!f) return;
     const s = toScreen(car.x, floorY(car.x, car.z) + 1.1, car.z), u = parseFloat(getComputedStyle(root).getPropertyValue('--u')) || 1;
     const h = f.offsetHeight, w = f.offsetWidth, top = 56 * u + h / 2, bot = innerHeight - S.el.dock.offsetHeight - 14 * u - h / 2;
+    if (f.classList.contains('left')) {   // on the left edge, as high as it fits: over the crowd and the sky, clear of the fighters as far as the screen allows
+      f.style.left = Math.round(Math.max(12 * u, Math.min(s.x - 60 * u - w, 24 * u)) + 52 * u) + 'px';
+      f.style.top = Math.round(top) + 'px';
+      return;
+    }
     f.style.left = Math.round(Math.min(innerWidth - w - 12 * u, Math.max(12 * u, s.x + 70 * u))) + 'px';
     f.style.top = Math.round(Math.max(top, Math.min(bot, s.y))) + 'px';
   }
@@ -1391,7 +1401,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (!foe.el.int.hidden) { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z);   /* same point as the name chip; the CSS lifts it above */ foe.el.int.style.left = Math.round(s.x) + 'px'; foe.el.int.style.top = Math.round(s.y) + 'px'; foe.el.int.style.visibility = s.ok ? '' : 'hidden'; }
     }
     fanPlace();
-    if (S.sqOn) { const c = chest('you'), q = toScreen(c.x, c.y, c.z); S.el.sq.style.left = Math.round(q.x) + 'px'; S.el.sq.style.top = Math.round(q.y) + 'px'; }
+    if (S.sqOn) { const c = chest('you'), q = toScreen(c.x, c.y + 1.35, c.z);   /* above the head, not on the fighter (the owner, 7 Dec 2026) */ S.el.sq.style.left = Math.round(q.x) + 'px'; S.el.sq.style.top = Math.round(Math.max(128 * (parseFloat(getComputedStyle(root).getPropertyValue('--u')) || 1), q.y)) + 'px'; }   // never off the top (the attack shot frames you high)
     const tc = S.target?.c, hc = (S.hander || S.target)?.c;
     if (hc) theirHand.update(sdt, hc.x, hc.y, hc.z, hc.th);
     car.th = S.phase === 'ko' && S.duel.over === 'fled' ? Math.atan2(-S.ux, -S.uz) : tc ? Math.atan2(tc.x - car.x, tc.z - car.z) : car.th;
