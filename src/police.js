@@ -76,6 +76,16 @@ export function createPolice(env, T) {
   // is only a warning, no siren and no chase, and it fades away by itself after a few quiet seconds. Three cars sent flying or five people knocked over, and they come.
   const WANT = 0.2, LET_GO = 0.04, LET_GO_AFTER = 4;
   const level = () => heat < WANT ? 0 : Math.min(5, Math.ceil(heat - 1e-6));
+  // THE ESCALATION (Manny's OK on the mockup, 7 Dec 2026): who chases you on the road at each level 1..5. On the water the canotti come by level (src/police-canotti.js),
+  // in the air the helicopter from three sirens, and at five it is always up, on the ground too (src/police-heli.js). Roadblocks from four (roadblocks below).
+  const ESCALATION = [
+    { moped: 1 },                       // 1 Ti talìanu: the vigili's moped follows you and calls it in
+    { scooter: 2, lapino: 1 },          // 2 Sbirri!: two police scooters and the lapino
+    { car: 2, scooter: 1 },             // 3 Volanti: cars box you in, a scooter goes where they can't
+    { car: 3, scooter: 2 },             // 4: and a roadblock ahead
+    { car: 4, scooter: 2 },             // 5: roadblocks, and the helicopter always up
+  ];
+  const kindOf = v => v.ty.model === 'apePol' ? 'lapino' : v.name === 'vespaVig' ? 'moped' : v.name === 'vespaPol' ? 'scooter' : 'car';
   let calmT = 0;   // seconds since the last chaos, for the let-go above
   addEventListener('pd-time', e => { night = !!(e.detail && e.detail.isNight); });
 
@@ -95,7 +105,8 @@ export function createPolice(env, T) {
     if (kind === 'hitcop') heat = Math.max(heat, 1.6);
     if (kind === 'steal') heat = Math.max(heat, 2.6);   // a patrol's own car taken from under it (src/traffic.js takeVehicle): three sirens at least
     if (!MINOR.has(kind)) { unseenT = 0; spotted(); }
-    if (was <= 0 && level() > 0) { spotted(); startT = time + 4.5 + Math.random() * 3; engageAmbient(); }
+    if (was <= 0 && level() > 0) { spotted(); startT = time + 4.5 + Math.random() * 3; }
+    if (was < 3 && level() >= 3) engageAmbient();   // the patrol cars nearby join from three sirens (ESCALATION)
   }
 
   // ---------- line of sight against the building walls ----------
@@ -340,6 +351,7 @@ export function createPolice(env, T) {
     sfx('bust'); card.classList.remove('off'); card.classList.add('on'); busted = 4.2; grace = 9; heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0;
     for (const v of pursuers()) disengage(v);
     canotti.release(); heli.release();
+    for (const v of blocks) if (!v.dead) T.removeVehicle(v); blocks.length = 0;
     try { dispatchEvent(new CustomEvent('pd-busted', { detail: { fine } })); } catch (e) { /* no events */ }
   }
 
@@ -371,6 +383,30 @@ export function createPolice(env, T) {
     if (au.pan.pan) au.pan.pan.setTargetAtTime(clamp(pan, -0.8, 0.8), now, 0.12);
   }
 
+  // ---------- roadblocks (four and five sirens) ----------
+  // Two cars parked across the road some 70-120 m ahead of where the lapa is going, out of view; they stand there (left standing, like a picciotto's scooter) and go once the lapa
+  // is far past them, out of view, or the heat is gone. One at a time at four sirens, two at five.
+  const blocks = []; let blockT = 3;
+  function roadblocks(dt, lv) {
+    for (let i = blocks.length - 1; i >= 0; i--) {
+      const v = blocks[i], d = hyp(v.x - car.x, v.z - car.z);
+      if (v.dead || ((lv < 4 || d > 170) && !T.inView(v.x, 1, v.z, 5)) || d > 320) { if (!v.dead) T.removeVehicle(v); blocks.splice(i, 1); }
+    }
+    if (lv < 4 || car.agl > 3 || (blockT -= dt) > 0 || blocks.length >= (lv >= 5 ? 4 : 2)) return;
+    blockT = 1.5;   // tried again soon if there is no place for one now
+    const sp = hyp(car.vx, car.vz); if (sp < 6) return;
+    const fx = car.vx / sp, fz = car.vz / sp;
+    const ahead = (x, z) => { const dx = x - car.x, dz = z - car.z, d = hyp(dx, dz); return d > 50 && d < 160 && (dx * fx + dz * fz) / d > 0.6; };
+    const hid = (x, z) => !los(camera.position.x, camera.position.z, x, z);   // ahead is in view: round a corner, behind the buildings
+    const a = T.spawnOn('polizia', 50, 160, ahead, hid); if (!a) return;
+    blockT = 14;
+    for (const [v, side] of [[a, 1], [T.spawnOn('carab', 50, 160, (x, z) => ahead(x, z) && hyp(x - a.x, z - a.z) < 25, hid), -1]]) {
+      if (!v) continue;
+      makeCop(v, false); const c = v.cop; c.mode = 'direct'; c.off = true; c.block = true;
+      v.h += Math.PI / 2 * side; v.v = 0; blocks.push(v);
+    }
+  }
+
   // ---------- per frame ----------
   function tick(dt) {
     const lv = level(), sp = hyp(car.vx, car.vz);
@@ -385,7 +421,7 @@ export function createPolice(env, T) {
     let any = false;
     for (const v of ps) {
       const c = v.cop, d = hyp(v.x - car.x, v.z - car.z);
-      c.los = d < 75 && los(v.x, v.z, car.x, car.z);
+      c.los = d < 75 && !(lv < 3 && car.agl > 6) && los(v.x, v.z, car.x, car.z);   // under three sirens, a lapa that takes off is lost: only the helicopter (from three) looks up
       if (c.los) any = true;
       c.noLosT = c.los ? 0 : c.noLosT + dt;
       if (c.mode === 'road') { // heading away down a long road: turn round
@@ -423,13 +459,18 @@ export function createPolice(env, T) {
       const air = car.agl > 3 && heli.near(13) && sp < 9;   // up in the air: hovering slowly beside the helicopter is the same
       if ((n > 0 && sp < 3.5 && !(car.agl > 3)) || air) { bustT += dt * (1 + 0.4 * Math.max(0, n - 1)); if (bustT >= (air ? 3 : 2.2)) bust(); } else bustT = Math.max(0, bustT - dt * 0.5);
     }
-    // reinforcements
-    if (lv > 0 && (seen || unseenT <= HIDE_S || (!armed && time < startT + 15)) && mobArea < 0 && !canotti.active() && time >= startT && time >= nextSpawn && ps.length < Math.min(MAXCOPS, lv)) {   // once they have lost you no new cars come
-      let lapini = 0; for (const v of ps) if (v.ty.model === 'apePol') lapini++;
-      const name = lv >= 2 && lapini === 0 && Math.random() < 0.28 ? 'apePol' : Math.random() < 0.5 ? 'polizia' : 'carab';
-      const v = T.spawnCop(name, 70, 135, true);
-      if (v) { makeCop(v, true); nextSpawn = time + 2.2; }
+    // reinforcements: who comes is set by the level (ESCALATION); the first kind short of its number is sent, one every 2.2 s
+    if (lv > 0 && (seen || unseenT <= HIDE_S || (!armed && time < startT + 15)) && mobArea < 0 && !canotti.active() && time >= startT && time >= nextSpawn) {   // once they have lost you no new cars come
+      const want = ESCALATION[lv - 1], have = { moped: 0, scooter: 0, lapino: 0, car: 0 };
+      for (const v of ps) have[kindOf(v)]++;
+      const kind = ['car', 'scooter', 'lapino', 'moped'].find(k => have[k] < (want[k] || 0));
+      if (kind) {
+        const name = kind === 'car' ? (Math.random() < 0.5 ? 'polizia' : 'carab') : kind === 'scooter' ? 'vespaPol' : kind === 'moped' ? 'vespaVig' : 'apePol';
+        const v = T.spawnCop(name, kind === 'car' ? 70 : 55, 135, true);
+        if (v) { makeCop(v, true); nextSpawn = time + 2.2; } else nextSpawn = time + 0.5;
+      }
     }
+    roadblocks(dt, lv);
     for (const v of ps) { // lost far behind and out of sight: replace with a closer one
       if (hyp(v.x - car.x, v.z - car.z) > 280 && !T.inView(v.x, 1, v.z, 4)) T.removeVehicle(v);
     }
@@ -444,11 +485,11 @@ export function createPolice(env, T) {
       }
     }
   }
-  const LB = { polizia: [0, 1.62, 0.32], carab: [0, 1.62, 0.32], apePol: [0.42, 1.78, 0.3] }; // [z, height, half width] of the light bar per model
+  const LB = { polizia: [0, 1.62, 0.32], carab: [0, 1.62, 0.32], apePol: [0.42, 1.78, 0.3], vespa: [-0.65, 1.2, 0.1], vespaB: [-0.65, 1.2, 0.1] }; // [z, height, half width] of the light bar per model
   function glow(fx) {
     const pulse = night ? 1 : 0.65, size = night ? 2.6 : 1.9;
     for (const v of vs) {
-      const c = v.cop; if (!c || !c.pursue) continue;
+      const c = v.cop; if (!c || !(c.pursue || c.block)) continue;   // (a roadblock flashes too)
       if (c.mob) { if (!v.fly) { const y = T.groundY(v.x, v.z) + 2.05, k = 0.6 + 0.4 * Math.sin(time * 9 + c.id); fx.add(v.x, y, v.z, 1, 0.42, 0.08, size * 0.7 * k); } continue; }   // a picciotto: an amber glow over his head, so they read in the traffic
       const lb = LB[v.ty.model]; if (!lb) continue;
       const ph = Math.floor((time * 6 + c.id * 0.37) % 2) === 0, sn = Math.sin(v.h), cs = Math.cos(v.h), y = T.groundY(v.x, v.z) + lb[1] + (v.fly ? v.fly.y : 0);
@@ -495,7 +536,7 @@ export function createPolice(env, T) {
   // the lapa is frozen while the busted card is up (120 Hz hook from traffic.collidePlayer)
   function collide(pc) { if (busted > 0) { pc.vx = pc.vz = pc.w = pc.vf = 0; } }
 
-  if (location.search.includes('debug')) window.pdPolice = { stat, vs, chaos, level, mobs, canotti, heli, heat: () => heat };   // test hook
+  if (location.search.includes('debug')) window.pdPolice = { stat, vs, chaos, level, mobs, canotti, heli, heat: () => heat, T, blocks, dbg: () => ({ time, startT, nextSpawn, seen, unseenT, armed, mobArea, boats: canotti.active() }) };   // test hook
   return {
     update, drive, chaos, aim: () => last, collide, isCop, makeCop, engage,
     stat, heat: () => heat, level, isNight: () => night,

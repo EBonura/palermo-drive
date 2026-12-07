@@ -1533,8 +1533,8 @@ export function createPedestrians(env) {
   // A person standing on a monopattino of the traffic (src/traffic.js): one of the young and the everyday, drawn standing with both hands on the handlebar (the ride cell) by the scripted draw, placed each frame by fn
   // (see attachTo). Not in the crowd's arrays, so nobody counts, shouts at or knocks over this person; remove(id) when the scooter goes.
   const RIDERS = RIDE_TYPES;
-  function spawnRider(x, z, fn) {
-    const id = spawnScripted(RIDERS[(Math.random() * RIDERS.length) | 0], x, z, true); if (id < 0) return id;
+  function spawnRider(x, z, fn, variant) {   // variant: who rides (the police scooters: 'vigile', 'carabiniere'), else one of RIDERS
+    const id = spawnScripted(variant || RIDERS[(Math.random() * RIDERS.length) | 0], x, z, true); if (id < 0) return id;
     const c = scripted.get(id); c.size = 0.97 + Math.random() * 0.06; c.att = fn; c.state = 'ride'; return id;
   }
   // The people in the traffic's cars (src/traffic.js writeInstances): the crowd's own sprites, never a model. They are no puppets: nothing is kept for them and nothing

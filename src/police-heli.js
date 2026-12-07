@@ -1,5 +1,6 @@
 // The police helicopter: it goes after a lapa that flies away from a chase on its wings (src/vehicle-air.js). Owned by the traffic work; driven by src/police.js.
 //
+// Escalation (7 Dec 2026): it comes from three sirens when the lapa flies, and at five sirens it is always up, watching the streets too.
 // Players, Dec 2026: "the police should have a helicopter, so we can have chases when flying too". While the police want you (heat level 1+) and the lapa is up in the air,
 // one helicopter comes in from out of view and holds station a little behind and above the lapa, at a top speed a touch under the wings' cap, so a straight run at full
 // throttle slowly loses it but a slow or turning lapa does not. It sees the lapa within SEE metres while it flies (nothing up there to hide behind), so the heat does not
@@ -91,11 +92,11 @@ export function createHeli({ scene, car, T, los, groundY, peds }) {
 
   function update(dt, lv, calm) {   // lv: the heat level; calm: no chase now (busted card, a quarter hunting the lapa)
     time += dt;
-    const want = lv > 0 && !calm;
-    if (want && flying()) { active = true; coolT = 0; } else if (!want) active = false;
+    const want = lv >= 3 && !calm, always = lv >= 5;   // the escalation: from three sirens if you fly, at five always up
+    if (want && (flying() || always)) { active = true; } else if (!want) active = false;
     if (active && !h.on && (coolT -= dt) <= 0) { spawn(); coolT = 4; }
     if (!h.on) return;
-    if (!want || (!flying() && h.lostT > LOST)) { h.leave = true; active = false; }
+    if (!want || (!flying() && !always && h.lostT > LOST)) { h.leave = true; active = false; }
     // the target: station behind and above the lapa (its heading from its velocity, or the way it faces when slow), or up and away when leaving
     const cy = carY(), csp = hyp(car.vx, car.vz);
     let tx, ty, tz;

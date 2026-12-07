@@ -20,7 +20,7 @@ const VMAX = 23.5 * SS / 1.5;   // m/s: the lapa on its floats holds 25 at SPEED
 const RMIN = 3.2;             // the tightest turn, metres
 const LB_Y = 1.72, LB_Z = -0.25;   // the blue light on its mast: height over the waterline and place along the boat
 const IDLE = 10;              // seconds they wait at the shore, with nothing to chase, before they motor off
-const WANT = [0, 2, 2, 3, 3, 3];   // boats by the heat level 0..5
+const WANT = [0, 1, 2, 2, 3, 3];   // boats by the heat level 0..5 (the escalation, 7 Dec 2026)
 
 // ---------------------------------------------------------------------------------------------------- the model
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e2 = new THREE.Euler();
