@@ -102,11 +102,29 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-panel { display: flex; flex-direction: column; align-items: flex-start; gap: calc(6 * var(--u)); }
 .sf-card { --cut: polygon(0 10%, 100% 0, 95% 100%, 2% 90%); position: relative; display: flex; align-items: center; gap: calc(9 * var(--u)); height: max(44px, calc(54 * var(--u))); min-width: calc(150 * var(--u)); box-sizing: border-box; padding: 0 calc(30 * var(--u)) 0 calc(18 * var(--u)); border: 0; background: none; color: #fff; text-align: left; filter: drop-shadow(calc(5 * var(--u)) calc(5 * var(--u)) 0 var(--pk)); transition: transform .12s, height .12s; animation: sf-cardin .15s backwards; }
 .sf-card::before { content: ""; position: absolute; inset: 0; background: var(--ink); clip-path: var(--cut); }
-.sf-card::after { content: ""; position: absolute; left: calc(10 * var(--u)); right: calc(16 * var(--u)); bottom: calc(8 * var(--u)); height: calc(2 * var(--u)); background: var(--pk); transform: skewX(-20deg); }
 .sf-card > * { position: relative; z-index: 1; }
 .sf-card:nth-child(1) { transform: rotate(-9deg) translateX(calc(52 * var(--u))); } .sf-card:nth-child(2) { transform: rotate(-6deg) translateX(calc(32 * var(--u))); animation-delay: .04s; }
 .sf-card:nth-child(3) { transform: rotate(-3deg) translateX(calc(15 * var(--u))); animation-delay: .08s; } .sf-card:nth-child(4) { transform: rotate(0deg) translateX(calc(4 * var(--u))); animation-delay: .12s; }
-@keyframes sf-cardin { from { opacity: 0; translate: calc(-30 * var(--u)) 0; } }
+@keyframes sf-cardin { from { opacity: 0; translate: calc(-90 * var(--u)) calc(12 * var(--u)); scale: 1.3; } 55% { opacity: 1; } }
+/* animations (the owner, 7 Dec 2026: "tons of cool animations"): the banners slam in one after the other each time the fan comes back, the picked one pops,
+   bobs and a sheen sweeps it, the fan whips off to the right when a move starts; the strip slides up, Prontu beats, a new Ciatu diamond pops, lost health blinks */
+.sf-fan { transition: opacity .18s, translate .18s; }
+.sf-root.sf-acting .sf-fan, .sf-root:has(.sf-dock.homing) .sf-fan { translate: calc(60 * var(--u)) 0; }
+.sf-fan.in .sf-card { animation: sf-cardin .34s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+.sf-fan.in .sf-card:nth-child(2) { animation-delay: .05s; } .sf-fan.in .sf-card:nth-child(3) { animation-delay: .1s; } .sf-fan.in .sf-card:nth-child(4) { animation-delay: .15s; }
+.sf-card::after { content: ""; position: absolute; inset: 0; clip-path: var(--cut); background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.55) 47%, transparent 54%) no-repeat; background-size: 250% 100%; background-position: 150% 0; z-index: 2; pointer-events: none; opacity: 0; }
+.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) { animation: sf-pick .24s cubic-bezier(.2, 1.6, .4, 1), sf-bob 1.1s .24s ease-in-out infinite alternate; }
+.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked)::after { opacity: 1; animation: sf-sheen 1.8s .2s ease-in-out infinite; }
+.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked)::after { background-image: linear-gradient(105deg, transparent 40%, rgba(232,85,154,.35) 47%, transparent 54%); }
+@keyframes sf-pick { from { scale: 1.18; } }
+@keyframes sf-bob { to { translate: calc(6 * var(--u)) calc(-2 * var(--u)); } }
+@keyframes sf-sheen { 0% { background-position: 150% 0; } 45%, 100% { background-position: -60% 0; } }
+.sf-root.sf-fight .sf-plate.you { animation: sf-stripin .45s cubic-bezier(.2, 1.3, .4, 1) backwards; } .sf-root.sf-fight .sf-plate.you.hit { animation: sf-shake .32s; }
+@keyframes sf-stripin { from { translate: 0 140%; } }
+.sf-plate.full .sf-rdy { animation: sf-beat .55s ease-in-out infinite alternate; } @keyframes sf-beat { to { scale: 1.12; } }
+.sf-pips i.on { animation: sf-pip .35s cubic-bezier(.2, 1.6, .4, 1); } @keyframes sf-pip { from { scale: 2; } }
+.sf-ticks i.lost { animation: sf-lost .45s steps(2, jump-none) 3; } @keyframes sf-lost { 50% { background: var(--pk); } }
+.sf-flee:active { scale: .96; }
 .sf-card .tx { display: flex; flex-direction: column; min-width: 0; }
 .sf-card b { font: italic 800 calc(26 * var(--u))/1 var(--pd-cond); letter-spacing: .01em; text-transform: uppercase; white-space: nowrap; }
 .sf-card small { display: flex; align-items: center; gap: calc(5 * var(--u)); margin-top: calc(3 * var(--u)); font: 700 calc(11.5 * var(--u))/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; color: var(--am); white-space: nowrap; }
@@ -115,20 +133,20 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 @media (pointer: fine) { .sf-card .k { display: grid; } }
 .sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) { color: var(--ink); filter: drop-shadow(calc(7 * var(--u)) calc(7 * var(--u)) 0 var(--pk)); height: max(50px, calc(64 * var(--u))); }
 .sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked)::before { background: #fff; }
-.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked)::after { background: var(--ink); }
 .sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) b { font-size: calc(32 * var(--u)); color: var(--ink); }
 .sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) small { color: #b02a68; }
 .sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) .k { background: var(--pk); color: #fff; }
 .sf-card:disabled { cursor: default; filter: drop-shadow(calc(5 * var(--u)) calc(5 * var(--u)) 0 rgba(232,85,154,.35)); } .sf-card:disabled .tx { opacity: .45; }
 .sf-panel.wait .sf-card:not(.picked) { pointer-events: none; } .sf-panel.wait .sf-card:not(.picked) .tx { opacity: .5; }
-.sf-plate.you, .sf-res { position: relative; height: calc(56 * var(--u)); box-sizing: border-box; background: var(--ink); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); display: grid; align-items: center; }
-.sf-plate.you { grid-template-columns: calc(62 * var(--u)) minmax(0, 1fr); column-gap: calc(12 * var(--u)); padding-right: calc(12 * var(--u)); }
+.sf-plate.you { position: relative; height: calc(70 * var(--u)); box-sizing: border-box; background: var(--ink); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); display: grid; align-items: center; }
+/* one strip (the owner, 7 Dec 2026): you, then health, the ATB bar and Ciatu stacked, then Scappuatta */
+.sf-plate.you { grid-column: 1 / -1; grid-template-columns: calc(62 * var(--u)) minmax(0, 1fr) calc(130 * var(--u)); column-gap: calc(14 * var(--u)); padding-right: calc(10 * var(--u)); }
 .sf-plate.hit { animation: sf-shake .32s; }
 .sf-who { align-self: stretch; background: var(--pk); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(4 * var(--u)); }
 .sf-who b { font: 700 calc(28 * var(--u))/.8 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; }
 .sf-who span { font: 700 calc(10.5 * var(--u))/1 var(--pd-cond); letter-spacing: .18em; text-transform: uppercase; }
 .sf-who em { font: 700 calc(9 * var(--u))/1 var(--pd-cond); font-style: normal; letter-spacing: .12em; text-transform: uppercase; background: var(--gd); padding: calc(2 * var(--u)) calc(4 * var(--u)); }
-.sf-bars { display: grid; grid-template-columns: minmax(0, 1fr) calc(68 * var(--u)); column-gap: calc(10 * var(--u)); row-gap: calc(6 * var(--u)); align-items: center; }
+.sf-bars { display: grid; grid-template-columns: minmax(0, 1fr) calc(68 * var(--u)); column-gap: calc(10 * var(--u)); row-gap: calc(5 * var(--u)); align-items: center; }
 .sf-ticks { display: grid; grid-template-columns: repeat(${TICKS}, 1fr); gap: calc(2 * var(--u)); height: calc(14 * var(--u)); }
 .sf-ticks i { background: var(--well); transition: background .25s; } .sf-ticks i.on { background: var(--pk); } .sf-ticks i.lost { background: #fff; }
 .sf-num { font: 700 calc(23 * var(--u))/1 var(--pd-cond); text-align: right; white-space: nowrap; }
@@ -138,15 +156,12 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-plate.full .sf-atb i { background: var(--gd); }
 .sf-rdy { justify-self: end; font: 700 calc(11.5 * var(--u))/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.72); }
 .sf-plate.full .sf-rdy { color: var(--ink); background: var(--gd); padding: calc(3 * var(--u)) calc(6 * var(--u)) calc(3 * var(--u)) calc(7 * var(--u)); }
-.sf-res { grid-template-columns: minmax(0, 1fr) calc(96 * var(--u)); column-gap: calc(12 * var(--u)); padding: 0 calc(6 * var(--u)) 0 calc(14 * var(--u)); }
-.sf-meter { display: grid; grid-template-columns: auto minmax(0, 1fr) calc(22 * var(--u)); column-gap: calc(10 * var(--u)); align-items: center; }
+.sf-meter { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: calc(10 * var(--u)); align-items: center; }
 .sf-lab { font: 600 calc(11.5 * var(--u))/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.78); }
 .sf-pips { display: flex; gap: calc(6 * var(--u)); padding-left: calc(2 * var(--u)); }
 .sf-pips i { width: calc(9 * var(--u)); height: calc(9 * var(--u)); box-sizing: border-box; transform: rotate(45deg); border: calc(1.5 * var(--u)) solid rgba(255,255,255,.45); transition: background .2s; }
 .sf-pips i.on { background: var(--pk); border-color: var(--pk); }
-.sf-val { font: 700 calc(15 * var(--u))/1 var(--pd-cond); text-align: right; }
-.sf-flee { position: relative; overflow: hidden; height: calc(44 * var(--u)); box-sizing: border-box; padding: 0; border: calc(2 * var(--u)) solid #fff; background: var(--ink); font: 700 calc(16 * var(--u))/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; }
-.sf-flee small { display: block; margin-top: calc(4 * var(--u)); font: 600 calc(10.5 * var(--u))/1 var(--pd-cond); letter-spacing: .16em; color: rgba(255,255,255,.75); }
+.sf-root .sf-flee { position: relative; overflow: hidden; height: calc(44 * var(--u)); box-sizing: border-box; padding: 0; border: calc(2 * var(--u)) solid #fff; background: var(--ink); color: #fff; font: italic 800 calc(19 * var(--u))/1 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; }
 .sf-flee i { position: absolute; left: 0; bottom: 0; height: calc(4 * var(--u)); width: 0; background: var(--pk); }
 .sf-home { grid-column: 1 / -1; position: relative; height: calc(48 * var(--u)); display: none; }
 .sf-dock.homing .sf-home { display: block; }
@@ -370,13 +385,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       <div class="sf-fan"><div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div></div>
       <div class="sf-dock">
         <div class="sf-home"><span class="verb"></span><div class="rail">${tk}<i class="fl l"></i><i class="fl r"></i><i class="zone"></i><i class="good" style="left:22.5%;width:17.5%"></i><i class="gold" style="left:40%;width:10%"></i><i class="gold" style="left:50%;width:10%"></i><i class="good" style="left:60%;width:17.5%"></i><i class="mk l"></i><i class="mk r"></i></div><span class="dia"><span></span></span></div>
-        <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span></div></div>
-        <div class="sf-res"><div class="sf-meter"><span class="sf-lab">${esc(T('Sciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div><span class="sf-val"></span></div><button class="sf-flee" type="button">${esc(T('Scappa', 'Run'))}<small>${esc(T('teni', 'hold'))}</small><i></i></button></div>
+        <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span><div class="sf-meter"><span class="sf-lab">${esc(T('Ciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div></div><button class="sf-flee" type="button">${esc(T('Scappuatta', 'Run'))}<i></i></button></div>
       </div>`;
     const q = s => root.querySelector(s);
     S.el = {
       you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
-      help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), val: q('.sf-val'), panel: q('.sf-panel'), fan: q('.sf-fan'),
+      help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), panel: q('.sf-panel'), fan: q('.sf-fan'),
       cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'),
       dock: q('.sf-dock'), home: q('.sf-home'), verb: q('.sf-home .verb'), dia: q('.sf-home .dia span'), mkL: q('.mk.l'), mkR: q('.mk.r'), flL: q('.fl.l'), flR: q('.fl.r'),
       turn: q('.sf-turn'), turnB: q('.sf-turn b'), turnS: q('.sf-turn span'),
@@ -438,10 +452,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const mine = S.queue.find(q => q.side === 'you') || (S.cur?.side === 'you' ? S.cur : null), picked = mine?.move || null;
     S.el.cards.forEach((b, i) => { const id = moveAt(i); if (b.dataset.m !== id) { b.dataset.m = id; b.innerHTML = cardHtml(id, i); } b.disabled = !canUse(d, id); b.classList.toggle('picked', id === picked); });
     [...S.el.pips.children].forEach((i, k) => i.classList.toggle('on', k < d.you.sciatu));
-    S.el.val.textContent = d.you.sciatu;
     paintFocus();
     for (const foe of S.foes) foe.el.int.hidden = S.tele !== foe || S.phase !== 'fight';
     root.classList.toggle('sf-acting', S.phase === 'fight' && !!S.cur);
+    { const on = S.phase === 'fight' && !S.cur; if (on && !S.fanOn && S.el.fan) { S.el.fan.classList.remove('in'); void S.el.fan.offsetWidth; S.el.fan.classList.add('in'); } S.fanOn = on; }
     if (S.phase !== 'fight') setTurn(null);
     else if (!S.cur) setTurn(r ? 'you' : null, liveFoes().length > 1 ? T('Scegghi na mossa · tocca un nemicu', 'Pick a move · tap a foe') : T('Scegghi na mossa', 'Pick a move'));
     paintBars();
