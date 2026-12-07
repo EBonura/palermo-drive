@@ -1060,7 +1060,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : T('Persi', 'You lost'))}</h2>
       <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ddà ’n terra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : T('Ti finìu a pacienza. Nun ti costa nenti.', 'You ran out of patience. It costs you nothing.'))}</p>
-      ${won ? `<p class="sf-new">+${1 + n} ${esc(T('rispettu', 'respect'))} · <b>${esc(T('Picciuattu, Mastrìa', 'Picciuattu, Skills'))}</b></p>` : ''}
+      ${won ? `<p class="sf-new">+${1 + n} ${esc(T('rispettu', 'respect'))} · <b>${esc(T('Picciuattu, Sciarra', 'Picciuattu, Sciarra'))}</b></p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
     el.querySelector('[data-do=out]').addEventListener('click', close);

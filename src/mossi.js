@@ -28,11 +28,11 @@ export const DESC = {
 // how a move is unlocked (none: from the start). it/en: what the screen says to do
 export const UNLOCK = {
   // from the skill tree (src/skills.js, the Mastrìa tab), the owner 7 Dec 2026
-  timpesta: { s: ['Mastrìa', 'Skills'], skill: 'timpesta', it: 'Timpesta ri timpulati nâ Mastrìa, Manu', en: 'Storm of slaps in Skills, Hands' },
-  taliata: { s: ['Mastrìa', 'Skills'], skill: 'malataliata', it: 'Malataliata nâ Mastrìa, Testa', en: 'Evil eye in Skills, Head' },
-  sfuttuta: { s: ['Mastrìa', 'Skills'], skill: 'pigghiata', it: 'Pigghiata pu’ culu nâ Mastrìa, Vuci', en: 'Mockery in Skills, Voice' },
-  abbanniata: { s: ['Mastrìa', 'Skills'], skill: 'abbanniata', it: 'Abbanniata nâ Mastrìa, Vuci', en: 'Market cry in Skills, Voice' },
-  rifiatu: { s: ['Mastrìa', 'Skills'], skill: 'reddibull', it: 'Reddibull nâ Mastrìa, Cori', en: 'Reddibull in Skills, Heart' },
+  timpesta: { s: ['Sciarra', 'Sciarra'], skill: 'timpesta', it: 'Timpesta ri timpulati nâ Sciarra, Manu', en: 'Storm of slaps in Sciarra, Hands' },
+  taliata: { s: ['Sciarra', 'Sciarra'], skill: 'malataliata', it: 'Malataliata nâ Sciarra, Testa', en: 'Evil eye in Sciarra, Head' },
+  sfuttuta: { s: ['Sciarra', 'Sciarra'], skill: 'pigghiata', it: 'Pigghiata pu’ culu nâ Sciarra, Vuci', en: 'Mockery in Sciarra, Voice' },
+  abbanniata: { s: ['Sciarra', 'Sciarra'], skill: 'abbanniata', it: 'Abbanniata nâ Sciarra, Vuci', en: 'Market cry in Sciarra, Voice' },
+  rifiatu: { s: ['Sciarra', 'Sciarra'], skill: 'reddibull', it: 'Reddibull nâ Sciarra, Cori', en: 'Reddibull in Sciarra, Heart' },
 };
 export const wins = () => get(WINS, 0) | 0;
 const hasHorn = () => (TREES.horn?.nodes || []).some(n => garage.ownsNode('horn', n.id));
