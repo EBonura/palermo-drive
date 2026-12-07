@@ -7,13 +7,13 @@ import { TIFOSI } from '../assets/peds/lpc/tifosi.js';
 
 export const crowdState = { hype: 0, seats: [] };   // seats: a few positions in the stands for the chant balloons (src/stadium.js)
 const URL_PNG = new URL('../assets/peds/lpc/tifosi.png', import.meta.url).href;
-const SCALE = 0.85, ROW = 1.0, SPACE = 1.05, FILL = 0.6;   // the fan is the crowd's person at this scale; rows 1 m up the slope, a fan every 1.05 m along them; the share of seats taken
+const SCALE = 0.85, ROW = 1.0, SPACE = 1.05, FILL = 0.6, FILL_CURVA = 0.92;   // the fan is the crowd's person at this scale; rows 1 m up the slope, a fan every 1.05 m along them; the share of seats taken (the Curva Nord is packed)
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const lerp3 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 
 // ST[i][k]: the seat surface rows (x, y, z) of the bowl at sample k; tiers: [first row, second row, from, to]: the slopes the fans stand on; I, O: the inner and outer rings per sample;
-// skip(x, y, z): true where there must be nobody (the vehicle gate)
-export function buildCrowd({ ST, I, O, tiers, skip }) {
+// skip(x, y, z): true where there must be nobody (the vehicle gate); dense(x, z): true in the Curva Nord (src/curva-nord.js), where nearly every seat is taken
+export function buildCrowd({ ST, I, O, tiers, skip, dense }) {
   const N = I.length, R = mulberry(20260502), P = [], A = [];
   for (const [ia, ib, f0, f1] of tiers) for (let k = 0; k < N; k++) {
     const k1 = (k + 1) % N, fx = I[k][0] - O[k][0], fz = I[k][1] - O[k][1], fl = Math.hypot(fx, fz) || 1, yaw = Math.atan2(fx / fl, fz / fl);   // facing the pitch
@@ -21,8 +21,8 @@ export function buildCrowd({ ST, I, O, tiers, skip }) {
     for (let r = 0; r < nr; r++) {
       const f = f0 + (f1 - f0) * (r + 0.5) / nr, a = lerp3(ST[ia][k], ST[ib][k], f), b = lerp3(ST[ia][k1], ST[ib][k1], f), len = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(len / SPACE));
       for (let j = 0; j < n; j++) {
-        if (R() > FILL) continue;
-        const t = (j + 0.3 + R() * 0.4) / n, p = lerp3(a, b, t); p[0] += (R() - 0.5) * 0.3; p[2] += (R() - 0.5) * 0.3;
+        const t = (j + 0.3 + R() * 0.4) / n, p = lerp3(a, b, t);
+        if (R() > (dense && dense(p[0], p[2]) ? FILL_CURVA : FILL)) continue; p[0] += (R() - 0.5) * 0.3; p[2] += (R() - 0.5) * 0.3;
         if (skip && skip(p[0], p[1], p[2])) continue;
         P.push([p[0], p[1], p[2], yaw, 0.9 + R() * 0.2]); A.push([Math.floor(R() * TIFOSI.fans), R(), (k + t) / N, R()]);
       }
