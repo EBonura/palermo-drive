@@ -508,11 +508,13 @@ function setOnFoot(on) {
     car.lift = car.deck + (raisedMask(exit.x, exit.z) ? CURB : 0);
     ownInteractionAt = 0;
     car.vx = bailV[0] * 0.35; car.vz = bailV[1] * 0.35;
+    car.hopIn = false;
     hop = { mode: 'out', t: 0, x: lastVehiclePose.x + (exit.x - lastVehiclePose.x) * 0.45, y: lastVehiclePose.y + 0.35, z: lastVehiclePose.z + (exit.z - lastVehiclePose.z) * 0.45 };
   } else {
     vehicle.parkAt(null);
     const p = pedestrian.sprite.position;
     hop = pedestrian.sprite.visible && Math.hypot(p.x - car.x, p.z - car.z) < 8 ? { mode: 'in', t: 0, x: p.x, y: p.y, z: p.z } : null;
+    car.hopIn = !!hop;
   }
   vehicle.setVehicleVisible(true);
   pedestrian.sprite.visible = (on || !!hop) && pedestrian.ready;
@@ -1320,7 +1322,7 @@ function frame(now) {
     }
   } else if (hop && hop.mode === 'in') {   // from where you stood into the vehicle, shrinking a little; then no sprite at all
     hop.t += game.state === 'pause' ? 0 : dt; const k = Math.min(1, hop.t / HOP_T), e = k * k, ty = carPos.y + 0.45;
-    if (k >= 1 || Math.hypot(car.x - hop.x, car.z - hop.z) > 9) { hop = null; pedestrian.sprite.visible = false; pedestrian.sprite.scale.setScalar(1); }
+    if (k >= 1 || Math.hypot(car.x - hop.x, car.z - hop.z) > 9) { hop = null; car.hopIn = false; pedestrian.sprite.visible = false; pedestrian.sprite.scale.setScalar(1); }
     else {
       pedestrian.sprite.position.set(hop.x + (car.x - hop.x) * e, hop.y + (ty - hop.y) * e + hopArc(k), hop.z + (car.z - hop.z) * e);
       pedestrian.sprite.scale.setScalar(1 - 0.3 * e);

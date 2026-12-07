@@ -778,7 +778,7 @@ export function createVehicle(env) {
       if (rig) rig.driver.visible = false;
       return;
     }
-    if (rig) rig.driver.visible = !walking;
+    if (rig) rig.driver.visible = !walking && !car.hopIn;   // hopping in (src/main.js hop): the seated driver shows only once the walker has landed in the seat, never two figures
     let dist0 = 5.8 * T.camK, h = 2.7 * T.camK;
     if (walking) { dist0 = 6.4; h = 3.3 + (car.footViewPitch || 0) * 3; }
     else if (overhead) { dist0 = 3; h = 130; }
