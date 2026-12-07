@@ -238,6 +238,20 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-home.armed .verb { background: var(--ink); color: #fff; border-color: #fff; box-shadow: none; font-size: calc(18 * var(--u)); letter-spacing: .14em; padding: calc(4 * var(--u)) calc(12 * var(--u)) calc(5 * var(--u)); }
 .sf-home.lost .rail { border-color: rgba(255,255,255,.45); } .sf-home.lost .rail :is(.fl, .zone) { background: #5c4a53; } .sf-home.lost .dia { border-color: rgba(255,255,255,.45); color: rgba(255,255,255,.6); }
 .sf-home.done .verb, .sf-home.done .rail .mk { display: none; }
+/* the parry (the owner, 7 Dec 2026: the bottom bar took too much room; "a shrinking square like E33 or Legend of Dragoon"): a diamond on your chest, and a pink
+   one closing in on it; they meet at contact, the target turns gold in the tap window. Hard edges only, no glow. */
+.sf-sq { position: absolute; left: 0; top: 0; width: calc(54 * var(--u)); height: calc(54 * var(--u)); margin: calc(-27 * var(--u)) 0 0 calc(-27 * var(--u)); pointer-events: auto; z-index: 3; }
+.sf-sq[hidden] { display: none; }
+.sf-sq > i { position: absolute; inset: 0; box-sizing: border-box; rotate: 45deg; }
+.sf-sq .t { border: calc(3 * var(--u)) solid #fff; background: rgba(18,10,14,.32); box-shadow: calc(3 * var(--u)) calc(3 * var(--u)) 0 var(--ink); transition: background .08s, border-color .08s; }
+.sf-sq .o { border: calc(4 * var(--u)) solid var(--pk); }
+.sf-sq .g { position: absolute; inset: 0; display: grid; place-items: center; font: 800 calc(12 * var(--u))/1 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+.sf-sq .v { position: absolute; left: 50%; bottom: 100%; margin-bottom: calc(16 * var(--u)); translate: -50% 0; white-space: nowrap; background: #fff; color: var(--ink); font: italic 800 calc(15 * var(--u))/1 var(--pd-cond); text-transform: uppercase; padding: calc(3 * var(--u)) calc(8 * var(--u)); box-shadow: calc(3 * var(--u)) calc(3 * var(--u)) 0 var(--pk); }
+.sf-sq.armed .o, .sf-sq.done .o { display: none; }
+.sf-sq.armed .t { animation: sf-sqin .22s cubic-bezier(.2, 1.5, .4, 1); } @keyframes sf-sqin { from { scale: .4; opacity: 0; } }
+.sf-sq.now .t { border-color: var(--gd); background: rgba(255,207,74,.5); } .sf-sq.now .o { border-color: var(--gd); } .sf-sq.now .g { color: var(--ink); }
+.sf-sq.lost .t, .sf-sq.lost .o { border-color: #7a6a70; } .sf-sq.lost .v { background: var(--ink); color: #fff; box-shadow: none; }
+.sf-sq .sf-slam { left: 50%; bottom: auto; top: 100%; margin-top: calc(10 * var(--u)); scale: .7; transform-origin: 50% 0; }
 .sf-slam { position: absolute; left: 50%; bottom: calc(5 * var(--u)); transform: translateX(-50%) rotate(-5deg); z-index: 5; display: flex; flex-direction: column; align-items: flex-end; animation: sf-slamin .18s backwards; pointer-events: none; }
 @keyframes sf-slamin { from { transform: translateX(-50%) rotate(-5deg) scale(1.6); opacity: 0; } }
 .sf-slam b { display: block; background: #fff; color: var(--ink); border: calc(3 * var(--u)) solid var(--ink); box-shadow: calc(7 * var(--u)) calc(7 * var(--u)) 0 var(--pk); padding: calc(2 * var(--u)) calc(28 * var(--u)) calc(10 * var(--u)) calc(22 * var(--u)); font: 400 calc(58 * var(--u))/1 var(--pd-script); white-space: nowrap; }
@@ -433,7 +447,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const d = S.duel, tk = [12.5, 25, 37.5, 62.5, 75, 87.5].map(v => `<i class="tk" style="left:${v}%"></i>`).join('');
     root.innerHTML = `
       <div class="sf-foes"></div>
-      <div class="sf-tapper"></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
+      <div class="sf-tapper"></div><div class="sf-sq" hidden><i class="t"></i><i class="o"></i><span class="g"></span><b class="v"></b></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
       <div class="sf-fan"><div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div></div>
       <div class="sf-dock">
         <div class="sf-turn" hidden><b></b><span></span></div>
@@ -443,7 +457,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const q = s => root.querySelector(s);
     S.el = {
       you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
-      help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), panel: q('.sf-panel'), fan: q('.sf-fan'),
+      help: q('.sf-help'), tapper: q('.sf-tapper'), sq: q('.sf-sq'), sqO: q('.sf-sq .o'), sqG: q('.sf-sq .g'), sqV: q('.sf-sq .v'), pips: q('.sf-pips'), panel: q('.sf-panel'), fan: q('.sf-fan'),
       cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'),
       dock: q('.sf-dock'), home: q('.sf-home'), verb: q('.sf-home .verb'), dia: q('.sf-home .dia span'), mkL: q('.mk.l'), mkR: q('.mk.r'), flL: q('.fl.l'), flR: q('.fl.r'),
       chgBar: q('.chg .bar'), chgFill: q('.chg .fill'), chgPk: q('.chg .pk'), chgTm: q('.chg .tm i'), diaBox: q('.sf-home .dia'),
@@ -453,7 +467,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       b.addEventListener('click', () => choose(i));
       b.addEventListener('pointerenter', () => { S && (S.focus = i, paintFocus()); });
     });
-    for (const el of [S.el.tapper, S.el.home]) {
+    for (const el of [S.el.tapper, S.el.home, S.el.sq]) {
       el.addEventListener('pointerdown', e => { e.preventDefault(); windPress() || tapPress(); });
       for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => windRelease());
     }
@@ -963,6 +977,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function homeShow(mode, verb) {   // mode: 'def', 'atk' or 'wind'; shown "armed" (no markers yet) until homeArm
     S.home = { mode, end: -1, d: RAIL, armed: true };
     if (S.slam) { S.slam.el.remove(); S.slam = null; }
+    if (mode === 'def') {   // their hit: the square on your chest, not the bar at the bottom
+      S.sqOn = true; S.el.sq.hidden = false; S.el.sq.className = 'sf-sq armed'; S.el.sqV.textContent = verb; S.el.sqG.textContent = glyph();
+      S.el.dock.classList.remove('homing'); return;
+    }
+    S.sqOn = false; S.el.sq.hidden = true;
     S.el.home.className = 'sf-home armed ' + mode + (mode === 'wind' ? ' atk' : '');
     S.el.verb.textContent = verb; S.el.dia.textContent = glyph();
     S.el.mkL.style.left = '0%'; S.el.mkR.style.left = '100%'; S.el.flL.style.width = S.el.flR.style.width = '0%';
@@ -976,16 +995,24 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.el.home.classList.remove('armed', 'done', 'lost', 'now');
     if (S.slam) { S.slam.el.remove(); S.slam = null; }
     S.el.verb.textContent = mine ? T('Dàcci!', 'Hit it!') : T('Parala!', 'Block it!'); S.el.dia.textContent = glyph();
+    if (S.sqOn) { S.el.sq.className = 'sf-sq'; S.el.sqV.textContent = T('Parala!', 'Block it!'); }
     if (!mine && !S.defSeen) { S.defSeen = true; slowmo(d / 0.55, 0.55); }   // the first block of a fight comes in slower, to be read
   }
   function homeHide() {
     if (!S?.el) return;
     S.home = null; S.cueEnd = -1;
-    if (!S.slam) S.el.dock.classList.remove('homing');   // else when the result has been read (updateHome)
+    if (!S.slam) { S.el.dock.classList.remove('homing'); S.el.sq.hidden = true; S.sqOn = false; }   // else when the result has been read (updateHome)
   }
   function updateHome() {
-    if (S.slam && S.clock > S.slam.until) { S.slam.el.remove(); S.slam = null; if (!S.home) S.el.dock.classList.remove('homing'); }
+    if (S.slam && S.clock > S.slam.until) { S.slam.el.remove(); S.slam = null; if (!S.home) { S.el.dock.classList.remove('homing'); S.el.sq.hidden = true; S.sqOn = false; } }
     const H = S.home; if (!H || H.armed || H.mode === 'wind') return;
+    if (H.mode === 'def') {   // the pink square closes on the white one, meeting it at contact
+      const left = H.end - S.clock, k = clamp01(1 - left / H.d), q = S.el.sq;
+      S.el.sqO.style.scale = (1 + (1 - k) * 2.4).toFixed(3);
+      q.classList.toggle('now', left <= TAP_WIN && left > -LATE_WIN && !S.tapLock); q.classList.toggle('lost', !!S.tapLock);
+      if (left < -LATE_WIN) q.classList.add('done');
+      return;
+    }
     const left = H.end - S.clock, k = clamp01(1 - left / H.d), p = (k * 50).toFixed(2) + '%';
     S.el.mkL.style.left = p; S.el.mkR.style.left = (100 - k * 50).toFixed(2) + '%'; S.el.flL.style.width = S.el.flR.style.width = p;
     const h = S.el.home; h.classList.toggle('now', left <= TAP_WIN && left > -LATE_WIN && !S.tapLock); h.classList.toggle('lost', !!S.tapLock);
@@ -1002,7 +1029,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S.slam) { S.slam.el.remove(); S.slam = null; }
     const el = document.createElement('div'); el.className = 'sf-slam ' + ({ precisu: 'gd', gold: 'gd', paratu: '', miss: 'miss' }[cls] ?? cls);
     el.innerHTML = `<b><span>${esc(text)}</span></b><small>${esc(sub)}</small>`;
-    S.el.home.appendChild(el); S.el.home.classList.add('done');
+    const host = S.sqOn ? S.el.sq : S.el.home; host.appendChild(el); host.classList.add('done');
     S.slam = { el, until: S.clock + 0.75 };
   }
   // a tap that counted: the rules change the hit (src/sfida-rules.js tap), the screen says so
@@ -1354,6 +1381,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (!foe.el.int.hidden) { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z);   /* same point as the name chip; the CSS lifts it above */ foe.el.int.style.left = Math.round(s.x) + 'px'; foe.el.int.style.top = Math.round(s.y) + 'px'; foe.el.int.style.visibility = s.ok ? '' : 'hidden'; }
     }
     fanPlace();
+    if (S.sqOn) { const c = chest('you'), q = toScreen(c.x, c.y, c.z); S.el.sq.style.left = Math.round(q.x) + 'px'; S.el.sq.style.top = Math.round(q.y) + 'px'; }
     const tc = S.target?.c, hc = (S.hander || S.target)?.c;
     if (hc) theirHand.update(sdt, hc.x, hc.y, hc.z, hc.th);
     car.th = S.phase === 'ko' && S.duel.over === 'fled' ? Math.atan2(-S.ux, -S.uz) : tc ? Math.atan2(tc.x - car.x, tc.z - car.z) : car.th;
