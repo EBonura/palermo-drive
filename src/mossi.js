@@ -4,6 +4,7 @@
 // or by winning Sciarre. All names, lines and unlock texts are DRAFTS (Cademia Siciliana check).
 import { MOVES, POOL, STYLE_NAME } from './sfida-rules.js';
 import { garage, TREES } from './garage.js';
+import * as skills from './skills.js';
 
 const KEY = 'pd.sfida.moves', WINS = 'pd.sfida.wins';
 export const KIT = ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'];   // the four on before the player picks, of those owned
@@ -26,22 +27,25 @@ export const DESC = {
 };
 // how a move is unlocked (none: from the start). it/en: what the screen says to do
 export const UNLOCK = {
-  timpesta: { s: ['Garage', 'Garage'], cafudda: 'tempiesta', it: 'A Tempiesta nô Garage, Puteri', en: 'The Tempiesta in Garage, Powers' },
-  taliata: { s: ['1 sciarra', '1 win'], wins: 1, it: 'Vinci na sciarra', en: 'Win a fight' },
-  sfuttuta: { s: ['3 sciarri', '3 wins'], wins: 3, it: 'Vinci 3 sciarri', en: 'Win 3 fights' },
-  abbanniata: { s: ['5 sciarri', '5 wins'], wins: 5, it: 'Vinci 5 sciarri', en: 'Win 5 fights' },
+  // from the skill tree (src/skills.js, the Mastrìa tab), the owner 7 Dec 2026
+  timpesta: { s: ['Mastrìa', 'Skills'], skill: 'timpesta', it: 'Timpesta ri timpulati nâ Mastrìa, Manu', en: 'Storm of slaps in Skills, Hands' },
+  taliata: { s: ['Mastrìa', 'Skills'], skill: 'malataliata', it: 'Malataliata nâ Mastrìa, Testa', en: 'Evil eye in Skills, Head' },
+  sfuttuta: { s: ['Mastrìa', 'Skills'], skill: 'pigghiata', it: 'Pigghiata pu’ culu nâ Mastrìa, Vuci', en: 'Mockery in Skills, Voice' },
+  abbanniata: { s: ['Mastrìa', 'Skills'], skill: 'abbanniata', it: 'Abbanniata nâ Mastrìa, Vuci', en: 'Market cry in Skills, Voice' },
+  rifiatu: { s: ['Mastrìa', 'Skills'], skill: 'reddibull', it: 'Reddibull nâ Mastrìa, Cori', en: 'Reddibull in Skills, Heart' },
 };
 export const wins = () => get(WINS, 0) | 0;
 const hasHorn = () => (TREES.horn?.nodes || []).some(n => garage.ownsNode('horn', n.id));
 export function owns(id) {
   if (!POOL.includes(id)) return false;
   const u = UNLOCK[id]; if (!u) return true;
+  if (u.skill) return skills.has(u.skill);
   if (u.cafudda) return garage.ownsPart('cafudda', u.cafudda);
   if (u.horn) return hasHorn();
   return wins() >= (u.wins || 0);
 }
 // a Sciarra won: returns the moves it unlocked
-export function addWin() { const had = POOL.filter(owns); put(WINS, wins() + 1); return POOL.filter(id => owns(id) && !had.includes(id)); }
+export function addWin(beaten = 1) { const had = POOL.filter(owns); put(WINS, wins() + 1); skills.earn(1 + beaten); return POOL.filter(id => owns(id) && !had.includes(id)); }
 // the four on: the saved pick where every one is still owned, else filled from the kit and then the rest owned
 export function loadout() {
   const s = get(KEY, null), out = [];
