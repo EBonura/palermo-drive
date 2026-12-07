@@ -23,6 +23,7 @@ export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], te
 // All names and lines are DRAFTS (Cademia Siciliana check).
 export const MOVES = {
   buaffa: { it: 'Buaffa', en: 'Buaffa', style: 'manu', cost: 0, dmg: 5, kind: 'slap' },
+  arriviessa: { it: 'Buaffa \'arriviessa', en: 'Backhand', style: 'manu', cost: 1, dmg: 7, kind: 'slap' },   // the owner's, 7 Dec 2026
   timpulata: { it: 'Timpulata', en: 'Timpulata', style: 'manu', cost: 2, dmg: 8, push: 2, kind: 'slap', big: true },
   timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 3, hits: 3, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
   scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 3, refill: 0.6, kind: 'slap' },   // a quick flick on the back of the head: the bar comes back 60% full
@@ -30,7 +31,7 @@ export const MOVES = {
   abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 4, all: true, kind: 'shout', line: ['Frischi frischi, tutti pi vuàutri!', 'Fresh, fresh, all for you lot!'] },
   sfuttuta: { it: 'Sfuttuta', en: 'Mockery', style: 'vuci', cost: 2, dmg: 6, kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
   clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, all: true, need: 'ride', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
-  rifiatu: { it: 'Rifiatu', en: 'Breather', style: 'cori', cost: 0, self: true, heal: 4, gain: 3, kind: 'breath' },   // catch your breath: +4 Pacienza, +3 Sciatu
+  rifiatu: { it: 'Pigghia ciatu', en: 'Breather', style: 'cori', cost: 0, self: true, heal: 4, gain: 3, kind: 'breath' },   // catch your breath: +4 Pacienza, +3 Sciatu
   finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
   // the picciottu's own
   vuciata: { it: 'Vuciata', en: 'Shout', style: 'vuci', cost: 0, dmg: 4, drain: 1, kind: 'shout' },
@@ -55,9 +56,9 @@ export const TYPES = {
   },
 };
 export const FOE_TYPES = ['picciottu', 'vucciaru', 'spertu'];
-export const PLAYER = { style: 'cori', pac: 40, atb: 2.6, moves: ['buaffa', 'timpulata', 'timpesta', 'finta'] };
+export const PLAYER = { style: 'cori', pac: 40, atb: 2.6, moves: ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'] };
 // every move the player can equip (four at a time)
-export const POOL = ['buaffa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'clacsonata', 'rifiatu'];
+export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'clacsonata', 'rifiatu'];
 
 // blessed: the Santuzza's miracle is on (src/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
