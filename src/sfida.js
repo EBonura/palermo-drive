@@ -547,7 +547,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       f.style.top = Math.round(top) + 'px';
       return;
     }
-    f.style.left = Math.round(Math.min(innerWidth - w - 12 * u, Math.max(12 * u, s.x + 70 * u))) + 'px';
+    f.style.left = Math.round(Math.min(innerWidth - w - 46 * u, Math.max(12 * u, s.x + 70 * u))) + 'px';
     f.style.top = Math.round(Math.max(top, Math.min(bot, s.y))) + 'px';
   }
   function paintFocus() { if (!S?.el) return; S.el.cards.forEach((b, i) => b.classList.toggle('focus', S.padSeen && i === S.focus)); }
@@ -629,9 +629,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false, tight = false } = {}) {
     if (S) return false;
-    // the camera films from the side with more room; the player always stands on the left of that view, the foes on the right, like their bars (the owner, 6 Dec 2026)
+    // the camera films from the side with more room; the player always stands on the RIGHT of that view, the foes on the left (the owner, 7 Dec 2026; was left on 6 Dec)
     let side, camK; ({ a, side, k: camK } = camPlan(x, z, a, tight));   // the axis and the camera's side where there is most room (the owner, 6 Dec 2026: the camera went into a building at Krust)
-    { const nx = Math.cos(a) * side, nz = -Math.sin(a) * side; if (Math.cos(a) * nx - Math.sin(a) * nz > 0) { a += Math.PI; side = -side; } }
+    { const nx = Math.cos(a) * side, nz = -Math.sin(a) * side; if (Math.cos(a) * nx - Math.sin(a) * nz < 0) { a += Math.PI; side = -side; } }
     const t = TYPES[type], ux = Math.sin(a), uz = Math.cos(a);
     const n = Math.max(1, Math.min(MAX_FOES, variants ? variants.length : foes));
     const types = Array.from({ length: n }, (_, k) => (k ? pickType() : type)), lapa = parked?.();
@@ -1446,8 +1446,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       at(C.x, C.y, C.z, 0, CAM.side + 2.2 + wide, CAM.up + 1.2); look.set(C.x, C.y + 0.8, C.z); rate = 1.2;
     } else {   // idle: the side view, breathing a little
       // further out and looking a little higher (the owner, 7 Dec 2026: "move the fighters a bit", then "the camera should probably be further out"): the fighters sit lower, the fan above the gap
-      at(C.x, C.y, C.z, Math.sin(S.t * 0.25) * 0.3 + 0.3 * wide, CAM.side + wide + (innerHeight < 500 ? 0.4 : 1.2), CAM.up + 0.35 + Math.sin(S.t * 0.4) * 0.04);
-      look.set(C.x + u.x * 0.3 * wide, C.y + CAM.look + 0.4, C.z + u.z * 0.3 * wide); rate = 1.6;
+      at(C.x, C.y, C.z, Math.sin(S.t * 0.25) * 0.3 + 0.3 * wide - 0.7, CAM.side + wide + (innerHeight < 500 ? 0.4 : 1.2), CAM.up + 0.35 + Math.sin(S.t * 0.4) * 0.04);
+      look.set(C.x + u.x * (0.3 * wide - 0.7), C.y + CAM.look + 0.4, C.z + u.z * (0.3 * wide - 0.7)); rate = 1.6;
     }
     return rate;
   }
