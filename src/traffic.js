@@ -1217,7 +1217,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       }
       const m = MESH[v.ty.model]; if (m.count >= CAP) continue;   // (a model's pool is full: the vehicle is not drawn rather than written past the buffers)
       const n = m.count++;
-      const cr = Math.cos(v.roll), sr = Math.sin(v.roll), pi = v.pitch || 0, cp = Math.cos(pi), sp = Math.sin(pi), o = n * 16, A = m.instanceMatrix.array;
+      let rl = v.roll, pi = v.pitch || 0;
+      if (v.rk) { const t = (performance.now() - v.rk.t0) / 1000; if (t > 1.6) v.rk = null; else { const w = Math.exp(-3 * t) * Math.sin(t * 14); rl += v.rk.a * w; pi += v.rk.p * w; } }   // rocking on its springs after a slap (nudge)
+      const cr = Math.cos(rl), sr = Math.sin(rl), cp = Math.cos(pi), sp = Math.sin(pi), o = n * 16, A = m.instanceMatrix.array;
       A[o] = c * cr + s * sr * sp; A[o + 1] = sr * cp; A[o + 2] = -s * cr + c * sr * sp; A[o + 3] = 0;
       A[o + 4] = -c * sr + s * cr * sp; A[o + 5] = cr * cp; A[o + 6] = s * sr + c * cr * sp; A[o + 7] = 0;
       A[o + 8] = s * cp; A[o + 9] = -sp; A[o + 10] = c * cp; A[o + 11] = 0;
@@ -1366,6 +1368,48 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     shoutAt(v); v.honkAt = time + 0.5; if (!quiet && !(v.cop && v.cop.mob)) police.chaos(v.cop ? 'hitcop' : 'yeet'); sfx('crunch', 0.5);
     return at;
   }
+  // The Buaffa on a vehicle (main.js; and the Timpulata on a bus, which never flies): no flight, a shove of a hand's width and a rock on its springs, so it shows it was
+  // slapped (the owner, 7 Dec 2026). The heavier, the less it moves. Returns where the hand landed, or null.
+  function nudge(x, z, fx, fz, reach) {
+    let v = null, bd = 1e9;
+    for (const o of vs) {
+      if (o.fly || o.dead) continue;
+      const dx = o.x - x, dz = o.z - z, d = hyp2(dx, dz) - o.ty.L * 0.4;
+      if (d >= reach || d >= bd || dx * fx + dz * fz < 0) continue;
+      v = o; bd = d;
+    }
+    if (!v) return null;
+    const dx = v.x - x, dz = v.z - z, d = hyp2(dx, dz) || 1, nx = dx / d, nz = dz / d, k = 1 / Math.max(0.7, Math.sqrt(v.ty.mass));
+    v.ex += nx * 1.8 * k; v.ez += nz * 1.8 * k;   // (ex/ez die away at 4/s: about 0.45 m for a car)
+    const side = -nx * Math.cos(v.h) + nz * Math.sin(v.h), fwd = nx * Math.sin(v.h) + nz * Math.cos(v.h);   // along its right and its nose
+    v.rk = { t0: performance.now(), a: side * 0.13 * k, p: -fwd * 0.07 * k };
+    v.honkAt = time + 0.35; if (Math.random() < 0.6) shoutAt(v);
+    const r = Math.min(d, (v.ty.W || 1.6) * 0.5);
+    return { x: v.x - nx * r, y: baseY(v) + 1.0, z: v.z - nz * r };
+  }
+  // A slap knocks the rider off a vespa, a scooter or a monopattino (main.js; the owner, 7 Dec 2026): the rider's sprite flies as anyone of the street does
+  // (src/pedestrians.js fling, then gets up and walks on), and the scooter tips over and lies there until nobody is looking. Returns where the rider was, or null.
+  function knockRider(x, z, fx, fz, reach) {
+    let v = null, bd = 1e9;
+    for (const o of vs) {
+      if (!o.ty.scooter || !(o.rid > 0) || o.fly || o.dead) continue;
+      const dx = o.x - x, dz = o.z - z, d = hyp2(dx, dz);
+      if (d >= reach || d >= bd || dx * fx + dz * fz < -0.3 * d) continue;
+      v = o; bd = d;
+    }
+    const r = v && peds ? peds.puppet(v.rid) : null; if (!r) return null;
+    const variant = r.v, rx = r.x, rz = r.z, ry = r.y || baseY(v);
+    peds.remove(v.rid); v.rid = -1; v.noRider = true;
+    const dx = rx - x, dz = rz - z, d = hyp2(dx, dz) || 1, nx = dx / d, nz = dz / d;
+    peds.fling(variant, rx, rz, nx, nz);
+    const sg = -nx * Math.cos(v.h) + nz * Math.sin(v.h) < 0 ? -1 : 1, fs = v.v * 0.6;
+    launch(v, nx * 2.2 + Math.sin(v.h) * fs, nz * 2.2 + Math.cos(v.h) * fs, 1.6, 0);
+    Object.assign(v.fly, { sr: sg * 3.8, sp: 0, yaw: (Math.random() - 0.5) * 2 });
+    v.down = true;
+    if (v.cop && !v.cop.mob) police.chaos('hitcop');
+    sfx('crunch', 0.35);
+    return { x: rx, y: ry + 1.25, z: rz };
+  }
   // A Boccia (src/boccia.js): the nearest vehicle that can be slapped, within reach of (x, z) and in front of (fx, fz) when there is one there, else all round. Buses are left alone, as by the Timpulata.
   function pick(x, z, fx, fz, reach, skip) {   // skip(x, z, v): leave that one alone
     let ahead = null, ad = reach, any = null, nd = reach;
@@ -1418,6 +1462,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       }
       if (f.y <= restY + 0.01) wallPush(v);
     } else if (f.phase === 1) { // lying there for a moment, then the driver rights it with a hop
+      if (v.down) { v.hide = true; return; }   // nobody to right it: a scooter whose rider was slapped off lies there until it goes
       const tilted = Math.abs(v.roll) > 0.35 || Math.abs(v.pitch) > 0.35;
       if (f.t > (tilted ? 1.8 : 0.5)) { f.phase = 2; f.t = 0; f.r0 = v.roll; f.p0 = v.pitch; }
     } else {
@@ -1625,7 +1670,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   arrotini = createArrotini(T, { NX, NZ, NOUT, nearestNode: G.nearestNode });
 
   const api = {
-    update, draw: writeInstances, collidePlayer, slap, yeet, pick, pin,
+    update, draw: writeInstances, collidePlayer, slap, nudge, knockRider, yeet, pick, pin,
     unride: v => T.unride(v),   // the civic scooter rider slapped off (src/job-civic.js): it called this on the api, where it was missing
     drop(v) { const i = vs.indexOf(v); if (i < 0 || v.cop || v.civ || v.fly) return false; removeAt(i); return true; },   // taken off the street at once (src/sfida.js: a car standing in a Sciarra ring when it opens); not a police car or a civic offence, they have their own endings
     agents: () => agentsOut,

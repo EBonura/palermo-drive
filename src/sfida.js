@@ -42,7 +42,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-trans { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; perspective: 900px; transform-style: preserve-3d; }   /* FF8-style: the frame freezes, cracks and shatters (the owner, 7 Dec 2026) */
 .sf-trans > i, .sf-trans > div, .sf-trans svg { position: absolute; inset: 0; }
 .sf-trans .back { background: radial-gradient(circle at var(--cx, 50%) var(--cy, 60%), #7a2350 0, #2a0c1c 55%, #120a0e 100%); opacity: 0; }
-.sf-trans .shard { background: var(--img, #2a0c1c) center / 100% 100%; will-change: transform; }
+.sf-trans .shard { background: var(--img, #2a0c1c) no-repeat; }
 .sf-trans svg { width: 100%; height: 100%; } .sf-trans svg path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linejoin: round; }
 .sf-trans .band { inset: auto -10% auto -10%; top: 39%; height: 22%; transform: skewY(-6deg); }
 .sf-trans .band i { position: absolute; inset: 0; background: #120a0e; transform: scaleX(0); transform-origin: 0 50%; border-top: max(4px, .6vw) solid var(--pd-pink); border-bottom: max(4px, .6vw) solid var(--pd-pink); }
@@ -620,7 +620,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // SCIARRA! slams across on a black band; the ring is set up under the dark back while the pieces fly, and a white wipe hands over. Mockup: thread artifact.
   let grab = null;
   function snapshot() {
-    try { const v = document.getElementById('view'); if (!v?.width) return null; const c = document.createElement('canvas'); c.width = Math.min(v.width, 1280); c.height = Math.round(v.height * c.width / v.width); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return null; }
+    try { const v = document.getElementById('view'); if (!v?.width) return null; const c = document.createElement('canvas'); c.width = Math.min(v.width, 1280); c.height = Math.round(v.height * c.width / v.width); const g = c.getContext('2d'); g.filter = 'saturate(.55)'; g.drawImage(v, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return null; }
   }
   function transition(onCovered) {
     const p = toScreen(car.x, floorY(car.x, car.z) + 1.2, car.z), cx = Math.min(innerWidth * 0.8, Math.max(innerWidth * 0.2, p.ok ? p.x : innerWidth / 2)), cy = Math.min(innerHeight * 0.8, Math.max(innerHeight * 0.3, p.ok ? p.y : innerHeight * 0.6));
@@ -643,21 +643,27 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       cracks.push(`M${a}L${d}`, `M${d}L${c}`);
     }
     const shards = polys.map(q => {
-      const s = document.createElement('i'); s.className = 'shard'; s.style.clipPath = 'polygon(' + q.map(([x, y]) => `${(x / W * 100).toFixed(2)}% ${(y / H * 100).toFixed(2)}%`).join(',') + ')';
-      const mx = q.reduce((t, v) => t + v[0], 0) / q.length, my = q.reduce((t, v) => t + v[1], 0) / q.length; s.style.transformOrigin = `${mx}px ${my}px`; el.appendChild(s);
+      // each shard is only as big as its own piece of the screen (clamped to it): ~110 full-screen layers at the screen's pixel ratio ran the GPU out of memory and
+      // the browser killed and reloaded the page as the Sciarra opened (the owner, 7 Dec 2026: "the game restarts")
+      const x0 = Math.max(0, Math.floor(Math.min(...q.map(v => v[0])))), y0 = Math.max(0, Math.floor(Math.min(...q.map(v => v[1])))), x1 = Math.min(W, Math.ceil(Math.max(...q.map(v => v[0])))), y1 = Math.min(H, Math.ceil(Math.max(...q.map(v => v[1]))));
+      if (x1 - x0 < 1 || y1 - y0 < 1) return null;   // wholly off the screen
+      const s = document.createElement('i'); s.className = 'shard';
+      Object.assign(s.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px', right: 'auto', bottom: 'auto', backgroundSize: `${W}px ${H}px`, backgroundPosition: `${-x0}px ${-y0}px` });
+      s.style.clipPath = 'polygon(' + q.map(([x, y]) => `${(x - x0).toFixed(1)}px ${(y - y0).toFixed(1)}px`).join(',') + ')';
+      const mx = q.reduce((t, v) => t + v[0], 0) / q.length, my = q.reduce((t, v) => t + v[1], 0) / q.length; s.style.transformOrigin = `${mx - x0}px ${my - y0}px`; el.appendChild(s);
       return { s, mx, my, d: Math.hypot(mx - cx, my - cy) / R };
-    });
+    }).filter(Boolean);
     const cr = document.createElement('div'); cr.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${cracks.map(d => `<path d="${d}"/>`).join('')}</svg>`; el.appendChild(cr);
     el.insertAdjacentHTML('beforeend', `<div class="band"><i></i></div><b>${esc(T('Sciarra!', 'Sciarra!'))}</b><i class="wipe"></i>`);
     document.body.appendChild(el);
     el.querySelector('.back').animate([{ opacity: 0 }, { opacity: 0, offset: 0.18 }, { opacity: 1, offset: 0.26 }, { opacity: 1, offset: 0.79 }, { opacity: 0, offset: 0.8 }, { opacity: 0 }], o);
     for (const z of shards) {
       const dx = (z.mx - cx) / W, start = 0.2 + z.d * 0.3, end = Math.min(0.97, start + rnd2(0.4, 0.55)), rx = rnd2(-160, 160), ry = rnd2(-160, 160), rz = rnd2(-90, 90);
-      z.s.animate([{ transform: 'none', filter: 'none' }, { transform: 'none', filter: 'saturate(.55) brightness(1.15)', offset: 0.04 }, { transform: 'none', filter: 'saturate(.55)', offset: start },
+      z.s.animate([{ transform: 'none' }, { transform: 'none', offset: 0.04 }, { transform: 'none', offset: start },
         { transform: `translate3d(${dx * W * 0.08}px,${-H * 0.02}px,${rnd2(40, 90)}px) rotateX(${rx * 0.15}deg) rotateY(${ry * 0.15}deg) rotateZ(${rz * 0.15}deg)`, offset: start + (end - start) * 0.3 },
-        { transform: `translate3d(${dx * W * 0.35}px,${H * 0.25}px,${rnd2(80, 160)}px) rotateX(${rx * 0.5}deg) rotateY(${ry * 0.5}deg) rotateZ(${rz * 0.5}deg)`, filter: 'saturate(.55) brightness(.85)', offset: start + (end - start) * 0.65 },
-        { transform: `translate3d(${dx * W * 0.6}px,${H * 1.2}px,${rnd2(120, 220)}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`, filter: 'saturate(.55) brightness(.6)', offset: end },
-        { transform: `translate3d(${dx * W * 0.6}px,${H * 1.3}px,200px)`, filter: 'brightness(.6)' }], o);
+        { transform: `translate3d(${dx * W * 0.35}px,${H * 0.25}px,${rnd2(80, 160)}px) rotateX(${rx * 0.5}deg) rotateY(${ry * 0.5}deg) rotateZ(${rz * 0.5}deg)`, offset: start + (end - start) * 0.65 },
+        { transform: `translate3d(${dx * W * 0.6}px,${H * 1.2}px,${rnd2(120, 220)}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`, offset: end },
+        { transform: `translate3d(${dx * W * 0.6}px,${H * 1.3}px,200px)` }], o);
     }
     cr.animate([{ opacity: 0 }, { opacity: 0, offset: 0.05 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.2 }, { opacity: 0, offset: 0.24 }, { opacity: 0 }], o);
     cr.querySelectorAll('path').forEach(p => { const L = p.getTotalLength(); p.style.strokeDasharray = L; p.animate([{ strokeDashoffset: L }, { strokeDashoffset: L, offset: 0.05 }, { strokeDashoffset: 0, offset: 0.18 }, { strokeDashoffset: 0 }], o); });
