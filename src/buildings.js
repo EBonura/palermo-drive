@@ -570,6 +570,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
     let area = signedArea(outerPts); if (area < 0) outerPts.reverse(); area = Math.abs(area);
 
     // convex small footprints may get a hipped tile roof
+    const wallRoom = roofY - Math.max(lo, hi) - 3.4;   // how much rise a roof may take out of the height (the roof is the lidar ridge, so the slopes come off the walls) and still leave 3.4 m of wall
     let pitched = false, rise = 0, ax = 1, az = 0, ridge = null;
     const nHole = (holes || []).length;
     if (S.pitch > 0 && !nHole && area < 520 && outerPts.length <= 14) {
@@ -586,17 +587,19 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       for (let i = 0; i < outerPts.length; i++) { const p = outerPts[i], q = outerPts[(i + 1) % outerPts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > bl) { bl = l; ax = (q[0] - p[0]) / l; az = (q[1] - p[1]) / l; } }
       let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
       for (const p of outerPts) { const u = p[0] * ax + p[1] * az, v = -p[0] * az + p[1] * ax; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
-      const hw = (v1 - v0) / 2; rise = Math.min(hw * 0.42, 3.2);
+      const hw = (v1 - v0) / 2; rise = Math.min(hw * 0.42, 3.2, B.eave ? 9 : wallRoom);   // the slopes stand inside the height: keep a full storey of wall under the eaves
       if (rise < 0.9) pitched = false;
       else { const mid = (u0 + u1) / 2, half = Math.max(0, (u1 - u0) / 2 - hw); ridge = { ua: mid - half, ub: mid + half, vm: (v0 + v1) / 2 }; }
     }
     // [rooftops] the old town is tiled: a hipped ring of coppi round any footprint (and its courtyards), the middle a terrace at ridge height (src/roofs.js)
     let hipRing = null;
-    if (!pitched && B.tileP && area >= 18 && area < 15000 && outerPts.length <= 90 && hh(outerPts[0][0] * 0.37 + 5.1, outerPts[0][1] * 0.61 + 2.3) < B.tileP) {
+    if (!pitched && B.tileP && (B.eave || wallRoom > 0.6) && area >= 18 && area < 15000 && outerPts.length <= 90 && hh(outerPts[0][0] * 0.37 + 5.1, outerPts[0][1] * 0.61 + 2.3) < B.tileP) {
       const rr = [simplifyRing(outerPts)]; for (const h of holes || []) { const q = pairs(h); if (signedArea(q) > 0) q.reverse(); rr.push(simplifyRing(q)); }
-      let f = fitRing(rr, 6 + 2.5 * hh(outerPts[0][0], outerPts[0][1]));
-      if (!f && !(holes || []).length) { rr[0] = outerPts; f = fitRing(rr, 6); }   // the straightened outline folded: try the walls as they are
-      if (f) { let dm = 0; for (const R of f.inner) for (const p of R) dm = Math.max(dm, p[2]); hipRing = { rings: rr, inner: f.inner, pitch: 0.36 + 0.1 * hh(outerPts[0][1], outerPts[0][0]) }; rise = dm * hipRing.pitch; pitched = true; }
+      const pitch = 0.36 + 0.1 * hh(outerPts[0][1], outerPts[0][0]), dCap = B.eave ? 99 : wallRoom / pitch;   // a low wide block sets its slopes back less (a ring of coppi round a terrace), rather than sink its walls
+      let f = fitRing(rr, Math.min(dCap, 6 + 2.5 * hh(outerPts[0][0], outerPts[0][1])));
+      if (!f && !(holes || []).length) { rr[0] = outerPts; f = fitRing(rr, Math.min(dCap, 6)); }   // the straightened outline folded: try the walls as they are
+      let dm = 0; if (f) for (const R of f.inner) for (const p of R) dm = Math.max(dm, p[2]);
+      if (f && dm <= dCap + 0.05) { hipRing = { rings: rr, inner: f.inner, pitch }; rise = dm * pitch; pitched = true; }
     }
     if (pitched) stats.tiled++; else stats.flat++;
     const parH = pitched ? 0 : S.parapet;
