@@ -968,7 +968,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-hlogo { transform-origin: 0 0; }
 @keyframes pd-hup { from { transform: translateY(150px); opacity: 0; } 40% { opacity: 1; } to { transform: none; opacity: 1; } }
 @keyframes pd-hdown { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (max-aspect-ratio: 1/1) { .pd-hrow { flex-wrap: wrap; height: auto; } .pd-hcard, .pd-hcard.go { flex: 1 1 40%; height: 96px; } .pd-hcard.go { flex-basis: 100%; height: 130px; } .pd-s-menu .pd-hlogo { width: 62%; top: 140px; } }
+@media (max-aspect-ratio: 1/1) { .pd-hrow { flex-wrap: wrap; height: auto; } .pd-hcard, .pd-hcard.go { flex: 1 1 40%; height: 96px; } .pd-hcard.go { flex-basis: 100%; height: 130px; } }   /* (the logo's portrait size is the stacked menu's, line ~487: a width of 62% of its own column here collapsed it onto the radio card at 4:5 and square) */
 @media (prefers-reduced-motion: reduce) { .pd-opening * { animation: none !important; } }
 
 /* ---------- Options from the main menu: a top bar, the categories down the left, one setting to a line (an 844 x 390 drawing; --u is one of its pixels). The side panel while driving keeps its own look. ---------- */
