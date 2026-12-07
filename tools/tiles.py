@@ -495,6 +495,10 @@ FRONTAGE = 0.25      # share of the 16 m strip along the road that is building: 
 FRONTAGE_R = 16.0
 NOKERB_CHUNK = 60.0
 NOKERB_LOCAL = {"residential", "service", "track", "unclassified", "living_street"}
+DRIVE_SLACK = 0.5    # metres beyond half the road width that a road with traffic keeps as asphalt through a stone zone (DRIVE_THROUGH in streets_for_tile)
+TRANSIT_ST = re.compile(r"^(Via Maqueda|Via Vittorio Emanuele|Corso Vittorio Emanuele)$")   # as src/traffic-graph.js TRANSIT
+# The market lanes (as src/traffic-graph.js MARKET_ST): no vehicle drives through them, so they stay stone wall to wall
+MARKET_ST = re.compile(r"^(Piazza Ballar.|Piazzetta Ballar.|Via Chiappara al Carmine|Via Casa Professa|Discesa Maccheronai|Via Argenteria (Nuova|Vecchia)|Via Cassari|Via Materassai|Via Coltellieri|Via Chiavettieri|Piazza Garraffello|Via Garraffello|Piazza Caracciolo|Via Sant'Agostino|Via Beati Paoli|Via Cappuccinelle|Via Porta Carini)$")
 RS_SLACK = 2.5       # metres of carriageway kept beyond half the OSM road width on each side (OSM lines sit 1 to 2 m off the survey)
 RS_SIMPLIFY = 0.2   # metres: street polygon outlines are thinned this much (the Comune survey is 1:2000)
 RS_CREDIT = "Street surfaces: Comune di Palermo, Perimetrazione area stradale and Aree pedonali, CC BY 4.0"
@@ -1498,11 +1502,38 @@ def streets_for_tile(tx0, tz0):
         medn =layer(G["medn_tree"], G["medn_geoms"])   # the narrow median of a dual carriageway: its own kerbed concrete layer, not walkable (n2)
         carr = unary_union([carr, rs("shoulder")])
         azl = layer(G["az_tree"], G["az_geoms"])
+        pzl = layer(G["pz_tree"], G["pz_geoms"])
+        # DRIVE_THROUGH: a road with traffic crosses a stone zone on asphalt at its own width. road_surfaces.py takes the decreed pedestrian zones out of the
+        # Comune carriageway, and the keep rule below spared only the OSM zones, so a cross street narrowed in square steps and ended (the tertiary
+        # round the Teatro Massimo at Piazza Verdi), and an asphalt pedestrian street lost its carriageway there and got a raised slab across it from
+        # azl (Via Maqueda at Piazza Verdi, Corso Vittorio Emanuele): the road is put back as carriageway and kept out of the paving and the pavement.
+        # Only where the road goes through a zone: a road that ends at one (a side street at a promenade) keeps its end at the zone's edge, and along its
+        # own length an asphalt pedestrian street keeps the survey's carriageway and pavements.
+        zones = unary_union([rs("pedestrian"), pzl])
+        through = shapely.Polygon()
+        if not zones.is_empty:
+            cross = []
+            for k in G["drv_tree"].query(R):
+                ln, hw = G["drv_lines"][k]
+                if not ln.intersects(zones):
+                    continue
+                ends = [shapely.Point(c) for c in (ln.coords[0], ln.coords[-1]) if (round(c[0], 1), round(c[1], 1)) in G["drv_dead"]]
+                x = ln.intersection(zones)
+                for q in getattr(x, "geoms", [x]):
+                    if q.geom_type == "LineString" and q.length > 0.5 and all(e.distance(q) > 0.5 for e in ends):
+                        cross.append(q.buffer(hw, quad_segs=4))
+            through = I(unary_union(cross), zones) if cross else shapely.Polygon()
+            if not through.is_empty:
+                carr = unary_union([carr, through])
+                azl = D(azl, through)
         if not azl.is_empty:
             pave = unary_union([pave, azl])
-        pstreet = D(layer(G["pz_tree"], G["pz_geoms"]), layer(G["keep_tree"], G["keep_geoms"]))
+        pstreet = D(pzl, layer(G["keep_tree"], G["keep_geoms"]))
         qstrip = D(I(G["quay_strip"], R), carr) if not G["quay_strip"].is_empty else shapely.Polygon()   # the harbour's quay apron is paved, the roads on it stay roads
-        pedz = unary_union([rs("plaza"), D(rs("pedestrian"), layer(G["asph_tree"], G["asph_geoms"])), ped, pstreet, qstrip])
+        rsped = D(rs("pedestrian"), layer(G["asph_tree"], G["asph_geoms"]))
+        if not through.is_empty:   # (the OSM footways and pedestrian areas, `ped`, keep their stone: a footway's crossing strip, the market squares)
+            rsped, pstreet = D(rsped, through), D(pstreet, through)
+        pedz = unary_union([rs("plaza"), rsped, ped, pstreet, qstrip])
         paving = I(pedz, space)
         asphalt = D(I(carr, space), paving)
         # Comune green (aree verdi): the medians and islands of the Comune are not road, so they are cut out of the asphalt; every class is
@@ -2554,13 +2585,15 @@ def build(offline=False):
         # Ways OSM also tags as a road with traffic (ped_roadlike) and every ordinary OSM road keep their asphalt lanes, so a bus lane or a
         # cross street stays a road inside a stone zone.
         plat_g, plat_t = G["rs"]["platform"]
-        pz, keep, asph, az, named = [], [], [], [], {}
+        pz, keep, asph, az, named, drv = [], [], [], [], {}, []
         for ls, t, w in PED_STREETS:
             nm, sf = t.get("name", "(unnamed)"), t.get("surface")
             if ped_roadlike(t) or nm in RS_PED_ASPHALT or sf == "asphalt":
                 b = ls.buffer(max(w, 6.0) / 2 + 0.5, quad_segs=4)
                 keep.append(b)
                 asph.append(b)
+                if TRANSIT_ST.match(nm):   # buses and taxis run here (src/traffic-graph.js TRANSIT): it is driven through a stone zone too (DRIVE_THROUGH)
+                    drv.append((ls, max(w, 6.0) / 2 + 0.5))
                 reach = ls.buffer(RS_PED_REACH, quad_segs=4)    # the street between the facades: what is not carriageway is pavement
                 zone = [plat_g[i] for i in plat_t.query(reach)]
                 if zone:
@@ -2574,10 +2607,20 @@ def build(offline=False):
             pz.append(unary_union([z, ls.buffer(w / 2, quad_segs=4)]))
             why = "stone (surface=%s)" % sf if sf in PED_STONE else "stone (no surface tag)" if not sf else "stone (surface=%s, rule)" % sf
             named[(why, nm)] = named.get((why, nm), 0) + ls.length
+        # the roads cars drive through a stone zone on (DRIVE_THROUGH): the transit streets above and the carriageway roads, as src/traffic-graph.js drives them
         for rec, ls in roads:
             if not rec.get("tn") and rec["k"] in CARRIAGEWAY:
                 keep.append(ls.buffer((rec.get("cw") or CARRIAGEWAY[rec["k"]]) / 2 + 0.5, quad_segs=4))
-        G.update(pz_geoms=pz, pz_tree=tree(pz), keep_geoms=keep, keep_tree=tree(keep), asph_geoms=asph, asph_tree=tree(asph), az_geoms=az, az_tree=tree(az))
+                if not MARKET_ST.match(rec.get("n") or ""):
+                    drv.append((ls, (rec.get("cw") or CARRIAGEWAY[rec["k"]]) / 2 + DRIVE_SLACK))
+        G.update(pz_geoms=pz, pz_tree=tree(pz), keep_geoms=keep, keep_tree=tree(keep), asph_geoms=asph, asph_tree=tree(asph), az_geoms=az, az_tree=tree(az),
+                 drv_lines=drv, drv_tree=shapely.STRtree([ln for ln, _ in drv]))
+        ends = {}
+        for ln, _ in drv:
+            for c in (ln.coords[0], ln.coords[-1]):
+                k = (round(c[0], 1), round(c[1], 1))
+                ends[k] = ends.get(k, 0) + 1
+        G["drv_dead"] = {k for k, n in ends.items() if n == 1}   # the dead ends of the roads with traffic (DRIVE_THROUGH)
         G["ped_named"] = named
         for kind in sorted({k for k, _ in named}):
             top = sorted(((m, n) for (k, n), m in named.items() if k == kind), reverse=True)
