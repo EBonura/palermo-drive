@@ -208,7 +208,7 @@ export const PUBS = [
     caller: 'dj',
     errand: {
       item: 'dischi', n: 8, window: [18, 6], who: 'Valerio', pay: 1.6, bonus: 7,
-      call: [['Ao! Ajuta a Valerio a ricupirari i vinili! Ciarreru ru furgone!', 'Hey! Help Valerio get his records back! They fell off the van!'], ['Lapista! Stasira c’è u dj set e i vinili sunnu ruzzuliati pi tutta a strata!', 'Driver! There is a DJ set tonight and the records rolled all down the street!'], ['Ajutu! Sienza vinili a Mind è muta!', 'Help! Without records the Mind is silent!']],
+      call: [['Ao! Ajuta a Valerio a ricupirari i vinili! Ciarreru rû furgone!', 'Hey! Help Valerio get his records back! They fell off the van!'], ['Lapista! Stasira c’è u dj set e i vinili sunnu ruzzuliati pi tutta a strata!', 'Driver! There is a DJ set tonight and the records rolled all down the street!'], ['Ajutu! Sienza vinili a Mind è muta!', 'Help! Without records the Mind is silent!']],
       start: ['Ajuta a Valerio a ricupirari i vinili!', 'Help Valerio get his records back!'],
       thanks: [['Grazzi! Pi tia l’ingressu è sempri aggratis!', 'Thanks! For you the entrance is always free!'], ['Saivati i vinili! U dj set ri stasira u dèdicu a tia!', 'Records saved! Tonight’s DJ set is for you!']],
       none: [['Nianti vinili? Allura stasira sunamu i cassetti.', 'No records? Then tonight we play cassettes.']],
@@ -227,7 +227,7 @@ export const PUBS = [
     caller: 'dj',
     errand: {
       item: 'dischi', n: 8, window: [18, 6], who: 'Il DJ', pay: 1.6, bonus: 7,
-      call: [['Ao! Mi sunnu scappati i vinili ru furgone! Ajùtami!', 'Hey! My records fell off the van! Help me!'], ['Lapista! Stasira c’è u dj set e i dischi sunnu pi tutta a strata!', 'Driver! Tonight is the DJ set and the records are all over the road!'], ['Ajutu! Sienza dischi u Castigamatti è sulu nu bar!', 'Help! Without records Castigamatti is just a bar!']],
+      call: [['Ao! Mi sunnu scappati i vinili rû furgone! Ajùtami!', 'Hey! My records fell off the van! Help me!'], ['Lapista! Stasira c’è u dj set e i dischi sunnu pi tutta a strata!', 'Driver! Tonight is the DJ set and the records are all over the road!'], ['Ajutu! Sienza dischi u Castigamatti è sulu nu bar!', 'Help! Without records Castigamatti is just a bar!']],
       start: ['Attruova i dischi ’n vinili!', 'Find the vinyl records!'],
       thanks: [['Sì nu mitu! Stasira u primu disco u mettu pi tia!', 'You are a legend! Tonight the first record is for you!'], ['Saivati i vinili! Veni a ballari, offru iu!', 'Records saved! Come and dance, it is on me!']],
       none: [['Nianti dischi? Allura stasira sulu silenziu.', 'No records? Then tonight only silence.']],

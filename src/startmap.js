@@ -25,7 +25,7 @@ const EV_KEY = 'palermoDrive.mapEvents';
 const VIEW_KEY = 'palermoDrive.mapView';   // where the map was looking and how close, so it opens there again (the owner, 6 Dec 2026: no reset on every opening)
 
 const L = {
-  spot: ['Puastu ri paittenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour ra Morti', 'Tour of Death'], shrine: ['Santuzza', 'Santuzza shrine'], memorial: ['Àrbuli râ mimoria', 'Memorial trees'], stele: ['Lapidi', 'Memorial stones'], school: ['Scola', 'School'], friend: ['Amicu', 'Friend'],
+  spot: ['Puastu ri paittenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour râ Morti', 'Tour of Death'], shrine: ['Santuzza', 'Santuzza shrine'], memorial: ['Àrbuli râ mimoria', 'Memorial trees'], stele: ['Lapidi', 'Memorial stones'], school: ['Scola', 'School'], friend: ['Amicu', 'Friend'],
   arrotino: ['Arrotino: Garage a mità prezzu', 'Arrotino: Garage at half price'],
   tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta pigghiata', 'Tape collected'], player: ['N’avutru ca ghiuoca', 'Another player'], legend: ['Legenda', 'Legend'],
   here: ['Amunì, paiti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sì ccà', 'You are here'],
