@@ -117,7 +117,7 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
 .mpx-ico svg { position: absolute; inset: 30%; width: 40%; height: 40%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .36s cubic-bezier(.34, 1.4, .5, 1), opacity .16s; }
 .mpx-ico .x { opacity: 0; transform: rotate(-90deg) scale(.4); }
 .mpx.list .mpx-ico .p { opacity: 0; transform: rotate(90deg) scale(.4); } .mpx.list .mpx-ico .x { opacity: 1; transform: none; }
-.mpx-bdg { position: absolute; left: calc(var(--S) - 19px); top: 1px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: 8px; background: #e8559a; box-shadow: 0 0 0 2px #1a0e14; color: #fff; font: 700 11px/16px var(--pd-cond, system-ui, sans-serif); font-style: normal; text-align: center; transition: transform .2s; }
+.mpx-bdg { position: absolute; left: calc(var(--S) - 25px); top: 5px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: 8px; background: #e8559a; box-shadow: 0 0 0 2px #1a0e14; color: #fff; font: 700 11px/16px var(--pd-cond, system-ui, sans-serif); font-style: normal; text-align: center; transition: transform .2s; }
 .mpx-bdg:empty { display: none; } .mpx.list .mpx-bdg { transform: scale(0); }
 .mpx:not(.list) .mpx-ring { position: absolute; left: calc(var(--S) - 15px); top: 4px; background-color: #1a0e14; box-shadow: 0 0 0 2px #1a0e14; }
 .mpx:not(.list) .mpx-bdg:not(:empty) + .mpx-ring, .mpx:not(.list) .mpx-txt, .mpx-chev, .mpx-tw { display: none; }
