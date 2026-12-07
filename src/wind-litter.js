@@ -3,6 +3,7 @@
 // soft painted shapes, no outlines. The pieces live only near the player: one that falls behind or out of reach is laid down again on the ground ahead, upwind.
 // Never in the sea (the terrain's shore rule, groundY < 1.6, and world.isLand) and never through a wall (walls2d). ?litter=off turns it off, ?litter=N sets the count.
 import * as THREE from 'three';
+import { pitchDepth, PALME_C, PALME_TH, PALME_S, PALME_R } from './stadium-ground.js';   // the Barbera's and the Palme's playing areas: kept clear
 
 const TAU = Math.PI * 2;
 // kind: atlas cell, size in metres [min, max], drag (how fast it takes the wind), fall speed in the air, the gust it needs to move, lift (how readily it leaves the ground), flutter
@@ -105,7 +106,10 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
   const pickKind = () => { let r = rnd() * KW; for (const k of KINDS) if ((r -= k.w) <= 0) return k; return KINDS[0]; };
   const P = [];
   for (let i = 0; i < N; i++) P.push({ k: KINDS[0], s: 0.2, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, air: false, ph: rnd() * TAU, live: false });
-  const dry = (x, z) => groundY(x, z) > 1.6 && (!isLand || isLand(x, z));   // the terrain's own shore rule (as props.js shore())
+  const ca = Math.cos(PALME_TH), sa = Math.sin(PALME_TH);
+  const onPitch = (x, z) => { if (pitchDepth(x, z) >= 0) return true;   // the Barbera: pitch and track
+    const dx = x - PALME_C[0], dz = z - PALME_C[1], s = dx * ca + dz * sa, t = -dx * sa + dz * ca, sc = Math.max(-PALME_S / 2, Math.min(PALME_S / 2, s)); return Math.hypot(s - sc, t) < PALME_R; };   // the Stadio delle Palme's oval
+  const dry = (x, z) => groundY(x, z) > 1.6 && (!isLand || isLand(x, z)) && !onPitch(x, z);   // the terrain's own shore rule (as props.js shore()), and never on the stadium grass
   // nothing in the way from (ax, az) to (bx, bz): no wall segment crosses the line
   const clearLine = (ax, az, bx, bz) => !walls2d.some(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), s => {
     const d1x = bx - ax, d1z = bz - az, d2x = s[2] - s[0], d2z = s[3] - s[1], den = d1x * d2z - d1z * d2x; if (Math.abs(den) < 1e-9) return false;
