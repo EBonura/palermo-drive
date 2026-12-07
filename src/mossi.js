@@ -6,7 +6,7 @@ import { MOVES, POOL, STYLE_NAME } from './sfida-rules.js';
 import { garage, TREES } from './garage.js';
 
 const KEY = 'pd.sfida.moves', WINS = 'pd.sfida.wins';
-export const KIT = ['buaffa', 'timpulata', 'timpesta', 'finta'];   // the four on before the player picks, of those owned
+export const KIT = ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'];   // the four on before the player picks, of those owned
 const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* kept for this visit only */ } };
 
@@ -14,6 +14,7 @@ const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 export const DESC = {
   buaffa: ['Na buaffa rapida. Nun costa nenti.', 'A quick slap. Costs nothing.'],
   scuppuluni: ['Un colpu darreri â testa: a tò barra torna cchiù prestu.', 'A flick on the back of the head: your bar comes back sooner.'],
+  arriviessa: ['Na buaffa â riversa, cô dorsu râ manu.', 'A backhand slap.'],
   timpulata: ['Na timpulata forti.', 'A big slap.'],
   timpesta: ['Tri timpulati una arreri l’àutra.', 'Three slaps in a row.'],
   finta: ['Fai finta: iddu s’allanca e trùppica.', 'A feint: he lunges past and trips.'],
@@ -21,11 +22,10 @@ export const DESC = {
   abbanniata: ['Abbanni comu ô mercatu: pigghia a tutti.', 'A market cry that hits everyone.'],
   sfuttuta: ['U sfutti davanti a tutti.', 'Mock him in front of everyone.'],
   clacsonata: ['U clacson rô tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
-  rifiatu: ['Pigghi sciatu: +4 pacienza, +3 sciatu.', 'Catch your breath: +4 patience, +3 breath.'],
+  rifiatu: ['Pigghi ciatu: +4 pacienza, +3 ciatu.', 'Catch your breath: +4 patience, +3 breath.'],
 };
 // how a move is unlocked (none: from the start). it/en: what the screen says to do
 export const UNLOCK = {
-  timpulata: { s: ['Garage', 'Garage'], cafudda: 'timpulata', it: 'A Timpulata nô Garage, Puteri', en: 'The Timpulata in Garage, Powers' },
   timpesta: { s: ['Garage', 'Garage'], cafudda: 'tempiesta', it: 'A Tempiesta nô Garage, Puteri', en: 'The Tempiesta in Garage, Powers' },
   clacsonata: { s: ['Garage', 'Garage'], horn: true, it: 'Un clacson nô Garage, Sonu', en: 'A horn in Garage, Sound' },
   taliata: { s: ['1 sciarra', '1 win'], wins: 1, it: 'Vinci na sciarra', en: 'Win a fight' },

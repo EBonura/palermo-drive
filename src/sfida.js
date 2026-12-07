@@ -89,10 +89,11 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-root { --u: clamp(1px, min(calc(100vw / 844), calc(100vh / 390)), 1.25px); --pk: #e8559a; --am: #f5a9c9; --gd: #ffcf4a; --ink: #120a0e; --well: #3a2530; font-family: var(--pd-cond); }
 .sf-root button { font: inherit; color: inherit; margin: 0; cursor: pointer; touch-action: manipulation; }
 .sf-help, .sf-mark { display: none !important; }
-.sf-turn { position: absolute; top: max(calc(12 * var(--u)), env(safe-area-inset-top)); right: calc(-14 * var(--u)); display: flex; transform: skewX(-12deg); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--ink); transition: transform .15s, opacity .15s; }
-.sf-turn[hidden] { display: flex; opacity: 0; transform: skewX(-12deg) translateX(40%); }
-.sf-turn b { background: var(--pk); color: var(--ink); font: 700 calc(20 * var(--u))/calc(34 * var(--u)) var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; padding: 0 calc(14 * var(--u)); white-space: nowrap; }
-.sf-turn span { background: var(--ink); color: #fff; font: 600 calc(12.5 * var(--u))/calc(34 * var(--u)) var(--pd-cond); letter-spacing: .16em; text-transform: uppercase; padding: 0 calc(30 * var(--u)) 0 calc(12 * var(--u)); white-space: nowrap; }
+/* whose turn: a tab on top of the bottom strip (the owner, 7 Dec 2026) */
+.sf-turn { grid-column: 1 / -1; justify-self: center; width: calc(440 * var(--u)); display: flex; margin-bottom: calc(-6 * var(--u)); transition: transform .15s, opacity .15s; }
+.sf-turn[hidden] { display: flex; opacity: 0; transform: translateY(calc(8 * var(--u))); }
+.sf-turn b { background: var(--pk); color: var(--ink); font: italic 800 calc(14 * var(--u))/calc(22 * var(--u)) var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; padding: 0 calc(10 * var(--u)); white-space: nowrap; }
+.sf-turn span { background: var(--ink); color: #fff; font: 600 calc(10 * var(--u))/calc(22 * var(--u)) var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; padding: 0 calc(18 * var(--u)) 0 calc(10 * var(--u)); white-space: nowrap; }
 .sf-turn.foe b { background: #fff; }
 .sf-dock { position: absolute; left: 50%; bottom: max(calc(8 * var(--u)), env(safe-area-inset-bottom)); width: calc(780 * var(--u)); margin-left: calc(-390 * var(--u)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(6 * var(--u)); transform: skewX(-12deg); transform-origin: 50% calc(24 * var(--u)); pointer-events: auto; }
 /* the moves: a fan of slanted ink banners beside your fighter (the owner, 7 Dec 2026, after Persona 5: "quite sick"; no pink slash behind, a border on each,
@@ -138,9 +139,9 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) .k { background: var(--pk); color: #fff; }
 .sf-card:disabled { cursor: default; filter: drop-shadow(calc(5 * var(--u)) calc(5 * var(--u)) 0 rgba(232,85,154,.35)); } .sf-card:disabled .tx { opacity: .45; }
 .sf-panel.wait .sf-card:not(.picked) { pointer-events: none; } .sf-panel.wait .sf-card:not(.picked) .tx { opacity: .5; }
-.sf-plate.you { position: relative; height: calc(70 * var(--u)); box-sizing: border-box; background: var(--ink); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); display: grid; align-items: center; }
+.sf-plate.you { position: relative; height: calc(46 * var(--u)); box-sizing: border-box; background: var(--ink); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); display: grid; align-items: center; }
 /* one strip (the owner, 7 Dec 2026): you, then health, the ATB bar and Ciatu stacked, then Scappuatta */
-.sf-plate.you { grid-column: 1 / -1; grid-template-columns: calc(62 * var(--u)) minmax(0, 1fr) calc(130 * var(--u)); column-gap: calc(14 * var(--u)); padding-right: calc(10 * var(--u)); }
+.sf-plate.you { grid-column: 1 / -1; justify-self: center; width: calc(440 * var(--u)); grid-template-columns: calc(44 * var(--u)) minmax(0, 1fr) calc(92 * var(--u)); column-gap: calc(10 * var(--u)); padding-right: calc(6 * var(--u)); }   /* slim (the owner, 7 Dec 2026: "WAAAAAAY too big") */
 .sf-plate.hit { animation: sf-shake .32s; }
 .sf-who { align-self: stretch; background: var(--pk); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(4 * var(--u)); }
 .sf-who b { font: 700 calc(28 * var(--u))/.8 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; }
@@ -163,6 +164,14 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-pips i.on { background: var(--pk); border-color: var(--pk); }
 .sf-root .sf-flee { position: relative; overflow: hidden; height: calc(44 * var(--u)); box-sizing: border-box; padding: 0; border: calc(2 * var(--u)) solid #fff; background: var(--ink); color: #fff; font: italic 800 calc(19 * var(--u))/1 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; }
 .sf-flee i { position: absolute; left: 0; bottom: 0; height: calc(4 * var(--u)); width: 0; background: var(--pk); }
+.sf-plate.you .sf-who b { font-size: calc(20 * var(--u)); } .sf-plate.you .sf-who span { display: none; }
+.sf-plate.you .sf-bars { column-gap: calc(6 * var(--u)); row-gap: calc(3 * var(--u)); grid-template-columns: minmax(0, 1fr) calc(52 * var(--u)); }
+.sf-plate.you .sf-ticks { height: calc(8 * var(--u)); gap: calc(1.5 * var(--u)); }
+.sf-plate.you .sf-num { font-size: calc(15 * var(--u)); } .sf-plate.you .sf-num small { font-size: calc(10 * var(--u)); }
+.sf-plate.you .sf-atb { height: calc(4 * var(--u)); }
+.sf-plate.you .sf-rdy { font-size: calc(9 * var(--u)); letter-spacing: .1em; } .sf-plate.full .sf-rdy { padding: calc(2 * var(--u)) calc(4 * var(--u)); }
+.sf-plate.you .sf-lab { font-size: calc(9 * var(--u)); } .sf-plate.you .sf-pips { gap: calc(4 * var(--u)); } .sf-plate.you .sf-pips i { width: calc(6 * var(--u)); height: calc(6 * var(--u)); }
+.sf-root .sf-plate.you .sf-flee { height: calc(32 * var(--u)); font-size: calc(14 * var(--u)); border-width: calc(1.5 * var(--u)); }
 .sf-home { grid-column: 1 / -1; position: relative; height: calc(48 * var(--u)); display: none; }
 .sf-dock.homing .sf-home { display: block; }
 .sf-home .rail { position: absolute; left: 0; right: 0; top: calc(12 * var(--u)); height: calc(24 * var(--u)); box-sizing: border-box; background: var(--ink); border: calc(2 * var(--u)) solid #fff; }
@@ -379,11 +388,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function build() {
     const d = S.duel, tk = [12.5, 25, 37.5, 62.5, 75, 87.5].map(v => `<i class="tk" style="left:${v}%"></i>`).join('');
     root.innerHTML = `
-      <div class="sf-turn" hidden><b></b><span></span></div>
       <div class="sf-foes"></div>
       <div class="sf-tapper"></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
       <div class="sf-fan"><div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div></div>
       <div class="sf-dock">
+        <div class="sf-turn" hidden><b></b><span></span></div>
         <div class="sf-home"><span class="verb"></span><div class="rail">${tk}<i class="fl l"></i><i class="fl r"></i><i class="zone"></i><i class="good" style="left:22.5%;width:17.5%"></i><i class="gold" style="left:40%;width:10%"></i><i class="gold" style="left:50%;width:10%"></i><i class="good" style="left:60%;width:17.5%"></i><i class="mk l"></i><i class="mk r"></i></div><span class="dia"><span></span></span></div>
         <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span><div class="sf-meter"><span class="sf-lab">${esc(T('Ciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div></div><button class="sf-flee" type="button">${esc(T('Scappuatta', 'Run'))}<i></i></button></div>
       </div>`;
@@ -769,7 +778,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     else qteResult(T('Prestu!', 'Too early!'), 'miss');
     const n = ev.hits[k], p = chest(def), strong = ev.m > 1, weak = ev.m < 1, big = strong || MOVES[ev.move].big, r = rulesOf(def);
     if (isYou(def)) S.shownYou = Math.max(r.pac, S.shownYou - n); else def.shown = Math.max(r.pac, def.shown - n);
-    const sub = !last ? '' : strong ? T('Forti!', 'Strong!') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 sciatu', '−1 breath') : '';
+    const sub = !last ? '' : strong ? T('Forti!', 'Strong!') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 ciatu', '−1 breath') : '';
     pop(p.x, p.y + 0.55, p.z, `−${n}`, sub, (strong && last ? 'strong ' : weak ? 'weak ' : '') + (isYou(def) ? 'theirs' : 'mine'));
     burst(p, big);
     const o = animOf(def); o.f = Math.max(-0.9, o.f - (big ? 0.55 : 0.3)); tw(o, 'f', 0, 0.45, k => 1 - (1 - k) * (1 - k));

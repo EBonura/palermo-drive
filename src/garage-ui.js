@@ -38,7 +38,7 @@ const S = {
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stili', 'Style'], gSono: ['Sonu', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Puteri', 'Powers'],
   driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], driverBtn: ['Autista', 'Driver'], random: ['A cummegghé', 'Random'], loading: ['Un mumentu…', 'One moment…'],
   nameL: ['Nomu', 'Name'], nameP: ['Scrivi u tò nomu', 'Type your name'],
-  tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Pi sbluccalla', 'To unlock'], mBreath: ['Sciatu', 'Breath'], mPick: ['Scegghi na mossa pi sta casella', 'Pick a move for this slot'],
+  tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Pi sbluccalla', 'To unlock'], mBreath: ['Ciatu', 'Breath'], mPick: ['Scegghi na mossa pi sta casella', 'Pick a move for this slot'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Peḍḍi', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagghi', 'Style'], sHairCol: ['Culuri', 'Colour'], sBeard: ['Vaibba', 'Beard'],
   sGlasses: ['Occhiali', 'Glasses'], sHat: ['Cappeḍḍu', 'Hat'], sHatCol: ['Culuri rû cappeḍḍu', 'Hat colour'], sTop: ['Magghia', 'Top'], sTopCol: ['Culuri râ magghia', 'Top colour'],
@@ -875,7 +875,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   // ---- Mossi (the owner, 6 Dec 2026: "a Mossi row in Autista"): the four on as slots on top, every move below; a slot chosen, a move pressed goes in it
   const mslot = () => (/^m[0-3]$/.test(D.rail) ? +D.rail[1] : 0);   // the slot being filled: the section tab chosen
   function paintMoves() {
-    const L = li(), lo = mossi.loadout(), room = bandRoom(), cols = 5, W = Math.floor((room - (cols - 1) * 10) / cols), H = 44;
+    const L = li(), lo = mossi.loadout(), room = bandRoom(), cols = Math.ceil(POOL.length / 2), W = Math.floor((room - (cols - 1) * 10) / cols), H = 44;
     const card = (key, x, y, w, h, id, tag, tagIn, pressed, locked) => targa({ key, x, y, w, h, pic: `<b class="gx-ic">${mossi.styleIcon(MOVES[id].style)}</b>`, name: mossi.moveName(id, L), tag, tagIn, pressed, locked, fit: tagIn });
     let html = '';
     POOL.forEach((id, k) => {
