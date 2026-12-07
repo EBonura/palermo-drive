@@ -17,6 +17,7 @@ import { zone } from './hud.js';
 import { li as langIdx } from './lang.js';   // one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
 import { createCanotti } from './police-canotti.js';   // the police boats that go after a lapa on its floats (the cars stop at the shore)
+import { createHeli } from './police-heli.js';   // the helicopter that goes after a lapa flying away on its wings
 
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // Math.hypot boxes a number per call (docs/PERF.md)
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -257,6 +258,7 @@ export function createPolice(env, T) {
 
   // ---------- the canotti (src/police-canotti.js) ----------
   const canotti = createCanotti({ scene: env.scene, car, sea, T, slotTarget, los, peds: () => peds });
+  const heli = createHeli({ scene: env.scene, car, T, los, groundY: T.groundY, peds: () => peds });
 
   // ---------- HUD ----------
   const css = document.createElement('style');
@@ -337,7 +339,7 @@ export function createPolice(env, T) {
     card.innerHTML = `<h3>T’INCUCCIARU!</h3><p>${line}</p><div class="fine">${fine > 0 ? 'MULTA −€' + fine : 'MULTA €0 · SEI AL VERDE'}</div><button type="button"><i class="pdk" data-k="A"></i><span>${langIdx() ? 'Let’s go' : 'Amunì'}</span></button>`;
     sfx('bust'); card.classList.remove('off'); card.classList.add('on'); busted = 4.2; grace = 9; heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0;
     for (const v of pursuers()) disengage(v);
-    canotti.release();
+    canotti.release(); heli.release();
     try { dispatchEvent(new CustomEvent('pd-busted', { detail: { fine } })); } catch (e) { /* no events */ }
   }
 
@@ -393,6 +395,7 @@ export function createPolice(env, T) {
       } else c.prevD = hyp(v.x - last.x, v.z - last.z);
     }
     if (canotti.look()) any = true;   // a canotto sees the lapa too
+    if (heli.look()) any = true;   // so does the helicopter, from up there
     seen = any;
     if (any) spotted();
     if (mobArea >= 0) for (const v of ps) if (!v.fly && areaId(v.x, v.z) === mobArea) v.stopT = Math.max(v.stopT || 0, 0.4);   // inside the quarter that hunts you: the police stand and wait
@@ -417,7 +420,8 @@ export function createPolice(env, T) {
     if (busted <= 0 && grace <= 0 && lv > 0) {
       let n = 0; for (const v of ps) if (!v.fly && v.cop.los && hyp(v.x - car.x, v.z - car.z) < 9.5) n++;   // in sight: not through a wall from the next street
       n += canotti.near(9.5);   // stopped among the canotti on the water is the same
-      if (n > 0 && sp < 3.5 && !(car.agl > 3)) { bustT += dt * (1 + 0.4 * (n - 1)); if (bustT >= 2.2) bust(); } else bustT = Math.max(0, bustT - dt * 0.5);
+      const air = car.agl > 3 && heli.near(13) && sp < 9;   // up in the air: hovering slowly beside the helicopter is the same
+      if ((n > 0 && sp < 3.5 && !(car.agl > 3)) || air) { bustT += dt * (1 + 0.4 * Math.max(0, n - 1)); if (bustT >= (air ? 3 : 2.2)) bust(); } else bustT = Math.max(0, bustT - dt * 0.5);
     }
     // reinforcements
     if (lv > 0 && (seen || unseenT <= HIDE_S || (!armed && time < startT + 15)) && mobArea < 0 && !canotti.active() && time >= startT && time >= nextSpawn && ps.length < Math.min(MAXCOPS, lv)) {   // once they have lost you no new cars come
@@ -482,14 +486,16 @@ export function createPolice(env, T) {
     sirenUpdate(near, pan);
     mobMark.place(mobs());
     canotti.update(dt, level(), mobArea >= 0 || busted > 0 || time < startT);
+    heli.update(dt, level(), mobArea >= 0 || busted > 0);
     glow(fx);
     canotti.glow(fx, night, time);
+    heli.glow(fx, night, time);
     drawHud();
   }
   // the lapa is frozen while the busted card is up (120 Hz hook from traffic.collidePlayer)
   function collide(pc) { if (busted > 0) { pc.vx = pc.vz = pc.w = pc.vf = 0; } }
 
-  if (location.search.includes('debug')) window.pdPolice = { stat, vs, chaos, level, mobs, canotti };   // test hook
+  if (location.search.includes('debug')) window.pdPolice = { stat, vs, chaos, level, mobs, canotti, heli, heat: () => heat };   // test hook
   return {
     update, drive, chaos, aim: () => last, collide, isCop, makeCop, engage,
     stat, heat: () => heat, level, isNight: () => night,
