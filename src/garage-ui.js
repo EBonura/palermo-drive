@@ -40,7 +40,7 @@ const S = {
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stili', 'Style'], gSono: ['Sonu', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Puteri', 'Powers'],
   driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], get driverBtn() { return picciuattu(); }, random: ['A cummegghé', 'Random'], loading: ['Un mumentu…', 'One moment…'],
   nameL: ['Nomu', 'Name'], nameP: ['Scrivi u tò nomu', 'Type your name'],
-  tMastria: ['Mastrìa', 'Skills'], kPts: ['Rispettu', 'Respect'], kEarn: ['Vinci sciarri pi aviri rispettu: 1 + 1 pi ogni nemicu abbattutu.', 'Win fights to earn respect: 1 + 1 for each foe beaten.'], kLearn: ['Amprenni', 'Learn'], kHave: ['Amparata', 'Learned'],
+  tMastria: ['Sciarra', 'Sciarra'], kPts: ['Rispettu', 'Respect'], kEarn: ['Vinci sciarri pi aviri rispettu: 1 + 1 pi ogni nemicu abbattutu.', 'Win fights to earn respect: 1 + 1 for each foe beaten.'], kLearn: ['Amprenni', 'Learn'], kHave: ['Amparata', 'Learned'],
   tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Pi sbluccalla', 'To unlock'], mBreath: ['Ciatu', 'Breath'], mPick: ['Scegghi na mossa pi sta casella', 'Pick a move for this slot'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Peḍḍi', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagghi', 'Style'], sHairCol: ['Culuri', 'Colour'], sBeard: ['Vaibba', 'Beard'],
