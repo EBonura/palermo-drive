@@ -101,6 +101,9 @@ const QUARTIERI = [
   // The towns around Palermo that have tiles (the bake box, docs/TILES.md). Each group sits on its start point below, a road vertex of the world tiles.
   ['Isola delle Femmine', 38.1964148, 13.248103],
   ['Monreale', 38.0821593, 13.2909174], ['Villabate', 38.0779382, 13.441592],
+  // Quartieri players asked for by name that have no OSM place node (Nominatim street positions near their centres, 2026-12-07): the CEP is San Giovanni Apostolo
+  ['CEP', 38.1343635, 13.309708], ['Sperone', 38.0987657, 13.4048986], ['Bonagia', 38.08217, 13.3570882], ['Borgo Vecchio', 38.1282784, 13.3585433],
+  ['Malaspina', 38.1262311, 13.3449665], ['Santa Maria di Gesù', 38.0832869, 13.3796983],
 ];
 
 const SPOTS = [
@@ -184,6 +187,30 @@ SPOTS.push(
   ['Croce Verde (Via Ciaculli)', 38.0695557, 13.4175119],
 );
 SPOTS.push(['Albero Falcone (Via Notarbartolo)', 38.132688, 13.3457466], ["Ulivo di via D'Amelio", 38.1430985, 13.3548153]);   // the two memorial trees (Manny, 6 Dec: fast travel to both): the nearest point of the street in front of each (src/albero-falcone.js)
+// More neighbourhood pins (a player asked for "il CEP", 2026-12-07): the quartieri above that still had no pin of their own, and a few spots people name. Nominatim/OSM positions
+// on a street or square; the start snaps to the nearest road. After the points above so no earlier number moves.
+SPOTS.push(
+  ['CEP (Via Filippo Paladini)', 38.1343635, 13.309708, 'CEP'],
+  ['Sperone (Via Sperone)', 38.0987657, 13.4048986, 'Sperone'],
+  ['Bonagia (Via dell\'Antilope)', 38.08217, 13.3570882, 'Bonagia'],
+  ['Borgo Vecchio (Piazza Borgo Vecchio)', 38.1282784, 13.3585433, 'Borgo Vecchio'],
+  ['Malaspina (Via Malaspina)', 38.1262311, 13.3449665, 'Malaspina'],
+  ['Santa Maria di Gesù', 38.0832869, 13.3796983, 'Santa Maria di Gesù'],
+  ['Sferracavallo (Piazza Sferracavallo)', 38.1982151, 13.276741, 'Sferracavallo'],
+  ['Vergine Maria (Via Vergine Maria)', 38.1645887, 13.3693414, 'Vergine Maria'],
+  ['Acquasanta', 38.1453985, 13.3674078, 'Acquasanta'],
+  ['San Lorenzo (Stazione San Lorenzo Colli)', 38.1627654, 13.3167936, 'San Lorenzo'],
+  ['Pallavicino', 38.1725334, 13.3276181, 'Pallavicino'],
+  ['Palasport Fondo Patti', 38.1914062, 13.3177749],
+  ['Sampolo (Via Sampolo)', 38.1380508, 13.3533918, 'Quartiere Matteotti'],
+  ['Villaggio Santa Rosalia (Piazza Montegrappa)', 38.1026193, 13.3522629, 'Villaggio Santa Rosalia'],
+  ['Villa Tasca', 38.0994289, 13.3290336],
+  ['Pagliarelli', 38.0899919, 13.3311531, 'Pagliarelli'],
+  ['Guadagna', 38.0984238, 13.3688168, 'Guadagna'],
+  ['Castello di Maredolce', 38.0923753, 13.387409, 'Settecannoli'],
+  ['Romagnolo', 38.1046408, 13.3886051, 'Romagnolo'],
+  ['Pomara', 38.0846449, 13.4341895, 'Pomara'],
+);
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('view');
