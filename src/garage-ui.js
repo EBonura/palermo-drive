@@ -348,6 +348,7 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 .gx-sub button { flex: 0 0 auto; height: calc(var(--u) * 26); padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; font: 700 calc(var(--u) * 14)/1 var(--pd-cond); opacity: .62; }
 .gx-sub button[aria-pressed=true] { border-bottom-color: #f48fbc; opacity: 1; }
 #pd-ui .pd-screen .gx-root.side .gx-rail .gx-rnd { margin-left: auto; display: inline-flex; align-items: center; gap: .35em; height: calc(var(--u) * 24); padding: 0 calc(var(--u) * 8); border: 0; border-radius: calc(var(--u) * 4); background: rgba(20,12,17,.6); box-shadow: inset 0 0 0 1px var(--ln); font: 700 calc(var(--u) * 12.5)/1 var(--pd-cond); opacity: .9; }
+#pd-ui .pd-screen .gx-root .gx-band > .gx-obrnd { position: absolute; z-index: 1; right: calc(var(--pad-r) + var(--u) * 20); top: calc(var(--u) * 8); display: inline-flex; align-items: center; gap: .35em; height: calc(var(--u) * 24); padding: 0 calc(var(--u) * 8); border: 0; border-radius: calc(var(--u) * 4); background: rgba(20,12,17,.6); box-shadow: inset 0 0 0 1px var(--ln); font: 700 calc(var(--u) * 12.5)/1 var(--pd-cond); opacity: .9; }
 #pd-ui .pd-screen .gx-root.side .gx-body { left: calc(var(--u) * 12); top: calc(var(--u) * 40); }
 #pd-ui .pd-screen .gx-root.side .gx-grid.gx-two .gx-card { height: calc(var(--u) * 50); }
 /* the stats: six rows, 15 ticks each (pink yours, cyan what the node in focus would add, outlined orange what it would take) */
@@ -678,7 +679,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
     if (document.activeElement !== elNameIn) elNameIn.value = readName();
     const act = (k, t) => `<button class="gx-act" data-nav data-gx="${k}" type="button"><i class="pdk" data-k="Y"></i><span>${esc(t)}</span></button>`;
-    elSide.innerHTML = (step === 4 && ob ? act('rndlook', tr('random')) : step === 3 && !play ? act('drrnd', tr('random')) : '');
+    elSide.innerHTML = (step === 3 && !play ? act('drrnd', tr('random')) : '');
     $('.gx-drag').textContent = '⟲ ' + tr('drag');
   }
   function paintTree() {   // Mezzi: Targa cards 126 x 44, five columns 141 apart (690 across, as the four of 162 were before the bus), rows 49
@@ -740,7 +741,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     const v = vehicleById(sel);
     const gifts = ob.gift ? `<b>${esc(tr('obPick'))}</b><div class="gx-grid">${OB_GIFTS.map(([p, id, label]) => { const o = partById(p).opts.find(x => x.id === id), on = !!pending && pending.part === p && pending.id === id; return `<button class="gx-card" data-nav data-gx="gift:${p}:${id}" aria-pressed="${on}" type="button"><span>${esc(label[li()])}</span><span class="gx-tag"><s>${eur(o.price)}</s> ${esc(tr('obFree'))}</span></button>`; }).join('')}</div>` : '';
     const tab = ob.gift ? (ob.rideTab || 'gift') : 'paint';
-    elBand.innerHTML = (ob.gift ? railBtns([['gift', tr('obGiftTab'), tab === 'gift'], ['paint', tr('livery'), tab === 'paint']]) : '')
+    // A cummegghé where the Garage has it (the owner, 7 Dec 2026): the right end of the row over the colours, not floating over the workshop
+    const rnd = `<button class="gx-rnd gx-obrnd" data-nav data-gx="rndlook" type="button"><i class="pdk" data-k="Y"></i>${esc(tr('random'))}</button>`;
+    elBand.innerHTML = (ob.gift ? railBtns([['gift', tr('obGiftTab'), tab === 'gift'], ['paint', tr('livery'), tab === 'paint']]) : '') + rnd
       + `<div class="gx-body gx-obpaint${ob.gift ? '' : ' wide'}">${tab === 'gift' ? gifts : paintColour()}</div>`;
     elBand.dataset.key = 'ob:ride:' + tab;
   }
