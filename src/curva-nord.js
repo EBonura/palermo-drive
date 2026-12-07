@@ -29,7 +29,8 @@ const DESIGNS = [
     for (let y = 0; y < 3; y++) { g.fillStyle = y % 2 ? PINK : BLACK; g.fillRect(0, h * 0.58 + y * h * 0.14, w, h * 0.14 + 1); }   // the lower tier: no words, it is half hidden from the pitch
   } },
   { strip: 'UNNI VAI TU, NUÀUTRI CU TIA', paint(g, w, h) {
-    g.fillStyle = WHITE; g.fillRect(0, 0, w, h * 0.5); word(g, 'SEMPRI CCÀ', w / 2, h * 0.26, h * 0.38, w * 0.86, BLACK);
+    g.fillStyle = BLACK; g.fillRect(0, 0, w, h * 0.5); for (let x = 0; x < w; x += 8) { g.fillStyle = (x / 8) % 2 ? PINK : WHITE; g.fillRect(x, 0, 8, 2); g.fillRect(x, h * 0.5 - 2, 8, 2); }
+    word(g, 'ROSANERO', w / 2, h * 0.26, h * 0.36, w * 0.82, PINK);
     for (let y = 0; y < 3; y++) for (let x = 0; x < w / 8; x++) { g.fillStyle = (x + y) % 2 ? PINK : BLACK; g.fillRect(x * 8, h * 0.58 + y * h * 0.14, 8, h * 0.14 + 1); }
   } },
 ];
