@@ -343,7 +343,7 @@ export function createOnline(env) {
   function buildWheel() {
     const l = wheelLang();
     return CATEGORIES.map(c => ({
-      label: c[l], icon: c.icon,
+      id: c.id, label: c[l], icon: c.icon,
       items: [...c.phrases.map(i => ({ label: PHRASES[i], onPick: () => say(i) })), ...(c.drinks || []).map(k => ({ label: KIND_NAME[l][k], tag: priceTag(), onPick: () => { offer(k); } }))],
     }));
   }
@@ -513,6 +513,7 @@ export function createOnline(env) {
     if (!wheel.isOpen) return;
     if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'Escape') wheel.close(); else wheel.back(); }
     else if (/^(Digit|Numpad)[1-8]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); wheel.pick(+e.code.slice(-1) - 1); }
+    else if (e.code === 'Tab' || e.code === 'Period' || e.code === 'Comma') { e.preventDefault(); e.stopImmediatePropagation(); wheel.step(e.code === 'Comma' || e.shiftKey ? -1 : 1); }   // the categories' ring: Tab (Shift back), or , and . (the pad's LB and RB, src/gamepad.js)
   }, true);
   // ---------- a drink for somebody close by ----------
   // Giver: picks cicchetto or birra, the nearest visible player within OFFER_R gets an OFFER and a card with Accetta / Un mi va. On ACCEPT the
