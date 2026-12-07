@@ -7,7 +7,7 @@ export const PHRASES = [
   'ciao sagnò',
   'fraaaagola',
   'tu puazzu offriri un cottel?',
-  'sagnu mio ra me vita',
+  'sagnu mio râ me vita',
   'ue cucì appo’?',
   'chi ssi rici?',
   'talè cu c’è',
