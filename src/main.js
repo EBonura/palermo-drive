@@ -1059,6 +1059,7 @@ for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventLi
 if (['spot', 'campos', 'debug', 'play', 'bench', 'sfida'].some(k => params.has(k))) game.state = 'play';
 sfida = createSfida({ scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: contact => slap.start(contact), parked: () => onFoot ? lastVehiclePose : null, sweep: (x, z, r) => propsApi.sweep?.(x, z, r) || 0, fixed: (x, z, r) => !!propsApi.fixedWithin?.(x, z, r), traffic, game });
 if (window.game) window.game.sfida = sfida;
+game.inSfida = () => !!sfida?.active();   // the call cards wait while a Sciarra is open (src/mission-director.js)
 if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a fixed test ring, on the lawn of Piazza Magione unless sfidaat says where (x, z from proj) and which way the fighters face (degrees)
   const type = params.get('sfida') || 'picciottu', at = (params.get('sfidaat') || '').split(',').map(Number);
   const [x0, z0] = at.length >= 2 && Number.isFinite(at[0]) && Number.isFinite(at[1]) ? at : [776, 156], deg = Number.isFinite(at[2]) ? at[2] : 0;   // the lawn of Piazza Magione (src/dancehall.js SPOT): open, flat and quiet by day

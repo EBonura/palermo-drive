@@ -4,7 +4,7 @@
 // the lapa and rings: the call card (src/call-card.js) says who it is, where, and what it pays. Answer, and the caller is at their place, with the route to them; ignore it and
 // nothing is lost. The encounters (the pen sellers, the races, the rave, the landfill, the pubs) are not jobs: they stay at their places and never ring.
 // A circle on the ground asks too: stopping in an encounter's (a pub, a race, the rave...) brings up the same card, and it starts only on a yes (knock).
-// createDirector(X, { slots, fares, card }) -> { update(dt, idle), knock(slot, offer), taken(), cancel(), add(type, find), place(kind, far, ok), face(slot), state }
+// createDirector(X, { slots, fares, card }) -> { update(dt, idle, sfida), knock(slot, offer), taken(), cancel(), add(type, find), place(kind, far, ok), face(slot), state }
 //   A new job type is one module that calls director.add (and, when it runs its own event, sets X.kinds[kind] = { start(slot), update(dt), stop(), tick(dt) }): see docs/missions-director.md.
 //   X.offer is the slot whose call was answered: src/event-calls.js puts a caller on a job's kerb only for that one.
 // Test link: ?call rings 3 s after the start instead of FIRST (and ?call=<type> asks for that type first: food, fare, urgent or one a module added; &street makes every ride one from anywhere).
@@ -79,12 +79,15 @@ export function createDirector(X, { slots, fares, card }) {
   const drop = () => { st.offer?.drop?.(); if (X.offer) { X.offer = null; X.guide.off(); } st.offer = st.slot = null; st.mode = 'wait'; st.t = 0; };
   const unask = () => { if (asking) { asking = null; card.hide(); } };
   // called every frame the lapa stands in a circle. A no, or no answer, holds that one back (X.held) until the lapa has left
+  let held = false;   // a Sciarra is open (src/sfida.js): no call rings or knocks over it, one that was ringing goes away as if let ring out, and the rest waits for the end
   function knock(slot, o) {
-    if (asking?.slot === slot || X.held === slot) return;
+    if (held || asking?.slot === slot || X.held === slot) return;
     if (st.mode === 'ring') drop();
     asking = { slot, x: car.x, z: car.z }; card.show({ ...o, secs: RING });
   }
-  function update(dt, idle) {
+  function update(dt, idle, sfida = false) {
+    held = sfida;
+    if (held) { unask(); if (st.mode === 'ring') { card.hide(); drop(); } return; }
     if (asking) {
       if (!idle || Math.hypot(car.x - asking.x, car.z - asking.z) > 12) unask();   // driven away: nothing is said
       else {
