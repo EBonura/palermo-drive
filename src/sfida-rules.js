@@ -43,7 +43,7 @@ export const MOVES = {
 // lines: [it, en] said at the start, when they win and when they lose
 export const TYPES = {
   picciottu: {
-    it: 'Picciottu', en: 'Picciotto', the: ['U picciottu', 'The picciotto'], variants: ['ragazzo', 'tuta'], style: 'manu', pac: 28, atb: 3.1, cycle: ['buaffa', 'vuciata', 'timpuluni'],
+    it: 'Picciuattu', en: 'Picciuattu', the: ['U picciuattu', 'The picciuattu'], variants: ['ragazzo', 'tuta'], style: 'manu', pac: 28, atb: 3.1, cycle: ['buaffa', 'vuciata', 'timpuluni'],
     hello: ['E allura? Facemu na sfida!', 'Well then? Let’s settle it!'], won: ['E chistu fussi u sfidanti?', 'And that was the challenger?'], lost: ['Bbonu, bbonu, mi nni vaju!', 'Fine, fine, I am going!'],
   },
   // two more kinds of people who fight back (joiners and the second and third foe of a street fight are one of the three at random)
