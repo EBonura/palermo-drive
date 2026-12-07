@@ -654,48 +654,120 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     box(mb, 0.85, onHeap(H, 0.85, 0.35, 0.25), 0.35, 0.3, 0.38, 0.24, 0.3, 1); crate(mb, -0.9, onHeap(H, -0.9, 0.5, 0.25), 0.5, 1.1, '#4f8a4a');
     scraps(mb, 8, 0, 0, 1.5, 1.2, 17); bottlesOn(mb, 4, 0, 0, 1.4, 17); def('bag_pile3', mb, { dbl: true }); }
 
-  // Palermo's cassonetto: the big galvanised grey bin of the RAP, a curved lid, red and white hazard stripes on the corners, a pedal bar. (The green plastic 1100 l bin is the same shape here.)
-  // Wall or kerb behind at -z; the front (+z) faces the street.
-  const cassonetto = (mb, x, col, lidOpen, burnt) => {
-    const body = C(col), dark = body.clone().multiplyScalar(0.62), grime = body.clone().lerp(C('#3a3328'), 0.45);
-    mb.frust(0.12, [x - 0.55, -0.6, x + 0.55, 0.6], 1.12, [x - 0.6, -0.64, x + 0.6, 0.66], body, 0.55, 1);
-    mb.box(x - 0.6, 0.12, -0.64, x + 0.6, 0.32, 0.68, grime, 0.6, 0.8, false);   // the dirty foot
-    for (const u of [-0.3, 0, 0.3]) mb.face(dark, [[x + u - 0.03, 0.35, 0.665], [x + u + 0.03, 0.35, 0.665], [x + u + 0.03, 1.05, 0.67], [x + u - 0.03, 1.05, 0.67]], 1);   // pressed ribs
-    if (!burnt) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {   // hazard stripes on the front corners
-      const y = 0.55 + k * 0.16; mb.face(C(k % 2 ? '#f2f2ee' : '#c8262a'), [[x + s * 0.6, y, 0.672], [x + s * 0.44, y + 0.1, 0.672], [x + s * 0.44, y + 0.2, 0.672], [x + s * 0.6, y + 0.1, 0.672]].map(p => s > 0 ? p : [p[0], p[1], p[2]]), 1); }
-    mb.box(x - 0.45, 0.06, 0.66, x + 0.45, 0.1, 0.78, C('#2a2b2e'), 0.8, 1, false);   // pedal bar
-    for (const s of [-1, 1]) mb.box(x + s * 0.48 - 0.06, 0, 0.45, x + s * 0.48 + 0.06, 0.14, 0.6, TYRE, 1, 1, false);
-    // curved lid across x: five strips round a half barrel, closed or lifted at the front
-    const lid = burnt ? C('#1c1a18') : body.clone().multiplyScalar(0.88), seg = 5, R = 0.66, open = lidOpen || 0;
-    const hinge = [1.12, -0.66];
-    const pt = (i, xx) => { const a = Math.PI * i / seg; let yy = 1.12 + Math.sin(a) * 0.16, zz = -Math.cos(a) * R;   // from the back (-z) over to the front
-      const dy = yy - hinge[0], dz = zz - hinge[1], co = Math.cos(open), si = Math.sin(open); return [xx, hinge[0] + dy * co + dz * si, hinge[1] + dz * co - dy * si]; };
-    for (let i = 0; i < seg; i++) mb.face(lid, [pt(i, x - 0.62), pt(i + 1, x - 0.62), pt(i + 1, x + 0.62), pt(i, x + 0.62)], 0.85 + 0.15 * Math.sin(Math.PI * (i + 0.5) / seg));
-    for (const s of [-1, 1]) { const P = [[x + s * 0.62, 1.12, -0.66]]; for (let i = 0; i <= seg; i++) P.push(pt(i, x + s * 0.62)); mb.face(lid, s > 0 ? P : P.slice().reverse(), 0.75); }
-    return [x - 0.6, -0.64, x + 0.6, 0.66];
+  // Palermo's cassonetto (photos: munnizza/refs/manny-*.png): the AMIA/RAP side-loader, a big black plastic tub on four castors and a steel tube frame,
+  // tapered to the bottom under a thick rim, red and white chevrons on the corners, the light-blue AMIA sticker, the "divieto di sosta" sticker and a few more,
+  // grey with dust and drips. Lid: a flat black one hinged at the back (o.lid 'black', o.open in radians), or the chunky light-blue pair of flaps (o.lid 'blue'),
+  // closed, or with o.open the front flap thrown over and hanging down the front and the back one standing up. o.burnt: a charred shell (o.col), no stickers.
+  // Wall or kerb behind at -z; the front (+z) faces the street. Returns the footprint [x0, z0, x1, z1]; the rim is at CASS_TOP.
+  const CASS_TOP = 1.28;
+  const cassonetto = (mb, x, o = {}) => {
+    const burnt = !!o.burnt, blue = o.lid === 'blue', open = o.open || 0;
+    const body = C(burnt ? (o.col || '#2a2622') : '#2f3033'), rimC = body.clone().multiplyScalar(1.25), steel = C(burnt ? '#3a3632' : '#5b5e61'), dust = C(burnt ? '#57504a' : '#7d7a72');
+    const Y0 = 0.3, Y1 = 1.18, YR = CASS_TOP, HW0 = 0.655, HW1 = 0.71, HD0 = 0.495, HD1 = 0.55, RW = 0.75, RD = 0.6;
+    const hw = y => HW0 + (HW1 - HW0) * (y - Y0) / (Y1 - Y0), hd = y => HD0 + (HD1 - HD0) * (y - Y0) / (Y1 - Y0);
+    // decals: quads a hair off the front (+z) and the side faces, following the taper. lay = the layer (0 on the plastic, 1 over another decal)
+    const F = (col, x0, y0, x1, y1, kb = 1, kt = kb, lay = 0) => { const e = 0.008 + lay * 0.008; mb.face(col, [[x + x0, y0, hd(y0) + e, kb], [x + x1, y0, hd(y0) + e, kb], [x + x1, y1, hd(y1) + e, kt], [x + x0, y1, hd(y1) + e, kt]]); };
+    const S = (s, col, z0, y0, z1, y1, kb = 1, kt = kb, lay = 0) => { const e = 0.008 + lay * 0.008; mb.face(col, [[x + s * (hw(y0) + e), y0, z0, kb], [x + s * (hw(y0) + e), y0, z1, kb], [x + s * (hw(y1) + e), y1, z1, kt], [x + s * (hw(y1) + e), y1, z0, kt]]); };
+    const G = (cB, cT, q) => { for (const [i, c] of [[0, cB], [1, cB], [2, cT], [0, cB], [2, cT], [3, cT]]) mb.vert(q[i], c, 1); };   // quad, bottom colour to top colour
+    const FG = (cB, cT, x0, y0, x1, y1) => G(cB, cT, [[x + x0, y0, hd(y0) + 0.016], [x + x1, y0, hd(y0) + 0.016], [x + x1, y1, hd(y1) + 0.016], [x + x0, y1, hd(y1) + 0.016]]);
+    const SG = (s, cB, cT, z0, y0, z1, y1) => G(cB, cT, [[x + s * (hw(y0) + 0.016), y0, z0], [x + s * (hw(y0) + 0.016), y0, z1], [x + s * (hw(y1) + 0.016), y1, z1], [x + s * (hw(y1) + 0.016), y1, z0]]);
+    // a box in a frame of its own (T maps [u, v, w] to model space): lids and flaps swung on their hinges
+    const tbox = (T, u0, v0, w0, u1, v1, w1, col, kS = 0.8, kT = 1, kB = 0.62) => {
+      const P = (u, v, w, k) => { const q = T(u, v, w); q.push(k); return q; };
+      mb.ctr = T((u0 + u1) / 2, (v0 + v1) / 2, (w0 + w1) / 2);
+      mb.face(col, [P(u0, v0, w1, kT), P(u1, v0, w1, kT), P(u1, v1, w1, kT), P(u0, v1, w1, kT)]); mb.face(col, [P(u0, v0, w0, kB), P(u1, v0, w0, kB), P(u1, v1, w0, kB), P(u0, v1, w0, kB)]);
+      mb.face(col, [P(u0, v0, w0, kS), P(u1, v0, w0, kS), P(u1, v0, w1, kS), P(u0, v0, w1, kS)]); mb.face(col, [P(u0, v1, w0, kS), P(u1, v1, w0, kS), P(u1, v1, w1, kS), P(u0, v1, w1, kS)]);
+      mb.face(col, [P(u0, v0, w0, kS), P(u0, v1, w0, kS), P(u0, v1, w1, kS), P(u0, v0, w1, kS)], 0.9); mb.face(col, [P(u1, v0, w0, kS), P(u1, v1, w0, kS), P(u1, v1, w1, kS), P(u1, v0, w1, kS)], 0.9);
+      mb.ctr = null; };
+    // hinge frame: u along x, v from the hinge line (at z = hz, on the rim) towards dir, w up; swung up by a
+    const hinge = (hz, dir, a) => { const co = Math.cos(a), si = Math.sin(a); return (u, v, w) => [x + u, YR + v * si + w * co, hz + dir * (v * co - w * si)]; };
+
+    // tub, rim
+    mb.frust(Y0, [x - HW0, -HD0, x + HW0, HD0], Y1, [x - HW1, -HD1, x + HW1, HD1], body, 0.62, 1);
+    mb.box(x - RW, Y1, -RD, x + RW, YR, RD, rimC, 0.85, 1.05, true);
+    if (open) mb.face(C('#0b0b0c'), [[x - RW + 0.06, YR + 0.004, -RD + 0.06], [x - RW + 0.06, YR + 0.004, RD - 0.06], [x + RW - 0.06, YR + 0.004, RD - 0.06], [x + RW - 0.06, YR + 0.004, -RD + 0.06]]);   // the mouth
+    for (const u of [-0.47, -0.235, 0, 0.235, 0.47]) F(body, u - 0.022, Y0 + 0.05, u + 0.022, Y1 - 0.03, 1.25, 1.75);   // moulded ribs of the front
+    // dust and drips
+    const dustLo = dust.clone().multiplyScalar(0.8), bodyHi = body.clone().multiplyScalar(0.8), dripC = dust.clone().multiplyScalar(1.05);
+    FG(dustLo, bodyHi, -hw(Y0), Y0, hw(Y0), Y0 + 0.34); for (const s of [-1, 1]) SG(s, dustLo, bodyHi, -HD0, Y0, HD0, Y0 + 0.3);
+    for (const [u, w, len] of [[0.33, 0.035, 0.42], [-0.53, 0.022, 0.3]]) { FG(body, dripC, u - w, Y1 - len, u + w, Y1); mb.face(dripC, [[x + u - w, Y1, RD + 0.008, 1], [x + u + w, Y1, RD + 0.008, 1], [x + u + w * 0.6, YR - 0.01, RD + 0.008, 1.15], [x + u - w * 0.6, YR - 0.01, RD + 0.008, 1.15]]); }
+    SG(1, body, dripC, -0.32, Y1 - 0.5, -0.27, Y1); SG(-1, body, dripC, 0.05, Y1 - 0.35, 0.11, Y1);
+    if (!burnt) {
+      // hazard chevrons on the corners: front (both), sides (at the front edge)
+      const RED = C('#c9272b'), WHT = C('#ecebe6');
+      const band = (P, y0) => { mb.face(WHT, [P(0, y0, 0.92), P(1, y0, 0.92), P(1, y0 + 0.5, 1), P(0, y0 + 0.5, 1)]);
+        for (let k = 0; k < 3; k++) { const yb = y0 + 0.01 + k * 0.165; mb.face(RED, [P(0.5, yb + 0.075, 1, 1), P(1, yb, 1, 1), P(1, yb + 0.08, 1, 1), P(0.5, yb + 0.155, 1, 1), P(0, yb + 0.08, 1, 1), P(0, yb, 1, 1)]); } };
+      for (const s of [-1, 1]) {
+        band((t, y, k, lay = 0) => [x + s * (hw(y) - 0.025 - t * 0.17), y, hd(y) + 0.008 + lay * 0.008, k], 0.62);
+        band((t, y, k, lay = 0) => [x + s * (hw(y) + 0.008 + lay * 0.008), y, hd(y) - 0.03 - t * 0.14, k], 0.62);
+      }
+      // stickers (front): AMIA, divieto di sosta, the small ones, "alza il pedale"
+      const hung = blue && open;   // the blue flap hangs over the top half of the front
+      if (!hung) {
+        F(C('#3db3dc'), -0.4, 1.0, 0.05, 1.11, 0.95, 1, 1); F(C('#f4f6f2'), -0.3, 1.03, -0.1, 1.08, 1, 1, 2); F(C('#1d4f9a'), -0.07, 1.0, 0.05, 1.11, 1, 1, 2); F(C('#e8c531'), -0.4, 1.0, -0.34, 1.11, 1, 1, 2);
+        F(C('#eeeeea'), -0.28, 0.7, -0.08, 0.95, 0.92, 1, 1);
+        const oct = (col, r, lay) => { const P = []; for (let i = 0; i < 8; i++) { const a = TAU * (i + 0.5) / 8, yy = 0.855 + Math.sin(a) * r; P.push([x - 0.18 + Math.cos(a) * r, yy, hd(yy) + 0.008 + lay * 0.008]); } mb.face(col, P); };
+        oct(C('#cf2a2c'), 0.082, 2); oct(C('#2456b8'), 0.06, 3);
+        mb.face(C('#cf2a2c'), [[x - 0.235, 0.895, hd(0.9) + 0.04], [x - 0.22, 0.91, hd(0.9) + 0.04], [x - 0.125, 0.815, hd(0.81) + 0.04], [x - 0.14, 0.8, hd(0.81) + 0.04]].map(p => [p[0], p[1], p[2] - 0.004]));
+        F(C('#3d3d40'), -0.26, 0.715, -0.1, 0.745, 1, 1, 2);
+        F(C('#46a79c'), -0.5, 0.77, -0.34, 0.9, 0.9, 1, 1); F(C('#e3d95a'), -0.48, 0.86, -0.36, 0.885, 1, 1, 2);
+        F(C('#5cbbe6'), -0.02, 0.76, 0.2, 0.87, 0.92, 1, 1); F(C('#d9472f'), 0.01, 0.795, 0.17, 0.835, 1, 1, 2);
+      }
+      F(C('#2d6db3'), -0.36, 0.43, 0.02, 0.52, 0.85, 1, 1); F(C('#cfdc4e'), -0.07, 0.445, 0.0, 0.505, 1, 1, 2); F(C('#e9ecee'), -0.33, 0.455, -0.12, 0.495, 1, 1, 2);
+    }
+    // steel: tube frame under the tub, pedal bar in front, castors on their stalks, the lifting pins on the sides and the pedal rod up to the lid
+    mb.box(x - 0.68, Y0 - 0.06, HD0 - 0.03, x + 0.68, Y0 - 0.015, HD0 + 0.02, steel, 0.6, 0.9, false);
+    for (const s of [-1, 1]) mb.box(x + s * 0.655 - 0.025, Y0 - 0.06, -HD0 - 0.02, x + s * 0.655 + 0.025, Y0 - 0.015, HD0 - 0.03, steel, 0.6, 0.9, false);
+    mb.box(x + 0.12, 0.09, RD - 0.005, x + 0.62, 0.13, RD + 0.04, steel, 0.75, 1.05, false);
+    for (const u of [0.14, 0.6]) mb.face(steel, [[x + u - 0.02, 0.11, RD + 0.02, 0.9], [x + u + 0.02, 0.11, RD + 0.02, 0.9], [x + u + 0.02, Y0 - 0.05, HD0, 0.6], [x + u - 0.02, Y0 - 0.05, HD0, 0.6]]);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) { const wx = x + s * 0.61, wz = t * 0.43 + (s * t > 0 ? 0.03 : -0.02);
+      mb.cylX(wx, 0.1, wz, 0.1, 0.06, 6, TYRE, 1.3, s);
+      mb.face(steel, [[wx + s * 0.036, 0.08, wz - 0.03, 0.8], [wx + s * 0.036, 0.08, wz + 0.03, 0.8], [wx + s * 0.036, Y0 - 0.02, wz + 0.05, 1], [wx + s * 0.036, Y0 - 0.02, wz - 0.05, 1]]); }
+    for (const s of [-1, 1]) mb.cylX(x + s * (hw(1.02) + 0.035), 1.02, 0.02, 0.07, 0.07, 5, steel, 0.8, s);
+    S(1, steel, 0.2, Y0 - 0.05, 0.245, 1.0, 0.75, 1.1, 2);
+
+    // lids
+    if (blue) {
+      const BL = C(burnt ? '#23272a' : '#2f9fd2'), BLd = C(burnt ? '#15181a' : '#1c6f9c'), L = 0.585, th = 0.075;
+      const flap = (T, patt) => { tbox(T, -RW - 0.01, 0, 0, RW + 0.01, L, th, BL, 0.82, 1, 0.7);
+        if (!patt) return; const P = (u, v, k) => { const q = T(u, v, -0.008); q.push(k); return q; }, P2 = (u, v, k) => { const q = T(u, v, -0.02); q.push(k); return q; };
+        mb.face(BLd, [P(-RW + 0.06, 0.07, 0.75), P(RW - 0.06, 0.07, 0.75), P(RW - 0.06, L - 0.06, 1), P(-RW + 0.06, L - 0.06, 1)]);   // the hollow underside, its webs
+        for (let i = 0; i < 6; i++) { const u = -RW + 0.06 + (i + 0.5) * (2 * RW - 0.12) / 6; mb.face(BL, [P2(u - 0.022, 0.07, 0.85), P2(u + 0.022, 0.07, 0.85), P2(u + 0.022, L - 0.06, 1.05), P2(u - 0.022, L - 0.06, 1.05)]); }
+        mb.face(BL, [P2(-RW + 0.06, L * 0.5 - 0.02, 0.9), P2(RW - 0.06, L * 0.5 - 0.02, 0.9), P2(RW - 0.06, L * 0.5 + 0.02, 0.9), P2(-RW + 0.06, L * 0.5 + 0.02, 0.9)]);
+        if (!burnt) mb.face(C('#3b5868'), [P2(-RW + 0.2, 0.012, 0.9), P2(RW - 0.5, 0.012, 0.8), P2(RW - 0.62, 0.075, 0.7), P2(-RW + 0.32, 0.09, 0.8)].map(q => { q[1] += 0; return q; }));   // grime where hands and bags rub
+      };
+      if (open) { flap(hinge(RD + 0.075, -1, 4.57), true); flap(hinge(-RD + 0.03, 1, 1.63), true); }
+      else { flap(hinge(RD, -1, 0), false); flap(hinge(-RD, 1, 0), false);
+        for (const dz of [-0.3, 0.3]) mb.box(x - RW + 0.12, YR + th, dz - 0.2, x + RW - 0.12, YR + th + 0.02, dz + 0.2, BL, 0.9, 1.12, false); }
+    } else {
+      const lidC = burnt ? C('#1c1a18') : C('#242528'), T = hinge(-RD - 0.01, 1, open);
+      tbox(T, -RW - 0.015, 0, 0, RW + 0.015, 2 * RD + 0.035, 0.05, lidC, 0.9, 1.25, 0.6);
+      { const q = (u, v, k) => { const p = T(u, v, 0.058); p.push(k); return p; }; mb.face(dust, [q(-0.55, 0.15, 0.3), q(0.35, 0.12, 0.36), q(0.5, 0.95, 0.6), q(-0.45, 1.05, 0.42)]);
+        if (open) { const u = (a, v, k) => { const p = T(a, v, -0.008); p.push(k); return p; }; mb.face(lidC, [u(-RW + 0.08, 0.08, 0.5), u(RW - 0.08, 0.08, 0.5), u(RW - 0.08, 2 * RD - 0.06, 1.5), u(-RW + 0.08, 2 * RD - 0.06, 1.5)]); mb.face(dust, [u(-0.3, 0.5, 0.35), u(0.45, 0.42, 0.3), u(0.5, 1.0, 0.55), u(-0.2, 1.08, 0.5)].map(q => { q[2] += 0.004; return q; })); } }   // the underside when it stands open   // dust on the lid
+    }
+    return [x - RW, -RD, x + RW, RD];
   };
 
-  { const mb = new MB(); cassonetto(mb, 0, '#8d9298', 0);   // the plain cassonetto (replaces the first sketch above), with faded tags on its side
-    for (const [u, y, sz, col] of [[-0.3, 0.55, 0.3, '#d8d2c0'], [0.2, 0.8, 0.22, '#3a6f9a'], [0.35, 0.42, 0.25, '#c7a24a']]) mb.face(C(col), [[0.59 + 0.02, y, u - sz], [0.59 + 0.02, y + 0.2, u - sz], [0.59 + 0.02, y + 0.2, u + sz], [0.59 + 0.02, y, u + sz]], 1);
+  { const mb = new MB(); cassonetto(mb, 0, { lid: 'black' });   // the plain cassonetto: black, flat lid shut
     def('bin_big', mb, { dbl: true });
     const bg = new MB(); bag(bg, 0, 0, 0, 0.3, '#1b1b1e', 1.4, 0.3, 11); bag(bg, 0.45, 0, 0.12, 0.25, '#e8e8e2', 0.4, 2.0, 12); def('bags', bg, { dbl: true }); }
-  const bo = new MB();   // overflowing cassonetto: lid propped up on the heap, bags on and in it, more spilling in front
-  const fb = cassonetto(bo, 0, '#8d9298', 0.75);
-  const Hb = new Heap(); Hb.block(fb[0], fb[1], fb[2], fb[3], 1.0);
-  mound(bo, 7, 0, 0.0, 0.5, 0.45, 0.35, 1.0, 71, BAGP, 0.2, 0.3, Hb);
-  mound(bo, 12, 0.1, 1.15, 1.1, 0.55, 0.5, 0, 77, BAGP, 0.18, 0.3, Hb);
-  box(bo, -0.85, 0, 0.95, 0.25, 0.32, 0.2, 0.3, 0);
-  scraps(bo, 7, 0, 1.0, 1.2, 0.7, 77);
+  const bo = new MB();   // overflowing cassonetto: the blue flaps thrown open, bags on and in it, more spilling in front
+  const fb = cassonetto(bo, 0, { lid: 'blue', open: 1 });
+  const Hb = new Heap(); Hb.block(fb[0], fb[1], fb[2], fb[3], CASS_TOP - 0.07);
+  mound(bo, 8, 0, 0.0, 0.6, 0.4, 0.35, CASS_TOP - 0.07, 71, BAGP, 0.2, 0.3, Hb);
+  mound(bo, 12, 0.1, 1.2, 1.1, 0.5, 0.5, 0, 77, BAGP, 0.18, 0.3, Hb);
+  box(bo, -0.85, 0, 1.0, 0.25, 0.32, 0.2, 0.3, 0);
+  scraps(bo, 7, 0, 1.05, 1.2, 0.7, 77);
   def('bin_over', bo, { dbl: true });
 
   // Signature mega-piles: wall at z=0, out +z. Two bins swallowed by a mound taller than they are, spilling
   // across the pavement, with crates, boxes and bulky junk dumped alongside. The burnt ones are black and scorched.
   const megaPile = (name, seed, burnt, extra) => {
     const mb = new MB(), pal = burnt ? BURNP : BAGP, H = new Heap();
-    const binCols = burnt ? ['#2a2622', '#1f1c19'] : ['#8d9298', '#3f4a44'];
-    [-0.95, 0.45].forEach((x, k) => { const mbB = new MB(); cassonetto(mbB, 0, binCols[k], 0.55, burnt);   // the bins (built at the origin, moved back to the wall)
-      for (let i = 0; i < mbB.p.length; i += 3) { mb.p.push(mbB.p[i] + x, mbB.p[i + 1], mbB.p[i + 2] + 0.8); } mb.c.push(...mbB.c); H.block(x - 0.6, 0.15, x + 0.6, 1.45, 1.05); });
-    mound(mb, 18, -0.25, 0.8, 1.7, 0.7, 0.75, 1.0, seed, pal, 0.22, 0.34, H);       // on the bins
+    const binCols = ['#2a2622', '#1f1c19'];   // (burnt shells; unburnt they are the black AMIA bins, one with the blue flaps, one with the black lid)
+    [-1.05, 0.5].forEach((x, k) => { const mbB = new MB(); cassonetto(mbB, 0, { lid: k ? 'black' : 'blue', open: k ? 1.3 : 1, burnt, col: binCols[k] });   // the bins (built at the origin, moved back to the wall)
+      for (let i = 0; i < mbB.p.length; i += 3) { mb.p.push(mbB.p[i] + x, mbB.p[i + 1], mbB.p[i + 2] + 0.8); } mb.c.push(...mbB.c); H.block(x - 0.75, 0.2, x + 0.75, 1.4, CASS_TOP - 0.07); });
+    mound(mb, 18, -0.25, 0.8, 1.7, 0.6, 0.75, CASS_TOP - 0.07, seed, pal, 0.22, 0.34, H);       // on the bins
     mound(mb, 26, 0.1, 1.9, 2.4, 1.0, 0.9, 0, seed + 50, pal, 0.2, 0.34, H);         // sprawl in front
     mound(mb, 10, 0, 2.8, 2.8, 0.6, 0.2, 0, seed + 99, pal, 0.16, 0.24, H);          // spill fringe
     const yOn = (x, z) => burnt ? 0 : onHeap(H, x, z, 0.3);
@@ -2585,8 +2657,13 @@ function* generate(S, BUD) {
             if (e > 2.6) {
               const nb = 1 + Math.floor(rand() * 3), d = e + 0.85;   // past the kerb, on the pavement
               let ok = 0;
-              for (let q = 0; q < nb; q++) {
-                const x = cx + nx * d + tx * q * 1.35, z = cz + nz * d + tz * q * 1.35;
+              // a row like the photos (3 to 5 side by side, 1.55 m apart): the extra bins past the first nb take no random numbers, so the rest of the tile stays where it was
+              const nAll = Math.min(5, nb + 1 + Math.floor(hash3(cx * 0.31, cz * 0.31, 7.7) * 3));
+              for (let q = 0; q < nAll; q++) {
+                const x = cx + nx * d + tx * q * 1.55, z = cz + nz * d + tz * q * 1.55;
+                if (q >= nb) { if (road(x, z) || !raisedMask(x, z) || !wallClear(x, z, 0.7) || occHit(x, z, 0.8)) continue;
+                  const over = hash3(x * 0.7, z * 0.7, 3) < 0.18 + 0.5 * squalor(x, z) * (r.k === 'primary' || r.k === 'secondary' ? 0.4 : 1);
+                  put(over ? 'bin_over' : 'bin_big', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI + (hash3(x, z, 5.1) - 0.5) * 0.12); occAdd(x, z, 0.8); ok++; bins++; binSites.push([x, z, nx, nz, tx, tz, over]); continue; }
                 if (road(x, z) || !raisedMask(x, z) || !wallClear(x, z, 0.7) || occHit(x, z, 0.8)) continue;   // only where there is pavement room
                 const over = hash3(x * 0.7, z * 0.7, 3) < 0.18 + 0.5 * squalor(x, z) * (r.k === 'primary' || r.k === 'secondary' ? 0.4 : 1);
                 put(over ? 'bin_over' : 'bin_big', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI + R(-0.06, 0.06)); occAdd(x, z, 0.8); ok++; bins++; binSites.push([x, z, nx, nz, tx, tz, over]);
