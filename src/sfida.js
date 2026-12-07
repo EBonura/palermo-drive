@@ -45,7 +45,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-trans svg { width: 100%; height: 100%; } .sf-trans svg path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linejoin: round; }
 .sf-trans .band { inset: auto -10% auto -10%; top: 39%; height: 22%; transform: skewY(-6deg); }
 .sf-trans .band i { position: absolute; inset: 0; background: #120a0e; transform: scaleX(0); transform-origin: 0 50%; border-top: max(4px, .6vw) solid var(--pd-pink); border-bottom: max(4px, .6vw) solid var(--pd-pink); }
-.sf-trans b { position: absolute; left: 50%; top: 50%; font: italic 700 min(17vw, 24vh)/1 var(--pd-cond); text-transform: uppercase; letter-spacing: .01em; padding-right: .08em; color: #fff; text-shadow: max(4px, .7vw) max(4px, .7vw) 0 var(--pd-pink); white-space: nowrap; transform: translate(-50%, -50%) rotate(-6deg) scale(2.6); opacity: 0; }
+.sf-trans b { position: absolute; left: 50%; top: 50%; font: italic 700 min(17vw, 24vh)/1 var(--pd-cond); text-transform: uppercase; letter-spacing: .01em; padding-right: .08em; color: #fff; text-shadow: max(4px, .7vw) max(4px, .7vw) 0 var(--pd-pink); white-space: nowrap; transform: translate(-50%, -57%) rotate(-6deg) scale(2.6); opacity: 0; }
 .sf-trans .wipe { background: #fff; opacity: 0; }
 .sf-pop { position: absolute; left: 0; top: 0; font: 700 30px/1 var(--pd-cond); color: #fff; -webkit-text-stroke: 1.5px #120a0e; paint-order: stroke fill; transform: translate(-50%, -50%); white-space: nowrap; text-align: center; }
 .sf-pop.mine { color: #fff; } .sf-pop.theirs { color: #ff8a8a; }
@@ -265,13 +265,14 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-slam.gd b { background: var(--gd); box-shadow: calc(7 * var(--u)) calc(7 * var(--u)) 0 #fff; }
 .sf-slam.miss { bottom: calc(14 * var(--u)); } .sf-slam.miss b { background: var(--ink); color: #fff; border: calc(2 * var(--u)) solid #fff; box-shadow: none; padding: calc(5 * var(--u)) calc(16 * var(--u)) calc(6 * var(--u)); font: 700 calc(26 * var(--u))/1 var(--pd-cond); letter-spacing: .08em; text-transform: uppercase; } .sf-slam.miss b span { transform: none; }
 .sf-foes { position: absolute; inset: 0; pointer-events: none; }
-.sf-foes .sf-plate { position: absolute; left: 0; top: 0; width: 0; display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--u)); transform: translateY(-100%); pointer-events: auto; }
+.sf-foes .sf-plate { position: absolute; left: 0; top: auto; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--u)); pointer-events: auto; }
 .sf-foes .sf-plate .car { display: none; width: calc(12 * var(--u)); height: calc(10 * var(--u)); margin-bottom: 1px; }
-.sf-foes .sf-plate b { background: var(--ink); color: #fff; font: 700 calc(12.5 * var(--u))/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; padding: calc(3 * var(--u)) calc(8 * var(--u)) calc(3.5 * var(--u)); transform: skewX(-12deg); }
+.sf-foes .sf-plate b { position: relative; isolation: isolate; color: #fff; font: italic 700 calc(12.5 * var(--u))/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; padding: calc(3 * var(--u)) calc(8 * var(--u)) calc(3.5 * var(--u)); }   /* the owner, 7 Dec 2026: the name was blurry. The glyphs are never skewed (only the chip behind) and the plate sits on whole pixels */
+.sf-foes .sf-plate b::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--ink); transform: skewX(-12deg); }
 .sf-foes .sf-ticks { width: calc(72 * var(--u)); height: calc(7 * var(--u)); gap: 0; background: var(--well); box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink); transform: skewX(-12deg); }
 .sf-foes .sf-ticks i { background: transparent; }
 .sf-foes .sf-plate.tgt .car { display: block; }
-.sf-foes .sf-plate.tgt b { background: #fff; color: var(--ink); font-size: calc(14 * var(--u)); box-shadow: calc(3 * var(--u)) calc(3 * var(--u)) 0 var(--pk); }
+.sf-foes .sf-plate.tgt b { color: var(--ink); font-size: calc(14 * var(--u)); } .sf-foes .sf-plate.tgt b::before { background: #fff; box-shadow: calc(3 * var(--u)) calc(3 * var(--u)) 0 var(--pk); }
 .sf-foes .sf-plate.tgt .sf-ticks { width: calc(92 * var(--u)); height: calc(8 * var(--u)); margin-top: calc(3 * var(--u)); }
 .sf-foes .sf-plate.down b { opacity: .62; } .sf-foes .sf-plate.down b::after { content: ' · KO'; } .sf-foes .sf-plate.down .sf-ticks { display: none; }
 .sf-int { position: absolute; left: 0; top: 0; margin-top: calc(-56 * var(--u)); display: flex; align-items: center; gap: calc(7 * var(--u)); padding: calc(5 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) calc(11 * var(--u)); background: #fff; color: var(--ink); border: calc(2 * var(--u)) solid var(--ink); font: 600 calc(16 * var(--u))/1 var(--pd-sans); white-space: nowrap; transform: translate(-50%, -100%); animation: sf-sayin .15s backwards; }   /* crisp: no glow, no shadow (the owner, 5 and 6 Dec 2026) */
@@ -646,7 +647,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     cr.animate([{ opacity: 0 }, { opacity: 0, offset: 0.05 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.2 }, { opacity: 0, offset: 0.24 }, { opacity: 0 }], o);
     cr.querySelectorAll('path').forEach(p => { const L = p.getTotalLength(); p.style.strokeDasharray = L; p.animate([{ strokeDashoffset: L }, { strokeDashoffset: L, offset: 0.05 }, { strokeDashoffset: 0, offset: 0.18 }, { strokeDashoffset: 0 }], o); });
     el.querySelector('.band i').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(0)', offset: 0.28, easing: 'cubic-bezier(.2,.9,.2,1)' }, { transform: 'scaleX(1)', offset: 0.36 }, { transform: 'scaleX(1)', offset: 0.74, easing: 'cubic-bezier(.7,0,.9,.4)' }, { transform: 'translateX(110%)', offset: 0.86 }, { transform: 'translateX(110%)' }], o);
-    const tt = s => `translate(-50%,-50%) rotate(-6deg) scale(${s})`;
+    const tt = s => `translate(-50%,-57%) rotate(-6deg) scale(${s})`;   // -57%: the capitals' middle (and their shadow) on the band's middle, not the line box's
     el.querySelector('b').animate([{ opacity: 0, transform: tt(2.6) }, { opacity: 0, transform: tt(2.6), offset: 0.3 }, { opacity: 1, transform: tt(0.92), offset: 0.36 }, { opacity: 1, transform: tt(1), offset: 0.42 }, { opacity: 1, transform: tt(1.04), offset: 0.72 }, { opacity: 0, transform: tt(1.4), offset: 0.84 }, { opacity: 0 }], o);
     el.querySelector('.wipe').animate([{ opacity: 0.9 }, { opacity: 0, offset: 0.05 }, { opacity: 0, offset: 0.76 }, { opacity: 1, offset: 0.8 }, { opacity: 0, offset: 0.95 }, { opacity: 0 }], o);
     play('sf-crit', 1);
@@ -1456,7 +1457,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         c.lift = foe.a.lift + bob; c.roll = foe.a.roll;
       }
       c.th = Math.atan2(car.x - c.x, car.z - c.z);
-      { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z); foe.el.p.style.left = Math.round(s.x) + 'px'; foe.el.p.style.top = Math.round(s.y) + 'px'; foe.el.p.style.visibility = s.ok ? '' : 'hidden'; }   // the foe's name and health over its head
+      { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z); foe.el.p.style.left = Math.round(s.x - foe.el.p.offsetWidth / 2) + 'px'; foe.el.p.style.bottom = Math.round(innerHeight - s.y) + 'px'; foe.el.p.style.visibility = s.ok ? '' : 'hidden'; }   // the foe's name and health over its head
       if (!foe.el.int.hidden) { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z);   /* same point as the name chip; the CSS lifts it above */ foe.el.int.style.left = Math.round(s.x) + 'px'; foe.el.int.style.top = Math.round(s.y) + 'px'; foe.el.int.style.visibility = s.ok ? '' : 'hidden'; }
     }
     fanPlace();
@@ -1505,9 +1506,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       at(C.x, C.y, C.z, 0, CAM.side + 2.2 + wide, CAM.up + 1.2); look.set(C.x, C.y + 0.8, C.z); rate = 1.2;
     } else {   // idle: the side view, breathing a little
       // further out and looking a little higher (the owner, 7 Dec 2026: "move the fighters a bit", then "the camera should probably be further out"): the fighters sit lower, the fan above the gap
-      const fd = S.fanDu || 0;   // fanPlace: room for the moves beside you
-      at(C.x, C.y, C.z, Math.sin(S.t * 0.25) * 0.3 + 0.3 * wide - 0.7, CAM.side + wide + (innerHeight < 500 ? 0.4 : 1.2) + fd, CAM.up + 0.35 + Math.sin(S.t * 0.4) * 0.04);
-      look.set(C.x + u.x * (0.3 * wide - 0.7), C.y + CAM.look + 0.4, C.z + u.z * (0.3 * wide - 0.7)); rate = 1.6;
+      const fd = S.fanDu || 0, asp = innerWidth / innerHeight, off = asp >= 1.2 ? 0.3 * wide - 0.7 : 0.3 * wide;   // fanPlace: room for the moves beside you; tall screens keep the pair centred
+      // both fighters always in shot (the coordinator's 540x900 check, 7 Dec 2026: the foe was out of frame on tall screens): far enough back that the
+      // horizontal field of view holds both marks, the foes' step back and a margin, whatever the aspect
+      const tanH = Math.tan(camera.fov * Math.PI / 360) * asp, need = (MARK + 1.1 + wide + Math.abs(off) + 0.3) / Math.max(0.05, tanH) / S.camK;
+      at(C.x, C.y, C.z, Math.sin(S.t * 0.25) * 0.3 * Math.min(1, asp) + off, Math.max(CAM.side + wide + (innerHeight < 500 ? 0.4 : 1.2) + fd, need + fd), CAM.up + 0.35 + Math.sin(S.t * 0.4) * 0.04);
+      look.set(C.x + u.x * off, C.y + CAM.look + 0.4, C.z + u.z * off); rate = 1.6;
     }
     return rate;
   }
