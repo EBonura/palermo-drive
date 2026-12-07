@@ -71,7 +71,11 @@ export function createPolice(env, T) {
   const lastAt = {};
   const PATROL = [1, 0.75, 0.45, 0.15, 0.03];   // chance that a calm-streets patrol check spawns a car, by danger level 1..5
   const PF = location.search.includes('policefast') ? 0.05 : 1, stat = { rolls: 0, passes: 0, spawns: 0 };   // test link: ?policefast checks 20x as often
-  const level = () => heat <= 0 ? 0 : Math.min(5, Math.ceil(heat - 1e-6));
+  // A first small offence is let go (players, Dec 2026: knock one person over or hit one car and the police were all over you): under WANT the heat
+  // is only a warning, no siren and no chase, and it fades away by itself after a few quiet seconds. Three cars sent flying or five people knocked over, and they come.
+  const WANT = 0.2, LET_GO = 0.04, LET_GO_AFTER = 4;
+  const level = () => heat < WANT ? 0 : Math.min(5, Math.ceil(heat - 1e-6));
+  let calmT = 0;   // seconds since the last chaos, for the let-go above
   addEventListener('pd-time', e => { night = !!(e.detail && e.detail.isNight); });
 
   // ---------- chaos in ----------
@@ -79,18 +83,18 @@ export function createPolice(env, T) {
   // shaking them off (4 Dec 2026, the owner: it almost never goes down): out of sight for HIDE_S seconds, then the heat falls by COOL_RATE a second (five sirens in 20 s)
   const HIDE_S = 3, COOL_RATE = 0.25;
   const MINOR = new Set(['market', 'sidewalk', 'fence', 'hedge', 'wall']);   // mess that adds heat but does not give you away
-  const HEAT_RATE = 0.15;   // halved on 22 Nov 2026 (the owner: a little mess and the sirens were full) and halved again on 2 Dec 2026 (the owner: the bars fill up too quickly)
+  const HEAT_RATE = 0.1;   // halved on 22 Nov 2026 (the owner: a little mess and the sirens were full) and halved again on 2 Dec 2026 (the owner: the bars fill up too quickly)
   function chaos(kind, amt) {
     if (busted > 0 || grace > 0) return;
     const lim = LIMIT[kind];
     if (lim) { if (time - (lastAt[kind] ?? -9) < lim) return; lastAt[kind] = time; }
-    const was = heat, add = amt ?? GAIN[kind] ?? 0.3;
+    const was = level(), add = amt ?? GAIN[kind] ?? 0.3; calmT = 0;
     try { dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind, amt: add } })); } catch (e) { /* no events */ }   // the neighbourhood score listens too (src/danger.js)
     heat = clamp(heat + add * HEAT_RATE, 0, 5);   // the level climbs slower than the chaos happens (the owner, 4 Nov); the neighbourhood score above still gets the full event
     if (kind === 'hitcop') heat = Math.max(heat, 1.6);
     if (kind === 'steal') heat = Math.max(heat, 2.6);   // a patrol's own car taken from under it (src/traffic.js takeVehicle): three sirens at least
     if (!MINOR.has(kind)) { unseenT = 0; spotted(); }
-    if (was <= 0 && heat > 0) { spotted(); startT = time + 4.5 + Math.random() * 3; engageAmbient(); }
+    if (was <= 0 && level() > 0) { spotted(); startT = time + 4.5 + Math.random() * 3; engageAmbient(); }
   }
 
   // ---------- line of sight against the building walls ----------
@@ -115,7 +119,7 @@ export function createPolice(env, T) {
   }
   function engage(v) {
     const c = v.cop; c.pursue = true; c.keep = true; c.mode = 'road';
-    v.boost = 1.5 + 0.07 * level(); v.drv = 1.05;
+    v.boost = 1.35 + 0.07 * level(); v.drv = 1.05;
   }
   function disengage(v) {
     const c = v.cop; if (c.mode === 'direct') toRoad(v);
@@ -126,7 +130,7 @@ export function createPolice(env, T) {
     if (!T.snap(v)) v.hide = true;
   }
   function engageAmbient() {
-    for (const v of vs) if (v.cop && !v.cop.pursue && !v.fly && hyp(v.x - car.x, v.z - car.z) < 200) engage(v);
+    for (const v of vs) if (v.cop && !v.cop.pursue && !v.fly && hyp(v.x - car.x, v.z - car.z) < 120) engage(v);   // was 200 m: every patrol in the district joined at once
   }
   function pursuers() { const out = []; for (const v of vs) if (v.cop && v.cop.pursue && !v.cop.mob) out.push(v); return out; }
 
@@ -392,7 +396,9 @@ export function createPolice(env, T) {
     seen = any;
     if (any) spotted();
     if (mobArea >= 0) for (const v of ps) if (!v.fly && areaId(v.x, v.z) === mobArea) v.stopT = Math.max(v.stopT || 0, 0.4);   // inside the quarter that hunts you: the police stand and wait
-    if (heat > 0) {
+    calmT += dt;
+    if (heat > 0 && level() === 0 && !armed) { if (calmT > LET_GO_AFTER) heat = Math.max(0, heat - dt * LET_GO); for (const v of ps) disengage(v); }   // the small offence fades: no 'SEMINATI!', nobody chased you
+    else if (heat > 0) {
       if (seen) { unseenT = 0; armed = true; } else if (mobArea >= 0) { /* the police wait at the border: the heat waits with them */ } else { unseenT += dt; if (unseenT > HIDE_S && (armed || time > startT + 15)) heat -= dt * COOL_RATE; } // cops that never found you let the heat go too
       if (heat <= 0) { const chased = armed; heat = 0; armed = false; toastT = 2.6; dispatchEvent(new CustomEvent('pd-escaped', { detail: { chased } }));   // chased: a patrol had you in sight at some point (src/goals.js pays Seminati only then)
         sfx('cool'); for (const v of ps) disengage(v); }
