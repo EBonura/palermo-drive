@@ -577,10 +577,10 @@ export function createOnline(env) {
     closeCard(); card = document.createElement('div'); card.className = 'pd-online pd-drinkcard'; card.setAttribute('role', 'alertdialog');   // one of the questions of the row top left, a glass for its round button (src/hud-ask.js; the owner, 7 Dec 2026)
     const q = document.createElement('div'); q.className = 'dk-q'; q.textContent = tr(`${name} ti offre ${what}`, `${name} offers you ${what}`);
     const dz = document.createElement('div'); dz.className = 'dk-z';
-    const dl = document.createElement('span'); dl.textContent = tr('Ti gira a testa', 'Your head will spin'); dz.append(dl);
+    const dl = document.createElement('span'); dl.textContent = tr('Ti gira a tiaista', 'Your head will spin'); dz.append(dl);
     const pips = document.createElement('span'); pips.setAttribute('aria-label', `${n}/${max}`); pips.style.cssText = 'display:inline-flex;gap:3px;align-items:center';
     for (let i = 1; i <= max; i++) { const s = document.createElement('i'); s.style.cssText = `display:block;width:9px;height:9px;border-radius:99px;border:1.5px solid #e8559a;background:${i <= n ? '#e8559a' : 'transparent'}`; pips.append(s); }
-    const x = document.createElement('b'); x.textContent = `×${n}`; x.style.color = '#fff'; dz.append(pips, x);
+    const x = document.createElement('b'); x.textContent = `+${n}`; x.style.color = '#fff'; dz.append(pips, x);
     const mk = (txt, yes) => { const bt = document.createElement('button'); bt.type = 'button'; bt.innerHTML = `<i class="pdk" data-k="${yes ? 'A' : 'B'}"></i><span></span>`; bt.lastChild.textContent = txt; bt.className = yes ? 'pa-yes' : 'pa-no';
       bt.dataset.act = yes ? 'yes' : 'no';
       bt.addEventListener('click', () => { bt.blur(); answer(yes); }); return bt; };
