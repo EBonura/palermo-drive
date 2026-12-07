@@ -15,6 +15,8 @@ Sources (Comune di Palermo open data, CC BY 4.0, https://opendata.comune.palermo
         build data/road_surfaces.json (git-ignored)
     ... --report REPORT_DIR   also write the quality numbers (report.json) and the top-down overlays there
     ... --report-only         skip the build (about 10 minutes), read data/road_surfaces.json and only write the report
+    tools/.venv/bin/python -I tools/road_surfaces.py --clip-seams data/road_surfaces.json --out NEW.json
+        give the class-seam bands of a json built before outer_band back to the carriageway (same rule as the build)
 
 Needs pyshp (pip install pyshp in tools/.venv). Downloads are untrusted: only .shp/.shx/.dbf/.prj members are extracted, by basename.
 """
@@ -315,6 +317,15 @@ def edge_band(g, w, min_core):
     return clean(tiles.I(tiles.D(g, g.buffer(-w, quad_segs=4)), opened))
 
 
+def outer_band(taken, w):
+    """The band of width w inside the outer edge of the whole street platform (all classes together). A class's pavement or
+    verge band is kept only there: the platforms are disjoint per class, so each class's own edge_band also ran along the seam
+    where two classes meet, across the mouth of every side street where the class changes (a 3 + 2 m slab across the road)."""
+    if w <= 0 or taken.is_empty:
+        return Polygon()
+    return tiles.D(taken, taken.buffer(-(w + 0.05), quad_segs=4))
+
+
 def to_records(geom, **extra):
     out = []
     for p in tiles.polys_of(geom):
@@ -407,15 +418,20 @@ def cell_job(ij):
                 strips[code].append((round(2 * hw, 1), st))
             break
 
+    taken_w = rect_clip(G["taken"], wx0 - CMARGIN, wz0 - CMARGIN, wx1 + CMARGIN, wz1 + CMARGIN)
+    outer = {}
     for code, plat in G["platform"].items():
         g = gcl[code]
         if g.is_empty:
             continue
         pw, vw, sw = PAVEMENT_W[code], VERGE_W[code], SHOULDER_W.get(code, 0.0)
         try:
-            pav = clean(tiles.I(edge_band(g, pw, MIN_CARRIAGE), nz)) if pw else Polygon()
-            sh = edge_band(g, sw, 6.0) if sw else Polygon()
-            vg = clean(tiles.D(tiles.D(edge_band(g, vw, MIN_CARRIAGE), nz), pav)) if vw else Polygon()
+            for w in (pw, vw, sw):
+                if w and w not in outer:
+                    outer[w] = outer_band(taken_w, w)
+            pav = clean(tiles.I(edge_band(g, pw, MIN_CARRIAGE), nz, outer[pw])) if pw else Polygon()
+            sh = clean(tiles.I(edge_band(g, sw, 6.0), outer[sw])) if sw else Polygon()
+            vg = clean(tiles.D(tiles.D(tiles.I(edge_band(g, vw, MIN_CARRIAGE), outer[vw]), nz), pav)) if vw else Polygon()
             car = clean(tiles.D(g, unary_union([pav, vg, sh])))
             sstrip = clean(unary_union([st for _, st in strips[code]])) if strips[code] else Polygon()
             if not sstrip.is_empty:   # mapped sidewalks win over the class width
@@ -536,6 +552,60 @@ def pedestrian_zones(roads, platform_all, bld_union, decree):
         e["m"] = round(e["m"])
     rev = sorted(review.values(), key=lambda e: -e["m"])
     return unary_union(zones) if zones else Polygon(), recs, rev
+
+
+def _seam_job(args):
+    try:
+        return _seam_one(*args)
+    except (shapely.errors.GEOSException, ValueError):   # a degenerate record stays as it is
+        return args[0], args[1], None, None, -1.0
+
+
+def _seam_one(layer, n, rec):
+    w = rec.get("w") or 0.0
+    g = shapely.make_valid(from_records([rec])[0])
+    x0, z0, x1, z1 = g.bounds
+    m = w + 2.0
+    win = box(x0 - m, z0 - m, x1 + m, z1 + m)   # the platforms only round the record: the false edge of the window is further than w away
+    near = [G["seam_plat"][k] for k in G["seam_tree"].query(win)]
+    taken = rect_clip(unary_union(near), x0 - m, z0 - m, x1 + m, z1 + m) if near else Polygon()
+    ob = outer_band(taken, w)
+    keep = clean(tiles.I(g, ob), 0.2) if not ob.is_empty else Polygon()
+    gone = clean(tiles.D(g, keep), 0.2) if not keep.is_empty else g
+    if gone.is_empty or gone.area < 0.4:
+        return layer, n, None, None, 0.0
+    extra = {k: v for k, v in rec.items() if k not in ("p", "h", "w", "k")}
+    return layer, n, to_records(keep, **{k: v for k, v in rec.items() if k not in ("p", "h")}), to_records(gone, **extra), gone.area
+
+
+def clip_seams(result, log):
+    """outer_band applied to an existing road_surfaces.json (built before the rule): each Comune pavement, verge and shoulder record
+    keeps only the part within its width of the platform's outer edge; the rest goes back to that class's carriageway."""
+    import multiprocessing as mp
+    G["seam_plat"] = from_records(result["platform"])
+    G["seam_tree"] = shapely.STRtree(G["seam_plat"])
+    jobs = [(layer, n, rec) for layer in ("pavement", "verge") for n, rec in enumerate(result[layer]) if rec.get("src") == "comune" and rec.get("w")]
+    repl, back, moved, errors = {}, [], 0.0, 0
+    with mp.get_context("fork").Pool(max(1, (os.cpu_count() or 2) - 1)) as pool:
+        for k, (layer, n, keep, gone, area) in enumerate(pool.imap_unordered(_seam_job, jobs, chunksize=64)):
+            if area < 0:
+                errors += 1
+            elif keep is not None:
+                repl[(layer, n)] = keep
+                back += gone
+                moved += area
+            if k % 10000 == 0:
+                log(f"  {k}/{len(jobs)} bands, {moved / 1e4:.2f} ha back to the carriageway")
+    for layer in ("pavement", "verge"):
+        out = []
+        for n, rec in enumerate(result[layer]):
+            out += repl.get((layer, n), [rec])
+        result[layer] = out
+    result["carriageway"] += back
+    result["meta"].setdefault("rules", {})["seam_clip"] = "pavement and verge bands kept only within their width of the outer edge of all platforms (tools/road_surfaces.py outer_band)"
+    result["meta"]["counts"] = {k: len(result[k]) for k in ("carriageway", "pavement", "verge", "plaza", "platform", "pedestrian", "pedestrian_areas")}
+    log(f"seam bands given back to the carriageway: {moved:.0f} m2 in {len(back)} pieces, from {len(repl)} band records ({errors} degenerate records left as they were)")
+    return result
 
 
 def build(args):
@@ -941,6 +1011,7 @@ def main():
     ap.add_argument("--citywide", action="store_true", help="with --report: also the fate of the raised slab over all baked tiles (slow)")
     ap.add_argument("--citywide-only", action="store_true", help="add only the citywide slab numbers to an existing report.json")
     ap.add_argument("--report-only", action="store_true", help="skip the build, read --out and only write the report")
+    ap.add_argument("--clip-seams", metavar="JSON", help="apply outer_band to a road_surfaces.json built before that rule and write it to --out")
     args = ap.parse_args()
     if args.download:
         download(args.download)
@@ -950,6 +1021,13 @@ def main():
 
     def log(msg):
         print(f"[{time.time() - t0:5.0f}s] {msg}", flush=True)
+    if args.clip_seams:
+        with open(args.clip_seams) as f:
+            result = clip_seams(json.load(f), log)
+        with open(args.out, "w") as f:
+            json.dump(result, f, separators=(",", ":"), ensure_ascii=False)
+        log(f"wrote {args.out}")
+        return
     if args.citywide_only:
         with open(args.out) as f:
             result = json.load(f)
