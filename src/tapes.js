@@ -12,6 +12,7 @@ import { SESSANTA_BY } from './radio.js';
 import { T as T_, onLang } from './lang.js';
 import { createAnswer } from './answer.js';
 import { zone } from './hud.js';
+import { createAsk } from './hud-ask.js';
 import { drawIcon } from './map-icons.js';
 
 const FONT = "'Barlow Condensed','Arial Narrow',system-ui,sans-serif";
@@ -155,7 +156,8 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   // The column under the bar (the call card, the players: the social zone) moves down by the panel's height. The height is told to that zone alone, when it changes: set on
   // the whole page it restyled every element (some 20 ms on the throttled phone test, in the frame a tape is collected), and reading it every frame forced a layout.
   const column = () => zone('social'), tall = new ResizeObserver(() => { if (showing) column()?.style.setProperty('--offer-h', Math.round(panel.getBoundingClientRect().height + 6) + 'px'); });
-  tall.observe(panel);
+  // (7 Dec 2026: the offer is one of the questions of the row top left, with a cassette for its round button, src/hud-ask.js: it no longer hangs under the bar, so nothing moves down for it)
+  const ask = createAsk({ id: 'tape', icon: '<path d="M4 7h16v10H4z"/><circle cx="8.5" cy="11.5" r="1.4"/><circle cx="15.5" cy="11.5" r="1.4"/><path d="M7 17l1.5-2.5h7L17 17"/>' });
   const words = () => ({ yes: T_('Ascolta', 'Play'), no: T_('No mi siḍḍia', 'Not now') });
   function fill(t) {
     panel.querySelector('.to-tag').textContent = T_('Cassetta', 'Tape'); panel.querySelector('.to-who').textContent = t.title; panel.querySelector('.to-n').textContent = progress().found + '/' + progress().total;
@@ -163,14 +165,13 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   }
   onLang(() => { if (showing) { fill(offer); ans.retext(words()); } });
   function close() {
-    panel.classList.remove('on'); column()?.style.removeProperty('--offer-h'); offer = null; showing = false;
+    panel.classList.remove('on'); ask.hide(); offer = null; showing = false;
   }
   function offerUpdate(dt) {
     if (!offer) return;
     if (!showing) {
-      const bar = document.querySelector('.pd-bar'); if (!bar) { offer = null; return; }   // (no player on this page)
-      if (panel.parentNode !== bar) bar.appendChild(panel);
-      fill(offer); ans.show({ ...words(), secs: OFFER }); panel.classList.add('on'); showing = true;
+      if (!column()) { offer = null; return; }   // (no HUD on this page)
+      fill(offer); ans.show({ ...words(), secs: OFFER }); ask.show(panel, panel.getAttribute('aria-label'), OFFER * 1000); showing = true;
     }
     const r = ans.update(dt);
     if (r) { if (r === 'yes') getRadio()?.playTape(credit(offer)); close(); return; }   // refused (the radio has not started, a pub song has the line): the tape still counts, and plays again from the menu list
