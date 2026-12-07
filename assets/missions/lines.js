@@ -367,7 +367,7 @@ export const NIGHT_CLIENTS = {
       wheels: [['Du roti! Chiamati a me muggheri... no, lassati stari!', 'Two wheels! Call my wife... no, leave it!']],
       miss: [['Araciu! Aju ancora tanti cosi ri fari!', 'Easy! I still have so many things to do!']],
       hitPed: [['Ma cu è? Un lu canusciu, ci l’aiuru!', 'Who is that? I do not know him, I swear it!']],
-      hitWall: [['Chi botta! Mi cariu u cappeḍḍu!', 'What a bump! My hat fell off!']],
+      hitWall: [['Chi botta! Mi carìu u cappeḍḍu!', 'What a bump! My hat fell off!']],
       late: [['Curri, ca si fa taiddu e mi viri a luna!', 'Hurry, it is getting late and the moon sees me!']],
       arrive: [
         ['Ecco, ecco. Teni, e... vabbè u sai: nuḍḍu sapi nianti.', 'Here, here. Keep it, and... well, you know: nobody knows anything.'],
@@ -649,7 +649,7 @@ export const TOUR = {
   ],
   win: [   // zio Fabrì, after the third
     ['Bravu! Ora si’ unu ri nuavutri. Certu, a mia a to età mi ristava puru u postu pû cannolu.', 'Well done! Now you are one of us. Of course, at your age I still had room for the cannolo.'],
-    ['Finiu u Tour ra Morti! A to età iu u facìa cu na manu darrè e tinìa a cuntu ra tabaccheria.', 'The Tour of Death is done! At your age I did it with one hand behind my back, keeping the shop books.'],
+    ['Finìu u Tour ra Morti! A to età iu u facìa cu na manu darrè e tinìa a cuntu ra tabaccheria.', 'The Tour of Death is done! At your age I did it with one hand behind my back, keeping the shop books.'],
   ],
   fail: [   // the driver, when the time is up
     ['Mi mancau u tiempu e u stòmucu. A to età, iu… ah, lassamu piàiddiri.', 'I ran out of time and of stomach. At your age, I… ah, forget it.'],

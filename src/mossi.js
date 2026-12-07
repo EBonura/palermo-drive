@@ -18,7 +18,7 @@ export const DESC = {
   arriviessa: ['Na buaffa â riversa, cô dorsu râ manu.', 'A backhand slap.'],
   timpulata: ['Na timpulata forti.', 'A big slap.'],
   timpesta: ['Tri timpulati una arreri l’àutra.', 'Three slaps in a row.'],
-  finta: ['Fai finta: iddu s’allanca e trùppica.', 'A feint: he lunges past and trips.'],
+  finta: ['Fai finta: iḍḍu s’allanca e trùppica.', 'A feint: he lunges past and trips.'],
   taliata: ['U talìi bonu: a so prossima botta è cchiù moḍḍa.', 'Stare him down: his next hit is softer.'],
   abbanniata: ['Abbanni comu ô mercatu: pigghia a tutti.', 'A market cry that hits everyone.'],
   sfuttuta: ['U sfutti davanti a tutti.', 'Mock him in front of everyone.'],

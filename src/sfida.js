@@ -500,7 +500,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const k = who + '|' + (sub || ''); if (t.dataset.k === k) return;
     t.dataset.k = k; t.classList.remove('swap'); void t.offsetWidth; t.classList.add('swap');   // wipes in on every change
     t.hidden = false; t.classList.toggle('foe', who === 'foe');
-    S.el.turnB.textContent = who === 'foe' ? T('Tocca a iddu', 'Their turn') : T('Tocca a tia', 'Your turn');
+    S.el.turnB.textContent = who === 'foe' ? T('Tocca a iḍḍu', 'Their turn') : T('Tocca a tia', 'Your turn');
     S.el.turnS.textContent = sub || '';
   }
   function paintPanel() {
@@ -627,7 +627,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     document.documentElement.classList.add('pd-sfida');
     root.hidden = false; root.classList.remove('sf-fight'); build();
     if (S.duel.blessed) later(1.2, () => { if (!S) return; const p = posOf('you'); shout(p.x, floorY(p.x, p.z) + 1.9, p.z, T('A Santuzza è cu mia!', 'Santa Rosalia is with me!')); spawn(art().ring, { x: p.x, y: floorY(p.x, p.z) + 1, z: p.z, s0: 0.5, s1: 3, life: 0.8, op: 0.9 }); });
-    later(0.6, () => { if (!S) return; const m = S.foes[0].mark; shout(m.x, floorY(m.x, m.z) + 1.9, m.z, n > 1 ? T('Semu tutti cu iddu!', 'We’re all with him!') : T(t.hello[0], t.hello[1])); });
+    later(0.6, () => { if (!S) return; const m = S.foes[0].mark; shout(m.x, floorY(m.x, m.z) + 1.9, m.z, n > 1 ? T('Semu tutti cu iḍḍu!', 'We’re all with him!') : T(t.hello[0], t.hello[1])); });
     later(1.9, () => { if (!S) return; play('sf-cheer', 0.7); S.trauma = 0.2; cheer(0.8); });
     later(2.9, () => {
       if (!S) return;
@@ -929,7 +929,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     shout(a.x, a.y + 0.8, a.z, mine && ln ? T(ln[0], ln[1]) : T('Chi talìi?', 'What you looking at?'));
     if (!ev.armed) cue(def, 0.6);
     for (let i = 0; i < 5; i++) later(0.25 + i * 0.07, () => { if (S) od.roll = (i % 2 ? 1 : -1) * 0.12; });
-    later(0.6, () => { if (!S) return; od.roll = 0; impact(def, 0, ev, true); const q = chest(def); pop(q.x, q.y + 1.0, q.z, T('cchiù moddu', 'softer'), T(`−${MOVES[ev.move].push} â prossima`, `−${MOVES[ev.move].push} next hit`), 'weak'); });
+    later(0.6, () => { if (!S) return; od.roll = 0; impact(def, 0, ev, true); const q = chest(def); pop(q.x, q.y + 1.0, q.z, T('cchiù moḍḍu', 'softer'), T(`−${MOVES[ev.move].push} â prossima`, `−${MOVES[ev.move].push} next hit`), 'weak'); });
     later(0.9, () => S && tw(o, 'f', 0, 0.35));
     later(1.4, () => done(ev));
   }
@@ -1118,7 +1118,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.phase = 'end'; paintPanel();
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : T('Persi', 'You lost'))}</h2>
-      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ddà ’n terra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : T('Ti finìu a pacienza. Nun ti costa nenti.', 'You ran out of patience. It costs you nothing.'))}</p>
+      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : T('Ti finìu a pacienza. Nun ti costa nenti.', 'You ran out of patience. It costs you nothing.'))}</p>
       ${won ? `<p class="sf-new">+${1 + n} ${esc(T('rispettu', 'respect'))} · <b>${esc(T('Picciuattu, Sciarra', 'Picciuattu, Sciarra'))}</b></p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
@@ -1207,7 +1207,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const ring = findRing(car.x, car.z); if (!ring) { shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Ahi!', 'Ow!')); G = g; g.phase = 'go'; letGo(); return; }
     const h = heat(), want = Math.max(1, Math.min(MAX_FOES, Math.max(1 + Math.floor(h / 3), 1 + (g.mates || 0)))), gx = g.c.x, gz = g.c.z;
     pending = true;
-    shout(gx, floorY(gx, gz) + 1.9, gz, want > 1 ? T('Picciotti, tutti supra a iddu!', 'Lads, get him!') : T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
+    shout(gx, floorY(gx, gz) + 1.9, gz, want > 1 ? T('Picciotti, tutti supra a iḍḍu!', 'Lads, get him!') : T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
     setTimeout(() => {
       pending = false; pedestrians.remove(g.id); if (S || game.state !== 'play') return;
       transition(() => {   // the people round are taken out of the crowd as the slashes cover the screen, and come back as the foes in the ring

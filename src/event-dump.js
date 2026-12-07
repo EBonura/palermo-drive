@@ -101,7 +101,7 @@ export function createDumpEvents(X, dump) {
     const what = jumped ? T('Sautu ri classi nta vasca!', 'A proper jump into the cell!') : T('Ti rruzzuliasti nta vasca', 'You rolled into the cell');
     hud.result(`<h3>${esc(DUMP_TITLE)}</h3>
       <div class="row"><span>${what}</span><span></span></div>
-      <div class="row"><span>${T('Sì nta munnizza finu ô coddu', 'Neck deep in the rubbish')}</span><span></span></div>
+      <div class="row"><span>${T('Sì nta munnizza finu ô coḍḍu', 'Neck deep in the rubbish')}</span><span></span></div>
       <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(base)}</span></div>
       ${bonus ? `<div class="row"><span>${T('Priestu!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
       ${jump ? `<div class="row"><span>${T('Sautu', 'Jump')}</span><span>+ ${eur(jump)}</span></div>` : ''}

@@ -31,7 +31,7 @@ const L = {
   here: ['Amunì, paiti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sì ccà', 'You are here'],
   fare: ['Cliente', 'Fare'], carro: ['Festino', 'Festino float'], urgent: ['Cuoisa ri prescia', 'Urgent fare'], food: ['Manciari', 'Food'], pub: ['Pub', 'Pub'], race: ['Cuoisa', 'Race'], rave: ['Rave', 'Rave'], leaf: ['Fuogghi', 'Leaves'], horns: ['Missioni', 'Mission'], dump: ['Discarica', 'Landfill'], penna: ['Pinni', 'Pens'], night: ['ri notti', 'at night'],
   zin: ['Cchiù ranni', 'Zoom in'], zout: ['Cchiù nicu', 'Zoom out'],
-  drive: ['Pòrtami ddà', 'Take me there'], unpin: ['Leva u puntu', 'Remove pin'], mine: ['Puntu signatu', 'Your pin'],
+  drive: ['Pòrtami ḍḍà', 'Take me there'], unpin: ['Leva u puntu', 'Remove pin'], mine: ['Puntu signatu', 'Your pin'],
   hintPad: ['Levetta sinistra: muovi · destra: puntaturi · A: clicca o metti u puntu · LT e RT: zoom · X: eventi · Y: lista', 'Left stick: pan · right stick: pointer · A: click or drop a pin · LT and RT: zoom · X: events · Y: list'],
   hint: ['Frecci: muovi · + e −: zoom · Tab: puasti · E: eventi · P: puntu · L: lista', 'Arrows: pan · + and −: zoom · Tab: places · E: events · P: pin · L: list'],
 };
