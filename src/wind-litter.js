@@ -85,7 +85,7 @@ function cardGeo() {
   return g;
 }
 
-export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d, closestOnSeg, isLand }) {
+export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d, closestOnSeg, isLand, hidden }) {
   const q = new URLSearchParams(location.search), arg = q.get('litter');
   if (arg === 'off' || typeof document === 'undefined') return { update() {} };
   const N = Math.max(0, Math.min(160, +arg || 96));
@@ -142,6 +142,8 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
   return {
     update(dt) {
       if (!car || !isFinite(car.x)) return;
+      const off = !!hidden?.();   // a Sciarra (src/sfida.js) has its own close camera and its ring: no litter at all while it lasts
+      im.visible = !off; if (off) return;
       if (!inited) { inited = true; P.forEach(p => place(p, true)); }
       dt = Math.min(dt, 0.05); W.t += dt;
       const cvx = car.vx || 0, cvz = car.vz || 0, csp = Math.hypot(cvx, cvz), cy = groundY(car.x, car.z);
@@ -180,7 +182,10 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
           p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
           if (!p.air) { p.rx = Math.max(-0.5, Math.min(0.5, p.rx)); p.rz = Math.max(-0.5, Math.min(0.5, p.rz)); }   // on the ground it stays more or less flat
         }
-        o.position.set(p.x, p.y + p.s * 0.02, p.z); o.rotation.set(p.rx, p.ry, p.rz); o.scale.setScalar(p.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+        // never in the camera's face: a piece shrinks away within 2.6 m of the lens and is gone inside 1.4 m
+        const dc = camera ? Math.hypot(p.x - camera.position.x, p.y - camera.position.y, p.z - camera.position.z) : 9, near = Math.min(1, Math.max(0, (dc - 1.4) / 1.2));
+        if (near <= 0) { im.setMatrixAt(i, hide); continue; }
+        o.position.set(p.x, p.y + p.s * 0.02, p.z); o.rotation.set(p.rx, p.ry, p.rz); o.scale.setScalar(p.s * near * near * (3 - 2 * near)); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
       }
       im.instanceMatrix.needsUpdate = true;
     },
