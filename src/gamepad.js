@@ -211,6 +211,7 @@ export function setupGamepad({ game, car, turnFootView }) {
       if (n && (vx || vy)) { const ang = (Math.atan2(vx, -vy) + 2 * Math.PI) % (2 * Math.PI); const i = Math.round(ang / (2 * Math.PI / n)) % n; if (i !== wheelSel) { wheelSel = i; wheelMark(i); } }
       if (A && wheelSel >= 0) { tap('Digit' + (wheelSel + 1)); wheelSel = -1; setTimeout(() => wheelMark(-1), 0); }
       if (B) tap('Backspace'); if (START) tap('Escape');
+      if (LB) tap('Comma'); if (RB) tap('Period');   // the categories' ring
       return;
     }
     if (c === 'list' || c === 'dialog') {
