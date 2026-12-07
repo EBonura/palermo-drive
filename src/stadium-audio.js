@@ -6,7 +6,8 @@
 // The same crowd also reaches the car radio card's own channel ("La partita": the crowd through a small speaker plus a whistle and a jingle), which follows the music volume.
 // createStadiumAudio({ getRadio }) -> { update(dt, att, hype, tension, inside), event(name, arg), analyser, active, debug() }
 //   att: 0..1 how loud the stadium is where the lapa is (1 on the pitch, falling away outside); hype: 0..1 how worked up the stands are; tension: 0..1 how close the ball is to a goal.
-//   event(): 'enter' (the referee blows, the stands boo), 'goal', 'groan' (arg true: a wide shot, with whistling), 'cheer' (arg 0..1), 'whistle' (arg: blasts), 'jeer'.
+//   event(): 'enter' (the referee blows, the stands boo), 'goal', 'groan' (arg true: a wide shot, with whistling), 'cheer' (arg 0..1), 'whistle' (arg: blasts), 'jeer', 'coro' (arg: a tune of
+//   TUNES, the Curva Nord's chant sung by a synthesised chorus).
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const BPM = 112;
 // The level of both channels. Measured 3 Dec 2026 on the pitch with the stands worked up: the world channel and the radio channel came out at about 0.2 RMS each (0.3 together, peaks over
@@ -61,6 +62,13 @@ export function createStadiumAudio({ getRadio }) {
       return { os, ks, f1, f2, o };
     };
     const tens = hum(), vox = hum();
+    // the Curva Nord's chorus: five wider-detuned voices through the same two formants, the syllables of a chant scheduled on the beat (event 'coro')
+    const cor = (() => {
+      const f1 = filt('bandpass', 700, 3), f2 = filt('bandpass', 1150, 3.5), o = gain(0), vib = osc('sine', 4.7), va = gain(5), ks = [0.965, 0.983, 1, 1.016, 1.034];
+      const os = ks.map(k => { const s = osc('sawtooth', 220 * k); s.connect(f1); s.connect(f2); va.connect(s.frequency); return s; });
+      vib.connect(va); f1.connect(o); f2.connect(o); o.connect(bus);
+      return { os, ks, f1, f2, o };
+    })();
 
     // many hands: three clap voices in turn, a different band each time; the big drum
     const claps = [0, 1, 2].map(i => { const bp = filt('bandpass', 1500 + i * 350, 1.1), o = gain(0); nB.connect(bp); bp.connect(o); o.connect(bus); return { bp, o }; });
@@ -71,7 +79,7 @@ export function createStadiumAudio({ getRadio }) {
     const cats = [2300, 2800].map(f => { const o = osc('sine', f), v = gain(0), l = osc('sine', 6.5), la = gain(60); l.connect(la); la.connect(o.frequency); o.connect(v); v.connect(bus); return { o, v, f }; });
     const jo = osc('triangle', 660), jg = gain(0); jo.connect(jg); jg.connect(rHP);   // the radio's jingle: only on the radio channel
 
-    g = { bus, wLP, wG, comp, wOut, rG, an, wM, rM, mur, roar, bu, fz, tens, vox, claps, bo, bg, hg, wV, cats, jo, jg, mute };
+    g = { bus, wLP, wG, comp, wOut, rG, an, wM, rM, mur, roar, bu, fz, tens, vox, cor, claps, bo, bg, hg, wV, cats, jo, jg, mute };
     nextT = ctx.currentTime + 0.1; step = 0; applyT = 0; apply(); timer = setInterval(schedule, 40);
     return true;
   }
@@ -130,6 +138,25 @@ export function createStadiumAudio({ getRadio }) {
     notes.forEach(([f, d], i) => { const at = t + i * 0.13; g.jo.frequency.setValueAtTime(f, at); p.linearRampToValueAtTime(0.3, at + 0.01); p.setValueAtTime(0.3, at + d); p.linearRampToValueAtTime(0, at + d + 0.03); });
   }
 
+  // the chants' tunes: [beat, beats long, vowel, semitones over A3]; the vowels' two formants
+  const VOW = { a: [800, 1250], e: [520, 1800], o: [520, 920], u: [380, 800] };
+  const TUNES = {
+    palermo: [[0, 0.5, 'a', 0], [0.5, 0.5, 'e', 0], [1, 1, 'o', -3], [2, 0.5, 'a', 0], [2.5, 0.5, 'e', 0], [3, 1.2, 'o', -3]],
+    ale: [[0, 0.5, 'a', 0], [0.5, 1, 'e', 4], [2, 0.5, 'o', 0], [2.5, 0.5, 'a', 0], [3, 0.5, 'e', 2], [3.5, 1.4, 'o', -1]],
+    oh: [[0, 1.6, 'o', 0], [2, 1.8, 'o', 5]],
+  };
+  function sing(name) {
+    const tune = TUNES[name] || TUNES.oh, beat = 60 / BPM, h = g.cor;
+    const t0 = Math.max(nextT, ctx.currentTime + 0.05) + ((4 - (step & 3)) & 3) * beat / 4 + beat * 2;   // on a beat, two beats after the leader's call
+    const gp = h.o.gain; gp.cancelScheduledValues(t0); gp.setValueAtTime(0, t0);
+    for (const [b, len, v, st] of tune) {
+      const at = t0 + b * beat, end = at + len * beat * 0.92, f = 220 * Math.pow(2, st / 12), [a1, a2] = VOW[v];
+      for (let i = 0; i < h.os.length; i++) h.os[i].frequency.setValueAtTime(f * h.ks[i], at);
+      h.f1.frequency.setValueAtTime(a1, at); h.f2.frequency.setValueAtTime(a2, at);
+      gp.setValueAtTime(0, at); gp.linearRampToValueAtTime(0.5, at + 0.04); gp.setValueAtTime(0.42, end - 0.05); gp.linearRampToValueAtTime(0, end);
+    }
+  }
+
   function event(name, arg) {
     if (!g || !ctx) return;
     const t = ctx.currentTime;
@@ -156,6 +183,7 @@ export function createStadiumAudio({ getRadio }) {
       const k = clamp(arg == null ? 0.6 : arg, 0, 1);
       shape(g.bu.o.gain, t, [[0.12, 1 * k], [0.5, 0.6 * k], [0.7, 0]]); clap(t, 0.9 * k); clap(t + 0.05, 0.9 * k);
     } else if (name === 'whistle') blasts(t, arg || 1);
+    else if (name === 'coro') sing(arg);
   }
 
   // ---- the audio parameters, about 12 times a second from the scheduler's timer (so they follow the pause menu too, which stops the game's own update)

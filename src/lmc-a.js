@@ -8,6 +8,7 @@ import {
 import { FP } from './landmarks-city-data.js';
 import { PITCH_Y } from './stadium-ground.js';
 import { buildCrowd } from './stadium-crowd.js';
+import { buildCurva, curvaState } from './curva-nord.js';
 
 // grey-ochre limestone of the Pellegrino cliffs (the Utveggio footing; the Santuario has its own rock): mottled ochre and lichen-grey patches, short horizontal bedding cracks with a pale lip
 // under each, a few vertical joints and dark scrub specks. No long vertical streaks (they read as wood grain).
@@ -649,7 +650,10 @@ function buildStadio() {
   }
   // the crowd: rosanero fans on the seats of both tiers (src/stadium-crowd.js), none in the gate's tunnel or on the cut round it
   const grp = end('Stadio Renzo Barbera');
-  grp.add(buildCrowd({ ST, I, O, tiers: [[1, 2, 0.1, 0.95], [5, 6, 0.04, 0.96]], skip: (x, y, z) => lat(x, z) > ext.lo - 0.5 && lat(x, z) < ext.hi + 0.5 && dep(x, z) > 30 && y - gc < 12 }));
+  // the Curva Nord (src/curva-nord.js): the ultras' end, its banner, flags, smoke and the coreografia; it seats more fans there
+  const curva = buildCurva({ ST, D, N, U });
+  grp.add(buildCrowd({ ST, I, O, tiers: [[1, 2, 0.1, 0.95], [5, 6, 0.04, 0.96]], dense: curva ? curvaState.dense : null, skip: (x, y, z) => lat(x, z) > ext.lo - 0.5 && lat(x, z) < ext.hi + 0.5 && dep(x, z) > 30 && y - gc < 12 }));
+  if (curva) grp.add(curva);
   return grp;
 }
 
