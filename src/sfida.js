@@ -1445,8 +1445,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     } else if (s.name === 'end') {   // back and up a little
       at(C.x, C.y, C.z, 0, CAM.side + 2.2 + wide, CAM.up + 1.2); look.set(C.x, C.y + 0.8, C.z); rate = 1.2;
     } else {   // idle: the side view, breathing a little
-      // a step nearer and looking a little higher (the owner, 7 Dec 2026: "move the fighters a bit"): they stand wider apart and lower, so the move fan has the gap between them (nearer still on a phone in landscape)
-      at(C.x, C.y, C.z, Math.sin(S.t * 0.25) * 0.3 + 0.3 * wide, CAM.side + wide - (innerHeight < 500 ? 1.1 : 0.55), CAM.up + 0.15 + Math.sin(S.t * 0.4) * 0.04);
+      // further out and looking a little higher (the owner, 7 Dec 2026: "move the fighters a bit", then "the camera should probably be further out"): the fighters sit lower, the fan above the gap
+      at(C.x, C.y, C.z, Math.sin(S.t * 0.25) * 0.3 + 0.3 * wide, CAM.side + wide + (innerHeight < 500 ? 0.4 : 1.2), CAM.up + 0.35 + Math.sin(S.t * 0.4) * 0.04);
       look.set(C.x + u.x * 0.3 * wide, C.y + CAM.look + 0.4, C.z + u.z * 0.3 * wide); rate = 1.6;
     }
     return rate;
