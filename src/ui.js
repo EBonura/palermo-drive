@@ -240,6 +240,8 @@ function h(tag, cls, html, attrs) {
 }
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ICON_MENU = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+const ICON_HUD = '<svg viewBox="0 0 24 24"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg><i class="pd-bdot" aria-hidden="true"></i>';   // the top left button while driving: three lines that cross when its card is open, and a dot that beats while the radio plays
+const ICON_GEAR = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>';
 const ICON_CAM = '<svg viewBox="0 0 48 48"><path d="M8 17h8l3-5h10l3 5h8v21H8z" /><circle cx="24" cy="26" r="6" /></svg>';
 const ICON_RESET = '<svg viewBox="0 0 48 48"><path d="M12 24a12 12 0 1 0 4-9" /><path d="M10 8v9h9" /></svg>';
 const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>';
@@ -547,10 +549,12 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     <div class="pd-startnote" data-k="whereBusy" hidden></div>
     <div class="pd-sl pd-card"><div class="pd-stack pd-liveries pd-startlist"></div></div>`);
 
-  const menuBtn = h('button', 'pd-menubtn', ICON_MENU, { type: 'button', 'aria-label': 'Menu' });
+  const menuBtn = h('button', 'pd-menubtn', ICON_HUD, { type: 'button', 'aria-label': 'Menu', 'aria-expanded': 'false' });
   // The slim bar top left: the round menu button (while driving), play or pause for the radio, next track, and what is playing in one line. It is the radio's only face on the street and the menus
   // (the menu panel has the same controls on top); the words come from the radio's view (src/radio.js, event 'pd-radio').
-  const bar = h('div', 'pd-bar', `<button class="pd-bbtn pd-bpow" data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-do="radioNext" type="button">${ICON_NEXT}</button><button class="pd-bbtn pd-bstation" data-do="radioStation" type="button">${ICON_STATION}</button><button class="pd-btitle" type="button" aria-expanded="false"><small class="pd-bt0"></small><span class="pd-bt1"></span><small class="pd-bt2"></small></button>${YT_A}<i class="pd-bspin" aria-hidden="true"></i><canvas class="pd-bbars" aria-hidden="true"></canvas>`, { role: 'group' });
+  const bar = h('div', 'pd-bar', `<button class="pd-bbtn pd-bpow" data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-do="radioNext" type="button">${ICON_NEXT}</button><button class="pd-bbtn pd-bstation" data-do="radioStation" type="button">${ICON_STATION}</button><button class="pd-btitle" type="button" aria-expanded="false"><small class="pd-bt0"></small><span class="pd-bt1"></span><small class="pd-bt2"></small></button>${YT_A}<i class="pd-bspin" aria-hidden="true"></i><canvas class="pd-bbars" aria-hidden="true"></canvas><div class="pd-brow2"><button class="pd-btile" data-do="hudMenu" type="button">${ICON_GEAR}<span data-k="options"></span></button><button class="pd-btile" data-do="qCam" type="button">${ICON_CAM}<span data-k="qCam"></span></button></div><i class="pd-bring" aria-hidden="true"></i>`, { role: 'group' });
+  // While driving the bar is closed to its round button (the owner, 7 Dec 2026): a tap opens it into a small card, the radio's row as it was and under it Opzioni and Camera; the button again, a tap anywhere
+  // else or a few seconds without a tap close it. On the menus the bar is whole as before. The look and the moves are in ui.css (.hud-open).
   bar.prepend(menuBtn);
   const canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen);
   const fsBtn = h('button', 'pd-fsbtn' + (canFull ? ' ok' : ''), ICON_FULL, { type: 'button', 'aria-label': 'Fullscreen' });
@@ -590,6 +594,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     ui.dataset.st = game.state === 'pause' && game.hold ? 'play' : game.state;   // game.hold: paused by the Online list (src/online/online.js), the screen stays as it is while driving
     ui.dataset.screen = cur || '';
     if (typeof kickBars === 'function') kickBars();   // the bar may have come on screen
+    if (game.state !== 'play' && typeof hudOpen === 'function' && bar.classList.contains('hud-open')) hudOpen(false);
   }
   function focusables(name = cur) { return name ? [...screens[name].querySelectorAll('[data-nav]'), ...(hub.classList.contains('on') ? hub.querySelectorAll('[data-nav]') : [])].filter(e => e.offsetParent !== null) : []; }
   // the main menu: the wallet and how much of the garage and of the missions is yours
@@ -923,6 +928,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       case 'radioStation': { const r = getRadio?.(); if (!r) return; r.unlock(); r.setStation(); return; }   // the next station; a radio not started yet starts on it
       case 'radioPower': { const r = getRadio?.(); if (!r) return; const first = idleAtDown; idleAtDown = false; if (first || r.view.mode === 'idle') r.unlock(); else r.toggle(); return; }   // the very first tap only starts the radio, it does not also switch it off
       case 'qCam': vehicle.cycleCamera?.(); return;
+      case 'hudMenu': hudOpen(false); if (game.state === 'play' && !busy) { openPause(); showTab('options'); } return;
       case 'qReset': return game.backOnRoad ? game.backOnRoad() : vehicle.placeAt(vehicle.car.x, vehicle.car.z);
       case 'qFull': return fullscreen();
     }
@@ -945,6 +951,16 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   let barOpenT = 0;
   const openBar = on => { clearTimeout(barOpenT); bar.classList.toggle('open', on); barTitle.setAttribute('aria-expanded', String(on)); if (on) barOpenT = setTimeout(() => openBar(false), 5000); };
   barTitle.addEventListener('click', () => openBar(!bar.classList.contains('open')));
+  let hudT = 0;
+  const hudRing = bar.querySelector('.pd-bring');
+  const hudArm = (ms = 7000) => { clearTimeout(hudT); hudT = setTimeout(() => hudOpen(false), ms); };
+  function hudOpen(on, ms) {
+    on = !!on && game.state === 'play'; clearTimeout(hudT);
+    const was = bar.classList.contains('hud-open'); bar.classList.toggle('hud-open', on); menuBtn.setAttribute('aria-expanded', String(on));
+    if (on) { hudArm(ms); if (!was) { hudRing.classList.remove('go'); void hudRing.offsetWidth; hudRing.classList.add('go'); } }
+  }
+  bar.addEventListener('click', () => { if (bar.classList.contains('hud-open')) hudArm(); });   // a tap on the card keeps it open
+  addEventListener('pointerdown', e => { if (bar.classList.contains('hud-open') && !bar.contains(e.target)) hudOpen(false); }, true);
   const quitSub = screens.options.querySelector('.pd-quitsub');
   screens.options.querySelector('.pd-qfull').hidden = !canFull;
   let lastStation = '';
@@ -968,7 +984,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     const link = v && v.mode !== 'off' ? v.link || '' : '';   // a station of someone's own channel: the button for the song's video, or the channel
     for (const b of ui.querySelectorAll('.pd-byt')) { b.hidden = !link; if (link) { b.href = link; const t = link.includes('/shorts/') ? S.radioVideo[i] : S.radioChannel[i]; b.setAttribute('aria-label', t); b.title = t; } }
     bar.dataset.yt = link ? '1' : '';
-    if (v && v.station && lastStation && v.station !== lastStation && cur == null) openBar(true);   // a new station: the bar opens on it for a few seconds, its name under the title
+    if (v && v.station && lastStation && v.station !== lastStation && cur == null) { openBar(true); hudOpen(true, 5000); }   // a new station: the bar opens on it for a few seconds, its name under the title
     if (v && v.station) lastStation = v.station;
     slideTo(barS, label, 0); slideTo(barT, title, 70); slideTo(barA, v ? v.artist || '' : '', 140); bar.classList.toggle('loading', !!(v && v.loading)); bar.dataset.theme = v ? v.theme : ''; bar.dataset.mode = mode; bar.title = [label, title, sub].filter(Boolean).join(' · ');
     {   // the station switch in Options: the line under it is about the chosen station, in the language shown, with IN ONDA while it is the one playing
@@ -1596,8 +1612,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (busy || (e.detail && now() < lockUntil)) return; // pointer taps right after a screen change are ignored; keyboard clicks (detail 0) are not
     const t = e.target.closest ? e.target.closest('button, .pd-s-title') : null;
     if (!t) return;
-    if (t !== menuBtn && t.dataset.do !== 'resume' && !t.classList.contains('pd-s-title')) sfx(t.dataset.do === 'back' || t.dataset.do === 'quit' ? 'back' : 'tick');   // (the menu button and Torna a guidare have the pause menu's own two sounds)
-    if (t === menuBtn) return openPause();   // (the bar's own buttons, play or pause and next, carry data-do like the panel's)
+    if (t.dataset.do !== 'hudMenu' && t.dataset.do !== 'resume' && !t.classList.contains('pd-s-title')) sfx(t.dataset.do === 'back' || t.dataset.do === 'quit' ? 'back' : 'tick');   // (the menu button and Torna a guidare have the pause menu's own two sounds)
+    if (t === menuBtn) return hudOpen(!bar.classList.contains('hud-open'));   // the menu itself is one tap further, on the card (hudMenu)   // (the bar's own buttons, play or pause and next, carry data-do like the panel's)
     if (t === fsBtn) return fullscreen();
     if (t.classList.contains('pd-s-title')) { gesture(); return leaveTitle(); }
     if (t.dataset.v != null) { const o = OPTS.find(x => x.key === t.closest('[data-opt]').dataset.opt); return setOpt(o.key, typeof o.vals[0][0] === 'number' ? +t.dataset.v : t.dataset.v); }

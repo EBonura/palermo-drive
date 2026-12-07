@@ -297,6 +297,40 @@ html.touch .pd-row.pd-pin:not([hidden]) { display: flex; }
 .pd-bbars { flex: none; display: block; margin-left: 8px; opacity: .95; }
 .pd-bar[data-mode=off] .pd-bbars { opacity: .35; }
 .pd-bar[data-mode=off] .pd-btitle { opacity: .6; }
+/* While driving the bar is closed to its round button and opens into a small card: the radio's row as on the menus, and under it Opzioni and Camera (src/ui.js hudOpen). It opens like a spring,
+   wide first and then down, the pieces coming in one after the other; it closes quicker than it opens. A tape's offer hangs under the bar, so it holds the card open while it asks. */
+.pd-brow2 { position: absolute; left: 8px; right: 8px; top: 56px; height: 48px; display: none; gap: 6px; --i: 5; }
+#pd-ui[data-st=play] .pd-brow2 { display: flex; }
+.pd-btile { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0; border: 0; border-radius: 6px; background: rgba(255,255,255,.1); color: #fff; cursor: pointer; pointer-events: auto;
+  font: 700 15px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; touch-action: manipulation; -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent; transition: background .12s; }
+.pd-btile:first-child { border-bottom-left-radius: 19px; } .pd-btile:last-child { border-bottom-right-radius: 19px; }
+.pd-btile svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pd-btile svg[viewBox="0 0 48 48"] { stroke-width: 4.2; }
+.pd-btile:active { background: rgba(255,255,255,.4); } .pd-btile:focus { outline: none; }
+@media (hover: hover) { .pd-btile:hover { background: rgba(255,255,255,.26); } }
+.pd-bdot, .pd-bring { display: none; }
+#pd-ui[data-st=play] .pd-bar { width: 50px; padding-left: 8px; transition: width .24s cubic-bezier(.5, 0, .8, .4) .08s, height .16s cubic-bezier(.5, 0, .8, .4), padding-bottom .16s cubic-bezier(.5, 0, .8, .4); }
+#pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on)) { width: var(--bar-w); height: 112px; padding-bottom: 62px; transition: width .46s cubic-bezier(.3, 1.45, .45, 1), height .44s cubic-bezier(.3, 1.5, .45, 1) .13s, padding-bottom .44s cubic-bezier(.3, 1.5, .45, 1) .13s; }
+#pd-ui[data-st=play] .pd-bar.open:is(.hud-open, :has(.pd-tapeoffer.on)) { width: max(var(--bar-w), min(340px, calc(var(--vw, 1vw) * 50) - 14px)); }
+#pd-ui[data-st=play] .pd-bar > :not(.pd-menubtn, .pd-tapeoffer, .pd-bring) { --d: calc(.13s + var(--i, 0) * .04s); transition: opacity .2s var(--d), transform .42s cubic-bezier(.3, 1.5, .5, 1) var(--d), visibility 0s, background .12s; }
+#pd-ui[data-st=play] .pd-bar:not(.hud-open, :has(.pd-tapeoffer.on)) > :not(.pd-menubtn, .pd-tapeoffer, .pd-bring) { opacity: 0; visibility: hidden; transform: translateX(-14px) scale(.9); transition: opacity .09s, transform .12s, visibility 0s .12s; }
+#pd-ui[data-st=play] .pd-bar:not(.hud-open, :has(.pd-tapeoffer.on)) > .pd-brow2 { transform: translateY(-12px) scale(.94); }
+.pd-bar .pd-bnext { --i: 1; } .pd-bar .pd-bstation { --i: 2; } .pd-bar .pd-btitle { --i: 3; } .pd-bar :is(.pd-bbars, .pd-byt, .pd-bspin) { --i: 4; }
+/* the button: three lines that cross when the card is open, a dot that beats while the radio plays and the card is closed, a ring that leaves the button as it opens */
+.pd-menubtn svg { overflow: visible; transition: transform .42s cubic-bezier(.34, 1.4, .5, 1); }
+.pd-menubtn path { transform-origin: 12px 12px; transition: transform .34s cubic-bezier(.34, 1.4, .5, 1), opacity .16s; }
+.pd-bar.hud-open .pd-menubtn svg { transform: rotate(180deg); }
+.pd-bar.hud-open .pd-menubtn .l1 { transform: rotate(45deg) translateY(5px); }
+.pd-bar.hud-open .pd-menubtn .l2 { opacity: 0; transform: scaleX(.2); }
+.pd-bar.hud-open .pd-menubtn .l3 { transform: rotate(-45deg) translateY(-5px); }
+#pd-ui[data-st=play] .pd-bdot { display: block; position: absolute; right: 1px; top: 1px; width: 9px; height: 9px; border-radius: 50%; background: var(--pd-pink); box-shadow: 0 0 0 2px #1a0e14; transform: scale(0); transition: transform .2s; }
+#pd-ui[data-st=play] .pd-bar[data-mode=on]:not(.hud-open, :has(.pd-tapeoffer.on)) .pd-bdot { transform: none; }
+#pd-ui[data-st=play] .pd-bar[data-mode=on]:not(.hud-open, :has(.pd-tapeoffer.on)) .pd-bdot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--pd-pink); animation: pd-bbeat 1.6s ease-out infinite; }
+@keyframes pd-bbeat { 0% { transform: scale(1); opacity: .8; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+#pd-ui[data-st=play] .pd-bring { display: block; position: absolute; left: 0; top: 0; width: 50px; height: 50px; border-radius: 50%; box-shadow: 0 0 0 3px var(--pd-hot); opacity: 0; pointer-events: none; }
+#pd-ui[data-st=play] .pd-bring.go { animation: pd-bring .55s cubic-bezier(.2, .7, .3, 1); }
+@keyframes pd-bring { 0% { opacity: .95; transform: scale(.7); } 100% { opacity: 0; transform: scale(2.3); } }
+@media (prefers-reduced-motion: reduce) { #pd-ui[data-st=play] .pd-bar, #pd-ui[data-st=play] .pd-bar > *, .pd-menubtn svg, .pd-menubtn path { transition: none !important; } .pd-bring.go, .pd-bdot::after { animation: none !important; } }
 /* a pub or a scene has borrowed the line (src/radio.js takeover): the bar takes its colours */
 .pd-bar[data-theme=metal], .pd-np[data-theme=metal] { background: linear-gradient(90deg, #050102, #2b0508 62%, #120203); box-shadow: 0 0 12px rgba(211,20,12,.5); }
 .pd-bar[data-theme=metal] .pd-btitle, .pd-np[data-theme=metal] .pd-npn { color: #ffe3d2; text-transform: uppercase; text-shadow: 0 0 8px rgba(255,40,20,.85); }
