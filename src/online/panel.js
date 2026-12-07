@@ -103,7 +103,7 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
    springs it open into the card with the list. The megaphone is a round button of its own beside it, there only while somebody is within reach (or, on a wide screen, while the card is open), so a shout
    stays one tap. While the menu's card is open the buttons step right of it on a wide screen and wait hidden on a narrow one, and the lines said hide: nothing stands on anything else. */
 .mpx { --S: calc(50px * var(--ui-z, 1) / var(--tk, 1)); }
-.mpx-row { display: flex; align-items: flex-start; gap: calc(var(--S) * .12); margin-left: calc(var(--S) * 1.12); transition: transform .24s cubic-bezier(.5, 0, .8, .4) .08s, opacity .15s, visibility 0s; }
+.mpx-row { display: flex; align-items: flex-start; gap: calc(var(--S) * .12); margin-left: calc(var(--S) * 1.12); margin-top: calc(-1 * var(--pt, 0px)); transition: transform .24s cubic-bezier(.5, 0, .8, .4) .08s, opacity .15s, visibility 0s; }
 .mpx .mpx-box { flex: none; width: var(--S); border-radius: calc(var(--S) / 2); transition: width .24s cubic-bezier(.5, 0, .8, .4), border-radius .2s; }
 .mpx.list .mpx-box { width: calc((var(--bar-w) - 56px * var(--ui-z, 1)) / var(--tk, 1)); border-radius: calc(var(--S) / 2) calc(var(--S) / 2) 18px 18px; transition: width .46s cubic-bezier(.3, 1.45, .45, 1); }
 .mpx .mpx-cap { position: relative; height: var(--S); padding: 0 12px 0 0 !important; gap: 6px; }
@@ -135,6 +135,18 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
   :root:has(#pd-ui[data-st=play] :is(.pd-bar.hud-open, .pd-bar .pd-tapeoffer.on)) .mpx-row { transform: none; opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; }
   .mpx.list .mpx-talk { transform: scale(0); opacity: 0; visibility: hidden; }
 }
+/* Somebody is within reach (the owner, 7 Dec 2026): the megaphone says so, it rocks and a ring leaves it, so you know you can shout. What is said comes in with a bounce from the buttons and is bigger, now that the corner has the room. */
+.mpx .mpx-talk.call svg { transform-origin: 30% 60%; animation: mpx-rock 2.2s ease-in-out infinite; }
+@keyframes mpx-rock { 0%, 40%, 100% { transform: none; } 8%, 24% { transform: rotate(-16deg) scale(1.12); } 16%, 32% { transform: rotate(10deg) scale(1.12); } }
+.mpx .mpx-talk.call::after { opacity: 1; background: none; box-shadow: 0 0 0 2px #f06fae; animation: mpx-ringout 2.2s ease-out infinite; }
+@keyframes mpx-ringout { 0% { transform: scale(1); opacity: .9; } 45%, 100% { transform: scale(1.7); opacity: 0; } }
+.mpx .mpx-feed { max-width: min(100%, 340px); gap: 5px; }
+.mpx .mpx-line { padding: 7px 13px 7px 10px; border-radius: 15px; border-left-width: 4px; font-size: 16px; line-height: 1.25; transform-origin: 20px -10px; animation: mpx-say .5s cubic-bezier(.3, 1.5, .45, 1) backwards; }
+.mpx .mpx-line:not(.mine) { box-shadow: 0 2px 10px rgba(0,0,0,.3), 0 0 0 0 rgba(240,111,174,0); animation: mpx-say .5s cubic-bezier(.3, 1.5, .45, 1) backwards, mpx-heard .9s ease-out .1s; }
+@keyframes mpx-say { from { opacity: 0; transform: translateY(-14px) scale(.55); } }
+@keyframes mpx-heard { 0% { box-shadow: 0 2px 10px rgba(0,0,0,.3), 0 0 0 0 rgba(240,111,174,.9); } 100% { box-shadow: 0 2px 10px rgba(0,0,0,.3), 0 0 0 12px rgba(240,111,174,0); } }
+@media (max-height: 460px) { .mpx .mpx-line { padding: 4px 11px 4px 9px; font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .mpx .mpx-line, .mpx .mpx-talk.call svg, .mpx .mpx-talk.call::after { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .mpx-row, .mpx .mpx-box, .mpx .mpx-talk, .mpx-ico svg { transition: none !important; } .mpx.list :is(.mpx-txt, .mpx-ring, .mpx-list) { animation: none; } }
 `;
 const GO = { follow: '<path d="M12 3l7 17-7-4-7 4z"/>', join: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.300"/>', stop: '<path d="M6 6l12 12M18 6L6 18"/>', wait: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>' };
@@ -207,6 +219,7 @@ export function createPanel({ zone, onTalk, onList, onGo, onRetry }) {
     r = { row, name, veh, place, dist, b, bi, bt, ik: '' }; rowsBy.set(h, r); return r;
   }
   function setList(L) {
+    if (L.open && !root.classList.contains('list')) dispatchEvent(new Event('pd-online-card'));   // the call's card folds back to its telephone (src/call-card.js)
     root.classList.toggle('list', !!L.open);
     if (!L.open) { listSig = ''; return; }
     const sig = JSON.stringify(L); if (sig === listSig) return; listSig = sig;

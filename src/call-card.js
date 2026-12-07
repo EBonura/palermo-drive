@@ -55,6 +55,37 @@ html.touch .pc-pay small { font-size: 9px; }
 #pd-call.yes:has(.pa.pick-yes) { transition: transform .3s ease-in .45s, opacity .3s .45s, visibility 0s .8s; }
 #pd-call:not(.on):has(.pa.pick-no) { transition: transform .28s ease-in .42s, visibility 0s .72s; }
 @media (prefers-reduced-motion: reduce) { #pd-call.on { animation: none; } }
+/* The call is a telephone (the owner, 7 Dec 2026): a round button of the family top left (the menu's, Online's, the megaphone), there only while somebody calls. It rings and shakes, and the ring
+   around it runs out with the time left to answer. With nothing else open the card springs out of it, under the row of buttons, on a computer as on a phone (it used to stand at the right edge);
+   with the menu's card or the Online list open the telephone only rings, and a tap on it opens the call. One card at a time. */
+.hz-social { --S: calc(50px * var(--ui-z, 1) / var(--tk, 1)); }
+#pd-phone { position: absolute; top: 0; left: calc(var(--S) * 1.12 * var(--n, 1)); width: var(--S); height: var(--S); margin: 0; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--capsule, rgba(13,7,10,.8)); box-shadow: 0 2px 10px rgba(0,0,0,.3); color: #fff; cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent;
+  visibility: hidden; transform: scale(0); transition: transform .2s ease-in, visibility 0s .2s, left .3s ease, top .3s ease; }
+#pd-phone.on { visibility: visible; transform: none; transition: transform .4s cubic-bezier(.3, 1.6, .5, 1), visibility 0s, left .3s ease, top .3s ease, background .15s, color .15s; }
+#pd-phone .ph { width: 44%; height: 44%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; transform-origin: 50% 60%; }
+#pd-phone .tm { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #f5a9c9; stroke-width: 3; transform: rotate(-90deg); pointer-events: none; }
+#pd-phone.on:not(.open) .ph { animation: pd-phshake .9s ease-in-out infinite; }
+@keyframes pd-phshake { 0%, 50%, 100% { transform: rotate(0); } 8%, 24%, 40% { transform: rotate(-18deg); } 16%, 32% { transform: rotate(18deg); } }
+#pd-phone.on:not(.open)::after { content: ''; position: absolute; inset: 0; border-radius: 50%; animation: pd-callring 1.1s ease-out infinite; }
+#pd-phone.open { background: #e8559a; color: #0d0709; }
+#pd-phone:focus { outline: none; }
+html.pd-paused #pd-phone { visibility: hidden !important; }
+.hz-social:has(.mpx.on) #pd-phone { --n: 2; }
+.hz-social:has(.mpx.on:not(.t-wait, .t-full, .t-done, .t-off, .t-drop) .mpx-talk:not(.idle)) #pd-phone { --n: 3; }
+.hz-social:has(.mpx.list) #pd-phone { left: calc(var(--S) * 2.36 + (var(--bar-w) - 56px * var(--ui-z, 1)) / var(--tk, 1)); }
+:root:has(#pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on))) #pd-phone.on { transform: translateX(calc((var(--bar-w) - 50px * var(--ui-z, 1)) / var(--tk, 1))); }
+@media (max-width: 960px) {   /* no room beside an open card: the telephone rings under it */
+  :root:has(#pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on))) #pd-phone.on { transform: none; left: 0; top: calc((118px * var(--ui-z, 1) + var(--offer-h, 0px)) / var(--tk, 1)); }
+  .hz-social:has(.mpx.list) #pd-phone { left: calc(var(--S) * 1.12); top: calc(var(--mpx-h, 200px) + 6px); }
+}
+.hz-social #pd-call, html.touch .hz-social #pd-call { position: absolute; right: auto; left: auto; top: auto !important; margin: 0; max-width: 100%; transform-origin: var(--ox, 50%) var(--oy, -30px); transform: scale(.1); opacity: 0; visibility: hidden; animation: none;
+  transition: transform .2s cubic-bezier(.5, 0, .8, .4), opacity .15s, visibility 0s .2s; }
+.hz-social #pd-call.open, html.touch .hz-social #pd-call.open { position: relative; }
+.hz-social #pd-call.on.open, html.touch .hz-social #pd-call.on.open { visibility: visible; transform: none; opacity: 1; transition: transform .5s cubic-bezier(.3, 1.5, .45, 1), opacity .15s, visibility 0s; }
+.hz-social #pd-call.yes.open { visibility: visible; transition: transform .3s ease-in .45s, opacity .3s .45s, visibility 0s .8s; }
+.hz-social:has(#pd-call.on.open) :is(.mpx-feed, .mpx-msg) { display: none; }
+@media (prefers-reduced-motion: reduce) { #pd-phone, .hz-social #pd-call { transition: none !important; } #pd-phone .ph, #pd-phone::after { animation: none !important; } }
 `;
 
 export function createCallCard({ T, eur }) {
@@ -64,8 +95,22 @@ export function createCallCard({ T, eur }) {
   // where it stands: on a touch screen in the HUD's left column (zone 'social'; that zone is laid out bottom up, so the first child is the lowest: under the players pill and the
   // talk), else on the HUD itself, at the right edge. Looked at each time it rings: the touch class may come after this is made.
   const hudEl = document.getElementById('hud') || document.body;
-  function place() { const z = document.documentElement.classList.contains('touch') ? zone('social') : null, to = z || hudEl; if (el.parentNode !== to || (z && z.firstChild !== el)) { if (z) z.prepend(el); else to.appendChild(el); } }
+  // (7 Dec 2026: on a computer too it is in that column, under the row of round buttons, and its telephone is on that row)
+  const phone = document.createElement('button'); phone.id = 'pd-phone'; phone.type = 'button';
+  phone.innerHTML = '<svg class="ph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/></svg><svg class="tm" viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="23.5" pathLength="100" stroke-dasharray="100"/></svg>';
+  const ringLeft = phone.querySelector('circle');
+  function place() { const to = zone('social') || hudEl; if (el.parentNode !== to || to.firstChild !== el) to.prepend(el); if (phone.parentNode !== to) to.appendChild(phone); }
   place();
+  // open: the card is out; else only the telephone rings. Something else open (the menu's card, a tape's offer, the Online list) keeps it to the telephone until a tap on it.
+  let opened = false, openT = 0, total = 9, spent = 0, boxH = -1;
+  const busyElse = () => !!document.querySelector('#pd-ui[data-st=play] .pd-bar.hud-open, .pd-tapeoffer.on, .mpx.list');
+  function open(v) {
+    opened = v; el.classList.toggle('open', v); phone.classList.toggle('open', v); phone.setAttribute('aria-expanded', String(v));
+    if (v) { el.style.setProperty('--ox', (phone.offsetLeft + phone.offsetWidth / 2 - el.offsetLeft) + 'px'); el.style.setProperty('--oy', (phone.offsetTop + phone.offsetHeight / 2 - el.offsetTop) + 'px'); void el.offsetWidth; }
+  }
+  phone.addEventListener('pointerdown', e => e.stopPropagation());
+  phone.addEventListener('click', e => { e.stopPropagation(); phone.blur(); if (on) { clearTimeout(openT); open(!opened); } });
+  for (const ev of ['pd-hud-card', 'pd-online-card']) addEventListener(ev, () => { if (on && opened) open(false); });   // another card opened: back to the telephone
   const q = c => el.querySelector(c), face = q('.pc-face');
   const ans = createAnswer({ T, rank: 2 }); el.appendChild(ans.el);   // the jobs' call has the keys when a tape offer is up as well (src/tapes.js)
   let on = false;
@@ -90,13 +135,18 @@ export function createCallCard({ T, eur }) {
     el.setAttribute('aria-label', `${o.who}: ${o.line}${o.pay == null ? '' : ' ' + eur(o.pay)}`);
     paint(o.ped);
     ans.show({ yes: T('Arrispunni', 'Answer'), no: T('No mi siḍḍia', 'Not now'), secs: o.secs || 9 }); on = true; el.classList.add('on'); sfx('ring');
+    total = o.secs || 9; spent = 0; ringLeft.style.strokeDashoffset = '0'; phone.setAttribute('aria-label', el.getAttribute('aria-label')); el.classList.remove('open'); open(false); phone.classList.add('on');
+    clearTimeout(openT); openT = setTimeout(() => { if (on && !opened && !busyElse()) open(true); }, 380);   // it rings for a moment, then the card comes out of it
   }
-  function hide() { on = false; ans.hide(); el.classList.remove('on'); }
+  function hide() { on = false; ans.hide(); el.classList.remove('on'); phoneOff(); }
+  function phoneOff() { clearTimeout(openT); opened = false; phone.classList.remove('on', 'open'); setTimeout(() => { if (!on) el.classList.remove('open'); }, 900); }   // (the card keeps its place while it goes)
   // -> 'yes' once when answered, 'gone' once when refused or the time ran out, else null
   function update(dt) {
     if (!on) return null;
     const r = ans.update(dt);
-    if (r === 'yes') { on = false; el.classList.add('yes'); el.classList.remove('on'); return 'yes'; }
+    spent += dt; ringLeft.style.strokeDashoffset = String(Math.min(100, 100 * spent / total));
+    { const b = document.querySelector('.mpx.list .mpx-box'), h = b ? b.offsetHeight : 0; if (h !== boxH) { boxH = h; el.parentNode?.style?.setProperty('--mpx-h', h + 'px'); } }   // (where the telephone goes under an open list on a narrow screen)
+    if (r === 'yes') { on = false; el.classList.add('yes'); el.classList.remove('on'); phoneOff(); return 'yes'; }
     if (r) { hide(); return 'gone'; }
     return null;
   }
