@@ -14,7 +14,7 @@ export const INSULTS = [
   'Figghipulla!',
   'Cuinnutu!',
   'Ou ma sì cretino',
-  'To matri e pulla',
+  'To matri è pulla',
   "Cuinnut’i to patri!",
   "Talè chi c’è ccà!",
   "Pizz’i fagnu!",
