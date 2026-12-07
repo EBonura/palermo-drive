@@ -9,6 +9,7 @@
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
 import { vp } from './viewport.js';
 import { driver } from './driver.js';
+const picciuattu = () => (driver.spec()?.body === 'female' ? ['Picciuatta', 'Picciuatta'] : ['Picciuattu', 'Picciuattu']);   // was Autista (the owner, 7 Dec 2026)
 import { slideIn, goingOut } from './menu-anim.js';
 import { garage, VEHICLES, PARTS, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery, TREES, treeNodes, treeNode, nodeFinishes, partFinishes, nodeLook, STAT_TICKS, STATS } from './garage.js';
 import { esc } from './esc.js';
@@ -29,14 +30,14 @@ const S = {
   livery: ['Livrea', 'Livery'], body: ['Carrozzeria', 'Body colour'], trim: ['Dettagli', 'Details'], auto: ['Originale', 'Original'],
   earn: ['Guadagna euro cu i missioni', 'Earn euros in Hungry tourists'],
   set: ['montati', 'fitted'], drag: ['Trascina pi giriari', 'Drag to turn'], first: ['Prima accatta', 'First buy'],
-  ob_name: ['Nomu', 'Name'], ob_driver: ['Autista', 'Driver'], ob_vehicle: ['Mezzu', 'Ride'], ob_radio: ['Radio', 'Radio'], ob_online: ['Online', 'Online'],
+  ob_name: ['Nomu', 'Name'], get ob_driver() { return picciuattu(); }, ob_vehicle: ['Mezzu', 'Ride'], ob_radio: ['Radio', 'Radio'], ob_online: ['Online', 'Online'],
   obGo: ['Amunì', 'Go'], obKeep: ['Avanti', 'Next'], obSeen: ['Accussì ti vìrinu', 'This is how they see you'], obWhyName: ['Scrivi un nomu pi gghiri avanti', 'Type a name to go on'], obWhy: ['Scegghi una pi gghiri avanti', 'Pick one to go on'], obName: ['Comu ti chiami?', 'What’s your name?'], obNameNote: ['Si ghiuochi online, l’avutri u vìrinu. Megghiu un soprannome.', 'If you play online, the others see it. A nickname is better.'],
   obWho: ['Cu sì?', 'Who are you?'], obRide: ['A to lapa', 'Your ride'], obGiftNote: ['Un pezzu tû rialamu nuavutri.', 'One part is on us.'], obPick: ['U rialu: pìgghiatinni unu', 'Your present: pick one'], obFree: ['Aggratis', 'Free'],
   obMore: ['L’avutri mezzi i sblocchi nô Garage.', 'More rides unlock in the Garage.'], obGiftTab: ['U rialu', 'Present'],
   obRadio: ['Chi radio senti?', 'Which radio?'], obListen: ['Tocca pi sèntiri', 'Tap to listen'], obOnAir: ['Sta sunannu', 'On air'], obNet: ['Sulu o ca genti?', 'Alone or with people?'],
   obOnline: ['Guidi cu l’avutri ca ghiuòcanu.', 'Drive with the other players in town.'], obOnline2: ['Vìrinu u tò nomu e unni sì.', 'They see your name and where you are.'], obOffline: ['Guidi sulu: un ti viri nuḍḍu.', 'Drive alone: nobody sees you.'], obOffline2: ['U poi cangiari nta Opzioni.', 'You can change it in Options.'], obPriv: ['Privacy e dati', 'Privacy and data'],
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stili', 'Style'], gSono: ['Sonu', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Puteri', 'Powers'],
-  driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], driverBtn: ['Autista', 'Driver'], random: ['A cummegghé', 'Random'], loading: ['Un mumentu…', 'One moment…'],
+  driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], get driverBtn() { return picciuattu(); }, random: ['A cummegghé', 'Random'], loading: ['Un mumentu…', 'One moment…'],
   nameL: ['Nomu', 'Name'], nameP: ['Scrivi u tò nomu', 'Type your name'],
   tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Pi sbluccalla', 'To unlock'], mBreath: ['Ciatu', 'Breath'], mPick: ['Scegghi na mossa pi sta casella', 'Pick a move for this slot'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
