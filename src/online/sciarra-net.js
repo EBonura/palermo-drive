@@ -1,0 +1,142 @@
+// A Sciarra between two players online (the owner, 7 Dec 2026: "now that we have the sciarra we can have player battle!"). Mockups: https://claude.ai/artifact/4jzfN41epWjWspkiiPpQC4
+// Nothing changes on the relay: every message is a TO frame's direct field (1 to 8 bytes, only to a player near enough to be held), like the drinks (4 to 7) and the bumps (8).
+// Old clients drop these first bytes as bad frames. The challenge and its answer live here; the fight's own messages (HIT, OUCH, PAC, KO) are src/sfida.js's (pvpIn).
+//   CHAL  [16, id, pacienza, wins, losses]   challenger -> other: the card top left, with the record
+//   ACC   [17, id, pacienza, wins, losses]   the yes
+//   START [18, id, x lo, x hi, z lo, z hi, axis]   the challenger found the ring: centre in half metres (int16), axis in 256ths of a turn. Each side then frames it from where its camera has room
+//                                                  (the other side starts from the axis turned round, so where both cameras fit each stands on the other's far mark)
+//   NO    [19, id, why]                       no thanks (0), busy (1), too far (2), no room for a ring (3), not on foot (4)
+// Each game counts its own Pacienza and judges its own parries (src/sfida.js). No money for a win against a player (no farming); the record is kept (src/mossi.js pvpRecord).
+// All the Sicilian lines are DRAFTS (Cademia Siciliana check).
+import { PVP, PLAYER } from '../sfida-rules.js';
+import { perks } from '../skills.js';
+import { pvpRecord } from '../mossi.js';
+import { createAsk } from '../hud-ask.js';
+
+const R = 25, FAR = 40, TTL_MS = 15000, GAP_MS = 10000, WAIT_MS = 6000, LOST_MS = 20000, MUTE_MS = 60000;
+const NO_NO = 0, NO_BUSY = 1, NO_FAR = 2, NO_RING = 3, NO_FOOT = 4;
+const FIST = '<path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1 3 0v3.5M12.5 10.5V7.5a1.5 1.5 0 0 1 3 0v3.5M15.5 11V9.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.6 6-6 6s-6-2-6-5.2V12.5a1.5 1.5 0 0 0-2.5-1"/>';
+
+export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, toast, tr, note, chirp, inMission }) {
+  let mine = null, incoming = null, fight = null, lastAt = -1e9, seq = 0, card = null;
+  const ask = createAsk({ id: 'sciarra', icon: FIST });
+  const myPac = () => Math.min(255, PLAYER.pac + (perks().pac || 0));
+  const rec = () => { const r = pvpRecord(); return [Math.min(255, r.w), Math.min(255, r.l)]; };
+  const dist = h => { const p = others.get(h); return p && Number.isFinite(p.x) ? Math.hypot(p.x - car.x, p.z - car.z) : Infinity; };
+  const here = h => { const p = others.get(h); return !!(p && p.shown && rm.remotes.get(h)); };
+  const onFoot = h => others.get(h)?.vehicle === 'foot';
+  const free = () => game.state === 'play' && car.onFoot && !sfida.busy() && !sfida.active() && !inMission();
+  const to = (h, bytes) => send(h, Uint8Array.from(bytes));
+
+  // the talk wheel's "Facemu sciarra?": the nearest player on foot within R
+  function challenge() {
+    const now = performance.now();
+    if (!car.onFoot) { toast(tr('Scinni râ machina', 'Get out of your ride first'), tr('A sciarra si fa a pedi', 'Fights are on foot'), true); return false; }
+    if (!free()) return false;
+    if (mine || now - lastAt < GAP_MS) { toast(tr('Aspetta na picca', 'Wait a moment'), mine ? tr(`Aspettu a ${mine.name}`, `Waiting for ${mine.name}`) : '', true); return false; }
+    let best = null, bd = R;
+    for (const [h, p] of others) { if (!here(h) || !onFoot(h)) continue; const d = dist(h); if (d < bd) { bd = d; best = h; } }
+    if (!best) { toast(tr('Nuddu a pedi vicinu', 'Nobody on foot close by'), tr(`Entro ${R} m`, `Within ${R} m`), true); return false; }
+    const id = (seq = (seq + 1) & 255), [w, l] = rec();
+    if (!to(best, [PVP.CHAL, id, myPac(), w, l])) return false;
+    lastAt = now; mine = { to: best, id, name: nameOf(best), until: now + TTL_MS };
+    note(tr(`Sfida mandata a ${mine.name}`, `Challenge sent to ${mine.name}`));
+    return true;
+  }
+  function closeCard() { if (card) { const c = card; card = null; ask.hide(); setTimeout(() => c.remove(), 340); } }
+  function showCard(o) {
+    closeCard(); card = document.createElement('div'); card.className = 'pd-online pd-drinkcard'; card.setAttribute('role', 'alertdialog');
+    const q = document.createElement('div'); q.className = 'dk-q'; q.textContent = tr(`${o.name} ti sfida a sciarra`, `${o.name} challenges you to a Sciarra`);
+    const z = document.createElement('div'); z.className = 'dk-z';
+    const a = document.createElement('span'); a.textContent = tr(`Vinciu ${o.w} · Persi ${o.l}`, `Won ${o.w} · Lost ${o.l}`);
+    const b = document.createElement('b'); b.style.color = '#fff'; b.textContent = tr(`Pacienza ${o.pac}`, `Patience ${o.pac}`); z.append(a, b);
+    const mk = (txt, yes) => { const bt = document.createElement('button'); bt.type = 'button'; bt.innerHTML = `<i class="pdk" data-k="${yes ? 'A' : 'B'}"></i><span></span>`; bt.lastChild.textContent = txt; bt.className = yes ? 'pa-yes' : 'pa-no';
+      bt.dataset.act = yes ? 'yes' : 'no'; bt.addEventListener('click', () => { bt.blur(); answer(yes); }); return bt; };
+    const bar = document.createElement('div'); bar.className = 'pd-online-bar'; bar.style.cssText = 'position:absolute;left:0;bottom:0;height:3px;background:#e8559a';
+    const pa = document.createElement('div'); pa.className = 'pa'; pa.append(mk(tr('Accetta', 'Accept'), true), mk(tr('Un mi va', 'No thanks'), false));
+    card.append(q, z, pa, bar); ask.show(card, q.textContent, TTL_MS);
+  }
+  function answer(yes) {
+    const o = incoming; closeCard(); if (!o || o.accepted) return;
+    if (!yes) { to(o.from, [PVP.NO, o.id, NO_NO]); incoming = null; const p = others.get(o.from); if (p) p.sciarraMute = performance.now() + MUTE_MS; return; }
+    if (!free()) { to(o.from, [PVP.NO, o.id, NO_BUSY]); incoming = null; return; }
+    const [w, l] = rec();
+    if (!to(o.from, [PVP.ACC, o.id, myPac(), w, l])) { incoming = null; toast(tr(`${o.name} un c’è cchiù`, `${o.name} is gone`), '', true); return; }
+    o.accepted = true; o.waitUntil = performance.now() + WAIT_MS;
+  }
+  function begin(h, name, pac, x, z, a, tight) {
+    const p = others.get(h);
+    fight = { h, at: performance.now() };
+    const ok = sfida.start('rivale', { x, z, a, tight, trans: true, pvp: { handle: h, name, pac, max: pac, send: bytes => send(h, bytes), onEnd: () => { show(h, true); fight = null; } } });
+    if (!ok) { fight = null; return false; }
+    if (p) p.lastRx = Math.max(p.lastRx || 0, performance.now());
+    return true;
+  }
+  const qa = a => Math.round(a / (Math.PI * 2) * 256) & 255, ua = v => v / 256 * Math.PI * 2;
+  const i16 = v => { const n = Math.max(-32768, Math.min(32767, Math.round(v * 2))); return [n & 255, (n >> 8) & 255]; };
+  const r16 = (lo, hi) => { let n = lo | (hi << 8); if (n > 32767) n -= 65536; return n / 2; };
+  function why(code, name) {
+    return code === NO_NO ? tr(`${name}: un ci va`, `${name} said no`) : code === NO_FAR ? tr(`${name} è truappu luntanu`, `${name} is too far`) : code === NO_RING ? tr('Ccà un c’è spaziu pi na sciarra', 'No room for a fight here') : code === NO_FOOT ? tr(`${name} un è a pedi`, `${name} is not on foot`) : tr(`${name} è occupatu`, `${name} is busy`);
+  }
+  // b: the direct bytes from player p (first byte 16 to 23). Nothing here may throw.
+  function receive(p, b, now) {
+    const h = p.handle;
+    if (b[0] >= PVP.HIT) { if (fight && fight.h === h) { p.lastRx = now; return sfida.pvpIn(b); } return false; }   // the fight's own: only from the one I fight
+    if (b[0] === PVP.CHAL && b.length === 5) {
+      if (now - (p.lastChal || -1e9) < GAP_MS * 0.8) return false; p.lastChal = now;
+      if ((p.sciarraMute || 0) > now) { to(h, [PVP.NO, b[1], NO_NO]); return true; }
+      if (!car.onFoot) { to(h, [PVP.NO, b[1], NO_FOOT]); return true; }
+      if (incoming || mine || fight || !free() || !p.shown) { to(h, [PVP.NO, b[1], NO_BUSY]); return true; }
+      if (dist(h) > FAR) { to(h, [PVP.NO, b[1], NO_FAR]); return true; }
+      incoming = { from: h, id: b[1], name: p.name || 'Player', pac: Math.max(1, b[2]), w: b[3], l: b[4], until: now + TTL_MS, accepted: false, waitUntil: 0 };
+      showCard(incoming); chirp('offer'); return true;
+    }
+    if (b[0] === PVP.ACC && b.length === 5) {
+      if (!mine || mine.to !== h || mine.id !== b[1]) return false;
+      const o = mine; mine = null; note(null);
+      if (!here(h) || dist(h) > FAR) { to(h, [PVP.NO, o.id, NO_FAR]); toast(why(NO_FAR, o.name), '', true); return true; }
+      if (!free()) { to(h, [PVP.NO, o.id, NO_BUSY]); return true; }
+      const ring = sfida.findRing((car.x + p.x) / 2, (car.z + p.z) / 2) || sfida.findRing(car.x, car.z);
+      if (!ring) { to(h, [PVP.NO, o.id, NO_RING]); toast(why(NO_RING), '', true); return true; }
+      const ax = qa(ring.a), [x0, x1] = i16(ring.x), [z0, z1] = i16(ring.z);
+      to(h, [PVP.START, o.id, x0, x1, z0, z1, ax]);
+      begin(h, o.name, Math.max(1, b[2]), r16(x0, x1), r16(z0, z1), ua(ax), !!ring.tight);
+      return true;
+    }
+    if (b[0] === PVP.START && b.length === 7) {
+      const o = incoming; if (!o || o.from !== h || o.id !== b[1] || !o.accepted) return false;
+      incoming = null;
+      if (!free()) { to(h, [PVP.KO, 2]); return true; }   // (it never started here: their side ends at once)
+      begin(h, o.name, o.pac, r16(b[2], b[3]), r16(b[4], b[5]), ua(b[6]) + Math.PI, true);
+      return true;
+    }
+    if (b[0] === PVP.NO && b.length === 3) {
+      if (mine && mine.to === h && mine.id === b[1]) { const n = mine.name; mine = null; note(null); toast(why(b[2], n), '', true); return true; }
+      if (incoming && incoming.from === h && incoming.id === b[1]) { closeCard(); const n = incoming.name; incoming = null; toast(why(b[2], n), '', true); return true; }
+      return false;
+    }
+    return false;
+  }
+  // the other player's own figure is not drawn while we fight: they are the one in the ring
+  function show(h, on) {
+    const r = rm.remotes.get(h); if (!r) return;
+    if (r.model) r.model.root.visible = on && r.shown;
+    if (r.tag) r.tag.visible = on;
+    if (r.mk) r.mk.visible = on && r.shown;
+  }
+  function update(now) {
+    if (mine && (!here(mine.to) || now > mine.until)) { const n = mine.name; const gone = !here(mine.to); mine = null; note(null); toast(gone ? tr(`${n} un c’è cchiù`, `${n} is gone`) : tr(`${n} un rispunniu`, `${n} didn’t answer`), '', true); }
+    if (incoming) {
+      if (incoming.accepted) { if (now > incoming.waitUntil) { const n = incoming.name; incoming = null; toast(tr(`${n} un c’è cchiù`, `${n} is gone`), '', true); } }
+      else if (now > incoming.until || !here(incoming.from) || game.state !== 'play') { if (game.state !== 'play' && here(incoming.from)) to(incoming.from, [PVP.NO, incoming.id, NO_BUSY]); closeCard(); incoming = null; }
+    }
+    if (fight) {
+      if (!sfida.active() && now - fight.at > 4000) { show(fight.h, true); fight = null; return; }   // (the transition is over and no ring opened)
+      const p = others.get(fight.h);
+      if (!p || now - (p.lastRx || 0) > LOST_MS) { sfida.pvpGone(); return; }
+      show(fight.h, false);
+    }
+  }
+  const state = () => ({ mine: mine && { ...mine }, incoming: incoming && { ...incoming }, fight: fight && { ...fight }, card: !!card });
+  return { challenge, receive, update, state, answer, label: l => (l === 'en' ? 'Fancy a fight?' : 'Facemu sciarra?'), tag: () => { const r = pvpRecord(); return `${r.w}–${r.l}`; } };
+}

@@ -30,6 +30,7 @@ import { createBump, HIT as HIT_TYPE } from './bump.js';   // other players' car
 import { sfx } from '../sfx.js';
 import { PLAYLOG_ON } from '../playlog.js';   // true once src/playlog-url.js has an address: the wording below then says what is saved
 import { createAsk } from '../hud-ask.js';
+import { createSciarraNet } from './sciarra-net.js';   // a Sciarra between two players: the challenge (src/sfida.js plays the fight)
 
 const TAU = Math.PI * 2;
 const TRACK_SLACK = 8;         // players held at once: what the relay said it sends (K) and this much more, the room for an ENTER that comes before the LEAVE that makes space for it (16 for a relay that said 8)
@@ -260,6 +261,7 @@ export function createOnline(env) {
     if (f.type === IN.STATE) { stats.states++; onState(p, f.s, now); }
     else if (f.type === IN.SAY) onSay(p, f.phrase, now);
     else if (f.direct[0] === HIT_TYPE) bump.receive(car, rm.remotes.get(p.handle), f.direct, now);
+    else if (f.direct[0] >= 16 && f.direct[0] <= 23) { if (!sciarra || !sciarra.receive(p, f.direct, now)) stats.rxDropped++; }   // a Sciarra between players (src/online/sciarra-net.js)
     else onOffer(p, f.direct, now);
   }
   // ENTER: a player is now one of ours, or one of ours changed its info (a repeated ENTER with nothing new is nothing)
@@ -343,10 +345,12 @@ export function createOnline(env) {
   const KIND_NAME = { it: ['Offri un cicchetto', 'Offri una birra'], en: ['Offer a cicchetto', 'Offer a beer'] };
   function buildWheel() {
     const l = wheelLang();
-    return CATEGORIES.map(c => ({
+    const cats = CATEGORIES.map(c => ({
       id: c.id, label: c[l], icon: c.icon,
       items: [...c.phrases.map(i => ({ label: PHRASES[i], onPick: () => say(i) })), ...(c.drinks || []).map(k => ({ label: KIND_NAME[l][k], tag: priceTag(), onPick: () => { offer(k); } }))],
     }));
+    if (sciarra) cats.push({ id: 'sciarra', label: 'Sciarra', icon: '👊', items: [{ label: sciarra.label(l), tag: sciarra.tag(), onPick: () => { sciarra.challenge(); } }] });   // the challenge to the nearest player on foot (draft line)
+    return cats;
   }
   const online = () => named && agreed;   // the player said yes (the name card, or Online in Options) and has not gone solo since
   function openWheel() {
@@ -594,6 +598,7 @@ export function createOnline(env) {
     o.accepted = true; o.waitUntil = performance.now() + CONFIRM_WAIT_MS;
   }
   function decline(o) { incoming = null; const p = others.get(o.from); if (p) p.mutedUntil = performance.now() + MUTE_MS; }
+  const sciarra = env.sfida ? createSciarraNet({ others, rm, car, game, sfida: env.sfida, send: (h, b) => sendOffer(h, b), nameOf, toast, tr, note, chirp, inMission }) : null;   // first bytes 16 to 23
   function onOffer(p, b, now) {   // b: the direct bytes of a TO frame, from a stranger
     const id = p.handle;
     if (b.length !== 3 || b[0] < 4 || b[0] > 7 || (b[0] === 4 && b[1] > 1) || (b[0] === 7 && b[1] > R_HELD)) { stats.rxBad++; return; }
@@ -858,6 +863,7 @@ export function createOnline(env) {
     if (on && ready && playing) followTick(dt, now); else if (following && !on) stopFollow('');
     if (listOpen) { if (ready && now - rosterAsked > ROSTER_EVERY_MS) askRoster(now); if (now - listAt > 250) { listAt = now; panel.setList(listView(now)); } }
     offerClocks(now, playing); if (playing) arrivals(now);
+    if (sciarra) sciarra.update(now);
     if (!started) { if (game.state !== 'play') { if (on && mapOpen) link.want(true); return; } started = true; ev('start', { x: Math.round(car.x), z: Math.round(car.z) }); if (!(named && agreed) && !answered && !screenshots) setTimeout(openName, 800); }
     link.want(on && now - activeAt < IDLE);
     if (!on) { rm.update(dt, now); return; }
@@ -896,6 +902,7 @@ export function createOnline(env) {
       resetOffers(keepMute) { lastOfferAt = -1e9; for (const p of others.values()) { p.lastOffer = 0; if (!keepMute) p.mutedUntil = 0; } },
       inMission, forceBusy: b => { busyForce = b; },
       say, offer, inReach, feedLine: (name, idx, mine) => panel.line(name, SAID[lang()], PHRASES[idx], !!mine),   // test hooks (tools/online/feed.mjs, the screenshots): a line in the section, and the players in reach
+      sciarra: () => sciarra && sciarra.state(), challenge: () => sciarra && sciarra.challenge(), answerSciarra: yes => sciarra && sciarra.answer(yes),
       name: () => myName, offerState: () => ({ myOffer, incoming: incoming && { ...incoming }, card: !!card, muted: [...others.values()].map(p => p.mutedUntil || 0) }), gameState: () => game.state,
       setName: n => { myName = clean(n) || myName; },
       // test hook (tools/film, the trailer): a made-up player drawn by the real code, with nothing on the network. move(snapshot) every frame keeps it alive and within reach; say(index) is a phrase received from it

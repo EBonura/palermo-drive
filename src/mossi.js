@@ -22,7 +22,7 @@ export const DESC = {
   abbanniata: ['Abbanni comu ô mercatu: pigghia a tutti.', 'A market cry that hits everyone.'],
   sfuttuta: ['U sfutti davanti a tutti.', 'Mock him in front of everyone.'],
   clacsonata: ['U clacson rô tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
-  rifiatu: ['Na lattina e torni comu novu: +4 pacienza, +3 ciatu.', 'A can and you are good as new: +4 patience, +3 breath.'],
+  rifiatu: ['Na lattina e torni comu novu: +6 pacienza, +2 ciatu.', 'A can and you are good as new: +6 patience, +2 breath.'],
 };
 // how a move is unlocked (none: from the start). The only unlocks are moves, bought here with euros (the owner, 7 Dec 2026); s: the card's tag
 export const UNLOCK = {
@@ -44,6 +44,9 @@ export function owns(id) {
   return wins() >= (u.wins || 0);
 }
 // a Sciarra won: returns the moves it unlocked
+// fights with other players online (src/online/sciarra-net.js): wins and losses, kept here, shown on the challenge card. No money for them (no farming)
+export const pvpRecord = () => { const r = get('pd.sfida.pvp', null); return { w: Math.max(0, (r && r.w) | 0), l: Math.max(0, (r && r.l) | 0) }; };
+export function pvpAdd(won) { const r = pvpRecord(); if (won) r.w++; else r.l++; put('pd.sfida.pvp', r); return r; }
 export function addWin(beaten = 1) { const had = POOL.filter(owns); put(WINS, wins() + 1); skills.earn(beaten); return POOL.filter(id => owns(id) && !had.includes(id)); }
 // the four on: the saved pick where every one is still owned, else filled from the kit and then the rest owned
 export function loadout() {
