@@ -15,18 +15,18 @@ export const curvaState = { show: 0, smoke: 0, wave: 0, design: 0, seats: [], de
 const PINK = '#f19ac0', BLACK = '#141414', WHITE = '#f3efe6';
 const LIFT = 1.5;                       // the cards are held up this far over the seat surface (over the fans' heads)
 const CARD_U = 240, CARD_V = 36;        // cards across the curva and up both tiers; 4 px each in the texture
-// the designs: the mosaic (upper tier: the top 50% of the canvas, lower tier: the bottom 42%) and the striscione under it
+// the designs: the mosaic (upper tier: the top 50% of the canvas, lower tier: the bottom 42%) and the striscione under it; words go only on the upper tier, the lower one is half hidden from the pitch
 const DESIGNS = [
   { strip: 'PALERMU È A ME VITA', paint(g, w, h) {
-    g.fillStyle = BLACK; g.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += 6) { g.fillStyle = (x / 6) % 2 ? PINK : BLACK; g.fillRect(x, h * 0.58, 6, h * 0.42); }
-    word(g, 'PALERMO', w / 2, h * 0.25, h * 0.4, w * 0.9, PINK);
+    for (let x = 0; x < w; x += 6) { g.fillStyle = (x / 6) % 2 ? PINK : BLACK; g.fillRect(x, 0, 6, h); }   // rosanero bands over both tiers
+    g.fillStyle = BLACK; g.fillRect(w * 0.12, h * 0.03, w * 0.76, h * 0.44); g.fillStyle = PINK; g.fillRect(w * 0.12, h * 0.03, w * 0.76, 1); g.fillRect(w * 0.12, h * 0.46, w * 0.76, 1);
+    word(g, 'PALERMO', w / 2, h * 0.255, h * 0.36, w * 0.7, PINK);
   } },
   { strip: 'ROSA E NIVURU: U NOSTRU CULURI', paint(g, w, h) {
     g.fillStyle = PINK; g.fillRect(0, 0, w, h * 0.5);
     for (let x = 0; x < w; x += 12) { g.fillStyle = BLACK; g.fillRect(x, 0, 2, h * 0.5); }
     eagle(g, w / 2, h * 0.27, h * 0.5, BLACK);
-    g.fillStyle = BLACK; g.fillRect(0, h * 0.58, w, h * 0.42); word(g, 'ROSANERO', w / 2, h * 0.79, h * 0.3, w * 0.7, WHITE);
+    for (let y = 0; y < 3; y++) { g.fillStyle = y % 2 ? PINK : BLACK; g.fillRect(0, h * 0.58 + y * h * 0.14, w, h * 0.14 + 1); }   // the lower tier: no words, it is half hidden from the pitch
   } },
   { strip: 'UNNI VAI TU, NUÀUTRI CU TIA', paint(g, w, h) {
     g.fillStyle = WHITE; g.fillRect(0, 0, w, h * 0.5); word(g, 'SEMPRI CCÀ', w / 2, h * 0.26, h * 0.38, w * 0.86, BLACK);
