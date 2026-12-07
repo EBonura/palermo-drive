@@ -106,7 +106,9 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
 .mpx-row { display: flex; align-items: flex-start; gap: calc(var(--S) * .12); margin-left: calc(var(--S) * 1.12); margin-top: calc(-1 * var(--pt, 0px)); transition: transform .24s cubic-bezier(.5, 0, .8, .4) .08s, opacity .15s, visibility 0s; }
 .mpx .mpx-box { flex: none; width: var(--S); border-radius: calc(var(--S) / 2); transition: width .24s cubic-bezier(.5, 0, .8, .4), border-radius .2s; }
 .mpx.list .mpx-box { width: calc((var(--bar-w) - 56px * var(--ui-z, 1)) / var(--tk, 1)); border-radius: calc(var(--S) / 2) calc(var(--S) / 2) 18px 18px; transition: width .46s cubic-bezier(.3, 1.45, .45, 1); }
-.mpx .mpx-cap { position: relative; height: var(--S); padding: 0 12px 0 0 !important; gap: 6px; }
+.mpx .mpx-cap { position: relative; height: var(--S); padding: 0 18px 0 0 !important; gap: 6px; }
+.mpx.list .mpx-box { min-width: max-content; }   /* the words of the head never reach the edge: the card grows to hold them with the same room on the right as on the left (the owner, 7 Dec 2026) */
+.mpx.list .mpx-list { width: 0; min-width: 100%; }   /* (the rows take the card's width, they do not make it) */
 .mpx:not(.list) .mpx-cap { padding: 0 !important; }
 .mpx-ico { flex: none; position: relative; width: var(--S); height: var(--S); }
 .mpx-ico::before { content: ''; position: absolute; inset: 16%; border-radius: 50%; background: rgba(255,255,255,.16); transition: background .12s; }
