@@ -815,6 +815,7 @@ function walkPhysics(dt) {
   for (let sub = 0; sub < substeps; sub++) {
     px += stepDx / substeps; pz += stepDz / substeps;
     walls2d.query(px - 0.28, pz - 0.28, px + 0.28, pz + 0.28, s => {
+      if (s.h && footJump > s.h + 0.03) return;   // a muretto or a bed's kerb lower than the jump: over it (s.h, src/fences.js)
       if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
       if (s.lv === undefined && (Math.abs(car.deck || 0) > 2.5 || hooks.inCut?.(px, pz))) return;   // a house or a fence on the ground, under a deck or over a tunnel
       const [qx, qz] = closestOnSeg(px, pz, s), dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
@@ -850,7 +851,7 @@ function walkPhysics(dt) {
   if (blocked) {
     // too high to step up: keep whichever part of the move along x or z stays low enough, so a diagonal walk into a kerb or a wall slides along it instead of stopping dead
     const mx = car.x, mz = car.z, floorAt = (x, z) => { const l = hooks.level ? hooks.level(x, z, oldFloor + 0.3) : NaN; return Number.isFinite(l) ? l : groundY(x, z); };
-    const clear = (x, z) => { let ok = true; walls2d.query(x - 0.28, z - 0.28, x + 0.28, z + 0.28, sg => { if (!ok || (sg.lv !== undefined && Math.abs(oldFloor - sg.lv) > 2.6) || (sg.lv === undefined && (Math.abs(car.deck || 0) > 2.5 || hooks.inCut?.(x, z)))) return; const [qx, qz] = closestOnSeg(x, z, sg); if (Math.hypot(x - qx, z - qz) < 0.28) ok = false; }); return ok; };
+    const clear = (x, z) => { let ok = true; walls2d.query(x - 0.28, z - 0.28, x + 0.28, z + 0.28, sg => { if (!ok || (sg.h && footJump > sg.h + 0.03) || (sg.lv !== undefined && Math.abs(oldFloor - sg.lv) > 2.6) || (sg.lv === undefined && (Math.abs(car.deck || 0) > 2.5 || hooks.inCut?.(x, z)))) return; const [qx, qz] = closestOnSeg(x, z, sg); if (Math.hypot(x - qx, z - qz) < 0.28) ok = false; }); return ok; };
     const okX = Math.abs(mx - ox) > 1e-6 && floorAt(mx, oz) <= oldFloor + 0.65 && clear(mx, oz), okZ = Math.abs(mz - oz) > 1e-6 && floorAt(ox, mz) <= oldFloor + 0.65 && clear(ox, mz);
     car.x = ox; car.z = oz;
     if (okX && (!okZ || Math.abs(mx - ox) >= Math.abs(mz - oz))) car.x = mx;

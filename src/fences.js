@@ -358,7 +358,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   const wall = new WBuf(), panels = STYLE.map(() => []), wallPieces = [];
   let nPanels = 0, nRail = 0, n = 0, nBreak = 0, nSolid = 0;
   const tk = 'f' + key;
-  const addSeg = (ax, az, bx, bz, fn) => { const s = [ax, az, bx, bz]; if (fn) s.fn = fn; wallGrid.addSeg(tk, s, ax, az, bx, bz); };
+  const addSeg = (ax, az, bx, bz, fn, h) => { const s = [ax, az, bx, bz]; if (fn) s.fn = fn; if (h) s.h = h; wallGrid.addSeg(tk, s, ax, az, bx, bz); };   // h: the top of a free-standing wall over the ground, so a walker's jump that clears it goes over (src/main.js)
   for (let li = 0; li < list.length; li++) {
     const r = list[li], pts = resample(r.p, stepOf(r));
     if (sliceOver()) yield;
@@ -425,7 +425,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
           fn = { id: wid, wk: true, kind: r.k === 'h' ? 'hedge' : r.k === 'j' ? 'barrier' : (r.k === 'd' || r.k === 'r' || hgt < 1.9) ? 'low' : 'wall', fence: !!r.fence, rails, thr, layer: LY.i, v0: vStart, v1: wall.p.length / 3, x: mx, z: mz, y: y0 + 0.45, h: hgt, len, dx: (b.x - a.x) / len, dz: (b.z - a.z) / len, col: base, tile: null, gone: false };
           wallPieces.push(fn); nBreak += len;
         } else nSolid += len;
-        addSeg(a.x, a.z, b.x, b.z, fn);
+        addSeg(a.x, a.z, b.x, b.z, fn, r.k === 'r' || L0 ? 0 : hgt + (onTop ? onTop.h : 0));   // (a retaining wall holds ground up, and a named stretch's look may stand taller: never jumped)
       }
     }
   }
