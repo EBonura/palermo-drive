@@ -538,28 +538,40 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     paintBars();
   }
   // the fan stands just right of the player's chest, kept clear of the turn banner on top and the dock at the bottom
+  const VIEWS = new Map();   // per window size: how far the idle camera slid (off) and stepped back (du) to fit the moves beside the player
+  function view() { const k = innerWidth + 'x' + innerHeight; let v = VIEWS.get(k); if (!v) VIEWS.set(k, v = { off: 0, du: 0 }); return v; }
   function fanPlace() {
     const f = S.el?.fan; if (!f) return;
     const s = toScreen(car.x, floorY(car.x, car.z) + 1.1, car.z), u = parseFloat(getComputedStyle(root).getPropertyValue('--u')) || 1;
-    const h = f.offsetHeight, w = f.offsetWidth, top = 56 * u + h / 2, bot = innerHeight - S.el.dock.offsetHeight - 14 * u - h / 2;
+    // tall screens: the fan shrinks to half the width at most, so it can stand beside the player (the owner: the moves NEXT to the player)
+    let k = 1;
+    if (innerWidth < innerHeight) { const k0 = parseFloat(f.style.scale) || 1; let e = 0; for (const c of S.el.cards) { const r = c.getBoundingClientRect(); e = Math.max(e, r.right); } const l = Math.min(...S.el.cards.map(c => c.getBoundingClientRect().left)); e = e - l; k = e > 0 ? Math.min(1, k0 * innerWidth * 0.44 / e) : k0; }   // the banners' real spread, as scaled now
+    f.style.transformOrigin = '0 50%'; f.style.scale = k < 1 ? k.toFixed(3) : '';
+    const h = f.offsetHeight * k, w = f.offsetWidth * k, top = 56 * u + h / 2, bot = innerHeight - S.el.dock.offsetHeight - 14 * u - h / 2;
     if (f.classList.contains('left')) {   // on the left edge, as high as it fits: over the crowd and the sky, clear of the fighters as far as the screen allows
       f.style.left = Math.round(Math.max(12 * u, Math.min(s.x - 60 * u - w, 24 * u)) + 52 * u) + 'px';
       f.style.top = Math.round(top) + 'px';
       return;
     }
-    // NEVER over the player (the owner, 7 Dec 2026: "we need to be super careful ... so it can never possibly happen"): the player's box on screen and the
-    // banners' real extent (slants, animation) are measured every frame. The fan goes right of the player; where the screen is too narrow (portrait) it goes
-    // above the head; where neither fits, the idle camera pulls back (S.fanDu, shotPose) until one does, and until then the fan stays hidden
+    // NEVER over the player (the owner, 7 Dec 2026: "we need to be super careful ... so it can never possibly happen"), and RIGHT BESIDE them (15:17: "the
+    // mosse are still not next to the player, maybe zoom out the camera a bit more"): the player's box on screen and the banners' real extent (slants,
+    // animation) are measured every frame and the fan sits just past the player's right edge. Where that runs off the screen the idle camera first slides
+    // toward the player (VIEW.off: the pair moves left) and then steps back (VIEW.du), shotPose keeping both fighters in shot; the fan stays hidden until it
+    // fits. Above the head only as a last resort. The camera's answer is kept per window size, so the next fight opens already framed.
     const y0 = floorY(car.x, car.z); let pr = -1e9, pt = 1e9;
     for (const a of [-0.45, 0.45]) for (const b of [-0.3, 0.3]) for (const hh of [0, 1.8]) { const q = toScreen(car.x + S.ux * a + S.nx * b, y0 + hh, car.z + S.uz * a + S.nz * b); pr = Math.max(pr, q.x); pt = Math.min(pt, q.y); }
     const fl = f.getBoundingClientRect().left; let lo = 0, hi = w;
     for (const c of S.el.cards) { const r = c.getBoundingClientRect(); if (r.width) { lo = Math.min(lo, r.left - fl); hi = Math.max(hi, r.right - fl); } }
-    const want = pr + 16 * u - lo, room = innerWidth - 10 * u - hi, side = want <= room;
-    const upTop = pt - 12 * u - h, up = !side && upTop >= 50 * u && hi - lo <= innerWidth - 20 * u;
-    if (side) { f.style.left = Math.round(want) + 'px'; f.style.top = Math.round(Math.max(top, Math.min(bot, s.y))) + 'px'; }
+    const want = pr + 10 * u - lo, room = innerWidth - 10 * u - hi, side = want <= room;
+    const V = view(), maxed = V.du >= 1.5;
+    const upTop = pt - 12 * u - h, up = !side && maxed && upTop >= 50 * u && hi - lo <= innerWidth - 20 * u;
+    if (side || !up) { f.style.left = Math.round(want) + 'px'; f.style.top = Math.round(Math.max(top, Math.min(bot, s.y))) + 'px'; }
     else { f.style.left = Math.round(Math.max(10 * u - lo, room)) + 'px'; f.style.top = Math.round(upTop + h / 2) + 'px'; }   // top is the fan's middle (translateY -50%)
-    const fits = side || up, slack = side ? room - want : up ? upTop - 50 * u : -1;
-    if (S.fanOn && S.shot.name === 'idle') S.fanDu = !fits ? Math.min(6, (S.fanDu || 0) + 0.08) : slack > 90 * u ? Math.max(0, (S.fanDu || 0) - 0.004) : (S.fanDu || 0);
+    const fits = side || up || want - room < 24 * u;   // a few pixels past the edge while the camera sways is no reason to blink it out (it never covers the player: it is always right of them)
+    if (S.fanOn && S.shot.name === 'idle') {
+      if (!side && !maxed) { if (V.off < MARK + 0.3) V.off = Math.min(MARK + 0.3, V.off + 0.06); else V.du = Math.min(1.5, V.du + 0.08); }
+      else if (side && room - want > 110 * u) { if (V.du > 0) V.du = Math.max(0, V.du - 0.004); else V.off = Math.max(0, V.off - 0.003); }
+    }
     f.style.visibility = fits ? '' : 'hidden';
   }
   function paintFocus() { if (!S?.el) return; S.el.cards.forEach((b, i) => b.classList.toggle('focus', S.padSeen && i === S.focus)); }
@@ -813,6 +825,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     }
   }
   function close() {
+    if (S && S.fov0 != null && camera.fov !== S.fov0) { camera.fov = S.fov0; camera.updateProjectionMatrix(); }   // the lens as it was (update() widens it on tall screens)
     if (!S) return;
     const s = S; S = null; timers.length = 0; tweens.length = 0;
     for (const v of s.held || []) traffic?.pin(v, 0);   // the road opens again
@@ -1401,6 +1414,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (game.state === 'play') { updateDowned(dt); updateRunway(dt); if (!S) updateFx(dt); }
     if (grab) { const g = grab; queueMicrotask(() => { if (grab === g) g(snapshot()); }); }   // the frame drawn right after this update, for the shatter
     if (!S) return;
+    // tall screens (4:5, 9:16): the lens widens so it sees as much across as a 1.4:1 screen, rather than the camera backing out of the ring's cleared space
+    // (the owner, 7 Dec 2026: both fighters and the moves beside the player, at every aspect); put back in close()
+    { if (S.fov0 == null) S.fov0 = camera.fov; const a = Math.max(0.3, innerWidth / innerHeight), f = a < 1.4 ? Math.min(100, 2 * Math.atan(Math.tan(S.fov0 * Math.PI / 360) * 1.4 / a) * 180 / Math.PI) : S.fov0;
+      if (Math.abs(camera.fov - f) > 0.05) { camera.fov = f; camera.updateProjectionMatrix(); } }
     const paused = game.state !== 'play';
     if (!paused) clearShot(dt);
     root.hidden = paused;
@@ -1496,11 +1513,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       at(C.x, C.y, C.z, 0, CAM.side + 2.2 + wide, CAM.up + 1.2); look.set(C.x, C.y + 0.8, C.z); rate = 1.2;
     } else {   // idle: the side view, breathing a little
       // further out and looking a little higher (the owner, 7 Dec 2026: "move the fighters a bit", then "the camera should probably be further out"): the fighters sit lower, the fan above the gap
-      const fd = S.fanDu || 0, asp = innerWidth / innerHeight, off = asp >= 1.2 ? 0.3 * wide - 0.7 : 0.3 * wide;   // fanPlace: room for the moves beside you; tall screens keep the pair centred
+      const V = view(), fd = V.du, asp = innerWidth / innerHeight, off = (asp >= 1.2 ? 0.3 * wide - 0.7 : 0.3 * wide) - V.off;   // fanPlace: room for the moves beside you; tall screens keep the pair centred
       // both fighters always in shot (the coordinator's 540x900 check, 7 Dec 2026: the foe was out of frame on tall screens): far enough back that the
       // horizontal field of view holds both marks, the foes' step back and a margin, whatever the aspect
       const tanH = Math.tan(camera.fov * Math.PI / 360) * asp, need = (MARK + 1.1 + wide + Math.abs(off) + 0.3) / Math.max(0.05, tanH) / S.camK;
-      at(C.x, C.y, C.z, Math.sin(S.t * 0.25) * 0.3 * Math.min(1, asp) + off, Math.max(CAM.side + wide + (innerHeight < 500 ? 0.4 : 1.2) + fd, need + fd), CAM.up + 0.35 + Math.sin(S.t * 0.4) * 0.04);
+      at(C.x, C.y, C.z, Math.sin(S.t * 0.25) * 0.3 * Math.min(1, asp) + off, Math.max(CAM.side + wide + (innerHeight < 500 ? 0.9 : 1.7) + fd, need + fd), CAM.up + 0.35 + Math.sin(S.t * 0.4) * 0.04);
       look.set(C.x + u.x * off, C.y + CAM.look + 0.4, C.z + u.z * off); rate = 1.6;
     }
     return rate;
