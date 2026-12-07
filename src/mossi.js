@@ -14,7 +14,7 @@ const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 export const DESC = {
   buaffa: ['Na buaffa rapida. Nun costa nenti.', 'A quick slap. Costs nothing.'],
   scuppuluni: ['Un colpu darreri â testa: a tò barra torna cchiù prestu.', 'A flick on the back of the head: your bar comes back sooner.'],
-  timpulata: ['Teni e lassa ntô giallu pi na timpulata forti.', 'Hold and let go in the gold for a big slap.'],
+  timpulata: ['Na timpulata forti.', 'A big slap.'],
   timpesta: ['Tri timpulati una arreri l’àutra.', 'Three slaps in a row.'],
   finta: ['Fai finta: iddu s’allanca e trùppica.', 'A feint: he lunges past and trips.'],
   taliata: ['U talìi bonu: a so prossima botta è cchiù moḍḍa.', 'Stare him down: his next hit is softer.'],

@@ -365,7 +365,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       <div class="sf-tapper"></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
       <div class="sf-dock">
         <div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div>
-        <div class="sf-home"><span class="verb"></span><div class="rail">${tk}<i class="fl l"></i><i class="fl r"></i><i class="zone"></i><i class="good" style="left:22.5%;width:17.5%"></i><i class="gold" style="left:40%;width:7.5%"></i><i class="gold" style="left:52.5%;width:7.5%"></i><i class="good" style="left:60%;width:17.5%"></i><i class="mk l"></i><i class="mk r"></i></div><span class="dia"><span></span></span></div>
+        <div class="sf-home"><span class="verb"></span><div class="rail">${tk}<i class="fl l"></i><i class="fl r"></i><i class="zone"></i><i class="good" style="left:22.5%;width:17.5%"></i><i class="gold" style="left:40%;width:10%"></i><i class="gold" style="left:50%;width:10%"></i><i class="good" style="left:60%;width:17.5%"></i><i class="mk l"></i><i class="mk r"></i></div><span class="dia"><span></span></span></div>
         <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span></div></div>
         <div class="sf-res"><div class="sf-meter"><span class="sf-lab">${esc(T('Sciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div><span class="sf-val"></span></div><button class="sf-flee" type="button">${esc(T('Scappa', 'Run'))}<small>${esc(T('teni', 'hold'))}</small><i></i></button></div>
       </div>`;
@@ -711,10 +711,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
     const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath }[mv.kind] || playShout)(ev); };
-    if (mine && ev.move === 'timpulata') return later(0.3, () => S && windUp(ev, go));
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
+    if (mine) return later(0.3, () => S && windUp(ev, go));   // your hits charge: tap as fast as you can (the owner, 7 Dec 2026); the timed tap stays for the parry
     const railed = () => { if (!S) return; homeArm(def, RAIL); ev.armed = true; later(RAIL - (LEAD[mv.kind] || 0.4), go); };
-    if (mine) { tw(S.youA, 'f', -0.2, 0.4); later(0.3, railed); return; }
     const first = !S.defSeen, a = ev.foe.a;
     homeShow('def', T('Accura!', 'Watch out!'));
     S.tele = ev.foe; ev.foe.el.int.innerHTML = `${esc(nm(mv))}! <em>${ev.total}</em><span class="bang"><b>!</b></span>`; ev.foe.el.int.hidden = false;
@@ -942,36 +941,42 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     else S.tapT = S.clock;
     return true;
   }
-  // hold and release (the owner picked it for the Timpulata, 6 Dec 2026): before the swing, hold Space / A / the screen and a needle swings up and down the power bar;
-  // let go in the gold zone for a harder slap (src/sfida-rules.js power), too soon or too late for a softer one. Never pressed: a plain one. Held too long: it lets go by itself
-  const WIND = { period: 0.9, gold: [0.8, 0.95], good: 0.45, wait: 3.2, hold: 2.7 };
-  // on the same rail: the two needles swing in from the ends while held and meet near the middle; the gold is just short of meeting
+  // the charge (the owner, 7 Dec 2026: "tap as quickly as you can to charge the attack"): before every hit of yours, tap Space / A / the screen as fast as you can.
+  // Each tap pushes the two needles in, they slip back a little between taps; the clock starts at the first tap and runs WIND.time. Where they got to
+  // sets the hit: in the gold (full) much harder, past the pink harder, else as is (src/sfida-rules.js power). Never tapped: a plain hit.
+  const WIND = { tap: 0.08, decay: 0.12, time: 1.6, wait: 2.4, gold: 0.8, good: 0.45 };
   function windUp(ev, then) {
-    homeShow('wind', T('Teni… e lassa ’ntô giallu!', 'Hold… let go in the gold!'));
+    homeShow('wind', T('Tocca, tocca, tocca!', 'Tap, tap, tap!'));
     S.el.home.classList.remove('armed'); S.home.armed = false;
-    S.wind = { ev, then, t: 0, held: false, ht: 0, v: 0 };
+    S.wind = { ev, then, t: 0, held: false, ht: 0, v: 0, top: 0, taps: 0 };
     if (!S.windSeen) { S.windSeen = true; S.wind.wait = WIND.wait + 1.5; }   // the first one of a fight waits longer, to be read
   }
-  function windPress() { const w = S?.wind; if (!w) return false; if (!w.held) { w.held = true; S.el.dia.textContent = T('Lassa!', 'Let go!'); play('sf-dash', 0.4); } return true; }
-  function windRelease() { const w = S?.wind; if (!w || !w.held) return false; windEnd(); return true; }
+  function windPress() {
+    const w = S?.wind; if (!w) return false;
+    w.held = true; w.taps++; w.v = Math.min(1, w.v + WIND.tap); w.top = Math.max(w.top, w.v);
+    S.el.dia.textContent = w.taps; S.punch = Math.max(S.punch, 0.04);
+    play('click', 0.25 + 0.4 * w.v);
+    return true;
+  }
+  function windRelease() { return !!S?.wind; }   // (letting go does nothing: only taps count)
   function windEnd() {
     const w = S.wind; S.wind = null;
-    const v = w.v, q = !w.held ? 'good' : v >= WIND.gold[0] && v <= WIND.gold[1] ? 'gold' : v >= WIND.good ? 'good' : 'weak';
-    const n = power(S.duel, w.ev, q); w.ev.noTap = true;   // one prompt per hit: the wind-up replaces the timed tap on this slap
+    const v = w.top, q = v >= WIND.gold ? 'gold' : v >= WIND.good ? 'strong' : 'good';
+    const n = power(S.duel, w.ev, q); w.ev.noTap = true;   // one prompt per hit: the charge replaces the timed tap on your own hit
     S.el.home.classList.remove('now');
     if (q === 'good') { S.el.verb.textContent = T('Bonu', 'Good'); S.el.dia.textContent = '✓'; }
-    else qteResult(q === 'gold' ? T('Pirfettu!', 'Perfect!') : T('Moddu…', 'Soft…'), q === 'gold' ? 'gd' : 'miss', !n ? '' : n > 0 ? T(`+${n} dannu`, `+${n} damage`) : T(`−${-n} dannu`, `−${-n} damage`));
+    else qteResult(q === 'gold' ? T('Carricatu!', 'Charged!') : T('Forti!', 'Strong!'), q === 'gold' ? 'gd' : '', n ? T(`+${n} dannu`, `+${n} damage`) : '');
     if (q === 'gold') { play('sf-crit', 0.9); slowmo(0.25, 0.3); S.punch = 0.3; } else play('click', 0.5);
     w.then();
   }
   function updateWind(dt) {
     const w = S.wind; if (!w) return;
     w.t += dt;
-    if (w.held) { w.ht += dt; const ph = (w.ht / WIND.period) % 2; w.v = ph < 1 ? ph : 2 - ph; }
-    S.youA.f = -0.35 * w.v; S.youA.roll = 0.12 * w.v;   // leaning back into the wind-up
-    S.el.home.classList.toggle('now', w.held && w.v >= WIND.gold[0] && w.v <= WIND.gold[1]);   // the needles in the gold: let go now
+    if (w.held) { w.ht += dt; w.v = Math.max(0, w.v - WIND.decay * dt); }
+    S.youA.f = -0.35 * w.v; S.youA.roll = 0.12 * w.v;   // leaning back as it charges
+    S.el.home.classList.toggle('now', w.v >= WIND.gold);   // charged full
     S.el.mkL.style.left = (w.v * 50).toFixed(1) + '%'; S.el.mkR.style.left = (100 - w.v * 50).toFixed(1) + '%';
-    if (w.held ? w.ht > WIND.hold : w.t > (w.wait || WIND.wait)) { S.youA.roll = 0; windEnd(); }
+    if (w.held ? w.ht > WIND.time : w.t > (w.wait || WIND.wait)) { S.youA.roll = 0; windEnd(); }
   }
   function slowmo(d, k) { if (!S) return; if (S.slow <= 0 || k <= S.slowK) { S.slow = d; S.slowK = k; } }
 
@@ -1218,7 +1223,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (const o of [S.youA, ...S.foes.map(f => f.a)]) if (o.hopD > 0) { o.hopT += sdt; const k = clamp01(o.hopT / o.hopD); o.lift = o.hopH * 4 * k * (1 - k); if (k >= 1) { o.hopD = 0; o.lift = 0; } }
     // the ATB clock
     if (S.phase === 'fight') {
-      const frozen = (waitMode && ready()) || !!S.wind;   // nobody moves while you wind up a Timpulata either
+      const frozen = (waitMode && ready()) || !!S.wind;   // nobody moves while you charge a hit either
       if (!frozen) {
         if (S.youBar < 1 && !queued('you')) { S.youBar = Math.min(1, S.youBar + sdt / S.duel.you.atb); if (S.youBar >= 1) { charge(S.duel, 'you'); play('sf-ready', 0.8); paintPanel(); } }
         for (const foe of S.foes) {
@@ -1327,7 +1332,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     start, close,
     active: () => !!S,
     findRing, heat, maybeFight, runway: () => G && { phase: G.phase, t: +G.t.toFixed(2), x: G.c?.x, z: G.c?.z }, join: () => S && join(),
-    debug: () => S && { cue: S.cueEnd < 0 ? null : +(S.cueEnd - S.clock).toFixed(3), blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length, swept: S.swept, wind: S.wind && { v: +S.wind.v.toFixed(3), held: S.wind.held }, lastTap: S.lastTap, home: S.home && { mode: S.home.mode, armed: S.home.armed, left: +(S.home.end - S.clock).toFixed(2) } },
+    debug: () => S && { cue: S.cueEnd < 0 ? null : +(S.cueEnd - S.clock).toFixed(3), blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length, swept: S.swept, wind: S.wind && { v: +S.wind.v.toFixed(3), held: S.wind.held, taps: S.wind.taps, top: +S.wind.top.toFixed(3) }, lastTap: S.lastTap, home: S.home && { mode: S.home.mode, armed: S.home.armed, left: +(S.home.end - S.clock).toFixed(2) } },
     downed: () => downed.length, downedInfo: () => downed.map(o => ({ id: o.id, x: o.x, z: o.z, roll: o.c?.roll, st: o.c?.state, cx: o.c?.x, stars: o.stars.map(f => [f.t.toFixed(1), f.life, fx.includes(f)]) })),
     choose,
     camOn: () => !!S || !!leaving,
