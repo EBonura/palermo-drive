@@ -74,9 +74,9 @@ html.pd-paused #pd-phone { visibility: hidden !important; }
 .hz-social:has(.mpx.on) #pd-phone { --n: 2; }
 .hz-social:has(.mpx.on:not(.t-wait, .t-full, .t-done, .t-off, .t-drop) .mpx-talk:not(.idle)) #pd-phone { --n: 3; }
 .hz-social:has(.mpx.list) #pd-phone { left: calc(var(--S) * 2.36 + (var(--bar-w) - 56px * var(--ui-z, 1)) / var(--tk, 1)); }
-:root:has(#pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on))) #pd-phone.on { transform: translateX(calc((var(--bar-w) - 50px * var(--ui-z, 1)) / var(--tk, 1))); }
+:root:has(#pd-ui[data-st=play] :is(.pd-bar.hud-open, .pd-bar .pd-tapeoffer.on)) #pd-phone.on { transform: translateX(calc((var(--bar-w) - 50px * var(--ui-z, 1)) / var(--tk, 1))); }
 @media (max-width: 960px) {   /* no room beside an open card: the telephone rings under it */
-  :root:has(#pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on))) #pd-phone.on { transform: none; left: 0; top: calc((118px * var(--ui-z, 1) + var(--offer-h, 0px)) / var(--tk, 1)); }
+  :root:has(#pd-ui[data-st=play] :is(.pd-bar.hud-open, .pd-bar .pd-tapeoffer.on)) #pd-phone.on { transform: none; left: 0; top: calc((118px * var(--ui-z, 1) + var(--offer-h, 0px)) / var(--tk, 1)); }
   .hz-social:has(.mpx.list) #pd-phone { left: calc(var(--S) * 1.12); top: calc(var(--mpx-h, 200px) + 6px); }
 }
 .hz-social #pd-call, html.touch .hz-social #pd-call { position: absolute; right: auto; left: auto; top: auto !important; margin: 0; max-width: 100%; transform-origin: var(--ox, 50%) var(--oy, -30px); transform: scale(.1); opacity: 0; visibility: hidden; animation: none;
