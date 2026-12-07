@@ -1,7 +1,6 @@
 // The Sciarra moves the player owns and the four they have on (the owner picked "a Mossi row in Autista", 6 Dec 2026). Shared by the Autista screen
 // (src/garage-ui.js, the Mossi tab) and the fight (src/sfida.js reads loadout() when a ring opens, and addWin() when one is won).
-// Kept on this device (localStorage pd.sfida.moves, pd.sfida.wins). How a move is unlocked (UNLOCK): from the start, from the Garage (the Cafuḍḍa powers, a horn),
-// or by winning Sciarre. All names, lines and unlock texts are DRAFTS (Cademia Siciliana check).
+// Kept on this device (localStorage pd.sfida.moves, pd.sfida.wins, pd.sfida.bought). How a move is unlocked (UNLOCK): from the start, or bought here. All names, lines and unlock texts are DRAFTS (Cademia Siciliana check).
 import { MOVES, POOL, STYLE_NAME } from './sfida-rules.js';
 import { garage, TREES } from './garage.js';
 import * as skills from './skills.js';
@@ -25,21 +24,21 @@ export const DESC = {
   clacsonata: ['U clacson rô tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
   rifiatu: ['Na lattina e torni comu novu: +4 pacienza, +3 ciatu.', 'A can and you are good as new: +4 patience, +3 breath.'],
 };
-// how a move is unlocked (none: from the start). it/en: what the screen says to do
+// how a move is unlocked (none: from the start). The only unlocks are moves, bought here with euros (the owner, 7 Dec 2026); s: the card's tag
 export const UNLOCK = {
-  // from the skill tree (src/skills.js, the Mastrìa tab), the owner 7 Dec 2026
-  timpesta: { s: ['Sciarra', 'Sciarra'], skill: 'timpesta', it: 'Timpesta ri timpulati nâ Sciarra, Manu', en: 'Storm of slaps in Sciarra, Hands' },
-  taliata: { s: ['Sciarra', 'Sciarra'], skill: 'malataliata', it: 'Malataliata nâ Sciarra, Testa', en: 'Evil eye in Sciarra, Head' },
-  sfuttuta: { s: ['Sciarra', 'Sciarra'], skill: 'pigghiata', it: 'Pigghiata pu’ culu nâ Sciarra, Vuci', en: 'Mockery in Sciarra, Voice' },
-  abbanniata: { s: ['Sciarra', 'Sciarra'], skill: 'abbanniata', it: 'Abbanniata nâ Sciarra, Vuci', en: 'Market cry in Sciarra, Voice' },
-  rifiatu: { s: ['Sciarra', 'Sciarra'], skill: 'reddibull', it: 'Reddibull nâ Sciarra, Cori', en: 'Reddibull in Sciarra, Heart' },
+  timpesta: { eur: 60 }, taliata: { eur: 30 }, sfuttuta: { eur: 30 }, abbanniata: { eur: 60 }, rifiatu: { eur: 40 },
 };
+const BOUGHT = 'pd.sfida.bought';
+export const bought = () => { const b = get(BOUGHT, []); return Array.isArray(b) ? b : []; };
+export const priceOf = id => (UNLOCK[id] && UNLOCK[id].eur) || 0;
+export const canBuy = id => POOL.includes(id) && !owns(id) && !!priceOf(id) && garage.cash >= priceOf(id);
+export function buy(id) { if (!canBuy(id)) return false; garage.charge(priceOf(id)); put(BOUGHT, [...bought(), id]); return true; }
 export const wins = () => get(WINS, 0) | 0;
 const hasHorn = () => (TREES.horn?.nodes || []).some(n => garage.ownsNode('horn', n.id));
 export function owns(id) {
   if (!POOL.includes(id)) return false;
   const u = UNLOCK[id]; if (!u) return true;
-  if (u.skill) return skills.has(u.skill);
+  if (u.eur) return bought().includes(id);
   if (u.cafudda) return garage.ownsPart('cafudda', u.cafudda);
   if (u.horn) return hasHorn();
   return wins() >= (u.wins || 0);

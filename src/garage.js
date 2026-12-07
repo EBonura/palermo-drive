@@ -26,7 +26,10 @@ const CAMION_PRICE = 200;                   // the top of the cargo line, after 
 const CAMION_STATS = [7, 7, 7, 9, 7, 7];    // the owner, 5 December 2026: better than the Cassone everywhere, slower than the Tascia; src/vehicle.js PRESET.camion drives to them
 const AUTOBUS_PRICE = 300;                  // the city bus, after the camion (200)
 const AUTOBUS_STATS = [8, 8, 8, 9, 8, 8];    // the owner, 5 December 2026: better than the Camion (7, 7, 7, 9, 7, 7) everywhere; src/vehicle.js PRESET.autobus drives to them
-const V = (id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en) => ({ id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en });
+// Five stats since 7 Dec 2026 (the owner: "5 for the driving"): Tinuta and Stabilità are one Tinuta. The six-number lists below are kept as written and folded here
+// (Tinuta = the two averaged, rounded up), and a part's Stabilità ticks count as Tinuta (TN).
+const five = st => (Array.isArray(st) && st.length === 6 ? [st[0], st[1], Math.ceil((st[2] + st[3]) / 2), st[4], st[5]] : st);
+const V = (id, kind, name_it, name_en, sub_it, sub_en, price, stats, desc_it, desc_en) => ({ id, kind, name_it, name_en, sub_it, sub_en, price, stats: five(stats), desc_it, desc_en });
 export const VEHICLES = [
   V('calessino', 'lapa', 'Calessino', 'Calessino', 'Il taxi dei turisti', 'The tourist taxi', 0, [6, 6, 5, 5, 5, 1],
     'Scarrozza i turisti da Quattro Canti al Foro Italico, musica a palla.', 'Carries tourists from Quattro Canti to Foro Italico, music blasting.'),
@@ -162,7 +165,7 @@ export const PARTS = [
 // what the bus's board shows for a look's parts: { ref, to }
 export const busLine = parts => { const o = PARTS.find(p => p.id === 'line').opts; return o.find(x => x.id === (parts && parts.line)) || o[0]; };
 // ---------------------------------------------------------------------------------------------
-// Stats (the owner, 5 December 2026): six, shown in the Garage as bars of STAT_TICKS ticks. A vehicle fills up to 9 with its own stats (VEHICLES), the parts it wears
+// Stats (the owner, 5 December 2026; five since 7 Dec 2026):  shown in the Garage as bars of STAT_TICKS ticks. A vehicle fills up to 9 with its own stats (VEHICLES), the parts it wears
 // add at most PART_CAP more to each. Every tick of a part changes the handling by `per` percent of the vehicle's own preset (src/vehicle.js applyPreset), and Style
 // raises the fare tips (src/event-fares.js). line_* is what the player reads when they tap the name.
 // ---------------------------------------------------------------------------------------------
@@ -170,8 +173,7 @@ const ST = (id, name_it, name_en, line_it, line_en, per, what_it, what_en) => ({
 export const STATS = [
   ST('V', 'Vilocità', 'Speed', 'Quantu vai forti a tavuliatta.', 'How fast you go flat out.', 4, 'vilocità massima', 'top speed'),
   ST('R', 'Ripresa', 'Accel', 'Quantu scatti ri fermu e all’uscita râ curva.', 'How quickly you pull away from a stop or out of a turn.', 5, 'spinta rû muturi', 'engine pull'),
-  ST('T', 'Tinuta', 'Grip', 'Quantu poi curvari prima ri sciḍḍicari.', 'How hard you can corner before you slide.', 4, 'tinuta nê curvi', 'cornering grip'),
-  ST('S', 'Stabilità', 'Stability', 'Quantu reggi buchi, sterratu e botti sienza ribbaltàriti.', 'How well you take potholes, rough ground and knocks without tipping.', 6, 'stabilità', 'stability'),
+  ST('T', 'Tinuta', 'Grip', 'Quantu poi curvari prima ri sciḍḍicari, e quantu reggi buchi, sterratu e botti sienza ribbaltàriti.', 'How hard you can corner before you slide, and how well you take potholes, rough ground and knocks without tipping.', 4, 'tinuta', 'grip'),
   ST('N', 'Nitro', 'Nitro', 'Quantu dura u nitro e quantu spinci.', 'How long the nitro lasts and how hard it pushes.', 8, 'durata rû nitro', 'nitro time'),
   ST('St', 'Stile', 'Style', 'Quantu ti talìanu: cchiù stili, cchiù manci rê turisti, sordi quannu fai u spacchiusu e nitro cchiù prestu.', 'How much people stare: more style, bigger tips, cash for showing off and faster nitro.', 3, 'manci', 'tips'),
 ];
@@ -184,7 +186,8 @@ export const STAT_TICKS = 15, PART_CAP = 6;
 //   look: the PARTS option the model draws for this node ('' = the stock look). No look: the finish picked decides it, from fin { option: tier it opens from }.
 // What the model draws and the wire carries is still a PARTS option (cfg.parts, partCodes), so remote players see the same thing as before; the node is only ours.
 // ---------------------------------------------------------------------------------------------
-const TN = (id, name_it, name_en, tier, from, gain, x = {}) => ({ id, name_it, name_en, tier, from, gain, ...x });
+const foldS = g => { if (!g || g.S === undefined) return g; const o = { ...g }; o.T = (o.T || 0) + o.S; delete o.S; if (!o.T) delete o.T; return o; };   // Stabilità ticks are Tinuta now
+const TN = (id, name_it, name_en, tier, from, gain, x = {}) => ({ id, name_it, name_en, tier, from, gain: foldS(gain), ...x });
 export const TREES = {
   rims: { def: 'cromati', fin: { neri: 1, bianchi: 1, cromati: 1, rosa: 1, oro: 3 }, nodes: [
     TN('lega', 'In lega', 'Alloy', 1, '', { T: 1 }), TN('sportivi', 'Sportivi', 'Sport', 2, 'lega', { T: 1, R: 1 }),
