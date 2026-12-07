@@ -57,7 +57,8 @@ const L = {
 const TITLE = { munnizza: ['Munnizza riturnata ô mittenti', 'Rubbish returned to sender'], tripla: ['Tripla fila, tripla timpulata', 'Triple parking, triple slap'], monopattino: ['Fermata obbligatoria', 'Compulsory stop'] };
 // said on a toast when one turns up, so the "!" means something (DRAFTS)
 // the vigile who points it out (the owner, 6 Dec 2026: the "!" should come from someone visible, like the police): [palermitan, english] DRAFTS
-const REPORT = { munnizza: [['Ou! Ddà unu jetta a munnizza ’n terra!', 'Hey! Someone over there is dumping rubbish!']], tripla: [['Talìa ddà: una ’n tripla fila! Vacci tu, ca iu staju facennu i multi.', 'Look there: one in triple parking! You go, I am writing tickets.']], monopattino: [['Chiḍḍu cû monopattinu supra u marciapieri! Fèimmalu!', 'That one on the scooter on the pavement! Stop him!']] };
+// the owner, 7 Dec 2026: no vigili, the player is the citizen who slaps whoever breaks the law; these are the player's own words on the card: [palermitan, english] DRAFTS
+const REPORT = { munnizza: [['Ddà unu jetta a munnizza ’n terra. Ci a dugnu iu na lizzioni.', 'Someone over there is dumping rubbish. I will teach him a lesson.']], tripla: [['Una ’n tripla fila ca attuppa a strata. Ci pensu iu.', 'Someone in triple parking, blocking the street. I will deal with it.']], monopattino: [['Chiḍḍu cû monopattinu supra u marciapieri. U fermu iu.', 'That one on the scooter on the pavement. I will stop him.']] };
 const REP_T = 4;   // seconds the "!" stays over the vigile before it goes to the offender
 const NEWS = { munnizza: ['Unu jetta a munnizza ’n terra', 'Someone is dumping rubbish in the street'], tripla: ['Na màchina ’n tripla fila', 'A car in triple parking'], monopattino: ['Monopattinu supra u marciapieri', 'A scooter on the pavement'] };
 const BONUS = { munnizza: ['Cû so stissu sacchettu', 'With his own bag'], tripla: ['L’autista mannatu a casa', 'The driver sent packing'], monopattino: ['Firmatu pulitu', 'A clean stop'] };
@@ -222,10 +223,8 @@ export default function setup(X) {
   function overdo(o) {
     o.extra = (o.extra || 0) + 1;
     if (o.extra === 2 && !o.fined) {
-      o.fined = true; const got = garage.cash > 0 ? garage.debit(FINE) : 0;
-      const v = spawn('vigile', car.x + Math.sin(car.th + 2.2) * 3, car.z + Math.cos(car.th + 2.2) * 3);
-      if (v > 0) { peds.face(v, car.x, car.z); say(v, line(L.vigile)); }
-      hud.toast(T('Multa!', 'Fined!'), got ? '− ' + eur(got) : T('Un hai mancu i pìcciuli ri pagalla', 'You cannot even pay it'), true);
+      o.fined = true;   // no vigile any more (the owner, 7 Dec 2026): the people round about just tell the player off
+      hud.toast(T('Basta, abbasta!', 'Enough!'), T('Ora si tu ca esaggeri', 'Now you are the one overdoing it'), true);
     }
   }
   // someone of the crowd knocked over while an offence is near: the offender gets away
@@ -432,7 +431,7 @@ export default function setup(X) {
       timer = rand(...EVERY);
       for (let k = 0; k < 3; k++) {   // a type with no place here passes its turn
         const type = deal(), made = TYPES[type]();
-        if (made) { last = type; made.t = 0; made.after = 0; cur = made; made.rep = reporter(made, type); pin = X.addMarker?.(made.x, made.z, '#ff3b30', 5, 'triangle') || null; hud.toast(T(...NEWS[type]), T('Scinni e dàcci na timpulata: talìa u «!» rossu', 'Get out and slap them: look for the red «!»')); if (dbg) console.log('[civic]', type); break; }
+        if (made) { last = type; made.t = 0; made.after = 0; cur = made; made.rep = 0; pin = X.addMarker?.(made.x, made.z, '#ff3b30', 5, 'triangle') || null; hud.toast(T(...NEWS[type]), T('Scinni e dàcci na timpulata: talìa u «!» rossu', 'Get out and slap them: look for the red «!»')); if (dbg) console.log('[civic]', type); break; }
         if (force) { timer = 0.5; break; }   // a test asks again twice a second until the traffic has one
       }
       return;
@@ -453,7 +452,7 @@ export default function setup(X) {
     }
   };
   // ------------------------------------------------------------------ as a call, like every driving job (the owner, 6 Dec 2026: "they should use the same exact modal as driving missions",
-  // "the navigation should guide you there and when you slap the sciarra starts automatically"). A vigile rings (src/call-card.js, also on foot: src/mission-director.js foot types);
+  // "the navigation should guide you there and when you slap the sciarra starts automatically"). The card shows the offence in the player's own words, no caller (src/call-card.js, also on foot: src/mission-director.js foot types);
   // answered, the route leads to the offender (X.guide, the minimap line, the marks on the road) with the job card on the HUD, and slapping the offender opens a Sciarra (src/sfida.js
   // 'pd-sfida-want'): win it and the job pays as before. The offence is made when the call rings, out of sight 110 to 260 m away, and taken away if the call is not answered.
   let offered = null, ev = null;
@@ -466,8 +465,8 @@ export default function setup(X) {
       const type = deal(), made = TYPES[type](); if (!made) continue;
       last = type; made.t = 0; made.after = 0; made.called = true; cur = offered = made; slot.x = made.x; slot.z = made.z;
       const area = areaAt(made.x, made.z);
-      return { slot, instant: true, ped: 'vigile', col: '#ff3b30', tag: T('Senzu cìvicu', 'Civic duty'), pay: (PAY[type][0] + PAY[type][1] + CLEAN) * PAY_X, note: T('ô màssimu', 'at most'),
-        who: T('U vigili', 'The vigile'), line: T(...REPORT[type][0]), where: area || T('ccà vicinu', 'nearby'),
+      return { slot, instant: true, ped: (made.who > 0 && vOf.get(made.who)) || 'teen', col: '#ff3b30', tag: T('Senzu cìvicu', 'Civic duty'), pay: (PAY[type][0] + PAY[type][1] + CLEAN) * PAY_X, note: T('ô màssimu', 'at most'),
+        who: T('Tu, citatinu', 'You, the citizen'), line: T(...REPORT[type][0]), where: area || T('ccà vicinu', 'nearby'),
         drop: () => { if (offered === made) { offered = null; if (cur === made && !ev) end(made); } } };
     }
     return null;
