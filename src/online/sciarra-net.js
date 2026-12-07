@@ -28,7 +28,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   const free = () => game.state === 'play' && car.onFoot && !sfida.busy() && !sfida.active() && !inMission();
   const to = (h, bytes) => send(h, Uint8Array.from(bytes));
 
-  // the talk wheel's "Facemu sciarra?": the nearest player on foot within R
+  // the talk wheel's "Ciaicchi aggaddu?" (the owner's line, 7 Dec 2026): the nearest player on foot within R
   function challenge() {
     const now = performance.now();
     if (!car.onFoot) { toast(tr('Scinni râ machina', 'Get out of your ride first'), tr('A sciarra si fa a pedi', 'Fights are on foot'), true); return false; }
@@ -49,7 +49,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     const q = document.createElement('div'); q.className = 'dk-q'; q.textContent = tr(`${o.name} ti sfida a sciarra`, `${o.name} challenges you to a Sciarra`);
     const z = document.createElement('div'); z.className = 'dk-z';
     const a = document.createElement('span'); a.textContent = tr(`Vinciu ${o.w} · Persi ${o.l}`, `Won ${o.w} · Lost ${o.l}`);
-    const b = document.createElement('b'); b.style.color = '#fff'; b.textContent = tr(`Pacienza ${o.pac}`, `Patience ${o.pac}`); z.append(a, b);
+    const b = document.createElement('b'); b.style.color = '#fff'; b.textContent = tr(`Panza ${o.pac}`, `Patience ${o.pac}`); z.append(a, b);
     const mk = (txt, yes) => { const bt = document.createElement('button'); bt.type = 'button'; bt.innerHTML = `<i class="pdk" data-k="${yes ? 'A' : 'B'}"></i><span></span>`; bt.lastChild.textContent = txt; bt.className = yes ? 'pa-yes' : 'pa-no';
       bt.dataset.act = yes ? 'yes' : 'no'; bt.addEventListener('click', () => { bt.blur(); answer(yes); }); return bt; };
     const bar = document.createElement('div'); bar.className = 'pd-online-bar'; bar.style.cssText = 'position:absolute;left:0;bottom:0;height:3px;background:#e8559a';
@@ -138,5 +138,5 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     }
   }
   const state = () => ({ mine: mine && { ...mine }, incoming: incoming && { ...incoming }, fight: fight && { ...fight }, card: !!card });
-  return { challenge, receive, update, state, answer, label: l => (l === 'en' ? 'Fancy a fight?' : 'Facemu sciarra?'), tag: () => { const r = pvpRecord(); return `${r.w}–${r.l}`; } };
+  return { challenge, receive, update, state, answer, label: l => (l === 'en' ? 'Fancy a fight?' : 'Ciaicchi aggaddu?'), tag: () => { const r = pvpRecord(); return `${r.w}–${r.l}`; } };
 }
