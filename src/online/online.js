@@ -112,7 +112,7 @@ export function createOnline(env) {
   if (testing) { const z = zone('status'); if (z) z.appendChild(hud); else { hud.style.cssText += ';position:fixed;z-index:30;left:8px;top:60px'; document.body.appendChild(hud); } }
 
   // the Garage draws its own screen and the main loop skips the frame (so update() below does not run): the buttons are hidden by a rule that follows the page, not by a frame
-  const css = document.createElement('style'); css.textContent = '.pd-drinkcard{display:flex;flex-direction:column;gap:7px;padding:10px 12px 13px;border-radius:20px;background:var(--capsule,rgba(13,7,10,.8));box-shadow:0 2px 10px rgba(0,0,0,.3);color:#fff;overflow:hidden;font-family:var(--pd-cond,system-ui,sans-serif)}.dk-q{font:700 16px/1.15 var(--pd-cond,system-ui,sans-serif);letter-spacing:.05em;text-transform:uppercase;overflow-wrap:anywhere}.dk-z{display:flex;align-items:center;gap:8px;font:600 12px/1 var(--pd-cond,system-ui,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:#f5a9c9}html.pd-in-garage .pd-online{display:none!important}@keyframes pd-online-bar{from{width:100%}to{width:0}}.pd-online-bar{animation:pd-online-bar ' + OFFER_TTL_MS + 'ms linear forwards}'; document.head.appendChild(css);
+  const css = document.createElement('style'); css.textContent = '.pd-drinkcard{display:flex;flex-direction:column;gap:7px;padding:10px 12px 13px;border-radius:20px;background:var(--capsule,rgba(13,7,10,.8));box-shadow:0 2px 10px rgba(0,0,0,.3);color:#fff;overflow:hidden;font-family:var(--pd-cond,system-ui,sans-serif)}.dk-q{font:700 16px/1.15 var(--pd-cond,system-ui,sans-serif);letter-spacing:.05em;text-transform:uppercase;overflow-wrap:anywhere}.dk-z{display:flex;align-items:center;gap:8px;font:600 12px/1 var(--pd-cond,system-ui,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:#f5a9c9}html.pd-in-garage .pd-online{display:none!important}@keyframes pd-dkfill{to{transform:scaleX(0)}}.dk-fill{animation:pd-dkfill ' + OFFER_TTL_MS + 'ms linear forwards}'; document.head.appendChild(css);
 
   // ---------- the link ----------
   // After a socket fails the relay may be asked why, at most once per attempt (src/online/status.js): never while connected, never while the link is stopped, never for a daily reason already known. A daily reason
@@ -581,12 +581,11 @@ export function createOnline(env) {
     const pips = document.createElement('span'); pips.setAttribute('aria-label', `${n}/${max}`); pips.style.cssText = 'display:inline-flex;gap:3px;align-items:center';
     for (let i = 1; i <= max; i++) { const s = document.createElement('i'); s.style.cssText = `display:block;width:9px;height:9px;border-radius:99px;border:1.5px solid #e8559a;background:${i <= n ? '#e8559a' : 'transparent'}`; pips.append(s); }
     const x = document.createElement('b'); x.textContent = `+${n}`; x.style.color = '#fff'; dz.append(pips, x);
-    const mk = (txt, yes) => { const bt = document.createElement('button'); bt.type = 'button'; bt.innerHTML = `<i class="pdk" data-k="${yes ? 'A' : 'B'}"></i><span></span>`; bt.lastChild.textContent = txt; bt.className = yes ? 'pa-yes' : 'pa-no';
+    const mk = (txt, yes) => { const bt = document.createElement('button'); bt.type = 'button'; bt.innerHTML = `${yes ? '' : '<i class="pa-fill dk-fill pd-online-bar"></i>'}<i class="pdk" data-k="${yes ? 'A' : 'B'}" style="position:relative"></i><span></span>`;   // the time left runs out inside the refuse button, as on a call and a tape (src/answer.js; the owner, 7 Dec 2026); pd-online-bar: how the pad knows an offer is up (src/gamepad.js) bt.lastChild.textContent = txt; bt.className = yes ? 'pa-yes' : 'pa-no';
       bt.dataset.act = yes ? 'yes' : 'no';
       bt.addEventListener('click', () => { bt.blur(); answer(yes); }); return bt; };
-    const bar = document.createElement('div'); bar.className = 'pd-online-bar'; bar.style.cssText = 'position:absolute;left:0;bottom:0;height:3px;background:#e8559a';
     const pa = document.createElement('div'); pa.className = 'pa'; pa.append(mk(tr('Accetta', 'Accept'), true), mk(tr('Un mi va', 'No thanks'), false));   // the two buttons of every question (the look is src/answer.js's)
-    card.append(q, dz, pa, bar); drinkAsk.show(card, q.textContent, OFFER_TTL_MS);
+    card.append(q, dz, pa); drinkAsk.show(card, q.textContent, OFFER_TTL_MS);
   }
   function answer(yes) {
     const o = incoming; closeCard(); if (!o || o.accepted) return;
