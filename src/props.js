@@ -3938,6 +3938,8 @@ const panelMat = () => {
 
 // One profile for every device (docs/PERF.md): prop density, draw distance factor and the per-frame build budget (ms).
 const PDEN = 0.8, PFAR = 0.85, PBUD = 3;
+const PBUD_HURRY = 12;   // the build budget while the start transition is up (world.hurry): nobody sees the frame, and the trees round the start must stand before it lifts
+const NEAR_PROPS = 150;  // m: a full tile this close to the focus holds the start transition (and any cover out of the title) until its props are built (src/world.js visiblePending)
 
 // Turns the generated buckets into InstancedMeshes (one per model and 250 m cell) under `parent`.
 function* instantiate(res, parent, BUD) {
@@ -4098,7 +4100,7 @@ export function buildProps(ctx) {
   function pump(now) {
     if (now - lastPump < 2) return;
     lastPump = now;
-    BUD.t = now + PBUD;
+    BUD.t = now + (W && W.hurry && W.hurry !== 2 ? PBUD_HURRY : PBUD);   // the start transition covers the game (world.hurry true): the tiles' props get a longer slice, as the streamer does (src/world.js cfg.hurryMs); not under the first loading screen (2), where the streamer's 40 ms want the frame
     for (;;) {
       let best = null, bd = 1e18;
       for (const j of jobs.values()) if (j.phase < 3) { const dx = j.cx - cp.x, dz = j.cz - cp.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
@@ -4135,6 +4137,11 @@ export function buildProps(ctx) {
   }
   function attachWorld(world) {
     W = world;
+    world.propsPending = (x, z) => {
+      let n = 0;
+      for (const j of jobs.values()) if (j.phase < 3) { const x0 = j.t.i * T, z0 = j.t.j * T, dx = Math.max(x0 - x, 0, x - x0 - T), dz = Math.max(z0 - z, 0, z - z0 - T); if (dx * dx + dz * dz < NEAR_PROPS * NEAR_PROPS) n++; }
+      return n;
+    };
     world.onTile((kind, t) => { if (kind === 'full') startTile(t); else dropTile(t); });
   }
 

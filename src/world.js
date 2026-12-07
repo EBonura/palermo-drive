@@ -1752,7 +1752,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (t.lod < t.want || (t.want === 1 && t.hasFull)) n++;
     }
     farMissing = (farCity ? farCity.missing(focus.x, focus.z, farRadius(), seenBox) : 0) + (hills ? hills.missing() : 0);
-    return n + farMissing;
+    return n + farMissing + (world.propsPending && world.hurry !== 2 ? world.propsPending(focus.x, focus.z) : 0);   // and, but for the first loading screen (the title's flyover: waiting there held it 3 s longer on a desktop, 7 s with the CPU slowed 4x), the props (trees, parked cars, lamps) of the full tiles round the focus: src/props.js sets it
   }
 
   // ---------- scheduler ----------
@@ -1806,6 +1806,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     estTris: 0,
     // set by main.js while the title is up (see updateWanted); a change asks for a new allocation at once, so leaving the title does not wait for the next 0.5 s tick
     get overview() { return overviewOn; }, set overview(v) { if (v !== overviewOn) { overviewOn = v; wantedTimer = 99; } },
+    propsPending: null,   // (x, z) => how many full tiles near the point still wait for their props (src/props.js attachWorld): counted in visiblePending, so no cover lifts before the trees round the start stand
     hurry: 2,    // (from the start, 2: until main.js lifts the loading screen; true or 1 under the start transition) set while a loading screen or the start transition covers the game: the build budget goes up to cfg.hurryMs a frame
     get farCity() { return farCity; },
     raised,
