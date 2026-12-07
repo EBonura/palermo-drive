@@ -171,7 +171,7 @@ export const PUBS = [
     caller: 'ragazzo',
     errand: {
       item: 'polacca', n: 8, window: [18, 6], who: 'Il polacco', pay: 1.6, bonus: 7,
-      call: [['Ao! Mi sunnu scumparsi i casci ri birra polacca! Ajùtami!', 'Hey! My crates of Polish beer have vanished! Help me!'], ['Lapista! Sutta casa c’è sempri u pub, ma stasira un c’è a birra!', 'Driver! There is always a pub under the house, but tonight there is no beer!'], ['Fèrmati! U furgunettu ra Polonia pirdìu tuttu nta strata!', 'Stop! The van from Poland dropped everything on the road!']],
+      call: [['Ao! Mi sunnu scumparsi i casci ri birra polacca! Ajùtami!', 'Hey! My crates of Polish beer have vanished! Help me!'], ['Lapista! Sutta casa c’è sempri u pub, ma stasira un c’è a birra!', 'Driver! There is always a pub under the house, but tonight there is no beer!'], ['Fèrmati! U furgunettu râ birra pirdìu tuttu nta strata!', 'Stop! The beer van dropped everything on the road!']],
       start: ['Attruova i casci ri birra polacca!', 'Find the crates of Polish beer!'],
       thanks: [['Na zdrowie! Stasira a prima birra a offru iu!', 'Na zdrowie! Tonight the first beer is on me!'], ['Si nu frati! Dal polacco a puaitta è sempri aperta pi tia!', 'You are a brother! At Dal polacco the door is always open for you!']],
       none: [['Nianti? Allura stasira si brinna câ gazzosa.', 'Nothing? Then tonight we toast with lemon soda.']],
