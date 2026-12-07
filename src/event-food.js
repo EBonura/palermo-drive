@@ -13,7 +13,7 @@ import { FOOD_ART } from './item-art.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[(Math.random() * a.length) | 0];
 const HUNT_N = 10, R_PICK2 = 3.6 * 3.6;
-const HUNT_TIME = 100;
+const HUNT_TIME = 100, BONUS_MIN = 5, BONUS_MAX = 40;   // seconds: the hunt's clock, and what each item found adds to it (collect)
 
 // one coloured merged geometry per item shape, about a metre across
 function itemGeo(shape, c0, c1) {
@@ -115,7 +115,11 @@ export function createFood(X) {
       if (dx * dx + dz * dz < R_PICK2) {
         it.got = true; e.got++; e.huntGot++;
         if (it.marker) { X.dropMarker(it.marker); it.marker = null; }
-        hud.toast('+1', iname(e.item) + ' ' + e.got + '/' + e.total);
+        // a player's report, 7 Dec 2026: when the items lie far apart the clock can't be beaten, so each one found buys the time to drive to the nearest one left
+        let next = 1e9; for (const o of e.items) if (!o.got) next = Math.min(next, Math.hypot(o.x - it.x, o.z - it.z));
+        const plus = next < 1e9 ? Math.round(Math.min(BONUS_MAX, Math.max(BONUS_MIN, next * 1.8 / 8.4))) : 0;
+        e.left += plus;
+        hud.toast(plus ? '+1  +' + plus + ' s' : '+1', iname(e.item) + ' ' + e.got + '/' + e.total);
         for (let k = 0; k < 3; k++) vehicle.puff(it.x + (Math.random() - 0.5), it.y + 0.8, it.z + (Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5), 0.5);
       }
     }
@@ -131,7 +135,7 @@ export function createFood(X) {
       if (e.left <= 0 || (e.huntGot >= HUNT_N && rest === 0)) { startReturn(); return; }
       const nl = X.seekAt() || nearestLeft(); X.aim(nl.x, nl.z, true);
       const m = Math.max(0, e.left);
-      hud.set({ label: T('Attruova ' + e.item.it, 'Find the ' + e.item.en), title: iname(e.item) + '  ' + e.got + ' / ' + HUNT_N, sub: e.slot.name, time: Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'), low: m < 15, frac: e.left / HUNT_TIME, target: nl });
+      hud.set({ label: T('Attruova ' + e.item.it, 'Find the ' + e.item.en), title: iname(e.item) + '  ' + e.got + ' / ' + HUNT_N, sub: e.slot.name, time: Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'), low: m < 15, frac: Math.min(1, e.left / HUNT_TIME), target: nl });
     } else if (e.phase === 'return') {
       X.aim(e.slot.x, e.slot.z, true);
       hud.set({ label: T('Puàittali narrè', 'Take them back'), title: e.slot.who, sub: e.got + ' ' + iname(e.item), time: '', frac: null, target: e.slot });
