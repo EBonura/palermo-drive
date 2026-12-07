@@ -70,13 +70,13 @@ function newFoe(d, type, joined) {
   const k = d.foes.length, slow = 1 + 0.2 * k;
   return { side: 'them', k, type, style: t.style, pac: t.pac, max: t.pac, step: k, weak: 0, atb: t.atb * slow, down: false, joined: !!joined };
 }
-export function createDuel(type, { blessed = false, foes = 1, moves = null, ride = false, types = null } = {}) {
-  const pac = PLAYER.pac + (blessed ? BLESS_PAC : 0);
+export function createDuel(type, { blessed = false, foes = 1, moves = null, ride = false, types = null, perks = null } = {}) {
+  const pk = perks || {}, pac = PLAYER.pac + (blessed ? BLESS_PAC : 0) + (pk.pac || 0);   // perks: the skill tree's (src/skills.js perks())
   const d = {
     blessed,
     type,
     ride,   // the player's vehicle is parked by the ring (moves with need: 'ride')
-    you: { side: 'you', style: PLAYER.style, pac, max: pac, sciatu: blessed ? SCIATU_MAX : SCIATU_START, moves: (moves && moves.length === 4 && moves.every(m => POOL.includes(m)) ? moves : PLAYER.moves).slice(), weak: 0, atb: PLAYER.atb },
+    you: { side: 'you', style: PLAYER.style, pac, max: pac, sciatu: blessed ? SCIATU_MAX : Math.min(SCIATU_MAX, SCIATU_START + (pk.ciatu0 || 0)), perks: pk, moves: (moves && moves.length === 4 && moves.every(m => POOL.includes(m)) ? moves : PLAYER.moves).slice(), weak: 0, atb: PLAYER.atb * (pk.atbK || 1) },
     foes: [],
     over: null, actions: 0,
   };
@@ -92,7 +92,7 @@ export const alive = d => d.foes.filter(f => !f.down);
 
 // what a move would take off the target now: { per, hits, total, m }
 export function damage(moveId, atk, def) {
-  const mv = MOVES[moveId], m = mult(mv.style, def.style), per = Math.max(1, Math.round(mv.dmg * m)), hits = mv.hits || 1;
+  const mv = MOVES[moveId], m = mult(mv.style, def.style), per = Math.max(1, Math.round(mv.dmg * m) + (atk.perks?.dmg?.[mv.style] || 0)), hits = mv.hits || 1;
   return { per, hits, total: Math.max(1, per * hits - atk.weak), m };
 }
 // foe i's next move, as its balloon shows it: { move, total, m }
@@ -101,7 +101,8 @@ export function intent(d, i) {
   return { move, total: dm.total, m: dm.m };
 }
 // (no Applausu: the owner took the crowd meter and its finisher out, 6 Dec 2026)
-export const canUse = (d, moveId) => !d.over && d.you.moves.includes(moveId) && MOVES[moveId].cost <= d.you.sciatu && (!MOVES[moveId].need || !!d[MOVES[moveId].need]);
+export const costOf = (d, moveId) => Math.max(0, MOVES[moveId].cost - (d.you.perks?.costLess?.[MOVES[moveId].style] || 0));   // (Vuci ri mircatu: a Vuci move costs less)
+export const canUse = (d, moveId) => !d.over && d.you.moves.includes(moveId) && costOf(d, moveId) <= d.you.sciatu && (!MOVES[moveId].need || !!d[MOVES[moveId].need]);
 // a bar has filled: the player catches their breath
 export function charge(d, side) { if (side === 'you') d.you.sciatu = Math.min(SCIATU_MAX, d.you.sciatu + SCIATU_CHARGE); }
 function settle(d, ev, def) {
@@ -116,7 +117,7 @@ export function act(d, side, moveId, i) {
   const foe = d.foes[i]; if (!foe || foe.down) return null;
   const atk = side === 'you' ? d.you : foe, def = side === 'you' ? foe : d.you;
   if (side === 'them') { moveId = intent(d, i).move; foe.step++; }
-  else { if (!canUse(d, moveId)) return null; d.you.sciatu -= MOVES[moveId].cost; }
+  else { if (!canUse(d, moveId)) return null; d.you.sciatu -= costOf(d, moveId); }
   if (MOVES[moveId].self) {   // a breather: nobody is hit
     const mv = MOVES[moveId], y = d.you, healed = Math.min(mv.heal || 0, y.max - y.pac), gained = Math.min(mv.gain || 0, SCIATU_MAX - y.sciatu);
     y.pac += healed; y.sciatu += gained; d.actions++;
@@ -149,7 +150,8 @@ export function tap(d, ev, k, kind) {
     return n;
   }
   if (kind === 'paratu' && ev.side === 'them') {
-    const def = d.you, n = Math.floor(ev.hits[k] / 2); def.pac += n; ev.hits[k] -= n; ev.total -= n;
+    const def = d.you, n = Math.floor(ev.hits[k] * (def.perks?.parryK || 0.5)); def.pac += n; ev.hits[k] -= n; ev.total -= n;
+    if (def.perks?.parryCiatu) def.sciatu = Math.min(SCIATU_MAX, def.sciatu + def.perks.parryCiatu);   // (Cuntrattaccu)
     if (def.pac > 0 && d.over === 'them') { d.over = null; ev.over = null; }
     return n;
   }

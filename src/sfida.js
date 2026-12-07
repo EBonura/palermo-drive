@@ -12,7 +12,8 @@ import { T } from './lang.js';
 import { nearAlbero } from './albero-falcone.js';
 import { strikeHooks } from './civic-hook.js';
 import { loadout as savedMoves, addWin, styleIcon, moveName } from './mossi.js';
-import { createDuel, act, charge, flee, intent, canUse, tap, power, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { perks } from './skills.js';   // the skill tree's perks (Mastrìa)
+import { createDuel, act, charge, flee, intent, canUse, costOf, tap, power, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
 const RING_R = 4.2;        // the chalk circle's radius
@@ -442,7 +443,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const ready = () => S && S.phase === 'fight' && S.youBar >= 1 && !queued('you');
   const moveAt = i => S.duel.you.moves[i];
   function cardHtml(id, i) {
-    const m = MOVES[id], cost = !m.cost ? esc(T('gratis', 'free')) : m.cost <= 3 ? '<i></i>'.repeat(m.cost) : `${m.cost}<i></i>`;
+    const m = MOVES[id], c = costOf(S.duel, id), cost = !c ? esc(T('gratis', 'free')) : c <= 3 ? '<i></i>'.repeat(c) : `${c}<i></i>`;
     const sub = m.hits > 1 ? T(`${m.hits === 3 ? 'tri' : m.hits} corpa`, `${m.hits} hits`) : '';
     return `<span class="k">${i + 1}</span><span class="tx"><b>${esc(nm(m))}</b><small>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''} · ${cost}</small></span>`;
   }
@@ -562,7 +563,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const t = TYPES[type], ux = Math.sin(a), uz = Math.cos(a);
     const n = Math.max(1, Math.min(MAX_FOES, variants ? variants.length : foes));
     const types = Array.from({ length: n }, (_, k) => (k ? pickType() : type)), lapa = parked?.();
-    S = { type, street, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, ride: !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25 }), cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
+    S = { type, street, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, perks: perks(), ride: !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25 }), cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
       you: { x: x - ux * MARK, z: z - uz * MARK }, them0: { x: x + ux * MARK, z: z + uz * MARK }, youA: fresh(), youBar: 0, foes: [], target: null, queue: [], cur: null,
       fleeHeld: { pointer: false, key: false, pad: false }, fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(9, 15) / (1 + heat() * 0.15), joins: 0,
       shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, tapT: -9, tapLock: false, cueEnd: -1, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
@@ -990,7 +991,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   function windPress() {
     const w = S?.wind; if (!w) return false;
-    w.held = true; w.taps++; w.v = Math.min(1, w.v + WIND.tap); w.top = Math.max(w.top, w.v);
+    w.held = true; w.taps++; w.v = Math.min(1, w.v + WIND.tap * (S.duel.you.perks?.windK || 1)); w.top = Math.max(w.top, w.v);
     S.el.dia.textContent = w.taps; S.punch = Math.max(S.punch, 0.04);
     play('click', 0.25 + 0.4 * w.v);
     return true;
@@ -1054,12 +1055,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the end card: no rematch (the owner: the beaten stay down); just carry on
   function finish() {
     if (!S) return;
-    const d = S.duel, won = d.over === 'you', fled = d.over === 'fled', n = d.foes.filter(f => f.down).length, nu = won ? addWin() : [];
+    const d = S.duel, won = d.over === 'you', fled = d.over === 'fled', n = d.foes.filter(f => f.down).length, nu = won ? addWin(n) : [];
     S.phase = 'end'; paintPanel();
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : T('Persi', 'You lost'))}</h2>
       <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ddà ’n terra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : T('Ti finìu a pacienza. Nun ti costa nenti.', 'You ran out of patience. It costs you nothing.'))}</p>
-      ${nu.length ? `<p class="sf-new">${esc(T('Mossa nova', 'New move'))}: <b>${nu.map(id => esc(moveName(id, T(0, 1)))).join(', ')}</b> · ${esc(T('mettila nta l’Autista, Mossi', 'put it on in Driver, Moves'))}</p>` : ''}
+      ${won ? `<p class="sf-new">+${1 + n} ${esc(T('rispettu', 'respect'))} · <b>${esc(T('Picciuattu, Mastrìa', 'Picciuattu, Skills'))}</b></p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
     el.querySelector('[data-do=out]').addEventListener('click', close);
