@@ -957,7 +957,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   function hudOpen(on, ms) {
     on = !!on && game.state === 'play'; clearTimeout(hudT);
     const was = bar.classList.contains('hud-open'); bar.classList.toggle('hud-open', on); menuBtn.setAttribute('aria-expanded', String(on));
-    if (on) { hudArm(ms); if (!was) { hudRing.classList.remove('go'); void hudRing.offsetWidth; hudRing.classList.add('go'); } }
+    if (on) { hudArm(ms); if (!was) { dispatchEvent(new Event('pd-hud-card'));   // the Online card folds (src/online/panel.js): one card at a time
+      hudRing.classList.remove('go'); void hudRing.offsetWidth; hudRing.classList.add('go'); } }
   }
   bar.addEventListener('click', () => { if (bar.classList.contains('hud-open')) hudArm(); });   // a tap on the card keeps it open
   addEventListener('pointerdown', e => { if (bar.classList.contains('hud-open') && !bar.contains(e.target)) hudOpen(false); }, true);
