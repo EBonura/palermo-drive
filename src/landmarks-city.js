@@ -68,6 +68,7 @@ import { AMELIO } from './lmc-amelio.js';   // the olive of Via D'Amelio (src/lm
 import { BUST_LANDMARKS } from './lmc-busts.js';   // marble busts: the Risorgimento heroes of the Villa Garibaldi, Cairoli in the Giardino Inglese (src/lmc-busts.js)
 import { PIAZZE_LANDMARKS } from './lmc-piazze.js';   // piazzali of the outskirts OSM maps only as a junction: Piazzale Castronovo in Borgo Nuovo (src/lmc-piazze.js)
 import { OLDTOWN_LANDMARKS } from './lmc-oldtown.js';   // Palazzo Galletti (src/lmc-oldtown.js)
+import { MALL_LANDMARKS } from './lmc-malls.js';   // the shopping centres: Conca d'Oro, Forum Palermo, La Torre (src/lmc-malls.js)
 
 export const CITY_LANDMARKS = [
   POLITEAMA, STADIO, UTVEGGIO, SANTUARIO, ZISA, CUBA, EREMITI, PONTE_AMM, NORMANNI,
@@ -95,6 +96,7 @@ export const CITY_LANDMARKS = [
   ALBERO_FALCONE,
   ...CULTURE_LANDMARKS,
   ...VENUE_LANDMARKS,
+  ...MALL_LANDMARKS,
   ...OLDTOWN_LANDMARKS,
   ...PIAZZE_LANDMARKS,
   ...BUST_LANDMARKS,
