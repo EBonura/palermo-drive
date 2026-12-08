@@ -54,8 +54,16 @@ export function createAnswer({ T, rank = 0, onPick }) {
   let left = 0, secs = 1, on = false, said = null;
   const drain = () => { no.firstChild.style.transform = `scaleX(${Math.max(0, left / secs)})`; };   // (the fill is rewritten with the words, so it is looked up each time)
   const self = { rank, press: k => { if (on && !said) { said = k; el.classList.add('pick-' + k); onPick?.(k); } } };
-  yes.addEventListener('click', e => { e.stopPropagation(); self.press('yes'); });
-  no.addEventListener('click', e => { e.stopPropagation(); self.press('no'); });
+  // The buttons answer on PRESS, not on lift (the owner, 8 Dec 2026: "we should always act on press not on lift"; the card sometimes stayed up with its button played). On a phone a click
+  // can go missing: while another finger holds a steering pad the browser may send the second finger's tap no click at all, and the double-tap guard of src/mobile.js cancels the click of
+  // a tap that lands just after a pad is let go. pointerdown comes for every finger, mouse and pen. The click stays as a fallback (a keyboard Enter on a focused button); press() takes
+  // the first answer only, so the click that follows a press is harmless. The touch events stop here so the page's own touch handlers never see this tap.
+  for (const [b, k] of [[yes, 'yes'], [no, 'no']]) {
+    b.addEventListener('pointerdown', e => { if (e.button > 0) return; e.stopPropagation(); self.press(k); });
+    b.addEventListener('click', e => { e.stopPropagation(); self.press(k); });
+    b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+    b.addEventListener('touchend', e => e.stopPropagation(), { passive: true });
+  }
   function retext(o) {
     yes.setAttribute('aria-label', o.yes); no.setAttribute('aria-label', o.no);   // (a slim button shows a sign, src/tapes.js)
     yes.innerHTML = `<i class="pdk" data-k="X"></i><span>${esc(o.yes)}</span>`;   // no keyboard key on the button (the owner, 2 Dec 2026); a pad in use shows its own sign (src/pad-icons.js, the owner, 4 Dec)
