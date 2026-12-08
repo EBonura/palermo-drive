@@ -258,10 +258,10 @@ export function createGraph() {
   // A* over the drivable edges of the resident tiles (one-ways respected, no pedestrian streets), cost = travel time.
   // Returns { pts: [x, z, ...], len, complete, nodes } or null when there is no road near the start. When the destination
   // is not resident (or not reachable) the path ends at the reachable node closest to it and `complete` is false.
-  G.path = function (x0, z0, x1, z1, maxExpand = 40000) {
+  G.path = function (x0, z0, x1, z1, maxExpand = 40000, anyWay = false) {   // anyWay: one-ways may be driven the wrong way (the player's GPS, the owner 8 Dec: it is a game, the shortest way wins)
     const s = G.nearestNode(x0, z0, 80), g = G.nearestNode(x1, z1, 60);
     if (s < 0) return null;
-    const n = NX.length, gc = new Float32Array(n).fill(1e9), prev = new Int32Array(n).fill(-1), closed = new Uint8Array(n);
+    const n = NX.length, gc = new Float32Array(n).fill(1e9), prev = new Int32Array(n).fill(-1), prevR = new Uint8Array(n), closed = new Uint8Array(n);
     const gx = g >= 0 ? NX[g] : x1, gz = g >= 0 ? NZ[g] : z1;
     const heap = [], hf = []; // binary heap of node ids keyed by f
     const push = (i, f) => { let c = heap.length; heap.push(i); hf.push(f); while (c > 0) { const p = (c - 1) >> 1; if (hf[p] <= hf[c]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; [hf[p], hf[c]] = [hf[c], hf[p]]; c = p; } };
@@ -281,12 +281,20 @@ export function createGraph() {
       for (let k = 0; k < outs.length; k++) {
         const e = outs[k]; if (e.ped && !e.transit) continue;
         const c = gc[i] + e.len / Math.max(2, e.v);
-        if (c < gc[e.b]) { gc[e.b] = c; prev[e.b] = e.id; push(e.b, c + h(e.b)); }
+        if (c < gc[e.b]) { gc[e.b] = c; prev[e.b] = e.id; prevR[e.b] = 0; push(e.b, c + h(e.b)); }
+      }
+      if (anyWay) {   // a one-way edge that ends here, driven backwards
+        const ins = NIN[i];
+        for (let k = 0; k < ins.length; k++) {
+          const e = ins[k]; if (e.rev >= 0 || (e.ped && !e.transit)) continue;
+          const c = gc[i] + e.len / Math.max(2, e.v);
+          if (c < gc[e.a]) { gc[e.a] = c; prev[e.a] = e.id; prevR[e.a] = 1; push(e.a, c + h(e.a)); }
+        }
       }
     }
     const end = found ? g : bestN, pts = [], rev = [];
     let len = 0;
-    for (let i = end; i !== s && prev[i] >= 0;) { const e = EDGES[prev[i]]; rev.push(i); len += e.len; i = e.a; }
+    for (let i = end; i !== s && prev[i] >= 0;) { const e = EDGES[prev[i]]; rev.push(i); len += e.len; i = prevR[i] ? e.b : e.a; }
     pts.push(NX[s], NZ[s]);
     for (let k = rev.length - 1; k >= 0; k--) pts.push(NX[rev[k]], NZ[rev[k]]);
     return { pts, len, complete: found, nodes: rev.length + 1 };
@@ -320,7 +328,7 @@ export function createGraph() {
   // used, service roads cost more. Bounded to o.max node expansions (12000 by default; measured about 0.8 ms per thousand, and the resident graph of 4 tiles has about 1400 nodes).
   // Returns o { pts: [x, z, ...] from the car to the winning target's node, ti (index in tg / 3), cost, len, expanded, why } or null (o.why:
   // 'noroad' none within 35 m of the car, 'notarget' none near a road, 'noway' no way through, 'cap' the bound was hit).
-  let sg = new Float32Array(0), sn = new Int32Array(0), ss = new Uint32Array(0), sT = new Int32Array(0), sc = new Uint32Array(0), stamp = 0;
+  let sg = new Float32Array(0), sn = new Int32Array(0), sR = new Uint8Array(0), ss = new Uint32Array(0), sT = new Int32Array(0), sc = new Uint32Array(0), stamp = 0;
   const hI = [], hF = [], SE = { e: null, t: 0, d: 0 }, PLAN = { pts: null, ti: -1, cost: 0, len: 0, expanded: 0, why: '' };
   const SVC = 2.5, UTURN = 12, SEED_MAX = 16, NN = new Int32Array(SEED_MAX), NND = new Float32Array(SEED_MAX);
   function nodesNear(x, z, r, kmax) {   // the kmax drivable nodes nearest to (x, z) within r into NN (ids) and NND (metres), nearest first; how many
@@ -339,7 +347,7 @@ export function createGraph() {
   G.plan = function (x, z, hx, hz, tg, o) {
     const res = o || PLAN, max = res.max || 12000, seedR = res.seedR || 40, seedN = Math.min(SEED_MAX, res.seeds || 4); res.why = ''; res.expanded = 0;
     if (!G.edgeFor(x, z, hx, hz, 35, SE)) { res.why = 'noroad'; return null; }
-    if (sg.length < NX.length) { const m = Math.max(NX.length + 256, sg.length * 2); sg = new Float32Array(m); sn = new Int32Array(m); ss = new Uint32Array(m); sT = new Int32Array(m); sc = new Uint32Array(m); }
+    if (sg.length < NX.length) { const m = Math.max(NX.length + 256, sg.length * 2); sg = new Float32Array(m); sn = new Int32Array(m); sR = new Uint8Array(m); ss = new Uint32Array(m); sT = new Int32Array(m); sc = new Uint32Array(m); }
     stamp++;
     hI.length = hF.length = 0;
     const push = (i, f) => { let c = hI.length; hI.push(i); hF.push(f); while (c > 0) { const p = (c - 1) >> 1; if (hF[p] <= hF[c]) break; const ti = hI[p], tf = hF[p]; hI[p] = hI[c]; hF[p] = hF[c]; hI[c] = ti; hF[c] = tf; c = p; } };
@@ -355,11 +363,12 @@ export function createGraph() {
       for (let q = 0; q < m; q++) {
         const n = NN[q], c0 = tg[k + 2] + NND[q] / 8;
         if (ss[n] === stamp && sg[n] <= c0) continue;
-        ss[n] = stamp; sg[n] = c0; sn[n] = -1; sT[n] = k / 3; seeded++; push(n, c0 + h(n));
+        ss[n] = stamp; sg[n] = c0; sn[n] = -1; sR[n] = 0; sT[n] = k / 3; seeded++; push(n, c0 + h(n));
       }
     }
     if (!seeded) { res.why = 'notarget'; return null; }
-    const e0 = SE.e, v0 = Math.max(2, e0.v), nb = e0.b, na = e0.rev >= 0 ? e0.a : -1;
+    const anyWay = !!res.anyWay;   // o.anyWay: one-ways may be driven the wrong way (the player's GPS)
+    const e0 = SE.e, v0 = Math.max(2, e0.v), nb = e0.b, na = e0.rev >= 0 || anyWay ? e0.a : -1;
     const offB = (e0.len - SE.t) / v0, offA = SE.t / v0 + UTURN;
     let best = 1e9, start = -1, expanded = 0;
     while (hI.length && expanded < max) {
@@ -373,13 +382,22 @@ export function createGraph() {
         const e = ins[k]; if (e.ped && !e.transit) continue;
         const a = e.a; if (sc[a] === stamp) continue;
         const c = gi + e.len / Math.max(2, e.v) * (e.svc ? SVC : 1);
-        if (ss[a] !== stamp || c < sg[a]) { ss[a] = stamp; sg[a] = c; sn[a] = e.id; push(a, c + h(a)); }
+        if (ss[a] !== stamp || c < sg[a]) { ss[a] = stamp; sg[a] = c; sn[a] = e.id; sR[a] = 0; push(a, c + h(a)); }
+      }
+      if (anyWay) {   // a one-way edge that leaves here, driven backwards: from its far end to this node
+        const outs = NOUT[i];
+        for (let k = 0; k < outs.length; k++) {
+          const e = outs[k]; if (e.rev >= 0 || (e.ped && !e.transit)) continue;
+          const b = e.b; if (sc[b] === stamp) continue;
+          const c = gi + e.len / Math.max(2, e.v) * (e.svc ? SVC : 1);
+          if (ss[b] !== stamp || c < sg[b]) { ss[b] = stamp; sg[b] = c; sn[b] = e.id; sR[b] = 1; push(b, c + h(b)); }
+        }
       }
     }
     res.expanded = expanded;
     if (start < 0) { res.why = expanded >= max ? 'cap' : 'noway'; return null; }
     const pts = [x, z, NX[start], NZ[start]]; let n = start, len = hyp2(NX[start] - x, NZ[start] - z);
-    for (let g = 0; sn[n] >= 0 && g < 4000; g++) { const e = EDGES[sn[n]]; n = e.b; pts.push(NX[n], NZ[n]); len += e.len; }
+    for (let g = 0; sn[n] >= 0 && g < 4000; g++) { const e = EDGES[sn[n]]; n = sR[n] ? e.a : e.b; pts.push(NX[n], NZ[n]); len += e.len; }
     res.pts = pts; res.ti = sT[n]; res.cost = best; res.len = len;
     return res;
   };

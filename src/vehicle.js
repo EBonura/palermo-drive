@@ -62,7 +62,7 @@ const BASE = {
   drag: 0.0012, roll: 0.35,
   nosTime: 3.4,      // seconds of boost from a full bar
   nosThrust: 6.0, nosTop: 1.17, nosTorque: 1.3,   // about 124 km/h flat out with nitro
-  nosDriftFill: 0.24, nosSpeedFill: 0.04,
+  nosDriftFill: 0.5, nosSpeedFill: 0.04,   // a full bar from about 2 s of a proper drift (the owner, 8 Dec: drifting must visibly recharge the nitro)
   tipA0: 8.5, tipA1: 3, tipMax: 0.17, tipGrip: 0.12,   // lateral accel where the inner wheels start to lift, range, max extra lean (rad), grip lost at full lift
   rollGain: 0.0085, rollMax: 0.16, pitchK: 0.0075, pitchMax: 0.09,
   bike: false, bankGain: 0, bankMax: 0.6, wheelie: 0, wheelV: 14,   // bikes: lean per m/s^2, max lean, max wheelie (rad), speed where it fades
@@ -330,7 +330,7 @@ export function createVehicle(env) {
   // the sphere model (src/vehicle-sphere.js, the default) replaces the yaw, grip, movement and wall response below; everything else is shared
   let SPHERE = qs.get('physics') !== 'classic';   // switchable at run time: api.setPhysics('classic' | 'sphere')
   const water = createWater({ car, sea });
-  const sphere = createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, groundY, hooks, onHit: m => { if (m > hitMag) hitMag = m; }, waterAt: water.floorAt, rampAt: env.rampAt, onLand: hit => landed(hit) });
+  const sphere = createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, groundY, hooks, onHit: m => { if (m > hitMag) hitMag = m; }, waterAt: water.floorAt, rampAt: env.rampAt, rampWall: env.rampWall, onLand: hit => landed(hit) });
   const trails = createTrails({ scene });
   const air = createAir({ car, keys, groundY, floorAt: sphere.floorAt, roofAt: (x, z) => world ? world.roofAt(x, z) : NaN, detailAt: (x, z) => world ? world.detailAt(x, z) : 2, isWater: water.isWater, onEvent: (kind, a, b, x, z) => airEvent(kind, a, b, x, z) });
   if (qs.get('drive')) for (const k of qs.get('drive').split(',')) keys[k.length === 1 ? 'Key' + k.toUpperCase() : k] = true;
@@ -434,8 +434,11 @@ export function createVehicle(env) {
     if (nosWant && !nosFree) car.nos = Math.max(0, car.nos - dt / T.nosTime);
     else {
       const sp01 = clamp(vf / (28 * SS), 0, 1);
-      if (car.nos < 1) car.nos = Math.min(1, car.nos + (T.nosSpeedFill * sp01 + T.nosDriftFill * d * clamp(sa / 0.35, 0, 1) * clamp(vf / 10, 0, 1)) * (T.styleK || 1) * dt);
+      const dFill = T.nosDriftFill * d * clamp(sa / 0.35, 0, 1) * clamp(vf / 10, 0, 1);
+      car.nosCharge = car.nos < 1 && dFill > 0.08;   // the bar glows while a drift is filling it
+      if (car.nos < 1) car.nos = Math.min(1, car.nos + (T.nosSpeedFill * sp01 + dFill) * (T.styleK || 1) * dt);
     }
+    if (nosWant && !nosFree) car.nosCharge = false;
 
     // rebuild world velocity after the drive forces
     car.vx = sn * vf + cs * vl; car.vz = cs * vf - sn * vl;
@@ -1258,6 +1261,7 @@ export function createVehicle(env) {
     nosEl.classList.toggle('on', car.nosAmt > 0.3);
     nosEl.classList.toggle('low', car.nos < 0.15 && car.nosAmt < 0.3);
     nosEl.classList.toggle('full', car.nos > 0.995);
+    nosEl.classList.toggle('charge', !!car.nosCharge);
     return car.onFoot ? _actorPosition.set(car.x, groundY(car.x, car.z) + (car.deck || 0), car.z) : g.position;
   }
   let smokeAcc = 0;

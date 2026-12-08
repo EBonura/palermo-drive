@@ -79,6 +79,7 @@ import { townAt } from './districts.js';   // (?rec names the district a stutter
 import { areaAt } from './danger.js';
 import { createLeanEngine, cutoutsLast } from './engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing
 import { answerUp } from './answer.js';
+import { setTreeFocus } from './tree-detail.js';   // trees between the camera and the lapa fade (the owner, 8 Dec)
 
 // Neighbourhoods for the start picker's second tab: OSM place=suburb/neighbourhood/quarter nodes inside the comune
 // (plus Noce and Zisa from Nominatim, which have no place node).
@@ -383,7 +384,7 @@ const ramps = createRamps({ scene, camera, groundY, walls2d, raisedMask, CURB })
 { const near = parked.near, bump = parked.bump;   // the traffic steers round the work zones of the ramps as round parked cars (src/ramps.js)
   parked.near = (x, z, r, out) => { near(x, z, r, out); return ramps.zonesNear(x, z, r, out); };
   parked.bump = (c, ...a) => c.ramp ? 1 : bump(c, ...a); }
-const vehicle = createVehicle({ rampAt: ramps.surfaceAt, scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock: propsApi.occlude, sea, world });   // sea, world: floats and wings (src/vehicle-water.js, src/vehicle-air.js)
+const vehicle = createVehicle({ rampAt: ramps.surfaceAt, rampWall: ramps.wallAt, scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock: propsApi.occlude, sea, world });   // sea, world: floats and wings (src/vehicle-water.js, src/vehicle-air.js)
 const { car, camState, placeAt, physics, updateCamera } = vehicle;
 let onFoot = false;
 let footDebug = null, footCollision = false;
@@ -1325,6 +1326,7 @@ function frame(now) {
   const sunY = car.flying ? Math.min(carPos.y, groundY(car.x, car.z) + 25) : carPos.y;   // up in the air the shadows stay on the city below (the shadow box is 320 m wide)
   sun.position.set(carPos.x, sunY, carPos.z).addScaledVector(SUN_DIR, 300);
   sun.target.position.set(carPos.x, sunY, carPos.z);
+  if (game.state === 'play' && !freeCam && !filmCam) setTreeFocus(carPos.x, carPos.y + 1.1, carPos.z); else setTreeFocus(0, -1e5, 0);   // trees in the way of the lapa fade (src/tree-detail.js)
 
   if (freeCam) { vehicle.hideCockpit(); freeCam(); }
   else if (sfida?.camOn() && game.state !== 'title') { vehicle.hideCockpit(); sfida.camera(camera, game.state === 'pause' ? 0 : dt, () => updateCamera(dt)); }

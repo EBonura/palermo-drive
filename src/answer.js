@@ -53,8 +53,21 @@ export function createAnswer({ T, rank = 0 }) {
   let left = 0, secs = 1, on = false, said = null;
   const drain = () => { no.firstChild.style.transform = `scaleX(${Math.max(0, left / secs)})`; };   // (the fill is rewritten with the words, so it is looked up each time)
   const self = { rank, press: k => { if (on && !said) { said = k; el.classList.add('pick-' + k); } } };
-  yes.addEventListener('click', e => { e.stopPropagation(); self.press('yes'); });
-  no.addEventListener('click', e => { e.stopPropagation(); self.press('no'); });
+  // A touch answers on pointerup as well as click (the owner, 8 Dec: sometimes the button pressed but the card stayed). On a phone the click can go missing: while another
+  // finger holds a steering pad the browser sends the second finger's tap no click at all, and the page lockdown's double-tap guard (src/mobile.js) cancels the click of a
+  // tap that lands within 350 ms of the pad being let go. Same fix as the minimap (src/ui.js wireMapOpener). press() takes the first answer only, so a click after it is harmless.
+  for (const [b, k] of [[yes, 'yes'], [no, 'no']]) {
+    let down = null;
+    b.addEventListener('click', e => { e.stopPropagation(); self.press(k); });
+    b.addEventListener('pointerdown', e => { down = e.pointerType === 'mouse' ? null : { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+    b.addEventListener('pointerup', e => {
+      const d = down; down = null;
+      if (d && d.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 24) { e.stopPropagation(); self.press(k); }
+    });
+    b.addEventListener('pointercancel', () => { down = null; });
+    b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+    b.addEventListener('touchend', e => e.stopPropagation(), { passive: true });   // the double-tap guard never sees this tap
+  }
   function retext(o) {
     yes.setAttribute('aria-label', o.yes); no.setAttribute('aria-label', o.no);   // (a slim button shows a sign, src/tapes.js)
     yes.innerHTML = `<i class="pdk" data-k="X"></i><span>${esc(o.yes)}</span>`;   // no keyboard key on the button (the owner, 2 Dec 2026); a pad in use shows its own sign (src/pad-icons.js, the owner, 4 Dec)
