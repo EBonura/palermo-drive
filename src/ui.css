@@ -988,6 +988,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-btn .pd-bcount:empty { display: none; }
 .pd-btn .pd-bcount + .pd-chev { margin-left: 0; }
 .pd-s-menu .pd-menu { gap: clamp(5px, calc(var(--vh, 1vh) * 1.5), 14px); width: min(calc(var(--vw, 1vw) * 27), 290px); }   /* narrower than the live column: the labels are short (owner, 5 Dec) */
+.pd-s-menu .pd-mbody { justify-content: space-between; padding: 0 calc(var(--vw, 1vw) * 4); }   /* landscape: the logo to the left edge, the buttons to the right edge, the gap between grows (owner, 7 Dec); portrait centres them again below */
 .pd-menu .pd-hlinks { gap: 8px; }
 .pd-menu .pd-hlinks button { flex: 1 1 0; min-width: 0; height: clamp(30px, calc(var(--vh, 1vh) * 7), 40px); font-size: clamp(13px, calc(var(--vh, 1vh) * 3), 16px); letter-spacing: .06em; text-transform: uppercase; box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.38); transform: skewX(-11deg); }
 .pd-menu .pd-hlinks button > span { display: block; transform: skewX(11deg); }   /* slanted like the big buttons above */
@@ -995,7 +996,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 /* stacked (portrait and square, 1080 x 1350 among them): the narrow landscape column (27vw) would leave the buttons a sliver and the column taller than the screen,
    so here they take most of the width, the logo is sized by the height too, the buttons are a little shorter, and a column that is still too tall starts at the top, never above it */
 @media (max-aspect-ratio: 1/1) {
-  .pd-s-menu .pd-mbody { justify-content: safe center; gap: calc(var(--rvh, 1vh) * 2.5); }
+  .pd-s-menu .pd-mbody { justify-content: safe center; gap: calc(var(--rvh, 1vh) * 2.5); padding: 0; }
   .pd-s-menu .pd-mleft { gap: calc(var(--rvh, 1vh) * 1.5); width: min(calc(var(--rvw, 1vw) * 88), 440px); }   /* as wide as the screen allows, so the radio card does not wrap into a tower */
   .pd-s-menu .pd-logo { width: min(calc(var(--rvw, 1vw) * 80), calc(var(--rvh, 1vh) * 34)); }
   .pd-s-menu .pd-msoc { width: 100%; }
