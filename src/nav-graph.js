@@ -3,13 +3,15 @@
 // inside that patch and led towards anything farther part by part; with this a route is planned once, from the car to the place, wherever both are.
 // Loaded once, on the first request (navGraph() returns null until it has arrived; it starts the download). About 430 KB over the wire, about 1 MB of typed arrays.
 //
-// Planning (route): A* on driving time. The car starts on the road segment under it, the way it is heading (the other way only on a two-way road, for a U-turn cost);
-// one-ways are kept (a roundabout is one); a change of direction at a junction costs a few seconds, so a route keeps to the road it is on instead of zigzagging
-// through the alleys for the same time; living streets and narrow lanes are slow. The route ends at the point of the destination's road nearest the place.
+// Planning (route): A* on distance, the shortest way in metres (the owner, 8 Dec 2026: "use shortest distance, not fastest"; it used to be driving time by road class).
+// The car starts on the road segment under it, the way it is heading (the other way after a U-turn, which costs a few tens of metres); one-ways are ignored except
+// roundabouts (see decode); a change of direction at a junction costs a few metres, only enough to break ties so a route keeps to the road it is on instead of
+// zigzagging through the alleys for the same length; a pedestrian street that traffic uses still counts several times its length, so it is taken only when there is
+// no other way. The route ends at the point of the destination's road nearest the place. Every cost below is in metres (the names WRONG_S, UTURN, secs are older).
 // Closures (block / unblock): a street shut for works (src/job-roadworks.js) is left out until it opens again.
 const CLASS_V = [22, 19, 14, 12.5, 11, 9, 8, 5, 12, 12, 12, 11, 10];   // m/s by class: motorway trunk primary secondary tertiary unclassified residential living_street, the links
-const V_MAX = 22, UTURN = 14, SNAP_CAR = 45, SNAP_DEST = 160, CELL = 64;
-const TURN = [[30, 0], [60, 2], [120, 4], [181, 9]];   // [degrees of change at a junction, seconds]
+const V_MAX = 1, UTURN = 40, SNAP_CAR = 45, SNAP_DEST = 160, CELL = 64;   // the costs are metres, so the A* heuristic is the straight-line distance (V_MAX 1); a U-turn counts as 40 m
+const TURN = [[30, 0], [60, 3], [120, 6], [181, 12]];   // [degrees of change at a junction, metres]: a tie-breaker, small next to any real detour
 const WRONG_K = 0.3, WRONG_S = 30;   // a one-way driven the wrong way: at this share of the speed, plus these seconds (only where the data leaves no legal way: the baked routes ignore one-ways there altogether)
 
 let G = null, loading = null;
@@ -67,7 +69,9 @@ function decode(buf) {
 // the k-th point of edge e, from a (k = 0) to b (k = EK + 1)
 const px = (g, e, k) => k === 0 ? g.NX[g.EA[e]] : k === g.EK[e] + 1 ? g.NX[g.EB[e]] : g.PX[g.EP[e] + k - 1];
 const pz = (g, e, k) => k === 0 ? g.NZ[g.EA[e]] : k === g.EK[e] + 1 ? g.NZ[g.EB[e]] : g.PZ[g.EP[e] + k - 1];
-const speed = (g, e) => g.EF[e] & 32 ? 4 : CLASS_V[g.EC[e]] * (g.EF[e] & 8 ? 0.7 : 1);   // a pedestrian street that traffic uses (Via Maqueda): only when there is no other way
+// the planner divides a length by this, so 1 makes the cost plain metres; a pedestrian street that traffic uses (Via Maqueda) counts four times its length: only when there is no
+// other way. CLASS_V (driving time by road class) is no longer used by the planner and stays only for reference, should the owner want the fastest way back.
+const speed = (g, e) => g.EF[e] & 32 ? 0.25 : 1;
 
 // nearest segment of a usable edge to (x, z) within r: { e, k, t (metres from a along the edge), d, dx, dz (the segment's direction a to b) }
 function snap(g, x, z, r, out) {
@@ -134,7 +138,7 @@ export function navRoute(x, z, hx, hz, tx, tz, opts = {}) {
   const aheadB = (sl - S.t) / sv, aheadA = S.t / sv;
   if (fwd) { relax(g.EB[se], aheadB, -1, 1); relax(g.EA[se], oneWay ? S.t / (sv * WRONG_K) + WRONG_S + UTURN : aheadA + UTURN, -1, -1); }
   else { relax(g.EA[se], oneWay ? S.t / (sv * WRONG_K) + WRONG_S : aheadA, -1, -1); relax(g.EB[se], aheadB + UTURN, -1, 1); }   // on a one-way the wrong way round: turn and go with it (or, dearly, carry on)
-  // the end: each candidate road of the place, from either end it can be entered from; a farther road from the place costs a little (half a second a metre)
+  // the end: each candidate road of the place, from either end it can be entered from; a farther road from the place costs a little (half a metre a metre)
   const ends = new Map();   // node -> [[cost from the node to the place, candidate, 1 entered at a | -1 at b]]
   const addEnd = (n, c, ci, d) => { let l = ends.get(n); if (!l) ends.set(n, l = []); l.push([c, ci, d]); };
   DC.forEach((c, ci) => { const v = speed(g, c.e), pen = (c.d - d0) / 2; addEnd(g.EA[c.e], c.t / v + pen, ci, 1); addEnd(g.EB[c.e], g.EF[c.e] & 1 ? (g.EL[c.e] - c.t) / (v * WRONG_K) + WRONG_S + pen : (g.EL[c.e] - c.t) / v + pen, ci, -1); });
