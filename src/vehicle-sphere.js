@@ -35,9 +35,8 @@ const TUNE = {
   tascia: { kGrip: 14, kSlide: 2.4, wDrift: 1.3, hbKick: 0.85, keep: 0.9, e: 0.1, mu: 0.08, resp: 13, bumpK: 0.7, slopeMax: 0.85, wMul: 1 },
 };
 
-export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, groundY, hooks, onHit, waterAt, rampAt, rampWall, onLand }) {   // waterAt(x, z): the height of the water a lapa on floats rides on, else NaN (src/vehicle-water.js)
+export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, groundY, hooks, onHit, waterAt, rampAt, onLand }) {   // waterAt(x, z): the height of the water a lapa on floats rides on, else NaN (src/vehicle-water.js)
   let P = { ...BASE };
-  const RW = { nx: 0, nz: 0, d: 0 };   // rampWall's answer
   const S = { y: 0, vy: 0, vb: 0, ready: false, px: 0, pz: 0, kerb: 0, slopeF: 0, side: 0, grad: 0, hbPrev: false, hit: 0, air: false, fv: 0, ramp: false };
 
   // the ground under the ball: the terrain, or a bridge deck / tunnel floor (src/bridges.js hooks.level) that the ball is on or a step below
@@ -118,12 +117,6 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
         if (-vn > S.hit) S.hit = -vn;
       });
       car.x += px; car.z += pz;
-      // a ramp met from its tall end or a high flank is a wall (src/ramps.js wallAt): a head-on hit stops, a glancing one slides along it (not while already on the ramp: its edges let the lapa fall off)
-      if (rampWall && !S.air && !S.ramp && !car.flying && rampWall(cx, cz, S.y, T.R, RW)) {
-        car.x += RW.nx * RW.d; car.z += RW.nz * RW.d; touched = true;
-        const vn = car.vx * RW.nx + car.vz * RW.nz;
-        if (vn < 0) { const j = -(1 + P.e) * vn; car.vx += j * RW.nx; car.vz += j * RW.nz; if (-vn > S.hit) S.hit = -vn; }
-      }
     }
     const [x0, z0, x1, z1] = hooks.bounds;
     if (car.x < x0 || car.x > x1) { car.x = clamp(car.x, x0, x1); car.vx = 0; }

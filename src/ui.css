@@ -430,8 +430,6 @@ html.touch #hud .hz-gauges .nosbar.over { bottom: 15px; }
 /* Boosting: the bars burn. The fill turns into a flame running towards its tip (blue at the root, white hot at the end; gold for the overcharge), the glow flickers, the label lights up. */
 #hud .hz-gauges .nosbar.on .nosbar-l { color: #bff3ff; text-shadow: 0 0 6px rgba(95,224,255,.9); }
 #hud .hz-gauges .nosbar.on .nosbar-t { animation: pd-nos-flicker .14s steps(2) infinite; }
-#hud .hz-gauges .nosbar.charge .nosbar-t i { background: linear-gradient(90deg, #2b7bff, #f5a9c9); box-shadow: 0 0 8px 1px rgba(245,169,201,.8); }   /* a drift is filling the nitro */
-#hud .hz-gauges .nosbar.charge .nosbar-l { color: #fff; }
 #hud .hz-gauges .nosbar.on .nosbar-t i { background: repeating-linear-gradient(90deg, #1f6bff 0 8px, #4fd2ff 8px 14px, #e8fbff 14px 16px), linear-gradient(90deg, #2b7bff, #fff); background-size: 32px 100%, 100% 100%; background-blend-mode: screen; animation: pd-nos-burn .35s linear infinite; }
 #hud .hz-gauges .nosbar.on .nosbar-t b { background: repeating-linear-gradient(90deg, #ff9d1a 0 8px, #ffd34d 8px 14px, #fff6d0 14px 16px), linear-gradient(90deg, #ffb52e, #fff); background-size: 32px 100%, 100% 100%; background-blend-mode: screen; animation: pd-nos-burn .35s linear infinite; box-shadow: 0 0 8px 1px rgba(255,200,60,.7); }
 #hud .hz-gauges .nosbar.over .nosbar-t { box-shadow: none; }

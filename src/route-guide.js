@@ -85,8 +85,7 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
   let mode = 0, fixed = false, rIsB = false, dest = null, bS = 0, bMax = 0;
   let clk = 0, hold = 0, nextTry = 0, since = 99, offT = 0, awayN = 0, awayT = 0, lastOff = 0, wrongT = 0, turnT = 0, parT = 0;
   const st = { plans: 0, fails: 0, why: '', reason: '', ms: 0, worstMs: 0, expanded: 0, worstExp: 0, cost: 0, kind: '', lastAt: -1 };
-  const opt = { max: 5000, anyWay: true },   // anyWay: the GPS ignores one-ways and shows the shortest way (the owner, 8 Dec: it is a game)
-        DE = { e: null, t: 0, d: 0 }, P = { x: 0, z: 0 }, tg = [], ts = [];   // opt.max: node expansions per search at most (about 1 ms per thousand; the resident graph has about 1400 nodes)
+  const opt = { max: 5000 }, DE = { e: null, t: 0, d: 0 }, P = { x: 0, z: 0 }, tg = [], ts = [];   // opt.max: node expansions per search at most (about 1 ms per thousand; the resident graph has about 1400 nodes)
 
   function fillMap() {
     mapRoute.length = 0;
@@ -149,7 +148,7 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
       tg.length = 0;
       if (g.edgeFor(dest.x, dest.z, 0, 0, 40, DE)) {
         const e = DE.e, v = Math.max(2, e.v), A = g.nodePos(e.a), B = g.nodePos(e.b);
-        tg.push(A[0], A[1], DE.t / v); if (e.rev >= 0 || opt.anyWay) tg.push(B[0], B[1], (e.len - DE.t) / v);
+        tg.push(A[0], A[1], DE.t / v); if (e.rev >= 0) tg.push(B[0], B[1], (e.len - DE.t) / v);
         opt.seeds = 1; opt.seedR = 2; kind = 'direct';
       } else { tg.push(dest.x, dest.z, 0); opt.seeds = 12; opt.seedR = 70; kind = 'direct'; }   // not near any road segment: seed it from many nodes, as before
       res = g.plan(car.x, car.z, hx, hz, tg, opt);
@@ -157,7 +156,7 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
     }
     if (!res && mode === 2 && dest && g.path) {   // a place with no baked route, beyond the loaded tiles (a ride from anywhere, a delivery): the way towards it as far as the roads here go
       // (the graph's own search ends at the node it can reach that is nearest the place); update() asks again every TOWARD seconds, and as the tiles load the line grows until the place itself is here
-      const r = g.path(car.x, car.z, dest.x, dest.z, 20000, opt.anyWay);
+      const r = g.path(car.x, car.z, dest.x, dest.z, 20000);
       if (r && r.pts.length >= 4 && r.len > 40) { res = { pts: r.pts, cost: 0 }; kind = 'toward'; }
     }
     if (!res && mode === 1) {   // else to the best point of the rest of the baked route that is here, and on along it

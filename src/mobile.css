@@ -97,7 +97,6 @@ html.touch .rot {
 .nosbar.on .nosbar-t i { background: linear-gradient(90deg, #7fd6ff, #fff); }
 .nosbar.low .nosbar-t i { background: #c6473b; }
 .nosbar.full .nosbar-t { box-shadow: inset 0 0 0 1.5px #bff1ff, 0 0 8px rgba(95,224,255,.6); }
-.nosbar.charge .nosbar-t i { background: linear-gradient(90deg, #2b7bff, #f5a9c9); }
 @media (orientation: landscape) {
   html.touch .nosbar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 52px); width: min(160px, 24vw); }
   html.touch .nosbar-l { font-size: 9px; }

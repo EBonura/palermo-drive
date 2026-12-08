@@ -49,25 +49,6 @@ export function createRamps(env) {
     }
     return NaN;
   }
-  // The faces of a ramp as walls (the owner, 8 Dec: coming at a ramp from its tall end or its high flank, the lapa slams into it instead of popping up on to it).
-  // A circle of radius R at (x, z) whose bottom is at height y overlaps a part of a ramp whose top is more than STEP above y: out gets the push that takes it back off
-  // that part (nx, nz, d metres), through the tall end or a flank, whichever is shorter. The foot (s < 0) is never a wall: that is the way up. False when nothing is hit.
-  const STEP = 0.55;
-  function wallAt(x, z, y, R, out) {
-    for (let i = 0; i < list.length; i++) {
-      const r = list[i], dx = x - r.x, dz = z - r.z;
-      if (r.base !== r.base || dx > r.reach + R || dx < -r.reach - R || dz > r.reach + R || dz < -r.reach - R) continue;
-      const s = dx * r.sn + dz * r.cs, t = dx * r.cs - dz * r.sn, ta = Math.abs(t);
-      if (s < 0 || s > r.L + R || ta > r.hw + R) continue;
-      const top = r.base + heightAt(r.K, Math.min(s, r.L));
-      if (!(top - y > STEP)) continue;
-      const dEnd = r.L + R - s, dSide = r.hw + R - ta;
-      if (dEnd <= dSide) { out.nx = r.sn; out.nz = r.cs; out.d = dEnd; }
-      else { const g = t >= 0 ? 1 : -1; out.nx = r.cs * g; out.nz = -r.sn * g; out.d = dSide; }
-      return true;
-    }
-    return false;
-  }
 
   // ---------- the meshes ----------
   // The surface of every solid piece: the flat vertex colours get a light weathering in the shader, with no texture coordinates needed (the geometry has none): a fine grain and big soft
@@ -441,5 +422,5 @@ export function createRamps(env) {
       m.instanceMatrix.needsUpdate = true; m.visible = any; for (const e of ex) { e.instanceMatrix.needsUpdate = true; e.visible = any; }
     }
   }
-  return { surfaceAt, wallAt, update, list, zonesNear, bindCar: c => { car = c; }, bodies };   // bodies: for tests (window.game.ramps with ?debug)
+  return { surfaceAt, update, list, zonesNear, bindCar: c => { car = c; }, bodies };   // bodies: for tests (window.game.ramps with ?debug)
 }
