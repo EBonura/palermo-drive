@@ -32,8 +32,26 @@ function palmeDepth(x, z) {
   const s = dx * PA_A[0] + dz * PA_A[1], t = -dx * PA_A[1] + dz * PA_A[0], sc = Math.max(-PALME_S / 2, Math.min(PALME_S / 2, s)), d = PALME_R - Math.hypot(s - sc, t);
   return d > 0 ? d : -1;
 }
+// The Barbera's vehicle gate is in the middle of the front, on the Viale del Fante side, and there the street and the stand's foot are about 10 m BELOW the platform (the terrain under the
+// front is about 38 m, the pitch is 48 m). The 6 m ramp above is all there is from the ring's edge inwards, so the tunnel ended at a 10 m rise in 6 m, steeper than the slope limit of any
+// vehicle (src/vehicle-sphere.js slopeMax, 0.65 to 0.9): the ground acted as a wall and nobody could drive in. Along the gate's axis the ground therefore climbs through the whole tunnel,
+// from the front wall (s = 0) to the pitch wall (s = S) and arrives at PITCH_Y exactly where the ring's own ramp would start; the steepest part is about 0.4 m per m, and the lateral
+// fade (GATE_FADE past the tunnel's walls) stays inside the tunnel's abutments. src/lmc-a.js registers the gate (it owns its geometry) and builds the tunnel's floor and roof on this slope.
+let gate = null, gateOff = false;
+const GATE_FADE = 1.5;
+export function setGateRamp(g) { gate = g; }   // { x, z: the gate's mouth on the front wall, dx, dz: the way in (unit), S: wall to wall, halfW }
+// the terrain as it is without the gate's slope: the stands' heights are measured with it (the bowl follows the ground at its foot, not the tunnel's floor)
+export function withoutGateRamp(fn) { const o = gateOff; gateOff = true; try { return fn(); } finally { gateOff = o; } }
+function gateLift(x, z, y) {
+  const ax = x - gate.x, az = z - gate.z, s = ax * gate.dx + az * gate.dz;
+  if (s <= 0 || s > gate.S + 8) return y;
+  const l = Math.abs(-ax * gate.dz + az * gate.dx); if (l >= gate.halfW + GATE_FADE) return y;
+  const f = Math.min(1, s / gate.S), a = l <= gate.halfW ? 1 : 1 - (l - gate.halfW) / GATE_FADE, w = a * a * (3 - 2 * a);
+  return y + (PITCH_Y - y) * f * f * (3 - 2 * f) * w;
+}
 // the terrain y at a point, pulled up to the platform
 export function pitchGround(x, z, y) {
+  if (gate && !gateOff) y = gateLift(x, z, y);
   const e = palmeDepth(x, z); if (e > 0) { const t = Math.min(1, e / PALME_RAMP); return y + (PALME_Y - y) * t * t * (3 - 2 * t); }
   const d = pitchDepth(x, z); if (d < 0) return y;
   const t = Math.min(1, d / PITCH_RAMP);

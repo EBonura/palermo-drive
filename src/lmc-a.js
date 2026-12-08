@@ -6,7 +6,7 @@ import {
   balus, rail, statue, horse, palm, crenel, crag,
 } from './lmc-kit.js';
 import { FP } from './landmarks-city-data.js';
-import { PITCH_Y } from './stadium-ground.js';
+import { PITCH_Y, setGateRamp, withoutGateRamp } from './stadium-ground.js';
 import { buildCrowd } from './stadium-crowd.js';
 import { buildCurva, curvaState } from './curva-nord.js';
 
@@ -383,6 +383,8 @@ const lat = (x, z) => (x - SD.cx) * SD.U[0] + (z - SD.cz) * SD.U[1], dep = (x, z
 // u, halfW: where the gate is along the front and half its width; PD: how far the entrance block stands out of the wall; EX: how far the tunnel's walls and roof run on over the track
 const GATE = { u: 2.0, halfW: 4.0, PD: 3.2, EX: 3.5 };
 { const g = P(GATE.u, 0); GATE.vOut = rayHit(SD.outer, g[0], g[1], SD.F[0], SD.F[1]); GATE.vIn = rayHit(SD.hole, g[0], g[1], SD.F[0], SD.F[1]); }   // v of the outer wall and of the pitch wall at the gate
+// the ground climbs through the tunnel from the street's level to the pitch's (src/stadium-ground.js: without it the way in ended at a 10 m rise in 6 m, a wall for every vehicle)
+{ const a = P(GATE.u, GATE.vOut); setGateRamp({ x: a[0], z: a[1], dx: -SD.F[0], dz: -SD.F[1], S: GATE.vOut - GATE.vIn, halfW: GATE.halfW }); }
 function rayHit(ring, cx, cz, dx, dz) {
   let best = -1;
   for (let i = 0; i < ring.length; i++) {
@@ -482,7 +484,7 @@ function buildStadio() {
   for (let k = 0; k < N; k++) {
     const a = k / N * 2 * PI, dx = Math.cos(a), dz = Math.sin(a), ri = rayHit(hole, cx, cz, dx, dz), ro = rayHit(outer, cx, cz, dx, dz);
     D.push([dx, dz]); I.push([cx + dx * ri, cz + dz * ri]); O.push([cx + dx * ro, cz + dz * ro]);
-    gI.push(groundY(I[k][0], I[k][1])); gO.push(groundY(O[k][0], O[k][1]));
+    gI.push(withoutGateRamp(() => groundY(I[k][0], I[k][1]))); gO.push(withoutGateRamp(() => groundY(O[k][0], O[k][1])));   // (the bowl stands on the ground at its foot, not on the tunnel's climb)
   }
   const arc = [0]; for (let k = 1; k <= N; k++) arc.push(arc[k - 1] + Math.hypot(I[k % N][0] - I[k - 1][0], I[k % N][1] - I[k - 1][1]));
   // two tiers (lower rake to a rose walkway at about 9 m, upper rake to the rim at about 21 m); t is the fraction of the way from the pitch wall to the outer wall
@@ -582,7 +584,7 @@ function buildStadio() {
   { const vf = GATE.vOut + GATE.PD, v1 = GATE.vIn - GATE.EX, go = P(GATE.u, GATE.vOut), Mg = frame(go[0], 0, go[1], SD.F[0], SD.F[1]);
     const gat = (v) => { const q = P(GATE.u, v); return groundY(q[0], q[1]); };
     const gb = (key, l0, l1, y0, y1, w0, w1, o) => bx(key, Mg, l0 - GATE.u, l1 - GATE.u, y0, y1, w0 - GATE.vOut, w1 - GATE.vOut, o);   // a box between laterals l0..l1, heights y0..y1 and v w0..w1
-    const rb = Math.max(gat(GATE.vOut), gat(GATE.vIn)) + 5.6, yb = Math.min(gat(GATE.vOut), gat(vf)) - 0.8, yg = yb + 0.8, yl = rb + 1.2, yt = rb + 5.0;   // roof of the tunnel (= the top of the facade's lower band), the foot of the blocks, the ground, the lintel's top, the attic's top, attic top
+    const rb = Math.max(gat(GATE.vOut), gat(vf)) + 5.6, yb = Math.min(gat(GATE.vOut), gat(vf)) - 0.8, yg = yb + 0.8, yl = rb + 1.2, yt = rb + 5.0;   // roof of the tunnel at its mouth (= the top of the facade's lower band; the roof then climbs with the floor, below), the foot of the blocks, the ground, the lintel's top, the attic's top, attic top
     const grey = '#d2cfc6', pale = '#ffffff', w0 = GATE.vOut - 0.5, w1 = vf;
     defMat('stApron', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#cfccc2'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 400, 2, 511, ['rgba(60,60,55,0.12)', 'rgba(250,250,240,0.14)']); g.fillStyle = 'rgba(40,40,40,0.28)'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h); },
       { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
@@ -602,8 +604,16 @@ function buildStadio() {
     for (let i = 0; i <= nf; i++) { const v = vf - (vf - v1) * i / nf; rows.push([lo, hi].map(l => { const q = P(l, v); return [q[0], groundY(q[0], q[1]) + 0.06, q[1]]; })); }
     gridMesh('stConc', rows, (i, j, q) => [lat(q[0], q[2]) / 4, dep(q[0], q[2]) / 4], { noao: true });
     // abutments (the stands' cut reaches a little beyond the gate's walls) and the roof slab
-    gb('stConc', ext.lo - 0.05, lo, yb, rb + 0.8, v1, GATE.vOut, { c: grey }); gb('stConc', hi, ext.hi + 0.05, yb, rb + 0.8, v1, GATE.vOut, { c: grey });
-    gb('stConc', ext.lo - 0.05, ext.hi + 0.05, rb, rb + 0.8, v1, GATE.vOut, { c: grey });
+    // (the floor climbs 10 m or so on the way in, so the roof climbs with it, 5.6 m over the floor: a sloped underside, and over it the slab and the abutments in 4 m steps that follow it up)
+    { const R = 5.6, nr = Math.ceil((GATE.vOut - v1) / 4), roofAt = (v) => gat(v) + R, rr = [];
+      for (let i = 0; i <= nr; i++) { const v = GATE.vOut - (GATE.vOut - v1) * i / nr; rr.push([lo, hi].map(l => { const q = P(l, v); return [q[0], roofAt(v), q[1]]; })); }
+      gridMesh('stConc', rr, (i, j, q) => [lat(q[0], q[2]) / 4, dep(q[0], q[2]) / 4], { noao: true });
+      for (let i = 0; i < nr; i++) {
+        const va = GATE.vOut - (GATE.vOut - v1) * i / nr, vb = GATE.vOut - (GATE.vOut - v1) * (i + 1) / nr, top = Math.max(roofAt(va), roofAt(vb)) + 0.8;
+        gb('stConc', ext.lo - 0.05, lo, yb, top, vb, va, { c: grey }); gb('stConc', hi, ext.hi + 0.05, yb, top, vb, va, { c: grey });
+        gb('stConc', ext.lo - 0.05, ext.hi + 0.05, top - 0.8, top, vb, va, { c: grey });
+      }
+    }
     // piers, lintel, attic with the name and its cornice
     gb('stConc', lo - PIER, lo, yb, rb, w0, w1, { c: pale }); gb('stConc', hi, hi + PIER, yb, rb, w0, w1, { c: pale });
     gb('stConc', lo - PIER, hi + PIER, rb, yl, w0, w1, { c: pale });
