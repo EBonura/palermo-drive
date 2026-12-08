@@ -313,6 +313,17 @@ function art() {
     g.strokeStyle = 'rgba(244,239,230,.25)'; g.lineWidth = 1.5;
     for (let i = 0; i < 40; i++) { const a = Math.random() * 7, d = Math.random() * c * .8, x = c + Math.cos(a) * d, y = c + Math.sin(a) * d, b = Math.random() * 7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b) * 12, y + Math.sin(b) * 12); g.stroke(); }
   });
+  ART.sock = canvasTex(64, 64, (g) => {   // a sock (the Quasiatta): a white tube with a heel, grey sole and toe, two stripes at the top
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const path = () => { g.beginPath(); g.moveTo(22, 6); g.lineTo(38, 6); g.lineTo(38, 36); g.quadraticCurveTo(38, 44, 46, 46); g.lineTo(54, 48); g.quadraticCurveTo(60, 52, 56, 58); g.lineTo(30, 58); g.quadraticCurveTo(20, 58, 21, 46); g.closePath(); };
+    path(); g.fillStyle = '#f1ede4'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#3a3330'; g.stroke();
+    g.save(); path(); g.clip(); g.fillStyle = '#b9ad98'; g.fillRect(0, 50, 64, 14); g.fillRect(46, 40, 18, 24); g.fillStyle = '#e8559a'; g.fillRect(20, 11, 20, 4); g.fillStyle = '#4a8fd8'; g.fillRect(20, 18, 20, 4); g.restore();
+    path(); g.lineWidth = 3; g.strokeStyle = '#3a3330'; g.stroke();
+  });
+  ART.stink = canvasTex(64, 64, (g, w) => {   // the stink: a green puff with a wavy line through it
+    const r = g.createRadialGradient(w / 2, w / 2, 3, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(160,200,70,.85)'); r.addColorStop(1, 'rgba(120,160,50,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(70,95,25,.9)'; g.lineWidth = 3; g.beginPath(); for (let x = 14; x <= 50; x += 2) g.lineTo(x, 32 + Math.sin(x / 4) * 5); g.stroke();
+  });
   ART.crate = canvasTex(64, 64, (g, w) => {   // a fruit crate: slats with gaps
     g.fillStyle = '#5a3a20'; g.fillRect(0, 0, w, w);
     for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#b98a52' : '#c99a5e'; g.fillRect(2, 2 + i * 16, w - 4, 12); }
@@ -333,10 +344,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
 
   // ---------------------------------------------------------------- the effects: a small pool of camera-facing sprites
   const fx = [];
-  function spawn(map, { x, y, z, s0 = 0.5, s1 = 1, life = 0.4, vx = 0, vy = 0, vz = 0, g = 0, add = true, rot = 0, spin = 0, op = 1, orbit = null, lin = false, color = 0xffffff }) {
+  function spawn(map, { x, y, z, s0 = 0.5, s1 = 1, life = 0.4, vx = 0, vy = 0, vz = 0, g = 0, add = true, rot = 0, spin = 0, op = 1, orbit = null, lin = false, solid = false, color = 0xffffff }) {   // solid: no fade (a thrown sock)
     const m = new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: !add, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false, opacity: op, rotation: rot, color });
     const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.setScalar(s0); sp.renderOrder = 7; sp.frustumCulled = false; scene.add(sp);
-    fx.push({ sp, t: 0, life, vx, vy, vz, g, s0, s1, spin, op, orbit, lin });
+    fx.push({ sp, t: 0, life, vx, vy, vz, g, s0, s1, spin, op, orbit, lin, solid });
   }
   function updateFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -346,7 +357,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       else { f.vy -= f.g * dt; f.sp.position.x += f.vx * dt; f.sp.position.y += f.vy * dt; f.sp.position.z += f.vz * dt; }
       f.sp.scale.setScalar(f.s0 + (f.s1 - f.s0) * (f.lin ? k : Math.sqrt(k)));
       f.sp.material.rotation += f.spin * dt;
-      f.sp.material.opacity = f.op * (f.orbit ? Math.min(1, (1 - k) * 4) : f.lin ? Math.min(1, k * 3) : 1 - k * k);
+      f.sp.material.opacity = f.solid ? f.op : f.op * (f.orbit ? Math.min(1, (1 - k) * 4) : f.lin ? Math.min(1, k * 3) : 1 - k * k);
     }
   }
   const clearFx = () => { for (const f of fx) { scene.remove(f.sp); f.sp.material.dispose(); } fx.length = 0; };
@@ -899,13 +910,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the pacing (the owner, 6 Dec 2026: defence gave "0 time to understand", the attack prompt was somewhere else): every prompt lives in the moves' row.
   // Their move: the turn banner names it, the foe leans back with its balloon, "Accura!" for WARN seconds, then the rail runs RAIL seconds and its markers meet at contact.
   // Your move: the card stays lit a moment, then the same rail. The Timpulata winds up in the same place.
-  const RAIL = 1.2, WARN = 0.8, LEAD = { slap: 0.28 + 0.11, shout: 0.62, trick: 0.6, stare: 0.6, horn: 0.5 };
+  const RAIL = 1.2, WARN = 0.8, LEAD = { slap: 0.28 + 0.11, shout: 0.62, trick: 0.6, stare: 0.6, horn: 0.5, throw: 0.9 };
   function run(ev) {
     const mv = MOVES[ev.move], mine = ev.side === 'you', def = mine ? ev.foe : 'you';
     setTurn(mine ? 'you' : 'foe', mine ? nm(mv) : `${foeName(ev.foe)} · ${nm(mv)}`);
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
-    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath }[mv.kind] || playShout)(ev); };
+    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow }[mv.kind] || playShout)(ev); };
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
     if (mine) return later(0.3, () => S && windUp(ev, S.pvp ? () => { pvpHit(ev); go(); } : go));   // PvP: the hit goes over once charged   // your hits charge: tap as fast as you can (the owner, 7 Dec 2026); the timed tap stays for the parry
     const railed = () => { if (!S) return; homeArm(def, RAIL); ev.armed = true; later(RAIL - (LEAD[mv.kind] || 0.4), go); };
@@ -1043,6 +1054,30 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     later(0.6, () => { if (!S) return; od.roll = 0; impact(def, 0, ev, true); const q = chest(def); pop(q.x, q.y + 1.0, q.z, T('cchiù moḍḍu', 'softer'), T(`−${MOVES[ev.move].push} â prossima`, `−${MOVES[ev.move].push} next hit`), 'weak'); });
     later(0.9, () => S && tw(o, 'f', 0, 0.35));
     later(1.4, () => done(ev));
+  }
+  // the Quasiatta (the owner's move, 8 Dec 2026): the thrower hops on one foot, pulls a shoe off and throws the sock; it spins over in an arc, lands on the face and the target
+  // reels in a green cloud. Like the stare, his next hit is softer (push)
+  function playThrow(ev) {
+    const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk), od = animOf(def), a = chest(atk), ln = MOVES[ev.move].line, A = art();
+    shout(a.x, a.y + 0.8, a.z, ln ? T(ln[0], ln[1]) : T('Ciàuru!', 'Smell this!'));
+    for (let i = 0; i < 3; i++) later(i * 0.13, () => { if (!S) return; hop(o, 0.16, 0.12); o.roll = (i % 2 ? 1 : -1) * 0.18; });   // hopping on one foot, a shoe in the hand
+    later(0.42, () => { if (!S) return; o.roll = 0; tw(o, 'f', 0.35, 0.12); play('swish', 0.8); });
+    const FLY = 0.48;
+    later(0.42, () => {   // the sock: from the thrower's hand to the face, up and over
+      if (!S) return; const p = chest(atk), q = chest(def), G = 14, y0 = p.y + 0.35, y1 = q.y + 0.4;
+      spawn(A.sock, { x: p.x, y: y0, z: p.z, s0: 0.55, s1: 0.55, life: FLY, vx: (q.x - p.x) / FLY, vy: (y1 - y0) / FLY + G * FLY / 2, vz: (q.z - p.z) / FLY, g: G, add: false, spin: mine ? -14 : 14, solid: true });
+    });
+    if (!ev.armed) cue(def, 0.42 + FLY);
+    later(0.42 + FLY, () => {
+      if (!S) return; impact(def, 0, ev, true);
+      const q = chest(def);
+      for (let i = 0; i < 9; i++) { const ang = i / 9 * 6.283; later(i * 0.05, () => S && spawn(A.stink, { x: q.x + Math.cos(ang) * 0.35, y: q.y + 0.3, z: q.z + Math.sin(ang) * 0.35, s0: 0.35, s1: 1.1, life: 1.1, vx: Math.cos(ang) * 0.35, vy: 0.7, vz: Math.sin(ang) * 0.35, add: false, op: 0.8, rot: ang })); }
+      spawn(A.sock, { x: q.x, y: q.y + 0.4, z: q.z, s0: 0.5, s1: 0.5, life: 0.7, vy: -0.5, g: 6, add: false, spin: 4 });   // it drops off the face
+      for (let i = 0; i < 6; i++) later(0.1 + i * 0.08, () => { if (S) od.roll = (i % 2 ? 1 : -1) * 0.16; });
+      later(0.6, () => { if (!S) return; od.roll = 0; if (MOVES[ev.move].push) pop(q.x, q.y + 1.0, q.z, T('cchiù moḍḍu', 'softer'), T(`−${MOVES[ev.move].push} â prossima`, `−${MOVES[ev.move].push} next hit`), 'weak'); });
+    });
+    later(1.25, () => S && tw(o, 'f', 0, 0.3));
+    later(1.9, () => done(ev));
   }
   // the horn (Clacsonata): your parked ride blasts, rings of sound roll from it over every foe
   function playHorn(ev) {
