@@ -1242,12 +1242,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // n4: the woods are Aleppo pines (light olive, irregular) with stone pines (dark umbrellas) among them, mostly in the Favorita and at Mondello (src/treegeo.js); one instanced mesh each
   const STONE_SHARE = { favorita: 0.22, mondello: 0.4, valdesi: 0.4, lido: 0.4, sferra: 0.25 }, HOLM_SHARE = { favorita: 0.45 };   // the Favorita is mostly holm oak and the other dark broadleaves, with stone and Aleppo pines among them (src/species.js MIX.favorita)
   const treeMat = treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));   // (the leaf sprays of src/treegeo.js are open sheets)
+  // The wood rule below measures a park by its polygon as cut to the tile, so any park that fills a whole tile reads as 400 m across and was planted with the cheap pines (the flat-crowned aleppo and stone pine
+  // shapes of the woods) on top of the species trees of src/props.js: the campus park of the university (tile -4_3: umbrella slabs among the new leafy trees) and the park of Mezzomonreale (-6_3). Parks of the
+  // town keep only the trees of src/props.js. (The other seven tiles the rule catches are the Favorita and its edge, where a wood is what stands.)
+  const TOWN_PARKS = new Set(['-4_3', '-6_3']);
   const hash2 = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
   function* buildTrees(t) {
     const d = t.data, areas = (d.areas || []).filter(a => a.k === 'forest' || a.k === 'green').map(a => {
       const pts = pairs(a.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      return { pts, x0, z0, x1, z1, p: a.k === 'forest' ? 0.72 : Math.min(x1 - x0, z1 - z0) > 400 ? 0.36 : 0 }; // only a really big park (the Favorita) is a wood; the town parks (Foro Italico, the villas) get their trees from src/props.js, by species (n4)
+      return { pts, x0, z0, x1, z1, p: a.k === 'forest' ? 0.72 : Math.min(x1 - x0, z1 - z0) > 400 && !TOWN_PARKS.has(t.i + '_' + t.j) ? 0.36 : 0 }; // only a really big park (the Favorita) is a wood; the town parks (Foro Italico, the villas) get their trees from src/props.js, by species (n4)
     });
     if (!areas.length) return null;
     // building footprints (bbox grid), so no tree grows through a house

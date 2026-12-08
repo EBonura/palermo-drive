@@ -341,7 +341,15 @@ function* buildLookupsIter(data = D, skip = null) {
     for (let gx = Math.floor(q.x0 / BC); gx <= Math.floor(q.x1 / BC); gx++) for (let gz = Math.floor(q.z0 / BC); gz <= Math.floor(q.z1 / BC); gz++) for (const j of bgrid.get(gx * 100003 + gz) || []) {
       if (j === i || seen.has(j)) continue; seen.add(j);
       const Bq = data.buildings[j], rb = binfo[j], nhA = A.holes ? A.holes.length : 0, nhB = Bq.holes ? Bq.holes.length : 0;
-      const hB = Bq.r !== undefined ? Bq.r : Bq.h; if (Math.abs(hA - hB) > 2) continue;
+      // B's roof is its main roof, or the roof of one of its height parts. An apartment block mapped whole on top of the old Comune outlines of its wings (via Uditore at via Leonardo da Vinci) has main roof 84.5 m,
+      // while a wing stands at 93.6 m under a part at 93.5 m: that is not a duplicate of the main roof, so both were drawn and every wall of the wing z-fought with the part's. A roof within 2 m of either makes A a copy.
+      const hB = Bq.r !== undefined ? Bq.r : Bq.h; let sameRoof = Math.abs(hA - hB) <= 2;
+      if (!sameRoof && Bq.parts) for (const [pp, ph] of Bq.parts) {   // a wing that spans two parts (the unit's own roof matches only one of them) counts when any of its corners stands in a part at its roof
+        if (Math.abs(hA - ph) > 2) continue;
+        const pr = []; for (let k = 0; k + 1 < pp.length; k += 2) pr.push([pp[k], pp[k + 1]]);
+        if (inPoly(pr, cx, cz) || ring.some(p => inPoly(pr, cx + (p[0] - cx) * 0.9, cz + (p[1] - cz) * 0.9))) { sameRoof = true; break; }
+      }
+      if (!sameRoof) continue;
       const areaB = Math.abs(signedArea(rb.pts));
       if (nhA || nhB) {   // a building mapped twice, once as a way and once as a multipolygon with its courtyard (Palazzo Sambuca on Piazza Magione, Palermo Centrale: 32 in the city): the two copies z-fought, balconies doubled. Same outline: the one with the courtyard stays
         if (Math.abs(areaA - areaB) > 0.05 * Math.max(areaA, areaB)) continue;

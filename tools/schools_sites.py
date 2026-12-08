@@ -181,6 +181,13 @@ for rec in out:
     # shapely's ccw is in x/y; our ring is x/z with z down, so check the normal points away from the inside
     if poly.contains(Point(mx + nx * 0.5, mz + nz * 0.5)): nx, nz = -nx, -nz
     rec['wall'] = [round(mx, 2), round(mz, 2), round(nx, 3), round(nz, 3), round(min(L, 60), 1)]
-    rec['bh'] = b.get('h', 10); rec['wb'] = b['id']
+    # bh is the height of the street front, which the flags hang from: a building with height parts (the front block of Edificio 7 of the university is 6.3 m under a 16.8 m main body) has the part under the wall point
+    # (a metre inside the wall) decide, not the main height, or the poles stood at the roofline of the low front instead of beside the door
+    bh = b.get('h', 10)
+    if b.get('parts') and b.get('g') is not None:
+        wp = Point(mx - nx, mz - nz)
+        for pp, ph in b['parts']:
+            if Polygon(list(zip(pp[0::2], pp[1::2]))).buffer(0.3).contains(wp): bh = round(ph - b['g'], 1); break
+    rec['bh'] = bh; rec['wb'] = b['id']
 json.dump(out, open(sys.argv[3], 'w'))
 print('with wall', sum('wall' in o for o in out), 'bytes', os.path.getsize(sys.argv[3]))

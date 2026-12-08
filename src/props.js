@@ -2043,10 +2043,24 @@ function* generate(S, BUD) {
     return [max, 0, 0];
   };
   const treePts = [];   // where the trees stand (the street trees of 13 keep their distance)
+  // Tram rails (the tile's and its neighbours', S.tram) are no place for a trunk: Viale Leonardo da Vinci and Via Notarbartolo have the tracks beside the carriageway on ground that is not asphalt, so the asphalt test above let a palm or a plane
+  // stand with its trunk between the rails. A trunk keeps RAIL_CLEAR m from the middle of a track (half the gauge, the sleeper ends and the trunk's own radius). The crown may still lean over, as street trees do.
+  const RAIL_CLEAR = 2.4, railSegs = [];
+  for (const ln of S.tram || []) for (let i = 0; i + 3 < ln.length; i += 2) {
+    const ax = ln[i], az = ln[i + 1], bx = ln[i + 2], bz = ln[i + 3];
+    if (Math.max(ax, bx) > S.x0 - 6 && Math.min(ax, bx) < S.x1 + 6 && Math.max(az, bz) > S.z0 - 6 && Math.min(az, bz) < S.z1 + 6) railSegs.push([ax, az, bx - ax, bz - az]);
+  }
+  const onRails = (x, z) => {
+    for (const q of railSegs) {
+      const l2 = q[2] * q[2] + q[3] * q[3] || 1, t = Math.max(0, Math.min(1, ((x - q[0]) * q[2] + (z - q[1]) * q[3]) / l2));
+      if (hyp2(x - q[0] - q[2] * t, z - q[1] - q[3] * t) < RAIL_CLEAR) return true;
+    }
+    return false;
+  };
   const hushed = (x, z) => { for (let i = OWN_CLEARS; i < TREE_CLEAR.length; i++) { const c = TREE_CLEAR[i]; if (hyp2(x - c[0], z - c[1]) < c[2]) return true; } return false; };
   const placeTree = (x, z, kind, canopy = 0.95, tc = null) => {
     const hush = hushed(x, z);
-    if (!inBounds(x, z) || road(x, z) || inB(x, z) || (!hush && treeCleared(x, z))) return false;
+    if (!inBounds(x, z) || road(x, z) || inB(x, z) || (!hush && treeCleared(x, z)) || (railSegs.length && onRails(x, z))) return false;
     const r = { ficus: 3.2, tree: 2.2, jacaranda: 2.2, holm: 2.8, orange: 1.4, pine: 2, plane: 2.4, plane_bare: 2.4, aleppo: 2, shrub: 0.8, macchia: 0.9, hedge: 0.9 }[kind] ?? 0.5;
     if (TREE_VARIANT.has(kind) && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) kind += '_b';   // (by position, not from the random stream of the tile)
     if (occHit(x, z, Math.min(r, 1.6) * 0.6)) return false;
