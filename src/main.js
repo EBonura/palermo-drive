@@ -79,6 +79,7 @@ import { townAt } from './districts.js';   // (?rec names the district a stutter
 import { areaAt } from './danger.js';
 import { createLeanEngine, cutoutsLast } from './engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing
 import { answerUp } from './answer.js';
+import { setTreeFocus } from './tree-detail.js';   // trees right at the lens or between the camera and the lapa fade (the owner, 8 Dec 2026)
 
 // Neighbourhoods for the start picker's second tab: OSM place=suburb/neighbourhood/quarter nodes inside the comune
 // (plus Noce and Zisa from Nominatim, which have no place node).
@@ -1328,6 +1329,7 @@ function frame(now) {
   const sunY = car.flying ? Math.min(carPos.y, groundY(car.x, car.z) + 25) : carPos.y;   // up in the air the shadows stay on the city below (the shadow box is 320 m wide)
   sun.position.set(carPos.x, sunY, carPos.z).addScaledVector(SUN_DIR, 300);
   sun.target.position.set(carPos.x, sunY, carPos.z);
+  if (game.state === 'play' && !freeCam && !filmCam) setTreeFocus(carPos.x, carPos.y + 1.1, carPos.z); else setTreeFocus(0, -1e5, 0);   // trees in the way of the lapa fade (src/tree-detail.js)
 
   if (freeCam) { vehicle.hideCockpit(); freeCam(); }
   else if (sfida?.camOn() && game.state !== 'title') { vehicle.hideCockpit(); sfida.camera(camera, game.state === 'pause' ? 0 : dt, () => updateCamera(dt)); }

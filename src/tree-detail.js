@@ -4,6 +4,10 @@
 import * as THREE from 'three';
 
 let tex = null;
+// The trees near the lens fade out (the owner, 8 Dec: a crown right in front of the camera hides the street). Two tests, both in the shader, with a 4 x 4 ordered dither (no blending, no sorting,
+// and the shadow pass keeps the whole tree): within NEAR metres of the camera, and in the line of sight from the camera to the lapa (FOCUS, set every frame by src/main.js; y below -1e4 = none).
+const FOCUS = { value: new THREE.Vector3(0, -1e5, 0) };
+export function setTreeFocus(x, y, z) { FOCUS.value.set(x, y, z); }
 function detailTexture() {
   if (tex || typeof document === 'undefined') return tex;
   const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
@@ -99,7 +103,7 @@ export function treeDetail(mat, strength = 0.85) {
   const t = detailTexture(); if (!t) return mat;
   const la = leafAtlas(); if (la) { mat.map = la; mat.alphaTest = 0.5; }
   mat.onBeforeCompile = sh => {
-    sh.uniforms.tDetail = { value: t }; sh.uniforms.uDetail = { value: strength }; sh.uniforms.uWind = treeWind;
+    sh.uniforms.tDetail = { value: t }; sh.uniforms.uDetail = { value: strength }; sh.uniforms.uWind = treeWind; sh.uniforms.uFocus = FOCUS;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTP; uniform float uWind;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       {   // wind: the whole crown sways with height (a slow swing, its phase from where the tree stands), the leaf cards (uv outside the opaque cell) flutter a little faster
@@ -119,7 +123,7 @@ export function treeDetail(mat, strength = 0.85) {
         tw = instanceMatrix * tw;
       #endif
       vTP = (modelMatrix * tw).xyz;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTP; uniform sampler2D tDetail; uniform float uDetail;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTP; uniform sampler2D tDetail; uniform float uDetail; uniform vec3 uFocus;')
       .replace('#include <map_fragment>', `#include <map_fragment>
       #ifdef USE_MAP
       {   // keep the cut-out leaves from thinning into nothing far away (the mipmaps average the alpha down): scale the alpha up with the mip level, then sharpen the edge to about one pixel
@@ -134,6 +138,16 @@ export function treeDetail(mat, strength = 0.85) {
       #endif`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
+        float keep = smoothstep(3.5, 8.0, distance(vTP, cameraPosition));   // right at the lens
+        if (uFocus.y > -1e4) {   // between the camera and the lapa
+          vec3 ab = uFocus - cameraPosition; float l2 = max(dot(ab, ab), 1e-3), tt = dot(vTP - cameraPosition, ab) / l2;
+          if (tt > 0.0 && tt < 0.92) keep = min(keep, smoothstep(1.4, 3.2, distance(vTP, cameraPosition + ab * tt)));
+        }
+        if (keep < 0.999) {
+          vec2 q1 = floor(gl_FragCoord.xy), q2 = floor(q1 * 0.5);
+          float b = fract(dot(q2, vec2(0.5, q2.y * 0.75))) * 0.25 + fract(dot(q1, vec2(0.5, q1.y * 0.75))) + 0.03125;   // a 4 x 4 Bayer threshold
+          if (keep < b) discard;
+        }
         float d1 = texture2D(tDetail, vTP.xz * 0.2 + vTP.y * 0.09).r;
         float d2 = texture2D(tDetail, (vTP.xy + vTP.zy) * 0.32 + 0.37).r;
         float dt = (d1 + d2) * 0.5;
@@ -141,6 +155,6 @@ export function treeDetail(mat, strength = 0.85) {
         diffuseColor.rgb *= mix(1.0, clamp(dt * 2.0, 0.25, 1.9), uDetail * fade);
       }`);
   };
-  mat.customProgramCacheKey = () => 'treedetail2';
+  mat.customProgramCacheKey = () => 'treedetail2-fade';
   return mat;
 }
