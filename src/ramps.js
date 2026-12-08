@@ -321,6 +321,28 @@ export function createRamps(env) {
       panelBodies.push(b);
     }
   });
+  // ----- the walls of the steel itself: a ramp is solid from the top and from the sides -----
+  // The surface above only ever lifts the ball, so from the tall end (a cliff, 2 to 2.5 m high) and from the sides the lapa used to drive straight up the lip and over the whole length.
+  // These segments close the tall end across the width and run down both sides from the point where the steel is 0.5 m high (below that it is a kerb the lapa may mount, and the
+  // foot stays open). They are the same kind of segment as the barrier boards, so every physics model and the people on foot already treat them as a wall; what is special is the gate,
+  // which says when a wall does NOT count: the car's centre is over the steel (it came up from the foot, so the sides and the lip are not in its way, and the lip must never catch a
+  // jump), or it is well above the ground (a jump leaving the lip: its rear circle is still within a radius of the end wall, which would otherwise brake the take-off). A lapa on the
+  // road beside or behind the ramp is at ground height with its centre outside the footprint, so it bumps into the wall like any other. y: the height of the car's body when the
+  // model knows it (the sphere model), else undefined (the old model has no climb at all, so there only the footprint counts).
+  const STEP = 0.5, HIGH = 0.6;
+  list.forEach(r => {
+    let s0 = 0; { const p = r.K.profile; for (let i = 1; i < p.length; i++) if (p[i - 1][1] < STEP && p[i][1] >= STEP) { s0 = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * (STEP - p[i - 1][1]) / (p[i][1] - p[i - 1][1]); break; } }
+    const gate = (x, z, y) => {
+      const dx = x - r.x, dz = z - r.z, s = dx * r.sn + dz * r.cs, t = Math.abs(dx * r.cs - dz * r.sn);
+      if (s > -0.05 && s < r.L + 0.05 && t < r.hw) return false;
+      if (y !== undefined && y > groundY(x, z) + HIGH) return false;
+      return true;
+    };
+    for (const [la, sa, lb, sb] of [[-r.hw, r.L, r.hw, r.L], [-r.hw, s0, -r.hw, r.L], [r.hw, s0, r.hw, r.L]]) {
+      const [xa, za] = world(r, la, sa), [xb, zb] = world(r, lb, sb), seg = [xa, za, xb, zb]; seg.rampGate = gate;
+      if (walls2d) walls2d.addSeg(seg, xa, za, xb, zb);
+    }
+  });
   let panelMesh = null, lampMesh = null;
   if (panelBodies.length) {
     panelMesh = new THREE.InstancedMesh(panelGeo, mat, panelBodies.length); lampMesh = new THREE.InstancedMesh(lampGeo, mat, list.length * 2);

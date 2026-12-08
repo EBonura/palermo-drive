@@ -62,7 +62,7 @@ const BASE = {
   drag: 0.0012, roll: 0.35,
   nosTime: 3.4,      // seconds of boost from a full bar
   nosThrust: 6.0, nosTop: 1.17, nosTorque: 1.3,   // about 124 km/h flat out with nitro
-  nosDriftFill: 0.24, nosSpeedFill: 0.04,
+  nosDriftFill: 0.45, nosSpeedFill: 0.04, nosDriftSlip: 0.2, nosDriftV: 7,   // nitro refill: a drift fills 0.45 of the bar per second (a typical 1.2 s handbrake drift is worth about half a bar) once the slip angle reaches nosDriftSlip rad and the speed nosDriftV m/s; below those it ramps in linearly. TUNABLE
   tipA0: 8.5, tipA1: 3, tipMax: 0.17, tipGrip: 0.12,   // lateral accel where the inner wheels start to lift, range, max extra lean (rad), grip lost at full lift
   rollGain: 0.0085, rollMax: 0.16, pitchK: 0.0075, pitchMax: 0.09,
   bike: false, bankGain: 0, bankMax: 0.6, wheelie: 0, wheelV: 14,   // bikes: lean per m/s^2, max lean, max wheelie (rad), speed where it fades
@@ -281,6 +281,7 @@ export function createVehicle(env) {
       const cx = car.x + sn * a, cz = car.z + cs * a;
       let px = 0, pz = 0;
       walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
+        if (s.rampGate && !s.rampGate(car.x, car.z, car.flying ? car.fy : undefined)) return;   // the steel of a ramp (src/ramps.js); this model has no climb, so only the footprint counts
         if (s.lv !== undefined && (Math.abs(groundY(car.x, car.z) + (car.deck || 0) - s.lv) > 2.6 || car.vault > 0)) return;   // a parapet or tunnel wall on another level, or a car in the air
         if (car.flying && s.lv === undefined && car.fy > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // flying: a wall stops the lapa only below its top (as in src/vehicle-sphere.js)
         const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
@@ -430,11 +431,15 @@ export function createVehicle(env) {
     car.ax += ((vf - car.lastVf) / dt - car.ax) * Math.min(1, 8 * dt);
     car.lastVf = vf;
 
+    // The drift refill: measured with a handbrake drift at city speed (15 to 23 m/s) it used to give only about 0.08 of the bar per second over the first second, and 0.26 at best once the
+    // slip had built up, because the slip had to reach 0.35 rad (it needs about 0.8 s of the handbrake to get there, the car yaws slowly at first) and a drift rarely lasts that long before the
+    // car has spun round or hit something. The ramps are now shorter (0.2 rad, 7 m/s) and the rate higher, so a typical drift (about 1.2 s before the car has swung round) is worth about half a bar and a short one
+    // still pays (the owner asked for drifting to refill the nitro, 8 Dec 2026). The Style multiplier (styleK) and the cap at 1 (an overcharge from a stigghiola never refills) are unchanged.
     // nitro bar: burns while boosting, refills with speed and (a lot) with drifting; a stigghiola overcharges it past 1 (up to car.nosMax), which only burns off, never refills
     if (nosWant && !nosFree) car.nos = Math.max(0, car.nos - dt / T.nosTime);
     else {
       const sp01 = clamp(vf / (28 * SS), 0, 1);
-      if (car.nos < 1) car.nos = Math.min(1, car.nos + (T.nosSpeedFill * sp01 + T.nosDriftFill * d * clamp(sa / 0.35, 0, 1) * clamp(vf / 10, 0, 1)) * (T.styleK || 1) * dt);
+      if (car.nos < 1) car.nos = Math.min(1, car.nos + (T.nosSpeedFill * sp01 + T.nosDriftFill * d * clamp(sa / T.nosDriftSlip, 0, 1) * clamp(vf / T.nosDriftV, 0, 1)) * (T.styleK || 1) * dt);
     }
 
     // rebuild world velocity after the drive forces
@@ -623,6 +628,7 @@ export function createVehicle(env) {
     let tMin = 1;
     walls2d.query(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), s => {
       if (s.lv !== undefined) return;   // parapets and tunnel walls never block the camera
+      if (s.rampGate) return;   // nor does the steel of a ramp (the camera behind a lapa that has just jumped off one would be pulled in at its lip)
       const rx = x1 - x0, rz = z1 - z0, sx = s[2] - s[0], sz = s[3] - s[1], den = rx * sz - rz * sx;
       if (Math.abs(den) < 1e-9) return;
       const t = ((s[0] - x0) * sz - (s[1] - z0) * sx) / den, u = ((s[0] - x0) * rz - (s[1] - z0) * rx) / den;
