@@ -67,6 +67,8 @@ import { VENUE_LANDMARKS } from './lmc-venues.js';   // the Stadio delle Palme, 
 import { AMELIO } from './lmc-amelio.js';   // the olive of Via D'Amelio (src/lmc-amelio.js), a quiet memorial like the Albero Falcone
 import { BUST_LANDMARKS } from './lmc-busts.js';   // marble busts: the Risorgimento heroes of the Villa Garibaldi, Cairoli in the Giardino Inglese (src/lmc-busts.js)
 import { PIAZZE_LANDMARKS } from './lmc-piazze.js';   // piazzali of the outskirts OSM maps only as a junction: Piazzale Castronovo in Borgo Nuovo (src/lmc-piazze.js)
+import { BELLEVUE } from './lmc-bellevue.js';   // the hotel on the cliff above the Baia del Corallo, Sferracavallo, without name or sign (src/lmc-bellevue.js)
+import { CORALLO_SHORE } from './lmc-corallo.js';   // the limestone shore, rocks and headland scrub round the Baia del Corallo and Punta di Barcarello (src/lmc-corallo.js)
 import { OLDTOWN_LANDMARKS } from './lmc-oldtown.js';   // Palazzo Galletti (src/lmc-oldtown.js)
 
 export const CITY_LANDMARKS = [
@@ -99,6 +101,8 @@ export const CITY_LANDMARKS = [
   ...PIAZZE_LANDMARKS,
   ...BUST_LANDMARKS,
   AMELIO,
+  BELLEVUE,
+  ...CORALLO_SHORE,
 ];
 // the schools go last: a school whose street front is a building another landmark replaces keeps its railing and gate but hangs no board or flags on that front
 { const taken = new Set(CITY_LANDMARKS.flatMap(l => l.skipIds || [])); for (const l of SCHOOL_LANDMARKS) { if (l.school && taken.has(l.school.wb)) l.school.wall = null; CITY_LANDMARKS.push(l); } }
