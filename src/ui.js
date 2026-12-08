@@ -95,7 +95,6 @@ const S = {
   ctlExitCar: ['Scinni râ màchina e camina', 'Get out and walk'], ctlEnterCar: ['Acchiana nta tò màchina', 'Get into your car'], ctlStealCar: ['Futti a màchina vicina', 'Steal a nearby car'], ctlWalk: ['Scinni / acchiana (buttuni ntô schermu)', 'Get out / get in (on-screen button)'],
   ctlPadWalk: ['Camina câ levetta', 'Move on foot with the stick'], ctlPadRun: ['Curri a pieri', 'Run on foot'], ctlPadPunch: ['Cafuḍḍa a pieri', 'Cafuḍḍa (slap) on foot'],
   ctlFootLook: ['Talìa attuornu a pieri', 'Look around on foot'],
-  ctlBoccia: ['A Boccia: tocca dui voti', 'A Boccia: double-tap'],   // shown once A Boccia is owned (src/boccia.js)
   ctlPadEnter: ['Acchiana ntô mezzu ca lassasti', 'Get back into your vehicle'],
   ctlPadExit: ['Scinni / acchiana', 'Get out / get in'],
   ctlMap: ['Mappa ranni, cancia puastu (o clicca a minimappa)', 'Big map, change place (or click the minimap)'],
@@ -1121,10 +1120,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'], [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom'], [['LT', 'RT'], 'ctlPadTabs'], [['LB', 'RB'], 'ctlPadHub']];
     const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['FRENO'], 'ctlRev'], [['SALTA'], 'ctlTouchJump'], [['CAFUḌḌA'], 'ctlPadPunch'], [['NOS'], 'ctlTouchNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
-    if (garage.cafuddaLevel() >= 3) {   // A Boccia: the slap button twice, right after the slap's own row
-      const at = (list, k) => list.findIndex(r => r[1] === k) + 1;
-      kb.splice(at(kb, 'ctlFly'), 0, [['F', 'F'], 'ctlBoccia']); pad.splice(at(pad, 'ctlPadPunch'), 0, [['X', 'X'], 'ctlBoccia']); tc.splice(at(tc, 'ctlPadPunch'), 0, [['CAFUḌḌA ×2'], 'ctlBoccia']);
-    }
     const hasPad = document.documentElement.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
     ctlGrid.innerHTML = (touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : sect('ctlKb') + kb.map(r => row(...r)).join('')) + (hasPad ? sect('ctlPad') + pad.map(r => row(...r)).join('') : '');
   }

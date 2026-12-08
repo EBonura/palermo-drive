@@ -39,7 +39,6 @@ export function owns(id) {
   if (!POOL.includes(id)) return false;
   const u = UNLOCK[id]; if (!u) return true;
   if (u.eur) return bought().includes(id);
-  if (u.cafudda) return garage.ownsPart('cafudda', u.cafudda);
   if (u.horn) return hasHorn();
   return wins() >= (u.wins || 0);
 }
