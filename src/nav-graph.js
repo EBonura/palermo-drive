@@ -29,6 +29,11 @@ function decode(buf) {
   for (let i = 0; i < nN; i++) { NX[i] = dv.getInt32(o, true) / 10; NZ[i] = dv.getInt32(o + 4, true) / 10; o += 8; }
   const EA = new Uint32Array(nE), EB = new Uint32Array(nE), EL = new Float32Array(nE), EC = new Uint8Array(nE), EF = new Uint8Array(nE), EN = new Uint16Array(nE), EP = new Uint32Array(nE), EK = new Uint16Array(nE);
   for (let e = 0; e < nE; e++) { EA[e] = dv.getUint32(o, true); EB[e] = dv.getUint32(o + 4, true); EL[e] = dv.getFloat32(o + 8, true); EC[e] = dv.getUint8(o + 12); EF[e] = dv.getUint8(o + 13); EN[e] = dv.getUint16(o + 14, true); EP[e] = dv.getUint32(o + 16, true); EK[e] = dv.getUint16(o + 20, true); o += 22; }
+  // One-way streets are ignored: this is a game, and a guide that refuses to cut down a one-way street to take the short way reads as a bug, not as realism. The baked flag 1
+  // is cleared on every edge except roundabouts (flag 16), which stay one-way so a route never drives against the circulation of a roundabout, which would look plainly
+  // wrong. Clearing it here, at load, means every later place that looks at flag 1 (the move list below, the start edge, the end edges) sees a two-way street and the
+  // WRONG_K / WRONG_S detour costs never apply to a plain street. The bake itself (tools/nav/bake-nav.mjs) is untouched, so this can be switched back by deleting this loop.
+  for (let e = 0; e < nE; e++) if (!(EF[e] & 16)) EF[e] &= ~1;
   const PX = new Float32Array(nP), PZ = new Float32Array(nP);
   const pBase = 16 + nN * 8 + nE * 22;
   for (let e = 0; e < nE; e++) {
