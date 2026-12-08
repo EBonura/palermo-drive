@@ -47,13 +47,13 @@ export const TYPES = {
     hello: ['E allura? Facemu na sfida!', 'Well then? Let’s settle it!'], won: ['E chistu fussi u sfidanti?', 'And that was the challenger?'], lost: ['Bbonu, bbonu, mi nni vaju!', 'Fine, fine, I am going!'],
   },
   // two more kinds of people who fight back (joiners and the second and third foe of a street fight are one of the three at random)
-  vucciaru: {
-    it: 'Vucciaru', en: 'Loudmouth', the: ['U vucciaru', 'The loudmouth'], variants: ['vendor', 'coppola'], style: 'vuci', pac: 24, atb: 3.3, cycle: ['vuciata', 'sfuttuta', 'vuciata', 'timpuluni'],
+  vucciaru: {   // shown as Tasciu (the owner, 8 Dec 2026: "vucciaru" is not Sicilian); the key stays for saves and links
+    it: 'Tasciu', en: 'Lout', the: ['U tasciu', 'The lout'], variants: ['vendor', 'coppola'], style: 'vuci', pac: 24, atb: 3.3, cycle: ['vuciata', 'sfuttuta', 'vuciata', 'timpuluni'],
     hello: ['Ora t’u fazzu sentiri iu!', 'Now you’ll hear me!'], won: ['Zittu e camina!', 'Hush and walk on!'], lost: ['Mi passò a vuci…', 'I lost my voice…'],
   },
-  spertu: {
-    it: 'Spertu', en: 'Wise guy', the: ['U spertu', 'The wise guy'], variants: ['teen', 'skinny'], style: 'testa', pac: 22, atb: 2.9, cycle: ['taliata', 'buaffa', 'sfuttuta'],
-    hello: ['Iu sugnu cchiù spertu ri tia.', 'I’m smarter than you.'], won: ['Ti l’avia dittu.', 'Told you so.'], lost: ['Va beni, va beni, vincisti tu.', 'Fine, fine, you win.'],
+  spertu: {   // shown as Spiertu, the Palermitan vowel (the owner, 8 Dec 2026)
+    it: 'Spiertu', en: 'Wise guy', the: ['U spiertu', 'The wise guy'], variants: ['teen', 'skinny'], style: 'testa', pac: 22, atb: 2.9, cycle: ['taliata', 'buaffa', 'sfuttuta'],
+    hello: ['Iu sugnu cchiù spiertu ri tia.', 'I’m smarter than you.'], won: ['Ti l’avia dittu.', 'Told you so.'], lost: ['Va beni, va beni, vincisti tu.', 'Fine, fine, you win.'],
   },
 };
 export const FOE_TYPES = ['picciottu', 'vucciaru', 'spertu'];
