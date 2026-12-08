@@ -31,13 +31,11 @@ import { resolveParkedContact } from './vehicle-contact.js';
 import { createPedestrians } from './pedestrians.js';
 import { createSlap } from './slap.js';
 import { createBrawl } from './brawl.js';
-import { createTempiesta, RANGE as STORM_R } from './tempiesta.js';
-import { strikeHooks, aroundHooks } from './civic-hook.js';   // the civic offenders and the steamed-up cars take the slap before the crowd (src/job-civic.js, src/job-foot.js)
-import { createBoccia } from './boccia.js';
+import { strikeHooks } from './civic-hook.js';   // the civic offenders and the steamed-up cars take the slap before the crowd (src/job-civic.js, src/job-foot.js)
 import { createSfida } from './sfida.js';   // the turn-based street duel, step 1: only the ?sfida test link opens one (design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r)
 import { nearAlbero, QUIET_R } from './albero-falcone.js';
 // the Cafuḍḍa stays off the Albero Falcone: a slap reaches 2.5 m, so it is off a little past the quiet circle, and the storm further still, so nothing inside it is ever hit
-const SLAP_OFF = QUIET_R + 2.5, STORM_OFF = QUIET_R + STORM_R;
+const SLAP_OFF = QUIET_R + 2.5;
 import { createDancers } from './dancers.js';
 import { createDancehall } from './dancehall.js';
 import { createMissions } from './missions.js';
@@ -696,41 +694,23 @@ function stealNearbyCar() {
 }
 const slap = createSlap({ scene, camera });
 function punchOnFoot() {
-  if (tempiesta.active() || nearAlbero(car.x, car.z, SLAP_OFF)) return;   // no slapping at the Albero Falcone (src/albero-falcone.js)
+  if (nearAlbero(car.x, car.z, SLAP_OFF)) return;   // no slapping at the Albero Falcone (src/albero-falcone.js)
   if (slap.start(slapContact)) sfx('swish', 1);
 }
-// the button goes down and up: a press slaps at once, and held on it is the storm for whoever has the Tempiesta; two quick presses call A Boccia for whoever has that (src/boccia.js)
-let cafuddaLastDown = -1;
-function cafuddaDown() {
-  if (nearAlbero(car.x, car.z, SLAP_OFF)) return;   // none of the Cafuḍḍa at the Albero Falcone: nothing happens and nothing is spent
-  const now = performance.now(), twice = now - cafuddaLastDown < 320; cafuddaLastDown = twice ? -1 : now;
-  if (twice && wallet.cafuddaLevel() >= 3 && !tempiesta.active() && !brawl.fighting() && boccia.call(car.x, car.z, Math.sin(car.th), Math.cos(car.th))) return;
-  punchOnFoot(); if (wallet.cafuddaLevel() >= 2) tempiesta.press();
-}
-const cafuddaUp = () => tempiesta.release();
-addEventListener('keyup', e => { if (e.code === 'KeyF') cafuddaUp(); });
-addEventListener('blur', cafuddaUp);
-// a parked car sent flying by the hand, as if something heavy had run into it (src/props.js)
-function slapParked(target, x, z) {
-  const dx = x - target.x, dz = z - target.z, d = Math.hypot(dx, dz) || 1;
-  return parked.bump(target, dx / d, dz / d, 0.24, 14, -dx / d * 14, -dz / d * 14, 40, false);
-}
+// one buaffa for everyone on the street: the Timpulata, Tempiesta and A Boccia levels went on 8 Dec 2026 (the owner: "a single boffa to interact with the world"; the moves are the Sciarra's)
+const cafuddaDown = () => punchOnFoot();
 function slapContact() {
   if (!onFoot) return null;
   const fx = Math.sin(car.th), fz = Math.cos(car.th);
-  const heavy = wallet.cafuddaLevel() >= 1;
   let at = brawl.strike(car.x, car.z, fx, fz);
-  for (let i = 0; !at && i < strikeHooks.length; i++) at = strikeHooks[i](car.x, car.z, fx, fz, heavy);
+  for (let i = 0; !at && i < strikeHooks.length; i++) at = strikeHooks[i](car.x, car.z, fx, fz, false);   // false: no heavy slap any more (it was the Timpulata)
   at = at || stadium.ball?.slap?.(car.x, car.z, fx, fz) || pedestrians.strikeNearest(car.x, car.z, fx, fz, 2) || traffic.knockRider?.(car.x, car.z, fx, fz, 2.6);   // riders are knocked off their scooters (src/traffic.js)   // the Barbera's ball: a slap sends it high (src/stadium-ball.js)
   if (at) { pedestrians.stimulus?.('slap', at.x, at.z, 15); sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return at; }   // the street sees the slap (src/pedestrians.js, the street's mind)
-  { const hit = (heavy && traffic.slap(car.x, car.z, fx, fz, 2.2)) || traffic.nudge?.(car.x, car.z, fx, fz, 2.2);   // the Timpulata sends a car flying; the Buaffa (and anything on a bus) shoves it and it rocks
-    if (hit) { sfx('slap', 1); vehicle.camFx?.({ trauma: heavy ? 0.35 : 0.25 }); return hit; } }
-  const target = closestParkedCar(heavy ? 2.4 : 1.9); if (!target) return null;
-  if (heavy) { slapParked(target, car.x, car.z); vehicle.camFx?.({ trauma: 0.35 }); }
-  else {   // the Buaffa only nudges a parked car (the cars fly from the Timpulata on)
-    const dx = car.x - target.x, dz = car.z - target.z, d = Math.hypot(dx, dz) || 1;
-    parked.bump(target, dx / d, dz / d, 0.24, 1.7, 0, 0, 8, false);
-  }
+  { const hit = traffic.nudge?.(car.x, car.z, fx, fz, 2.2);   // the buaffa shoves a car and it rocks
+    if (hit) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.25 }); return hit; } }
+  const target = closestParkedCar(1.9); if (!target) return null;
+  { const dx = car.x - target.x, dz = car.z - target.z, d = Math.hypot(dx, dz) || 1;   // and only nudges a parked car
+    parked.bump(target, dx / d, dz / d, 0.24, 1.7, 0, 0, 8, false); }
   sfx('slap', 0.7);
   return { x: car.x + fx * 1.2, y: groundY(car.x, car.z) + (car.deck || 0) + 1, z: car.z + fz * 1.2 };
 }
@@ -776,12 +756,7 @@ const vehiclePrompt = createVehiclePrompt({
 const punchButton = document.createElement('button');
   punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.replaceChildren(...keyed('X', 'F · CAFUḌḌA')); punchButton.hidden = true;
   punchButton.setAttribute('aria-label', 'Cafuḍḍa');
-// A Boccia is two quick presses (src/boccia.js): once it is owned the button wears a small ×2, so nobody has to guess
-const punchX2 = Object.assign(document.createElement('b'), { className: 'pd-x2', textContent: '×2', title: T('A Boccia: tocca dui voti', 'A Boccia: double-tap') });
-const showPunchX2 = () => { const on = wallet.cafuddaLevel() >= 3; if (on !== (punchX2.parentNode === punchButton)) { if (on) punchButton.append(punchX2); else punchX2.remove(); } };
-showPunchX2(); wallet.onChange(showPunchX2);
 punchButton.addEventListener('pointerdown', () => { if (game.state === 'play' && onFoot) cafuddaDown(); });
-for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) punchButton.addEventListener(ev, cafuddaUp);
 punchButton.addEventListener('click', e => { if (!e.detail && game.state === 'play' && onFoot) punchOnFoot(); });   // the keyboard's Enter on the button (a pointer's click has already slapped)
 zone('act').appendChild(punchButton);
 const jumpButton = document.createElement('button');
@@ -940,17 +915,6 @@ const stadium = createStadium({ ...worldEnv, vehicle });
 const traffic = createTraffic({ ...worldEnv, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
 const pedestrians = createPedestrians({ ...worldEnv, traffic, props: propsApi });   // props: the sunbeds and umbrellas, which the sunbathers keep off
 // the picciotti who get off to slap you (src/brawl.js). Their third slap is the fermo: the ride comes to you first, so it goes as it does at the wheel
-const nearbyForStorm = [];
-const tempiesta = createTempiesta({ scene, camera, hit(range) {
-  let n = pedestrians.strikeAround(car.x, car.z, range, 2);
-  for (const h of aroundHooks) n += h(car.x, car.z, range);
-  for (let i = 0; i < 4; i++) { const a = car.th + i * Math.PI / 2; if (brawl.strike(car.x, car.z, Math.sin(a), Math.cos(a), range)) { n++; break; } }
-  if (traffic.slap(car.x, car.z, 0, 0, range)) n++;
-  const m = parked.near(car.x, car.z, range, nearbyForStorm);
-  for (let i = 0; i < m; i++) { const v = nearbyForStorm[i]; if (!v.dead && !v.ramp && v.sp?.kind === 'park' && Math.hypot(v.x - car.x, v.z - car.z) < range && slapParked(v, car.x, car.z) === 2) { n++; break; } }
-  return n > 0;
-} });
-const boccia = createBoccia({ scene, camera, pedestrians, traffic, groundY, shout: shouts.shout, shake: k => vehicle.camFx?.({ trauma: k }) });
 let sfida = null;   // made below, once the game's state exists (src/sfida.js)
 const brawl = createBrawl({ scene, camera, car, pedestrians, groundY, shout: shouts.shout, cam: o => vehicle.camFx?.(o), onFermo: () => { callVehicle(); dispatchEvent(new Event('pd-gang-catch')); } });
 const carretto = createCarrettoProp({ ...worldEnv, proj }); carretto.bindPedestrians(pedestrians);
@@ -1034,7 +998,6 @@ const signage = createSignageEngine({ scene, world, car, groundY, raisedMask, cu
 if (location.search.includes('debug')) window.game = { ramps, perf, world, car, keys, physics, renderer, scene, camera, placeAt, proj, updateCamera, groundY, walls2d, markets, shout: shouts.shout, props: propsApi, signage, hooks, pedestrians, vehicle, get pedestrianState() { const target = stealTarget?.vehicle; let color = target?.col?.getHex?.() ?? null; if (stealTarget?.kind === 'parked' && target.im?.instanceColor) { const c = new THREE.Color(); target.im.getColorAt(target.i, c); color = c.getHex(); } return { onFoot, jumpHeight: footJump, current: lastVehiclePose && { ...lastVehiclePose }, target: stealTarget?.kind || null, targetInfo: target ? { id: target.id ?? null, model: target.ty?.model || target.model || target.streetData?.model || target.look?.type, color } : null, abandoned: abandonedVehicles.map(v => ({ id: v.id, pose: { ...v.pose }, length: v.length, width: v.width, model: v.streetData?.model || v.look?.type })) }; }, set filmCam(f) { filmCam = typeof f === 'function' ? f : null; } };   // props, hooks: tools/route-check reads the solid props and the bridge levels
 // ---------- game state and settings (title screen, menus and options live in src/ui.js) ----------
 if (window.game) window.game.mapRoute = mapRoute;
-if (window.game) window.game.boccia = boccia;
 if (window.game) Object.assign(window.game, { walkPhysics, setOnFoot, footStep: () => vehicle.footStep() });   // the bridge traversal test (tools/traverse) walks and drives without the frame loop
 // state: 'title' (menus over a flyover, no driving), 'play', 'pause'. ui.js may set game.titleCam
 // to a function (camera, seconds) that moves the camera while not playing.
@@ -1287,8 +1250,6 @@ function frame(now) {
   } else acc = 0;
   if (game.state !== 'pause') { traffic.update?.(dt, camera); pedestrians.update?.(dt, camera); }
   brawl.update(game.state === 'play' ? dt : 0, onFoot);
-  tempiesta.update(game.state === 'play' ? dt : 0, onFoot && game.state !== 'title' && !nearAlbero(car.x, car.z, STORM_OFF), car.x, groundY(car.x, car.z) + (car.deck || 0), car.z);
-  boccia.update(game.state === 'play' ? dt : 0, car.x, car.z);
   sfida?.update(dt);
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
   dancehall.update(dt);   // the Shakalab dancehall of Piazza Magione at night (src/dancehall.js), the same way

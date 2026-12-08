@@ -145,13 +145,7 @@ export const PARTS = [
   // so they take real play to earn. Fitted like any part (per base), so "None" switches them off. hint_*: the line under the section name in the Garage.
   { id: 'swim', name_it: 'Mare', name_en: 'Sea', hint_it: 'Guida puru supra u mari', hint_en: 'Drive on the sea', opts: [O('galleggianti', 'Galleggianti e fuoribordo', 'Floats and outboard', 250, { desc_it: 'Galleggianti e un fuoribordu: guida puru supra u mari, comu na varca.', desc_en: 'Floats and an outboard: your ride drives on the sea like a boat.' })] },
   { id: 'fly', name_it: 'Cielo', name_en: 'Sky', hint_it: 'Vola comu n’aciaḍḍu', hint_en: 'Hold F to climb', opts: [O('ali', 'Ali', 'Wings', 600, { desc_it: 'Teni F p’acchianari e vola comu n’aciaḍḍu supra a città. Veni doppu i galleggianti.', desc_en: 'Hold F to climb and fly over the city. Comes after the floats.' })] },
-  // The on-foot slap (the owner, 4 December 2026): Buaffa is everyone's, then Timpulata (cars fly too), then Tempiesta i timpulate (hold the button). A power of the person, not of a vehicle:
-  // never fitted to a base, only owned (cafuddaLevel below), and the levels are bought in order.
-  { id: 'cafudda', name_it: 'Cafuḍḍa', name_en: 'Cafuḍḍa', power: true, hint_it: 'A pedi', hint_en: 'On foot', stock_it: 'Na buaffa a cu hai davanti, e vola.', stock_en: 'Slaps whoever is in front of you. They fly.', opts: [
-    O('timpulata', 'Timpulata', 'Timpulata', 150, { desc_it: 'A stissa buaffa, ma vulanu puru i màchini.', desc_en: 'The same slap, and cars fly too.' }),
-    O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400, { desc_it: 'Teni premutu: timpulati runnegghé.', desc_en: 'Hold the button: many hands slap everything around you.' }),
-    // the last (the owner, 5 December 2026): two quick presses and the people around run in, ring one victim and slap it all together (src/boccia.js)
-    O('boccia', 'A Boccia', 'A Boccia', 600, { desc_it: 'Tocca dui voti: unu ’n menzu e tutti l’avutri ci rùnunu timpulati nsèmmula.', desc_en: 'Double-tap: one in the middle, and everyone else slaps them at once.' })] },
+  // (the on-foot slap's levels, Timpulata/Tempiesta/A Boccia, were here until 8 Dec 2026: the owner wants a single buaffa on the street; the moves live in the Sciarra)
   // The line on the city bus's LED destination board (src/vehicles/led-board.js; the owner, 5 December 2026: "you should be able to decide the number"). Eight lines,
   // which is all a part can hold (3 bits on the wire). ref and to are what the board shows; the lines and their ends are those of AMAT's own timetable feed
   // (assets/traffic/bus-routes.js), except the 803, which that feed does not have: it is the owner's bus, and its destination here is a PLACEHOLDER for him to
@@ -280,7 +274,7 @@ export const CATEGORIES = [
   { id: 'horn', name_it: 'Clacson', name_en: 'Horn', parts: ['horn'] },
   { id: 'extra', name_it: 'Extra', name_en: 'Extras', parts: ['roof', 'load', 'box', 'screen', 'sub'] },
   { id: 'line', name_it: 'Linea', name_en: 'Line', parts: ['line'] },   // the city bus only
-  { id: 'upgrade', name_it: 'Mare e cielo', name_en: 'Sea and sky', parts: ['swim', 'fly', 'cafudda'] },
+  { id: 'upgrade', name_it: 'Mare e cielo', name_en: 'Sea and sky', parts: ['swim', 'fly'] },
 ];
 // the tabs a base shows: paint always, the others only when something fits
 export const categoriesFor = typeId => CATEGORIES.filter(c => c.paint || c.parts.some(p => partOpts(p, typeId).length));
@@ -456,12 +450,8 @@ export const garage = {
     const pr = this.price(v.price); if (st.cash < pr) return false;
     st.cash -= pr; st.owned[ownedKey.v(id)] = 1; save(); emit(); return true;
   },
-  // 0 Buaffa, 1 Timpulata, 2 Tempiesta, 3 A Boccia
-  cafuddaLevel() { return !this.ownsPart('cafudda', 'timpulata') ? 0 : !this.ownsPart('cafudda', 'tempiesta') ? 1 : this.ownsPart('cafudda', 'boccia') ? 3 : 2; },
   buyPart(part, opt) {
     if (this.ownsPart(part, opt)) return true;
-    if (part === 'cafudda' && opt === 'tempiesta' && !this.ownsPart(part, 'timpulata')) return false;   // in order
-    if (part === 'cafudda' && opt === 'boccia' && !this.ownsPart(part, 'tempiesta')) return false;
     if (part === 'fly' && !this.ownsPart('swim', 'galleggianti')) return false;   // the powers are a tree too: the sea, then the sky (the owner, 5 December 2026)
     const pr = this.partPrice(part, opt); if (st.cash < pr) return false;
     st.cash -= pr; st.owned[ownedKey.p(part, opt)] = 1; save(); emit(); return true;
