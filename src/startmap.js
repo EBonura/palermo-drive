@@ -28,7 +28,7 @@ const L = {
   spot: ['Puastu ri paittenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour râ Morti', 'Tour of Death'], sciarpi: ['Sciaippi rosanero', 'Rosanero scarves'], shrine: ['Santuzza', 'Santuzza shrine'], memorial: ['Àrbuli râ mimoria', 'Memorial trees'], stele: ['Lapidi', 'Memorial stones'], school: ['Scola', 'School'], friend: ['Amicu', 'Friend'],
   arrotino: ['Arrotino: Garage a mità prezzu', 'Arrotino: Garage at half price'],
   tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta pigghiata', 'Tape collected'], player: ['N’avutru ca ghiuoca', 'Another player'], legend: ['Legenda', 'Legend'],
-  here: ['Amunì, paiti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sì ccà', 'You are here'],
+  here: ['Pàitti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sì ccà', 'You are here'],
   fare: ['Cliente', 'Fare'], carro: ['Festino', 'Festino float'], urgent: ['Cuoisa ri prescia', 'Urgent fare'], food: ['Manciari', 'Food'], pub: ['Pub', 'Pub'], race: ['Cuoisa', 'Race'], rave: ['Rave', 'Rave'], leaf: ['Fuogghi', 'Leaves'], horns: ['Missioni', 'Mission'], dump: ['Discarica', 'Landfill'], penna: ['Pinni', 'Pens'], night: ['ri notti', 'at night'],
   zin: ['Cchiù ranni', 'Zoom in'], zout: ['Cchiù nicu', 'Zoom out'],
   drive: ['Pòrtami ḍḍà', 'Take me there'], unpin: ['Lassa u puntu', 'Remove pin'], mine: ['Puntu signatu', 'Your pin'],
@@ -52,14 +52,21 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     <div class="pd-mp-bar"><button class="pd-mp-ev" type="button" data-nav data-map="events" aria-pressed="true"><i class="pdk" data-k="X"></i><i class="pd-mp-dot"></i><span data-t="events"></span></button><button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button><span class="pd-mp-tools"><button class="pd-mp-btn" type="button" data-nav data-map="zout" data-t="zout" data-a="1"><i class="pdk" data-k="LT"></i><b>&minus;</b></button><button class="pd-mp-btn" type="button" data-nav data-map="zin" data-t="zin" data-a="1"><i class="pdk" data-k="RT"></i><b>+</b></button></span></div>
     <div class="pd-mp-leg" hidden></div>
     <div class="pd-mp-pop" hidden><div class="pd-mp-pt"></div><div class="pd-mp-ps"></div>
-      <button class="pd-btn sm drive pd-mp-b1" type="button" data-nav data-do="mapdrive"><span class="pd-in"><span class="pd-l1"></span></span></button>
-      <button class="pd-btn sm drive pd-mp-b2" type="button" data-nav data-do="mapgo"><span class="pd-in"><span class="pd-l1"></span></span></button></div>
+      <button class="pd-btn sm drive pd-mp-b1" type="button" data-nav data-do="mapdrive"><span class="pd-in"><i class="pd-mp-ic"></i><span class="pd-l1"></span></span></button>
+      <button class="pd-btn sm drive pd-mp-b2" type="button" data-nav data-do="mapgo"><span class="pd-in"><i class="pd-mp-ic"></i><span class="pd-l1"></span></span></button></div>
     <div class="pd-mp-hint"></div>`;
   const cv = host.querySelector('.pd-mp-cv'), g = cv.getContext('2d');
   const ov = host.querySelector('.pd-mp-sel'), og = ov.getContext('2d');   // the chosen pin alone, on its own small canvas, so it can hop every frame without the whole map being drawn again
   cv.style.opacity = '0';   // shown only once every layer is in (the owner, 22 Nov 2026: wait a moment longer rather than see the map fill in)
   const pop = host.querySelector('.pd-mp-pop'), popT = pop.querySelector('.pd-mp-pt'), popS = pop.querySelector('.pd-mp-ps'), hint = host.querySelector('.pd-mp-hint');
-  const popB1 = pop.querySelector('.pd-mp-b1'), popB2 = pop.querySelector('.pd-mp-b2');   // b1: Pòrtami ddà (in a game only); b2: Amunì, paiti ri ccà (the jump), or Lassa u puntu on the player's own pin
+  const popB1 = pop.querySelector('.pd-mp-b1'), popB2 = pop.querySelector('.pd-mp-b2');
+  // the buttons' icons (the owner, 8 Dec 2026), drawn like the touch pads' (src/mobile.js): Pòrtami ḍḍà a navigation arrow, Pàitti ri ccà a map pin, Lassa u puntu a cross
+  const IC = {
+    drive: '<svg viewBox="0 0 48 48"><path d="M24 5 39 41 24 32 9 41z" /></svg>',
+    go: '<svg viewBox="0 0 48 48"><path d="M24 44s13-13.6 13-24a13 13 0 0 0-26 0c0 10.4 13 24 13 24z" /><circle cx="24" cy="20" r="4.5" /></svg>',
+    unpin: '<svg viewBox="0 0 48 48"><path d="M14 14l20 20M34 14 14 34" /></svg>',
+  };
+  popB1.querySelector('.pd-mp-ic').innerHTML = IC.drive;   // b1: Pòrtami ddà (in a game only); b2: Amunì, paiti ri ccà (the jump), or Lassa u puntu on the player's own pin
   let preview = null;   // the way from the car to the chosen place before it is taken (flat x, z), drawn gold
   const inGame = () => !!(pin && getCar && getCar());
   const evBtn = host.querySelector('.pd-mp-ev'), lgBtn = host.querySelector('.pd-mp-lg'), legEl = host.querySelector('.pd-mp-leg'), bar = host.querySelector('.pd-mp-bar');   // (the menu's bar of tabs takes the bar in: src/ui.js)
@@ -430,14 +437,15 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   function openPop(item, focus) {
     sel = item; fillPop(); pop.hidden = false;
     popW = pop.offsetWidth; popH = pop.offsetHeight; placePop(); mark();
-    if (focus) { const b = [popB1, popB2].find(b => !b.hidden); if (b) b.focus({ preventScroll: true }); }
+    if (focus) { const b = [...pop.querySelectorAll('.pd-btn')].find(b => !b.hidden); if (b) b.focus({ preventScroll: true }); }   // the first one shown, in the order fillPop put them
   }
   function closePop() { if (!sel) return false; sel = null; preview = null; pop.hidden = true; mark(); return true; }
   const fmtKm = m => m >= 950 ? (m / 1000).toFixed(1).replace('.', li() ? '.' : ',') + ' km' : Math.max(10, Math.round(m / 10) * 10) + ' m';
   function fillPop() {
     if (!sel) return;
     const game = inGame(), mine = sel.kind === 'mine';
-    // in a game: the way there first (Pòrtami ddà), the jump under it in the quieter dark button; the player's own pin: the way there and Lassa u puntu (no jump: the owner, 6 Dec 2026)
+    // in a game: the jump first (Pàitti ri ccà, the pink button: the owner, 8 Dec 2026, "paitti ri ccà should be the main option"), the way there under it in the quieter dark one;
+    // the player's own pin: the way there first and Lassa u puntu (no jump: the owner, 6 Dec 2026); on the start screen the jump alone
     preview = game ? pin.preview(sel.x, sel.z) : null;
     let len = 0; if (preview) for (let i = 2; i < preview.length; i += 2) len += Math.hypot(preview[i] - preview[i - 2], preview[i + 1] - preview[i - 1]);
     const car = game && getCar(), far = preview ? len : car ? Math.hypot(sel.x - car.x, sel.z - car.z) : 0;
@@ -448,7 +456,12 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     popB2.hidden = sel.kind === 'thing';
     popB2.dataset.do = mine ? 'mapunpin' : 'mapgo';
     popB2.querySelector('.pd-l1').textContent = mine ? L.unpin[li()] : L.here[li()];   // the same words on every pin, an event's too (the owner, 2 Dec 2026); for an event the game still asks on arrival (src/ui.js). One language: the one shown
-    popB2.classList.toggle('drive', !game);   // the second of two: the plain dark button, so the pink one reads as the first choice
+    popB2.querySelector('.pd-mp-ic').innerHTML = mine ? IC.unpin : IC.go;
+    // the first choice is the pink button (class drive) and stands on top; the second is the plain dark one under it
+    const jumpFirst = !mine && sel.kind !== 'thing';
+    popB2.classList.toggle('drive', jumpFirst);
+    popB1.classList.toggle('drive', !jumpFirst);
+    if (jumpFirst) popB1.before(popB2); else popB2.before(popB1);
   }
   function quarterAt(x, z) { let q = null, bd = 1.5e6; for (const c of quarters) { const d = (c.x - x) ** 2 + (c.z - z) ** 2; if (d < bd) { bd = d; q = c; } } return q ? q.name : ''; }   // within about 1.2 km
   function mineItem() { const p = pin && pin.get(); return p && { kind: 'mine', ref: 'mine', x: p.x, z: p.z, name: p.name || L.mine[li()], sub: '' }; }

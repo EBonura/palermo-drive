@@ -80,6 +80,7 @@ html.pd-paused #pd-phone { visibility: hidden !important; }
 .hz-social #pd-call.open, html.touch .hz-social #pd-call.open { position: relative; }
 .hz-social #pd-call.on.open, html.touch .hz-social #pd-call.on.open { visibility: visible; transform: none; opacity: 1; transition: transform .5s cubic-bezier(.3, 1.5, .45, 1), opacity .15s, visibility 0s; }
 .hz-social #pd-call.yes.open { visibility: visible; transition: transform .3s ease-in .45s, opacity .3s .45s, visibility 0s .8s; }
+.hz-social #pd-call.open:not(.on):not(.yes):has(.pa.pick-no) { visibility: visible; transition: transform .25s ease-in .42s, opacity .2s .47s, visibility 0s .7s; }   /* a no shakes its head first, then the card goes back into the telephone (it vanished at once: the owner, 8 Dec 2026) */
 .hz-social:has(#pd-call.on.open) :is(.mpx-feed, .mpx-msg) { display: none; }
 @media (prefers-reduced-motion: reduce) { #pd-phone, .hz-social #pd-call { transition: none !important; } #pd-phone .ph, #pd-phone::after { animation: none !important; } }
 `;
