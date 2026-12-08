@@ -498,6 +498,7 @@ function heights(st) {
   if (st.ents) for (let k = 0; k + 1 < n && k < st.ents.length; k++) { st.ents[k].y0 = ys[k]; st.ents[k].y1 = ys[k + 1]; }
   return ch;
 }
+const NO_BRIDGE = new Set(['b338007453']);
 export function registerStructs(d, key) {
   const list = d && d.structs; if (!list) return;
   const mine = new Set(), fresh = [];
@@ -505,6 +506,8 @@ export function registerStructs(d, key) {
   if (newPlain) for (const st of [...S.values()]) if (st.ys0) { if (onPlain(st.rec)) { for (const k of st.tiles) grounded(st.rec, k); unbuild(st.id); } else reheight(st); }   // the decks that were here before this street was known settle on it now
   for (const rec of list) {
     if (PLAIN.has(rec.id) || (PLAIN.size && onPlain(rec))) { grounded(rec, key); continue; }
+    // footbridges in OSM over nothing at all (no road, water or rail under them, a level deck on flat ground): the path runs on the ground. The campus park's (way 338007453, tile -4_3) is not there (the owner, 8 Dec 2026)
+    if (NO_BRIDGE.has(rec.id)) { grounded(rec, key); continue; }
     // a footway underpass is a short tunnel that cannot get its 5.8 m of cover where the road above lies in a hollow: it would stay an open trench across the road (the sprint's line at Viale Regione, x -2790, z 263) and nobody drives through it
     if (rec.k === 't' && rec.f) continue;
     // a short tunnel mapped under a bridge whose road below was put in a trench (tools/bridge_profiles.py, md 'T'): the trench and the bridge's deck are that underpass already. Drawn as well, the
