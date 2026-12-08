@@ -42,6 +42,7 @@ const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t 
 
 // ---------- tuning ----------
 // BASE is the Calessino. Each vehicle overrides what makes it feel different (see PRESET).
+const HB_V = 7, HB_STEER = 0.55;   // the one brake becomes the handbrake above this speed (m/s, about 25 km/h) and this much steering (0 to 1), as the pad's LT always did
 const BASE = {
   L: 1.85,           // wheelbase for the kinematic yaw rate, m
   lock: 0.72,        // full steering lock at standstill, rad
@@ -53,7 +54,7 @@ const BASE = {
   sigMax: 0.6,       // drift angle a full steering input asks for, rad (about 34 degrees)
   scrubSlip: 4.0,    // speed lost per unit of sin(slip angle) while sliding, m/s^2
   scrubDrift: 0.8,   // constant speed scrub while in drift state
-  driftV: 5, brakeTurnV: 10,   // minimum speeds (m/s) for a handbrake drift and for a brake-tap drift
+  driftV: 5,   // minimum speed (m/s) for a handbrake drift (the one brake turns into the handbrake only from HB_V)
   nG: 5,
   gearV: [0, 7, 12, 18.5, 24.5, 30],      // speed at the rev limiter in each gear, m/s (top about 108 km/h)
   gearA: [0, 9.2, 7.0, 5.2, 4.0, 3.1],    // peak engine acceleration in each gear, m/s^2
@@ -62,7 +63,7 @@ const BASE = {
   drag: 0.0012, roll: 0.35,
   nosTime: 3.4,      // seconds of boost from a full bar
   nosThrust: 6.0, nosTop: 1.17, nosTorque: 1.3,   // about 124 km/h flat out with nitro
-  nosDriftFill: 0.24, nosSpeedFill: 0.04,
+  nosDriftFill: 0.45, nosSpeedFill: 0.04, nosDriftSlip: 0.2, nosDriftV: 7,   // nitro refill: a drift fills 0.45 of the bar per second (a typical 1.2 s handbrake drift is worth about half a bar) once the slip angle reaches nosDriftSlip rad and the speed nosDriftV m/s; below those it ramps in linearly. TUNABLE
   tipA0: 8.5, tipA1: 3, tipMax: 0.17, tipGrip: 0.12,   // lateral accel where the inner wheels start to lift, range, max extra lean (rad), grip lost at full lift
   rollGain: 0.0085, rollMax: 0.16, pitchK: 0.0075, pitchMax: 0.09,
   bike: false, bankGain: 0, bankMax: 0.6, wheelie: 0, wheelV: 14,   // bikes: lean per m/s^2, max lean, max wheelie (rad), speed where it fades
@@ -102,7 +103,7 @@ const PRESET = {
   // first gear of 10.4, grip 14.75, brakes 15 and nitro 4.22 s, a step above the Camion's. A body that rolls on its air springs and nods when it stops (little of it: at
   // 0.035 rad the nose is already 0.2 m down); it never tips. Seven circles of 1.25 m for its length, the camera 2.4 times as far. A bus taken from the street drives as this (src/main.js).
   autobus: { L: 6.02, pivot: 2.82, lock: 0.72, lockV: 8, aGrip: 14.75, aDrift: 10.29, kGrip: 10, kDrift: 2, sigMax: 0.35, gearV: [0, 7.71, 13.5, 20.56, 27.62, 33.4], gearA: [0, 10.4, 8.2, 6.2, 4.8, 3.8], brake: 15, hbrake: 2.4, reverseV: 3, reverseA: 2.4,
-    driftV: 9, brakeTurnV: 99, tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.013, rollMax: 0.11, pitchK: 0.02, pitchMax: 0.035, R: 1.25, AXLE: 4.65, probes: [1, 0.667, 0.333, 0, -0.333, -0.667, -1], camK: 2.4, camH: 2.3, camNear: [10.4, 4.1], camFar: [13, 5.4], camAhead: 6.4, eye: 2.4, nose: 5.95, nosThrust: 6.2, nosTime: 4.22 },
+    driftV: 9, tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.013, rollMax: 0.11, pitchK: 0.02, pitchMax: 0.035, R: 1.25, AXLE: 4.65, probes: [1, 0.667, 0.333, 0, -0.333, -0.667, -1], camK: 2.4, camH: 2.3, camNear: [10.4, 4.1], camFar: [13, 5.4], camAhead: 6.4, eye: 2.4, nose: 5.95, nosThrust: 6.2, nosTime: 4.22 },
 };
 const BLESS = 2;   // stat ticks the Santuzza's miracle adds to the ride for its minute
 // Owner request: everything faster. SPEED_SCALE multiplies top speeds, engine and nitro acceleration; braking, coasting drag, grip and the speed-sensitive
@@ -281,6 +282,7 @@ export function createVehicle(env) {
       const cx = car.x + sn * a, cz = car.z + cs * a;
       let px = 0, pz = 0;
       walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
+        if (s.rampGate && !s.rampGate(car.x, car.z, car.flying ? car.fy : undefined)) return;   // the steel of a ramp (src/ramps.js); this model has no climb, so only the footprint counts
         if (s.lv !== undefined && (Math.abs(groundY(car.x, car.z) + (car.deck || 0) - s.lv) > 2.6 || car.vault > 0)) return;   // a parapet or tunnel wall on another level, or a car in the air
         if (car.flying && s.lv === undefined && car.fy > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // flying: a wall stops the lapa only below its top (as in src/vehicle-sphere.js)
         const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
@@ -339,8 +341,11 @@ export function createVehicle(env) {
     ticks++;
     if (frozen || holdSimFlag) return;
     if (freezeAt >= 0 && (simT += dt) >= freezeAt) { frozen = true; console.warn('[veh]', JSON.stringify({ type: car.type, vf: +car.vf.toFixed(1), wheelie: +car.wheelie.toFixed(2), pitch: +car.pitch.toFixed(2), bank: +car.bank.toFixed(2), tip: +car.tip.toFixed(2), ay: +car.ay.toFixed(1), gear: car.gear })); }
-    const up = keys.KeyW || keys.ArrowUp, down = keys.KeyS || keys.ArrowDown;
-    const left = keys.KeyA || keys.ArrowLeft, right = keys.KeyD || keys.ArrowRight, hb = !!keys.Space;
+    // One brake for every controller (the owner, 8 Dec 2026: the phone only has FRENO, and that is how the game is played): S, the down arrow, Space, the pad's LT and the phone's
+    // FRENO are the same button. Straight or nearly so it brakes (and reverses from a stop); held while turning hard at speed it is the handbrake instead, a drift that keeps the
+    // speed (the pad's LT has worked like this since the start, src/gamepad.js). hb and down are decided below, once the speed and the smoothed steering are known.
+    const up = keys.KeyW || keys.ArrowUp, brakeKey = !!(keys.KeyS || keys.ArrowDown || keys.Space);
+    const left = keys.KeyA || keys.ArrowLeft, right = keys.KeyD || keys.ArrowRight;
     const nosKey = keys.ShiftLeft || keys.ShiftRight;
     const sIn = (left ? 1 : 0) - (right ? 1 : 0);
 
@@ -351,6 +356,10 @@ export function createVehicle(env) {
 
     let sn = Math.sin(car.th), cs = Math.cos(car.th);
     let vf = car.vx * sn + car.vz * cs, vl = car.vx * cs - car.vz * sn;
+    // the brake turns into the handbrake above HB_V m/s with the steering past HB_STEER (a little less to stay in it, so a drift does not flicker in and out); a full lock takes about
+    // 0.1 s to build from a key, so braking and steering at the same moment drifts, and a brake in a straight line, or a slow corner, is a brake
+    const hb = brakeKey && vf > HB_V && Math.abs(car.sIn) > (car.hb ? HB_STEER - 0.2 : HB_STEER), down = brakeKey && !hb;
+    car.hb = hb;
     const v0 = Math.hypot(vf, vl);
     car.slip = v0 > 2 && vf > 0.5 ? clamp(Math.atan2(-(vl - T.pivot * car.w), vf), -1.4, 1.4) : 0;   // + = nose left of the velocity
 
@@ -369,8 +378,7 @@ export function createVehicle(env) {
     // ----- drift state -----
     const sa = Math.abs(car.slip);
     const against = sIn !== 0 && sa > 0.06 && Math.sign(sIn) !== Math.sign(car.slip);
-    const brakeTurn = down && !up && vf > T.brakeTurnV && Math.abs(car.sIn) > 0.55;
-    if (vf > T.driftV && (hb || brakeTurn)) car.dLatch = 0.35;
+    if (vf > T.driftV && hb) car.dLatch = 0.35;   // (the brake-tap drift of a separate brake is now this same handbrake, see brakeKey)
     car.dLatch = Math.max(0, car.dLatch - dt);
     let dT = 0;
     if (vf > T.driftV && (car.dLatch > 0 || (sa > (SPHERE ? 0.42 : 0.24) && !against))) dT = 1;
@@ -430,11 +438,15 @@ export function createVehicle(env) {
     car.ax += ((vf - car.lastVf) / dt - car.ax) * Math.min(1, 8 * dt);
     car.lastVf = vf;
 
+    // The drift refill: measured with a handbrake drift at city speed (15 to 23 m/s) it used to give only about 0.08 of the bar per second over the first second, and 0.26 at best once the
+    // slip had built up, because the slip had to reach 0.35 rad (it needs about 0.8 s of the handbrake to get there, the car yaws slowly at first) and a drift rarely lasts that long before the
+    // car has spun round or hit something. The ramps are now shorter (0.2 rad, 7 m/s) and the rate higher, so a typical drift (about 1.2 s before the car has swung round) is worth about half a bar and a short one
+    // still pays (the owner asked for drifting to refill the nitro, 8 Dec 2026). The Style multiplier (styleK) and the cap at 1 (an overcharge from a stigghiola never refills) are unchanged.
     // nitro bar: burns while boosting, refills with speed and (a lot) with drifting; a stigghiola overcharges it past 1 (up to car.nosMax), which only burns off, never refills
     if (nosWant && !nosFree) car.nos = Math.max(0, car.nos - dt / T.nosTime);
     else {
       const sp01 = clamp(vf / (28 * SS), 0, 1);
-      if (car.nos < 1) car.nos = Math.min(1, car.nos + (T.nosSpeedFill * sp01 + T.nosDriftFill * d * clamp(sa / 0.35, 0, 1) * clamp(vf / 10, 0, 1)) * (T.styleK || 1) * dt);
+      if (car.nos < 1) car.nos = Math.min(1, car.nos + (T.nosSpeedFill * sp01 + T.nosDriftFill * d * clamp(sa / T.nosDriftSlip, 0, 1) * clamp(vf / T.nosDriftV, 0, 1)) * (T.styleK || 1) * dt);
     }
 
     // rebuild world velocity after the drive forces
@@ -623,6 +635,7 @@ export function createVehicle(env) {
     let tMin = 1;
     walls2d.query(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), s => {
       if (s.lv !== undefined) return;   // parapets and tunnel walls never block the camera
+      if (s.rampGate) return;   // nor does the steel of a ramp (the camera behind a lapa that has just jumped off one would be pulled in at its lip)
       const rx = x1 - x0, rz = z1 - z0, sx = s[2] - s[0], sz = s[3] - s[1], den = rx * sz - rz * sx;
       if (Math.abs(den) < 1e-9) return;
       const t = ((s[0] - x0) * sz - (s[1] - z0) * sx) / den, u = ((s[0] - x0) * rz - (s[1] - z0) * rx) / den;
@@ -1147,7 +1160,7 @@ export function createVehicle(env) {
     const visualPose = parkedPose || car;
     g.position.set(visualPose.x, parkedPose ? (parkedPose.y ?? groundY(visualPose.x, visualPose.z)) : groundY(visualPose.x, visualPose.z) + car.lift + car.hop + wv * 0.07 * Math.sin(now * 2.3), visualPose.z); g.rotation.y = visualPose.th;
     if (streetVisual) { streetVisual.position.copy(g.position); if (T.pivot && !parkedPose) streetVisual.rotation.set(car.pitch, visualPose.th, car.roll, 'YXZ'); else streetVisual.rotation.set(0, visualPose.th, 0); }   // (a bus taken from the street rolls and nods as your own does)
-    const P = _pose; P.speed = Math.abs(car.vf); P.pitch = car.pitch + wv * 0.03 * Math.sin(now * 1.7); P.roll = car.roll + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = car.lean; P.steer = car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!keys.Space && Math.abs(car.vf) > 1;
+    const P = _pose; P.speed = Math.abs(car.vf); P.pitch = car.pitch + wv * 0.03 * Math.sin(now * 1.7); P.roll = car.roll + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = car.lean; P.steer = car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!car.hb && Math.abs(car.vf) > 1;
     rig.pose(P);
     if (rig.wheels?.length) {
       const frontWheels = rig.wheels.filter(w => w.front || w.s);
@@ -1175,7 +1188,7 @@ export function createVehicle(env) {
       if (cargoBay) cargoBay.visible = movingParts.getProgress('trunk') > 0.01;
     }
     tickShared(now);
-    const braking = active && (car.braking || keys.Space);
+    const braking = active && (car.braking || car.hb);
     const reversing = active && (car.vf < -0.5 || ((keys.ArrowDown || keys.KeyS) && car.vf <= 0.1));
     const ambientNight = (car.tailGlow || 0) > 0.25;
     const lightState = lights.getState(now, { braking, reversing, ambientNight });
@@ -1208,7 +1221,7 @@ export function createVehicle(env) {
 
     // tyre smoke while sliding, braking hard with the handbrake, or scraping
     const sp = Math.abs(car.vf);
-    const slideAmt = Math.max(clamp((Math.abs(car.slip) - 0.18) * 3, 0, 1) * (car.drift > 0.3 ? 1 : 0), keys.Space && sp > 6 ? 0.8 : 0) * clamp(sp / 10, 0, 1);
+    const slideAmt = Math.max(clamp((Math.abs(car.slip) - 0.18) * 3, 0, 1) * (car.drift > 0.3 ? 1 : 0), car.hb && sp > 6 ? 0.8 : 0) * clamp(sp / 10, 0, 1);
     if (active && slideAmt > 0.1) {
       if (!(car.wet > 0.05)) smokeAcc += dt * 38 * slideAmt;   // no tyre smoke on the water
       const sn = Math.sin(car.th), cs = Math.cos(car.th);
@@ -1236,7 +1249,7 @@ export function createVehicle(env) {
     }
 
     // sound: engine, tyres, impacts, a bought horn, the subwoofer
-    const A = _au; A.rpm = car.rpm; A.thr = car.thr; A.nosAmt = car.nosAmt; A.active = active; A.vf = car.vf; A.slip = car.slip; A.drift = car.drift; A.hb = !!keys.Space; A.scrape = car.scrape;
+    const A = _au; A.rpm = car.rpm; A.thr = car.thr; A.nosAmt = car.nosAmt; A.active = active; A.vf = car.vf; A.slip = car.slip; A.drift = car.drift; A.hb = !!car.hb; A.scrape = car.scrape;
     audio.update(A);
     pollHit();
     hornTest = Math.max(0, hornTest - dt);

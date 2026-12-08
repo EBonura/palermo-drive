@@ -5,7 +5,7 @@
 // is, and what it pays in the wallet's gold, with the two buttons at the bottom. The two buttons under it (src/answer.js) say yes or no; left alone the bar on the refuse button runs out and the card slides away, and nothing is lost.
 // Away means not drawn: once it has slid out it is hidden, so no edge of it shows on a phone whose notch pushes the HUD in (the owner saw a sliver of it, 23 Nov 2026).
 // The face is the caller's own sprite, cut from the crowd atlas (assets/peds/lpc: atlas.png and index.json): the head, in a round frame like the minimap, drawn large and pixelated.
-// createCallCard({ T, eur }) -> { show(o), hide(), update(dt) -> 'yes' | 'gone' | null, on() }   ('gone': refused or not answered)
+// createCallCard({ T, eur }) -> { show(o), hide(), update(dt) -> 'yes' | 'gone' | null, on(), picked(), onPick }   ('gone': refused or not answered)
 //   show({ ped (a cast id of assets/peds/sprites.js, or the number of one person of the cast), tag (the type's name, for the pill), who, line, where, pay (euro), note (small words beside the pay), col (the kind's colour), secs })
 import { esc } from './esc.js';
 import { sfx } from './sfx.js';
@@ -110,7 +110,7 @@ export function createCallCard({ T, eur }) {
   addEventListener('pd-ask-card', e => { if (on && opened && e.detail !== el) open(false); });   // another question's card opened (src/hud-ask.js)
   addEventListener('pd-ask-free', () => { if (on && !opened) { clearTimeout(openT); openT = setTimeout(() => { if (on && !opened && !busyElse()) open(true); }, 320); } });   // the question that was open is over: this one's turn   // another card opened: back to the telephone
   const q = c => el.querySelector(c), face = q('.pc-face');
-  const ans = createAnswer({ T, rank: 2 }); el.appendChild(ans.el);   // the jobs' call has the keys when a tape offer is up as well (src/tapes.js)
+  const ans = createAnswer({ T, rank: 2, onPick: () => api.onPick?.() }); el.appendChild(ans.el);   // the jobs' call has the keys when a tape offer is up as well (src/tapes.js)
   let on = false;
 
   // the faces: the atlas index, fetched once, the first time a call rings
@@ -134,6 +134,7 @@ export function createCallCard({ T, eur }) {
     paint(o.ped);
     ans.show({ yes: T('Arrispunni', 'Answer'), no: T('No mi siḍḍia', 'Not now'), secs: o.secs || 9 }); on = true; el.classList.add('on'); sfx('ring');
     total = o.secs || 9; spent = 0; ringLeft.style.strokeDashoffset = '0'; phone.setAttribute('aria-label', el.getAttribute('aria-label')); el.classList.remove('open'); open(false); phone.classList.add('on');
+    dispatchEvent(new Event('pd-ask-ring'));   // the menu's card and the Online list, if an outside tap has them counting down, close now to make room (src/ui.js, src/online/online.js)
     clearTimeout(openT); openT = setTimeout(() => { if (on && !opened && !busyElse()) open(true); }, 380);   // it rings for a moment, then the card comes out of it
   }
   function hide() { on = false; ans.hide(); el.classList.remove('on'); phoneOff(); }
@@ -148,5 +149,6 @@ export function createCallCard({ T, eur }) {
     if (r) { hide(); return 'gone'; }
     return null;
   }
-  return { show, hide, update, on: () => on };
+  const api = { show, hide, update, on: () => on, picked: () => ans.picked(), onPick: null };   // onPick: set by the director, told when a button is pressed (src/mission-director.js)
+  return api;
 }

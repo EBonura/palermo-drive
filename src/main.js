@@ -209,6 +209,9 @@ SPOTS.push(
   ['Romagnolo', 38.1046408, 13.3886051, 'Romagnolo'],
   ['Pomara', 38.0846449, 13.4341895, 'Pomara'],
 );
+// The university campus (the owner, 8 Dec 2026: a pin to teleport to). Viale delle Scienze beside Edificio 7; the start snaps to the nearest road, like every pin above, so the point
+// is the campus entrance on the street. Named as the campus jobs and the lap races call it (src/goals.js, src/races.js: "l'università", Viale delle Scienze). After the points above so no earlier number moves.
+SPOTS.push(['Università (Viale delle Scienze)', 38.104552, 13.349332]);
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('view');

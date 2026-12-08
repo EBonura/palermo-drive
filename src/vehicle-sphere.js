@@ -89,6 +89,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
       const a = T.AXLE * sgn, cx = car.x + sn * a, cz = car.z + cs * a;
       let px = 0, pz = 0;
       walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
+        if (s.rampGate && !s.rampGate(car.x, car.z, S.ready ? S.y : undefined)) return;   // the steel of a ramp (src/ramps.js): a wall from its tall end and sides, not from the foot or off the lip
         if (s.lv !== undefined && (Math.abs(S.y - s.lv) > 2.6 || S.air)) return;   // a parapet or tunnel wall on another level (the road under a deck, a car in the air)
         if (s.lv === undefined && !car.flying && S.ready && !S.air && (Math.abs(S.y - groundY(cx, cz)) > 2.5 || (hooks.inCut && hooks.inCut(cx, cz)))) return;   // a house or a fence stands on the ground: a car on a deck over it or in a tunnel under it is on another level, and so is one in a cutting (the house stands on the street over it, its walls came down to the trench floor). Tunnels under buildings and fences across a tunnel's line stopped cars in 14 structures (tools/traverse)
         if (car.flying && s.lv === undefined && S.y > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // a flying lapa clears a wall above its top (a roof, a fence, src/world.js); a roof is walked on 0.9 m under it

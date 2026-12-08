@@ -6,7 +6,7 @@
 //   ask.show(card, label, ms)   card: the element that asks (it is given the class pd-askcard and put in the column under the row); ms: the time to answer, for the ring
 //   ask.hide()                  the question is over (answered, refused, timed out)
 //   chips() -> the row's own box for these buttons (the telephone is in it too);  busyElse(me) -> something other than the card `me` is open;  originOf(chip, card): the card grows out of its button
-// Events on window: 'pd-ask-card' (detail: the card that opened; the others fold), 'pd-ask-free' (a question ended), and the menu's 'pd-hud-card' and the list's 'pd-online-card' fold a card too.
+// Events on window: 'pd-ask-card' (detail: the card that opened; the others fold), 'pd-ask-ring' (a question began to ring), 'pd-ask-free' (a question ended), and the menu's 'pd-hud-card' and the list's 'pd-online-card' fold a card too.
 import { zone } from './hud.js';
 
 const BAR = ':root:has(#pd-ui[data-st=play] .pd-bar.hud-open)';
@@ -85,6 +85,7 @@ export function createAsk({ id, icon }) {
     card = el; el.classList.add('pd-askcard'); el.classList.remove('open'); if (el.parentNode !== c.parentNode) c.parentNode.prepend(el);
     void el.offsetWidth; on = true; opened = false; ready.add(chip); el.classList.add('on'); chip.classList.remove('open'); chip.classList.add('on'); chip.setAttribute('aria-label', label || '');
     tm.classList.remove('run'); if (ms) { ring.style.animationDuration = ms + 'ms'; void tm.offsetWidth; tm.classList.add('run'); }
+    dispatchEvent(new Event('pd-ask-ring'));   // the menu's card and the Online list, if an outside tap has them counting down, close now to make room (src/ui.js, src/online/online.js)
     soon(380);   // it rings for a moment, then the card comes out of it
   }
   function hide() {

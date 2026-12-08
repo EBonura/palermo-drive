@@ -85,8 +85,13 @@ export function createDirector(X, { slots, fares, card }) {
     if (st.mode === 'ring') drop();
     asking = { slot, x: car.x, z: car.z }; card.show({ ...o, secs: RING });
   }
+  // The way out of a card that will not close. A press on a button is only taken when update() asks the card for it on the next frame, so a card whose answer is not taken stays up with its button
+  // played (the owner saw "Arrispunni" and "No mi siḍḍia" press and the card stay, now and then; not reproduced in a headless run, so this is a net, not a known cause). Half a second after any press,
+  // if the card still shows a choice nobody took, the very same update runs once more with the last frame's arguments: the answer is taken and the card goes by its ordinary path.
+  let lastIdle = true, lastSfida = false;
+  card.onPick = () => setTimeout(() => { if (card.on() && card.picked()) update(0.001, lastIdle, lastSfida); }, 500);
   function update(dt, idle, sfida = false) {
-    held = sfida;
+    held = sfida; lastIdle = idle; lastSfida = sfida;
     if (held) { unask(); if (st.mode === 'ring') { card.hide(); drop(); } return; }
     if (asking) {
       if (!idle || Math.hypot(car.x - asking.x, car.z - asking.z) > 12) unask();   // driven away: nothing is said
