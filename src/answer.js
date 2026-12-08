@@ -2,7 +2,8 @@
 // across it, and when it is gone the request is refused, so doing nothing says no. Used by the call card (src/call-card.js, the jobs) and by the tape offer in the player (src/tapes.js).
 // It has no timer of its own: the owner polls update(dt) every frame, as the call card always did. Keys: Q accepts and E refuses (X and LB on a pad, src/gamepad.js taps them in the drive
 // context); when two of these are up at once the one made with the higher rank takes the keys, the other is answered by tap or click.
-// createAnswer({ T, rank }) -> { el, show({ yes, no, secs }), retext({ yes, no }), hide(), update(dt) -> 'yes' | 'no' | null, on() }   ('no': refused, or the time ran out)
+// createAnswer({ T, rank, onPick }) -> { el, show({ yes, no, secs }), retext({ yes, no }), hide(), update(dt) -> 'yes' | 'no' | null, on(), picked() }   ('no': refused, or the time ran out)
+//   onPick(k) is told the moment a button or key chooses; picked() says a choice is waiting for the owner's next update(dt) to take it (the call card uses both as a safety net, src/mission-director.js)
 import { esc } from './esc.js';
 import { sfx } from './sfx.js';
 
@@ -45,14 +46,14 @@ addEventListener('keydown', e => {
 
 export const answerUp = () => live.size > 0;   // a call or a tape offer is asking: E and Q are its keys, not getting out or in (src/main.js)
 
-export function createAnswer({ T, rank = 0 }) {
+export function createAnswer({ T, rank = 0, onPick }) {
   if (!styled) { styled = true; const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); }
   const el = document.createElement('div'); el.className = 'pa';
   el.innerHTML = '<button type="button" class="pa-yes"></button><button type="button" class="pa-no"><i class="pa-fill"></i></button>';
   const yes = el.querySelector('.pa-yes'), no = el.querySelector('.pa-no');
   let left = 0, secs = 1, on = false, said = null;
   const drain = () => { no.firstChild.style.transform = `scaleX(${Math.max(0, left / secs)})`; };   // (the fill is rewritten with the words, so it is looked up each time)
-  const self = { rank, press: k => { if (on && !said) { said = k; el.classList.add('pick-' + k); } } };
+  const self = { rank, press: k => { if (on && !said) { said = k; el.classList.add('pick-' + k); onPick?.(k); } } };
   yes.addEventListener('click', e => { e.stopPropagation(); self.press('yes'); });
   no.addEventListener('click', e => { e.stopPropagation(); self.press('no'); });
   function retext(o) {
@@ -72,5 +73,5 @@ export function createAnswer({ T, rank = 0 }) {
     if (left <= 0) { stop(); return 'no'; }
     return null;
   }
-  return { el, show, retext, update, hide: stop, on: () => on };
+  return { el, show, retext, update, hide: stop, on: () => on, picked: () => on && !!said };
 }

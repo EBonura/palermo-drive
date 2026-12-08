@@ -459,7 +459,7 @@ export function createOnline(env) {
   // the list does not pause the game (the owner, 21 Nov 2026: the side menu pauses, the players list does not)
   function closeList(resume = true) {
     if (!listOpen) return;
-    listOpen = false; panel.setList({ open: false });
+    listOpen = false; listOutStop(); panel.setList({ open: false });
     if (listPaused) { listPaused = false; game.hold = false; if (resume && game.state === 'pause') game.resume(); dispatchEvent(new Event('pd-state')); }
   }
   function toggleList() {
@@ -506,7 +506,18 @@ export function createOnline(env) {
     game.goTo(it.x, it.z);
   }
   const panel = createPanel({ zone: zone('social'), onTalk: toggleWheel, onList: toggleList, onGo: joinPlayer, onRetry: () => { link.ask(); if (listOpen) panel.setList(listView(performance.now())); } });
-  addEventListener('pointerdown', e => { if (listOpen && !panel.root.contains(e.target)) closeList(); }, true);   // a tap anywhere else folds the list away (and still does what it was for: the pads keep driving)
+  // A tap anywhere else does not fold the list away at once (the owner, 8 Dec 2026): the first one starts a LIST_OUT_MS countdown and the list goes when it runs out, and the game still gets the tap
+  // (the pads keep driving). Later taps outside leave the countdown alone, they do not push the end further away; a press on the list itself cancels it, and the list then stays until something
+  // closes it (the capsule again, Escape, the menu's card, the pause). Whatever else opens (a question's card, a call that rings, the menu's card) closes it at once to make room.
+  const LIST_OUT_MS = 10000;
+  let listOutT = 0;
+  const listOutStop = () => { clearTimeout(listOutT); listOutT = 0; };
+  addEventListener('pointerdown', e => {
+    if (!listOpen) return;
+    if (panel.root.contains(e.target)) { listOutStop(); return; }
+    if (!listOutT) listOutT = setTimeout(() => { listOutT = 0; closeList(); }, LIST_OUT_MS);
+  }, true);
+  for (const ev of ['pd-ask-card', 'pd-ask-ring']) addEventListener(ev, () => { if (listOpen && (ev === 'pd-ask-card' || listOutT)) closeList(); });
   // T opens and closes it, 1 to 8 pick, Escape closes: in the capture phase, ahead of the game's own handler (src/ui.js adds its listener later)
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;

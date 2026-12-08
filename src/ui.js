@@ -953,14 +953,25 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   let hudT = 0;
   const hudRing = bar.querySelector('.pd-bring');
   const hudArm = (ms = 7000) => { clearTimeout(hudT); hudT = setTimeout(() => hudOpen(false), ms); };
+  // A tap outside the card does not shut it at once (the owner, 8 Dec 2026): it starts a HUD_OUT_MS countdown and the card goes when that runs out, so a thumb that lands on the game while
+  // the player is still reading Opzioni does not take it away. hudOut says that countdown is the one running; the first outside tap starts it and the later ones leave it alone (they do not
+  // push the end further away), a press on the card itself puts the card back on its ordinary few seconds without a tap (hudArm). Whatever else opens (the menu's pause, the Online list, a
+  // question's card, a call that rings) closes it at once to make room: those all go through hudOpen(false) below.
+  const HUD_OUT_MS = 10000;
+  let hudOut = false;
   function hudOpen(on, ms) {
-    on = !!on && game.state === 'play'; clearTimeout(hudT);
+    on = !!on && game.state === 'play'; clearTimeout(hudT); hudOut = false;
     const was = bar.classList.contains('hud-open'); bar.classList.toggle('hud-open', on); menuBtn.setAttribute('aria-expanded', String(on));
     if (on) { hudArm(ms); if (!was) { dispatchEvent(new Event('pd-hud-card'));   // the Online card folds (src/online/panel.js): one card at a time
       hudRing.classList.remove('go'); void hudRing.offsetWidth; hudRing.classList.add('go'); } }
   }
-  bar.addEventListener('click', () => { if (bar.classList.contains('hud-open')) hudArm(); });   // a tap on the card keeps it open
-  addEventListener('pointerdown', e => { if (bar.classList.contains('hud-open') && !bar.contains(e.target)) hudOpen(false); }, true);
+  bar.addEventListener('click', () => { if (bar.classList.contains('hud-open')) { hudOut = false; hudArm(); } });   // a tap on the card keeps it open
+  addEventListener('pointerdown', e => {
+    if (!bar.classList.contains('hud-open')) return;
+    if (bar.contains(e.target)) { if (hudOut) { hudOut = false; hudArm(); } return; }   // a press on the card cancels the countdown
+    if (!hudOut) { hudOut = true; hudArm(HUD_OUT_MS); }   // outside: the countdown starts (and the game gets the tap, as before: the capture phase never stops it)
+  }, true);
+  for (const ev of ['pd-ask-card', 'pd-ask-ring']) addEventListener(ev, () => { if (bar.classList.contains('hud-open') && (ev === 'pd-ask-card' || hudOut)) hudOpen(false); });   // a question's card opened (src/hud-ask.js), or one rings while the countdown runs: room is made at once
   const quitSub = screens.options.querySelector('.pd-quitsub');
   screens.options.querySelector('.pd-qfull').hidden = !canFull;
   let lastStation = '';
