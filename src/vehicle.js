@@ -446,8 +446,11 @@ export function createVehicle(env) {
     if (nosWant && !nosFree) car.nos = Math.max(0, car.nos - dt / T.nosTime);
     else {
       const sp01 = clamp(vf / (28 * SS), 0, 1);
-      if (car.nos < 1) car.nos = Math.min(1, car.nos + (T.nosSpeedFill * sp01 + T.nosDriftFill * d * clamp(sa / T.nosDriftSlip, 0, 1) * clamp(vf / T.nosDriftV, 0, 1)) * (T.styleK || 1) * dt);
+      const dFill = T.nosDriftFill * d * clamp(sa / T.nosDriftSlip, 0, 1) * clamp(vf / T.nosDriftV, 0, 1);
+      car.nosCharge = car.nos < 1 && dFill > 0.08;   // the bar glows pink while a drift is filling it (src/ui.css .nosbar.charge)
+      if (car.nos < 1) car.nos = Math.min(1, car.nos + (T.nosSpeedFill * sp01 + dFill) * (T.styleK || 1) * dt);
     }
+    if (nosWant && !nosFree) car.nosCharge = false;
 
     // rebuild world velocity after the drive forces
     car.vx = sn * vf + cs * vl; car.vz = cs * vf - sn * vl;
@@ -1271,6 +1274,7 @@ export function createVehicle(env) {
     nosEl.classList.toggle('on', car.nosAmt > 0.3);
     nosEl.classList.toggle('low', car.nos < 0.15 && car.nosAmt < 0.3);
     nosEl.classList.toggle('full', car.nos > 0.995);
+    nosEl.classList.toggle('charge', !!car.nosCharge);
     return car.onFoot ? _actorPosition.set(car.x, groundY(car.x, car.z) + (car.deck || 0), car.z) : g.position;
   }
   let smokeAcc = 0;
