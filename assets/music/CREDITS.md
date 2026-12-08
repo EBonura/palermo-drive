@@ -121,6 +121,7 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | Reggaeby (`shakalab-reggaeby`) | Shakalab feat. Sud Sound System (prod. Haz) | https://www.youtube.com/watch?v=S1SzKoyg1PQ, chosen by the crew for the game and its dancehall on 6 December 2026 (also plays at the Shakalab dancehall, src/dancehall.js) |
 | Nemmeno Un Secondo (`tina-scarlet-nemmeno-un-secondo`) | Tina Scarlet | WAV file sent by email for Palermo Drive, forwarded to the game's author on 7 December 2026 |
 | Path (`ryox-path`) | RyoX | MP3 from the album "If you can't put your feelings into words, then we'll say goodbye", sent by the artist for Palermo Drive on 7 December 2026 (also the music of the Aggiornamento #2 teaser) |
+| Portrait (`alex-vecchietti-portrait`) | Alex Vecchietti (written by Alex Vecchietti, from the album OBLIO, Retro Reverb Records, 2025) | MP3 sent by the artist for Palermo Drive, with his permission by email, on 8 December 2026 |
 
 ## Cassette (The Sicilian Wanderer)
 

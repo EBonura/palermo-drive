@@ -214,6 +214,7 @@ Music from Palermo. Re-encoded for the web and loudness normalised.
 | Prima che il cielo si chiuda | Kid Gamma |  | WAV file sent by the artist |
 | Nemmeno Un Secondo | Tina Scarlet |  | WAV file sent by email |
 | Path | RyoX |  | MP3 sent by the artist |
+| Portrait | Alex Vecchietti |  | MP3 sent by the artist |
 | Reggaeby | Shakalab feat. Sud Sound System (prod. Haz) |  | Chosen by the crew for the game |
 
 ## The Sicilian Wanderer
