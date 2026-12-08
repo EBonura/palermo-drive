@@ -139,7 +139,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (!on) { r.on = false; return; }
     if (!r.on) { r.on = true; r.t0 = r.t1 = t; fn(); } else if (t - r.t0 > 380 && t - r.t1 > 120) { r.t1 = t; fn(); }
   }
-  let lastCtx = '', lastT = 0, slide = false, eatA = false, eatB = false, eatRB = false, wasMode = '';
+  let lastCtx = '', lastT = 0, eatA = false, eatB = false, eatRB = false, wasMode = '';
   const held = {};   // a button with two uses: let go soon and it is the first, kept down it is the second
   function shortLong(k, on, t, short, long) {
     const h = held[k];
@@ -183,9 +183,9 @@ export function setupGamepad({ game, car, turnFootView }) {
       }
       hold('KeyA', !car?.onFoot && ax < -0.3); hold('KeyD', !car?.onFoot && ax > 0.3);
       hold('KeyW', car?.onFoot ? ay < -0.3 : b(7)); hold('KeyS', car?.onFoot ? ay > 0.3 : b(6));
-      // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it also locks the rear wheels, to slide the corner
-      slide = b(6) && car && car.vf > 7 && Math.abs(ax) > (slide ? 0.35 : 0.55);
-      hold('Space', slide || (!!car?.onFoot && a0));
+      // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it slides the corner. That rule now lives in src/vehicle.js for every
+      // controller (the one brake, brakeKey there), so here LT only holds S, and Space is A's jump on foot
+      hold('Space', !!car?.onFoot && a0);
       hold('ShiftLeft', car?.onFoot ? b(7) : a0); hold('KeyH', b1 && !car?.onFoot); hold('KeyF', car?.onFoot ? b(2) && !answerUp() : b(5) && !eatRB);   // RT runs on foot; A jumps
       // X answers a call or a tape offer, in the car or on foot. With nothing asking it punches on foot, and in the car opens the doors (kept down: bonnet and boot)
       if (X && answerUp()) tap('KeyQ');
