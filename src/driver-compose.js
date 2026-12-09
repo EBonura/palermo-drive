@@ -8,8 +8,9 @@
 //   const out = await compose(spec);           { sit, idle, walk[4] }: front/side/back 64x64 RGBA frames for the seat, idle portrait and walk cycle
 import * as X from '../assets/peds/lpc/extras.js';
 import { setPalettes, ramp } from '../assets/peds/lpc/ramps.js';
+import { assetUrl } from './core/asset-url.js';
 
-const BASE = new URL('../assets/peds/lpc/driver/', import.meta.url).href, FRAME = 64, ROW = { back: 0, left: 1, front: 2 }, DIRS = ['front', 'left', 'back'];
+const BASE = assetUrl('peds/lpc/driver/'), FRAME = 64, ROW = { back: 0, left: 1, front: 2 }, DIRS = ['front', 'left', 'back'];
 let manifest = null, loading = null;
 const sheets = new Map();   // 'rel/anim' -> Promise of { data, w, h } or null
 

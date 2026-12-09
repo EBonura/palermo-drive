@@ -24,6 +24,7 @@ import { PAY_X } from './economy.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
 import { getRadio } from './radio.js';
 import { esc } from './esc.js';
+import { assetUrl } from './core/asset-url.js';
 
 // ---- the settings
 const YEAR = 2010;
@@ -43,7 +44,7 @@ const KNOCK_DV = 4, KNOCK_COST = 2.5, KNOCK_MAX = 25;   // a knock: a loss of sp
 const GUITAR_FLOOR = 0.25;                          // the share of the pay that a wrecked guitar still brings
 const BANDMATES = ['metal_long', 'metal_leather', 'metal_vest', 'metal_bald'];   // the look of the bandmate on the kerb (the metal cast of assets/peds/sprites.js)
 const CROWD = ['metal_f', 'metal_f2', 'metal_long', 'metal_leather', 'nightgirl', 'nightboy', 'glam1', 'glam2', 'nightgirl2', 'metal_vest', 'hooded', 'nightboy2'];   // the queue
-const CLIP = new URL('../assets/audio/mercato.m4a', import.meta.url).href;   // the market's voices (CC0, assets/CREDITS.md), muffled: a crowd behind a wall
+const CLIP = assetUrl('audio/mercato.m4a');   // the market's voices (CC0, assets/CREDITS.md), muffled: a crowd behind a wall
 
 // ---- the words (DRAFT Palermitan for the owner, see the top)
 const CARD = [   // the guitarist on the call card

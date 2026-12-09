@@ -12,6 +12,7 @@ import { sfx } from './sfx.js';
 import { zone } from './hud.js';
 import { createAnswer } from './answer.js';
 import { chips, busyElse as otherOpen, originOf } from './hud-ask.js';
+import { assetUrl } from './core/asset-url.js';
 
 const FACE_PX = 27, FACE_TOP = 7, FACE_LEFT = 5.5, CELL_W = 38;   // the face: a square of the top of the front idle cell (the cell is CELL_W wide, the head in its middle)
 const COND = "'Barlow Condensed','Arial Narrow',system-ui,sans-serif";
@@ -116,7 +117,7 @@ export function createCallCard({ T, eur }) {
 
   // the faces: the atlas index, fetched once, the first time a call rings
   let index = null, asked = false, wantPed = null;
-  const base = new URL('../assets/peds/lpc/', import.meta.url).href;
+  const base = assetUrl('peds/lpc/');
   function paint(ped) {
     wantPed = ped;
     if (!index) { if (!asked) { asked = true; fetch(base + 'index.json').then(r => r.json()).then(j => { index = j; paint(wantPed); }).catch(() => {}); } face.style.backgroundImage = 'none'; return; }

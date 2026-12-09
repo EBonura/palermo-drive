@@ -17,7 +17,8 @@ import { drawIcon, ICON_COLOR } from './map-icons.js';   // the same icons as th
 import { vp } from './viewport.js';
 import { zoneOutline, trouble, TUNE } from './danger.js';
 import { SUCA_TAGS } from './suca-tags.js';   // the 800 wall tags (src/suca.js), shown on demand   // the quarter that has its eyes on you, filled (the same as on the minimap)
-const ASSET = new URL('../assets/ui/startmap.json', import.meta.url).href;
+import { assetUrl } from './core/asset-url.js';
+const ASSET = assetUrl('ui/startmap.json');
 const CELL = 1000;                     // metres per road/area cell
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const OPEN_SPAN = 6000;               // metres across the shorter side of the map when it opens

@@ -6,6 +6,7 @@
 // The pictures are one strip, assets/textures/detail/palermo.png (source: tools/textures/gen.py); until it has loaded every layer is 1.0 (nothing).
 // ?detail=off: none of it (src/city-surface.js reads DETAIL_ON).
 import * as THREE from 'three';
+import { assetUrl } from './core/asset-url.js';
 
 const QS = new URLSearchParams(location.search);
 export const DETAIL_ON = QS.get('detail') !== 'off' && QS.get('msurf') !== 'off';
@@ -26,6 +27,6 @@ export function detailTexture() {
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
     data.set(g.getImageData(0, 0, DS, DS * DETAIL_LAYERS).data); t.needsUpdate = true;
   };
-  img.src = new URL('../assets/textures/detail/palermo.png', import.meta.url).href;
+  img.src = assetUrl('textures/detail/palermo.png');
   TEX = t; return t;
 }

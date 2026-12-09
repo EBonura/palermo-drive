@@ -4,9 +4,10 @@
 // throw up their arms with the scarf (pose 1); while the lapa is on the pitch (crowdState.hype, set by src/stadium.js) they all jump and cheer. Lit like the rest of the scene (Lambert).
 import * as THREE from 'three';
 import { TIFOSI } from '../assets/peds/lpc/tifosi.js';
+import { assetUrl } from './core/asset-url.js';
 
 export const crowdState = { hype: 0, seats: [] };   // seats: a few positions in the stands for the chant balloons (src/stadium.js)
-const URL_PNG = new URL('../assets/peds/lpc/tifosi.png', import.meta.url).href;
+const URL_PNG = assetUrl('peds/lpc/tifosi.png');
 const SCALE = 0.85, ROW = 1.0, SPACE = 1.05, FILL = 0.6, FILL_CURVA = 0.92;   // the fan is the crowd's person at this scale; rows 1 m up the slope, a fan every 1.05 m along them; the share of seats taken (the Curva Nord is packed)
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const lerp3 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];

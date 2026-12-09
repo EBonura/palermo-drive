@@ -10,6 +10,7 @@
 // volume only (menus sound the same paused), 'world' also follows the radio's duck (quieter under the pause menu and the title).
 // No node is made per frame: a one-shot makes its few nodes when it plays and they end by themselves, a bed makes its nodes once and is unplugged
 // after two seconds at zero. Each cue has a minimum gap, so a pile of bins is a few clangs and not forty.
+import { assetUrl } from './core/asset-url.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 let getRadio = () => null, ctx = null, ui = null, world = null, noiseBuf = null, vol0 = -1, duck0 = -1;
 const lastAt = {}, beds = {};
@@ -113,7 +114,7 @@ const CUES = {
 // ---- recordings (assets/audio, credits in assets/CREDITS.md): fetched and decoded when first wanted; a one-shot asked for before its file is in plays as soon as it is, if that is within a second ----
 const FILES = { 'jingle-start': 'jingle-start.m4a', 'jingle-win': 'jingle-win.m4a', 'jingle-fail': 'jingle-fail.m4a', 'crash-light': 'crash-light.m4a', 'crash-heavy1': 'crash-heavy1.m4a', 'crash-heavy2': 'crash-heavy2.m4a', glass1: 'glass1.m4a', glass2: 'glass2.m4a', 'wood-break': 'wood-break.m4a', bags1: 'bags1.m4a', bags2: 'bags2.m4a', bonk1: 'bonk1.m4a', bonk2: 'bonk2.m4a', 'bin-metal': 'bin-metal.m4a', 'sign-metal': 'sign-metal.m4a', 'pole-metal': 'pole-metal.m4a', 'rail-metal': 'rail-metal.m4a', slap: 'slap.m4a', 'tram-bell': 'tram-bell.m4a', 'church-bell': 'church-bell.m4a', rain: 'rain.m4a', sea: 'sea.m4a', cicadas: 'cicadas.m4a' };
 const any = (...a) => a[(Math.random() * a.length) | 0];
-const urlOf = file => new URL('../assets/audio/' + file, import.meta.url).href;
+const urlOf = file => assetUrl('audio/' + file);
 const bufs = {}, loads = {};
 function load(key) {
   if (bufs[key]) return Promise.resolve(bufs[key]);

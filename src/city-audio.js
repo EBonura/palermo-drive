@@ -13,9 +13,10 @@ import { createNotes } from './pub-notes.js';
 import { garage } from './garage.js';
 import { getLang } from './lang.js';
 import { MARKETS } from './markets-data.js';
+import { assetUrl } from './core/asset-url.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const url = name => new URL('../assets/audio/' + name + '.m4a', import.meta.url).href;
+const url = name => assetUrl('audio/' + name + '.m4a');
 const HORN_CLIPS = { beep1: [0, 0.28], beep2: [0.53, 0.6], beep3: [1.38, 0.65], long: [2.28, 2.3], angry1: [4.83, 1.85], angry2: [6.93, 3.15], musical: [10.33, 2.9] };   // [start, seconds] in horns.m4a
 const CLIPS = ['beep2', 'beep3', 'long', 'angry1', 'angry2'];
 const PASSES = 6, HORNS = 4, TICK = 0.1;

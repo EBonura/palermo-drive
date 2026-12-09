@@ -4,8 +4,9 @@
 // createFriends({ tint(x, z, out), day }) returns { group, update(sec), dispose() }; tint is the room's baked light at a spot, so the sprites sit in the room's lighting.
 import * as THREE from 'three';
 import { canvasTex, soft } from './garage-kit.js';
+import { assetUrl } from './core/asset-url.js';
 
-const BASE = new URL('../assets/peds/lpc/', import.meta.url).href;
+const BASE = assetUrl('peds/lpc/');
 // x, z: where they stand; face: the way they look (radians from +z towards +x); beat(sec): which of the two poses is shown
 const PEOPLE = [
   { id: 'mechanic', x: -3.1, z: -1.5, face: -Math.PI / 2, beat: t => (t % 1.7) < 0.85 ? 0 : 1 },

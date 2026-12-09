@@ -38,6 +38,7 @@ import { createPedAtlas } from '../assets/peds/atlas.js';
 import { LK } from '../assets/peds/model.js';
 import { sfx } from './sfx.js';
 import { WX } from './weather.js';   // rain: people hurry and stop less (the street's day)
+import { assetUrl } from './core/asset-url.js';
 const boing = k => sfx('boing', Math.min(1, k));   // (update() has a local called sfx)
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
 
@@ -497,7 +498,7 @@ export function createPedestrians(env) {
   // ======================================================================== sprite rendering
   let rendererRef = null;                                  // the renderer reaches us through onBeforeRender (main.js does not hand it over); atlas uploads wait for it
   const NEAR_CELLS = params.has('pednear') ? Math.max(0, +params.get('pednear') | 0) * 16 : (matchMedia('(pointer: coarse)').matches ? 136 : 238);   // near atlas size in cells (about 16 per person); ?pednear=n people
-  const atlas = LPC ? createLpcAtlas(VARIANTS, new URL('../assets/peds/lpc/', import.meta.url).href) : createPedAtlas(VARIANTS, { nearCells: Math.max(NEAR_CELLS, 18) });
+  const atlas = LPC ? createLpcAtlas(VARIANTS, assetUrl('peds/lpc/')) : createPedAtlas(VARIANTS, { nearCells: Math.max(NEAR_CELLS, 18) });
   const hasNear = !LPC && NEAR_CELLS > 0;
   const farSz = atlas.farSz || new THREE.Vector2(atlas.farW, atlas.farH);
   stats.atlas = atlas.stats;

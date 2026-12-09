@@ -28,6 +28,7 @@ import { stampLetters } from './signage/controls.js';
 import { parkingBayFits, parkingBays, parkingLotBays } from './signage/parking.js';
 import { AMAT_STREETS } from './signage/amat-streets.js';   // the streets the AMAT zone orders make paid: procedural blue goes on these only
 import { reservedCorridors, carIntersectsReservedCorridors } from './signage/reserved-lanes.js';
+import { assetUrl } from './core/asset-url.js';
 
 const signageParams = new URLSearchParams(location.search);
 const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
@@ -917,7 +918,7 @@ if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
 // The 2D plants (SPRITES): a cut-out picture on a quad that always faces the camera but stays upright (the instance gives
 // the foot and the size; the quad is laid out along the screen's right and the world's up). Lit as the ground it stands on (normal up), and it throws no shadow.
 function spriteMaterial() {
-  const map = new THREE.TextureLoader().load(new URL('../assets/textures/sprites/scrub.png', import.meta.url).href);
+  const map = new THREE.TextureLoader().load(assetUrl('textures/sprites/scrub.png'));
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 2;   // filtered, soft-edged: painted like the trees' leaf cards (src/tree-detail.js), not pixel art
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.35, roughness: 1, metalness: 0 });
   m.onBeforeCompile = sh => {

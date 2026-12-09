@@ -27,6 +27,7 @@ import { sfx } from './sfx.js';
 import { STATIONS } from './radio.js';   // the radio's stations, for the Options row
 import { eur } from './money.js';
 import { setupPress, pressBlocker, echo } from './press.js';   // every press shows it was taken (src/press.js)   // one way to write money (src/money.js)
+import { assetUrl } from './core/asset-url.js';
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
@@ -1551,7 +1552,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   }
   function loadAssetCredits() {
     if (assetsLoaded) return; assetsLoaded = true;
-    let url; try { url = new URL('../assets/CREDITS.md', import.meta.url); } catch (e) { url = 'assets/CREDITS.md'; }
+    let url; try { url = assetUrl('CREDITS.md'); } catch (e) { url = 'assets/CREDITS.md'; }
     fetch(url).then(r => r.ok ? r.text() : Promise.reject(r.status)).then(md => { assetsHTML = creditsMarkdown(md, new URL(url, location.href)); buildCredits(); })
       .catch(() => { assetsLoaded = false; });
   }
