@@ -17,6 +17,7 @@ import { zone } from './hud.js';
 import { li as langIdx } from './lang.js';   // one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
 import { createCanotti } from './police-canotti.js';   // the police boats that go after a lapa on its floats (the cars stop at the shore)
+import { memorialHush } from './albero-falcone.js';   // the siren goes quiet at the memorials, as the radio does
 import { createHeli } from './police-heli.js';   // the helicopter that goes after a lapa flying away on its wings
 
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // Math.hypot boxes a number per call (docs/PERF.md)
@@ -377,7 +378,9 @@ export function createPolice(env, T) {
   function sirenUpdate(near, pan) {
     lastUpd = performance.now();
     const c = au.ctx; if (!c || c.state !== 'running' || !au.osc) return;
-    const now = c.currentTime, g = au.vol > 0 && near < 1e8 ? Math.pow(clamp(1 - near / 170, 0, 1), 1.6) : 0;
+    // at a memorial (the Albero Falcone, Via D'Amelio, the stelae) the siren falls silent like the radio, fading back in past HUSH_OUT (the owner, 8 Dec 2026: "very annoying" there)
+    const hushK = 1 - memorialHush(camera.position.x, camera.position.z);
+    const now = c.currentTime, g = au.vol > 0 && near < 1e8 ? Math.pow(clamp(1 - near / 170, 0, 1), 1.6) * hushK : 0;
     au.gain.gain.setTargetAtTime(g * 0.8, now, 0.1);
     au.osc.frequency.setTargetAtTime((time % 1.1) < 0.55 ? 740 : 560, now, 0.025); // the Italian two-tone "ni-no"
     if (au.pan.pan) au.pan.pan.setTargetAtTime(clamp(pan, -0.8, 0.8), now, 0.12);
