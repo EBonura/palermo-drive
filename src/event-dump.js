@@ -34,7 +34,7 @@ export function createDumpEvents(X, dump) {
     if (e.cit < 0 || !pedestrians.info(e.cit)) e.cit = pedestrians.spawnScripted('tuta', car.x + Math.cos(car.th) * 2.6, car.z - Math.sin(car.th) * 2.6);
     if (e.cit >= 0) { pedestrians.face(e.cit, car.x, car.z); pedestrians.setBounce?.(e.cit, true); }
     X.calls.hideBeacon(); X.setPhase('give'); dump.hold(true); dump.state.lip = 0; token++;
-    hud.toast(T("Bbajecca a munnizza!", 'Throw yourself in the rubbish!'), T('Discarica ri Bellolampo', 'Bellolampo landfill'));
+    hud.toast(T("Bbajeccati nna munnizza!", 'Throw yourself in the rubbish!'), T('Discarica ri Bellolampo', 'Bellolampo landfill'));
   }
   function begin() {
     const R = X.ROUTES.dump[0], r = rim();
@@ -46,7 +46,7 @@ export function createDumpEvents(X, dump) {
   function win() {   // the lapa is in the pit
     e.phase = 'fall'; e.fallT = 0; X.setPhase('done');   // 'done': no leash, no arrow
     X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; } X.guide.off(); X.aim(0, 0, false);
-    hud.toast(T('Bbajecca!', 'Throw yourself!'), '');
+    hud.toast(T('Bbajeccati!', 'Throw yourself!'), '');
     say(pick(DL.fall), X.driverPos, 0.1);
   }
   function updateE(dt) {
@@ -63,7 +63,7 @@ export function createDumpEvents(X, dump) {
       e.left -= dt;
       const r = rim();
       if (dump.inPit()) { win(); return; }
-      if (!e.atYard && inYard()) { e.atYard = true; hud.toast(T('Bbajecca!', 'Throw yourself in!'), T('Ḍḍà ’n funnu', 'Down there')); say(pick(DL.rim), X.driverPos, 0.6); }
+      if (!e.atYard && inYard()) { e.atYard = true; hud.toast(T('Bbajeccati!', 'Throw yourself in!'), T('Aḍḍabbanna', 'Over there')); say(pick(DL.rim), X.driverPos, 0.6); }
       if (e.left <= 0) { finish(false, 'late'); return; }
       if (e.atYard) X.aim(PIT.x, PIT.z, true); else X.aim(r.x, r.z, true);
       hud.set({ label: label(), title: e.atYard ? T('A vasca', 'The cell') : T('Discarica ri Bellolampo', 'Bellolampo landfill'), sub: dist(e.atYard ? PIT.x : r.x, e.atYard ? PIT.z : r.z), time: mmss(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: e.atYard ? { x: PIT.x, z: PIT.z } : r });
@@ -73,7 +73,7 @@ export function createDumpEvents(X, dump) {
       e.fallT += dt;
       e.mom += (1 - e.mom) * Math.min(1, dt / MOMENT_T * 3); moment(e.mom);
       X.aim(0, 0, false);
-      hud.set({ label: label(), title: T('Bbajecca!', 'Throw yourself!'), sub: '', time: '', frac: null, target: null });
+      hud.set({ label: label(), title: T('Bbajeccati!', 'Throw yourself!'), sub: '', time: '', frac: null, target: null });
       const dep = dumpDepth(car.x, car.z), onFloor = dep >= FLOOR_D - 2 && !F.air;
       if (onFloor) { e.floorT = (e.floorT || 0) + dt; if (!e.floorSaid) { e.floorSaid = true; say(pick(DL.land), X.driverPos, 0.7); } }
       if ((onFloor && e.floorT > STAY_T) || e.fallT > FALL_MAX || (e.fallT > 3.4 && !F.air && dep >= dump.IN_PIT)) finish(true);
@@ -93,7 +93,7 @@ export function createDumpEvents(X, dump) {
     e.phase = 'done'; X.setPhase('done'); X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; } X.guide.off();
     if (!ok) {
       e.thanks = 3.6;
-      hud.result(`<h3>${T('Taiddu assai!', 'Far too late!')}</h3><div class="row"><span>${T('A munnizza s’a pigghiau n’autru', 'Somebody else took the rubbish')}</span></div>`, 3);
+      hud.result(`<h3>${T('Truappu taiddi!', 'Too late!')}</h3><div class="row"><span>${T('N’avutru cristianu si pigghiò a munnizza', 'Somebody else took the rubbish')}</span></div>`, 3);
       say(pick(DL.fail), X.driverPos, 0.4); return;
     }
     const jumped = F.lip >= JUMP_V, base = (10 + Math.round(e.len / 500)) * PAY_X, bonus = Math.round(6 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2, jump = jumped ? 3 * PAY_X : 0, total = base + bonus + jump;
@@ -103,7 +103,7 @@ export function createDumpEvents(X, dump) {
       <div class="row"><span>${what}</span><span></span></div>
       <div class="row"><span>${T('Sì nta munnizza finu ô coḍḍu', 'Neck deep in the rubbish')}</span><span></span></div>
       <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(base)}</span></div>
-      ${bonus ? `<div class="row"><span>${T('Priestu!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
+      ${bonus ? `<div class="row"><span>${T('Arriminati!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
       ${jump ? `<div class="row"><span>${T('Sautu', 'Jump')}</span><span>+ ${eur(jump)}</span></div>` : ''}
       <div class="row tot"><span>${T('Totale', 'Total')}</span><span>${eur(total)}</span></div>`, CARD_T);
     hud.burst();

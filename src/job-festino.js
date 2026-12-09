@@ -59,8 +59,8 @@ const L = {
   late: ['Ma unni stai jennu?! Stamu muriennu!', 'Where are you going?! We are dying!'],
   toast: ['U Fistinu râ Santuzza', 'Festino of Santa Rosalia'],
   toastSub: ['U carru camina pû Cassaru tutta a nuttata', 'The float walks the Cassaro all night'],
-  fare: ['Cuoisa', 'Fare'], tipQ: ['Mancia lesta', 'Speed tip'], total: ['Tutali', 'Total'],   // the owner's words of src/event-fares.js
-  timeUp: ['Tiempu scadutu!', 'Time is up!'], noPay: ['I passiggeri scinnunu e un pàganu', 'The passengers get out and do not pay'],   // the owner's words of src/event-fares.js
+  fare: ['Cuoissa', 'Fare'], tipQ: ['Mancia veloce', 'Speed tip'], total: ['Tutali', 'Total'],   // the owner's words of src/event-fares.js
+  timeUp: ['Tiempu finutu!', 'Time is up!'], noPay: ['I passiggeri scinnunu e un pàganu', 'The passengers get out and do not pay'],   // the owner's words of src/event-fares.js
 };
 const LOOKS = ['nonno', 'signora', 'signora2', 'coppola', 'ragazzo', 'ragazzo2', 'borsa', 'shopper', 'teen'];   // who may be taken ill (cast ids of src/event-calls.js LOCAL_POOL)
 

@@ -415,7 +415,7 @@ export default function setup(X) {
   addEventListener('pd-gang-beaten', () => {
     const lv = dangerAt(car.x, car.z), purse = PURSE[Math.max(0, lv - 1)] || 5;
     dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: purse } }));
-    hud.result(`<h3>${esc(T('U quaitteri ti rispetta', 'The quarter respects you'))}</h3>
+    hud.result(`<h3>${esc(T('U quaitteri ti rispiatta', 'The quarter respects you'))}</h3>
       <div class="row"><span>${esc(T('I picciotti si nni ieru', 'The picciotti went home'))}</span><span></span></div>
       <div class="row tot"><span>${esc(T('Pìcciuli', 'Pay'))}</span><span>${esc(eur(purse))}</span></div>`, 4.5);
     hud.burst?.();

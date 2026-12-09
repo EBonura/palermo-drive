@@ -50,9 +50,9 @@ const CSS = `
 // the words of the gang row, by stage: DRAFT Palermitan for the owner to correct, then the English (one language at a time, src/lang.js)
 const WORDS = {
   // short enough for the capsule's row on a phone (they were cut off): the bar under them tells the rest
-  1: ['TI SINTIERU', 'THEY HEARD YOU'],
-  2: ['TI TALÌANU', 'THEY\'RE WATCHING'],
-  3: ['TI CÌRCANU!', 'THEY\'RE HUNTING!'],
+  1: ['TI N\'TISIRU', 'THEY HEARD YOU'],
+  2: ['TI STANNU TALÌANNU', 'THEY\'RE WATCHING YOU'],
+  3: ['TI STANNU CÌRCANNU!', 'THEY\'RE LOOKING FOR YOU!'],
   4: ['NIESCI!', 'GET OUT!'],
   safe: ['TI SAIBBASTI!', 'YOU MADE IT!'],
 };

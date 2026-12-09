@@ -37,7 +37,7 @@ export function createPennaEvents(X) {
   const home = [];   // brothers walking back to the kerb after an ending: { id, slot }
   const hold = on => { if (on !== held) { held = on; vehicle.holdSim?.(on); } if (on) { car.vx = car.vz = car.vf = 0; if ('w' in car) car.w = 0; } };   // on the spot: no speed left on the gauge either (as the police's busted hold)
   const headOf = id => () => { const i = pedestrians.info(id); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: X.groundAt(car.x, car.z) + 2.4, z: car.z }; };
-  const wallet = () => { const c = garage.cash; return { t: T('Purtafogghiu ', 'Wallet ') + eur(c), neg: c < 0 }; };
+  const wallet = () => { const c = garage.cash; return { t: T('Puittafuagghiu ', 'Wallet ') + eur(c), neg: c < 0 }; };
   const fwd = () => [Math.sin(car.th), Math.cos(car.th)], side = () => [Math.cos(car.th), -Math.sin(car.th)];   // side: across the lapa (its left)
   // how far a point is from the lapa's centre line
   const lapaDist = (x, z) => {
@@ -71,7 +71,7 @@ export function createPennaEvents(X) {
     for (const b of e.bros) { pedestrians.face(b.id, car.x, car.z); b.crumb = 0; }
     if (e.bros[0]) say(PL.refuse[0], headOf(e.bros[0].id), 0);
     if (e.bros[1]) say(PL.refuse[1], headOf(e.bros[1].id), 0.7);
-    hud.toast(T('Scappa!', 'Get away!'), T('Si ti tuccanu, ti fiàimmanu', 'If they touch you, they stop you'), true);
+    hud.toast(T('Scappuatta!', 'Get away!'), T('Si ti tuccanu, ti fiàimmanu', 'If they touch you, they stop you'), true);
   }
 
   function pay() {
@@ -93,7 +93,7 @@ export function createPennaEvents(X) {
     const [rx, rz] = side();
     e.bros.forEach((x, k) => { if (x !== b) pedestrians.walkTo(x.id, car.x + rx * (k % 2 ? 2 : -2), car.z + rz * (k % 2 ? 2 : -2), 6); else pedestrians.face(x.id, car.x, car.z); });
     hud.toast(T('Pigghiatu!', 'Caught!'), T('A pinna a paghi u stissu', 'You pay for the pen all the same'), true);
-    card(T('A pinna, u stissu', 'The pen, all the same'), took, T("T’aggranfaru!", 'Caught!'));
+    card(T('A pinna, u stissu', 'The pen, all the same'), took, T("Ti pigghiaru!", 'Caught!'));
     e.endT = Math.max(CAUGHT_HOLD, CARD_T) + 0.4;
   }
 
@@ -102,10 +102,10 @@ export function createPennaEvents(X) {
     let best = null, bd = 1e9; for (const b of e.bros) { const i = pedestrians.info(b.id); if (!i) continue; const d = Math.hypot(i.x - car.x, i.z - car.z); if (d < bd) { bd = d; best = b; } }
     if (best && bd < 70) say(pick(PL.escaped), headOf(best.id), 0.1);
     for (const b of e.bros) { const i = pedestrians.info(b.id); if (i) pedestrians.walkTo(b.id, i.x, i.z, 1); }   // they stop where they are, out of breath
-    hud.toast(T('Scappasti!', 'You got away!'), T('A pinna arresta a iḍḍi', 'They keep their pen'));
-    hud.result(`<h3>${esc(T('Scappasti!', 'You got away!'))}</h3>
+    hud.toast(T('Tinni scapputtaisti!', 'You got away!'), T('A pinna arresta a iḍḍi', 'They keep their pen'));
+    hud.result(`<h3>${esc(T('Tinni scapputtaisti!', 'You got away!'))}</h3>
       <div class="row"><span>${esc(PENNA_TITLE)}</span><span>${esc(T('a mani vacanti', 'empty-handed'))}</span></div>
-      <div class="row tot"><span>${esc(T('Purtafogghiu', 'Wallet'))}</span><span class="${garage.cash < 0 ? 'neg' : ''}">${eur(garage.cash)}</span></div>`, CARD_T);
+      <div class="row tot"><span>${esc(T('Puittafuagghiu', 'Wallet'))}</span><span class="${garage.cash < 0 ? 'neg' : ''}">${eur(garage.cash)}</span></div>`, CARD_T);
     hud.burst();
     e.endT = CARD_T;
   }
@@ -114,7 +114,7 @@ export function createPennaEvents(X) {
     const c = garage.cash;
     hud.result(`<h3>${esc(head || PENNA_TITLE)}</h3>
       <div class="row"><span>${esc(what)}</span><span class="neg">${eur(-took)}</span></div>
-      <div class="row tot"><span>${esc(T('Purtafogghiu', 'Wallet'))}</span><span class="${c < 0 ? 'neg' : ''}">${eur(c)}</span></div>`, CARD_T);
+      <div class="row tot"><span>${esc(T('Puittafuagghiu', 'Wallet'))}</span><span class="${c < 0 ? 'neg' : ''}">${eur(c)}</span></div>`, CARD_T);
   }
 
   // a brother runs: straight at the lapa while he sees it, else along the crumbs of its track
@@ -155,7 +155,7 @@ export function createPennaEvents(X) {
       if (sp > REFUSE_V || Math.hypot(car.x - e.at.x, car.z - e.at.z) > REFUSE_D) { refuse(); return; }
       if (e.t >= CHOICE_T) { pay(); return; }
       const left = CHOICE_T - e.t;
-      hud.set({ label: PENNA_TITLE, title: eur(PRICE) + T(' pi na pinna', ' for a pen'), sub: T('Arresta fermu: paghi · Scappa: un paghi', 'Stay put: you pay · Drive off: you do not'), time: '0:0' + Math.ceil(left), low: left < 3, frac: left / CHOICE_T, target: null, ledger: [wallet()] });
+      hud.set({ label: PENNA_TITLE, title: eur(PRICE) + T(' pi na pinna', ' for a pen'), sub: T('Arriasta fermu: paghi · Scappa: un paghi', 'Stay put: you pay · Drive off: you do not'), time: '0:0' + Math.ceil(left), low: left < 3, frac: left / CHOICE_T, target: null, ledger: [wallet()] });
       X.aim(0, 0, false);
       return;
     }
@@ -173,14 +173,14 @@ export function createPennaEvents(X) {
       if ((e.shoutT -= dt) <= 0 && e.t > 2 && nb && near < 70) { e.shoutT = rand(2.6, 4.2); say(pick(PL.chase), headOf(nb.id), 0); }
       if (!nb || near > ESCAPE_D || e.chaseT > CHASE_T) { escaped(); return; }
       const left = Math.max(0, CHASE_T - e.chaseT);
-      hud.set({ label: PENNA_TITLE, title: T('Scappa!', 'Get away!'), sub: T('U cchiù vicinu: ', 'Nearest: ') + Math.round(near) + ' m · ' + T('scappi a ', 'free at ') + ESCAPE_D + ' m', time: '0:' + String(Math.ceil(left)).padStart(2, '0'), low: near < 15, frac: clamp(near / ESCAPE_D, 0, 1), target: null, ledger: [wallet()] });
+      hud.set({ label: PENNA_TITLE, title: T('Scappuatta!', 'Get away!'), sub: T('U cchiù vicinu: ', 'Nearest: ') + Math.round(near) + ' m · ' + T('scappi a ', 'free at ') + ESCAPE_D + ' m', time: '0:' + String(Math.ceil(left)).padStart(2, '0'), low: near < 15, frac: clamp(near / ESCAPE_D, 0, 1), target: null, ledger: [wallet()] });
       X.aim(0, 0, false);
       return;
     }
     // an ending: the card, the hold while they shout (caught), then the event is over
     if (e.phase === 'caught' && e.t >= CAUGHT_HOLD) hold(false);
     X.aim(0, 0, false);
-    hud.set({ label: PENNA_TITLE, title: e.phase === 'escaped' ? T('Scappasti!', 'You got away!') : e.phase === 'caught' ? T('Pigghiatu!', 'Caught!') : T('Pagasti', 'You paid'), sub: '', time: '', frac: null, target: null, ledger: [wallet()] });
+    hud.set({ label: PENNA_TITLE, title: e.phase === 'escaped' ? T('Tinni scapputtaisti!', 'You got away!') : e.phase === 'caught' ? T('Pigghiatu!', 'Caught!') : T('Pagasti', 'You paid'), sub: '', time: '', frac: null, target: null, ledger: [wallet()] });
     if (e.t >= e.endT) X.endEvent(e.ok);
   }
 
