@@ -128,14 +128,14 @@ export function createHornsEvents(X, opts = {}) {
     e.passer = pedestrians.spawnScripted('signora2', car.x - Math.cos(car.th) * 6, car.z + Math.sin(car.th) * 6); if (e.passer >= 0) pedestrians.face(e.passer, car.x, car.z);
     X.calls.hideBeacon(); X.setPhase('give');
     rig_.appear = 0; rig_.roll = rig_.pitch = rig_.rollV = rig_.pitchV = 0; rig_.pvx = car.vx; rig_.pvz = car.vz; rig_.broken = 0; rig_.t = 0;
-    hud.toast(T('Teni i cuainna!', 'Take the horns!'), T('Piazza Pretoria', 'Piazza Pretoria'));
+    hud.toast(T('Teccà i cuainna!', 'Here are the horns!'), T('Piazza Pretoria', 'Piazza Pretoria'));
     audio();   // made now, while the key press that stopped the lapa still counts as a gesture
   }
   function begin() {
     const R = X.ROUTES.horns[0], g = e.gate;
     e.phase = 'go'; e.left = e.limit; X.setPhase('go'); X.guide.path(R[2]);
     X.destBeacon.set(g.x, g.z); X.destBeacon.show(true); X.destMarker = X.addMarker(g.x, g.z, '#ffb02e', 8, 'target');
-    hud.toast(T('Va’ ô Cutò', 'Go to the Cutò arch'), T('Pi Via Maqueda', 'By Via Maqueda'));
+    hud.toast(T('Vai ô Cutò', 'Go to the Cutò arch'), T('Pi Via Maqueda', 'By Via Maqueda'));
   }
   function makeCrowd() {   // two people waiting beyond the arch, towards Ballarò: they laugh when the horns come through
     e.crowdMade = true; const g = e.gate;
@@ -198,7 +198,7 @@ export function createHornsEvents(X, opts = {}) {
     screech(kind === 'careless' ? 0.8 : kind === 'careful' ? 1.9 : 1.3, kind !== 'careful');
     const p = tipsAt(); burst(p[0], p[1], p[2], 18, 7);
     rig_.rollV += 6; rig_.pitchV += 3;
-    if (kind === 'careless') { rig_.broken = 1; for (let i = 0; i < 24; i++) { const q = tipsAt(); burst(q[0], q[1], q[2], 1, 8); } hud.toast(T('Cuainna a pezzi!', 'Horns in pieces!'), T('Truappu prestu!', 'Far too fast!')); say(pick(HL.careless), X.driverPos, 1.4); }
+    if (kind === 'careless') { rig_.broken = 1; for (let i = 0; i < 24; i++) { const q = tipsAt(); burst(q[0], q[1], q[2], 1, 8); } hud.toast(T('Ti rumpisti i cuainna!', 'You broke the horns!'), T('Truappu prestu!', 'Far too fast!')); say(pick(HL.careless), X.driverPos, 1.4); }
     else if (kind === 'careful') { hud.toast(T('Araciu araciu...', 'Slowly, slowly...'), ''); say(pick(HL.careful), X.driverPos, 1.4); }
     else hud.toast(T('Craaac!', 'Craaack!'), T('Gràttiti a testa!', 'Scratch your head!'));
     // the people beyond the arch
@@ -210,7 +210,7 @@ export function createHornsEvents(X, opts = {}) {
     e.phase = 'done'; X.setPhase('done'); X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; } X.guide.off();
     if (!ok) {
       e.thanks = 3.6; rig_.broken = 1; hornsMesh.visible = false; burst(car.x, groundAt(car.x, car.z) + roofY() + 0.6, car.z, 14, 4);
-      hud.result(`<h3>${T('Taiddu assai!', 'Far too late!')}</h3><div class="row"><span>${T('I cuainna si li pigghiau n’autru', 'Somebody else took the horns')}</span></div>`, 3);
+      hud.result(`<h3>${T('Truappu taiddi!', 'Too late!')}</h3><div class="row"><span>${T('I cuainna si li pigghiò n’avutru', 'Somebody else took the horns')}</span></div>`, 3);
       say(pick(HL.fail), X.driverPos, 0.4); return;
     }
     const base = (e.kind === 'good' ? 8 : 6) * PAY_X, bonus = e.kind === 'good' ? Math.round(5 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2 : 0, total = base + bonus;
@@ -220,7 +220,7 @@ export function createHornsEvents(X, opts = {}) {
     hud.result(`<h3>${T('U Sìnnacu a primavera', 'The Mayor in Spring')}</h3>
       <div class="row"><span>${what}</span><span></span></div>
       <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(base)}</span></div>
-      ${bonus ? `<div class="row"><span>${T('Priestu!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
+      ${bonus ? `<div class="row"><span>${T('Arriminati!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
       <div class="row tot"><span>${T('Totale', 'Total')}</span><span>${eur(total)}</span></div>`, 4.4);
     hud.burst();
   }

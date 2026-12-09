@@ -33,7 +33,7 @@ export const SECRETS = [
     note: ['Facisti gol cû lapa ô Barbera.', 'You scored with the lapa at the Barbera.'],
     on: { event: 'pd-stadium-goal', when: d => d.n >= 1 } },                                         // src/stadium-ball.js: the ball crossed a goal line
   { id: 'arcu-cuto', title: ['Sutta l’Arcu ri Cutò', 'Under the Cutò Arch'],
-    note: ['Passasti sutta l’arcu ri Cutò cû cuainna, e ti grattasti a testa.', 'You passed under the arch of Cutò wearing the horns, and you scratched your head.'],
+    note: ['Passasti sutta l’arcu ri Cutò cû cuainna, e sbattisti a testa.', 'You passed under the arch of Cutò wearing the horns, and you banged your head.'],
     on: { event: 'pd-horns' } },                                                                    // src/event-horns.js: the lapa came through the arch with the horns on
   // on foot (the owner's friends, 5 December 2026); DRAFT words for the owner
   { id: 'birra-a-pieri', title: ['Na birra a pieri', 'A Pint on Foot'],
@@ -43,15 +43,15 @@ export const SECRETS = [
     note: ['Facisti gol ô Barbera sienza a lapa.', 'You scored at the Barbera without the lapa.'],
     on: { event: 'pd-stadium-goal', when: d => d.foot } },                                          // src/stadium-ball.js
   { id: 'gol-a-timpulata', title: ['Gol a timpulata', 'A Slapped Goal'],
-    note: ['Facisti gol cu na cafuḍḍa ô palluni.', 'You scored by slapping the ball.'],
+    note: ['Facisti gol cu na buaffa.', 'You scored by slapping the ball.'],
     on: { event: 'pd-stadium-goal', when: d => d.slap } },
-  { id: 'guastafesti', title: ['U guastafesti', 'The Spoilsport'],
+  { id: 'guastafesti', title: ['U scassaminchia', 'The Ball-Breaker'],
     note: ['Tuppuliasti a tutti i màchini appannati rû Pillirinu, nta na notti.', 'You knocked on every steamed-up car on Pellegrino in one night.'],
     on: { event: 'pd-pellegrino-knock', when: d => d.all } },                                       // src/job-foot.js
   { id: 'a-nonna', title: ['Turi, cu è?', 'Turi, Who Is It?'],
     note: ['Rintra a màchina c’era na nonna.', 'There was a nonna in the car.'],
     on: { event: 'pd-pellegrino-knock', when: d => d.nonna } },
-  { id: 'quaitteri-rispetta', title: ['U quaitteri ti rispetta', 'The Quarter Respects You'],
+  { id: 'quaitteri-rispetta', title: ['U quaitteri ti rispiatta', 'The Quarter Respects You'],
     note: ['Scinnisti e cafuḍḍasti tutti i picciotti ca t’assicutavanu.', 'You got out and slapped down every picciotto chasing you.'],
     on: { event: 'pd-gang-beaten' } },                                                              // src/brawl.js
 ];

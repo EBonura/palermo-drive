@@ -38,7 +38,7 @@ const AGAIN = [['Secunna ripresa, amici: ciak, si gira!', 'Second take, friends:
 const HOME = [['Perfettu! Ccà a luci è giusta, u video veni bieḍḍu!', 'Perfect! The light is right here, the video will be great!'],
   ['Grazzi amicu, sì ’n granni! Iscrivìtivi ô canali!', 'Thanks my friend, you are great! Subscribe to the channel!']];
 const L = { label: [WANDERER_NAME, WANDERER_NAME], goto: ['Va’ a Piazza Garraffello', 'Go to Piazza Garraffello'], back: ['Tuinna ô principiu', 'Back to the start'],
-  tag: ['Sicilian Wanderer', 'Sicilian Wanderer'], note: ['cchiù i manci', 'plus tips'], base: ['Cuoisa', 'Fare'], bonus: ['Video ca un trima', 'Steady footage'], total: ['Tutali', 'Total'], channel: ['Talìa u canali ri Dario ntô YouTube', 'Watch Dario’s channel on YouTube'], shaky: ['Video ca trima!', 'Shaky video!'], toast: ['Si va ô Castello râ Zisa', 'Off to the Zisa castle'], bye: ['Ripresa nova!', 'New take!'] };
+  tag: ['Sicilian Wanderer', 'Sicilian Wanderer'], note: ['cchiù i manci', 'plus tips'], base: ['Cuoissa', 'Fare'], bonus: ['Video ca un trima', 'Steady footage'], total: ['Tutali', 'Total'], channel: ['Talìa u canali ri Dario ntô YouTube', 'Watch Dario’s channel on YouTube'], shaky: ['Video ca trima!', 'Shaky video!'], toast: ['Si va ô Castello râ Zisa', 'Off to the Zisa castle'], bye: ['Ripresa nova!', 'New take!'] };
 
 export default function setup(X) {
   const { car, T, hud, eur, speed, say, pedestrians, groundAt } = X;

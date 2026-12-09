@@ -295,7 +295,7 @@ export default function setup(X) {
     const ci = Math.min(S.cpi, BUOYS.length), a = path.at(cps[ci]), tx = a.tx, tz = a.tz, px = ci < BUOYS.length ? buoyW[ci][0] : a.x, pz = ci < BUOYS.length ? buoyW[ci][1] : a.z;
     if ((S.hudT -= dt) <= 0 && S.state !== 'finish') {
       S.hudT = 0.1;
-      S.hudO = { label: T('Cuoisa ri pedalò', 'Pedalò race'), title: S.state === 'count' ? '' : S.rank + ' / ' + (racers.length + 1), sub: Math.round(Math.max(0, path.L - S.total)) + ' m', time: S.state === 'race' ? fmtT(S.t) : '', frac: clamp(S.total / path.L, 0, 1), target: { x: px, z: pz } };
+      S.hudO = { label: T('Cuoissa ri pedalò', 'Pedalò race'), title: S.state === 'count' ? '' : S.rank + ' / ' + (racers.length + 1), sub: Math.round(Math.max(0, path.L - S.total)) + ' m', time: S.state === 'race' ? fmtT(S.t) : '', frac: clamp(S.total / path.L, 0, 1), target: { x: px, z: pz } };
     }
     if (S.hudO) { hud.set(S.hudO); if (S.hudO.target) { S.hudO.target.x = px; S.hudO.target.z = pz; X.aim(px, pz, S.state === 'race'); beacon.set(px, pz); beacon.show(S.state === 'race'); hoopSet(px, pz, tx, tz, S.state === 'race'); } }
   }
@@ -319,7 +319,7 @@ export default function setup(X) {
     S.prize = finished ? (PRIZE[S.place - 1] || 0) * PAY_X : 0;
     if (S.prize > 0) { vehicle.garage.credit(S.prize); car.floats = true; }   // the wallet, as the land races do (it is not a fare); the credit makes the Garage re-read the saved look, which drops the floats at once
     X.addRaceResult('pedalo', finished && S.place === 1);
-    S.hudO = { frac: null, target: null, label: T('Cuoisa ri pedalò', 'Pedalò race'), title: finished ? T(S.place + '° posto!', 'Place ' + S.place + '!') : T('Tempo scaduto', 'Time is up'), sub: '', time: finished ? fmtT(S.t) : '' };
+    S.hudO = { frac: null, target: null, label: T('Cuoissa ri pedalò', 'Pedalò race'), title: finished ? T(S.place + '° posto!', 'Place ' + S.place + '!') : T('Tempo scaduto', 'Time is up'), sub: '', time: finished ? fmtT(S.t) : '' };
     hud.result(`<h3>${finished ? T(S.place + '° posto!', 'Place ' + S.place + '!') : T('Tempo scaduto', 'Time is up')}</h3>
       <div class="row"><span>${T('Tempo', 'Time')}</span><span>${finished ? fmtT(S.t) : '-'}</span></div>
       <div class="row tot"><span>${S.prize > 0 ? T('Premio', 'Prize') : T('Niente premio, ritenta', 'No prize, try again')}</span><span>${S.prize > 0 ? '€ ' + S.prize : ''}</span></div>`, 5.5, S.prize > 0 ? 'cash' : 'fail');
@@ -355,7 +355,7 @@ export default function setup(X) {
       if (ok && ds < 70) {
         const slow = Math.abs(car.vf) < 2.5 && ds < JOIN_R && X.calls.armed();
         stopT = slow ? stopT + dt : Math.max(0, stopT - dt * 2);
-        hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Cuoisa ri pedalò a Munnieḍḍu', 'Pedalò race at Mondello'), sub: T('Fiaimmati nnâ spiaggia pi cùrriri', 'Stop on the beach to join'), time: '', frac: stopT / 1.1, target: slot });
+        hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Cuoissa ri pedalò a Munnieḍḍu', 'Pedalò race at Mondello'), sub: T('Fiaimmati nnâ spiaggia pi cùrriri', 'Stop on the beach to join'), time: '', frac: stopT / 1.1, target: slot });
         if (stopT >= 1.1) { stopT = 0; X.knock(slot); }
       } else if (!R) stopT = 0;
     }

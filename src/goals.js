@@ -76,7 +76,7 @@ export const GOALS = [
   g('race', 'regione', 'Regione', 'Regione', 'Arriva nta primi tri.', 'Finish in the top three.', 20, 1, c => (c.ev.races?.regione === 1 ? 1 : 0), { missions: id => id === 'race:regione' }),
   g('race', 'scienze', 'Scienze', 'Scienze', 'Arriva nta primi tri.', 'Finish in the top three.', 20, 1, c => (c.ev.races?.scienze === 1 ? 1 : 0), { missions: id => id === 'race:scienze' }),
   g('race', 'olimpo', 'Olimpo', 'Olimpo', 'Arriva nta primi tri.', 'Finish in the top three.', 30, 1, c => (c.ev.races?.olimpo === 1 ? 1 : 0), { missions: id => id === 'race:olimpo' }),
-  g('race', 'corse', 'Cuoisa ri notti', 'Night race', 'Cû calessi, ri notti.', 'With the sulky, at night.', 20, 1, c => (c.ev.races?.corse === 1 ? 1 : 0), { missions: id => id === 'race:corse' }),
+  g('race', 'corse', 'Cuoissa ri notti', 'Night race', 'Cû calessi, ri notti.', 'With the sulky, at night.', 20, 1, c => (c.ev.races?.corse === 1 ? 1 : 0), { missions: id => id === 'race:corse' }),
   g('race', 'pedalo', 'Pedalò', 'Pedalo', 'Vinci a Mondello, ri jornu.', 'Win at Mondello, by day.', 20, 1, c => (c.ev.races?.pedalo === 1 ? 1 : 0), { at: [[38.206214, 13.324552]], day: true }),
 
   g('coll', 'suca', '800A', '800A', 'Truova tutti i scritti.', 'Find every tag.', 300, 800, c => c.suca, null),

@@ -75,7 +75,7 @@ export function createRaveEvents(X, rave) {
   function finishRave(ok, why) {
     e.phase = 'done'; e.thanks = ok ? 5.5 : 4; X.setPhase('done'); X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off(); e.cargo.visible = false;
     if (!ok) {
-      hud.result(`<h3>${why === 'broken' ? T('Casse rutte!', 'Speakers broken!') : T('Taiddu assai!', 'Far too late!')}</h3><div class="row"><span>${why === 'broken' ? T('U rave un paiti', 'The rave is off') : T('A genti si ni iu', 'The people went home')}</span></div>`, 3.4);
+      hud.result(`<h3>${why === 'broken' ? T('Casse rutte!', 'Speakers broken!') : T('Truappu taiddi!', 'Too late!')}</h3><div class="row"><span>${why === 'broken' ? T('U rave un paitti', 'The rave is off') : T('A genti si nni iu', 'The people went home')}</span></div>`, 3.4);
       say(pick(why === 'broken' ? RL.broken : RL.late), X.driverPos, 0.4); return;
     }
     const base = Math.round((35 + e.len / 500) * PAY_X * 2) / 2, got = Math.round(base * e.integ / 100 * 2) / 2, bonus = Math.round(15 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2, total = got + bonus;
@@ -84,7 +84,7 @@ export function createRaveEvents(X, rave) {
     hud.result(`<h3>${T('Rave ô Pellegrinu', 'The rave on Pellegrino')}</h3>
       <div class="row"><span>${T('Casse sani', 'Speakers intact')}</span><span>${Math.round(e.integ)}%</span></div>
       <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(got)}</span></div>
-      ${bonus ? `<div class="row"><span>${T('Priestu!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
+      ${bonus ? `<div class="row"><span>${T('Arriminati!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
       <div class="row tot"><span>${T('Totale', 'Total')}</span><span>${eur(total)}</span></div>`, 4.4);
     hud.burst();
   }
@@ -99,7 +99,7 @@ export function createRaveEvents(X, rave) {
     slot.callers = [];
     if (e.fr.id < 0 || !pedestrians.info(e.fr.id)) e.fr.id = pedestrians.spawnScripted('nightboy2', car.x + Math.cos(car.th) * 2.4, car.z - Math.sin(car.th) * 2.4);
     X.calls.hideBeacon(); X.setPhase('board');
-    hud.toast(T('Si paiti!', 'Off we go!'), T('I fuogghi allegri', 'The happy leaves'));
+    hud.toast(T('Si paitti!', 'Off we go!'), T('I fuogghi allegri', 'The happy leaves'));
   }
   function fsay(key, delay = 0) { const L = RL.friend[key]; if (e && e.fr && L && L.length) say(pick(L), seatPos, delay); }
   function seatFriend() {
@@ -126,7 +126,7 @@ export function createRaveEvents(X, rave) {
     // in at the door, or at once when the lapa pulls away (the friend must not be left behind)
     if (Math.hypot(info.x - tx, info.z - tz) < 0.6 || F.t > 4 || (speed() > 3.5 && Math.hypot(car.x - e.slot.x, car.z - e.slot.z) > 12)) seatFriend();
     X.aim(0, 0, false);
-    hud.set({ label: T('Acchianunu', 'Boarding'), title: e.anchor.name, sub: '', time: '', frac: null, target: null });
+    hud.set({ label: T('Acchianamu', 'Boarding'), title: e.anchor.name, sub: '', time: '', frac: null, target: null });
   }
   // the friend on the way: chatter, a knock, a hard hit
   function friendTick(dt) {
@@ -210,12 +210,12 @@ export function createRaveEvents(X, rave) {
   }
   function finishLeaf(ok, why) {
     e.phase = 'done'; e.thanks = ok ? 5 : 3.6; X.setPhase('done'); X.guide.off(); X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; homeBeacon.show(false); X.dropMarker(e.homeMarker); e.homeMarker = null;
-    if (!ok) { friendOff(false); fsay('fail', 0.5); hud.result(`<h3>${why === 'none' ? T('Nianti da purtari', 'Nothing to bring') : T('Taiddu assai!', 'Far too late!')}</h3>`, 3); if (why === 'none') say(pick(RL.leafNone), X.driverPos, 2.6); return; }
+    if (!ok) { friendOff(false); fsay('fail', 0.5); hud.result(`<h3>${why === 'none' ? T('Nianti da purtari', 'Nothing to bring') : T('Truappu taiddi!', 'Too late!')}</h3>`, 3); if (why === 'none') say(pick(RL.leafNone), X.driverPos, 2.6); return; }
     friendOff(true); fsay('off', 0.6);
     const L = SNAP['rave:leaf'], base = Math.round((30 + e.got * 5) * PAY_X * 2) / 2, bonus = e.got >= e.total ? 15 * PAY_X : 0, total = base + bonus; e.pay = total; X.addFare(total, 'food');
     say(pick(RL.leafThanks), headAt(L[0], L[1], 2.4), 3);
     hud.result(`<h3>${T('Fuogghi allegri', 'Happy leaves')}</h3>
-      <div class="row"><span>${T('Purtati', 'Brought')}</span><span>${e.got} / ${e.total}</span></div>
+      <div class="row"><span>${T('Puittati', 'Brought')}</span><span>${e.got} / ${e.total}</span></div>
       <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(base)}</span></div>
       ${bonus ? `<div class="row"><span>${T('Tutti quanti!', 'All of them!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
       <div class="row tot"><span>${T('Totale', 'Total')}</span><span>${eur(total)}</span></div>`, 4.2);

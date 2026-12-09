@@ -10,14 +10,14 @@ export const ITEMS = {
   arancine: { it: 'arancine', en: 'arancine', g: 'f', shape: 'cone', c: ['#d99a2b', '#8a4a1c'] },
   panelle: { it: 'panelle', en: 'panelle', g: 'f', shape: 'slab', c: ['#e3c34a', '#c9a232'] },
   crocche: { it: 'crocchè', en: 'crocchè', g: 'f', shape: 'log', c: ['#c88a3a', '#9a6224'] },
-  setteveli: { it: 'fette di setteveli', en: 'Setteveli cake slices', g: 'f', shape: 'slab', c: ['#3b2216', '#7a4a2a'] },
+  setteveli: { it: 'fittazzi i setteveli', en: 'Setteveli cake slices', g: 'f', shape: 'slab', c: ['#3b2216', '#7a4a2a'] },
   cannoli: { it: 'cannoli', en: 'cannoli', g: 'm', shape: 'tube', c: ['#d8a35c', '#f4efe2'] },
   cassatine: { it: 'cassatine', en: 'cassatine', g: 'f', shape: 'dome', c: ['#8fc27a', '#d9443c'] },
   iris: { it: 'iris', en: 'iris', g: 'f', shape: 'ball', c: ['#c98a3a', '#7a4a1e'] },
   sfincioni: { it: 'sfincioni', en: 'sfincioni', g: 'm', shape: 'slab', c: ['#e0702a', '#f0e0a8'] },
   meusa: { it: 'pani ca meusa', en: 'spleen sandwiches', g: 'm', shape: 'bun', c: ['#e2c08a', '#8a5a2a'] },
   stigghiole: { it: 'stigghiole', en: 'stigghiole', g: 'f', shape: 'log', c: ['#6b8f4a', '#9a6a3a'] },
-  brioche: { it: 'brioche col tuppo', en: 'brioches', g: 'f', shape: 'bun', c: ['#d9923a', '#e8b05a'] },
+  brioche: { it: 'brioscia cu tuppo', en: 'brioches', g: 'f', shape: 'bun', c: ['#d9923a', '#e8b05a'] },
 };
 
 // ---------------------------------------------------------------------------------------------------------------- which food places keep the hunt
@@ -143,9 +143,9 @@ export const PULLE_DEST = { id: 'diana', name: 'Viale Diana, Favorita', lat: 38.
 // Urgent long fares: someone must cross the city fast. `tight` scales the time limit (lower is harder).
 export const URGENT = [
   { id: 'u-aereo', name: 'Aeroporto!', from: { name: 'Piazza Verdi', lat: 38.1205, lon: 13.3578 }, to: 'aeroporto', tight: 1.0,
-    say: ['Devo prendere l’aereo! Quello vero, quello piccolo, quello di Boccadifalco!', 'I have a plane to catch! The real one, the little one, at Boccadifalco!'] },
+    say: ['Devo prendere l’aereo a Boccadifalco!', 'I have a plane to catch at Boccadifalco!'] },
   { id: 'u-ospedale', name: 'All’ospedale!', from: { name: 'Mondello', lat: 38.2040, lon: 13.3270 }, to: 'villasofia', tight: 1.0,
-    say: ['Corri a Villa Sofia! Mia moglie... no, il cugino... insomma, corri!', 'To Villa Sofia hospital! My wife... no, my cousin... just drive!'] },
+    say: ['Curri a Villa Sofia! Me mugghieri... no, me cucinu... insomma, arriminati!', 'To Villa Sofia hospital! My wife... no, my cousin... just drive!'] },
   { id: 'u-stadio', name: 'Prima del fischio!', from: { name: 'Stazione Centrale', lat: 38.1092, lon: 13.3655 }, to: 'stadio', tight: 1.0,
     say: ['Il Palermo gioca fra poco! Al Barbera, prima del fischio d’inizio!', 'Palermo kick off soon! To the Barbera, before the whistle!'] },
   { id: 'u-treno', name: 'Il treno!', from: { name: 'Sferracavallo', lat: 38.1985, lon: 13.2772 }, to: 'notarbartolo', tight: 1.0,

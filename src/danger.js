@@ -92,7 +92,7 @@ const LOOKOUT = [
   ['Nesci ri ccà!', 'Get out of here!'],
   ['Tiest’i balatuni ti nnà gghiri!', 'Blockhead, you\'ve got to go!'],
   ['Chiamati i picciotti!', 'Call the boys!'],
-  ['Talìa, iḍḍu è!', 'Look, that\'s him!'],
+  ['Talìa dduacu, iḍḍu è!', 'Look over there, that\'s him!'],
 ];
 
 // ---------- the score, per area ----------
