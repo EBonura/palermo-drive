@@ -11,7 +11,7 @@
 //   diamond         something to pick up during a job (in the job's colour)
 //   target          where to go now (in the job's colour)
 //   cross           a SUCA tag to spray
-//   word chip       a SUCA or 800A wall tag on the big map (tagS, tag8): a wide chip with the word on it, grey and faint once collected
+//   small dot       a SUCA or 800A wall tag on the big map (tagS, tag8): tiny and quiet (the owner, 9 Dec 2026), grey and faint once collected
 //   ring            another player
 //   cassette        a tape (grey and faint once collected)
 //   tree            a memorial tree: the Albero Falcone and the D'Amelio olive (src/albero-falcone.js), sage green, quiet
@@ -68,10 +68,9 @@ export function drawIcon(g, kind, x, y, r, o = {}) {
     g.beginPath(); g.rect(-12, -8, 24, 16); g.fill(); g.stroke();
     g.fillStyle = o.found ? '#e6e1dc' : '#fff3d6'; g.fillRect(-9.5, -5.5, 19, 5);
     g.fillStyle = INK; for (const d of [-1, 1]) { g.beginPath(); g.arc(d * 5.3, 3.2, 2.6, 0, 7); g.fill(); }
-  } else if (kind === 'tagS' || kind === 'tag8') {   // the wall tags on the big map (src/startmap.js): the word itself on a wide chip
-    if (o.found) { g.globalAlpha *= 0.55; g.fillStyle = '#b4acb1'; }
-    g.beginPath(); rrect(g, -17, -8.5, 34, 17, 3); g.fill(); g.stroke();
-    g.fillStyle = INK; g.font = "700 13px 'Barlow Condensed', system-ui, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(kind === 'tagS' ? 'SUCA' : '800A', 0, 1);
+  } else if (kind === 'tagS' || kind === 'tag8') {   // the wall tags on the big map (src/startmap.js): a small dot
+    if (o.found) { g.globalAlpha *= 0.5; g.fillStyle = '#9d9499'; }
+    g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); g.lineWidth = Math.max(1.6, 1 / s); g.stroke();
   } else if (kind === 'suca') {
     g.beginPath(); g.moveTo(-9, -9); g.lineTo(9, 9); g.moveTo(9, -9); g.lineTo(-9, 9); g.lineCap = 'round';
     g.lineWidth = Math.max(8, 4.5 / s); g.stroke(); g.strokeStyle = col; g.lineWidth = Math.max(4, 2.2 / s); g.stroke();
