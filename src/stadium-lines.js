@@ -87,7 +87,7 @@ export const COMMENT = {
     ['Paliaimmu ’n attaccu... no, è sulu na lapa.', 'Palermo attacking... no, it is just a lapa.'],
     ['U pùbblicu un si dà paci.', 'The crowd will not settle down.'],
   ],
-  fast: [['A lapa curri forti, ma sienza palluni!', 'The lapa runs fast, but without the ball!']],
+  fast: [['A lapa curri fuaitti, ma sienza palluni!', 'The lapa runs fast, but without the ball!']],
   near: [['A lapa s’avvicina ô palluni...', 'The lapa closes in on the ball...']],
   hit: [['Tocca u palluni! Chi cuntrollu!', 'He touches the ball! What control!'], ['Cauci ô palluni! Cu la capìu?', 'A kick at the ball! Who saw that coming?']],
   tense: [['Attenzioni! Tira nta puaitta...', 'Careful! Shot at goal...'], ['U palluni è vicinu ê rete...', 'The ball is close to the net...']],

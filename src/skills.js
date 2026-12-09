@@ -15,7 +15,7 @@ export const PRICE = [0, 20, 30, 45, 65, 90, 120, 155, 195, 240];
 export const STATS = [
   { id: 'forza', it: 'Forza', en: 'Strength', line_it: 'Quantu fannu mali i tò mossi.', line_en: 'How much your moves hurt.', unit_it: '% cchiù dannu', unit_en: '% more damage' },
   { id: 'pacienza', it: 'Panza', en: 'Patience', line_it: 'Quantu reggi prima ri pèrdiri a sciarra.', line_en: 'How much you take before you lose the fight.', unit_it: 'panza', unit_en: 'patience' },
-  { id: 'ciatu', it: 'Ciatu', en: 'Breath', line_it: 'Quantu ciatu pigghi a ogni barra pi fari i mossi forti.', line_en: 'How much breath you get each bar for the strong moves.', unit_it: '% cchiù ciatu', unit_en: '% more breath' },
+  { id: 'ciatu', it: 'Ciatu', en: 'Breath', line_it: 'Quantu ciatu pigghi a ogni barra pi fari i mossi fuaitti.', line_en: 'How much breath you get each bar for the strong moves.', unit_it: '% cchiù ciatu', unit_en: '% more breath' },
   { id: 'lestizza', it: 'Velocitudini', en: 'Speed', line_it: 'Quantu prestu s’inchi a tò barra e carrichi a botta.', line_en: 'How fast your bar fills and your hit charges.', unit_it: '% cchiù lestu', unit_en: '% faster' },
   { id: 'parata', it: 'Parata', en: 'Parry', line_it: 'Quantu botta leva na parata bona.', line_en: 'How much of a hit a good parry takes off.', unit_it: '% râ botta', unit_en: '% of the hit' },
 ];

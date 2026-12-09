@@ -165,7 +165,7 @@ export const busLine = parts => { const o = PARTS.find(p => p.id === 'line').opt
 // ---------------------------------------------------------------------------------------------
 const ST = (id, name_it, name_en, line_it, line_en, per, what_it, what_en) => ({ id, name_it, name_en, line_it, line_en, per, what_it, what_en });
 export const STATS = [
-  ST('V', 'Vilocità', 'Speed', 'Quantu vai forti a tavuliatta.', 'How fast you go flat out.', 4, 'vilocità massima', 'top speed'),
+  ST('V', 'Vilocità', 'Speed', 'Quantu vai fuaitti a tavuliatta.', 'How fast you go flat out.', 4, 'vilocità massima', 'top speed'),
   ST('R', 'Ripresa', 'Accel', 'Quantu scatti ri fermu e all’uscita râ curva.', 'How quickly you pull away from a stop or out of a turn.', 5, 'spinta rû muturi', 'engine pull'),
   ST('T', 'Tinuta', 'Grip', 'Quantu poi curvari prima ri sciḍḍicari, e quantu reggi buchi, sterratu e botti sienza ribbaltàriti.', 'How hard you can corner before you slide, and how well you take potholes, rough ground and knocks without tipping.', 4, 'tinuta', 'grip'),
   ST('N', 'Nitro', 'Nitro', 'Quantu dura u nitro e quantu spinci.', 'How long the nitro lasts and how hard it pushes.', 8, 'durata rû nitro', 'nitro time'),
