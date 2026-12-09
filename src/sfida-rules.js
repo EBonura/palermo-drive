@@ -33,7 +33,7 @@ export const MOVES = {
   rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 0, self: true, heal: 6, gain: 2, kind: 'breath' },   // catch your breath: +6 Pacienza, +2 Sciatu (heal 8 made it unbeatable in PvP: the balance sims)
   quasiatta: { it: 'Quasiatta', en: 'Sock throw', style: 'testa', cost: 2, dmg: 6, push: 2, kind: 'throw', line: ['Mi liavu a scaippa e ti tiru a quasiatta!', 'Off comes my shoe, here comes my sock!'] },   // the owner's, 8 Dec 2026: the stink leaves his next hit softer
   unghiu: { it: 'Unghiu ru piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 10, kind: 'kick', line: ['Taggha faccia cu l\'unghiu ru piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
-  pignatello: { it: 'Pignatello', en: 'Hammer fist', style: 'manu', cost: 2, dmg: 7, push: 2, kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
+  pignatello: { it: 'Pignatieiddu', en: 'Hammer fist', style: 'manu', cost: 2, dmg: 7, push: 2, kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
   finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
   // the foes' own. Boccia (the owner, 7 Dec 2026): with two or more of them up, every third move of each is everyone piling in to slap you
   boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 0, dmg: 3, hits: 3, kind: 'slap', pile: true },
