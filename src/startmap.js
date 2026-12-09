@@ -36,13 +36,13 @@ const L = {
   zin: ['Cchiù ranni', 'Zoom in'], zout: ['Cchiù nicu', 'Zoom out'],
   drive: ['Pòrtami ḍḍà', 'Take me there'], unpin: ['Lassa u puntu', 'Remove pin'], mine: ['Puntu signatu', 'Your pin'],
   hintPad: ['Levetta sinistra: muovi · destra: puntaturi · A: clicca o metti u puntu · LT e RT: zoom · X: eventi · Y: lista', 'Left stick: pan · right stick: pointer · A: click or drop a pin · LT and RT: zoom · X: events · Y: list'],
-  tagS: ['Scrittu SUCA', 'SUCA tag'], tag8: ['Scrittu 800A', '800A tag'], tagGot: ['Pigghiatu', 'Collected'], tagNew: ['Ancora a pigghiari', 'Not collected yet'],   // DRAFTS (Cademia Siciliana check)
+  tagS: ['Scrittu SUCA', 'SUCA tag'], tag8: ['Scrittu 800A', '800A tag'], tags: ['Scritti SUCA e 800A', 'SUCA and 800A tags'], tagGot: ['Pigghiatu', 'Collected'], tagNew: ['Ancora a pigghiari', 'Not collected yet'],   // DRAFTS (Cademia Siciliana check)
   hint: ['Frecci: muovi · + e −: zoom · Tab: puasti · E: eventi · P: puntu · L: lista', 'Arrows: pan · + and −: zoom · Tab: places · E: events · P: pin · L: list'],
 };
 const KIND = ICON_COLOR;
 const SCHOOL_K = 0.12;                 // px per metre from which the schools show (the zoom at which the places get their names)
 const THING = new Set(['granita', 'grill', 'manci', 'shrine', 'friend', 'carro', 'arrotino', 'memorial', 'stele', 'school']);   // the minimap's markers that stay where they are: they are on this map too
-const LEGEND = ['spot', 'fare', 'urgent', 'food', 'pub', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'carro', 'granita', 'grill', 'manci', 'tour', 'sciarpi', 'shrine', 'memorial', 'stele', 'friend', 'arrotino', 'tape', 'tapeGot', 'tagS', 'tag8', 'player'];
+const LEGEND = ['spot', 'fare', 'urgent', 'food', 'pub', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'carro', 'granita', 'grill', 'manci', 'tour', 'sciarpi', 'shrine', 'memorial', 'stele', 'friend', 'arrotino', 'tape', 'tapeGot', 'player'];   // (the rows with a switch, events and the wall tags, come first: LAYERS)
 
 // palette: warm paper land, pale sea, rosanero only for the pins and the major roads
 const C = {
@@ -53,9 +53,8 @@ const C = {
 
 export function createStartMap({ host, world, D, spots, quarters, getLang, getCar, getEvents, getPlayers, getTapes, getMarkers, getTagFound, onStart, onDrive, pin }) {   // getTagFound(id): whether a wall tag is collected (src/suca.js has)   // pin: the player's own pin (src/map-pin.js), onDrive(x, z, name): Pòrtami ddà; both only in a game (getCar() set), never on the title's start picker
   host.innerHTML = `<canvas class="pd-mp-cv" aria-hidden="true"></canvas><canvas class="pd-mp-sel" aria-hidden="true" style="display:none"></canvas>
-    <div class="pd-mp-bar"><button class="pd-mp-ev" type="button" data-nav data-map="events" aria-pressed="true"><i class="pdk" data-k="X"></i><i class="pd-mp-dot"></i><span data-t="events"></span></button><button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button><span class="pd-mp-tools"><button class="pd-mp-btn" type="button" data-nav data-map="zout" data-t="zout" data-a="1"><i class="pdk" data-k="LT"></i><b>&minus;</b></button><button class="pd-mp-btn" type="button" data-nav data-map="zin" data-t="zin" data-a="1"><i class="pdk" data-k="RT"></i><b>+</b></button></span></div>
+    <div class="pd-mp-bar"><button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button><span class="pd-mp-tools"><button class="pd-mp-btn" type="button" data-nav data-map="zout" data-t="zout" data-a="1"><i class="pdk" data-k="LT"></i><b>&minus;</b></button><button class="pd-mp-btn" type="button" data-nav data-map="zin" data-t="zin" data-a="1"><i class="pdk" data-k="RT"></i><b>+</b></button></span></div>
     <div class="pd-mp-leg" hidden></div>
-    <div class="pd-mp-tags"><button class="pd-mp-tg" type="button" data-nav data-tag="0" aria-pressed="false"><i></i><b>SUCA</b><small></small></button><button class="pd-mp-tg" type="button" data-nav data-tag="1" aria-pressed="false"><i></i><b>800A</b><small></small></button></div>
     <div class="pd-mp-pop" hidden><div class="pd-mp-pt"></div><div class="pd-mp-ps"></div>
       <button class="pd-btn sm drive pd-mp-b1" type="button" data-nav data-do="mapdrive"><span class="pd-in"><i class="pd-mp-ic"></i><span class="pd-l1"></span></span></button>
       <button class="pd-btn sm drive pd-mp-b2" type="button" data-nav data-do="mapgo"><span class="pd-in"><i class="pd-mp-ic"></i><span class="pd-l1"></span></span></button></div>
@@ -74,15 +73,15 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   popB1.querySelector('.pd-mp-ic').innerHTML = IC.drive;   // b1: Pòrtami ddà (in a game only); b2: Amunì, paiti ri ccà (the jump), or Lassa u puntu on the player's own pin
   let preview = null;   // the way from the car to the chosen place before it is taken (flat x, z), drawn gold
   const inGame = () => !!(pin && getCar && getCar());
-  const evBtn = host.querySelector('.pd-mp-ev'), lgBtn = host.querySelector('.pd-mp-lg'), legEl = host.querySelector('.pd-mp-leg'), bar = host.querySelector('.pd-mp-bar');   // (the menu's bar of tabs takes the bar in: src/ui.js)
+  const lgBtn = host.querySelector('.pd-mp-lg'), legEl = host.querySelector('.pd-mp-leg'), bar = host.querySelector('.pd-mp-bar');   // (the menu's bar of tabs takes the bar in: src/ui.js)
   const li = () => getLang() === 'it' ? 0 : 1;
 
   // ---------- state ----------
   let playersT = 0, W = 0, H = 0, dpr = 1, k = 0.03, vx = 0, vz = 0, kMin = 0.01, shown = false, dirty = false, raf = 0;
   let sel = null, events = [], showEvents = true, evTick = 0, popW = 0, popH = 0, ptrKind = 'mouse';
   try { showEvents = localStorage.getItem(EV_KEY) !== '0'; } catch (e) { /* private mode */ }
-  const showTag = [false, false];   // off until asked for: 800 of them
-  try { const v = JSON.parse(localStorage.getItem(TAG_KEY) || '[]'); showTag[0] = v[0] === 1; showTag[1] = v[1] === 1; } catch (e) { /* private mode */ }
+  let showTags = false;   // off until asked for: 800 of them; SUCA and 800A are one layer (the owner, 9 Dec 2026). The saved value was [SUCA, 800A]: either one on turns the layer on
+  try { const v = JSON.parse(localStorage.getItem(TAG_KEY) || '[]'); showTags = v[0] === 1 || v[1] === 1; } catch (e) { /* private mode */ }
   const pins = []; // reused: { x, z, kind: 'spot'|'event', ref }
   let M = null, landPath = null, terrain = null, terrainJob = null, built = null, data = null, loading = false, bldPath = null, haveBld = false;
   const roads = { a: null, b: null, c: null }, areas = {};
@@ -385,25 +384,19 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   let TAGS = null;   // [{ id, x, z, w }]: w 0 SUCA, 1 800A (the one rare tag shows the word it was baked with, so the map gives nothing away)
   const tagList = () => TAGS || (TAGS = Object.values(SUCA_TAGS).flatMap(a => a.map(t => ({ id: t[0], x: t[1], z: t[2], w: t[5] ? 1 : 0 }))));
   const tagFound = t => !!(getTagFound && getTagFound(t.id));
-  const tagsHost = host.querySelector('.pd-mp-tags'), tagBtns = [...tagsHost.querySelectorAll('.pd-mp-tg')];
-  function paintTagBtns() {
-    const n = [0, 0], f = [0, 0];
-    for (const t of tagList()) { n[t.w]++; if (tagFound(t)) f[t.w]++; }
-    tagBtns.forEach((b, i) => { b.setAttribute('aria-pressed', String(showTag[i])); b.querySelector('small').textContent = `${f[i]}/${n[i]}`; });
+  function tagCounts() { let n = 0, f = 0; for (const t of tagList()) { n++; if (tagFound(t)) f++; } return [f, n]; }
+  function setTags(v) {
+    showTags = v === undefined ? !showTags : v;
+    try { localStorage.setItem(TAG_KEY, JSON.stringify([+showTags, +showTags])); } catch (err) { /* private mode */ }
+    if (!showTags && sel && sel.tag) closePop();
+    paintLayers(); mark();
   }
-  tagsHost.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('[data-tag]'); if (!b) return;
-    const i = +b.dataset.tag; showTag[i] = !showTag[i];
-    try { localStorage.setItem(TAG_KEY, JSON.stringify(showTag.map(Number))); } catch (err) { /* private mode */ }
-    if (!showTag[i] && sel && sel.tag && sel.tag.w === i) closePop();
-    paintTagBtns(); mark();
-  });
   function drawTags() {
-    if (!showTag[0] && !showTag[1]) return;
+    if (!showTags) return;
     const r = clamp(1.5 + k * 2, 1.7, 2.6), list = tagList();   // tiny at every scale, never in the way (the owner, 9 Dec 2026: "extremely small and not intrusive")
     g.lineWidth = 0.8; g.strokeStyle = 'rgba(11,7,9,.55)';
     for (const pass of [1, 0]) for (const t of list) {   // the collected ones first, under the ones still to find
-      if (!showTag[t.w] || +tagFound(t) !== pass) continue;
+      if (+tagFound(t) !== pass) continue;
       const x = sx(t.x), y = sy(t.z); if (x < -6 || y < -6 || x > W + 6 || y > H + 6) continue;
       if (sel && sel.tag === t) continue;   // the chosen one hops on its own canvas (drawSel)
       g.globalAlpha = pass ? 0.45 : 1; g.fillStyle = pass ? '#9d9499' : ICON_COLOR[t.w ? 'tag8' : 'tagS'];
@@ -412,9 +405,9 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     g.globalAlpha = 1;
   }
   function pickTag(px, py, thr) {   // close up only: from afar the dots would take the taps meant for the places
-    if (k < TAG_K || (!showTag[0] && !showTag[1])) return null;
+    if (k < TAG_K || !showTags) return null;
     let best = null, bd = thr * thr;
-    for (const t of tagList()) { if (!showTag[t.w]) continue; const d = (sx(t.x) - px) ** 2 + (sy(t.z) - py) ** 2; if (d <= bd) { bd = d; best = t; } }
+    for (const t of tagList()) { const d = (sx(t.x) - px) ** 2 + (sy(t.z) - py) ** 2; if (d <= bd) { bd = d; best = t; } }
     if (!best) return null;
     const found = tagFound(best), q = quarterAt(best.x, best.z);
     return { kind: 'thing', icon: best.w ? 'tag8' : 'tagS', tag: best, found, x: best.x, z: best.z, name: best.w ? '800A' : 'SUCA', sub: L[found ? 'tagGot' : 'tagNew'][li()] + (q ? ' · ' + q : '') };
@@ -572,29 +565,55 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     const b = e.target.closest && e.target.closest('[data-map]'); if (!b) return;
     if (b.dataset.map === 'zin') zoomAt(1.6, W / 2, H / 2);
     else if (b.dataset.map === 'zout') zoomAt(1 / 1.6, W / 2, H / 2);
-    else if (b.dataset.map === 'events') toggleEvents();
     else if (b.dataset.map === 'legend') toggleLegend();
   });
   // the legend: every icon of the two maps with its name, drawn by the same code as the map
+  // the legend is the one place to show or hide a layer of the map: a row with a switch for the events and one for the wall tags (SUCA and 800A together)
+  const LAYERS = [
+    { id: 'events', get on() { return showEvents; }, set: v => toggleEvents(v), has: () => !!events.length, label: () => L.events[li()], sub: () => '' },
+    { id: 'tags', get on() { return showTags; }, set: v => setTags(v), has: () => true, label: () => L.tags[li()], sub: () => tagCounts().join('/') },
+  ];
+  function layerIcon(c, id) {   // the same dots as on the map
+    const q = c.getContext('2d'), d = c.width / 26; q.scale(d, d);
+    const dot = (x, col) => { q.beginPath(); q.arc(x, 13, 5.5, 0, 7); q.fillStyle = col; q.fill(); q.lineWidth = 1.5; q.strokeStyle = '#0b0709'; q.stroke(); };
+    if (id === 'events') dot(13, '#ffc83d'); else { dot(7.5, ICON_COLOR.tagS); dot(18.5, ICON_COLOR.tag8); }
+  }
+  function paintLayers() {
+    for (const row of legEl.querySelectorAll('[data-layer]')) {
+      const l = LAYERS.find(x => x.id === row.dataset.layer); row.setAttribute('aria-pressed', String(l.on)); const s = row.querySelector('small'); if (s) s.textContent = l.sub();
+    }
+  }
   function fillLegend() {
     legEl.textContent = '';
+    for (const l of LAYERS) {
+      if (!l.has()) continue;
+      const row = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('span'), sm = document.createElement('small'), sw = document.createElement('i'), d = Math.min(3, window.devicePixelRatio || 1);
+      row.type = 'button'; row.className = 'pd-mp-lr'; row.dataset.layer = l.id; row.dataset.nav = '';
+      c.width = c.height = 26 * d; layerIcon(c, l.id); t.textContent = l.label(); sw.className = 'pd-mp-sw'; sw.setAttribute('aria-hidden', 'true');
+      row.append(c, t, sm, sw); legEl.append(row);
+    }
+    paintLayers();
     for (const kd of LEGEND) {
       const row = document.createElement('div'), c = document.createElement('canvas'), q = c.getContext('2d'), d = Math.min(3, window.devicePixelRatio || 1);
       c.width = c.height = 26 * d; q.scale(d, d);
       if (kd === 'spot') { q.translate(13, 24); q.scale(0.78, 0.78); q.fillStyle = '#e8559a'; q.fill(PIN); q.lineWidth = 2; q.strokeStyle = '#fff'; q.stroke(PIN); q.fillStyle = '#0b0709'; q.beginPath(); q.arc(0, -17, 3.6, 0, 7); q.fill(); }
-      else drawIcon(q, kd === 'tapeGot' ? 'tape' : kd, 13, 13, kd === 'tape' || kd === 'tapeGot' ? 10 : kd === 'tagS' || kd === 'tag8' ? 7.5 : 9.5, { found: kd === 'tapeGot' });
+      else drawIcon(q, kd === 'tapeGot' ? 'tape' : kd, 13, 13, kd === 'tape' || kd === 'tapeGot' ? 10 : 9.5, { found: kd === 'tapeGot' });
       const t = document.createElement('span'); t.textContent = L[kd][li()]; row.append(c, t); legEl.append(row);
     }
   }
+  // a switch acts on the press, never on the lift (a keyboard's Enter or Space comes as a click with no pointer: detail 0)
+  const flip = row => { const l = LAYERS.find(x => x.id === row.dataset.layer); if (l) l.set(!l.on); };
+  legEl.addEventListener('pointerdown', e => { const r = e.target.closest && e.target.closest('[data-layer]'); if (!r) return; e.preventDefault(); flip(r); });
+  legEl.addEventListener('click', e => { const r = e.target.closest && e.target.closest('[data-layer]'); if (!r) return; e.stopPropagation(); if (!e.detail) flip(r); });
   function toggleLegend(v) {
     const on = v === undefined ? legEl.hidden : v; if (on) fillLegend();
     legEl.hidden = !on; lgBtn.setAttribute('aria-pressed', String(on));
   }
   function toggleEvents(v) {
-    showEvents = v === undefined ? !showEvents : v; evBtn.setAttribute('aria-pressed', String(showEvents));
+    showEvents = v === undefined ? !showEvents : v;
     try { localStorage.setItem(EV_KEY, showEvents ? '1' : '0'); } catch (e) { /* private mode */ }
     if (!showEvents && sel && sel.kind === 'event') closePop();
-    buildPins(); mark();
+    paintLayers(); buildPins(); mark();
   }
   function saveView() { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ vx: Math.round(vx), vz: Math.round(vz), k: +k.toFixed(5) })); } catch (e) { /* private mode */ } }
   function restoreView() {   // false the first time (or with a broken value): the map then opens on the city centre (fit)
@@ -627,7 +646,6 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       if (e.dataset.a) e.setAttribute('aria-label', L[key][i]);
       else e.textContent = L[key][i];
     }
-    evBtn.setAttribute('aria-label', L.events[li()]);
     setHint();
     buildThings(); if (!legEl.hidden) fillLegend();
 
@@ -639,8 +657,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     show() {
       shown = true; closePop(); cv.style.opacity = '0';   // (again: the canvas was emptied by hide(); the next whole frame shows it)
       clearInterval(playersT); playersT = setInterval(() => { if (shown && getPlayers && getPlayers().length) mark(); }, 700);   // the others keep moving while this is open
-      events = (getEvents && getEvents()) || []; evBtn.hidden = !events.length; buildPins(); buildThings(); paintTagBtns();
-      evBtn.setAttribute('aria-pressed', String(showEvents));
+      events = (getEvents && getEvents()) || []; buildPins(); buildThings();
       prepManifest(); applyLang(); load();
       // the screen may still be hidden or mid-transition when this runs: fit and centre only once the map has a real size
       let tries = 0;
@@ -650,7 +667,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     hide() { if (shown && W) saveView(); shown = false; clearInterval(playersT); closePop(); toggleLegend(false); if (raf) { cancelAnimationFrame(raf); raf = 0; } cv.width = cv.height = 1; ov.style.display = 'none'; ovOn = false; },   // a full-screen canvas is 15 MB at pixel ratio 2: show() sizes it again
     resize,
     applyLang,
-    bar,   // Eventi | Legenda | zoom: src/ui.js puts it in the menu's top row
+    bar,   // Legenda | zoom: src/ui.js puts it in the menu's top row
     isOpenPop: () => !!sel,
     closePop,
     key(code, shift) {
