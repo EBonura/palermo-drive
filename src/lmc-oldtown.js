@@ -74,7 +74,7 @@ const PALAZZI = [
   { id: 'r3233025.0', n: 'Palazzo Aiutamicristo', f: [504.9, 255.2, -0.912, 0.41, 48.3], H: 19, fl: 3, wall: '#c9a46a', stone: true, gf: 'pointed', win: 'rect', bal: [1], merlons: true, sh: '#3d4a3a' },
   { id: 'w279888664', n: 'Palazzo Sambuca', f: [744.5, -7.5, 0.838, -0.545, 51.2], H: 15, fl: 3, wall: '#d9b46c', gf: 'doors', win: 'tall', bal: ['run1'], sh: '#3f5a3c', also: ['r4781649.0'] },
   { id: 'w249119795', n: 'Palazzo Asmundo', f: [-435.4, 256.0, 0.88, -0.474, 26.6], H: 22, fl: 4, wall: '#cf947a', frame: '#efe2c6', gf: 'shops', win: 'ped', bal: [1, 2], sh: '#5a4030' },
-  { id: 'w86870880', n: 'Palazzo Guggino', f: [50.9, 14.4, 0.544, 0.839, 25.0], H: 24, fl: 4, wall: '#ddd4c3', stone: true, frame: '#f1ece0', gf: 'shops', win: 'ped', bal: [1, 2, 3], statues: true, sh: '#4a5560' },
+  { id: 'w86870880', n: 'Palazzo Guggino', f: [50.9, 14.4, 0.544, 0.839, 25.0], H: 24, fl: 4, wall: '#ddd4c3', stone: true, frame: '#f1ece0', gf: 'shops', win: 'ped', bal: [1, 2, 3], statues: true, sides: [[0, 1], [5, 6]], sh: '#4a5560' },
   { id: 'w279888616', n: 'Palazzo del Duca di Castrofilippo', f: [600.8, 26.2, -0.498, -0.867, 28.1], H: 19.5, fl: 3, wall: '#dcb55e', frame: '#efe3c4', gf: 'portal', win: 'ped', bal: [1, 2], sh: '#4a4a3c' },
   { id: 'w409279594', n: 'Palazzo Cirrincione', f: [-582.5, -812.5, -0.289, 0.957, 19.7], H: 25, fl: 5, wall: '#e6dccb', frame: '#f6f1e6', gf: 'shops', win: 'ped', bal: [1, 2, 3, 4], sh: '#5b6a5a' },
   { id: 'w1124940023', n: 'Palazzo Papè di Valdina', f: [-320.1, 219.7, -0.892, 0.452, 64.7], H: 10, fl: 1, wall: '#b9ab90', stone: true, gf: 'gate', win: 'rect', bal: [], ruin: true, sh: '#1d1c1b', also: ['r15049084.0'] },
@@ -127,6 +127,13 @@ function paintPalazzo(P) {
     for (let i = 0; i < 30; i++) { const x = (i * 37 % 97) / 97 * W - W / 2, y = gh + (i * 53 % 89) / 89 * (H - gh); g.fillStyle = 'rgba(70,52,30,0.09)'; g.fillRect(X(x), Y(y), 0.12 * sx, 1.8 * sy); }
   };
 }
+// `sides` on a PALAZZI row: more street edges of the footprint (pairs of point indexes) that get the same painted front as `f`, so the palazzo reads as one from every street.
+function sideFront(P, i, j) {
+  const pts = pairsOf(P.p), A = pts[i], B = pts[j], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz), mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
+  const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cz = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+  let nx = dz / L, nz = -dx / L; if (nx * (mx - cx) + nz * (mz - cz) < 0) { nx = -nx; nz = -nz; }
+  return [mx, mz, nx, nz, L];
+}
 function buildPalazzo(P) {
   initShared();
   const [mx, mz, nx, nz, L] = P.f, W = Math.min(L - 0.4, 50), H = P.H, Q = { ...P, W };
@@ -135,10 +142,15 @@ function buildPalazzo(P) {
   defMat(key, Math.min(1024, Math.round(W * 22)), Math.round(H * 22), [W, H], paintPalazzo(Q));
   defMat(key + 'w', 64, 64, [3, 3], P.stone ? (g, w, h) => paintAshlar(g, w, h, 3, 3, 0.45, 1.0, P.wall, '#8f7a58', 9411 + P.k, 1.3, 0.07) : (g, w, h) => { g.fillStyle = P.wall; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 120, 2, 9412 + P.k, ['rgba(110,80,50,0.12)', 'rgba(255,245,225,0.10)']); });
   defMat('ogStat', 0, 0, [1, 1], null, { roughness: 0.8 });
+  const sides = (P.sides || []).map(([i, j], n) => { const f = sideFront(P, i, j), Ws = Math.min(f[4] - 0.4, 50), kk = key + 's' + n; defMat(kk, Math.min(1024, Math.round(Ws * 22)), Math.round(H * 22), [Ws, H], paintPalazzo({ ...P, W: Ws })); return { f, Ws, kk }; });
   begin(y0);
   shell(key + 'w', pts, [], y0, H, { lo: gr.lo - 1.5, roof: '#8f8678', cc: P.frame || '#e8d6aa', cornice: !P.ruin });
   const s = new THREE.Shape(); s.moveTo(-W / 2, 0); s.lineTo(W / 2, 0); s.lineTo(W / 2, H); s.lineTo(-W / 2, H); s.lineTo(-W / 2, 0);
   extrude(key, s, 0.3, { M: F, uv: 'keep', uvk: [1 / W, 1 / H], uvo: [0.5, 0], noao: true });
+  for (const { f, Ws, kk } of sides) {   // the other street fronts: the same painted face, no roof ornaments
+    const Fs = frame(f[0], y0, f[1], f[2], f[3]), ss = new THREE.Shape(); ss.moveTo(-Ws / 2, 0); ss.lineTo(Ws / 2, 0); ss.lineTo(Ws / 2, H); ss.lineTo(-Ws / 2, H); ss.lineTo(-Ws / 2, 0);
+    extrude(kk, ss, 0.3, { M: Fs, uv: 'keep', uvk: [1 / Ws, 1 / H], uvo: [0.5, 0], noao: true });
+  }
   if (P.ruin) for (let x = -W / 2, i = 0; x < W / 2 - 0.5; x += 1.6, i++) { const t = ((i * 7) % 5) * 0.45; if (t > 0) bx(key + 'w', F, x, x + 1.6, H, H + t, -0.4, 0.3, { c: '#bdb095' }); }   // the broken top of the walls
   else bx(key + 'w', F, -W / 2 - 0.15, W / 2 + 0.15, H - 0.75, H - 0.3, 0, 0.75, { c: '#f2ead8', noao: true });   // the cornice
   if (P.merlons) for (let x = -W / 2 + 0.6; x < W / 2 - 0.3; x += 1.3) bx(key + 'w', F, x - 0.35, x + 0.35, H, H + 1.0, 0.0, 0.4, { c: '#e6cf9f' });
