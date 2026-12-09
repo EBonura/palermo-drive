@@ -62,6 +62,7 @@ export const INSULTS = [
   'Va caca u scuru',
   'Ok, u viantu nchiasa, ma un astutari i cannili',
   'Mi liavu a scaippa e ti tiru a quasiatta',
+  'Taggha faccia cu l’unghiu ru piari',
 ];
 // The owner's lines that belong to a place: the ZEN, Mondello's sand and the three markets, the last two by day. placeLine(x, z, sand) -> one of them at that spot, or null anywhere else.
 const ZEN_LINES = ['Cutiaḍḍu? Pistuala?'], MARKET_LINES = ['Si sta muriannu râ faaameee', 'Signora i limoni signoraaaaaaaahhhhh'];

@@ -18,7 +18,7 @@ export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], te
 
 // dmg: per hit; hits: how many (the Timpesta); push: the target's next move does that much less; drain: the target loses that much Sciatu. cost: Sciatu (the player's moves only)
 // all: every foe standing takes it; self: no target, heal Pacienza back and gain Sciatu; refill: the time bar comes back this full; need: 'ride' only with your vehicle parked by the ring;
-// line: [it, en] what the player shouts. kind: how src/sfida.js plays it (slap: steps in and slaps; trick: a feint and he stumbles; shout: rings of voice; stare; horn; breath; throw: a sock in an arc)
+// line: [it, en] what the player shouts. kind: how src/sfida.js plays it (slap: steps in and slaps; trick: a feint and he stumbles; shout: rings of voice; stare; horn; breath; throw: a sock in an arc; kick: a barefoot high kick)
 // All names and lines are DRAFTS (Cademia Siciliana check).
 export const MOVES = {
   buaffa: { it: 'Buaffa', en: 'Buaffa', style: 'manu', cost: 0, dmg: 5, kind: 'slap' },
@@ -32,6 +32,7 @@ export const MOVES = {
   clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, all: true, need: 'ride', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
   rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 0, self: true, heal: 6, gain: 2, kind: 'breath' },   // catch your breath: +6 Pacienza, +2 Sciatu (heal 8 made it unbeatable in PvP: the balance sims)
   quasiatta: { it: 'Quasiatta', en: 'Sock throw', style: 'testa', cost: 2, dmg: 6, push: 2, kind: 'throw', line: ['Mi liavu a scaippa e ti tiru a quasiatta!', 'Off comes my shoe, here comes my sock!'] },   // the owner's, 8 Dec 2026: the stink leaves his next hit softer
+  unghiu: { it: 'Unghiu ru piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 10, kind: 'kick', line: ['Taggha faccia cu l\'unghiu ru piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
   finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
   // the foes' own. Boccia (the owner, 7 Dec 2026): with two or more of them up, every third move of each is everyone piling in to slap you
   boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 0, dmg: 3, hits: 3, kind: 'slap', pile: true },
@@ -64,7 +65,7 @@ TYPES.rivale = {
 };
 export const PLAYER = { style: 'cori', pac: 40, atb: 2.6, moves: ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'] };
 // every move the player can equip (four at a time)
-export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
+export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
 
 // blessed: the Santuzza's miracle is on (src/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
