@@ -208,7 +208,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-home.atk .verb { background: #fff; box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); }
 .sf-home.now .verb { background: var(--gd); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--ink); }
 /* the charge (the owner, 7 Dec 2026: "quite confusing when animating"): ONE meter that fills from the left with every tap, its two goals named on the track
-   (Forti, Carricatu), a notch left at the highest point reached (that is what counts), the tap count in the diamond at its left and the time left as a thin
+   (Fuaitti, Carricatu), a notch left at the highest point reached (that is what counts), the tap count in the diamond at its left and the time left as a thin
    bar under it. All of it turns gold once the gold is reached, and stays gold: the hit is already charged. */
 .sf-home.wind .verb { font-size: calc(26 * var(--u)); padding: calc(2 * var(--u)) calc(14 * var(--u)) calc(4 * var(--u)); animation: sf-verbin .2s var(--sp) backwards; }
 .sf-home.wind.idle .verb { animation: sf-verbin .2s var(--sp) backwards, sf-cue .5s .2s steps(1) infinite; }
@@ -454,7 +454,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       <div class="sf-fan${FAN_LEFT ? ' left' : ''}"><div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div></div>
       <div class="sf-dock">
         <div class="sf-turn" hidden><b></b><span></span></div>
-        <div class="sf-home"><span class="verb"></span><div class="chg"><div class="bar"><i class="z1" style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%"></i><i class="z2" style="left:${WIND.gold * 100}%"></i><i class="fill"></i><em style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%">${esc(T('Forti', 'Strong'))}</em><em style="left:${WIND.gold * 100}%;right:0">${esc(T('Carricatu', 'Charged'))}</em><i class="pk"></i></div><div class="tm"><i></i></div></div><span class="dia"><span></span></span></div>
+        <div class="sf-home"><span class="verb"></span><div class="chg"><div class="bar"><i class="z1" style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%"></i><i class="z2" style="left:${WIND.gold * 100}%"></i><i class="fill"></i><em style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%">${esc(T('Fuaitti', 'Strong'))}</em><em style="left:${WIND.gold * 100}%;right:0">${esc(T('Carricatu', 'Charged'))}</em><i class="pk"></i></div><div class="tm"><i></i></div></div><span class="dia"><span></span></span></div>
         <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span><div class="sf-meter"><span class="sf-lab">${esc(T('Ciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div></div><button class="sf-flee" type="button">${esc(T('Scappuatta', 'Run'))}<i></i></button></div>
       </div>`;
     const q = s => root.querySelector(s);
@@ -925,7 +925,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (isYou(def) && S.tele) { S.tele.el.int.hidden = true; S.tele = null; }   // the balloon goes when the hit lands
     const n = ev.hits[k], p = chest(def), strong = ev.m > 1, weak = ev.m < 1, big = strong || MOVES[ev.move].big, r = rulesOf(def);
     if (isYou(def)) S.shownYou = Math.max(r.pac, S.shownYou - n); else def.shown = Math.max(r.pac, def.shown - n);
-    const sub = !last ? '' : strong ? T('Forti!', 'Strong!') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 ciatu', '−1 breath') : '';
+    const sub = !last ? '' : strong ? T('Fuaitti!', 'Strong!') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 ciatu', '−1 breath') : '';
     pop(p.x, p.y + 0.55, p.z, `−${n}`, sub, (strong && last ? 'strong ' : weak ? 'weak ' : '') + (isYou(def) ? 'theirs' : 'mine'));
     burst(p, big);
     const o = animOf(def); o.f = Math.max(-0.9, o.f - (big ? 0.55 : 0.3)); tw(o, 'f', 0, 0.45, k => 1 - (1 - k) * (1 - k));
@@ -1113,7 +1113,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function updateHome() {
     if (S.slam && S.clock > S.slam.until) { S.slam.el.remove(); S.slam = null; if (!S.home) S.el.dock.classList.remove('homing'); }
   }
-  // the result slams onto the bar: Carricatu / Paratu (gold), Forti / Mezzu paratu (white)
+  // the result slams onto the bar: Carricatu / Paratu (gold), Fuaitti / Mezzu paratu (white)
   function qteResult(text, cls, sub = '') {
     if (!S?.el) return;
     if (S.slam) { S.slam.el.remove(); S.slam = null; }
@@ -1129,7 +1129,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function windUp(ev, then) {
     homeShow(T('Tocca, tocca, tocca!', 'Tap, tap, tap!'));
     S.el.home.classList.add('idle');   // idle: nothing tapped yet, the cue hops
-    const em = S.el.home.querySelectorAll('.chg em'); em[0].textContent = T('Forti', 'Strong'); em[1].textContent = T('Carricatu', 'Charged');
+    const em = S.el.home.querySelectorAll('.chg em'); em[0].textContent = T('Fuaitti', 'Strong'); em[1].textContent = T('Carricatu', 'Charged');
     S.el.chgFill.style.transform = 'scaleX(0)'; S.el.chgPk.style.left = '0%'; S.el.chgTm.style.transform = 'scaleX(1)';
     S.wind = { ev, then, t: 0, held: false, ht: 0, v: 0, top: 0, taps: 0 };
     if (!S.windSeen) { S.windSeen = true; S.wind.wait = WIND.wait + 1.5; }   // the first one of a fight waits longer, to be read
@@ -1173,7 +1173,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.el.home.classList.remove('idle'); S.el.home.classList.toggle('now', q === 'gold');
     S.el.chgFill.style.transform = `scaleX(${v.toFixed(3)})`; S.el.chgTm.style.transform = 'scaleX(0)';   // it rests where it counted
     if (q === 'good') { S.el.verb.textContent = T('Bonu', 'Good'); S.el.dia.textContent = '✓'; }
-    else qteResult(q === 'gold' ? T('Carricatu!', 'Charged!') : T('Forti!', 'Strong!'), q === 'gold' ? 'gd' : '', n ? T(`+${n} dannu`, `+${n} damage`) : '');
+    else qteResult(q === 'gold' ? T('Carricatu!', 'Charged!') : T('Fuaitti!', 'Strong!'), q === 'gold' ? 'gd' : '', n ? T(`+${n} dannu`, `+${n} damage`) : '');
     if (q === 'gold') { play('sf-crit', 0.9); slowmo(0.25, 0.3); S.punch = 0.3; } else play('click', 0.5);
     w.then();
   }

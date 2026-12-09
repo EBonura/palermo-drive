@@ -15,7 +15,7 @@ export const DESC = {
   buaffa: ['Na buaffa rapida. Nun costa nenti.', 'A quick slap. Costs nothing.'],
   scuppuluni: ['Un colpu darreri â testa: a tò barra torna cchiù prestu.', 'A flick on the back of the head: your bar comes back sooner.'],
   arriviessa: ['Na buaffa â riversa, cô dorsu râ manu.', 'A backhand slap.'],
-  timpulata: ['Na timpulata forti.', 'A big slap.'],
+  timpulata: ['Na timpulata fuaitti.', 'A big slap.'],
   timpesta: ['Tri timpulati una arreri l’àutra.', 'Three slaps in a row.'],
   finta: ['Fai finta: iḍḍu s’allanca e trùppica.', 'A feint: he lunges past and trips.'],
   taliata: ['U talìi bonu: a so prossima botta è cchiù moḍḍa.', 'Stare him down: his next hit is softer.'],
@@ -23,7 +23,7 @@ export const DESC = {
   sfuttuta: ['U sfutti davanti a tutti.', 'Mock him in front of everyone.'],
   clacsonata: ['U clacson rô tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
   quasiatta: ['Mi liavu a scaippa e ti tiru a quasiatta: a so prossima botta è cchiù moḍḍa.', 'Shoe off, sock thrown: the stink makes his next hit softer.'],
-  unghiu: ['Taggha faccia cu l’unghiu ru piari: un caucio ri pieri nudu, forti.', 'A barefoot high kick across the face: one big hit.'],
+  unghiu: ['Taggha faccia cu l’unghiu ru piari: un caucio ri pieri nudu, fuaitti.', 'A barefoot high kick across the face: one big hit.'],
   rifiatu: ['Na lattina e torni comu novu: +6 panza, +2 ciatu.', 'A can and you are good as new: +6 patience, +2 breath.'],
 };
 // how a move is unlocked (none: from the start). The only unlocks are moves, bought here with euros (the owner, 7 Dec 2026); s: the card's tag
