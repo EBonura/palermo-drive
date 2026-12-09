@@ -26,6 +26,9 @@ RIVER_W = {"river": 14.0, "canal": 8.0, "stream": 5.0, "brook": 4.0, "drain": 3.
 RIVER_WINDOW = 200.0      # metres of river line kept each side of the deck
 MIN_BRIDGE = 12.0         # shorter bridges (culverts, gutters) are not built
 MIN_TUNNEL = 20.0
+# Tunnels whose road the photos show open and at ground level under a flyover that OSM does not give as a bridge (the owner, 9 Dec 2026): no xc/ap, and rec.pl = 1 so that
+# src/bridges.js lays the road on the ground as a plain street instead of digging 7 m under the crossing road. Keep in step with AT_GRADE in src/bridges.js.
+AT_GRADE = {"t54177510", "t54177511"}   # Via Pietro Calandra at the Raccordo per Via Belgio, Tommaso Natale
 SIDEWALK = 1.2            # pavement each side of a vehicle deck, metres
 PARAPET = 0.5
 DIP_CLEAR = 8.0   # metres from the edge of the lower road to either end of the deck that the sinking road needs
@@ -147,6 +150,8 @@ def build_structures(structs, waterways, roads, dem=None, log=print):
                     if len(ud) == len(oc):
                         rec["ud"] = ud
                     n_over += 1
+        elif rec["id"] in AT_GRADE:
+            rec["pl"] = 1
         elif not rec.get("f") and otree is not None:   # a tunnel: the roads and squares that cross over it at ground level, and the roads out of its mouths
             xc = []
             for i in otree.query(line):
