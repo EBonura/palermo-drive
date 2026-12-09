@@ -11,7 +11,7 @@ import { createSlap } from './slap.js';
 import { T } from './lang.js';
 import { nearAlbero } from './albero-falcone.js';
 import { strikeHooks } from './civic-hook.js';
-import { loadout as savedMoves, addWin, pvpAdd, pvpRecord, styleIcon, moveName } from './mossi.js';
+import { loadout as savedMoves, addWin, pvpAdd, pvpRecord, styleIcon, moveName, targetIcon, targetName } from './mossi.js';
 import { perks, winPay } from './skills.js';   // the skill tree's perks (Mastrìa)
 import { createDuel, act, actRemote, rivalDown, PVP, charge, flee, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
@@ -153,6 +153,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-card .tx { display: flex; flex-direction: column; min-width: 0; }
 .sf-card b { font: italic 800 calc(26 * var(--u))/1 var(--pd-cond); letter-spacing: .01em; text-transform: uppercase; white-space: nowrap; }
 .sf-card small { display: flex; align-items: center; gap: calc(5 * var(--u)); margin-top: calc(3 * var(--u)); font: 700 calc(11.5 * var(--u))/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; color: var(--am); white-space: nowrap; }
+.sf-card small .tg { display: inline-flex; width: calc(14 * var(--u)); height: calc(14 * var(--u)); color: #fff; flex: none; } .sf-card small .tg svg { width: 100%; height: 100%; }   /* who it hits */
 .sf-card small i { width: calc(7 * var(--u)); height: calc(7 * var(--u)); background: var(--pk); transform: rotate(45deg); }
 .sf-card .k { display: none; place-items: center; flex: none; width: calc(28 * var(--u)); height: calc(28 * var(--u)); border-radius: 50%; background: #fff; color: var(--ink); font: 800 calc(15 * var(--u))/1 var(--pd-cond); }
 @media (pointer: fine) { .sf-card .k { display: grid; } }
@@ -246,6 +247,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-foes .sf-plate b::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--ink); transform: skewX(-12deg); }
 .sf-foes .sf-ticks { width: calc(72 * var(--u)); height: calc(7 * var(--u)); gap: 0; background: var(--well); box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink); transform: skewX(-12deg); }
 .sf-foes .sf-ticks i { background: transparent; }
+.sf-foes .sf-plate.lifted::after { content: ''; position: absolute; left: var(--sx); top: 100%; width: calc(2 * var(--u)); height: var(--stem); margin-left: calc(-1 * var(--u)); background: var(--pk); z-index: -1; pointer-events: none; }   /* a lifted chip stays tied to its foe's head */
 .sf-foes .sf-plate.tgt .car { display: block; }
 .sf-foes .sf-plate.tgt b { color: var(--ink); font-size: calc(14 * var(--u)); } .sf-foes .sf-plate.tgt b::before { background: #fff; box-shadow: calc(3 * var(--u)) calc(3 * var(--u)) 0 var(--pk); }
 .sf-foes .sf-plate.tgt .sf-ticks { width: calc(92 * var(--u)); height: calc(8 * var(--u)); margin-top: calc(3 * var(--u)); }
@@ -443,7 +445,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const chest = side => { const p = posOf(side); return { x: p.x, y: floorY(p.x, p.z) + 1.15 + animOf(side).lift, z: p.z }; };
   const gap = (a, b) => { const p = isYou(a) ? S.you : a.mark, q = isYou(b) ? S.you : b.mark; return Math.hypot(p.x - q.x, p.z - q.z); };
   // the foes' places: the first opposite the player, the others behind and beside it (du along the fight, dn toward the camera), within the ring
-  const SLOTS = [[0, 0], [1.2, -1.6], [1.2, 1.5], [2.1, -0.2], [0.6, -2.6], [0.6, 2.5]];
+  const SLOTS = [[0, 0], [1.1, -1.5], [-0.9, 1.4], [2.0, 1.0], [0.6, -2.6], [0.6, 2.5]];   // every place on its own column along the fight (the side camera sees du as left to right), depth alternating, so none stands in front of another or behind the player (the owner, 9 Dec 2026: two foes almost on top of each other); was [1.2, -1.6] and [1.2, 1.5] on the same column
   function slotMark(k) {   // in a narrow street the places beside the first come in toward the axis (and never onto ground the people cannot stand on)
     const [du, dn0] = SLOTS[k % SLOTS.length], y0 = floorY(S.cx, S.cz);
     for (const f of [S.camK, S.camK * 0.5, 0]) {
@@ -517,7 +519,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function cardHtml(id, i) {
     const m = MOVES[id], c = costOf(S.duel, id), cost = !c ? esc(T('gratis', 'free')) : c <= 3 ? '<i></i>'.repeat(c) : `${c}<i></i>`;
     const sub = m.hits > 1 ? T(`${m.hits === 3 ? 'tri' : m.hits} corpa`, `${m.hits} hits`) : '';
-    return `<span class="k">${i + 1}</span><span class="tx"><b>${esc(nm(m))}</b><small>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''} · ${cost}</small></span>`;
+    return `<span class="k">${i + 1}</span><span class="tx"><b>${esc(nm(m))}</b><small><span class="tg" title="${esc(T(targetName(id, 0), targetName(id, 1)))}">${targetIcon(id)}</span>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''} · ${cost}</small></span>`;
   }
   // the turn banner, top right: whose turn it is and what is happening
   function setTurn(who, sub) {
@@ -543,6 +545,29 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S.phase !== 'fight') setTurn(null);
     else if (!S.cur) setTurn(r ? 'you' : null, liveFoes().length > 1 ? T('Scegghi na mossa · tocca un nemicu', 'Pick a move · tap a foe') : T('Scegghi na mossa', 'Pick a move'));
     paintBars();
+  }
+  // The foes' name chips never overlap (the owner, 9 Dec 2026): left to right by where the foe stands on screen, each chip sits over its head, and where that
+  // would cover one already placed it climbs (a thin stem keeps it tied to its foe) until it is clear of every placed chip, of the dock and of the top edge.
+  function placePlates() {
+    const u = parseFloat(getComputedStyle(root).getPropertyValue('--u')) || 1, gap = 4 * u, top = 12 * u;
+    const dockTop = S.el.dock.getBoundingClientRect().top || innerHeight, placed = [];
+    const hit = (a, b) => a.l < b.r + gap && b.l < a.r + gap && a.t < b.b + gap && b.t < a.b + gap;
+    for (const foe of S.foes.filter(f => f.el && f.sok).sort((a, b) => a.sx - b.sx || a.k - b.k)) {
+      const p = foe.el.p, w = p.offsetWidth, h = p.offsetHeight, l0 = Math.max(4 * u, Math.min(innerWidth - w - 4 * u, foe.sx - w / 2));
+      // every try is a height (over the head, then one chip higher, and so on) and a left edge (over the head, or just beside a chip already placed); the cheapest wins: a clash costs most,
+      // then going off the top or into the dock, then climbing and sliding away from the head
+      const lefts = [l0]; for (const o of placed) { lefts.push(o.r + gap, o.l - gap - w); }
+      let best = null, bs = 1e9, l = l0, lift = 0;
+      for (let i = 0; i < 5; i++) for (const x of lefts) {
+        if (x < 2 * u || x + w > innerWidth - 2 * u) continue;
+        const L = i * (h + gap), b = { l: x, r: x + w, b: foe.sy - L, t: foe.sy - L - h };
+        const sc = placed.filter(o => hit(b, o)).length * 100 + (b.t < top ? 40 : 0) + (b.b > dockTop - gap ? 40 : 0) + i * 3 + Math.abs(x - l0) / w * 6;
+        if (sc < bs) { bs = sc; best = b; l = x; lift = L; }
+      }
+      foe.lift = lift; placed.push(best || { l: l0, r: l0 + w, b: foe.sy, t: foe.sy - h });
+      p.style.left = Math.round(l) + 'px'; p.style.bottom = Math.round(innerHeight - foe.sy + lift) + 'px';
+      p.style.setProperty('--stem', Math.round(lift) + 'px'); p.style.setProperty('--sx', Math.round(Math.max(8 * u, Math.min(w - 8 * u, foe.sx - l))) + 'px'); p.classList.toggle('lifted', lift > 0.5);
+    }
   }
   // the fan stands just right of the player's chest, kept clear of the turn banner on top and the dock at the bottom
   const VIEWS = new Map();   // per window size: how far the idle camera slid (off) and stepped back (du) to fit the moves beside the player
@@ -931,7 +956,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function impact(def, k, ev, last) {
     if (!S) return;
     if (isYou(def) && S.tele) { S.tele.el.int.hidden = true; S.tele = null; }   // the balloon goes when the hit lands
-    const n = ev.hits[k], p = chest(def), strong = ev.m > 1, weak = ev.m < 1, big = strong || MOVES[ev.move].big, r = rulesOf(def);
+    const n = ev.hits[k], p = chest(def), mk = ev.ms ? ev.ms[k] : ev.m, strong = mk > 1, weak = mk < 1, big = strong || MOVES[ev.move].big, r = rulesOf(def);
     if (isYou(def)) S.shownYou = Math.max(r.pac, S.shownYou - n); else def.shown = Math.max(r.pac, def.shown - n);
     const sub = !last ? '' : strong ? T('Fuaitti!', 'Strong!') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 ciatu', '−1 breath') : '';
     pop(p.x, p.y + 0.55, p.z, `−${n}`, sub, (strong && last ? 'strong ' : weak ? 'weak ' : '') + (isYou(def) ? 'theirs' : 'mine'));
@@ -965,18 +990,25 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     dust(p0.x, p0.z, 3);
     const pile = MOVES[ev.move].pile ? liveFoes().filter(g => g !== atk) : [];   // a Boccia: the others pile in too
     for (const g of pile) { g.a.run = 1; tw(g.a, 'f', gap(g, def) - REACH - 0.3, 0.3, k => k * (2 - k)); }
-    const gp = 0.45, hits = ev.hits;
+    // a Timpesta over several foes (ev.targets): the slapper steps to the next foe between hits, and each foe's own last hit is the one that can KO it
+    const tg = ev.targets ? ev.targets.map(k => S.foes.find(f => f.k === k)) : null, gp = tg ? 0.62 : 0.45, hits = ev.hits;
     later(0.28, () => {
       if (!S) return; o.run = 0;
       hits.forEach((n, k) => later(k * gp, () => {
         if (!S) return;
-        const contact = () => { impact(def, k, ev, k === hits.length - 1); return chest(def); };
-        if (mine) { if (!swing(contact)) contact(); else play('swish', 0.7); }
-        else { S.hander = atk; if (theirHand.start(contact)) play('swish', 0.7); else contact(); }
-        o.lift = 0; hop(o, 0.12, 0.2); for (const g of pile) { g.a.run = 0; hop(g.a, 0.12, 0.2); }
+        const to = tg ? tg[k] : def, lastOn = tg ? tg.lastIndexOf(to) === k : k === hits.length - 1;
+        const strike = () => {
+          if (!S) return;
+          const contact = () => { impact(to, k, ev, lastOn); return chest(to); };
+          if (mine) { if (!swing(contact)) contact(); else play('swish', 0.7); }
+          else { S.hander = atk; if (theirHand.start(contact)) play('swish', 0.7); else contact(); }
+          o.lift = 0; hop(o, 0.12, 0.2); for (const g of pile) { g.a.run = 0; hop(g.a, 0.12, 0.2); }
+        };
+        if (tg && k && to !== tg[k - 1]) { S.target = to; o.run = 1; tw(o, 'f', gap('you', to) - REACH, 0.2, q => q * (2 - q)); play('sf-dash', 0.5); later(0.2, () => { if (S) o.run = 0; strike(); }); }
+        else strike();
       }));
       later(gp * (hits.length - 1) + 0.5, () => {   // back to the mark with a hop
-        if (!S) return; tw(o, 'f', 0, 0.42); hop(o, 0.55, 0.42); for (const g of pile) { tw(g.a, 'f', 0, 0.42); hop(g.a, 0.55, 0.42); }
+        if (!S) return; if (tg && !S.duel.foes[def.k].down) S.target = def; tw(o, 'f', 0, 0.42); hop(o, 0.55, 0.42); for (const g of pile) { tw(g.a, 'f', 0, 0.42); hop(g.a, 0.55, 0.42); }
         later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); later(0.25, () => done(ev)); });
       });
     });
@@ -1043,11 +1075,15 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     later(0.42, () => { if (!S) return; o.roll = 0; tw(o, 'f', 0.35, 0.12); play('swish', 0.8); });
     const FLY = 0.48;
     later(0.42, () => {   // the sock: from the thrower's hand to the face, up and over
-      if (!S) return; const p = chest(atk), q = chest(def), G = 14, y0 = p.y + 0.35, y1 = q.y + 0.4;
-      spawn(A.sock, { x: p.x, y: y0, z: p.z, s0: 0.55, s1: 0.55, life: FLY, vx: (q.x - p.x) / FLY, vy: (y1 - y0) / FLY + G * FLY / 2, vz: (q.z - p.z) / FLY, g: G, add: false, spin: mine ? -14 : 14, solid: true });
+      if (!S) return; const p = chest(atk), G = 14, y0 = p.y + 0.35;
+      for (const f of [def, ...(mine ? ev.splash.map(s => S.foes.find(o => o.k === s.i)).filter(Boolean) : [])]) {   // an all-foes throw: a sock flies to each foe standing
+        const q = chest(f), y1 = q.y + 0.4;
+        spawn(A.sock, { x: p.x, y: y0, z: p.z, s0: 0.55, s1: 0.55, life: FLY, vx: (q.x - p.x) / FLY, vy: (y1 - y0) / FLY + G * FLY / 2, vz: (q.z - p.z) / FLY, g: G, add: false, spin: mine ? -14 : 14, solid: true });
+      }
     });
     later(0.42 + FLY, () => {
-      if (!S) return; impact(def, 0, ev, true);
+      if (!S) return; impact(def, 0, ev, true); splash(ev);
+      for (const f of [def, ...(mine ? ev.splash.map(s => S.foes.find(o => o.k === s.i)).filter(Boolean) : [])].slice(1)) { const q = chest(f); for (let i = 0; i < 6; i++) { const ang = i / 6 * 6.283; later(i * 0.05, () => S && spawn(A.stink, { x: q.x + Math.cos(ang) * 0.35, y: q.y + 0.3, z: q.z + Math.sin(ang) * 0.35, s0: 0.35, s1: 1.0, life: 1.0, vx: Math.cos(ang) * 0.35, vy: 0.7, vz: Math.sin(ang) * 0.35, add: false, op: 0.8, rot: ang })); } }   // the stink over the others too
       const q = chest(def);
       for (let i = 0; i < 9; i++) { const ang = i / 9 * 6.283; later(i * 0.05, () => S && spawn(A.stink, { x: q.x + Math.cos(ang) * 0.35, y: q.y + 0.3, z: q.z + Math.sin(ang) * 0.35, s0: 0.35, s1: 1.1, life: 1.1, vx: Math.cos(ang) * 0.35, vy: 0.7, vz: Math.sin(ang) * 0.35, add: false, op: 0.8, rot: ang })); }
       spawn(A.sock, { x: q.x, y: q.y + 0.4, z: q.z, s0: 0.5, s1: 0.5, life: 0.7, vy: -0.5, g: 6, add: false, spin: 4 });   // it drops off the face
@@ -1563,17 +1599,17 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         c.lift = foe.a.lift + bob; c.roll = foe.a.roll;
       }
       c.th = Math.atan2(car.x - c.x, car.z - c.z);
-      { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z); foe.el.p.style.left = Math.round(s.x - foe.el.p.offsetWidth / 2) + 'px'; foe.el.p.style.bottom = Math.round(innerHeight - s.y) + 'px'; foe.el.p.style.visibility = s.ok ? '' : 'hidden'; }   // the foe's name and health over its head
-      if (!foe.el.int.hidden) { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z);   /* same point as the name chip; the CSS lifts it above */ foe.el.int.style.left = Math.round(s.x) + 'px'; foe.el.int.style.top = Math.round(s.y) + 'px'; foe.el.int.style.visibility = s.ok ? '' : 'hidden'; }
+      { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z); foe.sx = s.x; foe.sy = s.y; foe.sok = s.ok; foe.el.p.style.visibility = s.ok ? '' : 'hidden'; }   // the foe's name and health over its head (placed by placePlates below)
+      if (!foe.el.int.hidden) { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z);   /* same point as the name chip; the CSS lifts it above */ foe.el.int.style.left = Math.round(s.x) + 'px'; foe.el.int.style.top = Math.round(s.y - (foe.lift || 0)) + 'px'; foe.el.int.style.visibility = s.ok ? '' : 'hidden'; }
     }
-    fanPlace();
+    placePlates(); fanPlace();
     const tc = S.target?.c, hc = (S.hander || S.target)?.c;
     if (hc) theirHand.update(sdt, hc.x, hc.y, hc.z, hc.th);
     car.th = S.phase === 'ko' && S.duel.over === 'fled' ? Math.atan2(-S.ux, -S.uz) : tc ? Math.atan2(tc.x - car.x, tc.z - car.z) : car.th;
     // the target's marker, over its head while you choose (only with more than one foe standing)
     const showMark = S.phase === 'fight' && !S.cur && tc && liveFoes().length > 1;
     S.el.mark.hidden = !showMark;
-    if (showMark) { const s = toScreen(tc.x, tc.y + tc.lift + 2.75, tc.z); S.el.mark.style.left = Math.round(s.x) + 'px'; S.el.mark.style.top = Math.round(s.y) + 'px'; }
+    if (showMark) { const s = toScreen(tc.x, tc.y + tc.lift + 2.75, tc.z); S.el.mark.style.left = Math.round(s.x) + 'px'; S.el.mark.style.top = Math.round(s.y - (S.target.lift || 0)) + 'px'; }
     S.youBob = idle ? 0.025 * (1 + Math.sin(S.t * 4.6 + 1)) + (ready() ? 0.07 * Math.abs(Math.sin(S.t * 7)) : 0) : 0;
     // Scappa: held for HOLD_FLEE
     const held = S.phase === 'fight' && (S.fleeHeld.pointer || S.fleeHeld.key || S.fleeHeld.pad);

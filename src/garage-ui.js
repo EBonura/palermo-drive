@@ -289,6 +289,7 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 .gx-tree.parts .gx-node canvas, .gx-tree.parts .gx-node .gx-ic { flex: 0 0 auto; width: calc(var(--u) * 46); height: 100%; display: block; background: #2e1e27; }
 .gx-tree.parts .gx-node canvas { opacity: 0; transition: opacity .25s; } .gx-tree.parts .gx-node canvas.on { opacity: 1; }
 .gx-tree.parts .gx-node .gx-ic { display: flex; align-items: center; justify-content: center; } .gx-tree.parts .gx-node .gx-ic svg { width: 78%; height: 78%; }
+.gx-tree.parts .gx-node .gx-ic { position: relative; } .gx-tree.parts .gx-node .gx-ic .gx-tg { position: absolute; right: calc(var(--u) * 2); bottom: calc(var(--u) * 2); width: calc(var(--u) * 17); height: calc(var(--u) * 17); display: grid; place-items: center; border-radius: 50%; background: #120a0e; color: #fff; } .gx-tree.parts .gx-node .gx-ic .gx-tg svg { width: 76%; height: 76%; }   /* who the move hits (src/mossi.js targetIcon) */
 .gx-tree.parts .gx-node.locked canvas, .gx-tree.parts .gx-node.locked .gx-ic { filter: grayscale(1) brightness(.5); }
 .gx-tree.pow .gx-node .gx-ic { flex: 0 0 auto; width: calc(var(--u) * 58); height: 100%; display: flex; align-items: center; justify-content: center; background: #2e1e27; } .gx-tree.pow .gx-node .gx-ic svg { width: 80%; height: 80%; }
 .gx-tree.pow .gx-node.locked .gx-ic { filter: grayscale(1) brightness(.5); } .gx-tree.pow .gx-node[aria-pressed=true] { box-shadow: inset 0 0 0 1.5px var(--p); }
@@ -680,7 +681,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       const id = (D.mlookAt === D.rail && D.mlook) || mossi.loadout()[mslot()];
       if (id) {
         const m = MOVES[id];
-        const cost = `${esc(mossi.styleOf(id, li()))} · ${m.cost ? `${esc(tr('mBreath'))} ${m.cost}` : esc(tr('mFree'))}`;
+        const cost = `${esc(mossi.styleOf(id, li()))} · ${esc(mossi.targetName(id, li()))} · ${m.cost ? `${esc(tr('mBreath'))} ${m.cost}` : esc(tr('mFree'))}`;
         const pb = playerBars(null), mine = statFocus && skills.stat(statFocus);   // a stat name tapped: its line; else the move's
         what = `<h2>${esc(mossi.moveName(id, li()))}</h2><div class="gx-sbox">${mine ? pb : pb.replace(/<button class="gx-sline"[\s\S]*$/, '') + `<button class="gx-sline" data-nav data-gx="statnext" type="button"><span><b>${esc(mossi.moveName(id, li()))}:</b> ${esc(mossi.DESC[id][li()])} <em>${cost}.</em></span></button>`}</div>`;
       }
@@ -954,7 +955,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function buySkill(id) { if (skills.buy(id)) { sfx('buy'); D.klook = id; } else denyBuy(); paintAll(); }
   function paintMoves() {
     const L = li(), lo = mossi.loadout(), room = bandRoom(), cols = Math.ceil(POOL.length / 2), W = Math.floor((room - (cols - 1) * 10) / cols), H = 44;
-    const card = (key, x, y, w, h, id, tag, tagIn, pressed, locked) => targa({ key, x, y, w, h, pic: `<b class="gx-ic">${mossi.styleIcon(MOVES[id].style)}</b>`, name: mossi.moveName(id, L), tag, tagIn, pressed, locked, fit: tagIn });
+    const card = (key, x, y, w, h, id, tag, tagIn, pressed, locked) => targa({ key, x, y, w, h, pic: `<b class="gx-ic">${mossi.styleIcon(MOVES[id].style)}<em class="gx-tg" title="${esc(mossi.targetName(id, L))}">${mossi.targetIcon(id)}</em></b>`, name: mossi.moveName(id, L), tag, tagIn, pressed, locked, fit: tagIn });
     let html = '';
     POOL.forEach((id, k) => {
       const own = mossi.owns(id), on = lo.indexOf(id), m = MOVES[id];
