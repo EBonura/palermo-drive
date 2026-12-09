@@ -301,6 +301,14 @@ function art() {
     g.fillStyle = '#b7805c'; g.fillRect(12, 46, 40, 4);   // the sole's shadow
     g.beginPath(); g.moveTo(52, 37); g.lineTo(62, 33); g.lineTo(55, 42); g.closePath(); g.fillStyle = '#f4ecd8'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#3a2a20'; g.stroke();   // the nail
   });
+  ART.fist = canvasTex(64, 64, (g) => {   // a closed fist seen from the side, knuckles down (the Pignatello): four fingers curled, the thumb across them, a bit of sleeve on top
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.fillStyle = '#c9b48a'; g.fillRect(20, 2, 24, 16); g.lineWidth = 3; g.strokeStyle = '#3a2a20'; g.strokeRect(20, 2, 24, 16);   // the sleeve
+    const fist = () => { g.beginPath(); g.moveTo(16, 18); g.lineTo(48, 18); g.quadraticCurveTo(54, 30, 52, 44); g.quadraticCurveTo(50, 58, 34, 58); g.quadraticCurveTo(14, 58, 13, 42); g.closePath(); };
+    fist(); g.fillStyle = '#d9a37a'; g.fill(); g.lineWidth = 3; g.stroke();
+    g.lineWidth = 2; for (const y of [30, 40, 50]) { g.beginPath(); g.moveTo(22, y); g.quadraticCurveTo(34, y + 3, 50, y - 1); g.stroke(); }   // the curled fingers
+    g.beginPath(); g.moveTo(14, 30); g.quadraticCurveTo(26, 26, 32, 34); g.stroke();   // the thumb
+  });
   ART.slash = canvasTex(64, 64, (g, w) => {   // the cut the nail leaves in the air: a thin white crescent with a red edge
     g.lineCap = 'round';
     g.strokeStyle = 'rgba(230,40,60,.9)'; g.lineWidth = 7; g.beginPath(); g.arc(w / 2, w / 2 + 14, 26, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
@@ -899,7 +907,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     setTurn(mine ? 'you' : 'foe', mine ? nm(mv) : `${foeName(ev.foe)} · ${nm(mv)}`);
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
-    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick }[mv.kind] || playShout)(ev); };
+    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick, bonk: playBonk }[mv.kind] || playShout)(ev); };
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
     if (mine) return later(0.3, () => S && windUp(ev, S.pvp ? () => { pvpHit(ev); go(); } : go));   // PvP: the hit goes over once charged   // your hits charge: tap as fast as you can (the owner, 7 Dec 2026)
     // their hit: tap as fast as you can to block it, the same bar as your own charge (the owner, 8 Dec 2026: the timed block "is not intuitive"). It runs from the warning;
@@ -1071,6 +1079,31 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     });
     later(1.15, () => { if (!S) return; tw(o, 'f', 0, 0.42); hop(o, 0.45, 0.42); later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); }); });
     later(1.85, () => done(ev));
+  }
+  // the Pignatello (the owner's move, 9 Dec 2026): the puncher steps in, raises a closed fist high and brings it straight down on the top of the head; the target ducks under it,
+  // sees stars and, like the stare, his next hit is softer (push)
+  const front = (def, atk) => { const q = chest(def), p = chest(atk), l = Math.hypot(p.x - q.x, p.z - q.z) || 1; return { x: q.x + (p.x - q.x) / l * 0.35, y: q.y, z: q.z + (p.z - q.z) / l * 0.35 }; };   // just in front of the head, on the puncher's side, so the head does not hide the fist
+  function playBonk(ev) {
+    const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk), od = animOf(def), A = art(), dist = gap(atk, def) - REACH;
+    play('sf-dash', 0.7); o.run = 1; tw(o, 'f', dist, 0.24, k => k * (2 - k));
+    let fx0 = null;
+    later(0.26, () => {   // the fist goes up
+      if (!S) return; o.run = 0; hop(o, 0.3, 0.32); o.roll = mine ? 0.2 : -0.2;
+      const q = front(def, atk); spawn(A.fist, { x: q.x, y: q.y + 1.5, z: q.z, s0: 0.78, s1: 0.78, life: 0.3, vy: 1.0, add: false, solid: true }); fx0 = fx[fx.length - 1];
+    });
+    later(0.56, () => {   // and comes straight down on the head
+      if (!S) return; if (fx0) fx0.t = fx0.life; o.roll = 0; play('swish', 0.9);
+      const q = front(def, atk), d = 0.1; spawn(A.fist, { x: q.x, y: q.y + 1.85, z: q.z, s0: 0.78, s1: 0.78, life: d, vy: -1.4 / d, add: false, solid: true });
+    });
+    later(0.66, () => {
+      if (!S) return; impact(def, 0, ev, true); S.trauma = Math.min(1, S.trauma + 0.2);
+      const q = chest(def), f = front(def, atk); spawn(A.fist, { x: f.x, y: f.y + 0.45, z: f.z, s0: 0.78, s1: 0.78, life: 0.3, vy: 1.4, g: 8, add: false });   // it bounces off
+      hop(od, -0.18, 0.25);   // the head goes down under it
+      for (let i = 0; i < 3; i++) spawn(A.star, { x: 0, y: 0, z: 0, s0: 0.24, s1: 0.24, life: 1.4, add: false, orbit: { x: q.x, y: q.y + 0.6, z: q.z, r: 0.3, a: i * 2.1, w: 4 } });
+      later(0.55, () => { if (!S) return; if (MOVES[ev.move].push) pop(q.x, q.y + 1.2, q.z, T('cchiù moḍḍu', 'softer'), T(`−${MOVES[ev.move].push} â prossima`, `−${MOVES[ev.move].push} next hit`), 'weak'); });
+    });
+    later(1.05, () => { if (!S) return; tw(o, 'f', 0, 0.42); hop(o, 0.45, 0.42); later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); }); });
+    later(1.75, () => done(ev));
   }
   // the horn (Clacsonata): your parked ride blasts, rings of sound roll from it over every foe
   function playHorn(ev) {
