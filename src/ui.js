@@ -1183,6 +1183,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     getCar: () => game.state === 'pause' && vehicle && vehicle.car ? vehicle.car : null,
     getPlayers: () => (net && net.mapPlayers ? net.mapPlayers() : []),   // (empty unless the player is online by their own yes)
     getTapes: () => tapes?.map?.() || [],
+    getTagFound: id => !!suca?.has?.(id),   // the SUCA and 800A wall tags already collected (src/suca.js)
     getMarkers: () => [...(mapMarkers || []).filter(m => m.icon !== 'arrotino'), ...(getArrotini?.() || []).filter(e => e.on).map(e => ({ icon: 'arrotino', x: e.x, z: e.z }))],   // every knife-grinder on his round, wherever he is   // the minimap's markers: the stalls, the shrine and the friends' stops are on the big map too   // other players (src/online/online.js)
     getEvents: () => fakeEvents || (missions?.events?.() || []).filter(e => !e.call),   // the jobs come as calls (src/mission-director.js): they have no pin
     pin: mapPin, onDrive: () => { if (game.state === 'pause') closePause(); },   // the player's own pin and Pòrtami ddà (src/map-pin.js): only in a game
