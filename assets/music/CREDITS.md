@@ -122,6 +122,7 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | Nemmeno Un Secondo (`tina-scarlet-nemmeno-un-secondo`) | Tina Scarlet | WAV file sent by email for Palermo Drive, forwarded to the game's author on 7 December 2026 |
 | Path (`ryox-path`) | RyoX | MP3 from the album "If you can't put your feelings into words, then we'll say goodbye", sent by the artist for Palermo Drive on 7 December 2026 (also the music of the Aggiornamento #2 teaser) |
 | Portrait (`alex-vecchietti-portrait`) | Alex Vecchietti (written by Alex Vecchietti, from the album OBLIO, Retro Reverb Records, 2025) | MP3 sent by the artist for Palermo Drive, with his permission by email, on 8 December 2026 |
+| Amunì (`gavriel-silencio-amuni`) | Gavriel Silencio | WAV file offered and sent by the artist for Palermo Drive on Instagram, on 8 December 2026 (he chose it out of the two he sent) |
 
 ## Cassette (The Sicilian Wanderer)
 
