@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 const q = new URLSearchParams(location.search), v = q.get('v') || 'new', sp = (q.get('sp') || 'plane').split(','), W = +(q.get('w') || 640), Hh = +(q.get('h') || 640);
 // tools/tree-preview.html: the trees of src/treegeo.js one by one or in a row, for renders against photos. ?sp=plane,ficus &row &n=6 &gap=14 &cam=x,y,z &look=x,y,z &w &h &fov (old: a copy of the old src in ./old)
-const { treeGeo } = await import(`${v === 'old' ? './old' : '../src'}/treegeo.js`);
-const { treeDetail, treeWind } = await import(`${v === 'old' ? './old' : '../src'}/tree-detail.js`);
+const { treeGeo } = await import(`${v === 'old' ? './old' : '../src/props'}/treegeo.js`);
+const { treeDetail, treeWind } = await import(`${v === 'old' ? './old' : '../src/props'}/tree-detail.js`);
 const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); r.setSize(W, Hh); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
 r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fc3e6'); scene.fog = new THREE.Fog('#b8cfe2', 60, 260);

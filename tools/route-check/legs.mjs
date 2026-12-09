@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export async function loadLegs(root = ROOT) {   // root: the source tree whose data is read (default: this one; another checkout compares an older state)
   const load = rel => import(pathToFileURL(path.join(root, rel)).href);
-  const [{ SNAP, ROUTES, HUNT, TRACKS }, places, { PUB_ROUTES }] = await Promise.all([load('src/event-routes.js'), load('src/event-places.js'), load('src/pub-routes.js')]);
+  const [{ SNAP, ROUTES, HUNT, TRACKS }, places, { PUB_ROUTES }] = await Promise.all([load('src/events/event-routes.js'), load('src/events/event-places.js'), load('src/streetlife/pub-routes.js')]);
   const kindOfFare = Object.fromEntries(places.FARE_SPOTS.map(f => ['fare:' + f.id, f.kind]));
   const baked = [], returns = [];
   for (const [key, arr] of Object.entries(ROUTES)) {

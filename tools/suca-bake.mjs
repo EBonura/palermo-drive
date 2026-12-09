@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '..');
-const OUT = path.join(ROOT, 'src/suca-tags.js'), CHECK = process.argv.includes('--check');
+const OUT = path.join(ROOT, 'src/progress/suca-tags.js'), CHECK = process.argv.includes('--check');
 const THREE_DIR = path.join(HERE, 'build/node_modules/three/');
 if (!fs.existsSync(THREE_DIR)) { console.error('missing ' + THREE_DIR + ': run npm install in tools/build (or symlink its node_modules)'); process.exit(1); }
 // the game modules import 'three' and 'three/addons/...' through the page's import map: map them onto tools/build/node_modules
@@ -37,10 +37,10 @@ const stub = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPri
 globalThis.window = globalThis; globalThis.document = stub(); globalThis.addEventListener ??= () => {};
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.PALERMO_DATA = { bounds: [0, 0, 0, 0], buildings: [] };
-const { pairs, signedArea, inPoly } = await import('../src/core.js');
-const { zoneAt, applyDistrictHeights } = await import('../src/districts.js');
-const { prepareLandmarks } = await import('../src/landmarks.js');
-const { CITY_LANDMARKS } = await import('../src/landmarks-city.js');
+const { pairs, signedArea, inPoly } = await import('../src/core/core.js');
+const { zoneAt, applyDistrictHeights } = await import('../src/city/districts.js');
+const { prepareLandmarks } = await import('../src/landmarks/landmarks.js');
+const { CITY_LANDMARKS } = await import('../src/landmarks/landmarks-city.js');
 
 const COUNT = 800, MOVE_R = 6, T = 500, MAXPER = 160;
 const DRIVABLE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'pedestrian']); // as src/main.js
@@ -165,7 +165,7 @@ console.log(`${tiles.length} tiles with buildings ranked in ${((Date.now() - t0)
 
 if (CHECK) {
   // every baked tag still on a wall of its building, the edge it was baked on, and on a tile that has it
-  const { SUCA_TAGS, SUCA_TOTAL } = await import('../src/suca-tags.js');
+  const { SUCA_TAGS, SUCA_TOTAL } = await import('../src/progress/suca-tags.js');
   const byTile = new Map(tiles.map(t => [t.id, t.d])); let n = 0, bad = 0;
   for (const [tid, list] of Object.entries(SUCA_TAGS)) for (const r of list) {
     n++;

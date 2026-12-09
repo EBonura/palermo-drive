@@ -4,7 +4,7 @@
 // (the sacco belt, Noce, Uditore ...) use storey tables checked against Street View instead (docs/faithfulness/buildings.md).
 // Named, typed and tiny (< 40 m2) buildings are left out of the histograms.
 import fs from 'fs';
-import { ZONES, zoneAt } from '../src/districts.js';
+import { ZONES, zoneAt } from '../src/city/districts.js';
 const dir = decodeURIComponent(new URL('../world/tiles/', import.meta.url).pathname);
 const zs = process.argv.slice(2); if (!zs.length) { console.log('usage: node tools/district-calibrate.mjs zone [zone ...]'); process.exit(1); }
 const cls = a => a < 100 ? 0 : a < 300 ? 1 : 2, H = Object.fromEntries(zs.map(z => [z, [{}, {}, {}]])), N = Object.fromEntries(zs.map(z => [z, [0, 0, 0]]));

@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { start, player, sleep, arg } from './lib.mjs';
 import { stateFrame, readState } from '../../src/online/wire.js';
-import { predict } from '../../src/predict.js';
+import { predict } from '../../src/online/predict.js';
 
 const OUT = arg("out", path.join(os.homedir(), ".cache/palermo-drive/netcompare")), LAT = +arg("lateral", 4), SECS = 20, T_START = 0, BEHIND = +arg('behind', 1.1), TAG = arg('tag', 'wide');   // the camera's car rides BEHIND seconds behind the three cars; --behind 0.5 --lateral 3 --tag close is the near view
 fs.mkdirSync(OUT, { recursive: true });

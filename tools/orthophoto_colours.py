@@ -758,7 +758,7 @@ def zones_of(xz):
     import subprocess
     import tempfile
     with tempfile.TemporaryDirectory() as d:
-        shutil_copy(os.path.join(ROOT, "src", "districts.js"), os.path.join(d, "districts.mjs"))  # the .js is CommonJS to node, no package.json
+        shutil_copy(os.path.join(ROOT, "src", "city", "districts.js"), os.path.join(d, "districts.mjs"))  # the .js is CommonJS to node, no package.json
         open(os.path.join(d, "run.mjs"), "w").write(NODE_ZONES % {"mod": json.dumps("./districts.mjs")})
         r = subprocess.run(["node", os.path.join(d, "run.mjs")], input=json.dumps(np.asarray(xz).round(1).tolist()), capture_output=True, text=True, check=True)
     o = json.loads(r.stdout)

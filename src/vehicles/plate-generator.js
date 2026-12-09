@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hashString } from '../rng.js';
+import { hashString } from '../core/rng.js';
 import PLATE_CATALOG from '../../assets/vehicles/license-plates.json' with { type: 'json' };
 
 export const PLATE_TEXT_PROFILE = Object.freeze({ ...PLATE_CATALOG.render });

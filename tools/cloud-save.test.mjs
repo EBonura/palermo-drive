@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), MODULE = process.env.MODULE || path.join(HERE, '../src/cloud-save.js');
+const HERE = path.dirname(fileURLToPath(import.meta.url)), MODULE = process.env.MODULE || path.join(HERE, '../src/services/cloud-save.js');
 const GARAGE = 'palermoDrive.garage.v1';
 
 async function world({ failFirst = 0 } = {}) {

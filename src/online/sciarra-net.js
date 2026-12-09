@@ -8,10 +8,10 @@
 //   NO    [19, id, why]                       no thanks (0), busy (1), too far (2), no room for a ring (3), not on foot (4)
 // Each game counts its own Pacienza and judges its own parries (src/sfida.js). No money for a win against a player (no farming); the record is kept (src/mossi.js pvpRecord).
 // All the Sicilian lines are DRAFTS (Cademia Siciliana check).
-import { PVP, PLAYER } from '../sfida-rules.js';
-import { perks } from '../skills.js';
-import { pvpRecord } from '../mossi.js';
-import { createAsk } from '../hud-ask.js';
+import { PVP, PLAYER } from '../sciarra/sfida-rules.js';
+import { perks } from '../sciarra/skills.js';
+import { pvpRecord } from '../sciarra/mossi.js';
+import { createAsk } from '../ui/hud-ask.js';
 
 const R = 25, FAR = 40, TTL_MS = 15000, GAP_MS = 10000, WAIT_MS = 6000, LOST_MS = 20000, MUTE_MS = 60000;
 const NO_NO = 0, NO_BUSY = 1, NO_FAR = 2, NO_RING = 3, NO_FOOT = 4;

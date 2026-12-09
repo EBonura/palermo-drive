@@ -3,7 +3,7 @@
 <canvas id="c"></canvas>
 <script type="module">
 // A sheet of the map icons (src/map-icons.js) beside the marks the minimap draws today, for a look before they are wired in. Open through tools/map-icons-sheet.mjs.
-import { drawIcon } from '../src/map-icons.js';
+import { drawIcon } from '../src/ui/map-icons.js';
 const ROWS = [   // name, kind, options, the old minimap mark [shape, colour, size] or null
   ['Fare (caller)', 'fare', {}, ['dot', '#ff3d9a', 6]], ['Urgent fare (caller)', 'urgent', {}, ['dot', '#ff4a3a', 6]], ['Food job (caller)', 'food', {}, ['dot', '#ffd24a', 6]],
   ['Pub job', 'pub', {}, null], ['Race (caller)', 'race', {}, ['dot', '#5ac8ff', 6]], ['Rave (caller)', 'rave', {}, ['dot', '#b16bff', 6]], ['Leaves (caller)', 'leaf', {}, ['dot', '#7ad65a', 6]],

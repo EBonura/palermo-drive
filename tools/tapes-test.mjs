@@ -76,7 +76,7 @@ check('play(found) true, play(not found) false', pl[0] === true && pl[1] === fal
 check('list play shows the tape', /Bandita/.test(v.title) && /^(Cassetta|Tape)$/.test(v.label), v.title + ' / ' + v.label);
 await load();
 check('still collected after a reload', await p.evaluate(() => window.game.tapes.has('sessanta-bandita') && window.game.tapes.progress().found === 1));
-const st = await p.evaluate(async () => { const { STATIONS } = await import('/src/radio.js'); return STATIONS.map(s => s.id); }); check('three stations', st.length === 3 && !st.includes('sessanta'), st.join(','));
+const st = await p.evaluate(async () => { const { STATIONS } = await import('/src/audio/radio.js'); return STATIONS.map(s => s.id); }); check('three stations', st.length === 3 && !st.includes('sessanta'), st.join(','));
 await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('palermoDrive.settings.v1') || '{}'); s.radioStation = 'sessanta'; localStorage.setItem('palermoDrive.settings.v1', JSON.stringify(s)); });
 const e0 = errs.length; await load(); await p.evaluate(() => dispatchEvent(new Event('pd-gesture'))); await wait(2500);
 check('saved sessanta starts on the first station', (await p.evaluate(() => window.__pdRadio.station)) === 'abbanniata' && errs.length === e0);

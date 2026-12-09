@@ -16,8 +16,8 @@ import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildDataBlobs } from './data.mjs';
 import { RELAY_URL } from '../../src/online/relay-url.js';
-import { MUSIC_BASE } from '../../src/music-url.js';   // the music in a bucket: left out of the site, allowed by the policy
-import { PLAYLOG_URL } from '../../src/playlog-url.js';
+import { MUSIC_BASE } from '../../src/audio/music-url.js';   // the music in a bucket: left out of the site, allowed by the policy
+import { PLAYLOG_URL } from '../../src/services/playlog-url.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const flag = (k, d) => { const a = process.argv.find(x => x === '--' + k || x.startsWith('--' + k + '=')); return a ? (a.includes('=') ? a.split('=')[1] : true) : d; };
@@ -61,7 +61,7 @@ const entrySrc = DATA_MODE === 'bin'
 // game imports them dynamically only for their query modes, so ordinary players
 // never download them and the application bundle does not absorb the dashboard.
 const sideFiles = {};
-const sideEntries = { bench: 'src/bench.js', rec: 'src/rec.js' };
+const sideEntries = { bench: 'src/diag/bench.js', rec: 'src/diag/rec.js' };
 for (const [side, rel] of Object.entries(sideEntries)) {
   if (!fs.existsSync(path.join(ROOT, rel))) continue;
   const code = esbuild.transformSync(fs.readFileSync(path.join(ROOT, rel), 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'utf8' }).code;
@@ -69,7 +69,7 @@ for (const [side, rel] of Object.entries(sideEntries)) {
 }
 
 // The work pool's worker (src/worker.js, src/work-pool.js) is a file of its own next to the bundle too: a module worker with the painters it runs bundled in, loaded only when a task first needs it. The bundle learns its hashed name from __PD_WORKER__.
-const workerCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'utf8', write: false, logLevel: 'warning' }).outputFiles[0].contents;
+const workerCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/workers/worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'utf8', write: false, logLevel: 'warning' }).outputFiles[0].contents;
 const workerName = `worker.${hash(Buffer.from(workerCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', workerName), workerCode);
 // The car families' worker (src/vehicles/car-worker.js) likewise: a file of its own with the car builder and the parts of three it uses, loaded only when the player on foot comes near such a car.
 const carCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/vehicles/car-worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'utf8', nodePaths: [path.join(HERE, 'node_modules')], alias: { three: path.join(HERE, 'node_modules/three/build/three.core.js') }, write: false, logLevel: 'warning' }).outputFiles[0].contents;

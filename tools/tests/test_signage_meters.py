@@ -153,7 +153,7 @@ assert.ok(parent.children[0].bounded);
 assert.equal(built.value.total, 2);
 """
         result = subprocess.run([shutil.which("node"), "-e", script,
-                                 os.path.join(TOOLS, "..", "src", "props.js")],
+                                 os.path.join(TOOLS, "..", "src", "props", "props.js")],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 

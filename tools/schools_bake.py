@@ -15,4 +15,4 @@ run(os.path.join(T, 'schools_sites.py'), '.', 'data/schools_osm.json', 'data/sch
 run(os.path.join(T, 'schools_extract_hosp.py'), 'data/city/isole-latest.osm.pbf', 'data/hosp_osm.json')
 run(os.path.join(T, 'schools_sites.py'), '.', 'data/hosp_osm.json', 'data/hosp_sites.json')
 run(os.path.join(T, 'schools_hospitals.py'), '.', 'data/hosp_sites.json', 'data/hosp_osm.json', 'data/hosp_entries.json')
-run(os.path.join(T, 'schools_data.py'), 'data/schools_sites.json', 'src/schools-data.js', 'src/schools-ids.js', 'data/hosp_entries.json', 'data/hosp_sites.json')
+run(os.path.join(T, 'schools_data.py'), 'data/schools_sites.json', 'src/landmarks/schools-data.js', 'src/buildings/schools-ids.js', 'data/hosp_entries.json', 'data/hosp_sites.json')

@@ -97,13 +97,13 @@ async function drive(tourMode) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------- the same picture
 async function identity() {
-  const ref = arg('old', 'HEAD'), file = arg('files', 'src/pub-fronts.js');
+  const ref = arg('old', 'HEAD'), file = arg('files', 'src/streetlife/pub-fronts.js');
   const oldSrc = execFileSync('git', ['show', `${ref}:${file}`], { cwd: REPO, maxBuffer: 1 << 26 }).toString();
   const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript' };
   const THREE_DIR = path.join(fs.realpathSync(path.join(REPO, 'tools/build/node_modules')), 'three');
   const srv = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]);
-    if (u === '/old-pub-fronts.js') { res.writeHead(200, { 'content-type': MIME['.js'] }); return res.end(oldSrc.replace(/from '\.\//g, "from '/src/")); }
+    if (u === '/old-pub-fronts.js') { res.writeHead(200, { 'content-type': MIME['.js'] }); return res.end(oldSrc.replace(/from '\.\.\//g, "from '/src/").replace(/from '\.\//g, "from '/src/streetlife/")); }
     if (u === '/') { res.writeHead(200, { 'content-type': MIME['.html'] }); return res.end(`<!doctype html><script type="importmap">{"imports":{"three":"/__three/build/three.module.js","three/addons/":"/__three/examples/jsm/"}}</script><body>`); }
     let f = u.startsWith('/__three/') ? path.join(THREE_DIR, u.slice(8)) : path.join(REPO, u);
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
@@ -115,7 +115,7 @@ async function identity() {
   await page.goto(`http://127.0.0.1:${srv.address().port}/`, { waitUntil: 'load' });
   const CPU = +arg('cpu', 1); if (CPU > 1) { const c = await page.createCDPSession(); await c.send('Emulation.setCPUThrottlingRate', { rate: CPU }); }
   const out = await page.evaluate(async () => {
-    const [O, N] = await Promise.all([import('/old-pub-fronts.js'), import('/src/pub-fronts.js')]);
+    const [O, N] = await Promise.all([import('/old-pub-fronts.js'), import('/src/streetlife/pub-fronts.js')]);
     const KINDS = ['krust', 'whisky', 'taverna', 'punkfunk', 'wdmagione', 'lizard', 'monkey', 'sanlorenzo', 'polacco', 'drunks', 'mindhouse'];
     const THREE = await import('three');
     const hash = a => { let h = 2166136261 >>> 0; const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for (let i = 0; i < u.length; i++) h = Math.imul(h ^ u[i], 16777619) >>> 0; return h; };

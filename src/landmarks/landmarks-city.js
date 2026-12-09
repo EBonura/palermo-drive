@@ -1,0 +1,110 @@
+// City-wide landmark models for the streaming world (src/world.js, ?world=1). Owned by the city landmarks work.
+// CITY_LANDMARKS = [{ name, x, z, radius, skipIds, build(ctx) -> THREE.Group, walls?, dropWalls? }]
+//   x, z    anchor in local metres; world.js builds the model with the full-detail tile that contains it
+//   skipIds generic building ids this model replaces (hidden from that tile's buildings only)
+//   build   uses only THREE and groundY, which it imports from src/core.js itself; ctx is unused
+//   walls / dropWalls  optional collision changes, see the report: walls are [x0,z0,x1,z1] segments to add, dropWalls are building ids whose footprint walls should not be registered
+// A built model may set userData.solids = [[flat, holes, roofY], ...]: where it stands solid, handed to the lean renderer's occluder grid as the generic building it replaces was (src/world.js)
+import { POLITEAMA, STADIO, UTVEGGIO, SANTUARIO } from './lmc-a.js';
+import { GROUP_G } from './lmc-g.js';   // review-2 items 9, 13/14 and 15: Giardino Inglese, Villa Garibaldi, Stazione Centrale, Ponte dell'Ammiraglio, Piazza Mondello (src/lmc-g.js)
+import { PONTE_AMM } from './lmc-g.js';
+import { ZISA, CINESE } from './lmc-f.js';   // review-2 items 6 and 7: the Zisa and the Palazzina Cinese rebuilt (src/lmc-f.js)
+import { FLOATING_DOCK } from './lmc-port.js';   // board item n10
+import { CUBA, EREMITI, NORMANNI, STAZIONE_MARITTIMA } from './lmc-e.js';   // board item c4: rebuilt on the streamed ground, with collision
+
+import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, MAREDOLCE, TONNARA, CAPPUCCINI } from './lmc-d.js';
+import { STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA } from './lmc-c.js';
+import { MONDELLO_LANDMARKS } from './lmc-mondello.js';
+import { GATES } from './lmc-gates.js';
+import { ARCO_CUTO } from './lmc-cuto.js';   // the Arco di Cutò and the front of the Palazzo Filangeri di Cutò on Via Maqueda (src/lmc-cuto.js)
+import { TOWN_LANDMARKS } from './lmc-towns.js';   // the towns: Villabate's Chiesa Madre di Sant'Agata, church and bell tower of San Giuseppe and Palchetto della Musica, the Duomo di Monreale, the Chiese Madri of Belmonte Mezzagno and Capaci (src/lmc-towns.js)
+import { SAN_FRANCESCO } from './lmc-sanfrancesco.js';
+import { SANT_AGOSTINO } from './lmc-santagostino.js';
+import { SALVATORE } from './lmc-salvatore.js';
+import { SANT_IGNAZIO } from './lmc-santignazio.js';
+import { POSTE } from './lmc-poste.js';
+import { GESU } from './lmc-gesu.js';
+import { TEATINI } from './lmc-teatini.js';
+import { SANTA_CITA } from './lmc-santacita.js';
+import { MARTORANA } from './lmc-martorana.js';
+import { CARMINE } from './lmc-carmine.js';
+import { SANTA_TERESA } from './lmc-santateresa.js';
+import { PIETA } from './lmc-pieta.js';
+import { MAGIONE } from './lmc-magione.js';
+import { BATCH_A } from './batches/lmc-batchA.js';
+import { BATCH_B } from './batches/lmc-batchB.js';
+import { BATCH_C } from './batches/lmc-batchC.js';
+import { BATCH_D } from './batches/lmc-batchD.js';
+import { BATCH_E } from './batches/lmc-batchE.js';
+import { BATCH_F } from './batches/lmc-batchF.js';
+import { BATCH_G } from './batches/lmc-batchG.js';
+import { BATCH_H } from './batches/lmc-batchH.js';
+import { BATCH_I } from './batches/lmc-batchI.js';
+import { BATCH_J } from './batches/lmc-batchJ.js';
+import { BATCH_K } from './batches/lmc-batchK.js';
+import { BATCH_L } from './batches/lmc-batchL.js';
+import { BATCH_M } from './batches/lmc-batchM.js';
+import { BATCH_N } from './batches/lmc-batchN.js';
+import { BATCH_O } from './batches/lmc-batchO.js';
+import { BATCH_P } from './batches/lmc-batchP.js';
+import { BATCH_Q } from './batches/lmc-batchQ.js';
+import { BATCH_R } from './batches/lmc-batchR.js';
+import { BATCH_S } from './batches/lmc-batchS.js';
+import { BATCH_T } from './batches/lmc-batchT.js';
+import { CHURCHES } from './lmc-churches.js';
+import { ROUND2 } from './round2/lmc-r2.js';
+import { PIAZZA } from './lmc-piazza.js';
+import { PIAZZA2 } from './lmc-piazza2.js';
+import { SAN_DOMENICO } from './lmc-sandomenico.js';   // the Chiesa di San Domenico: front, two bell towers, nave (src/lmc-sandomenico.js)
+import { EUFEMIA } from './lmc-eufemia.js';   // the sign of the Hotel Eufemia in Isola delle Femmine, the destination of the U cuinnutu fare (src/lmc-eufemia.js)
+import { SANTANNA_POLE } from './lmc-santanna.js';   // the lamp post of Piazza Sant'Anna and the trees kept out of the square (src/lmc-santanna.js)
+import { MONUMENTS } from './lmc-monuments.js';   // statues, columns, obelisks, the Capaci stelae and the Fontana d'Ercole (src/lmc-monuments.js)
+import { UNI } from './lmc-uni.js';   // the University campus (src/lmc-uni.js)
+import { ALBERO_FALCONE } from './lmc-falcone.js';
+import { SCHOOL_LANDMARKS } from './lmc-schools.js';
+import { CULTURE_LANDMARKS } from './lmc-culture.js';   // the puppet theatres, the Fontana del Garraffello, the mosque's board, the stations of the passante (src/lmc-culture.js)
+import { VENUE_LANDMARKS } from './lmc-venues.js';   // the Stadio delle Palme, the Palasport di Fondo Patti, the PalaOreto, the Ecomuseo in the ex Deposito Locomotive (src/lmc-venues.js)
+import { AMELIO } from './lmc-amelio.js';   // the olive of Via D'Amelio (src/lmc-amelio.js), a quiet memorial like the Albero Falcone
+import { BUST_LANDMARKS } from './lmc-busts.js';   // marble busts: the Risorgimento heroes of the Villa Garibaldi, Cairoli in the Giardino Inglese (src/lmc-busts.js)
+import { PIAZZE_LANDMARKS } from './lmc-piazze.js';   // piazzali of the outskirts OSM maps only as a junction: Piazzale Castronovo in Borgo Nuovo (src/lmc-piazze.js)
+import { BELLEVUE } from './lmc-bellevue.js';   // the hotel on the cliff above the Baia del Corallo, Sferracavallo, without name or sign (src/lmc-bellevue.js)
+import { CORALLO_SHORE } from './lmc-corallo.js';   // the limestone shore, rocks and headland scrub round the Baia del Corallo and Punta di Barcarello (src/lmc-corallo.js)
+import { OLDTOWN_LANDMARKS } from './lmc-oldtown.js';   // Palazzo Galletti (src/lmc-oldtown.js)
+import { MALL_LANDMARKS } from './lmc-malls.js';   // the shopping centres: Conca d'Oro, Forum Palermo, La Torre (src/lmc-malls.js)
+
+export const CITY_LANDMARKS = [
+  POLITEAMA, STADIO, UTVEGGIO, SANTUARIO, ZISA, CUBA, EREMITI, PONTE_AMM, NORMANNI,
+  STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, CINESE, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA, STAZIONE_MARITTIMA,
+  POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, MAREDOLCE, TONNARA, CAPPUCCINI,
+  FLOATING_DOCK,
+  ...GROUP_G,
+  ...MONDELLO_LANDMARKS,
+  ...GATES,
+  ARCO_CUTO,
+  EUFEMIA,
+  ...CHURCHES,
+  ...ROUND2,
+  ...BATCH_M, ...BATCH_N, ...BATCH_O, ...BATCH_P, ...BATCH_Q, ...BATCH_R, ...BATCH_S, ...BATCH_T,
+  ...BATCH_I, ...BATCH_J, ...BATCH_K, ...BATCH_L, 
+  ...BATCH_E, ...BATCH_F, ...BATCH_G, ...BATCH_H, 
+  ...BATCH_A, ...BATCH_B, ...BATCH_C, ...BATCH_D, 
+  GESU, TEATINI, SANTA_CITA, MARTORANA, CARMINE, SANTA_TERESA, PIETA, MAGIONE, 
+  ...PIAZZA, ...PIAZZA2,
+  SANTANNA_POLE,
+  SAN_DOMENICO, SAN_FRANCESCO, SANT_AGOSTINO, SALVATORE, SANT_IGNAZIO, POSTE,
+  ...TOWN_LANDMARKS,
+  ...MONUMENTS,
+  ...UNI,
+  ALBERO_FALCONE,
+  ...CULTURE_LANDMARKS,
+  ...VENUE_LANDMARKS,
+  ...MALL_LANDMARKS,
+  ...OLDTOWN_LANDMARKS,
+  ...PIAZZE_LANDMARKS,
+  ...BUST_LANDMARKS,
+  AMELIO,
+  BELLEVUE,
+  ...CORALLO_SHORE,
+];
+// the schools go last: a school whose street front is a building another landmark replaces keeps its railing and gate but hangs no board or flags on that front
+{ const taken = new Set(CITY_LANDMARKS.flatMap(l => l.skipIds || [])); for (const l of SCHOOL_LANDMARKS) { if (l.school && taken.has(l.school.wb)) l.school.wall = null; CITY_LANDMARKS.push(l); } }

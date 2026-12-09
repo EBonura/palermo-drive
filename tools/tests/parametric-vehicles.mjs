@@ -12,7 +12,7 @@ registerHooks({
 });
 
 const THREE = await import(threeUrl.href);
-const { createMaterialRegistry } = await import('../../src/texture-engine.js');
+const { createMaterialRegistry } = await import('../../src/render/texture-engine.js');
 const {
   VEHICLE_FAMILIES,
   RIM_PROFILES,

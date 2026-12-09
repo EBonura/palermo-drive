@@ -1,7 +1,7 @@
 // Regenerates assets/missions/lines.md (review copy for the owner) from lines.js: node assets/missions/make-lines-md.mjs
 import { writeFileSync } from 'node:fs';
 import * as L from './lines.js';
-import { FARE_SPOTS } from '../../src/event-places.js';
+import { FARE_SPOTS } from '../../src/events/event-places.js';
 const out = [];
 out.push('# Lines to review', '', 'Generated from `lines.js` (edit there, then run `node assets/missions/make-lines-md.mjs`).',
   'Driver and vendor lines are Palermitan/Italian with an English gloss. Please correct spelling and idiom: anything marked (?) is one I am less sure of.', '');

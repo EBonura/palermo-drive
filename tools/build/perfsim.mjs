@@ -1,7 +1,7 @@
 // Fake-clock test of the automatic graphics governor (src/perf.js createGovernor): no browser, no real time.
 // A device is a cost model (CPU ms and GPU ms per frame at a ladder state); frames are quantised to the display refresh like a vsynced browser.
 //   node tools/build/perfsim.mjs [--verbose]
-import { createGovernor } from '../../src/perf.js';
+import { createGovernor } from '../../src/render/perf.js';
 const verbose = process.argv.includes('--verbose');
 let seed = 1; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return (u - 3) / 0.7071; };
@@ -64,7 +64,7 @@ console.log(process.exitCode ? 'FAILED' : 'all checks passed');
     screen: { width: 1280, height: 720 }, localStorage: { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) } });
   Object.defineProperty(globalThis, 'navigator', { value: { hardwareConcurrency: 8 }, configurable: true });
   globalThis.window = globalThis;
-  const { createPerf } = await import('../../src/perf.js');
+  const { createPerf } = await import('../../src/render/perf.js');
   for (const hz of [50, 60, 75, 90, 100, 120, 144, 165, 180, 240]) for (const mode of [60, 30]) {
     const rd = { ratio: 1, getContext: () => ({ getExtension: () => null }), setPixelRatio(r) { this.ratio = r; }, getPixelRatio() { return this.ratio; }, domElement: { width: 1, height: 1 } };
     const perf = createPerf({ renderer: rd, gate: () => false });   // the game is "not active": the governor itself does nothing, only the cap runs

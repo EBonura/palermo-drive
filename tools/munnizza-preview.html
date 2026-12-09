@@ -5,7 +5,7 @@
 // ?m=bin_over,bag_pile2 &gap=4 &cam=x,y,z &look=x,y,z &w &h &fov &src=../src (or a copy of the old src)
 import * as THREE from 'three';
 const q = new URLSearchParams(location.search), ms = (q.get('m') || 'bin_over,mega0,bag_pile2').split(','), W = +(q.get('w') || 960), Hh = +(q.get('h') || 600);
-const { PROP_MODELS } = await import(`${q.get('src') || '../src'}/props.js`);
+const { PROP_MODELS } = await import(`${q.get('src') || '../src'}/props/props.js`);
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, Hh); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
 r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fc3e6');
@@ -21,7 +21,7 @@ ms.forEach((n, i) => { const M = PROP_MODELS[n]; if (!M) return; const m = new T
 const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 45), W / Hh, 0.1, 400);
 cam.position.set(...(q.get('cam') || '0,2.6,8').split(',').map(Number)); cam.lookAt(...(q.get('look') || '0,0.6,-1').split(',').map(Number));
 if (q.has('litter')) {   // the wind litter (src/wind-litter.js) round a still car at the origin, after a few seconds of wind
-  const { createWindLitter } = await import(`${q.get('src') || '../src'}/wind-litter.js`);
+  const { createWindLitter } = await import(`${q.get('src') || '../src'}/environment/wind-litter.js`);
   const car = { x: 0, z: 0, vx: 0, vz: 0, th: 0 };
   const wl = createWindLitter({ scene, car, camera: cam, groundY: () => 2, floorY: () => 0, walls2d: { some: () => false }, isLand: () => true });
   for (let i = 0; i < +(q.get('t') || 120); i++) wl.update(1 / 30);

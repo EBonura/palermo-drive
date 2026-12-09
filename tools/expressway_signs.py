@@ -23,7 +23,7 @@ from bake import KX, KZ, LAT0, LON0   # noqa: E402  (same projection as the tile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 CITY = os.path.join(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "data"), "city")   # optional argument: another checkout's data folder
-OUT = os.path.join(ROOT, "src", "expressway-signs.js")
+OUT = os.path.join(ROOT, "src", "roads", "expressway-signs.js")
 
 
 def proj(lat, lon):

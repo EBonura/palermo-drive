@@ -10,7 +10,7 @@ import {
 import { createSocket, solveSocketConstraint, verifySocketAlignment } from '../geometry/sockets.js';
 import { createColliderShape, transformColliderShape } from '../physics/collision-foundation.js';
 import { createMovingPartsController, MOVING_PART_PROFILES } from './moving-parts.js';
-import { resolveSurfaceMaterial } from '../texture-engine.js';
+import { resolveSurfaceMaterial } from '../render/texture-engine.js';
 
 function norm3(v) {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;

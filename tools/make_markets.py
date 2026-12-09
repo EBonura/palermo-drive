@@ -12,7 +12,7 @@ import glob, json, math, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TILES = os.path.join(ROOT, 'world', 'tiles')
-OUT = os.path.join(ROOT, 'src', 'markets-data.js')
+OUT = os.path.join(ROOT, 'src', 'streetlife', 'markets-data.js')
 
 # name pattern, box [x0, z0, x1, z1] (local metres), mix of stall kinds (fruit, veg, fish, meat, misc), fill (share of slots on the busy side, on the quiet side), stall fronts' distance from the centre line
 MARKETS = [

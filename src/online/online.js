@@ -10,26 +10,26 @@
 //
 // Frames come from strangers by way of the relay: every one is validated by src/online/wire.js before it is used, every player has a rate limit, the relay as a whole has one, names are reduced
 // to plain text and drawn on a canvas (never as HTML), and nothing in a frame decides how much memory is used: the table of players is capped.
-import { createRemotes } from '../remotes.js';
-import { predict } from '../predict.js';
-import { getLang as lang } from '../lang.js';   // the language shown, 'it' | 'en' (src/lang.js)
+import { createRemotes } from './remotes.js';
+import { predict } from './predict.js';
+import { getLang as lang } from '../core/lang.js';   // the language shown, 'it' | 'en' (src/lang.js)
 import { PHRASES, CATEGORIES } from './phrases.js';
 import { createWheel } from './wheel.js';
 import { createPanel } from './panel.js';
-import { zone } from '../hud.js';
+import { zone } from '../ui/hud.js';
 import { createLink } from './link.js';
 import { RELAY_URL } from './relay-url.js';
 import { createReach, describe, TEXT } from './status.js';   // why there is nobody: the relay is full, over for today, or cannot be reached
 import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, partsFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, parseFrame, toBytes, cleanName as clean } from './wire.js';
-import { garage, VEHICLES, LIVERIES, partCodes, partsFromCodes } from '../garage.js';
+import { garage, VEHICLES, LIVERIES, partCodes, partsFromCodes } from '../garage/garage.js';
 import { FOOT, streetCode, streetModel, packColor, unpackColor } from './street-codes.js';   // on foot, or a street vehicle, in the info's vehicle byte
-import { townAt } from '../districts.js';
-import { createGuide } from '../route-guide.js';
-import { areaAt } from '../danger.js';
+import { townAt } from '../city/districts.js';
+import { createGuide } from '../guide/route-guide.js';
+import { areaAt } from '../city/danger.js';
 import { createBump, HIT as HIT_TYPE } from './bump.js';   // other players' cars bump ours (docs/ONLINE.md)
-import { sfx } from '../sfx.js';
-import { PLAYLOG_ON } from '../playlog.js';   // true once src/playlog-url.js has an address: the wording below then says what is saved
-import { createAsk } from '../hud-ask.js';
+import { sfx } from '../audio/sfx.js';
+import { PLAYLOG_ON } from '../services/playlog.js';   // true once src/playlog-url.js has an address: the wording below then says what is saved
+import { createAsk } from '../ui/hud-ask.js';
 import { createSciarraNet } from './sciarra-net.js';   // a Sciarra between two players: the challenge (src/sfida.js plays the fight)
 
 const TAU = Math.PI * 2;

@@ -5,7 +5,7 @@
 import fs from 'fs';
 import path from 'path';
 import { ROOT, loadNet, snap, nodeNear, route, pts, plen, simplify, simplifyClear, reachTo, proj } from './roadnet.mjs';
-import { FOOD_PLACES, TAXI_DESTS, FARE_SPOTS, PULLE_DEST, URGENT, RACES, RAVE, HORNS, DUMP, PENNA } from '../../src/event-places.js';
+import { FOOD_PLACES, TAXI_DESTS, FARE_SPOTS, PULLE_DEST, URGENT, RACES, RAVE, HORNS, DUMP, PENNA } from '../../src/events/event-places.js';
 import { DESTS } from './lines.js';
 
 const net = loadNet();   // the roads the game builds (assets/missions/roadnet.mjs BUILT): routes run on these
@@ -262,6 +262,6 @@ export const ROUTES = ${JSON.stringify(ROUTES)};
 export const HUNT = ${JSON.stringify(HUNT)};
 export const TRACKS = ${JSON.stringify(TRACKS)};
 `;
-fs.writeFileSync(path.join(ROOT, 'src/event-routes.js'), out);
+fs.writeFileSync(path.join(ROOT, 'src/events/event-routes.js'), out);
 fs.writeFileSync('/private/tmp/claude-501/palermo-events/resolved.json', JSON.stringify(report, null, 1));
 console.log('wrote src/event-routes.js', (out.length / 1024).toFixed(0) + ' KB');

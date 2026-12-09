@@ -16,7 +16,7 @@ import {
 import { TRAFFIC_PANEL_SLOTS } from './appearance-engine.js';
 import { SURF, VSURF, OCCUPANTS } from './surface.js';
 import { addCabin } from './cabin.js';
-import { createMaterialRegistry, deepFreeze, resolveSurfaceMaterial } from '../texture-engine.js';
+import { createMaterialRegistry, deepFreeze, resolveSurfaceMaterial } from '../render/texture-engine.js';
 import { createMovingPartsController } from './moving-parts.js';
 import { buildPeriodBody } from './period-cars.js';
 import rawVehicleData from '../../assets/vehicles/vehicle-families.json' with { type: 'json' };

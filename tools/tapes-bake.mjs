@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '..');
-const OUT = path.join(ROOT, 'src/tapes-data.js'), CHECK = process.argv.includes('--check'), MIN_GAP = 40;
+const OUT = path.join(ROOT, 'src/progress/tapes-data.js'), CHECK = process.argv.includes('--check'), MIN_GAP = 40;
 const THREE_DIR = path.join(HERE, 'build/node_modules/three/');
 if (!fs.existsSync(THREE_DIR)) { console.error('missing ' + THREE_DIR + ': run npm install in tools/build'); process.exit(1); }
 register('data:text/javascript,' + encodeURIComponent(`
@@ -24,9 +24,9 @@ const stub = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPri
 globalThis.window = globalThis; globalThis.document = stub(); globalThis.addEventListener ??= () => {};
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.PALERMO_DATA = { bounds: [0, 0, 0, 0], buildings: [], roads: [] };
-const { proj } = await import('../src/core.js');
-const { createGraph } = await import('../src/traffic-graph.js');
-const { TAPES } = await import('../src/tapes-data.js');
+const { proj } = await import('../src/core/core.js');
+const { createGraph } = await import('../src/traffic/traffic-graph.js');
+const { TAPES } = await import('../src/progress/tapes-data.js');
 
 const G = createGraph(), T = 500, loaded = new Set();
 const load = (i, j) => {

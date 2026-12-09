@@ -3,7 +3,7 @@
 // the driver's right is -x. Each model is one non-indexed geometry with per-vertex colour and a
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
 import * as THREE from 'three';
-import { SHARE } from '../../src/mat-share.js';
+import { SHARE } from '../../src/core/mat-share.js';
 import { surfTraffic, SURF_TRAFFIC_KEY, SURF, VSURF, OCCUPANTS, bakeShade } from '../../src/vehicles/surface.js';
 import { cabinTris, SEAT_COLOUR, FLOOR_COLOUR, CREW } from '../../src/vehicles/cabin.js';
 import { Panels, drawPeriodShape } from '../../src/vehicles/period-cars.js';

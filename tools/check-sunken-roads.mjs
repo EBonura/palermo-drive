@@ -87,7 +87,7 @@ for (const rec of recs.values()) {
   for (let i = 0; i < 24 && !r; i++) {
     await wait(500);
     const got = await pg.evaluate(async ([id]) => {
-      const B = await import('/src/bridges.js'), st = B.dbgStruct(id); if (!st) return null;
+      const B = await import('/src/roads/bridges.js'), st = B.dbgStruct(id); if (!st) return null;
       const one = c => { if (!c) return null; let open = 0, deep = 0, cov = 0, max = 0, at = null;
         for (let q = 0; q + 1 < c.Q.length; q++) { const a = c.Q[q], b = c.Q[q + 1], l = b.s - a.s, d = Math.max(a.g - a.f, b.g - b.f);
           if (c.seg[q] === 1) { open += l; if (d > max) { max = d; at = [Math.round(a.x), Math.round(a.z)]; } } else if (c.seg[q] === 2) cov += l; }

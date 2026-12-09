@@ -1,6 +1,6 @@
 import { GEOMETRIC_STANDARD } from '../geometry/parametric-geometry.js';
 import { transformPoint } from '../geometry/model-transform.js';
-import { computeContactSurfacePair } from '../texture-engine.js';
+import { computeContactSurfacePair } from '../render/texture-engine.js';
 
 export const COLLIDER_SHAPE_TYPES = Object.freeze([
   'box',

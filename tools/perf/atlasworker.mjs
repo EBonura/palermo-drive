@@ -20,7 +20,7 @@ const { startServer } = await import(path.join(REPO, 'tools/build/serve.mjs'));
 
 // in the page: every result as { data, mips } flat arrays (the whole atlas), returned as base64 per layer would be huge, so it is hashed here and the layers compared inside the page
 const PAGE = async mode => {
-  const [{ T, LAYERS, paintLayer }, task, pool] = await Promise.all([import((self.__BASE || '') + '/src/atlas-layers.js'), import((self.__BASE || '') + '/src/atlas-task.js'), import((self.__BASE || '') + '/src/work-pool.js')]);
+  const [{ T, LAYERS, paintLayer }, task, pool] = await Promise.all([import((self.__BASE || '') + '/src/buildings/atlas-layers.js'), import((self.__BASE || '') + '/src/buildings/atlas-task.js'), import((self.__BASE || '') + '/src/workers/work-pool.js')]);
   const N = LAYERS.length, data = new Uint8Array(T * T * 4 * N), mips = task.newMips(N);
   const t0 = performance.now();
   const mainPaint = list => {   // the loop of paintAtlas in src/buildings.js
@@ -44,7 +44,7 @@ const PAGE = async mode => {
   const ms = performance.now() - t0, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   const sha = async a => hex(await crypto.subtle.digest('SHA-256', a));
   // the walls' texture layers (src/wall-paint.js, src/wall-task.js), the same three ways: the hash of each kind's pixels
-  const WP = await import((self.__BASE || '') + '/src/wall-paint.js'), walls = {}, wallsLeft = [];
+  const WP = await import((self.__BASE || '') + '/src/walls/wall-paint.js'), walls = {}, wallsLeft = [];
   if (mode === 'main' || !sameAsPage) for (const k of WP.KINDS) walls[k] = await sha(WP.pixels(k, WP.seedOf(k)));
   else {
     for (const k of WP.KINDS) { const r = await pool.run('walls', { kinds: [k] }); if (!r.layers.length) wallsLeft.push(k); for (const [kk, px] of r.layers) walls[kk] = await sha(px); }
@@ -79,7 +79,7 @@ for (const [label, args] of Object.entries(CONFIGS)) {
   const browser = WEBKIT ? { close: async () => {} } : await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args });
   const run = WEBKIT ? (mode, q = '', block = false) => block ? null : runWebKit(mode, q) : async (mode, q = '', block = false) => {
     const page = await browser.newPage();
-    if (block) { await page.setRequestInterception(true); page.on('request', r => /\/src\/worker\.js/.test(r.url()) ? r.abort() : r.continue()); }
+    if (block) { await page.setRequestInterception(true); page.on('request', r => /\/src\/workers\/worker\.js/.test(r.url()) ? r.abort() : r.continue()); }
     page.on('pageerror', e => console.log('  page error:', e.message.slice(0, 200)));
     await page.goto(`http://127.0.0.1:${port}/manifest.webmanifest${q}`);
     const r = await page.evaluate(`(${PAGE})(${JSON.stringify(mode)})`);

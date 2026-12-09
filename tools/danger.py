@@ -151,8 +151,8 @@ export const NAMES = {json.dumps(names, ensure_ascii=False)};
 export const LEVELS = {json.dumps(levels)};
 export const GRID = '{rle(flat)}';
 """
-    open(os.path.join(ROOT, 'src', 'danger-data.js'), 'w', encoding='utf8').write(js)
-    print(f'src/danger-data.js: {len(js)} bytes', file=sys.stderr)
+    open(os.path.join(ROOT, 'src', 'city', 'danger-data.js'), 'w', encoding='utf8').write(js)
+    print(f'src/city/danger-data.js: {len(js)} bytes', file=sys.stderr)
     if '--table' in sys.argv:
         cnt = {l: sum(1 for i in range(1, 56) if U[i][1] == l) for l in range(1, 6)}
         print('counts per level', cnt)

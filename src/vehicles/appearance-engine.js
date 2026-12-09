@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import rawAppearanceData from '../../assets/vehicles/appearance-palettes.json' with { type: 'json' };
-import { drawRoundedRect, drawFittedText } from '../texture-engine.js';
-import { hashString, rng as seededRandom } from '../rng.js';
+import { drawRoundedRect, drawFittedText } from '../render/texture-engine.js';
+import { hashString, rng as seededRandom } from '../core/rng.js';
 import { PLAYER_PLATE_TEXTS, generatePlateText } from './plate-generator.js';
 
 function deepFreeze(value) {

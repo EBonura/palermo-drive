@@ -29,7 +29,7 @@ assert.ok(carIntersectsBusCorridors(bend, 10.7, 0.7, 1, 0, 0.2, 0.2), 'outer ben
 assert.equal(carIntersectsBusCorridors(bend, 10.7, 3.3, 1, 0, 0.2, 0.2), false, 'outside bend');
 
 // Execute the actual placeCar closure and its corridor setup with signageBays off.
-const source = readFileSync(new URL('../../src/props.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../src/props/props.js', import.meta.url), 'utf8');
 const start = source.indexOf('  const laneCorridors = ');
 const end = source.indexOf('  const MARKET = ', start);
 assert.ok(start >= 0 && end > start);

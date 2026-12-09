@@ -17,7 +17,7 @@ import { fork, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { startBot } from './bot.mjs';
 import { stateFrame, readState } from '../../src/online/wire.js';
-import { predict } from '../../src/predict.js';
+import { predict } from '../../src/online/predict.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const flag = k => process.argv.includes('--' + k);

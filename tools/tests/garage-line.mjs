@@ -1,6 +1,6 @@
 // The city bus and the line on its board (src/garage.js): where the bus stands in VEHICLES, and how the line travels in the parts' codes (src/online/wire.js).
 import assert from 'node:assert/strict';
-import { VEHICLES, PARTS, LIVERIES, partCodes, partsFromCodes, cleanLook, busLine, partOpts } from '../../src/garage.js';
+import { VEHICLES, PARTS, LIVERIES, partCodes, partsFromCodes, cleanLook, busLine, partOpts } from '../../src/garage/garage.js';
 
 // the online info frame carries a vehicle's index: the lorry and then the bus are the last two, in that order, and nothing before them moved
 assert.deepEqual(VEHICLES.map(v => v.id), ['calessino', 'cassone', 'lapa50', 'vespa', 'scooterone', 'motorino', 'tascia', 'camion', 'autobus']);

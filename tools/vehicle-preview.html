@@ -17,7 +17,7 @@ window.PALERMO_DATA = { bounds: [-1000, -1000, 1000, 1000] };   // the least of 
   im.textContent = JSON.stringify({ imports: { three: base + 'build/three.module.js', 'three/addons/': base + 'examples/jsm/' } }); document.currentScript.after(im); }
 </script>
 </head><body><script type="module">
-if (new URLSearchParams(location.search).get('hour')) await import('../src/shading.js');   // before anything compiles, as src/main.js has it
+if (new URLSearchParams(location.search).get('hour')) await import('../src/render/shading.js');   // before anything compiles, as src/main.js has it
 const THREE = await import('three');
 const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
 const q = new URLSearchParams(location.search), m = q.get('m') || 'lapa50', views = (q.get('views') || 'front34,side').split(',');
@@ -31,7 +31,7 @@ const sun = new THREE.DirectionalLight('#ffe4bd', 2.9); sun.position.set(6, 9, 7
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 }); sun.shadow.bias = -0.0005; scene.add(sun);
 let lampOn = 0, groundCol = '#8d9299';
 if (q.get('hour')) {   // the game's light at that hour
-  const { lightingAt } = await import('../src/daynight.js'), { envProbe } = await import('../src/shading.js'), L = lightingAt(+q.get('hour'));
+  const { lightingAt } = await import('../src/environment/daynight.js'), { envProbe } = await import('../src/render/shading.js'), L = lightingAt(+q.get('hour'));
   const az = +(q.get('az') || 0.9), d = new THREE.Vector3(Math.sin(az) * Math.hypot(L.dir.x, L.dir.z), L.dir.y, Math.cos(az) * Math.hypot(L.dir.x, L.dir.z));   // the sun at its height, turned to light the side the views look at
   sun.position.copy(d).multiplyScalar(14); sun.color.copy(L.sun); sun.intensity = L.sunI; hemi.color.copy(L.hemiS); hemi.groundColor.copy(L.hemiG); hemi.intensity = L.hemiI;
   renderer.toneMappingExposure = L.expo; scene.background.copy(L.fog); lampOn = L.lampOn; groundCol = '#77746f';
@@ -47,7 +47,7 @@ if (q.get('hour')) {   // the game's light at that hour
   const lamp = new THREE.PointLight('#ff9a3c', 55 * lampOn, 38, 1.5); lamp.position.set(-4, 7, 4.5); scene.add(lamp, new THREE.PointLight('#ff9a3c', 0, 38, 1.5));
   const spot = new THREE.SpotLight('#fff0cf', 0, 42, 0.5, 0.75, 1.5); scene.add(spot, spot.target);
   // the vehicle lamps (daynight.js setVehicleLamps)
-  const { MAT, tickShared } = await import('../src/vehicle-art.js'); MAT.lamp.emissiveIntensity = 0.55 + 3.4 * lampOn; MAT.tail.emissiveIntensity = 0.5 + 1.1 * lampOn;
+  const { MAT, tickShared } = await import('../src/player/vehicle-art.js'); MAT.lamp.emissiveIntensity = 0.55 + 3.4 * lampOn; MAT.tail.emissiveIntensity = 0.5 + 1.1 * lampOn;
   try { const S = await import('../src/vehicles/surface.js'); S.VEH_LAMPS.value = lampOn; S.setVehEnv?.({ ...L, dir: d, col: L.sun, lamps: lampOn }); window.__surf = S; } catch (e) { console.error(e); }
   window.__tick = tickShared;
 } else { scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.3; }
@@ -61,7 +61,7 @@ if (m === 'mix') {
   const { buildModels, buildParkedModels, makeMaterial } = await import('../assets/traffic/models.js');
   const { buildParametricTrafficGeometry, VEHICLE_FAMILIES } = await import('../src/vehicles/parametric-vehicles.js');
   const { buildPoliceModels } = await import('../assets/traffic/police-models.js');
-  const { buildVehicleModel } = await import('../src/vehicle-models.js');
+  const { buildVehicleModel } = await import('../src/player/vehicle-models.js');
   const M = { ...buildModels(), ...buildPoliceModels() }, PK = buildParkedModels(), mat = makeMaterial(); root = new THREE.Group();
   for (const id of Object.keys(VEHICLE_FAMILIES)) M[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false });
   const row = [['city-micro', 'c9342a'], ['modern-hatch', '35638f'], ['compact-suv', '5b6c5d'], ['station-wagon', '7c858e'], ['urban-coupe', 'b8252a'], ['delivery-minivan', 'f2f3f0'],
@@ -74,7 +74,7 @@ if (m === 'mix') {
   for (const [type, x, z] of [['lapa50', -9.9, -8.8], ['tascia', -6.6, -8.8]]) { const rig = buildVehicleModel({ type, parts: {} }, false); rig.root.position.set(x, 0, z); rig.root.rotation.y = 0.25;
     rig.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); root.add(rig.root); }
 } else if (garage.includes(m) && !q.get('traffic')) {
-  const { buildVehicleModel, templateStats } = await import('../src/vehicle-models.js');
+  const { buildVehicleModel, templateStats } = await import('../src/player/vehicle-models.js');
   const look = { type: m, livery: q.get('livery') || undefined, parts: {} };
   for (const kv of (q.get('parts') || '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); look.parts[k] = v; }
   const rig = buildVehicleModel(look, false); root = rig.root;
@@ -97,7 +97,7 @@ if (m === 'mix') {
   // The people aboard a car whose cabin shows: the crowd's own sprites, written as src/traffic.js writeInstances writes them (src/vehicles/cabin.js seatPeople), by the
   // game's own crowd (src/pedestrians.js) standing on a world of nothing. &people=0: none; &ids=3,8: which vehicle ids the row has (who is aboard goes by the id).
   if (geo.userData.seats && q.get('people') !== '0') {
-    const { createPedestrians } = await import('../src/pedestrians.js'), { seatPeople } = await import('../src/vehicles/cabin.js');
+    const { createPedestrians } = await import('../src/streetlife/pedestrians.js'), { seatPeople } = await import('../src/vehicles/cabin.js');
     const cam0 = new THREE.PerspectiveCamera(), ids = (q.get('ids') || '').split(',').filter(Boolean).map(Number);
     const peds = createPedestrians({ scene, camera: cam0, car: { x: 0, z: 0, vx: 0, vz: 0, h: 0 }, groundY: () => 0, raisedMask: () => 0, CURB: 0.12, walls2d: null, D: { streets: { aoi: [-40, -40, 40, 40] }, roads: [] }, world: { onTile() {}, isLand: () => true, manifest: null }, props: { items: [], nearModel: () => null } });
     renderer.render(scene, cam0);   // (the crowd takes the renderer from its first draw)

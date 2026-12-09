@@ -8,8 +8,8 @@ import { createSignBoardGeometry, createSignMaterial } from './geometry.js';
 import { MARKING_CATALOG, createMarkingGeometries, generateMarkingBatches } from './markings.js';
 import { parkingBays, parkingLotBays, parkingPaint } from './parking.js';
 import { controlPaint, cyclePathPaint, hasCrossingConflict, lanePaint } from './controls.js';
-import { topY } from '../bridges.js';
-import { inPoly } from '../core.js';
+import { topY } from '../roads/bridges.js';
+import { inPoly } from '../core/core.js';
 
 const SIGN_HEIGHT = 2.55;
 const POST_HEIGHT = SIGN_HEIGHT;

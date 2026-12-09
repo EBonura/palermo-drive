@@ -330,7 +330,7 @@
 
   async function main() {
     while (!(window.game && window.game.renderer && !document.getElementById('loading'))) await sleep(250);
-    G = window.game; R = G.renderer; S = G.scene; THREE = await import('three'); window.__shade = await import(location.origin + '/src/shading.js'); window.__lean = await import(location.origin + '/src/engine-lean.js').catch(() => ({}));
+    G = window.game; R = G.renderer; S = G.scene; THREE = await import('three'); window.__shade = await import(location.origin + '/src/render/shading.js'); window.__lean = await import(location.origin + '/src/render/engine-lean.js').catch(() => ({}));
     post({ phase: 'loaded', t: Math.round(performance.now()), dpr: devicePixelRatio, size: [innerWidth, innerHeight], renderer: (() => { const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })(), attr: gl.getContextAttributes(), timer: !!gl.getExtension('EXT_disjoint_timer_query_webgl2') });
     // the world around the car first: the tile under it at full detail and nothing in view still on its way (a minute at most on a busy machine)
     for (const t0 = performance.now(); performance.now() - t0 < 60000; await sleep(250)) {

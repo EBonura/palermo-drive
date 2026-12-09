@@ -1,85 +1,85 @@
-import './gl-recorder.js';   // first of all: with ?glrec it wraps the WebGL contexts before any is made (it does nothing without the parameter)
-import { canvasStats } from './canvas-tally.js';   // first of all: notes every canvas, for the ?coords box
-import { onViewport } from './viewport.js';
+import './diag/gl-recorder.js';   // first of all: with ?glrec it wraps the WebGL contexts before any is made (it does nothing without the parameter)
+import { canvasStats } from './diag/canvas-tally.js';   // first of all: notes every canvas, for the ?coords box
+import { onViewport } from './core/viewport.js';
 import { LPC_PX, LPC_GROUND } from '../assets/peds/lpc/cast.js';   // the crowd's scale: the player on foot is drawn at it too
-import { prewarmAudio } from './audio-recover.js';   // first: wraps AudioContext so every context the game makes is resumed when the page comes back (phones)
-import { SHADE, CHUNKS0 } from './shading.js';   // cheaper shader chunks, before anything compiles (src/shading.js)
-import './grade.js';   // the colour grade, folded into the tone mapping before anything compiles (src/grade.js; ?grade=off to compare)
+import { prewarmAudio } from './audio/audio-recover.js';   // first: wraps AudioContext so every context the game makes is resumed when the page comes back (phones)
+import { SHADE, CHUNKS0 } from './render/shading.js';   // cheaper shader chunks, before anything compiles (src/shading.js)
+import './render/grade.js';   // the colour grade, folded into the tone mapping before anything compiles (src/grade.js; ?grade=off to compare)
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { PLACE_STREETS } from './place-streets.js';
+import { PLACE_STREETS } from './roads/place-streets.js';
 import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear, groundY,
-  Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer } from './core.js';
-import { hooks, typing } from './core.js';
-import { T } from './lang.js';   // one language at a time (src/lang.js)
-import { buildStreets, CURB } from './streets.js'; // street building moved out of main.js so world tiles reuse it
-import { createWorld } from './world.js';
-import { buildBuildings } from './buildings.js';
-import { buildProps, parked } from './props.js';
+  Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer } from './core/core.js';
+import { hooks, typing } from './core/core.js';
+import { T } from './core/lang.js';   // one language at a time (src/lang.js)
+import { buildStreets, CURB } from './roads/streets.js'; // street building moved out of main.js so world tiles reuse it
+import { createWorld } from './city/world.js';
+import { buildBuildings } from './buildings/buildings.js';
+import { buildProps, parked } from './props/props.js';
 import { createSignageEngine } from './signage/index.js';
-import { prepareLandmarks } from './landmarks.js';   // the centro landmarks themselves are built by the streamer (world.js, CENTRO_LANDMARKS)
-import { buildContext } from './context.js';
-import { QUALITY, setupMobile } from './mobile.js';
-import { createVehicle } from './vehicle.js';
-import { driver } from './driver.js';
-import { setupUI } from './ui.js';
-import { setupGamepad } from './gamepad.js';   // a controller drives and navigates everything (src/gamepad.js)
-import { createTraffic } from './traffic.js';
-import { footBox, collideFootTraffic, FOOT_RADIUS } from './foot-collisions.js';
-import { createVehiclePrompt } from './vehicle-prompt.js';
-import { resolveParkedContact } from './vehicle-contact.js';
-import { createPedestrians } from './pedestrians.js';
-import { createSlap } from './slap.js';
-import { createBrawl } from './brawl.js';
-import { strikeHooks } from './civic-hook.js';   // the civic offenders and the steamed-up cars take the slap before the crowd (src/job-civic.js, src/job-foot.js)
-import { createSfida } from './sfida.js';   // the turn-based street duel, step 1: only the ?sfida test link opens one (design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r)
-import { nearAlbero, QUIET_R } from './albero-falcone.js';
+import { prepareLandmarks } from './landmarks/landmarks.js';   // the centro landmarks themselves are built by the streamer (world.js, CENTRO_LANDMARKS)
+import { buildContext } from './city/context.js';
+import { QUALITY, setupMobile } from './ui/mobile.js';
+import { createVehicle } from './player/vehicle.js';
+import { driver } from './garage/driver.js';
+import { setupUI } from './ui/ui.js';
+import { setupGamepad } from './ui/gamepad.js';   // a controller drives and navigates everything (src/gamepad.js)
+import { createTraffic } from './traffic/traffic.js';
+import { footBox, collideFootTraffic, FOOT_RADIUS } from './player/foot-collisions.js';
+import { createVehiclePrompt } from './ui/vehicle-prompt.js';
+import { resolveParkedContact } from './player/vehicle-contact.js';
+import { createPedestrians } from './streetlife/pedestrians.js';
+import { createSlap } from './sciarra/slap.js';
+import { createBrawl } from './sciarra/brawl.js';
+import { strikeHooks } from './jobs/civic-hook.js';   // the civic offenders and the steamed-up cars take the slap before the crowd (src/job-civic.js, src/job-foot.js)
+import { createSfida } from './sciarra/sfida.js';   // the turn-based street duel, step 1: only the ?sfida test link opens one (design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r)
+import { nearAlbero, QUIET_R } from './landmarks/albero-falcone.js';
 // the Cafuḍḍa stays off the Albero Falcone: a slap reaches 2.5 m, so it is off a little past the quiet circle, and the storm further still, so nothing inside it is ever hit
 const SLAP_OFF = QUIET_R + 2.5;
-import { createDancers } from './dancers.js';
-import { createDancehall } from './dancehall.js';
-import { createMissions } from './missions.js';
-import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
-import { createDrunk } from './drunk.js';   // a drink at a pub's door or at the rave: the screen wobbles (src/drunk.js)
-import { createShouts } from './shouts.js';
-import { createAmbience } from './ambience.js';   // rain, the scirocco, the sea, gulls, cicadas, crickets, bells, trams and hooves
-import { setSfxSource, sfx } from './sfx.js';   // the game's short sounds and beds, on the radio's AudioContext
-import { createCityAudio } from './city-audio.js';   // traffic noise, horns, l'arrotino, the market voices
-import { createMarkets } from './markets.js';   // Ballaro, the Vucciria and the Capo as living markets: stall lines along the real streets, awnings, crates, vendors
-import { createCloudSave } from './cloud-save.js';   // progress saved to the server by itself, restored with a code (Options)
-import { createRamps } from './ramps.js';   // ramps and a car transporter trailer in the streets: the lapa leaves the ground from them (src/vehicle-sphere.js)
-import { createCarrettoProp } from './carretto.js';   // the painted Sicilian cart that stands near the Cattedrale and the Quattro Canti
-import { createStadium } from './stadium.js';   // the Barbera's crowd cheers while the lapa is on the pitch
-import { createRoadWear } from './roadwear.js';
-import { createHorn } from './horn.js';
-import { createSuca } from './suca.js'; // SUCA wall tags to collect (src/suca.js)
-import { createGoals } from './goals.js';   // everything there is to do, with its prize (src/goals.js)
-import { createTapes } from './tapes.js'; // cassette tapes to collect, each plays a Short (src/tapes.js)
-import { createSea, SEA_Y } from './sea.js';
-import { createRadio } from './radio.js';
-import { POI_SPOTS } from './pub-places.js';
-import { createCoords } from './coords.js'; // ?coords or Options: position on screen for bug reports (src/coords.js)
-import { createWalletHud } from './wallet-hud.js'; // the money you hold, always on the street (src/wallet-hud.js)
-import { garage as wallet } from './garage.js';
-import { createHitPop } from './hit-pop.js'; // the reward floating up from the hit point (src/hit-pop.js)
-import { createHitPay } from './hit-pay.js'; // a few cents for a person knocked over or a car sent flying (src/hit-pay.js, numbers in src/economy.js)
-import { watchVersion } from './version.js'; // "new version" button on the title screen (src/version.js)
-import { createPerf } from './perf.js'; // Auto graphics: holds 60 fps on any device by moving resolution, draw distance, shadows and crowd (src/perf.js, docs/PERF.md)
-import { createClouds } from './clouds.js';   // 3D fair-weather cumulus round the camera, one draw (src/clouds.js)
-import { treeWind } from './tree-detail.js'; // the wind clock of the tree crowns and leaf cards
-import { createWindLitter } from './wind-litter.js';   // cartaccia, newspapers and dry leaves blown about round the player
-import { createDayNight } from './daynight.js'; // day/night cycle: sun, sky, fog, lamps, windows, headlights (src/daynight.js)
-import { createWeather } from './weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/weather.js), stepped by the day/night cycle
-import { createMinimap } from './minimap.js';
-import { createMapPin } from './map-pin.js';   // the player's own pin and Pòrtami ddà (src/map-pin.js) // round minimap, per-tile pieces (src/minimap.js)
-import { zone } from './hud.js'; // the HUD's zones: one place for each kind of message (src/hud.js)
-import { watchGlContext } from './glcontext.js';
-import { createPlayLog } from './playlog.js'; // anonymous play and performance counts to our own service, off until src/playlog-url.js has an address (src/playlog.js)
-import { townAt } from './districts.js';   // (?rec names the district a stutter happened in)
-import { areaAt } from './danger.js';
-import { createLeanEngine, cutoutsLast } from './engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing
-import { answerUp } from './answer.js';
-import { setTreeFocus } from './tree-detail.js';   // trees right at the lens or between the camera and the lapa fade (the owner, 8 Dec 2026)
+import { createDancers } from './streetlife/dancers.js';
+import { createDancehall } from './streetlife/dancehall.js';
+import { createMissions } from './events/missions.js';
+import { createWarm } from './render/warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
+import { createDrunk } from './streetlife/drunk.js';   // a drink at a pub's door or at the rave: the screen wobbles (src/drunk.js)
+import { createShouts } from './streetlife/shouts.js';
+import { createAmbience } from './audio/ambience.js';   // rain, the scirocco, the sea, gulls, cicadas, crickets, bells, trams and hooves
+import { setSfxSource, sfx } from './audio/sfx.js';   // the game's short sounds and beds, on the radio's AudioContext
+import { createCityAudio } from './audio/city-audio.js';   // traffic noise, horns, l'arrotino, the market voices
+import { createMarkets } from './streetlife/markets.js';   // Ballaro, the Vucciria and the Capo as living markets: stall lines along the real streets, awnings, crates, vendors
+import { createCloudSave } from './services/cloud-save.js';   // progress saved to the server by itself, restored with a code (Options)
+import { createRamps } from './roads/ramps.js';   // ramps and a car transporter trailer in the streets: the lapa leaves the ground from them (src/vehicle-sphere.js)
+import { createCarrettoProp } from './traffic/carretto.js';   // the painted Sicilian cart that stands near the Cattedrale and the Quattro Canti
+import { createStadium } from './stadium/stadium.js';   // the Barbera's crowd cheers while the lapa is on the pitch
+import { createRoadWear } from './roads/roadwear.js';
+import { createHorn } from './player/horn.js';
+import { createSuca } from './progress/suca.js'; // SUCA wall tags to collect (src/suca.js)
+import { createGoals } from './progress/goals.js';   // everything there is to do, with its prize (src/goals.js)
+import { createTapes } from './progress/tapes.js'; // cassette tapes to collect, each plays a Short (src/tapes.js)
+import { createSea, SEA_Y } from './environment/sea.js';
+import { createRadio } from './audio/radio.js';
+import { POI_SPOTS } from './streetlife/pub-places.js';
+import { createCoords } from './diag/coords.js'; // ?coords or Options: position on screen for bug reports (src/coords.js)
+import { createWalletHud } from './ui/wallet-hud.js'; // the money you hold, always on the street (src/wallet-hud.js)
+import { garage as wallet } from './garage/garage.js';
+import { createHitPop } from './progress/hit-pop.js'; // the reward floating up from the hit point (src/hit-pop.js)
+import { createHitPay } from './progress/hit-pay.js'; // a few cents for a person knocked over or a car sent flying (src/hit-pay.js, numbers in src/economy.js)
+import { watchVersion } from './services/version.js'; // "new version" button on the title screen (src/version.js)
+import { createPerf } from './render/perf.js'; // Auto graphics: holds 60 fps on any device by moving resolution, draw distance, shadows and crowd (src/perf.js, docs/PERF.md)
+import { createClouds } from './environment/clouds.js';   // 3D fair-weather cumulus round the camera, one draw (src/clouds.js)
+import { treeWind } from './props/tree-detail.js'; // the wind clock of the tree crowns and leaf cards
+import { createWindLitter } from './environment/wind-litter.js';   // cartaccia, newspapers and dry leaves blown about round the player
+import { createDayNight } from './environment/daynight.js'; // day/night cycle: sun, sky, fog, lamps, windows, headlights (src/daynight.js)
+import { createWeather } from './environment/weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/weather.js), stepped by the day/night cycle
+import { createMinimap } from './ui/minimap.js';
+import { createMapPin } from './guide/map-pin.js';   // the player's own pin and Pòrtami ddà (src/map-pin.js) // round minimap, per-tile pieces (src/minimap.js)
+import { zone } from './ui/hud.js'; // the HUD's zones: one place for each kind of message (src/hud.js)
+import { watchGlContext } from './render/glcontext.js';
+import { createPlayLog } from './services/playlog.js'; // anonymous play and performance counts to our own service, off until src/playlog-url.js has an address (src/playlog.js)
+import { townAt } from './city/districts.js';   // (?rec names the district a stutter happened in)
+import { areaAt } from './city/danger.js';
+import { createLeanEngine, cutoutsLast } from './render/engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing
+import { answerUp } from './ui/answer.js';
+import { setTreeFocus } from './props/tree-detail.js';   // trees right at the lens or between the camera and the lapa fade (the owner, 8 Dec 2026)
 
 // Neighbourhoods for the start picker's second tab: OSM place=suburb/neighbourhood/quarter nodes inside the comune
 // (plus Noce and Zisa from Nominatim, which have no place node).
@@ -934,7 +934,7 @@ const pinRoute = []; // the way to the player's own pin (src/map-pin.js), gold o
 const minimap = createMinimap({ canvas: document.getElementById('mini'), car, world, DRIVABLE, mapMarkers, mapRoute, followRoute, pinRoute });
 let groundGuide = null;   // marks on the road along the route to the next objective (src/ground-guide.js): a mission's way (pink) or a player we follow (blue)
 { const q = new URLSearchParams(location.search), gg = q.get('gg'), to = (q.get('ggto') || '').split(',').map(Number);   // ?gg=0: no marks; ?ggto=x,z: a test route from the car to there
-  if (gg !== '0') Promise.all([import('./ground-guide.js'), import('./route-guide.js')]).then(([m, rg]) => {
+  if (gg !== '0') Promise.all([import('./guide/ground-guide.js'), import('./guide/route-guide.js')]).then(([m, rg]) => {
     const testRoute = [], tg = rg.createGuide({ car, mapRoute: testRoute, graph: () => traffic.graph });
     let asked = !(to.length === 2 && to.every(Number.isFinite));
     groundGuide = m.createGroundGuide({ scene, car, groundY, heightAt: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), routes: [[testRoute, '#ff8ac0'], [mapRoute, '#ff8ac0'], [followRoute, '#5fe3ff'], [pinRoute, '#ffd35a']] });
@@ -1056,7 +1056,7 @@ function showKeyHint() {
   setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 700); }, 4500);
 }
 const params = new URLSearchParams(location.search);
-if (params.has('footdebug')) import('./foot-debug.js').then(m => { footDebug = m.createFootDebug({ scene, groundY, props: propsApi, camera }); }).catch(e => console.warn('[footdebug]', e));
+if (params.has('footdebug')) import('./diag/foot-debug.js').then(m => { footDebug = m.createFootDebug({ scene, groundY, props: propsApi, camera }); }).catch(e => console.warn('[footdebug]', e));
 if (params.has('bench')) try { performance.setResourceTimingBufferSize(4000); } catch (e) { /* the default of 250 files then */ }   // the bench reads the browser's record of every file to say what the loading was spent on (src/bench.js)
 horn = createHorn({ keys, car, getVolume: () => game.settings.volume ?? 0.8 });
 // Game audio starts inside the user's tap: the shell dispatches 'pd-gesture' on the title tap, Drive and Resume (src/ui.js gesture(), which also calls vehicle.unlockAudio; the radio listens to the event too),
@@ -1137,7 +1137,7 @@ radio = createRadio({ game }); // car radio (src/radio.js): starts on the first 
 setSfxSource(() => radio);
 const ambience = createAmbience({ camera, car, game, traffic, groundY, getWorld: () => world });
 const cityAudio = createCityAudio({ scene, camera, car, game, traffic, getRadio: () => radio, mapMarkers, groundY });   // on the radio's AudioContext, so also from the first tap
-if (window.game) { window.game.cityAudio = cityAudio; window.game.ambience = ambience; import('./sfx.js').then(m => { window.game.sfx = m; }); }
+if (window.game) { window.game.cityAudio = cityAudio; window.game.ambience = ambience; import('./audio/sfx.js').then(m => { window.game.sfx = m; }); }
 watchVersion(game, { busy: () => missions?.busy?.(), keys });   // a new version: a wall over the game, after the mission in progress (src/version.js)
 const coords = createCoords({ game, car, camera, groundY, perf, minimap });
 applySettings();
@@ -1154,10 +1154,10 @@ renderer.compile(scene, camera); // [perf pass] issue every program link up fron
 // and the ones that arrive later (a tile's bridge or fence, a mission's beams, the shadow pass's depth programs, the drink shader) are linked when they join the scene, not at their first draw; ?warm=off for comparing
 if (params.get('warm') !== 'off') { const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash }); warm.warmDepth(); warm.warmLate(); hooks.prep = warm.prepare; hooks.initTex = t => renderer.initTexture(t);   /* initTex: a texture sent to the GPU now, not at its first draw (src/pubs.js) */ drunk.warm(renderer); if (window.game) window.game.warm = warm; }
 // ?bench: the device measures itself and shows the numbers (src/bench.js, docs/PERF.md). A file of its own that only this link fetches: without the parameter nothing of it loads or runs.
-if (params.has('bench')) import('./bench.js').then(m => m.runBench({ game, renderer, scene, camera, vehicle, world, lean, cutoutsLast, canvasStats, roadVerts, CHUNKS0: SHADE && CHUNKS0, sys: { traffic, pedestrians, world, dayNight, clouds, weather, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }));
+if (params.has('bench')) import('./diag/bench.js').then(m => m.runBench({ game, renderer, scene, camera, vehicle, world, lean, cutoutsLast, canvasStats, roadVerts, CHUNKS0: SHADE && CHUNKS0, sys: { traffic, pedestrians, world, dayNight, clouds, weather, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }));
 // ?rec: the stutter recorder (src/rec.js, docs/PERF.md). Also a file of its own that only this link fetches. `rec` stays null without the parameter: the loop below then does what it always did.
 let rec = null;
-if (params.has('rec')) import('./rec.js').then(m => { rec = m.startRec({ game, renderer, camera, vehicle, world, perf, T, district: (x, z) => townAt(x, z) || areaAt(x, z) || 'Palermo', sys: { traffic, pedestrians, world, dayNight, clouds, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }); });
+if (params.has('rec')) import('./diag/rec.js').then(m => { rec = m.startRec({ game, renderer, camera, vehicle, world, perf, T, district: (x, z) => townAt(x, z) || areaAt(x, z) || 'Palermo', sys: { traffic, pedestrians, world, dayNight, clouds, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }); });
 // The loading screen stays up until everything the first view can see is built (world.visiblePending() is 0 for two frames), so the title
 // never shows tiles popping in; the rest of the ring keeps building behind it. The flyover clock holds at 0 meanwhile (a moving camera
 // would bring new tiles into view), and world.hurry lets the streamer use most of each frame while the screen is covered. The wait is
