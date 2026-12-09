@@ -13,7 +13,6 @@
 export const BEATS = { manu: 'vuci', vuci: 'testa', testa: 'manu' };
 export const mult = (atk, def) => (BEATS[atk] === def ? 1.5 : BEATS[def] === atk ? 0.5 : 1);
 export const SCIATU_MAX = 10, SCIATU_START = 2, SCIATU_CHARGE = 1, BIS_REFILL = 0.5;   // +1 breath a bar (was 2: it never ran out, so the strong moves were free; the balance sims, 7 Dec 2026). The Ciatu stat adds to it (perks.ciatuBar)
-export const PRECISU = 2;   // a tap on time on your own hit adds this much; a tap on time on his (Paratu) takes half the hit off
 
 export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], testa: ['Testa', 'Wits'], cori: ['Cori', 'Heart'] };
 
@@ -169,26 +168,8 @@ export function act(d, side, moveId, i) {
   settle(d, ev, def);
   return ev;
 }
-// a timed tap on hit k of ev (src/sfida.js judges the timing): 'precisu' on the player's own hit, 'paratu' on a foe's. Changes ev.hits[k], ev.total and the
-// defender's Pacienza (a Paratu can take back a KO that act() had given). Returns how much changed
-export function tap(d, ev, k, kind) {
-  const foe = d.foes[ev.i];
-  if (kind === 'precisu' && ev.side === 'you') {
-    const n = Math.min(PRECISU, foe.pac); foe.pac -= n; ev.hits[k] += n; ev.total += n;
-    settle(d, ev, foe);
-    return n;
-  }
-  if (kind === 'paratu' && ev.side === 'them') {
-    const def = d.you, n = Math.floor(ev.hits[k] * (def.perks?.parryK || 0.5)); ev.hits[k] -= n; ev.total -= n;
-    def.pac = ev.pac0 !== undefined ? Math.min(def.max, Math.max(0, ev.pac0 - ev.total)) : def.pac + n;
-    if (def.perks?.parryCiatu) def.sciatu = Math.min(SCIATU_MAX, def.sciatu + def.perks.parryCiatu);   // (Cuntrattaccu)
-    if (def.pac > 0 && d.over === 'them') { d.over = null; ev.over = null; }
-    return n;
-  }
-  return 0;
-}
 // the charge of the player's own hit (src/sfida.js: tap as fast as you can, the owner 7 Dec 2026): 'gold' (charged full) and 'strong' hit harder, 'good' as is.
-// Changes the last hit of ev and the foe's Pacienza like tap(). Returns how much changed
+// Changes the last hit of ev and the foe's Pacienza. Returns how much changed
 export const POWER = { gold: 4, strong: 2, good: 0, weak: -3 };
 export function power(d, ev, q) {
   const foe = d.foes[ev.i], k = ev.hits.length - 1, want = POWER[q] || 0; if (!foe || !want || (want < 0 && foe.down)) return 0;   // a soft one that still KOs stays a KO
