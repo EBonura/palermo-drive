@@ -1,5 +1,5 @@
 // City landmarks, Mondello: the lido cabins on the sand, the blue seafront lamp posts, the Torre di Mondello (the old tonnara tower),
-// and the little fishing harbour (moored and beached gozzi, the pontile). Registered in src/landmarks-city.js.
+// and the little fishing harbour (moored and beached gozzi, the pontile). Registered in src/landmarks/landmarks-city.js.
 // Every shape here was checked against photos (Wikimedia Commons Category:Mondello and its harbour, tower and Alle Terrazze categories) and satellite views:
 //  - cabins: narrow wooden huts painted sky blue / turquoise with white frames (boarded front with a louvred door under a small gable with a round vent, side walls
 //    in white-framed panels with X braces), a low red or salmon corrugated gable roof with a short overhang, a few cream or mint ones among them, standing side by

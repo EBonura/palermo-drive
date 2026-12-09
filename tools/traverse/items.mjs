@@ -52,7 +52,7 @@ const add = (id, part, name, lvl, modes, p, w, h, core, rise, fl, hp) => { const
   for (let k = 0; k < n; k++) { const s0 = n === 1 ? 0 : Math.max(0, k * L / n - 12), s1 = n === 1 ? L : Math.min(L, (k + 1) * L / n + 12), q = n === 1 ? p : cut(p, s0, s1); if (q.length < 4) continue;
     const fy = fl ? [s0, s1].map(sv => +(fl[0] + (fl[1] - fl[0]) * Math.max(0, Math.min(1, (sv - fl[2]) / ((L - fl[2] - fl[3]) || 1)))).toFixed(1)) : undefined;
     items.push({ id, part: part + (n > 1 ? '.' + k : ''), name, lvl, modes, p: q.map(v => +v.toFixed(2)), w, h: n === 1 ? h : undefined, fy, hk: h ? Math.min(...h.filter(v => v !== undefined)) : undefined, rise, hp: n === 1 ? hp : undefined, e0: n === 1 ? +e0.toFixed(1) : 0, e1: n === 1 ? +e1.toFixed(1) : 0, skip: inMap(q) ? undefined : 'edge', mx: q[2 * (q.length >> 2)], mz: q[2 * (q.length >> 2) + 1] }); } };
-// the deck's own height every 6 m of its length (rec.pr, as src/bridges.js prAt reads it): [metres along the deck, height]
+// the deck's own height every 6 m of its length (rec.pr, as src/roads/bridges.js prAt reads it): [metres along the deck, height]
 const prof = r => { const L = len(r.p), pr = r.pr; if (!pr || !pr.length) return [[0, r.y0], [L, r.y1]]; return pr.map((v, k) => { const sv = Math.min(k * 6, L); return [+sv.toFixed(1), +(r.y0 + (r.y1 - r.y0) * sv / (L || 1) + v).toFixed(2)]; }); };
 for (const r of S.values()) {
   if (r.y0 === undefined) continue;

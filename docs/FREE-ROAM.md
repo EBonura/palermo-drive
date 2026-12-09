@@ -28,18 +28,18 @@ waves or shouts from the kerb (Benny outside the pizzeria, racers revving at the
 - **Urgent long fares**: rare passengers who must cross the city fast (airport, hospital, stadium before kick-off) with a tight timer.
 - **Food collect events**: "Benny ha perso le sue pizzette! Aiutalo a ritrovarle". Two phases: a timed hunt for ten items lying close together in the
   streets nearby (within about 200 m of the place), then bring them back. (The runaway scooter that used to drop some of them was removed.)
-  **The leash** (every event, src/missions.js): leave the mission's area by more than its radius (a ride: 520 m round the line from pick-up to destination; the food and pub hunts: round the place; a race: round its track) and a red banner counts 20 seconds down; if you do not come back the mission is over, a failure with no pay and the usual result card. The same event type runs for many food places:
+  **The leash** (every event, src/events/missions.js): leave the mission's area by more than its radius (a ride: 520 m round the line from pick-up to destination; the food and pub hunts: round the place; a race: round its track) and a red banner counts 20 seconds down; if you do not come back the mission is over, a failure with no pay and the usual result card. The same event type runs for many food places:
   Benny (Via Goethe), some famous real places taken from OpenStreetMap, and invented Palermitan-style places used to spread events evenly
   across the map. Each place has its own item (pizzette, arancine, panelle, cannoli...).
 - **Races**: grid start, 3/2/1/VIA!. Sprints A to B on Viale Regione Siciliana; lap races at the Universita and on Viale dell'Olimpo.
-  Opponents: tuned cars and lape, scooters, carrozze coi cavalli. The existing night "Corse clandestine" (src/vehicle-events.js) is rebuilt
+  Opponents: tuned cars and lape, scooters, carrozze coi cavalli. The existing night "Corse clandestine" (src/player/vehicle-events.js) is rebuilt
   on the same race system, night only, where it is today.
 
 ## World fixes
 
 - **Wall tags**: SUCA and 800A (800A uses the same spray styles as SUCA), exactly 800 in the whole city (both words together, the
   same for everyone, the counter reads n/800 from the start), denser in popular areas (centro, Borgo, ZEN). Baked by `tools/suca-bake.mjs`
-  into `src/suca-tags.js`. Still collectible.
+  into `src/progress/suca-tags.js`. Still collectible.
 - **Gates**: every Palermo gate that really is an arch becomes a drivable-through arch: at least Porta Nuova, Porta Garibaldi, Porta dei
   Greci, Porta Carini, Porta Sant'Agata, checked against photos. Porta Felice stays two open pylons (the real one has no top, so the
   Festino carro can pass).

@@ -1,4 +1,4 @@
-// The fronts of the university campus (Viale delle Scienze), drawn in code on the tiles of the facade atlas like src/hero-facades.js: one tile per bay and floor, layers named un_*,
+// The fronts of the university campus (Viale delle Scienze), drawn in code on the tiles of the facade atlas like src/buildings/hero-facades.js: one tile per bay and floor, layers named un_*,
 // used by the specs in assets/facades/specs.js (`bl`). Proportions and colours measured by eye from street-level photos (study only: nothing sampled or traced). Walls are painted near
 // white and take the building's colour (spec.col); glass is dark and bluish so it lights up at night like every other window.
 export function uniLayers({ T }) {

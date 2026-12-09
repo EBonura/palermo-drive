@@ -1,9 +1,9 @@
 """Trees and Comune green for the world tiles (tools/tiles.py calls these in build()).
 
   data/trees.json (tools/green.py: lidar crowns, CTR points, Urban Atlas lattice, see docs/sources/lidar-canopy.md, ctr-sicilia.md,
-  urban-atlas-stl.md) -> tree prop items in each tile's `props.items` ({k: 'tree', x, z, r, h, kd}); the runtime (src/props.js) places them
+  urban-atlas-stl.md) -> tree prop items in each tile's `props.items` ({k: 'tree', x, z, r, h, kd}); the runtime (src/props/props.js) places them
   like the OSM trees: not on a carriageway or a building, a model by `kd`, scaled to the crown radius `r`.
-    * trees in an OSM forest or scrub area (`f`) are left to the forest instancing of src/world.js;
+    * trees in an OSM forest or scrub area (`f`) are left to the forest instancing of src/city/world.js;
     * real trees (lidar, CTR) keep the biggest crowns up to REAL_CAP per tile;
     * the Urban Atlas lattice (126,159 invented positions inside canopy polygons, no size) is thinned to UA_CAP per tile, evenly (a grid
       of cells, one tree each) so a park still looks like a park and a phone is not asked for 1,300 trees on one tile.

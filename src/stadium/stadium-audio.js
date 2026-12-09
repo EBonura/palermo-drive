@@ -1,6 +1,6 @@
-// The sound of the Barbera: a stadium crowd made entirely with Web Audio (nothing recorded, nothing copyrighted), in the style of src/rave.js. Filtered noise beds for the murmur and
+// The sound of the Barbera: a stadium crowd made entirely with Web Audio (nothing recorded, nothing copyrighted), in the style of src/events/rave.js. Filtered noise beds for the murmur and
 // the roar, a sung vowel for the "oooh" and the boos, a big drum and many hands clapping the chant, air horns, the referee's whistle and the crowd's catcalls. Built on the car radio's
-// AudioContext (src/radio.js), which only exists after the game's first tap, so it starts with the game's own first gesture, and torn down when the lapa is far away.
+// AudioContext (src/audio/radio.js), which only exists after the game's first tap, so it starts with the game's own first gesture, and torn down when the lapa is far away.
 // No node is made per frame: the voices are made once when the lapa comes within hearing, and everything after that is automation (setTargetAtTime / ramps) on them. The drums and
 // the clapping are scheduled a little ahead of the audio clock, like the rave's loop.
 // The same crowd also reaches the car radio card's own channel ("La partita": the crowd through a small speaker plus a whistle and a jingle), which follows the music volume.

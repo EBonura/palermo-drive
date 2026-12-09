@@ -10,14 +10,14 @@
 //   one (so the crossfade is instant). A slot that has faded out drops its file again.
 // - Files: the Alamia e Sperandeo tracks are HE-AAC in .m4a (about 40 kbps), which every browser plays, iOS Safari included;
 //   the index is up front so playback starts while they download.
-// - Keys (in play): M = next track, N = radio on/off. The on-screen controls (play or pause, next track) are the slim bar top left and the menu panel (src/ui.js),
+// - Keys (in play): M = next track, N = radio on/off. The on-screen controls (play or pause, next track) are the slim bar top left and the menu panel (src/ui/ui.js),
 //   which use the API returned here: next(), toggle(), enabled, current, and the view below.
 // - Settings live in game.settings (musicVolume 0..1, radio 'on'|'off') and in localStorage under
-//   palermoDrive.settings.v1, next to the shell's own keys. src/ui.js shows them in Options and fires the
+//   palermoDrive.settings.v1, next to the shell's own keys. src/ui/ui.js shows them in Options and fires the
 //   window event 'pd-music-setting' when one changes.
 // - Ducks under the pause menu and the title screen. Credits for every track: assets/music/CREDITS.md.
 // - The radio has no widget of its own. What the player should read (the label, the title, the credits, and whether a pub or a scene has borrowed the line) is one small
-//   `view`, and a change of it is announced with the window event 'pd-radio' (detail: the view); src/ui.js draws it in the bar and in the menu panel.
+//   `view`, and a change of it is announced with the window event 'pd-radio' (detail: the view); src/ui/ui.js draws it in the bar and in the menu panel.
 
 import { onAudioRecover, duckGame } from './audio-recover.js';
 import { musicUrl, musicCross } from './music-url.js';   // where the files are: next to the game, or a bucket
@@ -112,7 +112,7 @@ const PALIFORNIA = [   // [id, title, artist]
   ['alex-vecchietti-portrait', 'Portrait', 'Alex Vecchietti'],
   ['gavriel-silencio-amuni', 'Amunì', 'Gavriel Silencio'],
 ].map(([id, title, by]) => ({ id, title, by }));
-// The credit line of the tapes (src/tapes-data.js): the Sessanta SeCunti YouTube Shorts of Dario Cascio (The Sicilian Wanderer), used with his authorization (23 Nov 2026). Credits: assets/music/CREDITS.md.
+// The credit line of the tapes (src/progress/tapes-data.js): the Sessanta SeCunti YouTube Shorts of Dario Cascio (The Sicilian Wanderer), used with his authorization (23 Nov 2026). Credits: assets/music/CREDITS.md.
 export const SESSANTA_BY = 'Dario Cascio - Sicilian Wanderer';
 // The stations, in the order the station button goes through them. name: what the bar and the menu panel show before a track starts.
 export const STATIONS = [
@@ -138,7 +138,7 @@ const T = {   // [italiano, english]
 };
 
 let instance = null;
-export const getRadio = () => instance;   // the radio if it exists, without making one (src/stadium.js)
+export const getRadio = () => instance;   // the radio if it exists, without making one (src/stadium/stadium.js)
 
 export function createRadio({ game, stations = STATIONS } = {}) {
   if (instance) return instance;
@@ -168,9 +168,9 @@ export function createRadio({ game, stations = STATIONS } = {}) {
     return { el, node: null, gain: null, track: null, loaded: null, level: 0, target: 0, fade: 1, playing: false, keep: false, buffering: false };   // buffering: asked to play, no sound yet (a slow connection): the bar shows a spinner   // keep: stopped by a pause, the file stays loaded where it was
   });
   let cur = 0, started = false, blocked = false, failures = 0, duck = DUCK.title, lastSwitch = -1e9;
-  let ambient = 1;   // duckAmbient(k): the city's own voices (the knife-grinder's loudspeaker, src/city-audio.js) turn the radio down a little; apart from outer so a pub's song does not undo it
-  let still = 1;   // hush(k): at a memorial (src/albero-falcone.js) the radio and the cassette fall silent, k 0 .. 1 silent
-  let outer = 1;   // duckFor(k): other music nearby (a pub's song, src/pubs.js) turns the radio down without touching the player's volume
+  let ambient = 1;   // duckAmbient(k): the city's own voices (the knife-grinder's loudspeaker, src/audio/city-audio.js) turn the radio down a little; apart from outer so a pub's song does not undo it
+  let still = 1;   // hush(k): at a memorial (src/landmarks/albero-falcone.js) the radio and the cassette fall silent, k 0 .. 1 silent
+  let outer = 1;   // duckFor(k): other music nearby (a pub's song, src/streetlife/pubs.js) turns the radio down without touching the player's volume
   let bag = [], last = -1, upcoming = null;
   let mem = null;   // a pause or a hand-over to a pub song: { track } on slots[cur] (its element keeps the position); resuming goes on there. Only next, or a track that ends, moves on
   let tape = null, tapeOnly = false;   // playTape(): the tape on air (null when a station track is); tapeOnly: the radio is off in the saved setting and is on for this tape alone
@@ -372,7 +372,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { for (const s of slots) if (s.playing) s.el.pause(); ctx?.suspend?.().catch?.(() => {}); }
   });
-  // coming back (src/audio-recover.js resumes the contexts, this restarts the radio): only what was playing, and only while the radio is on. The browser pauses the elements
+  // coming back (src/audio/audio-recover.js resumes the contexts, this restarts the radio): only what was playing, and only while the radio is on. The browser pauses the elements
   // in the background (and on a call or a lock screen), so any element that should be playing but is paused gets play() again; a refusal waits for the next tap.
   onAudioRecover(why => {
     if (!started || !enabled || document.hidden) return;
@@ -395,7 +395,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
   });
 
   // ---- what the shell shows: one view, announced when it changes ----
-  const view = { mode: 'idle', label: '', title: '', sub: '', artist: '', theme: '', station: '', loading: false, link: '' };   // link: a web address the shell offers as a small button (a station of someone's own channel), or ''   // loading: a song is asked for and has not started to sound (src/ui.js shows a spinner)   // artist: the name of the artist alone, or '' when there is none to show (the bar's expanded title, src/ui.js). mode: 'on' | 'off' | 'idle' (not started, or waiting for a tap); theme: '' | 'metal' | 'match' while a pub or a scene has borrowed the line
+  const view = { mode: 'idle', label: '', title: '', sub: '', artist: '', theme: '', station: '', loading: false, link: '' };   // link: a web address the shell offers as a small button (a station of someone's own channel), or ''   // loading: a song is asked for and has not started to sound (src/ui/ui.js shows a spinner)   // artist: the name of the artist alone, or '' when there is none to show (the bar's expanded title, src/ui/ui.js). mode: 'on' | 'off' | 'idle' (not started, or waiting for a tap); theme: '' | 'metal' | 'match' while a pub or a scene has borrowed the line
   let taken = null;   // takeover(): { lock } while a pub or a scene has borrowed the line
   let lastKey = '', lv = new Float32Array(0), edges = [1];
   const langNow = () => { const l = document.documentElement.lang; return l ? (l === 'en' ? 1 : 0) : lang(); };
@@ -449,7 +449,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
   const timer = setInterval(tick, 100);
   tick();
 
-  // playTape(track = { id, title, by, link }): a collected tape (src/tapes.js) plays now through the same crossfade. False when it cannot: the first gesture has not started the radio, the page is
+  // playTape(track = { id, title, by, link }): a collected tape (src/progress/tapes.js) plays now through the same crossfade. False when it cannot: the first gesture has not started the radio, the page is
   // hidden, or a pub's song or the stadium has the line. A radio that is off comes on for the tape alone and goes back off when it ends or is skipped, without touching the saved switch.
   function playTape(track) {
     if (!track || !started || taken || document.hidden) return false;
@@ -462,7 +462,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
   instance = {
     next, playTape, toggle, setEnabled, setVolume, unlock, setStation, stations,
     get station() { return station.id; },
-    // takeover({ label, title, artist, theme: 'metal' | 'match', lock }): a pub or a scene borrows the line. The three strings replace the label, the title and the credits line in the bar and the panel (src/ui.js);
+    // takeover({ label, title, artist, theme: 'metal' | 'match', lock }): a pub or a scene borrows the line. The three strings replace the label, the title and the credits line in the bar and the panel (src/ui/ui.js);
     // theme 'metal' is the dark red look, 'match' rosanero and black (La partita). lock: true also stops the next-track key (M) while it lasts; retext({ label, title, artist }) changes the lines live.
     // analyser (an AnalyserNode that is only read) or else level (a function returning 0..1) drives the bars in the top bar while the line is borrowed. While it is borrowed the radio itself is paused,
     // fully silent (not ducked) and on the same track, and next / play in the bar do nothing to it; release() resumes it where it was.
@@ -483,7 +483,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
       if (started && enabled && !document.hidden && (mem || pend)) resume(1.2);   // back to the same track and place
     },
     get takenOver() { return !!taken; },
-    // spectrum(out): fills out (a Float32Array of any length, 0..1 per bar) for the bars in the top bar (src/ui.js), smoothed, and says whether anything is live. Cheap: one getByteFrequencyData
+    // spectrum(out): fills out (a Float32Array of any length, 0..1 per bar) for the bars in the top bar (src/ui/ui.js), smoothed, and says whether anything is live. Cheap: one getByteFrequencyData
     // and a few additions, called only while the bar is on screen and the page is visible.
     spectrum(out) {
       const n = out.length, tk = taken, an = tk ? tk.analyser : analyser, fq = tk ? tk.buf : freq;
@@ -508,12 +508,12 @@ export function createRadio({ game, stations = STATIONS } = {}) {
       }
       return live || sum > 0.3;   // false once the bars have settled: the caller stops its loop
     },
-    get view() { return view; },   // what the bar and the menu panel show (src/ui.js)
+    get view() { return view; },   // what the bar and the menu panel show (src/ui/ui.js)
     duckFor(k, depth = 0.88) { outer = 1 - depth * clamp(k || 0, 0, 1); },   // k: 0 (no other music) .. 1 (other music at full); depth 1 silences the radio at k = 1 (the stadium)
     hush(k) { still = 1 - clamp(k || 0, 0, 1); },   // a memorial: 1 silences the radio and the cassette, 0 gives it back
     duckAmbient(k, depth = 0.4) { ambient = 1 - depth * clamp(k || 0, 0, 1); },   // k: 0 (nothing loud in the street) .. 1; depth 0.4 takes the radio down to 60 % at k = 1
     get duck() { return duck; },   // 1 while driving, lower under the pause menu and the title (the stadium's sound follows it)
-    get context() { return ctx; },   // the radio's AudioContext (null until the first tap): src/stadium-audio.js builds the Barbera's sound on it, so it starts with the game's own first gesture
+    get context() { return ctx; },   // the radio's AudioContext (null until the first tap): src/stadium/stadium-audio.js builds the Barbera's sound on it, so it starts with the game's own first gesture
     get sfxVolume() { return Number.isFinite(settings.volume) ? settings.volume : 0.8; },   // the Options volume (effects), as the horn reads it
     get enabled() { return enabled; },
     get volume() { return volume; },

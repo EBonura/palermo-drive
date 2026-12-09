@@ -1,6 +1,6 @@
 // Player vehicle: seven vehicles (three lape, three two-wheelers, a tamarro hatchback), handling with drift/nitro/two-wheel lift
 // for the lape, leaning and wheelies for the bikes, tamarro tuning parts, synthesised engines, collision response and chase camera.
-// Owned by the driving work. Models are built in src/vehicle-models.js, sound in src/vehicle-audio.js, the saved look and wallet in src/garage.js.
+// Owned by the driving work. Models are built in src/player/vehicle-models.js, sound in src/player/vehicle-audio.js, the saved look and wallet in src/garage/garage.js.
 // main.js owns input (env.keys), the world and the render loop; it calls physics(dt) at a fixed 120 Hz, then updateVisual(dt) and
 // updateCamera(dt) once per frame.
 //
@@ -9,7 +9,7 @@
 // in which steering sets the slip angle you hold instead of the yaw rate. Velocity is rotated towards the nose by a capped "tyre" rate, so
 // grip loss, slides and drifts all come from one rule. Lape are tall, so they roll a lot and tip onto two wheels in hard fast turns.
 // Bikes bank into corners instead, pop wheelies on a launch and can be high-sided by a big pothole. The car just grips more.
-// The rolling-ball model in src/vehicle-sphere.js is the default for the yaw, grip, movement and wall part (same inputs and car fields); ?physics=classic gets the bicycle model.
+// The rolling-ball model in src/player/vehicle-sphere.js is the default for the yaw, grip, movement and wall part (same inputs and car fields); ?physics=classic gets the bicycle model.
 // ?speed=N scales every vehicle's speed and acceleration (default 1.5, 1 is the original feel); see SPEED_SCALE.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -25,9 +25,9 @@ import PLAYER_LIGHTING from '../../assets/vehicles/player-lighting.json' with { 
 const CAR_MOVING_PART_IDS = ['frontLeftDoor', 'frontRightDoor', 'hood', 'trunk'];
 import { createVehicleEvents } from './vehicle-events.js';
 import { createSphere } from './vehicle-sphere.js';
-import { createWater, WET_TOP, WET_GRIP } from './vehicle-water.js';   // floats: drive on the sea (src/vehicle-water.js)
-import { createAir, CAP as AIR_CAP } from './vehicle-air.js';   // wings: fly (src/vehicle-air.js)
-import { createTrails } from './vehicle-trails.js';   // vapour from the wing tips while flying (src/vehicle-trails.js)
+import { createWater, WET_TOP, WET_GRIP } from './vehicle-water.js';   // floats: drive on the sea (src/player/vehicle-water.js)
+import { createAir, CAP as AIR_CAP } from './vehicle-air.js';   // wings: fly (src/player/vehicle-air.js)
+import { createTrails } from './vehicle-trails.js';   // vapour from the wing tips while flying (src/player/vehicle-trails.js)
 import { QUALITY } from '../ui/mobile.js';
 import { vp } from '../core/viewport.js';
 import { createCameraClear } from './camera-clear.js';   // the chase camera stays under tunnel roofs, gate vaults and flyover decks
@@ -94,7 +94,7 @@ const PRESET = {
   tascia: { L: 2.4, lock: 0.62, aGrip: 15.5, aDrift: 10.8, kGrip: 18, gearV: [0, 8, 14, 21, 28, 35], gearA: [0, 11, 8.53, 6.51, 5.05, 4.04], tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.0042, rollMax: 0.08, pitchK: 0.006, R: 0.8, AXLE: 0.95, camK: 1.1, camH: 1.2, eye: 1.25, brake: 16, hbrake: 5.5, nosThrust: 6.4, nosTime: 4.22 },
   // the lorry: 8.9 m long. A long wheelbase (twice the hatchback's turning circle), a steering lock that fades sooner with speed, a body that rolls and nods on its
   // springs; it never tips. Four circles for its length, the camera twice as far back. It drives to its Garage stats 7, 7, 7, 9, 7 (the owner, 5 Dec 2026): the Cassone's gears,
-  // first gear 9.8, grip 14, nitro 3.94 s, brakes 14; how heavy it feels (slow heading, tail that hardly steps out) is src/vehicle-sphere.js TUNE.camion
+  // first gear 9.8, grip 14, nitro 3.94 s, brakes 14; how heavy it feels (slow heading, tail that hardly steps out) is src/player/vehicle-sphere.js TUNE.camion
   camion: { L: 4.75, lock: 0.7, lockV: 10, aGrip: 14, aDrift: 9.77, kGrip: 11, kDrift: 2, sigMax: 0.45, gearV: [0, 7.32, 12.81, 19.51, 26.21, 31.7], gearA: [0, 9.8, 7.73, 5.84, 4.52, 3.58], brake: 14, hbrake: 3, reverseV: 4, reverseA: 3.2,
     tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.012, rollMax: 0.13, pitchK: 0.022, pitchMax: 0.08, R: 1.2, AXLE: 3.1, probes: [1, 0.36, -0.36, -1], camK: 1.9, camH: 2.0, camNear: [8.8, 3.7], camFar: [11.4, 5], camAhead: 5.4, eye: 2.3, nose: 4.6, nosThrust: 6, nosTime: 3.94 },
   // the city bus: 11.8 m, the longest thing there is to drive. Axles 6.02 m apart and it turns about the rear one (pivot: the middle of the bus is 2.82 m ahead of
@@ -272,7 +272,7 @@ export function createVehicle(env) {
   // impulse (small bounce, tangential friction so the car scrapes along instead of stopping, a bit of
   // yaw) and a position push. Called on sub-steps of at most 0.35 m so nothing can tunnel.
   const I_YAW = 1.7;
-  // ground under the classic model's car: the terrain, or the bridge deck / tunnel floor it is on (hooks.level, src/bridges.js); car.deck is its height over the terrain
+  // ground under the classic model's car: the terrain, or the bridge deck / tunnel floor it is on (hooks.level, src/roads/bridges.js); car.deck is its height over the terrain
   const gB = (x, z) => { if (hooks.level && car.deck) { const y = hooks.level(x, z, groundY(car.x, car.z) + car.deck + 0.3); if (y === y) return y; } return groundY(x, z); };
   function collide() {
     const sn = Math.sin(car.th), cs = Math.cos(car.th);
@@ -282,14 +282,14 @@ export function createVehicle(env) {
       const cx = car.x + sn * a, cz = car.z + cs * a;
       let px = 0, pz = 0;
       walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
-        if (s.rampGate && !s.rampGate(car.x, car.z, car.flying ? car.fy : undefined)) return;   // the steel of a ramp (src/ramps.js); this model has no climb, so only the footprint counts
+        if (s.rampGate && !s.rampGate(car.x, car.z, car.flying ? car.fy : undefined)) return;   // the steel of a ramp (src/roads/ramps.js); this model has no climb, so only the footprint counts
         if (s.lv !== undefined && (Math.abs(groundY(car.x, car.z) + (car.deck || 0) - s.lv) > 2.6 || car.vault > 0)) return;   // a parapet or tunnel wall on another level, or a car in the air
-        if (car.flying && s.lv === undefined && car.fy > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // flying: a wall stops the lapa only below its top (as in src/vehicle-sphere.js)
+        if (car.flying && s.lv === undefined && car.fy > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // flying: a wall stops the lapa only below its top (as in src/player/vehicle-sphere.js)
         const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
         const dx = cx + px - qx, dz = cz + pz - qz, d = Math.hypot(dx, dz);
         if (d >= T.R) return;
-        if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/fences.js)
-        // a jump bridge (LANDMARK_ZONES in src/bridges.js): fast and fairly square on, the parapet is vaulted and the car flies off the deck
+        if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/walls/fences.js)
+        // a jump bridge (LANDMARK_ZONES in src/roads/bridges.js): fast and fairly square on, the parapet is vaulted and the car flies off the deck
         if (s.jump && Math.hypot(car.vx, car.vz) > 11 && (car.vx * dx + car.vz * dz) / d < -4.5) { car.vault = 2.5; car.dfv = 2.5; return; }
         let nx, nz;
         if (d > 1e-4) { nx = dx / d; nz = dz / d; }
@@ -316,7 +316,7 @@ export function createVehicle(env) {
       car.x += px; car.z += pz;
     }
     car.w = clamp(car.w, -3.2, 3.2);
-    const [x0, z0, x1, z1] = hooks.bounds; // world streaming (src/world.js) widens this to the whole city; defaults to D.bounds
+    const [x0, z0, x1, z1] = hooks.bounds; // world streaming (src/city/world.js) widens this to the whole city; defaults to D.bounds
     if (car.x < x0 || car.x > x1) { car.x = clamp(car.x, x0, x1); car.vx = 0; }
     if (car.z < z0 || car.z > z1) { car.z = clamp(car.z, z0, z1); car.vz = 0; }
     return touched;
@@ -329,7 +329,7 @@ export function createVehicle(env) {
   const qs = new URLSearchParams(location.search), freezeAt = qs.has('freeze') ? +qs.get('freeze') : -1;
   const SIDECAM = qs.has('sidecam') ? +qs.get('sidecam') || 4.5 : 0;
   let simT = 0, frozen = false;
-  // the sphere model (src/vehicle-sphere.js, the default) replaces the yaw, grip, movement and wall response below; everything else is shared
+  // the sphere model (src/player/vehicle-sphere.js, the default) replaces the yaw, grip, movement and wall response below; everything else is shared
   let SPHERE = qs.get('physics') !== 'classic';   // switchable at run time: api.setPhysics('classic' | 'sphere')
   const water = createWater({ car, sea });
   const sphere = createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, groundY, hooks, onHit: m => { if (m > hitMag) hitMag = m; }, waterAt: water.floorAt, rampAt: env.rampAt, onLand: hit => landed(hit) });
@@ -343,7 +343,7 @@ export function createVehicle(env) {
     if (freezeAt >= 0 && (simT += dt) >= freezeAt) { frozen = true; console.warn('[veh]', JSON.stringify({ type: car.type, vf: +car.vf.toFixed(1), wheelie: +car.wheelie.toFixed(2), pitch: +car.pitch.toFixed(2), bank: +car.bank.toFixed(2), tip: +car.tip.toFixed(2), ay: +car.ay.toFixed(1), gear: car.gear })); }
     // One brake for every controller (the owner, 8 Dec 2026: the phone only has FRENO, and that is how the game is played): S, the down arrow, Space, the pad's LT and the phone's
     // FRENO are the same button. Straight or nearly so it brakes (and reverses from a stop); held while turning hard at speed it is the handbrake instead, a drift that keeps the
-    // speed (the pad's LT has worked like this since the start, src/gamepad.js). hb and down are decided below, once the speed and the smoothed steering are known.
+    // speed (the pad's LT has worked like this since the start, src/ui/gamepad.js). hb and down are decided below, once the speed and the smoothed steering are known.
     const up = keys.KeyW || keys.ArrowUp, brakeKey = !!(keys.KeyS || keys.ArrowDown || keys.Space);
     const left = keys.KeyA || keys.ArrowLeft, right = keys.KeyD || keys.ArrowRight;
     const nosKey = keys.ShiftLeft || keys.ShiftRight;
@@ -364,9 +364,9 @@ export function createVehicle(env) {
     car.slip = v0 > 2 && vf > 0.5 ? clamp(Math.atan2(-(vl - T.pivot * car.w), vf), -1.4, 1.4) : 0;   // + = nose left of the velocity
 
     // ----- nitro -----
-    if (car.nosFreeT > 0) car.nosFreeT = Math.max(0, car.nosFreeT - dt);   // a miracle of the Santuzza (src/job-festino.js): the nitro never runs out for car.nosFreeT seconds
+    if (car.nosFreeT > 0) car.nosFreeT = Math.max(0, car.nosFreeT - dt);   // a miracle of the Santuzza (src/jobs/job-festino.js): the nitro never runs out for car.nosFreeT seconds
     if ((car.nosFreeT > 0) !== blessed) { blessed = car.nosFreeT > 0; if (curLook) applyPreset(curLook.type); }   // and its stat ticks come and go with it (applyPreset reads car.nosFreeT)
-    const nosFree = (car.flying && car.agl > 1) || car.nosFreeT > 0;   // up in the air the nitro never runs out (src/vehicle-air.js)
+    const nosFree = (car.flying && car.agl > 1) || car.nosFreeT > 0;   // up in the air the nitro never runs out (src/player/vehicle-air.js)
     if (!nosKey || nosFree) car.nosLock = false;
     const nosWant = !!nosKey && (nosFree || (car.nos > 0.002 && !car.nosLock)) && vf > -1;
     if (nosKey && !nosFree && car.nos <= 0.002) car.nosLock = true;
@@ -385,7 +385,7 @@ export function createVehicle(env) {
     car.drift += (dT - car.drift) * Math.min(1, (dT > car.drift ? 10 : 5) * dt);
     const d = car.drift;
 
-    // ----- floats and wings (src/vehicle-water.js, src/vehicle-air.js): how wet we are, and the height while we fly -----
+    // ----- floats and wings (src/player/vehicle-water.js, src/player/vehicle-air.js): how wet we are, and the height while we fly -----
     water.step(dt);
     if (car.wings || car.flying) air.step(dt, SPHERE ? sphere.state.y : groundY(car.x, car.z) + car.lift);
     const wet = car.wet || 0, flying = !!car.flying;
@@ -416,10 +416,10 @@ export function createVehicle(env) {
       else if (vf > -T.reverseV) { aDrive = -T.reverseA; car.gear = g = 1; }
     }
     if (hb) brakeA += T.hbrake * (SPHERE ? 0.45 : 1);   // sphere: the handbrake is mostly a yaw flick and a grip cut, not a brake
-    if (car.gripLoss > 0) { aDrive *= 1 - 0.4 * car.gripLoss * T.glk; brakeA *= 1 - 0.5 * car.gripLoss * T.glk; }   // e6: gravel, sand and grass (src/world.js drivePlayer) and potholes: the tyres spin and lock before they bite
+    if (car.gripLoss > 0) { aDrive *= 1 - 0.4 * car.gripLoss * T.glk; brakeA *= 1 - 0.5 * car.gripLoss * T.glk; }   // e6: gravel, sand and grass (src/city/world.js drivePlayer) and potholes: the tyres spin and lock before they bite
     // in the air nothing rolls or brakes the engine, so the speed holds when the throttle is let go; on the water what is above the water top speed is dragged off
     const jumping = SPHERE && sphere.state.air;   // off a ramp (the sphere model): the wheels spin on nothing
-    car.airT = jumping ? (car.airT || 0) + dt : 0;   // how long this jump has lasted (src/show-off.js pays for a long one near people)
+    car.airT = jumping ? (car.airT || 0) + dt : 0;   // how long this jump has lasted (src/progress/show-off.js pays for a long one near people)
     if (jumping) { aDrive *= 0.15; brakeA = 0; }
     const coast = flying || jumping ? 0.25 + 0.5 * T.drag * vf * vf : (thrOn ? 0 : 1.1 * SS) + T.roll + T.drag * vf * vf + wet * 0.55 * Math.max(0, Math.abs(vf) - WET_TOP * T.gearV[T.nG]);
     // Gravity along the slope: the Cassaro really does climb towards Porta Nuova.
@@ -428,7 +428,7 @@ export function createVehicle(env) {
     const gS = SPHERE && sphere.state.ready ? (x, z) => sphere.floorAt(x, z, sphere.state.y) : gB;
     const slope = flying ? 0 : (gS(car.x + sn * 1.2, car.z + cs * 1.2) - gS(car.x - sn * 1.2, car.z - cs * 1.2)) / 2.4;
     vf += (aDrive - 9.81 * slope) * dt;
-    if (flying && car.agl > 3 && vf > AIR_CAP) vf -= (vf - AIR_CAP) * Math.min(1, 4 * dt);   // the tile streamer cannot build the city faster than this (measured, see CAP in src/vehicle-air.js)
+    if (flying && car.agl > 3 && vf > AIR_CAP) vf -= (vf - AIR_CAP) * Math.min(1, 4 * dt);   // the tile streamer cannot build the city faster than this (measured, see CAP in src/player/vehicle-air.js)
     const resist = (brakeA + coast) * dt;
     vf = Math.abs(vf) <= resist ? 0 : vf - Math.sign(vf) * resist;
     // rpm for the gauge and the engine sound
@@ -558,11 +558,11 @@ export function createVehicle(env) {
       else car.lift += ((raisedMask(car.x, car.z) ? CURB : 0) + car.deck - car.lift) * Math.min(1, 25 * dt);
       if (flying) { car.lift = car.fy - gb; car.deck = 0; car.dfv = 0; car.vault = 0; }
       if (hooks.fall) hooks.fall(car, { y: gb + car.deck, air: (car.dfv || 0) < -1 && car.deck > tgt + 0.5 });
-      if (hooks.tick) hooks.tick(dt);   // smashed fence panels in flight (src/fences.js)
+      if (hooks.tick) hooks.tick(dt);   // smashed fence panels in flight (src/walls/fences.js)
     }
     if (!flying) car.agl = 0;
     prevFlying = flying;
-    // road wear (src/roadwear.js): bounce spring after a pothole, grip and forced lean fade, and how hard the rear tyres scrub
+    // road wear (src/roads/roadwear.js): bounce spring after a pothole, grip and forced lean fade, and how hard the rear tyres scrub
     car.hopV += (-170 * car.hop - 8 * car.hopV) * dt; car.hop += car.hopV * dt;
     car.gripLoss = Math.max(0, car.gripLoss - dt / 0.7); car.kickT = Math.max(0, car.kickT - dt / 0.9);
     car.skid = vf > 3 && !flying && wet < 0.05 && !car.jump ? Math.max(d * clamp((sa - 0.1) * 4, 0, 1), hb ? 0.9 : 0, brakeA >= T.brake && vf > 9 ? clamp((vf - 9) / 10, 0, 1) * 0.8 : 0) : 0;
@@ -570,7 +570,7 @@ export function createVehicle(env) {
   }
 
 
-  // events of the air module (src/vehicle-air.js): a hop and dust on take-off and touch-down, the driver's line as a balloon
+  // events of the air module (src/player/vehicle-air.js): a hop and dust on take-off and touch-down, the driver's line as a balloon
   function airEvent(kind, a, b, x, z) {
     if (kind === 'say') {
       dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, y: groundY(car.x, car.z) + car.lift + 2.7, z: car.z, text: a, follow: () => ({ x: car.x, y: groundY(car.x, car.z) + car.lift + 2.7, z: car.z }) } }));
@@ -587,7 +587,7 @@ export function createVehicle(env) {
     if (kind === 'land' && hit > 8) { car.vx *= 0.7; car.vz *= 0.7; }   // a hard landing (fast and steep) costs speed, never the lapa
   }
 
-  // touch-down after a ramp (src/ramps.js, the sphere model's air): the body bounces, the camera shakes, a thump and dust, and a very hard one costs some speed
+  // touch-down after a ramp (src/roads/ramps.js, the sphere model's air): the body bounces, the camera shakes, a thump and dust, and a very hard one costs some speed
   function landed(hit) {
     if ((car.airT || 0) > 0.45) dispatchEvent(new CustomEvent('pd-stunt', { detail: { kind: 'jump', t: car.airT } }));   // a real jump off a ramp, not a kerb hop
     car.airT = 0;
@@ -595,7 +595,7 @@ export function createVehicle(env) {
     if (hit > 12) { const k = 1 - Math.min(0.2, (hit - 12) * 0.02); car.vx *= k; car.vz *= k; }
   }
 
-  // A wheel dropped into a pothole (src/roadwear.js): s = severity (about 0.1 small hole, 1 big hole at speed), side +1 left / -1 right,
+  // A wheel dropped into a pothole (src/roads/roadwear.js): s = severity (about 0.1 small hole, 1 big hole at speed), side +1 left / -1 right,
   // pitch +1 front wheel (nose dips) / -1 rear. Bounces the body and camera; the caller handles speed, yaw, grip and tipping.
   function bump(s, side = 0, pitch = 0) {
     s = clamp(s, 0, 1.6);
@@ -615,7 +615,7 @@ export function createVehicle(env) {
   // ---------- camera ----------
   const camState = { mode: -1, init: false, pos: new THREE.Vector3(), lookY: 0, lookLag: false };
   let cockpit = null, carCabin = null, busCabin = null, tablet = null, phone = null, mirrors = null, lastCameraMode = null, interiorActive = false;
-  const carCameraNames = ['Ri fora', 'Ri rintra', 'Cofanu', 'Luntanu', 'Tablet', 'Specchi', 'Ri supra'];   // the same names as the camera row in Opzioni (src/ui.js cam0-cam6)
+  const carCameraNames = ['Ri fora', 'Ri rintra', 'Cofanu', 'Luntanu', 'Tablet', 'Specchi', 'Ri supra'];   // the same names as the camera row in Opzioni (src/ui/ui.js cam0-cam6)
   const otherCameraNames = ['Ri fora', 'Luntanu', 'Cofanu', 'Ri supra'];
   const carCameraEnglish = ['Chase', 'Cockpit', 'Hood', 'Far chase', 'Tablet', 'Mirrors', 'Top-down'];
   const otherCameraEnglish = ['Chase', 'Far chase', 'Hood', 'Top-down'];
@@ -662,7 +662,7 @@ export function createVehicle(env) {
     if (car.onFoot) { resetFootView(); return; }
     const carViews = isCameraCar(), m = normalizeCameraMode(camState.mode, carViews);
     camState.mode = carViews ? (m + 1) % carCameraNames.length : OTHER_VIEWS[(m + 1) % OTHER_VIEWS.length];
-    dispatchEvent(new CustomEvent('pd-camera', { detail: camState.mode }));   // src/ui.js keeps it as the saved choice, as if picked in Opzioni
+    dispatchEvent(new CustomEvent('pd-camera', { detail: camState.mode }));   // src/ui/ui.js keeps it as the saved choice, as if picked in Opzioni
   }
   function resetFootView() {
     car.footViewHeading = car.th;
@@ -737,7 +737,7 @@ export function createVehicle(env) {
     const ca = (!walking && m === 2) || interior ? car.th : cam.ang;
     const f = _c.set(Math.sin(ca), 0, Math.cos(ca));
 
-    const gy0 = groundY(car.x, car.z), gy = gy0 + (car.flying || car.jump || car.wet > 0.02 ? car.lift : car.deck || 0);   // car.deck: a bridge deck or tunnel floor under the car (src/bridges.js); in the air or on the water the body's own height
+    const gy0 = groundY(car.x, car.z), gy = gy0 + (car.flying || car.jump || car.wet > 0.02 ? car.lift : car.deck || 0);   // car.deck: a bridge deck or tunnel floor under the car (src/roads/bridges.js); in the air or on the water the body's own height
     // field of view: speed, nitro punch
     // (the owner, 9 Dec 2026: no speed fisheye on the vehicle in first person) Where the vehicle's own body is in the picture, the bonnet view and a cabin that is a model (rig.root stays, see applyVehicleVisibility),
     // the lens stays at the player's setting: the speed and nitro widening would stretch that body. The cabin that is drawn as the cockpit group is exempt, it is scaled against the lens below (fovK).
@@ -828,7 +828,7 @@ export function createVehicle(env) {
         if (walking) p.y -= (1 - k) * Math.max(0, p.y - gy - 2.5);   // on foot a wall behind brings the camera in and down to just over the head: from straight above the walker was a flat disc
         else p.y += (1 - k) * 2.5; }
     }
-    if (!overhead && !car.flying) camClear.apply(p, car, gy, dt, Math.abs(sy) + car.hop * 0.6);   // under the roof of a tunnel, a gate or a flyover (src/camera-clear.js)
+    if (!overhead && !car.flying) camClear.apply(p, car, gy, dt, Math.abs(sy) + car.hop * 0.6);   // under the roof of a tunnel, a gate or a flyover (src/player/camera-clear.js)
     const lvC = car.flying || !hooks.level ? NaN : hooks.level(p.x, p.z, gy + 1.2);   // the deck or tunnel floor under the camera itself: the car may be out of the tunnel while the camera is still in it, or the other way round
     p.y = Math.max(p.y, (lvC === lvC ? lvC : groundY(p.x, p.z) + (car.flying ? 0 : car.deck || 0)) + 1.2);   // (on a deck the camera stays above the deck, in a tunnel under the roof)
     camera.position.set(p.x + sx, p.y + sy + (overhead ? 0 : car.hop * 0.6), p.z + sz);
@@ -850,14 +850,14 @@ export function createVehicle(env) {
   let blessed = false;   // the Santuzza's stat ticks are in T (see applyPreset)
   function applyPreset(type) {
     Object.assign(T, BASE, PRESET[type] || {});
-    car.foot = footprintOf(PRESET[type]);   // what the traffic collides with (src/player-footprint.js)
+    car.foot = footprintOf(PRESET[type]);   // what the traffic collides with (src/player/player-footprint.js)
     if (SS !== 1) {   // speeds and accelerations x SS; braking, resistance, tyre force and tip thresholds (all accelerations) x SS too, drag per speed squared / SS, steering lock speed x SS
       T.gearV = T.gearV.map(v => v * SS); T.gearA = T.gearA.map(a => a * SS);
       for (const k of ['nosThrust', 'brake', 'hbrake', 'reverseV', 'reverseA', 'roll', 'aGrip', 'aDrift', 'scrubSlip', 'scrubDrift', 'tipA0', 'tipA1', 'lockV', 'wheelV']) T[k] *= SS;
       for (const k of ['drag', 'rollGain', 'bankGain', 'pitchK']) T[k] /= SS;   // lean and dive follow the (now larger) accelerations, so the look stays
     }
-    // the Garage upgrades (src/garage.js TREES): each tick of a stat the fitted parts add changes these by STATS' per percent of this vehicle's own values
-    // the Santuzza's miracle (src/job-festino.js) blesses the ride: BLESS ticks more on every stat while its free nitro lasts (the owner's pick, 6 December 2026)
+    // the Garage upgrades (src/garage/garage.js TREES): each tick of a stat the fitted parts add changes these by STATS' per percent of this vehicle's own values
+    // the Santuzza's miracle (src/jobs/job-festino.js) blesses the ride: BLESS ticks more on every stat while its free nitro lasts (the owner's pick, 6 December 2026)
     const bless = car.nosFreeT > 0 ? BLESS : 0, b0 = garage.bonusOf(type), b = Object.fromEntries(Object.keys(b0).map(k => [k, b0[k] + bless])), pc = Object.fromEntries(STATS.map(s => [s.id, s.per / 100]));
     const f = k => Math.max(0.5, 1 + pc[k] * (b[k] || 0));
     T.gearV = T.gearV.map(v => v * f('V')); T.gearA = T.gearA.map(a => a * f('R'));
@@ -919,7 +919,7 @@ export function createVehicle(env) {
     if (prev && prev.type === look.type && prev.geo === geoKey(look)) { // only the paint or the horn changed: no rebuild
       if (look.livery !== prev.livery) { repaint(look.type, look.livery); prev.livery = look.livery; }
       curLook = look; car.livery = look.livery; applyStrip();
-      applyPreset(look.type);   // an upgrade that draws the same (src/garage.js TREES) still changes the handling
+      applyPreset(look.type);   // an upgrade that draws the same (src/garage/garage.js TREES) still changes the handling
       return;
     }
     while (runtimeDisposables.length) runtimeDisposables.pop().dispose();
@@ -1098,7 +1098,7 @@ export function createVehicle(env) {
   // The garage shows unsaved looks while you browse (and unowned parts): preview(look) shows one, preview(null) goes back to the saved look.
   function preview(look) { if (look) { previewing = true; mount(look); } else { previewing = false; mount(borrowed && borrowedLook || savedLook); } applyVehicleVisibility(); }
 
-  // The default horn lives in src/horn.js and polls keys.KeyH. When a bought horn is fitted this module plays it instead, so KeyH
+  // The default horn lives in src/player/horn.js and polls keys.KeyH. When a bought horn is fitted this module plays it instead, so KeyH
   // reads false for the default horn while the real key state is kept here (the touch CLACSON pad and the keyboard both write keys.KeyH).
   let rawH = !!keys.KeyH, hornTest = 0, showcase = false;
   Object.defineProperty(keys, 'KeyH', { configurable: true, enumerable: true, get: () => (hornCustom ? false : rawH), set: v => { rawH = !!v; } });
@@ -1205,7 +1205,7 @@ export function createVehicle(env) {
     for (const m of headLamps) m.visible = headLit;
     brakeMat.opacity = lightState.brakeLights ? 0.85 : Math.max(car.tailGlow || 0, lightState.tailLights ? 0.65 : 0) * 0.45;
     const lit = brakeMat.opacity > 0;
-    for (const m of brakeLamps) m.visible = lit; // tail lamps stay dimly lit at night (src/daynight.js sets car.tailGlow)
+    for (const m of brakeLamps) m.visible = lit; // tail lamps stay dimly lit at night (src/environment/daynight.js sets car.tailGlow)
     reverseMat.opacity = lightState.reverseLights ? 0.9 : 0;
     for (const m of reverseLamps) m.visible = lightState.reverseLights;
     leftIndMat.opacity = lightState.leftBlinker ? 0.95 : 0;
@@ -1286,7 +1286,7 @@ export function createVehicle(env) {
   function setVolume(v) { audio.setVolume(v); }
 
   // ---------- remote players (src/online/online.js) ----------
-  // buildVehicleModel({ type, livery, parts }) returns a rig for any vehicle (see src/vehicle-models.js): pose it with
+  // buildVehicleModel({ type, livery, parts }) returns a rig for any vehicle (see src/player/vehicle-models.js): pose it with
   // rig.pose({ pitch, roll, lean, steer, spin, t }) and add it to the scene. buildLapa(liveryId) is the old Calessino-only call.
   const buildLapa = id => buildVehicleModel({ type: 'calessino', livery: id });
 
@@ -1378,7 +1378,7 @@ export function createVehicle(env) {
   // back in your own Garage vehicle, as the Garage has it now (a teleport, or the call for your vehicle when the last one was borrowed)
   api.restoreOwn = () => { clearStreetVisual(); borrowed = false; previewing = false; stripped = false; activeVehicleId = ++parkedId; savedLook = null; syncSaved(); applyStrip(); applyVehicleVisibility(); };
   api.borrowed = () => borrowed;
-  // used by src/vehicle-events.js (the ZEN gag and the night race)
+  // used by src/player/vehicle-events.js (the ZEN gag and the night race)
   api.holdSim = b => { holdSimFlag = !!b; if (b) { car.vx = car.vz = 0; } };
   api.setStripped = b => { stripped = !!b; applyStrip(); };
   Object.defineProperty(api, 'stripped', { get: () => stripped });
@@ -1399,8 +1399,8 @@ export function createVehicle(env) {
     return ok;
   };
   api.puff = puff;
-  api.camFx = ({ trauma = 0, kick = 0, hop = 0 } = {}) => { cam.trauma = Math.max(cam.trauma, trauma); cam.kick = Math.max(cam.kick, kick); if (hop) car.hopV = Math.min(2.6, car.hopV + hop); };   // a shake and a field-of-view punch (the landfill plunge, src/discarica.js)
-  api.camMoment = k => { cam.mom = clamp(+k || 0, 0, 1); };   // 0..1: the chase camera backs off and rises, the field of view opens (src/event-dump.js sets it while the lapa falls)
+  api.camFx = ({ trauma = 0, kick = 0, hop = 0 } = {}) => { cam.trauma = Math.max(cam.trauma, trauma); cam.kick = Math.max(cam.kick, kick); if (hop) car.hopV = Math.min(2.6, car.hopV + hop); };   // a shake and a field-of-view punch (the landfill plunge, src/events/discarica.js)
+  api.camMoment = k => { cam.mom = clamp(+k || 0, 0, 1); };   // 0..1: the chase camera backs off and rises, the field of view opens (src/events/event-dump.js sets it while the lapa falls)
   api.air = air; api.water = water;   // test hooks and the wake (src/main.js)
   api.teleport = (x, z, th) => {
     Object.assign(car, { x, z, th, vx: 0, vz: 0, vf: 0, w: 0, slip: 0, drift: 0, dLatch: 0, psiDot: 0, psiPrev: th, hop: 0, hopV: 0, gripLoss: 0, kickT: 0, bank: 0, bankV: 0, wheelie: 0, hsT: 0, steer: 0, sIn: 0 });

@@ -1,4 +1,4 @@
-// The adverts on the roadside billboards (src/props.js): thirteen posters for invented Palermo businesses (twelve of them the owner's approved proposals, the thirteenth Tekkamancia's), painted in code
+// The adverts on the roadside billboards (src/props/props.js): thirteen posters for invented Palermo businesses (twelve of them the owner's approved proposals, the thirteenth Tekkamancia's), painted in code
 // into one atlas. No photos, no real brands or people. The Palermitan lines are the owner's, letter for letter: never "correct" them, never translate them.
 // Each poster is laid out in the proposal's own units (a 506 x 238 poster, 2.13:1); every line of text is fitted to the box its ink fills in the proposal,
 // so the layout holds whatever font a device has. Headlines in Impact where there is one (Barlow Condensed, which the game ships, where there is not).
@@ -152,7 +152,7 @@ export const POSTERS = [
     fit(g, 'MEUSA,', H, [273, 99, 381, 133], W);
     fit(g, 'MARITATA', H, [273, 139, 418, 169], W);
   },
-  // 13 Tekkamancia, the invented delivery company of the job in src/job-delivery.js (bright teal, a rider's box on a scooter wheel)
+  // 13 Tekkamancia, the invented delivery company of the job in src/jobs/job-delivery.js (bright teal, a rider's box on a scooter wheel)
   g => {
     const H = head(g), K = '#0b2a2e', W = '#ffffff'; bg(g, '#19d3b2');
     fit(g, 'TEKKAMANCIA', H, [26, 52, 372, 118], K);
@@ -173,7 +173,7 @@ export function paintPoster(g, i, x = 0, y = 0, w = DW, h = DH) {
   g.restore();
 }
 
-// The whole atlas; paint(g, w, h) for freeCanvas in src/core.js. Poster i sits in column i % COLS, row floor(i / COLS), from the top left.
+// The whole atlas; paint(g, w, h) for freeCanvas in src/core/core.js. Poster i sits in column i % COLS, row floor(i / COLS), from the top left.
 export function paintAtlas(g, w = COLS * CELL_W, h = ROWS * CELL_H) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
   const cw = w / COLS, ch = h / ROWS;

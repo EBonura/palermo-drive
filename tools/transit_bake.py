@@ -2,7 +2,7 @@
 
   data/bus_routes.json (AMAT GTFS, CC BY 4.0): the stops that have no OSM bus stop within 40 m (481 of 1,594) become `busstop` props, named.
   data/fountains.json: the 150 Comune fountains (AMAP list, 2019, CC BY 4.0; 133 fontanelle drinking taps, 17 fontane) that have no OSM node within 25 m become
-  `water` (a drinking tap) or `fountain` props; the OSM `drinking_water` nodes are already props (kind `water`), they are only drawn now (src/props.js).
+  `water` (a drinking tap) or `fountain` props; the OSM `drinking_water` nodes are already props (kind `water`), they are only drawn now (src/props/props.js).
 """
 import json
 import math

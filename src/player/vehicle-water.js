@@ -1,8 +1,8 @@
-// Floats: driving on the sea. Owned by the driving work. Bought in the Garage (part "swim", src/garage.js), drawn by addFloats in src/vehicle-models.js.
+// Floats: driving on the sea. Owned by the driving work. Bought in the Garage (part "swim", src/garage/garage.js), drawn by addFloats in src/player/vehicle-models.js.
 //
-// With the upgrade fitted (car.floats) the lapa no longer drowns (src/sea.js checkPlayer lets it be): over water the ground under the ball is the
+// With the upgrade fitted (car.floats) the lapa no longer drowns (src/environment/sea.js checkPlayer lets it be): over water the ground under the ball is the
 // water's surface, so it rides on the sea instead of sinking, and car.wet (0..1, smoothed) says how much of it is in the water. vehicle.js reads
-// car.wet to make it slower (a lower top speed and a drag above it) and slippery (less grip), bobs the body, and src/sea.js draws the wake and the
+// car.wet to make it slower (a lower top speed and a drag above it) and slippery (less grip), bobs the body, and src/environment/sea.js draws the wake and the
 // splash. A beach or a low quay is just ground that rises under the ball: it drives out the way a lapa climbs a kerb, a quay too high for the
 // slope limit of the sphere model (0.8 m of rise per metre) stays a wall. Without floats nothing here is used and the sea is as before.
 import { SEA_Y } from '../environment/sea.js';

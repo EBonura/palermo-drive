@@ -1,5 +1,5 @@
-# The wild plants of Palermo's empty lots as 2D sprites (billboards, src/props.js): six cells of 256 x 256 in one strip.
-# Painted like the leaf cards of the trees (src/tree-detail.js leafAtlas): plain pointed leaves and strokes with soft edges, no outlines, the leaves behind darker than the
+# The wild plants of Palermo's empty lots as 2D sprites (billboards, src/props/props.js): six cells of 256 x 256 in one strip.
+# Painted like the leaf cards of the trees (src/props/tree-detail.js leafAtlas): plain pointed leaves and strokes with soft edges, no outlines, the leaves behind darker than the
 # ones in front so a single card has depth, a lighter midrib, the muted greens of the trees. Every leaf, pad and stalk is placed (back to front), from photographs:
 # the cane brakes (Arundo donax) of the roadsides, prickly pear with its fruit on the rims of the pads, bramble mounds, last year's wild fennel, mallow, a tuft of dry oat grass.
 # python3 sprites.py out.png

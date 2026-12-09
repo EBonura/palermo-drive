@@ -5,16 +5,16 @@
 //    the water off the beach by the Charleston: four wait in a row at the start line of the race, three rock close to the sand, three drift slowly. They are built when the lapa is within
 //    BUILD_R metres of the beach and taken out of the scene again beyond DROP_R, by day only (at night the pedalò are hauled out and nothing is drawn). All of them are two InstancedMeshes (one
 //    merged geometry with the slide, one without; a colour per instance for the hulls, the white parts keep their own through a vertex attribute `aTint`), the buoys of the course are a third:
-//    three draw calls and about 5000 triangles in all. Their heave, pitch and roll are the same cheap bob the boats of src/sea.js have (that module keeps its wave function to itself, and
-//    its water is flat: a few sines on a phase of its own per boat is all it does). No per-frame allocation. No wake for the pedalò (the lapa's own is the sea's, src/sea-wake.js).
+//    three draw calls and about 5000 triangles in all. Their heave, pitch and roll are the same cheap bob the boats of src/environment/sea.js have (that module keeps its wave function to itself, and
+//    its water is flat: a few sines on a phase of its own per boat is all it does). No per-frame allocation. No wake for the pedalò (the lapa's own is the sea's, src/environment/sea-wake.js).
 // 2. The race. The start is a ring on the sand at the end of the beach (a pin on the minimap too). Stop in it for a second (or X.start(slot) with kind 'pedalo') and the lapa is put on the
 //    water at the grid, with the four pedalò, and the usual 3, 2, 1, VIA! The course is five buoys out in the bay and back (about 1.4 km, 60 to 90 s). The next buoy is pink and marked by a
-//    pillar of light from afar and a half hoop near (the same sign as the land races, src/races.js); a buoy is counted by the distance along the racing line, so passing beside counts too.
-//    The rivals follow a smooth line through the buoys at a capped speed with a little rubber band, never collide, and stop at the finish. First three are paid (RACES in src/event-places.js
+//    pillar of light from afar and a half hoop near (the same sign as the land races, src/events/races.js); a buoy is counted by the distance along the racing line, so passing beside counts too.
+//    The rivals follow a smooth line through the buoys at a capped speed with a little rubber band, never collide, and stop at the finish. First three are paid (RACES in src/events/event-places.js
 //    for the scale, times PAY_X), the result is saved through X.addRaceResult('pedalo', won).
-// How the player moves on the water: the lapa itself, on its floats. src/vehicle-water.js already floats and drives the lapa when car.floats is set (the Garage part "swim": the sea does not
+// How the player moves on the water: the lapa itself, on its floats. src/player/vehicle-water.js already floats and drives the lapa when car.floats is set (the Garage part "swim": the sea does not
 //    drown it, it rides on the surface at 55% of its top speed and slides a little), so the race borrows that mode: start() sets car.floats, shows the floats with vehicle.preview (the way
-//    src/races.js shows the sulky), locks the swap with vehicle.lockSwap and holds the simulation with vehicle.holdSim for the countdown; stop() puts every one of them back, and takes the lapa
+//    src/events/races.js shows the sulky), locks the swap with vehicle.lockSwap and holds the simulation with vehicle.holdSim for the countdown; stop() puts every one of them back, and takes the lapa
 //    to the sand first if it is still on the water, so it never drowns when a race is cut short (the leash, the pause menu). No file but this one is touched.
 // The shore frame: the beach runs along t (towards +z, a little east), the sea is out along n; u along the shore, v out to sea, from O (on the waterline by the Stabilimento Charleston).
 //   Test link: ?debug&pedalo=1 puts the lapa on the sand at the start and, with &auto, starts the race 3 s later (the boats also show by night then).
@@ -164,7 +164,7 @@ export default function setup(X) {
   let mats = null, geoA = null, geoB = null, geoBuoy = null, meshes = null, buoyMesh = null, built = false, ring = null, hoop = null, beacon = null;
   const boats = [], racers = [];
   let clk = 0, stopT = 0, dbgT = 0, dbgDone = false, dbgGo = 0, R = null;
-  const night = () => X.isNight() && !DBG;   // the pedalò work the DAY hours of src/night-hours.js (04:00 to 19:00)
+  const night = () => X.isNight() && !DBG;   // the pedalò work the DAY hours of src/core/night-hours.js (04:00 to 19:00)
   const setCol = (mesh, i, hex) => { mesh.setColorAt(i, _c.set(hex)); mesh.instanceColor.needsUpdate = true; };
 
   function build() {
@@ -204,7 +204,7 @@ export default function setup(X) {
     racers.forEach((b, i) => { gridPlace(i + 1, _g); const a = path.at(_g.s); b.kind = 'idle'; b.s = _g.s; b.lat = _g.lat; b.v = 0; b.done = false; b.x = a.x - a.tz * _g.lat; b.z = a.z + a.tx * _g.lat; b.yaw = Math.atan2(a.tx, a.tz); });
   }
 
-  // ---- every frame the boats are put on the sea (the cheap bob of src/sea.js); the drifters turn back at the edges of their stretch of water
+  // ---- every frame the boats are put on the sea (the cheap bob of src/environment/sea.js); the drifters turn back at the edges of their stretch of water
   function animate(dt) {
     for (let n = 0; n < boats.length; n++) {
       const b = boats[n];
@@ -222,7 +222,7 @@ export default function setup(X) {
     meshes[0].instanceMatrix.needsUpdate = true; meshes[1].instanceMatrix.needsUpdate = true;
   }
 
-  // ---- the next buoy's sign: a half hoop standing on the water across the line, the pillar of light while it is far (the same sign as src/races.js)
+  // ---- the next buoy's sign: a half hoop standing on the water across the line, the pillar of light while it is far (the same sign as src/events/races.js)
   function hoopSet(x, z, tx, tz, on) {
     const k = on ? clamp((HOOP_NEAR - Math.hypot(car.x - x, car.z - z)) / (HOOP_NEAR - HOOP_FULL), 0, 1) : 0;
     if (beacon) { beacon.beam.visible = k < 1; const w = BEAM_W * (1 - k) + 0.001; beacon.beam.scale.set(w, 1, w); }
@@ -270,7 +270,7 @@ export default function setup(X) {
   function raceUpdate(dt) {
     const S = R;
     S.clock += dt;
-    if (!S.restored) car.floats = true;   // every frame: the prize going into the wallet makes the Garage re-read the saved look (src/vehicle.js syncSaved), which would take the floats away
+    if (!S.restored) car.floats = true;   // every frame: the prize going into the wallet makes the Garage re-read the saved look (src/player/vehicle.js syncSaved), which would take the floats away
     if (S.state === 'prep') { hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Nta l’acqua', 'Into the water'), sub: '', time: '', frac: null, target: null }); return; }
     S.t += dt;
     if (S.state === 'count') { car.wet = 1; car.lift = floatY(); }   // held for the countdown: the lapa already sits on the water

@@ -1,6 +1,6 @@
 // ?rec: the gameplay stutter recorder (docs/PERF.md, "Where the stutters are"). Open the game with ?rec in the address, play as usual, tap the REC pill, Stop, Copy JSON (or Save file) and paste it back. Nothing is sent anywhere.
 // It records the whole session from the moment this file loads until Stop, one row per frame the player gets, in typed arrays used as a ring (nothing is allocated and the page is not touched per frame; the pill is written once a second).
-// A refresh the 30 fps cap skips (perf.frame in src/perf.js) is not a row: it only counts toward `sk` of the next drawn frame. Per row: the time since the previous drawn frame, since the previous refresh, how long the game's own code ran (split by system),
+// A refresh the 30 fps cap skips (perf.frame in src/render/perf.js) is not a row: it only counts toward `sk` of the next drawn frame. Per row: the time since the previous drawn frame, since the previous refresh, how long the game's own code ran (split by system),
 // what else happened (new shader programs, textures, geometries; a drop of the JS heap; the GPU not done with the frame before; the page hidden; a teleport; a change of cap or tier), the streaming state of the world, and where the lapa was.
 // The stutters are worked out when the JSON is made (Copy, Save, Stop, the page going to the background), so the rule can look at the frames on both sides:
 //   a stutter is a drawn frame whose interval from the previous drawn frame is at least 50 ms and over 1.8 times the median of the drawn frames in the 5 s before and the 5 s after it (so a steady 30 fps from the cap is not a stutter, a missed frame in it at 66 ms is),
@@ -8,7 +8,7 @@
 // `why` is one word per stutter: shader (programs grew and the code took at least 30 % of the gap), the system with the most time when the game's code took at least half of it, outside (the main thread was busy for at least 30 % of the gap with something the loop does not count:
 // a long animation frame, or the frame starting late, see `lag` and `loaf`), gc (heap drop), gpu (the fence was late), else wait (nothing the recorder can see: with no long animation frames, as in Safari, other page code lands here too; or the GPU process or the display held the frame). The Chrome long-animation-frame entries (long tasks where that is all there is) that overlap the gap are attached with their scripts: invoker, source file, function, character position.
 // Recording itself costs a few wrapped calls and one fence a frame; the summary's `self` says how much (the game ms of a frame with and without ?rec: docs/PERF.md).
-// Like src/bench.js this file has no imports: everything comes from main.js through startRec(), and the production build keeps it out of the bundle (tools/build/build.mjs). Without ?rec none of it loads.
+// Like src/diag/bench.js this file has no imports: everything comes from main.js through startRec(), and the production build keeps it out of the bundle (tools/build/build.mjs). Without ?rec none of it loads.
 
 const KEY = 'palermoDrive.rec.v1';           // the recording of this session (written when the page goes away or at Stop); at the next start it moves to KEY + '.last'
 const N = 120000;                             // rows kept: 20 minutes at 100 frames a second, more at 60 (the oldest rows go first)
@@ -25,7 +25,7 @@ const LEGEND = {
   prog: 'the programs that the frame before and this frame made, as material type, material name, four hex digits of the program key', progs: 'every frame in the recording that made a shader program (up to 40): [seconds, state, names]',
   w: 'world streaming at that frame: [visible tiles still pending, building jobs, downloads, tiles built]', pos: 'x, z in metres (the city origin is Quattro Canti), speed in km/h', d: 'district', st: 'state: title, play, pause, garage',
   loaf: 'Chrome long-animation-frame entries overlapping the gap: s start (s), d ms, rs ms to the start of rendering, scr scripts [ms, invoker, index in files, function, char position]', tl: 'timeline, one entry a second from tl.t0: fps drawn frames, worst longest interval ms, game mean game ms, n stutters, st state (0 title, 1 play, 2 pause, 3 garage)',
-  why: 'shader, a system name, outside (the main thread was busy with something else), gc, gpu (the GPU was late) or wait (nothing the recorder can see: other page code where the browser gives no long animation frames, the GPU process or the display held the frame); see the head of src/rec.js', files: 'source files of the loaf scripts, by index', summary: 'late: % of frames that began while the GPU was still on the one before; why: stutters by cause', rule: `drawn frame, interval >= ${MIN_MS} ms and > ${RATIO} x the median of the drawn frames within ${WIN} s either side, page not hidden in the gap`,
+  why: 'shader, a system name, outside (the main thread was busy with something else), gc, gpu (the GPU was late) or wait (nothing the recorder can see: other page code where the browser gives no long animation frames, the GPU process or the display held the frame); see the head of src/diag/rec.js', files: 'source files of the loaf scripts, by index', summary: 'late: % of frames that began while the GPU was still on the one before; why: stutters by cause', rule: `drawn frame, interval >= ${MIN_MS} ms and > ${RATIO} x the median of the drawn frames within ${WIN} s either side, page not hidden in the gap`,
 };
 
 export function startRec(E) {
@@ -40,7 +40,7 @@ export function startRec(E) {
   let n = 0, running = true, stoppedAt = 0;
   const F = { LATE: 1, HID: 2, GC: 4, TP: 8, CAP: 16 };   // flag bits; the state is in bits 6 and 7
 
-  // ---------- the game's code by system: the calls main.js makes each frame, timed where they are called (the same list as src/bench.js)
+  // ---------- the game's code by system: the calls main.js makes each frame, timed where they are called (the same list as src/diag/bench.js)
   const acc = new Float64Array(NS);
   const wrap = (o, k, i) => { const f = o && o[k]; if (typeof f !== 'function') return; o[k] = function (a, b, c, d) { const t = now(); try { return f.call(this, a, b, c, d); } finally { acc[i] += now() - t; } }; };
   const I = Object.fromEntries(SYS.map((s, i) => [s, i]));
@@ -124,7 +124,7 @@ export function startRec(E) {
     return out;
   }
 
-  // the cap and the governor's tier (src/perf.js): a change of cadence can feel like a stutter, so every change is logged
+  // the cap and the governor's tier (src/render/perf.js): a change of cadence can feel like a stutter, so every change is logged
   function poll() {
     const g = perf && perf.governor ? perf.governor.get() : null, L = g && g.level, pr = R.getPixelRatio();
     const key = (g ? `m${g.mode} s${g.s} x${g.mult} dd${L.dd} sh${L.sh} ${L.crowd}` : 'manual') + ` r${r2(pr)}`;

@@ -1,10 +1,10 @@
-// The ground of the rave (src/rave.js, the site in src/event-places.js RAVE): a round dance floor in the forest of Monte Pellegrino, on a bench of the mountain 295 m up, and a track of
+// The ground of the rave (src/events/rave.js, the site in src/events/event-places.js RAVE): a round dance floor in the forest of Monte Pellegrino, on a bench of the mountain 295 m up, and a track of
 // packed gravel from the forest service road (Via Padre Ennio Pintacuda) to it, 38 m through the trees. The terrain there is the gentlest of the woods near a road (1.65 m of relief
-// over the floor, 2 m of fall along the track), so there is no cut and no wall: inside the floor the ground is FLOOR_Y exactly (src/world.js passes the terrain through raveGround()
-// when it answers hooks.ground, like the stadium's pitch, src/stadium-ground.js), so the lapa, the dancers and the street layers all stand on the surface the slab is drawn on, and it
+// over the floor, 2 m of fall along the track), so there is no cut and no wall: inside the floor the ground is FLOOR_Y exactly (src/city/world.js passes the terrain through raveGround()
+// when it answers hooks.ground, like the stadium's pitch, src/stadium/stadium-ground.js), so the lapa, the dancers and the street layers all stand on the surface the slab is drawn on, and it
 // eases back to the natural ground over RAMP metres (the mountain rises or falls by up to 2.3 m by then). The lapa can drive up the track and round the floor at the speed of a gravel
-// track (raveSurf, src/world.js surfaceAt). The pines of the woods (src/world.js buildTrees) and the solid trees (src/props.js) keep clear of the floor and the track (raveClears,
-// src/tree-clear.js); the pines are not solid, so the track is cleared too or the lapa would drive through trunks. No wall of the tiles is in the way. A second, finer planting thickens the wood round the clearing (raveWood). Everything is one comparison
+// track (raveSurf, src/city/world.js surfaceAt). The pines of the woods (src/city/world.js buildTrees) and the solid trees (src/props/props.js) keep clear of the floor and the track (raveClears,
+// src/props/tree-clear.js); the pines are not solid, so the track is cleared too or the lapa would drive through trunks. No wall of the tiles is in the way. A second, finer planting thickens the wood round the clearing (raveWood). Everything is one comparison
 // away from the site: this costs nothing anywhere else.
 import { proj } from '../core/core.js';
 import { RAVE } from './event-places.js';
@@ -45,7 +45,7 @@ export function raveClears(x, z) {
   return s > -3 && s < S1 + 1 && t < CLEAR_W && t > -CLEAR_W;
 }
 
-// The wood round the clearing. The planting of src/world.js buildTrees is a pine in about every 14 m cell (a 0.72 chance each), which on its own leaves the dance floor in a meadow with
+// The wood round the clearing. The planting of src/city/world.js buildTrees is a pine in about every 14 m cell (a 0.72 chance each), which on its own leaves the dance floor in a meadow with
 // the trees a long way off (7 of them in the ring from 17 to 35 m, none in some directions). raveWood(x, z) is the chance, 0 to 1, of a tree at a point of a second, finer planting
 // (a point in every 7 m cell, then the same forest-area and clear-ground tests as the first) round the clearing: full from 19 m, a little outside the 17.5 m that raveClears keeps
 // empty, out to 46 m, then fading away by WOOD_R. raveWoodTile says whether a tile (its corner and size) is near enough to need that second pass at all.

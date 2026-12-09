@@ -1,5 +1,5 @@
-// Alcohol. Stop at a pub's door after dark (src/pubs.js) or on the rave's dance floor at night (src/rave.js) and a Vivi button appears (key B, or a tap on the phone). A drink costs
-// a couple of euros from the Garage wallet (src/garage.js debit; the rave is free once the speakers are in, because the lapa brought them, and a pub is free for the rest of the night
+// Alcohol. Stop at a pub's door after dark (src/streetlife/pubs.js) or on the rave's dance floor at night (src/events/rave.js) and a Vivi button appears (key B, or a tap on the phone). A drink costs
+// a couple of euros from the Garage wallet (src/garage/garage.js debit; the rave is free once the speakers are in, because the lapa brought them, and a pub is free for the rest of the night
 // after its errand is brought home, as its thanks promise). Each drink stacks, and the screen goes: a slow roll and sway of the camera, and (the part that makes it unmistakable) a screen-space
 // shader pass: the whole picture ripples and swims, breathes in and out, blurs in pulses every few seconds and, from three drinks, sees double. It is plain from the first drink and properly
 // silly at six. It wears off over a few minutes of play, is cleared when the game goes back to the menu and is never saved. The wobble is the picture only: steering and physics are untouched,
@@ -7,9 +7,9 @@
 // Sober play costs exactly nothing: until the first drink there is no extra texture and no extra draw, the scene goes to the canvas as ever; while drunk the scene still goes to the canvas as ever,
 // is copied to a texture the size of the drawing buffer, and one full-screen triangle with the shader draws it back. Never draw the scene to a render target here: three.js builds another version of
 // every material's shader for one (no tone mapping, another colour space), and the first drink froze the game for up to 1.5 s compiling them. The texture is freed a moment after the last drink wears off.
-// Six drinks and you pass out: 'pd-pass-out' goes to src/vehicle-events.js, which plays the gang block's sequence (stripped to the frame, some of the wallet gone) and answers 'pd-sober' in the dark.
+// Six drinks and you pass out: 'pd-pass-out' goes to src/player/vehicle-events.js, which plays the gang block's sequence (stripped to the frame, some of the wallet gone) and answers 'pd-sober' in the dark.
 // createDrunk({ game, car, camera, missions }) -> { update(dt), render(renderer, scene, camera, skip), reset(), drink(), setUnits(n), units, level, spot, price }
-//   missions: the missions api (src/missions.js), for its pubs (doors) and its rave; both are optional, without them there is simply nothing to drink at.
+//   missions: the missions api (src/events/missions.js), for its pubs (doors) and its rave; both are optional, without them there is simply nothing to drink at.
 //   Test links: ?debug puts it on window.game.drunk (setUnits(n) stacks n drinks at once). Reduced motion (prefers-reduced-motion) keeps a much gentler version: a slow soft blur and a slight, slow roll,
 //   with no rippling, no zoom, no sway and no double vision.
 import * as THREE from 'three';
@@ -19,9 +19,9 @@ import { nightEventsNow } from '../core/night-hours.js';
 
 const PRICE = 2;            // euro per drink at a pub (garage.debit takes whole euro)
 const COOL = 1.4;           // seconds before the next drink can be asked for
-const MAX = 6;              // drinks that can be stacked; the sixth and you pass out (src/vehicle-events.js)
+const MAX = 6;              // drinks that can be stacked; the sixth and you pass out (src/player/vehicle-events.js)
 const WEAR = 75;            // seconds of play for one drink to wear off (a stack of three takes a bit under four minutes)
-// Where a pub pours: near its door (a little more than the 7 m of the 'pd-pub-stop' event of src/pubs.js) or near the road point that its errand ends at (src/pub-routes.js).
+// Where a pub pours: near its door (a little more than the 7 m of the 'pd-pub-stop' event of src/streetlife/pubs.js) or near the road point that its errand ends at (src/streetlife/pub-routes.js).
 // Some doors sit in pedestrian piazzas with buildings between them and the road, so the lapa gets only so close (measured by driving at each door from eight sides): they have a wider reach.
 const DOOR_R = 9, ROAD_R = 12, REACH = { taverna: 14, magione: 16, monkey: 16 };
 const RAVE_R = 55;          // metres from the middle of the dance floor: its rim is 15 m out, the place where the speakers are delivered 7 m, the track to it leaves the service road 38 m away
@@ -52,7 +52,7 @@ const BROKE = [
   ['Acqua rû rubinettu? Chiḍḍa è gratis.', 'Tap water? That one is free.'],
 ];
 const FREE = ['Aggratis! I casse i puaittasti tu.', 'On the house! You brought the speakers.'];
-// A finished errand (src/event-pubs.js) pays in drinks too, as the thanks of the house promise (src/pub-places.js): how many are free for the rest of that night.
+// A finished errand (src/events/event-pubs.js) pays in drinks too, as the thanks of the house promise (src/streetlife/pub-places.js): how many are free for the rest of that night.
 // Krust says the beer is free tonight; Whisky, Taverna, PunkFunk, Monkey, Sanlorenzo and Dal polacco promise one (a shot, a glass, the first round, a Paulaner, the first beer); Magione and Lizard promise none.
 const FREE_ROUND = { krust: Infinity, whisky: 1, taverna: 1, punkfunk: 1, monkey: 1, sanlorenzo: 1, polacco: 1, drunks: 1 };   // Drunks promises the first shot; Mind House free entry, not a drink
 const FREE_PUB = ['Offri a casa, comu ti rissi!', 'On the house, as I told you!'];
@@ -105,7 +105,7 @@ html.touch #pd-drink kbd { display: none; }
 export function createDrunk({ game, car, camera, missions }) {
   const lang = () => (document.documentElement.lang === 'en' ? 1 : 0);
   const pick = a => a[lang()];
-  const toast = (text, sub, neg) => dispatchEvent(new CustomEvent('pd-toast', { detail: { text, sub, neg } }));   // shown by src/event-hud.js
+  const toast = (text, sub, neg) => dispatchEvent(new CustomEvent('pd-toast', { detail: { text, sub, neg } }));   // shown by src/events/event-hud.js
   const rm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   let calm = !!(rm && rm.matches);
   rm?.addEventListener?.('change', e => { calm = e.matches; });
@@ -130,8 +130,8 @@ export function createDrunk({ game, car, camera, missions }) {
 
   // ------------------------------------------------------------------ where a drink can be had
   function findSpot() {
-    if (car.agl > 3) return null;   // up on the wings (src/vehicle-air.js) nothing is poured
-    const night = nightEventsNow(game);   // src/night-hours.js
+    if (car.agl > 3) return null;   // up on the wings (src/player/vehicle-air.js) nothing is poured
+    const night = nightEventsNow(game);   // src/core/night-hours.js
     if (missions?.state?.ev) { const k = missions.state.ev.slot && missions.state.ev.slot.kind; if (k !== 'pub' && k !== 'leaf') return null; }   // a fare, a race, a delivery: no button in a timed run (the pub errand and the leaves keep it)
     const r = missions?.rave;
     if (r && r.live() && Math.hypot(car.x - r.site.x, car.z - r.site.z) < RAVE_R) return { id: 'rave', free: r.powered(), name: '', rave: true };
@@ -180,8 +180,8 @@ export function createDrunk({ game, car, camera, missions }) {
   }
 
   function reset() { units = 0; shown = 0; count = 0; cool = 0; still = 0; noted = ''; visible = false; spot = null; for (const k in perks) delete perks[k]; dispatchEvent(new Event('pd-sober')); }
-  addEventListener('pd-drunk-reset', reset);   // a teleport from the map or a jump to a start, and the way back to the menu: the drink stays behind (src/ui.js, src/main.js)
-  addEventListener('pd-woke-sober', () => { units = 0; shown = 0; count = 0; });   // passed out: the wake-up is sober (src/vehicle-events.js)
+  addEventListener('pd-drunk-reset', reset);   // a teleport from the map or a jump to a start, and the way back to the menu: the drink stays behind (src/ui/ui.js, src/main.js)
+  addEventListener('pd-woke-sober', () => { units = 0; shown = 0; count = 0; });   // passed out: the wake-up is sober (src/player/vehicle-events.js)
 
   // ------------------------------------------------------------------ per frame
   function update(dt) {
@@ -190,7 +190,7 @@ export function createDrunk({ game, car, camera, missions }) {
     const dark = nightEventsNow(game);
     if (dark && !wasDark) nightNo++;   // a new night: the free drinks of the last one are used up
     wasDark = dark;
-    const er = missions?.pubs?.errand?.state;   // an errand that has just been brought home (src/event-pubs.js finish(true) sets pay)
+    const er = missions?.pubs?.errand?.state;   // an errand that has just been brought home (src/events/event-pubs.js finish(true) sets pay)
     if (er && er.phase === 'done' && er.pay > 0 && !paid.has(er)) { paid.add(er); const n = FREE_ROUND[er.venue.def.id]; if (n) perks[er.venue.def.id] = { night: nightNo, left: n }; }
     if (play) {
       clock += dt; cool = Math.max(0, cool - dt);

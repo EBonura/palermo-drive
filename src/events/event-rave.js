@@ -1,8 +1,8 @@
 // The two rave missions (night). "Casse pû rave": the sound man at the centro sociale ExKarcere (Via San Basilio) needs two speaker stacks taken up to the rave in the woods of Monte Pellegrino
-// (src/rave.js): a timed delivery of fragile cargo; every hard knock costs some of the speakers' health, at nothing left or with the clock out the rave is off; delivered, the
+// (src/events/rave.js): a timed delivery of fragile cargo; every hard knock costs some of the speakers' health, at nothing left or with the clock out the rave is off; delivered, the
 // stage goes full power for the night (louder, brighter, more people) and the pay follows the health that is left and the time. "Fuogghi allegri": a friend at the rave sends you
 // to Via Cipressi (11.8 km away, back down the mountain) for the happy leaves: drive there, hunt them close by, hand them to a pal on the street. Same pieces as the other events: slots and callers from
-// src/missions.js and src/event-calls.js, baked routes and hunt items (src/event-routes.js, assets/missions/snap-places.mjs), the card, the arrow and the minimap of src/event-hud.js.
+// src/events/missions.js and src/events/event-calls.js, baked routes and hunt items (src/events/event-routes.js, assets/missions/snap-places.mjs), the card, the arrow and the minimap of src/events/event-hud.js.
 // The text is Palermitan, written by an agent: it is all in assets/missions/lines.js (RAVE_LINES, CALL.rave, CALL.leaf) and in the T(...) calls below, for the owner to correct.
 // createRaveEvents(X, rave) -> { start(slot), update(dt), stop(), active() }
 import * as THREE from 'three';
@@ -90,7 +90,7 @@ export function createRaveEvents(X, rave) {
   }
 
   // ---------------------------------------------------------------- 2. the leaves
-  // The friend at the rave (the caller) rides along in the lapa: boards like a fare's passenger (the seat of src/missions.js), stays on through the hunt, and gets off with the pal at the end.
+  // The friend at the rave (the caller) rides along in the lapa: boards like a fare's passenger (the seat of src/events/missions.js), stays on through the hunt, and gets off with the pal at the end.
   // Pay, clocks and the leash are the ones the mission always had; the clock starts when the friend is in.
   function startLeaf(slot) {
     const R = X.ROUTES['rave:leaf'][0], L = SNAP['rave:leaf'], limit = R[1] / 9 + 60;
@@ -144,7 +144,7 @@ export function createRaveEvents(X, rave) {
     e.mesh = new THREE.InstancedMesh(leafArt(), itemMat, n); e.beams = new THREE.InstancedMesh(beamGeo, beamMat, n); e.mesh.frustumCulled = e.beams.frustumCulled = false; e.beams.renderOrder = 5;
     scene.add(e.mesh, e.beams);
     for (let i = 0; i < n; i++) { const x = H[i * 2], z = H[i * 2 + 1], y = groundAt(x, z); e.items.push({ x, z, y, ph: Math.random() * 6, got: false, marker: X.addMarker(x, z, '#7ad65a', 5, 'diamond') }); }
-    e.total = n; setItems(); X.seek(e.items);   // the way to the nearest one, on the road and on the map (src/missions.js seek)
+    e.total = n; setItems(); X.seek(e.items);   // the way to the nearest one, on the road and on the map (src/events/missions.js seek)
     hud.toast(T('Attruova i fuogghi allegri!', 'Find the happy leaves!'), RAVE.leaf.name); fsay('arrive', 0.6);
   }
   function setItems() {
@@ -236,7 +236,7 @@ export function createRaveEvents(X, rave) {
     X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; }
     X.guide.off(); e = null;
   }
-  // the leash ended the mission (src/missions.js failEvent): the friend gets out and complains
+  // the leash ended the mission (src/events/missions.js failEvent): the friend gets out and complains
   function leashed() { if (e && e.kind === 'leaf' && e.fr && e.fr.seated) { friendOff(false); fsay('fail', 0.8); } }
   return { start, update, stop, leashed, active: () => !!e, get state() { return e; } };
 }

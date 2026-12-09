@@ -1,4 +1,4 @@
-// Round 2 landmarks, batch G1: four old city gates and two stretches of the city walls. Registered through src/lmc-r2.js.
+// Round 2 landmarks, batch G1: four old city gates and two stretches of the city walls. Registered through src/landmarks/round2/lmc-r2.js.
 // Photos were only looked at, nothing is copied. Positions come from the footprints and the mapped walls of the world tiles, checked on the Regione Siciliana orthophoto (SITR, 15 cm, 2013).
 // Heights were read by fitting the camera of a photo to those points, so take them as good to about half a metre (the bastion less, see below).
 // Frames: origin on the ground in the middle of the front, +z out of the front, local x to the right as seen from outside.

@@ -1,9 +1,9 @@
-// Low-poly tree geometries that are shared by the props (single trees, src/props.js) and the forest instancing of the tiles (src/world.js):
+// Low-poly tree geometries that are shared by the props (single trees, src/props/props.js) and the forest instancing of the tiles (src/city/world.js):
 // the plane tree (Via della Liberta and the old avenues, leafy and bare), the stone pine (the umbrella pine of the Favorita, Viale Regione Siciliana and the Mondello villas), the Aleppo pine (Pellegrino, Monte Gallo and the hills),
 // the ficus (buttressed trunk, the big dark trees of the squares), the holm oak, a generic broadleaf, the orange, the jacaranda, the oleander shrub, and the fan and date palms.
 // A crown is a few solid faceted lobes (Mini.lobe: a jittered icosahedron of 20 or 80 faces, flattened underneath, light on top and dark under and inside, lit as one crown) that sit on the tips of real branches, with a fringe of small
 // open leaf sprays (Mini.sprig, 5 triangles) to break the outline; the pines of the woods use the same lobes in the cheap `*_lo` shapes. The palms are ribbons of quads with notched edges and fans of blades, not combs of leaflets.
-// Sprays and fronds are open sheets, so these geometries need a two-sided material (the props `dbl` material, `treeMat` in src/world.js). Vertex coloured in linear colours with their own normals, no uvs, no alpha test;
+// Sprays and fronds are open sheets, so these geometries need a two-sided material (the props `dbl` material, `treeMat` in src/city/world.js). Vertex coloured in linear colours with their own normals, no uvs, no alpha test;
 // built once, 55 to 500 triangles a tree (the woods of the tiles use the `*_lo` shapes, 80 to 95).
 import * as THREE from 'three';
 
@@ -38,7 +38,7 @@ function ico(detail) {
 
 class Mini {
   constructor() { this.p = []; this.c = []; this.n = []; this.uv = []; this.tips = []; }   // tips: the ends of the branches (boughs), which a card crown always covers with leaves
-  // every vertex has a uv into the leaf atlas (src/tree-detail.js leafAtlas); the solid parts (bark, lobes, fronds) all point at its opaque white cell, so they look as they did
+  // every vertex has a uv into the leaf atlas (src/props/tree-detail.js leafAtlas); the solid parts (bark, lobes, fronds) all point at its opaque white cell, so they look as they did
   vert(v, col, k, nn, uv = SOLID) { this.p.push(v[0], v[1], v[2]); const kk = (v[3] === undefined ? 1 : v[3]) * k; this.c.push(col.r * kk, col.g * kk, col.b * kk); this.n.push(nn[0], nn[1], nn[2]); this.uv.push(uv[0], uv[1]); }
   // A leaf card: a square of the leaf atlas (cell: 0 broad lobed leaves, 1 small oval leaves, 2 needle tufts, 3 big glossy ficus leaves) centred on c, turned to face about `face` and spun at random, size metres across.
   // All four corners take the lighting normal nn (the crown's own outward normal, not the card's): the crown is lit as one soft mass, like a cloud, while the cut-out leaves give it a ragged, see-through outline.
@@ -397,7 +397,7 @@ const BUILD = {
     return m.geo();
   },
   holm_b() { return this.holm(1); },
-  // a generic broadleaf (carob, olive, jacaranda): a slim forked trunk and a rounder, smaller crown (the species tint of src/species.js turns it into each)
+  // a generic broadleaf (carob, olive, jacaranda): a slim forked trunk and a rounder, smaller crown (the species tint of src/props/species.js turns it into each)
   tree() {
     const m = new Mini(), bark = C('#6e5a44'), bark2 = C('#52422f');
     m.tube([[0, 0, 0], [0.1, 1.5, 0], [0.1, 2.8, 0]], [0.26, 0.2, 0.17], 5, bark, { col2: bark2, mot: 0.35, seed: 7 });
@@ -422,7 +422,7 @@ const BUILD = {
     }
     return m.geo();
   },
-  // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts (src/props.js): four low lobes of small-leaf cards round dark cores, near-white so the tint of the place colours it
+  // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts (src/props/props.js): four low lobes of small-leaf cards round dark cores, near-white so the tint of the place colours it
   macchia() {
     const m = new Mini(), L = [[0, 0.55, 0, 1.0, 0.7, 0.9], [0.75, 0.42, 0.3, 0.7, 0.5, 0.65], [-0.6, 0.38, -0.45, 0.65, 0.48, 0.6], [-0.1, 1.0, 0.15, 0.55, 0.45, 0.5]].map(([x, y, z, rx, ry, rz]) => ({ c: [x, y, z], r: [rx, ry, rz], n: 1 }));
     crown(m, L, { leaf: 1, card: 0.7, clump: 0.55, cards: 0.8, core: 0.7, coreMin: LO ? 0.8 : 0.4, open: 0.35, flat: 0.5, under: 0.7, seed: 91, cols: ['#d8ddd0', '#c4cbbb', '#e6e8de', '#b8c0ad'].map(C), cen: [0, 0.6, 0], R: [1.4, 0.9, 1.3], size: 0.6, kLow: 0.62, gain: 0.85 });
@@ -447,7 +447,7 @@ const BUILD = {
     return m.geo();
   },
   // Pinus halepensis: a slender, often leaning grey-red trunk and a thin, irregular crown in light olive-green with the sky showing between the tufts of needles
-  aleppo(lo) {   // lo: the cheaper one the woods of the tiles are planted with (src/world.js); the full one stands along roads and as single props
+  aleppo(lo) {   // lo: the cheaper one the woods of the tiles are planted with (src/city/world.js); the full one stands along roads and as single props
     const m = new Mini(), bark = C('#7b5c48'), bark2 = C('#5e4636');
     const tips = [], trunk = lo ? [[0, 0, 0], [0.55, 3.0, 0.1], [0.95, 6.0, 0.3]] : [[0, 0, 0], [0.35, 2.2, 0.05], [0.6, 4.2, 0.2], [0.95, 6.0, 0.3]];
     m.tube(trunk, lo ? [0.32, 0.22, 0.12] : [0.34, 0.26, 0.2, 0.12], lo ? 4 : 5, bark, { col2: bark2, mot: 0.35, seed: 3, dark: 0.7 });
@@ -472,7 +472,7 @@ const BUILD = {
   },
   plane_bare_b() { return this.plane_bare(1); },
   aleppo_lo() { return this.aleppo(1); },
-  // the cheap shapes the woods of the tiles are planted with (src/world.js): a trunk and three solid lobes, 90 to 120 triangles
+  // the cheap shapes the woods of the tiles are planted with (src/city/world.js): a trunk and three solid lobes, 90 to 120 triangles
   stone_lo() {
     const m = new Mini(), bark = C('#665040'), bark2 = C('#4b392e');
     m.tube([[0, 0, 0], [0.4, 5.0, 0], [0.3, 8.3, 0.05]], [0.46, 0.32, 0.26], 4, bark, { col2: bark2, mot: 0.4, seed: 4, dark: 0.6, jit: 0.3 });
@@ -493,6 +493,6 @@ const BUILD = {
   palm_date_b() { return datePalm(7.5, 20, 2); },
 };
 
-// treeGeo(name): the model; treeGeo(name, true): its far version for the props' level of detail (src/props.js), the same trunk and crown shape in about a third of the triangles
-// treeGeo(name, 2): the very far version (cells beyond LOD_D2 in src/props.js), fewer and bigger cards again, for trees a few dozen pixels tall
+// treeGeo(name): the model; treeGeo(name, true): its far version for the props' level of detail (src/props/props.js), the same trunk and crown shape in about a third of the triangles
+// treeGeo(name, 2): the very far version (cells beyond LOD_D2 in src/props/props.js), fewer and bigger cards again, for trees a few dozen pixels tall
 export const treeGeo = (name, lo = false) => { const k = lo ? name + '~lo' + (lo === 2 ? '2' : '') : name; if (cache[k]) return cache[k]; LO = lo; try { return cache[k] = BUILD[name](); } finally { LO = false; } };

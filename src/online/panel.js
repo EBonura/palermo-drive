@@ -1,4 +1,4 @@
-// The multiplayer section on the street: one dark capsule bottom left (the HUD zone "social", src/hud.js) that says how many players are connected and how many of them are
+// The multiplayer section on the street: one dark capsule bottom left (the HUD zone "social", src/ui/hud.js) that says how many players are connected and how many of them are
 // close enough to hear you, with the talk button that opens the wheel (src/p2p/wheel.js). Above it, the last few things said, each line as: name said "phrase", fading after a few seconds.
 // It exists only while the player is online (the owner of the page calls set({ show })), so solo mode has no trace of it in the page's picture.
 // Names come from other players: every word here is set with textContent, never as HTML.
@@ -99,7 +99,7 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
 .mpx-retry[hidden] { display: none; }
 .mpx-stat:not([hidden]) + .mpx-le, .mpx-stat:not([hidden]) + .mpx-le + .mpx-r { border-top: 1px solid rgba(255,255,255,.07); }
 @media (prefers-reduced-motion: reduce) { .mpx.t-wait .mpx-ring, .mpx.t-drop .mpx-ring { animation: none; } }
-/* One round button beside the menu's (the owner, 7 Dec 2026): the section is closed to a round button with the count of players, top left on the row of the menu button (src/ui.js, .pd-bar), and a tap
+/* One round button beside the menu's (the owner, 7 Dec 2026): the section is closed to a round button with the count of players, top left on the row of the menu button (src/ui/ui.js, .pd-bar), and a tap
    springs it open into the card with the list. The megaphone is a round button of its own beside it, there only while somebody is within reach (or, on a wide screen, while the card is open), so a shout
    stays one tap. While the menu's card is open the buttons step right of it on a wide screen and wait hidden on a narrow one, and the lines said hide: nothing stands on anything else. */
 .mpx { --S: calc(50px * var(--ui-z, 1) / var(--tk, 1)); }
@@ -183,7 +183,7 @@ export function createPanel({ zone, onTalk, onList, onGo, onRetry }) {
   };
   press(talk, e => { e.stopPropagation?.(); talk.blur(); onTalk(); });   // blur: the arrow keys go on driving
   press(cap, e => { if (talk.contains(e.target)) return; onList?.(); });   // the capsule opens the list of everybody online (the talk button keeps its own job)
-  list.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });   // the touch UI cancels every touchmove on the document (src/mobile.js): stopped here, the list scrolls under a finger
+  list.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });   // the touch UI cancels every touchmove on the document (src/ui/mobile.js): stopped here, the list scrolls under a finger
   press(list, e => { const b = e.target.closest('.mpx-go'); if (b && !b.disabled) onGo?.(+b.dataset.h); }, e => !!e.target.closest('.mpx-go'));
   const timers = new Set();
   let last = '';
@@ -224,7 +224,7 @@ export function createPanel({ zone, onTalk, onList, onGo, onRetry }) {
     r = { row, name, veh, place, dist, b, bi, bt, ik: '' }; rowsBy.set(h, r); return r;
   }
   function setList(L) {
-    if (L.open && !root.classList.contains('list')) dispatchEvent(new Event('pd-online-card'));   // the call's card folds back to its telephone (src/call-card.js)
+    if (L.open && !root.classList.contains('list')) dispatchEvent(new Event('pd-online-card'));   // the call's card folds back to its telephone (src/jobs/call-card.js)
     root.classList.toggle('list', !!L.open);
     if (!L.open) { listSig = ''; return; }
     const sig = JSON.stringify(L); if (sig === listSig) return; listSig = sig;

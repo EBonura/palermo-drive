@@ -1,19 +1,19 @@
 // The quiet job (a job module of the director, docs/missions-director.md): the owner's stealth mission. By night, in the worst quarters, carry something to a point inside the quarter
 // without waking it: go slowly and make no noise. Instant offer (nobody to meet: it starts when the call is answered).
-//   OFFERED only at night and only when the lapa is in, or within NEAR_R metres of, an area of danger level 4 or 5 (dangerAt of src/danger.js, the baked grid of the ISTAT outlines:
+//   OFFERED only at night and only when the lapa is in, or within NEAR_R metres of, an area of danger level 4 or 5 (dangerAt of src/city/danger.js, the baked grid of the ISTAT outlines:
 //   Brancaccio and the ZEN are 5, Roccella, Ciaculli, Zisa and Borgo Nuovo are 4). The place is a road point 400 to 900 m from the lapa, snapped from a cell of such an area.
 //   THE NOISE METER (0 to 1, drawn as the HUD bar) fills with what makes noise and drains slowly when the lapa is quiet:
 //     speed over QUIET_V (30 km/h)  RATE_V per second for each QUIET_V of speed above it    the horn ('pd-horn', every 0.25 s while held)  HORN each
 //     the nitro (car.nosOn) NITRO per second                                                  people and cars hit ('pd-chaos', any kind)  HIT each
-//     scraping a wall (car.scrape, src/vehicle-sphere.js, in m/s of wall contact) SCRAPE per second over SCRAPE_V        quiet: DRAIN per second
-//   FULL METER: failed, and the quarter wakes up: the job sends the neighbourhood score of src/danger.js over its hunt limit with a big 'pd-chaos' of kind 'wall' (nothing pays for
-//   that kind in src/hit-pay.js), once the event is over; the HUD of the quarter then runs the hunt and the picciotti come as for any damage done there. That is the public way
-//   src/danger.js offers (it listens to pd-chaos), no private call is needed.
+//     scraping a wall (car.scrape, src/player/vehicle-sphere.js, in m/s of wall contact) SCRAPE per second over SCRAPE_V        quiet: DRAIN per second
+//   FULL METER: failed, and the quarter wakes up: the job sends the neighbourhood score of src/city/danger.js over its hunt limit with a big 'pd-chaos' of kind 'wall' (nothing pays for
+//   that kind in src/progress/hit-pay.js), once the event is over; the HUD of the quarter then runs the hunt and the picciotti come as for any damage done there. That is the public way
+//   src/city/danger.js offers (it listens to pd-chaos), no private call is needed.
 //   ARRIVING: inside the ring (destBeacon) and stopped for HOLD seconds: paid PAY_BASE + the distance / PAY_PER_M euro, rounded to 5. It pays about 1.5 times the taxi rate per minute (the
 //   speed limit makes it slow and a mistake costs the pay and the quarter). Time limit: LIMIT_BASE seconds plus LIMIT_PER_M seconds a metre. The slot's leash covers the line from
 //   where it started to the place, with LEASH_R metres either side. Final euro, not multiplied by PAY_X.
 // Nothing is built or drawn while the job is not running (the one beacon is the missions' own destBeacon). The words are Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026.
-// setup(X): called once by src/jobs.js.
+// setup(X): called once by src/jobs/jobs.js.
 import { dangerAt, areaAt } from '../city/danger.js';
 import { esc } from '../core/esc.js';
 

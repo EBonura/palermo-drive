@@ -2,7 +2,7 @@
 //   buildVehicleModel({ type, livery, parts }) -> a rig for one vehicle (used for the local car and for remote players, src/online/online.js)
 // A rig is { root, lean, tilt, bar, wheels, meshes, ... , pose(p), dispose() }, see instantiate() at the bottom.
 // Everything is built from boxes, cylinders and spheres in car-frame coordinates (origin on the ground under the middle of the
-// vehicle, +z forward, +x left, y up) by src/vehicle-kit.js, one merged mesh per material per group. A few thousand triangles each.
+// vehicle, +z forward, +x left, y up) by src/player/vehicle-kit.js, one merged mesh per material per group. A few thousand triangles each.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, box, cyl, cylX, linerX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
@@ -481,7 +481,7 @@ function buildTascia(K, M, P, A) {
     heads: [[-0.52, 0.535, 1.75], [0.52, 0.535, 1.75]],
     exh: [[0.5, 0.22, -1.97], [-0.5, 0.22, -1.97]], tails: [[-0.56, 0.64, -1.75], [0.56, 0.64, -1.75]], sub: { x: 0, y: 0.95, z: -1.1, w: 0.9, h: 0.3, d: 0.4, inCabin: true },
     seats: [{ x: -0.3, z: -0.5, y: 0.7 }, { x: 0.3, z: -0.5, y: 0.7 }], barK: 0, steerMax: 0.5, tipMax: 0, track: 0.78, rearTrack: 0.78, wheelR: 0.29, len: 3.6,
-    cockpitEye: { x: 0.30, y: 1.20, z: -0.40 }, cabin: SEE_IN,   // cabin: the model stays in the picture in the views from the driver's seat (src/vehicle.js): your own bonnet, mirrors and dice past the drawn dashboard
+    cockpitEye: { x: 0.30, y: 1.20, z: -0.40 }, cabin: SEE_IN,   // cabin: the model stays in the picture in the views from the driver's seat (src/player/vehicle.js): your own bonnet, mirrors and dice past the drawn dashboard
     chrome(C, m) { C.add(m, box(0.8, 0.04, 0.05), 0, 0.46, 1.82); C.add(m, box(1.0, 0.03, 0.04), 0, 0.5, -1.82); for (const sx of [-1, 1]) { C.add(m, box(0.04, 0.03, 1.2), sx * (hw + 0.02), 0.3, 0); } C.add(m, box(0.5, 0.04, 0.04), 0, 0.6, 1.76); },
   });
 }
@@ -599,12 +599,12 @@ function buildCamion(K, M, P, A) {
   for (const sx of [-1, 1]) truckWheel(K, K.wheel(sx * 0.93, WR, ZRA, WR, 0.62, false), P.rims, M, true);
 
   Object.assign(A, {
-    kind: 'car', lids: false,   // lids: false = no opening doors, bonnet or boot (src/vehicle.js)
+    kind: 'car', lids: false,   // lids: false = no opening doors, bonnet or boot (src/player/vehicle.js)
     spoil: { y: 2.74, z: 2.62, w: 1.9, h: 0.16 }, neon: { x: 1.0, z0: -4.2, z1: 4.0, y: 0.4 }, glow: { w: 4.4, l: 10.6, z: 0 },
     roof: { y: 2.74, z: 3.3, w: 1.6 }, rack: { y: yF, z: -3.1, w: 1.1, l: 1.3 },
     flank: { x: BW + 0.014, y: 1.6, z: -1.1, l: 3.6, h: 0.5 }, top: null, hood: null, back: { y: 1.6, z: ZT - 0.012, w: 1.8, h: 0.44 }, front: null,
     decals: { flank: { x: BW + 0.014, y: 1.6, z: -1.1, l: 3.6, h: 0.5 }, back: { y: 1.6, z: ZT - 0.012, w: 1.8, h: 0.44 }, front: null },
-    heads: [[-0.8, 1.0, ZN + 0.035], [0.8, 1.0, ZN + 0.035]], headRound: 0.125, beam: { x: 0.8, y: 1.0, z: ZN },   // round lamps (src/vehicle.js), and where the beams start (src/daynight.js)
+    heads: [[-0.8, 1.0, ZN + 0.035], [0.8, 1.0, ZN + 0.035]], headRound: 0.125, beam: { x: 0.8, y: 1.0, z: ZN },   // round lamps (src/player/vehicle.js), and where the beams start (src/environment/daynight.js)
     exh: [[0.62, 0.72, ZT + 0.1], [-0.62, 0.72, ZT + 0.1]], tails: [[-0.95, 0.96, ZT], [0.95, 0.96, ZT]], sub: { x: 0, y: yF + 0.32, z: -3.95, w: 1.6, h: 0.6, d: 0.5, inBed: true },
     wingAt: { x: BW - 0.02, y: 2.3, z: 1.2, sc: 1.6 }, floatR: 0.3,
     seats: [{ x: -0.5, z: -1.9, y: yF + 0.1 }, { x: 0.5, z: -1.9, y: yF + 0.1 }], barK: 1.6, steerMax: 0.5, tipMax: 0, track: 1.02, rearTrack: 0.93, wheelR: WR, len: 8.86,
@@ -664,7 +664,7 @@ function buildSulky(K, M, P, A) {
 // The shell is the traffic's bus without its wheels, its screen and its driver's window (busShell). Here: the paint (the flanks are the livery's body colour, the
 // skirt and bumpers its trim), wheels that turn and steer in the arches, a screen and a driver's window you see through, the cab behind them (floor, dashboard, seat,
 // the wall behind the driver: enough that the glass does not show the street through the bus), the big flat steering wheel, and the LED boards: front, both sides
-// and the number on the tail, one texture for the line chosen (P.line, src/garage.js PARTS 'line'; src/vehicles/led-board.js).
+// and the number on the tail, one texture for the line chosen (P.line, src/garage/garage.js PARTS 'line'; src/vehicles/led-board.js).
 const BUS_GLASS = colMat('#1c2730', 0.12, 0.35), BUS_ORANGE = colMat('#ec6d12', 0.45, 0.1), BUS_ROOF = colMat('#e6e5e0', 0.6), BUS_DOOR = colMat('#36444f', 0.15, 0.3), BUS_PLATE = colMat('#e9e6d8', 0.7), BUS_SILVER = colMat('#b9bdc2', 0.4, 0.4);
 for (const m of [BUS_GLASS, BUS_DOOR]) setCoat(m, mirrorOf(SURF.glass)); for (const m of [BUS_ORANGE, BUS_ROOF]) setCoat(m, PAINT_MIRROR); setCoat(BUS_SILVER, mirrorOf(SURF.chrome));   // the bus's bonded glass is opaque, as the traffic's
 const runGeo = pos => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); return g; };
@@ -728,7 +728,7 @@ function buildAutobus(K, M, P, A) {
   for (const sx of [-1, 1]) busWheel(K, K.wheel(sx * (hw - 0.2), WR, ZRA, WR, 0.36, false), P.rims);
 
   Object.assign(A, {
-    kind: 'car', lids: false, busCab: true,   // lids: false = no opening doors, bonnet or boot; busCab: the views from the seat are the bus's (src/vehicle.js)
+    kind: 'car', lids: false, busCab: true,   // lids: false = no opening doors, bonnet or boot; busCab: the views from the seat are the bus's (src/player/vehicle.js)
     spoil: { y: 3.0, z: -5.45, w: 2.0, h: 0.16 }, neon: { x: 1.05, z0: -5.6, z1: 5.5, y: 0.3 }, glow: { w: 4.4, l: 13.8, z: 0 },
     roof: { y: 3.3, z: 2.7, w: 1.6 }, rack: { y: 3.0, z: -0.2, w: 1.1, l: 1.3 },
     flank: { x: hw + 0.016, y: 1.86, z: 2.2, l: 2.8, h: 0.5 }, top: null, hood: null, back: { y: 1.56, z: -f - 0.016, w: 1.6, h: 0.28 }, front: null,
@@ -924,7 +924,7 @@ function addParts(K, M, P, A) {
   if (P.fly && A.flank) addWings(T, M, A);
   K.stage = null;
 }
-// Floats: a pontoon either side of the wheels on two struts, and a little outboard on the tail with its propeller just above the road (src/vehicle-water.js).
+// Floats: a pontoon either side of the wheels on two struts, and a little outboard on the tail with its propeller just above the road (src/player/vehicle-water.js).
 function addFloats(T, A) {
   const F = A.flank, bike = A.kind === 'bike', car = A.kind === 'car', r = A.floatR || (bike ? 0.085 : car ? 0.17 : 0.15), xo = F.x + (bike ? 0.36 : 0.3), L = A.len * (bike ? 0.55 : 0.64), z0 = F.z * 0.45, y = 0.2;
   for (const sx of [-1, 1]) {
@@ -939,7 +939,7 @@ function addFloats(T, A) {
   for (const sx of [-1, 1]) T.add(MAT.chrome, box(0.02, 0.04, 0.12), sx * 0.07, 0.2, zr - 0.04);
   T.add(MAT.dark, box(0.04, 0.04, 0.3), 0, 0.88, zr - 0.2);   // the tiller
 }
-// Wings: an angel's pair of five-feather fans on the shoulders, white with rosanero tips (src/vehicle-air.js).
+// Wings: an angel's pair of five-feather fans on the shoulders, white with rosanero tips (src/player/vehicle-air.js).
 function addWings(T, M, A) {
   const F = A.flank, W = A.wingAt, bike = A.kind === 'bike', car = A.kind === 'car';   // wingAt: a base that says where its shoulders are (the lorry)
   const y0 = W ? W.y : bike ? 1.2 : car ? 1.05 : F.y + 0.8, x0 = W ? W.x : bike ? 0.12 : car ? F.x - 0.04 : F.x - 0.02, z0 = W ? W.z : bike ? -0.36 : car ? -0.55 : F.z * 0.4, sc = W ? W.sc || 1 : bike ? 0.8 : 1;
@@ -949,7 +949,7 @@ function addWings(T, M, A) {
     for (const sx of [-1, 1]) T.add(i > 2 ? PINKM : MAT.white, box(len, 0.17 * sc, 0.022), sx * (x0 + Math.cos(a) * len / 2), y0 + Math.sin(a) * len / 2, z0 - 0.014 * i, 0, 0, sx * a);
   }
   for (const sx of [-1, 1]) T.add(MAT.dark, box(0.2, 0.16, 0.12), sx * (x0 - 0.02), y0 - 0.02, z0 + 0.04);   // the harness
-  A.wing = { x: x0 + Math.cos(0.95 - 2 * 0.34) * LEN[2] * sc, y: y0 + Math.sin(0.95 - 2 * 0.34) * LEN[2] * sc, z: z0 - 0.028 };   // the tip of the longest feather (right wing, mirrored for the left): where src/vehicle-trails.js starts a ribbon
+  A.wing = { x: x0 + Math.cos(0.95 - 2 * 0.34) * LEN[2] * sc, y: y0 + Math.sin(0.95 - 2 * 0.34) * LEN[2] * sc, z: z0 - 0.028 };   // the tip of the longest feather (right wing, mirrored for the left): where src/player/vehicle-trails.js starts a ribbon
 }
 export const NEON = Object.fromEntries([['rosa', '#ff2f9e'], ['ciano', '#18e6ff'], ['verde', '#37ff6a'], ['viola', '#9b4dff'], ['ambra', '#ffb020'], ['arcobaleno', '#18e6ff']]);
 
@@ -1031,7 +1031,7 @@ function instantiate(tpl, livery, local) {
   const map = local ? null : clonedSet(tpl.type, livery), mat = m => (map && map.get(m)) || m;
   const sp = tpl.spec, tp = sp.tiltPivot, A = tpl.A;
   const root = new THREE.Group(), lean = new THREE.Group(), tilt = new THREE.Group(), meshes = [];
-  root.userData.honestLight = true;   // src/daynight.js leaves vehicles out of its night wash
+  root.userData.honestLight = true;   // src/environment/daynight.js leaves vehicles out of its night wash
   root.add(lean); lean.add(tilt); tilt.position.set(tp[0], tp[1] - (A.drop || 0), tp[2]);   // A.drop: lowered or lifted suspension
   const P = tpl.pal.length ? makePalette(tpl.pal.map(mat)) : null, paint = P && paintMaterial(P);   // one material for the plain surfaces
   const fill = (parent, list) => { if (!list) return; for (const b of list) { const m = new THREE.Mesh(b.geom, b.pal ? paint : mat(b.mat)); m.castShadow = b.shadow; if (b.pal && !b.shadow) m.renderOrder = -1; parent.add(m); meshes.push(m); } };
@@ -1092,7 +1092,7 @@ function instantiate(tpl, livery, local) {
 }
 
 // Public: a model of any vehicle for any look: { type, livery, parts: { spoiler: 'gt', neon: 'rosa', ... } }. The caller poses it with rig.pose().
-export function buildVehicleModel(look, own = false) { const l = cleanLook(look); const rig = instantiate(template(l), l.livery, false); driver.dress(rig, own); return rig; }   // every rig has a driver sprite (src/driver.js): own = the player's (a saved one, or the default), otherwise always the default
+export function buildVehicleModel(look, own = false) { const l = cleanLook(look); const rig = instantiate(template(l), l.livery, false); driver.dress(rig, own); return rig; }   // every rig has a driver sprite (src/garage/driver.js): own = the player's (a saved one, or the default), otherwise always the default
 // The local car's rig: painted with the shared materials (recolour them with repaint()), so a livery change does not rebuild anything.
 export function buildLocalRig(look) { const l = cleanLook(look); paintSet(l.type, paintedSet(l.type), l.livery); const rig = instantiate(template(l), l.livery, true); driver.dress(rig, true); return rig; }
 export function repaint(type, livery) { return paintSet(type, paintedSet(type), livery); }

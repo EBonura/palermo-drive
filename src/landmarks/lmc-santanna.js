@@ -3,7 +3,7 @@
 // fence, the two globes at the top), "Piazza sant'anna, concerto roy paci.jpg" (the post in the night, two globes on curved arms), "Chiesa di Sant'Anna la Misericordia.jpg" (the lanterns against the facade).
 // Heights are estimated from a passer-by standing at its foot (about 10 m to the lamps, a disc about 2.6 m across and 0.2 m high); the exact spot is placed by eye from the same photos and the
 // church's footprint (OSM way 49863590): about 5 m from the facade, five metres west of the middle door. Not verified: the pattern of the cast iron foot, the shape of the arms.
-// The piazza has no trees in the photos, so this file also keeps out the two orange trees and the two fan palms that the game could plant there (which pair shows differs from one load to the next) (TREE_CLEAR; the tile's random numbers are untouched, see src/props.js OWN_CLEARS).
+// The piazza has no trees in the photos, so this file also keeps out the two orange trees and the two fan palms that the game could plant there (which pair shows differs from one load to the next) (TREE_CLEAR; the tile's random numbers are untouched, see src/props/props.js OWN_CLEARS).
 import * as THREE from 'three';
 import { defMat, begin, end, part, lathe, cyl, sphere, cone, box, mul, tr, groundY } from './lmc-kit.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
@@ -45,7 +45,7 @@ function buildPole() {
   arm(1, 8.2, 0.0); arm(-1, 8.2, -0.85);
   sphere('snIron', 0.09, { M, p: [0, 9.35, 0], noao: true });   // the finial
   const o = end("Palo in Piazza Sant'Anna");
-  o.userData.lampPts = new Float32Array([POLE[0] + 1.3, gy, POLE[1], 7.5, POLE[0] - 1.3, gy, POLE[1], 6.7]);   // lit at night like the street lamps (src/daynight.js: x, ground y, z, height of the lens)
+  o.userData.lampPts = new Float32Array([POLE[0] + 1.3, gy, POLE[1], 7.5, POLE[0] - 1.3, gy, POLE[1], 6.7]);   // lit at night like the street lamps (src/environment/daynight.js: x, ground y, z, height of the lens)
   setTimeout(() => dispatchEvent(new Event('pd-lamps-changed')), 0);
   return o;
 }

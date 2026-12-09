@@ -1,8 +1,8 @@
 // "Bbaiecca 'a munnizza, e a chi ci sì bbaieccati puru tu": the landfill mission (docs/discarica.md), day or night. A caller on Via Bellolampo dares the player to throw the lapa into the
-// landfill: drive up the service road (the baked line, src/event-routes.js ROUTES.dump, lets the guide draw it), through the open gate of the yard (src/discarica.js), along the gravel
+// landfill: drive up the service road (the baked line, src/events/event-routes.js ROUTES.dump, lets the guide draw it), through the open gate of the yard (src/events/discarica.js), along the gravel
 // track to the pad and over the rim of the pit. It is a win the moment the lapa is in the pit, by a jump from speed, a slow roll or a drive over the edge at a crawl: the plunge itself is
-// the ball model's (hooks.plunge, src/discarica.js), this module watches the depth of the pit under the lapa (src/discarica-ground.js dumpDepth). Then the camera backs off for the fall,
-// the crash throws rubbish up (src/discarica.js), the lapa lands on the floor, the card pays, and the screen is covered while the lapa is put back on the service road (a lift, as the
+// the ball model's (hooks.plunge, src/events/discarica.js), this module watches the depth of the pit under the lapa (src/events/discarica-ground.js dumpDepth). Then the camera backs off for the fall,
+// the crash throws rubbish up (src/events/discarica.js), the lapa lands on the floor, the card pays, and the screen is covered while the lapa is put back on the service road (a lift, as the
 // owner would say) so nobody is left in the pit. A miss, a stop at the rim or a long wait cost nothing but the clock: the lapa can always back away, the pit is never a trap that can
 // not be left, and the leash and the clock end the mission like any other. The text is Palermitan written by an agent: it is all in assets/missions/lines.js (DUMP_LINES, CALL.dump) and in
 // the T(...) calls below, for the owner to correct; the title is the owner's.
@@ -116,7 +116,7 @@ export function createDumpEvents(X, dump) {
     X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; }
     X.guide.off(); moment(0); dump.hold(false); token++; e = null;
   }
-  // the leash ended the mission (src/missions.js failEvent)
+  // the leash ended the mission (src/events/missions.js failEvent)
   function leashed() { if (e && e.phase !== 'done') moment(0); }
   return { start, update, stop, leashed, active: () => !!e, get state() { return e; } };
 }

@@ -1,4 +1,4 @@
-// What people say when you stop next to them on foot (Living streets, phase 3; src/pedestrians.js noticeWalker).
+// What people say when you stop next to them on foot (Living streets, phase 3; src/streetlife/pedestrians.js noticeWalker).
 // PLACEHOLDER lines written by Claude on 6 Dec 2026 at the owner's request ("make up some Sicilian lines for now, we'll review those later"),
 // spelled to assets/ORTOGRAFIA.md. The owner reviews and replaces them; his own lines then win, kept exactly as written.
 // Tourists speak English or Italian on purpose.

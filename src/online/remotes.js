@@ -2,7 +2,7 @@
 // Used by src/online/online.js. They feed it: ensure(id), setInfo(r, name, livery[, vehicle]), addSnap(r, snap),
 // retire(r) / remove(id) when somebody leaves; the owner calls update(dt, now) every frame.
 // A snapshot is { t (performance.now), x, z, th, v, steer, roll, lean, fl }: fl bit0 nitro. A snapshot with ts (the sender's own clock, ms) also has k (the curvature of its
-// path, 1/m) and a (its acceleration, m/s2): the sender sends it only when the car's path stops following predict() (src/predict.js, src/online/online.js), so the receiver draws it just behind
+// path, 1/m) and a (its acceleration, m/s2): the sender sends it only when the car's path stops following predict() (src/online/predict.js, src/online/online.js), so the receiver draws it just behind
 // its latest snapshot, carried on by predict(), and its buffer follows the network's jitter, not the time between snapshots.
 import * as THREE from 'three';
 import { LIVERIES as ALL_LIVERIES } from '../garage/garage.js';
@@ -124,7 +124,7 @@ export function createRemotes(env) {
   // Both come from the network, so an unknown vehicle is a lapa and an unknown livery is the first one of its vehicle.
   // On foot or in a stolen street vehicle (src/online/street-codes.js): a model with the few fields the rest of this file reads from a vehicle's
   const fakeModel = (root, meshes, pose, dispose) => ({ root, tilt: root, A: {}, tpl: { spec: { tiltPivot: [0, 0, 0] } }, wheels: [], meshes, pose, dispose });
-  function streetModel(model, hex) {   // the traffic's own geometry and material for that model (src/traffic.js streetLook), in the colour the sender's one had
+  function streetModel(model, hex) {   // the traffic's own geometry and material for that model (src/traffic/traffic.js streetLook), in the colour the sender's one had
     const look = env.traffic?.streetLook?.(model); if (!look) return null;
     const root = new THREE.Group(), m4 = new THREE.Matrix4(), owned = [], parts = [];
     const body = new THREE.InstancedMesh(look.geometry, look.material, 1); body.setMatrixAt(0, m4); body.setColorAt(0, new THREE.Color(hex)); body.frustumCulled = false; body.castShadow = true; root.add(body); parts.push(body);
@@ -135,7 +135,7 @@ export function createRemotes(env) {
     }
     return fakeModel(root, [body], () => {}, () => { for (const x of parts) x.dispose(); for (const g of owned) g.dispose(); });
   }
-  // a person: the on-foot sprite sheet of src/driver.js (idle front, side, back, then four walking steps of each), a look made up from the player's name so it stays the same
+  // a person: the on-foot sprite sheet of src/garage/driver.js (idle front, side, back, then four walking steps of each), a look made up from the player's name so it stays the same
   let composer = null;
   const seeded = str => { let h = 2166136261; for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; };
   function personModel(name) {

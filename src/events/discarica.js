@@ -1,11 +1,11 @@
-// The landfill of Bellolampo as the game builds it (docs/discarica.md; the ground, the pit and the pad are src/discarica-ground.js, the mission is src/event-dump.js): a fenced yard on the
+// The landfill of Bellolampo as the game builds it (docs/discarica.md; the ground, the pit and the pad are src/events/discarica-ground.js, the mission is src/events/event-dump.js): a fenced yard on the
 // open ground inside the OSM landfill polygon, with an open gate and a sign, a gravel track from the service road, a pad, and a stepped pit (a vasca) full of rubbish: black bags, white
 // ones, tyres, fridges, boxes, mattresses, drums, spread in heaps; a bulldozer and a compactor parked on the terraces, floodlight masts, a column of foul haze over the pit and, by day,
 // gulls wheeling over it. All drawn in code: no photos, no models. It is built when the camera is within BUILD_R metres and thrown away when it is further (the ground itself, the carved pit,
-// is always there: it is a function of x and z in src/world.js), so a day anywhere else in the city costs one distance test a frame.
-// The pit is a real hole in the ground: hooks.plunge (src/vehicle-sphere.js) lets plunge() take the ball over the rim instead of following the slope down, keeps the chase camera on the
+// is always there: it is a function of x and z in src/city/world.js), so a day anywhere else in the city costs one distance test a frame.
+// The pit is a real hole in the ground: hooks.plunge (src/player/vehicle-sphere.js) lets plunge() take the ball over the rim instead of following the slope down, keeps the chase camera on the
 // body while it falls (car.deck), and on every landing from a few metres up gives a crash (S.hit: shake, sound), a burst of flying rubbish and dust. recover() puts the lapa back on the
-// service road under the transition of src/transition.js; a lapa that is left in the pit for a few seconds with nothing else going on is recovered by itself.
+// service road under the transition of src/ui/transition.js; a lapa that is left in the pit for a few seconds with nothing else going on is recovered by itself.
 // createDiscarica(env) -> { update(dt), plunge(car, ball), recover(), state, site, built(), inPit(), hold(on), burst(x, y, z, n, speed) }
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -29,7 +29,7 @@ export function createDiscarica(env) {
   const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...o });
   const dropGroup = g => { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); };
   let built = null, tick = 0, t = 0, wasNight = false, hold = false, inPitT = 0, recovering = false;
-  const F = { air: false, y0: 0, took: 0, landings: 0, lastFall: 0, lastLandT: -9, airT: 0, maxFall: 0, depth: 0, floorT: 0, lip: 0 };   // the plunge: what the mission reads (src/event-dump.js)
+  const F = { air: false, y0: 0, took: 0, landings: 0, lastFall: 0, lastLandT: -9, airT: 0, maxFall: 0, depth: 0, floorT: 0, lip: 0 };   // the plunge: what the mission reads (src/events/event-dump.js)
 
   // ------------------------------------------------------------------ the fence: the yard, with the gate where the track comes in; solid while it is drawn
   const fence = [];
@@ -99,7 +99,7 @@ export function createDiscarica(env) {
     const g = new THREE.Group(); g.name = 'Discarica';
     const r = rng(20241104);
     // the ground over the terrain: gravel on the pad, earth on the terraces, a quilt of rubbish on the floor (vertex colours and one texture); drawn every 5 m on the nodes of the terrain mesh,
-    // which is exactly the surface the lapa drives on (src/discarica-ground.js), a hand over it
+    // which is exactly the surface the lapa drives on (src/events/discarica-ground.js), a hand over it
     const x0 = Math.floor((PIT.x - HA - 22) / 5) * 5, z0 = Math.floor((PIT.z - HB - 22) / 5) * 5, nx = Math.ceil((2 * HA + 44) / 5) + 1, nz = Math.ceil((2 * HB + 44) / 5) + 1;
     const ZONES = [[0, [0.46, 0.38, 0.27]], [2.5, [0.4, 0.28, 0.17]], [5, [0.34, 0.25, 0.17]], [8, [0.32, 0.24, 0.17]], [13.5, [0.37, 0.26, 0.16]], [19, [0.3, 0.22, 0.16]], [24.5, [0.32, 0.24, 0.16]], [28.5, [0.4, 0.38, 0.35]]];
     const colAt = sd => {   // by the distance inside the rim: pad, riser, berm, riser, berm, riser, floor
@@ -305,7 +305,7 @@ export function createDiscarica(env) {
     deb.live = live; deb.im.instanceMatrix.needsUpdate = true;
   }
 
-  // ------------------------------------------------------------------ the plunge (hooks.plunge, once per physics step with the ball state of src/vehicle-sphere.js)
+  // ------------------------------------------------------------------ the plunge (hooks.plunge, once per physics step with the ball state of src/player/vehicle-sphere.js)
   const LOOK = 1.0, STEEP = 0.5, SLOW = 1.8;   // metres ahead that the ground is read, the slope (rise per metre) that the ball does not follow down, and the speed under which the slope pushes it over by itself
   let landT = 0;
   function plunge(c, S) {
@@ -333,7 +333,7 @@ export function createDiscarica(env) {
         }
       }
     } else { F.air = true; if (F.y0 < S.y) F.y0 = S.y; }
-    if (S.air) c.deck = Math.max(0, S.y - groundY(c.x, c.z));   // the chase camera follows the body down (src/vehicle.js keeps it on car.deck)
+    if (S.air) c.deck = Math.max(0, S.y - groundY(c.x, c.z));   // the chase camera follows the body down (src/player/vehicle.js keeps it on car.deck)
   }
 
   // ------------------------------------------------------------------ recovery: back on the service road, facing away from the pit, under the transition

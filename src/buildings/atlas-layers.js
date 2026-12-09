@@ -1,5 +1,5 @@
 // The painters of the buildings' wall atlas: every layer of it (facades, roofs, railings, the weathering noise) drawn with canvas 2D on a 256 px tile, and the groups of variant layers the building shader picks
-// from. No THREE, no game data and no DOM beyond document.createElement('canvas'), so the same file runs on the main thread (src/buildings.js) and in a pool worker (src/atlas-task.js, src/work-pool.js: the worker
+// from. No THREE, no game data and no DOM beyond document.createElement('canvas'), so the same file runs on the main thread (src/buildings/buildings.js) and in a pool worker (src/buildings/atlas-task.js, src/workers/work-pool.js: the worker
 // gives itself a document that makes OffscreenCanvas). Every layer is seeded by its index (paintLayer): the same pixels come back wherever it is drawn.
 import { heroLayers } from './hero-facades.js';
 import { uniLayers } from './uni-facades.js';
@@ -1286,9 +1286,9 @@ const stonify = list => list.map(f => (g, r) => { STONEF = true; try { f(g, r); 
 const OSTUP = stonify(OUP.slice(0, 5)), OSTNOB = stonify(ONOB.slice(0, 3)), OSTTOP = stonify(OTOP.slice(0, 2));
 const OSTWALL = stonify([(g, r) => { obase(g); wash(g, r, 2); }, OWALL[5], OWALL[6], (g, r) => { obase(g); wash(g, r, 3); opatch(g, r, 1, [0, .3]); }]);
 const OGROUPS = { zen_up: ZENUP, blank_v: BLANKW, g_blank: BLANKG, old_wall: OWALL, g_shops: SHOPS, old_up: OUP, old_nob: ONOB, old_top: OTOP, og_door: ODOOR, og_shop: OSHOP, og_low: OLOW, g_gars: GARS, pwd: PWD, pww: PWW, pwbd: PWBD, pwbw: PWBW, pwg: PWG, ost_up: OSTUP, ost_nob: OSTNOB, ost_top: OSTTOP, ost_wall: OSTWALL };
-// the hand-drawn facades of the best known buildings (src/hero-facades.js): layers named hr_*, used by the walls whose spec says so (`bl`)
+// the hand-drawn facades of the best known buildings (src/buildings/hero-facades.js): layers named hr_*, used by the walls whose spec says so (`bl`)
 for (const [name, fn] of heroLayers({ T, obase, opatch, ofloor, owin, orust, ovouss, oskirt, archPath, oleaf, oshut, oshutOpen, oped, softNoise, wash, streak, SH })) layer(name, fn);
-for (const [name, fn] of uniLayers({ T })) layer(name, fn);   // the university campus (src/uni-facades.js)
+for (const [name, fn] of uniLayers({ T })) layer(name, fn);   // the university campus (src/buildings/uni-facades.js)
 layer('wxnoise', (g, r) => {   // not a facade: smooth tiling noise for the weathering in the building shader (R broad patches, G vertical streaks); stored so that the linear value after sRGB decoding is the noise itself
   const im = g.createImageData(T, T), a = Array.from({ length: 64 }, () => r()), b = Array.from({ length: 128 }, () => r()), sm = t => t * t * (3 - 2 * t);
   const f = (G, nx, ny, x, y) => { const u = x / T * nx, v = y / T * ny, i = Math.floor(u), j = Math.floor(v), fu = sm(u - i), fv = sm(v - j), at = (ii, jj) => G[(jj % ny) * nx + (ii % nx)]; return (at(i, j) * (1 - fu) + at(i + 1, j) * fu) * (1 - fv) + (at(i, j + 1) * (1 - fu) + at(i + 1, j + 1) * fu) * fv; };
@@ -1303,7 +1303,7 @@ for (const [name, first, n] of [['res_up', 'res_a', 5], ['n19_up', 'n19_up_g', 3
   LID[name] = 200 + GROUPS.length; GROUP_SPAN.push([LID[first], n]); GROUPS.push(name);
   for (let i = 0; i < n; i++) UPGRP[LAYERS[LID[first] + i].name] = name;
 }
-// the street clutter's pictures (src/clutter-kit.js): appended last, as a one-layer group, so no other layer moves and every seed stays the same
+// the street clutter's pictures (src/buildings/clutter-kit.js): appended last, as a one-layer group, so no other layer moves and every seed stays the same
 layer('kit_0', paintKit); LID.kit = 200 + GROUPS.length; GROUP_SPAN.push([LID.kit_0, 1]); GROUPS.push('kit');
 
 

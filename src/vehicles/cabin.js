@@ -2,8 +2,8 @@
 // the car's one shell (src/vehicles/parametric-vehicles.js; a family asks with "occupants": true in its `surface` block). The traffic's glass is opaque and stays so.
 // What makes it read as see-through is in the vertex shader (src/vehicles/surface.js surfTraffic): a pane (class SURF.pane) is drawn PANE_DEPTH deeper than it is,
 // so what sits in the cabin wins the depth test in front of it and the rest of the pane is the dark behind; the far side of the car is culled as ever and nothing blends.
-// NOBODY IS MODELLED HERE, and nobody ever is: the people of this game are 2D sprites. Who sits in these seats is the crowd's own sprites (src/pedestrians.js
-// occupant), written by the traffic where it writes the car's matrix (src/traffic.js writeInstances) at the `seats` this file hands back.
+// NOBODY IS MODELLED HERE, and nobody ever is: the people of this game are 2D sprites. Who sits in these seats is the crowd's own sprites (src/streetlife/pedestrians.js
+// occupant), written by the traffic where it writes the car's matrix (src/traffic/traffic.js writeInstances) at the `seats` this file hands back.
 import * as THREE from 'three';
 import { SURF } from './surface.js';
 
@@ -42,7 +42,7 @@ export function cabinTris(o) {
 // Adds the group 'cabin' to a car's root. o: { eye: [x, y, z] the driver's eyes, halfWidth: inside the doors, yFoot: just under the foot of the glass,
 // z0, z1: the cabin from the tailgate to the scuttle, front: front seats only }. Returns `seats`: where the hips of the driver, of who sits beside them and of the two
 // behind are (the car's own axes), for the sprites.
-const EYE_TO_HIP = 0.52;   // a seated sprite of the crowd at the size the traffic draws it (src/pedestrians.js OCC_SIZE): from the hips up to the eyes
+const EYE_TO_HIP = 0.52;   // a seated sprite of the crowd at the size the traffic draws it (src/streetlife/pedestrians.js OCC_SIZE): from the hips up to the eyes
 const geo = p => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g; };   // (the bake gives it flat normals)
 export function addCabin(root, o) {
   const G = new THREE.Group(); G.name = 'cabin';
@@ -55,7 +55,7 @@ export function addCabin(root, o) {
 }
 
 // Who is aboard car `id`, written as sprites: the driver always, somebody beside them in two cars of five, one person behind in one of five (where there is a back seat).
-// peds: src/pedestrians.js (occupant); seats: as addCabin returned them; A, o: the car's matrix in an instance buffer; th: its heading; fade: 1, less where the sprites
+// peds: src/streetlife/pedestrians.js (occupant); seats: as addCabin returned them; A, o: the car's matrix in an instance buffer; th: its heading; fade: 1, less where the sprites
 // thin out with distance; crew: CREW below, who rides in that model.
 export const CREW = { anyone: 0, driver: 1, law: 2 };   // anyone: as above; driver: the driver alone (the taxi, between fares); law: two officers in front, always
 export function seatPeople(peds, seats, id, A, o, th, fade, crew = 0) {

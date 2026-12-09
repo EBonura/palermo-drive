@@ -1,4 +1,4 @@
-// Round 2 landmarks, batch V2: villas of the Piana dei Colli. Registered through src/lmc-r2.js.
+// Round 2 landmarks, batch V2: villas of the Piana dei Colli. Registered through src/landmarks/round2/lmc-r2.js.
 // Photos were only looked at, nothing is copied. Layouts were checked against the 2013 regional orthophoto (SITR, Regione Siciliana).
 // Each villa: one painted atlas (fronts and walls as panels on the footprint edges), flat coloured solids, and the shared balustrade cards.
 //
@@ -618,7 +618,7 @@ const bdWalls = () => { const R = octo(BDF, BDFR + 0.1); return R.map((a, i) => 
 { const W = mapW(BD_O, BD_N); for (const [x, z, r] of [[0, 8, 9], [-9, 8, 8], [9, 8, 8], [0, 20, 10], [-12, 20, 8], [12, 20, 8], [0, 32, 7]]) TREE_CLEAR.push([...W(x, z).map(r1), r]); }
 
 // =====================================================================================================
-// Museo Pitre: the two service buildings of the Palazzina Cinese (the Palazzina itself is src/lmc-f.js)
+// Museo Pitre: the two service buildings of the Palazzina Cinese (the Palazzina itself is src/landmarks/lmc-f.js)
 // =====================================================================================================
 const MP = { east: 'w253476274', west: 'w253476282' };
 const MPE = [-2682.6, -5664.3, -2693.4, -5684.1, -2663.8, -5699.4, -2635.8, -5645.9, -2642.4, -5642.6, -2648.6, -5639.4, -2660.7, -5662.5, -2654.0, -5666.0, -2656.4, -5670.5, -2659.2, -5675.9, -2666.9, -5671.9, -2673.1, -5683.5, -2674.8, -5682.6, -2677.9, -5681.0, -2672.1, -5669.8];

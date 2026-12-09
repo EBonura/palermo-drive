@@ -1,4 +1,4 @@
-// Is everybody the camera can see drawn? The crowd only writes instances for who is in a wedge round the camera (src/pedestrians.js): this stands, drives in circles, changes the camera mode and opens the side menu (the game paused, the camera may go on moving), and every frame
+// Is everybody the camera can see drawn? The crowd only writes instances for who is in a wedge round the camera (src/streetlife/pedestrians.js): this stands, drives in circles, changes the camera mode and opens the side menu (the game paused, the camera may go on moving), and every frame
 // compares the people on the screen (projected with the real camera, up to the distance where the crowd has faded out) with the instance buffer.
 //   tools/release/withbrowser.sh node tools/perf/crowdcheck.mjs --root <dist>       exit 1 when someone on the screen had no instance
 import path from 'node:path';

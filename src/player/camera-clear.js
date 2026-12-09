@@ -2,11 +2,11 @@
 // (the high camera is 7 m up, a flyover deck is 6 to 8 m, a gate vault 5 to 8 m) and the wall pull-in lifts it a further 2 m. This keeps the line from the car to the
 // camera, and the camera itself, under whatever hangs over them; it looks ahead of the car, so the camera drops before the mouth and eases back out after it.
 //
-// The ceilings come from the models themselves, so a new gate or tunnel needs nothing registered: every landmark group (src/lmc-kit.js end(), src/landmarks.js) and every bridge,
-// viaduct or tunnel group ("struct_...", src/bridges.js) near the car has its downward-facing triangles binned into 16 m
+// The ceilings come from the models themselves, so a new gate or tunnel needs nothing registered: every landmark group (src/landmarks/lmc-kit.js end(), src/landmarks/landmarks.js) and every bridge,
+// viaduct or tunnel group ("struct_...", src/roads/bridges.js) near the car has its downward-facing triangles binned into 16 m
 // tiles (a little each frame, under BUDGET_MS), and a tile is rasterised to 1 m cells the first time the camera asks about it, keeping the three lowest undersides of each
 // cell. A query reads a handful of cells and wants three of the four neighbours to be ceiling too, so a pole, a rail, a lamp bracket or a tree (none of them covers that
-// much of a 1 m grid) is ignored. The terrain and the generic buildings are not in the index (the wall pull-in and the ground clamp in src/vehicle.js cover those).
+// much of a 1 m grid) is ignored. The terrain and the generic buildings are not in the index (the wall pull-in and the ground clamp in src/player/vehicle.js cover those).
 // ?noclear switches it off (before and after pictures).
 import * as THREE from 'three';
 
@@ -16,7 +16,7 @@ const WIN_LO = -40, WIN_HI = 14;       // undersides kept: height over the terra
 const NEAR = 170, DOWN = 0.35;         // a group is indexed when the car is this close to it; a face counts as an underside when its normal points down this much
 const BUDGET_MS = 0.8, AHEAD = 1.5;
 const TS = [1, 0.5, 0.75, 0.3];        // samples along the line from the look point to the camera, the camera first
-// the groups that are models of places: bridges and tunnels, the landmarks of src/landmarks.js ("landmark ...") and of src/lmc-kit.js end() (meshes named "<group>:<material>")
+// the groups that are models of places: bridges and tunnels, the landmarks of src/landmarks/landmarks.js ("landmark ...") and of src/landmarks/lmc-kit.js end() (meshes named "<group>:<material>")
 const isSrc = o => o.name !== '' && (o.name.startsWith('struct_') || o.name.startsWith('landmark ') || (o.children.length > 0 && o.children[0].name.startsWith(o.name + ':')));
 
 export function createCameraClear({ scene, groundY }) {

@@ -1,6 +1,6 @@
 # Ideas of a local friend of the owner (Nov 2026): places, sources, doubts
 
-Where each thing stands, where that comes from and how sure it is. Positions are in `src/friend-places.js` (the stops), `src/event-places.js` (the race) and `assets/missions/lines.js` (the stigghiolaro).
+Where each thing stands, where that comes from and how sure it is. Positions are in `src/events/friend-places.js` (the stops), `src/events/event-places.js` (the race) and `assets/missions/lines.js` (the stigghiolaro).
 All the lines are drafts in the owner's Palermitan spelling, for the owner to correct: `assets/missions/lines.md` has them with the English. Lookups: OpenStreetMap Nominatim at one request a second,
 the shops' own pages and listings; nothing was copied from a page.
 
@@ -23,15 +23,15 @@ Not built: Via Thaon di Revel 56 (on the shop's page, but the street is neither 
 
 ## "A preghiera alla santuzza"
 
-Two prayer stops, one cooldown (300 s) shared by both. Stay still in the ring for 2.4 s: the wanted level goes and the neighbourhoods forget what you did (`pd-blessed`, `src/police.js`); with nothing to
-forgive you get a little nitro. No repair: the lapa has no damage model. Both numbers are in `src/friend-places.js` to tune.
+Two prayer stops, one cooldown (300 s) shared by both. Stay still in the ring for 2.4 s: the wanted level goes and the neighbourhoods forget what you did (`pd-blessed`, `src/police/police.js`); with nothing to
+forgive you get a little nitro. No repair: the lapa has no damage model. Both numbers are in `src/events/friend-places.js` to tune.
 
-- The shrine: a wayside shrine drawn in code at the end of the service road in front of the stair of the Santuario di Santa Rosalia (the landmark of `src/lmc-a.js`; the cart of the pollanche is beside it).
+- The shrine: a wayside shrine drawn in code at the end of the service road in front of the stair of the Santuario di Santa Rosalia (the landmark of `src/landmarks/lmc-a.js`; the cart of the pollanche is beside it).
   The shrine itself is ours; the place is the real foot of the stair.
 - The carro of Santa Rosalia (the Festino float), drawn in code as a landmark: a red and gold wagon, two ivory tiers with gilded pilasters and rose panels, a round temple with a dome and the saint under it, garlands of roses.
   **It is not where the real one stands.** The owner said "just put it somewhere visible" (4 Nov 2026): it is on the dirt strip of the Foro Italico lawn, 19 m from the road (the Festino ends there). Where the sources put the
   real one: Piazza Marina in front of Palazzo Galletti ("per sempre" after the Festino of 2021, blogsicilia.it), then Foro Umberto I until July 2024, then Via Matteo Bonello beside the Cattedrale
-  (balarm.it 25 July 2024, palermotoday.it, artribune.com for the 2026 Festino, where it is still said to be). The friend's "always in the usual place" was not found as such. `CARRO.on` in `src/friend-places.js` switches it off.
+  (balarm.it 25 July 2024, palermotoday.it, artribune.com for the 2026 Festino, where it is still said to be). The friend's "always in the usual place" was not found as such. `CARRO.on` in `src/events/friend-places.js` switches it off.
 
 ## "Cornetto i menzannuatti"
 
@@ -55,4 +55,4 @@ which has about the same length). The title is the friend's, the same in both la
 
 A stigghiola cart with its smoke plume (the existing cart code) in the verge strip on the right side of Viale Regione Siciliana Sud Est travelling out of town towards Bagheria (the south-east carriageway, OSM way
 12229 of the tiles, one-way), under the deck of Via Ernesto Basile; 8.1 m from the carriageway line, 2.6 m clear of its edge, so the cart does not stand in a lane. Headroom: the deck is about 5.4 m above the
-road below (`RISE` in `src/bridges.js`), the umbrella is about 2.6 m high. `STIGGHIOLA_FAR` in `assets/missions/lines.js`. It has no name: the sign says STIGGHIOLA.
+road below (`RISE` in `src/roads/bridges.js`), the umbrella is about 2.6 m high. `STIGGHIOLA_FAR` in `assets/missions/lines.js`. It has no name: the sign says STIGGHIOLA.

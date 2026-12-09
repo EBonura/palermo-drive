@@ -5,7 +5,7 @@
 //   - world/manifest.json and world/tiles/*.json (the whole-city tiles) become world/manifest.bin and
 //     world/tiles/<id>.bin, decoded per tile by the fetch shim in runtime/loader.js
 // Content transforms before encoding (all optional, reported in the build log):
-//   - context: keep only the buildings src/context-select.js would draw (same rule as the game), rectangles for the far field
+//   - context: keep only the buildings src/city/context-select.js would draw (same rule as the game), rectangles for the far field
 //   - streets: drop vertices that are within `simplify` metres of the line through their neighbours (default 0.06 m,
 //     the data is only 0.1 m precise anyway); curbs are rounded to 0.1 m (they were 0.01)
 // Everything else is bit-exact; every blob is decoded again and compared with its source before it is written.
@@ -70,7 +70,7 @@ function pruneContext(C, log, ROOT) {
     if (!C || !Array.isArray(C.b)) return C;
     const all = m.decodeBuildings(C.b), n0 = all.length;
     const chosen = m.chooseBuildings(all);
-    log(`  context: ${n0} buildings -> ${chosen.length} (the ones src/context.js draws, TRI_BUDGET ${m.TRI_BUDGET})`);
+    log(`  context: ${n0} buildings -> ${chosen.length} (the ones src/city/context.js draws, TRI_BUDGET ${m.TRI_BUDGET})`);
     return { ...C, b: chosen.map(m.encodeBuilding) };
   });
 }
@@ -109,7 +109,7 @@ export async function buildDataBlobs({ ROOT, OUT, hash, prune = true, simplify =
   if (globals.PALERMO_DATA) {
     const D = globals.PALERMO_DATA;
     const streets = processStreets(D.streets, simplify, st);
-    // The game builds its streets from the world tiles: of the centro's own layers it reads the outline (aoi), the water (src/landmarks.js) and, once, the raised ground round the two boxes of the boats (src/sea.js fleetFields). The rest was 1 MB of download and more of heap for nothing.
+    // The game builds its streets from the world tiles: of the centro's own layers it reads the outline (aoi), the water (src/landmarks/landmarks.js) and, once, the raised ground round the two boxes of the boats (src/environment/sea.js fleetFields). The rest was 1 MB of download and more of heap for nothing.
     const near = poly => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const r = poly[0]; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); c = Math.max(c, r[i]); b = Math.min(b, r[i + 1]); d = Math.max(d, r[i + 1]); } return [[400, -900, 960, -290], [40, -1900, 920, -1000]].some(([x0, z0, x1, z1]) => c >= x0 - 21 && a <= x1 + 21 && d >= z0 - 21 && b <= z1 + 21); };   // (the boxes and the margin of fleetFields)
     globals.PALERMO_DATA = { ...D, streets: { aoi: streets.aoi, water: streets.water, raised: (streets.raised || []).filter(near) } };
     log(`  streets: ${st.before} -> ${st.after} vertices (simplify ${simplify} m, curbs rounded to 0.1 m)`);

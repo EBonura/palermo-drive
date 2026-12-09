@@ -1,7 +1,7 @@
 // What the vehicle byte of the info frame (src/online/wire.js) says beyond the Garage's list: on foot, or a street vehicle taken from the traffic.
 // The relay passes the byte through without reading it (relay-worker/src/proto.rs), and a game from before turns any value it does not know into
 // the lapa, so this needs no change on the relay. The list only grows at the end: a code must mean the same model in every version of the game.
-//   0 .. VEHICLES.length - 1   a Garage vehicle (src/garage.js), as before
+//   0 .. VEHICLES.length - 1   a Garage vehicle (src/garage/garage.js), as before
 //   128 + i                    STREET_MODELS[i], with the livery byte its colour packed as RGB 3-3-2
 //   255                        on foot
 export const FOOT = 255, STREET_BASE = 128;

@@ -1,4 +1,4 @@
-// Police and the wanted system. Owned by the traffic work; driven by src/traffic.js (createPolice(env, T)).
+// Police and the wanted system. Owned by the traffic work; driven by src/traffic/traffic.js (createPolice(env, T)).
 //
 // Chaos raises heat (0..5): yeeted cars, pedestrians knocked over, hitting police, driving fast over sidewalks with
 // people on them, running the lapa through a market. While heat > 0 police cars (and now and then the comic "Polizia"
@@ -14,7 +14,7 @@ import { dangerAt, areaId, covered, resetTrouble, trouble, gang } from '../city/
 import { createDangerHud, popPips } from '../ui/danger-hud.js';   // the area, its diamonds and the gang row, above the police row in the same capsule
 import { vp } from '../core/viewport.js';
 import { zone } from '../ui/hud.js';
-import { li as langIdx } from '../core/lang.js';   // one language at a time (src/lang.js)
+import { li as langIdx } from '../core/lang.js';   // one language at a time (src/core/lang.js)
 import { sfx } from '../audio/sfx.js';
 import { createCanotti } from './police-canotti.js';   // the police boats that go after a lapa on its floats (the cars stop at the shore)
 import { memorialHush } from '../landmarks/albero-falcone.js';   // the siren goes quiet at the memorials, as the radio does
@@ -77,8 +77,8 @@ export function createPolice(env, T) {
   // is only a warning, no siren and no chase, and it fades away by itself after a few quiet seconds. Three cars sent flying or five people knocked over, and they come.
   const WANT = 0.2, LET_GO = 0.04, LET_GO_AFTER = 4;
   const level = () => heat < WANT ? 0 : Math.min(5, Math.ceil(heat - 1e-6));
-  // THE ESCALATION (Manny's OK on the mockup, 7 Dec 2026): who chases you on the road at each level 1..5. On the water the canotti come by level (src/police-canotti.js),
-  // in the air the helicopter from three sirens, and at five it is always up, on the ground too (src/police-heli.js). Roadblocks from four (roadblocks below).
+  // THE ESCALATION (Manny's OK on the mockup, 7 Dec 2026): who chases you on the road at each level 1..5. On the water the canotti come by level (src/police/police-canotti.js),
+  // in the air the helicopter from three sirens, and at five it is always up, on the ground too (src/police/police-heli.js). Roadblocks from four (roadblocks below).
   const ESCALATION = [
     { moped: 1 },                       // 1 Ti talìanu: the vigili's moped follows you and calls it in
     { scooter: 2, lapino: 1 },          // 2 Sbirri!: two police scooters and the lapino
@@ -91,7 +91,7 @@ export function createPolice(env, T) {
   addEventListener('pd-time', e => { night = !!(e.detail && e.detail.isNight); });
 
   // ---------- chaos in ----------
-  const GAIN = { yeet: 0.7, chain: 0.15, knock: 0.45, hitcop: 1.1, steal: 2, fence: 0.08, hedge: 0.06, wall: 0.2 }, LIMIT = { yeet: 0.3, chain: 0.3, knock: 0.12, hitcop: 0.5, fence: 0.4, hedge: 0.4, wall: 0.5 };   // fence, hedge and wall: smashed garden walls and fences (src/fences.js, src/props.js)
+  const GAIN = { yeet: 0.7, chain: 0.15, knock: 0.45, hitcop: 1.1, steal: 2, fence: 0.08, hedge: 0.06, wall: 0.2 }, LIMIT = { yeet: 0.3, chain: 0.3, knock: 0.12, hitcop: 0.5, fence: 0.4, hedge: 0.4, wall: 0.5 };   // fence, hedge and wall: smashed garden walls and fences (src/walls/fences.js, src/props/props.js)
   // shaking them off (4 Dec 2026, the owner: it almost never goes down): out of sight for HIDE_S seconds, then the heat falls by COOL_RATE a second (five sirens in 20 s)
   const HIDE_S = 3, COOL_RATE = 0.25;
   const MINOR = new Set(['market', 'sidewalk', 'fence', 'hedge', 'wall']);   // mess that adds heat but does not give you away
@@ -101,10 +101,10 @@ export function createPolice(env, T) {
     const lim = LIMIT[kind];
     if (lim) { if (time - (lastAt[kind] ?? -9) < lim) return; lastAt[kind] = time; }
     const was = level(), add = amt ?? GAIN[kind] ?? 0.3; calmT = 0;
-    try { dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind, amt: add } })); } catch (e) { /* no events */ }   // the neighbourhood score listens too (src/danger.js)
+    try { dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind, amt: add } })); } catch (e) { /* no events */ }   // the neighbourhood score listens too (src/city/danger.js)
     heat = clamp(heat + add * HEAT_RATE, 0, 5);   // the level climbs slower than the chaos happens (the owner, 4 Nov); the neighbourhood score above still gets the full event
     if (kind === 'hitcop') heat = Math.max(heat, 1.6);
-    if (kind === 'steal') heat = Math.max(heat, 2.6);   // a patrol's own car taken from under it (src/traffic.js takeVehicle): three sirens at least
+    if (kind === 'steal') heat = Math.max(heat, 2.6);   // a patrol's own car taken from under it (src/traffic/traffic.js takeVehicle): three sirens at least
     if (!MINOR.has(kind)) { unseenT = 0; spotted(); }
     if (was <= 0 && level() > 0) { spotted(); startT = time + 4.5 + Math.random() * 3; }
     if (was < 3 && level() >= 3) engageAmbient();   // the patrol cars nearby join from three sirens (ESCALATION)
@@ -148,7 +148,7 @@ export function createPolice(env, T) {
   function pursuers() { const out = []; for (const v of vs) if (v.cop && v.cop.pursue && !v.cop.mob) out.push(v); return out; }
 
   // ---------- the picciotti: the quarter's own chase, the twin of the police (the owner, 22 Nov 2026) ----------
-  // While a quarter hunts you (five eyes, src/danger.js) scooters with two picciotti come out of its side streets, faster than the police in their own streets, and box the
+  // While a quarter hunts you (five eyes, src/city/danger.js) scooters with two picciotti come out of its side streets, faster than the police in their own streets, and box the
   // lapa in; stopped among them for a moment, it is the fermo at once. They never leave their quarter: at its border they brake, shout and turn back. Sent flying, they count
   // as no chaos. The police wait at the border of a quarter that hunts you (holdAtBorder below), so only one chase is ever on.
   const MOB_N = [5, 5, 6, 7, 8], MOB_NAMES = ['vespa', 'vespaB'];
@@ -188,7 +188,7 @@ export function createPolice(env, T) {
     for (const v of ms) {
       const c = v.cop, d = hyp(v.x - car.x, v.z - car.z);
       if (v.fly) continue;
-      // you on foot (src/brawl.js): the one who reaches you gets off and fights, and his scooter waits where he left it; back at the wheel, they are riders again
+      // you on foot (src/sciarra/brawl.js): the one who reaches you gets off and fights, and his scooter waits where he left it; back at the wheel, they are riders again
       if (c.off) { if (!car.onFoot) { T.ride(v); c.off = false; c.bestT = time; } else { close = true; continue; } }
       if (car.onFoot && d < 11 && los(v.x, v.z, car.x, car.z) && ms.filter(o => o.cop && o.cop.off).length < 4) {
         const variant = T.unride(v);
@@ -209,14 +209,14 @@ export function createPolice(env, T) {
       if (d < 18) close = true;
     }
     // boxed in: stopped (or crawling) with picciotti right by the lapa for a moment
-    if (car.onFoot) { caughtT = 0; return; }   // on foot it is the slapping that counts (src/brawl.js writes the gang's bar)
+    if (car.onFoot) { caughtT = 0; return; }   // on foot it is the slapping that counts (src/sciarra/brawl.js writes the gang's bar)
     if (near > 0 && sp < 3 && !(car.agl > 3)) { caughtT += dt * (near >= 2 ? 1.5 : 1); /* two or more on you: 2 s instead of 3 */ if (caughtT >= BOX_S) { caughtT = 0; dispatchEvent(new Event('pd-gang-catch')); } }
     else caughtT = Math.max(0, caughtT - dt * 0.7);
     gang.box = Math.min(1, caughtT / BOX_S); gang.close = close;
   }
   // the police do not go into a quarter that is hunting you: they stop at its border and wait, and pick you up again when you come out
   function holdAtBorder(v, nx, nz) { return mobArea >= 0 && areaId(nx, nz) === mobArea; }
-  // and no car or scooter drives into the sea (a lapa on floats does, and the canotti, src/police-canotti.js, go after it): a step onto water is refused as a border is, unless it
+  // and no car or scooter drives into the sea (a lapa on floats does, and the canotti, src/police/police-canotti.js, go after it): a step onto water is refused as a border is, unless it
   // is already on water (a quay, a bridge) and the step does not take it deeper
   function holdAtSea(v, nx, nz) { return onWater(nx, nz) && (!onWater(v.x, v.z) || sea.shoreAt(nx, nz) >= sea.shoreAt(v.x, v.z)); }
 
@@ -225,7 +225,7 @@ export function createPolice(env, T) {
     const sp = hyp(car.vx, car.vz), fx = sp > 2 ? car.vx / sp : Math.sin(car.th), fz = sp > 2 ? car.vz / sp : Math.cos(car.th), rx = -fz, rz = fx, lead = clamp(sp * 0.7, 0, 14);
     const k = c.slot % 4, side = k === 1 ? 1 : -1;
     if (k === 0) { c.tx = car.x + fx * (3 + lead * 0.4); c.tz = car.z + fz * (3 + lead * 0.4); }   // cuts in right in front
-    else if (k === 3) { c.tx = car.x + fx * 0.5; c.tz = car.z + fz * 0.5; }   // rams the lapa: they are heavier than it (src/traffic.js collidePlayer), so it gets shoved
+    else if (k === 3) { c.tx = car.x + fx * 0.5; c.tz = car.z + fz * 0.5; }   // rams the lapa: they are heavier than it (src/traffic/traffic.js collidePlayer), so it gets shoved
     else { c.tx = car.x + rx * side * 1.6 + fx * (0.3 + lead * 0.25); c.tz = car.z + rz * side * 1.6 + fz * (0.3 + lead * 0.25); }   // tight at its sides
   }
   function slotTarget(c) {
@@ -268,14 +268,14 @@ export function createPolice(env, T) {
     c.stuckT = v.v < 1 && d > 10 ? c.stuckT + dt : 0;
   }
 
-  // ---------- the canotti (src/police-canotti.js) ----------
+  // ---------- the canotti (src/police/police-canotti.js) ----------
   const canotti = createCanotti({ scene: env.scene, car, sea, T, slotTarget, los, peds: () => peds });
   const heli = createHeli({ scene: env.scene, car, T, los, groundY: T.groundY, peds: () => peds });
 
   // ---------- HUD ----------
   const css = document.createElement('style');
   css.textContent = `
-  /* the police line is a part of the map capsule, src/ui.css, under the area, its diamonds and the gang row (src/danger-hud.js) */
+  /* the police line is a part of the map capsule, src/ui.css, under the area, its diamonds and the gang row (src/ui/danger-hud.js) */
   #pd-wanted { display: none; pointer-events: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 6px; margin-top: 5px;
     font-family: 'Racing Sans One','Barlow Condensed',Impact,sans-serif; color: #fff; }   /* the police line stands in the words column, right under the area and its diamonds, which it lines up with */
   #pd-wanted.on { display: flex; }
@@ -286,7 +286,7 @@ export function createPolice(env, T) {
   @keyframes pw-b1 { 0% { fill: #f08cb4; } 50% { fill: #1a1114; } } @keyframes pw-b2 { 0% { fill: #1a1114; } 50% { fill: #f08cb4; } }
   #pd-wanted .pw-t { font: 700 11px/1 'Barlow Condensed', system-ui, sans-serif; letter-spacing: .02em; color: #f5a9c9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* the condensed face: RIESTA AMMUCCIATU… does not fit beside the diamonds in Racing Sans One */
   #pd-wanted .pw-pips { display: flex; gap: 2px; flex: 0 0 auto; }
-  #pd-wanted .pw-pips i { width: 9px; height: 6px; border-radius: 5px 5px 1px 1px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.55); }   /* five sirens, the twin of the quarter's five eyes (src/danger-hud.js) */
+  #pd-wanted .pw-pips i { width: 9px; height: 6px; border-radius: 5px 5px 1px 1px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.55); }   /* five sirens, the twin of the quarter's five eyes (src/ui/danger-hud.js) */
   #pd-wanted .pw-pips i.f { background: #e8559a; box-shadow: 0 0 6px #ff4fa3, inset 0 0 0 1.5px #ffd1e6; }
   #pd-wanted .pw-bar { flex: 0 0 100%; height: 2px; margin-top: 3px; border-radius: 1px; background: rgba(255,255,255,.14); overflow: hidden; }   /* how close the escape is, under the line */
   #pd-wanted .pw-bar b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f5a9c9, #e8559a); transition: width .3s linear; }
@@ -299,7 +299,7 @@ export function createPolice(env, T) {
   #pd-busted.on.off { animation: pd-busted-out .2s ease-in forwards; pointer-events: none; }   /* sent away: a tap, a click, Enter or A on a pad, or its time is up */
   @keyframes pd-busted-out { to { opacity: 0; scale: .92; } }
   #pd-busted button { display: inline-flex; align-items: center; justify-content: center; min-width: 140px; min-height: 40px; margin: 10px 0 0; padding: 0 18px; border: 0; border-radius: 14px; cursor: pointer; color: #fff; font: 700 15px/1 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .08em; text-transform: uppercase; background: #f48fbc; color: #140c11; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); }
-  .hz-moment:has(#pd-busted.on) .ev-result { display: none; }   /* one moment at a time: src/hud.js */
+  .hz-moment:has(#pd-busted.on) .ev-result { display: none; }   /* one moment at a time: src/ui/hud.js */
   #pd-busted > * { transform: skewX(6deg); }
   @media (max-width: 900px) {   /* a phone: the column it sits in is only as wide as the gap between the bars, so the card hangs centred under the top HUD instead, at its own width */
     #pd-busted { position: absolute; left: 50%; top: calc(var(--mini) + 64px); width: max-content; max-width: 92vw; min-width: 0; transform: translateX(-50%) skewX(-6deg); }
@@ -314,7 +314,7 @@ export function createPolice(env, T) {
   const hud = document.createElement('div');
   hud.id = 'pd-wanted';
   hud.innerHTML = `<div class="pw-l"><svg class="pw-ico" viewBox="0 0 24 24"><g class="d"><path class="b1" d="M5 18a7 7 0 0 1 7-9v9z" fill="#f08cb4"/><path class="b2" d="M19 18a7 7 0 0 0-7-9v9z" fill="#1a1114"/></g><rect x="3" y="18" width="18" height="3" rx="1" fill="#e8559a"/><path d="M12 2v3M4.5 5.5l2 2M19.5 5.5l-2 2" stroke="#f5a9c9" stroke-width="1.6" stroke-linecap="round"/></svg><div class="pw-t"></div></div><div class="pw-pips"><i></i><i></i><i></i><i></i><i></i></div><div class="pw-bar"><b></b></div>`;
-  // the map capsule (src/ui.css, #pd-card): the area and its danger and the gang row (src/danger-hud.js) always in the words column (#pd-info), the police line across its bottom only when the police care
+  // the map capsule (src/ui.css, #pd-card): the area and its danger and the gang row (src/ui/danger-hud.js) always in the words column (#pd-info), the police line across its bottom only when the police care
   const dangerHud = createDangerHud(car);
   document.getElementById('pd-info').append(...dangerHud.els, hud);
   // the words of the police line: the one place to change them
@@ -415,7 +415,7 @@ export function createPolice(env, T) {
     const lv = level(), sp = hyp(car.vx, car.vz);
     mobTick(dt, sp);
     // chaos that comes from driving rather than from a single hit
-    if (sp > 6.5 && peds && busted <= 0 && grace <= 0 && !(car.agl > 3)) {   // (not up in the air: wings, src/vehicle-air.js)
+    if (sp > 6.5 && peds && busted <= 0 && grace <= 0 && !(car.agl > 3)) {   // (not up in the air: wings, src/player/vehicle-air.js)
       if (peds.near(car.x, car.z, 11) >= 5) chaos('market', 0.45 * dt);   // a quarter of what it was (22 Nov 2026): a few seconds on a pavement filled the sirens
       if (raisedMask(car.x, car.z) && peds.near(car.x, car.z, 6) >= 2) chaos('sidewalk', 0.3 * dt);
     }
@@ -442,7 +442,7 @@ export function createPolice(env, T) {
     if (heat > 0 && level() === 0 && !armed) { if (calmT > LET_GO_AFTER) heat = Math.max(0, heat - dt * LET_GO); for (const v of ps) disengage(v); }   // the small offence fades: no 'SEMINATI!', nobody chased you
     else if (heat > 0) {
       if (seen) { unseenT = 0; armed = true; } else if (mobArea >= 0) { /* the police wait at the border: the heat waits with them */ } else { unseenT += dt; if (unseenT > HIDE_S && (armed || time > startT + 15)) heat -= dt * COOL_RATE; } // cops that never found you let the heat go too
-      if (heat <= 0) { const chased = armed; heat = 0; armed = false; toastT = 2.6; dispatchEvent(new CustomEvent('pd-escaped', { detail: { chased } }));   // chased: a patrol had you in sight at some point (src/goals.js pays Seminati only then)
+      if (heat <= 0) { const chased = armed; heat = 0; armed = false; toastT = 2.6; dispatchEvent(new CustomEvent('pd-escaped', { detail: { chased } }));   // chased: a patrol had you in sight at some point (src/progress/goals.js pays Seminati only then)
         sfx('cool'); for (const v of ps) disengage(v); }
     }
     // box in: close cops with a line of sight leave the road graph and take a slot around the lapa
@@ -482,7 +482,7 @@ export function createPolice(env, T) {
       nextPatrol = time + (25 + Math.random() * 30) * PF;
       let n = 0; for (const v of vs) if (v.cop) n++;
       stat.rolls++;
-      if (Math.random() < PATROL[dangerAt(car.x, car.z) - 1]) {   // fewer patrols the more dangerous the area (src/danger.js)
+      if (Math.random() < PATROL[dangerAt(car.x, car.z) - 1]) {   // fewer patrols the more dangerous the area (src/city/danger.js)
         stat.passes++;
         if (n < 2) { const v = T.spawnCop(Math.random() < 0.5 ? 'polizia' : 'carab', 90, 200); if (v) { makeCop(v, false); stat.spawns++; } }
       }
@@ -503,8 +503,8 @@ export function createPolice(env, T) {
     }
   }
 
-  // a blessing at the shrine of Santa Rosalia (src/friend-stops.js): the chase is over and the neighbourhoods forget what you did
-  // an on-foot job is on (src/job-civic.js 'pd-police-quiet' { on }): no chase while it runs, it would only confuse (the owner, 6 Dec 2026)
+  // a blessing at the shrine of Santa Rosalia (src/events/friend-stops.js): the chase is over and the neighbourhoods forget what you did
+  // an on-foot job is on (src/jobs/job-civic.js 'pd-police-quiet' { on }): no chase while it runs, it would only confuse (the owner, 6 Dec 2026)
   let quiet = false;
   addEventListener('pd-police-quiet', e => { quiet = !!e.detail?.on; if (quiet) { heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0; toastT = 0; for (const v of pursuers()) disengage(v); } });
   addEventListener('pd-blessed', () => { heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0; toastT = 0; grace = Math.max(grace, 5); for (const v of pursuers()) disengage(v); resetTrouble(); });

@@ -1,6 +1,6 @@
-// City landmarks, batch O: three Palermo churches drawn from reference photos. Registered in src/landmarks-city.js as BATCH_O.
+// City landmarks, batch O: three Palermo churches drawn from reference photos. Registered in src/landmarks/landmarks-city.js as BATCH_O.
 // Chiesa di Terrasanta (w45407453) is not in this batch: no photograph of its exterior was found on Wikimedia Commons (searched by name and in the Palermo church categories; the only hits are a Bordighera church
-// and the district map). It was built later, from Mapillary frames, in src/lmc-batchR.js.
+// and the district map). It was built later, from Mapillary frames, in src/landmarks/batches/lmc-batchR.js.
 // Reference photos (Wikimedia Commons, looked at, nothing copied; only proportions and colours read):
 //  San Gioacchino all'Olivella: "San Gioacchino all'Olivella.jpg" (the whole front from the street). Read: a narrow front of golden calcarenite in two orders. Lower order: a rusticated corner pilaster each side with a Corinthian capital,
 //  a second pilaster inside it, a framed double door of panelled wood under a triangular pediment, an oval relief of the saint in clouds over it, a broken segmental pediment as the lower entablature. Upper order narrower: pilasters, one framed window,

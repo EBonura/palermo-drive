@@ -1,6 +1,6 @@
 // Round 2 landmarks, batch X2: the Norman chapel of the Santissima Trinità alla Zisa with the church beside it, sheds and entrance sign of the Cantieri Culturali alla Zisa, the gas holder off
 // Via Giuseppe La Villa, the Torre Sperlinga, the old Stazione Lolli, the grandstand of the Ippodromo della Favorita, the Velodromo Paolo Borsellino and the gate of the Cimitero dei Rotoli.
-// Registered through src/lmc-r2.js. Photos were only looked at, nothing is copied. Frame F per place: origin on the ground in front of the named face, +z out of that face, local x to the right seen from outside.
+// Registered through src/landmarks/round2/lmc-r2.js. Photos were only looked at, nothing is copied. Frame F per place: origin on the ground in front of the named face, +z out of that face, local x to the right seen from outside.
 // Sizes along the walls come from the footprints (SITR 2013 orthophoto used to check them); heights were read from the photos, so treat them as good to about half a metre to a metre unless said otherwise.
 //
 // Santissima Trinità alla Zisa (w279323274 church, w279329954 chapel), front to the east. Commons "Cappella della Santissima Trinità alla Zisa Exterior.jpg" and "... Total.jpg" (2024),

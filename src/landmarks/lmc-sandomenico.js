@@ -1,4 +1,4 @@
-// City landmark: the Chiesa di San Domenico (Piazza San Domenico, the Pantheon of the illustrious Palermitans). Registered in src/landmarks-city.js.
+// City landmark: the Chiesa di San Domenico (Piazza San Domenico, the Pantheon of the illustrious Palermitans). Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w49754802 (a stepped lidar outline, which left the church a blank brown block with slit windows).
 // Frame F: origin on the ground at the middle between the two tower axes, +z out of the front (west-south-west, onto the piazza), +x towards the south-south-east (to the right seen from the piazza).
 // Measured from the footprint and the lidar parts (the two towers stand at the ends of a front about 39 m wide; the nave runs 66 m back from it; the roof stands about 31 m above the lidar ground).
@@ -8,7 +8,7 @@
 // and in two pairs round the upper window, each pair under its own forward piece of the entablature; a big green door under a white relief, a smaller door with a grated window over it in each side bay; upper
 // niches with white statues, statues on pedestals in front of the towers, a balustrade each side of a tall crown with two shoulders, a niche with a statue and a broken curved pediment under an iron cross;
 // the two towers above it: a stage with a sundial, a bell arch, a cornice with finials, a smaller stage, a bulb cap of ochre and white, a green ball.
-// NO main dome: the roof is a plain gable (tiles) behind the front. The column of the Immacolata in the square is drawn by src/lmc-monuments.js.
+// NO main dome: the roof is a plain gable (tiles) behind the front. The column of the Immacolata in the square is drawn by src/landmarks/lmc-monuments.js.
 // Not verified: heights (read off the photos by eye), the carving and the statues (white silhouettes), the flanks and back, the clock faces, the tile colour.
 import * as THREE from 'three';
 import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, balus } from './lmc-kit.js';

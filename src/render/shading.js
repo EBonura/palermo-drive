@@ -5,7 +5,7 @@ import * as THREE from 'three';
 const C = THREE.ShaderChunk;
 export const SHADE = new URLSearchParams(location.search).get('shade') !== 'off';
 export const CHUNKS0 = { lights_fragment_begin: C.lights_fragment_begin, lights_fragment_maps: C.lights_fragment_maps, shadowmap_pars_fragment: C.shadowmap_pars_fragment };   // for tools/perf/probe.js: the picture as it was
-// The sky's reflection map only varies with height (src/daynight.js bakes a gradient), so what a surface gets from it follows from the height of its normal. The two cube map lookups per pixel, the dearest thing left in a
+// The sky's reflection map only varies with height (src/environment/daynight.js bakes a gradient), so what a surface gets from it follows from the height of its normal. The two cube map lookups per pixel, the dearest thing left in a
 // rough wall or street, become a little sum over these three: daynight.js writes the numbers into a LightProbe (three's one uniform that every lit material already has) each time it bakes. A rough surface's reflection is that same value.
 // Weights on the gradient's three colours (horizon, zenith, below), measured from the bake: they sum to 1, and the fit is exact on floors, walls and ceilings, within 1 % of each weight anywhere else.
 const W = { h: [0.3028, 0.09395, -0.16565], z: [0.2848, 0.3825, 0.0988], b: [0.4117, -0.4768, 0.0671] };
@@ -24,7 +24,7 @@ if (SHADE) {
     .replace(/\( directLight\.visible && receiveShadow \)/g, '( lightOn && receiveShadow )')
     .replace(/RE_Direct\( directLight,/g, 'if ( lightOn ) RE_Direct( directLight,')
     .replace('irradiance += getLightProbeIrradiance( lightProbe, geometryNormal );', '')
-    // A dark lamp or headlight (src/daynight.js keeps its three lights in the scene all day at intensity 0, so that dusk compiles nothing) is skipped whole, before its direction,
+    // A dark lamp or headlight (src/environment/daynight.js keeps its three lights in the scene all day at intensity 0, so that dusk compiles nothing) is skipped whole, before its direction,
     // distance and falloff are worked out for the pixel: three only finds it dark after all of that. The branch is on a uniform, the same for every pixel of the frame.
     .replace(/((point|spot)Light = \2Lights\[ i \];)([\s\S]*?RE_Direct\( directLight,[^\n]*\n)/g, '$1\n\t\tif ( $2Light.color != vec3( 0.0 ) ) {$3\t\t}\n');
   C.lights_fragment_maps = C.lights_fragment_maps

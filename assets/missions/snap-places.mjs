@@ -1,4 +1,4 @@
-// Bakes src/event-routes.js from src/event-places.js and assets/missions/lines.js, using the world tiles (world/tiles/*.json).
+// Bakes src/events/event-routes.js from src/events/event-places.js and assets/missions/lines.js, using the world tiles (world/tiles/*.json).
 //   node assets/missions/snap-places.mjs            (about a minute; prints the resolved places)
 // For every event place: the nearest drivable road point (and the road's direction, width and name), the baked taxi routes, the hunt items and the
 // hunt items of every food place (ten, close together: the scooter chase was taken out), and the race tracks. Nothing here runs in the game.
@@ -100,7 +100,7 @@ for (const u of URGENT) {
 }
 
 // ---- the rave missions: the centro sociale, the rave site, Via Cipressi; the route between them; the leaves around Via Cipressi
-// The dance floor is off the road, in the woods of Monte Pellegrino (src/rave-ground.js): its track leaves the forest service road Via Padre Ennio Pintacuda (a branch of Via Pietro
+// The dance floor is off the road, in the woods of Monte Pellegrino (src/events/rave-ground.js): its track leaves the forest service road Via Padre Ennio Pintacuda (a branch of Via Pietro
 // Bonanno; a service road in the tiles, so not in the plain drivable network: the rave legs use a network that has it added) at RAVE.access (the road point 'rave:mouth', dropped from
 // the output) and runs straight to the middle of the floor. The place of the missions, SNAP['rave:site'], is on the floor, 7 m short of its middle on the track's axis, looking along
 // the track; the baked routes run on the road to the mouth and then up the track to it.
@@ -154,7 +154,7 @@ delete SNAP['rave:mouth'];
 
 // ---- the landfill mission (docs/discarica.md): the caller on Via Bellolampo, the road up to the landfill, the gate, the track to the rim of the pit.
 // The landfill's roads are unnamed service roads of the tiles (not in the plain drivable network, but with street polygons under them, so the game builds them): the bake uses a network that
-// has the service roads of the landfill added (extraFn). The track from the service road to the pit is the game's own (src/discarica-ground.js TRACK): the baked line runs on the road to the mouth
+// has the service roads of the landfill added (extraFn). The track from the service road to the pit is the game's own (src/events/discarica-ground.js TRACK): the baked line runs on the road to the mouth
 // (DUMP.access, the bend of the service road the track leaves, SNAP['dump:mouth'] with the direction of travel back down the road, for the lift that takes the lapa out of the pit) and then straight
 // along the track to a point 6 m short of the rim (SNAP['dump:rim']).
 {
@@ -163,7 +163,7 @@ delete SNAP['rave:mouth'];
   const a = (() => { const [x, z] = proj(DUMP.start.lat, DUMP.start.lon), s = snap(netLAll, x, z, { name: DUMP.start.onStreet, anyComp: true }); SNAP['dump:start'] = [r1(s.x), r1(s.z), r2(s.dx), r2(s.dz), s.w, s.n || '']; report.push({ id: 'dump:start', road: s.n, off: Math.round(s.d), x: r1(s.x), z: r1(s.z) }); return s; })();
   const [mx, mz] = proj(DUMP.access.lat, DUMP.access.lon), m = snap(netL, mx, mz, { anyComp: true }), [cx, cz] = proj(DUMP.site.lat, DUMP.site.lon);
   const na = nodeNear(netL, snap(netL, a.x, a.z, { anyComp: true })), nb = nodeNear(netL, m), p = route(netL, na, nb);
-  const rimP = [cx - 42 - 6, cz];   // HA = 42 in src/discarica-ground.js
+  const rimP = [cx - 42 - 6, cz];   // HA = 42 in src/events/discarica-ground.js
   if (p) {
     const R = pts(netL, p), P = [[a.x, a.z], ...R, [m.x, m.z], rimP], L = plen(P), prev = R.length > 1 ? R[R.length - 2] : [a.x, a.z], tx = prev[0] - m.x, tz = prev[1] - m.z, tl = Math.hypot(tx, tz) || 1;
     { const q = P[1], l = Math.hypot(q[0] - a.x, q[1] - a.z) || 1; SNAP['dump:start'][2] = r2((q[0] - a.x) / l); SNAP['dump:start'][3] = r2((q[1] - a.z) / l); }   // the lapa stands facing the way of the route
@@ -175,7 +175,7 @@ delete SNAP['rave:mouth'];
   } else { ROUTES['dump'] = []; console.log('dump NO ROUTE'); }
 }
 
-// ---- Fratelli La Penna (src/event-penna.js): the brothers' spot in front of the Teatro Massimo, no route (the chase is on foot, wherever the lapa goes)
+// ---- Fratelli La Penna (src/events/event-penna.js): the brothers' spot in front of the Teatro Massimo, no route (the chase is on foot, wherever the lapa goes)
 // The paving in front of the steps is a pedestrian way in the tiles: it is snapped in a network with the ways of that name added.
 { const netP = loadNet({ extra: new RegExp('^' + PENNA.onStreet + '$'), built: false }), [x, z] = proj(PENNA.lat, PENNA.lon), s = snap(netP, x, z, { name: PENNA.onStreet }); SNAP['penna:' + PENNA.id] = [r1(s.x), r1(s.z), r2(s.dx), r2(s.dz), s.w, s.n || '']; report.push({ id: 'penna:' + PENNA.id, road: s.n, off: Math.round(s.d), x: r1(s.x), z: r1(s.z) }); }
 
@@ -252,7 +252,7 @@ for (const r of RACES) {
   SNAP['race:' + r.id] = [r1(S[0][0]), r1(S[0][1]), r2((S[1][0] - S[0][0]) / Math.hypot(S[1][0] - S[0][0], S[1][1] - S[0][1])), r2((S[1][1] - S[0][1]) / Math.hypot(S[1][0] - S[0][0], S[1][1] - S[0][1])), w, r.road || 'Viale delle Scienze'];
 }
 
-const out = `// GENERATED by assets/missions/snap-places.mjs from src/event-places.js and the world tiles. Do not edit by hand: edit event-places.js and run the script again.
+const out = `// GENERATED by assets/missions/snap-places.mjs from src/events/event-places.js and the world tiles. Do not edit by hand: edit event-places.js and run the script again.
 // SNAP[id] = [x, z, dx, dz, width, road name]: the drivable road point of a place, with the road direction.
 // ROUTES[id] = [[destination id, length m, flat x,z polyline], ...]: baked taxi routes (the guide arrow follows them).
 // HUNT[food id] = { hunt: flat x,z of the lost items }.
@@ -264,4 +264,4 @@ export const TRACKS = ${JSON.stringify(TRACKS)};
 `;
 fs.writeFileSync(path.join(ROOT, 'src/events/event-routes.js'), out);
 fs.writeFileSync('/private/tmp/claude-501/palermo-events/resolved.json', JSON.stringify(report, null, 1));
-console.log('wrote src/event-routes.js', (out.length / 1024).toFixed(0) + ' KB');
+console.log('wrote src/events/event-routes.js', (out.length / 1024).toFixed(0) + ' KB');

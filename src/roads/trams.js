@@ -162,7 +162,7 @@ function startTrams() {
   });
   meshes.instanceColor.needsUpdate = true; meshes.count = mi;
   // The trams are spread over the whole city and the mesh is never culled as one: a box per tram, kept where it is drawn, lets the street-canyon culling
-  // (src/engine-lean.js, userData.leanMover, as for the boats in src/sea.js) leave the draw out when no tram can be seen from where the car is.
+  // (src/render/engine-lean.js, userData.leanMover, as for the boats in src/environment/sea.js) leave the draw out when no tram can be seen from where the car is.
   geo.computeBoundingSphere(); reach = geo.boundingSphere.center.length() + geo.boundingSphere.radius;
   meshes.userData.leanMover = { box: [0, 0, 0, 0, 0, 0], parts: new Float32Array(trams.length * 6) };
   const other = pi => pats.findIndex((q, j) => j !== pi && q.line === pats[pi].line);
@@ -176,7 +176,7 @@ let car0 = null;
 function stepTrams(dt, pats, other) {
   for (const T of trams) {
     const pt = T.pt;
-    if (T.dwell > 0) { T.dwell -= dt; T.v = 0; if (T.dwell <= 0) { T.next = pt.stops.findIndex(st => st.s > T.s + 5); T.bell = true; } continue; }   // (bell: it rings as it leaves, src/ambience.js)
+    if (T.dwell > 0) { T.dwell -= dt; T.v = 0; if (T.dwell <= 0) { T.next = pt.stops.findIndex(st => st.s > T.s + 5); T.bell = true; } continue; }   // (bell: it rings as it leaves, src/audio/ambience.js)
     if (T.hold > 0) { T.hold -= dt; T.v = Math.max(0, T.v - 6 * dt); }
     else {
       let vt = SPEED;
@@ -226,7 +226,7 @@ function writeInstances() {
 const R_CAR = 0.78, R_TRAM = 1.5;
 function collideTrams(car) {
   car0 = car;
-  if (car.agl > 3) return;   // flying over it (src/vehicle-air.js)
+  if (car.agl > 3) return;   // flying over it (src/player/vehicle-air.js)
   const sn = Math.sin(car.th), cs = Math.cos(car.th);
   for (const T of trams) {
     place(T, 0);
@@ -251,7 +251,7 @@ function collideTrams(car) {
   }
 }
 export const tramStats = () => ({ trams: trams.length });
-// The tram nearest to (x, z), for its sound (src/ambience.js): out = { d, x, z, v, bell }. bell is true once for a tram that has just left a stop within 110 m.
+// The tram nearest to (x, z), for its sound (src/audio/ambience.js): out = { d, x, z, v, bell }. bell is true once for a tram that has just left a stop within 110 m.
 export function tramNear(x, z, out) {
   out.d = 1e9; out.bell = false; let bd = 1e18;
   for (const T of trams) {

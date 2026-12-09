@@ -1,4 +1,4 @@
-// Route check: can the car really drive the pink guidance line of every mission? (src/route-guide.js, src/event-routes.js)
+// Route check: can the car really drive the pink guidance line of every mission? (src/guide/route-guide.js, src/events/event-routes.js)
 //
 //   /private/tmp/claude-501/withbrowser.sh node tools/route-check/check.mjs [--root dist] [--only <regexp on leg id>] [--drive N] [--drive-only <regexp>] [--src <checkout>] [--no-returns] [--no-replans] [--out dir]
 //
@@ -36,10 +36,10 @@ fs.mkdirSync(OUT, { recursive: true });
 // ---- thresholds
 export const CFG = {
   STEP: 2,            // m between samples
-  CAR_R: 0.74,        // half width of the lapa (R in src/vehicle.js)
+  CAR_R: 0.74,        // half width of the lapa (R in src/player/vehicle.js)
   MARGIN: 0.10,       // a wall closer than CAR_R + MARGIN to the line blocks it
   OFFROAD_RUN: 5,     // m of non-road before it counts
-  LEVEL_STEP: 1.2,    // m of height change in one 2 m step (the car steps up onto a deck at most 1.2 m above it: hooks.level in src/bridges.js)
+  LEVEL_STEP: 1.2,    // m of height change in one 2 m step (the car steps up onto a deck at most 1.2 m above it: hooks.level in src/roads/bridges.js)
   STRAYS: [0.25, 0.5, 0.75],
   NARROW: 1.5,        // m of free travel for the car centre below which a stretch is reported as narrow (a warning)
   FENCE_GAP: 0,       // m: a fence or stall across the line with no gap narrower than this fails. 0: a fence is only a warning. With 1.0 the drives showed it too strict: 7 of 9 drives through fence-only lines went through (the panel breaks above 2.6 m/s); the two that stopped were slow starts

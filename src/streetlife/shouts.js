@@ -2,7 +2,7 @@
 // Other modules call env.shout(x, y, z, text?, follow?) when the lapa hits someone. (x, y, z) is the
 // speaker's head; the balloon's tail points at it. follow, if given, returns the current head position
 // ({x, y, z} or null once the speaker is gone) so the balloon stays on someone who dodges or goes flying.
-// opts.crowd: a fan in the stands of the Barbera (src/stadium.js): a smaller balloon with its own cap and a pool of elements, so a stand full of them never pushes the street's out.
+// opts.crowd: a fan in the stands of the Barbera (src/stadium/stadium.js): a smaller balloon with its own cap and a pool of elements, so a stand full of them never pushes the street's out.
 import * as THREE from 'three';
 import { vp } from '../core/viewport.js';
 import { areaAt } from '../city/danger.js';
@@ -69,14 +69,14 @@ const ZEN_LINES = ['Cutiaḍḍu? Pistuala?'], MARKET_LINES = ['Si sta muriannu 
 const MONDELLO_LINES = ['Buongioinno da Mondello!', 'Un cci nné! Un cci nné!', 'Coccobellooooooo', "Chessobelle polla’, pollancheeee!"];
 let hourNow = 12;
 addEventListener('pd-time', e => { if (Number.isFinite(e.detail?.hour)) hourNow = e.detail.hour; });
-export function placeLine(x, z, sand) {   // sand: the spot is on a beach (the crowd knows, src/pedestrians.js); only then Mondello's lines
+export function placeLine(x, z, sand) {   // sand: the spot is on a beach (the crowd knows, src/streetlife/pedestrians.js); only then Mondello's lines
   const of = L => L[(Math.random() * L.length) | 0], area = areaAt(x, z);
   if (area === 'ZEN') return of(ZEN_LINES);
   if (sand && area === 'Mondello' && hourNow > 6.5 && hourNow < 20.5) return of(MONDELLO_LINES);
   if (hourNow > 6.5 && hourNow < 20.5) for (const m of MARKETS) if ((x - m.cx) ** 2 + (z - m.cz) ** 2 < (m.r * 0.7) ** 2) return of(MARKET_LINES);
   return null;
 }
-// Said now and then by someone the lapa sends flying, or who leaps out of its way (src/pedestrians.js). Owner's line, as written.
+// Said now and then by someone the lapa sends flying, or who leaps out of its way (src/streetlife/pedestrians.js). Owner's line, as written.
 export const FLEW = 'Minchia vulavu';
 
 const LIFE = 2.4, MAX = 3, COOLDOWN = 0.7;
@@ -84,7 +84,7 @@ const LIFE = 2.4, MAX = 3, COOLDOWN = 0.7;
 // at most MAX at once, one per speaker, a short gap between new ones once two are up, none from far away,
 // and when the screen is full a nearer speaker takes the place of the farthest one (a farther one just waits).
 const GAP = 0.45, FAR = 70, SAME = 2.5;
-// How big the balloons are drawn: the player's choice in Options (src/ui.js sends 'pd-balloon' with 's', 'm' or 'l'). Medium is the size they had until early Nov 2026.
+// How big the balloons are drawn: the player's choice in Options (src/ui/ui.js sends 'pd-balloon' with 's', 'm' or 'l'). Medium is the size they had until early Nov 2026.
 const SIZES = { s: 0.72, m: 1, l: 1.4 }; let SIZE = SIZES.m;   // one step smaller all round since 21 Nov 2026 (the owner): Large is the old Medium, Medium the old Small, Small new
 addEventListener('pd-balloon', e => { SIZE = SIZES[e.detail] || SIZES.m; });
 // How see-through they are (Options, 'pd-balloon-alpha' with 0 to 0.8): the opacity of every balloon is multiplied by 1 minus it.
@@ -123,7 +123,7 @@ export function createShouts(camera, blocked = () => false) {   // blocked(): a 
     const pax = !!opts?.pax, crowd = !!opts?.crowd;
     if (blocked()) return;
     if (focused && !pax) return;
-    if (!pax && !crowd && nearAlbero(x, z)) return;   // nobody yells or swears at the Albero Falcone (src/albero-falcone.js)
+    if (!pax && !crowd && nearAlbero(x, z)) return;   // nobody yells or swears at the Albero Falcone (src/landmarks/albero-falcone.js)
     if (pax) for (let i = live.length - 1; i >= 0; i--) if (live[i].pax) drop(i);
     // Random insults are rate-limited so a pile-up doesn't fill the screen; scripted lines (the wheelchair
     // miracle, vendors, tourists) always show.
@@ -186,7 +186,7 @@ export function createShouts(camera, blocked = () => false) {   // blocked(): a 
       if (behind !== s.behind) { s.behind = behind; s.el.style.display = behind ? 'none' : ''; }   // (the style is written only when it changes: a balloon standing still on the screen costs the page nothing)
       if (behind) continue;
       if (s.h === undefined) { s.h = s.el.offsetHeight; s.w = s.el.offsetWidth; }   // read once per balloon
-      const x = (v.x + 1) / 2 * w, y = Math.max((h < 520 ? 110 : 96) + s.h, (1 - v.y) / 2 * h);   // the whole balloon stays under the top band, which belongs to the HUD's zones (src/hud.js)
+      const x = (v.x + 1) / 2 * w, y = Math.max((h < 520 ? 110 : 96) + s.h, (1 - v.y) / 2 * h);   // the whole balloon stays under the top band, which belongs to the HUD's zones (src/ui/hud.js)
       const pop = Math.min(1, s.t / 0.12), fade = Math.min(1, (s.life - s.t) / 0.3);
       // Sit beside the speaker, on the side away from the screen centre, so the face and the road stay
       // visible; the side is chosen once so the balloon doesn't flip while it follows them.

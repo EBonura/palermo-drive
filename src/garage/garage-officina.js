@@ -1,9 +1,9 @@
-// The first garage: a backstreet officina in Palermo. Owned by the driving work. Built by src/garage-scene.js (the list of garages lives there).
+// The first garage: a backstreet officina in Palermo. Owned by the driving work. Built by src/garage/garage-scene.js (the list of garages lives there).
 // An old ground-floor workshop: roller shutter half up with the street light coming in, a workbench with a radio, a pegboard of tools,
 // stacked tyres, a Santa Rosalia picture, a calendar, a Vespa in the corner. Everything is drawn in code (canvas textures, vertex colours)
-// and lit by baking the light into the vertices (src/garage-kit.js), so only the vehicle on the turntable costs real lighting.
+// and lit by baking the light into the vertices (src/garage/garage-kit.js), so only the vehicle on the turntable costs real lighting.
 //
-// A room builder returns what src/garage-scene.js needs:
+// A room builder returns what src/garage/garage-scene.js needs:
 //   { group, extras, turntable, platform, top, radius, cam, bounds, lights, env(x, y, z), exposure, update(sec, dt), onLook(look), tris, texKB, dispose() }
 //   group: the static room; turntable: a Group at the origin the scene turns, vehicle goes on its top (y = top); platform: the part of it the scene scales to the vehicle's size (radius is the size at scale 1);
 //   cam: { az } where the camera stands (angle from +z, radians); bounds: the box the camera stays in; lights: real lights for the vehicle.
@@ -344,7 +344,7 @@ export function buildOfficina({ vehicle, day = true } = {}) {
     corner.root.position.set(2.75, 0, -3.35); corner.root.rotation.y = -0.85; corner.pose({}); extras.add(corner.root);
   }
 
-  // the two friends: the mechanic at the bench and the other one in the light of the door (pixel-art billboards, see src/garage-friends.js)
+  // the two friends: the mechanic at the bench and the other one in the light of the door (pixel-art billboards, see src/garage/garage-friends.js)
   const friends = createFriends({ tint: (x, z, o) => light({ x, y: 1.0, z }, { x: 0, y: 0.2, z: 0.98 }, o), day }); extras.add(friends.group);
 
   let texKB = 0;

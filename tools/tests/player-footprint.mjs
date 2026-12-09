@@ -1,4 +1,4 @@
-// The player's footprint as the traffic meets it (src/player-footprint.js, read in src/traffic.js collidePlayer and circGap).
+// The player's footprint as the traffic meets it (src/player/player-footprint.js, read in src/traffic/traffic.js collidePlayer and circGap).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FOOT, footprintOf } from '../../src/player/player-footprint.js';
@@ -7,7 +7,7 @@ import { FOOT, footprintOf } from '../../src/player/player-footprint.js';
 assert.deepEqual([FOOT.r, [...FOOT.a], FOOT.reach, FOOT.hl, FOOT.hw, FOOT.iy], [0.74, [0.72, -0.72], 2.6, 1.5, 0.75, 1.7]);
 for (const p of [undefined, {}, { R: 0.8, AXLE: 0.95 }, { R: 0.64, AXLE: 0.58, probes: [1, -1] }]) assert.equal(footprintOf(p), FOOT);
 
-// the presets of src/vehicle.js itself: only the lorry and the city bus have their own
+// the presets of src/player/vehicle.js itself: only the lorry and the city bus have their own
 const src = readFileSync(new URL('../../src/player/vehicle.js', import.meta.url), 'utf8');
 const a = src.indexOf('const PRESET = {'), b = src.indexOf('\n};', a) + 3;
 assert.ok(a >= 0 && b > a, 'PRESET found');

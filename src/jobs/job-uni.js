@@ -3,7 +3,7 @@
 // A job is a list of steps: a place, and what it takes there (drive: stop in the ring; foot: stand in the ring out of the vehicle). One clock for each step, started when the step starts;
 // pay is final euro. Offered only within NEAR metres of the campus. Nothing is built or drawn but the missions' own beacon.
 // The words are DRAFTS, not yet passed by the owner.
-// setup(X): called once by src/jobs.js. Test link: ?call=uni, &uni=tesi|caffe|appello|parcheggio|pacco
+// setup(X): called once by src/jobs/jobs.js. Test link: ?call=uni, &uni=tesi|caffe|appello|parcheggio|pacco
 const CAMPUS = [-1180, 1300], NEAR = 900, LEASH_R = 900, HOLD = 0.8, FOOT_R = 4.5, CAR_R = 9;
 const FOOT_V = 2.6, CAR_V = 2.8, CAR_MIN = 180, SLACK = 35;   // m/s along the straight line for the clock: the campus one-ways make a drive much longer than that line
 const COL = '#9fd36b', DONE_T = 4.2;

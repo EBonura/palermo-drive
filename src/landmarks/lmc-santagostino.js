@@ -1,4 +1,4 @@
-// City landmark: the Chiesa di Sant'Agostino (Via Sant'Agostino, Capo market side). Registered in src/landmarks-city.js.
+// City landmark: the Chiesa di Sant'Agostino (Via Sant'Agostino, Capo market side). Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w49786078 (a lidar outline whose 32 to 38 m height comes from the neighbours, which left a tall blank block):
 // the footprint prism up to the aisle roofs, the raised nave with a gable roof of tiles, and a painted Gothic front in honey limestone with a large pointed portal, a pediment over it and a rose window.
 // (stepped front outline: low aisle shoulders, a raised nave front under a gable)

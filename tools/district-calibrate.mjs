@@ -1,5 +1,5 @@
 // Storey histograms from the lidar-measured buildings of each zone, by footprint class (s < 100 m2, m 100 to 300, l > 300).
-// node tools/district-calibrate.mjs periph rural tn        prints the `flA` literal for src/districts.js
+// node tools/district-calibrate.mjs periph rural tn        prints the `flA` literal for src/city/districts.js
 // Where a zone has lidar coverage, its generic (unmeasured) buildings should follow the same distribution; zones without coverage
 // (the sacco belt, Noce, Uditore ...) use storey tables checked against Street View instead (docs/faithfulness/buildings.md).
 // Named, typed and tiny (< 40 m2) buildings are left out of the histograms.

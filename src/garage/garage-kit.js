@@ -1,4 +1,4 @@
-// Tools for building the garage rooms (src/garage-scene.js lists them, src/garage-officina.js is the first). Owned by the driving work.
+// Tools for building the garage rooms (src/garage/garage-scene.js lists them, src/garage/garage-officina.js is the first). Owned by the driving work.
 // A room is a handful of merged meshes with the light baked into the vertex colours (the PS2 way: no dynamic lights on the walls, so a
 // phone only pays for the vehicle). Bake collects boxes, cylinders and grids, lights every vertex with the room's own function and
 // merges them into one mesh per material.

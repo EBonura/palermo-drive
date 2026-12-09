@@ -6,7 +6,7 @@
 
 A hit is a road centreline (tunnels and building passages left out: the road really is under the building there) that runs more than MIN_IN metres
 inside a building's outline, courtyards (holes) not counted. What --fix does with a hit:
-  roof     a canopy (building=roof: a petrol station's, a station platform's) is open underneath (src/canopies.js): kept; cut only where a bridge runs through it
+  roof     a canopy (building=roof: a petrol station's, a station platform's) is open underneath (src/buildings/canopies.js): kept; cut only where a bridge runs through it
   cut      a corridor the width of the road is cut out of the outline (and of its height parts); pieces under MIN_PIECE m2 are dropped
   left     a service road or footway inside a big building (a car park, a mall, a courtyard drive): left alone and listed
   fence    a fence, wall or guard rail that crosses a road (not one a bridge passes over): a gap the width of the road is opened in it
@@ -101,7 +101,7 @@ def main():
                     l = unary_union([substring(l, 0, min(l.length, e0)), substring(l, max(0, l.length - e1), l.length)])
                 elif bg is not None and hk is not None and bg + (b.get("h") or 3) < hk - 0.5:   # the house is under the deck
                     continue
-            else:   # a tunnel or a road in a trench: a house whose foot is 3.5 m or more over the floor stands on the street above it (in a cutting it does not stop a car, src/vehicle-sphere.js)
+            else:   # a tunnel or a road in a trench: a house whose foot is 3.5 m or more over the floor stands on the street above it (in a cutting it does not stop a car, src/player/vehicle-sphere.js)
                 fy = it.get("fy")
                 if b.get("t") == "roof":
                     continue
@@ -136,7 +136,7 @@ def main():
                 hits = []
             major = [h for h in hits if h[1]["k"] not in MINOR or h[1].get("br")]
             top = max(hits + must, key=lambda h: h[0])[1]
-            if b.get("t") == "roof":   # an open canopy (src/canopies.js): a road may run under it, a bridge may not run through it
+            if b.get("t") == "roof":   # an open canopy (src/buildings/canopies.js): a road may run under it, a bridge may not run through it
                 over = [h for h in hits if h[1].get("br")]
                 what, use = ("cut", over) if over else ("roof", None)
             elif major and sum(h[0] for h in major) >= MIN_IN:
@@ -209,7 +209,7 @@ def main():
                 for i in ptree.query(line):
                     it, l = paths[int(i)]
                     w = (it.get("w") or 6) / 2 + 0.4
-                    if (it["lvl"] == "top" and (it.get("rise") or 0) >= 2) or it["part"].startswith("tunnel"):   # only the way on and off: over the span the fence is on another level (src/vehicle-sphere.js)
+                    if (it["lvl"] == "top" and (it.get("rise") or 0) >= 2) or it["part"].startswith("tunnel"):   # only the way on and off: over the span the fence is on another level (src/player/vehicle-sphere.js)
                         e0, e1 = (it.get("e0") or 14) + 9, (it.get("e1") or 14) + 9
                         zone = unary_union([substring(l, 0, min(l.length, e0)).buffer(w, cap_style=2), substring(l, max(0, l.length - e1), l.length).buffer(w, cap_style=2)])
                     else:

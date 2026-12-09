@@ -356,7 +356,7 @@ def build_buildings(units, pieces):
 # ----------------------------------------------------------------------------------------------
 # Quality report
 # ----------------------------------------------------------------------------------------------
-# Districts as discs of 0.6 x the reach of the zone seeds in src/districts.js (lat, lon, reach m), land only.
+# Districts as discs of 0.6 x the reach of the zone seeds in src/city/districts.js (lat, lon, reach m), land only.
 DISTRICTS = {
     "centro": [(38.1170, 13.3550, 330), (38.1188, 13.3648, 330), (38.1190, 13.3687, 330), (38.1105, 13.3577, 330),
                (38.1092, 13.3545, 260), (38.1120, 13.3600, 200), (38.1150, 13.3690, 330), (38.1137, 13.3705, 330),

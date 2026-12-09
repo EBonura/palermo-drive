@@ -3,7 +3,7 @@
 import { start, player, sleep, arg } from './lib.mjs';
 const out = arg('out', '/private/tmp/claude-501/online'), h = await start();
 let bad = 0; const ok = (label, v, extra = '') => { console.log(label.padEnd(66), v ? 'OK  ' : 'FAIL', extra); if (!v) bad++; };
-// the sounds are counted on BaseAudioContext: the game is handed spare contexts of the browser's own class (src/audio-recover.js), which the AudioContext name no longer is
+// the sounds are counted on BaseAudioContext: the game is handed spare contexts of the browser's own class (src/audio/audio-recover.js), which the AudioContext name no longer is
 const watch = P => P.page.evaluate(() => { window.__t = []; window.__osc = 0; const P = BaseAudioContext.prototype, o = P.createOscillator; P.createOscillator = function () { window.__osc++; return o.call(this); }; const feed = () => { const e = document.querySelector('.ev-toast'), x = e && e.textContent; if (x && (!window.__t.length || window.__t[window.__t.length - 1] !== x)) window.__t.push(x); }; new MutationObserver(feed).observe(document.body, { subtree: true, childList: true, characterData: true }); });
 const toasts = P => P.page.evaluate(() => window.__t.slice());
 const clear = P => P.page.evaluate(() => { window.__t.length = 0; });

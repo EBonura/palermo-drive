@@ -1,5 +1,5 @@
-// Toolkit shared by the city landmark models (src/landmarks-city*.js, src/lmc-*.js). Owned by the city landmarks work.
-// Same approach as src/landmarks.js: geometry is collected into one bin per material, merged and returned as a Group.
+// Toolkit shared by the city landmark models (src/landmarks/landmarks-city*.js, src/landmarks/lmc-*.js). Owned by the city landmarks work.
+// Same approach as src/landmarks/landmarks.js: geometry is collected into one bin per material, merged and returned as a Group.
 // Textures are painted on canvases once (lazily, on first use) and shared by every model and every tile rebuild;
 // only geometry is created per build (world.js disposes geometry with the tile).
 import * as THREE from 'three';
@@ -47,7 +47,7 @@ export function defMat(key, w, h, texM, paint, opts = {}) {
   if (!d) DEFS[key] = { w, h, texM, paint, opts };
   else if (!CLASH.has(key) && (d.w !== w || d.h !== h || String(d.texM) !== String(texM) || String(d.paint) !== String(paint) || JSON.stringify(d.opts) !== JSON.stringify(opts))) { CLASH.add(key); console.warn(`defMat: material key "${key}" is defined twice with different settings, the first definition is used`); }
 }
-// A model built for the streamed city (src/world.js) leaves its painting and welding for later: built in one go a monument was a 20 to 65 ms step on the throttled
+// A model built for the streamed city (src/city/world.js) leaves its painting and welding for later: built in one go a monument was a 20 to 65 ms step on the throttled
 // phone test, painting two fifths of it. buildLater() queues them, and the caller runs finishNext() until it answers false, giving the screen back in between,
 // before the model goes into the scene. Anyone else who asks for a material that is still waiting gets it painted there and then.
 let LATER = false;

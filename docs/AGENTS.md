@@ -12,40 +12,53 @@ Several agents work at once in this folder. Edit only the files you own.
 
 | File | Owner |
 | --- | --- |
-| `index.html`, `src/main.js`, `src/core.js`, `tools/bake.py`, `tools/lidar.py`, `tools/streets.py`, `palermo-data.js`, `data/*` (except your own new files) | core (lead) |
-| `src/buildings.js` | buildings/facades agent |
-| `src/props.js`, `tools/props.py`, `data/props_osm.json`, `props-data.js` | props agent |
-| `src/landmarks.js` | landmarks agent |
-| `src/context.js`, `tools/context.py`, `data/context_osm.json`, `context-data.js` | context agent |
-| `src/vehicle.js`, `src/mobile.js`, `src/mobile.css`, `assets/cars/`, `assets/audio/` | driving agent |
-| `src/ui.js`, `src/ui.css`, `assets/ui/` | game-shell agent |
-| `src/hud.js` (the HUD's zones: one place for each kind of message; put a new message in a zone, don't position it yourself) | game-shell agent |
-| `src/traffic.js`, `assets/traffic/` | traffic agent |
-| `src/pedestrians.js`, `assets/peds/` (and removing the static pedestrians from `src/props.js`) | pedestrian agent |
-| `src/missions.js`, `assets/missions/`, plus small additions to `src/pedestrians.js` (scripted characters) and `src/ui.js` (menu entries, copy/tone) | missions agent |
-| `server/`, `src/online/`, plus a small model-builder export in `src/vehicle.js` | multiplayer agent |
-| `src/roadwear.js`, `assets/roadwear/`, plus small additions to `src/vehicle.js` (bump/jolt input, skid state) | road-wear agent |
-| `src/sea.js`, `assets/sea/` (water, shore, boats, drowning game over) | sea agent |
-| `src/horn.js`, `src/shouts.js` | lead |
-| `src/landmarks-city.js` (city-wide landmark models, instantiated per tile by world.js) | city landmarks agent |
-| district zones and palettes in `src/buildings.js`, `docs/districts.md` | district agent |
-| `src/world.js`, `src/streets.js` | streaming agent |
-| `src/districts.js` | district agent |
-| `src/suca.js` (graffiti collectibles) | lead |
-| `src/vehicle-events.js` (ZEN gag, corse clandestine), `src/garage.js` | vehicles agent |
+| `index.html`, `src/main.js`, `src/core/core.js`, `tools/bake.py`, `tools/lidar.py`, `tools/streets.py`, `palermo-data.js`, `data/*` (except your own new files) | core (lead) |
+| `src/buildings/buildings.js` | buildings/facades agent |
+| `src/props/props.js`, `tools/props.py`, `data/props_osm.json`, `props-data.js` | props agent |
+| `src/landmarks/landmarks.js` | landmarks agent |
+| `src/city/context.js`, `tools/context.py`, `data/context_osm.json`, `context-data.js` | context agent |
+| `src/player/vehicle.js`, `src/ui/mobile.js`, `src/mobile.css`, `assets/cars/`, `assets/audio/` | driving agent |
+| `src/ui/ui.js`, `src/ui.css`, `assets/ui/` | game-shell agent |
+| `src/ui/hud.js` (the HUD's zones: one place for each kind of message; put a new message in a zone, don't position it yourself) | game-shell agent |
+| `src/traffic/traffic.js`, `assets/traffic/` | traffic agent |
+| `src/streetlife/pedestrians.js`, `assets/peds/` (and removing the static pedestrians from `src/props/props.js`) | pedestrian agent |
+| `src/events/missions.js`, `assets/missions/`, plus small additions to `src/streetlife/pedestrians.js` (scripted characters) and `src/ui/ui.js` (menu entries, copy/tone) | missions agent |
+| `server/`, `src/online/`, plus a small model-builder export in `src/player/vehicle.js` | multiplayer agent |
+| `src/roads/roadwear.js`, `assets/roadwear/`, plus small additions to `src/player/vehicle.js` (bump/jolt input, skid state) | road-wear agent |
+| `src/environment/sea.js`, `assets/sea/` (water, shore, boats, drowning game over) | sea agent |
+| `src/player/horn.js`, `src/streetlife/shouts.js` | lead |
+| `src/landmarks/landmarks-city.js` (city-wide landmark models, instantiated per tile by world.js) | city landmarks agent |
+| district zones and palettes in `src/buildings/buildings.js`, `docs/districts.md` | district agent |
+| `src/city/world.js`, `src/roads/streets.js` | streaming agent |
+| `src/city/districts.js` | district agent |
+| `src/progress/suca.js` (graffiti collectibles) | lead |
+| `src/player/vehicle-events.js` (ZEN gag, corse clandestine), `src/garage/garage.js` | vehicles agent |
 | `assets/peds/px.js`, `assets/peds/head.js`, `assets/peds/figure.js` | sprites agent |
-| `src/daynight.js` (+ small hooks in props/buildings/vehicle/sea for night) | day/night agent |
-| `src/traffic.js`, `src/police.js`, `src/gags.js`, `src/carrozze.js`, `src/carretto.js`, `src/vendors.js`, `assets/traffic/police-models.js`, `assets/traffic/carretto-art.js` | police agent |
-| `src/pedestrians.js`, `assets/peds/`, `src/missions.js`, `assets/missions/` | nightlife agent |
+| `src/environment/daynight.js` (+ small hooks in props/buildings/vehicle/sea for night) | day/night agent |
+| `src/traffic/traffic.js`, `src/police/police.js`, `src/traffic/gags.js`, `src/traffic/carrozze.js`, `src/traffic/carretto.js`, `src/traffic/vendors.js`, `assets/traffic/police-models.js`, `assets/traffic/carretto-art.js` | police agent |
+| `src/streetlife/pedestrians.js`, `assets/peds/`, `src/events/missions.js`, `assets/missions/` | nightlife agent |
 | `tools/build/`, `.github/workflows/`, build/deploy pipeline, data codecs, three.js upgrade (coordinates module changes with owners) | performance agent |
 
 If you need something changed in a file you don't own (a new helper in core.js, a new field in the
 baked data), say so in your final report instead of editing it. You may copy small helpers into your own module.
 
+## Where the code is (src/)
+
+`src/` is sorted by game system. Only `main.js`, `loading-tips.js`, `ui.css` and `mobile.css` sit at the top, because `index.html` and `tools/build/build.mjs` name them. A module that needs a file of `assets/` builds its address with `assetUrl()` from `src/core/asset-url.js`, never with `new URL('../assets/...', import.meta.url)`, so it does not depend on how deep it sits.
+
+| Folder | What is in it |
+| --- | --- |
+| `core/`, `render/`, `workers/`, `diag/`, `services/` | shared maths and hooks, the renderer's helpers (shading, perf, textures), the work pool and its tasks, the debug and bench tools, the cloud save, play log and the like |
+| `city/`, `roads/`, `buildings/`, `walls/`, `props/`, `environment/` | the world: the tiles and districts, streets and signs, facades, walls and fences, props and trees, sky, sea and weather |
+| `landmarks/` (with `batches/`, `round2/`), `stadium/` | the monuments (`lmc-*.js`) and the Barbera |
+| `garage/`, `player/`, `vehicles/`, `traffic/`, `police/`, `streetlife/` | the Garage, the player and the driver, vehicle models, traffic, police, pedestrians and pubs |
+| `jobs/`, `events/`, `progress/`, `sciarra/`, `guide/` | the jobs (`job-*.js`), the free-roam events and missions, progress and collections, the Sciarra fights, the route guide |
+| `ui/`, `audio/`, `online/`, `signage/`, `geometry/`, `physics/` | the menus and HUD, radio and sound, the multiplayer client, road paint and signs, shared geometry, collision |
+
 ## How the world is set up
 
 - Units are metres. Local projection centred on Quattro Canti: `x` east, `z` south, `y` up
-  (metres above sea level). `proj(lat, lon)` in `src/core.js` returns `[x, z]`.
+  (metres above sea level). `proj(lat, lon)` in `src/core/core.js` returns `[x, z]`.
 - `window.PALERMO_DATA` (from `palermo-data.js`, rebaked by the lead every few minutes, never edit it):
   - `buildings[]`: `{id, p: flat [x,z,...] outer ring, holes?, h (estimated height), r? (lidar roof
     elevation, absolute), g? (lidar ground), parts? [[flatPoly, roofElevation], ...], split?, c (stable

@@ -1,11 +1,11 @@
-// "U sound system": the Shakalab dancehall of Piazza Magione (src/dancehall.js) starts its night unplugged, because DJ Yanez forgot the sound system. From 21:00, while the lapa is
+// "U sound system": the Shakalab dancehall of Piazza Magione (src/streetlife/dancehall.js) starts its night unplugged, because DJ Yanez forgot the sound system. From 21:00, while the lapa is
 // 1.2 to 4.5 km from the piazza, he rings: he is on a kerb near the lapa with the speakers, the sub and the mixer case, and the lapa has to take them to the dancehall.
 //   the crowd is the clock: about 300 wait on the lawn; as the time runs down they go home (the HUD counts them). Time out and most are gone: a failure, no pay, a borrowed rig plays for
-//     the few left. Arrive and the lane opens through the crowd (src/dancehall.js lane), stop in the ring under the stage: the stacks go up, the bass drops, the crew shout out the lapa.
-//   knocks do not end it, they wreck the sound: a hard knock (a sudden loss of speed, as the rave's speakers in src/event-rave.js) costs some of the speakers; the night then plays muffled,
-//     cutting out, with less jumping (quality, src/dancehall.js).
+//     the few left. Arrive and the lane opens through the crowd (src/streetlife/dancehall.js lane), stop in the ring under the stage: the stacks go up, the bass drops, the crew shout out the lapa.
+//   knocks do not end it, they wreck the sound: a hard knock (a sudden loss of speed, as the rave's speakers in src/events/event-rave.js) costs some of the speakers; the night then plays muffled,
+//     cutting out, with less jumping (quality, src/streetlife/dancehall.js).
 //   pay: the taxi fare of the length times 1.5 (it can fail: the rule of docs on mission pay), times the share of the crowd still there and the speakers' health.
-// The pick-up is a street near the lapa found on the traffic graph (as src/fare-street.js does), the route has no baked line: the guide finds it as the lapa drives (guide.to).
+// The pick-up is a street near the lapa found on the traffic graph (as src/jobs/fare-street.js does), the route has no baked line: the guide finds it as the lapa drives (guide.to).
 // Words are [palermitan, english] pairs, DRAFTS for the owner to correct (Cademia Siciliana spelling).
 import * as THREE from 'three';
 import { PAY_X } from '../progress/economy.js';
@@ -40,7 +40,7 @@ export default function setup(X) {
   JOBS.add('sound'); KIND_COLOR.sound = COL;
   const DH = () => DANCEHALL.api;
 
-  // ---- the slot: one, moved to a street near the lapa each time it is offered (src/fare-street.js)
+  // ---- the slot: one, moved to a street near the lapa each time it is offered (src/jobs/fare-street.js)
   const slot = { id: 'sound:dj', kind: 'sound', sub: 'sound', name: 'DJ Yanez', key: null, street: true, ped: 'dj', callLine: SHOUT, x: 0, z: 0, dx: 0, dz: 1, w: 6, road: '', callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null,
     leash: () => { const d = DH(); return run && d ? { a: [run.slot.x, run.slot.z], b: [d.dest.x, d.dest.z], r: Math.max(560, run.d * 0.35 + 260) } : { a: [car.x, car.z], b: [car.x, car.z], r: 560 }; } };
   X.slots.push(slot);
@@ -59,7 +59,7 @@ export default function setup(X) {
     }
     return false;
   }
-  const pay = len => Math.round((4 + len / 110) * PAY_X * 1.5 * 2) / 2;   // the taxi fare of the length (src/event-fares.js basePay), x1.5: it can fail
+  const pay = len => Math.round((4 + len / 110) * PAY_X * 1.5 * 2) / 2;   // the taxi fare of the length (src/events/event-fares.js basePay), x1.5: it can fail
 
   // ---- the call: only while the dancehall waits for its sound system, and from far enough that the drive is a drive
   let run = null;
@@ -120,7 +120,7 @@ export default function setup(X) {
       if (r.phase === 'ride') {
         r.left -= dt; r.cool -= dt;
         const v = speed(), dv = r.prevV - v; r.prevV = v;
-        if (r.cool <= 0 && dv > 4 && v < 0.75 * (v + dv)) {   // a knock: a sudden loss of speed (src/event-rave.js)
+        if (r.cool <= 0 && dv > 4 && v < 0.75 * (v + dv)) {   // a knock: a sudden loss of speed (src/events/event-rave.js)
           r.integ = Math.max(0, r.integ - Math.min(30, dv * 3)); r.cool = 0.7;
           hud.toast(tx(pick(HIT)), tx(L.spk) + Math.round(r.integ) + '%', true);
         }

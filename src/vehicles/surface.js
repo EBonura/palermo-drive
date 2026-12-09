@@ -1,10 +1,10 @@
 // Vehicle surfaces: what makes paint read as paint, glass as glass and rubber as rubber on the low-poly vehicles, with no texture and no new draw.
 // Everything is either baked into the vertices when a model is built (once: occlusion, the paint's tone from roof to sill, where the dust lies) or a few shader
-// lines in the two vehicle materials there already are (the traffic's shared one, assets/traffic/models.js, and the player's palette one, src/vehicle-art.js):
+// lines in the two vehicle materials there already are (the traffic's shared one, assets/traffic/models.js, and the player's palette one, src/player/vehicle-art.js):
 //   - each vertex says what its surface is (SURF below); the class gives roughness, metalness, how much sky its clear coat or glass mirrors, how much a lamp glows;
 //   - the mirror is no picture: a sky, one horizon, the road and the sun's glint, worked out in the pixel from the mirrored line of sight (THE MIRROR below). It
 //     slides over the panels as the car turns and it follows the hour: blue sky and a white sun by day, orange and pink at dusk, sodium lamps after dark;
-//   - lamp lenses glow by their own colour times VEH_LAMPS, which src/daynight.js sets with the player's lamps (setVehicleLamps);
+//   - lamp lenses glow by their own colour times VEH_LAMPS, which src/environment/daynight.js sets with the player's lamps (setVehicleLamps);
 //   - wear (dust on the sills, paint chalked by the sun on top) is one number a vertex, a mix towards DUST in the pixel.
 // A model that gives none of this (no `surf` attribute, zeros in aPal) is drawn exactly as before by the same programs, so vehicles move over one at a time.
 // ?vsurf=off: nothing is baked and the materials are the old ones, for comparing on a phone. ?gfx=low (src/main.js): the mirror is left out, the rest is
@@ -16,7 +16,7 @@ export const VSURF = !QS || QS.get('vsurf') !== 'off';
 const COAT = VSURF && !(QS && QS.get('gfx') === 'low');
 export const OCCUPANTS = COAT;   // the cabins that show through the traffic's glass and the sprites sitting in them: not on the low tier, where the shells are what they were
 
-export const VEH_LAMPS = { value: 0 };   // 0 by day, 1 with the lamps on (src/daynight.js). One float shared by every vehicle program.
+export const VEH_LAMPS = { value: 0 };   // 0 by day, 1 with the lamps on (src/environment/daynight.js). One float shared by every vehicle program.
 
 // The classes. 0 is a vertex that says nothing: the material's old roughness 0.5 and metalness 0.25.
 export const SURF = { legacy: 0, paint: 1, glass: 2, chrome: 3, plastic: 4, rubber: 5, head: 6, tail: 7, amber: 8, cabin: 9, steel: 10, sidewall: 11,
@@ -43,7 +43,7 @@ export const mirrorOf = c => CLASS[c][2];
 export const PANE_DEPTH = 1.8;   // metres: enough for the front row to show through the rear glass of a chase camera (1.0 hid them from behind), about a cabin's width, so little beyond the car shows through it
 // Roughness: paint and lenses stay at the material's old 0.5. Their sharp mirror is THE MIRROR below, a few lines in the pixel and no texture read; three's own reflection is then
 // taken from the same small blurred level of the sky map as before (in the software renderer a lower roughness alone cost a quarter more time over the car's pixels:
-// sharper levels of the map). From 0.8 up src/shading.js skips that lookup altogether: the plastics, the rubber and the cabin are cheaper than before.
+// sharper levels of the map). From 0.8 up src/render/shading.js skips that lookup altogether: the plastics, the rubber and the cabin are cheaper than before.
 export const DUST = '#b9a78c';   // Palermo's pale dust, also what the sun chalks old paint towards
 
 const f = v => { const t = String(Math.fround(v)); return /[.e]/.test(t) ? t : t + '.0'; };
@@ -56,7 +56,7 @@ const DUST_GLSL = (() => { const c = new THREE.Color(DUST); return `vec3( ${f(c.
 // taken to be crowned as pressed steel is: its normal leans away from the middle of the vehicle, by where the pixel is on the body (BULGE). The lean is a function
 // of the place, so facets that share an edge agree there, the horizon runs along the whole flank at one height and slides as the car or the camera turns.
 // Glass and chrome are nearly all mirror, paint a little and more at a glancing look (its edges catch the sky), rubber and plastic none (the class's third number).
-// src/daynight.js sets five shared vectors where it sets the light (setVehEnv); nothing runs per vehicle, and there is no texture.
+// src/environment/daynight.js sets five shared vectors where it sets the light (setVehEnv); nothing runs per vehicle, and there is no texture.
 const ENV = [new THREE.Vector4(0.2, 0.35, 0.7, 0), new THREE.Vector4(0.6, 0.7, 0.85, 0), new THREE.Vector4(0.2, 0.18, 0.15, 0), new THREE.Vector4(0.5, 0.7, 0.5, 0), new THREE.Vector4(1, 1, 1, 0)];
 export const VEH_ENV = { value: ENV };   // zenith (w: the lamps, 0 by day .. 1); horizon; road; the sun's direction (w: how bright, 0..1); the sun's colour (w: VEH_GLOSS)
 // How strong the whole mirror is, one knob for paint, glass, chrome and the glint: 1 the toned-down mirror at full (level A of 6 Dec 2026), 0.5 B, 0.25 C, 0 none.
@@ -156,7 +156,7 @@ export function surfTraffic(sh) {
 }
 export const SURF_TRAFFIC_KEY = VSURF ? (COAT ? '|surf' : '|surf0') : '';
 
-// ---- the player's palette material (src/vehicle-art.js paintMaterial): aPal = (slot, darkening, coat, wear); colour, roughness, metalness and glow stay the slot's
+// ---- the player's palette material (src/player/vehicle-art.js paintMaterial): aPal = (slot, darkening, coat, wear); colour, roughness, metalness and glow stay the slot's
 export const SURF_PAL = VSURF;
 export function surfPalette(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n\tdiffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - vPalS.x ), ${DUST_GLSL}, vehWear );`);
@@ -183,7 +183,7 @@ export function surfGlass(make) {
 // =====================================================================================================================================================
 // THE BAKE: once, when a model is built
 // =====================================================================================================================================================
-// What a vehicle may set (a `surface` block in assets/vehicles/vehicle-families.json, SURFACE in src/vehicle-art.js). All optional:
+// What a vehicle may set (a `surface` block in assets/vehicles/vehicle-families.json, SURFACE in src/player/vehicle-art.js). All optional:
 export const SURFACE_DEFAULTS = {
   ao: 0.7,         // how dark full occlusion goes (0 none)
   grad: 0.16,      // paint: this much darker at the sill than at the roof

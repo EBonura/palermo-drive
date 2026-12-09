@@ -1,4 +1,4 @@
-// The pool's worker (src/work-pool.js): runs the tasks of src/tasks.js, one message at a time, and answers with the result handed over, not copied.
+// The pool's worker (src/workers/work-pool.js): runs the tasks of src/workers/tasks.js, one message at a time, and answers with the result handed over, not copied.
 // The painters make their scratch canvases with document.createElement('canvas'); a worker has no document, so it gets one that makes OffscreenCanvas.
 import { TASKS } from './tasks.js';
 import { watch } from './taint.js';

@@ -3,11 +3,11 @@
 //   1. Tabaccheria Anzaloni stands in Piazza Olivella on the west side, facing the church of Sant'Ignazio all'Olivella, with zio Fabri at the door (an ordinary crowd person, 'tifoso2', a stout man in a pink shirt with a gold chain, standing
 //      still). Stop in the ring in front of it and he throws the challenge: the tour starts and the clock runs.
 //   2. Three stops, in this order: the CHIOSCO on Corso dei Mille (a mafalda cu a meusa), the FRIGGITORIA on Piazza Giulio Cesare by the station (a triplo), the GELATERIA CICCIU on Corso dei Mille
-//      next to the kiosk (a brioscia cu gelato). Each is a small shopfront like the Manci ones (src/friend-stops.js: a shop front, a counter, an awning, a sign drawn in code, a seller) but drawn as
+//      next to the kiosk (a brioscia cu gelato). Each is a small shopfront like the Manci ones (src/events/friend-stops.js: a shop front, a counter, an awning, a sign drawn in code, a seller) but drawn as
 //      ONE merged vertex-coloured mesh plus ONE merged sign mesh: two draw calls a stand, no per-frame work. A stand is built when the lapa comes within BUILD_R of it and stays (its wall
 //      segments cannot be taken out of walls2d again). Stop in the ring of the stop it is your turn for, for EAT_T seconds: you eat, the next one is lit (a ring, a pin, the route).
 //   3. The clock is the road length of the whole tour at V_AVG plus a little at each stop; late is a clean failure. At the third stop the tour is won: a card and the pay, a taxi ride of the
-//      same length (src/event-fares.js basePay) plus a bonus for the time left, as the Tekkamancia deliveries. There is no way back to zio Fabri: the card carries his word.
+//      same length (src/events/event-fares.js basePay) plus a bonus for the time left, as the Tekkamancia deliveries. There is no way back to zio Fabri: the card carries his word.
 // Where things stand (metres of the game's frame, from the whole-city tiles: each against the face of the real building line, the positions along the streets are approximate): PLACES below.
 // Test link: ?debug&tour=1 puts the lapa at the tabaccheria's ring, with &auto the tour starts 3 s later.
 import * as THREE from 'three';

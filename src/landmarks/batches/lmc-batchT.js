@@ -1,4 +1,4 @@
-// City landmarks, batch T: eight buildings that were drawn by the generic builder. Registered through BATCH_T in src/landmarks-city.js.
+// City landmarks, batch T: eight buildings that were drawn by the generic builder. Registered through BATCH_T in src/landmarks/landmarks-city.js.
 // Photos (Wikimedia Commons file names, Mapillary image numbers, news pages) were only looked at, nothing is copied. Plan shapes come from the footprints and from a look at the Regione Siciliana
 // orthophoto (SITR, 2012-13). Heights and positions on the fronts of Via Roma, Palazzo d'Orleans and Palazzo delle Finanze were read by fitting the camera of a Mapillary frame to the footprint
 // and intersecting its rays with the wall planes (about half a metre); elsewhere they are proportions read off the photos, so rougher. Nothing but what is named below is drawn outside a footprint;

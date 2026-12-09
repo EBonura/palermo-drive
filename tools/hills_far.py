@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hill detail for the far terrain: assets/world/hills.bin, read by src/hills.js.
+"""Hill detail for the far terrain: assets/world/hills.bin, read by src/city/hills.js.
 
 The manifest's far grid is 100 m, and Monte Pellegrino, Monte Gallo and the other limestone hills do not survive that: a 150 m wall becomes a
 ramp one or two cells wide. Their real shape is in the 10 m TINITALY DEM (tools/dem.py), which the tile bake already uses for the tiles near the

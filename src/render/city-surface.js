@@ -3,7 +3,7 @@
 //   - every pixel says what its surface is (a class, below): on the facades the atlas texel tells it (dark bluish glass, saturated paint on shutters and doors,
 //     the rest plaster and stone); on the streets the layer does (asphalt, balate, pavement);
 //   - a class gives how much of a mirror it is, a little face on and more at a glancing look, and what it mirrors is the vehicles' one small picture of a street
-//     (VEH_ENV: 64 by 32 texels, unfiltered, repainted by src/daynight.js when the hour or the weather moves). One read, and only where a class mirrors at all;
+//     (VEH_ENV: 64 by 32 texels, unfiltered, repainted by src/environment/daynight.js when the hour or the weather moves). One read, and only where a class mirrors at all;
 //   - grime: the foot of every wall darker and dustier where the street splashes it (the height above the ground travels with the facade's layer number, below),
 //     flat roofs patched with tar and dust, the asphalt in patches of older and newer surface, the pavement's slabs not all of one shade;
 //   - the shade side a touch cooler and the sun side a touch warmer, as a painter would, on what is not a vehicle.
@@ -57,7 +57,7 @@ const MIRROR_AT = (k, wn, wp, up = '0.0', coat = null) => MIRROR ? `
 		${coat ? `outgoingLight = mix( outgoingLight, msE * min( 0.3 + diffuseColor.rgb * 1.4, vec3( 1.2 ) ), min( ${coat} * ( 0.12 + 0.88 * msF * msF ), 0.5 ) );   // paint: a clear coat over its colour, so a green shutter stays green` : ''}
 	}` : '';
 
-// the detail pictures (src/detail-tex.js): the read, shared by the facades, the streets, the plain materials and the vehicles
+// the detail pictures (src/render/detail-tex.js): the read, shared by the facades, the streets, the plain materials and the vehicles
 const DETAIL_FN = `
 uniform highp sampler2DArray uDetail;
 vec3 dtAt( vec3 p, vec3 n, float metres, float layer ) {   // the picture along the face's main axis, metres to one repeat
@@ -65,7 +65,7 @@ vec3 dtAt( vec3 p, vec3 n, float metres, float layer ) {   // the picture along 
 	return texture( uDetail, vec3( uv / metres, layer ) ).rgb * 1.9922;   // 128 is 1.0
 }`;
 
-// ---- the facades (src/buildings.js atlasMaterial): sh after its own replaces; cutout: the railings' material
+// ---- the facades (src/buildings/buildings.js atlasMaterial): sh after its own replaces; cutout: the railings' material
 // Expects in the fragment: tc (the atlas texel), lum, vWp, vNy, vFoot, uWin, winGlow; and in the vertex shader the decode below in place of vLayer = aLayer.
 export const FOOT_DECODE = 'float msFp = floor( ( aLayer + 0.5 ) / 512.0 ); vLayer = aLayer - msFp * 512.0; vFoot = msFp * 0.25; vWn = normalize( mat3( modelMatrix ) * normal );';
 export function surfFacade(sh, cutout) {
@@ -105,7 +105,7 @@ export function surfFacade(sh, cutout) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFoot;\nvarying vec3 vWn;');
 }
 
-// ---- the streets (src/streets.js layerMaterial): asphalt, balate (paving), the raised pavement and the medians
+// ---- the streets (src/roads/streets.js layerMaterial): asphalt, balate (paving), the raised pavement and the medians
 const STREET = { asphalt: [0.1, 1], paving: [0.42, 2], raised: [0.08, 3], median: [0.06, 3] };   // the mirror at a glancing look; the grime's kind
 export function surfStreet(mat, layer, mapMetres = 1) {
   if (!MSURF || !STREET[layer]) return;
@@ -119,7 +119,7 @@ export function surfStreet(mat, layer, mapMetres = 1) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n\tdiffuseColor *= mix( texture2D( map, vMapUv, 12.0 ), texture2D( map, vMapUv ), smoothstep( 70.0, 170.0, length( vViewPosition ) ) );\n#endif'); }
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMsP;' + COMMON_GLSL + (dl !== undefined ? DETAIL_FN : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
-	${dl !== undefined ? `diffuseColor.rgb *= mix( vec3( 1.0 ), ${layer === 'asphalt' ? `mix( texture( uDetail, vec3( vMapUv * ${f(mapMetres / 3.2)}, ${f(DL.asphalt2)} ) ).rgb, texture( uDetail, vec3( vMapUv * ${f(mapMetres / 3.2)}, ${f(dl)} ) ).rgb, smoothstep( 0.5, 0.58, msN( vMsP.xz * 0.045 ) * 0.7 + msN( vMsP.xz * 0.19 + 5.3 ) * 0.3 ) ) * 1.9922   /* the road, its grain along the kerb (src/streets.js turns these uvs): plain tarmac, and the patched and cracked picture where a noise in the world says so, a third of it */` : layer === 'raised' ? `texture( uDetail, vec3( vMapUv * ${f(mapMetres / 2.56)}, ${f(dl)} ) ).rgb * 1.9922   /* the slabs, 64 cm, square to the kerb: src/streets.js turns these uvs */` : `dtAt( vMsP, vec3( 0.0, 1.0, 0.0 ), 3.2, ${f(dl)} )`}, ${DTK} * ( 1.0 - smoothstep( 70.0, 170.0, length( vViewPosition ) ) ) );` : ''}
+	${dl !== undefined ? `diffuseColor.rgb *= mix( vec3( 1.0 ), ${layer === 'asphalt' ? `mix( texture( uDetail, vec3( vMapUv * ${f(mapMetres / 3.2)}, ${f(DL.asphalt2)} ) ).rgb, texture( uDetail, vec3( vMapUv * ${f(mapMetres / 3.2)}, ${f(dl)} ) ).rgb, smoothstep( 0.5, 0.58, msN( vMsP.xz * 0.045 ) * 0.7 + msN( vMsP.xz * 0.19 + 5.3 ) * 0.3 ) ) * 1.9922   /* the road, its grain along the kerb (src/roads/streets.js turns these uvs): plain tarmac, and the patched and cracked picture where a noise in the world says so, a third of it */` : layer === 'raised' ? `texture( uDetail, vec3( vMapUv * ${f(mapMetres / 2.56)}, ${f(dl)} ) ).rgb * 1.9922   /* the slabs, 64 cm, square to the kerb: src/roads/streets.js turns these uvs */` : `dtAt( vMsP, vec3( 0.0, 1.0, 0.0 ), 3.2, ${f(dl)} )`}, ${DTK} * ( 1.0 - smoothstep( 70.0, 170.0, length( vViewPosition ) ) ) );` : ''}
 	float msK = ${f(mir)} * uMsK.z;
 	${kind === 1 ? `{ // asphalt: older and newer surface in patches, a darker oily band where the wheels do not run
 		float a = msN( vMsP.xz * 0.11 ) * 0.65 + msN( vMsP.xz * 0.43 + 3.7 ) * 0.35, b = msN( vMsP.xz * 0.05 + 1.3 );
@@ -136,7 +136,7 @@ export function surfStreet(mat, layer, mapMetres = 1) {
   mat.customProgramCacheKey = () => (key ? key.call(mat) : '') + '|st' + layer + MSURF_KEY + (dl !== undefined ? '|dt' + dl : '');
 }
 
-// ---- detail textures on what was a flat colour (src/detail-tex.js): one read along the axis a face looks down, the layer by what the surface seems to be
+// ---- detail textures on what was a flat colour (src/render/detail-tex.js): one read along the axis a face looks down, the layer by what the surface seems to be
 export const DETAIL_KEY = DETAIL_ON ? '|dt' : '';
 const DETAIL_PARS = `
 uniform highp sampler2DArray uDetail;
@@ -165,5 +165,5 @@ export function detailWorld(sh, forced) {
 		float metres = layer == ${f(DL.paint)} ? 1.5 : 3.2;
 		float far = 1.0 - smoothstep( 60.0, 160.0, length( vViewPosition ) );   // far off it would only shimmer
 		float leaf = ${forced !== undefined ? '0.0' : 'step( 0.25, sat ) * step( c.r * 1.05, c.g ) * step( c.b, c.g )'};   // foliage and grass are not plaster
-		diffuseColor.rgb *= mix( vec3( 1.0 ), ${forced === DL.kerb ? `texture( uDetail, vec3( vDtUv, ${f(DL.kerb)} ) ).rgb * 1.9922   /* the kerb stones, along the kerb line: src/streets.js gives the uvs */` : 'dtRead( vDtP, n, metres, layer )'}, far * ${DTK} * ( 1.0 - leaf ) ); }`);
+		diffuseColor.rgb *= mix( vec3( 1.0 ), ${forced === DL.kerb ? `texture( uDetail, vec3( vDtUv, ${f(DL.kerb)} ) ).rgb * 1.9922   /* the kerb stones, along the kerb line: src/roads/streets.js gives the uvs */` : 'dtRead( vDtP, n, metres, layer )'}, far * ${DTK} * ( 1.0 - leaf ) ); }`);
 }

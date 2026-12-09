@@ -1,11 +1,11 @@
-// The sound of the city around the lapa, on the car radio's AudioContext (src/radio.js, which only exists after the game's first tap, so nothing starts before it):
+// The sound of the city around the lapa, on the car radio's AudioContext (src/audio/radio.js, which only exists after the game's first tap, so nothing starts before it):
 //  - the traffic: a low rumble that follows how many vehicles are near (quiet out of town, quieter at night), cars passing by with distance and stereo pan (a pool of six
 //    voices on the nearest moving vehicles), and horns all around from the real vehicles (four pooled voices: short beeps, double taps, long angry ones, recorded clips, the odd tune)
-//  - gli arrotini (the knife-grinders, src/arrotini.js: several, each on a loop of his own, by day): the loudspeaker announcement through a light megaphone filter, looped with gaps, heard from a
+//  - gli arrotini (the knife-grinders, src/traffic/arrotini.js: several, each on a loop of his own, by day): the loudspeaker announcement through a light megaphone filter, looped with gaps, heard from a
 //    few streets away with distance and pan. Two loudspeakers at most play at once, the two nearest (each keeps its voice while it stays one of them); the radio is turned down a little for the
-//    nearest only; sound lines float off the nearest (src/pub-notes.js); a pin on the minimap for each one within earshot. They are heard at their place on the loop even before they have a vehicle.
+//    nearest only; sound lines float off the nearest (src/streetlife/pub-notes.js); a pin on the minimap for each one within earshot. They are heard at their place on the loop even before they have a vehicle.
 //  - the voices of the market quarter (Ballaro, Vucciria, Capo) as a background bed by day
-// Everything follows the Options volume (radio.sfxVolume) and the radio's duck, and sits under the engine (src/vehicle-audio.js), the radio and the shouts. No node is made per frame: the
+// Everything follows the Options volume (radio.sfxVolume) and the radio's duck, and sits under the engine (src/player/vehicle-audio.js), the radio and the shouts. No node is made per frame: the
 // voices are made once, the parameters are set about ten times a second (setTargetAtTime, never an exponential ramp to 0), and a played clip makes one source node. The recordings are
 // decoded when first wanted: the horn clips with the voices, the arrotino when he first appears, the market when the lapa gets near one. Credits: assets/CREDITS.md.
 // createCityAudio({ scene, camera, car, game, traffic, getRadio, mapMarkers, groundY }) -> { update(dt, paused), debug() }
@@ -23,7 +23,7 @@ const PASSES = 6, HORNS = 4, TICK = 0.1;
 const MIX = { rumble: 0.14, hiss: 0.04, pass: 0.12, horn: 0.1, arrotino: 0.2, market: 0.32 };   // loudness of each layer at its loudest, before the Options volume
 const ARR_RANGE = 300, ARR_NEAR = 25, ARR_DUCK = 0.35, ARR_EAR = 285;   // metres; ARR_EAR: beyond it the loudspeaker is too faint to count (no pin)
 const SPEAKERS = 2;
-const ARR_FOUND = 15;   // metres from the lapa (or from you on foot) at which a knife-grinder is found: a few things in the Garage at half price (src/garage.js startSale)
+const ARR_FOUND = 15;   // metres from the lapa (or from you on foot) at which a knife-grinder is found: a few things in the Garage at half price (src/garage/garage.js startSale)
 
 export function createCityAudio({ scene, camera, car, game, traffic, getRadio, mapMarkers, groundY }) {
   const debugOn = location.search.includes('debug');

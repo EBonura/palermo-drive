@@ -1,4 +1,4 @@
-// Fake-clock test of the automatic graphics governor (src/perf.js createGovernor): no browser, no real time.
+// Fake-clock test of the automatic graphics governor (src/render/perf.js createGovernor): no browser, no real time.
 // A device is a cost model (CPU ms and GPU ms per frame at a ladder state); frames are quantised to the display refresh like a vsynced browser.
 //   node tools/build/perfsim.mjs [--verbose]
 import { createGovernor } from '../../src/render/perf.js';

@@ -1,6 +1,6 @@
-// Bakes the city-wide routing graph of the guide (src/nav-graph.js) from the world tiles: assets/nav/nav.bin.
+// Bakes the city-wide routing graph of the guide (src/guide/nav-graph.js) from the world tiles: assets/nav/nav.bin.
 //   node tools/nav/bake-nav.mjs
-// The runtime traffic graph (src/traffic-graph.js) only holds the tiles drawn in full detail, one or two of them in the centro, so the guide could only plan within
+// The runtime traffic graph (src/traffic/traffic-graph.js) only holds the tiles drawn in full detail, one or two of them in the centro, so the guide could only plan within
 // a patch of 500 to 1000 m and led towards anything farther part by part, again every few seconds (the navigation review of 3 Dec 2026: routes 1.7 to 1.9 times the
 // straight line, the end jumping by up to 686 m, 23 to 67 new routes on one trip). This graph holds every drivable road of the city at once, so a route is planned
 // once, all the way to the place.
@@ -21,7 +21,7 @@ export const CLASSES = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary',
 const FAST = new Set(['motorway', 'trunk', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);
 
 const t0 = Date.now();
-const TRANSIT = /^(Via Maqueda|Via Vittorio Emanuele|Corso Vittorio Emanuele)$/;   // pedestrian in the tiles, but buses and taxis drive them in the game (src/traffic-graph.js TRANSIT): in, but slow
+const TRANSIT = /^(Via Maqueda|Via Vittorio Emanuele|Corso Vittorio Emanuele)$/;   // pedestrian in the tiles, but buses and taxis drive them in the game (src/traffic/traffic-graph.js TRANSIT): in, but slow
 const net = loadNet({ extraFn: r => FAST.has(r.k) || TRANSIT.test(r.n || '') });
 const N = net.nodes.length;
 const oneOf = e => !!(e.r.o || e.r.j === 'roundabout');

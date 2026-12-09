@@ -1,8 +1,8 @@
 // Hand-drawn facades of the buildings the game knows best, drawn in code on the 256 px tile of the facade atlas, one tile per bay and floor, like the old-town tiles of
-// src/buildings.js and in the same style (same render, same moulded surrounds, same shutters, so a drawn palace no longer stands out from its street).
+// src/buildings/buildings.js and in the same style (same render, same moulded surrounds, same shutters, so a drawn palace no longer stands out from its street).
 // Each is drawn from a reference photo (Wikimedia Commons, study only: proportions and colours measured by eye, nothing sampled or traced), keeps what makes the building
 // recognisable, and its windows are drawn dark glass, so they light up at night like every other window.
-// assets/facades/specs.js names the layers of a wall: walls: { <edge>: { bays: n, bl: { ground: [layer per bay], nob: [...], up: [...], top: [...] } } } (src/buildings.js, `bl`).
+// assets/facades/specs.js names the layers of a wall: walls: { <edge>: { bays: n, bl: { ground: [layer per bay], nob: [...], up: [...], top: [...] } } } (src/buildings/buildings.js, `bl`).
 // Tile units: x across the bay (a bay is 3 to 6 m, so a tile is stretched to it), y down the storey; the string course at the bottom is drawn by ofloor.
 export function heroLayers(H) {
   const { T, obase, opatch, ofloor, owin, orust, ovouss, oskirt, archPath, oleaf, oshut, oshutOpen, oped, softNoise, wash, streak, SH } = H;

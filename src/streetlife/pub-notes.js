@@ -1,4 +1,4 @@
-// Notes, sound lines and "horns" hand signs floating out of a pub's door while its music is audible (src/pubs.js, Krust). One InstancedMesh of camera-facing
+// Notes, sound lines and "horns" hand signs floating out of a pub's door while its music is audible (src/streetlife/pubs.js, Krust). One InstancedMesh of camera-facing
 // quads (one draw call, 16 instances), a 4-glyph atlas painted in code. The glyphs are drawn white with a dark outline and tinted per instance.
 //   createNotes(scene, { glyphs }) -> { update(dt, level 0..1, x, y, z, nx, nz), dispose() }   (x, y, z the doorway, nx, nz the outward normal; glyphs: the atlas cells to pick from, default GLYPHS)
 import * as THREE from 'three';

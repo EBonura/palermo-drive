@@ -1,4 +1,4 @@
-// City landmarks, batch A: Santa Ninfa dei Crociferi (w86873788), San Matteo al Cassaro (w143740354), Sant'Anna la Misericordia (w49863590), Santa Maria degli Angeli "La Gancia" (w49788642). Registered in src/landmarks-city.js as BATCH_A.
+// City landmarks, batch A: Santa Ninfa dei Crociferi (w86873788), San Matteo al Cassaro (w143740354), Sant'Anna la Misericordia (w49863590), Santa Maria degli Angeli "La Gancia" (w49788642). Registered in src/landmarks/landmarks-city.js as BATCH_A.
 // Each church follows the Gesu / Teatini / Santa Cita pattern: footprint prism clipped at the front, painted front extruded as one shape, nave under a gable roof, in a frame F with +z out of the front and local x to the right seen from the street.
 // The front of each church is the footprint edge that faces the street (checked against the roads and the photos): Ninfa the 25.6 m edge on Via Maqueda, Matteo the 18.8 m north end, Anna the 26.4 m south end onto Piazza Sant'Anna, Gancia the 22.5 m west end onto Vicolo della Gancia.
 // Reference photos (Wikimedia Commons, looked at, nothing copied; only proportions and colours were read):

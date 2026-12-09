@@ -1,7 +1,7 @@
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
 // world keeps drawing behind the panel so option changes show at once. Menu to game, game to menu and a new start point all go through
-// transition() (src/transition.js), which stays covered until the world around the start has streamed in.
+// transition() (src/ui/transition.js), which stays covered until the world around the start has streamed in.
 // Change game.settings ({ volume: 0..1,
 // units: 'kmh'|'mph', camera: 0..5 }) and then call applySettings().
 //
@@ -22,17 +22,17 @@ import { transition } from './transition.js';     // rosanero squares + spinning
 import { createStartMap } from './startmap.js';   // the illustrated city map of the start picker
 import { esc } from '../core/esc.js';
 import { KIND_COLOR } from '../events/event-calls.js';   // the colour of each kind of mission, for the Missioni list
-import { getLang, setLang } from '../core/lang.js';   // the one language at a time (src/lang.js)
+import { getLang, setLang } from '../core/lang.js';   // the one language at a time (src/core/lang.js)
 import { sfx } from '../audio/sfx.js';
 import { STATIONS } from '../audio/radio.js';   // the radio's stations, for the Options row
 import { eur } from '../core/money.js';
-import { setupPress, pressBlocker, echo } from './press.js';   // every press shows it was taken (src/press.js)   // one way to write money (src/money.js)
+import { setupPress, pressBlocker, echo } from './press.js';   // every press shows it was taken (src/ui/press.js)   // one way to write money (src/core/money.js)
 import { assetUrl } from '../core/asset-url.js';
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
 // ---------------------------------------------------------------------------------------------
-// Strings: [italiano, english]. The language option (src/lang.js) decides which one is shown; the other is never on screen beside it.
+// Strings: [italiano, english]. The language option (src/core/lang.js) decides which one is shown; the other is never on screen beside it.
 // ---------------------------------------------------------------------------------------------
 const S = {
   tapTouch: ['Tocca pi accuminciari', 'Tap to start'],
@@ -348,22 +348,22 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   const st = game.settings;
   const saved = readSaved();
   if (Number.isFinite(saved.volume)) st.volume = clamp(saved.volume, 0, 1);
-  st.musicVolume = Number.isFinite(saved.musicVolume) ? clamp(saved.musicVolume, 0, 1) : (st.musicVolume ?? 0.5); // car radio (src/radio.js)
-  st.radio = 'on'; st.radioStation = STATIONS.some(x => x.id === saved.radioStation) ? saved.radioStation : STATIONS[0].id;   // the station chosen stays chosen   // every game starts with the radio on, on Radio Abbanniata (the owner's choice, 21 Nov 2026); Options and the bar change it for the session. src/radio.js reads both
+  st.musicVolume = Number.isFinite(saved.musicVolume) ? clamp(saved.musicVolume, 0, 1) : (st.musicVolume ?? 0.5); // car radio (src/audio/radio.js)
+  st.radio = 'on'; st.radioStation = STATIONS.some(x => x.id === saved.radioStation) ? saved.radioStation : STATIONS[0].id;   // the station chosen stays chosen   // every game starts with the radio on, on Radio Abbanniata (the owner's choice, 21 Nov 2026); Options and the bar change it for the session. src/audio/radio.js reads both
   if (['kmh', 'mph'].includes(saved.units)) st.units = saved.units;
   if (Number.isInteger(saved.camera) && saved.camera >= 0 && saved.camera <= 6) st.camera = saved.camera;
   st.coords = saved.coords === 'on' ? 'on' : 'off';
-  st.fov = Number.isFinite(saved.fov) ? clamp(Math.round(saved.fov / 5) * 5, 50, 90) : 60; vehicle?.setFov?.(st.fov);   // the chase camera's field of view, degrees (src/vehicle.js)
+  st.fov = Number.isFinite(saved.fov) ? clamp(Math.round(saved.fov / 5) * 5, 50, 90) : 60; vehicle?.setFov?.(st.fov);   // the chase camera's field of view, degrees (src/player/vehicle.js)
   st.mapPos = saved.mapPos === 'bottom' ? 'bottom' : 'top'; document.documentElement.classList.toggle('pd-map-low', st.mapPos === 'bottom');   // where the map capsule stands (src/ui.css, .pd-map-low)
-  st.balloons = ['s', 'm', 'l'].includes(saved.balloons) ? saved.balloons : 'm'; dispatchEvent(new CustomEvent('pd-balloon', { detail: st.balloons }));   // the size of the speech balloons (src/shouts.js)
+  st.balloons = ['s', 'm', 'l'].includes(saved.balloons) ? saved.balloons : 'm'; dispatchEvent(new CustomEvent('pd-balloon', { detail: st.balloons }));   // the size of the speech balloons (src/streetlife/shouts.js)
   st.balloonAlpha = Number.isFinite(saved.balloonAlpha) ? clamp(saved.balloonAlpha, 0, 0.8) : 0; dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: st.balloonAlpha }));
-  st.timeStart = 'morning'; // every game opens in the morning (the owner, 5 Dec 2026: the Ura ri paittenza row is gone, the Ura slider sets the clock); src/daynight.js reads it
+  st.timeStart = 'morning'; // every game opens in the morning (the owner, 5 Dec 2026: the Ura ri paittenza row is gone, the Ura slider sets the clock); src/environment/daynight.js reads it
   st.timeSpeed = ['off', 'slow', 'normal', 'fast'].includes(saved.timeSpeed) ? saved.timeSpeed : (st.timeSpeed ?? 'normal');
-  // handling: Arcade (the sphere physics of src/vehicle.js) is the only driving style (owner, 5 Dec 2026); a save that chose Classica drives Arcade too
+  // handling: Arcade (the sphere physics of src/player/vehicle.js) is the only driving style (owner, 5 Dec 2026); a save that chose Classica drives Arcade too
   st.handling = 'sphere';
   vehicle?.setPhysics?.(st.handling);
   let livery = typeof saved.livery === 'string' ? saved.livery : null;
-  let lang = getLang();   // ?lang=, then the saved choice, then Palermitan: decided in src/lang.js
+  let lang = getLang();   // ?lang=, then the saved choice, then Palermitan: decided in src/core/lang.js
   const save = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...st, lang, livery })); } catch (e) { /* storage unavailable: fine */ } };
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const baseFov = camera.fov;
@@ -426,16 +426,16 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     { key: 'camera', tab: 'drive', label: 'camera', type: 'seg', vals: [[0, 'cam0'], [1, 'cam1'], [2, 'cam2'], [3, 'cam3'], [4, 'cam4'], [5, 'cam5'], [6, 'cam6']] },
     { key: 'fov', tab: 'drive', label: 'fov', type: 'slider', min: 50, max: 90, step: 5, fmt: v => v + '°' },
     { key: 'mapPos', tab: 'drive', label: 'mapPos', type: 'seg', vals: [['top', 'mapTop'], ['bottom', 'mapBottom']] },
-    { key: 'timeNow', tab: 'time', label: 'timeNow', type: 'slider', min: 0, max: 23.5, step: 0.5, fmt: v => `${Math.floor(v)}:${v % 1 ? '30' : '00'}` }, // sets the clock now (src/daynight.js)
+    { key: 'timeNow', tab: 'time', label: 'timeNow', type: 'slider', min: 0, max: 23.5, step: 0.5, fmt: v => `${Math.floor(v)}:${v % 1 ? '30' : '00'}` }, // sets the clock now (src/environment/daynight.js)
     { key: 'timeSpeed', tab: 'time', label: 'timeSpeed', type: 'seg', vals: [['off', 'tOff'], ['slow', 'tSlow'], ['normal', 'tNormal'], ['fast', 'tFast']] },
-    { key: 'balloons', tab: 'more', label: 'balloons', type: 'seg', vals: [['s', 'bS'], ['m', 'bM'], ['l', 'bL']] }, // how big the speech balloons are (src/shouts.js)
-    { key: 'balloonAlpha', tab: 'more', label: 'balloonAlpha', type: 'slider', min: 0, max: 0.8, step: 0.1, fmt: v => Math.round(v * 100) + '%' }, // how see-through they are (src/shouts.js)
-    { key: 'coords', tab: 'more', label: 'coords', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] }, // position on screen, for reporting a spot (src/coords.js)
+    { key: 'balloons', tab: 'more', label: 'balloons', type: 'seg', vals: [['s', 'bS'], ['m', 'bM'], ['l', 'bL']] }, // how big the speech balloons are (src/streetlife/shouts.js)
+    { key: 'balloonAlpha', tab: 'more', label: 'balloonAlpha', type: 'slider', min: 0, max: 0.8, step: 0.1, fmt: v => Math.round(v * 100) + '%' }, // how see-through they are (src/streetlife/shouts.js)
+    { key: 'coords', tab: 'more', label: 'coords', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] }, // position on screen, for reporting a spot (src/diag/coords.js)
   ];
   const OPT_TABS = [['audio', 'tabAudio'], ['drive', 'tabDrive'], ['time', 'tabTime'], ['more', 'tabMore'], ['controls', 'controls']];   // Options in tabs on the left; Comandi is one of them, a list that scrolls
   const LANG_OPT = { key: 'lang', label: 'language', type: 'seg', vals: [['it', null, 'Sicilianu'], ['en', null, 'English']] };   // each language is named in itself; 'Sicilianu' is a draft for the owner
   OPTS.push(LANG_OPT);
-  // the stations as two cards: the name, its line, and IN ONDA on the one playing (src/radio.js STATIONS; the card is a .pd-segb so the click and aria-pressed work as for any choice)
+  // the stations as two cards: the name, its line, and IN ONDA on the one playing (src/audio/radio.js STATIONS; the card is a .pd-segb so the click and aria-pressed work as for any choice)
   // The station: one switch like the other choices of the tab (the short names, as on the welcome screen), and under it one line about the chosen station with the (i) of the music rights.
   const stationHTML = o => `<div class="pd-row pd-strow" data-opt="${o.key}">
       <div class="pd-lab"><span data-k="${o.label}" data-two></span></div>
@@ -507,7 +507,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     </div>`);
   { const go = screens.support.querySelector('.pd-supgo');
     go.addEventListener('pointerdown', e => { if (e.button === 0) { echo(go); sfx('tick'); } });
-    go.addEventListener('click', e => { if (!e.detail) sfx('tick'); });   // from the keys or the pad (no pointerdown): the sound here, the ring comes from src/press.js
+    go.addEventListener('click', e => { if (!e.detail) sfx('tick'); });   // from the keys or the pad (no pointerdown): the sound here, the ring comes from src/ui/press.js
     pressBlocker(e => e.detail > 0 && go.contains(e.target)); }   // a mouse or touch click already had its ring on the press
   // The one menu (the owner, 4 Dec 2026): the same bar of tabs from the main menu and in the pause, over the same screens. Map and Riprendi only in the pause.
   const HUB = [['missions', 'missions', '<path d="M5 3v18M5 4h13l-3 4 3 4H5"/>'], ['garage', 'garageName', '<path d="M3 11l9-7 9 7v9H3zM7 20v-6h10v6"/>'], ['welDriver', 'hubDriver', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>'],
@@ -523,7 +523,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
     </div>`);
 
-  // missions: the journal of everything there is to do (src/goals.js): ten category tiles, then a category's goals with their prizes
+  // missions: the journal of everything there is to do (src/progress/goals.js): ten category tiles, then a category's goals with their prizes
   mk('missions', '', `<div class="pd-j">
       <div class="pd-jtop"><button class="pd-jback" data-nav data-do="back" type="button" aria-label="Indietro">\u2039</button><h2></h2><span class="pd-jcash"></span></div>
       <div class="pd-jsum"><b></b><span></span><i><i></i></i></div>
@@ -535,7 +535,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
 
   mk('garage', '', `<div class="pd-card pd-garage">
       <div class="gx-root"></div>
-    </div>`);   // the garage draws its own Back / Done row (src/garage-ui.js): step 2 backs out to step 1
+    </div>`);   // the garage draws its own Back / Done row (src/garage/garage-ui.js): step 2 backs out to step 1
 
   // welcome: after Guida from the title, before the start picker. Who you are (name, online or alone), your ride and what money unlocks, then the map
   mk('welcome', '', `<div class="pd-card pd-wel">
@@ -563,7 +563,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       </div>
       <div class="pd-welearn" data-k="welEarn"></div>
       <div class="pd-welgo"><button class="pd-btn drive" data-nav data-do="welGo" type="button">${two('welGo')}</button></div>
-    </div>`);   // the panel stands on the right, the garage's turntable shows the ride on the left (src/garage-scene.js)
+    </div>`);   // the panel stands on the right, the garage's turntable shows the ride on the left (src/garage/garage-scene.js)
 
   // start picker: the map fills the screen, or a list grouped by quartiere docks on the right
   // The one map (the owner, 5 Dec 2026): from the minimap, from Amunì and from its tab it is the Mappa tab of the menu, under the same top row: the tabs on the left, the map's own
@@ -574,7 +574,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
 
   const menuBtn = h('button', 'pd-menubtn', ICON_HUD, { type: 'button', 'aria-label': 'Menu', 'aria-expanded': 'false' });
   // The slim bar top left: the round menu button (while driving), play or pause for the radio, next track, and what is playing in one line. It is the radio's only face on the street and the menus
-  // (the menu panel has the same controls on top); the words come from the radio's view (src/radio.js, event 'pd-radio').
+  // (the menu panel has the same controls on top); the words come from the radio's view (src/audio/radio.js, event 'pd-radio').
   const bar = h('div', 'pd-bar', `<button class="pd-bbtn pd-bpow" data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-do="radioNext" type="button">${ICON_NEXT}</button><button class="pd-bbtn pd-bstation" data-do="radioStation" type="button">${ICON_STATION}</button><button class="pd-btitle" type="button" aria-expanded="false"><small class="pd-bt0"></small><span class="pd-bt1"></span><small class="pd-bt2"></small></button>${YT_A}<i class="pd-bspin" aria-hidden="true"></i><canvas class="pd-bbars" aria-hidden="true"></canvas><div class="pd-brow2"><button class="pd-btile" data-do="hudMenu" type="button">${ICON_GEAR}<span data-k="options"></span></button><button class="pd-btile" data-do="qCam" type="button">${ICON_CAM}<span data-k="qCam"></span></button></div><i class="pd-bring" aria-hidden="true"></i>`, { role: 'group' });
   // While driving the bar is closed to its round button (the owner, 7 Dec 2026): a tap opens it into a small card, the radio's row as it was and under it Opzioni and Camera; the button again, a tap anywhere
   // else or a few seconds without a tap close it. On the menus the bar is whole as before. The look and the moves are in ui.css (.hud-open).
@@ -585,7 +585,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
   if (params.has('campos') && !params.has('hud')) ui.hidden = true; // free-camera screenshots: no shell on top
   ui.append(bar, fsBtn);
-  // The menu layer is laid out bigger than the screen and scaled down (src/viewport.js, #pd-ui in ui.css). A fixed box bigger than the screen made Chrome and DuckDuckGo on
+  // The menu layer is laid out bigger than the screen and scaled down (src/core/viewport.js, #pd-ui in ui.css). A fixed box bigger than the screen made Chrome and DuckDuckGo on
   // iPhone shift the page off the notch side (a light strip on the left): this frame, exactly the screen and clipping, holds it so nothing reaches past the screen.
   const uiFrame = h('div', '', null, { id: 'pd-uiframe' }); uiFrame.append(ui); document.body.append(uiFrame);
   ui.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); // keep mobile.js's page lockdown off our scrolling
@@ -653,7 +653,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     const paused = game.state === 'pause', tab = hubTab();
     hub.classList.toggle('paused', paused); hub.dataset.tab = tab;   // on Mappa the row holds the map's controls (ui.css)
     for (const b of hub.querySelectorAll('[data-hub]')) b.setAttribute('aria-selected', String(b.dataset.hub === tab));
-    const hc = hub.querySelector('.pd-hubcash');   // the balance on every tab (Design A); the garage also flashes what was just bought in it (src/garage-ui.js paintTop)
+    const hc = hub.querySelector('.pd-hubcash');   // the balance on every tab (Design A); the garage also flashes what was just bought in it (src/garage/garage-ui.js paintTop)
     hc.textContent = welEur(garage.cash); hc.classList.remove('pop'); hc.classList.toggle('neg', garage.cash < 0);
     if (paused) lastHub = tab;
   }
@@ -731,10 +731,10 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (stack.length) go(stack.pop(), { back: true });
     else if (game.state === 'pause') closePause();   // the big map, opened from the minimap: straight back to the street
   }
-  // The garage is a place of its own (src/garage-scene.js): in and out go through the checkerboard. While it is open main.js draws the garage
+  // The garage is a place of its own (src/garage/garage-scene.js): in and out go through the checkerboard. While it is open main.js draws the garage
   // instead of the city and does not simulate it, so the street (title flyover or driving, camera, position, heading) is exactly as it was on the way out.
   const garageFrames = n => new Promise(r => { const f = () => (--n > 0 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });   // a few drawn frames, so the garage's shaders and textures are up before the reveal
-  // from a card of the main menu the card's own moment (src/menu-anim.js) is the transition: nothing else on top of it
+  // from a card of the main menu the card's own moment (src/ui/menu-anim.js) is the transition: nothing else on top of it
   const across = fn => (playing ? Promise.resolve(fn()) : transition(fn));
   function enterGarage() {
     if (busy) return; busy = true; gesture();
@@ -840,7 +840,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       if (at) vehicle.placeAt(...at);   // the nearest road vertex can be 30 m off on a long street: stand at the caller, facing along the road
       leaveTitleCam(); game.titleCam = null;
       if (fromTitle) game.start(); else game.resume();
-      if (how.hour != null) { if (fromTitle) await garageFrames(2); dispatchEvent(new CustomEvent('pd-time-hour', { detail: how.hour })); }   // from the title the clock first goes to the start time (src/daynight.js), so the skip comes after it
+      if (how.hour != null) { if (fromTitle) await garageFrames(2); dispatchEvent(new CustomEvent('pd-time-hour', { detail: how.hour })); }   // from the title the clock first goes to the start time (src/environment/daynight.js), so the skip comes after it
       stack = []; go(null);
       if (how.ask) showArrival(how.ask);
       await settle();
@@ -876,7 +876,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       if (d && d.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 16 && performance.now() - d.t < 800 && game.state === 'play' && !busy) { handled = true; openMap(); }
     });
     el.addEventListener('pointercancel', () => { down = null; });
-    el.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });   // the page lockdown (src/mobile.js) leaves this tap alone
+    el.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });   // the page lockdown (src/ui/mobile.js) leaves this tap alone
     el.addEventListener('touchend', e => { e.stopPropagation(); if (handled) { handled = false; if (e.cancelable) e.preventDefault(); } });   // the tap is done: no click may follow onto the big map that is now under the finger
   }
   wireMapOpener(miniEl);
@@ -899,7 +899,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     } catch (e) { /* refused */ }
   }
   let playing = false, fromCard = null;   // the card of the main menu the open screen came from
-  // back from a screen a card opened: that card's own way out (src/menu-anim.js)
+  // back from a screen a card opened: that card's own way out (src/ui/menu-anim.js)
   const CARD_SEL = { garage: '.gar', welDriver: '.aut', missions: '.mis', options: '[data-do=options]', credits: '[data-do=credits]' };
   const exitToMenu = run => {
     const name = fromCard;
@@ -908,7 +908,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     fromCard = null; return true;
   };
   function act(name, el) {
-    // a card of the main menu plays its moment first (src/menu-anim.js), then does what it does
+    // a card of the main menu plays its moment first (src/ui/menu-anim.js), then does what it does
     if (cur === 'menu' && el?.closest?.('.pd-s-menu') && !playing) fromCard = CARD_SEL[name] ? name : null;
     if (cur === 'menu' && el?.closest?.('.pd-s-menu') && !playing && menuAnim(ui, name, el, () => { playing = true; try { return act(name, el); } finally { playing = false; } }, n => screens[n])) return;
     switch (name) {
@@ -932,7 +932,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       case 'welDriver': garageUI.driverNext?.(); return enterGarage();
       case 'viewMap': case 'viewList': { const v = name === 'viewMap' ? 'map' : 'list'; return v === startView ? undefined : setView(v); }
       case 'mapgo': return startMap.startSelected();
-      case 'mapdrive': startMap.driveSelected(); return;   // Pòrtami ddà: the way is set (src/map-pin.js), back to the street (onDrive)
+      case 'mapdrive': startMap.driveSelected(); return;   // Pòrtami ddà: the way is set (src/guide/map-pin.js), back to the street (onDrive)
       case 'mapunpin': return startMap.unpinSelected();
       case 'options': return go('options', { push: true });
       case 'obAgain': {
@@ -958,7 +958,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     }
   }
 
-  // ---- garage: vehicle, paint and tamarro parts (src/garage-ui.js) in their own scene (src/garage-scene.js) ----
+  // ---- garage: vehicle, paint and tamarro parts (src/garage/garage-ui.js) in their own scene (src/garage/garage-scene.js) ----
   const garageScene = createGarageScene({ renderer, vehicle, game });
   const garageUI = setupGarageUI({ screen: screens.garage, button: ui.querySelector('[data-garage]'), scene: garageScene, getLang: () => lang, onExit: () => goBack(),
     radio: {
@@ -969,7 +969,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     } });
   { const wc = screens.welcome.querySelector('.pd-wel'), own = garageScene.panel; garageScene.setPanel(() => (cur === 'welcome' ? (wc?.offsetWidth || 0) * vp.z : own?.())); }   // the turntable frames the ride left of whichever panel is up
 
-  // ---- the radio on screen: the bar, the top of the menu panel (both fed by the radio's view, src/radio.js), the busy warning, the fullscreen button ----
+  // ---- the radio on screen: the bar, the top of the menu panel (both fed by the radio's view, src/audio/radio.js), the busy warning, the fullscreen button ----
   const barS = bar.querySelector('.pd-bt0'), barT = bar.querySelector('.pd-bt1'), barA = bar.querySelector('.pd-bt2'), barTitle = bar.querySelector('.pd-btitle');   // three lines: the station (or the pub that has the line), the song, the artist
   // a tap on the track name opens it to the right, so a long title shows whole. Another tap, or a few seconds, closes it.
   let barOpenT = 0;
@@ -996,7 +996,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (bar.contains(e.target)) { if (hudOut) { hudOut = false; hudArm(); } return; }   // a press on the card cancels the countdown
     if (!hudOut) { hudOut = true; hudArm(HUD_OUT_MS); }   // outside: the countdown starts (and the game gets the tap, as before: the capture phase never stops it)
   }, true);
-  for (const ev of ['pd-ask-card', 'pd-ask-ring']) addEventListener(ev, () => { if (bar.classList.contains('hud-open') && (ev === 'pd-ask-card' || hudOut)) hudOpen(false); });   // a question's card opened (src/hud-ask.js), or one rings while the countdown runs: room is made at once
+  for (const ev of ['pd-ask-card', 'pd-ask-ring']) addEventListener(ev, () => { if (bar.classList.contains('hud-open') && (ev === 'pd-ask-card' || hudOut)) hudOpen(false); });   // a question's card opened (src/ui/hud-ask.js), or one rings while the countdown runs: room is made at once
   const quitSub = screens.options.querySelector('.pd-quitsub');
   screens.options.querySelector('.pd-qfull').hidden = !canFull;
   let lastStation = '', lastSong = '', lastSongStation = '';
@@ -1038,7 +1038,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   }
   addEventListener('pd-radio', e => { syncRadio(e.detail); kickBars(); });
 
-  // ---- the music bars in the slim bar: a few bars that follow the radio's spectrum (src/radio.js spectrum()). Cheap on purpose: a 36 x 20 canvas drawn about 30 times a second, and only while the bar
+  // ---- the music bars in the slim bar: a few bars that follow the radio's spectrum (src/audio/radio.js spectrum()). Cheap on purpose: a 36 x 20 canvas drawn about 30 times a second, and only while the bar
   // is on screen, the page is visible and something plays or the bars are still falling; the loop stops by itself and starts again with the radio's next change or when the bar comes back ----
   const barCv = bar.querySelector('.pd-bbars'), bg = barCv.getContext('2d'), NB = 7, BW = 3, BGAP = 2.5, CW = NB * BW + (NB - 1) * BGAP, CH = 20, lvl = new Float32Array(NB);
   let barRaf = 0, barLast = 0, gradP = null, gradM = null, barDpr = 0;
@@ -1082,7 +1082,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   });
   addEventListener('pd-net-changed', syncNet); syncNet();
 
-  // ---- the cloud save (Options, More): the code, restoring from a code, and deleting the server's copy (src/cloud-save.js) ----
+  // ---- the cloud save (Options, More): the code, restoring from a code, and deleting the server's copy (src/services/cloud-save.js) ----
   if (cloud) {
     const box = screens.options.querySelector('[data-cloud]'), code = box.querySelector('.pd-cloudcode'), inp = box.querySelector('.pd-cloudin'), msg = box.querySelector('.pd-cloudmsg');
     const rm = box.querySelector('[data-cl="remove"]'), say = k => { msg.textContent = (S[k] || [k, k])[lang === 'it' ? 0 : 1]; };
@@ -1108,7 +1108,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
 
   // ---- the welcome screen: the same name store and online switch as Options, the wallet, the ride, and the next things money buys ----
   const W = screens.welcome, welName = W.querySelector('.pd-welname'), welNet = [...W.querySelectorAll('[data-wnet]')];
-  const welEur = eur;   // as the Garage writes it (src/money.js)
+  const welEur = eur;   // as the Garage writes it (src/core/money.js)
   function welSaveName() { const n = cleanName(welName.value); if (n && n !== readName()) writeName(n); welName.value = readName(); W.querySelector('.pd-weldrv').textContent = readName() || S.welEdit[lang === 'it' ? 0 : 1]; }
   welName.addEventListener('change', welSaveName);
   welName.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Enter') welSaveName(); else welName.value = readName(); welName.blur(); } });
@@ -1191,7 +1191,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       + (tp ? bar(S.colTapes[i], tp.found, tp.total) + `<div class="pd-tapes">${tapeList().map(x => x.found
         ? `<div class="pd-tape on" data-title="${esc(x.title)}"><button class="pd-tapeb" data-nav data-tape="${esc(x.id)}" type="button" aria-label="${esc(S.tapePlay[i] + ': ' + x.title)}">${ICON_PLAY}<span class="pd-tapem"><span class="pd-tapen">${esc(x.title)}</span><span class="pd-tapep">${esc(x.place)}</span></span></button><a class="pd-tapeyt" data-nav href="${esc(x.link)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(S.radioVideo[i])}" title="${esc(S.radioVideo[i])}">${ICON_YT}</a></div>`
         : `<div class="pd-tape"><span class="pd-tapem"><span class="pd-tapen">???</span><span class="pd-tapep">${esc(x.quartiere)}</span></span></div>`).join('')}</div>` : '')
-      + (mp && mp.secrets && mp.secrets.length ? `<div class="pd-colh pd-sech"><span>${S.colSecrets[i]}</span><b>${mp.secrets.filter(x => x.on).length} / ${mp.secrets.length}</b></div>`   // secrets: a locked card shows only "???" (src/achievements.js)
+      + (mp && mp.secrets && mp.secrets.length ? `<div class="pd-colh pd-sech"><span>${S.colSecrets[i]}</span><b>${mp.secrets.filter(x => x.on).length} / ${mp.secrets.length}</b></div>`   // secrets: a locked card shows only "???" (src/progress/achievements.js)
         + mp.secrets.map(x => `<div class="pd-col pd-sec ${x.on ? 'on' : 'lock'}"><div class="pd-colh"><span>${x.on ? esc(x.title[i]) : '???'}</span><b>${x.on ? '\u2605' : ''}</b></div>${x.on ? `<div class="pd-colnote">${esc(x.note[i])}</div>` : ''}</div>`).join('') : '');
     markTape();
   }
@@ -1214,10 +1214,10 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     getCar: () => game.state === 'pause' && vehicle && vehicle.car ? vehicle.car : null,
     getPlayers: () => (net && net.mapPlayers ? net.mapPlayers() : []),   // (empty unless the player is online by their own yes)
     getTapes: () => tapes?.map?.() || [],
-    getTagFound: id => !!suca?.has?.(id),   // the SUCA and 800A wall tags already collected (src/suca.js)
+    getTagFound: id => !!suca?.has?.(id),   // the SUCA and 800A wall tags already collected (src/progress/suca.js)
     getMarkers: () => [...(mapMarkers || []).filter(m => m.icon !== 'arrotino'), ...(getArrotini?.() || []).filter(e => e.on).map(e => ({ icon: 'arrotino', x: e.x, z: e.z }))],   // every knife-grinder on his round, wherever he is   // the minimap's markers: the stalls, the shrine and the friends' stops are on the big map too   // other players (src/online/online.js)
-    getEvents: () => fakeEvents || (missions?.events?.() || []).filter(e => !e.call),   // the jobs come as calls (src/mission-director.js): they have no pin
-    pin: mapPin, onDrive: () => { if (game.state === 'pause') closePause(); },   // the player's own pin and Pòrtami ddà (src/map-pin.js): only in a game
+    getEvents: () => fakeEvents || (missions?.events?.() || []).filter(e => !e.call),   // the jobs come as calls (src/jobs/mission-director.js): they have no pin
+    pin: mapPin, onDrive: () => { if (game.state === 'pause') closePause(); },   // the player's own pin and Pòrtami ddà (src/guide/map-pin.js): only in a game
     onStart: (x, z, it) => it?.kind === 'event' && !it.ref.plain ? startAt(x, z, { ask: it.ref }) : it?.ref?.go ? startAt(it.ref.go[0], it.ref.go[1]) : startAt(x, z),
   });
   if (params.has('mapdebug')) window.__pdMap = startMap;
@@ -1255,19 +1255,19 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   const scheduleApply = () => { clearTimeout(applyTimer); applyTimer = setTimeout(() => applySettings(), 220); };
   function setOpt(key, value, immediate = true) {
     if (key === 'lang') { lang = value; setLang(value); applyLang(); garageUI.applyLang(); }   // setLang: <html lang> and the 'pd-lang' event, for everything outside this file
-    else if (key === 'musicVolume' || key === 'radio' || key === 'radioStation') { st[key] = value; dispatchEvent(new Event('pd-music-setting')); if (key === 'radioStation') syncRadio(); } // src/radio.js listens; the line under the station switch follows the choice at once
+    else if (key === 'musicVolume' || key === 'radio' || key === 'radioStation') { st[key] = value; dispatchEvent(new Event('pd-music-setting')); if (key === 'radioStation') syncRadio(); } // src/audio/radio.js listens; the line under the station switch follows the choice at once
     else {
       st[key] = value;
       if (key === 'volume') vehicle?.setVolume?.(value);
       if (key === 'camera' && game.state !== 'title') vehicle.camState.mode = value;
-      if (key === 'timeStart') dispatchEvent(new Event('pd-time-set')); // src/daynight.js: jump the clock to the chosen start, even when it is the same choice again
+      if (key === 'timeStart') dispatchEvent(new Event('pd-time-set')); // src/environment/daynight.js: jump the clock to the chosen start, even when it is the same choice again
       if (key === 'timeNow') dispatchEvent(new CustomEvent('pd-time-hour', { detail: value }));
       if (key === 'handling') vehicle?.setPhysics?.(value);
       if (key === 'fov') vehicle?.setFov?.(value);
       if (key === 'mapPos') document.documentElement.classList.toggle('pd-map-low', value === 'bottom');
       if (key === 'balloons') dispatchEvent(new CustomEvent('pd-balloon', { detail: value }));
       if (key === 'balloonAlpha') dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: value }));
-      if (key === 'units' || key === 'fov' || key === 'mapPos' || key === 'balloons' || key === 'balloonAlpha' || key === 'timeStart' || key === 'timeSpeed' || key === 'timeNow' || key === 'handling') { /* main.js / src/daynight.js read it every frame */ } else if (immediate) applySettings(); else scheduleApply();
+      if (key === 'units' || key === 'fov' || key === 'mapPos' || key === 'balloons' || key === 'balloonAlpha' || key === 'timeStart' || key === 'timeSpeed' || key === 'timeNow' || key === 'handling') { /* main.js / src/environment/daynight.js read it every frame */ } else if (immediate) applySettings(); else scheduleApply();
     }
     save(); syncOptions();
   }
@@ -1299,9 +1299,9 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   }
   // The camera row offers the views the vehicle you are in really has, by their own names: seven in a car with a cabin, four in the others
   // (it used to show seven with two meanings each, 'Interna / distante', and three of them did nothing in a lapa). The saved number is the
-  // same as ever; src/vehicle.js normalizeCameraMode reads it the same way.
+  // same as ever; src/player/vehicle.js normalizeCameraMode reads it the same way.
   function syncCamRow() {
-    // the saved number always counts in the car's seven views (src/vehicle.js normalizeCameraMode); a vehicle with no cabin shows four of the
+    // the saved number always counts in the car's seven views (src/player/vehicle.js normalizeCameraMode); a vehicle with no cabin shows four of the
     // same buttons (Ri fora, Cofanu, Luntanu, Ri supra) and marks the one it is really using, so a choice made there means the same in a car
     const carViews = !!vehicle?.cameraCar?.(), c = st.camera < 0 ? 3 : st.camera % 7, at = carViews ? c : [0, 3, 6].includes(c) ? c : 2;
     for (const b of screens.options.querySelectorAll('[data-opt="camera"] .pd-segb')) {
@@ -1320,10 +1320,10 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (show) row.classList.add('pd-liverow');
   }
   // The camera row (the owner, 5 Dec 2026): in the pause, picking a view hides the menu but that row and the game camera jumps to it behind
-  // (src/vehicle.js snaps while paused), so the view can be judged and the next one picked. Mouse and touch: the next tap outside the row
+  // (src/player/vehicle.js snaps while paused), so the view can be judged and the next one picked. Mouse and touch: the next tap outside the row
   // only brings the menu back (it lands on nothing that was hidden). Pad and keys: Left/Right walk the views, Up/Down or Back leave the row and the menu returns.
   const camRow = screens.options.querySelector('[data-opt="camera"]');
-  addEventListener('pd-camera', e => { st.camera = e.detail; save(); syncCamRow(); });   // C or the quick camera button changed the view: that is the choice now (src/vehicle.js cycleCamera)
+  addEventListener('pd-camera', e => { st.camera = e.detail; save(); syncCamRow(); });   // C or the quick camera button changed the view: that is the choice now (src/player/vehicle.js cycleCamera)
   let camPeeking = false, peekRow = camRow;
   function camPeek(on, row = peekRow) {
     peekRow = row;
@@ -1415,9 +1415,9 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   };
   scrollRail(screens.options);
 
-  // ---- missions: the journal. Ten categories, their goals (src/goals.js: progress and prizes), and for a goal that can be gone to, a button: Amunì starts one of its missions, Truova puts the lapa
+  // ---- missions: the journal. Ten categories, their goals (src/progress/goals.js: progress and prizes), and for a goal that can be gone to, a button: Amunì starts one of its missions, Truova puts the lapa
   // by the nearest of its places, Garage opens the Garage. Going goes through startAt(), the path of the start map, so the lapa is placed on the nearest road and the world streams in under the transition.
-  const NIGHT_HOUR = 22.5, DAY_HOUR = 12;   // where "skip to night / day" puts the clock (src/daynight.js START_HOURS.night is 22.5)
+  const NIGHT_HOUR = 22.5, DAY_HOUR = 12;   // where "skip to night / day" puts the clock (src/environment/daynight.js START_HOURS.night is 22.5)
   const jScreen = screens.missions, jCard = jScreen.querySelector('.pd-j'), jGrid = jScreen.querySelector('.pd-jgrid'), jList = jScreen.querySelector('.pd-jlist'), msAsk = jScreen.querySelector('.pd-msask');
   let jCat = null, jGoals = [], askFor = null, jDealt = false;
   const nightNow = () => game.state === 'title' ? st.timeStart === 'night' : !!(game.time && game.time.isNight);   // from the title the game opens at the chosen start time
@@ -1501,7 +1501,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // Arriving at a mission from the big map: the lapa stands beside its caller and a big card in the look of the game over card asks: kicker (MISSIONE · the quartiere), the mission's name, what
   // to do in one sentence, COMINCIA MISSIONE or NO MI SIDDIA. Start moves the clock first when the mission only exists at the other time of day (the pink button then says so). Not now, or Escape / B,
   // or the lapa put more than 25 m away (the R key, a swap) leaves it. Enter and A start. The lapa is held still while the card is up (vehicle.holdSim): the card covers the road, so there is no driving
-  // away to answer. The card's look is the .sea-* classes of src/sea.js (the game over card) plus .pd-mc-* in ui.css. It is hidden under the side menu and comes back when the game does.
+  // away to answer. The card's look is the .sea-* classes of src/environment/sea.js (the game over card) plus .pd-mc-* in ui.css. It is hidden under the side menu and comes back when the game does.
   const askEl = h('div', 'pd-mcard', null, { role: 'dialog' });
   ui.append(askEl);
   for (const ev of ['touchstart', 'touchend']) askEl.addEventListener(ev, e => e.stopPropagation(), { passive: true });
@@ -1567,7 +1567,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (cur === 'credits') { rollPause = now() + 3500; if (dir === 'up' || dir === 'down') { roll.scrollBy({ top: dir === 'up' ? -90 : 90 }); return; } }
     const items = focusables(), a = document.activeElement;
     if (!items.length) return;
-    if (cur === 'garage' && !(a && hub.contains(a)) && garageUI.nav?.(dir)) return;   // the Garage's column layout walks its own groups (src/garage-ui.js nav)
+    if (cur === 'garage' && !(a && hub.contains(a)) && garageUI.nav?.(dir)) return;   // the Garage's column layout walks its own groups (src/garage/garage-ui.js nav)
     if (!items.includes(a)) { items[0].focus({ preventScroll: true }); return; }
     if (cur === 'options' && optNav(a, dir)) return;
     if (a.classList.contains('pd-slider') && (dir === 'left' || dir === 'right')) { stepSlider(a, dir === 'left' ? -1 : 1); return; }
@@ -1644,7 +1644,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   addEventListener('pointerdown', () => setKb(false), true);
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) setKb(false); }, true);
 
-  let idleAtDown = false;   // the radio had not started when this press began: the first gesture starts it (src/radio.js), and the press on the play button must not undo that
+  let idleAtDown = false;   // the radio had not started when this press began: the first gesture starts it (src/audio/radio.js), and the press on the play button must not undo that
   addEventListener('pointerdown', () => { const r = getRadio?.(); idleAtDown = !!r && r.view.mode === 'idle'; if (idleAtDown) setTimeout(() => { idleAtDown = false; }, 700); }, true);
   setupPress(); pressBlocker(e => ui.contains(e.target) && (busy || (e.detail && now() < lockUntil)));   // the echo: none for the taps dropped just below
   // pointer: one delegated click handler (click, not pointerdown, so a tap never lands on the next screen)
@@ -1666,7 +1666,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (t.dataset.do) return act(t.dataset.do, t);
   });
 
-  // the gamepad presses these same keys (src/gamepad.js)
+  // the gamepad presses these same keys (src/ui/gamepad.js)
 
   // ---- loop: state sync, gamepad, credits scroll ----
   let lastT = now(), lastState = '', nextLivCheck = 0;

@@ -1,10 +1,10 @@
 // Where the free-roam events happen. This is the file to edit to add, move or rename an event place.
-// Everything is given as lat/lon; `node assets/missions/snap-places.mjs` (reads world/tiles, rewrites src/event-routes.js) snaps every place to
+// Everything is given as lat/lon; `node assets/missions/snap-places.mjs` (reads world/tiles, rewrites src/events/event-routes.js) snaps every place to
 // a drivable road and bakes the routes, the hunt items and the race tracks. Run it again after editing this file.
 // Italian first, English second, as in the rest of the game. No fabricated facts: `src` says where each coordinate comes from.
 
 // ---------------------------------------------------------------------------------------------------------------- food items
-// g: gender of the Italian noun (f: "le sue", m: "i suoi"); shape/colours are drawn by src/event-food.js.
+// g: gender of the Italian noun (f: "le sue", m: "i suoi"); shape/colours are drawn by src/events/event-food.js.
 export const ITEMS = {
   pizzette: { it: 'pizzette', en: 'pizzettes', g: 'f', shape: 'disc', c: ['#c43c2a', '#f0d27a'] },
   arancine: { it: 'arancine', en: 'arancine', g: 'f', shape: 'cone', c: ['#d99a2b', '#8a4a1c'] },
@@ -22,7 +22,7 @@ export const ITEMS = {
 
 // ---------------------------------------------------------------------------------------------------------------- which food places keep the hunt
 // The lost food hunt used to be at every food place (41 of them) and was most of what the player met. Since the overhaul of 22 Nov 2026 twenty-one keep it and the others are
-// the pickup shops of the Tekkamancia deliveries (src/job-delivery.js, where Rocky and Nino are both). The owner knows which shops deserve the hunt: this is the list to edit.
+// the pickup shops of the Tekkamancia deliveries (src/jobs/job-delivery.js, where Rocky and Nino are both). The owner knows which shops deserve the hunt: this is the list to edit.
 export const HUNT_PLACES = new Set(['benny', 'focacceria', 'rocky', 'nino', 'kepalle', 'franco', 'cappello', 'mazzara', 'spinnato', 'frida',   // the famous ten of the centre
   'poldo', 'golfo', 'montepellegrino', 'davide', 'sanlorenzo', 'amedeo', 'calo', 'zunino', 'ninetta', 'pina', 'ciaculli']);   // and eleven spread over the rest of the city (each new one the shop farthest from every other hunt), so that a hunt can ring outside the centre too. 21 hunts and 22 delivery shops: the owner wanted the two even
 
@@ -129,12 +129,12 @@ export const FARE_SPOTS = [
   { id: 'pulle-marina', kind: 'pulle', title: 'Vabbè u sai', name: 'Piazza Marina', lat: 38.1177752, lon: 13.3686382, src: 'src/main.js SPOTS' },
   { id: 'pulle-lib', kind: 'pulle', title: 'Vabbè u sai, n’avutra vuata', name: 'Via della Libertà', lat: 38.1340, lon: 13.3485, src: 'on Via della Libertà, a bit south of the Giardino Inglese' },
   { id: 'pulle-stz', kind: 'pulle', title: 'Vabbè u sai, ma di cursa', name: 'Stazione Centrale', lat: 38.1092, lon: 13.3655, src: 'assets/missions/lines.js PICKUPS' },
-  // night clients like the one of A Favorita (src/event-fares.js, assets/missions/lines.js NIGHT_CLIENTS): they wait in the evening and ask for a discreet street; `dest` is the road they want
+  // night clients like the one of A Favorita (src/events/event-fares.js, assets/missions/lines.js NIGHT_CLIENTS): they wait in the evening and ask for a discreet street; `dest` is the road they want
   { id: 'nc-lincoln', kind: 'nightc', title: 'Affari a via Lincoln', nc: 'lincoln', name: 'Piazza Politeama', lat: 38.1283, lon: 13.3570, dest: { id: 'lincoln', name: 'Via Lincoln', lat: 38.1139815, lon: 13.3736383, onStreet: 'Lincoln', src: 'Nominatim: Via Abramo Lincoln, Kalsa, Palermo' }, src: 'Politeama, the old A Favorita district of taxis' },
   { id: 'nc-bandiera', kind: 'nightc', title: 'Nicoletta a Trimmutura', nc: 'bandiera', name: 'Via della Libertà (Giardino Inglese)', lat: 38.1312509, lon: 13.3522947, dest: { id: 'bandiera', name: 'Via Bandiera', lat: 38.1185029, lon: 13.3611735, onStreet: 'Via Bandiera', ped: '^Via Bandiera$', src: 'Nominatim: Via Bandiera, I Circoscrizione, Palermo (a pedestrian way in the tiles, so the baker adds it to the network for this route)' }, src: 'src/main.js SPOTS' },
   // "U cuinnutu" (docs/cuinnutu.md), day or night (`day`): a nervous man in Piazza Sferracavallo wants the Hotel Eufemia in Isola delle Femmine. The hotel has no name in OpenStreetMap; its place is the
   // building=hotel footprint w1211538241 (an unnamed hotel, with its car park, 3 minutes' walk from the railway station), 20 m from the Kayak page of the Hotel Eufemia (38.19337, 13.25114).
-  // The road is Via Nazionale (SS113), the building stands 35 m back from it behind a car park; src/lmc-eufemia.js puts the sign on it.
+  // The road is Via Nazionale (SS113), the building stands 35 m back from it behind a car park; src/landmarks/lmc-eufemia.js puts the sign on it.
   { id: 'nc-cuinnutu', kind: 'nightc', nc: 'cuinnutu', day: true, name: 'U cuinnutu', lat: 38.1982151, lon: 13.276741, dest: { id: 'cuinnutu', name: 'Hotel Eufemia', addr: 'Via Nazionale, Isola delle Femmine', lat: 38.19337, lon: 13.25114, onStreet: 'Via Nazionale', src: 'kayak.com listing of the Hotel Eufemia (the coordinate), the OSM hotel footprint next to it; Nominatim: Piazza Sferracavallo for the pickup' }, src: 'Nominatim: Piazza Sferracavallo, Sferracavallo, Palermo' },
 ];
 // "A pulle": Viale Diana in the Favorita (the old A Favorita mission). Same coordinate as before.
@@ -179,14 +179,14 @@ export const RACES = [
 // livesicilia.it/centro-sociale-exkarcere-sospeso-lo-sgombero; the street's position from OpenStreetMap Nominatim, "Via San Basilio, La Loggia, Palermo", 38.11887, 13.36104;
 // the house number is not on the map, the game puts the door on that street) and ends at the rave in the woods of Monte Pellegrino: a dance floor on a bench of the mountain, 295 m up,
 // in the forest of the tiles, 38 m from the forest service road Via Padre Ennio Pintacuda (a branch that leaves Via Pietro Bonanno at a hairpin 112 m away),
-// reached by a track the game cuts through the trees (src/rave-ground.js), about 9.4 km of road from the Karcere. It is the gentlest ground in the woods within reach of a road: the
+// reached by a track the game cuts through the trees (src/events/rave-ground.js), about 9.4 km of road from the Karcere. It is the gentlest ground in the woods within reach of a road: the
 // slopes of the mountain are steep nearly everywhere (4 to 10 m of relief in 20 m), the plain woods of the Favorita are not on the mountain, and the other flat woods are at the
 // Santuario, 12.9 km away. "Fuogghi allegri" starts at the rave and sends you to Via Cipressi (OpenStreetMap way, Palermo, the end near the Cuba) for the leaves. Notes and sources:
 // docs/rave.md.
 // The horns mission (docs/horns.md): a citizen waits in Piazza Pretoria (the fare spot 'pp' is the same place), hands the lapa a pair of huge horns, and the lapa takes them under the
 // Arco di Cutò, the arch over Via Chiappara al Carmine at Via Maqueda 26, from the Maqueda side towards Ballarò. `arch` is a point of the street just inside the arch (from the road
 // graph of the tiles: the Maqueda end of Via Chiappara al Carmine is at about 38.1110, 13.3645) and `to` a point further along the street, towards Ballarò: the baker (snap-places.mjs)
-// stores the road point and the direction of travel from one to the other. The arch is modelled in src/lmc-*.js by another agent; if it stands elsewhere move `arch` only.
+// stores the road point and the direction of travel from one to the other. The arch is modelled in src/landmarks/lmc-*.js by another agent; if it stands elsewhere move `arch` only.
 export const HORNS = {
   start: { id: 'start', name: 'Piazza Pretoria', lat: 38.1151, lon: 13.3622, onStreet: 'Maqueda' },
   arch: { id: 'arch', name: 'Arco di Cutò', lat: 38.110918, lon: 13.364388, onStreet: 'Chiappara', toLat: 38.1100, toLon: 13.3620 },
@@ -201,8 +201,8 @@ export const RAVE = {
 // ---------------------------------------------------------------------------------------------------------------- the landfill mission (docs/discarica.md)
 // "Bbaiecca 'a munnizza, e a chi ci sì bbaieccati puru tu": a caller on Via Bellolampo, at the foot of the road up to the landfill, dares you to throw the lapa into the discarica of
 // Bellolampo. The landfill is real and mapped: OpenStreetMap landuse=landfill, name "Discarica di Bellolampo", ways 320772217 and 1490070878 (the big one, 59 ha, holds the whole site
-// below), reached by Via Bellolampo (SP1, way 666679659) and its service roads. The tiles do not draw it (no landfill kind in their areas), so the game builds the site (src/discarica.js,
-// src/discarica-ground.js): the pit is NOT surveyed, it is the game's own cell (a vasca) cut into the open ground inside the polygon (its middle is 71 m from the nearest edge of the OSM way), 134 m
+// below), reached by Via Bellolampo (SP1, way 666679659) and its service roads. The tiles do not draw it (no landfill kind in their areas), so the game builds the site (src/events/discarica.js,
+// src/events/discarica-ground.js): the pit is NOT surveyed, it is the game's own cell (a vasca) cut into the open ground inside the polygon (its middle is 71 m from the nearest edge of the OSM way), 134 m
 // from a service road that is in the tiles (the bend at 38.14481, 13.27987), and a gravel track runs from that bend to it. `site` is the middle of the pit; `access` is where the track leaves
 // the service road; `start` is the caller (snapped to Via Bellolampo by the baker).
 export const DUMP = {
@@ -211,7 +211,7 @@ export const DUMP = {
   access: { lat: 38.1448135, lon: 13.2798741 },
 };
 
-// ---------------------------------------------------------------------------------------------------------------- Fratelli La Penna (src/event-penna.js)
+// ---------------------------------------------------------------------------------------------------------------- Fratelli La Penna (src/events/event-penna.js)
 // Three invented brothers who sell pens at a price nobody should pay, on the paving in front of the steps of the Teatro Massimo. The spot is on the axis of the stair, about 20 m out
 // from its foot, on the way across the front that is also called Piazza Giuseppe Verdi (a pedestrian way in the tiles, so the baker adds it to the network to snap it: 'penna:massimo').
 export const PENNA = { id: 'massimo', name: 'Teatro Massimo', lat: 38.1205156, lon: 13.3580675, onStreet: 'Piazza Giuseppe Verdi' };

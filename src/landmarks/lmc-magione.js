@@ -1,4 +1,4 @@
-// City landmark: La Magione (Chiesa della Santissima Trinita, Palermo, 12th century Norman). Registered in src/landmarks-city.js.
+// City landmark: La Magione (Chiesa della Santissima Trinita, Palermo, 12th century Norman). Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w49769029. Frame F: origin on the ground in the middle of the front (the 15.8 m edge from point 0 to point 2, facing the garden to the west-north-west), +z out of the front.
 // Reference photos (Wikimedia Commons, looked at, nothing copied): "Chiesa della magione o della ss trinita2008.jpg", "Magione - facade.jpg", "Palermo-Magione-bjs-1.jpg", "La Magione Palermo.JPG", and for the south flank and the east end: "La Magione (Palermo) - Exterior-msu-0686.jpg".
 // Read from them: a flat wide front of golden sand-coloured limestone in even courses, as tall as it is wide at the gable (aisle wall about 0.66 of the width, ridge about 0.96);

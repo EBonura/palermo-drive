@@ -8,9 +8,9 @@
 //   import { watchVersion } from './version.js';
 //   watchVersion(game, { busy: () => missions.busy(), keys });   // game.state: 'title' | 'play' | 'pause'
 
-import { T } from '../core/lang.js';   // one language at a time (src/lang.js)
+import { T } from '../core/lang.js';   // one language at a time (src/core/lang.js)
 
-// While the wall is up nothing else hears a key, a tap or a click. These listeners go on the window when this module loads, before the game's own (src/ui.js, src/mobile.js and
+// While the wall is up nothing else hears a key, a tap or a click. These listeners go on the window when this module loads, before the game's own (src/ui/ui.js, src/ui/mobile.js and
 // the vehicle's keys are set up later), so stopping the event here keeps it from all of them.
 let blocking = null;
 if (typeof window !== 'undefined') {

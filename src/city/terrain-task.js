@@ -1,11 +1,11 @@
-// The number work of a terrain tile's vertices (src/world.js terrainMesh): slope and normal from the ground heights, the colour (height, slope, road bench, land cover, paving, yards, the orthophoto's tint) and the
-// pavement, yard and road weights of each vertex of the grid. It runs in a pool worker (src/work-pool.js), so it uses no THREE and reads no game state: everything it needs comes in the payload, and it is the same
+// The number work of a terrain tile's vertices (src/city/world.js terrainMesh): slope and normal from the ground heights, the colour (height, slope, road bench, land cover, paving, yards, the orthophoto's tint) and the
+// pavement, yard and road weights of each vertex of the grid. It runs in a pool worker (src/workers/work-pool.js), so it uses no THREE and reads no game state: everything it needs comes in the payload, and it is the same
 // arithmetic, in the same order, as the loop it replaced (a THREE.Color is three numbers and lerp, copy and multiplyScalar are one line each), so the arrays it returns are the same bytes.
 // What stays on the main thread: the ground heights (they come from closures over the streamed tiles, the bridges, the quays: terrainMesh samples them into the payload), the paving and road distance fields,
 // and everything after the grid (skirt, indices, the tunnel cuts, the geometry).
 // payload: n (vertices a side), step, x0, z0, urban, uvs (uv per metre), lat (Float64Array, (n + 2) a side: the ground at every vertex and one ring round the grid, so a vertex's neighbours a step away are its neighbours in the lattice), lowY (the vertices' own heights when they were taken from lower ground, else null), rdf and pvf (the fields,
 // or null), tint (land cover polygons, see tintFlat in world.js), pavez (landmark paving polygons, same shape), gt (the orthophoto tint, 25 x 25 x 2 nibbles, or null) with gtSt, gr (the garden region),
-// hist (the two radii of histW in src/streets.js), pal (the palette, 3 numbers each, in PALETTE order)
+// hist (the two radii of histW in src/roads/streets.js), pal (the palette, 3 numbers each, in PALETTE order)
 export const PALETTE = ['shore', 'sand', 'plain', 'grove', 'dry', 'scrub', 'rockLo', 'rock', 'cut', 'urban', 'garden', 'pave', 'yard', 'shoulder'];
 const PV_C = 5;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -14,7 +14,7 @@ const paveAt = (f, a, x, z) => {
   const fx = Math.min(f.n - 1.001, Math.max(0, (x - f.x0) / PV_C)), fz = Math.min(f.n - 1.001, Math.max(0, (z - f.z0) / PV_C)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, q = j * f.n + i;
   return (a[q] * (1 - tx) + a[q + 1] * tx) * (1 - tz) + (a[q + f.n] * (1 - tx) + a[q + f.n + 1] * tx) * tz;
 };
-const roadAt = (f, x, z) => paveAt(f, f.dist, x, z);   // the same bilinear read of its own field (src/world.js roadAt)
+const roadAt = (f, x, z) => paveAt(f, f.dist, x, z);   // the same bilinear read of its own field (src/city/world.js roadAt)
 
 // a colour: three numbers, with the three operations of THREE.Color the loop used
 const col = (r = 0, g = 0, b = 0) => ({ r, g, b });
@@ -22,7 +22,7 @@ const copy = (o, c) => { o.r = c.r; o.g = c.g; o.b = c.b; return o; };
 const lerp = (o, c, a) => { o.r += (c.r - o.r) * a; o.g += (c.g - o.g) * a; o.b += (c.b - o.b) * a; return o; };
 const scale = (o, s) => { o.r *= s; o.g *= s; o.b *= s; return o; };
 
-// ---- the distance fields (src/world.js paveFieldIter and roadFieldIter), made from the flattened rings and roads of the tile and its eight neighbours: { xy, off } is every ring (or road line) one after another,
+// ---- the distance fields (src/city/world.js paveFieldIter and roadFieldIter), made from the flattened rings and roads of the tile and its eight neighbours: { xy, off } is every ring (or road line) one after another,
 // off the start of each (and the end of the last). Seeds are cells set to 1 whatever the order, so the order of rings does not matter.
 const PV_M = 50, RF_M = 30;
 const chamfer = (sd, n, seeded = null) => {   // seeded: a distance array that already holds its zeros
@@ -112,7 +112,7 @@ export function terrainTask(p) {
   const histW = (x, z) => { const t = Math.min(1, Math.max(0, (Math.hypot(x, z) - hist[0]) / (hist[1] - hist[0]))); return 1 - t * t * (3 - 2 * t); };
   const inGR = (x, z) => x > gr.x0 && x < gr.x1 && z > gr.z0 && z < gr.z1;
   const gtm = col();
-  const tintAt = (x, z) => {   // src/world.js tintFn: a multiplier from the orthophoto's relative colours, 20 m cells
+  const tintAt = (x, z) => {   // src/city/world.js tintFn: a multiplier from the orthophoto's relative colours, 20 m cells
     const fx = Math.max(0, Math.min(23.999, (x - x0) / 20 - 0.5)), fz = Math.max(0, Math.min(23.999, (z - z0) / 20 - 0.5)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = (j * 25 + i) * 2;
     const l = (gt[k] * (1 - tx) + gt[k + 2] * tx) * (1 - tz) + (gt[k + 50] * (1 - tx) + gt[k + 52] * tx) * tz, w = (gt[k + 1] * (1 - tx) + gt[k + 3] * tx) * (1 - tz) + (gt[k + 51] * (1 - tx) + gt[k + 53] * tx) * tz;
     const f = Math.exp((l - 8) * 0.045), dw = (w - 8) * gtSt;

@@ -1,7 +1,7 @@
-// City landmarks, batch P (Sant'Agata la Pedata). Registered through BATCH_P in src/landmarks-city.js.
+// City landmarks, batch P (Sant'Agata la Pedata). Registered through BATCH_P in src/landmarks/landmarks-city.js.
 // San Michele Arcangelo (w97225599), Maria Santissima Mediatrice (w48849513) and San Raffaele Arcangelo (w81132103) are not in this batch: no usable exterior photo of them is on Wikimedia Commons or Wikipedia
 // (the Commons category "San Michele Arcangelo (Palermo)" shows the former church beside Casa Professa, a different building in the old centre, while the footprint w97225599 stands at the Commons
-// coordinates 38.134 N, 13.342 E far to the north-west). All three were built later, from Mapillary frames, in src/lmc-batchR.js.
+// coordinates 38.134 N, 13.342 E far to the north-west). All three were built later, from Mapillary frames, in src/landmarks/batches/lmc-batchR.js.
 //
 // Sant'Agata la Pedata (Via Giuseppe Patricolo / Via Maggiore Francesco Perni, beside Porta Sant'Agata). Replaces the OSM footprint w81202236.
 // Frame F: origin on the ground in the middle of the 17.6 m front, +z out of the front (west, onto the narrow street), local x along the front (towards the south, to the right when facing the front).

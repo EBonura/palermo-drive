@@ -10,7 +10,7 @@ the slabs and went on as asphalt beyond. Three causes in the bake: tools/road_su
 along the seam where two classes meet (a 3 + 2 m band across the mouth of the side street, most of them); a side street the Comune
 never surveyed is crossed by the main road's band; a stone zone cut a road with traffic (see DRIVE_THROUGH in tools/tiles.py).
 
-The rule. A piece of a road with traffic (the classes src/traffic-graph.js drives, not service, not the market lanes) that lies in
+The rule. A piece of a road with traffic (the classes src/traffic/traffic-graph.js drives, not service, not the market lanes) that lies in
 the raised layer or in the paving, is at most MAX_RUN m long, has asphalt under its line END m beyond both ends, and leaves less than
 MID_ASPH of the road's width as asphalt at its middle (so a line that only grazes a kerb is left alone), gets the road's width of
 asphalt round it (cw / 2, round caps), taken out of that layer. On the paving, a piece inside an OSM pedestrian area, or one that
@@ -43,7 +43,7 @@ MID_ASPH = 0.3       # ... and less than this share of the road's width is aspha
 FOOT_RUN = 6.0       # a paving piece at most this long that a footway line crosses (at more than FOOT_ANGLE degrees) is that footway's crossing: left as it is
 FOOT_ANGLE = 45.0
 PED_ALONG = 30.0     # degrees: a piece that runs along a pedestrian street line keeps its stone
-# as src/traffic-graph.js CLASS (service left out: a driveway over a pavement is a dropped kerb, not a road)
+# as src/traffic/traffic-graph.js CLASS (service left out: a driveway over a pavement is a dropped kerb, not a road)
 CARRIAGEWAY = {"motorway": 8, "motorway_link": 4.5, "trunk": 9, "trunk_link": 4.5, "primary": 10, "primary_link": 4.5,
                "secondary": 9, "secondary_link": 4.5, "tertiary": 8, "tertiary_link": 4.5, "unclassified": 6,
                "residential": 5.5, "living_street": 4.5}

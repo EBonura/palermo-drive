@@ -13,7 +13,7 @@
 // windows (a uniform read by the facade shader in buildings.js), the player's headlights and tail lamps, a clock above the street in the map capsule.
 // Settings (game.settings.timeStart 'morning'|'afternoon'|'sunset'|'night', timeSpeed 'off'|'slow'|'normal'|'fast') come from the
 // Options screen; ?time=HH (also 19.5) freezes the clock for screenshots, ?timespeed=MINUTES_PER_DAY lets it run again.
-// The weather (src/weather.js, stepped from here with the hour shown) bends the palette after it is blended: weatherPalette below.
+// The weather (src/environment/weather.js, stepped from here with the hour shown) bends the palette after it is blended: weatherPalette below.
 import * as THREE from 'three';
 import { D, groundY, proj, freeCanvas } from '../core/core.js';
 import { MAT } from '../player/vehicle-art.js';
@@ -147,7 +147,7 @@ vec3 pdTwilight(vec3 d) {
   return g;
 }
 `;
-// The weather's dome (src/weather.js): a grey or dusty gradient over whatever the clock painted, mottled like a cloud deck (the Sky's own noise, which it
+// The weather's dome (src/environment/weather.js): a grey or dusty gradient over whatever the clock painted, mottled like a cloud deck (the Sky's own noise, which it
 // defines before main; not on Low), a haze round the sun and, through dust, a pale disc. Behind a uniform branch: nothing of it runs under a clear or cumulus sky.
 const SKY_WEATHER = `
 float pdNoNoise(vec2 p) { return 0.0; }
@@ -256,9 +256,9 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   // Most materials reach the scene later (streamed tiles, props, landmarks, bridges, trams), so besides the ones here now, a material is
   // patched the first time it is drawn in this scene: MeshStandardMaterial.prototype.onBeforeRender runs just before three.js picks the
   // program, so a new material compiles once, already washed (no extra compile, no scene walk). Vehicle models (root userData.honestLight,
-  // src/vehicle-models.js: the player's lapa, rivals, remote players) stay honestly lit.
+  // src/player/vehicle-models.js: the player's lapa, rivals, remote players) stay honestly lit.
   const NK = { value: new THREE.Vector4(0, 0.3, 0, 1) }; // x night amount (lamps on), y street bounce, z street level (m), w paving gloss
-  const WET = { value: 0 };   // how wet the ground is (src/weather.js)
+  const WET = { value: 0 };   // how wet the ground is (src/environment/weather.js)
   const FLOOD = [ // [lat, lon, radius m, strength]
     [38.115684, 13.361460, 60, 0.8], [38.1199, 13.3573, 90, 1.0], [38.1146, 13.3558, 90, 1.0], [38.1112, 13.3540, 95, 0.9],
     [38.1151, 13.3622, 55, 0.85], [38.12865, 13.35672, 85, 0.9], [38.11052, 13.35243, 55, 0.9],
@@ -279,7 +279,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     #ifndef FLAT_SHADED
     if (uNightK.x > 0.002) { vec3 gn = normalize(vNormal) * mat3(viewMatrix); float gsat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));   // grass and earth (the saturated colours) stay matte: a lawn does not mirror a lamp
       roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.4), uNightK.x * uNightK.w * smoothstep(0.85, 0.97, gn.y) * (1.0 - smoothstep(0.05, 0.14, gsat))); }
-    if (uWet > 0.002) {   // rain (src/weather.js): wet stone and asphalt go darker and glossy, so they mirror the grey sky; grass and earth (the saturated colours) only darker, walls a little
+    if (uWet > 0.002) {   // rain (src/environment/weather.js): wet stone and asphalt go darker and glossy, so they mirror the grey sky; grass and earth (the saturated colours) only darker, walls a little
       vec3 gw = normalize(vNormal) * mat3(viewMatrix); float up = smoothstep(0.55, 0.9, gw.y);
       float grey = 1.0 - smoothstep(0.06, 0.2, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
       diffuseColor.rgb *= 1.0 - uWet * (0.1 + 0.3 * up); roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.3 + 0.06, uWet * up * grey * (1.0 - smoothstep(120.0, 400.0, length(vViewPosition))));   // (near only: far off, grazing, the whole hillside would mirror the bright horizon)
@@ -304,10 +304,10 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
       float wf = fl * (0.35 + 0.65 * exp(-hb / 24.0)) * wall;                       // floodlit landmarks: warmer cream-gold, like the stone in the night photos
       totalEmissiveRadiance += (diffuseColor.rgb * 0.7 + 0.03) * uNightK.x * (vec3(1.0, 0.5, 0.15) * (wl + gnd * 0.8) + vec3(1.0, 0.66, 0.34) * wf);
     }`;
-  // The clouds' shadows (src/clouds.js) on the same materials: the sun's direct light times the share the clouds let through, next to its shadow map
+  // The clouds' shadows (src/environment/clouds.js) on the same materials: the sun's direct light times the share the clouds let through, next to its shadow map
   // lookup, so what already stands in a building's shade is not darkened twice, and only the sun: the sky light and the lamps stay as they are.
   // Vehicles (left out of the wash) get this part too, or a lapa would stay sunlit in a street gone grey. With ?clouds=off it is not compiled in.
-  // The lookup is only made where the sun reaches the pixel at all: not on a surface that faces away from it (lightOn, src/shading.js) and not in the full
+  // The lookup is only made where the sun reaches the pixel at all: not on a surface that faces away from it (lightOn, src/render/shading.js) and not in the full
   // shade of a building (the shadow map's answer, taken first; the two factors still multiply in the old order, cloud then shadow). The cloud texture has
   // no mipmaps, so a lookup inside a branch reads the same texel. A light loop this does not recognise (?shade=off, another three.js) keeps the plain form.
   const CLOUD_AT = 'cloudSun( cameraPosition - vViewPosition * mat3( viewMatrix ) )';
@@ -327,7 +327,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     if (prev.dnwash) return;   // a module copied a washed callback onto another material
     if (!night && !CLOUD_SHADOWS) return;
     const own = key !== DEFAULT_KEY;   // the default key is onBeforeCompile's source, which after this would be the same for every material
-    const plain = night && !m.map && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && !m.transparent && !m.userData.noDetail;   // a flat colour: it takes a detail texture (src/detail-tex.js)
+    const plain = night && !m.map && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && !m.transparent && !m.userData.noDetail;   // a flat colour: it takes a detail texture (src/render/detail-tex.js)
     m.onBeforeCompile = function (sh, r) {
       prev.call(this, sh, r);
       if (plain) detailWorld(sh, m.userData.detailLayer);
@@ -365,7 +365,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     baseBeforeRender.call(this, r, sc, cam, geo, obj, grp);
   };
 
-  // For src/warm.js, which links a program before its first draw: what the hook above does to a material at its first draw (the night glow and the clouds' shadows are chained on), done first, so the program linked ahead is the one the draw uses.
+  // For src/render/warm.js, which links a program before its first draw: what the hook above does to a material at its first draw (the night glow and the clouds' shadows are chained on), done first, so the program linked ahead is the one the draw uses.
   function prewash(o) { const h = honest(o); for (const m of matsOf(o)) if (m.isMeshStandardMaterial && !seenMats.has(m)) { seenMats.add(m); if (!h || CLOUD_SHADOWS) wash(m, !h); } }
 
   // ---- the clock
@@ -387,10 +387,10 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     lastEvent = -1;
   }
 
-  addEventListener('pd-time-hour', e => { if (!forced && Number.isFinite(+e.detail)) jumpTo(+e.detail); }); // the Options time slider (src/ui.js)
+  addEventListener('pd-time-hour', e => { if (!forced && Number.isFinite(+e.detail)) jumpTo(+e.detail); }); // the Options time slider (src/ui/ui.js)
   addEventListener('pd-time-set', () => { if (!forced && START_HOURS[st.timeStart] !== undefined) { seenStart = st.timeStart; jumpTo(START_HOURS[st.timeStart]); } });
 
-  // ---- the weather (src/weather.js): WX is this frame's mix of states. Its colours are daylight colours: each is scaled to the brightness the hour gives
+  // ---- the weather (src/environment/weather.js): WX is this frame's mix of states. Its colours are daylight colours: each is scaled to the brightness the hour gives
   // the palette colour it goes into (against that colour at noon), and fades out as it gets dark, so dawn and dusk keep their light and the night stays as tuned.
   const DAYC = K(12, {}), DAY_H = new THREE.Color(DAY_SKY_H), DAY_Z = new THREE.Color(DAY_SKY_Z), _w = new THREE.Color(), refH = new THREE.Color(), refZ = new THREE.Color();
   const LUM = c => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -431,7 +431,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   envScene.add(new THREE.Mesh(envGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
   const pmrem = new THREE.PMREMGenerator(renderer);
   let envRT = null, lastBake = -1e9;
-  const envProbeLight = SHADE ? new THREE.LightProbe() : null;   // not a light of its own: the numbers for the shaders, src/shading.js
+  const envProbeLight = SHADE ? new THREE.LightProbe() : null;   // not a light of its own: the numbers for the shaders, src/render/shading.js
   if (envProbeLight) scene.add(envProbeLight);
   const vehEnvIn = { skyZ: P.skyZ, skyH: P.skyH, envZ: P.envZ, envH: P.envH, envB: P.envB, dome: P.dome, dir: null, col: null, sunI: 0, lamps: 0 };
   const baked = { Z: new THREE.Color(-1, 0, 0), H: new THREE.Color(), B: new THREE.Color() };
@@ -454,7 +454,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   }
   const colDiff = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b);
 
-  // ---- the sea shader's uniforms (found by name, src/sea.js keeps them)
+  // ---- the sea shader's uniforms (found by name, src/environment/sea.js keeps them)
   let seaU = null, seaTries = 0;
   const DAY_SEA_H = C('#a8cbe6'), DAY_SEA_Z = C('#3d7fc4'), _seaSun = new THREE.Color();
 
@@ -479,14 +479,14 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   }
 
   // ------------------------------------------------------------------------------------------ street lamps
-  // Bulb positions are read from the instanced lamp meshes (src/props.js tags them userData.kind) the first time it gets dark.
+  // Bulb positions are read from the instanced lamp meshes (src/props/props.js tags them userData.kind) the first time it gets dark.
   // Glow = one Points object (halos, also seen from far away as city lights); light on the ground = one additive InstancedMesh of
   // flat quads. No real lights for them. Local bulb offsets mirror the models in props.js.
   const LAMP_KINDS = {
     lamp_pole: { bulbs: [[-1.45, 8.74, 0], [1.45, 8.74, 0]], pools: [[-1.45, 0, 0], [1.45, 0, 0]], size: 3.6, r: 10, col: '#ff9628', k: 0.95 },
     lamp_wall: { bulbs: [[0, 4.15, 0.74]], pools: [[0, 0, 1.9]], size: 2.1, r: 6.4, col: '#ffa23e', k: 0.85 },
     candelabra: { bulbs: [[0, 4.35, 0], ...[0, 1, 2, 3].map(i => [Math.cos(i * Math.PI / 2 + 0.78) * 0.4, 4.15, Math.sin(i * Math.PI / 2 + 0.78) * 0.4])], pools: [[0, 0, 0]], size: 1.5, r: 6.8, col: '#ffb050', k: 0.75 },
-    lamp_wire: { size: 2.8, r: 8.5, col: '#ffa23e', k: 0.9 },   // a lamp hung on a wire over the middle of the street (src/props.js: the wire mesh's userData.lampPts, x, ground y, z, lens height)
+    lamp_wire: { size: 2.8, r: 8.5, col: '#ffa23e', k: 0.9 },   // a lamp hung on a wire over the middle of the street (src/props/props.js: the wire mesh's userData.lampPts, x, ground y, z, lens height)
   };
   const DRIVE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'pedestrian']);   // the streets the light field glows along
   let lamps = null; // { halo: Points, haloMat, pools: InstancedMesh, poolMat, pos: Float32Array of bulb xyz }
@@ -611,7 +611,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   // tools/tiles.py cuts every road at the tile borders: there the two halves end square (a round cap each would add up to a bright spot on every border, the
   // 'lighter' paint counts both), and every other end gets the round cap the centro field's streets have, as a half disc of its own.
   const WN = 16, WC = 64, WT = 500, WS = 1024 / Math.max(D.bounds[2] - D.bounds[0] + 80, D.bounds[3] - D.bounds[1] + 80), WM = WC / WS;   // WS: the centro field's scale (px a metre), WM: a cell's side (m)
-  const WIN_K = new Set([...DRIVE, 'motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);   // and the fast roads, under the double-arm poles of src/props.js
+  const WIN_K = new Set([...DRIVE, 'motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);   // and the fast roads, under the double-arm poles of src/props/props.js
   const BANDS = [2.6, 1.7, 1.0];   // the street's three soft bands, 0.16 each, as in the centro field
   const CB = [D.bounds[0] - 40, D.bounds[1] - 40, D.bounds[2] + 40, D.bounds[3] + 40];   // the centro field's box: the shader never reads this one there
   const wLamps = new Map(), wSeen = new Set();   // lamp pools by cell (x, z, r, ...), and every pool met so far
@@ -776,7 +776,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   // Two point lights ride the nearest street lamps and one spot the car's nose, never on Low quality. They are in the scene from the start, dark by day:
   // the number of lights is part of every program (three.js keys its shaders on it), so adding them at the first dusk recompiled every material in view at
   // once (a 0.34 to 0.56 s freeze in headless Chrome on a fast Mac at 4x CPU, and about 30 programs kept twice). A light at intensity 0 skips its BRDF in
-  // src/shading.js, so by day it costs a branch on the GPU and its uniforms on the CPU.
+  // src/render/shading.js, so by day it costs a branch on the GPU and its uniforms on the CPU.
   let rl = null, rlAcc = 0, holdLights = params.get('lighthold') !== 'off';   // ?lighthold=off: the dark lights' uniforms follow the camera as three.js has them (for comparing)
   if (st.quality !== 'low') {
     const pts = [0, 1].map(() => { const l = new THREE.PointLight('#ff9a3c', 0, 38, 1.5); l.castShadow = false; scene.add(l); return { l, tx: 0, ty: 0, tz: 0, k: 0 }; });
@@ -785,7 +785,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   }
   // Dark, they must not cost uniforms either. three.js works each light's place out in view space every frame and sends it to every program whose copy differs: with the
   // camera moving that is a uniform3f for the two lamps' positions and the headlight's position and direction in each program of the frame, about 110 calls by day for values
-  // no pixel reads (src/shading.js skips a dark light whole). While a light is at intensity 0 the vectors three keeps for it take no new value, so every program's copy stays
+  // no pixel reads (src/render/shading.js skips a dark light whole). While a light is at intensity 0 the vectors three keeps for it take no new value, so every program's copy stays
   // as it is; the frame it comes on they follow it again. The vectors are found through a drawn material's uniforms, by our lights' own range and decay (the Garage's scene
   // has lights of its own). Private to three.js r187: where it is not as expected, nothing is held and the lights work as before.
   const HOLD = ['setFromMatrixPosition', 'applyMatrix4', 'sub', 'transformDirection'], held = function () { return this; };

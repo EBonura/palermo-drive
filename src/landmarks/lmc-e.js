@@ -1,6 +1,6 @@
 // City landmarks, group E (board item c4, "landmark leftovers"): La Cuba, San Giovanni degli Eremiti, the front of the Palazzo dei Normanni and the Stazione Marittima.
-// Same toolkit and the same way of working as the centro landmarks (src/landmarks.js): painted textures with the heavy parts as real geometry, everything built on the streamed ground
-// (src/world.js builds city landmarks once the tile under them, and the tiles their footprint reaches into, have terrain), with collision for what stands outside the footprints.
+// Same toolkit and the same way of working as the centro landmarks (src/landmarks/landmarks.js): painted textures with the heavy parts as real geometry, everything built on the streamed ground
+// (src/city/world.js builds city landmarks once the tile under them, and the tiles their footprint reaches into, have terrain), with collision for what stands outside the footprints.
 // Proportions come from Wikimedia Commons photographs (nothing of them is stored); the notes are in docs/faithfulness/landmarks.md.
 import * as THREE from 'three';
 import {
@@ -181,7 +181,7 @@ const EREM_WALLS = (() => {   // the arcades (a line of coupled columns is a wal
 export const EREMITI = { name: 'San Giovanni degli Eremiti', x: -577, z: 683, radius: 50, skipIds: [FP.eremiti.id], build: buildEremiti, walls: EREM_WALLS };
 
 // ====================================================================================================
-// Palazzo dei Normanni. The front on Piazza del Parlamento (the Torre Pisana is in src/landmarks.js) is the viceroys' wing, from Mapillary frames 697550499410295 and 393057288882623 (views from the
+// Palazzo dei Normanni. The front on Piazza del Parlamento (the Torre Pisana is in src/landmarks/landmarks.js) is the viceroys' wing, from Mapillary frames 697550499410295 and 393057288882623 (views from the
 // Villa Bonanno side): a warm terracotta stone front with tall windows under alternating curved and pointed pediments, a long balcony ledge with iron rails, a row of small windows under the cornice,
 // and at the south end a salmon-red block with white window frames and dark shutters; flat cornice, no merlons. The other sides keep the Norman revival dress of Commons "0573 - Palermo - Palazzo dei
 // Normanni - Facciata posteriore": ochre plaster, arched windows, the small frieze under the cornice, pointed merlons. Under them the palace stands on a high tufa base with small arched windows (as under the tower in "0564 - Palermo - Palazzo dei Normanni, facciata principale").
@@ -262,7 +262,7 @@ function buildNormanni() {
   // the two fronts on the piazza: the long stone wing and the red block south of it (their footprint edges, south to north)
   const fa = [-639.3, 532.3], fb = [-684.1, 486.2], ra = [-624.0, 548.1], rb = [-637.3, 531.0], WINGS = [['noRed', ra, rb], ['noSpan', fa, fb]];
   const onFront = (A) => WINGS.some(([, c]) => Math.hypot(A[0] - c[0], A[1] - c[1]) < 0.2);
-  const underTower = (A) => [fb, [-688.5, 477.1]].some((c) => Math.hypot(A[0] - c[0], A[1] - c[1]) < 0.2);   // the edges the Torre Pisana covers (src/landmarks.js)
+  const underTower = (A) => [fb, [-688.5, 477.1]].some((c) => Math.hypot(A[0] - c[0], A[1] - c[1]) < 0.2);   // the edges the Torre Pisana covers (src/landmarks/landmarks.js)
   // the base's small arched windows, where it stands high enough over the street (not behind the two fronts, which cover it)
   const arch = (hw, y0, top) => { const q = new THREE.Shape(); q.moveTo(-hw, y0); q.lineTo(hw, y0); q.lineTo(hw, top - hw); q.absarc(0, top - hw, hw, 0, PI, false); q.lineTo(-hw, y0); return q; };
   prism('noWall', pts, gy, gy + WH, { holes, uvo: [0, -gy / WH] });

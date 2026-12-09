@@ -1,7 +1,7 @@
 # Drowning lines to review
 
 Shown on the game-over overlay when the lapa drives into the sea (one picked at random). The card shows the line of the language chosen in Options (the Italian/Palermitan one or the English one), never both.
-They live in the `LINES` array in `src/sea.js`; if you change a line here, change it there too (or tell me and I will).
+They live in the `LINES` array in `src/environment/sea.js`; if you change a line here, change it there too (or tell me and I will).
 I am not a native Palermitan: anything with Sicilian spelling is a guess and marked (?). Please correct spelling and idiom.
 
 Overlay: title **Tuffo!** (subtitle "Game over - Splash"), buttons **Riprova** (English: Retry; Enter) and **Menu** (Esc).
@@ -29,7 +29,7 @@ Overlay: title **Tuffo!** (subtitle "Game over - Splash"), buttons **Riprova** (
 10. Mamma mia, che tuffo. Voto: sei e mezzo.  
     _Mamma mia, what a dive. Score: six and a half._
 
-## Balloon over the lapa at the splash (src/shouts.js style, picked at random)
+## Balloon over the lapa at the splash (src/streetlife/shouts.js style, picked at random)
 
 - Minchia!
 - Mamma mia!

@@ -1,9 +1,9 @@
 // Showing off pays (the owner's pick for Style, 5 December 2026): a drift, a ride on two wheels, a jump off a ramp or a close call, ended with people
-// within 25 m to see it, brings a little cash, more for every Style tick of the vehicle (its own and its parts', src/garage.js styleTicks).
-// The detections are the ones the fares already use for their tips (src/event-fares.js: car.drift, car.tip, the traffic gap, pedestrians.near)
-// and the jump that src/vehicle.js announces on landing ('pd-stunt'). While a passenger rides, the fare's own tips pay instead, so nothing pays twice.
+// within 25 m to see it, brings a little cash, more for every Style tick of the vehicle (its own and its parts', src/garage/garage.js styleTicks).
+// The detections are the ones the fares already use for their tips (src/events/event-fares.js: car.drift, car.tip, the traffic gap, pedestrians.near)
+// and the jump that src/player/vehicle.js announces on landing ('pd-stunt'). While a passenger rides, the fare's own tips pay instead, so nothing pays twice.
 // Pay goes to the Garage wallet through 'pd-fare', like every other payout.
-// createShowOff(X) -> { update(dt, riding) }; X is the context built in src/missions.js.
+// createShowOff(X) -> { update(dt, riding) }; X is the context built in src/events/missions.js.
 import { garage } from '../garage/garage.js';
 import { nearAlbero } from '../landmarks/albero-falcone.js';
 
@@ -31,7 +31,7 @@ export function createShowOff(X) {
 
   function update(dt, riding) {
     clock += dt; missCool = Math.max(0, missCool - dt);
-    if (riding || car.onFoot || car.flying || nearAlbero(car.x, car.z)) { driftT = 0; wheelT = 0; jump = null; return; }   // no showing off at the Albero Falcone (src/albero-falcone.js)
+    if (riding || car.onFoot || car.flying || nearAlbero(car.x, car.z)) { driftT = 0; wheelT = 0; jump = null; return; }   // no showing off at the Albero Falcone (src/landmarks/albero-falcone.js)
     const sp = speed();
     // a drift pays when it ends, after a second or more of it: 1 s is the base, up to twice that for 3 s and longer
     if (car.drift > 0.55 && sp > 7) driftT += dt;

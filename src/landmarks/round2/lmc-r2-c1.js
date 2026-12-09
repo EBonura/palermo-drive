@@ -1,4 +1,4 @@
-// Round 2 landmarks, batch C1: six churches of the old town that were drawn by the generic church builder. Registered through src/lmc-r2.js.
+// Round 2 landmarks, batch C1: six churches of the old town that were drawn by the generic church builder. Registered through src/landmarks/round2/lmc-r2.js.
 // Photos were only looked at, nothing is copied. Positions come from the footprints and the 2013 regional orthophoto; heights from the baked LiDAR heights and proportions read off the photos,
 // so treat sizes on the fronts as good to about a metre.
 // Each church: frame F with the origin on the ground in the front, +z out of the front, local x along the front (right as seen from outside). One painted texture each, plus the shared flat and plaster.

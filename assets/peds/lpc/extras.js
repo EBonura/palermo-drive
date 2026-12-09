@@ -402,7 +402,7 @@ export function cheer(f, A, skin) {
 }
 export const GLASSY = { GL };
 
-// ---------- the Sicilian Wanderer (src/wanderer.js): hoops, ink on the chest, the phone held up ----------
+// ---------- the Sicilian Wanderer (src/jobs/wanderer.js): hoops, ink on the chest, the phone held up ----------
 // two silver hoops, one in each ear: a ring of 3 by 4 pixels hanging from the lobe, so it still reads at the size of a crowd sprite (the plain earring above is one pixel)
 export function hoops(f, A) {
   const { hd: h, dir } = A; if (dir === 'back') return; const y = h.y0 + Math.round(h.h * 0.55), S = [236, 236, 244], D = [150, 154, 172];
@@ -463,7 +463,7 @@ export function filming(f, A, skin) {
   }
 }
 
-// ---------- Shakalab, the Palermo reggae and dancehall crew (src/dancehall.js): the signature looks of their 2023-24 press photos ----------
+// ---------- Shakalab, the Palermo reggae and dancehall crew (src/streetlife/dancehall.js): the signature looks of their 2023-24 press photos ----------
 // dark sunglasses: filled lenses over the eyes with a glint, the frame of rectGlasses
 export function shades(f, A) {
   const { dir, eyes } = A; if (dir === 'back' || !eyes || !eyes.length) return;

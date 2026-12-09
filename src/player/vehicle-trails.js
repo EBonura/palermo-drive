@@ -1,7 +1,7 @@
-// Wing trails: two long ribbons of vapour from the wing tips while the lapa flies (src/vehicle-air.js). Owned by the driving work.
+// Wing trails: two long ribbons of vapour from the wing tips while the lapa flies (src/player/vehicle-air.js). Owned by the driving work.
 //
-// createTrails({ scene }) -> { update(dt, car, rig, camera, onRoof), clear() }. update runs once per frame from updateVisual (src/vehicle.js), after the rig is posed: the tips are
-// A.wing of the template (addWings in src/vehicle-models.js, in model coordinates) carried to the world through the tilt group, so the ribbons follow the bank and the pitch.
+// createTrails({ scene }) -> { update(dt, car, rig, camera, onRoof), clear() }. update runs once per frame from updateVisual (src/player/vehicle.js), after the rig is posed: the tips are
+// A.wing of the template (addWings in src/player/vehicle-models.js, in model coordinates) carried to the world through the tilt group, so the ribbons follow the bank and the pitch.
 // Each ribbon keeps the last R rows of its tip (one every STEP seconds, newest first, shifted along in fixed arrays) plus a live row on the wing itself; the rows are turned to face
 // the camera every frame (width = cross(tangent, to the camera)), so a trail reads from the chase camera, from the side and from above. One mesh, one draw call, two ribbons in one
 // fixed buffer, nothing allocated per frame, nothing drawn (mesh hidden) when there is nothing left to fade. The head of a ribbon is strongest, a row fades with its age; the vapour

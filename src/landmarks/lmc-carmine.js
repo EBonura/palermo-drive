@@ -1,4 +1,4 @@
-// City landmark: the Chiesa del Carmine Maggiore (Ballaro, Palermo). Registered in src/landmarks-city.js.
+// City landmark: the Chiesa del Carmine Maggiore (Ballaro, Palermo). Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w49773335: the plain front in two orders, the small bell tower beside it, the nave, and above all the dome with its majolica tiles.
 // Frame F: origin on the ground in the middle of the front edge of the footprint, +z out of the front (north-north-east, onto the market square), local x runs along the front (to the right seen from the square).
 // Reference photos (Wikimedia Commons): Carmine Maggiore facciata.jpg (the front square on), Chiesa del Carmine Maggiore, Palermo.jpg (the dome and the nave from behind),

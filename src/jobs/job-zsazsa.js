@@ -3,21 +3,21 @@
 // a cultural venue, Re Mida). The listing's point is 38.12935 N, 13.33656 E, inside the baked building w279176138 (world/tiles/-5_-4.json), a low one-storey block (3.3 m) behind a wall. Via Filippo
 // Angelitti is not in our map data, so the front is the side of that block that faces a road: its south edge, FRONT_A to FRONT_B, 5 m from an unnamed residential road. The owner chose the year
 // (2010), no time machine (the closed club simply opens) and the guitar for the battle of the bands.
-//   call: evening or night only (X.isNight(), src/night-hours.js), once per in-game night (it counts from the moment the call is answered), and only while the lapa is within CLUB_NEAR of the club.
+//   call: evening or night only (X.isNight(), src/core/night-hours.js), once per in-game night (it counts from the moment the call is answered), and only while the lapa is within CLUB_NEAR of the club.
 //     A guitarist rings: his band plays tonight at the battle of the bands and his guitar is across town. The pick-up is a street near the lapa that is MIN_D to MAX_D (straight) from the club,
-//     found on the traffic graph as src/job-sound.js does; his bandmate waits on the kerb with it (once the call is answered).
+//     found on the traffic graph as src/jobs/job-sound.js does; his bandmate waits on the kerb with it (once the call is answered).
 //   pick-up: the guitar case goes on the lapa (one small merged mesh with vertex colours, built when the job starts and thrown away when it ends, as the delivery's parcel), the clock starts,
 //     the guide leads to the club, the ring is on the road at its front: stop in it.
-//   the guitar is fragile: a hard knock (a sudden loss of speed, as src/job-sound.js and src/event-rave.js detect it) takes some of its condition and shows a toast. Not a failure by itself.
+//   the guitar is fragile: a hard knock (a sudden loss of speed, as src/jobs/job-sound.js and src/events/event-rave.js detect it) takes some of its condition and shows a toast. Not a failure by itself.
 //   the club opens: while the job runs and the lapa is within DRESS_R of the club, it is dressed (built then, removed when the lapa goes DRESS_R + DRESS_OUT away or the job ends): a lit sign,
 //     a poster of the battle by the door, the door lit, a spill of light on the ground, all ONE mesh with ONE canvas atlas (one draw call, unlit), a queue of scripted pedestrians outside, and a
-//     muffled crowd from inside (the market's recording, src/city-audio.js, through a low-pass, plus a synthesised thump: nothing new is added). Nothing of it exists when the job is not running.
+//     muffled crowd from inside (the market's recording, src/audio/city-audio.js, through a low-pass, plus a synthesised thump: nothing new is added). Nothing of it exists when the job is not running.
 //   pay: the delivery's: base = a taxi ride of the length (len = straight line x ROAD_K) and a bonus for the time left, times the guitar's condition (never below GUITAR_FLOOR of it).
 //     Late is a clean failure: the band plays without a guitar, no pay.
 // Everything you may want to change is in the first block below. Test link: ?debug&play&p2p=off&time=22&call=zsazsa&at=x,z (any hour from 19 to 4: &time=22 freezes the clock at night);
 // window.__zsazsa (debug only) has { slot, club, find(), front(), run, dressed, used, sound, crowdLoaded, offer() }.
 // Words are [italian, english] pairs. The Palermitan below is a DRAFT for the owner (Cademia spelling, assets/ORTOGRAFIA.md): it was written by us, not corrected by him. Where a line is the
-// owner's own from src/job-delivery.js (passed by him on 22 Nov 2026) it is marked.
+// owner's own from src/jobs/job-delivery.js (passed by him on 22 Nov 2026) it is marked.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAY_X } from '../progress/economy.js';
@@ -61,15 +61,15 @@ const THANKS = [['Sì n’angilu! Aju ancora tiempu pi accurdari!', 'You are an 
 const L = {
   tag: ['Palermu pirduta', 'Palermo perduta'], label: ['Palermu pirduta: Zsa Zsa, 2010', 'Palermo perduta: Zsa Zsa, 2010'], guitar: ['Chitarra', 'Guitar'],
   loaded: ['Chitarra carricata!', 'Guitar loaded!'], era: ['Palermu, ' + YEAR, 'Palermo, ' + YEAR], eraSub: ['U Zsa Zsa è apertu: c’è a fila ccà fuora', 'The Zsa Zsa is open: there is a queue outside'],
-  late: ['Truappu taiddu!', 'Too late!'],   // the owner's (src/job-delivery.js)
-  lateSub: ['A banna sunò senza chitarra', 'The band played without a guitar'], note: ['cchiù u bonus pû tiempu', 'plus a time bonus'],   // note: the owner's (src/job-delivery.js)
-  base: ['Cunsigna', 'Delivery'], bonus: ['Bonus pû tiempu', 'Time bonus'], total: ['Tutali', 'Total'],   // the owner's (src/job-delivery.js)
+  late: ['Truappu taiddu!', 'Too late!'],   // the owner's (src/jobs/job-delivery.js)
+  lateSub: ['A banna sunò senza chitarra', 'The band played without a guitar'], note: ['cchiù u bonus pû tiempu', 'plus a time bonus'],   // note: the owner's (src/jobs/job-delivery.js)
+  base: ['Cunsigna', 'Delivery'], bonus: ['Bonus pû tiempu', 'Time bonus'], total: ['Tutali', 'Total'],   // the owner's (src/jobs/job-delivery.js)
   who: ['U chitarrista', 'The guitarist'],
 };
 const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-// the case: a black guitar case with latches, a handle and a few stickers, one geometry with vertex colours (the delivery's parcel, src/job-delivery.js)
+// the case: a black guitar case with latches, a handle and a few stickers, one geometry with vertex colours (the delivery's parcel, src/jobs/job-delivery.js)
 function caseGeo() {
   const part = (w, h, d, x, y, z, hex) => {
     const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(); g.deleteAttribute('uv'); g.deleteAttribute('normal');
@@ -134,7 +134,7 @@ export default function setup(X) {
   // (-5_-3.json, a residential road 5 m from the front): a point on it, its direction, its width. Rebake the tiles and it may need reading again.
   const dest = { name: CLUB.name, x: -2164.3, z: -1496.55, dx: -0.98, dz: 0.22, w: 6 }, front = () => dest;
 
-  // ---- the slot: one, moved to a street near the lapa each time it is offered (src/fare-street.js, src/job-sound.js)
+  // ---- the slot: one, moved to a street near the lapa each time it is offered (src/jobs/fare-street.js, src/jobs/job-sound.js)
   let run = null;
   const slot = { id: 'zsazsa:band', kind: 'zsazsa', sub: 'zsazsa', name: CLUB.name, key: null, street: true, ped: BANDMATES[0], callLine: SHOUT, x: 0, z: 0, dx: 0, dz: 1, w: 6, road: '', callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null,
     leash: () => run ? { a: [run.slot.x, run.slot.z], b: [front().x, front().z], r: Math.max(560, run.d * 0.35 + 260) } : { a: [car.x, car.z], b: [car.x, car.z], r: 560 } };
@@ -154,7 +154,7 @@ export default function setup(X) {
     }
     return false;
   }
-  const pay = len => Math.round((4 + len / 110) * PAY_X * 2) / 2;   // the taxi fare of that length (src/event-fares.js basePay), as the delivery's
+  const pay = len => Math.round((4 + len / 110) * PAY_X * 2) / 2;   // the taxi fare of that length (src/events/event-fares.js basePay), as the delivery's
 
   // ---- the call: at night, once a night, near enough to the club
   let used = false, wasNight = X.isNight();
@@ -260,7 +260,7 @@ export default function setup(X) {
       if (r.phase === 'ride') {
         r.left -= dt; r.cool -= dt;
         const v = speed(), dv = r.prevV - v; r.prevV = v;
-        if (r.cool <= 0 && dv > KNOCK_DV && v < 0.75 * (v + dv)) {   // a knock: a sudden loss of speed (src/job-sound.js, src/event-rave.js)
+        if (r.cool <= 0 && dv > KNOCK_DV && v < 0.75 * (v + dv)) {   // a knock: a sudden loss of speed (src/jobs/job-sound.js, src/events/event-rave.js)
           r.cond = Math.max(0, r.cond - Math.min(KNOCK_MAX, dv * KNOCK_COST)); r.cool = 0.7;
           hud.toast(tx(pick(HIT)), tx(L.guitar) + ' ' + Math.round(r.cond) + '%', true);
         }
@@ -289,7 +289,7 @@ export default function setup(X) {
   };
   addEventListener('pd-drowned', () => { if (run && run.phase === 'ride') finish(run, false); });   // the sea ends the run like the clock
 
-  // the case lies on the tarp over the seats, across the bed (src/job-delivery.js place)
+  // the case lies on the tarp over the seats, across the bed (src/jobs/job-delivery.js place)
   function place(r) {
     const vs = X.vehicle && X.vehicle.seats, sv = vs && vs.length ? vs[0] : null, sn = Math.sin(car.th), cs = Math.cos(car.th), sz = (sv ? sv.z : -1.1) - CASE_DZ, sy = (sv ? sv.y : 1.04) + CASE_DY;
     r.mesh.position.set(car.x + sn * sz, groundAt(car.x, car.z) + car.lift + sy, car.z + cs * sz); r.mesh.rotation.y = car.th;

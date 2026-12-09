@@ -1,5 +1,5 @@
 // City landmarks, group F (review-2 items 6 and 7): La Zisa and the Palazzina Cinese, rebuilt after the Commons photographs (proportions only, nothing is stored).
-// Same toolkit and the same way of working as the other city landmarks (src/lmc-kit.js): painted textures for the walls, real geometry for what stands out of them or goes
+// Same toolkit and the same way of working as the other city landmarks (src/landmarks/lmc-kit.js): painted textures for the walls, real geometry for what stands out of them or goes
 // in behind them, one bin per material, built on the streamed ground, collision for what stands outside the footprints. Notes: docs/faithfulness/landmarks.md (review 2).
 import * as THREE from 'three';
 import {

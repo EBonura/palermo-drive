@@ -1,7 +1,7 @@
 // City landmarks, group G (review-2 items 9, 13/14 and 15): the Giardino Inglese as a garden, the giant ficus of the Villa Garibaldi on Piazza Marina, the Stazione Centrale, the Ponte
-// dell'Ammiraglio in its garden, and the paved piazza of Mondello with its fountain and church. Same toolkit and way of working as the other city landmarks (src/lmc-kit.js): painted textures,
+// dell'Ammiraglio in its garden, and the paved piazza of Mondello with its fountain and church. Same toolkit and way of working as the other city landmarks (src/landmarks/lmc-kit.js): painted textures,
 // real geometry for what stands out, one bin per material, built on the streamed ground, collision for what stands outside the footprints. Proportions come from Wikimedia Commons
-// photographs (nothing of them is stored); the notes are in docs/faithfulness/landmarks.md (review 2). `pave` on a spec lists ground polygons that src/world.js paves (the terrain, no mesh).
+// photographs (nothing of them is stored); the notes are in docs/faithfulness/landmarks.md (review 2). `pave` on a spec lists ground polygons that src/city/world.js paves (the terrain, no mesh).
 import * as THREE from 'three';
 import {
   PI, bx, gridMesh, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, shell,
@@ -521,7 +521,7 @@ const PONTE_WALLS = (() => {   // the piers and the abutments are masonry in the
 export const PONTE_AMM = { name: "Ponte dell'Ammiraglio", x: 1209, z: 1182, radius: 70, skipIds: [], build: buildPonteAmm, walls: PONTE_WALLS };
 
 // ====================================================================================================
-// 5. Piazza Mondello: the open ground between the arcade block and the harbour road is paved (the terrain gets slabs from src/world.js, `pave`). In it the fountain of the Sirenetta
+// 5. Piazza Mondello: the open ground between the arcade block and the harbour road is paved (the terrain gets slabs from src/city/world.js, `pave`). In it the fountain of the Sirenetta
 // (Nino Geraci, 1976): an eight-sided basin of pale stone with square posts at the corners on a low step, a mossy rock with the green bronze siren, both arms raised, and jets that arch in from the
 // rim; round it a raised bed of grass inside a low black railing. Blue two-lantern lamp posts, big terracotta pots with small palms. Photos: Wikimedia Commons "Golfo di Mondello visto dalla piazza
 // della Sirenetta.JPG"; a blog photo of the fountain (domodama.wordpress.com, "Piazza Mondello, fontana della Sirenetta", 2016); Mapillary 2019 532766781060630, 315804480007792, 822414035041616.

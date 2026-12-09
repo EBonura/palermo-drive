@@ -81,7 +81,7 @@
     for (let k = 0; k < flat.length; k += 4) out[k / 4] = ready(flat[k], flat[k + 1]) ? sample(flat[k], flat[k + 1], flat[k + 2], flat[k + 3]) : null;
     return out;
   }
-  // ---- the guide, as the game runs it (src/route-guide.js): the way back to a place from where the car is, and the new line after leaving a baked one
+  // ---- the guide, as the game runs it (src/guide/route-guide.js): the way back to a place from where the car is, and the new line after leaving a baked one
   const M = () => window.__missions, guide = () => M().X.guide, veh = () => M().X.vehicle;
   const flatOf = r => Array.from(r);
   function planTo(fx, fz, tx, tz) {   // guide.to(x, z) with the car at (fx, fz) facing the target: what a hunt's return trip shows

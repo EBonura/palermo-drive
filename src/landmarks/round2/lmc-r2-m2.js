@@ -1,9 +1,9 @@
-// Round 2 landmarks, batch M2. Registered through src/lmc-r2.js. Seven places that were missing: the monument of Santa Rosalia on the Cathedral piano, the fountain of the Genius of Palermo in Piazza
+// Round 2 landmarks, batch M2. Registered through src/landmarks/round2/lmc-r2.js. Seven places that were missing: the monument of Santa Rosalia on the Cathedral piano, the fountain of the Genius of Palermo in Piazza
 // Rivoluzione, the fountains of the Garraffo and of the sea horse by Piazza Marina and Piazza Santo Spirito, the fountain of the two dragons in Corso Calatafimi, the statue of Santa Rosalia on the
 // belvedere of Monte Pellegrino and the fountain of the Triton in Monreale.
-// The figure kit is the one of src/lmc-monuments.js. Every stone, bronze, rock and water part is a tint of its stone grain, so a place is one to three meshes: that grain, a small painted sheet (the
+// The figure kit is the one of src/landmarks/lmc-monuments.js. Every stone, bronze, rock and water part is a tint of its stone grain, so a place is one to three meshes: that grain, a small painted sheet (the
 // bellied iron railing of the Genius and the inscription tablet of Santa Rosalia), the shared iron railing and, for the dragons, the shared plaster of the wall behind them. The props-data node of the
-// Pellegrino statue is listed in MODELLED (src/props.js). In front of the dragons 16.6 m of the map's fence are taken out (clearFences) and the model's own railing stands there.
+// Pellegrino statue is listed in MODELLED (src/props/props.js). In front of the dragons 16.6 m of the map's fence are taken out (clearFences) and the model's own railing stands there.
 //
 // Photos (only shapes, colours and proportions were read from them). Plans and positions were set on the Regione Siciliana orthophoto and the OSM geometry, heights estimated from the photos, so treat
 // positions as good to about a metre and heights as rather less.

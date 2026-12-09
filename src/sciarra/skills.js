@@ -1,7 +1,7 @@
 // The player's five Sciarra stats (the owner, 7 Dec 2026: "the unlockables should be only moves, the stats should be purchased individually, and cost
 // progressively more"; "5 for the player and 5 for the driving"; everyone starts at level 1 and every stat goes to 10). Shown in the Picciuattu screen
-// (src/garage-ui.js, the Sciarra tab and the Mossi tab) with the Garage's own stat panel. The fight reads perks() (passed to createDuel in
-// src/sfida-rules.js). Bought with euros, kept on this device (localStorage pd.sfida.stats). The moves are bought in Mossi (src/mossi.js).
+// (src/garage/garage-ui.js, the Sciarra tab and the Mossi tab) with the Garage's own stat panel. The fight reads perks() (passed to createDuel in
+// src/sciarra/sfida-rules.js). Bought with euros, kept on this device (localStorage pd.sfida.stats). The moves are bought in Mossi (src/sciarra/mossi.js).
 // EFFECT is the one table the balance work tunes. All names and texts are DRAFTS (Cademia Siciliana check).
 import { garage } from '../garage/garage.js';
 const KEY = 'pd.sfida.stats', OLD = 'pd.sfida.skills', MOVES_KEY = 'pd.sfida.bought';
@@ -27,7 +27,7 @@ export const EFFECT = {
   ciatu0: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4],                                   // + breath at the start (2 at level 1)
   lestizza: [1, 0.945, 0.89, 0.835, 0.78, 0.725, 0.67, 0.615, 0.56, 0.505], // the bar's time (and the charge is 1/this faster)
   parata: [0.5, 0.535, 0.57, 0.605, 0.64, 0.675, 0.71, 0.745, 0.78, 0.815], // the share of a hit a good parry takes off
-  parataWin: [1, 1.08, 1.16, 1.24, 1.32, 1.4, 1.48, 1.56, 1.64, 1.72],      // x what each tap of a block adds to its bar (src/sfida.js braceUp; it was the timed parry's window)
+  parataWin: [1, 1.08, 1.16, 1.24, 1.32, 1.4, 1.48, 1.56, 1.64, 1.72],      // x what each tap of a block adds to its bar (src/sciarra/sfida.js braceUp; it was the timed parry's window)
 };
 export const stat = id => STATS.find(s => s.id === id) || null;
 // the number the screen shows for a stat at a level ("Cu chistu: +1 dannu")
@@ -58,9 +58,9 @@ export const canBuy = id => !!stat(id) && affords(id);
 export function buy(id) { if (!canBuy(id)) return false; const p = nextPrice(id), s = levels(); garage.charge(p); s[id]++; put(KEY, s); return true; }
 
 export const winPay = beaten => 10 + 5 * Math.max(1, beaten | 0);   // a won fight pays: EUR 15 for one foe, +5 for each more (the owner, 7 Dec 2026: about EUR 23 a minute of fighting)
-export function earn(beaten) { const p = winPay(beaten); garage.credit(p); return p; }   // src/mossi.js addWin
+export function earn(beaten) { const p = winPay(beaten); garage.credit(p); return p; }   // src/sciarra/mossi.js addWin
 
-// what the levels add up to, for the fight (the same shape the skill tree gave, so src/sfida-rules.js reads it unchanged). lv: other levels (a preview, or a remote player)
+// what the levels add up to, for the fight (the same shape the skill tree gave, so src/sciarra/sfida-rules.js reads it unchanged). lv: other levels (a preview, or a remote player)
 export function perks(lv = levels()) {
   const at = (id, t = id) => EFFECT[t][Math.max(1, Math.min(MAX_LEVEL, lv[id] | 0 || 1)) - 1], f = at('forza'), atb = at('lestizza'), avg = STATS.reduce((t, s) => t + Math.max(1, Math.min(MAX_LEVEL, lv[s.id] | 0 || 1)), 0) / STATS.length;
   return { lv: avg, dmgK: f, costLess: {}, pac: at('pacienza'), ciatu0: at('ciatu', 'ciatu0'), ciatuBar: at('ciatu'), parryWin: at('parata', 'parataWin'), atbK: atb, parryK: at('parata'), parryCiatu: 0, windK: 1 / atb };

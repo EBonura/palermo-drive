@@ -12,7 +12,7 @@ const TRIS = { 'city-micro': [652, 5692], 'modern-hatch': [718, 6174] };   // tr
 for (const id of Object.keys(TRIS)) {
   const shell = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false }), whole = buildParametricTrafficGeometry(id, { lodLevel: 0 });
   // the cabin behind the glass (src/vehicles/cabin.js): only in the shell of a family that asks; its glass becomes the pane class, the whole car's does not.
-  // Seat backs and a floor and NOBODY: the people are sprites (src/pedestrians.js occupant) at geometry.userData.seats, never triangles.
+  // Seat backs and a floor and NOBODY: the people are sprites (src/streetlife/pedestrians.js occupant) at geometry.userData.seats, never triangles.
   const full = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true }), asks = !!VEHICLE_FAMILIES[id].surface?.occupants, n = full.attributes.position.count / 3 - TRIS[id][0];
   assert.equal(n, asks ? 28 : 0, id + ': ' + n + ' triangles of cabin');
   assert.equal(!!full.userData.seats, asks, id + ': seats only with a cabin'); assert.ok(!shell.userData.seats && !whole.userData.seats);
@@ -73,7 +73,7 @@ for (const id of Object.keys(VEHICLE_FAMILIES)) assert.ok(VEHICLE_FAMILIES[id].s
 { const off = buildParametricTrafficGeometry('delivery-minivan', { lodLevel: 1, shell: true, occupants: false }), on = buildParametricTrafficGeometry('delivery-minivan', { lodLevel: 1, shell: true });
   assert.equal(on.attributes.position.count / 3 - off.attributes.position.count / 3, 22, 'the van: two seat backs and the floor'); assert.equal(on.userData.seats.length, 2, 'the van: two seats'); }
 // the traffic's own cars (assets/traffic/models.js): a cabin only with withCabins, added after the bake so the outside is shaded as without it; never in the parked ones
-globalThis.location ??= { search: '' };   // (src/mat-share.js reads the query string at import)
+globalThis.location ??= { search: '' };   // (src/core/mat-share.js reads the query string at import)
 { const M = await import('../../assets/traffic/models.js'), PM = await import('../../assets/traffic/police-models.js');
   const on = { ...M.withCabins(M.buildModels), ...M.withCabins(PM.buildPoliceModels) }, off = { ...M.buildModels(), ...PM.buildPoliceModels() }, parked = M.buildParkedModels();
   const want = { panda: [28, 4, 0], punto: [28, 4, 0], smart: [22, 2, 0], taxi: [28, 4, M.CREW.driver], van: [22, 2, 0], polizia: [28, 4, M.CREW.law], carab: [28, 4, M.CREW.law] };

@@ -1,4 +1,4 @@
-// City landmarks, batch K: four churches of Palermo drawn from reference photos. Registered in src/landmarks-city.js as BATCH_K.
+// City landmarks, batch K: four churches of Palermo drawn from reference photos. Registered in src/landmarks/landmarks-city.js as BATCH_K.
 // Each model is one frame F: origin on the ground in the middle of the real front, +z out of the front, local x to the right of a visitor facing the front. The front direction comes from the photos and the streets.
 // Reference photos (Wikimedia Commons, looked at, nothing copied, only proportions and colours read):
 // San Francesco Saverio: St. Francis Xavier church.JPG, SFS PA 15 07 2018 01.jpg, Chiesa di San Francesco Saverio.JPG. Read: a golden sandstone front with cream plaster panels, lower order of four niches, two pairs of detached columns and a central portal

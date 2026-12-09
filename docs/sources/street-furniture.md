@@ -40,7 +40,7 @@ crosses and bell towers; tanks, wells, springs, pools; pylons, line supports, te
   The in-game scale is r / 2.7 and at most 2.4 times the base model, so the Villa Garibaldi ficus (36 m trunk circumference, 21 m high) is drawn about 2.4 times the size of a normal ficus.
 - **Dedup:** the bake drops the generic tree items (OSM, CTR, lidar, Urban Atlas lattice) within max(4 m, 0.7 r) of each monumental tree and adds the monumental one: 43 generic trees replaced by
   42. Almost every monumental tree already had a generic tree on it; the change is the species, the height and the crown. The positions are survey GIS points, a few metres off at worst.
-- Baked into `props.items` of 20 tiles by `tools/tiles.py` (after the greenery step). No runtime change: `src/props.js` already scales a tree by `r` and picks the model from `ge`, `sp` and `kd`.
+- Baked into `props.items` of 20 tiles by `tools/tiles.py` (after the greenery step). No runtime change: `src/props/props.js` already scales a tree by `r` and picks the model from `ge`, `sp` and `kd`.
 - Credit: `Regione Siciliana, Alberi Monumentali di Sicilia (open data, 2021), CC BY` (README and the manifest credits).
 
 ## Still missing (no open source found)

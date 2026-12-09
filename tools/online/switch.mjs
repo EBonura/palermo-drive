@@ -22,7 +22,7 @@ try {
   await A.page.evaluate(() => dispatchEvent(new Event('pd-open-name'))); await sleep(300); await click(A, '[role=dialog] button', 'Gioca online');
   ok('Anna says "Gioca online" again and they meet again', await waitDrawn(A, 1, 90000) && await waitDrawn(B, 1, 90000), JSON.stringify(await info(A)));
   ok('she holds a connection again', (await info(A)).link === 'open' && (live() === null || live() === 2), String(live()));
-  // the switch in Options (src/ui.js) is the same two answers as the card
+  // the switch in Options (src/ui/ui.js) is the same two answers as the card
   await A.page.evaluate(() => dispatchEvent(new CustomEvent('pd-net-mode', { detail: false }))); await sleep(1500);
   ok('the Options switch to offline closes it too', (await info(A)).link === 'idle' && (await info(A)).drawn === 0);
   await A.page.evaluate(() => dispatchEvent(new CustomEvent('pd-net-mode', { detail: true })));

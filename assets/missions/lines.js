@@ -232,7 +232,7 @@ export const VENDORS = [
   { id: 'garraffello', name: 'Piazza Garraffello (Vucciria)', lat: 38.1179401, lon: 13.3649292, skin: 'fruttivendolo' },
 ];
 
-// Stigghiulari that are not in the centro: position-based, built when the lapa comes near (the same lazy list as the pollanche, src/missions.js updatePoll). lat/lon is the cart itself, (rx, rz)
+// Stigghiulari that are not in the centro: position-based, built when the lapa comes near (the same lazy list as the pollanche, src/events/missions.js updatePoll). lat/lon is the cart itself, (rx, rz)
 // the direction from the cart to the carriageway it serves. The stigghiolaro of the Basile bridge: Viale Regione Siciliana Sud Est, the carriageway towards Bagheria (OSM way 12229 of the tiles,
 // one-way south-east), on its RIGHT side, in the verge strip between that carriageway and its slip road, under the deck that carries Via Ernesto Basile (OSM ways 34015846 and 34015847). The cart
 // stands 8.1 m from the carriageway line, 2.6 m clear of its edge. The owner asked for the right side travelling out of town towards Bagheria (4 Nov 2026). He has no name: the sign says STIGGHIOLA.
@@ -249,7 +249,7 @@ export const LATER = [
 ];
 
 // =====================================================================================================================
-// NIGHT: everything below only exists after dark (src/missions.js reads game.time via the pedestrians module).
+// NIGHT: everything below only exists after dark (src/events/missions.js reads game.time via the pedestrians module).
 // Palermitan and Italian lines are [text, gloss] pairs; "(?)" in the gloss = the Palermitan is a guess, owner please review.
 // =====================================================================================================================
 
@@ -337,7 +337,7 @@ export const FAVORITA = {
   ],
 };
 
-// ---- Two more night clients, the same system as FAVORITA above (src/event-fares.js uses `client` and `driver` of whichever applies): a man who asks for Via Lincoln and a man who asks for
+// ---- Two more night clients, the same system as FAVORITA above (src/events/event-fares.js uses `client` and `driver` of whichever applies): a man who asks for Via Lincoln and a man who asks for
 // Via Bandiera, both winking ("vabbé u sai") and both in a hurry not to be seen. The joke is on the client's embarrassment only: nothing explicit, nobody at the destination is
 // described or mocked (the person he goes to see in Via Bandiera is only named, offstage). Palermitan drafts for the owner to correct (docs/palermitan-review.md); the glosses are ours.
 export const NIGHT_CLIENTS = {
@@ -424,8 +424,8 @@ export const NIGHT_CLIENTS = {
     },
   },
   // "U cuinnutu" (docs/cuinnutu.md), day or night: a man who is trying to stay calm and is failing, going to the Hotel Eufemia in Isola delle Femmine, "that's it". A nod to a local story:
-  // no name, nothing about anybody but "me muggheri", nothing explicit. The joke is on his nerves and on the driver's deadpan. `ped` is his sprite (a daytime suit, src/event-calls.js),
-  // `seq` makes his `ambient` lines come in this order instead of at random (src/event-fares.js), `stages` say a key once when the hotel is that many metres away, `label` is the HUD title.
+  // no name, nothing about anybody but "me muggheri", nothing explicit. The joke is on his nerves and on the driver's deadpan. `ped` is his sprite (a daytime suit, src/events/event-calls.js),
+  // `seq` makes his `ambient` lines come in this order instead of at random (src/events/event-fares.js), `stages` say a key once when the hotel is that many metres away, `label` is the HUD title.
   // Palermitan drafts for the owner to correct (docs/palermitan-review.md); the glosses are ours.
   cuinnutu: {
     ped: 'suit', seq: true, label: ['Cliente nirvusu', 'Nervous client'],
@@ -485,7 +485,7 @@ export const NIGHT_CLIENTS = {
   },
 };
 
-// ---- The horns mission (src/event-horns.js, docs/horns.md): the citizen in Piazza Pretoria hands the lapa a huge pair of horns, and the lapa takes them under the Arco di Cutò. It rests on the real
+// ---- The horns mission (src/events/event-horns.js, docs/horns.md): the citizen in Piazza Pretoria hands the lapa a huge pair of horns, and the lapa takes them under the Arco di Cutò. It rests on the real
 // Palermo saying that nobody passes under the arch of Cutò without scratching their head (the horns). The saying is general and points at nobody; so do all the lines. Palermitan drafts.
 export const HORNS_LINES = {
   // both blanks stay bleeped, on screen and in sound: the balloons from the street while the horns are on
@@ -540,7 +540,7 @@ export const POLLANCHE = {
   ],
 };
 
-// ---- U Barettu (Il Baretto), Mondello: the granita kiosk, same nitro top-up as the stigghiola (src/missions.js, needs ?world=1).
+// ---- U Barettu (Il Baretto), Mondello: the granita kiosk, same nitro top-up as the stigghiola (src/events/missions.js, needs ?world=1).
 // What the sources say (looked up 3 Nov 2026, nothing copied; see assets/missions/places.md for the links): a family-run gelateria kiosk at Piazza Valdesi,
 // corner of Viale Regina Elena, on the Mondello seafront, opened 1957 by the Schillaci family and sold gelati, granite and frappe; it closed for good in Sept 2021
 // after a long dispute over who owned the kiosk, and the family later reopened in Via Teti. No source gives the kiosk's exact spot or its colours.
@@ -567,7 +567,7 @@ export const GRANITA = {
   ],
 };
 
-// ---- Ideas of a Palermo friend of the owner (Nov 2026), src/friend-stops.js. Every line below is a DRAFT in the owner's Palermitan spelling for the owner to correct; no person is named, and the
+// ---- Ideas of a Palermo friend of the owner (Nov 2026), src/events/friend-stops.js. Every line below is a DRAFT in the owner's Palermitan spelling for the owner to correct; no person is named, and the
 // real businesses (Manci, the cornetto kiosks) only appear as a plain sign: nothing is said about them.
 // "Pezzo nni Manci": a pezzo (a piece of rosticceria: pizzotti, calzoni fritti, arancine, ravazzate) at a branch of the Manci rosticceria. Same nitro treat as the stigghiola.
 export const MANCI = {
@@ -602,7 +602,7 @@ export const PREGHIERA = {
   toastDone: ['BENEDIZIONE!', ['I sbirri s’hannu scurdatu ri tia', 'The cops have forgotten about you']],
   toastNone: ['BENEDIZIONE!', ['Nuḍḍu piccatu ri pirdunari: teni na picca ri nitro', 'No sins to forgive: here is a bit of nitro']],
 };
-// "Cornetto i menzannuatti": the hot cornetti kiosks that are open only from about midnight to dawn (hours: src/friend-places.js CORNETTI).
+// "Cornetto i menzannuatti": the hot cornetti kiosks that are open only from about midnight to dawn (hours: src/events/friend-places.js CORNETTI).
 export const CORNETTO = {
   title: 'Cornetto i menzannuatti',
   cry: [
@@ -621,7 +621,7 @@ export const CORNETTO = {
   toast: ['Nitro ’n cchiù, cavuru, puru oltri u chinu', 'Extra nitro, hot, even past full'],
 };
 
-// ---- The "Tour della Morte" (src/job-tour.js), a player's suggestion: zio Fabrì of the Tabaccheria Anzaloni (Piazza Olivella) says that at the player's age he did it: a mafalda cu a meusa at the
+// ---- The "Tour della Morte" (src/jobs/job-tour.js), a player's suggestion: zio Fabrì of the Tabaccheria Anzaloni (Piazza Olivella) says that at the player's age he did it: a mafalda cu a meusa at the
 // chiosco on Corso dei Mille, a triplo at the friggitoria by the Stazione Centrale, and a brioscia cu gelato at Cicciu's, next to the chiosco. The names are changed on purpose (the owner's rule) and the
 // shops have plain signs. Every line is a DRAFT in the owner's Palermitan spelling, for the owner to correct; [Palermitan, English] pairs.
 export const TOUR = {
@@ -685,7 +685,7 @@ export const APPARTATI = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Free roam events (src/missions.js, src/event-*.js, src/races.js). Lines are [text, gloss] pairs or plain strings; {items} is the lost food.
+// Free roam events (src/events/missions.js, src/events/event-*.js, src/events/races.js). Lines are [text, gloss] pairs or plain strings; {items} is the lost food.
 // What the people on the kerb shout to call the lapa.
 export const CALL = {
   tourist: [['Taxi! Taxi! Over here!', ''], ['Hello! Excuse me! Are you free?', ''], ['Hey! Driver! Please, please!', ''], ['Is that a taxi? Please be a taxi!', '']],
@@ -693,12 +693,12 @@ export const CALL = {
   // hotel-concierge tourists, by day: they have been told to ask for "a pulle" and have no idea what it is
   pulle: [['Excuse me! Do you know "a pulle"? The hotel man winked a lot.', ''], ['Hello! We need "a pulle". Is it far? Is it a restaurant?', ''], ['Taxi! "A pulle", please! Everybody says it with a smile!', '']],
   food: [['Ajutooo! Mi sunnu scappati i {items}!', 'Heeelp! My {items} ran away!'], ['Fèrmati! I {items} sunnu vulati via!', 'Stop! The {items} flew off!'], ['Ao! Ajùtami! Aju pirdutu i {items}!', 'Hey! Help me! I lost the {items}!']],
-  // the two rave missions (src/event-rave.js): the sound man at the centro sociale ExKarcere, and the friend at the rave. Palermitan, written by an agent: for the owner to correct.
+  // the two rave missions (src/events/event-rave.js): the sound man at the centro sociale ExKarcere, and the friend at the rave. Palermitan, written by an agent: for the owner to correct.
   rave: [['Ou! Amunì, ca i casse pû rave su ccà! Puàittali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati!', 'Hey! Come on, the speakers for the rave are here! Take them up on Pellegrino, but nice and slow, they are delicate!'], ['Talè, lapista, ci mittiemu i casse nta lapa e tu ti ni vai ô rave. Ti raccumannu, un li rùmpiri!', 'Look, driver, we put the speakers on the lapa and you take them to the rave. Please, do not break them!'], ['Sienza casse u rave un paiti! Pigghia sta ruobba e curri, ma cu giudiziu!', 'No speakers, no rave! Take this stuff and run, but carefully!']],
   leaf: [["Psst cucì, a gghiri nni Cipressi p’accattari... vabbè u sai, rùnami un passaggiu amunì", 'Psst cousin, I have to go to Cipressi to buy... well, you know, give me a lift, come on'], ['Nni mancunu nu para ri fuogghi allegri pâ serata. Va’ a via Cipressi e talìa ntô giru. Suarridi e un dari ntall’occhiu.', 'We are short of a couple of happy leaves for the night. Go to via Cipressi and look around. Smile and do not draw attention.']],
-  // the landfill mission (src/event-dump.js, docs/discarica.md): Palermitan, written by an agent: for the owner to correct. "Bbaiecca 'a munnizza" is the owner's own wording.
+  // the landfill mission (src/events/event-dump.js, docs/discarica.md): Palermitan, written by an agent: for the owner to correct. "Bbaiecca 'a munnizza" is the owner's own wording.
   dump: [["Bbajecca a munnizza, ca ccà un c’è cchiù postu!", "Throw yourself in the rubbish, there is no room left here!"], ['Ou lapista! Â discarica ri Bellolampo c’è na vasca ca ti sta aspittannu!', 'Hey driver! At the Bellolampo landfill there is a cell waiting for you!']],
-  // Fratelli La Penna (src/event-penna.js): three invented brothers who sell pens in front of the Teatro Massimo. Palermitan, written by an agent: DRAFTS for the owner to correct.
+  // Fratelli La Penna (src/events/event-penna.js): three invented brothers who sell pens in front of the Teatro Massimo. Palermitan, written by an agent: DRAFTS for the owner to correct.
   penna: [['Pinni! Pinni bbuani! Accattativi na pinna!', 'Pens! Good pens! Buy a pen!'], ['Ou lapista! Talìa chi pinna, è r’oru!', 'Hey driver! Look at this pen, it is gold!']],
   race: [['Cu vinci, paga! Amunì!', 'Winner buys! Let\'s go!'], ['Fèrmati ccà e curri cu nuavutri!', 'Stop here and race with us!'], ['Tri, dui, unu... cuasi!', 'Three, two, one... almost!']],
 };
@@ -741,11 +741,11 @@ export const PULLE = {
   ],
   fail: [['We will walk. Is it far? We will ask that nice lady in the sparkly dress.', '']],
 };
-// ---- The clienti's stories (src/event-fares.js): each fare spot of src/event-places.js with a `title` has a one-line story, told by its passenger in up to four lines: `board` (when they sit down),
+// ---- The clienti's stories (src/events/event-fares.js): each fare spot of src/events/event-places.js with a `title` has a one-line story, told by its passenger in up to four lines: `board` (when they sit down),
 // `ambient` (on the way, in this order, the first one soon after the start), `arrive` and `hitWall` (a crash). Only the keys that are here replace the usual lines; the rest stay as they are.
 // The tourists (the first seven) keep their own languages and speak each line by nationality, en | de | jp | fr: the Americans (`us`) say the English one. They are plain strings, no Palermitan.
-// The taxi passengers are from here and speak Palermitan: [Palermitan, English] pairs. During a fare only the passenger talks (src/missions.js), so what the driver says is told by the passenger.
-// Keep a `board` line under about 64 characters: the passenger's next line (what they ask for) is dropped when it has waited more than 5 seconds behind it (lifeFor in src/shouts.js).
+// The taxi passengers are from here and speak Palermitan: [Palermitan, English] pairs. During a fare only the passenger talks (src/events/missions.js), so what the driver says is told by the passenger.
+// Keep a `board` line under about 64 characters: the passenger's next line (what they ask for) is dropped when it has waited more than 5 seconds behind it (lifeFor in src/streetlife/shouts.js).
 // The destination is random (a tourist asks for a place to eat, a taxi goes to any TAXI_DESTS place), so no line names a place to go to. Palermitan and English drafts for the owner to correct.
 export const STORIES = {
   // Quattru Canti, zeru idee: four corners, four wrong turns, and they are still lost
@@ -1042,7 +1042,7 @@ export const RAVE_LINES = {
   hit: [['Crac! Attientu a i casse!', 'Crack! Mind the speakers!'], ['Ahia! Sunnu dilicati, ti l’aju dittu!', 'Ouch! They are delicate, I told you!']],
   leafThanks: [['Ahhh, chi bieḍḍa ciauru r’allegria! Grazzi, amicu.', 'Ahhh, what a lovely smell of cheer! Thanks, friend.']],
   leafNone: [['Nianti?! Pacienza, ci piensamu nuavutri.', 'Nothing?! Never mind, we will see to it ourselves.']],
-  // the friend riding along in the lapa on "Fuogghi allegri" (src/event-rave.js); Palermitan drafts for the owner to correct
+  // the friend riding along in the lapa on "Fuogghi allegri" (src/events/event-rave.js); Palermitan drafts for the owner to correct
   friend: {
     board: [['Amunì, amunì, ca è taiddu!', 'Come on, come on, it is late!'], ['Paiti, paiti, ca ni stannu aspittannu!', 'Go, go, they are waiting for us!']],
     ambient: [['Chi bieḍḍa sirata, eh?', 'Nice night, eh?'], ['A lapa curri buona, eh!', 'The lapa runs well, eh!'], ['Ci siemu cuasi?', 'Are we nearly there?']],
@@ -1058,7 +1058,7 @@ export const RAVE_LINES = {
   },
 };
 
-// The landfill mission "Bbaiecca 'a munnizza, e a chi ci sì bbaieccati puru tu" (src/event-dump.js). Palermitan, written by an agent: drafts for the owner to correct (docs/discarica.md lists them).
+// The landfill mission "Bbaiecca 'a munnizza, e a chi ci sì bbaieccati puru tu" (src/events/event-dump.js). Palermitan, written by an agent: drafts for the owner to correct (docs/discarica.md lists them).
 export const DUMP_LINES = {
   give: [['Acchiana â discarica ri Bellolampo e jeccati nta vasca!', 'Go up to the Bellolampo landfill and throw yourself in the cell!']],
   sendoff: [['E si t’ammazzi, un mi chiamari!', 'And if you kill yourself, do not call me!']],
@@ -1068,7 +1068,7 @@ export const DUMP_LINES = {
   fail: [['Chi fa? Un ti jeccasti! Uora è taiddu!', 'What, you did not throw yourself in! Now it is too late!']],
 };
 
-// ---- Fratelli La Penna (src/event-penna.js): three invented brothers who sell pens at a silly price in front of the Teatro Massimo. They stop the lapa as it passes, ask a fortune for one pen,
+// ---- Fratelli La Penna (src/events/event-penna.js): three invented brothers who sell pens at a silly price in front of the Teatro Massimo. They stop the lapa as it passes, ask a fortune for one pen,
 // and chase it on foot if you drive off. Cheeky street banter about an overpriced pen, nobody real. Palermitan written by an agent: every line is a DRAFT for the owner to correct.
 // {price} is the price in euro, written by the module.
 export const PENNA_LINES = {

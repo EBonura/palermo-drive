@@ -1,4 +1,4 @@
-// Runs ?rec (src/rec.js, the stutter recorder) on a built dist and checks what it hands back.
+// Runs ?rec (src/diag/rec.js, the stutter recorder) on a built dist and checks what it hands back.
 //   tools/release/withbrowser.sh node tools/perf/recrun.mjs --root <dist> [--out ~/.cache/palermo-drive/rec] [--secs 40] [--cpu 4] [--q 'at=...']
 //     (--nofeat: without PerformanceObserver and fences, as Safari may be; --q 'at=15,5&gfx=auto': with the governor and its cap)
 //     the phone window (747x360, touch) then the desktop one: drive with the accelerator held, make three stalls on purpose (a 120 ms busy loop in a frame, a new shader program, a 150 ms task outside the frames),

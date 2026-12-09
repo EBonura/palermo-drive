@@ -1047,7 +1047,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 - Nitro ’n cchiù, fridda, puru oltri u chinu  
   _Extra nitro, ice cold, even past full_
 
-## "Pezzo nni Manci" (the branches shown as Manci, src/friend-places.js; drafts for the owner)
+## "Pezzo nni Manci" (the branches shown as Manci, src/events/friend-places.js; drafts for the owner)
 
 ### cries
 
@@ -1142,7 +1142,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 - Nitro ’n cchiù, cavuru, puru oltri u chinu  
   _Extra nitro, hot, even past full_
 
-## The "Tour della Morte" (zio Fabrì, Tabaccheria Anzaloni; src/job-tour.js; drafts)
+## The "Tour della Morte" (zio Fabrì, Tabaccheria Anzaloni; src/jobs/job-tour.js; drafts)
 
 ### zio Fabrì at the door: the challenge
 
@@ -1436,7 +1436,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 - Nianti?! Pacienza... tuinna quannu hai cchiù furtuna.  
   _Nothing?! Never mind... come back when you are luckier._
 
-## The clienti: mission titles (src/event-places.js FARE_SPOTS, `title`)
+## The clienti: mission titles (src/events/event-places.js FARE_SPOTS, `title`)
 
 - Quattru Canti, zeru idee  
   _qc, Quattro Canti_

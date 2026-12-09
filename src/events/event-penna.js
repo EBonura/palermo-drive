@@ -1,7 +1,7 @@
-// "Fratelli La Penna": three invented brothers who sell pens at a silly price on the pavement in front of the steps of the Teatro Massimo (src/event-places.js PENNA), by day only.
-// They are callers like the others (src/event-calls.js, kind 'penna'), but they do not wait for the lapa to stop: drive past within PASS_R of them and one steps into the road and stops it.
+// "Fratelli La Penna": three invented brothers who sell pens at a silly price on the pavement in front of the steps of the Teatro Massimo (src/events/event-places.js PENNA), by day only.
+// They are callers like the others (src/events/event-calls.js, kind 'penna'), but they do not wait for the lapa to stop: drive past within PASS_R of them and one steps into the road and stops it.
 // The lapa is held still (vehicle.holdSim) while he says stop and asks PRICE euro for one pen, then it is let go and the card says how to answer:
-//   stay put until the bar runs out: you pay. The wallet may go below zero (src/garage.js charge), and the HUD shows it in red with a minus sign.
+//   stay put until the bar runs out: you pay. The wallet may go below zero (src/garage/garage.js charge), and the HUD shows it in red with a minus sign.
 //   drive off (faster than REFUSE_V, or REFUSE_D from where you were stopped): you refuse, and the three run after the lapa on foot.
 // The chase: after REACT_T of disbelief they sprint (RUN_V, picking up speed at RUN_A, slower once TIRE_T has gone by), straight at the lapa while they can see it, else along the lapa's own
 // track (crumbs dropped every CRUMB_D metres), so nobody runs through a building. Scripted sprites do not collide, so a touch is a brother within TOUCH_R of the lapa's centre line.
@@ -17,7 +17,7 @@ import { esc } from '../core/esc.js';
 
 export const PENNA_TITLE = 'Fratelli La Penna';
 export const PENNA_LOOKS = ['vendor', 'vendor', 'vendor'];   // three of a kind, so they read as brothers: the crowd's generic street seller (assets/peds/sprites.js, white shirt, red apron); the first one stops the lapa
-export const PENNA_COOL = 300;                                 // seconds before they are back on the kerb after any ending (src/missions.js endEvent reads slot.cool)
+export const PENNA_COOL = 300;                                 // seconds before they are back on the kerb after any ending (src/events/missions.js endEvent reads slot.cool)
 const PRICE = 150, CAUGHT_PRICE = PRICE;                       // euro for one pen, and what being caught costs
 const STOP_T = 1.2, ASK_T = 3.4, CHOICE_T = 7, ASK_AT = 3.6, ASK_SIDE = 1.2;   // seconds: "stop!", the ask (the lapa is held until ASK_T), then the time to answer; where he asks: metres in front of the lapa and to its road side
 const REFUSE_V = 3, REFUSE_D = 4;                              // m/s and metres: driving off

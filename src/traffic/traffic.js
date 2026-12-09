@@ -2,7 +2,7 @@
 // createTraffic(env) with env = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D }.
 // Returns { update(dt, camera), collidePlayer(car), agents(), setVolume(v) }.
 //
-// Design in one paragraph: the road centrelines of the full-detail world tiles become a directed graph (src/traffic-graph.js: it
+// Design in one paragraph: the road centrelines of the full-detail world tiles become a directed graph (src/traffic/traffic-graph.js: it
 // grows and shrinks with the tiles, borders join on the clipped endpoints, one-ways respected). Each vehicle holds a short route of directed edges, follows the lane line of
 // its current edge with pure pursuit, and brakes with the Intelligent Driver Model for leaders (found
 // along its route, in a forward corridor, and the player), corners, junction priority (rank of the road
@@ -70,22 +70,22 @@ const TYPES = {
     cols: [['#2e2a26', 2], ['#6a4a30', 2]] },
 };
 TYPES.vespaB = { ...TYPES.vespa, model: 'vespaB' };
-// The police on two wheels (src/police.js, the escalation of 7 Dec 2026): the vigili's moped at one siren (it follows and calls it in, no copV so it never boxes you in), the police scooters
+// The police on two wheels (src/police/police.js, the escalation of 7 Dec 2026): the vigili's moped at one siren (it follows and calls it in, no copV so it never boxes you in), the police scooters
 // from two (copV: they box you in like the cars). The same Vespa model in the force's colours; the rider is the crowd's sprite of the force (riderV).
 TYPES.vespaVig = { ...TYPES.vespa, cols: [['#f2f2ee', 1]], riderV: 'vigile' };
 TYPES.vespaPol = { ...TYPES.vespaB, cols: [['#1f4fa0', 1]], riderV: 'carabiniere', copV: 17 };
 TYPES.bus.hy = 3.6;
 TYPES.busOld = { ...TYPES.bus, model: 'busOld', cols: [['#ece3c2', 3], ['#e6dcb8', 1]] };   // the cream bus of before (the 806 to Mondello): another model, the same bus in every other way (a vehicle's name stays 'bus')
-// Police (src/police.js): copV is the speed they reach when boxing the lapa in off the road graph.
+// Police (src/police/police.js): copV is the speed they reach when boxing the lapa in off the road graph.
 TYPES.polizia = { model: 'polizia', L: 4.5, W: 1.78, mass: 1.3, circ: [[1.4, 0.95], [0, 0.95], [-1.4, 0.95]], cols: [['#f2f2f0', 1]], rmin: 4.8, copV: 25 };
 TYPES.carab = { ...TYPES.polizia, model: 'carab', cols: [['#1f2f5c', 1]] };
 TYPES.apePol = { model: 'apePol', L: 3.2, W: 1.4, mass: 0.9, circ: [[0.8, 0.78], [-0.7, 0.78]], vf: 0.75, a: 1.8, rmin: 3.6, vcap: 12, ped: true, copV: 12, cols: [['#e3ebf3', 1]] };
-// Lookouts and the team bus (src/gags.js)
+// Lookouts and the team bus (src/traffic/gags.js)
 TYPES.monopattino = { model: 'monopattino', L: 1.2, W: 0.55, mass: 0.2, circ: [[0.3, 0.4], [-0.2, 0.4]], vf: 1.15, a: 3.0, T: 0.7, s0: 1.0, rmin: 2.2, scooter: true, ped: true, hy: 1.95,
   cols: [['#c23b3b', 2], ['#2f6f9a', 2], ['#2a2a2c', 2], ['#d8c36a', 1], ['#5a7a4a', 1], ['#e8559a', 1]] };
 TYPES.teamBus = { ...TYPES.bus, model: 'teamBus', cols: [['#3c3c40', 1]] };   // the team's coach, matt black
-TYPES.arrotino = { ...TYPES.apeCrate, cols: [['#c2362c', 1]], vcap: 7 };   // l'arrotino, the knife-grinder (src/arrotini.js, his loudspeaker is src/city-audio.js): an Ape that goes round a loop of its own
-// u bummularu, the gas seller (assets/traffic/models.js scooterGas, apeGas): a vespa with a bottle strapped over the tail, or an Ape full of bottles; both call out (src/vendors.js)
+TYPES.arrotino = { ...TYPES.apeCrate, cols: [['#c2362c', 1]], vcap: 7 };   // l'arrotino, the knife-grinder (src/traffic/arrotini.js, his loudspeaker is src/audio/city-audio.js): an Ape that goes round a loop of its own
+// u bummularu, the gas seller (assets/traffic/models.js scooterGas, apeGas): a vespa with a bottle strapped over the tail, or an Ape full of bottles; both call out (src/traffic/vendors.js)
 TYPES.bummularu = { ...TYPES.vespa, model: 'bummularu', mass: 0.34, vf: 0.95 };
 TYPES.bummularuB = { ...TYPES.bummularu, model: 'bummularuB' };
 TYPES.apeBummuli = { ...TYPES.apePick, model: 'apeBummuli', mass: 1.1, vf: 0.68, vcap: 8, cols: [['#e9e4d2', 3], ['#7fa3c0', 2], ['#4e7a4c', 2], ['#c9cdd0', 2]] };
@@ -157,7 +157,7 @@ export function createTraffic(env) {
   const MAXV = 60;
   let occOn = true;   // setQuality(): the sprites in the cars' seats, off on 'low'
   const OCC_R = 48, OCC_FADE = 1 / (OCC_R * OCC_R - 38 * 38);   // metres from the camera: all there within 38 m, thinned out to nothing at 48 (a head is 4 pixels there)
-  let densK = 1;   // graphics setQuality(): a share of MAXV (src/perf.js lowers it last, on a device that cannot hold the frame rate)
+  let densK = 1;   // graphics setQuality(): a share of MAXV (src/render/perf.js lowers it last, on a device that cannot hold the frame rate)
   const CAPS = { bus: 3, carrozza: 2, carretto: 1 };
 
   // ---------- road graph ----------
@@ -243,7 +243,7 @@ export function createTraffic(env) {
   // the moving cars of the traffic's own (panda, punto, smart, taxi, van and the patrol cars) are built with their cabin, as the families are (src/vehicles/cabin.js)
   const MODELS = withCabins(buildModels), MAT = makeMaterial();
 Object.assign(MODELS, withCabins(buildPoliceModels));
-  // a car of those once it is taken (by the player or by another one, src/remotes.js): built again without the cabin, the first time, so nobody empty shows through its glass
+  // a car of those once it is taken (by the player or by another one, src/online/remotes.js): built again without the cabin, the first time, so nobody empty shows through its glass
   const PLAIN = {}, plain = m => MODELS[m].userData.seats && !FULL[m] ? PLAIN[m] || (PLAIN[m] = buildModel(m) || buildPoliceModel(m) || MODELS[m]) : MODELS[m];
   for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
   // The stolen one is built whole (cabin, spokes, discs): the player sits in it. Asked of a worker while the player on foot is near one (src/vehicles/car-prebake.js),
@@ -258,7 +258,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     m.instanceColor.setUsage(THREE.DynamicDrawUsage);
     m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
     m.userData.seats = MODELS[name].userData.seats || null; m.userData.crew = MODELS[name].userData.crew || 0;   // a car whose cabin shows: where its people sit and who they are (writeInstances)
-    m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;   // named for the measuring tools (src/bench.js hides the traffic by it)
+    m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;   // named for the measuring tools (src/diag/bench.js hides the traffic by it)
   }
   const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
   const CART_DECAL = makeCarrettoDecal(MESH.carretto, CAP); scene.add(CART_DECAL);   // the painted boards of the Sicilian cart
@@ -313,7 +313,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   let nextId = 0;
   const agentsOut = [];
   const PK_OBS = [], PK_NEAR = [], PK_NEAR2 = [];   // scratch: the parked cars beside a vehicle's lane
-  let police = null, gags = null, arrotini = null, peds = null;   // created at the end of createTraffic (peds: src/pedestrians.js, bound later)
+  let police = null, gags = null, arrotini = null, peds = null;   // created at the end of createTraffic (peds: src/streetlife/pedestrians.js, bound later)
 
   const allowed = (c, ty) => baseAllowed(c, ty.cls) && G.alive[ty.cls][c.id] === 1 && (c.ped || c.w >= ty.minW);
   function pickNext(e, ty, v) {
@@ -344,7 +344,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   // Route choice with an aim: police head for the lapa, scared lookouts away from it, lookouts at ease stay near their market.
   function biasRoute(v, outs, ws) {
-    if (v.rt && arrotini) { arrotini.guide(v, outs, ws); return; }   // a knife-grinder keeps to his loop (src/arrotini.js)
+    if (v.rt && arrotini) { arrotini.guide(v, outs, ws); return; }   // a knife-grinder keeps to his loop (src/traffic/arrotini.js)
     let gx, gz, away = false;
     if (v.cop && v.cop.pursue) { const a = v.cop.mob ? car : police.aim(); gx = a.x; gz = a.z; }   // the police drive to where they last saw you, the picciotti know their streets
     else if (v.flee) { gx = car.x; gz = car.z; away = true; }
@@ -471,7 +471,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     extendRoute(v); vs.push(v); counts[name] = (counts[name] || 0) + 1;
     return v;
   }
-  // The person on a monopattino is a sprite of the crowd (src/pedestrians.js spawnRider), standing on the deck with its feet at the deck's height, placed each frame where writeInstances puts the scooter
+  // The person on a monopattino is a sprite of the crowd (src/streetlife/pedestrians.js spawnRider), standing on the deck with its feet at the deck's height, placed each frame where writeInstances puts the scooter
   // (the same look-ahead of the step, the kerb lift, a bridge deck, the height of a flight) and facing the way it points; it goes with the scooter, flying included, and is gone when the scooter is.
   // The driver of a vespa is a sprite of the crowd too, in the same pose, standing on the floorboard (its top is 0.40 above the ground) with the fists at the handlebar (1.0 up, 0.48 ahead of the middle).
   const RIDER_DECK = 0.19, RIDER_BACK = -0.04, VESPA_DECK = 0.40, VESPA_BACK = -0.06;
@@ -708,7 +708,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
 
   // ---------- riders on the pavement ----------
-  // A rider that keeps to the pavement stays on its road edge and sits further out sideways: pavementLine finds the line beside the road where the walking mask (src/pedestrians.js)
+  // A rider that keeps to the pavement stays on its road edge and sits further out sideways: pavementLine finds the line beside the road where the walking mask (src/streetlife/pedestrians.js)
   // says pavement under the rider and for a few metres ahead, and the rider eases out to it and back to its lane like any other sideways move. Where the mask has no pavement (it ends,
   // a side street, a wall, a tile whose mask is not drawn yet) the line is 0 and the rider is back in the lane before it gets there. (The widths of the graph's edges are not the
   // roads' real ones, so the pavement is looked for in the mask, not at the edge's width.)
@@ -771,9 +771,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (dist > 70) break;
     }
     if (v.hornT > 0) { v.hornT -= dt; v0 *= 0.55; }
-    if (v.pav) v0 = Math.min(v0, v.reckless ? RECKLESS_SPEED : v.pavD ? PAVEMENT_PASS_SPEED : PAVEMENT_SPEED);   // reckless: the civic offence of src/job-civic.js
+    if (v.pav) v0 = Math.min(v0, v.reckless ? RECKLESS_SPEED : v.pavD ? PAVEMENT_PASS_SPEED : PAVEMENT_SPEED);   // reckless: the civic offence of src/jobs/job-civic.js
     v0 = Math.max(v0, 0.6);
-    if (v.hold2) { v.acc = v.hold2 === 2 ? -Math.min(b * 2.2, sp * 4 + 1) : -clamp(sp * 1.1 + 0.6, 0, 4.5); return; } // double-parked (src/gags.js): 1 pulling up, 2 stopped
+    if (v.hold2) { v.acc = v.hold2 === 2 ? -Math.min(b * 2.2, sp * 4 + 1) : -clamp(sp * 1.1 + 0.6, 0, 4.5); return; } // double-parked (src/traffic/gags.js): 1 pulling up, 2 stopped
     if (v.stopT > 0) { v.acc = -Math.min(b * 2.2, sp * 4 + 1); return; }
     if (v.dwell > 0) { v.dwell -= dt; if (v.dwell <= 0) v.si++; v.acc = -Math.min(b * 2.2, sp * 4 + 1); return; }
 
@@ -837,7 +837,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         }
       }
     }
-    // parked cars (src/props.js) beside the lane: steer round them (psh: the sideways shift that clears all of them, towards the edge's right when positive),
+    // parked cars (src/props/props.js) beside the lane: steer round them (psh: the sideways shift that clears all of them, towards the edge's right when positive),
     // stop short of them when there is not room for it. All in the frame of the edge the vehicle is on (a vehicle that is turning at a junction would see the
     // cars of the cross street straight ahead); the cars of the next edge count once it is on it.
     let psh = 0;
@@ -916,7 +916,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         if ((v.cur + k) % n === st.i) {
           const gap = d0 + st.t - L2 + 3.5;
           if (gap < -2) v.si++;
-          else if (gap < 70) { interact(gap, 0, null); if (sp < 0.4 && gap < 4) { v.dwell = 6 + Math.random() * 6; dispatchEvent(new CustomEvent('pd-bus-stop', { detail: { x: v.x, z: v.z, h: v.h, t: v.dwell } })); } }   // the people at the stop get on (src/pedestrians.js)
+          else if (gap < 70) { interact(gap, 0, null); if (sp < 0.4 && gap < 4) { v.dwell = 6 + Math.random() * 6; dispatchEvent(new CustomEvent('pd-bus-stop', { detail: { x: v.x, z: v.z, h: v.h, t: v.dwell } })); } }   // the people at the stop get on (src/streetlife/pedestrians.js)
           break;
         }
         d0 = k === 0 ? rem : d0 + route[k].len; // distance to the start of route[k + 1]
@@ -950,7 +950,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       else if (p.ph === 0) v0 = 0.6;
       else { v.filtO = null; v.latT = p.ph === 1 ? clamp(p.lat - laneOff(e0, v), -5, 5) : 0; if (p.ph === 1) v0 = Math.min(v0, p.vmax); }
     } else if (blocker && minGap < 9 && sp < 1 && !hold && !lit && !v.cop && !v.hold2 && !v.dp && !v.filtO && !e0.br && e0.oneLane === undefined && stopped(blocker)) {
-      v.otW = (v.otW || 0) + dt;   // the beat: 1.2 to 2.8 s, longer behind a double-parker (time for the quarrel of src/gags.js)
+      v.otW = (v.otW || 0) + dt;   // the beat: 1.2 to 2.8 s, longer behind a double-parker (time for the quarrel of src/traffic/gags.js)
       if (v.otW > 1.2 + (v.id % 5) * 0.4 + (blocker.dp ? 3.5 : 0) && time >= (v.otNext || 0)) {
         v.otNext = time + 0.6;
         const p = planOt(v, e0, blocker);
@@ -1186,12 +1186,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     agentsOut.length = nOut;
   }
   // The pools' matrices, for the camera as it is placed now (src/main.js calls this after the camera moved, every frame). A vehicle that neither the camera nor the sun's shadow can show is
-  // left out: the shadow is the vehicle's sphere swept along the light down to the ground (the longest it can reach: 80 m), tested against the same view. loose (a wobbling camera, src/drunk.js) keeps all.
+  // left out: the shadow is the vehicle's sphere swept along the light down to the ground (the longest it can reach: 80 m), tested against the same view. loose (a wobbling camera, src/streetlife/drunk.js) keeps all.
   const dFr = new THREE.Frustum(), dFm = new THREE.Matrix4(), dInv = new THREE.Matrix4(), dSp = new THREE.Sphere(), dSw = new THREE.Sphere();
   function writeInstances(cam, sunDir, loose) {
     for (const k in MESH) MESH[k].count = 0;
     const cull = !!cam && !loose;
-    // The people in the cars whose cabin shows (src/vehicles/cabin.js): sprites of the crowd (src/pedestrians.js occupant), ALWAYS sprites, written here from the matrix
+    // The people in the cars whose cabin shows (src/vehicles/cabin.js): sprites of the crowd (src/streetlife/pedestrians.js occupant), ALWAYS sprites, written here from the matrix
     // just written, for the cars the camera sees within OCC_R. Nothing is kept for them: who is aboard is a hash of the vehicle's id. Not on the low tier.
     const occ = OCCUPANTS && occOn && cam && peds && peds.occupant ? peds : null, ocx = cam ? cam.position.x : 0, ocz = cam ? cam.position.z : 0;
     if (occ) occ.occupantsBegin(cam);
@@ -1247,7 +1247,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function killOnDeadEdges() {
     for (let i = vs.length - 1; i >= 0; i--) { const r = vs[i].route; for (let k = 0; k < r.length; k++) if (r[k].dead) { removeAt(i); break; } }
   }
-  // ---------- traffic signals (src/signals.js) ----------
+  // ---------- traffic signals (src/traffic/signals.js) ----------
   // The sites of every resident tile; each approach edge of a signal's node carries sg = { site, g } (the phase group) so that a vehicle finds its light in one lookup. Node and
   // edge ids are recycled when tiles drop, so the tags are laid again whenever the graph changes.
   const sigSites = new Map(), sigEdges = [];
@@ -1327,7 +1327,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       let tries = deficit > 12 ? 40 : 6, made = deficit > 12 ? 10 : 2;
       while (tries-- > 0 && made > 0) if (trySpawn()) made--;
     }
-    arrotini.update(Math.min(dt, 0.1));   // the knife-grinders: where each one is on his loop, and one that comes within range takes shape on the road (src/arrotini.js)
+    arrotini.update(Math.min(dt, 0.1));   // the knife-grinders: where each one is on his loop, and one that comes within range takes shape on the road (src/traffic/arrotini.js)
     fx.begin(); police.update(Math.min(dt, 0.1), fx); gags.update(Math.min(dt, 0.1), fx); fx.end();
     carrozze.update(Math.min(dt, 0.1)); vendors.update(Math.min(dt, 0.1));
     writeAgents();
@@ -1346,7 +1346,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     v.v = 0; v.dwell = 0; v.filtO = null; v.stopT = 0; v.latT = 0; v.ot = null; v.rv = 0;
   }
   // The Timpulata sends vehicles flying too (main.js): the nearest within reach of (x, z), in front of (fx, fz) or all round when they are 0. Returns where it was, or null.
-  // only: that vehicle and no other, and no chaos for the police (an offender's car, src/job-civic.js)
+  // only: that vehicle and no other, and no chaos for the police (an offender's car, src/jobs/job-civic.js)
   function slap(x, z, fx, fz, reach, only) {
     let best = null, bd = 1e9;
     for (const o of only ? [only] : vs) {
@@ -1358,7 +1358,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (!best) return null;
     return yeet(best, x, z, 8.5, !!only);
   }
-  // v sent flying away from (x, z), as the Timpulata does (and the end of A Boccia, src/boccia.js). Returns where it was. quiet: no chaos for the police (an offender's car, src/job-civic.js)
+  // v sent flying away from (x, z), as the Timpulata does (and the end of A Boccia, src/boccia.js). Returns where it was. quiet: no chaos for the police (an offender's car, src/jobs/job-civic.js)
   function yeet(v, x, z, up = 8.5, quiet = false) {
     if (v.fly || v.dead) return null;
     v.pinT = 0;
@@ -1388,7 +1388,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     return { x: v.x - nx * r, y: baseY(v) + 1.0, z: v.z - nz * r };
   }
   // A slap knocks the rider off a vespa, a scooter or a monopattino (main.js; the owner, 7 Dec 2026): the rider's sprite flies as anyone of the street does
-  // (src/pedestrians.js fling, then gets up and walks on), and the scooter tips over and lies there until nobody is looking. Returns where the rider was, or null.
+  // (src/streetlife/pedestrians.js fling, then gets up and walks on), and the scooter tips over and lies there until nobody is looking. Returns where the rider was, or null.
   function knockRider(x, z, fx, fz, reach) {
     let v = null, bd = 1e9;
     for (const o of vs) {
@@ -1478,13 +1478,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
 
   // ---------- the player ----------
-  const E = 0.25;   // the player's circles and yaw inertia: car.foot (src/player-footprint.js)
+  const E = 0.25;   // the player's circles and yaw inertia: car.foot (src/player/player-footprint.js)
   function wallPush(v) {
     const s = Math.sin(v.h), c = Math.cos(v.h);
     for (const [zo, r] of v.ty.circ) {
       const cx = v.x + s * zo, cz = v.z + c * zo;
       walls2d.query(cx - r, cz - r, cx + r, cz + r, seg => {
-        if (seg.lv !== undefined) return;   // a parapet or tunnel wall on its own level (src/bridges.js)
+        if (seg.lv !== undefined) return;   // a parapet or tunnel wall on its own level (src/roads/bridges.js)
         const q = closestOnSeg(v.x + s * zo, v.z + c * zo, seg);
         const dx = v.x + s * zo - q[0], dz = v.z + c * zo - q[1], d = hyp2(dx, dz);
         if (d < r && d > 1e-4) { v.x += dx / d * (r - d); v.z += dz / d * (r - d); }
@@ -1543,7 +1543,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     }
   }
 
-  // ---------- the tourist carrozze (src/carrozze.js): a closed loop between the Cattedrale, the Quattro Canti and the Teatro Massimo ----------
+  // ---------- the tourist carrozze (src/traffic/carrozze.js): a closed loop between the Cattedrale, the Quattro Canti and the Teatro Massimo ----------
   // Out along the shortest way the horse may take, back by other streets where there are any (else the same street's other lane). Found in the resident graph when asked for, kept until the graph changes.
   // Two loops of the same kind: the carrozze (Cattedrale, Quattro Canti, Teatro Massimo) and the Sicilian cart's, short, in the market quarter: Piazza Sant'Anna (the Ballaro side), Piazza Garraffello and Piazza Caracciolo (the Vucciria). Ballaro's own node cannot be a stop: the graph only lets you leave it.
   const TOURS = {
@@ -1613,7 +1613,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     }
     return null;
   }
-  function spawnAt(name, e, t, init) { // a new vehicle on edge e, t metres along it, not in the lapa's way nor in view close by (the knife-grinders take shape on their loops, src/arrotini.js); init(v) runs before its route is built
+  function spawnAt(name, e, t, init) { // a new vehicle on edge e, t metres along it, not in the lapa's way nor in view close by (the knife-grinders take shape on their loops, src/traffic/arrotini.js); init(v) runs before its route is built
     const ty = TYPES[name]; if (!allowed(e, ty)) return null;
     const pref = Math.random() < 0.55 ? 1 : -1, off = laneOff(e, { pref, ty }), x = NX[e.a] + e.dx * t + e.rx * off, z = NZ[e.a] + e.dz * t + e.rz * off;
     const dc = hyp2(x - camera.position.x, z - camera.position.z);
@@ -1643,7 +1643,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const fx = createBeacons(scene, camera);
   const T = { vs, TYPES, car, camera, groundY, shoutAt, inView, snap, wallPush, stepFly, spawnOffscreen, spawnAt,
     spawnOn: (name, dmin, dmax, ok, hidden) => spawnOffscreen(name, dmin, dmax, (mx, mz) => ok(mx, mz), hidden),   // out of view where ok(x, z) says, either way along its road (the police roadblocks)
-    spawnWhere: (name, dmin, dmax, ok) => spawnOffscreen(name, dmin, dmax, (mx, mz, e) => ok(mx, mz) && hyp2(NX[e.b] - car.x, NZ[e.b] - car.z) < hyp2(NX[e.a] - car.x, NZ[e.a] - car.z) - 3),   // the picciotti of a quarter (src/police.js): out of view, on a road inside it, heading for the lapa   // the picciotti of a quarter (src/police.js): out of view, on a road inside it
+    spawnWhere: (name, dmin, dmax, ok) => spawnOffscreen(name, dmin, dmax, (mx, mz, e) => ok(mx, mz) && hyp2(NX[e.b] - car.x, NZ[e.b] - car.z) < hyp2(NX[e.a] - car.x, NZ[e.a] - car.z) - 3),   // the picciotti of a quarter (src/police/police.js): out of view, on a road inside it, heading for the lapa   // the picciotti of a quarter (src/police/police.js): out of view, on a road inside it
     spawnCop: (name, dmin, dmax, toward) => spawnOffscreen(name, dmin, dmax, toward ? (mx, mz, e) => hyp2(NX[e.b] - car.x, NZ[e.b] - car.z) < hyp2(NX[e.a] - car.x, NZ[e.a] - car.z) - 5 : null),
     uturn(v) { // a police car heading away from the lapa swings round on a two-way road
       const e = v.route[0]; if (!e || e.rev < 0 || v.cop.mode !== 'road') return false;
@@ -1652,13 +1652,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     spawnTeamBus() { rebuildBusCandidates(camera.position.x, camera.position.z); for (let k = 0; k < 12; k++) { const v = trySpawnBus('teamBus'); if (v) return v; } return null; },
     spawnTour, baseY,
     removeVehicle(v) { const i = vs.indexOf(v); if (i >= 0) removeAt(i); },
-    // a picciotto gets off his scooter (src/police.js): the rider's sprite goes, and who it was comes back so the same person walks on; ride() puts one back on
+    // a picciotto gets off his scooter (src/police/police.js): the rider's sprite goes, and who it was comes back so the same person walks on; ride() puts one back on
     unride(v) { const r = peds && v.rid > 0 ? peds.puppet(v.rid) : null; if (!r) return null; peds.remove(v.rid); v.rid = -1; v.noRider = true; return r.v; },
     ride(v) { v.noRider = false; } };
   police = createPolice(env, T);
   addEventListener('pd-yeet', e => police.chaos((e.detail && e.detail.kind) || 'yeet'));
-  addEventListener('pd-fence', e => police.chaos((e.detail && e.detail.kind) || 'fence'));   // a smashed fence panel, garden wall or hedge (src/fences.js, src/props.js): a little chaos   // the lapa launched a parked car (src/props.js): the same chaos as launching a traffic car
-  // the lookouts of a gang (src/danger.js): when you are told to get out, the scooters near you shout it; if there is none in sight, one balloon from the roadside ahead
+  addEventListener('pd-fence', e => police.chaos((e.detail && e.detail.kind) || 'fence'));   // a smashed fence panel, garden wall or hedge (src/walls/fences.js, src/props/props.js): a little chaos   // the lapa launched a parked car (src/props/props.js): the same chaos as launching a traffic car
+  // the lookouts of a gang (src/city/danger.js): when you are told to get out, the scooters near you shout it; if there is none in sight, one balloon from the roadside ahead
   addEventListener('pd-lookout', e => {
     const text = e.detail && e.detail.text; if (!text) return;
     let n = 0;
@@ -1671,14 +1671,14 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
 
   const api = {
     update, draw: writeInstances, collidePlayer, slap, nudge, knockRider, yeet, pick, pin,
-    unride: v => T.unride(v),   // the civic scooter rider slapped off (src/job-civic.js): it called this on the api, where it was missing
-    drop(v) { const i = vs.indexOf(v); if (i < 0 || v.cop || v.civ || v.fly) return false; removeAt(i); return true; },   // taken off the street at once (src/sfida.js: a car standing in a Sciarra ring when it opens); not a police car or a civic offence, they have their own endings
+    unride: v => T.unride(v),   // the civic scooter rider slapped off (src/jobs/job-civic.js): it called this on the api, where it was missing
+    drop(v) { const i = vs.indexOf(v); if (i < 0 || v.cop || v.civ || v.fly) return false; removeAt(i); return true; },   // taken off the street at once (src/sciarra/sfida.js: a car standing in a Sciarra ring when it opens); not a police car or a civic offence, they have their own endings
     agents: () => agentsOut,
-    vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work the DAY hours, 04:00 to 19:00
+    vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/audio/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work the DAY hours, 04:00 to 19:00
     prepareNear(x, z) {   // the player is on foot at (x, z): have the whole model ready for the families close by
       for (const v of vs) { const id = v.ty.model; if (FULL[id] && !whole[id] && Math.abs(v.x - x) < 25 && Math.abs(v.z - z) < 25) prebake(id, g => { whole[id] ||= g; }); }
     },
-    // what another player's stolen street vehicle looks like (src/remotes.js): the same geometry and material as the one taken, nothing removed from the street
+    // what another player's stolen street vehicle looks like (src/online/remotes.js): the same geometry and material as the one taken, nothing removed from the street
     streetLook(model) {
       if (!MODELS[model]) return null;
       const extras = [];
@@ -1713,13 +1713,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     //   nodePos(n) -> [x, z]
     //   path(x0, z0, x1, z1) -> { pts: [x, z, ...], len (m), complete, nodes } | null: A* over drivable edges, one-ways respected; when the
     //     destination is not resident (or unreachable) the path ends at the reachable node closest to it and complete is false
-    //   plan(x, z, hx, hz, targets, opts), edgeFor(x, z, hx, hz, maxd, out), tileLoaded(x, z): the guidance queries of src/route-guide.js (see traffic-graph.js)
+    //   plan(x, z, hx, hz, targets, opts), edgeFor(x, z, hx, hz, maxd, out), tileLoaded(x, z): the guidance queries of src/guide/route-guide.js (see traffic-graph.js)
     //   ready(x, z, r = 120) -> true when drivable roads are resident within r metres
     //   version: bumps whenever tiles are added or dropped; stats() -> { nodes, edges, tiles, vehicles, tileMs }
     debug: { vs, police, gags, carrozze, vendors, arrotini, tourPlan, TYPES, G, TOURS, shortest, OT },   // ?debug probes
     graph: {
       nearestNode: G.nearestNode, path: G.path, nodePos: n => [NX[n], NZ[n]],
-      plan: G.plan, edgeFor: G.edgeFor, tileLoaded: G.tileLoaded,   // route guidance (src/route-guide.js): the way on from the car to several targets, with a head start each
+      plan: G.plan, edgeFor: G.edgeFor, tileLoaded: G.tileLoaded,   // route guidance (src/guide/route-guide.js): the way on from the car to several targets, with a head start each
       ready(x, z, r = 120) { let ok = false; G.eachEdgeNear(x, z, r, e => { if (!e.ped) ok = true; }); return ok; },
       get version() { return G.version; },
       stats: () => { let ow = 0, alive = 0; for (const e of EDGES) if (e) { if (e.ow) ow++; if (e.alive) alive++; } return { nodes: NX.length, edges: EDGES.length, oneway: ow, alive, tiles: G.tiles.size, vehicles: vs.length, target, cands: candEdges.length, plans: PLANS.length, buses: counts.bus || 0, tileMs, aliveMs: +aliveMs.toFixed(1), aliveMax: +aliveMax.toFixed(1) }; },

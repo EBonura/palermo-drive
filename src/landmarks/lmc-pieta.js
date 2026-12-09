@@ -1,4 +1,4 @@
-// City landmark: the Chiesa di Santa Maria della Pieta (Via Alloro / Via Torremuzza, Kalsa, Palermo), baroque, front finished about 1699. Registered in src/landmarks-city.js.
+// City landmark: the Chiesa di Santa Maria della Pieta (Via Alloro / Via Torremuzza, Kalsa, Palermo), baroque, front finished about 1699. Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w49786080. Frame F: origin on the ground in the middle of the short east-north-east edge (21.6 m, the end that looks onto Via Torremuzza), +z out of the front.
 // Reference photos (Wikimedia Commons, looked at, nothing copied): "Santa Maria della Pieta (Palermo) 14 07 2019 09.jpg", "Santa Maria della Pieta (Palermo) 14 07 2024 01.jpg", "Santa Maria Pieta.jpg",
 // "Kalsa, Palermo, Italy - panoramio (21).jpg", "Via torremuzza.jpg", "Crèsia di Santa Marìa dâ Piatati.jpg".

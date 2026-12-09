@@ -1,8 +1,8 @@
 # Palermitan conversion of agent-written lines
 
-Plain Italian lines written by agents, converted to Palermitan with the owner's spelling (stressed o to uo/ua, stressed e to ie, r before a consonant to i; truappu, zuana, piaiddiri). Old on the left, new on the right; English subtitles are unchanged. Please correct whatever is not how it is said. Not touched: the owner's own lines (src/shouts.js, the driver and vendor lines), the tourists' lines, the Italian words of the UI.
+Plain Italian lines written by agents, converted to Palermitan with the owner's spelling (stressed o to uo/ua, stressed e to ie, r before a consonant to i; truappu, zuana, piaiddiri). Old on the left, new on the right; English subtitles are unchanged. Please correct whatever is not how it is said. Not touched: the owner's own lines (src/streetlife/shouts.js, the driver and vendor lines), the tourists' lines, the Italian words of the UI.
 
-## Pub callers and errands (src/pub-places.js)
+## Pub callers and errands (src/streetlife/pub-places.js)
 
 | old | new |
 | --- | --- |
@@ -123,7 +123,7 @@ Plain Italian lines written by agents, converted to Palermitan with the owner's 
 | Mi hai salvato la giornata! Ti offro qualcosa! | M’ha saibbatu a iurnata! Ti offru quarchi cosa! |
 | Niente?! Pazienza... torna quando hai più fortuna. | Nienti?! Pacienza... tuoina quannu hai cchiù furtuna. |
 
-## Food hunt texts (src/event-food.js)
+## Food hunt texts (src/events/event-food.js)
 
 | old | new |
 | --- | --- |
@@ -135,7 +135,7 @@ Plain Italian lines written by agents, converted to Palermitan with the owner's 
 | T('Cerca ' + e.item.it, | T('Attruova ' + e.item.it, |
 | T('Riportale indietro | T('Puaittali narrè |
 
-## Pub hunt texts (src/event-pubs.js)
+## Pub hunt texts (src/events/event-pubs.js)
 
 | old | new |
 | --- | --- |
@@ -145,7 +145,7 @@ Plain Italian lines written by agents, converted to Palermitan with the owner's 
 | T(e.item.art === 'le' ? 'Riportale indietro' : 'Riportali indietro | T('Puaittali narrè |
 | T(e.item.art === 'le' ? 'Riportate' : 'Riportati | T('Puaittati narrè |
 
-## Fare texts (src/event-fares.js)
+## Fare texts (src/events/event-fares.js)
 
 | old | new |
 | --- | --- |
@@ -174,7 +174,7 @@ Plain Italian lines written by agents, converted to Palermitan with the owner's 
 
 Less sure about: "Cuoisa" (cursa), "Uiginti" (urgenti), "tavuliatta", "Pidali", "Tutali".
 
-## The stadium (src/stadium-ball.js, src/achievements.js)
+## The stadium (src/stadium/stadium-ball.js, src/progress/achievements.js)
 
 | old | new |
 | --- | --- |
@@ -207,7 +207,7 @@ The first call line is the owner's (kept as is). New lines, all drafts:
 
 Less sure about: "cariennu", "uossa", "ammazzarini", "cuasi".
 
-## The Barbera crowd and La partita (src/stadium-lines.js)
+## The Barbera crowd and La partita (src/stadium/stadium-lines.js)
 
 New lines (no old text): what the stands shout at the lapa while it is on the pitch (speech balloons from the seats), and the commentary line on the radio card "La partita", which shows while the lapa is inside the stadium. Drafts written with the owner's spelling; please correct what is not how it is said. English is the subtitle shown when the game is in English. The score line on the card reads "PALERMU 0 - 0 OSPITI" ("PALERMO 0 - 0 GUESTS" in English): a goal at one end counts for Palermo, at the other end for the guests.
 
@@ -294,7 +294,7 @@ New lines (no old text): what the stands shout at the lapa while it is on the pi
 
 Card words: label "La partita", "PALERMU" / "OSPITI" (guests).
 
-Less sure about: "ieiba" (erba, after the r before a consonant rule), "aibitru" (arbitro), "puaittieri" (portiere), "puaitta" (porta), "paicheggiu" (parcheggio), "traivessa" (traversa), "iniziu", "carabinieri" (maybe carrabbinieri), "iardinieri", "trottula", "accussì", "cacciatilu", "sbagghiasti", "mi rumpisti", "ni stai rumpennu", "cchiù araciu", and whether "VAR" and "Schumacher" belong in a Palermo stand at all. The four stock chants (FORZA PALERMO!, Alé alé rosanero!, Palermo, Palermo, Palermo!, Sempre con te, Palermo!) are the old ones from src/stadium.js and the GOL ones from src/stadium-ball.js.
+Less sure about: "ieiba" (erba, after the r before a consonant rule), "aibitru" (arbitro), "puaittieri" (portiere), "puaitta" (porta), "paicheggiu" (parcheggio), "traivessa" (traversa), "iniziu", "carabinieri" (maybe carrabbinieri), "iardinieri", "trottula", "accussì", "cacciatilu", "sbagghiasti", "mi rumpisti", "ni stai rumpennu", "cchiù araciu", and whether "VAR" and "Schumacher" belong in a Palermo stand at all. The four stock chants (FORZA PALERMO!, Alé alé rosanero!, Palermo, Palermo, Palermo!, Sempre con te, Palermo!) are the old ones from src/stadium/stadium.js and the GOL ones from src/stadium/stadium-ball.js.
 
 ## Two more night clients: Via Lincoln and Via Bandiera (assets/missions/lines.js, NIGHT_CLIENTS)
 
@@ -361,7 +361,7 @@ Same system as the client of A Favorita: a man who winks ("vabbé u sai") and wa
 | driver, ask | Nenti ri nenti, cumpari. Mutu. | Nothing about nothing, pal. Mum. |
 | driver, arrive | Ci semu, cumpari. Salutami... nuddu. Ma u tassametru parla. | We are here, pal. Say hello to... nobody. But the meter talks. |
 
-## The horns mission (assets/missions/lines.js, HORNS_LINES, and src/event-horns.js)
+## The horns mission (assets/missions/lines.js, HORNS_LINES, and src/events/event-horns.js)
 
 Working title "Sutta l’Arcu ri Cutò" (Under the Arch of Cutò). It rests on the real saying that nobody passes under the arch of Cutò without scratching their head; the lines point at nobody. Drafts.
 
@@ -463,7 +463,7 @@ A man in Piazza Sferracavallo, nervous and failing to hide it, asks you to take 
 
 ## U Barettu, the granita kiosk in Mondello (assets/missions/lines.js, GRANITA; new, all drafts)
 
-Nothing here existed before, so there is no old column. Every line is a draft in the owner's spelling as far as the memory notes go, please correct it. The sign on the kiosk reads BARETTU and GRANITE (a drawn texture in src/missions.js).
+Nothing here existed before, so there is no old column. Every line is a draft in the owner's spelling as far as the memory notes go, please correct it. The sign on the kiosk reads BARETTU and GRANITE (a drawn texture in src/events/missions.js).
 
 | who and when | Palermitan | English subtitle |
 | --- | --- | --- |
@@ -476,7 +476,7 @@ Nothing here existed before, so there is no old column. Every line is a draft in
 | driver, after the granita | Granita e nitro: chista è a stati! | Granita and nitro: this is summer! |
 | toast under GRANITA! | Nitro ’n chiù, fridda, puru oltri u chinu | Extra nitro, ice cold, even past full |
 
-## Bbaiecca 'a munnizza, the landfill mission (assets/missions/lines.js, CALL.dump and DUMP_LINES, src/event-dump.js; new, all drafts)
+## Bbaiecca 'a munnizza, the landfill mission (assets/missions/lines.js, CALL.dump and DUMP_LINES, src/events/event-dump.js; new, all drafts)
 
 The title is the owner's, "Bbaiecca 'a munnizza, e a chi ci sì bbaieccati puru tu", used exactly as written in both languages. Nothing else here existed before, so there is no old column; every line is a draft in the owner's spelling as far as the memory notes go, please correct it. The full table (with the toasts and the card) is in docs/discarica.md.
 

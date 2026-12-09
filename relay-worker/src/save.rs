@@ -16,7 +16,7 @@ pub const MIN_GAP_MS: u64 = 4_000;
 /// A save nobody touches for this long is deleted by the object's own alarm (every write pushes it back).
 pub const RETENTION_MS: i64 = 365 * 24 * 3600 * 1000;
 /// The wallet: never above CASH_MAX, and a new value may exceed the stored one by at most CASH_JUMP plus CASH_PER_S for every second since the last write. These are loose on purpose (the
-/// game pays at most about a euro a second for hits and a few hundred for a job, src/economy.js); they only catch a wallet that is plainly made up.
+/// game pays at most about a euro a second for hits and a few hundred for a job, src/progress/economy.js); they only catch a wallet that is plainly made up.
 pub const CASH_MAX: u64 = 10_000_000;
 pub const CASH_JUMP: u64 = 5_000;
 pub const CASH_PER_S: u64 = 25;

@@ -3,7 +3,7 @@
 // Maqueda side. The horns are obviously too wide: at the arch there is a big scrape, sparks, a comic screech and a line about scratching your head, and they squeeze through. Too careful (crawling)
 // or too careless (flat out) is funny and pays less (the horns even break off); the clock is generous. Day or night. The joke is the real saying that nobody passes under the arch of Cutò
 // without scratching their head, and no one is named or drawn; while the horns are on, the street shouts the bleeped line HORNS_LINES.bip: the lines are in assets/missions/lines.js (HORNS_LINES) and the T(...) calls below, Palermitan drafts for the owner to correct.
-// The arch itself is modelled by another agent (src/lmc-*.js): the trigger is a gate across Via Chiappara al Carmine at the road point baked in src/event-routes.js (SNAP['horns:arch']: x, z and
+// The arch itself is modelled by another agent (src/landmarks/lmc-*.js): the trigger is a gate across Via Chiappara al Carmine at the road point baked in src/events/event-routes.js (SNAP['horns:arch']: x, z and
 // the direction of travel towards Ballarò), so it works with or without the model.
 // createHornsEvents(X, { game }) -> { start(slot), update(dt), stop(), leashed(), active() }
 import * as THREE from 'three';
@@ -32,7 +32,7 @@ function hornsGeo() {
     P.push(col(g, '#' + tmp.copy(root).lerp(tip, Math.pow((t0 + t1) / 2, 1.4)).getHexString()));
   }
   P.push(col(new THREE.CylinderGeometry(0.5, 0.55, 0.14, 14).translate(0, 0.02, 0), '#5a3b22'), col(new THREE.TorusGeometry(0.5, 0.045, 6, 18).rotateX(Math.PI / 2).translate(0, 0.1, 0), '#d9a441'));
-  const g = mergeGeometries(P); g.scale(1.12, 0.95, 0.95); return g;   // about 4.3 m across, wider than the 3.9 m clear way of the arch (src/lmc-cuto.js), so the tips really reach into its jambs
+  const g = mergeGeometries(P); g.scale(1.12, 0.95, 0.95); return g;   // about 4.3 m across, wider than the 3.9 m clear way of the arch (src/landmarks/lmc-cuto.js), so the tips really reach into its jambs
 }
 
 export function createHornsEvents(X, opts = {}) {
@@ -216,7 +216,7 @@ export function createHornsEvents(X, opts = {}) {
     }
     const base = (e.kind === 'good' ? 8 : 6) * PAY_X, bonus = e.kind === 'good' ? Math.round(5 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2 : 0, total = base + bonus;
     e.pay = total; e.thanks = 5; X.addFare(total, 'food');
-    dispatchEvent(new CustomEvent('pd-horns', { detail: { kind: e.kind } }));   // the secret of src/achievements.js
+    dispatchEvent(new CustomEvent('pd-horns', { detail: { kind: e.kind } }));   // the secret of src/progress/achievements.js
     const what = e.kind === 'good' ? T('Pulitu, cû cuainna!', 'Clean, with the horns!') : e.kind === 'careful' ? T('Truappu araciu', 'Far too slow') : T('Truappu prestu: cuainna rutti', 'Far too fast: broken horns');
     hud.result(`<h3>${T('U Sìnnacu a primavera', 'The Mayor in Spring')}</h3>
       <div class="row"><span>${what}</span><span></span></div>
@@ -239,7 +239,7 @@ export function createHornsEvents(X, opts = {}) {
     X.guide.off(); rig.visible = false; hornsMesh.visible = false; sp.life.fill(0); sp.pos.fill(-9999); sGeo.attributes.position.needsUpdate = true; sparks.visible = false;
     audioStop(); e = null;
   }
-  // the leash ended the mission (src/missions.js failEvent): the horns come off at once
+  // the leash ended the mission (src/events/missions.js failEvent): the horns come off at once
   function leashed() { if (e && e.phase !== 'done') { rig_.broken = 1; hornsMesh.visible = false; burst(car.x, groundAt(car.x, car.z) + roofY() + 0.6, car.z, 12, 4); say(pick(HL.fail), X.driverPos, 0.3); } }
   return { start, update, stop, leashed, active: () => !!e, shown: () => rig.visible && hornsMesh.visible, get state() { return e; } };
 }

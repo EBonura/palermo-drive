@@ -5,7 +5,7 @@
 .tc, .rot { display: none; }
 
 html.touch, html.touch body {
-  /* sized by inset 0 alone, like the 3D view, the HUD and the probe of src/viewport.js: a width of 100% or a height of 100dvh is the page's nominal size, which Chrome on an
+  /* sized by inset 0 alone, like the 3D view, the HUD and the probe of src/core/viewport.js: a width of 100% or a height of 100dvh is the page's nominal size, which Chrome on an
      iPhone sets short of the notch side while it draws the page across it, and this box clipped the HUD and the pads at that shorter width */
   position: fixed; inset: 0; width: auto; height: auto;
   overflow: hidden; overscroll-behavior: none;
@@ -16,7 +16,7 @@ html.touch, html.touch body {
 html.touch canvas#view { touch-action: none; }
 
 html.touch .tc {
-  --pad: calc(clamp(64px, 25vh, 108px) * var(--tk, 1));   /* --tk: the touch screen's UI a little smaller (src/viewport.js TOUCH_K) */
+  --pad: calc(clamp(64px, 25vh, 108px) * var(--tk, 1));   /* --tk: the touch screen's UI a little smaller (src/core/viewport.js TOUCH_K) */
   --edge-l: max(10px, env(safe-area-inset-left));
   --edge-r: max(10px, env(safe-area-inset-right));
   --edge-b: max(10px, env(safe-area-inset-bottom));
@@ -150,7 +150,7 @@ html.pd-foot .tc :is(.p-gas, .p-brake) b { display: none; }
 html.pd-foot .tc .tp-exit, .tc .tp-steal { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='black' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M28 7h11v34H28M6 24h24M21 15l9 9-9 9'/%3E%3C/svg%3E"); }
 .tc .tp-call { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='black' stroke-width='4.5' stroke-linejoin='round'%3E%3Cpath d='M13 7h8l4 10-6 4c3 6 7 10 13 13l4-6 9 4v8c-20 3-35-13-32-33z'/%3E%3C/svg%3E"); }
 .tc .tp-punch { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='black' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 22h28v11l-7 9H18l-8-9zM14 22v-9M21 22V9M28 22V9M35 22v-9'/%3E%3C/svg%3E"); }
-/* the steal prompt (src/vehicle-prompt.js) as a pad: the verb and the vehicle */
+/* the steal prompt (src/ui/vehicle-prompt.js) as a pad: the verb and the vehicle */
 .tc .pd-context.tp { transition: none; opacity: 1; display: none; border-color: transparent; }
 .tc .pd-context.tp.is-visible { display: flex; }
 .tc .pd-context.tp .pd-context-copy { flex: none; display: grid; gap: 1px; justify-items: center; max-width: 100%; }
@@ -160,6 +160,6 @@ html.pd-foot .tc .tp-exit, .tc .tp-steal { --ico: url("data:image/svg+xml,%3Csvg
 /* one at a time in that space: your own vehicle first, then one to steal, then the call */
 .tc .tp-exit:not([hidden]) ~ .tp-steal, .tc .tp-exit:not([hidden]) ~ .tp-call, .tc .tp-steal.is-visible ~ .tp-call { display: none; }
 html.touch .pd-jump { display: none; }   /* the SALTA pad */
-/* with a controller in use the pads go (src/gamepad.js), the buttons stay */
+/* with a controller in use the pads go (src/ui/gamepad.js), the buttons stay */
 html.touch.pd-gp .tc { display: block !important; }
 html.pd-gp .tc .tc-steer, html.pd-gp .tc .pad { display: none !important; }

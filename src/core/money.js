@@ -1,5 +1,5 @@
 // One way to write money everywhere (the owner, 5 December 2026): the sign first, then €, a dot every three digits, a comma and always two decimals: "€ 2.440,25", "−€ 3,50".
-// parts() gives the pieces for a display that styles them apart (the wallet in the speed panel, src/wallet-hud.js).
+// parts() gives the pieces for a display that styles them apart (the wallet in the speed panel, src/ui/wallet-hud.js).
 export const thousands = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 export function parts(v) {
   const n = Math.round(Math.abs(v) * 100);

@@ -108,7 +108,7 @@ export function createCloudSave() {
     const apply = () => {
       restoring = true;   // the page is about to go: no upload of the old state
       for (const key of KEYS) if (typeof e[key] === 'string') wr(key, e[key]);
-      if (typeof e[GOALS] !== 'string') { try { localStorage.removeItem(GOALS); } catch (err) { /* ignore */ } }   // an older save: the goals it already meets are marked again, without paying (src/goals.js)
+      if (typeof e[GOALS] !== 'string') { try { localStorage.removeItem(GOALS); } catch (err) { /* ignore */ } }   // an older save: the goals it already meets are marked again, without paying (src/progress/goals.js)
       if (typeof e[NET] === 'string') { const n = parse(e[NET]), cur = parse(rd(NET)) || {}; if (n && typeof n.name === 'string') wr(NET, JSON.stringify({ ...cur, name: n.name })); }
       if (typeof e[DRIVER] === 'string') { const d = parse(e[DRIVER]); if (d && typeof o.driver === 'string') wr(DRIVER, JSON.stringify({ ...d, png: o.driver })); }
       st.k = k; st.t = now(); st.h = undefined; st.hd = undefined; st.off = false; persist();   // this device now saves under that code

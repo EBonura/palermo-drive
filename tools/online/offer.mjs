@@ -45,7 +45,7 @@ try {
   ok('Anna is told Bob accepted and pays 1 euro', await has(A, /Saluti.*Bob accittau/) && (await wallet(A)) === cash0 - 1, (await toasts(A)).join(' | '));
   ok('the waiting line is gone', !(await pillText(A)));
   ok('Bob is told who treated him', await has(B, /Anna t’offriu un/ ) || await has(B, /Anna t’offriu una birra/), (await toasts(B)).join(' | '));
-  ok('then the drink\'s own line (src/drunk.js gift) shows too', await has(B, /^Birra/, 5000), (await toasts(B)).join(' | '));
+  ok('then the drink\'s own line (src/streetlife/drunk.js gift) shows too', await has(B, /^Birra/, 5000), (await toasts(B)).join(' | '));
   let d = await until(async () => { const x = await drunk(B); return x.level > 0.2 ? x : null; }, 6000);
   ok('Bob is dizzy: the stack is 1 and the shader pass is on', !!d && d.units >= 0.9 && d.post, JSON.stringify(d));
   await sleep(2500); await B.page.screenshot({ path: out + '/offer-3-bob-dizzy.png' }); const swim1 = await swim(B);

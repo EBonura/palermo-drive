@@ -1,4 +1,4 @@
-// Tests the cassette tapes (src/tapes.js, src/tapes-data.js, radio.playTape, the Collezioni list) on the running game, muted and headless:
+// Tests the cassette tapes (src/progress/tapes.js, src/progress/tapes-data.js, radio.playTape, the Collezioni list) on the running game, muted and headless:
 //   PD_CHROME=<headless chrome> node tools/tapes-test.mjs outdir [folder with the 31 encoded files]
 //   1. the baked road points (no two under 40 m, tools/tapes-bake.mjs --check), the radio switches (play from the list, stations, a saved 'sessanta')
 //   2. the offer in the player (a pickup plays nothing by itself): radio on or off at pickup, answered by a click and by Q, refused by the button and by E, left alone for 9 s, a second tape, a mission call up as well

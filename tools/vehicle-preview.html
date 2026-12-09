@@ -1,8 +1,8 @@
 <!doctype html>
 <!-- Vehicle preview harness: renders one vehicle with the game's real model builders, in daylight like the game's (src/main.js: ACES, exposure 0.85, the hemisphere and the sun).
      ?m=<garage vehicle id | traffic or police model name | car family id>  &parked=1  &views=front34,side,rear34,top  &livery=..  &col=rrggbb  &lod=0|1
-     &hour=12.5|18.9|22 lights it as the game does at that hour (src/daynight.js lightingAt: the sun or moon, the sky's ambient, the exposure, the gradient the game bakes for reflections and
-     its light probe, src/shading.js's chunks; after dark the vehicle lamps come on and one street lamp of the game's stands 6 m off). Without it: the old daylight with three's room for reflections.
+     &hour=12.5|18.9|22 lights it as the game does at that hour (src/environment/daynight.js lightingAt: the sun or moon, the sky's ambient, the exposure, the gradient the game bakes for reflections and
+     its light probe, src/render/shading.js's chunks; after dark the vehicle lamps come on and one street lamp of the game's stands 6 m off). Without it: the old daylight with three's room for reflections.
      &bg=rrggbb the backdrop, &flip=1 the vehicle on its roof; views=x;y;z looks from that direction (y below 0: from under the road, which is not drawn from there).
      &n=5&col=a,b,c a row of a traffic model in those paints (one instanced draw). &yaw=30 turns the vehicle on the spot (degrees), to watch its mirror slide.
      &bench=N draws the first view N times and reports the time of a frame (window.__stats.frameMs; firstMs is the first frame, programs compiled in it), &zoom=k moves the camera in.
@@ -11,7 +11,7 @@
 <style>html,body{margin:0;background:#a9a8a4;overflow:hidden}canvas{display:block}</style>
 <script>
 // three.js from the CDN like the game (index.html), or with &three=local from tools/build/node_modules (npm ci in tools/build) where the CDN cannot be reached
-window.PALERMO_DATA = { bounds: [-1000, -1000, 1000, 1000] };   // the least of palermo-data.js that src/core.js reads at import
+window.PALERMO_DATA = { bounds: [-1000, -1000, 1000, 1000] };   // the least of palermo-data.js that src/core/core.js reads at import
 { const local = /[?&]three=local/.test(location.search), base = local ? '/tools/build/node_modules/three/' : 'https://cdn.jsdelivr.net/npm/three@0.187.0/';
   const im = document.createElement('script'); im.type = 'importmap';
   im.textContent = JSON.stringify({ imports: { three: base + 'build/three.module.js', 'three/addons/': base + 'examples/jsm/' } }); document.currentScript.after(im); }
@@ -35,7 +35,7 @@ if (q.get('hour')) {   // the game's light at that hour
   const az = +(q.get('az') || 0.9), d = new THREE.Vector3(Math.sin(az) * Math.hypot(L.dir.x, L.dir.z), L.dir.y, Math.cos(az) * Math.hypot(L.dir.x, L.dir.z));   // the sun at its height, turned to light the side the views look at
   sun.position.copy(d).multiplyScalar(14); sun.color.copy(L.sun); sun.intensity = L.sunI; hemi.color.copy(L.hemiS); hemi.groundColor.copy(L.hemiG); hemi.intensity = L.hemiI;
   renderer.toneMappingExposure = L.expo; scene.background.copy(L.fog); lampOn = L.lampOn; groundCol = '#77746f';
-  // the reflections: src/daynight.js bakeEnv, the gradient sphere and the probe
+  // the reflections: src/environment/daynight.js bakeEnv, the gradient sphere and the probe
   const g = new THREE.SphereGeometry(100, 32, 16), col = new Float32Array(g.attributes.position.count * 3), c = new THREE.Color();
   for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / 100;
     if (y >= 0) c.copy(L.envH).lerp(L.envZ, Math.pow(y, 0.55)); else c.copy(L.envH).lerp(L.envB, Math.min(1, -y * 4)); col.set([c.r, c.g, c.b], i * 3); }
@@ -56,8 +56,8 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI
 let root, note = '';
 const garage = ['calessino', 'cassone', 'lapa50', 'vespa', 'scooterone', 'motorino', 'tascia', 'camion', 'autobus', 'sulky'];
 if (m === 'mix') {
-  // &m=mix: a street's worth, drawn as the game draws it: each traffic model one instanced mesh of the traffic's one material (src/traffic.js), two parked cars
-  // (src/props.js) and two players' rigs. For counting triangles, draws and programs and timing a frame of mixed vehicles (&bench=N).
+  // &m=mix: a street's worth, drawn as the game draws it: each traffic model one instanced mesh of the traffic's one material (src/traffic/traffic.js), two parked cars
+  // (src/props/props.js) and two players' rigs. For counting triangles, draws and programs and timing a frame of mixed vehicles (&bench=N).
   const { buildModels, buildParkedModels, makeMaterial } = await import('../assets/traffic/models.js');
   const { buildParametricTrafficGeometry, VEHICLE_FAMILIES } = await import('../src/vehicles/parametric-vehicles.js');
   const { buildPoliceModels } = await import('../assets/traffic/police-models.js');
@@ -88,14 +88,14 @@ if (m === 'mix') {
   const { buildPoliceModels } = await import('../assets/traffic/police-models.js');
   const { buildParkedModels } = await import('../assets/traffic/models.js');
   const geo = VEHICLE_FAMILIES[m] ? buildParametricTrafficGeometry(m, q.get('lod') === '0' ? { lodLevel: 0 } : { lodLevel: 1, shell: true })
-    : q.get('parked') ? buildParkedModels()[m] : withCabins(buildModels)[m] || withCabins(buildPoliceModels)[m];   // &parked=1: the lighter copy that stands along the kerbs (src/props.js); a moving one is built with its cabin, as src/traffic.js builds it
+    : q.get('parked') ? buildParkedModels()[m] : withCabins(buildModels)[m] || withCabins(buildPoliceModels)[m];   // &parked=1: the lighter copy that stands along the kerbs (src/props/props.js); a moving one is built with its cabin, as src/traffic/traffic.js builds it
   if (!geo) throw new Error('no model ' + m);
   const N = +q.get('n') || 1, cols = (q.get('col') || 'f2f2f0').split(',');   // &n=5: a row of them (one draw), &col=a,b,c their paints
   const mesh = new THREE.InstancedMesh(geo, makeMaterial(), N);
   for (let i = 0; i < N; i++) { mesh.setMatrixAt(i, new THREE.Matrix4().makeRotationY((+q.get('yaw') || 0) * Math.PI / 180).setPosition((i - (N - 1) / 2) * 2.3, 0, 0)); mesh.setColorAt(i, new THREE.Color('#' + cols[i % cols.length])); }
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root = mesh;
-  // The people aboard a car whose cabin shows: the crowd's own sprites, written as src/traffic.js writeInstances writes them (src/vehicles/cabin.js seatPeople), by the
-  // game's own crowd (src/pedestrians.js) standing on a world of nothing. &people=0: none; &ids=3,8: which vehicle ids the row has (who is aboard goes by the id).
+  // The people aboard a car whose cabin shows: the crowd's own sprites, written as src/traffic/traffic.js writeInstances writes them (src/vehicles/cabin.js seatPeople), by the
+  // game's own crowd (src/streetlife/pedestrians.js) standing on a world of nothing. &people=0: none; &ids=3,8: which vehicle ids the row has (who is aboard goes by the id).
   if (geo.userData.seats && q.get('people') !== '0') {
     const { createPedestrians } = await import('../src/streetlife/pedestrians.js'), { seatPeople } = await import('../src/vehicles/cabin.js');
     const cam0 = new THREE.PerspectiveCamera(), ids = (q.get('ids') || '').split(',').filter(Boolean).map(Number);
@@ -108,7 +108,7 @@ if (m === 'mix') {
   }
 }
 scene.add(root); window.__root = root;
-if (!root.isInstancedMesh) await new Promise(r => setTimeout(r, 700));   // the driver's picture (src/driver.js) arrives a moment later
+if (!root.isInstancedMesh) await new Promise(r => setTimeout(r, 700));   // the driver's picture (src/garage/driver.js) arrives a moment later
 const box = new THREE.Box3().setFromObject(root), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
 if (root.isInstancedMesh) { root.geometry.computeBoundingBox(); box.copy(root.geometry.boundingBox); box.getCenter(c); box.getSize(s); s.x += (root.count - 1) * 2.3; }
 if (q.get('bg')) scene.background.set('#' + q.get('bg'));   // &bg=ff00ff: what shows through a hole shows

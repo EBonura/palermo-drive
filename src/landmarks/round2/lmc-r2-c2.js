@@ -1,4 +1,4 @@
-// Round 2 landmarks, batch C2: six churches and oratories that were drawn by the generic builder. Registered through src/lmc-r2.js.
+// Round 2 landmarks, batch C2: six churches and oratories that were drawn by the generic builder. Registered through src/landmarks/round2/lmc-r2.js.
 // Photos were only looked at, nothing is copied. Sizes along the ground come from the footprints; heights and positions on the fronts were read by fitting the camera of a photo to the footprint
 // and intersecting its rays with the wall plane (Valdese, Montevergini, Bianchi, San Filippo Neri, Cosma e Damiano flank) or from proportions in a nearly square photo (Isola, the narrow fronts),
 // so treat them as good to about half a metre where fitted and about a metre elsewhere.

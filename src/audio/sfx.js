@@ -1,5 +1,5 @@
-// Short game sounds and ambient beds, synthesised but for some recordings, on the car radio's AudioContext (src/radio.js: it exists from the game's first tap, and
-// src/audio-recover.js brings it back after the page was in the background). One place for the cues that tell the player something happened, so a
+// Short game sounds and ambient beds, synthesised but for some recordings, on the car radio's AudioContext (src/audio/radio.js: it exists from the game's first tap, and
+// src/audio/audio-recover.js brings it back after the page was in the background). One place for the cues that tell the player something happened, so a
 // module wanting a sound makes no context of its own:
 //
 //   import { sfx, bed } from './sfx.js';
@@ -60,7 +60,7 @@ const CUES = {
   buy:    ['ui', 0.15, (o, t) => { for (let i = 0; i < 5; i++) hiss(o, t + i * 0.035, 0.02, 0.2, 'bandpass', 3000, 3); tone(o, t + 0.2, 2093, 0.5, 0.2, 'sine'); }],   // a ratchet, then a ding
   no:     ['ui', 0.15, (o, t) => tone(o, t, 150, 0.32, 0.25, 'sawtooth', 120)],   // not enough money: one long raspberry
   // events
-  ring:   ['ui', 0.5, (o, t) => { for (let k = 0; k < 2; k++) for (let i = 0; i < 6; i++) tone(o, t + k * 0.42 + i * 0.05, i % 2 ? 1320 : 1100, 0.05, 0.16, 'square'); }],   // a phone: two short trills (the call card, src/call-card.js)
+  ring:   ['ui', 0.5, (o, t) => { for (let k = 0; k < 2; k++) for (let i = 0; i < 6; i++) tone(o, t + k * 0.42 + i * 0.05, i % 2 ? 1320 : 1100, 0.05, 0.16, 'square'); }],   // a phone: two short trills (the call card, src/jobs/call-card.js)
   toast:  ['world', 0.12, (o, t) => tone(o, t, 1175, 0.4, 0.16, 'sine')],   // a single glass ping
   warn:   ['world', 0.3, (o, t) => notes(o, t, [880, 880, 880], 0.11, 0.07, 0.18, 'square')],   // three fast beeps
   count:  ['world', 0.2, (o, t) => { tone(o, t, 880, 0.14, 0.25, 'sine'); hiss(o, t, 0.01, 0.2, 'highpass', 4000); }],   // a clean pip with a click
@@ -78,7 +78,7 @@ const CUES = {
     tone(o, t + 0.8, 110, 0.25, 0.5, 'sine', 48); hiss(o, t + 0.8, 0.1, 0.3, 'lowpass', 900);
   }],
   // things in the street
-  // (Nov 2026: the owner chose recordings for the things the lapa hits, src/sfx.js FILES; metal has one for each kind of thing, METAL in src/props.js says which is which)
+  // (Nov 2026: the owner chose recordings for the things the lapa hits, src/audio/sfx.js FILES; metal has one for each kind of thing, METAL in src/props/props.js says which is which)
   'metal-bin':  ['world', 0.09, (o, t, k) => sample(o, t, 'bin-metal', 0.5 * k, 0.94 + Math.random() * 0.14)],   // a bin or a skip: bars dropped in a dumpster (the recording clips a little, as its author says)
   'metal-sign': ['world', 0.09, (o, t, k) => sample(o, t, 'sign-metal', 0.5 * k, 0.94 + Math.random() * 0.14)],   // a sign or any thin sheet of metal: a signpost dropped on concrete
   'metal-pole': ['world', 0.09, (o, t, k) => sample(o, t, 'pole-metal', 0.5 * k, 0.94 + Math.random() * 0.14)],   // a lamp post or any pole: a metal pole struck
@@ -94,7 +94,7 @@ const CUES = {
   slap:   ['world', 0.1, (o, t, k) => sample(o, t, 'slap', 0.55 * k, 0.92 + Math.random() * 0.18)],   // the CAFUḌḌA: a slapstick's clack (the owner chose it, 4 December), never twice at the same pitch
   swish:  ['world', 0.1, (o, t, k) => hiss(o, t, 0.13, 0.22 * k, 'bandpass', 600, 1.4, 3200, 0.07)],   // the arm through the air
   boing:  ['world', 0.1, (o, t, k) => { tone(o, t, 150, 0.22, 0.28 * k, 'triangle', 340, 0.005); tone(o, t, 75, 0.12, 0.3 * k, 'sine', 45); }],   // somebody slapped, bouncing
-  // the Sfida, the street duel (src/sfida.js)
+  // the Sfida, the street duel (src/sciarra/sfida.js)
   'sf-hit':   ['world', 0.06, (o, t, k) => { tone(o, t, 110, 0.22, 0.35 * k, 'sine', 38, 0.003); hiss(o, t, 0.09, 0.22 * k, 'lowpass', 1600); sample(o, t + 0.005, 'slap', 0.42 * k, 0.8 + Math.random() * 0.1); }],   // a heavy smack: a low thud under the clack
   'sf-crit':  ['world', 0.2, (o, t, k) => notes(o, t, [1047, 1568, 2093], 0.05, 0.18, 0.12 * k, 'triangle')],   // a strong hit: three bright notes up
   'sf-dash':  ['world', 0.1, (o, t, k) => hiss(o, t, 0.22, 0.2 * k, 'bandpass', 900, 1.1, 2600, 0.04)],   // a quick run in: air past the ears

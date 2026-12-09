@@ -1,13 +1,13 @@
-// Rides from anywhere: a taxi passenger or an urgent run that does not wait on one of the fixed kerbs of src/event-places.js but is put on a road near the lapa, wherever it is.
+// Rides from anywhere: a taxi passenger or an urgent run that does not wait on one of the fixed kerbs of src/events/event-places.js but is put on a road near the lapa, wherever it is.
 // The fixed kerbs are few (18 taxi spots, 4 urgent ones) and most of the city has none within reach, so a call for a ride could only ring in the centre; with these the
-// director (src/mission-director.js) can ring one in any quarter. The ride itself is the usual one (src/event-fares.js): only the pick-up and the route are different.
+// director (src/jobs/mission-director.js) can ring one in any quarter. The ride itself is the usual one (src/events/event-fares.js): only the pick-up and the route are different.
 //   pick-up      a point on a street 180 to 420 m from the lapa, ahead of it when one is found there: an ordinary street (not a fast road, a bridge, a service road or a
-//                pedestrian one) from the traffic graph, which has the roads of every loaded tile (the baked road list of src/missions.js covers the old centre only)
+//                pedestrian one) from the traffic graph, which has the roads of every loaded tile (the baked road list of src/events/missions.js covers the old centre only)
 //   destination  a taxi ride goes to one of the four nearest of TAXI_DESTS that are 700 to 3800 m away (the far quarters have none nearer); an urgent run is one of the four of URGENT (its own words and its own destination)
 //   route        there is no baked one: the length is the straight line times ROAD_K (what the roads add, about) and the guide finds the way as the lapa drives (guide.to)
-// createStreetFares(X) -> { taxi(), urgent() }: each returns a slot ready to be offered (the same shape as the slots of src/missions.js, with `street: true` and
+// createStreetFares(X) -> { taxi(), urgent() }: each returns a slot ready to be offered (the same shape as the slots of src/events/missions.js, with `street: true` and
 //   `ride: [destination id, length, null]` for fares.quote), or null when no street or no destination fits. One slot of each is kept and moved: they are in X.slots, so that
-//   src/event-calls.js puts the passenger on the kerb once the call is answered. They are not listed among the missions (src/missions.js events() leaves `street` slots out).
+//   src/events/event-calls.js puts the passenger on the kerb once the call is answered. They are not listed among the missions (src/events/missions.js events() leaves `street` slots out).
 import { TAXI_DESTS, URGENT } from '../events/event-places.js';
 import { SNAP } from '../events/event-routes.js';
 
@@ -50,7 +50,7 @@ export function createStreetFares(X) {
     const s = urgentSlot; if (s.callers.length || !street(s)) return null;
     const c = URGENT.filter(u => from(s, u.to, URGENT_RIDE) > 0); if (!c.length) return null;
     const u = c[(Math.random() * c.length) | 0];
-    s.id = 'urgent:' + u.id; s.name = u.name; s.ride = [u.to, from(s, u.to, URGENT_RIDE) * ROAD_K, null];   // the id is the urgent run's own: its words and its clock go by it (src/event-fares.js)
+    s.id = 'urgent:' + u.id; s.name = u.name; s.ride = [u.to, from(s, u.to, URGENT_RIDE) * ROAD_K, null];   // the id is the urgent run's own: its words and its clock go by it (src/events/event-fares.js)
     return s;
   }
   return { taxi, urgent };

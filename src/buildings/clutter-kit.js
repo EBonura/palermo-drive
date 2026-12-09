@@ -1,5 +1,5 @@
-// The street clutter's own tile of the wall atlas (src/atlas-layers.js registers it as the one-layer group 'kit'): four 128 px pictures that the clutter of
-// src/clutter.js maps onto its faces. Canvas 2D only, so it runs in the atlas workers too. v runs up the tile (v = 1 - y / 256), as on every atlas layer.
+// The street clutter's own tile of the wall atlas (src/buildings/atlas-layers.js registers it as the one-layer group 'kit'): four 128 px pictures that the clutter of
+// src/buildings/clutter.js maps onto its faces. Canvas 2D only, so it runs in the atlas workers too. v runs up the tile (v = 1 - y / 256), as on every atlas layer.
 //   top left      the front of a split air-conditioner unit (fan grille, vents)          u 0 to 0.5, v 0.5 to 1   opaque
 //   top right     washing on a line (shirts, towels, sheets, pegs) on transparent        u 0.5 to 1, v 0.5 to 1   cutout
 //   bottom left   a potted plant's leaves (geranium, basil, a trailing plant)            u 0 to 0.5, v 0 to 0.5   cutout

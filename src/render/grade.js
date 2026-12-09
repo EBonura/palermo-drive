@@ -1,7 +1,7 @@
 // The colour grade: one last colour correction over the whole picture, folded into the tone mapping that every material already runs,
 // so it costs a few multiply-adds per pixel and no extra pass, render target or draw call. It is three's ACES curve followed by a gentle S-curve
 // (more contrast) and a saturation lift, in display space; nothing is quantised, dithered or blurred (the owner, 6 Dec 2026: the Retrò colour, no pixelation).
-// Written into the shader chunk before anything compiles (imported by main.js right after src/shading.js). ?grade=off shows the plain curve, for comparing.
+// Written into the shader chunk before anything compiles (imported by main.js right after src/render/shading.js). ?grade=off shows the plain curve, for comparing.
 import * as THREE from 'three';
 
 if (new URLSearchParams(location.search).get('grade') !== 'off') {

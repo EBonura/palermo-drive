@@ -4,7 +4,7 @@
 // Nothing connects until the player says yes on the name card, which says what others can see. ?p2p in the address is the test mode: the debug box shows and a name is enough to join.
 //
 // The relay sends us the players within 400 m (the nearest 32 of them, and two beyond that so the maps are not empty) and tells us when the set changes. We hold up to maxTracked of them by handle (a number the
-// relay gives each connection) and draw the nearest 32 (12 on a touch screen) as cars through src/remotes.js, the rest as a ring and a name on the maps, with the state prediction of src/predict.js: the sender sends a state
+// relay gives each connection) and draw the nearest 32 (12 on a touch screen) as cars through src/online/remotes.js, the rest as a ring and a name on the maps, with the state prediction of src/online/predict.js: the sender sends a state
 // only when its car leaves the path predict() draws from the last one sent. What we send is paced by our audience: the relay tells us how far the nearest player that holds us is, or that nobody does (see
 // audienceD() and stateDue() below), because it thins what it forwards by each receiver's own distance and a player nobody receives needs to send almost nothing.
 //
@@ -12,7 +12,7 @@
 // to plain text and drawn on a canvas (never as HTML), and nothing in a frame decides how much memory is used: the table of players is capped.
 import { createRemotes } from './remotes.js';
 import { predict } from './predict.js';
-import { getLang as lang } from '../core/lang.js';   // the language shown, 'it' | 'en' (src/lang.js)
+import { getLang as lang } from '../core/lang.js';   // the language shown, 'it' | 'en' (src/core/lang.js)
 import { PHRASES, CATEGORIES } from './phrases.js';
 import { createWheel } from './wheel.js';
 import { createPanel } from './panel.js';
@@ -28,9 +28,9 @@ import { createGuide } from '../guide/route-guide.js';
 import { areaAt } from '../city/danger.js';
 import { createBump, HIT as HIT_TYPE } from './bump.js';   // other players' cars bump ours (docs/ONLINE.md)
 import { sfx } from '../audio/sfx.js';
-import { PLAYLOG_ON } from '../services/playlog.js';   // true once src/playlog-url.js has an address: the wording below then says what is saved
+import { PLAYLOG_ON } from '../services/playlog.js';   // true once src/services/playlog-url.js has an address: the wording below then says what is saved
 import { createAsk } from '../ui/hud-ask.js';
-import { createSciarraNet } from './sciarra-net.js';   // a Sciarra between two players: the challenge (src/sfida.js plays the fight)
+import { createSciarraNet } from './sciarra-net.js';   // a Sciarra between two players: the challenge (src/sciarra/sfida.js plays the fight)
 
 const TAU = Math.PI * 2;
 const TRACK_SLACK = 8;         // players held at once: what the relay said it sends (K) and this much more, the room for an ENTER that comes before the LEAVE that makes space for it (16 for a relay that said 8)
@@ -46,7 +46,7 @@ const INFO_GAP_MS = 2200;      // least time between two INFO frames (the relay 
 const OFFER_R = 100, OFFER_TTL_MS = 15000, OFFER_GAP_MS = 10000, DRINK_PRICE = 1;   // metres to the receiver (25 until the owner found it too tight with a crowd online, 1 Dec 2026; too far is 1.6 times this, see FAR_R), how long an offer stands, least time between two, euro
 const SAY_GAP_MS = 1500;       // least time between two phrases from one player (checked on both ends)
 const SEND_NEAR = 100, SEND_MID = 200, SEND_FAR = 1000, SEND_AFAR = 2500; // state interval by distance to the receiver: < 150 m, < 350 m, < 1200 m, farther (the relay thins by the same bands)
-// ms: the longest without a state. Moving: 1 s with an audience (the draw carries on past a state for 1.5 s, src/remotes.js), 4 s with none: only the relay's idea of where we are needs keeping. Still: 4 s with an audience (a receiver
+// ms: the longest without a state. Moving: 1 s with an audience (the draw carries on past a state for 1.5 s, src/online/remotes.js), 4 s with none: only the relay's idea of where we are needs keeping. Still: 4 s with an audience (a receiver
 // drops a still car after STALE_PARKED_MS), 15 s with none (the relay closes a socket that is silent for 60 s, and a ghost, a player whose page vanished without closing, stays in the relay for that long either way).
 const KEEP_MOVING = 1000, KEEP_PARKED = 4000, KEEP_MOVING_NOBODY = 4000, KEEP_PARKED_NOBODY = 15000;
 // how far the car may be from where the receiver draws it before a new state goes (close by; times the distance over DR_SCALE metres farther out): metres, radians, m/s. Measured in docs/ONLINE-CROWD.md: the position, heading and speed
@@ -76,13 +76,13 @@ export function createOnline(env) {
   // ?p2p skips the name card, so it works only on a page served from this machine. On the real site a link someone sends you must not put you online (your name and position visible to others, your address seen by the relay) without the card.
   const testing = params.has('p2p') && localPage;
   // nothing is joined until the player has a name and has answered the card. The card asks on every page open, online or solo: only the name is remembered, never the answer.
-  // Once the first-run screens have asked (src/garage-ui.js), the answer is kept (Options changes it) and the card at the start does not ask again.
+  // Once the first-run screens have asked (src/garage/garage-ui.js), the answer is kept (Options changes it) and the card at the start does not ask again.
   const asked = (() => { try { return localStorage.getItem('palermoDrive.onboard.v1') === '1' && typeof stored().offline === 'boolean'; } catch (e) { return false; } })();
   let agreed = testing || (asked && named && stored().offline === false);
   const screenshots = !testing && ['clean', 'fixres'].some(k => params.has(k));   // the comparison shots and benches run with no card over the picture
   const saveStore = o => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...stored(), ...o })); } catch (e) { /* private mode: fine */ } };
   if (!myName) myName = 'Player';
-  // the Garage's driver screen (src/garage-ui.js) edits the same stored name and says so with a 'pd-name' event; take it over
+  // the Garage's driver screen (src/garage/garage-ui.js) edits the same stored name and says so with a 'pd-name' event; take it over
   const urlName = !!params.get('name');
   const refreshName = () => { if (urlName) return; const n = stored().name, c = typeof n === 'string' ? clean(n) : ''; if (c && c !== myName) { myName = c; named = true; } };
   addEventListener('pd-name', refreshName);
@@ -101,13 +101,13 @@ export function createOnline(env) {
   const WANT_K = localPage ? Math.round(num('k', 0, 0, 64)) : 0, SHOWN_TEST = localPage ? Math.round(num('shown', 0, 0, 64)) : 0;
   const shownCap = () => SHOWN_TEST || (document.documentElement.classList.contains('touch') ? SHOWN_TOUCH : SHOWN_DESKTOP);
   let started = false, lastChecked = -1e9, activeAt = -1e9;
-  // The start map is open (src/ui.js says so with 'pd-start-map'): a player who said yes joins the relay to see who is playing, before there is a car in the world. Only HELLO (name, vehicle, livery), ROSTER asks and INFO go out:
+  // The start map is open (src/ui/ui.js says so with 'pd-start-map'): a player who said yes joins the relay to see who is playing, before there is a car in the world. Only HELLO (name, vehicle, livery), ROSTER asks and INFO go out:
   // sendState needs the game in play, so the relay holds no position for us and lists us nowhere until we drive.
   let mapOpen = false;
   addEventListener('pd-start-map', e => { mapOpen = !!e.detail; });
 
   // ---------- HUD (debug) ----------
-  // In the HUD's status zone, under the slim music bar top left (src/hud.js), so the bar never covers it; the body if that zone is missing.
+  // In the HUD's status zone, under the slim music bar top left (src/ui/hud.js), so the bar never covers it; the body if that zone is missing.
   const hud = document.createElement('div');
   hud.style.cssText = 'padding:4px 8px;border-radius:6px;background:rgba(13,7,9,.8);color:#fff;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre-wrap;max-width:min(560px,92vw)';
   if (testing) { const z = zone('status'); if (z) z.appendChild(hud); else { hud.style.cssText += ';position:fixed;z-index:30;left:8px;top:60px'; document.body.appendChild(hud); } }
@@ -277,7 +277,7 @@ export function createOnline(env) {
     if (p.infoKey && now - p.infoAt < INFO_GAP_MS * 0.4) { stats.rxDropped++; return; }   // faster than a real client changes its name
     p.infoKey = key; p.infoAt = now;
     const sm = streetModel(f.info.vehicle), v = VEHICLES[f.info.vehicle] || VEHICLES[0];   // untrusted: an unknown vehicle is the lapa, an unknown livery its first
-    if (f.info.vehicle === FOOT) { p.vehicle = 'foot'; p.livery = 0; p.parts = {}; }   // on foot: a person (src/remotes.js)
+    if (f.info.vehicle === FOOT) { p.vehicle = 'foot'; p.livery = 0; p.parts = {}; }   // on foot: a person (src/online/remotes.js)
     else if (sm) { p.vehicle = 'street:' + sm; p.livery = unpackColor(f.info.livery); p.parts = {}; }   // a stolen street vehicle, its colour in the livery byte
     else { p.vehicle = v.id; p.livery = f.info.livery < LIVERIES[v.id].length ? f.info.livery : 0; p.parts = partsFromCodes(p.vehicle, p.codes); }
     p.name = f.info.name || 'Player';
@@ -326,7 +326,7 @@ export function createOnline(env) {
     panel.line(f.info.name || 'Player', SAID[lang()], PHRASES[f.phrase], false); chirp('say');
   }
   let lastSaid = -1e9;
-  let toldOnline = false;   // src/goals.js: you have been online
+  let toldOnline = false;   // src/progress/goals.js: you have been online
   function say(idx) {
     const now = performance.now(); if (!(idx >= 0 && idx < PHRASES.length) || now - lastSaid < SAY_GAP_MS) return false;
     if (!inSayReach() || !tx(sayFrame(idx))) { toast(tr('Nessuno vicino', 'Nobody close enough'), tr('Entro 1 km', 'Within 1 km'), true); return false; }
@@ -363,7 +363,7 @@ export function createOnline(env) {
   // A player we hold has its exact position, the others the square's. Raggiungi: not near (DRAW_R), not during a mission, and once per JUMP_GAP_MS.
   const ROSTER_EVERY_MS = 5000, JUMP_GAP_MS = 30000;
   let listOpen = false, listPaused = false, roster = null, rosterAsked = -1e9, rosterGot = 0, lastJump = -1e9, listAt = 0;
-  // Segui: a blue way on the minimap to a player we hold (within DRAW_R), kept up to date as they move (src/route-guide.js on the traffic graph, as a mission's leg without a baked route).
+  // Segui: a blue way on the minimap to a player we hold (within DRAW_R), kept up to date as they move (src/guide/route-guide.js on the traffic graph, as a mission's leg without a baked route).
   // The same button stops it; it stops by itself, with a line on screen, when the player goes past DRAW_OUT or leaves. Raggiungi follows the player once we are there.
   const followRoute = env.followRoute || [];
   const fguide = createGuide({ car, mapRoute: followRoute, graph: () => env.traffic && env.traffic.graph });
@@ -518,7 +518,7 @@ export function createOnline(env) {
     if (!listOutT) listOutT = setTimeout(() => { listOutT = 0; closeList(); }, LIST_OUT_MS);
   }, true);
   for (const ev of ['pd-ask-card', 'pd-ask-ring']) addEventListener(ev, () => { if (listOpen && (ev === 'pd-ask-card' || listOutT)) closeList(); });
-  // T opens and closes it, 1 to 8 pick, Escape closes: in the capture phase, ahead of the game's own handler (src/ui.js adds its listener later)
+  // T opens and closes it, 1 to 8 pick, Escape closes: in the capture phase, ahead of the game's own handler (src/ui/ui.js adds its listener later)
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const typing = e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable);
@@ -529,7 +529,7 @@ export function createOnline(env) {
     if (!wheel.isOpen) return;
     if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'Escape') wheel.close(); else wheel.back(); }
     else if (/^(Digit|Numpad)[1-8]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); wheel.pick(+e.code.slice(-1) - 1); }
-    else if (e.code === 'Tab' || e.code === 'Period' || e.code === 'Comma') { e.preventDefault(); e.stopImmediatePropagation(); wheel.step(e.code === 'Comma' || e.shiftKey ? -1 : 1); }   // the categories' ring: Tab (Shift back), or , and . (the pad's LB and RB, src/gamepad.js)
+    else if (e.code === 'Tab' || e.code === 'Period' || e.code === 'Comma') { e.preventDefault(); e.stopImmediatePropagation(); wheel.step(e.code === 'Comma' || e.shiftKey ? -1 : 1); }   // the categories' ring: Tab (Shift back), or , and . (the pad's LB and RB, src/ui/gamepad.js)
   }, true);
   // ---------- a drink for somebody close by ----------
   // Giver: picks cicchetto or birra, the nearest visible player within OFFER_R gets an OFFER and a card with Accetta / Un mi va. On ACCEPT the
@@ -555,7 +555,7 @@ export function createOnline(env) {
   let busyForce = null;   // test seam (tools/online/held.mjs)
   const inMission = () => { if (busyForce !== null) return busyForce; const m = env.missions; if (!m || !m.busy || !m.busy()) return false; const k = m.state && m.state.ev && m.state.ev.slot && m.state.ev.slot.kind; return k !== 'pub' && k !== 'rave' && k !== 'leaf'; };
   let myOffer = null, lastOfferAt = -1e9, incoming = null, offerSeq = 0, card = null, pill = null;
-  const toast = (text, sub, neg, ms) => dispatchEvent(new CustomEvent('pd-toast', { detail: { text, sub, neg, ms } }));   // the game's own line at the top of the screen (src/event-hud.js); ms: longer than the usual, for a sentence
+  const toast = (text, sub, neg, ms) => dispatchEvent(new CustomEvent('pd-toast', { detail: { text, sub, neg, ms } }));   // the game's own line at the top of the screen (src/events/event-hud.js); ms: longer than the usual, for a sentence
   const nameOf = id => { const p = others.get(id); return (p && p.name) || 'Player'; };
   const here = id => { const p = others.get(id); return !!(p && p.shown && rm.remotes.get(id)); };   // somebody we can see on the street
   const dist = id => { const p = others.get(id); return p && Number.isFinite(p.x) ? Math.hypot(p.x - car.x, p.z - car.z) : Infinity; };
@@ -584,22 +584,22 @@ export function createOnline(env) {
   }
   const drinkAsk = createAsk({ id: 'drink', icon: '<path d="M6 4h12l-1 7a5 5 0 0 1-10 0zM12 16v4M8.5 20h7M6.6 8h10.8"/>' });
   function closeCard() { if (card) { const c = card; card = null; drinkAsk.hide(); setTimeout(() => c.remove(), 340); } }   // (it shrinks back into its button, then goes)
-  function dizzy() {   // the stack the receiver would be at after this drink (src/drunk.js), 1 to max
+  function dizzy() {   // the stack the receiver would be at after this drink (src/streetlife/drunk.js), 1 to max
     const d = drunkOf(), max = (d && d.max) || 6; return { n: Math.min(max, Math.ceil(((d && d.units) || 0) + 1 - 1e-6)), max };
   }
   function showCard(name, kind) {
     const what = KIND_TXT[lang()][kind], { n, max } = dizzy();
-    closeCard(); card = document.createElement('div'); card.className = 'pd-online pd-drinkcard'; card.setAttribute('role', 'alertdialog');   // one of the questions of the row top left, a glass for its round button (src/hud-ask.js; the owner, 7 Dec 2026)
+    closeCard(); card = document.createElement('div'); card.className = 'pd-online pd-drinkcard'; card.setAttribute('role', 'alertdialog');   // one of the questions of the row top left, a glass for its round button (src/ui/hud-ask.js; the owner, 7 Dec 2026)
     const q = document.createElement('div'); q.className = 'dk-q'; q.textContent = tr(`${name} ti offre ${what}`, `${name} offers you ${what}`);
     const dz = document.createElement('div'); dz.className = 'dk-z';
     const dl = document.createElement('span'); dl.textContent = tr('Ti gira a tiaista', 'Your head will spin'); dz.append(dl);
     const pips = document.createElement('span'); pips.setAttribute('aria-label', `${n}/${max}`); pips.style.cssText = 'display:inline-flex;gap:3px;align-items:center';
     for (let i = 1; i <= max; i++) { const s = document.createElement('i'); s.style.cssText = `display:block;width:9px;height:9px;border-radius:99px;border:1.5px solid #e8559a;background:${i <= n ? '#e8559a' : 'transparent'}`; pips.append(s); }
     const x = document.createElement('b'); x.textContent = `+${n}`; x.style.color = '#fff'; dz.append(pips, x);
-    const mk = (txt, yes) => { const bt = document.createElement('button'); bt.type = 'button'; bt.innerHTML = `${yes ? '' : '<i class="pa-fill dk-fill pd-online-bar"></i>'}<i class="pdk" data-k="${yes ? 'A' : 'B'}" style="position:relative"></i><span></span>`; bt.lastChild.textContent = txt; bt.className = yes ? 'pa-yes' : 'pa-no';   // the time left runs out inside the refuse button, as on a call and a tape (src/answer.js; the owner, 7 Dec 2026); pd-online-bar: how the pad knows an offer is up (src/gamepad.js)
+    const mk = (txt, yes) => { const bt = document.createElement('button'); bt.type = 'button'; bt.innerHTML = `${yes ? '' : '<i class="pa-fill dk-fill pd-online-bar"></i>'}<i class="pdk" data-k="${yes ? 'A' : 'B'}" style="position:relative"></i><span></span>`; bt.lastChild.textContent = txt; bt.className = yes ? 'pa-yes' : 'pa-no';   // the time left runs out inside the refuse button, as on a call and a tape (src/ui/answer.js; the owner, 7 Dec 2026); pd-online-bar: how the pad knows an offer is up (src/ui/gamepad.js)
       bt.dataset.act = yes ? 'yes' : 'no';
       bt.addEventListener('click', () => { bt.blur(); answer(yes); }); return bt; };
-    const pa = document.createElement('div'); pa.className = 'pa'; pa.append(mk(tr('Accetta', 'Accept'), true), mk(tr('Un mi va', 'No thanks'), false));   // the two buttons of every question (the look is src/answer.js's)
+    const pa = document.createElement('div'); pa.className = 'pa'; pa.append(mk(tr('Accetta', 'Accept'), true), mk(tr('Un mi va', 'No thanks'), false));   // the two buttons of every question (the look is src/ui/answer.js's)
     card.append(q, dz, pa); drinkAsk.show(card, q.textContent, OFFER_TTL_MS);
   }
   function answer(yes) {
@@ -637,7 +637,7 @@ export function createOnline(env) {
     } else if (b[0] === 6) {   // CONFIRM, to the receiver: the giver paid
       if (!incoming || incoming.from !== id || incoming.id !== b[2] || !incoming.accepted || now > incoming.waitUntil + 2000) { stats.rxDropped++; return; }
       const o = incoming; incoming = null;
-      toast(tr(`${o.name} t’offriu ${KIND_TXT.it[o.kind]}`, `${o.name} treated you to ${KIND_TXT.en[o.kind]}`));   // who; the drink's own line (how dizzy) follows from src/drunk.js
+      toast(tr(`${o.name} t’offriu ${KIND_TXT.it[o.kind]}`, `${o.name} treated you to ${KIND_TXT.en[o.kind]}`));   // who; the drink's own line (how dizzy) follows from src/streetlife/drunk.js
       const d = drunkOf(); if (d && d.gift) d.gift(KIND_TXT.it[o.kind].replace(/^una? /, '').replace(/^./, c => c.toUpperCase()));
       const rem = rm.remotes.get(id); if (rem && TOAST_IDX >= 0) rm.say(rem, PHRASES[TOAST_IDX], now);
     } else {   // REPLY
@@ -658,7 +658,7 @@ export function createOnline(env) {
       }
     }
   }
-  // A small sound for a phrase and for an offer, on an AudioContext of its own (made at the first sound, so after a key press; src/audio-recover.js wraps the class, so it is
+  // A small sound for a phrase and for an offer, on an AudioContext of its own (made at the first sound, so after a key press; src/audio/audio-recover.js wraps the class, so it is
   // resumed when a phone comes back from the background) at the game's own volume setting (Options, game.settings.volume).
   let ac = null;
   function chirp(what) {
@@ -728,7 +728,7 @@ export function createOnline(env) {
   const NAME_TXT = { it: { ask: 'Come ti chiami?', again: 'Online o da solo?', sub: 'Guida online con altri giocatori. Puoi cambiarlo quando vuoi.', edit: 'Il tuo nome', ph: 'Nome', join: 'Gioca online', save: 'Salva', close: 'Chiudi', solo: 'Gioca da solo', info: 'Privacy e dati', back: 'Arrieri' },
     en: { ask: "What's your name?", again: 'Online or solo?', sub: 'Drive online with other players. You can change it any time.', edit: 'Your name', ph: 'Name', join: 'Play online', save: 'Save', close: 'Close', solo: 'Play alone', info: 'Privacy and data', back: 'Back' } };
   const privParts = l => [KEPT[l], PLAYLOG_ON ? STATS[l] : NONE[l], WHO_SEES[l]];
-  addEventListener('pd-privacy-ask', e => { if (e.detail) e.detail.parts = privParts(lang()); });   // the first-run screens show the same words (src/garage-ui.js)
+  addEventListener('pd-privacy-ask', e => { if (e.detail) e.detail.parts = privParts(lang()); });   // the first-run screens show the same words (src/garage/garage-ui.js)
   let nameCard = null, submitName = null, closeName = null, nameFit = null;
   // The card sits in the middle of the screen with the game dimmed behind it. nameCard is that full-screen layer (it takes every touch, so nothing reaches the game
   // underneath), the dialog is its child. It follows the visible area (visualViewport) so an on-screen keyboard that does not resize the page cannot cover it.
@@ -744,7 +744,7 @@ export function createOnline(env) {
     nameCard.style.cssText = 'position:fixed;inset:0;z-index:599;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(4,2,3,.72);touch-action:none';
     const dlg = document.createElement('div'); dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
     dlg.style.cssText = 'position:relative;width:min(460px,100%);max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:14px;border-radius:14px;background:rgba(13,7,9,.97);border:2px solid #e8559a;color:#fff;font:14px/1.35 system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.6)';
-    // the page's touch lockdown (src/mobile.js) would cancel a scroll inside the card; the same two lines as the menu (src/ui.js)
+    // the page's touch lockdown (src/ui/mobile.js) would cancel a scroll inside the card; the same two lines as the menu (src/ui/ui.js)
     for (const t of ['touchstart', 'touchmove', 'touchend']) dlg.addEventListener(t, e => e.stopPropagation(), { passive: true });
     const h = document.createElement('b'); h.style.cssText = 'display:block;font-size:17px;color:#ff6fae;padding-right:36px'; const head = editing ? tx.edit : named ? tx.again : tx.ask; h.textContent = head;
     const sub = document.createElement('small'); sub.style.cssText = 'display:block;opacity:.7;margin:2px 0 10px;font-size:12px'; sub.textContent = editing ? '' : tx.sub;
@@ -787,7 +787,7 @@ export function createOnline(env) {
     if (vv) { vv.addEventListener('resize', nameFit); vv.addEventListener('scroll', nameFit); }
     document.body.appendChild(nameCard); if (window.matchMedia('(pointer:fine)').matches) input.focus();
   }
-  // Typing a name must not drive the car or open the pause menu (P and Escape): the game's own key handler (src/ui.js) is a window capture listener
+  // Typing a name must not drive the car or open the pause menu (P and Escape): the game's own key handler (src/ui/ui.js) is a window capture listener
   // too, but it is added after this one, so this runs first and keeps the keys for the card. Enter and Escape are handled here, letters still reach the box.
   addEventListener('keydown', e => {
     if (!nameCard || !nameCard.contains(e.target)) return;
@@ -795,10 +795,10 @@ export function createOnline(env) {
     // on a button Enter presses that button, as it does everywhere else
     if (e.key === 'Enter') { if (e.target.tagName === 'BUTTON') return; e.preventDefault(); submitName && submitName(); } else if (e.key === 'Escape') { e.preventDefault(); closeName && closeName(); }
   }, true);
-  // the name and the online choice live in Options (src/ui.js), which asks for the card with this event; html.pd-mp tells it that there is multiplayer to choose
+  // the name and the online choice live in Options (src/ui/ui.js), which asks for the card with this event; html.pd-mp tells it that there is multiplayer to choose
   addEventListener('pd-open-name', () => openName());
   let answered = asked;   // the player chose online or alone on the welcome screen or in Options: the card at the start does not ask again
-  addEventListener('pd-net-mode', e => {   // the toggle in Options (src/ui.js): the same two answers as the card
+  addEventListener('pd-net-mode', e => {   // the toggle in Options (src/ui/ui.js): the same two answers as the card
     refreshName();
     answered = true;
     if (e.detail) { if (!myName) return; named = true; agreed = true; saveStore({ name: myName, offline: false }); link.ask(); }
@@ -903,7 +903,7 @@ export function createOnline(env) {
     pushWalker: c => { if (bumpOn && ready && game.state === 'play') bump.pushWalker(c, rm.remotes); },   // on foot: other players' cars push the walker aside (src/main.js)   // called by the physics step (src/main.js)
     players: () => rm.list(), mapPlayers, get online() { return others.size > 0; },   // the maps and the play log ask for these
     isOnline: online,
-    statsName: () => named && agreed && ready ? myName : '',   // the play log (src/playlog.js) sends the name only while the player is online by their own yes; solo and unanswered send none
+    statsName: () => named && agreed && ready ? myName : '',   // the play log (src/services/playlog.js) sends the name only while the player is online by their own yes; solo and unanswered send none
     // test hooks, under the name the tools have always used (window.__p2p)
     debug: { mapPlayers, log, stats, bump: bump.stats, peers: others, remotes: rm.remotes, DRAW_R, shownCap, maxTracked: () => maxTracked, audience: () => audience, relayVer: () => relayVer, cars: () => [...rm.remotes.values()].filter(r => !r.far).length,
       relay: () => ({ url: relayUrl, state: link.state, fails: link.fails, waitMs: Math.round(link.waitMs), ready, handle: selfHandle, online: onlineCount, why: whyNot.state, asks: whyNot.asks }),

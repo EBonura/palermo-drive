@@ -9,7 +9,7 @@
 //   node tools/perf/gpucost.mjs waste [--spots qc] [--top 45]                                          # each object in a flat colour: triangles drawn against pixels that reach the screen
 //   node tools/perf/gpucost.mjs eval --js file [--spots qc]                                            # a snippet run in the settled page (G, R, S, THREE, gl), its result as JSON
 //   node tools/perf/gpucost.mjs partcheck [--spots qc] [--points 40]                                   # random road places: only the parts in view against every part, pixels that differ
-//   node tools/perf/gpucost.mjs frame [--spots qc]                                                     # frame time at the phone's pixel ratio and animation frames per second, with and without src/shading.js and part drawing
+//   node tools/perf/gpucost.mjs frame [--spots qc]                                                     # frame time at the phone's pixel ratio and animation frames per second, with and without src/render/shading.js and part drawing
 //   --q 'extra=1&...' adds to every page's query, --root <dir> serves another checkout (a before/after pair)
 // A frame is timed from the start of the game's animation callback to the end of a 1-pixel readPixels (the GPU has finished it). --k raises the pixel
 // ratio k times over the iPhone's 2 (k = 4, the default, is 6752 x 3120 for an 844 x 390 window: 16 times the pixels), so the GPU is what the frame waits for; read the costs as shares of
@@ -26,7 +26,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const A = process.argv, i = A.findIndex(x => x === '--' + k || x.startsWith('--' + k + '=')); if (i < 0) return d; if (A[i].includes('=')) return A[i].split('=').slice(1).join('='); return A[i + 1] && !A[i + 1].startsWith('--') ? A[i + 1] : true; };
 const MODE = process.argv[2] || 'costs', ROOT = path.resolve(arg('root', path.join(HERE, '../..'))), K = +arg('k', 4), Q = arg('q', ''), OUT = arg('out', ''), ROUNDS = +arg('rounds', 10);
 const W = 844, H = 390, PR = 2;   // the iPhone's landscape viewport in the brief (the 18 Pro Max is a little wider) at the pixel ratio every device runs
-const LAT0 = 38.11572, LON0 = 13.36126, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KZ = 110540;   // src/core.js proj
+const LAT0 = 38.11572, LON0 = 13.36126, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KZ = 110540;   // src/core/core.js proj
 const ll = (lat, lon) => [((lon - LON0) * KX).toFixed(1), (-(lat - LAT0) * KZ).toFixed(1)].join(',');
 const SPOTS = {
   qc: '17.5,0,0', ballaro: '24.9,488.6,-2.01', viaroma: ll(38.1183, 13.3632), regione: ll(38.090479, 13.343314), mondello: '-3033.1,-10177.4,-1.07',

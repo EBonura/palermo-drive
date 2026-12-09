@@ -1,5 +1,5 @@
 // Coordinates on screen, for reporting a spot in the world with one screenshot: game metres, lat/lon, the 500 m tile, the
-// ground height under the car and under the camera, the quartiere, and the frame rate, the automatic graphics step and the resolution (src/perf.js). On with ?coords, or Options > "Debug" (game.settings.coords).
+// ground height under the car and under the camera, the quartiere, and the frame rate, the automatic graphics step and the resolution (src/render/perf.js). On with ?coords, or Options > "Debug" (game.settings.coords).
 // Read-only: it draws text and touches nothing else.
 //
 //   import { createCoords } from './coords.js';
@@ -8,7 +8,7 @@ import { LAT0, LON0, KX, KZ } from '../core/core.js';
 import { zone } from '../ui/hud.js';
 import { canvasStats } from './canvas-tally.js';
 
-const T = 500;   // tile size (src/world.js)
+const T = 500;   // tile size (src/city/world.js)
 
 export function createCoords({ game, car, camera, groundY, perf, minimap }) {
   const forced = new URLSearchParams(location.search).has('coords');
@@ -34,8 +34,8 @@ export function createCoords({ game, car, camera, groundY, perf, minimap }) {
       `lat ${f6(lat)}  lon ${f6(lon)}\n` +
       `tile ${ti}_${tj}  ground ${gy(x, z)} m${hood ? '  ' + hood : ''}\n` +
       `cam ${f1(c.x)} ${f1(c.y)} ${f1(c.z)}  ground ${gy(c.x, c.z)} m` +
-      (perf ? '\n' + perf.hud() : '') +   // fps, graphics step, what limits it, resolution (src/perf.js)
-      `\ncanvas ${f1(cs.mb)} MB (${cs.n})  peak ${f1(cs.peakMB)}` + mapLine();   // live 2D canvases (src/canvas-tally.js); Safari leaves new ones blank past its total
+      (perf ? '\n' + perf.hud() : '') +   // fps, graphics step, what limits it, resolution (src/render/perf.js)
+      `\ncanvas ${f1(cs.mb)} MB (${cs.n})  peak ${f1(cs.peakMB)}` + mapLine();   // live 2D canvases (src/diag/canvas-tally.js); Safari leaves new ones blank past its total
     if (txt !== last) { el.textContent = txt; last = txt; }
   }
   return { update };

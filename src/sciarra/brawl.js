@@ -1,15 +1,15 @@
-// On foot while a quarter hunts you: the picciotti who reach you leave their scooter and slap you (the owner, 4 December 2026). src/police.js says who got off ('pd-mob-off') and when they
+// On foot while a quarter hunts you: the picciotti who reach you leave their scooter and slap you (the owner, 4 December 2026). src/police/police.js says who got off ('pd-mob-off') and when they
 // all go home ('pd-mob-home'). Each fighter is one of the crowd's scripted people (no new draw call), at most MAX of them, and nothing here runs while there are none.
 // Slapping one sends him flying and he comes back; three of theirs and it is the fermo, the same one as when the scooters box the lapa in.
 // Slapped twice, a picciotto stays down and goes home ('pd-picciotto-ko' { n, need }); out cold as many as the quarter needs (NEED by its level) and the hunt is beaten: 'pd-gang-beaten'
-// (src/danger.js forgets the quarter's score, src/job-civic.js pays the purse). The owner's friend's idea, 5 December 2026: get out and slap the gargi.
+// (src/city/danger.js forgets the quarter's score, src/jobs/job-civic.js pays the purse). The owner's friend's idea, 5 December 2026: get out and slap the gargi.
 import { createSlap } from './slap.js';
 import { sfx } from '../audio/sfx.js';
 import { gang, dangerAt } from '../city/danger.js';
 
 const NEED = [2, 3, 3, 4, 4], OUT = 2;   // picciotti out cold to beat a hunt, by the quarter's level 1..5 (never more than MAX: the police let at most four off); slaps that put one out
 const MAX = 4, RUN = 3.4, REACH = 1.35, WINDUP = 0.4, BETWEEN = 1.5, STUN = 0.9, HITS = 3, FORGET = 9;
-const SAY = [['Ooooou cucììììì!', 'Oiiii, cousin!'], ['Fieimmati cos’inutile!', 'Stop, you useless thing!']];   // the owner's own lines, as shouted from the scooters (src/police.js)
+const SAY = [['Ooooou cucììììì!', 'Oiiii, cousin!'], ['Fieimmati cos’inutile!', 'Stop, you useless thing!']];   // the owner's own lines, as shouted from the scooters (src/police/police.js)
 
 export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, cam, onFermo }) {
   const list = [], hand = createSlap({ scene, camera });
@@ -26,16 +26,16 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
     shout(x, groundY(x, z) + 1.9, z, SAY[(Math.random() * SAY.length) | 0][document.documentElement.lang === 'en' ? 1 : 0]);
   });
 
-  // Living streets (src/pedestrians.js, 'pd-grudge'): someone of the crowd you slapped or bumped comes back for one slap of their own, then goes on their way. No fermo, no gang count.
+  // Living streets (src/streetlife/pedestrians.js, 'pd-grudge'): someone of the crowd you slapped or bumped comes back for one slap of their own, then goes on their way. No fermo, no gang count.
   // This is the hook for the street battle rings (thread "Design street battle rings"): a listener added before this one can take the person over instead and set detail.ok.
-  // registered a tick late, so that src/sfida.js's listener (made after this one in src/main.js) hears it first: at the window, Chrome calls the listeners in the order they were
+  // registered a tick late, so that src/sciarra/sfida.js's listener (made after this one in src/main.js) hears it first: at the window, Chrome calls the listeners in the order they were
   // added whatever their capture flag, and this one took every grudge before the Sciarra ring could
   setTimeout(() => addEventListener('pd-grudge', e => {
     const d = e.detail; if (d.ok || list.length >= MAX) return;
     const id = pedestrians.spawnScripted(d.v, d.x, d.z); if (id < 0) return;
     list.push({ id, c: pedestrians.puppet(id), air: 0, vx: 0, vz: 0, spin: 1, took: 0, out: false, grudge: true, ttl: 10 });
     d.ok = true; if (next < 0.6) next = 0.6;
-    shout(d.x, groundY(d.x, d.z) + 1.9, d.z);   // no text: an insult of the place (src/shouts.js)
+    shout(d.x, groundY(d.x, d.z) + 1.9, d.z);   // no text: an insult of the place (src/streetlife/shouts.js)
   }), 0);
   // a grudge settled (or given up): off they go, and out of the crowd once far
   function leave(f) {

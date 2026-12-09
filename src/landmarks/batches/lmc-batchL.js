@@ -1,4 +1,4 @@
-// City landmarks, batch L: three buildings of Palermo drawn from reference photos. Registered in src/landmarks-city.js as BATCH_L.
+// City landmarks, batch L: three buildings of Palermo drawn from reference photos. Registered in src/landmarks/landmarks-city.js as BATCH_L.
 // Teatro Biondo (Via Roma), Palazzo Comitini (Via Maqueda), Stazione di Palermo Notarbartolo. A fourth, Palazzo Francavilla (w230569846, Via Ruggero Settimo 8), is NOT built: no usable
 // photo of its exterior exists on Wikimedia Commons (searches by name, by street and by category found nothing), so it stays a generic building.
 // Frame of a front: origin on the ground at the middle of the front edge, +z out of the front, +x to the right seen from the street. Fronts are painted per bay on canvases (at most 512 px).

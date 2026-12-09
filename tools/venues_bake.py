@@ -1,5 +1,5 @@
-# Big venues bake (src/lmc-venues.js): part 1 extracts the OSM around each venue from the PBF into venues.json (needs osmium, shapely);
-# part 2 fits the Stadio delle Palme's 400 m track and finds its stands column by column (writes palme.json, pasted into src/lmc-venues.js as PALME).
+# Big venues bake (src/landmarks/lmc-venues.js): part 1 extracts the OSM around each venue from the PBF into venues.json (needs osmium, shapely);
+# part 2 fits the Stadio delle Palme's 400 m track and finds its stands column by column (writes palme.json, pasted into src/landmarks/lmc-venues.js as PALME).
 # Run: python3 tools/venues_bake.py extract | palme
 import sys
 if sys.argv[1:] == ['extract']:

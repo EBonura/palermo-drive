@@ -1,5 +1,5 @@
 // The reward of a hit, shown where it happened: a green "+1,00 €" (a car sent flying) or "+0,25 €" (a person knocked over) floats up from the road at the hit point and fades in about a second.
-// The point is fixed in the world, so the camera moves past it like in an arcade game. At most MAX are alive; the oldest makes room. Amounts come from src/hit-pay.js (one reward a second, src/economy.js).
+// The point is fixed in the world, so the camera moves past it like in an arcade game. At most MAX are alive; the oldest makes room. Amounts come from src/progress/hit-pay.js (one reward a second, src/progress/economy.js).
 //   const pops = createHitPop(camera);   pops.pop(x, y, z, amount)   and   pops.update(dt) once a frame
 import * as THREE from 'three';
 import { vp } from '../core/viewport.js';

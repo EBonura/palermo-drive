@@ -1,7 +1,7 @@
 // Cars of other players bump yours (docs/ONLINE.md, "Bumping"). No DOM, no socket: the page hands it the car, the players as drawn and a send function, so the tests can run it in Node.
 //
-// Each phone treats the other players' cars (where they are drawn, src/remotes.js `pose`) as obstacles and bounces its own car off them, with the same two circle car the traffic uses
-// (src/traffic.js collidePlayer: PR, PAX, E, I_YAW). Traffic stays local and nothing is simulated twice for the network.
+// Each phone treats the other players' cars (where they are drawn, src/online/remotes.js `pose`) as obstacles and bounces its own car off them, with the same two circle car the traffic uses
+// (src/traffic/traffic.js collidePlayer: PR, PAX, E, I_YAW). Traffic stays local and nothing is simulated twice for the network.
 // The phone that detects a bump also works out what the other car should feel and tells that player's phone, one direct frame (TO, protocol v3) of 4 bytes:
 //   [HIT 8][dvx i8][dvz i8][dw i8]     velocity change in 1/12 m/s, yaw rate change in 1/40 rad/s
 // The relay passes a TO on only to a player that holds the sender, and does not read it. Nothing about the relay changes: the 8 byte direct field has room, and its own TO rate
@@ -12,7 +12,7 @@
 // Delay: the other car is drawn 30 to 150 ms late and a message takes as long again, so for that long after a bump the other car is still drawn where it was before we hit it. For GRACE_MS
 // after a bounce off a player (or a message from them) that player is left alone completely: no second bounce off the stale picture, no message from them counted on top of our own bounce.
 // So a bump that both phones see is felt once on each car, not twice, up to a round trip of about GRACE_MS.
-const PR = 0.74, PAX = 0.72, I_YAW = 1.7;   // the player's circles and yaw inertia, the same as src/traffic.js
+const PR = 0.74, PAX = 0.72, I_YAW = 1.7;   // the player's circles and yaw inertia, the same as src/traffic/traffic.js
 const E_HIT = 0.7;   // how lively two players' cars bounce apart (traffic uses 0.25, which only slows you: 12 m/s into a parked car left 4.5 m/s, now 1.5 m/s and the other car is sent off at 10)
 const REACH2 = 3.0 * 3.0;                              // two cars are nowhere near touching beyond this centre distance (2 * PAX + 2 * PR = 2.92)
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -66,7 +66,7 @@ export function createBump({ send, crunch = () => {}, feel = () => {} }) {
     s.ax = s.az = s.aw = 0; s.lastSend = now;
   }
 
-  // one physics step: bounce the car off every drawn player it touches, and note what they should feel. `remotes`: Map of players as src/remotes.js holds them (pose, alpha, model, far, id).
+  // one physics step: bounce the car off every drawn player it touches, and note what they should feel. `remotes`: Map of players as src/online/remotes.js holds them (pose, alpha, model, far, id).
   function collide(car, remotes, now) {
     if (!remotes.size) return;
     const sn = Math.sin(car.th), cs = Math.cos(car.th), lx = cs, lz = -sn;

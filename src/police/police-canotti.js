@@ -1,11 +1,11 @@
-// The police canotti: inflatable police boats that go after a lapa on its Garage floats (src/vehicle-water.js). Owned by the traffic work; driven by src/police.js.
+// The police canotti: inflatable police boats that go after a lapa on its Garage floats (src/player/vehicle-water.js). Owned by the traffic work; driven by src/police/police.js.
 //
-// A police car never drives into the sea (src/police.js refuses a step onto water). While the lapa is on the water with the police after it, up to three canotti are launched from the
+// A police car never drives into the sea (src/police/police.js refuses a step onto water). While the lapa is on the water with the police after it, up to three canotti are launched from the
 // shore on the side nearest to it (out of view where there is such a place, else the farthest one the spawn range allows) and take the same slots round it as the cars do (box in:
 // front, flanks, rear), at a speed a little under the lapa's own top speed on its floats, so it can get away but they keep up. They go on water only: a step onto land is refused and
 // they brake. Back on land, or the heat gone, they stay where they are for a while at the shore, then motor off, and go once out of view. They float: one InstancedMesh (a few
-// hundred triangles a boat, built the first time one is needed) with the cheap heave, pitch and roll the pedalò of src/job-pedalo.js has, and a flat foam V behind each (a second
-// instanced mesh, longer the faster it goes); the blue light on the mast is a glow of the light-bar beacons (createBeacons in src/police.js). No allocation per frame.
+// hundred triangles a boat, built the first time one is needed) with the cheap heave, pitch and roll the pedalò of src/jobs/job-pedalo.js has, and a flat foam V behind each (a second
+// instanced mesh, longer the faster it goes); the blue light on the mast is a glow of the light-bar beacons (createBeacons in src/police/police.js). No allocation per frame.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SEA_Y } from '../environment/sea.js';
@@ -16,7 +16,7 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 const MAXB = 3;
-const VMAX = 23.5 * SS / 1.5;   // m/s: the lapa on its floats holds 25 at SPEED_SCALE 1.5 (src/job-pedalo.js), so a little under that
+const VMAX = 23.5 * SS / 1.5;   // m/s: the lapa on its floats holds 25 at SPEED_SCALE 1.5 (src/jobs/job-pedalo.js), so a little under that
 const RMIN = 3.2;             // the tightest turn, metres
 const LB_Y = 1.72, LB_Z = -0.25;   // the blue light on its mast: height over the waterline and place along the boat
 const IDLE = 10;              // seconds they wait at the shore, with nothing to chase, before they motor off
@@ -62,14 +62,14 @@ function foamGeometry() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); return g;
 }
 
-export function createCanotti({ scene, car, sea, T, slotTarget, los, peds }) {   // peds: () => the crowd (src/pedestrians.js) once it is bound, for the officers
+export function createCanotti({ scene, car, sea, T, slotTarget, los, peds }) {   // peds: () => the crowd (src/streetlife/pedestrians.js) once it is bound, for the officers
   const isWater = sea && sea.isWater ? sea.isWater : () => false;
   const shore = sea && sea.shoreAt ? sea.shoreAt : () => 1000;
   const pool = [];
   for (let i = 0; i < MAXB; i++) pool.push({ on: false, leave: false, x: 0, z: 0, h: 0, v: 0, yaw: 0, ex: 0, ez: 0, slot: i, tx: 0, tz: 0, ph: i * 2.1, los: false, idleT: 0 });
   let mesh = null, foam = null, time = 0, nextSpawn = 0, active = false;
   // The two officers aboard a canotto: carabinieri of the crowd's cast, sprites seated behind the console (the hips CREW_Y above the waterline), placed with the boat
-  // every frame like the coachman of a carrozza (src/carrozze.js). People are never modelled.
+  // every frame like the coachman of a carrozza (src/traffic/carrozze.js). People are never modelled.
   const CREW_X = 0.34, CREW_Y = 0.45, CREW_Z = -0.9;
   for (const b of pool) {
     b.y = SEA_Y; b.crew = [-1, -1];
@@ -90,7 +90,7 @@ export function createCanotti({ scene, car, sea, T, slotTarget, los, peds }) {  
   }
 
   // ---- where they come in
-  // The nearest shore to the lapa: down the signed distance (src/sea.js shoreAt, + over water) in a few steps; the answer lands in OUT (x, z, and the direction out to sea).
+  // The nearest shore to the lapa: down the signed distance (src/environment/sea.js shoreAt, + over water) in a few steps; the answer lands in OUT (x, z, and the direction out to sea).
   const OUT = { x: 0, z: 0, nx: 0, nz: 0, ok: false };
   function nearestShore(px, pz) {
     let x = px, z = pz; OUT.ok = false;
@@ -131,7 +131,7 @@ export function createCanotti({ scene, car, sea, T, slotTarget, los, peds }) {  
   // a step that keeps a boat on the water: its next place is water, and a couple of metres off the shore unless it is already closer and the step does not take it nearer
   const afloat = (x, z, nx, nz) => { if (!isWater(nx, nz)) return false; const s1 = shore(nx, nz); return s1 > 2 || s1 >= shore(x, z); };
 
-  // ---- the chase: the same slot steering as the cars in the box-in mode (drive in src/police.js), per frame, on the water only
+  // ---- the chase: the same slot steering as the cars in the box-in mode (drive in src/police/police.js), per frame, on the water only
   function steer(b, dt, chase) {
     let dx, dz;
     if (chase) { slotTarget(b); dx = b.tx - b.x; dz = b.tz - b.z; }
@@ -190,7 +190,7 @@ export function createCanotti({ scene, car, sea, T, slotTarget, los, peds }) {  
       fx.add(b.x + sn * LB_Z, SEA_Y + LB_Y + 0.1, b.z + cs * LB_Z, ph ? 0.2 : 1, ph ? 0.4 : 0.15, ph ? 1 : 0.15, size * pulse * 1.15);
     }
   }
-  // the line of sight to the lapa (a few times a second, src/police.js tick): true when any canotto sees it
+  // the line of sight to the lapa (a few times a second, src/police/police.js tick): true when any canotto sees it
   function look() {
     let any = false;
     for (const b of pool) {

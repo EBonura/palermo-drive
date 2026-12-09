@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { hooks } from '../core/core.js';
 
-const T = 500;                        // tile size (src/world.js)
+const T = 500;                        // tile size (src/city/world.js)
 const CELL = 4, NC = T / CELL;        // occluder cells: a cell blocks only if every sample in it is inside a solid, so an alley stays open
 const SP = CELL / 2, NS = NC * 2 + 1; // raster samples of a tile (3 x 3 per cell, shared along the edges)
 const NEAR_STEP = CELL, NEAR_R = 100, FAR_STEP = CELL * 2, MAXR = 450;   // ray march: a skipped cell only means a wall that does not occlude, and past the walls of the street little more is hidden (further out a street fits between two rays: a run to 1400 m let the hills' pixels fall through such gaps)
@@ -22,7 +22,7 @@ const key = (i, j) => (i + 2048) * 4096 + j + 2048;
 // come after the solid draws of the same renderOrder. A tile-based GPU (every iPhone) shades a solid pixel only if nothing solid ends up in front of it, in whatever order; a pixel that may be
 // discarded is shaded wherever nothing drawn before it is in front. So, as Apple advises: solid, then cut-out, then transparent (docs/PERF-ENGINE.md, "Cut-outs after the solid draws").
 // Where a cut-out and a solid cross, the odd sample has the same depth in both and the later draw wins it, so a material with userData.keepOrder stays where three puts it (the fence panels,
-// src/fences.js). ?order=off leaves three's order, for comparing; ?order=all moves those too.
+// src/walls/fences.js). ?order=off leaves three's order, for comparing; ?order=all moves those too.
 const ORDER = new URLSearchParams(location.search).get('order');
 const kind = [];   // by material id: 1 solid, 2 cut-out. Asked once per material: alphaTest is a getter, and reading it at every comparison cost more than the rest of the sort
 const mark = m => kind[m.id] = m.alphaTest > 0 && (ORDER === 'all' || !m.userData.keepOrder) ? 2 : 1;
@@ -47,7 +47,7 @@ const drawPart = n => DRAW === null || (DRAW !== 'off' && DRAW.split(',').includ
 
 // The fade between two shadow maps (createLeanEngine's ghost light): the second directional shadow is not a light of its own, it blends into the first's by its shadow intensity.
 // Patched into three's chunk once, before any lit material is built; false (and no fade, the maps swap as before) if this three's chunk is not the one this was written against.
-// (src/shading.js has rewritten the chunk before this runs: the shadow's test reads lightOn and RE_Direct is behind it, so both spellings are matched.)
+// (src/render/shading.js has rewritten the chunk before this runs: the shadow's test reads lightOn and RE_Direct is behind it, so both spellings are matched.)
 const SHADOW_RE = /directLight\.color \*= \( (directLight\.visible|lightOn) && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \], directionalLightShadow\.shadowMapSize, directionalLightShadow\.shadowIntensity, directionalLightShadow\.shadowBias, directionalLightShadow\.shadowRadius, vDirectionalShadowCoord\[ i \] \) : 1\.0;/;
 const DIR_LOOP = /for \( int i = 0; i < NUM_DIR_LIGHTS; i \+\+ \) \{\s*directionalLight = directionalLights\[ i \];/;
 const RE_DIRECT = /(?:if \( lightOn \) )?RE_Direct\( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight \);/;
@@ -185,7 +185,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   function subBoxes(l, budget) {
     const u = l.userData, geo = l.geometry, pos = geo.attributes.position;
     if (u.leanSub !== undefined) return budget;
-    if (!pos || !pos.array) { u.leanSub = null; return budget; }   // (a tile mesh that has given up its arrays, src/world.js)
+    if (!pos || !pos.array) { u.leanSub = null; return budget; }   // (a tile mesh that has given up its arrays, src/city/world.js)
     const c = u.leanBox, tris = (geo.index ? geo.index.count : pos.count) / 3 * (l.isInstancedMesh ? l.count : 1);
     if (!c || tris < SUB_TRIS || (c[2] - c[0] < SUB_MIN && c[3] - c[1] < SUB_MIN) || /^(far_|hills_|farcity)/.test(l.name)) { u.leanSub = null; return budget; }
     let J = u.leanJob;
@@ -231,7 +231,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const put = start.slice(), out = new idx.constructor(idx.length);
     for (let t = 0; t < tp.length; t++) { const q = put[tp[t]]; put[tp[t]] = q + 3; out[q] = idx[t * 3]; out[q + 1] = idx[t * 3 + 1]; out[q + 2] = idx[t * 3 + 2]; }
     idx.set(out); geo.index.needsUpdate = true;
-    // the array goes up again the next time this mesh is drawn; if src/world.js has freed the geometry's arrays by then, this one goes after that upload
+    // the array goes up again the next time this mesh is drawn; if src/city/world.js has freed the geometry's arrays by then, this one goes after that upload
     const ix = geo.index, was = ix.onUploadCallback;
     u.leanSorting = true;
     ix.onUpload(function () { was.call(this); u.leanSorting = false; if (u.freed) this.array = null; });
@@ -426,7 +426,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       flat.length = 0; hiddenNow.length = 0; frameNo++; st.runTris = 0; st.runWhole = 0;
       for (let n = 0; n < always.length; n++) {
         const a = always[n]; if (a.isInstancedMesh && a.count === 0) continue;   // an empty pool still costs three a full program setup
-        const m = a.userData.leanMover;   // something that moves but stays inside known boxes (src/sea.js, the boats)
+        const m = a.userData.leanMover;   // something that moves but stays inside known boxes (src/environment/sea.js, the boats)
         if (m && fanOK && a.visible && verdict(m.box, 0, m.parts, m) !== 0) { hiddenNow.push(a); continue; }
         flat.push(a);
       }

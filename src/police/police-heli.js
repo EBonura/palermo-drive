@@ -1,4 +1,4 @@
-// The police helicopter: it goes after a lapa that flies away from a chase on its wings (src/vehicle-air.js). Owned by the traffic work; driven by src/police.js.
+// The police helicopter: it goes after a lapa that flies away from a chase on its wings (src/player/vehicle-air.js). Owned by the traffic work; driven by src/police/police.js.
 //
 // Escalation (7 Dec 2026): it comes from three sirens when the lapa flies, and at five sirens it is always up, watching the streets too.
 // Players, Dec 2026: "the police should have a helicopter, so we can have chases when flying too". While the police want you (heat level 1+) and the lapa is up in the air,
@@ -7,7 +7,7 @@
 // fade; landed, it sees it only within SEE_LOW (and a wall between them hides it, the same line of sight as the cars). Hovering slowly next to it in the air is a bust,
 // as stopping among the cars is on the road. With the heat gone, or the lapa landed and lost for a while, it climbs away and goes once out of view.
 // Built in code like every model: a blue and white body, a glass bubble, a tail boom with its fin, skids, and two rotors spun as their own instanced meshes. The two officers
-// in the cockpit are sprites of the crowd, seated, as on the canotti (src/police-canotti.js): people are never modelled. No allocation per frame.
+// in the cockpit are sprites of the crowd, seated, as on the canotti (src/police/police-canotti.js): people are never modelled. No allocation per frame.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -15,7 +15,7 @@ const hyp = (a, b) => Math.sqrt(a * a + b * b);
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
-const VMAX = 41;          // m/s, the wings' cap is 45 (src/vehicle-air.js CAP)
+const VMAX = 41;          // m/s, the wings' cap is 45 (src/player/vehicle-air.js CAP)
 const BEHIND = 16, ABOVE = 7;   // station: this far behind the lapa and above it
 const SEE = 110, SEE_LOW = 55;   // how far it sees the lapa: in the air, and once landed
 const LOST = 14;          // seconds without seeing a landed lapa before it gives up
@@ -129,7 +129,7 @@ export function createHeli({ scene, car, T, los, groundY, peds }) {
     body.visible = main.visible = tail.visible = true;
     body.matrixWorldNeedsUpdate = main.matrixWorldNeedsUpdate = tail.matrixWorldNeedsUpdate = true;   // (matrixAutoUpdate is off: three only copies the matrix when told)
   }
-  function look() {   // a few times a second (src/police.js tick)
+  function look() {   // a few times a second (src/police/police.js tick)
     if (!h.on || h.leave) { h.los = false; return false; }
     const d = hyp(h.x - car.x, h.z - car.z);
     h.los = flying() ? d < SEE : d < SEE_LOW && los(h.x, h.z, car.x, car.z);

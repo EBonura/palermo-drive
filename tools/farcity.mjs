@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bake the far city (src/context.js createFarCity): every building of the whole map merged into flat-coloured boxes, one small file.
+// Bake the far city (src/city/context.js createFarCity): every building of the whole map merged into flat-coloured boxes, one small file.
 //
 //   node tools/farcity.mjs                  # world/tiles/*.json -> assets/world/far.bin
 //   node tools/farcity.mjs --stats          # print box and triangle counts, write nothing
@@ -10,7 +10,7 @@
 // to a few storey classes, one-cell gaps closed (--close) and the cells whose classes differ by at most --tol merged into rectangles
 // (greedy, row by row). Lone one-cell houses of one or two storeys are dropped (--minc). Each rectangle becomes a box with one flat
 // colour (average of the PLASTER colour the low detail ring would give its buildings, 48 colours by k-means), and a mask of the walls
-// that are not hidden behind a neighbour of equal or greater height. The runtime (src/context.js) only extrudes them: no facades, no uvs, no textures.
+// that are not hidden behind a neighbour of equal or greater height. The runtime (src/city/context.js) only extrudes them: no facades, no uvs, no textures.
 //
 // File (little endian): 'PFC2', u8 cell (m), u8 n colours, u16 n tiles, u32 n boxes, colours n*3 (sRGB bytes), tiles n*(i16 i, i16 j, u16 count),
 // then seven columns of n boxes each: x, z (cells from the tile corner), w, d (cells), hq (height class), colour index, wall mask (bit0 -z,

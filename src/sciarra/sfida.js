@@ -1,8 +1,8 @@
-// A Sciarra, the street fight (the owner's name for it, 6 Dec 2026; design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r; the code still says sfida): the rules (src/sfida-rules.js)
+// A Sciarra, the street fight (the owner's name for it, 6 Dec 2026; design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r; the code still says sfida): the rules (src/sciarra/sfida-rules.js)
 // on an ATB clock, in a ring that opens in the nearest open area when slapped people fight back (the more slaps, the more foes; cousins join in), dressed like a corner of the
 // street, with a cheering crowd, old-Final-Fantasy step-in attacks, timed taps, sprite effects and KOs; the beaten stay down with stars. Test link: ?sfida=picciottu (src/main.js); ?nosciarra turns the street trigger off.
 //   createSfida(env) -> { start(type, { x, z, a }), close(), active(), camOn(), camera(cam, dt, chase), lean(), lift(), debug(), update(dt) }
-//   env: { scene, camera, car, pedestrians, groundY, floorY (the walking surface: kerbs and raised beds included), shout, sfx, shake(k), swing(contact) -> bool (the player's own slap, src/slap.js via main.js), game }
+//   env: { scene, camera, car, pedestrians, groundY, floorY (the walking surface: kerbs and raised beds included), shout, sfx, shake(k), swing(contact) -> bool (the player's own slap, src/sciarra/slap.js via main.js), game }
 // While one is open the player stands on their mark (main.js skips walkPhysics), the camera is ours, the street HUD steps aside (html.pd-sfida), and the opponent and the crowd are
 // scripted people of the street (pedestrians.spawnScripted). The ring's dressing (crates, chairs, poles, string lights) is a handful of instanced boxes made here and thrown away after.
 // ATB (the owner, 6 Dec 2026): both time bars fill all the time; a full bar is one action. They always wait: the clock stops while the player chooses (no switch, the owner 6 Dec 2026).
@@ -333,7 +333,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const root = document.createElement('div'); root.className = 'sf-root'; root.hidden = true; document.body.appendChild(root);
   const theirHand = createSlap({ scene, camera });
   const waitMode = true;   // always "aspetta" (the owner, 6 Dec 2026: no Tempu switch): the clock stops while your bar is full and you choose
-  // the Santuzza's miracle (src/job-festino.js fires pd-miracle): for BLESS_S seconds of play a Sfida starts blessed (more Pacienza, full Sciatu; src/sfida-rules.js)
+  // the Santuzza's miracle (src/jobs/job-festino.js fires pd-miracle): for BLESS_S seconds of play a Sfida starts blessed (more Pacienza, full Sciatu; src/sciarra/sfida-rules.js)
   const BLESS_S = 60; let blessT = 0;
   addEventListener('pd-miracle', () => { blessT = BLESS_S; });
   const play = (name, k = 1) => { try { sfx(name, k); } catch (e) { /* a cue this build lacks */ } };
@@ -455,7 +455,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
 
   // ---------------------------------------------------------------- the DOM
-  const svg = styleIcon;   // the style icons on the move cards (src/mossi.js)
+  const svg = styleIcon;   // the style icons on the move cards (src/sciarra/mossi.js)
   function build() {
     const d = S.duel;
     root.innerHTML = `
@@ -713,10 +713,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (opts.trans) { transition(() => begin(type, opts)); return true; }
     return begin(type, opts);
   }
-  // the four moves the player has on: ?mossi=a,b,c,d (test link), else the pick made in Autista, Mossi (src/mossi.js)
+  // the four moves the player has on: ?mossi=a,b,c,d (test link), else the pick made in Autista, Mossi (src/sciarra/mossi.js)
   function loadout() {
     const q = new URLSearchParams(location.search).get('mossi'); let m = q ? q.split(',') : null;
-    if (!(Array.isArray(m) && m.length === 4 && m.every(id => POOL.includes(id)))) m = savedMoves();   // the pick in Autista, Mossi (src/mossi.js)
+    if (!(Array.isArray(m) && m.length === 4 && m.every(id => POOL.includes(id)))) m = savedMoves();   // the pick in Autista, Mossi (src/sciarra/mossi.js)
     return m.length === 4 ? m : null;
   }
   const pickType = () => FOE_TYPES[(Math.random() * FOE_TYPES.length) | 0];
@@ -753,7 +753,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.target = S.foes[0];
     if (pvp) pvpSend([PVP.PAC, u8(S.duel.you.pac), u8(S.duel.you.max)]);   // what I can take, with my stats and the Santuzza's blessing
     car.x = S.you.x; car.z = S.you.z; car.vx = car.vz = car.vf = 0; car.th = Math.atan2(ux, uz);
-    S.swept = (sweep?.(x, z, RING_R + 2) || 0) + (sweep?.(x + S.nx * CAM.side * S.camK, z + S.nz * CAM.side * S.camK, 1.8) || 0);   // the ring and its dressing, and where the camera stands   // the owner, 6 Dec 2026: everything in the ring is pushed out (parked cars, scooters, bins: src/props.js sweep)
+    S.swept = (sweep?.(x, z, RING_R + 2) || 0) + (sweep?.(x + S.nx * CAM.side * S.camK, z + S.nz * CAM.side * S.camK, 1.8) || 0);   // the ring and its dressing, and where the camera stands   // the owner, 6 Dec 2026: everything in the ring is pushed out (parked cars, scooters, bins: src/props/props.js sweep)
     S.held = new Set(); holdTraffic();   // the road through the ring is closed while it is open (design doc: traffic.pin)
     arena = makeArena(x, z, a, S.nx, S.nz);
     callCrowd();
@@ -875,7 +875,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (let i = fx.length - 1; i >= 0; i--) if (!fx[i].orbit) { scene.remove(fx[i].sp); fx[i].sp.material.dispose(); fx.splice(i, 1); }   // the downed keep their stars
     root.hidden = true; root.innerHTML = ''; root.classList.remove('sf-fight'); theirHand.cancel();
     document.documentElement.classList.remove('pd-sfida');
-    dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: s.duel?.over === 'you', fled: s.duel?.over === 'fled' } }));   // src/job-civic.js: a civic job's Sciarra decides the job
+    dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: s.duel?.over === 'you', fled: s.duel?.over === 'fled' } }));   // src/jobs/job-civic.js: a civic job's Sciarra decides the job
     dropArena();
     leaving = { t: 0, p: camera.position.clone(), q: camera.quaternion.clone() };
     const away = (id, x, z, sp) => { const ax = x - s.cx, az = z - s.cz, d = Math.hypot(ax, az) || 1; pedestrians.walkTo(id, x + ax / d * 25, z + az / d * 25, sp, () => pedestrians.remove(id)); setTimeout(() => pedestrians.remove(id), 20000); };
@@ -936,7 +936,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
     if (mine) return later(0.3, () => S && windUp(ev, S.pvp ? () => { pvpHit(ev); go(); } : go));   // PvP: the hit goes over once charged   // your hits charge: tap as fast as you can (the owner, 7 Dec 2026)
     // their hit: tap as fast as you can to block it, the same bar as your own charge (the owner, 8 Dec 2026: the timed block "is not intuitive"). It runs from the warning;
-    // when it ends the hit comes, blocked as far as the bar got (src/sfida-rules.js guard).
+    // when it ends the hit comes, blocked as far as the bar got (src/sciarra/sfida-rules.js guard).
     const first = !S.defSeen, a = ev.foe.a; S.defSeen = true;
     S.tele = ev.foe; ev.foe.el.int.innerHTML = `${esc(nm(mv))}! <em>${ev.total}</em><span class="bang"><b>!</b></span>`; ev.foe.el.int.hidden = false;
     tw(a, 'f', -0.3, 0.5); tw(a, 'roll', -0.14, 0.5);
@@ -1193,7 +1193,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   // the charge (the owner, 7 Dec 2026: "tap as quickly as you can to charge the attack"): before every hit of yours, tap Space / A / the screen as fast as you can.
   // Each tap pushes the meter up, it slips back a little between taps; the clock starts at the first tap and runs WIND.time. The highest point it got to
-  // sets the hit: in the gold (full) much harder, past the pink harder, else as is (src/sfida-rules.js power). Never tapped: a plain hit.
+  // sets the hit: in the gold (full) much harder, past the pink harder, else as is (src/sciarra/sfida-rules.js power). Never tapped: a plain hit.
   const WIND = { tap: 0.08, decay: 0.12, time: 1.6, wait: 2.4, gold: 0.8, good: 0.45 };
   function windUp(ev, then) {
     homeShow(T('Tocca, tocca, tocca!', 'Tap, tap, tap!'));
@@ -1311,7 +1311,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
     el.querySelector('[data-do=out]').addEventListener('click', close);
   }
-  // against another player: no money (no farming), a win or a loss on the record (src/mossi.js pvpRecord, on the challenge card)
+  // against another player: no money (no farming), a win or a loss on the record (src/sciarra/mossi.js pvpRecord, on the challenge card)
   function finishPvp(won, fled) {
     const r = pvpAdd(won), who = S.pvp.name, why = S.pvpWhy;
     S.phase = 'end'; paintPanel();
@@ -1376,7 +1376,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (kind === 'slap' && car.onFoot && Math.hypot(x - car.x, z - car.z) < 4) { slaps.push(performance.now() / 1000); maybeFight(x, z, null); }
     return out;
   };
-  // a job asks for a Sciarra now (src/job-civic.js: the offender slapped): { x, z, variants } -> detail.ok when the ring opens. No chance, no runway: it always starts if a ring fits
+  // a job asks for a Sciarra now (src/jobs/job-civic.js: the offender slapped): { x, z, variants } -> detail.ok when the ring opens. No chance, no runway: it always starts if a ring fits
   addEventListener('pd-sfida-want', e => {
     const d = e.detail; if (!d || d.ok || S || pending || game.state !== 'play') return;
     if (G) { const g = G; G = null; pedestrians.remove(g.id); }
@@ -1385,8 +1385,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     shout(d.x, floorY(d.x, d.z) + 1.9, d.z, T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
     setTimeout(() => { pending = false; if (S || game.state !== 'play') { dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); return; } transition(() => { if (!begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: d.variants, street: true })) dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); }); }, 350);
   });
-  addEventListener('pd-grudge', e => { const d = e.detail; if (d.ok) return; if (maybeFight(d.x, d.z, d.v, d.mates || 0)) d.ok = true; }, true);   // src/brawl.js listens a tick late, so this one hears it first
-  // the player's slap finds the one daring them before anybody of the crowd (src/civic-hook.js, read by src/main.js slapContact)
+  addEventListener('pd-grudge', e => { const d = e.detail; if (d.ok) return; if (maybeFight(d.x, d.z, d.v, d.mates || 0)) d.ok = true; }, true);   // src/sciarra/brawl.js listens a tick late, so this one hears it first
+  // the player's slap finds the one daring them before anybody of the crowd (src/jobs/civic-hook.js, read by src/main.js slapContact)
   strikeHooks.push((x, z, fx, fz) => {
     if (!G || G.phase !== 'dare' || !G.c) return null;
     if (Math.hypot(G.c.x - x, G.c.z - z) > 2.4) return null;   // right in front of you: any slap while they stand there is for them
@@ -1394,7 +1394,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   });
   const canRun = () => !(STREET_OFF || S || pending || G || game.state !== 'play' || !car.onFoot || performance.now() / 1000 - lastEnd < COOL_S || nearAlbero(car.x, car.z, 40));
   // a slap (x, z: where it landed) or a grudge (v: the person, already out of the crowd): maybe somebody takes it up. True when the runway starts
-  function maybeFight(x, z, v, mates = 0) {   // mates: a pub crowd's own, who join the one slapped at its door (src/pedestrians.js)
+  function maybeFight(x, z, v, mates = 0) {   // mates: a pub crowd's own, who join the one slapped at its door (src/streetlife/pedestrians.js)
     if (!canRun()) return false;
     if (Math.random() >= (v != null ? 0.8 : 0.5)) return false;   // the owner, 6 Dec 2026: a slap leads to a fight about half the time
     if (v == null && !pedestrians.recruit) return false;

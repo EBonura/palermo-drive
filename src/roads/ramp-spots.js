@@ -1,4 +1,4 @@
-// Where the ramps stand and what shape they are (src/ramps.js draws and drives them). Data and arithmetic only, no imports, so the props (src/props.js, no parked cars inside a
+// Where the ramps stand and what shape they are (src/roads/ramps.js draws and drives them). Data and arithmetic only, no imports, so the props (src/props/props.js, no parked cars inside a
 // work zone) and the traffic (src/main.js, cars steer round the zone) can read the same list.
 //
 // kinds: profile = [s, height] points along the ramp from its foot (metres, linear between them, nothing before the first and after the last: the end is a cliff, the lip the lapa

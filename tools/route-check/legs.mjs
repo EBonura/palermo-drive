@@ -1,14 +1,14 @@
-// Every leg of every mission that shows a pink guidance line (src/route-guide.js), from the same data the game reads.
+// Every leg of every mission that shows a pink guidance line (src/guide/route-guide.js), from the same data the game reads.
 //
-// Who draws a line (grep "guide\.path\|guide\.to" src/*.js):
-//   guide.path(baked polyline)  fares: tourist, taxi, pulle, night clients (nightc), urgent    src/event-fares.js   ROUTES['fare:<spot>'], ROUTES['urgent:<id>']  (the ride: pickup to destination)
-//                               horns                                                           src/event-horns.js   ROUTES.horns
-//                               the landfill: the road up Via Bellolampo and the track to the pit  src/event-dump.js    ROUTES.dump
-//                               rave: the delivery and the ride to Via Cipressi                 src/event-rave.js    ROUTES['rave:karcere'], ROUTES['rave:leaf']
-//                               races (fixed racing line, laps repeated)                        src/races.js         TRACKS[id]
-//   guide.to(x, z)              food: the way back to the vendor from wherever the car is        src/event-food.js    start points = the ten HUNT items of the place
-//                               pubs: the way back to the pub                                    src/event-pubs.js    start points = the errand items of PUB_ROUTES
-//                               rave: the way to the pal in Via Cipressi                         src/event-rave.js    start points = the leaf items HUNT.leaf
+// Who draws a line (grep -r "guide\.path\|guide\.to" src):
+//   guide.path(baked polyline)  fares: tourist, taxi, pulle, night clients (nightc), urgent    src/events/event-fares.js   ROUTES['fare:<spot>'], ROUTES['urgent:<id>']  (the ride: pickup to destination)
+//                               horns                                                           src/events/event-horns.js   ROUTES.horns
+//                               the landfill: the road up Via Bellolampo and the track to the pit  src/events/event-dump.js    ROUTES.dump
+//                               rave: the delivery and the ride to Via Cipressi                 src/events/event-rave.js    ROUTES['rave:karcere'], ROUTES['rave:leaf']
+//                               races (fixed racing line, laps repeated)                        src/events/races.js         TRACKS[id]
+//   guide.to(x, z)              food: the way back to the vendor from wherever the car is        src/events/event-food.js    start points = the ten HUNT items of the place
+//                               pubs: the way back to the pub                                    src/events/event-pubs.js    start points = the errand items of PUB_ROUTES
+//                               rave: the way to the pal in Via Cipressi                         src/events/event-rave.js    start points = the leaf items HUNT.leaf
 // There is no guidance line from the car to a pickup: the person who waves is found by the beacon and the beam, not by the pink line. The food and pub hunts have no line either.
 // The ride legs also have the line the guide computes when the car leaves it (replans): see check.mjs.
 import path from 'node:path';

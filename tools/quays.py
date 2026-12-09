@@ -1,10 +1,10 @@
 """Quays and piers of the port of Palermo (board item n10).
 
 The OSM coastline of the harbour is a polyline: the terrain falls from the town to the sea floor over a 5 to 10 m cell, so the quays were sand slopes and the buildings
-on them stood on a slope into the water. This builds the quay decks that src/quays.js turns into flat ground, a vertical wall, a kerb and bollards:
+on them stood on a slope into the water. This builds the quay decks that src/city/quays.js turns into flat ground, a vertical wall, a kerb and bollards:
 
   strip   the land within STRIP m of the coastline in the port zone: carved flat at QUAY_H (and blended into the town over BLEND m), paved by the street layers;
-  band    the EXT m of sea beyond the coastline: flat deck, drawn by src/quays.js, ends in the wall (hides the 5 m terrain cell that falls away behind it);
+  band    the EXT m of sea beyond the coastline: flat deck, drawn by src/city/quays.js, ends in the wall (hides the 5 m terrain cell that falls away behind it);
   piers   the OSM man_made=pier / breakwater lines (buffered) and closed pier ways: decks at QUAY_H (PONTOON_H for the short marina pontoons);
   walls   the seaward edges of the decks, minus the gaps: a slipway (the end of a road at the water) and the free end of a long pier. The walls are collision.
 
@@ -14,7 +14,7 @@ Decks are cut on the 50 m grid (a tile is 500 m), so a piece never crosses a til
 import math
 
 ZONE = (100.0, -3340.0, 1300.0, -380.0)   # x0, z0, x1, z1 of the harbour (the coast in it is quays, moles and breakwaters, no natural shore but the beaches excluded below)
-FREIGHT = (500.0, -3300.0, 1300.0, -1900.0)   # the commercial port: containers and cranes (src/quays.js)
+FREIGHT = (500.0, -3300.0, 1300.0, -1900.0)   # the commercial port: containers and cranes (src/city/quays.js)
 QUAY_H = 1.6
 PONTOON_H = 0.8
 STRIP, BLEND, EXT = 9.0, 8.0, 2.0

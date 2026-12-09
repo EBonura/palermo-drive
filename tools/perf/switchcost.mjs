@@ -14,9 +14,9 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const ROOT = path.resolve(arg('root', path.join(REPO, 'dist'))), AT = arg('at', '17.5,0,0'), CPU = +arg('cpu', 4), ROUNDS = +arg('rounds', 30), MS = +arg('ms', 1200), ONLY = arg('only') ? arg('only').split(',') : null;
 // name: [what it is, how to switch it (on = as shipped)]
 const SWITCHES = {
-  hold: ['the dark lights\' uniforms held still (src/daynight.js)', 'v => window.game.dayNight.setLightHold(v)'],
-  cull: ['only the clouds in view written (src/clouds.js)', 'v => window.game.clouds.setCull(v)'],
-  tight: ['cloud puffs as fitted octagons (src/clouds.js; a GPU cut, here for its CPU side)', 'v => window.game.clouds.setTight(v)'],
+  hold: ['the dark lights\' uniforms held still (src/environment/daynight.js)', 'v => window.game.dayNight.setLightHold(v)'],
+  cull: ['only the clouds in view written (src/environment/clouds.js)', 'v => window.game.clouds.setCull(v)'],
+  tight: ['cloud puffs as fitted octagons (src/environment/clouds.js; a GPU cut, here for its CPU side)', 'v => window.game.clouds.setTight(v)'],
 };
 const { server, port } = await startServer(ROOT, '');
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });

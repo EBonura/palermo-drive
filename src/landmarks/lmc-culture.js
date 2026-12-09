@@ -1,5 +1,5 @@
 // Street culture, batch 1 of the missing landmarks (the owner's list of 5 Dec 2026): the Opera dei Pupi theatres, the Fontana del Garraffello, the mosque's front and the
-// stations of the passante ferroviario. Built in code with the landmark kit (src/lmc-kit.js) on top of the generic buildings, like the schools (src/lmc-schools.js).
+// stations of the passante ferroviario. Built in code with the landmark kit (src/landmarks/lmc-kit.js) on top of the generic buildings, like the schools (src/landmarks/lmc-schools.js).
 // Sources: OSM (the theatres n6558498885 Teatro dei Pupi of Mimmo Cuticchio, n6860429485 Teatro Agramante, n9794864400 Carlo Magno of Enzo Mancuso, n9794919193 Kemonia of Franco
 // Cuticchio; the fountain n2419100589; the mosque w245450088; the railway=station nodes of the passante); street photos (the theatres: a green wooden door under an arched green
 // board with gold letters, painted cartelloni of the paladins in frames each side, pots; the Garraffello: a lobed grey stone basin, a pillar with a carved cartouche and a figure on top,
@@ -14,7 +14,7 @@ const PUPI = [{"n": "Teatro dei Pupi", "sign": "TEATRO DEI PUPI · FIGLI D'ARTE 
 const STATIONS = [{"n": "Palermo Fiera", "e": [-650.02, -2811.25, 0.86, -0.51], "osm": "n1746597333"}, {"n": "Palermo Imperatore Federico", "e": [-1057.25, -3243.97, -0.272, 0.962], "osm": "n1746597335"}, {"n": "Palermo Roccella", "e": [4067.43, 3121.13, 0.023, -1.0], "osm": "n3242834461"}, {"n": "Palermo Maredolce", "e": [1889.16, 2001.3, -0.937, 0.349], "osm": "n4010138939"}, {"n": "Palermo San Lorenzo Colli", "e": [-3901.99, -5194.49, -0.823, 0.568], "osm": "n5421526592"}, {"n": "Palermo La Malfa", "e": [-4529.32, -5703.81, 0.486, -0.874], "osm": "n5421531848"}, {"n": "Palermo Francia", "e": [-3438.29, -4404.11, 0.517, -0.856], "osm": "n5811454244"}, {"n": "Palermo Vespri", "e": [28.43, 1444.46, 0.625, -0.781], "osm": "n9063329761"}, {"n": "Palermo Brancaccio", "e": [2765.5, 2508.92, 1.0, -0.003], "osm": "n9063329766"}, {"n": "Palermo Guadagna", "e": [839.81, 1935.67, 0.04, -0.999], "osm": "n9063329769"}, {"n": "Palermo Politeama", "e": [-543.85, -917.05, 0.509, 0.861], "osm": "n10248861760"}, {"n": "Palermo Porto", "e": [24.81, -1460.66, -0.905, 0.426], "osm": "n10248861761"}, {"n": "Palermo De Gasperi", "e": [-2826.55, -3540.5, 0.783, -0.622], "osm": "n12026634427"}, {"n": "Palermo Giachery", "e": [-302.38, -2152.6, -0.868, 0.497], "osm": "n12152993489"}, {"n": "Palermo Libertà", "e": [-1721.54, -3059.32, 0.377, 0.926], "osm": "n13322206843"}];
 const MOSCHEA = {"f": [-189.86, -56.03, -0.256, -0.967], "osm": "w245450088"};
 const GARRAFFELLO = [325, -247];
-TREE_CLEAR.push([GARRAFFELLO[0], GARRAFFELLO[1], 6.5]);   // no tree and no cafe table on the fountain (src/props.js asks the same list); the market's stalls keep off it too (src/markets.js KEEP_CLEAR)
+TREE_CLEAR.push([GARRAFFELLO[0], GARRAFFELLO[1], 6.5]);   // no tree and no cafe table on the fountain (src/props/props.js asks the same list); the market's stalls keep off it too (src/streetlife/markets.js KEEP_CLEAR)
 
 let MATS = false;
 function mats() {

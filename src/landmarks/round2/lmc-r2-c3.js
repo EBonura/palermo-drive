@@ -1,4 +1,4 @@
-// Round 2 landmarks, batch C3: Altofonte, Monreale, Baida and Santa Maria di Gesù. Registered through src/lmc-r2.js.
+// Round 2 landmarks, batch C3: Altofonte, Monreale, Baida and Santa Maria di Gesù. Registered through src/landmarks/round2/lmc-r2.js.
 // Photos were only looked at, nothing is copied. Positions along the ground come from the footprints (the building outlines of the tiles; OpenStreetMap for the Altofonte parish church and the cloister).
 // Heights were read from the proportions of the photos and, at Baida and Santa Maria di Gesù, checked against the surveyed roof levels in the tiles, so treat them as good to a metre or so.
 // The ground under these places is steep in the game, so walls run down to the lowest ground beside them and each front stands on the level of its own ground.

@@ -56,7 +56,7 @@ export function analyse(dir) {
   // empty-road metric: a frame where nothing but far boxes lies within X m ahead
   for (const X of [300, 450, 600]) { const n = dF.filter(d => d < X).length; L.push(`  frames with something lower than full detail within ${X} m ahead on the route: ${n} of ${F.length} (${(n / F.length * 100).toFixed(0)} %)`); }
   for (const X of [300, 600, 1000]) { const n = dL.filter(d => d < X).length; L.push(`  frames with a point with no low detail (far boxes only) within ${X} m ahead: ${n} of ${F.length} (${(n / F.length * 100).toFixed(0)} %)`); }
-  if (T.rec && T.rec.summary) { const s = T.rec.summary; L.push(''); L.push(`REC (src/rec.js): ${s.frames} frames, ${s.fps} fps, stutters ${s.stutters}`); const w = {}; for (const x of (T.rec.stutters || []).filter(x => x.t >= T.t0abs / 1000)) w[x.why] = (w[x.why] || 0) + 1; L.push('  stutter causes: ' + JSON.stringify(w)); for (const x of (T.rec.stutters || []).filter(x => x.t >= T.t0abs / 1000).slice(0, 8)) L.push('  ' + JSON.stringify(x).slice(0, 220)); }
+  if (T.rec && T.rec.summary) { const s = T.rec.summary; L.push(''); L.push(`REC (src/diag/rec.js): ${s.frames} frames, ${s.fps} fps, stutters ${s.stutters}`); const w = {}; for (const x of (T.rec.stutters || []).filter(x => x.t >= T.t0abs / 1000)) w[x.why] = (w[x.why] || 0) + 1; L.push('  stutter causes: ' + JSON.stringify(w)); for (const x of (T.rec.stutters || []).filter(x => x.t >= T.t0abs / 1000).slice(0, 8)) L.push('  ' + JSON.stringify(x).slice(0, 220)); }
   if (m.errors.length) L.push('PAGE ERRORS: ' + m.errors.join(' | '));
   const txt = L.join('\n'); fs.writeFileSync(path.join(dir, 'summary.txt'), txt + '\n'); return txt;
 }

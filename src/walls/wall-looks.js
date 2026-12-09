@@ -1,9 +1,9 @@
-// Named stretches of the map's walls and fences whose real look is known from photos. The map gives a line and a guessed height (tools/fences.py), and src/fence-walls.js finishes the
+// Named stretches of the map's walls and fences whose real look is known from photos. The map gives a line and a guessed height (tools/fences.py), and src/walls/fence-walls.js finishes the
 // ones beside a street by chance, so some monument fronts stood behind a blank wall where there is an open railing, a low wall with a railing or a balustrade. This list changes only
 // what is drawn along those lines: every piece keeps the line, the height, the kind and the flag that decide how it collides and breaks. Nothing else in the city is touched.
-// src/fences.js draws a piece with a `look`:
+// src/walls/fences.js draws a piece with a `look`:
 //   h     height of the masonry above the ground (m); bare: no masonry at all (an open fence or a gate)
-//   th    its thickness; ly the texture layer (src/wall-paint.js); col its colour
+//   th    its thickness; ly the texture layer (src/walls/wall-paint.js); col its colour
 //   rail  a panel on top of the masonry (or on the ground): s the style (0 dark railing, 2 grey lattice), h its height
 //   balus a stone balustrade on the masonry: h its height (balusters under a coping)
 //   pier  stone pillars: every n pieces and at both ends of the stretch; h above the ground, w the side
@@ -85,7 +85,7 @@ function lookOf(near, a, b) {
   return null;
 }
 
-// list: the tile's walls and fences as src/fences.js is about to build them; cut(r): the points it will build record r on (its own resampling). A record on a named line is split into
+// list: the tile's walls and fences as src/walls/fences.js is about to build them; cut(r): the points it will build record r on (its own resampling). A record on a named line is split into
 // the runs that share a look, on those same points, so every piece and its collision stay where they were. A fence panel with a look becomes a wall piece that collides and breaks as a
 // street fence does (the `fence` flag: the same speed, the same push back). Records away from the named lines come back untouched.
 export function dressWalls(list, cut) {

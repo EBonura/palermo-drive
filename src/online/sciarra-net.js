@@ -1,12 +1,12 @@
 // A Sciarra between two players online (the owner, 7 Dec 2026: "now that we have the sciarra we can have player battle!"). Mockups: https://claude.ai/artifact/4jzfN41epWjWspkiiPpQC4
 // Nothing changes on the relay: every message is a TO frame's direct field (1 to 8 bytes, only to a player near enough to be held), like the drinks (4 to 7) and the bumps (8).
-// Old clients drop these first bytes as bad frames. The challenge and its answer live here; the fight's own messages (HIT, OUCH, PAC, KO) are src/sfida.js's (pvpIn).
+// Old clients drop these first bytes as bad frames. The challenge and its answer live here; the fight's own messages (HIT, OUCH, PAC, KO) are src/sciarra/sfida.js's (pvpIn).
 //   CHAL  [16, id, pacienza, wins, losses]   challenger -> other: the card top left, with the record
 //   ACC   [17, id, pacienza, wins, losses]   the yes
 //   START [18, id, x lo, x hi, z lo, z hi, axis]   the challenger found the ring: centre in half metres (int16), axis in 256ths of a turn. Each side then frames it from where its camera has room
 //                                                  (the other side starts from the axis turned round, so where both cameras fit each stands on the other's far mark)
 //   NO    [19, id, why]                       no thanks (0), busy (1), too far (2), no room for a ring (3), not on foot (4)
-// Each game counts its own Pacienza and judges its own parries (src/sfida.js). No money for a win against a player (no farming); the record is kept (src/mossi.js pvpRecord).
+// Each game counts its own Pacienza and judges its own parries (src/sciarra/sfida.js). No money for a win against a player (no farming); the record is kept (src/sciarra/mossi.js pvpRecord).
 // All the Sicilian lines are DRAFTS (Cademia Siciliana check).
 import { PVP, PLAYER } from '../sciarra/sfida-rules.js';
 import { perks } from '../sciarra/skills.js';

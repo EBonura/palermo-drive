@@ -1,4 +1,4 @@
-// Clouds: fair-weather cumulus over Palermo that the lapa can fly up to, over and through (the wings, src/vehicle-air.js).
+// Clouds: fair-weather cumulus over Palermo that the lapa can fly up to, over and through (the wings, src/player/vehicle-air.js).
 //
 //   const clouds = createClouds({ scene, renderer, camera, sky, sun, hemi, game, SUN_DIR });
 //   clouds.update(dt)        // every frame, after dayNight.update and once the camera is placed, before the frame is drawn
@@ -7,7 +7,7 @@
 // The idea is the one of pmndrs drei-vanilla's Cloud (MIT, github.com/pmndrs/drei-vanilla, src/core/Cloud.ts): every cloud is a cluster of soft
 // camera-facing textured quads, all of them in one instanced draw, sorted far to near. Nothing of its code is copied: here the quads face the camera
 // in the vertex shader (the CPU only writes a centre and a size per puff), the puff texture is made at load (no fetch, the build's CSP stays as it is),
-// and the lighting reads what src/daynight.js has already put on the sun, the hemisphere light and the fog, so the clouds follow the clock without a
+// and the lighting reads what src/environment/daynight.js has already put on the sun, the hemisphere light and the fog, so the clouds follow the clock without a
 // clock of their own: white and grey by day, warm at sunrise and sunset, moonlit grey-blue at night with a little of the city's orange from below.
 //
 // The sky: Palermo is mostly clear, with scattered small cumulus that grow over the mountains of the Conca d'Oro and shrink over the sea. The field is
@@ -22,9 +22,9 @@
 // Their shadows: every cloud darkens the sun's direct light on the ground where the sun projects it, so the patches move with the wind, lie
 // further from their cloud the lower the sun is, stretch out in the morning and evening and fade with the sun at dusk. The footprints are painted
 // on the CPU into a small top-down texture (below, 'the shadows on the ground'), and the lit materials multiply the sun's light by one lookup in it
-// (src/daynight.js for the standard materials, src/sea.js, src/pedestrians.js). ?clouds=off leaves the lookup out of every shader.
+// (src/environment/daynight.js for the standard materials, src/environment/sea.js, src/streetlife/pedestrians.js). ?clouds=off leaves the lookup out of every shader.
 //
-// The weather (src/weather.js, WX) sets how many there are: each cloud has a rank, and shows as the coverage passes it, growing as it fades in. The 84
+// The weather (src/environment/weather.js, WX) sets how many there are: each cloud has a rank, and shows as the coverage passes it, growing as it fades in. The 84
 // as shipped are ranked 0 to 0.85 (the four over the mountains first: a clear day keeps a little build-up there), so coverage 1 is the sky as it was;
 // EXTRA more, ranked above 1, come in for an overcast or rainy sky, which also makes them bigger and greyer underneath.
 import * as THREE from 'three';
@@ -37,7 +37,7 @@ const SEED = 0x5a1e4d07;
 const TILE = 20000;                           // the wrapped field (m)
 const FADE0 = 8000, FADE1 = 9600;             // clouds fade out between these (horizontal distance), before the wrap at 10 km
 const LOD0 = 3500, LOD1 = 5500;               // between these a cloud lets its smaller puffs go and the body puffs grow to fill in (far away they are a few pixels)
-const NCLOUD = 84, EXTRA = 76, MAXP = 1600;   // clouds in the field as shipped; more for a grey sky (src/weather.js); puff slots (the veil included)
+const NCLOUD = 84, EXTRA = 76, MAXP = 1600;   // clouds in the field as shipped; more for a grey sky (src/environment/weather.js); puff slots (the veil included)
 const WIND = new THREE.Vector2(0.92, 0.39).multiplyScalar(4);   // m/s, towards the east-south-east
 const STRIDE = 12;                            // floats per instance: x y z r | base top alpha veil | rotation variant (spare) unfaded
 const VEIL_D = 9000;                          // the sky veil's distance ahead of the camera while inside a cloud
@@ -198,7 +198,7 @@ shTex.needsUpdate = true;
 export const CLOUD_U = { uCloudTex: { value: shTex }, uCloudBox: { value: new THREE.Vector4(0, 0, 1 / SPAN, 1 / SPAN) }, uCloudL: { value: new THREE.Vector4(0, 0, 0, 0) } };
 export const CLOUD_GLSL = `
 uniform sampler2D uCloudTex; uniform vec4 uCloudBox; uniform vec4 uCloudL;
-float cloudSun(vec3 p) {   // the share of the sun that gets past the clouds to world point p (src/clouds.js); call it only when uCloudL.z > 0
+float cloudSun(vec3 p) {   // the share of the sun that gets past the clouds to world point p (src/environment/clouds.js); call it only when uCloudL.z > 0
   vec2 c = texture2D(uCloudTex, (p.xz - p.y * uCloudL.xy - uCloudBox.xy) * uCloudBox.zw).rg;
   float mid = c.g * 2040.0;
   return 1.0 - uCloudL.z * c.r * smoothstep(mid + 60.0, mid - 60.0, p.y);
@@ -298,7 +298,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
     if (game.state !== 'pause') drift += dt;
     if (!on) return;
     const cam = camera.position, t = game.time || {}, night = t.night || 0;
-    // -- colours, from what src/daynight.js put on the lights this frame (linear). The direct light is the sun by day and the moon at night (SUN_DIR).
+    // -- colours, from what src/environment/daynight.js put on the lights this frame (linear). The direct light is the sun by day and the moon at night (SUN_DIR).
     U.uL.value.copy(SUN_DIR);
     _c.copy(sun.color).multiplyScalar(sun.intensity * 0.55 * (1 - 0.55 * night));   // moonlit, but faint
     const sat = lerp(0.35, 1, Math.max(ss(0.45, 0.1, SUN_DIR.y), night));   // the game's sun is golden all day: high up the clouds read white, low (morning, evening) they take its colour
@@ -316,7 +316,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
     const ei = inside * inside * (3 - 2 * inside), hidden = 2.3 / lerp(scene.fog.density, IN_FOG, ei * ei);   // past this the fog (last frame's, inside a cloud) leaves nothing of a puff to see
     const qk = MAXP <= 1024 ? 1024 : 2048, dx0 = WIND.x * drift, dz0 = WIND.y * drift;
     // Only the clouds the camera can see are written: a cloud whose every quad lies outside a cone round the view gives no puff (the GPU would clip them all, after the
-    // CPU had placed, sorted and uploaded them). The cone is the screen's corner plus 17 degrees, more than the camera turns after this (the drunk wobble, src/drunk.js).
+    // CPU had placed, sorted and uploaded them). The cone is the screen's corner plus 17 degrees, more than the camera turns after this (the drunk wobble, src/streetlife/drunk.js).
     camera.getWorldDirection(_v);
     const cone = Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.sqrt(1 + camera.aspect * camera.aspect)) * 1.05 + 0.3, coneC = Math.cos(cone), coneS = Math.sin(cone), coneOn = cull && cone < 1.5;
     rr = (rr + 1) % clouds.length;
@@ -437,7 +437,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
   }
   function shadows(night) {
     // by day only: gone as the sun gets low (they stretch kilometres away from their clouds by then) and before the moon takes over the light
-    const k = SH_K * WX.shK * ss(0.07, 0.2, SUN_DIR.y) * ss(0.02, 0, night), L = CLOUD_U.uCloudL.value;   // (less sun under a grey sky: weaker patches, src/weather.js)
+    const k = SH_K * WX.shK * ss(0.07, 0.2, SUN_DIR.y) * ss(0.02, 0, night), L = CLOUD_U.uCloudL.value;   // (less sun under a grey sky: weaker patches, src/environment/weather.js)
     if (k <= 0) { L.z = 0; shAll = true; return; }   // nothing to paint at night: a whole picture at once when the sun is back
     const cam = camera.position;
     if (Math.abs(cam.x - PIC.cx) + Math.abs(cam.z - PIC.cz) > 2000) shAll = true;   // a teleport: the picture round the old place is no use
@@ -454,7 +454,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
     L.set(SHOW.lx, SHOW.lz, k, 0);
   }
 
-  // compiled now, while the game loads, like the night materials (src/daynight.js)
+  // compiled now, while the game loads, like the night materials (src/environment/daynight.js)
   try { geo.instanceCount = 1; renderer.compile(mesh, camera, scene); geo.instanceCount = 0; } catch (e) { console.warn('[clouds] not compiled ahead', e); }
 
   return {

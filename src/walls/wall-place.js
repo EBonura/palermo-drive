@@ -1,4 +1,4 @@
-// Where the mapped walls of a tile really stand, before src/fence-walls.js finishes them. Most walls come from the Regione Siciliana CTR survey (tools/fences.py), which
+// Where the mapped walls of a tile really stand, before src/walls/fence-walls.js finishes them. Most walls come from the Regione Siciliana CTR survey (tools/fences.py), which
 // draws every "muro divisorio" as a line with no height; tools/fences.py gave each one 1.8 to 2.6 m. That is right for the wall round a yard, and wrong for most of what
 // the survey draws inside a public space: in Piazza Magione (photos: Commons "Piazza magione Palermo.jpg", "Piazza Magione.jpg") the survey's walls are the tufa kerbs of
 // the raised lawn beds, knee high, and the game stood them up as 2.5 m walls across the lawn. Three rules, on the mapped walls only (kinds w and d; fences, rails,
@@ -95,7 +95,7 @@ export function placeWalls(list, ctx, stats) {
     if (stats) { stats[why] = (stats[why] || 0) + 1; stats[why + 'M'] = (stats[why + 'M'] || 0) + L; }
     if (why === 'bed') {
       const u = hash(Math.round(p[0] / 40), Math.round(p[1] / 40));   // the beds of one square alike
-      out.push({ ...r, k: 'k', bk: 'w', bed: 1, h: Math.round((0.4 + 0.25 * u) * 100) / 100 });   // tufa kerb of the bed, breaks as a low wall (src/fences.js breakSpeed 'w' under 1.6 m)
+      out.push({ ...r, k: 'k', bk: 'w', bed: 1, h: Math.round((0.4 + 0.25 * u) * 100) / 100 });   // tufa kerb of the bed, breaks as a low wall (src/walls/fences.js breakSpeed 'w' under 1.6 m)
     }
   }
   return changed ? out : list;

@@ -1,8 +1,8 @@
 // Senzu cìvicu: small acts of bad civic behaviour that turn up on a street near the player, anywhere in the city, to be put right on foot with the Cafuḍḍa (the owner, 5 December 2026:
-// "punish bad behaviours: rubbish thrown in the street, the man in triple file, the monopattino on the pavement"). An encounter in the world like the roadworks (src/job-roadworks.js):
+// "punish bad behaviours: rubbish thrown in the street, the man in triple file, the monopattino on the pavement"). An encounter in the world like the roadworks (src/jobs/job-roadworks.js):
 // no call, no route. Design: the "On-foot civic missions" doc of the project.
 //
-// Rhythm: as often as the phone calls of the drive (src/mission-director.js: first at 15 s, then 40 s of free driving; the owner, 6 Dec 2026): the first offence 15 to 20 s into free roam, then one every 35 to 45 s, one alive at a time, never while a job or event runs. The type comes from a shuffled deck (never the same
+// Rhythm: as often as the phone calls of the drive (src/jobs/mission-director.js: first at 15 s, then 40 s of free driving; the owner, 6 Dec 2026): the first offence 15 to 20 s into free roam, then one every 35 to 45 s, one alive at a time, never while a job or event runs. The type comes from a shuffled deck (never the same
 // twice running); a type that finds no place near the player gives its turn to the next card. It is placed 110 to 260 m away, ahead of the player where it can be, and is marked with a red "!"
 // over the offender (visible from far) and a pin on the minimap. It ends by itself after EXPIRE seconds, or when the player is FAR_OUT metres away: nothing is lost.
 //
@@ -11,12 +11,12 @@
 //                bag in hand it bursts over him (the bonus). Slapped without it, he goes back and picks it up himself.
 //   tripla       a car of the traffic stops in the lane with its hazards on, the driver walks off to have a coffee. Slap the car: from the Timpulata on it flies (basic pay); with the Buaffa it only
 //                rocks and the driver comes running. Slap the driver (the bonus): he runs to his car and drives off.
-//   monopattino  a rider on the pavement, twice as fast as the others and with no slowing for people (src/traffic.js v.reckless). Stand in his way and slap him off it: the scooter stays behind.
-// The picciotti (src/brawl.js): each one slapped out cold is counted on a toast, and beating every one a hunt needs ends it ('pd-gang-beaten', src/danger.js) with a purse.
+//   monopattino  a rider on the pavement, twice as fast as the others and with no slowing for people (src/traffic/traffic.js v.reckless). Stand in his way and slap him off it: the scooter stays behind.
+// The picciotti (src/sciarra/brawl.js): each one slapped out cold is counted on a toast, and beating every one a hunt needs ends it ('pd-gang-beaten', src/city/danger.js) with a purse.
 //
 // Rules: the offender, his bag and his car are fair game, their slaps send no 'pd-chaos' (no police heat, no quarter score). Hitting someone else of the crowd while an offence is near ends it:
 // the offender gets away. Slap an offender twice more after he has given in and a vigile writes the player a fine. Nobody is hurt: stars, an arc, a boing, and up again.
-// Pay: final euro of the card (base numbers times PAY_X of src/economy.js), through 'pd-fare'. Events for the goals and secrets: 'pd-civic' { type, bonus, clean } and 'pd-picciotto-ko' { n, need }.
+// Pay: final euro of the card (base numbers times PAY_X of src/progress/economy.js), through 'pd-fare'. Events for the goals and secrets: 'pd-civic' { type, bonus, clean } and 'pd-picciotto-ko' { n, need }.
 // Words: Palermitan DRAFTS for the owner, written to assets/ORTOGRAFIA.md. Test link: ?civic=munnizza|tripla|monopattino asks for one a second into the drive and again twice a second until it is made: 30 to 70 m away, or for the vehicles anywhere within reach (a car of the traffic is stopped wherever it is when no street fits).
 import * as THREE from 'three';
 import { strikeHooks, aroundHooks } from './civic-hook.js';
@@ -26,7 +26,7 @@ import { garage } from '../garage/garage.js';
 import { PAY_X } from '../progress/economy.js';
 import { dangerAt, areaAt } from '../city/danger.js';
 import { nearAlbero, QUIET_R } from '../landmarks/albero-falcone.js';
-const ALBERO_KEEP = QUIET_R + 30;   // no offence starts this close to the Albero Falcone (src/albero-falcone.js), and one that comes within QUIET_R + 5 of it is called off
+const ALBERO_KEEP = QUIET_R + 30;   // no offence starts this close to the Albero Falcone (src/landmarks/albero-falcone.js), and one that comes within QUIET_R + 5 of it is called off
 
 const FIRST = [15, 20], EVERY = [35, 45], NEAR = [110, 260], TEST_NEAR = [30, 70], LOOSE = [80, 320], TEST_LOOSE = [8, 260], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35;
 const PAY = { munnizza: [3, 3], tripla: [3, 5], monopattino: [4, 2] };   // [basic, bonus] before PAY_X
@@ -112,7 +112,7 @@ export default function setup(X) {
     bits.instanceMatrix.needsUpdate = true;
   }
 
-  // ------------------------------------------------------------------ people: spawn, say, and the slap's flight (as the picciotti fly, src/brawl.js)
+  // ------------------------------------------------------------------ people: spawn, say, and the slap's flight (as the picciotti fly, src/sciarra/brawl.js)
   const ids = new Set();
   const vOf = new Map();   // the look each one was spawned with: the Sciarra brings the offender back as its foe
   const spawn = (v, x, z) => { const id = peds.spawnScripted(v, x, z); if (id > 0) { ids.add(id); vOf.set(id, v); } return id; };
@@ -410,7 +410,7 @@ export default function setup(X) {
     return o;
   }
 
-  // ================================================================== the picciotti: counted when slapped out cold (src/brawl.js), a purse when the hunt is beaten
+  // ================================================================== the picciotti: counted when slapped out cold (src/sciarra/brawl.js), a purse when the hunt is beaten
   addEventListener('pd-picciotto-ko', e => { const d = e.detail || {}; hud.toast(T('Picciuattu KO', 'Picciotto down'), `${d.n} / ${d.need}`); });
   addEventListener('pd-gang-beaten', () => {
     const lv = dangerAt(car.x, car.z), purse = PURSE[Math.max(0, lv - 1)] || 5;
@@ -421,7 +421,7 @@ export default function setup(X) {
     hud.burst?.();
   });
 
-  // ================================================================== the tick (every frame, src/missions.js)
+  // ================================================================== the tick (every frame, src/events/missions.js)
   const tick = (dt, idle) => {
     stepFlights(dt); stepBits(dt);
     const o = cur;
@@ -452,8 +452,8 @@ export default function setup(X) {
     }
   };
   // ------------------------------------------------------------------ as a call, like every driving job (the owner, 6 Dec 2026: "they should use the same exact modal as driving missions",
-  // "the navigation should guide you there and when you slap the sciarra starts automatically"). The card shows the offence in the player's own words, no caller (src/call-card.js, also on foot: src/mission-director.js foot types);
-  // answered, the route leads to the offender (X.guide, the minimap line, the marks on the road) with the job card on the HUD, and slapping the offender opens a Sciarra (src/sfida.js
+  // "the navigation should guide you there and when you slap the sciarra starts automatically"). The card shows the offence in the player's own words, no caller (src/jobs/call-card.js, also on foot: src/jobs/mission-director.js foot types);
+  // answered, the route leads to the offender (X.guide, the minimap line, the marks on the road) with the job card on the HUD, and slapping the offender opens a Sciarra (src/sciarra/sfida.js
   // 'pd-sfida-want'): win it and the job pays as before. The offence is made when the call rings, out of sight 110 to 260 m away, and taken away if the call is not answered.
   let offered = null, ev = null;
   const slot = { id: 'civic:1', kind: 'civic', sub: 'civic', name: 'Senzu cìvicu', x: 0, z: 0, dx: 0, dz: 1, w: 6, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null,
@@ -492,7 +492,7 @@ export default function setup(X) {
       o.called = true; ev = { o, t: 0, gx: o.x, gz: o.z, done: 0, marker: X.addMarker?.(o.x, o.z, '#ff3b30', 8, 'target') || null };
       if (pin) { X.dropMarker?.(pin); pin = null; }
       X.setPhase?.('run'); X.guide.to(o.x, o.z);
-      dispatchEvent(new CustomEvent('pd-police-quiet', { detail: { on: true } }));   // no chase while the job runs (src/police.js)
+      dispatchEvent(new CustomEvent('pd-police-quiet', { detail: { on: true } }));   // no chase while the job runs (src/police/police.js)
     },
     update(dt) {
       if (!ev) return;

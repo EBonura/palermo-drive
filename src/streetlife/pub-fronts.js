@@ -1,10 +1,10 @@
-// Drawn fronts of the pubs (src/pubs.js places them on the real facade). Everything is procedural: a canvas texture for the wall of the ground floor and
+// Drawn fronts of the pubs (src/streetlife/pubs.js places them on the real facade). Everything is procedural: a canvas texture for the wall of the ground floor and
 // for each sign, a handful of vertex-coloured solids (frames, lanterns, air-conditioners, bins) merged into one mesh, additive glow sprites. About 6 draw
-// calls and 1 to 3 MB of texture per venue, and a venue is only visible within a few hundred metres (src/pubs.js hides the rest).
+// calls and 1 to 3 MB of texture per venue, and a venue is only visible within a few hundred metres (src/streetlife/pubs.js hides the rest).
 //
 // Frame of a front: origin on the wall at the pavement under the door, +x to the right as seen from the street, +y up, +z out into the street.
 //   buildFront(kind) -> { group, update(night 0..1, open bool, t seconds), dispose() }
-//   buildFrontIter(kind) is the same as a generator that yields after each painted canvas, so that src/pubs.js can build a front a few milliseconds a frame (docs/PERF.md, pub fronts)
+//   buildFrontIter(kind) is the same as a generator that yields after each painted canvas, so that src/streetlife/pubs.js can build a front a few milliseconds a frame (docs/PERF.md, pub fronts)
 //   The canvases share one random stream (rnd): they are painted in the order of the code, and a front is built whole before the next one starts, so the picture does not depend on the slicing.
 // The photos these are drawn from are listed in docs/pubs.md (reference only, nothing is copied from them).
 import { SHARE } from '../core/mat-share.js';
@@ -567,7 +567,7 @@ function* buildSanlorenzo() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Dal polacco
-// Via Corrado Lancia 40 (Olivuzza), invented on the owner's request (a friend's in-joke, src/pub-places.js): no photos, so it is drawn as the ground floor of the
+// Via Corrado Lancia 40 (Olivuzza), invented on the owner's request (a friend's in-joke, src/streetlife/pub-places.js): no photos, so it is drawn as the ground floor of the
 // 1960s palazzine of the street, grey stone slabs to 1 m and pale render above, kept under the first-floor balconies of the tile building (about 3.8 m). The pub has one shop opening under a roller-shutter box,
 // a white board with DAL POLACCO in deep red over a red band (the Polish colours, the only nod), a glazed door and window on a warm room; on its left the portone of the
 // palazzo with the number 40 and the intercom (the friend lives upstairs), on its right a neighbour's grey garage shutter. White plastic tables, a chalkboard, crates.

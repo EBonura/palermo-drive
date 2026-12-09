@@ -196,7 +196,7 @@ async function scene(id, cpu) {
   const allocs = new Map(); let bytes = 0;
   (function walk(n) { const cf = n.callFrame, k = `${cf.functionName || '(anon)'} [${short(cf.url && cf.url.includes(appFile) ? moduleAt(cf.lineNumber)[1] : (cf.url ? 'other' : '(native)'))}]:${cf.lineNumber + 1}`; allocs.set(k, (allocs.get(k) || 0) + n.selfSize); bytes += n.selfSize; n.children.forEach(walk); })(heap.head);
   R.alloc = { kbPerSec: +(bytes / 1024 / allocS).toFixed(0), kbPerFrame: +(bytes / 1024 / Math.max(1, allocFrames)).toFixed(1), top: [...allocs].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, v]) => [k, +(v / 1024 / allocS).toFixed(1)]) };
-  // the tile build steps that took over 6 ms on the main thread, by stage (src/world.js keeps the last 40)
+  // the tile build steps that took over 6 ms on the main thread, by stage (src/city/world.js keeps the last 40)
   R.slowSteps = await page.evaluate(() => { const m = {}; for (const [ms, , st] of window.game.world.stats().slow || []) { const q = m[st] || (m[st] = { n: 0, worst: 0 }); q.n++; if (ms > q.worst) q.worst = ms; } return m; });
   R.heapMB = await page.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
   R.errors = errs;

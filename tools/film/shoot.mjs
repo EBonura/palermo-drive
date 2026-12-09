@@ -20,7 +20,7 @@ await p.setViewport({ width: Math.round(size / zoom), height: Math.round((shot.h
 p.on('pageerror', e => errs.push(e.message.slice(0, 200)));
 // the held clock: until hold() the page runs in real time through these wrappers; after it, time and animation frames move only when step() says so
 await p.evaluateOnNewDocument(() => {
-  window.__megas = []; window.__megaTap = (x, z, nx, nz, name) => window.__megas.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(nx * 100) / 100, Math.round(nz * 100) / 100, name]);   // src/props.js reports its big rubbish heaps: a shot can look for one
+  window.__megas = []; window.__megaTap = (x, z, nx, nz, name) => window.__megas.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(nx * 100) / 100, Math.round(nz * 100) / 100, name]);   // src/props/props.js reports its big rubbish heaps: a shot can look for one
   const realNow = performance.now.bind(performance), realRAF = window.requestAnimationFrame.bind(window), d0 = Date.now() - performance.now();
   let held = false, vt = 0, q = [], id = 0;
   const now = () => held ? vt : realNow();
@@ -124,7 +124,7 @@ const frame = (t, grab) => p.evaluate((ks, ms, grab, hud) => {
   return grab && !hud ? window.game.renderer.domElement.toDataURL('image/jpeg', 0.95) : null;
 }, keysAt(t), 1000 / fps, grab, !!shot.hud);
 const pre = Math.round((shot.preroll ?? 1) * fps), n = Math.round(shot.seconds * fps), t0 = Date.now();
-// the clips have no sound: the game's own sound events (src/sfx.js, src/vehicle-audio.js) are logged with the clip's time, for the edit to lay a sound on each (sfx-<frames dir>.json beside it)
+// the clips have no sound: the game's own sound events (src/audio/sfx.js, src/player/vehicle-audio.js) are logged with the clip's time, for the edit to lay a sound on each (sfx-<frames dir>.json beside it)
 await p.evaluate(() => { window.__sfxLog = []; window.__filmN = 0; window.__sfxTap = (n, k) => window.__sfxLog.push([window.__filmN, n, Math.round(k * 100) / 100]); });
 for (let i = -pre; i < n; i++) {
   const url = await frame(i / fps, i >= 0);

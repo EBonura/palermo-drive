@@ -1,5 +1,5 @@
 // Ground guide: big solid chevrons on the road ahead that show the way to the next objective, along the route the minimap draws (mapRoute: a mission's, pink; followRoute:
-// a player we follow, blue). With the turn sign (src/turn-sign.js) they replaced the arrow over the lapa. One instanced quad per mark, laid flat on the ground every
+// a player we follow, blue). With the turn sign (src/guide/turn-sign.js) they replaced the arrow over the lapa. One instanced quad per mark, laid flat on the ground every
 // SPACING metres from a little ahead of the lapa, faded in and out at both ends. The chase camera is low, so a mark has to be about as wide as the street's lane and a
 // half to be seen on either side of the lapa.
 //   createGroundGuide({ scene, car, groundY, routes: [[route, colour], ...] }) -> { update(dt), mesh }
@@ -49,7 +49,7 @@ export function createGroundGuide({ scene, car, groundY, heightAt = groundY, rou
   // The marks stand still on the road: at every SPACING metres of the route counted from its start (not from the car), so driving on only
   // brings new ones in ahead and lets the passed ones fade; the wave of light runs over them in the direction to go.
   const P = { x: 0, z: 0, dx: 0, dz: 1, ok: false };
-  function carS(route) {   // how far along the route the car is (route.i0, .px/.pz: its place on it, src/route-guide.js)
+  function carS(route) {   // how far along the route the car is (route.i0, .px/.pz: its place on it, src/guide/route-guide.js)
     let s = 0; const i0 = Math.min(route.i0 || 0, route.length - 1);
     for (let i = 1; i < i0; i++) s += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]);
     if (i0 > 0) s += Math.hypot(route.px - route[i0 - 1][0], route.pz - route[i0 - 1][1]);

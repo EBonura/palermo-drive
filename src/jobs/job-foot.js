@@ -1,8 +1,8 @@
 // On foot, beyond the slap (the owner's friends, 5 December 2026: "posso andare davanti al pub e vedere il personaggio che si beve la birra", "a Monte Pellegrino di notte a piedi dove ci sono
 // le coppiette, e rompergli le scatole bussando sulla macchina"). A job module of the director only for its tick hook (docs/missions-director.md): nothing rings.
 //
-// A pint at the pub: a drink had on foot at a pub's door (src/drunk.js sends 'pd-drink' { id, foot }) shows a pint in the player's hand going up to the mouth, and someone of the crowd
-//   outside raises a glass. The drink itself, its price and the drunk picture are src/drunk.js's own, as from the driver's seat.
+// A pint at the pub: a drink had on foot at a pub's door (src/streetlife/drunk.js sends 'pd-drink' { id, foot }) shows a pint in the player's hand going up to the mouth, and someone of the crowd
+//   outside raises a glass. The drink itself, its price and the drunk picture are src/streetlife/drunk.js's own, as from the driver's seat.
 // The steamed-up cars of Monte Pellegrino: after dark, on the mountain's roads (higher than HIGH metres within PELL_R of the mountain), two or three cars stand at the roadside with the engine
 //   off, rocking gently, puffs of steam rising and a little heart over the roof. Nothing inside is ever shown. Walk up and slap the car (the Cafuḍḍa knocks on the window): knock knock, the
 //   rocking stops, a voice from inside shouts, and then one of three things: the car leaves in a hurry, the driver gets out in a vest and chases you a little way, or (rarely) a nonna's voice

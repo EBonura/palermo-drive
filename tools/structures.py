@@ -2,14 +2,14 @@
 
 OSM marks them on the road way itself (bridge=yes|viaduct|movable, tunnel=yes, layer), so each way is one structure with a centreline.
 What tiles.py did with them before: nothing but a `br`/`tn` flag on the road (tunnels vanished from the street layers, bridges were
-road draped over whatever the ground model said). Here every structure becomes a record the runtime (src/bridges.js) builds:
+road draped over whatever the ground model said). Here every structure becomes a record the runtime (src/roads/bridges.js) builds:
 
   {id, k: 'b'|'t', p: [x,z,...] centreline, w: deck width, cw: carriageway width, ly: layer, n: name, hw: highway kind,
    rv: [[x,z,...], ...] river lines near the deck (bridges only), rw: river width, rf: per river vertex the lowest ground across the valley floor (the line cut into <= 8 m pieces by the bake), dep: metres from the deck down to the river bed,
    ov: 1 when the bridge goes over another road (a flyover: ramps and clearance instead of a trench), oc: metres along the deck where the lower roads cross under it, ud: for every crossing {s, w: the lower road's width, c: metres along p to the crossing, p: its line round the crossing, f: the ground under p (add_heights)},
    xc: (tunnels) [[metres along p, width along p], ...] of the surface roads that cross over it, xg: per crossing the lowest ground round it (add_heights),
-   ap: (tunnels with xc) [start, end]: the road leaving each mouth, outward, AP_LEN m [x,z,...] (src/bridges.js sinks it into a ramp where the tunnel has to go deeper to pass under a road),
-   pg: (tunnels) the ground along p every PG_STEP m of its length (and at its end), ag: (tunnels with ap) the ground under every vertex of ap (add_heights): what src/bridges.js
+   ap: (tunnels with xc) [start, end]: the road leaving each mouth, outward, AP_LEN m [x,z,...] (src/roads/bridges.js sinks it into a ramp where the tunnel has to go deeper to pass under a road),
+   pg: (tunnels) the ground along p every PG_STEP m of its length (and at its end), ag: (tunnels with ap) the ground under every vertex of ap (add_heights): what src/roads/bridges.js
    reads to tell the open cutting from the covered part and how deep the floor has to go, whichever tiles have loaded,
    ow: 1 one-way, f: 1 footway}
 
@@ -27,7 +27,7 @@ RIVER_WINDOW = 200.0      # metres of river line kept each side of the deck
 MIN_BRIDGE = 12.0         # shorter bridges (culverts, gutters) are not built
 MIN_TUNNEL = 20.0
 # Tunnels whose road the photos show open and at ground level under a flyover that OSM does not give as a bridge (the owner, 9 Dec 2026): no xc/ap, and rec.pl = 1 so that
-# src/bridges.js lays the road on the ground as a plain street instead of digging 7 m under the crossing road. Keep in step with AT_GRADE in src/bridges.js.
+# src/roads/bridges.js lays the road on the ground as a plain street instead of digging 7 m under the crossing road. Keep in step with AT_GRADE in src/roads/bridges.js.
 AT_GRADE = {"t54177510", "t54177511"}   # Via Pietro Calandra at the Raccordo per Via Belgio, Tommaso Natale
 SIDEWALK = 1.2            # pavement each side of a vehicle deck, metres
 PARAPET = 0.5
@@ -112,7 +112,7 @@ def build_structures(structs, waterways, roads, dem=None, log=print):
                 rec.setdefault("dep", 5.0)
             elif rtree is not None:   # a flyover: another, lower road crosses it
                 inner = line.buffer(-0.5) if L > 8 else line
-                at = []   # (metres along the deck, lower road, where on it) of every road that passes under the deck (src/bridges.js lifts the deck only around these)
+                at = []   # (metres along the deck, lower road, where on it) of every road that passes under the deck (src/roads/bridges.js lifts the deck only around these)
                 for i in rtree.query(line):
                     g = rl[i]
                     if g.equals(line) or not g.crosses(line):
@@ -129,7 +129,7 @@ def build_structures(structs, waterways, roads, dem=None, log=print):
                         if oc and s - oc[-1] <= 6.0:
                             continue
                         oc.append(round(s, 1))
-                        # the lower road sinks a little under the deck, so that the deck needs to climb less (DIP in src/bridges.js): its line round the crossing
+                        # the lower road sinks a little under the deck, so that the deck needs to climb less (DIP in src/roads/bridges.js): its line round the crossing
                         g, lrec = rl[i], lower[i][0]
                         # the lower road must pass well clear of both ends of the deck: the approach road there stays on the ground, and a dip that reached it would leave the deck end standing in the air
                         if not lrec.get("br") and min(g.distance(Point(line.coords[0])), g.distance(Point(line.coords[-1]))) >= lrec["w"] / 2 + DIP_CLEAR:
@@ -182,7 +182,7 @@ def approach(line, end, rl, rtree, mouths=()):
     """The road out of a tunnel mouth (end 0: the start of `line`, 1: its end), outward, AP_LEN m with a vertex every AP_STEP m: the surface ways that
     join it end to end and carry on straightest (within 45 degrees), then straight on; it stops short where it reaches the mouth of another tunnel
     (Via Pietro Calandra runs under two motorway links 30 m apart: one's ramp would cut the other's roof). OSM's tunnel way is the covered part; where the tunnel has to go
-    deeper to pass under a road, the ramp down to it lies on these roads (src/bridges.js)."""
+    deeper to pass under a road, the ramp down to it lies on these roads (src/roads/bridges.js)."""
     cs = list(line.coords)
     p, q = (cs[0], cs[1]) if end == 0 else (cs[-1], cs[-2])
     unit = lambda a, b: ((a[0] - b[0]) / (math.hypot(a[0] - b[0], a[1] - b[1]) or 1.0), (a[1] - b[1]) / (math.hypot(a[0] - b[0], a[1] - b[1]) or 1.0))
@@ -256,7 +256,7 @@ def river_floor(rec, ground, step=8.0):
 
 def crossing_ground(rec, ground):
     """xg: for every road that crosses over a tunnel, the lowest ground under it within its width (plus XG_ALONG) along the tunnel and out to XG_ACROSS
-    beyond the tunnel's sides: what the tunnel has to stay under for that road to keep its ground (src/bridges.js)."""
+    beyond the tunnel's sides: what the tunnel has to stay under for that road to keep its ground (src/roads/bridges.js)."""
     line = LineString(list(zip(rec["p"][0::2], rec["p"][1::2])))
     out = []
     for s, w in rec["xc"]:
@@ -275,7 +275,7 @@ def crossing_ground(rec, ground):
 
 def tunnel_ground(rec, ground):
     """pg: the ground along a tunnel's centreline every PG_STEP m (the last sample at its end); ag: the ground under every vertex of the roads out of its
-    mouths (ap). src/bridges.js reads the open cutting, the portals and the depth of the floor from these, so they do not depend on which tiles have loaded."""
+    mouths (ap). src/roads/bridges.js reads the open cutting, the portals and the depth of the floor from these, so they do not depend on which tiles have loaded."""
     line = LineString(list(zip(rec["p"][0::2], rec["p"][1::2])))
     n = max(1, int(math.ceil(line.length / PG_STEP - 1e-6)))
     pg = [round(ground(*line.interpolate(min(line.length, k * PG_STEP)).coords[0][:2]), 2) for k in range(n + 1)]
@@ -285,7 +285,7 @@ def tunnel_ground(rec, ground):
 
 def add_heights(world_dir, structs, far_f, T, log=print):
     """After the tiles are written: y0, y1 = the ground the game will show at both ends of every structure (the tile's near grid where it
-    has one, else the manifest far grid, the same two sources src/world.js tileGround() reads), written into every tile that holds the
+    has one, else the manifest far grid, the same two sources src/city/world.js tileGround() reads), written into every tile that holds the
     record. Absolute heights in the ground's own frame (which is off by metres away from the lidar rasters, but then so is the road)."""
     import glob
     import json

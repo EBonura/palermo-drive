@@ -1,5 +1,5 @@
-// The 31 cassette tapes (src/tapes.js): Sessanta SeCunti Shorts of Dario Cascio (The Sicilian Wanderer), each at the place it talks about. lat and lon are the place itself (from the game's own place lists and
-// OpenStreetMap), not a road point: src/tapes.js finds the road beside it once the tile is there. The audio file is <id>.m4a (musicUrl, like every radio track); short is the YouTube Short id.
+// The 31 cassette tapes (src/progress/tapes.js): Sessanta SeCunti Shorts of Dario Cascio (The Sicilian Wanderer), each at the place it talks about. lat and lon are the place itself (from the game's own place lists and
+// OpenStreetMap), not a road point: src/progress/tapes.js finds the road beside it once the tile is there. The audio file is <id>.m4a (musicUrl, like every radio track); short is the YouTube Short id.
 export const TAPES = [   // id, title, short, place, lat, lon (the place), x, z (the road point, game metres: tools/tapes-bake.mjs)
   { id: 'sessanta-mose-a-mondello', title: 'Mosè a Mondello', short: 'FDz8y6Q_CTU', place: 'Mondello', lat: 38.2077898, lon: 13.3266288, x: -3035.9, z: -10175.9 },
   { id: 'sessanta-cu-t-addifenni-palermo', title: 'Cu T\'Addifenni, Palermo?', short: 'bBrRPW1RXes', place: 'Teatro Massimo', lat: 38.1199, lon: 13.3573, x: -335.4, z: -444 },

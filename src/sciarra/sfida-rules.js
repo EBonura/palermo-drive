@@ -1,8 +1,8 @@
 // The rules of a Sciarra, the street fight (the owner named it, 6 Dec 2026; design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r). The code still calls it sfida.
-// One player against one or more foes (d.foes): the more people the player slapped, the more come, and others join during the fight (src/sfida.js).
-// Pure: no three.js and no DOM, so a whole fight can be played in node. src/sfida.js puts it on the street and runs the clock.
+// One player against one or more foes (d.foes): the more people the player slapped, the more come, and others join during the fight (src/sciarra/sfida.js).
+// Pure: no three.js and no DOM, so a whole fight can be played in node. src/sciarra/sfida.js puts it on the street and runs the clock.
 //   ATB       (the owner, 6 December 2026: "Can we use an ATB?") each fighter has a time bar that fills in atb seconds; a full bar is one action.
-//             The bars belong to src/sfida.js; here are only the numbers (atb) and what happens when one fills (charge) or is spent (act).
+//             The bars belong to src/sciarra/sfida.js; here are only the numbers (atb) and what happens when one fills (charge) or is spent (act).
 //   Pacienza  what a fighter can take before giving up (nobody is hurt: they run out of patience, go down KO and walk off later)
 //   Sciatu    the player's breath, paid for the stronger moves: SCIATU_START at the start, +SCIATU_CHARGE each time the player's bar fills, at most SCIATU_MAX
 //   styles    manu beats vuci, vuci beats testa, testa beats manu; cori stands outside the circle (the player's own style for now: neutral to everything)
@@ -21,7 +21,7 @@ export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], te
 // has less dmg than a one-foe move of its cost; the chosen foe is ev.i and the others come back in ev.splash); 'self' no target, heal Pacienza back and gain Sciatu.
 // spread: a move of several hits (the Timpesta) with two or more foes standing sends hit 1 to the chosen foe, hit 2 to the next one standing, and so on round (ev.targets: each hit's foe), each hit with its own style
 // multiplier (ev.ms); with one foe, all hits on it. refill: the time bar comes back this full; need: 'ride' only with your vehicle parked by the ring;
-// line: [it, en] what the player shouts. kind: how src/sfida.js plays it (slap: steps in and slaps; trick: a feint and he stumbles; shout: rings of voice; stare; horn; breath; throw: a sock in an arc; kick: a barefoot high kick; bonk: a closed fist down on the head)
+// line: [it, en] what the player shouts. kind: how src/sciarra/sfida.js plays it (slap: steps in and slaps; trick: a feint and he stumbles; shout: rings of voice; stare; horn; breath; throw: a sock in an arc; kick: a barefoot high kick; bonk: a closed fist down on the head)
 // All names and lines are DRAFTS (Cademia Siciliana check).
 export const MOVES = {
   buaffa: { it: 'Buaffa', en: 'Buaffa', style: 'manu', cost: 0, dmg: 5, target: 'one', kind: 'slap' },
@@ -71,7 +71,7 @@ export const PLAYER = { style: 'cori', pac: 40, atb: 2.6, moves: ['buaffa', 'arr
 // every move the player can equip (four at a time)
 export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu', 'pignatello'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
 
-// blessed: the Santuzza's miracle is on (src/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
+// blessed: the Santuzza's miracle is on (src/jobs/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
 export const MAX_FOES = 4;
 export const FOE_DMG = 1.2, FOE_GROW = 0.5;   // the balance sims, 7 Dec 2026
@@ -79,12 +79,12 @@ export const FOE_DMG = 1.2, FOE_GROW = 0.5;   // the balance sims, 7 Dec 2026
 function newFoe(d, type, joined) {
   const t = TYPES[type]; if (!t) throw new Error('no such opponent: ' + type);
   const k = d.foes.length, slow = 1 + 0.5 * k;   // each more foe is slower, so a crowd is not a wall of hits (0.2 made 3 foes a wall: the balance sims)
-  // street foes grow with the player at half the rate (perks.lv: the average stat level, src/skills.js): +8% Pacienza and +7% damage a level, on top of FOE_DMG
+  // street foes grow with the player at half the rate (perks.lv: the average stat level, src/sciarra/skills.js): +8% Pacienza and +7% damage a level, on top of FOE_DMG
   const st = type !== 'rivale', L = st ? 1 + ((d.you?.perks?.lv || 1) - 1) * FOE_GROW : 1, pac = Math.round(t.pac * (1 + 0.08 * (L - 1)));   // (not another player: PvP counts its own)
   return { side: 'them', k, type, style: t.style, pac, max: pac, perks: { dmgK: st ? FOE_DMG * (1 + 0.07 * (L - 1)) : 1 }, step: k, weak: 0, atb: t.atb * slow, down: false, joined: !!joined };
 }
 export function createDuel(type, { blessed = false, foes = 1, moves = null, ride = false, types = null, perks = null, rival = null } = {}) {
-  const pk = perks || {}, pac = PLAYER.pac + (blessed ? BLESS_PAC : 0) + (pk.pac || 0);   // perks: the skill tree's (src/skills.js perks())
+  const pk = perks || {}, pac = PLAYER.pac + (blessed ? BLESS_PAC : 0) + (pk.pac || 0);   // perks: the skill tree's (src/sciarra/skills.js perks())
   const d = {
     blessed,
     type,
@@ -125,7 +125,7 @@ function settle(d, ev, def) {
   if (def.remote) return;   // another player: down only when their KO comes (they judge their own parries)
   if (def.pac <= 0) { def.down = true; ev.down = true; if (!alive(d).length) { d.over = 'you'; ev.over = 'you'; } }
 }
-// PvP messages (the first byte of a TO frame's direct field, src/online/sciarra-net.js; 4 to 7 are the drinks, 8 a bump): the fight's own, sent by src/sfida.js
+// PvP messages (the first byte of a TO frame's direct field, src/online/sciarra-net.js; 4 to 7 are the drinks, 8 a bump): the fight's own, sent by src/sciarra/sfida.js
 //   HIT [20, seq, move (index in POOL), hit1, hit2, hit3, push]  OUCH [21, seq, taken, pacienza left]  PAC [22, pacienza, max]  KO [23, why: 0 down, 1 ran, 2 left]
 export const PVP = { CHAL: 16, ACC: 17, START: 18, NO: 19, HIT: 20, OUCH: 21, PAC: 22, KO: 23 };
 // PvP: the other player's hit lands on you, as their game worked it out (hits: what each blow takes off; push: your next hit is that much softer)
@@ -192,7 +192,7 @@ function spreadAct(d, moveId, i) {
   if (!alive(d).length) { d.over = 'you'; ev.over = 'you'; }
   return ev;
 }
-// the charge of the player's own hit (src/sfida.js: tap as fast as you can, the owner 7 Dec 2026): 'gold' (charged full) and 'strong' hit harder, 'good' as is.
+// the charge of the player's own hit (src/sciarra/sfida.js: tap as fast as you can, the owner 7 Dec 2026): 'gold' (charged full) and 'strong' hit harder, 'good' as is.
 // Changes the last hit of ev and the foe's Pacienza. Returns how much changed
 export const POWER = { gold: 4, strong: 2, good: 0, weak: -3 };
 export function power(d, ev, q) {
@@ -202,7 +202,7 @@ export function power(d, ev, q) {
   settle(d, ev, foe);
   return n;
 }
-// the block of a foe's hit (src/sfida.js: tap as fast as you can while it winds up, the owner 8 Dec 2026, like the charge of your own): 'gold' (full) takes
+// the block of a foe's hit (src/sciarra/sfida.js: tap as fast as you can while it winds up, the owner 8 Dec 2026, like the charge of your own): 'gold' (full) takes
 // the Parata share and a quarter more off every hit of it, 'strong' the Parata share (half at first), 'good' nothing. Changes ev like tap(). Returns how much was blocked
 export function guard(d, ev, q) {
   if (ev.side !== 'them') return 0;

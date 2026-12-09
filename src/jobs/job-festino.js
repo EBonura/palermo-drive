@@ -2,7 +2,7 @@
 // fireworks at the Foro Italico, and the people who feel sick in the crowd, whom the lapa takes to the hospital. The owner: "tantissime persone in un posto, la santina, il sindaco sul carro che urla
 // 'viva Palermo e santa Rosalia', e devo andare a prendere i cristiani ca si sientinu male"; it goes back and forth along its route.
 // The real one (researched): the night of 14 July, from the Palazzo dei Normanni down the Cassaro (Corso Vittorio Emanuele) by the Cattedrale and the Quattro Canti, where the mayor climbs on the carro and shouts
-// "Viva Palermo e Santa Rosalia!", to Porta Felice and the Foro Italico, where there are fireworks; the road is closed to cars. The carro that stands on the Foro Italico lawn all year (src/friend-stops.js)
+// "Viva Palermo e Santa Rosalia!", to Porta Felice and the Foro Italico, where there are fireworks; the road is closed to cars. The carro that stands on the Foro Italico lawn all year (src/events/friend-stops.js)
 // is another thing and stays (its builder is private to that file, so this carro is drawn here, in the same box and cylinder style: a boat shaped float, a tall stern tower, the saint on top, bulbs).
 //
 // When it is on: from 16:00 to 06:00 game time, every day (SHARE below can bring back a draw per night, from the real day number and a seed kept in localStorage), always on the real 14 and 15 July, and always with ?festino=1 (any hour; ?time=22 for the evening). Off, nothing exists: tick()
@@ -12,14 +12,14 @@
 // Built only when the lapa is within BUILD_R of the cart and dropped beyond DROP_R: the cart (2 draws: lit parts and bulbs, merged with vertex colours), the crowd (1 draw: the cast's own sprites through
 // pedestrians.spriteCrowd, on the crowd's material and atlas, CROWD_N people on desktop, CROWD_PHONE on touch devices, positions worked out each frame from route coordinates), the
 // mayor (a scripted pedestrian attached to the deck) and a solid box round the cart and the crowd behind it. The box is four segments of walls2d that sit out of play (at FAR) until built: the grid
-// registers a segment by cell, so they are registered once in every cell along the route and then moved in place (the same way as src/rave.js and src/markets.js move theirs). The lapa never touches it
+// registers a segment by cell, so they are registered once in every cell along the route and then moved in place (the same way as src/events/rave.js and src/streetlife/markets.js move theirs). The lapa never touches it
 // and never rests in it: the procession waits while the lapa is within HOLD m of the box.
 // The fireworks (one Points object, one shared shader, no JS per frame) burst over the sea at the Foro Italico end while it is night and the lapa is within SKY_R of it.
 //
 // The job, kind 'festino': while it is on and the lapa is within CALL_R of the cart, a call rings: somebody in the crowd feels sick. The caller waits on a kerb 40 to 80 m from the cart (a side street, or
 // behind the procession); the sick person and a relative get in, then a timed run to the nearest hospital of the urgent runs (Civico, Policlinico or Villa Sofia, the ones the baked routes know), guided by
-// X.guide.to. Pay by distance times PAY_X and a tip by the time left, as the urgent runs (src/event-fares.js, whose state is private: this is a small ride of its own).
-// setup(X): called once by src/jobs.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
+// X.guide.to. Pay by distance times PAY_X and a tip by the time left, as the urgent runs (src/events/event-fares.js, whose state is private: this is a small ride of its own).
+// setup(X): called once by src/jobs/jobs.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D } from '../core/core.js';
@@ -41,7 +41,7 @@ const HOSPITALS = ['ospedale', 'policlinico', 'villasofia'];
 // ---- words
 const MAYOR = ['Viva Palermo e Santa Rosalia!', 'Long live Palermo and Santa Rosalia!'];   // the owner's line, letter for letter
 const ANSWER = ['Viva!', 'Hooray!'];
-const MIRACLE_R = 14, MIRACLE_S = 60, MIRACLE_COOL = 300;   // the Santuzza's miracle: the lapa within MIRACLE_R m of the carro gets MIRACLE_S seconds of free nitro (car.nosFreeT in src/vehicle.js), then MIRACLE_COOL seconds before the next (a design choice, to tune by playing)
+const MIRACLE_R = 14, MIRACLE_S = 60, MIRACLE_COOL = 300;   // the Santuzza's miracle: the lapa within MIRACLE_R m of the carro gets MIRACLE_S seconds of free nitro (car.nosFreeT in src/player/vehicle.js), then MIRACLE_COOL seconds before the next (a design choice, to tune by playing)
 const L = {
   miracle: ['A santuzza ti fici u miràculu!', 'Nitro infinito pi nu minutu', 'Infinite nitro for one minute'],   // the title is the owner's own words (23 Nov 2026); the subtitle is a draft
   call: [   // what the sick person shouts, and the card says (Palermitan: the owner passed these on 22 Nov 2026)
@@ -59,10 +59,10 @@ const L = {
   late: ['Ma unni stai jennu?! Stamu muriennu!', 'Where are you going?! We are dying!'],
   toast: ['U Fistinu râ Santuzza', 'Festino of Santa Rosalia'],
   toastSub: ['U carru camina pû Cassaru tutta a nuttata', 'The float walks the Cassaro all night'],
-  fare: ['Cuoissa', 'Fare'], tipQ: ['Mancia veloce', 'Speed tip'], total: ['Tutali', 'Total'],   // the owner's words of src/event-fares.js
-  timeUp: ['Tiempu finutu!', 'Time is up!'], noPay: ['I passiggeri scinnunu e un pàganu', 'The passengers get out and do not pay'],   // the owner's words of src/event-fares.js
+  fare: ['Cuoissa', 'Fare'], tipQ: ['Mancia veloce', 'Speed tip'], total: ['Tutali', 'Total'],   // the owner's words of src/events/event-fares.js
+  timeUp: ['Tiempu finutu!', 'Time is up!'], noPay: ['I passiggeri scinnunu e un pàganu', 'The passengers get out and do not pay'],   // the owner's words of src/events/event-fares.js
 };
-const LOOKS = ['nonno', 'signora', 'signora2', 'coppola', 'ragazzo', 'ragazzo2', 'borsa', 'shopper', 'teen'];   // who may be taken ill (cast ids of src/event-calls.js LOCAL_POOL)
+const LOOKS = ['nonno', 'signora', 'signora2', 'coppola', 'ragazzo', 'ragazzo2', 'borsa', 'shopper', 'teen'];   // who may be taken ill (cast ids of src/events/event-calls.js LOCAL_POOL)
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -338,7 +338,7 @@ export default function setup(X) {
   function setOn(v) {
     if (v === on) return;
     on = v;
-    dispatchEvent(new CustomEvent('pd-festino', { detail: on }));   // the carro on the Foro Italico lawn is away while this one walks (src/friend-stops.js): there is one carro
+    dispatchEvent(new CustomEvent('pd-festino', { detail: on }));   // the carro on the Foro Italico lawn is away while this one walks (src/events/friend-stops.js): there is one carro
     if (on) {
       if (!RX && !buildRoute()) { on = false; dispatchEvent(new CustomEvent('pd-festino', { detail: false })); if (X.params.has('debug')) console.warn('[festino] no route'); return; }
       C.s = clamp(S_QC + 28, S_MIN, S_MAX); C.dir = 1; C.dirVis = 1; C.pause = 0; C.k = 1; C.shoutT = 6; C.toasted = false; C.qcT = 0;

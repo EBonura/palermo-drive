@@ -183,7 +183,7 @@ export function setupGamepad({ game, car, turnFootView }) {
       }
       hold('KeyA', !car?.onFoot && ax < -0.3); hold('KeyD', !car?.onFoot && ax > 0.3);
       hold('KeyW', car?.onFoot ? ay < -0.3 : b(7)); hold('KeyS', car?.onFoot ? ay > 0.3 : b(6));
-      // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it slides the corner. That rule now lives in src/vehicle.js for every
+      // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it slides the corner. That rule now lives in src/player/vehicle.js for every
       // controller (the one brake, brakeKey there), so here LT only holds S, and Space is A's jump on foot
       hold('Space', !!car?.onFoot && a0);
       hold('ShiftLeft', car?.onFoot ? b(7) : a0); hold('KeyH', b1 && !car?.onFoot); hold('KeyF', car?.onFoot ? b(2) && !answerUp() : b(5) && !eatRB);   // RT runs on foot; A jumps
@@ -250,7 +250,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (LB) hubStep(-1); if (RB) hubStep(1);   // LB and RB always turn the tabs of the menu itself (Missioni, Garage, Autista, Mappa, Opzioni), from any screen and any focus (the owner, 5 Dec 2026)
     if (LT) tabStep(-1); if (RT) tabStep(1);   // LT and RT turn a screen's own second-level tabs (the Garage band's, the driver's sections)
   }
-  // The bar of tabs the main menu and the pause share (src/ui.js, [data-hub]): one step left or right, from any control of the screen
+  // The bar of tabs the main menu and the pause share (src/ui/ui.js, [data-hub]): one step left or right, from any control of the screen
   function hubStep(d) {
     const tabs = [...document.querySelectorAll('.pd-hubbar.on [data-hub]')].filter(e => e.offsetParent !== null);
     if (tabs.length < 2) return;

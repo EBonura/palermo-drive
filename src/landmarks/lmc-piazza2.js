@@ -1,4 +1,4 @@
-// City landmarks around Piazza Ruggero Settimo / Piazza Castelnuovo (Palermo), drawn from reference photos. Registered in src/landmarks-city.js as PIAZZA2.
+// City landmarks around Piazza Ruggero Settimo / Piazza Castelnuovo (Palermo), drawn from reference photos. Registered in src/landmarks/landmarks-city.js as PIAZZA2.
 // Reference photos (Wikimedia Commons, looked at, nothing copied, only proportions and colours read):
 //   Kursaal Biondo (w215618518, OSM name "Kursaal Biondo"): "Kursaal Biondo.jpg" (frontal from above, whole front and both end piers),
 //     "Palermo-AP-p1070702.jpg" (frontal at street level, centre bay). Read: a 22.4 m wide front of cream plaster and golden ochre stone, four piers (two wide end piers
@@ -214,4 +214,4 @@ function buildPalazzo() {
 }
 export const PALAZZO_ANGOLO = { name: 'Palazzo angolo Piazza Castelnuovo', x: -476, z: -925, radius: 40, skipIds: [], build: buildPalazzo };
 
-export const PIAZZA2 = [KURSAAL, PALAZZO_ANGOLO];   // (the Ribaudo kiosk is in src/lmc-piazza.js)
+export const PIAZZA2 = [KURSAAL, PALAZZO_ANGOLO];   // (the Ribaudo kiosk is in src/landmarks/lmc-piazza.js)

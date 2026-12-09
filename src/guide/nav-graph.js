@@ -1,4 +1,4 @@
-// The city-wide routing graph of the guide (src/route-guide.js): every drivable road of Palermo at once, baked from the world tiles by tools/nav/bake-nav.mjs into
+// The city-wide routing graph of the guide (src/guide/route-guide.js): every drivable road of Palermo at once, baked from the world tiles by tools/nav/bake-nav.mjs into
 // assets/nav/nav.bin (format there). The traffic graph only knows the tiles drawn in full detail (one or two in the centro), so before this the guide could only plan
 // inside that patch and led towards anything farther part by part; with this a route is planned once, from the car to the place, wherever both are.
 // Loaded once, on the first request (navGraph() returns null until it has arrived; it starts the download). About 430 KB over the wire, about 1 MB of typed arrays.
@@ -8,7 +8,7 @@
 // roundabouts (see decode); a change of direction at a junction costs a few metres, only enough to break ties so a route keeps to the road it is on instead of
 // zigzagging through the alleys for the same length; a pedestrian street that traffic uses still counts several times its length, so it is taken only when there is
 // no other way. The route ends at the point of the destination's road nearest the place. Every cost below is in metres (the names WRONG_S, UTURN, secs are older).
-// Closures (block / unblock): a street shut for works (src/job-roadworks.js) is left out until it opens again.
+// Closures (block / unblock): a street shut for works (src/jobs/job-roadworks.js) is left out until it opens again.
 const CLASS_V = [22, 19, 14, 12.5, 11, 9, 8, 5, 12, 12, 12, 11, 10];   // m/s by class: motorway trunk primary secondary tertiary unclassified residential living_street, the links
 const V_MAX = 1, UTURN = 40, SNAP_CAR = 45, SNAP_DEST = 160, CELL = 64;   // the costs are metres, so the A* heuristic is the straight-line distance (V_MAX 1); a U-turn counts as 40 m
 const TURN = [[30, 0], [60, 3], [120, 6], [181, 12]];   // [degrees of change at a junction, metres]: a tie-breaker, small next to any real detour

@@ -1,4 +1,4 @@
-// City landmarks, batch H: four palazzi of Palermo drawn from reference photos. Registered in src/landmarks-city.js as BATCH_H.
+// City landmarks, batch H: four palazzi of Palermo drawn from reference photos. Registered in src/landmarks/landmarks-city.js as BATCH_H.
 // Palazzo Abatellis (Via Alloro), Palazzo Mirto (Via Merlo), Palazzo Butera (Foro Italico), Palazzo Sclafani (Piazza San Giovanni Decollato). Each replaces one OSM footprint (skipIds) and stays inside it.
 // Frame of a front: origin on the ground at the middle of the front edge, +z out of the front, +x to the right seen from the street (as in the Poste model). Every front is painted per bay on tiled canvases (at most 384 px, three materials per palazzo).
 // Reference photos (Wikimedia Commons, looked at, nothing copied; proportions and colours read, then drawn procedurally):

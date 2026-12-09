@@ -1,5 +1,5 @@
 // Litter in the wind: cartaccia, newspaper pages, flyers, dry leaves and the odd shopping bag lying about the street round the player, lifted and rolled along by the gusts
-// and by the lapa going past. One InstancedMesh (one draw call) of a folded card, an atlas painted here in code in the manner of the trees' leaf cards (src/tree-detail.js):
+// and by the lapa going past. One InstancedMesh (one draw call) of a folded card, an atlas painted here in code in the manner of the trees' leaf cards (src/props/tree-detail.js):
 // soft painted shapes, no outlines. The pieces live only near the player: one that falls behind or out of reach is laid down again on the ground ahead, upwind.
 // Never in the sea (the terrain's shore rule, groundY < 1.6, and world.isLand) and never through a wall (walls2d). ?litter=off turns it off, ?litter=N sets the count.
 import * as THREE from 'three';
@@ -146,7 +146,7 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
   return {
     update(dt) {
       if (!car || !isFinite(car.x)) return;
-      const off = !!hidden?.();   // a Sciarra (src/sfida.js) has its own close camera and its ring: no litter at all while it lasts
+      const off = !!hidden?.();   // a Sciarra (src/sciarra/sfida.js) has its own close camera and its ring: no litter at all while it lasts
       im.visible = !off; if (off) return;
       if (!inited) { inited = true; P.forEach(p => place(p, true)); }
       dt = Math.min(dt, 0.05); W.t += dt;

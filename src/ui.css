@@ -94,7 +94,7 @@ html.pd-title :is(#hud, .tc) { visibility: hidden !important; }
   transition: opacity .28s ease, transform .28s ease, visibility 0s linear .28s;
 }
 .pd-screen.on { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition-delay: 0s; }
-.pd-screen.pd-gone:not(.on) :is(.pd-tap, .pd-more) { animation-play-state: paused; }   /* out of sight (src/ui.js, mk): an animation nobody sees costs a style pass on every frame of the game */
+.pd-screen.pd-gone:not(.on) :is(.pd-tap, .pd-more) { animation-play-state: paused; }   /* out of sight (src/ui/ui.js, mk): an animation nobody sees costs a style pass on every frame of the game */
 
 /* ---------- logo ---------- */
 .pd-logo { display: block; width: 100%; line-height: 0; filter: drop-shadow(0 6px 22px rgba(10,6,9,.55)); }
@@ -181,7 +181,7 @@ html.pd-title :is(#hud, .tc) { visibility: hidden !important; }
 /* Wrap camera choices to keep them readable in narrow menus. */
 .pd-row[data-opt=camera] .pd-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 72px), 1fr)); gap: clamp(2px, .5vw, 5px); }
 .pd-row[data-opt=camera] .pd-segb { padding-left: 2px; padding-right: 2px; font-size: clamp(10px, calc(var(--vh, 1vh) * 2.4), 15px); letter-spacing: .02em; }
-/* how to pin the game to the home screen (src/ui.js): a phone in a browser tab only */
+/* how to pin the game to the home screen (src/ui/ui.js): a phone in a browser tab only */
 .pd-row.pd-pin { display: none; grid-column: 1 / -1; }
 html.touch .pd-row.pd-pin:not([hidden]) { display: flex; }
 @media (display-mode: standalone), (display-mode: fullscreen) { .pd-pin { display: none !important; } }
@@ -297,7 +297,7 @@ html.touch .pd-row.pd-pin:not([hidden]) { display: flex; }
 .pd-bbars { flex: none; display: block; margin-left: 8px; opacity: .95; }
 .pd-bar[data-mode=off] .pd-bbars { opacity: .35; }
 .pd-bar[data-mode=off] .pd-btitle { opacity: .6; }
-/* While driving the bar is closed to its round button and opens into a small card: the radio's row as on the menus, and under it Opzioni and Camera (src/ui.js hudOpen). It opens like a spring,
+/* While driving the bar is closed to its round button and opens into a small card: the radio's row as on the menus, and under it Opzioni and Camera (src/ui/ui.js hudOpen). It opens like a spring,
    wide first and then down, the pieces coming in one after the other; it closes quicker than it opens. A tape's offer hangs under the bar, so it holds the card open while it asks. */
 .pd-brow2 { position: absolute; left: 8px; right: 8px; top: 56px; height: 48px; display: none; gap: 6px; --i: 5; }
 #pd-ui[data-st=play] .pd-brow2 { display: flex; }
@@ -331,7 +331,7 @@ html.touch .pd-row.pd-pin:not([hidden]) { display: flex; }
 #pd-ui[data-st=play] .pd-bring.go { animation: pd-bring .55s cubic-bezier(.2, .7, .3, 1); }
 @keyframes pd-bring { 0% { opacity: .95; transform: scale(.7); } 100% { opacity: 0; transform: scale(2.3); } }
 @media (prefers-reduced-motion: reduce) { #pd-ui[data-st=play] .pd-bar, #pd-ui[data-st=play] .pd-bar > *, .pd-menubtn svg, .pd-menubtn path { transition: none !important; } .pd-bring.go, .pd-bdot::after { animation: none !important; } }
-/* a pub or a scene has borrowed the line (src/radio.js takeover): the bar takes its colours */
+/* a pub or a scene has borrowed the line (src/audio/radio.js takeover): the bar takes its colours */
 .pd-bar[data-theme=metal], .pd-np[data-theme=metal] { background: linear-gradient(90deg, #050102, #2b0508 62%, #120203); box-shadow: 0 0 12px rgba(211,20,12,.5); }
 .pd-bar[data-theme=metal] .pd-btitle, .pd-np[data-theme=metal] .pd-npn { color: #ffe3d2; text-transform: uppercase; text-shadow: 0 0 8px rgba(255,40,20,.85); }
 .pd-bar[data-theme=match], .pd-np[data-theme=match] { background: linear-gradient(90deg, #0b0709, #4a1230 58%, #170a11); box-shadow: 0 0 12px rgba(232,85,154,.45); }
@@ -340,7 +340,7 @@ html.touch .pd-row.pd-pin:not([hidden]) { display: flex; }
 .pd-fsbtn { top: max(8px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); background: rgba(10,6,9,.5); }
 html.touch #pd-ui[data-st=title] .pd-fsbtn.ok { display: flex; }
 
-/* ---------- the HUD: one place for each kind of message (the map of who goes where is in src/hud.js) ---------- */
+/* ---------- the HUD: one place for each kind of message (the map of who goes where is in src/ui/hud.js) ---------- */
 :root { --bar-w: min(336px, calc(var(--vw, 1vw) * 38)); }
 html.touch { --bar-w: min(296px, calc(var(--vw, 1vw) * 40)); }
 html.touch { --bk: 1.0682; }   /* the radio bar and its card on a touch screen: 94% of their size before the phone UI went to TOUCH_K (0.94 / 0.88; owner, 9 Dec: 88% was too small) */
@@ -354,8 +354,8 @@ html.touch #hud { --bar-w: calc(min(296px, calc(var(--vw, 1vw) * 40)) * var(--ui
 /* Each zone is a layer of its own for the browser's compositor: will-change: opacity asks for the layer and moves nothing (soft edges and gradients come out one level in 255 away here and there,
    because the browser's dither starts from the layer's corner). Left to itself Chrome merges whatever stands over the 3D canvas into one or two layers as big as all they hold together, nearly a screen each: blended over the whole picture on every frame,
    and painted again whole for one digit of the speed. A zone's own layer is as big as the zone, and a new digit repaints the bottom zone alone. The two thin bars in the map capsule (how long the gang's
-   patience or the police's chase lasts, src/danger-hud.js and src/police.js) move all the time they are shown: as layers they are repainted alone, not the capsule. Measured with tools/perf/hudlayers.mjs, docs/PERF.md.
-   ?layers=0 in the address (the class pd-flat, src/ui.js) leaves it all to Chrome as before, for comparing; the pads of src/mobile.css with it. */
+   patience or the police's chase lasts, src/ui/danger-hud.js and src/police/police.js) move all the time they are shown: as layers they are repainted alone, not the capsule. Measured with tools/perf/hudlayers.mjs, docs/PERF.md.
+   ?layers=0 in the address (the class pd-flat, src/ui/ui.js) leaves it all to Chrome as before, for comparing; the pads of src/mobile.css with it. */
 #hud .hz, #hud :is(.pg-bar, .pw-bar) { will-change: opacity; }
 html.pd-flat #hud :is(.hz, .pg-bar, .pw-bar), html.pd-flat :is(.tc-steer, .tc-drive) { will-change: auto; }
 .hz-status { left: var(--sl); bottom: var(--sb); align-items: flex-start; gap: 6px; }   /* bottom left (the coordinates, a debug option): above the steering pads on a touch screen, above the map capsule when it is at the bottom */
@@ -372,14 +372,14 @@ html.pd-map-low #hud { --gap: calc(calc(var(--rvw, 1vw) * 100) - 2 * (var(--bar-
 .hz-obj { gap: 5px; }
 .hz-map { right: var(--sr); top: var(--st); align-items: flex-end; }
 /* The map capsule: one dark shape, fully rounded, with the round minimap as its right end and the words to its left: street (or the landmark beside you), then the area with its danger diamonds,
-   then (only from "noticed" on) the neighbourhood row, then (only while the police care) the police line across the bottom. Parts: #street and #landmark (src/main.js), #pd-hood (area and danger) and #pd-gang (the neighbourhood row), src/danger-hud.js, #pd-wanted (police), src/police.js, #pd-clock src/daynight.js, the "Apri mappa" tag (src/ui.js);
+   then (only from "noticed" on) the neighbourhood row, then (only while the police care) the police line across the bottom. Parts: #street and #landmark (src/main.js), #pd-hood (area and danger) and #pd-gang (the neighbourhood row), src/ui/danger-hud.js, #pd-wanted (police), src/police/police.js, #pd-clock src/environment/daynight.js, the "Apri mappa" tag (src/ui/ui.js);
    */
 #where { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-shadow: none; }
 #pd-card { position: relative; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) var(--mini); width: var(--cap); border-radius: calc(var(--mini) / 2); background: var(--capsule); box-shadow: 0 2px 10px rgba(0,0,0,.3); }
 #pd-card:not(:has(#pd-hood.on)) { display: none; }   /* not while the screen is covered (title, loading, transition): police.js */
 #pd-info { grid-area: 1 / 1; min-width: 0; align-self: center; padding: 7px 12px 7px calc(var(--mini) * .26); text-align: left; }   /* the column of words: the street, the area with its diamonds, the neighbourhood row, the police line (the clock is a chip on the map's lower rim) */
 #pd-mapw { grid-area: 1 / 2; align-self: center; position: relative; width: var(--mini); height: var(--mini); }
-/* Air: the words never reach the capsule's top and bottom edges. The clock is not in the words column: it is a chip on the lower rim of the round map (src/daynight.js), so the capsule keeps 9px clear under it.
+/* Air: the words never reach the capsule's top and bottom edges. The clock is not in the words column: it is a chip on the lower rim of the round map (src/environment/daynight.js), so the capsule keeps 9px clear under it.
    While both the neighbourhood row and the police line are up, the spelt out "neighbourhood danger" steps aside (the owner, 22 Nov: too busy). */
 #pd-card { margin-bottom: 9px; }
 #pd-info:has(#pd-gang.on):has(#pd-wanted.on) #pd-hood .ph-t { display: none; }
@@ -387,7 +387,7 @@ html.pd-map-low #hud { --gap: calc(calc(var(--rvw, 1vw) * 100) - 2 * (var(--bar-
 #pd-loc > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #street:empty, #landmark:empty, #pd-loc:has(#landmark:not(:empty)) #street { display: none; }   /* a landmark takes the street's place; no street and no landmark: no row at all */
 .hz-social { left: calc(max(8px, calc(env(safe-area-inset-left) * .5)) * var(--ui-z, 1)); top: var(--st); --pt: calc(56px * var(--ui-z, 1) * var(--bk, 1) / var(--tk, 1)); padding-top: var(--pt); flex-direction: column-reverse; align-items: flex-start; width: max-content; max-width: var(--bar-w); pointer-events: none; }   /* the multiplayer section (src/online/panel.js), bottom left; on a touch screen it stands above the steering pads (src/mobile.css, .tc-steer: edge + 1.3 pads high) */
-:root:has(#pd-ui[data-st=play] .pd-bar.hud-open) .hz-social { --pt: calc(118px * var(--ui-z, 1) * var(--bk, 1) / var(--tk, 1)); }   /* the menu's card (and a tape's offer under it) is open: what stands in the column starts under it; the row of round buttons stays up (src/online/panel.js, src/call-card.js) */
+:root:has(#pd-ui[data-st=play] .pd-bar.hud-open) .hz-social { --pt: calc(118px * var(--ui-z, 1) * var(--bk, 1) / var(--tk, 1)); }   /* the menu's card (and a tape's offer under it) is open: what stands in the column starts under it; the row of round buttons stays up (src/online/panel.js, src/jobs/call-card.js) */
 .hz-bottom { left: 50%; bottom: var(--sb); transform: translateX(-50%); width: max-content; align-items: center; gap: 8px; }
 .hz-act { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .pd-context {
@@ -414,14 +414,14 @@ html.pd-map-low #hud { --gap: calc(calc(var(--rvw, 1vw) * 100) - 2 * (var(--bar-
 .pd-act[hidden] { display: none; }
 html.touch .pd-act { min-height: 44px; }
 html.touch .pd-act .pd-nokey { display: none; }   /* a phone has no E, Q, F or R: the on-foot buttons say only what they do */
-.hz-gauges { display: flex; align-items: center; gap: 16px; position: relative; padding: 8px 32px 22px; border-radius: 999px; background: var(--capsule); box-shadow: 0 2px 10px rgba(0,0,0,.3); }   /* one pill like the map capsule (#pd-card): wallet | speed | nitro (src/wallet-hud.js), phone and desktop */
+.hz-gauges { display: flex; align-items: center; gap: 16px; position: relative; padding: 8px 32px 22px; border-radius: 999px; background: var(--capsule); box-shadow: 0 2px 10px rgba(0,0,0,.3); }   /* one pill like the map capsule (#pd-card): wallet | speed | nitro (src/ui/wallet-hud.js), phone and desktop */
 .hz-gauges #speed, .hz-gauges #pd-wallet { font-family: var(--pd-cond); font-weight: 700; font-size: 30px; letter-spacing: .01em; text-shadow: none; }   /* the condensed face of the map capsule's street name */
 .hz-gauges #speed small, .hz-gauges #pd-wallet small, #hud .hz-gauges .nosbar-l { font-family: var(--pd-cond); font-weight: 600; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #f5a9c9; text-shadow: none; margin-left: 4px; }   /* every unit and label in the pink of the map capsule's area name */
 #hud .hz-gauges .nosbar { position: absolute; left: 16px; right: 16px; bottom: 8px; width: auto; padding: 0; background: none; gap: 9px; align-items: flex-start; }   /* the nitro: inside the pill along its bottom edge, under the money and the speed, its label at the left end (the owner, 22 Nov) */
 #hud .hz-gauges .nosbar-l { font-size: 10px; line-height: 6px; letter-spacing: .2em; margin: 0; }
 #hud .hz-gauges .nosbar-t { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); box-shadow: none; overflow: visible; transition: transform .2s; }
 #hud .hz-gauges .nosbar-t i { border-radius: 3px; }
-/* The overcharge (a stigghiola, src/vehicle.js): a second, gold bar under the first, on its own track; the pill grows to hold it. */
+/* The overcharge (a stigghiola, src/player/vehicle.js): a second, gold bar under the first, on its own track; the pill grows to hold it. */
 #hud .hz-gauges .nosbar-t b { top: calc(100% + 4px); height: 100%; border-radius: 3px; }
 #hud .hz-gauges .nosbar-t::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% + 4px); height: 100%; border-radius: 3px; background: rgba(255,210,80,.14); display: none; }
 #hud .hz-gauges .nosbar.over .nosbar-t::after { display: block; }
@@ -440,15 +440,15 @@ html.touch #hud .hz-gauges .nosbar.over { bottom: 15px; }
 @keyframes pd-nos-burn { to { background-position: 32px 0, 0 0; } }
 @keyframes pd-nos-flicker { 0% { box-shadow: 0 0 6px 1px rgba(95,224,255,.6), 0 -2px 10px rgba(120,200,255,.35); } 100% { box-shadow: 0 0 11px 2px rgba(150,235,255,.9), 0 -3px 14px rgba(120,200,255,.5); } }
 @media (prefers-reduced-motion: reduce) { #hud .hz-gauges .nosbar.on .nosbar-t, #hud .hz-gauges .nosbar.on .nosbar-t i, #hud .hz-gauges .nosbar.on .nosbar-t b { animation: none; } }
-#mini { display: block; width: 100%; height: 100%; border-radius: 50%; pointer-events: auto; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: filter .12s; }   /* a tap opens the big map (src/ui.js) */
+#mini { display: block; width: 100%; height: 100%; border-radius: 50%; pointer-events: auto; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: filter .12s; }   /* a tap opens the big map (src/ui/ui.js) */
 @media (hover: hover) { #mini:hover { filter: brightness(1.1) saturate(1.1); } }
 #mini:active { filter: brightness(.92); }
 #hud .nosbar { position: static; transform: none; width: clamp(84px, calc(var(--rvw, 1vw) * 8), 120px); gap: 6px; }   /* src/mobile.css draws the bar, it only stands in the row here */
 #hud .nosbar-l { font-size: 9px; }
 #hud .nosbar-t { height: 6px; }
 html.pd-in-garage :is(#hud, .ev-edge) { visibility: hidden !important; }
-/* the question on arriving at a mission from the big map (src/ui.js): a poster in the look of the game over card. The card, its kicker, description and buttons are the .sea-* classes
-   (src/sea.js); this is the backdrop and what is the mission's own: the name in the script font with the same glow as the game over title. It stands in #pd-ui, over the HUD. */
+/* the question on arriving at a mission from the big map (src/ui/ui.js): a poster in the look of the game over card. The card, its kicker, description and buttons are the .sea-* classes
+   (src/environment/sea.js); this is the backdrop and what is the mission's own: the name in the script font with the same glow as the game over title. It stands in #pd-ui, over the HUD. */
 .pd-mcard { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; pointer-events: none;
   padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   background: radial-gradient(ellipse 85% 65% at 50% 45%, rgba(11,7,9,.25), rgba(11,7,9,.82)), linear-gradient(180deg, rgba(11,7,9,.15) 40%, rgba(90,25,60,.5) 85%, rgba(232,85,154,.3));
@@ -479,7 +479,7 @@ html.pd-in-garage :is(#hud, .ev-edge) { visibility: hidden !important; }
 @media (max-width: 1100px) {
   html:not(.touch) #hud { --cap: 310px; --mini: 100px; }
 }
-/* The map capsule at the bottom left instead (Options, Minimappa: In basso; html.pd-map-low, src/ui.js): the round map becomes its left end.
+/* The map capsule at the bottom left instead (Options, Minimappa: In basso; html.pd-map-low, src/ui/ui.js): the round map becomes its left end.
    On a touch screen the capsule stands above the steering pads (src/mobile.css, .tc-steer: edge + 1.3 pads high); the mission column, top centre, gets wider (--gap). */
 html.pd-map-low .hz-map { right: auto; top: auto; left: var(--sl); bottom: var(--sb); align-items: flex-start; }
 html.pd-map-low #where { align-items: flex-start; }
@@ -501,7 +501,7 @@ html.touch #hud .hz-gauges .nosbar-l { font-size: 9px; }
 html.touch #speed { font-size: 22px; }
 html.touch #speed small { font-size: 9px; }
 html.touch #hud .nosbar { width: 84px; }
-/* the HUD is not in the scaled layer: on a touch screen each zone is drawn at --tk (src/viewport.js TOUCH_K), from the corner or edge it is pinned to */
+/* the HUD is not in the scaled layer: on a touch screen each zone is drawn at --tk (src/core/viewport.js TOUCH_K), from the corner or edge it is pinned to */
 html.touch #hud .hz { scale: var(--tk, 1); }
 html.touch #hud .hz-status { transform-origin: 0 100%; }
 html.touch #hud .hz-top { transform-origin: 0 0; }   /* x 0: it is centred by translateX(-50%), which the scale comes after */
@@ -551,7 +551,7 @@ html.touch #hud .hz-bottom { transform-origin: 0 100%; }   /* as .hz-top */
 @media (hover: hover) { .pd-btn:hover, .pd-segb[aria-pressed=true]:hover { background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); } }
 .pd-btn.drive .pd-l2, .pd-btn:hover .pd-l2, .pd-kb .pd-btn:focus .pd-l2, .pd-liv[aria-pressed=true] .pd-l2 { opacity: .8; }
 
-/* Speech balloons from src/shouts.js: comic style, readable on a phone. */
+/* Speech balloons from src/streetlife/shouts.js: comic style, readable on a phone. */
 .shouts { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
 .shout { position: absolute; left: 0; top: 0; max-width: min(calc(var(--vw, 1vw) * 28), 170px); padding: 4px 7px 5px;
   background: rgba(255,255,255,.84); color: #120a0e; border: 2px solid rgba(18,10,14,.85); border-radius: 12px;
@@ -582,9 +582,9 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 .pd-mp { position: absolute; inset: 0; overflow: hidden; background: #9fcde0; touch-action: none; }
 .pd-mp-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .pd-mp-cv:active { cursor: grabbing; }
-.pd-mp-sel { position: absolute; left: 0; top: 0; width: 80px; height: 92px; pointer-events: none; will-change: transform; }   /* the chosen pin, hopping (src/startmap.js drawSel) */
+.pd-mp-sel { position: absolute; left: 0; top: 0; width: 80px; height: 92px; pointer-events: none; will-change: transform; }   /* the chosen pin, hopping (src/ui/startmap.js drawSel) */
 /* the map's controls (the owner, 5 Dec 2026): one bar at the top right, legend | zoom, split by hairlines; the legend opens under it and never covers a button */
-.pd-mp-bar { display: flex; align-items: stretch; height: calc(var(--hu) * 34); }   /* in the menu's top row (src/ui.js), only on the Mappa tab */
+.pd-mp-bar { display: flex; align-items: stretch; height: calc(var(--hu) * 34); }   /* in the menu's top row (src/ui/ui.js), only on the Mappa tab */
 .pd-mp-bar > * + * { border-left: 1px solid rgba(255,255,255,.16); }
 .pd-mp-ev, .pd-mp-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; height: 100%; margin: 0; border: 0; border-radius: 0; cursor: pointer; color: #fff; touch-action: manipulation;
   background: transparent; -webkit-appearance: none; appearance: none; }
@@ -599,7 +599,7 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 .pd-mp-leg[hidden] { display: none; }
 .pd-mp-leg div { display: flex; align-items: center; gap: 8px; min-height: 28px; color: #fff; font: 600 clamp(12px, calc(var(--vh, 1vh) * 3), 15px)/1.1 var(--pd-cond); letter-spacing: .04em; }
 .pd-mp-leg canvas { width: 26px; height: 26px; flex: none; }
-/* the layers with a switch (src/startmap.js LAYERS): the one place to show or hide events and the wall tags; a press anywhere on the row flips it */
+/* the layers with a switch (src/ui/startmap.js LAYERS): the one place to show or hide events and the wall tags; a press anywhere on the row flips it */
 .pd-mp-lr { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; padding: 0 4px; border: 0; border-radius: 4px; background: transparent; color: #fff; cursor: pointer; touch-action: manipulation; text-align: left; font: 700 clamp(12px, calc(var(--vh, 1vh) * 3.3), 16px)/1.1 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; }
 .pd-mp-lr small { margin-left: auto; font: 600 13px/1 var(--pd-cond); letter-spacing: .02em; opacity: .75; }
 .pd-mp-sw { position: relative; flex: none; width: 34px; height: 18px; border-radius: 9px; background: #4a4247; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); transition: background .12s; }
@@ -629,7 +629,7 @@ html.pd-gp .pd-mp-btn { width: auto; padding: 0 calc(var(--hu) * 4); }
 .pd-mp-pop .pd-btn { margin: 9px 6px 0; width: calc(100% - 12px); min-height: clamp(34px, calc(var(--vh, 1vh) * 7), 42px); padding: 0 clamp(10px, calc(var(--vh, 1vh) * 2.2), 16px); font-size: clamp(14px, calc(var(--vh, 1vh) * 3.1), 19px); }   /* (6 px in from each side: the slant of the button would put its top corner past the card's edge) */
 .pd-mp-pop .pd-btn .pd-l1 { white-space: nowrap; padding-right: 14px; }
 .pd-mp-pop .pd-btn .pd-in { display: inline-flex; flex-direction: row; align-items: center; gap: .45em; }   /* the icon beside the words (.pd-btn > .pd-in stacks them) */
-.pd-mp-ic { display: inline-flex; flex: none; width: 1.05em; height: 1.05em; }   /* the button's icon, before its words (src/startmap.js IC) */
+.pd-mp-ic { display: inline-flex; flex: none; width: 1.05em; height: 1.05em; }   /* the button's icon, before its words (src/ui/startmap.js IC) */
 .pd-mp-ic svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }   /* the button's words on one line: the box widens for them */
 .pd-mp-hint { position: absolute; z-index: 2; left: var(--pad-l); bottom: var(--pad-b); padding: 4px 10px; border-radius: 4px; background: rgba(11,7,9,.7); color: #fff; font: 600 12px/1.2 var(--pd-cond); letter-spacing: .08em; pointer-events: none; }
 html.touch .pd-mp-hint { display: none; }
@@ -764,7 +764,7 @@ html.pd-mp .pd-row.pd-name { display: flex; }
 .pd-namein:focus, .pd-kb .pd-namein:focus { box-shadow: inset 0 0 0 2px var(--pd-amber); background: rgba(0,0,0,.55); }
 .pd-netseg { flex: 0 0 auto; display: flex; gap: 6px; }
 .pd-netseg .pd-segb { padding: 0 clamp(10px, calc(var(--vw, 1vw) * 2), 18px); font-size: clamp(13px, calc(var(--vh, 1vh) * 3), 18px); }
-/* the welcome screen (src/ui.js 'welcome'): the ride on the Garage's turntable on the left, one panel on the right: who drives, online or alone, the wallet, the ride, what money unlocks, Parti */
+/* the welcome screen (src/ui/ui.js 'welcome'): the ride on the Garage's turntable on the left, one panel on the right: who drives, online or alone, the wallet, the ride, what money unlocks, Parti */
 .pd-s-welcome { justify-content: flex-end; }
 #pd-ui[data-screen=welcome] .pd-fsbtn { display: none !important; }   /* it would sit on the panel's corner; full screen is in the title and the menus */
 #pd-ui[data-screen=welcome] .pd-scrim { opacity: 1; background: linear-gradient(270deg, rgba(10,6,9,.62) 0%, rgba(10,6,9,.3) 45%, rgba(10,6,9,0) 75%), linear-gradient(0deg, rgba(232,85,154,.18), transparent 40%); }
@@ -847,7 +847,7 @@ html.pd-mp .pd-row.pd-name { display: flex; }
 .pd-ctlk kbd { min-width: 22px; box-sizing: border-box; padding: 3px 6px; border-radius: 4px; text-align: center; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.28); font: 700 clamp(12px, calc(var(--vh, 1vh) * 2.8), 15px)/1 var(--pd-cond); letter-spacing: .06em; color: #fff; }
 .pd-ctlt { min-width: 0; font: 600 clamp(13px, calc(var(--vh, 1vh) * 3), 17px)/1.2 var(--pd-cond); letter-spacing: .03em; color: #fff; }
 
-/* ---------- Options: four tabs, one panel at a time (src/ui.js OPT_TABS). Each setting is a row, the name on the left and the control on the right,
+/* ---------- Options: four tabs, one panel at a time (src/ui/ui.js OPT_TABS). Each setting is a row, the name on the left and the control on the right,
    with a hairline between rows; the choices are quieter than the menus' buttons, so the one that is on is what stands out. In the docked panel (paused)
    and on a narrow screen the name goes above the control. */
 .pd-otabs { display: flex; gap: 2px; border-bottom: 1px solid rgba(255,255,255,.12); margin: -2px 0 0; }
@@ -905,7 +905,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
      the last one was out of sight and the list had to be scrolled). Narrower than the title's: a smaller name column and smaller words in the choices. */
 }
 
-/* the cloud save row in Options (src/cloud-save.js): the label on the left, everything else in one column */
+/* the cloud save row in Options (src/services/cloud-save.js): the label on the left, everything else in one column */
 .pd-cloudbody { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pd-cloud .pd-pint { margin: 0; }
 .pd-cloud .pd-namerow { flex-wrap: nowrap; }
@@ -947,7 +947,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-msn { font-size: min(clamp(14px, calc(var(--vh, 1vh) * 3.1), 19px), 3.6cqi); line-height: 1.1; }
 
 /* ---------- Missioni rows, reworked: one tap per row ----------
-   The whole row is the button. The name on one line, never cut (src/ui.js fitMsNames shrinks it if it must), one line of where and when, the state as a tag on the right, an arrow. */
+   The whole row is the button. The name on one line, never cut (src/ui/ui.js fitMsNames shrinks it if it must), one line of where and when, the state as a tag on the right, an arrow. */
 .pd-mslist > .pd-msrow { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 0; padding: 6px 8px 6px 16px; border: 0; border-radius: 3px; position: relative; cursor: pointer;
   background: rgba(0,0,0,.38); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); color: #fff; text-align: left; font: inherit; -webkit-appearance: none; appearance: none; }
 @media (hover: hover) { .pd-mslist > .pd-msrow:hover { background: rgba(232,85,154,.22); } }
@@ -1062,11 +1062,11 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 #pd-ui:not([data-st=none]) .pd-s-options .pd-otab::after { display: none; }
 #pd-ui:not([data-st=none]) .pd-s-options .pd-row[data-opt=camera] .pd-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 #pd-ui:not([data-st=none]) .pd-s-options .pd-row[data-opt=camera] .pd-segb { font-size: calc(var(--u) * 13); }
-#pd-ui:not([data-st=none]) .pd-s-options .pd-row[data-opt=camera] .pd-segb[hidden] { display: none; }   /* the views this vehicle does not have (src/ui.js syncCamRow) */
+#pd-ui:not([data-st=none]) .pd-s-options .pd-row[data-opt=camera] .pd-segb[hidden] { display: none; }   /* the views this vehicle does not have (src/ui/ui.js syncCamRow) */
 #pd-ui:not([data-st=none]) .pd-s-options .pd-netseg .pd-segb { flex: 0 0 auto; padding: 0 calc(var(--u) * 12); }
 #pd-ui:not([data-st=none]) .pd-s-options .pd-thumb { width: calc(var(--u) * 28); height: calc(var(--u) * 28); margin: calc(var(--u) * -14) 0 0 calc(var(--u) * -14); top: 50%; transform: none; border-radius: 50%; background: #fff9f6 repeating-linear-gradient(90deg, transparent 0 2px, #9a8e94 2px 4px) center / 10px 10px no-repeat; box-shadow: 0 0 0 1px #f48fbc; }
 
-/* ------------------------------------------------------------------------------------------------ Missioni: the journal (src/ui.js, src/goals.js), the whole screen in the menu and in the pause */
+/* ------------------------------------------------------------------------------------------------ Missioni: the journal (src/ui/ui.js, src/progress/goals.js), the whole screen in the menu and in the pause */
 #pd-ui .pd-s-missions, #pd-ui[data-st=pause] .pd-s-missions { --u: min(calc(var(--vh, 1vh) * 100 / 390), calc(var(--vw, 1vw) * 100 / 844)); padding: 0; display: block; }
 .pd-j { position: absolute; inset: 0; display: flex; flex-direction: column; background: rgba(13,8,11,.93); color: #fff9f6; font-family: var(--pd-cond); padding: 0 max(var(--pad-r), calc(var(--u) * 20)) var(--pad-b) max(var(--pad-l), calc(var(--u) * 20)); box-sizing: border-box; }
 .pd-j button { font-family: inherit; color: inherit; border: 0; margin: 0; cursor: pointer; }
@@ -1115,7 +1115,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 #pd-ui:not([data-st=none]) .pd-s-options [data-do=back] { top: env(safe-area-inset-top, 0px); height: calc(var(--u) * 54 + var(--pad-t) - env(safe-area-inset-top, 0px)); }
 .pd-j .pd-jtop { padding-top: env(safe-area-inset-top, 0px); }
 
-/* ------------------------------------------------------------------------------------------------ The one menu: the bar of tabs over Missioni, Garage, Autista, Mappa, Opzioni (src/ui.js) */
+/* ------------------------------------------------------------------------------------------------ The one menu: the bar of tabs over Missioni, Garage, Autista, Mappa, Opzioni (src/ui/ui.js) */
 #pd-ui { --hu: min(calc(var(--vh, 1vh) * 100 / 390), calc(var(--vw, 1vw) * 100 / 844)); --hubh: calc(var(--hu) * 52 + env(safe-area-inset-top, 0px)); }
 .pd-hubbar { position: absolute; z-index: 5; left: 0; right: 0; top: 0; height: var(--hubh); box-sizing: border-box; padding: env(safe-area-inset-top, 0px) var(--pad-r) 0 var(--pad-l); display: none; align-items: stretch; background: #170d12; border-bottom: 1px solid rgba(255,249,246,.18); color: #fff9f6; font-family: var(--pd-cond); pointer-events: auto; }
 .pd-hubbar.on { display: flex; }
@@ -1191,7 +1191,7 @@ html.pd-gp .pd-mp-ev { padding: 0 calc(var(--hu) * 8); }
 .pd-kb .pd-otab:focus, .pd-kb .pd-s-options .pd-otab:focus { outline: none; color: #fff; }
 .pd-kb .pd-hcard:focus { outline: none; box-shadow: inset 0 0 0 2px #f48fbc; }
 .pd-kb .pd-mp-ev:focus, .pd-kb .pd-mp-btn:focus { outline: none; background: rgba(232,85,154,.3); }
-/* Live preview (src/ui.js livePeek): in the pause, holding the field of view or the hour fades the menu to the street; the touched row stays where it was on a dark backing */
+/* Live preview (src/ui/ui.js livePeek): in the pause, holding the field of view or the hour fades the menu to the street; the touched row stays where it was on a dark backing */
 #pd-ui[data-st=pause] :is(.pd-hubbar, .pd-dim, .pd-scrim), #pd-ui[data-st=pause] .pd-s-options :is(.pd-card, .pd-otabs, .pd-quick, .pd-rail, .pd-more, .pd-tabp > *) { transition: opacity .15s ease, background-color .15s ease; }
 #pd-ui.pd-live :is(.pd-hubbar, .pd-dim, .pd-scrim), #pd-ui.pd-live .pd-s-options :is(.pd-otabs, .pd-quick, .pd-rail, .pd-more, .pd-tabp > :not(.pd-liverow)) { opacity: 0 !important; }
 #pd-ui.pd-live .pd-s-options .pd-card { background: transparent !important; }
@@ -1215,10 +1215,10 @@ html.pd-paused #pd-call, html.pd-paused .pd-tapeoffer, html.pd-paused .pa, html.
 .pd-mp-pop::after { bottom: -10px; margin-left: -10px; border-width: 10px; border-top-width: 10px; }
 .pd-mp-pop.below::after { top: -10px; border-bottom-width: 10px; }
 
-/* ---------- the echo of a press (src/press.js): a white tint and a pink ring that grows out of the element's edge ---------- */
+/* ---------- the echo of a press (src/ui/press.js): a white tint and a pink ring that grows out of the element's edge ---------- */
 .pd-echo { position: fixed; z-index: 2147483000; pointer-events: none; box-sizing: border-box; background: rgba(255,255,255,.2); contain: layout style; }
 
-/* ---------- the way to the player's own pin (src/map-pin.js): a chip under the map capsule, a gold pin, the distance left, the place ---------- */
+/* ---------- the way to the player's own pin (src/guide/map-pin.js): a chip under the map capsule, a gold pin, the distance left, the place ---------- */
 .pd-pinchip { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px 0 8px; border-radius: 13px; background: var(--capsule, rgba(16,10,13,.88)); box-shadow: inset 0 0 0 1.5px #ffc93c, 0 2px 10px rgba(0,0,0,.3); color: #fff; white-space: nowrap; pointer-events: none; }
 .pd-pinchip[hidden], #where:not(:has(#pd-hood.on)) .pd-pinchip { display: none; }   /* not while the screen is covered (title, loading, transition), like the capsule */
 .pd-pinchip i { width: 11px; height: 15px; background: #ffc93c; border: 2px solid #1a0e14; border-radius: 50% 50% 50% 0; transform: rotate(-45deg) scale(.8); margin: -2px 1px 0 2px; }

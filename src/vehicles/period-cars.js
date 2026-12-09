@@ -488,7 +488,7 @@ function forwardVan(S, f) {
   vanDetails(S, c, { zR, yB, yR, zSl: c.zDr - 1.15, lampY: [0.6, 0.74] });
 }
 
-// The garage's own car (src/vehicle-models.js buildTascia): the square sporting three-door of the eighties, low on wide wheels. A flat bonnet behind four lamps in
+// The garage's own car (src/player/vehicle-models.js buildTascia): the square sporting three-door of the eighties, low on wide wheels. A flat bonnet behind four lamps in
 // a black slot, a steep screen, a short roof, a glass back falling to a stub of a deck, deep bumpers and sills in the trim colour.
 function hotHatch(S, f) {
   const [, H, L] = f.dimensions, zA = f.wheelbase / 2, yB = f.beltlineHeight + 0.02, y0 = 0.14, zF = L / 2 - 0.06, zR = -L / 2 + 0.06, yR = H - 0.06;

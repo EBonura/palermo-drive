@@ -1,12 +1,12 @@
 // Weather: Palermo's sky from one half day to the next, for the eye only (nothing in the driving changes).
 //
 //   const weather = createWeather({ scene, renderer, camera, game });   // before the day/night cycle, which steps it
-//   weather.update(dt, hour)   // src/daynight.js, every frame, with the hour the lighting shows
+//   weather.update(dt, hour)   // src/environment/daynight.js, every frame, with the hour the lighting shows
 //   weather.setQuality(tier)   // 'low' draws half the rain and leaves a grey sky unmottled
 //
 // Five states: clear (the most common), fair-weather cumulus (the look the clouds shipped with), overcast, scirocco (the hot dusty wind from Africa:
 // an ochre haze, a pale sun, few clouds) and rain (overcast with showers that come and go). WX below is the weather of this frame, a weighted mix of the
-// states, and the modules that draw read it: src/daynight.js the sun, sky light, fog, exposure, sky dome, stars and wet ground, src/clouds.js how many
+// states, and the modules that draw read it: src/environment/daynight.js the sun, sky light, fog, exposure, sky dome, stars and wet ground, src/environment/clouds.js how many
 // clouds there are, how big and how grey, and how dark their shadows. No clock of its own: it counts the hours daynight shows (game.time), jumps included.
 //
 // The schedule. Every game day has a morning and an afternoon, each with a state. The morning is drawn from FIRST (clear about four times in ten) and
@@ -19,7 +19,7 @@
 // little darker and has no stars.
 //
 // Rain: streaks round the camera, one instanced draw compiled while loading (the drops wrap round the camera in the vertex shader: no work on the CPU),
-// and the ground goes darker and glossier while it is wet (a uniform in src/daynight.js's wash), drying slowly after a shower.
+// and the ground goes darker and glossier while it is wet (a uniform in src/environment/daynight.js's wash), drying slowly after a shower.
 import * as THREE from 'three';
 
 const { clamp, lerp } = THREE.MathUtils;

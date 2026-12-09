@@ -14,7 +14,7 @@ const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, 
 const pageHash = () => {
   const W = window.game.world, out = {};
   const fnv = (a, h = 2166136261) => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for (let i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 16777619); } return h >>> 0; };
-  // The triangles and the instances are hashed whatever order they are listed in: the engine sorts a mesh's triangles by part when its turn comes (src/engine-lean.js), which is not the same moment in two loads,
+  // The triangles and the instances are hashed whatever order they are listed in: the engine sorts a mesh's triangles by part when its turn comes (src/render/engine-lean.js), which is not the same moment in two loads,
   // and the props arrive in the order their tiles did. The same triangles and the same instances are the same picture.
   const tri3 = new Uint32Array(3), tris = I => { let s = 0; for (let i = 0; i + 2 < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (a <= b && a <= c) { tri3[0] = a; tri3[1] = b; tri3[2] = c; } else if (b <= c) { tri3[0] = b; tri3[1] = c; tri3[2] = a; } else { tri3[0] = c; tri3[1] = a; tri3[2] = b; } s = (s + fnv(tri3)) >>> 0; } return s; };
   const each = (A, size, count) => { let s = 0; for (let i = 0; i < count; i++) s = (s + fnv(A.subarray(i * size, (i + 1) * size))) >>> 0; return s; };
@@ -36,7 +36,7 @@ const pageHash = () => {
     }
     for (const k of ['raised', 'hard', 'sandb']) if (t[k]) o['mask_' + k] = fnv(t[k]);
   }
-  // the props of the tiles (src/props.js keeps them in the scene, not in the tile's parts)
+  // the props of the tiles (src/props/props.js keeps them in the scene, not in the tile's parts)
   window.game.scene.traverse(g => { if (/^props_/.test(g.name)) { const rows = []; g.traverse(m => { if (m.isInstancedMesh) rows.push(m.name + m.count + '=' + each(m.instanceMatrix.array, 16, m.count)); }); rows.sort(); let h = 2166136261; for (const r of rows) for (let i = 0; i < r.length; i++) { h ^= r.charCodeAt(i); h = Math.imul(h, 16777619); } (out[g.name] = {}).all = rows.length + ':' + (h >>> 0); } });
   return out;
 };

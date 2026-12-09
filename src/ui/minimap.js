@@ -40,7 +40,7 @@ function routeDirection(route, car) {
   return { kind: 'arrival', distance };
 }
 
-export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRoute, followRoute = [], pinRoute = [] }) {   // followRoute: the way to a player we follow (src/online/online.js), drawn in blue; pinRoute: the way to the player's own pin (src/map-pin.js), gold
+export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRoute, followRoute = [], pinRoute = [] }) {   // followRoute: the way to a player we follow (src/online/online.js), drawn in blue; pinRoute: the way to the player's own pin (src/guide/map-pin.js), gold
   const viewTh = () => (car.onFoot && car.footViewHeading != null ? car.footViewHeading : car.th);   // heading up means the way the camera looks: on foot that is the view, not the way the walker faces
   const mini = canvas.getContext('2d');
   const RES = 256, S = RES / T, CAP = 18; // px per tile side, px per metre, pieces kept
@@ -63,7 +63,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   addEventListener('resize', () => paintStamp++);
   const key = (i, j) => i * 4096 + j;
 
-  // Every marker is drawn with the icons the big map uses too (src/map-icons.js). A marker says which with `icon`; the older ones that only give a
+  // Every marker is drawn with the icons the big map uses too (src/ui/map-icons.js). A marker says which with `icon`; the older ones that only give a
   // shape are read as: diamond a pickup, target where to go now, cross a SUCA tag, ring another player. One with neither is a plain dot.
   const NO_RIM = new Set(['granita', 'grill', 'manci', 'tour', 'sciarpi', 'shrine', 'friend', 'arrotino', 'dump', 'memorial', 'stele', 'school']);   // places that stay put: on the map when they are near, not pinned to the rim from far away (a dozen stalls round the rim said nothing)
   const SHAPE_ICON = { diamond: 'pickup', target: 'target', cross: 'suca', ring: 'player', tape: 'tape' };
@@ -343,7 +343,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
         mini.beginPath(); mini.moveTo(tx + ux * 9, tz + uz * 9); mini.lineTo(tx - ux * 5 + nx * 7, tz - uz * 5 + nz * 7); mini.lineTo(tx - ux * 2, tz - uz * 2); mini.lineTo(tx - ux * 5 - nx * 7, tz - uz * 5 - nz * 7); mini.closePath(); mini.stroke(); mini.fill();
       }
     }
-    drawRoute(pinRoute, '#ffc93c');   // the player's own pin: gold, under everything (a mission's way hides it anyway, src/map-pin.js)
+    drawRoute(pinRoute, '#ffc93c');   // the player's own pin: gold, under everything (a mission's way hides it anyway, src/guide/map-pin.js)
     drawRoute(followRoute, '#00c8f0');   // a player we follow: blue, under a mission's pink
     drawRoute(mapRoute, '#e8559a');
     let near = null, nearD = 1e9;   // the nearest other player on the map: its name is written beside it when the map is big enough to read it

@@ -1,12 +1,12 @@
-// The wake of a lapa on floats (src/vehicle-water.js): a narrow V opening behind the hull, thin foam lines on both sides that fade out and a little fine white churn right
-// behind the stern. Owned by the sea work. createWake({ scene, seaY, uniforms }) -> { step(dt, car | null), clear(), count() }; src/sea.js calls step with the car while it is wet
+// The wake of a lapa on floats (src/player/vehicle-water.js): a narrow V opening behind the hull, thin foam lines on both sides that fade out and a little fine white churn right
+// behind the stern. Owned by the sea work. createWake({ scene, seaY, uniforms }) -> { step(dt, car | null), clear(), count() }; src/environment/sea.js calls step with the car while it is wet
 // and with null otherwise (the rows left behind go on fading), and does the small spray and the ripple of a landing itself.
 //
 // One flat mesh on the water (a draw call, a fixed buffer, nothing allocated per frame, hidden when there is nothing left): rows across the track, one every STEP seconds of the
 // stern's passing (newest first, shifted along in fixed arrays) plus a live row on the stern and a tip of the bow (BOWL ahead along the same track, where the two arms meet). Each row lies across the path actually travelled (from its neighbours, not the heading of the
 // hull), so the wake curves smoothly in a turn. A row is two vertices, wide enough for the arm of its age (the varyings are linear across it); the fragment shader draws the two broken,
 // uneven foam lines that taper to nothing and the churn from the distance across the track (in metres) and the age, with noise on the world position so the foam stays where it was left. The colour is the sea's own foam colour times its day/night light (uniforms.uAmb of
-// src/sea.js), with the same fog. A jump of the hull (a teleport) clears the rows, so there is never a wake across the map.
+// src/environment/sea.js), with the same fog. A jump of the hull (a teleport) clears the rows, so there is never a wake across the map.
 import * as THREE from 'three';
 
 const R = 56;                 // rows (slot 0 is the live stern row, 1.. the history)

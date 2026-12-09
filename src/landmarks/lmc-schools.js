@@ -1,5 +1,5 @@
-// Every school of the map (src/schools-data.js, baked by tools/schools_bake.py): what makes a Palermo school read as one from the street, built in code on top of the
-// generic buildings, as city landmarks (src/landmarks-city.js) built with the full-detail tile that holds the site's centre:
+// Every school of the map (src/landmarks/schools-data.js, baked by tools/schools_bake.py): what makes a Palermo school read as one from the street, built in code on top of the
+// generic buildings, as city landmarks (src/landmarks/landmarks-city.js) built with the full-detail tile that holds the site's centre:
 //   - the railing round a school plot that OSM maps as grounds: a low plastered wall topped with iron bars, square pillars every few metres, painted the school's colour
 //     (rust red, bottle green, grey or the blue of the Comune), left out where a building wall or an OSM fence already stands;
 //   - the gate on the side nearest the street: two plastered pillars and a double iron gate, its leaves swung open in school hours;
@@ -244,7 +244,7 @@ function emergency(o, r) {
   for (const [wx, wz] of [[-0.9, 1.6], [0.9, 1.6], [-0.9, 4.8], [0.9, 4.8]]) cyl('dark', 0.36, 0.36, 0.26, 8, { M, p: [ax + wx + 0.13, 0.36, wz], rz: PI / 2, c: '#202020', noao: true });
 }
 
-// the railing's collision: the same runs, less the gate opening, as wall segments for src/world.js
+// the railing's collision: the same runs, less the gate opening, as wall segments for src/city/world.js
 function railWalls(o) {
   const out = [], gate = o.gate, GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4;
   for (const run of o.rail || []) for (let i = 0; i + 3 < run.length; i += 2) {
@@ -255,7 +255,7 @@ function railWalls(o) {
   return out;
 }
 
-const T = 500;   // the world tile (src/world.js): a landmark is handed the fences of the tile that holds its anchor only
+const T = 500;   // the world tile (src/city/world.js): a landmark is handed the fences of the tile that holds its anchor only
 const dropper = pts => f => f.filter(e => !pts.some(d => Math.abs(e.p[0] - d[0]) < 0.05 && Math.abs(e.p[1] - d[1]) < 0.05));
 export const SCHOOL_LANDMARKS = SCHOOLS.flatMap((o, i) => {
   const home = Math.floor(o.x / T) + '_' + Math.floor(o.z / T), drop = o.dropF || {};

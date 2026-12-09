@@ -4,7 +4,7 @@
 // Everything shown is text set with textContent; nothing here is built from received data.
 //   const wheel = createWheel({ categories: [{ id, label, icon, items: [{ label, onPick: () => bool, tag? }] }], onClose });
 //   wheel.open() / close() / toggle() / isOpen; pick(i) says phrase i of the lit category (digits 1-8, wired by the owner of the page), step(±1) turns the categories, back() closes.
-//   The pad (src/gamepad.js) finds the phrases as g[role=menuitem], in order clockwise from 12 o'clock, and looks for the root shown with display: block.
+//   The pad (src/ui/gamepad.js) finds the phrases as g[role=menuitem], in order clockwise from 12 o'clock, and looks for the root shown with display: block.
 const NS = 'http://www.w3.org/2000/svg', VB = 520, C = VB / 2;
 const R_X = 36, R_C0 = 44, R_C1 = 112, R_CI = 78, R_P0 = 120, R_P1 = 256, R_PT = 188, R_PN = 242;   // the middle, the categories' ring (and where an icon sits), the phrases' ring (its text, its digit)
 const el = (name, attrs, text) => { const e = document.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };

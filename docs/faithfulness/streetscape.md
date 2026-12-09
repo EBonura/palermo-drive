@@ -1,11 +1,11 @@
-# Streetscape (src/streets.js, src/gardens.js): status
+# Streetscape (src/roads/streets.js, src/city/gardens.js): status
 
-Stopped early for budget. No code was changed: src/streets.js, src/gardens.js and src/world.js are untouched, no screenshots taken.
+Stopped early for budget. No code was changed: src/roads/streets.js, src/city/gardens.js and src/city/world.js are untouched, no screenshots taken.
 
 ## Root causes found (from reading code and bake)
 
 - White halos: `tools/tiles.py streets_for_tile` builds `raised` as "all ground within URBAN_REACH = 24 m of any building, minus asphalt, paving, green, water, sand".
-  It knows nothing about sidewalks, so every sparse cluster outside the old town gets a 24 m slab ring. Only Mondello is patched (src/gardens.js
+  It knows nothing about sidewalks, so every sparse cluster outside the old town gets a 24 m slab ring. Only Mondello is patched (src/city/gardens.js
   swaps the slab texture for lawn with a world-space mask, 3 m off roads).
 - Tan bands along ring road, Via Oreto, south coast: where no building is within 24 m there is no `raised`, `green` or `paving` at all, so the tinted terrain
   (plus the road-shaping bench) touches the asphalt directly. `curbs[]` only exist where asphalt touches raised/green.

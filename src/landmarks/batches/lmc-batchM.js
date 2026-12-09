@@ -1,4 +1,4 @@
-// City landmarks, batch M: four churches of Palermo drawn from reference photos. Registered in src/landmarks-city.js as BATCH_M.
+// City landmarks, batch M: four churches of Palermo drawn from reference photos. Registered in src/landmarks/landmarks-city.js as BATCH_M.
 // Frame of a front: origin on the ground at the middle of the chosen footprint edge, +z out of the front, +x to the right seen from the street.
 // Reference photos (Wikimedia Commons, looked at, nothing copied; proportions and colours read, then drawn procedurally; ratios taken from the width of each front and from the door heights):
 //   San Gregorio Papa (w279883149): "San Gregorio Papa facciata.jpg" (frontal), "Chiesa di San Gregorio (Palermo) - esterno.JPG", "San Gregorio (Palermo) 15 07 2019 01.jpg"

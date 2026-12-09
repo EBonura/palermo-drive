@@ -1,7 +1,7 @@
 // What asks the player something on the street lives on the row of round buttons top left (the owner, 7 Dec 2026: the call's telephone, then "the other popups too"): each kind of question has a
 // round button of its own, there only while it asks. It rings and shakes, and the ring around it runs out with the time left. With nothing else open its card springs out of it, under the row;
 // with the menu's card, the Online list or another question open it only rings, and a tap on it opens its card (the other folds back to its button). One card at a time; when one question is over,
-// the next one waiting opens. The job's call (src/call-card.js) has its own telephone on the same row and plays by the same rules, through the same events.
+// the next one waiting opens. The job's call (src/jobs/call-card.js) has its own telephone on the same row and plays by the same rules, through the same events.
 //   const ask = createAsk({ id, icon });   icon: the inside of a 24 x 24 stroked svg
 //   ask.show(card, label, ms)   card: the element that asks (it is given the class pd-askcard and put in the column under the row); ms: the time to answer, for the ring
 //   ask.hide()                  the question is over (answered, refused, timed out)
@@ -85,7 +85,7 @@ export function createAsk({ id, icon }) {
     card = el; el.classList.add('pd-askcard'); el.classList.remove('open'); if (el.parentNode !== c.parentNode) c.parentNode.prepend(el);
     void el.offsetWidth; on = true; opened = false; ready.add(chip); el.classList.add('on'); chip.classList.remove('open'); chip.classList.add('on'); chip.setAttribute('aria-label', label || '');
     tm.classList.remove('run'); if (ms) { ring.style.animationDuration = ms + 'ms'; void tm.offsetWidth; tm.classList.add('run'); }
-    dispatchEvent(new Event('pd-ask-ring'));   // the menu's card and the Online list, if an outside tap has them counting down, close now to make room (src/ui.js, src/online/online.js)
+    dispatchEvent(new Event('pd-ask-ring'));   // the menu's card and the Online list, if an outside tap has them counting down, close now to make room (src/ui/ui.js, src/online/online.js)
     soon(380);   // it rings for a moment, then the card comes out of it
   }
   function hide() {

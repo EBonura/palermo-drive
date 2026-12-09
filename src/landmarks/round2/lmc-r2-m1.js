@@ -1,7 +1,7 @@
-// Round 2 landmarks, batch M1. Registered through src/lmc-r2.js. Seven monuments that were missing or stood as the small generic obelisk: the statues of Vincenzo Florio, Ignazio Florio, Francesco Crispi
+// Round 2 landmarks, batch M1. Registered through src/landmarks/round2/lmc-r2.js. Seven monuments that were missing or stood as the small generic obelisk: the statues of Vincenzo Florio, Ignazio Florio, Francesco Crispi
 // and Charles V, the steel memorial to the fallen in the fight against the mafia, the obelisk of the thirteen victims of 14 April 1860 and the Teatro Marmoreo of Philip V.
-// The figure kit is the one of src/lmc-monuments.js. Each place is at most three meshes: the shared stone grain (every stone and bronze part is a tint of it), one painted sheet shared by the seven
-// (lettering, a few carved panels, balusters, the labyrinth) and the shared iron railing. props-data nodes of Crispi and Charles V are listed in MODELLED (src/props.js).
+// The figure kit is the one of src/landmarks/lmc-monuments.js. Each place is at most three meshes: the shared stone grain (every stone and bronze part is a tint of it), one painted sheet shared by the seven
+// (lettering, a few carved panels, balusters, the labyrinth) and the shared iron railing. props-data nodes of Crispi and Charles V are listed in MODELLED (src/props/props.js).
 //
 // Photos (only shapes, colours, proportions and lettering were read from them). Positions were set on the Regione Siciliana orthophoto and the OSM geometry, heights estimated from the posed street
 // photos where there are some, so treat both as good to about a metre (the heights of Crispi and of Ignazio Florio to rather less).
@@ -119,7 +119,7 @@ function paintSheet(g) {
   });
 }
 function define() { setup(); defMat(D, AT, AT, [1, 1], (g) => paintSheet(g), { alphaTest: 0.5, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); }
-const LAWN = 0.16;   // the map draws its lawns this far above the ground (the green layer of src/streets.js)
+const LAWN = 0.16;   // the map draws its lawns this far above the ground (the green layer of src/roads/streets.js)
 const uvOf = (k) => { const [x, y, w, h] = RG[k]; return { uvk: [(w - 1) / AT, (h - 1) / AT], uvo: [(x + 0.5) / AT, 1 - (y + h - 0.5) / AT] }; };
 // region k painted w x h metres, base centre at (x, y, z) of the frame M, facing +z turned by ry
 const dec = (k, M, w, h, x, y, z, ry = 0, o = {}) => panel(D, w, h, { M, p: [x, y, z], ry, ...uvOf(k), ...o });
@@ -413,7 +413,7 @@ function buildFilippo() {
 const inFilippo = (f) => { if (!f.p) return false; for (let i = 0; i < f.p.length; i += 2) if (Math.hypot(f.p[i] - FV.O[0], f.p[i + 1] - FV.O[1]) > 12.5) return false; return true; };
 
 // ====================================================================================================
-// No tree or bollard within these circles [x, z, radius]: it would stand in a model or hide it (see the end of src/lmc-monuments.js). The photos show an open lawn round the steel memorial and open
+// No tree or bollard within these circles [x, z, radius]: it would stand in a model or hide it (see the end of src/landmarks/lmc-monuments.js). The photos show an open lawn round the steel memorial and open
 // ground round the others; the trees round Crispi are real and stay outside its base.
 TREE_CLEAR.push([VF.O[0], VF.O[1], 8], [IF.O[0], IF.O[1], 11], [CR.O[0], CR.O[1], 4], [305.5, -778, 34], [OB.O[0], OB.O[1], 13], [CV.O[0], CV.O[1], 7], [FV.O[0], FV.O[1], 21]);
 

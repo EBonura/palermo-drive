@@ -1,4 +1,4 @@
-// Drives the Sicilian Wanderer mission (src/job-wanderer.js) on the running game, muted, and takes pictures of each stage: node tools/wanderer-mission-test.mjs outdir
+// Drives the Sicilian Wanderer mission (src/jobs/job-wanderer.js) on the running game, muted, and takes pictures of each stage: node tools/wanderer-mission-test.mjs outdir
 //   needs PD_CHROME (tools/release/withbrowser.sh sets it). The car is put by hand near each stage (placeAt) so the run takes seconds; the logic under test is the job's own.
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path';
 import { startServer } from './build/serve.mjs';

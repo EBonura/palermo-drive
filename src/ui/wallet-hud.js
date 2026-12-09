@@ -1,6 +1,6 @@
 // The wallet on the street: the first part of the gauges pill (src/ui.css .hz-gauges), then the speed, with the nitro bar (and its overcharge bar) along the bottom. The money you hold, in euro and cents, always on while you drive.
-// It redraws only when the wallet changes (src/garage.js onChange) and flashes green for a gain, red for a loss. Below zero (a debt, src/event-penna.js) it is red with a minus sign.
-// pop(amount): a small "+0,25 €" rises from the wallet and fades (the hit rewards, src/hit-pay.js).
+// It redraws only when the wallet changes (src/garage/garage.js onChange) and flashes green for a gain, red for a loss. Below zero (a debt, src/events/event-penna.js) it is red with a minus sign.
+// pop(amount): a small "+0,25 €" rises from the wallet and fades (the hit rewards, src/progress/hit-pay.js).
 //   import { createWalletHud } from './wallet-hud.js';   const wallet = createWalletHud({ garage }); wallet.pop(0.25)
 import { zone } from './hud.js';
 
@@ -35,7 +35,7 @@ export function createWalletHud({ garage }) {
     if (c === shown) return;
     const was = shown; shown = c;
     const m = parts(c);
-    num.innerHTML = (m.neg ? '−' : '') + '<small>€</small>' + m.whole + '<span class="c">,' + m.cents + '</span>';   // € first, the euros, the cents smaller (src/money.js)
+    num.innerHTML = (m.neg ? '−' : '') + '<small>€</small>' + m.whole + '<span class="c">,' + m.cents + '</span>';   // € first, the euros, the cents smaller (src/core/money.js)
     el.classList.toggle('neg', c < 0);
     if (was !== null) {
       el.classList.remove('up', 'down'); el.classList.add(c > was ? 'up' : 'down');

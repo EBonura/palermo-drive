@@ -1,13 +1,13 @@
 // The three street markets (Ballaro, the Vucciria around Piazza Caracciolo and Garraffello, the Capo along Via Sant'Agostino) as living markets: lines of stalls
-// along the real streets (src/markets-data.js, laid out by tools/make_markets.py from the baked tiles), each with a striped awning or a tarp on poles, crates of
+// along the real streets (src/streetlife/markets-data.js, laid out by tools/make_markets.py from the baked tiles), each with a striped awning or a tarp on poles, crates of
 // fruit, vegetables, fish on ice, hams and cheeses, sacks of olives and spices, a few strings of bulbs, and the vendors standing behind the tables (the crowd's own
 // vendor sprites, scripted so they stay put). The stalls are solid for the lapa (a box each), packed away at night (the Vucciria's evening crowd is the movida,
-// src/pedestrians.js), and cost a few instanced meshes per market: everything is vertex-coloured low poly, one InstancedMesh per model and market, switched off
+// src/streetlife/pedestrians.js), and cost a few instanced meshes per market: everything is vertex-coloured low poly, one InstancedMesh per model and market, switched off
 // when the market is far away. Numbers are in docs/PERF.md (markets).
 // The stalls are yeetable like the other props: a stall (table, frame, goods) hit at 3 m/s or more breaks free and its pieces fly separately (the frame, the goods on the table, the
-// canopy with its bulbs), loose fruit, fish and vegetables spill and scatter (the bag pool of src/props.js), and a pile of crates beside a stall goes at 1.6 m/s. Slower, they are walls.
+// canopy with its bulbs), loose fruit, fish and vegetables spill and scatter (the bag pool of src/props/props.js), and a pile of crates beside a stall goes at 1.6 m/s. Slower, they are walls.
 // The pieces are instances of the market's own meshes (the canopy, the bulbs, the crates) or of a few wreck meshes made when the first stall of a kind is smashed (the frame and the
-// goods of the table, which the intact stall draws as one mesh); src/props.js flies them (throwPiece). A smashed stall stays smashed for the session.
+// goods of the table, which the intact stall draws as one mesh); src/props/props.js flies them (throwPiece). A smashed stall stays smashed for the session.
 import * as THREE from 'three';
 import { MARKETS } from './markets-data.js';
 import { NIGHT } from '../environment/daynight.js';
@@ -61,7 +61,7 @@ class G {
 }
 
 // ------------------------------------------------------------------ the models (front of the table is +z, y up, 2.2 m wide)
-// Landmarks standing in a market, kept clear of stalls [x, z, radius]: the Fontana del Garraffello in the Vucciria (src/lmc-culture.js, basin 2.3 m across the lobes)
+// Landmarks standing in a market, kept clear of stalls [x, z, radius]: the Fontana del Garraffello in the Vucciria (src/landmarks/lmc-culture.js, basin 2.3 m across the lobes)
 const KEEP_CLEAR = [[325, -247, 7.5]];
 const WOOD = C('#a98a5a'), WOODD = C('#6b5238'), POLE = C('#5d5a55'), CLOTH = C('#efe9d8');
 function base(g, top = WOOD) {   // trestle table and the four poles of the frame (the canopy is a separate model)
@@ -160,7 +160,7 @@ const LOSS = 0.3;                          // share of the closing speed the lap
 const WRECK = 64;                          // pieces of each kind and part the wreck meshes keep (the oldest is recycled)
 const FAR = [1e7, 1e7, 1e7, 1e7];          // where a wall segment that is not in play sits (as the fences do)
 const NONE = new THREE.Vector3(0, 0, 0);
-// what src/props.js flies a loose piece by: its mass, and the half extents and centre height of its box, from the geometry
+// what src/props/props.js flies a loose piece by: its mass, and the half extents and centre height of its box, from the geometry
 const pieceSpec = (geo, m) => { geo.computeBoundingBox(); const b = geo.boundingBox; return { kind: 'object', m, ghost: true, hc: (b.min.y + b.max.y) / 2, he: [Math.max(-b.min.x, b.max.x), (b.max.y - b.min.y) / 2, Math.max(-b.min.z, b.max.z)] }; };
 const piece = (im, i, x, y, z, rot, sp) => ({ im, i, x, z, x0: x, y0: y, z0: z, rot, rot0: rot, s: 1, st: 0, sp });
 
@@ -196,7 +196,7 @@ export function createMarkets(env) {
     { const im = mk(geos.crates, cr, mat, false, false, 'crates'); if (im) parts.push(im); }
     const bulb = mk(geos.bulbs, S.map((_, i) => i), bulbMat, false, false, 'bulb');
     // collision: a box each for the stall and for the pile of crates beside it, in the lapa's wall grid (static, like the carretto). The segments carry their piece (seg.fn) so the lapa
-    // smashes it above a speed (hooks.breakFence, src/fences.js asks the same of its panels); they sit out of play (at FAR) while the market is not drawn: shut at night, far away or ?markets=0
+    // smashes it above a speed (hooks.breakFence, src/walls/fences.js asks the same of its panels); they sit out of play (at FAR) while the market is not drawn: shut at night, far away or ?markets=0
     const ent = [];
     const box = (e, x, z, r, u0, v0, u1, v1) => {
       const sn = Math.sin(r), cs = Math.cos(r), c = (u, v) => [x + cs * u + sn * v, z - sn * u + cs * v], k = [c(u0, v0), c(u1, v0), c(u1, v1), c(u0, v1)];
@@ -218,7 +218,7 @@ export function createMarkets(env) {
       const list = im.userData.list, isCr = im.geometry === geos.crates, isBody = im.userData.part === 'body';
       for (let k = 0; k < list.length; k++) {
         const s = mk.S[list[k]], x = s[0], z = s[1], r = s[2];
-        if (mk.dead[list[k]] & (isCr ? 2 : 1)) { if (isBody) hide(im, k, x, mk.y[list[k]], z); continue; }   // smashed: the pieces lie as src/props.js left them (the fused body is gone, its two halves are in the wreck meshes)
+        if (mk.dead[list[k]] & (isCr ? 2 : 1)) { if (isBody) hide(im, k, x, mk.y[list[k]], z); continue; }   // smashed: the pieces lie as src/props/props.js left them (the fused body is gone, its two halves are in the wreck meshes)
         const y = groundY(x, z); mk.y[list[k]] = y;
         let px = x, pz = z; if (isCr) [px, pz] = cratePos(s);
         im.setMatrixAt(k, m4.compose(p3.set(px, isCr ? groundY(px, pz) : y, pz), q4.setFromAxisAngle(up, r), s1));
@@ -274,7 +274,7 @@ export function createMarkets(env) {
       try { dispatchEvent(new CustomEvent('pd-shout', { detail: v ? { x: v.x, y: v.y + 1.9, z: v.z, follow: () => ({ x: v.x, y: v.y + 1.9, z: v.z }) } : { x: s[0], y: mk.y[e.i] + 1.4, z: s[1] } })); } catch (err) { /* no events */ }
     }
   }
-  const chain = hooks.breakFence;   // the fences' hook (src/fences.js): the lapa asks it about any wall segment that carries a piece (seg.fn)
+  const chain = hooks.breakFence;   // the fences' hook (src/walls/fences.js): the lapa asks it about any wall segment that carries a piece (seg.fn)
   hooks.breakFence = (seg, vs, nx, nz, car) => {
     const e = seg.fn; if (!e || !e.mk) return chain ? chain(seg, vs, nx, nz, car) : false;
     if (e.gone || vs < e.thr) return false;

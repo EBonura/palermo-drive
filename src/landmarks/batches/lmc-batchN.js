@@ -1,5 +1,5 @@
-// City landmarks, batch N: Chiesa di Santa Venera (w279885668), Santa Maria dei Naufraghi (w232901239), Chiesa di Santa Rosalia (w278478111). Registered in src/landmarks-city.js.
-// Santa Lucia Vergine Maria (w82636565) is not in this batch: no photo of its exterior is on Wikimedia Commons or Wikipedia. It was built later, from photos found elsewhere, in src/lmc-batchR.js.
+// City landmarks, batch N: Chiesa di Santa Venera (w279885668), Santa Maria dei Naufraghi (w232901239), Chiesa di Santa Rosalia (w278478111). Registered in src/landmarks/landmarks-city.js.
+// Santa Lucia Vergine Maria (w82636565) is not in this batch: no photo of its exterior is on Wikimedia Commons or Wikipedia. It was built later, from photos found elsewhere, in src/landmarks/batches/lmc-batchR.js.
 // Each church has its own frame F: origin on the ground in the middle of the front, +z out of the front, local x along the front (to the right seen from outside). The front edge was chosen from the footprint and the streets.
 // Reference photos (Wikimedia Commons, looked at, nothing copied; only proportions and colours were read):
 // Santa Venera: Santa Venera facciata.jpg (the front, from the left: tuff ashlar, corner pilasters with projecting blocks, urn on the left corner, recessed panels, one door with a segmental pediment on consoles, a bold cornice, a narrower plastered attic with an arched window and a curved top);

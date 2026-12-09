@@ -1,6 +1,6 @@
 // The Albero Falcone: the Ficus macrophylla in front of number 23 of Via Emanuele Notarbartolo, the house where Giovanni Falcone lived, which since May 1992 people have covered
 // with notes, letters, photographs, children's drawings and flowers. A quiet landmark: one tree on its raised bed on the pavement, the notes round its trunk, flowers at its foot.
-// Same toolkit as the other city landmarks (src/lmc-kit.js), and the bark, leaves and tube builder of the Villa Garibaldi figs (src/lmc-g.js).
+// Same toolkit as the other city landmarks (src/landmarks/lmc-kit.js), and the bark, leaves and tube builder of the Villa Garibaldi figs (src/landmarks/lmc-g.js).
 //
 // Sources: the OSM node n13004387627 (natural=tree, name "Albero Falcone", species Ficus macrophylla, height 14.5 m, circumference 291 cm, register ref 001/G273/PA/19, the first entry of the
 // Regione's list of monumental trees); balarm.it (3 May 2024: a large ficus leaning towards the road, standing on a concrete block, the notes on its trunk handed to the Fondazione Falcone

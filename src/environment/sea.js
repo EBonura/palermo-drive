@@ -14,11 +14,11 @@
 import * as THREE from 'three';
 const SEA_VCOLOR4 = !THREE.ShaderChunk.color_pars_vertex.includes('vec3 vColor');
 import { pairs, rng } from '../core/core.js';
-import { li, T } from '../core/lang.js';   // the game over card is written in the language shown, one at a time (src/lang.js)
-import { createWake } from './sea-wake.js';   // the wake of a lapa on floats (src/sea-wake.js)
+import { li, T } from '../core/lang.js';   // the game over card is written in the language shown, one at a time (src/core/lang.js)
+import { createWake } from './sea-wake.js';   // the wake of a lapa on floats (src/environment/sea-wake.js)
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';   // the clouds' shadows on the water
 
-export const SEA_Y = -0.2;   // the water surface (src/vehicle-water.js floats on it)
+export const SEA_Y = -0.2;   // the water surface (src/player/vehicle-water.js floats on it)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -198,7 +198,7 @@ uniform sampler2D uNrm;
 uniform vec4 uBoxF;
 uniform vec4 uBoxC;
 uniform vec4 uClear;
-uniform vec3 uAmb;   // [day/night] src/daynight.js: scales the water colour and foam (1 by day, dark blue at night)
+uniform vec3 uAmb;   // [day/night] src/environment/daynight.js: scales the water colour and foam (1 by day, dark blue at night)
 varying vec3 vWorld;
 #include <fog_pars_fragment>
 #ifdef CLOUD_SH
@@ -257,7 +257,7 @@ void main() {
   #endif
   vec3 trans = exp(-vec3(0.55, 0.11, 0.075) * depth);                           // red goes first
   vec3 scat = mix(vec3(0.020, 0.50, 0.46), vec3(0.004, 0.085, 0.24), 1.0 - exp(-depth * 0.13));
-  float sunK = 1.0;   // [clouds] src/clouds.js: under a cloud the water loses the sun's glint and a good part of its light
+  float sunK = 1.0;   // [clouds] src/environment/clouds.js: under a cloud the water loses the sun's glint and a good part of its light
   #ifdef CLOUD_SH
   if (uCloudL.z > 0.0) sunK = cloudSun(vWorld);
   #endif
@@ -461,7 +461,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   const stats = { initMs: 0, setupMs: 0, coarseMs: 0, winBuilds: 0, winMs: 0, winLastMs: 0, items: 0 };
 
   // Distance fields, all in metres from the shore (+ water, - land):
-  //  - coarse: the whole bbox of the city at 32 m, built once from the manifest coastline (src/world.js, manifest.land + islands);
+  //  - coarse: the whole bbox of the city at 32 m, built once from the manifest coastline (src/city/world.js, manifest.land + islands);
   //  - fine: a 1.2 km window at 3 m that follows the camera, rebuilt in slices of a few ms when the camera
   //    leaves its middle. It also holds the quays, pontoons and piers of the tiles that have streamed in (harvested per tile below).
   // Until the manifest is in nothing is built and the water stays hidden; the first coarse field takes a few frames.
@@ -697,7 +697,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
       mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       arr.forEach((b, i) => { b.c1.toArray(g.attributes.iCol1.array, i * 3); b.c2.toArray(g.attributes.iCol2.array, i * 3); });
       scene.add(mesh); fleets.push({ kind, arr, mesh });
-      // the boats barely move: a box per stretch of water lets the street-canyon culling (src/engine-lean.js) leave a fleet out when none of its parts can be seen from where the car is
+      // the boats barely move: a box per stretch of water lets the street-canyon culling (src/render/engine-lean.js) leave a fleet out when none of its parts can be seen from where the car is
       g.computeBoundingSphere();
       const cells = new Map();
       for (const b of arr) {
@@ -837,7 +837,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     } catch (e) { /* no audio: fine */ }
   }
 
-  // A lapa on floats (src/vehicle-water.js): the wake is a flat mesh on the water (src/sea-wake.js: a narrow V, foam lines and churn), and above 12 m/s a few small drops come off the bow.
+  // A lapa on floats (src/player/vehicle-water.js): the wake is a flat mesh on the water (src/environment/sea-wake.js: a narrow V, foam lines and churn), and above 12 m/s a few small drops come off the bow.
   // wakeFed says wake() ran this frame, so update() does not fade the rows a second time.
   const wk = createWake({ scene, seaY: SEA_Y, uniforms });
   let wakeAcc = 0, wakeFed = false;
@@ -970,7 +970,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   }
   function checkPlayer(a) {
     if (S.on || !a || !a.car || !a.game || a.game.state !== 'play') return;
-    if (a.car.floats || a.car.flying) return;   // floats (src/vehicle-water.js) keep the lapa on the surface; a flying one is above it, and drowns only when it touches down
+    if (a.car.floats || a.car.flying) return;   // floats (src/player/vehicle-water.js) keep the lapa on the surface; a flying one is above it, and drowns only when it touches down
     if (isWater(a.car.x, a.car.z)) startDrown(a);
   }
 

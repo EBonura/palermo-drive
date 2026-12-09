@@ -1,4 +1,4 @@
-// Builds the two friends of the officina (src/garage-officina.js): assets/peds/lpc/garage.png + garage.json, a small atlas of their own so that the street crowd's atlas stays as it is.
+// Builds the two friends of the officina (src/garage/garage-officina.js): assets/peds/lpc/garage.png + garage.json, a small atlas of their own so that the street crowd's atlas stays as it is.
 // The mechanic (amico1: quiff, rectangular glasses, stubble) in blue dungarees with a spanner and a rag; the loiterer (amico2: copper waves, round tortoiseshell glasses, forearm tattoos)
 // in his jacket with an espresso. Cells: person x direction (front, left, back; right is mirrored at runtime) x 2 poses (0: standing, 1: the second idle frame, with the cup raised).
 // node tools/lpc/garage.mjs   (needs the layers of tools/lpc/layers; run tools/lpc/credits.mjs afterwards if layers were added)

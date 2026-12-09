@@ -1,10 +1,10 @@
-// The pubs of the night life (src/pubs.js builds them, src/event-pubs.js runs their errands). One record per venue; the research behind each one
+// The pubs of the night life (src/streetlife/pubs.js builds them, src/events/event-pubs.js runs their errands). One record per venue; the research behind each one
 // (address, OSM node, what the front looks like, opening hours) is in docs/pubs.md. `node assets/missions/snap-pubs.mjs` reads this file and bakes
-// src/pub-routes.js: the facade point and its outward normal (from the building footprints), the road point for the lapa, and the errand items.
+// src/streetlife/pub-routes.js: the facade point and its outward normal (from the building footprints), the road point for the lapa, and the errand items.
 // Italian first, English second, as in the rest of the game. Lat/lon are OpenStreetMap points (10 to 20 m of error), `along` shifts the door sideways
 // along the facade (metres, + is to the right as seen from the street) when the photos say the door is somewhere else.
 //
-//   front      key of the facade drawn by src/pub-fronts.js
+//   front      key of the facade drawn by src/streetlife/pub-fronts.js
 //   open       [from, to] game hours with people outside and the shutter up (to < from wraps over midnight)
 //   crowd      { mix, night, day, r }  spawnCrowd() mix and head counts (night = open hours, day = the rest of the day), r = radius in metres
 //   music      id of a file in assets/music played near the door (Krust only)
@@ -13,7 +13,7 @@
 // No fabricated facts: names, addresses and sign texts come from docs/pubs.md; the lines are the game's own jokes. The one exception is marked real: false
 // (Dal polacco): a friend's in-joke placed on the owner's request, not a venue, and its src says so.
 
-// art: the Italian article for "Cerca ...!"; shape: drawn by src/event-pubs.js
+// art: the Italian article for "Cerca ...!"; shape: drawn by src/events/event-pubs.js
 export const ITEMS = {
   moretti: { it: 'casci ri Moretti', en: 'crates of Moretti', art: 'le', shape: 'crate' },
   whisky: { it: 'buttigghi ri whisky', en: 'bottles of whisky', art: 'le', shape: 'bottle' },

@@ -1,6 +1,6 @@
 // Via D'Amelio: where Paolo Borsellino and five officers of his escort were killed on 19 July 1992. The olive tree planted on the spot of the blast (OSM n2972101130, "Strage di
 // via D'Amelio"), its trunk and branches hung with ribbons, scarves and messages, in a round white planter on a kerbed island ringed with black bollards, a dark stone and a plaque
-// at its foot. Photos (Bing Images, Alamy news previews of Via D'Amelio, 2018): looked at only. A quiet landmark, like the Albero Falcone (src/albero-falcone.js QUIET_SPOTS).
+// at its foot. Photos (Bing Images, Alamy news previews of Via D'Amelio, 2018): looked at only. A quiet landmark, like the Albero Falcone (src/landmarks/albero-falcone.js QUIET_SPOTS).
 // Not verified: the island's exact size, how high the ribbons reach, the facing of the plaque (here to the street, local +z).
 import * as THREE from 'three';
 import { TREE_CLEAR } from '../props/tree-clear.js';

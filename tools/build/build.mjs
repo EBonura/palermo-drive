@@ -26,7 +26,7 @@ const DATA_MODE = flag('data', 'bin');
 const SMAP = flag('sourcemap', false);
 const DIAG_SOURCEMAP = SMAP === true || SMAP === 'true' || SMAP === 'external';
 const SPLIT = flag('split', false) === true || flag('split', false) === 'true';
-// the play log (src/playlog.js): the address in src/playlog-url.js, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
+// the play log (src/services/playlog.js): the address in src/services/playlog-url.js, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
 // --env=stg builds the staging site (docs/STAGING.md): the page talks to the staging relay (its own rooms and cloud saves, never the live players'), sends no play log,
 // and is kept out of search engines (robots.txt, an X-Robots-Tag header on every file through Cloudflare's _headers, no sitemap). The title starts with STG.
 const STG = flag('env', '') === 'stg';
@@ -68,7 +68,7 @@ for (const [side, rel] of Object.entries(sideEntries)) {
   sideFiles[side] = `${side}.${hash(Buffer.from(code))}.js`; fs.writeFileSync(path.join(OUT, 'js', sideFiles[side]), code);
 }
 
-// The work pool's worker (src/worker.js, src/work-pool.js) is a file of its own next to the bundle too: a module worker with the painters it runs bundled in, loaded only when a task first needs it. The bundle learns its hashed name from __PD_WORKER__.
+// The work pool's worker (src/workers/worker.js, src/workers/work-pool.js) is a file of its own next to the bundle too: a module worker with the painters it runs bundled in, loaded only when a task first needs it. The bundle learns its hashed name from __PD_WORKER__.
 const workerCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/workers/worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'utf8', write: false, logLevel: 'warning' }).outputFiles[0].contents;
 const workerName = `worker.${hash(Buffer.from(workerCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', workerName), workerCode);
 // The car families' worker (src/vehicles/car-worker.js) likewise: a file of its own with the car builder and the parts of three it uses, loaded only when the player on foot comes near such a car.
@@ -200,7 +200,7 @@ mustReplace(/<script src="src\/loading-tips\.js" defer><\/script>/, `<script src
 // minify the inline splash script
 html = html.replace(/<script>([\s\S]*?)<\/script>/, (m, code) => `<script>${esbuild.transformSync(code, { minify: true }).code.trim()}</script>`);
 html = html.replace(/\n\s*\n+/g, '\n');
-// release id (src/version.js): the page carries it, version.json says what is live; any change to the page, the bundle or the data names changes it
+// release id (src/services/version.js): the page carries it, version.json says what is live; any change to the page, the bundle or the data names changes it
 const version = hash(Buffer.from(html));
 // the version players see: VERSION at the repo root (major.minor, bumped by hand) plus the deploy number from GitHub Actions; "dev" for a local build
 const versionName = `${fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim()}.${process.env.GITHUB_RUN_NUMBER || 'dev'}`;
@@ -209,7 +209,7 @@ mustReplace(/<head>/, `<head>\n<meta name="pd-version" content="${version}" data
 // (plus data: and blob: pictures), and may talk to itself. Style is 'unsafe-inline' because the modules add their own <style> blocks.
 // Checked on the built site: title, play, Garage, a race event and the credits raise no violation. The dev tree has no policy. If a new feature loads something from elsewhere, widen it here.
 // The multiplayer client (docs/ONLINE.md) talks to one host, the relay in src/online/relay-url.js: the socket (wss) and the one GET /status it asks after a failed connect (https, named too so that it never depends on a browser matching wss to https). Its origin is added only when that constant is set, so with it empty the policy allows no relay at all. --test-relay also allows a relay on this machine (tools/online), for a build that is only run in tests.
-// The play log (src/playlog.js) needs its one service host, the origin of PLAYLOG_URL (src/playlog-url.js): added only when that constant is set, so with it empty the policy allows no extra host.
+// The play log (src/services/playlog.js) needs its one service host, the origin of PLAYLOG_URL (src/services/playlog-url.js): added only when that constant is set, so with it empty the policy allows no extra host.
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:" + (MUSIC_BASE ? ' ' + new URL(MUSIC_BASE).origin : '') + "; font-src 'self'; connect-src 'self'" + (flag('online', true) !== 'false' && RELAY ? ' ' + new URL(RELAY).origin + ' https://' + new URL(RELAY).host : '') + (flag('test-relay', false) ? ' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*' : '') + (PLAYLOG ? ' ' + new URL(PLAYLOG).origin : '') + "; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'";
 mustReplace(/<head>/, `<head>\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`, 'the <head> tag (policy)');
 if (STG) mustReplace(/<title>/, '<title>STG · ', 'the <title> tag');
@@ -224,7 +224,7 @@ function copyTree(src, dst) {
     if (e.name.startsWith('.')) continue;
     const s = path.join(src, e.name), d = path.join(dst, e.name);
     if (e.isDirectory()) { if (!SKIP_DIR.has(e.name)) copyTree(s, d); }
-    else if (MUSIC_BASE && path.basename(src) === 'music' && /\.(m4a|mp3|opus|ogg)$/.test(e.name)) continue;   // served from the bucket (src/music-url.js)
+    else if (MUSIC_BASE && path.basename(src) === 'music' && /\.(m4a|mp3|opus|ogg)$/.test(e.name)) continue;   // served from the bucket (src/audio/music-url.js)
     else if (!SKIP_FILE.test(e.name) || e.name === 'CREDITS.md') { fs.mkdirSync(dst, { recursive: true }); fs.copyFileSync(s, d); }
   }
 }

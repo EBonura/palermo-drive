@@ -1,12 +1,12 @@
 // The director: jobs are no longer people waiting on fixed kerbs, they reach the lapa as calls while it drives (the owner's overhaul of 22 Nov 2026).
 // The rule of the house is that something happens every BEAT seconds of free driving. On a beat the director draws a job type from a shuffled deck (one card per type, dealt
 // until it is empty, then shuffled again: every type comes up as often as any other however many places it has, and never twice in a row), looks for a place of that type near
-// the lapa and rings: the call card (src/call-card.js) says who it is, where, and what it pays. Answer, and the caller is at their place, with the route to them; ignore it and
+// the lapa and rings: the call card (src/jobs/call-card.js) says who it is, where, and what it pays. Answer, and the caller is at their place, with the route to them; ignore it and
 // nothing is lost. The encounters (the pen sellers, the races, the rave, the landfill, the pubs) are not jobs: they stay at their places and never ring.
 // A circle on the ground asks too: stopping in an encounter's (a pub, a race, the rave...) brings up the same card, and it starts only on a yes (knock).
 // createDirector(X, { slots, fares, card }) -> { update(dt, idle, sfida), knock(slot, offer), taken(), cancel(), add(type, find), place(kind, far, ok), face(slot), state }
 //   A new job type is one module that calls director.add (and, when it runs its own event, sets X.kinds[kind] = { start(slot), update(dt), stop(), tick(dt) }): see docs/missions-director.md.
-//   X.offer is the slot whose call was answered: src/event-calls.js puts a caller on a job's kerb only for that one.
+//   X.offer is the slot whose call was answered: src/events/event-calls.js puts a caller on a job's kerb only for that one.
 // Test link: ?call rings 3 s after the start instead of FIRST (and ?call=<type> asks for that type first: food, fare, urgent or one a module added; &street makes every ride one from anywhere).
 import { JOBS, KIND_COLOR } from '../events/event-calls.js';
 import { PAY_X } from '../progress/economy.js';
@@ -17,8 +17,8 @@ const RING = 9;                              // seconds the card stays
 const NEAR = 90, FAR = 900, BEST = 350;      // metres: how close and how far the place of a call may be, and the distance liked best
 const FAR_OUT = 1800;                        // when no job of any type is within FAR (the outer quarters have few places), one this far will do
 const LOST_D = 500, LOST_T = 200;            // an answered call is lost when the lapa is this much farther from the caller than it was, or after this long
-const STREET = 0.35;                         // how often a ride is one from anywhere (src/fare-street.js) even when a fixed kerb is within reach
-const FOOD_MAX = 18 * PAY_X;                 // what a full food hunt pays (src/event-food.js: ten items at 1.2 and the bonus of 6, times PAY_X)
+const STREET = 0.35;                         // how often a ride is one from anywhere (src/jobs/fare-street.js) even when a fixed kerb is within reach
+const FOOD_MAX = 18 * PAY_X;                 // what a full food hunt pays (src/events/event-food.js: ten items at 1.2 and the bonus of 6, times PAY_X)
 
 export function createDirector(X, { slots, fares, card }) {
   const { car, T, hud, speed } = X;
@@ -26,11 +26,11 @@ export function createDirector(X, { slots, fares, card }) {
   const st = { mode: 'wait', t: X.params.has('call') ? FIRST - 3 : 0, beat: FIRST, offer: null, slot: null, d0: 0, last: null };
   // The job types. add(type, find): find(far) looks for a job of that type for where the lapa is now and returns an offer, or null when there is none:
   //   { slot, tag (the type's name: the small coloured pill of the card), who, line, pay, note (small words beside the pay), where (shown before the distance), ped (a cast id or a cast number), col (the pill's colour), instant, drop() }
-  //   slot: { id, kind, x, z, ... } the event slot that src/missions.js starts. A slot with a caller (one of the slots of src/event-calls.js, its kind in JOBS) starts when the lapa
+  //   slot: { id, kind, x, z, ... } the event slot that src/events/missions.js starts. A slot with a caller (one of the slots of src/events/event-calls.js, its kind in JOBS) starts when the lapa
   //   stops next to them, as ever. instant: true starts it the moment the call is answered (a job with nobody to meet: X.start(slot), handled by X.kinds[slot.kind]).
   //   drop(): the call was not answered or was lost, undo what find() prepared.
   const makers = [];
-  const add = (type, find, opts = {}) => { makers.push({ type, find, foot: !!opts.foot }); };   // opts.foot: this type may ring while the player is on foot (src/job-civic.js)
+  const add = (type, find, opts = {}) => { makers.push({ type, find, foot: !!opts.foot }); };   // opts.foot: this type may ring while the player is on foot (src/jobs/job-civic.js)
   let deck = [], asking = null;   // asking: { slot, x, z }, the circle the card is up for and where the lapa stood
   const dist = s => Math.hypot(car.x - s.x, car.z - s.z);
   function deal() {   // the next type: the deck, shuffled, the first card never the one just played
@@ -79,7 +79,7 @@ export function createDirector(X, { slots, fares, card }) {
   const drop = () => { st.offer?.drop?.(); if (X.offer) { X.offer = null; X.guide.off(); } st.offer = st.slot = null; st.mode = 'wait'; st.t = 0; };
   const unask = () => { if (asking) { asking = null; card.hide(); } };
   // called every frame the lapa stands in a circle. A no, or no answer, holds that one back (X.held) until the lapa has left
-  let held = false;   // a Sciarra is open (src/sfida.js): no call rings or knocks over it, one that was ringing goes away as if let ring out, and the rest waits for the end
+  let held = false;   // a Sciarra is open (src/sciarra/sfida.js): no call rings or knocks over it, one that was ringing goes away as if let ring out, and the rest waits for the end
   function knock(slot, o) {
     if (held || asking?.slot === slot || X.held === slot) return;
     if (st.mode === 'ring') drop();
@@ -115,7 +115,7 @@ export function createDirector(X, { slots, fares, card }) {
         if (o.instant) { st.offer = st.slot = null; st.mode = 'wait'; st.t = 0; X.start(s); }
         else { X.offer = s; s.coolUntil = 0; st.mode = 'go'; st.t = 0; st.d0 = dist(s); X.guide.to(s.x, s.z); }
       } else if (r === 'gone') drop();
-    } else {   // the call was answered: the way to the caller, until the lapa stops next to them (src/event-calls.js starts the job) or gives up
+    } else {   // the call was answered: the way to the caller, until the lapa stops next to them (src/events/event-calls.js starts the job) or gives up
       const o = st.offer, s = o.slot, d = dist(s); st.t += dt;
       if (d > st.d0 + LOST_D || st.t > LOST_T) { hud.toast(T('Si siḍḍiò r’aspittari', 'Call lost'), '', true); drop(); return; }
       X.aim(s.x, s.z, true);

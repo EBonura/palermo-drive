@@ -2,10 +2,10 @@
 // world/tiles/i_j.json (500 m tiles, same field names as PALERMO_DATA). Format and plan: docs/TILES.md.
 //
 // Rings around the camera, per tile ("lod"). One profile for every device (docs/PERF.md): only the render scale follows the screen.
-//   2  full detail  (< rFull)  terrain at 10 m, all street layers + curbs, src/buildings.js facades, wall collision, road names,
+//   2  full detail  (< rFull)  terrain at 10 m, all street layers + curbs, src/buildings/buildings.js facades, wall collision, road names,
 //                              raised-ground mask for the car
 //   1  low detail   (< rLow)   terrain at 20 m, asphalt/paving/sand/water, simple extruded buildings with one plain facade texture
-//   0  far city                the far terrain (this file, from the manifest's coarse grid) plus the baked boxes of src/context.js
+//   0  far city                the far terrain (this file, from the manifest's coarse grid) plus the baked boxes of src/city/context.js
 //                              (assets/world/far.bin, no tile download) out to the fog; tiles with terrain punch a hole in the far
 //                              terrain, tiles with buildings hide their boxes. Every tile in range is always covered by one of the three.
 // Everything heavy is a generator stepped by a per-frame time budget (update()), nearest tile first, so streaming never
@@ -35,9 +35,9 @@ import { initFences, buildFences, dropFences } from '../walls/fences.js';   // w
 import { initTrams, buildTram, drawTrams } from '../roads/trams.js';   // tram tracks, poles, platforms and the trams
 import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut, inOpenCut, propBlocked } from '../roads/bridges.js'; // bridges, viaducts, tunnels
 import { pitchGround, pitchDepth, pitchCentre } from '../stadium/stadium-ground.js';
-const STADIUM_APRON = 175;   // metres from the centre of the pitch: the bowl and the asphalt apron round it (src/props.js keeps the lot scrub and weeds off the same circle)
-import { dumpGround, dumpSurf } from '../events/discarica-ground.js';   // the pit and the pad of the landfill mission (src/discarica.js)
-import { raveGround, raveSurf, raveWood, raveWoodTile } from '../events/rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/rave.js)
+const STADIUM_APRON = 175;   // metres from the centre of the pitch: the bowl and the asphalt apron round it (src/props/props.js keeps the lot scrub and weeds off the same circle)
+import { dumpGround, dumpSurf } from '../events/discarica-ground.js';   // the pit and the pad of the landfill mission (src/events/discarica.js)
+import { raveGround, raveSurf, raveWood, raveWoodTile } from '../events/rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/events/rave.js)
 import { treeCleared } from '../props/tree-clear.js';
 import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, disposeQuayMeshes } from './quays.js';   // the harbour's quays (board item n10)
 import { inLane } from '../roads/bridges.js';   // the lane of a deck at street level: fences stand clear of it
@@ -60,7 +60,7 @@ const CFG = {
   triCap: +Q.get("tricap") || 1.2e6,
   conc: 3,
   budgetMs: +Q.get('wbudget') || 2,
-  sliceMs: +Q.get('wslice') || 1.5,       // one build step (src/slice.js)
+  sliceMs: +Q.get('wslice') || 1.5,       // one build step (src/core/slice.js)
   loadMs: +Q.get('wload') || 40,         // ...and while the first loading screen is up (world.hurry === 2): nothing moves behind it, so a frame can be long
   hurryMs: +Q.get('whurry') || 12,        // per-frame build budget while a loading screen or the start transition covers the game (world.hurry)
   viewMargin: 80,                         // metres the camera frustum is widened by when deciding what is in view (the car may turn)
@@ -128,7 +128,7 @@ const COVER = {
   rail: [C.rail, 0.8, 10], grass: [C.dry, 0.8, 11],
 };
 const _c = new THREE.Color(), _r = new THREE.Color(), HAZE = new THREE.Color('#7297b4');
-const PAL = Float64Array.from(PALETTE.flatMap(k => [C[k].r, C[k].g, C[k].b]));   // the terrain palette as numbers, for the pool's terrain task (src/terrain-task.js)
+const PAL = Float64Array.from(PALETTE.flatMap(k => [C[k].r, C[k].g, C[k].b]));   // the terrain palette as numbers, for the pool's terrain task (src/city/terrain-task.js)
 const u32eq = (a, b) => { if (a.length !== b.length) return false; const A = new Uint32Array(a.buffer, a.byteOffset, a.length), B = new Uint32Array(b.buffer, b.byteOffset, b.length); for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return false; return true; };
 const TERRCHECK = /[?&]terrcheck(&|$)/.test(location.search);
 const memoised = f => { const M = new Map(); return (x, z) => { const k = x + ',' + z; let y = M.get(k); if (y === undefined) { y = f(x, z); M.set(k, y); } return y; }; };   // ?terrcheck: every tile's vertices are made both ways and compared (window.__terrCheck)
@@ -180,11 +180,11 @@ function terrainMaterial() {
           }
           // built-up ground the tile data has no paving polygon for (squares, courtyards, yards between blocks): worn limestone slabs, the same texture as the street paving layer
           if ( vPave > 0.01 ) sampledDiffuseColor = mix( sampledDiffuseColor, vec4( texture2D( paveMap, vTpPos.xz * ${(1 / GROUND_TEX.balate.metres).toFixed(6)} ).rgb * 1.25, 1.0 ), vPave * ( 1.0 - side ) );
-          // the same kind of ground outside the historic centre (histW, src/streets.js): forecourts, lots and yards between the blocks are rough asphalt, dirt and weeds, not slabs; two samples at unrelated scales so the 12 m repeat does not show
+          // the same kind of ground outside the historic centre (histW, src/roads/streets.js): forecourts, lots and yards between the blocks are rough asphalt, dirt and weeds, not slabs; two samples at unrelated scales so the 12 m repeat does not show
           if ( vYard > 0.01 ) {
             vec2 yP = vTpPos.xz; vec3 y1 = texture2D( yardMap, yP * ${(1 / GROUND_TEX.yard.metres).toFixed(6)} ).rgb, y2 = texture2D( yardMap, vec2( 0.8387 * yP.x - 0.5446 * yP.y, 0.5446 * yP.x + 0.8387 * yP.y ) * 0.0331 + vec2( 0.4, 0.2 ) ).rgb;
             vec3 yC = y1 * mix( vec3( 1.0 ), y2 * 1.25, 0.6 ) * 2.3;
-            ${DETAIL_ON ? `{ // the open lots are not asphalt: dry earth, straw and weeds (the earth picture of src/detail-tex.js, a colour and not a multiplier), read at two scales so its 6.4 m
+            ${DETAIL_ON ? `{ // the open lots are not asphalt: dry earth, straw and weeds (the earth picture of src/render/detail-tex.js, a colour and not a multiplier), read at two scales so its 6.4 m
               // repeat does not show, greener in some places and barer in others; the cracked asphalt of the yard texture is left in patches, as where something once stood
               vec3 e1 = texture( uDetail, vec3( yP / 6.4, ${DL.earth}.0 ) ).rgb, e2 = texture( uDetail, vec3( vec2( 0.8387 * yP.x - 0.5446 * yP.y, 0.5446 * yP.x + 0.8387 * yP.y ) / 27.0 + vec2( 0.3, 0.7 ), ${DL.earth}.0 ) ).rgb;
               float eG = tvn( yP / 38.0 + 3.1 ), eA = tvn( yP / 55.0 + 11.7 ) * 0.7 + tvn( yP / 17.0 + 2.9 ) * 0.3;
@@ -313,7 +313,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   initStructs({ wallGrid, ground: (x, z) => tileGround(x, z), exact: (x, z) => { const t = tiles.get(nk(Math.floor(x / T), Math.floor(z / T))); return t && !t.dead && t.nearS ? tileGround(x, z) : undefined; }, hasTile: (x, z) => !M || !!M.tiles[Math.floor(x / T) + '_' + Math.floor(z / T)] }); initQuays({ wallGrid }); setStructRoot(root); initFences({ wall: wallGrid, scene: root });
   let M = null, farM = () => 0, world = null, landPoly = null, farCity = null, farTask = null, wantedOnce = false, visPending = 1, farMissing = 0;
   let tasks = [], pending = [], inflight = 0;
-  // City landmarks (src/landmarks-city.js, written by the landmarks work): CITY_LANDMARKS = [{ name, x, z, radius, skipIds, build(ctx) -> Object3D }].
+  // City landmarks (src/landmarks/landmarks-city.js, written by the landmarks work): CITY_LANDMARKS = [{ name, x, z, radius, skipIds, build(ctx) -> Object3D }].
   // Instantiated with the full-detail tile that contains (x, z), their skipIds left out of that tile's generic buildings, disposed with the tile.
   // per-tile hooks for the modules that live on full-detail tiles (traffic, pedestrians, props, road wear, minimap):
   // fn('full', t) once a tile is at full detail (t.i, t.j, t.k, t.data), fn('drop', t) just before it leaves full detail
@@ -335,8 +335,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     M = m;
     farM = gridSampler(M.far);
     hooks.bounds = [M.bbox[0], M.bbox[1], M.bbox[2], M.bbox[3]];
-    hooks.ground = (x, z) => { const y = tileGround(x, z); return y === undefined ? y : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); }; // + the river trenches and tunnel cuttings (src/bridges.js), then the platform of the stadium's playing area (src/stadium-ground.js) and the dance floor of the rave (src/rave-ground.js), then the pad and the pit of the landfill (src/discarica-ground.js)
-    hooks.level = levelY; hooks.fall = carTick; hooks.cutPieces = cutPieces; hooks.inCut = inCut; hooks.inLane = inLane;   // (the street layers and the fences split along / are cut short at the walls of a tunnel's cutting, src/streets.js, src/fences.js)
+    hooks.ground = (x, z) => { const y = tileGround(x, z); return y === undefined ? y : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); }; // + the river trenches and tunnel cuttings (src/roads/bridges.js), then the platform of the stadium's playing area (src/stadium/stadium-ground.js) and the dance floor of the rave (src/events/rave-ground.js), then the pad and the pit of the landfill (src/events/discarica-ground.js)
+    hooks.level = levelY; hooks.fall = carTick; hooks.cutPieces = cutPieces; hooks.inCut = inCut; hooks.inLane = inLane;   // (the street layers and the fences split along / are cut short at the walls of a tunnel's cutting, src/roads/streets.js, src/walls/fences.js)
     initTrams({ raised: (x, z) => raised(x, z), scene: root });   // after hooks.fall: the trams wrap it
     { const pts = pairs(M.land); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
@@ -377,7 +377,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // the road a tile drapes along its edge is the same whether or not the neighbour has loaded (else it drapes on the coarse far grid, metres off).
   const groundFor = t => (x, z) => { const y = tileGround(x, z, t); return y === undefined ? groundY(x, z) : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); };
 
-  // vertex colour of a fine hill node (src/hills.js): the same ground colours as the far grid, by height and slope
+  // vertex colour of a fine hill node (src/city/hills.js): the same ground colours as the far grid, by height and slope
   function hillColour(col, k, x, y, z, dx, dz) {
     const noise = (Math.sin(x * 0.013 + z * 0.009) + Math.sin(x * 0.0037 - z * 0.013)) * 0.25 + 0.5, n2 = (Math.sin(x * 0.061 + z * 0.043) + Math.sin(x * 0.027 - z * 0.071 + 1.7)) * 0.25 + 0.5;
     terrainColor(_c, y, Math.hypot(dx, dz), noise, n2);
@@ -466,7 +466,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
 
   function disposeObj(o) {
     o.removeFromParent();
-    o.traverse(c => { c.visible = false; if (c.geometry) c.geometry.dispose(); });   // (not visible: the static shadow job of src/engine-lean.js holds a list of meshes for a few frames, and drawing a disposed one uploads it again)
+    o.traverse(c => { c.visible = false; if (c.geometry) c.geometry.dispose(); });   // (not visible: the static shadow job of src/render/engine-lean.js holds a list of meshes for a few frames, and drawing a disposed one uploads it again)
   }
   // The JavaScript copy of the geometry. Tile terrain, streets and buildings never change once built, and collisions, masks and the minimap read the tile data, not the meshes (the fences edit theirs, the camera reads the landmarks and bridges,
   // the instanced parts move: those keep their arrays). So a mesh's arrays go once it is on the GPU and the lean renderer has its boxes. Three.js would upload them again after a lost GL context: the tile is rebuilt then (contextRestored below).
@@ -486,7 +486,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function freeStep() {
     for (let i = onGPU.length - 1; i >= 0; i--) {
       const m = onGPU[i], u = m.userData;
-      const lean = hooks.occ && !m.matrixAutoUpdate && u.leanSub === undefined;   // src/engine-lean.js works out its boxes from the arrays of the frozen meshes (one it never takes as a leaf keeps them: after 20 s or so we stop asking)
+      const lean = hooks.occ && !m.matrixAutoUpdate && u.leanSub === undefined;   // src/render/engine-lean.js works out its boxes from the arrays of the frozen meshes (one it never takes as a leaf keeps them: after 20 s or so we stop asking)
       if (lean && (u.leanWait = (u.leanWait || 0) + 1) < 1200) continue;
       onGPU[i] = onGPU[onGPU.length - 1]; onGPU.pop();
       const g = m.geometry;
@@ -494,7 +494,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (!g.boundingBox) g.computeBoundingBox();
       if (!g.boundingSphere) g.computeBoundingSphere();
       for (const k in g.attributes) g.attributes[k].array = null;
-      if (g.index && !u.keepIndex && !u.leanSorting) g.index.array = null;   // (leanSorting: its sorted index is still to be uploaded, src/engine-lean.js frees it then)
+      if (g.index && !u.keepIndex && !u.leanSorting) g.index.array = null;   // (leanSorting: its sorted index is still to be uploaded, src/render/engine-lean.js frees it then)
       u.freed = true;
     }
   }
@@ -502,7 +502,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // in the first frame that draws the tile, all at once (Box3.setFromBufferAttribute was a fifth of the worst frames while driving).
   function* place(t, name, obj, tris) {
     if (obj) { const ms = []; obj.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.boundingSphere && o.geometry.attributes.position?.array) ms.push(o.geometry); });
-      for (const g of ms) { g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); if (sliceOver()) yield; } }   // (the box too: the street-canyon culling asks for it, and made them in the middle of a draw, 25 to 34 ms of one on the throttled phone test, src/engine-lean.js)
+      for (const g of ms) { g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); if (sliceOver()) yield; } }   // (the box too: the street-canyon culling asks for it, and made them in the middle of a draw, 25 to 34 ms of one on the throttled phone test, src/render/engine-lean.js)
     setPart(t, name, obj, tris);
   }
   function setPart(t, name, obj, tris) {
@@ -514,7 +514,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       // nothing under the world root moves after it is placed (checked at the centro, the port, Mondello, the stadium: no matrix changed in 10 s of driving), so the matrices are
       // computed once here and the per-frame updateMatrixWorld walk skips them (it was 279 of 534 updates a frame at Quattro Canti)
       obj.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
-      hooks.prep?.(obj);   // the programs its materials need are linked now, not at the first draw (src/warm.js)
+      hooks.prep?.(obj);   // the programs its materials need are linked now, not at the first draw (src/render/warm.js)
       root.add(obj);
     }
     else { delete t.parts[name]; delete t.tris[name]; }
@@ -629,7 +629,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     return (a[q] * (1 - tx) + a[q + 1] * tx) * (1 - tz) + (a[q + f.n] * (1 - tx) + a[q + f.n + 1] * tx) * tz;
   };
 
-  // how crowded with walls the ground is within 45 m (0 to 1), asked for by the street layers that may turn a wide pavement into a yard (src/streets.js); the field is the one terrainMesh has just made for this stage
+  // how crowded with walls the ground is within 45 m (0 to 1), asked for by the street layers that may turn a wide pavement into a yard (src/roads/streets.js); the field is the one terrainMesh has just made for this stage
   const densOf = t => { const f = t.pvf; return (x, z) => f ? paveAt(f, f.dens, x, z) : 0; };
 
   // ---------- terrain mesh of a tile ----------
@@ -637,7 +637,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // cells follow the near grid (5 m where the bake carved a road bench into it, else 10 m), twice as coarse at low detail
     const tc = tileCarved(t.k), cell = tileQuays(t.k) ? Math.min(t.nearStep || 5, tc === 2 ? 2.5 : 5) : tc === 2 ? 2.5 : t.nearStep || (t.shape || tc ? 5 : 25), step = cell * stride, n = Math.round(T / step) + 1;   // (a river trench or tunnel cutting needs fine cells)
     const x0 = t.i * T, z0 = t.j * T;
-    // a tunnel's open cutting (src/bridges.js) is walled: at full detail the terrain is cut away along its walls and stands as it is up to them (its ground
+    // a tunnel's open cutting (src/roads/bridges.js) is walled: at full detail the terrain is cut away along its walls and stands as it is up to them (its ground
     // without the cutting), the floor being the tunnel's own mesh; on a coarser grid the step is left to the cells
     const clip = stride === 1 && cutTouches(x0, z0, x0 + T, z0 + T);
     const g0 = clip ? (x, z) => { const y = tileGround(x, z); return y === undefined ? groundY(x, z) : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y, true))))); } : groundY;
@@ -656,7 +656,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const NL = n + 2; let lat = step * 2 === Math.round(step * 2) ? new Float64Array(NL * NL) : null;
     const fillLat = function* () { for (let j = 0; j < NL; j++) { for (let i = 0; i < NL; i++) lat[j * NL + i] = g(x0 + (i - 1) * step, z0 + (j - 1) * step); if (sliceOver()) yield; } };
     if (lat) yield* fillLat();
-    // The vertices' number work (slope, normals, colours, weights) goes to the pool when there is one (src/terrain-task.js): the lattice of ground heights, the fields and the land cover are sent, the arrays come back.
+    // The vertices' number work (slope, normals, colours, weights) goes to the pool when there is one (src/city/terrain-task.js): the lattice of ground heights, the fields and the land cover are sent, the arrays come back.
     let pooled = lat !== null && workPool.usesWorkers(), pooledRes = null;
     const held = t.nb ? t.nb.map((d, q) => q === 4 ? t.data : d) : null, nbData = held || (pooled || TERRCHECK ? neighbourData(t) : null);   // the full detail's own (neighbourGround), else fixed now, for the task and (?terrcheck) for the fields made here
     if (pooled) {
@@ -665,7 +665,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const fld = yield* fieldsPayload(t, nbData);
       let res = null;
       const latSent = TERRCHECK ? lat.slice() : lat;
-      yield workPool.run('terrain', { n, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings.js)
+      yield workPool.run('terrain', { n, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
       if (res) { pos.set(res.pos); nor.set(res.nor); col.set(res.col); uv.set(res.uv); pav.set(res.pav); yar.set(res.yar); rda.set(res.rda); }
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
@@ -694,7 +694,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         const road = rdf ? 1 - smooth(8, 26, roadAt(rdf, x, z)) : 0;
         rda[j * n + i] = road;
         terrainColor(_c, y, slope, noise, n2, road);
-        if (urban > 0) _c.lerp(x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? C.garden : C.urban, urban); // the villa quarters of Mondello read green from afar (src/gardens.js)
+        if (urban > 0) _c.lerp(x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? C.garden : C.urban, urban); // the villa quarters of Mondello read green from afar (src/city/gardens.js)
         let covered = false, coverK = '';
         if (tint) for (const a of tint) {
           if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1 || !inPoly(a.pts, x, z)) continue;
@@ -866,7 +866,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       let sh = d.near ? 0 : -b.g; // survey heights (e): eave above the lowest ground under the building, see buildings.js
       if (b.e) { let lo = Infinity; for (let i = 0; i < b.p.length; i += 2) lo = Math.min(lo, groundY(b.p[i], b.p[i + 1])); sh = lo - b.g; }
       if (b.r === undefined) solids.push([smoothOutline(b), null]);
-      else if (rasterRoof(b) !== null) solids.push([smoothOutline(b), rasterRoof(b) + sh]);   // a raster-split building stands as one block, as at full detail (src/buildings.js rasterRoof)
+      else if (rasterRoof(b) !== null) solids.push([smoothOutline(b), rasterRoof(b) + sh]);   // a raster-split building stands as one block, as at full detail (src/buildings/buildings.js rasterRoof)
       else if (!b.split) solids.push([smoothOutline(b), b.r + sh]);
       else for (const [poly, rr] of b.parts || []) solids.push([poly, rr + sh]);
       for (const [flat, roofAbs] of solids) {
@@ -896,7 +896,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         try {
           const contour = pts.map(p => new THREE.Vector2(p[0], p[1])), tris = THREE.ShapeUtils.triangulateShape(contour, []);
           let fx = 0, fz = 0; for (const p of pts) { fx += p[0]; fz += p[1]; } fx /= pts.length; fz /= pts.length;
-          const coppi = ROOF_ON && (b.c % 100) < 78 && fx > -1500 && fx < 1500 && fz > -1500 && fz < 1500 && CORE_FAR.has(zoneAt(fx, fz));   // [rooftops] seen from afar the centro storico is terracotta, as at full detail (src/roofs.js)
+          const coppi = ROOF_ON && (b.c % 100) < 78 && fx > -1500 && fx < 1500 && fz > -1500 && fz < 1500 && CORE_FAR.has(zoneAt(fx, fz));   // [rooftops] seen from afar the centro storico is terracotta, as at full detail (src/buildings/roofs.js)
           const rcol = coppi ? COPPI_FAR[b.c % COPPI_FAR.length] : b.rc ? _lr.set('#' + b.rc) : (roof - gmin < 9 && (b.c & 3) === 0) ? TERRACOTTA : ROOFS[b.c % ROOFS.length];   // b.rc: the orthophoto roof colour
           const rr = rcol.r * v, rg = rcol.g * v, rbl = rcol.b * v;
           rp = roomF(rp, (rv + tris.length * 3) * 3); rc = roomF(rc, (rv + tris.length * 3) * 3);
@@ -937,7 +937,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
 
   // ---------- physics: wall segments, street names, road vertices (full-detail tiles only) ----------
-  // Roofs, for the flying lapa (src/vehicle-air.js): per full-detail tile, the footprints with the height of their roof, in a 24 m grid (roofAt below).
+  // Roofs, for the flying lapa (src/player/vehicle-air.js): per full-detail tile, the footprints with the height of their roof, in a 24 m grid (roofAt below).
   // The height is the one lowBuildings extrudes to; a wall segment carries it as seg.top, so a flying car clears a wall only above its roof.
   const RC = 24, rk = (ix, iz) => ix * 100003 + iz;
   function roofTops(b, d) {   // [[flat ring, top]] of one building: its roof elevation per solid
@@ -1039,7 +1039,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const b = (((z - j * T) * RK) | 0) * RW + (((x - i * T) * RK) | 0);
     return (bits[b >> 3] >> (b & 7) & 1) === 1;
   }
-  const raised = (x, z) => maskAt(x, z, 'raised') === true || pitchDepth(x, z) > 0 || raveSurf(x, z) >= 0;   // the stadium's playing area counts as raised ground: the lapa stands on the track and the pitch like on a pavement (src/stadium-ground.js); so do the dance floor of the rave and its track, drawn over the forest floor (src/rave-ground.js)
+  const raised = (x, z) => maskAt(x, z, 'raised') === true || pitchDepth(x, z) > 0 || raveSurf(x, z) >= 0;   // the stadium's playing area counts as raised ground: the lapa stands on the track and the pitch like on a pavement (src/stadium/stadium-ground.js); so do the dance floor of the rave and its track, drawn over the forest floor (src/events/rave-ground.js)
 
   // ---------- e6: what the lapa drives on ----------
   // Tracks and the paths of the parks and the hills are gravel and dirt even where the street layers paint them as paving; the beach is sand; the lawns are grass;
@@ -1089,8 +1089,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const SURF = [null, [0.22, 0.06, 0.35, 2.2], [0.38, 0.14, 0.8, 1.6], [0.7, 0.55, 0.3, 2.6], [0.5, 0.2, 1.2, 1.4]];
   let bumpPhase = 0;
   function surfaceAt(x, z, deck) {
-    const rv = raveSurf(x, z); if (rv >= 0) return rv;   // the dance floor of the rave and its track (src/rave-ground.js)
-    const dv = dumpSurf(x, z); if (dv >= 0) return dv;   // the pad, the track and the pit of the landfill (src/discarica-ground.js)
+    const rv = raveSurf(x, z); if (rv >= 0) return rv;   // the dance floor of the rave and its track (src/events/rave-ground.js)
+    const dv = dumpSurf(x, z); if (dv >= 0) return dv;   // the pad, the track and the pit of the landfill (src/events/discarica-ground.js)
     const hard = maskAt(x, z, 'hard');
     const i = Math.floor(x / T), j = Math.floor(z / T), t = tiles.get(nk(i, j));
     if (t && t.gsegs && onGravel(t, x, z)) return 1;
@@ -1239,19 +1239,19 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
 
   // ---------- trees: cheap instanced pines in forest areas, a few in parks (full-detail tiles only) ----------
-  // n4: the woods are Aleppo pines (light olive, irregular) with stone pines (dark umbrellas) among them, mostly in the Favorita and at Mondello (src/treegeo.js); one instanced mesh each
-  const STONE_SHARE = { favorita: 0.22, mondello: 0.4, valdesi: 0.4, lido: 0.4, sferra: 0.25 }, HOLM_SHARE = { favorita: 0.45 };   // the Favorita is mostly holm oak and the other dark broadleaves, with stone and Aleppo pines among them (src/species.js MIX.favorita)
-  const treeMat = treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));   // (the leaf sprays of src/treegeo.js are open sheets)
+  // n4: the woods are Aleppo pines (light olive, irregular) with stone pines (dark umbrellas) among them, mostly in the Favorita and at Mondello (src/props/treegeo.js); one instanced mesh each
+  const STONE_SHARE = { favorita: 0.22, mondello: 0.4, valdesi: 0.4, lido: 0.4, sferra: 0.25 }, HOLM_SHARE = { favorita: 0.45 };   // the Favorita is mostly holm oak and the other dark broadleaves, with stone and Aleppo pines among them (src/props/species.js MIX.favorita)
+  const treeMat = treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));   // (the leaf sprays of src/props/treegeo.js are open sheets)
   // The wood rule below measures a park by its polygon as cut to the tile, so any park that fills a whole tile reads as 400 m across and was planted with the cheap pines (the flat-crowned aleppo and stone pine
-  // shapes of the woods) on top of the species trees of src/props.js: the campus park of the university (tile -4_3: umbrella slabs among the new leafy trees) and the park of Mezzomonreale (-6_3). Parks of the
-  // town keep only the trees of src/props.js. (The other seven tiles the rule catches are the Favorita and its edge, where a wood is what stands.)
+  // shapes of the woods) on top of the species trees of src/props/props.js: the campus park of the university (tile -4_3: umbrella slabs among the new leafy trees) and the park of Mezzomonreale (-6_3). Parks of the
+  // town keep only the trees of src/props/props.js. (The other seven tiles the rule catches are the Favorita and its edge, where a wood is what stands.)
   const TOWN_PARKS = new Set(['-4_3', '-6_3']);
   const hash2 = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
   function* buildTrees(t) {
     const d = t.data, areas = (d.areas || []).filter(a => a.k === 'forest' || a.k === 'green').map(a => {
       const pts = pairs(a.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      return { pts, x0, z0, x1, z1, p: a.k === 'forest' ? 0.72 : Math.min(x1 - x0, z1 - z0) > 400 && !TOWN_PARKS.has(t.i + '_' + t.j) ? 0.36 : 0 }; // only a really big park (the Favorita) is a wood; the town parks (Foro Italico, the villas) get their trees from src/props.js, by species (n4)
+      return { pts, x0, z0, x1, z1, p: a.k === 'forest' ? 0.72 : Math.min(x1 - x0, z1 - z0) > 400 && !TOWN_PARKS.has(t.i + '_' + t.j) ? 0.36 : 0 }; // only a really big park (the Favorita) is a wood; the town parks (Foro Italico, the villas) get their trees from src/props/props.js, by species (n4)
     });
     if (!areas.length) return null;
     // building footprints (bbox grid), so no tree grows through a house
@@ -1288,14 +1288,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
       if (sliceOver()) yield;
     }
-    for (const dense of raveWoodTile(t.i * T, t.j * T, T) ? [false, true] : [false]) for (let gz = t.j * T; gz < (t.j + 1) * T; gz += dense ? 7 : SP) {   // (dense: a second, finer planting round the clearing of the rave, src/rave-ground.js raveWood)
+    for (const dense of raveWoodTile(t.i * T, t.j * T, T) ? [false, true] : [false]) for (let gz = t.j * T; gz < (t.j + 1) * T; gz += dense ? 7 : SP) {   // (dense: a second, finer planting round the clearing of the rave, src/events/rave-ground.js raveWood)
       for (let gx = t.i * T; gx < (t.i + 1) * T; gx += dense ? 7 : SP) {
         const x = gx + hash2(gx, gz) * (dense ? 7 : SP), z = gz + hash2(gz + 7.1, gx - 3.3) * (dense ? 7 : SP);
         if (dense && hash2(x * 2.1 - 1.3, z * 1.7 + 0.4) > raveWood(x, z)) continue;
         let pr = 0;
         for (const a of areas) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && a.p > pr && inPoly(a.pts, x, z)) pr = a.p;
         if (pr === 0 || hash2(x * 1.3, z * 0.7) > pr) continue;
-        if (maskAt(x, z, 'hard') === true || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true)) continue;   // (the dance floor of the rave and its track keep clear, src/rave-ground.js)
+        if (maskAt(x, z, 'hard') === true || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true)) continue;   // (the dance floor of the rave and its track keep clear, src/events/rave-ground.js)
         if (nTrees() >= MAX) break;
         const zn = zoneAt(x, z, '', 1e9), s = 0.75 + hash2(x + 1.9, z + 4.2) * 0.8, u = hash2(x * 0.7 + 3.3, z * 1.3 - 8.1), stone = u < (STONE_SHARE[zn] ?? 0.08), holm = !stone && hash2(x * 0.9 - 4.4, z * 1.1 + 6.6) < (HOLM_SHARE[zn] ?? 0);
         q.setFromAxisAngle(up, hash2(x, z + 9.1) * 6.28); sc.set(s, s * (0.9 + hash2(z, x) * 0.3), s); pos.set(x, groundY(x, z) - 0.1, z);
@@ -1355,12 +1355,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (!fn) return null;
     return (x, z) => { const c = fn(x, z); if (c.g > ASPH_LIGHT) c.multiplyScalar(ASPH_LIGHT / c.g); return c; };
   }
-  // the land cover and the landmarks' paving as flat numbers for the pool (src/terrain-task.js); a tile's cover is flattened once
+  // the land cover and the landmarks' paving as flat numbers for the pool (src/city/terrain-task.js); a tile's cover is flattened once
   const flatPoly = pts => { const f = new Float64Array(pts.length * 2); for (let i = 0; i < pts.length; i++) { f[i * 2] = pts[i][0]; f[i * 2 + 1] = pts[i][1]; } return f; };
   const tintFlat = t => t.tintFlat || (t.tintFlat = t.tint.map(a => ({ x0: a.x0, z0: a.z0, x1: a.x1, z1: a.z1, s: a.s, cover: a.cover, col: { r: a.col.r, g: a.col.g, b: a.col.b }, poly: flatPoly(a.pts) })));
   let pavezFlatOf = null, pavezFlatList = null;
   const pavezFlat = () => pavezFlatOf === PAVEZ ? pavezFlatList : (pavezFlatOf = PAVEZ, pavezFlatList = PAVEZ.map(p => ({ x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, poly: flatPoly(p.pts) })));
-  // The rings of a tile's buildings, its pavement and square polygons and its drivable roads, as flat arrays for the pool's field maker (src/terrain-task.js): made once for a tile's data and kept
+  // The rings of a tile's buildings, its pavement and square polygons and its drivable roads, as flat arrays for the pool's field maker (src/city/terrain-task.js): made once for a tile's data and kept
   // (made again if the list of buildings has been replaced since, see dropTwins). The tile and its eight neighbours go in a task.
   const flatRings = list => {
     let m = 0; for (const p of list) m += p.length;
@@ -1436,7 +1436,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const d = t.data;
     if (d.near) { t.nearS = gridSampler(d.near); t.nearStep = d.near.s; t.benched = !!d.near.bench; }
     registerStructs(d, t.k); registerQuays(d, t.k);
-    // roofs without walls (building=roof) are not buildings: src/canopies.js draws them, and nothing treats them as solid
+    // roofs without walls (building=roof) are not buildings: src/buildings/canopies.js draws them, and nothing treats them as solid
     if (d.buildings && !d.canopies) { d.canopies = d.buildings.filter(b => b.t === 'roof'); if (d.canopies.length) d.buildings = d.buildings.filter(b => b.t !== 'roof'); }
     // A small building that stands in an open cutting (its outline crosses the walls: the bakery across the mouth of the Via Spadolini underpass) is not built:
     // its walls went down to the trench floor and closed the road. Big ones stay (a corner over the wall's top is the lesser evil).
@@ -1529,10 +1529,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (t.want < 2) { disposeObj(g); return; }
     yield* place(t, 'streetsHi', g);
     t.stage = 'paint'; {
-      const aoi = D.streets && D.streets.aoi, inC = aoi ? (x, z) => x > aoi[0] && x < aoi[2] && z > aoi[1] && z < aoi[3] : null; // the centro's paint is src/roadwear.js
+      const aoi = D.streets && D.streets.aoi, inC = aoi ? (x, z) => x > aoi[0] && x < aoi[2] && z > aoi[1] && z < aoi[3] : null; // the centro's paint is src/roads/roadwear.js
       const items = (t.data.props || {}).items || [];
       const crossings = items.filter(i => i.k === 'crossing').concat(t.data.signage?.crossings || []);
-      // the zebras at the mouths of side streets: decided before the paint, which leaves them clear; src/props.js draws them (its tile seed, seed3 + 4241)
+      // the zebras at the mouths of side streets: decided before the paint, which leaves them clear; src/props/props.js draws them (its tile seed, seed3 + 4241)
       t.sideZebras = yield* sideZebrasIter(t.data.roads, { streets: t.data.streets, buildings: t.data.buildings, crossings, raised, seed: 4242 + t.i * 7919 + t.j * 104729 + 4241 });
       const mk = yield* roadMarksIter(t.data.roads, crossings, inC, { streets: t.data.streets, signals: items.filter(i => i.k === 'signal'), zebras: t.sideZebras, laneMarks: (t.data.signage && t.data.signage.laneMarks) || [], controls: (t.data.signage && t.data.signage.controls) || [] });
       if (t.want < 2) { if (mk) disposeObj(mk); return; }
@@ -1546,17 +1546,17 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'trees'; { const tg = yield* buildTrees(t); if (tg) yield* place(t, 'trees', tg); }
     if (t.want < 2) return;
     t.stage = 'bldFull'; const bg = new THREE.Group(), lms = cityIn(t);
-    const occ = hooks.occ?.begin(t);   // the lean renderer: the building solids of this tile become its occluder grid (src/engine-lean.js)
+    const occ = hooks.occ?.begin(t);   // the lean renderer: the building solids of this tile become its occluder grid (src/render/engine-lean.js)
     const tctx = lms.length || occ ? { ...ctx, skip: new Set([...ctx.skip, ...lms.flatMap(l => l.skipIds || [])]), onSolid: occ?.add } : ctx;
     yield* buildBuildingsIter(tctx, t.data, bg);
     if (typeof location !== 'undefined' && location.search.includes('canopies')) try { const cg = buildCanopies(t.data.canopies, t.data.roads); if (cg) bg.add(cg); } catch (e) { console.error('[world] canopies', e); }
-    freeAfterUpload(bg);   // (the landmark models added next keep their arrays: src/camera-clear.js reads them)
+    freeAfterUpload(bg);   // (the landmark models added next keep their arrays: src/player/camera-clear.js reads them)
     for (const l of lms) { // landmark models standing in for those generic buildings
       // a model reads the ground under its whole footprint: wait (8 s at most) for the tiles round it that are on their way, so it stands on the streamed ground and not on the far grid
       for (let t0 = performance.now(); t.want >= 2 && performance.now() - t0 < 8000 && lmNeighboursPending(l);) yield new Promise(r => setTimeout(r, 200));
-      try { const o = buildLater(() => l.build(ctx)); if (o) { bg.add(o); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/engine-lean.js)
+      try { const o = buildLater(() => l.build(ctx)); if (o) { bg.add(o); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/render/engine-lean.js)
     }
-    while (finishNext()) if (sliceOver()) yield;   // the models' textures and welds, one at a time (src/lmc-kit.js): all done before they go into the scene
+    while (finishNext()) if (sliceOver()) yield;   // the models' textures and welds, one at a time (src/landmarks/lmc-kit.js): all done before they go into the scene
     if (t.want < 2) { disposeObj(bg); return; }
     yield* place(t, 'bldFull', bg);
     setPart(t, 'bldLow', null);
@@ -1662,13 +1662,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     world.estTris = est;
   }
   const farRadius = () => Math.min(14000, CFG.farFog / Math.max(1e-6, scene.fog ? scene.fog.density : 0.00014));
-  // one task at a time keeps the far chunks around the camera built (src/context.js sync); it sits behind the tile work in the queue
+  // one task at a time keeps the far chunks around the camera built (src/city/context.js sync); it sits behind the tile work in the queue
   function ensureFarTask(fx, fz) {
     if (!farCity || (farTask && !farTask.done)) return;
     farTask = { t: { pd: 5e4 }, gen: (function* () { yield farCity.load(); yield* farCity.sync(fx, fz, farRadius(), seenBox); contextDirty = true; if (hills) yield* hills.sync(fx, fz, farRadius() + 1500, far.hidden, far.holeVer, seenBox); })(), wait: null, name: 'far' };
     tasks.push(farTask);
   }
-  // ---------- centro landmarks (src/landmarks.js): a model is built once the tile it stands on is loaded and the tiles its footprint reaches into are too (or are not coming), so
+  // ---------- centro landmarks (src/landmarks/landmarks.js): a model is built once the tile it stands on is loaded and the tiles its footprint reaches into are too (or are not coming), so
   // the heights it reads are the streamed ground; the group is kept with the anchor tile ('lm:' part) through its detail changes and built again after a release ----------
   const lmPending = new Set(CENTRO_LANDMARKS), lmSince = new Map();
   let lmTask = null;
@@ -1756,7 +1756,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (t.lod < t.want || (t.want === 1 && t.hasFull)) n++;
     }
     farMissing = (farCity ? farCity.missing(focus.x, focus.z, farRadius(), seenBox) : 0) + (hills ? hills.missing() : 0);
-    return n + farMissing + (world.propsPending && world.hurry !== 2 ? world.propsPending(focus.x, focus.z) : 0);   // and, but for the first loading screen (the title's flyover: waiting there held it 3 s longer on a desktop, 7 s with the CPU slowed 4x), the props (trees, parked cars, lamps) of the full tiles round the focus: src/props.js sets it
+    return n + farMissing + (world.propsPending && world.hurry !== 2 ? world.propsPending(focus.x, focus.z) : 0);   // and, but for the first loading screen (the title's flyover: waiting there held it 3 s longer on a desktop, 7 s with the CPU slowed 4x), the props (trees, parked cars, lamps) of the full tiles round the focus: src/props/props.js sets it
   }
 
   // ---------- scheduler ----------
@@ -1778,7 +1778,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (tasks.some(k => k.done)) tasks = tasks.filter(k => !k.done);
   }
 
-  // ---------- far city (src/context.js): its boxes of a tile are hidden once the tile has real buildings ----------
+  // ---------- far city (src/city/context.js): its boxes of a tile are hidden once the tile has real buildings ----------
   let contextDirty = false;
   const farHidden = new Set();
   function refreshContext() {
@@ -1810,7 +1810,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     estTris: 0,
     // set by main.js while the title is up (see updateWanted); a change asks for a new allocation at once, so leaving the title does not wait for the next 0.5 s tick
     get overview() { return overviewOn; }, set overview(v) { if (v !== overviewOn) { overviewOn = v; wantedTimer = 99; } },
-    propsPending: null,   // (x, z) => how many full tiles near the point still wait for their props (src/props.js attachWorld): counted in visiblePending, so no cover lifts before the trees round the start stand
+    propsPending: null,   // (x, z) => how many full tiles near the point still wait for their props (src/props/props.js attachWorld): counted in visiblePending, so no cover lifts before the trees round the start stand
     hurry: 2,    // (from the start, 2: until main.js lifts the loading screen; true or 1 under the start transition) set while a loading screen or the start transition covers the game: the build budget goes up to cfg.hurryMs a frame
     get farCity() { return farCity; },
     raised,
@@ -1822,7 +1822,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       return !raised(x, z) && !Number.isFinite(levelY(x, z, 1e9)) && !Number.isFinite(world.roofAt(x, z)) &&
         (streetSurfaceContains(x, z, 'asphalt') || streetSurfaceContains(x, z, 'paving'));
     },
-    // For the flying lapa (src/vehicle-air.js). roofAt: height of the roof you can land on at (x, z) (the highest one, courtyards excluded), or NaN when there is none or the tile is not at full detail.
+    // For the flying lapa (src/player/vehicle-air.js). roofAt: height of the roof you can land on at (x, z) (the highest one, courtyards excluded), or NaN when there is none or the tile is not at full detail.
     // detailAt: 2 when the tile under (x, z) is at full detail with its walls registered (landing is safe there), else lower.
     roofAt(x, z) {
       const t = tiles.get(nk(Math.floor(x / T), Math.floor(z / T)));
@@ -1846,7 +1846,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     },
     bind(b) { binding = b; applyAt(); },
     // Move the player somewhere far: stream the destination in first, then place the car (placeAt snaps to the nearest road vertex).
-    freeAfterUpload,   // for src/roadwear.js
+    freeAfterUpload,   // for src/roads/roadwear.js
     onTile(fn) { tileFns.add(fn); for (const t of fullSet) fn('full', t); return () => tileFns.delete(fn); },
     fullTiles() { return [...fullSet]; },
     // Parsed data of tile (i, j) if it is resident or in the parsed-tile LRU (full or low detail), else null. Read-only (minimap).
@@ -1903,7 +1903,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
         drawCalls: renderer.info.render.calls, rendTris: renderer.info.render.triangles, far: farCity ? farCity.stats() : null };
     },
-    peek(o) { o[0] = stat.built; o[1] = tasks.length; o[2] = pending.length; o[3] = inflight; o[4] = visPending; },   // ?rec reads the streaming state every frame without allocating (src/rec.js)
+    peek(o) { o[0] = stat.built; o[1] = tasks.length; o[2] = pending.length; o[3] = inflight; o[4] = visPending; },   // ?rec reads the streaming state every frame without allocating (src/diag/rec.js)
     resetStats() { stat.frames = 0; stat.workSum = 0; stat.workMax = 0; stat.hitches = 0; },
     tiles, cfg: CFG,
   };

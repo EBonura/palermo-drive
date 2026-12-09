@@ -1,7 +1,7 @@
 // SUCA and 800A: the spray-painted tags every Palermitano knows, as a collectible. Owned by the core.
 // Exactly SUCA_TOTAL (800) tags in the whole city, both words together, the same for everyone: tools/suca-bake.mjs picks them from the
 // building footprints and roads of every world tile (walls facing a drivable street, away from the landmarks, spread by district
-// popularity: centro, Borgo Vecchio, ZEN first) and writes src/suca-tags.js. Run `node tools/suca-bake.mjs` again after a tile rebake;
+// popularity: centro, Borgo Vecchio, ZEN first) and writes src/progress/suca-tags.js. Run `node tools/suca-bake.mjs` again after a tile rebake;
 // `--check` says whether the baked tags still sit on their walls. Here each tile that reaches full detail (world.onTile) puts up its own
 // tags from that file (height from the ground along the wall, as the ground is only known then) and drops them when it unloads.
 // 800A uses the same eight spray styles as SUCA. Driving within 7 m of one collects it: the paint burns away (a noise dissolve with a
@@ -193,7 +193,7 @@ void main() {
 
 // ---------- the rare one ----------
 // Exactly one of the 800 tags says CULU I PUAMPA instead of SUCA or 800A (the owner: "exactly once amongst the writings"). It is fixed by its id, so it is
-// the same wall for everyone, and it still counts as one of the 800. If a rebake of src/suca-tags.js drops this id, pick another one here.
+// the same wall for everyone, and it still counts as one of the 800. If a rebake of src/progress/suca-tags.js drops this id, pick another one here.
 const RARE_ID = 'w279885052:4';
 export function isRare(id) { return id === RARE_ID; }
 
@@ -357,7 +357,7 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
   }
   world?.onTile(tileEvent);
 
-  // toast, the same dark capsule as the mission line; it has its own line under the mission card (src/hud.js), a new tag replaces the old one
+  // toast, the same dark capsule as the mission line; it has its own line under the mission card (src/ui/hud.js), a new tag replaces the old one
   const style = document.createElement('style');
   style.textContent = `
 .pd-suca-toast { display: none; opacity: 0; width: max-content; max-width: var(--wide); box-sizing: border-box; padding: 4px 16px 5px; border-radius: 16px; pointer-events: none; text-align: center;

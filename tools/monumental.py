@@ -4,7 +4,7 @@ Source: Regione Siciliana, "Alberi Monumentali di Sicilia" (dati.regione.sicilia
 data/monumental_trees.geojson is that dataset's GeoJSON (git-ignored like the other data/ files; fetch() downloads it again).
 
 A point is a tree the survey measured: species, trunk circumference, height. The bake turns the ones in the Comune of Palermo into `tree` items
-({k, x, z, r, h, kd | ge}) that src/props.js already draws (a model by `ge`/`kd`, scaled to the crown radius `r`), and drops the generic tree items
+({k, x, z, r, h, kd | ge}) that src/props/props.js already draws (a model by `ge`/`kd`, scaled to the crown radius `r`), and drops the generic tree items
 (OSM, CTR, lidar, Urban Atlas lattice) that stand where the real one does, so the same tree is not drawn twice. Groups ("Insieme omogeneo di ...",
 one point for a whole palm avenue) are skipped: one tree at the point would be wrong.
 Crown radius is not in the dataset: `r = clamp(0.35 * height, 3, 9)` is a game value (the in-game ficus is scaled by r / 2.7, at most 2.4 times).

@@ -1,6 +1,6 @@
-// City landmark: the Chiesa di San Giuseppe dei Teatini (Corso Vittorio Emanuele and Via Maqueda, at the Quattro Canti, Palermo). Registered in src/landmarks-city.js.
+// City landmark: the Chiesa di San Giuseppe dei Teatini (Corso Vittorio Emanuele and Via Maqueda, at the Quattro Canti, Palermo). Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w424559529. Frame F: origin on the ground in the middle of the main front, +z out of it (north-north-west, onto the Corso), local +x to the right seen from the Corso (west).
-// Along the Corso the footprint has three runs: the concave south-west corner of the Quattro Canti (local x -17 to -8; its front is drawn by src/landmarks.js), the straight 15.5 m main front (x -8 to 8),
+// Along the Corso the footprint has three runs: the concave south-west corner of the Quattro Canti (local x -17 to -8; its front is drawn by src/landmarks/landmarks.js), the straight 15.5 m main front (x -8 to 8),
 // and a second concave corner (x 8 to 18), the "quinto canto", the side front on the Piazzetta San Giuseppe that answers the first one. Via Maqueda runs along the east edge (local x about -16.5).
 // Reference photos (Wikimedia Commons, looked at, nothing copied): San Giuseppe Teatini quinto canto.jpg and "Palermo - chiesa di San Giuseppe dei Teatini - 2026-09-24 13-52-34 001.JPG" (the quinto canto);
 // Palermo-San-Giuseppe-dei-Teatini-bjs2007-01.jpg, "Facade - San Giuseppe dei Teatini - Palermo - Italy 2015.JPG", "Piazza Quattro Canti (6228008412).jpg" and "Palermo-Sicily-Italy - Creative Commons by gnuckx
@@ -231,7 +231,7 @@ function quintoCanto(F) {
   for (let i = 0; i < 5; i++) bx('flat', P, -1.9 - i * 0.2, 1.9 + i * 0.2, -0.4, 0.24 * (5 - i), -0.05, 0.4 * (i + 1), { c: i % 2 ? '#a9a293' : '#bdb5a4' });
 }
 
-// the south-west corner of the Quattro Canti (its front is a single sheet, src/landmarks.js): a back and a top for it above the aisle roof, so it is not seen through from behind
+// the south-west corner of the Quattro Canti (its front is a single sheet, src/landmarks/landmarks.js): a back and a top for it above the aisle roof, so it is not seen through from behind
 function cantoBack() {
   const C = [17.49, 4.0], Rf = 14.95, mid = 1.887;
   const cols = [-6.3, -4.7, -3.0, -2.99, -1.5, 0, 1.5, 2.99, 3.0, 4.7, 6.3];

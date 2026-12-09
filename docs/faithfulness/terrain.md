@@ -1,7 +1,7 @@
 # Terrain under the roads: findings and fixes
 
 Owner: terrain agent. Files: `tools/tiles.py` (near grid, DTM cleaning, road bench, `--terrain-only`), `tools/lidar_hills.py`, `tools/lidar_truth.py`,
-`tools/terrain_check.py`, `tools/terrain_truth.py`, `src/world.js` (terrain mesh, material). Screenshots: /private/tmp/claude-501/terrain/ (before `b-*`, after `a-*`).
+`tools/terrain_check.py`, `tools/terrain_truth.py`, `src/city/world.js` (terrain mesh, material). Screenshots: /private/tmp/claude-501/terrain/ (before `b-*`, after `a-*`).
 
 Complaint: "terrain goes over the road, slopes that are not there (Acquasanta, between Via Ammiraglio Rizzo and Via Ruggero Marturano), Monte
 Pellegrino is a mess, roads hidden by the terrain near the mountains". Heights are globally right (Quattro Canti 13 m, Utveggio 318 m, Santuario 451 m),
@@ -19,7 +19,7 @@ so nothing was scaled; the causes were local.
    by id; `lidar_hills` now stores `points_dtm.json`.
 3. **The decoded raster is quantised between 60 and 204 m** (the 8-bit ramp has 3 to 4 m of resolution up there): terraces on the cliffs and dimples on the
    foothills of Monte Pellegrino. The point lattice now starts at 55 m (`LATTICE_LO`) and replaces the raster wherever it has answers.
-4. **The road bench was per tile and loader dependent.** `computeShape` in `src/world.js` carved the bench from the roads clipped to the tile and read the
+4. **The road bench was per tile and loader dependent.** `computeShape` in `src/city/world.js` carved the bench from the roads clipped to the tile and read the
    ground of whichever neighbours were loaded. A hill tile next to a lowland tile (which skipped shaping below 150 m) had a 2 m step along the border
    (Via Pietro Bonanno at x = 500), and neighbouring benches disagreed. Now the bench is baked into the near grid as a function of position
    (`_bench` in `tools/tiles.py`, whole OSM ways, 5 m cells, `near.bench = 1`), so streets, trees, buildings, the car and the terrain mesh all see the same surface.
@@ -27,7 +27,7 @@ so nothing was scaled; the causes were local.
 5. **Low detail terrain (more than 650 m away) is 20 m cells** (50 m without a near grid) and could not follow a bench: Via Pietro Bonanno was up to 19 m
    under the coarse mesh for hundreds of metres, i.e. a hidden road. Benched tiles now use 5 m cells at full detail and 10 m at low detail, and each low
    detail vertex drops to the lowest ground within 5 m, so the mesh never rises above a road beside it.
-6. **World-space (x, z) texture UVs smear on cliffs.** The terrain detail texture is now triplanar on steep faces (`terrainMaterial` in `src/world.js`).
+6. **World-space (x, z) texture UVs smear on cliffs.** The terrain detail texture is now triplanar on steep faces (`terrainMaterial` in `src/city/world.js`).
 
 ## The check (`tools/terrain_check.py`)
 
@@ -92,7 +92,7 @@ Finding (again): away from the lidar rasters the ground was Terrarium (SRTM at 3
 - Road check (`tools/terrain_check.py`, 2,355 km): mesh 10.7 to 9.8 km flagged, cross 42.8 to 41.8, bank 4.5 to 4.4, meshlow 10.6 to 10.5, bump 1.36 to 1.34, grade 50.6 to 51.2.
 - Known: TIN itself reads 2 m above the survey on average and has local errors of 5 to 10 m in steep or built-up pockets; at Baby Luna the survey says 72 m, TIN and the result 61.6 (the bridge deck follows the ground, so it sits
   consistently with its roads). The seam at the lidar belt edge is a 200 m fade, visible only as a gentle slope change.
-- **Rivers under bridges after t8:** the ground now holds the TIN valley, so the old bed (deck minus `dep`, computed when the tile loaded) was above the valley floor over most of the 200 m window and the water was skipped as hanging. The bake now cuts every river line into pieces of about 8 m and stores `rf` (lowest ground across the valley floor at each vertex, in the tile's own frame; `structures.river_floor`, written by `add_heights`, which `--terrain-only` now re-runs too). `src/bridges.js` digs the bed `RIVER_DIG` (0.9 m) under that floor, never above the old deck-based bed, and the water sits 0.4 m above the bed. The floor cannot be measured at load: the river runs over tiles that have not streamed in yet.
+- **Rivers under bridges after t8:** the ground now holds the TIN valley, so the old bed (deck minus `dep`, computed when the tile loaded) was above the valley floor over most of the 200 m window and the water was skipped as hanging. The bake now cuts every river line into pieces of about 8 m and stores `rf` (lowest ground across the valley floor at each vertex, in the tile's own frame; `structures.river_floor`, written by `add_heights`, which `--terrain-only` now re-runs too). `src/roads/bridges.js` digs the bed `RIVER_DIG` (0.9 m) under that floor, never above the old deck-based bed, and the water sits 0.4 m above the bed. The floor cannot be measured at load: the river runs over tiles that have not streamed in yet.
 
 
 ## Hills outside the first TINITALY window (board item t7, 2026-11-02)
@@ -107,5 +107,5 @@ Finding (again): away from the lidar rasters the ground was Terrarium (SRTM at 3
 
 ### The dark gash on Pellegrino (t6)
 
-Looked for from eight directions at 2.3 km, from the sea, from the city and from above. What reads as a black slash on the mountain is the **shade on steep faces that look away from the sun**: the north-facing facets between the bright blocks, mostly of the 100 m far mesh (`far_-1_-2`, the east and north crest at x -900 to 0, z -7350 to -5400, ridge heights 200 to 460 m) and of the low-detail tile meshes `terrain_0_-12` and `terrain_0_-11`. The sun is 2.9 and the hemisphere fill 0.4, a face turned away gets the fill only, so the far mesh (smooth normals, no texture) is a flat 40 % grey wedge next to a face lit at 100 %. `src/world.js` now adds a fill that grows with steepness (about 1.1 of the surface colour on a vertical far-mesh face, 0.4 on the textured tile terrain, nothing on level ground: `FAR_FILL`, `TERRAIN_FILL`), so the wedges come out at 60 to 70 % of a lit face and the cliffs keep their modelling.
+Looked for from eight directions at 2.3 km, from the sea, from the city and from above. What reads as a black slash on the mountain is the **shade on steep faces that look away from the sun**: the north-facing facets between the bright blocks, mostly of the 100 m far mesh (`far_-1_-2`, the east and north crest at x -900 to 0, z -7350 to -5400, ridge heights 200 to 460 m) and of the low-detail tile meshes `terrain_0_-12` and `terrain_0_-11`. The sun is 2.9 and the hemisphere fill 0.4, a face turned away gets the fill only, so the far mesh (smooth normals, no texture) is a flat 40 % grey wedge next to a face lit at 100 %. `src/city/world.js` now adds a fill that grows with steepness (about 1.1 of the surface colour on a vertical far-mesh face, 0.4 on the textured tile terrain, nothing on level ground: `FAR_FILL`, `TERRAIN_FILL`), so the wedges come out at 60 to 70 % of a lit face and the cliffs keep their modelling.
 Not touched, found on the way: one column of near-grid nodes at x = -30, z -5730..-5640 (tile `-1_-12`) mixes lidar lattice and raster values (321, 319, 316 beside 165, 162, 148 m over a 185 m foot), a one-cell fin at the foot of the east wall. The raster is right below 204 m (it matches the lattice to 0.8 m at x = 100), the TIN is 40 to 100 m too high there, so dropping the raster or clipping the lidar-minus-TIN residual (both tried) made things worse (a 130 m bulge in the wall). It stays.

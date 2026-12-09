@@ -1,6 +1,6 @@
 // Walls and fences of the world tiles (tile.fences from tools/fences.py: OSM barrier ways and the Regione Siciliana CTR walls).
 //
-//   * walls (kinds w wall, d dry-stone, r retaining, c city wall, j concrete barrier, h hedge): one merged mesh per tile with one shared material (src/wall-tex.js: a texture array,
+//   * walls (kinds w wall, d dry-stone, r retaining, c city wall, j concrete barrier, h hedge): one merged mesh per tile with one shared material (src/walls/wall-tex.js: a texture array,
 //     a layer per kind, uvs in real metres). Their pieces go into the wall grid, so cars, traffic and pedestrians all stop at them. Retaining walls read their height off the ground
 //     on both sides. Walls break in 4 m pieces, like fences, above a speed that grows with the mass (see `breakSpeed`): hedges, dry-stone and garden walls easily, a concrete barrier
 //     only when hit hard, a retaining wall only when it holds up almost no ground (under 0.8 m of difference between its two sides). Walls that hold up ground, city walls and the
@@ -10,10 +10,10 @@
 //     wall grid, tagged with their panel (seg.fn). A car that meets one at breakSpeed or more (the sphere and classic collide() ask
 //     hooks.breakFence before pushing back) smashes it: the panel flies off as a spinning piece, the gap stays for the rest of the session (the
 //     `broken` set survives a tile being unloaded and loaded again). Slower, a fence is a wall.
-//   * street walls (kinds x worn plaster, n lime wash, s rough stone, q block, p hoarding, o and m old rubble and render grown over, and w or n with a `rail` on top): the fences within 8 m of a carriageway are re-read by src/fence-walls.js (and the mapped walls beside a street or a fast road finished by their surroundings) and arrive
+//   * street walls (kinds x worn plaster, n lime wash, s rough stone, q block, p hoarding, o and m old rubble and render grown over, and w or n with a `rail` on top): the fences within 8 m of a carriageway are re-read by src/walls/fence-walls.js (and the mapped walls beside a street or a fast road finished by their surroundings) and arrive
 //     here as walls carrying `fence`; they sit on the same 2.5 m pieces on the same line, break at the speed the fence did and push the car back as it did. A rail on a low wall is a panel of
 //     the railing or mesh instanced mesh that goes with its piece. ?nostreetwalls draws the fences as mapped.
-//   * named stretches (src/wall-looks.js): a few lines whose real look is known from photos (balustrades, low walls with railings, open fences). Only what is drawn differs: the
+//   * named stretches (src/walls/wall-looks.js): a few lines whose real look is known from photos (balustrades, low walls with railings, open fences). Only what is drawn differs: the
 //     pieces collide and break as the map's own. The extra stone and planting go into the wall mesh and the panels into the tile's instanced panel meshes (one more draw call only
 //     in a tile that had no panel of that style yet).
 // Everything is baked at full detail only (like the building walls); the draw cost is four calls per tile at most.
@@ -29,7 +29,7 @@ import { buildSigns } from '../roads/direction-signs.js';
 import { sfx } from '../audio/sfx.js';
 
 const BREAK_SPEED = 2.6, PANEL = 2.5, MAX_PANELS = 1400, MAX_RAILS = 2400, POOL = 10;
-const EX_BREAK = 5;       // m/s (effective): the rails the fast-road rule builds (src/expressway.js: the median and the sides of Viale Regione Siciliana and the like) give way to a firm push, so a player can cross from one carriageway to the other
+const EX_BREAK = 5;       // m/s (effective): the rails the fast-road rule builds (src/roads/expressway.js: the median and the sides of Viale Regione Siciliana and the like) give way to a firm push, so a player can cross from one carriageway to the other
 const GUARD_BREAK = 15;   // m/s (effective, see breakFence): a steel guard rail holds a scrape and a bump, and gives way to a car that hits it head on at about 55 km/h or more
 const KIND = {
   w: { th: 0.35, col: ['#d6caa8', '#cdbe98', '#c4b594', '#ddd2b6', '#c9bba0', '#d3c3a4'] },
@@ -38,8 +38,8 @@ const KIND = {
   c: { th: 1.3, col: ['#d6bd8e', '#cdb486', '#dcc597'] },
   j: { th: 0.55, col: ['#c2c0b6', '#b8b6ac'] },
   h: { th: 0.95, col: ['#4c6b34', '#44622f', '#55723a', '#3e5c2d'] },   // hedges: leafy clumps (the texture), a green block
-  k: { th: 0.45, col: ['#d9c79f', '#d2bf94', '#ddcca6', '#cfbb90'] },   // the tufa kerb round a lawn bed in a square or a park, knee high (src/wall-place.js; Piazza Magione), on the big tufa blocks of the city wall layer
-  // the street walls that replace the mapped fences beside a carriageway (src/fence-walls.js); they carry `fence`, so they collide and break as the fence did
+  k: { th: 0.45, col: ['#d9c79f', '#d2bf94', '#ddcca6', '#cfbb90'] },   // the tufa kerb round a lawn bed in a square or a park, knee high (src/walls/wall-place.js; Piazza Magione), on the big tufa blocks of the city wall layer
+  // the street walls that replace the mapped fences beside a carriageway (src/walls/fence-walls.js); they carry `fence`, so they collide and break as the fence did
   x: { th: 0.35, col: ['#e2dccd', '#d6cdb6', '#cfc8b8', '#dcd0b4', '#c9c3b4', '#e6ddc8', '#d3bfa0'] },        // worn plaster: patched, posters, tags
   s: { th: 0.5, col: ['#bcb39d', '#c8bea5', '#aca38d', '#d0c7ae', '#b6a98d'] },                    // rough stone (the rubble layer, at any height)
   q: { th: 0.22, col: ['#cbc8bd', '#bfbcb2', '#d2cfc4', '#b7b4aa'] },                              // precast concrete or bare block (the concrete layer)
@@ -65,7 +65,7 @@ const STYLE = [
   { name: 'railing', draw: (g, W, H) => { g.fillStyle = '#2d2f2e'; for (let x = 6; x < W; x += 9) g.fillRect(x, 6, 3, H - 8); g.fillRect(0, 4, W, 5); g.fillRect(0, H * 0.55, W, 3); } },
   { name: 'wooden', draw: (g, W, H) => { for (let x = 6; x < W; x += 15) { g.fillStyle = (x / 15 | 0) % 2 ? '#7d5c3b' : '#6e5033'; g.fillRect(x, 2, 11, H - 2); } g.fillStyle = '#5a4128'; g.fillRect(0, H * 0.25, W, 4); g.fillRect(0, H * 0.7, W, 4); } },
   { name: 'mesh', draw: (g, W, H) => { g.strokeStyle = '#7d8286'; g.lineWidth = 1.6; for (let k = -H; k < W + H; k += 10) { g.beginPath(); g.moveTo(k, H); g.lineTo(k + H, 0); g.stroke(); g.beginPath(); g.moveTo(k, 0); g.lineTo(k + H, H); g.stroke(); } g.fillStyle = '#5b6064'; g.fillRect(0, 0, W, 4); g.fillRect(0, H - 3, W, 3); } },
-  // steel guard rails (kind g): a W-beam, single (slip roads, mapped rails) or double (the main carriageway and the median of the fast roads, src/expressway.js)
+  // steel guard rails (kind g): a W-beam, single (slip roads, mapped rails) or double (the main carriageway and the median of the fast roads, src/roads/expressway.js)
   { name: 'wbeam', rail: 1, draw: (g, W, H) => wbeam(g, W, H, 1) },
   { name: 'wbeam2', rail: 1, draw: (g, W, H) => wbeam(g, W, H, 2) },
 ];
@@ -90,7 +90,7 @@ function panelAssets() {
     const g = cv.getContext('2d'); g.clearRect(0, 0, W, H); s.draw(g, W, H);
     g.fillStyle = '#4a4d4c'; g.fillRect(0, 0, 3, H);                       // an opaque column: the posts sample it
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    return new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, userData: { keepOrder: true } });   // keepOrder: drawn just before the walls, as three orders them, not with the other cut-outs (src/engine-lean.js): a rail's panel is sunk 4 cm into the cap of its wall, and on the line where they cross the later draw wins the odd pixel
+    return new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, userData: { keepOrder: true } });   // keepOrder: drawn just before the walls, as three orders them, not with the other cut-outs (src/render/engine-lean.js): a rail's panel is sunk 4 cm into the cap of its wall, and on the line where they cross the later draw wins the odd pixel
   });
   const p = [], uv = [], idx = [];
   const quad = (a, b, c, d, u) => { const o = p.length / 3; p.push(...a, ...b, ...c, ...d); uv.push(...u); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
@@ -249,7 +249,7 @@ function breakFence(seg, vs, nx, nz, car) {
   if (flyers.length > POOL * 3) flyers.shift();
   car.vx += nx * vs * 0.22; car.vz += nz * vs * 0.22;            // the panel takes a little speed with it
   if (car.vf !== undefined) car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th);
-  if (f.st !== 1) sfx('metal-rail', Math.min(1.2, Math.max(0.35, 0.35 + vsIn / 14)));   // a railing, a mesh fence or a guard rail rings (the wooden fence stays quiet: it has no recording); louder with the speed of the blow, as in src/props.js
+  if (f.st !== 1) sfx('metal-rail', Math.min(1.2, Math.max(0.35, 0.35 + vsIn / 14)));   // a railing, a mesh fence or a guard rail rings (the wooden fence stays quiet: it has no recording); louder with the speed of the blow, as in src/props/props.js
   try { dispatchEvent(new CustomEvent('pd-fence', { detail: { x: f.x, z: f.z, kind: 'fence' } })); } catch (e) { /* no events */ }
   return true;
 }
@@ -258,7 +258,7 @@ hooks.tick = tickFences;
 
 // ---------- building a tile ----------
 const hh = Math.hypot;
-// a wall or fence that runs into a tunnel's open cutting (src/bridges.js) stood on the ground the cutting took away: it was drawn from the top of the
+// a wall or fence that runs into a tunnel's open cutting (src/roads/bridges.js) stood on the ground the cutting took away: it was drawn from the top of the
 // retaining wall down to the floor, a tilted slab. It keeps the parts outside the cutting. Nor does one stand on the road of a bridge at ground level (bridges.js inLane).
 function outOfCuts(r) {
   const pts = resample(r.p, 1), runs = []; let run = [];
@@ -277,7 +277,7 @@ function resample(p, step) { // flat polyline -> points about `step` apart (at m
   return out;
 }
 
-// the wall mesh: Buf plus a texture layer per vertex; uvs are in layer units (src/wall-tex.js), attributes aUv and aLayer
+// the wall mesh: Buf plus a texture layer per vertex; uvs are in layer units (src/walls/wall-tex.js), attributes aUv and aLayer
 class WBuf extends Buf {
   constructor() { super(); this.ly = new Grow(); this.layer = 0; }
   v(x, y, z, nx, ny, nz, col, u, w, k) { super.v(x, y, z, nx, ny, nz, col, u, w, k); this.ly.push(this.layer); }
@@ -289,10 +289,10 @@ class WBuf extends Buf {
   }
 }
 // Fontana Pretoria: OSM maps the fountain's precinct as two walls, and the bake gives a wall a plausible 2.5 m, which hid the whole fountain from a piazza eye. The real precinct is low, with the iron railing inside it
-// that src/landmarks.js builds. So these two are drawn 0.45 m high (vh); they stay 2.5 m for how they break and collide, and for the pieces that fly off.
+// that src/landmarks/landmarks.js builds. So these two are drawn 0.45 m high (vh); they stay 2.5 m for how they break and collide, and for the pieces that fly off.
 const PRETORIA = [71.5, 25.8, 26];
 const lowPrecinct = r => r.k === 'w' && r.h > 2 && r.p.every((v, i) => i % 2 || Math.hypot(v - PRETORIA[0], r.p[i + 1] - PRETORIA[1]) < PRETORIA[2]) ? { ...r, vh: 0.45 } : r;
-// ---------- the stone and planting of a named stretch (src/wall-looks.js), into the wall mesh ----------
+// ---------- the stone and planting of a named stretch (src/walls/wall-looks.js), into the wall mesh ----------
 // an upright box of the texture layer `ly` along the unit direction (ux, uz): half length hl, half width hw, from y0 to y1; four sides, and the top when asked
 function block(B, ly, cx, cz, ux, uz, hl, hw, y0, y1, col, top = true, foot = 0.85) {
   B.layer = ly.i;
@@ -338,27 +338,27 @@ function dressing(B, L, a, b, i, last, col) {
 }
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofences');   // ?nofences: debug, the world as it was before walls and fences
 const NOROAD = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nostreetwalls');   // ?nostreetwalls: debug, the fences beside a street as mapped
-const FLY_MARGIN = 1.5;   // m, added to the real top of a piece for seg.top: the flying lapa clears a segment when its height is above top - 1.2 (src/vehicle.js, src/vehicle-sphere.js), so this is about 0.3 m clear of the highest thing on the wall
+const FLY_MARGIN = 1.5;   // m, added to the real top of a piece for seg.top: the flying lapa clears a segment when its height is above top - 1.2 (src/player/vehicle.js, src/player/vehicle-sphere.js), so this is about 0.3 m clear of the highest thing on the wall
 const RETAIN_MAX = 6;   // m, the tallest face a retaining wall is drawn with (the city walls are 7 m; a road cutting wall higher than that is the hillside, not masonry)
 // walls baked from a mapping that is wrong, until the tiles are baked again (tools/fences.py NOT_THERE drops them from then on): a wall is known by its kind and first point.
 // OSM 288643769, a "city_wall" L 6.5 m high across Piazza Vittorio Emanuele Orlando in front of the tribunale (the owner, 9 Dec 2026: not there)
 const NOT_THERE = [['c', -882.5, -382.9]];
 const notThere = r => r.p && NOT_THERE.some(([k, x, z]) => r.k === k && Math.abs(r.p[0] - x) < 0.3 && Math.abs(r.p[1] - z) < 0.3);
-export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and buildings, to tell the fences beside a street (src/fence-walls.js)
+export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and buildings, to tell the fences beside a street (src/walls/fence-walls.js)
   if (!wallGrid || OFF) return null;
   if (list) list = list.filter(r => !notThere(r));
   if (ctx && ctx.streets && ctx.streets.aoi && ctx.roads && ctx.roads.some(r => isFastRoad(r) || r.k === 'primary_link')) yield* rasterMaskIter([ctx.streets.asphalt || []], ctx.streets.aoi, 2);   // (so that the rules below find it done)
-  if (ctx) list = placeWalls(list, ctx);   // the survey's walls where they really stand: bed borders in squares and parks low, walls mid-pavement and loose stubs out (src/wall-place.js)
-  const rails = ctx ? expresswayRails(ctx, list) : [];   // the guard rails of the fast roads, by rule (src/expressway.js); asked first, so a mapped wall beside a fast road knows whether a rail already stands there
+  if (ctx) list = placeWalls(list, ctx);   // the survey's walls where they really stand: bed borders in squares and parks low, walls mid-pavement and loose stubs out (src/walls/wall-place.js)
+  const rails = ctx ? expresswayRails(ctx, list) : [];   // the guard rails of the fast roads, by rule (src/roads/expressway.js); asked first, so a mapped wall beside a fast road knows whether a rail already stands there
   if (ctx && !NOROAD && list && list.length) list = yield* roadsideWalls(list, ctx.er && ctx.roads ? ctx.roads.concat(ctx.er) : ctx.roads, ctx.buildings, ctx.tram, ctx.areas, rails);   // er: the neighbours' roads just past the tile's edge (tools/tiles.py EDGE_REACH), read by these rules only
   yield;
   if (rails.length) list = (list || []).concat(rails);
   yield;
-  const signs = ctx ? buildSigns(ctx) : null;   // direction signs and gantries of the motorways (src/direction-signs.js)
+  const signs = ctx ? buildSigns(ctx) : null;   // direction signs and gantries of the motorways (src/roads/direction-signs.js)
   if ((!list || !list.length) && !signs) return null;
   list = (list || []).map(lowPrecinct);
   if (hooks.inCut) list = list.flatMap(outOfCuts);
-  list = dressWalls(list, r => resample(r.p, stepOf(r)));   // the named stretches with their real look (src/wall-looks.js)
+  list = dressWalls(list, r => resample(r.p, stepOf(r)));   // the named stretches with their real look (src/walls/wall-looks.js)
   panelAssets();
   yield* wallTextureSteps();   // the wall textures, a layer per step, the first time only
   const group = new THREE.Group(); group.name = 'fences';

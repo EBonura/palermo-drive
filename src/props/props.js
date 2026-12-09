@@ -2,7 +2,7 @@
 // along the tile's roads, curbs, buildings and areas, per district (zoneAt). Built per tile when it reaches full detail, disposed when it drops.
 // Owned by the props work. Everything is vertex-coloured low-poly in shared InstancedMeshes,
 // bucketed into 250 m cells so frustum culling still works.
-import { placeWalls } from '../walls/wall-place.js';   // the walls as src/fences.js places them, so the weeds and grime at a wall's foot follow the walls that stand
+import { placeWalls } from '../walls/wall-place.js';   // the walls as src/walls/fences.js places them, so the weeds and grime at a wall's foot follow the walls that stand
 import * as THREE from 'three';
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../player/foot-collisions.js';
 import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas } from '../core/core.js';
@@ -16,10 +16,10 @@ import { treeGeo } from './treegeo.js';
 import { treeDetail } from './tree-detail.js';
 import { treeCleared, TREE_CLEAR } from './tree-clear.js';
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
-import { pitchCentre } from '../stadium/stadium-ground.js';   // (the stadium's asphalt apron: no lot scrub or weeds within 175 m of the pitch, see STADIUM_APRON in src/world.js)
+import { pitchCentre } from '../stadium/stadium-ground.js';   // (the stadium's asphalt apron: no lot scrub or weeds within 175 m of the pitch, see STADIUM_APRON in src/city/world.js)
 import { buildParkedModels, makeMaterial } from '../../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
 import { BUS_STOPS } from '../../assets/traffic/bus-routes.js';
-import { placed as rampZones } from '../roads/ramp-spots.js';   // the road works around the ramps: no parked cars inside (src/ramps.js)
+import { placed as rampZones } from '../roads/ramp-spots.js';   // the road works around the ramps: no parked cars inside (src/roads/ramps.js)
 import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, clock as signalClock, light as signalLight } from '../traffic/signals.js';   // the traffic signals: where they stand, which road each head faces, the lamp it shows
 import { sfx } from '../audio/sfx.js';   // what a thing sounds like when the lapa knocks it over
 import { isFastRoad, isLane, builtAt, fastAt } from '../roads/road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
@@ -32,7 +32,7 @@ import { assetUrl } from '../core/asset-url.js';
 
 const signageParams = new URLSearchParams(location.search);
 const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
-// the districts of the AMAT paid-parking belt (src/districts.js zones) and the share of their streets with strisce blu (the rest are free, white or unpainted); ?blue=off for none
+// the districts of the AMAT paid-parking belt (src/city/districts.js zones) and the share of their streets with strisce blu (the rest are free, white or unpainted); ?blue=off for none
 const BLUE_ZONES = new Set(signageParams.get('blue') === 'off' ? [] : ['politeama', 'viaLib', 'sacco', 'avenue', 'roma', 'centro', 'stazione', 'fiera', 'resut']);   // (not 'calat': Corso Calatafimi, Tukory and Pisani are in none of the AMAT zone orders, and the 2026 photos of the Corso show unpainted kerbs)
 const BLUE_SHARE = 0.8;
 const SPX = signageParams.has('yellowtest') ? 6 : 1;   // ?yellowtest: six times the yellow bays, to review them
@@ -46,16 +46,16 @@ const SBL = (() => { const ox = -1836, oz = -4140, dx = -1762 - ox, dz = -4000 -
   return { ox, oz, tx, tz, u0, u1, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })();
 const SIGNAGE_VERTICAL = signageParams.get('signageVertical') !== 'off';
 const BRONZES = [[-568.7, -974.6], [-560.7, -960.7], [-552.2, -943.8]];
-// monuments modelled in src/lmc-monuments.js (Vittorio Emanuele II, the Caduti, Garibaldi, the Immacolata, the two Capaci stelae) and OSM nodes that are not obelisks: the mural at the Cala,
-// beside the north-east bound stele at Capaci a plaque and a mural, the two artworks in the south pond of the Giardino Inglese (its bronze children are in src/lmc-g.js), the two statues in the
-// niches of the Palazzo Alliata's portal (src/lmc-batchF.js) and the Szymanowski plaque beside the front of the Teatro Massimo. No generic obelisk within
+// monuments modelled in src/landmarks/lmc-monuments.js (Vittorio Emanuele II, the Caduti, Garibaldi, the Immacolata, the two Capaci stelae) and OSM nodes that are not obelisks: the mural at the Cala,
+// beside the north-east bound stele at Capaci a plaque and a mural, the two artworks in the south pond of the Giardino Inglese (its bronze children are in src/landmarks/lmc-g.js), the two statues in the
+// niches of the Palazzo Alliata's portal (src/landmarks/batches/lmc-batchF.js) and the Szymanowski plaque beside the front of the Teatro Massimo. No generic obelisk within
 // 4 m of any of these nodes (it still takes its random number and its room, so nothing else in the tile moves)
 const MODELLED = [[469.6, 583.9], [-1680.7, -3303.0], [-902.7, -1738.0], [142.5, -332.1], [-10157.7, -7434.5], [-10211.7, -7425.2], [767.3, -429.4], [-10151.7, -7434.1], [-10170.2, -7422.2], [-831.7, -1798.5], [-834.6, -1808.2], [-776.5, -1602.2], [-105.6, 84.6], [-6.1, -6604.0], [-107.0, 109.2], [-109.7, 104.1], [-305.4, -540.7]];
-MODELLED.push([690, -238], [642, -251], [641, -228], [654, -250], [666, -256], [709, -236], [695, -243], [668, -248], [-852, -1783], [580, -311], [-598, -969], [-1189, -1548], [-420, -1002], [682, 121], [-1577, -2553], [-675, -784], [-1263, -806], [-572, -3019], [-5729, -6621], [-802, -259], [-4951, 2656], [6090, 6476], [-4411, -11277], [-6073, 3667], [-6062, 3693], [-6110, 3745], [-475, -1440], [1162, 302], [-530, 368], [-385, -662], [-1689, -860], [1290, 61]);   // the Villa Garibaldi busts, Cairoli, the Doganella, the Glauco, Padre Pio in the Magione and Viale d'Aosta (src/lmc-busts.js), the Balilla and the David (src/lmc-piazza.js)
-// mapped street lamps that a landmark model draws as what they are, so no grey pole stands there: the two cast iron candelabra before each front of the Quattro Canti (src/landmarks.js) and the four
-// lantern posts round the Ruggero Settimo monument (src/lmc-piazza.js). The tile treats them as lamps in every other way (random numbers, room, the rows that keep their distance).
+MODELLED.push([690, -238], [642, -251], [641, -228], [654, -250], [666, -256], [709, -236], [695, -243], [668, -248], [-852, -1783], [580, -311], [-598, -969], [-1189, -1548], [-420, -1002], [682, 121], [-1577, -2553], [-675, -784], [-1263, -806], [-572, -3019], [-5729, -6621], [-802, -259], [-4951, 2656], [6090, 6476], [-4411, -11277], [-6073, 3667], [-6062, 3693], [-6110, 3745], [-475, -1440], [1162, 302], [-530, 368], [-385, -662], [-1689, -860], [1290, 61]);   // the Villa Garibaldi busts, Cairoli, the Doganella, the Glauco, Padre Pio in the Magione and Viale d'Aosta (src/landmarks/lmc-busts.js), the Balilla and the David (src/landmarks/lmc-piazza.js)
+// mapped street lamps that a landmark model draws as what they are, so no grey pole stands there: the two cast iron candelabra before each front of the Quattro Canti (src/landmarks/landmarks.js) and the four
+// lantern posts round the Ruggero Settimo monument (src/landmarks/lmc-piazza.js). The tile treats them as lamps in every other way (random numbers, room, the rows that keep their distance).
 const DRAWN_LAMPS = [[24.1, -5.6], [18.3, -7.5], [7.7, -2.0], [5.2, 3.8], [17.0, 15.0], [10.7, 13.8], [28.7, 5.2], [27.6, 9.4], [-467.3, -1014.2], [-461.8, -1017.0], [-461.8, -1003.4], [-456.3, -1006.1]];
-// The circles that landmark modules add to TREE_CLEAR (every one after the four written in src/tree-clear.js) take things away without moving the rest of the tile: a tree or a bollard in one is still
+// The circles that landmark modules add to TREE_CLEAR (every one after the four written in src/props/tree-clear.js) take things away without moving the rest of the tile: a tree or a bollard in one is still
 // decided as anywhere else, takes its random numbers and its room, and is only not put. Leaving early instead shifts the tile's random stream, and trees, scooters and cars come out elsewhere.
 const OWN_CLEARS = 4;
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
@@ -215,7 +215,7 @@ ape('ape', false); ape('apetaxi', true);
   }
   def('lamp_pole', mb);
   // a roadside billboard of the fast roads (photos su07, su09, nw30): a 6 x 2.82 m poster on two steel posts, 4 m up, front +z, with a walkway under it and two lamps over it.
-  // One model for all thirteen adverts (src/adverts.js): the poster quad reads its cell of the advert atlas by the instance colour (posterMat), the rest are vertex colours.
+  // One model for all thirteen adverts (src/props/adverts.js): the poster quad reads its cell of the advert atlas by the instance colour (posterMat), the rest are vertex colours.
   // uv marks the parts: the poster 0..1, the frame -1, the lamp lenses -2 (lit at night).
   const steel = C('#6d7175'), frame = C('#4a4d50'), bb = new MB(), PY0 = 4.1, PY1 = 4.1 + 6 * POSTER_DH / POSTER_DW;
   for (const x of [-2.2, 2.2]) bb.box(x - 0.14, 0, -0.14, x + 0.14, 4.1, 0.14, steel, 0.7, 1, false);
@@ -310,7 +310,7 @@ ape('ape', false); ape('apetaxi', true);
   const pb = new MB(); pb.box(-0.2, 0.0, -0.2, 0.2, 0.9, 0.2, C('#b3262a'), 0.8, 1); pb.box(-0.23, 0.9, -0.23, 0.23, 1.15, 0.23, C('#b3262a'), 0.9, 1);
   pb.box(-0.25, 1.0, 0.0, 0.25, 1.1, 0.24, C('#222'), 1, 1, false); def('postbox', pb);
   const cb = new MB(); cb.box(-0.45, 0, -0.2, 0.45, 1.45, 0.2, C('#8d8f8e'), 0.8, 1); def('cabinet', cb);
-  // Traffic signals (src/signals.js): an Italian head is a dark housing with three round lenses of 25 cm under tunnel visors, red on top, on a white-bordered backplate.
+  // Traffic signals (src/traffic/signals.js): an Italian head is a dark housing with three round lenses of 25 cm under tunnel visors, red on top, on a white-bordered backplate.
   // Poles stand at the right kerb of the approach and the heads face the traffic coming (+z); on wide roads a mast arm carries one more head over the lanes (Corso
   // Calatafimi has them). The lens vertices carry attributes (lamp 1 red, 2 amber, 3 green, and the lens centre) that the material of the heads (signalMaterial) lights.
   const HOUSING = C('#1c1d20'), SPOLE = C('#5b6165'), LENS = [C('#ff0610'), C('#ffa800'), C('#10e46c')], LAMPS = [];
@@ -382,7 +382,7 @@ ape('ape', false); ape('apetaxi', true);
   def('fountain', fn);
 }
 
-// Palms, ficus, pine, orange, generic broadleaf: all in src/treegeo.js (canopies of overlapping clumps, forked trunks, fan and date palms with arching fronds); the palms are double sided (fronds are single sheets)
+// Palms, ficus, pine, orange, generic broadleaf: all in src/props/treegeo.js (canopies of overlapping clumps, forked trunks, fan and date palms with arching fronds); the palms are double sided (fronds are single sheets)
 for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']) MODELS[n] = { geo: treeGeo(n), mat: 'tree', tint: true };
 
 {
@@ -399,7 +399,7 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   MODELS.holm_b = { geo: treeGeo('holm_b'), mat: 'tree', tint: true };
   MODELS.pine_b = { geo: treeGeo('stone_b'), mat: 'tree', tint: true };      // n4: the plane tree (Via della Liberta, the old avenues)
   MODELS.aleppo = { geo: treeGeo('aleppo'), mat: 'tree', tint: true };    // n4: the Aleppo pine (the hills, Monte Gallo, the Favorita)
-  MODELS.shrub = { geo: treeGeo('oleander'), mat: 'tree', tint: false };   // oleander: an upright clump of arching stems with pink flower tips (src/treegeo.js); and the clipped hedge block
+  MODELS.shrub = { geo: treeGeo('oleander'), mat: 'tree', tint: false };   // oleander: an upright clump of arching stems with pink flower tips (src/props/treegeo.js); and the clipped hedge block
   const hd = new MB(); hd.box(-1.5, 0, -0.45, 1.5, 1.1, 0.45, C('#3f6a30'), 0.6, 1); def('hedge', hd, { tint: true });
   // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts, about 240 triangles, near-white so the tint of the place colours it
   MODELS.macchia = { geo: treeGeo('macchia'), mat: 'tree', tint: true };
@@ -412,10 +412,10 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
     MODELS.spr = { geo: g, mat: 'sprite', tint: true };
   }
-  // the far versions of the leaf-card models (src/treegeo.js treeGeo(name, true)): a cell further than LOD_D is drawn with them (instantiate, and the culling in onBeforeRender)
+  // the far versions of the leaf-card models (src/props/treegeo.js treeGeo(name, true)): a cell further than LOD_D is drawn with them (instantiate, and the culling in onBeforeRender)
   const LO_SRC = { palm_fan_a: 'palm_fan_a', palm_fan_b: 'palm_fan_b', palm_fan_c: 'palm_fan_c', palm_date_a: 'palm_date_a', palm_date_b: 'palm_date_b', ficus: 'ficus', orange: 'orange', tree: 'tree', pine: 'stone', pine_b: 'stone_b',
     plane_bare: 'plane_bare', plane_bare_b: 'plane_bare_b', holm: 'holm', holm_b: 'holm_b', plane: 'plane', plane_b: 'plane_b', jacaranda: 'jacaranda', aleppo: 'aleppo', shrub: 'oleander', macchia: 'macchia' };
-  for (const [n, src] of Object.entries(LO_SRC)) if (MODELS[n]) MODELS[n].lo = treeGeo(src, true);   // (src/treegeo.js: leaf cards round dark cores, like the trees)
+  for (const [n, src] of Object.entries(LO_SRC)) if (MODELS[n]) MODELS[n].lo = treeGeo(src, true);   // (src/props/treegeo.js: leaf cards round dark cores, like the trees)
   for (const [n, src] of Object.entries(LO_SRC)) if (MODELS[n] && !/^palm/.test(n)) MODELS[n].lo2 = treeGeo(src, 2);   // the very far versions for cells beyond LOD_D2; the palms' far fronds are already as few as they can be
 }
 
@@ -844,7 +844,7 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
 }
 
 // ------------------------------------------------------------------ materials / instancing
-// The billboards' material: one atlas of the thirteen adverts (src/adverts.js, 512 x 3328: one column, 9.1 MB with its mipmaps, 0.7 MB a poster), painted once and freed after upload like the other painted
+// The billboards' material: one atlas of the thirteen adverts (src/props/adverts.js, 512 x 3328: one column, 9.1 MB with its mipmaps, 0.7 MB a poster), painted once and freed after upload like the other painted
 // textures. The instance colour's red channel is the advert (posterCol); uv says the part (poster 0..1, frame -1, lamp lens -2). At night (NIGHT.win, daynight.js) the lamps
 // glow and the poster takes a soft light, stronger at the top under them. No extra draw: one InstancedMesh per props cell, as before.
 const posterCol = k => new THREE.Color((k + 0.5) / 16, 0, 0);
@@ -890,7 +890,7 @@ if ( vPart >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
   m.customProgramCacheKey = () => 'billboard-poster';
   return m;
 }
-// The supermarkets' material (generate, 2b): the atlas of the sixteen parody signs (src/supermarkets.js, 1024 x 1024, 5.6 MB with its mipmaps), made with the first tile that
+// The supermarkets' material (generate, 2b): the atlas of the sixteen parody signs (src/props/supermarkets.js, 1024 x 1024, 5.6 MB with its mipmaps), made with the first tile that
 // has a store and freed after upload like the posters. uv inside 0..1 reads the atlas; uv.x -1 is a part in its vertex colour that glows warm by uv.y at night (the shop
 // windows), uv.x -2 one that glows in its own colour by uv.y (the bands, the sign boxes). The sign faces glow as a backlit sign does.
 let SIGN_MAT = null;
@@ -919,7 +919,7 @@ if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
 // the foot and the size; the quad is laid out along the screen's right and the world's up). Lit as the ground it stands on (normal up), and it throws no shadow.
 function spriteMaterial() {
   const map = new THREE.TextureLoader().load(assetUrl('textures/sprites/scrub.png'));
-  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 2;   // filtered, soft-edged: painted like the trees' leaf cards (src/tree-detail.js), not pixel art
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 2;   // filtered, soft-edged: painted like the trees' leaf cards (src/props/tree-detail.js), not pixel art
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.35, roughness: 1, metalness: 0 });
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
@@ -939,7 +939,7 @@ gl_Position = projectionMatrix * mvPosition;`);
 const MATS = {
   std: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.0 }),
   dbl: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide }),
-  tree: treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide })),   // the trees: the same, with the leaf and bark detail texture (src/tree-detail.js)
+  tree: treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide })),   // the trees: the same, with the leaf and bark detail texture (src/props/tree-detail.js)
   veh: makeMaterial(),   // the traffic material: instance colour tints only the paintwork
   sig: signalMaterial(),   // traffic signal heads: the red channel of the instance colour says which lens is lit
   sprite: spriteMaterial(),   // the 2D weeds of the lots
@@ -969,7 +969,7 @@ const MATS = {
   def('kiosk', ks, { tint: true, dbl: true });
 }
 
-// which recording a metal thing makes when the lapa hits it (src/sfx.js: one for each kind of metal). A metal thing not listed here sounds like a sign, the lightest and most general of the four.
+// which recording a metal thing makes when the lapa hits it (src/audio/sfx.js: one for each kind of metal). A metal thing not listed here sounds like a sign, the lightest and most general of the four.
 const METAL = {
   bin_big: 'metal-bin', bin_over: 'metal-bin', bin_small: 'metal-bin',   // the wheelie bins and the small street bin
   busstop: 'metal-sign', scooter: 'metal-sign',                           // a sign on a thin pole, and thin sheet metal that clatters
@@ -980,7 +980,7 @@ const METAL = {
 // thr: closing speed in m/s above which the thing breaks, flies or falls. he/hc: body half extents and centre height for flights.
 const CAR_HE = (W, L) => [W / 2, 0.75, L / 2];
 const SPECS = {
-  // parked cars: yeeted like the traffic (src/traffic.js launch / stepFly), at 4 m/s of closing speed; below that they are pushed. L, W as the traffic type.
+  // parked cars: yeeted like the traffic (src/traffic/traffic.js launch / stepFly), at 4 m/s of closing speed; below that they are pushed. L, W as the traffic type.
   panda: { kind: 'park', c: [[0, 1.0, 0.85], [0, -1.0, 0.85]], m: 0.95, thr: 4, L: 3.65, W: 1.64 },
   punto: { kind: 'park', c: [[0, 1.2, 0.9], [0, -1.2, 0.9]], m: 1.1, thr: 4, L: 4.06, W: 1.69 },
   smart: { kind: 'park', c: [[0, 0.55, 0.8], [0, -0.55, 0.8]], m: 0.8, thr: 4, L: 2.69, W: 1.56 },
@@ -1044,7 +1044,7 @@ const SPECS = {
   monument_s: { kind: 'solid', c: [[0, 0, 0.85]] },
   kiosk: { kind: 'solid', c: [[-0.8, 0, 1.1], [0.8, 0, 1.1]] },
   macchia: { kind: 'soft', c: [[0, 0, 0.8]], thr: 2.5, H: 1.2, crown: 1.1 },   // wild scrub: driven through like a bush
-  hedge: { kind: 'hedge', c: [[-1.0, 0, 0.5], [0, 0, 0.5], [1.0, 0, 0.5]], thr: 1.8, H: 1.1, crown: 1.5 },   // a clipped hedge block (the Libertà ones): bursts into leaves and clumps above 1.8 m/s (effective, see src/fences.js) and leaves a gap for the session
+  hedge: { kind: 'hedge', c: [[-1.0, 0, 0.5], [0, 0, 0.5], [1.0, 0, 0.5]], thr: 1.8, H: 1.1, crown: 1.5 },   // a clipped hedge block (the Libertà ones): bursts into leaves and clumps above 1.8 m/s (effective, see src/walls/fences.js) and leaves a gap for the session
   fountain: { kind: 'solid', c: [[0, 0, 1.6]] },
   smk_totem: { kind: 'solid', c: [[-0.9, 0, 0.2], [0.9, 0, 0.2]] },
   // rubbish: soft things burst into debris, loose junk is launched like a light prop
@@ -1071,7 +1071,7 @@ const SPECS = {
   dump_sofa: { kind: 'object', c: [[0, 0, 0.9]], thr: 2.5, m: 1.0, he: [0.9, 0.45, 0.4], hc: 0.45, ghost: true },
   dump_wreck: { kind: 'object', c: [[0, 0, 0.6]], thr: 1.6, m: 0.3, he: [0.6, 0.2, 0.35], hc: 0.2, ghost: true },
 };
-// the real extent of the tree meshes (src/treegeo.js, at scale 1): the radius of the crown, and of the trunk with its buttress roots; SPECS.crown is a nominal value for sizing, not this
+// the real extent of the tree meshes (src/props/treegeo.js, at scale 1): the radius of the crown, and of the trunk with its buttress roots; SPECS.crown is a nominal value for sizing, not this
 const MESH_R = { ficus: 9.5, plane: 6.5, plane_bare: 4.5, pine: 6.5, holm: 5.2, jacaranda: 4.3, tree: 3.3, aleppo: 3.3, orange: 2.0, palm_date_a: 4.0, palm_date_b: 4.5, palm_fan_a: 3.4, palm_fan_b: 3.4, palm_fan_c: 3.0 };
 const BASE_R = { ficus: 2.0, plane: 0.6, plane_bare: 0.6, pine: 0.5, holm: 0.7, jacaranda: 0.4, tree: 0.35, aleppo: 0.35, orange: 0.3, palm_date_a: 0.55, palm_date_b: 0.6, palm_fan_a: 0.35, palm_fan_b: 0.35, palm_fan_c: 0.35 };
 const TREE_VARIANT = new Set(['plane', 'plane_bare', 'pine', 'holm']);   // models with a second individual (name + '_b')
@@ -1175,7 +1175,7 @@ function makePhysics(env) {
     qA.copy(c.q); m.compose(vA.set(c.px, c.py, c.pz), qA, sA.setScalar(c.s));
     return m.multiply(mB.makeTranslation(0, -c.sp.hc, 0));
   }
-  // a parked car in the air or tumbling: yaw h, pitch and roll as the traffic writes them (src/traffic.js writeInstances)
+  // a parked car in the air or tumbling: yaw h, pitch and roll as the traffic writes them (src/traffic/traffic.js writeInstances)
   function parkMatrix(c, m) {
     const h = c.h, cc = Math.cos(h), s = Math.sin(h), cr = Math.cos(c.roll), sr = Math.sin(c.roll), pi = c.pitch, cp = Math.cos(pi), sp = Math.sin(pi), e = m.elements;
     e[0] = cc * cr + s * sr * sp; e[1] = sr * cp; e[2] = -s * cr + cc * sr * sp; e[3] = 0;
@@ -1217,14 +1217,14 @@ function makePhysics(env) {
     pc.vx += nx * loss; pc.vz += nz * loss; pc.vf = pc.vx * Math.sin(pc.th) + pc.vz * Math.cos(pc.th);
     if (simT - lastShout > 1.2) { lastShout = simT; try { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: c.x, y: c.py || c.y0 + 1, z: c.z, follow: () => c.dead ? null : { x: c.x, y: c.py || c.y0 + 1, z: c.z } } })); } catch (err) { /* no events */ } }
   }
-  // A loose piece that is not a tile prop (a market stall's frame, canopy and crates, src/markets.js): p = { im, i, x0, y0, z0, rot0, s, sp: { m, he, hc, ghost } }, an instance of any
+  // A loose piece that is not a tile prop (a market stall's frame, canopy and crates, src/streetlife/markets.js): p = { im, i, x0, y0, z0, rot0, s, sp: { m, he, hc, ghost } }, an instance of any
   // InstancedMesh. Thrown like a yeeted object (same speeds and spin, o scales them), it lands and lies where it falls: it is never put back, and nothing hits it again.
   function throwPiece(p, nx, nz, vc, pc, o) {
     launch(p, nx, nz, vc, pc, o); if (!dyn.includes(p)) dyn.push(p); grow(p); stats.yeeted++;
   }
   // a lump of loose goods (an orange, a fish, a ham): one of the bag pool's balls, s times a bag, in a colour; it lies where it lands
   const lump = (x, y, z, vx, vy, vz, s, col) => spawnDeb('bag', null, { x, y, z, vx, vy, vz, s, spin: (rnd() - 0.5) * 9, col });
-  // ---- parked cars: the traffic's yeet (src/traffic.js launch / stepFly), then they stay where they land
+  // ---- parked cars: the traffic's yeet (src/traffic/traffic.js launch / stepFly), then they stay where they land
   const shoutAt = c => {
     try { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: c.x, y: gy(c.x, c.z) + 1.4, z: c.z, follow: () => c.dead ? null : { x: c.x, y: gy(c.x, c.z) + (c.fl ? c.fl.y : 0) + 1.4, z: c.z } } })); } catch (err) { /* no events */ }
   };
@@ -1576,7 +1576,7 @@ function makePhysics(env) {
     }
     for (const k in DEB) { const D2 = DEB[k]; for (const b of D2.items) if (b.owner && b.owner.dead && !b.hidden) { b.owner = null; b.rest = true; b.hidden = true; b.dirty = true; D2.dirty = true; } }
   }
-  // The chase camera's pull-in (src/vehicle.js): where along the car -> camera segment does a prop that stands tall enough to hide the car get in the way?
+  // The chase camera's pull-in (src/player/vehicle.js): where along the car -> camera segment does a prop that stands tall enough to hide the car get in the way?
   // 1 = clear. Trunks, poles, kiosks and shelters count (a thin one at least 0.35 m wide, so a lamp post is seen to cross the view); low things (bins, cars, benches,
   // hedges) and anything knocked over do not. Props the car is touching are ignored: they are in the picture anyway. Reads the collision grid, no allocation.
   const TALL = new Set(['jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'kiosk', 'shelter', 'monument', 'monument_s', 'phone', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b', 'lamp_pole', 'utility_pole', 'candelabra', 'signal', 'busstop', 'signal_arm', 'billboard']);
@@ -1602,8 +1602,8 @@ function makePhysics(env) {
     }
     return tMin;
   }
-  // is there a prop of one of these models (a Set) within r metres of a spot: the crowd of the beaches keeps its sunbathers off the sunbeds and the umbrella poles (src/pedestrians.js)
-  // a Sciarra opens its ring (src/sfida.js): everything loose standing in the circle (parked cars, scooters, bins, bags, boards, small objects) is knocked out of it,
+  // is there a prop of one of these models (a Set) within r metres of a spot: the crowd of the beaches keeps its sunbathers off the sunbeds and the umbrella poles (src/streetlife/pedestrians.js)
+  // a Sciarra opens its ring (src/sciarra/sfida.js): everything loose standing in the circle (parked cars, scooters, bins, bags, boards, small objects) is knocked out of it,
   // outward from the centre at v m/s, as if the lapa had hit it. Parked cars go quietly (no police chaos: nobody drove into them). Fixed things (trees, poles, benches) stay
   const SWEEP = new Set(['veh', 'park', 'scooter', 'bin', 'bags', 'board', 'bits', 'object']);
   function sweep(x, z, r, v = 10) {
@@ -1628,7 +1628,7 @@ function makePhysics(env) {
     }
     return false;
   }
-  // is any solid prop (a parked car, a bin, a tree, a bench, a stall) within r metres of a spot: the folk dancers look for a bare patch of paving (src/dancers.js)
+  // is any solid prop (a parked car, a bin, a tree, a bench, a stall) within r metres of a spot: the folk dancers look for a bare patch of paving (src/streetlife/dancers.js)
   // anything that stays put (trees, poles, bollards, kiosks, fountains, benches bolted... everything sweep() would not move) within r of a spot: a Sciarra's ring is never opened on one
   function fixedWithin(x, z, r) {
     for (let i = Math.floor((x - r - 4) / 8); i <= Math.floor((x + r + 4) / 8); i++) for (let j = Math.floor((z - r - 4) / 8); j <= Math.floor((z + r + 4) / 8); j++) {
@@ -1711,7 +1711,7 @@ function makePhysics(env) {
   return { collidePlayer, stepLoose, sweep, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
 }
 
-// ------------------------------------------------------------------ district tables (zones come from src/districts.js zoneAt)
+// ------------------------------------------------------------------ district tables (zones come from src/city/districts.js zoneAt)
 // squalor 0..1 by zone where the centro's street-name rules do not apply
 const ZONE_SQ = { zen: 0.95, cep: 0.72, viaLib: 0.18, lido: 0.2, mondello: 0.25, sferra: 0.38, valdesi: 0.3, favorita: 0.3, rural: 0.3, brancaccio: 0.66, noce: 0.6, zisa: 0.6, borgoV: 0.7, villabate: 0.5, monrealeOld: 0.55, monreale: 0.4, isola: 0.45, bellolampo: 0.35, belmonte: 0.5, capaci: 0.45, borgata: 0.4, oreto: 0.65, porto: 0.7, brin: 0.6, corsoMille: 0.55 };
 // "effective distance from the old centre" (m) outside 1.1 km: drives how thickly cars, scooters and lanterns are set
@@ -1783,7 +1783,7 @@ const SHADOW_D = { panda: 60, punto: 60, smart: 60, van: 60,
   bag_pile0: 80, bag_pile1: 80, bag_pile2: 80, bag_pile3: 80, bin_big: 80, bin_over: 80, scooter: 80, cafe_set: 80, cafe_set_b: 80, bench: 80, stall_table: 80, planter0: 60, planter1: 60, planter2: 60, pot0: 50, pot1: 50, pot2: 60, pot3: 60 };
 const PARKED_MOVED = new Map();
 const PARKED_TAKEN = new Set();
-// The traffic's side (src/traffic.js): parked cars as obstacles beside its lanes, and what happens when a vehicle runs into one.
+// The traffic's side (src/traffic/traffic.js): parked cars as obstacles beside its lanes, and what happens when a vehicle runs into one.
 //   near(x, z, r, out)  fills `out` (the caller's own scratch array) with the parked cars (standing, not flying) in the grid cells within r and returns how many: car.x, car.z, car.rot (nose direction), car.sp.L / W / m / c
 //   bump(car, nx, nz, pen, rel, vx, vz, mv, quiet)  a vehicle of mass mv overlaps `car` by pen, (nx, nz) pointing from the parked car to the vehicle, closing at rel m/s
 //     with velocity (vx, vz): 0 nothing, 1 the car was pushed (share of the overlap by mass), 2 it was launched (quiet: raises no police chaos)
@@ -1827,10 +1827,10 @@ function* generate(S, BUD) {
   const bl = S.idx.bl, own = bl.slice(0, S.ownCount), inB = S.idx.inB, nearWall = S.idx.nearWall;
   // a 2D plant (SPRITES): k scales its size, t1..t3 (0..1) vary its colour a little, warmer or greener or paler
   // the sea and its beaches: nothing of the lots grows there (the sea floor is ground too, to the generator: weeds and scrub stood out of the water off the Arenella).
-  // Ground under 1.6 m is shore or sea bed (the terrain's own rule, src/terrain-task.js), and the sand polygons are the beaches.
+  // Ground under 1.6 m is shore or sea bed (the terrain's own rule, src/city/terrain-task.js), and the sand polygons are the beaches.
   const sandBox = (S.sand || []).map(r => { const pts = pairs(r); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const v of pts) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < z0) z0 = v[1]; if (v[1] > z1) z1 = v[1]; } return { pts, x0, z0, x1, z1 }; });
   const shore = (x, z) => { if (groundY(x, z) < 1.6) return true; for (const q of sandBox) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return true; return false; };
-  // (on bare ground a weed stands 0.2 m lower: the terrain is drawn that far under the ground the game answers, src/terrain-task.js, and a plant at the answered height hung in the air)
+  // (on bare ground a weed stands 0.2 m lower: the terrain is drawn that far under the ground the game answers, src/city/terrain-task.js, and a plant at the answered height hung in the air)
   const spr = (kind, x, z, k, t1, t2, t3) => { if (shore(x, z)) return; const q = SPRITES[kind]; put('spr', x, gy(x, z) - (raisedMask(x, z) || asphalt(x, z) ? 0 : 0.2), z, (q[1] * SPRITE_COLS + q[0]) * SPR_TURN, q[2] * k, C('#ffffff').setRGB(0.82 + 0.3 * t1, 0.86 + 0.24 * t2, 0.74 + 0.3 * t3)); };
   const sprPick = (list, h) => list[Math.floor(h * list.length) % list.length];
   const wallClear = (x, z, r) => !inB(x, z) && !nearWall(x, z, r);
@@ -1912,13 +1912,13 @@ function* generate(S, BUD) {
     return Math.max(0, Math.min(1, (a / (9 * BU * BU * Math.max(0.35, fx * fz)) - BU0) / (BU1 - BU0)));
   };
   // the old centre and the belts of the 1960s grid keep the planting, the cars and the lamps they have (the rules for the outskirts below leave them alone)
-  const viale = (r, x, z) => /Regione Siciliana/.test(r.n || '') && !(isLane(r) && builtAt(x, z));   // a stretch of the Viale that is a fast road (its lanes are city streets where houses line them: src/road-class.js)
+  const viale = (r, x, z) => /Regione Siciliana/.test(r.n || '') && !(isLane(r) && builtAt(x, z));   // a stretch of the Viale that is a fast road (its lanes are city streets where houses line them: src/roads/road-class.js)
   const OLD_ZONES = new Set(['corso', 'roma', 'old', 'alberg', 'kalsa', 'centro', 'politeama', 'viaLib', 'sacco', 'avenue', 'calat', 'fiera', 'resut', 'stazione', 'porto']);
   const oldCity = (x, z, n = '') => {
     const d = hyp2(x, z); if (d < 2000) return true;
     const zn = zoneOf(x, z); return OLD_ZONES.has(zn) && !(zn === 'avenue' && d > 4500 && /Regione Siciliana/.test(n));   // (the far ends of the Viale Regione Siciliana are the outskirts)
   };
-  // the tile's mapped fences and walls (their pieces are built and collided in src/fences.js; the line is the same whatever the style): a tree or a pole does not stand in one
+  // the tile's mapped fences and walls (their pieces are built and collided in src/walls/fences.js; the line is the same whatever the style): a tree or a pole does not stand in one
   const fgrid = new Map(), FC = 16;
   for (let fi = 0; fi < S.fences.length; fi++) {
     if ((fi & 63) === 63 && BUD.over()) yield;
@@ -2005,7 +2005,7 @@ function* generate(S, BUD) {
 
   const PAINT = [['#f4f2ec', 28], ['#c9cdd0', 20], ['#8d9296', 13], ['#2a2b2f', 11], ['#f0f0ea', 6], ['#a8181f', 6], ['#27456f', 6], ['#8eb4cf', 4], ['#cdbf9f', 3], ['#4a5b4a', 1], ['#d4a017', 1], ['#5a5d63', 4]];
   const paint = () => C(wpick(PAINT)).multiplyScalar(R(0.92, 1.05));
-  // the traffic's own cars and colours (src/traffic.js TYPES: panda, punto, smart, van)
+  // the traffic's own cars and colours (src/traffic/traffic.js TYPES: panda, punto, smart, van)
   const CARS = [['panda', 36], ['punto', 30], ['smart', 14], ['van', 8]];
   const HATCH_COLS = [['#f2f2f0', 30], ['#c3c6cb', 22], ['#6e7378', 16], ['#1f2124', 12], ['#b3241e', 9], ['#8fb3cc', 6], ['#3d5a45', 3]];
   const VAN_COLS = [['#f2f2f0', 70], ['#c3c6cb', 12], ['#8fb3cc', 8], ['#d8d2b8', 10]];
@@ -2020,7 +2020,7 @@ function* generate(S, BUD) {
   const taken = (it, r) => { occAdd(it.x, it.z, r); };
   const nearAny = (list, x, z, r) => list.some(q => hyp2(q.x - x, q.z - z) < r);
   const lampsReal = [];
-  // n4: the species of a tree from where it stands (src/species.js): explicit OSM / register species first, then the crown kind, then the mix of the place
+  // n4: the species of a tree from where it stands (src/props/species.js): explicit OSM / register species first, then the crown kind, then the mix of the place
   const landList = (S.areas || []).filter(a => a.k === 'orchard' || a.k === 'olive' || a.k === 'farm' || a.k === 'forest' || a.k === 'scrub').map(a => {
     const pts = pairs(a.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (const q of pts) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; }
@@ -2085,8 +2085,8 @@ function* generate(S, BUD) {
     occAdd(x, z, Math.min(r, 1.6) * 0.6); treePts.push([x, z]);
     return true;
   };
-  // Traffic signals: one head on its pole (or mast arm) per road that arrives at a mapped signal, at the right kerb by the stop line (src/streets.js), facing the
-  // traffic that comes. src/signals.js says which roads and which phase; the heads are registered with the lamp board when the tile's meshes exist.
+  // Traffic signals: one head on its pole (or mast arm) per road that arrives at a mapped signal, at the right kerb by the stop line (src/roads/streets.js), facing the
+  // traffic that comes. src/traffic/signals.js says which roads and which phase; the heads are registered with the lamp board when the tile's meshes exist.
   res.sigs = [];
   for (const site of signalSites(S.roads, osm)) {
     const done = [];
@@ -2158,8 +2158,8 @@ function* generate(S, BUD) {
     if (k === 'monument') {
       if (it.tour === 'artwork' && it.support === 'ground' && !it.mem) continue;   // mosaics and the like
       if (inB(it.x, it.z) || road(it.x, it.z)) continue;
-      if (BRONZES.some(q => Math.hypot(it.x - q[0], it.z - q[1]) < 4)) continue;   // Nautica, I Senzatetto and Lavoro in Piazza Castelnuovo are modelled (src/lmc-piazza.js)
-      const dp = it.art === 'statue' ? Math.hypot(it.x - 71.5, it.z - 25.8) : 99;   // Fontana Pretoria (src/landmarks.js): the statues of its precinct are figures; the one in the middle of the basin is in the model, behind a fence
+      if (BRONZES.some(q => Math.hypot(it.x - q[0], it.z - q[1]) < 4)) continue;   // Nautica, I Senzatetto and Lavoro in Piazza Castelnuovo are modelled (src/landmarks/lmc-piazza.js)
+      const dp = it.art === 'statue' ? Math.hypot(it.x - 71.5, it.z - 25.8) : 99;   // Fontana Pretoria (src/landmarks/landmarks.js): the statues of its precinct are figures; the one in the middle of the basin is in the model, behind a fence
       if (dp < 10) continue;
       const rot = R(0, TAU);
       if (!MODELLED.some(q => hyp2(it.x - q[0], it.z - q[1]) < 4)) put(dp < 24 ? 'monument_s' : 'monument', it.x, gy(it.x, it.z), it.z, rot, it.mem === 'bust' ? 0.7 : 1);
@@ -2209,7 +2209,7 @@ function* generate(S, BUD) {
     }
   }
 
-  // ---------- 2b. supermarkets: every store of a chain (src/supermarkets.js: OSM shop=supermarket, or a building named after the chain) wears the chain's parody on its real
+  // ---------- 2b. supermarkets: every store of a chain (src/props/supermarkets.js: OSM shop=supermarket, or a building named after the chain) wears the chain's parody on its real
   // building, on the wall that faces its street. On a palazzo's ground floor: a glazed shopfront (lit inside at night), a band of the chain's colour over it and the sign
   // on the band, under the first floor's balconies. On a low hall: the band along the top of the wall and the sign on it, standing a little over the parapet. A car park beside it gets a totem at the
   // entrance. All of it is one merged mesh per tile on the sign atlas (res.smk), plus the totems' posts as props. Nothing here draws from the tile's random stream.
@@ -2294,7 +2294,7 @@ function* generate(S, BUD) {
         sy = gTop + 0.425 - sh / 2;
       }
       box(F, -sw / 2, sw / 2, sy, sy + sh, 0.1, 0.24, trim, [-2, 0.25], cellUv(s.k));
-      shops.push(...F(0, y0, 1.2), -1.7); fronts.push(cx, y0, cz, nx, nz, s.k);   // the light the windows spill on the pavement: a lamp for src/daynight.js (userData.lampPts: x, ground y, z, height) whose pool is wanted, its halo sunk under the ground (a halo over the door washed out the sign)
+      shops.push(...F(0, y0, 1.2), -1.7); fronts.push(cx, y0, cz, nx, nz, s.k);   // the light the windows spill on the pavement: a lamp for src/environment/daynight.js (userData.lampPts: x, ground y, z, height) whose pool is wanted, its halo sunk under the ground (a halo over the door washed out the sign)
       // the car park nearest the shop's front, within 70 m: a totem where its edge comes closest to a street, facing it
       let lot = null, ld = 70;
       for (const a of P.areas) {
@@ -2381,7 +2381,7 @@ function* generate(S, BUD) {
       if (nr.road.k === 'service' && rand() < 0.5 || fastAt(nr.road, nr.px, nr.pz)) continue;
       zebra(nr.px, nr.pz, nr.tx, nr.tz, rand, null, nr.road);
     }
-    // the mouth of a side street on a main road: a zebra across the side street just past the flare of its mouth (src/streets.js sideZebrasIter decides where, with the paint, which
+    // the mouth of a side street on a main road: a zebra across the side street just past the flare of its mouth (src/roads/streets.js sideZebrasIter decides where, with the paint, which
     // leaves it clear); drawn here with the junction it belongs to, so the zebras placed after it see it as before
     const side = new Map(), jk = (x, z) => Math.round(x * 10) + ',' + Math.round(z * 10);
     for (const q of S.sideZebras) { const k = jk(q.jx, q.jz); if (!side.has(k)) side.set(k, []); side.get(k).push(q); }
@@ -2437,7 +2437,7 @@ function* generate(S, BUD) {
     stats.lamp_poles_proc = lampPts.length;
   }
   {
-    // the fast roads (src/expressway.js) stand under tall double-arm poles beside the rail, every 40 m on the right of the carriageway (photos nw29, nw30, zs12); where a mapped lamp is near, that one is the pole
+    // the fast roads (src/roads/expressway.js) stand under tall double-arm poles beside the rail, every 40 m on the right of the carriageway (photos nw29, nw30, zs12); where a mapped lamp is near, that one is the pole
     let n = 0;
     for (const r of S.roads) {
       if (!isFastRoad(r) || r.k === 'motorway_link' || (r.cw || r.w) < 5.5) continue;
@@ -3140,7 +3140,7 @@ function* generate(S, BUD) {
 
   // ---------- 8b. the car park of the Stadio Renzo Barbera: the apron between the covered Tribuna and Viale del Fante (aerial photos: rows of nose-in cars in worn white
   // stalls the whole length of the stand, aisles between them, the strip along the road kept for the coaches and the gates). The apron is grey tarmac in the ground shader
-  // (STADIUM_APRON in src/world.js), not an asphalt polygon, so the stalls and the cars are checked here against the buildings, the road, the kerbs and the trees.
+  // (STADIUM_APRON in src/city/world.js), not an asphalt polygon, so the stalls and the cars are checked here against the buildings, the road, the kerbs and the trees.
   if (S.x1 > SBL.x0 && S.x0 < SBL.x1 && S.z1 > SBL.z0 && S.z0 < SBL.z1) {
     const sl = new MB(), white = C('#d8d6cc'), worn = C('#b9b8ae'), rl = rng(S.seed2 + 9091);
     const { ox, oz, tx, tz } = SBL, nx = tz, nz = -tx;   // u along the road (NNE), v away from it toward the stand
@@ -3195,7 +3195,7 @@ function* generate(S, BUD) {
       }
     }
     stats.trees_green = n;
-    // n4: groves. The CTR orchards (citrus in the Conca d'Oro) and olive groves, baked as land cover, are planted: one tree per ~100 m2 up to a cap per tile, species from src/species.js
+    // n4: groves. The CTR orchards (citrus in the Conca d'Oro) and olive groves, baked as land cover, are planted: one tree per ~100 m2 up to a cap per tile, species from src/props/species.js
     let gv = 0;
     const gvCap = Math.round(300 * DEN);
     for (const a of S.areas) {
@@ -3692,7 +3692,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
     // between a carriageway and its side lane. (The rule of the canopy streets above put a pine every 22 m 1.8 m off the asphalt on both sides of every way of the Viale: two rows in a wide median and
     // trunks on the guard rail in a narrow one; it keeps the outer edges.) The Viale's ways are all one-way and traffic keeps right, so the strip is on the left of travel. Where it is:
     // from the asphalt edge on the left, across the ground to the next asphalt within SEP_MAX m, which must be another way of the Viale running alongside it (a cross street or a slip road is no separator).
-    // Under SEP_MIN m there is no room; under SEP_RAIL m the guard rail stands in the middle (src/expressway.js: one rail where the edges are under 6 m apart), so the trunk stands ROW_RAIL m beside it;
+    // Under SEP_MIN m there is no room; under SEP_RAIL m the guard rail stands in the middle (src/roads/expressway.js: one rail where the edges are under 6 m apart), so the trunk stands ROW_RAIL m beside it;
     // up to SEP_ONE m one row in the middle, wider strips (a lay-by, a garden) a row SEP_EDGE m in from each side. The two ways of a strip share its middle row: no tree within ROW_GAP m of another.
     {
       const VIALE = /Regione Siciliana/, VDRIVE = new Set(['primary', 'secondary', 'tertiary']), SEP_MIN = 2.4, SEP_RAIL = 6, SEP_ONE = 16, SEP_MAX = 34, SEP_EDGE = 3.2, ROW_STEP = 11, ROW_GAP = 8, ROW_RAIL = 0.7;
@@ -3765,7 +3765,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
         }
       }
     }
-    // d) the villa quarters of Mondello, Valdesi and Partanna (src/gardens.js turns their yards green): Aleppo and umbrella pines, palms, ficus,
+    // d) the villa quarters of Mondello, Valdesi and Partanna (src/city/gardens.js turns their yards green): Aleppo and umbrella pines, palms, ficus,
     // citrus and oleander between the houses, as on the aerial photos where the roofs sit in a dark green canopy; pavements and the piazzas stay clear
     if (S.x1 > -3950 && S.x0 < -2150 && S.z1 > -10750 && S.z0 < -8650) {
       const GK = [['pine', 20], ['palm_fan_a', 8], ['palm_fan_b', 6], ['palm_date_a', 6], ['ficus', 8], ['orange', 16], ['tree', 14], ['shrub', 12]];
@@ -3964,7 +3964,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
     // c) street lamps hung on a wire across the street from facade to facade, as in the blocks of flats of the 1960s and 70s quarters (zs22, Via Guadagna): on a built-up
     // street outside the walled town with houses of three floors or more on both sides, at most 26 m apart, one span every 26 to 38 m on about half of such streets.
     // The wire and the lamp go into the same wire mesh (no new draw call). At night they light like the other street lamps: their bulbs ride on the wire mesh (res.wireLamps:
-    // x, ground y, z, height of the lens above the ground), which src/daynight.js reads into its halos and pools of light.
+    // x, ground y, z, height of the lens above the ground), which src/environment/daynight.js reads into its halos and pools of light.
     let nc = 0; const wireLamps = [];
     {
       const bAt = S.idx.bAt, CAT_CAP = Math.round(50 * DEN), lampCol = C('#3a3b3d'), lensCol = C('#e9e6d8');
@@ -4031,7 +4031,7 @@ const panelMat = () => {
 // One profile for every device (docs/PERF.md): prop density, draw distance factor and the per-frame build budget (ms).
 const PDEN = 0.8, PFAR = 0.85, PBUD = 3;
 const PBUD_HURRY = 12;   // the build budget while the start transition is up (world.hurry): nobody sees the frame, and the trees round the start must stand before it lifts
-const NEAR_PROPS = 150;  // m: a full tile this close to the focus holds the start transition (and any cover out of the title) until its props are built (src/world.js visiblePending)
+const NEAR_PROPS = 150;  // m: a full tile this close to the focus holds the start transition (and any cover out of the title) until its props are built (src/city/world.js visiblePending)
 
 // Turns the generated buckets into InstancedMeshes (one per model and 250 m cell) under `parent`.
 function* instantiate(res, parent, BUD) {
@@ -4054,8 +4054,8 @@ function* instantiate(res, parent, BUD) {
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
       im.castShadow = !/^(bags|spr)$/.test(name); im.receiveShadow = true;
-      im.userData.kind = name; /* [day/night] src/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? (name === 'spr' ? 300 : 450)) * PFAR; if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
-      if (name === 'billboard') {   // its two lamps light at night like the lamps on wires (src/daynight.js reads userData.lampPts: x, ground y, z, height of the lens)
+      im.userData.kind = name; /* [day/night] src/environment/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? (name === 'spr' ? 300 : 450)) * PFAR; if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
+      if (name === 'billboard') {   // its two lamps light at night like the lamps on wires (src/environment/daynight.js reads userData.lampPts: x, ground y, z, height of the lens)
         const lp = [];
         for (let i = 0; i < n; i++) { const r = e.m[i * 5 + 3], c = Math.cos(r), s = Math.sin(r); for (const lx of BB_LAMPS) lp.push(e.m[i * 5] + lx * c + 0.94 * s, e.m[i * 5 + 1], e.m[i * 5 + 2] - lx * s + 0.94 * c, BB_LAMP_Y); }
         im.userData.lampPts = new Float32Array(lp);
@@ -4084,10 +4084,10 @@ function* instantiate(res, parent, BUD) {
   if (res.wires) {   // the wires between the poles of the tile: one mesh, culled by distance like the cells
     const w = new THREE.Mesh(res.wires, MATS.dbl); w.name = 'prop_wires'; w.matrixAutoUpdate = false; w.castShadow = false; w.receiveShadow = false;
     res.wires.computeBoundingSphere(); w.boundingSphere = res.wires.boundingSphere; w.userData.kind = 'wires'; w.userData.maxd = 450 * PFAR;
-    if (res.wireLamps) w.userData.lampPts = res.wireLamps;   // the lamps hung on wires: src/daynight.js lights them
+    if (res.wireLamps) w.userData.lampPts = res.wireLamps;   // the lamps hung on wires: src/environment/daynight.js lights them
     parent.add(w); meshes.push(w); geos.push(res.wires); tris += res.wires.attributes.position.count / 3;
   }
-  if (res.smk) {   // the supermarkets' fronts and signs (generate, 2b): one mesh, culled by distance like the cells; its shop doors are lamps for src/daynight.js
+  if (res.smk) {   // the supermarkets' fronts and signs (generate, 2b): one mesh, culled by distance like the cells; its shop doors are lamps for src/environment/daynight.js
     const m = new THREE.Mesh(res.smk.geo, signMat()); m.name = 'prop_supermarkets'; m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = true;
     res.smk.geo.computeBoundingSphere(); m.boundingSphere = res.smk.geo.boundingSphere; m.userData.kind = 'supermarkets'; m.userData.maxd = 700 * PFAR; m.userData.lampPts = res.smk.lamps; m.userData.fronts = res.smk.fronts;   // (fronts: x, y, z, nx, nz, chain of each store, for tools)
     parent.add(m); meshes.push(m); geos.push(res.smk.geo); tris += res.smk.geo.attributes.position.count / 3;
@@ -4124,7 +4124,7 @@ export function buildProps(ctx) {
   function tileSource(job) {
     const t = job.t, d = t.data, x0 = t.i * T, z0 = t.j * T, x1 = x0 + T, z1 = z0 + T;
     const nb = [], nroads = [], nearbyBays = [], nearbySigns = [], tram = (d.tram && d.tram.r ? d.tram.r.map(q => q.p) : []);
-    // the data of the tiles round it: the copy its full detail was built from (src/world.js neighbourGround), in the order the tiles are made in. Without one (a tile the world did not build that way), whatever
+    // the data of the tiles round it: the copy its full detail was built from (src/city/world.js neighbourGround), in the order the tiles are made in. Without one (a tile the world did not build that way), whatever
     // of them happens to hold its data now, as before
     const round = job.nb ? job.nb.filter((o, q) => o && q !== 4).map(data => ({ data })) : W ? [...W.tiles.values()].filter(o => o !== t && o.data && Math.abs(o.i - t.i) <= 1 && Math.abs(o.j - t.j) <= 1) : [];
     for (const o of round) {
@@ -4149,7 +4149,7 @@ export function buildProps(ctx) {
       signage: d.signage, nearbyBays, nearbySigns, parkingSurfaceAt: W?.parkingSurfaceAt,
       x0, z0, x1, z1, aoi: [x0, z0, x1, z1], inBounds: (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1,
       idx: makeIndex(blds), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)
-      sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/streets.js sideZebrasIter, made with the tile's paint)
+      sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/roads/streets.js sideZebrasIter, made with the tile's paint)
       roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], raised: (st.raised || []).concat(st.median || []), green: (st.green || []).concat(st.verge || []),
       sand: sandRings(d),
       fences: placeWalls(d.fences || [], d) || [], areas: d.areas || [], den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
@@ -4192,7 +4192,7 @@ export function buildProps(ctx) {
   function pump(now) {
     if (now - lastPump < 2) return;
     lastPump = now;
-    BUD.t = now + (W && W.hurry && W.hurry !== 2 ? PBUD_HURRY : PBUD);   // the start transition covers the game (world.hurry true): the tiles' props get a longer slice, as the streamer does (src/world.js cfg.hurryMs); not under the first loading screen (2), where the streamer's 40 ms want the frame
+    BUD.t = now + (W && W.hurry && W.hurry !== 2 ? PBUD_HURRY : PBUD);   // the start transition covers the game (world.hurry true): the tiles' props get a longer slice, as the streamer does (src/city/world.js cfg.hurryMs); not under the first loading screen (2), where the streamer's 40 ms want the frame
     for (;;) {
       let best = null, bd = 1e18;
       for (const j of jobs.values()) if (j.phase < 3) { const dx = j.cx - cp.x, dz = j.cz - cp.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
@@ -4248,7 +4248,7 @@ export function buildProps(ctx) {
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };
-  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
+  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

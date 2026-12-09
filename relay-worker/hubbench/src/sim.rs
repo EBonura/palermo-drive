@@ -1,5 +1,5 @@
 //! A crowd of simulated players in virtual time: layouts, a car that drives a loop the way tools/online/bytes.mjs does,
-//! and the game's own send rule (src/online/online.js `stateDue`, with src/predict.js `predict`), ported line by line.
+//! and the game's own send rule (src/online/online.js `stateDue`, with src/online/predict.js `predict`), ported line by line.
 //! The hub is the relay's real one; nothing here sleeps, so a minute of a 300 player crowd takes a second or two.
 use crate::hub::{Action, Hub};
 use crate::proto::*;
@@ -63,7 +63,7 @@ pub fn track(w: f64, h: f64, r: f64, rot: f64, cx: f64, cz: f64) -> Vec<(f64, f6
     pts.iter().enumerate().map(|(i, p)| (cx + p.0 * c - p.1 * s, cz + p.0 * s + p.1 * c, v[i])).collect()
 }
 
-// ---------- src/predict.js ----------
+// ---------- src/online/predict.js ----------
 #[derive(Clone, Copy, Default, Debug)]
 pub struct St {
     pub t: f64,

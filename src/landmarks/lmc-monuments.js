@@ -1,6 +1,6 @@
 // Monuments that had no model of their own (a small generic obelisk, or nothing, stood in their place): two equestrian statues, the war memorial with its colonnades, the column of the Immacolata,
-// the obelisk of Piazza Indipendenza, the two stelae of Capaci on the A29 and the Fontana d'Ercole. Same toolkit as the other city landmarks (src/lmc-kit.js).
-// One small kit of horse, rider and figures serves all of them: low polygon solids, read as silhouettes from the road. Registered in src/landmarks-city.js; src/props.js leaves their OSM nodes alone.
+// the obelisk of Piazza Indipendenza, the two stelae of Capaci on the A29 and the Fontana d'Ercole. Same toolkit as the other city landmarks (src/landmarks/lmc-kit.js).
+// One small kit of horse, rider and figures serves all of them: low polygon solids, read as silhouettes from the road. Registered in src/landmarks/landmarks-city.js; src/props/props.js leaves their OSM nodes alone.
 //
 // Photos (Wikimedia Commons unless said; only shapes, colours and proportions were read from them), positions and sizes checked on the OSM geometry and, in the city, the Regione Siciliana orthophoto:
 //   Vittorio Emanuele II (Benedetto Civiletti, OSM n9714511529): "Palermo Monumento Vittorio Emanuele II.jpg", "Monumento equestre Vittorio Emanuele II.jpg", "VE II Palermo.jpg" (from behind, the inscribed face),
@@ -472,10 +472,10 @@ function buildErcole() {
 
 // ====================================================================================================
 // No tree (the map's, the parks' scatter or the Favorita's wood) within these circles [x, z, radius]: it would stand in a model or hide it. The photos show open paving or a clearing round each.
-// (Added to the list of src/tree-clear.js, which both tree makers ask, as this module loads with the landmarks, before any tile is built in full.)
+// (Added to the list of src/props/tree-clear.js, which both tree makers ask, as this module loads with the landmarks, before any tile is built in full.)
 TREE_CLEAR.push([VE.O[0], VE.O[1], 11], [CAD.O[0], CAD.O[1], 25], [GAR.O[0], GAR.O[1], 12], [IMM.O[0], IMM.O[1], 11], [OBE.O[0], OBE.O[1], 13], [CAPS.O[0], CAPS.O[1], 8], [CAPN.O[0], CAPN.O[1], 8],
   [ERC.O[0], ERC.O[1], 19], [ERC.O[0] + ERC.N[0] * 25, ERC.O[1] + ERC.N[1] * 25, 12]);
-TREE_CLEAR.push([-295, -513, 2]);   // the OSM tree that falls on the Teatro Massimo's front stair (src/landmarks.js): the generic one stood sunk in the steps
+TREE_CLEAR.push([-295, -513, 2]);   // the OSM tree that falls on the Teatro Massimo's front stair (src/landmarks/landmarks.js): the generic one stood sunk in the steps
 
 const spec = (name, S, build, walls, more = {}) => ({ name, x: S.O[0], z: S.O[1], radius: 20, skipIds: [], build, walls, ...more });
 export const MONUMENTS = [

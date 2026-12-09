@@ -1,7 +1,7 @@
 // A crowd of bots on a relay, driving like real players (docs/ONLINE-CROWD.md).
 //   node tools/online/crowd.mjs --relay ws://127.0.0.1:8799/r --layout tight|street|city|mix --n 64 [--drive 0.5] [--secs 30] [--warm 8] [--seed 1] [--procs 1] [--loops calm|busy] [--json out.json]
 // Every bot is a client of protocol v2 with the game's own send rule: the same stateDue() as src/online/online.js (a copy: that one lives inside the client's closure),
-// the same predict() (src/predict.js, imported), the same frames (src/online/wire.js, imported). A bot drives the loop of tools/online/bytes.mjs (160 x 100 m, 25 m corners,
+// the same predict() (src/online/predict.js, imported), the same frames (src/online/wire.js, imported). A bot drives the loop of tools/online/bytes.mjs (160 x 100 m, 25 m corners,
 // a 0.3 m weave) or sits parked, and knows the other players only as the relay tells it (ENTER, LEAVE, STATE), as the game does: the nearest of them sets its pace.
 // Layouts: tight (all inside a 100 m square), street (along 1 km), city (over 10 km in 8 clusters and 10 % loners), mix (half tight, a quarter on a street, a quarter in the city).
 //

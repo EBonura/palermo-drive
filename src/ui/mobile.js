@@ -6,8 +6,8 @@
 // hold walk forward and back, jump (Space), CAFUḌḌA and one button for the vehicle (get in, steal, call it): those are main.js's own buttons, taken in by adopt(). Every pad tracks
 // its pointer by position, so a thumb can slide from one pad to its neighbour without lifting.
 // The pads write into the same `keys` map as the keyboard. Camera, back on the road, swap vehicle and fullscreen are in the in-game
-// side menu (src/ui.js), not on the screen. ?touch forces the touch UI on a desktop browser (for testing).
-import { T, onLang } from '../core/lang.js';   // one language at a time (src/lang.js)
+// side menu (src/ui/ui.js), not on the screen. ?touch forces the touch UI on a desktop browser (for testing).
+import { T, onLang } from '../core/lang.js';   // one language at a time (src/core/lang.js)
 const params = typeof location === 'object' ? new URLSearchParams(location.search) : new URLSearchParams();
 const coarse = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches ||
   (navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches));
@@ -119,7 +119,7 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     pad('p-gas', 'KeyW', ICON.up, 'GAS'),
     pad('p-nos', 'ShiftLeft', ICON.nos, 'NOS'),
     pad('p-horn', 'KeyH', HORN_ICON, 'CLACSON'),
-    pad('p-fly', 'KeyF', ICON.wing, 'VOLA'));   // only shown with wings fitted (html.pd-wings, src/vehicle.js)
+    pad('p-fly', 'KeyF', ICON.wing, 'VOLA'));   // only shown with wings fitted (html.pd-wings, src/player/vehicle.js)
   ui.append(steer, drive);
   onLang(() => { drive.querySelector('.p-jump b').textContent = T('SAUTA', 'JUMP'); drive.querySelector('.p-run b').textContent = T('CURRI', 'RUN'); });
 
@@ -198,7 +198,7 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     if (enabled) return;
     enabled = true;
     root.classList.add('touch');
-    dispatchEvent(new Event('resize'));   // src/viewport.js scales a touch screen's UI down a little (TOUCH_K)
+    dispatchEvent(new Event('resize'));   // src/core/viewport.js scales a touch screen's UI down a little (TOUCH_K)
     document.body.append(ui, rotate);
     takeIn();
     rotate.hidden = false;

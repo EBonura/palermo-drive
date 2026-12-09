@@ -90,7 +90,7 @@ await page.evaluateOnNewDocument(() => {
     return context;
   };
   // Draw call ground truth. The counters sit on the prototypes, installed before the game runs, because the engine
-  // keeps its own bound copies of drawElements and friends (src/engine-lean.js) that skip any wrapper put on the context later.
+  // keeps its own bound copies of drawElements and friends (src/render/engine-lean.js) that skip any wrapper put on the context later.
   const gl = window.__glCount = { calls: 0, tris: 0 };
   const triOf = (mode, n) => mode === 4 ? n / 3 : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0;
   const glCount = (name, a) => {

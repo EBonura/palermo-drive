@@ -6,7 +6,7 @@
 // (there is no off switch since 4 Nov 2026, the owner's decision). No position, route, chat phrase, neighbourhood, address or user agent is in a report.
 // Since 24 Nov 2026 the join report also says what the game runs on (deviceFacts below): GPU, system, browser, phone model, screen, cores, memory.
 //
-// While PLAYLOG_URL (src/playlog-url.js) is empty nothing is sent. Never sent: automated browsers (navigator.webdriver) and the test and screenshot addresses (?p2p, ?ns=, ?fixres, ?clean, ?debug, ?bench).
+// While PLAYLOG_URL (src/services/playlog-url.js) is empty nothing is sent. Never sent: automated browsers (navigator.webdriver) and the test and screenshot addresses (?p2p, ?ns=, ?fixres, ?clean, ?debug, ?bench).
 // A build made with --playlog=<url> (tools/build/build.mjs) is for local tests of this module: it sends from those addresses too.
 //
 //   const log = createPlayLog({ game, car, renderer, perf, getName, getPlayers, getMissionId, getShadow, getGfx });   // getName(): the chosen name when playing online, else ''; getPlayers(): other players drawn; getShadow(): the shadow map size in use (0 off); getGfx(): 'auto', 'low', 'medium' or 'high'
@@ -84,7 +84,7 @@ export function createPlayLog({ game, car, renderer, perf, getName = () => '', g
   const mis = id => b.m[id] || (Object.keys(b.m).length < MAX_MISSIONS && /^[a-z0-9_.:-]{1,40}$/.test(id) ? (b.m[id] = [0, 0, 0]) : null);
   addEventListener('pd-fare', e => { const a = e.detail && e.detail.amount; if (on() && a > 0) b.cash += Math.round(a); });
   addEventListener('pd-busted', () => { if (on()) b.bust++; });
-  addEventListener('pd-event-busy', e => { if (e.detail && on()) { const m = mis(String(getMissionId() || '')); if (m) m[0]++; } });   // a mission starts; 'pd-event-end' (src/missions.js) says how it ended
+  addEventListener('pd-event-busy', e => { if (e.detail && on()) { const m = mis(String(getMissionId() || '')); if (m) m[0]++; } });   // a mission starts; 'pd-event-end' (src/events/missions.js) says how it ended
   addEventListener('pd-event-end', e => { const d = e.detail; if (on() && d && typeof d.id === 'string') { const m = mis(d.id); if (m) m[d.ok ? 1 : 2]++; } });
 
   function post(body, beacon) {

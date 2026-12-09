@@ -2,7 +2,7 @@
 // tools/farcity.mjs bakes assets/world/far.bin from the world tiles: per 500 m tile the footprints are rasterised on a coarse grid, cells of
 // similar height merged into rectangles, each rectangle one box (one colour, only the walls a neighbour does not hide). Here the boxes
 // are extruded on the far terrain, 4 x 4 tiles (2 km) per mesh so the frustum culls them and one draw call covers a chunk. A tile's
-// boxes are shown until the tile has real buildings (low or full detail, src/world.js), then its index range drops out of the chunk's draw range.
+// boxes are shown until the tile has real buildings (low or full detail, src/city/world.js), then its index range drops out of the chunk's draw range.
 // Nothing here fetches tiles: the whole layer is one small file, so the horizon costs a few triangles per tile, not a tile download.
 import * as THREE from 'three';
 
@@ -23,7 +23,7 @@ function farSurface(F) {
   };
 }
 
-// The old context city (OSM buildings of the playable box, src/context-select.js) is gone: the far city covers the whole map. main.js still
+// The old context city (OSM buildings of the playable box, src/city/context-select.js) is gone: the far city covers the whole map. main.js still
 // calls this; it returns an empty group.
 export function buildContext() { const g = new THREE.Group(); g.name = 'context'; return g; }
 

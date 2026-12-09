@@ -7,7 +7,7 @@
 // Phases, each measured after a full garbage collection:
 //   load    ?debug&at= Quattro Canti, 10 s after the loading screen lifts
 //   drive   about 3.7 km kinematic (the car placed on the line every frame, 16 m/s): Quattro Canti, Via Maqueda, Politeama, Via della Liberta, Piazza Leoni
-//   starts  --starts N rounds of: back to the menu (the sea's "Menu" event, src/ui.js quit), then a start from the picker's list (as a player taps it); the last one is Quattro Canti again
+//   starts  --starts N rounds of: back to the menu (the sea's "Menu" event, src/ui/ui.js quit), then a start from the picker's list (as a player taps it); the last one is Quattro Canti again
 // Numbers per phase:
 //   peak          the highest V8 heap + ArrayBuffers since the last phase, garbage included, read every second
 //   heapPreGC     performance.memory.usedJSHeapSize before the collection (what a page sees; mostly garbage on the way out)

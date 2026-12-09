@@ -1,4 +1,4 @@
-// The LED destination board of the player's bus (src/vehicle-models.js buildAutobus): amber dots on black, drawn once for each line chosen in the Garage (src/garage.js
+// The LED destination board of the player's bus (src/player/vehicle-models.js buildAutobus): amber dots on black, drawn once for each line chosen in the Garage (src/garage/garage.js
 // PARTS 'line') and shared by every bus that shows it, the player's and the remote players'. Nothing is done per frame: it is a texture on a few quads of the model.
 //   ledBoard(ref, to) -> a MeshBasicMaterial (its own light, not tone mapped: the board glows at night as the traffic's does)
 //   LED.COLS x LED.ROWS dots; the line's number, twice the size, stands in the first LED.NUM columns (the board on the tail shows only those)

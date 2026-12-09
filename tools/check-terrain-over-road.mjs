@@ -8,7 +8,7 @@
 //     COVERED     the terrain is above the asphalt by more than --cover (default 0.1 m; the terrain is built 0.2 m under the asphalt, so a healthy road reads -0.2);
 //   * NOT DRAWN   no asphalt mesh and no bridge deck or tunnel floor within reach of the point, 20 m or more in a row: the road is in the data but the ground shows (this is how two
 //                 tiles of the Viale Regione Siciliana, -8_-9 and -11_-16, were found with no asphalt at all after tools/road_edge.py collapsed it to nothing);
-//   * CUTTING     the ground (groundY) 10, 18 and 26 m to both sides is more than --cut (default 1.5 m) above the road: with the structures (src/bridges.js records, bridge trenches
+//   * CUTTING     the ground (groundY) 10, 18 and 26 m to both sides is more than --cut (default 1.5 m) above the road: with the structures (src/roads/bridges.js records, bridge trenches
 //                 and tunnel cuttings) within 14 m of it, so a cutting under a flyover is told from one that has no reason to be there.
 // --near also takes the roads of the big classes (--near-kinds) that run within 22 m of the matched ones (the slip roads, the Raccordo, the service roads of a ring road).
 // --overlay DIR serves DIR/<i>_<j>.json in place of world/tiles/<i>_<j>.json (a repaired tile that is not installed yet).

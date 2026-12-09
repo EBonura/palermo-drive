@@ -1,4 +1,4 @@
-> **Superseded by [danger.md](danger.md).** This was the draft the final levels started from; the owner's calls are in danger.md and the game reads src/danger-data.js.
+> **Superseded by [danger.md](danger.md).** This was the draft the final levels started from; the owner's calls are in danger.md and the game reads src/city/danger-data.js.
 
 # Danger level draft per game area
 
@@ -26,7 +26,7 @@ The cuts therefore fall in the gaps 103.73/103.89, 102.04/102.22, 99.62/99.84 an
 
 How the rest of the table was built:
 
-- Game areas are the 50 names in `QUARTIERI` (src/main.js) plus the 37 zone ids in `ZONES` (src/districts.js). Quartieri are placed by their coordinates. A zone is placed through its seeds in `SEEDS_LL`, and its level is the band that holds more than half of its seeds; if no band does, it needs your rating.
+- Game areas are the 50 names in `QUARTIERI` (src/main.js) plus the 37 zone ids in `ZONES` (src/city/districts.js). Quartieri are placed by their coordinates. A zone is placed through its seeds in `SEEDS_LL`, and its level is the band that holds more than half of its seeds; if no band does, it needs your rating.
 - "Game zone at its point" is what `zoneAt` returns at the quartiere's coordinates with no street name. It is only a hint, see the caveats.
 - Drivers are the three of the nine elementary indicators that differ most from the Palermo average (the city row of the ISTAT file), in the direction of the area's own score: the worst three when IDISE is above 100, the best three when it is below. Differences under 5 percent of the city value are dropped. For the employment rate a lower value is the worse one.
 - Every value in the table is copied from the ISTAT file. Nothing is averaged or estimated. Where an area spans several UPLs, the table shows the main one and lists the others, it does not blend them.

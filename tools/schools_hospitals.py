@@ -1,5 +1,5 @@
 # Step 4b of tools/schools_bake.py: hospital sites -> entries (k hosp) with the pronto soccorso front.
-# hospital sites -> entries for src/schools-data.js (k 'hosp'): the PS (pronto soccorso) spot from OSM's emergency building, or the main front of the hospitals known to have one
+# hospital sites -> entries for src/landmarks/schools-data.js (k 'hosp'): the PS (pronto soccorso) spot from OSM's emergency building, or the main front of the hospitals known to have one
 import json, math, sys, glob
 from shapely.geometry import Polygon, Point, LineString
 from shapely.strtree import STRtree

@@ -1,13 +1,13 @@
 // Garage data: the bases (seven, the lorry and the city bus), the customisation catalogue, the fare wallet and the saved setup of each base. Owned by the driving work.
-// Pure data and persistence (no three.js), so the shell (src/garage-ui.js) and the vehicle (src/vehicle.js) can both import it.
+// Pure data and persistence (no three.js), so the shell (src/garage/garage-ui.js) and the vehicle (src/player/vehicle.js) can both import it.
 //
 // The garage works in two steps: choose a BASE vehicle (VEHICLES), then customise it by category (CATEGORIES -> PARTS, LIVERIES).
 // Every base remembers its own paint and parts (st.cfg[base]); the last base you used is the one you drive. Parts you buy stay
 // yours and can be fitted to any base they apply to (partOpts).
 //
 // Money: the "Turisti affamati" mode credits every paid fare by dispatching a 'pd-fare' window event ({ detail: { amount } },
-// see the one-line hook in src/missions.js). The wallet persists in localStorage and is spent on vehicles and parts in the Garage.
-// The wallet can be in debt: charge() (the pen sellers, src/event-penna.js) takes the whole sum even when it is not there. Nothing can be bought while it is below the price, fines and
+// see the one-line hook in src/events/missions.js). The wallet persists in localStorage and is spent on vehicles and parts in the Garage.
+// The wallet can be in debt: charge() (the pen sellers, src/events/event-penna.js) takes the whole sum even when it is not there. Nothing can be bought while it is below the price, fines and
 // thefts (debit) take nothing from a wallet at or below zero, and fares pay the debt off first.
 // Test links: ?cash=500 (adds cash for this page load), ?own=all (everything unlocked, nothing saved),
 // ?veh=vespa&liv=rosso&parts=spoiler:gt,neon:rosa,rims:spinner (forces the look for screenshots, nothing saved).
@@ -20,12 +20,12 @@ const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
 // kind: 'lapa' (three wheels, tips), 'bike' (two wheels, leans, wheelies), 'car' (four wheels, grips)
 // stats: the six of STATS below, out of 10 (speed, acceleration, grip, stability, nitro, style). They rise with price and depth in the Mezzi tree, every vehicle at least
-// as good as the one it hangs from and the cheaper ones (the owner's rebalance, 5 December 2026), and the handling in src/vehicle.js PRESET follows them: top gear speed
+// as good as the one it hangs from and the cheaper ones (the owner's rebalance, 5 December 2026), and the handling in src/player/vehicle.js PRESET follows them: top gear speed
 // from speed, first gear thrust from acceleration, lateral grip from grip, the tipping threshold of the lapas from stability, the seconds of nitro from nitro.
 const CAMION_PRICE = 200;                   // the top of the cargo line, after the Cassone (the owner, 5 December 2026)
-const CAMION_STATS = [7, 7, 7, 9, 7, 7];    // the owner, 5 December 2026: better than the Cassone everywhere, slower than the Tascia; src/vehicle.js PRESET.camion drives to them
+const CAMION_STATS = [7, 7, 7, 9, 7, 7];    // the owner, 5 December 2026: better than the Cassone everywhere, slower than the Tascia; src/player/vehicle.js PRESET.camion drives to them
 const AUTOBUS_PRICE = 300;                  // the city bus, after the camion (200)
-const AUTOBUS_STATS = [8, 8, 8, 9, 8, 8];    // the owner, 5 December 2026: better than the Camion (7, 7, 7, 9, 7, 7) everywhere; src/vehicle.js PRESET.autobus drives to them
+const AUTOBUS_STATS = [8, 8, 8, 9, 8, 8];    // the owner, 5 December 2026: better than the Camion (7, 7, 7, 9, 7, 7) everywhere; src/player/vehicle.js PRESET.autobus drives to them
 // Five stats since 7 Dec 2026 (the owner: "5 for the driving"): Tinuta and Stabilità are one Tinuta. The six-number lists below are kept as written and folded here
 // (Tinuta = the two averaged, rounded up), and a part's Stabilità ticks count as Tinuta (TN).
 const five = st => (Array.isArray(st) && st.length === 6 ? [st[0], st[1], Math.ceil((st[2] + st[3]) / 2), st[4], st[5]] : st);
@@ -46,11 +46,11 @@ export const VEHICLES = [
   V('tascia', 'car', 'Macchina tascia', 'Tamarro hatchback', 'Bassa, rumorosa, tutta adesivi', 'Low, loud, all stickers', 120, [9, 9, 9, 8, 8, 5],
     'La tamarra: bassa, rumorosa, bassi nel baule e adesivi ovunque.', 'The tamarro special: low, loud, bass in the boot and stickers everywhere.'),
   // The lorry (the vehicle work, 5 December 2026). APPENDED LAST: the online info frame carries the index in this list (src/online/wire.js), so a game from before
-  // reads a lorry as the lapa. In the Mezzi tree it follows the Cassone (src/garage-ui.js TREE), at CAMION_PRICE with the owner's CAMION_STATS.
+  // reads a lorry as the lapa. In the Mezzi tree it follows the Cassone (src/garage/garage-ui.js TREE), at CAMION_PRICE with the owner's CAMION_STATS.
   V('camion', 'car', 'Camion', 'Lorry', 'Il bestione del mercato', 'The market heavyweight', CAMION_PRICE, CAMION_STATS,
     'Il vecchio camion dell’ortofrutta: lento a partire, largo in curva, lungo in frenata.', 'The old lorry from the fruit market: slow off the line, wide in the bends, long on the brakes.'),
   // The city bus of AMAT, twelve metres (the vehicle work, 5 December 2026: "the 803 should be buyable"). APPENDED LAST, AFTER THE LORRY, for the same reason: its
-  // index is what the online info frame carries. In the Mezzi tree it follows the camion (src/garage-ui.js TREE; the owner, 5 December 2026);
+  // index is what the online info frame carries. In the Mezzi tree it follows the camion (src/garage/garage-ui.js TREE; the owner, 5 December 2026);
   // it is also what a bus taken from the street drives as (src/main.js vehicleTypeForStreetModel).
   // AUTOBUS_PRICE and AUTOBUS_STATS are placeholders. The line on its destination board is the part 'line' below.
   V('autobus', 'car', 'Autobus', 'City bus', 'L’ottocentotré, quando passa', 'The 803, when it turns up', AUTOBUS_PRICE, AUTOBUS_STATS,
@@ -61,7 +61,7 @@ export const EVENT_VEHICLES = [{ id: 'sulky', kind: 'horse', name_it: 'Calesse d
 export const vehicleById = id => VEHICLES.find(v => v.id === id) || EVENT_VEHICLES.find(v => v.id === id) || VEHICLES[0];
 
 // Paint presets per vehicle. The Calessino keeps its three original liveries; the others share a "rosanero" (Palermo pink and black).
-// color is the swatch shown in the garage. Models read the matching entry in src/vehicle-art.js. Paint is free.
+// color is the swatch shown in the garage. Models read the matching entry in src/player/vehicle-art.js. Paint is free.
 const P = (id, name_it, name_en, color) => ({ id, name_it, name_en, color });
 const ROSANERO = P('rosanero', 'Rosanero', 'Pink and black', '#f08cb4');
 export const LIVERIES = {
@@ -141,7 +141,7 @@ export const PARTS = [
   { id: 'screen', name_it: 'Cupolino', name_en: 'Windscreen', kinds: BIKE, opts: [
     O('basso', 'Cupolino basso', 'Flyscreen', 14), O('alto', 'Cupolino alto', 'Tall screen', 20)] },
   { id: 'sub', name_it: 'Subwoofer', name_en: 'Subwoofer', opts: [O('sub', 'Subwoofer', 'Subwoofer', 35)] },
-  // The two endgame upgrades (floats: drive on the sea, src/vehicle-water.js; wings: fly, src/vehicle-air.js). Far dearer than anything else (the next dearest part is 55, the dearest vehicle 120),
+  // The two endgame upgrades (floats: drive on the sea, src/player/vehicle-water.js; wings: fly, src/player/vehicle-air.js). Far dearer than anything else (the next dearest part is 55, the dearest vehicle 120),
   // so they take real play to earn. Fitted like any part (per base), so "None" switches them off. hint_*: the line under the section name in the Garage.
   { id: 'swim', name_it: 'Mare', name_en: 'Sea', hint_it: 'Guida puru supra u mari', hint_en: 'Drive on the sea', opts: [O('galleggianti', 'Galleggianti e fuoribordo', 'Floats and outboard', 250, { desc_it: 'Galleggianti e un fuoribordu: guida puru supra u mari, comu na varca.', desc_en: 'Floats and an outboard: your ride drives on the sea like a boat.' })] },
   { id: 'fly', name_it: 'Cielo', name_en: 'Sky', hint_it: 'Vola comu n’aciaḍḍu', hint_en: 'Hold F to climb', opts: [O('ali', 'Ali', 'Wings', 600, { desc_it: 'Teni F p’acchianari e vola comu n’aciaḍḍu supra a città. Veni doppu i galleggianti.', desc_en: 'Hold F to climb and fly over the city. Comes after the floats.' })] },
@@ -160,8 +160,8 @@ export const PARTS = [
 export const busLine = parts => { const o = PARTS.find(p => p.id === 'line').opts; return o.find(x => x.id === (parts && parts.line)) || o[0]; };
 // ---------------------------------------------------------------------------------------------
 // Stats (the owner, 5 December 2026; five since 7 Dec 2026):  shown in the Garage as bars of STAT_TICKS ticks. A vehicle fills up to 9 with its own stats (VEHICLES), the parts it wears
-// add at most PART_CAP more to each. Every tick of a part changes the handling by `per` percent of the vehicle's own preset (src/vehicle.js applyPreset), and Style
-// raises the fare tips (src/event-fares.js). line_* is what the player reads when they tap the name.
+// add at most PART_CAP more to each. Every tick of a part changes the handling by `per` percent of the vehicle's own preset (src/player/vehicle.js applyPreset), and Style
+// raises the fare tips (src/events/event-fares.js). line_* is what the player reads when they tap the name.
 // ---------------------------------------------------------------------------------------------
 const ST = (id, name_it, name_en, line_it, line_en, per, what_it, what_en) => ({ id, name_it, name_en, line_it, line_en, per, what_it, what_en });
 export const STATS = [
@@ -175,7 +175,7 @@ export const STAT_TICKS = 15, PART_CAP = 6;
 
 // ---------------------------------------------------------------------------------------------
 // Upgrade trees (the owner, 5 December 2026): every part is a tree like the vehicles' one. A node opens when the one it hangs from (from, '' = stock) is yours,
-// and each is stronger than its parent (gain: ticks per stat, see STATS). The price is TIER_PRICE by tier (src/economy.js).
+// and each is stronger than its parent (gain: ticks per stat, see STATS). The price is TIER_PRICE by tier (src/progress/economy.js).
 // The criterion: the SHAPE climbs the tree and moves the stats; the FINISH (a colour, a sticker design, a horn tune) is a free pick and never does.
 //   look: the PARTS option the model draws for this node ('' = the stock look). No look: the finish picked decides it, from fin { option: tier it opens from }.
 // What the model draws and the wire carries is still a PARTS option (cfg.parts, partCodes), so remote players see the same thing as before; the node is only ours.
@@ -253,12 +253,12 @@ function lookFor(type, part, id, fin) {
 const clampTick = x => Math.max(-PART_CAP, Math.min(PART_CAP, x));
 export const nodeLook = (type, part, id, fin) => lookFor(type, part, id, fin);
 export const partById = id => PARTS.find(p => p.id === id);
-// The arrotino's half price (src/city-audio.js): whoever finds him gets SALE_ITEMS things the player does not own yet at half price for SALE_TIME seconds of play
+// The arrotino's half price (src/audio/city-audio.js): whoever finds him gets SALE_ITEMS things the player does not own yet at half price for SALE_TIME seconds of play
 // (the clock stands while the game is paused or in the Garage). Not saved. An item is named by its key: 'v:id' a vehicle, 'p:part:opt' a part, 'n:part:id' an upgrade.
 export const SALE_TIME = 300;
 export const SALE_ITEMS = 3;
 let sale = 0, saleKeys = new Set();
-// the vehicle each one opens from in the tree of Mezzi: it is bought once that one is yours (src/garage-ui.js draws the tree from this)
+// the vehicle each one opens from in the tree of Mezzi: it is bought once that one is yours (src/garage/garage-ui.js draws the tree from this)
 export const VEHICLE_FROM = { lapa50: 'calessino', motorino: 'calessino', tascia: 'calessino', cassone: 'lapa50', camion: 'cassone', autobus: 'camion', vespa: 'motorino', scooterone: 'vespa' };
 const fits = (x, v) => (!x.kinds || x.kinds.includes(v.kind)) && (!x.only || x.only.includes(v.id)) && !(x.not && x.not.includes(v.id));
 // the options of a part that fit a base (empty when the whole part does not apply)
@@ -468,9 +468,9 @@ export const garage = {
   },
   // [{ stat, base, bonus }] for the bars
   statsOf(type = st.type, over = null) { const v = vehicleById(type), b = this.bonusOf(type, over); return STATS.map((s, i) => ({ stat: s, base: (v.stats && v.stats[i]) || 0, bonus: b[s.id] })); },
-  // Style raises the fare tips (src/event-fares.js): STATS' per percent for every tick of the vehicle you drive, its own and its parts'
+  // Style raises the fare tips (src/events/event-fares.js): STATS' per percent for every tick of the vehicle you drive, its own and its parts'
   tipMul() { const i = STATS.findIndex(s => s.id === 'St'); return 1 + STATS[i].per / 100 * this.styleTicks(); },
-  // the Style ticks of a vehicle, its own and its parts' (the tips above, the pay for showing off in src/show-off.js, the nitro refill in src/vehicle.js)
+  // the Style ticks of a vehicle, its own and its parts' (the tips above, the pay for showing off in src/progress/show-off.js, the nitro refill in src/player/vehicle.js)
   styleTicks(type = st.type) { const i = STATS.findIndex(s => s.id === 'St'), v = vehicleById(type); return Math.max(0, ((v && v.stats && v.stats[i]) || 0) + this.bonusOf(type).St); },
   buyVehicle(id) {
     const v = vehicleById(id); if (this.ownsVehicle(id)) return true;
@@ -483,11 +483,11 @@ export const garage = {
     const pr = this.partPrice(part, opt); if (st.cash < pr) return false;
     st.cash -= pr; st.owned[ownedKey.p(part, opt)] = 1; save(); emit(); return true;
   },
-  // a present from the first-run screens (src/garage-ui.js): yours without paying
+  // a present from the first-run screens (src/garage/garage-ui.js): yours without paying
   gift(part, opt) { if (!this.partPrice(part, opt)) return; st.owned[ownedKey.p(part, opt)] = 1; grantOld(part, opt); save(); emit(); },
-  // Fines (src/police.js): takes at most what the wallet holds and returns what was actually taken.
+  // Fines (src/police/police.js): takes at most what the wallet holds and returns what was actually taken.
   debit(amount) { amount = Math.min(Math.max(0, Math.round(+amount) || 0), Math.max(0, st.cash)); if (amount > 0) { st.cash -= amount; save(); emit(); } return amount; },
-  // A price that is paid whatever the wallet holds (src/event-penna.js): the wallet may go below zero. Returns what was taken.
+  // A price that is paid whatever the wallet holds (src/events/event-penna.js): the wallet may go below zero. Returns what was taken.
   charge(amount) { amount = Math.max(0, Math.round(+amount) || 0); if (amount > 0) { st.cash -= amount; save(); emit(); } return amount; },
   credit(amount) { if (amount > 0 && Number.isFinite(amount)) { st.cash += amount; save(); emit(); } },
   onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
@@ -495,7 +495,7 @@ export const garage = {
   forced: () => forced,
 };
 
-// Hook for src/missions.js: every paid fare is credited here.
+// Hook for src/events/missions.js: every paid fare is credited here.
 if (typeof addEventListener === 'function') addEventListener('pd-fare', e => { const a = e.detail && e.detail.amount; if (a > 0) garage.credit(a); });
 
 // A look from outside (garage preview or a remote player): fills defaults and drops junk (including parts that do not fit the base).

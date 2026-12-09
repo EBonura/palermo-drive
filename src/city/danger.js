@@ -1,15 +1,15 @@
 // Danger zones: every place in the city has a level 1 (quiet) to 5 (the ZEN), looked up by position from the grid baked by tools/danger.py
-// (src/danger-data.js, from the ISTAT UPL outlines; docs/danger.md). It is a game-design call: IDISE measures hardship, not crime.
+// (src/city/danger-data.js, from the ISTAT UPL outlines; docs/danger.md). It is a game-design call: IDISE measures hardship, not crime.
 //   dangerAt(x, z) -> 1..5, areaAt(x, z) -> the area's name ('' where there is no data), wakeSpot(roadVerts, x, z) -> [x, z, th] just outside the area
-//   createDanger({ car }) -> { update(dt, busy) -> true when a gang blocks the road now, level() }, cashLoss(level, cash), trouble() -> the state the HUD draws (src/danger-hud.js)
+//   createDanger({ car }) -> { update(dt, busy) -> true when a gang blocks the road now, level() }, cashLoss(level, cash), trouble() -> the state the HUD draws (src/ui/danger-hud.js)
 // THE NEIGHBOURHOOD SCORE. Nothing is random: every area keeps a score (0..100) that only goes up when the player does damage in it, with the very events that feed the
-// police (src/police.js sends 'pd-chaos' for each: cars sent flying, people knocked over, smashed fences and walls, fast driving through crowds). The area's level (1..5)
+// police (src/police/police.js sends 'pd-chaos' for each: cars sent flying, people knocked over, smashed fences and walls, fast driving through crowds). The area's level (1..5)
 // is how touchy it is: the same crash adds 2 points in a quiet area and 46 in the ZEN. Zero damage is zero risk, everywhere.
 //   calm (under three eyes) -> noticed (three eyes, "Ti stannu taliannu...") -> hunted (five eyes: a 20 s countdown, the picciotti chase you, "Ti stannu circannu!") -> get out (countdown low, lookouts shout)
-//   -> the bar is empty and you are still in that area: the gang blocks the road (src/vehicle-events.js plays it: fade, black, wake up stripped).
+//   -> the bar is empty and you are still in that area: the gang blocks the road (src/player/vehicle-events.js plays it: fade, black, wake up stripped).
 // Leave the area before the bar runs out and you are safe. A score fades slowly once the player has been quiet for a while, in the areas left behind too (so it is
 // remembered for a minute or two if you come back). Parked with a high score, or hunted (five eyes), the score of the area you are in does not fade: get out of the quarter.
-// Police patrols still read dangerAt() in src/police.js: a rough area draws the gang, a quiet one draws the police.
+// Police patrols still read dangerAt() in src/police/police.js: a rough area draws the gang, a quiet one draws the police.
 // Test links: ?danger=1..5 forces the level everywhere; ?dangerscore=N starts with N points in the area you start in; ?dangerfast shortens the bar to 5 s and plays the
 // block sequence fast; with ?debug, window.pdDanger = { add(points), set(points), state(), areas }.
 import { CELL, X0, Z0, W, H, ALPHA, NAMES, LEVELS, GRID } from './danger-data.js';
@@ -35,7 +35,7 @@ export const dangerAt = (x, z) => FORCED || LEVELS[upl(x, z)];
 export const areaAt = (x, z) => NAMES[upl(x, z)];
 export const areaId = upl;
 
-// The border of an area round a point, for the minimap (src/minimap.js) once the area has its eyes on you: the cell edges of area `id` within R cells of (x, z),
+// The border of an area round a point, for the minimap (src/ui/minimap.js) once the area has its eyes on you: the cell edges of area `id` within R cells of (x, z),
 // as flat [x0, z0, x1, z1, ...], and `exit`, the nearest point just outside it. Worked out again only when the car moves to another cell.
 const ZR = 9;
 let zKey = '', zOut = null;
@@ -59,9 +59,9 @@ export function zoneOutline(x, z) {
   return zOut;
 }
 
-// the screen is covered: the loading screen, the title, or a transition (src/transition.js says so: this is asked every frame, and a selector query each time was time spent to learn the same thing)
+// the screen is covered: the loading screen, the title, or a transition (src/ui/transition.js says so: this is asked every frame, and a selector query each time was time spent to learn the same thing)
 export const covered = () => !!(document.getElementById('loading') || covering() || document.documentElement.classList.contains('pd-title'));
-export const toast = (text, sub, neg) => dispatchEvent(new CustomEvent('pd-toast', { detail: { text, sub, neg } }));   // shown by src/event-hud.js
+export const toast = (text, sub, neg) => dispatchEvent(new CustomEvent('pd-toast', { detail: { text, sub, neg } }));   // shown by src/events/event-hud.js
 
 // ---------- the rates: the one table to tune by playing ----------
 export const TUNE = {
@@ -74,7 +74,7 @@ export const TUNE = {
   night: 1.3,        // the same damage counts for this much more at night
   max: 100,          // the score cap; the five eyes are 20 points each (the owner, 22 Nov 2026: the quarter is a twin of the police, five eyes beside five sirens)
   notice: 40,        // over this, three eyes: "noticed"
-  search: 80,        // over this, five eyes: the hunt, the picciotti come out (src/police.js)
+  search: 80,        // over this, five eyes: the hunt, the picciotti come out (src/police/police.js)
   seconds: FAST ? 5 : 20,   // (no longer used: the hunt has no timer since 22 Nov, only the picciotti boxing you in end it in a fermo)
   out: 0.35,         // the countdown under this much left: "get out of the quarter", the lookouts shout
   refill: 12,        // seconds for the bar to fill again once the score is back under `search`
@@ -84,7 +84,7 @@ export const TUNE = {
   safe: 2.6,         // seconds the "safe" words stay after you left an area in time
 };
 // Cash lost in a block: a share of the wallet, at least MIN and at most MAX, never more than the wallet holds. Level 1 loses nothing (it never happens).
-const LOSS = GANG_LOSS;   // share, min, max (euro) by level (src/economy.js)
+const LOSS = GANG_LOSS;   // share, min, max (euro) by level (src/progress/economy.js)
 export const cashLoss = (lv, cash) => { const [k, lo, hi] = LOSS[lv - 1]; return Math.max(0, Math.min(Math.floor(cash), Math.min(hi, Math.max(lo, Math.round(cash * k))))); };
 
 // What the lookouts shout from their scooters once you are told to get out. DRAFT Palermitan for the owner to correct; [Palermitan, English].
@@ -97,10 +97,10 @@ const LOOKOUT = [
 
 // ---------- the score, per area ----------
 const areas = new Map();   // area id -> { s: score, quiet: seconds since the last damage, bar: 1 full .. 0 empty }
-// What the HUD draws (src/danger-hud.js): the score of the area the car is in, the stage (1 calm, 2 noticed, 3 searching, 4 get out), the bar (1 full .. 0 empty), and how long the "safe" words stay
+// What the HUD draws (src/ui/danger-hud.js): the score of the area the car is in, the stage (1 calm, 2 noticed, 3 searching, 4 get out), the bar (1 full .. 0 empty), and how long the "safe" words stay
 const tr = { id: -1, score: 0, stage: 1, bar: 1, safe: 0 };
 export const trouble = () => tr;
-// what the picciotti are doing to you (src/police.js writes it every quarter second): box 0..1, how boxed in the lapa is (full: the fermo); close, one of them is near
+// what the picciotti are doing to you (src/police/police.js writes it every quarter second): box 0..1, how boxed in the lapa is (full: the fermo); close, one of them is near
 export const gang = { box: 0, close: false };
 export const resetTrouble = () => { if (areas.size || tr.score) { areas.clear(); Object.assign(tr, { id: -1, score: 0, stage: 1, bar: 1, safe: 0 }); } };   // back on the title: a new drive starts clean
 
@@ -108,10 +108,10 @@ export function createDanger({ car }) {
   let night = false, caught = false, lookT = 0, seed = SEED, hot = -1, hotOut = 0, seedT = 0, seedId = -1;   // hot: the area where the bar was running, hotOut: seconds since you left it
   addEventListener('pd-time', e => { night = !!(e.detail && e.detail.isNight); });
   addEventListener('pd-gang-catch', () => { caught = true; });
-  addEventListener('pd-gang-beaten', () => { areas.delete(upl(car.x, car.z)); hot = -1; caught = false; });   // every picciotto of the hunt slapped out cold (src/brawl.js): the quarter lets you be   // the picciotti boxed the lapa in (src/police.js)
+  addEventListener('pd-gang-beaten', () => { areas.delete(upl(car.x, car.z)); hot = -1; caught = false; });   // every picciotto of the hunt slapped out cold (src/sciarra/brawl.js): the quarter lets you be   // the picciotti boxed the lapa in (src/police/police.js)
   const here = () => { const id = upl(car.x, car.z); let a = areas.get(id); if (!a) areas.set(id, a = { s: 0, quiet: 0, bar: 1 }); return a; };
   const add = pts => { const a = here(); a.s = Math.min(TUNE.max, Math.max(0, a.s + pts)); a.quiet = 0; };
-  // the police's chaos events, as they happen (src/police.js): the same crash that brings the police adds to the score of the area it happened in
+  // the police's chaos events, as they happen (src/police/police.js): the same crash that brings the police adds to the score of the area it happened in
   addEventListener('pd-chaos', e => {
     const d = e.detail || {}, lv = dangerAt(car.x, car.z);
     add((d.amt || 0) * (TUNE.kind[d.kind] ?? 1) * TUNE.gain[lv - 1] * (night ? TUNE.night : 1));
@@ -154,7 +154,7 @@ export function createDanger({ car }) {
       return false;
     },
     level: () => dangerAt(car.x, car.z),
-    catch() { caught = true; },   // the picciotti boxed the lapa in (src/police.js): the block now, if the hunt is on here
+    catch() { caught = true; },   // the picciotti boxed the lapa in (src/police/police.js): the block now, if the hunt is on here
     hunt: () => tr.stage >= 3 ? tr.id : -1,   // the area hunting you, or -1
   };
 }

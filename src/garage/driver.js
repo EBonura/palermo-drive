@@ -1,14 +1,14 @@
 // The driver ("Il tuo autista"). Every vehicle has one, a billboard in the seat that turns to the camera but shows the picture that matches the angle between where the vehicle points and
 // where the camera is (the back of the head in the chase view, the face through the windscreen from the front). It is three small pictures (seated, seen from the front, the side and the
 // back, 64x64 RGBA each, cropped to CELL) kept next to each other in one texture. Until the player makes their own, that is the default driver, an ordinary man baked into
-// src/driver-default.js by tools/lpc/default-driver.mjs (so the street downloads no layer). The Garage's driver screen (src/garage-ui.js, src/driver-compose.js) builds a pixel-art person from
+// src/garage/driver-default.js by tools/lpc/default-driver.mjs (so the street downloads no layer). The Garage's driver screen (src/garage/garage-ui.js, src/garage/driver-compose.js) builds a pixel-art person from
 // LPC layers; what the street needs of it is those three pictures, saved in localStorage next to the options that made them, and a saved driver wins over the default in the player's own
 // vehicle (the Garage and the street). The vehicles of other players and of the racers always have the default.
 //   driver.has()              the player made a driver (the default does not count)
 //   driver.spec()             the options it was made from (the creator reopens with them)
-//   driver.set(frames, spec)  frames: { front, left, back }, each 64x64 RGBA bytes of the seated person (src/driver-compose.js); saves, and the player's own vehicles on screen update
+//   driver.set(frames, spec)  frames: { front, left, back }, each 64x64 RGBA bytes of the seated person (src/garage/driver-compose.js); saves, and the player's own vehicles on screen update
 //   driver.clear()            forget the driver: the player's vehicles go back to the default one
-//   driver.dress(rig, own)    called for every vehicle rig that is made (src/vehicle-models.js): puts the sprite in the seat; own: the player's (a saved driver, else the default)
+//   driver.dress(rig, own)    called for every vehicle rig that is made (src/player/vehicle-models.js): puts the sprite in the seat; own: the player's (a saved driver, else the default)
 import * as THREE from 'three';
 import { DEFAULT_DRIVER_PNG } from './driver-default.js';
 

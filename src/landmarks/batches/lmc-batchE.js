@@ -1,5 +1,5 @@
 // City landmarks, batch E: Palazzo Chiaramonte-Steri (r1291721.0), Castello a Mare (w926609495), Chiesa di Santa Maria della Catena (w49772132), Santa Maria dello Spasimo (r403706.0).
-// Registered through BATCH_E in src/landmarks-city.js; each one replaces its OSM footprint. Collision stays the footprint. World coordinates are the ones of the tile data.
+// Registered through BATCH_E in src/landmarks/landmarks-city.js; each one replaces its OSM footprint. Collision stays the footprint. World coordinates are the ones of the tile data.
 // Reference photos (Wikimedia Commons, looked at, nothing copied; only proportions, orders and colours read):
 //   Steri: Palermo-Palazzo-Chiaramonte-bjs2007-01.jpg (the corner of the two street fronts); Palermo, Palazzo Chiaramonte-Steri.jpg (the same corner, wider, with the balcony of the next palace and the crowned merlons);
 //     Palazzo steri3.jpg (the windows of the upper floors from below); Steri PA 06 04 2019 01.jpg (the portal on the long front). The graffiti photos of the cells (2015) show only interiors and were not used.

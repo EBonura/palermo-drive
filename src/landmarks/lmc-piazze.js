@@ -1,4 +1,4 @@
-// Piazze and piazzali of the outskirts that OSM maps only as a road junction. Their names reach the street card through src/place-streets.js.
+// Piazze and piazzali of the outskirts that OSM maps only as a road junction. Their names reach the street card through src/roads/place-streets.js.
 // Piazzale Castronovo (Borgo Nuovo, at the top of Via Comiso; asked for by a player who lives there, 6 Dec): a cracked asphalt square used as a car park
 // under the case popolari, weedy islands of dirt with tufts of pampas grass and stones, and the Comune's white name board on two poles at the island
 // that faces the cars coming up Via Comiso. Photo reference: the Giornale di Sicilia picture of the "case popolari di piazzale Castronovo" (Jan 2026).

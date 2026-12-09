@@ -1,5 +1,5 @@
 // City landmarks of the port (board item n10): the floating dry dock of the shipyard, afloat at the water line (OSM w1349488887, dock=floating): a hull pontoon with a wing wall on each side.
-// The quays themselves are src/quays.js.
+// The quays themselves are src/city/quays.js.
 import {
   PI, begin, end, defMat, part, box, bx, prism, mul, tr, frame, pairsOf, obb, initShared, paintAshlar, noiseDots, streaks,
 } from './lmc-kit.js';

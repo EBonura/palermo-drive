@@ -11,7 +11,7 @@ tools/road_surfaces.py, the roads put back through stone zones (tools/tiles.py D
 the road as square teeth, and where a road crosses a stone square the stone runs flush against the asphalt with no pavement and
 no kerb, so the road looks cut on its sides (owner's review of Via Roma at Corso Vittorio Emanuele and Piazza Verdi, 7 Dec).
 
-The rule, over the asphalt of a road with traffic (the classes src/traffic-graph.js drives, service included, not the market lanes):
+The rule, over the asphalt of a road with traffic (the classes src/traffic/traffic-graph.js drives, service included, not the market lanes):
   1. close  the asphalt is closed with a disc of CLOSE m (buffer out, buffer in, round joins). What that adds where the asphalt had
             a step, a notch or a square pavement corner becomes asphalt, if it was raised pavement or paving, lies within the road's
             corridor (cw / 2 + CLOSE of a road line) and is a piece of a larger pavement (an island or a median that the closing would

@@ -7,7 +7,7 @@
 // 120 m and never in view under 300 m, and it is removed once the lapa has been more than 700 m away for 8 s. The search is spread over frames: one frame gathers the edges of the road graph near
 // the target, then two candidates a frame are judged (walls, tracks, callers, detour) until one passes.
 //
-// Which street (all of it from the road graph, src/traffic-graph.js): a two-way or one-way edge of a residential, unclassified, tertiary or secondary road, 5 to 18 m wide, at least 24 m long (the
+// Which street (all of it from the road graph, src/traffic/traffic-graph.js): a two-way or one-way edge of a residential, unclassified, tertiary or secondary road, 5 to 18 m wide, at least 24 m long (the
 // site is in the middle, so 12 m clear of the junctions), no bridge, no tunnel, no fast road, no service road, no pedestrian street, no roundabout. A street between two real junctions (both ends of
 // degree three or more) is liked best, because the cars turn off at the junction instead of queueing. It must have a detour (a bounded search over the graph from one end to the other without the
 // edge, both ways when the street is two-way, within 1600 m): never a dead end, never the only way in or out. It must be a street between walls: a ray across the road on either side of the works
@@ -21,16 +21,16 @@
 // notices by identity every frame and zeroes again). Cars on the street or with it in their next four edges are marked `hide` (they go when nobody sees them). G is traffic.debug.G.
 // Limits: a car already past the last junction before the street and committed to it ends at the end of its edge and waits (the sweep for the safety net takes it away); a street of vertices
 // only (no real junction at either end) can leave a short queue at the last vertex; the guide of a baked route that needs a "join" (destination beyond the tiles) can choose to join the baked
-// route again before the closed street: see the report, a small hook in src/route-guide.js would fix it.
+// route again before the closed street: see the report, a small hook in src/guide/route-guide.js would fix it.
 //
 // The route guide: when a job's route crosses the new site, guide.replan('works') is called once, and the new plan goes round (the edge is out of the graph for plan()).
 //
 // Drawing: nothing is made until the first site, nothing is drawn when none is alive. Each site is one merged mesh (MeshStandardMaterial, vertex colours times one small atlas: white, red and white
 // stripes, the cone, the two signs) written into a pooled buffer, one draw call, about 1100 triangles for a street 12 m wide; plus one more draw at night for the amber lamps, which blink together
 // through the colour of one shared material. The pool is built when needed and never freed; the buffers are rewritten in place once when the lapa comes within 220 m (the fine ground heights have
-// arrived by then). The workers are scripted pedestrians (src/pedestrians.js spawnScripted), made at the same moment. Every mesh carries userData.leanMover, as the boats do, for the street-canyon culling.
+// arrived by then). The workers are scripted pedestrians (src/streetlife/pedestrians.js spawnScripted), made at the same moment. Every mesh carries userData.leanMover, as the boats do, for the street-canyon culling.
 //
-// For another module (the Festino, src/job-festino.js):
+// For another module (the Festino, src/jobs/job-festino.js):
 //   import { closeRoadAt } from './job-roadworks.js';
 //   const h = closeRoadAt(x, z, { seconds: 900, workers: false });   // h: { x, z, alive(), remove() } or null
 // Closes the street under (x, z) (the nearest drivable centreline, its direction from the road) with barriers, cones and the sign, walls and graph closed as above, for `seconds` (0: until
@@ -440,10 +440,10 @@ export default function setup(X) {
 
   // ------------------------------------------------------------------------------------ every frame
   // ------------------------------------------------------------------------------------ the Ponte Corleone: one lane each way, for works that never end
-  // The two decks of Viale Regione Siciliana over the Oreto (src/bridges.js structs, the same as the Baby Luna jump) keep only their right-hand lane: a line of red and white plastic barriers
+  // The two decks of Viale Regione Siciliana over the Oreto (src/roads/bridges.js structs, the same as the Baby Luna jump) keep only their right-hand lane: a line of red and white plastic barriers
   // closes the lanes by the middle of the road from end to end, cones lead into it on the approach, works signs stand at the right kerb, the closed lanes hold rubble and pipes. The barriers
   // are walls on the deck's level (seg.lv, as the parapets are: a car down in the river bed under the deck is not stopped by them), so the lapa has the one lane, and the parapet beside it
-  // for the jump. Traffic on the deck and on the stretch before it keeps to that lane (edge.oneLane, read by laneOff in src/traffic.js; no overtaking there) at works speed, so it queues.
+  // for the jump. Traffic on the deck and on the stretch before it keeps to that lane (edge.oneLane, read by laneOff in src/traffic/traffic.js; no overtaking there) at works speed, so it queues.
   // Built when the lapa comes within CL_NEAR of the bridge and both decks are registered; the mesh and the walls go beyond CL_FAR; the edges are marked again every half second while near,
   // because a tile that is dropped and comes back brings new edge objects.
   const CL_IDS = ['b81030484', 'b81030481'];   // south-east bound, north-west bound

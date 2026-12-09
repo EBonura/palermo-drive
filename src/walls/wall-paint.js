@@ -1,10 +1,10 @@
-// The painters of the baked walls' texture array (src/wall-tex.js): one 512 px layer per kind, drawn with canvas 2D and a seeded generator. No THREE and no game data, so the same file runs on the main thread and in a
-// pool worker (src/wall-task.js, which gives the worker a document that makes OffscreenCanvas, as src/worker.js does for the buildings' atlas).
+// The painters of the baked walls' texture array (src/walls/wall-tex.js): one 512 px layer per kind, drawn with canvas 2D and a seeded generator. No THREE and no game data, so the same file runs on the main thread and in a
+// pool worker (src/walls/wall-task.js, which gives the worker a document that makes OffscreenCanvas, as src/workers/worker.js does for the buildings' atlas).
 import { rng } from '../core/rng.js';
 
 
 export const S = 512;
-// layer order is part of the contract with src/fences.js
+// layer order is part of the contract with src/walls/fences.js
 export const LAYER = {
   w: { i: 0, pw: 4.0, ph: 3.0 },   // plaster with age stains: garden and parcel walls
   d: { i: 1, pw: 3.2, ph: 1.6 },   // dry-stone: stacked stones
@@ -13,12 +13,12 @@ export const LAYER = {
   j: { i: 4, pw: 3.0, ph: 1.5 },   // cast concrete, board marked, with panel seams
   h: { i: 5, pw: 2.4, ph: 2.4 },   // hedge: leafy clumps
   cap: { i: 6, pw: 2.0, ph: 2.0 }, // the top of a wall: coping stone
-  x: { i: 7, pw: 4.0, ph: 3.0 },   // worn city wall: patched lime wash, torn posters and black-bordered notices, spray tags (long street walls, src/fence-walls.js)
+  x: { i: 7, pw: 4.0, ph: 3.0 },   // worn city wall: patched lime wash, torn posters and black-bordered notices, spray tags (long street walls, src/walls/fence-walls.js)
   p: { i: 8, pw: 4.0, ph: 3.0 },   // hoarding: corrugated sheet on posts, rust, pasted bills, tags
-  n: { i: 9, pw: 4.0, ph: 3.0 },   // lime wash without a fallen patch: village, garden and parapet walls (src/fence-walls.js), so not every plaster wall carries the same torn mark
+  n: { i: 9, pw: 4.0, ph: 3.0 },   // lime wash without a fallen patch: village, garden and parapet walls (src/walls/fence-walls.js), so not every plaster wall carries the same torn mark
   o: { i: 10, pw: 3.2, ph: 2.4 },  // old rubble wall grown over: moss in the joints, ivy hanging from the top, weeds (the lanes of the hills and the countryside, zw22)
   m: { i: 11, pw: 4.0, ph: 3.0 },  // old render gone grey and mossy: black algae runs from the top, moss, a curtain of ivy here and there
-  t: { i: 12, pw: 4.8, ph: 3.6 },  // cast in place concrete of the tunnel cuttings and portals (src/bridges.js, concreteMaterial): lifts of 1.2 m, an expansion joint every 4.8 m; its alpha is the streak mask
+  t: { i: 12, pw: 4.8, ph: 3.6 },  // cast in place concrete of the tunnel cuttings and portals (src/roads/bridges.js, concreteMaterial): lifts of 1.2 m, an expansion joint every 4.8 m; its alpha is the streak mask
 };
 export const N_LAYERS = 13;
 

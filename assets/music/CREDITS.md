@@ -1,4 +1,4 @@
-# Car radio music (src/radio.js, assets/music/)
+# Car radio music (src/audio/radio.js, assets/music/)
 
 The free-licence tracks for the in-game radio, all verified on the source page as CC BY 4.0, CC0 or public domain
 (the Alamia e Sperandeo tracks have their own section below).
@@ -59,7 +59,7 @@ leading silence trimmed, metadata reduced to title and artist. Nothing else was 
 
 ## Terrorage
 
-The house song of the Krust pub, also on Radio Lamiera (below). At the pub it plays at the door, audible within about 28 m (src/pubs.js, loaded only when the lapa is within 90 m).
+The house song of the Krust pub, also on Radio Lamiera (below). At the pub it plays at the door, audible within about 28 m (src/streetlife/pubs.js, loaded only when the lapa is within 90 m).
 
 | Title (file) | Artist | Changes |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | Cara Ninfa (`sidera-cara-ninfa`) | Sidéra (Sangue Acido Dischi) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
 | Lacrima (`nudi-a-palermo-lacrima`) | Nudi a Palermo | MP3 sent by the band by email for Palermo Drive on 4 December 2026 |
 | Prima che il cielo si chiuda (`kid-gamma-prima-che-il-cielo-si-chiuda`) | Kid Gamma | WAV file sent by the artist for Palermo Drive on 6 December 2026 |
-| Reggaeby (`shakalab-reggaeby`) | Shakalab feat. Sud Sound System (prod. Haz) | https://www.youtube.com/watch?v=S1SzKoyg1PQ, chosen by the crew for the game and its dancehall on 6 December 2026 (also plays at the Shakalab dancehall, src/dancehall.js) |
+| Reggaeby (`shakalab-reggaeby`) | Shakalab feat. Sud Sound System (prod. Haz) | https://www.youtube.com/watch?v=S1SzKoyg1PQ, chosen by the crew for the game and its dancehall on 6 December 2026 (also plays at the Shakalab dancehall, src/streetlife/dancehall.js) |
 | Nemmeno Un Secondo (`tina-scarlet-nemmeno-un-secondo`) | Tina Scarlet | WAV file sent by email for Palermo Drive, forwarded to the game's author on 7 December 2026 |
 | Path (`ryox-path`) | RyoX | MP3 from the album "If you can't put your feelings into words, then we'll say goodbye", sent by the artist for Palermo Drive on 7 December 2026 (also the music of the Aggiornamento #2 teaser) |
 | Portrait (`alex-vecchietti-portrait`) | Alex Vecchietti (written by Alex Vecchietti, from the album OBLIO, Retro Reverb Records, 2025) | MP3 sent by the artist for Palermo Drive, with his permission by email, on 8 December 2026 |

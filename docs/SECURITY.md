@@ -17,7 +17,7 @@ The repository is public (`github.com/EBonura/palermo-drive`, 173 commits, one a
 | 3 | Workflow gave `pages: write` and `id-token: write` to the build job; actions pinned by moving tag | Low | Fixed |
 | 4 | `?relay=` made the game talk to any server named in a link | Medium (once the relay is live) | Fixed |
 | 5 | `?photomap=` made the game load pictures and a map from any server named in a link | Low | Fixed |
-| 6 | `?worldurl=` makes the game load world data from any server named in a link | Medium | **Fixed** (`src/world.js`: this site or localhost only) |
+| 6 | `?worldurl=` makes the game load world data from any server named in a link | Medium | **Fixed** (`src/city/world.js`: this site or localhost only) |
 | 7 | `assets/ui/cover.html?mode=` was reflected into `innerHTML` | Medium (but the page is not published) | Fixed |
 | 8 | No Content-Security-Policy on the published page | Low (defence in depth) | Fixed (meta tag in the build) |
 | 9 | `.gitignore` had no rule for key files, env files or logs | Low | Fixed |
@@ -77,7 +77,7 @@ Not covered by the lockfile: `relay/killswitch/package.json` (`^5.0.0`, `^3.0.0`
   carry `integrity` in current Chrome). `assets/ui/cover.html` (source of the share images, not published) does the same.
 - The **published** page does not use the CDN: `tools/build` bundles three and the addons into `js/app.<hash>.js`. A built page makes no request to any other host (checked: zero external requests on
   title, play, Garage and a race). Fonts are self-hosted (`assets/ui/fonts`). The bundle's only external strings are Wikimedia, OpenStreetMap and w3.org URLs in credits text.
-- No third-party analytics, no ads, no service worker, no cookies, no `postMessage`, no `window.open`. The things the page can send to a server of ours are the play log (`src/playlog.js`, service in `joinlog/`) and, since 23 Nov 2026, the cloud save (`src/cloud-save.js`, `docs/CLOUD-SAVE.md`: the player's own saved progress under a random code, to the game's relay, deletable from Options). The play log: anonymous counts about play and performance, the chosen name for online players, no address, no lasting id, a switch in Options. It is off, and the page makes no such request, while `src/playlog-url.js` is empty (it is empty until the service is deployed).
+- No third-party analytics, no ads, no service worker, no cookies, no `postMessage`, no `window.open`. The things the page can send to a server of ours are the play log (`src/services/playlog.js`, service in `joinlog/`) and, since 23 Nov 2026, the cloud save (`src/services/cloud-save.js`, `docs/CLOUD-SAVE.md`: the player's own saved progress under a random code, to the game's relay, deletable from Options). The play log: anonymous counts about play and performance, the chosen name for online players, no address, no lasting id, a switch in Options. It is off, and the page makes no such request, while `src/services/playlog-url.js` is empty (it is empty until the service is deployed).
 
 ## Game
 
@@ -89,27 +89,27 @@ happens to them:
   strings (`ui.js:633` start list, `event-fares.js:165`, `event-food.js:146`, `event-pubs.js:105`, `achievements.js:86`, `garage-ui.js`). Canvas text (minimap, name tags) is not HTML.
 - **Credits converter** (`ui.js` 190 to 235, reads `assets/**/CREDITS.md`, whose authors and file titles come from Wikimedia and from LPC): `inline()` escapes first and only then builds links, and a link must
   start with `http:` or `https:` (no `javascript:`), is wrapped in `target="_blank" rel="noopener"`, and `urlLabel()` strips `<>"`. A `"` in a title cannot leave an attribute.
-- **Other players' names** (online multiplayer): reduced to plain text by `src/online/wire.js` (16 characters, no control, format or direction characters) and drawn into a canvas texture (`src/remotes.js`), never as HTML.
+- **Other players' names** (online multiplayer): reduced to plain text by `src/online/wire.js` (16 characters, no control, format or direction characters) and drawn into a canvas texture (`src/online/remotes.js`), never as HTML.
 - **URL parameters**: values that reach the DOM are whitelisted (`lang`, `ui`, `view`, `veh`, `liv` against known ids), numeric (`peds`, `speed`, `at`, `time`, `tt`, `rs`, `cash`) or cut (`name`, 16 characters, set with `textContent`).
 - **localStorage** (`palermoDrive.settings.v1`, `.net.v1`, `.pid.v1`, `.events.v1`, `.secrets.v1`, `.mapEvents`, `.a2hs`, `.keyhint`, `pd.driver`, the Garage save): every loader validates types and ranges before use
   (`ui.js` 185 to 260, `garage.js` 156 to 170, `driver.js` `cleanSpec`, `missions.js:487`, the pid must match `^[0-9a-f]{16,40}$`). A tampered save needs the page's own origin, so it is self-inflicted at worst.
-- `esc()` used to be nine copies that escaped `& < > "` but not `'`. It is now one helper, `src/esc.js`, imported by `ui.js`, `garage-ui.js`, `startmap.js`, `event-hud.js`, `event-fares.js`, `event-food.js`, `event-pubs.js`, `achievements.js` and `net.js`; it also escapes `'` (as `&#39;`), so a value is safe in a single-quoted attribute too. No template used one, so nothing changed for players. Fixed.
+- `esc()` used to be nine copies that escaped `& < > "` but not `'`. It is now one helper, `src/core/esc.js`, imported by `ui.js`, `garage-ui.js`, `startmap.js`, `event-hud.js`, `event-fares.js`, `event-food.js`, `event-pubs.js`, `achievements.js` and `net.js`; it also escapes `'` (as `&#39;`), so a value is safe in a single-quoted attribute too. No template used one, so nothing changed for players. Fixed.
 
 ### 8. URL parameters that load things from elsewhere
 
 - **`?relay=wss://host/r`** (`src/online/online.js`). Medium once the relay is live, because a link could send the player's name and position to any server and show that server's "players". **Fixed**: honoured only when the page itself is served from localhost or 127.0.0.1, and the page policy would refuse another host anyway. `RELAY_URL` (`src/online/relay-url.js`) is the only address on the public site.
 - **`?photomap=`** (`buildings.js:1410`): a map file naming pictures to draw on facades. **Fixed**: used only when it is on the same origin (a test link may still name another file of the site).
-- **`?worldurl=`** (`src/world.js:52` `base: Q.get('worldurl') || 'world/',` and the user at line 234 `const url = p => new URL(CFG.base + p, document.baseURI).href;`). **Fixed** (Medium before). A link
+- **`?worldurl=`** (`src/city/world.js:52` `base: Q.get('worldurl') || 'world/',` and the user at line 234 `const url = p => new URL(CFG.base + p, document.baseURI).href;`). **Fixed** (Medium before). A link
   `…/palermo-drive/?worldurl=https://attacker.example/world/` makes the game fetch the manifest and every tile from the attacker. The data is JSON (no script runs, names go through the safe paths above), so
-  the damage is misleading content and memory or CPU abuse (an enormous tile), not code execution. Fixed in `src/world.js` with this change on the `base` line:
+  the damage is misleading content and memory or CPU abuse (an enormous tile), not code execution. Fixed in `src/city/world.js` with this change on the `base` line:
   `base: (() => { const w = Q.get('worldurl'); try { const u = new URL(w, location.href); return w && (u.origin === location.origin || /^(localhost|127\.0\.0\.1)$/.test(u.hostname)) ? w : 'world/'; } catch (e) { return 'world/'; } })(),`
   (same site or a local server, for the dev workflow).
-- `src/vehicle.js` and `src/vehicle-sphere.js`: read; no network, storage or HTML use, nothing to list.
+- `src/player/vehicle.js` and `src/player/vehicle-sphere.js`: read; no network, storage or HTML use, nothing to list.
 - **`assets/ui/cover.html?mode=`** was written into `innerHTML` (`<img src="cover-src/bg-${mode}.jpg">`, `className = mode`): `?mode=x"onerror="…` was a DOM XSS. The build skips `*.html` under `assets/`, so it is not on the
   Pages site (checked in `dist/`), but it runs from the dev server. **Fixed**: `mode` is one of `landscape`, `portrait`, `logo`.
 - **`?debug`** exposes `window.game`, `window.__missions` and friends, and `?cash=`, `?own=all`, `?fakeprogress`, `?event=` change the player's own game. This is single-player and nothing is verified server-side, so
   it is cheating at worst (Info). The relay only relays positions.
-- **`src/driver.js`** (the saved driver): the saved picture was loaded with `img.src = s.png` for any string. **Fixed** (Low): only `data:image/png;base64,` is accepted.
+- **`src/garage/driver.js`** (the saved driver): the saved picture was loaded with `img.src = s.png` for any string. **Fixed** (Low): only `data:image/png;base64,` is accepted.
 
 ### 9. What the public Pages site exposes (Info, one fix)
 
@@ -251,5 +251,5 @@ Open:
 
 ## What changed in this audit (files)
 
-`.github/workflows/pages.yml`, `.github/dependabot.yml` (new), `.gitignore`, `tools/autopush.sh`, `tools/build/build.mjs` (CSP and referrer meta), `tools/context.py` (User-Agent), `src/buildings.js` (`?photomap=`),
-`src/driver.js` (saved picture), `assets/ui/cover.html` (`?mode=`), `docs/SECURITY.md` (this file). Not touched, listed above with lines: `src/world.js` 52 and 234. Local only: `data/mapillary_token` set to mode 600.
+`.github/workflows/pages.yml`, `.github/dependabot.yml` (new), `.gitignore`, `tools/autopush.sh`, `tools/build/build.mjs` (CSP and referrer meta), `tools/context.py` (User-Agent), `src/buildings/buildings.js` (`?photomap=`),
+`src/garage/driver.js` (saved picture), `assets/ui/cover.html` (`?mode=`), `docs/SECURITY.md` (this file). Not touched, listed above with lines: `src/city/world.js` 52 and 234. Local only: `data/mapillary_token` set to mode 600.

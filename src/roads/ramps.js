@@ -1,4 +1,4 @@
-// Ramps: wedges standing in the streets that the lapa can drive up and leave the ground from (the air physics of the sphere model, src/vehicle-sphere.js).
+// Ramps: wedges standing in the streets that the lapa can drive up and leave the ground from (the air physics of the sphere model, src/player/vehicle-sphere.js).
 // Two kinds, both one rigid piece with a height profile along its length: a plain "rampa" (a steel kicker) and a parked car transporter trailer, whose loading
 // ramp leads up on to the bed and on to the rise over the cab. The surface is absolute (a base height plus the profile), so a ramp on a sloping street stays one solid
 // piece; the base is the lowest ground under its footprint and is looked up again every half second while the tiles around it improve.
@@ -7,7 +7,7 @@
 // The meshes are two merged geometries (one per kind, built once, all ramps of a kind in one draw call each) that are only visible within SEE metres.
 // Each piece stands on the right of its street as road works do: barrier boards on both flanks from 6 m before the foot to 3 m after the lip, cones, a "lavori in corso" sign
 // on its pole. The boards on the traffic side are walls for the lapa below 3.2 m/s and break off above it, and the cones fly when it hits them: both are bodies (gravity, spin, bounces, then they lie where they fell). The traffic steers round the whole zone (it sees it as one long parked obstacle, zonesNear below) and no
-// car is parked inside it (src/props.js reads the same list, src/ramp-spots.js).
+// car is parked inside it (src/props/props.js reads the same list, src/roads/ramp-spots.js).
 // ?ramp=x,z,th[,kind][;x,z,th...] puts ramps there instead (screenshots, tests); kind is 'ramp' or 'truck'.
 import * as THREE from 'three';
 import { KINDS, placed, ZONE_BEFORE, ZONE_AFTER } from './ramp-spots.js';
@@ -397,7 +397,7 @@ export function createRamps(env) {
       sfx('thump', Math.min(0.5, 0.15 + sp / 40));
     }
   }
-  // a board hit above BOARD_THR m/s breaks off its post and flies (the fences' hook, src/fences.js: the lapa asks it about any wall piece that carries a panel, seg.fn)
+  // a board hit above BOARD_THR m/s breaks off its post and flies (the fences' hook, src/walls/fences.js: the lapa asks it about any wall piece that carries a panel, seg.fn)
   const chain = hooks.breakFence;
   hooks.breakFence = (seg, vs, nx, nz, c) => {
     const b = seg.fn; if (!b || !b.rp) return chain ? chain(seg, vs, nx, nz, c) : false;
@@ -411,7 +411,7 @@ export function createRamps(env) {
     return true;
   };
 
-  // the traffic's view of a work zone: one long parked obstacle made of circles (the same fields as a parked car, src/props.js parked.near)
+  // the traffic's view of a work zone: one long parked obstacle made of circles (the same fields as a parked car, src/props/props.js parked.near)
   const obstacles = zones.map(z => { const r = z.zw / 2, c = []; for (let zo = -z.zl / 2 + r; zo <= z.zl / 2 - r + 0.01; zo += r * 1.2) c.push([0, zo, r]); return { x: z.zx, z: z.zz, rot: z.th, st: 0, ramp: true, sp: { L: z.zl, W: z.zw, m: 1e6, c, kind: 'ramp' } }; });
   function zonesNear(x, z, r, out) { for (const o of obstacles) if (Math.hypot(o.x - x, o.z - z) < r + o.sp.L / 2 + 2) out.push(o); return out.length; }
   let tick = 1;

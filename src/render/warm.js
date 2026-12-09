@@ -1,7 +1,7 @@
 // Shader programs made before anything needs them (docs/PERF.md, "Shader programs compiled during play").
 // three.js links a program the first time a material is drawn with a new combination of things (the material, instancing, what the geometry carries, the lights, fog, the shadow receive), and the frame
 // waits for it: 70 ms on a laptop in a recording, far more on a phone. The loading screen's renderer.compile(scene) covers what exists then; this covers what arrives later:
-//   prepare(obj)   called when a group of meshes is about to join the world (a tile's part, src/world.js setPart) or the scene (the scene's add, at once and again a microtask later for the children the builder adds right after):
+//   prepare(obj)   called when a group of meshes is about to join the world (a tile's part, src/city/world.js setPart) or the scene (the scene's add, at once and again a microtask later for the children the builder adds right after):
 //                  every material not yet seen on this kind of object gets renderer.compile(mesh, camera, scene) now, which issues the link (in the background with KHR_parallel_shader_compile) instead of at the first draw,
 //                  and the same for the shadow pass's depth program of a caster (three makes a MeshDepthMaterial of its own for each combination of side, map, alpha test and instancing)
 //   warmDepth()    the depth programs the street always needs, once, while the loading screen is up
@@ -9,7 +9,7 @@
 // A material is looked at once per kind of object (a WeakMap of sets), so a tile whose materials are all known costs one walk over its meshes.
 import * as THREE from 'three';
 
-export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(mesh): src/daynight.js, what a material gets at its first draw before its program is chosen
+export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(mesh): src/environment/daynight.js, what a material gets at its first draw before its program is chosen
   const seen = new WeakMap(), depthMats = new Map(), keep = [];   // material > the kinds of object already compiled with it; depth variant key > its MeshDepthMaterial (kept, so the programs stay cached)
   const stats = { main: 0, depth: 0, ms: 0, busy: 0 };   // busy: inside a compile of ours (tools/perf/shaders.mjs reads it to tell a program linked ahead from one linked at its first draw)
   globalThis.__pdWarm = stats;

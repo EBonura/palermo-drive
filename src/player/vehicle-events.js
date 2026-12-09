@@ -1,13 +1,13 @@
-// A local-colour event that changes the player's vehicle. Owned by the driving work; created by src/vehicle.js, updated from its updateVisual().
+// A local-colour event that changes the player's vehicle. Owned by the driving work; created by src/player/vehicle.js, updated from its updateVisual().
 //
-//  THE GANG BLOCK (the old ZEN gag, now played in whatever area the player has done enough damage in: the neighbourhood score of src/danger.js decides when, docs/danger.md). A few seconds
+//  THE GANG BLOCK (the old ZEN gag, now played in whatever area the player has done enough damage in: the neighbourhood score of src/city/danger.js decides when, docs/danger.md). A few seconds
 //  after a gang takes the road the screen darkens (a vignette closing in, the colour draining, the vehicle sounds muffled), goes black for a
 //  beat, and you wake up parked just outside the area, facing away, with the vehicle stripped to the bare frame and wheels (canvas, roof, doors,
 //  seats, lights, mirrors, stickers, tuning parts gone) and some of the wallet gone. It stays drivable. Five minutes of game time later
 //  everything is back. Garage ownership is untouched. Position based, so it only happens where the world streaming lets you drive.
-//  Six drinks in a stack (src/drunk.js 'pd-pass-out') play the same sequence: you pass out and wake up the same way, but sober. It waits for a free-roam event to end.
+//  Six drinks in a stack (src/streetlife/drunk.js 'pd-pass-out') play the same sequence: you pass out and wake up the same way, but sober. It waits for a free-roam event to end.
 //
-// The night "Corse clandestine" race moved to src/races.js (the shared race system of the free-roam events).
+// The night "Corse clandestine" race moved to src/events/races.js (the shared race system of the free-roam events).
 // Test links: ?danger=5 (force the level), ?dangerscore=N (start with N points), ?dangerfast (a 5 s bar, fast sequence), ?dangerfreeze=fade|black|wake&dangerk=0.5.
 
 import { garage } from '../garage/garage.js';
@@ -30,9 +30,9 @@ export function createVehicleEvents({ scene, camera, car, groundY, roadVerts, ap
   const log = (...a) => { if (Q.has('evlog')) console.warn('[ev]', ...a); };
   let gameT = 0, frozen = false;   // seconds of simulated play: every timer below runs on it, so a pause freezes everything
   const view = document.getElementById('view');
-  let evBusy = false;   // a free-roam event runs (src/missions.js): no gang blocks while it does, so an event in a bad area stays playable
+  let evBusy = false;   // a free-roam event runs (src/events/missions.js): no gang blocks while it does, so an event in a bad area stays playable
   addEventListener('pd-event-busy', e => { evBusy = !!e.detail; });
-  let passOut = false;   // six drinks (src/drunk.js): waits here until nothing else is running, and goes away if the drinks wear off first
+  let passOut = false;   // six drinks (src/streetlife/drunk.js): waits here until nothing else is running, and goes away if the drinks wear off first
   addEventListener('pd-pass-out', () => { passOut = true; });
   addEventListener('pd-sober', () => { passOut = false; });
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'it');

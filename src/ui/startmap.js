@@ -16,7 +16,7 @@
 import { drawIcon, ICON_COLOR } from './map-icons.js';   // the same icons as the minimap
 import { vp } from '../core/viewport.js';
 import { zoneOutline, trouble, TUNE } from '../city/danger.js';
-import { SUCA_TAGS } from '../progress/suca-tags.js';   // the 800 wall tags (src/suca.js), shown on demand   // the quarter that has its eyes on you, filled (the same as on the minimap)
+import { SUCA_TAGS } from '../progress/suca-tags.js';   // the 800 wall tags (src/progress/suca.js), shown on demand   // the quarter that has its eyes on you, filled (the same as on the minimap)
 import { assetUrl } from '../core/asset-url.js';
 const ASSET = assetUrl('ui/startmap.json');
 const CELL = 1000;                     // metres per road/area cell
@@ -52,7 +52,7 @@ const C = {
   roadA: ['#e8559a', '#ffe2ef'], roadB: ['#cdb98f', '#fffdf6'], roadC: ['#ddd0b2', '#ffffff'],
 };
 
-export function createStartMap({ host, world, D, spots, quarters, getLang, getCar, getEvents, getPlayers, getTapes, getMarkers, getTagFound, onStart, onDrive, pin }) {   // getTagFound(id): whether a wall tag is collected (src/suca.js has)   // pin: the player's own pin (src/map-pin.js), onDrive(x, z, name): Pòrtami ddà; both only in a game (getCar() set), never on the title's start picker
+export function createStartMap({ host, world, D, spots, quarters, getLang, getCar, getEvents, getPlayers, getTapes, getMarkers, getTagFound, onStart, onDrive, pin }) {   // getTagFound(id): whether a wall tag is collected (src/progress/suca.js has)   // pin: the player's own pin (src/guide/map-pin.js), onDrive(x, z, name): Pòrtami ddà; both only in a game (getCar() set), never on the title's start picker
   host.innerHTML = `<canvas class="pd-mp-cv" aria-hidden="true"></canvas><canvas class="pd-mp-sel" aria-hidden="true" style="display:none"></canvas>
     <div class="pd-mp-bar"><button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button><span class="pd-mp-tools"><button class="pd-mp-btn" type="button" data-nav data-map="zout" data-t="zout" data-a="1"><i class="pdk" data-k="LT"></i><b>&minus;</b></button><button class="pd-mp-btn" type="button" data-nav data-map="zin" data-t="zin" data-a="1"><i class="pdk" data-k="RT"></i><b>+</b></button></span></div>
     <div class="pd-mp-leg" hidden></div>
@@ -65,7 +65,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   cv.style.opacity = '0';   // shown only once every layer is in (the owner, 22 Nov 2026: wait a moment longer rather than see the map fill in)
   const pop = host.querySelector('.pd-mp-pop'), popT = pop.querySelector('.pd-mp-pt'), popS = pop.querySelector('.pd-mp-ps'), hint = host.querySelector('.pd-mp-hint');
   const popB1 = pop.querySelector('.pd-mp-b1'), popB2 = pop.querySelector('.pd-mp-b2');
-  // the buttons' icons (the owner, 8 Dec 2026), drawn like the touch pads' (src/mobile.js): Pòrtami ḍḍà a navigation arrow, Pàitti ri ccà a map pin, Lassa u puntu a cross
+  // the buttons' icons (the owner, 8 Dec 2026), drawn like the touch pads' (src/ui/mobile.js): Pòrtami ḍḍà a navigation arrow, Pàitti ri ccà a map pin, Lassa u puntu a cross
   const IC = {
     drive: '<svg viewBox="0 0 48 48"><path d="M24 5 39 41 24 32 9 41z" /></svg>',
     go: '<svg viewBox="0 0 48 48"><path d="M24 44s13-13.6 13-24a13 13 0 0 0-26 0c0 10.4 13 24 13 24z" /><circle cx="24" cy="20" r="4.5" /></svg>',
@@ -74,7 +74,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   popB1.querySelector('.pd-mp-ic').innerHTML = IC.drive;   // b1: Pòrtami ddà (in a game only); b2: Amunì, paiti ri ccà (the jump), or Lassa u puntu on the player's own pin
   let preview = null;   // the way from the car to the chosen place before it is taken (flat x, z), drawn gold
   const inGame = () => !!(pin && getCar && getCar());
-  const lgBtn = host.querySelector('.pd-mp-lg'), legEl = host.querySelector('.pd-mp-leg'), bar = host.querySelector('.pd-mp-bar');   // (the menu's bar of tabs takes the bar in: src/ui.js)
+  const lgBtn = host.querySelector('.pd-mp-lg'), legEl = host.querySelector('.pd-mp-leg'), bar = host.querySelector('.pd-mp-bar');   // (the menu's bar of tabs takes the bar in: src/ui/ui.js)
   const li = () => getLang() === 'it' ? 0 : 1;
 
   // ---------- state ----------
@@ -210,7 +210,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     clampView(); mark();
   }
   function resize() {
-    if (!host.offsetWidth) return;   // (W and H are in the menu's own pixels, the virtual screen of src/viewport.js: pointer offsets and the popups are in them; the canvas has the real pixels)
+    if (!host.offsetWidth) return;   // (W and H are in the menu's own pixels, the virtual screen of src/core/viewport.js: pointer offsets and the popups are in them; the canvas has the real pixels)
     dpr = Math.min(devicePixelRatio || 1, 2) * vp.z; W = host.offsetWidth; H = host.offsetHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); limits(); mark();
   }
@@ -235,7 +235,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   }
   const PIN = (() => { const p = new Path2D(); p.moveTo(0, 0); p.bezierCurveTo(-5, -8, -9, -12, -9, -17); p.arc(0, -17, 9, Math.PI, 0); p.bezierCurveTo(9, -12, 5, -8, 0, 0); p.closePath(); return p; })();
 
-  // the way to the player's own pin (gold, src/map-pin.js), or the way to the chosen place before it is taken; in world space, the width in screen pixels
+  // the way to the player's own pin (gold, src/guide/map-pin.js), or the way to the chosen place before it is taken; in world space, the width in screen pixels
   function drawPinRoute() {
     if (!inGame()) return;
     const r = pin.route, car = getCar();
@@ -328,7 +328,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     if (mp && !(sel && sel.kind === 'mine')) { const x = sx(mp.x), y = sy(mp.z); if (x > -40 && y > -50 && x < W + 40 && y < H + 40) { g.save(); g.translate(x, y); g.scale(sz, sz); pinShape(g, { kind: 'mine' }, false); g.restore(); } }
     if (sel && sel.kind !== 'mine') { const x = sx(sel.x), y = sy(sel.z); if (!(k >= 0.12 && sel.kind === 'spot')) pinLabels.push([sel.name.replace(/ \(.*/, ''), x, y + 12, 13]); }
   }
-  function pinShape(c, p, on) { // a place's pink pin or an event's own icon (src/map-icons.js; a night event gets a dark ring and a moon), its tip at the origin
+  function pinShape(c, p, on) { // a place's pink pin or an event's own icon (src/ui/map-icons.js; a night event gets a dark ring and a moon), its tip at the origin
     if (p.kind === 'mine') { c.shadowColor = 'rgba(20,8,16,.35)'; c.shadowBlur = 4; c.shadowOffsetY = 2; drawIcon(c, 'waypoint', 0, -14, 13); c.shadowColor = 'transparent'; return; }   // the player's own: gold, a flag on it
     if (p.kind === 'spot') {
       c.shadowColor = 'rgba(20,8,16,.35)'; c.shadowBlur = 4; c.shadowOffsetY = 2;
@@ -360,7 +360,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     else { og.scale(s, s); pinShape(og, { kind: sel.kind, ref: sel.ref }, true); }
     return !still;
   }
-  // ---------- things: the tapes (src/tapes.js) and the stalls, the shrine and the friends' stops of the minimap. Small, at their own spot, over the pins' tips; a tap names them (no start from them) ----------
+  // ---------- things: the tapes (src/progress/tapes.js) and the stalls, the shrine and the friends' stops of the minimap. Small, at their own spot, over the pins' tips; a tap names them (no start from them) ----------
   const things = [];
   function buildThings() {
     things.length = 0;
@@ -381,7 +381,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     for (const t of things) { if (t.icon === 'school' && k < SCHOOL_K) continue; const d = (sx(t.x) - px) ** 2 + (sy(t.z) - py) ** 2; if (d <= bd) { bd = d; best = t; } }
     return best;
   }
-  // ---------- the wall tags (src/suca.js): every SUCA and every 800A of the city, each word with its own switch; a tiny dot, grey once collected ----------
+  // ---------- the wall tags (src/progress/suca.js): every SUCA and every 800A of the city, each word with its own switch; a tiny dot, grey once collected ----------
   let TAGS = null;   // [{ id, x, z, w }]: w 0 SUCA, 1 800A (the one rare tag shows the word it was baked with, so the map gives nothing away)
   const tagList = () => TAGS || (TAGS = Object.values(SUCA_TAGS).flatMap(a => a.map(t => ({ id: t[0], x: t[1], z: t[2], w: t[5] ? 1 : 0 }))));
   const tagFound = t => !!(getTagFound && getTagFound(t.id));
@@ -496,7 +496,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     popB1.querySelector('.pd-l1').textContent = L.drive[li()];
     popB2.hidden = sel.kind === 'thing';
     popB2.dataset.do = mine ? 'mapunpin' : 'mapgo';
-    popB2.querySelector('.pd-l1').textContent = mine ? L.unpin[li()] : L.here[li()];   // the same words on every pin, an event's too (the owner, 2 Dec 2026); for an event the game still asks on arrival (src/ui.js). One language: the one shown
+    popB2.querySelector('.pd-l1').textContent = mine ? L.unpin[li()] : L.here[li()];   // the same words on every pin, an event's too (the owner, 2 Dec 2026); for an event the game still asks on arrival (src/ui/ui.js). One language: the one shown
     popB2.querySelector('.pd-mp-ic').innerHTML = mine ? IC.unpin : IC.go;
     // the first choice is the pink button (class drive) and stands on top; the second is the plain dark one under it
     const jumpFirst = !mine && sel.kind !== 'thing';
@@ -562,7 +562,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), e.offsetX, e.offsetY); }, { passive: false });
   cv.addEventListener('dblclick', e => zoomAt(2, e.offsetX, e.offsetY));
-  bar.addEventListener('click', e => {   // on the bar itself, wherever it stands (the menu's top row holds it, src/ui.js)
+  bar.addEventListener('click', e => {   // on the bar itself, wherever it stands (the menu's top row holds it, src/ui/ui.js)
     const b = e.target.closest && e.target.closest('[data-map]'); if (!b) return;
     if (b.dataset.map === 'zin') zoomAt(1.6, W / 2, H / 2);
     else if (b.dataset.map === 'zout') zoomAt(1 / 1.6, W / 2, H / 2);
@@ -631,7 +631,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   }
   function pan(dx, dz) { vx += dx / k; vz += dz / k; clampView(); mark(); }
 
-  // The gamepad drives the map like a mouse (src/gamepad.js): the left stick pans, the triggers zoom around the pointer, A clicks where the pointer is
+  // The gamepad drives the map like a mouse (src/ui/gamepad.js): the left stick pans, the triggers zoom around the pointer, A clicks where the pointer is
   addEventListener('pd-map-drive', e => {
     if (!cv.offsetParent) return;
     const d = e.detail, r = cv.getBoundingClientRect(), px = (d.x - r.left) / vp.z, py = (d.y - r.top) / vp.z;
@@ -639,7 +639,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     if (d.zoom && d.zoom !== 1) zoomAt(d.zoom, px, py);
     if (d.click) { const mine = pickMine(px, py, 16), hit = pick(px, py, 18); if (mine) openPop(mine, false); else if (hit) openPop(itemOf(hit), false); else if (!closePop()) dropPin(px, py); }
   });
-  function setHint() { hint.textContent = (document.documentElement.classList.contains('pd-gp') ? L.hintPad : L.hint)[li()]; }   // the pad's buttons while a pad is in use (src/gamepad.js)
+  function setHint() { hint.textContent = (document.documentElement.classList.contains('pd-gp') ? L.hintPad : L.hint)[li()]; }   // the pad's buttons while a pad is in use (src/ui/gamepad.js)
   addEventListener('pd-padmode', setHint);
   function applyLang() {
     for (const e of [...host.querySelectorAll('[data-t]'), ...bar.querySelectorAll('[data-t]')]) {
@@ -668,7 +668,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     hide() { if (shown && W) saveView(); shown = false; clearInterval(playersT); closePop(); toggleLegend(false); if (raf) { cancelAnimationFrame(raf); raf = 0; } cv.width = cv.height = 1; ov.style.display = 'none'; ovOn = false; },   // a full-screen canvas is 15 MB at pixel ratio 2: show() sizes it again
     resize,
     applyLang,
-    bar,   // Legenda | zoom: src/ui.js puts it in the menu's top row
+    bar,   // Legenda | zoom: src/ui/ui.js puts it in the menu's top row
     isOpenPop: () => !!sel,
     closePop,
     key(code, shift) {

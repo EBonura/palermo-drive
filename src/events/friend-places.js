@@ -1,5 +1,5 @@
 // Where the stops of the friend ideas stand (Nov 2026): the Manci branches ("Pezzo nni Manci"), the prayer stops of Santa Rosalia ("A preghiera alla santuzza"), the night cornetto kiosks
-// ("Cornetto i menzannuatti"). Built by src/friend-stops.js; the lines are in assets/missions/lines.js (MANCI, PREGHIERA, CORNETTO). The corsa illegale chi cavaddi is RACES in src/event-places.js and the
+// ("Cornetto i menzannuatti"). Built by src/events/friend-stops.js; the lines are in assets/missions/lines.js (MANCI, PREGHIERA, CORNETTO). The corsa illegale chi cavaddi is RACES in src/events/event-places.js and the
 // stigghiolaro under the Basile bridge is STIGGHIOLA_FAR in assets/missions/lines.js. Sources and doubts: docs/friend-places.md.
 // lat/lon is where the STAND is, not the address: each was placed on the kerb of the named street by tools of the world tiles (a free paved spot, outside the building footprints, clear of every lane), and
 // (rx, rz) is the unit direction from the stand to the street. The house numbers are not in OpenStreetMap, so where a street is long the position along it is a choice (`sure` says how much).
@@ -18,9 +18,9 @@ export const MANCI_SITES = [
   { id: 'drago', addr: 'Via Aurelio Drago', street: 'Via Aurelio Drago', sign: 'MANCI & FIGLI', sub: 'CAFFÈ', lat: 38.105130, lon: 13.331736, rx: -0.993, rz: 0.118, sure: 'sure (the OSM node is 6 m from the stand); whether it is the same family as the Manci above is not known', src: 'OpenStreetMap node 5057886471 "the caffè", Nominatim 2026-11-04' },
 ];
 
-// ---- "A preghiera alla santuzza": the shrine at the foot of the stair of the Santuario di Santa Rosalia (src/lmc-a.js, the building stands at -825,-5780; the stair comes down to the end of the service
+// ---- "A preghiera alla santuzza": the shrine at the foot of the stair of the Santuario di Santa Rosalia (src/landmarks/lmc-a.js, the building stands at -825,-5780; the stair comes down to the end of the service
 // road at about -842,-5787, where the pollanche cart is). It is a small wayside shrine drawn in code. Prayer stops share one cooldown (COOL_S).
-export const SANTUZZA = { id: 'santuario', name: 'Santuario di Santa Rosalia', lat: 38.168063, lon: 13.351605, rx: 1, rz: 0, src: 'the service road end in front of the Santuario (world tiles); the landmark src/lmc-a.js', sure: 'fair: the shrine is ours, the place is the foot of the real stair' };
+export const SANTUZZA = { id: 'santuario', name: 'Santuario di Santa Rosalia', lat: 38.168063, lon: 13.351605, rx: 1, rz: 0, src: 'the service road end in front of the Santuario (world tiles); the landmark src/landmarks/lmc-a.js', sure: 'fair: the shrine is ours, the place is the foot of the real stair' };
 export const COOL_S = 300;   // seconds before the next blessing (a design choice, to tune by playing)
 export const PRAY_S = 2.4;   // seconds standing still in the ring
 // The carro (the Festino float of Santa Rosalia) drawn as a landmark with its own prayer stop. The real carro is NOT here: the owner said "just put it somewhere visible" (4 Nov 2026) and the
@@ -32,7 +32,7 @@ export const CARRO = { on: true, id: 'carro', name: 'Carro di Santa Rosalia', la
 // ---- "Cornetto i menzannuatti": kiosks that sell hot cornetti, open only from CORNETTO_HOURS[0] to [1] (game hours, wrapping midnight). Shuttered the rest of the day: no seller, no queue, no stop, no pin.
 // Both places come from the owner (4 Nov 2026). tribunale: "At Cornetteria Chioschetto Court", which the listings (seeker.io, restaurantguru.com, parrocchiamadonnadipompei.it, caffe-ristorante-bar.it) put at
 // Via Costantino Lascaris 10, 90138 Palermo. That street starts at Piazza Porta Guccia on Corso Alberto Amedeo (the kiosk's Facebook page says "Piazzetta Porta Guccia", vacanzesiciliane.net says Corso Alberto
-// Amedeo 182, "a pochi passi dal tribunale"), so number 10 is its eastern end, about 130 m from the Palazzo di Giustizia (src/lmc-d.js). Not "behind" the building: no source says that.
+// Amedeo 182, "a pochi passi dal tribunale"), so number 10 is its eastern end, about 130 m from the Palazzo di Giustizia (src/landmarks/lmc-d.js). Not "behind" the building: no source says that.
 // cornuit: the owner's own address, Gastronomia Cornuit, Via Giuseppe Lanza di Scalea 338-342, Palermo (90146, San Lorenzo; virgilio.it, twopos.it, cylex-italia.it agree). Nominatim has the street but not the
 // numbers and OpenStreetMap has no feature for it, so the stand is on that street at the point nearest to the coordinate that Virgilio gives for the address (38.167, 13.3167).
 export { NIGHT_HOURS as CORNETTO_HOURS } from '../core/night-hours.js';   // the night's hours (was 23:30 to 06:00)

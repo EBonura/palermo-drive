@@ -1,10 +1,10 @@
-// The pubs of the night life: a drawn front on the real facade (src/pub-fronts.js), a crowd of fitting people in front (pedestrians.spawnCrowd), the
-// song of the house where there is one (Krust plays Terrorage), and the night errand each pub asks (src/event-pubs.js). Owned by the missions work.
+// The pubs of the night life: a drawn front on the real facade (src/streetlife/pub-fronts.js), a crowd of fitting people in front (pedestrians.spawnCrowd), the
+// song of the house where there is one (Krust plays Terrorage), and the night errand each pub asks (src/events/event-pubs.js). Owned by the missions work.
 // Everything is built or spawned only when the lapa is near and goes away again when it is not; nothing is loaded for a venue that is far.
-//   venue: { def (src/pub-places.js), route (src/pub-routes.js), door {x,z}, n {x,z}, slot (the event slot), front, crowd [ids], caller id }
+//   venue: { def (src/streetlife/pub-places.js), route (src/streetlife/pub-routes.js), door {x,z}, n {x,z}, slot (the event slot), front, crowd [ids], caller id }
 // createPubs(X, { game }) -> { venues, slots, update(dt, idle) -> accepted slot | null, start(slot), updateEvent(dt), stop(), cheer(venue), music }
 //   Window event 'pd-pub-stop' { id, name, hour }: the lapa stood still at a pub's door after dark (src/achievements can listen).
-//   X is the helper object of src/missions.js. Test links: ?event=pub:krust (puts the lapa at the pub), &auto accepts at once.
+//   X is the helper object of src/events/missions.js. Test links: ?event=pub:krust (puts the lapa at the pub), &auto accepts at once.
 import { musicUrl, musicCross } from '../audio/music-url.js';
 import * as THREE from 'three';
 import { hooks } from '../core/core.js';
@@ -21,7 +21,7 @@ const BUILD_R = 320, SHOW_R = 460, DROP_R = 900;                  // front: buil
 const FRONT_MS = 2;                                               // what the build of the fronts may take of a frame (ms): the steps run until it is used up, one front at a time
 const CROWD_R = 140, CROWD_DROP = 210;                            // people in front
 const OFFER_R = 150, ACCEPT_R = 11;                               // the caller appears, the lapa stops next to them
-const MUSIC_URL = id => musicUrl(id + '.m4a');   // src/music-url.js: next to the game, or a bucket
+const MUSIC_URL = id => musicUrl(id + '.m4a');   // src/audio/music-url.js: next to the game, or a bucket
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const inHours = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 
@@ -48,7 +48,7 @@ function createMusic(def, door, game, car, camera) {
     if (!el) return;
     el.pause(); el.removeAttribute('src'); el.load(); el = null; gain = null; pan = null; ana = null; wantPlay = false; lvl = 0; duck(0); borrow(false);
   }
-  function duck(k) {   // k: 0 (ours is silent) .. 1 (ours is full): the radio goes down to 12 % of its own volume (src/radio.js duckFor)
+  function duck(k) {   // k: 0 (ours is silent) .. 1 (ours is full): the radio goes down to 12 % of its own volume (src/audio/radio.js duckFor)
     radio()?.duckFor?.(k > 0.02 ? k : 0);
   }
   function borrow(on) {   // the radio card goes "possessed" while the song is audible (radio.takeover / release), one call per change
@@ -77,7 +77,7 @@ function createMusic(def, door, game, car, camera) {
   function camYaw(cam) { cam.getWorldDirection(fwd); return Math.atan2(fwd.x, fwd.z); }
   let last = performance.now();
   const timer = setInterval(() => { const n = performance.now(), dt = Math.min(0.5, (n - last) / 1000); last = n; try { tick(dt); } catch (e) { /* keep ticking */ } }, 100);
-  // the browser pauses the song in the background: the contexts come back by themselves (src/audio-recover.js), the element is started again here
+  // the browser pauses the song in the background: the contexts come back by themselves (src/audio/audio-recover.js), the element is started again here
   const unhook = onAudioRecover(() => { if (el && wantPlay && el.paused) el.play().catch(() => { wantPlay = false; }); });
   return { get level() { return lvl; }, get loaded() { return !!el; }, get element() { return el; }, get taken() { return taken; }, destroy() { clearInterval(timer); unhook(); close(); } };
 }
@@ -95,7 +95,7 @@ export function createPubs(X, { game }) {
   }
   const errand = createErrand(X);
   let armed = false, tick = 0, markT = 0;
-  // the fronts in the making: v.build is the generator of src/pub-fronts.js (a canvas painted or a few pieces of furniture a step), queued is the order they were asked in. One at a time, because the
+  // the fronts in the making: v.build is the generator of src/streetlife/pub-fronts.js (a canvas painted or a few pieces of furniture a step), queued is the order they were asked in. One at a time, because the
   // canvases share one random stream and a front must come out the same whenever it is built; the nearest of those waiting goes first. A front joins the scene when it is whole.
   const queued = [], uploads = []; let cur = null;
   function stopBuild(v) { if (!v.build) return; v.build.return(); v.build = null; const i = queued.indexOf(v); if (i >= 0) queued.splice(i, 1); if (cur === v) cur = null; }

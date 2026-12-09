@@ -1,4 +1,4 @@
-// Textures of the baked walls (src/fences.js): one texture array with a layer per kind, drawn in code with a seeded generator (so every device gets the same pixels), and one shared material.
+// Textures of the baked walls (src/walls/fences.js): one texture array with a layer per kind, drawn in code with a seeded generator (so every device gets the same pixels), and one shared material.
 //
 // Every layer is a 512 px square that stands for pw x ph real metres (`LAYER[k].pw/.ph`), and fences.js writes the uvs of the wall quads in those units (metres along the wall over pw,
 // metres below the wall top over ph), so a stone is the size of a stone whatever the length of the wall; the array repeats natively, so there are no seams and the mip levels are right.
@@ -16,7 +16,7 @@ float wtN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2
 
 let MAT = null, TEX = null, DATA = null;
 // The layers are painted one per call, so the first tile with walls can spread the work (a generator step between layers) instead of stalling a frame for all of them. With a pool they are painted in the workers
-// (src/wall-task.js) once src/probe.js has said that a worker's canvas draws what the page's does; what a worker leaves (text, clip) and what has not come back when the texture is wanted at once (wallTexture) is
+// (src/walls/wall-task.js) once src/workers/probe.js has said that a worker's canvas draws what the page's does; what a worker leaves (text, clip) and what has not come back when the texture is wanted at once (wallTexture) is
 // painted here. The pixels are seeded: the same ones come back wherever a layer is drawn.
 const have = new Set(), away = new Set();   // kinds whose pixels are in DATA; kinds a worker is painting
 let asked = false, waiting = false, force = false;
@@ -75,7 +75,7 @@ export function wallMaterial() {
   MAT.customProgramCacheKey = () => 'wall-array-v1';
   return MAT;
 }
-// The concrete of the tunnel cuttings and portals (src/bridges.js buildTunnel): the same texture array, layer t, and one attribute aConc per vertex, in metres:
+// The concrete of the tunnel cuttings and portals (src/roads/bridges.js buildTunnel): the same texture array, layer t, and one attribute aConc per vertex, in metres:
 // x along the wall, y above the wall's foot, z below its top (the coping), w how dirty (1 a retaining wall, less on the portal and the coping). The layer repeats in x and y,
 // so the joints keep their spacing on any wall; what depends on the wall's height is done here: streaks from the coping (the layer's alpha) that end at a length that varies
 // along the wall, a dirtier band at the foot with a ragged top, damp and moss where the wall meets the road (0.3 m over the foot), and a tone per pour (each 4.8 m panel and

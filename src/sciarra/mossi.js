@@ -1,5 +1,5 @@
 // The Sciarra moves the player owns and the four they have on (the owner picked "a Mossi row in Autista", 6 Dec 2026). Shared by the Autista screen
-// (src/garage-ui.js, the Mossi tab) and the fight (src/sfida.js reads loadout() when a ring opens, and addWin() when one is won).
+// (src/garage/garage-ui.js, the Mossi tab) and the fight (src/sciarra/sfida.js reads loadout() when a ring opens, and addWin() when one is won).
 // Kept on this device (localStorage pd.sfida.moves, pd.sfida.wins, pd.sfida.bought). How a move is unlocked (UNLOCK): from the start, or bought here. All names, lines and unlock texts are DRAFTS (Cademia Siciliana check).
 import { MOVES, POOL, STYLE_NAME } from './sfida-rules.js';
 import { garage, TREES } from '../garage/garage.js';

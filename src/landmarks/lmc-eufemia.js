@@ -1,4 +1,4 @@
-// City landmarks: the sign of the Hotel Eufemia in Isola delle Femmine, the destination of the "U cuinnutu" fare (docs/cuinnutu.md). Registered in src/landmarks-city.js.
+// City landmarks: the sign of the Hotel Eufemia in Isola delle Femmine, the destination of the "U cuinnutu" fare (docs/cuinnutu.md). Registered in src/landmarks/landmarks-city.js.
 // The hotel itself is not modelled: it is the generic building w1211538241 of the tiles (OSM building=hotel, no name, 18 m, 774 m2), 35 m back from Via Nazionale (SS113) behind a car park,
 // 3 minutes' walk from the railway station, about 20 m from the coordinate the Kayak page of the Hotel Eufemia gives (38.19337, 13.25114). The model only adds what says the name:
 // a sign board on the wall that faces the road, and a blade sign on posts at the mouth of the car park lane. Nothing else is said about the hotel: no stars, no details.

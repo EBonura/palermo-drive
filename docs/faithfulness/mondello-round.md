@@ -21,7 +21,7 @@ I could not confirm a tower at Valdesi, and I did not make one up.
 
 | rank | item | what the photos show against the game | status |
 | --- | --- | --- | --- |
-| 1 | Monte Gallo and Monte Pellegrino behind the bay (every sf, bk, ch sheet) | grey-brown limestone with dark scrub and sheer grey faces; the game has a smooth pale straw ramp with small palms standing in rows on the face (bk1_77, bk2_80 to bk2_82, sf2_24 to sf2_28). Heights belong to the terrain work, the rock and cover colours are in `src/world.js` and the tile tint | not touched (terrain and `world/` owner) |
+| 1 | Monte Gallo and Monte Pellegrino behind the bay (every sf, bk, ch sheet) | grey-brown limestone with dark scrub and sheer grey faces; the game has a smooth pale straw ramp with small palms standing in rows on the face (bk1_77, bk2_80 to bk2_82, sf2_24 to sf2_28). Heights belong to the terrain work, the rock and cover colours are in `src/city/world.js` and the tile tint | not touched (terrain and `world/` owner) |
 | 2 | Torre della Tonnara in the wrong place | in all five photos that look at it (towercheck, tq_0 to tq_4) the round tan tower stands at the corner of the harbour front where the quay road begins, at about 38.20718 N 13.32620 E (game -3070, -10109.5); the game had it 90 m away at the OSM building `w73411068`, which is a 7 m square building, so the harbour front had no tower and a tower stood at the end of a side street | fixed |
 | 3 | The harbour front houses | the real front is mostly white and cream blocks, one pale yellow, one ochre, with cafe terraces: white umbrellas, planters, tables on the pavement; the game had orange and salmon plaster, arcades, no terraces (tq_0 to tq_4, hq_3) | palette and terraces fixed; balconies and shop signs still generic |
 | 4 | The Charleston | cream-peach plaster, an arcade of maroon doors, tall arched maroon windows, pink roundels, white cornice; the game was a mustard yellow barracks with dark slots (cs_0, ch_36, ch_37 photos) | colour and painted front fixed; turret crowns and the curved gable still simpler than the real ones |
@@ -36,12 +36,12 @@ Already close: Viale Regina Elena as a two-lane road with the right turns and th
 
 ## What was changed
 
-All in `src/lmc-mondello.js` and `src/lmc-c.js` (both files are entirely this round's, no one else has edits in them).
+All in `src/landmarks/lmc-mondello.js` and `src/landmarks/lmc-c.js` (both files are entirely this round's, no one else has edits in them).
 
-1. `src/lmc-mondello.js`: `TOWER_Q = [-3070, -10109.5]` and the tower in `buildHarbour` now stands there; the comment says where the position comes from. `MN_HARBOUR.skipIds` is empty now, so the OSM 7 m building `w73411068` is drawn again where it really stands. In `buildQuayRow` the house fronts and rooftop rooms within 7.5 m of the tower are left out (the tower stands in that corner of the outline), the random draws still happen so the other houses keep their colours.
-2. `src/lmc-mondello.js`: `PLASTER` is whiter (white, cream, pale yellow, one ochre, one pale pink, no orange).
-3. `src/lmc-mondello.js`, `buildQuayRow`: on the street side of the row within 95 m of the tower (outward normal towards the road), a white umbrella, a table and a pot of oleander in front of each house front.
-4. `src/lmc-c.js`, `buildStabilimento`: plaster colours from mustard yellow to cream-peach, and two painted fronts (`mnFront` 512 x 160 on the first two storeys, `mnTop` 256 x 64 on the upper central block): an arcade of maroon doors, a blue and white dado, tall arched maroon windows with white frames, pink roundels, a white cornice. The helper `arcW` paints an arch with a frame.
+1. `src/landmarks/lmc-mondello.js`: `TOWER_Q = [-3070, -10109.5]` and the tower in `buildHarbour` now stands there; the comment says where the position comes from. `MN_HARBOUR.skipIds` is empty now, so the OSM 7 m building `w73411068` is drawn again where it really stands. In `buildQuayRow` the house fronts and rooftop rooms within 7.5 m of the tower are left out (the tower stands in that corner of the outline), the random draws still happen so the other houses keep their colours.
+2. `src/landmarks/lmc-mondello.js`: `PLASTER` is whiter (white, cream, pale yellow, one ochre, one pale pink, no orange).
+3. `src/landmarks/lmc-mondello.js`, `buildQuayRow`: on the street side of the row within 95 m of the tower (outward normal towards the road), a white umbrella, a table and a pot of oleander in front of each house front.
+4. `src/landmarks/lmc-c.js`, `buildStabilimento`: plaster colours from mustard yellow to cream-peach, and two painted fronts (`mnFront` 512 x 160 on the first two storeys, `mnTop` 256 x 64 on the upper central block): an arcade of maroon doors, a blue and white dado, tall arched maroon windows with white frames, pink roundels, a white cornice. The helper `arcW` paints an arch with a frame.
 
 ## Pictures (before, after, photo; absolute paths)
 

@@ -1,11 +1,11 @@
-// A pool of Web Workers for work that does not touch the DOM or WebGL: run('atlas', payload, transferList) hands a named task (src/tasks.js) to an idle worker and resolves with its result, whose buffers
+// A pool of Web Workers for work that does not touch the DOM or WebGL: run('atlas', payload, transferList) hands a named task (src/workers/tasks.js) to an idle worker and resolves with its result, whose buffers
 // came back by transfer, not by copy. The game never depends on it: with no Worker or no OffscreenCanvas, with ?workers=off (?workers=N asks for N workers instead of the size below), or when a worker cannot start (the file is blocked or missing, an old engine
 // without module workers) the same task function runs on the main thread instead and the promise still resolves. usesWorkers() says which of the two a caller is getting, for work it would rather slice
 // itself than run in one go.
 //
 // Size: the cores the device reports, less one for the main thread, at least 1 and at most 4. A phone reports 8 cores but only four of them are fast ones, and every worker holds its own copy of the
 // painters and a canvas (a few tens of megabytes at most), so more than four would cost memory for no time.
-// Workers are made when a task first needs one, never at load. A worker file is the same source in both ways the game is served: src/worker.js beside this file, or, in the build, the bundle
+// Workers are made when a task first needs one, never at load. A worker file is the same source in both ways the game is served: src/workers/worker.js beside this file, or, in the build, the bundle
 // that tools/build/build.mjs writes next to the game's (it defines __PD_WORKER__ as its name).
 // A task that is no longer wanted: pass an AbortSignal; its promise rejects with an AbortError at once, a task still in the queue never starts and a running one has its result dropped.
 import { TASKS } from './tasks.js';

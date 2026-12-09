@@ -1,4 +1,4 @@
-// Runs on the AWS Device Farm test host, beside one real phone (tools/devicefarm/run.sh sends it there). It opens the game's own ?bench (src/bench.js: the phone
+// Runs on the AWS Device Farm test host, beside one real phone (tools/devicefarm/run.sh sends it there). It opens the game's own ?bench (src/diag/bench.js: the phone
 // measures itself) in the phone's browser through the Appium server the host has started, waits for it to finish and keeps what it measured in the run's
 // artifacts ($DEVICEFARM_LOG_DIR): the JSON, the text of the result pages, a picture, and the GPU's name as soon as the page is up (in case the run dies later).
 // Then, on the same phone, the lost GL context (ctxTest below): the browser sent to the background and brought back, and the context taken away on purpose, with what the game did each time.
@@ -44,7 +44,7 @@ async function ctxTest(S, js, out) {
   await sleep(4000); await state('after4s'); await shot('3-after-forced-4s');
   await sleep(16000); await state('after20s'); await shot('4-after-forced-20s');
 }
-// The recorder (?glrec, src/gl-recorder.js): the game loaded three times from scratch, each time left to load where it starts and then sent to two more places, with the GPU memory it has asked
+// The recorder (?glrec, src/diag/gl-recorder.js): the game loaded three times from scratch, each time left to load where it starts and then sent to two more places, with the GPU memory it has asked
 // for sampled all along. If the context is lost, the summary holds the totals at that moment and the last calls before it.
 const GLREC_URL = process.env.PD_GLREC_URL || 'https://palermo-drive.it/?debug&play&help=0&p2p=off&radio=off&cloud=off&glrec';
 let MODE_NOW = 'bench';
@@ -87,7 +87,7 @@ async function glrecTest(S, js) {
     console.log('session', JSON.stringify(s.capabilities || {}).slice(0, 400));
     await wd('POST', S + '/timeouts', { script: 30000, pageLoad: 180000 }).catch(e => console.log('timeouts:', e.message));
     await wd('POST', S + '/orientation', { orientation: 'LANDSCAPE' }).catch(e => console.log('orientation:', e.message));   // the bench waits while the phone is upright
-    const ASK = /^bench:/.test(MODE) ? MODE.slice(6) : '';   // mode.txt "bench:bs=qc&bv=lean0,quick0": the bench narrowed to some places and variants (src/bench.js), and no lost-context test after it
+    const ASK = /^bench:/.test(MODE) ? MODE.slice(6) : '';   // mode.txt "bench:bs=qc&bv=lean0,quick0": the bench narrowed to some places and variants (src/diag/bench.js), and no lost-context test after it
     await wd('POST', S + '/url', { url: ASK ? 'https://palermo-drive.it/?help=0&bench=new&' + ASK : URL_ });
     const who = await js(`var c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl'), x = g && g.getExtension('WEBGL_debug_renderer_info');
       return { gpu: g ? String(x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)) : 'no WebGL', ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, mem: navigator.deviceMemory || null, cores: navigator.hardwareConcurrency || null };`).catch(e => ({ error: e.message }));

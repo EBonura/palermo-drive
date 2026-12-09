@@ -1,7 +1,7 @@
 // The paint of the carretto siciliano (c6): one 512 x 256 canvas, drawn in code, that the cart's side boards, dashboard and back board show (see carrettoDecalGeometry in
 // models.js for where each part goes). The top half is the side strip: three scenes in gilded frames (a duel of paladins, the harbour of Palermo under Monte Pellegrino,
 // Etna in eruption); the bottom left is the dashboard (the Trinacria on red) and the bottom right the back board (a plumed knight and VIVA PALERMO). Nearest filtering and a
-// small canvas keep it a painted board seen at PS2 distance. Drawn once; the stationary cart (src/carretto.js) and the traffic one (src/traffic.js) share the texture.
+// small canvas keep it a painted board seen at PS2 distance. Drawn once; the stationary cart (src/traffic/carretto.js) and the traffic one (src/traffic/traffic.js) share the texture.
 import * as THREE from 'three';
 import { CARRETTO_UV, carrettoDecalGeometry } from './models.js';
 

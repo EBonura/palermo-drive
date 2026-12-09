@@ -1,4 +1,4 @@
-// The pad's button signs on the game's own buttons, shown only while a pad is in use (html.pd-gp, src/gamepad.js). A button holds an empty <i class="pdk" data-k="X">, where X is
+// The pad's button signs on the game's own buttons, shown only while a pad is in use (html.pd-gp, src/ui/gamepad.js). A button holds an empty <i class="pdk" data-k="X">, where X is
 // the place on the standard pad (A bottom, B right, X left, Y top, LB, RB, DD d-pad down); what is drawn there follows the family of the pad (data-pad on <html>): Xbox letters
 // (the default for a pad not known), PlayStation shapes, Nintendo's letters in their own places. Dark disc, pink ring, white sign, drawn as paths so they look the same on every device.
 //   padFamily(id) -> 'xbox' | 'ps' | 'switch'       (importing the module adds the style)

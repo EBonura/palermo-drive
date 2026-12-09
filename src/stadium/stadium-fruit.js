@@ -1,11 +1,11 @@
-// The curva throws things at the lapa (src/stadium.js): while the lapa is on the pitch, fans in the stands lob tomatoes and oranges at it. Each one flies from a real seat (crowdState.seats of
-// src/stadium-crowd.js) in an arc toward where the lapa is or is heading, with some scatter, so some burst on the grass (a splat that stays for a while and a few flecks of juice) and some land: a wet
-// splat with flecks, a red or orange stain on the lapa's body that shrinks and dries away, a soft thud (Web Audio on the radio's context, with the Options volume, like src/city-audio.js: two pooled
+// The curva throws things at the lapa (src/stadium/stadium.js): while the lapa is on the pitch, fans in the stands lob tomatoes and oranges at it. Each one flies from a real seat (crowdState.seats of
+// src/stadium/stadium-crowd.js) in an arc toward where the lapa is or is heading, with some scatter, so some burst on the grass (a splat that stays for a while and a few flecks of juice) and some land: a wet
+// splat with flecks, a red or orange stain on the lapa's body that shrinks and dries away, a soft thud (Web Audio on the radio's context, with the Options volume, like src/audio/city-audio.js: two pooled
 // voices made when first needed and let go after the lapa has been away a while) and now and then a splat on the screen that slides off (a DOM element out of a pool of three, CSS animation). It starts
 // gently and builds the longer the lapa stays; doughnuts and kicking the ball make the stands angrier (anger()). It does not hurt the lapa or cost anything.
 // Cheap: one InstancedMesh of squashed or round spheres for the fruit, the flecks and the splats on the ground (one draw call, 92 instances, no shadows), one for the stains, parented to the lapa's rig
 // (one more, only while there are stains); nothing is made per frame; nothing runs, and nothing is drawn, while the lapa is away from the pitch.
-// createFruit({ scene, camera, car, groundY, getRadio, seats, vehicle, onHit }) -> { update(dt, on), anger(k), reset(), debug }   seats(): [[x, y, z], ...]; vehicle: src/vehicle.js (its rig, for the stains); onHit(): a fruit landed on the lapa
+// createFruit({ scene, camera, car, groundY, getRadio, seats, vehicle, onHit }) -> { update(dt, on), anger(k), reset(), debug }   seats(): [[x, y, z], ...]; vehicle: src/player/vehicle.js (its rig, for the stains); onHit(): a fruit landed on the lapa
 import * as THREE from 'three';
 import { PITCH_Y } from './stadium-ground.js';
 

@@ -1,10 +1,10 @@
-// The Garage as a place of its own. Owned by the driving work; src/ui.js creates it, src/garage-ui.js drives it, src/main.js draws it.
+// The Garage as a place of its own. Owned by the driving work; src/ui/ui.js creates it, src/garage/garage-ui.js drives it, src/main.js draws it.
 // While it is open (game.garage is set) the city is neither simulated nor drawn: main.js renders this scene with this camera instead and the
 // street stays exactly as it was (the title flyover clock is held, the chase camera and the vehicle are not touched), so leaving is a plain
 // switch back. The vehicle shown here is a private copy (vehicle.buildVehicleModel) on a turntable: what you try on it changes nothing in the
-// street until it is fitted or bought (src/garage.js), and fitted changes reach the street vehicle through garage.onChange as always.
+// street until it is fitted or bought (src/garage/garage.js), and fitted changes reach the street vehicle through garage.onChange as always.
 //
-// GARAGES is the list of places. A new garage is one entry: an id, names, an unlock rule and a builder (see src/garage-officina.js for what the
+// GARAGES is the list of places. A new garage is one entry: an id, names, an unlock rule and a builder (see src/garage/garage-officina.js for what the
 // builder returns). Only the officina exists so far. available() / select(id) are the stubs the unlock screen will use.
 import { vp } from '../core/viewport.js';
 import * as THREE from 'three';
@@ -115,7 +115,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     shownKey = key; shownLook = look;
     const keepYaw = room.turntable.rotation.y;
     dropRig();
-    rig = vehicle.buildVehicleModel(look, true);   // true: the player's own driver sits in it (src/driver.js)
+    rig = vehicle.buildVehicleModel(look, true);   // true: the player's own driver sits in it (src/garage/driver.js)
     rig.root.position.y = room.top; room.turntable.add(rig.root); room.turntable.rotation.y = keepYaw;
     kind = rig.kind;
     rig.pose({ t: 0 }); measure();

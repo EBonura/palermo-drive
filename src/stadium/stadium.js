@@ -1,9 +1,9 @@
-// The Barbera's crowd reacts to the lapa (the stands are src/lmc-a.js + src/stadium-crowd.js, the platform of the playing area src/stadium-ground.js): while the lapa is on the track or the
+// The Barbera's crowd reacts to the lapa (the stands are src/landmarks/lmc-a.js + src/stadium/stadium-crowd.js, the platform of the playing area src/stadium/stadium-ground.js): while the lapa is on the track or the
 // pitch, the stands jump and throw up their scarves (crowdState.hype, read by the crowd's shader), and they shout at it: a stream of small speech balloons from the seats in front of the
-// camera (src/stadium-lines.js: who is this guy, get off the grass, call the police), with bursts when it comes in, drives fast, hits the ball, spins, parks, scores or misses (at most
-// 8 at once, their own cap and element pool in src/shouts.js). The crowd is also heard (src/stadium-audio.js: loud inside, fading with distance outside, a roar for a goal, a groan for a
+// camera (src/stadium/stadium-lines.js: who is this guy, get off the grass, call the police), with bursts when it comes in, drives fast, hits the ball, spins, parks, scores or misses (at most
+// 8 at once, their own cap and element pool in src/streetlife/shouts.js). The crowd is also heard (src/stadium/stadium-audio.js: loud inside, fading with distance outside, a roar for a goal, a groan for a
 // near miss, tension as the ball nears a goal), and the car radio card turns into "La partita" while the lapa is inside (radio.takeover, theme 'match'): the score of the goals and a line
-// of commentary about the lapa, the player's station ducked to silence and back when it leaves. The stands also throw tomatoes and oranges at the lapa (src/stadium-fruit.js; more the longer it stays, and after a doughnut or a kick of the ball). Created by src/main.js; update(dt) while playing. The chants are the stock ones of every
+// of commentary about the lapa, the player's station ducked to silence and back when it leaves. The stands also throw tomatoes and oranges at the lapa (src/stadium/stadium-fruit.js; more the longer it stays, and after a doughnut or a kick of the ball). Created by src/main.js; update(dt) while playing. The chants are the stock ones of every
 // curva, written for the game: the owner may want his own.
 import * as THREE from 'three';
 import { pitchRing, pitchCentre } from './stadium-ground.js';
@@ -16,7 +16,7 @@ import { getRadio } from '../audio/radio.js';
 import { curvaState, CURVA_DESIGNS } from './curva-nord.js';
 
 export const CHANTS = ['FORZA PALERMO!', 'Alé alé rosanero!', 'Palermo, Palermo, Palermo!', 'Sempre con te, Palermo!'];
-// the Curva Nord's chants (src/curva-nord.js): [Sicilian, English, the tune for src/stadium-audio.js, the chorus' answer when the first part is the leader's call]. Written for the game,
+// the Curva Nord's chants (src/stadium/curva-nord.js): [Sicilian, English, the tune for src/stadium/stadium-audio.js, the chorus' answer when the first part is the leader's call]. Written for the game,
 // Cademia Siciliana spelling; "Palermo" and "rosanero" stay the names they are on the banners.
 export const CORI = [
   ['PALERMU! PALERMU!', 'PALERMO! PALERMO!', 'palermo'],
@@ -35,7 +35,7 @@ const inRing = (x, z) => { let c = false; for (let i = 0, j = pitchRing.length -
 export function createStadium(env) {
   const { car, camera } = env;
   const debug = location.search.includes('debug'), crowd = { crowd: true };
-  const shout = (x, y, z, t) => env.shout(x, y, z, t, null, crowd);   // every balloon of the stands is a crowd one (src/shouts.js): own cap, never pushes the street's out
+  const shout = (x, y, z, t) => env.shout(x, y, z, t, null, crowd);   // every balloon of the stands is a crowd one (src/streetlife/shouts.js): own cap, never pushes the street's out
   const lang = () => (document.documentElement.lang === 'en' ? 1 : 0);
   const RIN = Math.sqrt(R2), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   let time = 0, hype = 0, next = 3, last = -1, hold = 0; const dirV = new THREE.Vector3(), pv = new THREE.Vector3(), seatOut = [0, 0, 0];

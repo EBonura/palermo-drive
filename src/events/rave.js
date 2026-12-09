@@ -1,7 +1,7 @@
-// The rave in the woods of Monte Pellegrino (the clearing of src/rave-ground.js, the site in src/event-places.js RAVE): a round slab of a dance floor you drive onto along a gravel track
+// The rave in the woods of Monte Pellegrino (the clearing of src/events/rave-ground.js, the site in src/events/event-places.js RAVE): a round slab of a dance floor you drive onto along a gravel track
 // through the pines, a stage with two speaker stacks and a DJ booth on the far side of it, six coloured searchlight beams and two flashing floor discs that follow the beat, a ring
 // of lamps, a crowd of dancing people that scatters from the lapa, and a thumping house loop made with the Web Audio oscillators (a kick, a clap, an off-beat hat and a bass line:
-// nothing recorded, nothing copyrighted). The slab and the track are there day and night; the rest exists at night (src/event-rave.js adds the delivery of the speakers: once they
+// nothing recorded, nothing copyrighted). The slab and the track are there day and night; the rest exists at night (src/events/event-rave.js adds the delivery of the speakers: once they
 // are in, the stage is "powered": louder, brighter, more people). Built when the lapa is near, thrown away when it is far; the beams are four to six additive meshes and the
 // crowd is the pedestrians' own scripted slots, so a night at the rave costs a few draws and a dozen scripted people. Only the stage is solid.
 // createRave(env) -> { update(dt), setPowered(on), site: { x, z } (the middle of the floor), stage: { x, z }, live(), powered() }
@@ -14,7 +14,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const BPM = 138, BUILD_R = 560, CROWD_R = 300, CROWD_DROP = 380, HEAR_R = 360, FAR = 1e7;
 const COLS = [0xff2fa0, 0x32e0ff, 0x7dff3a, 0xffb02e, 0xb16bff, 0xff4a3a];
 const TAU = Math.PI * 2;
-const LIFT = CURB + 0.03;   // the floor and the track are drawn over the forest floor (a layer CURB over the ground) and count as raised ground (src/world.js): the lapa and the dancers stand this high over the ground
+const LIFT = CURB + 0.03;   // the floor and the track are drawn over the forest floor (a layer CURB over the ground) and count as raised ground (src/city/world.js): the lapa and the dancers stand this high over the ground
 
 export function createRave(env) {
   const { scene, camera, car, game, pedestrians, groundY, isNight, walls2d } = env;
@@ -80,7 +80,7 @@ export function createRave(env) {
   // ------------------------------------------------------------------ the scene
   const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
   const dropGroup = g => { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); };
-  // the slab of the dance floor (its top a hair over the grass layer; the ground is level inside it, src/rave-ground.js) and the gravel track to the road: day and night
+  // the slab of the dance floor (its top a hair over the grass layer; the ground is level inside it, src/events/rave-ground.js) and the gravel track to the road: day and night
   function buildFloor() {
     const g = new THREE.Group(); g.name = 'RaveFloor'; const top = FLOOR.y + LIFT;
     const slab = new THREE.Mesh(new THREE.CylinderGeometry(FLOOR_R, FLOOR_R + 0.25, 0.7, 48, 1), mat(0xb4a27c, { flatShading: true })); slab.position.set(site.x, top - 0.35, site.z); slab.receiveShadow = true; g.add(slab);
@@ -135,7 +135,7 @@ export function createRave(env) {
     built = null;
   }
 
-  // ------------------------------------------------------------------ the crowd: scripted people (src/pedestrians.js) placed on the floor every frame (attachTo), jumping on the beat
+  // ------------------------------------------------------------------ the crowd: scripted people (src/streetlife/pedestrians.js) placed on the floor every frame (attachTo), jumping on the beat
   // They are not solid: when the lapa comes close they step away from it, and when it touches them at speed they are knocked flying (a short throw, spinning, as the street crowd is)
   // and walk back to their place a moment later.
   const POOL = ['nightboy', 'nightgirl', 'nightboy2', 'nightgirl2', 'nightgirl3', 'metal_long', 'metal_f', 'metal_vest', 'nightboy', 'nightgirl'];
@@ -150,7 +150,7 @@ export function createRave(env) {
       out.x = c.x; out.z = c.z; out.y = c.y; out.th = c.spin; return;
     }
     if (c.daze > 0) { c.daze -= dt; out.x = c.x; out.z = c.z; out.y = groundY(c.x, c.z) + LIFT; out.th = c.spin; return; }
-    if (sp > 2.2 && d < 4) for (const o of [-1, 0, 1]) {   // hit by the nose, the middle or the tail of a moving lapa (the street crowd's three circles, src/pedestrians.js)
+    if (sp > 2.2 && d < 4) for (const o of [-1, 0, 1]) {   // hit by the nose, the middle or the tail of a moving lapa (the street crowd's three circles, src/streetlife/pedestrians.js)
       const px = c.x - (car.x + Math.sin(car.th) * o), pz = c.z - (car.z + Math.cos(car.th) * o), pd = Math.hypot(px, pz);
       if (pd < KNOCK_R) { c.fly = 1; c.vy = clamp(4.5 + sp * 0.55, 5.5, 11); c.vx = (car.vx || 0) * 0.9 + px / (pd || 1) * 3; c.vz = (car.vz || 0) * 0.9 + pz / (pd || 1) * 3; c.y = groundY(c.x, c.z) + LIFT; c.spin = out.th || 0; return dance(c, out, bt); }
     }

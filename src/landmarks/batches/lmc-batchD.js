@@ -1,5 +1,5 @@
 // City landmarks, batch D: Chiesa di Sant'Orsola (w279886914), Chiesa della Madonna del Lume (w86886719), Chiesa di Sant'Antonio di Padova (w49772130),
-// Chiesa di Santa Maria della Grotta al Cassaro (w926581675). Registered through BATCH_D in src/landmarks-city.js; each one replaces its OSM footprint.
+// Chiesa di Santa Maria della Grotta al Cassaro (w926581675). Registered through BATCH_D in src/landmarks/landmarks-city.js; each one replaces its OSM footprint.
 // Frame F of each church: origin on the ground in the middle of the front, +z out of the front, local x along the front (to the right seen from the street). Collision stays the footprint.
 // Reference photos (Wikimedia Commons, looked at, nothing copied; only proportions and colours read):
 //   Sant'Orsola: Palermo - chiesa di Sant'Orsola - 2026-09-03 10-05-02 001.jpg; SO PA 14 09 2018 01.jpg; Chiesa di Sant'Orsola, Palermo - facciata.JPG

@@ -1,7 +1,7 @@
-// The neighbourhood in the map capsule (src/ui.css #pd-card, the words column #pd-info). Two parts, built here and appended by src/police.js, which owns the column:
+// The neighbourhood in the map capsule (src/ui.css #pd-card, the words column #pd-info). Two parts, built here and appended by src/police/police.js, which owns the column:
 //   #pd-hood  the area's name and its level as a small number
-//   #pd-gang  under it, from the first damage in the area: the twin of the police row (#pd-wanted, src/police.js): an eye, the words of the stage, five eyes that open as the
-//             area's score rises (src/danger.js) and a bar: the score, or in the hunt (five eyes) the countdown, in red
+//   #pd-gang  under it, from the first damage in the area: the twin of the police row (#pd-wanted, src/police/police.js): an eye, the words of the stage, five eyes that open as the
+//             area's score rises (src/city/danger.js) and a bar: the score, or in the hunt (five eyes) the countdown, in red
 // createDangerHud(car) -> { els: [hood, gang], draw() }; draw() every frame (it only touches the page when something changed). Same on a phone and a desktop.
 import { dangerAt, areaAt, covered, trouble, TUNE } from '../city/danger.js';
 import { townAt } from '../city/districts.js';
@@ -47,7 +47,7 @@ const CSS = `
   @media (max-height: 460px) { #pd-gang .pg-ico, #pd-wanted .pw-ico { width: 13px; height: 13px; } #pd-gang, #pd-wanted { margin-top: 4px; } #pd-gang .pg-bar, #pd-wanted .pw-bar { margin-top: 2px; } }   /* a phone on its side: the rows are a little tighter so that the capsule stays about as tall as the map */
 `;
 
-// the words of the gang row, by stage: DRAFT Palermitan for the owner to correct, then the English (one language at a time, src/lang.js)
+// the words of the gang row, by stage: DRAFT Palermitan for the owner to correct, then the English (one language at a time, src/core/lang.js)
 const WORDS = {
   // short enough for the capsule's row on a phone (they were cut off): the bar under them tells the rest
   1: ['TI N\'TISIRU', 'THEY HEARD YOU'],
@@ -59,7 +59,7 @@ const WORDS = {
 const HOOD_C = ['#9fd39a', '#f2d36b', '#f0a04b', '#ef6a4b', '#ff3b5c'];   // quiet green to ZEN red
 const EX_MS = 5000;   // "neighbourhood danger" is spelt out for this long after the area changes, then only the diamonds stay
 
-// the pop and the edge flash, shared with the police row (src/police.js)
+// the pop and the edge flash, shared with the police row (src/police/police.js)
 let flashEl = null;
 export function popPips(pips, from, to, color) {
   for (let i = Math.max(0, from); i < to; i++) { const p = pips[i]; if (!p) continue; p.classList.remove('pd-pop'); void p.offsetWidth; p.classList.add('pd-pop'); }

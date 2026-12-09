@@ -1,4 +1,4 @@
-// The wall atlas of the buildings, one slice of layers at a time: paint each layer, read it back, flip it (v = 1 is the top) and make its mipmaps. Runs in a pool worker (src/work-pool.js) so that
+// The wall atlas of the buildings, one slice of layers at a time: paint each layer, read it back, flip it (v = 1 is the top) and make its mipmaps. Runs in a pool worker (src/workers/work-pool.js) so that
 // the main thread only uploads the result, and on the main thread itself when there is no worker (buildings.js uses mipLayer and flipInto directly for that path, one layer per slice).
 // The mipmaps are made here, layer by layer, and handed to the GPU ready made: it is never asked to make them (gl.generateMipmap), which crashed the GPU process of a Galaxy A13 5G (docs/PERF.md "The recorder").
 import { T, paintLayer } from './atlas-layers.js';

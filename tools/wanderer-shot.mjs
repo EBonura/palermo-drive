@@ -1,4 +1,4 @@
-// Pictures of the Sicilian Wanderer cameo (src/wanderer.js) on the running game, muted: node tools/wanderer-shot.mjs outdir [tweed]
+// Pictures of the Sicilian Wanderer cameo (src/jobs/wanderer.js) on the running game, muted: node tools/wanderer-shot.mjs outdir [tweed]
 //   serves the repo itself (tools/build/serve.mjs) and needs PD_CHROME (tools/release/withbrowser.sh sets it). Takes: face (close, from the front), full (whole figure, front), side (a side view), street (from the lapa's side).
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path';
 import { startServer } from './build/serve.mjs';

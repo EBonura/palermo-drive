@@ -1,5 +1,5 @@
 // Street gags that live in the traffic: the lookouts on e-scooters, the rosanero team bus and the double-parking
-// quarrels. Owned by the traffic work; driven by src/traffic.js (createGags(env, T, police)).
+// quarrels. Owned by the traffic work; driven by src/traffic/traffic.js (createGags(env, T, police)).
 // They use traffic vehicles (instanced) plus the pedestrian scripted-character API (bound by pedestrians.js through
 // traffic.bindPedestrians) and env.shout balloons.
 import { INSULTS } from '../streetlife/shouts.js';

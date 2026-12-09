@@ -1,7 +1,7 @@
-// The folk dancers of Piazza Bellini: every evening (NIGHT_HOURS of src/night-hours.js, 19:00 to 04:00, window event 'pd-time' {hour, isNight, dusk}) a ring of twelve people dances a tarantella on the bare paving
+// The folk dancers of Piazza Bellini: every evening (NIGHT_HOURS of src/core/night-hours.js, 19:00 to 04:00, window event 'pd-time' {hour, isNight, dusk}) a ring of twelve people dances a tarantella on the bare paving
 // of the piazza, to the music of Radio Abbanniata's Bushwick Tarantella (Kevin MacLeod, CC BY 4.0, the same file as the radio's: assets/music/CREDITS.md), which plays from the ring.
 // Nothing is made until the camera is within SPAWN_R metres of the piazza in the evening: then the ring is found (the largest bare patch of paving near the start spot, checked against the
-// walkability mask of src/pedestrians.js and the solid props), twelve ordinary people of the cast are placed (the entries of DANCE_CAST in assets/peds/sprites.js, drawn by the crowd's
+// walkability mask of src/streetlife/pedestrians.js and the solid props), twelve ordinary people of the cast are placed (the entries of DANCE_CAST in assets/peds/sprites.js, drawn by the crowd's
 // scripted instances: pedestrians.spawnDancer / dance), the onlookers and the patrol car with them and the song is opened. All of it goes again when the camera is gone or the evening is over.
 //
 // The dance is a pure function of the song's playback position, so it keeps time with it. The tarantella is not at a steady tempo (it speeds up in steps, from about 138 to 156 beats
@@ -14,12 +14,12 @@
 //   beats 16-24  a leap, then everyone steps in to the middle facing it (walking), arms raised in the middle for two beats, then out again with the arms out
 //   beats 24-32  the pairs (a man and a woman, side by side in the ring) swap places walking half a circle round each other, then arms out facing the middle, then two leaps
 // The pairs have changed places by the end, so the next round starts with each dancer in the slot the partner had.
-// The ring is solid: the lapa meets the dancers, the onlookers and the parked patrol car like a bollard (src/pedestrians.js collideDancers), stopped and pushed back, nobody is knocked over.
+// The ring is solid: the lapa meets the dancers, the onlookers and the parked patrol car like a bollard (src/streetlife/pedestrians.js collideDancers), stopped and pushed back, nobody is knocked over.
 // Round the ring, on the pavement on the side of the Martorana, stand a few ordinary people watching the dance (idle, facing the ring) who now and then call out in a balloon (the shouts of
-// src/shouts.js) when the player is near: "Evviva cu balla", "Evviva cu sona", "Evviva PAF", "Evviva Palermo Anima Folk"; among them the founder of the group (bald, a beard, a white t-shirt, blue
+// src/streetlife/shouts.js) when the player is near: "Evviva cu balla", "Evviva cu sona", "Evviva PAF", "Evviva Palermo Anima Folk"; among them the founder of the group (bald, a beard, a white t-shirt, blue
 // jeans: the cast entry 'founder'), who says "Suca mi truvò!" now and then. At the edge of the piazza stands a police car of the traffic's own model (a prop: lights off, never moves, not part of
 // the police chase), one mesh made when the ring is.
-// Sound: an <audio> element through a gain and a stereo pan on a context of its own (like the pubs' songs, src/pubs.js): full within NEAR metres, nothing beyond FAR, scaled by the music volume
+// Sound: an <audio> element through a gain and a stereo pan on a context of its own (like the pubs' songs, src/streetlife/pubs.js): full within NEAR metres, nothing beyond FAR, scaled by the music volume
 // of the Options, paused while the game is paused or the tab is hidden; the car radio is turned down by the same amount (radio.duckFor).
 import * as THREE from 'three';
 import { musicUrl, musicCross } from '../audio/music-url.js';
@@ -58,7 +58,7 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
   let px = 0, pz = 0;
 
   // ---- the evening
-  const inEvening = h => inNightHours(h);   // src/night-hours.js (was 19:00 to 01:00)
+  const inEvening = h => inNightHours(h);   // src/core/night-hours.js (was 19:00 to 01:00)
   const setHour = h => { if (Number.isFinite(h)) evening = inEvening(((h % 24) + 24) % 24); };
   if (game.time) setHour(game.time.hour);
   addEventListener('pd-time', e => setHour(e.detail && e.detail.hour));
@@ -193,7 +193,7 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
     if (!el) return;
     el.pause(); el.removeAttribute('src'); el.load(); el = null; gain = null; pan = null; wantPlay = false; lvl = 0; getRadio()?.duckFor?.(0); borrow(false);
   }
-  // While the song is audible the radio is taken over as a pub's song takes it (src/pubs.js, src/radio.js takeover): the radio pauses on its track, the bar shows the tarantella, and
+  // While the song is audible the radio is taken over as a pub's song takes it (src/streetlife/pubs.js, src/audio/radio.js takeover): the radio pauses on its track, the bar shows the tarantella, and
   // it goes on where it was once the ring is out of earshot (the owner, 2 Dec 2026: the dance overrides the radio as Terrorage does at Krust). One call per change.
   let taken = false;
   function borrow(on) {

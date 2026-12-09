@@ -1,4 +1,4 @@
-// The big shopping centres of Palermo, built in code with the landmark kit (src/lmc-kit.js) in place of the generic blocks the tiles drew for them (Conca d'Oro was a 15 m block of flats with
+// The big shopping centres of Palermo, built in code with the landmark kit (src/landmarks/lmc-kit.js) in place of the generic blocks the tiles drew for them (Conca d'Oro was a 15 m block of flats with
 // windows and a red roof). Sources: the OSM footprints (Conca d'Oro w242727204, Forum Palermo w182699073, La Torre w197367305, as baked in the tiles), aerial imagery for the roofs (skylit
 // galleries, round piazze, solar fields, the rooftop car park of La Torre) and street photos found on Bing Images:
 //   Conca d'Oro (Fondo Raffo, by the ZEN, 2012): a long low hall clad in golden-ochre panels with a diamond lattice, glazed entrances in the notches of the footprint, and at the entrances

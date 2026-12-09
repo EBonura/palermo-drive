@@ -3,11 +3,11 @@
 // the customer a place across town: the Palazzo di Giustizia, or one of the TAXI_DESTS. The signature run is the pani ca meusa to the tribunale.
 //   call: answer it (Q, a tap, X on a pad), the route leads to the shop. Stop next to the owner: the parcel goes on the lapa (a Tekkamancia box with the place's own food on it,
 //   one small merged mesh, built when the job starts and thrown away when it ends), the clock starts, the guide leads to the customer, the ring is the destination: stop in it.
-//   pay: a taxi ride of the same length, plus a bonus for the time left (src/event-fares.js basePay and speedTip, without the small tips): base = (4 + len / 110) * PAY_X, to the half
+//   pay: a taxi ride of the same length, plus a bonus for the time left (src/events/event-fares.js basePay and speedTip, without the small tips): base = (4 + len / 110) * PAY_X, to the half
 //   euro; bonus = base * 0.9 * (time left / time given). The card shows the base. Late is a clean failure: the food is cold, no pay.
 //   len is not baked for these rides (the baked routes are the fares'), so it is the straight line times ROAD_K, the same number gives the pay and the time (len / 8.4 + 25 seconds).
-// DELIVERY_SHOPS: the FOOD_PLACES that are delivery pickups. HUNT_PLACES (src/event-places.js): the ones that keep the lost food hunt (src/event-food.js); Rocky and Nino are both. The hunt used to be at 41
-// places and dominated the director; src/missions.js makes the hunt slots from HUNT_PLACES only. Nothing is built while the job is not running (setup makes plain slot records only).
+// DELIVERY_SHOPS: the FOOD_PLACES that are delivery pickups. HUNT_PLACES (src/events/event-places.js): the ones that keep the lost food hunt (src/events/event-food.js); Rocky and Nino are both. The hunt used to be at 41
+// places and dominated the director; src/events/missions.js makes the hunt slots from HUNT_PLACES only. Nothing is built while the job is not running (setup makes plain slot records only).
 // Words are [italian, english] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite").
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -48,7 +48,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const fill = (s, o) => s.replace('{items}', o.items).replace('{shop}', o.shop).replace('{dest}', o.dest);
 
-// the parcel: a Tekkamancia box with the place's own colours on it, one geometry, vertex colours (the shapes of src/event-food.js are not exported, so a box and a tray)
+// the parcel: a Tekkamancia box with the place's own colours on it, one geometry, vertex colours (the shapes of src/events/event-food.js are not exported, so a box and a tray)
 function parcelGeo(c0, c1) {
   const part = (w, h, d, x, y, z, hex) => {
     let g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(); g.deleteAttribute('uv'); g.deleteAttribute('normal');
@@ -63,12 +63,12 @@ export default function setup(X) {
   const tx = a => T(a[0], a[1]);                                  // a pair in the language shown
   JOBS.add('delivery'); KIND_COLOR.delivery = COL;
 
-  // ---- the shops: one slot each, shaped like the ones mkSlot makes (src/missions.js), on the baked road point of the food place
+  // ---- the shops: one slot each, shaped like the ones mkSlot makes (src/events/missions.js), on the baked road point of the food place
   const slots = [];
   FOOD_PLACES.forEach((p, i) => {
     if (!DELIVERY_SHOPS.includes(p.id)) return;
     const s = SNAP['food:' + p.id]; if (!s) return;
-    const it = ITEMS[p.item], callLine = SHOUT.map(l => [l[0].replace('{items}', it.it), l[1].replace('{items}', it.en)]);   // the owner's own item in both languages (src/event-calls.js only fills {items} for the hunt)
+    const it = ITEMS[p.item], callLine = SHOUT.map(l => [l[0].replace('{items}', it.it), l[1].replace('{items}', it.en)]);   // the owner's own item in both languages (src/events/event-calls.js only fills {items} for the hunt)
     slots.push({ id: 'delivery:' + p.id, kind: 'delivery', sub: 'delivery', key: 'food:' + p.id, num: i, item: p.item, who: p.who, g: p.g, name: p.name, ped: OWNER_POOL[i % OWNER_POOL.length], callLine,
       x: s[0], z: s[1], dx: s[2], dz: s[3], w: s[4], road: s[5], callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null,
       leash: () => { const r = run; return r ? { a: [r.slot.x, r.slot.z], b: [r.dest.x, r.dest.z], r: Math.max(520, r.d * 0.35 + 250) } : { a: [car.x, car.z], b: [car.x, car.z], r: 520 }; } });
@@ -91,7 +91,7 @@ export default function setup(X) {
     if (dt >= MIN_D && dt <= MAX_D) c.push(t);
     return c.length ? pick(c) : null;
   }
-  const pay = len => Math.round((4 + len / 110) * PAY_X * 2) / 2;   // the taxi fare of that length (src/event-fares.js basePay)
+  const pay = len => Math.round((4 + len / 110) * PAY_X * 2) / 2;   // the taxi fare of that length (src/events/event-fares.js basePay)
 
   // ---- the call
   let run = null;   // the running job
@@ -112,7 +112,7 @@ export default function setup(X) {
       const it = ITEMS[slot.item], g = parcelGeo(it.c[0], it.c[1]), m = new THREE.MeshBasicMaterial({ vertexColors: true }), mesh = new THREE.Mesh(g, m);
       mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(0.001); mesh.visible = true; X.scene.add(mesh);
       run = { slot, dest: q.dest, d: q.d, len: q.len, base: q.pay, limit: q.len / V_AVG + SLACK, left: 0, phase: 'load', t: 0, mesh, g, m, owner: slot.callers.slice(), customer: -1, marker: null, total: 0, ok: false, said: false };
-      slot.callers = [];   // the owner stays in the world until the job is over (src/event-fares.js does the same with its passengers)
+      slot.callers = [];   // the owner stays in the world until the job is over (src/events/event-fares.js does the same with its passengers)
       run.left = run.limit;
       X.calls.hideBeacon(); X.setPhase('board');
       for (const id of run.owner) pedestrians.face(id, car.x, car.z);
@@ -153,7 +153,7 @@ export default function setup(X) {
   };
   addEventListener('pd-drowned', () => { if (run && run.phase === 'ride') finish(run, false); });   // the sea ends the run like the clock
 
-  // the parcel rides behind the seat, yaw and lift as the passengers do (src/missions.js seatFn)
+  // the parcel rides behind the seat, yaw and lift as the passengers do (src/events/missions.js seatFn)
   function place(r) {
     const vs = X.vehicle && X.vehicle.seats, sv = vs && vs.length ? vs[0] : null, sn = Math.sin(car.th), cs = Math.cos(car.th), sz = (sv ? sv.z : -1.1) - 0.1, sy = (sv ? sv.y : 1.04) - 0.55;
     r.mesh.position.set(car.x + sn * sz, groundAt(car.x, car.z) + car.lift + sy, car.z + cs * sz); r.mesh.rotation.y = car.th;

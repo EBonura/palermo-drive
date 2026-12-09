@@ -8,11 +8,11 @@ export const CELL_W = CELL_U.w, CELL_H = CELL_U.h, GROUND = CELL_U.ground;
 export const POSES = 8, DIRS = 4, DIRS_DRAWN = 3;   // poses: idle, four walking, drink, sit (on the ground, knees up), sit and sip; directions: front, back, left, right (right is the mirror of left)
 export const POSE_DRINK = 5, POSE_SIT = 6, POSE_SIT_SIP = 7;
 export const POSE_RIDE = 7;   // standing with both hands forward at the handlebar of a monopattino: the slot of sit-and-sip, which the riders (none can sit or hold a drink) do not use
-export const POSE_UP = 5, POSE_JUMP = 6, POSE_SIDE = 7;   // the dancers' own cells (src/pedestrians.js): arms up on the accent, a hop, the arms out to the side; the slots of drink, sit and sit-and-sip, which no dancer uses
-export const DANCE_CAST = [106, 70, 60, 19, 62, 41, 30, 124, 73, 16, 88, 68];   // the entries of the cast (numbers in VARIANTS) who dance in Piazza Bellini, ordinary people of the crowd (src/dancers.js): the six men first, then the six women. The LPC atlas holds the dance cells for these entries only; none of them sits, holds a drink or rides, whose cells the dance poses share
-export const RIDE_TYPES = ['teen', 'teen2', 'ragazzo', 'ragazzo2', 'skinny', 'motorino', 'summer_m', 'summer_w', 'borsa', 'shopper'];   // who rides the monopattini of the traffic (src/pedestrians.js spawnRider); the LPC atlas holds the ride cell for these only
+export const POSE_UP = 5, POSE_JUMP = 6, POSE_SIDE = 7;   // the dancers' own cells (src/streetlife/pedestrians.js): arms up on the accent, a hop, the arms out to the side; the slots of drink, sit and sit-and-sip, which no dancer uses
+export const DANCE_CAST = [106, 70, 60, 19, 62, 41, 30, 124, 73, 16, 88, 68];   // the entries of the cast (numbers in VARIANTS) who dance in Piazza Bellini, ordinary people of the crowd (src/streetlife/dancers.js): the six men first, then the six women. The LPC atlas holds the dance cells for these entries only; none of them sits, holds a drink or rides, whose cells the dance poses share
+export const RIDE_TYPES = ['teen', 'teen2', 'ragazzo', 'ragazzo2', 'skinny', 'motorino', 'summer_m', 'summer_w', 'borsa', 'shopper'];   // who rides the monopattini of the traffic (src/streetlife/pedestrians.js spawnRider); the LPC atlas holds the ride cell for these only
 // Poses of their own, only for the types that use them (the owner, 6 Dec 2026), in a slot they leave empty so the atlas grows little: pose 5 is a phone held up filming for the
-// young who hold no drink, an arm out pointing for the vendors who hold none (the street's mind, src/pedestrians.js); the elderly also get the sitting poses (they cower in them).
+// young who hold no drink, an arm out pointing for the vendors who hold none (the street's mind, src/streetlife/pedestrians.js); the elderly also get the sitting poses (they cower in them).
 // tools/lpc/build.mjs and append.mjs draw them.
 export const EXTRA_POSE = sp => sp.drink || sp.chair || sp.pair || sp.dance ? null : /^(teen|nightgirl|nightboy|ragazzo|tourist|glam)/.test(sp.id) ? 'film' : /^(vendor|fruttivendolo|pescivendolo|macellaio|carrettiere)/.test(sp.id) ? 'point' : null;
 export const SIT_TOO = sp => /^nonn/.test(sp.id);
@@ -79,13 +79,13 @@ const TYPES = [
   { id: 'wheelchair', ...TRACK, leg: 14, chair: true, speed: 1.0 },
   { id: 'healed', ...TRACK, run: true, speed: 2.6 },
   { id: 'chair_empty', chair: 'empty', leg: 14, top: '#000', skin: '#000', hair: '#000', bottom: { type: 'trousers', col: '#2c3a55' }, shoes: '#000' },
-  // La Favorita and the lungomare: joggers (run animation) and dog walkers (the dog is drawn into the cell, see figure.js). Zero weight in the centro zones, profiles in src/pedestrians.js give them theirs.
+  // La Favorita and the lungomare: joggers (run animation) and dog walkers (the dog is drawn into the cell, see figure.js). Zero weight in the centro zones, profiles in src/streetlife/pedestrians.js give them theirs.
   { id: 'jogger', run: true, skin: '#c99872', hair: '#1c1614', hairStyle: 'short', top: '#d9443c', sleeve: 'short', bottom: { type: 'shorts', col: '#26324a', len: 8 }, shoes: '#f0eee8', speed: 2.4 },
   { id: 'jogger2', run: true, skin: '#e0ae8c', hair: '#4a2a1a', hairStyle: 'bun', top: '#4fa9a0', sleeve: 'short', bottom: { type: 'trousers', col: '#26262e' }, shoes: '#e8553c', speed: 2.2 },
   { id: 'dogwalker', dog: '#a8743c', skin: '#d0a081', hair: '#8c8c8c', hairStyle: 'short', top: '#5a7a58', sleeve: 'long', bottom: { type: 'trousers', col: '#4a4640' }, shoes: '#3a2c24', speed: 0.9 },
   { id: 'dogwalker2', dog: '#ece6d8', stoop: 1, skin: '#d6a284', hair: '#c8c4bc', hairStyle: 'bun', top: '#b8607a', sleeve: 'long', bottom: { type: 'skirt', col: '#3a2f4a', len: 12 }, legCol: '#2f2b33', shoes: '#18161a', speed: 0.8 },
   { id: 'dogwalker3', dog: '#2a2622', skin: '#c99872', hair: '#17120f', hairStyle: 'fade', top: '#3f6bb0', sleeve: 'short', bottom: { type: 'shorts', col: '#c9b99a', len: 9 }, shoes: '#eeeeee', speed: 1.0 },
-  // ---- the night (src/pedestrians.js swaps the crowd mix after dark): young people with drinks, a DJ-ish guy, couples
+  // ---- the night (src/streetlife/pedestrians.js swaps the crowd mix after dark): young people with drinks, a DJ-ish guy, couples
   { id: 'nightboy', skin: '#d0a081', hair: '#1a1512', hairStyle: 'fade', top: '#1f2330', sleeve: 'short', chain: '#d9b44a', bottom: { type: 'trousers', col: '#2a2e38' }, shoes: '#f0eee8', drink: { type: 'bottle', col: '#3f7a3a' }, speed: 1.0 },
   { id: 'nightboy2', skin: '#c99872', hair: '#2a1c14', hairStyle: 'quiff', top: '#f0eee8', sleeve: 'long', bottom: { type: 'trousers', col: '#4b6a96' }, shoes: '#6b4a30', drink: { type: 'glass', col: '#ee7a2a' }, speed: 1.0 },
   { id: 'nightgirl', skin: '#e0ae8c', hair: '#2a1a14', hairStyle: 'long', top: '#d9443c', sleeve: 'short', bottom: { type: 'skirt', col: '#1d1d24', len: 9 }, legCol: '#e0ae8c', shoes: '#17151a', drink: { type: 'glass', col: '#ee7a2a' }, speed: 1.0 },
@@ -104,7 +104,7 @@ const TYPES = [
   { id: 'glam1', skin: '#e0ae8c', hair: '#e6c34a', hairStyle: 'long', bigGlasses: '#18161a', top: '#c9ccd8', sparkle: '#ffffff', sleeve: 'short', bottom: { type: 'skirt', col: '#c9ccd8', len: 15 }, legCol: '#e0ae8c', shoes: '#d9443c', purse: '#d9443c', speed: 0.9 },
   { id: 'glam2', skin: '#c99872', hair: '#17120f', hairStyle: 'long', top: '#d9443c', sparkle: '#ffd24a', sleeve: 'long', scarf: ['#f0eee8', '#e8559a'], bottom: { type: 'skirt', col: '#d9443c', len: 14 }, legCol: '#c99872', shoes: '#17151a', purse: '#17151a', speed: 0.9 },
   { id: 'glam3', skin: '#d9a98a', hair: '#e8559a', hairStyle: 'long', glasses: '#18161a', top: '#d9b44a', sparkle: '#fff4e0', sleeve: 'short', chain: '#ffffff', bottom: { type: 'trousers', col: '#f0eee8' }, shoes: '#7a3ab8', speed: 0.9 },
-  // ---- the metal look (pubs at night, src/pedestrians.js spawnCrowd): long or curly hair, beards, band tees with made-up logos, vests with patches, leather, ripped black jeans, combat boots, tattoos
+  // ---- the metal look (pubs at night, src/streetlife/pedestrians.js spawnCrowd): long or curly hair, beards, band tees with made-up logos, vests with patches, leather, ripped black jeans, combat boots, tattoos
   { id: 'metal_long', age: 'young', hairStyle: 'long', hair: '#1c1614', top: '#17151a', sleeve: 'short', print: { col: '#d9d4c6', kind: 'letters', w: 8, h: 6, back: true, seed: 3 }, tattoo: '#2a3a4a', sleeveTattoo: true, tattooForearm: true, bracelet: ['#1a1a1e', '#8a8a92'],
     bottom: { type: 'trousers', col: '#17151a', ripped: true }, boots: '#1a1a1e', shoes: '#1a1a1e', drink: { type: 'bottle', col: '#3f7a3a' }, speed: 0.95, gen: true, styles: [['long', 4], ['wavy', 2], ['ponytail', 1.5], ['curly', 1.5]], beardP: 0.7 },
   { id: 'metal_vest', age: 'adult', hairStyle: 'ponytail', top: '#17151a', vest: '#3a4f6e', vestOver: true, patches: true, sleeve: 'short', print: { col: '#c8c4bc', kind: 'skull', w: 8, h: 6, seed: 5 }, tattoo: '#2a3a4a', sleeveTattoo: true, ring: true, bracelet: ['#1a1a1e', '#8a8a92'],
@@ -126,13 +126,13 @@ const TYPES = [
       ['mondello', { top: '#f0eee8', sleeve: 'short', bottom: { type: 'shorts', col: '#3f9ab8', len: 8 }, shoes: '#a8684a' }]].flatMap(([k, o]) => [
     { id: 'amico1_' + k, ...AMICO1, ...o, speed: 1.1, gen: false },
     { id: 'amico2_' + k, ...AMICO2, ...o, speed: 1.1, gen: false }]),
-  // the coachman of the tourist carrozze (src/carrozze.js puts him on the box): grey moustache, white shirt, black waistcoat, a top hat. Not part of the crowd (weight 0 below)
+  // the coachman of the tourist carrozze (src/traffic/carrozze.js puts him on the box): grey moustache, white shirt, black waistcoat, a top hat. Not part of the crowd (weight 0 below)
   { id: 'cocchiere', gen: false, age: 'adult', skin: '#c99872', hair: '#6b645c', hairStyle: 'short', face: { beard: 'moustache', beardCol: '#6b645c' }, top: '#f2f0e8', sleeve: 'long', waistcoat: '#17151a',
     hat: { type: 'top', col: '#17151a' }, bottom: { type: 'trousers', col: '#17151a' }, shoes: '#17151a', speed: 0.9 },
-  // the carrettiere of the Sicilian cart (src/carrozze.js and src/carretto.js put him on the bench): flat cap, white moustache, rolled shirt, brown waistcoat. Not part of the crowd (weight 0 below)
+  // the carrettiere of the Sicilian cart (src/traffic/carrozze.js and src/traffic/carretto.js put him on the bench): flat cap, white moustache, rolled shirt, brown waistcoat. Not part of the crowd (weight 0 below)
   { id: 'carrettiere', gen: false, age: 'adult', skin: '#b98a62', hair: '#d8d4cc', hairStyle: 'short', face: { beard: 'moustache', beardCol: '#d8d4cc' }, top: '#ece4cf', sleeve: 'long', waistcoat: '#5a3320',
     hat: { type: 'flatcap', col: '#3b2a1e' }, bottom: { type: 'trousers', col: '#2f2a26' }, shoes: '#2a1c14', speed: 0.8 },
-  // Summer and the sea. All of them have weight 0 in W below: the district and place profiles of src/pedestrians.js (WEAR, PROFILES) put them where they belong, and the bathers
+  // Summer and the sea. All of them have weight 0 in W below: the district and place profiles of src/streetlife/pedestrians.js (WEAR, PROFILES) put them where they belong, and the bathers
   // and sunbathers of the beaches take swim_*. All adults. swim: the suit tools/lpc/cast.mjs cuts from existing LPC layers (trunks, a bandeau and briefs, a one-piece), in a colour
   // it picks per person, with the towel under the sitters; bare: no top (the generated renderer, ?pedgen, shows a skin coloured one).
   { id: 'swim_m', swim: 'trunks', bare: true, gen: true, age: 'young', sleeve: 'none', top: '#c99872', bottom: { type: 'shorts', col: '#2fa3c8', len: 7 }, shoes: '#a8684a', speed: 1.0 },
@@ -141,16 +141,16 @@ const TYPES = [
   { id: 'summer_m', sandals: true, gen: true, age: 'adult', sleeve: 'none', top: '#f0eee8', glasses: '#18161a', bottom: { type: 'shorts', col: '#c8b78e', len: 9 }, shoes: '#a8684a', speed: 1.1 },
   { id: 'summer_w', sandals: true, gen: true, sex: 'f', age: 'adult', sleeve: 'none', top: '#f0eee8', bottom: { type: 'skirt', col: '#3f9ab8', len: 9 }, legCol: '#d9a98a', shoes: '#a8684a', hat: { type: 'straw', col: '#e8dca8', col2: '#d9443c' }, speed: 1.1 },
   // ---- a creator the owner knows ("The Sicilian Wanderer", Dario Cascio), as a likeness cameo: bald, a full grey beard under a darker moustache, silver hoops in both ears, ink on the right forearm and the chest,
-  // a stocky build and a big smile; a pale linen shirt open at the collar. He stands filming on his phone (src/wanderer.js). wanderer_tweed is his other look: grey tweed jacket, flat cap, grey tee. Neither is in the crowd.
+  // a stocky build and a big smile; a pale linen shirt open at the collar. He stands filming on his phone (src/jobs/wanderer.js). wanderer_tweed is his other look: grey tweed jacket, flat cap, grey tee. Neither is in the crowd.
   { id: 'wanderer', gen: false, age: 'adult', tw: 14, skin: '#b48c5c', hair: '#9a9894', hairStyle: 'bald', face: { beard: 'full', beardCol: '#8f8d89', mustacheCol: '#2e2a27' }, top: '#c9d8e6', collar: true, sleeve: 'short', ramps: { skin: 'taupe', top: 'sky', bottom: 'white', shoes: 'white', beard: 'white', mustache: 'dark_gray' },
     hoops: true, wandererFace: true, tattoo: '#2f3f52', tattooForearm: true, tattooSide: 'right', chestInk: true, filming: true, bottom: { type: 'trousers', col: '#c9b998' }, shoes: '#ecebe6', speed: 0.9 },
   { id: 'wanderer_tweed', gen: false, age: 'adult', tw: 14, skin: '#b48c5c', hair: '#9a9894', hairStyle: 'bald', face: { beard: 'full', beardCol: '#8f8d89', mustacheCol: '#2e2a27' }, top: '#7b7e82', collar: true, sleeve: 'long', ramps: { skin: 'olive', top: 'slate', shoes: 'white', beard: 'white', mustache: 'dark_gray' },
     hat: { type: 'flatcap', col: '#6d6e70' }, hoops: true, wandererFace: true, filming: true, bottom: { type: 'trousers', col: '#33363b' }, shoes: '#ecebe6', speed: 0.9 },
-  // ---- the founder of the folk group that dances in Piazza Bellini (src/dancers.js), as he made his own driver in the game (the creator's settings he sent, 3 Dec 2026): bald, light skin, a full dark brown beard,
+  // ---- the founder of the folk group that dances in Piazza Bellini (src/streetlife/dancers.js), as he made his own driver in the game (the creator's settings he sent, 3 Dec 2026): bald, light skin, a full dark brown beard,
   // a white t-shirt, navy shorts, black shoes, no glasses. The ramps are the creator's own colour names, so the look is the same. Not in the crowd; he stands among the onlookers of the dance.
   { id: 'founder', gen: false, glasses: false, age: 'adult', sex: 'm', skin: '#e4a47c', hair: '#421603', hairStyle: 'bald', beard: '#421603', top: '#f0eee8', sleeve: 'short', bottom: { type: 'shorts', col: '#322d6a' }, shoes: '#22282a', ramps: { skin: 'light', top: 'white', bottom: 'navy', shoes: 'black', beard: 'dark_brown' }, speed: 1.0 },
   // ---- Shakalab, the Palermo reggae / dancehall crew, as a likeness of each of the four singers in the looks of their 2023-24 press photos (the "Giganti" shoot on a basketball court and the club tour
-  // poster): they perform at the dancehall of src/dancehall.js and dance with the dance poses. Not in the crowd. paint: painters of assets/peds/lpc/extras.js named here (tools/lpc/cast.mjs).
+  // poster): they perform at the dancehall of src/streetlife/dancehall.js and dance with the dance poses. Not in the crowd. paint: painters of assets/peds/lpc/extras.js named here (tools/lpc/cast.mjs).
   // Jahmento: long brown dreadlocks going grey, a grey beard, a yellow hoodie with the hood down, dark trousers, blue trainers
   { id: 'shaka_jahmento', gen: false, dance: true, age: 'adult', sex: 'm', skin: '#cc8665', hair: '#60350f', hairStyle: 'dreads', face: { beard: 'full' }, top: '#d8b03a', sleeve: 'long', bottom: { type: 'trousers', col: '#22243a' }, shoes: '#3a52a8',
     ramps: { skin: 'light', top: 'yellow', bottom: 'charcoal', shoes: 'blue', beard: 'white' }, paint: [['hoodie', 'yellow'], ['greyStreaks', 'light_brown', 'gray']], speed: 1.0 },

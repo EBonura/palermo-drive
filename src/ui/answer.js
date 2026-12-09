@@ -1,9 +1,9 @@
 // The answer control: two buttons side by side, the accept one (the main one) and the refuse one, as on a navigation app's "still there?" prompt. The refuse button carries the time: a fill drains
-// across it, and when it is gone the request is refused, so doing nothing says no. Used by the call card (src/call-card.js, the jobs) and by the tape offer in the player (src/tapes.js).
-// It has no timer of its own: the owner polls update(dt) every frame, as the call card always did. Keys: Q accepts and E refuses (X and LB on a pad, src/gamepad.js taps them in the drive
+// across it, and when it is gone the request is refused, so doing nothing says no. Used by the call card (src/jobs/call-card.js, the jobs) and by the tape offer in the player (src/progress/tapes.js).
+// It has no timer of its own: the owner polls update(dt) every frame, as the call card always did. Keys: Q accepts and E refuses (X and LB on a pad, src/ui/gamepad.js taps them in the drive
 // context); when two of these are up at once the one made with the higher rank takes the keys, the other is answered by tap or click.
 // createAnswer({ T, rank, onPick }) -> { el, show({ yes, no, secs }), retext({ yes, no }), hide(), update(dt) -> 'yes' | 'no' | null, on(), picked() }   ('no': refused, or the time ran out)
-//   onPick(k) is told the moment a button or key chooses; picked() says a choice is waiting for the owner's next update(dt) to take it (the call card uses both as a safety net, src/mission-director.js)
+//   onPick(k) is told the moment a button or key chooses; picked() says a choice is waiting for the owner's next update(dt) to take it (the call card uses both as a safety net, src/jobs/mission-director.js)
 import { esc } from '../core/esc.js';
 import { sfx } from '../audio/sfx.js';
 
@@ -55,7 +55,7 @@ export function createAnswer({ T, rank = 0, onPick }) {
   const drain = () => { no.firstChild.style.transform = `scaleX(${Math.max(0, left / secs)})`; };   // (the fill is rewritten with the words, so it is looked up each time)
   const self = { rank, press: k => { if (on && !said) { said = k; el.classList.add('pick-' + k); onPick?.(k); } } };
   // The buttons answer on PRESS, not on lift (the owner, 8 Dec 2026: "we should always act on press not on lift"; the card sometimes stayed up with its button played). On a phone a click
-  // can go missing: while another finger holds a steering pad the browser may send the second finger's tap no click at all, and the double-tap guard of src/mobile.js cancels the click of
+  // can go missing: while another finger holds a steering pad the browser may send the second finger's tap no click at all, and the double-tap guard of src/ui/mobile.js cancels the click of
   // a tap that lands just after a pad is let go. pointerdown comes for every finger, mouse and pen. The click stays as a fallback (a keyboard Enter on a focused button); press() takes
   // the first answer only, so the click that follows a press is harmless. The touch events stop here so the page's own touch handlers never see this tap.
   for (const [b, k] of [[yes, 'yes'], [no, 'no']]) {
@@ -65,8 +65,8 @@ export function createAnswer({ T, rank = 0, onPick }) {
     b.addEventListener('touchend', e => e.stopPropagation(), { passive: true });
   }
   function retext(o) {
-    yes.setAttribute('aria-label', o.yes); no.setAttribute('aria-label', o.no);   // (a slim button shows a sign, src/tapes.js)
-    yes.innerHTML = `<i class="pdk" data-k="X"></i><span>${esc(o.yes)}</span>`;   // no keyboard key on the button (the owner, 2 Dec 2026); a pad in use shows its own sign (src/pad-icons.js, the owner, 4 Dec)
+    yes.setAttribute('aria-label', o.yes); no.setAttribute('aria-label', o.no);   // (a slim button shows a sign, src/progress/tapes.js)
+    yes.innerHTML = `<i class="pdk" data-k="X"></i><span>${esc(o.yes)}</span>`;   // no keyboard key on the button (the owner, 2 Dec 2026); a pad in use shows its own sign (src/ui/pad-icons.js, the owner, 4 Dec)
     no.innerHTML = `<i class="pa-fill"></i><i class="pdk" data-k="LB" style="position:relative"></i><span>${esc(o.no)}</span>`;
     drain();
   }

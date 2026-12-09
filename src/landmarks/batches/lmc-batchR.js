@@ -1,4 +1,4 @@
-// City landmarks, batch R: six churches that were drawn by the generic builder (src/lmc-churches.js) because no exterior photo had been found. Registered through BATCH_R in src/landmarks-city.js.
+// City landmarks, batch R: six churches that were drawn by the generic builder (src/landmarks/lmc-churches.js) because no exterior photo had been found. Registered through BATCH_R in src/landmarks/landmarks-city.js.
 // Photos were found on Mapillary (street imagery around each footprint) and on two Italian pages. They were only looked at, nothing is copied. Heights and positions along the fronts were read by fitting
 // the camera of a photo to the footprint (computed pose of the Mapillary frame, adjusted on the corners seen in it) and intersecting its rays with the wall planes, so treat them as good to about half a metre.
 // Each church: frame F with the origin on the ground in the middle of the front, +z out of the front, local x along the front (right as seen from outside). Collision is the footprint, plus wall segments round

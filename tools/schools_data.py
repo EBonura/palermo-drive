@@ -1,4 +1,4 @@
-# Step 3 of tools/schools_bake.py: src/schools-data.js and src/schools-ids.js (schools, then the hospitals of step 5).
+# Step 3 of tools/schools_bake.py: src/landmarks/schools-data.js and src/buildings/schools-ids.js (schools, then the hospitals of step 5).
 import json, sys
 s = json.load(open(sys.argv[1])); out = []
 for r in s:
@@ -16,7 +16,7 @@ hdr = ("// Every school, kindergarten, liceo, istituto and university site of th
        "// bh its height, wb its building id, rail the outline runs that get a school railing (not along a building or an OSM fence already drawn), dropF {tile: first points} of the OSM fences along the outline that the railing replaces, osm the first OSM id. Generated: do not edit by hand.\n")
 open(sys.argv[2], 'w').write(hdr + 'export const SCHOOLS = [\n' + ',\n'.join(json.dumps(o, ensure_ascii=False, separators=(',', ':')) for o in out) + '\n];\n')
 
-# the buildings of the school and kindergarten plots, for src/buildings.js (school ground floors)
+# the buildings of the school and kindergarten plots, for src/buildings/buildings.js (school ground floors)
 sites = json.load(open(sys.argv[1]))
 ids = sorted({i for x in sites for i in x['bids'] if x['kind'] != 'uni'} | ({i for x in json.load(open(sys.argv[5])) for i in x['bids']} if len(sys.argv) > 5 else set()))
-open(sys.argv[3], 'w').write("// The world tiles' buildings that stand on a school, kindergarten or hospital plot (src/schools-data.js, tools/schools_bake.py): src/buildings.js gives them school ground floors\n// (windows, doors, blank wall: no shops or garages). Generated: do not edit by hand.\nexport const SCHOOL_IDS = new Set(" + json.dumps(ids, separators=(',', ':')) + ");\n")
+open(sys.argv[3], 'w').write("// The world tiles' buildings that stand on a school, kindergarten or hospital plot (src/landmarks/schools-data.js, tools/schools_bake.py): src/buildings/buildings.js gives them school ground floors\n// (windows, doors, blank wall: no shops or garages). Generated: do not edit by hand.\nexport const SCHOOL_IDS = new Set(" + json.dumps(ids, separators=(',', ':')) + ");\n")

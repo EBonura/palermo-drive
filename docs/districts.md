@@ -1,7 +1,7 @@
 # Districts: what each part of Palermo looks like, and how buildings.js renders it
 
-Zones, palettes and storey tables live in `src/districts.js` (pure data, testable in node). The styles and their textures are in
-`src/buildings.js`. `tools/district-view.html` + `tools/district-shot.sh` render real world tiles on flat ground with nothing else loaded,
+Zones, palettes and storey tables live in `src/city/districts.js` (pure data, testable in node). The styles and their textures are in
+`src/buildings/buildings.js`. `tools/district-view.html` + `tools/district-shot.sh` render real world tiles on flat ground with nothing else loaded,
 which is how every district below was checked: `tools/district-shot.sh out.png "campos=x,y,z&look=x,y,z&tiles=i_j,..."`.
 
 ## How it works

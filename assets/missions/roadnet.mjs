@@ -10,7 +10,7 @@ export const unproj = (x, z) => [LAT0 - z / KZ, LON0 + x / KX];
 export const DRIVE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street']);
 
 // ---- what the game builds, from the same tiles: the street surfaces the car drives on, the building footprints that are solid, the bridge and tunnel decks.
-// The tiles list every OpenStreetMap road, but the game only draws and collides what the street polygons and the footprints say (src/world.js buildRaised, registerPhysics, src/bridges.js).
+// The tiles list every OpenStreetMap road, but the game only draws and collides what the street polygons and the footprints say (src/city/world.js buildRaised, registerPhysics, src/roads/bridges.js).
 // A road in the data that is not on a street surface (no asphalt, paving, pavement or verge under it) or that runs through a building footprint is not a road the car can drive,
 // so the routing network leaves it out (opts.built = false keeps every road).
 export const BUILT = {
@@ -22,7 +22,7 @@ export const BUILT = {
 // Road segments that the tiles show as built but that a drive of the real game showed the lapa cannot follow (tools/route-check/check.mjs --drive): a bend in a lane that is too tight for
 // the car, bridge parapets across the line, a street the footprints run along. Each is one segment of one tile road: its two ends, flat x,z as snap-unbuilt.mjs writes them
 // (one decimal; matched within 0.3 m either way round), and why. BUILT.built() says no to these, so the baked routes (snap-places.mjs, snap-pubs.mjs) and the traffic graph
-// with the runtime guide (src/unbuilt-roads.js, baked by snap-unbuilt.mjs; the graph skips tunnel roads on its own) leave them out. Hand kept: add a line when a check shows another.
+// with the runtime guide (src/roads/unbuilt-roads.js, baked by snap-unbuilt.mjs; the graph skips tunnel roads on its own) leave them out. Hand kept: add a line when a check shows another.
 export const BLOCKED = [
   [168.2, -94.2, 154.6, -102.2, "Salita Sant'Antonio: a tight bend in a 2.8 m street (fare:cat>focacceria, 165,-96)"],
   [300.7, -830.5, 339.2, -751.3, 'Foro Italico bridge: the parapets stand across the line (fare:tx-giardino>foroitalico, 300,-831)'],
@@ -48,7 +48,7 @@ const inPoly = (poly, x, z) => { let c = false; for (const r of poly) if (inRing
 const dRing = (r, x, z) => { let d = 1e9; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const ax = r[j], az = r[j + 1], dx = r[i] - ax, dz = r[i + 1] - az, l2 = dx * dx + dz * dz, u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0; const e = Math.hypot(x - ax - dx * u, z - az - dz * u); if (e < d) d = e; } return d; };
 const bbox = r => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < r.length; i += 2) { if (r[i] < x0) x0 = r[i]; if (r[i] > x1) x1 = r[i]; if (r[i + 1] < z0) z0 = r[i + 1]; if (r[i + 1] > z1) z1 = r[i + 1]; } return [x0, x1, z0, z1]; };
 const TILE = 500, tk = (x, z) => Math.floor(x / TILE) + '_' + Math.floor(z / TILE);
-const HARD_LAYERS = ['asphalt', 'paving', 'raised', 'median', 'verge'];   // the layers of the hard-ground mask in src/world.js buildRaised
+const HARD_LAYERS = ['asphalt', 'paving', 'raised', 'median', 'verge'];   // the layers of the hard-ground mask in src/city/world.js buildRaised
 export function makeGeo() {
   const hardT = new Map(), bldT = new Map(), decks = new Map();
   const geo = {
@@ -60,7 +60,7 @@ export function makeGeo() {
       for (const s of t.structs || []) { const k = s.id; if (!decks.has(k)) decks.set(k, s); }
     },
     hardAt(x, z) { const L = hardT.get(tk(x, z)); if (!L) return false; for (const q of L) if (x >= q.b[0] && x <= q.b[1] && z >= q.b[2] && z <= q.b[3] && inPoly(q.poly, x, z)) return true; return false; },
-    // hard ground as the car sees it: a seam of a few tenths of a metre between street polygons is not off road (src/world.js surfaceAt: within 0.9 m)
+    // hard ground as the car sees it: a seam of a few tenths of a metre between street polygons is not off road (src/city/world.js surfaceAt: within 0.9 m)
     hard(x, z) { return geo.hardAt(x, z) || geo.hardAt(x + 0.9, z) || geo.hardAt(x - 0.9, z) || geo.hardAt(x, z + 0.9) || geo.hardAt(x, z - 0.9); },
     // how far inside a building footprint (outer ring, not a courtyard hole) the point is; 0 when it is not in one
     depthAt(x, z) { const L = bldT.get(tk(x, z)); if (!L) return 0; for (const q of L) if (x >= q.b[0] && x <= q.b[1] && z >= q.b[2] && z <= q.b[3] && inRing(q.p, x, z) && !q.holes.some(h => inRing(h, x, z))) return Math.min(dRing(q.p, x, z), ...q.holes.map(h => dRing(h, x, z))); return 0; },
@@ -114,7 +114,7 @@ export function loadNet(opts = {}) {   // opts.extra: a RegExp of street names t
 export function snap(net, x, z, opts = {}) {
   let best = null, bd = Infinity;
   for (const e of net.edges) {
-    if (!opts.anyComp && !net.main(e.a)) continue;   // opts.anyComp: also the roads of a piece of the network that the built roads cut off from the city (Via Bellolampo, src/event-places.js DUMP)
+    if (!opts.anyComp && !net.main(e.a)) continue;   // opts.anyComp: also the roads of a piece of the network that the built roads cut off from the city (Via Bellolampo, src/events/event-places.js DUMP)
     const nm = e.r.n || '';
     if (opts.name && !nm.includes(opts.name)) continue;
     const A = net.nodes[e.a], B = net.nodes[e.b], dx = B[0] - A[0], dz = B[1] - A[1], l2 = dx * dx + dz * dz;

@@ -2,7 +2,7 @@
 <style>body{margin:0;background:#1a1216;font:600 15px system-ui,sans-serif;color:#fff}canvas{display:block}</style>
 <canvas id="c"></canvas>
 <script type="module">
-// A sheet of the map icons (src/map-icons.js) beside the marks the minimap draws today, for a look before they are wired in. Open through tools/map-icons-sheet.mjs.
+// A sheet of the map icons (src/ui/map-icons.js) beside the marks the minimap draws today, for a look before they are wired in. Open through tools/map-icons-sheet.mjs.
 import { drawIcon } from '../src/ui/map-icons.js';
 const ROWS = [   // name, kind, options, the old minimap mark [shape, colour, size] or null
   ['Fare (caller)', 'fare', {}, ['dot', '#ff3d9a', 6]], ['Urgent fare (caller)', 'urgent', {}, ['dot', '#ff4a3a', 6]], ['Food job (caller)', 'food', {}, ['dot', '#ffd24a', 6]],
@@ -15,7 +15,7 @@ const ROWS = [   // name, kind, options, the old minimap mark [shape, colour, si
   ['Where to go now', 'target', { color: '#ffd24a' }, ['target', '#ffd24a', 8]], ['SUCA tag', 'suca', {}, ['cross', '#ff4fd8', 3.5]], ['Another player', 'player', {}, ['ring', '#00c8f0', 5]],
   ['Tape', 'tape', {}, ['diamond', '#ffb347', 4]], ['Tape, collected (big map)', 'tape', { found: true }, null],
 ];
-function old(g, x, y, r, shape, color) {   // the marks of src/minimap.js as they are now
+function old(g, x, y, r, shape, color) {   // the marks of src/ui/minimap.js as they are now
   g.fillStyle = color; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath();
   if (shape === 'diamond') { g.moveTo(x, y - r * 1.2); g.lineTo(x + r, y); g.lineTo(x, y + r * 1.2); g.lineTo(x - r, y); g.closePath(); }
   else if (shape === 'triangle') { g.moveTo(x, y - r * 1.2); g.lineTo(x + r * 1.1, y + r * 0.9); g.lineTo(x - r * 1.1, y + r * 0.9); g.closePath(); }

@@ -1,4 +1,4 @@
-// Builds what the driver creator ("Il tuo autista", src/driver-compose.js) needs in the browser: assets/peds/lpc/driver/driver.json (the options, which LPC layers each one stacks, the colour
+// Builds what the driver creator ("Il tuo autista", src/garage/driver-compose.js) needs in the browser: assets/peds/lpc/driver/driver.json (the options, which LPC layers each one stacks, the colour
 // ramps) and a copy of exactly those layer sheets, idle, walk and sit (the layers are the generator's art, see CREDITS.md and LICENSE.md of assets/peds/lpc). The layers are fetched by the
 // game one by one, when the Garage's driver screen needs them. node tools/lpc/driver.mjs   (downloads missing layers from the pinned generator commit, as build.mjs does)
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';

@@ -1,6 +1,6 @@
 // Street clutter on the facades, built in code like every other piece of the city: split air-conditioner units, satellite dishes, potted plants and washing.
-// src/buildings.js calls these while it emits a wall's balconies and bays; they write into the same merged buffers (GB: gb the opaque mesh, rb the
-// alpha-tested one of the railings), so the clutter costs no draw call of its own. Pictures come from the atlas tile 'kit' (src/clutter-kit.js).
+// src/buildings/buildings.js calls these while it emits a wall's balconies and bays; they write into the same merged buffers (GB: gb the opaque mesh, rb the
+// alpha-tested one of the railings), so the clutter costs no draw call of its own. Pictures come from the atlas tile 'kit' (src/buildings/clutter-kit.js).
 // A wall frame F = { ux, uz } along the wall (left to right as the viewer reads it) and { nx, nz } out of it. Positions are world metres.
 // Triangles: AC unit 8 on a slab, 12 hung; dish 8; pot 2 + 2 (leaves); washing 2 per 1.1 m.
 // ?clutter=off leaves it all out (for comparing).

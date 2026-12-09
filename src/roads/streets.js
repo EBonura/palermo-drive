@@ -1,5 +1,5 @@
 // Street surfaces: asphalt, stone paving, raised sidewalks with curbs, road verges, grass, sand and water, draped on the terrain.
-// Moved out of main.js so the centro map (D.streets) and the streamed world tiles (src/world.js) build the same way.
+// Moved out of main.js so the centro map (D.streets) and the streamed world tiles (src/city/world.js) build the same way.
 // buildStreets(streets, opts) returns a Group; streetsIter is the same thing as a generator that yields every few polygons,
 // so the world streamer can spread a tile over several frames.
 import { surfStreet } from '../render/city-surface.js';
@@ -17,7 +17,7 @@ export const CURB = 0.15;
 export const TEX = {
   asphalt: canvasTex(512, (g, S) => {
     // Palermo asphalt is sun-bleached, never black (style guide: base #7e7c76). Repair patches and cracks are not painted here: this tile repeats every 6 m, so anything
-    // drawn on it comes back as a grid of equal shapes (src/roadwear.js lays the patches and cracks, each in its own place).
+    // drawn on it comes back as a grid of equal shapes (src/roads/roadwear.js lays the patches and cracks, each in its own place).
     g.fillStyle = '#7e7c76'; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 12; i++) { // stains
       g.fillStyle = `rgba(${Math.random() < 0.6 ? '70,68,64' : '150,147,138'},${rnd(0.08, 0.2)})`;
@@ -146,10 +146,10 @@ export const TEX = {
 
 // ---------- the historic centre keeps its slabs, the rest of the city does not ----------
 // The Comune's pavement and plaza polygons are wide in the outskirts where a pavement is really a hard shoulder, a forecourt, a car park or a lot (photos at Via Messina Marine, Via Ciaculli, Via Oreto: rough asphalt,
-// dirt and weeds, never a pale slab plain). The terrain's inferred ground (src/world.js) keeps its slabs inside HIST_R0 of the Quattro Canti (the old town, the 19th century grid, Politeama, Via della Liberta, Notarbartolo) and fades to yard by HIST_R1.
+// dirt and weeds, never a pale slab plain). The terrain's inferred ground (src/city/world.js) keeps its slabs inside HIST_R0 of the Quattro Canti (the old town, the 19th century grid, Politeama, Via della Liberta, Notarbartolo) and fades to yard by HIST_R1.
 // A raised polygon of the streets beyond OLD_R is drawn with TEX.yard when all of this holds: its mean width (2 area / perimeter, the cuts along the 62.5 m chunk grid not counted) is YARD_WIDTH.raised or more (a paving
 // polygon: YARD_WIDTH.paving), few walls stand within 45 m of it (opts.density: a wide pavement in front of a row of buildings is a pavement), and it is not a kerbed island between two carriageways (kerbs all round it
-// and under ISLAND_WIDTH wide: the median of Viale Regione Siciliana, su09). Mondello (the garden region, src/gardens.js) is left alone: its piazza and promenade are real. The terrain does the same with its own inferred paving (src/world.js).
+// and under ISLAND_WIDTH wide: the median of Viale Regione Siciliana, su09). Mondello (the garden region, src/city/gardens.js) is left alone: its piazza and promenade are real. The terrain does the same with its own inferred paving (src/city/world.js).
 export const HIST_R0 = 2200, HIST_R1 = 3000;
 export const histW = (x, z) => { const t = Math.min(1, Math.max(0, (Math.hypot(x, z) - HIST_R0) / (HIST_R1 - HIST_R0))); return 1 - t * t * (3 - 2 * t); };
 const YARD_WIDTH = { raised: 4.6, paving: 9 }, ISLAND_WIDTH = 6.5, SPARSE = 0.10, OLD_R = 1800;   // OLD_R: inside it every polygon keeps its slabs
@@ -168,7 +168,7 @@ function nearCurb(g, x, z) {
   return false;
 }
 const isCut = (ax, az, bx, bz) => (Math.abs(ax - bx) < 0.2 && Math.abs(ax - Math.round(ax / CHUNK_M) * CHUNK_M) < 0.2) || (Math.abs(az - bz) < 0.2 && Math.abs(az - Math.round(az / CHUNK_M) * CHUNK_M) < 0.2);
-// A pavement polygon (its outer ring) along a fast road (src/expressway.js fastIndex): half of its corners within FAST_PAVE m of the carriageway's edge and nearer to it than to any other road
+// A pavement polygon (its outer ring) along a fast road (src/roads/expressway.js fastIndex): half of its corners within FAST_PAVE m of the carriageway's edge and nearer to it than to any other road
 const FAST_PAVE = 9;
 const besideFast = (fi, ring) => {
   const n = ring.length >> 1, st = Math.max(1, Math.floor(n / 16)); let k = 0, hit = 0;
@@ -178,7 +178,7 @@ const besideFast = (fi, ring) => {
 function isYard(poly, minWidth, ctx) {
   const r0 = poly[0], x0 = r0[0], z0 = r0[1];
   if (Math.hypot(x0, z0) < OLD_R || (x0 > GR.x0 && x0 < GR.x1 && z0 > GR.z0 && z0 < GR.z1) || (x0 > PORT.x0 && x0 < PORT.x1 && z0 > PORT.z0 && z0 < PORT.z1)) return false;
-  if (ctx.fast && besideFast(ctx.fast, r0)) return true;   // along a fast road (a lane only where nothing is built beside it, src/road-class.js) the pavement is a hard shoulder of the real ground, never slabs
+  if (ctx.fast && besideFast(ctx.fast, r0)) return true;   // along a fast road (a lane only where nothing is built beside it, src/roads/road-class.js) the pavement is a hard shoulder of the real ground, never slabs
   let a = 0, per = 0;
   for (let k = 0; k < poly.length; k++) {
     const r = poly[k], n = r.length >> 1; let s = 0;
@@ -218,7 +218,7 @@ const FLAT_TOL = 0.04, SPLIT_ANYWAY = 40;
 // 18 m cap says: a road that climbs and turns (a hairpin, a gully crossing) otherwise gets a long triangle that cuts across the bench, banked
 // by metres and hanging off the ground the car drives on. Everywhere else the gate above is unchanged.
 const FINE_MIN = 5, FINE_TOL = 0.1;
-let GROUND = groundY, FINE = false;   // set per streetsIter call: the ground to drape on (a tile's own, see src/world.js groundFor) and the fine split above
+let GROUND = groundY, FINE = false;   // set per streetsIter call: the ground to drape on (a tile's own, see src/city/world.js groundFor) and the fine split above
 function bends(a, b, c, tol = FLAT_TOL) {
   const ga = GROUND(a.x, a.y), gb = GROUND(b.x, b.y), gc = GROUND(c.x, c.y);
   return Math.abs(GROUND((a.x + b.x) / 2, (a.y + b.y) / 2) - (ga + gb) / 2) > tol
@@ -243,7 +243,7 @@ function drape(buf, a, b, c, lift, col, m, max, depth = 0) {
   for (const p of [a, b, c]) buf.v(p.x, GROUND(p.x, p.y) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, ROT ? (ROT[0] * p.x + ROT[1] * p.y) / m : p.x / m, ROT ? (ROT[0] * p.y - ROT[1] * p.x) / m : p.y / m);
 }
 let NUDGE = false;
-// drape a triangle, split first along the walls of any tunnel cutting it crosses (src/bridges.js cutPieces): draped whole it hung from the top of the wall to the floor
+// drape a triangle, split first along the walls of any tunnel cutting it crosses (src/roads/bridges.js cutPieces): draped whole it hung from the top of the wall to the floor
 function drapeCut(buf, a, b, c, lift, col, m, max) {
   const pc = hooks.cutPieces ? hooks.cutPieces(a.x, a.y, b.x, b.y, c.x, c.y) : null;
   if (!pc) { drape(buf, a, b, c, lift, col, m, max); return; }
@@ -252,7 +252,7 @@ function drapeCut(buf, a, b, c, lift, col, m, max) {
   NUDGE = false;
 }
 // The pavement's slabs lie square to the road: a raised triangle's uvs are turned to the direction of the kerb nearest its middle (ROT: cos, sin of that turn;
-// a square grid, so the turn is taken within a quarter turn, in steps of 5 degrees so that neighbours along a straight kerb agree). src/city-surface.js reads the slabs' picture with these uvs.
+// a square grid, so the turn is taken within a quarter turn, in steps of 5 degrees so that neighbours along a straight kerb agree). src/render/city-surface.js reads the slabs' picture with these uvs.
 let ROT = null;
 function kerbDirs(curbs) {   // the kerb lines' segments in 6 m cells: [ax, az, bx, bz]
   const g = new Map();
@@ -270,7 +270,7 @@ function kerbTurn(g, x, z, period = Math.PI / 2) {   // period: a quarter turn f
   const Q = period, S5 = Math.PI / 36; th = Math.round((((th % Q) + Q) % Q) / S5) * S5;
   return th ? [Math.cos(th), Math.sin(th)] : null;
 }
-let TINT = null;   // opts.tint(layer) -> (x, z) -> THREE.Color: the colours of the orthophotos relative to the layer's own texture (tile.gt, src/world.js)
+let TINT = null;   // opts.tint(layer) -> (x, z) -> THREE.Color: the colours of the orthophotos relative to the layer's own texture (tile.gt, src/city/world.js)
 export const LAYERS = { asphalt: 0.0, paving: 0.01, sand: 0.005, verge: 0.004, water: -0.25, raised: CURB, median: CURB, green: CURB + 0.01 };
 // World tiles are seen from far away: pull each layer towards the camera in depth so 0.15 m of lift doesn't z-fight at 1 km.
 const POLY_OFFSET = { asphalt: [-2, -2], sand: [-1, -1], verge: [-1, -1], paving: [-3, -3], water: [0, 0], raised: [-4, -4], median: [-4, -4], green: [-5, -5], yard: [-4, -4] };
@@ -285,8 +285,8 @@ function layerMaterial(layer, offset) {
     ? new THREE.MeshStandardMaterial({ color: '#2a6f8c', roughness: 0.1 })
     : new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: layer === 'asphalt' ? 0.85 : 0.95 });
   if (layer === 'yard') mat.color.setRGB(1.8, 1.78, 1.72);   // the texture is drawn dark so it can hold dark cracks; this brings the dust and asphalt to the grey of the photos
-  if (offset && layer === 'raised') gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/gardens.js
-  surfStreet(mat, layer, tex && tex.metres);   // patches, slabs and polished balate (src/city-surface.js)
+  if (offset && layer === 'raised') gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/city/gardens.js
+  surfStreet(mat, layer, tex && tex.metres);   // patches, slabs and polished balate (src/render/city-surface.js)
   if (offset) { const [f, u] = POLY_OFFSET[layer]; mat.polygonOffset = true; mat.polygonOffsetFactor = f; mat.polygonOffsetUnits = u; }
   matCache.set(key, mat);
   return mat;
@@ -360,7 +360,7 @@ export function* streetsIter(streets, group, opts = {}) {
     }
     if (curb.n) {
       curbMat = curbMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-      curbMat.userData.detailLayer = 8;   // the kerb stones' picture (src/detail-tex.js DL.kerb)
+      curbMat.userData.detailLayer = 8;   // the kerb stones' picture (src/render/detail-tex.js DL.kerb)
       curbMat.polygonOffset = true; curbMat.polygonOffsetFactor = -6; curbMat.polygonOffsetUnits = -6;   // the stone's top shows as a band of its own between the pavement's slabs and the road (the raised layer is pulled -4)
       const curbMesh = curb.mesh(curbMat);
       weld(curbMesh.geometry);
@@ -387,7 +387,7 @@ export function buildStreets(streets, opts) {
 //   * the pattern of Palermo's dashed lines, measured on the photographs: a 2.2 m dash every 6 m (the game used 3 m every 9);
 //   * the OSM class, width (cw), lanes (l), one-way (o), maxspeed (ms) and junction of the baked road; the traffic signals of the tile's props (a stop line before each);
 //   * on the fast roads (motorway, trunk, the primary carriageways of Viale Regione Siciliana, their slip roads) the edge of the real asphalt (an exact raster of the tile's asphalt,
-//     like src/roadwear.js uses): the edge lines stand 1.3 m inside it and the lanes divide what is between, so the paint follows a road the baked width understates;
+//     like src/roads/roadwear.js uses): the edge lines stand 1.3 m inside it and the lanes divide what is between, so the paint follows a road the baked width understates;
 //   * the dashes stop where another road crosses or joins (junctions stay clear); the last 15 m of a dashed centre line before one is solid (the approach line).
 // Design values, not data: the 1.3 m shoulder, the 15 m approach, the 6.5 m stop line setback, the hatching of the gores. Not in the tiles, so not painted: cycle lanes, bus lanes and
 // parking bays (OSM tags them on a few dozen ways here, mostly as "no"), stop signs (props do not carry highway=stop), the hatched areas beside the tram (no polygon for them).
@@ -401,11 +401,11 @@ const TOWNS = new Set(['villabate', 'belmonte', 'capaci']);   // towns outside P
 const UNLINED = new Set(['residential', 'living_street']);   // no lane paint unless OSM maps lanes (see bareStreet)
 const DASH = 2.2, PERIOD = 5.9, SAMPLE = 1.2, APPROACH = 15, STOP_BACK = 6.5, ARROW_BACK = 9, SHOULDER_IN = 1.3, THIN = 4.8;
 const NOEXP = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noexpressway');
-const fastRoad = isFastRoad;   // (src/road-class.js: the motorways, the expressways and their slip roads, and the Viale's carriageways whatever the data says their class is)
+const fastRoad = isFastRoad;   // (src/roads/road-class.js: the motorways, the expressways and their slip roads, and the Viale's carriageways whatever the data says their class is)
 let paintMat = null;
 
 // The zebra across the mouth of a side street on a main road (zw18, Via Bronte at Via Castellana; the survey's "a zebra at the corner" all over the west), just past the flare of
-// its mouth. Decided here, before the paint, so the paint leaves it clear and puts the side street's stop line beside it; src/props.js draws the stripes (tile.sideZebras).
+// its mouth. Decided here, before the paint, so the paint leaves it clear and puts the side street's stop line beside it; src/props/props.js draws the stripes (tile.sideZebras).
 // A side street that ends on a main road running through is a junction of two ways and three arms. Its own random stream, seeded by the tile, so these change nothing else.
 // tile: { streets, buildings, crossings (the tile's OSM crossing items), raised(x, z), seed }. Returns [{ x, z, tx, tz, e1, e2, jx, jz, ri, inbound, oneway }]: the centre,
 // (tx, tz) along the side street away from the junction, e1 / e2 the asphalt either side ((-tz, tx) and back), the junction, the road, and whether traffic arrives along it.
@@ -414,10 +414,10 @@ const ZB_DRIVE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'r
 export function* sideZebrasIter(roads, tile) {
   const st = tile && tile.streets, out = [];
   if (!st || !st.aoi || !st.asphalt || !st.asphalt.length) return out;
-  const road = yield* rasterMaskIter([st.asphalt], st.aoi, 2);   // (the mask the paint and src/props.js use: made once)
+  const road = yield* rasterMaskIter([st.asphalt], st.aoi, 2);   // (the mask the paint and src/props/props.js use: made once)
   const [x0, z0, x1, z1] = st.aoi, inBounds = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1, hyp = (a, b) => Math.sqrt(a * a + b * b);
   const march = (cx, cz, nx, nz, maxd) => { let d = 0; for (let s = 0.3; s <= maxd; s += 0.3) { if (!road(cx + nx * s, cz + nz * s)) break; d = s; } return d; };
-  // how built-up a spot is (src/props.js builtUp: the share of the 120 m square round it covered by the tile's buildings)
+  // how built-up a spot is (src/props/props.js builtUp: the share of the 120 m square round it covered by the tile's buildings)
   const BU = 40, bCov = new Map();
   for (const b of tile.buildings || []) {
     const q = pairs(b.p); let a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9;
@@ -431,7 +431,7 @@ export function* sideZebrasIter(roads, tile) {
     return Math.max(0, Math.min(1, (a / (9 * BU * BU * Math.max(0.35, fx * fz)) - 0.05) / 0.1));
   };
   const raised = tile.raised || (() => false);
-  // the junctions, in the order src/props.js finds them
+  // the junctions, in the order src/props/props.js finds them
   const juncs = new Map();
   roads.forEach((r, ri) => {
     if (!ZB_DRIVE.has(r.k)) return;
@@ -475,7 +475,7 @@ export function* sideZebrasIter(roads, tile) {
   return out;
 }
 
-// roads: tile roads[]; crossings: tile props items (k 'crossing', x, z); skip(x, z) -> true where something else already paints the road (the centro, src/roadwear.js);
+// roads: tile roads[]; crossings: tile props items (k 'crossing', x, z); skip(x, z) -> true where something else already paints the road (the centro, src/roads/roadwear.js);
 // tile: { streets, signals, zebras } for the asphalt raster, the traffic signals and the side-street zebras (sideZebrasIter) (all optional). Returns a Group (or null when there is nothing to paint).
 export function* roadMarksIter(roads, crossings, skip, tile) {
   const cell = 24, grid = new Map(), segs = [];
@@ -532,7 +532,7 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
   };
   const mappedArrow = (x, z) => ((tile && tile.laneMarks) || []).some(m => m.k === 'arrow' && Math.hypot(m.x - x, m.z - z) < 40);
   const mask = tile && tile.streets && tile.streets.aoi && !NOEXP && roads.some(fastRoad) ? yield* rasterMaskIter([tile.streets.asphalt || []], tile.streets.aoi, 2) : null;
-  // the same asphalt mask (src/props.js asks for it next, so it is made once) for the width of the ordinary streets: see `thin` below
+  // the same asphalt mask (src/props/props.js asks for it next, so it is made once) for the width of the ordinary streets: see `thin` below
   const amask = mask || (tile && tile.streets && tile.streets.aoi && tile.streets.asphalt && tile.streets.asphalt.length ? yield* rasterMaskIter([tile.streets.asphalt], tile.streets.aoi, 2) : null);
   let seed = 12345; const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   // The zebras on the tile's roads: mapped crossings and the side streets' (tile.zebras), all painted by the props tile stage. No line runs through one: the lines stop
@@ -578,7 +578,7 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     }
     if (S.length < 3) continue;
     const m = S.length, hwr = w / 2, lane = isLane(r), fastOpen = lane ? S.map(s => !builtAt(s.x, s.z)) : null;   // fastOpen: where a lane is a fast road (nothing built beside it)
-    // the centro is left to src/roadwear.js, except its through roads (Via Roma, Via Maqueda's car stretch, Corso Tukory, Via Lincoln: a 2014-2026 photo of Via Roma shows dashed
+    // the centro is left to src/roads/roadwear.js, except its through roads (Via Roma, Via Maqueda's car stretch, Corso Tukory, Via Lincoln: a 2014-2026 photo of Via Roma shows dashed
     // white lane lines and edge lines, which roadwear never paints), so a main road at least 7.5 m wide keeps its lines there
     const centroMain = CENTRO_MAIN.has(r.k) && (r.cw || r.w || 0) >= 7.5;
     const blocked = S.map(s => (skip && !centroMain && skip(s.x, s.z)) || !clear(s.x, s.z, id, hwr + 2.2) || zebraAt(s.x, s.z) !== null);   // (a junction, the centro or a zebra)

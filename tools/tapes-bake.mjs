@@ -1,7 +1,7 @@
-// Bakes the road point of every cassette tape (src/tapes.js) into src/tapes-data.js, so every player finds a tape in the same spot:
+// Bakes the road point of every cassette tape (src/progress/tapes.js) into src/progress/tapes-data.js, so every player finds a tape in the same spot:
 //   node tools/tapes-bake.mjs            bake: writes x, z (game metres, 0.1 m) next to each tape's place lat/lon and prints the street and the distance from the place
-//   node tools/tapes-bake.mjs --check    only check that src/tapes-data.js still matches the tiles (exit 1 if a baked point moved)
-// Works offline from world/tiles: it builds the game's own traffic graph (src/traffic-graph.js) from the tiles round each place (the 3 x 3 tiles) and takes, in TAPES order,
+//   node tools/tapes-bake.mjs --check    only check that src/progress/tapes-data.js still matches the tiles (exit 1 if a baked point moved)
+// Works offline from world/tiles: it builds the game's own traffic graph (src/traffic/traffic-graph.js) from the tiles round each place (the 3 x 3 tiles) and takes, in TAPES order,
 // the drivable node (one on a street a car really drives: residential or bigger, no pedestrian street, service lane or alley) nearest the place that is at least MIN_GAP from the tapes before it. Run it again after a tile rebake.
 // Needs tools/build/node_modules (three.js).
 import { register } from 'node:module';

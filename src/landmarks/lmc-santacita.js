@@ -1,4 +1,4 @@
-// City landmark: the Chiesa di Santa Cita (Via Squarcialupo, Palermo). Registered in src/landmarks-city.js.
+// City landmark: the Chiesa di Santa Cita (Via Squarcialupo, Palermo). Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w49790462. Frame F: origin on the ground in the middle of the front, +z out of the front (south onto Via Squarcialupo), local x along the front.
 // The front is the 30.3 m run of the outline that stands at z = -2.3 in the automatic detector's frame (the other 20 m run, 2.5 m further out, is the annexe to the west and stays a plain body).
 // Reference photos (Wikimedia Commons, looked at, nothing copied): Palermo-Santa-Cita-bjs2007-01.jpg (the whole front, from the left); Via Squarcialupo, Palermo 2026.jpg (the front in the street, from the west).

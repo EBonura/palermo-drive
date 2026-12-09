@@ -1,4 +1,4 @@
-// The University campus of Viale delle Scienze: the F-104 outside Ingegneria, the building of the "Costanza" reactor and the bar kiosk facing Lettere. Registered through UNI in src/landmarks-city.js;
+// The University campus of Viale delle Scienze: the F-104 outside Ingegneria, the building of the "Costanza" reactor and the bar kiosk facing Lettere. Registered through UNI in src/landmarks/landmarks-city.js;
 // the white fronts of Ingegneria are specs in assets/facades/specs.js. Photos and the orthophoto were only looked at, nothing is copied.
 // F-104: Commons "F-104-dario.JPG"; balarm.it "Un aereo in facoltà" (almost 17 m long, 7 m span, on a 4 m steel trestle); place and heading from the Regione Siciliana orthophoto (SITR 2012-13).
 // Reactor: Commons "Edificio che contiene il reattore Costanza": a faceted drum, buff ribs at the corners, a band of glass blocks under the eaves, a low faceted roof, an iron fence. Footprint w44331837.

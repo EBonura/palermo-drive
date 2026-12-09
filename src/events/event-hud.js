@@ -1,4 +1,4 @@
-// The overlay of the free-roam events (src/missions.js and its event-*.js modules, src/races.js): one small card at the top centre of two or three short lines (what it is and the time, what to do with its count, the place or distance, and a thin progress bar along its bottom edge), a big countdown, short lines one at a time and a results panel. They stand in the HUD's zones (src/hud.js).
+// The overlay of the free-roam events (src/events/missions.js and its event-*.js modules, src/events/races.js): one small card at the top centre of two or three short lines (what it is and the time, what to do with its count, the place or distance, and a thin progress bar along its bottom edge), a big countdown, short lines one at a time and a results panel. They stand in the HUD's zones (src/ui/hud.js).
 // createEventHud({ camera, car, groundY }) -> { set(o), clear(), count(big, sub), toast(text, sub, neg), result(html, secs), burst(), update(dt) }
 //   set({ label, title, sub, time (string), low (bool), frac (0..1 or null), target ({x, z} for the arrow at the edge of the screen or null), ledger ([text or { t, neg }, ...]) })   neg: drawn red
 //   While there is a target that is behind the camera or off the screen, an arrow at the edge of the screen points the way to it, with the distance (.ev-edge).
@@ -24,7 +24,7 @@ const CSS = `
 .ev-bar i { display: block; height: 100%; width: 100%; transform-origin: left; border-radius: 2px; background: linear-gradient(90deg, #f5a9c9, #e8559a); }
 .ev-bar.low i { background: #ff4a3a; } .ev-bar.off { display: none; }
 .ev-card:has(.ev-bar.off) { padding-bottom: 6px; }
-.ev-ledger .neg, .ev-result .neg { color: #ff5a4a; }   /* money below zero (the wallet in debt, src/event-penna.js) */
+.ev-ledger .neg, .ev-result .neg { color: #ff5a4a; }   /* money below zero (the wallet in debt, src/events/event-penna.js) */
 .ev-ledger { margin: 3px 0 0 10px; display: flex; gap: 8px; align-items: baseline; font-weight: 700; font-size: 11px; letter-spacing: .1em; color: #ffd1e6; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
 .ev-toasts { pointer-events: none; display: flex; flex-direction: column; align-items: center; }
 .ev-toasts:empty { display: none; }
@@ -92,7 +92,7 @@ export function createEventHud({ camera, car, groundY }) {
   let shown = false; const show = on => { if (on !== shown) { shown = on; root.classList.toggle('on', on); } };   // set() is called on every frame of a mission, and classList.add writes the attribute again even when the class is there
   const setEdge = on => { if (on !== edgeOn) { edgeOn = on; edge.classList.toggle('on', on); } };   // a class write every frame restyles the page even when nothing changes
   // the arrow at the edge of the screen: where the target is in the camera's own frame (x right, y up, the view down -z); on the screen it needs no arrow, off it or behind it the arrow sits where the
-  // direction to it meets the border of the free part of the screen: inside the zones of src/hud.js (the columns left and right, the card on top, the gauges below) and the touch pads
+  // direction to it meets the border of the free part of the screen: inside the zones of src/ui/hud.js (the columns left and right, the card on top, the gauges below) and the touch pads
   function edgeArrow() {
     const W = vp.w, H = vp.h, touch = document.documentElement.classList.contains('touch'), top = 124, bot = touch ? Math.max(top + 60, H - 150) : H - 110, mx = touch ? Math.max(200, W * 0.27) : Math.min(232, W * 0.2);
     _p.set(target.x, (groundY ? groundY(target.x, target.z) : car.y || 0) + 1.5, target.z).applyMatrix4(camera.matrixWorldInverse);
@@ -122,7 +122,7 @@ export function createEventHud({ camera, car, groundY }) {
   }
   function nextLine() { const m = lineQ.shift(); if (m) showLine(m.text, m.sub, m.neg, m.ms); else { live = null; toasts.innerHTML = ''; } }
 
-  addEventListener('pd-toast', e => { const d = e.detail || {}; api.toast(d.text, d.sub, d.neg, d.ms); });   // other modules (src/danger.js) show a toast without owning the HUD
+  addEventListener('pd-toast', e => { const d = e.detail || {}; api.toast(d.text, d.sub, d.neg, d.ms); });   // other modules (src/city/danger.js) show a toast without owning the HUD
 
   const api = {
     // text is written only when it changed (called a few times per second at most)
@@ -137,7 +137,7 @@ export function createEventHud({ camera, car, groundY }) {
       if (o.frac != null) elBarI.style.transform = `scaleX(${Math.min(1, Math.max(0, o.frac)).toFixed(3)})`;
       put(elLedger, o.ledger ? o.ledger.map(t => typeof t === 'object' ? `<span${t.neg ? ' class="neg"' : ''}>${esc(t.t)}</span>` : `<span>${esc(t)}</span>`).join('') : '', true);
     },
-    // the leash (src/missions.js): a red banner while the lapa is too far from the mission area, with the seconds left; leash(false) hides it
+    // the leash (src/events/missions.js): a red banner while the lapa is too far from the mission area, with the seconds left; leash(false) hides it
     leash(on, big, sub) { if (!on) { leashEl.classList.remove('on'); return; } if (leashB.textContent !== big) leashB.textContent = big; if (leashS.textContent !== sub) leashS.textContent = sub; leashEl.classList.add('on'); },
     hide() { show(false); setEdge(false); target = null; cache = ''; },
     clear() { show(false); leashEl.classList.remove('on'); setEdge(false); target = null; cache = ''; result.classList.remove('on'); count.classList.remove('on'); resultT = 0; },   // the queue of lines runs out by itself
@@ -166,7 +166,7 @@ export function createEventHud({ camera, car, groundY }) {
     update(dt) {
       if (resultT > 0 && (resultT -= dt) <= 0) result.classList.remove('on');
       if (countT > 0 && (countT -= dt) <= 0) count.classList.remove('on');
-      if (!target || document.documentElement.classList.contains('pd-routed')) setEdge(false); else edgeArrow();   // with a route shown (src/turn-sign.js) an arrow straight at the target would say something else
+      if (!target || document.documentElement.classList.contains('pd-routed')) setEdge(false); else edgeArrow();   // with a route shown (src/guide/turn-sign.js) an arrow straight at the target would say something else
     },
   };
   return api;

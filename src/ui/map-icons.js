@@ -1,4 +1,4 @@
-// The icons of the two maps, drawn once: the round minimap (src/minimap.js) and the big map (src/startmap.js) both call drawIcon, so a
+// The icons of the two maps, drawn once: the round minimap (src/ui/minimap.js) and the big map (src/ui/startmap.js) both call drawIcon, so a
 // thing looks the same on both. An icon is a coloured chip with a dark edge and a dark picture on it. At the size of a phone's minimap
 // only the chip's shape and colour can be read, so those carry the meaning; the picture is for the big map and the larger minimaps.
 //
@@ -14,10 +14,10 @@
 //   small dot       a SUCA or 800A wall tag on the big map (tagS, tag8): tiny and quiet (the owner, 9 Dec 2026), grey and faint once collected
 //   ring            another player
 //   cassette        a tape (grey and faint once collected)
-//   tree            a memorial tree: the Albero Falcone and the D'Amelio olive (src/albero-falcone.js), sage green, quiet
+//   tree            a memorial tree: the Albero Falcone and the D'Amelio olive (src/landmarks/albero-falcone.js), sage green, quiet
 //   stele           a memorial stone or plaque (Circonvallazione, Capaci, via Carini): a slab on a base, stone grey, quiet
-//   gold pin + flag the player's own pin (src/map-pin.js): the only teardrop, always gold
-//   schoolhouse     a school or kindergarten (src/lmc-schools.js): a chip with a pitched roof, an open book on it, school blue
+//   gold pin + flag the player's own pin (src/guide/map-pin.js): the only teardrop, always gold
+//   schoolhouse     a school or kindergarten (src/landmarks/lmc-schools.js): a chip with a pitched roof, an open book on it, school blue
 //
 //   drawIcon(g, kind, x, y, r, { color, found, night, on })   centred on (x, y); r is half the icon's height in the canvas's own units
 
@@ -68,7 +68,7 @@ export function drawIcon(g, kind, x, y, r, o = {}) {
     g.beginPath(); g.rect(-12, -8, 24, 16); g.fill(); g.stroke();
     g.fillStyle = o.found ? '#e6e1dc' : '#fff3d6'; g.fillRect(-9.5, -5.5, 19, 5);
     g.fillStyle = INK; for (const d of [-1, 1]) { g.beginPath(); g.arc(d * 5.3, 3.2, 2.6, 0, 7); g.fill(); }
-  } else if (kind === 'tagS' || kind === 'tag8') {   // the wall tags on the big map (src/startmap.js): a small dot
+  } else if (kind === 'tagS' || kind === 'tag8') {   // the wall tags on the big map (src/ui/startmap.js): a small dot
     if (o.found) { g.globalAlpha *= 0.5; g.fillStyle = '#9d9499'; }
     g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); g.lineWidth = Math.max(1.6, 1 / s); g.stroke();
   } else if (kind === 'suca') {

@@ -1,4 +1,4 @@
-// The player's vehicle as the traffic meets it (src/traffic.js): collision circles along its length, worked out once when a vehicle is mounted (src/vehicle.js
+// The player's vehicle as the traffic meets it (src/traffic/traffic.js): collision circles along its length, worked out once when a vehicle is mounted (src/player/vehicle.js
 // applyPreset puts it on car.foot), so nothing is computed or allocated in the traffic's loops.
 //   r, a[]   the circles: radius, and how far ahead of the centre each one is (m)
 //   reach    beyond a vehicle's half length plus this, centre to centre, nothing can touch

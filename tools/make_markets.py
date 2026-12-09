@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Lays out the stall lines of Ballaro, the Vucciria and the Capo along their real streets and writes src/markets-data.js.
+"""Lays out the stall lines of Ballaro, the Vucciria and the Capo along their real streets and writes src/streetlife/markets-data.js.
 
 Reads the baked world tiles (roads and building outlines, local metres), takes the market streets by name inside a box round each market,
 and walks their centre lines: stalls on both sides, facing the street, backs towards the houses, kept out of the building outlines and clear of
 the side streets. Deterministic (hash of the position), so a re-run gives the same file.
 
-  python3 tools/make_markets.py            # rewrite src/markets-data.js
+  python3 tools/make_markets.py            # rewrite src/streetlife/markets-data.js
   python3 tools/make_markets.py --stats    # only print the counts
 """
 import glob, json, math, os, re, sys

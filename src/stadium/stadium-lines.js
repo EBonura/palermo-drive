@@ -1,4 +1,4 @@
-// What the Barbera says about the lapa on its pitch (src/stadium.js): the fans' balloons and the match commentary on the radio card (La partita). Written for the game, all of them
+// What the Barbera says about the lapa on its pitch (src/stadium/stadium.js): the fans' balloons and the match commentary on the radio card (La partita). Written for the game, all of them
 // drafts in Palermitan for the owner to correct (docs/palermitan-review.md, "The Barbera crowd and La partita"). Each line is [Palermitan, English]; the English one shows when the
 // game is in English. Rude and loud, no slurs. Keep the balloons short: the fans' ones are small.
 

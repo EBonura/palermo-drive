@@ -1,5 +1,5 @@
 // The language the game is shown in: one at a time, never two. 'it' is the Palermitan setting (its lines that are still plain Italian stay Italian there), 'en' is English.
-// The player picks it in the main menu or the in-game options (src/ui.js calls setLang); it is saved with the other settings, and a ?lang=en|it link wins over the saved one.
+// The player picks it in the main menu or the in-game options (src/ui/ui.js calls setLang); it is saved with the other settings, and a ?lang=en|it link wins over the saved one.
 // setLang() changes <html lang> and sends the window event 'pd-lang', so that what is already on screen (or built once) can write itself again.
 //   getLang() -> 'it' | 'en'    li() -> 0 | 1, the index into an [italiano, english] pair    T(it, en) -> the one that is shown    one([it, en]) -> the same for a pair
 // Modules that read document.documentElement.lang directly still agree with this: it is the same value.

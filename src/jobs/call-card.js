@@ -1,8 +1,8 @@
-// The call card: how every job reaches the lapa (src/mission-director.js). Always the same shape and the same place, the right edge of the screen under the map (the left edge on
+// The call card: how every job reaches the lapa (src/jobs/mission-director.js). Always the same shape and the same place, the right edge of the screen under the map (the left edge on
 // a touch screen). It is a capsule like the rest of the HUD (src/ui.css: the map capsule, the mission card, the gauges): the same dark ground, the same type, the same pink for
 // its small words and its bar. The mission's own colour is one thing only: a small pill in the corner that names the type (the owner, 23 Nov 2026: "the mission colour is too
 // prominent, it should be in a coloured pill in a corner describing the mission type"). Under it: the face of who is calling, their name, one line of what they say, where it
-// is, and what it pays in the wallet's gold, with the two buttons at the bottom. The two buttons under it (src/answer.js) say yes or no; left alone the bar on the refuse button runs out and the card slides away, and nothing is lost.
+// is, and what it pays in the wallet's gold, with the two buttons at the bottom. The two buttons under it (src/ui/answer.js) say yes or no; left alone the bar on the refuse button runs out and the card slides away, and nothing is lost.
 // Away means not drawn: once it has slid out it is hidden, so no edge of it shows on a phone whose notch pushes the HUD in (the owner saw a sliver of it, 23 Nov 2026).
 // The face is the caller's own sprite, cut from the crowd atlas (assets/peds/lpc: atlas.png and index.json): the head, in a round frame like the minimap, drawn large and pixelated.
 // createCallCard({ T, eur }) -> { show(o), hide(), update(dt) -> 'yes' | 'gone' | null, on(), picked(), onPick }   ('gone': refused or not answered)
@@ -36,13 +36,13 @@ const CSS = `
 .pc-pay { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; padding-left: ${FACE_PX * 2 + 11}px; font: 400 24px/1 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .02em; color: #f5d27a; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pc-pay small { font: 600 10px/1 ${COND}; letter-spacing: .14em; text-transform: uppercase; color: #f5a9c9; }
 /* on a touch screen the right edge under the map holds the horn, the nitro and the pedals: the card comes in from the left. It stands in the HUD's own left column (the zone
-   under the radio bar, where the multiplayer pill and the last things said are, src/hud.js): a part of that column, under whatever is in it, so it can never lie over them. */
+   under the radio bar, where the multiplayer pill and the last things said are, src/ui/hud.js): a part of that column, under whatever is in it, so it can never lie over them. */
 html.touch #pd-call { position: relative; right: auto; left: auto; top: auto; margin-top: 6px; width: 232px; max-width: none; padding: 6px 10px 8px; gap: 3px; border-radius: 16px; transform: translateX(calc(-100% - 20px - var(--sl, 10px))); }   /* out past the edge by the column's own inset (--sl holds the notch, src/ui.css) */
 html.touch #pd-call.on { transform: none; }
 html.touch #pd-call.yes { transform: scale(1.05); }
 /* on a computer it is on the right, under the map capsule however tall that is on a short window */
 html:not(.touch) #pd-call { top: max(34%, calc(var(--mini, 128px) + 96px)); }
-/* the phone's card is short, so that a tape offer under the bar (src/tapes.js) fits above the steering pads as well: what it pays stands on the pill's row */
+/* the phone's card is short, so that a tape offer under the bar (src/progress/tapes.js) fits above the steering pads as well: what it pays stands on the pill's row */
 html.touch #pd-call { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-items: center; }
 html.touch .pc-top { grid-area: 1 / 1; } html.touch .pc-pay { grid-area: 1 / 2; }
 html.touch .pc-body, html.touch .pa { grid-column: 1 / -1; }
@@ -53,7 +53,7 @@ html.touch .pc-who { font-size: 14px; } html.touch .pc-line { font-size: 11px; }
 html.touch .pc-tag { flex: none; max-width: none; overflow: visible; }
 html.touch .pc-pay { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: 2px; }
 html.touch .pc-pay small { font-size: 9px; }
-/* an answered card stays for the buttons' own animation (src/answer.js), then goes: a yes fades up, a no slides back out */
+/* an answered card stays for the buttons' own animation (src/ui/answer.js), then goes: a yes fades up, a no slides back out */
 #pd-call.yes:has(.pa.pick-yes) { transition: transform .3s ease-in .45s, opacity .3s .45s, visibility 0s .8s; }
 #pd-call:not(.on):has(.pa.pick-no) { transition: transform .28s ease-in .42s, visibility 0s .72s; }
 @media (prefers-reduced-motion: reduce) { #pd-call.on { animation: none; } }
@@ -74,7 +74,7 @@ html.touch .pc-pay small { font-size: 9px; }
 #pd-phone:focus { outline: none; }
 html.pd-paused #pd-phone { visibility: hidden !important; }
 @media (max-width: 960px) {   /* no room beside an open card: the telephone rings under it */
-  /* (the telephone is on the row's box of buttons, src/hud-ask.js, which goes under the card) */
+  /* (the telephone is on the row's box of buttons, src/ui/hud-ask.js, which goes under the card) */
 }
 .hz-social #pd-call, html.touch .hz-social #pd-call { position: absolute; right: auto; left: auto; top: auto !important; margin: 0; max-width: 100%; transform-origin: var(--ox, 50%) var(--oy, -30px); transform: scale(.1); opacity: 0; visibility: hidden; animation: none;
   transition: transform .2s cubic-bezier(.5, 0, .8, .4), opacity .15s, visibility 0s .2s; }
@@ -97,7 +97,7 @@ export function createCallCard({ T, eur }) {
   const phone = document.createElement('button'); phone.id = 'pd-phone'; phone.type = 'button';
   phone.innerHTML = '<svg class="ph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/></svg><svg class="tm" viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="23.5" pathLength="100" stroke-dasharray="100"/></svg>';
   const ringLeft = phone.querySelector('circle');
-  function place() { const to = zone('social') || hudEl; if (el.parentNode !== to || to.firstChild !== el) to.prepend(el); const row = chips() || to; if (phone.parentNode !== row) row.prepend(phone); }   // (the telephone first on the row's box, src/hud-ask.js)
+  function place() { const to = zone('social') || hudEl; if (el.parentNode !== to || to.firstChild !== el) to.prepend(el); const row = chips() || to; if (phone.parentNode !== row) row.prepend(phone); }   // (the telephone first on the row's box, src/ui/hud-ask.js)
   place();
   // open: the card is out; else only the telephone rings. Something else open (the menu's card, a tape's offer, the Online list) keeps it to the telephone until a tap on it.
   let opened = false, openT = 0, total = 9, spent = 0, boxH = -1;
@@ -109,10 +109,10 @@ export function createCallCard({ T, eur }) {
   phone.addEventListener('pointerdown', e => e.stopPropagation());
   phone.addEventListener('click', e => { e.stopPropagation(); phone.blur(); if (on) { clearTimeout(openT); open(!opened); } });
   for (const ev of ['pd-hud-card', 'pd-online-card']) addEventListener(ev, () => { if (on && opened) open(false); });
-  addEventListener('pd-ask-card', e => { if (on && opened && e.detail !== el) open(false); });   // another question's card opened (src/hud-ask.js)
+  addEventListener('pd-ask-card', e => { if (on && opened && e.detail !== el) open(false); });   // another question's card opened (src/ui/hud-ask.js)
   addEventListener('pd-ask-free', () => { if (on && !opened) { clearTimeout(openT); openT = setTimeout(() => { if (on && !opened && !busyElse()) open(true); }, 320); } });   // the question that was open is over: this one's turn   // another card opened: back to the telephone
   const q = c => el.querySelector(c), face = q('.pc-face');
-  const ans = createAnswer({ T, rank: 2, onPick: () => api.onPick?.() }); el.appendChild(ans.el);   // the jobs' call has the keys when a tape offer is up as well (src/tapes.js)
+  const ans = createAnswer({ T, rank: 2, onPick: () => api.onPick?.() }); el.appendChild(ans.el);   // the jobs' call has the keys when a tape offer is up as well (src/progress/tapes.js)
   let on = false;
 
   // the faces: the atlas index, fetched once, the first time a call rings
@@ -136,7 +136,7 @@ export function createCallCard({ T, eur }) {
     paint(o.ped);
     ans.show({ yes: T('Arrispunni', 'Answer'), no: T('No mi siḍḍia', 'Not now'), secs: o.secs || 9 }); on = true; el.classList.add('on'); sfx('ring');
     total = o.secs || 9; spent = 0; ringLeft.style.strokeDashoffset = '0'; phone.setAttribute('aria-label', el.getAttribute('aria-label')); el.classList.remove('open'); open(false); phone.classList.add('on');
-    dispatchEvent(new Event('pd-ask-ring'));   // the menu's card and the Online list, if an outside tap has them counting down, close now to make room (src/ui.js, src/online/online.js)
+    dispatchEvent(new Event('pd-ask-ring'));   // the menu's card and the Online list, if an outside tap has them counting down, close now to make room (src/ui/ui.js, src/online/online.js)
     clearTimeout(openT); openT = setTimeout(() => { if (on && !opened && !busyElse()) open(true); }, 380);   // it rings for a moment, then the card comes out of it
   }
   function hide() { on = false; ans.hide(); el.classList.remove('on'); phoneOff(); }
@@ -151,6 +151,6 @@ export function createCallCard({ T, eur }) {
     if (r) { hide(); return 'gone'; }
     return null;
   }
-  const api = { show, hide, update, on: () => on, picked: () => ans.picked(), onPick: null };   // onPick: set by the director, told when a button is pressed (src/mission-director.js)
+  const api = { show, hide, update, on: () => on, picked: () => ans.picked(), onPick: null };   // onPick: set by the director, told when a button is pressed (src/jobs/mission-director.js)
   return api;
 }

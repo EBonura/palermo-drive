@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Motorway direction signs from the OSM `destination` tags (data/city/pbf_hwy_*.json.gz, the cache tools/tiles.py bakes the roads from).
 
-Writes src/expressway-signs.js (src/expressway.js builds them). Only what OSM says is used: the place names, the `ref`s (A19, SS121 ...), the
+Writes src/roads/expressway-signs.js (src/roads/expressway.js builds them). Only what OSM says is used: the place names, the `ref`s (A19, SS121 ...), the
 lane the text belongs to (`destination:lanes`), and where the way is. Nothing is invented:
   * motorway_link / trunk_link with a `destination`: a roadside exit sign (one green board on two posts) near the start of the slip road;
   * motorway / trunk ways with `destination:lanes` or `destination`: an overhead gantry across the carriageway before the end of the way,

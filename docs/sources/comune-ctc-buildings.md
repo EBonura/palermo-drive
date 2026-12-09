@@ -67,7 +67,7 @@ volume units: `h` = weighted median unit height inside the building, `g` foot an
 
 ## Quality (numbers from `--report`, report.json)
 
-Coverage of land in each district (discs of 0.6 x the zone seed reach from `src/districts.js`, clipped to the manifest coastline):
+Coverage of land in each district (discs of 0.6 x the zone seed reach from `src/city/districts.js`, clipped to the manifest coastline):
 
 | district | OSM | OSM + added | CTC alone |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 """City-wide check of the ground under the roads, over the baked world tiles (no browser needed).
 
-It re-implements what src/world.js does with a tile's terrain: `groundY` (the tile's near grid, bilinear, else the manifest far grid;
+It re-implements what src/city/world.js does with a tile's terrain: `groundY` (the tile's near grid, bilinear, else the manifest far grid;
 the road bench is baked into the near grid by tools/tiles.py, `bench: 1`, 5 m cells; tiles with no near grid and some relief still get
 the runtime bench of computeShape, ported below) and the rendered terrain mesh (triangles over the near grid's cells, twice the cell at
 low detail, every vertex at groundY - 0.2, low detail vertices near a baked bench pulled to the lowest neighbour).
@@ -37,7 +37,7 @@ DRIVE = {"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary
          "tertiary_link", "unclassified", "residential", "living_street", "service", "track"}
 SHAPE_ROADS = DRIVE
 SHAPE_EASE, SHAPE_S = 11.0, 2.0
-MESH_DROP = 0.2          # src/world.js terrainMesh: vertices at groundY - 0.2
+MESH_DROP = 0.2          # src/city/world.js terrainMesh: vertices at groundY - 0.2
 
 STEP = 3.0
 MESH_TOL, MESH_TOL_LOW = 0.2, 0.6
@@ -139,7 +139,7 @@ class World:
             g[m] = np.where(ok & (w > 0), gm * (1 - w) + wh, gm)
         return g
 
-    # ---- road bench (port of computeShape in src/world.js) ----
+    # ---- road bench (port of computeShape in src/city/world.js) ----
     def get_shape(self, i, j):
         k = (i, j)
         if k not in self.shape:
@@ -227,7 +227,7 @@ class World:
     # ---- the rendered terrain mesh ----
     def vertex_h(self, i, j, X, Z, step, low):
         """Heights of the terrain mesh vertices of tile (i, j): groundY - 0.2; at low detail on a baked bench the lowest of the vertex and
-        its 8 neighbours 5 m away (src/world.js terrainMesh), so a coarse cell never rises above a road on the slope."""
+        its 8 neighbours 5 m away (src/city/world.js terrainMesh), so a coarse cell never rises above a road on the slope."""
         y = self.ground(X, Z)
         t = self.load(i, j) if (i, j) in self.tiles else None
         if low and t and t["near"] and t["near"].get("bench"):

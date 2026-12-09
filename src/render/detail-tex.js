@@ -4,7 +4,7 @@
 // red car stays red and a yellow palazzo yellow. They are laid with no uvs: a surface takes the picture along the axis it faces most (one read, a texture per face
 // as on the PS1), in the world for the city and in the model's own space for a vehicle. Read unfiltered up close, the texels stay square.
 // The pictures are one strip, assets/textures/detail/palermo.png (source: tools/textures/gen.py); until it has loaded every layer is 1.0 (nothing).
-// ?detail=off: none of it (src/city-surface.js reads DETAIL_ON).
+// ?detail=off: none of it (src/render/city-surface.js reads DETAIL_ON).
 import * as THREE from 'three';
 import { assetUrl } from '../core/asset-url.js';
 

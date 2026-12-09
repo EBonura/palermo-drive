@@ -1,4 +1,4 @@
-// City landmarks, batch G: Oratorio del Rosario di Santa Cita, Oratori di Porto e Riporto, Madonna dei Rimedi, Chiesa e Collegio di Santa Maria della Sapienza (Palermo). Registered in src/landmarks-city.js.
+// City landmarks, batch G: Oratorio del Rosario di Santa Cita, Oratori di Porto e Riporto, Madonna dei Rimedi, Chiesa e Collegio di Santa Maria della Sapienza (Palermo). Registered in src/landmarks/landmarks-city.js.
 // Each replaces its OSM footprint (skipIds). Frame F per monument: origin on the ground in the middle of the front, +z out of the front, local x along the front. The real front was chosen from the footprint edge that faces the named street.
 // Reference photos (Wikimedia Commons, looked at, nothing copied):
 //  Madonna dei Rimedi: "Chiesa della Madonna dei Rimedi, Palermo.jpg" (the whole front from the left, afternoon light). Read: two orders of terracotta-pink stone on white plaster; lower order of seven bays (narrow, wide with a barred window, narrow with an arched niche, the arched portal between two columns, mirrored),

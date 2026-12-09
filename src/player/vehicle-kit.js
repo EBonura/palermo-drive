@@ -1,4 +1,4 @@
-// Geometry baker for the vehicle models (src/vehicle-models.js). Owned by the driving work.
+// Geometry baker for the vehicle models (src/player/vehicle-models.js). Owned by the driving work.
 // Builders add primitives in car-frame coordinates (origin on the ground under the middle of the vehicle, +z forward,
 // +x left, y up) to named groups; every primitive is baked (transform applied) and merged into one geometry per material per
 // group when the template is finished. So a vehicle is a handful of draw calls no matter how many parts it has, and the

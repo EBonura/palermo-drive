@@ -74,7 +74,7 @@ CTR_WALL = {"E003": "wall", "E002": "fence", "E001": "hedge", "E004": "drystone"
 CTR_AREA = {"G007": "olive", "G008": "orchard", "G034": "citrus", "G006": "vine", "G009": "scrub", "G004": "park", "G005": "nursery"}
 ROW_KIND = {"G011": "tree", "G013": "olive", "G014": "orchard"}
 
-# districts for the quality tables: first match wins; circles (lat, lon, radius m) are the seeds of src/districts.js
+# districts for the quality tables: first match wins; circles (lat, lon, radius m) are the seeds of src/city/districts.js
 DISTRICTS = [
     ("favorita", [(38.1620, 13.3378, 700), (38.1700, 13.3330, 700), (38.1590, 13.3430, 500), (38.1760, 13.3360, 700)]),
     ("pellegrino", [(38.1650, 13.3520, 1100)]),

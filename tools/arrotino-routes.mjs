@@ -1,5 +1,5 @@
-// Bakes the loops of the knife-grinders (l'arrotino, src/arrotini.js) into src/arrotino-routes.js: for each quarter a few streets in a ring, joined by the shortest way a three-wheeler may take
-// on the game's own road graph (src/traffic-graph.js fed with the baked tiles: class 3, no fast roads, pedestrian streets only when there is no other way), the way back avoiding the way out where it can.
+// Bakes the loops of the knife-grinders (l'arrotino, src/traffic/arrotini.js) into src/traffic/arrotino-routes.js: for each quarter a few streets in a ring, joined by the shortest way a three-wheeler may take
+// on the game's own road graph (src/traffic/traffic-graph.js fed with the baked tiles: class 3, no fast roads, pedestrian streets only when there is no other way), the way back avoiding the way out where it can.
 // A stop is "Street name" or "Street name@dx,dz" (the vertex of that street nearest to the quarter's centre c, moved by dx, dz metres). Run: node tools/arrotino-routes.mjs [id] (prints each loop and writes the file when all of them work).
 import fs from 'fs'; import vm from 'vm';
 import { createGraph } from '../src/traffic/traffic-graph.js';
@@ -91,8 +91,8 @@ for (const Q of QUARTERS) {
   baked.push({ id: Q.id, name: Q.name, len: Math.round(len), pts: pts.map(v => +v.toFixed(1)) });
 }
 if (!only) {
-  const head = `// The loops of the knife-grinders (l'arrotino, src/arrotini.js), one per quarter: the vertices (x, z) of a closed route along real streets, out and back to where it started, for a three-wheeler (the road graph
-// of src/traffic-graph.js, no fast roads, no pedestrian streets). Baked by tools/arrotino-routes.mjs from the world tiles: edit the stops there and run it, not this file.\n`;
+  const head = `// The loops of the knife-grinders (l'arrotino, src/traffic/arrotini.js), one per quarter: the vertices (x, z) of a closed route along real streets, out and back to where it started, for a three-wheeler (the road graph
+// of src/traffic/traffic-graph.js, no fast roads, no pedestrian streets). Baked by tools/arrotino-routes.mjs from the world tiles: edit the stops there and run it, not this file.\n`;
   fs.writeFileSync(root + 'src/traffic/arrotino-routes.js', head + 'export const ARROTINO_ROUTES = [\n' + baked.map(r => `  { id: '${r.id}', name: '${r.name}', len: ${r.len}, pts: [${r.pts.join(',')}] },`).join('\n') + '\n];\n');
-  console.log('written src/arrotino-routes.js');
+  console.log('written src/traffic/arrotino-routes.js');
 }

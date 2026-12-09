@@ -3,7 +3,7 @@
     tools/.venv/bin/python -I tools/ctr_buildings.py [--towns monreale,isola,bellolampo,belmonte,capaci] [--refetch]
 
 OpenStreetMap has about 190 buildings in the 700 m round Monreale's Duomo and the CTR has 2000: the old town is solid blocks there. The CTR polygons are the 2003 survey (patched in
-2012), whole street blocks in the old towns and single houses in the new ones, with no heights; the game gives them the district's storeys (src/districts.js).
+2012), whole street blocks in the old towns and single houses in the new ones, with no heights; the game gives them the district's storeys (src/city/districts.js).
 
 What it does, per town box (lon/lat boxes below, one fetch per box, raw answers cached in data/ctr/<town>.json; only what lies within the town's reach is kept, see CENTRES):
   1. asks the ArcGIS REST service for the object ids in the box, then the polygons 200 at a time (1 s apart), keeping CODICE B001 (civil building), B002 (factory, shed, shop

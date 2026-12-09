@@ -1,4 +1,4 @@
-// Rooftops of Palermo, built in code into the buildings' merged buffers (src/buildings.js), like the street clutter (src/clutter.js): no draw call of their own.
+// Rooftops of Palermo, built in code into the buildings' merged buffers (src/buildings/buildings.js), like the street clutter (src/buildings/clutter.js): no draw call of their own.
 // Old town: from the air the centro storico is a field of terracotta coppi, hipped round each block and round its courtyards, with terraces in between.
 // ringRoof() lays that roof on any footprint, convex or not, with courtyards: every wall gets a slope that rises inward to a line set back d metres
 // (the outline inset by d, mitred at the corners), and what is left in the middle is a flat terrace at ridge height.
@@ -6,7 +6,7 @@
 
 export const ROOFS = typeof location === 'undefined' || new URLSearchParams(location.search).get('roofs') !== 'off';
 
-// Every ring is wound so that (uz, -ux) of each edge points away from the building (src/buildings.js: outer ring positive area, courtyards reversed).
+// Every ring is wound so that (uz, -ux) of each edge points away from the building (src/buildings/buildings.js: outer ring positive area, courtyards reversed).
 // Inset each ring by d along -normal, mitred. Returns null when the inset folds (an edge flips, a corner shoots out, rings cross).
 export function insetRings(rings, d, dE = null) {   // dE: optional per-edge set-backs (dE[ring][edge]), else d everywhere
   const out = [];
@@ -220,7 +220,7 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
     ROOF_COUNT.solar++;
   }
 
-  // gb opaque, rb cutout; outer/holes the terrace (rings as src/buildings.js winds them), y its floor, area m2, seed a number, o: { col: plaster, pw: post-war block }
+  // gb opaque, rb cutout; outer/holes the terrace (rings as src/buildings/buildings.js winds them), y its floor, area m2, seed a number, o: { col: plaster, pw: post-war block }
   function terrace(gb, rb, outer, holes, y, area, seed, o = {}) {
     if (area < 30) return;
     let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;

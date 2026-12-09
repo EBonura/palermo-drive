@@ -1,4 +1,4 @@
-// Round 2 landmarks, batch G2: a Norman pavilion, a hilltop castle, a Norman ruin and five coastal towers. Registered through src/lmc-r2.js.
+// Round 2 landmarks, batch G2: a Norman pavilion, a hilltop castle, a Norman ruin and five coastal towers. Registered through src/landmarks/round2/lmc-r2.js.
 // Photos were only looked at, nothing is copied. Plans come from the footprints of the world tiles, checked on the Regione Siciliana orthophoto (SITR, 15 cm, 2013) where it covers the place
 // (not the Isola delle Femmine). Heights were read off the photos against those widths, so take them as good to about a metre; at the Castellaccio they come from a camera fitted to the footprint.
 // Collision is the baked footprint, which stays, plus wall segments round whatever stands outside it (rock footings, battered bases, a buttress).
@@ -29,7 +29,7 @@
 // Torre di Dentro (w561342651), Viale della Torre. Commons: "Torre in Terra di Isola delle Femmine" (2024), "La torre-4", "Isola delle Femmine (Palermo) 22 10 2023 09".
 //  Read: a tall round tower of rubble on a crag, slightly tapering, the crest stepped, a door high up with a steep metal stair, small openings. Not verified: which way the door faces (set to the west,
 //  towards the footpath), the other sides.
-// Torre di Mondello or del Fico d'India (Capo Mondello): not here, it is the watchtower w285428887 that the Hotel La Torre model already draws (src/lmc-mondello.js).
+// Torre di Mondello or del Fico d'India (Capo Mondello): not here, it is the watchtower w285428887 that the Hotel La Torre model already draws (src/landmarks/lmc-mondello.js).
 import * as THREE from 'three';
 import { PI, bx, box, cyl, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from '../lmc-kit.js';
 import { TREE_CLEAR } from '../../props/tree-clear.js';

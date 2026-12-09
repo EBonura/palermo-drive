@@ -1,4 +1,4 @@
-// City landmark: the Chiesa di Sant'Ignazio all'Olivella (Piazza Olivella, beside the Museo Salinas). Registered in src/landmarks-city.js.
+// City landmark: the Chiesa di Sant'Ignazio all'Olivella (Piazza Olivella, beside the Museo Salinas). Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w49786081 (a six point outline, a blank block): the baroque front across the whole west edge, the flanks, the nave under its roof and the dome with its lantern.
 // Frame F: origin on the ground in the middle of the front, +z out of the front (west-north-west, onto the piazza), +x towards the south (to the right seen from the piazza).
 // Measured from the footprint and the lidar parts (the front is the west wall of the outline, the nave and the crossing reach about 25 m and 40 m above the 15.1 m ground).
@@ -12,7 +12,7 @@
 // The dome (seen from the piazza, behind the Oratorio di San Filippo Neri): green patinated copper with pale ribs, a little taller than a half sphere, on a golden stone drum whose corner piers carry urn finials;
 // a round stone lantern with tall windows inside an iron balcony rail, small finials round its cap and a cross.
 // The golden front below the dome in that photo (pediment, big half round window, scroll volute and white statue) is not a transept of this church: it is the front of the Oratorio di San Filippo Neri
-// next door (footprint w543069968, built in src/lmc-batchQ.js). The same shield, window, scrolls and statues show in Palermo - San Filippo Neri 0417.JPG, Oratorio di San Filippo (Palermo) 01.jpg
+// next door (footprint w543069968, built in src/landmarks/batches/lmc-batchQ.js). The same shield, window, scrolls and statues show in Palermo - San Filippo Neri 0417.JPG, Oratorio di San Filippo (Palermo) 01.jpg
 // and Sant'Ignazio all'Olivella (Palermo) 20 06 2026 01.jpg. Do not add it here.
 // The south corner, from Sant'Ignazio all'Olivella (Palermo) 20 06 2026 02.jpg and 01.jpg, S. Ignazio all'Olivella - panoramio.jpg and Palermo - San Filippo Neri 0417.JPG, with Palermo - Sant'Ignazio all'Olivella 0046.jpg
 // for the whole front: the big columns run out to both corners and the towers stand over the outer bays at the corners; the outer bays are blank; the south tower's flank is ochre render with a tall white blank panel,

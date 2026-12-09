@@ -1,5 +1,5 @@
 // Secret achievements: hidden (a "???" card in Collezioni, "Segreti") until unlocked, then a big short banner with a chime. Saved in localStorage.
-// Owned by the missions work (created by src/missions.js, which also hands the list to the Collezioni screen through missions.progress().secrets).
+// Owned by the missions work (created by src/events/missions.js, which also hands the list to the Collezioni screen through missions.progress().secrets).
 //
 // To add a secret, add ONE entry to SECRETS below:
 //   id     unique, kebab-case, never changed once shipped (it is the saved key)
@@ -17,7 +17,7 @@ import { zone } from '../ui/hud.js';
 
 const KEY = 'palermoDrive.secrets.v1';
 const clamp = THREE.MathUtils.clamp;
-// Baby Luna: src/bridges.js (the bridge model) fires the window event 'pd-landmark' { id: 'baby-luna-jump', x, z, fall } when the lapa falls off the Ponte Corleone.
+// Baby Luna: src/roads/bridges.js (the bridge model) fires the window event 'pd-landmark' { id: 'baby-luna-jump', x, z, fall } when the lapa falls off the Ponte Corleone.
 // A first version of this module guessed it from the ground height under the lapa near the bridge; with a modelled deck that guess would fire on every crossing
 // (the terrain is carved under the deck), so it was removed.
 
@@ -25,35 +25,35 @@ const clamp = THREE.MathUtils.clamp;
 export const SECRETS = [
   { id: 'cicchetto-krust', title: ['Cicchettu ô Krust', 'A Shot at Krust'],
     note: ['Ti fiaimmasti â puaitta rû Krust, ri notti.', 'You stopped at the door of Krust, at night.'],
-    on: { event: 'pd-pub-stop', when: d => d.id === 'krust' } },                                  // src/pubs.js fires it 1.5 s after the lapa stands still at a door after dark
+    on: { event: 'pd-pub-stop', when: d => d.id === 'krust' } },                                  // src/streetlife/pubs.js fires it 1.5 s after the lapa stands still at a door after dark
   { id: 'baby-luna', title: ['Bbajeccati rû baby luna', 'Bbajeccati rû baby luna'],
     note: ['Ti jittasti rû Ponte Corleone, vicinu ô vecchiu Baby Luna.', 'You jumped off the Ponte Corleone, next to the old Baby Luna bar.'],
-    on: { event: 'pd-landmark', when: d => d.id === 'baby-luna-jump' } },                         // src/bridges.js: the lapa fell off the Ponte Corleone (LANDMARK_ZONES)
+    on: { event: 'pd-landmark', when: d => d.id === 'baby-luna-jump' } },                         // src/roads/bridges.js: the lapa fell off the Ponte Corleone (LANDMARK_ZONES)
   { id: 'primo-gol', title: ['Primu gol ô Barbera', 'First Goal at the Barbera'],
     note: ['Facisti gol cû lapa ô Barbera.', 'You scored with the lapa at the Barbera.'],
-    on: { event: 'pd-stadium-goal', when: d => d.n >= 1 } },                                         // src/stadium-ball.js: the ball crossed a goal line
+    on: { event: 'pd-stadium-goal', when: d => d.n >= 1 } },                                         // src/stadium/stadium-ball.js: the ball crossed a goal line
   { id: 'arcu-cuto', title: ['Sutta l’Arcu ri Cutò', 'Under the Cutò Arch'],
     note: ['Passasti sutta l’arcu ri Cutò cû cuainna, e sbattisti a testa.', 'You passed under the arch of Cutò wearing the horns, and you banged your head.'],
-    on: { event: 'pd-horns' } },                                                                    // src/event-horns.js: the lapa came through the arch with the horns on
+    on: { event: 'pd-horns' } },                                                                    // src/events/event-horns.js: the lapa came through the arch with the horns on
   // on foot (the owner's friends, 5 December 2026); DRAFT words for the owner
   { id: 'birra-a-pieri', title: ['Na birra a pieri', 'A Pint on Foot'],
     note: ['Ti vivisti na birra â puaitta ri un pub, a pieri.', 'You had a pint at a pub door, on foot.'],
-    on: { event: 'pd-drink', when: d => d.foot } },                                                 // src/drunk.js
+    on: { event: 'pd-drink', when: d => d.foot } },                                                 // src/streetlife/drunk.js
   { id: 'gol-a-pieri', title: ['Gol a pieri', 'A Goal on Foot'],
     note: ['Facisti gol ô Barbera sienza a lapa.', 'You scored at the Barbera without the lapa.'],
-    on: { event: 'pd-stadium-goal', when: d => d.foot } },                                          // src/stadium-ball.js
+    on: { event: 'pd-stadium-goal', when: d => d.foot } },                                          // src/stadium/stadium-ball.js
   { id: 'gol-a-timpulata', title: ['Gol a timpulata', 'A Slapped Goal'],
     note: ['Facisti gol cu na buaffa.', 'You scored by slapping the ball.'],
     on: { event: 'pd-stadium-goal', when: d => d.slap } },
   { id: 'guastafesti', title: ['U scassaminchia', 'The Ball-Breaker'],
     note: ['Tuppuliasti a tutti i màchini appannati rû Pillirinu, nta na notti.', 'You knocked on every steamed-up car on Pellegrino in one night.'],
-    on: { event: 'pd-pellegrino-knock', when: d => d.all } },                                       // src/job-foot.js
+    on: { event: 'pd-pellegrino-knock', when: d => d.all } },                                       // src/jobs/job-foot.js
   { id: 'a-nonna', title: ['Turi, cu è?', 'Turi, Who Is It?'],
     note: ['Rintra a màchina c’era na nonna.', 'There was a nonna in the car.'],
     on: { event: 'pd-pellegrino-knock', when: d => d.nonna } },
   { id: 'quaitteri-rispetta', title: ['U quaitteri ti rispiatta', 'The Quarter Respects You'],
     note: ['Scinnisti e cafuḍḍasti tutti i picciotti ca t’assicutavanu.', 'You got out and slapped down every picciotto chasing you.'],
-    on: { event: 'pd-gang-beaten' } },                                                              // src/brawl.js
+    on: { event: 'pd-gang-beaten' } },                                                              // src/sciarra/brawl.js
 ];
 
 // ------------------------------------------------------------------------------------------------ banner and chime
@@ -107,7 +107,7 @@ export function createAchievements({ game, car, groundY }) {
   }
 
   function next() {
-    if (queue.length && document.querySelector('.ev-result.on, #pd-busted.on')) { showing = true; setTimeout(next, 500); return; }   // one moment at a time (src/hud.js): a secret waits for the mission's result
+    if (queue.length && document.querySelector('.ev-result.on, #pd-busted.on')) { showing = true; setTimeout(next, 500); return; }   // one moment at a time (src/ui/hud.js): a secret waits for the mission's result
     const s = queue.shift(); if (!s) { showing = false; return; }
     showing = true; const l = lang();
     let sparks = ''; for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + Math.random() * 0.3, r = 110 + Math.random() * 90; sparks += `<i style="--x:${Math.round(Math.cos(a) * r * 1.5)}px;--y:${Math.round(Math.sin(a) * r * 0.6)}px;--d:${(0.1 + Math.random() * 0.25).toFixed(2)}s"></i>`; }

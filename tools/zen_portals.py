@@ -2,7 +2,7 @@
 reach any of them; in reality the insulae are entered through ground-floor passages (androni, pilotis). For each free pocket of 250 m2 or more and 4 m or more across inside 700 m of the ZEN
 (the car needs 1.8 m, dilated by 1 m on each side) a straight passage is cut from the pocket to the nearest street:
   - a building keeps its upper floors: it is split into the parts left and right of the gap (full height, with collision) and a bridge volume over the gap that starts `yb` = 4 m above the ground
-    (a record with `yb`: src/buildings.js draws it from that height with an underside, src/world.js gives it no collision, src/pedestrians.js no footprint). Ids get .1 .2 for the parts, .b for the bridge;
+    (a record with `yb`: src/buildings/buildings.js draws it from that height with an underside, src/city/world.js gives it no collision, src/streetlife/pedestrians.js no footprint). Ids get .1 .2 for the parts, .b for the bridge;
   - walls and fences get a gate-width gap (6 m) and nothing more.
 Repeats until no pocket is left. A rebake of the ZEN tiles brings the closed courts back: run this again.
 

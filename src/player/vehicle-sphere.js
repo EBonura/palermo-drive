@@ -1,4 +1,4 @@
-// Sphere driving model (?physics=sphere), the arcade-taxi alternative to the bicycle model in src/vehicle.js.
+// Sphere driving model (?physics=sphere), the arcade-taxi alternative to the bicycle model in src/player/vehicle.js.
 // Owned by the driving work. vehicle.js keeps inputs, engine, gears, nitro, drift state and the visual pose; this file replaces the
 // yaw, grip, movement and collision part of physics(dt) and the ground-following of the body.
 //
@@ -35,24 +35,24 @@ const TUNE = {
   tascia: { kGrip: 14, kSlide: 2.4, wDrift: 1.3, hbKick: 0.85, keep: 0.9, e: 0.1, mu: 0.08, resp: 13, bumpK: 0.7, slopeMax: 0.85, wMul: 1 },
 };
 
-export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, groundY, hooks, onHit, waterAt, rampAt, onLand }) {   // waterAt(x, z): the height of the water a lapa on floats rides on, else NaN (src/vehicle-water.js)
+export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, groundY, hooks, onHit, waterAt, rampAt, onLand }) {   // waterAt(x, z): the height of the water a lapa on floats rides on, else NaN (src/player/vehicle-water.js)
   let P = { ...BASE };
   const S = { y: 0, vy: 0, vb: 0, ready: false, px: 0, pz: 0, kerb: 0, slopeF: 0, side: 0, grad: 0, hbPrev: false, hit: 0, air: false, fv: 0, ramp: false };
 
-  // the ground under the ball: the terrain, or a bridge deck / tunnel floor (src/bridges.js hooks.level) that the ball is on or a step below
+  // the ground under the ball: the terrain, or a bridge deck / tunnel floor (src/roads/bridges.js hooks.level) that the ball is on or a step below
   const gY = (x, z) => {
     if (hooks.level && S.ready) { const y = hooks.level(x, z, S.y); if (y === y) return y; }
-    const g = groundY(x, z), w = waterAt ? waterAt(x, z) : NaN, r = rampAt ? rampAt(x, z) : NaN;   // r: the top of a ramp (src/ramps.js), standing on the ground
+    const g = groundY(x, z), w = waterAt ? waterAt(x, z) : NaN, r = rampAt ? rampAt(x, z) : NaN;   // r: the top of a ramp (src/roads/ramps.js), standing on the ground
     const f = w > g ? w : g;   // floats: over the sea the ground is the water's surface
     return r > f ? r : f;
   };
-  // the ground, a deck or the water under (x, z) for something at height yRef (the flying lapa lands on it), see src/vehicle-air.js
+  // the ground, a deck or the water under (x, z) for something at height yRef (the flying lapa lands on it), see src/player/vehicle-air.js
   const floorAt = (x, z, yRef) => {
     if (hooks.level) { const y = hooks.level(x, z, yRef); if (y === y) return y; }
     const g = groundY(x, z), w = waterAt ? waterAt(x, z) : NaN;
     return w > g ? w : g;
   };
-  // mods (src/vehicle.js applyPreset, the Garage upgrades): grip scales the grip rates, bump the jolt and the grip lost on rough ground
+  // mods (src/player/vehicle.js applyPreset, the Garage upgrades): grip scales the grip rates, bump the jolt and the grip lost on rough ground
   function tune(type, mods = null) { P = { ...BASE, ...(TUNE[type] || {}) }; if (mods) { P.kGrip *= mods.grip; P.kSlide *= mods.grip; P.bumpK *= mods.bump; P.glk = mods.bump; } }
   function reset() { S.ready = false; S.vy = S.vb = 0; }
 
@@ -93,18 +93,18 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
       const a = T.AXLE * sgn, cx = car.x + sn * a, cz = car.z + cs * a;
       let px = 0, pz = 0;
       walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
-        if (s.rampGate && !s.rampGate(car.x, car.z, S.ready ? S.y : undefined)) return;   // the steel of a ramp (src/ramps.js): a wall from its tall end and sides, not from the foot or off the lip
+        if (s.rampGate && !s.rampGate(car.x, car.z, S.ready ? S.y : undefined)) return;   // the steel of a ramp (src/roads/ramps.js): a wall from its tall end and sides, not from the foot or off the lip
         if (s.lv !== undefined && (Math.abs(S.y - s.lv) > 2.6 || S.air)) return;   // a parapet or tunnel wall on another level (the road under a deck, a car in the air)
         if (s.lv === undefined && !car.flying && S.ready && !S.air && (Math.abs(S.y - groundY(cx, cz)) > 2.5 || (hooks.inCut && hooks.inCut(cx, cz)))) return;   // a house or a fence stands on the ground: a car on a deck over it or in a tunnel under it is on another level, and so is one in a cutting (the house stands on the street over it, its walls came down to the trench floor). Tunnels under buildings and fences across a tunnel's line stopped cars in 14 structures (tools/traverse)
-        if (car.flying && s.lv === undefined && S.y > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // a flying lapa clears a wall above its top (a roof, a fence, src/world.js); a roof is walked on 0.9 m under it
+        if (car.flying && s.lv === undefined && S.y > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // a flying lapa clears a wall above its top (a roof, a fence, src/city/world.js); a roof is walked on 0.9 m under it
         const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
         const dx = cx + px - qx, dz = cz + pz - qz, d = Math.hypot(dx, dz);
         if (d >= T.R) return;
-        if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/fences.js)
+        if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/walls/fences.js)
         let nx, nz;
         if (d > 1e-4) { nx = dx / d; nz = dz / d; }
         else { const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1; nx = -ez / el; nz = ex / el; }
-        // a jump bridge (the Ponte Corleone, LANDMARK_ZONES in src/bridges.js): fast enough and fairly square on, the parapet is vaulted and the car flies
+        // a jump bridge (the Ponte Corleone, LANDMARK_ZONES in src/roads/bridges.js): fast enough and fairly square on, the parapet is vaulted and the car flies
         if (s.jump && Math.hypot(car.vx, car.vz) > 11 && -(car.vx * nx + car.vz * nz) > 4.5) { S.air = true; S.fv = 2.5; return; }
         px += nx * (T.R - d); pz += nz * (T.R - d);
         touched = true;
@@ -159,7 +159,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     sn = Math.sin(car.th); cs = Math.cos(car.th);
     vf = car.vx * sn + car.vz * cs; vl = car.vx * cs - car.vz * sn;
     {
-      const wetG = (1 - WET_GRIP * (car.wet || 0)) * (S.air ? 0.2 : 1);   // on the water the lapa slides (src/vehicle-water.js)
+      const wetG = (1 - WET_GRIP * (car.wet || 0)) * (S.air ? 0.2 : 1);   // on the water the lapa slides (src/player/vehicle-water.js)
       const kG = (P.kGrip + (P.kSlide - P.kGrip) * d) * wetG;
       const aCap = (T.aGrip + (T.aDrift - T.aGrip) * d) * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss * (T.glk || 1)) * wetG;
       // T.pivot (the bus): the vehicle turns about a point that far behind its middle, where the ball is. The tyres hold that point to the heading, so the ball itself
@@ -219,15 +219,15 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
       // a quick rise against the slow trend (a kerb edge, a step; not a steady climb) jolts the body a little; heavier vehicles jolt more
       if (S.vy - S.vb > 0.8) car.hopV = Math.min(1.2, car.hopV + (S.vy - S.vb - 0.8) * 6 * dt * P.bumpK);
     }
-    if (car.flying) { S.y = car.fy; S.vy = S.vb = S.fv = 0; S.air = false; S.ready = true; }   // in flight the height is src/vehicle-air.js's
+    if (car.flying) { S.y = car.fy; S.vy = S.vb = S.fv = 0; S.air = false; S.ready = true; }   // in flight the height is src/player/vehicle-air.js's
     S.px = car.x; S.pz = car.z;
     { const r = rampAt ? rampAt(car.x, car.z) : NaN; S.ramp = r === r && r > groundY(car.x, car.z) + 0.15; }   // on a ramp as of this step (the next one sees the lip)
     car.jump = S.air || S.ramp;   // the camera follows the body's own height (vehicle.js)
     car.lift = S.y - groundY(car.x, car.z);
     car.deck = car.flying ? 0 : hooks.level && !S.air ? (() => { const y = hooks.level(car.x, car.z, S.y); return y === y ? S.y - groundY(car.x, car.z) : 0; })() : (S.air ? (car.deck || 0) : 0);   // height of the deck or tunnel floor under the car above the terrain, 0 on the ground
     if (hooks.fall) hooks.fall(car, S);
-    if (hooks.tick) hooks.tick(dt);   // smashed fence panels in flight (src/fences.js)
-    if (hooks.plunge) hooks.plunge(car, S);   // the rim of the landfill pit: the ball goes over it instead of following the slope down (src/discarica.js)
+    if (hooks.tick) hooks.tick(dt);   // smashed fence panels in flight (src/walls/fences.js)
+    if (hooks.plunge) hooks.plunge(car, S);   // the rim of the landfill pit: the ball goes over it instead of following the slope down (src/events/discarica.js)
     if (S.hit > 0) { if (onHit) onHit(S.hit); S.hit = 0; }
   }
 

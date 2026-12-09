@@ -1,8 +1,8 @@
-// Goals: everything there is to do in the game, in ten categories, each goal paying euro the first time it is met: about €5 a minute of the effort it takes beyond what its missions pay, at least €5, the big collections capped at €300 (the owner, 5 December 2026; it was €10, €20 or €40 for every goal). The Missioni screen (src/ui.js) shows them.
+// Goals: everything there is to do in the game, in ten categories, each goal paying euro the first time it is met: about €5 a minute of the effort it takes beyond what its missions pay, at least €5, the big collections capped at €300 (the owner, 5 December 2026; it was €10, €20 or €40 for every goal). The Missioni screen (src/ui/ui.js) shows them.
 //
 // Progress is read from what the other modules already save (missions and events, secrets, SUCA tags, tapes, stadium best, Garage). What nobody saved gets a counter here, fed by window events
 // and by a look at the car once a second, and starts from zero. Saved in localStorage 'palermoDrive.goals.v1' = { v: 1, done: { goalId: time }, n: { counter: number }, s: { set: { key: 1 } },
-// seen: { category: count } }; src/cloud-save.js carries it. The first time this runs, goals the save already meets are marked done and pay nothing.
+// seen: { category: count } }; src/services/cloud-save.js carries it. The first time this runs, goals the save already meets are marked done and pay nothing.
 //
 // To add a goal, add ONE entry to GOALS:
 //   id, cat, name [italiano, english], hint [italiano, english], prize, of (the target), now(ctx) -> how far
@@ -55,7 +55,7 @@ export const GOALS = [
   g('malu', 'rave', 'I cassi ô rave', 'Speakers to the rave', 'Ri notti, ri l’ex Karcere.', 'At night, from the ex Karcere.', 40, 1, done('rave:karcere'), kind('rave')),
   g('malu', 'horns', 'I cuainna', 'The horns', 'Sutta l’Arcu ri Cutò.', 'Under the Cutò arch.', 10, 1, done('horns:cuto'), kind('horns')),
   g('malu', 'dump', 'Bellolampo', 'Bellolampo', 'Un sautu â discarica.', 'A jump into the landfill.', 10, 1, done('dump:bellolampo'), kind('dump')),
-  // Senzu cìvicu and the picciotti (src/job-civic.js, src/brawl.js), the steamed-up cars (src/job-foot.js): DRAFT words for the owner
+  // Senzu cìvicu and the picciotti (src/jobs/job-civic.js, src/sciarra/brawl.js), the steamed-up cars (src/jobs/job-foot.js): DRAFT words for the owner
   g('malu', 'civ-munnizza', 'Munnizza ô mittenti', 'Return to sender', 'Unu ca jetta a munnizza pâ strata.', 'Someone throwing rubbish in the street.', 5, 1, count('civ:munnizza'), null),
   g('malu', 'civ-tripla', 'Tripla fila', 'Triple parking', 'Na màchina ferma ammenzu â strata.', 'A car stopped in the middle of the road.', 5, 1, count('civ:tripla'), null),
   g('malu', 'civ-monopattino', 'Fermata obbligatoria', 'Compulsory stop', 'Un monopattinu supra u marciapiede.', 'A scooter on the pavement.', 5, 1, count('civ:monopattino'), null),
@@ -123,7 +123,7 @@ export function createGoals({ game, car, proj, quartieri }) {
     best: +rd('palermoDrive.stadium.best.v1', 0) || 0, driver: rd('pd.driver', null) ? 1 : 0, n: st.n, s: st.s, pubs: PUBS.length, quartieri: Q });
   const target = (goal, c) => (typeof goal.of === 'function' ? goal.of(c) : goal.of);
 
-  // the prize, one goal at a time, on the game's own line at the top of the screen (src/event-hud.js)
+  // the prize, one goal at a time, on the game's own line at the top of the screen (src/events/event-hud.js)
   const queue = []; let busy = false;
   function tell() {
     const goal = queue.shift(); if (!goal) { busy = false; return; }

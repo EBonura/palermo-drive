@@ -3,15 +3,15 @@ import { canvasStats } from './diag/canvas-tally.js';   // first of all: notes e
 import { onViewport } from './core/viewport.js';
 import { LPC_PX, LPC_GROUND } from '../assets/peds/lpc/cast.js';   // the crowd's scale: the player on foot is drawn at it too
 import { prewarmAudio } from './audio/audio-recover.js';   // first: wraps AudioContext so every context the game makes is resumed when the page comes back (phones)
-import { SHADE, CHUNKS0 } from './render/shading.js';   // cheaper shader chunks, before anything compiles (src/shading.js)
-import './render/grade.js';   // the colour grade, folded into the tone mapping before anything compiles (src/grade.js; ?grade=off to compare)
+import { SHADE, CHUNKS0 } from './render/shading.js';   // cheaper shader chunks, before anything compiles (src/render/shading.js)
+import './render/grade.js';   // the colour grade, folded into the tone mapping before anything compiles (src/render/grade.js; ?grade=off to compare)
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { PLACE_STREETS } from './roads/place-streets.js';
 import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear, groundY,
   Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer } from './core/core.js';
 import { hooks, typing } from './core/core.js';
-import { T } from './core/lang.js';   // one language at a time (src/lang.js)
+import { T } from './core/lang.js';   // one language at a time (src/core/lang.js)
 import { buildStreets, CURB } from './roads/streets.js'; // street building moved out of main.js so world tiles reuse it
 import { createWorld } from './city/world.js';
 import { buildBuildings } from './buildings/buildings.js';
@@ -23,7 +23,7 @@ import { QUALITY, setupMobile } from './ui/mobile.js';
 import { createVehicle } from './player/vehicle.js';
 import { driver } from './garage/driver.js';
 import { setupUI } from './ui/ui.js';
-import { setupGamepad } from './ui/gamepad.js';   // a controller drives and navigates everything (src/gamepad.js)
+import { setupGamepad } from './ui/gamepad.js';   // a controller drives and navigates everything (src/ui/gamepad.js)
 import { createTraffic } from './traffic/traffic.js';
 import { footBox, collideFootTraffic, FOOT_RADIUS } from './player/foot-collisions.js';
 import { createVehiclePrompt } from './ui/vehicle-prompt.js';
@@ -31,7 +31,7 @@ import { resolveParkedContact } from './player/vehicle-contact.js';
 import { createPedestrians } from './streetlife/pedestrians.js';
 import { createSlap } from './sciarra/slap.js';
 import { createBrawl } from './sciarra/brawl.js';
-import { strikeHooks } from './jobs/civic-hook.js';   // the civic offenders and the steamed-up cars take the slap before the crowd (src/job-civic.js, src/job-foot.js)
+import { strikeHooks } from './jobs/civic-hook.js';   // the civic offenders and the steamed-up cars take the slap before the crowd (src/jobs/job-civic.js, src/jobs/job-foot.js)
 import { createSfida } from './sciarra/sfida.js';   // the turn-based street duel, step 1: only the ?sfida test link opens one (design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r)
 import { nearAlbero, QUIET_R } from './landmarks/albero-falcone.js';
 // the Cafuḍḍa stays off the Albero Falcone: a slap reaches 2.5 m, so it is off a little past the quiet circle, and the storm further still, so nothing inside it is ever hit
@@ -39,42 +39,42 @@ const SLAP_OFF = QUIET_R + 2.5;
 import { createDancers } from './streetlife/dancers.js';
 import { createDancehall } from './streetlife/dancehall.js';
 import { createMissions } from './events/missions.js';
-import { createWarm } from './render/warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
-import { createDrunk } from './streetlife/drunk.js';   // a drink at a pub's door or at the rave: the screen wobbles (src/drunk.js)
+import { createWarm } from './render/warm.js';   // shader programs linked before the first draw that needs them (src/render/warm.js)
+import { createDrunk } from './streetlife/drunk.js';   // a drink at a pub's door or at the rave: the screen wobbles (src/streetlife/drunk.js)
 import { createShouts } from './streetlife/shouts.js';
 import { createAmbience } from './audio/ambience.js';   // rain, the scirocco, the sea, gulls, cicadas, crickets, bells, trams and hooves
 import { setSfxSource, sfx } from './audio/sfx.js';   // the game's short sounds and beds, on the radio's AudioContext
 import { createCityAudio } from './audio/city-audio.js';   // traffic noise, horns, l'arrotino, the market voices
 import { createMarkets } from './streetlife/markets.js';   // Ballaro, the Vucciria and the Capo as living markets: stall lines along the real streets, awnings, crates, vendors
 import { createCloudSave } from './services/cloud-save.js';   // progress saved to the server by itself, restored with a code (Options)
-import { createRamps } from './roads/ramps.js';   // ramps and a car transporter trailer in the streets: the lapa leaves the ground from them (src/vehicle-sphere.js)
+import { createRamps } from './roads/ramps.js';   // ramps and a car transporter trailer in the streets: the lapa leaves the ground from them (src/player/vehicle-sphere.js)
 import { createCarrettoProp } from './traffic/carretto.js';   // the painted Sicilian cart that stands near the Cattedrale and the Quattro Canti
 import { createStadium } from './stadium/stadium.js';   // the Barbera's crowd cheers while the lapa is on the pitch
 import { createRoadWear } from './roads/roadwear.js';
 import { createHorn } from './player/horn.js';
-import { createSuca } from './progress/suca.js'; // SUCA wall tags to collect (src/suca.js)
-import { createGoals } from './progress/goals.js';   // everything there is to do, with its prize (src/goals.js)
-import { createTapes } from './progress/tapes.js'; // cassette tapes to collect, each plays a Short (src/tapes.js)
+import { createSuca } from './progress/suca.js'; // SUCA wall tags to collect (src/progress/suca.js)
+import { createGoals } from './progress/goals.js';   // everything there is to do, with its prize (src/progress/goals.js)
+import { createTapes } from './progress/tapes.js'; // cassette tapes to collect, each plays a Short (src/progress/tapes.js)
 import { createSea, SEA_Y } from './environment/sea.js';
 import { createRadio } from './audio/radio.js';
 import { POI_SPOTS } from './streetlife/pub-places.js';
-import { createCoords } from './diag/coords.js'; // ?coords or Options: position on screen for bug reports (src/coords.js)
-import { createWalletHud } from './ui/wallet-hud.js'; // the money you hold, always on the street (src/wallet-hud.js)
+import { createCoords } from './diag/coords.js'; // ?coords or Options: position on screen for bug reports (src/diag/coords.js)
+import { createWalletHud } from './ui/wallet-hud.js'; // the money you hold, always on the street (src/ui/wallet-hud.js)
 import { garage as wallet } from './garage/garage.js';
-import { createHitPop } from './progress/hit-pop.js'; // the reward floating up from the hit point (src/hit-pop.js)
-import { createHitPay } from './progress/hit-pay.js'; // a few cents for a person knocked over or a car sent flying (src/hit-pay.js, numbers in src/economy.js)
-import { watchVersion } from './services/version.js'; // "new version" button on the title screen (src/version.js)
-import { createPerf } from './render/perf.js'; // Auto graphics: holds 60 fps on any device by moving resolution, draw distance, shadows and crowd (src/perf.js, docs/PERF.md)
-import { createClouds } from './environment/clouds.js';   // 3D fair-weather cumulus round the camera, one draw (src/clouds.js)
+import { createHitPop } from './progress/hit-pop.js'; // the reward floating up from the hit point (src/progress/hit-pop.js)
+import { createHitPay } from './progress/hit-pay.js'; // a few cents for a person knocked over or a car sent flying (src/progress/hit-pay.js, numbers in src/progress/economy.js)
+import { watchVersion } from './services/version.js'; // "new version" button on the title screen (src/services/version.js)
+import { createPerf } from './render/perf.js'; // Auto graphics: holds 60 fps on any device by moving resolution, draw distance, shadows and crowd (src/render/perf.js, docs/PERF.md)
+import { createClouds } from './environment/clouds.js';   // 3D fair-weather cumulus round the camera, one draw (src/environment/clouds.js)
 import { treeWind } from './props/tree-detail.js'; // the wind clock of the tree crowns and leaf cards
 import { createWindLitter } from './environment/wind-litter.js';   // cartaccia, newspapers and dry leaves blown about round the player
-import { createDayNight } from './environment/daynight.js'; // day/night cycle: sun, sky, fog, lamps, windows, headlights (src/daynight.js)
-import { createWeather } from './environment/weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/weather.js), stepped by the day/night cycle
+import { createDayNight } from './environment/daynight.js'; // day/night cycle: sun, sky, fog, lamps, windows, headlights (src/environment/daynight.js)
+import { createWeather } from './environment/weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/environment/weather.js), stepped by the day/night cycle
 import { createMinimap } from './ui/minimap.js';
-import { createMapPin } from './guide/map-pin.js';   // the player's own pin and Pòrtami ddà (src/map-pin.js) // round minimap, per-tile pieces (src/minimap.js)
-import { zone } from './ui/hud.js'; // the HUD's zones: one place for each kind of message (src/hud.js)
+import { createMapPin } from './guide/map-pin.js';   // the player's own pin and Pòrtami ddà (src/guide/map-pin.js) // round minimap, per-tile pieces (src/ui/minimap.js)
+import { zone } from './ui/hud.js'; // the HUD's zones: one place for each kind of message (src/ui/hud.js)
 import { watchGlContext } from './render/glcontext.js';
-import { createPlayLog } from './services/playlog.js'; // anonymous play and performance counts to our own service, off until src/playlog-url.js has an address (src/playlog.js)
+import { createPlayLog } from './services/playlog.js'; // anonymous play and performance counts to our own service, off until src/services/playlog-url.js has an address (src/services/playlog.js)
 import { townAt } from './city/districts.js';   // (?rec names the district a stutter happened in)
 import { areaAt } from './city/danger.js';
 import { createLeanEngine, cutoutsLast } from './render/engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing
@@ -149,7 +149,7 @@ const SPOTS = [
   ['Piazza Noce', 38.1219451, 13.3329544],
   ['Ponte Corleone (Viale Regione Siciliana)', 38.090479, 13.343314],
 ];
-SPOTS.push(...POI_SPOTS); // points of interest from the pubs work (Piazza Magione), src/pub-places.js
+SPOTS.push(...POI_SPOTS); // points of interest from the pubs work (Piazza Magione), src/streetlife/pub-places.js
 // One start in each town around Palermo, on a named drivable road of the world tiles (the street names are the tiles' own), after the points above so no earlier number moves.
 SPOTS.push(
   ['Bellolampo (Via Bellolampo)', 38.1365876, 13.2718908],
@@ -157,7 +157,7 @@ SPOTS.push(
   ['Monreale (Via Roma)', 38.0821593, 13.2909174],
   ['Villabate (Corso Vittorio Emanuele)', 38.0779382, 13.441592],
 );
-SPOTS.push(['Discarica di Bellolampo (la strada di servizio)', 38.1448135, 13.2798741]);   // the bend of the service road where the track to the pit of the landfill mission leaves it (src/event-places.js DUMP)
+SPOTS.push(['Discarica di Bellolampo (la strada di servizio)', 38.1448135, 13.2798741]);   // the bend of the service road where the track to the pit of the landfill mission leaves it (src/events/event-places.js DUMP)
 // One start in each neighbourhood of the start picker that had none within 1.2 km, on a named drivable road vertex of the world tiles close to its centre (the street names are the tiles' own), after the points above so no earlier number moves.
 SPOTS.push(
   ['Altarello (Via Altarello)', 38.1098859, 13.3248704],
@@ -185,7 +185,7 @@ SPOTS.push(
   ['Acqua dei Corsari (Via Corselli ai Corsari)', 38.0918427, 13.4303969],
   ['Croce Verde (Via Ciaculli)', 38.0695557, 13.4175119],
 );
-SPOTS.push(['Albero Falcone (Via Notarbartolo)', 38.132688, 13.3457466], ["Ulivo di via D'Amelio", 38.1430985, 13.3548153]);   // the two memorial trees (Manny, 6 Dec: fast travel to both): the nearest point of the street in front of each (src/albero-falcone.js)
+SPOTS.push(['Albero Falcone (Via Notarbartolo)', 38.132688, 13.3457466], ["Ulivo di via D'Amelio", 38.1430985, 13.3548153]);   // the two memorial trees (Manny, 6 Dec: fast travel to both): the nearest point of the street in front of each (src/landmarks/albero-falcone.js)
 // More neighbourhood pins (a player asked for "il CEP", 2026-12-07): the quartieri above that still had no pin of their own, and a few spots people name. Nominatim/OSM positions
 // on a street or square; the start snaps to the nearest road. After the points above so no earlier number moves.
 SPOTS.push(
@@ -211,7 +211,7 @@ SPOTS.push(
   ['Pomara', 38.0846449, 13.4341895, 'Pomara'],
 );
 // The university campus (the owner, 8 Dec 2026: a pin to teleport to). Viale delle Scienze beside Edificio 7; the start snaps to the nearest road, like every pin above, so the point
-// is the campus entrance on the street. Named as the campus jobs and the lap races call it (src/goals.js, src/races.js: "l'università", Viale delle Scienze). After the points above so no earlier number moves.
+// is the campus entrance on the street. Named as the campus jobs and the lap races call it (src/progress/goals.js, src/events/races.js: "l'università", Viale delle Scienze). After the points above so no earlier number moves.
 SPOTS.push(['Università (Viale delle Scienze)', 38.104552, 13.349332]);
 
 // ---------- renderer / scene ----------
@@ -262,11 +262,11 @@ sky.material.uniforms.rayleigh.value = 3.2;
 sky.material.uniforms.mieCoefficient.value = 0.003;
 sky.material.uniforms.mieDirectionalG.value = 0.84;
 sky.material.uniforms.sunPosition.value.copy(SUN_DIR);
-// [day/night] The sky shader patch (day look scaled by 0.42, twilight gradient, stars, moon) and the environment map now live in src/daynight.js.
+// [day/night] The sky shader patch (day look scaled by 0.42, twilight gradient, stars, moon) and the environment map now live in src/environment/daynight.js.
 scene.add(sky);
-// [day/night] The ambient/reflection map (a smooth sky gradient, re-baked as the sky changes) is made by src/daynight.js.
+// [day/night] The ambient/reflection map (a smooth sky gradient, re-baked as the sky changes) is made by src/environment/daynight.js.
 
-const hemi = new THREE.HemisphereLight('#c9cfd4', '#9a8566', 0.4); // [day/night] colours/intensity are driven by src/daynight.js
+const hemi = new THREE.HemisphereLight('#c9cfd4', '#9a8566', 0.4); // [day/night] colours/intensity are driven by src/environment/daynight.js
 scene.add(hemi);
 const sun = new THREE.DirectionalLight('#ffe4bd', 2.9); // warm sun, the stone glows gold
 sun.castShadow = true;
@@ -276,7 +276,7 @@ sun.shadow.bias = -0.0003;
 sun.shadow.normalBias = 0.5;
 scene.add(sun, sun.target);
 
-// The picture follows the one measured size of the page (src/viewport.js): the canvas fills the page by CSS (index.html: fixed, inset 0, 100%), and its pixels are set here.
+// The picture follows the one measured size of the page (src/core/viewport.js): the canvas fills the page by CSS (index.html: fixed, inset 0, 100%), and its pixels are set here.
 onViewport(({ w, h }) => {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
@@ -293,14 +293,14 @@ const SIDEWALK = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'r
 const DRIVABLE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'pedestrian']);
 
 // Raised-ground lookup so the car bumps up onto sidewalks.
-let world = null; // world streamer (src/world.js): the whole city in 500 m tiles
-// the tiles bring the raised-ground masks (src/world.js buildRaised); the baked centro's own street slab (D.streets.raised) is no longer used: the centro's tiles
+let world = null; // world streamer (src/city/world.js): the whole city in 500 m tiles
+// the tiles bring the raised-ground masks (src/city/world.js buildRaised); the baked centro's own street slab (D.streets.raised) is no longer used: the centro's tiles
 // have the Comune's pavements, a slab of "everything near a building" would make the car climb onto courtyards
 const raisedMask = (x, z) => world !== null && world.raised(x, z);
 
 const MOUNTAIN_HAZE = new THREE.Color('#7297b4');
 
-// The sea surface, shoreline foam and the drowning game over live in src/sea.js.
+// The sea surface, shoreline foam and the drowning game over live in src/environment/sea.js.
 const sea = createSea({ scene, camera, renderer, sun, SUN_DIR, D, groundY, getWorld: () => world });
 
 // ---------- modules ----------
@@ -328,7 +328,7 @@ class Grid {
       }
   }
   query(x0, z0, x1, z1, fn) {
-    if (this.ext) this.ext.query(x0, z0, x1, z1, fn); // world: per-tile segments (src/world.js)
+    if (this.ext) this.ext.query(x0, z0, x1, z1, fn); // world: per-tile segments (src/city/world.js)
     const c = this.cell;
     for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
       for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(this.key(ix, iz)); if (a) for (const s of a) fn(s); }
@@ -344,7 +344,7 @@ class Grid {
 }
 
 const walls2d = new Grid(16);
-// No wall along the coast: driving into the sea is allowed, and it's game over (src/sea.js).
+// No wall along the coast: driving into the sea is allowed, and it's game over (src/environment/sea.js).
 
 const streets = new Grid(30), roadVerts = [];
 for (const r of D.roads) {
@@ -356,11 +356,11 @@ for (const r of D.roads) {
   }
 }
 
-for (const [n, x0, z0, x1, z1, w] of PLACE_STREETS) streets.addSeg([x0, z0, x1, z1, n, w], x0, z0, x1, z1);   // squares OSM leaves unnamed (src/place-streets.js)
-// ---------- world streaming (src/world.js) ----------
+for (const [n, x0, z0, x1, z1, w] of PLACE_STREETS) streets.addSeg([x0, z0, x1, z1, n, w], x0, z0, x1, z1);   // squares OSM leaves unnamed (src/roads/place-streets.js)
+// ---------- world streaming (src/city/world.js) ----------
 // Streams the whole-city tiles around the camera: terrain, streets, buildings, per-tile walls/road names/road vertices.
 world = createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, context: contextGroup });
-propsApi.attachWorld?.(world); // street props are built per tile as it reaches full detail (src/props.js)
+propsApi.attachWorld?.(world); // street props are built per tile as it reaches full detail (src/props/props.js)
 
 function closestOnSeg(px, pz, s) {
   const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz;
@@ -374,7 +374,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'KeyC' && !e.repeat) vehicle.cycleCamera();
   if (e.code === 'KeyR' && !e.repeat) { if (car.onFoot) { if (game.state === 'play') callVehicle(); } else placeAt(car.x, car.z); }
-  if (e.code === 'Slash' || e.code === 'F1') { dispatchEvent(new Event('pd-controls')); e.preventDefault(); }   // the Controls screen of the menu (src/ui.js)
+  if (e.code === 'Slash' || e.code === 'F1') { dispatchEvent(new Event('pd-controls')); e.preventDefault(); }   // the Controls screen of the menu (src/ui/ui.js)
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); callVehicle({ own: true, here: false }); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => placeAt(x, z)); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -382,12 +382,12 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
-// ---------- player car (src/vehicle.js) ----------
+// ---------- player car (src/player/vehicle.js) ----------
 const ramps = createRamps({ scene, camera, groundY, walls2d, raisedMask, CURB });
-{ const near = parked.near, bump = parked.bump;   // the traffic steers round the work zones of the ramps as round parked cars (src/ramps.js)
+{ const near = parked.near, bump = parked.bump;   // the traffic steers round the work zones of the ramps as round parked cars (src/roads/ramps.js)
   parked.near = (x, z, r, out) => { near(x, z, r, out); return ramps.zonesNear(x, z, r, out); };
   parked.bump = (c, ...a) => c.ramp ? 1 : bump(c, ...a); }
-const vehicle = createVehicle({ rampAt: ramps.surfaceAt, scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock: propsApi.occlude, sea, world });   // sea, world: floats and wings (src/vehicle-water.js, src/vehicle-air.js)
+const vehicle = createVehicle({ rampAt: ramps.surfaceAt, scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock: propsApi.occlude, sea, world });   // sea, world: floats and wings (src/player/vehicle-water.js, src/player/vehicle-air.js)
 const { car, camState, placeAt, physics, updateCamera } = vehicle;
 let onFoot = false;
 let footDebug = null, footCollision = false;
@@ -552,7 +552,7 @@ function setOnFoot(on) {
   pedestrian.sprite.scale.setScalar(1);
   if (on) driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; driver.ensureSlapSprite(); }).catch(e => console.warn('[player] sprite composition failed', e));
   slap.cancel();
-  vehicle.camBlend(0.75);   // glide from the old view to the new one (src/vehicle.js camBlend)
+  vehicle.camBlend(0.75);   // glide from the old view to the new one (src/player/vehicle.js camBlend)
   camState.init = false;
   updateFootButton();
 }
@@ -698,7 +698,7 @@ function stealNearbyCar() {
 }
 const slap = createSlap({ scene, camera });
 function punchOnFoot() {
-  if (nearAlbero(car.x, car.z, SLAP_OFF)) return;   // no slapping at the Albero Falcone (src/albero-falcone.js)
+  if (nearAlbero(car.x, car.z, SLAP_OFF)) return;   // no slapping at the Albero Falcone (src/landmarks/albero-falcone.js)
   if (slap.start(slapContact)) sfx('swish', 1);
 }
 // one buaffa for everyone on the street: the Timpulata, Tempiesta and A Boccia levels went on 8 Dec 2026 (the owner: "a single boffa to interact with the world"; the moves are the Sciarra's)
@@ -708,8 +708,8 @@ function slapContact() {
   const fx = Math.sin(car.th), fz = Math.cos(car.th);
   let at = brawl.strike(car.x, car.z, fx, fz);
   for (let i = 0; !at && i < strikeHooks.length; i++) at = strikeHooks[i](car.x, car.z, fx, fz, false);   // false: no heavy slap any more (it was the Timpulata)
-  at = at || stadium.ball?.slap?.(car.x, car.z, fx, fz) || pedestrians.strikeNearest(car.x, car.z, fx, fz, 2) || traffic.knockRider?.(car.x, car.z, fx, fz, 2.6);   // riders are knocked off their scooters (src/traffic.js)   // the Barbera's ball: a slap sends it high (src/stadium-ball.js)
-  if (at) { pedestrians.stimulus?.('slap', at.x, at.z, 15); sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return at; }   // the street sees the slap (src/pedestrians.js, the street's mind)
+  at = at || stadium.ball?.slap?.(car.x, car.z, fx, fz) || pedestrians.strikeNearest(car.x, car.z, fx, fz, 2) || traffic.knockRider?.(car.x, car.z, fx, fz, 2.6);   // riders are knocked off their scooters (src/traffic/traffic.js)   // the Barbera's ball: a slap sends it high (src/stadium/stadium-ball.js)
+  if (at) { pedestrians.stimulus?.('slap', at.x, at.z, 15); sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return at; }   // the street sees the slap (src/streetlife/pedestrians.js, the street's mind)
   { const hit = traffic.nudge?.(car.x, car.z, fx, fz, 2.2);   // the buaffa shoves a car and it rocks
     if (hit) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.25 }); return hit; } }
   const target = closestParkedCar(1.9); if (!target) return null;
@@ -774,8 +774,8 @@ const labelCall = () => { callButton.replaceChildren(...keyed('B', T('R · CHIAM
 labelCall(); addEventListener('pd-lang', labelCall);
 callButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) callVehicle(); });
 zone('act').appendChild(callButton);
-// The touch pads walk with the forward pad and run with the CURRI pad above it (the owner, 6 Dec 2026: Cafuḍḍa went over the arrows to make room; src/mobile.js). A keyboard walks, and runs with Shift.
-// A controller's left stick is in proportion: a light push walks, a full push jogs, and RT runs (src/gamepad.js sets car.footFwd).
+// The touch pads walk with the forward pad and run with the CURRI pad above it (the owner, 6 Dec 2026: Cafuḍḍa went over the arrows to make room; src/ui/mobile.js). A keyboard walks, and runs with Shift.
+// A controller's left stick is in proportion: a light push walks, a full push jogs, and RT runs (src/ui/gamepad.js sets car.footFwd).
 // Speeds against real gait at the game's 1 unit = 1 m: a stroll is 1.4 m/s (the crowd walks at 1.1), a jog 3 to 3.5, a hard run 6 to 7, a sprinter 10.
 // A game is quicker than life: walk 4, jog 6, run 10 (the owner, 6 Dec: 2.8 and 7 were way too slow; the run was once 18 m/s, way too fast). People are bumped only at a run (> 6.5).
 // Left and right turn the walker and the camera together, they never step sideways (the owner, 4 December 2026). Forward is where the camera looks; back is a slower step
@@ -783,17 +783,17 @@ zone('act').appendChild(callButton);
 const FOOT_TURN = 2.4;   // rad/s
 const FOOT_SWIM = 2, FOOT_SWIM_FAST = 3.4;   // m/s in the sea: a swim, and a crawl with run (the owner, 6 Dec 2026: "we should be able to swim")
 const inSea = (x, z) => !!world?.manifest && !world.isLand(x, z) && (!sea.isWater || sea.isWater(x, z));
-const SWIM_SINK = 0.95;   // the swimmer's feet this far under the surface: head and shoulders out, a touch shallower than the crowd's swimmers (src/pedestrians.js, 1.0 to 1.1) so the shoulders show from behind, now that the player is drawn at the crowd's scale
+const SWIM_SINK = 0.95;   // the swimmer's feet this far under the surface: head and shoulders out, a touch shallower than the crowd's swimmers (src/streetlife/pedestrians.js, 1.0 to 1.1) so the shoulders show from behind, now that the player is drawn at the crowd's scale
 let swimFx = { x: 0, z: 0, th: 0, vf: 0, vx: 0, vz: 0, wet: 1 }, swimSplashT = 0;
 const FOOT_WALK = 4, FOOT_JOG = 6, FOOT_RUN = 10;   // m/s, see above (the owner, 6 Dec 2026: "the walk is way too slow, make both walk and run faster")
 let footTurn = 0;
 function walkPhysics(dt) {
-  if (sfida?.active()) { car.vx = car.vz = car.vf = 0; return; }   // in a Sfida the walker stands on their mark (src/sfida.js)
+  if (sfida?.active()) { car.vx = car.vz = car.vf = 0; return; }   // in a Sfida the walker stands on their mark (src/sciarra/sfida.js)
   const look = Number(!!keys.KeyZ) - Number(!!keys.KeyX);
   if (look) vehicle.turnFootView(look * FOOT_TURN * dt);
   const forward = Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown));
   const side = Number(!!(keys.KeyA || keys.ArrowLeft)) - Number(!!(keys.KeyD || keys.ArrowRight));
-  const turn = Math.max(-1, Math.min(1, side - (car.footStick || 0))) * (forward < 0 ? -1 : 1);   // car.footStick: the pad's left stick, in proportion (src/gamepad.js). Stepping back, left and right swap, as when reversing the lapa: left backs you towards the left (the owner, 6 Dec 2026)
+  const turn = Math.max(-1, Math.min(1, side - (car.footStick || 0))) * (forward < 0 ? -1 : 1);   // car.footStick: the pad's left stick, in proportion (src/ui/gamepad.js). Stepping back, left and right swap, as when reversing the lapa: left backs you towards the left (the owner, 6 Dec 2026)
   footTurn += (turn * FOOT_TURN - footTurn) * (1 - Math.exp(-(turn ? 9 : 25) * dt));   // a tap is a small turn, and it stops as soon as you let go
   if (Math.abs(footTurn) > 0.01) { vehicle.turnFootView(footTurn * dt); car.th = car.footViewHeading; }
   const run = !!(keys.ShiftLeft || keys.ShiftRight), moveLen = Math.abs(forward), stick = car.footFwd || 0;
@@ -834,7 +834,7 @@ function walkPhysics(dt) {
   for (let sub = 0; sub < substeps; sub++) {
     px += stepDx / substeps; pz += stepDz / substeps;
     walls2d.query(px - 0.28, pz - 0.28, px + 0.28, pz + 0.28, s => {
-      if (s.h && footJump > s.h + 0.03) return;   // a muretto or a bed's kerb lower than the jump: over it (s.h, src/fences.js)
+      if (s.h && footJump > s.h + 0.03) return;   // a muretto or a bed's kerb lower than the jump: over it (s.h, src/walls/fences.js)
       if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
       if (s.lv === undefined && (Math.abs(car.deck || 0) > 2.5 || hooks.inCut?.(px, pz))) return;   // a house or a fence on the ground, under a deck or over a tunnel
       const [qx, qz] = closestOnSeg(px, pz, s), dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
@@ -897,29 +897,29 @@ function walkPhysics(dt) {
   car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th);
   car.swim = wetNow; car.swimK = (car.swimK || 0) + ((wetNow ? 1 : 0) - (car.swimK || 0)) * (1 - Math.exp(-5 * dt));
 }
-ramps.bindCar(car);   // the cones and the barrier boards of the work zones fly when the lapa hits them (src/ramps.js)
+ramps.bindCar(car);   // the cones and the barrier boards of the work zones fly when the lapa hits them (src/roads/ramps.js)
 zone('gauges').append(document.querySelector('.nosbar'));   // the nitro bar: inside the gauges pill, along its bottom edge (src/ui.css)
 const walletHud = createWalletHud({ garage: wallet });
 const hitPops = createHitPop(camera);
 createHitPay({ garage: wallet, onPay: amt => hitPops.pop(car.x + Math.sin(car.th) * 1.8 - Math.cos(car.th) * 1.2, groundY(car.x, car.z) + 1.3, car.z + Math.cos(car.th) * 1.8 + Math.sin(car.th) * 1.2, amt) });   // a little ahead of the nose and 1.2 m to the right, so it sits beside the path, not in it
 world?.bind({ placeAt }); // world: lets ?at=x,z / world.teleport place the car once the destination has streamed in
 
-// ---------- traffic and pedestrians (src/traffic.js, src/pedestrians.js) ----------
+// ---------- traffic and pedestrians (src/traffic/traffic.js, src/streetlife/pedestrians.js) ----------
 // update(dt, camera) runs every frame while playing or on the title flyover; collidePlayer(car) runs
 // after each fixed physics step and may push the player (car.x/z/vx/vz) like a wall hit.
-// shout(x, y, z, text?) pops a swearing balloon over whoever the lapa just hit (src/shouts.js).
+// shout(x, y, z, text?) pops a swearing balloon over whoever the lapa just hit (src/streetlife/shouts.js).
 const shouts = createShouts(camera, () => game.state !== 'play' || !!game.garage);   // no balloon over a menu or the Garage (the owner, 5 Dec 2026)
 // Modules without env access (props) can raise a balloon with a 'pd-shout' event.
-addEventListener('pd-shout', e => { const d = e.detail || {}; shouts.shout(d.x, d.y, d.z, d.text, d.follow, d.crowd ? { crowd: true } : undefined); });   // crowd: the small balloon of the street's people (src/dancers.js onlookers); follow: a parked car in the air keeps its balloon (src/props.js)
+addEventListener('pd-shout', e => { const d = e.detail || {}; shouts.shout(d.x, d.y, d.z, d.text, d.follow, d.crowd ? { crowd: true } : undefined); });   // crowd: the small balloon of the street's people (src/streetlife/dancers.js onlookers); follow: a parked car in the air keeps its balloon (src/props/props.js)
 let horn; // created once game settings exist (volume)
-let clouds = null, weather = null, cloudTier = 'medium'; // src/clouds.js, made after the day/night cycle; applyLevel may run first and only leaves the tier here
+let clouds = null, weather = null, cloudTier = 'medium'; // src/environment/clouds.js, made after the day/night cycle; applyLevel may run first and only leaves the tier here
 const windLitter = createWindLitter({ scene, car, camera, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), walls2d, closestOnSeg, isLand: (x, z) => !world?.manifest || world.isLand(x, z), hidden: () => !!sfida?.active?.() });
-const worldEnv = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout: shouts.shout, world, sea }; // world: the tile streamer, see docs/TILES.md for onTile; sea: isWater and shoreAt (the police stay off the water, src/police.js)
+const worldEnv = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout: shouts.shout, world, sea }; // world: the tile streamer, see docs/TILES.md for onTile; sea: isWater and shoreAt (the police stay off the water, src/police/police.js)
 const stadium = createStadium({ ...worldEnv, vehicle });
 const traffic = createTraffic({ ...worldEnv, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
 const pedestrians = createPedestrians({ ...worldEnv, traffic, props: propsApi });   // props: the sunbeds and umbrellas, which the sunbathers keep off
-// the picciotti who get off to slap you (src/brawl.js). Their third slap is the fermo: the ride comes to you first, so it goes as it does at the wheel
-let sfida = null;   // made below, once the game's state exists (src/sfida.js)
+// the picciotti who get off to slap you (src/sciarra/brawl.js). Their third slap is the fermo: the ride comes to you first, so it goes as it does at the wheel
+let sfida = null;   // made below, once the game's state exists (src/sciarra/sfida.js)
 const brawl = createBrawl({ scene, camera, car, pedestrians, groundY, shout: shouts.shout, cam: o => vehicle.camFx?.(o), onFermo: () => { callVehicle(); dispatchEvent(new Event('pd-gang-catch')); } });
 const carretto = createCarrettoProp({ ...worldEnv, proj }); carretto.bindPedestrians(pedestrians);
 const markets = createMarkets({ ...worldEnv, proj, props: propsApi }); markets.bindPedestrians(pedestrians);
@@ -928,11 +928,11 @@ const roadwear = createRoadWear({ ...worldEnv, vehicle });
 const mapMarkers = []; // { x, z, color, size } drawn on the minimap
 const mapRoute = []; // [x, z] points of the current route, drawn as a line on the minimap
 
-// ---------- minimap (src/minimap.js) ----------
+// ---------- minimap (src/ui/minimap.js) ----------
 const followRoute = []; // the way to the player we follow (src/online/online.js), blue on the minimap
-const pinRoute = []; // the way to the player's own pin (src/map-pin.js), gold on the minimap and the big map
+const pinRoute = []; // the way to the player's own pin (src/guide/map-pin.js), gold on the minimap and the big map
 const minimap = createMinimap({ canvas: document.getElementById('mini'), car, world, DRIVABLE, mapMarkers, mapRoute, followRoute, pinRoute });
-let groundGuide = null;   // marks on the road along the route to the next objective (src/ground-guide.js): a mission's way (pink) or a player we follow (blue)
+let groundGuide = null;   // marks on the road along the route to the next objective (src/guide/ground-guide.js): a mission's way (pink) or a player we follow (blue)
 { const q = new URLSearchParams(location.search), gg = q.get('gg'), to = (q.get('ggto') || '').split(',').map(Number);   // ?gg=0: no marks; ?ggto=x,z: a test route from the car to there
   if (gg !== '0') Promise.all([import('./guide/ground-guide.js'), import('./guide/route-guide.js')]).then(([m, rg]) => {
     const testRoute = [], tg = rg.createGuide({ car, mapRoute: testRoute, graph: () => traffic.graph });
@@ -1000,21 +1000,21 @@ const signage = createSignageEngine({ scene, world, car, groundY, raisedMask, cu
   vertical: signageParams.get('signageVertical') !== 'off', bays: signageParams.get('signageBays') !== 'off',
   controls: signageParams.get('signageControls') !== 'off' });
 if (location.search.includes('debug')) window.game = { ramps, perf, world, car, keys, physics, renderer, scene, camera, placeAt, proj, updateCamera, groundY, walls2d, markets, shout: shouts.shout, props: propsApi, signage, hooks, pedestrians, vehicle, get pedestrianState() { const target = stealTarget?.vehicle; let color = target?.col?.getHex?.() ?? null; if (stealTarget?.kind === 'parked' && target.im?.instanceColor) { const c = new THREE.Color(); target.im.getColorAt(target.i, c); color = c.getHex(); } return { onFoot, jumpHeight: footJump, current: lastVehiclePose && { ...lastVehiclePose }, target: stealTarget?.kind || null, targetInfo: target ? { id: target.id ?? null, model: target.ty?.model || target.model || target.streetData?.model || target.look?.type, color } : null, abandoned: abandonedVehicles.map(v => ({ id: v.id, pose: { ...v.pose }, length: v.length, width: v.width, model: v.streetData?.model || v.look?.type })) }; }, set filmCam(f) { filmCam = typeof f === 'function' ? f : null; } };   // props, hooks: tools/route-check reads the solid props and the bridge levels
-// ---------- game state and settings (title screen, menus and options live in src/ui.js) ----------
+// ---------- game state and settings (title screen, menus and options live in src/ui/ui.js) ----------
 if (window.game) window.game.mapRoute = mapRoute;
 if (window.game) Object.assign(window.game, { walkPhysics, setOnFoot, footStep: () => vehicle.footStep() });   // the bridge traversal test (tools/traverse) walks and drives without the frame loop
 // state: 'title' (menus over a flyover, no driving), 'play', 'pause'. ui.js may set game.titleCam
 // to a function (camera, seconds) that moves the camera while not playing.
 const game = {
-  state: 'title', titleCam: null, noRender: false, garage: null, // garage: set while the Garage is open (src/garage-scene.js): its own scene, the city is neither simulated nor drawn
-  time: { hour: 16.5, isNight: false, night: 0, dusk: 0 }, // [day/night] filled in by src/daynight.js every frame; modules may also listen for 'pd-time'
+  state: 'title', titleCam: null, noRender: false, garage: null, // garage: set while the Garage is open (src/garage/garage-scene.js): its own scene, the city is neither simulated nor drawn
+  time: { hour: 16.5, isNight: false, night: 0, dusk: 0 }, // [day/night] filled in by src/environment/daynight.js every frame; modules may also listen for 'pd-time'
   settings: { quality: 'high', drawDistance: 1, volume: 0.8, units: 'kmh', camera: -1, ...{} },
   start() { this.state = 'play'; document.documentElement.classList.remove('pd-paused'); camState.mode = this.settings.camera; camState.init = false; showKeyHint(); },
   pause() { if (this.state === 'play') { this.state = 'pause'; document.documentElement.classList.add('pd-paused'); } },   // pd-paused: the call card and the tape offer stand aside while a menu is open (src/ui.css)
   resume() { if (this.state === 'pause') { this.state = 'play'; last = performance.now(); document.documentElement.classList.remove('pd-paused'); } },
 };
 game.ownVehicleBack = () => callVehicle({ own: true, here: false });
-addEventListener('pd-own-vehicle-back', () => { if (onFoot) callVehicle({ own: true, here: false }); });   // the gang block or the black-out caught you on foot (src/vehicle-events.js)
+addEventListener('pd-own-vehicle-back', () => { if (onFoot) callVehicle({ own: true, here: false }); });   // the gang block or the black-out caught you on foot (src/player/vehicle-events.js)
 game.backOnRoad = () => { if (onFoot) callVehicle(); else placeAt(car.x, car.z); };   // In strada in the pause: on foot it is the call for your vehicle, not the person snapped onto the road
 // One place where options touch the renderer; ui.js calls it after changing game.settings.
 // One look for everyone: every device gets the full graphics, the same on a phone and a desktop (the owner's decision, 4 Nov), and the work goes into making that run well.
@@ -1057,9 +1057,9 @@ function showKeyHint() {
 }
 const params = new URLSearchParams(location.search);
 if (params.has('footdebug')) import('./diag/foot-debug.js').then(m => { footDebug = m.createFootDebug({ scene, groundY, props: propsApi, camera }); }).catch(e => console.warn('[footdebug]', e));
-if (params.has('bench')) try { performance.setResourceTimingBufferSize(4000); } catch (e) { /* the default of 250 files then */ }   // the bench reads the browser's record of every file to say what the loading was spent on (src/bench.js)
+if (params.has('bench')) try { performance.setResourceTimingBufferSize(4000); } catch (e) { /* the default of 250 files then */ }   // the bench reads the browser's record of every file to say what the loading was spent on (src/diag/bench.js)
 horn = createHorn({ keys, car, getVolume: () => game.settings.volume ?? 0.8 });
-// Game audio starts inside the user's tap: the shell dispatches 'pd-gesture' on the title tap, Drive and Resume (src/ui.js gesture(), which also calls vehicle.unlockAudio; the radio listens to the event too),
+// Game audio starts inside the user's tap: the shell dispatches 'pd-gesture' on the title tap, Drive and Resume (src/ui/ui.js gesture(), which also calls vehicle.unlockAudio; the radio listens to the event too),
 // and the horn's own context is made here as well, so that the first honk does not create it outside a gesture.
 addEventListener('pd-gesture', () => { vehicle.unlockAudio?.(); horn.unlock(); });
 for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, () => horn.unlock(), { passive: true });
@@ -1067,10 +1067,10 @@ for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventLi
 if (['spot', 'campos', 'debug', 'play', 'bench', 'sfida'].some(k => params.has(k))) game.state = 'play';
 sfida = createSfida({ scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: contact => slap.start(contact), parked: () => onFoot ? lastVehiclePose : null, sweep: (x, z, r) => propsApi.sweep?.(x, z, r) || 0, fixed: (x, z, r) => !!propsApi.fixedWithin?.(x, z, r), traffic, game });
 if (window.game) window.game.sfida = sfida;
-game.inSfida = () => !!sfida?.active();   // the call cards wait while a Sciarra is open (src/mission-director.js)
+game.inSfida = () => !!sfida?.active();   // the call cards wait while a Sciarra is open (src/jobs/mission-director.js)
 if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a fixed test ring, on the lawn of Piazza Magione unless sfidaat says where (x, z from proj) and which way the fighters face (degrees)
   const type = params.get('sfida') || 'picciottu', at = (params.get('sfidaat') || '').split(',').map(Number);
-  const [x0, z0] = at.length >= 2 && Number.isFinite(at[0]) && Number.isFinite(at[1]) ? at : [776, 156], deg = Number.isFinite(at[2]) ? at[2] : 0;   // the lawn of Piazza Magione (src/dancehall.js SPOT): open, flat and quiet by day
+  const [x0, z0] = at.length >= 2 && Number.isFinite(at[0]) && Number.isFinite(at[1]) ? at : [776, 156], deg = Number.isFinite(at[2]) ? at[2] : 0;   // the lawn of Piazza Magione (src/streetlife/dancehall.js SPOT): open, flat and quiet by day
   let tries = 0;
   const go = () => {
     if (++tries > 40) return;
@@ -1082,7 +1082,7 @@ if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a
   placeAt(px, pz, a0); if (world) world.teleport(px, pz, () => { placeAt(px, pz, a0); setTimeout(go, 800); }); else setTimeout(go, 800);   // th given: exactly there, not the nearest road
   if (window.game) window.game.sfida = sfida;
 }
-// ---------- game modes and multiplayer (src/missions.js, src/online/online.js) ----------
+// ---------- game modes and multiplayer (src/events/missions.js, src/online/online.js) ----------
 // Both get the world, the player and the shell state. update(dt) runs every frame (missions only while
 // playing); they draw their own DOM and push minimap markers into mapMarkers.
 const missions = createMissions({ ...worldEnv, game, vehicle, pedestrians, traffic, mapMarkers, mapRoute, placeAt, proj });
@@ -1094,8 +1094,8 @@ const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.st
 const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarkers, world, getVolume: () => game.settings.volume ?? 0.8 });
 if (window.game) window.game.suca = suca;
 let radio = null;   // (made below, after the UI)
-const dancers = createDancers({ pedestrians, props: propsApi, game, camera, scene, groundY, anchor: proj(SPOTS.find(s => s[0] === 'Piazza Bellini')[1], SPOTS.find(s => s[0] === 'Piazza Bellini')[2]) });   // the folk dancers of Piazza Bellini on summer evenings (src/dancers.js)
-const dancehall = createDancehall({ pedestrians, game, camera, scene, groundY });   // the Shakalab dancehall on the lawn of Piazza Magione, nights (src/dancehall.js)
+const dancers = createDancers({ pedestrians, props: propsApi, game, camera, scene, groundY, anchor: proj(SPOTS.find(s => s[0] === 'Piazza Bellini')[1], SPOTS.find(s => s[0] === 'Piazza Bellini')[2]) });   // the folk dancers of Piazza Bellini on summer evenings (src/streetlife/dancers.js)
+const dancehall = createDancehall({ pedestrians, game, camera, scene, groundY });   // the Shakalab dancehall on the lawn of Piazza Magione, nights (src/streetlife/dancehall.js)
 const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, getRadio: () => radio, getVolume: () => game.settings.volume ?? 0.8, QUARTIERI });
 if (window.game) window.game.tapes = tapes;
 const goals = createGoals({ game, car, proj, quartieri: QUARTIERI });
@@ -1103,7 +1103,7 @@ if (window.game) window.game.goals = goals;
 const drunk = createDrunk({ game, car, camera, missions });
 if (window.game) window.game.drunk = drunk;
 if (window.game) window.game.traffic = traffic;
-traffic.bindClock(game.time);   // the knife-grinders work from 07:30 to 20:00 (src/arrotini.js)
+traffic.bindClock(game.time);   // the knife-grinders work from 07:30 to 20:00 (src/traffic/arrotini.js)
 // With the streamed world, a far start spot has to load before the lapa can find a road there. Returns a Promise that resolves once the start
 // tile is at full detail and the lapa stands on its road (or after 12 s, so a shell transition never stays covered for ever).
 const placeStart = (x, z) => new Promise(done => {
@@ -1133,12 +1133,12 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   canvas.addEventListener(type, e => { if (footLookDrag?.id === e.pointerId) footLookDrag = null; });
 }
 canvas.addEventListener('contextmenu', e => { if (canLookOnFoot()) e.preventDefault(); });
-radio = createRadio({ game }); // car radio (src/radio.js): starts on the first tap/key; its controls live in the side menu
+radio = createRadio({ game }); // car radio (src/audio/radio.js): starts on the first tap/key; its controls live in the side menu
 setSfxSource(() => radio);
 const ambience = createAmbience({ camera, car, game, traffic, groundY, getWorld: () => world });
 const cityAudio = createCityAudio({ scene, camera, car, game, traffic, getRadio: () => radio, mapMarkers, groundY });   // on the radio's AudioContext, so also from the first tap
 if (window.game) { window.game.cityAudio = cityAudio; window.game.ambience = ambience; import('./audio/sfx.js').then(m => { window.game.sfx = m; }); }
-watchVersion(game, { busy: () => missions?.busy?.(), keys });   // a new version: a wall over the game, after the mission in progress (src/version.js)
+watchVersion(game, { busy: () => missions?.busy?.(), keys });   // a new version: a wall over the game, after the mission in progress (src/services/version.js)
 const coords = createCoords({ game, car, camera, groundY, perf, minimap });
 applySettings();
 // [day/night] after setupUI so the saved start time and cycle speed are known. SUN_DIR becomes the live light direction (sun, then moon).
@@ -1148,14 +1148,14 @@ const dayNight = createDayNight({ scene, renderer, sun, sky, hemi, camera, game,
 if (window.game) window.game.dayNight = dayNight;
 clouds = createClouds({ scene, renderer, camera, sky, sun, hemi, game, SUN_DIR }); clouds.setQuality(cloudTier);   // after the day/night cycle: they read its sun, sky light and fog
 if (window.game) window.game.clouds = clouds;
-renderer.setOpaqueSort(cutoutsLast);   // solid draws, then cut-outs, then (as ever) the transparent ones; ?order=off for three's own order (src/engine-lean.js)
+renderer.setOpaqueSort(cutoutsLast);   // solid draws, then cut-outs, then (as ever) the transparent ones; ?order=off for three's own order (src/render/engine-lean.js)
 const lean = params.get('engine') !== 'off' ? createLeanEngine({ renderer, scene, camera, sun, world, parts: (params.get('lean') || 'occ,shadow,walk').split(',') }) : null; if (lean && window.game) window.game.lean = lean;   // ?engine=off draws as three.js does on its own (for comparing)
 renderer.compile(scene, camera); // [perf pass] issue every program link up front so the driver compiles them in parallel instead of one by one on first use
 // and the ones that arrive later (a tile's bridge or fence, a mission's beams, the shadow pass's depth programs, the drink shader) are linked when they join the scene, not at their first draw; ?warm=off for comparing
-if (params.get('warm') !== 'off') { const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash }); warm.warmDepth(); warm.warmLate(); hooks.prep = warm.prepare; hooks.initTex = t => renderer.initTexture(t);   /* initTex: a texture sent to the GPU now, not at its first draw (src/pubs.js) */ drunk.warm(renderer); if (window.game) window.game.warm = warm; }
-// ?bench: the device measures itself and shows the numbers (src/bench.js, docs/PERF.md). A file of its own that only this link fetches: without the parameter nothing of it loads or runs.
+if (params.get('warm') !== 'off') { const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash }); warm.warmDepth(); warm.warmLate(); hooks.prep = warm.prepare; hooks.initTex = t => renderer.initTexture(t);   /* initTex: a texture sent to the GPU now, not at its first draw (src/streetlife/pubs.js) */ drunk.warm(renderer); if (window.game) window.game.warm = warm; }
+// ?bench: the device measures itself and shows the numbers (src/diag/bench.js, docs/PERF.md). A file of its own that only this link fetches: without the parameter nothing of it loads or runs.
 if (params.has('bench')) import('./diag/bench.js').then(m => m.runBench({ game, renderer, scene, camera, vehicle, world, lean, cutoutsLast, canvasStats, roadVerts, CHUNKS0: SHADE && CHUNKS0, sys: { traffic, pedestrians, world, dayNight, clouds, weather, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }));
-// ?rec: the stutter recorder (src/rec.js, docs/PERF.md). Also a file of its own that only this link fetches. `rec` stays null without the parameter: the loop below then does what it always did.
+// ?rec: the stutter recorder (src/diag/rec.js, docs/PERF.md). Also a file of its own that only this link fetches. `rec` stays null without the parameter: the loop below then does what it always did.
 let rec = null;
 if (params.has('rec')) import('./diag/rec.js').then(m => { rec = m.startRec({ game, renderer, camera, vehicle, world, perf, T, district: (x, z) => townAt(x, z) || areaAt(x, z) || 'Palermo', sys: { traffic, pedestrians, world, dayNight, clouds, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }); });
 // The loading screen stays up until everything the first view can see is built (world.visiblePending() is 0 for two frames), so the title
@@ -1167,7 +1167,7 @@ let titleT0 = -1;
 // textures and buffers and links programs, so it is not stopped; a longer gap made the load slower), the rest of each frame goes to the streamer, and the props builders, which take their turn in a draw, get it in every frame (drawing
 // every frame instead built them no sooner). ?loaddraw=0 draws every frame, as before.
 const LOAD_DRAW_MS = params.has('loaddraw') ? +params.get('loaddraw') : 250; let loadingUp = true, loadDrawn = -1e9;
-if (world) world.hurry = 2;   // 2: the long build budget of the first loading screen (src/world.js cfg.loadMs)
+if (world) world.hurry = 2;   // 2: the long build budget of the first loading screen (src/city/world.js cfg.loadMs)
 (function waitForCity(t0 = performance.now(), calm = 0) {
   calm = !world || world.visiblePending() === 0 ? calm + 1 : 0;
   if (calm < 2 && performance.now() - t0 < 25000) return requestAnimationFrame(() => waitForCity(t0, calm));
@@ -1175,7 +1175,7 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
   const el = document.getElementById('loading');
   loadingUp = false;
   titleT0 = performance.now(); el.classList.add('out'); setTimeout(() => el.remove(), 500);
-  prewarmAudio(1);   // one spare audio context: the first one the page makes opens the audio device (100 to 200 ms, the rest are about 1 ms), so it is made here and not in the first tap (src/audio-recover.js). Not before the lift: that would hold the first screen back
+  prewarmAudio(1);   // one spare audio context: the first one the page makes opens the audio device (100 to 200 ms, the rest are about 1 ms), so it is made here and not in the first tap (src/audio/audio-recover.js). Not before the lift: that would hold the first screen back
 })();
 let last = performance.now(), acc = 0, rotHeld = false;
 const STEP = 1 / 120;
@@ -1212,7 +1212,7 @@ canvas.addEventListener('webglcontextrestored', () => {
     world.hurry = false; if (held && game.state === 'pause') game.resume();
   })();
 });
-watchGlContext(canvas);   // a context that stays lost: say so and offer a reload (src/glcontext.js)
+watchGlContext(canvas);   // a context that stays lost: say so and offer a reload (src/render/glcontext.js)
 renderer.setAnimationLoop(now => {
   if (rec) rec.begin(now);
   const skip = perf.frame(now); // [perf pass] true: the 30 fps cap skips this refresh
@@ -1240,7 +1240,7 @@ function frame(now) {
       // walkPhysics; keep the vehicle-only props response out of this branch.
       if (onFoot) { walkPhysics(STEP); vehicle.footStep(); net.pushWalker?.(car); propsApi.stepLoose?.(STEP); }   // stepLoose: what was knocked flying (a Sciarra's sweep) still lands
       else physics(STEP);
-      const high = car.agl > 3, wet = car.wet > 0.5;   // up in the air the street cannot touch the lapa (src/vehicle-air.js); on the water there are no potholes or sand
+      const high = car.agl > 3, wet = car.wet > 0.5;   // up in the air the street cannot touch the lapa (src/player/vehicle-air.js); on the water there are no potholes or sand
       if (!onFoot) {
         if (!high) { traffic.collidePlayer?.(car); pedestrians.collidePlayer?.(car); net.collidePlayer?.(car); }
         if (!high && !wet) roadwear.collidePlayer?.(car, STEP);
@@ -1256,7 +1256,7 @@ function frame(now) {
   brawl.update(game.state === 'play' ? dt : 0, onFoot);
   sfida?.update(dt);
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
-  dancehall.update(dt);   // the Shakalab dancehall of Piazza Magione at night (src/dancehall.js), the same way
+  dancehall.update(dt);   // the Shakalab dancehall of Piazza Magione at night (src/streetlife/dancehall.js), the same way
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
   if (game.state === 'play') { missions.update?.(dt); mapPin.update(dt); }
   drunk.update(dt);
@@ -1271,12 +1271,12 @@ function frame(now) {
   horn.update(dt, game.state === 'play');
   // sea.update animates the water; checkPlayer ends the run when the lapa drives into the sea.
   sea.update?.(dt, camera);
-  if (!onFoot && car.wet > 0.05 && game.state === 'play') sea.wake?.(car, dt);   // a lapa on floats: foam and spray (src/sea.js)
+  if (!onFoot && car.wet > 0.05 && game.state === 'play') sea.wake?.(car, dt);   // a lapa on floats: foam and spray (src/environment/sea.js)
   // world: the baked coastline only covers the centro, so outside it the manifest's land polygon decides what is dry
   if (!onFoot && game.state === 'play' && !(world && world.isLand(car.x, car.z))) sea.checkPlayer?.({ car, game, vehicle, placeAt, shout: shouts.shout });
 
-  treeWind.value = (treeWind.value + Math.min(dt, 0.1)) % 600;   // the trees sway (src/tree-detail.js)
-  windLitter.update(game.state === 'pause' ? 0 : dt);   // the litter in the wind (src/wind-litter.js)
+  treeWind.value = (treeWind.value + Math.min(dt, 0.1)) % 600;   // the trees sway (src/props/tree-detail.js)
+  windLitter.update(game.state === 'pause' ? 0 : dt);   // the litter in the wind (src/environment/wind-litter.js)
   dayNight.update(dt); // advances the clock (play only) and relights everything; rewrites SUN_DIR
   drawBlend(true);
   const carPos = vehicle.updateVisual(dt);
@@ -1329,7 +1329,7 @@ function frame(now) {
   const sunY = car.flying ? Math.min(carPos.y, groundY(car.x, car.z) + 25) : carPos.y;   // up in the air the shadows stay on the city below (the shadow box is 320 m wide)
   sun.position.set(carPos.x, sunY, carPos.z).addScaledVector(SUN_DIR, 300);
   sun.target.position.set(carPos.x, sunY, carPos.z);
-  if (game.state === 'play' && !freeCam && !filmCam) setTreeFocus(carPos.x, carPos.y + 1.1, carPos.z); else setTreeFocus(0, -1e5, 0);   // trees in the way of the lapa fade (src/tree-detail.js)
+  if (game.state === 'play' && !freeCam && !filmCam) setTreeFocus(carPos.x, carPos.y + 1.1, carPos.z); else setTreeFocus(0, -1e5, 0);   // trees in the way of the lapa fade (src/props/tree-detail.js)
 
   if (freeCam) { vehicle.hideCockpit(); freeCam(); }
   else if (sfida?.camOn() && game.state !== 'title') { vehicle.hideCockpit(); sfida.camera(camera, game.state === 'pause' ? 0 : dt, () => updateCamera(dt)); }

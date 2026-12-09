@@ -1,4 +1,4 @@
-// City landmarks: the Arco di Cutò, the arched way through the front of the Palazzo Filangeri di Cutò (Via Maqueda 26, Albergheria). Registered in src/landmarks-city.js.
+// City landmarks: the Arco di Cutò, the arched way through the front of the Palazzo Filangeri di Cutò (Via Maqueda 26, Albergheria). Registered in src/landmarks/landmarks-city.js.
 // What it is (en.wikipedia "Palazzo Filangeri-Cutò, Palermo", balarm.it article on the arch): the Baroque palace of the princes of Cutò, a front of about 65 m on Via Maqueda with
 // two floors over the ground floor and three similar portals, each a round arch between two big grey marble Doric columns; the middle one is the Arco di Cutò, the public way
 // under the palace from Via Maqueda into Via Chiappara al Carmine and the Ballarò market. Sources disagree on the dates (begun about 1721, finished 1760).
@@ -8,8 +8,8 @@
 // Estimated from the one free photo (Commons "Arco di Cutò.jpg", CC0, used for proportions and colour only, nothing of it is in the game): the clear opening 3.9 m wide and 5.8 m to the
 // crown (springing 3.85 m, semicircular), the columns 0.75 m thick and 5.4 m apart on 1 m plinths, the balcony over them 7.2 m up, the three storeys 7.0 / 6.4 / 5.5 m, the cornice at 21.4 m.
 // The rest of the front (the rhythm of the bays, the two outer portals at 19.4 m from the arch) follows the same photo and the style guide; it is a reading, not a survey.
-// Collision is 2D against wall segments (src/vehicle.js): the footprint of the arch block is dropped (it would close the way) and two walls line the passage; the other five footprints keep
-// theirs. The ceiling for the chase camera (src/camera-clear.js) is the underside of the vault, whose normals point down.
+// Collision is 2D against wall segments (src/player/vehicle.js): the footprint of the arch block is dropped (it would close the way) and two walls line the passage; the other five footprints keep
+// theirs. The ceiling for the chase camera (src/player/camera-clear.js) is the underside of the vault, whose normals point down.
 import * as THREE from 'three';
 import {
   PI, bx, cyl, panel, part, prism, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, paintAshlar, RNG,
@@ -26,7 +26,7 @@ const H = 21.4, HL = FL / 2, BW = 3.75, XC = 8, BAY = 3.7, PW = HL - XC - 4 * BA
 const W2 = (lx, lz) => [C[0] + lx * N[1] + lz * N[0], C[1] - lx * N[0] + lz * N[1]];
 const r1 = (v) => Math.round(v * 10) / 10;
 const seg = (x0, z0, x1, z1) => { const a = W2(x0, z0), b = W2(x1, z1); return [r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1])]; };
-// where the model stands: the middle of the passage and the headings along it (th as in src/vehicle.js: forward is (sin th, cos th))
+// where the model stands: the middle of the passage and the headings along it (th as in src/player/vehicle.js: forward is (sin th, cos th))
 export const CUTO_PASSAGE = (() => { const m = W2(0, -D / 2); return { x: r1(m[0]), z: r1(m[1]), thIn: Math.atan2(-N[0], -N[1]), thOut: Math.atan2(N[0], N[1]), len: D, width: 2 * HW, crown: AH }; })();
 
 // the six OSM footprints of the palace front block (tile 0_1): the arch block is rebuilt by hand, the others are redrawn with the front pulled back behind the new front
@@ -202,7 +202,7 @@ function paintRail(g, w, h) {   // wrought iron, 1.2 x 1.05 m: top and bottom ra
 // ---------------------------------------------------------------------------------------------------
 // geometry helpers
 // ---------------------------------------------------------------------------------------------------
-function vaultGeo(r, len, n) {   // a half cylinder along -z with its normals pointing in, so the underside is a ceiling for src/camera-clear.js; uv: u along z, v along the arc
+function vaultGeo(r, len, n) {   // a half cylinder along -z with its normals pointing in, so the underside is a ceiling for src/player/camera-clear.js; uv: u along z, v along the arc
   const pos = [], nor = [], uv = [], A = new THREE.Vector3(), B = new THREE.Vector3(), Cc = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     const a0 = PI * i / n, a1 = PI * (i + 1) / n, P = (a, z) => [r * Math.cos(a), r * Math.sin(a), z];

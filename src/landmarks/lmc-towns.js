@@ -1,4 +1,4 @@
-// City landmarks of the towns around Palermo (docs/faithfulness/towns.md). Registered in src/landmarks-city.js, built with the full-detail tile that holds them.
+// City landmarks of the towns around Palermo (docs/faithfulness/towns.md). Registered in src/landmarks/landmarks-city.js, built with the full-detail tile that holds them.
 // Everything is drawn in code from photos that were looked at only. Footprints are the OSM buildings of the world tiles (14_8 and 15_8; -13_7 for Monreale; 4_14 for
 // Belmonte Mezzagno, -22_-13 for Capaci). Heights are estimates read off the photos against the footprints, not measurements.
 // Villabate, Chiesa Madre di Sant'Agata (mid 19th century): the front is the north end, on Piazza Matrice; the regional orthophoto (Regione Siciliana SITR, 2012-13) shows one
@@ -11,7 +11,7 @@
 // slats between concrete posts, a low flat wing to the south, and a freestanding white bell tower to the north that tapers, carries a cross shaped ledge under the pointed bell
 // openings and ends in two blades of unequal height. Mapillary 523328348824437 and 1199042473884603 (March 2021, from the east: roof, walls, tower), 160889729320719 and
 // 807518163471976 (April 2021, from the north: ledge, bell, globe lamps, palms); the orthophoto for the plan and the tower's place. Not verified: the west and south sides,
-// the entrance, the exact roof folds, where the lamps and the palm stand. The garden railing of the photos is not drawn here: it is the look of the map's own wall there (src/wall-looks.js).
+// the entrance, the exact roof folds, where the lamps and the palm stand. The garden railing of the photos is not drawn here: it is the look of the map's own wall there (src/walls/wall-looks.js).
 // Villabate, Palchetto della Musica (Ernesto Basile, 1922, for the Napoli family: fondoambiente.it/luoghi/tempietto-della-musica): a square block of shops in grooved cream
 // plaster, over it an open terrace with an iron railing, ten columns and a low pyramid roof with a fretted wooden edge and an iron finial. Mapillary 747931339175526,
 // 109735734525655, 3934558339999073 and 743067373031377 (2021, the east and north faces). Not verified: the south and west faces; the two stairs at the back that the text
@@ -600,7 +600,7 @@ function buildCrocifisso() {
   }
   balus(at(0, T, 4.6), 3.2, 0.95, { c: '#e9dfc6' });
   const o = end('Chiesa Madre del Santissimo Crocifisso, Belmonte Mezzagno');
-  o.userData.solids = [[CROCIFISSO.p, null, y0 + 12.5], [[W(-5.8, -0.3), W(5.8, -0.3), W(5.8, -27.8), W(-5.8, -27.8)].flat(), null, y0 + 17.4]];   // occluders for the lean renderer, as the generic block was (src/world.js): the body and the nave
+  o.userData.solids = [[CROCIFISSO.p, null, y0 + 12.5], [[W(-5.8, -0.3), W(5.8, -0.3), W(5.8, -27.8), W(-5.8, -27.8)].flat(), null, y0 + 17.4]];   // occluders for the lean renderer, as the generic block was (src/city/world.js): the body and the nave
   return o;
 }
 const crW = toWorld(CR_F, CR_N);
@@ -721,7 +721,7 @@ function buildCapaci() {
   rail(at((x0 + x1) / 2, TH, 4.4), x1 - x0 - 4.8, 1.0, { c: '#ffffff' });
   slantRail('rail', F, x0, x0 + 2.4, 4.4, TH, 1.0, '#ffffff'); slantRail('rail', F, x1, x1 - 2.4, 4.4, TH, 1.0, '#ffffff');
   const o = end('Chiesa Madre, Capaci');
-  o.userData.solids = [[CAPACI.p, null, y0 + 11], [[W(NC - NW / 2, -1.2), W(NC + NW / 2, -1.2), W(NC + NW / 2, -36.2), W(NC - NW / 2, -36.2)].flat(), null, y0 + 12.3], [[W(CA_X0, 0.3), W(CA_X0 + CA_TW, 0.3), W(CA_X0 + CA_TW, -CA_TW + 0.4), W(CA_X0, -CA_TW + 0.4)].flat(), null, y0 + CA_TH]];   // occluders: the body, the nave and the tower (src/world.js)
+  o.userData.solids = [[CAPACI.p, null, y0 + 11], [[W(NC - NW / 2, -1.2), W(NC + NW / 2, -1.2), W(NC + NW / 2, -36.2), W(NC - NW / 2, -36.2)].flat(), null, y0 + 12.3], [[W(CA_X0, 0.3), W(CA_X0 + CA_TW, 0.3), W(CA_X0 + CA_TW, -CA_TW + 0.4), W(CA_X0, -CA_TW + 0.4)].flat(), null, y0 + CA_TH]];   // occluders: the body, the nave and the tower (src/city/world.js)
   return o;
 }
 const caW = toWorld(CA_F, CA_N);

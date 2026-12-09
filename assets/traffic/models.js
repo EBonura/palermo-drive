@@ -166,7 +166,7 @@ const cabOf = (o, zWT, front = false, z1 = o.wheelbase / 2 - 0.3) => ({ front, z
   eye: [o.W * 0.18, Math.min(o.H - 0.18, o.beltlineHeight + 0.02 + (o.H - 0.08 - o.beltlineHeight) * 0.64), zWT - 0.35] });
 PANDA.cab = cabOf(PANDA, 0.45); PUNTO.cab = cabOf(PUNTO, 0.37); SMART.cab = cabOf(SMART, 0.33, true); SEDAN.cab = cabOf(SEDAN, 0.29);
 VAN.cab = cabOf(VAN, 1.695, true, 1.9);   // the forward-control van: the driver over the front wheels, the load behind
-// The cabins are built only for the traffic's own pools (src/traffic.js), not for the races, the parked cars or a car the player has taken: withCabins(build).
+// The cabins are built only for the traffic's own pools (src/traffic/traffic.js), not for the races, the parked cars or a car the player has taken: withCabins(build).
 let CABINS = false;
 export function withCabins(build) { CABINS = OCCUPANTS && VSURF; try { return build(); } finally { CABINS = false; } }
 
@@ -238,7 +238,7 @@ function bus(o = {}) {
   for (const [x, y, z0, z1] of [[0.98, 3.3, 0.5, 4.9], [0.8, 3.26, -3.4, -0.9]]) b.prism([-x, x, z0, z1], H, [-x + 0.1, x - 0.1, z0 + 0.25, z1 - 0.12], y, roof[0], roof[1]);                 // the tanks' fairing, the air conditioning
   return b;
 }
-// The present bus as the player's own (src/vehicle-models.js buildAutobus), the same faces as the traffic's: bus({ rig: true }) leaves out the wheels (the rig's turn
+// The present bus as the player's own (src/player/vehicle-models.js buildAutobus), the same faces as the traffic's: bus({ rig: true }) leaves out the wheels (the rig's turn
 // and steer), the screen with its wrapped ends and the driver's window (the rig glazes them, so that the driver shows). busShell() hands it over as runs of one
 // colour: [{ hex, tint (1: the paint), pos }], in the frame of the traffic's models (the driver's right is -x, as the rig's).
 export function busShell() {
@@ -318,7 +318,7 @@ function spokedWheel(b, x, cy, cz, r, seg, rimC, hubC) {
   for (const k of [1, -1]) b.face(Array.from({ length: 6 }, (_, i) => pt(x + k * (t + 0.03), 0.09, i / 6 * Math.PI * 2)), [x - k, cy, cz], hubC, 0);
 }
 
-// The vespa without its rider: the person is a sprite of the crowd (src/traffic.js placeRider) standing on the floorboard (its top 0.40 up) with the fists at the
+// The vespa without its rider: the person is a sprite of the crowd (src/traffic/traffic.js placeRider) standing on the floorboard (its top 0.40 up) with the fists at the
 // handlebar (1.0 up, 0.48 ahead of the middle). The classic shape: a leg shield leaning back from the front mudguard to the headset with its lamp, a flat floor, and
 // behind it the pear of the body with a bulging cowl each side of the rear wheel, a long saddle on top.
 function scooter() {
@@ -428,7 +428,7 @@ function bombola(b, x, y, z, c, lying, h = 0.46) {
   cy(0.16 + h, 0.075, 0.08, GAS_DK, 6);              // the ring round the valve
 }
 // The vespa of the bummularu: the traffic's vespa with a rack over the tail and one bottle strapped across it, the way they go round the quarters (the rider is the
-// crowd's sprite, as on every vespa), and a little loudspeaker on the headset that calls out (src/vendors.js).
+// crowd's sprite, as on every vespa), and a little loudspeaker on the headset that calls out (src/traffic/vendors.js).
 function scooterGas(c) {
   const b = scooter(), ch = col('#b9bdc2'), strap = col('#1a1a1c');
   for (const s of [1, -1]) { b.box(s * 0.17 - 0.012, s * 0.17 + 0.012, 0.86, 0.885, -1.08, -0.7, ch); b.box(s * 0.13 - 0.012, s * 0.13 + 0.012, 0.66, 0.87, -1.0, -0.97, ch); }   // the rack's rails and legs
@@ -453,7 +453,7 @@ function apeGas() {
   b.box(-0.2, 0.2, 0.672, 0.678, -1.618, -1.614, DARK);
   return b;
 }
-// A roof loudspeaker: a post, a driver box and a horn flaring towards the front (the vendors' Apes call out of it, src/vendors.js)
+// A roof loudspeaker: a post, a driver box and a horn flaring towards the front (the vendors' Apes call out of it, src/traffic/vendors.js)
 function horn(b, x, y, z) {
   const g = col('#8c8f94'), d = col('#26272a');
   b.box(x - 0.04, x + 0.04, y, y + 0.14, z - 0.04, z + 0.04, d);
@@ -495,8 +495,8 @@ function horse(b, z0) {
   loft(b, [slice(zf + 0.6, 1.83, 0.082, 0.1, 6), slice(zf + 0.66, 1.8, 0.08, 0.098, 6)], tack, 0);                                                               // noseband
   loft(b, [slice(zf + 0.3, 2.06, 0.1, 0.14, 6), slice(zf + 0.34, 2.05, 0.1, 0.14, 6)], tack, 0);                                                                 // headpiece behind the ears
 }
-// Nobody is modelled on it: the coachman is a sprite of the crowd on the box (src/carrozze.js, src/races.js), like every person in every vehicle.
-// tour: the carrozza of the tourist loop (src/carrozze.js): the hood folded behind the seat so the passengers sit in the open, red plume, brass lamps
+// Nobody is modelled on it: the coachman is a sprite of the crowd on the box (src/traffic/carrozze.js, src/events/races.js), like every person in every vehicle.
+// tour: the carrozza of the tourist loop (src/traffic/carrozze.js): the hood folded behind the seat so the passengers sit in the open, red plume, brass lamps
 function carrozza(tour = false) {
   const b = new MB(HORSE_DRAWN), blk = col('#17171a'), red = col('#6e1a22'), brass = col('#e0b64a'), LACQUER = VSURF ? SURF.paint : 0, HIDE = VSURF ? SURF.cabin : 0;   // coach lacquer mirrors as paint does; leather and cloth do not
   b.as(HIDE, () => horse(b, 2.55));
@@ -679,9 +679,9 @@ export function carrettoDecalGeometry() {
   return g;
 }
 export const CARRETTO = CT;
-export const carrettoModel = () => carretto();   // the cart and its horse as one geometry (the standing one, src/carretto.js, uses it too)
+export const carrettoModel = () => carretto();   // the cart and its horse as one geometry (the standing one, src/traffic/carretto.js, uses it too)
 
-// One car of buildModels on its own, without a cabin: the one the player has taken (src/traffic.js takeVehicle), whose glass is as it was.
+// One car of buildModels on its own, without a cabin: the one the player has taken (src/traffic/traffic.js takeVehicle), whose glass is as it was.
 const ONE = { panda: () => hatch(PANDA), punto: () => hatch(PUNTO), smart: () => hatch(SMART), taxi, van };
 export function buildModel(name) { return ONE[name] ? ONE[name]().geometry() : null; }
 
@@ -695,7 +695,7 @@ export function buildModels() {
   };
 }
 
-// The four cars that also stand parked along the kerbs (src/props.js: hundreds of them), a fifth lighter in triangles (wheel hubs).
+// The four cars that also stand parked along the kerbs (src/props/props.js: hundreds of them), a fifth lighter in triangles (wheel hubs).
 export function buildParkedModels() {
   LITE_WHEELS = true;
   try { const g = b => b.geometry ? b.geometry() : b; return { panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), van: g(van()) }; } finally { LITE_WHEELS = false; }
@@ -704,7 +704,7 @@ export function buildParkedModels() {
 // One material for every vehicle. Vertex colour gives the fixed parts; the instance colour only
 // multiplies vertices whose `tint` attribute is 1 (the paintwork), so glass and tyres stay put.
 const V4 = !THREE.ShaderChunk.color_pars_vertex.includes('vec3 vColor');
-let SHARED = null;   // the parked cars (src/props.js), the traffic, the carretto and the races asked for one each: four materials with every parameter the same, so four runs
+let SHARED = null;   // the parked cars (src/props/props.js), the traffic, the carretto and the races asked for one each: four materials with every parameter the same, so four runs
 export function makeMaterial() {
   if (SHARE && SHARED) return SHARED;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 });

@@ -1,4 +1,4 @@
-// Round 2 landmarks, batch V1: villas behind their gardens. Registered through src/lmc-r2.js.
+// Round 2 landmarks, batch V1: villas behind their gardens. Registered through src/landmarks/round2/lmc-r2.js.
 // Photos were only looked at, nothing is copied. Sizes were judged from the photos against the mapped footprints and the baked heights, so treat them as good to about a metre. Each place has one painted
 // atlas plus the shared 'flat' and 'rail' materials. Frames: origin on the ground in the middle of a front, +z out of the front, local x along it (right as seen from outside).
 //

@@ -1,6 +1,6 @@
-// The player's own pin and "Pòrtami ddà" (drive me there): one gold pin at a time, set from the big map (src/startmap.js) on an empty spot, or on a place,
-// an event or a thing; with the way there on, the guide (src/route-guide.js, the city-wide graph of src/nav-graph.js) plans it from the car the same way the
-// missions' guide.to does, and keeps replanning when the lapa strays. Gold on the minimap and the big map, gold marks on the road (src/ground-guide.js),
+// The player's own pin and "Pòrtami ddà" (drive me there): one gold pin at a time, set from the big map (src/ui/startmap.js) on an empty spot, or on a place,
+// an event or a thing; with the way there on, the guide (src/guide/route-guide.js, the city-wide graph of src/guide/nav-graph.js) plans it from the car the same way the
+// missions' guide.to does, and keeps replanning when the lapa strays. Gold on the minimap and the big map, gold marks on the road (src/guide/ground-guide.js),
 // and a chip under the map capsule with the metres left and the place's name.
 // A mission's own way wins while a mission runs (its pink route is the one to follow): the gold one is put away and planned again from where the car is after.
 // The way ends by itself on arrival. Players cannot jump to their own pin (the owner, 6 Dec 2026: own pins are drive only; places, events and memorials keep the jump).

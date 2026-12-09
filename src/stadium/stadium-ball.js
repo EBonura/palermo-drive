@@ -1,10 +1,10 @@
 // Rocket League, lite, at the Barbera: a rosanero ball on the pitch that the lapa can hit (R below: 1 m across, about four times a real one so it still shows from the chase camera, and half the height of a person). Simple physics (gravity, bounce, rolling friction, the pitch's own edge as the wall, the two
-// goal posts), kicked by the lapa with an impulse from its speed. The ball crossing a goal line between the posts and under the bar is GOL: a big banner, the stands jump (src/stadium.js
+// goal posts), kicked by the lapa with an impulse from its speed. The ball crossing a goal line between the posts and under the bar is GOL: a big banner, the stands jump (src/stadium/stadium.js
 // holds the hype) and a fan calls it out in a balloon, points go on a small card, a euro or two reach the wallet (the Garage listens to 'pd-fare') with a cooldown, the best score is saved,
-// and the ball goes back to the centre. The goal frames stay solid for the lapa (walls in src/lmc-a.js): the ball does not use them, it goes through the mouth and the net.
+// and the ball goes back to the centre. The goal frames stay solid for the lapa (walls in src/landmarks/lmc-a.js): the ball does not use them, it goes through the mouth and the net.
 // Cheap on purpose: one mesh, one shadow disc, no allocation per frame, nothing runs while the lapa is away from the pitch.
 // createBall({ scene, car, shout, seat, boost, react }) -> { update(dt, on), score, goals, tension }
-//   react (src/stadium.js, all optional): hit(speed) the lapa struck the ball, goal(side) side 0 = the +u end, 1 = the other, miss(kind) 'post', 'near' (hit the end line close to the posts), 'wide', 'bar' (over it).
+//   react (src/stadium/stadium.js, all optional): hit(speed) the lapa struck the ball, goal(side) side 0 = the +u end, 1 = the other, miss(kind) 'post', 'near' (hit the end line close to the posts), 'wide', 'bar' (over it).
 //   tension: 0..1, how close the ball is to a goal and how fast it is going there (the crowd's sound rises with it).
 import * as THREE from 'three';
 import { FP } from '../landmarks/landmarks-city-data.js';

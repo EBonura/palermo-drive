@@ -201,7 +201,7 @@ MAT.sticker.map = stickerAtlas();
 // Glazing for the vehicles moved over to src/vehicles/surface.js: a darker pane that mirrors the sky at a glancing look and lets less through there (one program for all of
 // it; with ?vsurf=off or ?gfx=low it is the plain glass above).
 MAT.glaze = surfGlass(() => tiny(new THREE.MeshStandardMaterial({ color: '#1c2a33', roughness: 0.08, metalness: 0, transparent: true, opacity: 0.42, depthWrite: false }))) || MAT.glass;
-// The tinted glass you can see into (the Macchina tascia, whose cabin is modelled: src/vehicle-models.js tasciaCabin): the same program as MAT.glaze, darker. It is one
+// The tinted glass you can see into (the Macchina tascia, whose cabin is modelled: src/player/vehicle-models.js tasciaCabin): the same program as MAT.glaze, darker. It is one
 // merged mesh a vehicle, drawn after everything opaque (the driver's picture is alpha tested, so opaque too) and writes no depth: nothing to sort inside the car.
 // With ?vsurf=off or ?gfx=low it is the old near-black MAT.tint, and the cabin is not built.
 MAT.smoke = surfGlass(() => tiny(new THREE.MeshStandardMaterial({ color: '#0c1115', roughness: 0.08, metalness: 0, transparent: true, opacity: 0.6, depthWrite: false }))) || MAT.tint;
@@ -236,7 +236,7 @@ function syncPalette(P) {
   }
 }
 const syncPalettes = () => { for (const P of palettes) syncPalette(P); };
-// the material: P is shared by clones (src/remotes.js clones a material to fade a car in and out)
+// the material: P is shared by clones (src/online/remotes.js clones a material to fade a car in and out)
 export function paintMaterial(P) {
   const m = new THREE.MeshStandardMaterial();
   // SURF_PAL (src/vehicles/surface.js): aPal is (slot, darkening, clear coat, wear) and not the slot alone. The three are baked into the vertices of a vehicle that has
@@ -271,7 +271,7 @@ export const SURFACE = SURF_PAL ? {
   autobus: { ao: 0.7, grad: 0.08, top: 0.16, dust: 0.16, dustTop: 0.6, fade: 0, age: 0.1, cell: 0.12 },
 } : {};
 export const BRIGHT_TRIM = SURF_PAL ? MAT.chrome : MAT.dark;   // lamp rims, bumper bars, handles, mirror backs: chrome, and the old dark plastic with ?vsurf=off
-// How much of a mirror a plain material is (src/vehicles/surface.js CLASS; the painted ones are PAINT_MIRROR, src/vehicle-models.js packPlain).
+// How much of a mirror a plain material is (src/vehicles/surface.js CLASS; the painted ones are PAINT_MIRROR, src/player/vehicle-models.js packPlain).
 export const PAINT_MIRROR = mirrorOf(SURF.paint);
 const COATS = new Map();
 export const setCoat = (m, k) => { COATS.set(m, k); return m; };   // a material of one model's own (the bus's bonded glass, a steel rim)

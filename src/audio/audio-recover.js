@@ -7,7 +7,7 @@
 const ctxs = new Set(), hooks = new Set();
 
 // Each context's `destination` is a gain of its own in front of the real output (kept as `pdOutput`), so the whole game can be turned down together
-// (duckGame, while a cassette plays). Only what is wired to `pdOutput` stays at full: the radio's own line (src/radio.js).
+// (duckGame, while a cassette plays). Only what is wired to `pdOutput` stays at full: the radio's own line (src/audio/radio.js).
 const buses = new Map();
 let level = 1;
 function bus(c) {

@@ -614,7 +614,7 @@ function angelQC(M, k, raised) {
   }
 }
 
-const QC_LAMPS = [];   // the candelabra's lanterns (x, ground y, z, height), lit at night by src/daynight.js
+const QC_LAMPS = [];   // the candelabra's lanterns (x, ground y, z, height), lit at night by src/environment/daynight.js
 function buildQuattroCanti() {
   CUR = 'Quattro Canti'; QC_LAMPS.length = 0;
   const [cx, cz] = QC.C, { R, Rf, Wd } = QC;
@@ -944,14 +944,14 @@ function roofPoly(key, pts, y, c, o = {}) {
 // group with the horse stands on (judged from one photograph), the animals of the niche heads, the carving of the pedestals, tubs, central column and portal frieze, the arms on the shields, the
 // wording of the plaques (strokes, no words), the places of the lamps and palm pots to the metre, and the other faces of the palace (one bay repeated from the corner seen towards Via Maqueda).
 // Heights are read off the photos by eye. The walk leans with the piazza and stands somewhat higher than the real one on its low sides, to cover the inner walls the map draws inside the
-// precinct (src/fences.js).
+// precinct (src/walls/fences.js).
 const PRET = (() => {
   const C = [71.9, 26.25], R = 18.5;
-  // the railing: along the mapped precinct on the west, south and east (the 0.45 m plinth src/fences.js draws there), round an arc on the north, outside the herms
+  // the railing: along the mapped precinct on the west, south and east (the 0.45 m plinth src/walls/fences.js draws there), round an arc on the north, outside the herms
   const fence = [[55.4, 18], [53.7, 20.2], [53.7, 30.9], [54.8, 35.6], [57.4, 38.9], [63, 42.6], [66.6, 43.9], [70, 44.2], [75, 43.7], [81.4, 42.2], [86.1, 37.7], [91.2, 24.5]];
   const a0 = Math.atan2(24.5 - C[1], 91.2 - C[0]), a1 = Math.atan2(18 - C[1], 55.4 - C[0]);
   for (let i = 1; i < 12; i++) { const a = a0 + (a1 - a0) * i / 12; fence.push([C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)]); }
-  // the eight herms (mapped as statues; src/props.js stands a plain figure on each spot, which these cover), two at each entrance
+  // the eight herms (mapped as statues; src/props/props.js stands a plain figure on each spot, which these cover), two at each entrance
   const herms = [[65, 10.2], [69.9, 8.7], [55, 26.7], [58.3, 35.8], [89.6, 26.5], [87.3, 17.1], [79.5, 41.4], [74.9, 42.7]];
   // the four river groups on the diagonals (mapped statues too); the last has the horse
   const rivers = [[76.9, 15.4], [61.3, 20.5], [65.4, 36.3], [81.4, 33.5]];
@@ -2035,7 +2035,7 @@ function buildPortaNuova(ctx) {
   const gy = groundY(-750.8, 395.6); BASEY = gy;
   // axis: through-passage along the Corso (ENE), as measured from the footprint's long edges. The OSM footprint is 18 x 18 m and runs from 7.3 m behind to
   // 10.7 m ahead of its centroid along the axis, so the model is centred on the footprint box, 0.4 m off to the side so the passage lies on the road
-  // (the piers' collision in src/lmc-gates.js uses the same box). Local +z looks to the city, -z towards Monreale.
+  // (the piers' collision in src/landmarks/lmc-gates.js uses the same box). Local +z looks to the city, -z towards Monreale.
   const ax = [0.907, -0.42];
   const M0 = frame(-750.8, gy, 395.6, ax[0], ax[1]);
   const W = 18.0, Dp = 18.0, H1 = 12.2, PW = 5.8, PH = 8.6;   // width across, depth along the passage, rusticated storey height
@@ -2525,7 +2525,7 @@ function buildSantaCaterina(ctx) {
 
 
 // ====================================================================================================
-// 8. Palazzo dei Normanni: the Torre Pisana, at the north end of the front on Piazza del Parlamento (the rest of the front is in src/lmc-e.js)
+// 8. Palazzo dei Normanni: the Torre Pisana, at the north end of the front on Piazza del Parlamento (the rest of the front is in src/landmarks/lmc-e.js)
 // From the south: a lower bay of the same stone, two windows wide, as high as the long wing beside it; then the tower proper: three storeys of blind pointed arches under a plain parapet,
 // the iron balcony on the base with its small pointed windows, and on top the observatory (pale blocks, one large dark dome, two small ones, the turret behind the lower bay).
 // Photos: Wikimedia Commons "0564 - Palermo - Palazzo dei Normanni, facciata principale" (the tower square on); Mapillary 697550499410295, 1608338543216797 and 151123526886607 from the
@@ -2620,11 +2620,11 @@ const BUILDERS = [
 const SKIP_IDS = ['w28002543', 'w24937131', 'w49750033', 'w815701117', 'r6309453.0', 'r6309453.1', 'w86870896', 'w49750065'];
 export function prepareLandmarks(ctx) { for (const id of SKIP_IDS) ctx.skip.add(id); }
 
-// The centro landmarks are built like the city landmarks (src/landmarks-city.js): by the streamer, once the tile they stand on (and the tiles their footprint reaches
+// The centro landmarks are built like the city landmarks (src/landmarks/landmarks-city.js): by the streamer, once the tile they stand on (and the tiles their footprint reaches
 // into) has loaded, so every height they read is the streamed ground, the same the terrain mesh, the roads and the car use. world.js keeps the group with the tile
 // and builds it again if the tile is released. x, z: where it stands (the anchor tile is the one that contains it), radius: how far it reaches.
 
-// ---- collision (board item x4): wall segments [x0, z0, x1, z1] the streamer registers with the landmark's anchor tile while it is at full detail (src/world.js registerPhysics),
+// ---- collision (board item x4): wall segments [x0, z0, x1, z1] the streamer registers with the landmark's anchor tile while it is at full detail (src/city/world.js registerPhysics),
 // the same kind the building footprints give. Walls are two-dimensional and stop the lapa, pedestrians and traffic alike.
 const r1 = (v) => Math.round(v * 10) / 10;
 const ringSegs = (pts) => pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; return [r1(p[0]), r1(p[1]), r1(q[0]), r1(q[1])]; });
@@ -2664,7 +2664,7 @@ const COLLISION = (() => {
   { const O = [106.2, 23.6], n = [-0.969, 0.247];
     out['Santa Caterina'] = [...ringSegs(localRect(SCA.O, SCA.N[0], SCA.N[1], -10.05, 10.05, -0.1, 3.35)), ...ringSegs(localRect(O, n[0], n[1], -35.2, 35.2, -0.3, 0.45)), ...ringSegs(localRect(O, n[0], n[1], -3.0, 3.0, -0.3, 0.75))];
   }
-  // Porta Nuova: the plinths and rusticated courses that stand out from the two faces of each pier (the piers themselves are in src/lmc-gates.js)
+  // Porta Nuova: the plinths and rusticated courses that stand out from the two faces of each pier (the piers themselves are in src/landmarks/lmc-gates.js)
   out['Porta Nuova'] = [-1, 1].flatMap(sx => [-1, 1].flatMap(sz => ringSegs(localRect([-750.8, 395.6], 0.907, -0.42, ...[sx * 2.95, sx * 9.0].sort((p, q) => p - q), ...[sz * 8.8, sz * 9.55].sort((p, q) => p - q)))));
   // Porta Felice: the fountain basins, pedestals and steps at the foot of the two marble fronts, on the sea side (the pylons have their footprints' walls)
   out['Porta Felice'] = [[[870.4, -446.35], -1], [[881.2, -425.6], 1]].flatMap(([c, s]) => ringSegs(localRect(c, 0.88, -0.47, ...[-s * 1.1, s * 5.4].sort((p, q) => p - q), 5.4, 8.25)));

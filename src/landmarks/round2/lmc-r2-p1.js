@@ -1,4 +1,4 @@
-// Round 2 landmarks, batch P1: five palaces that were drawn by the generic builder. Registered through src/lmc-r2.js.
+// Round 2 landmarks, batch P1: five palaces that were drawn by the generic builder. Registered through src/landmarks/round2/lmc-r2.js.
 // Photos were looked at only, nothing is copied. Heights and positions along the fronts were read by fitting the camera of one photo per palace to the footprint and intersecting its rays with the wall planes,
 // so treat them as good to about half a metre. Each palace is one painted texture plus shared 'flat' relief (cornices, pediments, balconies, columns) and, where there are iron balconies, the shared 'rail'.
 // Collision is the footprint (the tile's own walls). Nothing at street level stands more than about 0.3 m out of it.

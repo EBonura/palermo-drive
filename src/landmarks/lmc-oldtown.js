@@ -1,5 +1,5 @@
-// Old-town palazzi, batch 3 of the missing landmarks (the owner's list of 5 Dec 2026; the small churches of the batch are rows of src/lmc-churches-data.js, the Sapienza is in
-// src/lmc-batchG.js). Built in code with the landmark kit (src/lmc-kit.js).
+// Old-town palazzi, batch 3 of the missing landmarks (the owner's list of 5 Dec 2026; the small churches of the batch are rows of src/landmarks/lmc-churches-data.js, the Sapienza is in
+// src/landmarks/batches/lmc-batchG.js). Built in code with the landmark kit (src/landmarks/lmc-kit.js).
 // Palazzo Galletti di San Cataldo (r4779985, Piazza Marina). Photos (Bing Images, Dec 2026: "Palazzo Galletti di San Cataldo", balarm/Alamy/Experience Sicily views from the piazza):
 // a neo-Gothic block in honey-yellow ashlar, four storeys, swallowtail merlons all round the roof, a tall pointed portal in the middle of the ground floor, pointed two-light windows with
 // a slim column on the upper floors, small iron balconies on the first floor, string courses between the floors, dark green shutters. The front is the 20.7 m edge on the piazza.

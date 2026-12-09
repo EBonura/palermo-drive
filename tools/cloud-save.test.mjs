@@ -1,4 +1,4 @@
-// The upload rate of src/cloud-save.js, with a fake browser, a fake clock and a stub in place of fetch (nothing touches a network): the page changes its save every 2 s for five minutes and the number of
+// The upload rate of src/services/cloud-save.js, with a fake browser, a fake clock and a stub in place of fetch (nothing touches a network): the page changes its save every 2 s for five minutes and the number of
 // POSTs to /save is counted; then the same with the page hidden (it uploads at once), a failed upload (it is tried again after RETRY), a change while waiting, and a quiet page (nothing is sent).
 //   node --test tools/cloud-save.test.mjs          MODULE=<path> node --test tools/cloud-save.test.mjs   to run the same checks on another copy of the file (to compare with an older one)
 import test from 'node:test';

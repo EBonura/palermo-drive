@@ -3,11 +3,11 @@
 // Via Ciaculli, Cimitero Rotoli) the plot edge on the street is a wall: plastered or bare block, rough stone, a low wall with a rail on it, a hoarding round a lot. So every piece of a
 // fence that stands within NEAR m of the edge of a carriageway is re-read here, per stretch of 22 to 60 m (a stretch is one property), from what the tile knows: how far a building stands
 // from it (an open lot gets a hoarding or a block wall), the zone (the old town keeps plaster and stone), a hash of where it starts (so a tile always builds the same). A share stays a fence
-// (railings of gardens, schools, yards; the style it had), the rest becomes a wall piece that src/fences.js builds in the wall mesh and collides as the fence did: same 2.5 m pieces on the same
+// (railings of gardens, schools, yards; the style it had), the rest becomes a wall piece that src/walls/fences.js builds in the wall mesh and collides as the fence did: same 2.5 m pieces on the same
 // line, same breaking speed, same push-back (the `fence` flag), so only what you see changes. Away from the street, and short bits, stay as they were.
 //
 // The mapped walls (kind w, the CTR's E003 lines, which tools/fences.py gave an invented height of 1.8 to 2.6 m: the CTR has none) beside a carriageway are finished by what stands round them, too:
-//   * beside a fast road (src/road-class.js isFastRoad: motorways, the expressways, the one-way carriageways of Viale Regione Siciliana, its side lanes where nothing is built beside them) a wall within FAST m of the asphalt is the road's steel guard rail in
+//   * beside a fast road (src/roads/road-class.js isFastRoad: motorways, the expressways, the one-way carriageways of Viale Regione Siciliana, its side lanes where nothing is built beside them) a wall within FAST m of the asphalt is the road's steel guard rail in
 //     the photos (nw30, nw29, zw33), so it becomes a rail, or is dropped where the rail rule already put one (`rails`: nothing is drawn twice); a wall over FAST m away is left as mapped;
 //   * near the sea (open water within 70 m on either side, low ground) a wall is a parapet: 0.8 to 1.2 m, with a railing on it or in plain stone, so it never blocks the view of the water (nw19, nw22);
 //   * on open ground beside a country road (unclassified and up) where the ground falls away beyond it, it is the road's guard rail (zw23): the CTR line is the top of the fill;
@@ -15,7 +15,7 @@
 //     and, on high or green ground, a garden hedge with the plot's mesh over it;
 //     on high or green ground most of it is old and grown over (moss, ivy, weeds: zw22), and on open lowland it is knee to waist high, a field or garden wall (nw02);
 //   * in a town it is lime wash (with and without a fallen patch), worn plaster, block or rubble, 1.5 to 2.1 m; the old town keeps its walls as mapped.
-// They carry `bk: 'w'` (src/fences.js breakSpeed) so they break at the speed a wall of their new height did, not as the stone and block kinds, which stay solid.
+// They carry `bk: 'w'` (src/walls/fences.js breakSpeed) so they break at the speed a wall of their new height did, not as the stone and block kinds, which stay solid.
 import { sliceOver } from '../core/slice.js';
 import { histW } from '../roads/streets.js';
 import { inPoly, groundY } from '../core/core.js';
@@ -41,11 +41,11 @@ function put(grid, x0, z0, x1, z1, v) {
   for (let i = Math.floor(Math.min(x0, x1) / C); i <= Math.floor(Math.max(x0, x1) / C); i++) for (let j = Math.floor(Math.min(z0, z1) / C); j <= Math.floor(Math.max(z0, z1) / C); j++) { const k = i * 100003 + j; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(v); }
 }
 
-// list: the tile's fences [{k, h, s, p}], roads (the tile's own plus the neighbours' pieces within 20 m of its edge, `er`), buildings and tram (its `r` rails): the tile's own. A fence within 7 m of a tram rail is the tram's railing and stays. rails: the guard rails the fast road rule made for this tile (src/expressway.js).
+// list: the tile's fences [{k, h, s, p}], roads (the tile's own plus the neighbours' pieces within 20 m of its edge, `er`), buildings and tram (its `r` rails): the tile's own. A fence within 7 m of a tram rail is the tram's railing and stays. rails: the guard rails the fast road rule made for this tile (src/roads/expressway.js).
 // Returns the list with the roadside fences and walls re-read (it is the same list when nothing changes).
 export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
   if (!list || !list.length || !roads || !roads.length) return list;
-  const rg = new Map(), bg = new Map(), xg = new Map(), vg = new Map();   // vg: the decks of viaducts: ground under one is not the roadside of its road   // xg: the fast roads (src/expressway.js): a fence beside one is the right-of-way fence, wire mesh, never a plastered wall
+  const rg = new Map(), bg = new Map(), xg = new Map(), vg = new Map();   // vg: the decks of viaducts: ground under one is not the roadside of its road   // xg: the fast roads (src/roads/expressway.js): a fence beside one is the right-of-way fence, wire mesh, never a plastered wall
   for (const r of roads) {
     if (r.br && DRIVE.has(r.k) && r.p && r.p.length >= 4) for (let i = 0; i + 3 < r.p.length; i += 2) put(vg, r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], [r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], (r.cw || r.w || 6) / 2 + 8]);
     if (!DRIVE.has(r.k) || r.tn || r.br || !r.p || r.p.length < 4) continue;   // (a viaduct is no street for the ground under it: a wall there was drawn across the view of the deck, nw24)

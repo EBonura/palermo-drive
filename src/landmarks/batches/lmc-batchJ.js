@@ -1,5 +1,5 @@
-// City landmarks, batch J: Santa Maria di Porto Salvo, Chiesa dei Santi Pietro e Paolo, Santa Croce (the Anglican church of the Holy Cross). Registered in src/landmarks-city.js.
-// Santa Caterina da Siena (w279882644) is not in this batch: no photo of its exterior had been found then. It was built later in src/lmc-batchR.js.
+// City landmarks, batch J: Santa Maria di Porto Salvo, Chiesa dei Santi Pietro e Paolo, Santa Croce (the Anglican church of the Holy Cross). Registered in src/landmarks/landmarks-city.js.
+// Santa Caterina da Siena (w279882644) is not in this batch: no photo of its exterior had been found then. It was built later in src/landmarks/batches/lmc-batchR.js.
 // Each church: frame F with the origin on the ground in the middle of the real front, +z out of the front, local x along the front (right as seen from the street).
 // The front is chosen from the photos and the roads around the footprint. The body is the footprint clipped at the front, the painted front is one extruded shape, nave and roofs follow the photos.
 // Reference photos (Wikimedia Commons, looked at, nothing copied):

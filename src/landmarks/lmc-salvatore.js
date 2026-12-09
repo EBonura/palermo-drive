@@ -1,4 +1,4 @@
-// City landmark: the Chiesa del Santissimo Salvatore (Corso Vittorio Emanuele, Palermo). Registered in src/landmarks-city.js.
+// City landmark: the Chiesa del Santissimo Salvatore (Corso Vittorio Emanuele, Palermo). Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w49750035 (a lidar outline whose roof reads 53.9 m, inflated by the neighbours): the baroque front on the Corso, the body behind it, and the tall twelve sided drum with its lantern.
 // Frame F: origin on the ground in the middle of the front wall (the footprint edge facing the Corso, north-north-west), +z out of the front, +x towards the west-south-west (the right hand seen from the Corso).
 // Measured from the footprint: the front is 26.3 m wide, the body runs about 33 m back from it, a narrower sacristy tail reaches 43 m.

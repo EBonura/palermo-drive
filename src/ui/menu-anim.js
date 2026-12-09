@@ -85,7 +85,7 @@ let busy = false;
 // the 844 x 390 stage of the drawings, laid over the whole screen; toCard gives an element's box in the stage's own units
 function makeStage(ui) {
   const stage = document.createElement('div'), box0 = ui.getBoundingClientRect(), s = Math.max(box0.width / W, box0.height / H);
-  const ox = (box0.width - W * s) / 2, oy = (box0.height - H * s) / 2, k1 = box0.width / ui.offsetWidth || 1;   // the interface may be laid out on a scaled virtual screen (src/viewport.js)
+  const ox = (box0.width - W * s) / 2, oy = (box0.height - H * s) / 2, k1 = box0.width / ui.offsetWidth || 1;   // the interface may be laid out on a scaled virtual screen (src/core/viewport.js)
   stage.style.cssText = `position:absolute;left:${ox / k1}px;top:${oy / k1}px;width:${W}px;height:${H}px;transform-origin:0 0;transform:scale(${s / k1});z-index:60;font-family:var(--pd-race);color:#fff9f6;pointer-events:auto`;
   ui.append(stage);
   const toCard = el => {

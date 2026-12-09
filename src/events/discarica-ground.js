@@ -1,9 +1,9 @@
-// The ground of the landfill mission (src/discarica.js, src/event-dump.js, the site in src/event-places.js DUMP, notes in docs/discarica.md): a level pad cut into the open ground of the
+// The ground of the landfill mission (src/events/discarica.js, src/events/event-dump.js, the site in src/events/event-places.js DUMP, notes in docs/discarica.md): a level pad cut into the open ground of the
 // landfill of Bellolampo, a stepped pit (a vasca: three terraces, 18 m from the rim to the floor) in the middle of it, and a track of packed gravel from the service road to the rim. The tiles
-// have no landfill, so this is the game's own earthwork: src/world.js passes the terrain through dumpGround() when it answers hooks.ground (like the rave's dance floor, src/rave-ground.js),
+// have no landfill, so this is the game's own earthwork: src/city/world.js passes the terrain through dumpGround() when it answers hooks.ground (like the rave's dance floor, src/events/rave-ground.js),
 // so the terrain mesh, the lapa, the trees and the street layers all see the same ground, and the pit is a real hole in it: the lapa falls into it.
 // The pit is defined on the 5 m nodes of the terrain mesh and read back with the same triangles the mesh draws (the diagonal of every cell joins its (i+1, j) and (i, j+1) corners, see
-// src/world.js terrainMesh), so the surface the lapa drives on is exactly the one that is drawn, however steep the terraces are. Everything is one comparison away from the site: this
+// src/city/world.js terrainMesh), so the surface the lapa drives on is exactly the one that is drawn, however steep the terraces are. Everything is one comparison away from the site: this
 // costs nothing anywhere else.
 import { proj } from '../core/core.js';
 import { DUMP } from './event-places.js';
@@ -17,7 +17,7 @@ export const FLOOR_D = 18;                // depth of the floor under the rim
 const PROFILE = [[0, 0], [5, 6], [11, 6], [16, 12], [22, 12], [27, 18]];
 export const PIT = { x: cx, z: cz, HA, HB, y: RIM_Y };
 export const TRACK = { x0: mx + 1.5, x1: cx - HA, z: cz, w: 6 };   // the gravel track: from the service road to the rim, along the middle line of the pit
-// the compound: a fence round the pad and the pit, with the gate where the track comes in (src/discarica.js)
+// the compound: a fence round the pad and the pit, with the gate where the track comes in (src/events/discarica.js)
 export const YARD = { x0: cx - 117, x1: cx + 54, z0: cz - 52, z1: cz + 46, gate: 7.2 };
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const R_OUT = HA + PAD + RAMP + 6;
@@ -64,5 +64,5 @@ export function dumpClears(x, z) {
   if (x < YARD.x0 - 8 || x > YARD.x1 + 8 || z < YARD.z0 - 8 || z > YARD.z1 + 8) return false;
   return true;
 }
-// inside the fence: the crowd of the street does not walk in (src/pedestrians.js reads the ground as a wall there), the gate is for the lapa
+// inside the fence: the crowd of the street does not walk in (src/streetlife/pedestrians.js reads the ground as a wall there), the gate is for the lapa
 export const inYard = (x, z) => x > YARD.x0 + 1 && x < YARD.x1 - 1 && z > YARD.z0 + 1 && z < YARD.z1 - 1;

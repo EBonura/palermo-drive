@@ -1,5 +1,5 @@
 // Round 2 landmarks, batch X1: Stand Florio, the Nautoscopio, the Loggiato di San Bartolomeo, the Palchetto della Musica at the Foro Italico and the Arsenale della Real Marina.
-// Registered through src/lmc-r2.js. Photos were only looked at, nothing is copied. Frame F per place: origin on the ground in front of the named face, +z out of that face, local x to the right seen from outside.
+// Registered through src/landmarks/round2/lmc-r2.js. Photos were only looked at, nothing is copied. Frame F per place: origin on the ground in front of the named face, +z out of that face, local x to the right seen from outside.
 // Sizes along the walls come from the footprint; heights were read from the photos against the footprint widths, so treat them as good to about half a metre to a metre.
 //
 // Stand Florio (w49706766), Via Messina Marine at Romagnolo. Commons "Stand Florio.jpg" (2019, from the south east), "Stand Florio 1.jpg" (2018, the inner front); Mapillary 1074686153057597,

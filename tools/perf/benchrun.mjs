@@ -1,4 +1,4 @@
-// Runs ?bench (src/bench.js, the phone measuring itself) on this machine at the phone's window size and keeps what the phone would show: the result pages as pictures, their text and the JSON.
+// Runs ?bench (src/diag/bench.js, the phone measuring itself) on this machine at the phone's window size and keeps what the phone would show: the result pages as pictures, their text and the JSON.
 //   tools/release/withbrowser.sh node tools/perf/benchrun.mjs --out <dir> [--root <a built dist or a checkout>] [--cpu 4] [--q 'bs=qc&bv=sh0,flat'] [--tag name]     headless Chrome (--cpu: CDP slowdown, to see how long a slow device takes)
 //   node tools/perf/benchrun.mjs --webkit --out <dir> [--root ...] [--q ...]                                                                                          real WebKit (tools/perf/wk.swift: off screen, silent)
 // The page runs exactly what the phone runs, its second page loads included (the one without MSAA); this only waits for it, flips through the pages and saves them. ?benchpr=2 is added so a display at ratio 1 still draws the phone's 1792 x 828.

@@ -12,7 +12,7 @@
 // Address parameters, all for tests: ?bs=qc,regione (places, the first is where the costs are measured), ?bv=sh0,flat (variants, measured whole however long they take), ?bt=120 (the budget in seconds),
 // ?bclock=read|fence (the clock of the costs), ?benchaa=0 (no second page load), ?br=aa0 (these second page loads, whatever time they take), ?bench=new (run even if a fresh result is stored), ?benchpr=2 (render scale, for a desktop display).
 const KEY = 'palermoDrive.bench.v2', OLDKEY = 'palermoDrive.bench.v1', FRESH = 20 * 60000;   // a result younger than this is shown again on a reload instead of a new run (Safari reloads a heavy tab when one comes back from another app)
-const LAT0 = 38.11572, LON0 = 13.36126, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KZ = 110540;   // src/core.js proj
+const LAT0 = 38.11572, LON0 = 13.36126, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KZ = 110540;   // src/core/core.js proj
 const ll = (lat, lon) => [+((lon - LON0) * KX).toFixed(1), +(-(lat - LAT0) * KZ).toFixed(1)];
 const DAY = 12, NIGHT = 22.5;
 const TOTAL = 300;     // seconds the whole run aims at, second page loads included
@@ -333,7 +333,7 @@ export async function runBench(E) {
   const hideList = L => { const hid = L.filter(o => o.visible); for (const o of hid) o.visible = false; return hid.length ? () => { for (const o of hid) o.visible = true; } : 'nothing unseen here'; };
   const uni = k => { for (const m of mats()) { const u = R.properties.get(m).uniforms; if (u && u[k]) return u[k]; } return null; };
   const pin = (v, k) => { const x = v[k]; Object.defineProperty(v, k, { get() { return 0; }, set() {}, configurable: true }); return () => { delete v[k]; v[k] = x; }; };   // a uniform's component held at 0 whatever the game writes
-  // The opaque order. The page ships cutoutsLast (src/engine-lean.js, set by main.js: three's order by material with the cut-outs after the solid draws; null with ?order=off), and that is what every
+  // The opaque order. The page ships cutoutsLast (src/render/engine-lean.js, set by main.js: three's order by material with the cut-outs after the solid draws; null with ?order=off), and that is what every
   // restore puts back. order0 is three's own order, as it was before; sort is the comparison of the engine's sort part: by depth, the cut-outs still last (the same key, fence panels left where they are).
   const cuts = new WeakMap(), isCut = m => { let c = cuts.get(m); if (c === undefined) cuts.set(m, c = shipped && m.alphaTest > 0 && !m.userData.keepOrder ? 1 : 0); return c; };   // looked up once: the sort asks thousands of times a frame
   const byDepth = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || isCut(a.material) - isCut(b.material) || a.z - b.z || a.id - b.id;
@@ -392,7 +392,7 @@ export async function runBench(E) {
     // the three parts of the draw path (docs/PERF.md, "The draw path"), one off at a time; a part left out in the address (?draw=) is out already
     tree0: () => draw0('tree'), quick0: () => draw0('quick'), uni0: () => draw0('uni'), first0: () => draw0('first'),
     whole: () => { if (!lean || !lean.parts.parts) return 'no part drawing in this page'; lean.wholeParts = true; return () => { lean.wholeParts = false; }; },
-    shade0: () => {   // src/shading.js undone: three's own chunks back in every program, and the sky reflection as cube map lookups again (the light probe that carries its numbers hidden)
+    shade0: () => {   // src/render/shading.js undone: three's own chunks back in every program, and the sky reflection as cube map lookups again (the light probe that carries its numbers hidden)
       if (!CHUNKS0) return 'shading.js is off (?shade=off)';
       const Ls = []; S.traverse(o => { if (o.isLightProbe && o.visible) { o.visible = false; Ls.push(o); } });
       const u = patchAll('shade0', sh => { for (const k in CHUNKS0) sh.fragmentShader = sh.fragmentShader.replace(`#include <${k}>`, CHUNKS0[k]); });
@@ -400,7 +400,7 @@ export async function runBench(E) {
     },
     order0: order(null), sort: order(byDepth),
     hud0: () => { const st = document.createElement('style'); st.textContent = 'body > :not(#view) { visibility: hidden !important; }'; document.head.appendChild(st); return () => st.remove(); },   // what ?clean does (this strip goes too)
-    balloons: () => {   // src/shouts.js shows up to 4 street balloons (a blurred backdrop each) and 8 of the stadium's crowd: the same elements under the same classes, moving a little each frame as the real ones do
+    balloons: () => {   // src/streetlife/shouts.js shows up to 4 street balloons (a blurred backdrop each) and 8 of the stadium's crowd: the same elements under the same classes, moving a little each frame as the real ones do
       const Ly = document.querySelector('.shouts'); if (!Ly) return 'no balloon layer';
       const els = []; for (let i = 0; i < 12; i++) { const e = document.createElement('div'); e.className = i < 4 ? 'shout right' : 'shout crowd right'; e.textContent = 'BENCH BENCH BENCH'; Ly.appendChild(e); els.push(e); }
       const mv = () => { const t = now() / 300; els.forEach((e, i) => { e.style.transform = `translate(${(innerWidth * (0.06 + 0.075 * i) + 4 * Math.sin(t + i)).toFixed(0)}px, ${(innerHeight * (0.5 + 0.11 * (i % 4))).toFixed(0)}px) translate(0, -100%)`; }); };
@@ -558,7 +558,7 @@ export async function runBench(E) {
     if (dead) { out.unseenN = dead.length; out.unseenOf = deadOf; out.unseen = one(() => hideList(dead)); }
     return out;
   }
-  // The meshes with a 16-bit index that the engine draws by parts (src/engine-lean.js), hidden: how much of the picture they were. Commit b54dff6b: WEBGL_multi_draw lost exactly these
+  // The meshes with a 16-bit index that the engine draws by parts (src/render/engine-lean.js), hidden: how much of the picture they were. Commit b54dff6b: WEBGL_multi_draw lost exactly these
   // on an older iPhone (the ground went with them), and the parts are plain draws since. Asked at every spot: [how many, % of the picture].
   async function parts16() {
     const g = []; S.traverse(o => { if (o.isMesh && o.visible && o.userData.leanRuns && o.geometry.index && o.geometry.index.array instanceof Uint16Array) g.push(o); });
@@ -571,7 +571,7 @@ export async function runBench(E) {
   // ---------- getting somewhere and waiting until it is all there
   const tileFull = () => { const i = Math.floor(car.x / 500), j = Math.floor(car.z / 500); for (const t of world.tiles.values()) if (t.i === i && t.j === j) return t.lod === 2; return false; };
   const leanIdle = () => !lean || !lean.stats().pendingBoxes;
-  // the crowd walks in a few people a frame and thins out one a frame (src/pedestrians.js): wait until it is near what the place and the hour want, but not for ever
+  // the crowd walks in a few people a frame and thins out one a frame (src/streetlife/pedestrians.js): wait until it is near what the place and the hour want, but not for ever
   async function crowd(max) { const ps = sys.pedestrians && sys.pedestrians.stats; for (let t0 = now(); ps && now() - t0 < max; await sleep(200)) if (!(ps.target > 0) || (ps.count >= ps.target * 0.85 && ps.count <= ps.target * 1.3 + 6)) break; }
   async function steady(max = 1500) {   // until a dozen frames in a row hold no outlier: the builders and the shader compiles have gone quiet (by the frames' own times, whatever the device's speed)
     sync = 0; await drain(); const t = now(), F = [];
@@ -905,7 +905,7 @@ export async function runBench(E) {
     // a phone held upright: the game waits behind its "turn your phone" prompt, and so does this
     while (coarse && innerHeight > innerWidth) { say('BENCH  turn the phone sideways to start'); await sleep(300); }
     while (document.hidden) await sleep(300);
-    const st = game.settings, radio0 = st.radio; st.radio = 'off'; dispatchEvent(new Event('pd-music-setting')); addEventListener('pagehide', () => { st.radio = radio0; });   // no music: the radio would start on the tap below (src/radio.js). The saved choice is not touched.
+    const st = game.settings, radio0 = st.radio; st.radio = 'off'; dispatchEvent(new Event('pd-music-setting')); addEventListener('pagehide', () => { st.radio = radio0; });   // no music: the radio would start on the tap below (src/audio/radio.js). The saved choice is not touched.
     if (!(await lock()) && coarse) {   // no wake lock without a tap on this browser: ask for one over the whole screen (it must not dim or lock while the run lasts)
       const css = strip.style.cssText; strip.style.cssText += ';bottom:0;display:flex;align-items:center;justify-content:center;font-size:20px;white-space:normal;text-align:center;pointer-events:auto;background:rgba(11,7,9,.9)';
       say(STAGE2 ? 'BENCH  tap once more for the last measurement' : `BENCH  tap to start, then leave the phone alone for ${Math.round(BUDGET / 60000) || 1} minutes`);

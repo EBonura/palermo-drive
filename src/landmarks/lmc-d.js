@@ -1,7 +1,7 @@
 // City landmarks, group D: signature places outside the centro that had only a generic extrusion before.
 // Albergo delle Povere, Palazzo di Giustizia, Villa Niscemi, Villa Castelnuovo with the Teatro di Verdura pavilion, Castello di Maredolce,
-// Tonnara Florio, Convento dei Cappuccini (catacombs) and its church. (Porta Felice is built by src/landmarks.js.)
-// Footprints come from src/landmarks-city-data2.js (world tiles, OSM); coordinates of the places were checked against Wikipedia (see docs/faithfulness/landmarks.md).
+// Tonnara Florio, Convento dei Cappuccini (catacombs) and its church. (Porta Felice is built by src/landmarks/landmarks.js.)
+// Footprints come from src/landmarks/landmarks-city-data2.js (world tiles, OSM); coordinates of the places were checked against Wikipedia (see docs/faithfulness/landmarks.md).
 import * as THREE from 'three';
 import {
   PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, extrude, gable,

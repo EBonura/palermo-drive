@@ -1,4 +1,4 @@
-// City landmarks, group C: Mondello (Antico Stabilimento Balneare, entrance gate, beach front), the Gymnasium of the Orto Botanico (the Palazzina Cinese is in src/lmc-f.js),
+// City landmarks, group C: Mondello (Antico Stabilimento Balneare, entrance gate, beach front), the Gymnasium of the Orto Botanico (the Palazzina Cinese is in src/landmarks/lmc-f.js),
 // Villa Giulia's gate, Teatro Garibaldi, the Ucciardone walls, the Fiera del Mediterraneo gate, Villa Igiea, two Liberty villini, the Stazione Marittima.
 // Each rebuilt model carries its photos and what is not verified above its builder; the photos were looked at only, nothing is stored.
 import * as THREE from 'three';

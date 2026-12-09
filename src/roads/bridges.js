@@ -1,7 +1,7 @@
 // Bridges, viaducts and tunnels of the world tiles (records `structs` of tools/structures.py, written into every tile they touch).
 //
 // What it does, per structure (one copy per id, however many tiles hold it):
-//   * registers, as soon as a tile's data is parsed (registerStructs, called by src/world.js): the deck or tunnel floor as a "level"
+//   * registers, as soon as a tile's data is parsed (registerStructs, called by src/city/world.js): the deck or tunnel floor as a "level"
 //     (levelY: a second ground the car can stand on above the terrain), the terrain trench under a bridge and the cutting at tunnel mouths
 //     (carve, applied inside hooks.ground so the terrain mesh, streets, props and the car all agree), and the parapet and tunnel walls
 //     in the wall grid (tagged with their height level, so a car under a deck is not stopped by the parapet above it);
@@ -11,7 +11,7 @@
 // tiles happen to be loaded. A flyover (ov) climbs RISE m between its ends and ramps; a bridge over water or a valley stays level and the
 // terrain below is cut down to the river bed (dep metres under the deck, from the TINITALY DEM).
 //
-// The one place that has to know about levels besides this file is the sphere driving model (src/vehicle-sphere.js): it asks
+// The one place that has to know about levels besides this file is the sphere driving model (src/player/vehicle-sphere.js): it asks
 // hooks.level(x, z, yRef) for the surface the ball stands on. Everything else keeps reading groundY (the terrain), which is what
 // props, streets and pedestrians want; the car's height above the terrain simply grows by the deck height (car.lift, car.deck).
 //
@@ -59,7 +59,7 @@ function gridDel(grid, id) {
 // pieces of a structure built there stood in the air or sank into the hillside (the tunnel t71512408 at 480 m runs out of the tiles at z 8000, and its far
 // mouth's portal stood alone on the slope). A deck with a vertex out there is not built, nor are the pieces of a tunnel out there, and a tunnel's cutting is not
 // cut out of the ground there (its walls would not be drawn, and the next tile's terrain had a hole where a cutting just beyond its edge reached into it).
-let exactGround = () => undefined;   // the ground of a tile that has streamed in, undefined elsewhere (src/world.js)
+let exactGround = () => undefined;   // the ground of a tile that has streamed in, undefined elsewhere (src/city/world.js)
 export function initStructs({ wallGrid, ground, hasTile, exact }) { walls = wallGrid; rawGround = ground; if (hasTile) inTiles = hasTile; if (exact) exactGround = exact; }
 
 // y along the centreline (vertex k, cumulative length s)
@@ -167,7 +167,7 @@ function underRoads(st) {
 // its floor, and every ramp below the ground, is an open cutting; the rest of the tunnel line is covered, and a portal stands where one meets the other.
 // The cutting is walled: within its walls (CUT_T thick, their inner face on the line of the tunnel's lining) the ground is the floor (carve), outside them it is
 // the ground as it is. On a 2.5 m terrain grid that step was a band of tilted triangles from the floor to the top, over the tunnel's mouth as well; now the
-// terrain mesh is cut along the walls (cutPieces, src/world.js) and so are the street layers (src/streets.js), and buildTunnel draws the walls, the floor of
+// terrain mesh is cut along the walls (cutPieces, src/city/world.js) and so are the street layers (src/roads/streets.js), and buildTunnel draws the walls, the floor of
 // the ramps and a concrete headwall over every portal.
 const PG_STEP = 4;                     // rec.pg: a sample every PG_STEP m of the tunnel's baked line (tools/structures.py)
 const CUT_SIDE = 1.3;                  // a road in a trench under a bridge: this much beside its carriageway to the wall
@@ -280,7 +280,7 @@ function inOtherCut(cid, x, z, fill = false) {
   return false;
 }
 // is (x, z) on the road of a bridge or a footbridge where it is at the level of the ground: on the way to its deck (14 m past each end, 6 m for a footbridge) or on a deck less than
-// 2.5 m over the ground? No fence stands there (src/fences.js: the walls set beside a street were closed across the stairs of footbridges and the ends of decks)
+// 2.5 m over the ground? No fence stands there (src/walls/fences.js: the walls set beside a street were closed across the stairs of footbridges and the ends of decks)
 export function inLane(x, z) {
   for (const st of S.values()) {
     const r = st.rec; if (r.k !== 'b') continue;
@@ -522,7 +522,7 @@ export function registerStructs(d, key) {
     // a short tunnel mapped under a bridge whose road below was put in a trench (tools/bridge_profiles.py, md 'T'): the trench and the bridge's deck are that underpass already. Drawn as well, the
     // tunnel laid its own road, walls and portal at street level across the trench (Via Crispi under Piazza Tredici Vittime: a block in the cutting, sky through the gaps beside it)
     if (rec.k === 't' && underDeck(rec, list)) continue;
-    if (rec.id === 'b699377602') continue;   // Ponte dell'Ammiraglio: the stone landmark is the bridge (src/lmc-g.js), a generic deck would show through its arches
+    if (rec.id === 'b699377602') continue;   // Ponte dell'Ammiraglio: the stone landmark is the bridge (src/landmarks/lmc-g.js), a generic deck would show through its arches
     mine.add(rec.id);
     let st = S.get(rec.id);
     if (st) { st.tiles.add(key); continue; }
@@ -647,7 +647,7 @@ function nearest(c, x, z) {
   }
   c.d = best; return bh;
 }
-// noCut: leave the tunnels' open cuttings out (the terrain mesh of a full detail tile, which is cut away there instead: src/world.js)
+// noCut: leave the tunnels' open cuttings out (the terrain mesh of a full detail tile, which is cut away there instead: src/city/world.js)
 export function carve(x, z, y, noCut) {
   const ix = Math.floor(x / CELL), iz = Math.floor(z / CELL), h = hk(ix, iz), ch = chanGrid.hit[h] !== 0, cu = !noCut && cutGrid.hit[h] !== 0;
   if (!ch && !cu) return y;
@@ -691,7 +691,7 @@ export function levelY(x, z, yRef) {
 export const topY = (x, z) => levelY(x, z, 1e9);
 
 // ---------- walls (parapets, tunnel lining) ----------
-// is (x, z) inside the lane of another deck within 2.6 m of the height y (the level tolerance of a parapet, src/vehicle-sphere.js)?
+// is (x, z) inside the lane of another deck within 2.6 m of the height y (the level tolerance of a parapet, src/player/vehicle-sphere.js)?
 // (road: the wall is a road deck's. A footbridge beside it is no lane of its: the parapet of the Piazza Tredici Vittime deck was left out where the footbridge runs along
 // it, and a car that went straight on where the deck bends drove off its side into the trench, 5 m down)
 function inOtherLane(id, x, z, y, road) {
@@ -729,7 +729,7 @@ function parOn(st, k, sg) {
   if (r.pr && prAt(r.pr, (st.cum[k] + st.cum[k + 1]) / 2, st.L) >= PAR_MIN) return true;
   return false;
 }
-// No tree, lamp or parked car stands here (src/props.js): in a cutting or within r of its walls (the things of the street stood on the trench floor against the wall),
+// No tree, lamp or parked car stands here (src/props/props.js): in a cutting or within r of its walls (the things of the street stood on the trench floor against the wall),
 // and for the tall ones (trees, tall = true) in or beside an embankment and under or beside a deck, where a crown came up through the road.
 export function propBlocked(x, z, r = 1.6, tall = false) {
   const R = tall ? Math.max(r, 3) : r;
@@ -760,7 +760,7 @@ function inCutOnly(x, z) {
   return false;
 }
 // The walls of a cutting and of an embankment stop a car on both of their levels: the one in the trench (or beside the embankment) cannot drive up through the wall onto
-// the ground above it, the one on the ground (or on the ramp) is kept by the parapet. Tagged with their level like a deck's parapets (src/vehicle-sphere.js).
+// the ground above it, the one on the ground (or on the ramp) is kept by the parapet. Tagged with their level like a deck's parapets (src/player/vehicle-sphere.js).
 // is (x, z) on the road that comes to the deck of bridge r (its line carried on 14 m past each end)?
 function approachOf(r, x, z) {
   if (r.k !== 'b') return false;
@@ -930,7 +930,7 @@ const GIRDER = 1.4, FASCIA = 0.55, CANT = 0.9, JERSEY_H = 0.85, UPSTAND = 0.3, R
 let matMetal = null;
 const concBuf = () => { const b = new Buf(); b.cc = []; return b; };
 const facing = (p0, p1, p2, nx, ny, nz) => ((p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1])) * nx + ((p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2])) * ny + ((p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0])) * nz >= 0;
-// a quad of the textured concrete (src/wall-tex.js): u = [metres along, above the foot, below the top, dirt] at each corner; wound to face its normal
+// a quad of the textured concrete (src/walls/wall-tex.js): u = [metres along, above the foot, below the top, dirt] at each corner; wound to face its normal
 function cquad(b, p0, p1, p2, p3, nx, ny, nz, col, u0, u1, u2, u3, k = 1) {
   const L = facing(p0, p1, p2, nx, ny, nz) ? [[p0, u0], [p1, u1], [p2, u2], [p0, u0], [p2, u2], [p3, u3]] : [[p0, u0], [p2, u2], [p1, u1], [p0, u0], [p3, u3], [p2, u2]];
   for (const [q, u] of L) { b.v(q[0], q[1], q[2], nx, ny, nz, col, 0, 0, k); b.cc.push(u[0], u[1], u[2], u[3]); }
@@ -1376,7 +1376,7 @@ const idHash = s => { let h = 2166136261; for (const ch of String(s)) h = Math.i
 function buildTunnel(st, cut = st.cut) {
   const r = st.rec, g = new THREE.Group(); g.name = 'struct_' + r.id;
   const { Q, seg, hw, W } = cut, m = Q.length, buf = new Buf(), road = new Buf(), lamps = new Buf(), M = TEX.asphalt.metres;
-  // the concrete (src/wall-tex.js, concreteMaterial): a warm grey, a little warmer or cooler, lighter or darker from tunnel to tunnel; the texture darkens it to about the old flat grey
+  // the concrete (src/walls/wall-tex.js, concreteMaterial): a warm grey, a little warmer or cooler, lighter or darker from tunnel to tunnel; the texture darkens it to about the old flat grey
   const h0 = idHash(r.id), h1 = idHash(r.id + ':s'), tone = 0.95 + 0.1 * h0;
   const conc = (hex) => new THREE.Color(hex).lerp(new THREE.Color(hex).offsetHSL(-0.02, -0.03, 0), h1).multiplyScalar(tone);
   const white = new THREE.Color(1, 1, 1), wallC = conc('#d6d2c8'), portC = conc('#dedad1'), capC = conc('#c8c4ba'), band = conc('#aaa69b'), ceil = conc('#9c988f'), lampC = new THREE.Color('#ffe2a8');
@@ -1508,7 +1508,7 @@ export function setStructRoot(r) { root = r; }
 // such a point gets NaN vertices (three.js then warns "Computed radius is NaN"). It waits until its whole line has ground; its other tiles call onTileFull too.
 const groundReady = st => { const p = st.rec.p; for (let k = 0; k < p.length; k += 2) if (rawGround(p[k], p[k + 1]) === undefined) return false; return true; };
 // ---------- streets on the ground that the map calls a tunnel or a bridge ----------
-// The street layer (src/streets.js) leaves tunnels and bridges to this file. A plain street (PLAIN) and a deck taken off at a crossing (onPlain) are neither any more:
+// The street layer (src/roads/streets.js) leaves tunnels and bridges to this file. A plain street (PLAIN) and a deck taken off at a crossing (onPlain) are neither any more:
 // their asphalt is laid here, a strip draped on the ground of the tiles that have streamed in.
 const GROUND = new Map();   // id -> { rec, tiles, mesh }
 function grounded(rec, key) { let o = GROUND.get(rec.id); if (!o) GROUND.set(rec.id, o = { rec, tiles: new Set(), mesh: null }); o.tiles.add(key); }

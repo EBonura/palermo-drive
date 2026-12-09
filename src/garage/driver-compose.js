@@ -1,8 +1,8 @@
-// The driver creator's engine ("Il tuo autista", the screen is in src/garage-ui.js): turns a small spec (body, skin, hair, clothes...) into the pixel-art person of the street crowd, in the
+// The driver creator's engine ("Il tuo autista", the screen is in src/garage/garage-ui.js): turns a small spec (body, skin, hair, clothes...) into the pixel-art person of the street crowd, in the
 // browser. The same recipe as tools/lpc/frames.mjs, which builds the crowd's atlas: stack the Universal LPC Spritesheet layers of the choices (recoloured with the generator's palettes),
 // then paint our own details on top (assets/peds/lpc/extras.js: caps, glasses, stubble, scarf...). The layers and the options are in assets/peds/lpc/driver/ (made by tools/lpc/driver.mjs):
 // a layer sheet is fetched when a choice first needs it, so opening the Garage's driver screen costs the manifest (21 KB) and about a dozen small sheets, and driving costs nothing
-// (src/driver.js keeps the three seated pictures).
+// (src/garage/driver.js keeps the three seated pictures).
 //   const M = await loadManifest();            M.options.hair ...: what the screen offers
 //   spec = cleanSpec(saved or {})              fills in and corrects every field; defaultSpec(), randomSpec()
 //   const out = await compose(spec);           { sit, idle, walk[4] }: front/side/back 64x64 RGBA frames for the seat, idle portrait and walk cycle
@@ -33,7 +33,7 @@ function sheet(rel, anim) {
 
 // ---- the spec
 const pick = (list, id, d) => (list.some(o => o.id === id) ? id : d);
-export function defaultSpec() {   // an ordinary man in everyday clothes: the driver every vehicle has until the player makes their own (baked into src/driver-default.js by tools/lpc/default-driver.mjs, run it again after a change here) and where the creator starts
+export function defaultSpec() {   // an ordinary man in everyday clothes: the driver every vehicle has until the player makes their own (baked into src/garage/driver-default.js by tools/lpc/default-driver.mjs, run it again after a change here) and where the creator starts
   return { v: 1, body: 'male', old: false, skin: 'olive', eye: 'brown', hair: 'short', hairCol: 'black', beard: 'none', glasses: 'none', hat: 'none', hatCol: 'brown',
     top: 'tshirt', topCol: 'tan', bottom: 'pants', botCol: 'navy', shoes: 'shoes', shoeCol: 'white', scarf: false, chain: false, earring: false, tattoo: false, leather: false };
 }
@@ -140,7 +140,7 @@ async function frames(sp, st, anim, idx) {
   return res;
 }
 
-// the CAFUḌḌA swing (src/slap.js): wind-up, reach and recovery of the generator's thrust sheet. null when a layer of this person has no such sheet, so nobody swings half dressed
+// the CAFUḌḌA swing (src/sciarra/slap.js): wind-up, reach and recovery of the generator's thrust sheet. null when a layer of this person has no such sheet, so nobody swings half dressed
 export async function composeSlap(spec) {
   const sp = cleanSpec(spec), st = stackOf(sp);
   if (!st.layers.every(L => manifest.layers[L.id].every(ly => !ly.rel[sp.body] || manifest.fileSet.has(ly.rel[sp.body] + 'thrust')))) return null;

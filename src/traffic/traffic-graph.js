@@ -1,4 +1,4 @@
-// Traffic road graph. Owned by the traffic work (src/traffic.js builds on it).
+// Traffic road graph. Owned by the traffic work (src/traffic/traffic.js builds on it).
 //
 // A directed graph of road edges that grows and shrinks with the world tiles: `addTile` takes one tile's `roads[]`
 // (same fields as D.roads: p flat [x,z,...], k class, w width, o oneway, j junction flag, n name; tools/tiles.py only
@@ -11,7 +11,7 @@
 // Public pieces (see createGraph's return value): the arrays NX/NZ/NOUT/NIN/NDEG, edge objects, `alive` (which edges
 // a class of vehicle may use: no dead ends, no isolated fragments), cell queries, nearest node and an A* path.
 
-import { fastAt, isFastRoad } from '../roads/road-class.js';   // the fast roads (the Viale's carriageways too): nobody double-parks there (src/gags.js)
+import { fastAt, isFastRoad } from '../roads/road-class.js';   // the fast roads (the Viale's carriageways too): nobody double-parks there (src/traffic/gags.js)
 import { UNBUILT } from '../roads/unbuilt-roads.js';   // road segments the game does not build (assets/missions/snap-unbuilt.mjs): the graph leaves them out
 
 export const CLASS = { // r: priority rank, v: free speed in m/s, w: spawn weight per metre, d: density of cars per lane metre (1 = old centro value)
@@ -24,7 +24,7 @@ export const CLASS = { // r: priority rank, v: free speed in m/s, w: spawn weigh
   service: { r: 1, v: 5, w: 0.35, d: 0.2 }, pedestrian: { r: 0, v: 2.8, w: 0.05, d: 0 },
 };
 const TRANSIT = /^(Via Maqueda|Via Vittorio Emanuele|Corso Vittorio Emanuele)$/; // pedestrian-tagged but buses and taxis run here
-// The market lanes (stall lines on both sides, src/markets.js): no vehicle drives through them, the crowd and the stalls have them
+// The market lanes (stall lines on both sides, src/streetlife/markets.js): no vehicle drives through them, the crowd and the stalls have them
 const MARKET_ST = /^(Piazza Ballar.|Piazzetta Ballar.|Via Chiappara al Carmine|Via Casa Professa|Discesa Maccheronai|Via Argenteria (Nuova|Vecchia)|Via Cassari|Via Materassai|Via Coltellieri|Via Chiavettieri|Piazza Garraffello|Via Garraffello|Piazza Caracciolo|Via Sant'Agostino|Via Beati Paoli|Via Cappuccinelle|Via Porta Carini)$/;
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b);
 // UNBUILT as a lookup: 16 m cells of the segments' ends; a road segment is unbuilt when both its ends are within 0.3 m of the ends of one of them (either way round)
@@ -42,7 +42,7 @@ function isUnbuilt(ax, az, bx, bz) {
   }
   return false;
 }
-const TS = 500;                 // tile size, as in src/world.js
+const TS = 500;                 // tile size, as in src/city/world.js
 const NUDGE = [0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4];
 const CELL = 64;                // edge grid cell per tile
 const NCELL = 16;               // node grid cell
@@ -292,7 +292,7 @@ export function createGraph() {
     return { pts, len, complete: found, nodes: rev.length + 1 };
   };
 
-  // ---------- guidance: where the car is on the road graph, and the best way on from there (src/route-guide.js) ----------
+  // ---------- guidance: where the car is on the road graph, and the best way on from there (src/guide/route-guide.js) ----------
   G.tileLoaded = (x, z) => { const t = G.tiles.get(Math.floor(x / TS) + '_' + Math.floor(z / TS)); return !!(t && t.done); };
 
   // The directed edge a car at (x, z) heading (hx, hz) is driving along: near, and pointing the way it points, so on a dual carriageway

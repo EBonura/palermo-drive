@@ -1,4 +1,4 @@
-// Round 2 landmarks, batch P2: five palazzi that were drawn by the generic builder. Registered through src/lmc-r2.js.
+// Round 2 landmarks, batch P2: five palazzi that were drawn by the generic builder. Registered through src/landmarks/round2/lmc-r2.js.
 // Photos were only looked at, nothing is copied. "Commons" is Wikimedia Commons, "Mapillary" the street imagery (image ids given). Widths are the footprint edges of world/tiles; heights are the baked ones
 // or read off the photos against them, so treat positions along a front as good to about half a metre (Bonocore's south front, read from a rectified photo, is closer than that).
 //
@@ -8,7 +8,7 @@
 //  middle bays and a panelled attic. Corso side: pinkish stone, tall arched shopfronts, two long balconies, hooded windows, small balconies at the top. West side: the arch of the restaurant, balconies, windows.
 //  Not verified, left plain: the side on Salita Santa Caterina (string courses and cornice only), the roof, the number of Corso bays to better than one, the carving.
 //
-// Palazzo Costantino di Napoli (w279883469), the north east corner of the Quattro Canti. The concave corner itself is drawn by src/landmarks.js and is not touched; this adds the two street fronts and the
+// Palazzo Costantino di Napoli (w279883469), the north east corner of the Quattro Canti. The concave corner itself is drawn by src/landmarks/landmarks.js and is not touched; this adds the two street fronts and the
 //  building behind. Mapillary 762740725637471, 2674172239427438 (2024), 638708520867928 (2021) for the Corso; 4303135136401868, 861343967853404, 2928755264055337 (2021) for Via Maqueda;
 //  141175681783239 (2022) for both against the corner's cornices. Read: Corso front in orange render with banded ground floor, an arched portal with a dark door beside the corner and a square window over
 //  it, shop doors, small iron balconies, a long balcony on deep corbels level with the corner's first one, arched hoods with a head in each, separate balconies on top, a heavy cornice. Via Maqueda: cream

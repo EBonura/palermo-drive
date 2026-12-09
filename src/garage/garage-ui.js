@@ -1,11 +1,11 @@
-// The Garage screen, in two steps (and a side room for the driver). Owned by the driving work; src/ui.js (the shell) mounts it into its 'garage' screen and forwards enter/leave,
-// the language and the Back key (garageUI.back()). The place itself (workshop, turntable, camera, lights) is src/garage-scene.js: this file only
+// The Garage screen, in two steps (and a side room for the driver). Owned by the driving work; src/ui/ui.js (the shell) mounts it into its 'garage' screen and forwards enter/leave,
+// the language and the Back key (garageUI.back()). The place itself (workshop, turntable, camera, lights) is src/garage/garage-scene.js: this file only
 // tells it which look to show and where to look.
 //   Step 1  BASE: pick one of the bases (lape, scooters, the hatchback) with its description and handling bars, a live 3D view, the price when locked.
 //   Step 2  CUSTOMISE: one tab per category (colour, wheels, stance, trim, exhaust, spoiler, neon, stickers, horn, extras), only what fits that base.
 //           Hovering or focusing an option previews it on the model; clicking an owned option fits it, clicking a new one asks to buy it.
-//   Driver  "Il tuo autista" (from step 1): make the person who drives the lapa, from the Universal LPC layers (src/driver-compose.js, loaded when the screen opens); src/driver.js keeps and shows it.
-// Every base keeps its own setup (src/garage.js). Money comes from fares ("Turisti affamati" credits src/garage.js).
+//   Driver  "Il tuo autista" (from step 1): make the person who drives the lapa, from the Universal LPC layers (src/garage/driver-compose.js, loaded when the screen opens); src/garage/driver.js keeps and shows it.
+// Every base keeps its own setup (src/garage/garage.js). Money comes from fares ("Turisti affamati" credits src/garage/garage.js).
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
 import { vp } from '../core/viewport.js';
 import { driver } from './driver.js';
@@ -20,7 +20,7 @@ import { echo } from '../ui/press.js';
 import { eur } from '../core/money.js';
 import * as mossi from '../sciarra/mossi.js';
 import * as skills from '../sciarra/skills.js';   // the player's five Sciarra stats (the Sciarra tab), the owner 7 Dec 2026   // the Sciarra moves: owned, the four on (the Mossi tab of Autista)
-import { MOVES, POOL } from '../sciarra/sfida-rules.js';   // a debt (src/garage.js charge) shows with a minus sign
+import { MOVES, POOL } from '../sciarra/sfida-rules.js';   // a debt (src/garage/garage.js charge) shows with a minus sign
 
 const S = {
   pick: ['Pìgghiati u mezzu', 'Choose your ride'], custom: ['Cancia', 'Customise'], step: ['Passu', 'Step'],
@@ -289,7 +289,7 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 .gx-tree.parts .gx-node canvas, .gx-tree.parts .gx-node .gx-ic { flex: 0 0 auto; width: calc(var(--u) * 46); height: 100%; display: block; background: #2e1e27; }
 .gx-tree.parts .gx-node canvas { opacity: 0; transition: opacity .25s; } .gx-tree.parts .gx-node canvas.on { opacity: 1; }
 .gx-tree.parts .gx-node .gx-ic { display: flex; align-items: center; justify-content: center; } .gx-tree.parts .gx-node .gx-ic svg { width: 78%; height: 78%; }
-.gx-tree.parts .gx-node .gx-ic { position: relative; } .gx-tree.parts .gx-node .gx-ic .gx-tg { position: absolute; right: calc(var(--u) * 2); bottom: calc(var(--u) * 2); width: calc(var(--u) * 17); height: calc(var(--u) * 17); display: grid; place-items: center; border-radius: 50%; background: #120a0e; color: #fff; } .gx-tree.parts .gx-node .gx-ic .gx-tg svg { width: 76%; height: 76%; }   /* who the move hits (src/mossi.js targetIcon) */
+.gx-tree.parts .gx-node .gx-ic { position: relative; } .gx-tree.parts .gx-node .gx-ic .gx-tg { position: absolute; right: calc(var(--u) * 2); bottom: calc(var(--u) * 2); width: calc(var(--u) * 17); height: calc(var(--u) * 17); display: grid; place-items: center; border-radius: 50%; background: #120a0e; color: #fff; } .gx-tree.parts .gx-node .gx-ic .gx-tg svg { width: 76%; height: 76%; }   /* who the move hits (src/sciarra/mossi.js targetIcon) */
 .gx-tree.parts .gx-node.locked canvas, .gx-tree.parts .gx-node.locked .gx-ic { filter: grayscale(1) brightness(.5); }
 .gx-tree.pow .gx-node .gx-ic { flex: 0 0 auto; width: calc(var(--u) * 58); height: 100%; display: flex; align-items: center; justify-content: center; background: #2e1e27; } .gx-tree.pow .gx-node .gx-ic svg { width: 80%; height: 80%; }
 .gx-tree.pow .gx-node.locked .gx-ic { filter: grayscale(1) brightness(.5); } .gx-tree.pow .gx-node[aria-pressed=true] { box-shadow: inset 0 0 0 1.5px var(--p); }
@@ -442,12 +442,12 @@ const FOCUS = {
 
 // the tabs along the top: the vehicles, then the parts in four groups ('paint' is the colour screen)
 const GROUPS = [['mezzi', 'gMezzi'], ['stile', 'gStile', ['line', 'rims', 'stance', 'chrome', 'exhaust', 'spoiler', 'neon', 'stickers']], ['sono', 'gSono', ['horn', 'sub']], ['roba', 'gRoba', ['roof', 'load', 'box', 'screen']], ['poteri', 'gPoteri', ['swim', 'fly']]];
-// the swatch of a colour finish (src/garage.js TREES fin); finishes without one (sticker designs, horn tunes) are named buttons
+// the swatch of a colour finish (src/garage/garage.js TREES fin); finishes without one (sticker designs, horn tunes) are named buttons
 const FIN_SW = { rims: { neri: '#1b1b20', bianchi: '#f2f0ea', cromati: '#c9ced4', rosa: '#f08cb4', oro: '#c9a23a' }, chrome: { cromo: '#c9ced4', nero: '#1b1b20', rosa: '#f08cb4', oro: '#c9a23a' } };
 // the parts that make a sound and show little or nothing: an icon whose waves grow with the tier, in place of a picture
 const ICON_PART = { horn: 'M7 13h6l13-8v22l-13-8H7z', sub: 'M6 5h22v22H6zM17 20.5a5.5 5.5 0 1 0 0-.01M17 10.5a1.6 1.6 0 1 0 0-.01' };
 const partIcon = (pid, tier) => `<svg viewBox="0 0 52 32" aria-hidden="true"><path d="${ICON_PART[pid]}" fill="${pid === 'horn' ? '#f5a9c9' : 'none'}" stroke="#f5a9c9" stroke-width="2" stroke-linejoin="round"/>${[0, 1, 2, 3].map(k => `<path d="M${32 + k * 5} ${11 - k * 2.2}q${3.5 + k * 1.2} ${5 + k * 2.2} 0 ${10 + k * 4.4}" fill="none" stroke="${k < tier ? '#fff' : 'rgba(255,255,255,.18)'}" stroke-width="2" stroke-linecap="round"/>`).join('')}</svg>`;
-// the view each tree's pictures are taken from (src/garage-scene.js TVIEW)
+// the view each tree's pictures are taken from (src/garage/garage-scene.js TVIEW)
 const POW_NAME = { galleggianti: ['Galleggianti', 'Floats'], ali: ['Ali', 'Wings'] };
 const POW_ICON = (() => {
   const sv = b => `<svg viewBox="0 0 48 32" aria-hidden="true" fill="none" stroke="#f5a9c9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
@@ -460,7 +460,7 @@ const POW_ICON = (() => {
 const TVIEW_OF = { rims: 'rims', stance: 'stance', chrome: 'chrome', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', roof: 'top', load: 'top', box: 'top', screen: 'top' };
 const FOCUS_OF = { line: 'line', paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade' };
 // the tree: where each vehicle stands in the band (column and row of the 700 x 142 drawing, see paintTree) and which one it hangs from
-const TREE = Object.fromEntries(Object.entries({ calessino: [0, 1], lapa50: [1, 0], motorino: [1, 1], tascia: [1, 2], cassone: [2, 0], camion: [3, 0], autobus: [4, 0], vespa: [2, 1], scooterone: [3, 1] }).map(([id, at]) => [id, VEHICLE_FROM[id] ? [...at, VEHICLE_FROM[id]] : at]));   // where each sits (column, row) and the one it opens from (src/garage.js)   // autobus after the camion (the owner, 5 December 2026)
+const TREE = Object.fromEntries(Object.entries({ calessino: [0, 1], lapa50: [1, 0], motorino: [1, 1], tascia: [1, 2], cassone: [2, 0], camion: [3, 0], autobus: [4, 0], vespa: [2, 1], scooterone: [3, 1] }).map(([id, at]) => [id, VEHICLE_FROM[id] ? [...at, VEHICLE_FROM[id]] : at]));   // where each sits (column, row) and the one it opens from (src/garage/garage.js)   // autobus after the camion (the owner, 5 December 2026)
 // the numeral in a Targa card's corner: a dash for stock (or the first column), then the tier
 // a tree's line from one card's right edge to the next one's left, with rounded elbows halfway
 const wire = (x1, y1, x2, y2, on) => {
@@ -477,7 +477,7 @@ const DRAIL = {
   hair: [['hair', 'sHair', 'pic', 'hair'], ['hairCol', 'sHairCol', 'col', 'hairCol'], ['beard', 'sBeard', 'pic', 'beard']],
   head: [['glasses', 'sGlasses', 'pic', 'glasses'], ['hat', 'sHat', 'pic', 'hat'], ['hatCol', 'sHatCol', 'col', 'hatCol'], ['extra', 'sExtra', 'extra']],
   mossi: [['m0', 'tMossi', 'moves']],
-  mastria: [['kmanu', 'tMastria', 'tree']],   // the skill tree (src/skills.js): the sections are its four branches   // the Sciarra moves (src/mossi.js): the sections are the four slots, m0 to m3 (paintBand)
+  mastria: [['kmanu', 'tMastria', 'tree']],   // the skill tree (src/sciarra/skills.js): the sections are its four branches   // the Sciarra moves (src/sciarra/mossi.js): the sections are the four slots, m0 to m3 (paintBand)
   clothes: [['top', 'sTop', 'pic', 'top'], ['topCol', 'sTopCol', 'col', 'topCol'], ['bottom', 'sBottom', 'pic', 'bottom'], ['botCol', 'sBotCol', 'col', 'botCol'], ['shoes', 'sShoes', 'pic', 'shoes'], ['shoeCol', 'sShoeCol', 'col', 'shoeCol'], ['extra', 'sExtra', 'extra']],
 };
 const FACES = ['front', 'left', 'back', 'right'];   // 'right' is 'left' mirrored
@@ -516,7 +516,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     + '<div class="gx-band"></div><div class="gx-ob" hidden></div><i class="gx-uprobe" aria-hidden="true"></i>';
   const $ = q => root.querySelector(q);
   const elTitle = $('.gx-title'), elTabs = $('.gx-tabs'), elCash = $('.gx-cash'), elTurn = $('.gx-turn'), elWhat = $('.gx-what'), elName = $('.gx-name'), elNameIn = $('.gx-name input'), elPay = $('.gx-pay'), elInfo = $('.gx-info'), elSide = $('.gx-sx'), elBand = $('.gx-band'), elOb = $('.gx-ob');
-  // the player's name (driver screen only): a plain text field, saved on every change. Its keys must not reach the driving shortcuts (W A S D, B, V, digits...): the shell (src/ui.js) lets text fields type, and we stop the rest here.
+  // the player's name (driver screen only): a plain text field, saved on every change. Its keys must not reach the driving shortcuts (W A S D, B, V, digits...): the shell (src/ui/ui.js) lets text fields type, and we stop the rest here.
   elNameIn.addEventListener('input', () => { const c = cleanName(elNameIn.value); if (c !== readName()) writeName(c); });
   elNameIn.addEventListener('change', () => { elNameIn.value = readName(); });
   elNameIn.addEventListener('blur', () => { elNameIn.value = readName(); });
@@ -585,7 +585,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     elTabs.innerHTML = step === 3 ? DTABS.map(([id, k]) => (id === 'body' ? `<i class="gx-grp">${esc(tr('gLook'))}</i>` : id === 'mossi' ? `<i class="gx-grp two">${esc(tr('gPlay'))}</i>` : '')
         + tabBtn('dtab:' + id, tr(k), D.tab === id, id === 'mossi' ? `${POOL.filter(mossi.owns).length}/${POOL.length}` : id === 'mastria' ? `${skills.bought()}/${skills.total()}` : '')).join('')
       : groupsOf(step === 1 ? garage.type : sel).map(([id, k]) => tabBtn('tab:' + id, tr(k), id === (step === 1 ? 'mezzi' : group), countOf(id))).join('');
-    if (!root.classList.contains('side')) { elTabs.insertAdjacentHTML('afterbegin', '<i class="pdk gx-pk" data-k="LT"></i>'); elTabs.insertAdjacentHTML('beforeend', '<i class="pdk gx-pk" data-k="RT"></i>'); }   // LT and RT turn these tabs (src/gamepad.js tabStep)
+    if (!root.classList.contains('side')) { elTabs.insertAdjacentHTML('afterbegin', '<i class="pdk gx-pk" data-k="LT"></i>'); elTabs.insertAdjacentHTML('beforeend', '<i class="pdk gx-pk" data-k="RT"></i>'); }   // LT and RT turn these tabs (src/ui/gamepad.js tabStep)
     const hc = root.closest('.pd-hubbed') && document.querySelector('.pd-hubbar.on .pd-hubcash');   // the balance sits in the menu's bar, left of Arrieri
     if (hc) { hc.textContent = elCash.textContent; hc.classList.toggle('neg', garage.cash < 0); hc.classList.toggle('pop', popT > 0); }
   }
@@ -971,7 +971,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     paintAll();
   }
   function buyMove(id) { if (mossi.buy(id)) { sfx('buy'); mossi.setSlot(mslot(), id); } else denyBuy(); paintAll(); }
-  // ---- the driver screen: one section at a time; every click edits the spec, then the pictures are composed again (src/driver-compose.js)
+  // ---- the driver screen: one section at a time; every click edits the spec, then the pictures are composed again (src/garage/driver-compose.js)
   function paintDriver() {
     if (!D.M || !D.spec) return `<div class="gx-wait">${esc(tr('loading'))}</div>`;
     const sp = D.spec, O = D.M.options, r = drvRail().find(x => x[0] === D.rail) || drvRail()[0], [, , kind, field] = r;
@@ -1313,7 +1313,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const goTo = el => { if (el) { el.focus({ preventScroll: true }); if (el.closest('.gx-finrow')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return true; };   // (the finishes' row scrolls sideways to the one in focus)
   const colRow = () => pressedIn(groupEls.col());
   const intoBand = () => { const b = groupEls.band(); return goTo(b.length ? pressedIn(b) : pressedIn(groupEls.rail())); };
-  // returns true when the arrow was taken here (src/ui.js move asks first)
+  // returns true when the arrow was taken here (src/ui/ui.js move asks first)
   function nav(dir) {
     if (!entered || ob || !root.classList.contains('side')) return false;
     const a = document.activeElement, g = a && root.contains(a) ? groupOf(a) : null;
@@ -1364,12 +1364,12 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       if (wantOb) { const o = wantOb; wantOb = null; obStart(o); return; }
       paintAll(); showPreview();
       if (Q.get('gstep') === '2' && garage.ownsVehicle(sel)) { const c = Q.get('gcat'), g = GROUPS.find(x => x[2] && c && x[2].includes(c)); group = g ? g[0] : 'stile'; cat = c; toStep(2); }
-      if (wantDriver) { wantDriver = false; fromMenu = true; toDriver(); }   // the Autista card of the main menu and the welcome screen's button (src/ui.js)
+      if (wantDriver) { wantDriver = false; fromMenu = true; toDriver(); }   // the Autista card of the main menu and the welcome screen's button (src/ui/ui.js)
       if (Q.get('gstep') === 'driver') { if (Q.get('gtab') && DTABS.some(t => t[0] === Q.get('gtab'))) D.tab = Q.get('gtab'); toDriver(); }
     },
     onboardNext(o) { wantOb = o; },
     driverNext() { wantDriver = true; },
-    // the one menu's tabs (src/ui.js): Garage and Autista are the same place
+    // the one menu's tabs (src/ui/ui.js): Garage and Autista are the same place
     view: () => (step === 3 ? 'driver' : 'garage'),
     onboarding: () => !!ob,
     show(which) { if (!entered || ob) return; if (which === 'driver') { fromMenu = true; toDriver(); } else { fromMenu = false; toStep(1); } },

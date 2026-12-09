@@ -1,4 +1,4 @@
-// City landmark: the Palazzo delle Poste (Via Roma, Palermo), the post office of 1934 by Angiolo Mazzoni. Registered in src/landmarks-city.js.
+// City landmark: the Palazzo delle Poste (Via Roma, Palermo), the post office of 1934 by Angiolo Mazzoni. Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint r10247654.0 (a lidar block with two courtyards). Frame F: origin on the ground at the middle of the long front (the 88 m edge, point 15 to point 0), +z out of the front onto Via Roma, +x to the right seen from the street.
 // Reference photos (Wikimedia Commons, looked at, nothing copied): "Palazzo delle Poste (Palermo).JPG", "Central post office, Palermo, Sicily, Italy (9455414695).jpg", "Palazzo delle Poste Palermo.jpg",
 // "Palermo - Palazzo delle Poste 0480.JPG", "Angiolo mazzoni, palazzo delle poste, palermo 1928-1934 (3661979013).jpg".

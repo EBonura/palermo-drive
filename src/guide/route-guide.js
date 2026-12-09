@@ -1,12 +1,12 @@
-// Route guidance: the pink line on the minimap and the big arrow over the lapa (src/missions.js wires it in).
+// Route guidance: the pink line on the minimap and the big arrow over the lapa (src/events/missions.js wires it in).
 //
-// A route is a flat x,z polyline. Missions give it a baked one (guide.path(pts), src/event-routes.js) or just a place (guide.to(x, z), for the
+// A route is a flat x,z polyline. Missions give it a baked one (guide.path(pts), src/events/event-routes.js) or just a place (guide.to(x, z), for the
 // legs that have no baked route: bringing the food back to the vendor, a ride from anywhere, a delivery; a place beyond the loaded tiles is led towards, part by part). The guide tracks the car along it (s0 = metres driven, d = metres off it),
-// and when the car strays it computes a new way from where it is with the traffic graph (src/traffic-graph.js plan):
+// and when the car strays it computes a new way from where it is with the traffic graph (src/traffic/traffic-graph.js plan):
 //   - destination on a loaded tile: straight to it;
 //   - else to the best point of the rest of the baked route that is on loaded tiles (lowest driving time to it plus the time left on the
 //     route from there), and on along the baked route from that point. More tiles load as the car goes on; nothing is planned again until it strays again.
-// With the city-wide routing graph loaded (src/nav-graph.js, every drivable road of the city), a new way is planned on that instead, all the way to the destination,
+// With the city-wide routing graph loaded (src/guide/nav-graph.js, every drivable road of the city), a new way is planned on that instead, all the way to the destination,
 // and the steps above are only the fallback (while it downloads, or for a place off its roads such as the dump on Bellolampo). A turn off the route is noticed sooner
 // then (TURN_*: off the line and heading away from it), and so is a parallel street (PAR_*), since a new plan is cheap and right.
 // Straying is: far from the route for a while, or moving away from it fast, or driving along it the wrong way. A race passes { fixed: true }:
@@ -31,7 +31,7 @@ export const GUIDE = {
   MAXC: 140,        // candidates at most
   REACH: 3500,      // m of the rest of the baked route that are looked at
   AHEAD: 32,        // m ahead of the car the arrow points
-  // with the city-wide graph (src/nav-graph.js)
+  // with the city-wide graph (src/guide/nav-graph.js)
   NAV_HOLD: 1.5,    // s after a new route before the next one
   TURN_D: 6,        // m off the route ...
   TURN_ANG: 0.6,    // ... with the car's heading this far from the route's (cosine at most) ...

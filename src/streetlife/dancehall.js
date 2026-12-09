@@ -1,12 +1,12 @@
-// The Shakalab dancehall of Piazza Magione: every night (NIGHT_HOURS of src/night-hours.js, 19:00 to 04:00, window event 'pd-time' {hour}) the Palermo reggae and dancehall crew Shakalab play on a stage on the big lawn of the
+// The Shakalab dancehall of Piazza Magione: every night (NIGHT_HOURS of src/core/night-hours.js, 19:00 to 04:00, window event 'pd-time' {hour}) the Palermo reggae and dancehall crew Shakalab play on a stage on the big lawn of the
 // piazza, east of the church of the Magione, between the garden's paths: a sound system of stacked speaker boxes, a truss with their banner and a string of bulbs, a DJ at the decks, the four
 // singers on the stage (Jahmento, Br1, Davide Lorrè and Marcolizzo, left to right as on their real stage, as the crew asked: the cast entries shaka_* of assets/peds/sprites.js) and a crowd in front of it dancing to the beat.
 // Nothing is made until the camera is within SPAWN_R metres in the night; all of it goes again when the camera is far or the night is over. ?dancehall=on keeps it on at any hour,
 // ?dancehall=off takes it out, ?dancehall=x,z,deg puts it somewhere else (the middle of the crowd and the bearing from it to the stage, degrees from +z towards +x): it can be moved to
 // another piazza by changing SPOT below.
 // The song: the crew's own track, when they send it, goes in assets/music (SONG below, with its BPM); until then the dance keeps time with a steady dancehall beat and nothing plays. When it
-// plays it is heard as the folk song of Piazza Bellini is (src/dancers.js): full within NEAR metres, nothing beyond FAR, through the music volume, the car radio handed over while it is heard.
-// The crowd and the crew are the dance's scripted people of src/pedestrians.js (spawnDancer / dance): nobody is knocked over, the lapa meets them like a bollard; the stage, the speakers and
+// plays it is heard as the folk song of Piazza Bellini is (src/streetlife/dancers.js): full within NEAR metres, nothing beyond FAR, through the music volume, the car radio handed over while it is heard.
+// The crowd and the crew are the dance's scripted people of src/streetlife/pedestrians.js (spawnDancer / dance): nobody is knocked over, the lapa meets them like a bollard; the stage, the speakers and
 // the truss are solids of the same kind (setSolids, key 'dancehall').
 import * as THREE from 'three';
 import { musicUrl, musicCross } from '../audio/music-url.js';
@@ -14,7 +14,7 @@ import { getRadio } from '../audio/radio.js';
 import { inNightHours, NIGHT_HOURS } from '../core/night-hours.js';
 import { DANCE_CAST } from '../../assets/peds/sprites.js';
 
-export const DANCEHALL = { api: null };   // the sound system mission (src/job-sound.js) reaches the dancehall through this, once it exists
+export const DANCEHALL = { api: null };   // the sound system mission (src/jobs/job-sound.js) reaches the dancehall through this, once it exists
 
 const SPOT = [776, 156, 216];      // the middle of the crowd on the lawn of Piazza Magione (x, z) and the bearing to the stage (degrees from +z towards +x): in the big walled bed east of the church, the stage at its north-west end facing down the length of it
 const SONG = 'shakalab-reggaeby.m4a', SONG_TITLE = 'Reggaeby', SONG_BY = 'Shakalab feat. Sud Sound System', BPM = 89.1, BEAT0 = 0.6;   // the track the crew chose (6 Dec 2026); BPM and the first beat (seconds into the file) measured on the encoded file, steady over the whole song. Until the file is in the bucket it fails once and the dance keeps its silent beat   // the crew's track (a file of assets/music) and its tempo, when it comes; BPM also paces the silent dance
@@ -25,7 +25,7 @@ const CROWD_EXTRA = ['nightboy', 'nightgirl', 'nightboy2', 'nightgirl2', 'nightg
 const CROWD_MAX = 320, GAP = 0.74, HALF_MAX = 12.8;   // the crowd: at most CROWD_MAX people, never nearer each other than GAP metres, never wider than HALF_MAX either side (the walls of the lawn's bed)
 const STAGE_D = 9.5, STAGE_W = 7.5, STAGE_DEEP = 3.6, STAGE_H = 1.1;   // the stage: its middle's distance from the middle of the crowd, width, depth, height
 const CALLS = ['Shakalab!', 'Rewind!', 'Big up Palermo!', 'Forward!', 'Bomba!', 'Unn’è a lapa?'], CREW_CALLS = ['Palermu, manu all’aria!', 'Magione, chi siti stanchi?', 'Shakalab sound!', 'Cu balla, campa!'];
-// The night starts unplugged: DJ Yanez forgot the sound system (the mission of src/job-sound.js brings it). Until it comes the stage has no speakers, the crowd stands about chanting for it
+// The night starts unplugged: DJ Yanez forgot the sound system (the mission of src/jobs/job-sound.js brings it). Until it comes the stage has no speakers, the crowd stands about chanting for it
 // and thins out as the mission's clock runs; if nobody brings it by BACKUP_H a borrowed rig plugs in (weaker). Knocks on the way cost QUALITY: muffled, crackling, cutting out, fewer jumping.
 const BACKUP_H = 23, BACKUP_Q = 0.6, BACKUP_KEEP = 0.8;
 const CALLS_WAIT = ['Casse! Casse!', 'Unn’è u sound?', 'Ma quannu accumincia?', 'Iu mi ni vaju…', 'Arriva sta lapa o no?', 'Musica! Musica!'];
@@ -69,7 +69,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
   const stageY = () => gy(...at(STAGE_D, 0));
   let night = false, hour = 12;
   let plug = q === 'wait' ? 'wait' : always ? 'on' : 'wait', quality = 1, keep = 1, coming = false, dirty = false, cut = 0, busy = false;   // plug: 'wait' (no sound system yet) or 'on'
-  const inNight = h => inNightHours(h);   // src/night-hours.js (was 21:00 to 03:00)
+  const inNight = h => inNightHours(h);   // src/core/night-hours.js (was 21:00 to 03:00)
   const setHour = h => {
     if (!Number.isFinite(h)) return; hour = ((h % 24) + 24) % 24; const was = night; night = inNight(hour);
     if (night && !was && !always) { plug = 'wait'; quality = 1; keep = 1; coming = false; dirty = true; }   // a new night: unplugged again
@@ -187,7 +187,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
     if (el || !SONG || missing) return;
     el = new Audio(); el.preload = 'auto'; el.loop = true; el.setAttribute('playsinline', ''); if (musicCross) el.crossOrigin = 'anonymous'; { const me = el; me.addEventListener('error', () => { if (el === me && me.getAttribute('src')) { missing = true; close(); } }); } el.src = musicUrl(SONG);
     try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); const src = ctx.createMediaElementSource(el); gain = ctx.createGain(); gain.gain.value = 0; lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; src.connect(lp); lp.connect(gain);
-      ana = ctx.createAnalyser(); ana.fftSize = 256; ana.smoothingTimeConstant = 0.6; src.connect(ana);   // only read (the radio card's bars), never connected on: as the pubs do (src/pubs.js, Krust and its Terrorage)
+      ana = ctx.createAnalyser(); ana.fftSize = 256; ana.smoothingTimeConstant = 0.6; src.connect(ana);   // only read (the radio card's bars), never connected on: as the pubs do (src/streetlife/pubs.js, Krust and its Terrorage)
       if (ctx.createStereoPanner) { pan = ctx.createStereoPanner(); gain.connect(pan); pan.connect(ctx.destination); } else gain.connect(ctx.destination); } catch (e) { gain = null; lp = null; ana = null; pan = null; }
   }
   function close() { if (!el) return; el.pause(); el.removeAttribute('src'); el.load(); el = null; gain = null; ana = null; pan = null; wantPlay = false; lvl = 0; getRadio()?.duckFor?.(0); borrow(false); }

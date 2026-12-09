@@ -1,4 +1,4 @@
-// City landmark: Santa Maria dell'Ammiraglio, "La Martorana" (Piazza Bellini, Palermo). Registered in src/landmarks-city.js.
+// City landmark: Santa Maria dell'Ammiraglio, "La Martorana" (Piazza Bellini, Palermo). Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w86870886: the concave baroque front across the western block, the Norman bell tower behind it to the west, and the Norman body with its small dome to the east.
 // Frame F: origin on the ground in the middle of the north edge of the western block of the footprint, +z out of the front (north, onto Piazza Bellini), local +x to the right seen from the piazza (west).
 // Placed from the footprint and the Regione Siciliana orthophoto: the front spans the 13.2 m north edge of the western block; the tower stands on the square that sticks out of that block to the west,

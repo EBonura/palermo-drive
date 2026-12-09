@@ -1,8 +1,8 @@
 // The tourist carrozze: horse carriages that go round a loop between the Cattedrale, the Quattro Canti and the Teatro Massimo at a walking horse's pace, with a coachman on the box
 // (and the Sicilian cart, the carretto, with its carrettiere on a short loop in the market quarter, Piazza Sant'Anna to the Vucciria: one at a time, same system, no passengers)
-// and one to three tourists on the seat. Owned by the traffic work; driven by src/traffic.js (createCarrozze(env, T)). The carriage is an ordinary traffic vehicle (type 'carrozza',
-// model 'carrozzaTour', which follows the closed plan T.spawnTour makes); the people are scripted pedestrians (src/pedestrians.js) attached to its seats, so they are the same
-// LPC sprites as the crowd. Their balloons ("Giru in carrozza, signuri!") are src/vendors.js.
+// and one to three tourists on the seat. Owned by the traffic work; driven by src/traffic/traffic.js (createCarrozze(env, T)). The carriage is an ordinary traffic vehicle (type 'carrozza',
+// model 'carrozzaTour', which follows the closed plan T.spawnTour makes); the people are scripted pedestrians (src/streetlife/pedestrians.js) attached to its seats, so they are the same
+// LPC sprites as the crowd. Their balloons ("Giru in carrozza, signuri!") are src/traffic/vendors.js.
 const rand = (a, b) => a + Math.random() * (b - a);
 const TOURISTS = ['tourist', 'tourist2'];
 // seats in the carriage's own frame: x to its left (the model's +x), z forward, y the hip height (the coachman's box top, the seat cushion)

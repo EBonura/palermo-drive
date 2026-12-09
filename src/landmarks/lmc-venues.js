@@ -1,5 +1,5 @@
 // Big venues, batch 2 of the missing landmarks (the owner's list of 5 Dec 2026): the Stadio delle Palme, the Palasport di Fondo Patti, the PalaOreto and the Ecomuseo Mare Memoria
-// Viva in the ex Deposito Locomotive di Sant'Erasmo. Built in code with the landmark kit (src/lmc-kit.js), like the schools (src/lmc-schools.js) and the street culture (src/lmc-culture.js).
+// Viva in the ex Deposito Locomotive di Sant'Erasmo. Built in code with the landmark kit (src/landmarks/lmc-kit.js), like the schools (src/landmarks/lmc-schools.js) and the street culture (src/landmarks/lmc-culture.js).
 // Sources: OSM (the Palme: stadium w24747856, its stand ring w634816567 and grandstand w634816565, the inner field w1364063405; Fondo Patti w40665480 and its hall w228992300; the
 // PalaOreto w80743099; the Ecomuseo w931688185 and the depot w49706741) and photos found on Bing Images (the Palme: a red eight-lane track round a grass football pitch, low concrete
 // terraces on the curves, a grandstand on the west straight, a glass judges' box on a steel stand, floodlight masts; Fondo Patti: a saddle roof that rises at two opposite sides,
@@ -21,7 +21,7 @@ const PATTI = [[-3895.4, -8387.0], [-3821.8, -8425.6], [-3781.9, -8350.7], [-385
 const ORETO = { c: [957.35, 2422.4], n: [-0.889, 0.458], hw: 23.45, hd: 25.05 };
 const DEPOT = { c: [1686.35, 722.7], n: [-0.736, 0.677], hw: 25.2, hd: 15.15 };
 
-// The park lawn that src/streets.js drapes over the field is drawn with a polygon offset of -5: the pitch, its lines and the track pull further forward, or the lawn wins from an angle.
+// The park lawn that src/roads/streets.js drapes over the field is drawn with a polygon offset of -5: the pitch, its lines and the track pull further forward, or the lawn wins from an angle.
 const OVER = (k) => ({ polygonOffset: true, polygonOffsetFactor: k, polygonOffsetUnits: k });
 let MATS = false;
 function mats() {
@@ -86,7 +86,7 @@ const PA = (() => {
 
 function buildPalme() {
   mats();
-  const { R0, NS, NC, stands } = PALME, { N, at } = PA, LIFT = 0.42;   // (the oval stands on a flat platform, src/stadium-ground.js; the pitch and the track 0.42 m over it, above the park lawn layer that src/streets.js drapes there)
+  const { R0, NS, NC, stands } = PALME, { N, at } = PA, LIFT = 0.42;   // (the oval stands on a flat platform, src/stadium/stadium-ground.js; the pitch and the track 0.42 m over it, above the park lawn layer that src/roads/streets.js drapes there)
   const y0 = groundY(PALME.c[0], PALME.c[1]); begin(y0);
   const P3 = (j, r, dy = 0) => { const [x, z] = at(j, r); return [x, groundY(x, z) + LIFT + dy, z]; };
   const rowsOf = (radii, dy) => radii.map(r => [...Array(N)].map((_, j) => P3(j, r, dy)));

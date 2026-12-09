@@ -1,7 +1,7 @@
-// Cassette tapes: 31 collectible audio cassettes, one for each Sessanta SeCunti Short of Dario Cascio (The Sicilian Wanderer), placed at the place the Short talks about (src/tapes-data.js).
+// Cassette tapes: 31 collectible audio cassettes, one for each Sessanta SeCunti Short of Dario Cascio (The Sicilian Wanderer), placed at the place the Short talks about (src/progress/tapes-data.js).
 // A tape floats a little over the road, turning slowly in a soft glow. Driving through it collects it: a chime, a short burst and a panel under the player asking whether to play it (the title, n/31): answered, its audio plays on the
-// car radio (radio.playTape, src/radio.js); refused or ignored, nothing plays. Collected tapes are saved in localStorage (palermoDrive.tapes.v1, a list of ids, also in the cloud save) and can be played again from the menu through play(id).
-// The place is a lat/lon, not a road point: tools/tapes-bake.mjs bakes the nearest drivable road point (x, z) of every tape into src/tapes-data.js, so everyone finds a tape in the same spot (never
+// car radio (radio.playTape, src/audio/radio.js); refused or ignored, nothing plays. Collected tapes are saved in localStorage (palermoDrive.tapes.v1, a list of ids, also in the cloud save) and can be played again from the menu through play(id).
+// The place is a lat/lon, not a road point: tools/tapes-bake.mjs bakes the nearest drivable road point (x, z) of every tape into src/progress/tapes-data.js, so everyone finds a tape in the same spot (never
 // within 40 m of another tape); here only the ground height is read, once the ground is there. A tape is a landmark: a big cassette turning to face the lapa, with a tall soft beam of light over it.
 // Only an uncollected tape within SHOW_R has anything in the scene; one geometry, one canvas texture and one beam texture serve them all.
 // progress() is { found, total }; list() the tapes in order for the menu; the same picture on every device (no quality switch).
@@ -142,8 +142,8 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
     } catch (e) { /* no audio */ }
   }
 
-  // ---------- the offer: a collected tape is not played by itself. The player (the bar top left, src/ui.js) grows a panel under it that asks: the cassette, the title, the count and the two answer buttons
-  // (src/answer.js). The refuse button runs out in 9 seconds, like a job's call, and left alone nothing plays and the radio is never touched; the radio does not have to be on, or even started.
+  // ---------- the offer: a collected tape is not played by itself. The player (the bar top left, src/ui/ui.js) grows a panel under it that asks: the cassette, the title, the count and the two answer buttons
+  // (src/ui/answer.js). The refuse button runs out in 9 seconds, like a job's call, and left alone nothing plays and the radio is never touched; the radio does not have to be on, or even started.
   // A newer tape takes the panel's place. The panel is the bar's own, so a job's call (the card under the bar) can be up at the same time: the call card keeps the keys, this is answered by tap or click. ----
   const progress = () => ({ found: done.size, total: T.length });
   const ans = createAnswer({ T: T_, rank: 1 });
@@ -156,7 +156,7 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   // The column under the bar (the call card, the players: the social zone) moves down by the panel's height. The height is told to that zone alone, when it changes: set on
   // the whole page it restyled every element (some 20 ms on the throttled phone test, in the frame a tape is collected), and reading it every frame forced a layout.
   const column = () => zone('social'), tall = new ResizeObserver(() => { if (showing) column()?.style.setProperty('--offer-h', Math.round(panel.getBoundingClientRect().height + 6) + 'px'); });
-  // (7 Dec 2026: the offer is one of the questions of the row top left, with a cassette for its round button, src/hud-ask.js: it no longer hangs under the bar, so nothing moves down for it)
+  // (7 Dec 2026: the offer is one of the questions of the row top left, with a cassette for its round button, src/ui/hud-ask.js: it no longer hangs under the bar, so nothing moves down for it)
   const ask = createAsk({ id: 'tape', icon: '<path d="M4 7h16v10H4z"/><circle cx="8.5" cy="11.5" r="1.4"/><circle cx="15.5" cy="11.5" r="1.4"/><path d="M7 17l1.5-2.5h7L17 17"/>' });
   const words = () => ({ yes: T_('Ascolta', 'Play'), no: T_('No mi siḍḍia', 'Not now') });
   function fill(t) {
@@ -225,6 +225,6 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   const list = () => T.map(t => ({ id: t.id, title: t.title, place: t.place, quartiere: t.quartiere, link: 'https://www.youtube.com/shorts/' + t.short, found: done.has(t.id) }));
   const play = id => { const t = T.find(o => o.id === id); return !!t && done.has(id) && !!getRadio()?.playTape(credit(t)); };
   const where = id => { const t = T.find(o => o.id === id); return t && { px: t.px, pz: t.pz, x: t.x, z: t.z }; };   // for tests: the place and the road point 
-  const map = () => T.filter(t => t.x !== null).map(t => ({ x: t.x, z: t.z, found: done.has(t.id), title: t.title, place: t.place, quartiere: t.quartiere }));   // for the big map (src/startmap.js): every tape at its road point
+  const map = () => T.filter(t => t.x !== null).map(t => ({ x: t.x, z: t.z, found: done.has(t.id), title: t.title, place: t.place, quartiere: t.quartiere }));   // for the big map (src/ui/startmap.js): every tape at its road point
   return { update, progress, list, play, map, has: id => done.has(id), where };
 }

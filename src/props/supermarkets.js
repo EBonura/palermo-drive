@@ -1,5 +1,5 @@
 // The supermarkets' signs: every chain really open in Palermo (OSM shop=supermarket, see BRANDS) gets a parody of itself, painted in code into one atlas of
-// sixteen 4:1 signs. Same family of colours as the real chain, never its mark: other shapes, other lettering, other name. src/props.js hangs them on the
+// sixteen 4:1 signs. Same family of colours as the real chain, never its mark: other shapes, other lettering, other name. src/props/props.js hangs them on the
 // real buildings (a fascia over a glazed shopfront, a colour band, a totem at the car park). All names and slogans are DRAFTS for the owner to correct;
 // the Palermitan lines follow the owner's spelling. No three.js here: tools can import it to paint a sign on its own.
 import { head, fit } from './adverts.js';
@@ -184,7 +184,7 @@ export function paintSign(g, i, x = 0, y = 0, w = DW, h = DH) {
   g.restore();
 }
 
-// The whole atlas; paint(g, w, h) for freeCanvas in src/core.js. Sign i sits in column i % COLS, row floor(i / COLS), from the top left.
+// The whole atlas; paint(g, w, h) for freeCanvas in src/core/core.js. Sign i sits in column i % COLS, row floor(i / COLS), from the top left.
 export function paintAtlas(g, w = COLS * CELL_W, h = ROWS * CELL_H) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
   const cw = w / COLS, ch = h / ROWS;

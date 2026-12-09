@@ -1,4 +1,4 @@
-// Local test of the play log (src/playlog.js, joinlog/): the service on this machine writing rows to a file instead of BigQuery (JOINLOG_DEV_SINK), a real game build sending to it.
+// Local test of the play log (src/services/playlog.js, joinlog/): the service on this machine writing rows to a file instead of BigQuery (JOINLOG_DEV_SINK), a real game build sending to it.
 //   cargo build --manifest-path joinlog/Cargo.toml
 //   node tools/build/build.mjs --playlog=http://127.0.0.1:18788/e --out=/tmp/dist-playlog
 //   /private/tmp/claude-501/withbrowser.sh node tools/build/playlogcheck.mjs --root /tmp/dist-playlog [--http-only]

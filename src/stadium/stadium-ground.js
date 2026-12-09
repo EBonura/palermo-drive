@@ -1,6 +1,6 @@
-// The playing area of the Stadio Renzo Barbera (src/lmc-a.js builds the bowl, the track and the pitch) is a flat platform: inside the OSM playing-area ring the ground is PITCH_Y (the terrain
+// The playing area of the Stadio Renzo Barbera (src/landmarks/lmc-a.js builds the bowl, the track and the pitch) is a flat platform: inside the OSM playing-area ring the ground is PITCH_Y (the terrain
 // there varied by a few decimetres, 47.1 to 47.4 m before the ground pin of 6 Dec 2026, see PITCH_Y; the platform is flat so that the track and the pitch can be drawn on it without touching the street layers draped on the ground), and from the
-// edge of the ring inwards it climbs to that level over a ramp RAMP metres wide. src/world.js passes the terrain through pitchGround() when it answers hooks.ground, so the lapa, the
+// edge of the ring inwards it climbs to that level over a ramp RAMP metres wide. src/city/world.js passes the terrain through pitchGround() when it answers hooks.ground, so the lapa, the
 // pedestrians, the props and the street layers all see the same surface the pitch is drawn on (before, the pitch floated 0.8 m over the ground the lapa drove on, and the lapa sank into it).
 // Where the vehicle gate meets the ring the ground climbs the ramp, so there is no step. Outside the ring's bounding circle this costs one comparison.
 import { FP } from '../landmarks/landmarks-city-data.js';
@@ -26,7 +26,7 @@ export function pitchDepth(x, z) {
   }
   return inside ? Math.sqrt(d2) : -1;
 }
-// The Stadio delle Palme (src/lmc-venues.js draws its track and pitch) stands on a platform too: the terrain under its oval varies from 47.3 to 47.9 m, and drawn on the ground the
+// The Stadio delle Palme (src/landmarks/lmc-venues.js draws its track and pitch) stands on a platform too: the terrain under its oval varies from 47.3 to 47.9 m, and drawn on the ground the
 // pitch went under it where the tile's fine heights came after the model. The platform is the 400 m oval out to the apron plus PALME_RAMP metres of ramp (PALME_R from the axis).
 // PALME_Y: 41.5, was 48.0, for the same reason as PITCH_Y (after the 6 Dec ground pin the ground around the oval is 39.4 to 42.4 m, median 41.0).
 export const PALME_Y = 41.5, PALME_C = [-1807.5, -4332.0], PALME_TH = 1.0516, PALME_S = 84.39, PALME_R = 53, PALME_RAMP = 5;

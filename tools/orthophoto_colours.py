@@ -754,7 +754,7 @@ console.log(JSON.stringify({ zones: pts.map(p => zoneAt(p[0], p[1], '', 1e9)), p
 
 
 def zones_of(xz):
-    """District zone of each (x, z) with src/districts.js (the same function the game uses, without the nearest-street rule), plus the palettes."""
+    """District zone of each (x, z) with src/city/districts.js (the same function the game uses, without the nearest-street rule), plus the palettes."""
     import subprocess
     import tempfile
     with tempfile.TemporaryDirectory() as d:
@@ -891,7 +891,7 @@ def cmd_report(a):
     for (lo, hi), (alo, ahi) in zip([(0, 6), (6, 12), (12, 20), (20, 40), (40, 999)], [(0, 40), (40, 100), (100, 300), (300, 1000), (1000, 1e9)]):
         m, m2 = (h >= lo) & (h < hi), (ar >= alo) & (ar < ahi)
         print(f"  {lo:3d}-{hi:<3d} m {m.sum():7d} {fmt_pct((q[m] >= .5).mean())}  {q[m].mean():.2f}   |  {alo:5.0f}-{min(ahi, 99999):<6.0f} m2 {m2.sum():7d} {fmt_pct((q[m2] >= .5).mean())}  {q[m2].mean():.2f}")
-    print("\nPER DISTRICT (zone of src/districts.js): n, confident %, shaded %, share of roof colour classes among confident roofs, median L")
+    print("\nPER DISTRICT (zone of src/city/districts.js): n, confident %, shaded %, share of roof colour classes among confident roofs, median L")
     print("zone         n    conf%  shade%  | terracotta  tan  white  grey  dark other | medL medC  | plaster medL medC | roof-mult")
     zrep = {}
     for z in sorted(set(zone), key=lambda z: -(zone == z).sum()):

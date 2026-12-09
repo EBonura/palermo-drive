@@ -1,4 +1,4 @@
-// City landmark: the Basilica di San Francesco d'Assisi (Piazza San Francesco, Palermo). Registered in src/landmarks-city.js.
+// City landmark: the Basilica di San Francesco d'Assisi (Piazza San Francesco, Palermo). Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w49769037 (a lidar-extruded block): the medieval front with its pointed portal and rose window, the nave under a gable roof, the body behind.
 // Frame F: origin on the ground in the middle of the west front, +z out of the front onto the piazza (west-north-west), local x runs along the front.
 // Measured from the footprint: the front is 22.8 m wide, the body runs 53 m back (apex of the front 17 m, the OSM roof is 17.6 m above the 9 m ground).

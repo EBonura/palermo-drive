@@ -1,10 +1,10 @@
-// What the pub fronts (src/pubs.js, src/pub-fronts.js) cost a frame, and whether a front is still the same picture.
+// What the pub fronts (src/streetlife/pubs.js, src/streetlife/pub-fronts.js) cost a frame, and whether a front is still the same picture.
 //   tools/release/withbrowser.sh node tools/perf/pubfront.mjs drive --root <dist> [--time 22.5] [--cpu 6] [--runs 3] [--speed 16]
 //       drives the lapa from (15, 5) to (371, -177) with game.placeAt every frame, the fronts thrown away first so each one is built on the way, and prints the
 //       longest frame, the longest and the total time of the pubs' update in a frame, and which fronts were built with the longest step of each
 //   tools/release/withbrowser.sh node tools/perf/pubfront.mjs tour --root <dist> [--time 22.5] [--cpu 6] [--speed 30]
 //       the same over a long tour past every pub of the city centre and the west, one line per front
-//   tools/release/withbrowser.sh node tools/perf/pubfront.mjs identity [--old <git ref>] [--files src/pub-fronts.js]
+//   tools/release/withbrowser.sh node tools/perf/pubfront.mjs identity [--old <git ref>] [--files src/streetlife/pub-fronts.js]
 //       [--cpu 6] builds every kind of front the old way (the file as it was at <git ref>, default HEAD~N is given with --old) and the new way in one page, in the same order,
 //       and compares the geometry arrays and the canvases' pixels byte for byte. Runs from the source tree (three.js from tools/build/node_modules).
 // --root is a built site (node tools/build/build.mjs --out=<dir> --minify=false). The page needs ?debug (window.__missions.pubs) and runs muted.
@@ -139,7 +139,7 @@ async function identity() {
     // the same order, one front after the other, the random stream of the file runs on from front to front as it does in the game
     for (const k of KINDS) {
       const t0 = performance.now(), a = O.buildFront(k), tOld = performance.now() - t0;
-      // the new way, a step at a time as src/pubs.js does it (a step is what runs between two yields); with --cpu the page runs slowed down
+      // the new way, a step at a time as src/streetlife/pubs.js does it (a step is what runs between two yields); with --cpu the page runs slowed down
       const it = N.buildFrontIter(k); let steps = 0, longest = 0, total = 0, b;
       for (;;) { const s0 = performance.now(), r = it.next(), d = performance.now() - s0; steps++; total += d; longest = Math.max(longest, d); if (r.done) { b = r.value; break; } }
       const A = describe(a), B = describe(b);

@@ -1,6 +1,6 @@
 # Outskirts: ground plains and street fences (round 2, item 2)
 
-Files: `src/world.js` (terrain), `src/streets.js` (yard texture, polygon rule), `src/fence-walls.js` (new), `src/fences.js`, `src/wall-tex.js`.
+Files: `src/city/world.js` (terrain), `src/roads/streets.js` (yard texture, polygon rule), `src/walls/fence-walls.js` (new), `src/walls/fences.js`, `src/walls/wall-tex.js`.
 Nothing here needs a re-bake: the tiles are untouched, everything is decided when a tile is built in the browser.
 
 ## What drew the pale slab plains
@@ -16,7 +16,7 @@ Three things, all in the data and all drawn as slabs because nothing told a pave
 
 ## The rule
 
-Terrain (the inferred ground, the main source): stone slabs stay in the historic centre, `histW` (src/streets.js), 1 within 2.2 km of the Quattro Canti and 0 at 3.0 km (the old town,
+Terrain (the inferred ground, the main source): stone slabs stay in the historic centre, `histW` (src/roads/streets.js), 1 within 2.2 km of the Quattro Canti and 0 at 3.0 km (the old town,
 Libertà, Politeama, the port and Via Notarbartolo are inside). Beyond it the inferred ground becomes a **yard** (`TEX.yard`, `aYard`: cracked sun-bleached asphalt, packed dirt, dust,
 tufts of dry weeds) with the same weight as before, except the first 3 m of ground beside the edge of a raised or paving polygon with a wall within 8 m, which stays slab: the apron
 of a row of garages or shops (zi31) is a pavement. The edge distance is a second 5 m field next to the wall distance in `paveField`.
@@ -54,5 +54,5 @@ ends 0.4 to 2 m above their approach, and now leaves the ends at the baked heigh
 
 The lane's asphalt also stopped about 6 m short of the deck, with bare ground in between. The bake takes the street layers off the ground under every deck
 (`tools/tiles.py`, the decks' `cut_geoms`), and the buffer it used had round caps that reached w / 2 + 0.6 m past each end. The cut is now square at the deck's
-ends (63 tiles patched, street layers only). Each deck end also gets a 1.5 m apron at the deck's height that slopes under the ground (`src/bridges.js`
+ends (63 tiles patched, street layers only). Each deck end also gets a 1.5 m apron at the deck's height that slopes under the ground (`src/roads/bridges.js`
 buildDeck), so the slab's end no longer shows as a thin grey edge over the terrain, which is drawn 0.2 m under the ground (su17, Viadotto Argonauti).

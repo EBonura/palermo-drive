@@ -13,8 +13,8 @@ on tile events. The optional stats panel is the only periodic signage task.
 | --- | --- | --- |
 | Vertical catalog | `catalog.js`, `graphics.js`, `geometry.js` in `src/signage/` | Figure codes, dimensions, atlas artwork, board front, back and edge |
 | Tile rendering | `src/signage/engine.js`, `src/main.js` | Read source records, validate positions, attach and release batches |
-| Crossings and street paint | `src/signage/markings.js`, `src/streets.js`, `src/props.js` | Shared terrain projection, clipping and clearance with existing selectors |
-| Parking and junction controls | `src/signage/parking.js`, `src/signage/controls.js`, `src/props.js` | Parking geometry and poses, painted STOP and give way controls, existing parked car generation |
+| Crossings and street paint | `src/signage/markings.js`, `src/roads/streets.js`, `src/props/props.js` | Shared terrain projection, clipping and clearance with existing selectors |
+| Parking and junction controls | `src/signage/parking.js`, `src/signage/controls.js`, `src/props/props.js` | Parking geometry and poses, painted STOP and give way controls, existing parked car generation |
 | Build and validation | `tools/props.py`, `tools/tiles.py`, `tools/signage.py`, `tools/build/`, `tools/tests/` | Source import, tile refresh, browser checks and benchmarks |
 
 The transition moved the duplicate mapped crossing geometry out of

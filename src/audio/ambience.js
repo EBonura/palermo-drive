@@ -1,6 +1,6 @@
-// What the place sounds like around the lapa, on top of the traffic and the markets of src/city-audio.js: the weather (rain, the scirocco), the sea and its gulls,
+// What the place sounds like around the lapa, on top of the traffic and the markets of src/audio/city-audio.js: the weather (rain, the scirocco), the sea and its gulls,
 // cicadas by day and crickets at night, the church bells, the trams (their rumble, and the bell as one leaves its stop) and the hooves of the carriages and the cart.
-// Every sound is a cue or a bed of src/sfx.js, so nothing here makes an audio node: this module only decides how loud each one is, about five times a second.
+// Every sound is a cue or a bed of src/audio/sfx.js, so nothing here makes an audio node: this module only decides how loud each one is, about five times a second.
 //
 //   const ambience = createAmbience({ camera, car, game, traffic, groundY, getWorld });   ambience.update(dt)   // every frame, also paused (the beds follow the radio's duck)
 //

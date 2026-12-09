@@ -1,7 +1,7 @@
 // The pub errand, a night event: the pub has lost its stock ("Mi hanno rubato le casse di Moretti!"). A timed hunt for the lost crates spread over the
-// streets around it (positions baked into src/pub-routes.js by assets/missions/snap-pubs.mjs), then bring them back to the door. Each venue has its own
-// item, caller lines and pay (src/pub-places.js). Offered by src/pubs.js (a caller outside the door, only in the venue's hours); the guide arrow, the
-// minimap markers, the card and the toasts are the ones of the other events (src/missions.js X, src/event-hud.js).
+// streets around it (positions baked into src/streetlife/pub-routes.js by assets/missions/snap-pubs.mjs), then bring them back to the door. Each venue has its own
+// item, caller lines and pay (src/streetlife/pub-places.js). Offered by src/streetlife/pubs.js (a caller outside the door, only in the venue's hours); the guide arrow, the
+// minimap markers, the card and the toasts are the ones of the other events (src/events/missions.js X, src/events/event-hud.js).
 // createErrand(X) -> { start(venue), update(dt), stop(), active() }
 import * as THREE from 'three';
 import { PAY_X } from '../progress/economy.js';
@@ -93,7 +93,7 @@ export function createErrand(X) {
     scene.add(e.mesh, e.beams);
     for (let k = 0; k + 1 < I.length; k += 2) e.items.push({ x: I[k], z: I[k + 1], y: groundAt(I[k], I[k + 1]), ph: Math.random() * 6, got: false, marker: X.addMarker(I[k], I[k + 1], '#ffb02e', 5, 'diamond') });
     X.calls.hideBeacon();
-    X.setPhase('hunt'); X.seek(e.items);   // the way to the nearest one, on the road and on the map (src/missions.js seek)
+    X.setPhase('hunt'); X.seek(e.items);   // the way to the nearest one, on the road and on the map (src/events/missions.js seek)
     hud.toast(T2(E.start), venue.def.name);
     say(pick(E.call), headOf, 0);
   }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake the start picker's city map (src/startmap.js) from the world tiles.
+"""Bake the start picker's city map (src/ui/startmap.js) from the world tiles.
 
   tools/.venv/bin/python -I tools/startmap.py            # world/ -> assets/ui/startmap.json
 

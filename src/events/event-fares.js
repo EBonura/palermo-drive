@@ -1,8 +1,8 @@
 // Fares of the free-roam events: tourists (hungry, centro), regular taxi rides, "a pulle" (Viale Diana, day and night) and the urgent long runs.
-// A person on the kerb hailed the lapa (src/event-calls.js); this module takes over once the lapa stops: board, ride along the baked route
-// (src/event-routes.js) before the clock runs out, drop. Pay = fare by distance + a tip that grows with speed (time left) + small tips for
-// drifts, two wheels and close calls. Hitting pedestrians or cars costs nothing. Pay goes to the Garage wallet through 'pd-fare' (src/garage.js).
-// createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/missions.js.
+// A person on the kerb hailed the lapa (src/events/event-calls.js); this module takes over once the lapa stops: board, ride along the baked route
+// (src/events/event-routes.js) before the clock runs out, drop. Pay = fare by distance + a tip that grows with speed (time left) + small tips for
+// drifts, two wheels and close calls. Hitting pedestrians or cars costs nothing. Pay goes to the Garage wallet through 'pd-fare' (src/garage/garage.js).
+// createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/events/missions.js.
 import { TOURIST, DRIVER, FAVORITA, NIGHT_CLIENTS, PULLE, URGENT_LINES, NATIONS, FRIEND, STORIES, favoritaFor } from '../../assets/missions/lines.js';
 import { PAY_X } from '../progress/economy.js';
 import { garage } from '../garage/garage.js';
@@ -39,14 +39,14 @@ export function createFares(X) {
     const L = f && f.cl ? f.cl.driver[key] : f && f.urgent && key === 'board' ? URGENT_LINES.driver : null;
     const src = L || DRIVER[key]; if (src) say(pick(src), driverPos, delay);
   };
-  function tip(amount, label) { amount = Math.round(amount * PAY_X * garage.tipMul() * 2) / 2; f.tips += amount;   // Style (src/garage.js tipMul) raises every tip
+  function tip(amount, label) { amount = Math.round(amount * PAY_X * garage.tipMul() * 2) / 2; f.tips += amount;   // Style (src/garage/garage.js tipMul) raises every tip
   toast('+' + eur(amount), label); }
 
   const routesOf = slot => (X.ROUTES[slot.key] || []).filter(r => r[0] !== lastDest || X.ROUTES[slot.key].length < 2);
   const basePay = (slot, len) => Math.round((slot.kind === 'urgent' ? 4 + len / 140 : slot.sub === 'pulle' || slot.sub === 'nightc' ? 5 + len / 100 : 4 + len / 110) * PAY_X * 2) / 2;
-  // quote(slot): the ride is chosen before the passenger is met, so that a call (src/mission-director.js) can say where it goes and what it pays; start() then takes that very ride
+  // quote(slot): the ride is chosen before the passenger is met, so that a call (src/jobs/mission-director.js) can say where it goes and what it pays; start() then takes that very ride
   function quote(slot) {
-    if (slot.street) { if (!slot.ride) return null; slot.quoted = slot.ride; }   // a ride from anywhere (src/fare-street.js): its destination and length are chosen there, and it has no baked route
+    if (slot.street) { if (!slot.ride) return null; slot.quoted = slot.ride; }   // a ride from anywhere (src/jobs/fare-street.js): its destination and length are chosen there, and it has no baked route
     else { const opts = routesOf(slot); if (!opts.length) return null; slot.quoted = pick(opts); }
     return { pay: basePay(slot, slot.quoted[1]), dest: X.destInfo(slot.quoted[0]).name };
   }
@@ -67,7 +67,7 @@ export function createFares(X) {
     }
     // pay and clock
     f.base = basePay(slot, len);
-    if (!pts) f.leashR = Math.max(520, 0.35 * Math.hypot(dest.x - slot.x, dest.z - slot.z) + 250);   // no baked route to measure: the corridor src/missions.js allows round the straight line
+    if (!pts) f.leashR = Math.max(520, 0.35 * Math.hypot(dest.x - slot.x, dest.z - slot.z) + 250);   // no baked route to measure: the corridor src/events/missions.js allows round the straight line
     if (urgent) f.limit = f.left = len / (17.5 * (X.URGENT_TIGHT[slot.id] || 1)) + 18;
     else if (sub === 'pulle' || sub === 'nightc') f.limit = f.left = len / 8.4 + 30;
     else f.limit = f.left = len / 8.4 + 22;
@@ -222,7 +222,7 @@ export function createFares(X) {
     X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off();
     f = null;
   }
-  // the stigghiola vendor (src/missions.js) fed the tourists
+  // the stigghiola vendor (src/events/missions.js) fed the tourists
   function stigghiola() { if (f && f.phase === 'ride' && f.wantsStig && !f.stigDone) { f.stigDone = true; tip(6, T('Stigghiola pê turisti', 'Stigghiola for the tourists')); tline('eat'); } }
   // sea: ends the ride like running out of time
   function drowned() { if (f && f.phase === 'ride') finish(false); }

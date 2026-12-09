@@ -5,7 +5,7 @@
 //   SHIPPED  the new rule as shipped: position 0.3 m, heading 0.05 rad, speed 0.75 m/s, roll 0.075 rad, judged from 25 m out
 //   LOOSE    the same with the roll tolerance at 0.1 rad
 // Each sender's states (what it would send for a receiver 20 m away: the audience's nearest band) are made here with the game's own stateDue, predict() and the wire's quantisation, then fed to a puppet of the game's own remote
-// (src/remotes.js: the receiver's buffer, predict() carrying the car past a state, the lean and the roll drawn) at the times they would arrive. The three cars drive side by side, 4 m apart. A fourth, not drawn, is the truth.
+// (src/online/remotes.js: the receiver's buffer, predict() carrying the car past a state, the lean and the roll drawn) at the times they would arrive. The three cars drive side by side, 4 m apart. A fourth, not drawn, is the truth.
 // Writes <out>/netcompare-<tag>.mp4 (the three cars, labelled, 20 s), a still every 4 s, and numbers.json: states a second and the errors (position and roll of what is drawn against the truth).
 import fs from 'node:fs';
 import os from 'node:os';

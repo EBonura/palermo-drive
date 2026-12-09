@@ -85,7 +85,7 @@ The baked files are in the repo, so you only need the tools to change the map:
 - `tools/tiles.py` builds the world tiles; `tools/tiles.py --terrain-only` rebakes just the ground.
 - `tools/lidar.py`, `tools/lidar_hills.py` and `tools/dem.py` fetch and decode the elevation data.
 - `tools/startmap.py` rebuilds the start-screen map after a tile rebake.
-- `node assets/missions/snap-places.mjs` snaps the event places in `src/event-places.js` to the roads.
+- `node assets/missions/snap-places.mjs` snaps the event places in `src/events/event-places.js` to the roads.
 - `tools/terrain_check.py` and `tools/terrain_truth.py` check the roads against the terrain and the lidar.
 
 The Python tools run in `tools/.venv`. Design notes, faithfulness reviews and performance rules are in `docs/`.
@@ -116,7 +116,7 @@ The game's code is under the MIT licence, see [LICENSE](LICENSE). That covers th
 - Terrain: AWS Terrain Tiles (Mapzen terrarium; sources include SRTM).
 - Radio music: Alamia e Sperandeo (Seamusica S.r.l.) and CC BY 4.0, CC0 and public domain tracks; Terrorage plays outside the Krust pub. Full attribution in `assets/music/CREDITS.md`.
 - Vehicles and textures are drawn in code. Sound effects are CC0, see `assets/CREDITS.md`.
-- Pedestrian sprites (the street crowd, the stadium's tifosi, the coachmen and the driver in every vehicle, the default one or the one you make in the Garage) are composed from layers of the Universal LPC Spritesheet Character Generator (Liberated Pixel Cup contributors) with our own painted details; authors, licences and links of every layer are in `assets/peds/lpc/CREDITS.md`, the licence note for that folder is `assets/peds/lpc/LICENSE.md`, and the atlas is rebuilt with `node tools/lpc/build.mjs`. The default driver is baked into `src/driver-default.js` by `node tools/lpc/default-driver.mjs` (run it again after changing `defaultSpec()` in `src/driver-compose.js`).
+- Pedestrian sprites (the street crowd, the stadium's tifosi, the coachmen and the driver in every vehicle, the default one or the one you make in the Garage) are composed from layers of the Universal LPC Spritesheet Character Generator (Liberated Pixel Cup contributors) with our own painted details; authors, licences and links of every layer are in `assets/peds/lpc/CREDITS.md`, the licence note for that folder is `assets/peds/lpc/LICENSE.md`, and the atlas is rebuilt with `node tools/lpc/build.mjs`. The default driver is baked into `src/garage/driver-default.js` by `node tools/lpc/default-driver.mjs` (run it again after changing `defaultSpec()` in `src/garage/driver-compose.js`).
 - three.js (MIT). Fonts: SIL Open Font License.
 
 Design notes, faithfulness reviews, performance and security notes: `docs/` (`PERF.md`, `SECURITY.md`).

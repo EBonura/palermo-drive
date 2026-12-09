@@ -1,5 +1,5 @@
 // One real game page standing in a tight crowd of bots, and what it costs the page (docs/ONLINE-CROWD.md): frame time (median, p95, frames over 50 ms), the time its online code takes a frame, how many cars it draws, and how far
-// behind the cars are drawn (the receiver's own buffer, src/remotes.js). The page drives a loop inside the crowd; the bots (tools/online/crowd.mjs, tight layout, driving and parked) are on a relay.
+// behind the cars are drawn (the receiver's own buffer, src/online/remotes.js). The page drives a loop inside the crowd; the bots (tools/online/crowd.mjs, tight layout, driving and parked) are on a relay.
 //   tools/release/withbrowser.sh node tools/online/pagecrowd.mjs --root <dist built with --test-relay> [--relay ws://127.0.0.1:8799/r] [--crowds 0,16,32,64] [--profiles desktop,phone] [--reps 2] [--secs 20]
 //        [--k 32] [--shown 0] [--ver 3] [--json out.json]
 // --k and --shown go to the page as ?k= and ?shown= (the set size it asks for, and the cars it draws: 0 is its own cap, 32 on a desktop and 12 on a touch screen). With no --relay each condition starts a relay simulator

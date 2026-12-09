@@ -88,7 +88,7 @@ pub const CAP_ROSTER_LONG: u8 = 1;
 /// Bit 1 (CAP_PARTS): the relay takes [7][codes] from the client (see `parts_frame`).
 pub const CAP_PARTS: u8 = 2;
 /// The Garage parts a vehicle wears (owner, 3 Dec 2026), kept out of the info so that names stay whole and an old game, which rejects an ENTER with anything after the name, is never sent them.
-/// A game that was told CAP_PARTS sends [7][code] x n, 0 to MAX_PARTS codes, each code below PART_CODE_LIMIT (the game's part index in 4 bits then the option index in 3: src/garage.js partCodes), and sending it,
+/// A game that was told CAP_PARTS sends [7][code] x n, 0 to MAX_PARTS codes, each code below PART_CODE_LIMIT (the game's part index in 4 bits then the option index in 3: src/garage/garage.js partCodes), and sending it,
 /// even empty, is also its way of saying it understands [14][handle u16][code] x n, which the relay then sends it for every player it holds that wears parts, and again whenever one of them changes (empty: it took them all off).
 /// The relay knows nothing of the parts themselves. A game from before never sends [7] and is never sent [14].
 pub const T_PARTS: u8 = 14;

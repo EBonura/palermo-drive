@@ -12,27 +12,27 @@ import { NIGHT } from '../environment/daynight.js'; // [day/night] shared unifor
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from '../city/districts.js';
 import { PUB_ROUTES } from '../streetlife/pub-routes.js';
 import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
-import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school plots: school ground floors (src/lmc-schools.js)
+import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school plots: school ground floors (src/landmarks/lmc-schools.js)
 import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
 import { KIT_UV } from './clutter-kit.js';
-import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
+import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/buildings/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
 import * as workPool from '../workers/work-pool.js';
-const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/pub-fronts.js) doors: see pubSign below
+const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/streetlife/pub-fronts.js) doors: see pubSign below
 
 const CL = makeClutter({ KIT: LID.kit, BLANK: LID.blank, col: c => new THREE.Color(c) });
-const TER = makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF: KIT_UV.leaf });   // [rooftops] terrace life: casotti, tank clusters, aerials, dishes, solar heaters, washing (src/roofs.js)
+const TER = makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF: KIT_UV.leaf });   // [rooftops] terrace life: casotti, tank clusters, aerials, dishes, solar heaters, washing (src/buildings/roofs.js)
 const RC = new THREE.Color(), ROOF_BASE_FLAT = new THREE.Color('#d3ccbf'), ROOF_BASE_TILE = new THREE.Color('#7d7f80');   // roof tints: the photo colour over the base colour of the roof texture
 const GRPV = Array.from({ length: 32 }, () => new THREE.Vector2(0, 1));
 GROUP_SPAN.forEach((s, i) => GRPV[i].set(s[0], s[1]));   // uGrp[index] = (first layer, count)
 // Build the 2D-array texture once (a generator that yields per layer, so the world streamer can warm it up in slices).
 // Its pixels (61 MB of JavaScript memory, 20 more for the mipmaps) are dropped once they are on the GPU; a lost GL context takes them with it (phones can do this in the background), so they are drawn again on restore. The layers are seeded: the same pixels come back.
 //
-// The mipmaps are made in src/atlas-task.js, layer by layer as each is painted, and handed to the GPU ready made: it is never asked to make them (gl.generateMipmap). On a Galaxy A13 5G (Mali-G57,
+// The mipmaps are made in src/buildings/atlas-task.js, layer by layer as each is painted, and handed to the GPU ready made: it is never asked to make them (gl.generateMipmap). On a Galaxy A13 5G (Mali-G57,
 // Android 11, 32-bit Chrome) that one request, for this texture of 239 layers, crashed Chrome's GPU process inside the Mali driver a few seconds later on every load, and again on every
 // rebuild after it: two freezes of ten seconds and a city that never came back whole. Found on real phones with one thing switched at a time (tools/devicefarm, docs/PERF.md "The recorder",
-// 24 Nov 2026): not the size of the atlas, not the memory, not the geometry, not the shader, not the anisotropy. The mipmaps are made in src/atlas-task.js (the same code in a worker and here).
+// 24 Nov 2026): not the size of the atlas, not the memory, not the geometry, not the shader, not the anisotropy. The mipmaps are made in src/buildings/atlas-task.js (the same code in a worker and here).
 // the whole atlas on the main thread, one layer a slice: the way when there is no worker (the pool is off or cannot start), the way it is drawn again after a lost GL context, and the contact sheet's (?atlas=1)
 function* paintAtlas(data, mips, only) {   // only: the numbers of the layers to paint (the others are in data already), or all of them
   const cv = document.createElement('canvas'); cv.width = cv.height = T;
@@ -50,7 +50,7 @@ function* paintAtlas(data, mips, only) {   // only: the numbers of the layers to
   cv.width = cv.height = 0; releaseLayerCanvases();   // the painters' canvases: made again if a lost GL context paints the atlas again
 }
 // The same atlas painted by the work pool: slices of ATLAS_SLICE layers go to the idle workers and come back as finished pixels (and mip levels) to be copied into place; the main thread only waits.
-// It waits on the promise of the slices: handed that, the scheduler of the world leaves this task alone until they are back (src/world.js runTasks). Asking every turn whether they were back kept the
+// It waits on the promise of the slices: handed that, the scheduler of the world leaves this task alone until they are back (src/city/world.js runTasks). Asking every turn whether they were back kept the
 // scheduler on this task for the whole of the building time of each frame, and the tiles behind it got none until the atlas was done.
 const ATLAS_SLICE = 8;
 function* paintAtlasInPool(data, mips) {
@@ -70,7 +70,7 @@ function* paintAtlasInPool(data, mips) {
 function* buildAtlasIter() {
   const data = new Uint8Array(T * T * 4 * LAYERS.length); let mips = newMips(LAYERS.length);
   let pooled = workPool.usesWorkers() && !/[?&]atlas=1/.test(location.search);
-  if (pooled) yield workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; });   // do the workers' canvases draw what the page's draws? (src/probe.js)
+  if (pooled) yield workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; });   // do the workers' canvases draw what the page's draws? (src/workers/probe.js)
   if (!(pooled && (yield* paintAtlasInPool(data, mips)))) yield* paintAtlas(data, mips);   // a slice that failed in a worker: all of it again here
   const tex = new THREE.DataArrayTexture(data, T, T, LAYERS.length);
   tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType;
@@ -425,7 +425,7 @@ const pick = (list, r) => { let t = 0; for (const e of list) t += e[1]; t *= r()
 const MAIN_ST = /Maqueda|Vittorio Emanuele|^Via Roma|Cavour|Libert|Ruggero Settimo|Mazzini|Butera|Alloro|Garibaldi|Cassaro/;
 const GRAND = /Palazzo|Villa|Teatro|Museo|Tribunale|Universit|Convento|Monastero|Collegio|Banco|Ospedale|Conservatorio|Liceo/;
 
-// Neighbourhood palettes, zone seeds and storey tables live in src/districts.js (documented in docs/districts.md).
+// Neighbourhood palettes, zone seeds and storey tables live in src/city/districts.js (documented in docs/districts.md).
 function zoneOf(cx, cz, near) { return zoneAt(cx, cz, near && near.r && near.r.n || '', near ? near.d : 1e9); }
 // A building style is only offered where it exists in real life: Liberty villini are low, sacco blocks are tall, ZEN insulae are big.
 const ELIG = {
@@ -485,7 +485,7 @@ function osmColour(v) { if (!v) return null; const c = NAMED[String(v).toLowerCa
 // =====================================================================================
 // buildBuildings(ctx, data = D) builds every building of `data` (the baked centro by default, or one world tile, which has the
 // same field names) and returns a Group (added to ctx.scene for the centro call). buildBuildingsIter is the same as a
-// generator that yields every few buildings so the world streamer (src/world.js) can spread a tile over several frames.
+// generator that yields every few buildings so the world streamer (src/city/world.js) can spread a tile over several frames.
 export function buildBuildings(ctx, data = D) {
   const group = new THREE.Group(), it = buildBuildingsIter(ctx, data, group);
   while (!it.next().done);
@@ -574,7 +574,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
     for (const p of outerPts) { const y = groundY(p[0], p[1]); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     if (stack !== undefined) { lo = stack; hi = stack - 1.3; }
     roofY = Math.max(roofY, hi + 2.5);
-    if (stack === undefined && ctx.onSolid) ctx.onSolid(flat, holes, roofY);   // the lean renderer: this solid stands on the ground, walls up to roofY: it hides what is behind it (src/engine-lean.js)
+    if (stack === undefined && ctx.onSolid) ctx.onSolid(flat, holes, roofY);   // the lean renderer: this solid stands on the ground, walls up to roofY: it hides what is behind it (src/render/engine-lean.js)
     let area = signedArea(outerPts); if (area < 0) outerPts.reverse(); area = Math.abs(area);
 
     // convex small footprints may get a hipped tile roof
@@ -599,7 +599,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       if (rise < 0.9) pitched = false;
       else { const mid = (u0 + u1) / 2, half = Math.max(0, (u1 - u0) / 2 - hw); ridge = { ua: mid - half, ub: mid + half, vm: (v0 + v1) / 2 }; }
     }
-    // [rooftops] the old town is tiled: a hipped ring of coppi round any footprint (and its courtyards), the middle a terrace at ridge height (src/roofs.js)
+    // [rooftops] the old town is tiled: a hipped ring of coppi round any footprint (and its courtyards), the middle a terrace at ridge height (src/buildings/roofs.js)
     let hipRing = null;
     if (!pitched && B.tileP && (B.eave || wallRoom > 0.6) && area >= 18 && area < 15000 && outerPts.length <= 90 && hh(outerPts[0][0] * 0.37 + 5.1, outerPts[0][1] * 0.61 + 2.3) < B.tileP) {
       const rr = [simplifyRing(outerPts)]; for (const h of holes || []) { const q = pairs(h); if (signedArea(q) > 0) q.reverse(); rr.push(simplifyRing(q)); }
@@ -694,7 +694,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         const runs = [];
         const addRun = (lay, brk, h) => { const q = runs[runs.length - 1]; if (q && q.lay === lay && !brk && REPEATABLE.has(lay)) q.n++; else runs.push({ lay, n: 1, h }); };   // brk: a new house starts here, so a run never crosses two colours
         if (S.church) for (let i = 0; i < nb; i++) addRun(nb > 2 && i === (nb >> 1) && kind === 'street' && r() < 0.9 ? 'ch_door' : 'ch_base');
-        else if (W.bl && W.bl.ground) for (let i = 0; i < nb; i++) addRun(W.bl.ground[(nb - 1 - i) % W.bl.ground.length]);   // a hand-drawn facade (src/hero-facades.js): the layer of every bay, in order
+        else if (W.bl && W.bl.ground) for (let i = 0; i < nb; i++) addRun(W.bl.ground[(nb - 1 - i) % W.bl.ground.length]);   // a hand-drawn facade (src/buildings/hero-facades.js): the layer of every bay, in order
         else if (kind === 'street') {
           let prev = null;
           const GL = GROUND_MODES[gmode] || B.gl || groundMix(S, B);
@@ -814,7 +814,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
                 pwBalc(t, floorBase(f), w2, B.pdp, f > 1 && hh(ax * 0.3 + i * 5.1, az * 0.8 + f * 3.3) < 0.1 ? B.pr[2] : rl1, f === 1, !(i > 0 && pcol[i - 1]), !(i < nb - 1 && pcol[i + 1]));
               }
             }
-            if (CLUTTER && pcol) for (let i = 0; i < nb; i++) {   // a split unit hung under a plain window, now and then (src/clutter.js)
+            if (CLUTTER && pcol) for (let i = 0; i < nb; i++) {   // a split unit hung under a plain window, now and then (src/buildings/clutter.js)
               if (pcol[i]) continue;
               for (let f = 1; f <= nUp; f++) {
                 const t = (i + 0.5) / nb, cx = ax + dx * t, cz = az + dz * t, s = hh(cx * 0.77 + f * 1.9, cz * 1.3 - f * 0.7), o = (s < 0.06 ? -0.28 : 0.28) * bw;
@@ -921,7 +921,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           clut(HABIT.pal, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
         }
-        // the clutter of one balcony (src/clutter.js), decided by its own hash: an AC unit on the slab or on the wall beside it, pots in a corner, washing over the rail,
+        // the clutter of one balcony (src/buildings/clutter.js), decided by its own hash: an AC unit on the slab or on the wall beside it, pots in a corner, washing over the rail,
         // a dish on the wall next to it. freeL / freeR: no balcony right beside it on that side. A long continuous balcony is taken in flats of about 2.6 m.
         function clut(hb, cx, cz, yt, rt, w2, dp, freeL, freeR, yFloor) {
           if (!CLUTTER) return;
@@ -939,7 +939,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           else if (s4 > 1 - hb.dish) { const sd = free(-side) ? -side : side; if (free(sd)) { const o = sd * (w2 + 0.4); if (onWall(cx + ux * o, cz + uz * o, 0.5)) CL.dish(gbuf, cx + ux * o, rt + 0.3, cz + uz * o, F); } }
         }
       }
-      // cables (src/clutter.js): a bundle along the street front under the first floor, and now and then one slung across the street to the building opposite.
+      // cables (src/buildings/clutter.js): a bundle along the street front under the first floor, and now and then one slung across the street to the building opposite.
       // A pair of fronts is crossed once: only from the wall whose normal points to +x (or +z), out to the first building along the normal, 5 to 56 m away.
       if (CLUTTER && kind === 'street' && len >= 5 && nUp > 0 && !S.church) {
         const F = { ux, uz, nx, nz }, yR = yg - 0.25 + 0.1 * hh(ax, az);
@@ -1118,7 +1118,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         if (key === 'ruin') solids.push([b.p, b.holes, street + 1.7 + 3.2 * hh(cz * 0.7, cx * 1.1)]); // a shell or a rubble lot, never a full building
         else solids.push([(spec ? b.p : smoothOutline(b)), b.holes, street + (nFl ? H0 : b.h)]);
       } else {
-        // [rooftops] a split palazzo of the historic core: the lidar cut its pitched roof into steps (eave, slopes, ridge), so it is drawn as one block with its tiled roof (src/roofs.js),
+        // [rooftops] a split palazzo of the historic core: the lidar cut its pitched roof into steps (eave, slopes, ridge), so it is drawn as one block with its tiled roof (src/buildings/roofs.js),
         // the ridge at the 70th percentile of its parts by area
         const tileSplit = ROOFS && rast === null && b.split && b.parts && b.parts.length > 1 && CORE_Z.has(zone) && TILE_KEYS.has(key) && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && area < 15000;
         if (tileSplit) {
@@ -1163,7 +1163,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
-      if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/clutter.js)
+      if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
       B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);
       if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns
         B.brick = brick; if (brick) B.up = 'pwbw';

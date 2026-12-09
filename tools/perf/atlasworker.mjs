@@ -1,6 +1,6 @@
 // Is the wall atlas the same wherever it is painted? Paints the whole atlas (every layer, every mip level) three ways in one browser and compares the bytes, layer by layer and level by level:
-//   main     on the main thread, with DOM canvases, as the game does without workers (the loop of paintAtlas in src/buildings.js)
-//   workers  through the work pool, slices of layers on OffscreenCanvas in workers (src/work-pool.js, src/atlas-task.js)
+//   main     on the main thread, with DOM canvases, as the game does without workers (the loop of paintAtlas in src/buildings/buildings.js)
+//   workers  through the work pool, slices of layers on OffscreenCanvas in workers (src/workers/work-pool.js, src/buildings/atlas-task.js)
 //   fallback the pool's own main-thread fallback (?workers=off), and the fallback after the worker file is blocked (a worker that cannot start)
 // It runs the source tree as it is served unbundled (no build needed) in two browser setups: GPU canvas on (the flags the load tests use) and off (--disable-gpu), and prints a SHA-256 of each result.
 //   tools/release/withbrowser.sh node tools/perf/atlasworker.mjs
@@ -23,7 +23,7 @@ const PAGE = async mode => {
   const [{ T, LAYERS, paintLayer }, task, pool] = await Promise.all([import((self.__BASE || '') + '/src/buildings/atlas-layers.js'), import((self.__BASE || '') + '/src/buildings/atlas-task.js'), import((self.__BASE || '') + '/src/workers/work-pool.js')]);
   const N = LAYERS.length, data = new Uint8Array(T * T * 4 * N), mips = task.newMips(N);
   const t0 = performance.now();
-  const mainPaint = list => {   // the loop of paintAtlas in src/buildings.js
+  const mainPaint = list => {   // the loop of paintAtlas in src/buildings/buildings.js
     const cv = document.createElement('canvas'); cv.width = cv.height = T;
     const g = cv.getContext('2d', { willReadFrequently: true });
     for (const i of list) { paintLayer(g, i); task.flipInto(data, g.getImageData(0, 0, T, T).data, i); task.mipLayer(data, mips, i); }
@@ -43,7 +43,7 @@ const PAGE = async mode => {
   }
   const ms = performance.now() - t0, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   const sha = async a => hex(await crypto.subtle.digest('SHA-256', a));
-  // the walls' texture layers (src/wall-paint.js, src/wall-task.js), the same three ways: the hash of each kind's pixels
+  // the walls' texture layers (src/walls/wall-paint.js, src/walls/wall-task.js), the same three ways: the hash of each kind's pixels
   const WP = await import((self.__BASE || '') + '/src/walls/wall-paint.js'), walls = {}, wallsLeft = [];
   if (mode === 'main' || !sameAsPage) for (const k of WP.KINDS) walls[k] = await sha(WP.pixels(k, WP.seedOf(k)));
   else {

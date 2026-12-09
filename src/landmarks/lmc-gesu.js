@@ -1,4 +1,4 @@
-// City landmark: the Chiesa del Gesu (Casa Professa), Piazza Casa Professa, Palermo. Registered in src/landmarks-city.js.
+// City landmark: the Chiesa del Gesu (Casa Professa), Piazza Casa Professa, Palermo. Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w332578307 (a stepped lidar outline). Frame F: origin on the ground in the middle of the front, +z out of the front (north-north-west onto the piazza), local x along the front.
 // Front direction taken from the footprint (a flat run of the outline 27.9 m wide, with the walls stepping back 8 to 9 m at each end) and from the piazza in the top-down shot, not from the automatic detector.
 // Reference photos (Wikimedia Commons, looked at, nothing copied): Casa Professa (Palermo) - Facciata1.JPG; Chiesa del Gesù di Casa Professa.jpg (not retrievable here, rate limited); Palermo, église du Gesù (façade).JPG (not retrievable here).

@@ -1,4 +1,4 @@
-// The promotion of Dario's channel (src/ui.js, src/job-wanderer.js), muted: node tools/wanderer-promo-test.mjs outdir
+// The promotion of Dario's channel (src/ui/ui.js, src/jobs/job-wanderer.js), muted: node tools/wanderer-promo-test.mjs outdir
 //   Options line, credits section, the mission's result card with the channel link; desktop and a phone on its side.
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path';
 import { startServer } from './build/serve.mjs';

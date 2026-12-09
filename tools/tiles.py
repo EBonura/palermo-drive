@@ -225,7 +225,7 @@ _AMENITY_PROPS = {"waste_disposal", "waste_basket", "recycling", "bench", "fount
                   "restaurant", "ice_cream", "pub", "fast_food"}
 _HW_SET = set(HIGHWAYS.split("|"))
 
-# Land cover that tints the terrain (src/world.js reads areas[].k). Only sand/green/water also become street layers.
+# Land cover that tints the terrain (src/city/world.js reads areas[].k). Only sand/green/water also become street layers.
 NATURAL_COVER = {"wood": "forest", "beach": "sand", "sand": "sand", "water": "water", "scrub": "scrub", "heath": "scrub",
                  "grassland": "grass", "fell": "grass", "bare_rock": "rock", "scree": "rock", "rock": "rock",
                  "shingle": "rock", "cliff": "rock"}
@@ -458,7 +458,7 @@ ROAD_WIDTH = {  # roads[] widths (as in bake.py, plus the big roads the whole ci
     "residential": 6, "living_street": 5, "pedestrian": 6, "service": 4, "footway": 2.2, "path": 2,
     "cycleway": 2, "track": 3.5, "bridleway": 2.5,
 }
-# Dirt tracks stay centreline-only (no asphalt). src/world.js draws every roads[] entry with k == "track" as a dirt strip, so
+# Dirt tracks stay centreline-only (no asphalt). src/city/world.js draws every roads[] entry with k == "track" as a dirt strip, so
 # bridleways (same surface, narrower) are baked as k "track" too; the width tells them apart.
 ROAD_KIND = {"bridleway": "track"}
 CARRIAGEWAY = {  # drivable asphalt widths when OSM has no width/lanes (streets.py values plus big roads)
@@ -470,10 +470,10 @@ COVERED_OPEN = ("motorway", "motorway_link", "trunk", "trunk_link", "primary", "
 PEDESTRIAN = {"pedestrian": 7, "footway": 2.5}   # cycleway/path stay centreline-only, as before
 URBAN_REACH = 24.0   # (only without data/road_surfaces.json) ground within this distance of a building and not road/green/... is raised pavement
 MARGIN = 30.0        # metres computed beyond each tile so street polygons line up across borders
-EDGE_REACH = 20.0    # metres beyond each tile whose road pieces the tile also stores, as `er`, for the roadside-wall rules (src/fence-walls.js: walls within 8 m of an edge, fences within 12 m of a fast road, 8 m round a deck)
+EDGE_REACH = 20.0    # metres beyond each tile whose road pieces the tile also stores, as `er`, for the roadside-wall rules (src/walls/fence-walls.js: walls within 8 m of an edge, fences within 12 m of a fast road, 8 m round a deck)
 EDGE_CLASSES = {"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link",
                 "unclassified", "residential", "living_street", "service"}   # the roads those rules read (fence-walls.js DRIVE)
-EDGE_FIELDS = ("w", "k", "n", "cw", "o", "ms", "j", "br")   # what they ask of a road (src/road-class.js isFastRoad, fence-walls.js)
+EDGE_FIELDS = ("w", "k", "n", "cw", "o", "ms", "j", "br")   # what they ask of a road (src/roads/road-class.js isFastRoad, fence-walls.js)
 CHUNK = T / 8        # street polygons are cut into 62.5 m cells (drape over terrain, cull well)
 DENSIFY = 8
 FAR_STEP = 100
@@ -496,8 +496,8 @@ FRONTAGE_R = 16.0
 NOKERB_CHUNK = 60.0
 NOKERB_LOCAL = {"residential", "service", "track", "unclassified", "living_street"}
 DRIVE_SLACK = 0.5    # metres beyond half the road width that a road with traffic keeps as asphalt through a stone zone (DRIVE_THROUGH in streets_for_tile)
-TRANSIT_ST = re.compile(r"^(Via Maqueda|Via Vittorio Emanuele|Corso Vittorio Emanuele)$")   # as src/traffic-graph.js TRANSIT
-# The market lanes (as src/traffic-graph.js MARKET_ST): no vehicle drives through them, so they stay stone wall to wall
+TRANSIT_ST = re.compile(r"^(Via Maqueda|Via Vittorio Emanuele|Corso Vittorio Emanuele)$")   # as src/traffic/traffic-graph.js TRANSIT
+# The market lanes (as src/traffic/traffic-graph.js MARKET_ST): no vehicle drives through them, so they stay stone wall to wall
 MARKET_ST = re.compile(r"^(Piazza Ballar.|Piazzetta Ballar.|Via Chiappara al Carmine|Via Casa Professa|Discesa Maccheronai|Via Argenteria (Nuova|Vecchia)|Via Cassari|Via Materassai|Via Coltellieri|Via Chiavettieri|Piazza Garraffello|Via Garraffello|Piazza Caracciolo|Via Sant'Agostino|Via Beati Paoli|Via Cappuccinelle|Via Porta Carini)$")
 RS_SLACK = 2.5       # metres of carriageway kept beyond half the OSM road width on each side (OSM lines sit 1 to 2 m off the survey)
 RS_SIMPLIFY = 0.2   # metres: street polygon outlines are thinned this much (the Comune survey is 1:2000)
@@ -840,7 +840,7 @@ def parse_misc(files):
     return coast, areas, piers
 
 
-OV_LOCAL, OV_CLEAR = 120.0, 16.0   # a flyover longer than this keeps the road on the ground only within OV_CLEAR m of a crossing (src/bridges.js PLATEAU and ramps)
+OV_LOCAL, OV_CLEAR = 120.0, 16.0   # a flyover longer than this keeps the road on the ground only within OV_CLEAR m of a crossing (src/roads/bridges.js PLATEAU and ramps)
 STRUCTS = []       # (line, tags, 'b'|'t', carriageway width) of every OSM bridge and tunnel way, see tools/structures.py
 PED_STREETS = []   # (line, tags, width) of every OSM highway=pedestrian way (not area), for the pedestrian zones of streets_for_tile
 
@@ -916,7 +916,7 @@ def parse_highways(files):
         elif t.get("bridge") in ("yes", "viaduct", "movable"):
             r["br"] = 1
         # Same fields and encoding as tools/bake.py (traffic reads o and j city-wide): o one-way (1 along the points, -1 against),
-        # l lanes, ms maxspeed, j junction. cw (real carriageway width, only when it differs from the class default) is for src/streets.js roadMarks.
+        # l lanes, ms maxspeed, j junction. cw (real carriageway width, only when it differs from the class default) is for src/roads/streets.js roadMarks.
         ow = t.get("oneway")
         if ow in ("yes", "true", "1") or t.get("junction") == "roundabout":
             r["o"] = 1
@@ -936,7 +936,7 @@ def parse_highways(files):
             r["sw"] = "y"
         pk = parking_lanes(t)
         if pk:
-            r["pk"] = pk   # parking lanes left / right of the way direction (src/props.js parked cars)
+            r["pk"] = pk   # parking lanes left / right of the way direction (src/props/props.js parked cars)
         if hw in CARRIAGEWAY:
             cw = round(width_of(t, CARRIAGEWAY[hw]), 1)
             if cw != CARRIAGEWAY[hw]:
@@ -1086,7 +1086,7 @@ def parse_props(files):
 # Land polygon from the coastline
 # ----------------------------------------------------------------------------------------------
 # Mondello beach (board item c5): the OSM coastline leaves a dry beach of 25 to 45 m in the middle of the bay, the photographs and the satellite views show 50 to 80 m.
-# BEACH_BACK is the landward edge of the sand (z, x) from the OSM beach polygon (the same table as LAND in src/lmc-mondello.js); where the shore is nearer than BEACH_WANT the coast is pushed
+# BEACH_BACK is the landward edge of the sand (z, x) from the OSM beach polygon (the same table as LAND in src/landmarks/lmc-mondello.js); where the shore is nearer than BEACH_WANT the coast is pushed
 # seaward by the difference (at most BEACH_MAX, smoothed along the beach, nothing in the Stabilimento's stretch). The strip is kept in BEACH_STRIP: it is sand too.
 BEACH_BACK = [(-10020, -3128), (-9980, -3137), (-9940, -3158), (-9900, -3159), (-9860, -3153), (-9820, -3147), (-9780, -3141), (-9740, -3128), (-9700, -3104), (-9660, -3081), (-9620, -3061),
               (-9580, -3029), (-9540, -3020), (-9500, -3000), (-9460, -2987), (-9420, -2966), (-9380, -2942), (-9340, -2912), (-9300, -2874), (-9260, -2839), (-9220, -2804), (-9180, -2766),
@@ -1559,7 +1559,7 @@ def streets_for_tile(tx0, tz0):
         raised = D(I(pave, space), taken)
         verge = D(D(I(verg, space), taken), raised)
         raised, verge = poly_only(raised.buffer(-0.05).buffer(0.05)), poly_only(verge.buffer(-0.05).buffer(0.05))
-        cut = layer(G["cut_tree"], G["cut_geoms"])   # bridge decks (src/bridges.js draws them) take the road off the ground under them
+        cut = layer(G["cut_tree"], G["cut_geoms"])   # bridge decks (src/roads/bridges.js draws them) take the road off the ground under them
         if not cut.is_empty:
             asphalt, raised, verge, paving, median = (D(g, cut) for g in (asphalt, raised, verge, paving, median))
         asphalt, raised, verge, paving, median = (poly_only(g.simplify(RS_SIMPLIFY)) for g in (asphalt, raised, verge, paving, median))   # the survey is 1:2000
@@ -1635,7 +1635,7 @@ def tile_payload(i, j):
         for part in clip_line(ls, tile):
             roads.append({"w": 5, "k": "pier", "p": [round(c, 1) for pt in part.coords for c in pt[:2]]})
     # er: the pieces of the drivable roads of the neighbouring tiles that lie within EDGE_REACH m of this tile, so that the roadside-wall rules
-    # (src/fence-walls.js) know the road a wall at the tile's edge lines when the road itself is stored next door (zw23). Only those rules read it:
+    # (src/walls/fence-walls.js) know the road a wall at the tile's edge lines when the road itself is stored next door (zw23). Only those rules read it:
     # traffic, paint, collisions, the minimap and routing take `roads`, which stays the tile's own.
     ring = box(tx0 - EDGE_REACH, tz0 - EDGE_REACH, tx0 + T + EDGE_REACH, tz0 + T + EDGE_REACH)
     er = []
@@ -1916,7 +1916,7 @@ class _CleanWindow:
 # the carriageway and its margins, easing back to the raw ground over BENCH_EASE metres) at the ground height under the road
 # centreline smoothed along the road (a median of 5 samples, then a Gaussian of BENCH_SIGMA metres), so a switchback is not a sawtooth
 # of the ground's noise but the road still sits where the lidar saw it. (The first version averaged 17 samples on rings of 20 and 45 m
-# around each road point, like the runtime bench: on a spur or a hairpin that mean is up to 10 m under the road itself.) It used to be carved by src/world.js at load time per tile, from the roads
+# around each road point, like the runtime bench: on a spur or a hairpin that mean is up to 10 m under the road itself.) It used to be carved by src/city/world.js at load time per tile, from the roads
 # clipped to that tile and from whichever neighbours happened to be loaded, so a tile with a bench next to one without had a 2 m
 # step along the border (Via Pietro Bonanno at x = 500) and neighbouring benches disagreed. Here it is a function of position:
 # roads are the whole OSM ways, the ground is the bake's own lattice, and it goes into the tile's near grid (5 m cells, `bench: 1`),
@@ -2456,7 +2456,7 @@ def build(offline=False):
         if kind in kind_geoms:
             kind_geoms[kind].append(geom)
     # board item n4: the CTR's fruit orchards (frutteto, citrus: the Conca d'Oro groves) and olive groves (data/veg_areas.json, docs/sources/ctr-sicilia.md) are land cover too, so the
-    # ground reads as a grove and src/props.js plants citrus and olive trees in them. The survey is from 2003 and the city has grown over some: what lies within 8 m of an OSM building goes.
+    # ground reads as a grove and src/props/props.js plants citrus and olive trees in them. The survey is from 2003 and the city has grown over some: what lies within 8 m of an OSM building goes.
     vp = os.path.join(ROOT, "data", "veg_areas.json")
     if os.path.exists(vp):
         from shapely.geometry import Polygon as _VP
@@ -2531,7 +2531,7 @@ def build(offline=False):
                     continue
                 ln, hw = LineString(zip(r["p"][0::2], r["p"][1::2])), r["w"] / 2 + 0.6
                 part = ln
-                if ov:   # a long flyover is lifted only around the roads that pass under it (src/bridges.js): the rest of it takes the road off the ground like any deck
+                if ov:   # a long flyover is lifted only around the roads that pass under it (src/roads/bridges.js): the rest of it takes the road off the ground like any deck
                     if not (r.get("oc") and not r.get("f") and ln.length > OV_LOCAL):
                         continue
                     part = ln.difference(shapely.unary_union([ln.interpolate(s).buffer(OV_CLEAR) for s in r["oc"]]))
@@ -2592,7 +2592,7 @@ def build(offline=False):
                 b = ls.buffer(max(w, 6.0) / 2 + 0.5, quad_segs=4)
                 keep.append(b)
                 asph.append(b)
-                if TRANSIT_ST.match(nm):   # buses and taxis run here (src/traffic-graph.js TRANSIT): it is driven through a stone zone too (DRIVE_THROUGH)
+                if TRANSIT_ST.match(nm):   # buses and taxis run here (src/traffic/traffic-graph.js TRANSIT): it is driven through a stone zone too (DRIVE_THROUGH)
                     drv.append((ls, max(w, 6.0) / 2 + 0.5))
                 reach = ls.buffer(RS_PED_REACH, quad_segs=4)    # the street between the facades: what is not carriageway is pavement
                 zone = [plat_g[i] for i in plat_t.query(reach)]
@@ -2607,7 +2607,7 @@ def build(offline=False):
             pz.append(unary_union([z, ls.buffer(w / 2, quad_segs=4)]))
             why = "stone (surface=%s)" % sf if sf in PED_STONE else "stone (no surface tag)" if not sf else "stone (surface=%s, rule)" % sf
             named[(why, nm)] = named.get((why, nm), 0) + ls.length
-        # the roads cars drive through a stone zone on (DRIVE_THROUGH): the transit streets above and the carriageway roads, as src/traffic-graph.js drives them
+        # the roads cars drive through a stone zone on (DRIVE_THROUGH): the transit streets above and the carriageway roads, as src/traffic/traffic-graph.js drives them
         for rec, ls in roads:
             if not rec.get("tn") and rec["k"] in CARRIAGEWAY:
                 keep.append(ls.buffer((rec.get("cw") or CARRIAGEWAY[rec["k"]]) / 2 + 0.5, quad_segs=4))

@@ -1,9 +1,9 @@
-// Guard rails of Palermo's fast roads (src/fences.js builds them as the `g` fences: 2.5 m panels, collision, breaking).
+// Guard rails of Palermo's fast roads (src/walls/fences.js builds them as the `g` fences: 2.5 m panels, collision, breaking).
 //
 // What the data gives: OSM barrier=guard_rail ways are in tile.fences already (71 pieces, 1.9 km in the whole city: the data is thin). What it lacks is the rule: every motorway
 // and trunk carriageway and its slip roads, and the one-way primary carriageways of Viale Regione Siciliana and the Palermo-Sciacca road (primary, maxspeed 70 or more), have a
 // steel rail along both edges in the photos (po25, zi15, zi16, zi17, su09, su10, lm19 to lm23), double beam on the main carriageway, and one rail in the middle where two
-// carriageways run side by side. So this reads the tile's roads and its asphalt (an exact raster, the same one src/roadwear.js uses) and returns extra `g` fences:
+// carriageways run side by side. So this reads the tile's roads and its asphalt (an exact raster, the same one src/roads/roadwear.js uses) and returns extra `g` fences:
 //   * the edge is where the asphalt ends (probed outward from the carriageway half width), the rail stands 0.9 m further out (1 m for the double beam);
 //   * a rail never stands where another drivable road is within its half width and 1.2 m (so it never crosses a junction, a slip road, a service road or an exit), within
 //     14 m of a bridge or tunnel of the same road, or where the asphalt goes on for more than 8 m (a neighbouring lane: nothing to stand on);
@@ -25,7 +25,7 @@ export function probeEdge(mask, x, z, nx, nz, hw) {
 import { isExpressway, isFastRoad, isLane, builtAt, fastParts } from './road-class.js';
 export { isExpressway, isFastRoad };   // (the classes live apart, with no imports, so the node tools that read the traffic graph can ask them too)
 
-// Where a tile's fast roads are, for the layers that take the road's character (the pavements, src/streets.js): gap(x, z) is how far (m, 40 at most) the edge of the nearest fast
+// Where a tile's fast roads are, for the layers that take the road's character (the pavements, src/roads/streets.js): gap(x, z) is how far (m, 40 at most) the edge of the nearest fast
 // carriageway is, and how far the edge of the nearest other drivable road. Null when the tile has no fast road.
 export function fastIndex(roads) {
   const C = 32, cells = [new Map(), new Map()]; let any = false;

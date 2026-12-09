@@ -1,6 +1,6 @@
 // Sunken roads: where does a drivable road dive under the terrain, and is that real?
 //
-// The game digs a road under its crossing when the map says tunnel (src/bridges.js: tunnelDip, underRoads, cutGeom): the floor goes TUN_COVER (5.8 m) under the ground, the ramps
+// The game digs a road under its crossing when the map says tunnel (src/roads/bridges.js: tunnelDip, underRoads, cutGeom): the floor goes TUN_COVER (5.8 m) under the ground, the ramps
 // out of the mouths are an open cutting, walled, 6 to 9 m deep and 80 to 140 m long. Where the map is right that is an underpass. Where OSM calls a road a tunnel because a flyover
 // crosses it and the road itself runs level (Via Pietro Calandra at the Raccordo per Via Belgio), or because it is a garage aisle, it is a trench in the middle of a street.
 //
@@ -23,7 +23,7 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const ONLY = arg('only') ? new RegExp(arg('only')) : null, MIN = +arg('min', 1.5), OUTF = arg('out');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-// id -> [verdict, note]. real: a photo shows the road under the crossing; fixed: dug wrongly, now at ground (AT_GRADE in src/bridges.js); unclear: for the owner to judge.
+// id -> [verdict, note]. real: a photo shows the road under the crossing; fixed: dug wrongly, now at ground (AT_GRADE in src/roads/bridges.js); unclear: for the owner to judge.
 const VERDICTS = {
   t54177510: ['fixed', 'Via Pietro Calandra: level beside the Viale Regione under the loop flyovers (Mapillary 2024 series, Esri)'],
   t54177511: ['fixed', 'Via Pietro Calandra, second piece: same'],

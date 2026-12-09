@@ -1,5 +1,5 @@
 // Per-building facade specs, measured from reference photos (Wikimedia Commons, reference only).
-// Keyed by building id from palermo-data.js. src/buildings.js falls back to its style logic for anything missing.
+// Keyed by building id from palermo-data.js. src/buildings/buildings.js falls back to its style logic for anything missing.
 // Fields (all optional):
 //   style: 'bar' | 'n19' | 'res' | 'pw' | 'church'
 //   floors: total storeys incl. ground floor; g0: ground floor height m; nobH: piano nobile height m
@@ -13,7 +13,7 @@
 //   walls[i].canopy: { k: [first bay, last bay + 1] (may be fractional), dy?: m above the first floor line (negative: below), dp?: depth m }   a glazed entrance canopy as geometry
 //   src: photo source note (not used by the game)
 export default {
-  // University campus, Viale delle Scienze: the fronts of src/uni-facades.js, from street-level photos (reference only). A `bl` at the top level of a spec dresses every wall of the building.
+  // University campus, Viale delle Scienze: the fronts of src/buildings/uni-facades.js, from street-level photos (reference only). A `bl` at the top level of a spec dresses every wall of the building.
   // Edifici 3, 5 and the mensa have no usable photo of their fronts and keep the district's look.
   'w44331864': { name: 'Residenza universitaria', style: 'pw', balc: 'none', ground: 'blind', floors: 7, g0: 3.6, bay: 5.0, corn: 0.1, col: '#ebe8e0', grime: 0.15, bl: { ground: ['un_res_g'], up: ['un_res'] }, walls: { 3: { bl: { ground: ['un_res_end'], up: ['un_res_end'] } }, 6: { bl: { ground: ['un_res_end'], up: ['un_res_end'] } } } },
   'w44331869': { name: 'Edificio 2', style: 'pw', balc: 'none', ground: 'blind', floors: 5, g0: 3.8, bay: 4.2, corn: 0.1, col: '#e6dcc4', grime: 0.15, bl: { ground: ['un_pan_g'], up: ['un_pan'] } },
@@ -71,7 +71,7 @@ export default {
   // Pale grey-white stone, arched upper windows, central ground-floor portico.
   'w558123501': { name: 'Monte di Pieta (Banca Carige)', style: 'bar', floors: 3, g0: 5.6, win: 'arch', balc: 'none', ground: 'blind', portal: { bay: 3 }, corn: 0.7, col: '#dad6ca', grime: 0.2,
     src: 'https://commons.wikimedia.org/wiki/File:Piazza_Monte_Piet%C3%A0,_Palermo_2026.jpg' },
-  // The hand-drawn facades (src/hero-facades.js) that replace the photo walls. `bl` lists the layer of every bay as the wall reads from the street, left to right.
+  // The hand-drawn facades (src/buildings/hero-facades.js) that replace the photo walls. `bl` lists the layer of every bay as the wall reads from the street, left to right.
   // Palazzo Belmonte Riso, Corso Vittorio Emanuele: golden stone, an arcade of five arches with a portal between two columns, tall pedimented windows over a continuous balcony, small windows on iron balconies.
   'w926546486': { name: 'Palazzo Belmonte Riso', style: 'bar', floors: 3, g0: 6.0, nobH: 7.3, balc: 'none', corn: 0.9, stone: true, col: '#d9b774', grime: 0.35,
     walls: { 5: { bays: 5, bl: { ground: ['hr_riso_ga', 'hr_riso_ga', 'hr_riso_gp', 'hr_riso_ga', 'hr_riso_ga'], nob: ['hr_riso_nt', 'hr_riso_ns', 'hr_riso_na', 'hr_riso_ns', 'hr_riso_nt'], up: ['hr_riso_t'] } } },

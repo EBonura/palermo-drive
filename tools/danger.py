@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Bake the danger-zone grid (src/danger-data.js) from the ISTAT UPL outlines.
+"""Bake the danger-zone grid (src/city/danger-data.js) from the ISTAT UPL outlines.
 
-  python3 -I tools/danger.py PATH/Palermo.html            # -> src/danger-data.js
+  python3 -I tools/danger.py PATH/Palermo.html            # -> src/city/danger-data.js
   python3 -I tools/danger.py PATH/Palermo.html --table    # also prints the markdown tables for docs/danger.md
 
 Input: Palermo.html from ISTAT's IDISE 2023 release (the leaflet map of Palermo, 3,600 census sections, each carrying the code of its
 UPL, the 55 "Unita di Primo Livello"). The UPL outlines are the union of their sections. They are rasterised on a CELL metre grid in
-game metres (x east, z south, Quattro Canti at 0,0, same projection as src/core.js); cells in no section take the neighbouring UPL if one
+game metres (x east, z south, Quattro Canti at 0,0, same projection as src/core/core.js); cells in no section take the neighbouring UPL if one
 touches them (street gaps), the rest is "no data" (index 0: sea, port, open country, parks). The grid is stored run-length coded.
 The level of each UPL is a game-design call (LEVEL below, see docs/danger.md); IDISE measures socio-economic hardship, not crime.
 Re-run after changing LEVEL or NAME. The output is derived, never edit it.

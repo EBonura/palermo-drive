@@ -425,7 +425,7 @@ function buildStadio() {
   initShared();
   const fp = FP.stadio, outer = pairsOf(fp.p), hole = pairsOf(fp.holes[0]);
   const ob = obb(hole), cx = ob.cx, cz = ob.cz, N = 120;
-  const gc = PITCH_Y - 0.8;   // about the terrain under the pitch (the playing area is a flat platform over it, src/stadium-ground.js)
+  const gc = PITCH_Y - 0.8;   // about the terrain under the pitch (the playing area is a flat platform over it, src/stadium/stadium-ground.js)
   begin(gc);
   const U = [ob.ux, ob.uz], Vv = [ob.vx, ob.vz];
   // ---- textures. Real colours (Commons photos and the satellite view): teal-green and blue plastic seats, white concrete with teal roofs, rose concrete walkways.
@@ -648,9 +648,9 @@ function buildStadio() {
     bx('stSteel', Mt, -4.8, 4.8, 51.8, 55.6, -0.1, 0.12, { c: '#8d9298', noao: true });   // the frame the lamps are bolted to
     for (let r = 0; r < 3; r++) for (let q = 0; q < 7; q++) bx('stLamp', Mt, -4.5 + q * 1.5, -3.5 + q * 1.5, 51.8 + r * 1.3, 52.8 + r * 1.3, 0.1, 0.5, { noao: true });
   }
-  // the crowd: rosanero fans on the seats of both tiers (src/stadium-crowd.js), none in the gate's tunnel or on the cut round it
+  // the crowd: rosanero fans on the seats of both tiers (src/stadium/stadium-crowd.js), none in the gate's tunnel or on the cut round it
   const grp = end('Stadio Renzo Barbera');
-  // the Curva Nord (src/curva-nord.js): the ultras' end, its banner, flags, smoke and the coreografia; it seats more fans there
+  // the Curva Nord (src/stadium/curva-nord.js): the ultras' end, its banner, flags, smoke and the coreografia; it seats more fans there
   const curva = buildCurva({ ST, D, N, U });
   grp.add(buildCrowd({ ST, I, O, tiers: [[1, 2, 0.1, 0.95], [5, 6, 0.04, 0.96]], dense: curva ? curvaState.dense : null, skip: (x, y, z) => lat(x, z) > ext.lo - 0.5 && lat(x, z) < ext.hi + 0.5 && dep(x, z) > 30 && y - gc < 12 }));
   if (curva) grp.add(curva);
@@ -658,7 +658,7 @@ function buildStadio() {
 }
 
 // The real road is gated and fenced where it meets the stadium (the tile data has panels of fence and a retaining wall across the way in, which the world streams in): the game's entrance is open, so
-// the pieces of them inside the strip in front of the gate (18 m wide, from the wall to the carriageway of Viale del Fante) are left out. src/world.js passes each tile's fences through here.
+// the pieces of them inside the strip in front of the gate (18 m wide, from the wall to the carriageway of Viale del Fante) are left out. src/city/world.js passes each tile's fences through here.
 function clearFences(list) {
   if (!list) return list;
   const L0 = GATE.u - 9, L1 = GATE.u + 9, D0 = GATE.vOut - 2, D1 = 121;

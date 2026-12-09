@@ -3,7 +3,7 @@
 //   1. Ninu râ Curva stands on Piazzale Enrico La Loggia, behind the Curva Nord of the Barbera (an ordinary crowd person, 'tifoso', standing still). Stop in the ring next to him
 //      and the card asks; on a yes the hunt starts.
 //   2. TEN scarves lie in the streets round the stadium (SPOTS below: Resuttana, Viale Strasburgo, Via della Libertà, Piazza Leoni...), each a pink and black scarf built in code,
-//      turning in the air over the road with a pink light column, like the lost food (src/event-food.js). The guide leads to the nearest one left (X.seek). Drive through one to pick it up.
+//      turning in the air over the road with a pink light column, like the lost food (src/events/event-food.js). The guide leads to the nearest one left (X.seek). Drive through one to pick it up.
 //   3. There is no clock: the mission cannot be failed except by leaving the area (the leash) or by quitting. Back at Ninu's ring with at least one scarf, the hunt ends and pays:
 //      PER_SCARF each and ALL_BONUS on top when all ten are there. With every scarf found the guide goes back to him by itself.
 // Pay (project rule of 5 Dec 2026, about EUR 15 a minute at the game's pace of 8.4 m/s, x1 because it cannot fail): the nearest-first loop from Ninu through the ten and back is 5.9 km
@@ -141,7 +141,7 @@ export default function setup(X) {
     mesh.count = beams.count = R.items.length; mesh.visible = beams.visible = true;
     X.calls.hideBeacon();
     say(tx(pick(L.start)), head(2.0), 0.1);
-    X.setPhase('hunt'); X.seek(R.items);   // the way to the nearest one, on the road and on the map (src/missions.js seek)
+    X.setPhase('hunt'); X.seek(R.items);   // the way to the nearest one, on the road and on the map (src/events/missions.js seek)
     hud.toast(tx(L.find) + '!', '0 / ' + SPOTS.length);
   }
   function goBack() {   // every scarf found: the way back to Ninu

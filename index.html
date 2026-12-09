@@ -60,7 +60,7 @@
   html, body { touch-action: none; }   /* no pinch or double-tap zoom; lists that scroll say pan-y themselves */
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cfd9e0; font-family: system-ui, -apple-system, sans-serif; }
   canvas#view { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
-  /* The HUD's zones and their places are in src/ui.css, the map of who goes where is in src/hud.js. */
+  /* The HUD's zones and their places are in src/ui.css, the map of who goes where is in src/ui/hud.js. */
   .hud { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); pointer-events: none; }
   /* The map capsule (street, area, danger, the clock, the police line, the round minimap) is styled in src/ui.css; its parts are filled by src/main.js, police.js and daynight.js. */
   #speed { font-size: 30px; font-weight: 800; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -78,7 +78,7 @@
 <canvas id="view"></canvas>
 <div class="pd-sr"><h1>Palermo Drive</h1><p>Palermo Drive è un videogioco gratuito ambientato a Palermo: guidi una lapa per tutta la città, dai Quattro Canti a Mondello, tra missioni, monumenti, radio con musica palermitana e partite online. Si gioca nel browser, da telefono o da PC, senza installare niente.</p><nav><a href="/come-si-gioca/" tabindex="-1">Come si gioca</a> <a href="/monumenti/" tabindex="-1">Monumenti</a> <a href="/radio/" tabindex="-1">Radio</a> <a href="/novita/" tabindex="-1">Novità</a> <a href="/stampa/" tabindex="-1">Stampa</a></nav></div>
 <div class="hud" id="loading">Costruendo Palermo…<div id="tip"></div></div>   <!-- #tip: one tip at a time, src/loading-tips.js -->
-<div id="hud">   <!-- one place for each kind of message: src/hud.js -->
+<div id="hud">   <!-- one place for each kind of message: src/ui/hud.js -->
   <div class="hz hz-status"></div>
   <div class="hz hz-top"><div class="hz-obj"></div><div class="hz-alert"></div><div class="hz-moment"></div><div class="hz-pick"></div><div class="hz-feed"></div></div>
   <div class="hz hz-map"><div class="hud" id="where"><div id="pd-card">   <!-- the map capsule: the words (street or landmark, area and danger, the police line) on the left, the round minimap at its right end -->

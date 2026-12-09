@@ -14,7 +14,7 @@
 //   Chiosco Ribaudo (Liberty kiosk): Chiosco Ribaudo Palermo1.jpg; Chiosco Ribaudo Piazza Castelnuovo (Palermo).JPG (the whole kiosk and its crown). The red and grey kiosk of the same name
 //     in other Commons files stands elsewhere and was not used.
 // Not verified, and left plain or simplified: the backs of every statue, pedestal and the kiosk; faces and drapery; the date under the Cottone inscription (worn, painted as strokes); the heights,
-// estimated from the photographs. Round the Settimo monument, on the map's four street lamps (src/props.js leaves them to this file), stand black cast iron posts with square glass lanterns, lower
+// estimated from the photographs. Round the Settimo monument, on the map's four street lamps (src/props/props.js leaves them to this file), stand black cast iron posts with square glass lanterns, lower
 // than the pedestal (Politeama Garibaldi e monumento a Ruggiero Settimo.jpg; Teatro Politeama "Garibaldi" - panoramio.jpg). Their exact height and the detail of the iron are not verified.
 // Where things stand: the OSM building w194689842 "Palchetto della musica" is the Tempietto (its position, -580, -949, equals the Commons geotag 38.12430752 N 13.35463252 E to the metre, and the
 // front of the model faces the Politeama along the axis that also carries the Settimo and Cottone monuments). The Settimo monument is the 5.8 m square railing in the OSM fences (-461.8, -1010.3).
@@ -459,7 +459,7 @@ function buildSettimo() {
     lamps.push(x, y, z, 3.75);
   }
   const o = end('Monumento a Ruggero Settimo');
-  o.userData.lampPts = new Float32Array(lamps);   // lit at night like the street lamps they are (src/daynight.js)
+  o.userData.lampPts = new Float32Array(lamps);   // lit at night like the street lamps they are (src/environment/daynight.js)
   setTimeout(() => dispatchEvent(new Event('pd-lamps-changed')), 0);
   return o;
 }
@@ -519,7 +519,7 @@ export const COTTONE = { name: 'Monumento a Carlo Cottone', x: COT[0], z: COT[1]
   clearFences: (f) => f.filter(o => !(o.p && o.s === 1 && Math.hypot(o.p[0] - COT[0], o.p[1] - COT[1]) < 6)) };   // the OSM fence square round it, which the model's enclosure replaces
 
 // ---------------------------------------------------------------------------------------------------
-// the three bronzes of Piazza Castelnuovo (positions are the OSM nodes): Nautica, I Senzatetto, Lavoro, each on a block of white marble. src/props.js leaves their OSM nodes alone.
+// the three bronzes of Piazza Castelnuovo (positions are the OSM nodes): Nautica, I Senzatetto, Lavoro, each on a block of white marble. src/props/props.js leaves their OSM nodes alone.
 // Nautica and Lavoro are green with verdigris over dark metal; the Senzatetto is a dark brown black bronze.
 // ---------------------------------------------------------------------------------------------------
 // the marble pedestal: a foot, the die, a cornice and a bevelled top, half sizes a (across) x b (front to back), h tall; returns the frame on its top

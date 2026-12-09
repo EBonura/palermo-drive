@@ -1,4 +1,4 @@
-// Extra traffic models for the police, the lookouts and the team bus (src/police.js, src/gags.js).
+// Extra traffic models for the police, the lookouts and the team bus (src/police/police.js, src/traffic/gags.js).
 // Same conventions as models.js: +z forward, y up, one non-indexed geometry with per-vertex colour and a `tint`
 // attribute (1 = multiplied by the per-instance colour). Generic liveries only: no crests, names or real logos.
 import * as THREE from 'three';
@@ -7,9 +7,9 @@ import { SURF } from '../../src/vehicles/surface.js';
 
 const BLUE = col('#1b3f94'), RED = col('#b3202a'), BAR = col('#1a1b1e'), LBLUE = col('#2f62ff'), LRED = col('#ff3030');
 const PINK_BLACK = col('#141214');
-kind(SURF.paint, '#1b3f94', '#b3202a', '#2f62ff', '#ff3030');   // the liveries' bands, and the light bar's lenses: they shine and do not glow (src/police.js draws their light)
+kind(SURF.paint, '#1b3f94', '#b3202a', '#2f62ff', '#ff3030');   // the liveries' bands, and the light bar's lenses: they shine and do not glow (src/police/police.js draws their light)
 
-// Where the flashing light bar sits on each model (local metres): glow points are drawn here by src/police.js.
+// Where the flashing light bar sits on each model (local metres): glow points are drawn here by src/police/police.js.
 export const LIGHTBARS = {
   polizia: { y: SEDAN.H + 0.16, z: 0.0, x: 0.32 },
   carab: { y: SEDAN.H + 0.16, z: 0.0, x: 0.32 },
@@ -81,7 +81,7 @@ export function makePoliceDecal(model, cap) {
   return m;
 }
 
-// An electric stand-up scooter (monopattino), the lookouts' and the ambient ones: the rider is a sprite of the crowd on the deck (src/traffic.js placeRider), not part of this model. The body takes the instance colour.
+// An electric stand-up scooter (monopattino), the lookouts' and the ambient ones: the rider is a sprite of the crowd on the deck (src/traffic/traffic.js placeRider), not part of this model. The body takes the instance colour.
 // A long low deck between two small wheels, the battery in it, a mudguard over each wheel, the stem leaning back from the front wheel to a T bar with a lamp.
 function monopattino() {
   const b = new MB({ dust: 0, cell: 0.04, grad: 0 }), alu = col('#c9ccd0');
@@ -100,10 +100,10 @@ function monopattino() {
 // The team bus: the team's coach (assets/traffic/models.js coach), matt black with its pink slashes.
 const teamBus = coach;
 
-// the parked patrol car of Piazza Bellini (src/dancers.js): the polizia model on its own, no light bar glow, no chase
+// the parked patrol car of Piazza Bellini (src/streetlife/dancers.js): the polizia model on its own, no light bar glow, no chase
 export const buildPolizia = () => polizia().geometry();
 
-// One patrol car on its own, without a cabin: the one the player has taken (src/traffic.js takeVehicle).
+// One patrol car on its own, without a cabin: the one the player has taken (src/traffic/traffic.js takeVehicle).
 export function buildPoliceModel(name) { return name === 'polizia' ? polizia().geometry() : name === 'carab' ? carab().geometry() : null; }
 export function buildPoliceModels() {
   return { polizia: polizia().geometry(), carab: carab().geometry(), apePol: apePol().geometry(), monopattino: monopattino().geometry(), teamBus: teamBus().geometry() };

@@ -34,7 +34,7 @@ Layers: ground, facades, buildings missing, walls and fences, vegetation, roads 
 | zs02 | traffic and people | Photo has a row of cars on the right kerb and a bin. Game kerb is empty, with a very wide pale paving apron in front. |
 | zs03 (Via Messina Marine, main, 2021-03) | props | Photo has a steel guard rail on the right, a pole line with wires, a rubble wall on the left and a car. Game has a flat dark hedge slab on the right and none of those. |
 | zs03 | vegetation | Photo has a cane thicket and an olive tree over the road; game has a plain hedge. |
-| zs04 (Bandita, track, 2021-03) | ground | A flat tan plain to the sea and a flat tan strip along the road. Raycast: the strip is the `tracks` mesh (`src/world.js` `buildTracks`, flat `#a48c66`, no texture) and the plain is terrain. Photo is asphalt with a steel guard rail, an overhanging bush, a lamp pole. |
+| zs04 (Bandita, track, 2021-03) | ground | A flat tan plain to the sea and a flat tan strip along the road. Raycast: the strip is the `tracks` mesh (`src/city/world.js` `buildTracks`, flat `#a48c66`, no texture) and the plain is terrain. Photo is asphalt with a steel guard rail, an overhanging bush, a lamp pole. |
 | zs04 | props | Guard rail, lamp and sign missing. A palm crown stands in front of the building's facade. |
 | zs05 (SP 38 towards Belmonte Mezzagno, main, 2019-03) | terrain and mountains | Smooth cream cut banks left and right where the photo has a grass and scrub slope and a rubble retaining wall. Sparse pines; photo has a dark pine at the edge. |
 | zs05 | props | Photo has a steel guard rail on the right, a pole with wires and two signs. Game has none. Road, edge lines and traffic (a van, a car) are good. |
@@ -110,9 +110,9 @@ Ids (15 of 45): flat tan in the foreground at zs04, zs16, zs18, zs24, zs26, zs28
 What is different from the west: the cream embankment is only a hill problem here (the Belmonte Mezzagno approach and one Villabate slope). Most of the tan is on flat ground, so the west's slope-threshold cause is not the main one.
 
 - What I saw (raycast): two different things sit under the tan.
-  - A flat vertex-coloured strip with no texture, the `tracks` mesh: `src/world.js` `buildTracks`, colour `#a48c66`, 3.5 m wide (at least 2.5), drawn as a plain ribbon with a polygon offset. It is under the tan at zs04, zs16 and zs39. At zs39 the camera is on it (0 m) and the photo is a paved street. There are 105 km of `track` ways in the box (about 571 km of drivable and track ways in all, counting a way by its midpoint), more than any class but residential, and they are painted the same everywhere.
+  - A flat vertex-coloured strip with no texture, the `tracks` mesh: `src/city/world.js` `buildTracks`, colour `#a48c66`, 3.5 m wide (at least 2.5), drawn as a plain ribbon with a polygon offset. It is under the tan at zs04, zs16 and zs39. At zs39 the camera is on it (0 m) and the photo is a paved street. There are 105 km of `track` ways in the box (about 571 km of drivable and track ways in all, counting a way by its midpoint), more than any class but residential, and they are painted the same everywhere.
   - Plain terrain (`terrain_x_z`, the terrain texture, no street layer under it) where the street data has nothing: zs18, zs24, zs26, zs37, zs43. At zs45 and zs30 the tan is a street layer (asphalt and verge), a pale texture, not terrain. The Comune polygons draw the carriageway and the main pavements, so forecourts, shop fronts, car parks and verges of the outskirts are left to the terrain colour (`C.plain` `#b3a685`) and paving by rule.
-- Likely cause for the terrain case (a guess, not tested): the paving rule in the terrain build (`src/world.js` around the `pvf` and `paveAt` code) only paves ground close to walls inside a built-up quarter, and fades to the yard texture by `HIST_R1`. A forecourt in front of one building on a road edge fails the density test and stays tan.
+- Likely cause for the terrain case (a guess, not tested): the paving rule in the terrain build (`src/city/world.js` around the `pvf` and `paveAt` code) only paves ground close to walls inside a built-up quarter, and fades to the yard texture by `HIST_R1`. A forecourt in front of one building on a road edge fails the density test and stays tan.
 - Fix size: **small** for the tracks (give the strip the yard texture or terrain colour, narrow it, drop it where an asphalt street polygon lies within a few metres). **Medium** for the terrain: extend the paved or asphalt ground rule to forecourts and car parks within a distance of a road, or bake the missing polygons (needs a rebake). **Medium** for the hill banks, as in the west survey (dark scrub tint and rubble on benched slopes beside a road).
 
 ### 2. The road edge has no furniture: poles, wires, guard rails, lamps
@@ -122,7 +122,7 @@ Ids (20 of 45 show at least one in the photo and none in the game): poles or ove
 Same as the west, a little stronger in the data.
 
 - Facts from the tiles (box counts by position): zero baked utility poles, 2 mapped lamps in the whole box, 0.0 km of guard-rail fence (`g`) against 60 km railings (`r`), 237 km of walls (`w`) and 134 km of fences (`f`). Tile props in the box: 7,382 trees, 366 bus stops, 356 shops, 171 crossings.
-- Cause: the same as in the west survey. `tools/props.py` maps `utility_pole` but `src/props.js` has no model for it; guard rails only come from `src/expressway.js` and mapped rails; procedural lamps stop at the grid and the main roads.
+- Cause: the same as in the west survey. `tools/props.py` maps `utility_pole` but `src/props/props.js` has no model for it; guard rails only come from `src/roads/expressway.js` and mapped rails; procedural lamps stop at the grid and the main roads.
 - Fix size: **medium** for a pole row with a wire along village and rural roads; **small to medium** for guard rails on the hill and coastal roads (zs03, zs05, zs20, zs26) using the existing rail model; **small** for extending lamps to the residential streets that have houses.
 
 ### 3. Old residential and village kerbs are empty where the photos have cars on both sides
@@ -130,12 +130,12 @@ Same as the west, a little stronger in the data.
 Ids (8 of 45): zs02, zs09, zs18, zs22, zs36, zs40, zs41, zs45. The game does have parked cars at zs19, zs21, zs26, zs31, zs32 and zs17, so the rule works somewhere. The misses include Via Guadagna (zs22), which is only 450 m from its anchor and about 1.6 km from Quattro Canti, so "thinner towards the outskirts" is not the whole story.
 
 - Facts: none of the 4,952 way pieces in the box carries the baked parking tag `r.pk`, so every street runs on the class defaults (residential 0.9, tertiary 0.82, secondary 0.72). Carriageway width `cw` exists for 1.3 of 182.8 km of residential (0.7 %), 8.6 of 77.5 km of tertiary (11 %), 10.1 of 16.4 km of secondary (62 %), 12.8 of 14.6 km of primary (88 %) and nothing for unclassified or service roads, so the rest use the class default width.
-- Likely cause (a guess, not traced): in `src/props.js` section 6b the loop over roads stops once the shared per-tile cap (`PK_CAP`) is reached, so roads late in the list of a dense tile get no cars; the "narrow street, one side only" coin flip, the kerb march (`e < W/2 + 0.4` rejects a road whose edge is too near) and the junction, zebra and bus-stop exclusions are the others. A test: count parked cars per tile against `PK_CAP` at zs22 and zs36.
+- Likely cause (a guess, not traced): in `src/props/props.js` section 6b the loop over roads stops once the shared per-tile cap (`PK_CAP`) is reached, so roads late in the list of a dense tile get no cars; the "narrow street, one side only" coin flip, the kerb march (`e < W/2 + 0.4` rejects a road whose edge is too near) and the junction, zebra and bus-stop exclusions are the others. A test: count parked cars per tile against `PK_CAP` at zs22 and zs36.
 - Fix size: **small** if it is the cap or an exclusion bug, **medium** if the village streets need their own stronger rule.
 
 ### 4. Roadside walls are smooth tan plaster where the real ones are rubble, lime-wash, concrete or railings
 
-Ids (9 of 45): zs01, zs10, zs13, zs16, zs17, zs23, zs29, zs35, plus the dark flank at zs33. Mapped heights are 2.0 to 2.6 m and they stand 1 to 12 m from the lane (zs35 at 1 m, zs13 at 3 m, zs17 at 5 m), so they fill a third of the view. Same cause and same fix as west item 4: `src/fence-walls.js` `stretch` has no rural or hill-village branch.
+Ids (9 of 45): zs01, zs10, zs13, zs16, zs17, zs23, zs29, zs35, plus the dark flank at zs33. Mapped heights are 2.0 to 2.6 m and they stand 1 to 12 m from the lane (zs35 at 1 m, zs13 at 3 m, zs17 at 5 m), so they fill a third of the view. Same cause and same fix as west item 4: `src/walls/fence-walls.js` `stretch` has no rural or hill-village branch.
 
 - Fix size: **small** for a finish branch (rubble, lime-wash and concrete variants, lower caps); **medium** for ivy, canes and agave on top.
 

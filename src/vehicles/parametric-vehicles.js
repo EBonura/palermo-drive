@@ -1214,7 +1214,7 @@ function isTrafficPaintable(mat, topGroupName) {
 /**
  * Builds a parametric car and bakes all of its meshes into a single non-indexed
  * THREE.BufferGeometry compatible with assets/traffic/models.js's makeMaterial()
- * and src/traffic.js's InstancedMesh wheel spin/steer animation.
+ * and src/traffic/traffic.js's InstancedMesh wheel spin/steer animation.
  */
 
 // The outside of the car only, for the cars of the traffic (Manny, 4 Dec): no cabin, no wheel-well liners, no bolts, discs, emblems or spokes, and

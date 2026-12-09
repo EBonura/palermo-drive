@@ -2,7 +2,7 @@
 // (lidar crowns, CTR points, the Urban Atlas lattice, the procedural park, piazza and street trees) gets one here from where it stands:
 //   1. an explicit species or genus (OSM species / genus tags, the monumental register) wins;
 //   2. the leaf type (OSM leaf_type: needleleaved, palm, broadleaved) and the CTR kind hint (`kd`: tall = palm-like crown, fruit = orchard symbol, olive, pine) narrow the choice;
-//   3. otherwise a weighted mix by place: a named park or garden, the avenue, the district (src/districts.js zoneAt), the height above the sea and the land use around.
+//   3. otherwise a weighted mix by place: a named park or garden, the avenue, the district (src/city/districts.js zoneAt), the height above the sea and the land use around.
 // The mixes are design values read off the aerials and the street photos (Via della Liberta is planes, the Foro Italico palms and ficus, the Favorita stone and Aleppo pines and
 // holm oak, the Conca d'Oro citrus, the hills olive and carob and Aleppo pine); the weights are not measurements. Pure functions, deterministic per position.
 export const SP = {

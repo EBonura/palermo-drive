@@ -1,4 +1,4 @@
-// Which context buildings get drawn: pure functions shared by src/context.js (runtime) and tools/build
+// Which context buildings get drawn: pure functions shared by src/city/context.js (runtime) and tools/build
 // (which prunes context-data.js to the chosen rows so unused buildings are never downloaded).
 // No imports on purpose: it runs in node too.
 

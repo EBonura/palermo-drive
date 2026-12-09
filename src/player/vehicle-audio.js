@@ -84,7 +84,7 @@ export function createVehicleAudio(env) {
       a.nos = loop(nb, 'bandpass', 1400); a.nos.filt.Q.value = 0.7;
       a.impact = imp; a.ready = true; buildEngine();
     }).catch(err => console.warn('vehicle audio failed to load', err));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); });   // coming back is src/audio-recover.js
+    document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); });   // coming back is src/audio/audio-recover.js
   }
   function gesture() { start(); if (a.ctx && a.ctx.state === 'suspended' && !document.hidden) a.ctx.resume(); }
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, gesture, { passive: true });
@@ -113,7 +113,7 @@ export function createVehicleAudio(env) {
   }
   function setVolume(v) { a.vol = clamp(+v || 0, 0, 1); if (a.master) a.master.gain.value = a.vol * 0.9; }
   function impact(mag) {
-    globalThis.__sfxTap?.('impact', mag);   // tools/film (see src/sfx.js)
+    globalThis.__sfxTap?.('impact', mag);   // tools/film (see src/audio/sfx.js)
     if (!a.ready) return;
     const src = a.ctx.createBufferSource(); src.buffer = a.impact;
     src.playbackRate.value = 0.8 + Math.random() * 0.3 - clamp(mag / 60, 0, 0.2);
@@ -152,7 +152,7 @@ export function createVehicleAudio(env) {
     set(a.nos.filt.frequency, 900 + 1500 * nosAmt + speed * 20, 0.1);
   }
 
-  // ---- horn: the default two-tone beep stays in src/horn.js; any bought horn is played here ----
+  // ---- horn: the default two-tone beep stays in src/player/horn.js; any bought horn is played here ----
   const horn = { on: false, idx: 0, next: 0, nodes: null, pulse: 0 };
   function hornStop() {
     if (!horn.on) return; horn.on = false;

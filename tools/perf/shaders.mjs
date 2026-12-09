@@ -4,12 +4,12 @@
 // (the scenario's phase), the program's SHADER_NAME and, as the defines that differ from the nearest earlier program of the same name, what made it a new one (a light count, fog, a define, the shadow receive, a texture slot).
 // With ?debug (window.game) the material and the first object that draws with it are found a frame later (renderer.properties.get(material).currentProgram.program), so the cause is named.
 // Scenarios, each its own page load (so each starts from the programs the loading screen made):
-//   base    ?debug (which starts in play): a drive, the bench's SPOTS (src/bench.js), the clock round 24 hours without ?time (so dusk is crossed for real), horn, NOS, reverse, drinks
+//   base    ?debug (which starts in play): a drive, the bench's SPOTS (src/diag/bench.js), the clock round 24 hours without ?time (so dusk is crossed for real), horn, NOS, reverse, drinks
 //   night   ?time=22 from the title: Drive > start > a drive through three places
 //   title   the title for a while, then Drive > the start picker > start (the start of play)
 //   garage  title > Garage > through its tabs > back > play > Garage again
 //   events  one of each kind of mission (?event=<id>&auto), the ids read from window.__missions
-// A program linked inside renderer.compile (src/warm.js links a tile's or a mission's programs when it joins the scene) is marked AHEAD: it was issued before the first draw; the rest AT DRAW, which is where a frame stalls.
+// A program linked inside renderer.compile (src/render/warm.js links a tile's or a mission's programs when it joins the scene) is marked AHEAD: it was issued before the first draw; the rest AT DRAW, which is where a frame stalls.
 // Prints per scenario the programs found after the lift (those made while loading are only counted) and the union. Exit code 1 when any program was linked at a draw after the lift.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,13 +23,13 @@ const { startServer } = await import(path.join(REPO, 'tools/build/serve.mjs'));
 const arg = (k, d) => { const A = process.argv, i = A.indexOf('--' + k); if (i < 0) return d; return A[i + 1] && !A[i + 1].startsWith('--') ? A[i + 1] : true; };
 const OUT = path.resolve(arg('out', path.join(os.homedir(), '.cache/palermo-drive/shaders'))), SECS = +arg('secs', 6), ONLY = arg('only', '') ? String(arg('only')).split(',') : null, PHONE = !!arg('phone', false);
 const ONLYSPOTS = arg('spots', '') ? String(arg('spots')).split(',') : null;
-const EXTRA = arg('q', '');   // added to every address, e.g. --q warm=off for the build without src/warm.js
+const EXTRA = arg('q', '');   // added to every address, e.g. --q warm=off for the build without src/render/warm.js
 const wait = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(OUT, { recursive: true });
 const { server, port } = await startServer(path.resolve(arg('root', path.join(REPO, 'dist'))), '');
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', protocolTimeout: 600000, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const LAT0 = 38.11572, LON0 = 13.36126, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KZ = 110540, ll = (lat, lon) => [+((lon - LON0) * KX).toFixed(1), +(-(lat - LAT0) * KZ).toFixed(1)];
-const SPOTS = [['qc', 15, 5], ['mondello', -3033.1, -10177.4], ['monreale', -6125, 3752], ['regione', ...ll(38.090479, 13.343314)], ['castiglia', -2019, 18], ['ballaro', 24.9, 488.6], ['vucciria', 210, -182]];   // src/bench.js SPOTS
+const SPOTS = [['qc', 15, 5], ['mondello', -3033.1, -10177.4], ['monreale', -6125, 3752], ['regione', ...ll(38.090479, 13.343314)], ['castiglia', -2019, 18], ['ballaro', 24.9, 488.6], ['vucciria', 210, -182]];   // src/diag/bench.js SPOTS
 
 // in the page, before it runs: the watcher
 function install() {

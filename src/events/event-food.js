@@ -1,6 +1,6 @@
 // The food collect event: "Benny ha perso le sue pizzette! Aiutalo a ritrovarle". Phase 1, a timed hunt for ten items lying close together in the streets
-// round the place (positions baked in src/event-routes.js HUNT by assets/missions/snap-places.mjs). Phase 2, bring everything back to the place. (The runaway
-// scooter that used to drop the rest was taken out: it confused the players.) One event type, many places (src/event-places.js FOOD_PLACES), each with its
+// round the place (positions baked in src/events/event-routes.js HUNT by assets/missions/snap-places.mjs). Phase 2, bring everything back to the place. (The runaway
+// scooter that used to drop the rest was taken out: it confused the players.) One event type, many places (src/events/event-places.js FOOD_PLACES), each with its
 // own item. Items are one InstancedMesh with a light column each.
 // createFood(X) -> { start(slot), update(dt), stop(), active() }
 import * as THREE from 'three';
@@ -69,7 +69,7 @@ export function createFood(X) {
     e.mesh.count = e.beams.count = e.items.length;
     e.total = e.items.length;
     X.calls.hideBeacon();
-    X.setPhase('hunt'); X.seek(e.items);   // the way to the nearest one, on the road and on the map (src/missions.js seek)
+    X.setPhase('hunt'); X.seek(e.items);   // the way to the nearest one, on the road and on the map (src/events/missions.js seek)
     hud.toast(T('Attruova ' + item.it + '!', 'Find the ' + item.en + '!'), slot.name);
   }
 

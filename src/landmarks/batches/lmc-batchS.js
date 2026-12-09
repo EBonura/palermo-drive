@@ -1,4 +1,4 @@
-// City landmarks, batch S: two churches that were drawn by the generic builder (src/lmc-churches.js) because no exterior photo had been found. Registered through BATCH_S in src/landmarks-city.js.
+// City landmarks, batch S: two churches that were drawn by the generic builder (src/landmarks/lmc-churches.js) because no exterior photo had been found. Registered through BATCH_S in src/landmarks/landmarks-city.js.
 // One photo was found for each, on the web. They were only looked at, nothing is copied. Heights and positions were read by relating the photo to the footprint, so treat them as rough.
 // Frame F: origin on the ground, +z out of the front, local x along the front (right as seen from outside). Collision is the footprint. Nothing outside the footprints is drawn (steps, cars, street trees).
 //

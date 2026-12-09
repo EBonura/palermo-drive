@@ -1,4 +1,4 @@
-// City landmarks, batch F: four palazzi and convents of the old centre, drawn from reference photos. Registered through src/landmarks-city.js (BATCH_F).
+// City landmarks, batch F: four palazzi and convents of the old centre, drawn from reference photos. Registered through src/landmarks/landmarks-city.js (BATCH_F).
 // Museo Archeologico Regionale Antonio Salinas (r20998804.0), Palazzo Arcivescovile (r403465.0), Monastero di Santa Caterina (r1291574.0), Palazzo Alliata di Villafranca (r20108989.0).
 // Each footprint is kept as it is (collision unchanged but for short walls round the Salinas portal and corner pilaster), walls are skinned edge by edge with a painted bay texture (bays counted along each edge so windows line up with balconies and portals), cloisters get an arcade texture.
 // Reference photos (Wikimedia Commons, looked at, nothing copied; only proportions, bay counts and colours read):
@@ -11,10 +11,10 @@
 //   (night: the Gothic window beside the south-east corner, the corner column under a balcony); Palazzo Arcivescovile (Palermo) 16 07 2019 01.jpg (a carved white window with a broken pediment on its balusters); Cathedral (Palermo) 07.jpg (the front running
 //   up to the bell tower arches); Mapillary 819579658975988 and 1080153229142607 (the dark stone, iron balconies beyond the arches and on Via Vittorio Emanuele). Read from them: weathered golden ashlar, black low down, small barred windows below;
 //   on the first floor green-grey shutters in ochre stone frames under triangular and curved pediments, each on a white balustraded balcony with brackets; small square windows on top; a deep cornice; the dark carved Gothic gate with the courtyard seen
-//   through it, a wider balcony over it; a three light Gothic window. The bishop statues of the earlier model belong to the cathedral balustrade (mapped, drawn by src/props.js) and are gone.
+//   through it, a wider balcony over it; a three light Gothic window. The bishop statues of the earlier model belong to the cathedral balustrade (mapped, drawn by src/props/props.js) and are gone.
 // Santa Caterina: Santa Caterina (Palermo).JPG (the church front and the convent wall to its right: ochre plaster, framed barred windows, a heavy cornice, warm weathered stone); Monastero di Santa Caterina, palermo.jpg (the cloister:
 //   round arches on plaster, a glazed wooden gallery above with an iron balcony under a tiled eave; grey photo, colours guessed from the church front); Santa Caterina (Palermo) 17 07 2019 10.jpg (inside of the church only, not used).
-//   The church itself is not in this batch (it has its own landmark in src/landmarks.js). Round 2: Santa Caterina (Palermo).JPG (the wall right of the church: five rows of openings, grilles, stone frames, the eaves cornice, about 17 m);
+//   The church itself is not in this batch (it has its own landmark in src/landmarks/landmarks.js). Round 2: Santa Caterina (Palermo).JPG (the wall right of the church: five rows of openings, grilles, stone frames, the eaves cornice, about 17 m);
 //   Santa Caterina 2022 (Palermo) 14.jpg (from the dome: terracotta roofs on the wings round the cloister). The other street walls repeat the same bays (no photo found).
 // Alliata: Palazzo Alliata di Villafranca (Palermo) 14 07 2019 03.jpg (the portal: a round arch with a fanlight between two free grey columns and two statues in niches, an iron balcony over it with two shuttered windows with curved
 //   pediments, a marble plaque, a huge stucco cartouche with the coat of arms, honey stone ashlar quoins, plaster flaking off in large patches, rust and water stains); Palermo piazza Bologni statua Carlo V.jpg (the front on the piazza,

@@ -1,7 +1,7 @@
 // Road wear: potholes, repair trenches and patches, cracks, sunken manholes, worn zebra paint and tyre marks on the asphalt.
 // Owned by the road-wear work.
 //
-// Per world tile (src/world.js): when a tile reaches full detail (world.onTile 'full') its wear is generated from the tile's own
+// Per world tile (src/city/world.js): when a tile reaches full detail (world.onTile 'full') its wear is generated from the tile's own
 // roads (centrelines resampled every metre), an exact 1 m raster of its streets.asphalt (core.js rasterMask) and its props
 // (zebra crossings), with random numbers seeded from the tile id and the road, so the same hole is always in the same place. The
 // work is a generator stepped a couple of milliseconds per frame, nearest tile first; when the tile drops from full detail

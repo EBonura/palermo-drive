@@ -1,4 +1,4 @@
-// City landmarks, batch B: four churches rebuilt from reference photos. Registered through BATCH_B in src/landmarks-city.js.
+// City landmarks, batch B: four churches rebuilt from reference photos. Registered through BATCH_B in src/landmarks/landmarks-city.js.
 // Each replaces its OSM footprint (skipIds). Frame F per church: origin on the ground in the middle of the front, +z out of the front, local x along the front.
 // Reference photos (Wikimedia Commons, looked at, nothing copied; only proportions and colours read):
 //  San Giorgio dei Genovesi: Chiesa San Giorgio dei Genovesi (Palermo).jpg; Chiesa di San Giorgio dei Genovesi, Palermo.jpg. Front on the west end (the harbour is behind, the street ring is on the other three sides).

@@ -1,4 +1,4 @@
-// City landmarks, batch I: four churches of Palermo drawn from reference photos. Registered in src/landmarks-city.js as BATCH_I.
+// City landmarks, batch I: four churches of Palermo drawn from reference photos. Registered in src/landmarks/landmarks-city.js as BATCH_I.
 // Each replaces one OSM footprint (skipIds) and stays inside it. Frame of a front: origin on the ground in the middle of the front edge, +z out of the front, +x to the right seen from the street.
 // Reference photos (Wikimedia Commons, looked at, nothing copied; proportions and colours read, then drawn procedurally):
 //   Santo Spirito "dei Vespri" (inside the Sant'Orsola cemetery): "Santo Spirito, Palermo.jpg" (the west front and the south side wall, from the south-west), "Palermo - Chiesa dei Vespri (Santo Spirito).jpg (an en dash in the real name)" (an old engraving of the apse end, used only for the apse arcades).

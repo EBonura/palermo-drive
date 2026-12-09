@@ -1,6 +1,6 @@
 // Races of the free-roam events: one system for the sprint on Viale Regione Siciliana, the lap races at the University (Viale delle Scienze) and on
 // Viale dell'Olimpo, and the night "Corse clandestine" (horse and sulky, scooters escorting, a crowd). Tracks are racing lines baked from the road
-// data (src/event-routes.js TRACKS, made by assets/missions/snap-places.mjs); the definitions (name, opponents, prizes) are RACES in src/event-places.js.
+// data (src/events/event-routes.js TRACKS, made by assets/missions/snap-places.mjs); the definitions (name, opponents, prizes) are RACES in src/events/event-places.js.
 // Flow: racers wait at the start line (the call) -> stop at the line -> transition to the grid -> 3, 2, 1, VIA! -> checkpoints, positions, laps
 // -> finish, results, prize into the Garage wallet -> back to the line. Opponents are cheap: they follow the racing line at a speed capped by the
 // curvature, with a little rubber band, and never collide. Cars and lape are vehicle-models.js rigs (tamarro parts), scooters and the sulky too; the
@@ -109,7 +109,7 @@ export function createRaces(X) {
   const defs = new Map(), tracks = new Map();
   let slots = [], stage = null, R = null, beacon = null, startRing = null, phaseCool = 0;
   let models = null, carMat = null;
-  // the surface the racing line is on at (x, z): the deck of a bridge or flyover the line has climbed onto (src/bridges.js levels, followed from yRef, the height just before, as the car's
+  // the surface the racing line is on at (x, z): the deck of a bridge or flyover the line has climbed onto (src/roads/bridges.js levels, followed from yRef, the height just before, as the car's
   // own ball does), else the ground; a line under a deck (a trench, an underpass) stays on the ground below it. Without this the rivals and the hoop sat inside the flyover of Viale Regione Siciliana
   const surfY = (x, z, yRef) => { const g = groundAt(x, z), l = hooks.level ? hooks.level(x, z, yRef === undefined || yRef !== yRef ? g + 0.5 : yRef + 0.6) : NaN; return l === l && l > g ? l : g; };
   const forcedNight = () => X.params.get('event') === 'race:corse' || X.params.get('night') === '1';
@@ -130,7 +130,7 @@ export function createRaces(X) {
     const [kind, liv] = spec.split(':');
     if (kind === 'carrozza') {
       const m = carrozzaMesh(); scene.add(m);
-      // its coachman: a sprite of the crowd seated on the box where the tourist carrozze have theirs (src/carrozze.js BOX), never a model
+      // its coachman: a sprite of the crowd seated on the box where the tourist carrozze have theirs (src/traffic/carrozze.js BOX), never a model
       const P = X.pedestrians, cid = P && P.spawnScripted && P.attachTo ? P.spawnScripted('cocchiere', m.position.x, m.position.z) : -1;
       if (cid >= 0) { P.setSize?.(cid, 0.84); P.attachTo(cid, o => { const h = m.rotation.y; o.x = m.position.x - Math.sin(h) * 1.05; o.z = m.position.z - Math.cos(h) * 1.05; o.y = m.position.y + 1.5; o.th = h; }, { seated: true }); }
       return { kind, root: m, mesh: m, pose() {}, dispose() { scene.remove(m); if (cid >= 0) P.remove(cid); } };

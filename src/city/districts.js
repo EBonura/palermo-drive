@@ -275,7 +275,7 @@ const STREET_ZONES = [
   [/^Via Messina Marine$/, 'marine', 24],
 ];
 
-// The towns around Palermo, by name: [name, x, z, reach in metres] (game metres). The HUD names the place a car is in with it (src/danger-hud.js, before the neighbourhood grid of the
+// The towns around Palermo, by name: [name, x, z, reach in metres] (game metres). The HUD names the place a car is in with it (src/ui/danger-hud.js, before the neighbourhood grid of the
 // ISTAT outlines, which only knows Palermo's own quarters and named Bellolampo's landfill road Cruillas), and the town zones above are seeded around the same centres. The nearest centre inside its reach wins.
 const TOWNS_LL = [['Villabate', 38.0764, 13.4440, 1150], ['Monreale', 38.0818, 13.2899, 1500], ['Isola delle Femmine', 38.1964, 13.2481, 1100], ['Bellolampo', 38.1366, 13.2719, 1500],
   ['Belmonte Mezzagno', 38.0485, 13.3911, 1300], ['Capaci', 38.1707, 13.2392, 1200]];

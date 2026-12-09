@@ -1,5 +1,5 @@
 // The carretto siciliano as a hero prop (c6): a painted Sicilian cart that stands, with its horse and its carrettiere on the bench, near the Cattedrale and the Quattro Canti.
-// Same model, same painted boards and same bay horse as the one that wanders the market quarter in the traffic (src/traffic.js, loop in src/carrozze.js), drawn here as a
+// Same model, same painted boards and same bay horse as the one that wanders the market quarter in the traffic (src/traffic/traffic.js, loop in src/traffic/carrozze.js), drawn here as a
 // two-instance mesh that is only visible when the camera is within a few hundred metres. The body is solid for the lapa (four wall segments), and the camera pull-in sees it.
 // The carrettiere is a scripted LPC pedestrian sitting on the plank, created when somebody comes near and taken away when they leave.
 import * as THREE from 'three';
@@ -40,7 +40,7 @@ export function createCarrettoProp(env) {
     for (let i = 0; i < 4; i++) { const a = k[i], b = k[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
   }
   let peds = null, t = 0, tick = 0;
-  function seatFn(s) {   // the plank: the model's frame (CARRETTO.SH centres it), the same numbers as the traffic cart's bench in src/carrozze.js
+  function seatFn(s) {   // the plank: the model's frame (CARRETTO.SH centres it), the same numbers as the traffic cart's bench in src/traffic/carrozze.js
     return out => { const c = cs(s.th), si = sn(s.th); out.x = s.x + c * 0 + si * -1.05; out.z = s.z - si * 0 + c * -1.05; out.y = s.y + 1.14; out.th = s.th + sn(t * 0.3 + s.x) * 0.5; };
   }
   function update(dt) {

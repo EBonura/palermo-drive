@@ -1,4 +1,4 @@
-// Wings: flying. Owned by the driving work. Bought in the Garage (part "fly", src/garage.js), drawn by addWings in src/vehicle-models.js.
+// Wings: flying. Owned by the driving work. Bought in the Garage (part "fly", src/garage/garage.js), drawn by addWings in src/player/vehicle-models.js.
 //
 // With the upgrade fitted (car.wings) holding Fly (the F key, the VOLA pad on a phone: keys.KeyF) lifts the lapa off whatever it is on and keeps lifting
 // it; the throttle and the steering are the ones of the road (the ground model still moves the ball, grip and walls included), so the lapa banks into its
@@ -7,8 +7,8 @@
 // sea game over is unchanged) or on a roof, where it can drive about until the edge.
 //
 // This module owns the vertical state while car.flying is set: car.fy is the height of the wheels (metres above the sea), car.fvy the climb rate, car.agl the
-// height above whatever is under the lapa (ground, deck or water) that the ground interactions of main.js and the walls of src/vehicle-sphere.js look at.
-// The sphere model (or classic, src/vehicle.js) reads car.fy for the height of the body and lets a wall stop the lapa only below its top (seg.top, src/world.js).
+// height above whatever is under the lapa (ground, deck or water) that the ground interactions of main.js and the walls of src/player/vehicle-sphere.js look at.
+// The sphere model (or classic, src/player/vehicle.js) reads car.fy for the height of the body and lets a wall stop the lapa only below its top (seg.top, src/city/world.js).
 import { SEA_Y } from '../environment/sea.js';
 import { FLOAT_Y } from './vehicle-water.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;

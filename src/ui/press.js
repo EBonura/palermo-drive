@@ -1,8 +1,8 @@
 // Every press says it was taken (the owner, 5 Dec 2026: "every button we press or click or confirm should have an echo"). A mouse click, a tap, Enter and the
 // pad's A all end in a click on the element, so one listener on the whole page catches them all, on every screen and every box, without any screen doing a thing:
-// the element dips for a moment and a pink ring grows out of its edge and fades. The driving pads (src/mobile.js) are held, not clicked, so they echo on the press.
+// the element dips for a moment and a pink ring grows out of its edge and fades. The driving pads (src/ui/mobile.js) are held, not clicked, so they echo on the press.
 // It only ever adds a short-lived overlay and an animation: it never delays, cancels or swallows the click itself.
-// A screen that drops a click on purpose (src/ui.js: a tap right after a screen change) says so with pressBlocker, so no echo lies about a press that did nothing.
+// A screen that drops a click on purpose (src/ui/ui.js: a tap right after a screen change) says so with pressBlocker, so no echo lies about a press that did nothing.
 const SEL = 'button, [role=button], [role=menuitem], [role=tab], [role=option], [role=switch], a[href], summary, label, [data-map], .pd-s-title';
 let blockers = [];
 export function pressBlocker(fn) { blockers.push(fn); }

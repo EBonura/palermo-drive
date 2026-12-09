@@ -1,4 +1,4 @@
-// The Curva Nord of the Stadio Renzo Barbera: the ultras' end (the north end of the bowl, towards Mondello). Built by src/lmc-a.js with the stadium and driven by src/stadium.js.
+// The Curva Nord of the Stadio Renzo Barbera: the ultras' end (the north end of the bowl, towards Mondello). Built by src/landmarks/lmc-a.js with the stadium and driven by src/stadium/stadium.js.
 // Everything is painted in code, nothing is a photo: the club's colours, the eagle, and lines written for the game in Sicilian (Cademia Siciliana spelling; "Palermo" and
 // "rosanero" stay as the names they are). No real group's logo, no real people, nothing against other clubs.
 //   - the coreografia, always up: a card mosaic held up over both tiers. Each card is a cell of a design painted on a small canvas, so it reads as cartoncini; the cards go up row by row from the
@@ -6,8 +6,8 @@
 //   - always up: the CURVA NORD banner on the top of the lower tier and 56 flags in Palermo's colours only (poles, big flags, stendardi, hand flags; one draw call, waving in the
 //     vertex shader, harder when the stands are worked up).
 //   - pink smoke from a few spots of the upper tier (curvaState.smoke 0..1): camera-facing puffs rising and spreading, one draw call.
-// buildCurva({ ST, D, N, U }) -> THREE.Group (or null with ?curva=off). ST: the bowl's rows per sample (src/lmc-a.js PROF), D: sample directions, U: the pitch's long axis.
-// curvaState.seats: points in the curva for the chant balloons (src/stadium.js); curvaState.dense(x, z): true inside the curva, where src/stadium-crowd.js seats more fans.
+// buildCurva({ ST, D, N, U }) -> THREE.Group (or null with ?curva=off). ST: the bowl's rows per sample (src/landmarks/lmc-a.js PROF), D: sample directions, U: the pitch's long axis.
+// curvaState.seats: points in the curva for the chant balloons (src/stadium/stadium.js); curvaState.dense(x, z): true inside the curva, where src/stadium/stadium-crowd.js seats more fans.
 import * as THREE from 'three';
 
 const Q = new URLSearchParams(location.search).get('curva');   // off: no curva; coreo: the mosaic stays up (for screenshots); 0, 1, 2: that design
@@ -207,10 +207,10 @@ export function buildCurva({ ST, D, N, U }) {
   curvaState.seats = []; for (let j = 2; j < n - 2; j += 3) for (const f of [0.3, 0.7]) { const p = rowAt(5, 6)(K[j], f); curvaState.seats.push([p[0], p[1] + 2.2, p[2]]); }
   curvaState.built = true;
   curvaState.setDesign = (i) => { i = ((i % DESIGNS.length) + DESIGNS.length) % DESIGNS.length; if (i === curvaState.design) return; curvaState.design = i; paintCards(i); paintStrip(i); cardTex.needsUpdate = true; strip.material.map.needsUpdate = true; };
-  curvaState.sync = () => {   // what is drawn follows the state (src/stadium.js calls it every frame while the stadium is near)
+  curvaState.sync = () => {   // what is drawn follows the state (src/stadium/stadium.js calls it every frame while the stadium is near)
     const on = curvaState.show > 0.001; mosaic.visible = on; strip.visible = curvaState.show > 0.5; banner.visible = curvaState.show < 0.3; smoke.visible = curvaState.smoke > 0.01;
   };
-  curvaState.show = 1; curvaState.smoke = 1; curvaState.sync();   // always up (src/stadium.js lowers and raises the cards again when the lapa comes back)
+  curvaState.show = 1; curvaState.smoke = 1; curvaState.sync();   // always up (src/stadium/stadium.js lowers and raises the cards again when the lapa comes back)
   return grp;
 }
 export const CURVA_DESIGNS = DESIGNS.length;

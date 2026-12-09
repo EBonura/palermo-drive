@@ -13,9 +13,9 @@
 //
 // Slow on purpose: decisions are taken on 3 s windows of frame times, a lowering needs two slow windows in a row (one if it is very slow), a raise needs
 // 15 s of good windows and doubles that wait whenever it is followed by a lowering within 25 s. Changes that rebuild things (shadows on or off or another map
-// size recompile shaders and reallocate render targets) wait for a screen transition (event 'pd-cover', src/transition.js) or, for a new shadow map size, for a quiet minute and a half; shadows on or off (which
+// size recompile shaders and reallocate render targets) wait for a screen transition (event 'pd-cover', src/ui/transition.js) or, for a new shadow map size, for a quiet minute and a half; shadows on or off (which
 // recompiles every program, 0.8 s at CPU x4 in the production build) only ever switch under a transition.
-// Frames are ignored while loading, on the title, in menus, in the Garage, hidden and under a transition, and for 2.5 s after each of those (the transition itself waits until the visible tiles are built, src/ui.js settle; streaming while driving is real cost and counts).
+// Frames are ignored while loading, on the title, in menus, in the Garage, hidden and under a transition, and for 2.5 s after each of those (the transition itself waits until the visible tiles are built, src/ui/ui.js settle; streaming while driving is real cost and counts).
 // The settled level is remembered per device in localStorage and the next start begins there.
 //
 // createGovernor() is the pure state machine (no DOM, driven by sample(now, dt, active)): tools/build/perfsim.mjs runs it on a fake clock.
@@ -24,7 +24,7 @@
 //   const perf = createPerf({ renderer, apply, gate });   // apply(level): shadows, draw distance, crowd (main.js); gate(): may frames be measured now
 //   perf.configure({ auto, ratio, ceil });                // from applySettings(): auto, or a fixed pixel ratio for the manual low / medium / high
 //   if (perf.frame(now)) return;                          // once per animation frame; true means "skip this one" (the 30 fps cap)
-//   window.game.perf (with ?debug) / perf.stats()  perf.hud() -> text for src/coords.js
+//   window.game.perf (with ?debug) / perf.stats()  perf.hud() -> text for src/diag/coords.js
 
 // Index = step. dd: draw distance factor (fog and far plane), sh: shadow map size (0 = off), crowd: pedestrian and traffic tier, cpu: this rung saves CPU.
 export const LADDER = [
@@ -275,7 +275,7 @@ export function createPerf({ renderer, apply = () => {}, gate = () => true }) {
       if (act && now > saveAt) { saveAt = now + 5000; if (gov.settledFor(now) > gov.cfg.save && !gov.inTrial() && (dirty || JSON.stringify(gov.persist()) !== lastSaved)) save(); }
       return false;
     },
-    // text for the coordinates box (src/coords.js), a few lines
+    // text for the coordinates box (src/diag/coords.js), a few lines
     hud() {
       const px = renderer.domElement, r = ratioNow(), now = performance.now();
       if (off) return `fps ${fps.toFixed(0)}  fixres (no adaptation)\nres ${r.toFixed(2)} ${px.width}x${px.height}`;

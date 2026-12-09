@@ -1,4 +1,4 @@
-// City landmark: the Chiesa di Santa Teresa alla Kalsa (Piazza Santa Teresa, Palermo). Registered in src/landmarks-city.js.
+// City landmark: the Chiesa di Santa Teresa alla Kalsa (Piazza Santa Teresa, Palermo). Registered in src/landmarks/landmarks-city.js.
 // It replaces the OSM footprint w49786082 (a lidar block): the baroque front in two orders with its projecting centre, the lower wings, the nave behind it, the small cupola.
 // Frame F: origin on the ground in the middle of the front edge of the footprint, +z out of the front (east-south-east, onto the piazza), local x runs along the front (to the right seen from the piazza).
 // Reference photos (Wikimedia Commons): Santa Teresa alla Kalsa (Palermo).jpg (oblique view of the front: two orders, paired columns, scroll ramps, bell gable on a wing, golden sandstone),

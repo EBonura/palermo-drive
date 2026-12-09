@@ -1,4 +1,4 @@
-// The turn sign: inside the mission card, at its right, what to do next on the way the guide shows (src/route-guide.js): the next turn and how far it is, or straight on and how far
+// The turn sign: inside the mission card, at its right, what to do next on the way the guide shows (src/guide/route-guide.js): the next turn and how far it is, or straight on and how far
 // the place is; turn round when the lapa heads the wrong way along it. With no route (off the roads, afloat) an arrow turned straight at the place.
 // createTurnSign({ car, guide, T }) -> { update(dt, on, x, z) }   (x, z: the place, as given to the missions' aim)
 import { zone } from '../ui/hud.js';
@@ -9,7 +9,7 @@ const CSS = `
 #pd-turn.on { display: flex; }
 #pd-turn svg { width: 38px; height: 38px; }
 #pd-turn small { display: block; margin-top: 2px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
-/* part of the mission card (src/event-hud.js) while there is one: a column at its right, the icon over the metres to the turn */
+/* part of the mission card (src/events/event-hud.js) while there is one: a column at its right, the icon over the metres to the turn */
 .ev-card.with-turn { padding-right: 70px; min-height: 56px; justify-content: center; }
 .ev-card.with-turn .ev-bar { right: 70px; }
 .ev-card #pd-turn { position: absolute; right: 0; top: 0; bottom: 0; width: 60px; flex-direction: column; justify-content: center; gap: 2px; padding: 0; border: 0; border-left: 1px solid rgba(255,255,255,.18); border-radius: 0; background: none; font-size: 15px; text-align: center; }
@@ -74,7 +74,7 @@ export function createTurnSign({ car, guide, T }) {
   function show(on, routed) {
     el.classList.toggle('on', on);
     place();
-    document.documentElement.classList.toggle('pd-routed', on && routed);   // src/event-hud.js hides its arrow at the edge of the screen then
+    document.documentElement.classList.toggle('pd-routed', on && routed);   // src/events/event-hud.js hides its arrow at the edge of the screen then
     if (!on) { shown = ''; wait = 0; }
   }
   function update(dt, on, x, z) {
