@@ -24,7 +24,7 @@ const OPEN_SPAN = 6000;               // metres across the shorter side of the m
 const K_MAX = 1.4;                     // px per metre at full zoom (a street is wide)
 const EV_KEY = 'palermoDrive.mapEvents';
 const TAG_KEY = 'palermoDrive.mapTags';   // which of the wall tags the map shows: [SUCA, 800A] (the owner, 8 Dec 2026: an option, the SUCA ones hidden on their own)
-const TAG_K = 0.3;   // map scale (px per metre) from which a tag is drawn as its word and can be tapped; further out a dot
+const TAG_K = 0.3;   // map scale (px per metre) from which a tag can be tapped (further out the dots would take the taps meant for the places)
 const VIEW_KEY = 'palermoDrive.mapView';   // where the map was looking and how close, so it opens there again (the owner, 6 Dec 2026: no reset on every opening)
 
 const L = {
@@ -381,7 +381,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     for (const t of things) { if (t.icon === 'school' && k < SCHOOL_K) continue; const d = (sx(t.x) - px) ** 2 + (sy(t.z) - py) ** 2; if (d <= bd) { bd = d; best = t; } }
     return best;
   }
-  // ---------- the wall tags (src/suca.js): every SUCA and every 800A of the city, each word with its own switch; a dot from afar, the word close up, grey once collected ----------
+  // ---------- the wall tags (src/suca.js): every SUCA and every 800A of the city, each word with its own switch; a tiny dot, grey once collected ----------
   let TAGS = null;   // [{ id, x, z, w }]: w 0 SUCA, 1 800A (the one rare tag shows the word it was baked with, so the map gives nothing away)
   const tagList = () => TAGS || (TAGS = Object.values(SUCA_TAGS).flatMap(a => a.map(t => ({ id: t[0], x: t[1], z: t[2], w: t[5] ? 1 : 0 }))));
   const tagFound = t => !!(getTagFound && getTagFound(t.id));
@@ -400,15 +400,16 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   });
   function drawTags() {
     if (!showTag[0] && !showTag[1]) return;
-    const near = k >= TAG_K, r = clamp(7 + k * 6, 8, 11), list = tagList();
+    const r = clamp(1.5 + k * 2, 1.7, 2.6), list = tagList();   // tiny at every scale, never in the way (the owner, 9 Dec 2026: "extremely small and not intrusive")
+    g.lineWidth = 0.8; g.strokeStyle = 'rgba(11,7,9,.55)';
     for (const pass of [1, 0]) for (const t of list) {   // the collected ones first, under the ones still to find
       if (!showTag[t.w] || +tagFound(t) !== pass) continue;
-      const x = sx(t.x), y = sy(t.z); if (x < -24 || y < -12 || x > W + 24 || y > H + 12) continue;
+      const x = sx(t.x), y = sy(t.z); if (x < -6 || y < -6 || x > W + 6 || y > H + 6) continue;
       if (sel && sel.tag === t) continue;   // the chosen one hops on its own canvas (drawSel)
-      if (near) { drawIcon(g, t.w ? 'tag8' : 'tagS', x, y, r, { found: !!pass }); continue; }
-      g.globalAlpha = pass ? 0.5 : 1; g.fillStyle = pass ? '#9d9499' : ICON_COLOR[t.w ? 'tag8' : 'tagS'];
-      g.beginPath(); g.arc(x, y, pass ? 2.2 : 2.8, 0, 7); g.fill(); g.lineWidth = 1; g.strokeStyle = '#0b0709'; g.stroke(); g.globalAlpha = 1;
+      g.globalAlpha = pass ? 0.45 : 1; g.fillStyle = pass ? '#9d9499' : ICON_COLOR[t.w ? 'tag8' : 'tagS'];
+      g.beginPath(); g.arc(x, y, pass ? r * 0.8 : r, 0, 7); g.fill(); g.stroke();
     }
+    g.globalAlpha = 1;
   }
   function pickTag(px, py, thr) {   // close up only: from afar the dots would take the taps meant for the places
     if (k < TAG_K || (!showTag[0] && !showTag[1])) return null;
