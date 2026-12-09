@@ -123,6 +123,7 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | Path (`ryox-path`) | RyoX | MP3 from the album "If you can't put your feelings into words, then we'll say goodbye", sent by the artist for Palermo Drive on 7 December 2026 (also the music of the Aggiornamento #2 teaser) |
 | Portrait (`alex-vecchietti-portrait`) | Alex Vecchietti (written by Alex Vecchietti, from the album OBLIO, Retro Reverb Records, 2025) | MP3 sent by the artist for Palermo Drive, with his permission by email, on 8 December 2026 |
 | Amunì (`gavriel-silencio-amuni`) | Gavriel Silencio | WAV file offered and sent by the artist for Palermo Drive on Instagram, on 8 December 2026 (he chose it out of the two he sent) |
+| Bella come Palermo (`robson-de-almeida-bella-come-palermo`) | Robson De Almeida | MP3 sent for Palermo Drive by Valerio Frosini of the About Music hip hop collective, by email on 9 December 2026; he chose this one of the two ("Puoi mettere bella come Palermo") |
 
 ## Cassette (The Sicilian Wanderer)
 
