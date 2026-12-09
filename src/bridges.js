@@ -510,6 +510,9 @@ export function registerStructs(d, key) {
     if (NO_BRIDGE.has(rec.id)) { grounded(rec, key); continue; }
     // a footway underpass is a short tunnel that cannot get its 5.8 m of cover where the road above lies in a hollow: it would stay an open trench across the road (the sprint's line at Viale Regione, x -2790, z 263) and nobody drives through it
     if (rec.k === 't' && rec.f) continue;
+    // a car park's aisle mapped as a tunnel (service=parking_aisle): it runs inside the garage under a piazza and surfaces nowhere that the map shows, but drawn as a road it was dipped 7 m and
+    // given a cutting with its walls and ramps across the Piazza Vittorio Emanuele Orlando (way 288643770, 'accesso parking sotterraneo', x -790 to -890, z -380 to -410), beside the one real underpass (Corso Alberto Amedeo). The owner, 9 Dec 2026
+    if (rec.k === 't' && /parking|parcheggio/i.test(rec.n || '')) continue;
     // a short tunnel mapped under a bridge whose road below was put in a trench (tools/bridge_profiles.py, md 'T'): the trench and the bridge's deck are that underpass already. Drawn as well, the
     // tunnel laid its own road, walls and portal at street level across the trench (Via Crispi under Piazza Tredici Vittime: a block in the cutting, sky through the gaps beside it)
     if (rec.k === 't' && underDeck(rec, list)) continue;

@@ -67,13 +67,17 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     S.kerb += (kt - S.kerb) * Math.min(1, 12 * dt);
     return g + S.kerb;
   }
+  const SIDE_STEP = 1.2;
   // slope under the axles (kerbs included, for the tilt of the body) and the real ground gradient (for the slope limit)
   const surf = (x, z) => gY(x, z) + (raisedMask(x, z) ? CURB : 0);
   function tilt(sn, cs) {
     const lx = cs, lz = -sn, x = car.x, z = car.z;
     const fA = 1.2, sA = 0.8;
     S.slopeF = (surf(x + sn * fA, z + cs * fA) - surf(x - sn * fA, z - cs * fA)) / (2 * fA);
-    S.side = (surf(x + lx * sA, z + lz * sA) - surf(x - lx * sA, z - lz * sA)) / (2 * sA);
+    // a step of more than SIDE_STEP m within the arm is an edge, not a slope (the rim of a deck, a trench wall: the lapa pressed along a flyover's parapet read the road 13 m below on its outer side, a slope of 8, and
+    // rolled over 80 degrees, half over the railing). Such a sample counts as level with the middle of the body, so the lapa rides flat along an edge instead of leaning off it
+    const mid = surf(x, z), sl = surf(x + lx * sA, z + lz * sA), sr = surf(x - lx * sA, z - lz * sA);
+    S.side = ((Math.abs(sl - mid) > SIDE_STEP ? mid : sl) - (Math.abs(sr - mid) > SIDE_STEP ? mid : sr)) / (2 * sA);
     const gf = (gY(x + sn * fA, z + cs * fA) - gY(x - sn * fA, z - cs * fA)) / (2 * fA);
     const gs = (gY(x + lx * sA, z + lz * sA) - gY(x - lx * sA, z - lz * sA)) / (2 * sA);
     return [gf, gs];
