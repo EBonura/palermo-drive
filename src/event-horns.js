@@ -54,6 +54,7 @@ export function createHornsEvents(X, opts = {}) {
   let ac = null, noise = null;
   const vol = () => Math.max(0.001, 0.55 * (game && game.settings && Number.isFinite(game.settings.volume) ? game.settings.volume : 0.8));   // never 0: an exponential ramp to 0 throws
   function audio() {
+    if (game && game.settings && game.settings.volume <= 0) return null;   // the Options volume at 0: silent, not just very quiet (vol() never reaches 0)
     if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
     try { ac = new AC(); noise = ac.createBuffer(1, ac.sampleRate * 1.2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch (er) { ac = null; }
@@ -62,8 +63,8 @@ export function createHornsEvents(X, opts = {}) {
   function beep() {   // the censor's tone for the two blanks of the bleeped line
     const c = audio(); if (!c) return;
     for (const [at, len] of [[0, 0.16], [0.42, 0.22]]) {
-      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = 'sine'; o.frequency.value = 1000;
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.07, t + 0.01); g.gain.setValueAtTime(0.07, t + len - 0.02); g.gain.linearRampToValueAtTime(0.0001, t + len);
+      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at, bv = 0.13 * vol(); o.type = 'sine'; o.frequency.value = 1000;   // (it ignored the Options volume: 0.07 flat)
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(bv, t + 0.01); g.gain.setValueAtTime(bv, t + len - 0.02); g.gain.linearRampToValueAtTime(0.0001, t + len);
       o.connect(g).connect(c.destination); o.start(t); o.stop(t + len + 0.02);
     }
   }
