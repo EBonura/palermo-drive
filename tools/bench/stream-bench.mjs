@@ -1,0 +1,87 @@
+// The streaming test bench: drives the real vehicle along a long straight route at speed and records how the world streams in (docs: tools/bench/README in the report).
+//   ~/.cache/palermo-drive/stg-wt/tools/release/withbrowser.sh node stream-bench.mjs --route regione_sud_est --out runs/x [options]
+//   --route NAME       a key of routes.json (python3 mkroutes.py makes it from world/tiles): regione_sud_est, liberta, regione_nord_ovest, a29
+//   --speed S          ?speed=S, the game's speed scale (1.5 is the default: the lapa tops out near 45 m/s). The fastest vehicle with nitro is about 61 m/s = --speed 2.05 on the lapa
+//   --nitro            hold nitro
+//   --clock real|fixed real: the game runs on the real clock (streaming is time bound). fixed: the game's clock advances 1/60 s a frame whatever the frame really took
+//   --phone            844x390 touch viewport and ?gfx=low;   default 1280x720
+//   --cpu N            CDP CPU slowdown (4 = a phone)         --net 4g|slow4g|none     CDP network emulation of the tile downloads
+//   --shots            overlay map + a screenshot every 250 ms into <out>/frames/ (perturbs the run: measure without it)
+//   --root DIR         the checkout to serve (default: the one this file lives in, or ../..)
+//   --start S --len L  start the route S metres in, drive L metres
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const arg = (k, d) => { const A = process.argv, i = A.indexOf('--' + k); if (i < 0) return d; const v = A[i + 1]; return v === undefined || v.startsWith('--') ? true : v; };
+const ROOT = path.resolve(arg('root', process.env.PD_ROOT || path.resolve(HERE, '../..')));
+const OUT = path.resolve(arg('out', path.join(HERE, 'runs', String(arg('route', 'regione_sud_est')) + '-' + Date.now())));
+fs.mkdirSync(OUT, { recursive: true });
+const { startServer } = await import(path.join(ROOT, 'tools/build/serve.mjs'));
+const puppeteer = createRequire(path.join(ROOT, 'tools/build/package.json'))('puppeteer-core');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+const routes = JSON.parse(fs.readFileSync(path.join(HERE, 'routes.json'), 'utf8'));
+const R = routes[arg('route', 'regione_sud_est')]; if (!R) throw new Error('no such route');
+// cut the route
+const startS = +arg('start', 0), lenS = +arg('len', 1e9);
+let pts = [], acc = 0;
+for (let i = 0; i < R.pts.length; i++) {
+  if (i) acc += Math.hypot(R.pts[i][0] - R.pts[i - 1][0], R.pts[i][1] - R.pts[i - 1][1]);
+  if (acc >= startS && acc <= startS + lenS) pts.push(R.pts[i]);
+}
+if (pts.length < 3) pts = R.pts;
+const th0 = Math.atan2(pts[3][0] - pts[0][0], pts[3][1] - pts[0][1]);
+
+const phone = !!arg('phone', false), cpu = +arg('cpu', 1), net = arg('net', 'none'), clock = arg('clock', 'real'), shots = !!arg('shots', false), speed = arg('speed', ''), nitro = !!arg('nitro', false);
+const NETS = { '4g': { latency: 170, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 }, 'slow4g': { latency: 400, downloadThroughput: 1.6e6 / 8, uploadThroughput: 0.75e6 / 8 } };
+
+const srv = await startServer(ROOT);
+const base = `http://127.0.0.1:${srv.port}/`;
+const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] });
+const p = await b.newPage(), errs = [], warns = [];
+await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
+p.on('pageerror', e => errs.push(String(e.message).slice(0, 300)));
+p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 300)); else if (m.type() === 'warning') warns.push(m.text().slice(0, 200)); });
+await p.evaluateOnNewDocument((fixed) => {
+  window.__RN = performance.now.bind(performance); window.__sbFetch = [];
+  const f0 = window.fetch.bind(window);
+  window.fetch = function (u, o) {
+    const url = String(u && u.url || u), isT = /\/tiles\/[-0-9]+_[-0-9]+\.json/.test(url);
+    if (!isT) return f0(u, o);
+    const id = url.match(/tiles\/([-0-9_]+)\.json/)[1], rec = { id, t0: window.__RN(), t1: 0, t2: 0, bytes: 0 }; window.__sbFetch.push(rec);
+    return f0(u, o).then(r => { rec.t1 = window.__RN(); rec.bytes = +r.headers.get('content-length') || 0; const j = r.json.bind(r); r.json = () => j().then(x => { rec.t2 = window.__RN(); return x; }); return r; });
+  };
+  if (fixed) { let vt = 0, last = -1; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => raf(ts => { if (ts !== last) { last = ts; vt += 1000 / 60; } cb(vt); }); }   // one virtual 1/60 s per real frame, shared by every callback of that frame
+}, clock === 'fixed');
+const url = base + `?help=0&debug&play&p2p=off&rec${phone ? '&gfx=low' : ''}${speed ? '&speed=' + speed : ''}&at=${Math.round(pts[0][0])},${Math.round(pts[0][1])},${th0.toFixed(4)}`;
+console.log('goto', url);
+await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
+await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.__missions && window.game.world.manifest, { timeout: 240000, polling: 250 });
+// settled at the start: the tile under the car at full detail with its buildings and props, nothing pending
+await p.waitForFunction(() => { const G = window.game, W = G.world, t = W.tiles.get((Math.floor(G.car.x / 500) + 200) * 1000 + Math.floor(G.car.z / 500) + 200); return t && t.lod === 2 && t.parts.bldFull && W.visiblePending() === 0; }, { timeout: 120000, polling: 300 }).catch(() => console.log('start not settled, going anyway'));
+await wait(4000);
+const info0 = await p.evaluate(() => ({ x: window.game.car.x, z: window.game.car.z, th: window.game.car.th, stats: window.game.world.stats() }));
+console.log('settled at', Math.round(info0.x), Math.round(info0.z), 'th', info0.th.toFixed(2), 'tiles', info0.stats.lod2 + '/' + info0.stats.lod1 + '/' + info0.stats.lod0);
+await p.addScriptTag({ content: fs.readFileSync(path.join(HERE, 'page.js'), 'utf8') });
+const cdp = await p.createCDPSession();
+if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
+if (net !== 'none' && NETS[net]) { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, ...NETS[net] }); }
+// hands off the other systems that could stop the car
+await p.evaluate((route, nitro, overlay) => { window.__sb.start({ route, vmax: 99, nitro, overlay, maxMs: 300000 }); }, pts, nitro, shots);
+const t0 = Date.now(); let n = 0; fs.mkdirSync(path.join(OUT, 'frames'), { recursive: true });
+for (;;) {
+  const done = await p.evaluate(() => window.__sb.done);
+  if (done || Date.now() - t0 > 330000) break;
+  if (shots) { await p.screenshot({ path: path.join(OUT, 'frames', String(n++).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 55 }); await wait(150); } else await wait(1000);
+}
+const res = await p.evaluate(() => window.__sb.result());
+let rec = null; try { rec = await p.evaluate(() => { const a = window.__pdRec; if (!a) return null; a.stop(); const r = a.analyse(); return { summary: r.summary, stutters: (r.stutters || []).slice(0, 60) }; }); } catch (e) { rec = { error: String(e).slice(0, 200) }; }
+const world = await p.evaluate(() => window.game.world.stats());
+const meta = { route: arg('route', 'regione_sud_est'), phone, cpu, net, clock, speed, nitro, shots, routeLen: Math.round(R.len), driven: pts.length, errors: errs.slice(0, 20), warnings: warns.length, world, wallSeconds: (Date.now() - t0) / 1000, tag: String(arg('tag', '')) };
+fs.writeFileSync(path.join(OUT, 'timeline.json'), JSON.stringify({ meta, ...res, rec }));
+console.log('done:', res.why, 'vmax', (res.vmaxSeen * 3.6).toFixed(0), 'km/h, frames', res.frames.length, 'errors', errs.length, '->', OUT);
+await b.close(); srv.server.close();
+process.exit(0);

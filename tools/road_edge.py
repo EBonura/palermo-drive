@@ -169,7 +169,10 @@ def patch(src, i, j):
         return None, stats
     Rz2 = U([D(Rz, fill), band])
     P2 = D(P, fill, band)
-    A2 = poly_only(shapely.make_valid(A2.buffer(0.02, join_style=2).buffer(-0.02, join_style=2)))
+    # the out-and-in buffer cleans slivers, but on a big or awkward asphalt it can collapse the whole geometry to nothing (the Viale Regione Siciliana tiles -8_-9 and -11_-16 came out
+    # with no asphalt at all, 150 polygons gone, and their roads were not drawn): keep the unbuffered asphalt unless the cleaned one is about as large
+    A2c = poly_only(shapely.make_valid(A2.buffer(0.02, join_style=2).buffer(-0.02, join_style=2)))
+    A2 = A2c if A2c.area >= 0.98 * A2.area else poly_only(shapely.make_valid(A2))
     A2, Rz2, P2 = (poly_only(shapely.make_valid(I(g, R).simplify(SIMPLIFY))) for g in (A2, Rz2, P2))
     Rz2, P2 = poly_only(D(Rz2, A2)), poly_only(D(P2, A2, Rz2))
 
@@ -184,6 +187,8 @@ def patch(src, i, j):
                     g = shapely.segmentize(g, DENSIFY)
                     curbs.append([round(c, 1) for pt in g.coords for c in pt[:2]])
 
+    if A.area > 100 and I(A2, tile).area < 0.8 * I(A, tile).area:   # never trade a tile's asphalt for less than 80 % of it: leave the tile as it was
+        return None, dict(stats, refused="asphalt %d -> %d m2" % (I(A, tile).area, I(A2, tile).area))
     for n, g in (("asphalt", A2), ("raised", Rz2), ("paving", P2)):
         cells = chunked(I(g, tile), tx0, tz0) if not g.is_empty else []
         if cells or n in st:
