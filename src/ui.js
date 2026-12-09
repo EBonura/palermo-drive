@@ -5,7 +5,7 @@
 // Change game.settings ({ volume: 0..1,
 // units: 'kmh'|'mph', camera: 0..5 }) and then call applySettings().
 //
-// Everything is created from JS (styles in ui.css). Debug/test links: ?ui=menu|options|credits|spots
+// Everything is created from JS (styles in ui.css). Debug/test links: ?ui=menu|options|credits|support|spots
 // opens that screen (?ui=missions the Missioni list, ?ui=none hides the shell, ?rs=PX pre-scrolls the credits), ?play&ui=pause opens the side menu (?ui=collections the Collezioni
 // card, ?ui=start the picker, &view=list its list), ?tt=SECONDS shifts the title flyover, ?lang=en|it, ?ui=garage (with ?fakeliv to stub vehicle.LIVERIES),
 // ?fakeevents stubs missions.events() with a few pins (and ?fakeprogress the progress calls, the Cassette list too) until the events work lands.
@@ -26,7 +26,7 @@ import { getLang, setLang } from './lang.js';   // the one language at a time (s
 import { sfx } from './sfx.js';
 import { STATIONS } from './radio.js';   // the radio's stations, for the Options row
 import { eur } from './money.js';
-import { setupPress, pressBlocker } from './press.js';   // every press shows it was taken (src/press.js)   // one way to write money (src/money.js)
+import { setupPress, pressBlocker, echo } from './press.js';   // every press shows it was taken (src/press.js)   // one way to write money (src/money.js)
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
@@ -46,6 +46,13 @@ const S = {
   welFermo: ['Ogni quaittiari talìa: si fai truappu buiḍḍiellu ti fannu u fiermu e ti futtinu i pìcciuli. Quannu parti a barra, sutta u nomu, in avutu a destra, niesci rû quaittiari prima ca finisci.', 'Every quarter is watching: cause too much chaos and you get stopped and robbed. When a bar starts under its name, top right, leave the quarter before it runs out.'], welGo: ['Parti', 'Drive'], welNeedName: ['Scrivi un nomu pi guidari online, o metti Offline.', 'Type a name to drive online, or pick Offline.'], welEarn: ['Guadagni euro cu i missioni pâ città, e ti sblocchi mezzi, vernici e pezzi.', 'Earn euros from missions around town to unlock rides, paint and parts.'],
   options: ['Opzioni', 'Options'],
   credits: ['Crediti', 'Credits'],
+  // the support screen (the owner, 9 Dec 2026, after the Instagram poll on donations): what a donation is and is not, then the link to Buy Me a Coffee. The words are the owner's own
+  supEntry: ['Vuoi supportare il progetto?', 'Want to support the project?'], supTitle: ['Vuoi supportare il progetto?', 'Want to support the project?'],
+  sup1: ['Palermo Drive è e rimarrà sempre gratuito e open source.', 'Palermo Drive is and will always be free and open source.'],
+  sup2: ['Le donazioni non comprano niente: niente pubblicità, niente “ti do i soldi e mi aggiungi”. Il gioco è aperto a chiunque.', 'Donations don’t buy anything: no ads, no “I pay you and you add me in”. The game is open to everyone.'],
+  sup3: ['Tenerlo online mi costa circa 80 € l’anno e li metto di tasca mia senza problemi.', 'Keeping it online costs me about 80 € a year, and I’m happy to pay that myself.'],
+  sup4: ['Le donazioni non velocizzano lo sviluppo: è il tempo per lavorarci che manca, non i picciuli.', 'Donations won’t speed up development: what’s missing is time to work on it, not money.'],
+  supThanks: ['È solo un modo per dire grazie e darmi la carica. Se ti va, offrimi un caffè.', 'It’s just a way to say thanks and keep me going. If you feel like it, buy me a coffee.'], supOk: ['Ho capito', 'Got it'],
   hubGo: ['Amunì', 'Drive'],
   back: ['Arrieri', 'Back'],
   menu: ['Menu', 'Menu'],
@@ -390,11 +397,13 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   const IG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>';
   const igLink = (h, k) => `<a class="pd-ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer"><b>@${h}</b><small data-k="${k}"></small></a>`;
   const igHandle = h => `<a href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer">${IG}@${h}</a>`;   // the menu's neon handles
+  const COFFEE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3"/></svg>';
   const NOTE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.2l12-2.2v13.5a3 3 0 1 1-2-2.83V7.4L9 8.87z"/></svg>';
   // the main menu in the live game's format (owner, 5 Dec 2026): the logo and the call to Palermo's musicians on the left, the big buttons stacked on the right
   // (Amunì, Garage and Missioni with their counts, Autista), Opzioni and Crediti small under them, then the language
   mk('menu', '', `<div class="pd-hmoney"></div><div class="pd-mbody"><div class="pd-mleft"><div class="pd-hlogo pd-logo">${logoSVG('m')}${SPLASH}</div>
-      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a></div></div>
+      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a>
+        <button class="pd-msup" data-nav data-do="support" type="button">${COFFEE}<span data-k="supEntry"></span></button></div></div>
     <nav class="pd-menu">
       <button class="pd-btn drive go" data-nav data-do="drive" type="button" style="font-size:clamp(22px,calc(var(--vh, 1vh) * 5.4),34px)">${two('hubGo')}${CHEV}</button>
       <button class="pd-btn gar" data-nav data-do="garage" data-garage type="button">${two('garageName')}<small class="pd-bcount"></small>${CHEV}</button>
@@ -487,6 +496,18 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // credits
   mk('credits', '', `<div class="pd-roll"><div class="pd-rollin"></div></div>
     <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>`);
+  // support: what a donation is and is not, and "Ho capito" as a real link to Buy Me a Coffee. A link and not a button that calls window.open: a tab opened from pointerdown is
+  // refused as a popup by Safari on iOS (and by Chrome on Android, where touch activation starts at the lift), a link is never refused. It echoes on pointerdown like the other buttons.
+  mk('support', '', `<div class="pd-card pd-sup">
+      <h2 class="pd-h" data-k="supTitle" data-two></h2>
+      <div class="pd-supbody"><ul class="pd-suplist">${[1, 2, 3, 4].map(n => `<li data-k="sup${n}"></li>`).join('')}</ul><p class="pd-supthanks" data-k="supThanks"></p></div>
+      <div class="pd-actions"><a class="pd-btn sm pd-hot pd-supgo" data-nav href="https://buymeacoffee.com/bonniestudios" target="_blank" rel="noopener noreferrer">${two('supOk')}</a>
+        <button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
+    </div>`);
+  { const go = screens.support.querySelector('.pd-supgo');
+    go.addEventListener('pointerdown', e => { if (e.button === 0) { echo(go); sfx('tick'); } });
+    go.addEventListener('click', e => { if (!e.detail) sfx('tick'); });   // from the keys or the pad (no pointerdown): the sound here, the ring comes from src/press.js
+    pressBlocker(e => e.detail > 0 && go.contains(e.target)); }   // a mouse or touch click already had its ring on the press
   // The one menu (the owner, 4 Dec 2026): the same bar of tabs from the main menu and in the pause, over the same screens. Map and Riprendi only in the pause.
   const HUB = [['missions', 'missions', '<path d="M5 3v18M5 4h13l-3 4 3 4H5"/>'], ['garage', 'garageName', '<path d="M3 11l9-7 9 7v9H3zM7 20v-6h10v6"/>'], ['welDriver', 'hubDriver', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>'],
     ['map', 'hubMap', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'], ['options', 'options', '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>']];
@@ -919,6 +940,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
         return enterGarage();
       }
       case 'credits': return go('credits', { push: true });
+      case 'support': return go('support', { push: true });
       case 'garage': return enterGarage();
       case 'collections': return go('collections', { push: true });
       case 'missions': return go('missions', { push: true });
@@ -1674,8 +1696,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (want === 'controls') setTimeout(() => { openPause(); showControls(); }, 50);
   } else {
     syncState();
-    go(['menu', 'options', 'credits', 'garage', 'start', 'missions', 'welcome'].includes(want) ? want : want === 'none' ? null : 'title');
-    if (want === 'options' || want === 'credits' || want === 'garage' || want === 'start' || want === 'missions' || want === 'welcome') stack = ['menu'];
+    go(['menu', 'options', 'credits', 'support', 'garage', 'start', 'missions', 'welcome'].includes(want) ? want : want === 'none' ? null : 'title');
+    if (want === 'options' || want === 'credits' || want === 'support' || want === 'garage' || want === 'start' || want === 'missions' || want === 'welcome') stack = ['menu'];
   }
   lastState = game.state;
   requestAnimationFrame(tick);
