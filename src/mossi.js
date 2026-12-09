@@ -23,11 +23,12 @@ export const DESC = {
   sfuttuta: ['U sfutti davanti a tutti.', 'Mock him in front of everyone.'],
   clacsonata: ['U clacson rô tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
   quasiatta: ['Mi liavu a scaippa e ti tiru a quasiatta: a so prossima botta è cchiù moḍḍa.', 'Shoe off, sock thrown: the stink makes his next hit softer.'],
+  unghiu: ['Taggha faccia cu l’unghiu ru piari: un caucio ri pieri nudu, forti.', 'A barefoot high kick across the face: one big hit.'],
   rifiatu: ['Na lattina e torni comu novu: +6 panza, +2 ciatu.', 'A can and you are good as new: +6 patience, +2 breath.'],
 };
 // how a move is unlocked (none: from the start). The only unlocks are moves, bought here with euros (the owner, 7 Dec 2026); s: the card's tag
 export const UNLOCK = {
-  timpesta: { eur: 60 }, taliata: { eur: 30 }, sfuttuta: { eur: 30 }, abbanniata: { eur: 60 }, rifiatu: { eur: 40 }, quasiatta: { eur: 40 },
+  timpesta: { eur: 60 }, taliata: { eur: 30 }, sfuttuta: { eur: 30 }, abbanniata: { eur: 60 }, rifiatu: { eur: 40 }, quasiatta: { eur: 40 }, unghiu: { eur: 50 },
 };
 const BOUGHT = 'pd.sfida.bought';
 export const bought = () => { const b = get(BOUGHT, []); return Array.isArray(b) ? b : []; };

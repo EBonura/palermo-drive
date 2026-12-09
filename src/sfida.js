@@ -294,6 +294,18 @@ function art() {
     g.save(); path(); g.clip(); g.fillStyle = '#b9ad98'; g.fillRect(0, 50, 64, 14); g.fillRect(46, 40, 18, 24); g.fillStyle = '#e8559a'; g.fillRect(20, 11, 20, 4); g.fillStyle = '#4a8fd8'; g.fillRect(20, 18, 20, 4); g.restore();
     path(); g.lineWidth = 3; g.strokeStyle = '#3a3330'; g.stroke();
   });
+  ART.foot = canvasTex(64, 64, (g) => {   // a bare foot seen from the side (the toenail kick): heel on the left, toes on the right, a long sharp nail on the big toe
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const path = () => { g.beginPath(); g.moveTo(10, 8); g.lineTo(24, 8); g.lineTo(26, 30); g.quadraticCurveTo(34, 34, 48, 36); g.quadraticCurveTo(56, 37, 56, 44); g.quadraticCurveTo(56, 50, 48, 50); g.lineTo(18, 50); g.quadraticCurveTo(6, 50, 8, 38); g.closePath(); };
+    path(); g.fillStyle = '#d9a37a'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#3a2a20'; g.stroke();
+    g.fillStyle = '#b7805c'; g.fillRect(12, 46, 40, 4);   // the sole's shadow
+    g.beginPath(); g.moveTo(52, 37); g.lineTo(62, 33); g.lineTo(55, 42); g.closePath(); g.fillStyle = '#f4ecd8'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#3a2a20'; g.stroke();   // the nail
+  });
+  ART.slash = canvasTex(64, 64, (g, w) => {   // the cut the nail leaves in the air: a thin white crescent with a red edge
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(230,40,60,.9)'; g.lineWidth = 7; g.beginPath(); g.arc(w / 2, w / 2 + 14, 26, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3; g.beginPath(); g.arc(w / 2, w / 2 + 14, 26, Math.PI * 1.12, Math.PI * 1.88); g.stroke();
+  });
   ART.stink = canvasTex(64, 64, (g, w) => {   // the stink: a green puff with a wavy line through it
     const r = g.createRadialGradient(w / 2, w / 2, 3, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(160,200,70,.85)'); r.addColorStop(1, 'rgba(120,160,50,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w);
     g.strokeStyle = 'rgba(70,95,25,.9)'; g.lineWidth = 3; g.beginPath(); for (let x = 14; x <= 50; x += 2) g.lineTo(x, 32 + Math.sin(x / 4) * 5); g.stroke();
@@ -887,7 +899,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     setTurn(mine ? 'you' : 'foe', mine ? nm(mv) : `${foeName(ev.foe)} · ${nm(mv)}`);
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
-    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow }[mv.kind] || playShout)(ev); };
+    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick }[mv.kind] || playShout)(ev); };
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
     if (mine) return later(0.3, () => S && windUp(ev, S.pvp ? () => { pvpHit(ev); go(); } : go));   // PvP: the hit goes over once charged   // your hits charge: tap as fast as you can (the owner, 7 Dec 2026)
     // their hit: tap as fast as you can to block it, the same bar as your own charge (the owner, 8 Dec 2026: the timed block "is not intuitive"). It runs from the warning;
@@ -1036,6 +1048,29 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     });
     later(1.25, () => S && tw(o, 'f', 0, 0.3));
     later(1.9, () => done(ev));
+  }
+  // the toenail kick (the owner's move, 9 Dec 2026): the kicker runs in, jumps leaning back and swings a bare foot across the face; the nail leaves a cut in the air and he reels
+  function playKick(ev) {
+    const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk), od = animOf(def), a = chest(atk), ln = MOVES[ev.move].line, A = art();
+    const dist = gap(atk, def) - REACH - 0.25, p0 = posOf(atk), tilt = mine ? -1 : 1;
+    shout(a.x, a.y + 0.8, a.z, ln ? T(ln[0], ln[1]) : T('Talìa ccà!', 'Look here!'));
+    for (let i = 0; i < 2; i++) later(i * 0.14, () => { if (!S) return; hop(o, 0.14, 0.12); o.roll = (i % 2 ? 1 : -1) * 0.15; });   // the shoe kicked off, on one foot
+    later(0.3, () => { if (!S) return; o.roll = 0; play('sf-dash', 0.8); o.run = 1; tw(o, 'f', dist, 0.24, k => k * (2 - k)); dust(p0.x, p0.z, 3); });
+    later(0.54, () => {   // the jump, leaning back, and the foot comes round
+      if (!S) return; o.run = 0; hop(o, 0.55, 0.42); o.roll = tilt * 0.55; tw(o, 'roll', 0, 0.5);
+      const p = chest(atk), q = chest(def), dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, sx = -dz / l, sz = dx / l, d = 0.22, y = q.y + 0.35;
+      spawn(A.foot, { x: q.x - sx * 0.7 - dx / l * 0.15, y: y - 0.15, z: q.z - sz * 0.7 - dz / l * 0.15, s0: 0.6, s1: 0.6, life: d, vx: sx * 1.4 / d, vy: 0.5, vz: sz * 1.4 / d, add: false, solid: true, rot: tilt * 0.3, spin: -tilt * 3 });
+      play('swish', 1);
+    });
+    later(0.65, () => {
+      if (!S) return; impact(def, 0, ev, true);
+      const q = chest(def); spawn(A.slash, { x: q.x, y: q.y + 0.35, z: q.z, s0: 0.9, s1: 1.3, life: 0.45, op: 0.95, rot: tilt * 0.35 });
+      S.trauma = Math.min(1, S.trauma + 0.25);
+      for (let i = 0; i < 6; i++) later(0.06 + i * 0.07, () => { if (S) od.roll = (i % 2 ? 1 : -1) * 0.2; });
+      later(0.5, () => { if (S) od.roll = 0; });
+    });
+    later(1.15, () => { if (!S) return; tw(o, 'f', 0, 0.42); hop(o, 0.45, 0.42); later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); }); });
+    later(1.85, () => done(ev));
   }
   // the horn (Clacsonata): your parked ride blasts, rings of sound roll from it over every foe
   function playHorn(ev) {
