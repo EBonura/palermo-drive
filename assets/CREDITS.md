@@ -215,6 +215,7 @@ Music from Palermo. Re-encoded for the web and loudness normalised.
 | Nemmeno Un Secondo | Tina Scarlet |  | WAV file sent by email |
 | Path | RyoX |  | MP3 sent by the artist |
 | Portrait | Alex Vecchietti |  | MP3 sent by the artist |
+| Amunì | Gavriel Silencio |  | WAV file sent by the artist |
 | Reggaeby | Shakalab feat. Sud Sound System (prod. Haz) |  | Chosen by the crew for the game |
 
 ## The Sicilian Wanderer
