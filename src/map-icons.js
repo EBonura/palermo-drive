@@ -11,6 +11,7 @@
 //   diamond         something to pick up during a job (in the job's colour)
 //   target          where to go now (in the job's colour)
 //   cross           a SUCA tag to spray
+//   word chip       a SUCA or 800A wall tag on the big map (tagS, tag8): a wide chip with the word on it, grey and faint once collected
 //   ring            another player
 //   cassette        a tape (grey and faint once collected)
 //   tree            a memorial tree: the Albero Falcone and the D'Amelio olive (src/albero-falcone.js), sage green, quiet
@@ -24,7 +25,7 @@ const INK = '#0b0709';
 export const ICON_COLOR = {
   fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',
   granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d', sciarpi: '#f29ac0', memorial: '#8fbf8a', stele: '#c8c2b4', school: '#6aaee8',
-  pickup: '#ffd24a', target: '#e8559a', waypoint: '#ffc93c', suca: '#ff4fd8', player: '#00e1ff', tape: '#ffb347',
+  pickup: '#ffd24a', target: '#e8559a', waypoint: '#ffc93c', suca: '#ff4fd8', tagS: '#ff4fd8', tag8: '#c8ff3d', player: '#00e1ff', tape: '#ffb347',
 };
 const SQUARE = new Set(['food', 'pub', 'granita', 'grill', 'manci', 'tour', 'sciarpi']);
 
@@ -67,6 +68,10 @@ export function drawIcon(g, kind, x, y, r, o = {}) {
     g.beginPath(); g.rect(-12, -8, 24, 16); g.fill(); g.stroke();
     g.fillStyle = o.found ? '#e6e1dc' : '#fff3d6'; g.fillRect(-9.5, -5.5, 19, 5);
     g.fillStyle = INK; for (const d of [-1, 1]) { g.beginPath(); g.arc(d * 5.3, 3.2, 2.6, 0, 7); g.fill(); }
+  } else if (kind === 'tagS' || kind === 'tag8') {   // the wall tags on the big map (src/startmap.js): the word itself on a wide chip
+    if (o.found) { g.globalAlpha *= 0.55; g.fillStyle = '#b4acb1'; }
+    g.beginPath(); rrect(g, -17, -8.5, 34, 17, 3); g.fill(); g.stroke();
+    g.fillStyle = INK; g.font = "700 13px 'Barlow Condensed', system-ui, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(kind === 'tagS' ? 'SUCA' : '800A', 0, 1);
   } else if (kind === 'suca') {
     g.beginPath(); g.moveTo(-9, -9); g.lineTo(9, 9); g.moveTo(9, -9); g.lineTo(-9, 9); g.lineCap = 'round';
     g.lineWidth = Math.max(8, 4.5 / s); g.stroke(); g.strokeStyle = col; g.lineWidth = Math.max(4, 2.2 / s); g.stroke();

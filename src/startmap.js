@@ -15,13 +15,16 @@
 
 import { drawIcon, ICON_COLOR } from './map-icons.js';   // the same icons as the minimap
 import { vp } from './viewport.js';
-import { zoneOutline, trouble, TUNE } from './danger.js';   // the quarter that has its eyes on you, filled (the same as on the minimap)
+import { zoneOutline, trouble, TUNE } from './danger.js';
+import { SUCA_TAGS } from './suca-tags.js';   // the 800 wall tags (src/suca.js), shown on demand   // the quarter that has its eyes on you, filled (the same as on the minimap)
 const ASSET = new URL('../assets/ui/startmap.json', import.meta.url).href;
 const CELL = 1000;                     // metres per road/area cell
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const OPEN_SPAN = 6000;               // metres across the shorter side of the map when it opens
 const K_MAX = 1.4;                     // px per metre at full zoom (a street is wide)
 const EV_KEY = 'palermoDrive.mapEvents';
+const TAG_KEY = 'palermoDrive.mapTags';   // which of the wall tags the map shows: [SUCA, 800A] (the owner, 8 Dec 2026: an option, the SUCA ones hidden on their own)
+const TAG_K = 0.3;   // map scale (px per metre) from which a tag is drawn as its word and can be tapped; further out a dot
 const VIEW_KEY = 'palermoDrive.mapView';   // where the map was looking and how close, so it opens there again (the owner, 6 Dec 2026: no reset on every opening)
 
 const L = {
@@ -33,12 +36,13 @@ const L = {
   zin: ['Cchiù ranni', 'Zoom in'], zout: ['Cchiù nicu', 'Zoom out'],
   drive: ['Pòrtami ḍḍà', 'Take me there'], unpin: ['Lassa u puntu', 'Remove pin'], mine: ['Puntu signatu', 'Your pin'],
   hintPad: ['Levetta sinistra: muovi · destra: puntaturi · A: clicca o metti u puntu · LT e RT: zoom · X: eventi · Y: lista', 'Left stick: pan · right stick: pointer · A: click or drop a pin · LT and RT: zoom · X: events · Y: list'],
+  tagS: ['Scrittu SUCA', 'SUCA tag'], tag8: ['Scrittu 800A', '800A tag'], tagGot: ['Pigghiatu', 'Collected'], tagNew: ['Ancora a pigghiari', 'Not collected yet'],   // DRAFTS (Cademia Siciliana check)
   hint: ['Frecci: muovi · + e −: zoom · Tab: puasti · E: eventi · P: puntu · L: lista', 'Arrows: pan · + and −: zoom · Tab: places · E: events · P: pin · L: list'],
 };
 const KIND = ICON_COLOR;
 const SCHOOL_K = 0.12;                 // px per metre from which the schools show (the zoom at which the places get their names)
 const THING = new Set(['granita', 'grill', 'manci', 'shrine', 'friend', 'carro', 'arrotino', 'memorial', 'stele', 'school']);   // the minimap's markers that stay where they are: they are on this map too
-const LEGEND = ['spot', 'fare', 'urgent', 'food', 'pub', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'carro', 'granita', 'grill', 'manci', 'tour', 'sciarpi', 'shrine', 'memorial', 'stele', 'friend', 'arrotino', 'tape', 'tapeGot', 'player'];
+const LEGEND = ['spot', 'fare', 'urgent', 'food', 'pub', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'carro', 'granita', 'grill', 'manci', 'tour', 'sciarpi', 'shrine', 'memorial', 'stele', 'friend', 'arrotino', 'tape', 'tapeGot', 'tagS', 'tag8', 'player'];
 
 // palette: warm paper land, pale sea, rosanero only for the pins and the major roads
 const C = {
@@ -47,10 +51,11 @@ const C = {
   roadA: ['#e8559a', '#ffe2ef'], roadB: ['#cdb98f', '#fffdf6'], roadC: ['#ddd0b2', '#ffffff'],
 };
 
-export function createStartMap({ host, world, D, spots, quarters, getLang, getCar, getEvents, getPlayers, getTapes, getMarkers, onStart, onDrive, pin }) {   // pin: the player's own pin (src/map-pin.js), onDrive(x, z, name): Pòrtami ddà; both only in a game (getCar() set), never on the title's start picker
+export function createStartMap({ host, world, D, spots, quarters, getLang, getCar, getEvents, getPlayers, getTapes, getMarkers, getTagFound, onStart, onDrive, pin }) {   // getTagFound(id): whether a wall tag is collected (src/suca.js has)   // pin: the player's own pin (src/map-pin.js), onDrive(x, z, name): Pòrtami ddà; both only in a game (getCar() set), never on the title's start picker
   host.innerHTML = `<canvas class="pd-mp-cv" aria-hidden="true"></canvas><canvas class="pd-mp-sel" aria-hidden="true" style="display:none"></canvas>
     <div class="pd-mp-bar"><button class="pd-mp-ev" type="button" data-nav data-map="events" aria-pressed="true"><i class="pdk" data-k="X"></i><i class="pd-mp-dot"></i><span data-t="events"></span></button><button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button><span class="pd-mp-tools"><button class="pd-mp-btn" type="button" data-nav data-map="zout" data-t="zout" data-a="1"><i class="pdk" data-k="LT"></i><b>&minus;</b></button><button class="pd-mp-btn" type="button" data-nav data-map="zin" data-t="zin" data-a="1"><i class="pdk" data-k="RT"></i><b>+</b></button></span></div>
     <div class="pd-mp-leg" hidden></div>
+    <div class="pd-mp-tags"><button class="pd-mp-tg" type="button" data-nav data-tag="0" aria-pressed="false"><i></i><b>SUCA</b><small></small></button><button class="pd-mp-tg" type="button" data-nav data-tag="1" aria-pressed="false"><i></i><b>800A</b><small></small></button></div>
     <div class="pd-mp-pop" hidden><div class="pd-mp-pt"></div><div class="pd-mp-ps"></div>
       <button class="pd-btn sm drive pd-mp-b1" type="button" data-nav data-do="mapdrive"><span class="pd-in"><i class="pd-mp-ic"></i><span class="pd-l1"></span></span></button>
       <button class="pd-btn sm drive pd-mp-b2" type="button" data-nav data-do="mapgo"><span class="pd-in"><i class="pd-mp-ic"></i><span class="pd-l1"></span></span></button></div>
@@ -76,6 +81,8 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   let playersT = 0, W = 0, H = 0, dpr = 1, k = 0.03, vx = 0, vz = 0, kMin = 0.01, shown = false, dirty = false, raf = 0;
   let sel = null, events = [], showEvents = true, evTick = 0, popW = 0, popH = 0, ptrKind = 'mouse';
   try { showEvents = localStorage.getItem(EV_KEY) !== '0'; } catch (e) { /* private mode */ }
+  const showTag = [false, false];   // off until asked for: 800 of them
+  try { const v = JSON.parse(localStorage.getItem(TAG_KEY) || '[]'); showTag[0] = v[0] === 1; showTag[1] = v[1] === 1; } catch (e) { /* private mode */ }
   const pins = []; // reused: { x, z, kind: 'spot'|'event', ref }
   let M = null, landPath = null, terrain = null, terrainJob = null, built = null, data = null, loading = false, bldPath = null, haveBld = false;
   const roads = { a: null, b: null, c: null }, areas = {};
@@ -293,6 +300,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       for (const q of quarters) { const x = sx(q.x), y = sy(q.z); if (x < -40 || y < -10 || x > W + 40 || y > H + 10) continue; text(q.name.toUpperCase(), x, y, size, 600, '#8a7660'); }
       g.restore();
     }
+    drawTags();
     drawPins();
     drawThings();
     drawPinLabels();
@@ -373,6 +381,44 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     for (const t of things) { if (t.icon === 'school' && k < SCHOOL_K) continue; const d = (sx(t.x) - px) ** 2 + (sy(t.z) - py) ** 2; if (d <= bd) { bd = d; best = t; } }
     return best;
   }
+  // ---------- the wall tags (src/suca.js): every SUCA and every 800A of the city, each word with its own switch; a dot from afar, the word close up, grey once collected ----------
+  let TAGS = null;   // [{ id, x, z, w }]: w 0 SUCA, 1 800A (the one rare tag shows the word it was baked with, so the map gives nothing away)
+  const tagList = () => TAGS || (TAGS = Object.values(SUCA_TAGS).flatMap(a => a.map(t => ({ id: t[0], x: t[1], z: t[2], w: t[5] ? 1 : 0 }))));
+  const tagFound = t => !!(getTagFound && getTagFound(t.id));
+  const tagsHost = host.querySelector('.pd-mp-tags'), tagBtns = [...tagsHost.querySelectorAll('.pd-mp-tg')];
+  function paintTagBtns() {
+    const n = [0, 0], f = [0, 0];
+    for (const t of tagList()) { n[t.w]++; if (tagFound(t)) f[t.w]++; }
+    tagBtns.forEach((b, i) => { b.setAttribute('aria-pressed', String(showTag[i])); b.querySelector('small').textContent = `${f[i]}/${n[i]}`; });
+  }
+  tagsHost.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-tag]'); if (!b) return;
+    const i = +b.dataset.tag; showTag[i] = !showTag[i];
+    try { localStorage.setItem(TAG_KEY, JSON.stringify(showTag.map(Number))); } catch (err) { /* private mode */ }
+    if (!showTag[i] && sel && sel.tag && sel.tag.w === i) closePop();
+    paintTagBtns(); mark();
+  });
+  function drawTags() {
+    if (!showTag[0] && !showTag[1]) return;
+    const near = k >= TAG_K, r = clamp(7 + k * 6, 8, 11), list = tagList();
+    for (const pass of [1, 0]) for (const t of list) {   // the collected ones first, under the ones still to find
+      if (!showTag[t.w] || +tagFound(t) !== pass) continue;
+      const x = sx(t.x), y = sy(t.z); if (x < -24 || y < -12 || x > W + 24 || y > H + 12) continue;
+      if (sel && sel.tag === t) continue;   // the chosen one hops on its own canvas (drawSel)
+      if (near) { drawIcon(g, t.w ? 'tag8' : 'tagS', x, y, r, { found: !!pass }); continue; }
+      g.globalAlpha = pass ? 0.5 : 1; g.fillStyle = pass ? '#9d9499' : ICON_COLOR[t.w ? 'tag8' : 'tagS'];
+      g.beginPath(); g.arc(x, y, pass ? 2.2 : 2.8, 0, 7); g.fill(); g.lineWidth = 1; g.strokeStyle = '#0b0709'; g.stroke(); g.globalAlpha = 1;
+    }
+  }
+  function pickTag(px, py, thr) {   // close up only: from afar the dots would take the taps meant for the places
+    if (k < TAG_K || (!showTag[0] && !showTag[1])) return null;
+    let best = null, bd = thr * thr;
+    for (const t of tagList()) { if (!showTag[t.w]) continue; const d = (sx(t.x) - px) ** 2 + (sy(t.z) - py) ** 2; if (d <= bd) { bd = d; best = t; } }
+    if (!best) return null;
+    const found = tagFound(best), q = quarterAt(best.x, best.z);
+    return { kind: 'thing', icon: best.w ? 'tag8' : 'tagS', tag: best, found, x: best.x, z: best.z, name: best.w ? '800A' : 'SUCA', sub: L[found ? 'tagGot' : 'tagNew'][li()] + (q ? ' · ' + q : '') };
+  }
+
   // Other players, everybody online (src/online/online.js asks the relay for the roster while this map is open): the ones we hold at their exact place, the others at their 50 m square. Without a roster answer, only the ones we hold. A cyan ring like the minimap's, the name beside it (canvas text only: the names come from strangers).
   function drawPlayers() {
     const list = getPlayers && getPlayers(); if (!list || !list.length) return;
@@ -511,7 +557,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     ptrs.delete(e.pointerId); pinch = 0;
     if (tap && !tap.moved && e.type === 'pointerup' && performance.now() - tap.t < 700) {
       const hit = pick(tap.x, tap.y, ptrKind === 'mouse' ? 18 : 26);
-      const thing = pickThing(tap.x, tap.y, ptrKind === 'mouse' ? 9 : 14);   // a tap right on a tape or a stall is for it, even under a pin's badge; anywhere else near a pin is for the pin
+      const thing = pickThing(tap.x, tap.y, ptrKind === 'mouse' ? 9 : 14) || pickTag(tap.x, tap.y, ptrKind === 'mouse' ? 12 : 16);   // a tap right on a tape or a stall is for it, even under a pin's badge; anywhere else near a pin is for the pin
       const mine = pickMine(tap.x, tap.y, ptrKind === 'mouse' ? 16 : 24);
       if (mine) openPop(mine, false); else if (thing) openPop({ ...thing }, false); else if (hit) openPop(itemOf(hit), false); else if (!closePop()) dropPin(tap.x, tap.y);   // an empty spot: the first tap closes an open popup, the next drops the pin
       if (!legEl.hidden) toggleLegend(false);
@@ -535,7 +581,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       const row = document.createElement('div'), c = document.createElement('canvas'), q = c.getContext('2d'), d = Math.min(3, window.devicePixelRatio || 1);
       c.width = c.height = 26 * d; q.scale(d, d);
       if (kd === 'spot') { q.translate(13, 24); q.scale(0.78, 0.78); q.fillStyle = '#e8559a'; q.fill(PIN); q.lineWidth = 2; q.strokeStyle = '#fff'; q.stroke(PIN); q.fillStyle = '#0b0709'; q.beginPath(); q.arc(0, -17, 3.6, 0, 7); q.fill(); }
-      else drawIcon(q, kd === 'tapeGot' ? 'tape' : kd, 13, 13, kd === 'tape' || kd === 'tapeGot' ? 10 : 9.5, { found: kd === 'tapeGot' });
+      else drawIcon(q, kd === 'tapeGot' ? 'tape' : kd, 13, 13, kd === 'tape' || kd === 'tapeGot' ? 10 : kd === 'tagS' || kd === 'tag8' ? 7.5 : 9.5, { found: kd === 'tapeGot' });
       const t = document.createElement('span'); t.textContent = L[kd][li()]; row.append(c, t); legEl.append(row);
     }
   }
@@ -584,7 +630,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     setHint();
     buildThings(); if (!legEl.hidden) fillLegend();
 
-    if (sel && sel.kind === 'mine') { sel = mineItem(); fillPop(); } else if (sel) { sel = itemOf({ kind: sel.kind, ref: sel.ref, x: sel.x, z: sel.z }); fillPop(); }
+    if (sel && sel.kind === 'mine') { sel = mineItem(); fillPop(); } else if (sel && sel.tag) { sel = { ...sel, sub: L[sel.found ? 'tagGot' : 'tagNew'][li()] + (quarterAt(sel.x, sel.z) ? ' · ' + quarterAt(sel.x, sel.z) : '') }; fillPop(); } else if (sel && sel.kind !== 'thing') { sel = itemOf({ kind: sel.kind, ref: sel.ref, x: sel.x, z: sel.z }); fillPop(); }
     mark();
   }
 
@@ -592,7 +638,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     show() {
       shown = true; closePop(); cv.style.opacity = '0';   // (again: the canvas was emptied by hide(); the next whole frame shows it)
       clearInterval(playersT); playersT = setInterval(() => { if (shown && getPlayers && getPlayers().length) mark(); }, 700);   // the others keep moving while this is open
-      events = (getEvents && getEvents()) || []; evBtn.hidden = !events.length; buildPins(); buildThings();
+      events = (getEvents && getEvents()) || []; evBtn.hidden = !events.length; buildPins(); buildThings(); paintTagBtns();
       evBtn.setAttribute('aria-pressed', String(showEvents));
       prepManifest(); applyLang(); load();
       // the screen may still be hidden or mid-transition when this runs: fit and centre only once the map has a real size
