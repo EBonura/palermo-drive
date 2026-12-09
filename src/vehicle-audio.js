@@ -35,6 +35,7 @@ const HORNS = {
 export function createVehicleAudio(env) {
   const a = { ctx: null, vol: 0.8, ready: false, started: false, master: null, skid: null, nos: null, engine: null, impact: null };
   let engKey = '', hornKey = '', bassOn = false, wantEng = null;
+  const air = { k: 0, rpm: 0.4, t: 0 };   // flight blend 0..1, the smoothed air-speed revs
   const state = { engType: 'calessino', exhaust: '' };
 
   function distCurve(k) { const n = 256, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = k ? Math.tanh(x * (1 + k * 0.35)) / Math.tanh(1 + k * 0.35) : x; } return c; }
@@ -126,23 +127,28 @@ export function createVehicleAudio(env) {
     const E = a.engine; if (!E) return;
     if (state.engType === 'sulky' && s.active && Math.abs(s.vf) > 0.8) { const t0 = a.ctx.currentTime; if (t0 >= hoof.next) { clop(t0, Math.abs(s.vf)); hoof.next = t0 + clamp(1.96 / Math.abs(s.vf), 0.09, 0.6); } }
     const t = a.ctx.currentTime, set = (p, v, tc = 0.06) => p.setTargetAtTime(v, t, tc);
-    const { P, X } = E, rpm = s.rpm, thr = s.active ? Math.max(s.thr, s.nosAmt) : 0;
-    const f1 = (P.f0 + P.fr * rpm + 18 * s.nosAmt) * X[2];
-    set(E.o1.frequency, f1, 0.03); set(E.o2.frequency, f1 * P.o2, 0.03);
-    set(E.lfo.frequency, P.lfo0 + P.lfor * rpm, 0.04);
-    set(E.lp.frequency, (P.lp0 + P.lpr * (0.3 + 0.7 * thr) * (0.4 + 0.6 * rpm)) * (X[3] ? 1.25 : 1), 0.06);
-    set(E.out.gain, s.active ? (P.out * 0.45 + 0.55 * P.out * thr + 0.22 * P.out * rpm) * X[0] * ENGINE_MIX : 0, 0.08);
-    set(E.ng.gain, s.active ? (0.02 + 0.07 * thr * rpm) * X[1] * 0.17 : 0, 0.08);
-    // skid and scrape
-    const speed = Math.abs(s.vf);
-    const slide = clamp((Math.abs(s.slip) - 0.1) * 3, 0, 1) * clamp(speed / 8, 0, 1) * (s.drift > 0.2 ? 1 : 0.35);
-    const hbLock = s.hb && speed > 5 ? 0.7 : 0, scrape = clamp(s.scrape / 25, 0, 0.5);
+    const { P, X } = E, speed = Math.abs(s.vf);
+    // In flight the engine is a steady drone: the revs follow the air speed through a slow filter (no gear shifts, no brake dips, no nitro), softer in the mix.
+    const dtA = Math.min(0.1, Math.max(0, t - (air.t || t))); air.t = t;
+    air.k += ((s.air ? 1 : 0) - air.k) * Math.min(1, 3 * dtA);
+    air.rpm += (0.3 + 0.3 * clamp(speed / 45, 0, 1) - air.rpm) * Math.min(1, 1.5 * dtA);
+    const rpm = s.rpm + (air.rpm - s.rpm) * air.k, nosAmt = s.nosAmt * (1 - air.k), tc = 0.03 + 0.4 * air.k;
+    const thr = s.active ? Math.max(s.thr * (1 - air.k) + 0.35 * air.k, nosAmt) : 0;
+    const f1 = (P.f0 + P.fr * rpm + 18 * nosAmt) * X[2];
+    set(E.o1.frequency, f1, tc); set(E.o2.frequency, f1 * P.o2, tc);
+    set(E.lfo.frequency, P.lfo0 + P.lfor * rpm, 0.04 + 0.4 * air.k);
+    set(E.lp.frequency, (P.lp0 + P.lpr * (0.3 + 0.7 * thr) * (0.4 + 0.6 * rpm)) * (X[3] ? 1.25 : 1), 0.06 + 0.3 * air.k);
+    set(E.out.gain, s.active ? (P.out * 0.45 + 0.55 * P.out * thr + 0.22 * P.out * rpm) * X[0] * ENGINE_MIX * (1 - 0.4 * air.k) : 0, 0.08 + 0.3 * air.k);
+    set(E.ng.gain, s.active ? (0.02 + 0.07 * thr * rpm) * X[1] * 0.17 * (1 - air.k) : 0, 0.08);
+    // skid and scrape (tyres only: none in flight, in a jump or on the water)
+    const slide = clamp((Math.abs(s.slip) - 0.1) * 3, 0, 1) * clamp(speed / 8, 0, 1) * (s.drift > 0.2 ? 1 : 0.35) * (s.grounded ? 1 : 0);
+    const hbLock = s.hb && speed > 5 && s.grounded ? 0.7 : 0, scrape = clamp(s.scrape / 25, 0, 0.5);
     const sk = s.active ? Math.max(slide, hbLock, scrape) : 0;
     set(a.skid.gain.gain, sk * 0.55, 0.05);
     set(a.skid.src.playbackRate, scrape > slide ? 0.6 + 0.2 * scrape : 0.95 + 0.25 * clamp(speed / 40, 0, 1), 0.1);
     set(a.skid.filt.frequency, scrape > slide ? 1800 : 6000, 0.1);
-    set(a.nos.gain.gain, s.active ? s.nosAmt * 0.3 : 0, 0.06);
-    set(a.nos.filt.frequency, 900 + 1500 * s.nosAmt + speed * 20, 0.1);
+    set(a.nos.gain.gain, s.active ? nosAmt * 0.3 : 0, 0.06);
+    set(a.nos.filt.frequency, 900 + 1500 * nosAmt + speed * 20, 0.1);
   }
 
   // ---- horn: the default two-tone beep stays in src/horn.js; any bought horn is played here ----

@@ -565,7 +565,7 @@ export function createVehicle(env) {
     // road wear (src/roadwear.js): bounce spring after a pothole, grip and forced lean fade, and how hard the rear tyres scrub
     car.hopV += (-170 * car.hop - 8 * car.hopV) * dt; car.hop += car.hopV * dt;
     car.gripLoss = Math.max(0, car.gripLoss - dt / 0.7); car.kickT = Math.max(0, car.kickT - dt / 0.9);
-    car.skid = vf > 3 ? Math.max(d * clamp((sa - 0.1) * 4, 0, 1), hb ? 0.9 : 0, brakeA >= T.brake && vf > 9 ? clamp((vf - 9) / 10, 0, 1) * 0.8 : 0) : 0;
+    car.skid = vf > 3 && !flying && wet < 0.05 && !car.jump ? Math.max(d * clamp((sa - 0.1) * 4, 0, 1), hb ? 0.9 : 0, brakeA >= T.brake && vf > 9 ? clamp((vf - 9) / 10, 0, 1) * 0.8 : 0) : 0;
     car.spin += car.vf * dt / (rig ? rig.A.wheelR : 0.23);
   }
 
@@ -739,7 +739,10 @@ export function createVehicle(env) {
 
     const gy0 = groundY(car.x, car.z), gy = gy0 + (car.flying || car.jump || car.wet > 0.02 ? car.lift : car.deck || 0);   // car.deck: a bridge deck or tunnel floor under the car (src/bridges.js); in the air or on the water the body's own height
     // field of view: speed, nitro punch
-    const fovT = baseFov + sp01 * 11 + cam.nosEnv * 10 + cam.kick * 6 + cam.mom * 9;
+    // (the owner, 9 Dec 2026: no speed fisheye on the vehicle in first person) Where the vehicle's own body is in the picture, the bonnet view and a cabin that is a model (rig.root stays, see applyVehicleVisibility),
+    // the lens stays at the player's setting: the speed and nitro widening would stretch that body. The cabin that is drawn as the cockpit group is exempt, it is scaled against the lens below (fovK).
+    const bodyInFrame = !walking && (m === 2 || (interior && !busLength && !streetData && !!rig?.A?.cabin));
+    const fovT = bodyInFrame ? baseFov : baseFov + sp01 * 11 + cam.nosEnv * 10 + cam.kick * 6 + cam.mom * 9;
     cam.fov += (fovT - cam.fov) * Math.min(1, 7 * dt);
     if (Math.abs(camera.fov - cam.fov) > 0.02) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
 
@@ -1150,7 +1153,7 @@ export function createVehicle(env) {
   });
 
   // ---------- visual ----------
-  const _pose = { speed: 0, pitch: 0, roll: 0, lean: 0, steer: 0, spin: 0, t: 0, lockRear: false }, _au = { rpm: 0, thr: 0, nosAmt: 0, active: false, vf: 0, slip: 0, drift: 0, hb: false, scrape: 0 }, _actorPosition = new THREE.Vector3();
+  const _pose = { speed: 0, pitch: 0, roll: 0, lean: 0, steer: 0, spin: 0, t: 0, lockRear: false }, _au = { rpm: 0, thr: 0, nosAmt: 0, active: false, vf: 0, slip: 0, drift: 0, hb: false, scrape: 0, grounded: true, air: false }, _actorPosition = new THREE.Vector3();
   function updateVisual(dt) {
     // is the simulation running (not on the title screen or paused)?
     if (ticks !== seenTicks) { seenTicks = ticks; idleFrames = 0; } else idleFrames++;
@@ -1225,8 +1228,9 @@ export function createVehicle(env) {
     // tyre smoke while sliding, braking hard with the handbrake, or scraping
     const sp = Math.abs(car.vf);
     const slideAmt = Math.max(clamp((Math.abs(car.slip) - 0.18) * 3, 0, 1) * (car.drift > 0.3 ? 1 : 0), car.hb && sp > 6 ? 0.8 : 0) * clamp(sp / 10, 0, 1);
-    if (active && slideAmt > 0.1) {
-      if (!(car.wet > 0.05)) smokeAcc += dt * 38 * slideAmt;   // no tyre smoke on the water
+    const tyresDown = !car.flying && !car.jump && !(car.wet > 0.05);   // tyres on the ground: in flight, in a jump or on the floats there is nothing to screech or smoke
+    if (active && slideAmt > 0.1 && tyresDown) {
+      smokeAcc += dt * 38 * slideAmt;
       const sn = Math.sin(car.th), cs = Math.cos(car.th);
       while (smokeAcc >= 1) {
         smokeAcc -= 1;
@@ -1252,7 +1256,7 @@ export function createVehicle(env) {
     }
 
     // sound: engine, tyres, impacts, a bought horn, the subwoofer
-    const A = _au; A.rpm = car.rpm; A.thr = car.thr; A.nosAmt = car.nosAmt; A.active = active; A.vf = car.vf; A.slip = car.slip; A.drift = car.drift; A.hb = !!car.hb; A.scrape = car.scrape;
+    const A = _au; A.rpm = car.rpm; A.thr = car.thr; A.nosAmt = car.nosAmt; A.active = active; A.vf = car.vf; A.slip = car.slip; A.drift = car.drift; A.hb = !!car.hb; A.scrape = car.scrape; A.grounded = tyresDown; A.air = !!car.flying;
     audio.update(A);
     pollHit();
     hornTest = Math.max(0, hornTest - dt);
