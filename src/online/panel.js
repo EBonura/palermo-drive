@@ -131,10 +131,13 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
 .mpx:not(.list) .mpx-talk.idle { transform: scale(0); opacity: 0; visibility: hidden; transition: transform .2s ease-in, opacity .2s, visibility 0s .2s; }   /* nobody within reach: no megaphone on the street */
 /* (one :has, not two: a :has inside a :has is dropped, and the tape offer's case with it) */
 :root:has(#pd-ui[data-st=play] :is(.pd-bar.hud-open, .pd-bar .pd-tapeoffer.on)) .mpx-row { transform: translateX(calc((var(--bar-w) - 50px * var(--ui-z, 1)) / var(--tk, 1))); transition: transform .46s cubic-bezier(.3, 1.45, .45, 1), opacity .15s, visibility 0s; }
+:root:has(#pd-ui[data-st=play] .pd-bar.hud-open.open) .mpx-row { transform: translateX(calc((max(var(--bar-w), min(340px, calc(var(--vw, 1vw) * 50) - 14px) * var(--ui-z, 1) * var(--bk, 1)) - 50px * var(--ui-z, 1)) / var(--tk, 1))); }   /* the card with the title opened wide too (a tap on the title, a new station): the buttons clear that width */
 :root:has(#pd-ui[data-st=play] :is(.pd-bar.hud-open, .pd-bar .pd-tapeoffer.on)) :is(.mpx-feed, .mpx-msg) { opacity: 0; visibility: hidden; }
 .mpx.list :is(.mpx-feed, .mpx-msg) { opacity: 0; visibility: hidden; }
-@media (max-width: 960px) {
+@media (max-width: 600px) {   /* (a phone held upright; wider than that, a phone on its side included, the buttons step right of the card as on a desktop: the owner, 9 Dec 2026) */
   :root:has(#pd-ui[data-st=play] :is(.pd-bar.hud-open, .pd-bar .pd-tapeoffer.on)) .mpx-row { transform: none; opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; }
+}
+@media (max-width: 960px) {
   .mpx.list .mpx-talk { transform: scale(0); opacity: 0; visibility: hidden; }
 }
 /* Somebody is within reach (the owner, 7 Dec 2026): the megaphone says so, it rocks and a ring leaves it, so you know you can shout. What is said comes in with a bounce from the buttons and is bigger, now that the corner has the room. */
