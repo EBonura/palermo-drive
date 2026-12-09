@@ -52,7 +52,7 @@ const S = {
   sup2: ['Le donazioni non comprano niente: niente pubblicità, niente “ti do i soldi e mi aggiungi”. Il gioco è aperto a chiunque.', 'Donations don’t buy anything: no ads, no “I pay you and you add me in”. The game is open to everyone.'],
   sup3: ['Tenerlo online mi costa circa 80 € l’anno e li metto di tasca mia senza problemi.', 'Keeping it online costs me about 80 € a year, and I’m happy to pay that myself.'],
   sup4: ['Le donazioni non velocizzano lo sviluppo: è il tempo per lavorarci che manca, non i picciuli.', 'Donations won’t speed up development: what’s missing is time to work on it, not money.'],
-  supThanks: ['È solo un modo per dire grazie e darmi la carica. Se ti va, offrimi un caffè.', 'It’s just a way to say thanks and keep me going. If you feel like it, buy me a coffee.'], supOk: ['Ho capito', 'Got it'],
+  supThanks: ['È solo un modo per dire grazie e darmi la carica. Se ti va, offrimi un caffè.', 'It’s just a way to say thanks and keep me going. If you feel like it, buy me a coffee.'], supOk: ['M’accuallu', 'Got it'],
   hubGo: ['Amunì', 'Drive'],
   back: ['Arrieri', 'Back'],
   menu: ['Menu', 'Menu'],
