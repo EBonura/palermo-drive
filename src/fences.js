@@ -338,6 +338,8 @@ function dressing(B, L, a, b, i, last, col) {
 }
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofences');   // ?nofences: debug, the world as it was before walls and fences
 const NOROAD = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nostreetwalls');   // ?nostreetwalls: debug, the fences beside a street as mapped
+const FLY_MARGIN = 1.5;   // m, added to the real top of a piece for seg.top: the flying lapa clears a segment when its height is above top - 1.2 (src/vehicle.js, src/vehicle-sphere.js), so this is about 0.3 m clear of the highest thing on the wall
+const RETAIN_MAX = 6;   // m, the tallest face a retaining wall is drawn with (the city walls are 7 m; a road cutting wall higher than that is the hillside, not masonry)
 // walls baked from a mapping that is wrong, until the tiles are baked again (tools/fences.py NOT_THERE drops them from then on): a wall is known by its kind and first point.
 // OSM 288643769, a "city_wall" L 6.5 m high across Piazza Vittorio Emanuele Orlando in front of the tribunale (the owner, 9 Dec 2026: not there)
 const NOT_THERE = [['c', -882.5, -382.9]];
@@ -363,7 +365,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   const wall = new WBuf(), panels = STYLE.map(() => []), wallPieces = [];
   let nPanels = 0, nRail = 0, n = 0, nBreak = 0, nSolid = 0;
   const tk = 'f' + key;
-  const addSeg = (ax, az, bx, bz, fn, h) => { const s = [ax, az, bx, bz]; if (fn) s.fn = fn; if (h) s.h = h; wallGrid.addSeg(tk, s, ax, az, bx, bz); };   // h: the top of a free-standing wall over the ground, so a walker's jump that clears it goes over (src/main.js)
+  const addSeg = (ax, az, bx, bz, fn, h, top) => { const s = [ax, az, bx, bz]; if (fn) s.fn = fn; if (h) s.h = h; if (top !== undefined && top === top) s.top = top + FLY_MARGIN; wallGrid.addSeg(tk, s, ax, az, bx, bz); };   // h: the top of a free-standing wall over the ground, so a walker's jump that clears it goes over (src/main.js)
   for (let li = 0; li < list.length; li++) {
     const r = list[li], pts = resample(r.p, stepOf(r));
     if (sliceOver()) yield;
@@ -376,7 +378,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
         const f = { id, st, x: mx, z: mz, y: groundY(mx, mz) - 0.04, yaw, len, h: r.h, i: panels[st].length, tile: null, gone: false };
         if (rail) { f.thr = r.ex ? EX_BREAK : GUARD_BREAK; nRail++; } else nPanels++;
         panels[st].push(f);
-        addSeg(a[0], a[1], b[0], b[1], f);
+        addSeg(a[0], a[1], b[0], b[1], f, 0, Math.max(groundY(a[0], a[1]), groundY(b[0], b[1])) + (r.h || 1.2));   // seg.top: a flying vehicle above the panel goes over it
       }
       continue;
     }
@@ -390,7 +392,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
       if (i) sAcc += hh(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]);
       const g = groundY(q[0], q[1]);
       let y0 = g - 0.45, y1 = g + (L0 ? L0.h : r.vh ?? r.h), drop = 0;
-      if (r.k === 'r') { const gl = groundY(q[0] + nx * 1.6, q[1] + nz * 1.6), gr = groundY(q[0] - nx * 1.6, q[1] - nz * 1.6); drop = Math.abs(gl - gr); y0 = Math.min(gl, gr, g) - 0.4; if (!L0) { y1 = Math.max(gl, gr, g) + 0.3; if (y1 - y0 < 1.4) y1 = y0 + 1.4; } }
+      if (r.k === 'r') { const gl = groundY(q[0] + nx * 1.6, q[1] + nz * 1.6), gr = groundY(q[0] - nx * 1.6, q[1] - nz * 1.6); drop = Math.abs(gl - gr); y0 = Math.min(gl, gr, g) - 0.4; if (!L0) { y1 = Math.max(gl, gr, g) + 0.3; if (y1 - y0 < 1.4) y1 = y0 + 1.4; if (y1 - y0 > RETAIN_MAX) y1 = y0 + RETAIN_MAX; } }   // RETAIN_MAX: where the ground drops more than that across the wall (a cliff, a steep hillside, a deep cutting) the wall stands that high from its foot and the slope is left to go on above it, not a face that climbs to the sky
       return { x: q[0], z: q[1], nx, nz, y0, y1, s: sAcc, drop };
     });
     for (let i = 0; i + 1 < V.length; i++) {
@@ -430,7 +432,8 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
           fn = { id: wid, wk: true, kind: r.k === 'h' ? 'hedge' : r.k === 'j' ? 'barrier' : (r.k === 'd' || r.k === 'r' || hgt < 1.9) ? 'low' : 'wall', fence: !!r.fence, rails, thr, layer: LY.i, v0: vStart, v1: wall.p.length / 3, x: mx, z: mz, y: y0 + 0.45, h: hgt, len, dx: (b.x - a.x) / len, dz: (b.z - a.z) / len, col: base, tile: null, gone: false };
           wallPieces.push(fn); nBreak += len;
         } else nSolid += len;
-        addSeg(a.x, a.z, b.x, b.z, fn, r.k === 'r' || L0 ? 0 : hgt + (onTop ? onTop.h : 0));   // (a retaining wall holds ground up, and a named stretch's look may stand taller: never jumped)
+        addSeg(a.x, a.z, b.x, b.z, fn, r.k === 'r' || L0 ? 0 : hgt + (onTop ? onTop.h : 0),
+          Math.max(a.y1, b.y1) + (onTop ? onTop.h : 0) + (L0 ? (L0.coping ? 0.13 : 0) + (L0.balus ? L0.balus.h : 0) : 0) + (L0?.pier ? Math.max(0, Math.max(groundY(a.x, a.z), groundY(b.x, b.z)) + L0.pier.h + 0.3 - Math.max(a.y1, b.y1)) : 0));   // the top of the piece with all that stands on it (coping, balusters, rail, piers), for a flying vehicle   // (a retaining wall holds ground up, and a named stretch's look may stand taller: never jumped)
       }
     }
   }

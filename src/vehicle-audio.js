@@ -116,7 +116,7 @@ export function createVehicleAudio(env) {
     if (!a.ready) return;
     const src = a.ctx.createBufferSource(); src.buffer = a.impact;
     src.playbackRate.value = 0.8 + Math.random() * 0.3 - clamp(mag / 60, 0, 0.2);
-    const gn = a.ctx.createGain(); gn.gain.value = clamp(0.25 + mag / 18, 0.25, 1.2);
+    const gn = a.ctx.createGain(); gn.gain.value = 0.5 * clamp(0.25 + mag / 18, 0.25, 1.2);   // (half what it was: a hard hit peaked at 0 dBFS, 6 dB over the loudest street sounds; see sfx-vol/table.md)
     src.connect(gn); gn.connect(a.master); src.start();
   }
 

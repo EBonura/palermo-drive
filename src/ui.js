@@ -406,7 +406,9 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
 `);
   // options
   const OPTS = [
-    { key: 'volume', tab: 'audio', label: 'volume', type: 'slider', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
+    // the effects volume on a curve (the owner, 9 Dec 2026: turned down, the car hits stayed loud): the slider's place p gives the gain p², so 30% is a tenth of the sound
+    // (-21 dB) instead of -10 dB. The saved number is still the gain, so nobody's level changes: 0.8 shows as 89%
+    { key: 'volume', tab: 'audio', label: 'volume', type: 'slider', min: 0, max: 1, step: 0.05, pos: v => Math.sqrt(v), val: p => p * p, fmt: v => Math.round(Math.sqrt(v) * 100) + '%' },
     { key: 'musicVolume', tab: 'audio', label: 'musicVolume', type: 'slider', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
     { key: 'radio', tab: 'audio', label: 'radio', type: 'seg', vals: [['on', 'radioOn'], ['off', 'radioOff']] },
     { key: 'radioStation', tab: 'audio', label: 'station', type: 'seg', vals: STATIONS.map(x => [x.id, null, x.name.replace(/^Radio /, '')]) },
@@ -1263,7 +1265,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       const row = screens.options.querySelector(`[data-opt="${o.key}"]`), v = optValue(o);
       if (o.type === 'seg') for (const b of ui.querySelectorAll(`[data-opt="${o.key}"] .pd-segb`)) b.setAttribute('aria-pressed', String(String(b.dataset.v) === String(v)));   // ui, not just the options screen: the language is in the menu too
       else {
-        const r = (v - o.min) / (o.max - o.min) * 100;
+        const r = ((o.pos ? o.pos(v) : v) - o.min) / (o.max - o.min) * 100;
         row.querySelector('.pd-fill').style.width = r + '%';
         const th = row.querySelector('.pd-thumb'); th.style.left = `calc(8px + (100% - 16px) * ${r / 100})`;
         row.querySelector('.pd-val').textContent = o.fmt(v);
@@ -1321,8 +1323,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     const sl = row.querySelector('.pd-slider'), live = LIVE.includes(o.key);
     const fromEvent = e => {
       const r = sl.getBoundingClientRect(), t = clamp((e.clientX - r.left - 8) / (r.width - 16), 0, 1);
-      const v = clamp(Math.round((o.min + t * (o.max - o.min)) / o.step) * o.step, o.min, o.max);
-      setOpt(o.key, +v.toFixed(2), false);
+      const p = clamp(Math.round((o.min + t * (o.max - o.min)) / o.step) * o.step, o.min, o.max), v = o.val ? o.val(p) : p;   // (o.val: a slider on a curve)
+      setOpt(o.key, +v.toFixed(4), false);
     };
     // Mouse and pen grab the slider at once. A finger first has to prove it is going sideways: a vertical swipe is left to the browser
     // (the slider is touch-action: pan-y), so it scrolls the options list instead of moving the slider. A tap still sets the value.
@@ -1348,7 +1350,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   }
   function stepSlider(el, dir) {
     const row = el.closest('[data-opt]'), o = OPTS.find(x => x.key === row.dataset.opt);
-    setOpt(o.key, +clamp(st[o.key] + dir * o.step, o.min, o.max).toFixed(2), false);
+    const p = clamp(Math.round(((o.pos ? o.pos(st[o.key]) : st[o.key]) + dir * o.step) / o.step) * o.step, o.min, o.max);
+    setOpt(o.key, +(o.val ? o.val(p) : p).toFixed(4), false);
     if (LIVE.includes(o.key)) { livePeek(row, true); liveT = setTimeout(() => livePeek(row, false), 800); }
   }
   OPTS.forEach(o => { if (o.type === 'slider') sliderEvents(screens.options.querySelector(`[data-opt="${o.key}"]`), o); });

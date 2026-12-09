@@ -78,23 +78,23 @@ const CUES = {
   }],
   // things in the street
   // (Nov 2026: the owner chose recordings for the things the lapa hits, src/sfx.js FILES; metal has one for each kind of thing, METAL in src/props.js says which is which)
-  'metal-bin':  ['world', 0.09, (o, t, k) => sample(o, t, 'bin-metal', 0.7 * k, 0.94 + Math.random() * 0.14)],   // a bin or a skip: bars dropped in a dumpster (the recording clips a little, as its author says)
-  'metal-sign': ['world', 0.09, (o, t, k) => sample(o, t, 'sign-metal', 0.7 * k, 0.94 + Math.random() * 0.14)],   // a sign or any thin sheet of metal: a signpost dropped on concrete
-  'metal-pole': ['world', 0.09, (o, t, k) => sample(o, t, 'pole-metal', 0.7 * k, 0.94 + Math.random() * 0.14)],   // a lamp post or any pole: a metal pole struck
-  'metal-rail': ['world', 0.09, (o, t, k) => sample(o, t, 'rail-metal', 0.7 * k, 0.94 + Math.random() * 0.14)],   // a railing or a fence: a metal railing struck
+  'metal-bin':  ['world', 0.09, (o, t, k) => sample(o, t, 'bin-metal', 0.5 * k, 0.94 + Math.random() * 0.14)],   // a bin or a skip: bars dropped in a dumpster (the recording clips a little, as its author says)
+  'metal-sign': ['world', 0.09, (o, t, k) => sample(o, t, 'sign-metal', 0.5 * k, 0.94 + Math.random() * 0.14)],   // a sign or any thin sheet of metal: a signpost dropped on concrete
+  'metal-pole': ['world', 0.09, (o, t, k) => sample(o, t, 'pole-metal', 0.5 * k, 0.94 + Math.random() * 0.14)],   // a lamp post or any pole: a metal pole struck
+  'metal-rail': ['world', 0.09, (o, t, k) => sample(o, t, 'rail-metal', 0.5 * k, 0.94 + Math.random() * 0.14)],   // a railing or a fence: a metal railing struck
   tock:   ['world', 0.09, (o, t, k) => sample(o, t, 'wood-break', 0.5 * k, 0.92 + Math.random() * 0.2)],   // a crate, a stall, a chair: a wooden crate breaking, kept low
-  rustle: ['world', 0.12, (o, t, k) => sample(o, t, any('bags1', 'bags2'), 0.8 * k, 0.9 + Math.random() * 0.2)],   // a rubbish pile, cardboard, a hedge: a bag of rubbish dropped, or a box
-  crunch: ['world', 0.12, (o, t, k) => { if (k < 0.75) { sample(o, t, 'crash-light', 0.35 + 0.45 * k, 0.94 + Math.random() * 0.14); return; }   // a car: a clank for a tap or a shunt,
-    sample(o, t, any('crash-heavy1', 'crash-heavy2'), Math.min(0.85, 0.55 * k + 0.15), 0.95 + Math.random() * 0.1); sample(o, t + 0.04, any('glass1', 'glass2'), 0.28 * k, 0.95 + Math.random() * 0.15); }],   // a crash with breaking glass for a real hit
+  rustle: ['world', 0.12, (o, t, k) => sample(o, t, any('bags1', 'bags2'), 0.55 * k, 0.9 + Math.random() * 0.2)],   // a rubbish pile, cardboard, a hedge: a bag of rubbish dropped, or a box
+  crunch: ['world', 0.12, (o, t, k) => { if (k < 0.75) { sample(o, t, 'crash-light', 0.25 + 0.32 * k, 0.94 + Math.random() * 0.14); return; }   // a car: a clank for a tap or a shunt,
+    sample(o, t, any('crash-heavy1', 'crash-heavy2'), Math.min(0.6, 0.39 * k + 0.1), 0.95 + Math.random() * 0.1); sample(o, t + 0.04, any('glass1', 'glass2'), 0.2 * k, 0.95 + Math.random() * 0.15); }],   // a crash with breaking glass for a real hit
   splash: ['world', 0.15, (o, t, k) => { hiss(o, t, 1, 0.45 * k, 'lowpass', 3000, 0.6, 300, 0.03); tone(o, t, 90, 0.4, 0.4 * k, 'sine', 40); }],   // a big one with weight
-  bonk:   ['world', 0.08, (o, t, k) => sample(o, t, any('bonk1', 'bonk2'), 0.7 * k, 0.94 + Math.random() * 0.14)],   // somebody sent flying: a comic bonk or a body thud (both levelled to the same peak)
+  bonk:   ['world', 0.08, (o, t, k) => sample(o, t, any('bonk1', 'bonk2'), 0.45 * k, 0.94 + Math.random() * 0.14)],   // somebody sent flying: a comic bonk or a body thud (both levelled to the same peak)
   thump:  ['world', 0.15, (o, t, k) => { for (const dt of [0, 0.1]) { tone(o, t + dt, 130, 0.2, 0.45 * k, 'sine', 50, 0.004); hiss(o, t + dt, 0.08, 0.25 * k, 'lowpass', 700); } }],   // landing: front wheels, then rear
   scatter: ['world', 0.5, (o, t, k) => { for (let i = 0; i < 4; i++) hiss(o, t + i * 0.09, 0.05, 0.3 * k, 'lowpass', 700); }],   // people jumping clear: slippers slapping
-  slap:   ['world', 0.1, (o, t, k) => sample(o, t, 'slap', 0.8 * k, 0.92 + Math.random() * 0.18)],   // the CAFUḌḌA: a slapstick's clack (the owner chose it, 4 December), never twice at the same pitch
+  slap:   ['world', 0.1, (o, t, k) => sample(o, t, 'slap', 0.55 * k, 0.92 + Math.random() * 0.18)],   // the CAFUḌḌA: a slapstick's clack (the owner chose it, 4 December), never twice at the same pitch
   swish:  ['world', 0.1, (o, t, k) => hiss(o, t, 0.13, 0.22 * k, 'bandpass', 600, 1.4, 3200, 0.07)],   // the arm through the air
   boing:  ['world', 0.1, (o, t, k) => { tone(o, t, 150, 0.22, 0.28 * k, 'triangle', 340, 0.005); tone(o, t, 75, 0.12, 0.3 * k, 'sine', 45); }],   // somebody slapped, bouncing
   // the Sfida, the street duel (src/sfida.js)
-  'sf-hit':   ['world', 0.06, (o, t, k) => { tone(o, t, 110, 0.22, 0.5 * k, 'sine', 38, 0.003); hiss(o, t, 0.09, 0.32 * k, 'lowpass', 1600); sample(o, t + 0.005, 'slap', 0.6 * k, 0.8 + Math.random() * 0.1); }],   // a heavy smack: a low thud under the clack
+  'sf-hit':   ['world', 0.06, (o, t, k) => { tone(o, t, 110, 0.22, 0.35 * k, 'sine', 38, 0.003); hiss(o, t, 0.09, 0.22 * k, 'lowpass', 1600); sample(o, t + 0.005, 'slap', 0.42 * k, 0.8 + Math.random() * 0.1); }],   // a heavy smack: a low thud under the clack
   'sf-crit':  ['world', 0.2, (o, t, k) => notes(o, t, [1047, 1568, 2093], 0.05, 0.18, 0.12 * k, 'triangle')],   // a strong hit: three bright notes up
   'sf-dash':  ['world', 0.1, (o, t, k) => hiss(o, t, 0.22, 0.2 * k, 'bandpass', 900, 1.1, 2600, 0.04)],   // a quick run in: air past the ears
   'sf-land':  ['world', 0.08, (o, t, k) => { tone(o, t, 90, 0.12, 0.35 * k, 'sine', 50, 0.003); hiss(o, t, 0.06, 0.18 * k, 'lowpass', 600); }],   // feet back on the ground
