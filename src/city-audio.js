@@ -22,7 +22,7 @@ const PASSES = 6, HORNS = 4, TICK = 0.1;
 const MIX = { rumble: 0.14, hiss: 0.04, pass: 0.12, horn: 0.1, arrotino: 0.2, market: 0.32 };   // loudness of each layer at its loudest, before the Options volume
 const ARR_RANGE = 300, ARR_NEAR = 25, ARR_DUCK = 0.35, ARR_EAR = 285;   // metres; ARR_EAR: beyond it the loudspeaker is too faint to count (no pin)
 const SPEAKERS = 2;
-const ARR_FOUND = 15;   // metres from the lapa (or from you on foot) at which a knife-grinder is found: the whole Garage at half price (src/garage.js startSale)
+const ARR_FOUND = 15;   // metres from the lapa (or from you on foot) at which a knife-grinder is found: a few things in the Garage at half price (src/garage.js startSale)
 
 export function createCityAudio({ scene, camera, car, game, traffic, getRadio, mapMarkers, groundY }) {
   const debugOn = location.search.includes('debug');
@@ -218,7 +218,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
     garage.tickSale(dt);
     for (const E of traffic.arrotini) {
       if (!E.on || !E.v || E.v.dead || (E.x - car.x) ** 2 + (E.z - car.z) ** 2 > ARR_FOUND * ARR_FOUND) continue;
-      if (garage.startSale()) { const it = getLang() === 'it'; dispatchEvent(new CustomEvent('pd-toast', { detail: { text: it ? 'Truvasti l’arrotino!' : 'You found the arrotino!', sub: it ? 'Tuttu u Garage a mità prezzu pi 5 minuti' : 'Everything in the Garage at half price for 5 minutes', ms: 6000 } })); }
+      if (garage.startSale()) { const it = getLang() === 'it'; dispatchEvent(new CustomEvent('pd-toast', { detail: { text: it ? 'Truvasti l’arrotino!' : 'You found the arrotino!', sub: it ? 'Quarchi cosa nta u Garage a mità prezzu pi 5 minuti' : 'A few things in the Garage at half price for 5 minutes', ms: 6000 } })); }
     }
   }
 
