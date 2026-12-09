@@ -26,7 +26,7 @@
     ['Reti, muretti e siepi ri giardinu si ruimpinu si ci vai fuaitti.', 'Fences, garden walls and hedges break if you hit them hard enough.'],
     ['Paliaimmu ha tanti segreti: nta Collezioni sunnu ??? finu a quannu un li trovi.', 'Palermo has plenty of secrets: they show as ??? in Collections until you find them.'],
     ['Si fai truappu buiḍḍiellu arriva a pulizzìa: si ti fiaimmi ti fannu puru a multa.', 'Cause too much chaos and the police come: if you stop, they fine you too.'],
-    ['Ni trovi supra Instagram: @bonnie_studios_.', 'Find us on Instagram: @bonnie_studios_.'],
+    ['Nni truavi nni Istagramm: @bonnie_studios_.', 'Find us on Instagram: @bonnie_studios_.'],
   ];
   var EVERY = 4500, FADE = 320, FONT_WAIT = 1200;
   // One more tip, only for a phone in a browser tab: how to pin the game to the home screen (full screen, no browser bar). Not on a computer, not once it runs standalone or fullscreen;
