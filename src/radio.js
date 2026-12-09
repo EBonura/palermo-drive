@@ -87,6 +87,7 @@ const LAMIERA = [   // [id, title, artist]
   ['lemmerde-playboy', 'Playboy', 'Lemmerde'],
   ['cerberus-heads-mind-eulogy', 'Mind Eulogy', 'Cerberus Heads'],
   ['not-another-prayer-24-luglio', '24 Luglio', 'Not Another Prayer'],
+  ['adamel333-wont-make-a-sound', "won't make a sound", 'adamel333'],   // moved from Palifornia (the owner, 9 Dec 2026)
 ].map(([id, title, by]) => ({ id, title, by }));
 // Radio Palifornia: the owner adds tracks as they arrive (21 Nov 2026). Sources and permissions: assets/music/CREDITS.md.
 const PALIFORNIA = [   // [id, title, artist]
@@ -103,7 +104,6 @@ const PALIFORNIA = [   // [id, title, artist]
   ['roofsize-manicomio', 'Manicomio', 'Roofsize'],
   ['dharma-svegliami-se-puoi', 'Svegliami (se puoi)', 'DHARMA'],
   ['sidera-cara-ninfa', 'Cara Ninfa', 'Sidéra'],
-  ['adamel333-wont-make-a-sound', "won't make a sound", 'adamel333'],
   ['nudi-a-palermo-lacrima', 'Lacrima', 'Nudi a Palermo'],
   ['kid-gamma-prima-che-il-cielo-si-chiuda', 'Prima che il cielo si chiuda', 'Kid Gamma'],
   ['shakalab-reggaeby', 'Reggaeby', 'Shakalab feat. Sud Sound System'],

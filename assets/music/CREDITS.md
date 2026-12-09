@@ -95,6 +95,7 @@ Changes made to every track: leading silence trimmed, loudness normalised to abo
 | Playboy (`lemmerde-playboy`) | Lemmerde (from Catarsiaddosso) | File shared by Francesco Less on Google Drive |
 | Mind Eulogy (`cerberus-heads-mind-eulogy`) | Cerberus Heads | WAV sent by email |
 | 24 Luglio (`not-another-prayer-24-luglio`) | Not Another Prayer | WAV sent by email |
+| won't make a sound (`adamel333-wont-make-a-sound`, silence at the end removed) | adamel333 | WAV file sent by the artist for Palermo Drive through WeTransfer on 1 December 2026 |
 
 ## Radio Palifornia
 
@@ -115,7 +116,6 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | Manicomio (`roofsize-manicomio`, silence at the end removed) | Roofsize | MP3 sent by email |
 | Svegliami (se puoi) (`dharma-svegliami-se-puoi`) | DHARMA (Sangue Acido Dischi) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
 | Cara Ninfa (`sidera-cara-ninfa`) | Sidéra (Sangue Acido Dischi) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
-| won't make a sound (`adamel333-wont-make-a-sound`, silence at the end removed) | adamel333 | WAV file sent by the artist for Palermo Drive through WeTransfer on 1 December 2026 |
 | Lacrima (`nudi-a-palermo-lacrima`) | Nudi a Palermo | MP3 sent by the band by email for Palermo Drive on 4 December 2026 |
 | Prima che il cielo si chiuda (`kid-gamma-prima-che-il-cielo-si-chiuda`) | Kid Gamma | WAV file sent by the artist for Palermo Drive on 6 December 2026 |
 | Reggaeby (`shakalab-reggaeby`) | Shakalab feat. Sud Sound System (prod. Haz) | https://www.youtube.com/watch?v=S1SzKoyg1PQ, chosen by the crew for the game and its dancehall on 6 December 2026 (also plays at the Shakalab dancehall, src/dancehall.js) |
