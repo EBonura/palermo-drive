@@ -124,6 +124,7 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | Portrait (`alex-vecchietti-portrait`) | Alex Vecchietti (written by Alex Vecchietti, from the album OBLIO, Retro Reverb Records, 2025) | MP3 sent by the artist for Palermo Drive, with his permission by email, on 8 December 2026 |
 | Amunì (`gavriel-silencio-amuni`) | Gavriel Silencio | WAV file offered and sent by the artist for Palermo Drive on Instagram, on 8 December 2026 (he chose it out of the two he sent) |
 | Bella come Palermo (`robson-de-almeida-bella-come-palermo`) | Robson De Almeida | MP3 sent for Palermo Drive by Valerio Frosini of the About Music hip hop collective, by email on 9 December 2026; he chose this one of the two ("Puoi mettere bella come Palermo") |
+| Mi siddia (`mated-mi-siddia`) | Mated | WAV sent for Palermo Drive by Danilo Bagnasco, asking for it to be added to the game, by email on 9 December 2026 |
 
 ## Cassette (The Sicilian Wanderer)
 

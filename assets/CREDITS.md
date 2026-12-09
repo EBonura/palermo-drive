@@ -217,6 +217,7 @@ Music from Palermo. Re-encoded for the web and loudness normalised.
 | Portrait | Alex Vecchietti |  | MP3 sent by the artist |
 | Amunì | Gavriel Silencio |  | WAV file sent by the artist |
 | Bella come Palermo | Robson De Almeida |  | MP3 sent by Valerio Frosini (About Music) |
+| Mi siddia | Mated |  | WAV file sent by Danilo Bagnasco |
 | Reggaeby | Shakalab feat. Sud Sound System (prod. Haz) |  | Chosen by the crew for the game |
 
 ## The Sicilian Wanderer

@@ -112,6 +112,7 @@ const PALIFORNIA = [   // [id, title, artist]
   ['alex-vecchietti-portrait', 'Portrait', 'Alex Vecchietti'],
   ['gavriel-silencio-amuni', 'Amunì', 'Gavriel Silencio'],
   ['robson-de-almeida-bella-come-palermo', 'Bella come Palermo', 'Robson De Almeida'],
+  ['mated-mi-siddia', 'Mi siddia', 'Mated'],
 ].map(([id, title, by]) => ({ id, title, by }));
 // The credit line of the tapes (src/progress/tapes-data.js): the Sessanta SeCunti YouTube Shorts of Dario Cascio (The Sicilian Wanderer), used with his authorization (23 Nov 2026). Credits: assets/music/CREDITS.md.
 export const SESSANTA_BY = 'Dario Cascio - Sicilian Wanderer';
