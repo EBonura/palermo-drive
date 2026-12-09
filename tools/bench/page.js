@@ -69,6 +69,7 @@
       if (tl.data) ev('data');
       if (tl.parts.bldLow || tl.lod === 1) { ev('low'); if (r.farAtLow === undefined) r.farAtLow = farHas(tl.i, tl.j); }
       if (tl.parts.trees) ev('trees');
+      if (tl.parts.treeFar && tl.parts.treeFar.visible) ev('treeFar');
       if (tl.parts.bldFull) ev('bldFull');
       if (tl.lod === 2) ev('full');
       const job = PJ && PJ.get(tl.k);

@@ -32,3 +32,4 @@ tools/build/.cache/
 *.secret
 secrets.json
 *.log
+tools/bench/runs/

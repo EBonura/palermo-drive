@@ -27,6 +27,7 @@ import { applyDistrictHeights, zoneAt } from './districts.js';
 import { ROOFS as ROOF_ON } from '../buildings/roofs.js';   // [rooftops] far tiles: the old town's roofs are coppi too
 import { treeGeo as makeTreeGeo } from '../props/treegeo.js';
 import { treeDetail } from '../props/tree-detail.js';
+import { buildFarTrees } from '../props/treefar.js';   // the far level of the trees, made with a tile's low detail
 import { createFarCity } from './context.js';
 import { createHills } from './hills.js';   // finer far mesh for the hill tiles (assets/world/hills.bin)
 import { GARDEN_REGION as GR } from './gardens.js';
@@ -58,6 +59,7 @@ const CFG = {
   guard: 150,                             // tiles this close to the camera always get full detail (walls and the raised-ground mask only exist there)
   hyst: 120,
   triCap: +Q.get("tricap") || 1.2e6,
+  fullShare: +Q.get('fullshare') || 0.4,    // the share of triCap kept for full detail ahead of the car before the low detail ring is granted (updateWanted)
   conc: 3,
   budgetMs: +Q.get('wbudget') || 2,
   sliceMs: +Q.get('wslice') || 1.5,       // one build step (src/core/slice.js)
@@ -323,7 +325,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   import('../landmarks/landmarks-city.js').then(m => { CITY = m.CITY_LANDMARKS || []; PAVEZ = CITY.flatMap(l => (l.pave || []).map(pts => { const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]); return { pts, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })); }).catch(e => console.warn('city landmarks', e));
   let PAVEZ = [];   // ground polygons the landmarks ask to have paved (their `pave` lists)
   const cityIn = t => CITY.filter(l => Math.floor(l.x / T) === t.i && Math.floor(l.z / T) === t.j);
-  let focus = { x: 0, z: 0 }, lastWanted = { x: 1e9, z: 1e9 }, wantedTimer = 0, forced = null;
+  let focus = { x: 0, z: 0 }, vel = { x: 0, z: 0 }, lastWanted = { x: 1e9, z: 1e9 }, wantedTimer = 0, forced = null;
   const stat = { frames: 0, work: 0, workMax: 0, workSum: 0, hitches: 0, fetched: 0, bytes: 0, built: 0, errors: 0, parseMax: 0 };
 
   // ---------- manifest and far terrain ----------
@@ -459,7 +461,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const b = t.meta ? t.meta.b : 0;
     const have = (n, f) => t.tris[n] !== undefined ? t.tris[n] : f;
     if (lod === 0) return farCity ? farCity.tris(t.k) : 0; // the baked boxes the tile shows while it has no buildings of its own
-    const low = have('terrain', 1800) + have('streets', 2500 + b * 8) + have('bldLow', b * 45);
+    const low = have('terrain', 1800) + have('streets', 2500 + b * 8) + have('bldLow', b * 45) + have('treeFar', 1500);
     return lod === 1 ? low : have('terrain', 5400) + have('streets', 2500 + b * 8) + have('streetsHi', 8000 + b * 40) + have('trees', 0) + have('bldFull', b * 230);
   };
   const triCount = t => { let n = 0; for (const k in t.tris) n += t.tris[k]; return n; };
@@ -1510,6 +1512,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'bldLow'; const low = yield* lowBuildings(t);
     if (t.want === 0) { disposeObj(low); return; }
     yield* place(t, 'bldLow', low);
+    t.stage = 'treeFar'; { const tf = Q.has('notreefar') ? null : yield* buildFarTrees(t, zoneAt); if (t.want === 0) { if (tf) disposeObj(tf); return; } if (tf) { tf.userData.fade.value = t.treesReal ? 0 : 1; yield* place(t, 'treeFar', tf); } }   // (the tile's trees as blobs until its own stand: src/props/treefar.js)
     t.lod = 1; stat.built++;
   }
   function* buildFull(t) {
@@ -1568,7 +1571,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
     setPart(t, 'bldFull', null); setPart(t, 'quays', null); disposeQuayMeshes(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); setPart(t, 'trees', null);
-    unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false;
+    unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false; t.treesReal = false;   // (the props of the tile go with the drop event: its blobs come back)
     if (t.lod === 2 || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
       if (yield* ensureData(t)) {
         if (!t.parts.bldLow) yield* place(t, 'bldLow', yield* lowBuildings(t));
@@ -1585,7 +1588,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const n of Object.keys(t.parts)) setPart(t, n, null);
     unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null;
     stash(t);
-    t.dead = true; t.nearS = null; t.nearStep = 0; t.benched = false; t.lod = 0; t.hasFull = false; t.nb = null; t.masked = false; maskKick();
+    t.treesReal = false; t.dead = true; t.nearS = null; t.nearStep = 0; t.benched = false; t.lod = 0; t.hasFull = false; t.nb = null; t.masked = false; maskKick();
     tiles.delete(t.k);
     if (lastG === t) lastG = null; if (lastR === t) lastR = null;
     farHole(t, false);
@@ -1631,21 +1634,32 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const t of tiles.values()) if (!inList.has(t)) { t.want = 0; t.d = rectDist(fx, fz, t); }
     // overview (the title flyover): only the tile under the camera gets full detail, so the budget goes to the low detail ring
     const rFull = world.overview ? 1 : CFG.rFull, guard = world.overview ? 1 : CFG.guard;
+    // Heading and speed: full detail is asked for by distance as the car will meet it, not by plain distance. A tile behind the car counts up to three times as far at speed,
+    // a tile ahead up to a quarter nearer, so the budget goes to the road in front and the tiles behind give theirs up (the guard ring keeps the ones close round the car).
+    const sp = Math.hypot(vel.x, vel.z), sf = world.overview ? 0 : smooth(6, 22, sp), hx = sp > 0.5 ? vel.x / sp : 0, hz = sp > 0.5 ? vel.z / sp : 0;
     let est = 0;
     for (const t of list) {
       inKeys.add(t.k); t.want = 0;
-      t.dw = t.d < rFull + (t.lod === 2 ? CFG.hyst : 0) ? 2 : t.d < CFG.rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
+      let key = t.d, lkey = t.d;
+      if (sf > 0) { const cx = (t.i + 0.5) * T - fx, cz = (t.j + 0.5) * T - fz, a = (cx * hx + cz * hz) / (Math.hypot(cx, cz) + 1); key = t.d * (1 + (a < 0 ? -2 * sf * a : -0.25 * sf * a)); lkey = t.d * (1 + (a < 0 ? -1.5 * sf * a : 0)); }   // (lkey: the low ring behind the car shrinks as well, its triangles go ahead)
+      t.key = key; t.lkey = lkey;
+      t.dw = key < rFull + (t.lod === 2 ? CFG.hyst : 0) ? 2 : t.d < CFG.rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
       est += estimate(t, 0);
     }
     if (farCity) est += farCity.trisAround(fx, fz, farRadius(), inKeys);
     if (hills) est += hills.tris();
     for (const t of list) if (t.d < guard) { t.want = 2; est += estimate(t, 2) - estimate(t, 0); }
-    for (const t of list) {
+    // The full ring has a budget of its own: the low detail of the far ring is granted only up to triCap less what the full tiles in front of the car are going to ask (at most fullShare of triCap),
+    // so the low tiles, 30 or more of them, no longer eat all of it and leave full detail the two to seven tiles that were left.
+    const byKey = list.filter(t => t.dw >= 2 && t.want < 2).sort((a, b) => a.key - b.key);
+    let reserve = 0; for (const t of byKey) { const dl = estimate(t, 2) - estimate(t, 1); if (reserve + dl > CFG.triCap * CFG.fullShare) break; reserve += dl; }
+    const byLow = sf > 0 ? list.slice().sort((a, b) => a.lkey - b.lkey) : list;
+    for (const t of byLow) {
       if (t.dw < 1 || t.want >= 1) continue;
       const dl = estimate(t, 1) - estimate(t, 0);
-      if (est + dl <= CFG.triCap * (t.lod >= 1 ? 1.08 : 1)) { t.want = 1; est += dl; }
+      if (est + dl <= (CFG.triCap - reserve) * (t.lod >= 1 ? 1.08 : 1)) { t.want = 1; est += dl; }
     }
-    for (const t of list) {
+    for (const t of byKey) {
       if (t.dw < 2 || t.want >= 2) continue;
       const dl = estimate(t, 2) - estimate(t, t.want);
       if (est + dl > CFG.triCap * (t.lod === 2 ? 1.08 : 1)) break;
@@ -1746,6 +1760,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       t.pd = t.vis ? t.d : t.d + 1e4;
     }
     if (farTask && !farTask.done) farTask.t.pd = farMissing > 0 ? 4e3 : 5e4; // the far chunks in view go before the tiles out of view
+  }
+  // the blobs of src/props/treefar.js: drawn out to about a kilometre (the draw distance factor scales it), dithered away over a second once the tile's own trees stand (treesReady, called by src/props/props.js) and back when it drops
+  function farTreesStep(dt) {
+    const dd = 0.00014 / Math.max(1e-6, scene.fog ? scene.fog.density : 0.00014), D = 1100 * dd;
+    for (const t of tiles.values()) {
+      const g = t.parts.treeFar; if (!g) continue;
+      const f = g.userData.fade, goal = t.treesReal ? 0 : 1;
+      if (f.value !== goal) f.value = goal > f.value ? Math.min(goal, f.value + dt) : Math.max(goal, f.value - dt);
+      g.visible = f.value > 0.001 && t.d < D + (g.visible ? 100 : 0);
+    }
   }
   function countPending() {
     let n = 0;
@@ -1853,6 +1877,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // How many in-view tiles and far chunks still need building (markView above); 0 = everything the camera can see is built.
     // Computed at the end of update(), so call it after a frame or two when the camera has just moved.
     visiblePending() { return visPending; },
+    treesReady(t) { t.treesReal = true; },   // the props job of a full tile has planted its trees: the blobs of its far level fade out (src/props/props.js)
     tileData(i, j) { const k = nk(i, j), t = tiles.get(k); return (t && t.data) || cache.get(k) || null; },
     teleport(x, z, done) { tele = { x, z, done }; wantedTimer = 99; },
     // A lost GL context took the buffers, and the meshes that gave up their arrays cannot upload again: they leave the frame now (before the next render), and their tiles are released and streamed in again, nearest first.
@@ -1872,6 +1897,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (!M) { if (tasks.length) runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs); return; }
       const t0 = performance.now();
       const f = tele || cam.position;
+      if (dt > 0 && dt < 0.25 && !tele) { const k = Math.min(1, dt * 2), jx = f.x - focus.x, jz = f.z - focus.z; if (Math.hypot(jx, jz) < 150) { vel.x += (jx / dt - vel.x) * k; vel.z += (jz / dt - vel.z) * k; } else vel.x = vel.z = 0; }   // the car's velocity, smoothed over half a second: which way and how fast the road is coming (updateWanted)
       focus.x = f.x; focus.z = f.z;
       wantedTimer += dt;
       if (wantedTimer > 0.5 || Math.hypot(focus.x - lastWanted.x, focus.z - lastWanted.z) > 30) {
@@ -1879,6 +1905,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         updateWanted(focus.x, focus.z);
       }
       markView();
+      farTreesStep(dt);
       pump();
       runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs);
       freeStep();

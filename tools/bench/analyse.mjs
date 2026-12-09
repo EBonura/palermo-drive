@@ -25,13 +25,13 @@ export function analyse(dir) {
   L.push(`TILES that reached full detail during the run (not the start ring): ${seenOnRoute.length}`);
   if (seenOnRoute.length) {
     L.push('  distance (rectangle of the tile to the car) at each moment, metres; "ahead" = along the car heading from the car to the tile centre');
-    for (const [k, n] of [['seen', 'first in the ring (seen)'], ['want', 'wanted at any level'], ['want2', 'wanted at full detail'], ['data', 'its data arrived (parsed)'], ['low', 'low detail drawn'], ['bldFull', 'full buildings drawn'], ['trees', 'wood trees (world.js buildTrees) drawn'], ['propsJob', 'props job started'], ['propTrees', 'first street/park tree mesh (props.js) in the scene'], ['props', 'props job finished']]) {
+    for (const [k, n] of [['seen', 'first in the ring (seen)'], ['want', 'wanted at any level'], ['want2', 'wanted at full detail'], ['data', 'its data arrived (parsed)'], ['low', 'low detail drawn'], ['bldFull', 'full buildings drawn'], ['trees', 'wood trees (world.js buildTrees) drawn'], ['propsJob', 'props job started'], ['treeFar', 'far trees (blobs, treefar.js) drawn'], ['propTrees', 'first street/park tree mesh (props.js) in the scene'], ['props', 'props job finished']]) {
       const a = seenOnRoute.filter(t => t[k]); if (!a.length) continue;
       L.push('  ' + H(a, t => t[k].d, n.padEnd(46)) + `, speed then median ${(q(a.map(t => t[k].v), 0.5) * 3.6).toFixed(0)} km/h`);
     }
     const dFull = seenOnRoute.map(t => t.bldFull?.d ?? t.full.d), pop = dFull.filter(d => d < 300).length, pop150 = dFull.filter(d => d < 150).length, pop0 = dFull.filter(d => d === 0).length;
     L.push(`  full buildings appeared closer than 450 m (inside the full radius, i.e. late): ${dFull.filter(d => d < 450).length} of ${dFull.length}; closer than 300 m: ${pop}; closer than 150 m: ${pop150}; with the car already in that tile: ${pop0}`);
-    const lowFirst = seenOnRoute.filter(t => t.low && t.bldFull && t.bldFull.t - t.low.t > 600).length, noLow = seenOnRoute.filter(t => !t.low || t.bldFull.t - t.low.t <= 600).length;
+    const lowFirst = seenOnRoute.filter(t => t.low && t.bldFull && t.bldFull.t - t.low.t > 600).length, noLow = seenOnRoute.filter(t => !t.low || !t.bldFull || t.bldFull.t - t.low.t <= 600).length;
     L.push(`  low detail was on screen for at least 0.6 s before the full buildings: ${lowFirst}; otherwise (low and full within 0.6 s of each other, i.e. straight to full): ${noLow}`);
     const tr = seenOnRoute.filter(t => t.trees || t.propTrees);
     const treeD = tr.map(t => Math.min(t.trees?.d ?? 1e9, t.propTrees?.d ?? 1e9));

@@ -4182,6 +4182,7 @@ export function buildProps(ctx) {
       tstats.built++; tstats.instances += inst.total; tstats.tris += inst.tris; tstats.lamps += job.lamps ? 1 : 0;
       job.ms = performance.now() - job.t0; tstats.ms += job.ms; tstats.cpu += job.cpu || 0; if (job.ms > tstats.msMax) tstats.msMax = job.ms;
       job.stats = res.stats; job.S = null; job.res = null; job.phase = 3;
+      W?.treesReady?.(job.t);   // the blobs of the far level of the tile's trees (src/props/treefar.js) fade out now
       if (job.lamps) lampsChanged();
       return true;
     }
