@@ -46,12 +46,12 @@ const CSS = `
 .ev-count.on { display: block; animation: ev-pop .9s ease-out; } .ev-count small { display: block; font-size: .16em; letter-spacing: .2em; -webkit-text-stroke: 0; }
 .ev-conf { position: fixed; z-index: 63; left: 50%; top: 52%; width: 0; height: 0; pointer-events: none; }
 .ev-conf i { position: absolute; left: 0; top: 0; width: 9px; height: 14px; animation: ev-conf 1.2s cubic-bezier(.2,.7,.3,1) forwards; }
-.ev-leash { box-sizing: border-box; max-width: var(--wide); padding: 3px 16px 4px; border-radius: 18px; text-align: center; display: none; pointer-events: none; align-items: baseline; justify-content: center; gap: 10px;
+.ev-leash { box-sizing: border-box; width: max-content; min-width: min(250px, calc(var(--rvw, 1vw) * 86)); max-width: max(var(--wide), min(270px, calc(var(--rvw, 1vw) * 90))); padding: 3px 16px 4px; border-radius: 18px; text-align: center; display: none; pointer-events: none; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   background: rgba(86,14,10,.92); box-shadow: 0 2px 10px rgba(0,0,0,.35); color: #fff; text-transform: uppercase;
   font-family: 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; animation: ev-leash .9s ease-in-out infinite; }
 .ev-leash.on { display: flex; }
-.ev-leash b { font: 400 clamp(15px, 3.6vh, 22px)/1.05 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .06em; white-space: nowrap; }
-.ev-leash small { font-weight: 600; font-size: clamp(11px, 2.4vh, 14px); letter-spacing: .14em; opacity: .92; white-space: nowrap; }
+.ev-leash b { max-width: 100%; font: 400 clamp(15px, 3.6vh, 22px)/1.05 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .06em; overflow-wrap: anywhere; text-wrap: balance; }
+.ev-leash small { max-width: 100%; font-weight: 600; font-size: clamp(11px, 2.4vh, 14px); line-height: 1.1; letter-spacing: .14em; opacity: .92; overflow-wrap: anywhere; text-wrap: balance; }   /* title over subtitle, each wrapping inside the box (they used to sit side by side on one nowrap line and spill out of it). min-width: the zone's --gap can be 0 on a phone, so the box keeps a readable width of its own and grows out of the centred zone on both sides */
 @keyframes ev-leash { 50% { box-shadow: 0 0 22px rgba(255,74,58,.9); } }
 .ev-flash { position: fixed; inset: 0; z-index: 59; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, rgba(255,160,60,.0), rgba(255,120,40,.45)); opacity: 0; }
 .ev-flash.on { animation: ev-flash .7s ease-out; }

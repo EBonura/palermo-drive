@@ -974,7 +974,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   for (const ev of ['pd-ask-card', 'pd-ask-ring']) addEventListener(ev, () => { if (bar.classList.contains('hud-open') && (ev === 'pd-ask-card' || hudOut)) hudOpen(false); });   // a question's card opened (src/hud-ask.js), or one rings while the countdown runs: room is made at once
   const quitSub = screens.options.querySelector('.pd-quitsub');
   screens.options.querySelector('.pd-qfull').hidden = !canFull;
-  let lastStation = '';
+  let lastStation = '', lastSong = '', lastSongStation = '';
   // a line of the bar that changes (a new song, a new station) slides in from the right, the three lines one after the other
   const slideTo = (el, text, delay) => {
     if (el.textContent === text) return;
@@ -997,6 +997,12 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     bar.dataset.yt = link ? '1' : '';
     if (v && v.station && lastStation && v.station !== lastStation && cur == null) { openBar(true); hudOpen(true, 5000); }   // a new station: the bar opens on it for a few seconds, its name under the title
     if (v && v.station) lastStation = v.station;
+    {   // a new song (the owner, 9 Dec 2026): the menu's card opens on it for 2.5 seconds, then closes by itself. Not for the first song of the game, not while the player has the card open (it stays as they left it), nor with a menu, a call, a question or the Online list up
+      const song = playing && v.title ? v.title + '|' + (v.station || '') : '';
+      const fresh = !!song && !!lastSong && song !== lastSong && v.station === lastSongStation;   // (a station change opens the card above, for longer)
+      if (song) { lastSong = song; lastSongStation = v.station; }
+      if (fresh && cur == null && game.state === 'play' && !document.querySelector('#pd-ui .pd-bar.hud-open, .mpx.list, #pd-call.on.open, .pd-askcard.on.open')) hudOpen(true, 2500);
+    }
     slideTo(barS, label, 0); slideTo(barT, title, 70); slideTo(barA, v ? v.artist || '' : '', 140); bar.classList.toggle('loading', !!(v && v.loading)); bar.dataset.theme = v ? v.theme : ''; bar.dataset.mode = mode; bar.title = [label, title, sub].filter(Boolean).join(' · ');
     {   // the station switch in Options: the line under it is about the chosen station, in the language shown, with IN ONDA while it is the one playing
       const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the chosen one, by the setting (the radio may still be on its way to it)
