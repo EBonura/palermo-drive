@@ -27,7 +27,7 @@ export const EFFECT = {
   ciatu0: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4],                                   // + breath at the start (2 at level 1)
   lestizza: [1, 0.945, 0.89, 0.835, 0.78, 0.725, 0.67, 0.615, 0.56, 0.505], // the bar's time (and the charge is 1/this faster)
   parata: [0.5, 0.535, 0.57, 0.605, 0.64, 0.675, 0.71, 0.745, 0.78, 0.815], // the share of a hit a good parry takes off
-  parataWin: [1, 1.08, 1.16, 1.24, 1.32, 1.4, 1.48, 1.56, 1.64, 1.72],      // x the parry's tap window (src/sfida.js TAP_WIN)
+  parataWin: [1, 1.08, 1.16, 1.24, 1.32, 1.4, 1.48, 1.56, 1.64, 1.72],      // x what each tap of a block adds to its bar (src/sfida.js braceUp; it was the timed parry's window)
 };
 export const stat = id => STATS.find(s => s.id === id) || null;
 // the number the screen shows for a stat at a level ("Cu chistu: +1 dannu")

@@ -197,5 +197,19 @@ export function power(d, ev, q) {
   settle(d, ev, foe);
   return n;
 }
+// the block of a foe's hit (src/sfida.js: tap as fast as you can while it winds up, the owner 8 Dec 2026, like the charge of your own): 'gold' (full) takes
+// the Parata share and a quarter more off every hit of it, 'strong' the Parata share (half at first), 'good' nothing. Changes ev like tap(). Returns how much was blocked
+export function guard(d, ev, q) {
+  if (ev.side !== 'them') return 0;
+  const def = d.you, base = def.perks?.parryK || 0.5, f = q === 'gold' ? Math.min(0.9, base + 0.25) : q === 'strong' ? base : 0;
+  if (!f) return 0;
+  let n = 0; for (let k = 0; k < ev.hits.length; k++) { const m = Math.floor(ev.hits[k] * f); ev.hits[k] -= m; n += m; }
+  if (!n) return 0;
+  ev.total -= n;
+  def.pac = ev.pac0 !== undefined ? Math.min(def.max, Math.max(0, ev.pac0 - ev.total)) : Math.min(def.max, def.pac + n);
+  if (def.perks?.parryCiatu) def.sciatu = Math.min(SCIATU_MAX, def.sciatu + def.perks.parryCiatu);   // (Cuntrattaccu)
+  if (def.pac > 0 && d.over === 'them') { d.over = null; ev.over = null; }
+  return n;
+}
 // leaving the ring: nothing else is lost
 export function flee(d) { if (d.over) return false; d.over = 'fled'; return true; }

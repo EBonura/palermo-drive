@@ -13,7 +13,7 @@ import { nearAlbero } from './albero-falcone.js';
 import { strikeHooks } from './civic-hook.js';
 import { loadout as savedMoves, addWin, pvpAdd, pvpRecord, styleIcon, moveName } from './mossi.js';
 import { perks, winPay } from './skills.js';   // the skill tree's perks (Mastrìa)
-import { createDuel, act, actRemote, rivalDown, PVP, charge, flee, intent, canUse, costOf, tap, power, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { createDuel, act, actRemote, rivalDown, PVP, charge, flee, intent, canUse, costOf, tap, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
@@ -919,12 +919,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow }[mv.kind] || playShout)(ev); };
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
     if (mine) return later(0.3, () => S && windUp(ev, S.pvp ? () => { pvpHit(ev); go(); } : go));   // PvP: the hit goes over once charged   // your hits charge: tap as fast as you can (the owner, 7 Dec 2026); the timed tap stays for the parry
-    const railed = () => { if (!S) return; homeArm(def, RAIL); ev.armed = true; later(RAIL - (LEAD[mv.kind] || 0.4), go); };
-    const first = !S.defSeen, a = ev.foe.a;
-    homeShow('def', T('Accura!', 'Watch out!'));
+    // their hit: tap as fast as you can to block it, the same bar as your own charge (the owner, 8 Dec 2026: the timed block "is not intuitive"). It runs from the warning;
+    // when it ends the hit comes, blocked as far as the bar got (src/sfida-rules.js guard). No timed tap on it after that
+    const first = !S.defSeen, a = ev.foe.a; S.defSeen = true;
     S.tele = ev.foe; ev.foe.el.int.innerHTML = `${esc(nm(mv))}! <em>${ev.total}</em><span class="bang"><b>!</b></span>`; ev.foe.el.int.hidden = false;
     tw(a, 'f', -0.3, 0.5); tw(a, 'roll', -0.14, 0.5);
-    later(first ? WARN + 0.5 : WARN, railed);
+    ev.armed = true; ev.noTap = true;
+    braceUp(ev, first, go);
   }
   function done(ev) {
     if (!S) return;
@@ -1194,13 +1195,23 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function windUp(ev, then) {
     homeShow('wind', T('Tocca, tocca, tocca!', 'Tap, tap, tap!'));
     S.el.home.classList.remove('armed'); S.el.home.classList.add('idle'); S.home.armed = false;   // idle: nothing tapped yet, the cue hops
+    const em = S.el.home.querySelectorAll('.chg em'); em[0].textContent = T('Forti', 'Strong'); em[1].textContent = T('Carricatu', 'Charged');
     S.el.chgFill.style.transform = 'scaleX(0)'; S.el.chgPk.style.left = '0%'; S.el.chgTm.style.transform = 'scaleX(1)';
     S.wind = { ev, then, t: 0, held: false, ht: 0, v: 0, top: 0, taps: 0 };
     if (!S.windSeen) { S.windSeen = true; S.wind.wait = WIND.wait + 1.5; }   // the first one of a fight waits longer, to be read
   }
+  // the block (the owner, 8 Dec 2026): the same bar in pink while their hit winds up; its clock runs from the start (DEF.time, the first of a fight DEF.first), the Parata stat makes each tap count more
+  const DEF = { time: 1.8, first: 2.6 };
+  function braceUp(ev, first, then) {
+    homeShow('wind', T('Tocca pi parari!', 'Tap to block!'));
+    S.el.home.className = 'sf-home wind def idle'; S.home.armed = false;
+    const em = S.el.home.querySelectorAll('.chg em'); em[0].textContent = T('Mezzu', 'Half'); em[1].textContent = T('Paratu', 'Blocked');   // (the charge's own words go back in windUp)
+    S.el.chgFill.style.transform = 'scaleX(0)'; S.el.chgPk.style.left = '0%'; S.el.chgTm.style.transform = 'scaleX(1)';
+    S.wind = { ev, then, t: 0, held: false, ht: 0, v: 0, top: 0, taps: 0, def: true, until: first ? DEF.first : DEF.time };
+  }
   function windPress() {
     const w = S?.wind; if (!w) return false;
-    w.held = true; w.taps++; w.v = Math.min(1, w.v + WIND.tap * (S.duel.you.perks?.windK || 1)); w.top = Math.max(w.top, w.v);
+    w.held = true; w.taps++; w.v = Math.min(1, w.v + WIND.tap * (w.def ? S.duel.you.perks?.parryWin || 1 : S.duel.you.perks?.windK || 1)); w.top = Math.max(w.top, w.v);
     S.el.dia.textContent = w.taps; S.punch = Math.max(S.punch, 0.04);
     S.el.home.classList.remove('idle');
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {   // a pop per tap (animate() restarts without a reflow)
@@ -1214,6 +1225,16 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function windEnd() {
     const w = S.wind; S.wind = null;
     const v = w.top, q = v >= WIND.gold ? 'gold' : v >= WIND.good ? 'strong' : 'good';
+    if (w.def) {   // the block: how much of their hit is kept off
+      const n = guard(S.duel, w.ev, q);
+      S.el.home.classList.remove('idle'); S.el.home.classList.toggle('now', q === 'gold');
+      S.el.chgFill.style.transform = `scaleX(${v.toFixed(3)})`; S.el.chgTm.style.transform = 'scaleX(0)';
+      if (!n) { S.el.verb.textContent = T('Nun paristi', 'Not blocked'); S.el.dia.textContent = '✕'; play('click', 0.5); }
+      else { qteResult(q === 'gold' ? T('Paratu!', 'Blocked!') : T('Mezzu paratu', 'Half blocked'), q === 'gold' ? 'gd' : 'paratu', T(`−${n} dannu`, `−${n} damage`)); play(q === 'gold' ? 'sf-crit' : 'sf-ready', 0.8); }
+      if (q === 'gold') { const c = chest('you'); spawn(art().ring, { ...c, s0: 0.4, s1: 1.8, life: 0.3, color: 0x8fd0ff }); }
+      S.shownYou = Math.max(S.shownYou, S.duel.you.pac); paintBars();
+      w.then(); return;
+    }
     const n = power(S.duel, w.ev, q); w.ev.noTap = true;   // one prompt per hit: the charge replaces the timed tap on your own hit
     S.el.home.classList.remove('idle'); S.el.home.classList.toggle('now', q === 'gold');
     S.el.chgFill.style.transform = `scaleX(${v.toFixed(3)})`; S.el.chgTm.style.transform = 'scaleX(0)';   // it rests where it counted
@@ -1226,13 +1247,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const w = S.wind; if (!w) return;
     w.t += dt;
     if (w.held) { w.ht += dt; w.v = Math.max(0, w.v - WIND.decay * dt); }
-    S.youA.f = -0.35 * w.v; S.youA.roll = 0.12 * w.v;   // leaning back as it charges
+    if (w.def) S.youA.f = -0.15 * w.v; else { S.youA.f = -0.35 * w.v; S.youA.roll = 0.12 * w.v; }   // leaning back as it charges; bracing for a block
     const full = w.top >= WIND.gold;   // charged full: it stays gold, the highest point is what counts
     if (full && !S.el.home.classList.contains('now')) S.el.verb.textContent = T('Chinu!', 'Full!');
     S.el.home.classList.toggle('now', full);
     S.el.chgFill.style.transform = `scaleX(${w.v.toFixed(3)})`; S.el.chgPk.style.left = (w.top * 100).toFixed(1) + '%';
-    S.el.chgTm.style.transform = `scaleX(${(w.held ? clamp01(1 - w.ht / WIND.time) : 1).toFixed(3)})`;
-    if (w.held ? w.ht > WIND.time : w.t > (w.wait || WIND.wait)) { S.youA.roll = 0; windEnd(); }
+    S.el.chgTm.style.transform = `scaleX(${(w.def ? clamp01(1 - w.t / w.until) : w.held ? clamp01(1 - w.ht / WIND.time) : 1).toFixed(3)})`;
+    if (w.def ? w.t > w.until : w.held ? w.ht > WIND.time : w.t > (w.wait || WIND.wait)) { S.youA.roll = 0; windEnd(); }
   }
   function slowmo(d, k) { if (!S) return; if (S.slow <= 0 || k <= S.slowK) { S.slow = d; S.slowK = k; } }
 
