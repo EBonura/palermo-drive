@@ -444,7 +444,13 @@ const underDeck = (rec, list) => list.some(o => o.md === 'T' && o.ud && o.ud.som
       for (let k = 0; k + 3 < u.p.length; k += 2) { const dx = u.p[k + 2] - u.p[k], dz = u.p[k + 3] - u.p[k + 1], t = Math.max(0, Math.min(1, ((mx - u.p[k]) * dx + (mz - u.p[k + 1]) * dz) / (dx * dx + dz * dz || 1)));
         if (hh(mx - u.p[k] - dx * t, mz - u.p[k + 1] - dz * t) < u.w / 2 + 3 && (u.d ? u.d[k / 2] : 0) > 1.5) return true; }
       return false; }));
+// OSM tunnels whose road the photos show open and at ground level (Mapillary, Esri aerial; the owner, 9 Dec 2026), under a flyover that the map does not give as a bridge: the road is a plain street.
+// A tunnel under a road that crosses over it at ground level (xc) is dug TUN_COVER + XC_MARGIN under that road, and over the whole length of a ramp at 10 %: the two pieces of Via Pietro Calandra at the
+// Raccordo per Via Belgio (Tommaso Natale, x -7000 to -6960, z -8360 to -8300) were a trench 7.8 m deep and 80 m long, walled, where the real road runs level beside the Viale Regione in a cutting under 1 m
+// (the loop ramps of the interchange are the flyovers). Same id list in tools/structures.py (rec.pl) for the next bake; tools/check-sunken-roads.mjs lists the tunnels still dug that have not been checked.
+const AT_GRADE = new Set(['t54177510', 't54177511']);
 function isPlain(rec, list) {
+  if (rec.k === 't' && (rec.pl || AT_GRADE.has(rec.id)) && !rec.f && rec.pg && rec.y0 !== undefined) return true;
   if (rec.k !== 't' || rec.f || !rec.pg || (rec.xc && rec.xc.length) || rec.y0 === undefined) return false;
   if (underDeck(rec, list)) return false;   // the trench and the deck over it are that underpass: no street at ground level there (as a plain street it opened the deck's parapets over the trench, Piazza Tredici Vittime)
   const m = rec.pg.length, grade = k => rec.y0 + (rec.y1 - rec.y0) * k / ((m - 1) || 1);
