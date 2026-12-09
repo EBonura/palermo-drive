@@ -29,11 +29,15 @@ export function paintKit(g, r) {
   // ---- washing on a line (128..256, 0..128)
   g.strokeStyle = '#d8d8d2'; g.lineWidth = 2; g.beginPath(); g.moveTo(128, 9); g.lineTo(256, 9); g.stroke();
   const cloth = ['#f4f2ec', '#3f78c8', '#e2557a', '#f0c23a', '#2f3f6e', '#d83a32', '#5aa04a', '#f4f2ec', '#8a5bb0', '#f08a3a', '#26262c', '#7fc0e0', '#e9e4d6'];   // a real line is mostly colour: blues, reds, yellows, a few whites
-  let x = 130;
+  // every balcony's line is cut from this one strip, so it must hold many pieces of many colours: the colours are dealt from a shuffled deck (no colour twice
+  // until the deck runs out) and the pieces are narrow enough for seven or eight of them (the owner, 9 Dec 2026: the strip had come out as a big light-blue sheet,
+  // two blue pieces and one pink shirt, so every balcony's washing was bluish)
+  const deck = cloth.filter((c, i) => cloth.indexOf(c) === i); for (let i = deck.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  let x = 130, di = 0;
   while (x < 252) {   // pieces side by side with small gaps, so the line reads as washing and not as bunting
-    const kind = r(), c = cloth[(r() * cloth.length) | 0];
-    const w = Math.min(kind < 0.35 ? 30 + r() * 10 : kind < 0.65 ? 24 + r() * 10 : kind < 0.85 ? 40 + r() * 16 : kind < 0.95 ? 22 : 9, 254 - x);
-    if (w < 7) break;
+    const kind = r(), c = deck[di++ % deck.length];
+    const w = Math.min(kind < 0.35 ? 18 + r() * 6 : kind < 0.65 ? 14 + r() * 6 : kind < 0.85 ? 24 + r() * 8 : kind < 0.95 ? 15 : 7, 254 - x);
+    if (w < 6) break;
     g.fillStyle = c;
     if (kind < 0.35) { g.fillRect(x + w * 0.16, 10, w * 0.68, 62 + r() * 16); g.fillRect(x, 10, w, 14); g.fillRect(x, 10, w * 0.22, 32); g.fillRect(x + w * 0.78, 10, w * 0.22, 32); }   // a shirt: body and sleeves
     else if (kind < 0.65) g.fillRect(x, 10, w, 56 + r() * 30);   // a towel
