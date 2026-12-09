@@ -84,7 +84,7 @@ export function createRaveEvents(X, rave) {
     hud.result(`<h3>${T('Rave ô Pellegrinu', 'The rave on Pellegrino')}</h3>
       <div class="row"><span>${T('Casse sani', 'Speakers intact')}</span><span>${Math.round(e.integ)}%</span></div>
       <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(got)}</span></div>
-      ${bonus ? `<div class="row"><span>${T('Arriminati!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
+      ${bonus ? `<div class="row"><span>${T('Tempismo piffiettu!', 'Perfect timing!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
       <div class="row tot"><span>${T('Totale', 'Total')}</span><span>${eur(total)}</span></div>`, 4.4);
     hud.burst();
   }
