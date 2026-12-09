@@ -92,8 +92,8 @@ export const STK = {
   chequer: [0, 520, 1024, 110],   // chequered stripe
   numero: [0, 640, 128, 128],     // race-number roundel
   taxi: [140, 640, 300, 110],     // roof sign lettering
-  invidia: [0, 776, 1024, 128],   // «La tua invidia è la mia forza»
-  tag800: [0, 910, 320, 114],     // the 800A tag
+  invidia: [0, 776, 640, 248],    // «La tua invidia / è la mia forza», on two lines (the owner, 9 Dec 2026: bigger, so it reads)
+  tag800: [660, 776, 320, 114],   // the 800A tag
 };
 const ATLAS_H = 1024;
 const PINK = '#f27aa8', PINK_D = '#b83a6e', INK = '#16101a';
@@ -149,10 +149,11 @@ export function stickerAtlas() {
       g.font = `900 ${Math.round(h * 0.95)}px "Racing Sans One","Barlow Condensed",Impact,"Arial Black",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = INK; g.fillText('TAXI', x + w / 2, y + h / 2 + 4); }
     // the phrase off the back of many a Palermo vehicle, and the 800A tag; both with a dark edge so they read on any paint
-    { const [x, y, w, h] = STK.invidia, text = 'La tua invidia è la mia forza';
+    { const [x, y, w, h] = STK.invidia, lines = ['La tua invidia', 'è la mia forza'];
       g.save(); g.translate(x + w / 2, y + h / 2); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      g.font = '400 96px "Mr Dafoe","Brush Script MT",cursive'; g.scale(Math.min(1, (w - 30) / g.measureText(text).width), 1);
-      g.lineWidth = 16; g.strokeStyle = INK; g.strokeText(text, 0, 4); g.fillStyle = '#f6f3ee'; g.fillText(text, 0, 4); g.restore(); }
+      g.font = '400 104px "Mr Dafoe","Brush Script MT",cursive'; g.scale(Math.min(1, (w - 40) / Math.max(...lines.map(t => g.measureText(t).width))), 1);
+      g.lineWidth = 16; g.strokeStyle = INK; lines.forEach((t, i) => g.strokeText(t, 0, (i - 0.5) * 108 + 4));
+      g.fillStyle = '#f6f3ee'; lines.forEach((t, i) => g.fillText(t, 0, (i - 0.5) * 108 + 4)); g.restore(); }
     { const [x, y] = STK.tag800;   // a tag by hand, one spray can: leaning loops and a drip or two
       g.save(); g.translate(x, y); g.lineCap = g.lineJoin = 'round';
       const draw = () => { g.beginPath();

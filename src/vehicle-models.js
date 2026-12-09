@@ -827,10 +827,11 @@ function addParts(K, M, P, A) {
       if (A.top) for (const sx of [-0.14, 0.14]) D(key, sx, A.top.y, A.top.z, A.top.l, 0.12, 'y+z');
       if (A.hood) for (const sx of [-0.14, 0.14]) D(key, sx, A.hood.y, A.hood.z, A.hood.l, 0.12, 'y+z');
     } else if (st === 'invidia' || st === '800a') {   // lettering: along both flanks and across the tail
-      const key = st === '800a' ? 'tag800' : 'invidia', as = st === '800a' ? 320 / 114 : 8, car = A.kind === 'car';
-      const w = Math.min(F.l * (car ? 0.7 : 0.96), F.h * (st === '800a' ? 0.85 : 1.6) * as), y = F.y + (A.kind === 'lapa' ? F.h * 0.18 : 0);   // clear of the wheel arches
+      const inv = st === 'invidia', key = inv ? 'invidia' : 'tag800', as = inv ? 640 / 248 : 320 / 114, car = A.kind === 'car';
+      // the phrase is two lines now, as tall as the flank allows (it was one line an eighth of its length high, too small to read)
+      const w = Math.min(F.l * (car ? 0.7 : 0.96), F.h * (inv ? 0.92 : 0.85) * as), y = F.y + (A.kind === 'lapa' && !inv ? F.h * 0.18 : 0);   // the tag clear of the wheel arches
       D(key, F.x, y, F.z, w, w / as, 'x+'); D(key, -F.x, y, F.z, w, w / as, 'x-');
-      if (Q.back) { const bw = st === '800a' ? Math.min(Q.back.w * 0.7, 0.55) : Q.back.w; D(key, 0, Q.back.y, Q.back.z, bw, bw / as, 'z-'); }
+      if (Q.back) { const bw = inv ? (Q.back.h ? Math.min(Q.back.w, Q.back.h * 0.92 * as) : Q.back.w) : Math.min(Q.back.w * 0.7, 0.55); D(key, 0, Q.back.y, Q.back.z, bw, bw / as, 'z-'); }
     } else if (st === 'trinacria') {
       const hh = Math.min(F.h * 1.05, F.l / 1.42), ww = hh * 1.42;
       D('sun', F.x, F.y, F.z, ww, hh, 'x+'); D('sun', -F.x, F.y, F.z, ww, hh, 'x-');
