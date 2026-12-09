@@ -103,7 +103,7 @@ export function createDumpEvents(X, dump) {
       <div class="row"><span>${what}</span><span></span></div>
       <div class="row"><span>${T('Sì nta munnizza finu ô coḍḍu', 'Neck deep in the rubbish')}</span><span></span></div>
       <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(base)}</span></div>
-      ${bonus ? `<div class="row"><span>${T('Arriminati!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
+      ${bonus ? `<div class="row"><span>${T('Tempismo piffiettu!', 'Perfect timing!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
       ${jump ? `<div class="row"><span>${T('Sautu', 'Jump')}</span><span>+ ${eur(jump)}</span></div>` : ''}
       <div class="row tot"><span>${T('Totale', 'Total')}</span><span>${eur(total)}</span></div>`, CARD_T);
     hud.burst();
