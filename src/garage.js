@@ -253,9 +253,13 @@ function lookFor(type, part, id, fin) {
 const clampTick = x => Math.max(-PART_CAP, Math.min(PART_CAP, x));
 export const nodeLook = (type, part, id, fin) => lookFor(type, part, id, fin);
 export const partById = id => PARTS.find(p => p.id === id);
-// The arrotino's half price (src/city-audio.js): whoever finds him has the whole shop at half price for SALE_TIME seconds of play (the clock stands while the game is paused or in the Garage). Not saved.
+// The arrotino's half price (src/city-audio.js): whoever finds him gets SALE_ITEMS things the player does not own yet at half price for SALE_TIME seconds of play
+// (the clock stands while the game is paused or in the Garage). Not saved. An item is named by its key: 'v:id' a vehicle, 'p:part:opt' a part, 'n:part:id' an upgrade.
 export const SALE_TIME = 300;
-let sale = 0;
+export const SALE_ITEMS = 3;
+let sale = 0, saleKeys = new Set();
+// the vehicle each one opens from in the tree of Mezzi: it is bought once that one is yours (src/garage-ui.js draws the tree from this)
+export const VEHICLE_FROM = { lapa50: 'calessino', motorino: 'calessino', tascia: 'calessino', cassone: 'lapa50', camion: 'cassone', autobus: 'camion', vespa: 'motorino', scooterone: 'vespa' };
 const fits = (x, v) => (!x.kinds || x.kinds.includes(v.kind)) && (!x.only || x.only.includes(v.id)) && !(x.not && x.not.includes(v.id));
 // the options of a part that fit a base (empty when the whole part does not apply)
 export const partOpts = (part, typeId) => { const p = partById(part), v = vehicleById(typeId); return p && fits(p, v) && v.kind !== 'horse' ? p.opts.filter(o => fits(o, v)) : []; };
@@ -401,11 +405,32 @@ export const garage = {
   look() { return this.lookOf(st.type); },
   ownsVehicle(id) { const v = vehicleById(id); return v.price === 0 || !!st.owned[ownedKey.v(id)]; },
   ownsPart(part, opt) { return !opt || !!st.owned[ownedKey.p(part, opt)] || partById(part)?.opts.find(x => x.id === opt)?.price === 0; },   // a free option (the bus's lines) is everyone's
-  price: full => (sale > 0 ? Math.ceil(full / 2) : full),   // what a thing costs now, in whole euros
-  partPrice(part, opt) { const p = partById(part); const o = p && p.opts.find(x => x.id === opt); return o ? this.price(o.price) : 0; },
+  price: (full, key) => (sale > 0 && key && saleKeys.has(key) ? Math.ceil(full / 2) : full),   // what a thing costs now, in whole euros (key: see SALE_TIME)
+  onSale: key => sale > 0 && saleKeys.has(key),
+  partPrice(part, opt) { const p = partById(part); const o = p && p.opts.find(x => x.id === opt); return o ? this.price(o.price, `p:${part}:${opt}`) : 0; },
   saleLeft: () => sale,
-  startSale() { const fresh = sale <= 0; sale = SALE_TIME; if (fresh) emit(); return fresh; },   // true when it was not already on
-  tickSale(dt) { if (sale > 0 && (sale -= dt) <= 0) { sale = 0; emit(); } },
+  // three things that are not yours yet, that you can open now (not behind another purchase) and that fit a vehicle you own; the ones half price would put in reach first
+  saleCandidates() {
+    const out = new Map(), mine = VEHICLES.filter(v => this.ownsVehicle(v.id)), add = (key, price) => { if (price > 0 && !out.has(key)) out.set(key, price); };
+    for (const v of VEHICLES) if (!this.ownsVehicle(v.id) && !(VEHICLE_FROM[v.id] && !this.ownsVehicle(VEHICLE_FROM[v.id]))) add('v:' + v.id, v.price);
+    for (const p of PARTS) {
+      if (p.id === 'fly' && !this.ownsPart('swim', 'galleggianti')) continue;
+      for (const v of mine) {
+        if (TREES[p.id]) { for (const n of treeNodes(p.id, v.id)) if (!ownsNodeKey(p.id, n.id) && !this.nodeLockedBy(p.id, n.id, v.id)) add(`n:${p.id}:${n.id}`, n.price); }
+        else for (const o of partOpts(p.id, v.id)) if (!this.ownsPart(p.id, o.id)) add(`p:${p.id}:${o.id}`, o.price);
+      }
+    }
+    return out;
+  },
+  startSale() {   // true when it was not already on; found again, it keeps its things and the clock starts over
+    const fresh = sale <= 0;
+    if (fresh) {
+      const c = [...this.saleCandidates()].sort(() => Math.random() - 0.5), ok = c.filter(([, pr]) => Math.ceil(pr / 2) <= st.cash), rest = c.filter(x => !ok.includes(x)).sort((a, b) => a[1] - b[1]);
+      saleKeys = new Set([...ok, ...rest].slice(0, SALE_ITEMS).map(x => x[0]));
+    }
+    sale = SALE_TIME; if (fresh) emit(); return fresh;
+  },
+  tickSale(dt) { if (sale > 0 && (sale -= dt) <= 0) { sale = 0; saleKeys = new Set(); emit(); } },
   // everything below changes the saved state and notifies listeners
   setVehicle(id) { if (!VEHICLES.some(v => v.id === id)) return; st.type = id; save(); emit(); },
   setLivery(id, type = st.type) { if (!validLivery(type, id)) return; cfgOf(type).liv = id; save(); emit(); },
@@ -421,7 +446,9 @@ export const garage = {
   finOf(part, type = st.type) { const c = cfgOf(type), id = c.tree[part]; return id && nodeOf(part, id).look === undefined ? c.parts[part] || '' : ''; },
   // a node can be bought once the one it hangs from is yours ('' = what it hangs from when it is stock)
   nodeLockedBy(part, id, type = st.type) { const n = treeNode(part, id, type); return n && n.from && !ownsNodeKey(part, id) && !ownsNodeKey(part, n.from) ? n.from : null; },
-  nodePrice(part, id, type = st.type) { const n = treeNode(part, id, type); return n ? this.price(n.price) : 0; },
+  nodePrice(part, id, type = st.type) { const n = treeNode(part, id, type); return n ? this.price(n.price, `n:${part}:${id}`) : 0; },
+  // what a thing costs without the sale, for the old price struck through
+  listPrice(key, type = st.type) { const [k, a, b] = key.split(':'); if (k === 'v') return vehicleById(a).price; if (k === 'p') { const o = partById(a)?.opts.find(x => x.id === b); return o ? o.price : 0; } const n = treeNode(a, b, type); return n ? n.price : 0; },
   setNode(part, id, type = st.type) { if (id && !ownsNodeKey(part, id)) return; fitNode(type, part, id); save(); emit(); },
   setFinish(part, fin, type = st.type) { const c = cfgOf(type); if (!c.tree[part] || !nodeFinishes(part, c.tree[part], type).includes(fin)) return; c.fin[part] = fin; fitNode(type, part, c.tree[part]); save(); emit(); },
   buyNode(part, id, type = st.type) {
@@ -447,7 +474,7 @@ export const garage = {
   styleTicks(type = st.type) { const i = STATS.findIndex(s => s.id === 'St'), v = vehicleById(type); return Math.max(0, ((v && v.stats && v.stats[i]) || 0) + this.bonusOf(type).St); },
   buyVehicle(id) {
     const v = vehicleById(id); if (this.ownsVehicle(id)) return true;
-    const pr = this.price(v.price); if (st.cash < pr) return false;
+    const pr = this.price(v.price, 'v:' + id); if (st.cash < pr) return false;
     st.cash -= pr; st.owned[ownedKey.v(id)] = 1; save(); emit(); return true;
   },
   buyPart(part, opt) {

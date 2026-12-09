@@ -246,7 +246,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     }
     if (B) tap('Escape'); if (START) tap('KeyP');
     if (X) { const sn = document.querySelector('[data-name=garage].on [data-gx=statnext]'); if (sn) sn.click(); else tap('KeyE'); }   // in the Garage, X explains the next stat
-    if (Y) { const rnd = document.querySelector('[data-name=garage].on [data-gx=rndlook], [data-name=garage].on [data-gx=drrnd]'); if (rnd) rnd.click(); else tap('KeyL'); }   // in the Garage, Y is Casuale
+    if (Y) { const rnd = document.querySelector('[data-name=garage].on [data-gx=rndlook]'); if (rnd) rnd.click(); else if (!document.querySelector('[data-name=garage].on')) tap('KeyL'); }   // in the Garage, Y is Casuale
     if (LB) hubStep(-1); if (RB) hubStep(1);   // LB and RB always turn the tabs of the menu itself (Missioni, Garage, Autista, Mappa, Opzioni), from any screen and any focus (the owner, 5 Dec 2026)
     if (LT) tabStep(-1); if (RT) tabStep(1);   // LT and RT turn a screen's own second-level tabs (the Garage band's, the driver's sections)
   }
