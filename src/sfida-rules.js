@@ -17,28 +17,31 @@ export const SCIATU_MAX = 10, SCIATU_START = 2, SCIATU_CHARGE = 1, BIS_REFILL = 
 export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], testa: ['Testa', 'Wits'], cori: ['Cori', 'Heart'] };
 
 // dmg: per hit; hits: how many (the Timpesta); push: the target's next move does that much less; drain: the target loses that much Sciatu. cost: Sciatu (the player's moves only)
-// all: every foe standing takes it; self: no target, heal Pacienza back and gain Sciatu; refill: the time bar comes back this full; need: 'ride' only with your vehicle parked by the ring;
+// target (who it hits, the owner's pick 9 Dec 2026; every move has one, shown as a small icon on the cards): 'one' the chosen foe only; 'all' every foe standing takes it (dmg and push are per foe, so an all-foes move
+// has less dmg than a one-foe move of its cost; the chosen foe is ev.i and the others come back in ev.splash); 'self' no target, heal Pacienza back and gain Sciatu.
+// spread: a move of several hits (the Timpesta) with two or more foes standing sends hit 1 to the chosen foe, hit 2 to the next one standing, and so on round (ev.targets: each hit's foe), each hit with its own style
+// multiplier (ev.ms); with one foe, all hits on it. refill: the time bar comes back this full; need: 'ride' only with your vehicle parked by the ring;
 // line: [it, en] what the player shouts. kind: how src/sfida.js plays it (slap: steps in and slaps; trick: a feint and he stumbles; shout: rings of voice; stare; horn; breath; throw: a sock in an arc; kick: a barefoot high kick; bonk: a closed fist down on the head)
 // All names and lines are DRAFTS (Cademia Siciliana check).
 export const MOVES = {
-  buaffa: { it: 'Buaffa', en: 'Buaffa', style: 'manu', cost: 0, dmg: 5, kind: 'slap' },
-  arriviessa: { it: 'Buaffa \'arriviessa', en: 'Backhand', style: 'manu', cost: 1, dmg: 7, kind: 'slap' },   // the owner's, 7 Dec 2026
-  timpulata: { it: 'Timpulata', en: 'Timpulata', style: 'manu', cost: 2, dmg: 8, push: 2, kind: 'slap', big: true },
-  timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 5, hits: 3, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
-  scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 3, refill: 0.6, kind: 'slap' },   // a quick flick on the back of the head: the bar comes back 60% full
-  taliata: { it: 'Malataliata', en: 'The stare', style: 'testa', cost: 1, dmg: 3, push: 4, kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
-  abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 5, all: true, kind: 'shout', line: ['Frischi frischi, tutti pi vuàutri!', 'Fresh, fresh, all for you lot!'] },
-  sfuttuta: { it: 'Pigghiata pu\' culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 7, kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
-  clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, all: true, need: 'ride', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
-  rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 0, self: true, heal: 6, gain: 2, kind: 'breath' },   // catch your breath: +6 Pacienza, +2 Sciatu (heal 8 made it unbeatable in PvP: the balance sims)
-  quasiatta: { it: 'Quasiatta', en: 'Sock throw', style: 'testa', cost: 2, dmg: 6, push: 2, kind: 'throw', line: ['Mi liavu a scaippa e ti tiru a quasiatta!', 'Off comes my shoe, here comes my sock!'] },   // the owner's, 8 Dec 2026: the stink leaves his next hit softer
-  unghiu: { it: 'Unghiu ru piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 10, kind: 'kick', line: ['Taggha faccia cu l\'unghiu ru piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
-  pignatello: { it: 'Pignatieiddu', en: 'Hammer fist', style: 'manu', cost: 2, dmg: 7, push: 2, kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
-  finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
+  buaffa: { it: 'Buaffa', en: 'Buaffa', style: 'manu', cost: 0, dmg: 5, target: 'one', kind: 'slap' },
+  arriviessa: { it: 'Buaffa \'arriviessa', en: 'Backhand', style: 'manu', cost: 1, dmg: 7, target: 'one', kind: 'slap' },   // the owner's, 7 Dec 2026
+  timpulata: { it: 'Timpulata', en: 'Timpulata', style: 'manu', cost: 2, dmg: 8, push: 2, target: 'one', kind: 'slap', big: true },
+  timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 5, hits: 3, target: 'all', spread: true, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
+  scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 3, refill: 0.6, target: 'one', kind: 'slap' },   // a quick flick on the back of the head: the bar comes back 60% full
+  taliata: { it: 'Malataliata', en: 'The stare', style: 'testa', cost: 1, dmg: 3, push: 4, target: 'one', kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
+  abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 5, target: 'all', kind: 'shout', line: ['Frischi frischi, tutti pi vuàutri!', 'Fresh, fresh, all for you lot!'] },
+  sfuttuta: { it: 'Pigghiata pu\' culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 7, target: 'one', kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
+  clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, need: 'ride', target: 'all', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
+  rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 0, heal: 6, gain: 2, target: 'self', kind: 'breath' },   // catch your breath: +6 Pacienza, +2 Sciatu (heal 8 made it unbeatable in PvP: the balance sims)
+  quasiatta: { it: 'Quasiatta', en: 'Sock throw', style: 'testa', cost: 2, dmg: 4, push: 2, target: 'all', kind: 'throw', line: ['Mi liavu a scaippa e ti tiru a quasiatta!', 'Off comes my shoe, here comes my sock!'] },   // the owner's, 8 Dec 2026: the stink reaches every foe standing (4 each, was 6 on one: an all-foes move does less per foe) and leaves their next hit softer
+  unghiu: { it: 'Unghiu ru piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 10, target: 'one', kind: 'kick', line: ['Taggha faccia cu l\'unghiu ru piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
+  pignatello: { it: 'Pignatieiddu', en: 'Hammer fist', style: 'manu', cost: 2, dmg: 7, push: 2, target: 'one', kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
+  finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, target: 'one', kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
   // the foes' own. Boccia (the owner, 7 Dec 2026): with two or more of them up, every third move of each is everyone piling in to slap you
-  boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 0, dmg: 3, hits: 3, kind: 'slap', pile: true },
-  vuciata: { it: 'Vuciata', en: 'Shout', style: 'vuci', cost: 0, dmg: 4, drain: 1, kind: 'shout' },
-  timpuluni: { it: 'Timpuluni', en: 'Big slap', style: 'manu', cost: 0, dmg: 8, kind: 'slap', big: true },
+  boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 0, dmg: 3, hits: 3, target: 'one', kind: 'slap', pile: true },
+  vuciata: { it: 'Vuciata', en: 'Shout', style: 'vuci', cost: 0, dmg: 4, drain: 1, target: 'one', kind: 'shout' },
+  timpuluni: { it: 'Timpuluni', en: 'Big slap', style: 'manu', cost: 0, dmg: 8, target: 'one', kind: 'slap', big: true },
 };
 
 // the opponents. variants: the street cast entries (assets/peds/sprites.js) that can play them; cycle: the moves they make in turn; atb: seconds to fill the bar;
@@ -147,11 +150,12 @@ export function act(d, side, moveId, i) {
   const atk = side === 'you' ? d.you : foe, def = side === 'you' ? foe : d.you;
   if (side === 'them') { moveId = intent(d, i).move; foe.step++; }
   else { if (!canUse(d, moveId)) return null; d.you.sciatu -= costOf(d, moveId); }
-  if (MOVES[moveId].self) {   // a breather: nobody is hit
+  if (MOVES[moveId].target === 'self') {   // a breather: nobody is hit
     const mv = MOVES[moveId], y = d.you, healed = Math.min(mv.heal || 0, y.max - y.pac), gained = Math.min(mv.gain || 0, SCIATU_MAX - y.sciatu);
     y.pac += healed; y.sciatu += gained; d.actions++;
     return { side, i, move: moveId, hits: [], total: 0, m: 1, bis: false, drained: 0, down: false, over: null, self: true, healed, gained, splash: [] };
   }
+  if (MOVES[moveId].spread && side === 'you' && alive(d).length >= 2) return spreadAct(d, moveId, i);
   const mv = MOVES[moveId], dm = damage(moveId, atk, def), hits = Array(dm.hits).fill(dm.per);
   hits[0] = Math.max(0, hits[0] - atk.weak); if (dm.hits === 1) hits[0] = dm.total;   // the push of a Timpulata comes off the first hit
   atk.weak = 0;
@@ -162,7 +166,7 @@ export function act(d, side, moveId, i) {
   if (mv.drain && def.side === 'you') { drained = Math.min(mv.drain, def.sciatu); def.sciatu -= drained; }
   d.actions++;
   const ev = { side, i, move: moveId, hits, total: dm.total, m: dm.m, bis: dm.m > 1, drained, down: false, over: null, splash: [], pac0 };
-  if (mv.all && side === 'you') for (const f of d.foes) {   // everyone else standing takes it too: { i, n, down }
+  if (mv.target === 'all' && side === 'you') for (const f of d.foes) {   // everyone else standing takes it too: { i, n, down }
     if (f === foe || f.down) continue;
     const n = damage(moveId, atk, f).total; f.pac = Math.max(0, f.pac - n); if (mv.push) f.weak = mv.push;
     const s = { i: f.k, n, down: false }; if (f.pac <= 0) { f.down = true; s.down = true; } ev.splash.push(s);
@@ -170,11 +174,29 @@ export function act(d, side, moveId, i) {
   settle(d, ev, def);
   return ev;
 }
+// a many-hit move with two or more foes standing: hit 1 on foe i, hit 2 on the next one standing, and so on round the ring (wrapping, a foe KO'd by an earlier hit is skipped),
+// each hit with its own style multiplier. Same event shape as a single-target one, plus targets (each hit's foe index) and ms (each hit's multiplier)
+function spreadAct(d, moveId, i) {
+  const mv = MOVES[moveId], atk = d.you, n = d.foes.length, order = [], hits = [], targets = [], ms = [];
+  for (let o = 0; o < n; o++) { const k = (i + o) % n; if (!d.foes[k].down) order.push(k); }
+  let at = 0;
+  for (let j = 0; j < (mv.hits || 1); j++) {
+    let f = null; for (let t = 0; t < order.length && !f; t++) { const c = d.foes[order[(at + t) % order.length]]; if (c.pac > 0) { f = c; at = (at + t + 1) % order.length; } }
+    if (!f) break;
+    const dm = damage(moveId, atk, f), h = Math.max(0, j ? dm.per : dm.per - atk.weak);
+    f.pac = Math.max(0, f.pac - h); hits.push(h); targets.push(f.k); ms.push(dm.m);
+  }
+  atk.weak = 0; d.actions++;
+  const total = hits.reduce((a, b) => a + b, 0), ev = { side: 'you', i, move: moveId, hits, targets, ms, total, m: ms[0], bis: ms.some(m => m > 1), drained: 0, down: false, over: null, splash: [], pac0: d.foes[i].pac };
+  for (const k of new Set(targets)) { const f = d.foes[k]; if (f.pac <= 0) { f.down = true; if (k === i) ev.down = true; } }
+  if (!alive(d).length) { d.over = 'you'; ev.over = 'you'; }
+  return ev;
+}
 // the charge of the player's own hit (src/sfida.js: tap as fast as you can, the owner 7 Dec 2026): 'gold' (charged full) and 'strong' hit harder, 'good' as is.
 // Changes the last hit of ev and the foe's Pacienza. Returns how much changed
 export const POWER = { gold: 4, strong: 2, good: 0, weak: -3 };
 export function power(d, ev, q) {
-  const foe = d.foes[ev.i], k = ev.hits.length - 1, want = POWER[q] || 0; if (!foe || !want || (want < 0 && foe.down)) return 0;   // a soft one that still KOs stays a KO
+  const k = ev.hits.length - 1, foe = d.foes[ev.targets ? ev.targets[k] : ev.i], want = POWER[q] || 0; if (!foe || !want || (want < 0 && foe.down)) return 0;   // a soft one that still KOs stays a KO
   const n = want > 0 ? Math.min(want, foe.pac) : Math.max(want, 1 - ev.hits[k]);
   foe.pac = Math.max(0, foe.pac - n); ev.hits[k] += n; ev.total += n;
   settle(d, ev, foe);

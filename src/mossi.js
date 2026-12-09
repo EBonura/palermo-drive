@@ -16,13 +16,13 @@ export const DESC = {
   scuppuluni: ['Un colpu darreri â testa: a tò barra torna cchiù prestu.', 'A flick on the back of the head: your bar comes back sooner.'],
   arriviessa: ['Na buaffa â riversa, cô dorsu râ manu.', 'A backhand slap.'],
   timpulata: ['Na timpulata fuaitti.', 'A big slap.'],
-  timpesta: ['Tri timpulati una arreri l’àutra.', 'Three slaps in a row.'],
+  timpesta: ['Tri timpulati una arreri l’àutra: cu cchiù nemici, ognunu pigghia la sua.', 'Three slaps in a row: with more foes, each one takes its own.'],
   finta: ['Fai finta: iḍḍu s’allanca e trùppica.', 'A feint: he lunges past and trips.'],
   taliata: ['U talìi bonu: a so prossima botta è cchiù moḍḍa.', 'Stare him down: his next hit is softer.'],
   abbanniata: ['Abbanni comu ô mercatu: pigghia a tutti.', 'A market cry that hits everyone.'],
   sfuttuta: ['U sfutti davanti a tutti.', 'Mock him in front of everyone.'],
   clacsonata: ['U clacson rô tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
-  quasiatta: ['Mi liavu a scaippa e ti tiru a quasiatta: a so prossima botta è cchiù moḍḍa.', 'Shoe off, sock thrown: the stink makes his next hit softer.'],
+  quasiatta: ['Mi liavu a scaippa e ti tiru a quasiatta: u fetu arriva a tutti, e a so prossima botta è cchiù moḍḍa.', 'Shoe off, sock thrown: the stink reaches every foe and makes their next hit softer.'],
   unghiu: ['Taggha faccia cu l’unghiu ru piari: un caucio ri pieri nudu, fuaitti.', 'A barefoot high kick across the face: one big hit.'],
   pignatello: ['U pugnu chiusu ri ncapu â testa: viri i stiddi e a so prossima botta è cchiù moḍḍa.', 'A closed fist down on the head: he sees stars and his next hit is softer.'],
   rifiatu: ['Na lattina e torni comu novu: +6 panza, +2 ciatu.', 'A can and you are good as new: +6 patience, +2 breath.'],
@@ -73,4 +73,14 @@ const ICON = {
   vuci: '<path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/>',
   cori: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
 };
+// who a move hits (MOVES[id].target), the owner's pick 9 Dec 2026: a ring with a dot (one foe), three dots (every foe standing), a turning arrow (yourself). Labels are DRAFTS (Cademia Siciliana check)
+const TARGET_ICON = {
+  one: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>',
+  all: '<circle cx="12" cy="5.5" r="3.2" fill="currentColor"/><circle cx="5.5" cy="17.5" r="3.2" fill="currentColor"/><circle cx="18.5" cy="17.5" r="3.2" fill="currentColor"/>',
+  self: '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 3.5v5h-5"/>',
+};
+const TARGET_NAME = { one: ['A unu', 'One'], all: ['A tutti', 'All'], self: ['A tia', 'You'] };
+export const targetOf = id => (MOVES[id] && MOVES[id].target) || 'one';
+export const targetName = (id, li) => TARGET_NAME[targetOf(id)][li];
+export const targetIcon = id => `<svg class="tg-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TARGET_ICON[targetOf(id)]}</svg>`;
 export const styleIcon = st => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[st] || ICON.cori}</svg>`;
