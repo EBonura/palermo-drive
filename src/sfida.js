@@ -13,7 +13,7 @@ import { nearAlbero } from './albero-falcone.js';
 import { strikeHooks } from './civic-hook.js';
 import { loadout as savedMoves, addWin, pvpAdd, pvpRecord, styleIcon, moveName } from './mossi.js';
 import { perks, winPay } from './skills.js';   // the skill tree's perks (Mastrìa)
-import { createDuel, act, actRemote, rivalDown, PVP, charge, flee, intent, canUse, costOf, tap, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { createDuel, act, actRemote, rivalDown, PVP, charge, flee, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
@@ -24,7 +24,6 @@ const CROWD = 10;          // people round the ring
 const STREET = ['coppola', 'vendor', 'teen', 'signora', 'nonno', 'ragazzo2', 'teen2', 'coppola2', 'tifoso', 'tifosa', 'skinny', 'shopper', 'macellaio', 'nonna3', 'cameriere'];
 const CHEERS = [['Dàcci!', 'Go on!'], ['Uuuh!', 'Ooh!'], ['Forza!', 'Come on!'], ['Chi timpulata!', 'What a slap!'], ['Talìa, talìa!', 'Look, look!'], ['Bravu!', 'Nice!']];   // DRAFTS (Cademia Siciliana check)
 const DEBUG = location.search.includes('debug');
-const TAP_WIN = 0.24, LATE_WIN = 0.12, CUE_S = 0.6;   // the timed tap: seconds before contact that count, and how long the closing ring shows
 const HOLD_FLEE = 1;       // seconds Scappa must be held
 const TICKS = 15;          // a Pacienza bar is drawn in ticks, like the Garage's stat bars
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -201,16 +200,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-root .sf-plate.you .sf-flee { height: calc(32 * var(--u)); font-size: calc(14 * var(--u)); border-width: calc(1.5 * var(--u)); }
 .sf-home { grid-column: 1 / -1; position: relative; height: calc(48 * var(--u)); display: none; }
 .sf-dock.homing .sf-home { display: block; }
-.sf-home .rail { position: absolute; left: 0; right: 0; top: calc(12 * var(--u)); height: calc(24 * var(--u)); box-sizing: border-box; background: var(--ink); border: calc(2 * var(--u)) solid #fff; }
-.sf-home .rail i { position: absolute; top: 0; bottom: 0; }
-.sf-home .rail .tk { width: 1.5px; margin-left: -.75px; background: rgba(255,255,255,.34); }
-.sf-home .rail .fl { background: var(--pk); } .sf-home.atk .rail .fl { background: #fff; }
-.sf-home .rail .fl.l { left: 0; } .sf-home .rail .fl.r { right: 0; }
-.sf-home .rail .zone { left: 40%; width: 20%; background: var(--gd); z-index: 1; }
-.sf-home .rail .good { background: #8a3a62; } .sf-home .rail .gold { background: var(--gd); }
-.sf-home.wind .rail, .sf-home .rail :is(.good, .gold), .sf-home:not(.wind) .chg { display: none; }
-.sf-home .rail .mk { top: calc(-9 * var(--u)); bottom: calc(-9 * var(--u)); width: calc(6 * var(--u)); margin-left: calc(-3 * var(--u)); background: #fff; box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink); z-index: 2; }
-.sf-home.armed .rail :is(.mk, .fl) { display: none; }
+.sf-home:not(.wind) .chg { display: none; }
 .sf-home .dia { position: absolute; left: 50%; top: 50%; width: calc(44 * var(--u)); height: calc(44 * var(--u)); margin: calc(-22 * var(--u)) 0 0 calc(-22 * var(--u)); box-sizing: border-box; transform: skewX(12deg) rotate(45deg); background: var(--ink); border: calc(2.5 * var(--u)) solid #fff; box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink); display: flex; align-items: center; justify-content: center; z-index: 3; }
 .sf-home .dia span { transform: rotate(-45deg); font: 700 calc(13 * var(--u))/1 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .sf-home.now .dia { background: var(--gd); color: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 calc(2.5 * var(--u)) #fff, 0 0 0 calc(4.5 * var(--u)) var(--ink); }
@@ -240,23 +230,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-home.wind.done :is(.chg, .dia) { opacity: .35; }
 /* less motion: everything in the fan and the strip lands at once (the charge meter and its clock are drawn by the frame loop, so they still run) */
 @media (prefers-reduced-motion: reduce) { :is(.sf-fan, .sf-dock), :is(.sf-fan, .sf-dock) *, :is(.sf-fan, .sf-dock) *::before, :is(.sf-fan, .sf-dock) *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; transition-delay: 0s !important; } }
-.sf-home.armed .verb { background: var(--ink); color: #fff; border-color: #fff; box-shadow: none; font-size: calc(18 * var(--u)); letter-spacing: .14em; padding: calc(4 * var(--u)) calc(12 * var(--u)) calc(5 * var(--u)); }
-.sf-home.lost .rail { border-color: rgba(255,255,255,.45); } .sf-home.lost .rail :is(.fl, .zone) { background: #5c4a53; } .sf-home.lost .dia { border-color: rgba(255,255,255,.45); color: rgba(255,255,255,.6); }
-.sf-home.done .verb, .sf-home.done .rail .mk { display: none; }
-/* the parry (the owner, 7 Dec 2026: the bottom bar took too much room; "a shrinking square like E33 or Legend of Dragoon"): a diamond on your chest, and a pink
-   one closing in on it; they meet at contact, the target turns gold in the tap window. Hard edges only, no glow. */
-.sf-sq { position: absolute; left: 0; top: 0; width: calc(54 * var(--u)); height: calc(54 * var(--u)); margin: calc(-27 * var(--u)) 0 0 calc(-27 * var(--u)); pointer-events: auto; z-index: 3; }
-.sf-sq[hidden] { display: none; }
-.sf-sq > i { position: absolute; inset: 0; box-sizing: border-box; rotate: 45deg; }
-.sf-sq .t { border: calc(3 * var(--u)) solid #fff; background: rgba(18,10,14,.32); box-shadow: calc(3 * var(--u)) calc(3 * var(--u)) 0 var(--ink); transition: background .08s, border-color .08s; }
-.sf-sq .o { border: calc(4 * var(--u)) solid var(--pk); }
-.sf-sq .g { position: absolute; inset: 0; display: grid; place-items: center; font: 800 calc(12 * var(--u))/1 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; color: #fff; }
-.sf-sq .v { position: absolute; left: 50%; bottom: 100%; margin-bottom: calc(16 * var(--u)); translate: -50% 0; white-space: nowrap; background: #fff; color: var(--ink); font: italic 800 calc(15 * var(--u))/1 var(--pd-cond); text-transform: uppercase; padding: calc(3 * var(--u)) calc(8 * var(--u)); box-shadow: calc(3 * var(--u)) calc(3 * var(--u)) 0 var(--pk); }
-.sf-sq.armed .o, .sf-sq.done .o { display: none; }
-.sf-sq.armed .t { animation: sf-sqin .22s cubic-bezier(.2, 1.5, .4, 1); } @keyframes sf-sqin { from { scale: .4; opacity: 0; } }
-.sf-sq.now .t { border-color: var(--gd); background: rgba(255,207,74,.5); } .sf-sq.now .o { border-color: var(--gd); } .sf-sq.now .g { color: var(--ink); }
-.sf-sq.lost .t, .sf-sq.lost .o { border-color: #7a6a70; } .sf-sq.lost .v { background: var(--ink); color: #fff; box-shadow: none; }
-.sf-sq .sf-slam { left: 50%; bottom: auto; top: 100%; margin-top: calc(10 * var(--u)); scale: .7; transform-origin: 50% 0; }
+.sf-home.done .verb { display: none; }
 .sf-slam { position: absolute; left: 50%; bottom: calc(5 * var(--u)); transform: translateX(-50%) rotate(-5deg); z-index: 5; display: flex; flex-direction: column; align-items: flex-end; animation: sf-slamin .18s backwards; pointer-events: none; }
 @keyframes sf-slamin { from { transform: translateX(-50%) rotate(-5deg) scale(1.6); opacity: 0; } }
 .sf-slam b { display: block; background: #fff; color: var(--ink); border: calc(3 * var(--u)) solid var(--ink); box-shadow: calc(7 * var(--u)) calc(7 * var(--u)) 0 var(--pk); padding: calc(2 * var(--u)) calc(28 * var(--u)) calc(10 * var(--u)) calc(22 * var(--u)); font: 400 calc(58 * var(--u))/1 var(--pd-script); white-space: nowrap; }
@@ -427,7 +401,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
 
   let S = null;   // the open Sciarra, or null
-  const tapWin = () => TAP_WIN * (S?.duel?.you?.perks?.parryWin || 1);   // the Parata stat widens the parry window (src/skills.js parataWin)
   const timers = [];   // [{ t, fn }]: the show's steps, run by update() in fight time (slowed by hit-stop and slow motion)
   const later = (t, fn) => timers.push({ t, fn });
   const tweens = [];   // [{ o, k, a, b, t, d, e }]: numbers eased over fight time (the fighters' offsets)
@@ -462,22 +435,22 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // ---------------------------------------------------------------- the DOM
   const svg = styleIcon;   // the style icons on the move cards (src/mossi.js)
   function build() {
-    const d = S.duel, tk = [12.5, 25, 37.5, 62.5, 75, 87.5].map(v => `<i class="tk" style="left:${v}%"></i>`).join('');
+    const d = S.duel;
     root.innerHTML = `
       <div class="sf-foes"></div>
-      <div class="sf-tapper"></div><div class="sf-sq" hidden><i class="t"></i><i class="o"></i><span class="g"></span><b class="v"></b></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
+      <div class="sf-tapper"></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
       <div class="sf-fan${FAN_LEFT ? ' left' : ''}"><div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div></div>
       <div class="sf-dock">
         <div class="sf-turn" hidden><b></b><span></span></div>
-        <div class="sf-home"><span class="verb"></span><div class="rail">${tk}<i class="fl l"></i><i class="fl r"></i><i class="zone"></i><i class="good" style="left:22.5%;width:17.5%"></i><i class="gold" style="left:40%;width:10%"></i><i class="gold" style="left:50%;width:10%"></i><i class="good" style="left:60%;width:17.5%"></i><i class="mk l"></i><i class="mk r"></i></div><div class="chg"><div class="bar"><i class="z1" style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%"></i><i class="z2" style="left:${WIND.gold * 100}%"></i><i class="fill"></i><em style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%">${esc(T('Forti', 'Strong'))}</em><em style="left:${WIND.gold * 100}%;right:0">${esc(T('Carricatu', 'Charged'))}</em><i class="pk"></i></div><div class="tm"><i></i></div></div><span class="dia"><span></span></span></div>
+        <div class="sf-home"><span class="verb"></span><div class="chg"><div class="bar"><i class="z1" style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%"></i><i class="z2" style="left:${WIND.gold * 100}%"></i><i class="fill"></i><em style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%">${esc(T('Forti', 'Strong'))}</em><em style="left:${WIND.gold * 100}%;right:0">${esc(T('Carricatu', 'Charged'))}</em><i class="pk"></i></div><div class="tm"><i></i></div></div><span class="dia"><span></span></span></div>
         <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span><div class="sf-meter"><span class="sf-lab">${esc(T('Ciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div></div><button class="sf-flee" type="button">${esc(T('Scappuatta', 'Run'))}<i></i></button></div>
       </div>`;
     const q = s => root.querySelector(s);
     S.el = {
       you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
-      help: q('.sf-help'), tapper: q('.sf-tapper'), sq: q('.sf-sq'), sqO: q('.sf-sq .o'), sqG: q('.sf-sq .g'), sqV: q('.sf-sq .v'), pips: q('.sf-pips'), panel: q('.sf-panel'), fan: q('.sf-fan'),
+      help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), panel: q('.sf-panel'), fan: q('.sf-fan'),
       cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'),
-      dock: q('.sf-dock'), home: q('.sf-home'), verb: q('.sf-home .verb'), dia: q('.sf-home .dia span'), mkL: q('.mk.l'), mkR: q('.mk.r'), flL: q('.fl.l'), flR: q('.fl.r'),
+      dock: q('.sf-dock'), home: q('.sf-home'), verb: q('.sf-home .verb'), dia: q('.sf-home .dia span'),
       chgBar: q('.chg .bar'), chgFill: q('.chg .fill'), chgPk: q('.chg .pk'), chgTm: q('.chg .tm i'), diaBox: q('.sf-home .dia'),
       turn: q('.sf-turn'), turnB: q('.sf-turn b'), turnS: q('.sf-turn span'),
     };
@@ -485,8 +458,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       b.addEventListener('click', () => choose(i));
       b.addEventListener('pointerenter', () => { S && (S.focus = i, paintFocus()); });
     });
-    for (const el of [S.el.tapper, S.el.home, S.el.sq]) {
-      el.addEventListener('pointerdown', e => { e.preventDefault(); windPress() || tapPress(); });
+    for (const el of [S.el.tapper, S.el.home]) {
+      el.addEventListener('pointerdown', e => { e.preventDefault(); windPress(); });
       for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => windRelease());
     }
     S.el.pYou.addEventListener('pointerdown', e => { if (S?.wind && !e.target.closest('.sf-flee')) { e.preventDefault(); windPress(); } });   // charging: a tap on the strip counts too (a thumb lands there on a phone)
@@ -730,7 +703,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S = { type, street, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, perks: perks(), ride: !pvp && !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25, rival: pvp }), pvp, pvpSeq: 0, pvpSent: {}, cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
       you: { x: x - ux * MARK, z: z - uz * MARK }, them0: { x: x + ux * MARK, z: z + uz * MARK }, youA: fresh(), youBar: 0, foes: [], target: null, queue: [], cur: null,
       fleeHeld: { pointer: false, key: false, pad: false }, fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(9, 15) / (1 + heat() * 0.15), joins: 0,
-      shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, tapT: -9, tapLock: false, cueEnd: -1, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
+      shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
     for (let k = 0; k < n; k++) if (!spawnFoe(k, variants ? variants[k] : k === 0 ? variant : null, false)) { if (!k) { S = null; return false; } S.duel.foes.length = S.foes.length; break; }
     S.target = S.foes[0];
     if (pvp) pvpSend([PVP.PAC, u8(S.duel.you.pac), u8(S.duel.you.max)]);   // what I can take, with my stats and the Santuzza's blessing
@@ -908,9 +881,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     paintPanel();
   }
   // the pacing (the owner, 6 Dec 2026: defence gave "0 time to understand", the attack prompt was somewhere else): every prompt lives in the moves' row.
-  // Their move: the turn banner names it, the foe leans back with its balloon, "Accura!" for WARN seconds, then the rail runs RAIL seconds and its markers meet at contact.
-  // Your move: the card stays lit a moment, then the same rail. The Timpulata winds up in the same place.
-  const RAIL = 1.2, WARN = 0.8, LEAD = { slap: 0.28 + 0.11, shout: 0.62, trick: 0.6, stare: 0.6, horn: 0.5, throw: 0.9 };
+  // Your move: the card stays lit a moment, then the charge bar. Their move: the turn banner names it, the foe leans back with its balloon, and the same bar in pink.
   function run(ev) {
     const mv = MOVES[ev.move], mine = ev.side === 'you', def = mine ? ev.foe : 'you';
     setTurn(mine ? 'you' : 'foe', mine ? nm(mv) : `${foeName(ev.foe)} · ${nm(mv)}`);
@@ -918,13 +889,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
     const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow }[mv.kind] || playShout)(ev); };
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
-    if (mine) return later(0.3, () => S && windUp(ev, S.pvp ? () => { pvpHit(ev); go(); } : go));   // PvP: the hit goes over once charged   // your hits charge: tap as fast as you can (the owner, 7 Dec 2026); the timed tap stays for the parry
+    if (mine) return later(0.3, () => S && windUp(ev, S.pvp ? () => { pvpHit(ev); go(); } : go));   // PvP: the hit goes over once charged   // your hits charge: tap as fast as you can (the owner, 7 Dec 2026)
     // their hit: tap as fast as you can to block it, the same bar as your own charge (the owner, 8 Dec 2026: the timed block "is not intuitive"). It runs from the warning;
-    // when it ends the hit comes, blocked as far as the bar got (src/sfida-rules.js guard). No timed tap on it after that
+    // when it ends the hit comes, blocked as far as the bar got (src/sfida-rules.js guard).
     const first = !S.defSeen, a = ev.foe.a; S.defSeen = true;
     S.tele = ev.foe; ev.foe.el.int.innerHTML = `${esc(nm(mv))}! <em>${ev.total}</em><span class="bang"><b>!</b></span>`; ev.foe.el.int.hidden = false;
     tw(a, 'f', -0.3, 0.5); tw(a, 'roll', -0.14, 0.5);
-    ev.armed = true; ev.noTap = true;
     braceUp(ev, first, go);
   }
   function done(ev) {
@@ -941,13 +911,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function impact(def, k, ev, last) {
     if (!S) return;
     if (isYou(def) && S.tele) { S.tele.el.int.hidden = true; S.tele = null; }   // the balloon goes when the hit lands
-    // the timed tap: on time (within TAP_WIN before contact, no early press during this cue) = Precisu on your hit, Paratu on theirs; a tap up to LATE_WIN after still counts
-    const kind = isYou(def) ? 'paratu' : 'precisu', locked = S.tapLock, onTime = !locked && S.clock - S.tapT <= tapWin();
-    S.tapT = -9; S.tapLock = false; S.cueEnd = -1;
-    if (ev.noTap) { /* wound up: no tap on this one */ }
-    else if (onTime) judge(def, k, ev, kind, false);
-    else if (!locked) S.late = { def, k, ev, kind, until: S.clock + LATE_WIN };
-    else qteResult(T('Prestu!', 'Too early!'), 'miss');
     const n = ev.hits[k], p = chest(def), strong = ev.m > 1, weak = ev.m < 1, big = strong || MOVES[ev.move].big, r = rulesOf(def);
     if (isYou(def)) S.shownYou = Math.max(r.pac, S.shownYou - n); else def.shown = Math.max(r.pac, def.shown - n);
     const sub = !last ? '' : strong ? T('Forti!', 'Strong!') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 ciatu', '−1 breath') : '';
@@ -983,11 +946,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const pile = MOVES[ev.move].pile ? liveFoes().filter(g => g !== atk) : [];   // a Boccia: the others pile in too
     for (const g of pile) { g.a.run = 1; tw(g.a, 'f', gap(g, def) - REACH - 0.3, 0.3, k => k * (2 - k)); }
     const gp = 0.45, hits = ev.hits;
-    if (!ev.noTap && !ev.armed) cue(def, 0.28 + 0.11);   // the slap lands CONTACT (src/slap.js, 0.11 s) after the swing starts
     later(0.28, () => {
       if (!S) return; o.run = 0;
       hits.forEach((n, k) => later(k * gp, () => {
-        if (k + 1 < hits.length && !ev.noTap) cue(def, gp + 0.11);   // the next hit's ring
         if (!S) return;
         const contact = () => { impact(def, k, ev, k === hits.length - 1); return chest(def); };
         if (mine) { if (!swing(contact)) contact(); else play('swish', 0.7); }
@@ -1005,7 +966,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const you = S.youA, foe = ev.foe, fa = foe.a;
     shout(car.x, floorY(car.x, car.z) + 1.9, car.z, T('Ccà sugnu!', 'Over here!'));
     tw(you, 's', -1.1, 0.25); hop(you, 0.35, 0.3); play('sf-dash', 0.6);
-    if (!ev.armed) cue(foe, 0.6);
     later(0.2, () => { if (!S) return; fa.run = 1; tw(fa, 'f', gap('you', foe) + 0.4, 0.4, k => k * k); play('sf-dash', 0.8); });
     later(0.6, () => {
       if (!S) return; fa.run = 0; impact(foe, 0, ev, true);
@@ -1026,7 +986,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (!S) return; const p = chest(atk), q = chest(def), d = 0.5;
       spawn(art().ring, { x: p.x, y: p.y + 0.3, z: p.z, s0: 0.3, s1: 1.4, life: d, vx: (q.x - p.x) / d, vy: -0.4, vz: (q.z - p.z) / d, op: 0.7 });
     });
-    if (!ev.armed) cue(def, 0.62);
     if (mine) for (const s of ev.splash) { const f = S.foes.find(o => o.k === s.i); if (f) for (let i = 0; i < 3; i++) later(0.16 + i * 0.1, () => { if (!S) return; const p = chest(atk), q = chest(f), d = 0.46; spawn(art().ring, { x: p.x, y: p.y + 0.3, z: p.z, s0: 0.3, s1: 1.2, life: d, vx: (q.x - p.x) / d, vy: -0.4, vz: (q.z - p.z) / d, op: 0.6 }); }); }
     later(0.62, () => { impact(def, 0, ev, true); splash(ev); });
     later(0.8, () => S && tw(o, 'f', 0, 0.3));
@@ -1050,7 +1009,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk), od = animOf(def), a = chest(atk), ln = MOVES[ev.move].line;
     tw(o, 'f', 0.7, 0.35);
     shout(a.x, a.y + 0.8, a.z, mine && ln ? T(ln[0], ln[1]) : T('Chi talìi?', 'What you looking at?'));
-    if (!ev.armed) cue(def, 0.6);
     for (let i = 0; i < 5; i++) later(0.25 + i * 0.07, () => { if (S) od.roll = (i % 2 ? 1 : -1) * 0.12; });
     later(0.6, () => { if (!S) return; od.roll = 0; impact(def, 0, ev, true); const q = chest(def); pop(q.x, q.y + 1.0, q.z, T('cchiù moḍḍu', 'softer'), T(`−${MOVES[ev.move].push} â prossima`, `−${MOVES[ev.move].push} next hit`), 'weak'); });
     later(0.9, () => S && tw(o, 'f', 0, 0.35));
@@ -1068,7 +1026,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (!S) return; const p = chest(atk), q = chest(def), G = 14, y0 = p.y + 0.35, y1 = q.y + 0.4;
       spawn(A.sock, { x: p.x, y: y0, z: p.z, s0: 0.55, s1: 0.55, life: FLY, vx: (q.x - p.x) / FLY, vy: (y1 - y0) / FLY + G * FLY / 2, vz: (q.z - p.z) / FLY, g: G, add: false, spin: mine ? -14 : 14, solid: true });
     });
-    if (!ev.armed) cue(def, 0.42 + FLY);
     later(0.42 + FLY, () => {
       if (!S) return; impact(def, 0, ev, true);
       const q = chest(def);
@@ -1085,7 +1042,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const foe = ev.foe, l = parked?.(), from = l ? { x: l.x, y: floorY(l.x, l.z) + 1.0, z: l.z } : chest('you');
     play('go', 1); S.trauma = Math.min(1, S.trauma + 0.3);
     shout(from.x, from.y + 0.9, from.z, T('PIIII-PÒ!', 'HONK HONK!'));
-    if (!ev.armed) cue(foe, 0.5);
     const all = [foe, ...ev.splash.map(s => S.foes.find(f => f.k === s.i)).filter(Boolean)];
     for (const f of all) for (let i = 0; i < 4; i++) later(i * 0.08, () => { if (!S) return; const q = chest(f), d = 0.42; spawn(art().ring, { ...from, s0: 0.4, s1: 1.8, life: d, vx: (q.x - from.x) / d, vy: (q.y - from.y) / d, vz: (q.z - from.z) / d, op: 0.75, color: 0xffd25e }); });
     later(0.5, () => { impact(foe, 0, ev, true); splash(ev); });
@@ -1105,96 +1061,39 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     later(0.9, () => S && tw(o, 'f', 0, 0.35));
     later(1.3, () => done(ev));
   }
-  // the prompt's home (design B3): the moves' row turns into a rail; two markers come in from its ends and meet under the diamond exactly when the hit lands.
-  // Pink: theirs, tap to block (Paratu); white: yours, tap for Precisu. The zone in the middle is the tap window (TAP_WIN of the rail's time).
+  // the prompt's home: the moves' row turns into the tap bar (windUp, braceUp) and the result slams onto it
   const glyph = () => (S.padSeen ? 'A' : matchMedia('(pointer: coarse)').matches ? T('Tocca!', 'Tap!') : T('Spaziu', 'Space'));
-  function homeShow(mode, verb) {   // mode: 'def', 'atk' or 'wind'; shown "armed" (no markers yet) until homeArm
-    S.home = { mode, end: -1, d: RAIL, armed: true };
+  function homeShow(verb) {
+    S.home = true;
     if (S.slam) { S.slam.el.remove(); S.slam = null; }
-    if (mode === 'def') {   // their hit: the square on your chest, not the bar at the bottom
-      S.sqOn = true; S.el.sq.hidden = false; S.el.sq.className = 'sf-sq armed'; S.el.sqV.textContent = verb; S.el.sqG.textContent = glyph();
-      S.el.dock.classList.remove('homing'); return;
-    }
-    S.sqOn = false; S.el.sq.hidden = true;
-    S.el.home.className = 'sf-home armed ' + mode + (mode === 'wind' ? ' atk' : '');
+    S.el.home.className = 'sf-home wind atk';
     S.el.verb.textContent = verb; S.el.dia.textContent = glyph();
-    S.el.mkL.style.left = '0%'; S.el.mkR.style.left = '100%'; S.el.flL.style.width = S.el.flR.style.width = '0%';
     S.el.dock.classList.add('homing');
-  }
-  function homeArm(def, d) {
-    const mine = !isYou(def);
-    if (!S.home || S.home.mode === 'wind') homeShow(mine ? 'atk' : 'def', '');
-    const H = S.home; H.end = S.clock + d; H.d = d; H.armed = false;
-    S.cueEnd = H.end; S.tapLock = false;
-    S.el.home.classList.remove('armed', 'done', 'lost', 'now');
-    if (S.slam) { S.slam.el.remove(); S.slam = null; }
-    S.el.verb.textContent = mine ? T('Dàcci!', 'Hit it!') : T('Parala!', 'Block it!'); S.el.dia.textContent = glyph();
-    if (S.sqOn) { S.el.sq.className = 'sf-sq'; S.el.sqV.textContent = T('Parala!', 'Block it!'); }
-    if (!mine && !S.defSeen) { S.defSeen = true; slowmo(d / 0.55, 0.55); }   // the first block of a fight comes in slower, to be read
   }
   function homeHide() {
     if (!S?.el) return;
-    S.home = null; S.cueEnd = -1;
-    if (!S.slam) { S.el.dock.classList.remove('homing'); S.el.sq.hidden = true; S.sqOn = false; }   // else when the result has been read (updateHome)
+    S.home = null;
+    if (!S.slam) S.el.dock.classList.remove('homing');   // else when the result has been read (updateHome)
   }
   function updateHome() {
-    if (S.slam && S.clock > S.slam.until) { S.slam.el.remove(); S.slam = null; if (!S.home) { S.el.dock.classList.remove('homing'); S.el.sq.hidden = true; S.sqOn = false; } }
-    const H = S.home; if (!H || H.armed || H.mode === 'wind') return;
-    if (H.mode === 'def') {   // the pink square closes on the white one, meeting it at contact
-      const left = H.end - S.clock, k = clamp01(1 - left / H.d), q = S.el.sq;
-      S.el.sqO.style.scale = (1 + (1 - k) * 2.4).toFixed(3);
-      q.classList.toggle('now', left <= tapWin() && left > -LATE_WIN && !S.tapLock); q.classList.toggle('lost', !!S.tapLock);
-      if (left < -LATE_WIN) q.classList.add('done');
-      return;
-    }
-    const left = H.end - S.clock, k = clamp01(1 - left / H.d), p = (k * 50).toFixed(2) + '%';
-    S.el.mkL.style.left = p; S.el.mkR.style.left = (100 - k * 50).toFixed(2) + '%'; S.el.flL.style.width = S.el.flR.style.width = p;
-    const h = S.el.home; h.classList.toggle('now', left <= tapWin() && left > -LATE_WIN && !S.tapLock); h.classList.toggle('lost', !!S.tapLock);
-    if (left < -LATE_WIN) h.classList.add('done');
+    if (S.slam && S.clock > S.slam.until) { S.slam.el.remove(); S.slam = null; if (!S.home) S.el.dock.classList.remove('homing'); }
   }
-  function cue(def, t) {   // a later hit of the same move (the Timpesta): the rail runs again, shorter
-    if (!S) return;
-    const d = Math.min(CUE_S, t), start_ = () => S && homeArm(def, d);
-    if (t > d) later(t - d, start_); else start_();
-  }
-  // the result slams onto the rail: Precisu (gold), Paratu (white), a miss (small, dark)
+  // the result slams onto the bar: Carricatu / Paratu (gold), Forti / Mezzu paratu (white)
   function qteResult(text, cls, sub = '') {
     if (!S?.el) return;
     if (S.slam) { S.slam.el.remove(); S.slam = null; }
-    const el = document.createElement('div'); el.className = 'sf-slam ' + ({ precisu: 'gd', gold: 'gd', paratu: '', miss: 'miss' }[cls] ?? cls);
+    const el = document.createElement('div'); el.className = 'sf-slam ' + ({ gold: 'gd', paratu: '', miss: 'miss' }[cls] ?? cls);
     el.innerHTML = `<b><span>${esc(text)}</span></b><small>${esc(sub)}</small>`;
-    const host = S.sqOn ? S.el.sq : S.el.home; host.appendChild(el); host.classList.add('done');
+    S.el.home.appendChild(el); S.el.home.classList.add('done');
     S.slam = { el, until: S.clock + 0.75 };
-  }
-  // a tap that counted: the rules change the hit (src/sfida-rules.js tap), the screen says so
-  function judge(def, k, ev, kind, late) {
-    const n = tap(S.duel, ev, k, kind);
-    qteResult(kind === 'precisu' ? T('Precisu!', 'Precise!') : T('Paratu!', 'Blocked!'), kind, !n ? '' : kind === 'precisu' ? T(`+${n} dannu`, `+${n} damage`) : T('Mezzu dannu', 'Half damage'));
-    play(kind === 'precisu' ? 'sf-crit' : 'sf-ready', 0.8);
-    const q = chest(def), r = rulesOf(def);
-    if (kind === 'paratu') spawn(art().ring, { ...q, s0: 0.4, s1: 1.8, life: 0.3, color: 0x8fd0ff });
-    if (late && n) pop(q.x, q.y + 0.9, q.z, kind === 'precisu' ? `−${n}` : `+${n}`, '', kind === 'precisu' ? 'mine' : 'tap paratu');
-    if (isYou(def)) S.shownYou = Math.max(S.shownYou, r.pac); else def.shown = Math.max(r.pac, def.shown - (late ? n : 0));
-    if (late && kind === 'precisu' && r.down && !S.duel.over) knockDown(def, false);
-    paintBars();
-  }
-  function tapPress() {
-    if (!S || !S.cur || S.phase !== 'fight') return false;
-    if (S.late && S.clock <= S.late.until) { const l = S.late; S.late = null; judge(l.def, l.k, l.ev, l.kind, true); return true; }
-    if (S.cueEnd < 0) return true;
-    const left = S.cueEnd - S.clock; S.lastTap = +left.toFixed(3);
-    if (left > 0.6) return true;   // well before the window: ignored (the markers are still far apart)
-    if (left > tapWin()) S.tapLock = true;   // too early: this one is lost
-    else S.tapT = S.clock;
-    return true;
   }
   // the charge (the owner, 7 Dec 2026: "tap as quickly as you can to charge the attack"): before every hit of yours, tap Space / A / the screen as fast as you can.
   // Each tap pushes the meter up, it slips back a little between taps; the clock starts at the first tap and runs WIND.time. The highest point it got to
   // sets the hit: in the gold (full) much harder, past the pink harder, else as is (src/sfida-rules.js power). Never tapped: a plain hit.
   const WIND = { tap: 0.08, decay: 0.12, time: 1.6, wait: 2.4, gold: 0.8, good: 0.45 };
   function windUp(ev, then) {
-    homeShow('wind', T('Tocca, tocca, tocca!', 'Tap, tap, tap!'));
-    S.el.home.classList.remove('armed'); S.el.home.classList.add('idle'); S.home.armed = false;   // idle: nothing tapped yet, the cue hops
+    homeShow(T('Tocca, tocca, tocca!', 'Tap, tap, tap!'));
+    S.el.home.classList.add('idle');   // idle: nothing tapped yet, the cue hops
     const em = S.el.home.querySelectorAll('.chg em'); em[0].textContent = T('Forti', 'Strong'); em[1].textContent = T('Carricatu', 'Charged');
     S.el.chgFill.style.transform = 'scaleX(0)'; S.el.chgPk.style.left = '0%'; S.el.chgTm.style.transform = 'scaleX(1)';
     S.wind = { ev, then, t: 0, held: false, ht: 0, v: 0, top: 0, taps: 0 };
@@ -1203,8 +1102,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the block (the owner, 8 Dec 2026): the same bar in pink while their hit winds up; its clock runs from the start (DEF.time, the first of a fight DEF.first), the Parata stat makes each tap count more
   const DEF = { time: 1.8, first: 2.6 };
   function braceUp(ev, first, then) {
-    homeShow('wind', T('Tocca pi parari!', 'Tap to block!'));
-    S.el.home.className = 'sf-home wind def idle'; S.home.armed = false;
+    homeShow(T('Tocca pi parari!', 'Tap to block!'));
+    S.el.home.className = 'sf-home wind def idle';
     const em = S.el.home.querySelectorAll('.chg em'); em[0].textContent = T('Mezzu', 'Half'); em[1].textContent = T('Paratu', 'Blocked');   // (the charge's own words go back in windUp)
     S.el.chgFill.style.transform = 'scaleX(0)'; S.el.chgPk.style.left = '0%'; S.el.chgTm.style.transform = 'scaleX(1)';
     S.wind = { ev, then, t: 0, held: false, ht: 0, v: 0, top: 0, taps: 0, def: true, until: first ? DEF.first : DEF.time };
@@ -1235,7 +1134,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       S.shownYou = Math.max(S.shownYou, S.duel.you.pac); paintBars();
       w.then(); return;
     }
-    const n = power(S.duel, w.ev, q); w.ev.noTap = true;   // one prompt per hit: the charge replaces the timed tap on your own hit
+    const n = power(S.duel, w.ev, q);
     S.el.home.classList.remove('idle'); S.el.home.classList.toggle('now', q === 'gold');
     S.el.chgFill.style.transform = `scaleX(${v.toFixed(3)})`; S.el.chgTm.style.transform = 'scaleX(0)';   // it rests where it counted
     if (q === 'good') { S.el.verb.textContent = T('Bonu', 'Good'); S.el.dia.textContent = '✓'; }
@@ -1515,7 +1414,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (!/^(Escape|KeyP|Tab|F\d+)$/.test(e.code)) e.stopImmediatePropagation();   // nothing else of the street hears the keys (walk, jump, slap, call, the digits' teleports); the pause still does
     if (S.endEl) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); close(); } return; }
     if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat) { cycleTarget(e.code === 'KeyE' ? 1 : -1); return; }
-    if ((e.code === 'Space' || ((e.code === 'Enter' || e.code === 'NumpadEnter') && S.cur)) && (S.wind || !e.repeat)) { e.preventDefault(); if (!e.repeat) windPress() || tapPress(); return; }
+    if ((e.code === 'Space' || ((e.code === 'Enter' || e.code === 'NumpadEnter') && S.cur)) && (S.wind || !e.repeat)) { e.preventDefault(); if (!e.repeat) windPress(); return; }
     const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
     if (n !== undefined && !e.repeat) { e.preventDefault(); choose(n); return; }
     if (e.code === 'KeyR') { S.fleeHeld.key = true; e.preventDefault(); return; }
@@ -1536,7 +1435,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const mv = edge('l') ? -1 : edge('r') ? 1 : edge('u') ? -2 : edge('d') ? 2 : 0;
     if (mv) { S.focus = (S.focus + mv + 4) % 4; paintFocus(); }
     if (S.wind) { if (edge('a')) windPress(); else if (!now.a && was.a) windRelease(); return; }
-    if (edge('a') && !(S.cur && tapPress())) choose(S.focus);
+    if (edge('a') && !S.cur) choose(S.focus);   // (A during a move that has no bar does nothing)
   }
 
   // ---------------------------------------------------------------- every frame
@@ -1600,7 +1499,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (!foe.el.int.hidden) { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z);   /* same point as the name chip; the CSS lifts it above */ foe.el.int.style.left = Math.round(s.x) + 'px'; foe.el.int.style.top = Math.round(s.y) + 'px'; foe.el.int.style.visibility = s.ok ? '' : 'hidden'; }
     }
     fanPlace();
-    if (S.sqOn) { const c = chest('you'), q = toScreen(c.x, c.y + 1.35, c.z);   /* above the head, not on the fighter (the owner, 7 Dec 2026) */ S.el.sq.style.left = Math.round(q.x) + 'px'; S.el.sq.style.top = Math.round(Math.max(128 * (parseFloat(getComputedStyle(root).getPropertyValue('--u')) || 1), q.y)) + 'px'; }   // never off the top (the attack shot frames you high)
     const tc = S.target?.c, hc = (S.hander || S.target)?.c;
     if (hc) theirHand.update(sdt, hc.x, hc.y, hc.z, hc.th);
     car.th = S.phase === 'ko' && S.duel.over === 'fled' ? Math.atan2(-S.ux, -S.uz) : tc ? Math.atan2(tc.x - car.x, tc.z - car.z) : car.th;
@@ -1614,7 +1512,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.fleeT = held ? S.fleeT + dt : 0;
     S.el.fleeBar.style.width = Math.min(100, S.fleeT / HOLD_FLEE * 100) + '%';
     if (S.fleeT >= HOLD_FLEE) { S.fleeT = 0; S.fleeReq = true; }
-    if (S.late && S.clock > S.late.until) { S.late = null; qteResult(T('Mancatu', 'Missed'), 'miss'); }
     updateHome(); updateWind(dt);
     S.shot.t += dt;
     updateFx(sdt); updatePops(dt);
@@ -1681,7 +1578,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     start, close,
     active: () => !!S,
     findRing, pvpIn, pvpGone, pvpWith: () => S?.pvp?.handle ?? null, busy: () => !!(S || pending || G), heat, maybeFight, runway: () => G && { phase: G.phase, t: +G.t.toFixed(2), x: G.c?.x, z: G.c?.z }, join: () => S && join(),
-    debug: () => S && { cue: S.cueEnd < 0 ? null : +(S.cueEnd - S.clock).toFixed(3), blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length, swept: S.swept, wind: S.wind && { v: +S.wind.v.toFixed(3), held: S.wind.held, taps: S.wind.taps, top: +S.wind.top.toFixed(3) }, lastTap: S.lastTap, home: S.home && { mode: S.home.mode, armed: S.home.armed, left: +(S.home.end - S.clock).toFixed(2) } },
+    debug: () => S && { blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length, swept: S.swept, wind: S.wind && { v: +S.wind.v.toFixed(3), held: S.wind.held, taps: S.wind.taps, top: +S.wind.top.toFixed(3) }, home: !!S.home },
     downed: () => downed.length, downedInfo: () => downed.map(o => ({ id: o.id, x: o.x, z: o.z, roll: o.c?.roll, st: o.c?.state, cx: o.c?.x, stars: o.stars.map(f => [f.t.toFixed(1), f.life, fx.includes(f)]) })),
     choose,
     camOn: () => !!S || !!leaving,
