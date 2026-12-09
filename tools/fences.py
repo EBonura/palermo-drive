@@ -27,6 +27,8 @@ FENCE_STYLE = {"railing": 0, "metal": 0, "bars": 0, "wood": 1, "wooden": 1, "pal
 NEAR_BUILDING = 30.0
 DEDUP = 3.0
 MIN_PIECE = 2.0
+# barrier ways that do not stand where they are mapped: 288643769, a "city_wall" L across Piazza Vittorio Emanuele Orlando in front of the tribunale (6.5 m in the game; the owner, 9 Dec 2026: not there)
+NOT_THERE = {288643769}
 
 
 def _u(*parts):   # a stable 0..1 hash (python's hash() changes between runs)
@@ -52,7 +54,7 @@ def load_barriers(osm_elements, ctr_path, proj):
         k = OSM_KIND.get(t.get("barrier") or "")
         if t.get("historic") == "citywalls":
             k = "c"
-        if not k or not e.get("geometry") or len(e["geometry"]) < 2:
+        if not k or e.get("id") in NOT_THERE or not e.get("geometry") or len(e["geometry"]) < 2:
             continue
         pts = [proj(g["lat"], g["lon"]) for g in e["geometry"]]
         g = LineString(pts)
