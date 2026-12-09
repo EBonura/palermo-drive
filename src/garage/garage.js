@@ -116,7 +116,7 @@ export const PARTS = [
     O('cromo', 'Cromature', 'Chrome trim', 22), O('oro', 'Dorature', 'Gold trim', 40), O('nero', 'Nero lucido', 'Gloss black', 18), O('rosa', 'Rosa Palermo', 'Palermo pink', 20)] },
   { id: 'exhaust', name_it: 'Scarico', name_en: 'Exhaust', opts: [
     O('marmitta', 'Marmitta sportiva', 'Sport exhaust', 18), O('doppio', 'Doppio scarico', 'Twin exhaust', 35),
-    O('tromba', 'Tromba', 'Trumpet', 38), O('oro', 'Doppio dorato', 'Gold twin', 55)] },
+    O('tromba', 'Piritiara', 'Piritiara', 38), O('oro', 'Doppio dorato', 'Gold twin', 55)] },
   { id: 'spoiler', name_it: 'Alettone', name_en: 'Spoiler', opts: [
     O('basso', 'Alettone basso', 'Lip spoiler', 12), O('gt', 'Alettone GT', 'GT wing', 25), O('gigante', 'Alettone gigante', 'Giant wing', 40),
     O('anatra', 'Coda d’anatra', 'Ducktail', 18), O('biplano', 'Biplano', 'Biplane', 48)] },
@@ -197,7 +197,7 @@ export const TREES = {
     TN('minigonne', 'Minigonne', 'Side skirts', 3, 'rinforzati', { T: 1, S: 1, V: 1 }), TN('kitlargo', 'Kit largo', 'Wide kit', 4, 'minigonne', { T: 2, S: 1, V: 1 })] },
   exhaust: { nodes: [
     TN('marmitta', 'Marmitta sportiva', 'Sport exhaust', 1, '', { R: 1 }, { look: 'marmitta' }), TN('doppio', 'Doppio scarico', 'Twin exhaust', 2, 'marmitta', { R: 1, V: 1 }, { look: 'doppio' }),
-    TN('tromba', 'Tromba', 'Trumpet', 3, 'doppio', { R: 2, V: 1 }, { look: 'tromba' }), TN('sparafiamme', 'Sparafiamme', 'Flamethrower', 4, 'tromba', { R: 2, V: 1, N: 1 }, { look: 'tromba' }),
+    TN('tromba', 'Piritiara', 'Piritiara', 3, 'doppio', { R: 2, V: 1 }, { look: 'tromba' }), TN('sparafiamme', 'Sparafiamme', 'Flamethrower', 4, 'tromba', { R: 2, V: 1, N: 1 }, { look: 'tromba' }),
     TN('racing', 'Racing', 'Racing', 3, 'doppio', { V: 2, R: 1 }, { look: 'doppio' }), TN('oro', 'Doppio dorato', 'Gold twin', 4, 'racing', { V: 3, R: 1 }, { look: 'oro' })] },
   spoiler: { nodes: [
     TN('basso', 'Alettone basso', 'Lip spoiler', 1, '', { T: 1 }, { look: 'basso' }), TN('anatra', 'Coda d’anatra', 'Ducktail', 2, 'basso', { T: 1, V: 1 }, { look: 'anatra' }),
