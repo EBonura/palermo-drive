@@ -45,6 +45,32 @@ export const cutoutsLast = ORDER === 'off' ? null : (a, b) => {
 const DRAW = new URLSearchParams(location.search).get('draw');
 const drawPart = n => DRAW === null || (DRAW !== 'off' && DRAW.split(',').includes(n));
 
+// The fade between two shadow maps (createLeanEngine's ghost light): the second directional shadow is not a light of its own, it blends into the first's by its shadow intensity.
+// Patched into three's chunk once, before any lit material is built; false (and no fade, the maps swap as before) if this three's chunk is not the one this was written against.
+// (src/shading.js has rewritten the chunk before this runs: the shadow's test reads lightOn and RE_Direct is behind it, so both spellings are matched.)
+const SHADOW_RE = /directLight\.color \*= \( (directLight\.visible|lightOn) && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \], directionalLightShadow\.shadowMapSize, directionalLightShadow\.shadowIntensity, directionalLightShadow\.shadowBias, directionalLightShadow\.shadowRadius, vDirectionalShadowCoord\[ i \] \) : 1\.0;/;
+const DIR_LOOP = /for \( int i = 0; i < NUM_DIR_LIGHTS; i \+\+ \) \{\s*directionalLight = directionalLights\[ i \];/;
+const RE_DIRECT = /(?:if \( lightOn \) )?RE_Direct\( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight \);/;
+let fadePatched = null;
+function patchFade() {
+  if (fadePatched !== null) return fadePatched;
+  const C = THREE.ShaderChunk, src = C.lights_fragment_begin, mt = src.match(DIR_LOOP);
+  if (!mt) return (fadePatched = false);
+  const at = mt.index, rest = src.slice(at + mt[0].length), me = rest.match(RE_DIRECT), ms = rest.match(SHADOW_RE);
+  if (!me || !ms || ms.index > me.index) return (fadePatched = false);
+  const close = me.index + me[0].length, vis = ms[1], G = 'directionalLightShadows[ 1 ]', V = 'leanShUNROLLED_LOOP_INDEX';
+  C.lights_fragment_begin = src.slice(0, at)
+    + 'for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {\n\t\t#if !( NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 1 )\n\t\tdirectionalLight = directionalLights[ i ];'
+    + rest.slice(0, close).replace(SHADOW_RE,
+      `float ${V} = ( ${vis} && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;\n`
+      + '\t\t#if NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 0\n'
+      + `\t\tif ( ${G}.shadowIntensity > 0.0 && ${vis} && receiveShadow ) ${V} = mix( ${V}, getShadow( directionalShadowMap[ 1 ], ${G}.shadowMapSize, directionalLightShadow.shadowIntensity, ${G}.shadowBias, ${G}.shadowRadius, vDirectionalShadowCoord[ 1 ] ), ${G}.shadowIntensity );\n`
+      + `\t\t#endif\n\t\tdirectLight.color *= ${V};`)
+    + '\n\t\t#endif'
+    + rest.slice(close);
+  return (fadePatched = true);
+}
+
 export function createLeanEngine({ renderer, scene, camera, sun, world, parts }) {
   const on = { occ: parts.includes('occ'), shadow: parts.includes('shadow'), walk: parts.includes('walk'), sort: parts.includes('sort'), parts: parts.includes('occ') && !parts.includes('noparts') };
   const draw = { tree: drawPart('tree'), quick: drawPart('quick'), uni: drawPart('uni'), first: drawPart('first'), depth: drawPart('depth') }, hook = { quick: draw.quick || draw.first, uni: draw.uni };
@@ -602,12 +628,19 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // ---------- the cached shadow map ----------
   let origRender = null;
   const gl = renderer.getContext(), noop = () => {};
-  const MOVE = 16, ANG = Math.cos(0.3 * Math.PI / 180), SLICES = 6, MAXAGE = 1000;   // a new static map when the car has gone 16 m (half a street) from the last one's centre, the sun has turned 0.3 degrees, or the world has changed
-  let staticsDirty = true, liveRT = null, staticRT = null, pendRT = null, poseReady = false, statics = [], job = null, lastRefresh = -1e9, size = 0;
-  const pose = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
+  const MOVE = 16, ANG = Math.cos(0.3 * Math.PI / 180), SLICES = 6, MAXAGE = 1000, FADE = 800;   // a new static map when the car has gone 16 m (half a street) from the last one's centre, the sun has turned 0.3 degrees, or the world has changed
+  // Only a turn of the sun gives the map a new direction: a map made because the car moved or the world changed keeps the last one, so its edges land on the same texels and nothing in view
+  // jumps (it took the sun as it was, and the world is changed by traffic knocking parked cars about about once a second, so every refresh made all the shadows step: the owner, 8 Dec 2026).
+  // A turn does move every edge, so the map it replaces stays on screen for FADE ms and the two are blended (the ghost light below), instead of all the shadows stepping at once.
+  let staticsDirty = true, liveRT = null, staticRT = null, pendRT = null, oldStaticRT = null, oldLiveRT = null, poseReady = false, statics = [], job = null, lastRefresh = -1e9, size = 0, fadeT0 = -1e9;
+  const pose = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 }, oldPose = { ...pose };
   const lightAt = () => { const l = new THREE.Object3D(); l.target = new THREE.Object3D(); l.isPointLight = false; l.name = 'lean'; return l; };
-  const liveLight = lightAt(), pendLight = lightAt();
+  const liveLight = lightAt(), pendLight = lightAt(), oldLight = lightAt();
   pendLight.shadow = new THREE.DirectionalLight().shadow; liveLight.shadow = sun.shadow;
+  // The ghost: a second shadow-casting sun of no light, so three gives every lit material a second shadow map and matrix with no uniforms of our own. The shader chunk patched below skips its
+  // lighting and, while its shadow intensity is above 0, blends the sun's shadow towards the old map by that much. It holds the replaced map (and what moves, drawn at the old pose) while it fades.
+  const ghost = on.shadow && patchFade() ? new THREE.DirectionalLight(0xffffff, 0) : null;
+  if (ghost) { ghost.name = 'lean-ghost'; ghost.castShadow = true; ghost.shadow.intensity = 0; ghost.shadow.autoUpdate = false; oldLight.shadow = ghost.shadow; scene.add(ghost); }
   const dynGroup = new THREE.Group(), staGroup = new THREE.Group();
   const mkRT = s => {
     const rt = new THREE.WebGLRenderTarget(s, s, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: true });
@@ -618,14 +651,15 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const s = sun.shadow.mapSize.x;
     if (s === size && sun.shadow.map === liveRT) return;
     size = s;
-    for (const rt of [liveRT, staticRT, pendRT]) if (rt) { rt.depthTexture.dispose(); rt.dispose(); }
+    for (const rt of [liveRT, staticRT, pendRT, oldStaticRT, oldLiveRT]) if (rt) { rt.depthTexture.dispose(); rt.dispose(); }
     if (sun.shadow.map && sun.shadow.map !== liveRT) { sun.shadow.map.depthTexture?.dispose(); sun.shadow.map.dispose(); }
-    liveRT = mkRT(s); staticRT = mkRT(s); pendRT = mkRT(s);
-    sun.shadow.map = liveRT; pendLight.shadow.map = pendRT; poseReady = false; job = null;
+    liveRT = mkRT(s); staticRT = mkRT(s); pendRT = mkRT(s); oldStaticRT = ghost ? mkRT(s) : null; oldLiveRT = ghost ? mkRT(s) : null;
+    sun.shadow.map = liveRT; pendLight.shadow.map = pendRT; poseReady = false; job = null; fadeT0 = -1e9;
     const a = sun.shadow.camera, b = pendLight.shadow.camera;
     Object.assign(b, { left: a.left, right: a.right, top: a.top, bottom: a.bottom, near: a.near, far: a.far }); b.updateProjectionMatrix(); a.updateProjectionMatrix();
-    pendLight.shadow.mapSize.copy(sun.shadow.mapSize); pendLight.shadow.bias = sun.shadow.bias; pendLight.shadow.normalBias = sun.shadow.normalBias;
-    for (const rt of [liveRT, staticRT, pendRT]) renderer.initRenderTarget(rt);
+    for (const sh of ghost ? [pendLight.shadow, ghost.shadow] : [pendLight.shadow]) { sh.mapSize.copy(sun.shadow.mapSize); sh.bias = sun.shadow.bias; sh.normalBias = sun.shadow.normalBias; sh.radius = sun.shadow.radius; }
+    if (ghost) { const g = ghost.shadow.camera; Object.assign(g, { left: a.left, right: a.right, top: a.top, bottom: a.bottom, near: a.near, far: a.far }); g.updateProjectionMatrix(); ghost.shadow.map = oldLiveRT; ghost.shadow.intensity = 0; }
+    for (const rt of [liveRT, staticRT, pendRT, oldStaticRT, oldLiveRT]) if (rt) renderer.initRenderTarget(rt);
   }
   const setLight = (l, p) => {
     l.matrixWorld.makeTranslation(p.x + p.dx, p.y + p.dy, p.z + p.dz);
@@ -658,13 +692,16 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   const shadowRender = function (lights, sc, cam) {
     restore();   // what occ took out of the main view may still cast a shadow into it
     if (this.autoUpdate === false && this.needsUpdate === false) return;
-    if (!on.shadow || api.bypass || sc !== scene || !this.enabled || !lights.length || lights[0] !== sun || !groups.length) return origRender.call(this, lights, sc, cam);
+    if (!on.shadow || api.bypass || sc !== scene || !this.enabled || !lights.length || lights[0] !== sun || !groups.length) { if (ghost) ghost.shadow.intensity = 0; return origRender.call(this, ghost ? lights.filter(l => l !== ghost) : lights, sc, cam); }
     ensureMaps();
     const now = performance.now(), tx = sun.target.position, sx = sun.position.x - tx.x, sy = sun.position.y - tx.y, sz = sun.position.z - tx.z;
     const moved = !poseReady || Math.hypot(tx.x - pose.x, tx.z - pose.z) > MOVE;
-    const turned = poseReady && (sx * pose.dx + sy * pose.dy + sz * pose.dz) / (Math.hypot(sx, sy, sz) * Math.hypot(pose.dx, pose.dy, pose.dz)) < ANG;
+    const fading = now - fadeT0 < FADE;
+    const turned = poseReady && !fading && (sx * pose.dx + sy * pose.dy + sz * pose.dz) / (Math.hypot(sx, sy, sz) * Math.hypot(pose.dx, pose.dy, pose.dz)) < ANG;   // (a turn waits for the last fade to end)
     if (!job && (moved || turned || (staticsDirty && now - lastRefresh > MAXAGE))) {
-      job = { n: 0, pose: {}, first: true }; snapped(job.pose, tx.x, tx.y, tx.z, sx, sy, sz); setLight(pendLight, job.pose);
+      job = { n: 0, pose: {}, first: true, turn: !poseReady || turned };
+      if (job.turn) snapped(job.pose, tx.x, tx.y, tx.z, sx, sy, sz); else snapped(job.pose, tx.x, tx.y, tx.z, pose.dx, pose.dy, pose.dz);
+      setLight(pendLight, job.pose);
       collectStatics(); staticsDirty = false; st.statics = statics.length; lastRefresh = now;
     }
     const clear = renderer.clear;
@@ -674,7 +711,12 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       if (!job.first) renderer.clear = noop;
       origRender.call(this, [pendLight], staGroup, cam);
       renderer.clear = clear; job.first = false;
-      if (job.n >= statics.length) { const r = staticRT; staticRT = pendRT; pendRT = r; pendLight.shadow.map = pendRT; Object.assign(pose, job.pose); setLight(liveLight, pose); poseReady = true; job = null; st.refreshes++; }
+      if (job.n >= statics.length) {
+        if (ghost && job.turn && poseReady && Math.abs(job.pose.x - pose.x) < MOVE * 4 && Math.abs(job.pose.z - pose.z) < MOVE * 4) {   // the sun turned: the map it replaces fades out (not after a teleport)
+          const r = oldStaticRT; oldStaticRT = staticRT; staticRT = pendRT; pendRT = r; Object.assign(oldPose, pose); setLight(oldLight, oldPose); fadeT0 = now; st.fades = (st.fades || 0) + 1;
+        } else { const r = staticRT; staticRT = pendRT; pendRT = r; }
+        pendLight.shadow.map = pendRT; Object.assign(pose, job.pose); setLight(liveLight, pose); poseReady = true; job = null; st.refreshes++;
+      }
     }
     if (!poseReady) return;
     // the static map, then what moves on top of it
@@ -688,12 +730,23 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     renderer.clear = noop;
     origRender.call(this, [liveLight], dynGroup, cam);
     renderer.clear = clear;
+    if (!ghost) return;
+    const w = 1 - (performance.now() - fadeT0) / FADE;
+    ghost.shadow.intensity = w > 0 ? w * w * (3 - 2 * w) : 0;   // the old map's share, eased
+    if (w <= 0) return;
+    S.bindFramebuffer(gl.READ_FRAMEBUFFER, P.get(oldStaticRT).__webglFramebuffer);
+    S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, P.get(oldLiveRT).__webglFramebuffer);
+    gl.blitFramebuffer(0, 0, size, size, 0, 0, size, size, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    S.bindFramebuffer(gl.READ_FRAMEBUFFER, null); S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    ghost.shadow.needsUpdate = true; renderer.clear = noop;
+    origRender.call(this, [oldLight], dynGroup, cam);   // what moves, in the old map too, or the cars' shadows would pale while it fades
+    renderer.clear = clear;
   };
 
   const hookShadows = () => { origRender = renderer.shadowMap.render; renderer.shadowMap.render = shadowRender; };
   hookShadows();
   // A lost GL context takes the render targets with it (phones can do this when the app goes to the background) and three comes back with a new shadow map object: hook it again, the maps start over.
-  renderer.domElement.addEventListener('webglcontextrestored', () => { contextLost(); hookShadows(); liveRT = staticRT = pendRT = null; sun.shadow.map = null; pendLight.shadow.map = null; size = 0; poseReady = false; job = null; staticsDirty = true; });
+  renderer.domElement.addEventListener('webglcontextrestored', () => { contextLost(); hookShadows(); liveRT = staticRT = pendRT = oldStaticRT = oldLiveRT = null; sun.shadow.map = null; pendLight.shadow.map = null; if (ghost) { ghost.shadow.map = null; ghost.shadow.intensity = 0; } size = 0; poseReady = false; job = null; fadeT0 = -1e9; staticsDirty = true; });
 
   const api = {
     bypass: false,   // set by the bench: one render exactly as without this module (the whole scene, three's own shadow pass)
