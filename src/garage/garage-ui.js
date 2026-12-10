@@ -14,7 +14,7 @@ import { slideIn, goingOut } from '../ui/menu-anim.js';
 import { garage, VEHICLE_FROM, VEHICLES, PARTS, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery, TREES, treeNodes, treeNode, nodeFinishes, partFinishes, nodeLook, STAT_TICKS, STATS } from './garage.js';
 import { esc } from '../core/esc.js';
 import { sfx } from '../audio/sfx.js';
-import { echo } from '../ui/press.js';
+import { echo, onPress, inScroller } from '../ui/press.js';
 
 
 import { eur } from '../core/money.js';
@@ -1282,6 +1282,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     return null;
   };
   root.addEventListener('click', click);
+  // every other button in here acts on the press too (the owner, 9 Dec 2026: "many garage buttons still use click"), through the same click(); keys and the pad keep coming
+  // as clicks. Not the band's tiles (their own pointerdown above), not a button in a list that can scroll now (a touch there may start a swipe)
+  onPress(root, (e, t) => { if (e.type === 'pointerdown') click({ target: t, detail: 0 }); }, 'button[data-gx]', t => (t.matches('.gx-tg') && elBand.contains(t)) || inScroller(t, root));
   root.addEventListener('focusin', e => {
     const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
     if (armed && !quiet && b.dataset.gx !== armed) unarm();

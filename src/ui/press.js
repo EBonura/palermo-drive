@@ -50,8 +50,17 @@ export function setupPress() {
 let pressedAt = -1e9;
 addEventListener('pointerdown', () => { pressedAt = -1e9; }, true);   // any new press: the next click is its own
 addEventListener('click', e => { if (e.detail && performance.now() - pressedAt < 700) { pressedAt = -1e9; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-export function onPress(root, fn, sel) {
+// skip(t): leave this one to its click (inScroller below: a press that may be the start of a swipe).
+export function onPress(root, fn, sel, skip) {
   const pick = e => { const t = sel ? e.target.closest && e.target.closest(sel) : root; return t && root.contains(t) && !t.disabled && t.getAttribute('aria-disabled') !== 'true' ? t : null; };
-  root.addEventListener('pointerdown', e => { if (e.button > 0) return; const t = pick(e); if (!t) return; pressedAt = performance.now(); echo(t); fn(e, t); });
+  root.addEventListener('pointerdown', e => { if (e.button > 0) return; const t = pick(e); if (!t || (skip && skip(t, e))) return; pressedAt = performance.now(); echo(t); fn(e, t); });
   root.addEventListener('click', e => { if (e.detail) return; const t = pick(e); if (t) fn(e, t); });   // keys and the pad (a pointer's click was dropped above)
+}
+// in a box between el and root that can scroll now (a list longer than its box): a touch there may be the start of a swipe, so it stays on the click
+export function inScroller(el, root) {
+  for (let n = el.parentElement; n && n !== root.parentElement; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if ((/auto|scroll/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 1) || (/auto|scroll/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1)) return true;
+  }
+  return false;
 }
