@@ -20,6 +20,7 @@ import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld }
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
 import * as workPool from '../workers/work-pool.js';
+import { beginFade, endFade } from '../render/lodfade.js';
 import { PALETTE } from './terrain-task.js';
 import { slice, sliceOver } from '../core/slice.js';
 import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from '../buildings/buildings.js';
@@ -1563,7 +1564,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'bldFull:finish'; while (finishNext()) if (sliceOver()) yield;   // the models' textures and welds, one at a time (src/landmarks/lmc-kit.js): all done before they go into the scene
     if (t.want < 2) { disposeObj(bg); return; }
     t.stage = 'bldFull:place'; yield* place(t, 'bldFull', bg);
-    setPart(t, 'bldLow', null);
+    // the low buildings stay under the full ones while these dither in over FADE_S seconds (the two are exact complements, src/render/lodfade.js), and go when it is done: no pop at the swap
+    if (t.parts.bldLow && !Q.has('nofade')) { const a = { value: 0.001 }, f = { t, low: t.parts.bldLow, full: bg, a, hf: beginFade(bg, 1, a), hl: beginFade(t.parts.bldLow, 2, a) }; t.fade = f; fades.push(f); stat.fadeN = (stat.fadeN || 0) + 1; }
+    else setPart(t, 'bldLow', null);
     t.lod = 2;
     onTileFull(t.k); emit('full', t);
     if (occ) hooks.occ.end(t, occ);
@@ -1578,7 +1581,19 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     return out;
   }
+  const fades = [], FADE_S = 0.4;
+  function endTileFade(f, drop) {
+    endFade(f.hf); endFade(f.hl); if (f.t.fade === f) f.t.fade = null;
+    const i = fades.indexOf(f); if (i >= 0) fades.splice(i, 1);
+    if (drop && f.t.parts.bldLow === f.low) setPart(f.t, 'bldLow', null);
+  }
+  function stepFades(dt) {
+    if (!fades.length) return;
+    const k = Math.min(dt, 0.1) / FADE_S;
+    for (const f of fades.slice()) { f.a.value += k; if (f.a.value >= 1) endTileFade(f, true); }
+  }
   function* downgrade(t) {
+    if (t.fade) endTileFade(t.fade, false);
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
     setPart(t, 'bldFull', null); setPart(t, 'quays', null); disposeQuayMeshes(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); t.woodTrees = null;
@@ -1594,6 +1609,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     stash(t);
   }
   function release(t) {
+    if (t.fade) endTileFade(t.fade, false);
     for (const l of CENTRO_LANDMARKS) if (t.parts['lm:' + l.name]) lmPending.add(l);   // built again when the tile comes back
     onTileDrop(t.k); unregisterStructs(t.k); unregisterQuays(t.k); dropFences(t.k); emit('drop', t);
     for (const n of Object.keys(t.parts)) setPart(t, n, null);
@@ -1910,7 +1926,24 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       far.chunks.clear(); if (M) buildFar();
       hills?.contextRestored(); farCity?.contextRestored();
     },
+    // for the bench stills (tools/bench/fadedemo.mjs): every tile that has full buildings gets them dithered over a fresh set of low ones at a frozen ramp value a (0 to 1); null puts all back
+    fadeDemo(a) {
+      for (const D of world.__fd || []) { endFade(D.hf); endFade(D.hl); root.remove(D.low); disposeObj(D.low); }
+      world.__fd = [];
+      if (a === null) return 0;
+      const A = { value: a };
+      for (const t of tiles.values()) {
+        if (!t.parts.bldFull || !t.data) continue;
+        let low = null; for (const g = lowBuildings(t); ;) { const r = g.next(); if (r.done) { low = r.value; break; } }
+        if (!low) continue;
+        low.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.add(low);
+        world.__fd.push({ low, hf: beginFade(t.parts.bldFull, 1, A), hl: beginFade(low, 2, A), A });
+      }
+      world.__fdA = A; return world.__fd.length;
+    },
+    fadeDemoSet(a) { if (world.__fdA) world.__fdA.value = a; },
     update(dt, cam) {
+      stepFades(dt);
       drawTrams();   // first, on the ground as the physics steps of this frame saw it
       if (!M) { if (tasks.length) runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs); return; }
       const t0 = performance.now();
