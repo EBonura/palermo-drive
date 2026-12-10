@@ -2,7 +2,7 @@
 // along the tile's roads, curbs, buildings and areas, per district (zoneAt). Built per tile when it reaches full detail, disposed when it drops.
 // Owned by the props work. Everything is vertex-coloured low-poly in shared InstancedMeshes,
 // bucketed into 250 m cells so frustum culling still works.
-import { placeWalls } from '../walls/wall-place.js';   // the walls as src/walls/fences.js places them, so the weeds and grime at a wall's foot follow the walls that stand
+import { placeWallsIter } from '../walls/wall-place.js';   // the walls as src/walls/fences.js places them, so the weeds and grime at a wall's foot follow the walls that stand
 import * as THREE from 'three';
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../player/foot-collisions.js';
 import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas } from '../core/core.js';
@@ -27,7 +27,7 @@ import { sfx } from '../audio/sfx.js';   // what a thing sounds like when the la
 import { isFastRoad, isLane, builtAt, fastAt } from '../roads/road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
 import { crossingHasPaint, paintRoadStrip, paintZebraCrossing, zebraLengthForRoad } from '../signage/markings.js';
 import { stampLetters } from '../signage/controls.js';
-import { parkingBayFits, parkingBays, parkingLotBays } from '../signage/parking.js';
+import { parkingBayFits, parkingBays, parkingLotBaysIter } from '../signage/parking.js';
 import { AMAT_STREETS } from '../signage/amat-streets.js';   // the streets the AMAT zone orders make paid: procedural blue goes on these only
 import { reservedCorridors, carIntersectsReservedCorridors } from '../signage/reserved-lanes.js';
 import { assetUrl } from '../core/asset-url.js';
@@ -1913,6 +1913,7 @@ export const parked = { near() { return 0; }, bump() { return 0; }, take() { ret
 function* generate(S, BUD) {
   const { raisedMask, CURB } = S.ctx;
   const P = S.P;
+  S.fences = (yield* placeWallsIter(S.fenceIn, S.fenceCtx, undefined, BUD.over)) || [];   // (placed here and not in tileSource: a tile's walls took 170 ms at a 4x CPU slowdown, and the fences of the tile may have made them already)
   const rand = rng(S.seed);
   const R = (a, b) => a + rand() * (b - a);
   const pick = arr => arr[Math.floor(rand() * arr.length)];
@@ -2708,10 +2709,13 @@ function* generate(S, BUD) {
   // ---------- 6. cars, cassonetti, market stalls along the carriageways
   let carCount = 0;
   const parkingSurfaceAt = S.parkingSurfaceAt || ((x, z) => (road(x, z) || paving(x, z)) && !raisedMask(x, z) && !inB(x, z));
-  const mappedBays = parkingBays(SIGNAGE_BAYS ? S.signage?.bays : undefined)
-    .filter(bay => bay.provenance !== 'inferred' || parkingBayFits(bay, parkingSurfaceAt, 0.45));
+  const mappedBays = [];   // (a loop and not a filter: each fit of an inferred bay reads the street surfaces about thirty times, a tile's worth took 120 ms in one go)
+  for (const bay of parkingBays(SIGNAGE_BAYS ? S.signage?.bays : undefined)) {
+    if (bay.provenance === 'inferred') { if (BUD.over()) yield; if (!parkingBayFits(bay, parkingSurfaceAt, 0.45)) continue; }
+    mappedBays.push(bay);
+  }
   const nearbyBays = parkingBays(SIGNAGE_BAYS ? S.nearbyBays : undefined);
-  const inferredBays = parkingLotBays(SIGNAGE_BAYS ? S.signage?.lots : undefined, mappedBays.concat(nearbyBays), inPoly, parkingSurfaceAt);
+  const inferredBays = yield* parkingLotBaysIter(SIGNAGE_BAYS ? S.signage?.lots : undefined, mappedBays.concat(nearbyBays), inPoly, parkingSurfaceAt, BUD.over);
   const allBays = mappedBays.concat(inferredBays);
   const reservedBayFootprints = allBays.concat(nearbyBays);
   const mappedSignPosts = SIGNAGE_VERTICAL ? (S.signage?.signs || []).concat(S.nearbySigns || [])
@@ -4313,7 +4317,7 @@ export function buildProps(ctx) {
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/roads/streets.js sideZebrasIter, made with the tile's paint)
       roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], raised: (st.raised || []).concat(st.median || []), green: (st.green || []).concat(st.verge || []),
       sand: sandRings(d),
-      fences: placeWalls(d.fences || [], d) || [], woods: t.woodTrees || null, areas: d.areas || [], den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
+      fences: null, fenceIn: d.fences || [], fenceCtx: d, woods: t.woodTrees || null, areas: d.areas || [], den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
     };
   }
 

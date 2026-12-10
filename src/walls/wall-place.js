@@ -49,8 +49,18 @@ function segDist(x, z, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l2 = 
 function nearLine(p, x, z, d) { for (let k = 2; k < p.length; k += 2) if (segDist(x, z, p[k - 2], p[k - 1], p[k], p[k + 1]) < d) return true; return false; }
 
 // list: the tile's fences [{k, h, s, p}]; ctx: the tile's data (buildings, areas, streets). Returns the list with the walls placed (the same list when nothing changes).
+// The walls are placed for two callers of the same tile (the fences, src/walls/fences.js, and the props' weeds and grime, src/props/props.js), each with a list of the same records: the second asks for what the first made.
+// It is a generator for the streamer (over() says the slice is spent: it yields between two walls; one tile took 170 ms in one go at a 4x CPU slowdown); placeWalls drains it.
+const made = new WeakMap();   // ctx > { list: the input records, out: the result }
 export function placeWalls(list, ctx, stats) {
+  const g = placeWallsIter(list, ctx, stats, null); let r;
+  while (!(r = g.next()).done);
+  return r.value;
+}
+export function* placeWallsIter(list, ctx, stats, over) {
   if (OFF || !list || !list.length || !ctx) return list;
+  const m = !stats && made.get(ctx);
+  if (m && m.list.length === list.length && m.list.every((r, i) => r === list[i])) return m.out === m.list ? list : m.out;
   const st = ctx.streets || {};
   const open = polySet([...(ctx.areas || []).filter(a => OPEN.has(a.k)).map(a => a.p), ...(st.green || []), ...(st.paving || [])]);   // squares and pedestrian ground (paving), lawns and planting (green)
   const water = polySet([...(ctx.areas || []).filter(a => a.k === 'water').map(a => a.p), ...(st.water || [])]);
@@ -61,6 +71,7 @@ export function placeWalls(list, ctx, stats) {
   const touches = (r, x, z) => nearBuilt(x, z, TOUCH) || list.some(o => o !== r && o.p && nearLine(o.p, x, z, TOUCH));
   const out = []; let changed = false;
   for (const r of list) {
+    if (over && over()) yield;
     if ((r.k !== 'w' && r.k !== 'd') || r.fence || !r.p || r.p.length < 4) { out.push(r); continue; }
     const p = r.p, n = p.length, L = length(p);
     const pts = resample(p, STEP), m = pts.length - 1;
@@ -98,5 +109,7 @@ export function placeWalls(list, ctx, stats) {
       out.push({ ...r, k: 'k', bk: 'w', bed: 1, h: Math.round((0.4 + 0.25 * u) * 100) / 100 });   // tufa kerb of the bed, breaks as a low wall (src/walls/fences.js breakSpeed 'w' under 1.6 m)
     }
   }
-  return changed ? out : list;
+  const res = changed ? out : list;
+  if (!stats) made.set(ctx, { list: list.slice(), out: res === list ? list : res });
+  return res;
 }

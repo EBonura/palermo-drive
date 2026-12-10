@@ -61,8 +61,16 @@ export function wallTexture() {
 // the one material of every wall mesh and of the flying chunks: attributes aUv (metres over the layer's size) and aLayer (the layer index)
 export function wallMaterial() {
   if (MAT) return MAT;
-  const tex = wallTexture();
-  MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
+  return MAT = makeWallMaterial(wallTexture());
+}
+// a material with the wall program (same code, same cache key) and a one-layer array instead of the painted one, for src/render/warm.js: the program is linked while the loading screen is up, and the painting of the
+// layers (workers, a layer a step) is not asked for before the first tile with walls
+export function wallStandIn() {
+  const t = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+  return makeWallMaterial(t);
+}
+function makeWallMaterial(tex) {
+  const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
   MAT.onBeforeCompile = (sh) => {
     sh.uniforms.wallTex = { value: tex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; attribute float aLayer; varying vec2 vWUv; varying float vWL; varying vec3 vWP;')

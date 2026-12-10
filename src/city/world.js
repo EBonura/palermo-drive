@@ -48,6 +48,12 @@ import { CENTRO_LANDMARKS } from '../landmarks/landmarks.js';   // the centro la
 const T = 500;
 const nk = (i, j) => (i + 200) * 1000 + (j + 200);
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const ringBoxes = new WeakMap();   // flat ring > [minX, minZ, maxX, maxZ], made on first use (a point outside the box is outside the ring: the same answer, without the walk round it)
+function inFlatBox(f, x, z) {
+  let b = ringBoxes.get(f);
+  if (!b) { b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < f.length; i += 2) { if (f[i] < b[0]) b[0] = f[i]; if (f[i] > b[2]) b[2] = f[i]; if (f[i + 1] < b[1]) b[1] = f[i + 1]; if (f[i + 1] > b[3]) b[3] = f[i + 1]; } ringBoxes.set(f, b); }
+  return x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && inFlat(f, x, z);
+}
 function inFlat(f, x, z) { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) { const zi = f[i + 1], zj = f[j + 1]; if ((zi > z) !== (zj > z) && x < (f[j] - f[i]) * (z - zi) / (zj - zi) + f[i]) c = !c; } return c; }   // point in a flat [x, z, ...] ring, no allocation (roofAt)
 
 // ---------- configuration (URL overrides for tuning: rfull, rlow, tricap) ----------
@@ -1951,10 +1957,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const key = nk(Math.floor(x / T), Math.floor(z / T));
     const data = tiles.get(key)?.data || cache.get(key);
     for (const polygon of data?.streets?.[layer] || []) {
-      if (!polygon.length || !inFlat(polygon[0], x, z)) continue;
+      if (!polygon.length || !inFlatBox(polygon[0], x, z)) continue;
       let insideHole = false;
       for (let i = 1; i < polygon.length; i++) {
-        if (inFlat(polygon[i], x, z)) { insideHole = true; break; }
+        if (inFlatBox(polygon[i], x, z)) { insideHole = true; break; }
       }
       if (!insideHole) return true;
     }

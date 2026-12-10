@@ -59,6 +59,13 @@ export function parkingBays(records = []) {
 // For lots with an explicit tariff but no stall positions, reserve access
 // space and fit rows inside the mapped boundary. These poses are inferred.
 export function parkingLotBays(lots, mappedBays, contains, supports) {
+  const g = parkingLotBaysIter(lots, mappedBays, contains, supports, null); let r;
+  while (!(r = g.next()).done);
+  return r.value;
+}
+// The same, as a generator for the streamers (props, signage): over() says the slice of this frame is spent, and it yields between two fits (one fit reads the street surfaces of the tile about thirty times;
+// a big lot tries up to five offsets of its rows, which took 130 ms in one go at full speed and half a second at a 4x CPU slowdown)
+export function* parkingLotBaysIter(lots, mappedBays, contains, supports, over = null) {
   const bays = [];
   for (const lot of lots || []) {
     if (!['yes', 'no'].includes(lot.fee) || (lot.access && !['yes', 'public', 'permissive'].includes(lot.access))) continue;
@@ -78,6 +85,7 @@ export function parkingLotBays(lots, mappedBays, contains, supports) {
     if (width >= 2.1 && width <= 4.5 && length >= width * 3.5) {
       const halfWidth = Math.min(1.16, width / 2 - 0.1);
       for (let along = -length / 2 + 3; along < length / 2 - 2.8; along += 5.3) {
+        if (over && over()) yield;
         append(bays, along, 0, [point(along - 2.65, -halfWidth), point(along + 2.65, -halfWidth),
           point(along + 2.65, halfWidth), point(along - 2.65, halfWidth)], hx, hz, 5.3, halfWidth * 2, true);
       }
@@ -92,6 +100,7 @@ export function parkingLotBays(lots, mappedBays, contains, supports) {
         const inner = rowInner + offset, outer = rowOuter + offset;
         const side = Math.sign(outer - inner);
         for (let along = -length / 2 + 3.8; along < length / 2 - 3.8; along += 2.48) {
+          if (over && over()) yield;
           const corners = [point(along - 1.24, inner), point(along + 1.24, inner),
             point(along + 1.24, outer), point(along - 1.24, outer)];
           append(candidate, along, (inner + outer) / 2, corners, -hz * side, hx * side, 5.05, 2.48);

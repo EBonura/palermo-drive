@@ -6,7 +6,7 @@ import { SIGN_CATALOG, resolveSign } from './catalog.js';
 import { createSignAtlas } from './graphics.js';
 import { createSignBoardGeometry, createSignMaterial } from './geometry.js';
 import { MARKING_CATALOG, createMarkingGeometries, generateMarkingBatches } from './markings.js';
-import { parkingBays, parkingLotBays, parkingPaintIter } from './parking.js';
+import { parkingBays, parkingLotBaysIter, parkingPaintIter } from './parking.js';
 import { sliceOver } from '../core/slice.js';
 import { controlPaint, cyclePathPaint, hasCrossingConflict, lanePaint } from './controls.js';
 import { topY } from '../roads/bridges.js';
@@ -162,7 +162,8 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     if (bays && data?.lots?.length) {
       const neighbours = tile.nb?.filter((part, i) => part && i !== 4)
         .flatMap(part => part.signage?.bays || []);
-      parking.push(...parkingLotBays(data.lots, parking.concat(parkingBays(neighbours)), inPoly, world.parkingSurfaceAt));
+      parking.push(...(yield* parkingLotBaysIter(data.lots, parking.concat(parkingBays(neighbours)), inPoly, world.parkingSurfaceAt, over)));
+      if (job.cancel) return;
     }
     const controlPoints = controls ? data?.controls || [] : [];
     const lanePoints = controls ? data?.laneMarks || [] : [];
@@ -185,8 +186,14 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
       .concat(data?.crossings || [], tile.sideZebras || []) : [];
     const crossingConflict = (x, z, kind) => hasCrossingConflict(conflicts, x, z, kind);
     const streetY = (x, z) => world.asphaltAt && !world.asphaltAt(x, z) ? NaN : sampleY(x, z);
+    if (over && over()) yield;   // each of the three reads the street surfaces of the tile for every stroke: a slice of its own
+    if (job.cancel) return;
     const control = controlPaint(controlPoints, streetY, crossingConflict);
+    if (over && over()) yield;
+    if (job.cancel) return;
     const lanes = lanePaint(lanePoints, streetY, crossingConflict);
+    if (over && over()) yield;
+    if (job.cancel) return;
     const cyclePaths = cyclePathPaint(cycleRoads, (x, z, center) => {
       if (!world.cyclePaintSurfaceAt?.(x, z) || Number.isFinite(topY(x, z)) ||
           Number.isFinite(world.roofAt?.(x, z))) return NaN;
