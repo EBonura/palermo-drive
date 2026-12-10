@@ -1739,6 +1739,19 @@ function makePhysics(env) {
     }
     return n;
   }
+  // a Sciarra's ring space is cleared of vehicles (src/sciarra/sfida.js; the owner, 10 Dec 2026: "clean the fight ring from all vehicles"): the parked cars and scooters
+  // within r of a spot are hidden where they stand (most are too heavy for sweep() to push), and the function returned (null when there were none) puts back those whose tile is still there
+  const CLEAR = new Set(['park', 'veh', 'scooter']);
+  function clearVehicles(x, z, r) {
+    const got = [];
+    for (let i = Math.floor((x - r - 4) / 8); i <= Math.floor((x + r + 4) / 8); i++) for (let j = Math.floor((z - r - 4) / 8); j <= Math.floor((z + r + 4) / 8); j++) {
+      const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
+      for (const c of lst) if (c && !c.dead && c.st === 0 && c.im && c.sp && CLEAR.has(c.sp.kind) && hyp2(c.x - x, c.z - z) < r + 2) got.push(c);
+    }
+    if (!got.length) return null;
+    for (const c of got) { c.st = 'gone'; gDel(c); poseInstance(c); }
+    return () => { for (const c of got) if (!c.dead && c.st === 'gone') { c.st = 0; gAdd(c); poseInstance(c); } };
+  }
   function nearModel(x, z, r, models) {
     for (let i = Math.floor((x - r) / 8); i <= Math.floor((x + r) / 8); i++) for (let j = Math.floor((z - r) / 8); j <= Math.floor((z + r) / 8); j++) {
       const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
@@ -1826,7 +1839,7 @@ function makePhysics(env) {
       }
     }
   }
-  return { collidePlayer, stepLoose, sweep, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
+  return { collidePlayer, stepLoose, sweep, clearVehicles, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
 }
 
 // ------------------------------------------------------------------ district tables (zones come from src/city/districts.js zoneAt)
@@ -4418,7 +4431,7 @@ export function buildProps(ctx) {
     prev.call(this, r, sc, camera, ...rest);
   };
   if (location.search.includes('debug')) window.__fadeFreeze = FREEZE;
-  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
+  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, clearVehicles: phys.clearVehicles, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

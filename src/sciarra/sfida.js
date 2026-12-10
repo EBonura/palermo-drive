@@ -328,7 +328,7 @@ function art() {
   return ART;
 }
 
-export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, fixed = null, traffic = null, game }) {
+export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, clearVehicles = null, fixed = null, traffic = null, game }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   const root = document.createElement('div'); root.className = 'sf-root'; root.hidden = true; document.body.appendChild(root);
   const theirHand = createSlap({ scene, camera });
@@ -725,10 +725,15 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     return m.length === 4 ? m : null;
   }
   const pickType = () => FOE_TYPES[(Math.random() * FOE_TYPES.length) | 0];
-  // A ring on a road closes it (the owner, 6 Dec 2026: traffic drove through the fight): a vehicle standing in the ring when it opens is taken off
-  // the street (the transition covers it), and one whose way runs into the ring is held where it is (traffic.pin) until the ring closes; the rest
-  // queue behind it on their own. A vehicle that would only pass by, or is driving away, goes on.
-  const HOLD_R = RING_R + 2.5, HOLD_REACH = 14;
+  // A ring on a road closes it (the owner, 6 Dec 2026: traffic drove through the fight): every vehicle in the ring's whole space (the ring, its dressing,
+  // the crowd and the camera's spot: the owner, 10 Dec 2026, "clean the fight ring from all vehicles, otherwise it's a mess") is taken off the street,
+  // when it opens (the transition covers it) and at any time after; one whose way runs into that space is held where it is (traffic.pin) until the ring
+  // closes, and the rest queue behind it on their own. A vehicle that would only pass by, or is driving away, goes on. Kept: the police and a civic job's
+  // offender (traffic.drop refuses them: other systems hold on to them). Was RING_R + 2.5 until 10 Dec 2026, which left cars standing at the dressing.
+  const HOLD_R = RING_R + 7, HOLD_REACH = 14;
+  function clearRing() {   // again every half second: a tile whose props come in after the ring opened (the test link right after a teleport) is cleared too
+    S.clearT = 0.5; const put = clearVehicles?.(S.cx, S.cz, HOLD_R); if (put) S.unclear.push(put);
+  }
   function holdTraffic() {
     const vs = traffic?.vehicles; if (!vs || !S) return;
     for (let i = vs.length - 1; i >= 0; i--) {
@@ -758,6 +763,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.target = S.foes[0];
     if (pvp) pvpSend([PVP.PAC, u8(S.duel.you.pac), u8(S.duel.you.max)]);   // what I can take, with my stats and the Santuzza's blessing
     car.x = S.you.x; car.z = S.you.z; car.vx = car.vz = car.vf = 0; car.th = Math.atan2(ux, uz);
+    S.unclear = []; clearRing();   // the parked cars and scooters in the ring's whole space go for the fight (props.js clearVehicles), back in close()
     S.swept = (sweep?.(x, z, RING_R + 2) || 0) + (sweep?.(x + S.nx * CAM.side * S.camK, z + S.nz * CAM.side * S.camK, 1.8) || 0);   // the ring and its dressing, and where the camera stands   // the owner, 6 Dec 2026: everything in the ring is pushed out (parked cars, scooters, bins: src/props/props.js sweep)
     S.held = new Set(); holdTraffic();   // the road through the ring is closed while it is open (design doc: traffic.pin)
     arena = makeArena(x, z, a, S.nx, S.nz);
@@ -876,6 +882,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const s = S; S = null; timers.length = 0; tweens.length = 0;
     s.pvp?.onEnd?.();
     for (const v of s.held || []) traffic?.pin(v, 0);   // the road opens again
+    for (const put of s.unclear || []) put();   // and the parked cars are back
     for (const p of pops) p.el.remove(); pops.length = 0;
     for (let i = fx.length - 1; i >= 0; i--) if (!fx[i].orbit) { scene.remove(fx[i].sp); fx[i].sp.material.dispose(); fx.splice(i, 1); }   // the downed keep their stars
     root.hidden = true; root.innerHTML = ''; root.classList.remove('sf-fight'); theirHand.cancel();
@@ -1563,6 +1570,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     root.hidden = paused;
     if (paused) return;
     holdTraffic();
+    if ((S.clearT -= dt) <= 0) clearRing();
     S.t += dt;
     pollPad();
     // hit-stop and slow motion: the fight's own time
