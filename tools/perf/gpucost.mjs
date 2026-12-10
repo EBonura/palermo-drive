@@ -63,7 +63,7 @@ async function page(port, spot, plan, { q = '', attr = null, settle = 8000, limi
   const cfg = { plan, attr, settle, partShots: !!OUT };
   const probe = path.join(os.tmpdir(), `gpucost-probe-${process.pid}.js`);
   fs.writeFileSync(probe, `window.__PROBE = ${JSON.stringify(cfg)};\n` + fs.readFileSync(path.join(HERE, 'probe.js'), 'utf8'));
-  const url = `http://127.0.0.1:${port}/?help=0&play&at=${SPOTS[spot] || spot}&fixres&debug&gfx=high&p2p=off&cam=${arg('cam', 1)}${/(^|&)time=/.test(q + '&' + Q) ? '' : '&time=' + arg('time', 12)}${Q ? '&' + Q : ''}${q ? '&' + q : ''}`;
+  const url = `http://127.0.0.1:${port}/?help=0&play&at=${SPOTS[spot] || spot}&fixres&debug&p2p=off&cam=${arg('cam', 1)}${/(^|&)time=/.test(q + '&' + Q) ? '' : '&time=' + arg('time', 12)}${Q ? '&' + Q : ''}${q ? '&' + q : ''}`;
   const out = [];
   await new Promise(done => {
     const p = spawn(wkBinary(), [url, probe, String(W), String(H), String(limit)], { stdio: ['ignore', 'pipe', 'inherit'] });

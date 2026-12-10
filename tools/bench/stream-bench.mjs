@@ -4,7 +4,7 @@
 //   --speed S          ?speed=S, the game's speed scale (1.5 is the default: the lapa tops out near 45 m/s). The fastest vehicle with nitro is about 61 m/s = --speed 2.05 on the lapa
 //   --nitro            hold nitro
 //   --clock real|fixed real: the game runs on the real clock (streaming is time bound). fixed: the game's clock advances 1/60 s a frame whatever the frame really took
-//   --phone            844x390 touch viewport and ?gfx=low;   default 1280x720
+//   --phone            844x390 touch viewport (the one graphics setting, as on every device);   default 1280x720
 //   --cpu N            CDP CPU slowdown (4 = a phone)         --net 4g|slow4g|none     CDP network emulation of the tile downloads
 //   --shots            overlay map + a screenshot every 250 ms into <out>/frames/ (perturbs the run: measure without it)
 //   --q STR            extra query string for the game url (e.g. notreefar)
@@ -57,7 +57,7 @@ await p.evaluateOnNewDocument((fixed) => {
   };
   if (fixed) { let vt = 0, last = -1; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => raf(ts => { if (ts !== last) { last = ts; vt += 1000 / 60; } cb(vt); }); }   // one virtual 1/60 s per real frame, shared by every callback of that frame
 }, clock === 'fixed');
-const url = base + `?help=0&debug&play&p2p=off&rec${phone ? '&gfx=low' : ''}${speed ? '&speed=' + speed : ''}${arg('q', '') ? '&' + arg('q', '') : ''}&at=${Math.round(pts[0][0])},${Math.round(pts[0][1])},${th0.toFixed(4)}`;
+const url = base + `?help=0&debug&play&p2p=off&rec${speed ? '&speed=' + speed : ''}${arg('q', '') ? '&' + arg('q', '') : ''}&at=${Math.round(pts[0][0])},${Math.round(pts[0][1])},${th0.toFixed(4)}`;
 console.log('goto', url);
 await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
 await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.__missions && window.game.world.manifest, { timeout: 240000, polling: 250 });

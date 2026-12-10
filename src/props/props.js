@@ -71,7 +71,7 @@ const FADE_HY = 6;   // m: a prop cell that is on screen stays on this much past
 const NOFADE = typeof location !== 'undefined' && location.search.includes('nofade');
 const LOD_D2 = 140;
 const PLOD = signageParams.get('plod');   // ?plod=none: the props that are not drawn with the tree material keep one model; ?plod=nocars: the parked cars do (A/B in tools/bench)
-const LK = { d2: 1, small: 1 };   // set by the perf level (api.setLevel): on a lower rung the very far tree models come in at LOD_D2 * d2   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
+const LK = { d2: 1, small: 1 };   // the far tree models' distance factor and the small props' (1 on every device: one look for everyone since 4 Nov, the rungs that lowered them went 10 Dec)   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
 const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 // ------------------------------------------------------------------ geometry builder
@@ -4418,7 +4418,7 @@ export function buildProps(ctx) {
     prev.call(this, r, sc, camera, ...rest);
   };
   if (location.search.includes('debug')) window.__fadeFreeze = FREEZE;
-  const api = { setLevel: L => { const lowRung = L.dd < 1 || L.crowd === 'low'; LK.d2 = lowRung ? 0.72 : 1; LK.small = lowRung ? 0.45 : 1; const f = /[?&]lod2k=([\d.]+)/.exec(location.search); if (f) LK.d2 = +f[1]; }, pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
+  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

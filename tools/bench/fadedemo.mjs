@@ -11,7 +11,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const srv = await startServer(ROOT), base = `http://127.0.0.1:${srv.port}/`;
 const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', protocolTimeout: 600000, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const p = await b.newPage(); await p.setViewport(phone ? { width: 844, height: 390, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
-await p.goto(base + `?help=0&debug&play&p2p=off&clean&${arg('q', false) ? arg('q') : 'at=' + at}${phone ? '&gfx=low' : ''}`, { waitUntil: 'domcontentloaded' });
+await p.goto(base + `?help=0&debug&play&p2p=off&clean&${arg('q', false) ? arg('q') : 'at=' + at}`, { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
 await wait(3000); await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {}); await wait(5000);
 const shot = n => p.screenshot({ path: path.join(OUT, n + '.jpg'), type: 'jpeg', quality: 88 });

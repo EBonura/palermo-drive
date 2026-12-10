@@ -238,7 +238,7 @@ catch (e) { noWebGL(e); }
 renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
 // [perf pass] The production build defines __PD_PROD__: skipping the per-program compile/link status query lets the browser compile shaders in parallel.
 if (typeof __PD_PROD__ !== 'undefined') renderer.debug.checkShaderErrors = false;
-const perf = createPerf({ renderer, apply: L => applyLevel(L), gate: () => game.state === 'play' && !game.garage }); // gate: frames are only measured while driving (not on the title, in menus or in the Garage)
+const perf = createPerf({ renderer });   // the 60 fps ceiling and the pixel ratio (src/render/perf.js)
 { const maxA = renderer.capabilities.getMaxAnisotropy(); renderer.capabilities.getMaxAnisotropy = () => Math.min(4, maxA); } // [perf pass] cap anisotropic filtering at 4x whatever the modules ask for, on every device // [perf pass] moves the pixel ratio up to the ceiling set in applySettings()
 setCanvasRenderer(renderer);   // (after the anisotropy cap above: the painted textures of the modules go up now)
 renderer.shadowMap.enabled = true;
@@ -938,7 +938,7 @@ const shouts = createShouts(camera, () => game.state !== 'play' || !!game.garage
 // Modules without env access (props) can raise a balloon with a 'pd-shout' event.
 addEventListener('pd-shout', e => { const d = e.detail || {}; shouts.shout(d.x, d.y, d.z, d.text, d.follow, d.crowd ? { crowd: true } : undefined); });   // crowd: the small balloon of the street's people (src/streetlife/dancers.js onlookers); follow: a parked car in the air keeps its balloon (src/props/props.js)
 let horn; // created once game settings exist (volume)
-let clouds = null, weather = null, cloudTier = 'medium'; // src/environment/clouds.js, made after the day/night cycle; applyLevel may run first and only leaves the tier here
+let clouds = null, weather = null; // src/environment/clouds.js, made after the day/night cycle
 const windLitter = createWindLitter({ scene, car, camera, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), walls2d, closestOnSeg, isLand: (x, z) => !world?.manifest || world.isLand(x, z), hidden: () => !!sfida?.active?.() });
 const worldEnv = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout: shouts.shout, world, sea }; // world: the tile streamer, see docs/TILES.md for onTile; sea: isWater and shoreAt (the police stay off the water, src/police/police.js)
 const stadium = createStadium({ ...worldEnv, vehicle });
@@ -1043,35 +1043,22 @@ game.ownVehicleBack = () => callVehicle({ own: true, here: false });
 addEventListener('pd-own-vehicle-back', () => { if (onFoot) callVehicle({ own: true, here: false }); });   // the gang block or the black-out caught you on foot (src/player/vehicle-events.js)
 game.backOnRoad = () => { if (onFoot) callVehicle(); else placeAt(car.x, car.z); };   // In strada in the pause: on foot it is the call for your vehicle, not the person snapped onto the road
 // One place where options touch the renderer; ui.js calls it after changing game.settings.
-// One look for everyone: every device gets the full graphics, the same on a phone and a desktop (the owner's decision, 4 Nov), and the work goes into making that run well.
-// ?gfx=auto|low|medium|high is left for the tests and the benchmarks, players have no choice to make.
+// One look for everyone: every device gets the full graphics, the same on a phone and a desktop (the owner's decision, 4 Nov, and again 10 Dec 2026: "one
+// single graphic setting for EVERYTHING"), and the work goes into making that run well. There is no other tier, not even for the tests: what a test sees is
+// what a player sees (the ?gfx, ?pr, ?sh, ?crowd and ?road flags and the automatic graphics went on 10 Dec 2026).
 function applySettings() {
-  const st = game.settings, q = params.get('gfx') || 'high';
-  if (q === 'auto') perf.configure({ auto: true, ceil: Math.min(devicePixelRatio, 2) });
-  else {
-    const hi = [2, 1024];   // half the shadow map on every device (a quarter of the texels, about 45 MB less GPU memory); ?sh=2048 brings it back for comparing
-    const tier = { low: [1, 0], medium: [1.5, 1024], high: hi }[q] || hi;
-    // ?pr= ?sh= ?crowd= ?road= ?aa=0: one thing at a time, to find on a real phone what costs the frames
-    perf.configure({ auto: false, ratio: Math.min(devicePixelRatio, +params.get('pr') || tier[0]) });
-    applyLevel({ dd: 1, sh: params.has('sh') ? +params.get('sh') : tier[1], crowd: params.get('crowd') || q, road: params.get('road') || q });
-  }
+  const st = game.settings;
+  perf.configure({ ratio: Math.min(devicePixelRatio, 2) });
   vehicle.setVolume?.(st.volume);
   traffic.setVolume?.(st.volume);
 }
-// L: { dd: draw distance factor, sh: shadow map size (0 = off), crowd: 'low'|'medium'|'high' for pedestrians and traffic, road: roadwear tier }. Only what changed costs anything:
-// a new shadow size reallocates the map, shadows on or off recompiles every program (perf.js does that during a screen transition when it can).
-function applyLevel(L) {
-  scene.fog.density = 0.00014 / L.dd;
-  if (camera.far !== 40000 * L.dd) { camera.far = 40000 * L.dd; camera.updateProjectionMatrix(); }
-  const on = L.sh > 0;
-  if (on && sun.shadow.mapSize.x !== L.sh) { sun.shadow.mapSize.set(L.sh, L.sh); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-  if (renderer.shadowMap.enabled !== on) { renderer.shadowMap.enabled = on; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
-  { const lowRung = L.dd < 1 || L.crowd === 'low'; world?.setFenceDist?.(lowRung ? 320 : 700, lowRung ? 120 : 200); world?.setDetailDist?.(lowRung ? 100 : 150); }   // (the balconies and roof clutter of the buildings come in at 100 m on a lower rung, 150 m otherwise; the base of the buildings from 450 m on both)
-  propsApi?.setLevel?.(L);   // (the very far tree models come in sooner on a lower rung)
-  pedestrians.setQuality?.(L.crowd);
-  traffic.setQuality?.(L.crowd);
-  roadwear.setQuality?.(L.road || 'medium');
-  cloudTier = L.crowd; clouds?.setQuality(L.crowd); weather?.setQuality(L.crowd);   // Low draws about half the puffs and half the rain
+// The look itself, once: fog and far plane, half the shadow map on every device (a quarter of the texels of 2048, about 45 MB less GPU memory)
+function applyLook() {
+  scene.fog.density = 0.00014;
+  if (camera.far !== 40000) { camera.far = 40000; camera.updateProjectionMatrix(); }
+  if (sun.shadow.mapSize.x !== 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  if (!renderer.shadowMap.enabled) { renderer.shadowMap.enabled = true; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+  world?.setFenceDist?.(700, 200); world?.setDetailDist?.(150);   // the fences and walls within 700 m, the balconies and roof clutter of the buildings within 150 m (their base from 450 m)
 }
 // First drive on a keyboard: say once where the controls are, then get out of the way.
 function showKeyHint() {
@@ -1118,7 +1105,7 @@ const mapPin = createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMar
 if (window.game) window.game.mapPin = mapPin;
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
 const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
-const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.statsName?.() || '', getPlayers: () => net.players?.().length || 0, getMissionId: () => missions.state?.ev?.slot?.id, getShadow: () => renderer.shadowMap.enabled ? sun.shadow.mapSize.x : 0, getGfx: () => params.get('gfx') || 'high' });
+const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.statsName?.() || '', getPlayers: () => net.players?.().length || 0, getMissionId: () => missions.state?.ev?.slot?.id, getShadow: () => renderer.shadowMap.enabled ? sun.shadow.mapSize.x : 0, getGfx: () => 'high' });
 const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarkers, world, getVolume: () => game.settings.volume ?? 0.8 });
 if (window.game) window.game.suca = suca;
 let radio = null;   // (made below, after the UI)
@@ -1168,13 +1155,13 @@ const cityAudio = createCityAudio({ scene, camera, car, game, traffic, getRadio:
 if (window.game) { window.game.cityAudio = cityAudio; window.game.ambience = ambience; import('./audio/sfx.js').then(m => { window.game.sfx = m; }); }
 watchVersion(game, { busy: () => missions?.busy?.(), keys });   // a new version: a wall over the game, after the mission in progress (src/services/version.js)
 const coords = createCoords({ game, car, camera, groundY, perf, minimap });
-applySettings();
+applyLook(); applySettings();
 // [day/night] after setupUI so the saved start time and cycle speed are known. SUN_DIR becomes the live light direction (sun, then moon).
-weather = createWeather({ scene, renderer, camera, game }); weather.setQuality(cloudTier);
+weather = createWeather({ scene, renderer, camera, game });
 if (window.game) window.game.weather = weather;
 const dayNight = createDayNight({ scene, renderer, sun, sky, hemi, camera, game, SUN_DIR, car, vehicle, world, weather });   // world: the streamed tiles' roads for the night light field
 if (window.game) window.game.dayNight = dayNight;
-clouds = createClouds({ scene, renderer, camera, sky, sun, hemi, game, SUN_DIR }); clouds.setQuality(cloudTier);   // after the day/night cycle: they read its sun, sky light and fog
+clouds = createClouds({ scene, renderer, camera, sky, sun, hemi, game, SUN_DIR });   // after the day/night cycle: they read its sun, sky light and fog
 if (window.game) window.game.clouds = clouds;
 renderer.setOpaqueSort(cutoutsLast);   // solid draws, then cut-outs, then (as ever) the transparent ones; ?order=off for three's own order (src/render/engine-lean.js)
 const lean = params.get('engine') !== 'off' ? createLeanEngine({ renderer, scene, camera, sun, world, parts: (params.get('lean') || 'occ,shadow,walk').split(',') }) : null; if (lean && window.game) window.game.lean = lean;   // ?engine=off draws as three.js does on its own (for comparing)

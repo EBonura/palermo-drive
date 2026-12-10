@@ -14,7 +14,7 @@ await p.setViewport(desktop ? { width: 1280, height: 720 } : { width: 844, heigh
 const tmp = await b.newPage(); await tmp.goto(base + '?help=0&p2p=off&clean', { waitUntil: 'domcontentloaded' });
 const [x, z] = await tmp.evaluate(async (lat, lon, base) => (await import(base + 'src/core/core.js')).proj(lat, lon), lat, lon, base); await tmp.close();
 console.log('at', x.toFixed(0), z.toFixed(0));
-await p.goto(base + `?help=0&debug&play&p2p=off&clean${desktop ? '' : '&gfx=low'}&at=${x.toFixed(1)},${z.toFixed(1)},0.5${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+await p.goto(base + `?help=0&debug&play&p2p=off&clean&at=${x.toFixed(1)},${z.toFixed(1)},0.5${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
 await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
 await wait(3000); await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {});
 let bad = 0, pAge = 0; const age = new Map(), bareAge = new Map();

@@ -442,8 +442,7 @@ export function createRoadWear(env) {
   const markMat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, metalness: 0, ...po(-6, -12) });
 
   const TRI_CAP = 140000;   // resident wear triangles never go past this, whatever the density
-  const QF = { low: 0.35, medium: 0.7, high: 1 }, RAD = { low: 110, medium: 160, high: 210 };
-  let qf = 1, rad = 210, qname = 'high';
+  const qf = 1, rad = 210;   // the road's wear in full within 210 m, the same on every device
   const mix = (a, b, t) => new THREE.Color(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t);
 
   // The outline of a hole: a star shaped polygon in the hole's own frame (angle and radius per corner, from its seed), shared by the drawing and by the
@@ -776,13 +775,6 @@ export function createRoadWear(env) {
       const out = [];
       for (const l of cg.values()) for (const h of l) if (!h.kind && hyp2(h.x - x, h.z - z) < r) out.push({ x: h.x, z: h.z, r: h.r, dep: h.dep, water: h.water, rot: h.rot });
       return out.sort((a, b) => hyp2(a.x - x, a.z - z) - hyp2(b.x - x, b.z - z));
-    },
-    setQuality(q) {
-      const nq = QF[q] ? q : 'high';
-      if (nq === qname) return;
-      qname = nq; qf = QF[nq]; rad = RAD[nq];
-      for (const W of live.values()) for (const c of W.cells.values()) unload(c);
-      dirty = true;
     },
     stats() {
       let cells = 0, built = 0;

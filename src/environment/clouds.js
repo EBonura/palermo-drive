@@ -2,7 +2,6 @@
 //
 //   const clouds = createClouds({ scene, renderer, camera, sky, sun, hemi, game, SUN_DIR });
 //   clouds.update(dt)        // every frame, after dayNight.update and once the camera is placed, before the frame is drawn
-//   clouds.setQuality(tier)  // 'low' draws about half the puffs, a little bigger
 //
 // The idea is the one of pmndrs drei-vanilla's Cloud (MIT, github.com/pmndrs/drei-vanilla, src/core/Cloud.ts): every cloud is a cluster of soft
 // camera-facing textured quads, all of them in one instanced draw, sorted far to near. Nothing of its code is copied: here the quads face the camera
@@ -241,7 +240,7 @@ function oneCloud(rnd, A) {   // a cloud's shape and place from the stream rnd; 
 
 export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SUN_DIR }) {
   const params = new URLSearchParams(location.search);
-  if (params.get('clouds') === 'off') return { update() {}, setQuality() {}, enabled: false };
+  if (params.get('clouds') === 'off') return { update() {}, enabled: false };
   // The Sky addon's own painted clouds (r187 draws them at coverage 0.4 unless told otherwise): flat, never moving, gone at dusk when the twilight
   // gradient takes the dome over, and an fbm over every sky pixel. The 3D clouds replace them.
   const skyCov = sky?.material?.uniforms?.cloudCoverage, cov0 = skyCov ? skyCov.value : 0;
@@ -275,7 +274,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
   mesh.name = 'clouds';
   scene.add(mesh);
 
-  let lowTier = false, drift = 0, rr = 0, inside = 0, first = true;
+  let drift = 0, rr = 0, inside = 0, first = true;
   const DOME = new THREE.Color('#c8742a'), _c = new THREE.Color(), _d = new THREE.Color(), fogIn = new THREE.Color();
   const LUM = c => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
@@ -338,7 +337,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
       }
       c.seen = true;
       const ck = c.k * c.g, H = c.H * c.k * (0.8 + 0.4 * c.k) * c.g, top = c.base + H * 1.05, alpha = fade * c.op * opK * c.a;   // over the mountains they also tower
-      const lod = lowTier ? 1 : ss(LOD0, LOD1, Math.sqrt(dh * dh + (c.base - cam.y) ** 2)), np = lod >= 1 ? c.keep : c.puffs.length;
+      const lod = ss(LOD0, LOD1, Math.sqrt(dh * dh + (c.base - cam.y) ** 2)), np = lod >= 1 ? c.keep : c.puffs.length;
       const k = ck * (1 + 0.2 * lod);
       const cy = cam.y - c.base, cr = c.W * ck * 0.9;
       const close = dh < cr + 50 && cy > -100 && cy < H + 100;   // the camera may be in this one
@@ -459,7 +458,6 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
 
   return {
     enabled: true, update, stats, mesh,
-    setQuality(q) { lowTier = q === 'low'; },
     noShadows() { CLOUD_U.uCloudL.value.z = 0; },   // until the next update
     setShadows(v) { shOff = !v; shAll = true; if (shOff) CLOUD_U.uCloudL.value.z = 0; },   // tests: the shadows alone off (no painting, the lookup skipped)
     shadowAt(x, y, z) {   // tests: what the shaders see at a world point (1 in the sun), from the shown picture, nearest texel

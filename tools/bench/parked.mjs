@@ -20,7 +20,7 @@ for (const [name, q] of Object.entries(POSES)) {
   const p = await b.newPage(); p.on('pageerror', e => console.log('[pageerror]', String(e.message).slice(0, 200)));
   await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
   await p.evaluateOnNewDocument(() => { window.__sh = { c: 0, t: 0 }; const tryHook = () => { const R = window.game?.renderer; if (!R || R.shadowMap.__h) return !!R; R.shadowMap.__h = 1; const was = R.shadowMap.render.bind(R.shadowMap); R.shadowMap.render = function (...a) { const c0 = R.info.render.calls, t0 = R.info.render.triangles; was(...a); window.__sh.c = R.info.render.calls - c0; window.__sh.t = R.info.render.triangles - t0; }; return true; }; const iv = setInterval(() => { if (tryHook()) clearInterval(iv); }, 20); });
-  await p.goto(base + `?help=0&debug&play&p2p=off&clean${phone ? '&gfx=low' : ''}&${q}${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await p.goto(base + `?help=0&debug&play&p2p=off&clean&${q}${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
   await wait(3000);
   await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {});

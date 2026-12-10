@@ -126,13 +126,13 @@ async function browserTests(root) {
   const svc = service(18788, origin, sink, { ADDR_BURST: '100', ADDR_PER_MIN: '600' });   // the test build reports every 3 s, far faster than a player, so this address gets a wider allowance   // 18788: the address the test build was made with
   await up(18788);
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME || (process.env.PD_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'), headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
-  async function open(store, extra, gfx = 'auto') {
+  async function open(store, extra) {
     const ctx = await browser.createBrowserContext(), page = await ctx.newPage(), errs = [];
     await page.setViewport({ width: 960, height: 540 });
     await page.evaluateOnNewDocument(s => { Object.defineProperty(document, 'hidden', { get: () => false }); Object.defineProperty(document, 'visibilityState', { get: () => 'visible' }); if (s) localStorage.setItem('palermoDrive.net.v1', s); }, store);
     page.on('pageerror', e => errs.push(e.message.slice(0, 200))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
     const reqs = []; page.on('request', r => { if (r.url().includes(':18788')) reqs.push(r.method() + ' ' + r.url()); });
-    await page.goto(`${origin}/?help=0&play&debug&plms=3000&gfx=${gfx}&at=137,-212,0${extra}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${origin}/?help=0&play&debug&plms=3000&at=137,-212,0${extra}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.game && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
     return { page, errs, ctx, reqs };
   }
@@ -153,7 +153,7 @@ async function browserTests(root) {
     check('an alive row carries the batch: cash, busts, missions, fps, slowest frames, perf level, gpu family, vehicle', !!al && al.busts === 1 && al.missions === 'fare:test=0.1.0;race:test=0.0.1' && al.fps > 0 && al.fps_slow_ms >= 0 && al.gpu && al.vehicle, JSON.stringify(al));
     check('one request per report, none per event', a.reqs.length === rows(sink).length, `${a.reqs.length} requests, ${rows(sink).length} rows`);
     check('distance is counted (a few metres here)', al && al.dist_m > 0, String(al?.dist_m));
-    check('the perf fields are there with Auto graphics', al && al.auto_lvl !== null && [30, 60].includes(al.fps_mode) && al.shadow !== null && al.res_pct > 0, JSON.stringify(al));
+    check('the perf fields are there (one look for everyone: no Auto fields)', al && al.auto_lvl === null && al.shadow !== null && al.res_pct > 0, JSON.stringify(al));
     // there has been no Options switch since 4 Nov 2026, so the off and on steps only run on a build that still has one
     if (await a.page.evaluate(() => !!document.querySelector('[data-opt="stats"] .pd-segb[data-v="off"]'))) {
       const nBefore = rows(sink).length;
@@ -180,9 +180,9 @@ async function browserTests(root) {
     check('a lost and a restored context are reported, at most 3 of each, with real settings and no more fields than the others', cx.filter(x => x.event === 'ctxlost').length === 3 && cx.filter(x => x.event === 'ctxrestored').length === 1 && cx.every(x => x.gfx === 'auto' && x.shadow !== null && x.res_pct > 0 && x.gpu && (x.iab === 0 || x.iab === 1) && x.hidden === 0 && x.fps === null), cx.map(x => x.event).join() + ' ' + JSON.stringify(cx[0]));
     await a.ctx.close();
 
-    // a player on the production default (no ?gfx): no Auto ladder, but the real shadow size and the graphics level are there
+    // every player: the real shadow size and the graphics level are there
     const m0 = rows(sink).length;
-    const mp = await open(JSON.stringify({ name: 'Carla', offline: true }), '&ns=pltest4', 'high');
+    const mp = await open(JSON.stringify({ name: 'Carla', offline: true }), '&ns=pltest4');
     await answer(mp.page, 'Gioca da solo');
     await drive(mp.page);
     await sleep(8000);

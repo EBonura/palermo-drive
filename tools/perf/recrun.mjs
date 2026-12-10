@@ -1,6 +1,6 @@
 // Runs ?rec (src/diag/rec.js, the stutter recorder) on a built dist and checks what it hands back.
 //   tools/release/withbrowser.sh node tools/perf/recrun.mjs --root <dist> [--out ~/.cache/palermo-drive/rec] [--secs 40] [--cpu 4] [--q 'at=...']
-//     (--nofeat: without PerformanceObserver and fences, as Safari may be; --q 'at=15,5&gfx=auto': with the governor and its cap)
+//     (--nofeat: without PerformanceObserver and fences, as Safari may be)
 //     the phone window (747x360, touch) then the desktop one: drive with the accelerator held, make three stalls on purpose (a 120 ms busy loop in a frame, a new shader program, a 150 ms task outside the frames),
 //     take pictures of the pill and of the open panel, Stop, Copy JSON, and check the JSON parses, has stutters and a timeline, and fits the size aim (100 KB for 10 minutes).
 //   tools/release/withbrowser.sh node tools/perf/recrun.mjs --root <dist> --overhead [--runs 3] [--secs 20] [--cpu 4]

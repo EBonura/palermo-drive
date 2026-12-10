@@ -155,9 +155,7 @@ export function createTraffic(env) {
   }
   // one profile for every device (docs/PERF.md): same traffic on desktop and phone
   const MAXV = 60;
-  let occOn = true;   // setQuality(): the sprites in the cars' seats, off on 'low'
   const OCC_R = 48, OCC_FADE = 1 / (OCC_R * OCC_R - 38 * 38);   // metres from the camera: all there within 38 m, thinned out to nothing at 48 (a head is 4 pixels there)
-  let densK = 1;   // graphics setQuality(): a share of MAXV (src/render/perf.js lowers it last, on a device that cannot hold the frame rate)
   const CAPS = { bus: 3, carrozza: 2, carretto: 1 };
 
   // ---------- road graph ----------
@@ -397,7 +395,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     candEdges.length = 0; candCum.length = 0; candAcc = 0; candLane = 0; candCx = cx; candCz = cz;
     G.eachEdgeNear(cx, cz, R_SPAWN_MAX, candVisit);
     candX = cx; candZ = cz;
-    target = clamp(Math.round(candLane / LANE_PER_CAR), 6, Math.max(6, Math.round(MAXV * densK)));
+    target = clamp(Math.round(candLane / LANE_PER_CAR), 6, Math.max(6, MAXV));
   }
   function chooseType(e) {
     const c = counts;
@@ -1193,7 +1191,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const cull = !!cam && !loose;
     // The people in the cars whose cabin shows (src/vehicles/cabin.js): sprites of the crowd (src/streetlife/pedestrians.js occupant), ALWAYS sprites, written here from the matrix
     // just written, for the cars the camera sees within OCC_R. Nothing is kept for them: who is aboard is a hash of the vehicle's id. Not on the low tier.
-    const occ = OCCUPANTS && occOn && cam && peds && peds.occupant ? peds : null, ocx = cam ? cam.position.x : 0, ocz = cam ? cam.position.z : 0;
+    const occ = OCCUPANTS && cam && peds && peds.occupant ? peds : null, ocx = cam ? cam.position.x : 0, ocz = cam ? cam.position.z : 0;
     if (occ) occ.occupantsBegin(cam);
     let lx = 0, ly = 0, lz = 0, sinE = 1;
     if (cull) {
@@ -1705,7 +1703,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       removeAt(i);
       return stolen;
     },
-    setQuality(q) { densK = q === 'low' ? 0.5 : 1; occOn = q !== 'low'; },   // 'low' halves the cap on cars (the cars already there leave as they pass out of range); low / medium / high from main.js applySettings
+   // 'low' halves the cap on cars (the cars already there leave as they pass out of range); low / medium / high from main.js applySettings
     setVolume(v) { audio.vol = clamp(+v || 0, 0, 1); if (audio.master) audio.master.gain.value = audio.vol * 0.12; police.setVolume(v); },
     bindPedestrians(api) { peds = api; police.bindPedestrians(api); gags.bindPedestrians(api); carrozze.bindPedestrians(api); },   // called by pedestrians.js once it is built
     // The cross-tile road graph, for routing (missions, minimap route line). Only tiles at full detail are in it.

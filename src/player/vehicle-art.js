@@ -199,11 +199,11 @@ export const MAT = {
 };
 MAT.sticker.map = stickerAtlas();
 // Glazing for the vehicles moved over to src/vehicles/surface.js: a darker pane that mirrors the sky at a glancing look and lets less through there (one program for all of
-// it; with ?vsurf=off or ?gfx=low it is the plain glass above).
+// it; with ?vsurf=off it is the plain glass above).
 MAT.glaze = surfGlass(() => tiny(new THREE.MeshStandardMaterial({ color: '#1c2a33', roughness: 0.08, metalness: 0, transparent: true, opacity: 0.42, depthWrite: false }))) || MAT.glass;
 // The tinted glass you can see into (the Macchina tascia, whose cabin is modelled: src/player/vehicle-models.js tasciaCabin): the same program as MAT.glaze, darker. It is one
 // merged mesh a vehicle, drawn after everything opaque (the driver's picture is alpha tested, so opaque too) and writes no depth: nothing to sort inside the car.
-// With ?vsurf=off or ?gfx=low it is the old near-black MAT.tint, and the cabin is not built.
+// With ?vsurf=off it is the old near-black MAT.tint, and the cabin is not built.
 MAT.smoke = surfGlass(() => tiny(new THREE.MeshStandardMaterial({ color: '#0c1115', roughness: 0.08, metalness: 0, transparent: true, opacity: 0.6, depthWrite: false }))) || MAT.tint;
 export const SEE_IN = MAT.smoke !== MAT.tint;
 for (const m of [MAT.smoke, MAT.glaze, MAT.glass, MAT.tint, MAT.plastic, MAT.lamp, MAT.tail, MAT.sticker, MAT.seat, MAT.wood, MAT.orange, MAT.lemon, MAT.leaf]) MAT_STAGE.set(m, 1);

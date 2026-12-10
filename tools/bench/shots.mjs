@@ -38,7 +38,7 @@ for (const [name, q] of Object.entries(POSES)) {
   const p = await b.newPage(), errs = [];
   await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
   p.on('pageerror', e => { errs.push(String(e.message).slice(0, 300)); console.log('  [pageerror]', String(e.message).slice(0, 300), String(e.stack || '').slice(0, 300)); }); p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 300)); });
-  await p.goto(base + `?help=0&debug&play&p2p=off&clean${phone ? '&gfx=low' : ''}&${q}${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await p.goto(base + `?help=0&debug&play&p2p=off&clean&${q}${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
   await wait(3000);
   await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {});

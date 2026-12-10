@@ -2,7 +2,6 @@
 //
 //   const weather = createWeather({ scene, renderer, camera, game });   // before the day/night cycle, which steps it
 //   weather.update(dt, hour)   // src/environment/daynight.js, every frame, with the hour the lighting shows
-//   weather.setQuality(tier)   // 'low' draws half the rain and leaves a grey sky unmottled
 //
 // Five states: clear (the most common), fair-weather cumulus (the look the clouds shipped with), overcast, scirocco (the hot dusty wind from Africa:
 // an ochre haze, a pale sun, few clouds) and rain (overcast with showers that come and go). WX below is the weather of this frame, a weighted mix of the
@@ -140,7 +139,7 @@ export function createWeather({ scene, renderer, camera, game }) {
   const rain = new THREE.Mesh(geo, rainMat);
   rain.frustumCulled = false; rain.matrixAutoUpdate = false; rain.visible = false; rain.name = 'rain'; rain.renderOrder = 2;
   scene.add(rain);
-  let lowTier = false, rt = 0;
+  let rt = 0;
   try { rain.visible = true; geo.instanceCount = 1; renderer.compile(rain, camera, scene); } catch (e) { console.warn('[weather] rain not compiled ahead', e); }
   rain.visible = false; geo.instanceCount = 0;
   const _sz = new THREE.Vector2();
@@ -153,7 +152,6 @@ export function createWeather({ scene, renderer, camera, game }) {
       if (s > 1e-4) WX[c].multiplyScalar(1 / s); else WX[c].setRGB(1, 1, 1);
     }
     WX.glow.setRGB(0, 0, 0); for (let i = 0; i < NW; i++) WX.glow.r += ST[i].glow.r * w[i], WX.glow.g += ST[i].glow.g * w[i], WX.glow.b += ST[i].glow.b * w[i];
-    if (lowTier) WX.deck = 0;   // Low: a plain grey sky (the mottling is about a third of what a grey sky costs the GPU over cumulus)
     let best = 0; for (let i = 1; i < NW; i++) if (w[i] > w[best]) best = i;
     WX.name = WEATHERS[best]; WX.w.set(w);
   }
@@ -179,7 +177,7 @@ export function createWeather({ scene, renderer, camera, game }) {
     const amt = WX.precip * ss(560, 380, camera.position.y);
     if (amt > 0.01) {
       rain.visible = true;
-      geo.instanceCount = Math.round(RN * (lowTier ? 0.5 : 1) * Math.min(1, 0.35 + amt));
+      geo.instanceCount = Math.round(RN * Math.min(1, 0.35 + amt));
       RU.uT.value = rt; RU.uAmt.value = 0.32 * Math.min(1, amt * 1.3);
       renderer.getDrawingBufferSize(_sz);
       RU.uPx.value = 1.5 * 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, _sz.y);
@@ -191,7 +189,6 @@ export function createWeather({ scene, renderer, camera, game }) {
 
   const api = {
     update, WX,
-    setQuality(t) { lowTier = t === 'low'; },
     // tests: blend to a state over real seconds (0: at once); null goes back to the schedule
     set(name, seconds = 0) { const i = WEATHERS.indexOf(name); if (i < 0) { test = null; return; } w0.set(w); test = { from: Float32Array.from(w0), to: i, t: 0, dur: Math.max(0, seconds) }; },
     mix(a, b, e) { test = { a: WEATHERS.indexOf(a), b: WEATHERS.indexOf(b), e: clamp(e, 0, 1) }; },   // tests: a fixed point of a blend

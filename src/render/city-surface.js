@@ -7,7 +7,7 @@
 //   - grime: the foot of every wall darker and dustier where the street splashes it (the height above the ground travels with the facade's layer number, below),
 //     flat roofs patched with tar and dust, the asphalt in patches of older and newer surface, the pavement's slabs not all of one shade;
 //   - the shade side a touch cooler and the sun side a touch warmer, as a painter would, on what is not a vehicle.
-// ?msurf=off: the city as it was (the same programs as before), for comparing on a phone. ?msurf=soft: half the strength. ?gfx=low: no mirror, the grime stays.
+// ?msurf=off: the city as it was (the same programs as before), for comparing on a phone. ?msurf=soft: half the strength.
 import * as THREE from 'three';
 import { DETAIL_ON, DL, detailTexture } from './detail-tex.js';
 

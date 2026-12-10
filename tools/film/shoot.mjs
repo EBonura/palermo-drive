@@ -37,7 +37,7 @@ await p.evaluateOnNewDocument(() => {
   const runTimers = () => { for (let n = 0; n < 500; n++) { let due = null, did = 0; for (const [id, t] of timers) if (t.at <= vt && (!due || t.at < due.at)) { due = t; did = id; } if (!due) break; if (due.every) due.at += due.every; else timers.delete(did); try { due.fn(...due.a); } catch (err) { console.error(err); } } };
   window.__film = { hold() { held = true; vt = realNow(); }, step(ms) { vt += ms; runTimers(); pump(vt); } };
 });
-await p.goto(base + '?help=0&fixres&gfx=high&' + (shot.menu ? '' : 'debug&play&') + (shot.hud ? '' : 'clean&') + (shot.p2p ? '' : 'p2p=off&') + (shot.query || ''), { waitUntil: 'domcontentloaded', timeout: 120000 });
+await p.goto(base + '?help=0&fixres&' + (shot.menu ? '' : 'debug&play&') + (shot.hud ? '' : 'clean&') + (shot.p2p ? '' : 'p2p=off&') + (shot.query || ''), { waitUntil: 'domcontentloaded', timeout: 120000 });
 if (shot.menu) await p.waitForFunction(sel => !document.getElementById('loading') && !!document.querySelector(sel), { timeout: 240000, polling: 250 }, shot.menu);   // menu: a screen of the shell (the Garage), filmed as a page: no debug handle, no driving
 else await p.waitForFunction(() => !document.getElementById('loading') && window.game && window.game.car, { timeout: 240000, polling: 250 });
 await wait((shot.settle ?? 6) * 1000);   // the tiles round the start finish building

@@ -7,14 +7,13 @@
 //   - lamp lenses glow by their own colour times VEH_LAMPS, which src/environment/daynight.js sets with the player's lamps (setVehicleLamps);
 //   - wear (dust on the sills, paint chalked by the sun on top) is one number a vertex, a mix towards DUST in the pixel.
 // A model that gives none of this (no `surf` attribute, zeros in aPal) is drawn exactly as before by the same programs, so vehicles move over one at a time.
-// ?vsurf=off: nothing is baked and the materials are the old ones, for comparing on a phone. ?gfx=low (src/main.js): the mirror is left out, the rest is
-// in the vertices and costs nothing. No DOM here but the query string: the car worker and the node tests import this file.
+// ?vsurf=off: nothing is baked and the materials are the old ones, for comparing on a phone.
+// The rest is in the vertices and costs nothing. No DOM here but the query string: the car worker and the node tests import this file.
 import * as THREE from 'three';
 
 const QS = typeof location === 'object' && location ? new URLSearchParams(location.search) : null;
 export const VSURF = !QS || QS.get('vsurf') !== 'off';
-const COAT = VSURF && !(QS && QS.get('gfx') === 'low');
-export const OCCUPANTS = COAT;   // the cabins that show through the traffic's glass and the sprites sitting in them: not on the low tier, where the shells are what they were
+export const OCCUPANTS = VSURF;   // the cabins that show through the traffic's glass and the sprites sitting in them
 
 export const VEH_LAMPS = { value: 0 };   // 0 by day, 1 with the lamps on (src/environment/daynight.js). One float shared by every vehicle program.
 
@@ -107,7 +106,7 @@ vec3 vehSun( float t ) {
 // The street at one hour. skyZ, skyH: the sky overhead and at the horizon; envZ, envH, envB: what the game's reflections take for them and for the ground (they
 // follow the weather); dome: the lamps' glow over the roofs; dir, col, sunI: the game's one directional light (the sun, or the moon); lamps: 0 by day .. 1.
 export function setVehEnv({ skyZ, skyH, envZ, envH, envB, dome, dir, col, sunI, lamps }) {
-  if (!COAT) return false;
+  if (!VSURF) return false;
   const m = (a, b, t, d = 0) => a + (b - a) * t + d;
   ENV[0].set(m(skyZ.r, envZ.r, 0.2), m(skyZ.g, envZ.g, 0.2), m(skyZ.b, envZ.b, 0.2), lamps);
   ENV[1].set(m(skyH.r, envH.r, 0.3, dome.r * 0.6), m(skyH.g, envH.g, 0.3, dome.g * 0.6), m(skyH.b, envH.b, 0.3, dome.b * 0.6), 0);
@@ -121,7 +120,7 @@ export function setVehEnv({ skyZ, skyH, envZ, envH, envB, dome, dir, col, sunI, 
 // almost nothing on what faces up (a roof or a bonnet under the high camera), and no sun glint: the paint's colour reads first, a red car stays red and a white one white.
 // Glass (k 5, not metal) shows a modest, darkened sky, at most half, and a thin glint; chrome (k 5 and metal) mirrors the street as it is. All of it times VEH_GLOSS.
 const coatAt = (sh, k) => {
-  if (!COAT) return;
+  if (!VSURF) return;
   sh.uniforms.uVehEnv = VEH_ENV;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + BULGE_PARS).replace('#include <project_vertex>', '#include <project_vertex>' + BULGE_GLSL);
   sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>' + ENV_GLSL)
@@ -154,7 +153,7 @@ export function surfTraffic(sh) {
     .replace('#include <color_fragment>', `#include <color_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * ( vSurf.w * ( 0.1 + uVehLamps ) );\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, ${DUST_GLSL}, vehWear );`);
   coatAt(sh, 'vehCoatK');
 }
-export const SURF_TRAFFIC_KEY = VSURF ? (COAT ? '|surf' : '|surf0') : '';
+export const SURF_TRAFFIC_KEY = VSURF ? '|surf' : '';
 
 // ---- the player's palette material (src/player/vehicle-art.js paintMaterial): aPal = (slot, darkening, coat, wear); colour, roughness, metalness and glow stay the slot's
 export const SURF_PAL = VSURF;
@@ -162,11 +161,11 @@ export function surfPalette(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n\tdiffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - vPalS.x ), ${DUST_GLSL}, vehWear );`);
   coatAt(sh, 'vehCoatK');
 }
-export const SURF_PAL_KEY = VSURF ? (COAT ? 's' : 's0') : '';
+export const SURF_PAL_KEY = VSURF ? 's' : '';
 
 // ---- see-through glazing (the player's vehicles; the traffic's glass is opaque and has the class above). make() -> the material; null when the plain glass is to stay.
 export function surfGlass(make) {
-  if (!COAT) return null;
+  if (!VSURF) return null;
   const m = make();
   m.onBeforeCompile = sh => {
     sh.uniforms.uVehEnv = VEH_ENV;
