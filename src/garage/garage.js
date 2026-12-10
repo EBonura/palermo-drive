@@ -206,9 +206,13 @@ export const TREES = {
   neon: { def: 'rosa', fin: { rosa: 1, ciano: 1, verde: 1, viola: 1, ambra: 1 }, nodes: [
     TN('sotto', 'Neon sotto', 'Underglow', 1, '', { St: 1 }), TN('doppio', 'Neon doppio', 'Double neon', 2, 'sotto', { St: 2 }),
     TN('arcobaleno', 'Arcobaleno', 'Rainbow', 3, 'doppio', { St: 2, N: 1 }, { look: 'arcobaleno' }), TN('strobo', 'Strobo a tempo', 'Beat strobe', 4, 'arcobaleno', { St: 3, N: 1 }, { look: 'arcobaleno' })] },
-  stickers: { def: 'palermo', fin: { palermo: 1, '800a': 1, numero: 1, rosanero: 2, scacchi: 2, fiamme: 3, trinacria: 3, invidia: 3 }, nodes: [
-    TN('piccoli', 'Adesivi piccoli', 'Small stickers', 1, '', { St: 1 }), TN('strisce', 'Strisce', 'Stripes', 2, 'piccoli', { St: 2 }),
-    TN('grafica', 'Grafica intera', 'Full graphics', 3, 'strisce', { St: 3 }), TN('livrea', 'Livrea da corsa', 'Race livery', 4, 'grafica', { St: 3, N: 1 })] },
+  // the designs are the tree (the owner, 10 December 2026: no Adesivi piccoli, Strisce and the rest, the tree is just the finishes): two rows of four, each its own look.
+  // The old nodes (piccoli, strisce, grafica, livrea) are migrated at load (OLD_STICKERS below)
+  stickers: { nodes: [
+    TN('palermo', 'Palermo', 'Palermo', 1, '', { St: 1 }, { look: 'palermo' }), TN('rosanero', 'Strisce rosanero', 'Pink-black stripes', 2, 'palermo', { St: 2 }, { look: 'rosanero' }),
+    TN('trinacria', 'Trinacria', 'Trinacria', 3, 'rosanero', { St: 3 }, { look: 'trinacria' }), TN('invidia', 'La tua invidia è la mia forza', 'La tua invidia è la mia forza', 4, 'trinacria', { St: 3, N: 1 }, { look: 'invidia' }),
+    TN('800a', '800A', '800A', 1, '', { St: 1 }, { look: '800a' }), TN('numero', 'Numero da corsa', 'Race number', 2, '800a', { St: 2 }, { look: 'numero' }),
+    TN('scacchi', 'Scacchi', 'Chequers', 3, 'numero', { St: 3 }, { look: 'scacchi' }), TN('fiamme', 'Fiamme', 'Flames', 4, 'scacchi', { St: 3, N: 1 }, { look: 'fiamme' })] },
   // the tunes are horns of their own in the tree (the owner, 5 December 2026: no Finitura for the horn); Melodia, the old tune node, is migrated at load (MELODIA below)
   horn: { nodes: [
     TN('bip', 'Bip bip', 'Beep beep', 1, '', { St: 1 }, { look: 'bip' }),
@@ -342,6 +346,12 @@ try {
     // Melodia (a horn node whose tunes were finishes) became Tarantella, Fanfara and Mandolino: whoever owned it owns all three, and the tune they had on is fitted as its node
     if (st.owned['n:horn:melodia']) { delete st.owned['n:horn:melodia']; for (const id of ['tarantella', 'fanfara', 'mandolino']) st.owned['n:horn:' + id] = 1; }
     if (s.cfg && typeof s.cfg === 'object') for (const k of Object.keys(s.cfg)) { const c = s.cfg[k]; if (c && c.tree && c.tree.horn === 'melodia') c.tree.horn = ['tarantella', 'fanfara', 'mandolino'].includes(c.fin && c.fin.horn) ? c.fin.horn : 'tarantella'; }
+    // OLD_STICKERS: the stickers' nodes were sizes with the designs as finishes (piccoli tier 1 .. livrea tier 4, a design opened at its tier); now each design is a node.
+    // Whoever owned a size owns every design it opened, with the nodes it hangs from, and the design they had on is fitted as its node
+    { const OPEN = { piccoli: ['palermo', '800a', 'numero'], strisce: ['rosanero', 'scacchi'], grafica: ['fiamme', 'trinacria', 'invidia'], livrea: ['fiamme', 'trinacria', 'invidia'] }, ORDER = ['piccoli', 'strisce', 'grafica', 'livrea'];
+      let top = -1; for (let i = 0; i < ORDER.length; i++) if (st.owned['n:stickers:' + ORDER[i]]) { top = i; delete st.owned['n:stickers:' + ORDER[i]]; }
+      for (let i = 0; i <= top; i++) for (const id of OPEN[ORDER[i]]) { let n = nodeOf('stickers', id); while (n) { st.owned['n:stickers:' + n.id] = 1; n = n.from ? nodeOf('stickers', n.from) : null; } }
+      if (s.cfg && typeof s.cfg === 'object') for (const k of Object.keys(s.cfg)) { const c = s.cfg[k]; if (c && c.tree && ORDER.includes(c.tree.stickers)) { const d = [c.fin && c.fin.stickers, c.parts && c.parts.stickers].find(x => x && nodeOf('stickers', x)); c.tree.stickers = d || 'palermo'; } } }
     if (s.cfg && typeof s.cfg === 'object') {              // ver 2: a setup per base
       for (const v of VEHICLES) { const c = s.cfg[v.id]; if (c && typeof c === 'object') st.cfg[v.id] = { liv: validLivery(v.id, c.liv) ? c.liv : defaultLivery(v.id), parts: cleanParts(v.id, c.parts), tree: {}, fin: {} }; }
       if (s.ver >= 3) for (const v of VEHICLES) {           // ver 3: the upgrade trees

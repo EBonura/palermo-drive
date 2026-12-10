@@ -891,7 +891,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     // the finishes' row: under the cards (one row of cards), or in the second row's empty lane left of its first card (two rows), so the band keeps its height
     const r1 = ns.filter(n => row[n.id] === 1).map(n => n.tier), lane = r1.length ? X(Math.min(...r1)) - 12 : 0;
     const fy = lane ? Y(1) + (H - 28) / 2 : bh + 6, fins = finsRow(pid, fy, lane || Math.max(bw, room)), th = lane ? bh : fins ? bh + 34 : bh;
-    return `<div class="gx-tree parts" style="width:${at(bw)} !important;height:${at(th)} !important"><svg viewBox="0 0 ${bw} ${bh}" aria-hidden="true" style="height:${at(bh)}">${wires}</svg>${node('', 0, tr('stock'), fit ? '' : tr('inUse'), false)}${ns.map(n => node(n.id, n.tier, nm(n), tag(n), !!garage.nodeLockedBy(pid, n.id, sel))).join('')}${fins}</div>`;
+    return `<div class="gx-tree parts" style="width:${at(bw)} !important;height:${at(th)} !important"><svg viewBox="0 0 ${bw} ${bh}" aria-hidden="true" style="height:${at(bh)}">${wires}</svg>${node('', 0, pid === 'stickers' ? tr('none') : tr('stock'), fit ? '' : tr('inUse'), false)}${ns.map(n => node(n.id, n.tier, nm(n), tag(n), !!garage.nodeLockedBy(pid, n.id, sel))).join('')}${fins}</div>`;
   }
   const LOCK = '<svg class="gx-lk" viewBox="0 0 9 11" aria-hidden="true"><rect x="1" y="4.6" width="7" height="5.6" rx="1.2"/><path d="M2.6 4.6V3.2a1.9 1.9 0 0 1 3.8 0v1.4"/></svg>';
   // the finishes (Riga sutta): those the fitted tier allows, then each higher tier's, locked; none when the fitted piece has its own look (it takes no finish)
