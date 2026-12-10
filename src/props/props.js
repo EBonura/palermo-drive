@@ -27,7 +27,7 @@ import { sfx } from '../audio/sfx.js';   // what a thing sounds like when the la
 import { isFastRoad, isLane, builtAt, fastAt } from '../roads/road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
 import { crossingHasPaint, paintRoadStrip, paintZebraCrossing, zebraLengthForRoad } from '../signage/markings.js';
 import { stampLetters } from '../signage/controls.js';
-import { parkingBayFits, parkingBays, parkingLotBaysIter } from '../signage/parking.js';
+import { parkingBayFits, parkingBays, parkingFit, parkingLotBaysIter } from '../signage/parking.js';
 import { AMAT_STREETS } from '../signage/amat-streets.js';   // the streets the AMAT zone orders make paid: procedural blue goes on these only
 import { reservedCorridors, carIntersectsReservedCorridors } from '../signage/reserved-lanes.js';
 import { assetUrl } from '../core/asset-url.js';
@@ -2722,13 +2722,15 @@ function* generate(S, BUD) {
   // ---------- 6. cars, cassonetti, market stalls along the carriageways
   let carCount = 0;
   const parkingSurfaceAt = S.parkingSurfaceAt || ((x, z) => (road(x, z) || paving(x, z)) && !raisedMask(x, z) && !inB(x, z));
-  const mappedBays = [];   // (a loop and not a filter: each fit of an inferred bay reads the street surfaces about thirty times, a tile's worth took 120 ms in one go)
+  const mappedBays = [];   // (a loop and not a filter: each live fit of an inferred bay reads the street surfaces about thirty times, a tile's worth took 120 ms in one go; baked, it is a lookup)
+  const fitA = parkingFit(S.tk, 'a', bay => parkingBayFits(bay, parkingSurfaceAt, 0.45));
   for (const bay of parkingBays(SIGNAGE_BAYS ? S.signage?.bays : undefined)) {
-    if (bay.provenance === 'inferred') { if (BUD.over()) yield; if (!parkingBayFits(bay, parkingSurfaceAt, 0.45)) continue; }
+    if (bay.provenance === 'inferred') { if (BUD.over()) yield; if (!fitA(bay)) continue; }
     mappedBays.push(bay);
   }
   const nearbyBays = parkingBays(SIGNAGE_BAYS ? S.nearbyBays : undefined);
-  const inferredBays = yield* parkingLotBaysIter(SIGNAGE_BAYS ? S.signage?.lots : undefined, mappedBays.concat(nearbyBays), inPoly, parkingSurfaceAt, BUD.over);
+  const inferredBays = yield* parkingLotBaysIter(SIGNAGE_BAYS ? S.signage?.lots : undefined, mappedBays.concat(nearbyBays), inPoly,
+    parkingFit(S.tk, 'b', bay => parkingBayFits(bay, parkingSurfaceAt)), BUD.over);
   const allBays = mappedBays.concat(inferredBays);
   const reservedBayFootprints = allBays.concat(nearbyBays);
   const mappedSignPosts = SIGNAGE_VERTICAL ? (S.signage?.signs || []).concat(S.nearbySigns || [])

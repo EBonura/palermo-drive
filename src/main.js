@@ -17,6 +17,7 @@ import { createWorld } from './city/world.js';
 import { buildBuildings } from './buildings/buildings.js';
 import { buildProps, parked } from './props/props.js';
 import { createSignageEngine } from './signage/index.js';
+import { checkParking, parkingBakeStats, recordParking, setParkingBake } from './signage/parking.js';
 import { prepareLandmarks } from './landmarks/landmarks.js';   // the centro landmarks themselves are built by the streamer (world.js, CENTRO_LANDMARKS)
 import { buildContext } from './city/context.js';
 import { QUALITY, setupMobile } from './ui/mobile.js';
@@ -361,6 +362,15 @@ for (const [n, x0, z0, x1, z1, w] of PLACE_STREETS) streets.addSeg([x0, z0, x1, 
 // ---------- world streaming (src/city/world.js) ----------
 // Streams the whole-city tiles around the camera: terrain, streets, buildings, per-tile walls/road names/road vertices.
 world = createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, context: contextGroup });
+// the parking fits baked per tile (src/signage/parking.js, tools/bake/parking.mjs): fetched before the first tile is built, a tile built before they arrive tests its bays live.
+// ?parkbake records the live answers instead (window.__parkRec, for the bake); ?parkcheck tests live and counts where the bake disagrees (window.__parkCheck)
+{ const q = new URLSearchParams(location.search);
+  if (q.has('parkbake')) window.__parkRec = recordParking();
+  else {
+    if (q.has('parkcheck')) window.__parkCheck = checkParking();
+    fetch(new URL('assets/world/parking.json', document.baseURI)).then(r => r.ok ? r.json() : null).then(j => setParkingBake(j, () => world.manifest)).catch(() => {});
+  }
+  if (q.has('debug')) window.__parkStats = parkingBakeStats; }
 propsApi.attachWorld?.(world); // street props are built per tile as it reaches full detail (src/props/props.js)
 
 function closestOnSeg(px, pz, s) {

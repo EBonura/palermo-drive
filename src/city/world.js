@@ -75,7 +75,7 @@ const CFG = {
   hurryMs: +Q.get('whurry') || 12,        // per-frame build budget while a loading screen or the start transition covers the game (world.hurry)
   viewMargin: 80,                         // metres the camera frustum is widened by when deciding what is in view (the car may turn)
   viewNear: 220,                          // tiles this close to the focus count as in view whichever way the camera points
-  keepData: 6,
+  keepData: Q.has('parkbake') || Q.has('parkcheck') ? 400 : 6,   // (the parking bake keeps every tile it has read: a bay by a border is fitted with the next tile's streets there, src/signage/parking.js)
   farFog: 1.25,                           // far boxes are built out to farFog / fog density metres (the fog hides what is beyond)
   base: (() => { const w = Q.get('worldurl'); try { const u = new URL(w, location.href); return w && (u.origin === location.origin || /^(localhost|127\.0\.0\.1)$/.test(u.hostname)) ? w : 'world/'; } catch (e) { return 'world/'; } })(),   // a link must not make the game load a stranger's world (docs/SECURITY.md 6): this site or localhost only
 };

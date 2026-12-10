@@ -38,6 +38,19 @@ const PLAYLOG = STG ? '' : flag('playlog', '') || PLAYLOG_URL;
 const FINAL = path.resolve(ROOT, flag('out', 'dist'));
 const OUT = FINAL + '.building';
 const hash = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
+
+// The parking fits baked per tile (assets/world/parking.json, tools/bake/parking.mjs) must match the fitting code and the tiles they were baked from: the game would
+// quietly test the stale tiles live (slower, never wrong), so a build stops here and says to re-bake instead.
+{
+  const pj = path.join(ROOT, 'assets/world/parking.json');
+  if (fs.existsSync(pj)) {
+    const { PARK_FIT_VERSION, parkingTileSizes } = await import(pathToFileURL(path.join(ROOT, 'src/signage/parking.js')).href);
+    const bake = JSON.parse(fs.readFileSync(pj, 'utf8')), man = JSON.parse(fs.readFileSync(path.join(ROOT, 'world/manifest.json'), 'utf8'));
+    const stale = bake.v !== PARK_FIT_VERSION ? ['version ' + bake.v + ', the code is ' + PARK_FIT_VERSION]
+      : Object.entries(bake.tiles).filter(([id, e]) => String(e.n) !== String(parkingTileSizes(man, id))).map(([id]) => id);
+    if (stale.length) { console.error(`parking bake out of date (${stale.slice(0, 6).join(', ')}${stale.length > 6 ? '...' : ''}): run node tools/bake/parking.mjs`); process.exit(1); }
+  }
+}
 const kb = n => (n / 1024).toFixed(1) + ' KB';
 
 fs.rmSync(OUT, { recursive: true, force: true });

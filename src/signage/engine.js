@@ -6,7 +6,7 @@ import { SIGN_CATALOG, resolveSign } from './catalog.js';
 import { createSignAtlas } from './graphics.js';
 import { createSignBoardGeometry, createSignMaterial } from './geometry.js';
 import { MARKING_CATALOG, createMarkingGeometries, generateMarkingBatches } from './markings.js';
-import { parkingBays, parkingLotBaysIter, parkingPaintIter } from './parking.js';
+import { parkingBayFits, parkingBays, parkingFit, parkingLotBaysIter, parkingPaintIter } from './parking.js';
 import { sliceOver } from '../core/slice.js';
 import { controlPaint, cyclePathPaint, hasCrossingConflict, lanePaint } from './controls.js';
 import { topY } from '../roads/bridges.js';
@@ -162,7 +162,8 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     if (bays && data?.lots?.length) {
       const neighbours = tile.nb?.filter((part, i) => part && i !== 4)
         .flatMap(part => part.signage?.bays || []);
-      parking.push(...(yield* parkingLotBaysIter(data.lots, parking.concat(parkingBays(neighbours)), inPoly, world.parkingSurfaceAt, over)));
+      parking.push(...(yield* parkingLotBaysIter(data.lots, parking.concat(parkingBays(neighbours)), inPoly,
+        world.parkingSurfaceAt && parkingFit(tile.k, 'c', bay => parkingBayFits(bay, world.parkingSurfaceAt)), over)));
       if (job.cancel) return;
     }
     const controlPoints = controls ? data?.controls || [] : [];
@@ -179,7 +180,8 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     const bayY = world.parkingSurfaceAt
       ? (x, z) => world.parkingSurfaceAt(x, z) ? groundY(x, z) + 0.029 : NaN
       : sampleY;
-    const paint = yield* parkingPaintIter(parking, bayY, (x, z) => raisedMask(x, z) || (world.asphaltAt ? !world.asphaltAt(x, z) : false), over);
+    const paint = yield* parkingPaintIter(parking, bayY, (x, z) => raisedMask(x, z) || (world.asphaltAt ? !world.asphaltAt(x, z) : false), over,
+      parkingFit(tile.k, 'd', bay => parkingBayFits(bay, (x, z) => Number.isFinite(bayY(x, z)))));
     if (job.cancel) return;
     const conflicts = controlPoints.length || lanePoints.length || cycleRoads.length ? (tile.data?.props?.items || [])
       .filter(prop => prop.k === 'crossing' || prop.k === 'signal')

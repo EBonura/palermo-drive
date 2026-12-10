@@ -15,6 +15,52 @@ const RESERVED_LABELS = new Map([
   ['taxi', 'TAXI'], ['motorcycle', 'MOTO'], ['loading', 'MERCI'],
 ]);
 
+// Baked fits (tools/bake/parking.mjs -> assets/world/parking.json). Whether a bay fits the street depends only on the map, so the answers are worked out once
+// with the game's own code and saved per tile: the game replays them in the order it asks for them instead of reading the street surfaces some thirty
+// times a bay (a tile's worth took 120 ms in one go, the biggest single cost of a tile in the stutter profiles). Four places ask (the "sites"):
+//   a: the parked cars, an inferred bay of the tile, tested 0.45 m in (src/props/props.js)     b: the parked cars, the rows fitted in a lot (props.js)
+//   c: the painted lines, the rows fitted in a lot (src/signage/engine.js)                       d: the painted lines, an inferred bay before it is drawn (parkingPaintIter)
+// An entry is used only when it was baked with this file as it is (PARK_FIT_VERSION, bumped by hand with any change to the fitting below) and the tile and
+// its eight neighbours have the sizes they had then (world/manifest.json); otherwise, and for an answer past the end of the saved ones, the fit is tested live.
+// The bake runs the game with ?parkbake, which records the live answers (recordParking); ?parkcheck tests live and counts where the bake disagrees.
+export const PARK_FIT_VERSION = 1;
+const PB = { tiles: null, manifest: null, rec: null, check: null, used: 0, live: 0 };
+export function setParkingBake(json, manifest) {   // manifest: () => world/manifest.json as loaded (null until it is)
+  if (json && json.v === PARK_FIT_VERSION && json.tiles && !PB.rec) { PB.tiles = json.tiles; PB.manifest = manifest; }
+}
+export function recordParking() { PB.rec = new Map(); PB.tiles = null; return PB.rec; }   // the bake: answers by tile and site, as strings of 0 and 1
+export function checkParking() { PB.check = { asked: 0, differ: 0, tiles: new Set() }; return PB.check; }
+export const parkingBakeStats = () => ({ used: PB.used, live: PB.live, baked: PB.tiles ? Object.keys(PB.tiles).length : 0 });
+const NB9 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+export function parkingTileSizes(manifest, key) {   // the sizes the entry of a tile is keyed on
+  const [i, j] = key.split('_').map(Number);
+  return NB9.map(([di, dj]) => manifest?.tiles?.[`${i + di}_${j + dj}`]?.bytes || 0);
+}
+function bakedEntry(key) {
+  const e = PB.tiles && key != null ? PB.tiles[key] : undefined;
+  if (!e) return null;
+  if (e.ok === undefined) { const M = PB.manifest?.(); if (!M) return null; const n = parkingTileSizes(M, key); e.ok = Array.isArray(e.n) && e.n.length === 9 && e.n.every((v, k) => v === n[k]); }
+  return e.ok ? e : null;
+}
+// The fit to use at one site of one tile: live(bay) -> boolean is the test as the caller would make it. key: the streamer's tile key ((i + 200) * 1000 + j + 200, src/city/world.js nk) or "i_j".
+export function parkingFit(key, site, live) {
+  if (typeof key === 'number') key = `${Math.floor(key / 1000) - 200}_${key % 1000 - 200}`;
+  if (PB.rec) {
+    let k = PB.rec.get(key); if (!k) PB.rec.set(key, k = {});
+    k[site] = '';   // a rebuild of the tile starts the site again
+    return bay => { const r = !!live(bay); k[site] += r ? '1' : '0'; return r; };
+  }
+  const bits = bakedEntry(key)?.[site];
+  if (typeof bits !== 'string') { PB.live++; return live; }
+  PB.used++;
+  let i = 0;
+  if (PB.check) {
+    const C = PB.check;
+    return bay => { const r = !!live(bay); C.asked++; if (i >= bits.length || (bits.charCodeAt(i) === 49) !== r) { C.differ++; C.tiles.add(key + site); } i++; return r; };
+  }
+  return bay => i < bits.length ? bits.charCodeAt(i++) === 49 : live(bay);
+}
+
 // Mapped bay outlines and parking poses share the same footprint.
 export function parkingBays(records = []) {
   const bays = [];
@@ -59,13 +105,14 @@ export function parkingBays(records = []) {
 // For lots with an explicit tariff but no stall positions, reserve access
 // space and fit rows inside the mapped boundary. These poses are inferred.
 export function parkingLotBays(lots, mappedBays, contains, supports) {
-  const g = parkingLotBaysIter(lots, mappedBays, contains, supports, null); let r;
+  const g = parkingLotBaysIter(lots, mappedBays, contains, supports && (bay => parkingBayFits(bay, supports)), null); let r;
   while (!(r = g.next()).done);
   return r.value;
 }
 // The same, as a generator for the streamers (props, signage): over() says the slice of this frame is spent, and it yields between two fits (one fit reads the street surfaces of the tile about thirty times;
 // a big lot tries up to five offsets of its rows, which took 130 ms in one go at full speed and half a second at a 4x CPU slowdown)
-export function* parkingLotBaysIter(lots, mappedBays, contains, supports, over = null) {
+// fit: bay -> whether it stands on the street (parkingFit, or parkingBayFits with the street test), or null to keep every row of the first offset
+export function* parkingLotBaysIter(lots, mappedBays, contains, fit, over = null) {
   const bays = [];
   for (const lot of lots || []) {
     if (!['yes', 'no'].includes(lot.fee) || (lot.access && !['yes', 'public', 'permissive'].includes(lot.access))) continue;
@@ -80,7 +127,7 @@ export function* parkingLotBaysIter(lots, mappedBays, contains, supports, over =
       if (!corners.every(([cx, cz]) => contains(points, cx, cz)) || !contains(points, px, pz)) return;
       const bay = { points: corners, x: px, z: pz, hx: directionX, hz: directionZ, length, width,
         kind: 'general', reserved: false, color, provenance: 'inferred', parallel };
-      if (!supports || parkingBayFits(bay, supports)) target.push(bay);
+      if (!fit || fit(bay)) target.push(bay);
     };
     if (width >= 2.1 && width <= 4.5 && length >= width * 3.5) {
       const halfWidth = Math.min(1.16, width / 2 - 0.1);
@@ -94,7 +141,7 @@ export function* parkingLotBaysIter(lots, mappedBays, contains, supports, over =
     if (width < 11.5 || length < 12) continue;
     const rows = width >= 17 ? [[-3.1, -8.15], [3.1, 8.15]] : [[width / 2 - 5.3, width / 2 - 0.25]];
     let best = [];
-    for (const offset of supports ? [0, 1.25, -1.25, 2.5, -2.5] : [0]) {
+    for (const offset of fit ? [0, 1.25, -1.25, 2.5, -2.5] : [0]) {
       const candidate = [];
       for (const [rowInner, rowOuter] of rows) {
         const inner = rowInner + offset, outer = rowOuter + offset;
@@ -188,7 +235,8 @@ export function parkingPaint(bays = [], surfaceY, offRoad = null) {
   return r.value;
 }
 // The same, as a generator for the streamer (src/city/world.js): over() says the slice of this frame is spent, and it yields between two bays (each reads the street surfaces of the tile)
-export function* parkingPaintIter(bays = [], surfaceY, offRoad = null, over = null) {
+// fit: bay -> whether an inferred bay is drawn (parkingFit); left out, the bay must have the surface under its outline
+export function* parkingPaintIter(bays = [], surfaceY, offRoad = null, over = null, fit = null) {
   const result = new Map();
   const edges = new Set();
   const pointKey = (x, z) => `${Math.round(x * 1000)},${Math.round(z * 1000)}`;
@@ -196,7 +244,7 @@ export function* parkingPaintIter(bays = [], surfaceY, offRoad = null, over = nu
   for (const bay of bays || []) {
     if (over && over()) yield;
     if (!bay.color) continue;
-    if (bay.provenance === 'inferred' && !parkingBayFits(bay, (x, z) => Number.isFinite(surfaceY(x, z)))) continue;
+    if (bay.provenance === 'inferred' && !(fit ? fit(bay) : parkingBayFits(bay, (x, z) => Number.isFinite(surfaceY(x, z))))) continue;
     let vertices = result.get(bay.color);
     if (!vertices) result.set(bay.color, vertices = []);
     const start = vertices.length;
