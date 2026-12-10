@@ -69,6 +69,7 @@ const LOD_RAMP = 0.4;
 const FADE_HY = 6;   // m: a prop cell that is on screen stays on this much past its distance (it dithers in and out over LOD_RAMP: src/render/lodfade.js fadeStep)
 const NOFADE = typeof location !== 'undefined' && location.search.includes('nofade');
 const LOD_D2 = 140;
+const PLOD = signageParams.get('plod');   // ?plod=none: the props that are not drawn with the tree material keep one model; ?plod=nocars: the parked cars do (A/B in tools/bench)
 const LK = { d2: 1, small: 1 };   // set by the perf level (api.setLevel): on a lower rung the very far tree models come in at LOD_D2 * d2   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
 const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -162,7 +163,32 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
 // Parked cars are the traffic cars' own models (windows, wheels, lamps, a body colour tinted per instance), drawn with the traffic material.
 {
   const TM = buildParkedModels();
-  for (const n of ['panda', 'punto', 'smart', 'van']) MODELS[n] = { geo: TM[n], mat: 'veh', tint: true };
+  for (const n of ['panda', 'punto', 'smart', 'van']) MODELS[n] = { geo: TM[n], mat: 'veh', tint: true, d1: 60, d2: 95 };
+  // [round 5] the far versions of the parked cars (they are 354 to 400 triangles near): beyond 60 m a body, a glass cabin with a painted roof, four wheel blocks and the lamps (about 75 triangles);
+  // beyond 95 m two boxes (20). The paintwork keeps the instance colour (tint 1) and the surface class of the traffic material; the dimensions are read off the full models.
+  const CARS = {   // w: half width, z0..z1: rear to front, y1: top of the body, y2: roof, c0..c1: the cabin at its foot, ci: how far the roof is drawn in, wz: the axles
+    smart: { w: 0.65, z0: -1.39, z1: 1.39, y1: 0.9, y2: 1.3, c0: -0.76, c1: 0.33, ci: 0.12, wz: 0.9 },
+    punto: { w: 0.84, z0: -2.03, z1: 2.04, y1: 0.95, y2: 1.48, c0: -1.53, c1: 0.37, ci: 0.15, wz: 1.27 },
+    panda: { w: 0.82, z0: -1.81, z1: 1.81, y1: 0.95, y2: 1.62, c0: -1.63, c1: 0.45, ci: 0.1, wz: 1.15 },
+    van: { w: 0.92, z0: -2.22, z1: 2.22, y1: 1.1, y2: 1.92, c0: -2.12, c1: 1.7, ci: 0.09, wz: 1.4 } };
+  const carFar = (n, lvl) => {
+    const o = CARS[n], m = new MB(), parts = [], PAINT = C('#c0c0c0'), GL = C('#2a323a'), TY = C('#141416'), part = (k, f) => { const a = m.p.length / 3; f(); parts.push([a, m.p.length / 3, k]); };
+    const { w, z0, z1, y1, y2, c0, c1, ci } = o, yb = lvl === 2 ? 0.15 : 0.25;
+    part(1, () => m.frust(yb, [-w, z0, w, z1], y1, [-w * 0.96, z0 + 0.05, w * 0.96, z1 - 0.05], PAINT, 0.8, 1, false));
+    part(2, () => m.frust(y1, [-w * 0.94, c0, w * 0.94, c1], y2, [-w * 0.94 + ci, c0 + ci * 1.6, w * 0.94 - ci, c1 - ci * 1.2], GL, 0.9, 1, false));
+    if (lvl === 2) return finishCar(m, parts);
+    part(1, () => m.face(PAINT, [[-w * 0.94 + ci, y2 + 0.004, c0 + ci * 1.6], [-w * 0.94 + ci, y2 + 0.004, c1 - ci * 1.2], [w * 0.94 - ci, y2 + 0.004, c1 - ci * 1.2], [w * 0.94 - ci, y2 + 0.004, c0 + ci * 1.6]]));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(5, () => m.box(sx * (w - 0.1) - 0.13, 0, sz * o.wz - 0.29, sx * (w - 0.1) + 0.13, 0.58, sz * o.wz + 0.29, TY, 0.9, 1, false));
+    for (const sx of [-1, 1]) { part(6, () => m.face(C('#f1efe2'), [[sx * w * 0.8 - 0.14, 0.55, z1 + 0.003], [sx * w * 0.8 + 0.14, 0.55, z1 + 0.003], [sx * w * 0.8 + 0.14, 0.68, z1 + 0.003], [sx * w * 0.8 - 0.14, 0.68, z1 + 0.003]]));
+      part(7, () => m.face(C('#a3262a'), [[sx * w * 0.8 + 0.14, 0.62, z0 - 0.003], [sx * w * 0.8 - 0.14, 0.62, z0 - 0.003], [sx * w * 0.8 - 0.14, 0.74, z0 - 0.003], [sx * w * 0.8 + 0.14, 0.74, z0 - 0.003]])); }
+    return finishCar(m, parts);
+  };
+  const finishCar = (m, parts) => {   // the traffic material's attributes: tint (the paintwork takes the instance colour) and surf (class, wear)
+    const g = m.geo(), nv = g.attributes.position.count, tint = new Float32Array(nv), surf = new Float32Array(nv * 2);
+    for (const [a, b, k] of parts) for (let i = a; i < b; i++) { tint[i] = k === 1 ? 1 : 0; surf[i * 2] = k; surf[i * 2 + 1] = k === 1 ? 0.25 : 0; }
+    g.setAttribute('tint', new THREE.BufferAttribute(tint, 1)); g.setAttribute('surf', new THREE.BufferAttribute(surf, 2)); return g;
+  };
+  for (const n of Object.keys(CARS)) { MODELS[n].lo = carFar(n, 1); MODELS[n].lo2 = carFar(n, 2); }
 }
 
 // Vespa / Piaggio Beverly style scooter, front is +z
@@ -250,14 +276,16 @@ ape('ape', false); ape('apetaxi', true);
   def('lamp_wall', wl);
   // black candelabra post with globes (Piazza Pretoria style)
   const cd = new MB();
-  cd.prism(0, 0, 0, 0.9, 0.22, 0.14, 8, blk, { k0: 0.7 }); cd.prism(0, 0, 0.9, 3.6, 0.07, 0.05, 6, blk);
-  cd.prism(0, 0, 3.6, 3.75, 0.12, 0.12, 8, blk);
+  // [round 5] 224 to about 100: a six sided foot, a five sided post with its collar, four thin arms and octahedron globes (8 triangles each instead of 20)
+  const GLOBE = C('#f1ede0'), globe = (x, y, z, rx, ry) => { cd.ctr = [x, y, z]; const P = [[x, y + ry, z, 1], [x, y - ry, z, 0.8], [x + rx, y, z, 0.9], [x - rx, y, z, 0.9], [x, y, z + rx, 0.9], [x, y, z - rx, 0.9]];
+    for (const [a, b, c] of [[0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2], [1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5]]) cd.face(GLOBE, [P[a], P[b], P[c]]); cd.ctr = null; };
+  cd.prism(0, 0, 0, 0.9, 0.22, 0.14, 6, blk, { k0: 0.7 }); cd.prism(0, 0, 0.9, 3.75, 0.07, 0.05, 5, blk);
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2 + 0.78, dx = Math.cos(a), dz = Math.sin(a);
-    cd.box(dx * 0.35 - 0.02, 3.65, dz * 0.35 - 0.02, dx * 0.35 + 0.02, 3.95, dz * 0.35 + 0.02, blk, 1, 1);
-    cd.lump(dx * 0.4, 4.15, dz * 0.4, 0.17, 0.2, 0.17, C('#f1ede0'), 0, 0.05, 0.8);
+    cd.prism(dx * 0.35, dz * 0.35, 3.65, 3.95, 0.025, 0.025, 4, blk, { cap: false });
+    globe(dx * 0.4, 4.15, dz * 0.4, 0.17, 0.2);
   }
-  cd.prism(0, 0, 3.75, 3.95, 0.04, 0.04, 6, blk); cd.lump(0, 4.35, 0, 0.18, 0.22, 0.18, C('#f1ede0'), 0, 0.05, 0.8);
+  globe(0, 4.35, 0, 0.18, 0.22);
   def('candelabra', cd);
   // a supermarket's totem at the entrance of its car park: two posts and a sign box 4.4 to 5.4 m up, front +z; the sign's two faces are in the tile's supermarket mesh (res.smk)
   const tm = new MB(), post = C('#7d8287');
@@ -322,26 +350,28 @@ ape('ape', false); ape('apetaxi', true);
   // Poles stand at the right kerb of the approach and the heads face the traffic coming (+z); on wide roads a mast arm carries one more head over the lanes (Corso
   // Calatafimi has them). The lens vertices carry attributes (lamp 1 red, 2 amber, 3 green, and the lens centre) that the material of the heads (signalMaterial) lights.
   const HOUSING = C('#1c1d20'), SPOLE = C('#5b6165'), LENS = [C('#ff0610'), C('#ffa800'), C('#10e46c')], LAMPS = [];
-  const strut = (mb, a, b, r, col) => {   // a hexagonal bar between two points
+  const strut = (mb, a, b, r, col, SEG = 6) => {   // a hexagonal bar between two points (SEG sides; below 6 it has no end caps)
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(d[0], d[1], d[2]), u = d.map(q => q / L), t = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
     let v1 = [u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]]; const l1 = Math.hypot(...v1); v1 = v1.map(q => q / l1);
     const v2 = [u[1] * v1[2] - u[2] * v1[1], u[2] * v1[0] - u[0] * v1[2], u[0] * v1[1] - u[1] * v1[0]];
-    const ring = c => { const o = []; for (let i = 0; i < 6; i++) { const q = TAU * i / 6; o.push([c[0] + r * (Math.cos(q) * v1[0] + Math.sin(q) * v2[0]), c[1] + r * (Math.cos(q) * v1[1] + Math.sin(q) * v2[1]), c[2] + r * (Math.cos(q) * v1[2] + Math.sin(q) * v2[2]), 1]); } return o; };
+    const ring = c => { const o = []; for (let i = 0; i < SEG; i++) { const q = TAU * i / SEG; o.push([c[0] + r * (Math.cos(q) * v1[0] + Math.sin(q) * v2[0]), c[1] + r * (Math.cos(q) * v1[1] + Math.sin(q) * v2[1]), c[2] + r * (Math.cos(q) * v1[2] + Math.sin(q) * v2[2]), 1]); } return o; };
     const A = ring(a), B = ring(b); mb.ctr = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-    for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; mb.face(col, [A[i], A[j], B[j], B[i]]); }
-    mb.face(col, A); mb.face(col, B); mb.ctr = null;
+    for (let i = 0; i < SEG; i++) { const j = (i + 1) % SEG; mb.face(col, [A[i], A[j], B[j], B[i]]); }
+    if (SEG >= 6) { mb.face(col, A); mb.face(col, B); } mb.ctr = null;
   };
   // one head: housing bottom at (x, y0, z0), lenses facing +z; hangs from whatever the caller builds behind it
-  const sigHead = (mb, x, y0, z0) => {
+  const sigHead = (mb, x, y0, z0, lite = false) => {   // lite ([round 5], the mast arm's two heads): 52 triangles instead of 144: no visor cheeks, six sided lenses, one roof over each
     mb.box(x - 0.31, y0 - 0.1, z0 - 0.04, x + 0.31, y0 + 1.12, z0 - 0.01, HOUSING, 1, 1, false);   // the backplate, with its white reflective border on the front
+    const LS = lite ? 6 : 8;
     const wf = C('#e8e6dc'), bz = z0 - 0.0085;
     for (const [a, b, c, d] of [[-0.31, -0.1, 0.31, -0.07], [-0.31, 1.09, 0.31, 1.12], [-0.31, -0.07, -0.28, 1.09], [0.28, -0.07, 0.31, 1.09]])
       mb.face(wf, [[x + a, y0 + b, bz], [x + c, y0 + b, bz], [x + c, y0 + d, bz], [x + a, y0 + d, bz]]);
     mb.box(x - 0.17, y0, z0 - 0.01, x + 0.17, y0 + 1.02, z0 + 0.27, HOUSING, 0.85, 1);
     for (let k = 0; k < 3; k++) {
       const yc = y0 + 0.855 - k * 0.345, zf = z0 + 0.275, a0 = LAMPS.length;
-      for (let i = 0; i < 8; i++) { const q0 = TAU * i / 8, q1 = TAU * (i + 1) / 8; mb.face(LENS[k], [[x, yc, zf], [x + Math.cos(q0) * 0.125, yc + Math.sin(q0) * 0.125, zf], [x + Math.cos(q1) * 0.125, yc + Math.sin(q1) * 0.125, zf]]); }
-      LAMPS.push([mb.p.length / 3 - 24, mb.p.length / 3, k + 1, x, yc, zf]);
+      for (let i = 0; i < LS; i++) { const q0 = TAU * i / LS, q1 = TAU * (i + 1) / LS; mb.face(LENS[k], [[x, yc, zf], [x + Math.cos(q0) * 0.125, yc + Math.sin(q0) * 0.125, zf], [x + Math.cos(q1) * 0.125, yc + Math.sin(q1) * 0.125, zf]]); }
+      LAMPS.push([mb.p.length / 3 - LS * 3, mb.p.length / 3, k + 1, x, yc, zf]);
+      if (lite) { mb.face(HOUSING, [[x - 0.165, yc + 0.15, z0 + 0.27], [x - 0.165, yc + 0.15, z0 + 0.42], [x + 0.165, yc + 0.15, z0 + 0.42], [x + 0.165, yc + 0.15, z0 + 0.27]], 0.9); continue; }   // (lite: the roof only, one quad)
       mb.box(x - 0.165, yc + 0.135, z0 + 0.27, x + 0.165, yc + 0.155, z0 + 0.42, HOUSING, 0.9, 1, false);   // the visor over each lens: a roof and two cheeks
       mb.box(x - 0.165, yc - 0.15, z0 + 0.27, x - 0.145, yc + 0.155, z0 + 0.38, HOUSING, 0.9, 1, false);
       mb.box(x + 0.145, yc - 0.15, z0 + 0.27, x + 0.165, yc + 0.155, z0 + 0.38, HOUSING, 0.9, 1, false);
@@ -356,13 +386,14 @@ ape('ape', false); ape('apetaxi', true);
   sigHead(sg, 0, 2.62, 0.115);
   MODELS.signal = { geo: sigGeo(sg), mat: 'sig', tint: false };
   {   // the mast arm for the wide carriageways: it runs to the left of the traffic (-x), the head hangs near its end
-    const L = 6.5, ma = new MB(); ma.prism(0, 0, 0, 5.5, 0.13, 0.085, 8, SPOLE, { k0: 0.7 }); ma.prism(0, 0, 0, 0.5, 0.17, 0.17, 8, SPOLE);
-    const top = [0, 5.3, 0], arc = [[-0.15, 5.62, 0], [-0.6, 5.85, 0], [-1.3, 5.93, 0]], end = [-L, 5.93, 0];
-    let prev = top; for (const q of [...arc, end]) { strut(ma, prev, q, 0.065, SPOLE); prev = q; }
+    // [round 5] 432 to about 150 triangles: a six sided pole, three four sided bars for the arm, lite heads
+    const L = 6.5, ma = new MB(); ma.prism(0, 0, 0, 5.5, 0.13, 0.085, 6, SPOLE, { k0: 0.7 });
+    const top = [0, 5.3, 0], arc = [[-0.6, 5.85, 0]], end = [-L, 5.93, 0];
+    let prev = top; for (const q of [...arc, end]) { strut(ma, prev, q, 0.07, SPOLE, 4); prev = q; }
     const hx = -(L - 0.9);
-    strut(ma, [hx, 5.93, 0], [hx, 5.62, 0.02], 0.04, SPOLE);
-    sigHead(ma, hx, 4.62, 0.115);   // the head over the lane, hanging below the arm
-    sigHead(ma, 0, 2.62, 0.115);    // and the one on the pole
+    strut(ma, [hx, 5.93, 0], [hx, 5.62, 0.02], 0.04, SPOLE, 4);
+    sigHead(ma, hx, 4.62, 0.115, true);   // the head over the lane, hanging below the arm
+    sigHead(ma, 0, 2.62, 0.115, true);    // and the one on the pole
     MODELS.signal_arm = { geo: sigGeo(ma), mat: 'sig', tint: false };
   }
   const bs = new MB(); bs.prism(0, 0, 0, 2.7, 0.04, 0.04, 6, C('#7d8286'));
@@ -450,20 +481,24 @@ function addXf(dst, src, x, z, ry) {
   for (let i = 0; i < n; i += 3) { const px = src.p[i], pz = src.p[i + 2]; dst.p.push(x + c * px + s * pz, src.p[i + 1], z - s * px + c * pz); dst.c.push(src.c[i], src.c[i + 1], src.c[i + 2]); }
 }
 const WOOD = C('#7a5434'), WOOD_D = C('#5a3d24'), WOOD_L = C('#95693f'), IRON = C('#2a2a2d');
+// [round 5] 338 and 246 triangles down to about 130 and 100: the seat, a back slab and two side slabs for the legs; a top and two slab legs for the table (a slab is four sides, no ends)
+function slab(m, x0, y0, z0, x1, y1, z1, col, k0 = 0.8, k1 = 1) {
+  m.ctr = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+  const b = [[x0, y0, z0, k0], [x1, y0, z0, k0], [x1, y0, z1, k0], [x0, y0, z1, k0]], t = [[x0, y1, z0, k1], [x1, y1, z0, k1], [x1, y1, z1, k1], [x0, y1, z1, k1]];
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; m.face(col, [b[i], b[j], t[j], t[i]]); }
+  m.ctr = null;
+}
 function chairModel(seat = WOOD_L, frame = WOOD) {
-  const m = new MB(), w = 0.2, lg = 0.018;
-  m.box(-w, 0.43, -w, w, 0.47, w, seat, 0.9, 1);                                   // seat
-  for (const [x, z] of [[-w + 0.02, -w + 0.02], [w - 0.02, -w + 0.02], [-w + 0.02, w - 0.02], [w - 0.02, w - 0.02]]) m.box(x - lg, 0, z - lg, x + lg, 0.43, z + lg, frame, 0.8, 1, false);   // four legs
-  for (const x of [-w + 0.02, w - 0.02]) m.box(x - lg, 0.47, -w + 0.02 - lg, x + lg, 0.9, -w + 0.02 + lg, frame, 0.85, 1, false);              // the back posts
-  m.box(-w + 0.02, 0.62, -w + 0.005, w - 0.02, 0.68, -w + 0.035, frame, 0.9, 1, false);                                                      // two back rails
-  m.box(-w + 0.02, 0.78, -w + 0.005, w - 0.02, 0.88, -w + 0.035, frame, 0.9, 1, false);
+  const m = new MB(), w = 0.2;
+  m.box(-w, 0.43, -w, w, 0.47, w, seat, 0.9, 1, false);                                // seat
+  for (const s of [-1, 1]) slab(m, s * (w - 0.02) - 0.012, 0, -w + 0.02, s * (w - 0.02) + 0.012, 0.43, w - 0.02, frame);   // the legs, a pair
+  m.box(-w + 0.02, 0.6, -w + 0.005, w - 0.02, 0.88, -w + 0.035, frame, 0.9, 1, false);   // the back
   return m;
 }
 function tableModel(top = WOOD_L, base = WOOD_D, r = 0.34) {
-  const m = new MB(), lg = 0.025;
-  m.box(-r, 0.7, -r, r, 0.74, r, top, 0.85, 1);
-  m.box(-r + 0.03, 0.66, -r + 0.03, r - 0.03, 0.7, r - 0.03, base, 0.7, 0.9, false);                                                          // apron under the top
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * (r - 0.05) - lg, 0, sz * (r - 0.05) - lg, sx * (r - 0.05) + lg, 0.7, sz * (r - 0.05) + lg, base, 0.8, 1, false);
+  const m = new MB();
+  m.box(-r, 0.7, -r, r, 0.74, r, top, 0.85, 1, false);
+  for (const s of [-1, 1]) slab(m, s * (r - 0.05) - 0.012, 0, -r + 0.05, s * (r - 0.05) + 0.012, 0.7, r - 0.05, base);
   return m;
 }
 {
@@ -486,29 +521,31 @@ function tableModel(top = WOOD_L, base = WOOD_D, r = 0.34) {
 const GREENS = ['#3f6b34', '#4a7a3a', '#35602e'];
 function planterModel(kind) {
   const m = new MB(), body = C('#46504a'), rim = C('#5c665e'), soil = C('#3a2c20');
+  // [round 5] 272 to 392 triangles down to about 85 to 120: the plants are icosahedra of 20 triangles (80 before), the soil one flat quad, the lip and the trough open underneath, fewer flower heads
   m.frust(0, [-0.54, -0.2, 0.54, 0.2], 0.4, [-0.55, -0.21, 0.55, 0.21], body, 0.75, 1, false);
-  m.box(-0.57, 0.4, -0.23, 0.57, 0.44, 0.23, rim, 0.9, 1);   // the lip
-  m.box(-0.5, 0.44, -0.17, 0.5, 0.45, 0.17, soil, 0.8, 0.9, false);
+  m.box(-0.57, 0.4, -0.23, 0.57, 0.44, 0.23, rim, 0.9, 1, false);   // the lip
+  m.face(soil, [[-0.5, 0.45, -0.17], [-0.5, 0.45, 0.17], [0.5, 0.45, 0.17], [0.5, 0.45, -0.17]]);
   const g = C(GREENS[kind % 3]);
-  if (kind === 0) { for (const x of [-0.34, 0, 0.34]) m.lump(x, 0.62, 0, 0.2, 0.19, 0.17, g, 1, 0.14, 0.55, kind * 7 + x * 10); }                         // clipped box balls
+  if (kind === 0) { for (const x of [-0.34, 0, 0.34]) m.lump(x, 0.62, 0, 0.2, 0.19, 0.17, g, 0, 0.14, 0.55, kind * 7 + x * 10); }                         // clipped box balls
   else if (kind === 1) {                                                                                                                                  // geraniums: a green mound with red heads
-    for (const x of [-0.3, 0.05, 0.36]) m.lump(x, 0.57, 0, 0.19, 0.13, 0.15, g, 1, 0.12, 0.6, x * 9);
-    for (const [x, y, z] of [[-0.38, 0.7, 0.04], [-0.22, 0.68, -0.06], [-0.02, 0.72, 0.05], [0.14, 0.69, -0.05], [0.3, 0.71, 0.06], [0.42, 0.68, -0.03]]) m.lump(x, y, z, 0.07, 0.05, 0.07, C('#c42f33'), 0, 0.1, 0.8, x * 5);
+    for (const x of [-0.3, 0.05, 0.36]) m.lump(x, 0.57, 0, 0.19, 0.13, 0.15, g, 0, 0.12, 0.6, x * 9);
+    for (const [x, y, z] of [[-0.3, 0.7, 0.04], [0.1, 0.72, -0.04]]) m.lump(x, y, z, 0.1, 0.07, 0.1, C('#c42f33'), 0, 0.1, 0.8, x * 5);
   } else {                                                                                                                                                // white marguerites among oleander-green
-    for (const x of [-0.3, 0.05, 0.36]) m.lump(x, 0.58, 0, 0.2, 0.14, 0.15, g, 1, 0.12, 0.6, x * 3);
-    for (const [x, y, z] of [[-0.34, 0.71, 0.03], [-0.12, 0.7, -0.05], [0.1, 0.73, 0.04], [0.28, 0.7, -0.03], [0.44, 0.69, 0.05]]) m.lump(x, y, z, 0.07, 0.05, 0.07, C('#f1eee2'), 0, 0.1, 0.85, x * 4);
+    for (const x of [-0.3, 0.05, 0.36]) m.lump(x, 0.58, 0, 0.2, 0.14, 0.15, g, 0, 0.12, 0.6, x * 3);
+    for (const [x, y, z] of [[-0.2, 0.71, 0.03], [0.22, 0.72, -0.03]]) m.lump(x, y, z, 0.1, 0.07, 0.1, C('#f1eee2'), 0, 0.1, 0.85, x * 4);
   }
   return m;
 }
 function potModel(kind) {
   const m = new MB(), clay = C('#b5653b'), clayD = C('#a15830'), soil = C('#3a2c20');
   const big = kind >= 2, s = big ? 1.55 : 1.2;   // Piazza Marina: the pots are about 0.5 m high and as wide, with a dense shrub twice as wide as the rim
-  m.prism(0, 0, 0, 0.36 * s, 0.14 * s, 0.2 * s, 9, clay, { k0: 0.7 });
-  m.prism(0, 0, 0.36 * s, 0.42 * s, 0.215 * s, 0.215 * s, 9, clayD, { k0: 0.9 });   // the rolled rim
-  m.prism(0, 0, 0.42 * s, 0.43 * s, 0.18 * s, 0.18 * s, 9, soil);
-  if (kind === 0) { m.lump(0, 0.43 * s + 0.22, 0, 0.36, 0.28, 0.36, C(GREENS[0]), 1, 0.2, 0.55, 3); m.lump(0.12, 0.43 * s + 0.38, 0.08, 0.2, 0.17, 0.2, C(GREENS[2]), 1, 0.2, 0.6, 5); }                           // a leafy shrub
-  else if (kind === 1) { const y0 = 0.43 * s; m.lump(0, y0 + 0.17, 0, 0.3, 0.21, 0.3, C(GREENS[1]), 1, 0.15, 0.6, 9); for (const [x, y, z] of [[0.14, 0.2, 0.12], [-0.12, 0.17, 0.15], [0.03, 0.27, -0.14], [-0.2, 0.2, -0.05]]) m.lump(x, y0 + y + 0.1, z, 0.08, 0.06, 0.08, C('#d84a3a'), 0, 0.1, 0.8, x * 8); }   // geranium
-  else if (kind === 2) { m.prism(0, 0, 0.62, 1.02, 0.025, 0.02, 5, C('#5a4632'), { cap: false }); m.lump(0, 1.28, 0, 0.3, 0.28, 0.3, C('#2f5f2e'), 1, 0.1, 0.65, 21); }   // a clipped bay ball on a stem
+  // [round 5] 165 to 235 triangles down to about 80 to 100: six sided pots, the soil is the top of the rim, the shrubs are 20 triangle icosahedra (80 before)
+  m.prism(0, 0, 0, 0.36 * s, 0.14 * s, 0.2 * s, 6, clay, { k0: 0.7 });
+  m.prism(0, 0, 0.36 * s, 0.43 * s, 0.215 * s, 0.215 * s, 6, clayD, { k0: 0.9, cap: false });   // the rolled rim
+  m.prism(0, 0, 0.43 * s, 0.431 * s, 0.18 * s, 0.18 * s, 6, soil);
+  if (kind === 0) { m.lump(0, 0.43 * s + 0.22, 0, 0.36, 0.28, 0.36, C(GREENS[0]), 0, 0.2, 0.55, 3); m.lump(0.12, 0.43 * s + 0.38, 0.08, 0.2, 0.17, 0.2, C(GREENS[2]), 0, 0.2, 0.6, 5); }                           // a leafy shrub
+  else if (kind === 1) { const y0 = 0.43 * s; m.lump(0, y0 + 0.17, 0, 0.3, 0.21, 0.3, C(GREENS[1]), 0, 0.15, 0.6, 9); for (const [x, y, z] of [[0.14, 0.2, 0.12], [-0.2, 0.2, -0.05]]) m.lump(x, y0 + y + 0.1, z, 0.1, 0.08, 0.1, C('#d84a3a'), 0, 0.1, 0.8, x * 8); }   // geranium
+  else if (kind === 2) { m.prism(0, 0, 0.62, 1.02, 0.025, 0.02, 4, C('#5a4632'), { cap: false }); m.lump(0, 1.28, 0, 0.3, 0.28, 0.3, C('#2f5f2e'), 0, 0.1, 0.65, 21); }   // a clipped bay ball on a stem
   else {   // an agave: a rosette of spear leaves leaning out (flat quads, drawn double sided)
     for (let i = 0; i < 11; i++) {
       const a = i * 2.4 + (i % 2) * 0.3, lean = 0.12 + (i % 3) * 0.09, len = 0.5 + (i % 4) * 0.07, wd = 0.045, col = C(i % 2 ? '#5f7f4c' : '#729160');
@@ -545,12 +582,13 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
   const pickP = (pal, h) => { let t = 0; for (const [, w] of pal) t += w; let r = h * t; for (const [c, w] of pal) { if ((r -= w) <= 0) return c; } return pal[0][0]; };
   const DARKS = new Set(['#1b1b1e', '#2a2a30', '#3a3d44']), INSIDE = [C('#b4a284'), C('#8a9a6a'), C('#c88a5a'), C('#7f7a72')];
   const LIT = new THREE.Vector3(-0.35, 0.85, 0.4).normalize();
-  // A tied bag: a sack of 6 sides wrinkled by a hash, flat bottom, belly, shoulder, a pinched neck with the knot and the two tied handles (ears) on top. 50 triangles.
+  // A tied bag: a sack of 5 sides wrinkled by a hash, flat bottom, belly, a pinched neck with the knot and the two tied handles (ears) on top. 32 triangles.
   // Laid at (x, y, z) by its lowest point, leaning `tilt` (0 standing, 1.5 lying) towards `yaw`. Glossy bin bags take a bright streak on the faces that see the sky.
-  const bagRings = [[0.04, 0.55], [0.3, 1.0], [0.68, 0.8], [0.9, 0.2]];
-  let bagN = 6;   // sides of a sack (4 in the far versions: a few dozen triangles a sack instead of fifty)
+  // [round 5] the near sack is three rings of five sides (32 triangles instead of 50) and bigger, so a heap is a few chunky sacks and the vertex colours do the rest; the far ones have four sides (26)
+  const bagRings = [[0.05, 0.62], [0.5, 1.0], [0.9, 0.42]];
+  let bagN = 5;   // sides of a sack (4 in the far versions)
   const bag = (mb, x, y, z, r, hex, tilt, yaw, seed, burnt) => {
-    const col = C(hex), dark = DARKS.has(hex) || burnt, pale = !dark && hex > '#c0', H = r * (dark ? 2.7 : 2.3), N = bagN;
+    const col = C(hex), dark = DARKS.has(hex) || burnt, pale = !dark && hex > '#c0', H = r * (dark ? 2.7 : 2.3), N = bagN, R = bagRings.length;
     const ct = Math.cos(tilt), st = Math.sin(tilt), cy = Math.cos(yaw), sy = Math.sin(yaw);
     const T = ([px, py, pz]) => { const y1 = py * ct - px * st, x1 = py * st + px * ct; return [x1 * cy - pz * sy, y1, x1 * sy + pz * cy]; };
     const rings = bagRings.map(([t, f], k) => { const a = []; for (let i = 0; i < N; i++) { const an = (i + seed * 0.37) * TAU / N + k * 0.4, j = 1 + (hash3(seed, k, i) - 0.5) * 0.36;
@@ -558,8 +596,8 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     const bot = T([0, 0, 0]), knot = T([r * 0.04, H * 1.0, 0]), earA = T([-r * 0.26, H * 1.07, r * 0.06]), earB = T([r * 0.24, H * 1.08, -r * 0.05]), eB = T([0, H * 0.93, r * 0.12]);
     const tris = [];
     for (let i = 0; i < N; i++) { const j = (i + 1) % N; tris.push([bot, rings[0][j], rings[0][i]]);
-      for (let k = 0; k < 3; k++) { tris.push([rings[k][i], rings[k][j], rings[k + 1][j]], [rings[k][i], rings[k + 1][j], rings[k + 1][i]]); }
-      tris.push([rings[3][i], rings[3][j], knot]); }
+      for (let k = 0; k < R - 1; k++) { tris.push([rings[k][i], rings[k][j], rings[k + 1][j]], [rings[k][i], rings[k + 1][j], rings[k + 1][i]]); }
+      tris.push([rings[R - 1][i], rings[R - 1][j], knot]); }
     tris.push([knot, earA, eB], [knot, eB, earB]);
     let lo = 1e9; for (const t of tris) for (const v of t) lo = Math.min(lo, v[1]);
     const ox = x, oy = y - lo, oz = z, Lp = new Map();   // smooth normals: out from the sack's own axis, a little up
@@ -652,17 +690,27 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
   // drop boxes and crates on a heap's field so they sit on the bags
   const onHeap = (H, x, z, r) => H ? Math.max(0, H.at(x, z, r) - 0.12) : 0;
 
-  for (let v = 0; v < 3; v++) { const mb = new MB(), H = mound(mb, 7 + v * 4, 0, 0, 0.6 + v * 0.3, 0.5 + v * 0.2, 0.45 + v * 0.18, 0, 31 + v * 7, BAGP, 0.17, 0.3);
+  // [round 5] a third of the sacks, each bigger (the heaps were 358 to 1266 triangles for one pile on a kerb): 3, 4, 5 sacks, a box on the bigger ones, a few scraps
+  for (let v = 0; v < 3; v++) { const mb = new MB(), H = mound(mb, 3 + v, 0, 0, 0.5 + v * 0.25, 0.4 + v * 0.15, 0.4 + v * 0.15, 0, 31 + v * 7, BAGP, 0.24, 0.4);
     if (v > 0) box(mb, 0.55 + v * 0.1, onHeap(H, 0.55, 0.2, 0.2), 0.25, 0.22, 0.3, 0.18, 0.4 + v, v);
-    scraps(mb, 3 + v * 2, 0, 0, 0.8 + v * 0.25, 0.65 + v * 0.2, 5 + v); bottlesOn(mb, 1 + v, 0, 0, 0.9 + v * 0.3, 5 + v); def('bag_pile' + v, mb, { dbl: true }); }
+    scraps(mb, 2 + v, 0, 0, 0.8 + v * 0.25, 0.65 + v * 0.2, 5 + v); bottlesOn(mb, 1 + (v > 1 ? 1 : 0), 0, 0, 0.9 + v * 0.3, 5 + v); def('bag_pile' + v, mb, { dbl: true }); }
   // builders' rubble, as it is tipped on every vacant lot of the outskirts (the photos of the ZEN's lots): broken blocks, plaster and tiles in a low grey heap, a slab or two, a few bags
   const RUBP = [['#b9b4a8', 8], ['#a39d90', 6], ['#d8d4c8', 5], ['#8a857a', 4], ['#c8b79a', 3], ['#b0704f', 2], ['#e6e2d8', 2]];
-  for (let v = 0; v < 3; v++) { const mb = new MB(); stones(mb, 10 + v * 5, 0, 0, 0.9 + v * 0.55, 0.7 + v * 0.3, 0.3 + v * 0.18, 201 + v * 9, RUBP, 0.13, 0.3);
-    mb.box(-0.7 - v * 0.3, 0, 0.45, -0.1, 0.1, 0.85, C('#cfcac0'), 0.8, 1); mb.box(0.5, 0, -0.9 - v * 0.2, 1.0 + v * 0.3, 0.16, -0.55, C('#b0704f'), 0.8, 1);
-    mound(mb, 1 + v, 0.6 + v * 0.35, 0.5, 0.4, 0.3, 0.2, 0, 231 + v, BAGP, 0.18, 0.26); bottlesOn(mb, 2 + v, 0, 0, 1.6 + v * 0.5, 41 + v); def('rubble' + v, mb, { dbl: true }); }
-  { const mb = new MB(), H = mound(mb, 24, 0, 0, 1.5, 1.1, 0.95, 0, 91, BAGP, 0.18, 0.34);
+  // [round 5] 4, 5 and 6 big stones (20 triangles each) and two slabs, a sack on the biggest only: 100, 125 and 160 instead of 278, 430 and 582
+  for (let v = 0; v < 3; v++) { const mb = new MB(); stones(mb, 4 + v, 0, 0, 0.9 + v * 0.55, 0.7 + v * 0.3, 0.3 + v * 0.18, 201 + v * 9, RUBP, 0.22, 0.42);
+    mb.box(-0.7 - v * 0.3, 0, 0.45, -0.1, 0.1, 0.85, C('#cfcac0'), 0.8, 1, false); mb.box(0.5, 0, -0.9 - v * 0.2, 1.0 + v * 0.3, 0.16, -0.55, C('#b0704f'), 0.8, 1, false);
+    if (v > 1) mound(mb, 1, 0.6 + v * 0.35, 0.5, 0.4, 0.3, 0.2, 0, 231 + v, BAGP, 0.26, 0.34); bottlesOn(mb, 2, 0, 0, 1.6 + v * 0.5, 41 + v); def('rubble' + v, mb, { dbl: true }); }
+  { const mb = new MB(), H = mound(mb, 7, 0, 0, 1.4, 1.0, 0.8, 0, 91, BAGP, 0.26, 0.44);
     box(mb, 0.85, onHeap(H, 0.85, 0.35, 0.25), 0.35, 0.3, 0.38, 0.24, 0.3, 1); crate(mb, -0.9, onHeap(H, -0.9, 0.5, 0.25), 0.5, 1.1, '#4f8a4a');
-    scraps(mb, 8, 0, 0, 1.5, 1.2, 17); bottlesOn(mb, 4, 0, 0, 1.4, 17); def('bag_pile3', mb, { dbl: true }); }
+    scraps(mb, 5, 0, 0, 1.5, 1.2, 17); bottlesOn(mb, 3, 0, 0, 1.4, 17); def('bag_pile3', mb, { dbl: true }); }
+  // [round 5] the levels of the heaps and the rubble that are still over 150 triangles: lo about a third (fewer sacks and stones, four sided sacks), lo2 a block or two in their colours
+  {
+    const lvl = (name, lo, lo2, d1, d2) => { bagN = 4; const mb = new MB(); lo(mb); bagN = 5; MODELS[name].lo = mb.geo(); const m2 = new MB(); lo2(m2); MODELS[name].lo2 = m2.geo(); MODELS[name].d1 = d1; MODELS[name].d2 = d2; };
+    const heap2 = (m, rx, rz, h) => { m.frust(0, [-rx, -rz, rx, rz], h, [-rx * 0.45, -rz * 0.45, rx * 0.45, rz * 0.45], C('#d9d7cf'), 0.75, 1, false); m.box(-rx * 0.2, 0, rz * 0.3, rx * 0.35, h * 0.5, rz * 0.9, C('#26262b'), 0.8, 1, false); };
+    lvl('bag_pile3', m => { const H = mound(m, 4, 0, 0, 1.4, 1.0, 0.8, 0, 91, BAGP, 0.3, 0.46); box(m, 0.85, onHeap(H, 0.85, 0.35, 0.25), 0.35, 0.3, 0.38, 0.24, 0.3, 1); }, m => heap2(m, 1.5, 1.1, 0.8), 55, 130);
+    lvl('bag_pile2', m => { const H = mound(m, 2, 0, 0, 1.0, 0.7, 0.7, 0, 45, BAGP, 0.3, 0.42); box(m, 0.75, onHeap(H, 0.75, 0.2, 0.2), 0.25, 0.22, 0.3, 0.18, 2.4, 2); }, m => heap2(m, 0.9, 0.7, 0.55), 45, 110);
+    lvl('rubble2', m => { stones(m, 3, 0, 0, 1.99, 1.3, 0.66, 219, RUBP, 0.3, 0.46); m.box(0.5, 0, -1.3, 1.6, 0.16, -0.55, C('#b0704f'), 0.8, 1, false); }, m => m.frust(0, [-1.6, -1.0, 1.6, 1.0], 0.5, [-0.8, -0.5, 0.8, 0.5], C('#a9a498'), 0.75, 1, false), 45, 110);
+  }
 
   // Palermo's cassonetto (photos: munnizza/refs/manny-*.png): the AMIA/RAP side-loader, a big black plastic tub on four castors and a steel tube frame,
   // tapered to the bottom under a thick rim, red and white chevrons on the corners, the light-blue AMIA sticker, the "divieto di sosta" sticker and a few more,
@@ -671,7 +719,7 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
   // Wall or kerb behind at -z; the front (+z) faces the street. Returns the footprint [x0, z0, x1, z1]; the rim is at CASS_TOP.
   const CASS_TOP = 1.28;
   const cassonetto = (mb, x, o = {}) => {
-    const burnt = !!o.burnt, blue = o.lid === 'blue', open = o.open || 0;
+    const burnt = !!o.burnt, blue = o.lid === 'blue', open = o.open || 0, lite = o.lite || 0;   // [round 5] lite 1: the near model at about a third of the triangles (shape, front chevrons, the AMIA sticker, the lids); lite 2: the far one (shape and lids only)
     const body = C(burnt ? (o.col || '#2a2622') : '#2f3033'), rimC = body.clone().multiplyScalar(1.25), steel = C(burnt ? '#3a3632' : '#5b5e61'), dust = C(burnt ? '#57504a' : '#7d7a72');
     const Y0 = 0.3, Y1 = 1.18, YR = CASS_TOP, HW0 = 0.655, HW1 = 0.71, HD0 = 0.495, HD1 = 0.55, RW = 0.75, RD = 0.6;
     const hw = y => HW0 + (HW1 - HW0) * (y - Y0) / (Y1 - Y0), hd = y => HD0 + (HD1 - HD0) * (y - Y0) / (Y1 - Y0);
@@ -693,28 +741,29 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     const hinge = (hz, dir, a) => { const co = Math.cos(a), si = Math.sin(a); return (u, v, w) => [x + u, YR + v * si + w * co, hz + dir * (v * co - w * si)]; };
 
     // tub, rim
-    mb.frust(Y0, [x - HW0, -HD0, x + HW0, HD0], Y1, [x - HW1, -HD1, x + HW1, HD1], body, 0.62, 1);
-    mb.box(x - RW, Y1, -RD, x + RW, YR, RD, rimC, 0.85, 1.05, true);
+    mb.frust(Y0, [x - HW0, -HD0, x + HW0, HD0], Y1, [x - HW1, -HD1, x + HW1, HD1], body, 0.62, 1, !lite);
+    mb.box(x - RW, Y1, -RD, x + RW, YR, RD, rimC, 0.85, 1.05, !lite);
     if (open) mb.face(C('#0b0b0c'), [[x - RW + 0.06, YR + 0.004, -RD + 0.06], [x - RW + 0.06, YR + 0.004, RD - 0.06], [x + RW - 0.06, YR + 0.004, RD - 0.06], [x + RW - 0.06, YR + 0.004, -RD + 0.06]]);   // the mouth
-    for (const u of [-0.47, -0.235, 0, 0.235, 0.47]) F(body, u - 0.022, Y0 + 0.05, u + 0.022, Y1 - 0.03, 1.25, 1.75);   // moulded ribs of the front
+    if (!lite) for (const u of [-0.47, -0.235, 0, 0.235, 0.47]) F(body, u - 0.022, Y0 + 0.05, u + 0.022, Y1 - 0.03, 1.25, 1.75);   // moulded ribs of the front
     // dust and drips
     const dustLo = dust.clone().multiplyScalar(0.8), bodyHi = body.clone().multiplyScalar(0.8), dripC = dust.clone().multiplyScalar(1.05);
-    FG(dustLo, bodyHi, -hw(Y0), Y0, hw(Y0), Y0 + 0.34); for (const s of [-1, 1]) SG(s, dustLo, bodyHi, -HD0, Y0, HD0, Y0 + 0.3);
-    for (const [u, w, len] of [[0.33, 0.035, 0.42], [-0.53, 0.022, 0.3]]) { FG(body, dripC, u - w, Y1 - len, u + w, Y1); mb.face(dripC, [[x + u - w, Y1, RD + 0.008, 1], [x + u + w, Y1, RD + 0.008, 1], [x + u + w * 0.6, YR - 0.01, RD + 0.008, 1.15], [x + u - w * 0.6, YR - 0.01, RD + 0.008, 1.15]]); }
-    SG(1, body, dripC, -0.32, Y1 - 0.5, -0.27, Y1); SG(-1, body, dripC, 0.05, Y1 - 0.35, 0.11, Y1);
-    if (!burnt) {
+    if (lite < 2) FG(dustLo, bodyHi, -hw(Y0), Y0, hw(Y0), Y0 + 0.34); if (!lite) for (const s of [-1, 1]) SG(s, dustLo, bodyHi, -HD0, Y0, HD0, Y0 + 0.3);
+    if (!lite) for (const [u, w, len] of [[0.33, 0.035, 0.42], [-0.53, 0.022, 0.3]]) { FG(body, dripC, u - w, Y1 - len, u + w, Y1); mb.face(dripC, [[x + u - w, Y1, RD + 0.008, 1], [x + u + w, Y1, RD + 0.008, 1], [x + u + w * 0.6, YR - 0.01, RD + 0.008, 1.15], [x + u - w * 0.6, YR - 0.01, RD + 0.008, 1.15]]); }
+    if (!lite) { SG(1, body, dripC, -0.32, Y1 - 0.5, -0.27, Y1); SG(-1, body, dripC, 0.05, Y1 - 0.35, 0.11, Y1); }
+    if (!burnt && lite < 2) {
       // hazard chevrons on the corners: front (both), sides (at the front edge)
       const RED = C('#c9272b'), WHT = C('#ecebe6');
       const band = (P, y0) => { mb.face(WHT, [P(0, y0, 0.92), P(1, y0, 0.92), P(1, y0 + 0.5, 1), P(0, y0 + 0.5, 1)]);
-        for (let k = 0; k < 3; k++) { const yb = y0 + 0.01 + k * 0.165; mb.face(RED, [P(0.5, yb + 0.075, 1, 1), P(1, yb, 1, 1), P(1, yb + 0.08, 1, 1), P(0.5, yb + 0.155, 1, 1), P(0, yb + 0.08, 1, 1), P(0, yb, 1, 1)]); } };
+        for (let k = 0; k < (lite ? 2 : 3); k++) { const yb = y0 + 0.01 + k * (lite ? 0.24 : 0.165); mb.face(RED, [P(0.5, yb + 0.075, 1, 1), P(1, yb, 1, 1), P(1, yb + 0.08, 1, 1), P(0.5, yb + 0.155, 1, 1), P(0, yb + 0.08, 1, 1), P(0, yb, 1, 1)]); } };
       for (const s of [-1, 1]) {
         band((t, y, k, lay = 0) => [x + s * (hw(y) - 0.025 - t * 0.17), y, hd(y) + 0.008 + lay * 0.008, k], 0.62);
-        band((t, y, k, lay = 0) => [x + s * (hw(y) + 0.008 + lay * 0.008), y, hd(y) - 0.03 - t * 0.14, k], 0.62);
+        if (!lite) band((t, y, k, lay = 0) => [x + s * (hw(y) + 0.008 + lay * 0.008), y, hd(y) - 0.03 - t * 0.14, k], 0.62);
       }
       // stickers (front): AMIA, divieto di sosta, the small ones, "alza il pedale"
       const hung = blue && open;   // the blue flap hangs over the top half of the front
       if (!hung) {
         F(C('#3db3dc'), -0.4, 1.0, 0.05, 1.11, 0.95, 1, 1); F(C('#f4f6f2'), -0.3, 1.03, -0.1, 1.08, 1, 1, 2); F(C('#1d4f9a'), -0.07, 1.0, 0.05, 1.11, 1, 1, 2); F(C('#e8c531'), -0.4, 1.0, -0.34, 1.11, 1, 1, 2);
+        if (!lite) {
         F(C('#eeeeea'), -0.28, 0.7, -0.08, 0.95, 0.92, 1, 1);
         const oct = (col, r, lay) => { const P = []; for (let i = 0; i < 8; i++) { const a = TAU * (i + 0.5) / 8, yy = 0.855 + Math.sin(a) * r; P.push([x - 0.18 + Math.cos(a) * r, yy, hd(yy) + 0.008 + lay * 0.008]); } mb.face(col, P); };
         oct(C('#cf2a2c'), 0.082, 2); oct(C('#2456b8'), 0.06, 3);
@@ -722,91 +771,116 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
         F(C('#3d3d40'), -0.26, 0.715, -0.1, 0.745, 1, 1, 2);
         F(C('#46a79c'), -0.5, 0.77, -0.34, 0.9, 0.9, 1, 1); F(C('#e3d95a'), -0.48, 0.86, -0.36, 0.885, 1, 1, 2);
         F(C('#5cbbe6'), -0.02, 0.76, 0.2, 0.87, 0.92, 1, 1); F(C('#d9472f'), 0.01, 0.795, 0.17, 0.835, 1, 1, 2);
+        }
       }
       F(C('#2d6db3'), -0.36, 0.43, 0.02, 0.52, 0.85, 1, 1); F(C('#cfdc4e'), -0.07, 0.445, 0.0, 0.505, 1, 1, 2); F(C('#e9ecee'), -0.33, 0.455, -0.12, 0.495, 1, 1, 2);
     }
     // steel: tube frame under the tub, pedal bar in front, castors on their stalks, the lifting pins on the sides and the pedal rod up to the lid
     mb.box(x - 0.68, Y0 - 0.06, HD0 - 0.03, x + 0.68, Y0 - 0.015, HD0 + 0.02, steel, 0.6, 0.9, false);
-    for (const s of [-1, 1]) mb.box(x + s * 0.655 - 0.025, Y0 - 0.06, -HD0 - 0.02, x + s * 0.655 + 0.025, Y0 - 0.015, HD0 - 0.03, steel, 0.6, 0.9, false);
+    if (!lite) for (const s of [-1, 1]) mb.box(x + s * 0.655 - 0.025, Y0 - 0.06, -HD0 - 0.02, x + s * 0.655 + 0.025, Y0 - 0.015, HD0 - 0.03, steel, 0.6, 0.9, false);
     mb.box(x + 0.12, 0.09, RD - 0.005, x + 0.62, 0.13, RD + 0.04, steel, 0.75, 1.05, false);
-    for (const u of [0.14, 0.6]) mb.face(steel, [[x + u - 0.02, 0.11, RD + 0.02, 0.9], [x + u + 0.02, 0.11, RD + 0.02, 0.9], [x + u + 0.02, Y0 - 0.05, HD0, 0.6], [x + u - 0.02, Y0 - 0.05, HD0, 0.6]]);
-    for (const s of [-1, 1]) for (const t of [-1, 1]) { const wx = x + s * 0.61, wz = t * 0.43 + (s * t > 0 ? 0.03 : -0.02);
+    if (!lite) for (const u of [0.14, 0.6]) mb.face(steel, [[x + u - 0.02, 0.11, RD + 0.02, 0.9], [x + u + 0.02, 0.11, RD + 0.02, 0.9], [x + u + 0.02, Y0 - 0.05, HD0, 0.6], [x + u - 0.02, Y0 - 0.05, HD0, 0.6]]);
+    if (lite) { for (const s of [-1, 1]) for (const t of [-1, 1]) { const wx = x + s * 0.61, wz = t * 0.43 + (s * t > 0 ? 0.03 : -0.02);   // the castors: two crossed flat wheels each
+        mb.face(TYRE, [[wx, 0.01, wz - 0.1], [wx, 0.01, wz + 0.1], [wx, 0.21, wz + 0.1], [wx, 0.21, wz - 0.1]], 1.3); mb.face(TYRE, [[wx - 0.05, 0.01, wz], [wx + 0.05, 0.01, wz], [wx + 0.05, 0.21, wz], [wx - 0.05, 0.21, wz]], 1.3); } }
+    else for (const s of [-1, 1]) for (const t of [-1, 1]) { const wx = x + s * 0.61, wz = t * 0.43 + (s * t > 0 ? 0.03 : -0.02);
       mb.cylX(wx, 0.1, wz, 0.1, 0.06, 6, TYRE, 1.3, s);
       mb.face(steel, [[wx + s * 0.036, 0.08, wz - 0.03, 0.8], [wx + s * 0.036, 0.08, wz + 0.03, 0.8], [wx + s * 0.036, Y0 - 0.02, wz + 0.05, 1], [wx + s * 0.036, Y0 - 0.02, wz - 0.05, 1]]); }
-    for (const s of [-1, 1]) mb.cylX(x + s * (hw(1.02) + 0.035), 1.02, 0.02, 0.07, 0.07, 5, steel, 0.8, s);
-    S(1, steel, 0.2, Y0 - 0.05, 0.245, 1.0, 0.75, 1.1, 2);
+    if (!lite) { for (const s of [-1, 1]) mb.cylX(x + s * (hw(1.02) + 0.035), 1.02, 0.02, 0.07, 0.07, 5, steel, 0.8, s);
+      S(1, steel, 0.2, Y0 - 0.05, 0.245, 1.0, 0.75, 1.1, 2); }
 
     // lids
     if (blue) {
       const BL = C(burnt ? '#23272a' : '#2f9fd2'), BLd = C(burnt ? '#15181a' : '#1c6f9c'), L = 0.585, th = 0.075;
       const flap = (T, patt) => { tbox(T, -RW - 0.01, 0, 0, RW + 0.01, L, th, BL, 0.82, 1, 0.7);
-        if (!patt) return; const P = (u, v, k) => { const q = T(u, v, -0.008); q.push(k); return q; }, P2 = (u, v, k) => { const q = T(u, v, -0.02); q.push(k); return q; };
+        if (!patt || lite > 1) return; const P = (u, v, k) => { const q = T(u, v, -0.008); q.push(k); return q; }, P2 = (u, v, k) => { const q = T(u, v, -0.02); q.push(k); return q; };
         mb.face(BLd, [P(-RW + 0.06, 0.07, 0.75), P(RW - 0.06, 0.07, 0.75), P(RW - 0.06, L - 0.06, 1), P(-RW + 0.06, L - 0.06, 1)]);   // the hollow underside, its webs
-        for (let i = 0; i < 6; i++) { const u = -RW + 0.06 + (i + 0.5) * (2 * RW - 0.12) / 6; mb.face(BL, [P2(u - 0.022, 0.07, 0.85), P2(u + 0.022, 0.07, 0.85), P2(u + 0.022, L - 0.06, 1.05), P2(u - 0.022, L - 0.06, 1.05)]); }
-        mb.face(BL, [P2(-RW + 0.06, L * 0.5 - 0.02, 0.9), P2(RW - 0.06, L * 0.5 - 0.02, 0.9), P2(RW - 0.06, L * 0.5 + 0.02, 0.9), P2(-RW + 0.06, L * 0.5 + 0.02, 0.9)]);
-        if (!burnt) mb.face(C('#3b5868'), [P2(-RW + 0.2, 0.012, 0.9), P2(RW - 0.5, 0.012, 0.8), P2(RW - 0.62, 0.075, 0.7), P2(-RW + 0.32, 0.09, 0.8)].map(q => { q[1] += 0; return q; }));   // grime where hands and bags rub
+        if (lite < 2) for (let i = 0, nW = lite ? 4 : 6; i < nW; i++) { const u = -RW + 0.06 + (i + 0.5) * (2 * RW - 0.12) / nW; mb.face(BL, [P2(u - 0.022, 0.07, 0.85), P2(u + 0.022, 0.07, 0.85), P2(u + 0.022, L - 0.06, 1.05), P2(u - 0.022, L - 0.06, 1.05)]); }
+        for (const f of lite ? [0.36, 0.68] : [0.5]) mb.face(BL, [P2(-RW + 0.06, L * f - 0.02, 0.9), P2(RW - 0.06, L * f - 0.02, 0.9), P2(RW - 0.06, L * f + 0.02, 0.9), P2(-RW + 0.06, L * f + 0.02, 0.9)]);   // (the grille: ribs and bars in the lighter blue on the darker hollow, vertex colours only)
+        if (!burnt && !lite) mb.face(C('#3b5868'), [P2(-RW + 0.2, 0.012, 0.9), P2(RW - 0.5, 0.012, 0.8), P2(RW - 0.62, 0.075, 0.7), P2(-RW + 0.32, 0.09, 0.8)].map(q => { q[1] += 0; return q; }));   // grime where hands and bags rub
       };
       if (open) { flap(hinge(RD + 0.075, -1, 4.57), true); flap(hinge(-RD + 0.03, 1, 1.63), true); }
       else { flap(hinge(RD, -1, 0), false); flap(hinge(-RD, 1, 0), false);
-        for (const dz of [-0.3, 0.3]) mb.box(x - RW + 0.12, YR + th, dz - 0.2, x + RW - 0.12, YR + th + 0.02, dz + 0.2, BL, 0.9, 1.12, false); }
+        if (!lite) for (const dz of [-0.3, 0.3]) mb.box(x - RW + 0.12, YR + th, dz - 0.2, x + RW - 0.12, YR + th + 0.02, dz + 0.2, BL, 0.9, 1.12, false); }
     } else {
       const lidC = burnt ? C('#1c1a18') : C('#242528'), T = hinge(-RD - 0.01, 1, open);
       tbox(T, -RW - 0.015, 0, 0, RW + 0.015, 2 * RD + 0.035, 0.05, lidC, 0.9, 1.25, 0.6);
-      { const q = (u, v, k) => { const p = T(u, v, 0.058); p.push(k); return p; }; mb.face(dust, [q(-0.55, 0.15, 0.3), q(0.35, 0.12, 0.36), q(0.5, 0.95, 0.6), q(-0.45, 1.05, 0.42)]);
-        if (open) { const u = (a, v, k) => { const p = T(a, v, -0.008); p.push(k); return p; }; mb.face(lidC, [u(-RW + 0.08, 0.08, 0.5), u(RW - 0.08, 0.08, 0.5), u(RW - 0.08, 2 * RD - 0.06, 1.5), u(-RW + 0.08, 2 * RD - 0.06, 1.5)]); mb.face(dust, [u(-0.3, 0.5, 0.35), u(0.45, 0.42, 0.3), u(0.5, 1.0, 0.55), u(-0.2, 1.08, 0.5)].map(q => { q[2] += 0.004; return q; })); } }   // the underside when it stands open   // dust on the lid
+      if (lite < 2) { const q = (u, v, k) => { const p = T(u, v, 0.058); p.push(k); return p; }; mb.face(dust, [q(-0.55, 0.15, 0.3), q(0.35, 0.12, 0.36), q(0.5, 0.95, 0.6), q(-0.45, 1.05, 0.42)]);
+        if (open && !lite) { const u = (a, v, k) => { const p = T(a, v, -0.008); p.push(k); return p; }; mb.face(lidC, [u(-RW + 0.08, 0.08, 0.5), u(RW - 0.08, 0.08, 0.5), u(RW - 0.08, 2 * RD - 0.06, 1.5), u(-RW + 0.08, 2 * RD - 0.06, 1.5)]); mb.face(dust, [u(-0.3, 0.5, 0.35), u(0.45, 0.42, 0.3), u(0.5, 1.0, 0.55), u(-0.2, 1.08, 0.5)].map(q => { q[2] += 0.004; return q; })); } }   // the underside when it stands open   // dust on the lid
     }
     return [x - RW, -RD, x + RW, RD];
   };
 
-  { const mb = new MB(); cassonetto(mb, 0, { lid: 'black' });   // the plain cassonetto: black, flat lid shut
+  { const mb = new MB(); cassonetto(mb, 0, { lid: 'black', lite: 1 });   // the plain cassonetto: black, flat lid shut
     def('bin_big', mb, { dbl: true });
     const bg = new MB(); bag(bg, 0, 0, 0, 0.3, '#1b1b1e', 1.4, 0.3, 11); bag(bg, 0.45, 0, 0.12, 0.25, '#e8e8e2', 0.4, 2.0, 12); def('bags', bg, { dbl: true }); }
   const bo = new MB();   // overflowing cassonetto: the blue flaps thrown open, bags on and in it, more spilling in front
-  const fb = cassonetto(bo, 0, { lid: 'blue', open: 1 });
+  const fb = cassonetto(bo, 0, { lid: 'blue', open: 1, lite: 1 });   // [round 5] 1348 to about 400: the bin without its small print, four sacks on it and four in front
   const Hb = new Heap(); Hb.block(fb[0], fb[1], fb[2], fb[3], CASS_TOP - 0.07);
-  mound(bo, 8, 0, 0.0, 0.6, 0.4, 0.35, CASS_TOP - 0.07, 71, BAGP, 0.2, 0.3, Hb);
-  mound(bo, 12, 0.1, 1.2, 1.1, 0.5, 0.5, 0, 77, BAGP, 0.18, 0.3, Hb);
+  // [round 5, the owner: fuller] 17 four sided sacks (26 triangles each) in the colours of the old heap: seven heaped above the rim, ten spread in front, then the box and the scraps; about 600 triangles
+  const BINP = [['#e8e8e2', 5], ['#f1efe8', 3], ['#9fd09c', 3], ['#d9892a', 2], ['#a9c9e0', 3], ['#e3a9bf', 2], ['#e9d36a', 2], ['#3f7fb5', 1], ['#1b1b1e', 3]];
+  bagN = 4;
+  mound(bo, 7, 0, 0.05, 0.6, 0.45, 0.6, CASS_TOP - 0.07, 71, BINP, 0.2, 0.3, Hb);
+  mound(bo, 10, 0.1, 1.2, 1.15, 0.5, 0.5, 0, 77, BINP, 0.19, 0.3, Hb);
+  bagN = 5;
   box(bo, -0.85, 0, 1.0, 0.25, 0.32, 0.2, 0.3, 0);
-  scraps(bo, 7, 0, 1.05, 1.2, 0.7, 77);
+  scraps(bo, 5, 0, 1.05, 1.2, 0.7, 77);
   def('bin_over', bo, { dbl: true });
   { // the far version (beyond LOD_D, src/props/props.js instantiate): the same cassonetto and heap with four-sided sacks and fewer of them
     bagN = 4;
-    const bf = new MB(), fb2 = cassonetto(bf, 0, { lid: 'blue', open: 1 }), Hf = new Heap(); Hf.block(fb2[0], fb2[1], fb2[2], fb2[3], CASS_TOP - 0.07);
-    mound(bf, 3, 0, 0.0, 0.6, 0.4, 0.35, CASS_TOP - 0.07, 71, BAGP, 0.2, 0.3, Hf);
-    mound(bf, 4, 0.1, 1.2, 1.1, 0.5, 0.5, 0, 77, BAGP, 0.18, 0.3, Hf);
-    box(bf, -0.85, 0, 1.0, 0.25, 0.32, 0.2, 0.3, 0);
-    bagN = 6; MODELS.bin_over.lo = bf.geo();
+    const bf = new MB(), fb2 = cassonetto(bf, 0, { lid: 'blue', open: 1, lite: 2 }), Hf = new Heap(); Hf.block(fb2[0], fb2[1], fb2[2], fb2[3], CASS_TOP - 0.07);   // [round 5] about 150
+    mound(bf, 3, 0, 0.0, 0.6, 0.4, 0.35, CASS_TOP - 0.07, 71, BAGP, 0.24, 0.34, Hf);
+    mound(bf, 2, 0.1, 1.2, 1.1, 0.5, 0.5, 0, 77, BAGP, 0.24, 0.38, Hf);
+    bagN = 5; MODELS.bin_over.lo = bf.geo();
+    const b2 = new MB(); b2.frust(0.3, [-0.65, -0.5, 0.65, 0.5], 1.28, [-0.7, -0.55, 0.7, 0.55], C('#2f3033'), 0.7, 1, false); b2.box(-0.75, 1.28, -0.66, 0.75, 1.85, -0.56, C('#2f9fd2'), 0.8, 1, false);
+    b2.box(-0.4, 1.2, -0.3, 0.3, 1.75, 0.3, C('#e8e8e2'), 0.8, 1, false); b2.box(-0.3, 0, 0.7, 0.4, 0.5, 1.4, C('#dcdad2'), 0.8, 1, false);   // about 40 triangles: the tub, the standing flap, a heap on it and one in front
+    MODELS.bin_over.lo2 = b2.geo(); MODELS.bin_over.d1 = 50; MODELS.bin_over.d2 = 120;
   }
 
   // Signature mega-piles: wall at z=0, out +z. Two bins swallowed by a mound taller than they are, spilling
   // across the pavement, with crates, boxes and bulky junk dumped alongside. The burnt ones are black and scorched.
-  const megaPile = (name, seed, burnt, extra) => {
+  const megaPile = (name, seed, burnt, extra, lvl = 0) => {   // lvl 1: the far version (about 300 triangles: lite 2 bins, four sided sacks, no small print)
+    if (lvl) bagN = 4;
     const mb = new MB(), pal = burnt ? BURNP : BAGP, H = new Heap();
     const binCols = ['#2a2622', '#1f1c19'];   // (burnt shells; unburnt they are the black AMIA bins, one with the blue flaps, one with the black lid)
-    [-1.05, 0.5].forEach((x, k) => { const mbB = new MB(); cassonetto(mbB, 0, { lid: k ? 'black' : 'blue', open: k ? 1.3 : 1, burnt, col: binCols[k] });   // the bins (built at the origin, moved back to the wall)
+    [-1.05, 0.5].forEach((x, k) => { const mbB = new MB(); cassonetto(mbB, 0, { lid: k ? 'black' : 'blue', open: k ? 1.3 : 1, burnt, col: binCols[k], lite: lvl ? 2 : 1 });   // the bins (built at the origin, moved back to the wall)
       for (let i = 0; i < mbB.p.length; i += 3) { mb.p.push(mbB.p[i] + x, mbB.p[i + 1], mbB.p[i + 2] + 0.8); } mb.c.push(...mbB.c); H.block(x - 0.75, 0.2, x + 0.75, 1.4, CASS_TOP - 0.07); });
-    mound(mb, 18, -0.25, 0.8, 1.7, 0.6, 0.75, CASS_TOP - 0.07, seed, pal, 0.22, 0.34, H);       // on the bins
-    mound(mb, 26, 0.1, 1.9, 2.4, 1.0, 0.9, 0, seed + 50, pal, 0.2, 0.34, H);         // sprawl in front
-    mound(mb, 10, 0, 2.8, 2.8, 0.6, 0.2, 0, seed + 99, pal, 0.16, 0.24, H);          // spill fringe
+    // [round 5] 3300 to 3500 triangles down to about 900: lite bins, 17 chunky sacks (54 before), fewer boxes
+    mound(mb, lvl ? 3 : 5, -0.25, 0.8, 1.7, 0.6, 0.75, CASS_TOP - 0.07, seed, pal, 0.3, 0.46, H);       // on the bins
+    mound(mb, lvl ? 5 : 9, 0.1, 1.9, 2.4, 1.0, 0.9, 0, seed + 50, pal, 0.3, 0.46, H);         // sprawl in front
+    if (!lvl) mound(mb, 3, 0, 2.8, 2.8, 0.6, 0.2, 0, seed + 99, pal, 0.26, 0.34, H);          // spill fringe
     const yOn = (x, z) => burnt ? 0 : onHeap(H, x, z, 0.3);
-    if (!burnt) { box(mb, 2.0, 0, 0.8, 0.38, 0.5, 0.3, 0.1, 0); box(mb, 2.05, 0.5, 0.82, 0.28, 0.34, 0.22, 0.4, 1); box(mb, -2.1, 0, 1.2, 0.3, 0.36, 0.3, -0.3, 2);
-      box(mb, 0.6, yOn(0.6, 2.2), 2.2, 0.26, 0.3, 0.2, 0.8, 1); crate(mb, -1.9, 0, 2.0, 0.2, '#4f8a4a'); crate(mb, -1.85, 0.2, 2.0, 0.35, '#c0472f'); }
-    else { mb.box(1.7, 0, 0.5, 2.4, 0.4, 1.1, C('#3a342c'), 0.75, 1); mb.box(-2.4, 0, 0.9, -1.8, 0.3, 1.5, C('#2c2822'), 0.75, 1); }
+    if (!burnt && !lvl) { box(mb, 2.0, 0, 0.8, 0.38, 0.5, 0.3, 0.1, 0); box(mb, -2.1, 0, 1.2, 0.3, 0.36, 0.3, -0.3, 2);
+      crate(mb, -1.9, 0, 2.0, 0.2, '#4f8a4a'); }
+    else if (burnt) { mb.box(1.7, 0, 0.5, 2.4, 0.4, 1.1, C('#3a342c'), 0.75, 1, false); if (!lvl) mb.box(-2.4, 0, 0.9, -1.8, 0.3, 1.5, C('#2c2822'), 0.75, 1, false); }
     mb.face(C(burnt ? '#3a342c' : '#a98558'), [[-1.6, 0.012, 2.4], [-0.6, 0.012, 2.6], [-0.5, 0.012, 3.2], [-1.7, 0.012, 3.0]], 1);
-    if (!burnt) scraps(mb, 16, 0, 1.9, 3.0, 1.4, seed);
-    bottlesOn(mb, 6, 0, 2.4, 2.0, seed);
+    if (!burnt && !lvl) scraps(mb, 6, 0, 1.9, 3.0, 1.4, seed);
+    if (!lvl) bottlesOn(mb, 3, 0, 2.4, 2.0, seed);
     if (extra === 'mattress') { mb.frust(0, [2.6, 0.55, 3.5, 0.75], 1.7, [2.6, 0.08, 3.5, 0.28], C('#d8d0bb'), 0.85, 1); }
     if (extra === 'fridge') { mb.box(2.6, 0, 0.3, 3.25, 1.7, 0.95, C(burnt ? '#2a2723' : '#e4e3dc'), 0.8, 1); mb.box(-3.0, 0, 1.3, -2.6, 0.47, 1.7, C('#6d4c30'), 0.9, 1); mb.box(-3.0, 0.47, 1.3, -2.6, 0.95, 1.36, C('#6d4c30'), 0.9, 1); }
     if (extra === 'sofa') { mb.box(2.4, 0, 0.3, 3.9, 0.45, 1.2, C(burnt ? '#26221e' : '#7a3b3b'), 0.7, 1); mb.box(2.4, 0.45, 0.3, 3.9, 0.95, 0.5, C(burnt ? '#26221e' : '#7a3b3b'), 0.8, 1); }
     if (burnt) { // scorch mark on the ground and a few glowing embers
       const P = []; for (let i = 0; i < 10; i++) { const a = i * TAU / 10, rr = 2.4 + hash3(seed, i, 3) * 1.0; P.push([Math.cos(a) * rr * 1.15 - 0.1, 0.013, 1.5 + Math.sin(a) * rr * 0.7]); }
       mb.face(C('#0c0b0a'), P.slice().reverse(), 1);
-      for (const [x, y, z] of [[0.3, 0.3, 1.9], [-0.6, 0.5, 1.4], [0.9, 0.2, 2.3]]) mb.lump(x, y, z, 0.1, 0.06, 0.1, C('#b5421c'), 0, 0.1, 0.9, seed);
+      if (!lvl) for (const [x, y, z] of [[0.3, 0.3, 1.9], [-0.6, 0.5, 1.4], [0.9, 0.2, 2.3]]) mb.lump(x, y, z, 0.1, 0.06, 0.1, C('#b5421c'), 0, 0.1, 0.9, seed);
     }
-    def(name, mb, { dbl: true });
+    if (lvl) { bagN = 5; MODELS[name].lo = mb.geo(); } else def(name, mb, { dbl: true });
+  };
+  // the very far pile (about 50 triangles): the two bins, the heap and the spill as four blocks in their colours
+  const megaFar2 = (name, burnt) => {
+    const m = new MB(), tub = C(burnt ? '#2a2622' : '#3b4f44'), sk = C(burnt ? '#1a1815' : '#dcdad2'), dk = C(burnt ? '#100f0d' : '#26262b'), lid = C(burnt ? '#1c1a18' : '#2f9fd2');
+    for (const x of [-1.05, 0.5]) m.box(x - 0.7, 0.3, 0.2, x + 0.7, 1.28, 1.4, tub, 0.7, 1, false);
+    m.box(-1.75, 1.28, 0.3, 0.2, 1.38, 1.4, lid, 0.8, 1, false);
+    m.frust(0, [-2.3, 0.3, 2.3, 2.6], 1.5, [-1.0, 0.6, 0.9, 1.5], sk, 0.8, 1, false);
+    m.frust(0, [-1.2, 1.9, 1.8, 3.2], 0.5, [-0.6, 2.2, 1.2, 2.9], dk, 0.8, 1, false);
+    MODELS[name].lo2 = m.geo();
   };
   megaPile('mega0', 211, false, ''); megaPile('mega1', 233, false, 'mattress'); megaPile('mega2', 257, false, 'fridge');
   megaPile('mega_burnt0', 281, true, 'sofa'); megaPile('mega_burnt1', 303, true, '');
+  megaPile('mega0', 211, false, '', 1); megaPile('mega1', 233, false, 'mattress', 1); megaPile('mega2', 257, false, 'fridge', 1);
+  megaPile('mega_burnt0', 281, true, 'sofa', 1); megaPile('mega_burnt1', 303, true, '', 1);
+  for (const n of ['mega0', 'mega1', 'mega2']) megaFar2(n, false);
+  for (const n of ['mega_burnt0', 'mega_burnt1']) megaFar2(n, true);
+  for (const n of ['mega0', 'mega1', 'mega2', 'mega_burnt0', 'mega_burnt1']) { MODELS[n].d1 = 70; MODELS[n].d2 = 160; }   // a big heap: its levels change late
 
   const cb = new MB();   // cardboard from the shops: boxes with the flaps open, one folded flat, a sheet leaning on the wall
   box(cb, -0.15, 0, -0.05, 0.3, 0.42, 0.26, 0.05, 0); box(cb, -0.12, 0.42, -0.04, 0.22, 0.3, 0.18, -0.2, 1); box(cb, 0.48, 0, 0.0, 0.24, 0.3, 0.22, 0.3, 2);
@@ -4067,9 +4141,11 @@ const NEAR_PROPS = 150;  // m: a full tile this close to the focus holds the sta
 // a half faded tree.
 let lodT = 0;
 function lodStep(im, u, d, R, dt) {
-  const mx = u.l2 === 'maxd' ? u.maxd * LK.d2 : u.maxd, mn = u.l2 === 'mind' ? u.mind * LK.d2 : u.mind;
-  const hy = u.want ? LOD_FADE : 0, w = d < mx + hy && !(u.far0 ? d + 2 * R < mn - hy : d < mn - hy);
+  // [round 5] the distances of a level that is a boundary (l2 for the trees' very far one, l1 for the props, which each have their own) come in nearer on a lower performance level
+  const mx = u.l2 === 'maxd' || u.l1 === 'maxd' ? u.maxd * LK.d2 : u.maxd, mn = u.l2 === 'mind' || u.l1 === 'mind' ? u.mind * LK.d2 : u.mind;
+  const hy = u.want ? LOD_FADE : 0, w = d < mx + hy && !(d < mn - hy);   // (a prop level takes over where the one before leaves, by the nearest point of the cell: with the trees' test, which brings the far level in as soon as the far side of the cell is past the edge, a cell the size of a street drew both for a hundred metres)
   u.want = w;
+  if (u.dith) { im.visible = fadeStep(im, w, dt, LOD_RAMP) !== 0; return; }   // the props' levels dither into each other (src/render/lodfade.js: the same fade the cells use); the trees' materials do their own (tree-detail.js)
   let hold = false;
   if (w) { if (u.a < 1) { u.a = Math.min(1, u.a + dt / LOD_RAMP); lodSet(im, u); } }
   else { for (const s of u.sib) if (s !== im && s.userData.want && s.userData.a < 1) hold = true; if (!hold && u.a !== 0.001) { u.a = 0.001; if (u.base) { im.material.dispose(); im.material = u.base; u.base = null; } } }
@@ -4109,17 +4185,17 @@ function* instantiate(res, parent, BUD) {
         im.userData.lampPts = new Float32Array(lp);
       }
       meshes.push(im); meshOf[name + '|' + ckey] = im; parent.add(im); tris += per * n; total += n;
-      if (M.lo) {   // level of detail: the far version shares the instances (matrices, colours, culling sphere: a felled tree falls in both) and takes over beyond LOD_D
+      if (M.lo && !(PLOD === 'none' && M.mat !== 'tree') && !(PLOD === 'nocars' && M.mat === 'veh')) {   // level of detail: the far version shares the instances (matrices, colours, culling sphere: a felled tree falls in both) and takes over beyond LOD_D
         const lo = new THREE.InstancedMesh(M.lo, im.material, n); lo.name = im.name + '_lo'; lo.matrixAutoUpdate = false;
         lo.instanceMatrix = im.instanceMatrix; lo.instanceColor = im.instanceColor; lo.boundingSphere = im.boundingSphere;
-        lo.castShadow = im.castShadow; lo.receiveShadow = true; lo.userData.kind = name; lo.userData.maxd = im.userData.maxd; lo.userData.mind = LOD_D; lo.userData.far0 = true; lo.userData.a = 1; lo.userData.sib = (im.userData.sib ||= [im]); lo.userData.sib.push(lo); if (im.userData.shadowd) lo.userData.shadowd = im.userData.shadowd;
-        im.userData.maxd = Math.min(im.userData.maxd, LOD_D); im.userData.far0 = false; im.userData.a = 1;
+        lo.castShadow = im.castShadow; lo.receiveShadow = true; lo.userData.kind = name; lo.userData.maxd = im.userData.maxd; lo.userData.mind = M.d1 || LOD_D; if (M.d1) lo.userData.l1 = 'mind'; if (M.mat !== 'tree') lo.userData.dith = true; lo.userData.far0 = true; lo.userData.a = 1; lo.userData.sib = (im.userData.sib ||= [im]); lo.userData.sib.push(lo); if (im.userData.shadowd) lo.userData.shadowd = im.userData.shadowd;
+        im.userData.maxd = Math.min(im.userData.maxd, M.d1 || LOD_D); if (M.d1) im.userData.l1 = 'maxd'; if (M.mat !== 'tree') im.userData.dith = true; im.userData.far0 = false; im.userData.a = 1;
         meshes.push(lo); parent.add(lo);
         if (M.lo2) {   // the very far version: same instances again, from LOD_D2 out
           const lo2 = new THREE.InstancedMesh(M.lo2, im.material, n); lo2.name = im.name + '_lo2'; lo2.matrixAutoUpdate = false;
           lo2.instanceMatrix = im.instanceMatrix; lo2.instanceColor = im.instanceColor; lo2.boundingSphere = im.boundingSphere;
-          lo2.castShadow = false; lo2.receiveShadow = true; lo2.userData.kind = name; lo2.userData.maxd = lo.userData.maxd; lo2.userData.mind = LOD_D2; lo2.userData.l2 = 'mind'; lo2.userData.far0 = true; lo2.userData.a = 1; lo2.userData.sib = im.userData.sib; im.userData.sib.push(lo2); if (im.userData.shadowd) lo2.userData.shadowd = im.userData.shadowd;
-          if (lo.userData.maxd > LOD_D2) { lo.userData.maxd = LOD_D2; lo.userData.l2 = 'maxd'; }
+          lo2.castShadow = false; lo2.receiveShadow = true; lo2.userData.kind = name; lo2.userData.maxd = lo.userData.maxd; lo2.userData.mind = M.d2 || LOD_D2; lo2.userData.l2 = 'mind'; if (M.mat !== 'tree') lo2.userData.dith = true; lo2.userData.far0 = true; lo2.userData.a = 1; lo2.userData.sib = im.userData.sib; im.userData.sib.push(lo2); if (im.userData.shadowd) lo2.userData.shadowd = im.userData.shadowd;
+          if (lo.userData.maxd > (M.d2 || LOD_D2)) { lo.userData.maxd = M.d2 || LOD_D2; lo.userData.l2 = 'maxd'; }
           meshes.push(lo2); parent.add(lo2);
         }
       }
