@@ -51,7 +51,7 @@ function nearLine(p, x, z, d) { for (let k = 2; k < p.length; k += 2) if (segDis
 // list: the tile's fences [{k, h, s, p}]; ctx: the tile's data (buildings, areas, streets). Returns the list with the walls placed (the same list when nothing changes).
 // The walls are placed for two callers of the same tile (the fences, src/walls/fences.js, and the props' weeds and grime, src/props/props.js), each with a list of the same records: the second asks for what the first made.
 // It is a generator for the streamer (over() says the slice is spent: it yields between two walls; one tile took 170 ms in one go at a 4x CPU slowdown); placeWalls drains it.
-const made = new WeakMap();   // ctx > { list: the input records, out: the result }
+const made = new WeakMap();   // ctx > [{ list: the input records, out: the result }]: both callers' lists (the fences' may have walls cleared by a landmark, the props' is the tile's own)
 // Baked (tools/bake/walls.mjs -> assets/world/walls.json, made again by every build): the rules read only the tile's own data, so the verdict on each of a tile's
 // mapped records is worked out once, one letter a record in the tile's order ('.' stands as mapped, 'x' left out, 'b' a bed's kerb). It is used when the list is the
 // tile's own (a landmark that clears walls, or a wall known not to be there, changes the stubs' neighbours: those tiles are placed live), the bake has this
@@ -86,13 +86,14 @@ export function placeWalls(list, ctx, stats) {
 // tk: the tile's key, for the baked verdicts (left out, the walls are placed live)
 export function* placeWallsIter(list, ctx, stats, over, tk) {
   if (OFF || !list || !list.length || !ctx) return list;
-  const m = !stats && made.get(ctx);
-  if (m && m.list.length === list.length && m.list.every((r, i) => r === list[i])) return m.out === m.list ? list : m.out;
+  const ms = !stats && made.get(ctx), m = ms && ms.find(e => e.list.length === list.length && e.list.every((r, i) => r === list[i]));
+  if (m) return m.out === m.list ? list : m.out;
+  const keep = (l, out) => { const a = made.get(ctx) || []; a.unshift({ list: l.slice(), out }); a.length = Math.min(a.length, 2); made.set(ctx, a); };
   const w = !stats && bakedVerdicts(tk, list, ctx);
   if (w) {
     WB.used++;
     const res = w.includes('x') || w.includes('b') ? list.flatMap((r, i) => w[i] === '.' ? [r] : w[i] === 'b' ? [bedOf(r)] : []) : list;
-    made.set(ctx, { list: list.slice(), out: res });
+    keep(list, res);
     return res;
   }
   if (!stats) WB.live++;
@@ -142,6 +143,6 @@ export function* placeWallsIter(list, ctx, stats, over, tk) {
     if (why === 'bed') out.push(bedOf(r));
   }
   const res = changed ? out : list;
-  if (!stats) made.set(ctx, { list: list.slice(), out: res === list ? list : res });
+  if (!stats) keep(list, res);
   return res;
 }
