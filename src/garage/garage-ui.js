@@ -397,6 +397,18 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx b { -webkit-line-clamp: 1; flex: none; }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; font: 500 calc(var(--u) * 11)/1.2 var(--pd-cond); font-style: normal; opacity: .78; }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx small { margin-top: auto; flex: none; }
+/* Liveddi (the owner, 9 Dec 2026: the text spilled out, the fifth card ran off the right): a smaller picture, the level and what the next one gives on a line each, the row from the band's edge */
+.gx-root.side .gx-tree.pow.mastria { left: 0; }
+#pd-ui .gx-root.side .gx-tree.mastria .gx-tg.gx-pw > .gx-ic { flex: 0 0 calc(var(--u) * 40); width: calc(var(--u) * 40); } #pd-ui .gx-root.side .gx-tree.mastria .gx-tg.gx-pw > .gx-ic svg { width: 64%; height: 64%; }
+#pd-ui .gx-root.side .gx-tree.mastria .gx-tg.gx-pw .gx-tx { padding: calc(var(--u) * 6) calc(var(--u) * 7); }
+#pd-ui .gx-root.side .gx-tree.mastria .gx-tg.gx-pw .gx-tx b { font-size: calc(var(--u) * 14); }
+#pd-ui .gx-root.side .gx-tree.mastria .gx-tg.gx-pw .gx-tx em { white-space: pre-line; }
+/* Mossi: no picture column, the name across the card on up to two lines, the style and target icons small before the price */
+#pd-ui .gx-root.side .gx-tree.mossi .gx-tg.gx-mv .gx-tx { gap: calc(var(--u) * 3); padding: 0 calc(var(--u) * 7); }
+#pd-ui .gx-root.side .gx-tree.mossi .gx-tg.gx-mv .gx-tx b { font-size: calc(var(--u) * 13); line-height: 1; }
+#pd-ui .gx-root.side .gx-tree.mossi .gx-tg.gx-mv .gx-tx small { display: flex; align-items: center; gap: calc(var(--u) * 3); white-space: nowrap; font-size: calc(var(--u) * 11.5); }
+#pd-ui .gx-root.side .gx-tree.mossi .gx-tg.gx-mv .gx-mi { display: inline-flex; flex-direction: row; align-items: center; gap: calc(var(--u) * 1); flex: none; width: auto; height: auto; } #pd-ui .gx-root.side .gx-tree.mossi .gx-tg.gx-mv .gx-mi svg { display: block; flex: none; width: calc(var(--u) * 13); height: calc(var(--u) * 13); } #pd-ui .gx-root.side .gx-tree.mossi .gx-tg.gx-mv .gx-mi em { display: contents; }
+#pd-ui .gx-root.side .gx-tg.gx-mv.locked .gx-mi { opacity: .7; }
 /* a short screen (a phone on its side): the band of a parts tree is 18 shorter and the stats a little tighter, so the stats never run into the band (the owner, 5 Dec 2026) */
 @media (max-height: 460px) {
   .gx-root.side[data-step="2"]:not(:has(.gx-tree.pow)) { --bh: calc(var(--u) * 136 + var(--pad-b)); }   /* not Puteri: no stats there, and its cards are taller */
@@ -566,9 +578,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   // measured against a probe 100 drawing pixels wide in the same box, so the page's zoom and the safe areas need no arithmetic here; 12 on the left, at least 10 on the right
   const bandRoom = () => { const u = (root.querySelector('.gx-uprobe')?.getBoundingClientRect().width || 0) / 100, w = elBand.getBoundingClientRect().width; return u && w ? Math.min(700, w / u - 22) : 690; };
   // a Targa card (Design A): the picture on the left, the name and the price or state, the numeral in the corner
-  const targa = ({ key, x, y, w, h, pic, name, tag, tagIn, desc, pressed, locked, fit, cls = '' }) => {
+  const targa = ({ key, x, y, w, h, pic, name, tag, tagIn, desc, pressed, locked, fit, cls = '', pre = '' }) => {
     const bi = buyInfo(key), off = offOn(bi);   // (the Arrotino's: a badge and the old price struck through, both on the picture)
-    return `<button class="gx-node gx-tg${cls}${locked ? ' locked' : ''}${fit ? ' fit' : ''}${bi ? armCls(key, bi) : ''}" data-nav data-gx="${key}" aria-pressed="${pressed}" style="left:${at(x)};top:${at(y)};width:${at(w)};height:${at(h)}" type="button">${pic}<span class="gx-tx"><b>${esc(name)}</b>${desc !== undefined ? `<em>${esc(desc)}</em>` : ''}<small${tagIn ? ' class="in"' : ''}>${tagIn && tag ? '✓ ' : ''}${esc(tag)}</small>${bi ? armHtml(key, bi) : ''}</span>${off ? `<i class="gx-off">-50%</i><i class="gx-was">${eur(garage.listPrice(bi.sale, sel))}</i>` : ''}</button>`;
+    return `<button class="gx-node gx-tg${cls}${locked ? ' locked' : ''}${fit ? ' fit' : ''}${bi ? armCls(key, bi) : ''}" data-nav data-gx="${key}" aria-pressed="${pressed}" style="left:${at(x)};top:${at(y)};width:${at(w)};height:${at(h)}" type="button">${pic}<span class="gx-tx"><b>${esc(name)}</b>${desc !== undefined ? `<em>${esc(desc)}</em>` : ''}<small${tagIn ? ' class="in"' : ''}>${pre}${tagIn && tag ? '✓ ' : ''}${esc(tag)}</small>${bi ? armHtml(key, bi) : ''}</span>${off ? `<i class="gx-off">-50%</i><i class="gx-was">${eur(garage.listPrice(bi.sale, sel))}</i>` : ''}</button>`;
   };
   const tabBtn = (key, label, on, small) => `<button data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span>${small ? `<small>${small}</small>` : ''}</button>`;
   function paintTop() {
@@ -961,7 +973,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     skills.STATS.forEach((s, i) => {
       const lv = skills.level(s.id), max = skills.maxed(s.id), nx = max ? null : skills.amount(s.id, lv + 1), unit = L ? s.unit_en : s.unit_it;
       const sp = unit[0] === '%' ? '' : ' ', desc = max ? tr('kMax') : `${s.id === 'parata' ? nx : '+' + (nx - skills.amount(s.id, lv))}${sp}${unit}`;
-      html += targa({ key: 'sk:' + s.id, x: i * (W + 10), y: 0, w: W, h: H, pic: `<b class="gx-ic">${statIcon(s.id)}</b>`, name: L ? s.en : s.it, desc: `${tr('kLevel')} ${lv}/${skills.MAX_LEVEL} · ${desc}`, tag: max ? tr('kMax') : eur(skills.nextPrice(s.id)), tagIn: max, pressed: look === s.id, locked: false, cls: ' gx-pw' });
+      html += targa({ key: 'sk:' + s.id, x: i * (W + 10), y: 0, w: W, h: H, pic: `<b class="gx-ic">${statIcon(s.id)}</b>`, name: L ? s.en : s.it, desc: max ? `${tr('kLevel')} ${lv}/${skills.MAX_LEVEL}` : `${tr('kLevel')} ${lv}/${skills.MAX_LEVEL}\n${desc}`, tag: max ? tr('kMax') : eur(skills.nextPrice(s.id)), tagIn: max, pressed: look === s.id, locked: false, cls: ' gx-pw' });
     });
     return `<div class="gx-tree pow mastria" style="width:${at(room)} !important;height:${at(H)} !important">${html}</div>`;
   }
@@ -969,7 +981,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function buySkill(id) { if (skills.buy(id)) { sfx('buy'); D.klook = id; } else denyBuy(); paintAll(); }
   function paintMoves() {
     const L = li(), lo = mossi.loadout(), room = bandRoom(), cols = Math.ceil(POOL.length / 2), W = Math.floor((room - (cols - 1) * 10) / cols), H = 44;
-    const card = (key, x, y, w, h, id, tag, tagIn, pressed, locked) => targa({ key, x, y, w, h, pic: `<b class="gx-ic">${mossi.styleIcon(MOVES[id].style)}<em class="gx-tg" title="${esc(mossi.targetName(id, L))}">${mossi.targetIcon(id)}</em></b>`, name: mossi.moveName(id, L), tag, tagIn, pressed, locked, fit: tagIn });
+    // the owner, 9 Dec 2026: long names were cut in the boxes. Seven to a row leaves no room for a picture, so the style and target icons go small on the price line and the name gets the card's width, on two lines
+    const card = (key, x, y, w, h, id, tag, tagIn, pressed, locked) => targa({ key, x, y, w, h, pic: '', pre: `<span class="gx-mi">${mossi.styleIcon(MOVES[id].style)}<em title="${esc(mossi.targetName(id, L))}">${mossi.targetIcon(id)}</em></span>`, name: mossi.moveName(id, L), tag, tagIn, pressed, locked, fit: tagIn, cls: ' gx-mv' });
     let html = '';
     POOL.forEach((id, k) => {
       const own = mossi.owns(id), on = lo.indexOf(id), m = MOVES[id];
