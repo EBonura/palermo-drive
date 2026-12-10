@@ -477,7 +477,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       turn: q('.sf-turn'), turnB: q('.sf-turn b'), turnS: q('.sf-turn span'),
     };
     S.el.cards.forEach((b, i) => {
-      b.addEventListener('click', () => choose(i));
+      // a move is taken on PRESS (the owner, 10 Dec 2026: "sometimes I click on a mossa and it just doesn't work"): a click can go missing on a phone (another finger on
+      // the screen, the double-tap guard of src/ui/mobile.js), as with the call's buttons (src/ui/answer.js). The click stays for a keyboard Enter only.
+      let downAt = -1e9;
+      b.addEventListener('pointerdown', e => { if (e.button > 0) return; e.stopPropagation(); downAt = performance.now(); choose(i); });
+      b.addEventListener('click', () => { if (performance.now() - downAt > 700) choose(i); });
+      b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
       b.addEventListener('pointerenter', () => { S && (S.focus = i, paintFocus()); });
     });
     for (const el of [S.el.tapper, S.el.home]) {
