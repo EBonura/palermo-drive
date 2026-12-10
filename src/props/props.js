@@ -16,6 +16,7 @@ import { treeGeo } from './treegeo.js';
 import { fadeStep, FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail } from './tree-detail.js';
 import { treeCleared, TREE_CLEAR } from './tree-clear.js';
+import { FIB as PALETTI } from './foro-paletti.js';   // the painted bollards of the Foro Italico cycle path
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
 import { pitchCentre } from '../stadium/stadium-ground.js';   // (the stadium's asphalt apron: no lot scrub or weeds within 175 m of the pitch, see STADIUM_APRON in src/city/world.js)
 import { buildParkedModels, makeMaterial } from '../../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
@@ -331,6 +332,32 @@ ape('ape', false); ape('apetaxi', true);
   const mb = new MB();
   mb.prism(0, 0, 0, 0.82, 0.09, 0.08, 5, C('#55585a'));
   def('bollard', mb);
+  // The Foro Italico paletti ("pedine": a post with a round head, painted in stripes or one colour; they used to be a landmark mesh): paletto0..4 striped, paletto5..10 one colour. Same profile as before, 7 sides.
+  const PROF = [[0.17, -0.25], [0.17, 0.05], [0.14, 0.12], [0.11, 0.4], [0.145, 0.48], [0.145, 0.54], [0.08, 0.58], [0.075, 0.64], [0, 0.64]];
+  const PCOLS = ['#d63a2f', '#f2c230', '#3a9a4a', '#2f6fc0', '#e8742f', '#ffffff'];
+  const PSTR = [['#ffffff', '#d63a2f', '#f2c230'], ['#2f6fc0', '#ffffff', '#e8452f'], ['#3a9a4a', '#f2c230', '#2f6fc0'], ['#f2c230', '#d63a2f', '#3a9a4a'], ['#ffffff', '#2f6fc0', '#3a9a4a']];
+  const SIDES = 7;
+  const lathe = (m, prof, y0, colAt) => {   // a surface of revolution, faces wound outwards
+    for (let j = 0; j + 1 < prof.length; j++) {
+      const [r0, h0] = prof[j], [r1, h1] = prof[j + 1], nr = h1 - h0, ny = -(r1 - r0);
+      for (let i = 0; i < SIDES; i++) {
+        const a0 = TAU * i / SIDES, a1 = TAU * (i + 1) / SIDES, am = (a0 + a1) / 2, col = colAt(i);
+        const A = [Math.cos(a0) * r0, y0 + h0, Math.sin(a0) * r0], B = [Math.cos(a1) * r0, y0 + h0, Math.sin(a1) * r0], Cc = [Math.cos(a1) * r1, y0 + h1, Math.sin(a1) * r1], D = [Math.cos(a0) * r1, y0 + h1, Math.sin(a0) * r1];
+        const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - A[0], vy = D[1] - A[1], vz = D[2] - A[2];
+        const dot = (uy * vz - uz * vy) * Math.cos(am) * nr + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * Math.sin(am) * nr;
+        const k = 0.8 + 0.2 * ((h0 + h1) * 0.5 + 0.25);
+        m.face(col, dot >= 0 ? [A, B, Cc, D] : [D, Cc, B, A], Math.min(1, k));
+      }
+    }
+  };
+  for (let v = 0; v < 11; v++) {
+    const pm = new MB(), st = v < 5, body = st ? PSTR[v].map(C) : null, one = st ? null : C(PCOLS[v - 5]);
+    lathe(pm, PROF, 0, i => st ? body[[0, 1, 2, 0, 1, 2, 1][i]] : one);
+    const hc = C(PCOLS[st ? (v + 2) % 6 : (v - 5 + 3) % 6]), hp = [];
+    for (let q = 0; q <= 6; q++) { const a = -Math.PI / 2 + q * Math.PI / 6; hp.push([Math.max(0, 0.14 * Math.cos(a)), 0.76 + 0.14 * Math.sin(a)]); }
+    lathe(pm, hp, 0, () => hc);   // the round head
+    def('paletto' + v, pm);
+  }
   const bn = new MB(), wood = C('#8b6a45'), iron = C('#2a2c2e');   // bench facing +z
   bn.box(-0.9, 0.42, -0.2, 0.9, 0.46, 0.22, wood, 0.9, 1); bn.box(-0.9, 0.55, -0.22, 0.9, 0.9, -0.17, wood, 0.9, 1);
   for (const s of [-0.8, 0.8]) { bn.box(s - 0.03, 0, -0.2, s + 0.03, 0.42, 0.2, iron, 1, 1, false); bn.box(s - 0.03, 0.42, -0.24, s + 0.03, 0.9, -0.17, iron, 1, 1, false); }
@@ -2671,6 +2698,13 @@ function* generate(S, BUD) {
     stats.bollards_proc = n;
   }
 
+  // ---------- 5b. the painted paletti of the Foro Italico (src/props/foro-paletti.js): breakable props, the look picked by position (no random numbers taken)
+  for (let i = 0; i < PALETTI.length; i += 2) {
+    const x = PALETTI[i], z = PALETTI[i + 1];
+    if (!inBounds(x, z)) continue;
+    put('paletto' + (((i * 1327104081) >>> 0) % 997 % 3 ? ((i * 2654435761 >>> 0) % 997) % 5 : 5 + ((i * 2654435761 >>> 0) % 997) % 6), x, groundY(x, z), z);
+  }
+
   // ---------- 6. cars, cassonetti, market stalls along the carriageways
   let carCount = 0;
   const parkingSurfaceAt = S.parkingSurfaceAt || ((x, z) => (road(x, z) || paving(x, z)) && !raisedMask(x, z) && !inB(x, z));
@@ -4118,6 +4152,9 @@ const FAR = { bag_pile3: 180, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 4
   signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
   shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
+for (let v = 0; v < 11; v++) {   // the Foro Italico paletti: the same as any bollard (thr, tilt, sound), a little shorter
+  SPECS['paletto' + v] = { kind: 'bend', c: [[0, 0, 0.16]], thr: 5.5, tilt: 1.5, H: 0.9 }; METAL['paletto' + v] = 'metal-pole'; FAR['paletto' + v] = 280; SHADOW_D['paletto' + v] = 60;
+}
 // distance (m, from the camera to a cell's culling sphere) beyond which the trees and bushes of a cell are drawn in their far versions: in practice the cell you are in and the ones you touch keep the full ones
 const WHITE_IC = new THREE.Color(1, 1, 1);
 let ZEBRA_MAT = null, PANEL_MAT = null;
