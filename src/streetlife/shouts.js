@@ -162,7 +162,7 @@ export function createShouts(camera, blocked = () => false) {   // blocked(): a 
 
   // The HUD's boxes, read four times a second: a balloon that would touch one is not drawn while it does (the owner, 5 December 2026: no balloon over the HUD, ever)
   const HUD_SEL = '.pd-bar, .tc .pad, .tc .tp, #hud .hz-status > *, #hud .hz-top > div > *, #pd-card, #hud .hz-social > *, #hud .hz-act > *, #hud .hz-gauges > *';
-  let boxes = [], boxT = 1;
+  let boxes = [], boxT = 1, hudT = 9;   // the HUD's own boxes are read twice a second (about 25 getBoundingClientRect on a page whose layout the balloons' own styles keep dirty: 50 ms at a 4x CPU slowdown); each balloon's box ten times a second
   function readBoxes() {
     boxes = [];
     for (const e of document.querySelectorAll(HUD_SEL)) { const r = e.getBoundingClientRect(); if (r.width > 1 && r.height > 1) boxes.push(r); }
@@ -173,7 +173,7 @@ export function createShouts(camera, blocked = () => false) {   // blocked(): a 
     clock += dt;
     const w = vp.w, h = vp.h;
     // ten times a second: the HUD's boxes, and each balloon's real box on the screen (scale and tilt included) against them
-    if (live.length && (boxT += dt) > 0.1) { boxT = 0; readBoxes(); for (const s of live) { if (s.behind || !s.tf) continue; const r = s.el.getBoundingClientRect(); s.hid = r.width > 0 && overHud(r.left, r.top, r.right, r.bottom); } }
+    if (live.length && (boxT += dt) > 0.1) { boxT = 0; if ((hudT += 0.1) >= 0.5 || !boxes.length) { hudT = 0; readBoxes(); } for (const s of live) { if (s.behind || !s.tf) continue; const r = s.el.getBoundingClientRect(); s.hid = r.width > 0 && overHud(r.left, r.top, r.right, r.bottom); } }
     for (let i = live.length - 1; i >= 0; i--) {
       const s = live[i];
       s.t += dt;

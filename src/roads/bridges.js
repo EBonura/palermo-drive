@@ -38,7 +38,7 @@ const PLATEAU = 9, RAMP_LOCAL = 36;    // a long flyover (rec.oc, the metres alo
 const CLEAR_IN = 12;                   // a long viaduct's clearance over the ground (0.4 m) eases in over this many metres from each end
 const SLAB = 0.9, KERB = 0.15, PARAPET_H = 1.0, SIDEWALK = 1.2, PARAPET_W = 0.5;
 const CELL = 24;
-const hh = (a, b) => Math.hypot(a, b);
+const hh = (a, b) => Math.hypot(a, b);   // (the point tests below, which run for every wall piece of every bridge and cutting against every segment, take the square root themselves: Math.hypot costs several times as much)
 
 // ---------- registry ----------
 let walls = null, rawGround = null, inTiles = () => true;
@@ -766,7 +766,7 @@ function approachOf(r, x, z) {
   if (r.k !== 'b') return false;
   const p = r.p, n = p.length / 2, lim = r.f ? r.w / 2 : r.w / 2 + 1.5;   // (a footbridge: no wider than its deck, the rim beside its first metres stood open and a walker a step off its line dropped into the trench)
   for (let k = 0; k + 1 < n; k++) {
-    const ax = p[2 * k], az = p[2 * k + 1], dx = p[2 * k + 2] - ax, dz = p[2 * k + 3] - az, l = hh(dx, dz) || 1;
+    const ax = p[2 * k], az = p[2 * k + 1], dx = p[2 * k + 2] - ax, dz = p[2 * k + 3] - az, l = Math.sqrt(dx * dx + dz * dz) || 1;
     const t = ((x - ax) * dx + (z - az) * dz) / l, lo = k === 0 ? -14 : 0, hi = k === n - 2 ? l + 14 : l;
     if (t >= lo && t <= hi && Math.abs((x - ax) * dz - (z - az) * dx) / l < lim) return true;
   }
@@ -778,12 +778,12 @@ function onAnyApproach(x, z) { for (const st of S.values()) if (st.rec.k === 'b'
 function inOwnLane(st, F, x, z) {
   const r = st.rec, p = r.p, n = p.length / 2, lim = r.w / 2 - PARAPET_W - 0.1;
   for (let k = 0; k + 1 < n; k++) {
-    const ax = p[2 * k], az = p[2 * k + 1], dx = p[2 * k + 2] - ax, dz = p[2 * k + 3] - az, l = hh(dx, dz) || 1;
+    const ax = p[2 * k], az = p[2 * k + 1], dx = p[2 * k + 2] - ax, dz = p[2 * k + 3] - az, l = Math.sqrt(dx * dx + dz * dz) || 1;
     const t = ((x - ax) * dx + (z - az) * dz) / l, lo = k === 0 ? -3 : 0, hi = k === n - 2 ? l + 3 : l;
     if (t >= lo && t <= hi && Math.abs((x - ax) * dz - (z - az) * dx) / l < lim) return true;
   }
   for (const G of st.fills || []) { if (G === F) continue; const Q = G.Q, lim = G.hw - PARAPET_W - 0.1;
-    for (let k = 0; k + 1 < Q.length; k++) { const dx = Q[k + 1].x - Q[k].x, dz = Q[k + 1].z - Q[k].z, l = hh(dx, dz) || 1, t = ((x - Q[k].x) * dx + (z - Q[k].z) * dz) / l;
+    for (let k = 0; k + 1 < Q.length; k++) { const dx = Q[k + 1].x - Q[k].x, dz = Q[k + 1].z - Q[k].z, l = Math.sqrt(dx * dx + dz * dz) || 1, t = ((x - Q[k].x) * dx + (z - Q[k].z) * dz) / l;
       if (t >= 0 && t <= l && Math.abs((x - Q[k].x) * dz - (z - Q[k].z) * dx) / l < lim) return true; } }
   return false;
 }
@@ -792,7 +792,7 @@ function inOwnCut(cut, k0, x, z) {
   const Q = cut.Q, lim = cut.hw - 0.4;
   for (let k = 0; k + 1 < Q.length; k++) {
     if (Math.abs(k - k0) < 3 || cut.seg[k] !== 1) continue;
-    const dx = Q[k + 1].x - Q[k].x, dz = Q[k + 1].z - Q[k].z, l = hh(dx, dz) || 1, t = ((x - Q[k].x) * dx + (z - Q[k].z) * dz) / l;
+    const dx = Q[k + 1].x - Q[k].x, dz = Q[k + 1].z - Q[k].z, l = Math.sqrt(dx * dx + dz * dz) || 1, t = ((x - Q[k].x) * dx + (z - Q[k].z) * dz) / l;
     if (t >= 0 && t <= l && Math.abs((x - Q[k].x) * dz - (z - Q[k].z) * dx) / l < lim) return true;
   }
   return false;

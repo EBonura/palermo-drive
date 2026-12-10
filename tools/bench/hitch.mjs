@@ -29,7 +29,7 @@ const p = await b.newPage(), errs = [];
 await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
 p.on('pageerror', e => errs.push(String(e.message).slice(0, 300)));
 await p.evaluateOnNewDocument(() => { window.__RN = performance.now.bind(performance); });
-const url = base + `?help=0&debug&play&p2p=off&rec${phone ? '&gfx=low' : ''}${speed ? '&speed=' + speed : ''}${arg('q', '') ? '&' + arg('q', '') : ''}&at=${Math.round(pts[0][0])},${Math.round(pts[0][1])},${th0.toFixed(4)}`;
+const url = base + `?help=0&debug&play&p2p=off&rec${speed ? '&speed=' + speed : ''}${arg('q', '') ? '&' + arg('q', '') : ''}&at=${Math.round(pts[0][0])},${Math.round(pts[0][1])},${th0.toFixed(4)}`;
 console.log('goto', url);
 await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
 await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.__missions && window.game.world.manifest, { timeout: 240000, polling: 250 });

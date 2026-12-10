@@ -169,7 +169,28 @@ export function speckle(g, S, n, cols, r0, r1) {
 
 export { rng } from './rng.js';
 // [perf pass] indexed reads instead of array destructuring: this runs millions of times at startup (props placement masks).
-export function inPoly(pts, x, z) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const p = pts[i], q = pts[j], xi = p[0], zi = p[1], xj = q[0], zj = q[1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
+// A ring of more than 64 points (the coastline: thousands) is cut into bands of z, each with the edges that cross it, once per ring: a point test then looks at the few edges of its band and toggles for the same
+// edges by the same rule as the walk round the whole ring (the answer is the same, the walk was 10 to 50 ms a frame in total for the wind-borne litter at a 4x CPU slowdown).
+const ringBands = new WeakMap();
+function bandsOf(pts) {
+  const n = pts.length; let zmin = 1e18, zmax = -1e18;
+  for (let i = 0; i < n; i++) { const z = pts[i][1]; if (z < zmin) zmin = z; if (z > zmax) zmax = z; }
+  const B = Math.min(1024, Math.max(8, n >> 3)), h = (zmax - zmin) / B || 1, lists = Array.from({ length: B }, () => []);
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const a = pts[i][1], b = pts[j][1], lo = Math.max(0, Math.floor((Math.min(a, b) - zmin) / h)), hi = Math.min(B - 1, Math.floor((Math.max(a, b) - zmin) / h));
+    for (let k = lo; k <= hi; k++) lists[k].push(i);
+  }
+  const ix = { zmin, zmax, h, B, lists }; ringBands.set(pts, ix); return ix;
+}
+export function inPoly(pts, x, z) {
+  if (pts.length > 64) {
+    const ix = ringBands.get(pts) || bandsOf(pts);
+    if (z < ix.zmin || z >= ix.zmax) return false;
+    const L = ix.lists[Math.min(ix.B - 1, Math.floor((z - ix.zmin) / ix.h))]; let c = false;
+    for (let k = 0; k < L.length; k++) { const i = L[k], p = pts[i], q = pts[i ? i - 1 : pts.length - 1], xi = p[0], zi = p[1], xj = q[0], zj = q[1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; }
+    return c;
+  }
+  let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const p = pts[i], q = pts[j], xi = p[0], zi = p[1], xj = q[0], zj = q[1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
 
 // [perf pass] Rasterise polygon layers into a bit-packed mask, one 1024 px tile at a time.
 // The old way drew the whole map on one canvas (4100 x 4060 px at k = 2) and kept its RGBA read-back alive:

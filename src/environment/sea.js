@@ -93,6 +93,12 @@ function shoreItems(streets, areas, roads, keep) {
 // Paint the land of one box on a canvas (white = land) at k px per metre; land is the coastline ring (flat), islands extra rings,
 // items the shore features above. Returns { w, h, land: Uint8Array (1 = land), k, box }. outLand lets a caller reuse the buffer.
 function rasterLand(box, k, src, outLand) {
+  const g = rasterLandIter(box, k, src, outLand); let r;
+  while (!(r = g.next()).done);
+  return r.value;
+}
+// The same as a generator for the window build: it gives the frame back after the painting, after the read-back and every 256 k cells of the conversion (all of it was 40 ms in one go at a 4x CPU slowdown)
+function* rasterLandIter(box, k, src, outLand, sliced = false) {
   const w = Math.ceil((box.x1 - box.x0) * k), h = Math.ceil((box.z1 - box.z0) * k);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d', { willReadFrequently: true });
@@ -108,8 +114,10 @@ function rasterLand(box, k, src, outLand) {
     else if (it.k === 1) { g.beginPath(); path(it.p); g.closePath(); g.fill(); }
     else { g.lineWidth = it.w; g.beginPath(); path(it.p); g.stroke(); }
   }
+  if (sliced) yield;
   const px = g.getImageData(0, 0, w, h).data, land = outLand && outLand.length >= w * h ? outLand : new Uint8Array(w * h);
-  for (let i = 0, n = w * h; i < n; i++) land[i] = px[i * 4] > 127 ? 1 : 0;
+  if (sliced) yield;
+  for (let i = 0, n = w * h; i < n; i++) { land[i] = px[i * 4] > 127 ? 1 : 0; if (sliced && (i & 262143) === 262143) yield; }
   cv.width = cv.height = 0;   // (on iOS a canvas nobody holds still counts until the collector finds it)
   return { w, h, land, k, box };
 }
@@ -544,7 +552,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   function* buildWindow(wx0, wz0) {
     const t0 = performance.now(), box = { x0: wx0, z0: wz0, x1: wx0 + WSIZE, z1: wz0 + WSIZE }, items = [];
     for (const list of extras.values()) if (list) for (const it of list) if (it.b[2] >= box.x0 - 20 && it.b[0] <= box.x1 + 20 && it.b[3] >= box.z0 - 20 && it.b[1] <= box.z1 + 20) items.push(it);
-    const m = rasterLand(box, WK, { land: landFlat, islands: islandsFlat, items }, winLand);
+    const m = yield* rasterLandIter(box, WK, { land: landFlat, islands: islandsFlat, items }, winLand, true);
     // the polygon only exists inside the bbox: outside it the nearest cell inside decides (land stays land, sea stays sea)
     const bb = world.manifest.bbox, ix0 = Math.ceil((bb[0] - wx0) * WK), ix1 = Math.floor((bb[2] - wx0) * WK) - 1, iz0 = Math.ceil((bb[1] - wz0) * WK), iz1 = Math.floor((bb[3] - wz0) * WK) - 1;
     if (ix0 > 0 || iz0 > 0 || ix1 < WW - 1 || iz1 < WW - 1) {

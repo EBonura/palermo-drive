@@ -61,10 +61,13 @@ const EX_MS = 5000;   // "neighbourhood danger" is spelt out for this long after
 
 // the pop and the edge flash, shared with the police row (src/police/police.js)
 let flashEl = null;
-export function popPips(pips, from, to, color) {
-  for (let i = Math.max(0, from); i < to; i++) { const p = pips[i]; if (!p) continue; p.classList.remove('pd-pop'); void p.offsetWidth; p.classList.add('pd-pop'); }
+export function popPips(pips, from, to, color) {   // one forced reflow for all the pips and the flash (each had its own: 10 to 50 ms at a 4x CPU slowdown with the HUD's :has() rules)
   if (!flashEl) { flashEl = document.createElement('div'); flashEl.id = 'pd-pips-flash'; document.body.appendChild(flashEl); }
-  flashEl.style.boxShadow = `inset 0 0 70px 14px ${color}`; flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on');
+  for (let i = Math.max(0, from); i < to; i++) { const p = pips[i]; if (p) p.classList.remove('pd-pop'); }
+  flashEl.style.boxShadow = `inset 0 0 70px 14px ${color}`; flashEl.classList.remove('on');
+  void flashEl.offsetWidth;
+  for (let i = Math.max(0, from); i < to; i++) { const p = pips[i]; if (p) p.classList.add('pd-pop'); }
+  flashEl.classList.add('on');
 }
 export function createDangerHud(car) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
