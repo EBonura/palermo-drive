@@ -6,7 +6,8 @@ import { SIGN_CATALOG, resolveSign } from './catalog.js';
 import { createSignAtlas } from './graphics.js';
 import { createSignBoardGeometry, createSignMaterial } from './geometry.js';
 import { MARKING_CATALOG, createMarkingGeometries, generateMarkingBatches } from './markings.js';
-import { parkingBays, parkingLotBays, parkingPaint } from './parking.js';
+import { parkingBays, parkingLotBays, parkingPaintIter } from './parking.js';
+import { sliceOver } from '../core/slice.js';
 import { controlPaint, cyclePathPaint, hasCrossingConflict, lanePaint } from './controls.js';
 import { topY } from '../roads/bridges.js';
 import { inPoly } from '../core/core.js';
@@ -145,8 +146,16 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     return entries;
   }
 
-  function buildTile(tile) {
-    if (disposed || !tile?.data || tiles.has(tile.k)) return;
+  // The tile's signage is built a slice at a time as a task of the streamer (the 'full' hook returns the generator, src/city/world.js emit): a busy tile took 1.1 s in one go at a 4x CPU slowdown.
+  // buildTile (for the tools) runs the same steps to the end at once. A drop while it runs cancels it.
+  const building = new Map();
+  function buildTile(tile) { const g = buildTileIter(tile, null); while (!g.next().done); }
+  function* buildTileIter(tile, over) {
+    if (disposed || !tile?.data || tiles.has(tile.k) || building.has(tile.k)) return;
+    const job = { cancel: false }; building.set(tile.k, job);
+    try { yield* buildTileSteps(tile, over, job); } finally { if (building.get(tile.k) === job) building.delete(tile.k); }
+  }
+  function* buildTileSteps(tile, over, job) {
     const entries = vertical ? tileEntries(tile) : [];
     const data = tile.data.signage;
     const parking = bays ? parkingBays(data?.bays) : [];
@@ -169,7 +178,8 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     const bayY = world.parkingSurfaceAt
       ? (x, z) => world.parkingSurfaceAt(x, z) ? groundY(x, z) + 0.029 : NaN
       : sampleY;
-    const paint = parkingPaint(parking, bayY, (x, z) => raisedMask(x, z) || (world.asphaltAt ? !world.asphaltAt(x, z) : false));
+    const paint = yield* parkingPaintIter(parking, bayY, (x, z) => raisedMask(x, z) || (world.asphaltAt ? !world.asphaltAt(x, z) : false), over);
+    if (job.cancel) return;
     const conflicts = controlPoints.length || lanePoints.length || cycleRoads.length ? (tile.data.props?.items || [])
       .filter(prop => prop.k === 'crossing' || prop.k === 'signal')
       .concat(data?.crossings || [], tile.sideZebras || []) : [];
@@ -217,6 +227,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
   }
 
   function dropTile(tile) {
+    const job = building.get(tile?.k); if (job) job.cancel = true;
     const batch = tiles.get(tile?.k);
     if (!batch) return;
     tiles.delete(tile.k); stats.tiles = tiles.size; stats.placed -= batch.count;
@@ -305,7 +316,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     update(); statsTimer = setInterval(update, 1000);
   }
 
-  const unsubscribe = world.onTile((kind, tile) => kind === 'full' ? buildTile(tile) : dropTile(tile));
+  const unsubscribe = world.onTile((kind, tile) => kind === 'full' ? buildTileIter(tile, sliceOver) : dropTile(tile));   // (a generator the streamer steps)
   makePreview(car);
   setStatsPanel();
 

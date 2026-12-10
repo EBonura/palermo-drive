@@ -102,9 +102,9 @@ export const treeWind = { value: 0 };
 export function treeDetail(mat, strength = 0.85) {
   const t = detailTexture(); if (!t) return mat;
   const la = leafAtlas(); if (la) { mat.map = la; mat.alphaTest = 0.5; }
-  mat.onBeforeCompile = sh => {
-    sh.uniforms.tDetail = { value: t }; sh.uniforms.uDetail = { value: strength }; sh.uniforms.uWind = treeWind; sh.uniforms.uFocus = FOCUS;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTP; uniform float uWind;')
+  mat.onBeforeCompile = function (sh) {
+    sh.uniforms.tDetail = { value: t }; sh.uniforms.uDetail = { value: strength }; sh.uniforms.uWind = treeWind; sh.uniforms.uFocus = FOCUS; sh.uniforms.uLodA = (this.userData.lodA ||= { value: 1 });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTP; uniform float uWind; ')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       {   // wind: the whole crown sways with height (a slow swing, its phase from where the tree stands), the leaf cards (uv outside the opaque cell) flutter a little faster
         vec3 o0 = vec3(0.0);
@@ -123,7 +123,7 @@ export function treeDetail(mat, strength = 0.85) {
         tw = instanceMatrix * tw;
       #endif
       vTP = (modelMatrix * tw).xyz;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTP; uniform sampler2D tDetail; uniform float uDetail; uniform vec3 uFocus;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTP; uniform float uLodA; uniform sampler2D tDetail; uniform float uDetail; uniform vec3 uFocus;')
       .replace('#include <map_fragment>', `#include <map_fragment>
       #ifdef USE_MAP
       {   // keep the cut-out leaves from thinning into nothing far away (the mipmaps average the alpha down): scale the alpha up with the mip level, then sharpen the edge to about one pixel
@@ -139,6 +139,7 @@ export function treeDetail(mat, strength = 0.85) {
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
         float keep = smoothstep(3.5, 8.0, distance(vTP, cameraPosition));   // right at the lens
+        keep = min(keep, uLodA);   // a level of detail that is fading in (src/props/props.js): dithered in over a few tenths of a second, never by distance, so a parked camera sees it still
         if (uFocus.y > -1e4) {   // between the camera and the lapa
           vec3 ab = uFocus - cameraPosition; float l2 = max(dot(ab, ab), 1e-3), tt = dot(vTP - cameraPosition, ab) / l2;
           if (tt > 0.0 && tt < 0.92) keep = min(keep, smoothstep(1.4, 3.2, distance(vTP, cameraPosition + ab * tt)));

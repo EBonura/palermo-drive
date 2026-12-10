@@ -174,11 +174,18 @@ function reservedLabel(vertices, bay, label, surfaceY) {
 // offRoad(x, z): true off the carriageway (a pavement, a kerb). A paid kerb bay leaves its kerb side unpainted, as the strisce blu of the photos do (Via Liberta,
 // Via Sammartino): the line along the lane and the ticks between the bays, nothing along the kerb itself. The blue is 12 cm wide, the white and yellow 9 cm.
 export function parkingPaint(bays = [], surfaceY, offRoad = null) {
+  const g = parkingPaintIter(bays, surfaceY, offRoad, null); let r;
+  while (!(r = g.next()).done);
+  return r.value;
+}
+// The same, as a generator for the streamer (src/city/world.js): over() says the slice of this frame is spent, and it yields between two bays (each reads the street surfaces of the tile)
+export function* parkingPaintIter(bays = [], surfaceY, offRoad = null, over = null) {
   const result = new Map();
   const edges = new Set();
   const pointKey = (x, z) => `${Math.round(x * 1000)},${Math.round(z * 1000)}`;
   let count = 0, official = 0;
   for (const bay of bays || []) {
+    if (over && over()) yield;
     if (!bay.color) continue;
     if (bay.provenance === 'inferred' && !parkingBayFits(bay, (x, z) => Number.isFinite(surfaceY(x, z)))) continue;
     let vertices = result.get(bay.color);

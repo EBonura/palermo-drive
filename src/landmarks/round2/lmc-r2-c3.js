@@ -40,7 +40,7 @@
 //  railing along the street, the banner's lettering, the plain wall between the tower and the apses. Not verified: every other face (plain), the roofs. The Commons pictures titled with this palace's name that
 //  show a garden court belong to the monastery next door and were not used.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, cone, sphere, extrude, prism, part, panel, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, pairsOf, groundRange, gable, pyramid, rail, RNG } from '../lmc-kit.js';
+import { palm, PI, bx, box, cyl, cone, sphere, extrude, prism, part, panel, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, pairsOf, groundRange, gable, pyramid, rail, RNG } from '../lmc-kit.js';
 
 // ---- shared helpers
 const B = (M, x0, x1, y0, y1, z0, z1, c, o) => bx('flat', M, x0, x1, y0, y1, z0, z1, { c, noao: true, ...o });
@@ -639,7 +639,7 @@ function buildChiostro() {
     hedge(near, far, far - 0.28, far + 0.28); hedge(far - 0.28, far + 0.28, near, far);
     cyl('flat', 1.7, 1.8, 0.4, 10, { M: G, p: [sx * 10.5, 0.03, sz * 10.5], open: true, c: '#506a34', noao: true });
   }
-  const palmAt = (x, z, h) => { cyl('flat', 0.17, 0.26, h, 6, { M: G, p: [x, 0.05, z], c: '#7a6248', noao: true }); for (let i = 0; i < 7; i++) { const a = i / 7 * 2 * PI; box('flat', 2.2, 0.07, 0.5, { M: G, p: [x + Math.cos(a) * 0.9, h - 0.1, z - Math.sin(a) * 0.9], ry: a, rz: -0.35, c: '#4f7434', noao: true }); } sphere('flat', 0.45, { M: G, p: [x, h + 0.1, z], seg: 6, c: '#42662c', noao: true }); };
+  const palmAt = (x, z, h) => { const e = G.elements; palm(e[0] * x + e[8] * z + e[12], e[13] + 0.05, e[2] * x + e[10] * z + e[14], h, { r: x }); };
   palmAt(-0.6, 0.4, 2.6); palmAt(0.9, -0.7, 1.7); palmAt(-10.5, 10.5, 3.4);
   for (const [x, z, r, col] of [[10.5, -10.5, 1.9, '#8a9a7a'], [10.5, 10.5, 1.4, '#58742f']]) { cyl('flat', 0.2, 0.32, 1.7, 5, { M: G, p: [x, 0.05, z], c: '#6a543e', noao: true }); sphere('flat', r, { M: G, p: [x, 2.7, z], seg: 7, ky: 0.8, c: col, noao: true }); }
   // the fountain court in the south west corner: two more arcades, a flat top, the basin and its column

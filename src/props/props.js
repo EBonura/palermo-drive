@@ -62,6 +62,10 @@ const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes
 
 const TAU = Math.PI * 2;
 const C = h => new THREE.Color(h);
+const LOD_D = 40;
+const LOD_FADE = 8;   // m: hysteresis of a level of a tree (once on it stays on this much past its edge), and LOD_RAMP s: the time a level takes to dither in
+const LOD_RAMP = 0.4;
+const LOD_D2 = 140;   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
 const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 // ------------------------------------------------------------------ geometry builder
@@ -416,7 +420,7 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   const LO_SRC = { palm_fan_a: 'palm_fan_a', palm_fan_b: 'palm_fan_b', palm_fan_c: 'palm_fan_c', palm_date_a: 'palm_date_a', palm_date_b: 'palm_date_b', ficus: 'ficus', orange: 'orange', tree: 'tree', pine: 'stone', pine_b: 'stone_b',
     plane_bare: 'plane_bare', plane_bare_b: 'plane_bare_b', holm: 'holm', holm_b: 'holm_b', plane: 'plane', plane_b: 'plane_b', jacaranda: 'jacaranda', aleppo: 'aleppo', shrub: 'oleander', macchia: 'macchia' };
   for (const [n, src] of Object.entries(LO_SRC)) if (MODELS[n]) MODELS[n].lo = treeGeo(src, true);   // (src/props/treegeo.js: leaf cards round dark cores, like the trees)
-  for (const [n, src] of Object.entries(LO_SRC)) if (MODELS[n] && !/^palm/.test(n)) MODELS[n].lo2 = treeGeo(src, 2);   // the very far versions for cells beyond LOD_D2; the palms' far fronds are already as few as they can be
+  for (const [n, src] of Object.entries(LO_SRC)) if (MODELS[n] && !/^palm/.test(n)) MODELS[n].lo2 = treeGeo(src, 2);
 }
 
 // Market stall: table, crates of produce, square umbrella, tilted canopy; front is +z
@@ -1824,6 +1828,19 @@ function* generate(S, BUD) {
     if (sp) colls.push({ model, key, i: e.m.length / 5 - 1, x, y, z, rot, s, sp, st: 0, im: null, circ: sp.c, x0: x, z0: z, y0: y, rot0: rot, slot });
   }
 
+  // The woods of the forest tiles (src/city/world.js buildTrees decides where they stand): the same species models, the same three levels as every other tree. Not collidable, no random numbers taken.
+  if (S.woods) {
+    const MODEL = ['aleppo', 'pine', 'holm', 'holm_b', 'palm_fan_c', 'palm_fan_a', 'palm_fan_b', 'palm_date_b'], W = S.woods;
+    for (let i = 0; i < W.length; i += 9) {
+      let model = MODEL[W[i]]; const x = W[i + 1], z = W[i + 3];
+      if (model === 'pine' && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) model = 'pine_b';
+      const b = (buckets[model] ||= new Map()), cell = CELL_OF[model] || S.cell, key = Math.floor(x / cell) * 4096 + Math.floor(z / cell);
+      let e = b.get(key); if (!e) b.set(key, e = { m: [], c: [] });
+      e.m.push(x, W[i + 2], z, W[i + 4], W[i + 5]); e.c.push(W[i + 6], W[i + 7], W[i + 8]);
+      stats[model] = (stats[model] || 0) + 1;
+      if ((i % 900) === 0 && BUD.over()) yield;
+    }
+  }
   const bl = S.idx.bl, own = bl.slice(0, S.ownCount), inB = S.idx.inB, nearWall = S.idx.nearWall;
   // a 2D plant (SPRITES): k scales its size, t1..t3 (0..1) vary its colour a little, warmer or greener or paler
   // the sea and its beaches: nothing of the lots grows there (the sea floor is ground too, to the generator: weeds and scrub stood out of the water off the Arenella).
@@ -4015,8 +4032,6 @@ const FAR = { bag_pile3: 180, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 4
   shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
 // distance (m, from the camera to a cell's culling sphere) beyond which the trees and bushes of a cell are drawn in their far versions: in practice the cell you are in and the ones you touch keep the full ones
-const LOD_D = 40;
-const LOD_D2 = 140;   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
 const WHITE_IC = new THREE.Color(1, 1, 1);
 let ZEBRA_MAT = null, PANEL_MAT = null;
 const zebraMat = () => ZEBRA_MAT ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
@@ -4032,6 +4047,25 @@ const panelMat = () => {
 const PDEN = 0.8, PFAR = 0.85, PBUD = 3;
 const PBUD_HURRY = 12;   // the build budget while the start transition is up (world.hurry): nobody sees the frame, and the trees round the start must stand before it lifts
 const NEAR_PROPS = 150;  // m: a full tile this close to the focus holds the start transition (and any cover out of the title) until its props are built (src/city/world.js visiblePending)
+
+
+// The levels of a tree cell (full, lo, lo2: the meshes of u.sib) change by distance with a margin (LOD_FADE) so a camera that hovers on an edge does not flicker, and the one that comes in is
+// dithered in over LOD_RAMP seconds (its material is a clone with its own uLodA while it fades, src/props/tree-detail.js) while the one that goes out stays solid until it is done: a parked camera never sees
+// a half faded tree.
+let lodT = 0;
+function lodStep(im, u, d, R, dt) {
+  const hy = u.want ? LOD_FADE : 0, w = d < u.maxd + hy && !(u.far0 ? d + 2 * R < u.mind - hy : d < u.mind - hy);
+  u.want = w;
+  let hold = false;
+  if (w) { if (u.a < 1) { u.a = Math.min(1, u.a + dt / LOD_RAMP); lodSet(im, u); } }
+  else { for (const s of u.sib) if (s !== im && s.userData.want && s.userData.a < 1) hold = true; if (!hold && u.a !== 0.001) { u.a = 0.001; if (u.base) { im.material.dispose(); im.material = u.base; u.base = null; } } }
+  im.visible = w || hold;
+}
+function lodSet(im, u) {
+  if (u.a >= 1) { if (u.base) { im.material.dispose(); im.material = u.base; u.base = null; } return; }
+  if (!u.base) { u.base = im.material; const c = u.base.clone(); c.onBeforeCompile = u.base.onBeforeCompile; c.customProgramCacheKey = u.base.customProgramCacheKey; c.userData = { lodA: { value: u.a } }; im.material = c; }
+  im.material.userData.lodA.value = u.a;
+}
 
 // Turns the generated buckets into InstancedMeshes (one per model and 250 m cell) under `parent`.
 function* instantiate(res, parent, BUD) {
@@ -4064,13 +4098,13 @@ function* instantiate(res, parent, BUD) {
       if (M.lo) {   // level of detail: the far version shares the instances (matrices, colours, culling sphere: a felled tree falls in both) and takes over beyond LOD_D
         const lo = new THREE.InstancedMesh(M.lo, im.material, n); lo.name = im.name + '_lo'; lo.matrixAutoUpdate = false;
         lo.instanceMatrix = im.instanceMatrix; lo.instanceColor = im.instanceColor; lo.boundingSphere = im.boundingSphere;
-        lo.castShadow = im.castShadow; lo.receiveShadow = true; lo.userData.kind = name; lo.userData.maxd = im.userData.maxd; lo.userData.mind = LOD_D; if (im.userData.shadowd) lo.userData.shadowd = im.userData.shadowd;
-        im.userData.maxd = Math.min(im.userData.maxd, LOD_D);
+        lo.castShadow = im.castShadow; lo.receiveShadow = true; lo.userData.kind = name; lo.userData.maxd = im.userData.maxd; lo.userData.mind = LOD_D; lo.userData.far0 = true; lo.userData.a = 1; lo.userData.sib = (im.userData.sib ||= [im]); lo.userData.sib.push(lo); if (im.userData.shadowd) lo.userData.shadowd = im.userData.shadowd;
+        im.userData.maxd = Math.min(im.userData.maxd, LOD_D); im.userData.far0 = false; im.userData.a = 1;
         meshes.push(lo); parent.add(lo);
         if (M.lo2) {   // the very far version: same instances again, from LOD_D2 out
           const lo2 = new THREE.InstancedMesh(M.lo2, im.material, n); lo2.name = im.name + '_lo2'; lo2.matrixAutoUpdate = false;
           lo2.instanceMatrix = im.instanceMatrix; lo2.instanceColor = im.instanceColor; lo2.boundingSphere = im.boundingSphere;
-          lo2.castShadow = im.castShadow; lo2.receiveShadow = true; lo2.userData.kind = name; lo2.userData.maxd = lo.userData.maxd; lo2.userData.mind = LOD_D2; if (im.userData.shadowd) lo2.userData.shadowd = im.userData.shadowd;
+          lo2.castShadow = im.castShadow; lo2.receiveShadow = true; lo2.userData.kind = name; lo2.userData.maxd = lo.userData.maxd; lo2.userData.mind = LOD_D2; lo2.userData.far0 = true; lo2.userData.a = 1; lo2.userData.sib = im.userData.sib; im.userData.sib.push(lo2); if (im.userData.shadowd) lo2.userData.shadowd = im.userData.shadowd;
           lo.userData.maxd = Math.min(lo.userData.maxd, LOD_D2);
           meshes.push(lo2); parent.add(lo2);
         }
@@ -4152,7 +4186,7 @@ export function buildProps(ctx) {
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/roads/streets.js sideZebrasIter, made with the tile's paint)
       roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], raised: (st.raised || []).concat(st.median || []), green: (st.green || []).concat(st.verge || []),
       sand: sandRings(d),
-      fences: placeWalls(d.fences || [], d) || [], areas: d.areas || [], den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
+      fences: placeWalls(d.fences || [], d) || [], woods: t.woodTrees || null, areas: d.areas || [], den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
     };
   }
 
@@ -4244,8 +4278,10 @@ export function buildProps(ctx) {
     if (camera.userData.cockpitMirror) { prev.call(this, r, sc, camera, ...rest); return; }
     camera.getWorldPosition(cp);
     pump(performance.now());
+    const tnow = performance.now(), dtl = Math.min(0.1, (tnow - lodT) / 1000); lodT = tnow;
     // [perf pass] sqrt instead of Math.hypot: hypot boxed a heap number per cell mesh per frame
-    for (let i = 0; i < cull.length; i++) { const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; im.visible = d < im.userData.maxd && !(d < im.userData.mind); if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
+    for (let i = 0; i < cull.length; i++) { const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; const u = im.userData;
+      if (u.sib) lodStep(im, u, d, b.radius, dtl); else im.visible = d < u.maxd && !(d < u.mind); if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };

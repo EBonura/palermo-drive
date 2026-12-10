@@ -25,8 +25,6 @@ import { slice, sliceOver } from '../core/slice.js';
 import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from '../buildings/buildings.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { ROOFS as ROOF_ON } from '../buildings/roofs.js';   // [rooftops] far tiles: the old town's roofs are coppi too
-import { treeGeo as makeTreeGeo } from '../props/treegeo.js';
-import { treeDetail } from '../props/tree-detail.js';
 import { buildFarTrees } from '../props/treefar.js';   // the far level of the trees, made with a tile's low detail
 import { createFarCity } from './context.js';
 import { createHills } from './hills.js';   // finer far mesh for the hill tiles (assets/world/hills.bin)
@@ -60,7 +58,7 @@ const CFG = {
   hyst: 120,
   triCap: +Q.get("tricap") || 1.2e6,
   fullShare: +Q.get('fullshare') || 0.4,    // the share of triCap kept for full detail ahead of the car before the low detail ring is granted (updateWanted)
-  conc: 3,
+  conc: 3, concBase: 3, concFast: 5,
   budgetMs: +Q.get('wbudget') || 2,
   sliceMs: +Q.get('wslice') || 1.5,       // one build step (src/core/slice.js)
   loadMs: +Q.get('wload') || 40,         // ...and while the first loading screen is up (world.hurry === 2): nothing moves behind it, so a frame can be long
@@ -320,7 +318,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // per-tile hooks for the modules that live on full-detail tiles (traffic, pedestrians, props, road wear, minimap):
   // fn('full', t) once a tile is at full detail (t.i, t.j, t.k, t.data), fn('drop', t) just before it leaves full detail
   const tileFns = new Set(), fullSet = new Set();
-  const emit = (kind, t) => { if (kind === 'full') { if (fullSet.has(t)) return; fullSet.add(t); } else if (!fullSet.delete(t)) return; for (const f of tileFns) { try { f(kind, t); } catch (e) { console.error('[world] tile hook', e); } } };
+  // a tile hook may return a generator (src/signage/engine.js): the streamer steps it as a task of its own, a slice a frame, behind the tile's own work
+  const runHook = (f, kind, t) => { try { const r = f(kind, t); if (r && typeof r.next === 'function') tasks.push({ t: { pd: t.pd || 0 }, gen: r, wait: null, name: 'hook:' + kind + ':' + t.id }); } catch (e) { console.error('[world] tile hook', e); } };
+  const emit = (kind, t) => { if (kind === 'full') { if (fullSet.has(t)) return; fullSet.add(t); } else if (!fullSet.delete(t)) return; for (const f of tileFns) runHook(f, kind, t); };
   let CITY = [];
   import('../landmarks/landmarks-city.js').then(m => { CITY = m.CITY_LANDMARKS || []; PAVEZ = CITY.flatMap(l => (l.pave || []).map(pts => { const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]); return { pts, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })); }).catch(e => console.warn('city landmarks', e));
   let PAVEZ = [];   // ground polygons the landmarks ask to have paved (their `pave` lists)
@@ -1243,7 +1243,6 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // ---------- trees: cheap instanced pines in forest areas, a few in parks (full-detail tiles only) ----------
   // n4: the woods are Aleppo pines (light olive, irregular) with stone pines (dark umbrellas) among them, mostly in the Favorita and at Mondello (src/props/treegeo.js); one instanced mesh each
   const STONE_SHARE = { favorita: 0.22, mondello: 0.4, valdesi: 0.4, lido: 0.4, sferra: 0.25 }, HOLM_SHARE = { favorita: 0.45 };   // the Favorita is mostly holm oak and the other dark broadleaves, with stone and Aleppo pines among them (src/props/species.js MIX.favorita)
-  const treeMat = treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));   // (the leaf sprays of src/props/treegeo.js are open sheets)
   // The wood rule below measures a park by its polygon as cut to the tile, so any park that fills a whole tile reads as 400 m across and was planted with the cheap pines (the flat-crowned aleppo and stone pine
   // shapes of the woods) on top of the species trees of src/props/props.js: the campus park of the university (tile -4_3: umbrella slabs among the new leafy trees) and the park of Mezzomonreale (-6_3). Parks of the
   // town keep only the trees of src/props/props.js. (The other seven tiles the rule catches are the Favorita and its edge, where a wood is what stands.)
@@ -1307,17 +1306,18 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
     }
     if (!nTrees()) return null;
-    const g = new THREE.Group(); g.userData.tris = 0;
-    for (const [name, ms, cs, road] of [['aleppo_lo', mats, cols], ['stone_lo', smats, scols], ['holm_lo', hmats, hcols], ['aleppo', ...rows.aleppo, 1], ['stone', ...rows.stone, 1], ['holm', ...rows.holm, 1], ['holm_b', ...rows.holm_b, 1]]) {   // the woods in the cheaper shapes, the trees along the roads in the full ones
-      if (!ms.length) continue;
-      const geo = makeTreeGeo(name), mesh = new THREE.InstancedMesh(geo, treeMat, ms.length); if (road) mesh.castShadow = mesh.receiveShadow = true;   // the trees along the roads shade them (the woods behind do not cast: that is a lot of triangles for a shadow nobody sees)
-      for (let i = 0; i < ms.length; i++) { mesh.setMatrixAt(i, ms[i]); mesh.setColorAt(i, cs[i]); if (sliceOver()) yield; }
-      mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; mesh.name = (road ? 'roadtrees_' : 'trees_') + name;
-      if (mesh.computeBoundingSphere) mesh.computeBoundingSphere(); else mesh.frustumCulled = false;
-      g.add(mesh); g.userData.tris += ms.length * geo.attributes.position.count / 3;
-      yield;
+    // The woods are drawn by the props job of the tile (src/props/props.js), with the species shapes and the three levels every other tree has: this only decides where they stand.
+    // t.woodTrees: nine numbers a tree: species (0 Aleppo pine, 1 stone pine, 2 holm oak, 3 holm oak b), x, y, z, yaw, scale, tint r, g, b
+    const out = [], dq = new THREE.Quaternion(), dp = new THREE.Vector3(), ds = new THREE.Vector3();
+    for (const [kind, ms, cs] of [[0, mats, cols], [1, smats, scols], [2, hmats, hcols], [0, rows.aleppo[0], rows.aleppo[1]], [1, rows.stone[0], rows.stone[1]], [2, rows.holm[0], rows.holm[1]], [3, rows.holm_b[0], rows.holm_b[1]]]) {
+      for (let i = 0; i < ms.length; i++) {
+        ms[i].decompose(dp, dq, ds);
+        out.push(kind, dp.x, dp.y, dp.z, 2 * Math.atan2(dq.y, dq.w), ds.x, cs[i].r, cs[i].g, cs[i].b);
+        if (sliceOver()) yield;
+      }
     }
-    return g;
+    t.woodTrees = Float32Array.from(out);
+    return null;
   }
 
   // ---------- fetching ----------
@@ -1546,31 +1546,42 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'tram'; { const tg = buildTram(t.data.tram, t.k); if (tg) yield* place(t, 'tram', tg); }
     t.stage = 'tracks'; { const tr = yield* buildTracks(t); if (tr) yield* place(t, 'tracks', tr); }
     if (t.want < 2) return;
-    t.stage = 'trees'; { const tg = yield* buildTrees(t); if (tg) yield* place(t, 'trees', tg); }
+    t.woodTrees = null; t.stage = 'trees'; { const tg = yield* buildTrees(t); if (tg) yield* place(t, 'trees', tg); }
     if (t.want < 2) return;
     t.stage = 'bldFull'; const bg = new THREE.Group(), lms = cityIn(t);
     const occ = hooks.occ?.begin(t);   // the lean renderer: the building solids of this tile become its occluder grid (src/render/engine-lean.js)
     const tctx = lms.length || occ ? { ...ctx, skip: new Set([...ctx.skip, ...lms.flatMap(l => l.skipIds || [])]), onSolid: occ?.add } : ctx;
-    yield* buildBuildingsIter(tctx, t.data, bg);
+    t.stage = 'bldFull:iter'; yield* buildBuildingsIter(tctx, t.data, bg);
+    t.stage = 'bldFull:canopy';
     if (typeof location !== 'undefined' && location.search.includes('canopies')) try { const cg = buildCanopies(t.data.canopies, t.data.roads); if (cg) bg.add(cg); } catch (e) { console.error('[world] canopies', e); }
-    freeAfterUpload(bg);   // (the landmark models added next keep their arrays: src/player/camera-clear.js reads them)
-    for (const l of lms) { // landmark models standing in for those generic buildings
+    t.stage = 'bldFull:free'; freeAfterUpload(bg);   // (the landmark models added next keep their arrays: src/player/camera-clear.js reads them)
+    t.stage = 'bldFull:lm'; for (const l of lms) { // landmark models standing in for those generic buildings
       // a model reads the ground under its whole footprint: wait (8 s at most) for the tiles round it that are on their way, so it stands on the streamed ground and not on the far grid
       for (let t0 = performance.now(); t.want >= 2 && performance.now() - t0 < 8000 && lmNeighboursPending(l);) yield new Promise(r => setTimeout(r, 200));
-      try { const o = buildLater(() => l.build(ctx)); if (o) { bg.add(o); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/render/engine-lean.js)
+      try { const lt0 = performance.now(); const o = buildLater(() => l.build(ctx)); (stat.lm = stat.lm || []).push([l.name, +(performance.now() - lt0).toFixed(1)]); if (o) { bg.add(o); if (o.userData.palms) { const pl = o.userData.palms, n = pl.length / 5; let cx = 0, cz = 0; for (let i = 0; i < pl.length; i += 5) { cx += pl[i] / n; cz += pl[i + 2] / n; } let rr = 0; for (let i = 0; i < pl.length; i += 5) rr = Math.max(rr, Math.hypot(pl[i] - cx, pl[i + 2] - cz)); (stat.palms ||= []).push([l.name, n, Math.round(cx), Math.round(cz), Math.ceil(rr), Array.from(pl).filter((v, k) => k % 5 === 0 || k % 5 === 2)]); } if (o.userData.palms) t.woodTrees = t.woodTrees ? Float32Array.from([...t.woodTrees, ...palmRows(o.userData.palms)]) : Float32Array.from(palmRows(o.userData.palms)); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/render/engine-lean.js)
     }
-    while (finishNext()) if (sliceOver()) yield;   // the models' textures and welds, one at a time (src/landmarks/lmc-kit.js): all done before they go into the scene
+    t.stage = 'bldFull:finish'; while (finishNext()) if (sliceOver()) yield;   // the models' textures and welds, one at a time (src/landmarks/lmc-kit.js): all done before they go into the scene
     if (t.want < 2) { disposeObj(bg); return; }
-    yield* place(t, 'bldFull', bg);
+    t.stage = 'bldFull:place'; yield* place(t, 'bldFull', bg);
     setPart(t, 'bldLow', null);
     t.lod = 2;
     onTileFull(t.k); emit('full', t);
     if (occ) hooks.occ.end(t, occ);
   }
+  // the palms a landmark model asks for (x, y, z, trunk height, yaw) as tree rows of t.woodTrees: species 4 to 7 are the fan palm c, a, b and the date palm b, by trunk height and where it stands
+  function palmRows(p) {
+    const out = [];
+    for (let i = 0; i < p.length; i += 5) {
+      const h = p[i + 3], u = Math.abs(Math.sin(p[i] * 12.9898 + p[i + 2] * 78.233) * 43758.5453) % 1, date = u < 0.35 && h >= 6 && h <= 9.5;   // (a date palm is thick and short: only for a short palm, or a tall one would be a fat bare trunk)
+      const sp = date ? 7 : h < 8 ? 4 : h < 11 ? 5 : 6, nat = date ? 7.5 : h < 8 ? 6.5 : h < 11 ? 9 : 13;
+      out.push(sp, p[i], p[i + 1], p[i + 2], p[i + 4], h / nat, 1, 1, 1);
+    }
+    return out;
+  }
   function* downgrade(t) {
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
-    setPart(t, 'bldFull', null); setPart(t, 'quays', null); disposeQuayMeshes(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); setPart(t, 'trees', null);
+    setPart(t, 'bldFull', null); setPart(t, 'quays', null); disposeQuayMeshes(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); t.woodTrees = null;
     unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false; t.treesReal = false;   // (the props of the tile go with the drop event: its blobs come back)
     if (t.lod === 2 || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
       if (yield* ensureData(t)) {
@@ -1621,6 +1632,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // nearest first, while the budget lasts; (3) full detail goes to the nearest tiles of the full ring, nearest first, until the next one
   // does not fit. Tiles that already have a level get 8 % of slack, so the estimate shifting as real triangle counts come in does not
   // make them flap. The far boxes outside the list count against the budget too (the ring that is not in the list, within the fog).
+  const LOW_BEHIND = 650;   // m: low detail within this of the car is not given up for the sake of what is ahead
   function updateWanted(fx, fz) {
     const R = Math.ceil((CFG.rLow + CFG.hyst) / T) + 1, ci = Math.floor(fx / T), cj = Math.floor(fz / T);
     const list = [];
@@ -1637,11 +1649,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // Heading and speed: full detail is asked for by distance as the car will meet it, not by plain distance. A tile behind the car counts up to three times as far at speed,
     // a tile ahead up to a quarter nearer, so the budget goes to the road in front and the tiles behind give theirs up (the guard ring keeps the ones close round the car).
     const sp = Math.hypot(vel.x, vel.z), sf = world.overview ? 0 : smooth(6, 22, sp), hx = sp > 0.5 ? vel.x / sp : 0, hz = sp > 0.5 ? vel.z / sp : 0;
+    CFG.conc = sf > 0.5 ? CFG.concFast : CFG.concBase;   // more tiles in flight at once while the road is coming fast
     let est = 0;
     for (const t of list) {
       inKeys.add(t.k); t.want = 0;
       let key = t.d, lkey = t.d;
-      if (sf > 0) { const cx = (t.i + 0.5) * T - fx, cz = (t.j + 0.5) * T - fz, a = (cx * hx + cz * hz) / (Math.hypot(cx, cz) + 1); key = t.d * (1 + (a < 0 ? -2 * sf * a : -0.25 * sf * a)); lkey = t.d * (1 + (a < 0 ? -1.5 * sf * a : 0)); }   // (lkey: the low ring behind the car shrinks as well, its triangles go ahead)
+      if (sf > 0) {
+        const cx = (t.i + 0.5) * T - fx, cz = (t.j + 0.5) * T - fz, a = (cx * hx + cz * hz) / (Math.hypot(cx, cz) + 1);
+        const dl = rectDist(fx + hx * sp * 1.5 * sf, fz + hz * sp * 1.5 * sf, t);   // distance from where the car will be in a second and a half at this speed: the road ahead comes first in every queue (the fetches, the builds)
+        key = dl * (1 + (a < 0 ? -2 * sf * a : -0.25 * sf * a)); lkey = t.d < LOW_BEHIND ? t.d : t.d * (1 + (a < 0 ? -1.5 * sf * a : 0));   // (a minimal low ring stays round the car, so a U-turn is not into far boxes)
+      }   // (lkey: the low ring behind the car shrinks as well, its triangles go ahead)
       t.key = key; t.lkey = lkey;
       t.dw = key < rFull + (t.lod === 2 ? CFG.hyst : 0) ? 2 : t.d < CFG.rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
       est += estimate(t, 0);
@@ -1757,7 +1774,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (t.top < 0) t.top = Math.max(farM(t.cx, t.cz), farM(t.cx - 250, t.cz - 250), farM(t.cx + 250, t.cz - 250), farM(t.cx - 250, t.cz + 250), farM(t.cx + 250, t.cz + 250)) + 80;
       t.d = rectDist(focus.x, focus.z, t);
       t.vis = t.d < CFG.viewNear || seenBox(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, t.top);
-      t.pd = t.vis ? t.d : t.d + 1e4;
+      const pk = t.key !== undefined && !t.dead ? t.key : t.d;   // (updateWanted's key: distance ahead of the car by heading and speed)
+      t.pd = t.vis ? pk : pk + 1e4;
     }
     if (farTask && !farTask.done) farTask.t.pd = farMissing > 0 ? 4e3 : 5e4; // the far chunks in view go before the tiles out of view
   }
@@ -1793,7 +1811,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         let r;
         const s0 = performance.now(); slice.t0 = s0; slice.ms = world.hurry ? budget : CFG.sliceMs;
         try { r = k.gen.next(); } catch (e) { console.error('[world] task', k.name, e); r = { done: true }; if (k.t.id) { k.t.failed = true; k.t.want = 0; } }
-        { const dtm = performance.now() - s0; if (dtm > 6 && k.t.id) { (stat.slow = stat.slow || []).push([+dtm.toFixed(1), k.t.id, k.t.stage]); if (stat.slow.length > 40) stat.slow.shift(); } }
+        { const dtm = performance.now() - s0; if (dtm > 6 && (k.t.id || k.name)) { (stat.slow = stat.slow || []).push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); if (stat.slow.length > 40) stat.slow.shift(); const top = stat.slowTop || (stat.slowTop = []); if (dtm > 30 && (top.length < 12 || dtm > top[top.length - 1][0])) { top.push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); top.sort((a, b) => b[0] - a[0]); if (top.length > 12) top.pop(); } } }
         if (r.done) { k.done = true; if (k.t.id) k.t.task = null; break; }
         if (r.value && typeof r.value.then === 'function') { k.wait = r.value; r.value.then(() => { k.wait = null; }, () => { k.wait = null; }); break; }
       }
@@ -1871,7 +1889,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     bind(b) { binding = b; applyAt(); },
     // Move the player somewhere far: stream the destination in first, then place the car (placeAt snaps to the nearest road vertex).
     freeAfterUpload,   // for src/roads/roadwear.js
-    onTile(fn) { tileFns.add(fn); for (const t of fullSet) fn('full', t); return () => tileFns.delete(fn); },
+    onTile(fn) { tileFns.add(fn); for (const t of fullSet) runHook(fn, 'full', t); return () => tileFns.delete(fn); },
     fullTiles() { return [...fullSet]; },
     // Parsed data of tile (i, j) if it is resident or in the parsed-tile LRU (full or low detail), else null. Read-only (minimap).
     // How many in-view tiles and far chunks still need building (markView above); 0 = everything the camera can see is built.

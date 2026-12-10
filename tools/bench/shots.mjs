@@ -12,15 +12,30 @@ const POSES = {
   liberta: 'at=-1660,-3267,0.4726',
   favorita: 'campos=-1000,110,-3650&look=-1750,15,-4300',
   citta: 'campos=-1500,330,-4700&look=0,0,0',
+  politeama: 'at=-760,-1270,0.4',
+  strisce: 'at=-1280,-2540,0.5',
   citta2: 'campos=1500,260,-1200&look=-1000,0,-3500',
+  fav_near: 'campos=-1400,45,-4260&look=-1400,45,-4340',
+  fav_inside: 'campos=-1400,44,-4300&look=-1350,48,-4330',
+  fav_300: 'campos=-1190,65,-4090&look=-1400,42,-4300',
+  fav_1km: 'campos=-700,150,-3550&look=-1400,42,-4300',
+  giardino2: 'campos=-860,19,-1800&look=-830,26,-1830',
+  umbrella: 'campos=-1385,46,-4250&look=-1405,52,-4266',
+  palm_c: 'at=814,-3250,0.5',
+  palm_towns: 'at=7668,4244,0.5',
+  palm_conca: 'at=-4757,-7450,0.5',
+  umbrella2: 'campos=-1450,50,-4267&look=-1405,50,-4267',
+  umbrella3: 'campos=-1500,56,-4267&look=-1405,46,-4267',
+  umbrella300: 'campos=-1230,80,-4090&look=-1405,45,-4267',
+  giardino: 'campos=-830,19,-1830&look=-810,22,-1790',
 };
 const only = arg('pose', ''), srv = await startServer(ROOT), base = `http://127.0.0.1:${srv.port}/`;
-const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] });
+const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', protocolTimeout: 600000, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] });
 for (const [name, q] of Object.entries(POSES)) {
   if (only && only !== name) continue;
   const p = await b.newPage(), errs = [];
   await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
-  p.on('pageerror', e => errs.push(String(e.message).slice(0, 300))); p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 300)); });
+  p.on('pageerror', e => { errs.push(String(e.message).slice(0, 300)); console.log('  [pageerror]', String(e.message).slice(0, 300), String(e.stack || '').slice(0, 300)); }); p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 300)); });
   await p.goto(base + `?help=0&debug&play&p2p=off&clean${phone ? '&gfx=low' : ''}&${q}${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
   await wait(3000);

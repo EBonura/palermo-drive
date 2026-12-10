@@ -71,7 +71,7 @@ function getMat(key) {
   const { noShadow, ...mo } = d.opts;
   return CACHE[key] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo });
 }
-export function begin(baseY = 0) { BINS = {}; TRIS = 0; BASEY = baseY; }
+export function begin(baseY = 0) { BINS = {}; TRIS = 0; BASEY = baseY; PALMS = []; }
 export function setBase(y) { BASEY = y; }
 export function end(name) {
   const g = new THREE.Group(); g.name = name;
@@ -84,6 +84,7 @@ export function end(name) {
     g.add(mesh);
   }
   g.userData.tris = Math.round(TRIS);
+  if (PALMS.length) { g.userData.palms = PALMS; PALMS = []; }
   BINS = {};
   return g;
 }
@@ -442,8 +443,8 @@ export function horse(M, s = 1, o = {}) {
   box(k, 0.1 * s, 0.1 * s, 0.7 * s, { M, p: [0, 0.95 * s, -0.8 * s], rx: 0.9, c, noao: n });
 }
 // palm: slim trunk plus crossed frond cards
-export function palm(x, y, z, h = 9, o = {}) {
-  cyl('trunk', 0.22, 0.32, h, 6, { p: [x, y, z], noao: true });
-  for (let a = 0; a < 3; a++) panel('palm', h * 0.75, h * 0.6, { p: [x, y + h - h * 0.12, z], ry: a * PI / 3 + (o.r || 0), noao: true });
-}
+// A palm in a landmark is not baked into the model any more: it is noted here and leaves with the model's group (userData.palms, nine numbers each: x, y, z, trunk height, yaw), and the tile
+// plants it with the species shapes and the three levels of every other tree (src/city/world.js, src/props/props.js).
+let PALMS = [];
+export function palm(x, y, z, h = 9, o = {}) { PALMS.push(x, y, z, h, o.r || 0); }
 export function ensureTrunk() { defMat('trunk', 32, 32, [1.2, 1.2], (g, w, h) => { g.fillStyle = '#7a6448'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,30,20,.5)'; for (let y = 0; y < h; y += 5) g.fillRect(0, y, w, 1.5); }); }

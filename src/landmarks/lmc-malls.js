@@ -10,7 +10,7 @@
 //     solar canopies; a terracotta paved fan-shaped piazza in front of the east hall.
 // No brands, logos or shop names anywhere (the owner's rule): the shopfronts are plain glass, the tower and the pylons carry no signs.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, lathe, defMat, panel, prism, frame, groundY, initShared, begin, end, gridMesh, RNG, noiseDots } from './lmc-kit.js';
+import { palm, PI, bx, box, cyl, lathe, defMat, panel, prism, frame, groundY, initShared, begin, end, gridMesh, RNG, noiseDots } from './lmc-kit.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
 
 const FP_CONCA = [[-4744.6,-7699.8],[-4757.0,-7629.8],[-4771.9,-7546.0],[-4770.5,-7540.9],[-4774.9,-7540.1],[-4775.2,-7536.2],[-4775.0,-7533.7],[-4770.4,-7534.1],[-4769.5,-7527.4],[-4708.1,-7468.1],[-4712.3,-7465.1],[-4707.7,-7458.3],[-4703.3,-7451.8],[-4698.6,-7455.1],[-4661.0,-7376.8],[-4655.8,-7374.0],[-4658.5,-7369.2],[-4656.2,-7367.6],[-4651.6,-7365.1],[-4648.8,-7370.7],[-4644.5,-7368.4],[-4588.1,-7359.2],[-4533.7,-7350.2],[-4487.5,-7383.9],[-4537.4,-7453.7],[-4592.9,-7414.6],[-4597.1,-7421.1],[-4529.4,-7468.6],[-4631.9,-7617.8],[-4644.3,-7609.1],[-4703.3,-7567.9],[-4707.0,-7574.4],[-4649.3,-7614.1],[-4638.4,-7684.0],[-4666.1,-7688.1],[-4671.4,-7688.9]];
@@ -315,8 +315,7 @@ function buildForum() {
 }
 // a palm: a leaning ringed trunk and a crown of drooping fronds
 function palmTree(x, y, z, h) {
-  cyl('mlPalmTrunk', 0.22, 0.32, h, 7, { p: [x, y, z] });
-  for (let k = 0; k < 9; k++) { const a = k / 9 * 2 * PI + x; const M = frame(x, y + h, z, Math.sin(a), Math.cos(a)); box('mlFrond', 0.9, 0.05, 4.2, { M, p: [0, -0.4, 2], rx: 0.45 }); }
+  palm(x, y, z, h, { r: x });
 }
 
 // ====================================================================================================

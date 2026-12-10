@@ -72,6 +72,21 @@ if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
 if (net !== 'none' && NETS[net]) { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, ...NETS[net] }); }
 // hands off the other systems that could stop the car
 await p.evaluate((route, nitro, overlay) => { window.__sb.start({ route, vmax: 99, nitro, overlay, maxMs: 300000 }); }, pts, nitro, shots);
+const UT = +arg('uturn', 0);   // metres driven at speed, then stop, turn 180 degrees on the spot and record what stands behind (the old way ahead) over 10 s: --uturn 1500
+if (UT) {
+  const x0 = info0.x, z0 = info0.z; fs.mkdirSync(path.join(OUT, 'uturn'), { recursive: true });
+  for (;;) { const d = await p.evaluate((x, z) => Math.hypot(window.game.car.x - x, window.game.car.z - z), x0, z0); if (d > UT) break; await wait(250); }
+  await p.evaluate(() => { window.__sb.stop?.(); const k = window.game.keys; k.ArrowUp = false; k.ArrowDown = true; });
+  for (;;) { const v = await p.evaluate(() => Math.hypot(window.game.car.vx, window.game.car.vz)); if (v < 0.8) break; await wait(200); }
+  await p.evaluate(() => { const k = window.game.keys; k.ArrowDown = false; });
+  const probe = () => p.evaluate(() => { const G = window.game, c = G.car, W = G.world, f = [Math.sin(c.th), Math.cos(c.th)], out = []; for (const d of [100, 250, 400, 600, 900]) { const x = c.x + f[0] * d, z = c.z + f[1] * d, t = W.tiles.get((Math.floor(x / 500) + 200) * 1000 + Math.floor(z / 500) + 200); out.push([d, t ? t.lod : -1, t && t.parts.bldFull ? 1 : 0]); } return { th: +c.th.toFixed(2), ahead: out, pending: W.visiblePending() }; });
+  const before = await probe(); await p.screenshot({ path: path.join(OUT, 'uturn', 'a-before.jpg'), type: 'jpeg', quality: 85 });
+  await p.evaluate(() => { window.game.car.th += Math.PI; });
+  const tt = Date.now(), tl = []; let k = 0;
+  while (Date.now() - tt < 12000) { const r = await probe(); r.t = Date.now() - tt; tl.push(r); if ([0, 1, 3, 7].includes(k)) await p.screenshot({ path: path.join(OUT, 'uturn', 'b-' + k + '.jpg'), type: 'jpeg', quality: 85 }); k++; await wait(600); }
+  fs.writeFileSync(path.join(OUT, 'uturn', 'uturn.json'), JSON.stringify({ before, tl }, null, 1));
+  console.log('uturn', JSON.stringify(before), JSON.stringify(tl[0]), JSON.stringify(tl[tl.length - 1])); await b.close(); srv.server.close(); process.exit(0);
+}
 const t0 = Date.now(); let n = 0; fs.mkdirSync(path.join(OUT, 'frames'), { recursive: true });
 for (;;) {
   const done = await p.evaluate(() => window.__sb.done);
