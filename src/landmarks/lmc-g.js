@@ -448,7 +448,8 @@ const ST_WALLS = (() => {   // along the feet of the piers, and back down the tw
   for (let i = 0; i < pts.length - 1; i++) { const a = wpt(ST_MID, ST_NX, ST_NZ, ...pts[i]), b = wpt(ST_MID, ST_NX, ST_NZ, ...pts[i + 1]); if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.2) out.push([r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1])]); }
   return out;
 })();
-export const STAZIONE_CENTRALE = { name: 'Stazione Centrale', x: 513, z: 659, radius: 110, skipIds: ['r1223249.0'], build: buildStazione, walls: ST_WALLS };
+// skipIds: the station is in the map twice, the same outline with its courtyard (r1223249 and r4779720); with only the first hidden the second stood under the model
+export const STAZIONE_CENTRALE = { name: 'Stazione Centrale', x: 513, z: 659, radius: 110, skipIds: ['r1223249.0', 'r4779720.0'], build: buildStazione, walls: ST_WALLS };
 
 // ====================================================================================================
 // 4. Ponte dell'Ammiraglio (1131): seven pointed arches of grey-ochre rubble, a high hump, a parapet; the dry bed of the Oreto under it is gravel and rushes, and the garden round it has a
