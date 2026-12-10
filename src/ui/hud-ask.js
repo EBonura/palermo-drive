@@ -74,8 +74,11 @@ export function createAsk({ id, icon }) {
     if (v) { originOf(chip, card); dispatchEvent(new CustomEvent('pd-ask-card', { detail: card })); }
   }
   const soon = ms => { clearTimeout(openT); openT = setTimeout(() => { if (on && !opened && !busyElse(card)) open(true); }, ms); };
-  chip.addEventListener('pointerdown', e => e.stopPropagation());
-  chip.addEventListener('click', e => { e.stopPropagation(); chip.blur(); if (on) { clearTimeout(openT); open(!opened); } });
+  let downAt = -1e9;   // on PRESS, like the telephone (src/jobs/call-card.js): the click is for a keyboard Enter only
+  const tap = () => { chip.blur(); if (on) { clearTimeout(openT); open(!opened); } };
+  chip.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.button > 0) return; downAt = performance.now(); tap(); });
+  chip.addEventListener('click', e => { e.stopPropagation(); if (performance.now() - downAt > 700) tap(); });
+  chip.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
   for (const ev of ['pd-hud-card', 'pd-online-card']) addEventListener(ev, () => { if (on && opened) open(false); });
   addEventListener('pd-ask-card', e => { if (on && opened && e.detail !== card) open(false); });
   addEventListener('pd-ask-free', () => { if (on && !opened) soon(320); });

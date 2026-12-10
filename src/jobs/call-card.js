@@ -106,8 +106,13 @@ export function createCallCard({ T, eur }) {
     opened = v; el.classList.toggle('open', v); phone.classList.toggle('open', v); phone.setAttribute('aria-expanded', String(v));
     if (v) { originOf(phone, el); dispatchEvent(new CustomEvent('pd-ask-card', { detail: el })); }
   }
-  phone.addEventListener('pointerdown', e => e.stopPropagation());
-  phone.addEventListener('click', e => { e.stopPropagation(); phone.blur(); if (on) { clearTimeout(openT); open(!opened); } });
+  // The telephone answers on PRESS, like the answer's buttons (src/ui/answer.js): a click can go missing on a phone (another finger on a steering pad, the double-tap guard of
+  // src/ui/mobile.js), and then a card once folded could not be opened again while it still rang (the owner, 10 Dec 2026). The click stays for a keyboard Enter only.
+  let downAt = -1e9;
+  const tap = () => { phone.blur(); if (on) { clearTimeout(openT); open(!opened); } };
+  phone.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.button > 0) return; downAt = performance.now(); tap(); });
+  phone.addEventListener('click', e => { e.stopPropagation(); if (performance.now() - downAt > 700) tap(); });
+  phone.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
   for (const ev of ['pd-hud-card', 'pd-online-card']) addEventListener(ev, () => { if (on && opened) open(false); });
   addEventListener('pd-ask-card', e => { if (on && opened && e.detail !== el) open(false); });   // another question's card opened (src/ui/hud-ask.js)
   addEventListener('pd-ask-free', () => { if (on && !opened) { clearTimeout(openT); openT = setTimeout(() => { if (on && !opened && !busyElse()) open(true); }, 320); } });   // the question that was open is over: this one's turn   // another card opened: back to the telephone
