@@ -68,7 +68,8 @@ const LOD_FADE = 8;   // m: hysteresis of a level of a tree (once on it stays on
 const LOD_RAMP = 0.4;
 const FADE_HY = 6;   // m: a prop cell that is on screen stays on this much past its distance (it dithers in and out over LOD_RAMP: src/render/lodfade.js fadeStep)
 const NOFADE = typeof location !== 'undefined' && location.search.includes('nofade');
-const LOD_D2 = 140;   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
+const LOD_D2 = 140;
+const LK = { d2: 1 };   // set by the perf level (api.setLevel): on a lower rung the very far tree models come in at LOD_D2 * d2   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
 const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 // ------------------------------------------------------------------ geometry builder
@@ -4057,7 +4058,8 @@ const NEAR_PROPS = 150;  // m: a full tile this close to the focus holds the sta
 // a half faded tree.
 let lodT = 0;
 function lodStep(im, u, d, R, dt) {
-  const hy = u.want ? LOD_FADE : 0, w = d < u.maxd + hy && !(u.far0 ? d + 2 * R < u.mind - hy : d < u.mind - hy);
+  const mx = u.l2 === 'maxd' ? u.maxd * LK.d2 : u.maxd, mn = u.l2 === 'mind' ? u.mind * LK.d2 : u.mind;
+  const hy = u.want ? LOD_FADE : 0, w = d < mx + hy && !(u.far0 ? d + 2 * R < mn - hy : d < mn - hy);
   u.want = w;
   let hold = false;
   if (w) { if (u.a < 1) { u.a = Math.min(1, u.a + dt / LOD_RAMP); lodSet(im, u); } }
@@ -4107,8 +4109,8 @@ function* instantiate(res, parent, BUD) {
         if (M.lo2) {   // the very far version: same instances again, from LOD_D2 out
           const lo2 = new THREE.InstancedMesh(M.lo2, im.material, n); lo2.name = im.name + '_lo2'; lo2.matrixAutoUpdate = false;
           lo2.instanceMatrix = im.instanceMatrix; lo2.instanceColor = im.instanceColor; lo2.boundingSphere = im.boundingSphere;
-          lo2.castShadow = im.castShadow; lo2.receiveShadow = true; lo2.userData.kind = name; lo2.userData.maxd = lo.userData.maxd; lo2.userData.mind = LOD_D2; lo2.userData.far0 = true; lo2.userData.a = 1; lo2.userData.sib = im.userData.sib; im.userData.sib.push(lo2); if (im.userData.shadowd) lo2.userData.shadowd = im.userData.shadowd;
-          lo.userData.maxd = Math.min(lo.userData.maxd, LOD_D2);
+          lo2.castShadow = false; lo2.receiveShadow = true; lo2.userData.kind = name; lo2.userData.maxd = lo.userData.maxd; lo2.userData.mind = LOD_D2; lo2.userData.l2 = 'mind'; lo2.userData.far0 = true; lo2.userData.a = 1; lo2.userData.sib = im.userData.sib; im.userData.sib.push(lo2); if (im.userData.shadowd) lo2.userData.shadowd = im.userData.shadowd;
+          if (lo.userData.maxd > LOD_D2) { lo.userData.maxd = LOD_D2; lo.userData.l2 = 'maxd'; }
           meshes.push(lo2); parent.add(lo2);
         }
       }
@@ -4290,7 +4292,7 @@ export function buildProps(ctx) {
     prev.call(this, r, sc, camera, ...rest);
   };
   if (location.search.includes('debug')) window.__fadeFreeze = FREEZE;
-  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
+  const api = { setLevel: L => { LK.d2 = (L.dd < 1 || L.crowd === 'low') ? 0.72 : 1; const f = /[?&]lod2k=([\d.]+)/.exec(location.search); if (f) LK.d2 = +f[1]; }, pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

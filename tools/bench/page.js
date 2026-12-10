@@ -15,6 +15,7 @@
     const P = o.route.flat(), n = P.length / 2, cum = new Float64Array(n);
     for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(P[i * 2] - P[i * 2 - 2], P[i * 2 + 1] - P[i * 2 - 1]);
     Object.assign(S, { on: true, o, P, n, cum, cursor: 0, fr: 0, tiles: new Map(), F: [], long: [], lastT: RN(), vmaxSeen: 0, why: '', stuck: 0, farSet: new Set(), done: false, wallMs: 0 });
+    { const R = G.renderer, sm = R.shadowMap; if (!sm.__sbw) { sm.__sbw = true; const was = sm.render.bind(sm); sm.render = function (...a) { const c0 = R.info.render.calls, t0 = R.info.render.triangles; was(...a); S.shCl = R.info.render.calls - c0; S.shTl = R.info.render.triangles - t0; }; } S.shCl = 0; S.shTl = 0; }
     if (!W.__upd) { W.__upd = W.update; W.update = function (...a) { const t = RN(); const r = W.__upd.apply(this, a); S.wallMs = RN() - t; return r; }; }   // the time the streaming code itself takes each frame
     if (o.overlay) makeOverlay();
     try { S.lo = new PerformanceObserver(l => { for (const e of l.getEntries()) S.long.push([+(e.startTime).toFixed(0), +(e.duration).toFixed(0)]); }); S.lo.observe({ entryTypes: ['longtask'] }); } catch (e) {}
@@ -80,7 +81,7 @@
     for (let a = 0; a <= 2500; a += 25) { const p = pointAt(near.s + a), l = lvlAt(p[0], p[1]); if (l < 3 && a < dFull) dFull = a; if (l < 2 && a < dLow) dLow = a; if (dLow < 2500 && dFull < 2500) break; }
     let n2 = 0, n2b = 0, nF = 0, n1 = 0; for (const tl of W.tiles.values()) { if (tl.dead) continue; if (tl.want === 2) { n2++; if ((tl.cx - car.x) * sx + (tl.cz - car.z) * cz < -250) n2b++; } else if (tl.want === 1) n1++; if (tl.lod === 2) nF++; }
     const pk = [0, 0, 0, 0, 0]; W.peek(pk);
-    S.F.push([+t.toFixed(0), +car.x.toFixed(0), +car.z.toFixed(0), +v.toFixed(1), +iv.toFixed(1), dFull, dLow, pk[1], pk[2], pk[3], pk[4], +S.wallMs.toFixed(1), near.s | 0, Math.round((W.estTris || 0) / 1000), n2, n2b, nF, n1]);
+    S.F.push([+t.toFixed(0), +car.x.toFixed(0), +car.z.toFixed(0), +v.toFixed(1), +iv.toFixed(1), dFull, dLow, pk[1], pk[2], pk[3], pk[4], +S.wallMs.toFixed(1), near.s | 0, Math.round((W.estTris || 0) / 1000), n2, n2b, nF, n1, G.renderer.info.render.calls, Math.round(G.renderer.info.render.triangles / 100) / 10, S.shCl || 0, Math.round((S.shTl || 0) / 100) / 10, performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0, G.renderer.info.memory.geometries, G.renderer.info.memory.textures]);
     if (S.o.overlay) paintOverlay(dFull, dLow, v);
     const end = near.s > S.cum[S.n - 1] - 40;
     if (end || (S.fr > 300 && v < 1.5 && (S.stuck += iv / 1000) > 4) || t > (S.o.maxMs || 240000)) { S.why = end ? 'end of route' : t > (S.o.maxMs || 240000) ? 'time' : 'stuck at ' + (car.x | 0) + ',' + (car.z | 0); S.done = true; stop(); return; }
@@ -115,7 +116,8 @@
     start, stop, S,
     get done() { return S.done; },
     result() {
-      return { t0abs: S.t0, why: S.why, vmaxSeen: S.vmaxSeen, frameCols: ['t_ms', 'x', 'z', 'speed_ms', 'frame_interval_ms', 'full_ahead_m', 'low_ahead_m', 'jobs', 'downloads_queued', 'downloads_inflight', 'visible_pending', 'world_update_ms', 'route_s', 'est_ktris', 'want_full', 'want_full_behind', 'lod2', 'want_low'],
+      return { t0abs: S.t0, why: S.why, vmaxSeen: S.vmaxSeen, frameCols: ['t_ms', 'x', 'z', 'speed_ms', 'frame_interval_ms', 'full_ahead_m', 'low_ahead_m', 'jobs', 'downloads_queued', 'downloads_inflight', 'visible_pending', 'world_update_ms', 'route_s', 'est_ktris', 'want_full', 'want_full_behind', 'lod2', 'want_low', 'calls', 'ktris_drawn', 'shadow_calls', 'shadow_ktris', 'heap_mb', 'geometries', 'textures'],
+        build: (() => { const st = W.stats(); let gb = 0; const seen = new Set(); G.scene.traverse(o => { const g = o.geometry; if (!g || seen.has(g)) return; seen.add(g); for (const k in g.attributes) { const a = g.attributes[k]; gb += a.count * a.itemSize * (a.array ? a.array.BYTES_PER_ELEMENT : 4); } if (g.index) gb += g.index.count * (g.index.array ? g.index.array.BYTES_PER_ELEMENT : 4); }); return { buildMs: Math.round(st.bms || 0), tilesBuilt: S.tiles.size, geoMB: +(gb / 1048576).toFixed(1) }; })(),
         frames: S.F, tiles: [...S.tiles.values()], long: S.long, fetches: window.__sbFetch || [], tileCfg: { rFull: W.cfg.rFull, rLow: W.cfg.rLow, conc: W.cfg.conc, triCap: W.cfg.triCap, budgetMs: W.cfg.budgetMs, sliceMs: W.cfg.sliceMs } };
     },
   };
