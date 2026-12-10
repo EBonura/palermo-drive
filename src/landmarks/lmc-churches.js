@@ -179,6 +179,9 @@ function makeChurch([id, name, flat, fr, bh, hc, st]) {
     return o;
   };
   const c = toW(0, -Math.min(bd, 30) / 2);
-  return { name, x: c[0], z: c[1], radius: Math.max(40, bd * 0.7 + FW * 0.4), skipIds: [id], build };
+  // The tile of x, z builds the model and leaves the building out: it must be the tile that holds the building (the one of its centroid). The point behind the front can fall in the next tile
+  // (San Ranieri, x -500.0009: tile -2, the building in -1), and that tile then drew the generic church under the model.
+  const cen = ring.reduce((q, p) => [q[0] + p[0] / ring.length, q[1] + p[1] / ring.length], [0, 0]), tl = p => Math.floor(p[0] / 500) + '_' + Math.floor(p[1] / 500), home = tl(c) === tl(cen) ? c : cen;
+  return { name, x: home[0], z: home[1], radius: Math.max(40, bd * 0.7 + FW * 0.4), skipIds: [id], build };
 }
 export const CHURCHES = CHURCH_DATA.map(makeChurch);

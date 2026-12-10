@@ -75,7 +75,7 @@ const PALAZZI_P = {"w86870880":[32.8,2.5,55.8,-8.6,59.6,3.1,61.4,7.6,40.4,21.2,3
 const GUG_FLANK = { stone: false, wall: '#c2b398', frame: '#d8ccb4', lun: '#d4b47e', quoins: '#b9aa8c', gf: 'lunette', win: 'tall', hood: true, bal: [1, 2, 3], balWide: true, sh: '#6a5a48' };
 const PALAZZI = [
   { id: 'r3233025.0', n: 'Palazzo Aiutamicristo', f: [504.9, 255.2, -0.912, 0.41, 48.3], H: 19, fl: 3, wall: '#c9a46a', stone: true, gf: 'pointed', win: 'rect', bal: [1], merlons: true, sh: '#3d4a3a' },
-  { id: 'w279888664', n: 'Palazzo Sambuca', f: [744.5, -7.5, 0.838, -0.545, 51.2], H: 15, fl: 3, wall: '#d9b46c', gf: 'doors', win: 'tall', bal: ['run1'], sh: '#3f5a3c', also: ['r4781649.0'] },
+  { id: 'w279888664', n: 'Palazzo Sambuca', f: [744.5, -7.5, 0.838, -0.545, 51.2], H: 15, fl: 3, wall: '#d9b46c', gf: 'doors', win: 'tall', bal: ['run1'], sh: '#3f5a3c', also: ['r4781649.0'], at: [728.6, 14.9] },   // at: a point of the footprint inside the tile that holds the building (z 0 and up, tile 1_0): the model is built by the tile of x, z, and its front point z -7.5 is in tile 1_-1, so tile 1_0 never left out its own generic copy of the palazzo (the same wall twice, z-fighting, Via Francesco Riso side, Manny 8 Dec 2026)
   { id: 'w249119795', n: 'Palazzo Asmundo', f: [-435.4, 256.0, 0.88, -0.474, 26.6], H: 22, fl: 4, wall: '#cf947a', frame: '#efe2c6', gf: 'shops', win: 'ped', bal: [1, 2], sh: '#5a4030' },
   { id: 'w86870880', n: 'Palazzo Guggino', f: [50.9, 14.4, 0.544, 0.839, 25.0], H: 24, fl: 4, wall: '#ddd4c3', stone: true, frame: '#f1ece0', gf: 'shops', win: 'ped', bal: [1, 2, 3], statues: true, sides: [{ e: [0, 1], ...GUG_FLANK }, { e: [5, 6], ...GUG_FLANK }], sh: '#4a5560' },
   { id: 'w279888616', n: 'Palazzo del Duca di Castrofilippo', f: [600.8, 26.2, -0.498, -0.867, 28.1], H: 19.5, fl: 3, wall: '#dcb55e', frame: '#efe3c4', gf: 'portal', win: 'ped', bal: [1, 2], sh: '#4a4a3c' },
@@ -182,5 +182,5 @@ function buildPalazzo(P) {
 
 export const OLDTOWN_LANDMARKS = [
   { name: 'Palazzo Galletti', x: GAL.mid[0], z: GAL.mid[1], radius: 22, skipIds: [GAL.id], build: buildGalletti },
-  ...PALAZZI.map((P, k) => { P.k = k; P.p = PALAZZI_P[P.id]; return { name: P.n, x: P.f[0], z: P.f[1], radius: 30, skipIds: [P.id, ...(P.also || [])], build: () => buildPalazzo(P) }; }),
+  ...PALAZZI.map((P, k) => { P.k = k; P.p = PALAZZI_P[P.id]; return { name: P.n, x: P.at ? P.at[0] : P.f[0], z: P.at ? P.at[1] : P.f[1], radius: 30, skipIds: [P.id, ...(P.also || [])], build: () => buildPalazzo(P) }; }),
 ];
