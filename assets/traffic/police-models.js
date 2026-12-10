@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { kind, MB, col, wheel, hatch, coach, apePick, SEDAN, DARK, GLASS, WHITE, BLACK, LAMP, CREW } from './models.js';
 import { SURF } from '../../src/vehicles/surface.js';
+import { cabinTris } from '../../src/vehicles/cabin.js';
 
 const BLUE = col('#1b3f94'), RED = col('#b3202a'), BAR = col('#1a1b1e'), LBLUE = col('#2f62ff'), LRED = col('#ff3030');
 const PINK_BLACK = col('#141214');
@@ -50,6 +51,7 @@ function carab() {
 // The comic police lapino: a pickup lapa with a light bar on the cab and a blue band; the word comes from the decal.
 function apePol() {
   const b = apePick('');
+  if (b.cab) { b.cab = cabinTris({ front: true, eye: [0.2, 1.36, 0.22], halfWidth: 0.46, yFoot: 0.89, z0: -0.08, z1: 0.8 }); b.crew = CREW.law; }   // two officers side by side, close in the narrow cab
   for (const s of [1, -1]) b.box(s * 0.74 - 0.008, s * 0.74 + 0.008, 0.48, 0.52, -1.58, -0.12, BLUE);
   b.face([[-0.5, 0.955, 0.92], [0.5, 0.955, 0.92], [0.2, 0.905, 1.25], [-0.2, 0.905, 1.25]], [0, 0, 1], BLUE, 0);   // the prow's top in blue
   bar(b, 1.615, 0.25, 0.34);

@@ -35,7 +35,8 @@ class MB {
     for (let i = 1; i < o.length - 1; i++) for (const v of [o[0], o[i], o[i + 1]]) {
       this.p.push(v[0], v[1], v[2]); this.c.push(c.r, c.g, c.b); this.t.push(tint);
     }
-    const k = KIND.get(c) || this.kind || (tint ? SURF.paint : SURF.plastic);
+    let k = KIND.get(c) || this.kind || (tint ? SURF.paint : SURF.plastic);
+    if (k === SURF.glass && this.cab) k = SURF.pane;   // a model whose cabin shows (the Apes, the buses): its glass is drawn deeper, as a car's is
     for (let i = 0, n = (o.length - 2) * 3; i < n; i++) this.s.push(k);
   }
   // Hexahedron: P[0..3] bottom ring, P[4..7] top ring in the same order.
@@ -168,6 +169,12 @@ PANDA.cab = cabOf(PANDA, 0.45); PUNTO.cab = cabOf(PUNTO, 0.37); SMART.cab = cabO
 VAN.cab = cabOf(VAN, 1.695, true, 1.9);   // the forward-control van: the driver over the front wheels, the load behind
 // The cabins are built only for the traffic's own pools (src/traffic/traffic.js), not for the races, the parked cars or a car the player has taken: withCabins(build).
 let CABINS = false;
+// The hand-built ones get their cabin the same way, before their first face (so their glass becomes panes): the driver alone, as on the taxi between fares.
+// cab: the cabinTris box (src/vehicles/cabin.js) in the model's own axes, +x the driver's side
+function seat(b, cab, crew = CREW.driver) { if (CABINS) { b.cab = cabinTris(cab); b.crew = crew; } return b; }
+const APE_CAB = { front: true, eye: [0, 1.36, 0.22], halfWidth: 0.46, yFoot: 0.89, z0: -0.08, z1: 0.8 };   // the Ape: one seat in the middle, behind the handlebar
+const BUS_CAB = { front: true, eye: [0.68, 2.04, 4.9], halfWidth: 1.1, yFoot: 1.24, z0: -5.6, z1: 5.3 };    // the city bus: the driver high on the left, behind the screen
+const COACH_CAB = { front: true, eye: [0.68, 2.46, 4.95], halfWidth: 1.1, yFoot: 1.74, z0: -5.6, z1: 5.3 }; // the coach: higher again
 export function withCabins(build) { CABINS = OCCUPANTS && VSURF; try { return build(); } finally { CABINS = false; } }
 
 function taxi() {
@@ -190,6 +197,7 @@ const van = () => hatch(VAN);
 // the driver's side rear corner, a short high rear window over the engine cover, lamps up the corners, the air conditioning and the tanks' fairing on the roof.
 function bus(o = {}) {
   const old = !!o.old, rig = !!o.rig, b = new MB({ cell: 0.12, grad: 0.08, dust: old ? 0.26 : 0.16, dustTop: 0.6, age: old ? 0.4 : 0.1 }), hw = 1.25, f = 5.9, C = [0, 1.6, 0], body = [WHITE, 1], blue = [col(old ? '#22389c' : '#1b2f96'), 0], org = [col(old ? '#f0900f' : '#ec6d12'), 0], roof = old ? body : [col('#e6e5e0'), 0];
+  seat(b, BUS_CAB);
   const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t), glass = [col('#1c2730'), 0], blk = [BLACK, 0], dark = [DARK, 0], dg = [col('#36444f'), 0];
   const R = 0.5, wz = [3.2, -2.82], y0 = 0.32, yS = 0.46, yB = 0.74, yL = 1.1, yW = 1.3, yT = 2.46, yE = 2.86, H = 3.0, zc = f - 0.3, xn = hw - 0.14, zo = 4.05;   // wheel radius and axles; sill, top of the old bus's orange strip, of the blue band, of the skirt, of the waist, of the glass, eave, roof; where the nose's cut corners start; where the orange of the front end stops
   const side = (s, z1, z2, ya, yb, m, dx = 0) => q([[s * (hw + dx), ya, z1], [s * (hw + dx), yb, z1], [s * (hw + dx), yb, z2], [s * (hw + dx), ya, z2]], m, [0, (ya + yb) / 2, (z1 + z2) / 2]);
@@ -259,6 +267,7 @@ const rectAt = (x0, x1, y0, y1, z) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x
 // in gold under the windows ahead of them, as a row of seven gold blocks (no letters, no crest, no maker's badge).
 function coach() {
   const b = new MB({ cell: 0.12, grad: 0.08, dust: 0.1, dustTop: 0.5, age: 0, fade: 0 }), hw = 1.25, f = 5.9, C = [0, 1.8, 0], body = [WHITE, 1], flap = [col('#cfcfcf'), 1], glass = [col('#07090c'), 0], dark = [col('#0e0e10'), 0], dg = [col('#161c22'), 0], pink = [col('#f7b4d3'), 0], gold = [col('#e0b535'), 0];
+  seat(b, COACH_CAB);
   const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t);
   const R = 0.52, wz = [3.2, -2.7], y0 = 0.34, yL = 1.3, yW = 1.8, yT = 3.0, yE = 3.2, H = 3.44, zc = f - 0.28, xn = hw - 0.16, xr = hw - 0.3, rk = y => Math.max(0, y - yL) * 0.36, zR = f - rk(H) - 0.22;   // wheels; sill, foot of the screen, of the side glass, its top, eave, roof; the nose's cut corners; the screen leans 0.36 m back per metre
   const sp = (s, pts, m, dx = 0) => q(pts.map(([z, y]) => [s * (hw + dx), y, z]), m, [0, pts[0][1], pts[0][0]]);          // a flat piece of a flank, as [z, y] corners
@@ -340,6 +349,7 @@ function scooter() {
 // The Ape of the traffic and of the vendors, the cab of the garage's lape in a few panels: a tub that narrows to a blunt prow with one lamp, the front wheel in the
 // open under it, a raked screen, glazed doors, a lid of a roof. Everything behind the cab (z < -0.12) is each model's own.
 function apeBase(b, cabBody) {
+  seat(b, APE_CAB);
   const zb = -0.12, zm = 0.8, zs = 0.92, zn = 1.25, yw = 0.95, yr = 1.57, T = 1;
   b.surface = { dust: 0.28, dustTop: 0.5, age: 0.5, fade: 0.1 };   // a working Ape
   b.box(-0.5, 0.5, 0.22, 0.38, -1.55, 0.78, DARK);
@@ -350,15 +360,25 @@ function apeBase(b, cabBody) {
   b.hexa([[-hw(zm), 0.52, zm], [hw(zm), 0.52, zm], [0.5, 0.52, zs], [-0.5, 0.52, zs], [-hw(zm), yw, zm], [hw(zm), yw, zm], [0.5, yw, zs], [-0.5, yw, zs]], cabBody, T);              // over the wheel
   b.hexa([[-0.5, 0.52, zs], [0.5, 0.52, zs], [0.2, 0.56, zn], [-0.2, 0.56, zn], [-0.5, yw, zs], [0.5, yw, zs], [0.2, 0.9, zn], [-0.2, 0.9, zn]], cabBody, T);                          // prow
   const G = [[-0.6, yw, zb], [0.6, yw, zb], [0.5, yw, zs], [-0.5, yw, zs], [-0.56, yr, zb + 0.02], [0.56, yr, zb + 0.02], [0.44, yr, 0.52], [-0.44, yr, 0.52]];
-  b.hexa(G, cabBody, T);                                                                                                                                                           // glasshouse
   const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const GC = [0, (yw + yr) / 2, (zb + zs) / 2];
   const pane = (a, c, d, e, u0, u1, t0, t1, off, c2 = GLASS) => {   // a rectangle let into the face a c d e (bottom pair, then top pair)
     const P = (u, t) => { const q = mix(mix(a, c, u), mix(e, d, u), t); return [q[0] + off[0], q[1] + off[1], q[2] + off[2]]; };
-    b.face([P(u0, t0), P(u1, t0), P(u1, t1), P(u0, t1)], [0, 1.2, 0.4], c2, 0);
+    b.face([P(u0, t0), P(u1, t0), P(u1, t1), P(u0, t1)], GC, c2, 0);
   };
-  pane(G[3], G[2], G[6], G[7], 0.07, 0.93, 0.08, 0.93, [0, 0.004, 0.008]);                                                  // windscreen
-  pane(G[2], G[1], G[5], G[6], 0.1, 0.9, 0.1, 0.92, [0.008, 0, 0]); pane(G[0], G[3], G[7], G[4], 0.1, 0.9, 0.1, 0.92, [-0.008, 0, 0]);   // door glass
-  pane(G[1], G[0], G[4], G[5], 0.2, 0.8, 0.25, 0.85, [0, 0, -0.008]);                                                       // rear window
+  const SIDES = [[G[3], G[2], G[6], G[7], 0.07, 0.93, 0.08, 0.93, [0, 0.004, 0.008]],   // windscreen
+    [G[2], G[1], G[5], G[6], 0.1, 0.9, 0.1, 0.92, [0.008, 0, 0]], [G[0], G[3], G[7], G[4], 0.1, 0.9, 0.1, 0.92, [-0.008, 0, 0]],   // door glass
+    [G[1], G[0], G[4], G[5], 0.2, 0.8, 0.25, 0.85, [0, 0, -0.008]]];   // rear window
+  if (b.cab) {   // the cabin shows (the traffic's own, withCabins): the glasshouse is a frame round real glass, so the driver inside is seen through it (a box with panes painted on it hid him)
+    b.face([G[0], G[1], G[2], G[3]], GC, cabBody, T); b.face([G[4], G[5], G[6], G[7]], GC, cabBody, T);
+    for (const [a, c, d, e, u0, u1, t0, t1] of SIDES) {
+      for (const [ua, ub, ta, tb] of [[0, 1, 0, t0], [0, 1, t1, 1], [0, u0, t0, t1], [u1, 1, t0, t1]]) pane(a, c, d, e, ua, ub, ta, tb, [0, 0, 0], cabBody);
+      pane(a, c, d, e, u0, u1, t0, t1, [0, 0, 0]);
+    }
+  } else {
+    b.hexa(G, cabBody, T);                                                                                                  // glasshouse
+    for (const S of SIDES) pane(...S);
+  }
   b.prism([-0.58, 0.58, zb - 0.02, 0.6], yr, [-0.5, 0.5, zb + 0.04, 0.48], yr + 0.045, cabBody, T);                         // roof
   b.box(-0.085, 0.085, 0.46, 0.52, 0.8, 1.32, cabBody, T);                                                                  // front mudguard
   b.face([[-0.15, 0.6, zn + 0.004], [0.15, 0.6, zn + 0.004], [0.15, 0.76, zn + 0.004], [-0.15, 0.76, zn + 0.004]], [0, 0.7, 0], DARK, 0);
