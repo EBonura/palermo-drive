@@ -356,8 +356,8 @@ const BUILD = {
     const trunk = v ? [[0, 0, 0], [-0.3, 3.0, 0.2], [-0.7, 6.0, 0.4], [-0.5, 8.3, 0.3]] : [[0, 0, 0], [0.2, 3.0, 0.05], [0.4, 6.0, -0.05], [0.3, 9.0, 0.05]];
     m.tube(trunk, [0.5, 0.38, 0.31, 0.27], 6, bark, { col2: bark2, mot: 0.4, seed: 4 + v, dark: 0.6, jit: 0.3 });
     const top = trunk[3], pads = v ? [[-0.6, 10.0, 0.3, 4.3, 2.3, 4.0], [-4.3, 9.1, 1.0, 3.1, 1.8, 3.0], [3.5, 9.5, -1.6, 3.3, 1.9, 3.2]] : [[0.3, 10.8, 0.2, 4.7, 2.4, 4.4], [4.2, 10.0, 1.6, 3.3, 1.9, 3.2], [-3.9, 10.2, -1.6, 3.5, 2.0, 3.3], [0.4, 9.9, -4.3, 3.0, 1.8, 2.9]];
-    const L = pads.map(([x, y, z, rx, ry, rz], i) => { m.tube([top, [x * 0.7, y - 1.2, z * 0.7]], [0.27, 0.12], 4, bark, { seed: 11 + x, dark: 0.8 }); return { c: [x, y, z], r: [rx, ry, rz], n: 2, d: i < 1 ? 1 : 0, flat: 0.5 }; });
-    crown(m, L, { leaf: 2, cardGain: 1.6, sat: 2, seed: 12 + v, cols: ['#3a6234', '#44703c', '#355a30', '#527a40'].map(C), cen: [0.2, 10.2, 0], R: [6.4, 3.0, 6.4], size: 1.1, kLow: 0.6, gain: 1.0, inside: 0.7, bias: 0.6, jit: 0.42 });
+    const L = pads.map(([x, y, z, rx, ry, rz], i) => { m.tube([top, [x * 0.7, y - 1.2, z * 0.7]], [0.27, 0.12], 4, bark, { seed: 11 + x, dark: 0.8 }); return { c: [x, y, z], r: [rx, ry * (LO ? 0.62 : 1), rz], n: 2, d: i < 1 ? 1 : 0, flat: 0.5 }; });   // (the far versions keep the pads flat: thin discs on a tall bare trunk, not domes)
+    crown(m, L, { ...(LO ? { card: LO === 2 ? 1.0 : 1.2, clump: LO === 2 ? 1.0 : 1.25, cover: 3.2 } : {}), leaf: 2, cardGain: 1.6, sat: 2, seed: 12 + v, cols: ['#3a6234', '#44703c', '#355a30', '#527a40'].map(C), cen: [0.2, 10.2, 0], R: [6.4, 3.0, 6.4], size: 1.1, kLow: 0.6, gain: 1.0, inside: 0.7, bias: 0.6, jit: 0.42 });
     return m.geo();
   },
   // Ficus macrophylla / magnolioides (the big dark trees of the squares and the avenues): a huge fluted trunk on flaring buttress roots that splits at once into heavy limbs, a very wide, dense, dark dome, aerial roots hanging

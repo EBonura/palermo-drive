@@ -27,6 +27,8 @@ const POSES = {
   umbrella2: 'campos=-1450,50,-4267&look=-1405,50,-4267',
   umbrella3: 'campos=-1500,56,-4267&look=-1405,46,-4267',
   umbrella300: 'campos=-1230,80,-4090&look=-1405,45,-4267',
+  fav_300b: 'campos=-1230,80,-4090&look=-1405,45,-4267',
+  fav_1kmb: 'campos=-700,150,-3550&look=-1400,42,-4300',
   giardino: 'campos=-830,19,-1830&look=-810,22,-1790',
 };
 const only = arg('pose', ''), srv = await startServer(ROOT), base = `http://127.0.0.1:${srv.port}/`;

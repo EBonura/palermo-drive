@@ -128,8 +128,8 @@ export function* buildFarTrees(t, zoneAt) {
   const fade = { value: 1 }, mesh = new THREE.InstancedMesh(crownGeo(), tileMaterial(fade), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < n; i++) {
     const x = out[i * 5], z = out[i * 5 + 1], r = out[i * 5 + 2], h = out[i * 5 + 3], g = GREENS[out[i * 5 + 4]] || GREENS.park, v = 0.88 + hash(x, z, 21) * 0.24;
-    const hh = Math.max(r * 0.85, h * 0.42), y = groundY(x, z) + h - hh;   // the crown sits on top of its tree's height
-    q.setFromAxisAngle(up, hash(x, z, 23) * 6.28); sc.set(r / 1.25, hh / 1.25 * 0.95, r / 1.25); pos.set(x, y, z); m4.compose(pos, q, sc); mesh.setMatrixAt(i, m4);
+    const umb = out[i * 5 + 4] === 'stone', hh = umb ? Math.max(r * 0.38, h * 0.2) : Math.max(r * 0.85, h * 0.42), y = groundY(x, z) + h - hh;   // (a stone pine is a flat umbrella on a tall bare trunk)   // the crown sits on top of its tree's height
+    q.setFromAxisAngle(up, hash(x, z, 23) * 6.28); sc.set(r / 1.25 * (umb ? 1.12 : 1), hh / 1.25 * 0.95, r / 1.25 * (umb ? 1.12 : 1)); pos.set(x, y, z); m4.compose(pos, q, sc); mesh.setMatrixAt(i, m4);
     mesh.setColorAt(i, col.setRGB(g[0] * v, g[1] * (0.94 + hash(z, x, 25) * 0.12) * v, g[2] * v));
     if (sliceOver()) yield;
   }
