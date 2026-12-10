@@ -206,6 +206,12 @@ class GB {
   }
 }
 
+// A buffer that takes everything and keeps nothing: the half of a building that a pass does not want (the level notes at buildBuildingsIter).
+class NullGB {
+  constructor() { this.n = 0; this.ni = 0; }
+  v() { return 0; } q() {} t() {} tUp() {} tDown() {}
+}
+
 // =====================================================================================
 // Styles
 // =====================================================================================
@@ -491,7 +497,14 @@ export function buildBuildings(ctx, data = D) {
   while (!it.next().done);
   return group;
 }
-export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
+// The buildings of a set of tiles, as meshes per 250 m chunk. Each building is emitted as a BASE (walls with their windows, the cornice and parapet, the roof and its chimneys) and its DETAIL (balconies with
+// their rails and clutter, entrance canopies, cables, roof clutter and terraces), into separate buffers. opts.detail says which a pass keeps (both run the whole of every building, so the shape and the building's
+// random stream are the same in all three):
+//   undefined  'all': base and detail in the same meshes (the old way; also ?nomid, which bench runs use for the 'before')
+//   'off'      the base only: the mid level of src/city/world.js (150 to 450 m), a third of the triangles of a full tile
+//   'only'     the detail only: a second pass that is added to a mid tile when the camera comes within detail range (world.js, part bldDet)
+export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), opts = null) {
+  const MODE = opts && opts.detail || 'all', DET = MODE !== 'off', BASE = MODE !== 'only', NULL = new NullGB();
   const tile = data !== D, scene = tile ? null : ctx.scene;
   if (scene) scene.add(group);
   const t0 = performance.now();
@@ -500,8 +513,12 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
   const { whoAt, inBuilding, roadNear, dupIds } = yield* buildLookupsIter(data, ctx.skip);
   const white = new THREE.Color(1, 1, 1);
 
+  const DCH = (typeof location !== 'undefined' && +new URLSearchParams(location.search).get('dch')) || 125;
   let chunks = new Map(); const CH = 250; // [perf pass] was 400 for the centro: smaller chunks cull better (view and shadow pass): -16% triangles at Quattro Canti for +5% draw calls
-  const chunkOf = (x, z) => { const k = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = chunks.get(k); if (!c) chunks.set(k, c = { m: new GB(), r: new GB() }); return c; };
+  const chunkOf = (x, z) => { const k = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = chunks.get(k); if (!c) chunks.set(k, c = { m: BASE ? new GB() : NULL, r: BASE ? new GB() : NULL }); return c; };
+  // the detail goes by smaller cells than the base (125 m: world.js draws a detail chunk only within about 100 to 150 m of the camera, and a 250 m chunk would bring the balconies of its whole 62,500 m2 along)
+  let dchunks = new Map(); const CHD = DCH;
+  const dchunkOf = (x, z, ch) => { if (MODE === 'all') return ch; const k = Math.floor(x / CHD) + ',' + Math.floor(z / CHD); let c = dchunks.get(k); if (!c) dchunks.set(k, c = { m: DET ? new GB() : NULL, r: DET ? new GB() : NULL }); return c; };
 
   const stats = { styles: {}, balconies: 0, tanks: 0, tiled: 0, flat: 0 };
 
@@ -568,7 +585,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
 
   // ---------- one solid (footprint extruded to a roof elevation) ----------
   function emitSolid(B, flat, holes, roofY, stack) {
-    const S = B.S, r = B.r, ch = B.ch, gbuf = ch.m;
+    const S = B.S, r = B.r, ch = B.ch, dc = B.dc, gbuf = ch.m, dbuf = dc.m;   // gbuf: the walls, roof and windows; dbuf: the detail (balconies, canopies, cables, roof clutter), see the level notes at buildBuildingsIter
     const outerPts = pairs(flat);
     let lo = Infinity, hi = -Infinity;
     for (const p of outerPts) { const y = groundY(p[0], p[1]); lo = Math.min(lo, y); hi = Math.max(hi, y); }
@@ -786,7 +803,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         }
         // balconies on street fronts (per-spec pattern, otherwise palazzi styles get the default pattern)
         const bmode = B.old ? 'old' : W.balc || S.balc || (S.rail && S.nobile ? 'default' : 'none'), rail = W.rail || B.railAlt || S.rail || 'rail_a';
-        if (kind === 'street' && (bmode !== 'none' || W.bal || W.canopy) && (hs || bw >= (W.balc ? 2.5 : 2.9)) && nUp > 0) {
+        if (DET && kind === 'street' && (bmode !== 'none' || W.bal || W.canopy) && (hs || bw >= (W.balc ? 2.5 : 2.9)) && nUp > 0) {
           if (bmode === 'none') { /* the balconies and the canopy of a hand-drawn front (W.bal, W.canopy), below */ }
           else if (bmode === 'old') {   // old town: every house has its own balcony habit (oldHouses): iron balconies on every floor in a run per window or two, one on the piano nobile only, a few, or none
             if (hs) for (const h of hs.h) {
@@ -814,11 +831,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
                 pwBalc(t, floorBase(f), w2, B.pdp, f > 1 && hh(ax * 0.3 + i * 5.1, az * 0.8 + f * 3.3) < 0.1 ? B.pr[2] : rl1, f === 1, !(i > 0 && pcol[i - 1]), !(i < nb - 1 && pcol[i + 1]));
               }
             }
-            if (CLUTTER && pcol) for (let i = 0; i < nb; i++) {   // a split unit hung under a plain window, now and then (src/buildings/clutter.js)
+            if (DET && CLUTTER && pcol) for (let i = 0; i < nb; i++) {   // a split unit hung under a plain window, now and then (src/buildings/clutter.js)
               if (pcol[i]) continue;
               for (let f = 1; f <= nUp; f++) {
                 const t = (i + 0.5) / nb, cx = ax + dx * t, cz = az + dz * t, s = hh(cx * 0.77 + f * 1.9, cz * 1.3 - f * 0.7), o = (s < 0.06 ? -0.28 : 0.28) * bw;
-                if (s < 0.12) CL.acUnit(gbuf, cx + ux * o, floorBase(f) + 0.3, cz + uz * o, { ux, uz, nx, nz }, true, true);
+                if (s < 0.12) CL.acUnit(dbuf, cx + ux * o, floorBase(f) + 0.3, cz + uz * o, { ux, uz, nx, nz }, true, true);
               }
             }
           } else if (bmode === 'cont') {
@@ -852,31 +869,31 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         function ocanopy(t0, t1, yB, dp) {   // a glazed entrance canopy: the glass sloping down from the wall to an iron fascia, an iron soffit and two end faces; 10 triangles
           const px0 = ax + dx * t0, pz0 = az + dz * t0, px1 = ax + dx * t1, pz1 = az + dz * t1, qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp;
           const yw = yB + 0.55, fa = 0.3, sl = Math.hypot(dp, yw - yB), sx = nx * (yw - yB) / sl, sy = dp / sl, sz = nz * (yw - yB) / sl, LB = LID.blank, ir = B.iron;
-          gbuf.q([px0, yw, pz0, 0, 0, 1], [px1, yw, pz1, 1, 0, 1], [qx1, yB, qz1, 1, .3, 1], [qx0, yB, qz0, 0, .3, 1], sx, sy, sz, LB, CANOPY_GLASS);
-          gbuf.q([qx0, yB - fa, qz0, 0, 0, .8], [qx1, yB - fa, qz1, 1, 0, .8], [qx1, yB, qz1, 1, .1, .9], [qx0, yB, qz0, 0, .1, .9], nx, 0, nz, LB, ir);
-          gbuf.q([px0, yw - fa, pz0, 0, 0, .45], [px1, yw - fa, pz1, 1, 0, .45], [qx1, yB - fa, qz1, 1, .3, .45], [qx0, yB - fa, qz0, 0, .3, .45], 0, -1, 0, LB, ir);
-          gbuf.t([px0, yw, pz0, 0, 0, .7], [qx0, yB, qz0, .3, 0, .8], [px0, yw - fa, pz0, 0, .1, .6], -ux, 0, -uz, LB, ir); gbuf.t([qx0, yB - fa, qz0, 0, 0, .7], [qx0, yB, qz0, .3, .1, .8], [px0, yw - fa, pz0, 0, .1, .6], -ux, 0, -uz, LB, ir);
-          gbuf.t([px1, yw, pz1, 0, 0, .7], [qx1, yB, qz1, .3, 0, .8], [px1, yw - fa, pz1, 0, .1, .6], ux, 0, uz, LB, ir); gbuf.t([qx1, yB - fa, qz1, 0, 0, .7], [qx1, yB, qz1, .3, .1, .8], [px1, yw - fa, pz1, 0, .1, .6], ux, 0, uz, LB, ir);
+          dbuf.q([px0, yw, pz0, 0, 0, 1], [px1, yw, pz1, 1, 0, 1], [qx1, yB, qz1, 1, .3, 1], [qx0, yB, qz0, 0, .3, 1], sx, sy, sz, LB, CANOPY_GLASS);
+          dbuf.q([qx0, yB - fa, qz0, 0, 0, .8], [qx1, yB - fa, qz1, 1, 0, .8], [qx1, yB, qz1, 1, .1, .9], [qx0, yB, qz0, 0, .1, .9], nx, 0, nz, LB, ir);
+          dbuf.q([px0, yw - fa, pz0, 0, 0, .45], [px1, yw - fa, pz1, 1, 0, .45], [qx1, yB - fa, qz1, 1, .3, .45], [qx0, yB - fa, qz0, 0, .3, .45], 0, -1, 0, LB, ir);
+          dbuf.t([px0, yw, pz0, 0, 0, .7], [qx0, yB, qz0, .3, 0, .8], [px0, yw - fa, pz0, 0, .1, .6], -ux, 0, -uz, LB, ir); dbuf.t([qx0, yB - fa, qz0, 0, 0, .7], [qx0, yB, qz0, .3, .1, .8], [px0, yw - fa, pz0, 0, .1, .6], -ux, 0, -uz, LB, ir);
+          dbuf.t([px1, yw, pz1, 0, 0, .7], [qx1, yB, qz1, .3, 0, .8], [px1, yw - fa, pz1, 0, .1, .6], ux, 0, uz, LB, ir); dbuf.t([qx1, yB - fa, qz1, 0, 0, .7], [qx1, yB, qz1, .3, .1, .8], [px1, yw - fa, pz1, 0, .1, .6], ux, 0, uz, LB, ir);
         }
         function obalc(t, yFloor, w2, nBr, rl0, dp) {   // one old-town balcony: a slab (front, soffit, floor, two ends), stone brackets under it, the iron rail on top
           if (pubSign(t, yFloor, w2)) return;
           if (w2 < 0.6) return;
           const cx = ax + dx * t, cz = az + dz * t, th = 0.2, yb = yFloor + 0.05, yt = yb + th, px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
           const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp, sl = slabC, LB = L.blank;
-          gbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
-          gbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
-          gbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);   // the floor: without it a balcony seen from above was a rail over nothing (Albergheria, the owner, 8 Dec 2026)
-          gbuf.q([px0, yb, pz0, 0, 0, .8], [qx0, yb, qz0, .3, 0, .8], [qx0, yt, qz0, .3, .1, .9], [px0, yt, pz0, 0, .1, .9], -ux, 0, -uz, LB, sl);
-          gbuf.q([px1, yb, pz1, 0, 0, .8], [qx1, yb, qz1, .3, 0, .8], [qx1, yt, qz1, .3, .1, .9], [px1, yt, pz1, 0, .1, .9], ux, 0, uz, LB, sl);
+          dbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
+          dbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
+          dbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);   // the floor: without it a balcony seen from above was a rail over nothing (Albergheria, the owner, 8 Dec 2026)
+          dbuf.q([px0, yb, pz0, 0, 0, .8], [qx0, yb, qz0, .3, 0, .8], [qx0, yt, qz0, .3, .1, .9], [px0, yt, pz0, 0, .1, .9], -ux, 0, -uz, LB, sl);
+          dbuf.q([px1, yb, pz1, 0, 0, .8], [qx1, yb, qz1, .3, 0, .8], [qx1, yt, qz1, .3, .1, .9], [px1, yt, pz1, 0, .1, .9], ux, 0, uz, LB, sl);
           for (let k = 0; k <= nBr; k++) {   // a bracket is a triangle of stone against the wall, seen from both sides
             const o = -w2 + 0.3 + (2 * w2 - 0.6) * k / nBr, bx0 = cx + ux * o, bz0 = cz + uz * o;
             const A = [bx0, yb, bz0, 0, 0, .5], Bq = [bx0 + nx * dp * .9, yb, bz0 + nz * dp * .9, .3, 0, .6], Cq = [bx0, yb - .55, bz0, 0, .3, .45];
-            gbuf.t(A, Bq, Cq, ux, 0, uz, LB, sl); gbuf.t(A, Bq, Cq, -ux, 0, -uz, LB, sl);
+            dbuf.t(A, Bq, Cq, ux, 0, uz, LB, sl); dbuf.t(A, Bq, Cq, -ux, 0, -uz, LB, sl);
           }
           const rl = L[rl0], rb = yt, rt = yt + 1.0, ins = 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
-          ch.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, white);
-          ch.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, white);
-          ch.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, white);
+          dc.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, white);
+          dc.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, white);
+          dc.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, white);
           clut(HABIT.old, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
         }
@@ -885,13 +902,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           if (w2 < 0.8) return;
           const cx = ax + dx * t, cz = az + dz * t, th = 0.17, yb = yFloor + 0.08, yt = yb + th, px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
           const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp, sl = B.slab, LB = L.blank;
-          gbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
-          gbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
-          gbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);
+          dbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
+          dbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
+          dbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);
           const rl = L[rl0], rc = rl0 === 'rail_s' ? sl : white, rb = yt, rt = yt + 1.0, ins = 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
-          ch.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, rc);
-          if (sl0) ch.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, rc);
-          if (sr0) ch.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, rc);
+          dc.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, rc);
+          if (sl0) dc.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, rc);
+          if (sr0) dc.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, rc);
           clut(HABIT.pw, cx, cz, yt, rt, w2, dp, sl0, sr0, yFloor);
           stats.balconies++;
         }
@@ -900,24 +917,24 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           const cx = ax + dx * t, cz = az + dz * t, dp = 0.78, th = 0.16, yb = yFloor + 0.09, yt = yb + th;
           const px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
           const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp, sl = B.slab, LB = L.blank;
-          gbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);
-          gbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
-          gbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
+          dbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);
+          dbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
+          dbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
           if (w2 < 2.5) { // end caps of a long continuous slab are almost always hidden by the neighbouring wall or too small to read
-            gbuf.q([px0, yb, pz0, 0, 0, .8], [qx0, yb, qz0, .3, 0, .8], [qx0, yt, qz0, .3, .1, .9], [px0, yt, pz0, 0, .1, .9], -ux, 0, -uz, LB, sl);
-            gbuf.q([px1, yb, pz1, 0, 0, .8], [qx1, yb, qz1, .3, 0, .8], [qx1, yt, qz1, .3, .1, .9], [px1, yt, pz1, 0, .1, .9], ux, 0, uz, LB, sl);
+            dbuf.q([px0, yb, pz0, 0, 0, .8], [qx0, yb, qz0, .3, 0, .8], [qx0, yt, qz0, .3, .1, .9], [px0, yt, pz0, 0, .1, .9], -ux, 0, -uz, LB, sl);
+            dbuf.q([px1, yb, pz1, 0, 0, .8], [qx1, yb, qz1, .3, 0, .8], [qx1, yt, qz1, .3, .1, .9], [px1, yt, pz1, 0, .1, .9], ux, 0, uz, LB, sl);
           }
           if (brackets) {
             const offs = nBr ? Array.from({ length: nBr + 1 }, (_, k) => -w2 + 0.3 + (2 * w2 - 0.6) * k / nBr) : [-w2 + 0.25, w2 - 0.25];
             for (const o of offs) {
               const bx0 = cx + ux * o, bz0 = cz + uz * o, bx1 = bx0 + nx * dp, bz1 = bz0 + nz * dp;
-              for (const sgn of [1, -1]) gbuf.t([bx0, yb - 0.42, bz0, 0, 0, .4], [bx1, yb, bz1, .1, .1, .5], [bx0, yb, bz0, 0, .1, .5], ux * sgn, 0, uz * sgn, L.blank, B.iron);   // [tri budget] one triangle, not a quad with a degenerate half
+              for (const sgn of [1, -1]) dbuf.t([bx0, yb - 0.42, bz0, 0, 0, .4], [bx1, yb, bz1, .1, .1, .5], [bx0, yb, bz0, 0, .1, .5], ux * sgn, 0, uz * sgn, L.blank, B.iron);   // [tri budget] one triangle, not a quad with a degenerate half
             }
           }
           const rl = L[rl0], rb = yt, rt = yt + 1.0, ins = 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
-          ch.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, white);
-          ch.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, white);
-          ch.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, white);
+          dc.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, white);
+          dc.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, white);
+          dc.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, white);
           clut(HABIT.pal, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
         }
@@ -928,25 +945,25 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           if (w2 > 2.2) { const n = Math.round(w2 / 1.3), sw = w2 / n; for (let k = 0; k < n; k++) { const o = -w2 + sw * (2 * k + 1); clut(hb, cx + ux * o, cz + uz * o, yt, rt, sw, dp, false, false, yFloor); } return; }
           const F = { ux, uz, nx, nz }, s = hh(cx * 1.31 + yFloor * 0.71, cz * 0.87 - yFloor * 1.13), s2 = hh(cz * 2.1 + yFloor, cx * 0.6 + 3.3), s3 = hh(cx * 0.37 - yFloor * 2.2, cz * 1.9 + 1.1), s4 = hh(cx + cz * 0.5 + yFloor * 3.7, cz - 7.1);
           const side = s2 < 0.5 ? -1 : 1, free = sd => sd < 0 ? freeL : freeR, onWall = (x, z, m) => { const t = (x - ax) * ux + (z - az) * uz; return t > m && t < len - m; };   // never past the end of this wall (onto a party wall or into the air)
-          if (s < hb.ac && w2 > 0.75) { const o = side * (w2 - 0.5); CL.acUnit(gbuf, cx + ux * o, yt, cz + uz * o, F, s2 < 0.3 || s2 > 0.8, false); }
-          else if (s < hb.ac + hb.acWall) { const sd = free(side) ? side : -side; if (free(sd)) { const o = sd * (w2 + 0.55); if (onWall(cx + ux * o, cz + uz * o, 0.45)) CL.acUnit(gbuf, cx + ux * o, yt + 0.8, cz + uz * o, F, true, true); } }
+          if (s < hb.ac && w2 > 0.75) { const o = side * (w2 - 0.5); CL.acUnit(dbuf, cx + ux * o, yt, cz + uz * o, F, s2 < 0.3 || s2 > 0.8, false); }
+          else if (s < hb.ac + hb.acWall) { const sd = free(side) ? side : -side; if (free(sd)) { const o = sd * (w2 + 0.55); if (onWall(cx + ux * o, cz + uz * o, 0.45)) CL.acUnit(dbuf, cx + ux * o, yt + 0.8, cz + uz * o, F, true, true); } }
           if (B.school) return;   // a school's balconies: an AC unit at most
           if (s3 < hb.pots && dp > 0.5 && w2 > 0.6) {
             const n = 1 + (s3 < hb.pots * 0.6) + (s3 < hb.pots * 0.25), o = -side * (w2 - 0.22);
-            CL.pots(gbuf, ch.r, cx + ux * o + nx * (dp - 0.4), yt, cz + uz * o + nz * (dp - 0.4), { ux: ux * side, uz: uz * side, nx, nz }, Math.min(n, Math.floor(w2 * 1.6)));
+            CL.pots(dbuf, dc.r, cx + ux * o + nx * (dp - 0.4), yt, cz + uz * o + nz * (dp - 0.4), { ux: ux * side, uz: uz * side, nx, nz }, Math.min(n, Math.floor(w2 * 1.6)));
           }
-          if (s4 < hb.wash) { const e = w2 - 0.12, ox = nx * (dp + 0.06), oz = nz * (dp + 0.06); CL.washing(ch.r, cx - ux * e + ox, cz - uz * e + oz, cx + ux * e + ox, cz + uz * e + oz, rt + 0.04, F, 0.8 + 0.25 * s2); }
-          else if (s4 > 1 - hb.dish) { const sd = free(-side) ? -side : side; if (free(sd)) { const o = sd * (w2 + 0.4); if (onWall(cx + ux * o, cz + uz * o, 0.5)) CL.dish(gbuf, cx + ux * o, rt + 0.3, cz + uz * o, F); } }
+          if (s4 < hb.wash) { const e = w2 - 0.12, ox = nx * (dp + 0.06), oz = nz * (dp + 0.06); CL.washing(dc.r, cx - ux * e + ox, cz - uz * e + oz, cx + ux * e + ox, cz + uz * e + oz, rt + 0.04, F, 0.8 + 0.25 * s2); }
+          else if (s4 > 1 - hb.dish) { const sd = free(-side) ? -side : side; if (free(sd)) { const o = sd * (w2 + 0.4); if (onWall(cx + ux * o, cz + uz * o, 0.5)) CL.dish(dbuf, cx + ux * o, rt + 0.3, cz + uz * o, F); } }
         }
       }
       // cables (src/buildings/clutter.js): a bundle along the street front under the first floor, and now and then one slung across the street to the building opposite.
       // A pair of fronts is crossed once: only from the wall whose normal points to +x (or +z), out to the first building along the normal, 5 to 56 m away.
-      if (CLUTTER && kind === 'street' && len >= 5 && nUp > 0 && !S.church) {
+      if (DET && CLUTTER && kind === 'street' && len >= 5 && nUp > 0 && !S.church) {
         const F = { ux, uz, nx, nz }, yR = yg - 0.25 + 0.1 * hh(ax, az);
         if (hh(ax * 0.31, az * 0.27) < 0.55) {
-          CL.wallRun(ch.r, ax, az, F, 0.4, len - 0.4, yR);
+          CL.wallRun(dc.r, ax, az, F, 0.4, len - 0.4, yR);
           const yU = Math.min(yTop - 0.5, yR + 3 + 6 * hh(az, ax * 1.3));   // a cable or two up the front from the bundle to an upper floor
-          if (yU > yR + 2) { const t = 0.6 + (len - 1.2) * hh(ax * 2.3, az * 1.7); CL.wallDrop(ch.r, ax + ux * t, az + uz * t, F, yR - 0.05, yU); if (hh(ax, az * 4.1) < 0.4) CL.wallDrop(ch.r, ax + ux * (t + 0.12), az + uz * (t + 0.12), F, yR - 0.05, yU - 2.4); }
+          if (yU > yR + 2) { const t = 0.6 + (len - 1.2) * hh(ax * 2.3, az * 1.7); CL.wallDrop(dc.r, ax + ux * t, az + uz * t, F, yR - 0.05, yU); if (hh(ax, az * 4.1) < 0.4) CL.wallDrop(dc.r, ax + ux * (t + 0.12), az + uz * (t + 0.12), F, yR - 0.05, yU - 2.4); }
         }
         if (nx + 0.3 * nz > 0) for (let t = 6 + 8 * hh(az, ax); t < len - 2; t += 14 + 10 * hh(ax + t, az - t)) {
           const px = ax + ux * t, pz = az + uz * t;
@@ -956,8 +973,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           if (!far || (far > 32 && hh(px * 1.9, pz * 0.3) > 0.6)) continue;   // the wide avenues (Notarbartolo, Lazio) are crossed less often
           const y0 = Math.min(yTop - 1, yg + 2.5 + 3.5 * hh(px, pz)), y1 = y0 - 0.6 + 1.2 * hh(pz, px), skew = (hh(px + 3, pz) - 0.5) * 4;
           if (y0 < yg + 1.5) continue;
-          CL.cable(ch.r, px + nx * 0.05, y0, pz + nz * 0.05, px + nx * (far - 0.05) + ux * skew, y1, pz + nz * (far - 0.05) + uz * skew, 0.25 + far * 0.03, Math.max(4, Math.round(far / 3)), 0.045 + far * 0.0008);   // the long spans are the heavy cables (and stay visible)
-          if (hh(px, pz + 9) < 0.4) CL.cable(ch.r, px + nx * 0.05 + ux * 0.4, y0 - 0.3, pz + nz * 0.05 + uz * 0.4, px + nx * (far - 0.05) + ux * (skew + 1.5), y1 + 0.4, pz + nz * (far - 0.05) + uz * (skew + 1.5), 0.4 + far * 0.03, Math.max(4, Math.round(far / 3)));
+          CL.cable(dc.r, px + nx * 0.05, y0, pz + nz * 0.05, px + nx * (far - 0.05) + ux * skew, y1, pz + nz * (far - 0.05) + uz * skew, 0.25 + far * 0.03, Math.max(4, Math.round(far / 3)), 0.045 + far * 0.0008);   // the long spans are the heavy cables (and stay visible)
+          if (hh(px, pz + 9) < 0.4) CL.cable(dc.r, px + nx * 0.05 + ux * 0.4, y0 - 0.3, pz + nz * 0.05 + uz * 0.4, px + nx * (far - 0.05) + ux * (skew + 1.5), y1 + 0.4, pz + nz * (far - 0.05) + uz * (skew + 1.5), 0.4 + far * 0.03, Math.max(4, Math.round(far / 3)));
         }
       }
       // projecting cornice at the roof line (an old-town front: one piece per house, each as deep as its own house)
@@ -984,9 +1001,9 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         const x0 = ax - ux * sA, z0 = az - uz * sA, x1 = bx + ux * sB, z1 = bz + uz * sB, ix0 = x0 - nx * t, iz0 = z0 - nz * t, ix1 = x1 - nx * t, iz1 = z1 - nz * t;
         gbuf.q([ix0, yTop, iz0, 0, 0, .85], [ix1, yTop, iz1, len / 4, 0, .85], [ix1, yTop + parH, iz1, len / 4, parH / 4, 1], [ix0, yTop + parH, iz0, 0, parH / 4, 1], -nx, 0, -nz, L.blank, col);
         gbuf.q([x0, yTop + parH, z0, 0, 0, 1], [x1, yTop + parH, z1, 1, 0, 1], [ix1, yTop + parH, iz1, 1, .2, 1], [ix0, yTop + parH, iz0, 0, .2, 1], 0, 1, 0, L.blank, B.stone);
-        if (B.roofRail && kind !== 'court') {   // [rooftops] a railing on the parapet: the post-war terraces are used (washing, chairs), so the low parapet carries a rail
+        if (DET && B.roofRail && kind !== 'court') {   // [rooftops] a railing on the parapet: the post-war terraces are used (washing, chairs), so the low parapet carries a rail
           const rl0 = B.roofRail, rl = L[rl0], rc = rl0 === 'rail_s' ? B.slab : white, rb = yTop + parH, rt = rb + 0.75, xm0 = x0 - nx * t / 2, zm0 = z0 - nz * t / 2, xm1 = x1 - nx * t / 2, zm1 = z1 - nz * t / 2, wu = len / 1.6;
-          ch.r.q([xm0, rb, zm0, 0, 0, 1], [xm1, rb, zm1, wu, 0, 1], [xm1, rt, zm1, wu, 0.75, 1], [xm0, rt, zm0, 0, 0.75, 1], nx, 0, nz, rl, rc);
+          dc.r.q([xm0, rb, zm0, 0, 0, 1], [xm1, rb, zm1, wu, 0, 1], [xm1, rt, zm1, wu, 0.75, 1], [xm0, rt, zm0, 0, 0.75, 1], nx, 0, nz, rl, rc);
         }
       }
     }
@@ -1047,7 +1064,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         const k = B.roofK, V = i => [all[i].x, yTop, all[i].y, all[i].x / 3.5, all[i].y / 3.5, k];
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
       } catch (e) { /* skip broken ring */ }
-      if (!S.ruin && !S.silo) { if (ROOFS && !S.ind && !B.school) TER.terrace(gbuf, ch.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, pw: !!S.pwf || S.pal === 'pw' }); else roofProps(gbuf, outerPts, hp, yTop, area, r); }
+      if (!S.ruin && !S.silo) { if (ROOFS && !S.ind && !B.school) { if (DET) TER.terrace(dbuf, dc.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, pw: !!S.pwf || S.pal === 'pw' }); } else roofProps(dbuf, outerPts, hp, yTop, area, r); }   // (roofProps always runs: it draws from the building's random stream, and what the later parts of the building take from it must not depend on the level)
     } else if (hipRing) {
       const lay = B.pitchLay ?? LID.tiles;
       try {   // the flat roof at the eave, under the slopes: covers the few decimetres where the straightened outline parts from the walls
@@ -1064,7 +1081,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
         const ia = Math.abs(signedArea(io)) - ih.reduce((s, h) => s + Math.abs(signedArea(h)), 0);
         let flat = true; for (const p of allP) if (Math.abs(p[2] - allP[0][2]) > 0.05) { flat = false; break; }
-        if (ia > 60 && flat) TER.terrace(gbuf, ch.r, io, ih, yTop + allP[0][2] * pc, ia, io[0][0] * 131.7 + io[0][1] * 71.3, { col: B.col });
+        if (DET && ia > 60 && flat) TER.terrace(dbuf, dc.r, io, ih, yTop + allP[0][2] * pc, ia, io[0][0] * 131.7 + io[0][1] * 71.3, { col: B.col });
       } catch (e) { /* skip broken ring */ }
     } else {
       const { ua, ub, vm } = ridge, lay = B.pitchLay ?? (B.greyRoof ? LID.tiles_grey : LID.tiles), k = B.roofK;
@@ -1086,7 +1103,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
   let meshesOut = [];
   const ruinAt = []; // debug: where the first few ruins are (district-view prints them)
   function* run() {
-    chunks = new Map(); let nb = 0;
+    chunks = new Map(); dchunks = new Map(); let nb = 0;
     const tStart = performance.now();
     stats.styles = {}; stats.balconies = 0; stats.tanks = 0; stats.tiled = 0; stats.flat = 0; stats.specs = 0; stats.osmCol = 0;
     for (const b of data.buildings) {
@@ -1156,7 +1173,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       col.lerp(grey((col.r + col.g + col.b) / 3), 0.12 + 0.28 * gr + (old && !osm && !isStone ? 0.12 : 0));
       const stone = new THREE.Color(1, 1, 1).lerp(col, 0.3).multiplyScalar(1.15);
       const B = {
-        S, r, ch: chunkOf(cx, cz), col, stone, slab: stone.clone().multiplyScalar(0.92), iron: C('#24242a'), lv: Number(b.lv) || spec && spec.floors || nFl || 0,
+        S, r, ch: chunkOf(cx, cz), dc: dchunkOf(cx, cz, chunkOf(cx, cz)), col, stone, slab: stone.clone().multiplyScalar(0.92), iron: C('#24242a'), lv: Number(b.lv) || spec && spec.floors || nFl || 0,
         railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < 0.35, roofK: 1,
         spec, self: b.split && rast === null ? b : undefined, parts2: b.split && rast === null && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]), rr: q[1] + shift })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
         reach: Z.elig && !Z.shed ? (Z.front ?? 15) : OLDZ.has(zone) ? 13 : 0,   // the old-town zones that are not `elig` (a piazza in front of a facade, a pavement the road data does not reach) look 13 m for a street, as the others do
@@ -1202,7 +1219,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
     let tris = 0, nm = 0;
     for (const m of meshesOut) { group.remove(m); m.geometry.dispose(); }
     meshesOut = [];
-    for (const c of chunks.values()) {
+    for (const c of MODE === 'all' ? chunks.values() : [...chunks.values(), ...dchunks.values()]) {   // (a detail chunk's meshes are marked, world.js fades them one by one)
       for (const [gb, mat, shadow] of [[c.m, matMain, true], [c.r, matRail, false]]) {
         if (!gb.n) continue;
         const m = gb.mesh(mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); meshesOut.push(m);

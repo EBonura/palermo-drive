@@ -55,6 +55,8 @@ const Q = new URLSearchParams(location.search);
 const CFG = {
   rFull: +Q.get('rfull') || 450,
   rLow: +Q.get('rlow') || 1400,
+  rDet: +Q.get('rdet') || 150,            // the buildings of a full tile have their detail (balconies, canopies, cables, roof clutter: part bldDet) within this of the camera; beyond it only the base (the mid level); ?nomid: all of it at full, as before
+  detHyst: 40,
   guard: 150,                             // tiles this close to the camera always get full detail (walls and the raised-ground mask only exist there)
   hyst: 120,
   triCap: +Q.get("tricap") || 1.2e6,
@@ -460,10 +462,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // Before a part is built its triangles are guessed from the manifest's building count (calibrated on the centro tiles); once built, the real number is used.
   const estimate = (t, lod) => {
     const b = t.meta ? t.meta.b : 0;
-    const have = (n, f) => t.tris[n] !== undefined ? t.tris[n] : f;
+    const have = (n, f) => t.tris[n] !== undefined ? t.tris[n] : f;   // (bldDet is counted when it is there, never guessed: the detail is only built close to the car)
     if (lod === 0) return farCity ? farCity.tris(t.k) : 0; // the baked boxes the tile shows while it has no buildings of its own
     const low = have('terrain', 1800) + have('streets', 2500 + b * 8) + have('bldLow', b * 45) + have('treeFar', 1500);
-    return lod === 1 ? low : have('terrain', 5400) + have('streets', 2500 + b * 8) + have('streetsHi', 8000 + b * 40) + have('trees', 0) + have('bldFull', b * 230);
+    return lod === 1 ? low : have('terrain', 5400) + have('streets', 2500 + b * 8) + have('streetsHi', 8000 + b * 40) + have('trees', 0) + have('bldFull', b * 230) + have('bldDet', 0);
   };
   const triCount = t => { let n = 0; for (const k in t.tris) n += t.tris[k]; return n; };
 
@@ -1554,7 +1556,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'bldFull'; const bg = new THREE.Group(), lms = cityIn(t);
     const occ = hooks.occ?.begin(t);   // the lean renderer: the building solids of this tile become its occluder grid (src/render/engine-lean.js)
     const tctx = lms.length || occ ? { ...ctx, skip: new Set([...ctx.skip, ...lms.flatMap(l => l.skipIds || [])]), onSolid: occ?.add } : ctx;
-    t.stage = 'bldFull:iter'; yield* buildBuildingsIter(tctx, t.data, bg);
+    t.stage = 'bldFull:iter'; yield* buildBuildingsIter(tctx, t.data, bg, NOMID ? null : { detail: 'off' });   // (the detail of the buildings is a pass of its own, buildDetail, when the camera is near)
     t.stage = 'bldFull:canopy';
     if (typeof location !== 'undefined' && location.search.includes('canopies')) try { const cg = buildCanopies(t.data.canopies, t.data.roads); if (cg) bg.add(cg); } catch (e) { console.error('[world] canopies', e); }
     t.stage = 'bldFull:free'; freeAfterUpload(bg);   // (the landmark models added next keep their arrays: src/player/camera-clear.js reads them)
@@ -1573,6 +1575,44 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     onTileFull(t.k); emit('full', t);
     if (occ) hooks.occ.end(t, occ);
   }
+  // ---------- the detail of the buildings (mid level) ----------
+  // A full tile has the buildings' base (walls with windows, roof) from 450 m. Their detail (src/buildings/buildings.js: balconies with rails and clutter, canopies, cables, roof clutter) is a mesh set of its
+  // own, part bldDet, built as a second pass over the same buildings (the shape and the random stream are the same, so nothing moves) once the tile is within CFG.rDet of the camera (key: by heading and speed
+  // like the full level), and dropped again beyond it. Each of its chunk meshes dithers in and out on its own as the camera comes within detD of it (stepDetail, the same 0.4 s as the fences and railings),
+  // so a tile 150 m away does not draw the balconies of its far corner. ?nomid builds all in the one pass as before.
+  const NOMID = Q.has('nomid');
+  let detD = CFG.rDet;
+  const detDue = t => !NOMID && t.lod === 2 && t.want === 2 && t.wantDet && !t.parts.bldDet && !t.detFail && !t.dead;
+  function* buildDetail(t) {
+    t.stage = 'bldDet';
+    const lms = cityIn(t), dctx = lms.length ? { ...ctx, skip: new Set([...ctx.skip, ...lms.flatMap(l => l.skipIds || [])]) } : ctx;   // (the same buildings left out as the base pass left out)
+    const g = new THREE.Group();
+    yield* buildBuildingsIter(dctx, t.data, g, { detail: 'only' });
+    if (t.want < 2 || !t.wantDet || t.dead || t.lod < 2) { disposeObj(g); return; }
+    freeAfterUpload(g);
+    g.traverse(m => { if (m.isMesh) m.visible = false; });   // (stepDetail dithers each chunk in once the camera is within detD of it)
+    yield* place(t, 'bldDet', g);
+    if (!t.parts.bldDet) t.detFail = true;
+  }
+  function stepDetail(dt, x, z) {
+    for (const t of tiles.values()) {
+      const o = t.parts.bldDet; if (!o || t.fade) continue;   // (a tile whose buildings are dithering in or out: its detail waits for the end of it, or goes with them)
+      const on = t.wantDet && t.lod === 2;
+      if (!t.detMs) { t.detMs = []; o.traverse(m => { if (m.isMesh) t.detMs.push(m); }); }
+      let live = false;
+      for (const m of t.detMs) {
+        const b = m.geometry.boundingBox; if (!b) continue;   // (the box, not the sphere: a 250 m chunk's sphere reaches 177 m past its middle)
+        const d = Math.hypot(Math.max(b.min.x - x, 0, x - b.max.x), Math.max(b.min.z - z, 0, z - b.max.z)), want = on && d < detD + (m.userData.fs ? 15 : 0);
+        if (Q.has('nofade')) m.visible = want;
+        else { m.visible = fadeStep(m, want, dt, FADE_S) !== 0; if (m.userData.fs) live = true; }
+      }
+      if (!on && !live) { t.detMs = null; setPart(t, 'bldDet', null); }
+    }
+  }
+  function settleDetail(d) {   // its chunks are put back on their own material and made solid (or gone), to go in the fade of the full buildings they hang under
+    d.traverse(m => { const u = m.userData; if (!m.isMesh || u.fs === undefined) return; m.material = u.fbase; u.fs = m.visible ? 1 : 0; u.fa = 0.001; });
+  }
+
   // the palms a landmark model asks for (x, y, z, trunk height, yaw) as tree rows of t.woodTrees: species 4 to 7 are the fan palm c, a, b and the date palm b, by trunk height and where it stands
   function palmRows(p) {
     const out = [];
@@ -1630,9 +1670,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const f of fades.slice()) { f.a.value += k; if (f.a.value >= 1) endTileFade(f, true); else if (f.far) farCity.fadeTile(f.t.k, f.a.value); }
   }
   function detachFull(t) {   // the full buildings of a tile going down to low stay on screen for the fade
-    const o = t.parts.bldFull;
-    if (!o || Q.has('nofade')) { setPart(t, 'bldFull', null); return null; }
-    delete t.parts.bldFull; delete t.tris.bldFull; return o;
+    const o = t.parts.bldFull, d = t.parts.bldDet;
+    if (!o || Q.has('nofade')) { setPart(t, 'bldFull', null); setPart(t, 'bldDet', null); t.detMs = null; return null; }
+    delete t.parts.bldFull; delete t.tris.bldFull;
+    if (d) { delete t.parts.bldDet; delete t.tris.bldDet; t.detMs = null; settleDetail(d); o.add(d); }   // (the detail dithers out with the base)
+    return o;
   }
   function settleFull(t, o) {
     const low = t.parts.bldLow;
@@ -1674,7 +1716,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const want = t.want;
       if (want !== 2) t.nb = null;
       if (want === 0 || t.lost) { release(t); return; }
-      if (t.lod === want && !(want === 1 && t.hasFull)) { if (want === 1) stash(t); return; }
+      if (t.lod === want && !(want === 1 && t.hasFull)) {
+        if (!detDue(t)) { if (want === 1) stash(t); return; }
+        if (!(yield* ensureData(t))) return;
+        if (t.want === 2 && t.wantDet) yield* buildDetail(t);
+        continue;
+      }
       if (!(yield* ensureData(t))) { if (t.want === 0) continue; return; }
       if (t.want !== want) continue;
       if (want === 2 && !t.nb) { yield* neighbourGround(t); if (t.want !== want) { t.nb = null; continue; } }   // before the low detail too: its street layers stay under the full detail
@@ -1749,6 +1796,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // The tiles round one that gets full detail get low detail whatever the budget says: its border is built from their ground and their data (neighbourGround). Settled, the budget gives them that
     // anyway, being the nearest; while the first screen loads it could refuse one for a moment, and what the border came out as hung on that moment.
     for (const t of list) if (t.want === 2) for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const n = (di || dj) && tiles.get(nk(t.i + di, t.j + dj)); if (n && n.want === 0 && inList.has(n)) { n.want = 1; est += estimate(n, 1) - estimate(n, 0); } }
+    for (const t of list) { t.wantDet = t.want === 2 && t.key < detD + (t.parts.bldDet ? CFG.detHyst : 0); if (!t.wantDet) t.detFail = false; }
+    for (const t of tiles.values()) if (!inList.has(t)) t.wantDet = false;
     markView();
     for (const t of tiles.values()) ensureTask(t);
     maskKick();
@@ -1815,7 +1864,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function ensureTask(t) {
     if (t.task || t.dead) return;
     if (t.lost) { const task = { t, gen: process(t), wait: null, name: t.id }; t.task = task; tasks.push(task); return; }
-    if (t.want === t.lod && !(t.want === 1 && t.hasFull) && t.want !== 0) { if (t.want === 1 && t.data) stash(t); return; }
+    if (t.want === t.lod && !(t.want === 1 && t.hasFull) && t.want !== 0 && !detDue(t)) { if (t.want === 1 && t.data) stash(t); return; }
     if (t.want === 0 && t.lod === 0 && !Object.keys(t.parts).length && !t.data && !t.nearS) { t.dead = true; tiles.delete(t.k); return; }
     if (t.failed && t.want > 0 && !t.data && !cache.has(t.k)) return;
     const task = { t, gen: process(t), wait: null, name: t.id };
@@ -1875,7 +1924,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         let r;
         const s0 = performance.now(); slice.t0 = s0; slice.ms = world.hurry ? budget : CFG.sliceMs;
         try { r = k.gen.next(); } catch (e) { console.error('[world] task', k.name, e); r = { done: true }; if (k.t.id) { k.t.failed = true; k.t.want = 0; } }
-        { const dtm = performance.now() - s0; stat.bms = (stat.bms || 0) + dtm; if (k.t.id) k.t.bms = (k.t.bms || 0) + dtm; }   // (bench: the main-thread ms of building, in all and per tile)
+        { const dtm = performance.now() - s0; stat.bms = (stat.bms || 0) + dtm; if (k.t.id) k.t.bms = (k.t.bms || 0) + dtm; if (k.t.stage === 'bldDet') stat.bmsDet = (stat.bmsDet || 0) + dtm; if (k.t.stage === 'bldLow') k.t.bmsLow = (k.t.bmsLow || 0) + dtm; }   // (bench: the main-thread ms of building, in all and per tile)
         { const dtm = performance.now() - s0; if (dtm > 6 && (k.t.id || k.name)) { (stat.slow = stat.slow || []).push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); if (stat.slow.length > 40) stat.slow.shift(); const top = stat.slowTop || (stat.slowTop = []); if (dtm > 30 && (top.length < 12 || dtm > top[top.length - 1][0])) { top.push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); top.sort((a, b) => b[0] - a[0]); if (top.length > 12) top.pop(); } } }
         if (r.done) { k.done = true; if (k.t.id) k.t.task = null; break; }
         if (r.value && typeof r.value.then === 'function') { k.wait = r.value; r.value.then(() => { k.wait = null; }, () => { k.wait = null; }); break; }
@@ -1991,6 +2040,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       world.__fdA = A; return world.__fd.length;
     },
     setFenceDist(d, r) { fenceD = d; if (r) railD = r; },
+    setDetailDist(d) { if (d && !Q.has('rdet')) detD = d; CFG.rDet = detD; },   // a lower perf rung asks for the detail of the buildings nearer (src/main.js applyLevel)
+    // bench (the low ring study): per tile with low buildings, its rect distance, their triangles, bytes and build ms, and what the far boxes of the tile cost
+    lowRing(x, z) {
+      return [...tiles.values()].filter(t => t.parts.bldLow || t.fade).map(t => {
+        const x0 = t.i * T, z0 = t.j * T, d = Math.hypot(Math.max(x0 - x, 0, x - x0 - T), Math.max(z0 - z, 0, z - z0 - T)); let by = 0;
+        const o = t.parts.bldLow; if (o) o.traverse(m => { const g = m.geometry; if (!g) return; for (const k in g.attributes) { const a = g.attributes[k]; by += a.count * a.itemSize * (a.array ? a.array.BYTES_PER_ELEMENT : 4); } if (g.index) by += g.index.count * (g.index.array ? g.index.array.BYTES_PER_ELEMENT : 4); });
+        return { k: t.k, d: Math.round(d), lod: t.lod, low: t.tris.bldLow || 0, bytes: by, ms: +(t.bmsLow || 0).toFixed(1), far: farCity ? farCity.tris(t.k) : 0, b: t.meta ? t.meta.b : 0 };
+      });
+    },
+    detailPending() { let n = 0; for (const t of tiles.values()) if (detDue(t) || (t.task && t.wantDet && !t.parts.bldDet && t.lod === 2)) n++; return n; },
     fadeDemoSet(a) { if (world.__fdA) world.__fdA.value = a; },
     // the same for the far boxes: every tile that has only low buildings gets them dithered in over its far boxes at a frozen ramp value; null puts all back
     fadeFarDemo(a) {
@@ -2016,6 +2075,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     },
     update(dt, cam) {
       stepFades(dt);
+      if (!NOMID && cam) stepDetail(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
       if (railD < 5000 && cam) stepRails(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
       if (fenceD < 5000 && cam) stepFences(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
       drawTrams();   // first, on the ground as the physics steps of this frame saw it
