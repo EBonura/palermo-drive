@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundY, rng, freeCanvas, weld } from '../core/core.js';
+import { splitBin } from './lmc-lod.js';
 
 export { groundY };
 export const PI = Math.PI;
@@ -74,19 +75,26 @@ function getMat(key) {
 export function begin(baseY = 0) { BINS = {}; TRIS = 0; BASEY = baseY; PALMS = []; }
 export function setBase(y) { BASEY = y; }
 export function end(name) {
-  const g = new THREE.Group(); g.name = name;
+  const g = new THREE.Group(); g.name = name; g.userData.lm = true;
+  const dets = [];
   for (const k in BINS) {
     if (!BINS[k].length) continue;
-    const merged = mergeGeometries(BINS[k], false);
-    const mesh = new THREE.Mesh(merged, getMat(k));
-    mesh.castShadow = !DEFS[k].opts.noShadow; mesh.receiveShadow = true; mesh.name = name + ':' + k;
-    if (LATER) JOBS.push(() => weld(merged)); else weld(merged);
-    g.add(mesh);
+    const { base, det } = splitBin(k, BINS[k], DEFS[k].opts.alphaTest, name);   // (the small parts apart, shown near: src/landmarks/lmc-lod.js)
+    if (base.length) g.add(mesh(name, k, base));
+    if (det) for (const [c, geos] of det) dets.push(mesh(name, k, geos, '~' + c));
   }
+  for (const m of dets) { m.userData.lmDet = true; m.visible = false; g.add(m); }   // (after the base ones: src/player/camera-clear.js looks at the first child)
   g.userData.tris = Math.round(TRIS);
   if (PALMS.length) { g.userData.palms = PALMS; PALMS = []; }
   BINS = {};
   return g;
+}
+function mesh(name, k, geos, cell = '') {
+  const merged = mergeGeometries(geos, false);
+  const m = new THREE.Mesh(merged, getMat(k));
+  m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;
+  if (LATER) JOBS.push(() => weld(merged)); else weld(merged);
+  return m;
 }
 
 const UB = new THREE.BoxGeometry(1, 1, 1); UB.translate(0, 0.5, 0);   // base-centred unit box

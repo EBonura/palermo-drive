@@ -43,6 +43,7 @@ import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuay
 import { inLane } from '../roads/bridges.js';   // the lane of a deck at street level: fences stand clear of it
 import { buildCanopies } from '../buildings/canopies.js';
 import { buildLater, finishNext } from '../landmarks/lmc-kit.js';   // the landmark models' painting and welding, done a piece at a time
+import { createLmLod } from '../landmarks/lmc-lod.js';   // the small parts of the landmark models, drawn only near (the same distance as the buildings' detail)
 import { CENTRO_LANDMARKS } from '../landmarks/landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
 
 const T = 500;
@@ -1633,7 +1634,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   //   up    the full buildings dither in over the low ones, which are dropped at the end (low `low`, to drop)
   //   down  the low ones dither in under the full ones, which dither out and are disposed (`kill`, detached from the tile's parts)
   //   far   the low ones dither in while the far boxes of the tile dither out (`far`: farCity.fadeTile), then the boxes are hidden as before
-  const fades = [], FADE_S = 0.4;
+  const fades = [], FADE_S = 0.4, lmLod = createLmLod({ fadeStep, fadeS: FADE_S, nofade: Q.has('nofade') });
   function endTileFade(f, done) {
     endFade(f.hf); endFade(f.hl); if (f.t.fade === f) f.t.fade = null;
     const i = fades.indexOf(f); if (i >= 0) fades.splice(i, 1);
@@ -1678,7 +1679,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function detachFull(t) {   // the full buildings of a tile going down to low stay on screen for the fade
     const o = t.parts.bldFull, d = t.parts.bldDet;
     if (!o || Q.has('nofade')) { setPart(t, 'bldFull', null); setPart(t, 'bldDet', null); t.detMs = null; return null; }
-    delete t.parts.bldFull; delete t.tris.bldFull;
+    delete t.parts.bldFull; delete t.tris.bldFull; lmLod.settle(o);
     if (d) { delete t.parts.bldDet; delete t.tris.bldDet; t.detMs = null; settleDetail(d); o.add(d); }   // (the detail dithers out with the base)
     return o;
   }
@@ -2082,6 +2083,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     update(dt, cam) {
       stepFades(dt);
       if (!NOMID && cam) stepDetail(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
+      if (cam) lmLod.step(tiles, Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
       if (railD < 5000 && cam) stepRails(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
       if (fenceD < 5000 && cam) stepFences(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
       drawTrams();   // first, on the ground as the physics steps of this frame saw it

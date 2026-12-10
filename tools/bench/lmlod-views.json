@@ -1,0 +1,11 @@
+{
+ "centro": "campos=-95,28,-95&look=0,14,0",
+ "centro_far": "campos=-260,60,-260&look=0,10,0",
+ "politeama": "campos=-700,30,-1190&look=-760,15,-1270",
+ "liberta": "at=-1660,-3267,0.4726",
+ "stazione": "campos=380,40,560&look=513,12,659",
+ "stazione_far": "campos=250,70,420&look=513,12,659",
+ "mondello": "campos=-3150,60,-9800&look=-3040,5,-10100",
+ "swap_on": "campos=10,60,-50&look=72,10,26",
+ "swap_off": "campos=-90,85,-150&look=72,10,26"
+}
