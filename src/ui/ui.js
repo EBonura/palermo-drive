@@ -386,7 +386,9 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   ui.addEventListener('transitionend', e => { const s = e.target; if (e.propertyName === 'visibility' && s.classList.contains('pd-screen')) s.classList.toggle('pd-gone', !s.classList.contains('on')); });
 
   // a line slanted over the logo's top right corner, pulsing, in the manner of a game's splash text: the name a player suggested (3 Dec)
-  const SPLASH = '<div class="pd-splash" aria-hidden="true"><span>PaleMMO!</span></div>';
+  // the splash over the logo, one picked at random each time the game loads (the owner, 10 Dec 2026), the same on the title and in the menu
+  const SPLASHES = ['PaleMMO!', 'GT800A'];
+  const SPLASH = `<div class="pd-splash" aria-hidden="true"><span>${SPLASHES[Math.floor(Math.random() * SPLASHES.length)]}</span></div>`;
   // title
   mk('title', '', `<div class="pd-logo">${logoSVG('t')}${SPLASH}</div>
     <div class="pd-tagline">3 ruote 2 frecce 1 clacson 0 dignità</div>
