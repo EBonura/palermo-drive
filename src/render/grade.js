@@ -9,9 +9,9 @@ if (new URLSearchParams(location.search).get('grade') !== 'off') {
   if (src.includes(a)) C.tonemapping_pars_fragment = src.replace(a, 'vec3 ACESFilmicToneMapping0( vec3 color ) {') + `
 vec3 ACESFilmicToneMapping( vec3 color ) {
 	vec3 p = sqrt( ACESFilmicToneMapping0( color ) );   // display space (gamma 2: close enough for a grade, cheaper than pow)
-	p = mix( p, p * p * ( 3.0 - 2.0 * p ), 0.225 );   // contrast: an S-curve, ends pinned (0.3 until 7 Dec 2026: the owner found it far too strong)
+	p = mix( p, p * p * ( 3.0 - 2.0 * p ), 0.15 );   // contrast: an S-curve, ends pinned (0.3 until 7 Dec 2026: the owner found it far too strong; 0.225 until 10 Dec: still too strong)
 	float g = dot( p, vec3( 0.299, 0.587, 0.114 ) );
-	p = saturate( mix( vec3( g ), p, 1.225 ) );   // saturation (1.3 until 7 Dec 2026)
+	p = saturate( mix( vec3( g ), p, 1.15 ) );   // saturation (1.3 until 7 Dec 2026, 1.225 until 10 Dec)
 	return p * p;
 }`;
 }
