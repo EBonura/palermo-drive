@@ -440,7 +440,7 @@ const BUILD = {
     const tips = boughs(m, [-0.05, 3.3, 0.25], [0, 1, 0], 2.4, 0.17, { levels: 2, fan: 1, kids: 3, fork0: 0.85, fork: 0.7, shrink: 0.7, up: 0.2, wob: 0.35, col: bark, nseg: 2, segs: [4, 4] }, 83);
     const L = tips.slice(0, 3).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.8, t.p[1] + 0.9, t.p[2] + t.d[2] * 0.8], r: [2.8, 1.8, 2.8], n: 3, d: i < 2 ? 1 : 0, flat: 0.5 }));
     L.push({ c: [0, 6.8, 0], r: [2.6, 1.6, 2.6], n: 3, d: 1, flat: 0.5 });
-    crown(m, L, { leaf: 1, sat: 2, seed: 33, cols: ['#b9a6dc', '#a891d2', '#c4b4e4', '#9d88cc', '#8fb066', '#a2c27a'].map(C), cen: [0, 6.2, 0], R: [4.2, 2.5, 4.2], size: 0.9, kLow: 0.68, gain: 1.15, inside: 0.62, bias: 0.5 });
+    crown(m, L, { ...(LO ? {} : { k0: 1.45, d0: 1, minN: 3 }), leaf: 1, sat: 2, seed: 33, cols: ['#b9a6dc', '#a891d2', '#c4b4e4', '#9d88cc', '#8fb066', '#a2c27a'].map(C), cen: [0, 6.2, 0], R: [4.2, 2.5, 4.2], size: 0.9, kLow: 0.68, gain: 1.15, inside: 0.62, bias: 0.5 });
     return m.geo();
   },
   // bitter orange / citrus street tree: short trunk, small dense round crown with a few fruit
@@ -463,7 +463,7 @@ const BUILD = {
     }
     // thin, flat, slightly ragged pads at the ends of the branches: the sky shows between them
     const L = tips.map((p, i) => ({ c: [p[0], p[1] + 0.45, p[2]], r: [(lo ? 2.1 : 1.9) - 0.25 * (i & 1), 0.8, lo ? 2.0 : 1.8], n: lo ? 2 : 3, flat: 0.45 }));
-    crown(m, L, { leaf: lo ? undefined : 2, sat: lo ? 0 : 1, seed: 9, cols: ['#718f42', '#678640', '#779545', '#7e9b4a'].map(C), cen: [0.4, 6.0, 0.1], R: [3.2, 2.2, 3.2], size: lo ? 1.3 : 1.0, gain: 1.0, kLow: 0.65, bias: 0.4, cup: 0.45, jit: 0.45 });
+    crown(m, L, { ...(LO ? {} : { k0: 1.1, d0: 0.75, minN: 3 }), leaf: lo ? undefined : 2, sat: lo ? 0 : 1, seed: 9, cols: ['#718f42', '#678640', '#779545', '#7e9b4a'].map(C), cen: [0.4, 6.0, 0.1], R: [3.2, 2.2, 3.2], size: lo ? 1.3 : 1.0, gain: 1.0, kLow: 0.65, bias: 0.4, cup: 0.45, jit: 0.45 });
     return m.geo();
   },
   plane_b() { return this.plane(1); },
