@@ -5,6 +5,7 @@
 // boxes are shown until the tile has real buildings (low or full detail, src/city/world.js), then its index range drops out of the chunk's draw range.
 // Nothing here fetches tiles: the whole layer is one small file, so the horizon costs a few triangles per tile, not a tile download.
 import * as THREE from 'three';
+import '../render/lodfade.js';   // (the shared dither test, fadeBayer, in the alphatest chunks)
 
 const HQ = [3, 5, 7.5, 10.5, 14, 18, 23, 30, 40, 55, 75]; // height classes, same table as tools/farcity.mjs
 const SKIRT = 6;            // boxes reach this far below the lowest ground under them (the far grid is 100 m, real ground differs)
@@ -59,6 +60,18 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
     }).catch(e => { failed = true; console.warn('[far city]', e); });
   }
 
+  // the far boxes' own copy of the material: a tile's boxes dither out (complement of the low buildings dithering in, src/render/lodfade.js) by the progress in the vertex attribute aFd
+  let FM = null;
+  function fadeMat() {
+    if (FM) return FM;
+    FM = mat.clone(); const prev = mat.onBeforeCompile;
+    FM.onBeforeCompile = function (sh, r) {
+      prev.call(this, sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFd; varying float vFd;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFd = aFd;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFd;').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif (vFd > 0.0 && vFd >= fadeBayer(gl_FragCoord.xy)) discard;');
+    };
+    return FM;
+  }
   // one 2 km chunk: all its tiles' boxes in one geometry, index ranges per tile
   function* buildChunk(key) {
     const t0 = performance.now(), tiles = byChunk.get(key), { x: bx, z: bz, w: bw, d: bd, q: bq, c: bc, m: bm, cell } = cols;
@@ -74,7 +87,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
       idx[ii++] = v; idx[ii++] = v + 1; idx[ii++] = v + 2; idx[ii++] = v; idx[ii++] = v + 2; idx[ii++] = v + 3; v += 4;
     };
     for (const e of tiles) {
-      const start = ii, x0 = e.i * T, z0 = e.j * T;
+      const start = ii, v0 = v, x0 = e.i * T, z0 = e.j * T;
       for (let b = e.off; b < e.off + e.n; b++) {
         const xa = x0 + bx[b] * cell, za = z0 + bz[b] * cell, xb = Math.min(x0 + T, xa + bw[b] * cell), zb = Math.min(z0 + T, za + bd[b] * cell), m = bm[b], p = pal[bc[b]];
         const g = Math.min(ground(xa, za), ground(xb, za), ground(xa, zb), ground(xb, zb), ground((xa + xb) / 2, (za + zb) / 2));
@@ -90,16 +103,17 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
         if (m & 8) quad(xa, 0, za, xa, 0, zb, top, bot, -1, 0, 0, p.wall);
         if ((++nbx & 255) === 0) yield;
       }
-      ranges.push({ k: e.k, start, count: ii - start });
+      ranges.push({ k: e.k, start, count: ii - start, v0, v1: v });
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const fdA = new THREE.BufferAttribute(new Float32Array(nv), 1); fdA.userData = { keep: true }; geo.setAttribute('aFd', fdA);   // per vertex: how far a tile's boxes have faded out (0 not at all, see fadeTile)
     const live = idx.slice(); geo.setIndex(new THREE.BufferAttribute(live, 1));
     geo.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geo, mat); mesh.name = 'farcity_' + key; mesh.matrixAutoUpdate = false; free?.(mesh);
-    const ch = { key, mesh, geo, master: idx, live, ranges, tris: 0, ni };
+    const mesh = new THREE.Mesh(geo, fadeMat()); mesh.name = 'farcity_' + key; mesh.matrixAutoUpdate = false; free?.(mesh);
+    const ch = { key, mesh, geo, master: idx, live, ranges, tris: 0, ni, nv, fd: null };
     chunks.set(key, ch); root.add(mesh); built++; buildMs += performance.now() - t0;
     applyHidden(ch);
   }
@@ -144,6 +158,13 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
   }
   return {
     load, sync, hide, missing,
+    // p in 0..1: the tile's boxes are drawn through a dither that leaves the fraction (1 - p) of the pixels (0: whole). The tile must not be in the set given to hide() while it fades.
+    fadeTile(k, p) {
+      const e = dir.get(k), ch = e && chunks.get(e.c); if (!ch) return false;
+      const r = ch.ranges.find(q => q.k === k); if (!r) return false;
+      const at = ch.geo.attributes.aFd; if (!ch.fd) ch.fd = new Float32Array(ch.nv);
+      ch.fd.fill(p, r.v0, r.v1); at.array = ch.fd; at.needsUpdate = true; return true;
+    },
     get loaded() { return loaded; }, get failed() { return failed; },
     // triangles the tile's boxes cost while they are shown (0 where the tile has no buildings or the file is not in)
     tris(k) { const e = dir.get(k); return e ? e.tris : 0; },

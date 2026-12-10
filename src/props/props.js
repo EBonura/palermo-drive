@@ -13,6 +13,7 @@ import { zoneAt, ZONES } from '../city/districts.js';
 import { SUCA_TAGS } from '../progress/suca-tags.js';   // (the SUCA wall tags are collectibles: a shopfront never covers one)
 import { speciesFor, SP } from './species.js';
 import { treeGeo } from './treegeo.js';
+import { fadeStep, FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail } from './tree-detail.js';
 import { treeCleared, TREE_CLEAR } from './tree-clear.js';
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
@@ -65,6 +66,8 @@ const C = h => new THREE.Color(h);
 const LOD_D = 40;
 const LOD_FADE = 8;   // m: hysteresis of a level of a tree (once on it stays on this much past its edge), and LOD_RAMP s: the time a level takes to dither in
 const LOD_RAMP = 0.4;
+const FADE_HY = 6;   // m: a prop cell that is on screen stays on this much past its distance (it dithers in and out over LOD_RAMP: src/render/lodfade.js fadeStep)
+const NOFADE = typeof location !== 'undefined' && location.search.includes('nofade');
 const LOD_D2 = 140;   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
 const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -4279,12 +4282,14 @@ export function buildProps(ctx) {
     camera.getWorldPosition(cp);
     pump(performance.now());
     const tnow = performance.now(), dtl = Math.min(0.1, (tnow - lodT) / 1000); lodT = tnow;
+    const noFade = NOFADE;
     // [perf pass] sqrt instead of Math.hypot: hypot boxed a heap number per cell mesh per frame
     for (let i = 0; i < cull.length; i++) { const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; const u = im.userData;
-      if (u.sib) lodStep(im, u, d, b.radius, dtl); else im.visible = d < u.maxd && !(d < u.mind); if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
+      if (u.sib) lodStep(im, u, d, b.radius, dtl); else if (noFade) im.visible = d < u.maxd && !(d < u.mind); else im.visible = fadeStep(im, d < u.maxd + (u.fs ? FADE_HY : 0) && !(d < u.mind), dtl, LOD_RAMP) !== 0; if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };
+  if (location.search.includes('debug')) window.__fadeFreeze = FREEZE;
   const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }

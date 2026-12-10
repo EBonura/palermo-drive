@@ -45,3 +45,45 @@ export function endFade(h) {
   for (const c of h.clones.values()) c.dispose();
   h.swaps.length = 0; h.clones.clear();
 }
+
+// For many small meshes that fade one at a time (the prop cells of src/props/props.js): per material two shared clones, one that dithers in and one that dithers out, whose
+// ramp is written by the mesh just before it draws (see fadeStep), so a cell that fades costs a material swap and not a new material.
+const pairs = new WeakMap();
+function pairOf(base) {
+  let p = pairs.get(base);
+  if (p) return p;
+  p = { a: [{ value: 0.001 }, { value: 0.001 }], m: [null, null] };
+  const prev = base.onBeforeCompile, key = base.customProgramCacheKey.bind(base);
+  for (let k = 0; k < 2; k++) {
+    const c = base.clone(), a = p.a[k], mode = { value: k + 1 };
+    c.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.uniforms.uFadeA = a; sh.uniforms.uFadeM = mode; };
+    if (prev.dnwash) c.onBeforeCompile.dnwash = true;
+    c.customProgramCacheKey = key;
+    p.m[k] = c;
+  }
+  pairs.set(base, p);
+  return p;
+}
+// Moves a mesh through gone (0) / coming in (2) / solid (1) / going out (3), im.userData.fs, with the ramp in fa. `want` is whether it should be on screen. The caller sets im.visible = (fs !== 0).
+export const FREEZE = { a: undefined };
+export function fadeStep(im, want, dt, ramp) {
+  const u = im.userData;
+  if (u.fs === undefined) { u.fs = 0; u.fa = 0.001; u.fbase = im.material; }
+  if (want) {
+    if (u.fs === 0) { u.fs = 2; u.fa = 0.001; }
+    else if (u.fs === 3) { u.fs = 2; u.fa = Math.max(0.001, 1 - u.fa); }
+  } else if (u.fs === 2) { u.fs = 3; u.fa = Math.max(0.001, 1 - u.fa); }
+  else if (u.fs === 1) { u.fs = 3; u.fa = 0.001; }
+  if (u.fs === 2 || u.fs === 3) {
+    if (FREEZE.a !== undefined) { u.fa = FREEZE.a; if (u.fs === 3) u.fa = Math.max(0.001, FREEZE.a); }   // (bench stills: tools/bench/fadedemo.mjs holds every cell at one ramp value)
+    else u.fa += dt / ramp;
+    if (u.fa >= 1) { u.fs = u.fs === 2 ? 1 : 0; u.fa = 0.001; }
+  }
+  const p = u.fs === 2 || u.fs === 3 ? pairOf(u.fbase) : null;
+  im.material = p ? p.m[u.fs === 2 ? 0 : 1] : u.fbase;
+  if (p && !u.fhook) {
+    u.fhook = true;
+    im.onBeforeRender = (r, sc, cam, g, mat) => { const q = pairs.get(u.fbase); if (!q) return; const k = mat === q.m[0] ? 0 : mat === q.m[1] ? 1 : -1; if (k >= 0) { q.a[k].value = u.fa; mat.uniformsNeedUpdate = true; } };
+  }
+  return u.fs;
+}
