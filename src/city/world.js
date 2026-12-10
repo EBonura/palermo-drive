@@ -32,6 +32,7 @@ import { createHills } from './hills.js';   // finer far mesh for the hill tiles
 import { GARDEN_REGION as GR } from './gardens.js';
 import { fastIndex } from '../roads/expressway.js';   // where the fast roads are: the pavements along them are shoulders
 import { initFences, buildFences, dropFences } from '../walls/fences.js';   // walls and fences
+import { setWallBake } from '../walls/wall-place.js';   // the walls' places baked per tile, loaded with the manifest
 import { initTrams, buildTram, drawTrams } from '../roads/trams.js';   // tram tracks, poles, platforms and the trams
 import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut, inOpenCut, propBlocked } from '../roads/bridges.js'; // bridges, viaducts, tunnels
 import { pitchGround, pitchDepth, pitchCentre } from '../stadium/stadium-ground.js';
@@ -343,8 +344,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   let hills = null, hillsVer = -1;
   const url = p => new URL(CFG.base + p, document.baseURI).href;
 
-  fetch(url('manifest.json')).then(r => r.json()).then(m => {
-    M = m;
+  // the walls' places baked per tile (src/walls/wall-place.js, tools/bake/walls.mjs) come in with the manifest, so no tile places its walls before they are here
+  Promise.all([fetch(url('manifest.json')).then(r => r.json()),
+    fetch(new URL('assets/world/walls.json', document.baseURI)).then(r => r.ok ? r.json() : null).catch(() => null)]).then(([m, wb]) => {
+    M = m; setWallBake(wb, () => M);
     farM = gridSampler(M.far);
     hooks.bounds = [M.bbox[0], M.bbox[1], M.bbox[2], M.bbox[3]];
     hooks.ground = (x, z) => { const y = tileGround(x, z); return y === undefined ? y : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); }; // + the river trenches and tunnel cuttings (src/roads/bridges.js), then the platform of the stadium's playing area (src/stadium/stadium-ground.js) and the dance floor of the rave (src/events/rave-ground.js), then the pad and the pit of the landfill (src/events/discarica-ground.js)
