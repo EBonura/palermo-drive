@@ -21,6 +21,7 @@ import { prepareLandmarks } from './landmarks/landmarks.js';   // the centro lan
 import { buildContext } from './city/context.js';
 import { QUALITY, setupMobile } from './ui/mobile.js';
 import { createVehicle } from './player/vehicle.js';
+import { COAST_V } from './player/vehicle-coast.js';
 import { driver } from './garage/driver.js';
 import { setupUI } from './ui/ui.js';
 import { setupGamepad } from './ui/gamepad.js';   // a controller drives and navigates everything (src/ui/gamepad.js)
@@ -408,6 +409,22 @@ function collideDrivenWithAbandoned() {
     }
   }
 }
+// The vehicle left rolling (src/player/vehicle-coast.js): one fixed step of it while its driver walks. It meets what a driven one meets: traffic, the crowd, props and the other
+// left vehicles. Not the other players (their bumps are local to the player's own car, src/online/bump.js) and not the sea: it stops at the shore.
+function stepCoast(dt) {
+  const co = vehicle.coast, g = co.ghost;
+  if (!g) return;
+  if (co.pose !== lastVehiclePose) { co.stop(); return; }
+  co.step(dt);
+  if (!(g.agl > 3)) {
+    traffic.collidePlayer?.(g); pedestrians.collidePlayer?.(g); propsApi.collidePlayer?.(g, dt);
+    if (abandonedVehicles.length) {
+      const { length, width } = co.pose, y = co.pose.y;
+      for (const v of abandonedVehicles) resolveParkedContact(g, length, width, v, y);
+    }
+  }
+  co.sync(dt, !world || world.isLand(g.x, g.z));
+}
 let abandonedCleanupAt = 0;
 const INTERACTION_REACH = 1.65, INTERACTION_KEEP = 1.95;
 const nearbyParkedVehicles = [];
@@ -466,13 +483,15 @@ function vehicleAccess(v, pose, length, width, reach, kind) {
 function canEnterOwnVehicle() {
   const v = lastVehiclePose;
   if (!v) return false;
+  if (vehicle.coast.speed > COAST_V) return false;   // still rolling at speed: no jumping on
   const playerY = groundY(car.x, car.z) + (car.deck || 0);
   if (Math.abs(v.y - playerY) > 2.6) return false;
   return Number.isFinite(vehicleAccess(v, v, v.length, v.width, INTERACTION_KEEP, 'own'));
 }
-function safeExitPoint() {
+function safeExitPoint(rolling = false) {   // rolling: the vehicle goes on at speed, so not out of its nose (it would run the walker down); the sides, then behind
   const dims = vehicle.getDimensions(), s = Math.sin(car.th), c = Math.cos(car.th), w = dims.width * 0.5 + FOOT_RADIUS + 0.3, l = dims.length * 0.5 + FOOT_RADIUS + 0.3;
-  for (const [side, forward] of [[w, 0], [-w, 0], [0, -l], [0, l]]) {
+  const fwd = car.vx * s + car.vz * c;
+  for (const [side, forward] of rolling ? [[w, 0], [-w, 0], [0, fwd > 0 ? -l : l]] : [[w, 0], [-w, 0], [0, -l], [0, l]]) {
     const x = car.x + c * side + s * forward, z = car.z - s * side + c * forward;
     const bounds = hooks.bounds || D.bounds;
     if (x < bounds[0] || x > bounds[2] || z < bounds[1] || z > bounds[3]) continue;
@@ -516,9 +535,11 @@ function setOnFoot(on) {
   if (on === onFoot) return;
   if (on && answerUp()) return;   // a call or a tape is asking: answer it first, by key, pad or tap alike (the keyboard's E already waited)
   if (on && (car.flying || car.wet > 0.05 || car.agl > 2)) return;
-  const bailV = on ? [car.vx, car.vz] : null;   // getting out while moving is allowed (the owner, 5 Dec 2026): the vehicle stops where you jump and you land with a little of its speed
-  const exit = on ? safeExitPoint() : null;
+  const bailV = on ? [car.vx, car.vz] : null;   // getting out while moving is allowed (the owner, 5 Dec 2026): you land with a little of its speed
+  const rolling = on && Math.hypot(car.vx, car.vz) > COAST_V;   // and since 10 Dec 2026 the vehicle goes on with the speed it had until it stops (src/player/vehicle-coast.js); slower than that it stops where you jump
+  const exit = on ? safeExitPoint(rolling) : null;
   if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spaziu pi scìnniri!', 'No room to get out!') } })); return; }
+  if (rolling) vehicle.coast.snapshot();   // the vehicle as it is now, before the car is given to the walker
   onFoot = on;
   car.onFoot = on;
   car.vx = car.vz = car.vf = 0;
@@ -532,6 +553,7 @@ function setOnFoot(on) {
     const dimensions = vehicle.getDimensions();
     lastVehiclePose = { x: car.x, z: car.z, y: groundY(car.x, car.z) + car.lift + car.hop, deck: car.deck || 0, th: car.th, exit, ...dimensions };
     vehicle.parkAt(lastVehiclePose);
+    if (rolling) vehicle.coast.bind(lastVehiclePose);
     vehicle.resetFootView();
     car.x = exit.x; car.z = exit.z;
     car.deck = exit.floor - groundY(exit.x, exit.z);
@@ -541,6 +563,7 @@ function setOnFoot(on) {
     car.hopIn = false;
     hop = { mode: 'out', t: 0, x: lastVehiclePose.x + (exit.x - lastVehiclePose.x) * 0.45, y: lastVehiclePose.y + 0.35, z: lastVehiclePose.z + (exit.z - lastVehiclePose.z) * 0.45 };
   } else {
+    vehicle.coast.stop();
     vehicle.parkAt(null);
     const p = pedestrian.sprite.position;
     hop = pedestrian.sprite.visible && Math.hypot(p.x - car.x, p.z - car.z) < 8 ? { mode: 'in', t: 0, x: p.x, y: p.y, z: p.z } : null;
@@ -683,6 +706,7 @@ function stealNearbyCar() {
   if (!target || target.kind !== expected.kind || target.vehicle !== expected.vehicle) return false;
   const v = target.vehicle, street = target.kind === 'abandoned' ? null : target.kind === 'parked' ? parked.take(v) : traffic.takeVehicle(v);
   if (target.kind !== 'abandoned' && !street) return false;
+  vehicle.coast.stop();   // a vehicle still rolling stands where it is when you take another
   const old = lastVehiclePose && vehicle.detachParked(lastVehiclePose);
   if (old) { old.abandonedAt = performance.now(); abandonedVehicles.push(old); }
   const pose = target.kind === 'abandoned' ? v.pose : { x: street.x, z: street.z, y: street.y, deck: street.deck, th: street.rot };
@@ -732,9 +756,11 @@ function callVehicle({ own = car.type !== 'sulky', here = true } = {}) {
 }
 function enterOwnCar() {
   if (!canEnterOwnVehicle()) return false;
+  const rolled = vehicle.coast.active ? { ...vehicle.coast.ghost } : null;   // got in while it was still rolling (slowly): it goes on with its speed
   car.x = lastVehiclePose.x; car.z = lastVehiclePose.z; car.th = lastVehiclePose.th;
   car.deck = lastVehiclePose.deck || 0; car.lift = lastVehiclePose.y - groundY(car.x, car.z);
   setOnFoot(false);
+  if (rolled) { car.vx = rolled.vx; car.vz = rolled.vz; car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th); }
   lastVehiclePose = null;
   return true;
 }
@@ -1240,7 +1266,7 @@ function frame(now) {
       // every fixed step, which can cancel the small walking displacement.
       // Foot movement already has its own wall and map-boundary collision in
       // walkPhysics; keep the vehicle-only props response out of this branch.
-      if (onFoot) { walkPhysics(STEP); vehicle.footStep(); net.pushWalker?.(car); propsApi.stepLoose?.(STEP); }   // stepLoose: what was knocked flying (a Sciarra's sweep) still lands
+      if (onFoot) { walkPhysics(STEP); vehicle.footStep(); net.pushWalker?.(car); stepCoast(STEP); if (!vehicle.coast.active) propsApi.stepLoose?.(STEP); }   // (stepCoast's props pass steps what is loose itself)   // stepLoose: what was knocked flying (a Sciarra's sweep) still lands
       else physics(STEP);
       const high = car.agl > 3, wet = car.wet > 0.5;   // up in the air the street cannot touch the lapa (src/player/vehicle-air.js); on the water there are no potholes or sand
       if (!onFoot) {

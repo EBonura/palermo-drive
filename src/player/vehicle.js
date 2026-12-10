@@ -25,6 +25,7 @@ import PLAYER_LIGHTING from '../../assets/vehicles/player-lighting.json' with { 
 const CAR_MOVING_PART_IDS = ['frontLeftDoor', 'frontRightDoor', 'hood', 'trunk'];
 import { createVehicleEvents } from './vehicle-events.js';
 import { createSphere } from './vehicle-sphere.js';
+import { createCoast } from './vehicle-coast.js';   // the empty vehicle that rolls on after a driver gets out at speed
 import { createWater, WET_TOP, WET_GRIP } from './vehicle-water.js';   // floats: drive on the sea (src/player/vehicle-water.js)
 import { createAir, CAP as AIR_CAP } from './vehicle-air.js';   // wings: fly (src/player/vehicle-air.js)
 import { createTrails } from './vehicle-trails.js';   // vapour from the wing tips while flying (src/player/vehicle-trails.js)
@@ -333,6 +334,8 @@ export function createVehicle(env) {
   let SPHERE = qs.get('physics') !== 'classic';   // switchable at run time: api.setPhysics('classic' | 'sphere')
   const water = createWater({ car, sea });
   const sphere = createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, groundY, hooks, onHit: m => { if (m > hitMag) hitMag = m; }, waterAt: water.floorAt, rampAt: env.rampAt, onLand: hit => landed(hit) });
+  let lastTune = null;   // the arguments of the last sphere.tune (applyPreset): the rolling empty vehicle is tuned the same
+  const coast = createCoast({ car, T, hooks, groundY, ss: SS, deps: { walls2d, closestOnSeg, raisedMask, CURB, groundY, waterAt: water.floorAt, rampAt: env.rampAt } });
   const trails = createTrails({ scene });
   const air = createAir({ car, keys, groundY, floorAt: sphere.floorAt, roofAt: (x, z) => world ? world.roofAt(x, z) : NaN, detailAt: (x, z) => world ? world.detailAt(x, z) : 2, isWater: water.isWater, onEvent: (kind, a, b, x, z) => airEvent(kind, a, b, x, z) });
   if (qs.get('drive')) for (const k of qs.get('drive').split(',')) keys[k.length === 1 ? 'Key' + k.toUpperCase() : k] = true;
@@ -865,7 +868,7 @@ export function createVehicle(env) {
     T.tipA0 *= 1 + 0.06 * (b.T || 0); T.glk = Math.max(0.3, 1 - 1.3 * 0.06 * (b.T || 0));   // Tinuta holds the old Stabilità too (7 Dec 2026): +6% a tick before a lapa lifts, about 8% less grip lost on rough ground
     T.nosTime *= f('N'); T.nosThrust *= 1 + 0.03 * (b.N || 0);
     T.styleK = 1 + 0.06 * (garage.styleTicks(type) + bless);   // Style: the nitro bar refills 6% faster a tick (the owner's pick, 5 December 2026)
-    sphere.tune(type, { grip: f('T'), bump: T.glk });
+    sphere.tune(type, { grip: f('T'), bump: T.glk }); lastTune = [type, { grip: f('T'), bump: T.glk }];
     car.gear = Math.min(car.gear, T.nG);
   }
   function groupAt(x, y, z) {
@@ -1166,7 +1169,8 @@ export function createVehicle(env) {
     const visualPose = parkedPose || car;
     g.position.set(visualPose.x, parkedPose ? (parkedPose.y ?? groundY(visualPose.x, visualPose.z)) : groundY(visualPose.x, visualPose.z) + car.lift + car.hop + wv * 0.07 * Math.sin(now * 2.3), visualPose.z); g.rotation.y = visualPose.th;
     if (streetVisual) { streetVisual.position.copy(g.position); if (T.pivot && !parkedPose) streetVisual.rotation.set(car.pitch, visualPose.th, car.roll, 'YXZ'); else streetVisual.rotation.set(0, visualPose.th, 0); }   // (a bus taken from the street rolls and nods as your own does)
-    const P = _pose; P.speed = Math.abs(car.vf); P.pitch = car.pitch + wv * 0.03 * Math.sin(now * 1.7); P.roll = car.roll + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = car.lean; P.steer = car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!car.hb && Math.abs(car.vf) > 1;
+    const rolling = parkedPose?.coast ? parkedPose : null;   // left rolling by its driver (vehicle-coast.js): its own speed, pitch and roll, not the walker's
+    const P = _pose; P.speed = Math.abs(rolling ? rolling.vf : car.vf); P.pitch = (rolling ? rolling.pitch : car.pitch) + wv * 0.03 * Math.sin(now * 1.7); P.roll = (rolling ? rolling.roll : car.roll) + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = rolling ? rolling.lean : car.lean; P.steer = rolling ? rolling.steer : car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!car.hb && Math.abs(car.vf) > 1;
     rig.pose(P);
     if (rig.wheels?.length) {
       const frontWheels = rig.wheels.filter(w => w.front || w.s);
@@ -1306,6 +1310,7 @@ export function createVehicle(env) {
   };
   api.setVehicleVisible = visible => { vehicleVisible = !!visible; applyVehicleVisibility(); };
   api.parkAt = pose => { parkedPose = pose; };
+  api.coast = { get active() { return coast.active; }, get ghost() { return coast.ghost; }, get pose() { return coast.pose; }, get speed() { return coast.speed; }, step: coast.step, sync: coast.sync, stop: coast.stop, bind: coast.bind, snapshot: () => coast.snapshot(lastTune, sphere.state) };   // the vehicle left rolling (src/main.js setOnFoot, stepCoast)
   let parkedId = 1, activeVehicleId = 1;
   api.activeVehicleId = () => activeVehicleId;
   api.getDimensions = (out = {}) => {
