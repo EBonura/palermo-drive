@@ -17,8 +17,11 @@ const CSS = `
 .hz-social:has(.mpx.on:not(.t-wait, .t-full, .t-done, .t-off, .t-drop) .mpx-talk:not(.idle)) #pd-chips { --n: 3; }
 .hz-social:has(.mpx.list) #pd-chips { left: calc(var(--S) * 2.36 + (var(--bar-w) - 56px * var(--ui-z, 1)) / var(--tk, 1)); }
 ${BAR} #pd-chips { transform: translateX(calc((var(--bar-w) - 50px * var(--ui-z, 1)) / var(--tk, 1))); }
-@media (max-width: 960px) {   /* no room beside an open card: the buttons ring under it */
+:root:has(#pd-ui[data-st=play] .pd-bar.hud-open.open) #pd-chips { transform: translateX(calc((max(var(--bar-w), min(340px, calc(var(--vw, 1vw) * 50) - 14px) * var(--ui-z, 1) * var(--bk, 1)) - 50px * var(--ui-z, 1)) / var(--tk, 1))); }   /* the card opened wide: as the Online row (src/online/panel.js) */
+@media (max-width: 600px) {   /* a phone held upright: no room beside an open card, the buttons ring under it. Wider, a phone on its side included, they stay on the row beside the Online button, which steps right of the card too (the owner, 10 Dec 2026) */
   ${BAR} #pd-chips { transform: none; left: 0; top: calc(118px * var(--ui-z, 1) / var(--tk, 1)); }
+}
+@media (max-width: 960px) {
   .hz-social:has(.mpx.list) #pd-chips { left: calc(var(--S) * 1.12); top: calc(var(--mpx-h, 200px) + 6px); }
 }
 .pd-chip { position: relative; flex: none; width: var(--S); height: var(--S); margin: 0; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
