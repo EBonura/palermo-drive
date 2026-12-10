@@ -94,6 +94,11 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-turn { grid-column: 1 / -1; justify-self: center; width: calc(440 * var(--u)); display: flex; margin-bottom: calc(-6 * var(--u)); transition: transform .15s, opacity .15s; }
 .sf-turn[hidden] { display: flex; opacity: 0; transform: translateY(calc(8 * var(--u))); }
 .sf-turn b { background: var(--pk); color: var(--ink); font: italic 800 calc(14 * var(--u))/calc(22 * var(--u)) var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; padding: 0 calc(10 * var(--u)); white-space: nowrap; }
+.sf-turn.no b { background: #fff; } .sf-turn.no { animation: sf-shake .3s; }
+.sf-pips { position: relative; } .sf-pips.nag i:not(.on) { animation: sf-nagpip .3s steps(1) 3; } @keyframes sf-nagpip { 50% { border-color: #fff; scale: 1.15; } }   /* the empty diamonds blink, never filled (that would read as full) */
+.sf-atb.nag { animation: sf-nag .3s steps(1) 3; } @keyframes sf-nag { 50% { background: rgba(255,255,255,.55); } }
+.sf-plus { position: absolute; bottom: 100%; transform: translateX(-50%); font: italic 800 calc(13 * var(--u))/1 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; color: var(--pk); text-shadow: 0 0 calc(3 * var(--u)) var(--ink), 0 0 calc(3 * var(--u)) var(--ink); white-space: nowrap; pointer-events: none; animation: sf-plus 1.1s cubic-bezier(.2, .8, .2, 1) forwards; }
+@keyframes sf-plus { 0% { translate: 0 calc(8 * var(--u)); scale: .6; opacity: 0; } 15% { scale: 1.15; opacity: 1; } 70% { opacity: 1; } 100% { translate: 0 calc(-16 * var(--u)); scale: 1; opacity: 0; } }
 .sf-turn span { background: var(--ink); color: #fff; font: 600 calc(10 * var(--u))/calc(22 * var(--u)) var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; padding: 0 calc(18 * var(--u)) 0 calc(10 * var(--u)); white-space: nowrap; }
 .sf-turn.foe b { background: #fff; }
 .sf-dock { position: absolute; left: 50%; bottom: max(calc(8 * var(--u)), env(safe-area-inset-bottom)); width: calc(780 * var(--u)); margin-left: calc(-390 * var(--u)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(6 * var(--u)); transform: skewX(-12deg); transform-origin: 50% calc(24 * var(--u)); pointer-events: auto; }
@@ -126,12 +131,12 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 @keyframes sf-cardout { to { opacity: 0; translate: calc(-50 * var(--u)) var(--oy); scale: .4; } }
 @keyframes sf-cardgo { 35%, 55% { translate: calc(26 * var(--u)) 0; scale: 1.08; } to { translate: calc(26 * var(--u)) 0; scale: 1.08 0; } }
 .sf-card b { transition: font-size .16s var(--out); } .sf-card .tx { transition: opacity .12s; }
-.sf-panel:has(.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked)) .sf-card:not(:is(.focus:not(:disabled), :not(:disabled):hover, .picked)) { height: max(44px, calc(48 * var(--u))); padding-right: calc(20 * var(--u)); }
-.sf-panel:where(:has(.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked))) .sf-card:where(:not(:is(.focus:not(:disabled), :not(:disabled):hover, .picked))) .tx { opacity: .72; }   /* :where, so a move you cannot use stays dimmer */
+.sf-panel:has(.sf-card:is(.focus:not(.off), :not(.off):hover, .picked)) .sf-card:not(:is(.focus:not(.off), :not(.off):hover, .picked)) { height: max(44px, calc(48 * var(--u))); padding-right: calc(20 * var(--u)); }
+.sf-panel:where(:has(.sf-card:is(.focus:not(.off), :not(.off):hover, .picked))) .sf-card:where(:not(:is(.focus:not(.off), :not(.off):hover, .picked))) .tx { opacity: .72; }   /* :where, so a move you cannot use stays dimmer */
 .sf-card::after { content: ""; position: absolute; inset: 0; clip-path: var(--cut); background: linear-gradient(105deg, transparent 44%, rgba(232,85,154,.3) 44% 53%, transparent 53%) no-repeat; background-size: 250% 100%; background-position: 150% 0; z-index: 2; pointer-events: none; opacity: 0; }
-.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked)::after { opacity: 1; animation: sf-sheen .36s .04s var(--out) both; }
+.sf-card:is(.focus:not(.off), :not(.off):hover, .picked)::after { opacity: 1; animation: sf-sheen .36s .04s var(--out) both; }
 @keyframes sf-sheen { from { background-position: 150% 0; } to { background-position: -60% 0; } }
-.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) small { animation: sf-subin .2s .04s var(--out) backwards; }
+.sf-card:is(.focus:not(.off), :not(.off):hover, .picked) small { animation: sf-subin .2s .04s var(--out) backwards; }
 @keyframes sf-subin { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 /* the strip: it rises, then its three parts step in; the turn tab wipes in on every change; health turns white where it was lost, then drains from the far end;
    a Ciatu diamond grows when gained and shrinks when spent; at a full bar the tag snaps out and the strip's shadow turns gold */
@@ -157,13 +162,14 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-card small i { width: calc(7 * var(--u)); height: calc(7 * var(--u)); background: var(--pk); transform: rotate(45deg); }
 .sf-card .k { display: none; place-items: center; flex: none; width: calc(28 * var(--u)); height: calc(28 * var(--u)); border-radius: 50%; background: #fff; color: var(--ink); font: 800 calc(15 * var(--u))/1 var(--pd-cond); }
 @media (pointer: fine) { .sf-card .k { display: grid; } }
-.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) { color: var(--ink); filter: drop-shadow(calc(7 * var(--u)) calc(7 * var(--u)) 0 var(--pk)); height: max(50px, calc(64 * var(--u))); padding-right: calc(44 * var(--u)); }
-.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked)::before { background: #fff; }
-.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) b { font-size: calc(32 * var(--u)); color: var(--ink); }
-.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) small { color: #b02a68; }
-.sf-card:is(.focus:not(:disabled), :not(:disabled):hover, .picked) .k { background: var(--pk); color: #fff; }
-.sf-card:disabled { cursor: default; filter: drop-shadow(calc(5 * var(--u)) calc(5 * var(--u)) 0 rgba(232,85,154,.35)); } .sf-card:disabled .tx { opacity: .45; }
-.sf-panel.wait .sf-card:not(.picked) { pointer-events: none; } .sf-panel.wait .sf-card:not(.picked) .tx { opacity: .5; }
+.sf-card:is(.focus:not(.off), :not(.off):hover, .picked) { color: var(--ink); filter: drop-shadow(calc(7 * var(--u)) calc(7 * var(--u)) 0 var(--pk)); height: max(50px, calc(64 * var(--u))); padding-right: calc(44 * var(--u)); }
+.sf-card:is(.focus:not(.off), :not(.off):hover, .picked)::before { background: #fff; }
+.sf-card:is(.focus:not(.off), :not(.off):hover, .picked) b { font-size: calc(32 * var(--u)); color: var(--ink); }
+.sf-card:is(.focus:not(.off), :not(.off):hover, .picked) small { color: #b02a68; }
+.sf-card:is(.focus:not(.off), :not(.off):hover, .picked) .k { background: var(--pk); color: #fff; }
+.sf-card.off { cursor: default; filter: drop-shadow(calc(5 * var(--u)) calc(5 * var(--u)) 0 rgba(232,85,154,.35)); } .sf-card.off .tx { opacity: .45; }
+/* (no pointer-events: none while waiting: the tap reaches the card, which says why it does nothing, src/sciarra/sfida.js refuse) */
+.sf-panel.wait .sf-card:not(.picked) .tx { opacity: .5; }
 .sf-plate.you { position: relative; height: calc(46 * var(--u)); box-sizing: border-box; background: var(--ink); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); display: grid; align-items: center; }
 /* one strip (the owner, 7 Dec 2026): you, then health, the ATB bar and Ciatu stacked, then Scappuatta */
 .sf-plate.you { grid-column: 1 / -1; justify-self: center; width: calc(440 * var(--u)); grid-template-columns: calc(44 * var(--u)) minmax(0, 1fr) calc(92 * var(--u)); column-gap: calc(10 * var(--u)); padding-right: calc(6 * var(--u)); }   /* slim (the owner, 7 Dec 2026: "WAAAAAAY too big") */
@@ -527,13 +533,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     return `<span class="k">${i + 1}</span><span class="tx"><b>${esc(nm(m))}</b><small><span class="tg" title="${esc(T(targetName(id, 0), targetName(id, 1)))}">${targetIcon(id)}</span>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''} · ${cost}</small></span>`;
   }
   // the turn banner, top right: whose turn it is and what is happening
-  function setTurn(who, sub) {
+  function setTurn(who, sub, head) {
     const t = S?.el?.turn; if (!t) return;
     if (!who) { t.hidden = true; delete t.dataset.k; return; }
-    const k = who + '|' + (sub || ''); if (t.dataset.k === k) return;
+    const k = who + '|' + (sub || '') + '|' + (head || ''); if (t.dataset.k === k) return;
     t.dataset.k = k; t.classList.remove('swap'); void t.offsetWidth; t.classList.add('swap');   // wipes in on every change
-    t.hidden = false; t.classList.toggle('foe', who === 'foe');
-    S.el.turnB.textContent = who === 'foe' ? T('Tocca a iḍḍu', 'Their turn') : T('Tocca a tia', 'Your turn');
+    t.hidden = false; t.classList.toggle('foe', who === 'foe'); t.classList.toggle('no', who === 'no');
+    S.el.turnB.textContent = head || (who === 'foe' ? T('Tocca a iḍḍu', 'Their turn') : T('Tocca a tia', 'Your turn'));
     S.el.turnS.textContent = sub || '';
   }
   function paintPanel() {
@@ -541,13 +547,14 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const d = S.duel, r = ready();
     S.el.panel.classList.toggle('wait', !r); S.el.panel.classList.toggle('ready', r);
     const mine = S.queue.find(q => q.side === 'you') || (S.cur?.side === 'you' ? S.cur : null), picked = mine?.move || null;
-    S.el.cards.forEach((b, i) => { const id = moveAt(i); if (b.dataset.m !== id) { b.dataset.m = id; b.innerHTML = cardHtml(id, i); } b.disabled = !canUse(d, id); b.classList.toggle('picked', id === picked); });
+    S.el.cards.forEach((b, i) => { const id = moveAt(i); if (b.dataset.m !== id) { b.dataset.m = id; b.innerHTML = cardHtml(id, i); } { const no = !canUse(d, id); b.classList.toggle('off', no); b.setAttribute('aria-disabled', no); } b.classList.toggle('picked', id === picked); });
     [...S.el.pips.children].forEach((i, k) => i.classList.toggle('on', k < d.you.sciatu));
     paintFocus();
     for (const foe of S.foes) foe.el.int.hidden = S.tele !== foe || S.phase !== 'fight';
     root.classList.toggle('sf-acting', S.phase === 'fight' && !!S.cur);
     { const on = S.phase === 'fight' && !S.cur; if (on && !S.fanOn && S.el.fan) { S.el.fan.classList.remove('in'); void S.el.fan.offsetWidth; S.el.fan.classList.add('in'); } S.fanOn = on; }
     if (S.phase !== 'fight') setTurn(null);
+    else if (S.el.pips.classList.contains('nag') || S.el.aYou.parentElement.classList.contains('nag')) { /* refuse() is showing why a tap did nothing */ }
     else if (!S.cur) setTurn(r ? 'you' : null, liveFoes().length > 1 ? T('Scegghi na mossa · tocca un nemicu', 'Pick a move · tap a foe') : T('Scegghi na mossa', 'Pick a move'));
     paintBars();
   }
@@ -916,11 +923,40 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
 
   // ---------------------------------------------------------------- the clock and the actions
+  // the bar has filled and given breath (the owner, 10 Dec 2026: "I still don't understand how the points refill"): a "+1 ciatu" rises off the new diamond
+  function breathIn(n) {
+    if (!(n > 0) || !S?.el) return;
+    const pip = S.el.pips.children[Math.min(SCIATU_MAX, S.duel.you.sciatu) - 1]; if (!pip) return;
+    const el = document.createElement('b'); el.className = 'sf-plus'; el.textContent = T(`+${n} ciatu`, `+${n} breath`);
+    el.style.left = (pip.offsetLeft + pip.offsetWidth / 2) + 'px';
+    S.el.pips.appendChild(el); el.addEventListener('animationend', () => el.remove());
+  }
   function choose(i) {
-    if (!ready()) return;
-    const id = moveAt(i); if (!canUse(S.duel, id)) return;
+    if (!S || S.phase !== 'fight') return;
+    const id = moveAt(i);
+    if (!ready()) return refuse(i, S.cur || queued('you') ? null : 'wait');
+    if (!canUse(S.duel, id)) return refuse(i, 'ciatu', costOf(S.duel, id));
     if (!S.target || S.duel.foes[S.target.k].down) S.target = liveFoes()[0];
     S.queue.push({ side: 'you', move: id, foe: S.target }); play('click', 0.5); paintPanel();
+  }
+  // a tap that does nothing says why (the owner, 10 Dec 2026: "sometimes I tap a move and nothing happens"): the card shakes, the banner says what is missing
+  // and the bar or the Ciatu diamonds blink. Waiting for the bar to fill, or short of breath; during a hit (or with one already picked) only the shake.
+  function refuse(i, why, cost) {
+    const b = S.el.cards[i];
+    if (b && !matchMedia('(prefers-reduced-motion: reduce)').matches) b.animate([{ translate: '0 0' }, { translate: '-7px 0' }, { translate: '6px 0' }, { translate: '-4px 0' }, { translate: '2px 0' }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' });
+    play('click', 0.2);
+    if (!why) return;
+    const short = why === 'ciatu' ? cost - S.duel.you.sciatu : 0;
+    setTurn('no', why === 'ciatu' ? T(`Ci voli ${cost} ciatu · +1 ogni barra china`, `Needs ${cost} breath · +1 each time your bar fills`) : T('Aspetta ca s’inchi a barra', 'Wait for your bar to fill'),
+      why === 'ciatu' ? T(short > 1 ? `Ti mancanu ${short} ciatu` : 'Ti manca ciatu', short > 1 ? `${short} breath short` : 'Out of breath') : T('Un è prontu', 'Not ready'));
+    const el = why === 'ciatu' ? S.el.pips : S.el.aYou.parentElement;
+    el.classList.remove('nag'); void el.offsetWidth; el.classList.add('nag');
+    const k = S.nagK = (S.nagK || 0) + 1;
+    later(1.8, () => { if (!S || S.nagK !== k) return; el.classList.remove('nag'); if (S.el.turn.classList.contains('no')) { S.el.turn.dataset.k = ''; paintPanel(); } });
+  }
+  function unNag() {   // the bar has filled: what the last refusal asked for has come (or the reason is a new one), so the banner goes back to the turn
+    for (const el of [S.el.pips, S.el.aYou.parentElement]) el.classList.remove('nag');
+    S.nagK = (S.nagK || 0) + 1; S.el.turn.dataset.k = '';
   }
   function next() {
     if (!S || S.cur || S.phase !== 'fight') return;
@@ -1206,7 +1242,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the charge (the owner, 7 Dec 2026: "tap as quickly as you can to charge the attack"): before every hit of yours, tap Space / A / the screen as fast as you can.
   // Each tap pushes the meter up, it slips back a little between taps; the clock starts at the first tap and runs WIND.time. The highest point it got to
   // sets the hit: in the gold (full) much harder, past the pink harder, else as is (src/sciarra/sfida-rules.js power). Never tapped: a plain hit.
-  const WIND = { tap: 0.08, decay: 0.12, time: 1.6, wait: 2.4, gold: 0.8, good: 0.45 };
+  const WIND = { tap: 0.065, decay: 0.15, time: 1.6, wait: 2.4, gold: 0.8, good: 0.45 };
   function windUp(ev, then) {
     homeShow(T('Tocca, tocca, tocca!', 'Tap, tap, tap!'));
     S.el.home.classList.add('idle');   // idle: nothing tapped yet, the cue hops
@@ -1216,7 +1252,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (!S.windSeen) { S.windSeen = true; S.wind.wait = WIND.wait + 1.5; }   // the first one of a fight waits longer, to be read
   }
   // the block (the owner, 8 Dec 2026): the same bar in pink while their hit winds up; its clock runs from the start (DEF.time, the first of a fight DEF.first), the Parata stat makes each tap count more
-  const DEF = { time: 1.8, first: 2.6 };
+  const DEF = { time: 1.8, first: 2.6, tap: 0.08, decay: 0.12 };
   function braceUp(ev, first, then) {
     homeShow(T('Tocca pi parari!', 'Tap to block!'));
     S.el.home.className = 'sf-home wind def idle';
@@ -1226,8 +1262,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   function windPress() {
     const w = S?.wind; if (!w) return false;
-    w.held = true; w.taps++; w.v = Math.min(1, w.v + WIND.tap * (w.def ? S.duel.you.perks?.parryWin || 1 : S.duel.you.perks?.windK || 1)); w.top = Math.max(w.top, w.v);
-    S.el.dia.textContent = w.taps; S.punch = Math.max(S.punch, 0.04);
+    w.held = true; w.taps++; w.v = Math.min(1, w.v + (w.def ? DEF.tap : WIND.tap) * (w.def ? S.duel.you.perks?.parryWin || 1 : S.duel.you.perks?.windK || 1)); w.top = Math.max(w.top, w.v);
+    S.punch = Math.max(S.punch, 0.04);
     S.el.home.classList.remove('idle');
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {   // a pop per tap (animate() restarts without a reflow)
       S.el.chgBar.animate([{ scale: '1 1.3' }, { scale: '1 1' }], { duration: 110, easing: 'cubic-bezier(.2, .8, .2, 1)' });
@@ -1261,7 +1297,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function updateWind(dt) {
     const w = S.wind; if (!w) return;
     w.t += dt;
-    if (w.held) { w.ht += dt; w.v = Math.max(0, w.v - WIND.decay * dt); }
+    if (w.held) { w.ht += dt; w.v = Math.max(0, w.v - (w.def ? DEF.decay : WIND.decay) * dt); }
     if (w.def) S.youA.f = -0.15 * w.v; else { S.youA.f = -0.35 * w.v; S.youA.roll = 0.12 * w.v; }   // leaning back as it charges; bracing for a block
     const full = w.top >= WIND.gold;   // charged full: it stays gold, the highest point is what counts
     if (full && !S.el.home.classList.contains('now')) S.el.verb.textContent = T('Chinu!', 'Full!');
@@ -1583,7 +1619,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S.phase === 'fight') {
       const frozen = (waitMode && ready() && !S.pvp) || !!S.wind;   // PvP: the other player's clock runs anyway, so mine does too   // nobody moves while you charge a hit either
       if (!frozen) {
-        if (S.youBar < 1 && !queued('you')) { S.youBar = Math.min(1, S.youBar + sdt / S.duel.you.atb); if (S.youBar >= 1) { charge(S.duel, 'you'); play('sf-ready', 0.8); paintPanel(); } }
+        if (S.youBar < 1 && !queued('you')) { S.youBar = Math.min(1, S.youBar + sdt / S.duel.you.atb); if (S.youBar >= 1) { const had = S.duel.you.sciatu; charge(S.duel, 'you'); play('sf-ready', 0.8); unNag(); paintPanel(); breathIn(S.duel.you.sciatu - had); } }
         if (!S.pvp) for (const foe of S.foes) {   // (PvP: the other player moves when their HIT comes)
           const r = S.duel.foes[foe.k]; if (r.down || !foe.inPlace || foe.bar >= 1 || queued(foe)) continue;
           foe.bar = Math.min(1, foe.bar + sdt / r.atb);
