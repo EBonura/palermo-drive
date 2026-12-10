@@ -242,6 +242,11 @@ function copyTree(src, dst) {
   }
 }
 copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
+{ // the walls' places, baked again from this tree every build (tools/bake/walls.mjs, about a second), so a stale bake never ships
+  const { bakeWalls } = await import(pathToFileURL(path.join(ROOT, 'tools/bake/walls.mjs')).href);
+  const r = await bakeWalls(ROOT, path.join(OUT, 'assets/world/walls.json'));
+  console.log(`walls baked: ${r.tiles} tiles, ${r.changed} with a wall moved, left out or lowered`);
+}
 fs.copyFileSync(path.join(ROOT, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
 // the files a search engine asks for at the site root
 for (const f of ['favicon.ico', 'robots.txt', 'sitemap.xml']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));

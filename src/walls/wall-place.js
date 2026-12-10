@@ -52,15 +52,50 @@ function nearLine(p, x, z, d) { for (let k = 2; k < p.length; k += 2) if (segDis
 // The walls are placed for two callers of the same tile (the fences, src/walls/fences.js, and the props' weeds and grime, src/props/props.js), each with a list of the same records: the second asks for what the first made.
 // It is a generator for the streamer (over() says the slice is spent: it yields between two walls; one tile took 170 ms in one go at a 4x CPU slowdown); placeWalls drains it.
 const made = new WeakMap();   // ctx > { list: the input records, out: the result }
+// Baked (tools/bake/walls.mjs -> assets/world/walls.json, made again by every build): the rules read only the tile's own data, so the verdict on each of a tile's
+// mapped records is worked out once, one letter a record in the tile's order ('.' stands as mapped, 'x' left out, 'b' a bed's kerb). It is used when the list is the
+// tile's own (a landmark that clears walls, or a wall known not to be there, changes the stubs' neighbours: those tiles are placed live), the bake has this
+// WALL_PLACE_VERSION (bump it with any change to the rules) and the tile has the size it had then (world/manifest.json).
+export const WALL_PLACE_VERSION = 1;
+const WB = { tiles: null, manifest: null, used: 0, live: 0 };
+export function setWallBake(json, manifest) { if (json && json.v === WALL_PLACE_VERSION && json.tiles) { WB.tiles = json.tiles; WB.manifest = manifest; } }
+export const wallBakeStats = () => ({ used: WB.used, live: WB.live });
+const tileId = k => typeof k === 'number' ? `${Math.floor(k / 1000) - 200}_${k % 1000 - 200}` : k;   // the streamer's key (src/city/world.js nk) or "i_j"
+function bakedVerdicts(tk, list, ctx) {
+  const e = WB.tiles && tk != null ? WB.tiles[tileId(tk)] : undefined, own = ctx.fences;
+  if (!e || !own || list.length !== own.length || typeof e.w !== 'string' || e.w.length !== own.length) return null;
+  for (let i = 0; i < list.length; i++) if (list[i] !== own[i]) return null;
+  const M = WB.manifest?.(); if (!M || M.tiles?.[tileId(tk)]?.bytes !== e.n) return null;
+  return e.w;
+}
+// the verdicts of a whole list (the bake): one letter a record
+export function wallVerdicts(list, ctx) {
+  const out = placeWalls(list, ctx), w = [];
+  if (out === list) return '.'.repeat(list.length);
+  let j = 0;
+  for (const r of list) { const o = out[j]; if (o === r) { w.push('.'); j++; } else if (o && o.bed && o.p === r.p) { w.push('b'); j++; } else w.push('x'); }
+  return w.join('');
+}
+const bedOf = r => { const p = r.p, u = hash(Math.round(p[0] / 40), Math.round(p[1] / 40));   // the beds of one square alike
+  return { ...r, k: 'k', bk: 'w', bed: 1, h: Math.round((0.4 + 0.25 * u) * 100) / 100 }; };   // tufa kerb of the bed, breaks as a low wall (src/walls/fences.js breakSpeed 'w' under 1.6 m)
 export function placeWalls(list, ctx, stats) {
   const g = placeWallsIter(list, ctx, stats, null); let r;
   while (!(r = g.next()).done);
   return r.value;
 }
-export function* placeWallsIter(list, ctx, stats, over) {
+// tk: the tile's key, for the baked verdicts (left out, the walls are placed live)
+export function* placeWallsIter(list, ctx, stats, over, tk) {
   if (OFF || !list || !list.length || !ctx) return list;
   const m = !stats && made.get(ctx);
   if (m && m.list.length === list.length && m.list.every((r, i) => r === list[i])) return m.out === m.list ? list : m.out;
+  const w = !stats && bakedVerdicts(tk, list, ctx);
+  if (w) {
+    WB.used++;
+    const res = w.includes('x') || w.includes('b') ? list.flatMap((r, i) => w[i] === '.' ? [r] : w[i] === 'b' ? [bedOf(r)] : []) : list;
+    made.set(ctx, { list: list.slice(), out: res });
+    return res;
+  }
+  if (!stats) WB.live++;
   const st = ctx.streets || {};
   const open = polySet([...(ctx.areas || []).filter(a => OPEN.has(a.k)).map(a => a.p), ...(st.green || []), ...(st.paving || [])]);   // squares and pedestrian ground (paving), lawns and planting (green)
   const water = polySet([...(ctx.areas || []).filter(a => a.k === 'water').map(a => a.p), ...(st.water || [])]);
@@ -104,10 +139,7 @@ export function* placeWallsIter(list, ctx, stats, over) {
     if (!why) { out.push(r); continue; }
     changed = true;
     if (stats) { stats[why] = (stats[why] || 0) + 1; stats[why + 'M'] = (stats[why + 'M'] || 0) + L; }
-    if (why === 'bed') {
-      const u = hash(Math.round(p[0] / 40), Math.round(p[1] / 40));   // the beds of one square alike
-      out.push({ ...r, k: 'k', bk: 'w', bed: 1, h: Math.round((0.4 + 0.25 * u) * 100) / 100 });   // tufa kerb of the bed, breaks as a low wall (src/walls/fences.js breakSpeed 'w' under 1.6 m)
-    }
+    if (why === 'bed') out.push(bedOf(r));
   }
   const res = changed ? out : list;
   if (!stats) made.set(ctx, { list: list.slice(), out: res === list ? list : res });

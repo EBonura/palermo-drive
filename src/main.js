@@ -18,6 +18,7 @@ import { buildBuildings } from './buildings/buildings.js';
 import { buildProps, parked } from './props/props.js';
 import { createSignageEngine } from './signage/index.js';
 import { checkParking, parkingBakeStats, recordParking, setParkingBake } from './signage/parking.js';
+import { setWallBake, wallBakeStats } from './walls/wall-place.js';
 import { prepareLandmarks } from './landmarks/landmarks.js';   // the centro landmarks themselves are built by the streamer (world.js, CENTRO_LANDMARKS)
 import { buildContext } from './city/context.js';
 import { QUALITY, setupMobile } from './ui/mobile.js';
@@ -370,7 +371,9 @@ world = createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts,
     if (q.has('parkcheck')) window.__parkCheck = checkParking();
     fetch(new URL('assets/world/parking.json', document.baseURI)).then(r => r.ok ? r.json() : null).then(j => setParkingBake(j, () => world.manifest)).catch(() => {});
   }
-  if (q.has('debug')) window.__parkStats = parkingBakeStats; }
+  if (q.has('debug')) { window.__parkStats = parkingBakeStats; window.__wallStats = wallBakeStats; }
+  // the walls' places baked per tile the same way (src/walls/wall-place.js, tools/bake/walls.mjs)
+  fetch(new URL('assets/world/walls.json', document.baseURI)).then(r => r.ok ? r.json() : null).then(j => setWallBake(j, () => world.manifest)).catch(() => {}); }
 propsApi.attachWorld?.(world); // street props are built per tile as it reaches full detail (src/props/props.js)
 
 function closestOnSeg(px, pz, s) {

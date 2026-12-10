@@ -1926,7 +1926,7 @@ export const parked = { near() { return 0; }, bump() { return 0; }, take() { ret
 function* generate(S, BUD) {
   const { raisedMask, CURB } = S.ctx;
   const P = S.P;
-  S.fences = (yield* placeWallsIter(S.fenceIn, S.fenceCtx, undefined, BUD.over)) || [];   // (placed here and not in tileSource: a tile's walls took 170 ms at a 4x CPU slowdown, and the fences of the tile may have made them already)
+  S.fences = (yield* placeWallsIter(S.fenceIn, S.fenceCtx, undefined, BUD.over, S.tk)) || [];   // (placed here and not in tileSource: a tile's walls took 170 ms at a 4x CPU slowdown, and the fences of the tile may have made them already)
   const rand = rng(S.seed);
   const R = (a, b) => a + rand() * (b - a);
   const pick = arr => arr[Math.floor(rand() * arr.length)];
