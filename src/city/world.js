@@ -2004,6 +2004,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       refreshContext(); return world.__ff ? world.__ff.length : 0;
     },
     fadeFarDemoSet(a) { if (world.__ff) { world.__ffA.value = a; for (const D of world.__ff) farCity.fadeTile(D.k, a); } },
+    // bench assert (tools/bench/stuck.mjs): the crossfades alive and the tiles within R of (x, z) that show no building level at all (no full, no low, and the far boxes hidden)
+    audit(x, z, R) {
+      const bare = [], partial = [];
+      for (const t of tiles.values()) {
+        const x0 = t.i * T, z0 = t.j * T, d = Math.hypot(Math.max(x0 - x, 0, x - x0 - T), Math.max(z0 - z, 0, z - z0 - T)); if (d > R) continue;
+        if (!t.parts.bldFull && !t.parts.bldLow && (!farCity || farHidden.has(t.k))) bare.push([t.k, t.lod, t.want, d | 0, !!t.fade]);
+      }
+      for (const f of fades) partial.push([f.t.k, f.far ? 'far' : f.kill ? 'down' : f.low ? 'up' : '?', +f.a.value.toFixed(3)]);
+      return { bare, fades: partial, tiles: tiles.size };
+    },
     update(dt, cam) {
       stepFades(dt);
       if (railD < 5000 && cam) stepRails(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);

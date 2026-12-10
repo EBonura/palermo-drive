@@ -1,6 +1,6 @@
 // Time-based dither crossfade between two draws of the same place (a low and a full building, and so on), for materials that were not written for it.
 //   Every standard, lambert, phong and basic fragment shader (and the depth ones) gets two uniforms from the alphatest chunks: uFadeM (0 off, 1 in: a pixel stays when uFadeA reaches its Bayer threshold, 2 out: the
-//   pixels the other one leaves) and uFadeA. A material that never heard of them has both at 0, which is "off", so nothing changes for it and its program is the one it always had.
+//   pixels the other one leaves) and uFadeA. Every material has both at 0, "off" (the ShaderLib patch below), unless it is a clone in play.
 //   beginFade(obj, mode) puts a clone of each material of obj in play with the uniforms wired to one shared pair of values (h.a.value, h.m.value) and endFade(h) puts the originals back. The clones carry the same
 //   program key as their originals, so no program is compiled for a fade. A fade in (mode 1) and a fade out (mode 2) driven with the same a are exact complements: no pixel is drawn by both, none by neither,
 //   so there is no z fighting between the two and no transparency sorting. Three frames of a 0.4 s ramp are enough to read as a dissolve; a parked camera never sees one (the ramp ends and the originals return).
@@ -16,6 +16,10 @@ if (uFadeM > 0.5) { float fb = fadeBayer(gl_FragCoord.xy); if (uFadeM < 1.5 ? uF
 if (!THREE.ShaderChunk.alphatest_pars_fragment.includes('uFadeA')) {
   THREE.ShaderChunk.alphatest_pars_fragment += BAYER;
   THREE.ShaderChunk.alphatest_fragment += TEST;
+  // A program is shared by every material of the same kind, and three uploads only the uniforms a material has: a material that did not have these two kept drawing with the values the last fading
+  // clone had left in the program (a fade's last frame is 'out, 0.9 gone'): the owner's phone saw buildings gone and vans dotted for good. So every built-in shader has both, at 0 (off), for every material
+  // that is not a fading clone (the clones swap in their own, shared with their pair).
+  for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u && !u.uFadeA) { u.uFadeA = { value: 0 }; u.uFadeM = { value: 0 }; } }
 }
 
 export function beginFade(obj, mode, a = { value: 0.001 }) {   // a: the ramp, shared by the two sides of a crossfade
