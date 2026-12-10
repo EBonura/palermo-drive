@@ -26,6 +26,7 @@ import { createVehicle } from './player/vehicle.js';
 import { COAST_V } from './player/vehicle-coast.js';
 import { driver } from './garage/driver.js';
 import { setupUI } from './ui/ui.js';
+import { onPress } from './ui/press.js';   // in-game buttons act on the press
 import { setupGamepad } from './ui/gamepad.js';   // a controller drives and navigates everything (src/ui/gamepad.js)
 import { createTraffic } from './traffic/traffic.js';
 import { footBox, collideFootTraffic, FOOT_RADIUS } from './player/foot-collisions.js';
@@ -787,7 +788,7 @@ addEventListener('keydown', e => {
 const actionButton = document.createElement('button');
 actionButton.type = 'button'; actionButton.className = 'pd-act'; actionButton.textContent = 'E · SCINNI'; actionButton.hidden = true;
 actionButton.setAttribute('aria-label', 'Scinni râ màchina');
-actionButton.addEventListener('click', () => { if (game.state !== 'play') return; if (onFoot) enterOwnCar(); else if (!actionButton.disabled) setOnFoot(true); });
+onPress(actionButton, () => { if (game.state !== 'play') return; if (onFoot) enterOwnCar(); else if (!actionButton.disabled) setOnFoot(true); });
 zone('act').appendChild(actionButton);
 const vehiclePrompt = createVehiclePrompt({
   parent: zone('act'),
@@ -804,13 +805,13 @@ zone('act').appendChild(punchButton);
 const jumpButton = document.createElement('button');
 jumpButton.type = 'button'; jumpButton.className = 'pd-act pd-jump'; jumpButton.replaceChildren(...keyed('A', T('SPACE · SAUTA', 'SPACE · JUMP'))); jumpButton.hidden = true;
 jumpButton.setAttribute('aria-label', T('Sauta', 'Jump'));
-jumpButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) footJumpRequested = true; });
+onPress(jumpButton, () => { if (game.state === 'play' && onFoot) footJumpRequested = true; });
 zone('act').appendChild(jumpButton);
 const callButton = document.createElement('button');
 callButton.type = 'button'; callButton.className = 'pd-act'; callButton.hidden = true;
 const labelCall = () => { callButton.replaceChildren(...keyed('B', T('R · CHIAMA U MEZZU', 'R · CALL YOUR RIDE'))); callButton.setAttribute('aria-label', T('Chiama u mezzu', 'Call your ride')); };   // DRAFT words for the owner
 labelCall(); addEventListener('pd-lang', labelCall);
-callButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) callVehicle(); });
+onPress(callButton, () => { if (game.state === 'play' && onFoot) callVehicle(); });
 zone('act').appendChild(callButton);
 // The touch pads walk with the forward pad and run with the CURRI pad above it (the owner, 6 Dec 2026: Cafuḍḍa went over the arrows to make room; src/ui/mobile.js). A keyboard walks, and runs with Shift.
 // A controller's left stick is in proportion: a light push walks, a full push jogs, and RT runs (src/ui/gamepad.js sets car.footFwd).

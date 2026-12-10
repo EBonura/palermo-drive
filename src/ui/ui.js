@@ -26,7 +26,7 @@ import { getLang, setLang } from '../core/lang.js';   // the one language at a t
 import { sfx } from '../audio/sfx.js';
 import { STATIONS } from '../audio/radio.js';   // the radio's stations, for the Options row
 import { eur } from '../core/money.js';
-import { setupPress, pressBlocker, echo } from './press.js';   // every press shows it was taken (src/ui/press.js)   // one way to write money (src/core/money.js)
+import { setupPress, pressBlocker, echo, onPress } from './press.js';   // every press shows it was taken (src/ui/press.js)   // one way to write money (src/core/money.js)
 import { assetUrl } from '../core/asset-url.js';
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
@@ -581,6 +581,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // While driving the bar is closed to its round button (the owner, 7 Dec 2026): a tap opens it into a small card, the radio's row as it was and under it Opzioni and Camera; the button again, a tap anywhere
   // else or a few seconds without a tap close it. On the menus the bar is whole as before. The look and the moves are in ui.css (.hud-open).
   bar.prepend(menuBtn);
+  // the menu button and next track act on the press (src/ui/press.js) through the same delegated click below; play or pause stays on the click, since starting sound needs the lift on a phone
+  onPress(bar, (e, t) => { if (e.type === 'pointerdown') t.click(); }, '.pd-menubtn, .pd-bnext');
   const canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen);
   const fsBtn = h('button', 'pd-fsbtn' + (canFull ? ' ok' : ''), ICON_FULL, { type: 'button', 'aria-label': 'Fullscreen' });
   const onFs = () => { fsBtn.innerHTML = document.fullscreenElement || document.webkitFullscreenElement ? ICON_EXIT : ICON_FULL; };

@@ -42,3 +42,16 @@ export function setupPress() {
     if (p) hit(p);
   }, true);
 }
+
+// Act on the press (the owner, 8 Dec 2026: "we should always act on press not on lift"): fn(e, el) runs on pointerdown, with the echo, and the click the same press makes on the
+// lift (the browser's own, or the one src/ui/mobile.js makes for a second finger) is dropped wherever it lands, so a press that opens something never also presses what opened
+// under the finger. A click with no press before it (Enter, the pad's A: detail 0) still runs fn. sel: a delegated root, fn gets the matching element. Not for what needs a lift
+// to count as a user gesture on a phone (fullscreen, opening a tab, starting sound for the first time): touch only grants that on the lift.
+let pressedAt = -1e9;
+addEventListener('pointerdown', () => { pressedAt = -1e9; }, true);   // any new press: the next click is its own
+addEventListener('click', e => { if (e.detail && performance.now() - pressedAt < 700) { pressedAt = -1e9; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+export function onPress(root, fn, sel) {
+  const pick = e => { const t = sel ? e.target.closest && e.target.closest(sel) : root; return t && root.contains(t) && !t.disabled && t.getAttribute('aria-disabled') !== 'true' ? t : null; };
+  root.addEventListener('pointerdown', e => { if (e.button > 0) return; const t = pick(e); if (!t) return; pressedAt = performance.now(); echo(t); fn(e, t); });
+  root.addEventListener('click', e => { if (e.detail) return; const t = pick(e); if (t) fn(e, t); });   // keys and the pad (a pointer's click was dropped above)
+}

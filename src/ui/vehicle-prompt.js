@@ -1,5 +1,6 @@
 // The contextual action is a button so pointer, touch and keyboard use the
 // same interaction. It lives in the HUD and never takes focus by itself.
+import { onPress } from './press.js';
 const NAMES = {
   panda: 'Panda', punto: 'Punto', smart: 'Smart', taxi: 'Taxi',
   vespa: 'Vispinu', vespaB: 'Vispinu', scooter: 'Scooter', motorino: 'Motorino',
@@ -19,14 +20,8 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
   button.tabIndex = -1;
   button.innerHTML = '<span class="pd-context-copy"><strong></strong><small></small></span><i class="pdk" data-k="LB"></i><kbd class="pd-nokey" aria-hidden="true">E</kbd><span class="pd-context-arrow" aria-hidden="true">›</span>';
   const action = button.querySelector('strong'), title = button.querySelector('small'), key = button.querySelector('kbd');
-  let previous = null, previousLanguage, previousTouch, pressed = null;
-  button.addEventListener('pointerdown', () => { pressed = previous; });
-  button.addEventListener('pointercancel', () => { pressed = null; });
-  button.addEventListener('click', e => {
-    const chosen = e.detail ? pressed : previous;
-    pressed = null;
-    if (chosen && chosen === previous) onUse();
-  });
+  let previous = null, previousLanguage, previousTouch;
+  onPress(button, () => { if (previous) onUse(); });   // on the press (src/ui/press.js), so it is the car shown at that moment
   parent.appendChild(button);
   return {
     el: button,

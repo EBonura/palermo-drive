@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { garage } from '../garage/garage.js';
 import { FINE_PER_LEVEL } from '../progress/economy.js';
+import { onPress } from '../ui/press.js';
 import { dangerAt, areaId, covered, resetTrouble, trouble, gang } from '../city/danger.js';
 import { createDangerHud, popPips } from '../ui/danger-hud.js';   // the area, its diamonds and the gang row, above the police row in the same capsule
 import { vp } from '../core/viewport.js';
@@ -343,7 +344,7 @@ export function createPolice(env, T) {
   card.addEventListener('animationend', e => { if (e.animationName === 'pd-busted-out') card.classList.remove('on', 'off'); });
   // the player sends the card away and drives on at once; the fine is paid and the police leave you alone as long as before
   function dismiss() { if (busted > 0) { busted = 0; shut(); } }
-  card.addEventListener('click', dismiss);
+  onPress(card, dismiss);
   addEventListener('keydown', e => { if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && busted > 0 && !covered()) { e.preventDefault(); dismiss(); } });
   function bust() {
     const lv = Math.max(1, level()), want = FINE_PER_LEVEL * lv, fine = garage.debit(Math.min(want, garage.cash));
