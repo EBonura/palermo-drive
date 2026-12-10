@@ -91,6 +91,9 @@ const CSS = `
 .gx-tabs button { flex: 0 0 auto; border: 0; background: none; padding: calc(var(--u) * 6) calc(var(--u) * 13) 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 3); font-weight: 700; font-size: calc(var(--u) * 17); line-height: 1; border-bottom: 2px solid transparent; opacity: .75; }
 .gx-tabs button[aria-pressed=true] { opacity: 1; border-bottom-color: var(--p); }
 .gx-tabs small { font-size: calc(var(--u) * 11); opacity: .7; }
+.gx-spent { position: fixed; z-index: 9999; font: 400 15px/1 var(--pd-race); color: #f48fbc; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.6); animation: gx-spent 1.4s cubic-bezier(.2, .8, .2, 1) forwards; }
+@keyframes gx-spent { 0% { opacity: 0; translate: 0 -4px; } 12% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; translate: 0 18px; } }
+@media (prefers-reduced-motion: reduce) { .gx-spent { animation: gx-spentfade 1.4s forwards; } @keyframes gx-spentfade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } } }
 .gx-cash { align-self: center; margin: 0 calc(var(--u) * 16); font: 400 calc(var(--u) * 19)/1 var(--pd-race); white-space: nowrap; }
 .gx-cash.neg { color: #ff5a4a; }
 .gx-cash.pop { color: var(--p); }
@@ -588,6 +591,17 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (!root.classList.contains('side')) { elTabs.insertAdjacentHTML('afterbegin', '<i class="pdk gx-pk" data-k="LT"></i>'); elTabs.insertAdjacentHTML('beforeend', '<i class="pdk gx-pk" data-k="RT"></i>'); }   // LT and RT turn these tabs (src/ui/gamepad.js tabStep)
     const hc = root.closest('.pd-hubbed') && document.querySelector('.pd-hubbar.on .pd-hubcash');   // the balance sits in the menu's bar, left of Arrieri
     if (hc) { hc.textContent = elCash.textContent; hc.classList.toggle('neg', garage.cash < 0); hc.classList.toggle('pop', popT > 0); }
+    if (lastCash !== null && garage.cash < lastCash) spentFx(lastCash - garage.cash, hc && hc.getClientRects().length ? hc : elCash);
+    lastCash = garage.cash;
+  }
+  // what a purchase cost (the owner, 9 Dec 2026): a small −€ xx,xx under the balance slides down and fades. Every way of spending in here goes
+  // through paintTop (parts, vehicles, moves, stats, stickers), so it watches the balance rather than each shop.
+  let lastCash = null;
+  function spentFx(amount, at) {
+    const r = at.getBoundingClientRect(); if (!r.width) return;
+    const el = document.createElement('div'); el.className = 'gx-spent'; el.textContent = eur(-amount);
+    el.style.fontSize = (parseFloat(getComputedStyle(at).fontSize) * 0.7).toFixed(1) + 'px'; el.style.right = Math.round(innerWidth - r.right) + 'px'; el.style.top = Math.round(r.bottom + 2) + 'px';
+    document.body.appendChild(el); el.addEventListener('animationend', () => el.remove());
   }
   // the six stats as tick bars: the base's own, what its fitted parts add, and the change a previewed node would make (over = { part, id })
   function statBars(type, over, explain) {
@@ -1357,7 +1371,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
 
   return {
     enter() {
-      entered = true; sel = Q.get('gveh') && vehicleById(Q.get('gveh')) ? vehicleById(Q.get('gveh')).id : garage.type; pending = null; hv = null; popT = 0;
+      entered = true; lastCash = null; sel = Q.get('gveh') && vehicleById(Q.get('gveh')) ? vehicleById(Q.get('gveh')).id : garage.type; pending = null; hv = null; popT = 0;
       document.documentElement.classList.add('pd-in-garage'); scene.enter(garage.lookOf(sel));
       step = 1; fromMenu = false; ob = null;
       document.documentElement.classList.add('pd-in-garage-ui');
