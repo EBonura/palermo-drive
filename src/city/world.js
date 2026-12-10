@@ -20,7 +20,7 @@ import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld }
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
 import * as workPool from '../workers/work-pool.js';
-import { beginFade, endFade } from '../render/lodfade.js';
+import { beginFade, endFade, fadeStep } from '../render/lodfade.js';
 import { PALETTE } from './terrain-task.js';
 import { slice, sliceOver } from '../core/slice.js';
 import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from '../buildings/buildings.js';
@@ -1600,6 +1600,30 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     f.t = t; f.a = f.a || { value: 0.001 }; t.fade = f; fades.push(f); stat.fadeN = (stat.fadeN || 0) + 1;
     if (f.far) farCity.fadeTile(t.k, f.a.value);
   }
+  // the fences and walls of a tile are only drawn within fenceD of the camera (a lower perf rung sets it nearer: world.setFenceDist), dithering out over the same 0.4 s
+  let fenceD = 700;
+  function stepFences(dt, x, z) {
+    for (const t of tiles.values()) {
+      const o = t.parts.fences; if (!o) continue;
+      if (!t.fenceMs) { t.fenceMs = []; o.traverse(m => { if (m.isMesh) t.fenceMs.push(m); }); }
+      const x0 = t.i * T, z0 = t.j * T, d = Math.hypot(Math.max(x0 - x, 0, x - x0 - T), Math.max(z0 - z, 0, z - z0 - T)), on = d < fenceD + (t.fenceOn ? 40 : 0);
+      t.fenceOn = on;
+      for (const m of t.fenceMs) m.visible = Q.has('nofade') ? on : fadeStep(m, on, dt, FADE_S) !== 0;
+    }
+  }
+  // the mid level of the full buildings: their alpha-tested meshes (the balcony railings and the like, a fifth of a tile's triangles) are only drawn within railD of the camera and dither out beyond it
+  let railD = 170;
+  function stepRails(dt, x, z) {
+    for (const t of tiles.values()) {
+      const o = t.parts.bldFull; if (!o || t.fade) continue;
+      if (!t.railMs) { t.railMs = []; o.traverse(m => { if (m.isMesh && m.material && m.material.alphaTest > 0 && !m.userData.noFade) t.railMs.push(m); }); }
+      for (const m of t.railMs) {
+        const b = m.geometry.boundingSphere; if (!b) continue;
+        const dx = b.center.x - x, dz = b.center.z - z, d = Math.sqrt(dx * dx + dz * dz) - b.radius;
+        m.visible = Q.has('nofade') ? d < railD : fadeStep(m, d < railD + (m.userData.fs ? 15 : 0), dt, FADE_S) !== 0;
+      }
+    }
+  }
   function stepFades(dt) {
     if (!fades.length) return;
     const k = Math.min(dt, 0.1) / FADE_S;
@@ -1966,6 +1990,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
       world.__fdA = A; return world.__fd.length;
     },
+    setFenceDist(d, r) { fenceD = d; if (r) railD = r; },
     fadeDemoSet(a) { if (world.__fdA) world.__fdA.value = a; },
     // the same for the far boxes: every tile that has only low buildings gets them dithered in over its far boxes at a frozen ramp value; null puts all back
     fadeFarDemo(a) {
@@ -1981,6 +2006,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     fadeFarDemoSet(a) { if (world.__ff) { world.__ffA.value = a; for (const D of world.__ff) farCity.fadeTile(D.k, a); } },
     update(dt, cam) {
       stepFades(dt);
+      if (railD < 5000 && cam) stepRails(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
+      if (fenceD < 5000 && cam) stepFences(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
       drawTrams();   // first, on the ground as the physics steps of this frame saw it
       if (!M) { if (tasks.length) runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs); return; }
       const t0 = performance.now();

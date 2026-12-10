@@ -117,7 +117,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
   }
 
   function tileEntries(tile) {
-    const mapped = tile.data.signage?.signs || [], legacy = tile.data.props?.items || [];
+    const mapped = tile.data?.signage?.signs || [], legacy = tile.data?.props?.items || [];
     const entries = [], seen = new Set();
     for (const item of mapped.length ? mapped.concat(legacy) : legacy) {
       if (item?.k !== 'sign') continue;
@@ -157,7 +157,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
   }
   function* buildTileSteps(tile, over, job) {
     const entries = vertical ? tileEntries(tile) : [];
-    const data = tile.data.signage;
+    const data = tile.data?.signage;
     const parking = bays ? parkingBays(data?.bays) : [];
     if (bays && data?.lots?.length) {
       const neighbours = tile.nb?.filter((part, i) => part && i !== 4)
@@ -166,7 +166,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     }
     const controlPoints = controls ? data?.controls || [] : [];
     const lanePoints = controls ? data?.laneMarks || [] : [];
-    const cycleRoads = controls ? (tile.data.roads || []).filter(road => road.k === 'cycleway') : [];
+    const cycleRoads = controls ? (tile.data?.roads || []).filter(road => road.k === 'cycleway') : [];
     if (!entries.length && !parking.length && !controlPoints.length && !lanePoints.length && !cycleRoads.length) return;
     const name = `signage_${tile.i}_${tile.j}`;
     const group = createBatchGroup(entries, name) || new Group();
@@ -180,7 +180,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
       : sampleY;
     const paint = yield* parkingPaintIter(parking, bayY, (x, z) => raisedMask(x, z) || (world.asphaltAt ? !world.asphaltAt(x, z) : false), over);
     if (job.cancel) return;
-    const conflicts = controlPoints.length || lanePoints.length || cycleRoads.length ? (tile.data.props?.items || [])
+    const conflicts = controlPoints.length || lanePoints.length || cycleRoads.length ? (tile.data?.props?.items || [])
       .filter(prop => prop.k === 'crossing' || prop.k === 'signal')
       .concat(data?.crossings || [], tile.sideZebras || []) : [];
     const crossingConflict = (x, z, kind) => hasCrossingConflict(conflicts, x, z, kind);

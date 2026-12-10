@@ -18,20 +18,22 @@ await wait(3000); await p.waitForFunction(() => window.game.world.visiblePending
 await p.evaluate(async (base) => {
   const THREE = await import('three'), TG = await import(base + 'src/props/treegeo.js'), G = window.game;
   let mat = null; G.scene.traverse(o => { if (!mat && o.isInstancedMesh && /^prop_(plane|tree|holm|stone|ficus)/.test(o.name) && o.material) mat = o.material; });
-  const cam = G.camera, look = cam.lookAt.bind(cam); cam.position.set(1070, 30, -1500); look(1070, 30, -1600); cam.position.set = () => cam.position; cam.lookAt = () => {};
+  const cam = G.camera, look = cam.lookAt.bind(cam); cam.position.set(1070, 30, -1500); look(1070, 30, -1600); cam.position.set = () => cam.position; cam.lookAt = () => {}; window.__look = look;
   window.__ts = { THREE, TG, mat: mat || null, cur: null };
 }, base);
 console.log(await p.evaluate(() => { const n = {}; window.game.scene.traverse(o => { if (o.isInstancedMesh) n[o.name] = (n[o.name] || 0) + 1; }); return JSON.stringify(n).slice(0, 10); }));
+await p.evaluate(a => { window.__aim = a; }, +arg('aim', 0));
 const have = await p.evaluate(() => !!window.__ts.mat); console.log('material', have);
 for (const sp of SP) {
   const files = [];
-  for (const [d, lvl] of [[5, false], [20, false], [60, true], [150, 2]]) {
-    await p.evaluate((sp, d, lvl) => {
+  const EYE = +arg('eye', 7), DISTS = arg('dists', false) ? String(arg('dists')).split(',').map(x => [+x, false]) : [[5, false], [20, false], [60, true], [150, 2]];
+  for (const [d, lvl] of DISTS) {
+    await p.evaluate((sp, d, lvl, EYE) => {
       const { THREE, TG, mat } = window.__ts, G = window.game; if (window.__ts.cur) { G.scene.remove(window.__ts.cur); }
       const geo = TG.treeGeo(sp, lvl), im = new THREE.InstancedMesh(geo, mat, 1); im.frustumCulled = false; im.userData.noFade = true;
-      im.setMatrixAt(0, new THREE.Matrix4().makeTranslation(1070, 30 - 7, -1500 - d)); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceMatrix.needsUpdate = true;
-      G.scene.add(im); window.__ts.cur = im;
-    }, sp, d, lvl);
+      im.setMatrixAt(0, new THREE.Matrix4().makeTranslation(1070, 30 - EYE, -1500 - d)); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceMatrix.needsUpdate = true;
+      G.scene.add(im); window.__ts.cur = im; if (window.__aim) window.__look(1070, 30 - EYE + window.__aim, -1500 - d);
+    }, sp, d, lvl, EYE);
     await wait(700);
     const f = path.join(OUT, `${sp}-${d}.jpg`); await p.screenshot({ path: f, type: 'jpeg', quality: 88 }); files.push(f);
   }

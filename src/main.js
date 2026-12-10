@@ -1040,6 +1040,7 @@ function applyLevel(L) {
   const on = L.sh > 0;
   if (on && sun.shadow.mapSize.x !== L.sh) { sun.shadow.mapSize.set(L.sh, L.sh); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   if (renderer.shadowMap.enabled !== on) { renderer.shadowMap.enabled = on; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+  { const lowRung = L.dd < 1 || L.crowd === 'low'; world?.setFenceDist?.(lowRung ? 320 : 700, lowRung ? 120 : 200); }
   propsApi?.setLevel?.(L);   // (the very far tree models come in sooner on a lower rung)
   pedestrians.setQuality?.(L.crowd);
   traffic.setQuality?.(L.crowd);

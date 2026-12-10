@@ -69,7 +69,7 @@ const LOD_RAMP = 0.4;
 const FADE_HY = 6;   // m: a prop cell that is on screen stays on this much past its distance (it dithers in and out over LOD_RAMP: src/render/lodfade.js fadeStep)
 const NOFADE = typeof location !== 'undefined' && location.search.includes('nofade');
 const LOD_D2 = 140;
-const LK = { d2: 1 };   // set by the perf level (api.setLevel): on a lower rung the very far tree models come in at LOD_D2 * d2   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
+const LK = { d2: 1, small: 1 };   // set by the perf level (api.setLevel): on a lower rung the very far tree models come in at LOD_D2 * d2   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
 const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 // ------------------------------------------------------------------ geometry builder
@@ -548,8 +548,9 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
   // A tied bag: a sack of 6 sides wrinkled by a hash, flat bottom, belly, shoulder, a pinched neck with the knot and the two tied handles (ears) on top. 50 triangles.
   // Laid at (x, y, z) by its lowest point, leaning `tilt` (0 standing, 1.5 lying) towards `yaw`. Glossy bin bags take a bright streak on the faces that see the sky.
   const bagRings = [[0.04, 0.55], [0.3, 1.0], [0.68, 0.8], [0.9, 0.2]];
+  let bagN = 6;   // sides of a sack (4 in the far versions: a few dozen triangles a sack instead of fifty)
   const bag = (mb, x, y, z, r, hex, tilt, yaw, seed, burnt) => {
-    const col = C(hex), dark = DARKS.has(hex) || burnt, pale = !dark && hex > '#c0', H = r * (dark ? 2.7 : 2.3), N = 6;
+    const col = C(hex), dark = DARKS.has(hex) || burnt, pale = !dark && hex > '#c0', H = r * (dark ? 2.7 : 2.3), N = bagN;
     const ct = Math.cos(tilt), st = Math.sin(tilt), cy = Math.cos(yaw), sy = Math.sin(yaw);
     const T = ([px, py, pz]) => { const y1 = py * ct - px * st, x1 = py * st + px * ct; return [x1 * cy - pz * sy, y1, x1 * sy + pz * cy]; };
     const rings = bagRings.map(([t, f], k) => { const a = []; for (let i = 0; i < N; i++) { const an = (i + seed * 0.37) * TAU / N + k * 0.4, j = 1 + (hash3(seed, k, i) - 0.5) * 0.36;
@@ -768,6 +769,14 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
   box(bo, -0.85, 0, 1.0, 0.25, 0.32, 0.2, 0.3, 0);
   scraps(bo, 7, 0, 1.05, 1.2, 0.7, 77);
   def('bin_over', bo, { dbl: true });
+  { // the far version (beyond LOD_D, src/props/props.js instantiate): the same cassonetto and heap with four-sided sacks and fewer of them
+    bagN = 4;
+    const bf = new MB(), fb2 = cassonetto(bf, 0, { lid: 'blue', open: 1 }), Hf = new Heap(); Hf.block(fb2[0], fb2[1], fb2[2], fb2[3], CASS_TOP - 0.07);
+    mound(bf, 3, 0, 0.0, 0.6, 0.4, 0.35, CASS_TOP - 0.07, 71, BAGP, 0.2, 0.3, Hf);
+    mound(bf, 4, 0.1, 1.2, 1.1, 0.5, 0.5, 0, 77, BAGP, 0.18, 0.3, Hf);
+    box(bf, -0.85, 0, 1.0, 0.25, 0.32, 0.2, 0.3, 0);
+    bagN = 6; MODELS.bin_over.lo = bf.geo();
+  }
 
   // Signature mega-piles: wall at z=0, out +z. Two bins swallowed by a mound taller than they are, spilling
   // across the pavement, with crates, boxes and bulky junk dumped alongside. The burnt ones are black and scorched.
@@ -4093,7 +4102,7 @@ function* instantiate(res, parent, BUD) {
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
       im.castShadow = !/^(bags|spr)$/.test(name); im.receiveShadow = true;
-      im.userData.kind = name; /* [day/night] src/environment/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? (name === 'spr' ? 300 : 450)) * PFAR; if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
+      if (name === 'spr') im.userData.sm = true; im.userData.kind = name; /* [day/night] src/environment/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? (name === 'spr' ? 300 : 450)) * PFAR; if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
       if (name === 'billboard') {   // its two lamps light at night like the lamps on wires (src/environment/daynight.js reads userData.lampPts: x, ground y, z, height of the lens)
         const lp = [];
         for (let i = 0; i < n; i++) { const r = e.m[i * 5 + 3], c = Math.cos(r), s = Math.sin(r); for (const lx of BB_LAMPS) lp.push(e.m[i * 5] + lx * c + 0.94 * s, e.m[i * 5 + 1], e.m[i * 5 + 2] - lx * s + 0.94 * c, BB_LAMP_Y); }
@@ -4287,12 +4296,12 @@ export function buildProps(ctx) {
     const noFade = NOFADE;
     // [perf pass] sqrt instead of Math.hypot: hypot boxed a heap number per cell mesh per frame
     for (let i = 0; i < cull.length; i++) { const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; const u = im.userData;
-      if (u.sib) lodStep(im, u, d, b.radius, dtl); else if (noFade) im.visible = d < u.maxd && !(d < u.mind); else im.visible = fadeStep(im, d < u.maxd + (u.fs ? FADE_HY : 0) && !(d < u.mind), dtl, LOD_RAMP) !== 0; if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
+      if (u.sib) lodStep(im, u, d, b.radius, dtl); else if (noFade) im.visible = d < u.maxd && !(d < u.mind); else im.visible = fadeStep(im, d < (u.sm ? u.maxd * LK.small : u.maxd) + (u.fs ? FADE_HY : 0) && !(d < u.mind), dtl, LOD_RAMP) !== 0; if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };
   if (location.search.includes('debug')) window.__fadeFreeze = FREEZE;
-  const api = { setLevel: L => { LK.d2 = (L.dd < 1 || L.crowd === 'low') ? 0.72 : 1; const f = /[?&]lod2k=([\d.]+)/.exec(location.search); if (f) LK.d2 = +f[1]; }, pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
+  const api = { setLevel: L => { const lowRung = L.dd < 1 || L.crowd === 'low'; LK.d2 = lowRung ? 0.72 : 1; LK.small = lowRung ? 0.45 : 1; const f = /[?&]lod2k=([\d.]+)/.exec(location.search); if (f) LK.d2 = +f[1]; }, pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

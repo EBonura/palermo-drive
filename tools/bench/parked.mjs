@@ -17,7 +17,7 @@ const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headle
 const res = {};
 for (const [name, q] of Object.entries(POSES)) {
   if (only && only !== name) continue;
-  const p = await b.newPage();
+  const p = await b.newPage(); p.on('pageerror', e => console.log('[pageerror]', String(e.message).slice(0, 200)));
   await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
   await p.evaluateOnNewDocument(() => { window.__sh = { c: 0, t: 0 }; const tryHook = () => { const R = window.game?.renderer; if (!R || R.shadowMap.__h) return !!R; R.shadowMap.__h = 1; const was = R.shadowMap.render.bind(R.shadowMap); R.shadowMap.render = function (...a) { const c0 = R.info.render.calls, t0 = R.info.render.triangles; was(...a); window.__sh.c = R.info.render.calls - c0; window.__sh.t = R.info.render.triangles - t0; }; return true; }; const iv = setInterval(() => { if (tryHook()) clearInterval(iv); }, 20); });
   await p.goto(base + `?help=0&debug&play&p2p=off&clean${phone ? '&gfx=low' : ''}&${q}${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
