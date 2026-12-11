@@ -261,7 +261,7 @@ export function createOnline(env) {
     if (f.type === IN.STATE) { stats.states++; onState(p, f.s, now); }
     else if (f.type === IN.SAY) onSay(p, f.phrase, now);
     else if (f.direct[0] === HIT_TYPE) bump.receive(car, rm.remotes.get(p.handle), f.direct, now);
-    else if (f.direct[0] >= 16 && f.direct[0] <= 23) { if (!sciarra || !sciarra.receive(p, f.direct, now)) stats.rxDropped++; }   // a Sciarra between players (src/online/sciarra-net.js)
+    else if (f.direct[0] >= 16 && f.direct[0] <= 24) { if (!sciarra || !sciarra.receive(p, f.direct, now)) stats.rxDropped++; }   // a Sciarra between players (src/online/sciarra-net.js)
     else onOffer(p, f.direct, now);
   }
   // ENTER: a player is now one of ours, or one of ours changed its info (a repeated ENTER with nothing new is nothing)
@@ -609,7 +609,7 @@ export function createOnline(env) {
     o.accepted = true; o.waitUntil = performance.now() + CONFIRM_WAIT_MS;
   }
   function decline(o) { incoming = null; const p = others.get(o.from); if (p) p.mutedUntil = performance.now() + MUTE_MS; }
-  const sciarra = env.sfida ? createSciarraNet({ others, rm, car, game, sfida: env.sfida, send: (h, b) => sendOffer(h, b), nameOf, toast, tr, note, chirp, inMission }) : null;   // first bytes 16 to 23
+  const sciarra = env.sfida ? createSciarraNet({ others, rm, car, game, sfida: env.sfida, send: (h, b) => sendOffer(h, b), nameOf, toast, tr, note, chirp, inMission }) : null;   // first bytes 16 to 24
   function onOffer(p, b, now) {   // b: the direct bytes of a TO frame, from a stranger
     const id = p.handle;
     if (b.length !== 3 || b[0] < 4 || b[0] > 7 || (b[0] === 4 && b[1] > 1) || (b[0] === 7 && b[1] > R_HELD)) { stats.rxBad++; return; }

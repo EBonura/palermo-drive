@@ -94,7 +94,7 @@ export function createDuel(type, { blessed = false, foes = 1, moves = null, ride
     over: null, actions: 0,
   };
   for (let i = 0; i < Math.max(1, Math.min(MAX_FOES, foes)); i++) d.foes.push(newFoe(d, (types && TYPES[types[i]] && types[i]) || type, false));
-  if (rival) { const f = d.foes[0]; f.remote = true; f.max = Math.max(1, rival.max || rival.pac || f.max); f.pac = Math.min(f.max, Math.max(1, rival.pac || f.max)); d.foes.length = 1; }   // PvP: one foe, the other player, whose Pacienza is theirs to count
+  if (rival) { const f = d.foes[0]; f.remote = true; if (rival.atb > 0) f.atb = rival.atb;   /* their bar's time, by the Velocitudini they sent: only for the bar this game shows and the pace it lets their hits come at */ f.max = Math.max(1, rival.max || rival.pac || f.max); f.pac = Math.min(f.max, Math.max(1, rival.pac || f.max)); d.foes.length = 1; }   // PvP: one foe, the other player, whose Pacienza is theirs to count
   return d;
 }
 // someone joins the fight ("X chiamò so cucinu"): returns the new foe's index, or -1 when the ring is full or the fight is over
@@ -127,7 +127,12 @@ function settle(d, ev, def) {
 }
 // PvP messages (the first byte of a TO frame's direct field, src/online/sciarra-net.js; 4 to 7 are the drinks, 8 a bump): the fight's own, sent by src/sciarra/sfida.js
 //   HIT [20, seq, move (index in POOL), hit1, hit2, hit3, push]  OUCH [21, seq, taken, pacienza left]  PAC [22, pacienza, max]  KO [23, why: 0 down, 1 ran, 2 left]
-export const PVP = { CHAL: 16, ACC: 17, START: 18, NO: 19, HIT: 20, OUCH: 21, PAC: 22, KO: 23 };
+//   LOOK [24, 7 bytes]: the sender's Autista (src/sciarra/look-wire.js), sent with the challenge and with the yes
+export const PVP = { CHAL: 16, ACC: 17, START: 18, NO: 19, HIT: 20, OUCH: 21, PAC: 22, KO: 23, LOOK: 24 };
+// What an honest game can send (the owner, 11 Dec 2026: "no hit bigger than the move allows at top Forza, none faster than the fastest bar, no Panza above the maximum.
+// A fight that breaks them ends with no record"). topDmgK: the top Forza's multiplier (src/sciarra/skills.js EFFECT.forza), given by the caller so this file stays pure.
+export const maxBlow = (moveId, topDmgK, last) => Math.max(1, Math.round(MOVES[moveId].dmg * topDmgK)) + (last ? POWER.gold : 0);   // the charge adds to the last blow only (power())
+export const minTaken = hits => hits.reduce((n, h) => n + h - Math.floor(h * 0.9), 0);   // the least a hit can take after the best block (guard(): at most 0.9 of each blow)
 // PvP: the other player's hit lands on you, as their game worked it out (hits: what each blow takes off; push: your next hit is that much softer)
 export function actRemote(d, i, moveId, hits, push = 0) {
   if (d.over || !MOVES[moveId]) return null;
