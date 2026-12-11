@@ -28,6 +28,14 @@
     ['Si fai truappu buiḍḍiellu arriva a pulizzìa: si ti fiaimmi ti fannu puru a multa.', 'Cause too much chaos and the police come: if you stop, they fine you too.'],
     ['Nni truavi nni Istagramm: @bonnie_studios_.', 'Find us on Instagram: @bonnie_studios_.'],
   ];
+  // The thing turning on the left (the owner, 11 Dec 2026, in the way of Skyrim's loading screens): one of the 29 items of the item system, drawn from src/events/item-art.js and baked to a strip of
+  // 48 views (assets/ui/loading/<key>.webp, tools/loading/render-items.mjs). A CSS animation steps through the strip, so there is no three.js, no canvas and no script work while the game loads;
+  // only the one strip picked is fetched, about 100 KB beside a bundle of megabytes. The names are the item system's own, as the owner wrote them (standard spelling).
+  var ITEMS = [['calia', 'Calia e simienza'], ['pollanca', 'Pollanca'], ['rollo', 'Rollò cû wurstel'], ['pizzetta', 'Pizzetta ri Benny'], ['sfinciuni', 'Sfinciuni'], ['barchetta', 'Barchetta con salame'],
+    ['stigghiuala', 'Sticca ri stigghiuala'], ['mangiaebevi', 'Mangia e bevi'], ['panino', 'Panino panelle e crocchè'], ['accarne', 'Arancina accarne'], ['abburru', 'Arancina abburru'], ['babbaluci', 'Babbaluci'],
+    ['mieusa', 'Pani câ mieusa'], ['pastafuinnu', 'Pasta cû fuinnu'], ['triplo', 'Triplo panelle, crocchè e milinciani fritti'], ['ascarettu', 'Ascarettu'], ['iris', 'Iris fritta'], ['brioscia', 'Brioscia cû tuppu'],
+    ['cannualu', 'Cannualu câ ricutta'], ['setteveli', 'Setteveli'], ['azzusa', 'Azzusa'], ['autista', 'Autista'], ['cafe', 'Café'], ['forst', 'Forst atturrunata'], ['vinu', 'Vinu ri paisi'], ['zibibbu', 'Zibibbu'],
+    ['ceres', 'Ceres con dita'], ['cicchetto', 'Cicchetto killer'], ['accendino', 'Accendino si chiama Pietro']];
   var EVERY = 4500, FADE = 320, FONT_WAIT = 1200;
   // One more tip, only for a phone in a browser tab: how to pin the game to the home screen (full screen, no browser bar). Not on a computer, not once it runs standalone or fullscreen;
   // the iPhone gets its own steps. The menu names are the browser's own (Italian ones, as the phone shows them).
@@ -42,6 +50,15 @@
   try {
     var box = document.getElementById('loading'), el = document.getElementById('tip');
     if (!box || !el) return;
+    // the turning item and its name, on the left; the tip moves to the right of it (a row under the title and the bar)
+    try {
+      var q = /[?&]item=([a-z]+)/.exec(location.search), pick = ITEMS[Math.floor(Math.random() * ITEMS.length)], k;
+      if (q) for (k = 0; k < ITEMS.length; k++) if (ITEMS[k][0] === q[1]) pick = ITEMS[k];
+      var row = document.createElement('div'), fig = document.createElement('div'), spin = document.createElement('div'), pic = new Image(), nm = document.createElement('div');
+      row.id = 'lrow'; fig.id = 'litem'; spin.id = 'lspin'; nm.id = 'lname'; nm.textContent = pick[1];
+      pic.alt = ''; pic.decoding = 'async'; pic.onload = function () { pic.className = 'on'; }; pic.src = 'assets/ui/loading/' + pick[0] + '.webp';
+      spin.appendChild(pic); fig.appendChild(spin); fig.appendChild(nm); row.appendChild(fig); box.appendChild(row); row.appendChild(el);
+    } catch (e) { /* no model: the tip alone, as before */ }
     var lang = 'it', m = /[?&]lang=(it|en)(&|$)/.exec(location.search);
     try { var saved = JSON.parse(localStorage.getItem('palermoDrive.settings.v1') || 'null'); if (saved && (saved.lang === 'it' || saved.lang === 'en')) lang = saved.lang; } catch (e) { /* storage unavailable: Italian */ }
     if (m) lang = m[1];
