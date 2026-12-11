@@ -968,7 +968,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // offender (traffic.drop refuses them: other systems hold on to them). Was RING_R + 2.5 until 10 Dec 2026, which left cars standing at the dressing.
   const HOLD_R = RING_R + 7, HOLD_REACH = 14;
   function clearRing() {   // again every half second: a tile whose props come in after the ring opened (the test link right after a teleport) is cleared too
-    S.clearT = 0.5; const put = clearVehicles?.(S.cx, S.cz, HOLD_R); if (put) S.unclear.push(put);
+    S.clearT = 0.5; const put = clearVehicles?.(S.cx, S.cz, HOLD_R, true); if (put) S.unclear.push(put);   // and every loose thing (café tables, umbrellas, stalls' crates, bins): pushed away they fell in front of the camera (the owner, 11 Dec 2026: "I got one tavolino inside the sciarra and messed up the view")
   }
   function holdTraffic() {
     const vs = traffic?.vehicles; if (!vs || !S) return;

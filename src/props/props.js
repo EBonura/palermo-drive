@@ -1743,11 +1743,11 @@ function makePhysics(env) {
   // a Sciarra's ring space is cleared of vehicles (src/sciarra/sfida.js; the owner, 10 Dec 2026: "clean the fight ring from all vehicles"): the parked cars and scooters
   // within r of a spot are hidden where they stand (most are too heavy for sweep() to push), and the function returned (null when there were none) puts back those whose tile is still there
   const CLEAR = new Set(['park', 'veh', 'scooter']);
-  function clearVehicles(x, z, r) {
+  function clearVehicles(x, z, r, loose) {   // loose: everything sweep() would push goes too (tables, umbrellas, bins: knocked away they landed in front of the fight's camera; the owner, 11 Dec 2026)
     const got = [];
     for (let i = Math.floor((x - r - 4) / 8); i <= Math.floor((x + r + 4) / 8); i++) for (let j = Math.floor((z - r - 4) / 8); j <= Math.floor((z + r + 4) / 8); j++) {
       const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
-      for (const c of lst) if (c && !c.dead && c.st === 0 && c.im && c.sp && CLEAR.has(c.sp.kind) && hyp2(c.x - x, c.z - z) < r + 2) got.push(c);
+      for (const c of lst) if (c && !c.dead && c.st === 0 && c.im && c.sp && (CLEAR.has(c.sp.kind) || (loose && (SWEEP.has(c.sp.kind) || (c.sp.kind === 'bend' && c.sp.fly)))) && hyp2(c.x - x, c.z - z) < r + 2) got.push(c);
     }
     if (!got.length) return null;
     for (const c of got) { c.st = 'gone'; gDel(c); poseInstance(c); }
