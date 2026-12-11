@@ -127,7 +127,7 @@ const XFADE = 4;          // seconds of overlap when a track runs out
 const PRELOAD = 30;       // start loading the next track when this many seconds of the current one are left
 const SKIP_FADE = 1.2;    // seconds when the player skips or switches on
 const OFF_FADE = 0.5;
-const TAPE_DUCK = 0.25;   // the rest of the game's sound while a cassette plays (about 12 dB down)
+const TAPE_DUCK = 0.15;   // the rest of the game's sound while a cassette plays (about 16 dB down)
 const DUCK = { play: 1, pause: 0.22, title: 0.6, over: 0.3 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
