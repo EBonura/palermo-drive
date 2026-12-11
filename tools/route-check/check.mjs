@@ -75,7 +75,7 @@ const page = await browser.newPage(); await page.setViewport({ width: 480, heigh
 const pageErrs = []; page.on('pageerror', e => pageErrs.push(e.message.slice(0, 160)));
 const first = (legs[0] || rets[0]).from;
 await page.goto(`http://127.0.0.1:${port}/?help=0&p2p=off&debug&fixres&play&time=14&cash=0&tricap=1e9&rfull=800&at=${Math.round(first[0])},${Math.round(first[1])},0`, { waitUntil: 'domcontentloaded' });
-await page.waitForFunction(() => window.game && window.__missions && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+await page.waitForFunction(() => window.game && window.__missions && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
 await page.evaluate(fs.readFileSync(path.join(HERE, 'page.js'), 'utf8'));
 if (!(await page.evaluate(() => !!window.__rc))) { console.error('page.js did not install:', pageErrs.join(' | '), '(is the build current? it needs window.game.props and .hooks from ?debug)'); await closeAll(); process.exit(2); }
 log('game loaded; tiles of the world:', await page.evaluate(() => Object.keys(window.game.world.manifest.tiles).length));

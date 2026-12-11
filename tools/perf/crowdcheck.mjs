@@ -15,7 +15,7 @@ const page = await browser.newPage(), errs = [];
 page.on('pageerror', e => errs.push(e.message.slice(0, 200)));
 await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
 await page.goto(`http://127.0.0.1:${port}/?help=0&play&fixres&debug&time=13&at=17.5,0,0`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-await page.waitForFunction(() => window.game && window.__peds && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+await page.waitForFunction(() => window.game && window.__peds && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
 await new Promise(r => setTimeout(r, 8000));
 const res = await page.evaluate(() => new Promise(done => {
   const G = window.game, P = window.__peds, cam = G.camera, sprites = P.dbg.sprites, v = new (cam.position.constructor)(), R = { frames: 0, checks: 0, onScreen: 0, drawn: 0, misses: [], maxSeen: 0 };

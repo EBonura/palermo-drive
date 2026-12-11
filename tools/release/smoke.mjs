@@ -11,7 +11,7 @@ const open = async (w, h, q) => {
   p.on('pageerror', e => errs.push(e.message.slice(0, 160)));
   p.on('console', m => { const t = m.text(); if ((m.type() === 'error' && !/ERR_CONNECTION_RESET/.test(t)) || /Content Security Policy|Refused to/i.test(t)) errs.push(t.slice(0, 160)); });   // a reset is the busy local test server, not the game
   await p.goto(base + '?help=0&' + q, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await p.waitForFunction(() => !document.getElementById('loading'), { timeout: 180000, polling: 250 }).catch(() => errs.push('loading never lifted'));
+  await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)'), { timeout: 180000, polling: 250 }).catch(() => errs.push('loading never lifted'));
   return { p, errs };
 };
 for (const [tag, w, h, q] of [['title', 1280, 720, ''], ['start list', 1280, 720, 'ui=start&view=list'], ['credits', 1280, 720, 'ui=credits'], ['pub', 1280, 720, 'event=pub:krust&auto&time=21'], ['title phone', 844, 390, '']]) {

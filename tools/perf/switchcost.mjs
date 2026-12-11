@@ -31,7 +31,7 @@ await page.evaluateOnNewDocument(() => {   // frame callbacks timed whole, GL un
 });
 const cdp = await page.createCDPSession();
 await page.goto(`http://127.0.0.1:${port}/?help=0&play&fixres&debug&p2p=off&time=${arg('time', '12')}&at=${AT}${arg('query', '') ? '&' + arg('query') : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-await page.waitForFunction(() => window.game && window.game.clouds && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+await page.waitForFunction(() => window.game && window.game.clouds && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
 await new Promise(r => setTimeout(r, 9000));
 await page.evaluate(() => {
   const F = window.__sc, G = window.game, r = G.renderer, o = r.render.bind(r);

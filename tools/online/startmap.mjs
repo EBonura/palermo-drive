@@ -13,7 +13,7 @@ async function visit({ relay, size = [1280, 720], phone = false }) {
   if (phone) await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); else await page.setViewport({ width: size[0], height: size[1] });
   await page.evaluateOnNewDocument(() => { try { localStorage.setItem('palermoDrive.net.v1', JSON.stringify({ name: 'Tizio' })); } catch (e) { /* none */ } });
   await page.goto(`http://127.0.0.1:${h.port}/?help=0&ui=start&idlems=4000${phone ? '&touch' : ''}&relay=${encodeURIComponent(relay)}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__p2p && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+  await page.waitForFunction(() => window.__p2p && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   return { page, errs, ctx };
 }
 const answer = (v, yes) => v.page.evaluate(yes => dispatchEvent(new CustomEvent('pd-net-mode', { detail: yes })), yes);

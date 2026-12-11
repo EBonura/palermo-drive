@@ -35,7 +35,7 @@ async function drive(tourMode) {
     page.on('pageerror', e => errs.push(e.message.slice(0, 200))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
     await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
     await page.goto(`http://127.0.0.1:${port}/?debug&play&p2p=off&help=0&time=${TIME}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-    await page.waitForFunction(() => window.game && window.__missions && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+    await page.waitForFunction(() => window.game && window.__missions && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
     await wait(6000);
     await page.evaluate(async (x, z) => { await new Promise(res => { const t = setTimeout(res, 20000); window.game.world.teleport(x, z, () => { clearTimeout(t); res(); }); }); }, WAY[0][0], WAY[0][1]);
     await wait(4000);

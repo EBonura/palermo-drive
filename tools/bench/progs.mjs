@@ -13,7 +13,7 @@ await p.setViewport(desktop ? { width: 1280, height: 720 } : { width: 844, heigh
 const tmp = await b.newPage(); await tmp.goto(base + '?help=0&p2p=off&clean', { waitUntil: 'domcontentloaded' });
 const [x, z] = await tmp.evaluate(async (lat, lon, base) => (await import(base + 'src/core/core.js')).proj(lat, lon), lat, lon, base); await tmp.close();
 await p.goto(base + `?help=0&debug&play&p2p=off&clean&at=${x.toFixed(1)},${z.toFixed(1)},0.5${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
+await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
 await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {});
 await wait(4000);
 await p.evaluate(() => {   // watch every frame: programs that were not there before, the material and mesh that has them now, how long the frame took

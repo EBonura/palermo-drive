@@ -38,7 +38,7 @@ export async function player(h, { name, x, z, th = 0, extra = '', size = [480, 2
   if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200))); page.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 160)); });
   await page.goto(`http://127.0.0.1:${h.port}/?help=0&play&debug&${p2p}&name=${name}&relay=${encodeURIComponent(relay)}${/cash=/.test(extra) ? '' : '&cash=0'}${phone ? '&touch' : ''}${extra ? '&' + extra : ''}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(want => window.game && (!want || window.__p2p) && !document.getElementById('loading'), { timeout: 300000, polling: 250 }, /(^|&)p2p/.test(p2p));
+  await page.waitForFunction(want => window.game && (!want || window.__p2p) && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 }, /(^|&)p2p/.test(p2p));
   await page.evaluate(([x, z, th]) => { const c = window.game.car; c.x = x; c.z = z; c.th = th; c.vx = c.vz = 0; }, [x, z, th]);
   console.log('  player', name, 'ready');
   return { page, cdp, errs, name, ctx };

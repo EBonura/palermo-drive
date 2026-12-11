@@ -31,7 +31,7 @@ try {
       await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
       await page.goto(`http://127.0.0.1:${port}/?debug&fixres&play&p2p=off&time=${hour}&weather=clear&at=${x},${z},${yaw}`,
         { waitUntil: 'domcontentloaded', timeout: 60000 });
-      await page.waitForFunction(() => window.game && !document.getElementById('loading'), { timeout: 60000 });
+      await page.waitForFunction(() => window.game && !document.querySelector('#loading:not(.gone)'), { timeout: 60000 });
       const capture = async mode => {
         await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 600)));
         await page.screenshot({ path: path.join(output, `${label}-${mode}.png`) });

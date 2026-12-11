@@ -39,7 +39,7 @@ async function shots(q, spot, time) {
     req.respond({ status: 200, contentType: 'text/javascript', body });
   });
   await page.goto(`http://127.0.0.1:${port}/?help=0&play&fixres&debug&p2p=off&peds=0&clouds=off&weather=cumulus&time=${time}&at=${SPOTS[spot]}${q ? '&' + q : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.waitForFunction(() => window.game && window.game.clouds && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+  await page.waitForFunction(() => window.game && window.game.clouds && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   await new Promise(r => setTimeout(r, 14000));
   await page.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 60000, polling: 250 }).catch(() => {});
   const out = await page.evaluate(async views => {

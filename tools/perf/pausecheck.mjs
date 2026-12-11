@@ -12,7 +12,7 @@ const { server, port } = await startServer(path.resolve(arg('root', path.join(RE
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const page = await browser.newPage(); await page.setViewport({ width: 960, height: 540, deviceScaleFactor: 1 });
 await page.goto(`http://127.0.0.1:${port}/?help=0&play&fixres&debug&time=13&at=-2826,-627,3.05`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-await page.waitForFunction(() => window.game && window.game.renderer && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+await page.waitForFunction(() => window.game && window.game.renderer && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
 await new Promise(r => setTimeout(r, 3000));
 await page.keyboard.down('ArrowUp'); await new Promise(r => setTimeout(r, 5000));
 await page.keyboard.up('ArrowUp'); await page.keyboard.press('KeyP');   // pause at speed, the way a player does

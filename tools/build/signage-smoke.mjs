@@ -54,7 +54,7 @@ try {
     assert.ok([x, z, yaw].every(Number.isFinite));
     const key = `${Math.floor(x / 500)}_${Math.floor(z / 500)}`;
     await page.goto(`http://127.0.0.1:${port}/?debug&play&fixres&p2p=off&time=12&weather=clear&at=${x},${z},${yaw}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(key => !document.getElementById('loading') &&
+    await page.waitForFunction(key => !document.querySelector('#loading:not(.gone)') &&
       window.game?.world.fullTiles().some(tile => `${tile.i}_${tile.j}` === key),
     { timeout: 60000, polling: 250 }, key);
     await new Promise(resolve => setTimeout(resolve, 2500));
@@ -82,7 +82,7 @@ try {
     await page.goto(`http://127.0.0.1:${port}/?debug&play&fixres&p2p=off&time=12&at=${x},${z},${heading}`, {
       waitUntil: 'domcontentloaded', timeout: 120000,
     });
-    await page.waitForFunction(field => window.game?.signage?.stats()[field] > 0 && !document.getElementById('loading'), {
+    await page.waitForFunction(field => window.game?.signage?.stats()[field] > 0 && !document.querySelector('#loading:not(.gone)'), {
       timeout: 120000, polling: 250,
     }, kerbs ? 'kerbBays' : 'placed');
     await page.waitForFunction(() => window.__props?.tileStats?.queued() === 0, { timeout: 45000, polling: 250 });
@@ -149,7 +149,7 @@ try {
       waitUntil: 'domcontentloaded', timeout: 120000,
     });
     await page.waitForFunction(() => !!window.game?.signage && !!document.querySelector('#view') &&
-      !document.getElementById('loading'), {
+      !document.querySelector('#loading:not(.gone)'), {
       timeout: 120000, polling: 250,
     });
     await new Promise(resolve => setTimeout(resolve, 5000));

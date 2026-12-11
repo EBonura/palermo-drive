@@ -17,7 +17,7 @@ async function open(q) {
   page.on('pageerror', e => errs.push(e.message.slice(0, 160))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 160)); });
   await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await page.goto(`http://127.0.0.1:${port}/?help=0&play&debug&p2p=off&${q}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.waitForFunction(() => window.game && window.__missions && window.__peds && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+  await page.waitForFunction(() => window.game && window.__missions && window.__peds && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   return { page, errs };
 }
 async function mission(tag, q, id, maxSteps = 14) {

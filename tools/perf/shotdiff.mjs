@@ -30,7 +30,7 @@ const SHOTS = {
 const seed = () => { let s = 12345; Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const openPage = async () => { const page = await browser.newPage(); await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); return page; };
-const ready = page => page.waitForFunction(() => window.game && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+const ready = page => page.waitForFunction(() => window.game && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
 async function groundUnder(root, S) {
   const { server, port } = await startServer(root, ''), page = await openPage();
   await page.goto(`http://127.0.0.1:${port}/?help=0&play&fixres&debug&p2p=off&peds=0&at=${S.at.join(',')}`, { waitUntil: 'domcontentloaded', timeout: 120000 });

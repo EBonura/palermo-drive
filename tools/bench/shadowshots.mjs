@@ -30,7 +30,7 @@ const STATS = () => {
     top: Object.entries(by).sort((a, c) => c[1].tris - a[1].tris).slice(0, 40).map(([k, v]) => `${k} ${v.n}/${Math.round(v.tris)}`) };
 };
 const all = {};
-const ready = async p => { await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 }); await wait(3000); await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {}); };
+const ready = async p => { await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 }); await wait(3000); await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {}); };
 const Q0 = 'help=0&debug&play&p2p=off&relay=ws://127.0.0.1:9&clean&weather=clear';
 if (prep) {
   for (const name of poses) {

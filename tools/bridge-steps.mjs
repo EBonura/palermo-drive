@@ -42,7 +42,7 @@ process.on('SIGINT', async () => { await closeAll(); process.exit(130); });
 const page = await browser.newPage(); await page.setViewport({ width: 480, height: 270, deviceScaleFactor: 1 });
 const first = ends[0];
 await page.goto(`http://127.0.0.1:${port}/?help=0&p2p=off&debug&fixres&play&time=14&cash=0&tricap=1e9&rfull=800&at=${Math.round(first.x)},${Math.round(first.z)},0`, { waitUntil: 'domcontentloaded' });
-await page.waitForFunction(() => window.game && window.__missions && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+await page.waitForFunction(() => window.game && window.__missions && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
 await page.evaluate(fs.readFileSync(path.join(REPO, 'tools/route-check/page.js'), 'utf8'));   // for __rc.focus
 
 const out = [];

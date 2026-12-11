@@ -39,7 +39,7 @@ for (const sp of spots) for (const t of times) {
   const p = await b.newPage(), errs = []; p.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
   await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { width: 1280, height: 720 });
   await p.goto(base + `?help=0&debug&play&p2p=off&relay=ws://127.0.0.1:9&clean&weather=clear&time=${t}&spot=${sp}${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 }); await wait(3000);
+  await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 }); await wait(3000);
   await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {}); await wait(6000);
   const f = `spot${sp}-${t}-${tag}`; await p.screenshot({ path: path.join(OUT, f + '.jpg'), type: 'jpeg', quality: 92 });
   const s = await p.evaluate(COUNT); all[f] = s;

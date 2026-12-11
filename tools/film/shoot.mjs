@@ -38,8 +38,8 @@ await p.evaluateOnNewDocument(() => {
   window.__film = { hold() { held = true; vt = realNow(); }, step(ms) { vt += ms; runTimers(); pump(vt); } };
 });
 await p.goto(base + '?help=0&fixres&' + (shot.menu ? '' : 'debug&play&') + (shot.hud ? '' : 'clean&') + (shot.p2p ? '' : 'p2p=off&') + (shot.query || ''), { waitUntil: 'domcontentloaded', timeout: 120000 });
-if (shot.menu) await p.waitForFunction(sel => !document.getElementById('loading') && !!document.querySelector(sel), { timeout: 240000, polling: 250 }, shot.menu);   // menu: a screen of the shell (the Garage), filmed as a page: no debug handle, no driving
-else await p.waitForFunction(() => !document.getElementById('loading') && window.game && window.game.car, { timeout: 240000, polling: 250 });
+if (shot.menu) await p.waitForFunction(sel => !document.querySelector('#loading:not(.gone)') && !!document.querySelector(sel), { timeout: 240000, polling: 250 }, shot.menu);   // menu: a screen of the shell (the Garage), filmed as a page: no debug handle, no driving
+else await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game && window.game.car, { timeout: 240000, polling: 250 });
 await wait((shot.settle ?? 6) * 1000);   // the tiles round the start finish building
 if (shot.heading !== undefined) await p.evaluate(d => { const c = window.game.car; c.th = d * Math.PI / 180; c.vx = c.vz = 0; }, shot.heading);   // degrees: 0 south (+z), 90 east, 180 north, 270 west
 await p.evaluate(() => window.__film.hold());

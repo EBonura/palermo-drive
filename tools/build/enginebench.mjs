@@ -50,7 +50,7 @@ async function open(browser, port, name, extra = '', init, play = true, before) 
   if (before) await before(page);
   page.setDefaultNavigationTimeout(+arg('loadtimeout', 300000));
   await page.goto(`http://127.0.0.1:${port}/?help=0${play ? `&play&at=${x},${z},${th}` : ''}&fixres&debug${extra ? '&' + extra : ''}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.game && !document.getElementById('loading'), { timeout: +arg('loadtimeout', 300000), polling: 250 });
+  await page.waitForFunction(() => window.game && !document.querySelector('#loading:not(.gone)'), { timeout: +arg('loadtimeout', 300000), polling: 250 });
   return page;
 }
 

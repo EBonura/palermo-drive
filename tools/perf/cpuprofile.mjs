@@ -140,7 +140,7 @@ async function scene(id, cpu) {
   const cdp = await page.createCDPSession(); await cdp.send('Performance.enable');
   await page.evaluateOnNewDocument(PAGE_EARLY);
   await page.goto(`http://127.0.0.1:${port}/?help=0&play&fixres&debug&time=${TIME}&at=${at.join(',')}${EXTRA ? '&' + EXTRA : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.waitForFunction(() => window.game && window.__missions && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+  await page.waitForFunction(() => window.game && window.__missions && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   await wait(9000);
   await page.evaluate(PAGE_DRIVER);
   await page.evaluate(() => { const r = window.game.renderer, o = r.render.bind(r); window.__rt = { t: 0, n: 0 }; r.render = (a, c) => { const t0 = performance.now(); o(a, c); window.__rt.t += performance.now() - t0; window.__rt.n++; }; });

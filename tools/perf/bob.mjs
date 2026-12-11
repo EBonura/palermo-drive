@@ -44,7 +44,7 @@ await page.evaluateOnNewDocument(() => {
   });
 });
 await page.goto(`http://127.0.0.1:${port}/?help=0&play${arg('auto', false) ? '' : '&fixres'}&debug&time=13&at=${at.join(',')}${Q ? '&' + Q : ''}${HZ ? '&bobhz=' + HZ + '&bobjit=' + arg('jit', 0) + '&bobphase=' + arg('phase', 0) : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-await page.waitForFunction(() => window.game && window.game.renderer && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+await page.waitForFunction(() => window.game && window.game.renderer && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
 await wait(3000);
 await page.evaluate((P, v) => {
   const G = window.game, keys = G.keys, car = G.car; let fr = 0, i = 2;

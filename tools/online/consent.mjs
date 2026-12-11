@@ -7,7 +7,7 @@ let bad = 0; const ok = (label, v, extra = '') => { console.log(label.padEnd(66)
 const open = async host => {
   const page = await h.browser.newPage(); await page.setViewport({ width: 800, height: 450 });
   await page.goto(`http://${host}:${h.port}/?help=0&play&debug&p2p&name=Ciccio&cash=0&relay=${encodeURIComponent(h.relayUrl)}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.game && window.__p2p && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+  await page.waitForFunction(() => window.game && window.__p2p && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   return page;
 };
 try {

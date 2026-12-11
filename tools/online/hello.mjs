@@ -54,7 +54,7 @@ try {
 
   // volume 0 is silent
   await B.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('palermoDrive.settings.v1') || '{}'); s.volume = 0; localStorage.setItem('palermoDrive.settings.v1', JSON.stringify(s)); });
-  await B.page.reload({ waitUntil: 'domcontentloaded' }); await B.page.waitForFunction(() => window.game && window.__p2p && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+  await B.page.reload({ waitUntil: 'domcontentloaded' }); await B.page.waitForFunction(() => window.game && window.__p2p && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   await place(B, 137, -200); await watch(B); await until(async () => (await B.page.evaluate(() => window.__p2p.remotes.size)) && (await A.page.evaluate(() => window.__p2p.remotes.size)), 60000); await sleep(2500);
   o0 = await osc(B); await speak(A); await sleep(800);
   ok('at volume 0 a phrase makes no sound', (await osc(B)) === o0, String((await osc(B)) - o0));

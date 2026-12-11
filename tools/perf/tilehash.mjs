@@ -46,7 +46,7 @@ async function collect(root, more) {
     const page = await browser.newPage();
     await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
     await page.goto(`http://127.0.0.1:${port}/?help=0&play&debug&p2p=off&peds=0&keepgeo&time=13&at=${x},${z},0${more ? '&' + more : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-    await page.waitForFunction(() => window.game && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+    await page.waitForFunction(() => window.game && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
     await page.waitForFunction(() => { const W = window.game.world; let any = 0; for (const t of W.tiles.values()) { if (t.want === 2 && (t.lod !== 2 || t.task)) return false; if (t.lod === 2) any++; } return any > 0 && W.stats().queued <= 1; }, { timeout: 240000, polling: 500 }).catch(() => console.log('  not settled at', name));
     await new Promise(r => setTimeout(r, 6000));
     res[name] = await page.evaluate(pageHash);

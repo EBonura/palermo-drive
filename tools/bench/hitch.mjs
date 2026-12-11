@@ -25,14 +25,14 @@ const NETS = { '4g': { latency: 170, downloadThroughput: 9e6 / 8, uploadThroughp
 
 const srv = await startServer(ROOT), base = `http://127.0.0.1:${srv.port}/`;
 const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', protocolTimeout: 900000, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] });
-const p = await b.newPage(), errs = [];
+const p = await b.newPage(), errs = []; await p.setBypassCSP(true);
 await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
 p.on('pageerror', e => errs.push(String(e.message).slice(0, 300)));
 await p.evaluateOnNewDocument(() => { window.__RN = performance.now.bind(performance); });
 const url = base + `?help=0&debug&play&p2p=off&rec${speed ? '&speed=' + speed : ''}${arg('q', '') ? '&' + arg('q', '') : ''}&at=${Math.round(pts[0][0])},${Math.round(pts[0][1])},${th0.toFixed(4)}`;
 console.log('goto', url);
 await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
-await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.__missions && window.game.world.manifest, { timeout: 240000, polling: 250 });
+await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.__missions && window.game.world.manifest, { timeout: 240000, polling: 250 });
 await p.waitForFunction(() => { const G = window.game, W = G.world, t = W.tiles.get((Math.floor(G.car.x / 500) + 200) * 1000 + Math.floor(G.car.z / 500) + 200); return t && t.lod === 2 && t.parts.bldFull && W.visiblePending() === 0; }, { timeout: 120000, polling: 300 }).catch(() => console.log('start not settled, going anyway'));
 await wait(4000);
 await p.addScriptTag({ content: fs.readFileSync(path.join(HERE, 'page.js'), 'utf8') });

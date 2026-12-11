@@ -134,7 +134,7 @@ try {
   ok('the second one is the last free one', await has(D, /ultimu gratis/), (await toasts(D)).join(' | '));
   await reset(D, E); await clear(D);
   ok('then she has to pay: refused with no money', (await offer(D, 1)) === false && await has(D, /Sienza pìcciuli/), (await toasts(D)).join(' | '));
-  await D.page.reload({ waitUntil: 'domcontentloaded' }); await D.page.waitForFunction(() => window.__p2p && window.game && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+  await D.page.reload({ waitUntil: 'domcontentloaded' }); await D.page.waitForFunction(() => window.__p2p && window.game && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   ok('a reload does not bring a free round back', (await D.page.evaluate(() => window.__p2p.free())) === 0);
 
   // hostile messages: nothing is given, nothing throws

@@ -280,7 +280,7 @@ watchPeak();
 const ALLOC = !!arg('alloc', false);   // --alloc: sampling allocation profile of the load, garbage included: who churns the heap
 if (ALLOC) await cdp.send('HeapProfiler.startSampling', { samplingInterval: 32768, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
 await page.goto(`http://127.0.0.1:${port}/?help=0&p2p=off&debug&at=${qx},${qz},0${Q ? '&' + Q : ''}`, { waitUntil: 'domcontentloaded', timeout: 300000 });
-await page.waitForFunction(() => window.game && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+await page.waitForFunction(() => window.game && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
 console.log(`root ${ROOT}, ${PHONE ? 'phone 844x390 @3' : 'desktop 1280x720 @2'}, loaded in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 await sleep(10000);
 if (ALLOC) {

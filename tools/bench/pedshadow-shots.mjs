@@ -25,7 +25,7 @@ for (const sc of scenes) for (const t of times) for (const mode of modes) {
   await p.setViewport({ width: 1280, height: 720, deviceScaleFactor: perf ? 2 : 1 });
   p.on('pageerror', e => errs.push(String(e.message).slice(0, 300))); p.on('console', m => { if (m.type() === 'error' && /shader|program|GLSL|WebGL/i.test(m.text())) errs.push(m.text().slice(0, 400)); });
   await p.goto(base + `?help=0&debug&play&p2p=off&relay=ws://127.0.0.1:9&clean&weather=clear&time=${t}&${S.q}${mode === 'blob' ? '&pedshadow=blob' : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
+  await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
   await wait(3000); await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {});
   await wait(S.settle);
   if (S.foot) { await p.keyboard.press('KeyE'); await wait(800); await p.keyboard.down('KeyW'); await wait(1200); await p.keyboard.up('KeyW'); await wait(1200); }

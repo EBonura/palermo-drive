@@ -49,7 +49,7 @@ function install() {
   P.linkProgram = function (p) {
     const r = link.call(this, p);
     try {
-      if (!W.lifted && !document.getElementById('loading')) { W.lifted = true; W.t0 = performance.now(); W.nLoad = W.all.length; }
+      if (!W.lifted && !document.querySelector('#loading:not(.gone)')) { W.lifted = true; W.t0 = performance.now(); W.nLoad = W.all.length; }
       const s = src(this, p), name = ((s.match(/#define SHADER_TYPE (\S+)/) || [0, ''])[1] + ' ' + ((s.match(/#define SHADER_NAME (\S+)/) || [0, ''])[1])).trim() || '?', defs = new Set();
       for (const m of s.matchAll(/^#define (\w+)(?: (\S+))?/gm)) if (!/^(SHADER_NAME|GL_ES|HIGH_PRECISION)$/.test(m[1])) defs.add(m[2] && m[2].length < 12 ? m[1] + '=' + m[2] : m[1]);
       const e = { name, defs, src: s, gl: p, ahead: W.inCompile > 0 || !!(window.__pdWarm && window.__pdWarm.busy > 0), phase: W.phase, t: W.lifted ? +((performance.now() - W.t0) / 1000).toFixed(2) : -1 };
@@ -84,7 +84,7 @@ function install() {
   };
   const tick = () => {
     requestAnimationFrame(tick);
-    if (!W.liftAt && document.body && !document.getElementById('loading') && document.querySelector('canvas')) W.liftAt = performance.now();   // the first frame without the loading screen
+    if (!W.liftAt && document.body && !document.querySelector('#loading:not(.gone)') && document.querySelector('canvas')) W.liftAt = performance.now();   // the first frame without the loading screen
     const G = window.game; if (!G || !G.renderer) return;
     if (!W.wrapped) { W.wrapped = true; const c = G.renderer.compile; G.renderer.compile = function (...a) { W.inCompile++; try { return c.apply(this, a); } finally { W.inCompile--; } }; }   // a program linked inside renderer.compile is linked ahead of its first draw
     if (!W.pend.length) return;
@@ -100,7 +100,7 @@ async function open(q) {
   await page.evaluateOnNewDocument(install);
   const t0 = Date.now();
   await page.goto(`http://127.0.0.1:${port}/?help=0&p2p=off&${q}${EXTRA && '&' + EXTRA}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.waitForFunction(() => window.__sh && !!document.querySelector('canvas') && !document.getElementById('loading'), { timeout: 300000, polling: 200 });
+  await page.waitForFunction(() => window.__sh && !!document.querySelector('canvas') && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 200 });
   const load = (Date.now() - t0) / 1000;
   await page.evaluate(() => { const W = window.__sh; if (!W.lifted) { W.lifted = true; W.t0 = performance.now(); W.nLoad = W.all.length; } });
   return { page, errs, load };

@@ -153,7 +153,7 @@ for (const spot of spots) for (const time of times) {
     await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
     if (counting) await page.evaluateOnNewDocument(PRE);
     await page.goto(`http://127.0.0.1:${port}/?help=0&play&fixres&debug&p2p=off&weather=cumulus&time=${time}&at=${SPOTS[spot] || spot}${Q ? '&' + Q : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-    await page.waitForFunction(() => window.game && window.game.clouds && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+    await page.waitForFunction(() => window.game && window.game.clouds && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
     await wait(+arg('settle', 14000));
     await page.evaluate(PAGE);
     return page;

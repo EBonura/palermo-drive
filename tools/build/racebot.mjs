@@ -12,7 +12,7 @@ const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message.slice(0
 const tag = `${id}-${W}`;
 await p.exposeFunction('nodeLog', (m) => console.log('PAGE', m)); p.on('framenavigated', f => { if (f === p.mainFrame()) console.log('NAV', f.url().slice(0, 120)); });
 await p.goto(host + `?help=0&play&debug&event=race:${id}&auto&cash=0${night ? '&night=1' : ''}${extra ? '&' + extra : ''}`, { waitUntil: 'domcontentloaded' });
-await p.waitForFunction(() => window.game && window.__missions && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+await p.waitForFunction(() => window.game && window.__missions && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
 await p.evaluate(() => {
   const M = window.__missions, G = window.game, keys = G.keys, races = M.races, log = window.__log = [], ev = window.__ev = [];
   let t0 = performance.now(), fr = 0, stuck = 0, last = {}; const T = () => +((performance.now() - t0) / 1000).toFixed(2);

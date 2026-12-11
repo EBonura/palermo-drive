@@ -133,7 +133,7 @@ async function browserTests(root) {
     page.on('pageerror', e => errs.push(e.message.slice(0, 200))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
     const reqs = []; page.on('request', r => { if (r.url().includes(':18788')) reqs.push(r.method() + ' ' + r.url()); });
     await page.goto(`${origin}/?help=0&play&debug&plms=3000&at=137,-212,0${extra}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.game && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+    await page.waitForFunction(() => window.game && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
     return { page, errs, ctx, reqs };
   }
   const answer = async (page, txt) => { await page.waitForFunction(() => !!document.querySelector('[role=dialog] input'), { timeout: 30000, polling: 200 }); await page.evaluate(t => [...document.querySelectorAll('[role=dialog] button')].find(b => b.textContent === t).click(), txt); };   // the name card asks on every page open

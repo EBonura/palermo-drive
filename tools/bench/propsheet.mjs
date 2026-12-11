@@ -13,7 +13,7 @@ const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headle
 const p = await b.newPage(); await p.setViewport(phone ? { width: 844, height: 390, deviceScaleFactor: 1 } : { width: 960, height: 540, deviceScaleFactor: 2 });
 p.on('pageerror', e => console.log('[pageerror]', String(e.message).slice(0, 200)));
 await p.goto(base + `?help=0&debug&play&p2p=off&clean&campos=-1385,46,-4250&look=-1405,52,-4266`, { waitUntil: 'domcontentloaded' });
-await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
+await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
 await wait(3000); await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {}); await wait(8000);
 await p.evaluate(async (base, MOD) => {
   const THREE = await import('three'), PR = await import(base + 'src/props/' + MOD), TM = await import(base + 'assets/traffic/models.js'), G = window.game;

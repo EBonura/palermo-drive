@@ -26,7 +26,7 @@ for (const [name, P] of Object.entries(POSES)) {
   const p = await b.newPage(); p.on('pageerror', e => console.log('[pageerror]', String(e.message).slice(0, 200)));
   await p.setViewport(phone ? { width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { width: 1280, height: 720, deviceScaleFactor: 1 });
   await p.goto(base + `?help=0&debug&play&p2p=off&peds=0&clean&weather=clear&time=12&at=${P.at}&campos=${P.cam}&look=${P.look}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 }); await wait(3000);
+  await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 }); await wait(3000);
   await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {}); await wait(9000);
   const shots = await p.evaluate(async FAR => {
     const G = window.game, T = await import('three'), cv = G.renderer.domElement, cam = G.camera;

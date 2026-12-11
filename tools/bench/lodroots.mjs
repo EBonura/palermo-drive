@@ -31,7 +31,7 @@ const shot = async (root, q) => {
   await p.evaluateOnNewDocument(() => { let s = 12345; Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; });   // the same random world in both folders
   await p.setViewport(phone ? { width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { width: 1280, height: 720 });
   await p.goto(`http://127.0.0.1:${srv.port}/?${q}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 300000, polling: 250 }); await wait(3000);
+  await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.game.world.manifest, { timeout: 300000, polling: 250 }); await wait(3000);
   await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 300000, polling: 500 }).catch(() => {}); await wait(9000);
   const u = await p.evaluate(() => new Promise(res => requestAnimationFrame(() => { const G = window.game; G.renderer.render(G.scene, G.camera); res(G.renderer.domElement.toDataURL('image/png')); })));
   const st = await p.evaluate(() => { const i = window.game.renderer.info; return { calls: i.render.calls, tris: i.render.triangles }; });

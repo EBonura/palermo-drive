@@ -18,7 +18,7 @@ const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headle
 const p = await b.newPage(); await p.setViewport({ width: 1024, height: 768, deviceScaleFactor: 1 });
 const errs = []; p.on('pageerror', e => errs.push(e.message.slice(0, 200)));
 await p.goto(base + '?help=0&debug&clean&fixres&time=' + time + '&play&p2p=off&at=0,0', { waitUntil: 'domcontentloaded', timeout: 180000 });
-await p.waitForFunction(() => !document.getElementById('loading') && window.game?.world, { timeout: 240000, polling: 250 });
+await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.world, { timeout: 240000, polling: 250 });
 const res = {};
 if (shots) fs.mkdirSync(shots, { recursive: true });
 for (const [id, lat, lon, hd] of SPOTS) {

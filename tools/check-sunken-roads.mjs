@@ -76,7 +76,7 @@ await pg.setViewport({ width: 800, height: 450 });
 pg.on('pageerror', e => errs.push(e.message.slice(0, 200)));
 const first = [...recs.values()][0], [fx, fz] = mid(first);
 await pg.goto(base + `?help=0&debug&play&p2p=off&at=${Math.round(fx)},${Math.round(fz)},0`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-await pg.waitForFunction(() => !document.getElementById('loading') && window.game?.car, { timeout: 240000, polling: 300 });
+await pg.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car, { timeout: 240000, polling: 300 });
 await wait(4000);
 
 const rows = [];

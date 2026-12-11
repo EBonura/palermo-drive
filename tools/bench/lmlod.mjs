@@ -30,7 +30,7 @@ if (arg('heavy', false)) {   // every landmark built once in a page: triangles a
   const p = await b.newPage(); p.on('pageerror', e => console.log('[pageerror]', String(e.message).slice(0, 200)));
   await p.evaluateOnNewDocument(() => { globalThis.__lmStat = {}; });
   await p.goto(base + `?help=0&debug&play&p2p=off&clean${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
+  await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
   const r = await p.evaluate(async () => {
     const A = await import('/src/landmarks/landmarks-city.js'), C = await import('/src/landmarks/landmarks.js'), kit = await import('/src/landmarks/lmc-kit.js');
     const rows = [], ctx = { skip: new Set() };
@@ -60,7 +60,7 @@ for (const [name, q] of Object.entries(VIEWS)) {
   await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
   p.on('pageerror', e => errs.push(String(e.message).slice(0, 300)));
   await p.goto(base + `?help=0&debug&play&p2p=off&clean&${q}${flag ? '&' + flag : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await p.waitForFunction(() => !document.getElementById('loading') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
+  await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.game.world.manifest, { timeout: 240000, polling: 250 });
   await wait(3000);
   await p.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 240000, polling: 500 }).catch(() => {});
   await wait(7000);

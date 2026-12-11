@@ -30,7 +30,7 @@ async function open(vp, q) {
   if (arg('nofeat', false)) await page.evaluateOnNewDocument(() => { delete window.PerformanceObserver; WebGL2RenderingContext.prototype.fenceSync = undefined; });   // Safari: no long-animation-frame, no fence, no heap
   if (CPU > 1) await (await page.createCDPSession()).send('Emulation.setCPUThrottlingRate', { rate: CPU });
   await page.goto(`${BASE}&${q}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.waitForFunction(() => window.game && window.game.renderer && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+  await page.waitForFunction(() => window.game && window.game.renderer && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   return { page, errs };
 }
 

@@ -26,7 +26,7 @@ async function ctxTest(S, js, out) {
         isLost: R.getContext().isContextLost(), pending: g.world && g.world.visiblePending ? g.world.visiblePending() : null, card: card, hidden: document.hidden }); }, 3000);`, [], true)
     .then(v => { out[label] = v; console.log('ctx', label, JSON.stringify(v)); return v; }).catch(e => { out[label] = { error: e.message.slice(0, 200) }; console.log('ctx', label, 'FAILED', e.message.slice(0, 200)); return null; });
   await wd('POST', S + '/url', { url: CTX_URL });
-  let ready = false; for (let i = 0; i < 40 && !ready; i++) { await sleep(3000); ready = await js("return !!(window.game && window.game.renderer && !document.getElementById('loading'));").catch(() => false); }
+  let ready = false; for (let i = 0; i < 40 && !ready; i++) { await sleep(3000); ready = await js("return !!(window.game && window.game.renderer && !document.querySelector('#loading:not(.gone)'));").catch(() => false); }
   if (!ready) { out.na = 'the game did not finish loading'; return; }
   await js(`var c = window.__ctx = { lost: 0, back: 0, hid: 0, frames: 0, log: [] }, cv = window.game.renderer.domElement, t0 = performance.now(), at = function () { return Math.round((performance.now() - t0) / 100) / 10; };
     cv.addEventListener('webglcontextlost', function () { c.lost++; c.log.push([at(), 'lost', document.hidden ? 'hidden' : 'in view']); });
@@ -49,7 +49,7 @@ async function ctxTest(S, js, out) {
 const GLREC_URL = process.env.PD_GLREC_URL || 'https://palermo-drive.it/?debug&play&help=0&p2p=off&radio=off&cloud=off&glrec';
 let MODE_NOW = 'bench';
 async function glrecTest(S, js) {
-  const brief = () => js("var r = window.__glrec && window.__glrec.summary(0); return r ? { t: r.t, tex: r.texMB, buf: r.bufMB, rb: r.rbMB, up: r.upMB, texN: r.texN, programs: r.programs, lost: r.lost.length, loading: !!document.getElementById('loading') } : null;").catch(e => ({ error: e.message.slice(0, 120) }));
+  const brief = () => js("var r = window.__glrec && window.__glrec.summary(0); return r ? { t: r.t, tex: r.texMB, buf: r.bufMB, rb: r.rbMB, up: r.upMB, texN: r.texN, programs: r.programs, lost: r.lost.length, loading: !!document.querySelector('#loading:not(.gone)') } : null;").catch(e => ({ error: e.message.slice(0, 120) }));
   const watch = async (label, secs) => { for (let i = 0; i < secs / 5; i++) { await sleep(5000); const b = await brief(); console.log('glrec', label, JSON.stringify(b)); if (b && b.lost >= 3) return; } };
   const N = +process.env.PD_GLREC_PASSES || 3;
   for (let pass = 1; pass <= N; pass++) {

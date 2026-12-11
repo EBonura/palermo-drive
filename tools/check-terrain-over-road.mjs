@@ -60,7 +60,7 @@ pg.on('pageerror', e => errs.push(e.message.slice(0, 200)));
 if (OVER) { await pg.setRequestInterception(true);
   pg.on('request', rq => { const m = /\/world\/tiles\/([^/?]+\.json)/.exec(rq.url()), f = m && path.join(OVER, m[1]); if (f && fs.existsSync(f)) rq.respond({ status: 200, contentType: 'application/json', body: fs.readFileSync(f) }); else rq.continue(); }); }
 await pg.goto(base + `?help=0&debug&play&p2p=off&keepgeo&at=${Math.round(samples[0].x)},${Math.round(samples[0].z)},0`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-await pg.waitForFunction(() => !document.getElementById('loading') && window.game?.car, { timeout: 240000, polling: 300 });
+await pg.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car, { timeout: 240000, polling: 300 });
 await wait(3000);
 await pg.evaluate(() => {
   const H = new Map(), C = 8;   // a hash of a mesh's triangles by 8 m cell: the heights of the surface at (x, z)

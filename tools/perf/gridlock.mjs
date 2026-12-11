@@ -46,7 +46,7 @@ const page = await browser.newPage(); await page.setViewport({ width: 1024, heig
 page.on('pageerror', e => console.log('pageerror', e.message.slice(0, 200)));
 const [x0, z0] = SPOTS[names[0]];
 await page.goto(`http://127.0.0.1:${port}/?help=0&debug&play&p2p=off&peds=0&time=11&clean&at=${x0},${z0}`, { waitUntil: 'domcontentloaded', timeout: 180000 });
-await page.waitForFunction(() => !document.getElementById('loading') && window.game?.traffic && window.__signals, { timeout: 240000, polling: 250 });
+await page.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.traffic && window.__signals, { timeout: 240000, polling: 250 });
 await page.evaluate(() => { const T = window.game.traffic; window.__tupd = T.update; T.update = () => {}; window.__simT = 1.7e9; window.__signals.clock.now = () => window.__simT; });
 const rows = [];
 for (const name of names) for (let run = 0; run < RUNS; run++) {

@@ -81,7 +81,7 @@ for (const name of names) {
   page.on('pageerror', e => errs.push(e.message.slice(0, 160)));
   await page.setViewport({ width: VW, height: VH, deviceScaleFactor: DPR, hasTouch: true, isMobile: true });
   await page.goto(`http://127.0.0.1:${port}/?help=0&play&debug&p2p=off&${sc.q}${EXTRA ? '&' + EXTRA : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.waitForFunction(() => window.game && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+  await page.waitForFunction(() => window.game && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   await wait(6000);
   if (sc.pre) await sc.pre(page);
   if (sc.drive) { await page.evaluate(PAGE_DRIVER); await page.evaluate((P, v) => window.__drv.start(P, v), ...sc.drive); await wait(2500); }

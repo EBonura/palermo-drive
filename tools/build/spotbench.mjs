@@ -33,7 +33,7 @@ async function once(name) {
   await page.setViewport(DESKTOP ? { width: 1280, height: 720, deviceScaleFactor: 1 } : { width: 844, height: 390, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   const cdp = await page.createCDPSession(); await cdp.send('Performance.enable');
   await page.goto(URL_ + `?help=0&play&fixres&debug&at=${x},${z},${th}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.game && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
+  await page.waitForFunction(() => window.game && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   await new Promise(r => setTimeout(r, 7000));
   if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
   await new Promise(r => setTimeout(r, 4000));

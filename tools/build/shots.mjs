@@ -26,7 +26,7 @@ for (const root of roots) {
     page.on('pageerror', e => console.log('  pageerror', tag, name, String(e.message).slice(0, 200)));
     page.on('console', m => { if (m.type() === 'error') console.log('  console.error', tag, name, m.text().slice(0, 200)); });
     await page.goto(`http://127.0.0.1:${port}/?${q}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-    await page.waitForFunction(() => !document.getElementById('loading') && !!document.getElementById('view') && document.readyState !== 'loading', { timeout: 120000, polling: 250 });
+    await page.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && !!document.getElementById('view') && document.readyState !== 'loading', { timeout: 120000, polling: 250 });
     await new Promise(r => setTimeout(r, 6000));
     const f = path.join(OUT, `${tag}-${name}.png`); await page.screenshot({ path: f }); (files[name] ||= []).push(f);
     await page.close();

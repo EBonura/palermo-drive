@@ -20,7 +20,7 @@ const cdp = await page.createCDPSession();
 if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
 await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
 if (CDN) { await page.setRequestInterception(true); page.on('request', r => { const m = r.url().match(/^https:\/\/cdn\.jsdelivr\.net(\/npm\/.*)$/); m ? r.continue({ url: `http://127.0.0.1:${port}/__cdn${m[1]}` }) : r.continue(); }); }
-await page.evaluateOnNewDocument(() => { new MutationObserver((_, ob) => { if (window.__sawL && !document.getElementById('loading')) { window.__ready = performance.now(); ob.disconnect(); } if (document.getElementById('loading')) window.__sawL = true; }).observe(document, { childList: true, subtree: true }); });
+await page.evaluateOnNewDocument(() => { new MutationObserver((_, ob) => { if (window.__sawL && !document.querySelector('#loading:not(.gone)')) { window.__ready = performance.now(); ob.disconnect(); } if (document.getElementById('loading')) window.__sawL = true; }).observe(document, { childList: true, subtree: true }); });
 await cdp.send('Profiler.start');
 await page.goto(`http://127.0.0.1:${port}/?debug&fixres${PROFILE === 'phone' ? '&touch' : ''}${arg('query', '') ? '&' + arg('query', '') : ''}`, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.__ready, { timeout: 300000, polling: 200 });
