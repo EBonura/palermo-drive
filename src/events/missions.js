@@ -56,6 +56,7 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
+import { BOOST_K, BOOST_S } from '../player/vehicle.js';
 import { eur } from '../core/money.js';   // below zero (a wallet in debt, src/events/event-penna.js): a minus sign in front
 import { nightEventsNow } from '../core/night-hours.js';   // the night's events run 19:00 to 04:00, the day's 04:00 to 19:00
 const PROG_KEY = 'palermoDrive.events.v1';
@@ -654,6 +655,9 @@ function build(env) {
     sideSpot, pathClear, shout: env.shout,
     aim: (x, z, on) => { aim.x = x; aim.z = z; aim.on = on; },
     setPhase: p => { S.phase = p; },
+    // a good result (each job's own test, the one of its success burst) gives the push: +15% top speed and acceleration for 60 s (src/player/vehicle.js car.boostT; a new one only refreshes the 60 s). Returns the line for the result card, so a job writes
+    // `${X.boostRow(good)}` before its total; nothing for a poor result. The Sicilian is a draft (11 Dec 2026), after assets/ORTOGRAFIA.md
+    boostRow(good) { if (!good) return ''; car.boostT = BOOST_S; return `<div class="row boost"><span>${T('Spinta râ lapa', 'Mission boost')}</span><span>+${Math.round((BOOST_K - 1) * 100)}% · ${BOOST_S} s</span></div>`; },
     earned: () => session,
     addFare(total, what) { session += total; if (what !== 'food') { prog.fares++; saveProg(); } dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: total } })); },   // the Garage wallet listens (src/garage/garage.js)
     addRaceResult(id, won) { if (won) prog.races[id] = 1; else if (!prog.races[id]) prog.races[id] = 2; saveProg(); },

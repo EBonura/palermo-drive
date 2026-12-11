@@ -199,10 +199,12 @@ export default function setup(X) {
     R.phase = 'done'; R.ok = true; finish(); X.setPhase('done');
     R.bonus = Math.round(R.base * 0.9 * Math.max(0, R.left / R.limit) * 2) / 2; R.total = R.base + R.bonus; R.drop = DROP_T; X.addFare(R.total);
     say(tx(pick(TOUR.win)), head(A, 2.0), 3.5);
+    const good = R.bonus >= R.base * 0.5;
     hud.result(`<h3>${esc(tx(TOUR.title))}</h3>
       <div class="row"><span>${esc(tx(TOUR.card.time))}</span><span>${fmt(R.t)}</span></div>
       <div class="row"><span>${esc(tx(TOUR.card.base))}</span><span>${eur(R.base)}</span></div>
       <div class="row"><span>${esc(tx(TOUR.card.bonus))}</span><span>+ ${eur(R.bonus)}</span></div>
+      ${X.boostRow(good)}
       <div class="row tot"><span>${esc(tx(TOUR.card.total))}</span><span>${eur(R.total)}</span></div>
       <div class="row"><span><i>${esc(tx(TOUR.card.zio))}</i></span></div>`, DROP_T);
     hud.burst();

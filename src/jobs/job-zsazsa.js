@@ -421,12 +421,14 @@ export default function setup(X) {
     const bonus = Math.round(r.base * 0.9 * clamp(r.left / r.limit, 0, 1) * 2) / 2, k = GUITAR_FLOOR + (1 - GUITAR_FLOOR) * r.cond / 100, total = Math.round((r.base + bonus) * k * 2) / 2;
     r.total = total; X.addFare(total);
     if (D) { const p = at(DOOR_U - 0.9, 1.7), id = pedestrians.spawnScripted('metal_leather', p[0], p[1]); if (id >= 0) { D.guitarist = id; pedestrians.face(id, car.x, car.z); say(tx(pick(THANKS)), head(id), 0.4); } }   // the guitarist comes out for it
+    const good = r.cond >= 90 && bonus >= r.base * 0.5;
     hud.result(`<h3>${esc(CLUB.name)}</h3>
       <div class="row"><span>${esc(tx(L.base))}</span><span>${eur(r.base)}</span></div>
       <div class="row"><span>${esc(tx(L.bonus))}</span><span>+ ${eur(bonus)}</span></div>
       <div class="row"><span>${esc(tx(L.guitar))}</span><span>${Math.round(r.cond)}%</span></div>
+      ${X.boostRow(good)}
       <div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(total)}</span></div>`, 4.2);
-    if (r.cond >= 90 && bonus >= r.base * 0.5) hud.burst();
+    if (good) hud.burst();
   }
   if (X.params.has('debug')) window.__zsazsa = { slot, club: { x: CX, z: CZ, door: DOOR, front: { M, U, N } }, find, front, get run() { return run; }, get dressed() { return !!D; }, get built() { return !!B; }, get used() { return used; }, get sound() { return !!(D && D.snd && D.snd.out); }, get crowdLoaded() { return !!crowdBuf; },
     offer() { used = false; const o = find(); return o ? o.slot : null; } };   // offer(): the slot the call would give, whatever the count of the night (for X.start in a test)

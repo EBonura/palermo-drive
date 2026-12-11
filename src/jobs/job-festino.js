@@ -456,8 +456,9 @@ export default function setup(X) {
     if (!ok) { X.say(tx(L.late), X.seatPos, 0.4); hud.result(`<h3>${esc(tx(L.timeUp))}</h3><div class="row"><span>${esc(tx(L.noPay))}</span></div>`, 3); e.total = 0; return; }
     const frac = clamp(e.left / e.limit, 0, 1), speedTip = Math.round(e.base * 0.6 * frac * 2) / 2, total = e.base + e.tips + speedTip;
     e.total = total; X.addFare(total); X.say(tx(L.arrive), X.seatPos, 0.8);
-    hud.result(`<h3>${esc(d.name)}</h3><div class="row"><span>${esc(tx(L.fare))}</span><span>${eur(e.base)}</span></div><div class="row"><span>${esc(tx(L.tipQ))}</span><span>+ ${eur(speedTip)}</span></div><div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(total)}</span></div>`, 4.2);
-    if (total >= e.base * 1.4) hud.burst();
+    const good = total >= e.base * 1.4;
+    hud.result(`<h3>${esc(d.name)}</h3><div class="row"><span>${esc(tx(L.fare))}</span><span>${eur(e.base)}</span></div><div class="row"><span>${esc(tx(L.tipQ))}</span><span>+ ${eur(speedTip)}</span></div>${X.boostRow(good)}<div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(total)}</span></div>`, 4.2);
+    if (good) hud.burst();
   };
   const ride = () => {
     e.phase = 'ride'; X.calls.hideBeacon(); X.guide.to(e.dest.x, e.dest.z);

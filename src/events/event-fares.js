@@ -185,13 +185,15 @@ export function createFares(X) {
       sorted.slice(0, 3).forEach((g, i) => say(FAVORITA.chorus[(i + (Math.random() < 0.5 ? 0 : 1)) % FAVORITA.chorus.length], X.charHead(g.id), 3.6 + i * 1.5));
       if (f.pulleNight && sorted.length && f.chars[0]) say(pick(FAVORITA.client.caught), X.charHead(f.chars[0].id), 8);
     }
+    const good = total >= f.base * 1.4;
     hud.result(`<h3>${esc(d.name)}</h3>
       <div class="row"><span>${T('Cuoissa', 'Fare')}</span><span>${eur(f.base)}</span></div>
       <div class="row"><span>${T('Mancia veloce', 'Speed tip')}</span><span>+ ${eur(speedTip)}</span></div>
       <div class="row"><span>${T('Manci', 'Tips')}</span><span>+ ${eur(f.tips)}</span></div>
       ${discretion ? `<div class="row"><span>${T('Silenziu (a palora)', 'Discretion (your word)')}</span><span>+ ${eur(discretion)}</span></div>` : ''}
+      ${X.boostRow(good)}
       <div class="row tot"><span>${T('Tutali', 'Total')}</span><span>${eur(total)}</span></div>`, 4.2);
-    if (total >= f.base * 1.4) hud.burst();
+    if (good) hud.burst();
   }
 
 

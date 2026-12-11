@@ -63,6 +63,7 @@ import { createSea, SEA_Y } from './environment/sea.js';
 import { createRadio } from './audio/radio.js';
 import { POI_SPOTS } from './streetlife/pub-places.js';
 import { createCoords } from './diag/coords.js'; // ?coords or Options: position on screen for bug reports (src/diag/coords.js)
+import { createBoostChip } from './ui/boost-chip.js';   // the countdown of the push after a good mission (src/ui/boost-chip.js)
 import { createWalletHud } from './ui/wallet-hud.js'; // the money you hold, always on the street (src/ui/wallet-hud.js)
 import { garage as wallet } from './garage/garage.js';
 import { createHitPop } from './progress/hit-pop.js'; // the reward floating up from the hit point (src/progress/hit-pop.js)
@@ -558,6 +559,7 @@ function setOnFoot(on) {
   if (rolling) vehicle.coast.snapshot();   // the vehicle as it is now, before the car is given to the walker
   onFoot = on;
   car.onFoot = on;
+  if (on) car.boostT = 0;   // and when the vehicle is left (src/player/vehicle.js BOOST_K)
   car.vx = car.vz = car.vf = 0;
   footJump = footJumpV = 0;
   footFallVelocity = 0;
@@ -958,6 +960,7 @@ function walkPhysics(dt) {
 ramps.bindCar(car);   // the cones and the barrier boards of the work zones fly when the lapa hits them (src/roads/ramps.js)
 zone('gauges').append(document.querySelector('.nosbar'));   // the nitro bar: inside the gauges pill, along its bottom edge (src/ui.css)
 const walletHud = createWalletHud({ garage: wallet });
+const boostChip = createBoostChip({ car });
 const hitPops = createHitPop(camera);
 createHitPay({ garage: wallet, onPay: amt => hitPops.pop(car.x + Math.sin(car.th) * 1.8 - Math.cos(car.th) * 1.2, groundY(car.x, car.z) + 1.3, car.z + Math.cos(car.th) * 1.8 + Math.sin(car.th) * 1.2, amt) });   // a little ahead of the nose and 1.2 m to the right, so it sits beside the path, not in it
 world?.bind({ placeAt }); // world: lets ?at=x,z / world.teleport place the car once the destination has streamed in
@@ -1395,6 +1398,8 @@ function frame(now) {
   else updateCamera(game.state === 'pause' ? 0 : dt);   // paused, the lapa stands still but keeps its speed: with time going on the camera's buzz (it grows with speed) shook the whole picture
   drawBlend(false);
   if (world) world.overview = game.state === 'title';
+  if (game.state === 'title') car.boostT = 0;   // the push after a good mission is lost when play is left (back to the title)
+  boostChip.update();
   pedestrians.draw(camera); // the crowd's instances, for where the camera is now
   traffic.draw?.(camera, SUN_DIR, (!game.noRender && vehicle.needsMirrorFrame(now)) || drunk.level > 0.001 || drunk.post); // keep rear traffic on frames that refresh the mirrors
   world?.update(dt, camera); // stream tiles around the camera

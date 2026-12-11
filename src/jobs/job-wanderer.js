@@ -145,12 +145,14 @@ export default function setup(X) {
       pedestrians.detach(r.id); r.homed = true; X.wanderer.give(true);
       say(tx(HOME[0]), head(r.id), 0.5); say(tx(HOME[1]), head(r.id), 4.2);
       const bonus = Math.round(r.base * 0.4 * Math.max(0, Math.min(1, 1 - (r.bumps - BUMP_FREE) / (BUMP_MAX - BUMP_FREE))) * 2) / 2, total = r.base + bonus; r.total = total; r.ok = true; r.drop = DROP_T; X.addFare(total);
+      const good = bonus >= r.base * 0.25;
       hud.result(`<h3>${esc(WANDERER_NAME)}</h3>
         <div class="row"><span>${esc(tx(L.base))}</span><span>${eur(r.base)}</span></div>
         <div class="row"><span>${esc(tx(L.bonus))}</span><span>+ ${eur(bonus)}</span></div>
+        ${X.boostRow(good)}
         <div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(total)}</span></div>
         <div class="row"><a href="${CHANNEL}" target="_blank" rel="noopener noreferrer" style="pointer-events:auto;color:#f5a9c9;text-decoration:none;margin:6px auto 0;letter-spacing:.1em">▶ ${esc(tx(L.channel))}</a></div>`, DROP_T);
-      if (bonus >= r.base * 0.25) hud.burst();
+      if (good) hud.burst();
     }
   }
 }

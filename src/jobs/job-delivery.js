@@ -170,10 +170,12 @@ export default function setup(X) {
     r.mesh.visible = false;
     const d = r.dest, sp = X.sideSpot({ x: d.x, z: d.z, dx: d.dx, dz: d.dz, w: d.w }, d.w / 2 + 1.5);   // the customer waits on the kerb and takes the parcel
     if (sp) { r.customer = pedestrians.spawnScripted(pick(['suit', 'suit2', 'signora', 'ragazzo', 'shopper', 'nonno']), sp.x, sp.z); if (r.customer >= 0) { pedestrians.face(r.customer, car.x, car.z); say(tx(pick(THANKS)), () => { const i = pedestrians.info(r.customer); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; }, 0.4); } }
+    const good = bonus >= r.base * 0.5;
     hud.result(`<h3>${esc(d.name)}</h3>
       <div class="row"><span>${esc(tx(L.base))}</span><span>${eur(r.base)}</span></div>
       <div class="row"><span>${esc(tx(L.bonus))}</span><span>+ ${eur(bonus)}</span></div>
+      ${X.boostRow(good)}
       <div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(total)}</span></div>`, 4.2);
-    if (bonus >= r.base * 0.5) hud.burst();
+    if (good) hud.burst();
   }
 }

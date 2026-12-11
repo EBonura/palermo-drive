@@ -106,6 +106,7 @@ const PRESET = {
   autobus: { L: 6.02, pivot: 2.82, lock: 0.72, lockV: 8, aGrip: 14.75, aDrift: 10.29, kGrip: 10, kDrift: 2, sigMax: 0.35, gearV: [0, 7.71, 13.5, 20.56, 27.62, 33.4], gearA: [0, 10.4, 8.2, 6.2, 4.8, 3.8], brake: 15, hbrake: 2.4, reverseV: 3, reverseA: 2.4,
     driftV: 9, tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.013, rollMax: 0.11, pitchK: 0.02, pitchMax: 0.035, R: 1.25, AXLE: 4.65, probes: [1, 0.667, 0.333, 0, -0.333, -0.667, -1], camK: 2.4, camH: 2.3, camNear: [10.4, 4.1], camFar: [13, 5.4], camAhead: 6.4, eye: 2.4, nose: 5.95, nosThrust: 6.2, nosTime: 4.22 },
 };
+export const BOOST_K = 1.15, BOOST_S = 60;   // the push after a good mission (src/events/missions.js X.boostRow): +15% top speed and acceleration while car.boostT (seconds, counts down in update) is above 0; 60 s, a design choice to tune by playing
 const BLESS = 2;   // stat ticks the Santuzza's miracle adds to the ride for its minute
 // Owner request: everything faster. SPEED_SCALE multiplies top speeds, engine and nitro acceleration; braking, coasting drag, grip and the speed-sensitive
 // steering lock scale with it so the handling keeps its character (see applyPreset). ?speed=1 gives the original feel. races.js reads it for the opponents.
@@ -246,7 +247,7 @@ export function createVehicle(env) {
   // ---------- state ----------
   const car = {
     x: 0, z: 0, th: 0, vx: 0, vz: 0, vf: 0, steer: 0, roll: 0, pitch: 0, lastVf: 0, lift: 0,
-    w: 0, sIn: 0, thr: 0, slip: 0, drift: 0, rpm: 0.15, gear: 1, shiftT: 0, nos: 0.6, nosMax: 1.8, nosAmt: 0, nosOn: false, nosLock: false, nosFreeT: 0,
+    w: 0, sIn: 0, thr: 0, slip: 0, drift: 0, rpm: 0.15, gear: 1, shiftT: 0, nos: 0.6, nosMax: 1.8, nosAmt: 0, nosOn: false, nosLock: false, nosFreeT: 0, boostT: 0,
     psiPrev: 0, psiDot: 0, dLatch: 0, ax: 0, ay: 0, braking: false, scrape: 0, tip: 0, livery: 'blu', type: 'calessino', kind: 'lapa',
     hop: 0, hopV: 0, gripLoss: 0, kickT: 0, kickSgn: 0, skid: 0,   // road wear: bounce spring, grip lost to a pothole, forced two-wheel lean / high-side, tyre scrub 0..1
     lean: 0,           // signed visual lean -1..1 (lapa: tip * side, bike: bank). net.js sends this.
@@ -369,6 +370,8 @@ export function createVehicle(env) {
     // ----- nitro -----
     if (car.nosFreeT > 0) car.nosFreeT = Math.max(0, car.nosFreeT - dt);   // a miracle of the Santuzza (src/jobs/job-festino.js): the nitro never runs out for car.nosFreeT seconds
     if ((car.nosFreeT > 0) !== blessed) { blessed = car.nosFreeT > 0; if (curLook) applyPreset(curLook.type); }   // and its stat ticks come and go with it (applyPreset reads car.nosFreeT)
+    if (car.boostT > 0) car.boostT = Math.max(0, car.boostT - dt);   // the push after a good mission: the same, its factor is in T (applyPreset reads car.boostT)
+    if ((car.boostT > 0) !== boosted) { boosted = car.boostT > 0; if (curLook) applyPreset(curLook.type); }
     const nosFree = (car.flying && car.agl > 1) || car.nosFreeT > 0;   // up in the air the nitro never runs out (src/player/vehicle-air.js)
     if (!nosKey || nosFree) car.nosLock = false;
     const nosWant = !!nosKey && (nosFree || (car.nos > 0.002 && !car.nosLock)) && vf > -1;
@@ -850,7 +853,7 @@ export function createVehicle(env) {
     rig.setStripped(stripped); car.stripped = stripped;
     hornCustom = !!curLook.parts.horn && !stripped; audio.setVoice(curLook.type, stripped ? '' : curLook.parts.exhaust);
   }
-  let blessed = false;   // the Santuzza's stat ticks are in T (see applyPreset)
+  let blessed = false, boosted = false;   // the Santuzza's stat ticks are in T (see applyPreset)
   function applyPreset(type) {
     Object.assign(T, BASE, PRESET[type] || {});
     car.foot = footprintOf(PRESET[type]);   // what the traffic collides with (src/player/player-footprint.js)
@@ -863,7 +866,8 @@ export function createVehicle(env) {
     // the Santuzza's miracle (src/jobs/job-festino.js) blesses the ride: BLESS ticks more on every stat while its free nitro lasts (the owner's pick, 6 December 2026)
     const bless = car.nosFreeT > 0 ? BLESS : 0, b0 = garage.bonusOf(type), b = Object.fromEntries(Object.keys(b0).map(k => [k, b0[k] + bless])), pc = Object.fromEntries(STATS.map(s => [s.id, s.per / 100]));
     const f = k => Math.max(0.5, 1 + pc[k] * (b[k] || 0));
-    T.gearV = T.gearV.map(v => v * f('V')); T.gearA = T.gearA.map(a => a * f('R'));
+    const bk = car.boostT > 0 ? BOOST_K : 1;
+    T.gearV = T.gearV.map(v => v * f('V') * bk); T.gearA = T.gearA.map(a => a * f('R') * bk);
     T.aGrip *= f('T'); T.aDrift *= f('T');
     T.tipA0 *= 1 + 0.06 * (b.T || 0); T.glk = Math.max(0.3, 1 - 1.3 * 0.06 * (b.T || 0));   // Tinuta holds the old Stabilità too (7 Dec 2026): +6% a tick before a lapa lifts, about 8% less grip lost on rough ground
     T.nosTime *= f('N'); T.nosThrust *= 1 + 0.03 * (b.N || 0);
