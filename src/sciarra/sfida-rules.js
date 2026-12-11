@@ -22,6 +22,8 @@ export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], te
 // THE BALANCE OF 11 DEC 2026 (the owner: "balance ... EVERYTHING, be sure each mossa is balanced and they can all be used"): 60,000 random fights, every loadout of four with one
 // favourite move (~/.cache/palermo-drive/progression-study/sim/rand.mjs). A breath buys about 6 damage on one foe, a little more on the dearer moves since waiting costs hits taken;
 // a move on all foes about half that each; push and heal are in the same doubled numbers as the hits (HIT). As a favourite every move now wins within 9 points of the average.
+// Round two, the same night (the owner: "one more balancing round, try to be more accurate"): bots that play like people (rand2.mjs: reaction time, imperfect picks, impatience) and a tuner,
+// 4,000 fights a move a round. Damage may be a half (the doubling makes it whole). The foes have a quarter more Pacienza and softer hits, so the easiest fight is not over in two moves.
 // dmg: per hit; hits: how many (the Timpesta); push: the target's next move does that much less; drain: the target loses that much Sciatu. cost: Sciatu (the player's moves only)
 // target (who it hits, the owner's pick 9 Dec 2026; every move has one, shown as a small icon on the cards): 'one' the chosen foe only; 'all' every foe standing takes it (dmg and push are per foe, so an all-foes move
 // has less dmg than a one-foe move of its cost; the chosen foe is ev.i and the others come back in ev.splash); 'self' no target, heal Pacienza back and gain Sciatu.
@@ -31,18 +33,18 @@ export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], te
 // All names and lines are DRAFTS (Cademia Siciliana check).
 export const MOVES = {
   buaffa: { it: 'Buaffa', en: 'Buaffa', style: 'manu', cost: 0, dmg: 6, target: 'one', kind: 'slap' },
-  arriviessa: { it: 'Buaffa \'arriviessa', en: 'Backhand', style: 'manu', cost: 2, dmg: 14, target: 'one', kind: 'slap' },   // the owner's, 7 Dec 2026
-  timpulata: { it: 'Timpulata', en: 'Timpulata', style: 'manu', cost: 2, dmg: 11, push: 6, target: 'one', kind: 'slap', big: true },
-  timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 12, hits: 3, target: 'all', spread: true, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
-  scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 4, refill: 0.45, target: 'one', kind: 'slap' },   // a quick flick on the back of the head: 45% of a breath comes back
-  taliata: { it: 'Malataliata', en: 'The stare', style: 'testa', cost: 1, dmg: 3, push: 8, target: 'one', kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
-  abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 5, target: 'all', kind: 'shout', line: ['Frischi frischi, tutti ppì vuàutri!', 'Fresh, fresh, all for you lot!'] },
-  sfuttuta: { it: 'Pigghiata pu\' culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 12, target: 'one', kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
+  arriviessa: { it: 'Buaffa \'arriviessa', en: 'Backhand', style: 'manu', cost: 2, dmg: 13.5, target: 'one', kind: 'slap' },   // the owner's, 7 Dec 2026
+  timpulata: { it: 'Timpulata', en: 'Timpulata', style: 'manu', cost: 2, dmg: 10, push: 6, target: 'one', kind: 'slap', big: true },
+  timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 13.5, hits: 3, target: 'all', spread: true, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
+  scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 3.5, refill: 0.45, target: 'one', kind: 'slap' },   // a quick flick on the back of the head: 45% of a breath comes back
+  taliata: { it: 'Malataliata', en: 'The stare', style: 'testa', cost: 1, dmg: 3, push: 7, target: 'one', kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
+  abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 4.5, target: 'all', kind: 'shout', line: ['Frischi frischi, tutti ppì vuàutri!', 'Fresh, fresh, all for you lot!'] },
+  sfuttuta: { it: 'Pigghiata pu\' culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 12.5, target: 'one', kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
   clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, need: 'ride', target: 'all', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
   rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 2, heal: 12, gain: 0, target: 'self', kind: 'breath' },   // catch your breath: +6 Pacienza, +2 Sciatu (heal 8 made it unbeatable in PvP: the balance sims)
   quasiatta: { it: 'Quasiatta', en: 'Sock throw', style: 'testa', cost: 2, dmg: 4, push: 2, target: 'all', kind: 'throw', line: ['Mi liavu a scaippa e ti tiru a quasiatta!', 'Off comes my shoe, here comes my sock!'] },   // the owner's, 8 Dec 2026: the stink reaches every foe standing (4 each, was 6 on one: an all-foes move does less per foe) and leaves their next hit softer
-  unghiu: { it: 'Unghiu ru piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 28, target: 'one', kind: 'kick', line: ['Taggha faccia cu l\'unghiu ru piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
-  pignatello: { it: 'Pignatieiddu', en: 'Hammer fist', style: 'manu', cost: 3, dmg: 21, push: 12, target: 'one', kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
+  unghiu: { it: 'Unghiu ru piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 26.5, target: 'one', kind: 'kick', line: ['Taggha faccia cu l\'unghiu ru piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
+  pignatello: { it: 'Pignatieiddu', en: 'Hammer fist', style: 'manu', cost: 3, dmg: 21.5, push: 12, target: 'one', kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
   finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, target: 'one', kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
   // the foes' own. Boccia (the owner, 7 Dec 2026): with two or more of them up, every third move of each is everyone piling in to slap you
   boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 2, dmg: 3, hits: 3, target: 'one', kind: 'slap', pile: true },
@@ -54,16 +56,16 @@ export const MOVES = {
 // lines: [it, en] said at the start, when they win and when they lose
 export const TYPES = {
   picciottu: {
-    it: 'Picciuattu', en: 'Picciuattu', the: ['U picciuattu', 'The picciuattu'], variants: ['ragazzo', 'tuta'], style: 'manu', pac: 28, atb: 3.1, cycle: ['buaffa', 'vuciata', 'timpuluni'],
+    it: 'Picciuattu', en: 'Picciuattu', the: ['U picciuattu', 'The picciuattu'], variants: ['ragazzo', 'tuta'], style: 'manu', pac: 35, atb: 3.1, cycle: ['buaffa', 'vuciata', 'timpuluni'],
     hello: ['E allura? Facemu na sfida!', 'Well then? Let’s settle it!'], won: ['E chistu fussi u sfidanti?', 'And that was the challenger?'], lost: ['Bbonu, bbonu, mi nni vaju!', 'Fine, fine, I am going!'],
   },
   // two more kinds of people who fight back (joiners and the second and third foe of a street fight are one of the three at random)
   vucciaru: {   // shown as Tasciu (the owner, 8 Dec 2026: "vucciaru" is not Sicilian); the key stays for saves and links
-    it: 'Tasciu', en: 'Lout', the: ['U tasciu', 'The lout'], variants: ['vendor', 'coppola'], style: 'vuci', pac: 24, atb: 3.3, cycle: ['vuciata', 'sfuttuta', 'vuciata', 'timpuluni'],
+    it: 'Tasciu', en: 'Lout', the: ['U tasciu', 'The lout'], variants: ['vendor', 'coppola'], style: 'vuci', pac: 30, atb: 3.3, cycle: ['vuciata', 'sfuttuta', 'vuciata', 'timpuluni'],
     hello: ['Uara t’u fazzu sentiri iu!', 'Now you’ll hear me!'], won: ['Zittu e camina!', 'Hush and walk on!'], lost: ['Mi passò a vuci…', 'I lost my voice…'],
   },
   spertu: {   // shown as Spiertu, the Palermitan vowel (the owner, 8 Dec 2026)
-    it: 'Spiertu', en: 'Wise guy', the: ['U spiertu', 'The wise guy'], variants: ['teen', 'skinny'], style: 'testa', pac: 22, atb: 2.9, cycle: ['taliata', 'buaffa', 'sfuttuta'],
+    it: 'Spiertu', en: 'Wise guy', the: ['U spiertu', 'The wise guy'], variants: ['teen', 'skinny'], style: 'testa', pac: 28, atb: 2.9, cycle: ['taliata', 'buaffa', 'sfuttuta'],
     hello: ['Iu sugnu cchiù spiertu ri tia.', 'I’m smarter than you.'], won: ['Ti l’avia dittu.', 'Told you so.'], lost: ['Va beni, va beni, vincisti tu.', 'Fine, fine, you win.'],
   },
 };
@@ -80,7 +82,7 @@ export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpest
 // blessed: the Santuzza's miracle is on (src/jobs/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
 export const MAX_FOES = 4;
-export const FOE_DMG = 0.85, FOE_GROW = 1, FOE_BAR = 3.2;   // FOE_BAR: a foe's bar gives a breath every atb x this seconds (the simple fight, 11 Dec 2026)   // the balance sims, 7 Dec 2026
+export const FOE_DMG = 0.68, FOE_GROW = 1, FOE_BAR = 3.2;   // FOE_BAR: a foe's bar gives a breath every atb x this seconds (the simple fight, 11 Dec 2026)   // the balance sims, 7 Dec 2026
 // a foe: k is its place in d.foes (and in the ring); joined: came in during the fight (a little slower, so a crowd is not a wall of hits)
 function newFoe(d, type, joined) {
   const t = TYPES[type]; if (!t) throw new Error('no such opponent: ' + type);
