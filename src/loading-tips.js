@@ -152,7 +152,7 @@
   // in under it; on the way out they fade out and the squares flip away behind them. The first load, main.js (pdLoading.leave) and every screen transition (src/ui/transition.js: cover, content, leave) all go
   // through here, so the whole game has the one loading screen. Each square is an element with its own transform animation (Web Animations, delayed along the diagonal), which the browser runs on the
   // compositor: a phone with its main thread busy loading the world still flips them smoothly. #lsq is a black sheet from the first paint; the screen itself (#loading) has no background but its shade.
-  var sq = document.getElementById('lsq'), lbox = document.getElementById('loading'), sqs = [], COLS = 14, SQFLIP = 0.42, shownOnce = false, up = false, still = false;
+  var sq = document.getElementById('lsq'), lbox = document.getElementById('loading'), sqs = [], COLS = 14, SQFLIP = 0.42, shownOnce = false, up = false, still = false, mode = '';   // mode: '' no squares, 'in' flipping in or whole, 'out' flipping away
   try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* squares flip */ }
   var build = function () {
     var w = window.innerWidth, h = window.innerHeight, size = Math.ceil(w / COLS), rows = Math.ceil(h / size), ox = (w - COLS * size) / 2, oy = (h - rows * size) / 2, span = COLS + rows - 2, r, c, d, frag = document.createDocumentFragment();
@@ -182,7 +182,7 @@
       if (!sq || !lbox) return Promise.resolve();
       return pd.idle.then(function () {
         if (over) { lbox.classList.remove('gone'); lbox.classList.add('again', 'out'); sq.className = 'on over'; }
-        build(); up = true;
+        build(); up = true; mode = 'in';
         return (pd.covered = flip(1, ms));
       });
     },
@@ -200,11 +200,17 @@
         return settle(200);
       }).then(function () {
         if (onReveal) onReveal();
-        sq.classList.add('rev');
+        sq.classList.add('rev'); mode = 'out';
         return flip(-1, ms || 560);
-      }).then(function () { sq.className = ''; sq.textContent = ''; sqs.length = 0; up = false; lbox.classList.remove('again'); lbox.classList.add('out', 'gone'); }));
+      }).then(function () { sq.className = ''; sq.textContent = ''; sqs.length = 0; up = false; mode = ''; lbox.classList.remove('again'); lbox.classList.add('out', 'gone'); }));
     }
   };
+  // a turned or resized screen: the grid is laid out again for the new size (the squares were sized for the old one); whole if they were whole, flipping away again if they were on their way out
+  var relayT = 0, relay = function () {
+    clearTimeout(relayT);
+    relayT = setTimeout(function () { if (!sqs.length) return; build(); if (mode === 'out') flip(-1, 360); }, 120);
+  };
+  window.addEventListener('resize', relay); window.addEventListener('orientationchange', relay);
   // the first screen: the squares flip in and the text fades in when the wave is half way
   if (sq && lbox) {
     // the fade is a delayed animation fixed at the start (the compositor runs it), not a timer: while the game loads the main thread is busy and a timer fires late, which left a gap after the squares
