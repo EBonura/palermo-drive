@@ -25,25 +25,25 @@ import { MOVES, POOL } from '../sciarra/sfida-rules.js';   // a debt (src/garage
 const S = {
   pick: ['Pìgghiati u mezzu', 'Choose your ride'], custom: ['Cancia', 'Customise'], step: ['Passu', 'Step'],
   speed: ['Vilocità', 'Speed'], accel: ['Ripresa', 'Accel'], grip: ['Tinuta', 'Grip'],
-  tier: ['Liveḍḍu', 'Tier'], perTick: ['pi ogni tacca', 'per tick'], ticks: ['tacchi rê pezzi', 'ticks from parts'], finish: ['Finitura', 'Finish'], finFrom: ['Si rapi ô liveḍḍu', 'Opens at tier'], withThis: ['Cu chistu', 'With this'], statHint: ['Tocca na statìstica pi sapiri chi fa', 'Tap a stat to see what it does'],
+  tier: ['Liveḍḍu', 'Tier'], perTick: ['ppì ogni tacca', 'per tick'], ticks: ['tacchi rê pezzi', 'ticks from parts'], finish: ['Finitura', 'Finish'], finFrom: ['Si rapi ô liveḍḍu', 'Opens at tier'], withThis: ['Cu chistu', 'With this'], statHint: ['Tocca na statìstica ppì sapiri chi fa', 'Tap a stat to see what it does'],
   back: ['Arrieri', 'Back'], vehicles: ['Mezzi', 'Vehicles'], next: ['Cancia', 'Customise'], done: ['Fattu', 'Done'],
   sale: ['Arrotino: quarchi cosa a mità prezzu', 'Arrotino: a few things half price'], need: ['Ci vonnu avutri', 'Need'], bought: ['Accattatu!', 'Bought!'],
-  stock: ['Ri serie', 'Stock'], mine: ['Tò', 'Owned'], inUse: ['Muntatu', 'In use'], none: ['Nenti', 'None'],
+  stock: ['Ri serie', 'Stock'], mine: ['Tò', 'Owned'], inUse: ['Muntatu', 'In use'], none: ['Nianti', 'None'],
   livery: ['Livrea', 'Livery'], body: ['Carrozzeria', 'Body colour'], trim: ['Dettagli', 'Details'], auto: ['Originale', 'Original'],
-  earn: ['Guadagna euro cu i missioni', 'Earn euros in Hungry tourists'],
-  set: ['montati', 'fitted'], drag: ['Trascina pi giriari', 'Drag to turn'], first: ['Prima accatta', 'First buy'],
+  earn: ['Guadagna euru cu i missioni', 'Earn euros in Hungry tourists'],
+  set: ['montati', 'fitted'], drag: ['Trascina ppì giriari', 'Drag to turn'], first: ['Prima accatta', 'First buy'],
   ob_name: ['Nomu', 'Name'], get ob_driver() { return picciuattu(); }, ob_vehicle: ['Mezzu', 'Ride'], ob_radio: ['Radio', 'Radio'], ob_online: ['Online', 'Online'],
-  obGo: ['Amunì', 'Go'], obKeep: ['Avanti', 'Next'], obSeen: ['Accussì ti vìrinu', 'This is how they see you'], obWhyName: ['Scrivi un nomu pi gghiri avanti', 'Type a name to go on'], obWhy: ['Scegghi una pi gghiri avanti', 'Pick one to go on'], obName: ['Comu ti chiami?', 'What’s your name?'], obNameNote: ['Si ghiuochi online, l’avutri u vìrinu. Megghiu un soprannome.', 'If you play online, the others see it. A nickname is better.'],
+  obGo: ['Amunì', 'Go'], obKeep: ['Avanti', 'Next'], obSeen: ['Accussì ti vìrinu', 'This is how they see you'], obWhyName: ['Scrivi un nomu ppì gghiri avanti', 'Type a name to go on'], obWhy: ['Scegghi una ppì gghiri avanti', 'Pick one to go on'], obName: ['Comu ti chiami?', 'What’s your name?'], obNameNote: ['Si ghiuochi online, l’avutri u vìrinu. Megghiu un soprannome.', 'If you play online, the others see it. A nickname is better.'],
   obWho: ['Cu sì?', 'Who are you?'], obRide: ['A to lapa', 'Your ride'], obGiftNote: ['Un pezzu tû rialamu nuavutri.', 'One part is on us.'], obPick: ['U rialu: pìgghiatinni unu', 'Your present: pick one'], obFree: ['Aggratis', 'Free'],
   obMore: ['L’avutri mezzi i sblocchi nô Garage.', 'More rides unlock in the Garage.'], obGiftTab: ['U rialu', 'Present'],
-  obRadio: ['Chi radio senti?', 'Which radio?'], obListen: ['Tocca pi sèntiri', 'Tap to listen'], obOnAir: ['Sta sunannu', 'On air'], obNet: ['Sulu o ca genti?', 'Alone or with people?'],
+  obRadio: ['Chi radio senti?', 'Which radio?'], obListen: ['Tocca ppì sèntiri', 'Tap to listen'], obOnAir: ['Sta sunannu', 'On air'], obNet: ['Sulu o ca genti?', 'Alone or with people?'],
   obOnline: ['Guidi cu l’avutri ca ghiuòcanu.', 'Drive with the other players in town.'], obOnline2: ['Vìrinu u tò nomu e unni sì.', 'They see your name and where you are.'], obOffline: ['Guidi sulu: un ti viri nuḍḍu.', 'Drive alone: nobody sees you.'], obOffline2: ['U poi cangiari nta Opzioni.', 'You can change it in Options.'], obPriv: ['Privacy e dati', 'Privacy and data'],
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stili', 'Style'], gSono: ['Sonu', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Puteri', 'Powers'],
   driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], get driverBtn() { return picciuattu(); }, random: ['A cummegghé', 'Random'], loading: ['Un mumentu…', 'One moment…'],
   nameL: ['Nomu', 'Name'], nameP: ['Scrivi u tò nomu', 'Type your name'],
-  tMastria: ['Sciarra', 'Sciarra'], kAgain: ['Tocca arrè pi accattari', 'Tap again to buy'], kMax: ['Ô màssimu', 'Maxed'], kLevel: ['Liveḍḍu', 'Level'], kLevels: ['Liveḍḍi', 'Levels'], kMore: ['Ogni liveḍḍu costa cchiossai', 'Each level costs more'],
+  tMastria: ['Sciarra', 'Sciarra'], kAgain: ['Tocca arrè ppì accattari', 'Tap again to buy'], kMax: ['Ô màssimu', 'Maxed'], kLevel: ['Liveḍḍu', 'Level'], kLevels: ['Liveḍḍi', 'Levels'], kMore: ['Ogni liveḍḍu costa cchiossai', 'Each level costs more'],
   gLook: ['Fiura', 'Look'], gPlay: ['Jocu', 'Play'],   // the two groups of the column (the owner, 7 Dec 2026: appearance vs gameplay; DRAFTS)
-  tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Pi sbluccalla', 'To unlock'], mBreath: ['Ciatu', 'Breath'], mPick: ['Scegghi na mossa pi sta casella', 'Pick a move for this slot'],
+  tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Ppì sbluccalla', 'To unlock'], mBreath: ['Ciatu', 'Breath'], mPick: ['Scegghi na mossa ppì sta casella', 'Pick a move for this slot'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Peḍḍi', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagghi', 'Style'], sHairCol: ['Culuri', 'Colour'], sBeard: ['Vaibba', 'Beard'],
   sGlasses: ['Occhiali', 'Glasses'], sHat: ['Cappeḍḍu', 'Hat'], sHatCol: ['Culuri rû cappeḍḍu', 'Hat colour'], sTop: ['Magghia', 'Top'], sTopCol: ['Culuri râ magghia', 'Top colour'],
@@ -737,7 +737,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   }
   // Puteri (the owner, 5 December 2026): two trees on one screen, drawn like Mezzi. Above, the sea then the sky (each level wears the ones before it); below, the Cafuḍḍa.
   const powRows = () => [
-    [['swim', '', 'nenti'], ['swim', 'galleggianti', 'swim'], ['fly', 'ali', 'fly']].filter(([p, id]) => !id || partOpts(p, sel).some(o => o.id === id)),
+    [['swim', '', 'nianti'], ['swim', 'galleggianti', 'swim'], ['fly', 'ali', 'fly']].filter(([p, id]) => !id || partOpts(p, sel).some(o => o.id === id)),
   ];
   const powLevel = () => (garage.partsOf(sel).fly ? 2 : garage.partsOf(sel).swim ? 1 : 0);
   const powOwn = (p, id) => !id || garage.ownsPart(p, id);

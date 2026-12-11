@@ -43,7 +43,7 @@ const MAYOR = ['Viva Palermo e Santa Rosalia!', 'Long live Palermo and Santa Ros
 const ANSWER = ['Viva!', 'Hooray!'];
 const MIRACLE_R = 14, MIRACLE_S = 60, MIRACLE_COOL = 300;   // the Santuzza's miracle: the lapa within MIRACLE_R m of the carro gets MIRACLE_S seconds of free nitro (car.nosFreeT in src/player/vehicle.js), then MIRACLE_COOL seconds before the next (a design choice, to tune by playing)
 const L = {
-  miracle: ['A santuzza ti fici u miràculu!', 'Nitro infinito pi nu minutu', 'Infinite nitro for one minute'],   // the title is the owner's own words (23 Nov 2026); the subtitle is a draft
+  miracle: ['A santuzza ti fici u miràculu!', 'Nitro infinito ppì nu minutu', 'Infinite nitro for one minute'],   // the title is the owner's own words (23 Nov 2026); the subtitle is a draft
   call: [   // what the sick person shouts, and the card says (Palermitan: the owner passed these on 22 Nov 2026)
     ['Ajutu! Mmiazzu â fuḍḍa c’è un cristianu ca si sienti mali, puaittàtilu ô spitali!', 'Help! A man feels sick in the crowd, take him to the hospital!'],
     ['Curri! Na signura sta mali cu stu cavuru, ô spitali!', 'Quick! A lady is ill in this heat, to the hospital!'],
@@ -54,7 +54,7 @@ const L = {
   start: ['Curri, ô spitali!', 'Quick, to the hospital!'],
   board: ['Ajutàtilu a acchianari!', 'Help them in!'],
   sick: [['Mi firria a testa...', 'My head is spinning...'], ['Chi cavuru, un puazzu ciatari...', 'So hot, I cannot breathe...'], ['Ahi, chi duluri...', 'Ow, it hurts...']],
-  kin: [['Teni ruru, ci siemu quasi!', 'Hold on, nearly there!'], ['Cchiù lestu, pi favuri!', 'Faster, please!'], ['Ciata araciu, ciata.', 'Breathe slowly, breathe.']],
+  kin: [['Teni ruru, ci siemu quasi!', 'Hold on, nearly there!'], ['Cchiù lestu, ppì favuri!', 'Faster, please!'], ['Ciata araciu, ciata.', 'Breathe slowly, breathe.']],
   arrive: ['Grazzi! A Santuzza ti binirici!', 'Thank you! May Santa Rosalia bless you!'],
   late: ['Ma unni stai jennu?! Stamu muriennu!', 'Where are you going?! We are dying!'],
   toast: ['U Fistinu râ Santuzza', 'Festino of Santa Rosalia'],
@@ -444,7 +444,7 @@ export default function setup(X) {
     const sn = placeCall(), hs = hospitalFor(sn.x, sn.z); if (!hs) return null;
     Object.assign(slot, { x: sn.x, z: sn.z, dx: sn.dx, dz: sn.dz, w: sn.w, kerb: null, coolUntil: 0, ped: pick(LOOKS), dest: hs.dest });
     const len = hs.d * 1.35, pay = Math.round((4 + len / 110) * PAY_X * 2) / 2; slot.len = len; slot.pay = pay;
-    return { slot, ped: X.director.face(slot), col: KIND_COLOR.festino, tag: T('Fistinu', 'Festino'), pay, note: T('cchiù i manci', 'plus tips'), where: '→ ' + hs.dest.name, who: tx(L.who), line: X.calls.lineFor(slot),
+    return { slot, ped: X.director.face(slot), col: KIND_COLOR.festino, tag: T('Fistinu', 'Fistinu'), pay, note: T('cchiù i manci', 'plus tips'), where: '→ ' + hs.dest.name, who: tx(L.who), line: X.calls.lineFor(slot),
       drop: () => { slot.offerPed = null; slot.offerV = -1; } };
   });
   let e = null;   // the ride: { chars, phase, dest, left, limit, base, tips, t, talkT }

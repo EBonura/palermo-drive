@@ -22,15 +22,15 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 const CARD = [
-  ['Mi scurdai u sound system! A Magione a genti aspetta e iu sugnu ccà cu i casse. Mi ci i puàitti?', 'I forgot the sound system! The crowd is waiting at the Magione and I am stuck here with the speakers. Can you take them?'],
-  ['Emergenza! A dancehall a Magione e i casse su ccà cu mia. Curri, prima ca a genti si ni va!', 'Emergency! The dancehall is at the Magione and the speakers are here with me. Hurry, before the people go home!'],
+  ['Mi scurdai u sound system! A Magione a genti aspiatta e iu sugnu ccà cu i casse. Mi ci i puàitti?', 'I forgot the sound system! The crowd is waiting at the Magione and I am stuck here with the speakers. Can you take them?'],
+  ['Emergenza! A dancehall a Magione e i casse su ccà cu mmia. Curri, prima ca a genti si nni va!', 'Emergency! The dancehall is at the Magione and the speakers are here with me. Hurry, before the people go home!'],
 ];
 const SHOUT = [['Lapa! Ccà! I casse!', 'Lapa! Here! The speakers!'], ['Ah, finalmenti! Carrica, carrica!', 'Ah, at last! Load up, load up!']];
 const HAND = [['Araciu chê casse, ca su dilicati! Iu vegnu cu u muturi.', 'Easy with the speakers, they are delicate! I will follow on the scooter.']];
 const HIT = [['Crac! I casse!', 'Crack! The speakers!'], ['Ahia, u subbu!', 'Ouch, the sub!'], ['Attientu, ca si rumpinu!', 'Careful, they will break!']];
 const L = {
   label: ['U sound system', 'The sound system'], loaded: ['Casse carricati!', 'Speakers loaded!'], people: ['Genti ', 'People '], spk: ['Casse ', 'Speakers '],
-  note: ['cchiù a genti ca resta', 'more if the crowd stays'], late: ['A genti si ni iu!', 'The crowd went home!'], lateSub: ['Ristaru quattru gatti', 'Only a handful stayed'],
+  note: ['cchiù a genti ca resta', 'more if the crowd stays'], late: ['A genti si nni iu!', 'The crowd went home!'], lateSub: ['Ristaru quattru gatti', 'Only a handful stayed'],
   done: ['Si abballa a Magione!', 'Dancing at the Magione!'], stayed: ['Genti ristata', 'Crowd that stayed'], base: ['Paga', 'Pay'], total: ['Tutali', 'Total'], tag: ['Dancehall', 'Dancehall'],
 };
 

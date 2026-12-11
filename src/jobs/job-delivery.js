@@ -31,12 +31,12 @@ const OWNER_POOL = ['vendor', 'vendor2', 'cameriere', 'fruttivendolo', 'vendor']
 // ---- the words
 const CARD = [   // the dispatcher on the call card: {items} {shop} {dest}
   ['I rider su tutti accupati! Ci su {items} ri {shop} ri puaittari a {dest}.', 'Every rider is busy! Order: {items} from {shop}, for {dest}.'],
-  ['Òrdini urgenti pi {dest}: {items}. Pìgghiali nni {shop}.', 'Urgent order for {dest}: {items}. Pick up at {shop}.'],
+  ['Òrdini urgenti ppì {dest}: {items}. Pìgghiali nni {shop}.', 'Urgent order for {dest}: {items}. Pick up at {shop}.'],
   ['Un c’è mancu un rider libiru. I puaitti tu {items}? Vannu a {dest}.', 'No rider is free. Can you deliver the {items}? Destination: {dest}.'],
 ];
 const SHOUT = [   // the owner on the kerb, once the call is answered
   ['Tekkamancia? Vuavutri siti? Aju {items} pronti!', 'Tekkamancia? Is that you? I have the {items} ready!'],
-  ['Ccà pi Tekkamancia! {items} cavuri, un i fari arrifriddari!', 'Here for Tekkamancia! Hot {items}, do not let them go cold!'],
+  ['Ccà ppì Tekkamancia! {items} cavuri, un i fari arrifriddari!', 'Here for Tekkamancia! Hot {items}, do not let them go cold!'],
 ];
 const HAND = [['Te’, su ancora cavuri! Curri!', 'Here, they are still hot! Run!']];   // the owner when the parcel goes on
 const THANKS = [['Finalmenti! Ancora cavuri, grazzi!', 'At last! Still hot, thank you!'], ['Giustu giustu, arrivasti a tiempu. Grazzi!', 'Perfect, just in time. Thank you!']];   // the customer

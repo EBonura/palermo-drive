@@ -146,7 +146,7 @@ export function createPennaEvents(X) {
     if (e.phase === 'stop' || e.phase === 'ask') {
       if (e.phase === 'stop' && e.t >= STOP_T) { e.phase = 'ask'; X.setPhase('ask'); if (e.bros[0]) { const [x, z] = e.spot([ASK_AT, -ASK_SIDE], e.ks); pedestrians.walkTo(e.bros[0].id, x, z, 2.5); say(priced(pick(PL.ask)), headOf(e.bros[0].id), 0.3); } }   // he walks up to the lapa to ask
       if (e.t >= ASK_T) { e.phase = 'choice'; e.t = 0; X.setPhase('choice'); hold(false); e.at = { x: car.x, z: car.z }; }
-      hud.set({ label: PENNA_TITLE, title: eur(PRICE) + T(' pi na pinna', ' for a pen'), sub: '', time: '', frac: null, target: null, ledger: [wallet()] });
+      hud.set({ label: PENNA_TITLE, title: eur(PRICE) + T(' ppì na pinna', ' for a pen'), sub: '', time: '', frac: null, target: null, ledger: [wallet()] });
       X.aim(0, 0, false);
       return;
     }
@@ -155,7 +155,7 @@ export function createPennaEvents(X) {
       if (sp > REFUSE_V || Math.hypot(car.x - e.at.x, car.z - e.at.z) > REFUSE_D) { refuse(); return; }
       if (e.t >= CHOICE_T) { pay(); return; }
       const left = CHOICE_T - e.t;
-      hud.set({ label: PENNA_TITLE, title: eur(PRICE) + T(' pi na pinna', ' for a pen'), sub: T('Arriasta fermu: paghi · Scappa: un paghi', 'Stay put: you pay · Drive off: you do not'), time: '0:0' + Math.ceil(left), low: left < 3, frac: left / CHOICE_T, target: null, ledger: [wallet()] });
+      hud.set({ label: PENNA_TITLE, title: eur(PRICE) + T(' ppì na pinna', ' for a pen'), sub: T('Arriasta fermu: paghi · Scappa: un paghi', 'Stay put: you pay · Drive off: you do not'), time: '0:0' + Math.ceil(left), low: left < 3, frac: left / CHOICE_T, target: null, ledger: [wallet()] });
       X.aim(0, 0, false);
       return;
     }

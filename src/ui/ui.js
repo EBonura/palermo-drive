@@ -35,8 +35,8 @@ const SETTINGS_KEY = 'palermoDrive.settings.v1';
 // Strings: [italiano, english]. The language option (src/core/lang.js) decides which one is shown; the other is never on screen beside it.
 // ---------------------------------------------------------------------------------------------
 const S = {
-  tapTouch: ['Tocca pi accuminciari', 'Tap to start'],
-  tapKey: ['Premi pi accuminciari', 'Press to start'],
+  tapTouch: ['Tocca ppì accuminciari', 'Tap to start'],
+  tapKey: ['Premi ppì accuminciari', 'Press to start'],
   drive: ['Guida', 'Drive'],
   welTitle: ['Benvenutu m’Paliaimmu · cu guida?', 'Welcome to Palermo · who drives?'], welWho: ['Cu guida?', 'Who is driving?'], welNetOn: ['Guidi cu l’avutri ca ghiuòcanu.', 'You drive with the other players in town.'],
   welNetOff: ['Guidi sulu: un ti viri nuḍḍu.', 'You drive alone: nobody sees you.'], welCash: ['Pìcciuli', 'Wallet'], welRide: ['U tò mezzu', 'Your ride'],
@@ -44,7 +44,7 @@ const S = {
   welCops: ['Accura ca ci su sbirri: si fai danni t’assicutanu, e si ti fiaimmi cu iḍḍi vicinu paghi a multa.', 'Mind the cops: cause damage and they chase you, stop with them close and you pay a fine.'],
   welRadio: ['Radio', 'Radio'],
   welTips: ['Cunsigghi', 'Tips'],   // the small header over the two warnings; the loading screen's own tips are labelled Cunsigghiu / Tip (src/loading-tips.js)
-  welFermo: ['A pedi, unni u pirìculu è avutu, ti fannu u fiaimmu: parti a Sciarra, e si un vinci ti futtinu i pìcciuli. U nùmmaru rû pirìculu è sutta u nomu rû quaittiari, in avutu a destra.', 'On foot, where the danger is high, people stop you: a Sciarra starts, and if you don’t win they take your money. The danger number is under the quarter’s name, top right.'], welGo: ['Parti', 'Drive'], welNeedName: ['Scrivi un nomu pi guidari online, o metti Offline.', 'Type a name to drive online, or pick Offline.'], welEarn: ['Guadagni euro cu i missioni pâ città, e ti sblocchi mezzi, vernici e pezzi.', 'Earn euros from missions around town to unlock rides, paint and parts.'],
+  welFermo: ['A pedi, unni u pirìculu è avutu, ti fannu u fiaimmu: parti a Sciarra, e si un vinci ti futtinu i pìcciuli. U nùmmaru rû pirìculu è sutta u nomu rû quaittiari, in avutu a destra.', 'On foot, where the danger is high, people stop you: a Sciarra starts, and if you don’t win they take your money. The danger number is under the quarter’s name, top right.'], welGo: ['Parti', 'Drive'], welNeedName: ['Scrivi un nomu ppì guidari online, o metti Offline.', 'Type a name to drive online, or pick Offline.'], welEarn: ['Guadagni euru cu i missioni pâ città, e ti sblocchi mezzi, vernici e pezzi.', 'Earn euros from missions around town to unlock rides, paint and parts.'],
   options: ['Opzioni', 'Options'],
   credits: ['Crediti', 'Credits'],
   // the support screen (the owner, 9 Dec 2026, after the Instagram poll on donations): what a donation is and is not, then the link to Buy Me a Coffee. The words are the owner's own
@@ -64,7 +64,7 @@ const S = {
   radioNext: ['Cancia canzuna', 'Next track'], radioPower: ['Radio addumata o stutata', 'Radio on or off'],
   qCam: ['Camera', 'Camera'], qReset: ['Nta strata', 'On the road'], qFull: ['Schermu', 'Screen'],
   colSuca: ['Scritti SUCA e 800A', 'SUCA and 800A tags'], colTapes: ['Cassetti', 'Tapes'], tapeLbl: ['Cassetta', 'Tape'], tapePlay: ['Sienti', 'Play'], colSecrets: ['Segreti', 'Secrets'], colFood: ['Manciari truvatu', 'Food found'], colRaces: ['Cuoisi vinciuti', 'Races won'], colFares: ['Clienti puaittati', 'Fares driven'],
-  colNone: ['Ancora nenti', 'Nothing yet'],
+  colNone: ['Ancora nianti', 'Nothing yet'],
   missions: ['Missioni', 'Missions'], mDone: ['fatti', 'completed'], mGo: ['Amunì', 'Go'],
   mKick: ['Missioni', 'Mission'], mStart: ['Accumincia a missioni', 'Start mission'], mNotNow: ['No mi siḍḍia', 'Not now'],   // the card that asks whether to start (the owner's words)
   mFare: ['Clienti', 'Fares'], mUrgent: ['Cuoisi ri prescia', 'Urgent runs'], mFood: ['Manciari', 'Food'], mRace: ['Cuoisi', 'Races'], mPub: ['Pub', 'Pubs'], mMalu: ['Maluchiffari', 'Shady Business'],   // the group of the rave, the happy leaves and the horns (the English title is a draft for the owner)
@@ -88,10 +88,10 @@ const S = {
   cam0: ['Ri fora', 'Chase'], cam1: ['Ri rintra', 'Cockpit'], cam2: ['Cofanu', 'Hood'], cam3: ['Luntanu', 'Far chase'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Ri supra', 'Top-down'],
   language: ['Lingua', 'Language'],
   cloudH: ['Saibbari ntô cloud', 'Cloud save'],
-  cloudNote: ['I tò progressi si saibbanu suli ntô nostru server (nta l’UE) cu stu còdici a casu. Scrìvilu a quacchi banna: nta n’avutru dispositivu, o si cancelli i dati rû browser, ti sierbi pi truvalli arrè.', 'Your progress saves itself to our server (in the EU) under this random code. Write it down: on another device, or after you clear your browser data, you need it to get it back.'],
+  cloudNote: ['I tò progressi si saibbanu suli ntô nostru server (nta l’UE) cu stu còdici a casu. Scrìvilu a quacchi banna: nta n’avutru dispositivu, o si cancelli i dati rû browser, ti sierbi ppì truvalli arrè.', 'Your progress saves itself to our server (in the EU) under this random code. Write it down: on another device, or after you clear your browser data, you need it to get it back.'],
   cloudCopy: ['Copia', 'Copy'], cloudCopied: ['Cupiatu', 'Copied'], cloudRestore: ['Ripìgghia', 'Restore'], cloudDelete: ['Cancella rû server', 'Delete from server'], cloudOn: ['Adduma arrè', 'Turn on'],
-  cloudNew: ['Ancora un si saibbò nenti', 'Waiting for the first save'], cloudSaved: ['Saibbatu', 'Saved'], cloudBusy: ['Staju saibbannu…', 'Saving…'], cloudError: ['Un c’è rete: ci ripruovu', 'No network: trying again'], cloudRefused: ['U server un u vosi saibbari', 'The server did not accept this save'], cloudOff: ['Cloud stutatu', 'Cloud save is off'],
-  cloudBad: ['Còdici sbagghiatu', 'Not a valid code'], cloudNone: ['Un c’è nenti saibbatu cu stu còdici', 'No save with that code'], cloudNet: ['U server un rispunni', 'Server not reachable'], cloudGone: ['Cancillatu rû server. Un si saibba cchiù sulu.', 'Deleted from the server. Automatic saving is off.'],
+  cloudNew: ['Ancora un si saibbò nianti', 'Waiting for the first save'], cloudSaved: ['Saibbatu', 'Saved'], cloudBusy: ['Staju saibbannu…', 'Saving…'], cloudError: ['Un c’è rete: ci ripruovu', 'No network: trying again'], cloudRefused: ['U server un u vosi saibbari', 'The server did not accept this save'], cloudOff: ['Cloud stutatu', 'Cloud save is off'],
+  cloudBad: ['Còdici sbagghiatu', 'Not a valid code'], cloudNone: ['Un c’è nianti saibbatu cu stu còdici', 'No save with that code'], cloudNet: ['U server un rispunni', 'Server not reachable'], cloudGone: ['Cancillatu rû server. Un si saibba cchiù sulu.', 'Deleted from the server. Automatic saving is off.'],
   cloudAsk: ['Stu dispositivu avi cchiù progressi rû cloud. I canciamu?', 'This device has more progress than the cloud save. Replace it?'],
   nameLabel: ['U tò nomu', 'Your name'], namePh: ['Nomu', 'Name'], netOn: ['Online', 'Online'], netOff: ['Offline', 'Offline'],
   controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlPad: ['Controller', 'Gamepad'], ctlTouch: ['Schermu a tocco', 'Touch screen'],
@@ -135,7 +135,7 @@ const S = {
   credFonts: ['Caràttiri', 'Fonts'],
   credWith: ['Cu l’ajutu ri', 'With contributions by'],
   credLang: ['Supporto linguistico', 'Language support'],   // the Sicilian spelling follows their orthography (assets/ORTOGRAFIA.md)
-  credPale: ['Grazzi a {h} pi l’idea ri PaleMMO', 'Thanks to {h} for the PaleMMO idea'],   // the splash over the logo (PaleMMO!) is his line, from a comment of 3 Dec
+  credPale: ['Grazzi a {h} ppì l’idea ri PaleMMO', 'Thanks to {h} for the PaleMMO idea'],   // the splash over the logo (PaleMMO!) is his line, from a comment of 3 Dec
   credThanks: ['Grazzi ca guidasti', 'Thanks for driving'],
   credStreet: ['Palermo, centru stòricu (clacson cumpresu)', 'Palermo\'s historic centre (horn included)'],
 };

@@ -119,7 +119,7 @@ export const DRIVER = {
     ['Cinture? Quali cinture? Ahahah.', 'Seatbelts? What seatbelts? Hahaha.'],
   ],
   ask: [
-    ['Bona scelta, picciotti! Ci pensu iu.', 'Good choice, kids! Leave it to me.'],
+    ['Bona scelta, picciuatti! Ci pensu iu.', 'Good choice, kids! Leave it to me.'],
     ['Si mancia bonu, là. Amunì!', 'You eat well there. Let\'s go!'],
   ],
   askMeusa: [
@@ -139,7 +139,7 @@ export const DRIVER = {
     ['Equilibrio sicilianu!', 'Sicilian balance! (?)'],
   ],
   miss: [
-    ['Pi un capiḍḍu!', 'By a hair!'],
+    ['Ppì un capiḍḍu!', 'By a hair!'],
     ['Talìa unni camina chistu!', 'Look where this one is walking! (?)'],
   ],
   hitPed: [
@@ -156,9 +156,9 @@ export const DRIVER = {
     ['Cu va araciu, va sanu e va luntanu!', 'Who goes slowly goes safely and far!'],
   ],
   arrive: [
-    ['Siemu arrivati! Bon appetitu, picciotti!', 'We have arrived! Enjoy your meal, kids!'],
+    ['Siemu arrivati! Bon appetitu, picciuatti!', 'We have arrived! Enjoy your meal, kids!'],
     ['Arrivati! Pagati, ca mi scappa u tempu.', 'Arrived! Pay up, I am running out of time.'],
-    ['Ca meusa vi aspetta. Vi salutu!', 'The spleen sandwich is waiting for you. Goodbye!'],
+    ['Ca meusa vi aspiatta. Vi salutu!', 'The spleen sandwich is waiting for you. Goodbye!'],
   ],
   fail: [
     ['Un mi dicissi nianti: iu sugnu in orariu... palermitanu!', 'Do not say anything: I am on time... Palermo time!'],
@@ -184,12 +184,12 @@ export const DRIVER = {
 export const VENDOR = [
   ['Stigghiola! Stigghiolaaa!', 'Stigghiola! Stigghiolaaa!'],
   ['Stigghiola caura!', 'Hot stigghiola! (?)'],
-  ['Pìgghiati a stigghiola, picciotti!', 'Get your stigghiola, kids! (?)'],
+  ['Pìgghiati a stigghiola, picciuatti!', 'Get your stigghiola, kids! (?)'],
   ['Fumu e sapuri!', 'Smoke and flavour! (?)'],
 ];
 export const VENDOR_SERVE = [
   ['Teni, mangia ca è cavuda!', 'Here, eat, it is hot! (?)'],
-  ['Pi tia, cû limuni!', 'For you, with lemon! (?)'],
+  ['Ppì tia, cû limuni!', 'For you, with lemon! (?)'],
 ];
 
 // destinations: where the tourists want to eat. lat/lon from OpenStreetMap (see places.md)
@@ -261,7 +261,7 @@ export const SPACCIA = {
   hail: ['Ou curò, chi tti siaibbi?', 'Hey buddy, what do you need? (owner\'s spelling, kept as is)'],
   // the driver's dismissive answers
   driver: [
-    ['Nianti, nianti: sugnu fermu pi vìriri u panorama.', 'Nothing, nothing: I am stopped to admire the view. (?)'],
+    ['Nianti, nianti: sugnu fermu ppì vìriri u panorama.', 'Nothing, nothing: I am stopped to admire the view. (?)'],
     ['Curò, iu sugnu lapista, un sugnu cliente. Annamu.', 'Buddy, I am a lapa driver, not a customer. Let us go. (?)'],
     ['Vossia sbagghiàu persona: iu vegnu ri missa.', 'You have the wrong person: I am coming from Mass. (?)'],
     ['Grazzi, ma aju già a me dosi ri guai: a patenti.', 'Thanks, but I already have my dose of trouble: my licence. (?)'],
@@ -288,20 +288,20 @@ export const FAVORITA = {
       ['Ehi! Tassista! Ccà, ccà. No, un guardari a mmia.', 'Hey! Taxi! Here, here. No, do not look at me. (?)'],
     ],
     board: [
-      ['Bonasira. Sugnu... un ispettori. Ri... cosi. Pi lavoru.', 'Good evening. I am... an inspector. Of... things. For work. (?)'],
+      ['Bonasira. Sugnu... un ispettori. Ri... cosi. Ppì lavoru.', 'Good evening. I am... an inspector. Of... things. For work. (?)'],
       ['Chi bieḍḍa nuttata. Nuḍḍu mi canusci, viaru?', 'What a lovely night. Nobody knows me, right? (?)'],
     ],
     ask: [
-      ['Mi puaitti ai viali râ Favorita. Pi... na passiata. Salutari: u mèdicu m’ha ordinatu.', 'Take me to the avenues of the Favorita. For... a walk. Healthy: the doctor ordered it. (?)'],
+      ['Mi puaitti ai viali râ Favorita. Ppì... na passiata. Salutari: u mèdicu m’ha ordinatu.', 'Take me to the avenues of the Favorita. For... a walk. Healthy: the doctor ordered it. (?)'],
       ['Va ammirari i pini, ccà. Sunnu pini ri valuri stòricu.', 'I go to admire the pines there. They are of historical value. (?)'],
       ['Na cosa riservata. Me muggheri pensa ca sugnu a na riunioni ri condominiu.', 'Something confidential. My wife thinks I am at a condominium meeting. (?)'],
     ],
     ambient: [
-      ['Chi malu occhiali, ri notti? Pi... a luna. Mi fa mali all’occhi.', 'Why sunglasses at night? For... the moon. It hurts my eyes. (?)'],
+      ['Chi malu occhiali, ri notti? Ppì... a luna. Mi fa mali all’occhi.', 'Why sunglasses at night? For... the moon. It hurts my eyes. (?)'],
       ['Cchiù araciu! Mi pari ca mi talìa tuttu u quartieri.', 'Slower! It feels like the whole neighbourhood is looking at me. (?)'],
       ['Un mi taliari ntô specchiettu, grazzi.', 'Do not look at me in the mirror, thanks. (?)'],
       ['Si mi ricanuscinu mi rovinu: sugnu... cunsigghieri.', 'If they recognise me I am ruined: I am... a councillor. (?)'],
-      ['Chistu è un impermeàbili. Perché? Pi... a pioggia.', 'This is a raincoat. Why? For... the rain. (?) (it is not raining)'],
+      ['Chistu è un impermeàbili. Perché? Ppì... a pioggia.', 'This is a raincoat. Why? For... the rain. (?) (it is not raining)'],
     ],
     fast: [['Mi vinìu u giramentu ri testa... o è u rimorsu?', 'I feel dizzy... or is it remorse? (?)']],
     drift: [['Mamma mia! Se mi vidi câ lapa ri traversu, mi runi a prima pagina!', 'Mamma mia! If they see me in a sideways lapa I make the front page! (?)']],
@@ -345,22 +345,22 @@ export const NIGHT_CLIENTS = {
     client: {
       flag: [
         ['Psst! Lapista! Ccà... ma sienza fari scena.', 'Psst! Driver! Here... but no fuss.'],
-        ['Ehi! Pi favuri, cu discriziuni. Aju a gghiri nta na stratuzza.', 'Hey! Please, discreetly. I have to go to a little street.'],
+        ['Ehi! Ppì favuri, cu discriziuni. Aju a gghiri nta na stratuzza.', 'Hey! Please, discreetly. I have to go to a little street.'],
       ],
       board: [
-        ['Bonasira. Sugnu un... tècnicu ri... cosi. Pi lavoru.', 'Good evening. I am a... technician of... things. For work.'],
+        ['Bonasira. Sugnu un... tècnicu ri... cosi. Ppì lavoru.', 'Good evening. I am a... technician of... things. For work.'],
         ['Mi raccumannu: un parrari, ca mi canusci tuttu u quartieri.', 'Please do not talk, the whole neighbourhood knows me.'],
       ],
       ask: [
-        ['Via Lincoln. Vabbè, u sai... pi na cosa.', 'Via Lincoln. Well, you know... for a thing.'],
+        ['Via Lincoln. Vabbè, u sai... ppì na cosa.', 'Via Lincoln. Well, you know... for a thing.'],
         ['Mi puaitti a via Lincoln. Aju a... cuntrullari na cosa ri famigghia.', 'Take me to Via Lincoln. I have to... check a family matter.'],
         ['Via Lincoln, e un ti scurdari: ccà un ci sugnu mai statu.', 'Via Lincoln, and do not forget: I have never been there.'],
       ],
       ambient: [
         ['Chi viernu ca fa... mi mettu u cappeḍḍu nta facci.', 'What a winter... I pull my hat over my face.'],
         ['Cchiù araciu, ca mi talianu tutti.', 'Slower, everyone is looking at me.'],
-        ['Un taliari ntô specchiettu, pi favuri.', 'Do not look in the mirror, please.'],
-        ['Sugnu... in missioni pi cuntu râ parrocchia.', 'I am on a mission for the parish.'],
+        ['Un taliari ntô specchiettu, ppì favuri.', 'Do not look in the mirror, please.'],
+        ['Sugnu... in missioni ppì cuntu râ parrocchia.', 'I am on a mission for the parish.'],
       ],
       fast: [['Mamma mia, mi scappa u cappeḍḍu! E a cuscienza!', 'Mamma mia, my hat is flying off! And my conscience!']],
       drift: [['Ohi! Si mi viri u parrinu accussì, mi scumunica!', 'Ohi! If the priest sees me like this he excommunicates me!']],
@@ -376,9 +376,9 @@ export const NIGHT_CLIENTS = {
       fail: [['Un fa nianti, ci vaju a pedi... cû cappeḍḍu ’n testa.', 'Never mind, I will go on foot... with my hat on.']],
     },
     driver: {
-      board: [['Tranquillu, cumpari. Via Lincoln, certu. Pi... a cosa.', 'Relax, pal. Via Lincoln, of course. For... the thing.']],
+      board: [['Tranquillu, cumpari. Via Lincoln, certu. Ppì... a cosa.', 'Relax, pal. Via Lincoln, of course. For... the thing.']],
       depart: [['Annamu, annamu, ca a nuttata è longa.', 'Let us go, let us go, the night is long.']],
-      ask: [['A mia nuḍḍu m’ha ittu nianti.', 'Nobody told me anything.']],
+      ask: [['A mmia nuḍḍu m’ha ittu nianti.', 'Nobody told me anything.']],
       arrive: [['Bonanuttata, cumpari. Ma u tassametru parla.', 'Good night, pal. But the meter talks.']],
     },
   },
@@ -399,7 +399,7 @@ export const NIGHT_CLIENTS = {
       ],
       ambient: [
         ['Mi raccumannu: cu me muggheri nianti. Vabbè u sai.', 'Not a word to my wife. Well, you know.'],
-        ['Nni Nicoletta ci vaju pi... affari. Ricivi ancora, eh, iu u sacciu.', 'I go to Nicoletta’s for... business. She is still receiving, eh, I know it.'],
+        ['Nni Nicoletta ci vaju ppì... affari. Ricivi ancora, eh, iu u sacciu.', 'I go to Nicoletta’s for... business. She is still receiving, eh, I know it.'],
         ['Chi calurusa sta nuttata, eh? Mi senti u cori...', 'Quite a warm night, eh? My heart...'],
         ['Talìa ca mi canùscinu: mi mettu u jurnali nta facci.', 'Look, they know me: I put the newspaper over my face.'],
       ],
@@ -451,12 +451,12 @@ export const NIGHT_CLIENTS = {
         ['Iu sugnu calmu, ma tu curri, eh? Cchiù lestu, amunì.', 'I am calm, but you keep at it, eh? Faster, come on.'],
         ['Cuntrollu n’autra vuata u cillulari. Nianti. Cchiù nianti c’è, cchiù mi preòccupu.', 'I check the phone again. Nothing. The more nothing there is, the more I worry.'],
         ['Dimmi na cosa: si ti dicu ca sugnu tranquillu, ti pari ca è viaru?', 'Tell me something: if I say I am calm, does it seem true to you?'],
-        ['Iu un ci vaju pi cuntrullari nianti, eh. Ci vaju... pi ripusarimi.', 'I am not going there to check anything, eh. I am going... to rest.'],
-        ['Cchiù prestu, pi favuri! No pirchì... sulu pirchì sì.', 'Faster, please! Not for any reason... just because.'],
+        ['Iu un ci vaju ppì cuntrullari nianti, eh. Ci vaju... ppì ripusarimi.', 'I am not going there to check anything, eh. I am going... to rest.'],
+        ['Cchiù prestu, ppì favuri! No pirchì... sulu pirchì sì.', 'Faster, please! Not for any reason... just because.'],
         ['U cillulari è cuasi scarricu. Un fa nianti. Un fa nianti.', 'The phone is almost flat. Never mind. Never mind.'],
       ],
-      near: [['Aspetta, araciu! Araciu araciu... ca iu un vuagghiu sapiri nianti!', 'Wait, slowly! Slowly, slowly... I do not want to know anything!']],
-      near2: [['Rallenta... no, un rallintari. Sì, rallenta. Un mi puazzu firari i nuḍḍu, mancu ri mia.', 'Slow down... no, do not. Yes, slow down. I cannot trust anybody, not even myself.']],
+      near: [['Aspiatta, araciu! Araciu araciu... ca iu un vuagghiu sapiri nianti!', 'Wait, slowly! Slowly, slowly... I do not want to know anything!']],
+      near2: [['Rallenta... no, un rallintari. Sì, rallenta. Un mi puazzu firari i nuḍḍu, mancu ri mmia.', 'Slow down... no, do not. Yes, slow down. I cannot trust anybody, not even myself.']],
       close: [['Fèrmati ccà... no, vai avanti... no, fèrmati. Aspèttami, ci mettu nu minutu. Fuaissi.', 'Stop here... no, keep going... no, stop. Wait for me, I will be a minute. Maybe.']],
       fast: [['Maronna! Cchiù araciu... no, un araciu... boh! Sugnu calmu!', 'Madonna! Slower... no, not slower... who knows! I am calm!']],
       drift: [['Ohi! Mi veni nu svinimiaintu! Ma sugnu calmu!', 'Ohi! I am going to faint! But I am calm!']],
@@ -467,7 +467,7 @@ export const NIGHT_CLIENTS = {
       late: [['Curri, ca mi veni l’ansia! Sugnu calmu, ma curri!', 'Hurry, my anxiety is coming! I am calm, but hurry!']],
       arrive: [
         ['Teni sti pìcciuli. Aspèttami ccà... no, un aspittari. Anzi sì. Anzi... accumpàgnami.', 'Take this money. Wait for me here... no, do not wait. Actually yes. Actually... come with me.'],
-        ['Grazzi. Va beni, trasu. Tu aspetta ccà. O veni cu mia? Accumpàgnami, va.', 'Thanks. Fine, I am going in. You wait here. Or come with me? Come with me, go on.'],
+        ['Grazzi. Va beni, trasu. Tu aspiatta ccà. O veni cu mmia? Accumpàgnami, va.', 'Thanks. Fine, I am going in. You wait here. Or come with me? Come with me, go on.'],
         ['Teni i pìcciuli. Sugnu calmu, talìa: mi trema sulu a facci.', 'Keep the money. I am calm, look: only my face is shaking.'],
       ],
       fail: [['Un fa nianti, ci vaju a pedi. Tantu sugnu calmu.', 'Never mind, I will go on foot. I am calm anyway.']],
@@ -477,10 +477,10 @@ export const NIGHT_CLIENTS = {
       depart: [['Annamu. Calmi, calmi.', 'Let us go. Nice and calm.']],
       ask: [['Hotel Eufemia, certu. Calmissimu.', 'Hotel Eufemia, sure. Very calm.']],
       ambient: [['Certu. Calmissimu.', 'Sure. Very calm.'], ['Mmh.', 'Mm.'], ['Chi ti pozzu diri.', 'What can I tell you.']],
-      near: [['Rallentu. Pi mia è uguali.', 'Slowing down. It is all the same to me.']],
+      near: [['Rallentu. Ppì mmia è uguali.', 'Slowing down. It is all the same to me.']],
       near2: [['Ci siemu cuasi.', 'Nearly there.']],
       close: [['Mi fermu unni vuai tu.', 'I will stop wherever you like.']],
-      arrive: [['Ti aspettu ccà. U tassametru, però, un aspetta.', 'I will wait here. The meter, though, does not.']],
+      arrive: [['Ti aspiattu ccà. U tassametru, però, un aspiatta.', 'I will wait here. The meter, though, does not.']],
     },
   },
 };
@@ -532,7 +532,7 @@ export const POLLANCHE = {
   ],
   serve: [
     ['Teni, cû sali e u limuni!', 'Here, with salt and lemon! (?)'],
-    ['Pi tia, ca è cavuda!', 'For you, it is hot! (?)'],
+    ['Ppì tia, ca è cavuda!', 'For you, it is hot! (?)'],
   ],
   sites: [
     { id: 'santuario', name: 'Santuario di Santa Rosalia (Monte Pellegrino)', lat: 38.16809, lon: 13.351714, rx: -0.793, rz: -0.610, skin: 'coppola2' },
@@ -555,10 +555,10 @@ export const GRANITA = {
   ],
   serve: [
     ['Teni, fridda fridda!', 'Here, ice cold! (?)'],
-    ['Pi tia, câ panna ncapu!', 'For you, with cream on top! (?)'],
+    ['Ppì tia, câ panna ncapu!', 'For you, with cream on top! (?)'],
   ],
   driver: [
-    ['Chi friscu! Amunì, ca uora si vola!', 'How refreshing! Come on, now we fly! (?)'],
+    ['Chi friscu! Amunì, ca uara si vola!', 'How refreshing! Come on, now we fly! (?)'],
     ['Granita e nitro: chista è a stati!', 'Granita and nitro: this is summer! (?)'],
   ],
   toast: ['Nitro ’n cchiù, fridda, puru oltri u chinu', 'Extra nitro, ice cold, even past full'],
@@ -579,7 +579,7 @@ export const MANCI = {
   ],
   serve: [
     ['Teni, un pezzu: chiḍḍu ca vo’ tu.', 'Here, a piece: whichever you like.'],
-    ['Pi tia, ca a stati curri picca e mancia assai.', 'For you: you drive little and eat a lot.'],
+    ['Ppì tia, ca a stati curri picca e mancia assai.', 'For you: you drive little and eat a lot.'],
   ],
   driver: [
     ['Un pezzu ô vulu e ripartu.', 'A piece on the fly and I am off.'],
@@ -597,7 +597,7 @@ export const PREGHIERA = {
     ['Giuru ca ri rumani cuntu fina a dui prima ri sorpassari.', 'I swear that from tomorrow I count to two before overtaking.'],
     ['Santuzza, tu ca vii tuttu: talìa ri n’autra banna.', 'Santuzza, you who see everything: look the other way.'],
   ],
-  amen: [['Amen. E uora ripartu, ma cu giudiziu.', 'Amen. And now I am off, but sensibly.'], ['Grazzi, Santuzza. Ni viremu ô pròssimu semàforu russu.', 'Thank you, Santuzza. See you at the next red light.']],
+  amen: [['Amen. E uara ripartu, ma cu giudiziu.', 'Amen. And now I am off, but sensibly.'], ['Grazzi, Santuzza. Nni viremu ô pròssimu semàforu russu.', 'Thank you, Santuzza. See you at the next red light.']],
   cool: ['A Santuzza ti sta taliannu: ripassa cchiù taiddu.', 'The Santuzza is watching you: come back later.'],
   toastDone: ['BENEDIZIONE!', ['I sbirri s’hannu scurdatu ri tia', 'The cops have forgotten about you']],
   toastNone: ['BENEDIZIONE!', ['Nuḍḍu piccatu ri pirdunari: teni na picca ri nitro', 'No sins to forgive: here is a bit of nitro']],
@@ -612,11 +612,11 @@ export const CORNETTO = {
   ],
   serve: [
     ['Teni, ca è propriu nisciutu.', 'Here, it has only just come out.'],
-    ['Pi tia, câ criema.', 'For you, with custard.'],
+    ['Ppì tia, câ criema.', 'For you, with custard.'],
   ],
   driver: [
     ['Cornettu cavuru a menzannuatti: a vita è bieḍḍa.', 'A hot cornetto at midnight: life is good.'],
-    ['Uora pozzu cuntinuari a notti.', 'Now I can go on with the night.'],
+    ['Uara pozzu cuntinuari a notti.', 'Now I can go on with the night.'],
   ],
   toast: ['Nitro ’n cchiù, cavuru, puru oltri u chinu', 'Extra nitro, hot, even past full'],
 };
@@ -628,38 +628,38 @@ export const TOUR = {
   title: ['Tour râ Morti', 'The Tour of Death'],
   door: { title: ['Tabaccheria Anzaloni', 'Tabaccheria Anzaloni'], sub: ['Fiaimmati ccà: zio Fabrì ti runa na sfida', 'Stop here: zio Fabrì has a challenge for you'] },
   challenge: [   // zio Fabrì at the door, when you stop
-    ['A to età iu mi fici u Tour râ Morti: mafalda cu a meusa, triplo e brioscia cu gelato. Tu un ci arrivi mancu ô secunnu!', 'At your age I did the Tour of Death: mafalda with spleen, triplo and brioche with gelato. You will not even make the second!'],
-    ['Talìa u picciuttieḍḍu! A to età iu mi mangiavu tuttu u Tour râ Morti e puru u cannolu. Vaju a vìriri si t’abbasta u stòmucu.', 'Look at the little lad! At your age I ate the whole Tour of Death and the cannolo too. Let us see if your stomach is up to it.'],
-    ['Ô to postu iu u facìa ntô tiempu ri n’aperitivu. Amunì, curri, ca u meusaru un t’aspetta!', 'In your place I did it in the time of an aperitif. Come on, run, the meusa man will not wait for you!'],
+    ['A tò età iu mi fici u Tour râ Morti: mafalda cu a meusa, triplo e brioscia cu gelato. Tu un ci arrivi mancu ô secunnu!', 'At your age I did the Tour of Death: mafalda with spleen, triplo and brioche with gelato. You will not even make the second!'],
+    ['Talìa u picciuttieḍḍu! A tò età iu mi mangiavu tuttu u Tour râ Morti e puru u cannolu. Vaju a vìriri si t’abbasta u stòmucu.', 'Look at the little lad! At your age I ate the whole Tour of Death and the cannolo too. Let us see if your stomach is up to it.'],
+    ['Ô tò postu iu u facìa ntô tiempu ri n’aperitivu. Amunì, curri, ca u meusaru un t’aspiatta!', 'In your place I did it in the time of an aperitif. Come on, run, the meusa man will not wait for you!'],
   ],
-  eating: ['Stai manciannu…', 'Eating…'], stopHere: ['Fiaimmati ntô cerchiu pi manciari', 'Stop in the ring to eat'],
+  eating: ['Stai manciannu…', 'Eating…'], stopHere: ['Fiaimmati ntô cerchiu ppì manciari', 'Stop in the ring to eat'],
   stops: [   // in the order of the tour
     { name: ['CHIOSCO ’n Corsu ri Milli', 'The kiosk on Corso dei Mille'], item: ['Mafalda cu a meusa', 'Mafalda with spleen'],
       arrive: [['Mafalda cu a meusa! Schietta o maritata? Ccà un si scappa.', 'Mafalda with spleen! Plain or married? There is no escape here.'], ['Ah, u Tour râ Morti! Chistu è u primu, u cchiù fàcili.', 'Ah, the Tour of Death! This is the first, the easiest one.']],
       serve: [['Teni, cavura cavura: manciala prima ca ti ripenti.', 'Here, piping hot: eat it before you change your mind.'], ['Eccuti a mafalda. Ti ricumannu u limuni.', 'Here is your mafalda. I recommend the lemon.']],
-      driver: [['Una ri tri. U stòmucu ancora ci cridi.', 'One of three. The stomach still believes in it.'], ['Mafalda fatta. Uora u triplo, e s’avi a vìdiri.', 'Mafalda done. Now the triplo, and we shall see.']] },
+      driver: [['Una ri tri. U stòmucu ancora ci cridi.', 'One of three. The stomach still believes in it.'], ['Mafalda fatta. Uara u triplo, e s’avi a vìdiri.', 'Mafalda done. Now the triplo, and we shall see.']] },
     { name: ['FRIGGITORIA râ Stazioni', 'The friggitoria at the station'], item: ['Triplo', 'Triplo'],
       arrive: [['Un triplo! Panella, crocchè e muḍḍica: u cuntu u fai doppu.', 'A triplo! Panelle, croquette and breadcrumbs: do the maths afterwards.'], ['Cu veni ri u Tour râ Morti mancia ccà ô secunnu pizzuḍḍu.', 'Whoever comes on the Tour of Death eats here at the second leg.']],
-      serve: [['Ecculu, unto e cavuru. Un lu sbagghiari ri via.', 'There it is, greasy and hot. Do not drop it on the way.'], ['Triplo pi tia. Tantu u stòmucu è to.', 'A triplo for you. The stomach is yours anyway.']],
+      serve: [['Ecculu, unto e cavuru. Un lu sbagghiari ri via.', 'There it is, greasy and hot. Do not drop it on the way.'], ['Triplo ppì tia. Tantu u stòmucu è tò.', 'A triplo for you. The stomach is yours anyway.']],
       driver: [['Du’ ri tri. Un mi sentu cchiù i gammi.', 'Two of three. I cannot feel my legs.'], ['Triplo fattu. Â gilateria ci vaju ’n carrozza.', 'Triplo done. I will go to the gelateria by carriage.']] },
     { name: ['GELATERIA CICCIU', 'Gelateria Cicciu'], item: ['Brioscia cu gelato', 'Brioche with gelato'],
       arrive: [['Brioscia cu gelato, ùltima tappa! Ci mettu puru a panna.', 'Brioche with gelato, the last stop! I will add whipped cream too.'], ['Veni chiḍḍu rû Tour râ Morti! Cu u tuppu o senza?', 'Here comes the Tour of Death guy! With the tuppo or without?']],
       serve: [['Teni, cu tuttu u tuppu. Brava, ci arrivasti.', 'Here, with the whole tuppo. Well done, you made it.'], ['Brioscia e gelato: u dolci ca ti fa cumpagnìa ô stòmucu.', 'Brioche and gelato: the sweet that keeps your stomach company.']],
-      driver: [['Fattu! Uora mi runa cuarcunu na cutra?', 'Done! Will someone give me a blanket now?'], ['Tri ri tri. Un mi cunsidirati cchiù n’omu vivu.', 'Three of three. Do not count me among the living any more.']] },
+      driver: [['Fattu! Uara mi runa cuarcunu na cutra?', 'Done! Will someone give me a blanket now?'], ['Tri ri tri. Un mi cunsidirati cchiù n’omu vivu.', 'Three of three. Do not count me among the living any more.']] },
   ],
   win: [   // zio Fabrì, after the third
-    ['Bravu! Ora si’ unu ri nuavutri. Certu, a mia a to età mi ristava puru u postu pû cannolu.', 'Well done! Now you are one of us. Of course, at your age I still had room for the cannolo.'],
-    ['Finìu u Tour râ Morti! A to età iu u facìa cu na manu darrè e tinìa a cuntu râ tabaccheria.', 'The Tour of Death is done! At your age I did it with one hand behind my back, keeping the shop books.'],
+    ['Bravu! Uara si’ unu ri nuavutri. Certu, a mmia a tò età mi ristava puru u postu pû cannolu.', 'Well done! Now you are one of us. Of course, at your age I still had room for the cannolo.'],
+    ['Finìu u Tour râ Morti! A tò età iu u facìa cu na manu darrè e tinìa a cuntu râ tabaccheria.', 'The Tour of Death is done! At your age I did it with one hand behind my back, keeping the shop books.'],
   ],
   fail: [   // the driver, when the time is up
-    ['Mi mancau u tiempu e u stòmucu. A to età, iu… ah, lassamu piàiddiri.', 'I ran out of time and of stomach. At your age, I… ah, forget it.'],
+    ['Mi mancau u tiempu e u stòmucu. A tò età, iu… ah, lassamu piàiddiri.', 'I ran out of time and of stomach. At your age, I… ah, forget it.'],
     ['Zio Fabrì avìa ragiuni: un ci arrivu mancu ô secunnu pizzuḍḍu.', 'Zio Fabrì was right: I do not even make the second stop.'],
   ],
   card: {
     time: ['Tiempu', 'Time'], base: ['Tour finutu', 'Tour done'], bonus: ['Bonus pû tiempu', 'Time bonus'], total: ['Tutali', 'Total'],
-    zio: ['Zio Fabrì: “Bravu, picciuttieḍḍu. A to età iu u facìa ântra tri uri.”', 'Zio Fabrì: “Well done, lad. At your age I did it in three hours.”'],
+    zio: ['Zio Fabrì: “Bravu, picciuttieḍḍu. A tò età iu u facìa ântra tri uri.”', 'Zio Fabrì: “Well done, lad. At your age I did it in three hours.”'],
     failTitle: ['Tiempu scadutu!', 'Time is up!'], stops: ['Tappi', 'Stops'], noPay: ['Nianti pìcciuli, ritenta', 'No pay, try again'],
-    zioFail: ['Zio Fabrì: “Ti l’avìa dittu. A to età…”', 'Zio Fabrì: “I told you so. At your age…”'],
+    zioFail: ['Zio Fabrì: “Ti l’avìa dittu. A tò età…”', 'Zio Fabrì: “I told you so. At your age…”'],
   },
 };
 
@@ -694,7 +694,7 @@ export const CALL = {
   pulle: [['Excuse me! Do you know "a pulle"? The hotel man winked a lot.', ''], ['Hello! We need "a pulle". Is it far? Is it a restaurant?', ''], ['Taxi! "A pulle", please! Everybody says it with a smile!', '']],
   food: [['Ajutooo! Mi sunnu scappati i {items}!', 'Heeelp! My {items} ran away!'], ['Fèrmati! I {items} sunnu vulati via!', 'Stop! The {items} flew off!'], ['Ao! Ajùtami! Aju pirdutu i {items}!', 'Hey! Help me! I lost the {items}!']],
   // the two rave missions (src/events/event-rave.js): the sound man at the centro sociale ExKarcere, and the friend at the rave. Palermitan, written by an agent: for the owner to correct.
-  rave: [['Ou! Amunì, ca i casse pû rave su ccà! Puàittali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati!', 'Hey! Come on, the speakers for the rave are here! Take them up on Pellegrino, but nice and slow, they are delicate!'], ['Talè, lapista, ci mittiemu i casse nta lapa e tu ti ni vai ô rave. Ti raccumannu, un li rùmpiri!', 'Look, driver, we put the speakers on the lapa and you take them to the rave. Please, do not break them!'], ['Sienza casse u rave un paiti! Pigghia sta ruobba e curri, ma cu giudiziu!', 'No speakers, no rave! Take this stuff and run, but carefully!']],
+  rave: [['Ou! Amunì, ca i casse pû rave su ccà! Puàittali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati!', 'Hey! Come on, the speakers for the rave are here! Take them up on Pellegrino, but nice and slow, they are delicate!'], ['Talè, lapista, ci mittiemu i casse nta lapa e tu ti nni vai ô rave. Ti raccumannu, un li rùmpiri!', 'Look, driver, we put the speakers on the lapa and you take them to the rave. Please, do not break them!'], ['Sienza casse u rave un paiti! Pigghia sta ruobba e curri, ma cu giudiziu!', 'No speakers, no rave! Take this stuff and run, but carefully!']],
   leaf: [["Psst cucì, a gghiri nni Cipressi p’accattari... vabbè u sai, rùnami un passaggiu amunì", 'Psst cousin, I have to go to Cipressi to buy... well, you know, give me a lift, come on'], ['Nni mancunu nu para ri fuogghi allegri pâ serata. Va’ a via Cipressi e talìa ntô giru. Suarridi e un dari ntall’occhiu.', 'We are short of a couple of happy leaves for the night. Go to via Cipressi and look around. Smile and do not draw attention.']],
   // the landfill mission (src/events/event-dump.js, docs/discarica.md): Palermitan, written by an agent: for the owner to correct. "Bbaiecca 'a munnizza" is the owner's own wording.
   dump: [["Bbajecca a munnizza, ca ccà un c’è cchiù postu!", "Throw yourself in the rubbish, there is no room left here!"], ['Ou lapista! Â discarica ri Bellolampo c’è na vasca ca ti sta aspittannu!', 'Hey driver! At the Bellolampo landfill there is a cell waiting for you!']],
@@ -709,8 +709,8 @@ export const FRIEND = {
     hail: [['Lapista! Fèrmati! Ti offru na stigghiola... a metà.', 'Driver! Stop! I will buy you a stigghiola... half of one.'], ['Ehi, amunì! Mi runi nu passaggiu? Pagu doppu!', 'Hey, come on! A lift? I pay later!'], ['Talìa chi cuincidienza! Libiru?', 'Look at that, what luck! Free?'], ['Fratì! Mi puaitti? Aju lassatu u motorinu a casa!', 'Brother! Can you take me? I left the scooter at home!']],
     board: [['Bieḍḍa matri, sta cosa va ntô seriu!', 'Holy mother, this thing is for real!'], ['Paiti puru, iu mi riggu ô tettu.', 'Go ahead, I will hold on to the roof.']],
     ambient: [['Sai ca ccà l’aria è sempri buona? Doppu i tri.', 'You know the air here is always nice? After three o’clock.'], ['Iu u dicu sempri: a tangenziali è n’opinioni.', 'I always say it: the ring road is an opinion.'], ['Si viri nu bar apiertu, fai finta ri nianti.', 'If you see an open bar, pretend you did not.']],
-    drift: [['Minchia! Arrè, arrè!', 'Wow! Again, again!']], wheels: [['Supra dui ruoti! M’è passata a sunnulenza!', 'On two wheels! My sleepiness is gone!']],
-    fast: [['Va’, va’! Fai finta ca è ’u Giro!', 'Go, go! Pretend it is the Giro!']], miss: [['Pi nu capiḍḍu! Ti aju a dari na granita.', 'By a hair! I owe you a granita.']],
+    drift: [['Minchia! Arrè, arrè!', 'Wow! Again, again!']], wheels: [['Su’ ru ruati! M’è passata a sunnulenza!', 'On two wheels! My sleepiness is gone!']],
+    fast: [['Va’, va’! Fai finta ca è ’u Giro!', 'Go, go! Pretend it is the Giro!']], miss: [['Ppì nu capiḍḍu! Ti aju a dari na granita.', 'By a hair! I owe you a granita.']],
     hitWall: [['Era u muru ca spuntàu, eh!', 'The wall came out of nowhere, right!']], hitPed: [['Scusati! Scusati a tutti! Siemu ri fretta!', 'Sorry! Sorry everyone! We are in a hurry!']],
     late: [['Facemu na cosa: arrivamu.', 'Let us do this: we arrive.']], arrive: [['Perfettu! Ti pagu... a pròssima vuata. Scherzu, teni!', 'Perfect! I will pay you... next time. Kidding, here!']], fail: [['Vabbè, c’è sempri rumani.', 'Oh well, there is always tomorrow.']],
   },
@@ -733,7 +733,7 @@ export const PULLE = {
   ],
   driver: [
     ['Ah! "A pulle"! Certu, certu... mi dispiaci ma iu sugnu na tomba.', 'Ah! "A pulle"! Of course, of course... sorry, I am a tomb. (?)'],
-    ['Viale Diana? Bona scelta pi vìdiri i pini. Gli alberi, picciotti, solu gli alberi.', 'Viale Diana? Good choice to see the pines. The trees, kids, only the trees. (?)'],
+    ['Viale Diana? Bona scelta ppì vìdiri i pini. Gli alberi, picciuatti, solu gli alberi.', 'Viale Diana? Good choice to see the pines. The trees, kids, only the trees. (?)'],
   ],
   arrive: [
     ['Oh! It is... very busy. And everybody is waving at us. Is it a festival?', ''],
@@ -936,15 +936,15 @@ export const STORIES = {
   'tx-poli': {
     board: [['Amunì, ca u spettàculu accuminciàu! E i biglietti unni i misi?', 'Hurry, the show has started! And where did I put the tickets?']],
     ambient: [['I biglietti... ntâ giacca no... ntâ borsa no... fuaissi sunnu ntô frigurìfiru.', 'The tickets... not in the jacket... not in the bag... maybe they are in the fridge.']],
-    arrive: [['Ecculi! Èranu ntâ sacchetta ri darrè! Uora spiramu ca ni fannu tràsiri.', 'Here they are! They were in my back pocket! Now let us hope they let us in.']],
+    arrive: [['Ecculi! Èranu ntâ sacchetta ri darrè! Uara spiramu ca nni fannu tràsiri.', 'Here they are! They were in my back pocket! Now let us hope they let us in.']],
     hitWall: [['Bravu! U spettàculu u facisti tu.', 'Bravo! You put on the show yourself.']],
   },
   // U trenu un aspetta: it does wait, it is late, but they do not believe it
   'tx-notar': {
-    board: [['Curri, ca u trenu un aspetta a nuḍḍu!', 'Step on it, the train waits for nobody!']],
+    board: [['Curri, ca u trenu un aspiatta a nuḍḍu!', 'Step on it, the train waits for nobody!']],
     ambient: [['L’artuparlanti rissi ca è in ritardu? Mah, iu un ci cridu. Curri u stissu.', 'The loudspeaker said it is late? Hm, I do not believe it. Hurry anyway.']],
-    arrive: [['U trenu è ancora ḍḍà! Era in ritardu pi daveru. Ma iu un ci cridìa.', 'The train is still there! It really was late. But I did not believe it.']],
-    hitWall: [['Ecco, uora u trenu u perdu pi daveru.', 'There, now I really will miss the train.']],
+    arrive: [['U trenu è ancora ḍḍà! Era in ritardu ppì daveru. Ma iu un ci cridìa.', 'The train is still there! It really was late. But I did not believe it.']],
+    hitWall: [['Ecco, uara u trenu u perdu ppì daveru.', 'There, now I really will miss the train.']],
   },
   // Trenta buorsi: thirty shopping bags, one passenger, no room for the driver
   'tx-lib': {
@@ -955,8 +955,8 @@ export const STORIES = {
   },
   // Un ci u rissiru: nobody told them the Fiera is closed
   'tx-fiera': {
-    board: [['Chiusa! E nuḍḍu mi rissi nianti! Sugnu vinutu pi nianti!', 'Closed! And nobody told me anything! I came for nothing!']],
-    ambient: [['Tutti u sapìanu ca a Fiera era chiusa. Tutti, tranni a mia.', 'Everybody knew the Fiera was closed. Everybody except me.']],
+    board: [['Chiusa! E nuḍḍu mi rissi nianti! Sugnu vinutu ppì nianti!', 'Closed! And nobody told me anything! I came for nothing!']],
+    ambient: [['Tutti u sapìanu ca a Fiera era chiusa. Tutti, tranni a mmia.', 'Everybody knew the Fiera was closed. Everybody except me.']],
     arrive: [['Almenu ccà è apiertu, spiramu. Talìa prima tu, va.', 'At least this one is open, I hope. You check first, go on.']],
     hitWall: [['Chiusu puru ccà! E nuḍḍu mi rissi nianti!', 'Closed here too! And nobody told me anything!']],
   },
@@ -971,12 +971,12 @@ export const STORIES = {
   'tx-borgo': {
     board: [['Bongiornu, figghiu miu. Aju sei buorsi: attientu a l’ova.', 'Good day, son. I have six bags: careful with the eggs.']],
     ambient: [['Cchiù araciu! Me maritu, bonanima, guidava miegghiu, e un avìa mancu a patenti.', 'Slower! My husband, God rest him, drove better, and he did not even have a licence.']],
-    arrive: [['Bravu, pi sta vuata ci siemu. Teni, pìgghiati n’aranciu pâ strata.', 'Well done, this time we made it. Here, take an orange for the road.']],
+    arrive: [['Bravu, ppì sta vuata ci siemu. Teni, pìgghiati n’aranciu pâ strata.', 'Well done, this time we made it. Here, take an orange for the road.']],
     hitWall: [['Maronna! Mi s’arrùppiru l’ova! E u dannu u paghi tu, eh!', 'Madonna! My eggs broke! And you pay for the damage, eh!']],
   },
   // U cucinu râ festa: late for a cousin's party, carrying the cake
   'tx-brancaccio': {
-    board: [['Amunì, me cucinu mi spetta â festa! E a torta è cu mia.', 'Come on, my cousin is waiting at the party! The cake is with me.']],
+    board: [['Amunì, me cucinu mi spetta â festa! E a torta è cu mmia.', 'Come on, my cousin is waiting at the party! The cake is with me.']],
     ambient: [['Attientu a torta! Si s’abbissa, me cucinu m’ammazza.', 'Mind the cake! If it collapses, my cousin will kill me.']],
     arrive: [['Siemu in ritardu, ma a torta è sana. Chistu è un miràculu.', 'We are late, but the cake is whole. That is a miracle.']],
     hitWall: [['A torta! Dimmi ca a torta è sana!', 'The cake! Tell me the cake is fine!']],
@@ -986,7 +986,7 @@ export const STORIES = {
     board: [['Curri! U cani mi scappò! Era ccà un mumentu fa!', 'Hurry! The dog got away from me! He was here a moment ago!']],
     ambient: [['Talìa ḍḍà! No, chiḍḍu è un gattu. Talìa ḍḍocu! No, è un mutorinu.', 'Look over there! No, that is a cat. Look there! No, that is a scooter.']],
     arrive: [['Mi sa ca è già a casa, cu na bistecca. Un fa nianti, grazzi u stissu.', 'I bet he is already home with a steak. Never mind, thanks anyway.']],
-    hitWall: [['Ecco, uora u cani si fa tri risati.', 'There, now the dog is having a good laugh.']],
+    hitWall: [['Ecco, uara u cani si fa tri risati.', 'There, now the dog is having a good laugh.']],
   },
   // U semaforu ca un cancia: stuck at the same light since this morning
   'tx-calatafimi': {
@@ -997,10 +997,10 @@ export const STORIES = {
   },
   // U studenti un si susiu: overslept, the exam is in ten minutes, and they have not studied either
   'tx-resuttana': {
-    board: [['Mi susii uora! L’esami è fra deci minuti e un studiai mancu.', 'I just woke up! Exam in ten minutes, and I have not studied.']],
+    board: [['Mi susii uara! L’esami è fra deci minuti e un studiai mancu.', 'I just woke up! Exam in ten minutes, and I have not studied.']],
     ambient: [['Spiramu ca u prufissuri si susìu taiddu puru iḍḍu.', 'Let us hope the professor got up late too.']],
     arrive: [['Ci siemu! Mi manca sulu na cosa: a matiria.', 'We are here! Only one thing missing: the subject.']],
-    hitWall: [['Perfettu: uora aju na scusa. “Prufissuri, ci fu n’incidenti.”', 'Perfect: now I have an excuse. "Professor, there was an accident."']],
+    hitWall: [['Perfettu: uara aju na scusa. “Prufissuri, ci fu n’incidenti.”', 'Perfect: now I have an excuse. "Professor, there was an accident."']],
   },
 };
 
@@ -1036,24 +1036,24 @@ export const FOOD = {
 
 // The rave missions: toasts, results and what people say. Palermitan, written by an agent (for the owner to correct); [Sicilian, English].
 export const RAVE_LINES = {
-  thanks: [['Bravu! Uora sì ca s’abballa!', 'Well done! Now we dance!'], ['Casse sani sani! Sì u miegghiu lapista râ città!', 'Speakers safe and sound! You are the best driver in the city!']],
+  thanks: [['Bravu! Uara sì ca s’abballa!', 'Well done! Now we dance!'], ['Casse sani sani! Sì u miegghiu lapista râ città!', 'Speakers safe and sound! You are the best driver in the city!']],
   broken: [['Chi sfaciḍḍu! I casse sunnu rutte... u rave finisci prima ri accuminciari.', 'What a mess! The speakers are broken... the rave is over before it starts.']],
-  late: [['Taiddu assai! A genti si ni iu a casa.', 'Far too late! The people have gone home.']],
+  late: [['Taiddu assai! A genti si nni iu a casa.', 'Far too late! The people have gone home.']],
   hit: [['Crac! Attientu a i casse!', 'Crack! Mind the speakers!'], ['Ahia! Sunnu dilicati, ti l’aju dittu!', 'Ouch! They are delicate, I told you!']],
   leafThanks: [['Ahhh, chi bieḍḍa ciauru r’allegria! Grazzi, amicu.', 'Ahhh, what a lovely smell of cheer! Thanks, friend.']],
   leafNone: [['Nianti?! Pacienza, ci piensamu nuavutri.', 'Nothing?! Never mind, we will see to it ourselves.']],
   // the friend riding along in the lapa on "Fuogghi allegri" (src/events/event-rave.js); Palermitan drafts for the owner to correct
   friend: {
-    board: [['Amunì, amunì, ca è taiddu!', 'Come on, come on, it is late!'], ['Paiti, paiti, ca ni stannu aspittannu!', 'Go, go, they are waiting for us!']],
+    board: [['Amunì, amunì, ca è taiddu!', 'Come on, come on, it is late!'], ['Paiti, paiti, ca nni stannu aspittannu!', 'Go, go, they are waiting for us!']],
     ambient: [['Chi bieḍḍa sirata, eh?', 'Nice night, eh?'], ['A lapa curri buona, eh!', 'The lapa runs well, eh!'], ['Ci siemu cuasi?', 'Are we nearly there?']],
     hitWall: [['Ohi! Ma unni talii?!', 'Ow! Where are you looking?!'], ['Araciu, araciu, ca mi rumpi i uossa!', 'Easy, you will break my bones!']],
     hitPed: [['Ma chi fai, i pirsuni un si tuccanu!', 'What are you doing, you do not touch people!']],
     crash: [['Maronna! Mi stava cariennu ri nterra!', 'Madonna! I nearly fell out!'], ['Un c’è bisuognu ri ammazzarini, eh!', 'No need to get us killed, eh!']],
-    fast: [['Curri, curri! Ma un ni ammazzari!', 'Go, go! But do not get us killed!']],
+    fast: [['Curri, curri! Ma un nni ammazzari!', 'Go, go! But do not get us killed!']],
     leaf: [['Chista è buona!', 'This one is good!'], ['N’autra, n’autra! Talìa ḍḍà!', 'Another one! Look there!']],
     arrive: [['Ccà siemu. Talìa ntô giru, ma sienza fari scena.', 'Here we are. Look around, but no fuss.']],
     hand: [['Ecculu, u me cumpari! Fèrmati ccà.', 'There is my pal! Stop here.']],
-    off: [['Uora sì ca s’abballa! Ni viremu ô rave!', 'Now we dance! See you at the rave!']],
+    off: [['Uara sì ca s’abballa! Nni viremu ô rave!', 'Now we dance! See you at the rave!']],
     fail: [['Basta, scinnu! A pieri fazzu cchiù prestu.', 'Enough, I am getting out! Walking is quicker.']],
   },
 };
@@ -1065,7 +1065,7 @@ export const DUMP_LINES = {
   rim: [['Amunì, un mi firmu!', 'Come on, I am not stopping!']],
   fall: [['Maaammaaa!', 'Mummyyyy!'], ['Ahahahaaa!', 'Wheeeee!']],
   land: [['Ciaf! Chi puzza!', 'Splat! What a stink!'], ['Sugnu ’n mezzu â munnizza, ma sugnu cuntentu!', 'I am in the middle of the rubbish, but I am happy!']],
-  fail: [['Chi fa? Un ti jeccasti! Uora è taiddu!', 'What, you did not throw yourself in! Now it is too late!']],
+  fail: [['Chi fa? Un ti jeccasti! Uara è taiddu!', 'What, you did not throw yourself in! Now it is too late!']],
 };
 
 // ---- Fratelli La Penna (src/events/event-penna.js): three invented brothers who sell pens at a silly price in front of the Teatro Massimo. They stop the lapa as it passes, ask a fortune for one pen,
@@ -1078,6 +1078,6 @@ export const PENNA_LINES = {
   driverPaid: [['Na pinna. Cara comu l’oru.', 'One pen. Pricey as gold.']],
   refuse: [['Comu?! Un a vuai?!', 'What?! You do not want it?!'], ['Frati, curriti! Chistu un paga!', 'Brothers, run! This one is not paying!']],
   chase: [['Unni vai? A pinna è a tia!', 'Where are you going? The pen is yours!'], ['Talìa ca scrivi puru sutt’acqua!', 'Look, it even writes underwater!'], ['Ti pigghiamu, ti pigghiamu!', 'We will catch you!']],
-  caught: [['Pigghiatu! E uora paghi.', 'Caught you! Now you pay.'], ['Accussì s’impara. A pinna è a tia!', 'That will teach you. The pen is yours!']],
+  caught: [['Pigghiatu! E uara paghi.', 'Caught you! Now you pay.'], ['Accussì s’impara. A pinna è a tia!', 'That will teach you. The pen is yours!']],
   escaped: [['Un aju cchiù ciatu...', 'I am out of breath...'], ['Vabbè... a pròssima vuata!', 'Fine... next time!']],
 };

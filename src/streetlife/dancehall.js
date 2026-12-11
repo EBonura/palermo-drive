@@ -28,8 +28,8 @@ const CALLS = ['Shakalab!', 'Rewind!', 'Big up Palermo!', 'Forward!', 'Bomba!', 
 // The night starts unplugged: DJ Yanez forgot the sound system (the mission of src/jobs/job-sound.js brings it). Until it comes the stage has no speakers, the crowd stands about chanting for it
 // and thins out as the mission's clock runs; if nobody brings it by BACKUP_H a borrowed rig plugs in (weaker). Knocks on the way cost QUALITY: muffled, crackling, cutting out, fewer jumping.
 const BACKUP_H = 23, BACKUP_Q = 0.6, BACKUP_KEEP = 0.8;
-const CALLS_WAIT = ['Casse! Casse!', 'Unn’è u sound?', 'Ma quannu accumincia?', 'Iu mi ni vaju…', 'Arriva sta lapa o no?', 'Musica! Musica!'];
-const CREW_WAIT = ['Aspittati, u sound sta arrivannu!', 'Na lapa nni sta purtannu i casse!', 'Un vi ni iti, Magione!', 'Cincu minuti e si parti!'];
+const CALLS_WAIT = ['Casse! Casse!', 'Unn’è u sound?', 'Ma quannu accumincia?', 'Iu mi nni vaju…', 'Arriva sta lapa o no?', 'Musica! Musica!'];
+const CREW_WAIT = ['Aspittati, u sound sta arrivannu!', 'Na lapa nni sta purtannu i casse!', 'Un vi nni iti, Magione!', 'Cincu minuti e si parti!'];
 const CREW_BIGUP = ['Big up a lapa!', 'Arrivaru i casse: si parti!', 'Rispettu ô lapista!'];
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rand = (a, b) => a + Math.random() * (b - a);
 

@@ -49,15 +49,15 @@ const CLIP = assetUrl('audio/mercato.m4a');   // the market's voices (CC0, asset
 // ---- the words (DRAFT Palermitan for the owner, see the top)
 const CARD = [   // the guitarist on the call card
   ['Stasira sunamu ô Zsa Zsa, â battagghia ri banni, e a chitarra mi a scurdai. U me cumpagnu t’aspitta ccà cu idda. Mi ci a puàitti?', 'Tonight we play the battle of the bands at the Zsa Zsa and I forgot my guitar. My bandmate is waiting for you here with it. Can you bring it to me?'],
-  ['Aiutu! Ntra picca ni tocca ô Zsa Zsa, â battagghia ri banni, e a me chitarra è ancora ccà. Pìgghiala e puàittamilla, curri!', 'Help! We are on soon at the Zsa Zsa, at the battle of the bands, and my guitar is still over there. Pick it up and bring it to me, run!'],
+  ['Aiutu! Ntra picca nni tocca ô Zsa Zsa, â battagghia ri banni, e a me chitarra è ancora ccà. Pìgghiala e puàittamilla, curri!', 'Help! We are on soon at the Zsa Zsa, at the battle of the bands, and my guitar is still over there. Pick it up and bring it to me, run!'],
 ];
 const SHOUT = [   // the bandmate on the kerb, once the call is answered
   ['Sì tu ca vai ô Zsa Zsa? Ccà c’è a chitarra!', 'Are you the one going to the Zsa Zsa? Here is the guitar!'],
   ['Lapa! Ccà! A chitarra râ banna!', 'Lapa! Here! The band’s guitar!'],
 ];
-const HAND = [['Araciu câ chitarra, ca è dilicata! Ni viremu ô Zsa Zsa!', 'Easy with the guitar, it is delicate! See you at the Zsa Zsa!']];   // the bandmate when the case goes on
+const HAND = [['Araciu câ chitarra, ca è dilicata! Nni viremu ô Zsa Zsa!', 'Easy with the guitar, it is delicate! See you at the Zsa Zsa!']];   // the bandmate when the case goes on
 const HIT = [['Crac! A chitarra!', 'Crack! The guitar!'], ['Ahia, u manicu!', 'Ouch, the neck!'], ['Attientu, ca si stuna!', 'Careful, it will go out of tune!']];   // a knock
-const THANKS = [['Sì n’angilu! Aju ancora tiempu pi accurdari!', 'You are an angel! I still have time to tune it!'], ['Grazzi, mi salvasti a serata! Ora ni tocca a nuavutri!', 'Thanks, you saved my night! Now it is our turn!']];   // the guitarist at the door
+const THANKS = [['Sì n’angilu! Aju ancora tiempu ppì accurdari!', 'You are an angel! I still have time to tune it!'], ['Grazzi, mi salvasti a serata! Uara nni tocca a nuavutri!', 'Thanks, you saved my night! Now it is our turn!']];   // the guitarist at the door
 const L = {
   tag: ['Palermu pirduta', 'Palermo perduta'], label: ['Palermu pirduta: Zsa Zsa, 2010', 'Palermo perduta: Zsa Zsa, 2010'], guitar: ['Chitarra', 'Guitar'],
   loaded: ['Chitarra carricata!', 'Guitar loaded!'], era: ['Palermu, ' + YEAR, 'Palermo, ' + YEAR], eraSub: ['U Zsa Zsa è apertu: c’è a fila ccà fuora', 'The Zsa Zsa is open: there is a queue outside'],

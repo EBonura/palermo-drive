@@ -55,7 +55,7 @@ export function setupGamepad({ game, car, turnFootView }) {
   // ---- the popup: a pad came, a pad went ----
   // Wording to be corrected by the owner (Palermitan).
   const TXT = {
-    on: [['Manetta attaccata', 'Controller connected'], ['Ora si guida cu a manetta', 'Drive with the controller']],
+    on: [['Manetta attaccata', 'Controller connected'], ['Uara si guida cu a manetta', 'Drive with the controller']],
     off: [['Manetta staccata', 'Controller disconnected'], ['Ripigghia a tastiera o u tocco', 'Back to keyboard or touch']],
   };
   const pop = document.createElement('div'); pop.className = 'pd-gp-pop'; pop.setAttribute('role', 'status'); pop.setAttribute('aria-live', 'polite');

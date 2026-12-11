@@ -409,7 +409,7 @@ export function createOnline(env) {
   function netPhase() {
     const L = [tr('Internet', 'Internet'), tr('Server', 'Server'), tr('Città', 'City')], T = link.tries, n = Math.min(T, link.fails + 1);
     const wait = link.waitMs; if (wait > lastWait + 50) waitTotal = wait; lastWait = wait;
-    const fill = waitTotal > 0 ? 1 - wait / waitTotal : 0, retry = tr('Riprova ora', 'Try now');
+    const fill = waitTotal > 0 ? 1 - wait / waitTotal : 0, retry = tr('Riprova uara', 'Try now');
     if (ready) return { tone: '', steps: ['ok', 'ok', 'ok'], labels: L };
     if (typeof navigator !== 'undefined' && navigator.onLine === false)
       return { tone: 'off', title: tr('Sienza internet', 'No internet'), sub: tr('u telefonu un è cunnissu', 'the phone is offline'), steps: ['bad', 'off', 'off'], labels: L,
@@ -421,14 +421,14 @@ export function createOnline(env) {
     }
     if (why === 'full') {
       const w = link.state === 'wait';
-      return { tone: 'full', title: tr('Online chinu', 'Online full'), sub: w ? tr(`riprovu tra ${inTime(wait)}`, `retrying in ${inTime(wait)}`) : tr('riprovu ora', 'retrying now'), steps: ['ok', 'ok', 'bad'], labels: L,
-        msg: tr('U server c’è, ma ora siemu truappu. Appena si lìbbira un postu trasi.', 'The server is there, but the city is full. You get in as soon as a place frees up.'),
+      return { tone: 'full', title: tr('Online chinu', 'Online full'), sub: w ? tr(`riprovu tra ${inTime(wait)}`, `retrying in ${inTime(wait)}`) : tr('riprovu uara', 'retrying now'), steps: ['ok', 'ok', 'bad'], labels: L,
+        msg: tr('U server c’è, ma uara siemu truappu. Appena si lìbbira un postu trasi.', 'The server is there, but the city is full. You get in as soon as a place frees up.'),
         bar: w ? fill : null, cnt: w ? secs(wait) : '', retry: w ? retry : '' };
     }
     if (link.state === 'wait' && link.stopped) {
       if (hadReady) hadReady = false;   // given up on coming back: it is no longer a drop
       return { tone: 'off', title: tr('Online un funziona', 'Online not working'), sub: tr(`prossimu versu i ${hhmm(Date.now() + wait)}`, `next try around ${hhmm(Date.now() + wait)}`), steps: ['ok', 'bad', 'off'], labels: L,
-        msg: tr(`${T} tentativi e nenti. Riprovu sulu na vota ogni ura, pi un consumari.`, `${T} tries and nothing. The game now tries once an hour, to save data.`),
+        msg: tr(`${T} tentativi e nianti. Riprovu sulu na vota ogni ura, ppì un consumari.`, `${T} tries and nothing. The game now tries once an hour, to save data.`),
         note: link.lastAt ? tr(`Ùrtimu tentativu: ${hhmm(link.lastAt)}`, `Last try: ${hhmm(link.lastAt)}`) : '', retry, hot: true };
     }
     if (hadReady) {   // we were connected a moment ago
@@ -570,7 +570,7 @@ export function createOnline(env) {
   function offer(kind) {
     const now = performance.now(); if (kind !== 0 && kind !== 1) return false;
     if (!(game.state === 'play')) return false;
-    if (myOffer || now - lastOfferAt < OFFER_GAP_MS) { toast(tr('Aspetta na picca', 'Wait a moment'), myOffer ? tr(`Aspettu a ${nameOf(myOffer.to)}`, `Waiting for ${nameOf(myOffer.to)}`) : '', true); return false; }
+    if (myOffer || now - lastOfferAt < OFFER_GAP_MS) { toast(tr('Aspiatta na picca', 'Wait a moment'), myOffer ? tr(`Aspiattu a ${nameOf(myOffer.to)}`, `Waiting for ${nameOf(myOffer.to)}`) : '', true); return false; }
     let best = null, bd = OFFER_R;
     for (const [id, rem] of rm.remotes) { const p = others.get(id); if (!p || !p.shown || !rem.snaps.length) continue; const d = Math.hypot(p.x - car.x, p.z - car.z); if (d < bd) { bd = d; best = id; } }
     if (!best) { toast(tr('Nessuno vicino', 'Nobody close enough'), '', true); return false; }
@@ -646,7 +646,7 @@ export function createOnline(env) {
         if (!myOffer || myOffer.to !== id || myOffer.id !== b[2] || myOffer.held) { stats.rxDropped++; return; }
         myOffer.held = true; myOffer.until = now + HOLD_MS + OFFER_TTL_MS; const name = myOffer.name;
         toast(tr(`${name} è ’n missioni`, `${name} is on a mission`), tr('Ti rispunni appressu', 'He will answer afterwards'));
-        note(tr(`Aspettu a ${name} (è ’n missioni)`, `Waiting for ${name} (on a mission)`));
+        note(tr(`Aspiattu a ${name} (è ’n missioni)`, `Waiting for ${name} (on a mission)`));
       } else if (code <= R_FAR) {   // to the giver
         if (!myOffer || myOffer.to !== id || myOffer.id !== b[2]) { stats.rxDropped++; return; }
         myOffer = null; note(null); const name = nameOf(id);

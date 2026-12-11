@@ -72,7 +72,7 @@ export const POSTERS = [
   g => {
     const H = head(g), W = '#ffffff'; bg(g, '#0f426c');
     fit(g, 'UN EURU, CAPU?', H, [26, 64, 370, 114], W);
-    fit(g, "Uora cu l’abbonamentu annuali", SANS, [26, 125, 388, 144], '#f8d22e');
+    fit(g, "Uara cu l’abbonamentu annuali", SANS, [26, 125, 388, 144], '#f8d22e');
     fit(g, 'Ci talìu iu â màchina. Cuasi sempri.', SANS, [25, 161, 276, 176], W);
     fit(g, 'PARCHEGGI U CAPU S.P.A.', SANS, [298, 215, 488, 225], W, true);
   },
@@ -128,7 +128,7 @@ export const POSTERS = [
     const H = head(g), T = '#053c46'; bg(g, '#22b6c4');
     fit(g, 'OMBRELLONI', H, [27, 56, 291, 100], T);
     fit(g, 'A MUNNIEḌḌU', H, [24, 109, 300, 153], T);
-    fit(g, 'Prenota uora pû 2031.', SANS, [27, 162, 269, 186], '#ffffff');
+    fit(g, 'Prenota uara pû 2031.', SANS, [27, 162, 269, 186], '#ffffff');
     fit(g, 'VIAGGI BALLARÒ', SANS, [364, 212, 489, 224], T, true);
   },
   // 11 meme: nobody, absolutely nobody
@@ -156,7 +156,7 @@ export const POSTERS = [
   g => {
     const H = head(g), K = '#0b2a2e', W = '#ffffff'; bg(g, '#19d3b2');
     fit(g, 'TEKKAMANCIA', H, [26, 52, 372, 118], K);
-    fit(g, 'Arriva cavuru. Arriva uora uora.', SANS, [27, 134, 318, 152], W);   // Palermitan: the owner passed it on 22 Nov 2026
+    fit(g, 'Arriva cavuru. Arriva uara uara.', SANS, [27, 134, 318, 152], W);   // Palermitan: the owner passed it on 22 Nov 2026
     fit(g, 'CUNSIGNI Â CASA', SANS, [288, 215, 489, 225], K, true);
     rrect(g, 396, 38, 88, 80, 8, '#ff7a1a'); rrect(g, 396, 38, 88, 18, 8, '#c4560a'); rrect(g, 411, 70, 58, 8, 3, W);   // the box, its lid and its stripe
     disc(g, 440, 158, 26, K); disc(g, 440, 158, 11, '#19d3b2');                                                        // the wheel

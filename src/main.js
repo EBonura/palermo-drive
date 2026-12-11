@@ -551,7 +551,7 @@ function setOnFoot(on) {
   const bailV = on ? [car.vx, car.vz] : null;   // getting out while moving is allowed (the owner, 5 Dec 2026): you land with a little of its speed
   const rolling = on && Math.hypot(car.vx, car.vz) > COAST_V;   // and since 10 Dec 2026 the vehicle goes on with the speed it had until it stops (src/player/vehicle-coast.js); slower than that it stops where you jump
   const exit = on ? safeExitPoint(rolling) : null;
-  if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spaziu pi scìnniri!', 'No room to get out!') } })); return; }
+  if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spaziu ppì scìnniri!', 'No room to get out!') } })); return; }
   if (rolling) vehicle.coast.snapshot();   // the vehicle as it is now, before the car is given to the walker
   onFoot = on;
   car.onFoot = on;
@@ -607,7 +607,7 @@ function updateFootButton() {
   }
   if (actionButton.getAttribute('aria-label') !== aria) actionButton.setAttribute('aria-label', aria);
   if (actionButton.disabled !== disabled) actionButton.disabled = disabled;
-  const title = disabled ? T('Aspetta ri èssiri nterra', 'Wait until you are on the ground') : '';
+  const title = disabled ? T('Aspiatta ri èssiri nterra', 'Wait until you are on the ground') : '';
   if (actionButton.title !== title) actionButton.title = title;
   if (onFoot) {
     const now = performance.now();
@@ -1079,7 +1079,7 @@ function showKeyHint() {
   try { if (localStorage.getItem('palermoDrive.keyhint')) return; localStorage.setItem('palermoDrive.keyhint', '1'); } catch (e) { /* private mode: show it anyway */ }
   const el = document.createElement('div');
   el.id = 'keyhint';
-  el.textContent = T('Premi ? pi comandi', 'Press ? for controls');
+  el.textContent = T('Premi ? ppì comandi', 'Press ? for controls');
   zone('act').appendChild(el);
   setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 700); }, 4500);
 }

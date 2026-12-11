@@ -12,7 +12,7 @@ const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 
 // what each move does, for the Autista screen
 export const DESC = {
-  buaffa: ['Na buaffa rapida. Nun costa nenti.', 'A quick slap. Costs nothing.'],
+  buaffa: ['Na buaffa rapida. Nun costa nianti.', 'A quick slap. Costs nothing.'],
   scuppuluni: ['Un colpu darreri â testa: a tò barra torna cchiù prestu.', 'A flick on the back of the head: your bar comes back sooner.'],
   arriviessa: ['Na buaffa â riversa, cô dorsu râ manu.', 'A backhand slap.'],
   timpulata: ['Na timpulata fuaitti.', 'A big slap.'],

@@ -792,7 +792,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.cam = { p: camera.position.clone(), look: camera.position.clone().addScaledVector(fwd, 8) };
     document.documentElement.classList.add('pd-sfida');
     root.hidden = false; root.classList.remove('sf-fight'); build();
-    if (S.duel.blessed) later(1.2, () => { if (!S) return; const p = posOf('you'); shout(p.x, floorY(p.x, p.z) + 1.9, p.z, T('A Santuzza è cu mia!', 'Santa Rosalia is with me!')); spawn(art().ring, { x: p.x, y: floorY(p.x, p.z) + 1, z: p.z, s0: 0.5, s1: 3, life: 0.8, op: 0.9 }); });
+    if (S.duel.blessed) later(1.2, () => { if (!S) return; const p = posOf('you'); shout(p.x, floorY(p.x, p.z) + 1.9, p.z, T('A Santuzza è cu mmia!', 'Santa Rosalia is with me!')); spawn(art().ring, { x: p.x, y: floorY(p.x, p.z) + 1, z: p.z, s0: 0.5, s1: 3, life: 0.8, op: 0.9 }); });
     later(0.6, () => { if (!S) return; const m = S.foes[0].mark; shout(m.x, floorY(m.x, m.z) + 1.9, m.z, n > 1 ? T('Semu tutti cu iḍḍu!', 'We’re all with him!') : T(t.hello[0], t.hello[1])); });
     later(1.9, () => { if (!S) return; play('sf-cheer', 0.7); S.trauma = 0.2; cheer(0.8); });
     later(2.9, () => {
@@ -961,7 +961,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     play('click', 0.2);
     if (!why) return;
     const short = why === 'ciatu' ? cost - S.duel.you.sciatu : 0;
-    setTurn('no', why === 'ciatu' ? T(`Ci voli ${cost} ciatu · +1 ogni barra china`, `Needs ${cost} breath · +1 each time your bar fills`) : T('Aspetta ca s’inchi a barra', 'Wait for your bar to fill'),
+    setTurn('no', why === 'ciatu' ? T(`Ci voli ${cost} ciatu · +1 ogni barra china`, `Needs ${cost} breath · +1 each time your bar fills`) : T('Aspiatta ca s’inchi a barra', 'Wait for your bar to fill'),
       why === 'ciatu' ? T(short > 1 ? `Ti mancanu ${short} ciatu` : 'Ti manca ciatu', short > 1 ? `${short} breath short` : 'Out of breath') : T('Un è prontu', 'Not ready'));
     const el = why === 'ciatu' ? S.el.pips : S.el.aYou.parentElement;
     el.classList.remove('nag'); void el.offsetWidth; el.classList.add('nag');
@@ -1268,7 +1268,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the block (the owner, 8 Dec 2026): the same bar in pink while their hit winds up; its clock runs from the start (DEF.time, the first of a fight DEF.first), the Parata stat makes each tap count more
   const DEF = { time: 1.8, first: 2.6, tap: 0.08, decay: 0.12 };
   function braceUp(ev, first, then) {
-    homeShow(T('Tocca pi parari!', 'Tap to block!'));
+    homeShow(T('Tocca ppì parari!', 'Tap to block!'));
     S.el.home.className = 'sf-home wind def idle';
     const em = S.el.home.querySelectorAll('.chg em'); em[0].textContent = T('Mezzu', 'Half'); em[1].textContent = T('Paratu', 'Blocked');   // (the charge's own words go back in windUp)
     S.el.chgFill.style.transform = 'scaleX(0)'; S.el.chgPk.style.left = '0%'; S.el.chgTm.style.transform = 'scaleX(1)';
@@ -1373,7 +1373,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.phase = 'end'; paintPanel();
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : robbed ? T('Ti fìciru u Fiaimmu!', 'Ti fìciru u Fiaimmu!') :   /* the owner's words and spelling, 11 Dec 2026 */ T('Persi', 'You lost'))}</h2>
-      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : robbed ? (fermo.lost > 0 ? T('Ti futtieru i pìcciuli.', 'They took your money.') : T('Per fortuna eri al verde.', 'Lucky you were broke.')) : T('Ti finìu a panza. Nun ti costa nenti.', 'You ran out of patience. It costs you nothing.'))}</p>
+      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : robbed ? (fermo.lost > 0 ? T('Ti futtieru i pìcciuli.', 'They took your money.') : T('Per fortuna eri al verde.', 'Lucky you were broke.')) : T('Ti finìu a panza. Nun ti costa nianti.', 'You ran out of patience. It costs you nothing.'))}</p>
       ${won ? `<p class="sf-new">+€${winPay(n)} · <b>${esc(T('Picciuattu, Sciarra', 'Picciuattu, Sciarra'))}</b></p>` : robbed && fermo.lost > 0 ? `<p class="sf-new sf-robbed">−€${fermo.lost}</p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
@@ -1447,7 +1447,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.phase = 'end'; root.classList.remove('sf-fight'); paintPanel(); paintAtb(); for (const f of S.foes) f.el.int.hidden = true;
     const el = document.createElement('div'); el.className = 'sf-end';   // DRAFT lines (Cademia Siciliana check)
     el.innerHTML = `<h2>${esc(T('Sciarra annullata', 'Fight void'))}</h2>
-      <p>${esc(T(`Cosi strani râ banna ri ${S.pvp.name}: un cunta pi nuḍḍu.`, `Something was off on ${S.pvp.name}'s side: it counts for nobody.`))}</p>
+      <p>${esc(T(`Cosi strani râ banna ri ${S.pvp.name}: un cunta ppì nuḍḍu.`, `Something was off on ${S.pvp.name}'s side: it counts for nobody.`))}</p>
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
     el.querySelector('[data-do=out]').addEventListener('click', close);
@@ -1537,7 +1537,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const ring = findRing(car.x, car.z); if (!ring) { shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Ahi!', 'Ow!')); G = g; g.phase = 'go'; letGo(); return; }
     const h = heat(), want = Math.max(1, Math.min(MAX_FOES, Math.max(1 + Math.floor(h / 3), 1 + (g.mates || 0), g.fermo || 0))), gx = g.c.x, gz = g.c.z;
     pending = true;
-    shout(gx, floorY(gx, gz) + 1.9, gz, want > 1 ? T('Picciotti, tutti supra a iḍḍu!', 'Lads, get him!') : T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
+    shout(gx, floorY(gx, gz) + 1.9, gz, want > 1 ? T('Picciuatti, tutti supra a iḍḍu!', 'Lads, get him!') : T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
     setTimeout(() => {
       pending = false; pedestrians.remove(g.id); if (S || game.state !== 'play') return;
       if (g.fermo) transWord = T('Ti fìciru u Fiaimmu!', 'Ti fìciru u Fiaimmu!');   // the owner's words and spelling, 11 Dec 2026

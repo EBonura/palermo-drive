@@ -18,12 +18,12 @@ const ROAD_K = 1.45, BUMP_CD = 2.4, BUMP_DECEL = 14, DROP_T = 9, COOL = 420;   /
 const pick = a => a[(Math.random() * a.length) | 0];
 
 // ---- the words
-const CARD = [['Amunì, mi servi pi nu video! T’aspettu a Piazza Garraffello.', 'Come on, I need you for a video! I am waiting at Piazza Garraffello.'],
+const CARD = [['Amunì, mi servi ppì nu video! T’aspiattu a Piazza Garraffello.', 'Come on, I need you for a video! I am waiting at Piazza Garraffello.'],
   ['Ciao amici! Mi puaitti a girari nu video? Sugnu a Piazza Garraffello.', 'Hi friends! Will you take me to shoot a video? I am at Piazza Garraffello.']];
 const GREET = [['Ciao a tutti amici! Oggi vi puaittu a scùpriri nu postu ncantatu!', 'Hi everyone, friends! Today I take you to discover an enchanted place!'],
   ['Acchiana, ca fazzu nu video ca spacca!', 'Hop in, I am making a video that rocks!']];
 const BOARD = [['Benvenuti nta sta lapa, amici! Rumuri cumpresu!', 'Welcome to this lapa, friends! Noise included!'],
-  ['Si c’è na scossa, un fa nenti: va tuttu ntô video!', 'If there is a jolt, never mind: it all goes in the video!']];
+  ['Si c’è na scossa, un fa nianti: va tuttu ntô video!', 'If there is a jolt, never mind: it all goes in the video!']];
 const AMBIENT = [['Talìa, talìa quant’è bieḍḍa Paliaimmu! Qualità cìnema, amici!', 'Look, look how beautiful Palermo is! Cinema quality, friends!'],
   ['Mèttiti ntô quatru, un fari u cafuni!', 'Get in the frame, do not be a lout!'],
   ['Araciu, ca u telèfunu un havi u stabilizzaturi!', 'Gently, my phone has no stabiliser!'],
@@ -31,8 +31,8 @@ const AMBIENT = [['Talìa, talìa quant’è bieḍḍa Paliaimmu! Qualità cìn
 const BUMP = [['Qualità terribbili! Ripresi pessimi!', 'Terrible quality! Awful footage!'], ['Mi trima tuttu u video!', 'My whole video is shaking!'],
   ['Mizzica, ma chi guidi? Un frullaturi?!', 'Damn, what are you driving? A blender?!'], ['Accura, ca mi ruvini a ripresa!', 'Careful, you are ruining my shot!']];
 const ARRIVE = [['Eccuci, amici! Chistu è u Castello râ Zisa, in tuttu u so splennuri…', 'Here we are, friends! This is the Zisa castle, in all its splendour…'],
-  ['Aspetta… aspetta… Ma chi è sta luci?!', 'Wait… wait… What is this light?!'],
-  ['U video vinni nu schifiu! Un si vidi nenti, è tuttu scuru!', 'The video came out awful! You cannot see a thing, it is all dark!'],
+  ['Aspiatta… aspiatta… Ma chi è sta luci?!', 'Wait… wait… What is this light?!'],
+  ['U video vinni nu schifiu! Un si vidi nianti, è tuttu scuru!', 'The video came out awful! You cannot see a thing, it is all dark!'],
   ['Tuinnamu a Piazza Garraffello ca rifazzu a ripresa, amunì!', 'We go back to Piazza Garraffello and I redo the shot, come on!']];
 const AGAIN = [['Secunna ripresa, amici: ciak, si gira!', 'Second take, friends: action, rolling!'], ['Stavota a luci è bona, u sentu!', 'This time the light is good, I can feel it!']];
 const HOME = [['Perfettu! Ccà a luci è giusta, u video veni bieḍḍu!', 'Perfect! The light is right here, the video will be great!'],

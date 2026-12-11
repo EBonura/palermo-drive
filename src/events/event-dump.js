@@ -40,7 +40,7 @@ export function createDumpEvents(X, dump) {
     const R = X.ROUTES.dump[0], r = rim();
     e.phase = 'go'; e.left = e.limit; X.setPhase('go'); X.guide.path(R[2]);
     X.destBeacon.set(r.x, r.z); X.destBeacon.show(true); X.destMarker = X.addMarker(r.x, r.z, '#8a6a3a', 8, 'target');
-    hud.toast(T('Â discarica!', 'To the landfill!'), T('Pi Via Bellolampo', 'Up Via Bellolampo'));
+    hud.toast(T('Â discarica!', 'To the landfill!'), T('Ppì Via Bellolampo', 'Up Via Bellolampo'));
   }
   const label = () => DUMP_TITLE;
   function win() {   // the lapa is in the pit

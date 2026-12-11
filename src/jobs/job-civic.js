@@ -50,7 +50,7 @@ const L = {
   rider: [['Livàtivi ri mmienzu, ca passu!', 'Out of the way, I am coming through!'], ['Sciò, sciò!', 'Shoo, shoo!']],
   riderDown: [['Unn’è u me monopattinu?!', 'Where is my scooter?!']],
   escaped: [['Ah ah, un m’acchiappi cchiù!', 'Ha ha, you will never catch me now!']],
-  vigile: [['Puru tu, giuvanottu! Cincu euro ri multa.', 'You too, young man! Five euro fine.']],
+  vigile: [['Puru tu, giuvanottu! Cincu euru ri multa.', 'You too, young man! Five euro fine.']],
 };
 const TITLE = { munnizza: ['Munnizza riturnata ô mittenti', 'Rubbish returned to sender'], tripla: ['Tripla fila, tripla timpulata', 'Triple parking, triple slap'], monopattino: ['Fermata obbligatoria', 'Compulsory stop'] };
 // said on a toast when one turns up, so the "!" means something (DRAFTS)
@@ -222,7 +222,7 @@ export default function setup(X) {
     o.extra = (o.extra || 0) + 1;
     if (o.extra === 2 && !o.fined) {
       o.fined = true;   // no vigile any more (the owner, 7 Dec 2026): the people round about just tell the player off
-      hud.toast(T('Basta, abbasta!', 'Enough!'), T('Ora si tu ca esaggeri', 'Now you are the one overdoing it'), true);
+      hud.toast(T('Basta, abbasta!', 'Enough!'), T('Uara si tu ca esaggeri', 'Now you are the one overdoing it'), true);
     }
   }
   // someone of the crowd knocked over while an offence is near: the offender gets away
@@ -279,7 +279,7 @@ export default function setup(X) {
         if (o.bt >= 1) { sfx('thump', 0.7); o.bx = o.tx; o.bz = o.tz; }
       } else if (o.bt >= 1 && !o.held && o.state !== 'done') {
         bag.position.set(o.bx, groundAt(o.bx, o.bz) + 0.35, o.bz);
-        if (car.onFoot && Math.hypot(car.x - o.bx, car.z - o.bz) < 1.5) { o.held = true; sfx('rustle', 0.8); hud.toast(T('U sacchettu è tò', 'You have the bag'), T('Ora ciù porti nnarrè', 'Now take it back to him')); }
+        if (car.onFoot && Math.hypot(car.x - o.bx, car.z - o.bz) < 1.5) { o.held = true; sfx('rustle', 0.8); hud.toast(T('U sacchettu è tò', 'You have the bag'), T('Uara ciù porti nnarrè', 'Now take it back to him')); }
       }
       if (o.held && o.state !== 'done') {
         if (!car.onFoot) { o.held = false; o.bx = car.x; o.bz = car.z; }   // back in the vehicle: the bag is left on the road

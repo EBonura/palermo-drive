@@ -30,7 +30,7 @@ export const MOVES = {
   timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 5, hits: 3, target: 'all', spread: true, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
   scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 3, refill: 0.6, target: 'one', kind: 'slap' },   // a quick flick on the back of the head: the bar comes back 60% full
   taliata: { it: 'Malataliata', en: 'The stare', style: 'testa', cost: 1, dmg: 3, push: 4, target: 'one', kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
-  abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 5, target: 'all', kind: 'shout', line: ['Frischi frischi, tutti pi vuàutri!', 'Fresh, fresh, all for you lot!'] },
+  abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 5, target: 'all', kind: 'shout', line: ['Frischi frischi, tutti ppì vuàutri!', 'Fresh, fresh, all for you lot!'] },
   sfuttuta: { it: 'Pigghiata pu\' culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 7, target: 'one', kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
   clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, need: 'ride', target: 'all', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
   rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 0, heal: 6, gain: 2, target: 'self', kind: 'breath' },   // catch your breath: +6 Pacienza, +2 Sciatu (heal 8 made it unbeatable in PvP: the balance sims)
@@ -54,7 +54,7 @@ export const TYPES = {
   // two more kinds of people who fight back (joiners and the second and third foe of a street fight are one of the three at random)
   vucciaru: {   // shown as Tasciu (the owner, 8 Dec 2026: "vucciaru" is not Sicilian); the key stays for saves and links
     it: 'Tasciu', en: 'Lout', the: ['U tasciu', 'The lout'], variants: ['vendor', 'coppola'], style: 'vuci', pac: 24, atb: 3.3, cycle: ['vuciata', 'sfuttuta', 'vuciata', 'timpuluni'],
-    hello: ['Ora t’u fazzu sentiri iu!', 'Now you’ll hear me!'], won: ['Zittu e camina!', 'Hush and walk on!'], lost: ['Mi passò a vuci…', 'I lost my voice…'],
+    hello: ['Uara t’u fazzu sentiri iu!', 'Now you’ll hear me!'], won: ['Zittu e camina!', 'Hush and walk on!'], lost: ['Mi passò a vuci…', 'I lost my voice…'],
   },
   spertu: {   // shown as Spiertu, the Palermitan vowel (the owner, 8 Dec 2026)
     it: 'Spiertu', en: 'Wise guy', the: ['U spiertu', 'The wise guy'], variants: ['teen', 'skinny'], style: 'testa', pac: 22, atb: 2.9, cycle: ['taliata', 'buaffa', 'sfuttuta'],

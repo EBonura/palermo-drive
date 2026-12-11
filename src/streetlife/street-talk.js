@@ -6,17 +6,17 @@
 const L = {
   nonna: {
     hi: [['Bongiornu, figghiu miu!', 'Ou, bieḍḍu ri nonna!'], ['Bonasira, figghiu miu!', 'Ou, bieḍḍu ri nonna!']],
-    chat: ['Manciasti? Sì siccu siccu.', 'Unni stai jennu accussì ri cuirsa?', 'Statti accuoitu cu sti màchini.', 'Salutami a to matri.', 'Ai tiempi mia ccà c’eranu sulu carrozzi.', 'T’ha maritari, ah! Chi aspietti?'],
+    chat: ['Manciasti? Sì siccu siccu.', 'Unni stai jennu accussì ri cuirsa?', 'Statti accuoitu cu sti màchini.', 'Salutami a tò matri.', 'Ai tiempi mia ccà c’eranu sulu carrozzi.', 'T’ha maritari, ah! Chi aspiatti?'],
     bye: ['Statti bbuonu, figghiu miu.', 'Amunì, un fari tardu.'],
   },
   nonno: {
     hi: [['Bongiornu, picciuattu.', 'Salutamu.'], ['Bonasira, picciuattu.', 'Salutamu.']],
     chat: ['Sta città un cancia mai.', 'Picciuattu, un ti fidari ri nuḍḍu.', 'Ai tiempi mia u Paliaimmu jucava â Favorita e iu c’era sempri.', 'Viri ca a pinsioni un abbasta mai.', 'Un c’è cchiù rispiettu, un c’è.'],
-    bye: ['Salutamu.', 'Amunì, ca mi aspietta me muglieri.'],
+    bye: ['Salutamu.', 'Amunì, ca mi aspiatta me muglieri.'],
   },
   vendor: {
     hi: [['Bieḍḍu, talìa ccà!', 'Chi ti sièivi?'], ['Bieḍḍu, talìa ccà!', 'Chi ti sièivi?']],
-    chat: ['Assaggia, assaggia, un custa nianti!', 'Pi tia fazzu un prezzu spiciali.', 'Tutta robba frisca ri stamatina!', 'Talìa chi bieḍḍa mircanzìa!'],
+    chat: ['Assaggia, assaggia, un custa nianti!', 'Ppì tia fazzu un prezzu spiciali.', 'Tutta robba frisca ri stamatina!', 'Talìa chi bieḍḍa mircanzìa!'],
     bye: ['Amunì, a prossima vota accatti!', 'Salutamu, e tuinna!'],
   },
   kid: {
@@ -27,7 +27,7 @@ const L = {
   young: {
     hi: [['Ou, chi si rici?', 'Tuttu a postu?'], ['Ou, chi si rici?', 'Bonasira!']],
     chat: ['Unni si va stasira?', 'Talìa stu vìdeo, talìa.', 'Ma chi è stu trafficu oggi?', 'Hai na sicaretta?'],
-    bye: ['Amunì, ni viremu.', 'Ciau, frà.'],
+    bye: ['Amunì, nni viremu.', 'Ciau, frà.'],
   },
   tourist: {
     hi: [['Excuse me!', 'Scusi!'], ['Excuse me!', 'Buonasera!']],

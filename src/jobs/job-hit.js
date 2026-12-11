@@ -34,7 +34,7 @@ export default function setup(X) {
     return { slot, instant: true, ped: 'tuta', col: '#ff5a4a', tag: T('Travagghieḍḍu', 'Job'), pay, who: 'Nino',
       line: T(`Pigghia ri piattu ${n} cristiani nta ${secs} sicunni. Nianti dumanni.`, `Knock ${n} people over in ${secs} seconds. No questions.`),
       note: T('si ci a fai', 'if you make it'),
-      where: T('uora uora', 'right now'),
+      where: T('uara uara', 'right now'),
       drop: () => { job = null; } };
   });
 

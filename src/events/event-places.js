@@ -117,7 +117,7 @@ export const FARE_SPOTS = [
   { id: 'cala', kind: 'tourist', title: 'Scinneru râ barca', name: 'La Cala', lat: 38.1203, lon: 13.3676, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'stz', kind: 'tourist', title: 'Arancina o arancinu?', name: 'Stazione Centrale', lat: 38.1092, lon: 13.3655, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'tx-poli', kind: 'taxi', title: 'U spettàculu accumincia', name: 'Politeama', lat: 38.1247846, lon: 13.3559943, src: 'src/main.js SPOTS' },
-  { id: 'tx-notar', kind: 'taxi', title: 'U trenu un aspetta', name: 'Stazione Notarbartolo', lat: 38.1315626, lon: 13.3408256, src: 'src/main.js SPOTS' },
+  { id: 'tx-notar', kind: 'taxi', title: 'U trenu un aspiatta', name: 'Stazione Notarbartolo', lat: 38.1315626, lon: 13.3408256, src: 'src/main.js SPOTS' },
   { id: 'tx-lib', kind: 'taxi', title: 'Trenta buorsi', ped: 'shopper', name: 'Via della Libertà', lat: 38.1387821, lon: 13.3465045, src: 'src/main.js SPOTS' },
   { id: 'tx-fiera', kind: 'taxi', title: 'Un ci u rìssiru', name: 'Fiera del Mediterraneo', lat: 38.1445037, lon: 13.356549, src: 'src/main.js SPOTS' },
   { id: 'tx-mondello', kind: 'taxi', title: 'U custumi sutta a giacca', ped: 'suit', name: 'Mondello', lat: 38.2077898, lon: 13.3266288, src: 'src/main.js SPOTS' },

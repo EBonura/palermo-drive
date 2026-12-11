@@ -11,7 +11,7 @@ const SEEN_R = 25;                  // metres: someone must be this close to see
 const GAP = 2, CAP = 6, WINDOW = 60;   // one payout every 2 s at most, 6 in any minute
 // base pay in euro at Style 0, before the Style factor; a good drift near people at Style 1 is about a tenth of an ordinary fare
 const BASE = { drift: 2, wheels: 2.5, jump: 3, miss: 1.5 };
-const LINE = { drift: ['Talìa chi stili! Sciḍḍicata', 'What style! Drift'], wheels: ['Talìa chi stili! Supra dui ruoti', 'What style! Two wheels'], jump: ['Talìa chi stili! Zumpu', 'What style! Jump'], miss: ['Talìa chi stili! Pi nu pilu', 'What style! Close call'] };
+const LINE = { drift: ['Talìa chi stili! Sciḍḍicata', 'What style! Drift'], wheels: ['Talìa chi stili! Su’ ru ruati', 'What style! Two wheels'], jump: ['Talìa chi stili! Zumpu', 'What style! Jump'], miss: ['Talìa chi stili! Ppì nu pilu', 'What style! Close call'] };
 
 export function createShowOff(X) {
   const { car, pedestrians, traffic, toast, eur, speed, T } = X;

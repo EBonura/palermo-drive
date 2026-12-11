@@ -14,7 +14,7 @@ export const PHRASES = [
   'vie’ camina cu mmia',
   'minchia chi ssì llariu',
   'grazzi curò',
-  'ni viremu!',
+  'nni viremu!',
   'chi bieḍḍa jurnata!',
   'runni minchia vai?',
   'ammuninni!',

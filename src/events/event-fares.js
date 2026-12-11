@@ -123,7 +123,7 @@ export function createFares(X) {
     f.driftAcc = (car.drift > 0.55 && sp > 7) ? (f.driftAcc || 0) + dt : Math.max(0, (f.driftAcc || 0) - dt * 2);
     if (f.driftAcc >= 1) { f.driftAcc = 0; tip(1.5, T('Sciḍḍicata!', 'Drift!')); if (Math.random() < 0.5) { tline('drift'); dline('drift'); } }
     f.wheelAcc = (car.tip > 0.55 && sp > 7) ? (f.wheelAcc || 0) + dt : 0;
-    if (f.wheelAcc >= 0.6 && ev.wheels <= 0) { ev.wheels = 3; f.wheelAcc = 0; tip(2, T('Supra ru ruati!', 'Two wheels!')); tline('wheels'); dline('wheels'); }
+    if (f.wheelAcc >= 0.6 && ev.wheels <= 0) { ev.wheels = 3; f.wheelAcc = 0; tip(2, T('Su’ ru ruati!', 'Two wheels!')); tline('wheels'); dline('wheels'); }
     f.speedAcc = sp > 21 ? (f.speedAcc || 0) + dt : 0;
     if (f.speedAcc >= 4) { f.speedAcc = 0; tip(1, T('Pidali a tavuliatta', 'Pedal to the metal')); if (ev.fast <= 0) { ev.fast = 20; tline('fast'); dline('fast'); } }
     if (sp > 8 && ev.miss <= 0) {
@@ -212,7 +212,7 @@ export function createFares(X) {
         target: f.dest, ledger: [T('Cuoissa ', 'Fare ') + eur(f.base + f.tips), T('Ncassu ', 'Total ') + eur(X.earned())] });
       X.aim(f.dest.x, f.dest.z, true);
     } else if (f.phase === 'board') { hud.set({ label: f.slot.title || T('Acchianamu', 'Boarding'), title: f.dest.name, sub: '', time: '', frac: null, target: null }); X.aim(0, 0, false); }
-    else { hud.set({ label: f.slot.title || T('Ni viriamu', 'Goodbye'), title: f.dest.name, sub: '', time: '', frac: null, target: null }); X.aim(0, 0, false); }
+    else { hud.set({ label: f.slot.title || T('Nni viriamu', 'Goodbye'), title: f.dest.name, sub: '', time: '', frac: null, target: null }); X.aim(0, 0, false); }
   }
 
   function stop(why) {

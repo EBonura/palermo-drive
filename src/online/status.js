@@ -12,14 +12,14 @@ const DAY_MS = 86400000;    // a daily reason (quota, budget) stands until 00:00
 // ---------- the words ----------
 // PALERMITAN: the owner's own spelling, drafts to be corrected by him, one constant per line. {time} is the local time of 00:00 UTC, as HH:MM.
 const IT_PILL_FULL = 'Online chinu';
-const IT_PILL_DONE = 'Online finutu pi oggi';
+const IT_PILL_DONE = 'Online finutu ppì oggi';
 const IT_PILL_OFF = 'Online un funziona';
-const IT_FULL = 'Ora siemu truappu online. Riprovu iu tra picca, tu intantu joca.';
-const IT_DONE = 'Pi oggi l’online finìu: u server è aggratis e i gettoni finieru. Tuinna doppu i {time}. Intantu joca sulu.';
-const IT_OFF = 'L’online ora un funziona. Riprovu iu, tu intantu joca.';
+const IT_FULL = 'Uara siemu truappu online. Riprovu iu tra picca, tu intantu joca.';
+const IT_DONE = 'Ppì oggi l’online finìu: u server è aggratis e i gettoni finieru. Tuinna doppu i {time}. Intantu joca sulu.';
+const IT_OFF = 'L’online uara un funziona. Riprovu iu, tu intantu joca.';
 const IT_BACK = 'L’online tuinnàu!';
 // not in the owner's list: composed from his words for the case where only THIS player's address has used its share (the pill is the same as for the day being over)
-const IT_BUDGET = 'Pi oggi i to’ gettoni finieru. Tuinna doppu i {time}. Intantu joca sulu.';
+const IT_BUDGET = 'Ppì oggi i tò gettoni finieru. Tuinna doppu i {time}. Intantu joca sulu.';
 // ENGLISH
 const EN_PILL_FULL = 'Online full';
 const EN_PILL_DONE = 'Online done for today';

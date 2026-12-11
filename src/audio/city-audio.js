@@ -219,7 +219,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
     garage.tickSale(dt);
     for (const E of traffic.arrotini) {
       if (!E.on || !E.v || E.v.dead || (E.x - car.x) ** 2 + (E.z - car.z) ** 2 > ARR_FOUND * ARR_FOUND) continue;
-      if (garage.startSale()) { const it = getLang() === 'it'; dispatchEvent(new CustomEvent('pd-toast', { detail: { text: it ? 'Truvasti l’arrotino!' : 'You found the arrotino!', sub: it ? 'Quarchi cosa nta u Garage a mità prezzu pi 5 minuti' : 'A few things in the Garage at half price for 5 minutes', ms: 6000 } })); }
+      if (garage.startSale()) { const it = getLang() === 'it'; dispatchEvent(new CustomEvent('pd-toast', { detail: { text: it ? 'Truvasti l’arrotino!' : 'You found the arrotino!', sub: it ? 'Quarchi cosa nta u Garage a mità prezzu ppì 5 minuti' : 'A few things in the Garage at half price for 5 minutes', ms: 6000 } })); }
     }
   }
 

@@ -36,7 +36,25 @@ More found on 5 Dec: pàittiri, lìbbira, Ùrtimu, talìati, màchini. "You are"
 - Stressed vowels break: truappu, nuavu, vuata, sienza, biaddu.
 - r before a consonant becomes i: puaitta, quaittiari, saibbatu.
 - d often becomes r: ri, râ, rû, rintra, rici.
-- "Two" is **dui**, never rui: Cademia keeps the D of Latin DUO (page 14) and the game already says dui ri novembri, dui euru, supra dui ruoti. (5 Dec 2026)
+- "Two" is **dui** (dui ri novembri, dui euru), except in the owner's own line **Su’ ru ruati** (11 Dec 2026), which stays as he wrote it.
+
+## Words the owner settled on 11 Dec 2026 (one form for the whole game)
+
+| Word | Write | Not |
+| --- | --- | --- |
+| nothing | nianti | nenti |
+| euro | euru | euro |
+| your | tò | to |
+| for | ppì | pi |
+| boys | picciuatti | picciotti |
+| me, after a preposition | mmia (cu mmia, a mmia) | mia |
+| us, of it | nni | ni |
+| now | uara | ora, uora |
+| to wait, stressed forms | aspiatta, aspiattu | aspetta, aspietta |
+| neighbourhood | quaittiari | quarteri, quaitteri |
+| the Festino | Fistinu | Festino, Festinu |
+
+The contracted forms of ppì stay as they are (pû, pâ, pî). Unstressed forms of the verb to wait keep the i (aspittari, aspittannu). "On foot" is not settled yet.
 - "un" for "not" (not nun); iu; cchiù; siemu; nuavutri; vuavutri; vuai; araciu; picca; tuinnari (never turnari); grazzi; fuaissi; viaru; Shumaiker; cucì.
 - Contracted articles with the circumflex: pâ, pû, câ, cû, ô, ntô, râ, rû.
 - The owner settled these on 7 Dec 2026: râ (not ra), rû (not ru), pû (not pu') whenever they mean "of the", "from the" or "for the"; ra with no article stays plain: ra ccà, ra sèculi, ra l’una. ḍḍa banna (over there).
