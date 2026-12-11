@@ -537,7 +537,10 @@ const pedestrian = (() => {
   sprite.name = 'player-on-foot';
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.28, 14), new THREE.MeshBasicMaterial({ color: 0x17151a, transparent: true, opacity: 0.25, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.025; shadow.visible = false; shadow.renderOrder = 1; scene.add(shadow);
-  return { sprite, shadow, uv, t: 0, cell: -1, flip: null, ready: false };
+  // the outline shadow: the sprite's own quad and cell (the same geometry, so the same frame) laid on the ground away from the sun, as the crowd's are (src/streetlife/pedestrians.js SIL); the blob stays for the shade
+  const sil = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: mat.map, color: 0x0d0a0f, transparent: true, opacity: 0.55, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+  sil.matrixAutoUpdate = false; sil.frustumCulled = false; sil.visible = false; sil.renderOrder = 1; sil.name = 'player-on-foot-shadow'; scene.add(sil);
+  return { sprite, shadow, sil, silOn: new URLSearchParams(location.search).get('pedshadow') !== 'blob', uv, t: 0, cell: -1, flip: null, ready: false };
 })();
 // getting in and out is a little hop (the owner, 7 Dec 2026: "the going inside or outside of the vehicle is jarring, we should have the sprite hop in or out"): out, the sprite
 // springs from the vehicle's side to where you land; in, it springs from where you stood into the vehicle and is gone the moment it is inside (the vehicle's own seated sprite takes over)
@@ -584,7 +587,7 @@ function setOnFoot(on) {
   }
   vehicle.setVehicleVisible(true);
   pedestrian.sprite.visible = (on || !!hop) && pedestrian.ready;
-  pedestrian.shadow.visible = on;
+  pedestrian.shadow.visible = on; if (!on) pedestrian.sil.visible = false;
   pedestrian.sprite.scale.setScalar(1);
   if (on) driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; driver.ensureSlapSprite(); }).catch(e => console.warn('[player] sprite composition failed', e));
   slap.cancel();
@@ -1349,6 +1352,14 @@ function frame(now) {
     }
     pedestrian.sprite.rotation.y = a;
     pedestrian.sprite.rotation.z = brawl.stunned()?.lean || shoved()?.lean || sfida?.lean() || 0;   // knocked sideways by a slap
+    {   // in the sun the outline, in the shade the blob (asked of the crowd, which knows the walls and the sun)
+      const S = pedestrian.silOn && pedestrian.sprite.visible && sk < 0.5 ? pedestrians.sunAt?.(car.x, car.z) : null, on = !!S && S.sun > 0, sl = pedestrian.sil;
+      sl.visible = on; if (on) pedestrian.shadow.visible = false;
+      if (on) {
+        let ax = S.hz, az = -S.hx; if ((camera.position.z - car.z) * ax - (camera.position.x - car.x) * az < 0) { ax = -ax; az = -az; }   // across the sun's way, the same hand as the picture on screen
+        sl.material.map = map; sl.matrix.set(ax, -S.hx * S.len, 0, car.x, 0, 0, 1, floorY + 0.03, az, -S.hz * S.len, 0, car.z, 0, 0, 0, 1); sl.matrixWorldNeedsUpdate = true;
+      }
+    }
     if (hop && hop.mode === 'out') {   // from the vehicle's side to the feet: the offset shrinks to nothing along a little arc
       if (pedestrian.sprite.visible) hop.t += game.state === 'pause' ? 0 : dt;   // the first time out the sprite is still being put together: the hop waits for it
       const k = Math.min(1, hop.t / HOP_T), e = 1 - (1 - k) * (1 - k), p = pedestrian.sprite.position;

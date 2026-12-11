@@ -491,7 +491,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function makeArena(x, z, a, sx, sz) {
     const A = art(), g = new THREE.Group(), y0 = floorY(x, z), ux = Math.sin(a), uz = Math.cos(a);
     const at = (ang, r) => { const dx = ux * Math.cos(ang) + sx * Math.sin(ang), dz = uz * Math.cos(ang) + sz * Math.sin(ang); return [x + dx * r, z + dz * r]; };   // ang 0 = toward the opponent's side, +PI/2 = toward the camera
-    const flat = (geo, mat, h) => { geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, mat); m.position.set(x, y0 + h, z); m.renderOrder = 1; g.add(m); return m; };
+    const flat = (geo, mat, h) => { geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, mat); m.position.set(x, y0 + h, z); g.add(m); return m; };   // (drawn before the people's shadows, renderOrder 1, which lie on it)
     flat(new THREE.CircleGeometry(RING_R + 0.6, 48), new THREE.MeshBasicMaterial({ map: A.floor, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), 0.03);
     const chalk = new THREE.MeshBasicMaterial({ color: 0xf4efe6, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     flat(new THREE.RingGeometry(RING_R - 0.09, RING_R + 0.09, 72), chalk, 0.04);
@@ -938,7 +938,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
     for (let k = 0; k < n; k++) if (!spawnFoe(k, variants ? variants[k] : k === 0 ? variant : null, false)) { if (!k) { S = null; return false; } S.duel.foes.length = S.foes.length; break; }
     S.target = S.foes[0];
-    if (pvp?.look) { const f0 = S.foes[0]; S.rival = createRivalSprite({ scene, camera, look: pvp.look, onReady: () => { if (f0.c) f0.c.size = 0; } }); }   // their own Autista over the street person, who is drawn at size 0 from then on (src/sciarra/rival-sprite.js)
+    if (pvp?.look || (!pvp && new URLSearchParams(location.search).has('sfidarival'))) { const f0 = S.foes[0];   // (?sfidarival: the test ring's opponent drawn as a player's Autista, the plain one, to look at the rival's picture and shadow alone)
+  S.rival = createRivalSprite({ scene, camera, look: pvp?.look, sunAt: pedestrians.sunAt, onReady: () => { if (f0.c) f0.c.size = 0; } }); }   // their own Autista over the street person, who is drawn at size 0 from then on (src/sciarra/rival-sprite.js)
     if (pvp) pvpSend([PVP.PAC, u8(S.duel.you.pac), u8(S.duel.you.max)]);   // what I can take, with my stats and the Santuzza's blessing
     car.x = S.you.x; car.z = S.you.z; car.vx = car.vz = car.vf = 0; car.th = Math.atan2(ux, uz);
     S.unclear = []; clearRing();   // the parked cars and scooters in the ring's whole space go for the fight (props.js clearVehicles), back in close()

@@ -578,13 +578,17 @@ export function createPedestrians(env) {
   const sprites = new THREE.Mesh(mkGeo(), spriteMat); sprites.frustumCulled = false; sprites.renderOrder = 2; sprites.name = 'crowd'; scene.add(sprites);   // the four crowd meshes are named for the measuring tools (src/diag/bench.js hides the crowd by it)
   sprites.onBeforeRender = r => { rendererRef = r; };
   // soft blob shadow lying on the ground, pushed away from the sun
-  const shadowUniforms = { uSunDir: { value: new THREE.Vector2(0.92, -0.38) }, uT: { value: 0 } };
+  // SIL: the shadow of somebody standing in the sun is their own picture laid on the ground away from the sun (the sprite's cell, read for its outline only), as long as the sun is low; in a
+  // wall's shade, lying down or in the water it is the blob (or the ripples) as before. The same quad and the same instance buffers either way: no new draw, no new texture, nothing prepared.
+  // ?pedshadow=blob keeps the blob for everybody, for comparing.
+  const SIL = params.get('pedshadow') !== 'blob';
+  const shadowUniforms = { uSunDir: { value: new THREE.Vector2(0.92, -0.38) }, uT: { value: 0 }, uSunLen: { value: 1.5 }, mapFar: { value: null }, mapNear: { value: null }, uFarSz: { value: farSz }, uNearSz: { value: new THREE.Vector2(atlas.nearW, atlas.nearH) }, uPx: { value: PX } };
   const shadowMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, shadowUniforms]),
     vertexShader: `
-      attribute vec3 iPos; attribute vec4 iA; attribute vec4 iB; uniform vec2 uSunDir;
-      varying vec2 vP; varying float vA; varying float vRip; varying float vPh;
+      attribute vec3 iPos; attribute vec4 iA; attribute vec4 iB; uniform vec2 uSunDir; uniform float uSunLen; uniform vec2 uFarSz; uniform vec2 uNearSz; uniform float uPx;
+      varying vec2 vP; varying float vA; varying float vRip; varying float vPh; varying vec2 vUvF; varying vec2 vUvN; varying float vNear; varying float vSil;
       #ifdef CLOUD_SH
       ${CLOUD_GLSL}
       #endif
@@ -592,7 +596,28 @@ export function createPedestrians(env) {
       void main() {
         vec2 q = vec2(position.x * 2.0, position.y * 2.0 - 1.0);
         vec3 wp;
-        vRip = 0.0; vPh = 0.0;
+        vRip = 0.0; vPh = 0.0; vSil = 0.0; vNear = 0.0; vUvF = vUvN = vec2(0.0);
+        float sunS = iB.y;
+        #ifdef CLOUD_SH
+        if (uCloudL.z > 0.0) sunS *= cloudSun(iPos);
+        #endif
+        #ifdef SIL
+        if (iB.w >= -1.0 && iA.w == 0.0 && sunS > 0.3) {
+          // the sprite's own quad, its height laid along the ground away from the sun and its width across that (not along the camera's right: seen down the sun's way the picture would be a line)
+          vec2 along = uSunDir, across = vec2(-uSunDir.y, uSunDir.x), tc = cameraPosition.xz - iPos.xz;
+          if (dot(vec2(tc.y, -tc.x), across) < 0.0) across = -across;   // the same hand as the picture on screen
+          float w = position.x * ${CELL_W}.0 * uPx * iA.z, h = (position.y * ${CELL_H}.0 - ${GROUND}.0) * uPx * iA.z;
+          vec2 off = across * w + along * h * uSunLen;
+          wp = vec3(iPos.x + off.x, iPos.y + 0.03, iPos.z + off.y);
+          float code = iA.x, near = step(8192.0, code); code -= near * 8192.0; float mir = step(4096.0, code); code -= mir * 4096.0;
+          float ux = mix(uv.x, 1.0 - uv.x, mir);
+          vUvF = (vec2(code, iA.y) + vec2(ux * ${CELL_W}.0, (1.0 - uv.y) * ${CELL_H}.0)) / uFarSz;
+          vUvN = (vec2(code, iA.y) + vec2(ux * ${CELL_W * 3}.0, (1.0 - uv.y) * ${CELL_H * 3}.0)) / uNearSz;
+          vNear = near; vSil = 1.0;
+          vA = iB.x * 0.55 * smoothstep(0.3, 0.7, sunS) * (1.0 - 0.35 * position.y);   // a little lighter towards the head
+          if (iB.w > 0.0 && position.y < iB.w) vA = 0.0;   // legs that are not drawn cast nothing
+        } else
+        #endif
         if (iB.w < -1.0) {
           // a bather (iB.w below -1, see the sprite shader): a ring of ripples on the water instead of a shadow, iB.z metres wide, at iPos.y, the level of the sea
           vec2 off = vec2(q.y, q.x) * iB.z * 0.9;   // (swapped, so the ring faces up like the shadow does)
@@ -607,6 +632,9 @@ export function createPedestrians(env) {
           if (uCloudL.z > 0.0) sun *= cloudSun(iPos);   // a cloud takes the sun away: the shadow goes soft like the one under a wall
           #endif
           vA = iB.x * mix(0.14, 0.5, sun) * (iA.w == 0.0 ? 1.0 : 0.6);
+          #ifdef SIL
+          if (iA.w == 0.0) vA = iB.x * 0.14 * (1.0 - smoothstep(0.0, 0.3, sunS));   // standing: the blob is for the shade, and fades to nothing where the outline takes over
+          #endif
         }
         vP = q;
         vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
@@ -614,10 +642,17 @@ export function createPedestrians(env) {
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform float uT;
-      varying vec2 vP; varying float vA; varying float vRip; varying float vPh;
+      uniform float uT; uniform sampler2D mapFar; uniform sampler2D mapNear;
+      varying vec2 vP; varying float vA; varying float vRip; varying float vPh; varying vec2 vUvF; varying vec2 vUvN; varying float vNear; varying float vSil;
       #include <fog_pars_fragment>
       void main() {
+        if (vSil > 0.5) {
+          float a = vNear > 0.5 ? texture2D(mapNear, vUvN).a : texture2D(mapFar, vUvF).a;
+          if (a < 0.4 || vA <= 0.0) discard;
+          gl_FragColor = vec4(0.05, 0.04, 0.06, vA);
+          #include <fog_fragment>
+          return;
+        }
         float d = dot(vP, vP); if (d > 1.0) discard;
         if (vRip > 0.5) {
           float r = sqrt(d), k = fract(r * 1.7 - uT * 0.45 + vPh), ring = smoothstep(0.0, 0.08, k) * (1.0 - smoothstep(0.12, 0.34, k));
@@ -627,6 +662,8 @@ export function createPedestrians(env) {
       }`,
   });
   if (CLOUD_SHADOWS) { shadowMat.defines.CLOUD_SH = 1; Object.assign(shadowMat.uniforms, CLOUD_U); }
+  if (SIL) shadowMat.defines.SIL = 1;
+  shadowMat.uniforms.mapFar.value = atlas.far; shadowMat.uniforms.mapNear.value = atlas.near; shadowMat.uniforms.uFarSz.value = farSz;   // (merge cloned them, as for the sprites)
   const shadows = new THREE.Mesh(mkGeo(), shadowMat); shadows.frustumCulled = false; shadows.renderOrder = 1; shadows.name = 'crowd_shadows'; scene.add(shadows);
 
   // ======================================================================== simulation state
@@ -692,7 +729,8 @@ export function createPedestrians(env) {
     const dx = sunLight.position.x - sunLight.target.position.x, dy = sunLight.position.y - sunLight.target.position.y, dz = sunLight.position.z - sunLight.target.position.z;
     const l = hyp2(dx, dz); if (l < 1e-3 || dy <= 0) return;
     sunH = [dx / l, dz / l]; sunTan = dy / l;
-    shadowUniforms.uSunDir.value.set(-sunH[0], -sunH[1]);
+    shadowMat.uniforms.uSunDir.value.set(-sunH[0], -sunH[1]);   // (the material's own copy: UniformsUtils.merge cloned the vector, so setting shadowUniforms' moved nothing and the blobs always lay the same way)
+    shadowMat.uniforms.uSunLen.value = Math.min(2.6, 1 / sunTan);   // how long a shadow is for the height that casts it; a low sun stops at 2.6 (a very long outline runs across the whole street)
   };
   const segHit = s => {
     // ray from (rx,rz) along sunH for rl metres against wall segment s
@@ -2079,8 +2117,8 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
-  if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites }; }
+  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };
+  if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites, shadowMat, shadows, sShadows }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police/police.js, src/traffic/gags.js) use this API
   return api;
 }
