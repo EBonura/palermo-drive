@@ -69,7 +69,7 @@ function mats() {
   wall('apWhite', '#e6e3da', '#f3f1ea'); wall('apOchre', '#d6c9a3', '#ece4cc'); wall('apGreen', '#8d9b8b', '#c9d0c4');
   defMat('apRib', 64, 64, [3.4, 3.4], (g, w, h) => { g.fillStyle = '#8c7f6e'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 300, 2, 8240, ['rgba(60,50,40,0.2)', 'rgba(200,190,170,0.15)']); g.fillStyle = 'rgba(50,40,32,0.5)'; g.fillRect(0, 0, w, 3); g.fillStyle = 'rgba(235,225,205,0.25)'; g.fillRect(0, 3, w, 2); });
   defMat('apRoofG', 64, 64, [3.4, 3.4], (g, w, h) => { g.fillStyle = '#6f8672'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 300, 2, 8241, ['rgba(30,50,35,0.2)', 'rgba(190,210,190,0.15)']); g.fillStyle = 'rgba(30,45,35,0.45)'; g.fillRect(0, 0, w, 2); });
-  defMat('apDoor', 64, 64, [1, 1], (g, w, h) => { g.fillStyle = '#7a8279'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(30,35,30,0.4)'; for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 2, h); g.fillStyle = 'rgba(30,35,30,0.45)'; g.fillRect(0, h * 0.5, w, 2); }, { side: THREE.DoubleSide });
+  defMat('hgDoor', 64, 64, [1, 1], (g, w, h) => { g.fillStyle = '#7a8279'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(30,35,30,0.4)'; for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 2, h); g.fillStyle = 'rgba(30,35,30,0.45)'; g.fillRect(0, h * 0.5, w, 2); }, { side: THREE.DoubleSide });
   defMat('apFence', 64, 64, [3, 2.4], (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = '#7d8286'; g.lineWidth = 1.2; for (let k = -4; k < 5; k++) { g.beginPath(); g.moveTo(k * 16, 0); g.lineTo(k * 16 + 64, h); g.stroke(); g.beginPath(); g.moveTo(k * 16 + 64, 0); g.lineTo(k * 16, h); g.stroke(); } g.fillStyle = '#5c6165'; g.fillRect(0, 0, 3, h); g.fillRect(0, 0, w, 2); },
     { alphaTest: 0.4, side: THREE.DoubleSide, noShadow: true });
   const digits = (key, txt) => defMat(key, 64, 128, [1, 1], (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#f2f2ec'; g.font = 'bold 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(w / 2, h / 2); g.scale(1, 1.35); g.fillText(txt, 0, 0); g.restore(); },
@@ -236,7 +236,7 @@ function barrel(b, o) {
   const world = rows.map(r => r.map(p => { const v = new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(M2); return [v.x, v.y, v.z]; }));
   gridMesh(o.roof, world, (i, j) => [j / N * (PI * (W + rise) / 2) / 3.4, i * L / 3.4], { c: '#ffffff', noao: true, flip: true });
   for (const z of [-L / 2, L / 2]) { const sh = new THREE.Shape(); sh.absellipse(0, 0, W / 2, rise, 0, PI, false); sh.lineTo(W / 2, 0); extrude(wall, sh, 0.3, { M, p: [0, hw, z - (z > 0 ? 0 : 0.3)], c: o.c }); }
-  panel('apDoor', W * 0.82, hw * 0.92, { M, p: [0, 0, L / 2 + 0.34], noao: true, uvk: [1, 1] });   // the big door at the front, facing along the long axis
+  panel('hgDoor', W * 0.82, hw * 0.92, { M, p: [0, 0, L / 2 + 0.34], noao: true, uvk: [1, 1] });   // the big door at the front, facing along the long axis
   bx('flat', M, -W / 2 - 0.1, W / 2 + 0.1, hw - 0.1, hw + 0.15, -L / 2 - 0.35, L / 2 + 0.35, { c: '#cfcac0', noao: true });
   return { top: y + H, P, y };
 }
