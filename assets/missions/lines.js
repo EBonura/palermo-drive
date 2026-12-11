@@ -314,7 +314,7 @@ export const FAVORITA = {
       ['Ecco, ecco, grazzi. Teni, e un diri nianti a nuḍḍu!', 'Here, here, thanks. Keep it, and tell nobody! (?)'],
       ['Ti pregu, ti pregu: un lu diri a nuḍḍu. Iu ccà un ci sugnu mai statu. Mai.', 'I beg you: tell nobody. I was never here. Never. (?)'],
     ],
-    fail: [['Un fa nianti, m’addummannu a casa... a pedi... câ cuscienza.', 'Never mind, I will go home... on foot... with my conscience. (?)']],
+    fail: [['Un fa nianti, m’addummannu a casa... a piari... câ cuscienza.', 'Never mind, I will go home... on foot... with my conscience. (?)']],
     // the answer to the glam folk who greet him by name
     caught: [['Bonasira... un... un ci canusciu, signurina.', 'Good evening... I do not... I do not know you, miss. (?)']],
   },
@@ -373,7 +373,7 @@ export const NIGHT_CLIENTS = {
         ['Ecco, ecco. Teni, e... vabbè u sai: nuḍḍu sapi nianti.', 'Here, here. Keep it, and... well, you know: nobody knows anything.'],
         ['Grazzi, amicu. Tu un m’ha vistu. Mai.', 'Thanks, friend. You did not see me. Never.'],
       ],
-      fail: [['Un fa nianti, ci vaju a pedi... cû cappeḍḍu ’n testa.', 'Never mind, I will go on foot... with my hat on.']],
+      fail: [['Un fa nianti, ci vaju a piari... cû cappeḍḍu ’n testa.', 'Never mind, I will go on foot... with my hat on.']],
     },
     driver: {
       board: [['Tranquillu, cumpari. Via Lincoln, certu. Ppì... a cosa.', 'Relax, pal. Via Lincoln, of course. For... the thing.']],
@@ -414,7 +414,7 @@ export const NIGHT_CLIENTS = {
         ['Ecco, ecco: grazzi. Teni, e vabbè u sai: muto.', 'Here, here: thanks. Keep it, and well, you know: mum.'],
         ['Mi raccumannu: nuḍḍu sapi nianti. Salùtami... vabbè u sai.', 'Please: nobody knows anything. Say hello for me to... well, you know.'],
       ],
-      fail: [['Un fa nianti, ci vaju a pedi... cê cannola ’n manu.', 'Never mind, I will go on foot... with the cannoli in my hand.']],
+      fail: [['Un fa nianti, ci vaju a piari... cê cannola ’n manu.', 'Never mind, I will go on foot... with the cannoli in my hand.']],
     },
     driver: {
       board: [['Via Bandiera, vabbè u sai. Iu sugnu cieco e surdu.', 'Via Bandiera, well, you know. I am blind and deaf.'], ['Nni Nicoletta a Trimmutura? Cumpari, chiḍḍa un c’è cchiù ri na vita.', 'To Nicoletta a Trimmutura’s? Pal, she has been gone for a lifetime.']],
@@ -470,7 +470,7 @@ export const NIGHT_CLIENTS = {
         ['Grazzi. Va beni, trasu. Tu aspiatta ccà. O veni cu mmia? Accumpàgnami, va.', 'Thanks. Fine, I am going in. You wait here. Or come with me? Come with me, go on.'],
         ['Teni i pìcciuli. Sugnu calmu, talìa: mi trema sulu a facci.', 'Keep the money. I am calm, look: only my face is shaking.'],
       ],
-      fail: [['Un fa nianti, ci vaju a pedi. Tantu sugnu calmu.', 'Never mind, I will go on foot. I am calm anyway.']],
+      fail: [['Un fa nianti, ci vaju a piari. Tantu sugnu calmu.', 'Never mind, I will go on foot. I am calm anyway.']],
     },
     driver: {
       board: [['Bongiornu. All’Isula ri Fìmmini, allura.', 'Good day. To Isola delle Femmine, then.']],
@@ -721,7 +721,7 @@ export const FRIEND = {
     drift: [['Ahahah! Chista a cuntu!', 'Hahaha! I am telling this one!']], wheels: [['Dui ruoti! Pari ri vulari!', 'Two wheels! It feels like flying!']],
     fast: [['Va’! Sugnu già ’n ritardu ’n anticipu!', 'Go! I am already early for being late!']], miss: [['Ma u vidisti?! Era a nu ditu!', 'Did you see that?! It was a finger away!']],
     hitWall: [['Tuttu a postu! U muru si spustàu.', 'All good! The wall moved.']], hitPed: [['Oh! Mi dispiaci! Bona jurnata!', 'Oh! Sorry! Have a good day!']],
-    late: [['Ci la facemu, ci la facemu... fuaissi.', 'We will make it, we will make it... maybe.']], arrive: [['Grazzi mille! Offru iu u cafè. Doppu.', 'Thanks a lot! My treat for the coffee. Later.']], fail: [['Pacienza, ci vaju a peri. Lungu comu sugnu...', 'Never mind, I will walk. Tall as I am...']],
+    late: [['Ci la facemu, ci la facemu... fuaissi.', 'We will make it, we will make it... maybe.']], arrive: [['Grazzi mille! Offru iu u cafè. Doppu.', 'Thanks a lot! My treat for the coffee. Later.']], fail: [['Pacienza, ci vaju a piari. Lungu comu sugnu...', 'Never mind, I will walk. Tall as I am...']],
   },
 };
 // "A pulle" by day: the tourists in the back seat. By night the client is the discreet one of FAVORITA (above).
@@ -1054,7 +1054,7 @@ export const RAVE_LINES = {
     arrive: [['Ccà siemu. Talìa ntô giru, ma sienza fari scena.', 'Here we are. Look around, but no fuss.']],
     hand: [['Ecculu, u me cumpari! Fèrmati ccà.', 'There is my pal! Stop here.']],
     off: [['Uara sì ca s’abballa! Nni viremu ô rave!', 'Now we dance! See you at the rave!']],
-    fail: [['Basta, scinnu! A pieri fazzu cchiù prestu.', 'Enough, I am getting out! Walking is quicker.']],
+    fail: [['Basta, scinnu! A piari fazzu cchiù prestu.', 'Enough, I am getting out! Walking is quicker.']],
   },
 };
 

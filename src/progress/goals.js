@@ -70,7 +70,7 @@ export const GOALS = [
   g('food', 'stops', 'Tutti i pezzi', 'Every counter', 'Fèrmati nta tutti i 6 Manci.', 'Stop at the 6 Manci shops.', 30, MANCI_SITES.length, setSize('manci'), { at: MANCI_SITES.map(p => [p.lat, p.lon]) }),
   g('food', 'street', 'Manciate ppì strata', 'Street food', 'Stigghiola, pollanche, granita, cornetto.', 'Stigghiola, corn, granita, cornetto.', 25, 4, c => STREET_FOOD.filter(k => c.s.street?.[k]).length, { at: CORNETTI.map(p => [p.lat, p.lon]), night: true }),
   g('food', 'drink', 'A prima bevuta', 'First drink', 'Â puaitta ri un pub, ri sira.', 'At a pub door, after dark.', 5, 1, count('drinks'), { at: PUBS.map(p => [p.lat, p.lon]), night: true }),
-  g('food', 'pubfoot', 'Giru ri pub a pieri', 'Pub crawl on foot', 'Na birra a pieri nta ogni pub.', 'A pint on foot at every pub.', 60, PUBS.length, setSize('pubfoot'), { at: PUBS.map(p => [p.lat, p.lon]), night: true }),
+  g('food', 'pubfoot', 'Giru ri pub a piari', 'Pub crawl on foot', 'Na birra a piari nta ogni pub.', 'A pint on foot at every pub.', 60, PUBS.length, setSize('pubfoot'), { at: PUBS.map(p => [p.lat, p.lon]), night: true }),
   g('food', 'passout', 'T’addurmiscisti', 'Passed out', 'Sei bicchieri unu appriessu a l’avutru.', 'Six drinks in a row.', 10, 1, count('passout'), { at: PUBS.map(p => [p.lat, p.lon]), night: true }),
 
   g('race', 'regione', 'Regione', 'Regione', 'Arriva nta primi tri.', 'Finish in the top three.', 20, 1, c => (c.ev.races?.regione === 1 ? 1 : 0), { missions: id => id === 'race:regione' }),
@@ -83,7 +83,7 @@ export const GOALS = [
   g('coll', 'tapes', 'Cassetti', 'Tapes', 'Truova tutti i cassetti.', 'Find every tape.', 200, 31, c => c.tapes, null),
 
   g('town', 'goals', 'Bomber', 'Striker', 'Fai 10 gol ô Barbera.', 'Score 10 goals at the Barbera.', 20, 10, count('goals'), { at: BARBERA }),
-  g('town', 'footgoals', 'Bomber a pieri', 'Striker on foot', 'Fai 5 gol a pieri ô Barbera.', 'Score 5 goals on foot at the Barbera.', 20, 5, count('footgoals'), { at: BARBERA }),
+  g('town', 'footgoals', 'Bomber a piari', 'Striker on foot', 'Fai 5 gol a piari ô Barbera.', 'Score 5 goals on foot at the Barbera.', 20, 5, count('footgoals'), { at: BARBERA }),
   g('town', 'best', 'Serie ô Barbera', 'Barbera streak', 'Fai 50 punti nta na paittita.', 'Score 50 points in one go.', 30, 50, c => c.best, { at: BARBERA }),
   g('town', 'fly', 'Vulari', 'Take off', 'Ci vonnu i ali, rû Garage.', 'You need wings, from the Garage.', 10, 1, count('fly'), { garage: true }),
   g('town', 'sea', 'Supra u mari', 'On the water', 'Ci vonnu i galleggianti, rû Garage.', 'You need floats, from the Garage.', 10, 1, count('sea'), { garage: true }),

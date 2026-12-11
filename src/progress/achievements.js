@@ -36,10 +36,10 @@ export const SECRETS = [
     note: ['Passasti sutta l’arcu ri Cutò cû cuainna, e sbattisti a testa.', 'You passed under the arch of Cutò wearing the horns, and you banged your head.'],
     on: { event: 'pd-horns' } },                                                                    // src/events/event-horns.js: the lapa came through the arch with the horns on
   // on foot (the owner's friends, 5 December 2026); DRAFT words for the owner
-  { id: 'birra-a-pieri', title: ['Na birra a pieri', 'A Pint on Foot'],
-    note: ['Ti vivisti na birra â puaitta ri un pub, a pieri.', 'You had a pint at a pub door, on foot.'],
+  { id: 'birra-a-pieri', title: ['Na birra a piari', 'A Pint on Foot'],
+    note: ['Ti vivisti na birra â puaitta ri un pub, a piari.', 'You had a pint at a pub door, on foot.'],
     on: { event: 'pd-drink', when: d => d.foot } },                                                 // src/streetlife/drunk.js
-  { id: 'gol-a-pieri', title: ['Gol a pieri', 'A Goal on Foot'],
+  { id: 'gol-a-pieri', title: ['Gol a piari', 'A Goal on Foot'],
     note: ['Facisti gol ô Barbera sienza a lapa.', 'You scored at the Barbera without the lapa.'],
     on: { event: 'pd-stadium-goal', when: d => d.foot } },                                          // src/stadium/stadium-ball.js
   { id: 'gol-a-timpulata', title: ['Gol a timpulata', 'A Slapped Goal'],

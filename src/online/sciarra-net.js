@@ -45,12 +45,12 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   // the talk wheel's "Ciaicchi aggaddu?" (the owner's line, 7 Dec 2026): the nearest player on foot within R
   function challenge() {
     const now = performance.now();
-    if (!car.onFoot) { toast(tr('Scinni râ machina', 'Get out of your ride first'), tr('A sciarra si fa a pedi', 'Fights are on foot'), true); return false; }
+    if (!car.onFoot) { toast(tr('Scinni râ machina', 'Get out of your ride first'), tr('A sciarra si fa a piari', 'Fights are on foot'), true); return false; }
     if (!free()) return false;
     if (mine || now - lastAt < GAP_MS) { toast(tr('Aspiatta na picca', 'Wait a moment'), mine ? tr(`Aspiattu a ${mine.name}`, `Waiting for ${mine.name}`) : '', true); return false; }
     let best = null, bd = R;
     for (const [h, p] of others) { if (!here(h) || !onFoot(h)) continue; const d = dist(h); if (d < bd) { bd = d; best = h; } }
-    if (!best) { toast(tr('Nuddu a pedi vicinu', 'Nobody on foot close by'), tr(`Entro ${R} m`, `Within ${R} m`), true); return false; }
+    if (!best) { toast(tr('Nuddu a piari vicinu', 'Nobody on foot close by'), tr(`Entro ${R} m`, `Within ${R} m`), true); return false; }
     const id = (seq = (seq + 1) & 255), [w, l] = rec();
     if (!to(best, [PVP.CHAL, id, myPac(), w, l, mySpeed()])) return false;
     myLook(best);
@@ -92,7 +92,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   const i16 = v => { const n = Math.max(-32768, Math.min(32767, Math.round(v * 2))); return [n & 255, (n >> 8) & 255]; };
   const r16 = (lo, hi) => { let n = lo | (hi << 8); if (n > 32767) n -= 65536; return n / 2; };
   function why(code, name) {
-    return code === NO_NO ? tr(`${name}: un ci va`, `${name} said no`) : code === NO_FAR ? tr(`${name} è truappu luntanu`, `${name} is too far`) : code === NO_RING ? tr('Ccà un c’è spaziu ppì na sciarra', 'No room for a fight here') : code === NO_FOOT ? tr(`${name} un è a pedi`, `${name} is not on foot`) : tr(`${name} è occupatu`, `${name} is busy`);
+    return code === NO_NO ? tr(`${name}: un ci va`, `${name} said no`) : code === NO_FAR ? tr(`${name} è truappu luntanu`, `${name} is too far`) : code === NO_RING ? tr('Ccà un c’è spaziu ppì na sciarra', 'No room for a fight here') : code === NO_FOOT ? tr(`${name} un è a piari`, `${name} is not on foot`) : tr(`${name} è occupatu`, `${name} is busy`);
   }
   // b: the direct bytes from player p (first byte 16 to 23). Nothing here may throw.
   function receive(p, b, now) {

@@ -13,8 +13,8 @@
     ['U telefunu sona mentri guidi: rispunni e parti na missioni.', 'The phone rings while you drive: answer it and a mission starts.'],
     ['Cu jetta a munnizza nta strata o lassa a màchina in terza fila? Scinni e dàcci na buaffa.', 'Someone dumping rubbish or parked in triple file? Get out and give them a slap.'],
     ['Duni troppi buaffi e a genti ti rispunni: parti a Sciarra, cû quaittiari ca fa u tifu.', 'Slap too many people and they slap back: a Sciarra starts, with the whole street cheering.'],
-    ['A pedi, unni u pirìculu è avutu, ti fannu u fiaimmu: si un vinci a Sciarra ti futtinu i pìcciuli.', 'On foot, where the danger is high, people stop you: lose the Sciarra and they take your money.'],   // DRAFT for the owner (11 Dec 2026)
-    ['A pedi ti poi jittari a mari e natari.', 'On foot you can jump in the sea and swim.'],
+    ['A piari, unni u pirìculu è avutu, ti fannu u fiaimmu: si un vinci a Sciarra ti futtinu i pìcciuli.', 'On foot, where the danger is high, people stop you: lose the Sciarra and they take your money.'],   // DRAFT for the owner (11 Dec 2026)
+    ['A piari ti poi jittari a mari e natari.', 'On foot you can jump in the sea and swim.'],
     ['Ri notti i pub su apierti: fèrmati â puaitta e pìgghiati na birra. Doppu tri, a strata abballa.', 'At night the pubs are open: stop at the door for a beer. After three, the street starts to dance.'],
     ['Ô Fistinu passa vicinu ô carru râ Santuzza: ti fa u miràculu.', 'At the Festino, drive close to the Santuzza’s carro: she grants you a miracle.'],
     ['Pâ città ci sunnu 31 cassetti ammucciati: pìgghiali e sèntili nta radio.', '31 cassette tapes are hidden around the city: pick them up and play them on the radio.'],

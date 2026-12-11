@@ -27,7 +27,7 @@ export default function setup(X) {
       steps: [d(road(P.copisteria), 'Vai nnô copista', 'To the copy shop'), f(P.lettere, 'Scinni e puaittala a Lettere', 'Get out and take it to Letters')],
       win: ['Cunsignata. Cientu e lode!', 'Handed in. Top marks!'] }),
     caffe: () => ({ who: 'U prufissuri', ped: 'suit', pay: 40, name: ['U giru ri cafè', 'The coffee round'],
-      line: ['Tri cafè dû bar, a pedi. Si s’arrifriddanu un ti pagu.', 'Three coffees from the bar, on foot. If they go cold I do not pay.'],
+      line: ['Tri cafè dû bar, a piari. Si s’arrifriddanu un ti pagu.', 'Three coffees from the bar, on foot. If they go cold I do not pay.'],
       steps: [f(P.bar, 'Scinni e pigghia i cafè ô bar', 'Get out and collect the coffees'), f(P.lettere, 'Primu cafè: Lettere', 'First coffee: Letters'), f(P.copisteria, 'Secunnu: u copista', 'Second: the copy shop'), f(P.arch, 'Uìttimu: Architettura', 'Last: Architecture')],
       win: ['Cavuri cavuri!', 'Still piping hot!'] }),
     appello: () => ({ who: 'Totò', ped: 'nightboy', pay: 30, name: ['L’appello', 'Roll call'],
@@ -52,7 +52,7 @@ export default function setup(X) {
     if (!deck.length) deck = Object.keys(JOBS).sort(() => Math.random() - 0.5);
     const key = JOBS[force] ? force : deck.pop(), j = pending = JOBS[key]();
     slot.x = car.x; slot.z = car.z; slot.name = j.name[0];
-    return { slot, instant: true, ped: j.ped, col: COL, tag: T('Università', 'University'), pay: j.pay, who: j.who, line: T(...j.line), note: T('a pedi', 'on foot'), where: 'Viale delle Scienze', drop: () => { pending = null; } };
+    return { slot, instant: true, ped: j.ped, col: COL, tag: T('Università', 'University'), pay: j.pay, who: j.who, line: T(...j.line), note: T('a piari', 'on foot'), where: 'Viale delle Scienze', drop: () => { pending = null; } };
   });
 
   if (X.params.has('debug')) window.__uniStep = () => e && { i: e.i, at: e.job.steps[e.i < e.job.steps.length ? e.i : e.job.steps.length - 1].at, foot: e.job.steps[Math.min(e.i, e.job.steps.length - 1)].foot, done: e.done, ok: e.ok, limit: e.limit, left: e.left };   // for the tests
@@ -63,7 +63,7 @@ export default function setup(X) {
     X.destBeacon.set(s.at[0], s.at[1]); X.destBeacon.show(true);
     if (s.foot) X.guide.off(); else X.guide.to(s.at[0], s.at[1]);
     hudO.target.x = s.at[0]; hudO.target.z = s.at[1];
-    hud.toast(T(s.it, s.en), s.foot ? T('A pedi', 'On foot') : '');
+    hud.toast(T(s.it, s.en), s.foot ? T('A piari', 'On foot') : '');
   }
   const finish = ok => {
     e.done = ok ? DONE_T : 3.4; e.ok = ok; X.setPhase('done'); X.destBeacon.show(false); X.guide.off(); X.aim(0, 0, false);

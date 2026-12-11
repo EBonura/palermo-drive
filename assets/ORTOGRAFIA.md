@@ -53,8 +53,9 @@ More found on 5 Dec: pàittiri, lìbbira, Ùrtimu, talìati, màchini. "You are"
 | to wait, stressed forms | aspiatta, aspiattu | aspetta, aspietta |
 | neighbourhood | quaittiari | quarteri, quaitteri |
 | the Festino | Fistinu | Festino, Festinu |
+| on foot | a piari | a pieri, a pedi, a peri |
 
-The contracted forms of ppì stay as they are (pû, pâ, pî). Unstressed forms of the verb to wait keep the i (aspittari, aspittannu). "On foot" is not settled yet.
+The contracted forms of ppì stay as they are (pû, pâ, pî). Unstressed forms of the verb to wait keep the i (aspittari, aspittannu).
 - "un" for "not" (not nun); iu; cchiù; siemu; nuavutri; vuavutri; vuai; araciu; picca; tuinnari (never turnari); grazzi; fuaissi; viaru; Shumaiker; cucì.
 - Contracted articles with the circumflex: pâ, pû, câ, cû, ô, ntô, râ, rû.
 - The owner settled these on 7 Dec 2026: râ (not ra), rû (not ru), pû (not pu') whenever they mean "of the", "from the" or "for the"; ra with no article stays plain: ra ccà, ra sèculi, ra l’una. ḍḍa banna (over there).

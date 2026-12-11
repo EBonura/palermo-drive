@@ -441,7 +441,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### client: fail
 
-- Un fa nianti, m’addummannu a casa... a pedi... câ cuscienza.  
+- Un fa nianti, m’addummannu a casa... a piari... câ cuscienza.  
   _Never mind, I will go home... on foot... with my conscience. (?)_
 
 ### client: caught
@@ -562,7 +562,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### lincoln client: fail
 
-- Un fa nianti, ci vaju a pedi... cû cappeḍḍu ’n testa.  
+- Un fa nianti, ci vaju a piari... cû cappeḍḍu ’n testa.  
   _Never mind, I will go on foot... with my hat on._
 
 ### lincoln driver: board
@@ -663,7 +663,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### bandiera client: fail
 
-- Un fa nianti, ci vaju a pedi... cê cannola ’n manu.  
+- Un fa nianti, ci vaju a piari... cê cannola ’n manu.  
   _Never mind, I will go on foot... with the cannoli in my hand._
 
 ### bandiera driver: board
@@ -791,7 +791,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### cuinnutu client: fail
 
-- Un fa nianti, ci vaju a pedi. Tantu sugnu calmu.  
+- Un fa nianti, ci vaju a piari. Tantu sugnu calmu.  
   _Never mind, I will go on foot. I am calm anyway._
 
 ### cuinnutu driver: board
