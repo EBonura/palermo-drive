@@ -3,7 +3,7 @@
 //   call: answer it, the route leads to Piazza Garraffello. Stop near him: he gets in. Drive him a good stretch to the Castello della Zisa (about two kilometres), where he gets out and talks to camera
 //   ("ciao a tutti amici, oggi vi porto a scoprire..."). Then he looks at the footage: the light was bad, the video did not come out, and he asks to go back to the start to do the shot again.
 //   Back at Piazza Garraffello he is happy this time, pays and walks back to his spot, filming again. A bump (a wall, a person, a hard stop) shakes his video: he complains, and the steady-footage bonus shrinks.
-//   pay: a taxi ride of both legs (src/events/event-fares.js basePay: (4 + len / 110) * PAY_X, to the half euro) plus up to 40 percent for steady footage (5 bumps and it is gone). There is no clock, the leash
+//   pay: a taxi ride of both legs (src/events/event-fares.js basePay: (4 + len / 110) * PAY_X, to the half euro) plus up to 40 percent for steady footage (the first 10 bumps are free, at 50 it is gone). There is no clock, the leash
 //   (src/events/missions.js) is the only way to fail it. Nothing is built while the job is not running except the slot record; the name tag is src/jobs/wanderer.js's one sprite.
 // He is a scripted pedestrian that src/jobs/wanderer.js owns: grab() takes him, give() lets him go. The words are [italian, english] pairs, Palermitan rewritten by me on 23 Nov 2026 to match the spelling of assets/missions/lines.js and the owner's rulings (puaittari, biedda, ccà, Paliaimmu, tuinnari, ntô, ’nu, ’na, grazzi, accura, araciu): still a DRAFT for him to correct.
 // setup(X): called once by src/jobs/jobs.js.
@@ -14,7 +14,7 @@ import { esc } from '../core/esc.js';
 const CHANNEL = 'https://www.youtube.com/@TheSicilianWanderer';
 const COL = '#e8a33d';                                  // his colour: the pill of the call card
 const DEST = { name: 'Castello della Zisa', lat: 38.1161147, lon: 13.3411786 };   // the same point as the 'zisa' of TAXI_DESTS (src/events/event-places.js), about 2 km from Piazza Garraffello; its road point is found with X.snapRoad
-const ROAD_K = 1.45, BUMP_CD = 2.4, BUMP_DECEL = 14, DROP_T = 9, COOL = 420;   // the result card stays long enough to tap the channel link
+const ROAD_K = 1.45, BUMP_CD = 5, BUMP_DECEL = 22, BUMP_FREE = 10, BUMP_MAX = 50, DROP_T = 9, COOL = 420;   // (the owner, 11 Dec 2026: nobody gets across town without running a few things over, the test driver counted 64 bumps on the round trip under the old rule and 39 under this one. The first BUMP_FREE cost nothing, the bonus is gone at BUMP_MAX (it was 5 with none free), bumps count once in 5 s (2.4) and only a stop of 22 m/s2 is a hard one (14))   // the result card stays long enough to tap the channel link
 const pick = a => a[(Math.random() * a.length) | 0];
 
 // ---- the words
@@ -127,7 +127,7 @@ export default function setup(X) {
     const sp = speed(); r.bumpCd -= dt; r.chat -= dt;
     const wall = car.scrape > 5 && r.prevScr <= 5 && r.prevSp > 5, hard = dt > 0 && r.prevSp > 6 && (r.prevSp - sp) / dt > BUMP_DECEL, ped = hits > 0;
     r.prevSp = sp; r.prevScr = car.scrape; hits = 0;
-    if ((wall || hard || ped) && r.bumpCd <= 0) { r.bumpCd = BUMP_CD; r.bumps++; say(tx(pick(BUMP)), X.seatPos, 0.15); hud.toast(tx(L.shaky), r.bumps + ' / 5'); }
+    if ((wall || hard || ped) && r.bumpCd <= 0) { r.bumpCd = BUMP_CD; r.bumps++; say(tx(pick(BUMP)), X.seatPos, 0.15); hud.toast(tx(L.shaky), r.bumps + ' / ' + BUMP_MAX); }
     if (r.chat <= 0) { r.chat = 16 + Math.random() * 10; say(tx(pick(AMBIENT)), X.seatPos, 0); }
   }
   function arrive(r) {
@@ -144,7 +144,7 @@ export default function setup(X) {
       r.phase = 'drop'; X.setPhase('drop');
       pedestrians.detach(r.id); r.homed = true; X.wanderer.give(true);
       say(tx(HOME[0]), head(r.id), 0.5); say(tx(HOME[1]), head(r.id), 4.2);
-      const bonus = Math.round(r.base * 0.4 * Math.max(0, 1 - r.bumps / 5) * 2) / 2, total = r.base + bonus; r.total = total; r.ok = true; r.drop = DROP_T; X.addFare(total);
+      const bonus = Math.round(r.base * 0.4 * Math.max(0, Math.min(1, 1 - (r.bumps - BUMP_FREE) / (BUMP_MAX - BUMP_FREE))) * 2) / 2, total = r.base + bonus; r.total = total; r.ok = true; r.drop = DROP_T; X.addFare(total);
       hud.result(`<h3>${esc(WANDERER_NAME)}</h3>
         <div class="row"><span>${esc(tx(L.base))}</span><span>${eur(r.base)}</span></div>
         <div class="row"><span>${esc(tx(L.bonus))}</span><span>+ ${eur(bonus)}</span></div>
