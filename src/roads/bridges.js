@@ -374,8 +374,10 @@ function spanTrench(rec, list) {
   const grade = (rec.y1 - rec.y0) / (L || 1), out = p.slice();
   // (across the deck's whole width: a wall on the skew is passed on the centre line while one side of the lane is still over the trench. At Piazza Tredici Vittime the trench
   // reached 2 m into the lane past the deck's end, with nothing over it and no wall, and a lapa turning onto the bridge half a lane tight dropped 5 m into the Via Crispi underpass)
-  const hw = (rec.w || 0) / 2, over = (x, z, dx, dz) => inTrench(x, z) || (hw > 0 && (inTrench(x - dz * hw, z + dx * hw) || inTrench(x + dz * hw, z - dx * hw)));
-  const reach = (x, z, dx, dz) => { let e = 0; while (e < 24 && over(x + dx * e, z + dz * e, dx, dz)) e += 0.5; return e > 0 && e < 24 ? e + 0.8 : 0; };
+  const hw = (rec.w || 0) / 2, SIDE_MORE = 2.5, side = (x, z, dx, dz) => hw > 0 && (inTrench(x - dz * hw, z + dx * hw) || inTrench(x + dz * hw, z - dx * hw));
+  // (no more than SIDE_MORE m past where the centre line leaves the trench: beside the deck's end of Via Strada Ferrata the road below turns and climbs along the deck's line,
+  // a side stayed over it for 14 m and the longer deck's parapet stood across that road)
+  const reach = (x, z, dx, dz) => { let e = 0; while (e < 24 && inTrench(x + dx * e, z + dz * e)) e += 0.5; if (!(e > 0 && e < 24)) return 0; const c = e; while (e < c + SIDE_MORE && side(x + dx * e, z + dz * e, dx, dz)) e += 0.5; return e + 0.8; };
   { const dx = p[n - 2] - p[n - 4], dz = p[n - 1] - p[n - 3], l = hh(dx, dz) || 1, e = reach(p[n - 2], p[n - 1], dx / l, dz / l); if (e) { out.push(p[n - 2] + dx / l * e, p[n - 1] + dz / l * e); rec.y1 += grade * e; } }
   { const dx = p[0] - p[2], dz = p[1] - p[3], l = hh(dx, dz) || 1, e = reach(p[0], p[1], dx / l, dz / l); if (e) { out.unshift(p[0] + dx / l * e, p[1] + dz / l * e); rec.y0 -= grade * e; } }
   rec.p = out;
