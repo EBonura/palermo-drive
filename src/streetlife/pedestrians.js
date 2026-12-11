@@ -39,6 +39,7 @@ import { LK } from '../../assets/peds/model.js';
 import { sfx } from '../audio/sfx.js';
 import { WX } from '../environment/weather.js';   // rain: people hurry and stop less (the street's day)
 import { assetUrl } from '../core/asset-url.js';
+import { streetOdds } from '../city/danger.js';   // the quarter's temper: who slaps back, who runs (the owner, 11 Dec 2026)
 const boing = k => sfx('boing', Math.min(1, k));   // (update() has a local called sfx)
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
 
@@ -821,9 +822,10 @@ export function createPedestrians(env) {
   }
   // slapped or bumped, someone bold and hot-headed comes back for a slap of their own (src/sciarra/brawl.js plays them as a scripted fighter: one slap back, then off). Light on purpose, the real fights are a design of their own.
   let grudgeT = 0, eyeT = 0;
-  function grudge(i) {
+  // sure: the quarter's odds were rolled here already (afterSlap), so the Sciarra's runway takes it up without a roll of its own (src/sciarra/sfida.js)
+  function grudge(i, sure = false) {
     if (grudgeT > 0 || CALM[VAR[i]] || !car.onFoot) return false;
-    const e = new CustomEvent('pd-grudge', { detail: { v: VAR[i], x: X[i], z: Z[i], ok: false } }); dispatchEvent(e);
+    const e = new CustomEvent('pd-grudge', { detail: { v: VAR[i], x: X[i], z: Z[i], ok: false, sure } }); dispatchEvent(e);
     if (!e.detail.ok) return false;
     grudgeT = 6; AGE[i] = -999; LEAVE[i] = -1; RX[i] = 0; return true;
   }
@@ -838,7 +840,7 @@ export function createPedestrians(env) {
       const v = VAR[i], d = Math.sqrt(d2), u = Math.random();
       if (CALM[v]) { if (u < 0.5) react(i, R_LOOK, x, z, rand(1.5, 3)); n++; continue; }
       if (kind === 'horn') { if (u < 0.5) { react(i, R_LOOK, x, z, rand(1, 2.2)); if (d < 12 && u < 0.5 * TEMPER[v] && n < 2) yell(i); n++; } continue; }
-      if (kind === 'slap' && d < 9 && BOLD[v] * TEMPER[v] > 0.55 && u < 0.3 && grudge(i)) { n++; continue; }
+      if (kind === 'slap' && d < 9 && BOLD[v] * TEMPER[v] > 0.55 && u < 0.3 * streetOdds(x, z).back / 0.5 && grudge(i, true)) { n++; continue; }   // a bystander steps in: more often the rougher the quarter
       if (BOLD[v] < 0.35 && u < 0.75) react(i, NONNA[v] && u < 0.35 ? R_COWER : R_FLEE, x, z, rand(3, 6));
       else if (NOSY[v] > 0.55 && u < 0.85) react(i, PHONE[v] && u < 0.45 ? R_FILM : R_GAWK, x, z, rand(4, 9));
       else react(i, R_LOOK, x, z, rand(1.5, 3));
@@ -852,18 +854,29 @@ export function createPedestrians(env) {
     BMP[i] = 3; const v = VAR[i], u = Math.random();
     car.vx *= 0.55; car.vz *= 0.55; sfx('bonk', 0.5);
     if (CALM[v] || VAR[i] === WCV || VAR[i] === HEALV) return;
-    if (BOLD[v] * TEMPER[v] > 0.6 && u < 0.35 && grudge(i)) return;
+    if (BOLD[v] * TEMPER[v] > 0.6 && u < 0.35 * streetOdds(X[i], Z[i]).back / 0.5 && grudge(i, true)) return;
     if (!RX[i]) { RXW[i] = ST[i] === WALK ? 1 : 0; RXH[i] = THT[i]; }
     ST[i] = DODGE; TMR[i] = 0.25; VX[i] = nx * 2.4; VZ[i] = nz * 2.4; TH[i] = THT[i] = Math.atan2(-nx, -nz); V[i] = 0; REACT[i] = -2;
     RX[i] = R_EYE; RXT[i] = rand(1.8, 3); RXX[i] = car.x; RXZ[i] = car.z;
     if (u < 0.35 + 0.5 * TEMPER[v]) yell(i);
   }
-  // back on their feet after your slap
+  // back on their feet after your slap: by the quarter's temper (src/city/danger.js streetOdds) they come back at you (the runway to a Sciarra), run off shouting, and the
+  // faint-hearted near them with them, or give you a look and an insult. The elderly and the children never come back; in a quiet quarter almost everybody runs.
+  const HELP = [['Ajutu! Un pazzu!', 'Help! A madman!'], ['Lassàtimi stari!', 'Leave me alone!'], ['Chiamati a pulizzìa!', 'Call the police!']];   // DRAFTS for the owner
   function afterSlap(i) {
     SLAPPED[i] = 0; const v = VAR[i], u = Math.random();
     if (!car.onFoot || CALM[v]) return;
-    if (hyp2(car.x - X[i], car.z - Z[i]) < 12 && BOLD[v] * TEMPER[v] > 0.45 && u < 0.55 && grudge(i)) return;
-    if (BOLD[v] < 0.4) { react(i, R_FLEE, car.x, car.z, rand(4, 7)); if (u < 0.5) yell(i); return; }
+    const o = streetOdds(X[i], Z[i]), meek = NONNA[v] || KIDF[v];
+    if (!meek && u < o.back && hyp2(car.x - X[i], car.z - Z[i]) < 16 && grudge(i, true)) return;
+    if (meek || u < o.back + o.run) {
+      react(i, R_FLEE, car.x, car.z, rand(6, 9)); V0[i] = rand(4.2, 5);
+      const l = HELP[(Math.random() * HELP.length) | 0]; yell(i, l[document.documentElement.lang === 'en' ? 1 : 0]);
+      for (let j = 0, n = 0; j < N.n && n < 3; j++) {   // and a few of the faint-hearted round them go with them
+        if (j === i || ST[j] >= DODGE || RX[j] === R_FLEE || CALM[VAR[j]] || BOLD[VAR[j]] > 0.5 || hyp2(X[j] - X[i], Z[j] - Z[i]) > 7 || Math.random() > o.run) continue;
+        react(j, R_FLEE, car.x, car.z, rand(4, 7)); n++;
+      }
+      return;
+    }
     react(i, R_EYE, car.x, car.z, rand(1.5, 2.5)); yell(i);
   }
   // every quarter second on foot: someone within 6 m who has you in front of them may look at you for a moment; a kid may tag along behind you (phase 3);
@@ -1703,10 +1716,10 @@ export function createPedestrians(env) {
   // A Boccia (src/boccia.js): up to `max` of the crowd standing or walking within r of (x, z), nearest first, taken out of the crowd to be played as scripted people.
   // Returns [{ v, x, z, th, d }] (v their look, for spawnScripted). skip(x, z): leave that one where it is (the victim). The crowd fills itself up again as usual.
   const recruitTmp = [];
-  function recruit(x, z, r, max, skip) {
+  function recruit(x, z, r, max, skip, tough = false) {   // tough: nobody calm, elderly or a child (the ones who stop the player, src/sciarra/sfida.js)
     recruitTmp.length = 0;
     for (let i = 0; i < N.n; i++) {
-      if (ST[i] >= FLY || VAR[i] === WCV || VAR[i] === HEALV || VAR[i] === CHAIRV) continue;
+      if (ST[i] >= FLY || VAR[i] === WCV || VAR[i] === HEALV || VAR[i] === CHAIRV || (tough && (CALM[VAR[i]] || NONNA[VAR[i]] || KIDF[VAR[i]]))) continue;
       const d = hyp2(X[i] - x, Z[i] - z); if (d >= r || (skip && skip(X[i], Z[i]))) continue;
       recruitTmp.push(i, d);
     }

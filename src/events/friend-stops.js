@@ -1,7 +1,7 @@
 // Stops of three ideas of a Palermo friend of the owner (Nov 2026), built like the stigghiulari and the granita kiosk of src/events/missions.js (the shared helpers come in through `h`):
 //   "Pezzo nni Manci"            a small shopfront with a sign at each confirmed branch of the Manci rosticceria: stop and you get a pezzo, a nitro treat as the stigghiola's (cooldown 50 s)
 //   "A preghiera alla santuzza"  a wayside shrine at the foot of the stair of the Santuario di Santa Rosalia, and the Festino carro drawn as a landmark with its own prayer stop. Stay still in the ring
-//                                for PRAY_S seconds: the wanted level and the neighbourhood's trouble are wiped ('pd-blessed', src/police/police.js), then a shared cooldown of COOL_S seconds
+//                                for PRAY_S seconds: the wanted level is wiped ('pd-blessed', src/police/police.js), then a shared cooldown of COOL_S seconds
 //   "Cornetto i menzannuatti"    two cornetto kiosks (the kiosk of U Barettu in src/events/missions.js, buildKiosk), shuttered by day, open from CORNETTO_HOURS[0] to [1]: seller, a small queue of night people,
 //                                a glow, a pin on the minimap and a nitro treat while open
 // Where each one stands and where that comes from: src/events/friend-places.js and docs/friend-places.md. The lines (all drafts): assets/missions/lines.js MANCI, PREGHIERA, CORNETTO.
@@ -13,7 +13,6 @@ import { MANCI } from '../../assets/missions/lines.js';
 import { MANCI_SITES } from './friend-places.js';
 import { PREGHIERA } from '../../assets/missions/lines.js';
 import { SANTUZZA, COOL_S, PRAY_S, CARRO } from './friend-places.js';
-import { trouble } from '../city/danger.js';
 import { CORNETTO } from '../../assets/missions/lines.js';
 import { CORNETTO_HOURS, CORNETTI } from './friend-places.js';
 
@@ -161,13 +160,13 @@ export function createFriendStops(h) {
     stopRing(s, 6.8, '#f5d77a', 4.5);
   }
 
-  // the prayer: stay still in the ring for PRAY_S seconds; the blessing wipes the wanted level (src/police/police.js) and the neighbourhoods' trouble (src/city/danger.js), then COOL_S seconds for both stops
+  // the prayer: stay still in the ring for PRAY_S seconds; the blessing wipes the wanted level (src/police/police.js), then COOL_S seconds for both stops
   let blessCd = 0;
   function bless(s) {
     blessCd = COOL_S; s.pt = 0; s.said = false;
-    const hadHeat = !!(env.traffic && env.traffic.debug && env.traffic.debug.police && env.traffic.debug.police.level() > 0), tr = trouble(), hadTrouble = tr.score > 0 || tr.stage > 1;
-    dispatchEvent(new CustomEvent('pd-blessed'));   // src/police/police.js is listening (it also clears the neighbourhood score)
-    if (hadHeat || hadTrouble) toast(PREGHIERA.toastDone[0], T(PREGHIERA.toastDone[1][0], PREGHIERA.toastDone[1][1]));
+    const hadHeat = !!(env.traffic && env.traffic.debug && env.traffic.debug.police && env.traffic.debug.police.level() > 0);
+    dispatchEvent(new CustomEvent('pd-blessed'));   // src/police/police.js is listening
+    if (hadHeat) toast(PREGHIERA.toastDone[0], T(PREGHIERA.toastDone[1][0], PREGHIERA.toastDone[1][1]));
     else { car.nos = Math.min(car.nosMax, car.nos + 0.4); car.nosLock = false; toast(PREGHIERA.toastNone[0], T(PREGHIERA.toastNone[1][0], PREGHIERA.toastNone[1][1])); }
     burst(); say(pick(PREGHIERA.amen), driverPos, 0.6);
   }
