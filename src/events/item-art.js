@@ -206,13 +206,14 @@ const items = {
   pizzetta() { seed = 71; const P = [...plate(0.64), napkin(), turn([[0, 0.06], [0.4, 0.06], [0.5, 0.1], [0.52, 0.17], [0.46, 0.22], [0.4, 0.19], [0, 0.19]], ['#c98a34', '#d99a3c', '#e0a548', '#e8b25a', '#d9963a', '#cf3b24']),
       C(at(disc(0.21, 7), 0.02, 0.195, -0.01), '#fbf6e4'), C(at(bit(0.13, 1.3, 0.22, 1), -0.05, 0.2, 0.05), '#fbf6e4'), C(at(bit(0.11, 1, 0.22, 1.4), 0.1, 0.2, -0.06), '#f4ecd0'), C(at(bit(0.08, 1.5, 0.15, 1), -0.24, 0.195, -0.16), '#b22a1a'), C(at(bit(0.07, 1, 0.15, 1.5), 0.26, 0.195, 0.14), '#b22a1a')];
     P.push(...scatter(6, 0.32, 0.215, () => new THREE.TetrahedronGeometry(0.03), '#3f7a2e')); return fin(P, 0.5); },
-  // sfinciuni: a thick soft slab, tomato and onion, breadcrumbs, caciocavallo, anchovy, on straw paper
-  sfinciuni() { seed = 73; const P = [...plate(0.7), C(at(box(0.95, 0.02, 0.8).rotateY(0.5), 0, 0.06, 0), '#dcc79c'), C(at(box(1.0, 0.04, 0.64), 0, 0.09, 0), '#b9782c'), C(at(box(0.98, 0.2, 0.62), 0, 0.2, 0), '#f2d79a'), C(at(box(0.96, 0.05, 0.6), 0, 0.32, 0), '#d2562a')];
-    for (const [x, y] of [[-0.3, 0.2], [-0.05, 0.16], [0.22, 0.23], [0.38, 0.17]]) P.push(C(new THREE.CircleGeometry(0.03, 5).translate(x, y, 0.311), '#d9b46a'));
-    P.push(...scatter(3, 0.4, 0.345, () => bit(0.09, 1.3, 0.25, 1), '#b8401e'), ...scatter(4, 0.4, 0.355, () => box(0.16, 0.015, 0.03).rotateY(rnd() * 3), '#f2dcae'), ...scatter(8, 0.42, 0.36, () => new THREE.TetrahedronGeometry(0.03), '#f0c060'),
-      ...scatter(3, 0.36, 0.365, () => box(0.06, 0.04, 0.06), '#f6e6a0'), C(at(box(0.2, 0.02, 0.035).rotateY(0.6), -0.2, 0.36, 0.1), '#6a3a2a'), C(at(box(0.2, 0.02, 0.035).rotateY(-0.4), 0.22, 0.36, -0.12), '#6a3a2a'));
-    for (const q of P.slice(4)) { const a = q.attributes.position; for (let i = 0; i < a.count; i++) { a.setX(i, Math.max(-0.48, Math.min(0.48, a.getX(i)))); a.setZ(i, Math.max(-0.3, Math.min(0.311, a.getZ(i)))); } }
-    return fin(P, 0.55); },
+  // sfinciuni: the long soft loaf with round corners, pale puffy sides, the top orange with tomato and breadcrumbs, one slice of tomato in the middle, oregano, on straw paper
+  sfinciuni() { seed = 73; const w = 0.6, h = 0.27, r = 0.17, sh = new THREE.Shape(); sh.moveTo(-w + r, -h); sh.lineTo(w - r, -h); sh.absarc(w - r, -h + r, r, -Math.PI / 2, 0); sh.lineTo(w, h - r); sh.absarc(w - r, h - r, r, 0, Math.PI / 2); sh.lineTo(-w + r, h); sh.absarc(-w + r, h - r, r, Math.PI / 2, Math.PI); sh.lineTo(-w, -h + r); sh.absarc(-w + r, -h + r, r, Math.PI, Math.PI * 1.5);
+    const loaf = paint(new THREE.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 1, curveSegments: 3 }).rotateX(-Math.PI / 2).translate(0, 0.14, 0), (x, y, z) => y > 0.4 ? '#dc5c2c' : y > 0.35 ? '#cf4f24' : y > 0.14 ? '#f0d49a' : '#d9a45a');
+    const P = [C(at(cyl(0.66, 0.61, 0.05, 20), 0, 0.025, 0), '#efe6d2'), C(at(box(1.15, 0.02, 0.85).rotateY(0.45), 0, 0.06, 0), '#dcc79c'), loaf, C(at(bit(0.2, 1.3, 0.12, 0.9), -0.34, 0.41, 0.02), '#c8481f'), C(at(bit(0.2, 1.2, 0.12, 0.9), 0.38, 0.41, -0.03), '#e8743a'),
+      C(at(tube(0.2, 0.2, 0.03, 9), 0.02, 0.425, 0), '#d6362a'), C(at(disc(0.15, 9), 0.02, 0.442, 0), '#ee7458')];
+    for (let i = 0; i < 5; i++) P.push(C(at(new THREE.TetrahedronGeometry(0.022), 0.02 + Math.cos(i * 1.257) * 0.08, 0.447, Math.sin(i * 1.257) * 0.08), '#f6d8a0'));
+    P.push(...scatter(9, 0.24, 0.425, () => new THREE.TetrahedronGeometry(0.028), '#4a7a2e').map((g, i) => g.translate((i % 2 ? 0.3 : -0.3), 0, 0)), ...scatter(7, 0.24, 0.423, () => new THREE.TetrahedronGeometry(0.03), '#f0b860').map((g, i) => g.translate((i % 2 ? -0.28 : 0.3), 0, 0)));
+    return fin([...P.slice(0, 2), mergeGeometries(P.slice(2)).rotateY(0.25)], 0.55); },
   // sticca ri stigghiuala: gut knotted in pale lumps along a steel skewer, browned and charred in patches, on straw paper with the lemon
   stigghiuala() { seed = 91; const Q = [C(tube(0.014, 0.014, 1.6, 4), '#c9ccd0')];
     for (let i = 0; i < 7; i++) { const y = -0.48 + i * 0.16; Q.push(C(at(new THREE.DodecahedronGeometry(0.135 + (i % 2) * 0.02).scale(1, 0.85, 1).rotateY(rnd() * 6.283).rotateX(rnd()), (rnd() - 0.5) * 0.06, y, (rnd() - 0.5) * 0.06), ['#efd0b0', '#e9c4a0', '#f3d9bf'][i % 3]));
