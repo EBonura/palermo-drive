@@ -301,6 +301,8 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-foes .sf-plate.tgt .car { display: block; }
 .sf-foes .sf-plate.tgt b { color: var(--ink); font-size: calc(14 * var(--u)); } .sf-foes .sf-plate.tgt b::before { background: #fff; box-shadow: calc(3 * var(--u)) calc(3 * var(--u)) 0 var(--pk); }
 .sf-foes .sf-plate.tgt .sf-ticks { width: calc(92 * var(--u)); height: calc(8 * var(--u)); margin-top: calc(3 * var(--u)); }
+/* a foe down: its tag says KO for a moment and goes (the owner, 11 Dec 2026: "the ko messages don't go away?": they stayed over the ring for the rest of the fight and over the end card) */
+.sf-foes .sf-plate.down { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .4s 1.5s, visibility 0s 1.9s; }
 .sf-foes .sf-plate.down b { opacity: .62; } .sf-foes .sf-plate.down b::after { content: ' · KO'; } .sf-foes .sf-plate.down .sf-ticks { display: none; }
 .sf-int { position: absolute; left: 0; top: 0; margin-top: calc(-56 * var(--u)); display: flex; align-items: center; gap: calc(7 * var(--u)); padding: calc(5 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) calc(11 * var(--u)); background: #fff; color: var(--ink); border: calc(2 * var(--u)) solid var(--ink); font: 600 calc(16 * var(--u))/1 var(--pd-sans); white-space: nowrap; transform: translate(-50%, -100%); animation: sf-sayin .15s backwards; }   /* crisp: no glow, no shadow (the owner, 5 and 6 Dec 2026) */
 @keyframes sf-sayin { from { transform: translate(-50%, -60%) scale(.6); opacity: 0; } }
@@ -633,13 +635,14 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     return out;
   }
   const cardKey = id => { const tf = aimed(); return id + '|' + (tf ? tf.style : '') + '|' + (S.duel.you.weak || 0) + '|' + costOf(S.duel, id); };
-  function closeInfo() { if (!S?.infoEl) return; S.infoEl.remove(); S.infoEl = null; S.el.cards[S.infoI]?.classList.remove('inf-on'); S.infoI = -1; }
+  const infoOff = e => { if (!e.target.closest?.('.sf-card, .sf-info')) closeInfo(); };   // a tap anywhere else closes the help too (the fight waits while it is open)
+  function closeInfo() { if (!S?.infoEl) return; removeEventListener('pointerdown', infoOff, true); S.infoEl.remove(); S.infoEl = null; S.el.cards[S.infoI]?.classList.remove('inf-on'); S.infoI = -1; }
   function info(i) {   // the "i" of a card: its chips, one a line, in words; a tap anywhere closes it
     if (!S) return; if (S.infoEl && S.infoI === i) return closeInfo(); closeInfo();
     const id = moveAt(i), m = MOVES[id], c = costOf(S.duel, id), el = document.createElement('div'); el.className = 'sf-info';
     el.innerHTML = `<h4>${esc(nm(m))}</h4><h5>${esc(c ? T(`Custa ${c} ri ciatu`, `Costs ${c} breath`) : T('Gratis', 'Free'))}</h5><ul>${chipsOf(id).map(x => `<li><span class="c ${x.c}">${x.h}</span><span>${esc(x.t)}</span></li>`).join('')}</ul><small>${esc(T('Testa vinci Manu · Manu vinci Vuci · Vuci vinci Testa', 'Wits beat Hands · Hands beat Voice · Voice beats Wits'))}</small>`;
     el.addEventListener('pointerdown', e => { e.stopPropagation(); closeInfo(); });
-    root.appendChild(el); S.infoEl = el; S.infoI = i; S.el.cards[i].classList.add('inf-on'); play('sf-move', 0.8);
+    root.appendChild(el); addEventListener('pointerdown', infoOff, true); S.infoEl = el; S.infoI = i; S.el.cards[i].classList.add('inf-on'); play('sf-move', 0.8);
   }
   function cardHtml(id, i) {
     const m = MOVES[id], c = costOf(S.duel, id), cost = !c ? esc(T('gratis', 'free')) : c <= 3 ? '<i></i>'.repeat(c) : `${c}<i></i>`;
@@ -1034,7 +1037,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S && S.fov0 != null && camera.fov !== S.fov0) { camera.fov = S.fov0; camera.updateProjectionMatrix(); }   // the lens as it was (update() widens it on tall screens)
     if (!S) return;
     if (S.pvp && !S.duel.over) pvpSend([PVP.KO, 2]);   // I left in the middle: they win
-    const s = S; S = null; timers.length = 0; tweens.length = 0;
+    closeInfo(); const s = S; S = null; timers.length = 0; tweens.length = 0;
     s.pvp?.onEnd?.();
     if (s.rival) { s.rival.dispose(); for (const f of s.foes) { if (f.c) f.c.size = 1; const o = downed.find(e => e.id === f.id); if (o) o.t = 1e9; } }   // their picture goes with the ring (they are a player again, drawn by src/online/remotes.js): nobody stays lying there
     for (const v of s.held || []) traffic?.pin(v, 0);   // the road opens again
@@ -1927,7 +1930,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     holdTraffic();
     if ((S.clearT -= dt) <= 0) clearRing();
     S.t += dt;
-    pollPad();
+    pollPad(); if (!S) return;
+    if (S.infoEl && !S.pvp) return;   // a move's help is open: the fight waits, bars, foes and timers, until it closes (the owner, 11 Dec 2026: "we should stop the game so the player has the time to read"); not between two players, where the other one's clock cannot stop
     // hit-stop and slow motion: the fight's own time
     let sdt = dt; if (S.slow > 0) { S.slow -= dt; sdt = dt * S.slowK; }
     S.sdt = sdt; S.clock += sdt;
