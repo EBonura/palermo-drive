@@ -52,6 +52,10 @@ const QUALITY = { cap: 1000, R: 120 };   // the crowd, the same on every device:
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
 const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; return d; };
+// which side of a person the camera sees (0 front, 1 back, 2 and 3 the two profiles), from the walking direction against the line to the camera (s along it, c across).
+// The side shown holds until the view is well past the diagonal: without it a walker near 45 degrees flicked between front and profile several times a second.
+const SIDE_AT = [0, Math.PI, -Math.PI / 2, Math.PI / 2], SIDE_HOLD = Math.PI / 4 + 0.3;
+const sideOf = (s, c, was) => was >= 0 && Math.abs(angDiff(Math.atan2(c, s), SIDE_AT[was])) < SIDE_HOLD ? was : Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
 
 export function createPedestrians(env) {
   const { scene, camera, car, groundY, raisedMask, CURB, walls2d, D, world, props } = env;   // world: the tile streamer (src/city/world.js), always present
@@ -637,8 +641,11 @@ export function createPedestrians(env) {
   const BUS = U(CAP);                                   // 1: waiting at a bus stop (moans about the bus when the lapa drives by)
   const ACC = F(CAP);                                   // seconds since this one was last stepped (see "what the camera can see" below)
   const RX = U(CAP), RXT = F(CAP), RXX = F(CAP), RXZ = F(CAP), RXW = U(CAP), RXH = F(CAP), BMP = F(CAP), EYC = F(CAP);
+  const UID = F(CAP), DIR = U(CAP); let uidN = 0;   // UID: who is in this slot (slots are swapped as people leave); DIR: the side drawn last, plus one (0: none yet)
+  // where this person is, wherever their slot has moved to: for a speech bubble that follows them
+  const follow = i => { const who = UID[i], at = { x: X[i], y: Y[i] + 1.9, z: Z[i] }; let k = i; return () => { if (k >= N.n || UID[k] !== who) for (k = 0; k < N.n && UID[k] !== who; k++); if (k < N.n) { at.x = X[k]; at.y = Y[k] + 1.9; at.z = Z[k]; } return at; }; };
   const ACT = U(CAP), GKND = U(CAP), POSEF = U(CAP), GX = F(CAP), GZ = F(CAP), FX = F(CAP), FZ = F(CAP), GT = F(CAP);   // the street's day: going to a spot (1) or at it (2), which kind, a pose held there, where to stand, what to face, seconds to get there   // the street's mind (below): a reaction, its seconds left, what it is to, whether they were walking and where; bump and look cooldowns
-  const copyArrs = [X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC, RX, RXT, RXX, RXZ, RXW, RXH, BMP, EYC, ACT, GKND, POSEF, GX, GZ, FX, FZ, GT];
+  const copyArrs = [UID, DIR, X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC, RX, RXT, RXX, RXZ, RXW, RXH, BMP, EYC, ACT, GKND, POSEF, GX, GZ, FX, FZ, GT];
   // ======================================================================== level of detail
   // The near atlas has three texels per design unit; it only helps when a near texel covers about a screen pixel or more, so the people close enough for that
   // (this depends on the screen: a phone at 1.25 pixel ratio gets about 8 m, a desktop at 1.5 about 17 m) ask for a near slot of their cast entry, and use it once built.
@@ -762,7 +769,7 @@ export function createPedestrians(env) {
   }
   function addAgent(x, z, cl, zn, atIdle, face, tmr) {
     const vi = pickVariant(zn); if (vi < 0) return -1;
-    const i = N.n++, v = VARIANTS[vi];
+    const i = N.n++, v = VARIANTS[vi]; UID[i] = ++uidN; DIR[i] = 0;
     BUS[i] = 0;
     X[i] = x; Z[i] = z; Y[i] = groundY(x, z) + (raisedMask(x, z) ? CURB : 0); VAR[i] = vi; ZN[i] = zn; CLS[i] = cl; LEAVE[i] = -1; MIR[i] = 0;
     TH[i] = atIdle ? face : bestHeading(x, z, Math.random() * TAU, [0, 0.4, -0.4, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1], 8, GP[zn]);
@@ -804,7 +811,7 @@ export function createPedestrians(env) {
     PHONE[v] = s.phone || /^(teen|nightgirl|nightboy|ragazzo|tourist|glam|scuola)/.test(id) ? 1 : 0; NONNA[v] = /^(nonna|nonno)/.test(id) ? 1 : 0; KIDF[v] = /^(kid|tifoso_kid|scuola)/.test(id) ? 1 : 0;
   }
   const baseSpeed = i => (VARIANTS[VAR[i]].speed || 1.1) * rand(0.85, 1.15);
-  const yell = (i, text) => env.shout?.(X[i], Y[i] + 1.9, Z[i], text, (() => { const id = i; return () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] }); })());   // no text: a line of the place, or an insult (src/streetlife/shouts.js)
+  const yell = (i, text) => env.shout?.(X[i], Y[i] + 1.9, Z[i], text, follow(i));   // no text: a line of the place, or an insult (src/streetlife/shouts.js)
   function react(i, kind, x, z, t) {
     if (ST[i] >= DODGE || VAR[i] === WCV || VAR[i] === HEALV) return false;
     if (!RX[i]) { RXW[i] = ST[i] === WALK ? 1 : 0; RXH[i] = THT[i]; }
@@ -883,14 +890,14 @@ export function createPedestrians(env) {
   // stand still next to someone and they turn to you, and in a market a vendor calls out their wares
   // a chat: stand next to someone and they greet you; keep standing there and they say a couple more things, then goodbye (street-talk.js). Walk off and it ends.
   // Walking past, a nonna, a nonno or a vendor may say hello.
-  let standT = 0, talkT = 0, talkI = -1, talkStep = 0, greetT = 0;
+  let standT = 0, talkT = 0, talkI = -1, talkWho = 0, talkStep = 0, greetT = 0;
   const TK = VARIANTS.map(sp => talkKind(sp.id || ''));
   function noticeWalker() {
     let followN = 0; for (let i = 0; i < N.n; i++) if (RX[i] === R_FOLLOW) followN++;
     if (greetT > 0) greetT -= 0.25;
     if (talkI >= 0) {
       const i = talkI;
-      if (i >= N.n || ST[i] >= DODGE || RX[i] === R_FLEE || standT < 0.2 || hyp2(X[i] - car.x, Z[i] - car.z) > 3.2) talkI = -1;
+      if (i >= N.n || UID[i] !== talkWho || ST[i] >= DODGE || RX[i] === R_FLEE || standT < 0.2 || hyp2(X[i] - car.x, Z[i] - car.z) > 3.2) talkI = -1;
       else if (talkT <= 0) {
         talkStep++; EYC[i] = 30; react(i, R_EYE, car.x, car.z, 4); yell(i, talkLine(TK[VAR[i]], talkStep, hourNow)); talkT = 3.8;
         if (talkStep >= 3) { talkI = -1; talkT = 8; greetT = 6; }
@@ -902,7 +909,7 @@ export function createPedestrians(env) {
         if (ST[i] >= DODGE || CALM[VAR[i]] || RX[i] === R_FLEE) continue;
         const dx = X[i] - car.x, dz = Z[i] - car.z, d2 = dx * dx + dz * dz; if (d2 < bd && dx * fx + dz * fz > 0) { bd = d2; best = i; }
       }
-      if (best >= 0) { talkT = 3.8; talkI = best; talkStep = 0; greetT = 6; EYC[best] = 30; react(best, R_EYE, car.x, car.z, 4); const l = TK[VAR[best]] === 'vendor' && Math.random() < 0.5 ? placeLine(X[best], Z[best]) : null; yell(best, l || talkLine(TK[VAR[best]], 0, hourNow)); }
+      if (best >= 0) { talkT = 3.8; talkI = best; talkWho = UID[best]; talkStep = 0; greetT = 6; EYC[best] = 30; react(best, R_EYE, car.x, car.z, 4); const l = TK[VAR[best]] === 'vendor' && Math.random() < 0.5 ? placeLine(X[best], Z[best]) : null; yell(best, l || talkLine(TK[VAR[best]], 0, hourNow)); }
     }
     for (let i = 0; i < N.n; i++) {
       if (RX[i] || ST[i] >= DODGE || ST[i] === WAIT || EYC[i] > 0) continue;
@@ -996,7 +1003,7 @@ export function createPedestrians(env) {
     if (!cell(x + Math.sin(t) * 1.0, z + Math.cos(t) * 1.0)) t = bestHeading(x, z, t, TURN_OFFS, 4, GP[ZN[i]]);
     THT[i] = t;
     const px = Math.cos(t), pz = -Math.sin(t), l = cell(x + px * 0.95, z + pz * 0.95), r = cell(x - px * 0.95, z - pz * 0.95);
-    NUDGE[i] = !l && r ? -0.4 : l && !r ? 0.4 : 0;
+    NUDGE[i] = !l && r ? -0.4 : l && !r ? 0.4 : Math.abs(NUDGE[i]) > 0.05 ? NUDGE[i] * 0.85 : 0;
     return true;
   }
 
@@ -1090,9 +1097,9 @@ export function createPedestrians(env) {
       const dx = car.x - x, dz = car.z - z, fa = dx * Math.sin(t) + dz * Math.cos(t), lat = dx * Math.cos(t) - dz * Math.sin(t);
       if (fa > 0 && fa < 3 && Math.abs(lat) < 0.8) THT[i] = t + (lat >= 0 ? -0.35 : 0.35);
     }
-    // keep off the walls: nudge away from a blocked side
+    // keep off the walls: nudge away from a blocked side, and let go slowly (snapping back made a walker along a wall swing to and fro)
     const px = Math.cos(t), pz = -Math.sin(t), l = cell(x + px * 0.95, z + pz * 0.95), r = cell(x - px * 0.95, z - pz * 0.95);
-    NUDGE[i] = !l && r ? -0.4 : l && !r ? 0.4 : 0;
+    NUDGE[i] = !l && r ? -0.4 : l && !r ? 0.4 : Math.abs(NUDGE[i]) > 0.05 ? NUDGE[i] * 0.85 : 0;
     if (cl === 1 && pen === 0 && Math.random() < 0.02) THT[i] += rand(-0.3, 0.3);
   }
 
@@ -1139,7 +1146,7 @@ export function createPedestrians(env) {
       if (!ok) { dx = -px; dz = -pz; ok = cell(X[i] + dx * 1.3, Z[i] + dz * 1.3) && cell(X[i] + dx * 2.5, Z[i] + dz * 2.5); }
       if (!ok) { REACT[i] = -2; continue; }
       if (VAR[i] === WCV) { heal(i, dx, dz); continue; }
-      sfx('scatter', 0.8); ST[i] = DODGE; TMR[i] = 0; VX[i] = dx * 5.2; VZ[i] = dz * 5.2; TH[i] = THT[i] = Math.atan2(dx, dz); ROLL[i] = 0; V[i] = 0; REACT[i] = -2; env.shout?.(X[i], Y[i] + 1.9, Z[i], Math.random() < 0.3 ? FLEW : undefined, (() => { const id = i; return () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] }); })());
+      sfx('scatter', 0.8); ST[i] = DODGE; TMR[i] = 0; VX[i] = dx * 5.2; VZ[i] = dz * 5.2; TH[i] = THT[i] = Math.atan2(dx, dz); ROLL[i] = 0; V[i] = 0; REACT[i] = -2; env.shout?.(X[i], Y[i] + 1.9, Z[i], Math.random() < 0.3 ? FLEW : undefined, follow(i));
     }
   }
 
@@ -1148,7 +1155,7 @@ export function createPedestrians(env) {
     if (chairs.length >= 10) chairs.shift();
     chairs.push({ x: X[i], z: Z[i], y: Y[i], th: TH[i], vx: car.vx * 0.3 + dx * 0.8, vz: car.vz * 0.3 + dz * 0.8, t: 0, rd: dx * car.vz - dz * car.vx >= 0 ? 1 : -1, ph: 0, sh: SHC[i] });
     VAR[i] = HEALV; ST[i] = DODGE; TMR[i] = 0; REACT[i] = -2; V0[i] = 6.2; V[i] = 0; VX[i] = dx * 6.2; VZ[i] = dz * 6.2; TH[i] = THT[i] = Math.atan2(dx, dz); NUDGE[i] = 0; WAITT[i] = -6;
-    const id = i; env.shout?.(X[i], Y[i] + 1.9, Z[i], 'U PALIAIMMU \u00C8 MIRACULUSU!', () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] }));
+    env.shout?.(X[i], Y[i] + 1.9, Z[i], 'U PALIAIMMU \u00C8 MIRACULUSU!', follow(i));
   }
   function updateChairs(dt, cx0, cz0) {
     for (let k = chairs.length - 1; k >= 0; k--) {
@@ -1189,7 +1196,7 @@ export function createPedestrians(env) {
       const ch = { x: X[i], z: Z[i], y: Y[i], th: TH[i], vx: 0, vz: 0, t: 0, rd: 1, ph: 0, sh: SHC[i], keep: true };
       chairs.push(ch);
       VAR[i] = HEALV; ST[i] = IDLE; V[i] = 0; TMR[i] = 6; MIR[i] = 3.2;
-      const id = i; env.shout?.(X[i], Y[i] + 1.9, Z[i], 'U paliaimmu \u00E8 miraculusu!', () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] }));
+      env.shout?.(X[i], Y[i] + 1.9, Z[i], 'U paliaimmu \u00E8 miraculusu!', follow(i));
       return true;
     }
     return false;
@@ -1202,7 +1209,7 @@ export function createPedestrians(env) {
     for (const f of knockCbs) { try { f(X[i], Z[i], VAR[i]); } catch (e) { /* listener failed: keep playing */ } }
     if (VAR[i] === WCV) { heal(i, nx, nz); return; }
     if (!punch) sfx('bonk', 1);   // the slap has its own sounds (src/main.js)
-    ST[i] = FLY; TMR[i] = 0; env.shout?.(X[i], Y[i] + 1.9, Z[i], Math.random() < 0.4 ? FLEW : undefined, (() => { const id = i; return () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] }); })());
+    ST[i] = FLY; TMR[i] = 0; env.shout?.(X[i], Y[i] + 1.9, Z[i], Math.random() < 0.4 ? FLEW : undefined, follow(i));
     // launched like a yeeted car (src/traffic/traffic.js): high, far and spinning, scaled by the lapa's speed
     const sp = Math.min(hyp2(car.vx, car.vz), 22);
     const vy = punch ? rand(7.8, 8.8) : Math.min(12.5, Math.max(5.5, 4.5 + sp * 0.55));
@@ -1246,14 +1253,14 @@ export function createPedestrians(env) {
     if (gameRef?.state === 'play' && (busT -= dt) <= 0) {
       busT = 1.2; let best = -1, bd = 400;
       for (let i = 0; i < N.n; i++) if (BUS[i] && ST[i] === IDLE) { const d = (X[i] - cx) ** 2 + (Z[i] - cz) ** 2; if (d < bd) { bd = d; best = i; } }
-      if (best >= 0 && Math.random() < 0.35) { busT = rand(9, 16); const id = best; env.shout?.(X[id], Y[id] + 1.9, Z[id], BUS_LINES[(Math.random() * BUS_LINES.length) | 0], () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] })); }
+      if (best >= 0 && Math.random() < 0.35) { busT = rand(9, 16); env.shout?.(X[best], Y[best] + 1.9, Z[best], BUS_LINES[(Math.random() * BUS_LINES.length) | 0], follow(best)); }
     }
     // in the ZEN, in the markets and on Mondello's sand by day someone near the lapa calls out now and then, the lines of the place (src/streetlife/shouts.js)
     if (gameRef?.state === 'play' && (placeT -= dt) <= 0) {
       placeT = 2; let best = -1, bd = 1225;
       for (let i = 0; i < N.n; i++) if (ST[i] === IDLE || ST[i] === WALK) { const d = (X[i] - cx) ** 2 + (Z[i] - cz) ** 2; if (d > 25 && d < bd) { bd = d; best = i; } }
       if (best >= 0) { const id = best, line = placeLine(X[id], Z[id], distAt(X[id], Z[id]) === SHOREP);
-        if (line && Math.random() < 0.5) { placeT = rand(8, 18); env.shout?.(X[id], Y[id] + 1.9, Z[id], line, () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] })); } }
+        if (line && Math.random() < 0.5) { placeT = rand(8, 18); env.shout?.(X[id], Y[id] + 1.9, Z[id], line, follow(id)); } }
     }
     cam.getWorldDirection(camQ); const fl = hyp2(camQ.x, camQ.z); if (fl > 0.05) { camFwdX = camQ.x / fl; camFwdZ = camQ.z / fl; }
     const R = quality.R;
@@ -1443,7 +1450,7 @@ export function createPedestrians(env) {
         // angle between the camera and the walking direction picks front / back / left / right
         const wx = Math.sin(TH[i]), wz = Math.cos(TH[i]), tx = dxc / dist, tz = dzc / dist;
         const s = wx * tx + wz * tz, c = wx * tz - wz * tx;     // c > 0: walking to the right on screen
-        dir = Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
+        dir = sideOf(s, c, DIR[i] - 1); DIR[i] = dir + 1;
         if (st === DODGE) pose = 1;
         else if (V[i] < 0.12) { pose = RX[i] === R_COWER ? POSE_SIT : RX[i] === R_FILM || (RX[i] === R_EYE && POINTS[VAR[i]] && EYC[i] > 26) ? 5 : 0; if (!RX[i] && POSEF[i]) pose = POSEF[i]; else if (!RX[i] && ACT[i] === 2 && GKND[i] === 1 && ((lodClock + i * 1.913) % 5.1) < 2.2) pose = 5; else if (!RX[i] && VARIANTS[VAR[i]].drink && ((lodClock + i * 1.913) % 7.3) < 1.7) pose = 5; }   // idle: now and then a sip
         else { const ph = Math.floor((PH[i] % 1) * 4) & 3; pose = VAR[i] === WCV ? ph : ph + 1; }
@@ -1817,7 +1824,7 @@ export function createPedestrians(env) {
       sp[i * 3] = c.x; sp[i * 3 + 1] = y; sp[i * 3 + 2] = c.z;
       const wx = Math.sin(c.th), wz = Math.cos(c.th), tx = dxc / dist, tz = dzc / dist;
       const s = wx * tx + wz * tz, cc = wx * tz - wz * tx;
-      const dir = Math.abs(s) >= Math.abs(cc) ? (s > 0 ? 0 : 1) : (cc > 0 ? 3 : 2);
+      const dir = c.dir = sideOf(s, cc, c.dir ?? -1);
       let pose = 0;
       if (c.state === 'walk') { const ph = Math.floor((c.ph % 1) * 4) & 3; pose = ph + 1; }
       if (c.rider) pose = POSE_RIDE;   // both hands on the handlebar (the standing cell where the atlas has no ride cell)
