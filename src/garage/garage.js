@@ -171,7 +171,9 @@ export const STATS = [
   ST('N', 'Nitro', 'Nitro', 'Quantu dura u nitro e quantu spinci.', 'How long the nitro lasts and how hard it pushes.', 8, 'durata rû nitro', 'nitro time'),
   ST('St', 'Stile', 'Style', 'Quantu ti talìanu: cchiù stili, cchiù manci rê turisti, sordi quannu fai u spacchiusu e nitro cchiù prestu.', 'How much people stare: more style, bigger tips, cash for showing off and faster nitro.', 3, 'manci', 'tips'),
 ];
-export const STAT_TICKS = 15, PART_CAP = 6;
+// Past PART_CAP the ticks are not lost (the owner, 11 December 2026: "every part should add stats", the subwoofer added none once the other Style parts filled the cap): what
+// is over it is spread over PART_OVER more, so a vehicle wearing the best of everything reaches PART_CAP + PART_OVER and every part still adds a fraction of a tick.
+export const STAT_TICKS = 18, PART_CAP = 6, PART_OVER = 3;
 
 // ---------------------------------------------------------------------------------------------
 // Upgrade trees (the owner, 5 December 2026): every part is a tree like the vehicles' one. A node opens when the one it hangs from (from, '' = stock) is yours,
@@ -254,7 +256,14 @@ function lookFor(type, part, id, fin) {
   const fs = nodeFinishes(part, id, type), t = TREES[part];
   return fs.includes(fin) ? fin : fs.includes(t.def) ? t.def : fs[0] || '';
 }
-const clampTick = x => Math.max(-PART_CAP, Math.min(PART_CAP, x));
+// the most the best node of every tree could add to each stat on a base
+const mostMemo = {};
+const mostOf = type => mostMemo[type] || (mostMemo[type] = Object.keys(TREES).reduce((sum, part) => {
+  const best = {}; for (const n of treeNodes(part, type)) for (const [k, x] of Object.entries(n.gain)) best[k] = Math.max(best[k] || 0, x);
+  for (const k of Object.keys(best)) sum[k] = (sum[k] || 0) + best[k];
+  return sum;
+}, {}));
+const softTick = (x, most) => (x <= PART_CAP ? Math.max(-PART_CAP, x) : PART_CAP + PART_OVER * Math.min(1, (x - PART_CAP) / Math.max(1, most - PART_CAP)));
 export const nodeLook = (type, part, id, fin) => lookFor(type, part, id, fin);
 export const partById = id => PARTS.find(p => p.id === id);
 // The arrotino's half price (src/audio/city-audio.js): whoever finds him gets SALE_ITEMS things the player does not own yet at half price for SALE_TIME seconds of play
@@ -467,13 +476,13 @@ export const garage = {
     const pr = this.nodePrice(part, id, type); if (st.cash < pr) return false;
     st.cash -= pr; st.owned[`n:${part}:${id}`] = 1; save(); emit(); return true;
   },
-  // the ticks the fitted parts add to each stat ({ V, R, T, S, N, St }, each within ±PART_CAP); over = { part, id } swaps one node for a preview ('' = stock)
+  // the ticks the fitted parts add to each stat ({ V, R, T, N, St }; past PART_CAP fractions of a tick, softTick); over = { part, id } swaps one node for a preview ('' = stock)
   bonusOf(type = st.type, over = null) {
     const out = {}; for (const s of STATS) out[s.id] = 0;
     if (!VEHICLES.some(v => v.id === type)) return out;
     const tree = { ...cfgOf(type).tree }; if (over) { if (over.id) tree[over.part] = over.id; else delete tree[over.part]; }
     for (const part of Object.keys(tree)) { const n = treeNode(part, tree[part], type); if (n) for (const k of Object.keys(n.gain)) out[k] += n.gain[k]; }
-    for (const k of Object.keys(out)) out[k] = clampTick(out[k]);
+    for (const k of Object.keys(out)) out[k] = softTick(out[k], mostOf(type)[k] || 0);
     return out;
   },
   // [{ stat, base, bonus }] for the bars
