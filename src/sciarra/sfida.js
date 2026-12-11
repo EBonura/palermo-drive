@@ -115,7 +115,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
    the style and cost under the name). Placed every frame next to the player (fanPlace); gone while a move plays or a prompt is up. Each banner is a big tap target. */
 .sf-fan { position: absolute; left: 0; top: 0; transform: translateY(-50%); pointer-events: auto; }
 .sf-root.sf-acting .sf-fan, .sf-root:has(.sf-dock.homing) .sf-fan { pointer-events: none; visibility: hidden; transition: visibility 0s .7s; }   /* hidden once the banners have folded away */
-.sf-panel { display: flex; flex-direction: column; align-items: flex-start; gap: calc(6 * var(--u)); perspective: calc(520 * var(--u)); }
+.sf-panel { display: flex; flex-direction: column; align-items: flex-start; gap: calc(6 * var(--u)); }
 /* the fan on the left of the screen (the owner, 7 Dec 2026: "test having the mosse on the left"): right-aligned so a banner grows toward the fighters, mirrored slant offsets */
 .sf-fan.left .sf-panel { align-items: flex-end; }
 .sf-fan.left .sf-card:nth-child(1) { transform: rotate(-9deg) translateX(calc(-4 * var(--u))); } .sf-fan.left .sf-card:nth-child(2) { transform: rotate(-6deg) translateX(calc(-15 * var(--u))); }
@@ -131,17 +131,23 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
    shrink by as much, so the fan keeps its height and nothing under the pointer moves away. Only the entrance and the exit are keyframes on the banner itself:
    anything else there would replay the entrance when it ends. Springs for size, hard steps for colour; no glow. */
 .sf-root { --sp: cubic-bezier(.3, 1.45, .5, 1); --out: cubic-bezier(.2, .8, .2, 1); }
-/* the fold (the owner, 11 Dec 2026: the menu and the moves "should animate so much more, like fold in/out when appearing, echoing when selecting"): the four banners start
-   as one stack, edge on, at the fighter's chest; each slides to its place and flips open like a flap of a departures board, swinging past flat and settling, one after
-   the other. They fold shut the same way. The picked one punches forward, throws three echoes of its shape outward (JS: echo()), and flips shut last. */
-@keyframes sf-cardin { from { opacity: 0; translate: calc(-46 * var(--u)) var(--oy); rotate: x -100deg; scale: .8; } 30% { opacity: 1; } 58% { translate: 0 0; rotate: x 22deg; scale: 1.04; } 80% { rotate: x -9deg; scale: 1; } }
-.sf-fan.in .sf-card { animation: sf-cardin .44s cubic-bezier(.3, .7, .4, 1) backwards; }
-.sf-fan.in .sf-card:nth-child(2) { animation-delay: .05s; } .sf-fan.in .sf-card:nth-child(3) { animation-delay: .1s; } .sf-fan.in .sf-card:nth-child(4) { animation-delay: .15s; }
-:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card { animation: sf-cardout .22s cubic-bezier(.5, 0, .9, .4) forwards; }
-:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card:nth-child(3) { animation-delay: .03s; } :is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card:nth-child(2) { animation-delay: .06s; } :is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card:nth-child(1) { animation-delay: .09s; }
-:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card.picked { animation: sf-cardgo .62s var(--out) forwards; animation-delay: 0s; }
-@keyframes sf-cardout { 55% { opacity: 1; } to { opacity: 0; translate: calc(-46 * var(--u)) var(--oy); rotate: x 100deg; scale: .8; } }
-@keyframes sf-cardgo { 14% { translate: calc(40 * var(--u)) 0; scale: 1.2; } 24%, 70% { translate: calc(30 * var(--u)) 0; scale: 1.1; rotate: x 0deg; opacity: 1; } to { translate: calc(30 * var(--u)) 0; scale: 1.1; rotate: x 100deg; opacity: 0; } }
+/* the roll (the owner, 11 Dec 2026: the moves "rolling out from the left side of where the player is towards the right when they appear, and rolling in when a move
+   is selected"): each banner is unrolled from its left end, the player's side, to its right, a pink roll running along its edge as it opens, one banner after the
+   other; they roll back up to the left the same way. The picked one punches forward, throws three echoes of its shape outward (JS: echo()), and rolls up last.
+   The clip is the banner's own box, a little taller and wider than it, so its slanted shadow is unrolled with it. */
+.sf-card .roll { position: absolute; z-index: 3; left: 0; top: 4%; bottom: 4%; width: calc(10 * var(--u)); margin-left: calc(-5 * var(--u)); background: var(--pk); border: calc(2 * var(--u)) solid var(--ink); border-radius: calc(5 * var(--u)); box-sizing: border-box; opacity: 0; pointer-events: none; }
+.sf-card:nth-child(1) { --dl: 0s; --dr: .09s; } .sf-card:nth-child(2) { --dl: .05s; --dr: .06s; } .sf-card:nth-child(3) { --dl: .1s; --dr: .03s; } .sf-card:nth-child(4) { --dl: .15s; --dr: 0s; }
+@keyframes sf-cardin { from { clip-path: inset(-40% 100% -40% -4%); translate: calc(-10 * var(--u)) 0; } to { clip-path: inset(-40% -14% -40% -4%); } }
+@keyframes sf-rollin { from { left: 0; opacity: 1; } 85% { opacity: 1; } to { left: 100%; opacity: 0; } }
+.sf-fan.in .sf-card { animation: sf-cardin .36s cubic-bezier(.3, .7, .3, 1) var(--dl) backwards; }
+.sf-fan.in .sf-card .roll { animation: sf-rollin .36s cubic-bezier(.3, .7, .3, 1) var(--dl) backwards; }
+:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card { animation: sf-cardout .24s cubic-bezier(.5, 0, .8, .5) var(--dr) forwards; }
+:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card .roll { animation: sf-rollout .24s cubic-bezier(.5, 0, .8, .5) var(--dr) both; }
+:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card.picked { animation: sf-cardgo .66s var(--out) forwards; }
+:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card.picked .roll { animation: sf-rollout .2s cubic-bezier(.5, 0, .8, .5) .46s both; }
+@keyframes sf-cardout { from { clip-path: inset(-40% -14% -40% -4%); } to { clip-path: inset(-40% 100% -40% -4%); translate: calc(-10 * var(--u)) 0; } }
+@keyframes sf-rollout { from { left: 100%; opacity: 1; } 90% { opacity: 1; } to { left: 0; opacity: 0; } }
+@keyframes sf-cardgo { 0% { clip-path: inset(-40% -14% -40% -4%); } 14% { translate: calc(40 * var(--u)) 0; scale: 1.2; } 24%, 70% { translate: calc(30 * var(--u)) 0; scale: 1.1; clip-path: inset(-40% -14% -40% -4%); } to { translate: calc(30 * var(--u)) 0; scale: 1.1; clip-path: inset(-40% 100% -40% -4%); } }
 .sf-echo { position: absolute; z-index: -1; pointer-events: none; clip-path: polygon(0 10%, 100% 0, 95% 100%, 2% 90%); background: var(--pk); } .sf-echo:nth-of-type(2n) { background: #fff; }
 /* a move begins: its name slams in over the fight and echoes outward, three outlines of the same word */
 .sf-call { position: absolute; left: 50%; top: 17%; translate: -50% -50%; rotate: -5deg; font: italic 800 calc(44 * var(--u))/1 var(--pd-cond); letter-spacing: .01em; text-transform: uppercase; white-space: nowrap; pointer-events: none; animation: sf-callin 1.05s var(--out) both; }
@@ -565,7 +571,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function cardHtml(id, i) {
     const m = MOVES[id], c = costOf(S.duel, id), cost = !c ? esc(T('gratis', 'free')) : c <= 3 ? '<i></i>'.repeat(c) : `${c}<i></i>`;
     const sub = m.hits > 1 ? T(`${m.hits === 3 ? 'tri' : m.hits} corpa`, `${m.hits} hits`) : '';
-    return `<span class="k">${i + 1}</span><span class="tx"><b>${esc(nm(m))}</b><small><span class="tg" title="${esc(T(targetName(id, 0), targetName(id, 1)))}">${targetIcon(id)}</span>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''} · ${cost}</small></span>`;
+    return `<i class="roll"></i><span class="k">${i + 1}</span><span class="tx"><b>${esc(nm(m))}</b><small><span class="tg" title="${esc(T(targetName(id, 0), targetName(id, 1)))}">${targetIcon(id)}</span>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''} · ${cost}</small></span>`;
   }
   // the turn banner, top right: whose turn it is and what is happening
   function setTurn(who, sub, head) {
