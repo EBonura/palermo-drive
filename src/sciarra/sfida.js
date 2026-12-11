@@ -652,6 +652,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the turn banner, top right: whose turn it is and what is happening
   function setTurn(who, sub, head) {
     const t = S?.el?.turn; if (!t) return;
+    if (who !== 'no') who = null;   // no turns any more (the simple fight, 11 Dec 2026): the strip over the player's bar only says why a tap did nothing (refuse)
     if (!who) { t.hidden = true; delete t.dataset.k; return; }
     const k = who + '|' + (sub || '') + '|' + (head || ''); if (t.dataset.k === k) return;
     t.dataset.k = k; t.classList.remove('swap'); void t.offsetWidth; t.classList.add('swap');   // wipes in on every change
