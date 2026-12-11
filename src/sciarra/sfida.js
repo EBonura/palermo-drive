@@ -57,6 +57,8 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-pop small { display: block; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--pd-amber); }
 .sf-pop.strong small { font-size: 18px; color: #fff; }
 .sf-banner { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; }
+/* a line of the fight said out loud ("Truappu tardu!", "U tasciu chiamò so cucinu!"): it had no look of its own and showed as a few small white letters */
+.sf-banner.move { top: 30%; background: var(--ink); color: #fff; font: italic 800 calc(26 * var(--u))/1 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; padding: calc(9 * var(--u)) calc(20 * var(--u)) calc(10 * var(--u)); border-bottom: calc(4 * var(--u)) solid var(--pk); }
 .sf-banner.big { top: 38%; font: 400 96px/1 var(--pd-script); color: #fff; -webkit-text-stroke: 2px var(--pd-pink); paint-order: stroke fill; text-shadow: 0 6px 24px rgba(0,0,0,.6); animation: sf-slam 1.4s forwards; }
 .sf-flash { position: absolute; inset: 0; background: #fff; animation: sf-fade .22s forwards; }
 .sf-hurt { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(210,20,40,.55)); animation: sf-fade .45s forwards; }
