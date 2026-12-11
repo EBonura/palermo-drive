@@ -184,12 +184,15 @@ const items = {
     const Q = [body, C(tube(0.075, 0.075, 1.08, 7), '#d4604a'), C(at(bit(0.075), 0, 0.54, 0), '#c04e3c'), C(at(bit(0.075), 0, -0.54, 0), '#c04e3c')];
     for (let i = 0; i < 9; i++) { const y = -0.32 + i * 0.08, a = 1.571 + (rnd() - 0.5) * 1.6; Q.push(C(at(new THREE.TetrahedronGeometry(0.028), Math.sin(a) * 0.215, y + 0.3 * Math.sin(a) * 0.215, Math.cos(a) * 0.215), '#fbf3d8')); }
     return fin([...plate(0.64), napkin(), mergeGeometries(Q).rotateZ(Math.PI / 2 - 0.1).rotateY(0.25).translate(0, 0.3, 0)], 0.5); },
-  // barchetta con salame: a boat of rosticceria dough, pointed at both ends, open on top: tomato, mozzarella and slices of salame
-  barchetta() { seed = 63; const boat = g => { const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const u = q.getX(i) / 0.56; q.setZ(i, q.getZ(i) * (1 - 0.55 * u * u)); q.setY(i, q.getY(i) + 0.07 * u * u); } return g; };
-    const Q = [C(new THREE.SphereGeometry(0.32, 10, 5, 0, 6.2832, Math.PI / 2, Math.PI / 2).scale(1.75, 0.6, 1), '#d99a3c'), C(new THREE.TorusGeometry(0.3, 0.055, 4, 10).rotateX(Math.PI / 2).scale(1.75, 1, 1), '#e6aa4c'), C(at(disc(0.29, 10).scale(1.75, 1, 1), 0, 0.012, 0), '#c8402c')].map(boat);
-    Q.push(...scatter(4, 0.2, 0.03, () => bit(0.07, 1.5, 0.3, 1), '#f8f0d8'));
-    for (let i = 0; i < 4; i++) { Q.push(C(tube(0.1, 0.1, 0.02, 7).rotateZ(0.35).translate(-0.27 + i * 0.18, 0.07, (i % 2 ? 0.03 : -0.03)), '#a8323a')); for (let k = 0; k < 3; k++) Q.push(C(new THREE.CircleGeometry(0.018, 3).rotateX(-Math.PI / 2).rotateZ(0.35).translate(-0.27 + i * 0.18 + (k - 1) * 0.045, 0.085 + (k - 1) * 0.016, (i % 2 ? 0.03 : -0.03) + (k % 2 ? 0.035 : -0.03)), '#f6dcd0')); }
-    return fin([...plate(0.64), napkin(), mergeGeometries(Q).rotateY(0.3).translate(0, 0.27, 0)], 0.5); },
+  // barchetta con salame: a long boat of soft dough, pale round the edge, open at both ends where the ham and a wurstel show, a golden band of dough folded slantwise over the middle with a patch of tomato and sesame
+  barchetta() { seed = 63; const cap = (r, l) => lathe([[0, -l], [r * 0.85, -l + r * 0.6], [r, -l + r * 1.5], [r, l - r * 1.5], [r * 0.85, l - r * 0.6], [0, l]], 5).rotateZ(Math.PI / 2);
+    const Q = [paint(new THREE.SphereGeometry(1, 10, 5).scale(0.7, 0.15, 0.34), (x, y, z) => y < -0.04 ? '#d9a45a' : '#f1dcae').translate(0, 0.15, 0)];
+    for (const q of [-1, 1]) Q.push(C(at(new THREE.TorusGeometry(0.2, 0.07, 3, 8).rotateX(Math.PI / 2).scale(1.15, 1, 1.05), q * 0.42, 0.24, 0), '#edd096'), C(at(bit(0.2, 1.1, 0.3, 1), q * 0.42, 0.22, 0), '#eea9a2'),
+      C(cap(0.075, 0.2).rotateZ(q * -0.2).rotateY(q * 0.35).translate(q * 0.47, 0.31, q * -0.03), '#c8644e'));
+    const band = paint(new THREE.SphereGeometry(1, 8, 4).scale(0.3, 0.23, 0.45), (x, y, z) => y > 0.12 ? '#e2a23c' : y > 0.02 ? '#d08a2a' : '#b8721e').rotateY(0.6).translate(0, 0.2, 0);
+    Q.push(band, C(at(tube(0.15, 0.17, 0.03, 6).rotateY(0.3), 0, 0.425, 0), '#c62a1e'), C(at(new THREE.TetrahedronGeometry(0.035), 0.05, 0.445, 0.03), '#e2543c'), C(at(new THREE.TetrahedronGeometry(0.03), -0.05, 0.445, -0.04), '#9c1c14'));
+    for (let i = 0; i < 12; i++) { const a = rnd() * 6.283, d = 0.2 + rnd() * 0.18, x = Math.cos(a) * d * 0.6, z = Math.sin(a) * d, c = Math.cos(0.6), n = Math.sin(0.6), u = x / 0.3, v = z / 0.45, y = 0.2 + 0.23 * Math.sqrt(Math.max(0.05, 1 - u * u - v * v)); Q.push(C(at(new THREE.TetrahedronGeometry(0.026), x * c + z * n, y + 0.005, -x * n + z * c), '#f8ecc4')); }
+    return fin([...plate(0.66), napkin(), mergeGeometries(Q).rotateY(-0.35).translate(0, 0.06, 0)], 0.5); },
   // setteveli: a slice of the seven-layer cake, crunchy base, sponge, hazelnut and chocolate creams, mirror glaze, a hazelnut on top
   setteveli() { const R = 0.95, th = 0.8, sh = new THREE.Shape(); sh.moveTo(0, 0); for (let i = 0; i <= 4; i++) { const a = -th / 2 + th * i / 4; sh.lineTo(Math.cos(a) * R, Math.sin(a) * R); } sh.closePath();
     const lay = [['#9a6a34', 0.05], ['#3a2014', 0.07], ['#b98850', 0.09], ['#3a2014', 0.06], ['#6e4226', 0.09], ['#3a2014', 0.06], ['#e9d6ac', 0.07], ['#1c0e07', 0.035]], P = [...plate(0.7)]; let y = 0.05;
