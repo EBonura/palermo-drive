@@ -42,9 +42,9 @@ export const MOVES = {
   pignatello: { it: 'Pignatieiddu', en: 'Hammer fist', style: 'manu', cost: 2, dmg: 7, push: 2, target: 'one', kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
   finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, target: 'one', kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
   // the foes' own. Boccia (the owner, 7 Dec 2026): with two or more of them up, every third move of each is everyone piling in to slap you
-  boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 0, dmg: 3, hits: 3, target: 'one', kind: 'slap', pile: true },
-  vuciata: { it: 'Vuciata', en: 'Shout', style: 'vuci', cost: 0, dmg: 4, drain: 1, target: 'one', kind: 'shout' },
-  timpuluni: { it: 'Timpuluni', en: 'Big slap', style: 'manu', cost: 0, dmg: 8, target: 'one', kind: 'slap', big: true },
+  boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 2, dmg: 3, hits: 3, target: 'one', kind: 'slap', pile: true },
+  vuciata: { it: 'Vuciata', en: 'Shout', style: 'vuci', cost: 1, dmg: 4, drain: 1, target: 'one', kind: 'shout' },
+  timpuluni: { it: 'Timpuluni', en: 'Big slap', style: 'manu', cost: 2, dmg: 8, target: 'one', kind: 'slap', big: true },
 };
 
 // the opponents. variants: the street cast entries (assets/peds/sprites.js) that can play them; cycle: the moves they make in turn; atb: seconds to fill the bar;
@@ -70,21 +70,21 @@ TYPES.rivale = {
   it: 'Rivali', en: 'Rival', the: ['U rivali', 'The rival'], variants: ['ragazzo', 'tuta', 'teen', 'skinny'], style: 'cori', pac: 40, atb: 2.6, cycle: ['buaffa'],
   hello: ['Facemu i cunti!', 'Let’s settle this!'], won: ['E chistu fussi?', 'Is that it?'], lost: ['Sta vota vincisti tu.', 'You win this time.'],
 };
-export const PLAYER = { style: 'cori', pac: 40, atb: 1.2, moves: ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'] };
+export const PLAYER = { style: 'cori', pac: 40, atb: 1.6, moves: ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'] };
 // every move the player can equip (four at a time)
 export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu', 'pignatello'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
 
 // blessed: the Santuzza's miracle is on (src/jobs/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
 export const MAX_FOES = 4;
-export const FOE_DMG = 1.2, FOE_GROW = 0.5;   // the balance sims, 7 Dec 2026
+export const FOE_DMG = 0.85, FOE_GROW = 0.5, FOE_BAR = 1;   // FOE_BAR: a foe's bar gives a breath every atb x this seconds (the simple fight, 11 Dec 2026)   // the balance sims, 7 Dec 2026
 // a foe: k is its place in d.foes (and in the ring); joined: came in during the fight (a little slower, so a crowd is not a wall of hits)
 function newFoe(d, type, joined) {
   const t = TYPES[type]; if (!t) throw new Error('no such opponent: ' + type);
   const k = d.foes.length, slow = 1 + 0.5 * k;   // each more foe is slower, so a crowd is not a wall of hits (0.2 made 3 foes a wall: the balance sims)
   // street foes grow with the player at half the rate (perks.lv: the average stat level, src/sciarra/skills.js): +8% Pacienza and +7% damage a level, on top of FOE_DMG
   const st = type !== 'rivale', L = st ? 1 + ((d.you?.perks?.lv || 1) - 1) * FOE_GROW : 1, pac = Math.round(t.pac * (1 + 0.08 * (L - 1)));   // (not another player: PvP counts its own)
-  return { side: 'them', k, type, style: t.style, pac, max: pac, perks: { dmgK: st ? FOE_DMG * (1 + 0.07 * (L - 1)) : 1 }, step: k, weak: 0, atb: t.atb * slow, down: false, joined: !!joined };
+  return { side: 'them', k, type, style: t.style, pac, max: pac, perks: { dmgK: st ? FOE_DMG * (1 + 0.07 * (L - 1)) : 1 }, step: k, weak: 0, sciatu: 0, atb: t.atb * slow * (st ? FOE_BAR : 1), down: false, joined: !!joined };
 }
 export function createDuel(type, { blessed = false, foes = 1, moves = null, ride = false, types = null, perks = null, rival = null } = {}) {
   const pk = perks || {}, pac = PLAYER.pac + (blessed ? BLESS_PAC : 0) + (pk.pac || 0);   // perks: the skill tree's (src/sciarra/skills.js perks())
@@ -120,7 +120,17 @@ export function intent(d, i) {
 // (no Applausu: the owner took the crowd meter and its finisher out, 6 Dec 2026)
 export const costOf = (d, moveId) => Math.max(1, MOVES[moveId].cost - (d.you.perks?.costLess?.[MOVES[moveId].style] || 0));   // (Vuci ri mircatu: a Vuci move costs less)
 export const canUse = (d, moveId) => !d.over && d.you.moves.includes(moveId) && costOf(d, moveId) <= d.you.sciatu && (!MOVES[moveId].need || !!d[MOVES[moveId].need]);
-// a bar has filled: nothing comes with it any more (breath is caught by holding, breathe below); kept for src/sciarra/sfida.js, which calls it
+// THE SIMPLE FIGHT (the owner, 11 Dec 2026: tap to charge "is REALLY unintuitive ... rely back on the ATB and each time it recharges it fills one", "remove the tap to para", "the enemy
+// should use the same exact combat system as us"): everybody has a bar that fills by itself, and every time it does it gives one breath (fill) and starts again. A move costs breath
+// (at least 1) and goes as soon as it is paid for; a foe plays the next move of its cycle the same way (foeCost, foeCan). Nobody blocks by hand: the Parata stat takes its share off every hit (guard).
+// who: 'you' or a foe's place. Returns how many breaths came (the Ciatu stat gives the player a share more each time, which adds up to whole ones)
+export function fill(d, who) {
+  if (d.over) return 0;
+  if (who === 'you') return breathe(d, SCIATU_HOLD);
+  const f = d.foes[who]; if (!f || f.down || f.sciatu >= SCIATU_MAX) return 0; f.sciatu = (f.sciatu || 0) + 1; return 1;
+}
+export const foeCost = (d, i) => Math.max(1, MOVES[intent(d, i).move].cost);
+export const foeCan = (d, i) => !d.over && !d.foes[i].down && (d.foes[i].sciatu || 0) >= foeCost(d, i);
 export function charge() {}
 // the player holds "Pigghia ciatu" for dt seconds with a full bar: the shares of a breath add up in y.sciK (the Ciatu stat makes them 1 + perks.ciatuBar times bigger) and the whole breaths are given.
 // Returns how many whole breaths came now. breathK(d) is how far the next one is, 0..1, for the button's bar
@@ -168,7 +178,7 @@ export function act(d, side, moveId, i) {
   if (d.over) return null;
   const foe = d.foes[i]; if (!foe || foe.down) return null;
   const atk = side === 'you' ? d.you : foe, def = side === 'you' ? foe : d.you;
-  if (side === 'them') { moveId = intent(d, i).move; foe.step++; }
+  if (side === 'them') { moveId = intent(d, i).move; if (foe.sciatu !== undefined && foe.type !== 'rivale') foe.sciatu = Math.max(0, foe.sciatu - Math.max(1, MOVES[moveId].cost)); foe.step++; }
   else { if (!canUse(d, moveId)) return null; d.you.sciatu -= costOf(d, moveId); }
   if (MOVES[moveId].target === 'self') {   // a breather: nobody is hit
     const mv = MOVES[moveId], y = d.you, healed = Math.min(mv.heal || 0, y.max - y.pac), gained = Math.min(mv.gain || 0, SCIATU_MAX - y.sciatu);
@@ -226,7 +236,7 @@ export function power(d, ev, q) {
 // the Parata share and a quarter more off every hit of it, 'strong' the Parata share (half at first), 'good' nothing. Changes ev like tap(). Returns how much was blocked
 export function guard(d, ev, q) {
   if (ev.side !== 'them') return 0;
-  const def = d.you, base = def.perks?.parryK || 0.5, f = q === 'gold' ? Math.min(0.9, base + 0.25) : q === 'strong' ? base : 0;
+  const def = d.you, base = def.perks?.parryK || 0, f = q === 'gold' ? Math.min(0.9, base + 0.25) : q === 'strong' ? base : 0;   // (q is always 'strong' now: the stat's share, with no tapping)
   if (!f) return 0;
   let n = 0; for (let k = 0; k < ev.hits.length; k++) { const m = Math.floor(ev.hits[k] * f); ev.hits[k] -= m; n += m; }
   if (!n) return 0;
@@ -236,8 +246,6 @@ export function guard(d, ev, q) {
   if (def.pac > 0 && d.over === 'them') { d.over = null; ev.over = null; }
   return n;
 }
-// leaving the ring: nothing else is lost. Scappuatta is tapped too (the owner, 11 Dec 2026: "make the scappuatta tap-based as well, so the harder the battle the harder"): fleeTaps taps fill it,
-// more for every foe still standing, and it drains by itself (FLEE.decay a second), so it has to be mashed while the foes keep hitting
-export const FLEE = { base: 8, foe: 3, decay: 0.15 };   // one foe: 11 taps, about 2 s at 7 taps a second and 8 s at 3; four foes: 20 taps, about 5 s at 7
-export const fleeTaps = d => FLEE.base + FLEE.foe * d.foes.filter(x => !x.down).length;
+// leaving the ring: nothing else is lost. Scappuatta is held, a second and half a second more for every other foe still standing (the harder the fight, the longer)
+export const fleeHold = d => 1 + 0.5 * Math.max(0, d.foes.filter(x => !x.down).length - 1);
 export function flee(d) { if (d.over) return false; d.over = 'fled'; return true; }
