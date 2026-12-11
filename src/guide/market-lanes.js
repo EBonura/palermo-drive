@@ -4,7 +4,7 @@
 // This is the stalls' own geometry, not a list of street names, so it follows the stalls when tools/make_markets.py lays them out again. No imports from the game: the bake runs it in node.
 import { MARKETS } from '../streetlife/markets-data.js';
 
-export const MARKET_K = 8;
+export const MARKET_K = 24;
 const REACH = 4.5, HALF = 2, CELL = 16;   // a stall within REACH m of a road's line stands on it, and takes HALF m of it either way
 let grid = null;
 function cells() {

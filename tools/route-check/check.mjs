@@ -14,7 +14,7 @@
 //   level    the line changes between the ground and a deck or tunnel floor with a height jump of more than 1.2 m
 //   noroute  the guide found no way (strays and returns)
 //   unloaded the world did not load there in time (counts as a failure: it was not checked)
-//   market   more than 40 m of the line run between the stalls of a market (src/guide/market-lanes.js): the lapa gets through, but every stall it hits raises the police and the
+//   market   more than 15 m of the line run between the stalls of a market (src/guide/market-lanes.js): the lapa gets through, but every stall it hits raises the police and the
 //            ride's clock is an open road's (a player: "ogni missione fallisce quando bisogna attraversare Ballarò", 11 Dec 2026). The stalls are not walls to this check, so it is its own rule
 //   WARN     a breakable fence or a market stall across the line (the drives went through them), or a lane with under 1.5 m of free width for 4 m or more (narrow: a bend there can stop a lapa)
 // Time: about 16 minutes for the whole sweep (800 legs, 280000 samples, 160 tile loads for the baked lines); a drive is 20 s to 10 min of real time each.
@@ -43,7 +43,7 @@ export const CFG = {
   OFFROAD_RUN: 5,     // m of non-road before it counts
   LEVEL_STEP: 1.2,    // m of height change in one 2 m step (the car steps up onto a deck at most 1.2 m above it: hooks.level in src/roads/bridges.js)
   STRAYS: [0.25, 0.5, 0.75],
-  MARKET: 40,         // m of a line between market stalls above which it fails
+  MARKET: 15,         // m of a line between market stalls above which it fails
   NARROW: 1.5,        // m of free travel for the car centre below which a stretch is reported as narrow (a warning)
   FENCE_GAP: 0,       // m: a fence or stall across the line with no gap narrower than this fails. 0: a fence is only a warning. With 1.0 the drives showed it too strict: 7 of 9 drives through fence-only lines went through (the panel breaks above 2.6 m/s); the two that stopped were slow starts
 };

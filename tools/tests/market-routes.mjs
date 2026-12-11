@@ -10,7 +10,7 @@ import { SNAP, ROUTES } from '../../src/events/event-routes.js';
 import { MARKETS } from '../../src/streetlife/markets-data.js';
 import { stallLen, MARKET_K } from '../../src/guide/market-lanes.js';
 
-export const MAX_M = 40, DROP_M = 6;
+export const MAX_M = 15, DROP_M = 6;
 export const stallMetres = f => { let m = 0; for (let i = 0; i + 3 < f.length; i += 2) m += stallLen(f[i], f[i + 1], f[i + 2], f[i + 3]); return m; };
 
 // the helper itself: a line down the first stalls of Ballarò counts, a line far from any market does not, and a stall behind the end of a stretch adds nothing
