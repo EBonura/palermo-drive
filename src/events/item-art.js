@@ -164,5 +164,30 @@ const items = {
       C(at(box(0.36, 0.2, 0.19), -0.1, 0.96, 0), '#c6ccd2'), C(at(box(0.22, 0.1, 0.17), 0.19, 0.91, 0), '#1c1c20'), C(at(tube(0.07, 0.07, 0.16, 8).rotateX(Math.PI / 2), 0.05, 1.07, 0), '#5c6268'),
       C(at(lathe([[0, 0], [0.09, 0.08], [0.1, 0.18], [0.05, 0.36], [0, 0.5]], 7), -0.13, 1.06, 0), '#ffd83a'), C(at(bit(0.055, 1, 1.6, 1), -0.13, 1.2, 0), '#f07a1e')];
     return fin(P, 0.4, 1.3); },
+  // rollò cû wurstel: a rope of rosticceria dough coiled round a wurstel, sesame on top, the wurstel out at both ends
+  rollo() { seed = 61; const pts = [[0, -0.43]]; for (let i = 0; i <= 10; i++) pts.push([(i % 2 ? 0.225 : 0.15) * (i === 0 || i === 10 ? 0.75 : 1), -0.4 + i * 0.08]); pts.push([0, 0.43]);
+    const m = pts.length - 1, body = paint(lathe(pts, 9), (x, y, z, t) => { const j = (t % (2 * m)) >> 1; return j === 0 || j === m - 1 ? '#c98632' : j % 2 ? '#e4a548' : '#a8641e'; }, true);
+    const q = body.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 0.3 * q.getX(i));   // the coils run on a slant
+    const Q = [body, C(tube(0.075, 0.075, 1.08, 7), '#d4604a'), C(at(bit(0.075), 0, 0.54, 0), '#c04e3c'), C(at(bit(0.075), 0, -0.54, 0), '#c04e3c')];
+    for (let i = 0; i < 9; i++) { const y = -0.32 + i * 0.08, a = 1.571 + (rnd() - 0.5) * 1.6; Q.push(C(at(new THREE.TetrahedronGeometry(0.028), Math.sin(a) * 0.215, y + 0.3 * Math.sin(a) * 0.215, Math.cos(a) * 0.215), '#fbf3d8')); }
+    return fin([...plate(0.64), napkin(), mergeGeometries(Q).rotateZ(Math.PI / 2 - 0.1).rotateY(0.25).translate(0, 0.3, 0)], 0.5); },
+  // barchetta con salame: a boat of rosticceria dough, pointed at both ends, open on top: tomato, mozzarella and slices of salame
+  barchetta() { seed = 63; const boat = g => { const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const u = q.getX(i) / 0.56; q.setZ(i, q.getZ(i) * (1 - 0.55 * u * u)); q.setY(i, q.getY(i) + 0.07 * u * u); } return g; };
+    const Q = [C(new THREE.SphereGeometry(0.32, 10, 5, 0, 6.2832, Math.PI / 2, Math.PI / 2).scale(1.75, 0.6, 1), '#d99a3c'), C(new THREE.TorusGeometry(0.3, 0.055, 4, 10).rotateX(Math.PI / 2).scale(1.75, 1, 1), '#e6aa4c'), C(at(disc(0.29, 10).scale(1.75, 1, 1), 0, 0.012, 0), '#c8402c')].map(boat);
+    Q.push(...scatter(4, 0.2, 0.03, () => bit(0.07, 1.5, 0.3, 1), '#f8f0d8'));
+    for (let i = 0; i < 4; i++) { Q.push(C(tube(0.1, 0.1, 0.02, 7).rotateZ(0.35).translate(-0.27 + i * 0.18, 0.07, (i % 2 ? 0.03 : -0.03)), '#a8323a')); for (let k = 0; k < 3; k++) Q.push(C(new THREE.CircleGeometry(0.018, 3).rotateX(-Math.PI / 2).rotateZ(0.35).translate(-0.27 + i * 0.18 + (k - 1) * 0.045, 0.085 + (k - 1) * 0.016, (i % 2 ? 0.03 : -0.03) + (k % 2 ? 0.035 : -0.03)), '#f6dcd0')); }
+    return fin([...plate(0.64), napkin(), mergeGeometries(Q).rotateY(0.3).translate(0, 0.27, 0)], 0.5); },
+  // setteveli: a slice of the seven-layer cake, crunchy base, sponge, hazelnut and chocolate creams, mirror glaze, a hazelnut on top
+  setteveli() { const R = 0.95, th = 0.8, sh = new THREE.Shape(); sh.moveTo(0, 0); for (let i = 0; i <= 4; i++) { const a = -th / 2 + th * i / 4; sh.lineTo(Math.cos(a) * R, Math.sin(a) * R); } sh.closePath();
+    const lay = [['#9a6a34', 0.05], ['#3a2014', 0.07], ['#b98850', 0.09], ['#3a2014', 0.06], ['#6e4226', 0.09], ['#3a2014', 0.06], ['#e9d6ac', 0.07], ['#1c0e07', 0.035]], P = [...plate(0.7)]; let y = 0.05;
+    for (const [c, h] of lay) { P.push(C(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(-0.56, y, 0), c)); y += h; }
+    P.push(C(at(box(0.5, 0.008, 0.03).rotateY(0.25), 0.02, y + 0.004, -0.06), '#4a2e1e'), C(at(sph(0.07), 0.24, y + 0.06, 0.1), '#c8904a'), C(at(box(0.07, 0.008, 0.07).rotateY(0.6), 0.08, y + 0.005, 0.08), '#f2d21e'),
+      C(at(box(0.4, 0.015, 0.035).rotateY(1.2), 0.05, 0.065, 0.56), '#b9c0c6'), C(at(box(0.12, 0.015, 0.1).rotateY(1.2), -0.04, 0.065, 0.34), '#b9c0c6')); return fin(P, 0.5); },
+  // autista: the kiosk's glass of orange, lemon and seltz with the bicarbonate just in, foaming over the rim
+  autista() { const pts = [[0, 0], [0.2, 0], [0.22, 0.03], [0.225, 0.1], [0.262, 0.6], [0.275, 0.78], [0.255, 0.78], [0.25, 0.74], [0, 0.74]], m = pts.length - 1, col = ['#e6f3f5', '#e6f3f5', '#e6f3f5', '#f5b43a', '#fff8e6', '#ffffff', '#ffffff', '#ffffff'];
+    const P = [paint(lathe(pts, 10), (x, y, z, t) => { const j = (t % (2 * m)) >> 1; return j === 3 && ((t / (2 * m)) | 0) % 5 === 0 ? '#ffc95a' : col[j]; }), C(at(sph(0.27, 1, 0.55, 1), 0, 0.78, 0), '#ffffff')];
+    for (const [x, y, z, r] of [[0.2, 0.84, 0.1, 0.1], [-0.16, 0.86, -0.12, 0.1], [0.02, 0.94, 0, 0.11], [0.27, 0.72, 0.1, 0.08], [0.275, 0.56, 0.11, 0.06], [0.27, 0.42, 0.12, 0.045], [-0.26, 0.74, -0.1, 0.06]]) P.push(C(at(bit(r), x, y, z), y > 0.8 ? '#fffdf4' : '#ffffff'));
+    P.push(C(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 8, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(0.4).translate(-0.2, 0.84, 0.14), '#f6dc3a'), C(box(0.03, 0.75, 0.012).rotateZ(0.25).translate(-0.02, 0.9, -0.08), '#b9c0c6'),
+      C(at(bit(0.03), 0.34, 1.0, 0), '#ffffff'), C(at(bit(0.022), 0.4, 1.12, 0.05), '#ffffff')); return fin(P, 0.45, 1.45); },
 };
 export const ITEM_ART = items;
