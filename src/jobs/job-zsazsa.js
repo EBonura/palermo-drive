@@ -31,8 +31,8 @@ const YEAR = 2010;
 const COL = '#ff3d9a';                              // the neon pink: the call card, the beam, the ring
 const CLUB = { name: 'Zsa Zsa Mon Amour', lat: 38.12935, lon: 13.33656 };
 const FRONT_A = [-2158.1, -1503.8], FRONT_B = [-2181.0, -1498.2];   // the front wall of w279176138 (its south edge), baked metres; the outward normal is the side the road is on
-const SIGN_U = 1.5, POSTER_U = -2.0, DOOR_U = -4.6;  // metres along the front from its middle (positive towards FRONT_B): the sign, the poster, the door
-const QUEUE_N = 7, QUEUE_GAP = 0.82, QUEUE_OFF = 1.45;   // people in the queue (and one bouncer by the door), the gap between them along the wall, how far from the wall they stand
+const SIGN_U = 1.5, POSTER_U = -2.0, DOOR_U = -4.6, FRONT_OFF = 0.3;  // metres along the front from its middle (positive towards FRONT_B): the sign, the poster, the door
+const QUEUE_N = 7, QUEUE_GAP = 0.82, QUEUE_OFF = 2.3;   // people in the queue (and one bouncer by the door), the gap between them along the wall, how far from the wall they stand
 const CLUB_NEAR = 3200;                             // the call rings only when the lapa is this close (m) to the club
 const MIN_D = 1200, MAX_D = 2600;                   // straight metres from the pick-up to the club
 const NEAR = 180, FAR = 420;                        // metres from the lapa to the pick-up
@@ -86,7 +86,7 @@ function caseGeo() {
   ]);
 }
 
-// the dressing's canvas atlas (1024 x 1024): the sign (0,0 to 1024,384), the poster (0,384 to 384,1024), the door (384,384 to 640,1024), the spill of light (640,384 to 1024,768)
+// the dressing's canvas atlas (1024 x 1024): the sign (0,0 to 1024,384), the poster (0,384 to 384,1024), the door (384,384 to 640,1024), the spill of light (640,384 to 1024,768), the number plate (640,768 to 896,896)
 const FONT = '"Racing Sans One","Barlow Condensed",Impact,sans-serif';
 function atlas() {
   const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d');
@@ -117,7 +117,73 @@ function atlas() {
   // the spill on the ground
   const sg = g.createRadialGradient(832, 576, 4, 832, 576, 190); sg.addColorStop(0, 'rgba(255,170,80,.62)'); sg.addColorStop(.55, 'rgba(255,90,170,.22)'); sg.addColorStop(1, 'rgba(255,90,170,0)');
   g.fillStyle = sg; g.fillRect(640, 384, 384, 384);
+  // the street number on its plate (by the gate)
+  g.fillStyle = '#c9c9c0'; g.fillRect(640, 768, 256, 128); g.strokeStyle = '#222'; g.lineWidth = 10; g.strokeRect(645, 773, 246, 118);
+  g.fillStyle = '#16161a'; g.font = '104px ' + FONT; g.fillText('30', 768, 862);
   return c;
+}
+
+
+// the real front (street photos of the place, owner's of 11 Dec 2026): the club is the corner ground floor of a tower block. One wide pale concrete canopy (a slab with a sloping soffit) wraps the front and the east flank,
+// under it salmon render, dark brick piers and a band of barred windows, grey roller shutters, black steel doors, a white railing on a low plinth along the pavement and round the corner, the number 30 and a street-sign pole.
+// All of it is boxes and prisms in one merged lit mesh (vertex colours, one draw call) plus one alpha-tested bar texture for the railing and the window grilles (a second draw call), built with the dressing and thrown away with it.
+const CANOPY_Y = [3.08, 3.62, 4.95], OVER = 1.5;   // the slab: the soffit's low edge, its high edge at the wall, the top; how far it overhangs
+const RAIL_N = 1.5;                                  // the railing's distance from the wall
+const COLS = { render: '#e58d5e', brick: '#54403a', conc: '#c4bcab', soffit: '#aaa292', shutter: '#868a8e', steel: '#2a2a2f', plinth: '#8d8070', cap: '#a85b3c', rail: '#eceae2', pole: '#80848a', blue: '#2447a8', duct: '#7b7468', dark: '#141214' };
+function frontParts(HL, DEPTH, at, U, N) {
+  const th = Math.atan2(-U[1], U[0]), parts = [], bars = [];
+  const paint = (g, hex) => { const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const flat = g => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); return g; };
+  const box = (u0, u1, n0, n1, y0, y1, hex) => {   // u along the front, n out of it, y up (above the pavement)
+    const g = flat(new THREE.BoxGeometry(u1 - u0, y1 - y0, n1 - n0)).rotateY(th), p = at((u0 + u1) / 2, (n0 + n1) / 2); g.translate(p[0], (y0 + y1) / 2, p[1]); parts.push(paint(g, hex));
+  };
+  // a prism: a convex profile [[s, y]...] (counter-clockwise, edge i runs from point i to i + 1) extruded from t0 to t1; along 'u' the profile's s is n, along 'n' it is u; one colour for each edge, then the end caps
+  const prism = (prof, t0, t1, along, edgeCols, capCol) => {
+    const w = (s, t, y) => { const p = along === 'u' ? at(t, s) : at(s, t); return [p[0], y, p[1]]; }, P = [], C = [], k = prof.length;
+    const tri = (a, b, c, hex) => { P.push(...a, ...b, ...c); const o = new THREE.Color(hex); for (let i = 0; i < 3; i++) C.push(o.r, o.g, o.b); };
+    for (let i = 0; i < k; i++) { const a = prof[i], b = prof[(i + 1) % k]; tri(w(a[0], t0, a[1]), w(b[0], t0, b[1]), w(b[0], t1, b[1]), edgeCols[i]); tri(w(a[0], t0, a[1]), w(b[0], t1, b[1]), w(a[0], t1, a[1]), edgeCols[i]); }
+    for (let i = 1; i < k - 1; i++) { tri(w(prof[0][0], t0, prof[0][1]), w(prof[i][0], t0, prof[i][1]), w(prof[i + 1][0], t0, prof[i + 1][1]), capCol); tri(w(prof[0][0], t1, prof[0][1]), w(prof[i + 1][0], t1, prof[i + 1][1]), w(prof[i][0], t1, prof[i][1]), capCol); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); parts.push(g);
+  };
+  const disc = (u, n, y, r, hex) => { const g = flat(new THREE.CylinderGeometry(r, r, 0.03, 12)).rotateX(Math.PI / 2).rotateY(th), p = at(u, n); g.translate(p[0], y, p[1]); parts.push(paint(g, hex)); };
+  // a strip of vertical bars between two points of the plan (u, n), from y0 to y1: a quad whose texture repeats every half metre
+  const barQuad = (ua, na, ub, nb, y0, y1) => {
+    const a = at(ua, na), b = at(ub, nb), L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;
+    bars.push({ P: [a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y1, a[1]], n: [nx, 0, nz], rep: L / 0.5 });
+  };
+  const E = -HL, W = HL, EF = E - OVER, [yl, yh, yt] = CANOPY_Y;
+  // the wall: render over the whole front and the flank in brick
+  box(E - 0.1, W + 0.05, 0, 0.07, -0.3, 3.3, COLS.render);
+  box(E - 0.12, E, -DEPTH, 0.05, -0.3, 3.3, COLS.brick); box(E - 0.13, E - 0.01, -DEPTH, 0.05, 2.9, 3.3, COLS.render);
+  // the brick band under the canopy and the piers
+  box(E - 0.1, W + 0.05, 0, 0.14, 2.45, 3.3, COLS.brick);
+  for (const [a, b] of [[E - 0.1, E + 0.9], [-7.3, -6.7], [-3.2, -2.6], [9.2, 9.8], [W - 0.7, W + 0.05]]) box(a, b, 0, 0.24, -0.3, 3.3, COLS.brick);
+  // barred windows in the band (a dark recess, the bars on it)
+  for (const [a, b] of [[-10.5, -7.5], [-6.2, -3.4], [4.7, 8.8], [9.9, W - 0.8]]) { box(a, b, 0.14, 0.17, 2.58, 3.2, COLS.dark); barQuad(a, 0.19, b, 0.19, 2.58, 3.2); }
+  // shutters (grey, with a housing), the black steel doors round the lit one
+  for (const [a, b] of [[-10.3, -7.5], [5.3, 8.7]]) { box(a, b, 0.0, 0.16, -0.05, 2.5, COLS.shutter); box(a - 0.05, b + 0.05, 0.0, 0.2, 2.4, 2.62, COLS.duct); for (const y of [0.6, 1.2, 1.8]) box(a, b, 0.16, 0.175, y, y + 0.03, COLS.dark); }
+  box(-6.15, -3.05, 0, 0.14, -0.3, 2.45, COLS.steel);
+  // the canopy: the front, wrapping the corner, and the flank
+  prism([[-0.35, yh], [OVER, yl], [OVER, yt], [-0.35, yt]], EF, W + 0.4, 'u', [COLS.soffit, COLS.conc, COLS.conc, COLS.conc], COLS.conc);
+  prism([[E + 0.35, yh], [EF, yl], [EF, yt], [E + 0.35, yt]], -DEPTH, -0.35, 'n', [COLS.soffit, COLS.conc, COLS.conc, COLS.conc], COLS.conc);
+  // the flank: vents and ducts under the slab, a shutter
+  box(E - 0.7, E - 0.12, -5.6, -3.6, 2.3, 2.95, COLS.duct); box(E - 0.5, E - 0.12, -7.6, -6.2, 2.3, 2.8, COLS.duct); box(E - 0.35, E - 0.12, -10.6, -8.8, 2.4, 2.9, COLS.duct);
+  box(E - 0.2, E - 0.1, -9.2, -6.0, -0.05, 2.3, COLS.shutter);
+  // the railing and its plinth, along the pavement and round the corner (a gap for the gate in front of the door)
+  const G0 = -6.0, G1 = -3.2, FE = EF, FW = W + 1.0, yb = 0.4, yr = 1.75;
+  for (const [a, b] of [[FE - 0.1, G0], [G1, FW]]) {
+    box(a, b, RAIL_N - 0.17, RAIL_N + 0.2, -0.3, yb, COLS.plinth); box(a, b, RAIL_N - 0.19, RAIL_N + 0.22, yb - 0.05, yb, COLS.cap);
+    box(a, b, RAIL_N - 0.025, RAIL_N + 0.025, yr - 0.1, yr - 0.03, COLS.rail); box(a, b, RAIL_N - 0.025, RAIL_N + 0.025, yb + 0.1, yb + 0.17, COLS.rail); barQuad(a, RAIL_N, b, RAIL_N, yb, yr - 0.03);
+    for (let u = a; u <= b + 0.01; u += 3.6) box(u - 0.04, u + 0.04, RAIL_N - 0.04, RAIL_N + 0.04, yb, yr + 0.05, COLS.rail);
+  }
+  box(FE - 0.1, FE + 0.1, -DEPTH, RAIL_N + 0.2, -0.3, yb, COLS.plinth); box(FE - 0.12, FE + 0.12, -DEPTH, RAIL_N + 0.2, yb - 0.05, yb, COLS.cap);
+  box(FE - 0.025, FE + 0.025, -DEPTH, RAIL_N, yr - 0.1, yr - 0.03, COLS.rail); box(FE - 0.025, FE + 0.025, -DEPTH, RAIL_N, yb + 0.1, yb + 0.17, COLS.rail); barQuad(FE, RAIL_N, FE, -DEPTH, yb, yr - 0.03);
+  for (let n = RAIL_N; n >= -DEPTH; n -= 3.0) box(FE - 0.04, FE + 0.04, n - 0.04, n + 0.04, yb, yr + 0.05, COLS.rail);
+  for (const u of [G0, G1]) box(u - 0.07, u + 0.07, RAIL_N - 0.07, RAIL_N + 0.07, -0.3, yr + 0.1, COLS.rail);   // the gate posts
+  box(G0 - 0.05, G0 + 0.05, RAIL_N, RAIL_N + 0.05, yb, yr, COLS.rail);
+  // the street-sign pole at the corner, two blue discs on it
+  box(-12.0 - 0.035, -12.0 + 0.035, 3.4 - 0.035, 3.4 + 0.035, -0.3, 3.5, COLS.pole); disc(-12.0, 3.4 + 0.05, 3.1, 0.3, COLS.blue); disc(-12.0, 3.4 + 0.05, 2.5, 0.28, COLS.blue); box(-12.0 - 0.04, -12.0 + 0.04, 3.4 + 0.07, 3.4 + 0.08, 2.35, 2.65, '#e8e8f0'); box(-12.0 - 0.13, -12.0 + 0.13, 3.4 + 0.07, 3.4 + 0.08, 3.05, 3.15, '#e8e8f0');
+  return { parts, bars };
 }
 
 export default function setup(X) {
@@ -132,6 +198,7 @@ export default function setup(X) {
   const DOOR = at(DOOR_U, 0.1);
   // the ring: the road in front of the door. X.snapRoad only knows the baked centro, not the streamed tiles of Malaspina, so this is the drivable centreline nearest the door read from world/tiles
   // (-5_-3.json, a residential road 5 m from the front): a point on it, its direction, its width. Rebake the tiles and it may need reading again.
+  const DEPTH = 12.15;   // the block's depth behind the front (its east flank, from FRONT_A back to the corner at -2161, -1515.6)
   const dest = { name: CLUB.name, x: -2164.3, z: -1496.55, dx: -0.98, dz: 0.22, w: 6 }, front = () => dest;
 
   // ---- the slot: one, moved to a street near the lapa each time it is offered (src/jobs/fare-street.js, src/jobs/job-sound.js)
@@ -176,28 +243,40 @@ export default function setup(X) {
   };
   function dress() {
     if (D) return;
-    const y0 = groundAt(M[0], M[1]), P = [], I = [], Uv = [], R = [N[1], 0, -N[0]], Y = [0, 1, 0], sc = (v, s) => [v[0] * s, v[1] * s, v[2] * s], off = 0.12;
+    const y0 = groundAt(M[0], M[1]), P = [], I = [], Uv = [], R = [N[1], 0, -N[0]], Y = [0, 1, 0], sc = (v, s) => [v[0] * s, v[1] * s, v[2] * s], off = FRONT_OFF;
     const on = (u, y) => { const p = at(u, off); return [p[0], y0 + y, p[1]]; };
-    quad(P, I, Uv, on(SIGN_U, 2.3), sc(R, 3.1), sc(Y, 1.1625), [0, 0, 1024, 384]);      // the sign: 6.2 x 2.3 m with its glow, the panel about 5.4 x 1.5 m
+    quad(P, I, Uv, on(SIGN_U, 2.4), sc(R, 3.1), sc(Y, 1.1625), [0, 0, 1024, 384]);      // the sign: 6.2 x 2.3 m with its glow, the panel about 5.4 x 1.5 m
     quad(P, I, Uv, on(POSTER_U, 1.55), sc(R, 0.42), sc(Y, 0.7), [0, 384, 384, 1024]);     // the poster: 0.84 x 1.4 m
     quad(P, I, Uv, on(DOOR_U, 1.75), sc(R, 0.7), sc(Y, 1.75), [384, 384, 640, 1024]);     // the door and its glow: 1.4 x 3.5 m, the leaf 1.1 x 1.95 m
     const sp = at(DOOR_U, 2.6); quad(P, I, Uv, [sp[0], y0 + 0.07, sp[1]], sc([U[0], 0, U[1]], 2.6), sc([N[0], 0, N[1]], 2.6), [640, 384, 1024, 768]);   // the spill on the pavement: 5.2 m square
+    { const pp = at(DOOR_U + 1.45, RAIL_N + 0.07); quad(P, I, Uv, [pp[0], y0 + 1.5, pp[1]], sc(R, 0.15), sc(Y, 0.075), [640, 768, 896, 896]); }   // the number 30 on the gate post
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Uv, 2)); g.setIndex(I); g.computeBoundingSphere();
     const tex = new THREE.CanvasTexture(atlas()); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5; mesh.matrixAutoUpdate = false;
-    const b = g.boundingSphere, P0 = 1.5; mesh.userData.leanMover = { box: [b.center.x - b.radius - P0, b.center.z - b.radius - P0, b.center.x + b.radius + P0, b.center.z + b.radius + P0, y0 + 6, y0 - 1], parts: null };
+    // the solid front (boxes, vertex colours, lit) and the bars (alpha-tested), moved up to the ground there
+    const { parts, bars } = frontParts(fl / 2, DEPTH, at, U, N);
+    const sg = mergeGeometries(parts); sg.translate(0, y0, 0); sg.computeBoundingBox(); parts.forEach(q => q.dispose());
+    const sm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color('#4a2c1e') }), solid = new THREE.Mesh(sg, sm);
+    const bp = [], bn = [], bu = [], bi = []; for (const q of bars) { const k = bp.length / 3; for (let i = 0; i < 12; i += 3) { bp.push(q.P[i], q.P[i + 1] + y0, q.P[i + 2]); bn.push(...q.n); } bu.push(0, 0, q.rep, 0, q.rep, 1, 0, 1); bi.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(bn, 3)); bg.setAttribute('uv', new THREE.Float32BufferAttribute(bu, 2)); bg.setIndex(bi); bg.computeBoundingBox();
+    const bc = document.createElement('canvas'); bc.width = 64; bc.height = 4; { const c2 = bc.getContext('2d'); c2.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) c2.fillRect(i * 16 + 5, 0, 6, 4); }
+    const btex = new THREE.CanvasTexture(bc); btex.wrapS = THREE.RepeatWrapping; btex.colorSpace = THREE.SRGBColorSpace; btex.anisotropy = 4;
+    const bm = new THREE.MeshLambertMaterial({ map: btex, color: COLS.rail, alphaTest: 0.3, side: THREE.DoubleSide, emissive: new THREE.Color('#2e2c28') }), barMesh = new THREE.Mesh(bg, bm);
+    const bb = new THREE.Box3().union(sg.boundingBox).union(bg.boundingBox).expandByScalar(1.5), box6 = [bb.min.x, bb.min.z, bb.max.x, bb.max.z, y0 + 7, y0 - 1], lean = { box: box6, parts: null };
+    const mk = [mesh, solid, barMesh]; for (const o of mk) { o.matrixAutoUpdate = false; o.userData.leanMover = lean; }
+    solid.renderOrder = 0; barMesh.renderOrder = 1; scene.add(solid); scene.add(barMesh);
     scene.add(mesh);
     // the queue: a bouncer at the door and people along the wall, all looking at the door
     const ids = [], add = (look, u, n) => { const p = at(u, n), id = pedestrians.spawnScripted(look, p[0], p[1]); if (id >= 0) { pedestrians.face(id, DOOR[0], DOOR[1]); ids.push(id); } };
     add('suit', DOOR_U + 1.0, 0.9);
     for (let i = 0; i < QUEUE_N; i++) add(pick(CROWD), DOOR_U - 1.3 - i * QUEUE_GAP, QUEUE_OFF + (i % 2) * 0.55);
-    D = { mesh, g, m, tex, ids, snd: null, guitarist: -1, sT: 0 };
+    D = { mesh, g, m, tex, solid, sg, sm, barMesh, bg, bm, btex, ids, snd: null, guitarist: -1, sT: 0 };
     if (!toasted) { toasted = true; hud.toast(tx(L.era), tx(L.eraSub)); }
   }
   function undress() {
     const d = D; if (!d) return; D = null;
-    scene.remove(d.mesh); d.g.dispose(); d.m.dispose(); d.tex.dispose();
+    scene.remove(d.mesh); d.g.dispose(); d.m.dispose(); d.tex.dispose(); scene.remove(d.solid); scene.remove(d.barMesh); d.sg.dispose(); d.sm.dispose(); d.bg.dispose(); d.bm.dispose(); d.btex.dispose();
     for (const id of d.ids) pedestrians.remove(id); if (d.guitarist >= 0) pedestrians.remove(d.guitarist);
     mute(d);
   }
