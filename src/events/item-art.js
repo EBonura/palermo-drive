@@ -73,7 +73,6 @@ const shapes = {
     return fin(P, 0.6, 1.5); },
 };
 const { leaf, ...foods } = shapes;
-export const FOOD_ART = foods;
 export const leafArt = leaf;
 
 // The twelve things of the item system that no hunt or errand had a shape for (the other twelve reuse the foods above and the pub stock of src/events/event-pubs.js). Same recipe and budget as the foods;
@@ -269,3 +268,5 @@ const items = {
 // accarne and abburru (the two arancine), rollo (Rollò cû wurstel), barchetta (Barchetta con salame), babbaluci, mieusa (Pani câ mieusa), pastafuinnu (Pasta cû fuinnu), triplo, ascarettu, iris (Iris fritta), brioscia (Brioscia cû tuppu),
 // cannualu (Cannualu câ ricutta), setteveli, azzusa, autista, cafe, forst (Forst atturrunata), vinu (Vinu ri paisi), zibibbu, ceres (Ceres con dita), cicchetto (Cicchetto killer), accendino (Accendino si chiama Pietro).
 export const ITEM_ART = items;
+// The food hunts draw the new shape wherever the item system has one for the same food (the arancina is Palermo's round one); crocchè and cassatine keep the shapes above.
+export const FOOD_ART = { ...foods, pizzette: items.pizzetta, arancine: items.accarne, panelle: items.panino, setteveli: items.setteveli, cannoli: items.cannualu, iris: items.iris, sfincioni: items.sfinciuni, meusa: items.mieusa, stigghiole: items.stigghiuala, brioche: items.brioscia };
