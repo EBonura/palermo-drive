@@ -12,11 +12,10 @@
 //   tripla       a car of the traffic stops in the lane with its hazards on, the driver walks off to have a coffee. Slap the car: from the Timpulata on it flies (basic pay); with the Buaffa it only
 //                rocks and the driver comes running. Slap the driver (the bonus): he runs to his car and drives off.
 //   monopattino  a rider on the pavement, twice as fast as the others and with no slowing for people (src/traffic/traffic.js v.reckless). Stand in his way and slap him off it: the scooter stays behind.
-// The picciotti (src/sciarra/brawl.js): each one slapped out cold is counted on a toast, and beating every one a hunt needs ends it ('pd-gang-beaten', src/city/danger.js) with a purse.
 //
-// Rules: the offender, his bag and his car are fair game, their slaps send no 'pd-chaos' (no police heat, no quarter score). Hitting someone else of the crowd while an offence is near ends it:
+// Rules: the offender, his bag and his car are fair game, their slaps send no 'pd-chaos' (no police heat). Hitting someone else of the crowd while an offence is near ends it:
 // the offender gets away. Slap an offender twice more after he has given in and a vigile writes the player a fine. Nobody is hurt: stars, an arc, a boing, and up again.
-// Pay: final euro of the card (base numbers times PAY_X of src/progress/economy.js), through 'pd-fare'. Events for the goals and secrets: 'pd-civic' { type, bonus, clean } and 'pd-picciotto-ko' { n, need }.
+// Pay: final euro of the card (base numbers times PAY_X of src/progress/economy.js), through 'pd-fare'. Events for the goals and secrets: 'pd-civic' { type, bonus, clean }.
 // Words: Palermitan DRAFTS for the owner, written to assets/ORTOGRAFIA.md. Test link: ?civic=munnizza|tripla|monopattino asks for one a second into the drive and again twice a second until it is made: 30 to 70 m away, or for the vehicles anywhere within reach (a car of the traffic is stopped wherever it is when no street fits).
 import * as THREE from 'three';
 import { strikeHooks, aroundHooks } from './civic-hook.js';
@@ -24,7 +23,7 @@ import { sfx } from '../audio/sfx.js';
 import { esc } from '../core/esc.js';
 import { garage } from '../garage/garage.js';
 import { PAY_X } from '../progress/economy.js';
-import { dangerAt, areaAt } from '../city/danger.js';
+import { areaAt } from '../city/danger.js';
 import { nearAlbero, QUIET_R } from '../landmarks/albero-falcone.js';
 const ALBERO_KEEP = QUIET_R + 30;   // no offence starts this close to the Albero Falcone (src/landmarks/albero-falcone.js), and one that comes within QUIET_R + 5 of it is called off
 
@@ -36,7 +35,6 @@ const isCar = v => !v.ty.scooter && !NOT_CARS.test(v.name) && (v.ty.mass || 1) <
 const LITTERERS = ['ragazzo', 'ragazzo2', 'tuta', 'suit', 'coppola', 'signora2', 'teen'];
 const DRIVERS = ['suit', 'suit2', 'coppola', 'borsa', 'tuta'];
 const WITNESS = ['nonna', 'nonna2', 'nonna3'];
-const PURSE = [15, 18, 22, 28, 35];   // euro for beating the picciotti of a hunt, by the quarter's level
 
 // [palermitan, english]: DRAFTS
 const L = {
@@ -409,17 +407,6 @@ export default function setup(X) {
     o.clear = () => { if (!v.dead) { v.reckless = false; if (v.civ) { v.hold2 = 0; v.hide = true; } } };
     return o;
   }
-
-  // ================================================================== the picciotti: counted when slapped out cold (src/sciarra/brawl.js), a purse when the hunt is beaten
-  addEventListener('pd-picciotto-ko', e => { const d = e.detail || {}; hud.toast(T('Picciuattu KO', 'Picciotto down'), `${d.n} / ${d.need}`); });
-  addEventListener('pd-gang-beaten', () => {
-    const lv = dangerAt(car.x, car.z), purse = PURSE[Math.max(0, lv - 1)] || 5;
-    dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: purse } }));
-    hud.result(`<h3>${esc(T('U quaitteri ti rispiatta', 'The quarter respects you'))}</h3>
-      <div class="row"><span>${esc(T('I picciotti si nni ieru', 'The picciotti went home'))}</span><span></span></div>
-      <div class="row tot"><span>${esc(T('Pìcciuli', 'Pay'))}</span><span>${esc(eur(purse))}</span></div>`, 4.5);
-    hud.burst?.();
-  });
 
   // ================================================================== the tick (every frame, src/events/missions.js)
   const tick = (dt, idle) => {

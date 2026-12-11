@@ -55,13 +55,13 @@ export const GOALS = [
   g('malu', 'rave', 'I cassi ô rave', 'Speakers to the rave', 'Ri notti, ri l’ex Karcere.', 'At night, from the ex Karcere.', 40, 1, done('rave:karcere'), kind('rave')),
   g('malu', 'horns', 'I cuainna', 'The horns', 'Sutta l’Arcu ri Cutò.', 'Under the Cutò arch.', 10, 1, done('horns:cuto'), kind('horns')),
   g('malu', 'dump', 'Bellolampo', 'Bellolampo', 'Un sautu â discarica.', 'A jump into the landfill.', 10, 1, done('dump:bellolampo'), kind('dump')),
-  // Senzu cìvicu and the picciotti (src/jobs/job-civic.js, src/sciarra/brawl.js), the steamed-up cars (src/jobs/job-foot.js): DRAFT words for the owner
+  // Senzu cìvicu and the fermo (src/jobs/job-civic.js, src/sciarra/sfida.js), the steamed-up cars (src/jobs/job-foot.js): DRAFT words for the owner
   g('malu', 'civ-munnizza', 'Munnizza ô mittenti', 'Return to sender', 'Unu ca jetta a munnizza pâ strata.', 'Someone throwing rubbish in the street.', 5, 1, count('civ:munnizza'), null),
   g('malu', 'civ-tripla', 'Tripla fila', 'Triple parking', 'Na màchina ferma ammenzu â strata.', 'A car stopped in the middle of the road.', 5, 1, count('civ:tripla'), null),
   g('malu', 'civ-monopattino', 'Fermata obbligatoria', 'Compulsory stop', 'Un monopattinu supra u marciapiede.', 'A scooter on the pavement.', 5, 1, count('civ:monopattino'), null),
   g('malu', 'civ-10', 'Senzu cìvicu', 'Civic duty', 'Metti a postu 10 maleducati.', 'Put 10 rude people right.', 40, 10, count('civic'), null),
   g('malu', 'civ-quaittiari', 'Senzu cìvicu ovunqui', 'Civic duty everywhere', 'Nta cincu quaittiari riversi.', 'In five different quarters.', 50, 5, setSize('civq'), null),
-  g('malu', 'gang', 'U quaitteri ti rispetta', 'The quarter respects you', 'Scinni e cafuḍḍa i picciotti ca t’assicùtanu.', 'Get out and slap the picciotti chasing you.', 15, 1, count('beaten'), null),
+  g('malu', 'gang', 'U quaitteri ti rispetta', 'The quarter respects you', 'Ti fannu u fiaimmu e a Sciarra a vinci tu.', 'They stop you and you win the Sciarra.', 15, 1, count('beaten'), null),
   g('malu', 'knock', 'U guastafesti', 'The spoilsport', 'Ri notti, supra u Munti Pillirinu.', 'At night, up on Monte Pellegrino.', 30, 5, count('knock'), { at: [[38.157, 13.352]], night: true }),
   g('malu', 'penna', 'Sienza penna', 'No pen', 'Scappa ri Fratelli La Penna.', 'Get away from the La Penna brothers.', 10, 1, c => Math.min(1, keys(c.ev.done, 'penna:')), kind('penna')),
 
@@ -158,7 +158,7 @@ export function createGoals({ game, car, proj, quartieri }) {
   on('pd-pass-out', () => once('passout'));
   on('pd-stadium-goal', d => { bump('goals'); if (d.foot) bump('footgoals'); });
   on('pd-civic', d => { bump('civic'); bump('civ:' + d.type); if (d.area) mark('civq', d.area); });
-  on('pd-gang-beaten', () => bump('beaten'));
+  on('pd-fermo-won', () => bump('beaten'));   // a Sciarra that began as a fermo, won (src/sciarra/sfida.js)
   on('pd-pellegrino-knock', () => bump('knock'));
   on('pd-blessed', () => once('pray'));
   on('pd-escaped', e => { if (e.detail?.chased) once('escape'); });   // heat that cooled with no patrol ever seeing you is not a chase

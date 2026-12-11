@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { createSlap } from './slap.js';
 import { T } from '../core/lang.js';
 import { nearAlbero } from '../landmarks/albero-falcone.js';
+import { streetOdds } from '../city/danger.js';   // the quarter's temper (the owner, 11 Dec 2026): who slaps back, who stops you, how many join in
 import { strikeHooks } from '../jobs/civic-hook.js';
 import { loadout as savedMoves, addWin, pvpAdd, pvpRecord, styleIcon, moveName, targetIcon, targetName } from './mossi.js';
 import { perks, winPay } from './skills.js';   // the skill tree's perks (Mastrìa)
@@ -57,6 +58,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-flash { position: absolute; inset: 0; background: #fff; animation: sf-fade .22s forwards; }
 .sf-hurt { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(210,20,40,.55)); animation: sf-fade .45s forwards; }
 .sf-tapper { position: absolute; inset: 0; pointer-events: none; } .sf-root.sf-acting .sf-tapper { pointer-events: auto; }
+.sf-robbed { color: #ff8a8a !important; }
 .sf-pop.tap { font-size: 26px; letter-spacing: .06em; text-transform: uppercase; } .sf-pop.precisu { color: #ffd25e; } .sf-pop.paratu { color: #8fd0ff; }
 .sf-offer { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 46; display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: rgba(11,7,9,.88); border-radius: 12px; color: #fff; font-family: var(--pd-sans); animation: sf-up .3s; }
 .sf-offer b { font: 400 30px/1 var(--pd-script); padding: 0 8px; -webkit-text-stroke: 1px var(--pd-pink); paint-order: stroke fill; }
@@ -663,6 +665,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function snapshot() {
     try { const v = document.getElementById('view'); if (!v?.width) return null; const c = document.createElement('canvas'); c.width = Math.min(v.width, 1280); c.height = Math.round(v.height * c.width / v.width); const g = c.getContext('2d'); g.filter = 'saturate(.55)'; g.drawImage(v, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return null; }
   }
+  let transWord = '';   // what slams across the next transition instead of Sciarra! (the fermo's own word)
   function transition(onCovered) {
     const p = toScreen(car.x, floorY(car.x, car.z) + 1.2, car.z), cx = Math.min(innerWidth * 0.8, Math.max(innerWidth * 0.2, p.ok ? p.x : innerWidth / 2)), cy = Math.min(innerHeight * 0.8, Math.max(innerHeight * 0.3, p.ok ? p.y : innerHeight * 0.6));
     let done = false;
@@ -695,7 +698,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       return { s, mx, my, d: Math.hypot(mx - cx, my - cy) / R };
     }).filter(Boolean);
     const cr = document.createElement('div'); cr.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${cracks.map(d => `<path d="${d}"/>`).join('')}</svg>`; el.appendChild(cr);
-    el.insertAdjacentHTML('beforeend', `<div class="band"><i></i></div><b>${esc(T('Sciarra!', 'Sciarra!'))}</b><i class="wipe"></i>`);
+    el.insertAdjacentHTML('beforeend', `<div class="band"><i></i></div><b${transWord.length > 10 ? ` style="font-size:min(${(150 / transWord.length).toFixed(1)}vw, 24vh)"` : ''}>${esc(transWord || T('Sciarra!', 'Sciarra!'))}</b><i class="wipe"></i>`); transWord = '';   // a longer word is set smaller, to fit the band
     document.body.appendChild(el);
     el.querySelector('.back').animate([{ opacity: 0 }, { opacity: 0, offset: 0.18 }, { opacity: 1, offset: 0.26 }, { opacity: 1, offset: 0.79 }, { opacity: 0, offset: 0.8 }, { opacity: 0 }], o);
     for (const z of shards) {
@@ -753,7 +756,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       else if (S.held.has(v)) { traffic.pin(v, 0); S.held.delete(v); }
     }
   }
-  function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false, tight = false, pvp = null } = {}) {
+  function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false, tight = false, pvp = null, fermo = false } = {}) {
     if (S) return false;
     if (pvp) { type = 'rivale'; variants = null; foes = 1; }
     // the camera films from the side with more room; the player always stands on the RIGHT of that view, the foes on the left (the owner, 7 Dec 2026; was left on 6 Dec)
@@ -762,9 +765,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const t = TYPES[type], ux = Math.sin(a), uz = Math.cos(a);
     const n = Math.max(1, Math.min(MAX_FOES, variants ? variants.length : foes));
     const types = Array.from({ length: n }, (_, k) => (k ? pickType() : type)), lapa = parked?.();
-    S = { type, street, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, perks: perks(), ride: !pvp && !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25, rival: pvp }), pvp, pvpSeq: 0, pvpSent: {}, cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
+    S = { type, street, fermo, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, perks: perks(), ride: !pvp && !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25, rival: pvp }), pvp, pvpSeq: 0, pvpSent: {}, cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
       you: { x: x - ux * MARK, z: z - uz * MARK }, them0: { x: x + ux * MARK, z: z + uz * MARK }, youA: fresh(), youBar: 0, foes: [], target: null, queue: [], cur: null,
-      fleeHeld: { pointer: false, key: false, pad: false }, fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(9, 15) / (1 + heat() * 0.15), joins: 0,
+      fleeHeld: { pointer: false, key: false, pad: false }, fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(4, 8), joins: 0, odds: streetOdds(x, z),
       shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
     for (let k = 0; k < n; k++) if (!spawnFoe(k, variants ? variants[k] : k === 0 ? variant : null, false)) { if (!k) { S = null; return false; } S.duel.foes.length = S.foes.length; break; }
     S.target = S.foes[0];
@@ -1350,11 +1353,17 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const d = S.duel, won = d.over === 'you', fled = d.over === 'fled', n = d.foes.filter(f => f.down).length;
     if (S.pvp) return finishPvp(won, fled);
     const nu = won ? addWin(n) : [];
+    // THE FERMO (the owner, 11 Dec 2026): a Sciarra lost in the street costs money, by the quarter's level (src/player/vehicle-events.js answers with what was taken; nothing in
+    // a quiet quarter or with empty pockets). Running off costs nothing. One that began as a fermo and was won counts for the goals ('pd-fermo-won', src/progress/goals.js).
+    const lost = !won && !fled, fermo = { level: 1, lost: 0 };
+    if (lost && S.street) dispatchEvent(new CustomEvent('pd-fermo-lost', { detail: fermo }));
+    if (won && S.fermo) dispatchEvent(new CustomEvent('pd-fermo-won', { detail: { n } }));
+    const robbed = lost && S.street && fermo.level > 1;
     S.phase = 'end'; paintPanel();
     const el = document.createElement('div'); el.className = 'sf-end';
-    el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : T('Persi', 'You lost'))}</h2>
-      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : T('Ti finìu a panza. Nun ti costa nenti.', 'You ran out of patience. It costs you nothing.'))}</p>
-      ${won ? `<p class="sf-new">+€${winPay(n)} · <b>${esc(T('Picciuattu, Sciarra', 'Picciuattu, Sciarra'))}</b></p>` : ''}
+    el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : robbed ? T('Ti fìciru u Fiaimmu!', 'Ti fìciru u Fiaimmu!') :   /* the owner's words and spelling, 11 Dec 2026 */ T('Persi', 'You lost'))}</h2>
+      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : robbed ? (fermo.lost > 0 ? T('Ti futtieru i pìcciuli.', 'They took your money.') : T('Per fortuna eri al verde.', 'Lucky you were broke.')) : T('Ti finìu a panza. Nun ti costa nenti.', 'You ran out of patience. It costs you nothing.'))}</p>
+      ${won ? `<p class="sf-new">+€${winPay(n)} · <b>${esc(T('Picciuattu, Sciarra', 'Picciuattu, Sciarra'))}</b></p>` : robbed && fermo.lost > 0 ? `<p class="sf-new sf-robbed">−€${fermo.lost}</p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
     el.querySelector('[data-do=out]').addEventListener('click', close);
@@ -1421,7 +1430,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const stim0 = pedestrians.stimulus?.bind(pedestrians);
   if (stim0) pedestrians.stimulus = (kind, x, z, ...rest) => {
     const out = stim0(kind, x, z, ...rest);
-    if (kind === 'slap' && car.onFoot && Math.hypot(x - car.x, z - car.z) < 4) { slaps.push(performance.now() / 1000); maybeFight(x, z, null); }
+    if (kind === 'slap' && car.onFoot && Math.hypot(x - car.x, z - car.z) < 4) slaps.push(performance.now() / 1000);   // the heat only: who answers is rolled by the quarter's temper once the one slapped is back on their feet (src/streetlife/pedestrians.js afterSlap)
     return out;
   };
   // a job asks for a Sciarra now (src/jobs/job-civic.js: the offender slapped): { x, z, variants } -> detail.ok when the ring opens. No chance, no runway: it always starts if a ring fits
@@ -1433,7 +1442,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     shout(d.x, floorY(d.x, d.z) + 1.9, d.z, T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
     setTimeout(() => { pending = false; if (S || game.state !== 'play') { dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); return; } transition(() => { if (!begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: d.variants, street: true })) dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); }); }, 350);
   });
-  addEventListener('pd-grudge', e => { const d = e.detail; if (d.ok) return; if (maybeFight(d.x, d.z, d.v, d.mates || 0)) d.ok = true; }, true);   // src/sciarra/brawl.js listens a tick late, so this one hears it first
+  addEventListener('pd-grudge', e => { const d = e.detail; if (d.ok) return; if (maybeFight(d.x, d.z, d.v, d.mates || 0, !!d.sure)) d.ok = true; }, true);   // src/sciarra/brawl.js listens a tick late, so this one hears it first
   // the player's slap finds the one daring them before anybody of the crowd (src/jobs/civic-hook.js, read by src/main.js slapContact)
   strikeHooks.push((x, z, fx, fz) => {
     if (!G || G.phase !== 'dare' || !G.c) return null;
@@ -1442,9 +1451,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   });
   const canRun = () => !(STREET_OFF || S || pending || G || game.state !== 'play' || !car.onFoot || performance.now() / 1000 - lastEnd < COOL_S || nearAlbero(car.x, car.z, 40));
   // a slap (x, z: where it landed) or a grudge (v: the person, already out of the crowd): maybe somebody takes it up. True when the runway starts
-  function maybeFight(x, z, v, mates = 0) {   // mates: a pub crowd's own, who join the one slapped at its door (src/streetlife/pedestrians.js)
+  function maybeFight(x, z, v, mates = 0, sure = false) {   // mates: a pub crowd's own, who join the one slapped at its door (src/streetlife/pedestrians.js); sure: the odds were rolled already
     if (!canRun()) return false;
-    if (Math.random() >= (v != null ? 0.8 : 0.5)) return false;   // the owner, 6 Dec 2026: a slap leads to a fight about half the time
+    if (!sure && Math.random() >= Math.min(0.95, streetOdds(x, z).back + (v != null ? 0.3 : 0))) return false;   // by the quarter's temper (the owner, 11 Dec 2026; it was half the time everywhere, 6 Dec)
     if (v == null && !pedestrians.recruit) return false;
     const self = v != null || Math.random() < 0.5;   // the one slapped, or someone near stepping in for them
     pending = true;
@@ -1474,6 +1483,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     });
     setTimeout(() => {
       if (G !== g) return;
+      if (g.fermo) return fight();   // the fermo: no dare, the Sciarra starts at once (the owner, 11 Dec 2026)
       g.phase = 'dare'; g.t = 0;
       shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Fallu arriari si tta firi!', 'Do it again if you have the nerve!'));
     }, 650);
@@ -1487,17 +1497,41 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function fight() {
     const g = G; G = null; if (!g) return;
     const ring = findRing(car.x, car.z); if (!ring) { shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Ahi!', 'Ow!')); G = g; g.phase = 'go'; letGo(); return; }
-    const h = heat(), want = Math.max(1, Math.min(MAX_FOES, Math.max(1 + Math.floor(h / 3), 1 + (g.mates || 0)))), gx = g.c.x, gz = g.c.z;
+    const h = heat(), want = Math.max(1, Math.min(MAX_FOES, Math.max(1 + Math.floor(h / 3), 1 + (g.mates || 0), g.fermo || 0))), gx = g.c.x, gz = g.c.z;
     pending = true;
     shout(gx, floorY(gx, gz) + 1.9, gz, want > 1 ? T('Picciotti, tutti supra a iḍḍu!', 'Lads, get him!') : T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
     setTimeout(() => {
       pending = false; pedestrians.remove(g.id); if (S || game.state !== 'play') return;
+      if (g.fermo) transWord = T('Ti fìciru u Fiaimmu!', 'Ti fìciru u Fiaimmu!');   // the owner's words and spelling, 11 Dec 2026
       transition(() => {   // the people round are taken out of the crowd as the slashes cover the screen, and come back as the foes in the ring
-        const got = want > 1 ? pedestrians.recruit?.(gx, gz, 14, want - 1, null) || [] : [];
-        begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: [g.v].concat(got.map(p => p.v)), street: true, tight: !!ring.tight });
+        const got = want > 1 ? pedestrians.recruit?.(gx, gz, g.fermo ? 30 : 14, want - 1, null, !!g.fermo) || [] : [];
+        const vs = [g.v].concat(got.map(p => p.v)); while (g.fermo && vs.length < want) vs.push(null);   // the fermo comes in its numbers: whoever the street did not give comes from round the corner
+        begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: vs, street: true, tight: !!ring.tight, fermo: !!g.fermo });
       });
     }, 350);
   }
+  // THE FERMO (the owner, 11 Dec 2026: "it really happens in the worst neighbourhoods if you walk alone"). On foot in a quarter of level 3 or more, every so often (STREET.accost,
+  // sooner by night) someone tough of the street comes up shouting, slaps the player and the Sciarra starts at once, with as many as the quarter sends (STREET.gang). Get back in
+  // the vehicle or outrun them before they reach you and it comes to nothing. Never during a mission, a Sciarra or its runway, in the first FERMO_GRACE seconds on foot, within
+  // FERMO_COOL of the last fight, or where nobody is about. Lose that Sciarra (or any in the street) and they take your money: finish().
+  const FERMO_GRACE = 20, FERMO_COOL = 60, FERMO_SAY = [['Chi talìi?!', 'What are you looking at?!'], ['Oh! Cu sì tu?', 'Oi! Who are you?'], ['Unni vai, bieḍḍu?', 'Where are you off to, pretty boy?']];   // DRAFTS for the owner
+  let footT = 0, evBusy = false;
+  addEventListener('pd-event-busy', e => { evBusy = !!e.detail; });
+  function updateFermo(dt) {
+    if (!car.onFoot) { footT = 0; return; }
+    footT += dt;
+    if (footT < FERMO_GRACE || evBusy || !canRun() || performance.now() / 1000 - lastEnd < FERMO_COOL) return;
+    const o = streetOdds(car.x, car.z);
+    if (!o.accost || Math.random() >= dt / o.accost) return;
+    const p = (pedestrians.recruit?.(car.x, car.z, 22, 1, (px, pz) => Math.hypot(px - car.x, pz - car.z) < 5, true) || [])[0];   // from a few steps off, so that they are seen coming
+    if (!p) return;
+    const id = pedestrians.spawnScripted(p.v, p.x, p.z); if (id < 0) return;
+    G = { id, c: pedestrians.puppet(id), v: p.v, phase: 'come', t: 0, self: true, mates: 0, fermo: o.gang };
+    const l = FERMO_SAY[(Math.random() * FERMO_SAY.length) | 0];
+    shout(p.x, floorY(p.x, p.z) + 1.9, p.z, T(l[0], l[1])); play('sf-boo', 0.5);
+    comeUp();
+  }
+  if (DEBUG) window.pdFermo = () => { footT = 1e3; lastEnd = -1e9; const o = streetOdds(car.x, car.z); return { odds: o, G: G && { phase: G.phase, fermo: G.fermo } }; };   // test hook: no grace, no cooldown
   function updateRunway(dt) {
     if (!G) return;
     const g = G; g.t += dt; if (!g.c) return letGo();
@@ -1595,7 +1629,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function update(dt) {
     if (leaving) leaving.t += dt;
     if (blessT > 0 && game.state === 'play') blessT = Math.max(0, blessT - dt);
-    if (game.state === 'play') { updateDowned(dt); updateRunway(dt); if (!S) updateFx(dt); }
+    if (game.state === 'play') { updateDowned(dt); updateRunway(dt); if (!S) { updateFx(dt); updateFermo(dt); } }
     if (grab) { const g = grab; queueMicrotask(() => { if (grab === g) g(snapshot()); }); }   // the frame drawn right after this update, for the shatter
     if (!S) return;
     // tall screens (4:5, 9:16): the lens widens so it sees as much across as a 1.4:1 screen, rather than the camera backing out of the ring's cleared space
@@ -1627,7 +1661,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
           if (foe.bar >= 1) S.queue.push({ side: foe });
         }
         // somebody calls a cousin (the timer runs during moves too: it ran only between them, so cousins almost never came, the balance sims 7 Dec 2026)
-        if (!S.pvp && (S.joinT -= sdt) <= 0 && !S.cur) { S.joinT = rnd(10, 18) / (1 + heat() * 0.15); if (S.joins < 1 + Math.floor(heat() / 2) && Math.random() < 0.7) join(); }
+        // by the quarter's temper (the owner, 11 Dec 2026: it went by the slaps given lately): how likely at each check, and how many over one fight (src/city/danger.js STREET).
+        // First after 4 to 8 s, then every 8 to 14: at 9 to 15 and 10 to 18 a lone foe was down before anyone came (the sims of 11 Dec 2026)
+        if (!S.pvp && (S.joinT -= sdt) <= 0 && !S.cur) { S.joinT = rnd(8, 14) * (S.odds.level >= 5 ? 0.65 : 1); if (S.joins < S.odds.cap && Math.random() < S.odds.join) join(); }
       }
       next();
     }
