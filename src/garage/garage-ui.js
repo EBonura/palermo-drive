@@ -722,7 +722,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     elName.hidden = step !== 3 || !!ob || play; root.classList.toggle('play', play && !ob);
     $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
     if (document.activeElement !== elNameIn) elNameIn.value = readName();
-    elSide.innerHTML = '';   // A cummegghé is only on the Livrea (the owner, 9 Dec 2026), not here
+    // A cummegghé is only on the Livrea in the Garage (the owner, 9 Dec 2026); the first-run driver step keeps its own (the owner, 11 Dec 2026: it had gone with the Garage's)
+    elSide.innerHTML = step === 3 && ob ? `<button class="gx-act" data-nav data-gx="drrnd" type="button"><i class="pdk" data-k="Y"></i><span>${esc(tr('random'))}</span></button>` : '';
     $('.gx-drag').textContent = '⟲ ' + tr('drag');
   }
   function paintTree() {   // Mezzi: Targa cards 126 x 44, five columns 141 apart (690 across, as the four of 162 were before the bus), rows 49
@@ -1076,6 +1077,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       if (k < 0.995) { t.style.transformOrigin = '0 0'; t.style.scale = String(k); }
     }
   }
+  function randomDrv() { if (!D.dc || !D.M) return; obChose('driver'); D.spec = D.dc.randomSpec(); paintAll(); composeDriver(); }
   function paintAll() {
     keep(() => {
       root.classList.toggle('drv', step === 3); root.classList.toggle('side', !ob && (step === 1 || step === 2 || step === 3)); root.dataset.step = step; elTurn.hidden = step !== 3;
@@ -1256,6 +1258,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'dtg') toggleDrv(a);
     else if (k === 'turn') turn(+a);
     else if (k === 'rndlook') randomLook();
+    else if (k === 'drrnd') randomDrv();
     else if (k === 'back') { if (!goBack() && onExit) onExit(); }
   }
   function setDtab(a) { if (D.tab === a) return; D.tab = a; statFocus = null; D.rail = DRAIL[a][0][0]; paintAll(); slideIn(elBand.children, 0, 14, 40); }
