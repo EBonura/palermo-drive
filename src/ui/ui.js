@@ -99,7 +99,7 @@ const S = {
   ctlDrink: ['Vivi (â puaitta ri un pub o ô rave, ri sira)', 'Drink (at a pub door or the rave, after dark)'],
   ctlFly: ['Vola / F cafuḍḍa', 'Fly / F cafuḍḍa (slap)'],
   ctlSwap: ['Cancia mezzu', 'Swap vehicle'], ctlCam: ['Cancia visuali / centra a camera a pieri', 'Change view / centre camera on foot'], ctlReset: ['Tuinna nta strata / a pieri: chiama u tò mezzu', 'Back on the road / on foot: call your ride'], ctlPadCall: ['A pieri: chiama u tò mezzu', 'On foot: call your ride'],
-  ctlTouchJump: ['Sauta a pieri (a pieri si curri sempri)', 'Jump on foot (on foot you always run)'], ctlTouchNitro: ['Nitro', 'Nitro'],
+  ctlTouchJump: ['Sauta a pieri', 'Jump on foot'], ctlTouchNitro: ['Nitro', 'Nitro'],
   ctlExitCar: ['Scinni râ màchina e camina', 'Get out and walk'], ctlEnterCar: ['Acchiana nta tò màchina', 'Get into your car'], ctlStealCar: ['Futti a màchina vicina', 'Steal a nearby car'], ctlWalk: ['Scinni / acchiana (buttuni ntô schermu)', 'Get out / get in (on-screen button)'],
   ctlPadWalk: ['Camina câ levetta', 'Move on foot with the stick'], ctlPadRun: ['Curri a pieri', 'Run on foot'], ctlPadPunch: ['Cafuḍḍa a pieri', 'Cafuḍḍa (slap) on foot'],
   ctlFootLook: ['Talìa attuornu a pieri', 'Look around on foot'],
@@ -831,7 +831,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // Menu or picker to the game, or a new start point from the side menu: cover, place the lapa, wait for the world, reveal.
   // how (the Missioni list): { id: the mission to stand at (its caller is made ready), hour: jump the clock there first }; (a mission's pin on the big map): { ask: the mission }: stand at it, nothing starts until the answer
   function startAt(x, z, how = {}) {
-    if (busy) return; busy = true; gesture(); answerArrival(false);
+    if (busy) return; busy = true; gesture(); answerArrival(false); window.game?.sfida?.close?.();   // a Sciarra does not follow the player to another place
     const fromTitle = game.state === 'title';
     dispatchEvent(new Event('pd-drunk-reset'));
     transition(() => hurried(async () => {
@@ -879,7 +879,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // The sea's game-over "Menu" button asks the shell to go back to the menu instead of reloading.
   addEventListener('pd-quit-to-title', e => { e.preventDefault(); busy = false; quit(); });
   function quit() {
-    if (busy) return; busy = true; answerArrival(false);
+    if (busy) return; busy = true; answerArrival(false); window.game?.sfida?.close?.();   // nor to the menu (it stayed open, and the next start landed in the ring unable to drive)
     dispatchEvent(new Event('pd-drunk-reset'));
     transition(() => hurried(async () => {
       missions?.stop?.();
@@ -1149,14 +1149,14 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   function renderControls() {
     const i = lang === 'it' ? 0 : 1, touchUI = root.classList.contains('touch');
     const sect = k => `<div class="pd-ctlh">${esc(S[k][i])}</div>`;
-    const row = (keys, k) => `<div class="pd-ctlr"><span class="pd-ctlk">${keys.map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span class="pd-ctlt">${esc(S[k][i])}</span></div>`;
+    const row = (keys, k) => `<div class="pd-ctlr"><span class="pd-ctlk">${keys.filter(Boolean).map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span class="pd-ctlt">${esc(S[k][i])}</span></div>`;
     const kb = [[['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['E'], 'ctlExitCar'], [['Q'], 'ctlEnterCar'], [['E'], 'ctlStealCar'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['B'], 'ctlDrink'], [['F'], 'ctlFly'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['Z', 'X'], 'ctlFootLook'], [['R'], 'ctlReset'],
       [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['L'], 'ctlLights'], [['[', ']'], 'ctlBlink'], [['X'], 'ctlHazard'], [['O'], 'ctlDoors'], [['J'], 'ctlHood'], [['T'], 'ctlTalk'], [['Q'], 'ctlAnswer'], [['E'], 'ctlRefuse'], [['Y', 'N'], 'ctlOffer'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis']];
     const hold = k => (i ? 'hold ' : 'tinuto ') + k;
     const pad = [[['◎'], 'ctlPadSteer'], [['◎'], 'ctlPadWalk'], [['RS'], 'ctlFootLook'], [['RT'], 'ctlPadGas'], [['RT'], 'ctlPadRun'], [['LT'], 'ctlPadRev'], [['A'], 'ctlFootJump'], [['X'], 'ctlPadPunch'], [['B'], 'ctlHorn'], [['B'], 'ctlPadCall'], [['LB'], 'ctlPadExit'], [['RB'], 'ctlFly'], [['RB'], 'ctlPadEnter'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['X'], 'ctlAnswer'], [['LB'], 'ctlRefuse'], [['D-pad'], 'ctlPadMore'],
       [['RS ↑'], 'ctlLights'], [['RS ← →'], 'ctlBlink'], [['RS ↓'], 'ctlHazard'], [['X'], 'ctlDoors'], [[hold('X')], 'ctlHood'], [[hold('D-pad →')], 'ctlStation'], [[hold('L3')], 'ctlSwap'],
       [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'], [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom'], [['LT', 'RT'], 'ctlPadTabs'], [['LB', 'RB'], 'ctlPadHub']];
-    const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['FRENO'], 'ctlRev'], [['SALTA'], 'ctlTouchJump'], [['CAFUḌḌA'], 'ctlPadPunch'], [['NOS'], 'ctlTouchNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
+    const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['FRENO'], 'ctlRev'], [[i ? 'JUMP' : 'SAUTA'], 'ctlTouchJump'], [[i ? 'RUN' : 'CURRI'], 'ctlPadRun'], [['CAFUḌḌA'], 'ctlPadPunch'], [['NOS'], 'ctlTouchNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
     const hasPad = document.documentElement.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
     ctlGrid.innerHTML = (touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : sect('ctlKb') + kb.map(r => row(...r)).join('')) + (hasPad ? sect('ctlPad') + pad.map(r => row(...r)).join('') : '');

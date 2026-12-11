@@ -1563,7 +1563,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // ---------------------------------------------------------------- input: keys and the pad (the touch screen uses the buttons themselves)
   addEventListener('keydown', e => {
     if (!S || game.state !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!/^(Escape|KeyP|Tab|F\d+)$/.test(e.code)) e.stopImmediatePropagation();   // nothing else of the street hears the keys (walk, jump, slap, call, the digits' teleports); the pause still does
+    if (!/^(Escape|KeyP|Tab|F\d+)$/.test(e.code)) e.stopImmediatePropagation();
+    if (!e.isTrusted) return;   // the keys src/ui/gamepad.js makes for the pad's buttons: the fight reads the pad itself (pollPad), so A counted twice and LB and RB undid themselves   // nothing else of the street hears the keys (walk, jump, slap, call, the digits' teleports); the pause still does
     if (S.endEl) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); close(); } return; }
     if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat) { cycleTarget(e.code === 'KeyE' ? 1 : -1); return; }
     if ((e.code === 'Space' || ((e.code === 'Enter' || e.code === 'NumpadEnter') && S.cur)) && (S.wind || !e.repeat)) { e.preventDefault(); if (!e.repeat) windPress(); return; }
@@ -1574,7 +1575,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (mv) { e.preventDefault(); S.padSeen = true; S.focus = (S.focus + mv + 4) % 4; paintFocus(); return; }
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) { e.preventDefault(); choose(S.focus); }
   }, true);
-  addEventListener('keyup', e => { if (S && e.code === 'KeyR') S.fleeHeld.key = false; if (S && /^(Space|Enter|NumpadEnter)$/.test(e.code)) windRelease(); });
+  addEventListener('keyup', e => { if (!e.isTrusted) return; if (S && e.code === 'KeyR') S.fleeHeld.key = false; if (S && /^(Space|Enter|NumpadEnter)$/.test(e.code)) windRelease(); });
   function pollPad() {
     const gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected); if (!gp) return;
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;

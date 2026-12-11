@@ -395,7 +395,7 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
    the description is two lines at most (the whole of it is in the header above when the card is chosen) */
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx { justify-content: flex-start; gap: calc(var(--u) * 2); padding: calc(var(--u) * 7) calc(var(--u) * 10) calc(var(--u) * 7); }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx b { -webkit-line-clamp: 1; flex: none; }
-#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; font: 500 calc(var(--u) * 11)/1.2 var(--pd-cond); font-style: normal; opacity: .78; }
+#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; flex: none; font: 500 calc(var(--u) * 11)/1.2 var(--pd-cond); font-style: normal; opacity: .78; }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx small { margin-top: auto; flex: none; }
 /* Liveddi (the owner, 9 Dec 2026: the text spilled out, the fifth card ran off the right): a smaller picture, the level and what the next one gives on a line each, the row from the band's edge */
 .gx-root.side .gx-tree.pow.mastria { left: 0; }

@@ -30,7 +30,7 @@ const CSS = `
 .pc-face { flex: none; width: ${FACE_PX * 2}px; height: ${FACE_PX * 2}px; border-radius: 50%; background-color: #2a1a22; background-repeat: no-repeat; image-rendering: pixelated; box-shadow: 0 0 0 2px rgba(255,255,255,.16); }
 .pc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .pc-who { font-weight: 700; font-size: 16px; line-height: 1.1; letter-spacing: .05em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-line { font-weight: 500; font-size: 13px; line-height: 1.15; opacity: .9; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pc-line { font-weight: 500; font-size: 13px; line-height: 1.15; opacity: .9; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .pc-where { font-weight: 600; font-size: 11px; line-height: 1.15; letter-spacing: .1em; text-transform: uppercase; opacity: .82; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-where:empty { display: none; }
 .pc-pay { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; padding-left: ${FACE_PX * 2 + 11}px; font: 400 24px/1 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .02em; color: #f5d27a; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -79,6 +79,7 @@ html.pd-paused #pd-phone { visibility: hidden !important; }
 .hz-social #pd-call, html.touch .hz-social #pd-call { position: absolute; right: auto; left: auto; top: auto !important; margin: 0; max-width: 100%; transform-origin: var(--ox, 50%) var(--oy, -30px); transform: scale(.1); opacity: 0; visibility: hidden; animation: none;
   transition: transform .2s cubic-bezier(.5, 0, .8, .4), opacity .15s, visibility 0s .2s; }
 .hz-social #pd-call.open, html.touch .hz-social #pd-call.open { position: relative; }
+.hz-social #pd-call:not(.on.open) { pointer-events: none; }   /* folding into the telephone, its buttons pass under the finger that folded it: they take no press then */
 .hz-social #pd-call.on.open, html.touch .hz-social #pd-call.on.open { visibility: visible; transform: none; opacity: 1; transition: transform .5s cubic-bezier(.3, 1.5, .45, 1), opacity .15s, visibility 0s; }
 .hz-social #pd-call.yes.open { visibility: visible; transition: transform .3s ease-in .45s, opacity .3s .45s, visibility 0s .8s; }
 .hz-social #pd-call.open:not(.on):not(.yes):has(.pa.pick-no) { visibility: visible; transition: transform .25s ease-in .42s, opacity .2s .47s, visibility 0s .7s; }   /* a no shakes its head first, then the card goes back into the telephone (it vanished at once: the owner, 8 Dec 2026) */

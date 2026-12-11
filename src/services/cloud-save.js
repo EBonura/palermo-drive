@@ -15,7 +15,7 @@ import { RELAY_URL } from '../online/relay-url.js';
 import { getLang } from '../core/lang.js';
 
 const STORE = 'palermoDrive.cloud.v1';
-const KEYS = ['palermoDrive.garage.v1', 'palermoDrive.events.v1', 'palermoDrive.secrets.v1', 'palermoDrive.suca', 'palermoDrive.stadium.best.v1', 'palermoDrive.tapes.v1', 'palermoDrive.goals.v1', 'palermoDrive.settings.v1'];   // the options stay last: KEYS.slice(0, -1) is the progress
+const KEYS = ['palermoDrive.garage.v1', 'palermoDrive.events.v1', 'palermoDrive.secrets.v1', 'palermoDrive.suca', 'palermoDrive.stadium.best.v1', 'palermoDrive.tapes.v1', 'pd.sfida.stats', 'pd.sfida.bought', 'pd.sfida.moves', 'pd.sfida.wins', 'pd.sfida.pvp', 'palermoDrive.goals.v1', 'palermoDrive.settings.v1'];   // the options stay last: KEYS.slice(0, -1) is the progress
 const GOALS = 'palermoDrive.goals.v1';
 const NET = 'palermoDrive.net.v1', DRIVER = 'pd.driver';
 const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';

@@ -49,7 +49,7 @@ export function setupPress() {
 // to count as a user gesture on a phone (fullscreen, opening a tab, starting sound for the first time): touch only grants that on the lift.
 let pressedAt = -1e9;
 addEventListener('pointerdown', () => { pressedAt = -1e9; }, true);   // any new press: the next click is its own
-addEventListener('click', e => { if (e.detail && performance.now() - pressedAt < 700) { pressedAt = -1e9; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+addEventListener('click', e => { if (e.detail && pressedAt > -1e9) { pressedAt = -1e9; e.preventDefault(); e.stopImmediatePropagation(); } }, true);   // however long the press was held (a 0.7 s limit let a slow press act twice)
 // skip(t): leave this one to its click (inScroller below: a press that may be the start of a swipe).
 export function onPress(root, fn, sel, skip) {
   const pick = e => { const t = sel ? e.target.closest && e.target.closest(sel) : root; return t && root.contains(t) && !t.disabled && t.getAttribute('aria-disabled') !== 'true' ? t : null; };
