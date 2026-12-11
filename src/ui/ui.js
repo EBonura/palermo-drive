@@ -48,7 +48,7 @@ const S = {
   options: ['Opzioni', 'Options'],
   credits: ['Crediti', 'Credits'],
   // the support screen (the owner, 9 Dec 2026, after the Instagram poll on donations): what a donation is and is not, then the link to Buy Me a Coffee. The words are the owner's own
-  supEntry: ['Vuoi supportare il progetto?', 'Want to support the project?'], supTitle: ['Vuoi supportare il progetto?', 'Want to support the project?'],
+  supCoffee: ['Amunì, offrimi u café', 'Come on, buy me a coffee'], supEntry: ['Vuoi supportare il progetto?', 'Want to support the project?'], supTitle: ['Vuoi supportare il progetto?', 'Want to support the project?'],
   sup1: ['Palermo Drive è e rimarrà sempre gratuito e open source.', 'Palermo Drive is and will always be free and open source.'],
   sup2: ['Le donazioni non comprano niente: niente pubblicità, niente “ti do i soldi e mi aggiungi”. Il gioco è aperto a chiunque.', 'Donations don’t buy anything: no ads, no “I pay you and you add me in”. The game is open to everyone.'],
   sup3: ['Tenerlo online mi costa circa 80 € l’anno e li metto di tasca mia senza problemi.', 'Keeping it online costs me about 80 € a year, and I’m happy to pay that myself.'],
@@ -406,7 +406,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // (Amunì, Garage and Missioni with their counts, Autista), Opzioni and Crediti small under them, then the language
   mk('menu', '', `<div class="pd-hmoney"></div><div class="pd-mbody"><div class="pd-mleft"><div class="pd-hlogo pd-logo">${logoSVG('m')}${SPLASH}</div>
       <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a>
-        <button class="pd-msup" data-nav data-do="support" type="button">${COFFEE}<span data-k="supEntry"></span></button></div></div>
+        <button class="pd-msn pd-msup" data-nav data-do="support" type="button"><b>${COFFEE}<span data-k="supEntry"></span></b><span data-k="supCoffee"></span></button></div></div>
     <nav class="pd-menu">
       <button class="pd-btn drive go" data-nav data-do="drive" type="button" style="font-size:clamp(22px,calc(var(--vh, 1vh) * 5.4),34px)">${two('hubGo')}${CHEV}</button>
       <button class="pd-btn gar" data-nav data-do="garage" data-garage type="button">${two('garageName')}<small class="pd-bcount"></small>${CHEV}</button>
