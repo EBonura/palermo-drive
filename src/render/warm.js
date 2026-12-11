@@ -45,20 +45,21 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     try { inShadowPass(() => compile(o)); stats.depth++; } catch (e) { /* the first draw will do it */ } finally { o.material = mat; }
   }
 
+  function prepareOne(o) {   // one node of what prepare walks (src/city/world.js place() calls it a slice at a time, so a tile's part is not prepared in one frame)
+    if (!on || !ok(o) || !o.material) return;
+    const t0 = performance.now();
+    const k = kind(o), list = Array.isArray(o.material) ? o.material : [o.material];
+    let fresh = false;
+    for (const m of list) { let set = seen.get(m); if (!set) seen.set(m, set = new Set()); if (!set.has(k)) { set.add(k); fresh = true; } }
+    if (!fresh) return;   // every material of this mesh has been through here as this kind of object
+    if (prewash) prewash(o);
+    try { compile(o); stats.main++; } catch (e) { /* the first draw will do it */ }
+    for (const m of list) depth(o, m);
+    stats.ms += performance.now() - t0;
+  }
   function prepare(root) {
     if (!on || !root) return;
-    const t0 = performance.now();
-    root.traverse(o => {
-      if (!ok(o) || !o.material) return;
-      const k = kind(o), list = Array.isArray(o.material) ? o.material : [o.material];
-      let fresh = false;
-      for (const m of list) { let set = seen.get(m); if (!set) seen.set(m, set = new Set()); if (!set.has(k)) { set.add(k); fresh = true; } }
-      if (!fresh) return;   // every material of this mesh has been through here as this kind of object
-      if (prewash) prewash(o);
-      try { compile(o); stats.main++; } catch (e) { /* the first draw will do it */ }
-      for (const m of list) depth(o, m);
-    });
-    stats.ms += performance.now() - t0;
+    root.traverse(prepareOne);
   }
 
   // The programs that only a few places need, linked while the loading screen is up instead of in the middle of a drive: a phone without KHR_parallel_shader_compile stops for a third of a second at each
@@ -104,5 +105,5 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     queueMicrotask(() => { for (const o of objs) prepare(o); });
     return r;
   };
-  return { prepare, warmDepth, warmLate, stats, seen, kind, off() { on = false; } };
+  return { prepare, prepareOne, warmDepth, warmLate, stats, seen, kind, off() { on = false; } };
 }

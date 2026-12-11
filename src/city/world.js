@@ -518,9 +518,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function* place(t, name, obj, tris) {
     if (obj) { const ms = []; obj.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.boundingSphere && o.geometry.attributes.position?.array) ms.push(o.geometry); });
       for (const g of ms) { g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); if (sliceOver()) yield; } }   // (the box too: the street-canyon culling asks for it, and made them in the middle of a draw, 25 to 34 ms of one on the throttled phone test, src/render/engine-lean.js)
-    setPart(t, name, obj, tris);
+    let sliced = false;
+    if (obj) {   // the matrices frozen and the programs linked a slice at a time too (a part of a tile has thousands of nodes; both were one step of 10 to 20 ms of the throttled frame)
+      const nodes = []; obj.traverse(o => { nodes.push(o); });
+      for (let i = 0; i < nodes.length; i++) { const o = nodes[i]; o.updateMatrix(); o.matrixAutoUpdate = false; if ((i & 15) === 15 && sliceOver()) yield; }
+      if (hooks.prep && hooks.prepOne) { for (let i = 0; i < nodes.length; i++) { hooks.prepOne(nodes[i]); if (sliceOver()) yield; } sliced = true; }
+    }
+    setPart(t, name, obj, tris, sliced);
   }
-  function setPart(t, name, obj, tris) {
+  function setPart(t, name, obj, tris, done) {
     const old = t.parts[name];
     if (old) disposeObj(old);
     if (obj && FREE_PARTS.has(name)) freeAfterUpload(obj);
@@ -528,8 +534,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       t.parts[name] = obj; t.tris[name] = tris !== undefined ? tris : (obj.userData.tris || 0);
       // nothing under the world root moves after it is placed (checked at the centro, the port, Mondello, the stadium: no matrix changed in 10 s of driving), so the matrices are
       // computed once here and the per-frame updateMatrixWorld walk skips them (it was 279 of 534 updates a frame at Quattro Canti)
-      obj.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
-      hooks.prep?.(obj);   // the programs its materials need are linked now, not at the first draw (src/render/warm.js)
+      if (done) { /* place() did both, a slice at a time */ } else { obj.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); hooks.prep?.(obj); }   // the programs its materials need are linked now, not at the first draw (src/render/warm.js)
       root.add(obj);
     }
     else { delete t.parts[name]; delete t.tris[name]; }
