@@ -1401,7 +1401,7 @@ function frame(now) {
   clouds.update(dt); // after dayNight.update (it reads the lights and may thicken the fog inside a cloud) and once the camera is placed (the puffs face it and are sorted from it)
   updateHud(dt);
   minimap.draw(dt);
-  groundGuide?.update(dt);
+  if (groundGuide) { groundGuide.mesh.visible = !sfida?.active(); groundGuide.update(dt); }   // no marks on the road during a Sciarra (the owner, 11 Dec 2026)
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   if (!game.noRender) {
     vehicle.drawCockpitDisplays(renderer, radio?.view, now, pedestrians.draw, minimap, hudStreet || hudLand, game.settings.units);

@@ -20,6 +20,7 @@ import { damage, createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, 
 
 const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
+const FAN_MIN = 0.78, DU_MAX = 1.5, OFF_MAX = MARK + 0.8;   // how far the idle camera may step back and slide to make room for the moves between the player and the pad's column (the slide was MARK + 0.3 before the column); where that is still not room enough the fan itself shrinks, to FAN_MIN at the least
 const RING_R = 4.2;        // the chalk circle's radius
 const REACH = 0.95;        // how close a step-in attack stops from the target
 const CAM = { side: 4.6, up: 1.5, look: 0.95 };   // the fight's side view, metres
@@ -116,7 +117,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-dock { position: absolute; left: 50%; bottom: max(calc(8 * var(--u)), env(safe-area-inset-bottom)); width: calc(780 * var(--u)); margin-left: calc(-390 * var(--u)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(6 * var(--u)); transform: skewX(-12deg); transform-origin: 50% calc(24 * var(--u)); pointer-events: auto; }
 /* the moves: a fan of slanted ink banners beside your fighter (the owner, 7 Dec 2026, after Persona 5: "quite sick"; no pink slash behind, a border on each,
    the style and cost under the name). Placed every frame next to the player (fanPlace); gone while a move plays or a prompt is up. Each banner is a big tap target. */
-.sf-fan { position: absolute; left: 0; top: 0; transform: translateY(-50%); pointer-events: auto; }
+.sf-fan { position: absolute; left: 0; top: 0; transform: translateY(-50%); transform-origin: 0 50%; pointer-events: auto; }
 .sf-root.sf-acting .sf-fan, .sf-root:has(.sf-dock.homing) .sf-fan { pointer-events: none; visibility: hidden; transition: visibility 0s .7s; }   /* hidden once the banners have folded away */
 .sf-panel { display: flex; flex-direction: column; align-items: flex-start; gap: calc(6 * var(--u)); }
 /* the fan on the left of the screen (the owner, 7 Dec 2026: "test having the mosse on the left"): right-aligned so a banner grows toward the fighters, mirrored slant offsets */
@@ -805,16 +806,19 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (const a of [-0.45, 0.45]) for (const b of [-0.3, 0.3]) for (const hh of [0, 1.8]) { const q = toScreen(car.x + S.ux * a + S.nx * b, y0 + hh, car.z + S.uz * a + S.nz * b); pr = Math.max(pr, q.x); pt = Math.min(pt, q.y); }
     const fl = f.getBoundingClientRect().left; let lo = 0, hi = w;
     for (const c of S.el.cards) { const r = c.getBoundingClientRect(); if (r.width) { lo = Math.min(lo, r.left - fl); hi = Math.max(hi, r.right - fl); } }
+    const edge0 = S.el.side ? Math.min(innerWidth, S.el.side.getBoundingClientRect().left) : innerWidth;
+    if (innerWidth >= innerHeight) { const ext = hi - lo, kk = Math.max(FAN_MIN, Math.min(1, (edge0 - 20 * u - pr) / Math.max(1, ext)));   // wide screens: the fan as large as the gap between the player and the pad's column lets it be (measured above at full size)
+      S.fanK = kk; if (kk < 1) { f.style.scale = kk.toFixed(3); lo *= kk; hi *= kk; } }
     const edge = S.el.side ? Math.min(innerWidth, S.el.side.getBoundingClientRect().left) : innerWidth;   // the moves stop where the pad's column starts
     const want = pr + 10 * u - lo, room = edge - 10 * u - hi, side = want <= room;
-    const V = view(), maxed = V.du >= 1.5;
+    const V = view(), maxed = V.du >= DU_MAX; S.fanDbg = { k: +(S.fanK || 1).toFixed(2), want: Math.round(want), room: Math.round(room), off: +V.off.toFixed(2), du: +V.du.toFixed(2) };
     const upTop = pt - 12 * u - h, up = !side && maxed && upTop >= 50 * u && hi - lo <= innerWidth - 20 * u;
     // (11 Dec 2026, the owner: "even though I charged many ciatu, the move don't show": while the camera is still coming back from a hit of theirs the player stands
     // further right on screen and the fan found no room beside them, so it was hidden with breath to spend. It is never hidden for that now: it is held at the pad's column)
     if (side || !up) { f.style.left = Math.round(Math.min(want, Math.max(10 * u - lo, room))) + 'px'; f.style.top = Math.round(Math.max(top, Math.min(bot, s.y))) + 'px'; }
     else { f.style.left = Math.round(Math.max(10 * u - lo, room)) + 'px'; f.style.top = Math.round(upTop + h / 2) + 'px'; }   // top is the fan's middle (translateY -50%)
     if (S.fanOn && S.shot.name === 'idle') {
-      if (!side && !maxed) { if (V.off < MARK + 0.3) V.off = Math.min(MARK + 0.3, V.off + 0.06); else V.du = Math.min(1.5, V.du + 0.08); }
+      if (!side && !maxed) { if (V.off < OFF_MAX) V.off = Math.min(OFF_MAX, V.off + 0.06); else V.du = Math.min(DU_MAX, V.du + 0.08); }
       else if (side && room - want > 110 * u) { if (V.du > 0) V.du = Math.max(0, V.du - 0.004); else V.off = Math.max(0, V.off - 0.003); }
     }
     f.style.visibility = '';
@@ -2250,7 +2254,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     start, close,
     active: () => !!S,
     findRing, pvpIn, pvpGone, pvpWith: () => S?.pvp?.handle ?? null, busy: () => !!(S || pending || G), heat, maybeFight, runway: () => G && { phase: G.phase, t: +G.t.toFixed(2), x: G.c?.x, z: G.c?.z, need: G.need, hits: G.hits, fermo: G.fermo || 0 }, join: () => S && join(),
-    debug: () => S && { blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length, swept: S.swept, wind: S.wind && { v: +S.wind.v.toFixed(3), held: S.wind.held, taps: S.wind.taps, top: +S.wind.top.toFixed(3) }, home: !!S.home },
+    debug: () => S && { fan: S.fanDbg, blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length, swept: S.swept, wind: S.wind && { v: +S.wind.v.toFixed(3), held: S.wind.held, taps: S.wind.taps, top: +S.wind.top.toFixed(3) }, home: !!S.home },
     downed: () => downed.length, downedInfo: () => downed.map(o => ({ id: o.id, x: o.x, z: o.z, roll: o.c?.roll, st: o.c?.state, cx: o.c?.x, stars: o.stars.map(f => [f.t.toFixed(1), f.life, fx.includes(f)]) })),
     choose,
     camOn: () => !!S || !!leaving,
