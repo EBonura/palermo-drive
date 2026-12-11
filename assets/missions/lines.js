@@ -204,9 +204,9 @@ export const DESTS = [
     food_en: 'the spleen sandwich', food_de: 'das Milzbrötchen', food_fr: 'le sandwich à la rate' },
   { id: 'ballaro', name: 'Mercato di Ballarò', addr: 'Piazza del Carmine, Albergheria', lat: 38.1115604, lon: 13.3614084,   // the drop is at the mouth of Vicolo del Bosco, where the street from Via Maqueda meets the square, clear of the stalls: a lapa does not drive down the market
     food_en: 'street food', food_de: 'Streetfood', food_fr: 'du street food' },
-  { id: 'capo', name: 'Mercato del Capo', addr: 'Via Porta Carini', lat: 38.1186189, lon: 13.3540701,
+  { id: 'capo', name: 'Mercato del Capo', addr: 'Via Porta Carini', lat: 38.1186601, lon: 13.3542038,   // the drop is on Via San Gregorio, a few metres before Via Porta Carini and its stalls
     food_en: 'street food', food_de: 'Streetfood', food_fr: 'du street food' },
-  { id: 'vucciria', name: 'Piazza Garraffello (Vucciria)', addr: 'Vucciria', lat: 38.1179401, lon: 13.3649292,
+  { id: 'vucciria', name: 'Piazza Garraffello (Vucciria)', addr: 'Vucciria', lat: 38.1177238, lon: 13.3651135,   // the drop is on Via Garraffello, just before the square and its stalls
     food_en: 'street food', food_de: 'Streetfood', food_fr: 'du street food' },
   // Suggested by Hubert; OSM/Nominatim: bar at Discesa Maccheronai 9, Vucciria.
   { id: 'taverna', name: 'Taverna Azzurra', addr: 'Discesa Maccheronai 9, Vucciria', lat: 38.1176395, lon: 13.363446,
