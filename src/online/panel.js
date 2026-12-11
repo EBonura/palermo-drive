@@ -68,6 +68,10 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
 .mpx-go svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .mpx-go.near { background: #00c8f0; color: #04161c; }   /* Segui: the blue of the way on the map */
 .mpx-go.fol { background: none; box-shadow: inset 0 0 0 1.5px #00c8f0; color: #00e1ff; }   /* Smetti */
+.mpx-sf { margin-left: -2px; } .mpx-sf[hidden] { display: none; }
+.mpx-sf.hot { animation: mpx-sfhot .7s ease-in-out infinite; }   /* after a bump: the button shakes and glows */
+@keyframes mpx-sfhot { 0%, 100% { transform: none; box-shadow: 0 0 0 0 rgba(232,85,154,.8); } 20% { transform: translateX(-2px) rotate(-5deg); } 50% { transform: scale(1.12); box-shadow: 0 0 0 7px rgba(232,85,154,0); } 80% { transform: translateX(2px) rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .mpx-sf.hot { animation: none; box-shadow: 0 0 0 2px #fff; } }
 .mpx-go:disabled { background: rgba(255,255,255,.1); color: rgba(255,255,255,.5); cursor: default; }
 @media (max-height: 460px) { .mpx-list { max-height: calc(100vh - 170px); } .mpx-r { padding-top: 4px; padding-bottom: 4px; } }
 .mpx-txt small { text-transform: uppercase; }
@@ -157,7 +161,7 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
 const GO = { follow: '<path d="M12 3l7 17-7-4-7 4z"/>', join: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.300"/>', stop: '<path d="M6 6l12 12M18 6L6 18"/>', wait: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>' };
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L15 5v14L3 13.5z"/><path d="M6 14.5l1.2 5h3L9.500 16"/><path d="M18 9l3-1.500M18.500 12H22M18 15l3 1.500"/></svg>';   // a megaphone with lines coming out: the button is for shouting
 
-export function createPanel({ zone, onTalk, onList, onGo, onRetry }) {
+export function createPanel({ zone, onTalk, onList, onGo, onRetry, onSciarra }) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const root = el('div', 'mpx pd-p2p'); root.setAttribute('role', 'group');   // pd-p2p: hidden in the Garage by the page rule in src/p2p/p2p.js
@@ -184,7 +188,7 @@ export function createPanel({ zone, onTalk, onList, onGo, onRetry }) {
   press(talk, e => { e.stopPropagation?.(); talk.blur(); onTalk(); });   // blur: the arrow keys go on driving
   press(cap, e => { if (talk.contains(e.target)) return; onList?.(); });   // the capsule opens the list of everybody online (the talk button keeps its own job)
   list.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });   // the touch UI cancels every touchmove on the document (src/ui/mobile.js): stopped here, the list scrolls under a finger
-  press(list, e => { const b = e.target.closest('.mpx-go'); if (b && !b.disabled) onGo?.(+b.dataset.h); }, e => !!e.target.closest('.mpx-go'));
+  press(list, e => { const f = e.target.closest('.mpx-sf'); if (f) { if (!f.disabled) onSciarra?.(+f.dataset.h); return; } const b = e.target.closest('.mpx-go'); if (b && !b.disabled) onGo?.(+b.dataset.h); }, e => !!e.target.closest('.mpx-go, .mpx-sf'));
   const timers = new Set();
   let last = '';
   function set(s) {
@@ -220,8 +224,9 @@ export function createPanel({ zone, onTalk, onList, onGo, onRetry }) {
     let r = rowsBy.get(h); if (r) return r;
     const row = el('div', 'mpx-r'), t = el('div', 'mpx-rt'), n = el('div', 'mpx-rn'), l = el('div', 'mpx-rl'), name = el('b'), veh = el('small'), place = el('span'), dist = el('span'), b = el('button', 'mpx-go');
     row.setAttribute('role', 'listitem'); b.type = 'button'; b.dataset.h = h; const bi = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); bi.setAttribute('viewBox', '0 0 24 24'); bi.setAttribute('aria-hidden', 'true'); const bt = el('span'); b.append(bi, bt);
-    n.append(name, veh); l.append(place, document.createTextNode(' · '), dist); t.append(n, l); row.append(t, b);
-    r = { row, name, veh, place, dist, b, bi, bt, ik: '' }; rowsBy.set(h, r); return r;
+    const f = el('button', 'mpx-go mpx-sf'); f.type = 'button'; f.dataset.h = h; f.hidden = true; f.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1 3 0v3.5M12.5 10.5V7.5a1.5 1.5 0 0 1 3 0v3.5M15.5 11V9.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.6 6-6 6s-6-2-6-5.2V12.5a1.5 1.5 0 0 0-2.5-1"/></svg><span>Sciarra</span>';   // the challenge, on the row of a player close enough for it (the owner, 11 Dec 2026)
+    n.append(name, veh); l.append(place, document.createTextNode(' · '), dist); t.append(n, l); row.append(t, b, f);
+    r = { row, name, veh, place, dist, b, bi, bt, f, ik: '' }; rowsBy.set(h, r); return r;
   }
   function setList(L) {
     if (L.open && !root.classList.contains('list')) dispatchEvent(new Event('pd-online-card'));   // the call's card folds back to its telephone (src/jobs/call-card.js)
@@ -240,6 +245,7 @@ export function createPanel({ zone, onTalk, onList, onGo, onRetry }) {
       if (r.bt.textContent !== d.goLabel) r.bt.textContent = d.goLabel;
       if (r.ik !== d.kind) { r.ik = d.kind; r.bi.innerHTML = GO[d.kind] || ''; }
       r.b.className = 'mpx-go' + (d.fol ? ' fol' : d.near ? ' near' : ''); r.b.disabled = !d.go;
+      r.f.hidden = !d.sf; r.f.classList.toggle('hot', !!d.sfHot);
       if (list.children[i + 2] !== r.row) list.insertBefore(r.row, list.children[i + 2] || null);   // in order, moved only when the order changed
     });
     for (const [h, r] of rowsBy) if (!keep.has(h)) { r.row.remove(); rowsBy.delete(h); }

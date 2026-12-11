@@ -20,7 +20,7 @@ const R = 25, FAR = 40, TTL_MS = 15000, GAP_MS = 10000, WAIT_MS = 6000, LOST_MS 
 const NO_NO = 0, NO_BUSY = 1, NO_FAR = 2, NO_RING = 3, NO_FOOT = 4;
 const FIST = '<path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1 3 0v3.5M12.5 10.5V7.5a1.5 1.5 0 0 1 3 0v3.5M15.5 11V9.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.6 6-6 6s-6-2-6-5.2V12.5a1.5 1.5 0 0 0-2.5-1"/>';
 
-export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, toast, tr, note, chirp, inMission }) {
+export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, toast, tr, note, chirp, inMission, getOut }) {   // getOut(): out of the vehicle, on foot where it stands (a Sciarra asked or accepted at the wheel)
   let mine = null, incoming = null, fight = null, lastAt = -1e9, seq = 0, card = null;
   const ask = createAsk({ id: 'sciarra', icon: FIST });
   const myPac = () => Math.min(255, PLAYER.pac + (perks().pac || 0));
@@ -39,18 +39,17 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   const dist = h => { const p = others.get(h); return p && Number.isFinite(p.x) ? Math.hypot(p.x - car.x, p.z - car.z) : Infinity; };
   const here = h => { const p = others.get(h); return !!(p && p.shown && rm.remotes.get(h)); };
   const onFoot = h => others.get(h)?.vehicle === 'foot';
-  const free = () => game.state === 'play' && car.onFoot && !sfida.busy() && !sfida.active() && !inMission();
+  const free = () => game.state === 'play' && !sfida.busy() && !sfida.active() && !inMission();   // on foot or at the wheel (the owner, 11 Dec 2026: it should happen mostly while driving): whoever is in a vehicle gets out as the ring opens (begin)
   const to = (h, bytes) => send(h, Uint8Array.from(bytes));
 
   // the talk wheel's "Ciaicchi aggaddu?" (the owner's line, 7 Dec 2026): the nearest player on foot within R
-  function challenge() {
+  function challenge(to_ = null) {   // to_: that player (the Online list's button); none: the nearest
     const now = performance.now();
-    if (!car.onFoot) { toast(tr('Scinni râ machina', 'Get out of your ride first'), tr('A sciarra si fa a piari', 'Fights are on foot'), true); return false; }
     if (!free()) return false;
     if (mine || now - lastAt < GAP_MS) { toast(tr('Aspiatta na picca', 'Wait a moment'), mine ? tr(`Aspiattu a ${mine.name}`, `Waiting for ${mine.name}`) : '', true); return false; }
     let best = null, bd = R;
-    for (const [h, p] of others) { if (!here(h) || !onFoot(h)) continue; const d = dist(h); if (d < bd) { bd = d; best = h; } }
-    if (!best) { toast(tr('Nuddu a piari vicinu', 'Nobody on foot close by'), tr(`Entro ${R} m`, `Within ${R} m`), true); return false; }
+    if (to_ != null) { if (here(to_) && dist(to_) < R) best = to_; } else for (const [h] of others) { if (!here(h)) continue; const d = dist(h); if (d < bd) { bd = d; best = h; } }
+    if (!best) { toast(tr('Nuḍḍu vicinu', 'Nobody close by'), tr(`Entro ${R} m`, `Within ${R} m`), true); return false; }
     const id = (seq = (seq + 1) & 255), [w, l] = rec();
     if (!to(best, [PVP.CHAL, id, myPac(), w, l, mySpeed()])) return false;
     myLook(best);
@@ -82,6 +81,8 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   }
   function begin(h, name, pac, x, z, a, tight, speed) {
     const p = others.get(h);
+    if (!car.onFoot) getOut?.();   // the vehicle stays where it stopped
+    if (!car.onFoot) return false;
     fight = { h, at: performance.now() };
     const ok = sfida.start('rivale', { x, z, a, tight, trans: true, pvp: { handle: h, name, pac, max: pac, speed, look: p?.sciarraLook || null, send: bytes => send(h, bytes), onEnd: () => { show(h, true); fight = null; } } });
     if (!ok) { fight = null; return false; }
@@ -107,7 +108,6 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     if (b[0] === PVP.CHAL && b.length === 6) {
       if (now - (p.lastChal || -1e9) < GAP_MS * 0.8) return false; p.lastChal = now;
       if ((p.sciarraMute || 0) > now) { to(h, [PVP.NO, b[1], NO_NO]); return true; }
-      if (!car.onFoot) { to(h, [PVP.NO, b[1], NO_FOOT]); return true; }
       if (incoming || mine || fight || !free() || !p.shown) { to(h, [PVP.NO, b[1], NO_BUSY]); return true; }
       if (dist(h) > FAR) { to(h, [PVP.NO, b[1], NO_FAR]); return true; }
       if (b[2] > PAC_MAX) { to(h, [PVP.NO, b[1], NO_BUSY]); return true; }
@@ -164,5 +164,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     }
   }
   const state = () => ({ mine: mine && { ...mine }, incoming: incoming && { ...incoming }, fight: fight && { ...fight }, card: !!card });
-  return { challenge, receive, update, state, answer, label: l => (l === 'en' ? 'Fancy a fight?' : 'Ciaicchi aggaddu?'), tag: () => { const r = pvpRecord(); return `${r.w}–${r.l}`; } };
+  // can this player be challenged now (the Online list shows its Sciarra button)
+  const can = h => here(h) && dist(h) < R && !mine && !incoming && !fight && free() && performance.now() - lastAt >= GAP_MS;
+  return { can, R, challenge, receive, update, state, answer, label: l => (l === 'en' ? 'Fancy a fight?' : 'Ciaicchi aggaddu?'), tag: () => { const r = pvpRecord(); return `${r.w}–${r.l}`; } };
 }

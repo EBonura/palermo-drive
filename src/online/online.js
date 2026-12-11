@@ -132,7 +132,7 @@ export function createOnline(env) {
   });
   function tx(frame) { if (!link.send(frame)) return false; stats.tx++; stats.txBytes += frame.length; return true; }
   const bumpOn = params.get('bump') !== 'off';   // ?bump=off: cars of other players are only drawn (tests)
-  const bump = createBump({ send: (id, bytes) => others.has(id) && tx(toFrame(id, bytes)), crunch: k => sfx('crunch', k), feel: k => vehicle.camFx({ trauma: 0.3 + 0.6 * k, kick: 0.3 + 0.7 * k, hop: 0.4 + 1.4 * k }) });
+  const bump = createBump({ send: (id, bytes) => others.has(id) && tx(toFrame(id, bytes)), crunch: k => sfx('crunch', k), feel: k => vehicle.camFx({ trauma: 0.3 + 0.6 * k, kick: 0.3 + 0.7 * k, hop: 0.4 + 1.4 * k }), hit: id => autoList(id, true) });
   // everything about the others goes when the link does: a car on the street whose player the relay can no longer vouch for is a ghost
   function forgetAll() {
     panel.clear(); wheel.close();
@@ -500,6 +500,7 @@ export function createOnline(env) {
         const near = d < DRAW_R, v = e.info.vehicle === FOOT ? { name_it: 'A piedi', name_en: 'On foot' } : VEHICLES[e.info.vehicle] || VEHICLES[0];
         const fol = following === e.handle, go = fol || near || (!missionOn() && wait <= 0);
         return { h: e.handle, name: e.info.name || 'Player', veh: en ? v.name_en : v.name_it, place: placeOf(x, z), dist: near ? (en ? 'Near you' : 'Vicino a te') : distText(d), near,
+          sf: !!sciarra && sciarra.can(e.handle), sfHot: now < (sfHot.get(e.handle) || 0),
           go, kind: fol ? 'stop' : near ? 'follow' : wait > 0 ? 'wait' : 'join', goLabel: fol ? (en ? 'Stop' : 'Smetti') : near ? (en ? 'Follow' : 'Segui') : wait > 0 ? `${wait} s` : (en ? 'Join' : 'Raggiungi'), fol };
       }),
     };
@@ -553,12 +554,26 @@ export function createOnline(env) {
     ev('join', { handle: h, d: Math.round(it.d) }); stopFollow(''); pendingFollow = h; pendingUntil = now + 30000;   // once there, follow them
     game.goTo(it.x, it.z);
   }
-  const panel = createPanel({ zone: zone('social'), onTalk: toggleWheel, onList: toggleList, onGo: joinPlayer, onRetry: () => { link.ask(); if (listOpen) panel.setList(listView(performance.now())); } });
+  const panel = createPanel({ zone: zone('social'), onTalk: toggleWheel, onList: toggleList, onGo: joinPlayer, onSciarra: h => { if (sciarra && sciarra.challenge(h)) closeList(); }, onRetry: () => { link.ask(); if (listOpen) panel.setList(listView(performance.now())); } });
   // A tap anywhere else does not fold the list away at once (the owner, 8 Dec 2026): the first one starts a LIST_OUT_MS countdown and the list goes when it runs out, and the game still gets the tap
   // (the pads keep driving). Later taps outside leave the countdown alone, they do not push the end further away; a press on the list itself cancels it, and the list then stays until something
   // closes it (the capsule again, Escape, the menu's card, the pause). Whatever else opens (a question's card, a call that rings, the menu's card) closes it at once to make room.
   const LIST_OUT_MS = 10000;
   let listOutT = 0;
+  // The list opens by itself on a player close enough to challenge to a Sciarra, and after a bump with one, when that row's Sciarra button shakes (the owner, 11 Dec 2026: "the online list should
+  // automatically open when some player is VERY close, when we bump we should also open the online menu maybe having the sciarra button moving"). It folds back after AUTO_LIST_MS unless touched,
+  // never opens over a question or a call that rings, and at most once a minute for the same player (20 s after a bump), so two players side by side do not see it flap.
+  const AUTO_LIST_MS = 7000, AUTO_GAP_MS = 60000, AUTO_BUMP_GAP_MS = 20000, sfHot = new Map();
+  function autoList(h, bumped) {
+    const p = others.get(h), now = performance.now();
+    if (!p || !sciarra || !ready || game.state !== 'play' || !sciarra.can(h) || now - ((bumped ? p.listBump : p.listAuto) || -1e9) < (bumped ? AUTO_BUMP_GAP_MS : AUTO_GAP_MS)) return false;
+    if (document.querySelector('.pd-chip.on, #pd-phone.on, .pd-bar.hud-open')) return false;   // a question, the telephone or the menu's card has the corner
+    p.listAuto = now; if (bumped) { p.listBump = now; sfHot.set(h, now + AUTO_LIST_MS); }
+    const was = listOpen; if (!was) toggleList();
+    if (listOpen && (!was || listOutT)) { listOutStop(); listOutT = setTimeout(() => { listOutT = 0; closeList(); }, AUTO_LIST_MS); }   // (a list the player opened themselves is left open)
+    if (was && bumped) panel.setList(listView(now));
+    return true;
+  }
   const listOutStop = () => { clearTimeout(listOutT); listOutT = 0; };
   addEventListener('pointerdown', e => {
     if (!listOpen) return;
@@ -657,7 +672,7 @@ export function createOnline(env) {
     o.accepted = true; o.waitUntil = performance.now() + CONFIRM_WAIT_MS;
   }
   function decline(o) { incoming = null; const p = others.get(o.from); if (p) p.mutedUntil = performance.now() + MUTE_MS; }
-  const sciarra = env.sfida ? createSciarraNet({ others, rm, car, game, sfida: env.sfida, send: (h, b) => sendOffer(h, b), nameOf, toast, tr, note, chirp, inMission }) : null;   // first bytes 16 to 24
+  const sciarra = env.sfida ? createSciarraNet({ others, rm, car, game, sfida: env.sfida, send: (h, b) => sendOffer(h, b), nameOf, toast, tr, note, chirp, inMission, getOut: env.getOut }) : null;   // first bytes 16 to 24
   function onOffer(p, b, now) {   // b: the direct bytes of a TO frame, from a stranger
     const id = p.handle;
     if (b.length !== 3 || b[0] < 4 || b[0] > 7 || (b[0] === 4 && b[1] > 1) || (b[0] === 7 && b[1] > R_HELD)) { stats.rxBad++; return; }
@@ -733,6 +748,7 @@ export function createOnline(env) {
         p.near = true;
         if (now - lastHello > HELLO_ALL_MS && now - (p.lastHello || -1e9) > HELLO_PLAYER_MS) { lastHello = p.lastHello = now; toast(tr(`${p.name || 'Player'} è vicino`, `${p.name || 'Player'} is nearby`)); }
       } else if (p.near && d > NEAR_OUT) p.near = false;
+      if (sciarra) { if (!p.close && d < sciarra.R * 0.9) { if (autoList(p.handle, false)) p.close = true; } else if (p.close && d > sciarra.R * 1.6) p.close = false; }   // VERY close: the list opens on them
     }
   }
   // housekeeping, every frame: the clocks of both sides, and an offer whose other end has gone

@@ -52,7 +52,7 @@ function take(b, n, now) {
 }
 
 // send(handle, bytes): the page's own sender (it checks that the player is still held). crunch(strength 0..1): the sound of a bump. feel(strength 0..1): the shake and hop of the camera and body.
-export function createBump({ send, crunch = () => {}, feel = () => {} }) {
+export function createBump({ send, crunch = () => {}, feel = () => {}, hit = () => {} }) {   // hit(handle): a real bump with that player, on either side (the Online list opens on them, src/online/online.js)
   const per = new Map();   // handle -> { bounced, got, lastSend, ax, az, aw, last, rx }
   const stats = { contacts: 0, bounces: 0, sent: 0, delayed: 0, recv: 0, applied: 0, drops: { bad: 0, unseen: 0, far: 0, dup: 0, rate: 0, dir: 0, budget: 0, air: 0 } };
   let tx = null, budget = null;
@@ -70,7 +70,7 @@ export function createBump({ send, crunch = () => {}, feel = () => {} }) {
   function collide(car, remotes, now) {
     if (!remotes.size) return;
     const sn = Math.sin(car.th), cs = Math.cos(car.th), lx = cs, lz = -sn;
-    let touched = false, hardest = 0;
+    let touched = false, hardest = 0; let hitId = 0;
     for (const r of remotes.values()) {
       const q = r.pose;
       if (!q || r.far || r.away || !r.model || r.alpha < 0.6 || r.type === 'foot') continue;   // a player on foot steps out of our way on their own page (pushWalker)
@@ -97,14 +97,14 @@ export function createBump({ send, crunch = () => {}, feel = () => {} }) {
           car.vx += j * nx; car.vz += j * nz; car.w = clamp(car.w + clamp(j * arm / I_YAW * 0.7, -1.6, 1.6), -3.2, 3.2);
           const rarm = b * (rlx * -nx + rlz * -nz);   // what the other car feels, at its own contact point
           s.ax -= j * nx; s.az -= j * nz; s.aw += clamp(j * rarm / I_YAW * 0.7, -1.6, 1.6);
-          s.until = now + GRACE_MS; stats.bounces++; hardest = Math.max(hardest, -vn);
+          s.until = now + GRACE_MS; stats.bounces++; if (-vn > hardest) { hardest = -vn; hitId = r.id; }
         }
       }
       if (near) stats.contacts++;
       trySend(r.id, s, now);
     }
     if (touched) car.vf = car.vx * sn + car.vz * cs;
-    if (hardest > 0.8) { crunch(clamp(hardest / 8, 0.25, 0.9)); feel(clamp(hardest / 12, 0.15, 1)); }
+    if (hardest > 0.8) { crunch(clamp(hardest / 8, 0.25, 0.9)); feel(clamp(hardest / 12, 0.15, 1)); hit(hitId); }
   }
 
   // what is still to be sent after the contact ended (a push that went over the gap), and the records of players long gone
@@ -136,7 +136,7 @@ export function createBump({ send, crunch = () => {}, feel = () => {} }) {
     car.vx += h.dvx; car.vz += h.dvz; car.w = clamp(car.w + h.dw, -3.2, 3.2);
     car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th);
     s.until = now + GRACE_MS; stats.applied++;
-    if (m > 1.0) { crunch(clamp(m / 8, 0.25, 0.9)); feel(clamp(m / 10, 0.15, 1)); }
+    if (m > 1.0) { crunch(clamp(m / 8, 0.25, 0.9)); feel(clamp(m / 10, 0.15, 1)); hit(r.id); }
     return true;
   }
 
