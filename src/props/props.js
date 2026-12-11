@@ -3440,8 +3440,13 @@ function* generate(S, BUD) {
       const kerbed = yield* rasterMaskIter([S.raised, S.green, S.paving], S.aoi, 1);
       const anyArea = (S.areas || []).map(q => { const pts = pairs(q.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const v of pts) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < z0) z0 = v[1]; if (v[1] > z1) z1 = v[1]; } return { pts, x0, z0, x1, z1 }; });
       const inArea = (x, z) => { for (const q of anyArea) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return true; return false; };
-      const vnh = (i, j) => hash3(i * 1.31, j * 2.17, 9.9);   // (one function for the whole tile: made anew inside vn, it was a closure allocated for each of a tile's 20,000 weed cells)
-      const vn = (x, z) => { const fx = x / 50, fz = z / 50, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (vnh(ix, iz) * (1 - su) + vnh(ix + 1, iz) * su) * (1 - sv) + (vnh(ix, iz + 1) * (1 - su) + vnh(ix + 1, iz + 1) * su) * sv; };
+      // (the four corners of the lattice cell asked last are kept, in eight slots by cell: a walk over a 3.4 m grid asks the same 50 m cell fifteen times running, and the hash's sine was a fifth of a tile's whole build)
+      const vnC = new Float64Array(8 * 6).fill(NaN);
+      const vn = (x, z) => {
+        const fx = x / 50, fz = z / 50, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v), o = ((ix * 7 + iz * 13) & 7) * 6;
+        if (vnC[o] !== ix || vnC[o + 1] !== iz) { vnC[o] = ix; vnC[o + 1] = iz; vnC[o + 2] = hash3(ix * 1.31, iz * 2.17, 9.9); vnC[o + 3] = hash3((ix + 1) * 1.31, iz * 2.17, 9.9); vnC[o + 4] = hash3(ix * 1.31, (iz + 1) * 2.17, 9.9); vnC[o + 5] = hash3((ix + 1) * 1.31, (iz + 1) * 2.17, 9.9); }
+        return (vnC[o + 2] * (1 - su) + vnC[o + 3] * su) * (1 - sv) + (vnC[o + 4] * (1 - su) + vnC[o + 5] * su) * sv;
+      };
       const apron = (x, z) => (x - pitchCentre.x) ** 2 + (z - pitchCentre.z) ** 2 < 175 * 175;
       let pn = 0; const pcap = 650 * DEN, STEP = 6.5;
       for (let gx = Math.ceil(S.x0 / STEP); gx * STEP < S.x1 && pn < pcap; gx++) {
