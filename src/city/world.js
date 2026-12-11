@@ -1604,9 +1604,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     yield* place(t, 'bldDet', g);
     if (!t.parts.bldDet) t.detFail = true;
   }
+  // The three steppers below look at a tile every frame only while one of its meshes is in the middle of a fade; a tile at rest is looked at one frame in four (its turn by its place
+  // in the list): the camera barely moves in a frame, and a fade that starts three frames late is the same fade.
+  let stepTick = 0;
   function stepDetail(dt, x, z) {
+    let n = stepTick;
     for (const t of tiles.values()) {
       const o = t.parts.bldDet; if (!o || t.fade) continue;   // (a tile whose buildings are dithering in or out: its detail waits for the end of it, or goes with them)
+      if (!t.detLive && t.detMs && (n++ & 3)) continue;
       const on = t.wantDet && t.lod === 2;
       if (!t.detMs) { t.detMs = []; o.traverse(m => { if (m.isMesh) t.detMs.push(m); }); }
       let live = false;
@@ -1616,6 +1621,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (Q.has('nofade')) m.visible = want;
         else { m.visible = fadeStep(m, want, dt, FADE_S) !== 0; if (m.userData.fs) live = true; }
       }
+      t.detLive = live;
       if (!on && !live) { t.detMs = null; setPart(t, 'bldDet', null); }
     }
   }
@@ -1637,6 +1643,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   //   up    the full buildings dither in over the low ones, which are dropped at the end (low `low`, to drop)
   //   down  the low ones dither in under the full ones, which dither out and are disposed (`kill`, detached from the tile's parts)
   //   far   the low ones dither in while the far boxes of the tile dither out (`far`: farCity.fadeTile), then the boxes are hidden as before
+  const NOFADE = Q.has('nofade');
   const fades = [], FADE_S = 0.4, lmLod = createLmLod({ fadeStep, fadeS: FADE_S, nofade: Q.has('nofade') });
   function endTileFade(f, done) {
     endFade(f.hf); endFade(f.hl); if (f.t.fade === f) f.t.fade = null;
@@ -1653,25 +1660,34 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // the fences and walls of a tile are only drawn within fenceD of the camera (a lower perf rung sets it nearer: world.setFenceDist), dithering out over the same 0.4 s
   let fenceD = 700;
   function stepFences(dt, x, z) {
+    let n = stepTick;
     for (const t of tiles.values()) {
       const o = t.parts.fences; if (!o) continue;
+      if (!t.fenceLive && t.fenceMs && (n++ & 3)) continue;
       if (!t.fenceMs) { t.fenceMs = []; o.traverse(m => { if (m.isMesh) t.fenceMs.push(m); }); }
       const x0 = t.i * T, z0 = t.j * T, d = Math.hypot(Math.max(x0 - x, 0, x - x0 - T), Math.max(z0 - z, 0, z - z0 - T)), on = d < fenceD + (t.fenceOn ? 40 : 0);
       t.fenceOn = on;
-      for (const m of t.fenceMs) m.visible = Q.has('nofade') ? on : fadeStep(m, on, dt, FADE_S) !== 0;
+      let live = false;
+      for (const m of t.fenceMs) { m.visible = NOFADE ? on : fadeStep(m, on, dt, FADE_S) !== 0; if (m.userData.fs > 1) live = true; }
+      t.fenceLive = live;
     }
   }
   // the mid level of the full buildings: their alpha-tested meshes (the balcony railings and the like, a fifth of a tile's triangles) are only drawn within railD of the camera and dither out beyond it
   let railD = 170;
   function stepRails(dt, x, z) {
+    let n = stepTick;
     for (const t of tiles.values()) {
       const o = t.parts.bldFull; if (!o || t.fade) continue;
+      if (!t.railLive && t.railMs && (n++ & 3)) continue;
+      let live = false;
       if (!t.railMs) { t.railMs = []; o.traverse(m => { if (m.isMesh && m.material && m.material.alphaTest > 0 && !m.userData.noFade) t.railMs.push(m); }); }
       for (const m of t.railMs) {
         const b = m.geometry.boundingSphere; if (!b) continue;
         const dx = b.center.x - x, dz = b.center.z - z, d = Math.sqrt(dx * dx + dz * dz) - b.radius;
-        m.visible = Q.has('nofade') ? d < railD : fadeStep(m, d < railD + (m.userData.fs ? 15 : 0), dt, FADE_S) !== 0;
+        m.visible = NOFADE ? d < railD : fadeStep(m, d < railD + (m.userData.fs ? 15 : 0), dt, FADE_S) !== 0;
+        if (m.userData.fs > 1) live = true;
       }
+      t.railLive = live;
     }
   }
   function stepFades(dt) {
@@ -2085,6 +2101,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     },
     update(dt, cam) {
       stepFades(dt);
+      stepTick++;
       if (!NOMID && cam) stepDetail(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
       if (cam) lmLod.step(tiles, Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
       if (railD < 5000 && cam) stepRails(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);

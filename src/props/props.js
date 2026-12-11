@@ -4424,6 +4424,7 @@ export function buildProps(ctx) {
   }
 
   // Distance culling per cell mesh, decided before each render (shadow pass included); also where the tile jobs get their slice of time.
+  let lodFrame = 0;
   const prev = scene.onBeforeRender;
   scene.onBeforeRender = function (r, sc, camera, ...rest) {
     if (camera.userData.cockpitMirror) { prev.call(this, r, sc, camera, ...rest); return; }
@@ -4432,7 +4433,13 @@ export function buildProps(ctx) {
     const tnow = performance.now(), dtl = Math.min(0.1, (tnow - lodT) / 1000); lodT = tnow;
     const noFade = NOFADE;
     // [perf pass] sqrt instead of Math.hypot: hypot boxed a heap number per cell mesh per frame
-    for (let i = 0; i < cull.length; i++) { const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; const u = im.userData;
+    // A mesh that is not in the middle of a fade is looked at one frame in four (its turn by its place in the list): its distance barely moves in a frame, and a fade that starts three
+    // frames late is the same fade. One in the middle of a fade (the dither's ramp, a tree level's alpha, a level held for its sibling) is stepped every frame, so no ramp stutters.
+    const turn = lodFrame++ & 3;
+    for (let i = 0; i < cull.length; i++) { const im = cull[i], u0 = im.userData;
+      if ((i & 3) !== turn && u0.seen && !(u0.fs === 2 || u0.fs === 3 || (u0.sib && !u0.dith && ((u0.a > 0.001 && u0.a < 1) || (im.visible && !u0.want))))) continue;
+      u0.seen = true;
+      const b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; const u = im.userData;
       if (u.sib) lodStep(im, u, d, b.radius, dtl); else if (noFade) im.visible = d < u.maxd && !(d < u.mind); else im.visible = fadeStep(im, d < (u.sm ? u.maxd * LK.small : u.maxd) + (u.fs ? FADE_HY : 0) && !(d < u.mind), dtl, LOD_RAMP) !== 0; if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
