@@ -36,15 +36,13 @@ async function run(work, { cover = 560, reveal = 560, hold = 250 } = {}) {
   sfx('whoosh');
   await L?.cover(cover, true);
   announce(true);
-  let shown = false;
-  const t0 = performance.now(), panelT = setTimeout(() => { shown = true; L?.content(true); }, PANEL_AFTER);
+  const t0 = performance.now(), panelT = setTimeout(() => { L?.content(true); }, PANEL_AFTER);
   let res, err, failed = false;
   try { res = await work?.(); } catch (e) { failed = true; err = e; console.error('[transition] work failed', e); }
   const rest = hold - (performance.now() - t0);
   if (rest > 0) await wait(rest);
   clearTimeout(panelT);
-  if (shown) await L.content(false);
-  await L?.reveal(reveal);
+  await L?.leave(null, reveal);
   root.classList.remove('on');
   announce(false);
   if (failed) throw err;

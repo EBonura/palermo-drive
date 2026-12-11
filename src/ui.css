@@ -40,7 +40,7 @@
 #lsq.on { display: block; }
 #lsq.over, #lsq.rev { background: transparent; }
 #lsq.over { z-index: 959; }
-#lsq canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#lsq i { position: absolute; display: block; will-change: transform; }   /* one element a square, each with its own transform animation (src/loading-tips.js) */
 #loading.again { z-index: 960; }   /* over the squares of a transition that is covered and still waiting */
 #loading.gone { display: none; }
 #loading::before {
@@ -64,19 +64,17 @@
 @media (prefers-reduced-motion: reduce) { #loading #tip { transition: none; } }
 
 /* the turning item and its name on the left half, the title, bar and tip on the right half (the owner's pick, 11 Dec 2026; the game is played in landscape only). src/loading-tips.js builds #lrow;
-   the strip of 48 views is stepped by a transform animation, so no script runs while the game loads */
+   the item is a little WebGL draw (src/loading-tips.js) and the squares are compositor animations, so a busy main thread does not stutter the sequence */
 #loading { padding-left: 46%; }
 #lrow { display: contents; }
 #litem { position: absolute; left: 4%; top: 50%; transform: translateY(-50%); width: 40%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-#litem, #lspin { --ms: clamp(140px, min(calc(var(--rvh, 1vh) * 52), calc(var(--rvw, 1vw) * 38)), 224px); }
-#lspin { width: var(--ms); height: var(--ms); overflow: hidden; transform: scale(1.3); transform-origin: 50% 60%; margin-bottom: calc(var(--ms) * .2); }
-#lspin img { display: block; height: 100%; width: calc(var(--ms) * 48); opacity: 0; transition: opacity .5s; animation: pd-turn 18s steps(48) infinite; will-change: transform; }
-#lspin img.on { opacity: 1; }
-@keyframes pd-turn { to { transform: translate3d(calc(var(--ms) * -48), 0, 0); } }
-#lname { text-align: center; text-transform: none; letter-spacing: 0; font: 600 clamp(17px, calc(var(--rvh, 1vh) * 4.2), 26px)/1.2 var(--pd-sans); color: var(--pd-cream); text-shadow: 0 2px 10px rgba(10,6,9,.8); }
+#litem, #lspin { --ms: clamp(140px, min(calc(var(--rvh, 1vh) * 52), calc(var(--rvw, 1vw) * 38)), 260px); }
+#lspin { width: calc(var(--ms) * 1.3); height: calc(var(--ms) * 1.3); }
+#lspin canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
+#lspin canvas.on { opacity: 1; }
+#lname { text-align: center; text-transform: none; letter-spacing: .03em; font: 400 clamp(20px, calc(var(--rvh, 1vh) * 5), 32px)/1.15 var(--pd-race); color: var(--pd-cream); text-shadow: 0 0 14px rgba(232,85,154,.8), 0 2px 8px rgba(10,6,9,.8); }
 #lrow #tip { flex: none; width: min(calc(var(--rvw, 1vw) * 44), 460px); text-align: left; border: 0; padding: 0; }
 #tip .tip-k, #tip .tip-1 { text-align: left; }
-@media (prefers-reduced-motion: reduce) { #lspin img { animation: none; } }
 
 /* ---------- root ---------- */
 #pd-uiframe { position: fixed; inset: 0; z-index: 500; overflow: hidden; pointer-events: none; contain: strict; }

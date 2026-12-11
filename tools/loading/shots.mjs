@@ -11,7 +11,7 @@ const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, 
 const VIEWS = { desktop: [1440, 810, 1, false], 'phone-land': [844, 390, 2, true], 'phone-port': [390, 844, 2, true] };
 const open = async (v, vw) => { const [w, h, dpr, mob] = VIEWS[vw]; const page = await browser.newPage(); await page.setViewport({ width: w, height: h, deviceScaleFactor: dpr, isMobile: mob, hasTouch: mob }); await page.setRequestInterception(true);
   page.on('request', r => { const u = new URL(r.url()); /\.(js)$/.test(u.pathname) && !u.pathname.includes('loading-tips') ? r.abort() : r.continue(); });
-  await page.goto(`http://127.0.0.1:${port}/index.html?item=${item}&lang=it`); await new Promise(r => setTimeout(r, 1800)); return page; };
+  await page.goto(`http://127.0.0.1:${port}/index.html?item=${item}&lang=it`); await new Promise(r => setTimeout(r, 3200)); return page; };
 for (const v of vars) {
   for (const vw of Object.keys(VIEWS)) { const page = await open(v, vw); await page.screenshot({ path: path.join(out, `${v}-${vw}.png`) }); await page.close(); }
   const page = await open(v, 'desktop'), dir = path.join(out, 'f' + v); fs.mkdirSync(dir, { recursive: true });

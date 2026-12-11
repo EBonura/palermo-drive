@@ -28,9 +28,10 @@
     ['Si fai truappu buiḍḍiellu arriva a pulizzìa: si ti fiaimmi ti fannu puru a multa.', 'Cause too much chaos and the police come: if you stop, they fine you too.'],
     ['Nni truavi nni Istagramm: @bonnie_studios_.', 'Find us on Instagram: @bonnie_studios_.'],
   ];
-  // The thing turning on the left (the owner, 11 Dec 2026, in the way of Skyrim's loading screens): one of the 29 items of the item system, drawn from src/events/item-art.js and baked to a strip of
-  // 48 views (assets/ui/loading/<key>.webp, tools/loading/render-items.mjs). A CSS animation steps through the strip, so there is no three.js, no canvas and no script work while the game loads;
-  // only the one strip picked is fetched, about 100 KB beside a bundle of megabytes. The names are the item system's own, as the owner wrote them (standard spelling).
+  // The thing turning on the left (the owner, 11 Dec 2026, in the way of Skyrim's loading screens): one of the 29 items of the item system, drawn from src/events/item-art.js and baked by tools/loading/bake-items.mjs
+  // into assets/ui/loading/<key>.bin (centred, 300 to 550 triangles, vertex colours, 13 to 25 KB). three.js is not there while the game loads, so the item is drawn by a few lines of plain WebGL: one buffer, one
+  // draw call, no lighting (the items are unlit in the game too), a small canvas at the screen's pixel ratio, turned by the clock so a slow frame does not slow the turn. Without WebGL there is no model, only the
+  // name and the tip. The names are the item system's own, as the owner wrote them (standard spelling).
   var ITEMS = [['calia', 'Calia e simienza'], ['pollanca', 'Pollanca'], ['rollo', 'Rollò cû wurstel'], ['pizzetta', 'Pizzetta ri Benny'], ['sfinciuni', 'Sfinciuni'], ['barchetta', 'Barchetta con salame'],
     ['stigghiuala', 'Sticca ri stigghiuala'], ['mangiaebevi', 'Mangia e bevi'], ['panino', 'Panino panelle e crocchè'], ['accarne', 'Arancina accarne'], ['abburru', 'Arancina abburru'], ['babbaluci', 'Babbaluci'],
     ['mieusa', 'Pani câ mieusa'], ['pastafuinnu', 'Pasta cû fuinnu'], ['triplo', 'Triplo panelle, crocchè e milinciani fritti'], ['ascarettu', 'Ascarettu'], ['iris', 'Iris fritta'], ['brioscia', 'Brioscia cû tuppu'],
@@ -47,19 +48,60 @@
       ? ['Mèttiti Palermo Drive nta schermata Home: Condividi, «Aggiungi alla schermata Home», e s’apri a schermu sanu comu n’app.', 'Pin Palermo Drive to your home screen: Share, “Add to Home Screen”, and it opens full screen like an app.']
       : ['Mèttiti Palermo Drive nta schermata Home: menu rû browser (⋮), «Aggiungi a schermata Home», e s’apri a schermu sanu comu n’app.', 'Pin Palermo Drive to your home screen: browser menu (⋮), “Add to Home screen”, and it opens full screen like an app.']);
   } catch (e) { /* no media queries: no tip */ }
+  // ---- the model: plain WebGL, see above
+  var modelCanvas = document.createElement('canvas'), M = null, mkey = '', mrun = false, mt0 = 0, mdim = 0;
+  var mmul = function (a, b) { var o = new Float32Array(16), i, j, k, t; for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) { t = 0; for (k = 0; k < 4; k++) t += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = t; } return o; };
+  var mini = function () {
+    var gl = modelCanvas.getContext('webgl', { antialias: true, alpha: true, depth: true, powerPreference: 'low-power' }); if (!gl) return null;
+    var sh = function (t, src) { var o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; }, pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 c;uniform mat4 m;varying vec3 v;void main(){v=c;gl_Position=m*vec4(p,1.);}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}'));
+    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+    gl.useProgram(pr); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 0);
+    return { gl: gl, pr: pr, p: gl.getAttribLocation(pr, 'p'), c: gl.getAttribLocation(pr, 'c'), m: gl.getUniformLocation(pr, 'm'), pb: gl.createBuffer(), cb: gl.createBuffer(), n: 0 };
+  };
+  var mframe = function (now) {
+    if (!mrun) return;
+    if (!lboxEl || lboxEl.classList.contains('gone')) { mrun = false; return; }
+    requestAnimationFrame(mframe);
+    if (!M || !M.n || lboxEl.classList.contains('out')) return;   // nothing loaded yet, or the screen is faded out: no drawing
+    var gl = M.gl, dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(modelCanvas.clientWidth * dpr);
+    if (w !== mdim && w > 0) { mdim = w; modelCanvas.width = modelCanvas.height = w; gl.viewport(0, 0, w, w); }
+    var a = 0.5 + (now - mt0) / 1000 * (Math.PI * 2 / 14), cy = Math.cos(a), sy = Math.sin(a), el = 0.38, ce = Math.cos(el), se = Math.sin(el), f = 1 / Math.tan(Math.PI / 12), d = 0.98 / Math.sin(Math.PI / 12), nr = 0.5, fr = 10;
+    var P = new Float32Array([f, 0, 0, 0, 0, f, 0, 0, 0, 0, (nr + fr) / (nr - fr), -1, 0, 0, 2 * nr * fr / (nr - fr), 0]), T = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -d, 1]);
+    var RX = new Float32Array([1, 0, 0, 0, 0, ce, se, 0, 0, -se, ce, 0, 0, 0, 0, 1]), RY = new Float32Array([cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1]);
+    gl.uniformMatrix4fv(M.m, false, mmul(mmul(P, T), mmul(RX, RY)));
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, M.n);
+  };
+  var showModel = function (key) {
+    if (!M && M !== false) M = mini() || false;
+    if (!M) return;
+    mkey = key; modelCanvas.className = '';
+    fetch('assets/ui/loading/' + key + '.bin').then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+      if (mkey !== key) return;
+      var n = new Uint32Array(buf, 0, 1)[0], gl = M.gl;
+      gl.bindBuffer(gl.ARRAY_BUFFER, M.pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(buf, 4, n * 3), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(M.p); gl.vertexAttribPointer(M.p, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, M.cb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, 4 + n * 12, n * 4), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(M.c); gl.vertexAttribPointer(M.c, 3, gl.UNSIGNED_BYTE, true, 4, 0);
+      M.n = n; modelCanvas.className = 'on';
+      if (!mrun) { mrun = true; mt0 = performance.now(); requestAnimationFrame(mframe); }
+    }).catch(function () { /* no model */ });
+  };
+  var lboxEl = document.getElementById('loading');
   try {
     var box = document.getElementById('loading'), el = document.getElementById('tip');
     if (!box || !el) return;
     // the turning item and its name, on the left; the tip moves to the right of it (a row under the title and the bar)
-    var row, pic, nm, pickItem = function () { return ITEMS[Math.floor(Math.random() * ITEMS.length)]; };
+    var row, nm, pickItem = function () { return ITEMS[Math.floor(Math.random() * ITEMS.length)]; };
     try {
       var q = /[?&]item=([a-z]+)/.exec(location.search), pick = pickItem(), k;
       if (q) for (k = 0; k < ITEMS.length; k++) if (ITEMS[k][0] === q[1]) pick = ITEMS[k];
       var fig = document.createElement('div'), spin = document.createElement('div');
-      row = document.createElement('div'); pic = new Image(); nm = document.createElement('div');
+      row = document.createElement('div'); nm = document.createElement('div');
       row.id = 'lrow'; fig.id = 'litem'; spin.id = 'lspin'; nm.id = 'lname'; nm.textContent = pick[1];
-      pic.alt = ''; pic.decoding = 'async'; pic.onload = function () { pic.className = 'on'; }; pic.src = 'assets/ui/loading/' + pick[0] + '.webp';
-      spin.appendChild(pic); fig.appendChild(spin); fig.appendChild(nm); row.appendChild(fig); box.appendChild(row); row.appendChild(el);
+      spin.appendChild(modelCanvas); fig.appendChild(spin); fig.appendChild(nm); row.appendChild(fig); box.appendChild(row); row.appendChild(el);
+      showModel(pick[0]);
     } catch (e) { /* no model: the tip alone, as before */ }
     var lang = 'it', m = /[?&]lang=(it|en)(&|$)/.exec(location.search);
     try { var saved = JSON.parse(localStorage.getItem('palermoDrive.settings.v1') || 'null'); if (saved && (saved.lang === 'it' || saved.lang === 'en')) lang = saved.lang; } catch (e) { /* storage unavailable: Italian */ }
@@ -95,8 +137,8 @@
     };
     // The same screen comes back over a long screen transition (pdLoading.content, below): another item, another tip.
     refresh = function () {
-      if (!begun || !pic) return;
-      var again = pickItem(), url = 'assets/ui/loading/' + again[0] + '.webp'; if (pic.getAttribute('src') !== url) { pic.className = ''; pic.src = url; } nm.textContent = again[1];
+      if (!begun || !nm) return;
+      var again = pickItem(); nm.textContent = again[1]; showModel(again[0]);
       show(); el.className = 'on'; rotate();
     };
     // The tip is set in Barlow and Barlow Condensed (font-display: swap): shown at once it would start in the fallback face and jump when the real one arrives. The fonts are
@@ -106,55 +148,66 @@
       try { Promise.all(['600 1em Barlow', 'italic 400 1em Barlow', '700 1em "Barlow Condensed"'].map(function (f) { return document.fonts.load(f); })).then(go, go); } catch (e) { go(); }
     } else go();
   } catch (e) { /* the tips are a nicety: never let them break loading */ }
-  // The squares and the order of things (the owner, 11 Dec 2026): the pink and black squares of the screen transitions flip in over the page, then the screen's shade, item, name and tip fade in; on the way out
-  // they fade out first and the squares flip away. The first load, main.js (pdLoading.leave) and the long screen transitions (src/ui/transition.js: cover, content, reveal) all go through here, so the whole game
-  // has the one loading screen. The squares are painted on a canvas inside #lsq (a black sheet from the first paint); the screen itself (#loading) has no background of its own but its shade.
-  var sq = document.getElementById('lsq'), lbox = document.getElementById('loading'), cv = null, g = null, cw = 0, ch = 0, sz = 0, rows = 0, ox = 0, oy = 0, COLS = 14, SQFLIP = 0.42, shownOnce = false, still = false;
+  // The squares and the order of things (the owner, 11 Dec 2026): the pink and black squares of the screen transitions flip in over the page and, as the wave is half way, the shade, item, name and tip fade
+  // in under it; on the way out they fade out and the squares flip away behind them. The first load, main.js (pdLoading.leave) and every screen transition (src/ui/transition.js: cover, content, leave) all go
+  // through here, so the whole game has the one loading screen. Each square is an element with its own transform animation (Web Animations, delayed along the diagonal), which the browser runs on the
+  // compositor: a phone with its main thread busy loading the world still flips them smoothly. #lsq is a black sheet from the first paint; the screen itself (#loading) has no background but its shade.
+  var sq = document.getElementById('lsq'), lbox = document.getElementById('loading'), sqs = [], COLS = 14, SQFLIP = 0.42, shownOnce = false, up = false, still = false;
   try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* squares flip */ }
-  var layout = function () {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2); cw = window.innerWidth; ch = window.innerHeight;
-    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    sz = Math.ceil(cw / COLS); rows = Math.ceil(ch / sz); ox = (cw - COLS * sz) / 2; oy = (ch - rows * sz) / 2;
-  };
-  var paint = function (u, dir) {   // u: 0 clear, 1 covered; dir 1 flipping in, -1 flipping out; the wave runs from the top left to the bottom right both ways
-    g.clearRect(0, 0, cw, ch);
-    var span = COLS + rows - 2, stag = 1 - SQFLIP, r, c, d, k, w;
+  var build = function () {
+    var w = window.innerWidth, h = window.innerHeight, size = Math.ceil(w / COLS), rows = Math.ceil(h / size), ox = (w - COLS * size) / 2, oy = (h - rows * size) / 2, span = COLS + rows - 2, r, c, d, frag = document.createDocumentFragment();
+    sq.textContent = ''; sqs.length = 0;
     for (r = 0; r < rows; r++) for (c = 0; c < COLS; c++) {
-      d = (c + r) / span * stag; k = Math.min(1, Math.max(0, (u - d) / SQFLIP)); if (dir < 0) k = 1 - k;
-      if (k <= 0) continue;
-      w = still ? sz : sz * Math.sin(k * Math.PI / 2);
-      g.fillStyle = (c + r) & 1 ? '#0b0709' : '#e8559a';
-      g.fillRect(ox + c * sz + (sz - w) / 2 - 0.5, oy + r * sz - 0.5, w + 1, sz + 1);
+      d = document.createElement('i');
+      d.style.cssText = 'left:' + (ox + c * size - 0.5) + 'px;top:' + (oy + r * size - 0.5) + 'px;width:' + (size + 1) + 'px;height:' + (size + 1) + 'px;background:' + ((c + r) & 1 ? '#0b0709' : '#e8559a');
+      d._k = (c + r) / span; frag.appendChild(d); sqs.push(d);
     }
+    sq.appendChild(frag);
   };
-  var play = function (ms, dir) {
-    return new Promise(function (res) {
-      var t0 = performance.now(), step = function (now) { var u = Math.min(1, (now - t0) / ms); paint(u, dir); if (u < 1) requestAnimationFrame(step); else res(); };
-      requestAnimationFrame(step);
+  var flip = function (dir, ms) {   // dir 1: every square from nothing to whole, -1: whole to nothing; resolves when the last one is done
+    var from = dir > 0 ? 0 : 1, to = 1 - from, all = [];
+    sqs.forEach(function (d) {
+      var a = d.animate([{ transform: 'scaleX(' + from + ')' }, { transform: 'scaleX(' + to + ')' }],
+        { duration: still ? 1 : ms * SQFLIP, delay: still ? 0 : d._k * (1 - SQFLIP) * ms, fill: 'both', easing: dir > 0 ? 'ease-out' : 'ease-in' });
+      all.push(a.finished.catch(function () { /* cancelled */ }));
     });
+    return Promise.all(all);
   };
   var settle = function (ms) { return new Promise(function (res) { setTimeout(res, ms); }); };
   var pd = window.pdLoading = {
+    covered: Promise.resolve(),   // the squares are all up (or no cover was asked for)
+    idle: Promise.resolve(),      // nothing is flipping away
     // over: a screen transition, the squares go over the running game (and the screen waits unseen until content(true)); false: the first load, over the black sheet
     cover: function (ms, over) {
       if (!sq || !lbox) return Promise.resolve();
-      if (!cv) { cv = document.createElement('canvas'); g = cv.getContext('2d'); sq.appendChild(cv); }
-      if (over) { lbox.classList.remove('gone'); lbox.classList.add('again', 'out'); sq.className = 'on over'; }
-      layout();
-      return play(ms, 1).then(function () { paint(1, 1); });
+      return pd.idle.then(function () {
+        if (over) { lbox.classList.remove('gone'); lbox.classList.add('again', 'out'); sq.className = 'on over'; }
+        build(); up = true;
+        return (pd.covered = flip(1, ms));
+      });
     },
     content: function (on) {   // the shade, the title, the item with its name and the tip fade in or out (the CSS transition of #loading)
       if (!lbox) return Promise.resolve();
-      if (on) { if (shownOnce) refresh(); shownOnce = true; lbox.classList.remove('out'); return settle(0); }
-      lbox.classList.add('out'); return settle(420);
+      if (on) { if (shownOnce) refresh(); shownOnce = true; lbox.classList.remove('out'); }
+      else lbox.classList.add('out');
+      return settle(on ? 0 : 420);
     },
-    reveal: function (ms) {    // the squares flip away and the game is there
+    // out: the text starts to fade and, a little later, the squares flip away behind it; onReveal is called when they start
+    leave: function (onReveal, ms) {
       if (!sq || !lbox) return Promise.resolve();
-      sq.classList.add('rev');
-      return play(ms, -1).then(function () { sq.className = ''; cv.width = cv.height = 1; lbox.classList.remove('again'); lbox.classList.add('out', 'gone'); });
-    },
-    first: Promise.resolve(),
-    leave: function (onReveal) { return pd.first.then(function () { return pd.content(false); }).then(function () { if (onReveal) onReveal(); return pd.reveal(560); }); }
+      return (pd.idle = pd.covered.then(function () {
+        lbox.classList.add('out');
+        return settle(200);
+      }).then(function () {
+        if (onReveal) onReveal();
+        sq.classList.add('rev');
+        return flip(-1, ms || 560);
+      }).then(function () { sq.className = ''; sq.textContent = ''; sqs.length = 0; up = false; lbox.classList.remove('again'); lbox.classList.add('out', 'gone'); }));
+    }
   };
-  if (sq && lbox) pd.first = pd.cover(560).then(function () { return pd.content(true); }).catch(function () { lbox.classList.remove('out'); });
+  // the first screen: the squares flip in and the text fades in when the wave is half way
+  if (sq && lbox) {
+    pd.cover(560, false);
+    setTimeout(function () { pd.content(true); }, 330);
+  }
 }());
