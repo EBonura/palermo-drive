@@ -82,6 +82,8 @@ function routeBetween(aId, bId, nx = net) {
   // a stretch between the stalls of a market counts MARKET_K times its length (src/guide/market-lanes.js), so a ride goes round the market and only enters it where the place
   // itself is inside (a player wrote that every mission through Ballarò failed: the line ran 235 m down the stalls, every stall hit raised the police, and the clock was an open road's)
   const p = route(nx, na, nb, { oneway: true, cost: marketCost(nx) }) || route(nx, nodeNear(nx, sa), nodeNear(nx, sb), { cost: marketCost(nx) }); if (!p) return null;
+  // the place is part way along its road: a line that runs that whole stretch to its far end would overshoot the place and come back to it, so it stops at the place
+  if (p.length > 1 && ((p[p.length - 1] === sb.e.a && p[p.length - 2] === sb.e.b) || (p[p.length - 1] === sb.e.b && p[p.length - 2] === sb.e.a))) p.pop();
   const P = [[A[0], A[1]], ...pts(nx, p), [B[0], B[1]]];
   // sel: the length of the plain shortest way, markets and all. Which places a stand offers is chosen by it, so that going round a market changes the line and not the list of places
   const p0 = route(nx, na, nb, { oneway: true }) || route(nx, nodeNear(nx, sa), nodeNear(nx, sb));

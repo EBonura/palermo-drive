@@ -2,6 +2,9 @@
 // The car is put at the start of the line (the pickup point of a ride, the vendor's road, ...), the guide is given the baked line as a mission would (guide.path), and the bot
 // follows whatever line the guide shows, recalculated ones included, until it is within 14 m of the end. Blocked = pushing but under 0.8 m/s for 2.5 s, three times.
 // A drive that fails prints: DRIVE FAIL <leg> blocked at x,z (m along) / timeout / lost the line.
+// A ride (tourist, taxi, pulle, night client) driven whole is also held to the clock the game gives it (src/events/fare-clock.js): arriving after it is DRIVE FAIL ... late.
+// The driver holds 40 km/h where the line lets it, so a line it cannot finish in time is one a player loses money on. Urgent runs are not held to theirs: they
+// need more than the driver's 40 km/h. Before this the drives had no clock at all (a quarter of the speed was enough), which is how the lines down the markets passed.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -19,6 +22,8 @@ function cut(f, sa, sb) {
 }
 
 export async function runDrives(ctx) {
+  const { fareClock } = await import(path.join(path.resolve(ctx.arg('src', ctx.REPO)), 'src/events/fare-clock.js'));
+  const RIDES = new Set(['tourist', 'taxi', 'pulle', 'nightc', 'fare']);
   const { legStat, failList, page, log, DRIVE_N, REPO, OUT, arg } = ctx;
   await page.evaluate(fs.readFileSync(path.join(REPO, 'tools/route-check/bot.js'), 'utf8'));
   const failsOf = s => s.problems.filter(p => (p.r !== 'fence' && p.r !== 'narrow') || (p.r === 'fence' && p.info.free < 0));   // the same rule as check.mjs (CFG.FENCE_GAP)
@@ -48,6 +53,8 @@ export async function runDrives(ctx) {
       if (st.done || Date.now() - t0 > (maxT + 60) * 1000) break;
     }
     if (!st.done) await page.evaluate(() => window.__bot.stop());
+    const clock = !ret && !win && RIDES.has(l.kind) ? fareClock(len, { slow: l.kind === 'pulle' || l.kind === 'nightc' }) : 0;
+    if (st.ok && clock && st.t > clock) { st.ok = false; st.why = `late: ${Math.round(st.t)} s, the ride's clock is ${Math.round(clock)} s`; }
     const wall = ((Date.now() - t0) / 1000).toFixed(0), fails = failsOf(s), geo = fails.length ? 'geometry FAIL (' + [...new Set(fails.map(p => p.r))].join(',') + ')' : 'geometry pass';
     const line = `${st.ok ? 'DRIVE ok  ' : 'DRIVE FAIL'} ${l.id} (${l.kind}) ${st.ok ? 'arrived' : st.why}${st.blockedAt ? ' blocked at ' + st.blockedAt[0] + ',' + st.blockedAt[1] + ' (' + st.blockedAt[2] + ' m along)' : ''} in ${st.t} game s, ${st.dist} m driven of ${st.len}, mean ${st.vmean} m/s, reroutes ${st.reroutes}, max off ${st.offMax} m; ${geo}; ${wall} s wall`;
     console.log(line + (win ? '; window ' + Math.round(win[0]) + '-' + Math.round(win[1]) + ' m of the line' : '')); results.push({ id: l.id, ok: st.ok, why: st.why, geo: !fails.length, st, win });

@@ -3,6 +3,7 @@
 // (src/events/event-routes.js) before the clock runs out, drop. Pay = fare by distance + a tip that grows with speed (time left) + small tips for
 // drifts, two wheels and close calls. Hitting pedestrians or cars costs nothing. Pay goes to the Garage wallet through 'pd-fare' (src/garage/garage.js).
 // createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/events/missions.js.
+import { fareClock } from './fare-clock.js';
 import { TOURIST, DRIVER, FAVORITA, NIGHT_CLIENTS, PULLE, URGENT_LINES, NATIONS, FRIEND, STORIES, favoritaFor } from '../../assets/missions/lines.js';
 import { PAY_X } from '../progress/economy.js';
 import { garage } from '../garage/garage.js';
@@ -68,9 +69,7 @@ export function createFares(X) {
     // pay and clock
     f.base = basePay(slot, len);
     if (!pts) f.leashR = Math.max(520, 0.35 * Math.hypot(dest.x - slot.x, dest.z - slot.z) + 250);   // no baked route to measure: the corridor src/events/missions.js allows round the straight line
-    if (urgent) f.limit = f.left = len / (17.5 * (X.URGENT_TIGHT[slot.id] || 1)) + 18;
-    else if (sub === 'pulle' || sub === 'nightc') f.limit = f.left = len / 8.4 + 30;
-    else f.limit = f.left = len / 8.4 + 22;
+    f.limit = f.left = fareClock(len, { urgent, slow: sub === 'pulle' || sub === 'nightc', tight: X.URGENT_TIGHT[slot.id] || 1 });
     hud.toast(urgent ? T('Curri!', 'Hurry!') : T('Si paitti!', 'Off we go!'), dest.name);
     X.setPhase('board');
   }
