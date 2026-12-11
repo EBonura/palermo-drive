@@ -3,7 +3,7 @@
 // sideways the page is made a little taller than the screen, and a sheet over the game asks for one swipe up: the page scrolls, the bar goes, the game has the whole screen.
 // The game's layers are all fixed over the page (inset 0) and src/core/viewport.js measures the same kind of box, so they grow with the bar's going with no code of their own.
 //
-// The sheet shows only while the bar is there and the game is not being driven (title, menus, pause), never in the middle of a drive; "Lassa jiri" puts it away until the
+// The sheet shows only while the bar is there and the game is not being driven (title, menus, pause), never in the middle of a drive; "Lassa iri" puts it away until the
 // page is loaded again. If a swipe scrolls the page and the screen does not grow (Chrome may hide its bar without resizing the page; a browser inside another app may keep it), the sheet stays away until the phone is turned.
 // Not on an iPad or Android (they have real full screen, src/ui/mobile.js), not once the game is pinned to the home screen. ?swipefs shows the sheet on any device (to look at it).
 import { T, onLang } from '../core/lang.js';
@@ -27,7 +27,7 @@ export function setupSwipeFull() {
   const text = () => {
     sheet.querySelector('.swf-t').textContent = T('A schermu sanu', 'Full screen');
     sheet.querySelector('.swf-s').textContent = T('Scorri verso l’alto', 'Swipe up');
-    sheet.querySelector('.swf-no').textContent = T('Lassa jiri', 'No thanks');
+    sheet.querySelector('.swf-no').textContent = T('Lassa iri', 'No thanks');
   };
   text(); onLang(text);
   // the page lockdown of src/ui/mobile.js stops every touchmove on the document: these touches are the scroll, so they stay here

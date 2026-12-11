@@ -23,7 +23,7 @@ Plain dd stays where the sound is not that one: taiddu, fridda, arrifriddari, ad
 Never ddr, ddh or a plain d in its place.
 
 **j** where the sound comes from an old consonant (jornu, jiri) or separates two vowels (aju), not for a broken vowel (ieibba, bieḍḍu): aju (not haiu), vaju, staju, ajutu, jornu, jurnata, jocu, jennu, jittari (jeccati, bbajecca), telaju. Forms of "aviri" take no h: avìa.
-The owner's ghiucari and gghiri stay.
+The owner's ghiucari and gghiri stay. So does **Lassa iri** (let it go; the owner, 11 Dec 2026: "No it’s lassa iri", not jiri).
 
 **No apostrophe** where a sound is gone for good: na, nu, sta, stu, sti, nùtile, ccà, n'angilu (not ’na, ’sti). The preposition ’n keeps it: ’n vacanza. A word that lost its in- for good takes none: nsèmmula, nzirtari, nterra.
 
