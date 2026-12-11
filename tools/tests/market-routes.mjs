@@ -24,6 +24,8 @@ const bad = [];
 for (const [id, list] of Object.entries(ROUTES)) for (const [dest, len, flat] of list) {
   const m = stallMetres(flat); if (m > MAX_M) bad.push(`${id} > ${dest}: ${Math.round(m)} m of its ${len} m run between market stalls (at most ${MAX_M})`);
   const D = SNAP['dest:' + dest]; if (!D) continue;
+  // the line ends at the drop: the ring is at the place's road point and the arrows follow the line (the owner, 11 Dec 2026: the drop is where the arrows on the ground end)
+  { const e = Math.hypot(flat[flat.length - 2] - D[0], flat[flat.length - 1] - D[1]); if (e > 1.5) bad.push(`${id} > ${dest}: the line ends ${e.toFixed(1)} m from the drop`); }
   let near = Infinity; for (const M of MARKETS) for (const s of M.s) near = Math.min(near, Math.hypot(s[0] - D[0], s[1] - D[1]));
   if (near < DROP_M) bad.push(`${id} > ${dest}: the drop is ${near.toFixed(1)} m from a market stall (at least ${DROP_M})`);
 }
