@@ -28,14 +28,14 @@
     ['Si fai truappu buiḍḍiellu arriva a pulizzìa: si ti fiaimmi ti fannu puru a multa.', 'Cause too much chaos and the police come: if you stop, they fine you too.'],
     ['Nni truavi nni Istagramm: @bonnie_studios_.', 'Find us on Instagram: @bonnie_studios_.'],
   ];
-  // The thing turning on the left (the owner, 11 Dec 2026, in the way of Skyrim's loading screens): one of the 29 items of the item system, drawn from src/events/item-art.js and baked by tools/loading/bake-items.mjs
+  // The thing turning on the left (the owner, 11 Dec 2026, in the way of Skyrim's loading screens): one of the 30 items of the item system, drawn from src/events/item-art.js and baked by tools/loading/bake-items.mjs
   // into assets/ui/loading/<key>.bin (centred, 300 to 550 triangles, vertex colours, 13 to 25 KB). three.js is not there while the game loads, so the item is drawn by a few lines of plain WebGL: one buffer, one
   // draw call, no lighting (the items are unlit in the game too), a small canvas at the screen's pixel ratio, turned by the clock so a slow frame does not slow the turn. Without WebGL there is no model, only the
   // name and the tip. The names are the item system's own, as the owner wrote them (standard spelling).
   var ITEMS = [['calia', 'Calia e simienza'], ['pollanca', 'Pollanca'], ['rollo', 'Rollò cû wurstel'], ['pizzetta', 'Pizzetta ri Benny'], ['sfinciuni', 'Sfinciuni'], ['barchetta', 'Barchetta con salame'],
     ['stigghiuala', 'Sticca ri stigghiuala'], ['mangiaebevi', 'Mangia e bevi'], ['panino', 'Panino panelle e crocchè'], ['accarne', 'Arancina accarne'], ['abburru', 'Arancina abburru'], ['babbaluci', 'Babbaluci'],
     ['mieusa', 'Pani câ mieusa'], ['pastafuinnu', 'Pasta cû fuinnu'], ['triplo', 'Triplo panelle, crocchè e milinciani fritti'], ['ascarettu', 'Ascarettu'], ['iris', 'Iris fritta'], ['brioscia', 'Brioscia cû tuppu'],
-    ['cannualu', 'Cannualu câ ricutta'], ['setteveli', 'Setteveli'], ['azzusa', 'Azzusa'], ['autista', 'Autista'], ['cafe', 'Café'], ['forst', 'Forst atturrunata'], ['vinu', 'Vinu ri paisi'], ['zibibbu', 'Zibibbu'],
+    ['cannualu', 'Cannualu câ ricutta'], ['cassatina', 'Cassatina'], ['setteveli', 'Setteveli'], ['azzusa', 'Azzusa'], ['autista', 'Autista'], ['cafe', 'Café'], ['forst', 'Forst atturrunata'], ['vinu', 'Vinu ri paisi'], ['zibibbu', 'Zibibbu'],
     ['ceres', 'Ceres con dita'], ['cicchetto', 'Cicchetto killer'], ['accendino', 'Accendino si chiama Pietro']];
   var EVERY = 4500, FADE = 320, FONT_WAIT = 1200, refresh = function () {};
   // One more tip, only for a phone in a browser tab: how to pin the game to the home screen (full screen, no browser bar). Not on a computer, not once it runs standalone or fullscreen;
