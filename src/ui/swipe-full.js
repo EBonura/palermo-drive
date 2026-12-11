@@ -15,6 +15,7 @@ export function setupSwipeFull() {
   const real = !!(root.requestFullscreen || root.webkitRequestFullscreen);
   if (!force && (!iPhone || pinned || real)) return;
 
+  root.classList.add('pd-itab');   // an iPhone tab: what shows of the page beside the game (Chrome leaves a strip on the notch side) is dark, like the phone's frame (src/mobile.css)
   const sheet = document.createElement('div');
   sheet.className = 'swf'; sheet.hidden = true;
   sheet.innerHTML = `
