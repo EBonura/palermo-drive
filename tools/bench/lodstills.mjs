@@ -43,6 +43,15 @@ for (const [name, P] of Object.entries(POSES)) {
     out.stat = { fullBoatsInView: boats, nearerThanFar: near, dmin: Math.round(dmin), dmax: Math.round(dmax), trisLod: t1, trisFull: t2 };
     return out;
   }, FAR);
+  if (arg('frames', false)) {   // frame time at a slowed CPU (--cpu N, 4 is a phone), the two levels in turn in the same page: the mean and the 95th percentile of 150 animation frames, 4 rounds each
+    const c = await p.createCDPSession(); await c.send('Emulation.setCPUThrottlingRate', { rate: +arg('cpu', 4) }); await wait(1000);
+    const run = () => p.evaluate(() => new Promise(res => { const d = []; let l = performance.now(); const f = () => { const n = performance.now(); d.push(n - l); l = n; d.length < 150 ? requestAnimationFrame(f) : res(d); }; requestAnimationFrame(f); }).then(d => { d.shift(); d.sort((a, b) => a - b); return [d.reduce((a, b) => a + b, 0) / d.length, d[Math.floor(d.length * 0.95)]]; }));
+    const acc = { full: [], lod: [] };
+    for (let k = 0; k < 4; k++) for (const lv of ['full', 'lod']) { await p.evaluate((lv, FAR) => window.game.sea.boatFar(lv === 'full' ? 1e9 : FAR), lv, FAR); await wait(800); acc[lv].push(await run()); }
+    const m = a => a.reduce((x, y) => x + y, 0) / a.length, sd = a => Math.sqrt(m(a.map(v => (v - m(a)) ** 2)));
+    for (const lv of ['full', 'lod']) console.log(name.padEnd(18), 'cpu x' + arg('cpu', 4), lv.padEnd(5), 'frame mean', m(acc[lv].map(x => x[0])).toFixed(2), '+-', sd(acc[lv].map(x => x[0])).toFixed(2), 'ms, p95', m(acc[lv].map(x => x[1])).toFixed(2));
+    await c.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  }
   fs.writeFileSync(path.join(OUT, name + '-full.png'), Buffer.from(shots.full.split(',')[1], 'base64')); fs.writeFileSync(path.join(OUT, name + '-lod.png'), Buffer.from(shots.lod.split(',')[1], 'base64'));
   const noise = await cmp.evaluate(async (ua, ub) => {   // the same level twice: what moves on its own between two renders
     const img = u => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = u; });
