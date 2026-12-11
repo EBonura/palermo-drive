@@ -50,9 +50,13 @@ export const STREET = {
 };
 let night = false;
 addEventListener('pd-time', e => { night = !!(e.detail && e.detail.isNight); });
+// The street's patience runs out: every person slapped in the last two minutes (src/sciarra/sfida.js heat, handed over with setStreetHeat) adds HEAT_BACK to the chance that
+// the next one comes after you, so that who keeps slapping gets a Sciarra even in a quiet quarter (the owner, 11 Dec 2026: after the first one it was very hard to start another)
+const HEAT_BACK = 0.05; let streetHeat = () => 0;
+export const setStreetHeat = f => { streetHeat = f; };
 export function streetOdds(x, z) {
   const i = dangerAt(x, z) - 1, k = night ? STREET.night : 1, acc = FAST && STREET.accost[i] ? 4 : STREET.accost[i] / k;
-  return { level: i + 1, back: Math.min(0.95, STREET.back[i] * k), run: STREET.run[i] / k, accost: acc, gang: STREET.gang[i], join: Math.min(0.95, STREET.join[i] * k), cap: STREET.cap[i] };
+  return { level: i + 1, back: Math.min(0.95, STREET.back[i] * k + HEAT_BACK * streetHeat()), run: STREET.run[i] / k, accost: acc, gang: STREET.gang[i], join: Math.min(0.95, STREET.join[i] * k), cap: STREET.cap[i] };
 }
 // Cash lost in a fermo (a Sciarra lost in the street): a share of the wallet, at least MIN and at most MAX, never more than the wallet holds. Level 1 loses nothing.
 const LOSS = GANG_LOSS;   // share, min, max (euro) by level (src/progress/economy.js)

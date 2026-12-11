@@ -839,7 +839,7 @@ function walkPhysics(dt) {
   const swimming = inSea(car.x, car.z);
   const speed = (swimming ? (run ? FOOT_SWIM_FAST : FOOT_SWIM) : run ? FOOT_RUN : stick > 0.8 ? FOOT_JOG : FOOT_WALK) * (forward < 0 ? 0.5 : 1);   // were 1.55 and 6.2, then 2.8 and 18 (5 Dec)
   let targetX = 0, targetZ = 0;
-  const slapped = brawl.stunned();
+  const slapped = brawl.stunned() || sfida?.stunned();
   if (slapped) { car.vx = targetX = slapped.vx; car.vz = targetZ = slapped.vz; }
   else if (forward) {
     const viewAngle = filmCam || freeCam
