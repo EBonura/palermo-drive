@@ -269,10 +269,17 @@ const items = {
     const put = [[-0.2, 0.19, -0.14, 0.3, 0], [0.2, 0.19, -0.16, -0.5, 0.05], [-0.22, 0.19, 0.16, -0.4, 0], [0.16, 0.19, 0.14, 0.7, -0.05], [-0.02, 0.37, -0.04, 1.2, 0.12], [0.04, 0.4, 0.14, -0.2, -0.2]];
     put.forEach(([x, y, z, ry, rz], i) => P.push(one(['#e6a93a', '#d9982e', '#efb84a'][i % 3]).scale(1.28, 1.28, 1.28).rotateZ(rz).rotateY(ry).translate(x * 1.28, 0.07 + (y - 0.07) * 1.28, z * 1.28)));
     for (const [x, y, z] of [[-0.03, 0.66, -0.03], [0.1, 0.68, 0.2], [-0.33, 0.39, 0.25], [0.3, 0.39, -0.15]]) P.push(C(at(new THREE.TetrahedronGeometry(0.028), x, y, z), '#3f7a2e')); return fin(P, 0.5); },
+  // cassatina: the little round cassata in its pleated paper cup, green marzipan round the side, white icing over the top running down in drips, half a candied cherry, a strip of candied orange
+  cassatina() { seed = 57; const P = [...plate(0.6), paint(lathe([[0.33, 0.05], [0.5, 0.2]], 14), (x, y, z, t) => (t >> 1) % 2 ? '#f6f0e2' : '#dcd2bc'),
+      turn([[0, 0.07], [0.36, 0.07], [0.46, 0.22], [0.46, 0.38], [0.39, 0.52], [0.27, 0.6], [0, 0.63]], ['#7fb568', '#86bd6e', '#93c97a', '#a3d48a', '#aedb96', '#aedb96'], 12),
+      turn([[0.33, 0.56], [0.29, 0.625], [0.16, 0.675], [0, 0.69]], ['#f3eee2', '#fbf7ee', '#ffffff'], 12)];
+    for (const [a, d] of [[0.5, 0.11], [2.3, 0.08], [3.7, 0.12], [5.2, 0.07]]) P.push(C(at(bit(0.07, 1, d / 0.07, 0.6).rotateY(-a + Math.PI / 2), Math.cos(a) * 0.335, 0.57 - d * 0.35, Math.sin(a) * 0.335), '#f3eee2'));
+    P.push(C(at(sph(0.14, 1, 0.75, 1), -0.03, 0.74, 0), '#d2142c'), C(at(bit(0.04), -0.08, 0.82, 0.06), '#f59aa4'), C(at(box(0.4, 0.045, 0.09).rotateZ(-0.12).rotateY(0.5), 0.16, 0.675, 0.14), '#f2a02a'));
+    return fin(P, 0.5); },
 };
-// One shape for each of the 29 things of the item system, by key: calia (Calia e simienza), pollanca, pizzetta (Pizzetta ri Benny), sfinciuni, stigghiuala (Sticca ri stigghiuala), mangiaebevi, panino (Panino panelle e crocchè),
+// One shape for each of the 30 things of the item system, by key: calia (Calia e simienza), pollanca, pizzetta (Pizzetta ri Benny), sfinciuni, stigghiuala (Sticca ri stigghiuala), mangiaebevi, panino (Panino panelle e crocchè),
 // accarne and abburru (the two arancine), rollo (Rollò cû wurstel), barchetta (Barchetta con salame), babbaluci, mieusa (Pani câ mieusa), pastafuinnu (Pasta cû fuinnu), triplo, ascarettu, iris (Iris fritta), brioscia (Brioscia cû tuppu),
 // cannualu (Cannualu câ ricutta), setteveli, azzusa, autista, cafe, forst (Forst atturrunata), vinu (Vinu ri paisi), zibibbu, ceres (Ceres con dita), cicchetto (Cicchetto killer), accendino (Accendino si chiama Pietro).
 export const ITEM_ART = items;
-// The food hunts draw the new shape wherever the item system has one for the same food (the arancina is Palermo's round one); cassatine keep the shape above.
-export const FOOD_ART = { ...foods, pizzette: items.pizzetta, arancine: items.accarne, panelle: items.panino, setteveli: items.setteveli, cannoli: items.cannualu, crocche: items.crocche, iris: items.iris, sfincioni: items.sfinciuni, meusa: items.mieusa, stigghiole: items.stigghiuala, brioche: items.brioscia };
+// The food hunts draw the new shape wherever the item system has one for the same food (the arancina is Palermo's round one); every hunt food now has its new shape.
+export const FOOD_ART = { ...foods, pizzette: items.pizzetta, arancine: items.accarne, panelle: items.panino, setteveli: items.setteveli, cannoli: items.cannualu, crocche: items.crocche, cassatine: items.cassatina, iris: items.iris, sfincioni: items.sfinciuni, meusa: items.mieusa, stigghiole: items.stigghiuala, brioche: items.brioscia };
