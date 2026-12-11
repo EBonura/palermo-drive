@@ -16,7 +16,7 @@ import { loadout as savedMoves, addWin, pvpAdd, pvpRecord, styleIcon, moveName, 
 import { perks, winPay, EFFECT, MAX_LEVEL } from './skills.js';
 import { createRivalSprite } from './rival-sprite.js';
 import { createWatch, fightInfo, kindCode, blowCode, blowRoll, leftOf } from './watch.js';   // somebody else's Sciarra seen from the street, and what mine tells them   // the skill tree's perks (Mastrìa)
-import { damage, createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, fill, foeCan, breathK, flee, fleeHold, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { damage, createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, fill, foeCan, flee, fleeHold, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
@@ -152,27 +152,19 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 @keyframes sf-cardout { from { clip-path: var(--open); } to { clip-path: var(--shut); translate: calc(-18 * var(--u)) 0; } }
 @keyframes sf-txout { to { opacity: 0; translate: calc(-22 * var(--u)) 0; } }
 @keyframes sf-cardgo { 0% { clip-path: var(--open); } 16% { translate: calc(34 * var(--u)) 0; scale: 1.14; } 28%, 66% { translate: calc(26 * var(--u)) 0; scale: 1.08; clip-path: var(--open); animation-timing-function: cubic-bezier(.55, 0, .85, .45); } to { translate: calc(8 * var(--u)) 0; scale: 1.08; clip-path: var(--shut); } }
-/* THE SELF-EXPLAINING SCREEN (the owner, 11 Dec 2026). Two columns on the right: the moves, and beside them the tap pad over Scappuatta. A move's card says what it
+/* THE SELF-EXPLAINING SCREEN (the owner, 11 Dec 2026). A move's card says what it
    does in small coloured chips with no words (pink: what it takes off; gold with an arrow up: more, its style beats his; grey with an arrow down: less; white dots:
    everyone; blue arrow: his next hit is softer; green heart: you get some back), and the "i" at its end opens a panel that says each chip in words. With no breath
-   every move is grey and a finger taps at the pad */
-.sf-side { position: absolute; z-index: 3; right: max(calc(14 * var(--u)), env(safe-area-inset-right)); bottom: max(calc(12 * var(--u)), env(safe-area-inset-bottom)); width: max(120px, calc(150 * var(--u))); display: flex; flex-direction: column; gap: calc(9 * var(--u)); }
-.sf-root .sf-side .sf-breath { position: relative; right: auto; bottom: auto; width: 100%; }
-.sf-root .sf-side .sf-flee { width: 100%; height: max(38px, calc(40 * var(--u))); transform: skewX(-12deg); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--ink); pointer-events: auto; cursor: pointer; touch-action: none; }
-.sf-root .sf-plate.you { width: calc(350 * var(--u)); grid-template-columns: calc(44 * var(--u)) minmax(0, 1fr); }
-.sf-taphint { position: absolute; z-index: 4; left: calc(-16 * var(--u)); top: calc(-30 * var(--u)); width: calc(60 * var(--u)); height: calc(60 * var(--u)); pointer-events: none; display: none; }   /* a hand that taps three times in a row, rests, and again (the owner, 11 Dec 2026: "a loop of a hand which taps multiple times"); a ring leaves the fingertip at each tap */
-.sf-taphint svg { width: 100%; height: 100%; rotate: 150deg; filter: drop-shadow(calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--ink)); animation: sf-tapf 1.5s linear infinite; }
-.sf-taphint::after { content: ''; position: absolute; left: 68%; top: 78%; width: calc(26 * var(--u)); height: calc(26 * var(--u)); margin: calc(-13 * var(--u)); box-sizing: border-box; border: calc(3 * var(--u)) solid #fff; border-radius: 50%; opacity: 0; animation: sf-tapr 1.5s linear infinite; }
-@keyframes sf-tapf { 0%, 14%, 30%, 46%, 100% { translate: calc(-9 * var(--u)) calc(-13 * var(--u)); animation-timing-function: cubic-bezier(.5, 0, 1, .6); } 7%, 23%, 39% { translate: calc(4 * var(--u)) calc(6 * var(--u)); scale: .92; animation-timing-function: cubic-bezier(0, .5, .4, 1); } }
-@keyframes sf-tapr { 0%, 6.9%, 21%, 22.9%, 37%, 38.9%, 53%, 100% { opacity: 0; scale: .3; } 7%, 23%, 39% { opacity: 1; scale: .3; } 20.9%, 36.9%, 52.9% { opacity: 0; scale: 1.7; } }
-.sf-root.sf-fight:not(.sf-acting):not(:has(.sf-card:not(.off))) .sf-side:not(:has(.sf-breath.def)) .sf-taphint { display: block; }
-.sf-root.sf-fight:has(.sf-home.def.idle) .sf-taphint { display: block; }   /* and on Para!, until the first tap of that block (the owner, 11 Dec 2026: "for both attack and defence") */
-@media (prefers-reduced-motion: reduce) { .sf-taphint svg, .sf-taphint::after { animation: none; } }
+   every move is grey; breath comes by itself, one each time the bar on the player's strip fills (the tap pad, its column and the tapping hand went with the
+   tap to charge, 11 Dec 2026). Each foe's breath shows as small diamonds under its name: when it has enough, its hit comes */
+.sf-plate.them .sf-fp { position: absolute; left: calc(6 * var(--u)); top: 100%; margin-top: calc(4 * var(--u)); display: flex; gap: calc(4 * var(--u)); }
+.sf-plate.them .sf-fp i { width: calc(7 * var(--u)); height: calc(7 * var(--u)); box-sizing: border-box; rotate: 45deg; background: var(--pk); border: calc(1.5 * var(--u)) solid var(--ink); animation: sf-fpin .25s cubic-bezier(.2, 1.9, .4, 1) backwards; }
+@keyframes sf-fpin { from { scale: 0; } } .sf-plate.them.down .sf-fp { display: none; }
 .sf-card .cst { display: inline-flex; align-items: center; gap: calc(5 * var(--u)); } .sf-card .ch { display: inline-flex; align-items: center; gap: calc(3 * var(--u)); margin-left: calc(3 * var(--u)); }
 .sf-root :is(.sf-card, .sf-info) .c { display: inline-flex; align-items: center; gap: calc(1.5 * var(--u)); flex: none; padding: calc(2.5 * var(--u)) calc(4 * var(--u)) calc(1.5 * var(--u)); font: 700 calc(12 * var(--u))/1 var(--pd-cond); letter-spacing: .02em; color: var(--ink); background: var(--pk); }
 .sf-root .c svg { width: calc(10 * var(--u)); height: calc(10 * var(--u)); } .sf-root .c.up { background: var(--gd); } .sf-root .c.dn { background: #8d8a9c; } .sf-root .c.all { background: #fff; } .sf-root .c.fx { background: #9fd8ff; } .sf-root .c.heal { background: #7be0a0; }
-.sf-card .inf { position: relative; flex: none; margin-left: calc(2 * var(--u)); width: calc(20 * var(--u)); height: calc(20 * var(--u)); border-radius: 50%; border: calc(2 * var(--u)) solid #fff; color: #fff; font: italic 700 calc(14 * var(--u))/calc(20 * var(--u)) Georgia, serif; text-align: center; cursor: help; }
-.sf-card .inf::after { content: ""; position: absolute; inset: calc(-10 * var(--u)); }   /* a thumb's worth of room */
+.sf-card .inf { position: absolute; right: 100%; top: 50%; translate: 0 -50%; margin-right: calc(5 * var(--u)); box-sizing: border-box; background: var(--ink); width: calc(22 * var(--u)); height: calc(22 * var(--u)); border-radius: 50%; border: calc(2 * var(--u)) solid #fff; color: #fff; font: italic 700 calc(14 * var(--u))/calc(18 * var(--u)) Georgia, serif; text-align: center; cursor: help; }
+.sf-card .inf::after { content: ""; position: absolute; inset: calc(-7 * var(--u)) calc(-3 * var(--u)) calc(-7 * var(--u)) calc(-9 * var(--u)); }   /* outside the card, on its left (the owner, 11 Dec 2026: "way too easy to click the i next to the move ... on the left instead"): its touch room grows away from the card, never onto it */
 .sf-root .sf-card.inf-on .inf { background: var(--pk); border-color: var(--pk); color: var(--ink); }
 .sf-info { position: absolute; z-index: 6; left: max(calc(16 * var(--u)), env(safe-area-inset-left)); top: 44%; translate: 0 -50%; width: calc(300 * var(--u)); box-sizing: border-box; padding: calc(11 * var(--u)) calc(14 * var(--u)) calc(11 * var(--u)); background: var(--ink); color: #fff; border: calc(2 * var(--u)) solid var(--pk); box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 rgba(18,10,14,.55); transform: skewX(-4deg); pointer-events: auto; cursor: pointer; animation: sf-infoin .16s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes sf-infoin { from { opacity: 0; translate: calc(-14 * var(--u)) -50%; } }
@@ -280,17 +272,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-flee i { position: absolute; left: 0; bottom: 0; height: calc(4 * var(--u)); width: 0; background: var(--pk); }
 /* THE TAP PAD (the owner, 11 Dec 2026: "define a specific area of the screen where the player will have to tap (I'm thinking the same one of the mosse)"): one big pink button
    in the bottom right corner, under the moves, the only place a tap counts (a thumb rests there on a phone). It never moves or hides during a fight, and turns gold and says Para! while a hit of theirs winds up. The white strip is the way to the next breath */
-.sf-root .sf-breath { position: absolute; z-index: 3; right: max(calc(14 * var(--u)), env(safe-area-inset-right)); bottom: max(calc(12 * var(--u)), env(safe-area-inset-bottom)); overflow: hidden; display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: calc(8 * var(--u)); width: max(120px, calc(150 * var(--u))); height: max(64px, calc(76 * var(--u))); box-sizing: border-box; padding: 0 calc(10 * var(--u)) calc(6 * var(--u)); border: calc(3 * var(--u)) solid #fff; background: var(--pk); color: var(--ink); box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 var(--ink); transform: skewX(-12deg); text-transform: uppercase; cursor: pointer; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-.sf-breath b { grid-column: 2; font: italic 800 calc(30 * var(--u))/1 var(--pd-cond); letter-spacing: .03em; } .sf-breath small { grid-column: 2; font: 700 calc(11 * var(--u))/1 var(--pd-cond); letter-spacing: .08em; }
-.sf-breath u { grid-column: 1; grid-row: 1 / 3; display: none; width: calc(26 * var(--u)); height: calc(26 * var(--u)); border-radius: 50%; background: var(--ink); color: #fff; font: 800 calc(15 * var(--u))/calc(26 * var(--u)) var(--pd-cond); text-align: center; text-decoration: none; } .sf-breath.pad u { display: block; }
-.sf-breath i { position: absolute; left: 0; bottom: 0; height: calc(7 * var(--u)); width: 0; background: #fff; }
-.sf-breath:not(.def):not(.full) { animation: sf-padcue 1s ease-in-out infinite; } @keyframes sf-padcue { 0%, 100% { scale: 1; } 50% { scale: 1.04; } }
-.sf-breath.on { animation: none; } .sf-breath.full { background: var(--ink); color: #fff; border-color: var(--pk); opacity: .75; }
-.sf-breath.def :is(b, small) { color: var(--ink); } .sf-breath.def { background: var(--gd); border-color: var(--ink); box-shadow: 0 0 0 calc(3 * var(--u)) #fff, calc(6 * var(--u)) calc(6 * var(--u)) 0 var(--ink); animation: sf-padcue .35s ease-in-out infinite; } .sf-breath.def i { background: var(--ink); }
 .sf-root > .sf-plus { bottom: auto; font-size: calc(18 * var(--u)); }
-.sf-root:not(.sf-fight) .sf-breath { visibility: hidden; }
-@media (orientation: portrait) { .sf-root .sf-breath { bottom: calc(max(calc(8 * var(--u)), env(safe-area-inset-bottom)) + 190 * var(--u)); } }   /* no room beside the strip: over it */
-.sf-home.def .dia { display: none; }   /* (the pad says where to tap) */
 .sf-plate.you .sf-rdy { visibility: hidden; }   /* no time bar of yours to read any more: the moves dim for the short pause after one */
 .sf-root.sf-fight .sf-plate.you > .sf-plus { animation: sf-plus 1.1s cubic-bezier(.2, .8, .2, 1) forwards; }   /* (not the plate's children's entrance) */
 .sf-pipecho { position: absolute; box-sizing: border-box; rotate: 45deg; border: calc(1.5 * var(--u)) solid var(--pk); pointer-events: none; } .sf-pipecho.w { border-color: #fff; }
@@ -302,47 +284,12 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-plate.you .sf-rdy { font-size: calc(9 * var(--u)); letter-spacing: .1em; } .sf-plate.full .sf-rdy { padding: calc(2 * var(--u)) calc(4 * var(--u)); }
 .sf-plate.you .sf-lab { font-size: calc(9 * var(--u)); } .sf-plate.you .sf-pips { gap: calc(4 * var(--u)); } .sf-plate.you .sf-pips i { width: calc(6 * var(--u)); height: calc(6 * var(--u)); }
 .sf-root .sf-plate.you .sf-flee { height: calc(32 * var(--u)); font-size: calc(14 * var(--u)); border-width: calc(1.5 * var(--u)); }
-.sf-home { grid-column: 1 / -1; position: relative; height: calc(48 * var(--u)); display: none; }
-.sf-dock.homing .sf-home { display: block; }
-.sf-home:not(.wind) .chg { display: none; }
-.sf-home .dia { position: absolute; left: 50%; top: 50%; width: calc(44 * var(--u)); height: calc(44 * var(--u)); margin: calc(-22 * var(--u)) 0 0 calc(-22 * var(--u)); box-sizing: border-box; transform: skewX(12deg) rotate(45deg); background: var(--ink); border: calc(2.5 * var(--u)) solid #fff; box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink); display: flex; align-items: center; justify-content: center; z-index: 3; }
-.sf-home .dia span { transform: rotate(-45deg); font: 700 calc(13 * var(--u))/1 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-.sf-home.now .dia { background: var(--gd); color: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 calc(2.5 * var(--u)) #fff, 0 0 0 calc(4.5 * var(--u)) var(--ink); }
-.sf-home .verb { position: absolute; left: 50%; bottom: 100%; margin-bottom: calc(12 * var(--u)); transform: translateX(-50%) rotate(-4deg); padding: calc(1 * var(--u)) calc(14 * var(--u)) calc(3 * var(--u)); background: var(--pk); color: var(--ink); border: calc(2.5 * var(--u)) solid var(--ink); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #fff; font: 700 calc(30 * var(--u))/1 var(--pd-cond); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
-.sf-home.atk .verb { background: #fff; box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); }
-.sf-home.now .verb { background: var(--gd); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--ink); }
 /* the charge (the owner, 7 Dec 2026: "quite confusing when animating"): ONE meter that fills from the left with every tap, its two goals named on the track
    (Fuaitti, Carricatu), a notch left at the highest point reached (that is what counts), the tap count in the diamond at its left and the time left as a thin
    bar under it. All of it turns gold once the gold is reached, and stays gold: the hit is already charged. */
-.sf-home.wind .verb { font-size: calc(26 * var(--u)); padding: calc(2 * var(--u)) calc(14 * var(--u)) calc(4 * var(--u)); animation: sf-verbin .2s var(--sp) backwards; }
-.sf-home.wind.idle .verb { animation: sf-verbin .2s var(--sp) backwards, sf-cue .5s .2s steps(1) infinite; }
 @keyframes sf-verbin { from { scale: .6; opacity: 0; } } @keyframes sf-cue { 50% { translate: 0 calc(-5 * var(--u)); } }
-.sf-home .chg { position: absolute; left: 50%; top: calc(5 * var(--u)); width: calc(400 * var(--u)); margin-left: calc(-190 * var(--u)); animation: sf-chgin .22s var(--out) backwards; }
-@keyframes sf-chgin { from { scale: 0 1; } }
-.sf-home .chg .bar { position: relative; height: calc(28 * var(--u)); box-sizing: border-box; background: var(--well); border: calc(2 * var(--u)) solid #fff; box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); }
-.sf-home .chg .bar > * { position: absolute; top: 0; bottom: 0; }
-.sf-home .chg .z1 { background: var(--pk); } .sf-home .chg .z2 { right: 0; background: var(--gd); }
-.sf-home .chg .fill { left: 0; right: 0; background: #fff; transform-origin: 0 50%; transform: scaleX(0); }
-.sf-home .chg em { display: flex; align-items: center; justify-content: center; font: italic 800 calc(12 * var(--u))/1 var(--pd-cond); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
-.sf-home .chg .pk { width: calc(4 * var(--u)); margin-left: calc(-2 * var(--u)); top: calc(-5 * var(--u)); bottom: calc(-5 * var(--u)); background: #fff; border: calc(1.5 * var(--u)) solid var(--ink); box-sizing: content-box; }
-.sf-home.idle .chg .pk { display: none; }
-.sf-home .chg .tm { position: relative; height: calc(5 * var(--u)); margin-top: calc(3 * var(--u)); background: var(--ink); }
-.sf-home .chg .tm i { position: absolute; inset: 0; background: #fff; transform-origin: 0 50%; }
-.sf-home.wind .dia { left: calc(50% - 232 * var(--u)); animation: sf-verbin .2s var(--sp) backwards; } .sf-home.wind .dia span { font-size: calc(15 * var(--u)); }
-.sf-home.wind.idle .dia span { font-size: calc(13 * var(--u)); }
-.sf-home.now .chg .bar { border-color: var(--gd); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #fff; } .sf-home.now .chg :is(.fill, .tm i) { background: var(--gd); }
-.sf-home.wind.done :is(.chg, .dia) { opacity: .35; }
 /* less motion: everything in the fan and the strip lands at once (the charge meter and its clock are drawn by the frame loop, so they still run) */
 @media (prefers-reduced-motion: reduce) { :is(.sf-fan, .sf-dock), :is(.sf-fan, .sf-dock) *, :is(.sf-fan, .sf-dock) *::before, :is(.sf-fan, .sf-dock) *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; transition-delay: 0s !important; } }
-.sf-home.done .verb { display: none; }
-.sf-slam { position: absolute; left: 50%; bottom: calc(5 * var(--u)); transform: translateX(-50%) rotate(-5deg); z-index: 5; display: flex; flex-direction: column; align-items: flex-end; animation: sf-slamin .18s backwards; pointer-events: none; }
-@keyframes sf-slamin { from { transform: translateX(-50%) rotate(-5deg) scale(1.6); opacity: 0; } }
-.sf-slam b { display: block; background: #fff; color: var(--ink); border: calc(3 * var(--u)) solid var(--ink); box-shadow: calc(7 * var(--u)) calc(7 * var(--u)) 0 var(--pk); padding: calc(2 * var(--u)) calc(28 * var(--u)) calc(10 * var(--u)) calc(22 * var(--u)); font: 400 calc(58 * var(--u))/1 var(--pd-script); white-space: nowrap; }
-.sf-slam b span { display: inline-block; transform: skewX(12deg); }
-.sf-slam small { position: relative; margin: calc(-7 * var(--u)) calc(16 * var(--u)) 0 0; background: var(--ink); color: #fff; font: 700 calc(12 * var(--u))/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; padding: calc(5 * var(--u)) calc(9 * var(--u)); white-space: nowrap; }
-.sf-slam small:empty { display: none; }
-.sf-slam.gd b { background: var(--gd); box-shadow: calc(7 * var(--u)) calc(7 * var(--u)) 0 #fff; }
-.sf-slam.miss { bottom: calc(14 * var(--u)); } .sf-slam.miss b { background: var(--ink); color: #fff; border: calc(2 * var(--u)) solid #fff; box-shadow: none; padding: calc(5 * var(--u)) calc(16 * var(--u)) calc(6 * var(--u)); font: 700 calc(26 * var(--u))/1 var(--pd-cond); letter-spacing: .08em; text-transform: uppercase; } .sf-slam.miss b span { transform: none; }
 .sf-foes { position: absolute; inset: 0; pointer-events: none; }
 .sf-foes .sf-plate { position: absolute; left: 0; top: auto; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--u)); pointer-events: auto; }
 .sf-foes .sf-plate .car { display: none; width: calc(12 * var(--u)); height: calc(10 * var(--u)); margin-bottom: 1px; }
@@ -613,19 +560,16 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       <div class="sf-foes"></div>
       <div class="sf-tapper"></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
       <div class="sf-fan${FAN_LEFT ? ' left' : ''}"><div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div></div>
-      <div class="sf-side"><span class="sf-taphint" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M5 9l5 3M13 3l1 6M22 5l-3 5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M17 15v13l-4-3c-3-2-6 1-3 4l8 8h13c3 0 5-2 5-6V24c0-3-4-3-4 0 0-4-5-4-5-1 0-4-5-4-5 0V15c0-4-5-4-5 0z" fill="#fff" stroke="#120a0e" stroke-width="2.5" stroke-linejoin="round"/></svg></span><button class="sf-breath" type="button"><u></u><b></b><small></small><i></i></button><button class="sf-flee" type="button">${esc(T('Scappuatta', 'Run'))}<i></i></button></div>
       <div class="sf-dock">
         <div class="sf-turn" hidden><b></b><span></span><i class="sf-tmr"></i></div>
-        <div class="sf-home"><span class="verb"></span><div class="chg"><div class="bar"><i class="z1" style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%"></i><i class="z2" style="left:${WIND.gold * 100}%"></i><i class="fill"></i><em style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%">${esc(T('Fuaitti', 'Strong'))}</em><em style="left:${WIND.gold * 100}%;right:0">${esc(T('Carricatu', 'Charged'))}</em><i class="pk"></i></div><div class="tm"><i></i></div></div><span class="dia"><span></span></span></div>
-        <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span><div class="sf-meter"><span class="sf-lab">${esc(T('Ciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div></div></div>
+        <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span><div class="sf-meter"><span class="sf-lab">${esc(T('Ciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div></div><button class="sf-flee" type="button">${esc(T('Scappuatta', 'Run'))}<i></i></button></div>
       </div>`;
     const q = s => root.querySelector(s);
     S.el = {
       you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
       help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), panel: q('.sf-panel'), fan: q('.sf-fan'),
-      cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'), side: q('.sf-side'), breath: q('.sf-breath'), breathBar: q('.sf-breath i'), breathKey: q('.sf-breath u'), breathB: q('.sf-breath b'), breathS: q('.sf-breath small'),
-      dock: q('.sf-dock'), home: q('.sf-home'), verb: q('.sf-home .verb'), dia: q('.sf-home .dia span'),
-      chgBar: q('.chg .bar'), chgFill: q('.chg .fill'), chgPk: q('.chg .pk'), chgTm: q('.chg .tm i'), diaBox: q('.sf-home .dia'),
+      cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'),
+      dock: q('.sf-dock'),
       turn: q('.sf-turn'), turnB: q('.sf-turn b'), turnS: q('.sf-turn span'), tmr: q('.sf-tmr'),
     };
     S.el.cards.forEach((b, i) => {
@@ -641,11 +585,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (S) S.fleeHeld.pointer = true; });
     for (const n of ['pointerup', 'pointerleave', 'pointercancel']) f.addEventListener(n, () => { if (S) S.fleeHeld.pointer = false; });
     f.addEventListener('contextmenu', e => e.preventDefault());
-    // Pigghia ciatu: held with a full bar, breath comes and the clock runs (the same three ways to hold as Scappuatta)
-    const br = S.el.breath;
-    br.style.display = 'none'; { const h = root.querySelector('.sf-taphint'); if (h) h.style.display = 'none'; }   // nothing to tap any more (the layout is the moves thread's to tidy)
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) br.addEventListener(ev, () => { if (S) S.breathHeld.pointer = false; });
-    br.addEventListener('contextmenu', e => e.preventDefault());
     S.shownYou = d.you.pac;
     for (const foe of S.foes) plateFor(foe);
     paintBars(); paintPanel(); paintTime();
@@ -655,11 +594,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function plateFor(foe) {
     const r = S.duel.foes[foe.k], t = TYPES[foe.type], p = document.createElement('div');
     p.className = 'sf-plate them';
-    p.innerHTML = `<svg class="car" viewBox="0 0 12 10" aria-hidden="true"><path d="M1 1h10L6 9z" fill="#e8559a" stroke="#120a0e" stroke-width="1.5" stroke-linejoin="round"/></svg><b>${esc(foeName(foe))}${foe.k ? ' ' + (foe.k + 1) : ''}</b><div class="sf-ticks">${'<i></i>'.repeat(TICKS)}</div>${S.pvp ? '<div class="sf-atb"><i></i></div>' : ''}`;
+    p.innerHTML = `<svg class="car" viewBox="0 0 12 10" aria-hidden="true"><path d="M1 1h10L6 9z" fill="#e8559a" stroke="#120a0e" stroke-width="1.5" stroke-linejoin="round"/></svg><b>${esc(foeName(foe))}${foe.k ? ' ' + (foe.k + 1) : ''}</b><div class="sf-ticks">${'<i></i>'.repeat(TICKS)}</div>${S.pvp ? '<div class="sf-atb"><i></i></div>' : '<div class="sf-fp"></div>'}`;
     p.addEventListener('pointerdown', e => { e.preventDefault(); setTarget(foe); });
     S.el.foes.appendChild(p);
     const int = document.createElement('div'); int.className = 'sf-int'; int.hidden = true; root.appendChild(int);
-    foe.el = { p, ticks: p.querySelector('.sf-ticks'), int, atb: p.querySelector('.sf-atb i') };
+    foe.el = { p, ticks: p.querySelector('.sf-ticks'), int, atb: p.querySelector('.sf-atb i'), fp: p.querySelector('.sf-fp') };
     foe.shown = r.pac;
   }
   function paintTime() {}
@@ -668,29 +607,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (!S?.el) return;
     const y = S.duel.you, n = S.el.nYou, was = n.dataset.v; ticks(S.el.you, y, S.shownYou);
     if (was !== String(y.pac) || n.dataset.m !== String(y.max)) { n.dataset.v = y.pac; n.dataset.m = y.max; n.innerHTML = `${y.pac}<small> / ${y.max}</small>`; if (was !== undefined && was !== String(y.pac)) { n.classList.remove('up', 'dn'); void n.offsetWidth; n.classList.add(y.pac < +was ? 'dn' : 'up'); } }   // a plain health bar: no label (the owner, 6 Dec 2026)
-    for (const foe of S.foes) { const r = S.duel.foes[foe.k]; ticks(foe.el.ticks, r, foe.shown); foe.el.p.classList.toggle('down', r.down); foe.el.p.classList.toggle('tgt', foe === S.target && !r.down); }
+    for (const foe of S.foes) { const r = S.duel.foes[foe.k]; ticks(foe.el.ticks, r, foe.shown); foe.el.p.classList.toggle('down', r.down); foe.el.p.classList.toggle('tgt', foe === S.target && !r.down);
+      if (foe.el.fp) { const n = Math.max(0, Math.min(SCIATU_MAX, r.sciatu | 0)); if (foe.fpN !== n) { const fp = foe.el.fp; while (fp.children.length > n) fp.lastChild.remove(); while (fp.children.length < n) fp.appendChild(document.createElement('i')); foe.fpN = n; } } }   // the foe's breath
   }
   const queued = side => S.queue.some(q => q.side === side) || (S.cur && S.cur.side === side);
-  // The mash fight (the owner, 11 Dec 2026: "ditch the ATB completely ... mash a button to charge, release it as a move"; the rules and numbers are in src/sciarra/sfida-rules.js).
-  // Every tap of Pigghia ciatu (the button, anywhere on the player's plate, Space or C, the pad's Y) gives breath, at most one counted every MASH_GAP ms (12 a second: a turbo pad gains
-  // nothing over fast fingers); held for HOLD_AFTER seconds or more it gives breath by itself, slower. While a foe's hit winds up the taps go to the block, and half of each to the breath.
-  // A move goes whenever the breath pays for it and the short pause after the last one is over; the foes' bars never stop.
-  const MASH_GAP = 83, HOLD_AFTER = 0.3, HOLD_TPS = 5;
-  let mashAt = 0;
-  function mashTap() {
-    if (!S || S.phase !== 'fight') return false;
-    if (S.wind) return windPress();
-    const now = performance.now(); if (now - mashAt < MASH_GAP) return true; mashAt = now;
-    if (S.duel.you.sciatu >= SCIATU_MAX) return true;
-    const n = tap(S.duel);
-    play('sf-tap', 0.2 + 0.8 * breathK(S.duel)); S.punch = Math.max(S.punch, 0.03);
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) S.el.breath.animate([{ scale: '.9' }, { scale: '1' }], { duration: 110, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-    if (n) { play('sf-ready', 0.45); unNag(); paintPanel(); }
-    return true;
-  }
   const ready = () => S && S.phase === 'fight' && !queued('you');
-  const breathHeld = () => !!(S && S.phase === 'fight' && (S.breathHeld.pointer || S.breathHeld.key || S.breathHeld.pad));
-  const breathing = () => breathHeld() && S.breathT >= HOLD_AFTER && S.duel.you.sciatu < SCIATU_MAX;   // held long enough to count as holding, not as a tap
   const moveAt = i => S.duel.you.moves[i];
   const CH_ALL = '<svg viewBox="0 0 16 16"><circle cx="8" cy="4" r="2.7" fill="currentColor"/><circle cx="3.6" cy="12" r="2.7" fill="currentColor"/><circle cx="12.4" cy="12" r="2.7" fill="currentColor"/></svg>';
   const CH_SOFT = '<svg viewBox="0 0 16 16"><path d="M8 2v9M4 8l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -743,8 +664,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     { const had = S.pipN, n = d.you.sciatu; S.pipN = n; S.el.pips.querySelectorAll(':scope > i').forEach((i, k) => i.classList.toggle('on', k < n)); if (had !== undefined && had !== n) pipEcho(had, n); }
     paintFocus();
     for (const foe of S.foes) foe.el.int.hidden = S.tele !== foe || S.phase !== 'fight';
-    root.classList.toggle('sf-acting', S.phase === 'fight' && !!S.cur); if (S.cur || S.phase !== 'fight') closeInfo();
-    { const on = S.phase === 'fight' && !S.cur; if (on && !S.fanOn && S.el.fan) { S.el.fan.classList.remove('in'); void S.el.fan.offsetWidth; S.el.fan.classList.add('in'); play('sf-fold', 1); } else if (!on && S.fanOn && S.phase === 'fight' && !(S.cur && S.cur.side === 'you')) play('sf-unfold', 1); S.fanOn = on; }
+    const mineOn = !!S.cur && S.cur.side === 'you';   // the moves stay up while a foe's hit plays, so the next one can be picked (the owner, 11 Dec 2026: "I'd keep them on so we can select our next move even if we're being attacked"); only the player's own move folds them away
+    root.classList.toggle('sf-acting', S.phase === 'fight' && mineOn); if (mineOn || S.phase !== 'fight') closeInfo();
+    { const on = S.phase === 'fight' && !mineOn; if (on && !S.fanOn && S.el.fan) { S.el.fan.classList.remove('in'); void S.el.fan.offsetWidth; S.el.fan.classList.add('in'); play('sf-fold', 1); } S.fanOn = on; }
     if (S.phase !== 'fight') setTurn(null);
     else if (S.el.pips.classList.contains('nag') || S.el.aYou.parentElement.classList.contains('nag')) { /* refuse() is showing why a tap did nothing */ }
     else if (!S.cur) setTurn(r ? 'you' : null, liveFoes().length > 1 ? T('Scegghi na mossa · tocca un nemicu', 'Pick a move · tap a foe') : T('Scegghi na mossa', 'Pick a move'));
@@ -797,11 +719,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const y0 = floorY(car.x, car.z); let pr = -1e9, pt = 1e9;
     for (const a of [-0.45, 0.45]) for (const b of [-0.3, 0.3]) for (const hh of [0, 1.8]) { const q = toScreen(car.x + S.ux * a + S.nx * b, y0 + hh, car.z + S.uz * a + S.nz * b); pr = Math.max(pr, q.x); pt = Math.min(pt, q.y); }
     const fl = f.getBoundingClientRect().left; let lo = 0, hi = w;
-    for (const c of S.el.cards) { const r = c.getBoundingClientRect(); if (r.width) { lo = Math.min(lo, r.left - fl); hi = Math.max(hi, r.right - fl); } }
-    const edge0 = S.el.side ? Math.min(innerWidth, S.el.side.getBoundingClientRect().left) : innerWidth;
+    for (const c of S.el.cards) { const r = c.getBoundingClientRect(); if (r.width) { lo = Math.min(lo, r.left - fl - 30 * u * k); hi = Math.max(hi, r.right - fl); } }   // (30u: the "i" that hangs on each card's left)
+    const edge0 = innerWidth;
     if (innerWidth >= innerHeight) { const ext = hi - lo, kk = Math.max(FAN_MIN, Math.min(1, (edge0 - 20 * u - pr) / Math.max(1, ext)));   // wide screens: the fan as large as the gap between the player and the pad's column lets it be (measured above at full size)
       S.fanK = kk; if (kk < 1) { f.style.scale = kk.toFixed(3); lo *= kk; hi *= kk; } }
-    const edge = S.el.side ? Math.min(innerWidth, S.el.side.getBoundingClientRect().left) : innerWidth;   // the moves stop where the pad's column starts
+    const edge = innerWidth;
     const want = pr + 10 * u - lo, room = edge - 10 * u - hi, side = want <= room;
     const V = view(), maxed = V.du >= DU_MAX; S.fanDbg = { k: +(S.fanK || 1).toFixed(2), want: Math.round(want), room: Math.round(room), off: +V.off.toFixed(2), du: +V.du.toFixed(2) };
     const upTop = pt - 12 * u - h, up = !side && maxed && upTop >= 50 * u && hi - lo <= innerWidth - 20 * u;
@@ -986,7 +908,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const types = Array.from({ length: n }, (_, k) => (k ? pickType() : type)), lapa = parked?.();
     S = { type, street, fermo, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, perks: perks(), ride: !pvp && !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25, rival: pvp && { ...pvp, atb: PLAYER.atb * EFFECT.lestizza[Math.max(1, Math.min(MAX_LEVEL, pvp.speed | 0 || 1)) - 1] } }), pvp, pvpSeq: 0, pvpSent: {}, pvpNextOk: 0, pvpPac: pvp ? pvp.pac : 0, pvpPacSeen: false, chooseT: CHOOSE_S, rival: null, cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
       you: { x: x - ux * MARK, z: z - uz * MARK }, them0: { x: x + ux * MARK, z: z + uz * MARK }, youA: fresh(), youBar: 0, foes: [], target: null, queue: [], cur: null,
-      fleeHeld: { pointer: false, key: false, pad: false }, breathHeld: { pointer: false, key: false, pad: false }, breathT: 0, lastSide: '', fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(4, 8), joins: 0, odds: streetOdds(x, z),
+      fleeHeld: { pointer: false, key: false, pad: false }, lastSide: '', fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(4, 8), joins: 0, odds: streetOdds(x, z),
       shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
     for (let k = 0; k < n; k++) if (!spawnFoe(k, variants ? variants[k] : k === 0 ? variant : null, false)) { if (!k) { S = null; return false; } S.duel.foes.length = S.foes.length; break; }
     S.target = S.foes[0];
@@ -1248,7 +1170,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   function done(ev) {
     if (!S) return;
-    S.cur = null; S.tele = null; homeHide();
+    S.cur = null; S.tele = null;
     if (S.pvp) { if (ev.side === 'them') pvpSend([PVP.OUCH, ev.seq, u8(ev.total), u8(S.duel.you.pac)]); else if (ev.self) pvpSend([PVP.PAC, u8(S.duel.you.pac), u8(S.duel.you.max)]); }   // what their hit really took (my parries are mine to judge); a breather: my new Pacienza
     S.shownYou = S.duel.you.pac; for (const f of S.foes) f.shown = S.duel.foes[f.k].pac; paintBars();
     if (S.duel.over) return ko(S.duel.over, ev);
@@ -1607,101 +1529,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     later(3.0, () => { if (!S) return; const p = posOf('you'), q = chest('you'); dust(p.x, p.z, 10); play('sf-boom', 0.7); S.trauma = Math.min(1, S.trauma + 0.3); spawn(A.ring, { ...q, y: q.y - 0.9, s0: 0.5, s1: 3.2, life: 0.45, op: 0.8, color: 0x9fe8ff }); tw(o, 'f', 0, 0.35); });
     later(3.5, () => done(ev));
   }
-  // the prompt's home: the moves' row turns into the tap bar (windUp, braceUp) and the result slams onto it
-  const glyph = () => (S.padSeen ? 'A' : T('Tocca!', 'Tap!'));
-  function homeShow(verb) {
-    S.home = true;
-    if (S.slam) { S.slam.el.remove(); S.slam = null; }
-    S.el.home.className = 'sf-home wind atk';
-    S.el.verb.textContent = verb; S.el.dia.textContent = glyph();
-    S.el.dock.classList.add('homing');
-  }
-  function homeHide() {
-    if (!S?.el) return;
-    S.home = null;
-    if (!S.slam) S.el.dock.classList.remove('homing');   // else when the result has been read (updateHome)
-  }
-  function updateHome() {
-    if (S.slam && S.clock > S.slam.until) { S.slam.el.remove(); S.slam = null; if (!S.home) S.el.dock.classList.remove('homing'); }
-  }
-  // the result slams onto the bar: Carricatu / Paratu (gold), Fuaitti / Mezzu paratu (white)
-  function qteResult(text, cls, sub = '') {
-    if (!S?.el) return;
-    if (S.slam) { S.slam.el.remove(); S.slam = null; }
-    const el = document.createElement('div'); el.className = 'sf-slam ' + ({ gold: 'gd', paratu: '', miss: 'miss' }[cls] ?? cls);
-    el.innerHTML = `<b><span>${esc(text)}</span></b><small>${esc(sub)}</small>`;
-    S.el.home.appendChild(el); S.el.home.classList.add('done');
-    S.slam = { el, until: S.clock + 0.75 };
-  }
-  // the charge (the owner, 7 Dec 2026: "tap as quickly as you can to charge the attack"): before every hit of yours, tap Space / A / the screen as fast as you can.
-  // Each tap pushes the meter up, it slips back a little between taps; the clock starts at the first tap and runs WIND.time. The highest point it got to
-  // sets the hit: in the gold (full) much harder, past the pink harder, else as is (src/sciarra/sfida-rules.js power). Never tapped: a plain hit.
-  const WIND = { tap: 0.065, decay: 0.15, time: 1.6, wait: 2.4, gold: 0.8, good: 0.45 };
-  function windUp(ev, then) {
-    homeShow(T('Tocca, tocca, tocca!', 'Tap, tap, tap!'));
-    S.el.home.classList.add('idle');   // idle: nothing tapped yet, the cue hops
-    const em = S.el.home.querySelectorAll('.chg em'); em[0].textContent = T('Fuaitti', 'Strong'); em[1].textContent = T('Carricatu', 'Charged');
-    S.el.chgFill.style.transform = 'scaleX(0)'; S.el.chgPk.style.left = '0%'; S.el.chgTm.style.transform = 'scaleX(1)';
-    S.wind = { ev, then, t: 0, held: false, ht: 0, v: 0, top: 0, taps: 0 };
-    if (!S.windSeen) { S.windSeen = true; S.wind.wait = WIND.wait + 1.5; }   // the first one of a fight waits longer, to be read
-  }
-  // the block (the owner, 8 Dec 2026): the same bar in pink while their hit winds up; its clock runs from the start (DEF.time, the first of a fight DEF.first), the Parata stat makes each tap count more
-  const DEF = { time: 1.8, first: 2.6, tap: 0.08, decay: 0.12 };
-  function braceUp(ev, first, then) {
-    homeShow(T('Tocca ppì parari!', 'Tap to block!'));
-    S.el.home.className = 'sf-home wind def idle';
-    const em = S.el.home.querySelectorAll('.chg em'); em[0].textContent = T('Mezzu', 'Half'); em[1].textContent = T('Paratu', 'Blocked');   // (the charge's own words go back in windUp)
-    S.el.chgFill.style.transform = 'scaleX(0)'; S.el.chgPk.style.left = '0%'; S.el.chgTm.style.transform = 'scaleX(1)';
-    S.wind = { ev, then, t: 0, held: false, ht: 0, v: 0, top: 0, taps: 0, def: true, until: first ? DEF.first : DEF.time };
-  }
-  function windPress() {
-    const w = S?.wind; if (!w) return false;
-    if (w.def) { const now = performance.now(); if (now - mashAt < MASH_GAP) return true; mashAt = now; if (tap(S.duel, 0.5)) paintPanel(); }
-    w.held = true; w.taps++; w.v = Math.min(1, w.v + (w.def ? DEF.tap : WIND.tap) * (w.def ? S.duel.you.perks?.parryWin || 1 : S.duel.you.perks?.windK || 1)); w.top = Math.max(w.top, w.v);
-    S.punch = Math.max(S.punch, 0.04);
-    S.el.home.classList.remove('idle');
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {   // a pop per tap (animate() restarts without a reflow)
-      S.el.chgBar.animate([{ scale: '1 1.3' }, { scale: '1 1' }], { duration: 110, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-      S.el.diaBox.animate([{ scale: '1.25' }, { scale: '1' }], { duration: 110, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-    }
-    play('sf-tap', 0.05 + 0.95 * w.v);
-    return true;
-  }
-  function windRelease() { return !!S?.wind; }   // (letting go does nothing: only taps count)
-  function windEnd() {
-    const w = S.wind; S.wind = null;
-    const v = w.top, q = v >= WIND.gold ? 'gold' : v >= WIND.good ? 'strong' : 'good';
-    if (w.def) {   // the block: how much of their hit is kept off
-      const n = guard(S.duel, w.ev, q);
-      S.el.home.classList.remove('idle'); S.el.home.classList.toggle('now', q === 'gold');
-      S.el.chgFill.style.transform = `scaleX(${v.toFixed(3)})`; S.el.chgTm.style.transform = 'scaleX(0)';
-      if (!n) { S.el.verb.textContent = T('Nun paristi', 'Not blocked'); S.el.dia.textContent = '✕'; play('click', 0.5); }
-      else { qteResult(q === 'gold' ? T('Paratu!', 'Blocked!') : T('Mezzu paratu', 'Half blocked'), q === 'gold' ? 'gd' : 'paratu', T(`−${n} dannu`, `−${n} damage`)); play(q === 'gold' ? 'sf-crit' : 'sf-ready', 0.8); }
-      if (q === 'gold') { const c = chest('you'); spawn(art().ring, { ...c, s0: 0.4, s1: 1.8, life: 0.3, color: 0x8fd0ff }); }
-      S.shownYou = Math.max(S.shownYou, S.duel.you.pac); paintBars();
-      w.then(); return;
-    }
-    const n = power(S.duel, w.ev, q);
-    S.el.home.classList.remove('idle'); S.el.home.classList.toggle('now', q === 'gold');
-    S.el.chgFill.style.transform = `scaleX(${v.toFixed(3)})`; S.el.chgTm.style.transform = 'scaleX(0)';   // it rests where it counted
-    if (q === 'good') { S.el.verb.textContent = T('Bonu', 'Good'); S.el.dia.textContent = '✓'; }
-    else qteResult(q === 'gold' ? T('Carricatu!', 'Charged!') : T('Fuaitti!', 'Strong!'), q === 'gold' ? 'gd' : '', n ? T(`+${n} dannu`, `+${n} damage`) : '');
-    if (q === 'gold') { play('sf-crit', 0.9); slowmo(0.25, 0.3); S.punch = 0.3; } else play('click', 0.5);
-    w.then();
-  }
-  function updateWind(dt) {
-    const w = S.wind; if (!w) return;
-    w.t += dt;
-    if (w.def && breathHeld() && S.breathT >= HOLD_AFTER) { w.held = true; w.v = Math.min(1, w.v + HOLD_TPS * dt * DEF.tap * (S.duel.you.perks?.parryWin || 1)); w.top = Math.max(w.top, w.v); S.el.home.classList.remove('idle'); if (breathe(S.duel, dt * 0.5)) paintPanel(); }   // held: it blocks as five taps a second would
-    if (w.held) { w.ht += dt; w.v = Math.max(0, w.v - (w.def ? DEF.decay : WIND.decay) * dt); }
-    if (w.def) S.youA.f = -0.15 * w.v; else { S.youA.f = -0.35 * w.v; S.youA.roll = 0.12 * w.v; }   // leaning back as it charges; bracing for a block
-    const full = w.top >= WIND.gold;   // charged full: it stays gold, the highest point is what counts
-    if (full && !S.el.home.classList.contains('now')) { S.el.verb.textContent = T('Chinu!', 'Full!'); play('sf-full', 1); }
-    S.el.home.classList.toggle('now', full);
-    S.el.chgFill.style.transform = `scaleX(${w.v.toFixed(3)})`; S.el.chgPk.style.left = (w.top * 100).toFixed(1) + '%';
-    S.el.chgTm.style.transform = `scaleX(${(w.def ? clamp01(1 - w.t / w.until) : w.held ? clamp01(1 - w.ht / WIND.time) : 1).toFixed(3)})`;
-    if (w.def ? w.t > w.until : w.held ? w.ht > WIND.time : w.t > (w.wait || WIND.wait)) { S.youA.roll = 0; windEnd(); }
-  }
   function slowmo(d, k) { if (!S) return; if (S.slow <= 0 || k <= S.slowK) { S.slow = d; S.slowK = k; } }
 
   // the end of the fight: the last foe (or the player) flies, spins, lands flat with stars; the winner hops; the crowd goes wild
@@ -1854,7 +1681,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function pvpVoid(why) {
     if (!S?.pvp || S.duel.over) return false;
     console.warn('[sciarra] fight void:', why);
-    pvpSend([PVP.KO, 2]); S.duel.over = 'void'; S.queue.length = 0; timers.length = 0; tweens.length = 0; S.cur = null; S.wind = null; S.tele = null; homeHide(); setShot('end');
+    pvpSend([PVP.KO, 2]); S.duel.over = 'void'; S.queue.length = 0; timers.length = 0; tweens.length = 0; S.cur = null; S.tele = null; setShot('end');
     S.phase = 'end'; root.classList.remove('sf-fight'); paintPanel(); paintAtb(); for (const f of S.foes) f.el.int.hidden = true;
     const el = document.createElement('div'); el.className = 'sf-end';   // DRAFT lines (Cademia Siciliana check)
     el.innerHTML = `<h2>${esc(T('Sciarra annullata', 'Fight void'))}</h2>
@@ -2067,7 +1894,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (mv) { e.preventDefault(); S.padSeen = true; S.focus = (S.focus + mv + 4) % 4; if (S.fanOn) play('sf-move', 1); paintFocus(); return; }
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) { e.preventDefault(); choose(S.focus); }
   }, true);
-  addEventListener('keyup', e => { if (!e.isTrusted) return; if (S && e.code === 'KeyR') S.fleeHeld.key = false; if (S && (e.code === 'KeyC' || e.code === 'Space')) S.breathHeld.key = false; if (S && /^(Space|Enter|NumpadEnter)$/.test(e.code)) windRelease(); });
+  addEventListener('keyup', e => { if (!e.isTrusted) return; if (S && e.code === 'KeyR') S.fleeHeld.key = false; });
   function pollPad() {
     const gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected); if (!gp) return;
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
@@ -2079,7 +1906,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (edge('lb') || edge('rb')) cycleTarget(edge('rb') ? 1 : -1);
     const mv = edge('l') ? -1 : edge('r') ? 1 : edge('u') ? -2 : edge('d') ? 2 : 0;
     if (mv) { S.focus = (S.focus + mv + 4) % 4; if (S.fanOn) play('sf-move', 1); paintFocus(); }
-    if (S.wind) { if (edge('a')) windPress(); else if (!now.a && was.a) windRelease(); return; }
     if (edge('a') && !S.cur) choose(S.focus);   // (A during a move that has no bar does nothing)
   }
 
@@ -2117,7 +1943,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         if (S.pvp) { const foe = S.foes[0], r = S.duel.foes[0]; if (foe && !r.down && foe.inPlace && !(S.cur && S.cur.side === foe)) foe.bar = Math.min(1, foe.bar + sdt / r.atb); }   // their bar as this game reckons it (their Velocitudini came with the challenge): full, it waits for their HIT
         if (!S.pvp) for (const foe of S.foes) {   // (PvP: the other player moves when their HIT comes)
           const r = S.duel.foes[foe.k]; if (r.down || !foe.inPlace) continue;   // a foe's bar gives it breath the same way; it plays its next move once it can pay for it
-          if (r.sciatu < SCIATU_MAX) { foe.bar += sdt / r.atb; if (foe.bar >= 1) { foe.bar = 0; fill(S.duel, foe.k); } } else foe.bar = 1;
+          if (r.sciatu < SCIATU_MAX) { foe.bar += sdt / r.atb; if (foe.bar >= 1) { foe.bar = 0; if (fill(S.duel, foe.k)) paintBars(); } } else foe.bar = 1;
           if (!queued(foe) && !(S.cur && S.cur.side === foe) && foeCan(S.duel, foe.k)) S.queue.push({ side: foe });
         }
         // somebody calls a cousin (the timer runs during moves too: it ran only between them, so cousins almost never came, the balance sims 7 Dec 2026)
@@ -2164,12 +1990,6 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.youBob = idle ? 0.025 * (1 + Math.sin(S.t * 4.6 + 1)) + (ready() ? 0.07 * Math.abs(Math.sin(S.t * 7)) : 0) : 0;
     { const held = S.phase === 'fight' && (S.fleeHeld.pointer || S.fleeHeld.key || S.fleeHeld.pad); S.fleeT = held ? S.fleeT + dt / fleeHold(S.duel) : 0; if (S.fleeT >= 1) { S.fleeT = 0; S.fleeReq = true; } }   // Scappuatta: held, longer the more foes stand
     S.el.fleeBar.style.width = (Math.min(1, S.fleeT) * 100).toFixed(1) + '%';
-    { const def = !!S.wind?.def, full = !def && S.duel.you.sciatu >= SCIATU_MAX, on = performance.now() - mashAt < 160 || breathing(), br = S.el.breath;   // the pad: Tocca! for breath, Para! while their hit winds up
-      br.classList.toggle('on', on); br.classList.toggle('def', def); br.classList.toggle('full', full); br.classList.toggle('pad', !!S.padSeen);
-      S.el.breathBar.style.width = (def ? S.wind.v : full ? 0 : breathK(S.duel)) * 100 + '%';
-      const b = def ? T('Para!', 'Block!') : full ? T('Chinu', 'Full') : T('Tocca!', 'Tap!'), sm = def ? T('tocca lestu', 'tap fast') : full ? T('scegghi na mossa', 'pick a move') : T('pigghia ciatu', 'for breath'), key = S.padSeen ? (def ? 'A' : 'Y') : '';
-      if (S.el.breathB.textContent !== b) S.el.breathB.textContent = b; if (S.el.breathS.textContent !== sm) S.el.breathS.textContent = sm; if (S.el.breathKey.textContent !== key) S.el.breathKey.textContent = key; }
-    updateHome(); updateWind(dt);
     S.shot.t += dt;
     updateFx(sdt); updatePops(dt);
   }
