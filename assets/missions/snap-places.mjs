@@ -73,6 +73,8 @@ place('dest:' + PULLE_DEST.id, PULLE_DEST.lat, PULLE_DEST.lon);
 const MARKET_MAX = 80;   // a stand does not offer a place whose best line still runs more than this many metres between stalls (the only way in from that side is down the market)
 const marketCosts = new Map();   // per network: edge -> how many times its length it counts
 const marketCost = nx => { let m = marketCosts.get(nx); if (!m) marketCosts.set(nx, m = new Map()); return e => { let k = m.get(e); if (k === undefined) { const a = nx.nodes[e.a], b = nx.nodes[e.b]; m.set(e, k = e.l > 0 ? 1 + (MARKET_K - 1) * Math.min(1, stallLen(a[0], a[1], b[0], b[1]) / e.l) : 1); } return k; }; };
+const bridgeSets = new Map();   // per network: the nodes of its bridge roads
+const bridgeNodes = nx => { let b = bridgeSets.get(nx); if (!b) { bridgeSets.set(nx, b = new Set()); for (const e of nx.edges) if (e.r.br) { b.add(e.a); b.add(e.b); } } return b; };
 function routeBetween(aId, bId, nx = net) {
   const A = SNAP[aId], B = SNAP[bId];
   const sa = snap(nx, A[0], A[1]), sb = snap(nx, B[0], B[1]);
@@ -88,7 +90,14 @@ function routeBetween(aId, bId, nx = net) {
   // sel: the length of the plain shortest way, markets and all. Which places a stand offers is chosen by it, so that going round a market changes the line and not the list of places
   const p0 = route(nx, na, nb, { oneway: true }) || route(nx, nodeNear(nx, sa), nodeNear(nx, sb));
   let stalls = 0; for (let i = 1; i < P.length; i++) stalls += stallLen(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]);   // metres of the line that still run between stalls
-  return { len: plen(P), sel: p0 ? plen([[A[0], A[1]], ...pts(nx, p0), [B[0], B[1]]]) : plen(P), stalls, pts: simplifyClear(P, 6, nx.geo) };
+  // on a bridge the line keeps every point of the road: straightened, it cut the bend of the deck at Piazza Tredici Vittime by 3 m, ran along the deck's edge and the lapa
+  // dropped into the Via Crispi underpass beside it (the trench is there since the bridges were built in three levels; a deck is as wide as its road and no wider)
+  const S = [], br = bridgeNodes(nx); let from = 0;
+  const pin = new Uint8Array(P.length); for (let i = 1; i < P.length - 1; i++) if (br.has(p[i - 1])) pin[i] = 1;
+  // ... and the points of the road within 12 m of the bridge: the straight line to the deck's first point crossed the rim of the trench beside it
+  for (let i = 1; i < P.length - 1; i++) if (pin[i] === 1) for (const d of [-1, 1]) { let l = 0; for (let j = i + d; j > 0 && j < P.length - 1 && !pin[j]; j += d) { l += Math.hypot(P[j][0] - P[j - d][0], P[j][1] - P[j - d][1]); if (l > 12) break; pin[j] = 2; } }
+  for (let i = 1; i < P.length; i++) if (i === P.length - 1 || pin[i]) { const part = simplifyClear(P.slice(from, i + 1), 6, nx.geo); S.push(...(S.length ? part.slice(1) : part)); from = i; }
+  return { len: plen(P), sel: p0 ? plen([[A[0], A[1]], ...pts(nx, p0), [B[0], B[1]]]) : plen(P), stalls, pts: S };
 }
 for (const f of FARE_SPOTS) {
   place('fare:' + f.id, f.lat, f.lon);

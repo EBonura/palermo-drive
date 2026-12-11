@@ -372,7 +372,10 @@ function spanTrench(rec, list) {
     const dx = q[k + 2] - q[k], dz = q[k + 3] - q[k + 1], t = Math.max(0, Math.min(1, ((x - q[k]) * dx + (z - q[k + 1]) * dz) / (dx * dx + dz * dz || 1))); if (hh(x - q[k] - dx * t, z - q[k + 1] - dz * t) < lim) return true; } } return false; };
   const p = rec.p, n = p.length; let L = 0; for (let k = 2; k < n; k += 2) L += hh(p[k] - p[k - 2], p[k + 1] - p[k - 1]);
   const grade = (rec.y1 - rec.y0) / (L || 1), out = p.slice();
-  const reach = (x, z, dx, dz) => { let e = 0; while (e < 24 && inTrench(x + dx * e, z + dz * e)) e += 0.5; return e > 0 && e < 24 ? e + 0.8 : 0; };
+  // (across the deck's whole width: a wall on the skew is passed on the centre line while one side of the lane is still over the trench. At Piazza Tredici Vittime the trench
+  // reached 2 m into the lane past the deck's end, with nothing over it and no wall, and a lapa turning onto the bridge half a lane tight dropped 5 m into the Via Crispi underpass)
+  const hw = (rec.w || 0) / 2, over = (x, z, dx, dz) => inTrench(x, z) || (hw > 0 && (inTrench(x - dz * hw, z + dx * hw) || inTrench(x + dz * hw, z - dx * hw)));
+  const reach = (x, z, dx, dz) => { let e = 0; while (e < 24 && over(x + dx * e, z + dz * e, dx, dz)) e += 0.5; return e > 0 && e < 24 ? e + 0.8 : 0; };
   { const dx = p[n - 2] - p[n - 4], dz = p[n - 1] - p[n - 3], l = hh(dx, dz) || 1, e = reach(p[n - 2], p[n - 1], dx / l, dz / l); if (e) { out.push(p[n - 2] + dx / l * e, p[n - 1] + dz / l * e); rec.y1 += grade * e; } }
   { const dx = p[0] - p[2], dz = p[1] - p[3], l = hh(dx, dz) || 1, e = reach(p[0], p[1], dx / l, dz / l); if (e) { out.unshift(p[0] + dx / l * e, p[1] + dz / l * e); rec.y0 -= grade * e; } }
   rec.p = out;
