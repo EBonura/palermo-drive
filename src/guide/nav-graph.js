@@ -9,12 +9,17 @@
 // zigzagging through the alleys for the same length; a pedestrian street that traffic uses still counts several times its length, so it is taken only when there is
 // no other way. The route ends at the point of the destination's road nearest the place. Every cost below is in metres (the names WRONG_S, UTURN, secs are older).
 // Closures (block / unblock): a street shut for works (src/jobs/job-roadworks.js) is left out until it opens again.
+// Markets (navMarkets): while the stalls are up a metre between them counts as several (src/guide/market-lanes.js), so a route goes round Ballarò, the Vucciria and the Capo
+// and enters one only where the place is inside; at night, with the stalls packed away, the lanes are streets like the others.
 const CLASS_V = [22, 19, 14, 12.5, 11, 9, 8, 5, 12, 12, 12, 11, 10];   // m/s by class: motorway trunk primary secondary tertiary unclassified residential living_street, the links
 const V_MAX = 1, UTURN = 40, SNAP_CAR = 45, SNAP_DEST = 160, CELL = 64;   // the costs are metres, so the A* heuristic is the straight-line distance (V_MAX 1); a U-turn counts as 40 m
 const TURN = [[30, 0], [60, 3], [120, 6], [181, 12]];   // [degrees of change at a junction, metres]: a tie-breaker, small next to any real detour
 const WRONG_K = 0.3, WRONG_S = 30;   // a one-way driven the wrong way: at this share of the speed, plus these seconds (only where the data leaves no legal way: the baked routes ignore one-ways there altogether)
 
-let G = null, loading = null;
+import { stallLen, MARKET_K } from './market-lanes.js';
+
+let G = null, loading = null, stalls = true;
+export const navMarkets = on => { stalls = !!on; };   // src/streetlife/markets.js says when the stalls are up
 export function navGraph() {
   if (!G && !loading) loading = fetch(new URL('assets/nav/nav.bin', document.baseURI)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
     .then(b => { G = decode(b); }).catch(e => { console.warn('nav graph', e); setTimeout(() => { loading = null; }, 20000); });
@@ -51,6 +56,9 @@ function decode(buf) {
   for (let e = 0; e < nE; e++) { OE[fill[EA[e]]] = e; OD[fill[EA[e]]++] = 1; OE[fill[EB[e]]] = e; OD[fill[EB[e]]++] = EF[e] & 1 ? -2 : -1; }
   // the shape of an edge as point indices: -1 node a, then shape points, then -2 node b; helpers below read x, z of the k-th point of edge e
   const g = { nN, nE, NX, NZ, EA, EB, EL, EC, EF, EN, EP, EK, PX, PZ, OFF, OE, OD, names, blocked: new Uint8Array(nE), grid: new Map() };
+  // how many times its length an edge counts while the markets are open: 1, or more by the share of it that runs between the stalls
+  const MW = g.MW = new Float32Array(nE).fill(1);
+  for (let e = 0; e < nE; e++) { let m = 0; for (let k = 0, n = EK[e] + 1; k < n; k++) m += stallLen(px(g, e, k), pz(g, e, k), px(g, e, k + 1), pz(g, e, k + 1)); if (m > 0 && EL[e] > 0) MW[e] = 1 + (MARKET_K - 1) * Math.min(1, m / EL[e]); }
   // spatial grid of segments for snapping: key -> [e, k, e, k, ...] (segment k from point k to k+1 of the edge)
   for (let e = 0; e < nE; e++) {
     const n = EK[e] + 2;
@@ -71,7 +79,8 @@ const px = (g, e, k) => k === 0 ? g.NX[g.EA[e]] : k === g.EK[e] + 1 ? g.NX[g.EB[
 const pz = (g, e, k) => k === 0 ? g.NZ[g.EA[e]] : k === g.EK[e] + 1 ? g.NZ[g.EB[e]] : g.PZ[g.EP[e] + k - 1];
 // the planner divides a length by this, so 1 makes the cost plain metres; a pedestrian street that traffic uses (Via Maqueda) counts four times its length: only when there is no
 // other way. CLASS_V (driving time by road class) is no longer used by the planner and stays only for reference, should the owner want the fastest way back.
-const speed = (g, e) => g.EF[e] & 32 ? 0.25 : 1;
+// other way; a lane between the stalls of a market that is open counts up to eight times (MW, see decode).
+const speed = (g, e) => (g.EF[e] & 32 ? 0.25 : 1) / (stalls ? g.MW[e] : 1);
 
 // nearest segment of a usable edge to (x, z) within r: { e, k, t (metres from a along the edge), d, dx, dz (the segment's direction a to b) }
 function snap(g, x, z, r, out) {

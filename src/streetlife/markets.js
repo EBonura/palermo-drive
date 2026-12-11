@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { MARKETS } from './markets-data.js';
 import { NIGHT } from '../environment/daynight.js';
 import { hooks } from '../core/core.js';
+import { navMarkets } from '../guide/nav-graph.js';   // the guide keeps out of the lanes while the stalls are up
 
 const C = h => new THREE.Color(h), WHITE = C('#ffffff');
 
@@ -298,6 +299,7 @@ export function createMarkets(env) {
     t += dt; tick += dt; if (tick < 0.5) return; tick = 0;
     const cx = camera.position.x, cz = camera.position.z;
     if (peds && peds.night) { const nt = peds.night(); hour = nt.hour; open = hour > 6.5 && hour < 20.5; }
+    navMarkets(open && !off);
     const lit = open ? Math.min(1, NIGHT.win.value * 3) : 0;
     bulbMat.emissiveIntensity = 0.15 + 3.2 * lit;
     let any = false;

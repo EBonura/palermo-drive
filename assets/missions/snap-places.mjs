@@ -7,6 +7,7 @@ import path from 'path';
 import { ROOT, loadNet, snap, nodeNear, route, pts, plen, simplify, simplifyClear, reachTo, proj } from './roadnet.mjs';
 import { FOOD_PLACES, TAXI_DESTS, FARE_SPOTS, PULLE_DEST, URGENT, RACES, RAVE, HORNS, DUMP, PENNA } from '../../src/events/event-places.js';
 import { DESTS } from './lines.js';
+import { stallLen, MARKET_K } from '../../src/guide/market-lanes.js';
 
 const net = loadNet();   // the roads the game builds (assets/missions/roadnet.mjs BUILT): routes run on these
 const netAll = loadNet({ built: false });   // every road of the tiles: a place stays where it is (the snap), even when the road it is on is one the game does not build; the check (tools/route-check) then flags it
@@ -69,15 +70,23 @@ for (const f of FARE_SPOTS) if (f.dest) {
   SNAP['dest:' + d.id] = [r1(s.x), r1(s.z), r2(s.dx), r2(s.dz), s.w, s.n || '']; report.push({ id: 'dest:' + d.id, road: s.n, off: Math.round(s.d), x: r1(s.x), z: r1(s.z) });
 }
 place('dest:' + PULLE_DEST.id, PULLE_DEST.lat, PULLE_DEST.lon);
+const MARKET_MAX = 80;   // a stand does not offer a place whose best line still runs more than this many metres between stalls (the only way in from that side is down the market)
+const marketCosts = new Map();   // per network: edge -> how many times its length it counts
+const marketCost = nx => { let m = marketCosts.get(nx); if (!m) marketCosts.set(nx, m = new Map()); return e => { let k = m.get(e); if (k === undefined) { const a = nx.nodes[e.a], b = nx.nodes[e.b]; m.set(e, k = e.l > 0 ? 1 + (MARKET_K - 1) * Math.min(1, stallLen(a[0], a[1], b[0], b[1]) / e.l) : 1); } return k; }; };
 function routeBetween(aId, bId, nx = net) {
   const A = SNAP[aId], B = SNAP[bId];
   const sa = snap(nx, A[0], A[1]), sb = snap(nx, B[0], B[1]);
   // one-way streets are obeyed (the guide's own planner does, and a line that goes the wrong way up a one-way ramp has to turn round on it: the spike at Piazza Tredici Vittime that blocked
   // the lapa), starting from the end of a one-way segment the car leaves by and arriving at the start of the one it arrives on; if that finds no way, the plain shortest way
   const na = sa.e.one ? sa.e.b : nodeNear(nx, sa), nb = sb.e.one ? sb.e.a : nodeNear(nx, sb);
-  const p = route(nx, na, nb, { oneway: true }) || route(nx, nodeNear(nx, sa), nodeNear(nx, sb)); if (!p) return null;
+  // a stretch between the stalls of a market counts MARKET_K times its length (src/guide/market-lanes.js), so a ride goes round the market and only enters it where the place
+  // itself is inside (a player wrote that every mission through Ballarò failed: the line ran 235 m down the stalls, every stall hit raised the police, and the clock was an open road's)
+  const p = route(nx, na, nb, { oneway: true, cost: marketCost(nx) }) || route(nx, nodeNear(nx, sa), nodeNear(nx, sb), { cost: marketCost(nx) }); if (!p) return null;
   const P = [[A[0], A[1]], ...pts(nx, p), [B[0], B[1]]];
-  return { len: plen(P), pts: simplifyClear(P, 6, nx.geo) };
+  // sel: the length of the plain shortest way, markets and all. Which places a stand offers is chosen by it, so that going round a market changes the line and not the list of places
+  const p0 = route(nx, na, nb, { oneway: true }) || route(nx, nodeNear(nx, sa), nodeNear(nx, sb));
+  let stalls = 0; for (let i = 1; i < P.length; i++) stalls += stallLen(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]);   // metres of the line that still run between stalls
+  return { len: plen(P), sel: p0 ? plen([[A[0], A[1]], ...pts(nx, p0), [B[0], B[1]]]) : plen(P), stalls, pts: simplifyClear(P, 6, nx.geo) };
 }
 for (const f of FARE_SPOTS) {
   place('fare:' + f.id, f.lat, f.lon);
@@ -85,9 +94,9 @@ for (const f of FARE_SPOTS) {
   const pool = f.kind === 'tourist' ? foodDests : f.kind === 'taxi' ? TAXI_DESTS : f.dest ? [f.dest] : [PULLE_DEST];
   const lo = f.kind === 'tourist' ? 300 : f.kind === 'taxi' ? 1200 : 0, hi = f.kind === 'tourist' ? 1700 : f.kind === 'taxi' ? 7000 : 1e9;
   const cs = [];
-  for (const d of pool) { const r = routeBetween('fare:' + f.id, 'dest:' + d.id, netFor[d.id] || net); if (r && r.len >= lo && r.len <= hi) cs.push({ d, r }); }
+  for (const d of pool) { const r = routeBetween('fare:' + f.id, 'dest:' + d.id, netFor[d.id] || net); if (r && r.sel >= lo && r.sel <= hi) { if (r.stalls > MARKET_MAX) console.log('fare', f.id, 'does not offer', d.id + ':', Math.round(r.stalls), 'm of its best line run between stalls'); else cs.push({ d, r }); } }
   const mid = f.kind === 'tourist' ? 800 : 3000;
-  cs.sort((p, q) => Math.abs(p.r.len - mid) - Math.abs(q.r.len - mid));
+  cs.sort((p, q) => Math.abs(p.r.sel - mid) - Math.abs(q.r.sel - mid));
   for (const c of cs.slice(0, f.kind === 'pulle' ? 1 : 4)) out.push([c.d.id, Math.round(c.r.len), flat(c.r.pts)]);
   ROUTES['fare:' + f.id] = out;
   console.log('fare', f.id.padEnd(14), out.map(o => o[0] + ':' + o[1]).join(' '));
