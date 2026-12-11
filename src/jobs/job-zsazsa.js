@@ -203,6 +203,7 @@ export default function setup(X) {
   const tx = a => T(a[0], a[1]);
   JOBS.add('zsazsa'); KIND_COLOR.zsazsa = COL;
   const [CX, CZ] = X.proj(CLUB.lat, CLUB.lon);   // the listing's point (about -2163, -1507): the distances are from here
+  X.addMarker(CX, CZ, COL, 6, undefined, 'club');   // the club is always on the minimap (when near) and the big map, lit or not
   // the front: its middle M, along it u (towards FRONT_B), out of it n (the road side)
   const fl = Math.hypot(FRONT_B[0] - FRONT_A[0], FRONT_B[1] - FRONT_A[1]), U = [(FRONT_B[0] - FRONT_A[0]) / fl, (FRONT_B[1] - FRONT_A[1]) / fl], N = [U[1], -U[0]];
   const M = [(FRONT_A[0] + FRONT_B[0]) / 2, (FRONT_A[1] + FRONT_B[1]) / 2];

@@ -17,6 +17,7 @@
 //   tree            a memorial tree: the Albero Falcone and the D'Amelio olive (src/landmarks/albero-falcone.js), sage green, quiet
 //   stele           a memorial stone or plaque (Circonvallazione, Capaci, via Carini): a slab on a base, stone grey, quiet
 //   gold pin + flag the player's own pin (src/guide/map-pin.js): the only teardrop, always gold
+//   note            a club with live music (the Zsa Zsa, src/jobs/job-zsazsa.js): a music note, neon pink, always on the maps
 //   schoolhouse     a school or kindergarten (src/landmarks/lmc-schools.js): a chip with a pitched roof, an open book on it, school blue
 //
 //   drawIcon(g, kind, x, y, r, { color, found, night, on })   centred on (x, y); r is half the icon's height in the canvas's own units
@@ -24,7 +25,7 @@
 const INK = '#0b0709';
 export const ICON_COLOR = {
   fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',
-  granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d', sciarpi: '#f29ac0', memorial: '#8fbf8a', stele: '#c8c2b4', school: '#6aaee8',
+  granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d', sciarpi: '#f29ac0', memorial: '#8fbf8a', stele: '#c8c2b4', school: '#6aaee8', club: '#ff3d9a',
   pickup: '#ffd24a', target: '#e8559a', waypoint: '#ffc93c', suca: '#ff4fd8', tagS: '#ff4fd8', tag8: '#c8ff3d', player: '#00e1ff', tape: '#ffb347',
 };
 const SQUARE = new Set(['food', 'pub', 'granita', 'grill', 'manci', 'tour', 'sciarpi']);
@@ -53,6 +54,7 @@ function glyph(g, kind) {
     case 'shrine': g.fillRect(-1.4, -5, 2.8, 12); g.fillRect(-4.4, -2, 8.8, 2.8); break;   // a cross
     case 'friend': g.beginPath(); g.arc(0, -3.6, 3.1, 0, 7); g.fill(); g.beginPath(); g.arc(0, 6.6, 5.4, Math.PI, 0); g.closePath(); g.fill(); break;   // head and shoulders
     case 'school': g.beginPath(); g.moveTo(0, -1.6); g.quadraticCurveTo(-3.4, -4.2, -7, -3.2); g.lineTo(-7, 4.6); g.quadraticCurveTo(-3.4, 3.6, 0, 6); g.quadraticCurveTo(3.4, 3.6, 7, 4.6); g.lineTo(7, -3.2); g.quadraticCurveTo(3.4, -4.2, 0, -1.6); g.closePath(); g.fill(); g.strokeStyle = '#6aaee8'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -1); g.lineTo(0, 5.4); g.stroke(); break;   // an open book
+    case 'club': g.beginPath(); g.ellipse(-2.6, 4.6, 3.4, 2.5, -0.35, 0, 7); g.fill(); g.lineWidth = 2; g.beginPath(); g.moveTo(0.3, 4); g.lineTo(0.3, -6.6); g.stroke(); g.beginPath(); g.moveTo(0.3, -6.6); g.quadraticCurveTo(6.4, -4.8, 5.4, 0.4); g.quadraticCurveTo(4.4, -2.4, 0.3, -3); g.closePath(); g.fill(); break;   // a quaver
     case 'stele': g.fillRect(-4, -2.5, 8, 1.6); g.fillRect(-4, 0.6, 8, 1.6); g.fillRect(-2.6, 3.7, 5.2, 1.6); break;   // the lines of the inscription
     case 'memorial': g.fillRect(-1.2, 1, 2.4, 6.5); g.beginPath(); g.arc(0, -2, 5.2, 0, 7); g.fill(); break;   // a tree: a round crown on its trunk
     case 'arrotino': g.rotate(-Math.PI / 4); g.fillRect(-7.8, -1.5, 5, 3); g.beginPath(); g.moveTo(-1.6, -2.3); g.lineTo(7.8, -2.3); g.lineTo(4.6, 1.9); g.lineTo(-1.6, 1.9); g.closePath(); g.fill(); break;   // the knife he sharpens: handle and blade
