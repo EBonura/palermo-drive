@@ -9,6 +9,7 @@ import { LIVERIES as ALL_LIVERIES } from '../garage/garage.js';
 import { predict } from './predict.js';
 import { createSlap } from '../sciarra/slap.js';
 import { sfx } from '../audio/sfx.js';
+import { LPC_PX, LPC_GROUND } from '../../assets/peds/lpc/cast.js';   // the crowd's scale: another player on foot is the size of everybody else on foot (src/main.js pedestrian)
 
 const DELAY = 150;             // interpolation buffer, ms: the least. Each remote's own buffer follows how often its snapshots really come (gap and jitter, below), so a car
 const DELAY_MAX = 400;         // at most this far behind: every link is direct or through TURN at the full rate (the 3 a second relay fallback is gone), so a longer buffer only adds lag
@@ -135,7 +136,11 @@ export function createRemotes(env) {
       if (part.row !== undefined) { g = g.clone(); g.setAttribute('row', new THREE.InstancedBufferAttribute(new Float32Array([part.row]), 1)); owned.push(g); }
       const x = new THREE.InstancedMesh(g, part.material, 1); x.setMatrixAt(0, m4); x.frustumCulled = false; root.add(x); parts.push(x);
     }
-    return fakeModel(root, [body], () => {}, () => { for (const x of parts) x.dispose(); for (const g of owned) g.dispose(); });
+    // a street two-wheeler has no rider of its own: borrow the one off the matching Garage vehicle's rig, as the player's own screen does (src/player/vehicle.js)
+    const two = /vespa/.test(model) ? 'vespa' : /motorino|monopattino/.test(model) ? 'motorino' : /scooter/.test(model) ? 'scooterone' : '';
+    const donor = two ? vehicle.buildVehicleModel({ type: two, livery: ALL_LIVERIES[two][0].id, parts: {} }) : null;
+    if (donor) root.add(donor.driver);
+    return fakeModel(root, [body], () => {}, () => { for (const x of parts) x.dispose(); for (const g of owned) g.dispose(); donor?.dispose(); });
   }
   // a person: the on-foot sprite sheet of src/garage/driver.js (idle front, side, back, then four walking steps of each), a look made up from the player's name so it stays the same
   let composer = null;
@@ -143,7 +148,7 @@ export function createRemotes(env) {
   function personModel(name) {
     const FRAME = 64, CELLS = 24, canvas = Object.assign(document.createElement('canvas'), { width: FRAME * CELLS, height: FRAME });
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
-    const geo = new THREE.PlaneGeometry(1.65, 1.65).translate(0, 0.825, 0), uv = geo.attributes.uv;
+    const S = FRAME * LPC_PX, geo = new THREE.PlaneGeometry(S, S).translate(0, S / 2 - LPC_GROUND * LPC_PX, 0), uv = geo.attributes.uv;
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 3;
     const root = new THREE.Group(); root.add(mesh);
@@ -222,7 +227,7 @@ export function createRemotes(env) {
     if (!r || r.far === far) return;
     r.far = far;
     if (far) {
-      clearBubble(r);
+      clearBubble(r); clearBadge(r); clearMark(r);
       if (r.model) { scene.remove(r.model.root); r.fadeMats && r.fadeMats.forEach(([, , c]) => c.dispose()); r.fadeMats = null; if (r.model.dispose) r.model.dispose(); r.model = null; r.flames = null; }
       if (r.tag) { r.tag.material.map.dispose(); r.tag.material.dispose(); r.tag = null; }
       r.livery = -1; r.type = '';
@@ -252,7 +257,7 @@ export function createRemotes(env) {
     r.fadeMats && r.fadeMats.forEach(([, , c]) => c.dispose()); r.fadeMats = null;
     if (r.model) { scene.remove(r.model.root); if (r.model.dispose) r.model.dispose(); }   // dispose: the shared template is free to go when nobody uses it
     if (r.tag) { r.tag.material.map.dispose(); r.tag.material.dispose(); }
-    clearBubble(r);
+    clearBubble(r); clearBadge(r); clearMark(r);
     const i = mapMarkers.indexOf(r.marker); if (i >= 0) mapMarkers.splice(i, 1);
   }
   function dropAll() {
@@ -356,6 +361,28 @@ export function createRemotes(env) {
   const ensure = id => { let r = remotes.get(id); if (!r) { r = makeRemote(id); remotes.set(id, r); } return r; };
   const remove = id => { const r = remotes.get(id); if (r) { remotes.delete(id); retire(r); } };
 
+  // a player in a menu (src/online/online.js sendAway): a round badge with the menu's three lines floats over the name
+  let badgeMap = null;
+  function badgeTexture() {
+    if (badgeMap) return badgeMap;
+    const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
+    g.fillStyle = PINK_D; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(48, 48, 43, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.lineWidth = 9; g.lineCap = 'round'; for (const y of [31, 48, 65]) { g.beginPath(); g.moveTo(29, y); g.lineTo(67, y); g.stroke(); }
+    badgeMap = new THREE.CanvasTexture(c); badgeMap.colorSpace = THREE.SRGBColorSpace; return badgeMap;
+  }
+  // the cone of light (markDeco) stands in the scene on its own, so it has to be taken away with the car: left behind, it was a pink triangle from the sky with nobody under it
+  function clearMark(r) { if (!r.mk) return; scene.remove(r.mk); for (const c of r.mk.children) { c.geometry.dispose(); c.material.dispose(); } r.mk = r.mkDots = r.mkCone = r.mkRing = null; }
+  const BADGE_H = 0.07;
+  function clearBadge(r) { if (!r.badge) return; r.badge.removeFromParent(); r.badge.material.dispose(); r.badge = null; }
+  function badge(r, now) {
+    const t = r.tag;
+    if (!r.away || !t || !r.model) return clearBadge(r);
+    if (!r.badge) { r.badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(), sizeAttenuation: false, transparent: true, depthWrite: false, fog: false })); r.badge.scale.set(BADGE_H, BADGE_H, 1); r.badge.renderOrder = 21; }
+    const b = r.badge; if (b.parent !== r.model.root) r.model.root.add(b);
+    b.position.copy(t.position); b.material.depthTest = t.material.depthTest; b.material.opacity = r.alpha * r.tagA;
+    b.center.set(0.5, -((1 - t.center.y) * t.scale.y + 0.012 + 0.006 * Math.sin(now / 320)) / BADGE_H);
+  }
+
   // A name tag never hides behind the map capsule (#pd-card): where it would, it is drawn just under the capsule instead, easing there and back (the owner, 5 Dec 2026)
   const tv = new THREE.Vector3(), ts = new THREE.Vector3();
   let hudBox = null, hudAt = -1;
@@ -387,7 +414,7 @@ export function createRemotes(env) {
         if (r.have) { r.alpha = Math.min(1, r.alpha + dt / FADE); }
         if (r.tagA === undefined) r.tagA = 0;
         if (!r.have) continue;
-        poseRemote(r, dt, now); tagOffHud(r, dt); applyAlpha(r);
+        poseRemote(r, dt, now); tagOffHud(r, dt); applyAlpha(r); badge(r, now);
       }
       for (let i = dying.length - 1; i >= 0; i--) {
         const r = dying[i]; r.alpha = Math.max(0, r.alpha - dt / FADE);

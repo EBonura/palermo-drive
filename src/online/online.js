@@ -41,6 +41,8 @@ const GLOBAL_PER_S = 640, GLOBAL_BURST = 1280; // incoming states from the relay
 const STALE_MS = 6000, STALE_PARKED_MS = 16000, STALE_FAR_MS = 20000;   // a player we hear nothing from for this long is taken off the street (its record stays: the relay says when it has left). A parked player is sent every 4 s, one beyond the radius every 5 s
 const FORGET_MS = 90000;       // and one we hear nothing from for this long is forgotten, whatever the relay says
 const HIDDEN_RETRY_MS = 600000;   // a page hidden for this long that becomes visible again asks the link to try once (src/online/link.js keeps those to one in ten minutes)
+const MENU_MS = 600000;   // a player in a menu or the Garage, with the page in sight, stays on the others' streets this long; then the idle rule below takes over
+const AWAY_KEEP = 4000, AWAY_KEEP_NOBODY = 14000;   // how often a player in a menu says they are still there
 const IDLE_MS = 30000;        // a game that has not been played for this long (paused, in the Garage, a page in the background) lets go of the relay, which closes a socket that is silent for 60 s anyway
 const CHECK_MS = 500;          // how often the players are ranked by distance
 const INFO_GAP_MS = 2200;      // least time between two INFO frames (the relay allows one every 2 s)
@@ -101,7 +103,7 @@ export function createOnline(env) {
   // ?k=N and ?shown=N: for the tests, on a page served from this machine only. The set size we ask for (the relay cuts it to 64) and the cars drawn.
   const WANT_K = localPage ? Math.round(num('k', 0, 0, 64)) : 0, SHOWN_TEST = localPage ? Math.round(num('shown', 0, 0, 64)) : 0;
   const shownCap = () => SHOWN_TEST || (document.documentElement.classList.contains('touch') ? SHOWN_TOUCH : SHOWN_DESKTOP);
-  let started = false, lastChecked = -1e9, activeAt = -1e9;
+  let started = false, lastChecked = -1e9, activeAt = -1e9, playedAt = -1e9;
   // The start map is open (src/ui/ui.js says so with 'pd-start-map'): a player who said yes joins the relay to see who is playing, before there is a car in the world. Only HELLO (name, vehicle, livery), ROSTER asks and INFO go out:
   // sendState needs the game in play, so the relay holds no position for us and lists us nowhere until we drive.
   let mapOpen = false;
@@ -177,7 +179,7 @@ export function createOnline(env) {
     const now = performance.now(); if (!ready || !car.onFoot) return null;
     let best = null, id = 0, bd = slapWire.REACH;
     for (const [handle, rem] of rm.remotes) {
-      const q = rem.pose; if (!q || rem.type !== 'foot' || !rem.shown || rem.far) continue;
+      const q = rem.pose; if (!q || rem.type !== 'foot' || !rem.shown || rem.far || rem.away) continue;
       const dx = q.x - car.x, dz = q.z - car.z, d = Math.hypot(dx, dz);
       if (d < bd && dx * fx + dz * fz > 0) { bd = d; best = rem; id = handle; }
     }
@@ -223,8 +225,19 @@ export function createOnline(env) {
       || (!nobody && (flagsNow(lift) !== (last.fl | (last.h ? 8 : 0)) || Math.abs(lift - last.h) > DR_H));
   }
   function sendState(now) {
-    if (!ready || game.state !== 'play' || !stateDue(now, audienceD())) return;
+    if (!ready || inMenu()) return;
+    if (last && last.away) forceState = true;   // back from the menu: say so at once, moved or not
+    if (!stateDue(now, audienceD())) return;
     const f = stateFrame(carState(now));
+    if (tx(f)) { last = { ...readState(f, 1), t: now }; forceState = false; }
+  }
+
+  // in a menu, the Garage or behind the turn-your-phone card: our car stays where it was on the others' streets and maps, marked as away (src/online/wire.js AWAY_K)
+  const inMenu = () => game.state !== 'play' || !!game.garage;
+  function sendAway(now) {
+    if (!ready || !started || !inMenu()) return;
+    if (last && (now - last.t < SEND_NEAR || last.away && !forceState && now - last.t < (audience === 0 ? AWAY_KEEP_NOBODY : AWAY_KEEP))) return;
+    const f = stateFrame({ ...carState(now), v: 0, steer: 0, roll: 0, lean: 0, fl: 0, k: 0, a: 0, away: true });
     if (tx(f)) { last = { ...readState(f, 1), t: now }; forceState = false; }
   }
 
@@ -331,7 +344,7 @@ export function createOnline(env) {
       const r = rm.ensure(p.handle); rm.setFar(r, p.far); rm.setInfo(r, p.name || 'Player', p.livery, p.vehicle, p.parts);
       ev('firstState', { handle: p.handle });
     }
-    const rem = rm.remotes.get(p.handle); if (rem) rm.addSnap(rem, s);
+    const rem = rm.remotes.get(p.handle); if (rem) { rm.addSnap(rem, s); rem.away = !!s.away; }
     if (p.vehicle === 'foot') { if (rem && rem.shown && !rem.far && slapWire.isSwing(s.steer, p.steer)) rm.swing(rem); p.steer = s.steer; } else p.steer = undefined;
   }
 
@@ -843,6 +856,12 @@ export function createOnline(env) {
   function goOffline() { link.want(false); whyNot.reset(); forgetAll(); hadReady = false; }
   // a page that is not being played (paused, in the Garage, in the background) has no frames, so update() below does not run there: this timer is what lets go of the relay after IDLE ms. The next frame back reopens it
   setInterval(() => { if (link.state !== 'idle' && performance.now() - activeAt > IDLE) link.want(false); }, 5000);
+  // and this one is what keeps a player in a menu on the others' streets (the Garage runs no frames of ours)
+  setInterval(() => {
+    const now = performance.now(); if (!started || !inMenu()) return;
+    if (!document.hidden && now - playedAt < MENU_MS && online()) { activeAt = now; link.want(true); }
+    sendAway(now);
+  }, 500);
   addEventListener('offline', () => link.want(false));
   addEventListener('online', () => link.retryNow());
   // a page that comes back after being hidden for a while may find the relay back; the link decides whether that is too soon after the last time
@@ -878,6 +897,7 @@ export function createOnline(env) {
   function update(dt) {
     const now = performance.now();
     const playing = game.state === 'play', on = online();
+    if (!inMenu()) playedAt = now;
     if (playing || (mapOpen && on)) activeAt = now;   // the start map counts as being played, for IDLE
     if (link.state === 'idle') { if (whyNot.state) whyNot.reset(); hadReady = false; }   // not trying any more (solo, paused too long): an old reason is not shown when it starts again
     const why = on && !ready ? whyNot.state : null, bad = why && describe(why, lang(), Date.now());
@@ -911,7 +931,7 @@ export function createOnline(env) {
     if (!on) { rm.update(dt, now); return; }
     if (now - lastChecked > CHECK_MS) { lastChecked = now; rank(now); }
     if (playing) trackKin(now);
-    sendInfo(now); sendParts(now); sendState(now);
+    sendInfo(now); sendParts(now); sendState(now); sendAway(now);
     for (const p of others.values()) {
       if (now - p.lastRx > FORGET_MS) { if (p.shown) rm.remove(p.handle); others.delete(p.handle); ev('drop', { handle: p.handle, why: 'forgotten' }); }
       else if (p.shown && now - p.lastRx > staleMs(p)) {

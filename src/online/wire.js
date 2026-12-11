@@ -21,6 +21,7 @@ export const ROSTER_MAX = 40, ROSTER_GRID = 50, MAX_ROSTER_FRAME = 4 + ROSTER_MA
 // (an older relay drops [6][1] as malformed), and the nearest-40 frame stays for it. The cap is a hard limit on what a frame may make us build, whatever its count says.
 export const ROSTER_LONG_MAX = 300, MAX_ROSTER_LONG_FRAME = 5 + ROSTER_LONG_MAX * (6 + 3 + 64), CAP_ROSTER_LONG = 1, CAP_PARTS = 2, MAX_PARTS = 16, PART_CODE_LIMIT = 128;
 export const MAX_DIRECT = 8;
+export const AWAY_K = 32767;   // a curvature no driving player sends (they are cut at 30000): the player is in a menu, parked where the state says. The relay passes it through, and a game from before reads a parked car
 const STATE_LEN = 18, MAX_LIFT = 1000, LIFT_MIN = 0.6;   // metres: the ceiling of src/player/vehicle-air.js is 700 above the sea
 const POS_UNITS = 20, POS_MID = 1 << 19, POS_MAX = (1 << 20) - 1, WORLD = 20000;   // the map is inside 13 km of the origin; anything beyond 20 km is a lie
 const TAU = Math.PI * 2;
@@ -59,7 +60,7 @@ export function stateFrame(s) {
   dv.setInt16(10, clamp(Math.round(s.v * 100), -32767, 32767), true);
   dv.setInt8(12, q8(s.steer, 0.7)); dv.setInt8(13, q8(s.roll, 0.5)); dv.setInt8(14, q8(s.lean, 1));
   b[15] = (s.fl & 7) | (lift ? 8 : 0);
-  dv.setInt16(16, clamp(Math.round(s.k * 10000), -30000, 30000), true);
+  dv.setInt16(16, s.away ? AWAY_K : clamp(Math.round(s.k * 10000), -30000, 30000), true);
   dv.setInt8(18, clamp(Math.round(s.a * 10), -127, 127));
   if (lift) dv.setUint16(19, Math.round(lift * 10), true);
   return b;
@@ -76,8 +77,9 @@ export function readState(b, o) {
   const lo = dv.getUint32(o + 2, true), xq = lo & 0xfffff, zq = (lo >>> 20) | (b[o + 6] << 12);
   const x = (xq - POS_MID) / POS_UNITS, z = (zq - POS_MID) / POS_UNITS, h = fl & 8 ? dv.getUint16(o + 18, true) / 10 : 0;
   if (!(Math.abs(x) < WORLD && Math.abs(z) < WORLD) || h > MAX_LIFT) return null;
-  return { t16: dv.getUint16(o, true), x, z, th: dv.getUint16(o + 7, true) / 65536 * TAU, v: clamp(dv.getInt16(o + 9, true) / 100, -60, 60), steer: dv.getInt8(o + 11) / 127 * 0.7, roll: dv.getInt8(o + 12) / 127 * 0.5,
-    lean: dv.getInt8(o + 13) / 127, fl: fl & 7, k: clamp(dv.getInt16(o + 15, true) / 10000, -3, 3), a: dv.getInt8(o + 17) / 10, h };
+  const rawK = dv.getInt16(o + 15, true), away = rawK === AWAY_K;
+  return { away, t16: dv.getUint16(o, true), x, z, th: dv.getUint16(o + 7, true) / 65536 * TAU, v: clamp(dv.getInt16(o + 9, true) / 100, -60, 60), steer: dv.getInt8(o + 11) / 127 * 0.7, roll: dv.getInt8(o + 12) / 127 * 0.5,
+    lean: dv.getInt8(o + 13) / 127, fl: fl & 7, k: away ? 0 : clamp(rawK / 10000, -3, 3), a: dv.getInt8(o + 17) / 10, h };
 }
 // an info that starts at byte o and ends with b: { vehicle, livery, name } (indexes as sent: the caller maps them, and a name is cleaned here), or null
 export function readInfo(b, o) {
