@@ -52,8 +52,8 @@ export const SECRETS = [
     note: ['Rintra a màchina c’era na nonna.', 'There was a nonna in the car.'],
     on: { event: 'pd-pellegrino-knock', when: d => d.nonna } },
   { id: 'quaitteri-rispetta', title: ['U quaitteri ti rispiatta', 'The Quarter Respects You'],
-    note: ['Scinnisti e cafuḍḍasti tutti i picciotti ca t’assicutavanu.', 'You got out and slapped down every picciotto chasing you.'],
-    on: { event: 'pd-gang-beaten' } },                                                              // src/sciarra/brawl.js
+    note: ['Ti fìciru u fiermu e a Sciarra a vincisti tu.', 'They stopped you and you won the Sciarra.'],   // DRAFT for the owner
+    on: { event: 'pd-fermo-won' } },                                                                // src/sciarra/sfida.js
 ];
 
 // ------------------------------------------------------------------------------------------------ banner and chime

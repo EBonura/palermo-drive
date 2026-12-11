@@ -1,14 +1,13 @@
 // A local-colour event that changes the player's vehicle. Owned by the driving work; created by src/player/vehicle.js, updated from its updateVisual().
 //
-//  THE GANG BLOCK (the old ZEN gag, now played in whatever area the player has done enough damage in: the neighbourhood score of src/city/danger.js decides when, docs/danger.md). A few seconds
-//  after a gang takes the road the screen darkens (a vignette closing in, the colour draining, the vehicle sounds muffled), goes black for a
-//  beat, and you wake up parked just outside the area, facing away, with the vehicle stripped to the bare frame and wheels (canvas, roof, doors,
-//  seats, lights, mirrors, stickers, tuning parts gone) and some of the wallet gone. It stays drivable. Five minutes of game time later
-//  everything is back. Garage ownership is untouched. Position based, so it only happens where the world streaming lets you drive.
-//  Six drinks in a stack (src/streetlife/drunk.js 'pd-pass-out') play the same sequence: you pass out and wake up the same way, but sober. It waits for a free-roam event to end.
+//  PASSING OUT. Six drinks in a stack (src/streetlife/drunk.js 'pd-pass-out'): the screen darkens (a vignette closing in, the colour draining, the vehicle sounds muffled), goes
+//  black for a beat, and you wake up sober, parked just outside the area, facing away, with the vehicle stripped to the bare frame and wheels (canvas, roof, doors, seats, lights,
+//  mirrors, stickers, tuning parts gone) and some of the wallet gone. It stays drivable. Five minutes of game time later everything is back. Garage ownership is untouched. It
+//  waits for a free-roam event to end. (Until 11 Dec 2026 a quarter's gang did the same to a player who had done enough damage in it: the owner took that out. The fermo is now
+//  a Sciarra lost in the street, src/sciarra/sfida.js, and only takes money: 'pd-fermo-lost' below.)
 //
 // The night "Corse clandestine" race moved to src/events/races.js (the shared race system of the free-roam events).
-// Test links: ?danger=5 (force the level), ?dangerscore=N (start with N points), ?dangerfast (a 5 s bar, fast sequence), ?dangerfreeze=fade|black|wake&dangerk=0.5.
+// Test links: ?danger=5 (force the level), ?dangerfast (the sequence played fast), ?dangerfreeze=fade|black|wake&dangerk=0.5.
 
 import { garage } from '../garage/garage.js';
 import { createDanger, dangerAt, wakeSpot, cashLoss, toast, covered } from '../city/danger.js';
@@ -30,7 +29,7 @@ export function createVehicleEvents({ scene, camera, car, groundY, roadVerts, ap
   const log = (...a) => { if (Q.has('evlog')) console.warn('[ev]', ...a); };
   let gameT = 0, frozen = false;   // seconds of simulated play: every timer below runs on it, so a pause freezes everything
   const view = document.getElementById('view');
-  let evBusy = false;   // a free-roam event runs (src/events/missions.js): no gang blocks while it does, so an event in a bad area stays playable
+  let evBusy = false;   // a free-roam event runs (src/events/missions.js): nobody passes out while it does
   addEventListener('pd-event-busy', e => { evBusy = !!e.detail; });
   let passOut = false;   // six drinks (src/streetlife/drunk.js): waits here until nothing else is running, and goes away if the drinks wear off first
   addEventListener('pd-pass-out', () => { passOut = true; });
@@ -38,6 +37,8 @@ export function createVehicleEvents({ scene, camera, car, groundY, roadVerts, ap
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'it');
   const T = (it, en) => (lang() === 'en' ? en : it);
   const danger = createDanger({ car });
+  // the fermo (the owner, 11 Dec 2026): a Sciarra lost in the street (src/sciarra/sfida.js asks, and shows what was taken on its end card). By the quarter's level, nothing in a quiet one
+  addEventListener('pd-fermo-lost', e => { const d = e.detail || {}, lv = dangerAt(car.x, car.z); d.level = lv; d.lost = garage.debit(cashLoss(lv, garage.cash)); log('fermo, level', lv, 'lost', d.lost); });
 
   // =============================================================================================== the gang block
   const vz = el('vz-fade', '<b>...</b>');
@@ -63,9 +64,6 @@ export function createVehicleEvents({ scene, camera, car, groundY, roadVerts, ap
         if (passOut && !evBusy && !covered()) {
           passOut = false; Z.state = 'fade'; Z.t = 0; Z.lv = dangerAt(car.x, car.z); Z.drunk = true; log('pass out fade, level', Z.lv);
           toast(T('Ti firria a testa…', 'Your head is spinning…'), T('Bivisti truappu, un ci a fai cchiù', 'You drank too much, you can\'t go on'), true);
-        } else if (danger.update(dt, evBusy)) {
-          Z.state = 'fade'; Z.t = 0; Z.lv = dangerAt(car.x, car.z); Z.drunk = false; log('block fade, level', Z.lv);
-          toast(T('I picciotti t’attrovaru…', 'The picciotti got you…'), T('Ti fìciru u fiermu', 'They pulled you over'), true);   // DRAFT Palermitan for the owner
         }
         break;
       case 'fade': {
