@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { LIVERIES as ALL_LIVERIES } from '../garage/garage.js';
 import { predict } from './predict.js';
+import { createSlap } from '../sciarra/slap.js';
+import { sfx } from '../audio/sfx.js';
 
 const DELAY = 150;             // interpolation buffer, ms: the least. Each remote's own buffer follows how often its snapshots really come (gap and jitter, below), so a car
 const DELAY_MAX = 400;         // at most this far behind: every link is direct or through TURN at the full rate (the 3 a second relay fallback is gone), so a longer buffer only adds lag
@@ -139,19 +141,21 @@ export function createRemotes(env) {
   let composer = null;
   const seeded = str => { let h = 2166136261; for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; };
   function personModel(name) {
-    const FRAME = 64, CELLS = 15, canvas = Object.assign(document.createElement('canvas'), { width: FRAME * CELLS, height: FRAME });
+    const FRAME = 64, CELLS = 24, canvas = Object.assign(document.createElement('canvas'), { width: FRAME * CELLS, height: FRAME });
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     const geo = new THREE.PlaneGeometry(1.65, 1.65).translate(0, 0.825, 0), uv = geo.attributes.uv;
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 3;
     const root = new THREE.Group(); root.add(mesh);
-    let gone = false, walk = 0, lastT = 0, cell = -1, flip = null;
+    let gone = false, walk = 0, lastT = 0, cell = -1, flip = null, swingAt = -1, canSwing = false;
     (async () => {
       composer = composer || await import('../garage/driver-compose.js'); await composer.loadManifest();
       const out = await composer.compose(composer.randomSpec(seeded(name)), { includeWalk: true }); if (gone) return;
       const g = canvas.getContext('2d'), put = (f, c) => { if (f) g.putImageData(new ImageData(new Uint8ClampedArray(f), FRAME, FRAME), c * FRAME, 0); };
       ['front', 'left', 'back'].forEach((d, i) => { put(out.idle && out.idle[d], i); for (let ph = 0; ph < 4; ph++) put(out.walk && out.walk[ph] && out.walk[ph][d], 3 + ph * 3 + i); });
       tex.needsUpdate = true;
+      const hit = await composer.composeSlap(composer.randomSpec(seeded(name))); if (gone || !hit) return;   // the swing's own cells, after the walking ones
+      ['front', 'left', 'back'].forEach((d, i) => hit.forEach((p, ph) => put(p[d], CELLS - 9 + ph * 3 + i))); canSwing = true; tex.needsUpdate = true;
     })().catch(e => console.warn('[online] walker sprite', e));
     const pose = ({ speed, t }) => {
       const dt = lastT ? Math.min(0.1, Math.max(0, t - lastT)) : 0; lastT = t;
@@ -159,10 +163,24 @@ export function createRemotes(env) {
       const th = root.rotation.y, a = Math.atan2(camera.position.x - root.position.x, camera.position.z - root.position.z), rel = Math.atan2(Math.sin(a - th), Math.cos(a - th));
       mesh.rotation.y = a - th;   // the picture faces the camera; which side of the person it shows follows the way they face
       let dir = 1, fl = false; if (Math.abs(rel) < Math.PI / 4) dir = 0; else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2; else fl = rel > 0;
-      const c = moving ? 3 + (Math.floor(walk * 4) % 4) * 3 + dir : dir;
+      let c = moving ? 3 + (Math.floor(walk * 4) % 4) * 3 + dir : dir;
+      if (swingAt === 0) swingAt = t;
+      if (swingAt > 0) { const u = t - swingAt; if (u >= 0.34) swingAt = -1; else if (canSwing) c = CELLS - 9 + (u < 0.08 ? 0 : u < 0.255 ? 1 : 2) * 3 + dir; }
       if (c !== cell || fl !== flip) { const u0 = c / CELLS, u1 = (c + 1) / CELLS, l = fl ? u1 : u0, rr = fl ? u0 : u1; uv.setXY(0, l, 1); uv.setXY(1, rr, 1); uv.setXY(2, l, 0); uv.setXY(3, rr, 0); uv.needsUpdate = true; cell = c; flip = fl; }
     };
-    return fakeModel(root, [mesh], pose, () => { gone = true; geo.dispose(); mat.dispose(); tex.dispose(); });
+    const model = fakeModel(root, [mesh], p => { pose(p); mesh.rotation.z = p.lean || 0; }, () => { gone = true; geo.dispose(); mat.dispose(); tex.dispose(); });
+    model.swing = () => { swingAt = 0; };
+    return model;
+  }
+
+  // another player's CAFUḌḌA: the same hand and burst as ours, one at a time for everybody, quieter with distance
+  let hand = null, swinger = null;
+  function swing(r) {
+    const m = r?.model; if (!m?.swing || (swinger && hand.busy())) return;
+    hand = hand || createSlap({ scene, camera });
+    const k = clamp(1 - Math.hypot(m.root.position.x - camera.position.x, m.root.position.z - camera.position.z) / 40, 0, 1);
+    const at = () => { const p = m.root.position, th = m.root.rotation.y; if (k > 0) sfx('slap', k); return { x: p.x + Math.sin(th) * 1.1, y: p.y + 1.25, z: p.z + Math.cos(th) * 1.1 }; };
+    if (hand.start(at)) { swinger = r; m.swing(); if (k > 0) sfx('swish', k); }
   }
 
   function setInfo(r, name, liv, type, parts) {
@@ -361,6 +379,7 @@ export function createRemotes(env) {
   }
 
   function update(dt, now) {
+    if (swinger) { const m = swinger.model; if (!m) { hand.cancel(); swinger = null; } else { const p = m.root.position; hand.update(dt, p.x, p.y, p.z, m.root.rotation.y); if (!hand.busy()) swinger = null; } }
     if (remotes.size || dying.length) {
       for (const r of remotes.values()) {
         if (r.far) { if (r.have) { const p = sample(r, now); r.marker.x = p.x; r.marker.z = p.z; if (!r.shown) { r.shown = true; mapMarkers.push(r.marker); } } continue; }
@@ -381,5 +400,5 @@ export function createRemotes(env) {
 
   // the players on the street right now, for the big map: [{ id, name, x, z }] (only those we are connected to and have seen)
   const list = () => [...remotes.values()].filter(r => r.shown).map(r => ({ id: r.id, name: r.name, x: r.marker.x, z: r.marker.z }));
-  return { remotes, ensure, remove, setInfo, setFar, addSnap, retire, dropAll, update, say, list };
+  return { remotes, ensure, remove, setInfo, setFar, addSnap, retire, dropAll, update, say, swing, list };
 }

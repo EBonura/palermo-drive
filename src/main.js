@@ -736,13 +736,23 @@ function stealNearbyCar() {
 const slap = createSlap({ scene, camera });
 function punchOnFoot() {
   if (nearAlbero(car.x, car.z, SLAP_OFF)) return;   // no slapping at the Albero Falcone (src/landmarks/albero-falcone.js)
-  if (slap.start(slapContact)) sfx('swish', 1);
+  if (slap.start(slapContact)) { sfx('swish', 1); net.swung?.(); }
+}
+// another player's slap on you (src/online/online.js): off your feet a little and sideways, as one of the street's own slaps does
+const SHOVE = 0.9;   // seconds
+let shove = null;
+const shoved = () => shove && shove.t > 0 ? { vx: shove.nx * 6 * shove.t / SHOVE, vz: shove.nz * 6 * shove.t / SHOVE, lean: Math.sin((1 - shove.t / SHOVE) * Math.PI) * 1.0 * Math.sign(shove.nx || 1) } : null;
+function slappedBy(nx, nz) {
+  shove = { nx, nz, t: SHOVE }; if (footJump < 0.02) footJumpV = 4.2;
+  sfx('slap', 1); vehicle.camFx?.({ trauma: 0.5 });
 }
 // one buaffa for everyone on the street: the Timpulata, Tempiesta and A Boccia levels went on 8 Dec 2026 (the owner: "a single boffa to interact with the world"; the moves are the Sciarra's)
 const cafuddaDown = () => punchOnFoot();
 function slapContact() {
   if (!onFoot) return null;
   const fx = Math.sin(car.th), fz = Math.cos(car.th);
+  const friend = net.slapHit?.(fx, fz);   // another player first: they are who you aimed at
+  if (friend) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return friend; }
   let at = brawl.strike(car.x, car.z, fx, fz);
   for (let i = 0; !at && i < strikeHooks.length; i++) at = strikeHooks[i](car.x, car.z, fx, fz, false);   // false: no heavy slap any more (it was the Timpulata)
   at = at || stadium.ball?.slap?.(car.x, car.z, fx, fz) || pedestrians.strikeNearest(car.x, car.z, fx, fz, 2) || traffic.knockRider?.(car.x, car.z, fx, fz, 2.6);   // riders are knocked off their scooters (src/traffic/traffic.js)   // the Barbera's ball: a slap sends it high (src/stadium/stadium-ball.js)
@@ -839,7 +849,8 @@ function walkPhysics(dt) {
   const swimming = inSea(car.x, car.z);
   const speed = (swimming ? (run ? FOOT_SWIM_FAST : FOOT_SWIM) : run ? FOOT_RUN : stick > 0.8 ? FOOT_JOG : FOOT_WALK) * (forward < 0 ? 0.5 : 1);   // were 1.55 and 6.2, then 2.8 and 18 (5 Dec)
   let targetX = 0, targetZ = 0;
-  const slapped = brawl.stunned() || sfida?.stunned();
+  if (shove) { shove.t -= dt; if (shove.t <= 0) shove = null; }
+  const slapped = brawl.stunned() || sfida?.stunned() || shoved();
   if (slapped) { car.vx = targetX = slapped.vx; car.vz = targetZ = slapped.vz; }
   else if (forward) {
     const viewAngle = filmCam || freeCam
@@ -1117,7 +1128,7 @@ const missions = createMissions({ ...worldEnv, game, vehicle, pedestrians, traff
 const mapPin = createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMarkers, host: document.getElementById('where') });   // the player's own pin and the way there (Pòrtami ddà on the big map)
 if (window.game) window.game.mapPin = mapPin;
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
-const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
+const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
 const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.statsName?.() || '', getPlayers: () => net.players?.().length || 0, getMissionId: () => missions.state?.ev?.slot?.id, getShadow: () => renderer.shadowMap.enabled ? sun.shadow.mapSize.x : 0, getGfx: () => 'high' });
 const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarkers, world, getVolume: () => game.settings.volume ?? 0.8 });
 if (window.game) window.game.suca = suca;
@@ -1336,7 +1347,7 @@ function frame(now) {
       pedestrian.cell = cell; pedestrian.flip = flip;
     }
     pedestrian.sprite.rotation.y = a;
-    pedestrian.sprite.rotation.z = brawl.stunned()?.lean || sfida?.lean() || 0;   // knocked sideways by a slap
+    pedestrian.sprite.rotation.z = brawl.stunned()?.lean || shoved()?.lean || sfida?.lean() || 0;   // knocked sideways by a slap
     if (hop && hop.mode === 'out') {   // from the vehicle's side to the feet: the offset shrinks to nothing along a little arc
       if (pedestrian.sprite.visible) hop.t += game.state === 'pause' ? 0 : dt;   // the first time out the sprite is still being put together: the hop waits for it
       const k = Math.min(1, hop.t / HOP_T), e = 1 - (1 - k) * (1 - k), p = pedestrian.sprite.position;

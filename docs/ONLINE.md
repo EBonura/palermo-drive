@@ -165,6 +165,10 @@ The page's Content-Security-Policy allows one host for the game: the origin of `
 - **Maps.** Other players are a cyan ring with a name on the minimap and the big map: the players of the set (inside 400 m, and the two nearest beyond it), and the ones that are held but not drawn. A player that is not a car is a ring and a name.
 - **Phone.** The most that is drawn is 12 on a touch screen and 32 elsewhere (`SHOWN_TOUCH`, `SHOWN_DESKTOP` in `online.js`). The measurements are in `docs/ONLINE-CROWD.md` (844x390, device scale 3, CPU slowed 4x, the real game page among bots): a desktop page draws 60 fps with 64 cars; the phone profile, 57 fps with nobody, 49 with 16 cars, 36 with 32 and 26 with 64.
 
+## Slaps
+
+No relay change (`src/online/slap-wire.js`). A person on foot has no wheel, so the state's steer byte says they swung the CAFUḌḌA (full lock, alternating sides); a walker's lean and hop travel in the lean and height fields. A slap that lands on another player on foot is one TO frame `[9][nx i8][nz i8]`, and their phone knocks them back if the sender is drawn within 4.5 m, once every 1.5 s at most. Cost: a swing is one extra state (19 to 21 bytes up, 21 to 23 down to each receiver), a landed slap 6 bytes more; the knock-back sends a few states as any quick move does. With nobody holding the player nothing extra is sent.
+
 ## Bumping
 
 Other players' cars are solid (22 Nov 2026). Nothing is simulated twice and traffic stays local: each phone treats the cars it draws (`remotes.js` `pose`) as obstacles and bounces its own car off them with the traffic's two circle car and its impulse (`src/online/bump.js`, called from the physics step in `main.js`). The phone that sees a bump also works out what the other car should feel and sends it to that player as a direct frame (TO, protocol v3): `[8][dvx i8][dvz i8][dw i8]`, 4 bytes (7 on the wire), velocity change in 1/12 m/s and yaw change in 1/40 rad/s. The relay passes it on only to a player that holds the sender and does not read it, so **the relay did not change** (the 8 byte direct field had room; drinks use types 4 to 7).

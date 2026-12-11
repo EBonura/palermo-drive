@@ -26,6 +26,7 @@ import { FOOT, streetCode, streetModel, packColor, unpackColor } from './street-
 import { townAt } from '../city/districts.js';
 import { createGuide } from '../guide/route-guide.js';
 import { areaAt } from '../city/danger.js';
+import * as slapWire from './slap-wire.js';   // the CAFUḌḌA between players
 import { createBump, HIT as HIT_TYPE } from './bump.js';   // other players' cars bump ours (docs/ONLINE.md)
 import { sfx } from '../audio/sfx.js';
 import { PLAYLOG_ON } from '../services/playlog.js';   // true once src/services/playlog-url.js has an address: the wording below then says what is saved
@@ -160,10 +161,38 @@ export function createOnline(env) {
     kin.t = now; kin.th = car.th; kin.v = v;
   }
   const flagsNow = lift => (car.nosAmt > 0.15 ? 1 : 0) | (car.braking ? 2 : 0) | (car.drift > 0.3 ? 4 : 0) | (lift ? 8 : 0);
-  const liftNow = () => car.lift > 0.6 ? Math.min(1000, car.lift) : 0;
+  const liftNow = () => { const h = car.onFoot ? (car.lift || 0) + (env.footState?.().jump || 0) : car.lift; return h > 0.6 ? Math.min(1000, h) : 0; };
+  // On foot the steer byte carries the swing and the lean and height are the walker's own, hop and stagger included (src/online/slap-wire.js)
+  let swingSide = 1, swingUntil = 0, slapSent = -1e9, slapGot = -1e9;
+  const bodySteer = now => !car.onFoot ? car.steer || 0 : now < swingUntil ? swingSide * slapWire.SWING_STEER : 0;
+  const bodyLean = () => car.onFoot ? env.footState?.().lean || 0 : car.lean || 0;
   function carState(now) {
     const v = car.vf || 0;
-    return { t: now, x: car.x, z: car.z, th: car.th, v, steer: car.steer || 0, roll: car.roll || 0, lean: car.lean || 0, fl: flagsNow(0), k: Math.abs(v) > 1 ? kin.w / v : 0, a: kin.a, h: liftNow() };
+    return { t: now, x: car.x, z: car.z, th: car.th, v, steer: bodySteer(now), roll: car.roll || 0, lean: bodyLean(), fl: flagsNow(0), k: Math.abs(v) > 1 ? kin.w / v : 0, a: kin.a, h: liftNow() };
+  }
+  // my own swing: the others see it
+  function swung() { if (!ready || !car.onFoot || audience === 0) return; swingSide = -swingSide; swingUntil = performance.now() + slapWire.SWING_MS; forceState = true; }   // (nobody holds us: nobody to show)
+  // does it land on another player on foot? Tells their phone and returns where, or null
+  function slapHit(fx, fz) {
+    const now = performance.now(); if (!ready || !car.onFoot) return null;
+    let best = null, id = 0, bd = slapWire.REACH;
+    for (const [handle, rem] of rm.remotes) {
+      const q = rem.pose; if (!q || rem.type !== 'foot' || !rem.shown || rem.far) continue;
+      const dx = q.x - car.x, dz = q.z - car.z, d = Math.hypot(dx, dz);
+      if (d < bd && dx * fx + dz * fz > 0) { bd = d; best = rem; id = handle; }
+    }
+    if (!best) return null;
+    if (now - slapSent >= slapWire.TX_GAP_MS) {
+      const a = Math.atan2(best.pose.x - car.x, best.pose.z - car.z) + 0.8;   // off the way the hand goes, as the street's people fly
+      if (others.has(id) && tx(toFrame(id, slapWire.packSlap(Math.sin(a), Math.cos(a))))) slapSent = now;
+    }
+    return { x: best.model.root.position.x, y: best.model.root.position.y + 1.25, z: best.model.root.position.z };
+  }
+  // somebody's slap on me: believed only from a player drawn close, one at a time
+  function onSlap(p, b, now) {
+    const s = slapWire.readSlap(b), rem = rm.remotes.get(p.handle), q = rem?.pose;
+    if (!s || !q || rem.type !== 'foot' || !car.onFoot || game.state !== 'play' || now - slapGot < slapWire.RX_GAP_MS || Math.hypot(q.x - car.x, q.z - car.z) > slapWire.RX_MAX_DIST) { stats.rxDropped++; return; }
+    slapGot = now; env.slapped?.(s.nx, s.nz);
   }
   // The relay thins what it forwards by the distance between each receiver and us, so the pace we need is the nearest receiver's. We know only our own set, the players the relay sends us,
   // not who has us in theirs, but those are almost the same: anybody not in our set is farther than everybody in it, so the nearest one of ours has the highest need of anybody who gets us. A player whose
@@ -190,7 +219,7 @@ export function createOnline(env) {
     const f = Math.max(1, d / DR_SCALE), pr = predict(last, Math.min(age, 1500) / 1000), lift = liftNow();
     // the body (steer, roll, lean) is judged by the same distance as the path: it is a few pixels at 150 m. The lights (nitro, brake, drift) and a height are not, but nobody holding us asks for none of it.
     return Math.hypot(car.x - pr.x, car.z - pr.z) > DR_POS * f || Math.abs(wrapPI(car.th - pr.th)) > DR_TH * f || Math.abs(v - pr.v) > DR_V * f
-      || Math.abs((car.steer || 0) - last.steer) > DR_STEER * f || Math.abs((car.roll || 0) - last.roll) > DR_ROLL * f || Math.abs((car.lean || 0) - last.lean) > DR_LEAN * f
+      || Math.abs(bodySteer(now) - last.steer) > DR_STEER * f || Math.abs((car.roll || 0) - last.roll) > DR_ROLL * f || Math.abs(bodyLean() - last.lean) > DR_LEAN * f
       || (!nobody && (flagsNow(lift) !== (last.fl | (last.h ? 8 : 0)) || Math.abs(lift - last.h) > DR_H));
   }
   function sendState(now) {
@@ -260,6 +289,7 @@ export function createOnline(env) {
     if (!admit(p, now)) { stats.rxDropped++; return; }
     if (f.type === IN.STATE) { stats.states++; onState(p, f.s, now); }
     else if (f.type === IN.SAY) onSay(p, f.phrase, now);
+    else if (f.direct[0] === slapWire.SLAP) onSlap(p, f.direct, now);
     else if (f.direct[0] === HIT_TYPE) bump.receive(car, rm.remotes.get(p.handle), f.direct, now);
     else if (f.direct[0] >= 16 && f.direct[0] <= 24) { if (!sciarra || !sciarra.receive(p, f.direct, now)) stats.rxDropped++; }   // a Sciarra between players (src/online/sciarra-net.js)
     else onOffer(p, f.direct, now);
@@ -302,6 +332,7 @@ export function createOnline(env) {
       ev('firstState', { handle: p.handle });
     }
     const rem = rm.remotes.get(p.handle); if (rem) rm.addSnap(rem, s);
+    if (p.vehicle === 'foot') { if (rem && rem.shown && !rem.far && slapWire.isSwing(s.steer, p.steer)) rm.swing(rem); p.steer = s.steer; } else p.steer = undefined;
   }
 
   // A phrase reaches the players who can see our car: within DRAW_R metres (the range at which another player is drawn as a car and not a ring on the maps). The relay forwards it to those near, and a receiver
@@ -899,6 +930,7 @@ export function createOnline(env) {
 
   const api = {
     enabled: true, update,
+    swung, slapHit,   // the CAFUḌḌA between players (src/main.js)
     collidePlayer: c => { if (bumpOn && ready && game.state === 'play') bump.collide(c, rm.remotes, performance.now()); },
     pushWalker: c => { if (bumpOn && ready && game.state === 'play') bump.pushWalker(c, rm.remotes); },   // on foot: other players' cars push the walker aside (src/main.js)   // called by the physics step (src/main.js)
     players: () => rm.list(), mapPlayers, get online() { return others.size > 0; },   // the maps and the play log ask for these
