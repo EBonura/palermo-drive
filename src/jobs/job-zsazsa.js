@@ -9,8 +9,10 @@
 //   pick-up: the guitar case goes on the lapa (one small merged mesh with vertex colours, built when the job starts and thrown away when it ends, as the delivery's parcel), the clock starts,
 //     the guide leads to the club, the ring is on the road at its front: stop in it.
 //   the guitar is fragile: a hard knock (a sudden loss of speed, as src/jobs/job-sound.js and src/events/event-rave.js detect it) takes some of its condition and shows a toast. Not a failure by itself.
-//   the club opens: while the job runs and the lapa is within DRESS_R of the club, it is dressed (built then, removed when the lapa goes DRESS_R + DRESS_OUT away or the job ends): a lit sign,
-//     a poster of the battle by the door, the door lit, a spill of light on the ground, all ONE mesh with ONE canvas atlas (one draw call, unlit), a queue of scripted pedestrians outside, and a
+//   the building is always in the city: its front (canopy, render, brick, shutters, railing, the number, the pole and the sign's dark panel) is built when the two tiles it stands on reach full detail
+//     (world.onTile) and goes with them (build / unbuild below); nothing of it is added per frame. Only the sign is off when no job runs.
+//   the club opens: while the job runs and the lapa is within DRESS_R of the club, it is dressed (built then, removed when the lapa goes DRESS_R + DRESS_OUT away or the job ends): the lit sign (it replaces
+//     the dark panel), a poster of the battle by the door, the door lit, a spill of light on the ground, all ONE mesh with ONE canvas atlas (one draw call, unlit), a queue of scripted pedestrians outside, and a
 //     muffled crowd from inside (the market's recording, src/audio/city-audio.js, through a low-pass, plus a synthesised thump: nothing new is added). Nothing of it exists when the job is not running.
 //   pay: the delivery's: base = a taxi ride of the length (len = straight line x ROAD_K) and a bonus for the time left, times the guitar's condition (never below GUITAR_FLOOR of it).
 //     Late is a clean failure: the band plays without a guitar, no pay.
@@ -86,9 +88,9 @@ function caseGeo() {
   ]);
 }
 
-// the dressing's canvas atlas (1024 x 1024): the sign (0,0 to 1024,384), the poster (0,384 to 384,1024), the door (384,384 to 640,1024), the spill of light (640,384 to 1024,768), the number plate (640,768 to 896,896)
+// the dressing's canvas atlas (1024 x 1024): the sign (0,0 to 1024,384), the poster (0,384 to 384,1024), the door (384,384 to 640,1024), the spill of light (640,384 to 1024,768)
 const FONT = '"Racing Sans One","Barlow Condensed",Impact,sans-serif';
-function atlas() {
+function atlas() {   // the job's: the lit sign, the poster, the door, the spill
   const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d');
   const glow = (col, blur, fn) => { g.save(); g.shadowColor = col; g.shadowBlur = blur; fn(); g.restore(); };
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
@@ -117,16 +119,26 @@ function atlas() {
   // the spill on the ground
   const sg = g.createRadialGradient(832, 576, 4, 832, 576, 190); sg.addColorStop(0, 'rgba(255,170,80,.62)'); sg.addColorStop(.55, 'rgba(255,90,170,.22)'); sg.addColorStop(1, 'rgba(255,90,170,0)');
   g.fillStyle = sg; g.fillRect(640, 384, 384, 384);
-  // the street number on its plate (by the gate)
-  g.fillStyle = '#c9c9c0'; g.fillRect(640, 768, 256, 128); g.strokeStyle = '#222'; g.lineWidth = 10; g.strokeRect(645, 773, 246, 118);
-  g.fillStyle = '#16161a'; g.font = '104px ' + FONT; g.fillText('30', 768, 862);
+  return c;
+}
+// the permanent atlas (1024 x 512): the sign switched off (the same dark panel, the tubes unlit, no glow), the number plate at (0,384 to 256,512)
+function atlasOff() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#12061a'; rr(64, 64, 896, 256, 26); g.fill();
+  g.strokeStyle = '#3b2a44'; g.lineWidth = 7; rr(80, 80, 864, 224, 18); g.stroke();
+  g.font = '134px ' + FONT; g.fillStyle = '#4a3550'; g.fillText('ZSA ZSA', 512, 205);
+  g.font = '76px ' + FONT; g.fillStyle = '#3d4a52'; g.fillText('MON AMOUR', 512, 285);
+  g.fillStyle = '#c9c9c0'; g.fillRect(0, 384, 256, 128); g.strokeStyle = '#222'; g.lineWidth = 10; g.strokeRect(5, 389, 246, 118);
+  g.fillStyle = '#16161a'; g.font = '104px ' + FONT; g.fillText('30', 128, 478);
   return c;
 }
 
 
 // the real front (street photos of the place, owner's of 11 Dec 2026): the club is the corner ground floor of a tower block. One wide pale concrete canopy (a slab with a sloping soffit) wraps the front and the east flank,
 // under it salmon render, dark brick piers and a band of barred windows, grey roller shutters, black steel doors, a white railing on a low plinth along the pavement and round the corner, the number 30 and a street-sign pole.
-// All of it is boxes and prisms in one merged lit mesh (vertex colours, one draw call) plus one alpha-tested bar texture for the railing and the window grilles (a second draw call), built with the dressing and thrown away with it.
+// All of it is boxes and prisms in one merged lit mesh (vertex colours, one draw call) plus one alpha-tested bar texture for the railing and the window grilles (a second draw call), built with the tiles it stands on (build) and thrown away with them.
 const CANOPY_Y = [3.08, 3.62, 4.95], OVER = 1.5;   // the slab: the soffit's low edge, its high edge at the wall, the top; how far it overhangs
 const RAIL_N = 1.5;                                  // the railing's distance from the wall
 const COLS = { render: '#e58d5e', brick: '#54403a', conc: '#c4bcab', soffit: '#aaa292', shutter: '#868a8e', steel: '#2a2a2f', plinth: '#8d8070', cap: '#a85b3c', rail: '#eceae2', pole: '#80848a', blue: '#2447a8', duct: '#7b7468', dark: '#141214' };
@@ -236,24 +248,26 @@ export default function setup(X) {
 
   // ---- the club, dressed: one mesh and the queue; built when the lapa is near, thrown away when it is not
   let D = null, toasted = false, crowdBuf = null, crowdLoading = false;
-  const quad = (P, I, Uv, c, r, u, rect) => {   // a quad about c, half-width vector r and half-height vector u, the atlas rectangle rect = [x0, y0, x1, y1] in pixels
+  const quad = (P, I, Uv, c, r, u, rect, AH = 1024) => {   // a quad about c, half-width vector r and half-height vector u, the atlas rectangle rect = [x0, y0, x1, y1] in pixels (the atlas is 1024 wide and AH high)
     const k = P.length / 3, [x0, y0, x1, y1] = rect;
     P.push(c[0] - r[0] - u[0], c[1] - r[1] - u[1], c[2] - r[2] - u[2], c[0] + r[0] - u[0], c[1] + r[1] - u[1], c[2] + r[2] - u[2], c[0] + r[0] + u[0], c[1] + r[1] + u[1], c[2] + r[2] + u[2], c[0] - r[0] + u[0], c[1] - r[1] + u[1], c[2] - r[2] + u[2]);
-    Uv.push(x0 / 1024, 1 - y1 / 1024, x1 / 1024, 1 - y1 / 1024, x1 / 1024, 1 - y0 / 1024, x0 / 1024, 1 - y0 / 1024); I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    Uv.push(x0 / 1024, 1 - y1 / AH, x1 / 1024, 1 - y1 / AH, x1 / 1024, 1 - y0 / AH, x0 / 1024, 1 - y0 / AH); I.push(k, k + 1, k + 2, k, k + 2, k + 3);
   };
-  function dress() {
-    if (D) return;
-    const y0 = groundAt(M[0], M[1]), P = [], I = [], Uv = [], R = [N[1], 0, -N[0]], Y = [0, 1, 0], sc = (v, s) => [v[0] * s, v[1] * s, v[2] * s], off = FRONT_OFF;
-    const on = (u, y) => { const p = at(u, off); return [p[0], y0 + y, p[1]]; };
-    quad(P, I, Uv, on(SIGN_U, 2.4), sc(R, 3.1), sc(Y, 1.1625), [0, 0, 1024, 384]);      // the sign: 6.2 x 2.3 m with its glow, the panel about 5.4 x 1.5 m
-    quad(P, I, Uv, on(POSTER_U, 1.55), sc(R, 0.42), sc(Y, 0.7), [0, 384, 384, 1024]);     // the poster: 0.84 x 1.4 m
-    quad(P, I, Uv, on(DOOR_U, 1.75), sc(R, 0.7), sc(Y, 1.75), [384, 384, 640, 1024]);     // the door and its glow: 1.4 x 3.5 m, the leaf 1.1 x 1.95 m
-    const sp = at(DOOR_U, 2.6); quad(P, I, Uv, [sp[0], y0 + 0.07, sp[1]], sc([U[0], 0, U[1]], 2.6), sc([N[0], 0, N[1]], 2.6), [640, 384, 1024, 768]);   // the spill on the pavement: 5.2 m square
-    { const pp = at(DOOR_U + 1.45, RAIL_N + 0.07); quad(P, I, Uv, [pp[0], y0 + 1.5, pp[1]], sc(R, 0.15), sc(Y, 0.075), [640, 768, 896, 896]); }   // the number 30 on the gate post
+  // ---- the building: always in the city. Built when the two tiles it stands on (the block's and the road's) are at full detail (world.onTile), thrown away when either leaves it; free per frame.
+  let B = null;
+  const TILES = [[-5, -4], [-5, -3]], tilesFull = new Set(), tk = t => t.i + '_' + t.j;
+  const basic = (side = THREE.DoubleSide) => ({ transparent: true, depthWrite: false, side, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  function build() {
+    if (B) return;
+    const y0 = groundAt(M[0], M[1]), Y = [0, 1, 0], R = [N[1], 0, -N[0]], sc = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
+    // the dark sign (the panel and the plate, one small quad mesh, unlit; the lit sign replaces it while the job runs) and the number
+    const P = [], I = [], Uv = [], sp = at(SIGN_U, FRONT_OFF);
+    quad(P, I, Uv, [sp[0], y0 + 2.4, sp[1]], sc(R, 3.1), sc(Y, 1.1625), [0, 0, 1024, 384], 512);
+    { const pp = at(DOOR_U + 1.45, RAIL_N + 0.07); quad(P, I, Uv, [pp[0], y0 + 1.5, pp[1]], sc(R, 0.15), sc(Y, 0.075), [0, 384, 256, 512], 512); }   // the number 30 on the gate post
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Uv, 2)); g.setIndex(I); g.computeBoundingSphere();
-    const tex = new THREE.CanvasTexture(atlas()); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5; mesh.matrixAutoUpdate = false;
+    const tex = new THREE.CanvasTexture(atlasOff()); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = new THREE.MeshBasicMaterial({ map: tex, ...basic() });
+    const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5;
     // the solid front (boxes, vertex colours, lit) and the bars (alpha-tested), moved up to the ground there
     const { parts, bars } = frontParts(fl / 2, DEPTH, at, U, N);
     const sg = mergeGeometries(parts); sg.translate(0, y0, 0); sg.computeBoundingBox(); parts.forEach(q => q.dispose());
@@ -264,19 +278,45 @@ export default function setup(X) {
     const btex = new THREE.CanvasTexture(bc); btex.wrapS = THREE.RepeatWrapping; btex.colorSpace = THREE.SRGBColorSpace; btex.anisotropy = 4;
     const bm = new THREE.MeshLambertMaterial({ map: btex, color: COLS.rail, alphaTest: 0.3, side: THREE.DoubleSide, emissive: new THREE.Color('#2e2c28') }), barMesh = new THREE.Mesh(bg, bm);
     const bb = new THREE.Box3().union(sg.boundingBox).union(bg.boundingBox).expandByScalar(1.5), box6 = [bb.min.x, bb.min.z, bb.max.x, bb.max.z, y0 + 7, y0 - 1], lean = { box: box6, parts: null };
-    const mk = [mesh, solid, barMesh]; for (const o of mk) { o.matrixAutoUpdate = false; o.userData.leanMover = lean; }
-    solid.renderOrder = 0; barMesh.renderOrder = 1; scene.add(solid); scene.add(barMesh);
-    scene.add(mesh);
+    for (const o of [mesh, solid, barMesh]) { o.matrixAutoUpdate = false; o.userData.leanMover = lean; }
+    solid.renderOrder = 0; barMesh.renderOrder = 1;
+    scene.add(solid); scene.add(barMesh); scene.add(mesh);
+    B = { y0, lean, mesh, g, m, tex, solid, sg, sm, barMesh, bg, bm, btex };
+  }
+  function unbuild() {
+    const b = B; if (!b) return; B = null; undress();
+    scene.remove(b.mesh); scene.remove(b.solid); scene.remove(b.barMesh);
+    b.g.dispose(); b.m.dispose(); b.tex.dispose(); b.sg.dispose(); b.sm.dispose(); b.bg.dispose(); b.bm.dispose(); b.btex.dispose();
+  }
+  if (X.world) X.world.onTile((kind, t) => {
+    if (!TILES.some(a => a[0] === t.i && a[1] === t.j)) return;
+    if (kind === 'full') { tilesFull.add(tk(t)); if (tilesFull.size === TILES.length) build(); } else { tilesFull.delete(tk(t)); unbuild(); }
+  });
+
+  // ---- the club, dressed while the job runs: the lit sign, the poster, the door and the spill (one mesh) and the queue; built when the lapa is near, thrown away when it is not
+  function dress() {
+    if (D || !B) return;
+    const y0 = B.y0, P = [], I = [], Uv = [], R = [N[1], 0, -N[0]], Y = [0, 1, 0], sc = (v, s) => [v[0] * s, v[1] * s, v[2] * s], off = FRONT_OFF;
+    const on = (u, y) => { const p = at(u, off); return [p[0], y0 + y, p[1]]; };
+    quad(P, I, Uv, on(SIGN_U, 2.4), sc(R, 3.1), sc(Y, 1.1625), [0, 0, 1024, 384]);      // the sign: 6.2 x 2.3 m with its glow, the panel about 5.4 x 1.5 m
+    quad(P, I, Uv, on(POSTER_U, 1.55), sc(R, 0.42), sc(Y, 0.7), [0, 384, 384, 1024]);     // the poster: 0.84 x 1.4 m
+    quad(P, I, Uv, on(DOOR_U, 1.75), sc(R, 0.7), sc(Y, 1.75), [384, 384, 640, 1024]);     // the door and its glow: 1.4 x 3.5 m, the leaf 1.1 x 1.95 m
+    const sp = at(DOOR_U, 2.6); quad(P, I, Uv, [sp[0], y0 + 0.07, sp[1]], sc([U[0], 0, U[1]], 2.6), sc([N[0], 0, N[1]], 2.6), [640, 384, 1024, 768]);   // the spill on the pavement: 5.2 m square
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Uv, 2)); g.setIndex(I); g.computeBoundingSphere();
+    const tex = new THREE.CanvasTexture(atlas()); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = new THREE.MeshBasicMaterial({ map: tex, ...basic() });
+    const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5; mesh.matrixAutoUpdate = false; mesh.userData.leanMover = B.lean;
+    scene.add(mesh); B.g.setDrawRange(6, 6);   // the lit sign takes the dark one's place (the first quad of the permanent mesh; its second quad is the number plate, which stays)
     // the queue: a bouncer at the door and people along the wall, all looking at the door
     const ids = [], add = (look, u, n) => { const p = at(u, n), id = pedestrians.spawnScripted(look, p[0], p[1]); if (id >= 0) { pedestrians.face(id, DOOR[0], DOOR[1]); ids.push(id); } };
     add('suit', DOOR_U + 1.0, 0.9);
     for (let i = 0; i < QUEUE_N; i++) add(pick(CROWD), DOOR_U - 1.3 - i * QUEUE_GAP, QUEUE_OFF + (i % 2) * 0.55);
-    D = { mesh, g, m, tex, solid, sg, sm, barMesh, bg, bm, btex, ids, snd: null, guitarist: -1, sT: 0 };
+    D = { mesh, g, m, tex, ids, snd: null, guitarist: -1, sT: 0 };
     if (!toasted) { toasted = true; hud.toast(tx(L.era), tx(L.eraSub)); }
   }
   function undress() {
     const d = D; if (!d) return; D = null;
-    scene.remove(d.mesh); d.g.dispose(); d.m.dispose(); d.tex.dispose(); scene.remove(d.solid); scene.remove(d.barMesh); d.sg.dispose(); d.sm.dispose(); d.bg.dispose(); d.bm.dispose(); d.btex.dispose();
+    scene.remove(d.mesh); d.g.dispose(); d.m.dispose(); d.tex.dispose(); if (B) B.g.setDrawRange(0, 12);   // the sign goes dark again
     for (const id of d.ids) pedestrians.remove(id); if (d.guitarist >= 0) pedestrians.remove(d.guitarist);
     mute(d);
   }
@@ -388,6 +428,6 @@ export default function setup(X) {
       <div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(total)}</span></div>`, 4.2);
     if (r.cond >= 90 && bonus >= r.base * 0.5) hud.burst();
   }
-  if (X.params.has('debug')) window.__zsazsa = { slot, club: { x: CX, z: CZ, door: DOOR, front: { M, U, N } }, find, front, get run() { return run; }, get dressed() { return !!D; }, get used() { return used; }, get sound() { return !!(D && D.snd && D.snd.out); }, get crowdLoaded() { return !!crowdBuf; },
+  if (X.params.has('debug')) window.__zsazsa = { slot, club: { x: CX, z: CZ, door: DOOR, front: { M, U, N } }, find, front, get run() { return run; }, get dressed() { return !!D; }, get built() { return !!B; }, get used() { return used; }, get sound() { return !!(D && D.snd && D.snd.out); }, get crowdLoaded() { return !!crowdBuf; },
     offer() { used = false; const o = find(); return o ? o.slot : null; } };   // offer(): the slot the call would give, whatever the count of the night (for X.start in a test)
 }
