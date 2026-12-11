@@ -3440,7 +3440,8 @@ function* generate(S, BUD) {
       const kerbed = yield* rasterMaskIter([S.raised, S.green, S.paving], S.aoi, 1);
       const anyArea = (S.areas || []).map(q => { const pts = pairs(q.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const v of pts) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < z0) z0 = v[1]; if (v[1] > z1) z1 = v[1]; } return { pts, x0, z0, x1, z1 }; });
       const inArea = (x, z) => { for (const q of anyArea) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return true; return false; };
-      const vn = (x, z) => { const fx = x / 50, fz = z / 50, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v), h = (i, j) => hash3(i * 1.31, j * 2.17, 9.9); return (h(ix, iz) * (1 - su) + h(ix + 1, iz) * su) * (1 - sv) + (h(ix, iz + 1) * (1 - su) + h(ix + 1, iz + 1) * su) * sv; };
+      const vnh = (i, j) => hash3(i * 1.31, j * 2.17, 9.9);   // (one function for the whole tile: made anew inside vn, it was a closure allocated for each of a tile's 20,000 weed cells)
+      const vn = (x, z) => { const fx = x / 50, fz = z / 50, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (vnh(ix, iz) * (1 - su) + vnh(ix + 1, iz) * su) * (1 - sv) + (vnh(ix, iz + 1) * (1 - su) + vnh(ix + 1, iz + 1) * su) * sv; };
       const apron = (x, z) => (x - pitchCentre.x) ** 2 + (z - pitchCentre.z) ** 2 < 175 * 175;
       let pn = 0; const pcap = 650 * DEN, STEP = 6.5;
       for (let gx = Math.ceil(S.x0 / STEP); gx * STEP < S.x1 && pn < pcap; gx++) {
@@ -3461,8 +3462,9 @@ function* generate(S, BUD) {
       for (let gx = Math.ceil(S.x0 / ST); gx * ST < S.x1 && sn < scap; gx++) {
         if (BUD.over()) yield;
         for (let gz = Math.ceil(S.z0 / ST); gz * ST < S.z1 && sn < scap; gz++) {
-          const h1 = hash3(gx * 0.91, gz * 1.27, 15.5), n = vn(gx * ST, gz * ST);
-          if (h1 > 0.34 + 0.5 * Math.max(0, n - 0.4)) continue;   // about two cells in five: the cap below is a guard, never the limit (a cap reached would leave the far side of the tile bare)
+          const h1 = hash3(gx * 0.91, gz * 1.27, 15.5);
+          if (h1 > 0.64) continue;   // (the test below can never pass above 0.34 + 0.5 * 0.6, and never fails at or under 0.34: the noise is only asked in between, a third of the cells)
+          if (h1 > 0.34 && h1 > 0.34 + 0.5 * Math.max(0, vn(gx * ST, gz * ST) - 0.4)) continue;   // about two cells in five: the cap below is a guard, never the limit (a cap reached would leave the far side of the tile bare)
           const h2 = hash3(gx * 1.57, gz * 0.39, 16.6), h3 = hash3(gx * 0.43, gz * 0.77, 17.7), x = (gx + h2 - 0.5) * ST, z = (gz + h3 - 0.5) * ST;
           if (!S.inBounds(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 0.4) || nearWall(x, z, 1.7)) continue;   // (not within 1.7 m of a house: a lot plant is up to 3 m wide and half of it stood in the wall, and where the house's floor is below the lie of the land it hung in the air; the foot of the walls has its own small weeds below)
           const u = hash3(gx, gz, 18.8), canes = vn(gx * ST * 1.6 + 400, gz * ST * 1.6 - 170) > 0.74 && u < 0.6;   // canes come in stands (a 30 m noise), not one by one
