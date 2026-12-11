@@ -28,8 +28,8 @@ export const dangerAt = (x, z) => FORCED || LEVELS[upl(x, z)];
 export const areaAt = (x, z) => NAMES[upl(x, z)];
 export const areaId = upl;
 
-// the screen is covered: the loading screen, the title, or a transition (src/ui/transition.js says so: this is asked every frame, and a selector query each time was time spent to learn the same thing)
-export const covered = () => !!(document.getElementById('loading') || covering() || document.documentElement.classList.contains('pd-title'));
+// the screen is covered: the loading screen, the title, or a transition (src/ui/transition.js says so: this is asked every frame, and a selector query each time was time spent to learn the same thing). #loading stays in the page, hidden with .gone, after the first load (src/loading-tips.js), so it covers only while it is not gone
+export const covered = () => !!(document.querySelector('#loading:not(.gone)') || covering() || document.documentElement.classList.contains('pd-title'));
 export const toast = (text, sub, neg) => dispatchEvent(new CustomEvent('pd-toast', { detail: { text, sub, neg } }));   // shown by src/events/event-hud.js
 
 // ---------- the rates: the one table to tune by playing ----------

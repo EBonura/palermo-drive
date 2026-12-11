@@ -893,7 +893,7 @@ export async function runBench(E) {
 
   const api = window.__pdBench = { done: false, res: null, text: () => text(shown, panel ? panel.dataset.head : ''), page: n => page(n), tap: null };   // for tools/perf/benchrun.mjs
   say('BENCH  loading');
-  while (document.getElementById('loading')) await sleep(200);
+  while (document.querySelector('#loading:not(.gone)')) await sleep(200);
   loadMs = Math.round(now());
   wrapAll();
   const go = (() => { try { const g = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); return g === 'go'; } catch (e) { return false; } })() || Q.get('bench') === 'new';
