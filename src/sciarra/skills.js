@@ -15,15 +15,15 @@ export const PRICE = [0, 20, 30, 45, 65, 90, 120, 155, 195, 240];
 export const STATS = [
   { id: 'forza', it: 'Forza', en: 'Strength', line_it: 'Quantu fannu mali i tò mossi.', line_en: 'How much your moves hurt.', unit_it: '% cchiù dannu', unit_en: '% more damage' },
   { id: 'pacienza', it: 'Panza', en: 'Patience', line_it: 'Quantu reggi prima ri pèrdiri a sciarra.', line_en: 'How much you take before you lose the fight.', unit_it: 'panza', unit_en: 'patience' },
-  { id: 'ciatu', it: 'Ciatu', en: 'Breath', line_it: 'Quantu prestu pigghi ciatu quannu aspiatti, ppì fari i mossi fuaitti.', line_en: 'How fast you catch your breath while you wait, for the strong moves.', unit_it: '% cchiù lestu', unit_en: '% faster' },
-  { id: 'lestizza', it: 'Velocitudini', en: 'Speed', line_it: 'Quantu prestu s’inchi a tò barra e carrichi a botta.', line_en: 'How fast your bar fills and your hit charges.', unit_it: '% cchiù lestu', unit_en: '% faster' },
+  { id: 'ciatu', it: 'Ciatu', en: 'Breath', line_it: 'Quantu ciatu pigghi a ogni tuccata.', line_en: 'How much breath every tap gives you.', unit_it: '% cchiù ciatu', unit_en: '% more breath' },
+  { id: 'lestizza', it: 'Velocitudini', en: 'Speed', line_it: 'Quantu prestu s’inchi a tò barra doppu na mossa.', line_en: 'How fast your bar fills again after a move.', unit_it: '% cchiù lestu', unit_en: '% faster' },
   { id: 'parata', it: 'Parata', en: 'Parry', line_it: 'Quantu botta leva na parata bona.', line_en: 'How much of a hit a good parry takes off.', unit_it: '% râ botta', unit_en: '% of the hit' },
 ];
 // what each level gives (index = level - 1). Level 1 is what everyone has: the fight as it was tuned before the stats.
 export const EFFECT = {
   forza: [1, 1.08, 1.16, 1.24, 1.32, 1.4, 1.48, 1.56, 1.64, 1.72],        // x damage on every hit of every move (a flat +1..+5 made the free Buaffa and the Timpesta run away)
   pacienza: [0, 3, 6, 9, 12, 15, 18, 21, 24, 27],                          // + Pacienza (40 at level 1; +4 a level beat every other stat in PvP)
-  ciatu: [0, 0.16, 0.32, 0.48, 0.64, 0.8, 0.96, 1.12, 1.28, 1.44],         // how much faster breath comes while holding "Pigghia ciatu": 1 + this (src/sciarra/sfida-rules.js breathe)
+  ciatu: [0, 0.07, 0.13, 0.2, 0.27, 0.33, 0.4, 0.47, 0.53, 0.6],             // how much more breath a tap (or a second held) gives: 1 + this (src/sciarra/sfida-rules.js breathe). 1.44 at the top left the taps without weight at high levels (the bots of 11 Dec 2026)
   ciatu0: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4],                                   // + breath at the start (2 at level 1)
   lestizza: [1, 0.945, 0.89, 0.835, 0.78, 0.725, 0.67, 0.615, 0.56, 0.505], // the bar's time (and the charge is 1/this faster)
   parata: [0.5, 0.535, 0.57, 0.605, 0.64, 0.675, 0.71, 0.745, 0.78, 0.815], // the share of a hit a good parry takes off

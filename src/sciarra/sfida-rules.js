@@ -4,9 +4,10 @@
 //   ATB       (the owner, 6 December 2026: "Can we use an ATB?") each fighter has a time bar that fills in atb seconds; a full bar is one action.
 //             The bars belong to src/sciarra/sfida.js; here are only the numbers (atb) and what happens when one fills (charge) or is spent (act).
 //   Pacienza  what a fighter can take before giving up (nobody is hurt: they run out of patience, go down KO and walk off later)
-//   Sciatu    the player's breath, paid for the stronger moves: SCIATU_START at the start, at most SCIATU_MAX. It comes only while the player, with a full bar, holds "Pigghia ciatu" (breathe):
-//             one breath every SCIATU_HOLD seconds, and the clock runs meanwhile, so the foes keep hitting (the owner, 11 Dec 2026: "the more you wait the more the enemy will attack you, but you can
-//             collect more powerful moves"). A filled bar gives none: when breath came by itself the best play never waited (the sims of 11 Dec 2026)
+//   Sciatu    the player's breath, paid for every move (the least a move costs is 1): SCIATU_START at the start, at most SCIATU_MAX. It comes by tapping "Pigghia ciatu" as fast as you can
+//             (the owner, 11 Dec 2026: "ditch the ATB completely ... mash a button to charge, release it as a move"): SCIATU_TAPS taps a breath (tap), or by holding it, slower, one
+//             every SCIATU_HOLD seconds (breathe: for who cannot mash). The foes never wait. The player has no time bar to wait for, only a short pause after a move (PLAYER.atb,
+//             shorter with Velocitudini). Breath left over when a move goes makes it hit harder (over): 1 for a strong hit, 2 for a charged one
 //   styles    manu beats vuci, vuci beats testa, testa beats manu; cori stands outside the circle (the player's own style for now: neutral to everything)
 //             a hit on the style it beats does 1.5x and is a Bis: the attacker's bar comes back half full (BIS_REFILL) instead of empty; on the style that beats it 0.5x
 // Nothing is random: base damage is fixed, and the opponent follows its type's cycle, whose next step intent() shows all the time.
@@ -14,7 +15,7 @@
 
 export const BEATS = { manu: 'vuci', vuci: 'testa', testa: 'manu' };
 export const mult = (atk, def) => (BEATS[atk] === def ? 1.5 : BEATS[def] === atk ? 0.5 : 1);
-export const SCIATU_MAX = 10, SCIATU_START = 2, SCIATU_HOLD = 0.6, BIS_REFILL = 0.5;   // 0.6 s a breath while holding at Ciatu 1: at 0.9 a new player lost to three foes whatever the plan (the sims of 11 Dec 2026). The Ciatu stat makes it faster (perks.ciatuBar)
+export const SCIATU_MAX = 10, SCIATU_START = 2, SCIATU_HOLD = 1.6, SCIATU_TAPS = 8, BIS_REFILL = 0.5;   // 8 taps a breath, or 1.6 s held (5 taps a second's worth), at Ciatu 1 (the bots of 11 Dec 2026, 3 to 12 taps a second: at 6 the taps hardly mattered, at 10 a small fight was 140 taps). The Ciatu stat gives more a tap (perks.ciatuBar)
 
 export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], testa: ['Testa', 'Wits'], cori: ['Cori', 'Heart'] };
 
@@ -35,7 +36,7 @@ export const MOVES = {
   abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 5, target: 'all', kind: 'shout', line: ['Frischi frischi, tutti ppì vuàutri!', 'Fresh, fresh, all for you lot!'] },
   sfuttuta: { it: 'Pigghiata pu\' culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 7, target: 'one', kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
   clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, need: 'ride', target: 'all', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
-  rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 0, heal: 6, gain: 2, target: 'self', kind: 'breath' },   // catch your breath: +6 Pacienza, +2 Sciatu (heal 8 made it unbeatable in PvP: the balance sims)
+  rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 2, heal: 6, gain: 0, target: 'self', kind: 'breath' },   // catch your breath: +6 Pacienza, +2 Sciatu (heal 8 made it unbeatable in PvP: the balance sims)
   quasiatta: { it: 'Quasiatta', en: 'Sock throw', style: 'testa', cost: 2, dmg: 4, push: 2, target: 'all', kind: 'throw', line: ['Mi liavu a scaippa e ti tiru a quasiatta!', 'Off comes my shoe, here comes my sock!'] },   // the owner's, 8 Dec 2026: the stink reaches every foe standing (4 each, was 6 on one: an all-foes move does less per foe) and leaves their next hit softer
   unghiu: { it: 'Unghiu ru piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 10, target: 'one', kind: 'kick', line: ['Taggha faccia cu l\'unghiu ru piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
   pignatello: { it: 'Pignatieiddu', en: 'Hammer fist', style: 'manu', cost: 2, dmg: 7, push: 2, target: 'one', kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
@@ -69,7 +70,7 @@ TYPES.rivale = {
   it: 'Rivali', en: 'Rival', the: ['U rivali', 'The rival'], variants: ['ragazzo', 'tuta', 'teen', 'skinny'], style: 'cori', pac: 40, atb: 2.6, cycle: ['buaffa'],
   hello: ['Facemu i cunti!', 'Let’s settle this!'], won: ['E chistu fussi?', 'Is that it?'], lost: ['Sta vota vincisti tu.', 'You win this time.'],
 };
-export const PLAYER = { style: 'cori', pac: 40, atb: 2.6, moves: ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'] };
+export const PLAYER = { style: 'cori', pac: 40, atb: 1.2, moves: ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'] };
 // every move the player can equip (four at a time)
 export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu', 'pignatello'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
 
@@ -117,7 +118,7 @@ export function intent(d, i) {
   return { move, total: dm.total, m: dm.m };
 }
 // (no Applausu: the owner took the crowd meter and its finisher out, 6 Dec 2026)
-export const costOf = (d, moveId) => Math.max(0, MOVES[moveId].cost - (d.you.perks?.costLess?.[MOVES[moveId].style] || 0));   // (Vuci ri mircatu: a Vuci move costs less)
+export const costOf = (d, moveId) => Math.max(1, MOVES[moveId].cost - (d.you.perks?.costLess?.[MOVES[moveId].style] || 0));   // (Vuci ri mircatu: a Vuci move costs less)
 export const canUse = (d, moveId) => !d.over && d.you.moves.includes(moveId) && costOf(d, moveId) <= d.you.sciatu && (!MOVES[moveId].need || !!d[MOVES[moveId].need]);
 // a bar has filled: nothing comes with it any more (breath is caught by holding, breathe below); kept for src/sciarra/sfida.js, which calls it
 export function charge() {}
@@ -129,6 +130,10 @@ export function breathe(d, dt) {
   const n = Math.min(Math.floor(y.sciK + 1e-9), SCIATU_MAX - y.sciatu); y.sciK -= n; y.sciatu += n; if (y.sciatu >= SCIATU_MAX) y.sciK = 0;
   return n;
 }
+// one tap of Pigghia ciatu (n: a share of a tap, the taps of a block count half): SCIATU_TAPS taps a breath at Ciatu 1. Returns the whole breaths that came
+export const tap = (d, n = 1) => breathe(d, SCIATU_HOLD * n / SCIATU_TAPS);
+// a move of the player's is about to hit: the breath left over is spent on it, at most 2. Returns the hit's quality for power(): 2 'gold' (charged), 1 'strong', 0 'good'
+export function over(d) { const x = Math.min(2, d.you.sciatu); d.you.sciatu -= x; return x >= 2 ? 'gold' : x === 1 ? 'strong' : 'good'; }
 export const breathK = d => Math.max(0, Math.min(1, d.you.sciK || 0));
 function settle(d, ev, def) {
   if (def.side === 'you') { if (def.pac <= 0) { d.over = 'them'; ev.over = 'them'; } return; }

@@ -25,7 +25,7 @@ export const DESC = {
   quasiatta: ['Mi liavu a scaippa e ti tiru a quasiatta: u fetu arriva a tutti, e a so prossima botta è cchiù moḍḍa.', 'Shoe off, sock thrown: the stink reaches every foe and makes their next hit softer.'],
   unghiu: ['Taggha faccia cu l’unghiu ru piari: un caucio ri pieri nudu, fuaitti.', 'A barefoot high kick across the face: one big hit.'],
   pignatello: ['U pugnu chiusu ri ncapu â testa: viri i stiddi e a so prossima botta è cchiù moḍḍa.', 'A closed fist down on the head: he sees stars and his next hit is softer.'],
-  rifiatu: ['Na lattina e torni comu novu: +6 panza, +2 ciatu.', 'A can and you are good as new: +6 patience, +2 breath.'],
+  rifiatu: ['Na lattina e torni comu novu: +6 panza.', 'A can and you are good as new: +6 patience.'],
 };
 // how a move is unlocked (none: from the start). The only unlocks are moves, bought here with euros (the owner, 7 Dec 2026); s: the card's tag
 export const UNLOCK = {
