@@ -1221,7 +1221,9 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
   if (world) world.hurry = false;
   const el = document.getElementById('loading');
   loadingUp = false;
-  titleT0 = performance.now(); el.classList.add('out'); setTimeout(() => el.classList.add('gone'), 500);   // kept, hidden: the long screen transitions bring the same screen back (src/ui/transition.js)
+  titleT0 = performance.now();
+  if (window.pdLoading) pdLoading.leave(() => { titleT0 = performance.now(); });   // the screen fades out, then the squares flip away (src/loading-tips.js); the screen stays in the page, hidden, for the long transitions
+  else { el.classList.add('out'); setTimeout(() => el.classList.add('gone'), 500); }
   prewarmAudio(1);   // one spare audio context: the first one the page makes opens the audio device (100 to 200 ms, the rest are about 1 ms), so it is made here and not in the first tap (src/audio/audio-recover.js). Not before the lift: that would hold the first screen back
 })();
 let last = performance.now(), acc = 0, rotHeld = false;

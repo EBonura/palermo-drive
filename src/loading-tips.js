@@ -36,7 +36,7 @@
     ['mieusa', 'Pani câ mieusa'], ['pastafuinnu', 'Pasta cû fuinnu'], ['triplo', 'Triplo panelle, crocchè e milinciani fritti'], ['ascarettu', 'Ascarettu'], ['iris', 'Iris fritta'], ['brioscia', 'Brioscia cû tuppu'],
     ['cannualu', 'Cannualu câ ricutta'], ['setteveli', 'Setteveli'], ['azzusa', 'Azzusa'], ['autista', 'Autista'], ['cafe', 'Café'], ['forst', 'Forst atturrunata'], ['vinu', 'Vinu ri paisi'], ['zibibbu', 'Zibibbu'],
     ['ceres', 'Ceres con dita'], ['cicchetto', 'Cicchetto killer'], ['accendino', 'Accendino si chiama Pietro']];
-  var EVERY = 4500, FADE = 320, FONT_WAIT = 1200;
+  var EVERY = 4500, FADE = 320, FONT_WAIT = 1200, refresh = function () {};
   // One more tip, only for a phone in a browser tab: how to pin the game to the home screen (full screen, no browser bar). Not on a computer, not once it runs standalone or fullscreen;
   // the iPhone gets its own steps. The menu names are the browser's own (Italian ones, as the phone shows them).
   try {
@@ -93,12 +93,12 @@
       begun = true;
       show(); el.className = 'on'; rotate();
     };
-    // The same screen comes back over a long screen transition (src/ui/transition.js, 'pd-loading-show'): another item, another tip.
-    addEventListener('pd-loading-show', function () {
+    // The same screen comes back over a long screen transition (pdLoading.content, below): another item, another tip.
+    refresh = function () {
       if (!begun || !pic) return;
       var again = pickItem(), url = 'assets/ui/loading/' + again[0] + '.webp'; if (pic.getAttribute('src') !== url) { pic.className = ''; pic.src = url; } nm.textContent = again[1];
       show(); el.className = 'on'; rotate();
-    });
+    };
     // The tip is set in Barlow and Barlow Condensed (font-display: swap): shown at once it would start in the fallback face and jump when the real one arrives. The fonts are
     // preloaded by index.html; the tip stays invisible until document.fonts has them, but never longer than FONT_WAIT, so a slow network still gets its text. Nothing else waits.
     if (document.fonts && document.fonts.load) {
@@ -106,4 +106,55 @@
       try { Promise.all(['600 1em Barlow', 'italic 400 1em Barlow', '700 1em "Barlow Condensed"'].map(function (f) { return document.fonts.load(f); })).then(go, go); } catch (e) { go(); }
     } else go();
   } catch (e) { /* the tips are a nicety: never let them break loading */ }
+  // The squares and the order of things (the owner, 11 Dec 2026): the pink and black squares of the screen transitions flip in over the page, then the screen's shade, item, name and tip fade in; on the way out
+  // they fade out first and the squares flip away. The first load, main.js (pdLoading.leave) and the long screen transitions (src/ui/transition.js: cover, content, reveal) all go through here, so the whole game
+  // has the one loading screen. The squares are painted on a canvas inside #lsq (a black sheet from the first paint); the screen itself (#loading) has no background of its own but its shade.
+  var sq = document.getElementById('lsq'), lbox = document.getElementById('loading'), cv = null, g = null, cw = 0, ch = 0, sz = 0, rows = 0, ox = 0, oy = 0, COLS = 14, SQFLIP = 0.42, shownOnce = false, still = false;
+  try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* squares flip */ }
+  var layout = function () {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2); cw = window.innerWidth; ch = window.innerHeight;
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sz = Math.ceil(cw / COLS); rows = Math.ceil(ch / sz); ox = (cw - COLS * sz) / 2; oy = (ch - rows * sz) / 2;
+  };
+  var paint = function (u, dir) {   // u: 0 clear, 1 covered; dir 1 flipping in, -1 flipping out; the wave runs from the top left to the bottom right both ways
+    g.clearRect(0, 0, cw, ch);
+    var span = COLS + rows - 2, stag = 1 - SQFLIP, r, c, d, k, w;
+    for (r = 0; r < rows; r++) for (c = 0; c < COLS; c++) {
+      d = (c + r) / span * stag; k = Math.min(1, Math.max(0, (u - d) / SQFLIP)); if (dir < 0) k = 1 - k;
+      if (k <= 0) continue;
+      w = still ? sz : sz * Math.sin(k * Math.PI / 2);
+      g.fillStyle = (c + r) & 1 ? '#0b0709' : '#e8559a';
+      g.fillRect(ox + c * sz + (sz - w) / 2 - 0.5, oy + r * sz - 0.5, w + 1, sz + 1);
+    }
+  };
+  var play = function (ms, dir) {
+    return new Promise(function (res) {
+      var t0 = performance.now(), step = function (now) { var u = Math.min(1, (now - t0) / ms); paint(u, dir); if (u < 1) requestAnimationFrame(step); else res(); };
+      requestAnimationFrame(step);
+    });
+  };
+  var settle = function (ms) { return new Promise(function (res) { setTimeout(res, ms); }); };
+  var pd = window.pdLoading = {
+    // over: a screen transition, the squares go over the running game (and the screen waits unseen until content(true)); false: the first load, over the black sheet
+    cover: function (ms, over) {
+      if (!sq || !lbox) return Promise.resolve();
+      if (!cv) { cv = document.createElement('canvas'); g = cv.getContext('2d'); sq.appendChild(cv); }
+      if (over) { lbox.classList.remove('gone'); lbox.classList.add('again', 'out'); sq.className = 'on over'; }
+      layout();
+      return play(ms, 1).then(function () { paint(1, 1); });
+    },
+    content: function (on) {   // the shade, the title, the item with its name and the tip fade in or out (the CSS transition of #loading)
+      if (!lbox) return Promise.resolve();
+      if (on) { if (shownOnce) refresh(); shownOnce = true; lbox.classList.remove('out'); return settle(0); }
+      lbox.classList.add('out'); return settle(420);
+    },
+    reveal: function (ms) {    // the squares flip away and the game is there
+      if (!sq || !lbox) return Promise.resolve();
+      sq.classList.add('rev');
+      return play(ms, -1).then(function () { sq.className = ''; cv.width = cv.height = 1; lbox.classList.remove('again'); lbox.classList.add('out', 'gone'); });
+    },
+    first: Promise.resolve(),
+    leave: function (onReveal) { return pd.first.then(function () { return pd.content(false); }).then(function () { if (onReveal) onReveal(); return pd.reveal(560); }); }
+  };
+  if (sq && lbox) pd.first = pd.cover(560).then(function () { return pd.content(true); }).catch(function () { lbox.classList.remove('out'); });
 }());

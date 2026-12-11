@@ -31,12 +31,16 @@
   flex-direction: column; gap: 18px; z-index: 900; pointer-events: auto;
   color: var(--pd-cream) !important; text-shadow: 0 2px 10px rgba(10,6,9,.6);
   font: 600 clamp(14px, calc(var(--rvh, 1vh) * 3.4), 20px)/1.2 var(--pd-cond) !important; letter-spacing: .22em; text-transform: uppercase;
-  /* the pink and black squares of the screen transitions (src/ui/transition.js, 14 across), darkened under the same glow and fade as before; one screen for the first load and for the long transitions */
+  /* no background of its own but a shade, which fades with the rest: the squares are painted under it (#lsq, src/loading-tips.js) */
   background:
-    radial-gradient(ellipse 60% 40% at 50% 66%, rgba(232,85,154,.22), transparent 70%),
-    linear-gradient(180deg, rgba(8,5,7,.9) 0%, rgba(17,9,16,.78) 45%, rgba(40,14,30,.66) 75%, rgba(90,30,62,.5) 100%),
-    repeating-conic-gradient(#e8559a 0 25%, #0b0709 0 50%) 50% 50% / calc(var(--rvw, 1vw) * 100 / 7) calc(var(--rvw, 1vw) * 100 / 7);
+    radial-gradient(ellipse 60% 40% at 50% 66%, rgba(232,85,154,.2), transparent 70%),
+    linear-gradient(180deg, rgba(8,5,7,.88) 0%, rgba(17,9,16,.78) 45%, rgba(40,14,30,.66) 75%, rgba(90,30,62,.5) 100%);
 }
+#lsq { position: fixed; inset: 0; z-index: 899; display: none; background: #0b0709; }   /* a black sheet from the first paint; the squares are drawn on a canvas in it */
+#lsq.on { display: block; }
+#lsq.over, #lsq.rev { background: transparent; }
+#lsq.over { z-index: 959; }
+#lsq canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #loading.again { z-index: 960; }   /* over the squares of a transition that is covered and still waiting */
 #loading.gone { display: none; }
 #loading::before {
