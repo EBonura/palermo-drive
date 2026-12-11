@@ -214,11 +214,11 @@ const items = {
       ...scatter(3, 0.36, 0.365, () => box(0.06, 0.04, 0.06), '#f6e6a0'), C(at(box(0.2, 0.02, 0.035).rotateY(0.6), -0.2, 0.36, 0.1), '#6a3a2a'), C(at(box(0.2, 0.02, 0.035).rotateY(-0.4), 0.22, 0.36, -0.12), '#6a3a2a'));
     for (const q of P.slice(4)) { const a = q.attributes.position; for (let i = 0; i < a.count; i++) { a.setX(i, Math.max(-0.48, Math.min(0.48, a.getX(i)))); a.setZ(i, Math.max(-0.3, Math.min(0.311, a.getZ(i)))); } }
     return fin(P, 0.55); },
-  // sticca ri stigghiuala: gut wound round spring onion and parsley on its stick, charred, with the lemon
-  stigghiuala() { const P = [C(at(cyl(0.45, 0.4, 0.07, 14), 0, 0.035, 0), '#6a5a48'), C(at(cyl(0.025, 0.025, 1.4, 6), 0, 0.75, 0), '#b88a50'), lemon(0.24, 0.13, 0.16, 0.6)];
-    for (let i = 0; i < 7; i++) P.push(C(at(tor(0.135 + (i % 2) * 0.012, 0.058, 8).rotateZ(0.22), 0, 0.26 + i * 0.118, 0), i % 3 === 2 ? '#6f8f45' : i % 3 ? '#a8743c' : '#86582e'));
-    for (let i = 0; i < 3; i++) P.push(C(new THREE.ConeGeometry(0.045, 0.3, 4).translate(0, 0.15, 0).rotateZ(0.35).rotateY(i * 2.1).translate(0, 1.1, 0), i % 2 ? '#4f9a3a' : '#6fb648'));
-    P.push(C(at(bit(0.045), 0.16, 0.42, 0.1), '#2a1a10'), C(at(bit(0.045), -0.14, 0.7, 0.12), '#2a1a10'), C(at(bit(0.04), 0.08, 0.92, -0.16), '#2a1a10')); return fin(P, 0.4); },
+  // sticca ri stigghiuala: gut knotted in pale lumps along a steel skewer, browned and charred in patches, on straw paper with the lemon
+  stigghiuala() { seed = 91; const Q = [C(tube(0.014, 0.014, 1.6, 4), '#c9ccd0')];
+    for (let i = 0; i < 7; i++) { const y = -0.48 + i * 0.16; Q.push(C(at(new THREE.DodecahedronGeometry(0.135 + (i % 2) * 0.02).scale(1, 0.85, 1).rotateY(rnd() * 6.283).rotateX(rnd()), (rnd() - 0.5) * 0.06, y, (rnd() - 0.5) * 0.06), ['#efd0b0', '#e9c4a0', '#f3d9bf'][i % 3]));
+      if (i < 6) { const a = rnd() * 6.283; Q.push(C(at(bit(0.075 + rnd() * 0.02), Math.cos(a) * 0.11, y + 0.08, Math.sin(a) * 0.11), i % 2 ? '#c98a4a' : '#a8682e')); } }
+    return fin([C(at(cyl(0.64, 0.59, 0.05, 20), 0, 0.025, 0), '#efe6d2'), C(at(box(0.95, 0.02, 0.8).rotateY(0.5), 0, 0.06, 0), '#dcc79c'), lemon(0.3, 0.13, 0.36, 0.8), mergeGeometries(Q).rotateZ(Math.PI / 2 - 0.25).rotateY(0.3).translate(0, 0.32, 0)], 0.5); },
   // panino panelle e crocchè: the sesame bun open on its panelle and two crocchè
   panino() { seed = 75; return fin([...plate(0.66), napkin(), at(bunBottom(), 0, 0.07, 0), ...panelle(0.22), ...crocche(0.39), bunTop().rotateX(-0.5).translate(0, 0.46, -0.2)], 0.5); },
   // triplo panelle, crocchè e milinciani fritti: the same bun stacked three high, fried aubergine on top, a pick through it
@@ -236,23 +236,24 @@ const items = {
   brioscia() { const sc = (x, z, c) => C(at(new THREE.SphereGeometry(0.21, 8, 5), x, 0.36, z), c);
     const top = mergeGeometries([C(lathe([[0.5, 0], [0.5, 0.1], [0.38, 0.26], [0.16, 0.34], [0, 0.35]], 9), '#c07a2c'), C(new THREE.CircleGeometry(0.5, 9).rotateX(Math.PI / 2), '#f4e2b0'), C(at(sph(0.18, 1, 0.9, 1), 0, 0.42, 0), '#c8842f')]);
     return fin([...plate(0.66), at(turn([[0, 0], [0.38, 0], [0.5, 0.1], [0.5, 0.2], [0, 0.2]], ['#c98a34', '#d99a3c', '#d99a3c', '#f4e2b0'], 9), 0, 0.05, 0), sc(-0.22, 0.16, '#b7d48a'), sc(0.2, 0.2, '#f6a8ba'), sc(0, -0.12, '#fff0c4'), top.rotateX(-0.45).translate(0, 0.5, -0.2)], 0.5); },
-  // cannualu câ ricutta: one big cannolo, blistered shell, ricotta at both ends, candied orange on one, cherry and pistachio on the other, sugar on top
-  cannualu() { seed = 83; const Q = [paint(lathe([[0.14, -0.5], [0.19, -0.44], [0.2, -0.2], [0.2, 0.2], [0.19, 0.44], [0.14, 0.5]], 9), (x, y, z, t) => (t * 7) % 5 === 0 ? '#b0702a' : (t * 3) % 7 === 0 ? '#deaa5c' : '#cf9546', true)];
-    for (const q of [1, -1]) Q.push(C(lathe([[0.17, 0], [0.16, 0.08], [0.09, 0.15], [0, 0.17]], 7).rotateX(q > 0 ? 0 : Math.PI).translate(0, q * 0.45, 0), '#fbf8ee'));
-    Q.push(C(at(box(0.05, 0.22, 0.04).rotateZ(0.5), 0.02, 0.6, 0.06), '#f08a1e'), C(at(bit(0.06), 0, -0.63, 0), '#d8202c'));
-    for (let i = 0; i < 4; i++) Q.push(C(at(new THREE.TetrahedronGeometry(0.035), Math.cos(i * 1.6) * 0.1, -0.55 - (i % 2) * 0.04, Math.sin(i * 1.6) * 0.1), '#7ab83a'));
-    for (let i = 0; i < 7; i++) Q.push(C(at(new THREE.TetrahedronGeometry(0.03), 0.2, -0.36 + i * 0.12, (rnd() - 0.5) * 0.14), '#ffffff'));
-    return fin([...plate(0.66), napkin(), mergeGeometries(Q).rotateZ(Math.PI / 2 - 0.18).rotateY(0.3).translate(0, 0.32, 0)], 0.5); },
+  // cannualu câ ricutta: one big cannolo, the shell fried dark and blistered with its ends cut on the slant, ricotta bulging at both, candied orange on one, pistachio on the other, sugar along the top
+  cannualu() { seed = 83; const slant = g => { const q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 0.45 * q.getX(i)); return g; };
+    const Q = [slant(paint(lathe([[0.17, -0.5], [0.22, -0.46], [0.23, -0.2], [0.23, 0.2], [0.22, 0.46], [0.17, 0.5]], 10), (x, y, z, t) => x > 0.2 ? '#ecd8b8' : (t * 7) % 4 === 0 ? '#bb7c38' : '#a5642a'))];
+    for (const q of [1, -1]) Q.push(slant(C(lathe([[0.185, 0], [0.17, 0.06], [0.1, 0.11], [0, 0.13]], 8).rotateX(q > 0 ? 0 : Math.PI).translate(0, q * 0.46, 0), '#fbf8ee')));
+    for (let i = 0; i < 6; i++) { const a = 0.6 + rnd() * 5, y = -0.38 + i * 0.15, x = Math.sin(a) * 0.225; Q.push(C(at(bit(0.045, 1, 1, 0.6).rotateY(a), x, y + 0.45 * x, Math.cos(a) * 0.225), i % 2 ? '#d9a45e' : '#9c5e22')); }
+    Q.push(C(at(box(0.05, 0.24, 0.04).rotateZ(0.5), 0.1, 0.68, 0.05), '#f08a1e'), C(at(box(0.3, 0.012, 0.02).rotateZ(-0.42), 0, 0, 0.232), '#8f5620'));
+    for (let i = 0; i < 6; i++) Q.push(C(at(new THREE.TetrahedronGeometry(0.035), Math.cos(i * 1.1) * 0.1 - 0.1, -0.57 - (i % 2) * 0.03, Math.sin(i * 1.1) * 0.1), i % 3 ? '#7ab83a' : '#5c9a2c'));
+    return fin([...plate(0.66), napkin(), mergeGeometries(Q).rotateZ(Math.PI / 2 - 0.16).rotateY(-0.55).translate(0, 0.34, 0)], 0.5); },
   // Forst atturrunata: a brown longneck straight from the ice, frost on its shoulders, two ice cubes at its foot
   forst() { seed = 85; const b = '#6a3a14', d = '#4a260c', l = '#f4efe0', g = '#e8c21e';
     const P = [turn([[0, 0], [0.17, 0], [0.19, 0.03], [0.19, 0.18], [0.197, 0.18], [0.197, 0.46], [0.19, 0.46], [0.19, 0.56], [0.16, 0.68], [0.08, 0.9], [0.07, 1.1], [0.086, 1.11], [0.086, 1.15], [0, 1.15]], [d, d, b, l, l, l, b, b, b, b, g, g, g])];
     for (const q of [0, Math.PI]) P.push(C(new THREE.CircleGeometry(0.085, 3).rotateZ(Math.PI / 2).translate(0, 0.31, 0.199).rotateY(q), '#2f8a3e'), C(new THREE.CircleGeometry(0.03, 5).translate(0, 0.23, 0.2).rotateY(q), '#c8202e'));
     for (let i = 0; i < 7; i++) { const a = rnd() * 6.283, y = 0.56 + rnd() * 0.3, r = 0.19 - (y - 0.56) * 0.33; P.push(C(at(new THREE.TetrahedronGeometry(0.035), Math.cos(a) * r, y, Math.sin(a) * r), '#eef8ff')); }
     P.push(C(at(box(0.16, 0.16, 0.16).rotateY(0.5), 0.3, 0.08, 0.12), '#cfeaf6'), C(at(box(0.13, 0.13, 0.13).rotateY(-0.3).rotateZ(0.3), -0.28, 0.07, -0.1), '#e2f3fa')); return fin(P, 0.4, 1.45); },
-  // Ceres con dita: the stubby dark bottle, white label with a red band, gold foil up the neck
-  ceres() { const b = '#5a2e10', d = '#3e1e08', w = '#fbfbf6', r = '#c8202e', g = '#d9b23a';
-    const P = [turn([[0, 0], [0.2, 0], [0.22, 0.03], [0.22, 0.12], [0.227, 0.12], [0.227, 0.3], [0.227, 0.4], [0.22, 0.4], [0.21, 0.48], [0.12, 0.66], [0.085, 0.74], [0.08, 0.9], [0.092, 0.91], [0.092, 0.95], [0, 0.95]], [d, d, b, w, w, r, b, b, b, g, g, g, g, g])];
-    for (const q of [0, Math.PI]) P.push(C(new THREE.CircleGeometry(0.06, 6).scale(1.3, 0.8, 1).translate(0, 0.21, 0.229).rotateY(q), '#d9b23a')); return fin(P, 0.4, 1.6); },
+  // Ceres con dita: the tall dark bottle with the long sloping shoulders, white label with a red band, gold foil over the neck and cap
+  ceres() { const b = '#4f2a10', d = '#3a1c08', w = '#fbfbf6', r = '#c8202e', g = '#d9b23a', g2 = '#c29a2a';
+    const P = [turn([[0, 0], [0.17, 0], [0.19, 0.03], [0.19, 0.12], [0.197, 0.12], [0.197, 0.38], [0.197, 0.47], [0.19, 0.47], [0.19, 0.5], [0.16, 0.66], [0.1, 0.86], [0.075, 1.0], [0.068, 1.16], [0.085, 1.17], [0.085, 1.22], [0, 1.22]], [d, d, b, w, w, r, b, b, b, b, g, g2, g, g, g])];
+    for (const q of [0, Math.PI]) P.push(C(new THREE.CircleGeometry(0.06, 6).scale(1.3, 0.8, 1).translate(0, 0.23, 0.199).rotateY(q), g), C(new THREE.CircleGeometry(0.045, 6).translate(0, 0.94, 0.09).rotateY(q), w)); return fin(P, 0.4, 1.4); },
   // vinu ri paisi: a bare litre of red from the cask, corked, and the glass it is drunk from
   vinu() { const v = '#7a1822', v2 = '#952a36', e = '#cfe6dc', c = '#c8a06a', m = 10;
     const P = [paint(lathe([[0, 0], [0.2, 0], [0.22, 0.03], [0.22, 0.62], [0.2, 0.7], [0.1, 0.92], [0.08, 1.0], [0.08, 1.12], [0.096, 1.13], [0.096, 1.18], [0, 1.18]], 10), (x, y, z, t) => { const j = (t % (2 * m)) >> 1, o = ((t / (2 * m)) | 0) % 5 === 1; return j > 6 ? c : j === 6 ? e : o ? v2 : v; }),
