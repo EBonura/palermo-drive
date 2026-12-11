@@ -983,13 +983,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           const d = h ? B.corn * h.cornK : B.corn ?? S.corn, ext = len > 4 * d ? d : 0, sA = E.reflexA && (!h || h.i0 === 0) ? 0 : h && h.i0 > 0 ? 0 : ext, sB = E.reflexB && (!h || h.i1 === nb) ? 0 : h && h.i1 < nb ? 0 : ext;
           const l0 = h ? bt(h.i0) * len : 0, l1 = h ? bt(h.i1) * len : len;
           const x0 = ax + ux * l0 - ux * sA, z0 = az + uz * l0 - uz * sA, x1 = ax + ux * l1 + ux * sB, z1 = az + uz * l1 + uz * sB, yb = yTop - 0.42, yt = yTop + 0.02, ox0 = x0 + nx * d, oz0 = z0 + nz * d, ox1 = x1 + nx * d, oz1 = z1 + nz * d, ll = (l1 - l0) / 1.2, st = h ? h.stone : B.stone;
-          gbuf.q([ox0, yb, oz0, 0, 0, .95], [ox1, yb, oz1, ll, 0, .95], [ox1, yt, oz1, ll, 1, 1], [ox0, yt, oz0, 0, 1, 1], nx, 0, nz, L.cornice, st);
-          gbuf.q([x0, yb, z0, 0, 0, .55], [x1, yb, z1, 1, 0, .55], [ox1, yb, oz1, 1, .3, .55], [ox0, yb, oz0, 0, .3, .55], 0, -1, 0, L.blank, st);
-          gbuf.q([x0, yt, z0, 0, 0, 1], [x1, yt, z1, 1, 0, 1], [ox1, yt, oz1, 1, .3, 1], [ox0, yt, oz0, 0, .3, 1], 0, 1, 0, L.blank, st);
+          gbuf.q([ox0, yb, oz0, 0, 0, .95], [ox1, yb, oz1, ll, 0, .95], [ox1, yt, oz1, ll, 1, 1], [ox0, yt, oz0, 0, 1, 1], nx, 0, nz, L.cornice, st);   // (the cornice's front stays in the base; its underside, its top and the underside of the second moulding are under a pixel from 150 m, so they ride with the detail pass)
+          dbuf.q([x0, yb, z0, 0, 0, .55], [x1, yb, z1, 1, 0, .55], [ox1, yb, oz1, 1, .3, .55], [ox0, yb, oz0, 0, .3, .55], 0, -1, 0, L.blank, st);
+          dbuf.q([x0, yt, z0, 0, 0, 1], [x1, yt, z1, 1, 0, 1], [ox1, yt, oz1, 1, .3, 1], [ox0, yt, oz0, 0, .3, 1], 0, 1, 0, L.blank, st);
           if (ROOFS && d >= 0.25 && (B.old || S.nobile)) {   // [rooftops] a crowning cornice is stepped: a second, shallower moulding (the architrave band) under the main one
             const d2 = d * 0.45, yb2 = yb - 0.34, px0 = x0 + nx * d2, pz0 = z0 + nz * d2, px1 = x1 + nx * d2, pz1 = z1 + nz * d2;
             gbuf.q([px0, yb2, pz0, 0, 0, .9], [px1, yb2, pz1, ll, 0, .9], [px1, yb, pz1, ll, .7, .97], [px0, yb, pz0, 0, .7, .97], nx, 0, nz, L.cornice, st);
-            gbuf.q([x0, yb2, z0, 0, 0, .5], [x1, yb2, z1, 1, 0, .5], [px1, yb2, pz1, 1, .3, .5], [px0, yb2, pz0, 0, .3, .5], 0, -1, 0, L.blank, st);
+            dbuf.q([x0, yb2, z0, 0, 0, .5], [x1, yb2, z1, 1, 0, .5], [px1, yb2, pz1, 1, .3, .5], [px0, yb2, pz0, 0, .3, .5], 0, -1, 0, L.blank, st);
           }
         }
       }
