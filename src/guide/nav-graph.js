@@ -128,6 +128,9 @@ function turnCost(ax, az, bx, bz) {
   return TURN[TURN.length - 1][1];
 }
 
+// metres a candidate road costs per metre it is farther from the place than the nearest one. It was half a metre: a road 40 m off across a block of houses beat the place's
+// own street whenever that saved 20 m of driving, and the line's last stretch went straight through the houses (the ways back to Zunino and Gattopardo, where the lapa stuck)
+const FAR_K = 2;
 const S = {}, D = {}, d1 = [0, 0], d2 = [0, 0];
 // A route from the car at (x, z), heading (hx, hz), to the place (tx, tz): { pts (flat x, z), len, secs, names: [[arc length, name index]...] } or null.
 // opts.max: node expansions at most.
@@ -150,10 +153,10 @@ export function navRoute(x, z, hx, hz, tx, tz, opts = {}) {
   // the end: each candidate road of the place, from either end it can be entered from; a farther road from the place costs a little (half a metre a metre)
   const ends = new Map();   // node -> [[cost from the node to the place, candidate, 1 entered at a | -1 at b]]
   const addEnd = (n, c, ci, d) => { let l = ends.get(n); if (!l) ends.set(n, l = []); l.push([c, ci, d]); };
-  DC.forEach((c, ci) => { const v = speed(g, c.e), pen = (c.d - d0) / 2; addEnd(g.EA[c.e], c.t / v + pen, ci, 1); addEnd(g.EB[c.e], g.EF[c.e] & 1 ? (g.EL[c.e] - c.t) / (v * WRONG_K) + WRONG_S + pen : (g.EL[c.e] - c.t) / v + pen, ci, -1); });
+  DC.forEach((c, ci) => { const v = speed(g, c.e), pen = (c.d - d0) * FAR_K; addEnd(g.EA[c.e], c.t / v + pen, ci, 1); addEnd(g.EB[c.e], g.EF[c.e] & 1 ? (g.EL[c.e] - c.t) / (v * WRONG_K) + WRONG_S + pen : (g.EL[c.e] - c.t) / v + pen, ci, -1); });
   let best = Infinity, bestEnd = -1, bestC = 0, bestD = 1;
   // a candidate on the car's own edge, ahead of it the right way: no search needed
-  DC.forEach((c, ci) => { if (c.e !== se) return; const pen = (c.d - d0) / 2;
+  DC.forEach((c, ci) => { if (c.e !== se) return; const pen = (c.d - d0) * FAR_K;
     if (fwd && c.t >= S.t && (c.t - S.t) / sv + pen < best) { best = (c.t - S.t) / sv + pen; bestEnd = -2; bestC = ci; }
     else if (!fwd && !oneWay && c.t <= S.t && (S.t - c.t) / sv + pen < best) { best = (S.t - c.t) / sv + pen; bestEnd = -3; bestC = ci; } });
   const max = opts.max || 60000; let exp = 0;
