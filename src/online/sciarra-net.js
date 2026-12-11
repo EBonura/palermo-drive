@@ -46,7 +46,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   function closeCard() { if (card) { const c = card; card = null; ask.hide(); setTimeout(() => c.remove(), 340); } }
   function showCard(o) {
     closeCard(); card = document.createElement('div'); card.className = 'pd-online pd-drinkcard'; card.setAttribute('role', 'alertdialog');
-    const q = document.createElement('div'); q.className = 'dk-q'; q.textContent = tr(`${o.name} ti sfida a sciarra`, `${o.name} challenges you to a Sciarra`);
+    const q = document.createElement('div'); q.className = 'dk-q'; q.textContent = tr(`${o.name} ciaicca aggaddu`, `${o.name} challenges you to a Sciarra`)   // the owner's line, 11 Dec 2026;
     const z = document.createElement('div'); z.className = 'dk-z';
     const a = document.createElement('span'); a.textContent = tr(`Vinciu ${o.w} · Persi ${o.l}`, `Won ${o.w} · Lost ${o.l}`);
     const b = document.createElement('b'); b.style.color = '#fff'; b.textContent = tr(`Panza ${o.pac}`, `Patience ${o.pac}`); z.append(a, b);

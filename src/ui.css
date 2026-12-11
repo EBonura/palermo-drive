@@ -412,6 +412,7 @@ html.pd-map-low #hud { --gap: calc(calc(var(--rvw, 1vw) * 100) - 2 * (var(--bar-
 @media (prefers-reduced-motion: reduce) { .pd-context, .pd-context.is-visible { transition: none; } }
 .pd-act { border: 1px solid rgba(245,169,201,.72); border-radius: 999px; padding: 8px 16px; color: #fff; background: rgba(27,13,20,.92); box-shadow: 0 2px 10px rgba(0,0,0,.35); font: 800 13px/1 var(--pd-cond, system-ui, sans-serif); letter-spacing: .08em; cursor: pointer; touch-action: manipulation; }
 .pd-act[hidden] { display: none; }
+html:not(.touch) .pd-act { display: none; }   /* keyboard and pad: no stack of key buttons over the street (the owner, 11 Dec 2026); the keys are in Controls, the phone keeps its buttons */
 html.touch .pd-act { min-height: 44px; }
 html.touch .pd-act .pd-nokey { display: none; }   /* a phone has no E, Q, F or R: the on-foot buttons say only what they do */
 .hz-gauges { display: flex; align-items: center; gap: 16px; position: relative; padding: 8px 32px 22px; border-radius: 999px; background: var(--capsule); box-shadow: 0 2px 10px rgba(0,0,0,.3); }   /* one pill like the map capsule (#pd-card): wallet | speed | nitro (src/ui/wallet-hud.js), phone and desktop */
