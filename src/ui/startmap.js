@@ -288,7 +288,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     if (k < 0.3 && k > 0.012) {
-      const size = clamp(10 + k * 24, 10, 14);
+      const size = clamp(14 + k * 24, 14, 18);
       g.save(); g.globalAlpha = k < 0.02 ? (k - 0.012) / 0.008 : 1;
       for (const q of quarters) { const x = sx(q.x), y = sy(q.z); if (x < -40 || y < -10 || x > W + 40 || y > H + 10) continue; text(q.name.toUpperCase(), x, y, size, 600, '#8a7660'); }
       g.restore();
@@ -315,11 +315,11 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       const x = sx(p.x), y = sy(p.z); if (x < -40 || y < -50 || x > W + 40 || y > H + 40) continue;
       const on = sel && sel.ref === p.ref;
       if (!on) { g.save(); g.translate(x, y); g.scale(sz, sz); pinShape(g, p, false); g.restore(); }   // the chosen one hops on its own canvas (drawSel)
-      if (k >= 0.12 && p.kind === 'spot') pinLabels.push([p.ref.name.replace(/ \(.*/, ''), x, y + 11, 12]);
+      if (k >= 0.12 && p.kind === 'spot') pinLabels.push([p.ref.name.replace(/ \(.*/, ''), x, y + 13, 16]);
     }
     const mp = inGame() && pin.get();   // the player's own pin, over the places and the events
     if (mp && !(sel && sel.kind === 'mine')) { const x = sx(mp.x), y = sy(mp.z); if (x > -40 && y > -50 && x < W + 40 && y < H + 40) { g.save(); g.translate(x, y); g.scale(sz, sz); pinShape(g, { kind: 'mine' }, false); g.restore(); } }
-    if (sel && sel.kind !== 'mine') { const x = sx(sel.x), y = sy(sel.z); if (!(k >= 0.12 && sel.kind === 'spot')) pinLabels.push([sel.name.replace(/ \(.*/, ''), x, y + 12, 13]); }
+    if (sel && sel.kind !== 'mine') { const x = sx(sel.x), y = sy(sel.z); if (!(k >= 0.12 && sel.kind === 'spot')) pinLabels.push([sel.name.replace(/ \(.*/, ''), x, y + 14, 17]); }
   }
   function pinShape(c, p, on) { // a place's pink pin or an event's own icon (src/ui/map-icons.js; a night event gets a dark ring and a moon), its tip at the origin
     if (p.kind === 'mine') { c.shadowColor = 'rgba(20,8,16,.35)'; c.shadowBlur = 4; c.shadowOffsetY = 2; drawIcon(c, 'waypoint', 0, -14, 13); c.shadowColor = 'transparent'; return; }   // the player's own: gold, a flag on it
@@ -414,7 +414,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       const x = sx(p.x), y = sy(p.z); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
       const c = getCar && getCar(), d = c ? Math.hypot(p.x - c.x, p.z - c.z) : 1e9, rr = 6 + 3.5 * clamp((500 - d) / 460, 0, 1);   // 6 px from 500 m out, 9.5 px inside 40 m (the lapa's own arrow stays visible through the ring)
       g.lineWidth = rr * 0.9 + 1; g.strokeStyle = '#0b0709'; g.beginPath(); g.arc(x, y, rr, 0, 7); g.stroke(); g.lineWidth = rr * 0.5 + 1; g.strokeStyle = '#00e1ff'; g.beginPath(); g.arc(x, y, rr, 0, 7); g.stroke();
-      g.textAlign = x > W - 120 ? 'right' : 'left'; text(String(p.name || '').slice(0, 16), x + (x > W - 120 ? -14 : 14), y, 13, 700, '#04566b'); g.textAlign = 'center';
+      g.textAlign = x > W - 120 ? 'right' : 'left'; text(String(p.name || '').slice(0, 16), x + (x > W - 120 ? -14 : 14), y, 16, 700, '#04566b'); g.textAlign = 'center';
     }
   }
   function drawCar() { // where the lapa is now (when the picker is opened from the side menu)
@@ -423,7 +423,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     g.save(); g.translate(x, y); g.rotate(-c.th + Math.PI);
     g.fillStyle = '#c41e2a'; g.strokeStyle = '#fff'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke(); g.restore();
-    text(L.you[li()], x, y + 20, 12, 700, '#8a1020');
+    text(L.you[li()], x, y + 22, 15, 700, '#8a1020');
   }
 
   // ---------- ready: coast, hillshade, roads and areas, the centro's footprints all built ----------
