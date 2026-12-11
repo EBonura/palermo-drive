@@ -8,6 +8,7 @@
 // The pads write into the same `keys` map as the keyboard. Camera, back on the road, swap vehicle and fullscreen are in the in-game
 // side menu (src/ui/ui.js), not on the screen. ?touch forces the touch UI on a desktop browser (for testing).
 import { T, onLang } from '../core/lang.js';   // one language at a time (src/core/lang.js)
+import { setupSwipeFull } from './swipe-full.js';   // an iPhone tab: one swipe up and the browser's bar goes
 const params = typeof location === 'object' ? new URLSearchParams(location.search) : new URLSearchParams();
 const coarse = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches ||
   (navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches));
@@ -88,8 +89,9 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   }
   // The title tap / Drive / Resume dispatch 'pd-gesture' inside the user's tap, which is the only
   // moment browsers allow fullscreen. Android: real fullscreen plus landscape lock. iPhone Safari has
-  // no fullscreen for pages, only "Add to Home Screen" (manifest + apple-mobile-web-app-capable),
-  // so iPhone users get a one-time hint instead.
+  // no fullscreen for pages: in a tab one swipe up sends the browser's bar away (src/ui/swipe-full.js), and
+  // "Add to Home Screen" (manifest + apple-mobile-web-app-capable) opens it with no bar at all, so iPhone
+  // users also get a one-time hint about that.
   const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
   const iOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   addEventListener('pd-gesture', () => {
@@ -203,6 +205,7 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     takeIn();
     rotate.hidden = false;
     lockPage();
+    setupSwipeFull();
     secondFingerClicks();
     addEventListener('pointerdown', onDown, { capture: true, passive: false });
     addEventListener('pointermove', onMove, { passive: false });

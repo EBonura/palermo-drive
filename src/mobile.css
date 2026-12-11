@@ -163,3 +163,20 @@ html.touch .pd-jump { display: none; }   /* the SALTA pad */
 /* with a controller in use the pads go (src/ui/gamepad.js), the buttons stay */
 html.touch.pd-gp .tc { display: block !important; }
 html.pd-gp .tc .tc-steer, html.pd-gp .tc .pad { display: none !important; }
+
+/* An iPhone tab held sideways (src/ui/swipe-full.js): the page is taller than the screen so that one swipe up scrolls it and the browser's bar slides away. Every layer of the
+   game is fixed over the page, so nothing moves; only the sheet lets a finger scroll. */
+html.pd-swipe, html.pd-swipe body { position: static; inset: auto; height: auto; overflow: visible; touch-action: pan-y; }
+html.pd-swipe body { min-height: 300vh; }
+html.pd-swipe body > :not(.swf) { touch-action: none; }
+.swf { position: fixed; inset: 0; z-index: 1002; display: flex; align-items: center; justify-content: center; touch-action: pan-y;
+  background: rgba(11, 7, 9, .86); color: #fff; font-family: system-ui, -apple-system, sans-serif; -webkit-user-select: none; user-select: none; }
+.swf[hidden] { display: none; }
+.swf-in { display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; text-align: center; }
+.swf-arrow { width: 44px; height: 58px; fill: none; stroke: #f5a9c9; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; animation: swf-up 1.2s ease-in-out infinite; }
+.swf-t { font-size: 26px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; text-shadow: 0 2px 0 #e8559a; }
+.swf-s { font-size: 15px; font-weight: 600; opacity: .85; }
+.swf-no { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); padding: 9px 14px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.45); background: rgba(11, 7, 9, .6); color: #fff; font: 600 13px/1 system-ui, -apple-system, sans-serif; touch-action: none; }
+@keyframes swf-up { 0% { transform: translateY(14px); opacity: 0; } 35% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .swf-arrow { animation: none; } }
