@@ -11,8 +11,8 @@ import * as THREE from 'three';
 import { garage } from '../garage/garage.js';
 import { FINE_PER_LEVEL } from '../progress/economy.js';
 import { onPress } from '../ui/press.js';
-import { dangerAt, areaId, covered, resetTrouble, trouble, gang } from '../city/danger.js';
-import { createDangerHud, popPips } from '../ui/danger-hud.js';   // the area, its diamonds and the gang row, above the police row in the same capsule
+import { dangerAt, covered } from '../city/danger.js';
+import { createDangerHud, popPips } from '../ui/danger-hud.js';   // the area and its level, above the police row in the same capsule
 import { vp } from '../core/viewport.js';
 import { zone } from '../ui/hud.js';
 import { li as langIdx } from '../core/lang.js';   // one language at a time (src/core/lang.js)
@@ -102,7 +102,7 @@ export function createPolice(env, T) {
     const lim = LIMIT[kind];
     if (lim) { if (time - (lastAt[kind] ?? -9) < lim) return; lastAt[kind] = time; }
     const was = level(), add = amt ?? GAIN[kind] ?? 0.3; calmT = 0;
-    try { dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind, amt: add } })); } catch (e) { /* no events */ }   // the neighbourhood score listens too (src/city/danger.js)
+    try { dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind, amt: add } })); } catch (e) { /* no events */ }
     heat = clamp(heat + add * HEAT_RATE, 0, 5);   // the level climbs slower than the chaos happens (the owner, 4 Nov); the neighbourhood score above still gets the full event
     if (kind === 'hitcop') heat = Math.max(heat, 1.6);
     if (kind === 'steal') heat = Math.max(heat, 2.6);   // a patrol's own car taken from under it (src/traffic/traffic.js takeVehicle): three sirens at least
@@ -146,94 +146,18 @@ export function createPolice(env, T) {
   function engageAmbient() {
     for (const v of vs) if (v.cop && !v.cop.pursue && !v.fly && hyp(v.x - car.x, v.z - car.z) < 120) engage(v);   // was 200 m: every patrol in the district joined at once
   }
-  function pursuers() { const out = []; for (const v of vs) if (v.cop && v.cop.pursue && !v.cop.mob) out.push(v); return out; }
+  function pursuers() { const out = []; for (const v of vs) if (v.cop && v.cop.pursue) out.push(v); return out; }
 
-  // ---------- the picciotti: the quarter's own chase, the twin of the police (the owner, 22 Nov 2026) ----------
-  // While a quarter hunts you (five eyes, src/city/danger.js) scooters with two picciotti come out of its side streets, faster than the police in their own streets, and box the
-  // lapa in; stopped among them for a moment, it is the fermo at once. They never leave their quarter: at its border they brake, shout and turn back. Sent flying, they count
-  // as no chaos. The police wait at the border of a quarter that hunts you (holdAtBorder below), so only one chase is ever on.
-  const MOB_N = [5, 5, 6, 7, 8], MOB_NAMES = ['vespa', 'vespaB'];
-  // what the picciotti shout once they have the lapa in sight (the owner's lines, 22 Nov 2026); [Palermitan, English]
-  const MOB_SAY = [['Fieimmati ca un ti fazzu niainti!', 'Stop, I won\'t do anything to you!'], ['Ooooou cucììììì!', 'Oiiii, cousin!'], ['Fieimmati cos’inutile!', 'Stop, you useless thing!']];
-  const mobSay = v => { const l = MOB_SAY[(Math.random() * MOB_SAY.length) | 0]; T.shoutAt(v, langIdx() ? l[1] : l[0]); };
-  // the mark over a picciotto: the eye of the quarter row in a red badge, seen through walls and stalls (as the other players' names are), so they never pass for traffic
-  const mobMark = (() => {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
-    g.fillStyle = '#ff4b3b'; g.beginPath(); g.arc(32, 32, 27, 0, Math.PI * 2); g.fill(); g.lineWidth = 5; g.strokeStyle = '#1a0b08'; g.stroke();
-    g.fillStyle = '#fff3e0'; g.beginPath(); g.moveTo(12, 32); g.quadraticCurveTo(32, 12, 52, 32); g.quadraticCurveTo(32, 52, 12, 32); g.fill();
-    g.fillStyle = '#1a0b08'; g.beginPath(); g.arc(32, 32, 7, 0, Math.PI * 2); g.fill();
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true, fog: false, toneMapped: false });
-    const pool = [0, 1, 2].map(() => { const sp = new THREE.Sprite(mat); sp.visible = false; sp.renderOrder = 60; sp.scale.set(0.9, 0.9, 1); env.scene?.add(sp); return sp; });
-    return { place(list) { pool.forEach((sp, i) => { const v = list[i]; sp.visible = !!v && !v.fly; if (sp.visible) { const bob = 0.12 * Math.sin(time * 5 + i); sp.position.set(v.x, T.groundY(v.x, v.z) + 2.6 + bob, v.z); sp.updateMatrixWorld(); /* its own matrix: the lean engine's scene walk skips what it does not expect to move */ } }); } };
-  })();
-  let mobArea = -1, nextMob = 0, caughtT = 0, huntT0 = 0;
-  const BOX_S = 3;   // seconds stopped among them before the fermo (the bar fills meanwhile)
-  const mobs = () => { const out = []; for (const v of vs) if (v.cop && v.cop.mob) out.push(v); return out; };
-  function mobLeave(v) { if (v.cop.off) T.ride(v); if (v.cop.mode === 'direct') toRoad(v); v.cop = null; v.boost = 1; v.drv = 0.9 + Math.random() * 0.15; }   // back to being a scooter in the traffic
-  function mobTick(dt, sp) {
-    const tr = trouble(), hunt = tr.stage >= 3 && busted <= 0 && !covered() ? tr.id : -1;
-    if (hunt !== mobArea) {   // the hunt ended (you got out, the fermo, a blessing) or another quarter took over: the ones still out go home
-      for (const v of mobs()) { mobLeave(v); if (hunt < 0) { v.honkAt = time; T.shoutAt(v); } }
-      dispatchEvent(new Event('pd-mob-home'));
-      mobArea = hunt; nextMob = time + 1.2; caughtT = 0; huntT0 = time; gang.box = 0; gang.close = false;
-    }
-    if (hunt < 0) return;
-    const ms = mobs(), want = Math.min(MOB_N[dangerAt(car.x, car.z) - 1] || 5, 2 + Math.floor((time - huntT0) / 5));   // two at once, one more every 5 s you stay, up to the quarter's cap (the owner, 22 Nov 2026: way more of them)
-    if (ms.length < want && time >= nextMob) {
-      const v = T.spawnWhere(MOB_NAMES[(Math.random() * 2) | 0], 22, 75, (x, z) => areaId(x, z) === hunt) || T.spawnWhere(MOB_NAMES[(Math.random() * 2) | 0], 22, 140, (x, z) => areaId(x, z) === hunt);   // close, out of view: they come out of the alleys round you
-      if (v) { v.cop = { id: ++copId, mob: true, area: hunt, bestT: time, pursue: true, mode: 'road', slot: 0, stuckT: 0, noLosT: 0, keep: true, tx: v.x, tz: v.z }; v.boost = 2.6; v.drv = 1.3; }
-      nextMob = time + 1.2;
-    }
-    let slot = 0, near = 0, close = false;
-    for (const v of ms) {
-      const c = v.cop, d = hyp(v.x - car.x, v.z - car.z);
-      if (v.fly) continue;
-      // you on foot (src/sciarra/brawl.js): the one who reaches you gets off and fights, and his scooter waits where he left it; back at the wheel, they are riders again
-      if (c.off) { if (!car.onFoot) { T.ride(v); c.off = false; c.bestT = time; } else { close = true; continue; } }
-      if (car.onFoot && d < 11 && los(v.x, v.z, car.x, car.z) && ms.filter(o => o.cop && o.cop.off).length < 4) {
-        const variant = T.unride(v);
-        if (variant !== null) { c.off = true; c.mode = 'direct'; v.v = 0; dispatchEvent(new CustomEvent('pd-mob-off', { detail: { x: v.x - Math.cos(v.h) * 0.7, z: v.z + Math.sin(v.h) * 0.7, variant } })); continue; }
-      }
-      c.los = d < 100 && los(v.x, v.z, car.x, car.z); c.noLosT = c.los ? 0 : c.noLosT + dt;
-      if (c.mode === 'road') {   // on the roads: heading away, or out of the quarter, turn round (as the police do)
-        c.awayT = d > (c.prevD ?? d) + 0.3 || areaId(v.x, v.z) !== c.area ? (c.awayT || 0) + dt : 0; c.prevD = d;
-        if (c.awayT > 1 && time > (c.uCool || 0)) { c.awayT = 0; c.uCool = time + 4; T.uturn(v); }
-      }
-      if (d < (c.best ?? 1e9) - 3) { c.best = d; c.bestT = time; }   // getting nowhere (a dead end, a crowd, a jam): out of view it goes, and a new one comes
-      else if (time - (c.bestT ?? time) > 5 && d > 15 && !T.inView(v.x, 1, v.z, 4)) { T.removeVehicle(v); nextMob = Math.min(nextMob, time + 0.5); continue; }
-      if (c.los && time > (c.sayAt || 0) && d < 45) { c.sayAt = time + 4 + Math.random() * 3; mobSay(v); }   // in sight: they shout at you, now and then
-      if (c.mode === 'road' && (d < 55 || (d < 90 && c.los)) && (c.los || time > (c.directCool || 0))) { c.mode = 'direct'; c.stuckT = 0; }   // they know the alleys: straight at the lapa, also round a corner
-      else if (c.mode === 'direct' && (d > 100 || (c.noLosT > 2.5 && d > 25) || c.stuckT > 3)) { toRoad(v); c.directCool = time + 3; }
-      if (c.mode === 'direct') c.slot = slot++;
-      if (d < 4 || (d < 8 && c.los)) near++;   // touching, or right by the lapa and in sight: not through a wall from the next alley
-      if (d < 18) close = true;
-    }
-    // boxed in: stopped (or crawling) with picciotti right by the lapa for a moment
-    if (car.onFoot) { caughtT = 0; return; }   // on foot it is the slapping that counts (src/sciarra/brawl.js writes the gang's bar)
-    if (near > 0 && sp < 3 && !(car.agl > 3)) { caughtT += dt * (near >= 2 ? 1.5 : 1); /* two or more on you: 2 s instead of 3 */ if (caughtT >= BOX_S) { caughtT = 0; dispatchEvent(new Event('pd-gang-catch')); } }
-    else caughtT = Math.max(0, caughtT - dt * 0.7);
-    gang.box = Math.min(1, caughtT / BOX_S); gang.close = close;
-  }
-  // the police do not go into a quarter that is hunting you: they stop at its border and wait, and pick you up again when you come out
-  function holdAtBorder(v, nx, nz) { return mobArea >= 0 && areaId(nx, nz) === mobArea; }
   // and no car or scooter drives into the sea (a lapa on floats does, and the canotti, src/police/police-canotti.js, go after it): a step onto water is refused as a border is, unless it
   // is already on water (a quay, a bridge) and the step does not take it deeper
   function holdAtSea(v, nx, nz) { return onWater(nx, nz) && (!onWater(v.x, v.z) || sea.shoreAt(nx, nz) >= sea.shoreAt(v.x, v.z)); }
 
   // Off-graph "box in" driving, 30 Hz from traffic.integrate. Targets a slot around the player; never rams at speed.
-  function mobTarget(c) {   // the picciotti: one cuts in ahead, the others ride at the lapa's flanks, closer than the police
-    const sp = hyp(car.vx, car.vz), fx = sp > 2 ? car.vx / sp : Math.sin(car.th), fz = sp > 2 ? car.vz / sp : Math.cos(car.th), rx = -fz, rz = fx, lead = clamp(sp * 0.7, 0, 14);
-    const k = c.slot % 4, side = k === 1 ? 1 : -1;
-    if (k === 0) { c.tx = car.x + fx * (3 + lead * 0.4); c.tz = car.z + fz * (3 + lead * 0.4); }   // cuts in right in front
-    else if (k === 3) { c.tx = car.x + fx * 0.5; c.tz = car.z + fz * 0.5; }   // rams the lapa: they are heavier than it (src/traffic/traffic.js collidePlayer), so it gets shoved
-    else { c.tx = car.x + rx * side * 1.6 + fx * (0.3 + lead * 0.25); c.tz = car.z + rz * side * 1.6 + fz * (0.3 + lead * 0.25); }   // tight at its sides
-  }
   function slotTarget(c) {
     const sp = hyp(car.vx, car.vz), fx = sp > 2 ? car.vx / sp : Math.sin(car.th), fz = sp > 2 ? car.vz / sp : Math.cos(car.th), rx = -fz, rz = fx;
     const lead = clamp(sp * 0.9, 0, 18);
     switch (c.slot % 5) {
-      case 0: c.tx = car.x + fx * (5 + lead * 0.5); c.tz = car.z + fz * (5 + lead * 0.5); break;   // closer than before (22 Nov 2026: the police box you in as the picciotti do)
+      case 0: c.tx = car.x + fx * (5 + lead * 0.5); c.tz = car.z + fz * (5 + lead * 0.5); break;   // closer than before (22 Nov 2026: the police box you in)
       case 1: c.tx = car.x + rx * 2.6 + fx * (0.8 + lead * 0.3); c.tz = car.z + rz * 2.6 + fz * (0.8 + lead * 0.3); break;
       case 2: c.tx = car.x - rx * 2.6 + fx * (0.8 + lead * 0.3); c.tz = car.z - rz * 2.6 + fz * (0.8 + lead * 0.3); break;
       case 3: c.tx = car.x - fx * 4.6; c.tz = car.z - fz * 4.6; break;
@@ -243,19 +167,18 @@ export function createPolice(env, T) {
   function drive(v, dt) {
     const c = v.cop, ty = v.ty;
     if (v.fly) { T.stepFly(v, dt); return; }
-    if (c.off) { v.v = 0; v.ex = v.ez = 0; v.stuck = 0; return; }   // left standing: its rider is busy
-    if (c.mob) mobTarget(c); else slotTarget(c);
+    slotTarget(c);
     const dx = c.tx - v.x, dz = c.tz - v.z, d = hyp(dx, dz);
     const err = wrapPi(Math.atan2(dx, dz) - v.h), maxYaw = Math.max(v.v, 1.6) / ty.rmin;
     v.yaw = clamp(err * 3.2, -maxYaw, maxYaw); v.h += v.yaw * dt;
     const psp = hyp(car.vx, car.vz), pd = hyp(car.x - v.x, car.z - v.z);
-    let vd = Math.min(d * 1.1, c.mob ? Math.max(22, psp + 8) : ty.copV);
+    let vd = Math.min(d * 1.1, ty.copV);
     if (Math.abs(err) > 1.0) vd *= 0.5;
-    if (pd < 14) vd = Math.min(vd, psp + (c.mob ? 7 : 5.5));     // close in gently: ramming the lapa at speed just yeets the police car (the picciotti push a little harder)
+    if (pd < 14) vd = Math.min(vd, psp + 5.5);     // close in gently: ramming the lapa at speed just yeets the police car
     v.v += clamp(vd - v.v, -9 * dt, 4.5 * dt);
     if (v.stopT > 0) { v.stopT = Math.max(0, v.stopT - dt); v.v *= 0.9; }
     const nx = v.x + (Math.sin(v.h) * v.v + v.ex) * dt, nz = v.z + (Math.cos(v.h) * v.v + v.ez) * dt;
-    if ((c.mob ? areaId(nx, nz) !== c.area : holdAtBorder(v, nx, nz)) || holdAtSea(v, nx, nz)) { v.v *= 0.6; v.ex *= 0.5; v.ez *= 0.5; c.stuckT = 0; }   // the border: the picciotti stay in, the police stay out; the shore: they stop
+    if (holdAtSea(v, nx, nz)) { v.v *= 0.6; v.ex *= 0.5; v.ez *= 0.5; c.stuckT = 0; }   // the shore: they stop
     else { v.x = nx; v.z = nz; }
     const damp = Math.exp(-4 * dt); v.ex *= damp; v.ez *= damp;
     for (const o of vs) { // keep clear of the rest of the traffic
@@ -276,7 +199,7 @@ export function createPolice(env, T) {
   // ---------- HUD ----------
   const css = document.createElement('style');
   css.textContent = `
-  /* the police line is a part of the map capsule, src/ui.css, under the area, its diamonds and the gang row (src/ui/danger-hud.js) */
+  /* the police line is a part of the map capsule, src/ui.css, under the area and its level (src/ui/danger-hud.js) */
   #pd-wanted { display: none; pointer-events: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 6px; margin-top: 5px;
     font-family: 'Racing Sans One','Barlow Condensed',Impact,sans-serif; color: #fff; }   /* the police line stands in the words column, right under the area and its diamonds, which it lines up with */
   #pd-wanted.on { display: flex; }
@@ -315,7 +238,7 @@ export function createPolice(env, T) {
   const hud = document.createElement('div');
   hud.id = 'pd-wanted';
   hud.innerHTML = `<div class="pw-l"><svg class="pw-ico" viewBox="0 0 24 24"><g class="d"><path class="b1" d="M5 18a7 7 0 0 1 7-9v9z" fill="#f08cb4"/><path class="b2" d="M19 18a7 7 0 0 0-7-9v9z" fill="#1a1114"/></g><rect x="3" y="18" width="18" height="3" rx="1" fill="#e8559a"/><path d="M12 2v3M4.5 5.5l2 2M19.5 5.5l-2 2" stroke="#f5a9c9" stroke-width="1.6" stroke-linecap="round"/></svg><div class="pw-t"></div></div><div class="pw-pips"><i></i><i></i><i></i><i></i><i></i></div><div class="pw-bar"><b></b></div>`;
-  // the map capsule (src/ui.css, #pd-card): the area and its danger and the gang row (src/ui/danger-hud.js) always in the words column (#pd-info), the police line across its bottom only when the police care
+  // the map capsule (src/ui.css, #pd-card): the area and its danger (src/ui/danger-hud.js) always in the words column (#pd-info), the police line across its bottom only when the police care
   const dangerHud = createDangerHud(car);
   document.getElementById('pd-info').append(...dangerHud.els, hud);
   // the words of the police line: the one place to change them
@@ -388,7 +311,7 @@ export function createPolice(env, T) {
   }
 
   // ---------- roadblocks (four and five sirens) ----------
-  // Two cars parked across the road some 70-120 m ahead of where the lapa is going, out of view; they stand there (left standing, like a picciotto's scooter) and go once the lapa
+  // Two cars parked across the road some 70-120 m ahead of where the lapa is going, out of view; they stand there and go once the lapa
   // is far past them, out of view, or the heat is gone. One at a time at four sirens, two at five.
   const blocks = []; let blockT = 3;
   function roadblocks(dt, lv) {
@@ -414,7 +337,6 @@ export function createPolice(env, T) {
   // ---------- per frame ----------
   function tick(dt) {
     const lv = level(), sp = hyp(car.vx, car.vz);
-    mobTick(dt, sp);
     // chaos that comes from driving rather than from a single hit
     if (sp > 6.5 && peds && busted <= 0 && grace <= 0 && !(car.agl > 3)) {   // (not up in the air: wings, src/player/vehicle-air.js)
       if (peds.near(car.x, car.z, 11) >= 5) chaos('market', 0.45 * dt);   // a quarter of what it was (22 Nov 2026): a few seconds on a pavement filled the sirens
@@ -438,11 +360,10 @@ export function createPolice(env, T) {
     if (heli.look()) any = true;   // so does the helicopter, from up there
     seen = any;
     if (any) spotted();
-    if (mobArea >= 0) for (const v of ps) if (!v.fly && areaId(v.x, v.z) === mobArea) v.stopT = Math.max(v.stopT || 0, 0.4);   // inside the quarter that hunts you: the police stand and wait
     calmT += dt;
     if (heat > 0 && level() === 0 && !armed) { if (calmT > LET_GO_AFTER) heat = Math.max(0, heat - dt * LET_GO); for (const v of ps) disengage(v); }   // the small offence fades: no 'SEMINATI!', nobody chased you
     else if (heat > 0) {
-      if (seen) { unseenT = 0; armed = true; } else if (mobArea >= 0) { /* the police wait at the border: the heat waits with them */ } else { unseenT += dt; if (unseenT > HIDE_S && (armed || time > startT + 15)) heat -= dt * COOL_RATE; } // cops that never found you let the heat go too
+      if (seen) { unseenT = 0; armed = true; } else { unseenT += dt; if (unseenT > HIDE_S && (armed || time > startT + 15)) heat -= dt * COOL_RATE; } // cops that never found you let the heat go too
       if (heat <= 0) { const chased = armed; heat = 0; armed = false; toastT = 2.6; dispatchEvent(new CustomEvent('pd-escaped', { detail: { chased } }));   // chased: a patrol had you in sight at some point (src/progress/goals.js pays Seminati only then)
         sfx('cool'); for (const v of ps) disengage(v); }
     }
@@ -464,7 +385,7 @@ export function createPolice(env, T) {
       if ((n > 0 && sp < 3.5 && !(car.agl > 3)) || air) { bustT += dt * (1 + 0.4 * Math.max(0, n - 1)); if (bustT >= (air ? 3 : 2.2)) bust(); } else bustT = Math.max(0, bustT - dt * 0.5);
     }
     // reinforcements: who comes is set by the level (ESCALATION); the first kind short of its number is sent, one every 2.2 s
-    if (lv > 0 && (seen || unseenT <= HIDE_S || (!armed && time < startT + 15)) && mobArea < 0 && !canotti.active() && time >= startT && time >= nextSpawn) {   // once they have lost you no new cars come
+    if (lv > 0 && (seen || unseenT <= HIDE_S || (!armed && time < startT + 15)) && !canotti.active() && time >= startT && time >= nextSpawn) {   // once they have lost you no new cars come
       const want = ESCALATION[lv - 1], have = { moped: 0, scooter: 0, lapino: 0, car: 0 };
       for (const v of ps) have[kindOf(v)]++;
       const kind = ['car', 'scooter', 'lapino', 'moped'].find(k => have[k] < (want[k] || 0));
@@ -494,7 +415,6 @@ export function createPolice(env, T) {
     const pulse = night ? 1 : 0.65, size = night ? 2.6 : 1.9;
     for (const v of vs) {
       const c = v.cop; if (!c || !(c.pursue || c.block)) continue;   // (a roadblock flashes too)
-      if (c.mob) { if (!v.fly) { const y = T.groundY(v.x, v.z) + 2.05, k = 0.6 + 0.4 * Math.sin(time * 9 + c.id); fx.add(v.x, y, v.z, 1, 0.42, 0.08, size * 0.7 * k); } continue; }   // a picciotto: an amber glow over his head, so they read in the traffic
       const lb = LB[v.ty.model]; if (!lb) continue;
       const ph = Math.floor((time * 6 + c.id * 0.37) % 2) === 0, sn = Math.sin(v.h), cs = Math.cos(v.h), y = T.groundY(v.x, v.z) + lb[1] + (v.fly ? v.fly.y : 0);
       if (v.fly) continue;
@@ -508,12 +428,11 @@ export function createPolice(env, T) {
   // an on-foot job is on (src/jobs/job-civic.js 'pd-police-quiet' { on }): no chase while it runs, it would only confuse (the owner, 6 Dec 2026)
   let quiet = false;
   addEventListener('pd-police-quiet', e => { quiet = !!e.detail?.on; if (quiet) { heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0; toastT = 0; for (const v of pursuers()) disengage(v); } });
-  addEventListener('pd-blessed', () => { heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0; toastT = 0; grace = Math.max(grace, 5); for (const v of pursuers()) disengage(v); resetTrouble(); });
+  addEventListener('pd-blessed', () => { heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0; toastT = 0; grace = Math.max(grace, 5); for (const v of pursuers()) disengage(v); });
 
   function update(dt, fx) {
     time += dt;
     // back on the menu the chase is over: no wanted line and no siren behind the title screen, and nothing waiting on the next drive
-    if (document.documentElement.classList.contains('pd-title')) resetTrouble();   // and no neighbourhood score either
     if (heat > 0 && document.documentElement.classList.contains('pd-title')) { heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0; toastT = 0; for (const v of pursuers()) disengage(v); }
     if (toastT > 0) toastT -= dt;
     if (busted > 0) { busted -= dt; if (busted <= 0) shut(); }
@@ -524,14 +443,13 @@ export function createPolice(env, T) {
     // siren: the nearest chasing car sets the volume and the pan
     let near = 1e9, pan = 0;
     if (heat > 0) for (const v of vs) {
-      if (!v.cop || !v.cop.pursue || v.cop.mob || v.fly) continue;
+      if (!v.cop || !v.cop.pursue || v.fly) continue;
       const d = hyp(v.x - camera.position.x, v.z - camera.position.z);
       if (d < near) { near = d; const rx = Math.cos(camera.rotation.y), rz = -Math.sin(camera.rotation.y); pan = ((v.x - camera.position.x) * rx + (v.z - camera.position.z) * rz) / (d + 8); }
     }
     sirenUpdate(near, pan);
-    mobMark.place(mobs());
-    canotti.update(dt, level(), mobArea >= 0 || busted > 0 || time < startT);
-    heli.update(dt, level(), mobArea >= 0 || busted > 0);
+    canotti.update(dt, level(), busted > 0 || time < startT);
+    heli.update(dt, level(), busted > 0);
     glow(fx);
     canotti.glow(fx, night, time);
     heli.glow(fx, night, time);
@@ -540,7 +458,7 @@ export function createPolice(env, T) {
   // the lapa is frozen while the busted card is up (120 Hz hook from traffic.collidePlayer)
   function collide(pc) { if (busted > 0) { pc.vx = pc.vz = pc.w = pc.vf = 0; } }
 
-  if (location.search.includes('debug')) window.pdPolice = { stat, vs, chaos, level, mobs, canotti, heli, heat: () => heat, T, blocks, dbg: () => ({ time, startT, nextSpawn, seen, unseenT, armed, mobArea, boats: canotti.active() }) };   // test hook
+  if (location.search.includes('debug')) window.pdPolice = { stat, vs, chaos, level, canotti, heli, heat: () => heat, T, blocks, dbg: () => ({ time, startT, nextSpawn, seen, unseenT, armed, boats: canotti.active() }) };   // test hook
   return {
     update, drive, chaos, aim: () => last, collide, isCop, makeCop, engage,
     stat, heat: () => heat, level, isNight: () => night,
