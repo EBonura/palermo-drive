@@ -29,7 +29,7 @@ export function createRivalSprite({ scene, camera, look, onReady }) {
     root.visible = true; root.position.set(c.x, c.y + (c.lift || 0), c.z);
     const a = Math.atan2(camera.position.x - c.x, camera.position.z - c.z), rel = Math.atan2(Math.sin(a - c.th), Math.cos(a - c.th));
     root.rotation.y = a; mesh.rotation.z = c.roll || 0;   // the picture faces the camera; which side of the person it shows follows the way they face
-    let dir = 1, fl = false; if (Math.abs(rel) < Math.PI / 4) dir = 0; else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2; else fl = rel > 0;
+    let dir = 1, fl = false; if (Math.abs(rel) < Math.PI / 4) dir = 0; else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2; else fl = rel < 0;   // the side cell looks to the left of the picture: seen from their right (rel < 0) it is mirrored
     const k = step >= 0 ? 3 + (step & 3) * 3 + dir : dir;
     if (k !== cell || fl !== flip) { const u0 = k / CELLS, u1 = (k + 1) / CELLS, l = fl ? u1 : u0, r = fl ? u0 : u1; uv.setXY(0, l, 1); uv.setXY(1, r, 1); uv.setXY(2, l, 0); uv.setXY(3, r, 0); uv.needsUpdate = true; cell = k; flip = fl; }
   }
