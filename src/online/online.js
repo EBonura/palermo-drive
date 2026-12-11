@@ -180,21 +180,22 @@ export function createOnline(env) {
     const now = performance.now(); if (!ready || !car.onFoot) return null;
     let best = null, id = 0, bd = slapWire.REACH;
     for (const [handle, rem] of rm.remotes) {
-      const q = rem.pose; if (!q || rem.type !== 'foot' || !rem.shown || rem.far || rem.away) continue;
-      const dx = q.x - car.x, dz = q.z - car.z, d = Math.hypot(dx, dz);
+      const q = rem.pose; if (!q || !rem.shown || rem.far || rem.away) continue;
+      const dx = q.x - car.x, dz = q.z - car.z, d = Math.hypot(dx, dz) - (rem.type === 'foot' ? 0 : slapWire.CAR_HALF);   // a car is hit on its side, not its middle
       if (d < bd && dx * fx + dz * fz > 0) { bd = d; best = rem; id = handle; }
     }
     if (!best) return null;
     if (now - slapSent >= slapWire.TX_GAP_MS) {
-      const a = Math.atan2(best.pose.x - car.x, best.pose.z - car.z) + 0.8;   // off the way the hand goes, as the street's people fly
+      const a = Math.atan2(best.pose.x - car.x, best.pose.z - car.z) + (best.type === 'foot' ? 0.8 : 0);   // off the way the hand goes, as the street's people fly; a car just takes the push
       if (others.has(id) && tx(toFrame(id, slapWire.packSlap(Math.sin(a), Math.cos(a))))) slapSent = now;
     }
-    return { x: best.model.root.position.x, y: best.model.root.position.y + 1.25, z: best.model.root.position.z };
+    const hy = best.type === 'foot' ? 1.25 : 0.9, to = best.model.root.position, k = best.type === 'foot' ? 0 : slapWire.CAR_HALF / (Math.hypot(to.x - car.x, to.z - car.z) || 1);
+    return { x: to.x + (car.x - to.x) * k, y: to.y + hy, z: to.z + (car.z - to.z) * k };
   }
   // somebody's slap on me: believed only from a player drawn close, one at a time
   function onSlap(p, b, now) {
     const s = slapWire.readSlap(b), rem = rm.remotes.get(p.handle), q = rem?.pose;
-    if (!s || !q || rem.type !== 'foot' || !car.onFoot || game.state !== 'play' || now - slapGot < slapWire.RX_GAP_MS || Math.hypot(q.x - car.x, q.z - car.z) > slapWire.RX_MAX_DIST) { stats.rxDropped++; return; }
+    if (!s || !q || rem.type !== 'foot' || game.state !== 'play' || now - slapGot < slapWire.RX_GAP_MS || Math.hypot(q.x - car.x, q.z - car.z) > (car.onFoot ? slapWire.RX_MAX_DIST : slapWire.RX_MAX_DIST_CAR)) { stats.rxDropped++; return; }
     slapGot = now; env.slapped?.(s.nx, s.nz);
   }
   // The relay thins what it forwards by the distance between each receiver and us, so the pace we need is the nearest receiver's. We know only our own set, the players the relay sends us,

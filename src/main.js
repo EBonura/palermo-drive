@@ -746,6 +746,10 @@ const SHOVE = 0.9;   // seconds
 let shove = null;
 const shoved = () => shove && shove.t > 0 ? { vx: shove.nx * 6 * shove.t / SHOVE, vz: shove.nz * 6 * shove.t / SHOVE, lean: Math.sin((1 - shove.t / SHOVE) * Math.PI) * 1.0 * Math.sign(shove.nx || 1) } : null;
 function slappedBy(nx, nz) {
+  if (!onFoot) {   // a driver slapped from the street: the car is shoved aside and rocks, no more (the owner, 11 Dec 2026: slap other players' cars)
+    car.vx += nx * 2.2; car.vz += nz * 2.2; car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th); car.roll = (car.roll || 0) + 0.12 * Math.sign(nx * Math.cos(car.th) - nz * Math.sin(car.th) || 1);
+    sfx('slap', 1); vehicle.camFx?.({ trauma: 0.4 }); return;
+  }
   shove = { nx, nz, t: SHOVE }; if (footJump < 0.02) footJumpV = 4.2;
   sfx('slap', 1); vehicle.camFx?.({ trauma: 0.5 });
 }

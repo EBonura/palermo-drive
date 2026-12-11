@@ -246,3 +246,5 @@ The pair above, on the relay of protocol 3 with the page of this branch (real pa
 ## In a menu
 
 A player in the pause menu, the Garage or behind the turn-your-phone card sends a parked state (speed 0, where they were) every 4 s (14 s with nobody holding them), with curvature 32767, which no driving player sends. Receivers keep them on the street and the maps, with a menu badge over the name, and cannot bump or slap them. The relay passes it through unchanged. With the page in sight this lasts 10 minutes, then the 30 s idle rule drops the connection; a hidden page gets only the 30 s.
+
+A slap also lands on another player's car (within about 3.5 m of the car's middle, 6 m believed on the receiving side): same 3 byte frame, the driver's car is shoved 2.2 m/s along the way of the slap and rocks. No change to the bytes.
