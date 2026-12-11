@@ -52,7 +52,7 @@ export const SECRETS = [
     note: ['Rintra a màchina c’era na nonna.', 'There was a nonna in the car.'],
     on: { event: 'pd-pellegrino-knock', when: d => d.nonna } },
   { id: 'quaitteri-rispetta', title: ['U quaitteri ti rispiatta', 'The Quarter Respects You'],
-    note: ['Ti fìciru u fiermu e a Sciarra a vincisti tu.', 'They stopped you and you won the Sciarra.'],   // DRAFT for the owner
+    note: ['Ti fìciru u fiaimmu e a Sciarra a vincisti tu.', 'They stopped you and you won the Sciarra.'],   // DRAFT for the owner
     on: { event: 'pd-fermo-won' } },                                                                // src/sciarra/sfida.js
 ];
 

@@ -61,7 +61,7 @@ export const GOALS = [
   g('malu', 'civ-monopattino', 'Fermata obbligatoria', 'Compulsory stop', 'Un monopattinu supra u marciapiede.', 'A scooter on the pavement.', 5, 1, count('civ:monopattino'), null),
   g('malu', 'civ-10', 'Senzu cìvicu', 'Civic duty', 'Metti a postu 10 maleducati.', 'Put 10 rude people right.', 40, 10, count('civic'), null),
   g('malu', 'civ-quaittiari', 'Senzu cìvicu ovunqui', 'Civic duty everywhere', 'Nta cincu quaittiari riversi.', 'In five different quarters.', 50, 5, setSize('civq'), null),
-  g('malu', 'gang', 'U quaitteri ti rispetta', 'The quarter respects you', 'Ti fannu u fiermu e a Sciarra a vinci tu.', 'They stop you and you win the Sciarra.', 15, 1, count('beaten'), null),
+  g('malu', 'gang', 'U quaitteri ti rispetta', 'The quarter respects you', 'Ti fannu u fiaimmu e a Sciarra a vinci tu.', 'They stop you and you win the Sciarra.', 15, 1, count('beaten'), null),
   g('malu', 'knock', 'U guastafesti', 'The spoilsport', 'Ri notti, supra u Munti Pillirinu.', 'At night, up on Monte Pellegrino.', 30, 5, count('knock'), { at: [[38.157, 13.352]], night: true }),
   g('malu', 'penna', 'Sienza penna', 'No pen', 'Scappa ri Fratelli La Penna.', 'Get away from the La Penna brothers.', 10, 1, c => Math.min(1, keys(c.ev.done, 'penna:')), kind('penna')),
 
