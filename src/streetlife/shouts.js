@@ -162,10 +162,17 @@ export function createShouts(camera, blocked = () => false) {   // blocked(): a 
 
   // The HUD's boxes, read four times a second: a balloon that would touch one is not drawn while it does (the owner, 5 December 2026: no balloon over the HUD, ever)
   const HUD_SEL = '.pd-bar, .tc .pad, .tc .tp, #hud .hz-status > *, #hud .hz-top > div > *, #pd-card, #hud .hz-social > *, #hud .hz-act > *, #hud .hz-gauges > *';
-  let boxes = [], boxT = 1, hudT = 9;   // the HUD's own boxes are read twice a second (about 25 getBoundingClientRect on a page whose layout the balloons' own styles keep dirty: 50 ms at a 4x CPU slowdown); each balloon's box ten times a second
+  let boxes = [], boxT = 1, hudT = 9, settle = 0, hudWatch = null;   // the HUD's boxes are read when the HUD changed (its parts' attributes or children, the window's size), twice more for the 0.7 s its transitions take, and once in 3 s as a safety: each read is a forced layout of a page the balloons' own styles keep dirty (about 25 getBoundingClientRect, 50 ms at a 4x CPU slowdown, twice a second before)
   function readBoxes() {
     boxes = [];
     for (const e of document.querySelectorAll(HUD_SEL)) { const r = e.getBoundingClientRect(); if (r.width > 1 && r.height > 1) boxes.push(r); }
+    if (!hudWatch && typeof MutationObserver !== 'undefined') {
+      const mark = () => { if (!settle) settle = 7; };
+      hudWatch = new MutationObserver(mark); addEventListener('resize', mark); addEventListener('orientationchange', mark);
+      const opts = { attributes: true, childList: true, subtree: true, attributeFilter: ['class', 'style', 'hidden'] };
+      for (const e of document.querySelectorAll('#hud, #pd-card, .pd-bar, .tc')) if (!layer.contains(e)) hudWatch.observe(e, opts);
+      hudWatch.observe(document.body, { childList: true });
+    }
   }
   const overHud = (l, t, r, b) => boxes.some(q => l < q.right + 4 && r > q.left - 4 && t < q.bottom + 4 && b > q.top - 4);
   function update(dt) {
@@ -173,7 +180,7 @@ export function createShouts(camera, blocked = () => false) {   // blocked(): a 
     clock += dt;
     const w = vp.w, h = vp.h;
     // ten times a second: the HUD's boxes, and each balloon's real box on the screen (scale and tilt included) against them
-    if (live.length && (boxT += dt) > 0.1) { boxT = 0; if ((hudT += 0.1) >= 0.5 || !boxes.length) { hudT = 0; readBoxes(); } for (const s of live) { if (s.behind || !s.tf) continue; const r = s.el.getBoundingClientRect(); s.hid = r.width > 0 && overHud(r.left, r.top, r.right, r.bottom); } }
+    if (live.length && (boxT += dt) > 0.1) { boxT = 0; hudT += 0.1; if (!boxes.length || hudT >= 3) { hudT = 0; readBoxes(); } else if (settle && (--settle === 6 || settle === 0)) { hudT = 0; readBoxes(); } }   // (the balloons' own boxes are worked out below from what is projected, not read back from the page)
     for (let i = live.length - 1; i >= 0; i--) {
       const s = live[i];
       s.t += dt;
@@ -194,7 +201,11 @@ export function createShouts(camera, blocked = () => false) {   // blocked(): a 
       const ox = s.side * 18, ax = s.side < 0 ? -100 : 0;
       // it stays on the screen, and on a desktop out of the map's column on the right (a phone's column ends in the top band)
       const sw = s.w * (s.crowd ? 1 : SIZE), sh = s.h * (s.crowd ? 1 : SIZE), bx = s.side < 0 ? Math.max(8 + sw, x + ox) : Math.min(w - 8 - sw - (h >= 520 && y - sh < 340 ? 222 : 0), x + ox);
-      const bl = s.side < 0 ? bx - sw : bx, hid = s.hid || overHud(bl, y - sh, bl + sw, y);
+      const bl = s.side < 0 ? bx - sw : bx, kk = (0.6 + 0.4 * pop) * (s.crowd ? 1 : SIZE);
+      if (s.tilt === undefined) s.tilt = parseFloat(s.el.style.getPropertyValue('--tilt')) * Math.PI / 180 || 0;
+      // the box the page draws (the element's own size, turned by its tilt and scaled about its centre, standing on (bx, y)): what getBoundingClientRect said ten times a second, without the forced layout
+      const cx = bx + (ax / 100) * s.w + s.w / 2, cy = y - s.h / 2, hw = kk * s.w / 2, hh = kk * s.h / 2, ca = Math.abs(Math.cos(s.tilt)), sa = Math.abs(Math.sin(s.tilt)), ex = ca * hw + sa * hh, ey = sa * hw + ca * hh;
+      const hid = overHud(cx - ex, cy - ey, cx + ex, cy + ey) || overHud(bl, y - sh, bl + sw, y);
       const tf = `translate(${bx.toFixed(0)}px, ${y.toFixed(0)}px) translate(${ax}%, -100%) rotate(var(--tilt)) scale(${((0.6 + 0.4 * pop) * (s.crowd ? 1 : SIZE)).toFixed(2)})`, op = hid ? '0.00' : (fade * (1 - SEE)).toFixed(2);
       if (tf !== s.tf) s.el.style.transform = s.tf = tf;
       if (op !== s.op) s.el.style.opacity = s.op = op;
