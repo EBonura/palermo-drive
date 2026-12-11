@@ -132,22 +132,22 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
    anything else there would replay the entrance when it ends. Springs for size, hard steps for colour; no glow. */
 .sf-root { --sp: cubic-bezier(.3, 1.45, .5, 1); --out: cubic-bezier(.2, .8, .2, 1); }
 /* the roll (the owner, 11 Dec 2026: the moves "rolling out from the left side of where the player is towards the right when they appear, and rolling in when a move
-   is selected"): each banner is unrolled from its left end, the player's side, to its right, a pink roll running along its edge as it opens, one banner after the
-   other; they roll back up to the left the same way. The picked one punches forward, throws three echoes of its shape outward (JS: echo()), and rolls up last.
+   is selected"): each banner is unrolled from its left end, the player's side, to its right, overshooting a little and settling, its words sliding in just behind the edge, one
+   banner after the other (no bar on the edge: he did not like the pink line); they roll back up to the left the same way. The picked one punches forward, throws three echoes of its shape outward (JS: echo()), and rolls up last.
    The clip is the banner's own box, a little taller and wider than it, so its slanted shadow is unrolled with it. */
-.sf-card .roll { position: absolute; z-index: 3; left: 0; top: 4%; bottom: 4%; width: calc(10 * var(--u)); margin-left: calc(-5 * var(--u)); background: var(--pk); border: calc(2 * var(--u)) solid var(--ink); border-radius: calc(5 * var(--u)); box-sizing: border-box; opacity: 0; pointer-events: none; }
-.sf-card:nth-child(1) { --dl: 0s; --dr: .09s; } .sf-card:nth-child(2) { --dl: .05s; --dr: .06s; } .sf-card:nth-child(3) { --dl: .1s; --dr: .03s; } .sf-card:nth-child(4) { --dl: .15s; --dr: 0s; }
-@keyframes sf-cardin { from { clip-path: inset(-40% 100% -40% -4%); translate: calc(-10 * var(--u)) 0; } to { clip-path: inset(-40% -14% -40% -4%); } }
-@keyframes sf-rollin { from { left: 0; opacity: 1; } 85% { opacity: 1; } to { left: 100%; opacity: 0; } }
-.sf-fan.in .sf-card { animation: sf-cardin .36s cubic-bezier(.3, .7, .3, 1) var(--dl) backwards; }
-.sf-fan.in .sf-card .roll { animation: sf-rollin .36s cubic-bezier(.3, .7, .3, 1) var(--dl) backwards; }
-:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card { animation: sf-cardout .24s cubic-bezier(.5, 0, .8, .5) var(--dr) forwards; }
-:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card .roll { animation: sf-rollout .24s cubic-bezier(.5, 0, .8, .5) var(--dr) both; }
-:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card.picked { animation: sf-cardgo .66s var(--out) forwards; }
-:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card.picked .roll { animation: sf-rollout .2s cubic-bezier(.5, 0, .8, .5) .46s both; }
-@keyframes sf-cardout { from { clip-path: inset(-40% -14% -40% -4%); } to { clip-path: inset(-40% 100% -40% -4%); translate: calc(-10 * var(--u)) 0; } }
-@keyframes sf-rollout { from { left: 100%; opacity: 1; } 90% { opacity: 1; } to { left: 0; opacity: 0; } }
-@keyframes sf-cardgo { 0% { clip-path: inset(-40% -14% -40% -4%); } 14% { translate: calc(40 * var(--u)) 0; scale: 1.2; } 24%, 70% { translate: calc(30 * var(--u)) 0; scale: 1.1; clip-path: inset(-40% -14% -40% -4%); } to { translate: calc(30 * var(--u)) 0; scale: 1.1; clip-path: inset(-40% 100% -40% -4%); } }
+.sf-card:nth-child(1) { --dl: 0s; --dr: .075s; } .sf-card:nth-child(2) { --dl: .045s; --dr: .05s; } .sf-card:nth-child(3) { --dl: .09s; --dr: .025s; } .sf-card:nth-child(4) { --dl: .135s; --dr: 0s; }
+.sf-root { --shut: polygon(-6% -40%, -2% -40%, -10% 140%, -6% 140%); --open: polygon(-6% -40%, 124% -40%, 116% 140%, -6% 140%); }   /* the unrolled part: its leading edge leans like the banner's own cut */
+@keyframes sf-cardin { from { clip-path: var(--shut); translate: calc(-18 * var(--u)) 0; } 72% { clip-path: var(--open); translate: calc(4 * var(--u)) 0; } to { clip-path: var(--open); translate: 0 0; } }
+@keyframes sf-txin { from { opacity: 0; translate: calc(-22 * var(--u)) 0; } }
+.sf-fan.in .sf-card { animation: sf-cardin .4s cubic-bezier(.22, .8, .3, 1) var(--dl) backwards; }
+.sf-fan.in .sf-card > * { animation: sf-txin .3s cubic-bezier(.2, .8, .2, 1) calc(var(--dl) + .1s) backwards; }
+:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card { animation: sf-cardout .22s cubic-bezier(.55, 0, .85, .45) var(--dr) forwards; }
+:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card > * { animation: sf-txout .12s ease-in var(--dr) forwards; }
+:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card.picked { animation: sf-cardgo .56s cubic-bezier(.2, .8, .2, 1) forwards; }
+:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card.picked > * { animation: sf-txout .12s ease-in .4s forwards; }
+@keyframes sf-cardout { from { clip-path: var(--open); } to { clip-path: var(--shut); translate: calc(-18 * var(--u)) 0; } }
+@keyframes sf-txout { to { opacity: 0; translate: calc(-22 * var(--u)) 0; } }
+@keyframes sf-cardgo { 0% { clip-path: var(--open); } 16% { translate: calc(34 * var(--u)) 0; scale: 1.14; } 28%, 66% { translate: calc(26 * var(--u)) 0; scale: 1.08; clip-path: var(--open); animation-timing-function: cubic-bezier(.55, 0, .85, .45); } to { translate: calc(8 * var(--u)) 0; scale: 1.08; clip-path: var(--shut); } }
 .sf-echo { position: absolute; z-index: -1; pointer-events: none; clip-path: polygon(0 10%, 100% 0, 95% 100%, 2% 90%); background: var(--pk); } .sf-echo:nth-of-type(2n) { background: #fff; }
 /* a move begins: its name slams in over the fight and echoes outward, three outlines of the same word */
 .sf-call { position: absolute; left: 50%; top: 17%; translate: -50% -50%; rotate: -5deg; font: italic 800 calc(44 * var(--u))/1 var(--pd-cond); letter-spacing: .01em; text-transform: uppercase; white-space: nowrap; pointer-events: none; animation: sf-callin 1.05s var(--out) both; }
@@ -571,7 +571,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function cardHtml(id, i) {
     const m = MOVES[id], c = costOf(S.duel, id), cost = !c ? esc(T('gratis', 'free')) : c <= 3 ? '<i></i>'.repeat(c) : `${c}<i></i>`;
     const sub = m.hits > 1 ? T(`${m.hits === 3 ? 'tri' : m.hits} corpa`, `${m.hits} hits`) : '';
-    return `<i class="roll"></i><span class="k">${i + 1}</span><span class="tx"><b>${esc(nm(m))}</b><small><span class="tg" title="${esc(T(targetName(id, 0), targetName(id, 1)))}">${targetIcon(id)}</span>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''} · ${cost}</small></span>`;
+    return `<span class="k">${i + 1}</span><span class="tx"><b>${esc(nm(m))}</b><small><span class="tg" title="${esc(T(targetName(id, 0), targetName(id, 1)))}">${targetIcon(id)}</span>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''} · ${cost}</small></span>`;
   }
   // the turn banner, top right: whose turn it is and what is happening
   function setTurn(who, sub, head) {
