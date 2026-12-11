@@ -242,3 +242,7 @@ The pair above, on the relay of protocol 3 with the page of this branch (real pa
 - A relay that lies is only checked frame by frame: valid frames that say false things are believed (see `docs/SECURITY.md`).
 - `src/online/relay-url.js` names the deployed relay; the game on `main` is not released with it yet.
 - The relay's daily allowance is shared by everybody. A client that cannot get in gives up after 6 tries and then tries about once an hour (see "What a refused player costs"), but nothing stops a script from asking more often; that is the relay's per address limit's job, and it cannot do it completely: Cloudflare bills an incoming request or frame before the relay's code runs, so no rule in the relay can stop a script from spending the allowance (see the online multiplayer review in `docs/SECURITY.md`).
+
+## In a menu
+
+A player in the pause menu, the Garage or behind the turn-your-phone card sends a parked state (speed 0, where they were) every 4 s (14 s with nobody holding them), with curvature 32767, which no driving player sends. Receivers keep them on the street and the maps, with a menu badge over the name, and cannot bump or slap them. The relay passes it through unchanged. With the page in sight this lasts 10 minutes, then the 30 s idle rule drops the connection; a hidden page gets only the 30 s.

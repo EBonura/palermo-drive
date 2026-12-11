@@ -61,7 +61,7 @@ try {
   await run('SAY: from a player we cannot see, or never knew (dropped, nothing shown)', [say(10, 1), say(888, 1)], r => r.bad === 0 && r.dropped >= 1);
   // TO
   await run('TO: no direct bytes, more than 8 (bad)', [[IN.TO, 10, 0], to(10, 1, 2, 3, 4, 5, 6, 7, 8, 9), [IN.TO, 0, 0, 4, 0, 1]], r => r.bad === 3);
-  await run('TO: unknown message types, wrong sizes (bad)', [to(10, 0), to(10, 9, 9, 9), to(10, 4), to(10, 4, 5, 6, 7), to(10, 7, 99, 1), to(10, 4, 2, 1)], r => r.bad === 6);
+  await run('TO: unknown message types, wrong sizes (bad)', [to(10, 0), to(10, 11, 9, 9), to(10, 4), to(10, 4, 5, 6, 7), to(10, 7, 99, 1), to(10, 4, 2, 1)], r => r.bad === 6);
   await run('TO: offers answered with nothing asked are dropped, not bad', [to(10, 5, 0, 1), to(10, 6, 0, 1), to(10, 7, 0, 1), to(10, 7, 6, 1)], r => r.bad === 0);
   await run('TO: an offer from a player far away is answered "too far": no card', [to(10, 4, 0, 1)], r => r.bad === 0);
   ok('  ... no card on the screen', !(await A.page.evaluate(() => window.__p2p.offerState().card)));
