@@ -106,6 +106,20 @@
     var lang = 'it', m = /[?&]lang=(it|en)(&|$)/.exec(location.search);
     try { var saved = JSON.parse(localStorage.getItem('palermoDrive.settings.v1') || 'null'); if (saved && (saved.lang === 'it' || saved.lang === 'en')) lang = saved.lang; } catch (e) { /* storage unavailable: Italian */ }
     if (m) lang = m[1];
+    // the "turn your phone" prompt (src/ui/mobile.js) does not exist until the game's code has arrived, and the loading screen must never be the only thing seen in portrait on a phone (the owner, 11 Dec 2026):
+    // the same prompt is put up here at once, over the loading screen (src/mobile.css .rot[data-early]); mobile.js takes it away when it brings its own, which looks the same
+    try {
+      if (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches) || /[?&]touch\b/.test(location.search)) {
+        var rot = document.createElement('div'), en = lang === 'en';
+        rot.className = 'rot'; rot.setAttribute('data-early', '');
+        rot.innerHTML = '<div class="rot-ring"><svg class="rot-arc" viewBox="0 0 120 120" aria-hidden="true"><path d="M24 40 A42 42 0 0 1 96 36"/><path class="rot-head" d="M97 20 L97 38 L79 36"/></svg>' +
+          '<svg class="rot-phone" viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="5" width="26" height="54" rx="6"/><path d="M28 10h8"/><circle cx="32" cy="53" r="1.8"/></svg></div>' +
+          '<div class="rot-t"></div><div class="rot-card"><i aria-hidden="true">i</i><p class="rot-it"></p></div>';
+        rot.querySelector('.rot-t').textContent = en ? 'Turn your phone sideways' : 'Gira u telefunu ri latu';
+        rot.querySelector('.rot-it').textContent = en ? 'If the page doesn\'t rotate (it happens inside Instagram or Facebook), open it in your phone\'s browser: menu \u22ee or \u22ef, then "Open in browser".' : 'Se la pagina non gira (succede aprendo il link da Instagram o Facebook), àprila nel browser del telefono: menu \u22ee o \u22ef, poi "Apri nel browser".';
+        document.body.appendChild(rot);
+      }
+    } catch (e) { /* no early prompt: the game's own comes with its code */ }
     var big = lang === 'en' ? 1 : 0;
     // the order: one of the two upgrade tips first, then the others shuffled
     var first = Math.random() < 0.5 ? 0 : 1, rest = [], i, j, t;

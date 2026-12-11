@@ -201,6 +201,7 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     enabled = true;
     root.classList.add('touch');
     dispatchEvent(new Event('resize'));   // src/core/viewport.js scales a touch screen's UI down a little (TOUCH_K)
+    document.querySelectorAll('.rot[data-early]').forEach(n => n.remove());   // the one src/loading-tips.js put up while the code came
     document.body.append(ui, rotate);
     takeIn();
     rotate.hidden = false;
