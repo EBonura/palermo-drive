@@ -30,13 +30,15 @@ export function createSlap({ scene, camera }) {
     m.visible = false; m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return m;
   };
   const hand = plane(handArt(), 1.15), star = plane(starArt(), 1.5);
-  let t = -1, hit = false, starT = -1, onContact = null;
+  let t = -1, hit = false, starT = -1, onContact = null, how = {};
   const q = new THREE.Quaternion(), roll = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
   const face = (m, a) => { m.quaternion.copy(q).multiply(roll.setFromAxisAngle(Z, a)); };
   return {
     busy: () => t >= 0 && t < COOL,
     // contact() runs once, CONTACT seconds in; it returns the point hit ({ x, y, z }) or null
-    start(contact) { if (t >= 0 && t < COOL) return false; t = 0; hit = false; onContact = contact; return true; },
+    // how (the Sciarra's moves, src/sciarra/sfida.js): back: a backhand, the hand comes from the other side with its back leading; big: that many times the size, a slower, wider sweep;
+    // flick: a small quick hand at head height
+    start(contact, h) { if (t >= 0 && t < COOL) return false; t = 0; hit = false; onContact = contact; how = h || {}; return true; },
     pose: () => (t < 0 || t >= SWING ? -1 : t < CONTACT * 0.7 ? 0 : t < SWING * 0.75 ? 1 : 2),
     cancel() { t = -1; starT = -1; hand.visible = star.visible = false; },
     update(dt, x, y, z, th) {
@@ -45,11 +47,12 @@ export function createSlap({ scene, camera }) {
       if (t >= 0) {
         t += dt;
         const u = Math.min(1, t / (CONTACT * 1.8)), e = u * u * (3 - 2 * u);
-        const a = th - 1.7 + 2.7 * e;   // from the right hand's side, across the front
+        const dir = how.back ? -1 : 1, size = how.big || (how.flick ? 0.55 : 1), wide = how.big ? 1.25 : how.flick ? 0.6 : 1;
+        const a = th + dir * (-1.7 + 2.7 * e) * wide;   // from the right hand's side, across the front (a backhand: from the left)
         hand.visible = t < SWING;
-        hand.position.set(x + Math.sin(a) * 1.05, y + 1.05 + 0.2 * Math.sin(e * Math.PI), z + Math.cos(a) * 1.05);
-        face(hand, -0.9 + 1.8 * e);
-        hand.scale.setScalar(0.65 + 0.55 * Math.sin(Math.min(1, t / SWING) * Math.PI));
+        hand.position.set(x + Math.sin(a) * 1.05, y + (how.flick ? 1.5 : 1.05) + 0.2 * Math.sin(e * Math.PI), z + Math.cos(a) * 1.05);
+        face(hand, dir * (-0.9 + 1.8 * e));
+        hand.scale.setScalar((0.65 + 0.55 * Math.sin(Math.min(1, t / SWING) * Math.PI)) * size); hand.scale.x *= dir;   // (mirrored: the back of the hand)
         if (!hit && t >= CONTACT) {
           hit = true; const p = onContact?.();
           if (p) { starT = 0; star.position.set(p.x, p.y, p.z); }
