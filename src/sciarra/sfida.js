@@ -14,7 +14,8 @@ import { streetOdds, setStreetHeat } from '../city/danger.js';   // the quarter'
 import { strikeHooks } from '../jobs/civic-hook.js';
 import { loadout as savedMoves, addWin, pvpAdd, pvpRecord, styleIcon, moveName, targetIcon, targetName } from './mossi.js';
 import { perks, winPay, EFFECT, MAX_LEVEL } from './skills.js';
-import { createRivalSprite } from './rival-sprite.js';   // the skill tree's perks (Mastrìa)
+import { createRivalSprite } from './rival-sprite.js';
+import { createWatch, fightInfo, kindCode, blowCode, blowRoll, leftOf } from './watch.js';   // somebody else's Sciarra seen from the street, and what mine tells them   // the skill tree's perks (Mastrìa)
 import { createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, breathe, tap, over, breathK, flee, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
@@ -534,6 +535,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
 
   let S = null;   // the open Sciarra, or null
+  let watching = null;   // the players held, as src/online/online.js gives them each frame (watchPlayers): whoever of them is in a Sciarra is shown in it
   const timers = [];   // [{ t, fn }]: the show's steps, run by update() in fight time (slowed by hit-stop and slow motion)
   const later = (t, fn) => timers.push({ t, fn });
   const tweens = [];   // [{ o, k, a, b, t, d, e }]: numbers eased over fight time (the fighters' offsets)
@@ -910,6 +912,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false, tight = false, pvp = null, fermo = false } = {}) {
     if (S) return false;
+    pubE = pubLeft = 0;
     if (pvp) { type = 'rivale'; variants = null; foes = 1; }
     // the camera films from the side with more room; the player always stands on the RIGHT of that view, the foes on the left (the owner, 7 Dec 2026; was left on 6 Dec)
     let side, camK; ({ a, side, k: camK } = camPlan(x, z, a, tight));   // (PvP too: each player's camera finds its own room; only the ring's centre is shared)   // the axis and the camera's side where there is most room (the owner, 6 Dec 2026: the camera went into a building at Krust)
@@ -949,7 +952,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // a foe walks in from outside the ring to its place. joined: during the fight, with a plate of its own
   function spawnFoe(k, variant, joined) {
     const ty = S.duel.foes[k]?.type || S.type, t = TYPES[ty], m = slotMark(k), dx = m.x - S.cx, dz = m.z - S.cz, d = Math.hypot(dx, dz) || 1;
-    const id = pedestrians.spawnScripted(variant ?? t.variants[(Math.random() * t.variants.length) | 0], S.cx + dx / d * (RING_R + 6), S.cz + dz / d * (RING_R + 6));
+    if (variant == null) variant = t.variants[(Math.random() * t.variants.length) | 0];
+    if (!k) S.pubVar = Math.max(0, t.variants.indexOf(variant));   // which of the type's people the first foe is, for those who look on (src/sciarra/watch.js)
+    const id = pedestrians.spawnScripted(variant, S.cx + dx / d * (RING_R + 6), S.cz + dz / d * (RING_R + 6));
     if (id < 0) return null;
     const foe = { k, id, c: pedestrians.puppet(id), mark: m, a: fresh(), bar: 0, shown: 0, el: null, type: ty, inPlace: false, born: S.t };
     S.foes.push(foe);
@@ -1212,6 +1217,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (isYou(def)) { hurt(); shake?.(0.35); } else if (big) flash();
     plateHit(def); paintBars();
     cheer(big ? 0.7 : 0.35, big ? undefined : false);
+    if (last) pubBlow(def, ev);
     // a foe out of the fight before the end: down it goes, the fight goes on
     if (last && !isYou(def) && r.down && !S.duel.over) later(0.05, () => knockDown(def, false));
   }
@@ -1639,6 +1645,15 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function slowmo(d, k) { if (!S) return; if (S.slow <= 0 || k <= S.slowK) { S.slow = d; S.slowK = k; } }
 
   // the end of the fight: the last foe (or the player) flies, spins, lands flat with stars; the winner hops; the crowd goes wild
+  // ---------------------------------------------------------------- what the players near me are told of my fight (src/sciarra/watch.js; sent by src/online/online.js in my info and my states)
+  let pubE = 0, pubLeft = 0, pubTurn = 0;
+  function pubBlow(def, ev) {   // a blow has landed on def: who, how, and what def has left
+    const kind = kindCode(ev.move); if (!S || S.pvp || !kind) return;
+    const k = isYou(def) ? ev.foe?.k : def.k, r = rulesOf(def); if (!(k >= 0 && k < 8)) return;
+    pubTurn ^= 1; pubE = blowCode(pubTurn, !isYou(def), k, kind); pubLeft = r.down ? 0 : leftOf(r.pac, r.max);
+  }
+  const pub = () => { if (!S || S.pvp) return null; const info = fightInfo(S.type, S.pubVar | 0, S.foes.length); return info ? { info, roll: blowRoll(pubE), left: pubLeft } : null; };
+  const watch = createWatch({ scene, pedestrians, floorY, shout, play, makeArena, burst, car, STREET, MARK, RING_R, mine: () => !!S });
   function ko(winner, ev) {
     if (S.pvp && winner === 'them') pvpSend([PVP.KO, 0]);
     S.phase = 'ko'; root.classList.remove('sf-fight'); paintPanel(); paintAtb();
@@ -1995,7 +2010,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function update(dt) {
     if (leaving) leaving.t += dt;
     if (blessT > 0 && game.state === 'play') blessT = Math.max(0, blessT - dt);
-    if (game.state === 'play') { updateDowned(dt); updateRunway(dt); if (!S) { updateFx(dt); updateFermo(dt); } }
+    if (game.state === 'play') { updateDowned(dt); updateRunway(dt); watch.update(dt, watching); if (!S) { updateFx(dt); updateFermo(dt); } }
     if (grab) { const g = grab; queueMicrotask(() => { if (grab === g) g(snapshot()); }); }   // the frame drawn right after this update, for the shatter
     if (!S) return;
     // tall screens (4:5, 9:16): the lens widens so it sees as much across as a 1.4:1 screen, rather than the camera backing out of the ring's cleared space
@@ -2142,6 +2157,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
 
   return {
+    pub, watchPlayers: list => { watching = list; }, watchDebug: () => watch.debug(),
     start, close,
     active: () => !!S,
     findRing, pvpIn, pvpGone, pvpWith: () => S?.pvp?.handle ?? null, busy: () => !!(S || pending || G), heat, maybeFight, runway: () => G && { phase: G.phase, t: +G.t.toFixed(2), x: G.c?.x, z: G.c?.z, need: G.need, hits: G.hits, fermo: G.fermo || 0 }, join: () => S && join(),

@@ -92,7 +92,8 @@ export function createOnline(env) {
   const garageId = () => Math.max(0, VEHICLES.findIndex(v => v.id === car.type));   // the night race's sulky is not a garage vehicle: it goes out as the default
   const street = () => { const s = !car.onFoot && env.vehicle?.streetInfo?.(); return s && streetCode(s.model) >= 0 ? s : null; };   // a stolen street vehicle we have a code for
   const vehId = () => { if (car.onFoot) return FOOT; const s = street(); return s ? streetCode(s.model) : garageId(); };
-  const livId = () => { if (car.onFoot) return 0; const s = street(); if (s) return packColor(s.color ?? 0xffffff); return Math.max(0, (LIVERIES[VEHICLES[garageId()].id] || []).findIndex(l => l.id === car.livery)); };   // a custom colour is not in the list: the first one
+  const fightPub = () => (car.onFoot && env.sfida?.pub ? env.sfida.pub() : null);   // my Sciarra, for the players near me (src/sciarra/watch.js): on foot the livery byte, the roll and the lights are free
+  const livId = () => { if (car.onFoot) return fightPub()?.info || 0; const s = street(); if (s) return packColor(s.color ?? 0xffffff); return Math.max(0, (LIVERIES[VEHICLES[garageId()].id] || []).findIndex(l => l.id === car.livery)); };   // a custom colour is not in the list: the first one
 
   const rm = createRemotes(env);
   const others = new Map();   // handle -> { handle, name, vehicle, livery, lastRx, x, z, tokens, tokT, shown, held, far, near, fts, infoKey, infoAt, lastSay, lastOffer, mutedUntil, lastHello }
@@ -169,8 +170,8 @@ export function createOnline(env) {
   const bodySteer = now => !car.onFoot ? car.steer || 0 : now < swingUntil ? swingSide * slapWire.SWING_STEER : 0;
   const bodyLean = () => car.onFoot ? env.footState?.().lean || 0 : car.lean || 0;
   function carState(now) {
-    const v = car.vf || 0;
-    return { t: now, x: car.x, z: car.z, th: car.th, v, steer: bodySteer(now), roll: car.roll || 0, lean: bodyLean(), fl: flagsNow(0), k: Math.abs(v) > 1 ? kin.w / v : 0, a: kin.a, h: liftNow() };
+    const v = car.vf || 0, w = fightPub();
+    return { t: now, x: car.x, z: car.z, th: car.th, v, steer: bodySteer(now), roll: w ? w.roll : car.roll || 0, lean: bodyLean(), fl: w ? w.left : flagsNow(0), k: Math.abs(v) > 1 ? kin.w / v : 0, a: kin.a, h: liftNow() };
   }
   // my own swing: the others see it
   function swung() { if (!ready || !car.onFoot || audience === 0) return; swingSide = -swingSide; swingUntil = performance.now() + slapWire.SWING_MS; forceState = true; }   // (nobody holds us: nobody to show)
@@ -218,11 +219,12 @@ export function createOnline(env) {
     const v = car.vf || 0, moving = Math.abs(v) > 0.2 || Math.abs(last.v) > 0.2;
     const nobody = audience === 0, keep = moving ? (nobody ? KEEP_MOVING_NOBODY : KEEP_MOVING) : (nobody ? KEEP_PARKED_NOBODY : audience === null ? 2000 : KEEP_PARKED);   // 2 s on a relay that does not tell us: the old rule
     if (age >= Math.max(band, keep)) return true;
-    const f = Math.max(1, d / DR_SCALE), pr = predict(last, Math.min(age, 1500) / 1000), lift = liftNow();
+    const f = Math.max(1, d / DR_SCALE), pr = predict(last, Math.min(age, 1500) / 1000), lift = liftNow(), w = fightPub();
+    if (w && (Math.abs(w.roll - last.roll) > 0.001 || w.left !== (last.fl & 7))) return true;   // a blow of my Sciarra: told at once, whatever the distance
     // the body (steer, roll, lean) is judged by the same distance as the path: it is a few pixels at 150 m. The lights (nitro, brake, drift) and a height are not, but nobody holding us asks for none of it.
     return Math.hypot(car.x - pr.x, car.z - pr.z) > DR_POS * f || Math.abs(wrapPI(car.th - pr.th)) > DR_TH * f || Math.abs(v - pr.v) > DR_V * f
-      || Math.abs(bodySteer(now) - last.steer) > DR_STEER * f || Math.abs((car.roll || 0) - last.roll) > DR_ROLL * f || Math.abs(bodyLean() - last.lean) > DR_LEAN * f
-      || (!nobody && (flagsNow(lift) !== (last.fl | (last.h ? 8 : 0)) || Math.abs(lift - last.h) > DR_H));
+      || Math.abs(bodySteer(now) - last.steer) > DR_STEER * f || Math.abs((w ? w.roll : car.roll || 0) - last.roll) > DR_ROLL * f || Math.abs(bodyLean() - last.lean) > DR_LEAN * f
+      || (!nobody && (((w ? w.left : flagsNow(0)) | (lift ? 8 : 0)) !== (last.fl | (last.h ? 8 : 0)) || Math.abs(lift - last.h) > DR_H));
   }
   function sendState(now) {
     if (!ready || inMenu()) return;
@@ -320,6 +322,7 @@ export function createOnline(env) {
     if (p.infoKey && now - p.infoAt < INFO_GAP_MS * 0.4) { stats.rxDropped++; return; }   // faster than a real client changes its name
     p.infoKey = key; p.infoAt = now;
     const sm = streetModel(f.info.vehicle), v = VEHICLES[f.info.vehicle] || VEHICLES[0];   // untrusted: an unknown vehicle is the lapa, an unknown livery its first
+    p.fight = f.info.vehicle === FOOT ? f.info.livery : 0;   // on foot the livery byte says whether a Sciarra is open, and against whom (src/sciarra/watch.js)
     if (f.info.vehicle === FOOT) { p.vehicle = 'foot'; p.livery = 0; p.parts = {}; }   // on foot: a person (src/online/remotes.js)
     else if (sm) { p.vehicle = 'street:' + sm; p.livery = unpackColor(f.info.livery); p.parts = {}; }   // a stolen street vehicle, its colour in the livery byte
     else { p.vehicle = v.id; p.livery = f.info.livery < LIVERIES[v.id].length ? f.info.livery : 0; p.parts = partsFromCodes(p.vehicle, p.codes); }
@@ -337,7 +340,7 @@ export function createOnline(env) {
     place(p, now, s);
   }
   function place(p, now, s) {   // a valid state from player p: kept for the ranking, a car if p is one of the nearest, a ring and a name on the maps if not
-    p.x = s.x; p.z = s.z; p.lastRx = now; p.h = s.h; p.parked = Math.abs(s.v) < 0.2;
+    p.x = s.x; p.z = s.z; p.lastRx = now; p.h = s.h; p.parked = Math.abs(s.v) < 0.2; p.th = s.th; p.fightRoll = s.roll; p.fightFl = s.fl;
     if (!p.shown) {
       rank(now);   // a newcomer is ranked before anything is built for it: thirty players arriving together must not all become cars for an instant
       p.shown = true; p.far = p.held === false || Math.hypot(s.x - car.x, s.z - car.z) > DRAW_R;
@@ -941,7 +944,7 @@ export function createOnline(env) {
         ev('drop', { handle: p.handle, why: 'stale' });
       }
     }
-    rm.update(dt, now); bump.flush(now);
+    rm.update(dt, now); bump.flush(now); env.sfida?.watchPlayers?.(others.values());
     if (testing && now - hudT > 500) {
       hudT = now;
       hud.textContent = `online ${link.state}${link.fails ? ' (failed ' + link.fails + ')' : ''}  ${myName}  handle ${selfHandle || '-'}  connected ${onlineCount || '-'}\nplayers ${others.size} drawn ${rm.remotes.size}  tx ${stats.tx} rx ${stats.rx} bad ${stats.rxBad} dropped ${stats.rxDropped}\nrelay ${relayUrl || 'none'}`;
