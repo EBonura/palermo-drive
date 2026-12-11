@@ -25,36 +25,92 @@ const hashOf = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 3
 let MATS = false;
 function mats() {
   if (MATS) return; MATS = true; initShared();
-  // Villa Sofia: cream concrete slab with a balcony band and four windows per 12.8 m, two storeys to a tile of 12.8 x 6.4 m
+  // Villa Sofia: cream plaster slab with a balcony band, four windows per 12.8 m with rust-brown roller shutters (the photos), two storeys to a tile of 12.8 x 6.4 m
   defMat('hsSlab', 256, 128, [12.8, 6.4], (g, w, h) => {
-    g.fillStyle = '#e4dccb'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 500, 2, 8101, ['rgba(120,100,70,0.07)', 'rgba(255,255,250,0.09)']);
+    g.fillStyle = '#e6dfcf'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 500, 2, 8101, ['rgba(120,100,70,0.07)', 'rgba(255,255,250,0.09)']);
     for (let s = 0; s < 2; s++) {
       const y0 = h - (s + 1) * 64;   // top of the storey
-      g.fillStyle = '#f4f0e6'; g.fillRect(0, y0, w, 7); g.fillStyle = 'rgba(60,50,35,0.28)'; g.fillRect(0, y0 + 7, w, 2);   // the balcony slab above, with its shadow
+      g.fillStyle = '#f6f2e8'; g.fillRect(0, y0, w, 7); g.fillStyle = 'rgba(60,50,35,0.42)'; g.fillRect(0, y0 + 7, w, 4); g.fillStyle = 'rgba(60,50,35,0.16)'; g.fillRect(0, y0 + 11, w, 3);   // the balcony slab above, with its deep shadow
       for (let k = 0; k < 4; k++) {
-        const x = k * 64 + 16; g.fillStyle = '#f1eee6'; g.fillRect(x - 2, y0 + 15, 36, 33); g.fillStyle = '#323c44'; g.fillRect(x, y0 + 17, 32, 29);
-        g.fillStyle = 'rgba(170,195,215,0.35)'; g.fillRect(x, y0 + 17, 32, 9); g.fillStyle = '#e9e5d9'; g.fillRect(x + 15, y0 + 17, 2, 29);
-        g.fillStyle = k % 2 ? '#8e9a8a' : '#a39a86'; g.fillRect(x + 22, y0 + 17, 10, 29);   // a shutter half drawn on some
+        const x = k * 64 + 16;
+        g.fillStyle = '#f3f0e8'; g.fillRect(x - 3, y0 + 14, 38, 36);                       // the pale surround
+        g.fillStyle = '#4a4238'; g.fillRect(x - 1, y0 + 16, 34, 32);                       // the reveal
+        g.fillStyle = '#2f3840'; g.fillRect(x + 1, y0 + 19, 30, 27);                       // the glass, set back
+        g.fillStyle = 'rgba(170,195,215,0.35)'; g.fillRect(x + 1, y0 + 19, 30, 8); g.fillStyle = '#e9e5d9'; g.fillRect(x + 15, y0 + 19, 2, 27);
+        const sh = k % 3 === 1 ? 22 : k % 3 === 0 ? 11 : 0;   // a roller shutter half down on some, the box above it on all
+        g.fillStyle = '#7d4a38'; g.fillRect(x - 1, y0 + 16, 34, 4); if (sh) { g.fillRect(x + 1, y0 + 19, 30, sh); g.fillStyle = 'rgba(30,15,10,0.35)'; for (let yy = y0 + 22; yy < y0 + 19 + sh; yy += 3) g.fillRect(x + 1, yy, 30, 1); }
+        g.fillStyle = '#d4cdbb'; g.fillRect(x - 3, y0 + 49, 38, 3); g.fillStyle = 'rgba(40,30,20,0.25)'; g.fillRect(x - 3, y0 + 52, 38, 2);   // the sill
       }
-      g.fillStyle = '#d6d0c0'; g.fillRect(0, y0 + 52, w, 3); g.fillStyle = 'rgba(40,30,20,0.18)'; for (let x = 0; x < w; x += 6) g.fillRect(x, y0 + 55, 1, 9);   // the railing
+      g.fillStyle = '#ece7da'; g.fillRect(0, y0 + 54, w, 3); g.fillStyle = 'rgba(40,30,20,0.28)'; for (let x = 0; x < w; x += 5) g.fillRect(x, y0 + 57, 1, 7);   // the railing
     }
-    streaks(g, w, h, 8, 8102, 0.09, 50);
+    streaks(g, w, h, 10, 8102, 0.1, 50);
   });
-  // the main block: raw board-marked concrete with narrow deep slits, 6.4 m square tile, storeys of 3.2 m
-  defMat('hsConc', 128, 128, [6.4, 6.4], (g, w, h) => {
-    g.fillStyle = '#b9a98c'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 4) { g.fillStyle = `rgba(${y % 8 ? '80,66,44' : '240,225,195'},0.10)`; g.fillRect(0, y, w, 1.2); }
-    noiseDots(g, w, h, 700, 2, 8103, ['rgba(70,55,35,0.12)', 'rgba(235,220,190,0.14)']);
-    for (let s = 0; s < 2; s++) { const y0 = h - (s + 1) * 64; for (const x of [12, 55, 98]) { g.fillStyle = 'rgba(40,32,22,0.55)'; g.fillRect(x - 3, y0 + 8, 17, 48); g.fillStyle = '#262b30'; g.fillRect(x, y0 + 10, 11, 44); g.fillStyle = 'rgba(170,190,205,0.22)'; g.fillRect(x, y0 + 10, 11, 7); } g.fillStyle = 'rgba(60,48,32,0.25)'; g.fillRect(0, y0, w, 2); }
-    streaks(g, w, h, 12, 8104, 0.12, 60);
+  // the main block: raw board-marked concrete, a 12.8 x 6.4 m tile (two storeys): a plain pier at each end of the two 6.4 m bays (the ribs of the model stand there), two narrow deep windows in every bay
+  defMat('hsConc', 256, 128, [12.8, 6.4], (g, w, h) => {
+    g.fillStyle = '#c3b69c'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) { g.fillStyle = `rgba(${y % 8 ? '85,70,48' : '245,232,205'},0.11)`; g.fillRect(0, y, w, 1.2); }
+    for (let x = 0; x < w; x += 64) { g.fillStyle = 'rgba(70,58,40,0.16)'; g.fillRect(x, 0, 1.5, h); g.fillStyle = 'rgba(245,232,205,0.10)'; g.fillRect(x + 1.5, 0, 1.5, h); }   // the formwork panel joints, every 3.2 m
+    noiseDots(g, w, h, 1300, 2, 8103, ['rgba(70,55,35,0.13)', 'rgba(240,226,196,0.16)']);
+    for (let s = 0; s < 2; s++) {
+      const y0 = h - (s + 1) * 64;
+      for (const b of [0, 128]) for (const dx of [40, 88]) {
+        const cx = b + dx;
+        g.fillStyle = '#6e604a'; g.fillRect(cx - 10, y0 + 6, 20, 46);                          // the deep reveal
+        g.fillStyle = 'rgba(15,10,5,0.55)'; g.fillRect(cx - 10, y0 + 6, 20, 7);                // the shadow under the lintel
+        g.fillStyle = 'rgba(15,10,5,0.35)'; g.fillRect(cx - 10, y0 + 6, 4, 46);                // the shadow on the lit jamb
+        g.fillStyle = '#23282d'; g.fillRect(cx - 5, y0 + 14, 11, 34);                          // the glass, set back
+        g.fillStyle = 'rgba(170,190,205,0.25)'; g.fillRect(cx - 5, y0 + 14, 11, 8);
+        g.fillStyle = '#51463a'; g.fillRect(cx - 5, y0 + 29, 11, 1.5); g.fillRect(cx, y0 + 14, 1, 34);   // the frame bars
+        g.fillStyle = '#d6c9ad'; g.fillRect(cx - 10, y0 + 52, 20, 3);                          // the sill catches light
+        const gr = g.createLinearGradient(0, y0 + 55, 0, y0 + 64); gr.addColorStop(0, 'rgba(60,48,32,0.30)'); gr.addColorStop(1, 'rgba(60,48,32,0)'); g.fillStyle = gr; g.fillRect(cx - 9, y0 + 55, 18, 9);   // the stain below
+      }
+      g.fillStyle = 'rgba(60,48,32,0.28)'; g.fillRect(0, y0, w, 2);
+    }
+    streaks(g, w, h, 18, 8104, 0.14, 64);
   });
+  // plain concrete for the ribs, bands and the lift towers
+  defMat('hsRib', 64, 64, [3.2, 3.2], (g, w, h) => {
+    g.fillStyle = '#bcae92'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) { g.fillStyle = `rgba(${y % 8 ? '85,70,48' : '245,232,205'},0.11)`; g.fillRect(0, y, w, 1.2); }
+    noiseDots(g, w, h, 260, 2, 8107, ['rgba(70,55,35,0.14)', 'rgba(240,226,196,0.16)']); streaks(g, w, h, 5, 8108, 0.14, 40);
+  });
+  // the older stone-clad block: grey-beige stone, tall two-pane windows in pale surrounds (palermolive.it photo)
   defMat('hsStone', 128, 128, [6.4, 6.4], (g, w, h) => {
-    g.fillStyle = '#c3bba9'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 10) { g.fillStyle = 'rgba(70,62,48,0.22)'; g.fillRect(0, y, w, 1.5); }
-    noiseDots(g, w, h, 500, 2, 8106, ['rgba(90,80,60,0.10)', 'rgba(255,252,240,0.12)']);
-    for (let s = 0; s < 2; s++) { const y0 = h - (s + 1) * 64; for (let k = 0; k < 2; k++) { const x = k * 64 + 14; g.fillStyle = '#e6e0d0'; g.fillRect(x - 3, y0 + 8, 38, 46); g.fillStyle = '#2d343a'; g.fillRect(x, y0 + 12, 32, 40); g.fillStyle = 'rgba(165,190,210,0.3)'; g.fillRect(x, y0 + 12, 32, 9); g.fillStyle = '#e6e0d0'; g.fillRect(x + 15, y0 + 12, 2, 40); } }
+    g.fillStyle = '#b4ae9d'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { g.fillStyle = 'rgba(60,54,42,0.20)'; g.fillRect(0, y, w, 1.2); g.fillStyle = 'rgba(255,252,240,0.07)'; g.fillRect(0, y + 1.2, w, 1.2); }
+    noiseDots(g, w, h, 600, 2, 8106, ['rgba(80,72,55,0.12)', 'rgba(255,252,240,0.12)']);
+    for (let s = 0; s < 2; s++) {
+      const y0 = h - (s + 1) * 64;
+      for (let k = 0; k < 2; k++) {
+        const x = k * 64 + 12;
+        g.fillStyle = 'rgba(30,25,18,0.30)'; g.fillRect(x - 5, y0 + 9, 46, 50);                // the shadow of the reveal
+        g.fillStyle = '#ebe6d6'; g.fillRect(x - 3, y0 + 8, 42, 48);                            // the pale stone surround
+        g.fillStyle = '#4b4a44'; g.fillRect(x + 1, y0 + 12, 34, 40);                           // the reveal
+        g.fillStyle = '#323a41'; g.fillRect(x + 3, y0 + 14, 30, 38); g.fillStyle = 'rgba(165,190,210,0.3)'; g.fillRect(x + 3, y0 + 14, 30, 9);
+        g.fillStyle = '#e9e4d4'; g.fillRect(x + 17, y0 + 14, 2, 38); g.fillRect(x + 3, y0 + 30, 30, 2);
+        g.fillStyle = '#f2eee0'; g.fillRect(x - 5, y0 + 56, 46, 3);                            // the sill
+      }
+      g.fillStyle = 'rgba(40,32,22,0.30)'; g.fillRect(0, y0, w, 3); g.fillStyle = 'rgba(245,240,225,0.35)'; g.fillRect(0, y0 + 3, w, 2);   // the floor band
+    }
   });
   defMat('hsPlant', 64, 64, [3, 3], (g, w, h) => { g.fillStyle = '#c9c3b4'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 160, 2, 8105, ['rgba(80,70,50,0.12)', 'rgba(255,255,250,0.12)']); });
-  defMat('hsMetal', 64, 64, [2.4, 2.4], (g, w, h) => { g.fillStyle = '#a9adaa'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = 'rgba(60,65,62,0.35)'; g.fillRect(x, 0, 1.5, h); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x + 2, 0, 1, h); } });
+  // the temporary emergency department: ribbed grey metal in panels of two greys
+  defMat('hsMetal', 64, 64, [2.4, 2.4], (g, w, h) => {
+    for (let x = 0; x < w; x += 16) { g.fillStyle = (x / 16) % 2 ? '#b2b5b2' : '#a3a7a5'; g.fillRect(x, 0, 16, h); g.fillStyle = 'rgba(40,45,42,0.5)'; g.fillRect(x, 0, 1.5, h); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x + 1.5, 0, 1, h); }
+  });
+  // its front, 14 x 3.9 m: the ambulance bay on the left (lit inside, blue sign), the pronto soccorso doors on the right (red sign), coloured crosses on the cladding (palermo.repubblica.it and gds.it photos)
+  defMat('hsErFront', 512, 140, [14, 3.9], (g, w, h) => {
+    for (let x = 0; x < w; x += 16) { g.fillStyle = (x / 16) % 2 ? '#b4b7b4' : '#a5a9a7'; g.fillRect(x, 0, 16, h); g.fillStyle = 'rgba(40,45,42,0.5)'; g.fillRect(x, 0, 1.5, h); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x + 1.5, 0, 1, h); }
+    const cross = (cx, cy, c) => { g.fillStyle = c; g.fillRect(cx - 5, cy - 14, 10, 28); g.fillRect(cx - 14, cy - 5, 28, 10); };
+    const cols = ['#d98a8a', '#e3c36d', '#8ab0d6', '#9ccf9a', '#d9a0cf', '#e9a35f'];
+    [[30, 70], [70, 50], [100, 84], [140, 58], [172, 92], [200, 48], [236, 78]].forEach(([cx, cy], i) => cross(cx, cy, cols[i % 6]));   // the coloured crosses on the left half
+    g.fillStyle = '#2a3036'; g.fillRect(246, 22, 112, 118); g.fillStyle = '#f0e6c8'; g.fillRect(250, 28, 104, 112);                        // the ambulance bay: lit inside
+    g.fillStyle = 'rgba(60,50,30,0.25)'; g.fillRect(250, 28, 104, 10); g.fillStyle = '#c9bfa5'; g.fillRect(300, 28, 2, 112);
+    g.fillStyle = '#1d4f95'; g.fillRect(244, 4, 118, 15); g.fillStyle = '#e8eef5'; g.fillRect(252, 9, 102, 2); g.fillRect(262, 13, 82, 2);   // the blue sign
+    g.fillStyle = '#2a3036'; g.fillRect(392, 28, 92, 112); g.fillStyle = '#d9dcd2'; g.fillRect(396, 32, 41, 108); g.fillRect(441, 32, 41, 108);   // the glass doors
+    g.fillStyle = 'rgba(165,190,210,0.35)'; g.fillRect(396, 32, 41, 30); g.fillRect(441, 32, 41, 30);
+    g.fillStyle = '#e9e9e4'; g.fillRect(386, 6, 104, 18); g.fillStyle = '#b3262b'; g.fillRect(390, 9, 96, 12); g.fillStyle = '#f2f2ee'; g.fillRect(436, 10, 4, 10); g.fillRect(433, 13, 10, 4);   // the red sign
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, h - 5, w, 5);
+  });
   // Boccadifalco
   defMat('apAsph', 128, 128, [10, 10], (g, w, h) => { g.fillStyle = '#7b7c7a'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 1200, 2.5, 8201, ['rgba(40,40,40,0.18)', 'rgba(150,150,145,0.18)', 'rgba(90,85,75,0.15)']); streaks(g, w, h, 6, 8202, 0.08, 40, '20,20,20'); });
   defMat('apConc', 128, 128, [10, 10], (g, w, h) => {
@@ -177,22 +233,51 @@ function buildVillaSofia() {
     let st;
     if (id === 'r9306789.0') st = { wall: 'hsConc', c: '#ffffff', roof: '#8f8b82' };           // the main block: the tall tan concrete tower
     else if (id === 'w280090618') st = { wall: 'hsStone', c: '#ffffff', roof: '#a8a398' };         // the older stone-clad entrance block
-    else if (b.h <= 5.5) st = { wall: 'hsSlab', c: '#f0ebdd', roof: b.rc ? '#' + b.rc : '#a9a59b' };
-    else st = { wall: 'hsSlab', c: '#ffffff', bal: true, roof: b.rc ? '#' + b.rc : '#b7b2a6' };   // the cream slabs with their balconies
+    else if (b.h <= 5.5) st = { wall: 'hsSlab', c: '#f0ebdd', roof: b.rc ? '#' + b.rc : '#bdb9ae' };
+    else st = { wall: 'hsSlab', c: '#ffffff', bal: true, roof: b.rc ? '#' + b.rc : '#cfcbc0' };   // the cream slabs with their balconies
     const o = block(b, st);
     solids.push([o.P.flat(), (b.holes || []).length ? b.holes : null, o.top]);
     // a taller wing of a split building (a stair tower or an upper floor) stands up out of the roof
     if (b.parts && b.g != null) for (const [ring, rr] of b.parts) { const P = pairsOf(ring), hh = rr - b.g, a = areaOf(P); if (hh > o.H + 3 && a > 30) { const wt = o.top - o.H + hh; prism(st.wall, P, o.top - 0.5, wt, { c: st.c, uvo: [0, -(o.top - 0.5) / 6.4] }); prism('flat', P, wt, wt + 0.2, { c: '#9a968c' }); } }
   }
-  // the entrance block's dark steel canopy on slim posts, on the long face that looks towards the gate
-  { const b = get(VS_BUILDINGS, 'w280090618'), P = pairsOf(b.p), E = edgesOf(P).filter(e => e.L > 8).sort((p, q) => (q.nx * -0.8 + q.nz * 0.6) - (p.nx * -0.8 + p.nz * 0.6))[0];
-    if (E) { const y = groundRange(P).avg, M = frame(E.mx, y, E.mz, E.nx, E.nz), w = Math.min(E.L - 2, 16);
-      bx('dark', M, -w / 2, w / 2, 3.4, 3.7, 0, 5.2, { noao: true, c: '#33383c' });
-      for (const x of [-w / 2 + 0.4, 0, w / 2 - 0.4]) bx('dark', M, x - 0.12, x + 0.12, 0, 3.4, 4.9, 5.1, { noao: true, c: '#33383c' }); } }
-  // the temporary emergency department against the tower: a grey ribbed-metal box with two bays
-  { const b = get(VS_BUILDINGS, 'r9306789.0'), P = pairsOf(b.p), ob = obb(P), cx = ob.cx - ob.ux * (ob.w / 2 + 6) , cz = ob.cz - ob.uz * (ob.w / 2 + 6), y = groundY(cx, cz), M = frame(cx, y, cz, ob.vx, ob.vz);
-    bx('hsMetal', M, -7, 7, 0, 3.9, -4.5, 4.5, { c: '#ffffff' }); bx('flat', M, -7.3, 7.3, 3.9, 4.1, -4.8, 4.8, { c: '#8e9390', noao: true });
-    bx('dark', M, -3.4, -0.4, 0, 2.9, 4.45, 4.6, { c: '#d8dcd6', noao: true }); bx('dark', M, 1.2, 4.4, 0, 2.7, 4.45, 4.6, { c: '#2c3238', noao: true }); }
+  // the tower's vertical ribs: a projecting concrete fin on each pier of the wall texture (two to a 12.8 m tile, so the windows sit in the bays between them), on every long face of the tall wings
+  { const b = get(VS_BUILDINGS, 'r9306789.0'), P = pairsOf(b.p), gr = groundRange(P), H = heightOf(b), y0 = gr.lo - 0.4, W = 12.8;
+    for (const e of edgesOf(P)) {
+      if (e.L < 10) continue;
+      const dir = e.ux * e.nz - e.uz * e.nx, ua = (e.a[0] * e.nz - e.a[1] * e.nx) / W;   // the texture's u runs along the wall by `dir` per metre of edge, over 12.8 m to a tile
+      for (let k = Math.floor(2 * (ua - e.L / W)) - 1; k <= Math.ceil(2 * (ua + e.L / W)) + 1; k++) {
+        const t = (k / 2 - ua) * W * dir; if (t < 1.4 || t > e.L - 1.4) continue;
+        const x = e.a[0] + e.ux * t, z = e.a[1] + e.uz * t, M = frame(x, y0, z, e.nx, e.nz);
+        bx('hsRib', M, -0.45, 0.45, 0, H + 0.9, -0.1, 0.5, { c: '#ffffff' });
+      }
+    } }
+  // the entrance block's dark steel canopy on slim posts, over the long face that looks towards the new emergency department and the tower
+  const ER = (() => { const b = get(VS_BUILDINGS, 'r9306789.0'), P = pairsOf(b.p), ent = get(VS_BUILDINGS, 'w280090618'), ec = centroid(pairsOf(ent.p));
+    // the tower wall that faces the entrance block most squarely, and is long enough to take the box: the temporary emergency department stands against it
+    let best = null;
+    for (const e of edgesOf(P)) {
+      if (e.L < 18) continue;
+      let free = true; for (let r = 6; r <= 30; r += 4) if (inPoly(e.mx + e.nx * r, e.mz + e.nz * r, P)) free = false;   // not in a notch between the wings
+      if (!free) continue;
+      const sc = e.nz + Math.min(e.L, 40) * 0.01; if (!best || sc > best.sc) best = { e, sc };   // a wall that looks south, over the forecourt, and is long
+    }
+    // the box stands towards the end of that wall that is nearer the entrance block
+    const e = best.e, ta = Math.hypot(ec[0] - e.a[0], ec[1] - e.a[1]) < Math.hypot(ec[0] - e.b[0], ec[1] - e.b[1]) ? 1 : -1, t = ta > 0 ? Math.min(11, e.L / 2) : e.L - Math.min(11, e.L / 2), px = e.a[0] + e.ux * t, pz = e.a[1] + e.uz * t;
+    return { ...e, mx: px, mz: pz };
+  })();
+  { const b = get(VS_BUILDINGS, 'w280090618'), P = pairsOf(b.p), cx = ER.mx + ER.nx * 12, cz = ER.mz + ER.nz * 12, E = edgesOf(P).filter(e => e.L > 8).sort((p, q) => ((q.nx * (ER.mx - q.mx) + q.nz * (ER.mz - q.mz)) / Math.hypot(ER.mx - q.mx, ER.mz - q.mz)) - ((p.nx * (ER.mx - p.mx) + p.nz * (ER.mz - p.mz)) / Math.hypot(ER.mx - p.mx, ER.mz - p.mz)))[0]; void cx; void cz;
+    if (E) { const y = groundRange(P).avg, M = frame(E.mx, y, E.mz, E.nx, E.nz), w = Math.min(E.L - 2, 18), d = 6.2;
+      bx('dark', M, -w / 2 + 2, w / 2 - 2, 0.0, 2.6, -0.15, 0.1, { noao: true, c: '#262b30' });                       // the dark glazed doors under the canopy
+      bx('dark', M, -w / 2, w / 2, 3.5, 3.85, 0, d, { noao: true, c: '#3a4045' }); bx('dark', M, -w / 2, w / 2, 3.2, 4.1, d - 0.35, d, { noao: true, c: '#2b3034' });   // the roof slab and its deep front beam
+      bx('dark', M, -w / 2, w / 2, 3.2, 3.5, -0.05, 0.35, { noao: true, c: '#2b3034' });
+      for (const x of [-w / 2 + 0.5, -w / 6, w / 6, w / 2 - 0.5]) bx('dark', M, x - 0.15, x + 0.15, 0, 3.4, d - 0.55, d - 0.25, { noao: true, c: '#2b3034' }); } }
+  // the temporary emergency department against the tower, front to the entrance: a low grey ribbed-metal box, the ambulance bay on one side and the pronto soccorso doors on the other
+  { const e = ER, cx = e.mx + e.nx * 4.6, cz = e.mz + e.nz * 4.6, y = groundY(cx, cz), M = frame(cx, y, cz, e.nx, e.nz);
+    bx('hsMetal', M, -7, 7, 0, 3.9, -4.6, 4.5, { c: '#ffffff' }); bx('flat', M, -7.25, 7.25, 3.9, 4.15, -4.75, 4.8, { c: '#a9aeab', noao: true });
+    panel('hsErFront', 14, 3.9, { M, p: [0, 0, 4.53], noao: true, uvk: [1, 1] });
+    bx('dark', M, -7.25, 7.25, 3.5, 3.9, 4.5, 4.8, { c: '#7b807d', noao: true });   // a roof lip over the front
+    bx('dark', M, -3.4, -0.4, 0, 0.12, 4.5, 6.2, { c: '#6c6e6a', noao: true });   // the paved apron of the bay
+  }
   const o = end('Villa Sofia'); o.userData.solids = solids; return o;
 }
 export const VILLA_SOFIA = { name: 'Villa Sofia', x: -2200, z: -4330, radius: 160, skipIds: VS_SKIP, build: buildVillaSofia };
