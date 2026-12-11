@@ -326,10 +326,10 @@ class Mesher {
   constructor() { this.p = []; this.c = []; this.t = []; }
   tri(a, b, c, col, tint) { for (const v of [a, b, c]) { this.p.push(v[0], v[1], v[2]); this.c.push(col.r, col.g, col.b); this.t.push(tint); } }
   quad(a, b, c, d, col, tint = 0) { this.tri(a, b, c, col, tint); this.tri(a, c, d, col, tint); }
-  box(cx, cy, cz, sx, sy, sz, col, tint = 0) { // centred in x and z, cy is the bottom
+  box(cx, cy, cz, sx, sy, sz, col, tint = 0, noBottom = false) { // centred in x and z, cy is the bottom
     const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy, y1 = cy + sy, z0 = cz - sz / 2, z1 = cz + sz / 2;
     const P = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
-    for (const f of [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]]) this.quad(P[f[0]], P[f[1]], P[f[2]], P[f[3]], col, tint);
+    for (const f of noBottom ? [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7]] : [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]]) this.quad(P[f[0]], P[f[1]], P[f[2]], P[f[3]], col, tint);
   }
   geometry(count) {
     const g = new THREE.BufferGeometry();
@@ -384,6 +384,27 @@ function gozzoGeometry(count) {
   m.box(0, 1.85, -1.6, 2.0, 0.07, 1.8, cream);                // awning aft
   m.box(0, 0.6, 3.1, 0.07, 1.5, 0.07, black);                 // bow staff
   m.box(0, 0.6, -3.55, 0.5, 0.35, 0.4, black);                // outboard
+  return m.geometry(count);
+}
+// The far versions of the two small boats (about 800 m and more away, where a gozzo is 7 pixels long): the same hull from five sections instead of ten and the boxes that show from outside, the
+// same colours and tints (the panes, awning posts, bow staff, outboard, mast and the undersides are under a pixel there). Gozzo 315 triangles to 110, yacht 291 to 140.
+function gozzoFarGeometry(count) {
+  const m = new Mesher(), white = C('#f1eee6'), wood = C('#b88a58'), cream = C('#eadfbf');
+  loft(m, { L: 7.5, B: 2.5, F: 0.6, draft: 0.5, rise: 0.38, transom: 0.74, band: { col: white, tint: 2 }, top: { col: white, tint: 1 }, bottom: { col: C('#7a2d24'), tint: 0 }, deck: { col: wood, tint: 0 }, N: 4 });
+  m.box(0, 0.6, 1.2, 1.5, 1.2, 1.5, white, 2, true);
+  m.box(0, 1.8, 1.2, 1.8, 0.1, 1.9, white, 1, true);
+  m.box(0, 1.85, -1.6, 2.0, 0.07, 1.8, cream, 0, true);
+  return m.geometry(count);
+}
+function yachtFarGeometry(count) {
+  const m = new Mesher(), white = C('#f4f4f0'), deck = C('#d6c8a6'), dark = C('#1a2430');
+  loft(m, { L: 11, B: 3.6, F: 0.95, draft: 0.7, rise: 0.4, transom: 0.9, band: { col: white, tint: 2 }, top: { col: white, tint: 0 }, bottom: { col: C('#2c3c52'), tint: 0 }, deck: { col: deck, tint: 0 }, N: 4 });
+  m.box(0, 0.95, -0.4, 2.8, 1.25, 4.2, white, 0, true);
+  m.box(0, 2.15, -0.5, 3.0, 0.1, 4.4, white, 0, true);
+  m.box(0, 1.45, -0.4, 2.86, 0.45, 3.4, dark, 0, true);
+  m.box(0, 2.25, -1.0, 1.9, 0.9, 2.0, white, 0, true);
+  m.box(0, 3.1, -1.0, 2.1, 0.07, 2.2, white, 0, true);
+  m.box(0, 0.95, -3.0, 2.6, 0.3, 1.4, white, 2, true);
   return m.geometry(count);
 }
 function yachtGeometry(count) {
@@ -611,7 +632,8 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   }
 
   // -- boats (placed once, a moment after the first frame so loading stays quick)
-  const boatMat = boatMaterial(), fleets = [];
+  const boatMat = boatMaterial(), fleets = [], NOBOATLOD = typeof location !== 'undefined' && location.search.includes('noboatlod');
+  let BOAT_FAR_IN = 800, BOAT_FAR_OUT = 700;
   let boatsReady = false;
   function placeBoats() {
     const rand = rng(2024), placed = [];
@@ -698,13 +720,16 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     spots(6, 300, 460, 900, -820, -340, 6, 40, (x, z) => { if (!free({ x, z, yaw: 0, L: 1, B: 1 }, 6)) return false; add('buoy', x, z, 0, 1, 1, 1, { c1: C(BC[Math.floor(rand() * 4)]), c2: C('#fff') }); return true; });
     spots(8, 400, 500, 1500, -900, 100, 25, 220, (x, z) => { if (!free({ x, z, yaw: 0, L: 1, B: 1 }, 8)) return false; add('buoy', x, z, 0, 1, 1, 1, { c1: C(BC[Math.floor(rand() * 4)]), c2: C('#fff') }); return true; });
 
-    const geos = { gozzo: gozzoGeometry, yacht: yachtGeometry, ferry: ferryGeometry, buoy: buoyGeometry };
+    const geos = { gozzo: gozzoGeometry, yacht: yachtGeometry, ferry: ferryGeometry, buoy: buoyGeometry }, geosFar = { gozzo: gozzoFarGeometry, yacht: yachtFarGeometry };
     for (const kind of Object.keys(list)) {
       const arr = list[kind]; if (!arr.length) continue;
       const g = geos[kind](arr.length), mesh = new THREE.InstancedMesh(g, boatMat, arr.length);
       mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       arr.forEach((b, i) => { b.c1.toArray(g.attributes.iCol1.array, i * 3); b.c2.toArray(g.attributes.iCol2.array, i * 3); });
-      scene.add(mesh); fleets.push({ kind, arr, mesh });
+      scene.add(mesh);
+      const far = !NOBOATLOD && geosFar[kind] ? new THREE.InstancedMesh(geosFar[kind](arr.length), boatMat, arr.length) : null;   // the boats beyond BOAT_FAR_IN metres are drawn by this one (animateBoats sorts them)
+      if (far) { far.frustumCulled = false; far.instanceMatrix.setUsage(THREE.DynamicDrawUsage); far.count = 0; far.visible = false; scene.add(far); }
+      fleets.push({ kind, arr, mesh, far });
       // the boats barely move: a box per stretch of water lets the street-canyon culling (src/render/engine-lean.js) leave a fleet out when none of its parts can be seen from where the car is
       g.computeBoundingSphere();
       const cells = new Map();
@@ -717,7 +742,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
       for (const c of cells.values()) { parts.set(c, q); parts[q + 5] = SEA_Y - 8; q += 6; }
       const box = [Infinity, Infinity, -Infinity, -Infinity, -Infinity, SEA_Y - 8];
       for (const c of cells.values()) { box[0] = Math.min(box[0], c[0]); box[1] = Math.min(box[1], c[1]); box[2] = Math.max(box[2], c[2]); box[3] = Math.max(box[3], c[3]); box[4] = Math.max(box[4], c[4]); }
-      mesh.userData.leanMover = { box, parts };
+      mesh.userData.leanMover = { box, parts }; if (far) far.userData.leanMover = mesh.userData.leanMover;
     }
     boatsReady = true;
   }
@@ -726,23 +751,38 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   // [perf pass] a boat's heave, pitch and roll are a few centimetres and degrees: further than 500 m nobody sees them move at 30 Hz, so a far boat is
   // recomputed every 4th frame, one beyond 2 km every 8th (the matrix still comes from the absolute time, so it is the same motion, only sampled less often)
   let boatFrame = 0;
+  // The gozzi and yachts further than BOAT_FAR_IN from the camera are written into the fleet's far mesh (fewer triangles, src/environment/sea.js gozzoFarGeometry), the others into the full one; a boat changes over at BOAT_FAR_OUT
+  // coming back (100 m of hysteresis), and the lists are laid out again (the slots and the colour rows) only when a boat crosses. ?noboatlod keeps every boat full.
   function animateBoats(t, camera) {
     const cx = camera.position.x, cz = camera.position.z, reclass = (boatFrame & 15) === 0; boatFrame++;
-    for (const { kind, arr, mesh } of fleets) {
+    for (const f of fleets) {
+      const { kind, arr, mesh, far } = f;
       const big = kind === 'ferry', amp = big ? 0.15 : kind === 'buoy' ? 1.6 : 1;
+      let all = false;
+      if (far && (reclass || f.slotted === undefined)) {
+        let ch = f.slotted === undefined;
+        for (let i = 0; i < arr.length; i++) { const b = arr[i], dx = b.x - cx, dz = b.z - cz, d2 = dx * dx + dz * dz, fr = b.far ? d2 > BOAT_FAR_OUT * BOAT_FAR_OUT : d2 > BOAT_FAR_IN * BOAT_FAR_IN; if (fr !== !!b.far) { b.far = fr; ch = true; } }
+        if (ch) {
+          f.slotted = true; all = true; let nn = 0, nf = 0;
+          const g0 = mesh.geometry.attributes, g1 = far.geometry.attributes;
+          for (let i = 0; i < arr.length; i++) { const b = arr[i], A = b.far ? g1 : g0, j = b.far ? nf++ : nn++; b.slot = j; b.c1.toArray(A.iCol1.array, j * 3); b.c2.toArray(A.iCol2.array, j * 3); }
+          mesh.count = nn; far.count = nf; mesh.visible = nn > 0; far.visible = nf > 0;
+          g0.iCol1.needsUpdate = g0.iCol2.needsUpdate = g1.iCol1.needsUpdate = g1.iCol2.needsUpdate = true;
+        }
+      }
       for (let i = 0; i < arr.length; i++) {
         const b = arr[i];
         if (reclass || b.k === undefined) { const dx = b.x - cx, dz = b.z - cz, d2 = dx * dx + dz * dz; b.k = d2 < 250000 ? 1 : d2 < 4000000 ? 4 : 8; }
-        if (b.k > 1 && ((boatFrame + i) % b.k) !== 0) continue;
+        if (b.k > 1 && !all && ((boatFrame + i) % b.k) !== 0) continue;
         const w = t * b.f + b.phase;
         const heave = (Math.sin(w * 1.1) * 0.05 + Math.sin(w * 0.63 + 1.7) * 0.03) * amp;
         const pitch = Math.sin(w * 0.9 + 0.6) * 0.018 * amp, roll = Math.sin(w * 0.75) * 0.03 * amp;
         const yaw = b.yaw + (b.swing ? Math.sin(t * 0.07 * b.f + b.phase) * b.swing : 0);
         _e.set(pitch, yaw, roll); _q.setFromEuler(_e);
         _p.set(b.x, SEA_Y + heave + (kind === 'buoy' ? 0.2 : 0.05), b.z); _s.setScalar(b.scale);
-        mesh.setMatrixAt(i, _m.compose(_p, _q, _s));
+        (far && b.far ? far : mesh).setMatrixAt(far ? b.slot : i, _m.compose(_p, _q, _s));
       }
-      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceMatrix.needsUpdate = true; if (far) far.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -983,7 +1023,9 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   }
 
   stats.initMs = performance.now() - T0;
-  const api = { update, checkPlayer, isWater, shoreAt, wake, dip, stats: () => ({ ...stats, windowReady: !!front, coarseReady: ready }) };
+  // boatFar(inM, outM): the distances the far boats take over at and give back at (tools/bench/lodstills.mjs sets them to compare the two models of a boat in one page); the boats are sorted again at once
+  const boatFar = (i, o = i - 100) => { BOAT_FAR_IN = i; BOAT_FAR_OUT = o; for (const f of fleets) f.slotted = undefined; if (boatsReady) animateBoats(time, cam0); };
+  const api = { update, checkPlayer, isWater, shoreAt, wake, dip, boatFar, stats: () => ({ ...stats, windowReady: !!front, coarseReady: ready }) };
   if (location.search.includes('debug')) window.__sea = api; // timings and field state for tests
   return api;
 }
