@@ -9,7 +9,9 @@ import { LIVERIES as ALL_LIVERIES } from '../garage/garage.js';
 import { predict } from './predict.js';
 import { createSlap } from '../sciarra/slap.js';
 import { sfx } from '../audio/sfx.js';
-import { LPC_PX, LPC_GROUND } from '../../assets/peds/lpc/cast.js';   // the crowd's scale: another player on foot is the size of everybody else on foot (src/main.js pedestrian)
+import { LPC_PX, LPC_GROUND } from '../../assets/peds/lpc/cast.js';
+import { unpackLook } from '../sciarra/look-wire.js';
+import { driver } from '../garage/driver.js';   // the crowd's scale: another player on foot is the size of everybody else on foot (src/main.js pedestrian)
 
 const DELAY = 150;             // interpolation buffer, ms: the least. Each remote's own buffer follows how often its snapshots really come (gap and jitter, below), so a car
 const DELAY_MAX = 400;         // at most this far behind: every link is direct or through TURN at the full rate (the 3 a second relay fallback is gone), so a longer buffer only adds lag
@@ -140,12 +142,15 @@ export function createRemotes(env) {
     const two = /vespa/.test(model) ? 'vespa' : /motorino|monopattino/.test(model) ? 'motorino' : /scooter/.test(model) ? 'scooterone' : '';
     const donor = two ? vehicle.buildVehicleModel({ type: two, livery: ALL_LIVERIES[two][0].id, parts: {} }) : null;
     if (donor) root.add(donor.driver);
-    return fakeModel(root, [body], () => {}, () => { for (const x of parts) x.dispose(); for (const g of owned) g.dispose(); donor?.dispose(); });
+    const fm = fakeModel(root, [body], () => {}, () => { for (const x of parts) x.dispose(); for (const g of owned) g.dispose(); donor?.dispose(); });
+    fm.driverMesh = donor?.driverMesh || null; return fm;
   }
   // a person: the on-foot sprite sheet of src/garage/driver.js (idle front, side, back, then four walking steps of each), a look made up from the player's name so it stays the same
   let composer = null;
   const seeded = str => { let h = 2166136261; for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; };
-  function personModel(name) {
+  // the player's own Autista when its 7 bytes came (src/online/appearance.js), else a look made up from the name
+  const specFor = (look, name, manifest) => composer.cleanSpec((look && unpackLook(look, manifest)) || composer.randomSpec(seeded(name)));
+  function personModel(name, look) {
     const FRAME = 64, CELLS = 24, canvas = Object.assign(document.createElement('canvas'), { width: FRAME * CELLS, height: FRAME });
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     const S = FRAME * LPC_PX, geo = new THREE.PlaneGeometry(S, S).translate(0, S / 2 - LPC_GROUND * LPC_PX, 0), uv = geo.attributes.uv;
@@ -154,12 +159,12 @@ export function createRemotes(env) {
     const root = new THREE.Group(); root.add(mesh);
     let gone = false, walk = 0, lastT = 0, cell = -1, flip = null, swingAt = -1, canSwing = false;
     (async () => {
-      composer = composer || await import('../garage/driver-compose.js'); await composer.loadManifest();
-      const out = await composer.compose(composer.randomSpec(seeded(name)), { includeWalk: true }); if (gone) return;
+      composer = composer || await import('../garage/driver-compose.js'); const manifest = await composer.loadManifest();
+      const spec = specFor(look, name, manifest), out = await composer.compose(spec, { includeWalk: true }); if (gone) return;
       const g = canvas.getContext('2d'), put = (f, c) => { if (f) g.putImageData(new ImageData(new Uint8ClampedArray(f), FRAME, FRAME), c * FRAME, 0); };
       ['front', 'left', 'back'].forEach((d, i) => { put(out.idle && out.idle[d], i); for (let ph = 0; ph < 4; ph++) put(out.walk && out.walk[ph] && out.walk[ph][d], 3 + ph * 3 + i); });
       tex.needsUpdate = true;
-      const hit = await composer.composeSlap(composer.randomSpec(seeded(name))); if (gone || !hit) return;   // the swing's own cells, after the walking ones
+      const hit = await composer.composeSlap(spec); if (gone || !hit) return;   // the swing's own cells, after the walking ones
       ['front', 'left', 'back'].forEach((d, i) => hit.forEach((p, ph) => put(p[d], CELLS - 9 + ph * 3 + i))); canSwing = true; tex.needsUpdate = true;
     })().catch(e => console.warn('[online] walker sprite', e));
     const pose = ({ speed, t }) => {
@@ -188,19 +193,30 @@ export function createRemotes(env) {
     if (hand.start(at)) { swinger = r; m.swing(); if (k > 0) sfx('swish', k); }
   }
 
-  function setInfo(r, name, liv, type, parts) {
-    r.info = [name, liv, type, parts];
+  // The driver in another player's vehicle is that player's own Autista once its 7 bytes have come (src/online/appearance.js): the seated pictures replace the stock man's on this one vehicle
+  function seat(r, look) {
+    const key = look ? Array.from(look).join() : '', m = r.model; if (!m || !m.driverMesh || (r.seatFor && r.seatFor.m === m && r.seatFor.key === key)) return;
+    r.seatFor = { m, key }; if (!look) return;
+    (async () => {
+      composer = composer || await import('../garage/driver-compose.js'); const manifest = await composer.loadManifest();
+      const out = await composer.compose(specFor(look, '', manifest), { includeWalk: false });
+      if (r.model !== m || !r.seatFor || r.seatFor.key !== key || !out.idle) return;
+      const tex = driver.seatTexture(out.idle); r.seatTex?.dispose(); r.seatTex = tex; m.driverMesh.material.map = tex; m.driverMesh.material.needsUpdate = true;
+    })().catch(e => console.warn('[online] seated driver', e));
+  }
+  function setInfo(r, name, liv, type, parts, look) {
+    r.info = [name, liv, type, parts, look];
     if (r.far) { r.name = name; r.marker.name = name; return; }   // a player far away is a dot with a name on the maps, not a car: nothing is built until setFar(r, false)
     const special = type === 'foot' || (typeof type === 'string' && type.startsWith('street:'));
     const vt = special ? type : type && ALL_LIVERIES[type] && type !== 'sulky' ? type : 'calessino', list = special ? null : type ? ALL_LIVERIES[vt] : vehicle.LIVERIES;
-    const lid = special ? '' : (list && list[liv] && list[liv].id) || ALL_LIVERIES[vt][0].id;
-    const pk = parts ? Object.keys(parts).sort().map(k => k + parts[k]).join() : '';   // parts from the network were cleaned for this vehicle by the caller (garage.partsFromCodes)
+    const lid = special ? '' : typeof liv === 'string' ? liv : (list && list[liv] && list[liv].id) || ALL_LIVERIES[vt][0].id;   // a string is a custom paint (src/online/appearance.js), cleaned by cleanLook
+    const pk = (parts ? Object.keys(parts).sort().map(k => k + parts[k]).join() : '') + (vt === 'foot' && look ? '|' + Array.from(look).join() : '');   // parts from the network were cleaned for this vehicle by the caller (garage.partsFromCodes)
     if (r.livery !== liv || r.type !== vt || r.pk !== pk || !r.model) {
       const old = r.model;
-      if (old) { old.root.remove(...old.root.children.filter(c => c === r.tag || (r.bubble && c === r.bubble.sprite))); old.dispose(); r.fadeMats = null; }
+      if (old) { old.root.remove(...old.root.children.filter(c => c === r.tag || (r.bubble && c === r.bubble.sprite))); old.dispose(); r.fadeMats = null; r.seatTex?.dispose(); r.seatTex = null; r.seatFor = null; }
       r.livery = liv; r.type = vt; r.pk = pk;
       const own = () => vehicle.buildVehicleModel ? vehicle.buildVehicleModel({ type: special ? 'calessino' : vt, livery: special ? ALL_LIVERIES.calessino[0].id : lid, parts: special ? {} : parts || {} }) : vehicle.buildLapa(lid);
-      r.model = vt === 'foot' ? personModel(name) : special ? streetModel(vt.slice(7), liv) || own() : own();   // a street model this game does not have: the lapa, as for any unknown vehicle
+      r.model = vt === 'foot' ? personModel(name, look) : special ? streetModel(vt.slice(7), liv) || own() : own();   // a street model this game does not have: the lapa, as for any unknown vehicle
       if (r.model) {
         r.model.root.visible = r.shown; scene.add(r.model.root);   // a rebuilt model of a car that is already on the street stays on it
         const A = r.model.A, tp = r.model.tpl.spec.tiltPivot, ex = A.exh ? (A.kind === 'bike' ? A.exh.slice(0, 1) : A.exh) : [];
@@ -210,6 +226,7 @@ export function createRemotes(env) {
         r.shadow = true; for (const me of r.model.meshes) me.userData.sh = me.castShadow;
       }
     }
+    if (r.model && vt !== 'foot') seat(r, look);
     if (name !== r.name || !r.tag) {
       r.name = name; r.marker.name = name;
       if (r.tag) { r.tag.material.map.dispose(); r.tag.material.dispose(); r.model && r.model.root.remove(r.tag); }
@@ -228,7 +245,7 @@ export function createRemotes(env) {
     r.far = far;
     if (far) {
       clearBubble(r); clearBadge(r); clearMark(r);
-      if (r.model) { scene.remove(r.model.root); r.fadeMats && r.fadeMats.forEach(([, , c]) => c.dispose()); r.fadeMats = null; if (r.model.dispose) r.model.dispose(); r.model = null; r.flames = null; }
+      if (r.model) { scene.remove(r.model.root); r.fadeMats && r.fadeMats.forEach(([, , c]) => c.dispose()); r.fadeMats = null; if (r.model.dispose) r.model.dispose(); r.model = null; r.flames = null; r.seatTex?.dispose(); r.seatTex = null; r.seatFor = null; }
       if (r.tag) { r.tag.material.map.dispose(); r.tag.material.dispose(); r.tag = null; }
       r.livery = -1; r.type = '';
     } else if (r.info) { r.alpha = 0; setInfo(r, ...r.info); }
@@ -256,6 +273,7 @@ export function createRemotes(env) {
   function dispose(r) {
     r.fadeMats && r.fadeMats.forEach(([, , c]) => c.dispose()); r.fadeMats = null;
     if (r.model) { scene.remove(r.model.root); if (r.model.dispose) r.model.dispose(); }   // dispose: the shared template is free to go when nobody uses it
+    r.seatTex?.dispose();
     if (r.tag) { r.tag.material.map.dispose(); r.tag.material.dispose(); }
     clearBubble(r); clearBadge(r); clearMark(r);
     const i = mapMarkers.indexOf(r.marker); if (i >= 0) mapMarkers.splice(i, 1);

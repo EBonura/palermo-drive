@@ -2061,7 +2061,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
 
   return {
-    pub, watchPlayers: list => { watching = list; }, watchDebug: () => watch.debug(), helpSlap, helpIn, helpOut: fn => { helpSend = fn; }, watchBeside: () => (car.onFoot && !S ? watch.beside(car.x, car.z) : null),
+    pub, watchPlayers: list => { watching = list; }, watchDebug: () => watch.debug(), helpSlap, helpIn, helpOut: fn => { helpSend = fn; }, watchNear: () => (!S ? watch.near(car.x, car.z) : null), watchBeside: () => (car.onFoot && !S ? watch.beside(car.x, car.z) : null),
     start, close,
     active: () => !!S,
     findRing, pvpIn, pvpGone, pvpWith: () => S?.pvp?.handle ?? null, busy: () => !!(S || pending || G), heat, maybeFight, runway: () => G && { phase: G.phase, t: +G.t.toFixed(2), x: G.c?.x, z: G.c?.z, need: G.need, hits: G.hits, fermo: G.fermo || 0 }, join: () => S && join(),

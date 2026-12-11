@@ -50,12 +50,13 @@ let stockImg = null;   // the default driver's picture, once decoded
   img.onload = () => { stockImg = img; draw(stock, img); if (!made) draw(mine, img); };
   img.src = DEFAULT_DRIVER_PNG; }
 
-function paint(frames) {
-  const g = mine.canvas.getContext('2d'), out = g.createImageData(CELL.w * 3, CELL.h);
+function paintInto(t, frames) {
+  const g = t.canvas.getContext('2d'), out = g.createImageData(CELL.w * 3, CELL.h);
   ['front', 'left', 'back'].forEach((d, k) => { const f = frames[d]; for (let y = 0; y < CELL.h; y++) for (let x = 0; x < CELL.w; x++) {
     const i = ((CELL.y + y) * 64 + CELL.x + x) * 4, o = (y * CELL.w * 3 + k * CELL.w + x) * 4; out.data[o] = f[i]; out.data[o + 1] = f[i + 1]; out.data[o + 2] = f[i + 2]; out.data[o + 3] = f[i + 3]; } });
-  g.putImageData(out, 0, 0); mine.tex.needsUpdate = true;
+  g.putImageData(out, 0, 0); t.tex.needsUpdate = true;
 }
+const paint = frames => paintInto(mine, frames);
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ v: 2, eyes: 1, boots: 1, spec, png: mine.canvas.toDataURL('image/png'), spritePng: spriteReady ? streetSprite.canvas.toDataURL('image/png') : undefined })); } catch (e) { /* private window or full: the driver lasts until the page is closed */ }
 }
@@ -105,7 +106,7 @@ function dressTo(rig, own) {
     uv.setXY(0, l, 1); uv.setXY(1, rr, 1); uv.setXY(2, l, 0); uv.setXY(3, rr, 0); uv.needsUpdate = true;
     mesh.updateMatrixWorld();
   };
-  rig.driver.add(mesh);
+  rig.driver.add(mesh); rig.driverMesh = mesh;   // (src/online/remotes.js swaps its picture for another player's own Autista)
   const od = rig.dispose; rig.dispose = () => { mesh.parent && mesh.parent.remove(mesh); geo.dispose(); mat.dispose(); od(); };   // the textures are shared and stay
 }
 
@@ -168,6 +169,7 @@ export const driver = {
     streetSprite.canvas.getContext('2d').clearRect(0, 0, streetSprite.canvas.width, FRAME); streetSprite.tex.needsUpdate = true;
     try { localStorage.removeItem(KEY); } catch (e) { /* nothing saved */ } if (stockImg) draw(mine, stockImg); for (const f of listeners) f();
   },   // before the default has decoded, its onload fills mine
+  seatTexture(idle) { const t = makeTexture(); paintInto(t, idle); return t.tex; },   // the seated pictures of any Autista (the idle frames compose() gives) as a texture of their own, for another player's vehicle: the caller disposes it
   dress(rig, own = false) { if (rig) dressTo(rig, own); },
   onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 };

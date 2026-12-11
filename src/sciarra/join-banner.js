@@ -1,0 +1,57 @@
+// The prompt for a passer-by to join somebody else's Sciarra (the owner, 11 Dec 2026: nothing on screen told him he could help). A card in the middle at the top of the screen for as long as a fight
+// is going on within 60 m: who is fighting, an arrow that turns to where the ring is and the distance; close enough to slap a foe it changes to the order to do it, with the key to press.
+// The slap itself is src/sciarra/watch.js strike (src/main.js slapContact), the message to the fighter's game is src/online/sciarra-net.js (HELP).
+//   const banner = createJoinBanner({ tr, car, touch });   banner.set({ name, d, foe, x, z } | null)   banner.dispose()
+const FIST = '<path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1 3 0v3.5M12.5 10.5V7.5a1.5 1.5 0 0 1 3 0v3.5M15.5 11V9.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.6 6-6 6s-6-2-6-5.2V12.5a1.5 1.5 0 0 0-2.5-1"/>';
+const CSS = `
+#pd-join { position: fixed; left: 50%; top: 17%; z-index: 60; transform: translate(-50%, -30px) scale(.92); opacity: 0; pointer-events: none; display: flex; align-items: center; gap: 14px;
+  padding: 10px 20px 10px 12px; border-radius: 22px; background: rgba(13,7,10,.9); border: 2px solid #e8559a; box-shadow: 0 6px 26px rgba(0,0,0,.5), 0 0 0 4px rgba(232,85,154,.18); color: #fff;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; max-width: min(92vw, 520px); box-sizing: border-box; transition: transform .45s cubic-bezier(.3, 1.5, .45, 1), opacity .2s; }
+#pd-join.on { transform: translate(-50%, 0); opacity: 1; }
+html.pd-paused #pd-join { visibility: hidden; }
+#pd-join .jb-fist { position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%; background: #e8559a; color: #0d0709; display: flex; align-items: center; justify-content: center; }
+#pd-join .jb-fist svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; animation: pd-jbshake .7s ease-in-out infinite; transform-origin: 50% 60%; }
+#pd-join .jb-fist::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #e8559a; animation: pd-jbring 1.1s ease-out infinite; }
+#pd-join .jb-arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#pd-join .jb-arrow i { position: absolute; left: -12px; top: -46px; width: 24px; height: 24px; background: #fff; clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); filter: drop-shadow(0 0 2px #0d0709); }
+#pd-join .jb-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#pd-join .jb-q { font-size: 20px; font-weight: 800; letter-spacing: .01em; line-height: 1.15; }
+#pd-join .jb-s { font-size: 15px; font-weight: 600; color: #f5a9c9; line-height: 1.2; display: flex; align-items: center; gap: .5em; flex-wrap: wrap; }
+#pd-join kbd { display: inline-block; min-width: 1.5em; padding: 1px 7px; border-radius: 7px; background: #fff; color: #0d0709; font: 800 15px/1.4 system-ui, sans-serif; text-align: center; box-shadow: 0 2px 0 #b8b2b5; }
+#pd-join .jb-d { margin-left: auto; padding-left: 8px; font-size: 22px; font-weight: 800; color: #fff; white-space: nowrap; }
+#pd-join.near .jb-arrow { display: none; }
+#pd-join.near { background: rgba(60,12,36,.94); }
+@keyframes pd-jbshake { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg) scale(1.08); } }
+@keyframes pd-jbring { from { transform: scale(.9); opacity: .9; } to { transform: scale(1.45); opacity: 0; } }
+@media (max-width: 700px) { #pd-join { gap: 10px; padding: 8px 14px 8px 9px; } #pd-join .jb-fist { width: 44px; height: 44px; } #pd-join .jb-q { font-size: 17px; } #pd-join .jb-s { font-size: 13px; } #pd-join .jb-d { font-size: 18px; } #pd-join .jb-arrow i { top: -39px; } }
+@media (prefers-reduced-motion: reduce) { #pd-join, #pd-join .jb-fist svg, #pd-join .jb-fist::after { animation: none !important; transition: none !important; } }
+`;
+const NEAR_M = 3.5;   // metres to the nearest foe at which the order is "slap now"
+
+export function createJoinBanner({ tr, car, touch = () => false }) {
+  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'pd-join'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+  el.innerHTML = `<div class="jb-fist"><svg viewBox="0 0 24 24" aria-hidden="true">${FIST}</svg><div class="jb-arrow"><i></i></div></div><div class="jb-t"><div class="jb-q"></div><div class="jb-s"></div></div><div class="jb-d"></div>`;
+  document.body.appendChild(el);
+  const q = el.querySelector('.jb-q'), s = el.querySelector('.jb-s'), dist = el.querySelector('.jb-d'), arrow = el.querySelector('.jb-arrow');
+  let key = '';
+  function set(o) {
+    if (!o) { if (el.classList.contains('on')) { el.classList.remove('on'); key = ''; } return; }
+    const near = car.onFoot && o.foe <= NEAR_M, d = Math.max(1, Math.round(o.d));
+    const k = `${o.name}|${near}|${car.onFoot}|${touch()}`;
+    if (k !== key) {
+      key = k;
+      q.textContent = near ? tr('Runacci na manu!', 'Lend a hand!') : tr(`${o.name} è a sciarra!`, `${o.name} is in a Sciarra!`);   // DRAFT lines (Cademia check)
+      s.textContent = '';
+      if (near) {
+        if (touch()) { const b = document.createElement('b'); b.textContent = tr('Tocca Cafuḍḍa a nu nemicu', 'Tap Cafuḍḍa to slap a foe'); s.append(b); }
+        else { const kb = document.createElement('kbd'); kb.textContent = 'F'; const t = document.createElement('span'); t.textContent = tr('Cafuḍḍa a nu nemicu', 'Slap a foe'); s.append(kb, t); }
+      } else s.textContent = car.onFoot ? tr('Amunì ḍḍà a runacci na manu', 'Go over and lend a hand') : tr('Scinni e runacci na manu', 'Get out and lend a hand');
+      el.classList.toggle('near', near);
+    }
+    dist.textContent = near ? '' : `${d} m`;
+    if (!near) { const dx = o.x - car.x, dz = o.z - car.z, f = [Math.sin(car.th), Math.cos(car.th)], r = [-Math.cos(car.th), Math.sin(car.th)]; arrow.style.transform = `rotate(${Math.atan2(dx * r[0] + dz * r[1], dx * f[0] + dz * f[1])}rad)`; }
+    el.classList.add('on');
+  }
+  return { set, dispose() { el.remove(); st.remove(); } };
+}

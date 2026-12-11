@@ -271,7 +271,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
       if (err && err.name === 'NotAllowedError') { blocked = true; s.playing = false; s.target = 0; }  // retry on the next gesture
       else if (err && err.name !== 'AbortError') trackFailed(s);
     });
-    if (old.playing) { old.target = 0; old.fade = fadeSec; }
+    if (old.playing) { old.target = 0; old.fade = track === tape ? Math.min(fadeSec, 0.25) : fadeSec; }   // the station goes at once for a cassette (the owner, 11 Dec 2026: the radio's music fully off while it plays)
     else if (old.keep) { old.keep = false; release(old); }   // a paused track that is left behind
     lastSwitch = performance.now();
     onTrack(track);
@@ -442,7 +442,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
     if (started && enabled && c.playing && !blocked) {   // run-out: start the next one early enough to overlap
       const d = c.el.duration;
       if (Number.isFinite(d) && d > XFADE * 2) {
-        if (c.el.currentTime >= d - XFADE && now - lastSwitch > 2000) playTrack(XFADE);
+        if (c.el.currentTime >= d - XFADE && now - lastSwitch > 2000 && c.track !== tape) playTrack(XFADE);   // a cassette is not crossfaded into the station: its end ('ended') starts the station, so no station music is ever heard under it
         else if (c.el.currentTime >= d - PRELOAD) preloadNext();
       }
     }

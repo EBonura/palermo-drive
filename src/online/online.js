@@ -26,6 +26,7 @@ import { FOOT, streetCode, streetModel, packColor, unpackColor } from './street-
 import { townAt } from '../city/districts.js';
 import { createGuide } from '../guide/route-guide.js';
 import { areaAt } from '../city/danger.js';
+import { createAppearance, APP } from './appearance.js';
 import * as slapWire from './slap-wire.js';   // the CAFUḌḌA between players
 import { createBump, HIT as HIT_TYPE } from './bump.js';   // other players' cars bump ours (docs/ONLINE.md)
 import { sfx } from '../audio/sfx.js';
@@ -245,6 +246,9 @@ export function createOnline(env) {
   }
 
   // ---------- incoming (untrusted) ----------
+  // a player drawn with everything we know of them: the paint of a custom finish and the Autista that came by direct message (src/online/appearance.js)
+  const redraw = p => { const r = rm.remotes.get(p.handle) || (p.shown ? rm.ensure(p.handle) : null); if (r) rm.setInfo(r, p.name || 'Player', p.paint && VEHICLES.some(v => v.id === p.vehicle) ? p.paint : p.livery, p.vehicle, p.parts, p.look || null); };
+  const appearance = createAppearance({ others, car, send: (h, b) => others.has(h) && tx(toFrame(h, b)), show: redraw });
   const newPlayer = handle => ({ handle, name: '', vehicle: 'calessino', livery: 0, lastRx: performance.now(), x: NaN, z: NaN, tokens: RATE_BURST, tokT: performance.now(), shown: false, held: undefined, far: false, near: false, fts: -1, infoKey: '', infoAt: -1e9 });
   function admit(p, now) {   // token bucket per player
     p.tokens = Math.min(RATE_BURST, p.tokens + (now - p.tokT) * RATE_PER_S / 1000); p.tokT = now;
@@ -294,7 +298,7 @@ export function createOnline(env) {
     if (f.type === IN.PARTS) {   // what a player we hold wears; kept as sent and cleaned for its vehicle whenever it is used
       const q = others.get(f.handle); if (!q) { stats.rxDropped++; return; }
       q.codes = f.codes; q.parts = VEHICLES.some(v => v.id === q.vehicle) ? partsFromCodes(q.vehicle, q.codes) : {};   // on foot or in a street vehicle: no Garage parts
-      if (q.shown) rm.setInfo(rm.remotes.get(q.handle), q.name || 'Player', q.livery, q.vehicle, q.parts);
+      if (q.shown) redraw(q);
       return;
     }
     if (f.type === IN.SAY_FAR) return onSayFar(f, now);
@@ -307,6 +311,7 @@ export function createOnline(env) {
     else if (f.type === IN.SAY) onSay(p, f.phrase, now);
     else if (f.direct[0] === slapWire.SLAP) onSlap(p, f.direct, now);
     else if (f.direct[0] === HIT_TYPE) bump.receive(car, rm.remotes.get(p.handle), f.direct, now);
+    else if (f.direct[0] === APP.LOOK || f.direct[0] === APP.PAINT) { if (!appearance.receive(p, f.direct)) stats.rxDropped++; }   // a player's own Autista and paint
     else if (f.direct[0] >= 16 && f.direct[0] <= 25) { if (!sciarra || !sciarra.receive(p, f.direct, now)) stats.rxDropped++; }   // a Sciarra between players (src/online/sciarra-net.js)
     else onOffer(p, f.direct, now);
   }
@@ -328,7 +333,7 @@ export function createOnline(env) {
     else if (sm) { p.vehicle = 'street:' + sm; p.livery = unpackColor(f.info.livery); p.parts = {}; }   // a stolen street vehicle, its colour in the livery byte
     else { p.vehicle = v.id; p.livery = f.info.livery < LIVERIES[v.id].length ? f.info.livery : 0; p.parts = partsFromCodes(p.vehicle, p.codes); }
     p.name = f.info.name || 'Player';
-    if (p.shown) rm.setInfo(rm.remotes.get(p.handle), p.name, p.livery, p.vehicle, p.parts);
+    if (p.shown) redraw(p);
   }
   function onLeave(handle) {
     const p = others.get(handle); if (!p) return;
@@ -345,7 +350,7 @@ export function createOnline(env) {
     if (!p.shown) {
       rank(now);   // a newcomer is ranked before anything is built for it: thirty players arriving together must not all become cars for an instant
       p.shown = true; p.far = p.held === false || Math.hypot(s.x - car.x, s.z - car.z) > DRAW_R;
-      const r = rm.ensure(p.handle); rm.setFar(r, p.far); rm.setInfo(r, p.name || 'Player', p.livery, p.vehicle, p.parts);
+      const r = rm.ensure(p.handle); rm.setFar(r, p.far); redraw(p);
       ev('firstState', { handle: p.handle });
     }
     const rem = rm.remotes.get(p.handle); if (rem) { rm.addSnap(rem, s); rem.away = !!s.away; }
@@ -946,6 +951,7 @@ export function createOnline(env) {
     if (listOpen) { if (ready && now - rosterAsked > ROSTER_EVERY_MS) askRoster(now); if (now - listAt > 250) { listAt = now; panel.setList(listView(now)); } }
     offerClocks(now, playing); if (playing) arrivals(now);
     if (sciarra) sciarra.update(now);
+    if (on && ready && playing) appearance.update(now);
     if (!started) { if (game.state !== 'play') { if (on && mapOpen) link.want(true); return; } started = true; ev('start', { x: Math.round(car.x), z: Math.round(car.z) }); if (!(named && agreed) && !answered && !screenshots) setTimeout(openName, 800); }
     link.want(on && now - activeAt < IDLE);
     if (!on) { rm.update(dt, now); return; }

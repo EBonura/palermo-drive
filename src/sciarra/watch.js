@@ -132,5 +132,13 @@ export function createWatch({ scene, pedestrians, floorY, shout, play, makeArena
   }
   // the fight whose ring I stand in or beside, to be told once that a slap helps
   function beside(x, z) { for (const W of open.values()) if (W.leave < 0 && !W.told && Math.hypot(W.cx - x, W.cz - z) < RING_R + 2.5) { W.told = true; return W.h; } return null; }
-  return { update, strike, beside, count: () => open.size, debug: () => [...open.values()].map(W => ({ h: W.h, x: +W.cx.toFixed(1), z: +W.cz.toFixed(1), type: W.type, you: W.youLeft, seen: W.seen, foes: [...W.foes.values()].map(f => ({ k: f.k, left: f.left, down: f.down, x: f.x, z: f.z })) })) };
+  // the nearest fight on the street within `r` metres of (x, z), for the banner that asks the passer-by to lend a hand: { h, x, z (the fighter's mark), d (to the ring), foe (to the nearest foe that can be slapped, or Infinity) }
+  function near(x, z, r = 60) {
+    let best = null, bd = r;
+    for (const W of open.values()) { if (W.leave >= 0) continue; const d = Math.hypot(W.cx - x, W.cz - z); if (d < bd) { bd = d; best = W; } }
+    if (!best) return null;
+    let foe = Infinity; for (const f of best.foes.values()) if (!f.down && !f.gone && f.in && f.x != null) foe = Math.min(foe, Math.hypot(f.x - x, f.z - z));
+    return { h: best.h, x: best.cx, z: best.cz, d: bd, foe };
+  }
+  return { update, strike, beside, near, count: () => open.size, debug: () => [...open.values()].map(W => ({ h: W.h, x: +W.cx.toFixed(1), z: +W.cz.toFixed(1), type: W.type, you: W.youLeft, seen: W.seen, foes: [...W.foes.values()].map(f => ({ k: f.k, left: f.left, down: f.down, x: f.x, z: f.z })) })) };
 }

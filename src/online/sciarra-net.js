@@ -15,6 +15,7 @@ import { driver } from '../garage/driver.js';
 import { packLook, LOOK_BYTES } from '../sciarra/look-wire.js';
 import { pvpRecord } from '../sciarra/mossi.js';
 import { createAsk } from '../ui/hud-ask.js';
+import { createJoinBanner } from '../sciarra/join-banner.js';
 
 const R = 25, FAR = 40, TTL_MS = 15000, GAP_MS = 10000, WAIT_MS = 6000, LOST_MS = 20000, MUTE_MS = 60000;
 const NO_NO = 0, NO_BUSY = 1, NO_FAR = 2, NO_RING = 3, NO_FOOT = 4;
@@ -23,6 +24,7 @@ const FIST = '<path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1
 export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, toast, tr, note, chirp, inMission, getOut }) {   // getOut(): out of the vehicle, on foot where it stands (a Sciarra asked or accepted at the wheel)
   let mine = null, incoming = null, fight = null, lastAt = -1e9, seq = 0, card = null;
   const ask = createAsk({ id: 'sciarra', icon: FIST });
+  const joinBanner = createJoinBanner({ tr, car, touch: () => document.documentElement.classList.contains('touch') });
   const myPac = () => Math.min(255, PLAYER.pac + (perks().pac || 0));
   const PAC_MAX = PLAYER.pac + EFFECT.pacienza[MAX_LEVEL - 1] + BLESS_PAC;   // no Panza above what the top stat gives (the owner, 11 Dec 2026): a challenge or a yes that claims more is not answered
   const mySpeed = () => level('lestizza');
@@ -150,7 +152,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     if (r.mk) r.mk.visible = on && r.shown;
   }
   function update(now) {
-    { const h = sfida.watchBeside?.(); if (h != null && game.state === 'play') toast(tr(`${nameOf(h)} è a sciarra`, `${nameOf(h)} is in a Sciarra`), tr('Runacci na manu câ Cafuḍḍa', 'Lend a hand: slap the other side')); }   // DRAFT line: beside somebody's ring, once (src/sciarra/watch.js)
+    { const w = game.state === 'play' ? sfida.watchNear?.() : null; joinBanner.set(w && { ...w, name: nameOf(w.h) }); }   // somebody else's Sciarra within 60 m: a card at the top says so, points at it and, close enough, says to slap a foe (src/sciarra/join-banner.js)
     if (mine && (!here(mine.to) || now > mine.until)) { const n = mine.name; const gone = !here(mine.to); mine = null; note(null); toast(gone ? tr(`${n} un c’è cchiù`, `${n} is gone`) : tr(`${n} un rispunniu`, `${n} didn’t answer`), '', true); }
     if (incoming) {
       if (incoming.accepted) { if (now > incoming.waitUntil) { const n = incoming.name; incoming = null; toast(tr(`${n} un c’è cchiù`, `${n} is gone`), '', true); } }
