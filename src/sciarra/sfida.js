@@ -29,6 +29,7 @@ const DEBUG = location.search.includes('debug');
 const CHOOSE_S = 8;         // seconds to pick a move once your bar is full (the owner, 11 Dec 2026: "a timer for choosing a move (even in single player)"); when it runs out the turn is lost: the bar starts again from empty
 const PVP_TOP_DMG = EFFECT.forza[MAX_LEVEL - 1], PVP_PAC_MAX = PLAYER.pac + EFFECT.pacienza[MAX_LEVEL - 1] + BLESS_PAC, PVP_HEAL_MAX = 6, PVP_SLACK_S = 2.5, PVP_OUCH_S = 15;   // the limits on what another player's game may send (pvpIn)
 const HOLD_FLEE = 1;       // seconds Scappa must be held
+const FLEE_SHARE = 0.25;   // running off from a Sciarra in the street costs this much of what losing it would (src/player/vehicle-events.js 'pd-fermo-lost'), nothing in a quiet quarter
 const TICKS = 15;          // a Pacienza bar is drawn in ticks, like the Garage's stat bars
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nm = o => T(o.it, o.en);
@@ -1500,16 +1501,17 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S.pvp) return finishPvp(won, fled);
     const nu = won ? addWin(n) : [];
     // THE FERMO (the owner, 11 Dec 2026): a Sciarra lost in the street costs money, by the quarter's level (src/player/vehicle-events.js answers with what was taken; nothing in
-    // a quiet quarter or with empty pockets). Running off costs nothing. One that began as a fermo and was won counts for the goals ('pd-fermo-won', src/progress/goals.js).
-    const lost = !won && !fled, fermo = { level: 1, lost: 0 };
-    if (lost && S.street) dispatchEvent(new CustomEvent('pd-fermo-lost', { detail: fermo }));
+    // a quiet quarter or with empty pockets). Running off costs a quarter of it. One that began as a fermo and was won counts for the goals ('pd-fermo-won', src/progress/goals.js).
+    // Running off (Scappuatta) costs a little: FLEE_SHARE of what losing would have (the owner, 11 Dec 2026: "with scappuatta you should lose some little money"; it cost nothing, so a fermo going badly was always left with a full wallet)
+    const lost = !won && !fled, fermo = { level: 1, lost: 0, share: fled ? FLEE_SHARE : 1 };
+    if ((lost || fled) && S.street) dispatchEvent(new CustomEvent('pd-fermo-lost', { detail: fermo }));
     if (won && S.fermo) dispatchEvent(new CustomEvent('pd-fermo-won', { detail: { n } }));
     const robbed = lost && S.street && fermo.level > 1;
     S.phase = 'end'; paintPanel();
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : robbed ? T('Ti fìciru u Fiaimmu!', 'Ti fìciru u Fiaimmu!') :   /* the owner's words and spelling, 11 Dec 2026 */ T('Persi', 'You lost'))}</h2>
       <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : robbed ? (fermo.lost > 0 ? T('Ti futtieru i pìcciuli.', 'They took your money.') : T('Per fortuna eri al verde.', 'Lucky you were broke.')) : T('Ti finìu a panza. Nun ti costa nianti.', 'You ran out of patience. It costs you nothing.'))}</p>
-      ${won ? `<p class="sf-new">+€${winPay(n)} · <b>${esc(T('Picciuattu, Sciarra', 'Picciuattu, Sciarra'))}</b></p>` : robbed && fermo.lost > 0 ? `<p class="sf-new sf-robbed">−€${fermo.lost}</p>` : ''}
+      ${won ? `<p class="sf-new">+€${winPay(n)} · <b>${esc(T('Picciuattu, Sciarra', 'Picciuattu, Sciarra'))}</b></p>` : (robbed || fled) && fermo.lost > 0 ? `<p class="sf-new sf-robbed">−€${fermo.lost}</p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
     el.querySelector('[data-do=out]').addEventListener('click', close);

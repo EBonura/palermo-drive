@@ -38,7 +38,8 @@ export function createVehicleEvents({ scene, camera, car, groundY, roadVerts, ap
   const T = (it, en) => (lang() === 'en' ? en : it);
   const danger = createDanger({ car });
   // the fermo (the owner, 11 Dec 2026): a Sciarra lost in the street (src/sciarra/sfida.js asks, and shows what was taken on its end card). By the quarter's level, nothing in a quiet one
-  addEventListener('pd-fermo-lost', e => { const d = e.detail || {}, lv = dangerAt(car.x, car.z); d.level = lv; d.lost = garage.debit(cashLoss(lv, garage.cash)); log('fermo, level', lv, 'lost', d.lost); });
+  // share: the part of it taken (running off with Scappuatta costs a little, FLEE_SHARE in src/sciarra/sfida.js: the owner, 11 Dec 2026), rounded up, so that it is never nothing where losing costs something
+  addEventListener('pd-fermo-lost', e => { const d = e.detail || {}, lv = dangerAt(car.x, car.z); d.level = lv; d.lost = garage.debit(Math.ceil(cashLoss(lv, garage.cash) * (d.share ?? 1))); log('fermo, level', lv, 'lost', d.lost); });
 
   // =============================================================================================== the gang block
   const vz = el('vz-fade', '<b>...</b>');
