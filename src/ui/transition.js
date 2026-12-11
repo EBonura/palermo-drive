@@ -1,37 +1,23 @@
-// Screen transition: rosanero (pink and black) squares flip in on a diagonal wave, a lapa spins while the screen is covered, then the
+// Screen transition: rosanero (pink and black) squares flip in on a diagonal wave, the screen stays covered (the loading screen shows after a moment), then the
 // squares flip out the same way. Owned by the game-shell work; the events work imports it for event starts.
 //
 //   import { transition } from './transition.js';
 //   await transition(async () => { ...move the player, wait for the world to stream in... }, { hold: 400 });
 //
 // transition(work, opts) covers the screen, runs work() (it may return a Promise), stays covered until work settles (and at least
-// opts.hold ms, so the lapa is seen), then reveals. It returns a Promise with work's result (or rejects with work's error after the
+// opts.hold ms), then reveals. It returns a Promise with work's result (or rejects with work's error after the
 // reveal). Calls made while one is running wait their turn. 'pd-cover' (detail true / false) is dispatched on window when the screen is fully covered and when it is free again. opts: cover / reveal (ms, flip-in and flip-out time), hold (ms, minimum
-// time covered), lapa (false: no spinning lapa). Input is blocked while it runs. Time based, so a hidden tab catches up when it returns.
+// time covered). Input is blocked while it runs. Time based, so a hidden tab catches up when it returns.
 import { vp } from '../core/viewport.js';
 import { sfx } from '../audio/sfx.js';
 
 const PINK = '#e8559a', BLACK = '#0b0709';
 const COLS = 14;      // squares across; rows follow from the aspect ratio
 const FLIP = 0.42;    // fraction of the cover/reveal time one square spends flipping (the rest is the diagonal stagger)
-const LAPA = '<svg viewBox="0 0 120 80" aria-hidden="true"><g stroke="#0b0709" stroke-width="3.5" stroke-linejoin="round">'
-  + '<path d="M56 12 H112 V22 H56 Z" fill="#f5a9c9"/>'                                  // canopy
-  + '<path d="M56 22 H109 L111 56 H56 Z" fill="#e8559a"/>'                              // cargo bed
-  + '<path d="M6 56 V42 Q6 34 14 32 L26 20 Q29 16 34 16 H56 V56 Z" fill="#fff"/>'       // cab, one wheel in front
-  + '<path d="M31 21 H50 V33 H21 Z" fill="#0b0709" stroke="none"/></g>'                 // window
-  + '<g fill="#0b0709" stroke="#fff" stroke-width="3"><circle cx="22" cy="60" r="11"/><circle cx="92" cy="60" r="11"/></g>'
-  + '<g fill="#fff"><circle cx="22" cy="60" r="3.5"/><circle cx="92" cy="60" r="3.5"/></g></svg>';
 const STYLE = `
 .pd-tr { position: fixed; inset: 0; z-index: 950; display: none; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
 .pd-tr.on { display: block; }
 .pd-tr canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.pd-tr-lapa { position: absolute; left: 50%; top: 50%; width: clamp(96px, 26vh, 180px); aspect-ratio: 1; margin: calc(clamp(96px, 26vh, 180px) / -2) 0 0 calc(clamp(96px, 26vh, 180px) / -2);
-  display: flex; align-items: center; justify-content: center; border-radius: 50%; opacity: 0; box-sizing: border-box; transition: opacity .18s ease; perspective: 600px;
-  background: #0b0709; box-shadow: 0 0 0 5px #f5a9c9, 0 0 0 10px #0b0709, 0 0 28px 10px rgba(232,85,154,.55); }
-.pd-tr.lapa .pd-tr-lapa { opacity: 1; }
-.pd-tr-lapa svg { width: 84%; height: auto; display: block; animation: pd-tr-spin 1.1s linear infinite; filter: drop-shadow(0 0 10px rgba(232,85,154,.8)); }
-@keyframes pd-tr-spin { to { transform: rotateY(360deg); } }
-@media (prefers-reduced-motion: reduce) { .pd-tr-lapa svg { animation-duration: 2.4s; } }
 `;
 
 let root = null, cv = null, g = null, queue = Promise.resolve(), cols = 0, rows = 0, size = 0, ox = 0, oy = 0;
@@ -42,8 +28,7 @@ function ensure() {
   const st = document.createElement('style'); st.textContent = STYLE; document.head.append(st);
   root = document.createElement('div'); root.className = 'pd-tr'; root.setAttribute('aria-hidden', 'true');
   cv = document.createElement('canvas'); g = cv.getContext('2d');
-  const lapa = document.createElement('div'); lapa.className = 'pd-tr-lapa'; lapa.innerHTML = LAPA;
-  root.append(cv, lapa); document.body.append(root);
+  root.append(cv); document.body.append(root);
 }
 function layout() {
   const dpr = Math.min(devicePixelRatio || 1, 2), w = vp.w, h = vp.h;
@@ -94,21 +79,19 @@ function panel(on) {
   }
 }
 
-async function run(work, { cover = 560, reveal = 560, hold = 250, lapa = true } = {}) {
+async function run(work, { cover = 560, reveal = 560, hold = 250 } = {}) {
   ensure(); layout();
-  root.classList.add('on'); root.classList.toggle('lapa', false);
+  root.classList.add('on');
   sfx('whoosh');
   await play(cover, 1);
   paint(1, 1);
   announce(true);
-  root.classList.toggle('lapa', lapa);
   const t0 = performance.now(), panelT = setTimeout(() => panel(true), PANEL_AFTER);
   let res, err, failed = false;
   try { res = await work?.(); } catch (e) { failed = true; err = e; console.error('[transition] work failed', e); }
   const rest = hold - (performance.now() - t0);
   if (rest > 0) await wait(rest);
   clearTimeout(panelT); panel(false);
-  root.classList.remove('lapa');
   await play(reveal, -1);
   root.classList.remove('on');
   cv.width = cv.height = 1;   // a full-screen canvas is 15 MB at pixel ratio 2: layout() sizes it again
