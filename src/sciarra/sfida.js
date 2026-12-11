@@ -16,7 +16,7 @@ import { loadout as savedMoves, addWin, pvpAdd, pvpRecord, styleIcon, moveName, 
 import { perks, winPay, EFFECT, MAX_LEVEL } from './skills.js';
 import { createRivalSprite } from './rival-sprite.js';
 import { createWatch, fightInfo, kindCode, blowCode, blowRoll, leftOf } from './watch.js';   // somebody else's Sciarra seen from the street, and what mine tells them   // the skill tree's perks (Mastrìa)
-import { damage, createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, fill, foeCan, flee, fleeHold, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { damage, createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, fill, foeCan, flee, fleeHold, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL, HIT } from './sfida-rules.js';
 
 const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
@@ -29,7 +29,7 @@ const STREET = ['coppola', 'vendor', 'teen', 'signora', 'nonno', 'ragazzo2', 'te
 const CHEERS = [['Dàcci!', 'Go on!'], ['Uuuh!', 'Ooh!'], ['Forza!', 'Come on!'], ['Chi timpulata!', 'What a slap!'], ['Talìa, talìa!', 'Look, look!'], ['Bravu!', 'Nice!']];   // DRAFTS (Cademia Siciliana check)
 const DEBUG = location.search.includes('debug');
 const CHOOSE_S = 8;         // seconds to pick a move once your bar is full (the owner, 11 Dec 2026: "a timer for choosing a move (even in single player)"); when it runs out the turn is lost: the bar starts again from empty
-const PVP_TOP_DMG = EFFECT.forza[MAX_LEVEL - 1], PVP_PAC_MAX = PLAYER.pac + EFFECT.pacienza[MAX_LEVEL - 1] + BLESS_PAC, PVP_HEAL_MAX = 6, PVP_SLACK_S = 2.5, PVP_OUCH_S = 15;   // the limits on what another player's game may send (pvpIn)
+const PVP_TOP_DMG = EFFECT.forza[MAX_LEVEL - 1], PVP_PAC_MAX = PLAYER.pac + EFFECT.pacienza[MAX_LEVEL - 1] + BLESS_PAC, PVP_HEAL_MAX = Math.max(...Object.values(MOVES).map(m => m.heal || 0)), PVP_SLACK_S = 2.5, PVP_TOP_FILL = 1 + EFFECT.ciatu[MAX_LEVEL - 1], PVP_OUCH_S = 15;   // the limits on what another player's game may send (pvpIn)
 const FLEE_SHARE = 0.25;   // running off from a Sciarra in the street costs this much of what losing it would (src/player/vehicle-events.js 'pd-fermo-lost'), nothing in a quiet quarter
 const TICKS = 15;          // a Pacienza bar is drawn in ticks, like the Garage's stat bars
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -623,7 +623,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function chipsOf(id) {
     const d = S.duel, m = MOVES[id], tf = aimed(), out = [];
     if (m.dmg && tf) {
-      const dm = damage(id, d.you, tf), n = dm.hits > 1 ? `${dm.hits}×${dm.per}` : `${dm.total}`, base = Math.max(1, Math.round(m.dmg * (d.you.perks?.dmgK || 1))), a = styleName(m.style), b = styleName(tf.style);
+      const dm = damage(id, d.you, tf), n = dm.hits > 1 ? `${dm.hits}×${dm.per}` : `${dm.total}`, base = Math.max(1, Math.round(m.dmg * (d.you.perks?.dmgK || 1) * HIT)) * (dm.hits || 1), a = styleName(m.style), b = styleName(tf.style);
       const take = dm.hits > 1 ? T(`${dm.hits === 3 ? 'Tri' : dm.hits} corpa, ognunu ci leva ${dm.per}.`, `${dm.hits} hits, each takes ${dm.per} off.`) : T(`Ci leva ${dm.total}.`, `Takes ${dm.total} off.`);
       if (dm.m > 1) out.push({ c: 'up', h: n + '▲', t: take + ' ' + T(`Giallu ccâ freccia: è na mossa ri ${a} e iḍḍu è ri ${b}, ca ${a} vinci. Senza vantaggiu fussi ${base}.`, `Gold with the arrow: it is a ${a} move and he is ${b}, which ${a} beats. Without that it would be ${base}.`) });
       else if (dm.m < 1) out.push({ c: 'dn', h: n + '▼', t: take + ' ' + T(`Grigiu ccâ freccia: è na mossa ri ${a} e iḍḍu è ri ${b}, ca vinci ${b}. Senza svantaggiu fussi ${base}.`, `Grey with the arrow: it is a ${a} move and he is ${b}, which beats ${a}. Without that it would be ${base}.`) });
@@ -631,6 +631,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     }
     if (m.target === 'all') out.push({ c: 'all', h: CH_ALL, t: T('Pigghia a tutti chiḍḍi addritta, no a unu sulu.', 'Hits every foe standing, not just one.') });
     if (m.push) out.push({ c: 'fx', h: CH_SOFT + m.push, t: T(`A so prossima botta ti leva ${m.push} ri menu.`, `His next hit takes ${m.push} less off you.`) });
+    if (m.refill) out.push({ c: 'heal', h: '◆+', t: m.refill >= 0.4 && m.refill <= 0.6 ? T('Ti torna quasi mezzu ciatu.', 'You get about half a breath back.') : T('Ti torna na pocu ri ciatu.', 'You get a bit of breath back.') });   // (refill: a share of a breath, sfida-rules.js act)
     if (m.heal) out.push({ c: 'heal', h: CH_HEART + m.heal, t: T(`Ti ripigghi ${m.heal}.`, `You get ${m.heal} back.`) });
     return out;
   }
@@ -909,7 +910,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const t = TYPES[type], ux = Math.sin(a), uz = Math.cos(a);
     const n = Math.max(1, Math.min(MAX_FOES, variants ? variants.length : foes));
     const types = Array.from({ length: n }, (_, k) => (k ? pickType() : type)), lapa = parked?.();
-    S = { type, street, fermo, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, perks: perks(), ride: !pvp && !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25, rival: pvp && { ...pvp, atb: PLAYER.atb * EFFECT.lestizza[Math.max(1, Math.min(MAX_LEVEL, pvp.speed | 0 || 1)) - 1] } }), pvp, pvpSeq: 0, pvpSent: {}, pvpNextOk: 0, pvpPac: pvp ? pvp.pac : 0, pvpPacSeen: false, chooseT: CHOOSE_S, rival: null, cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
+    S = { type, street, fermo, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, perks: perks(), ride: !pvp && !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25, rival: pvp && { ...pvp, atb: PLAYER.atb * EFFECT.lestizza[Math.max(1, Math.min(MAX_LEVEL, pvp.speed | 0 || 1)) - 1] } }), pvp, pvpSeq: 0, pvpSent: {}, pvpBud: 0, pvpAt: null, pvpPac: pvp ? pvp.pac : 0, pvpPacSeen: false, chooseT: CHOOSE_S, rival: null, cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
       you: { x: x - ux * MARK, z: z - uz * MARK }, them0: { x: x + ux * MARK, z: z + uz * MARK }, youA: fresh(), youBar: 0, foes: [], target: null, queue: [], cur: null,
       fleeHeld: { pointer: false, key: false, pad: false }, lastSide: '', fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(4, 8), joins: 0, odds: streetOdds(x, z),
       shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
@@ -1647,10 +1648,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       const move = POOL[b[2]]; if (!move || S.duel.over) return false;
       const mv = MOVES[move], n = mv.hits || 1, hits = [b[3], b[4], b[5]].slice(0, n), now = performance.now() / 1000;
       // the limits (the owner, 11 Dec 2026): no blow bigger than the move does at top Forza fully charged, no push the move does not have, no move that hits nobody,
-      // and none sooner than their bar can fill again (their Velocitudini, sent with the challenge; PVP_SLACK_S for the network)
+      // and no more breath spent than their bar can have given (their Velocitudini, sent with the challenge; PVP_SLACK_S for the network). Breath saved up may go in a burst
+      // (the simple fight, 11 Dec 2026), so it is a budget and not a wait between moves: it starts full (a blessed player does), every bar of theirs adds what the best Ciatu
+      // gets, a move takes its cost (at least 1, less what it gives back), and going under by more than the slack ends the fight as not valid
       if (mv.target === 'self' || hits.some((h, i) => h > maxBlow(move, PVP_TOP_DMG, i === n - 1)) || b[6] > (mv.push || 0)) return pvpVoid('hit');
-      if (S.pvpNextOk && now < S.pvpNextOk - PVP_SLACK_S) return pvpVoid('fast');   // (their first hit sets the pace: the two games do not start on the same instant)
-      S.pvpNextOk = Math.max(now - PVP_SLACK_S, S.pvpNextOk) + r.atb * (1 - (mv.refill || 0));
+      S.pvpBud = S.pvpAt == null ? SCIATU_MAX : Math.min(SCIATU_MAX, S.pvpBud + (now - S.pvpAt) / r.atb * PVP_TOP_FILL); S.pvpAt = now;
+      S.pvpBud -= Math.max(1, mv.cost) - (mv.refill || 0);
+      if (S.pvpBud < -(PVP_SLACK_S / r.atb * PVP_TOP_FILL + 0.5)) return pvpVoid('fast');
       S.queue.push({ side: foe, remote: { seq: b[1], move, hits, push: b[6] } });
       return true;
     }

@@ -34,7 +34,7 @@ export const MOVES = {
   arriviessa: { it: 'Buaffa \'arriviessa', en: 'Backhand', style: 'manu', cost: 2, dmg: 14, target: 'one', kind: 'slap' },   // the owner's, 7 Dec 2026
   timpulata: { it: 'Timpulata', en: 'Timpulata', style: 'manu', cost: 2, dmg: 11, push: 6, target: 'one', kind: 'slap', big: true },
   timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 12, hits: 3, target: 'all', spread: true, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
-  scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 4, refill: 0.45, target: 'one', kind: 'slap' },   // a quick flick on the back of the head: the bar comes back 60% full
+  scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 4, refill: 0.45, target: 'one', kind: 'slap' },   // a quick flick on the back of the head: 45% of a breath comes back
   taliata: { it: 'Malataliata', en: 'The stare', style: 'testa', cost: 1, dmg: 3, push: 8, target: 'one', kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
   abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 5, target: 'all', kind: 'shout', line: ['Frischi frischi, tutti ppì vuàutri!', 'Fresh, fresh, all for you lot!'] },
   sfuttuta: { it: 'Pigghiata pu\' culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 12, target: 'one', kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
