@@ -143,7 +143,7 @@ function settle(d, ev, def) {
 // PvP messages (the first byte of a TO frame's direct field, src/online/sciarra-net.js; 4 to 7 are the drinks, 8 a bump): the fight's own, sent by src/sciarra/sfida.js
 //   HIT [20, seq, move (index in POOL), hit1, hit2, hit3, push]  OUCH [21, seq, taken, pacienza left]  PAC [22, pacienza, max]  KO [23, why: 0 down, 1 ran, 2 left]
 //   LOOK [24, 7 bytes]: the sender's Autista (src/sciarra/look-wire.js), sent with the challenge and with the yes
-export const PVP = { CHAL: 16, ACC: 17, START: 18, NO: 19, HIT: 20, OUCH: 21, PAC: 22, KO: 23, LOOK: 24 };
+export const PVP = { CHAL: 16, ACC: 17, START: 18, NO: 19, HIT: 20, OUCH: 21, PAC: 22, KO: 23, LOOK: 24, HELP: 25 };   // HELP [25][foe]: a passer-by's slap on one of my foes (src/sciarra/sfida.js helpIn)
 // What an honest game can send (the owner, 11 Dec 2026: "no hit bigger than the move allows at top Forza, none faster than the fastest bar, no Panza above the maximum.
 // A fight that breaks them ends with no record"). topDmgK: the top Forza's multiplier (src/sciarra/skills.js EFFECT.forza), given by the caller so this file stays pure.
 export const maxBlow = (moveId, topDmgK, last) => Math.max(1, Math.round(MOVES[moveId].dmg * topDmgK)) + (last ? POWER.gold : 0);   // the charge adds to the last blow only (power())

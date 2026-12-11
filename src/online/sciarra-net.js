@@ -95,9 +95,14 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     return code === NO_NO ? tr(`${name}: un ci va`, `${name} said no`) : code === NO_FAR ? tr(`${name} è truappu luntanu`, `${name} is too far`) : code === NO_RING ? tr('Ccà un c’è spaziu ppì na sciarra', 'No room for a fight here') : code === NO_FOOT ? tr(`${name} un è a piari`, `${name} is not on foot`) : tr(`${name} è occupatu`, `${name} is busy`);
   }
   // b: the direct bytes from player p (first byte 16 to 23). Nothing here may throw.
+  sfida.helpOut?.((h, k) => { to(h, [PVP.HELP, k & 7]); });   // my slap on a foe of somebody's Sciarra
   function receive(p, b, now) {
     const h = p.handle;
     if (b[0] === PVP.LOOK) { if (b.length !== 1 + LOOK_BYTES) return false; p.sciarraLook = b.slice(1); return true; }
+    if (b[0] === PVP.HELP) {   // a passer-by's slap on one of my foes: only from somebody drawn beside my ring
+      if (b.length !== 2 || !(Math.hypot((p.x ?? 1e9) - car.x, (p.z ?? 1e9) - car.z) < 14)) return false;
+      return sfida.helpIn(nameOf(h), b[1] & 7);
+    }
     if (b[0] >= PVP.HIT) { if (fight && fight.h === h) { p.lastRx = now; return sfida.pvpIn(b); } return false; }   // the fight's own: only from the one I fight
     if (b[0] === PVP.CHAL && b.length === 6) {
       if (now - (p.lastChal || -1e9) < GAP_MS * 0.8) return false; p.lastChal = now;
@@ -145,6 +150,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     if (r.mk) r.mk.visible = on && r.shown;
   }
   function update(now) {
+    { const h = sfida.watchBeside?.(); if (h != null && game.state === 'play') toast(tr(`${nameOf(h)} è a sciarra`, `${nameOf(h)} is in a Sciarra`), tr('Runacci na manu câ Cafuḍḍa', 'Lend a hand: slap the other side')); }   // DRAFT line: beside somebody's ring, once (src/sciarra/watch.js)
     if (mine && (!here(mine.to) || now > mine.until)) { const n = mine.name; const gone = !here(mine.to); mine = null; note(null); toast(gone ? tr(`${n} un c’è cchiù`, `${n} is gone`) : tr(`${n} un rispunniu`, `${n} didn’t answer`), '', true); }
     if (incoming) {
       if (incoming.accepted) { if (now > incoming.waitUntil) { const n = incoming.name; incoming = null; toast(tr(`${n} un c’è cchiù`, `${n} is gone`), '', true); } }

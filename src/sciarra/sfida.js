@@ -1659,6 +1659,25 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   const pub = () => { if (!S || S.pvp) return null; const info = fightInfo(S.type, S.pubVar | 0, S.foes.length); return info ? { info, roll: blowRoll(pubE), left: pubLeft } : null; };
   const watch = createWatch({ scene, pedestrians, floorY, shout, play, makeArena, burst, car, STREET, MARK, RING_R, mine: () => !!S });
+  // lending a hand (src/sciarra/watch.js): my slap on a foe of somebody else's ring goes to that player's game; theirs on mine comes in here
+  let helpSend = null, helpAt = 0;
+  function helpSlap(x, z, fx, fz) {
+    const t = watch.strike(x, z, fx, fz); if (!t) return null;
+    const now = performance.now(); if (helpSend && now - helpAt > 700) { helpAt = now; helpSend(t.h, t.k); }   // (the relay lets two messages a second through)
+    return { x: t.x, y: t.y, z: t.z };
+  }
+  const HELP_DMG = 4, HELP_GAP_S = 0.6;   // a little less than a Buaffa; the last point of a foe is the fighter's to take, so a helper never ends a fight in the middle of a move
+  function helpIn(name, k) {
+    if (!S || S.pvp || S.phase !== 'fight' || S.duel.over || S.t - (S.helpT ?? -9) < HELP_GAP_S) return false;
+    const foe = S.foes.find(f => f.k === k && f.inPlace && !S.duel.foes[k]?.down); if (!foe) return false;
+    const r = S.duel.foes[k], n = Math.max(0, Math.min(HELP_DMG, r.pac - 1)), p = chest(foe); S.helpT = S.t;
+    r.pac -= n; foe.shown = r.pac;
+    pop(p.x, p.y + 0.55, p.z, `−${n}`, name, 'mine'); burst(p, false); play('sf-hit', 0.85); plateHit(foe); paintBars(); cheer(0.4, false);
+    if (!S.cur) { const o = foe.a; o.f = Math.max(-0.9, o.f - 0.3); tw(o, 'f', 0, 0.45); }
+    pubTurn ^= 1; pubE = blowCode(pubTurn, true, k, 1); pubLeft = leftOf(r.pac, r.max);
+    if (!S.helped) { S.helped = true; banner(T(`${name} ti runa na manu!`, `${name} lends a hand!`), 'you'); later(1.6, () => { if (S && !S.duel.over && S.phase === 'fight') join(); }); }   // DRAFT line; and the other side calls a cousin, to keep it even
+    return true;
+  }
   function ko(winner, ev) {
     if (S.pvp && winner === 'them') pvpSend([PVP.KO, 0]);
     S.phase = 'ko'; root.classList.remove('sf-fight'); paintPanel(); paintAtb();
@@ -2166,7 +2185,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
 
   return {
-    pub, watchPlayers: list => { watching = list; }, watchDebug: () => watch.debug(),
+    pub, watchPlayers: list => { watching = list; }, watchDebug: () => watch.debug(), helpSlap, helpIn, helpOut: fn => { helpSend = fn; }, watchBeside: () => (car.onFoot && !S ? watch.beside(car.x, car.z) : null),
     start, close,
     active: () => !!S,
     findRing, pvpIn, pvpGone, pvpWith: () => S?.pvp?.handle ?? null, busy: () => !!(S || pending || G), heat, maybeFight, runway: () => G && { phase: G.phase, t: +G.t.toFixed(2), x: G.c?.x, z: G.c?.z, need: G.need, hits: G.hits, fermo: G.fermo || 0 }, join: () => S && join(),

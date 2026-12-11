@@ -751,6 +751,7 @@ const cafuddaDown = () => punchOnFoot();
 function slapContact() {
   if (!onFoot) return null;
   const fx = Math.sin(car.th), fz = Math.cos(car.th);
+  { const foe = sfida?.helpSlap?.(car.x, car.z, fx, fz); if (foe) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return foe; } }   // a foe of another player's Sciarra: a hand lent (src/sciarra/watch.js)
   const friend = net.slapHit?.(fx, fz);   // another player first: they are who you aimed at
   if (friend) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return friend; }
   let at = brawl.strike(car.x, car.z, fx, fz);

@@ -6,6 +6,8 @@
 //   state lights       what the one hit has left, in sevenths of its Pacienza rounded up (0: down)
 // The fighter stands on their mark facing the first foe, so the ring is known from where they stand; the foes, the crowd and the dressing are made here, by each
 // game that looks on, and every blow is played when the fighter's game says it landed. A fight between two players is not told (each of the two tells only its own).
+// Lending a hand (the owner: "so we could also JOIN some fight to help the player"): whoever looks on can slap a foe of the ring with the street's own Cafuḍḍa
+// (strike); the slap is sent to the fighter's game, which takes it off the foe and tells everybody as one more blow.
 import * as THREE from 'three';
 import { TYPES, MOVES } from './sfida-rules.js';
 
@@ -115,12 +117,20 @@ export function createWatch({ scene, pedestrians, floorY, shout, play, makeArena
         const c = pedestrians.puppet(f.id); if (!c || f.gone) continue;
         if (f.fd > 0) { f.ft += dt; const k = Math.min(1, f.ft / f.fd); f.f = f.f0 + (f.to - f.f0) * k * (2 - k); if (k >= 1) f.fd = 0; }
         if (!f.in) { f.bar.at(c.x, floorY(c.x, c.z) + 2.0, c.z); continue; }
-        const x = f.mark.x - W.ux * f.f, z = f.mark.z - W.uz * f.f;
+        const x = f.mark.x - W.ux * f.f, z = f.mark.z - W.uz * f.f; f.x = x; f.z = z;
         c.state = 'stand'; c.x = x; c.z = z; c.th = Math.atan2(-W.ux, -W.uz);
         if (f.down) { const k = f.fd > 0 ? Math.min(1, f.ft / f.fd) : 1; c.roll = -Math.PI / 2 * (k < 1 ? 1 + 4 * k : 1); c.lift = k < 1 ? Math.sin(k * Math.PI) * 1.0 : 0; c.pose = 0; }
         f.bar.at(x, floorY(x, z) + (f.down ? 0.9 : 2.0), z);
       }
     }
   }
-  return { update, count: () => open.size, debug: () => [...open.values()].map(W => ({ h: W.h, x: +W.cx.toFixed(1), z: +W.cz.toFixed(1), type: W.type, you: W.youLeft, seen: W.seen, foes: [...W.foes.values()].map(f => ({ k: f.k, left: f.left, down: f.down })) })) };
+  // my slap from (x, z) toward (fx, fz): the foe of somebody's ring it lands on, or null
+  function strike(x, z, fx, fz) {
+    let best = null, bd = 2.4;
+    for (const W of open.values()) { if (W.leave >= 0) continue; for (const f of W.foes.values()) { if (f.down || f.gone || !f.in || f.x == null) continue; const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz); if (d < bd && dx * fx + dz * fz > 0) { bd = d; best = { h: W.h, k: f.k, x: f.x, y: floorY(f.x, f.z) + 1.25, z: f.z }; } } }
+    return best;
+  }
+  // the fight whose ring I stand in or beside, to be told once that a slap helps
+  function beside(x, z) { for (const W of open.values()) if (W.leave < 0 && !W.told && Math.hypot(W.cx - x, W.cz - z) < RING_R + 2.5) { W.told = true; return W.h; } return null; }
+  return { update, strike, beside, count: () => open.size, debug: () => [...open.values()].map(W => ({ h: W.h, x: +W.cx.toFixed(1), z: +W.cz.toFixed(1), type: W.type, you: W.youLeft, seen: W.seen, foes: [...W.foes.values()].map(f => ({ k: f.k, left: f.left, down: f.down, x: f.x, z: f.z })) })) };
 }
