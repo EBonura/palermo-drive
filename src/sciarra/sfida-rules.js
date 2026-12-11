@@ -4,7 +4,9 @@
 //   ATB       (the owner, 6 December 2026: "Can we use an ATB?") each fighter has a time bar that fills in atb seconds; a full bar is one action.
 //             The bars belong to src/sciarra/sfida.js; here are only the numbers (atb) and what happens when one fills (charge) or is spent (act).
 //   Pacienza  what a fighter can take before giving up (nobody is hurt: they run out of patience, go down KO and walk off later)
-//   Sciatu    the player's breath, paid for the stronger moves: SCIATU_START at the start, +SCIATU_CHARGE each time the player's bar fills, at most SCIATU_MAX
+//   Sciatu    the player's breath, paid for the stronger moves: SCIATU_START at the start, at most SCIATU_MAX. It comes only while the player, with a full bar, holds "Pigghia ciatu" (breathe):
+//             one breath every SCIATU_HOLD seconds, and the clock runs meanwhile, so the foes keep hitting (the owner, 11 Dec 2026: "the more you wait the more the enemy will attack you, but you can
+//             collect more powerful moves"). A filled bar gives none: when breath came by itself the best play never waited (the sims of 11 Dec 2026)
 //   styles    manu beats vuci, vuci beats testa, testa beats manu; cori stands outside the circle (the player's own style for now: neutral to everything)
 //             a hit on the style it beats does 1.5x and is a Bis: the attacker's bar comes back half full (BIS_REFILL) instead of empty; on the style that beats it 0.5x
 // Nothing is random: base damage is fixed, and the opponent follows its type's cycle, whose next step intent() shows all the time.
@@ -12,7 +14,7 @@
 
 export const BEATS = { manu: 'vuci', vuci: 'testa', testa: 'manu' };
 export const mult = (atk, def) => (BEATS[atk] === def ? 1.5 : BEATS[def] === atk ? 0.5 : 1);
-export const SCIATU_MAX = 10, SCIATU_START = 2, SCIATU_CHARGE = 1, BIS_REFILL = 0.5;   // +1 breath a bar (was 2: it never ran out, so the strong moves were free; the balance sims, 7 Dec 2026). The Ciatu stat adds to it (perks.ciatuBar)
+export const SCIATU_MAX = 10, SCIATU_START = 2, SCIATU_HOLD = 0.6, BIS_REFILL = 0.5;   // 0.6 s a breath while holding at Ciatu 1: at 0.9 a new player lost to three foes whatever the plan (the sims of 11 Dec 2026). The Ciatu stat makes it faster (perks.ciatuBar)
 
 export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], testa: ['Testa', 'Wits'], cori: ['Cori', 'Heart'] };
 
@@ -117,9 +119,17 @@ export function intent(d, i) {
 // (no Applausu: the owner took the crowd meter and its finisher out, 6 Dec 2026)
 export const costOf = (d, moveId) => Math.max(0, MOVES[moveId].cost - (d.you.perks?.costLess?.[MOVES[moveId].style] || 0));   // (Vuci ri mircatu: a Vuci move costs less)
 export const canUse = (d, moveId) => !d.over && d.you.moves.includes(moveId) && costOf(d, moveId) <= d.you.sciatu && (!MOVES[moveId].need || !!d[MOVES[moveId].need]);
-// a bar has filled: the player catches their breath
-// (the Ciatu stat adds a share of a breath each bar, perks.ciatuBar: the shares add up in y.sciK, and the whole breaths are given)
-export function charge(d, side) { if (side !== 'you') return; const y = d.you; y.sciK = (y.sciK || 0) + SCIATU_CHARGE + (y.perks?.ciatuBar || 0); const n = Math.floor(y.sciK + 1e-9); y.sciK -= n; y.sciatu = Math.min(SCIATU_MAX, y.sciatu + n); }
+// a bar has filled: nothing comes with it any more (breath is caught by holding, breathe below); kept for src/sciarra/sfida.js, which calls it
+export function charge() {}
+// the player holds "Pigghia ciatu" for dt seconds with a full bar: the shares of a breath add up in y.sciK (the Ciatu stat makes them 1 + perks.ciatuBar times bigger) and the whole breaths are given.
+// Returns how many whole breaths came now. breathK(d) is how far the next one is, 0..1, for the button's bar
+export function breathe(d, dt) {
+  const y = d.you; if (d.over || y.sciatu >= SCIATU_MAX) { y.sciK = 0; return 0; }
+  y.sciK = (y.sciK || 0) + dt / SCIATU_HOLD * (1 + (y.perks?.ciatuBar || 0));
+  const n = Math.min(Math.floor(y.sciK + 1e-9), SCIATU_MAX - y.sciatu); y.sciK -= n; y.sciatu += n; if (y.sciatu >= SCIATU_MAX) y.sciK = 0;
+  return n;
+}
+export const breathK = d => Math.max(0, Math.min(1, d.you.sciK || 0));
 function settle(d, ev, def) {
   if (def.side === 'you') { if (def.pac <= 0) { d.over = 'them'; ev.over = 'them'; } return; }
   if (def.remote) return;   // another player: down only when their KO comes (they judge their own parries)

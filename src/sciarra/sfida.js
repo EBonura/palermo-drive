@@ -15,7 +15,7 @@ import { strikeHooks } from '../jobs/civic-hook.js';
 import { loadout as savedMoves, addWin, pvpAdd, pvpRecord, styleIcon, moveName, targetIcon, targetName } from './mossi.js';
 import { perks, winPay, EFFECT, MAX_LEVEL } from './skills.js';
 import { createRivalSprite } from './rival-sprite.js';   // the skill tree's perks (Mastrìa)
-import { createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, flee, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, breathe, breathK, flee, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
@@ -202,7 +202,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-panel.wait .sf-card:not(.picked) .tx { opacity: .5; }
 .sf-plate.you { position: relative; height: calc(46 * var(--u)); box-sizing: border-box; background: var(--ink); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--pk); display: grid; align-items: center; }
 /* one strip (the owner, 7 Dec 2026): you, then health, the ATB bar and Ciatu stacked, then Scappuatta */
-.sf-plate.you { grid-column: 1 / -1; justify-self: center; width: calc(440 * var(--u)); grid-template-columns: calc(44 * var(--u)) minmax(0, 1fr) calc(92 * var(--u)); column-gap: calc(10 * var(--u)); padding-right: calc(6 * var(--u)); }   /* slim (the owner, 7 Dec 2026: "WAAAAAAY too big") */
+.sf-plate.you { grid-column: 1 / -1; justify-self: center; width: calc(560 * var(--u)); grid-template-columns: calc(44 * var(--u)) minmax(0, 1fr) calc(118 * var(--u)) calc(92 * var(--u)); column-gap: calc(10 * var(--u)); padding-right: calc(6 * var(--u)); }   /* slim (the owner, 7 Dec 2026: "WAAAAAAY too big") */
 .sf-plate.hit { animation: sf-shake .32s; }
 .sf-who { align-self: stretch; background: var(--pk); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(4 * var(--u)); }
 .sf-who b { font: 700 calc(28 * var(--u))/.8 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; }
@@ -227,6 +227,11 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-pips i.on { background: var(--pk); border-color: var(--pk); scale: 1; transition: scale .28s cubic-bezier(.2, 1.9, .4, 1), background-color .12s, border-color .12s; }
 .sf-root .sf-flee { position: relative; overflow: hidden; height: calc(44 * var(--u)); box-sizing: border-box; padding: 0; border: calc(2 * var(--u)) solid #fff; background: var(--ink); color: #fff; font: italic 800 calc(19 * var(--u))/1 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; }
 .sf-flee i { position: absolute; left: 0; bottom: 0; height: calc(4 * var(--u)); width: 0; background: var(--pk); }
+/* Pigghia ciatu: dim until your bar is full, pink while held; the strip at its foot is the way to the next breath */
+.sf-root .sf-breath { position: relative; overflow: hidden; height: calc(32 * var(--u)); box-sizing: border-box; padding: 0 calc(4 * var(--u)); border: calc(1.5 * var(--u)) solid var(--pk); background: var(--ink); color: #fff; font: italic 800 calc(13 * var(--u))/1 var(--pd-cond); letter-spacing: .03em; text-transform: uppercase; opacity: .4; transition: scale .08s, opacity .12s, background-color .12s; touch-action: none; -webkit-user-select: none; user-select: none; }
+.sf-breath.can { opacity: 1; } .sf-breath.on { background: var(--pk); color: var(--ink); scale: .96; }
+.sf-breath i { position: absolute; left: 0; bottom: 0; height: calc(4 * var(--u)); width: 0; background: #fff; }
+.sf-breath u { display: none; margin-left: calc(5 * var(--u)); padding: 0 calc(3 * var(--u)); border: 1px solid currentColor; font-style: normal; font-size: calc(10 * var(--u)); text-decoration: none; } @media (pointer: fine) { .sf-breath u { display: inline-block; } }
 .sf-plate.you .sf-who b { font-size: calc(20 * var(--u)); } .sf-plate.you .sf-who span { display: none; }
 .sf-plate.you .sf-bars { column-gap: calc(6 * var(--u)); row-gap: calc(3 * var(--u)); grid-template-columns: minmax(0, 1fr) calc(52 * var(--u)); }
 .sf-plate.you .sf-ticks { height: calc(8 * var(--u)); gap: calc(1.5 * var(--u)); }
@@ -512,13 +517,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       <div class="sf-dock">
         <div class="sf-turn" hidden><b></b><span></span><i class="sf-tmr"></i></div>
         <div class="sf-home"><span class="verb"></span><div class="chg"><div class="bar"><i class="z1" style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%"></i><i class="z2" style="left:${WIND.gold * 100}%"></i><i class="fill"></i><em style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%">${esc(T('Fuaitti', 'Strong'))}</em><em style="left:${WIND.gold * 100}%;right:0">${esc(T('Carricatu', 'Charged'))}</em><i class="pk"></i></div><div class="tm"><i></i></div></div><span class="dia"><span></span></span></div>
-        <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span><div class="sf-meter"><span class="sf-lab">${esc(T('Ciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div></div><button class="sf-flee" type="button">${esc(T('Scappuatta', 'Run'))}<i></i></button></div>
+        <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span><div class="sf-meter"><span class="sf-lab">${esc(T('Ciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div></div><button class="sf-breath" type="button"><span>${esc(T('Pigghia ciatu', 'Breathe'))}</span><u>C</u><i></i></button><button class="sf-flee" type="button">${esc(T('Scappuatta', 'Run'))}<i></i></button></div>
       </div>`;
     const q = s => root.querySelector(s);
     S.el = {
       you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
       help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), panel: q('.sf-panel'), fan: q('.sf-fan'),
-      cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'),
+      cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'), breath: q('.sf-breath'), breathBar: q('.sf-breath i'),
       dock: q('.sf-dock'), home: q('.sf-home'), verb: q('.sf-home .verb'), dia: q('.sf-home .dia span'),
       chgBar: q('.chg .bar'), chgFill: q('.chg .fill'), chgPk: q('.chg .pk'), chgTm: q('.chg .tm i'), diaBox: q('.sf-home .dia'),
       turn: q('.sf-turn'), turnB: q('.sf-turn b'), turnS: q('.sf-turn span'), tmr: q('.sf-tmr'),
@@ -541,6 +546,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     f.addEventListener('pointerdown', e => { e.preventDefault(); S && (S.fleeHeld.pointer = true); });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) f.addEventListener(ev, () => { if (S) S.fleeHeld.pointer = false; });
     f.addEventListener('contextmenu', e => e.preventDefault());
+    // Pigghia ciatu: held with a full bar, breath comes and the clock runs (the same three ways to hold as Scappuatta)
+    const br = S.el.breath;
+    br.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); S && (S.breathHeld.pointer = true); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) br.addEventListener(ev, () => { if (S) S.breathHeld.pointer = false; });
+    br.addEventListener('contextmenu', e => e.preventDefault());
     S.shownYou = d.you.pac;
     for (const foe of S.foes) plateFor(foe);
     paintBars(); paintPanel(); paintTime();
@@ -567,6 +577,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   const queued = side => S.queue.some(q => q.side === side) || (S.cur && S.cur.side === side);
   const ready = () => S && S.phase === 'fight' && S.youBar >= 1 && !queued('you');
+  const breathing = () => !!(ready() && (S.breathHeld.pointer || S.breathHeld.key || S.breathHeld.pad) && S.duel.you.sciatu < SCIATU_MAX);
   const moveAt = i => S.duel.you.moves[i];
   function cardHtml(id, i) {
     const m = MOVES[id], c = costOf(S.duel, id), cost = !c ? esc(T('gratis', 'free')) : c <= 3 ? '<i></i>'.repeat(c) : `${c}<i></i>`;
@@ -808,7 +819,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const types = Array.from({ length: n }, (_, k) => (k ? pickType() : type)), lapa = parked?.();
     S = { type, street, fermo, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, perks: perks(), ride: !pvp && !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25, rival: pvp && { ...pvp, atb: PLAYER.atb * EFFECT.lestizza[Math.max(1, Math.min(MAX_LEVEL, pvp.speed | 0 || 1)) - 1] } }), pvp, pvpSeq: 0, pvpSent: {}, pvpNextOk: 0, pvpPac: pvp ? pvp.pac : 0, pvpPacSeen: false, chooseT: CHOOSE_S, rival: null, cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
       you: { x: x - ux * MARK, z: z - uz * MARK }, them0: { x: x + ux * MARK, z: z + uz * MARK }, youA: fresh(), youBar: 0, foes: [], target: null, queue: [], cur: null,
-      fleeHeld: { pointer: false, key: false, pad: false }, fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(4, 8), joins: 0, odds: streetOdds(x, z),
+      fleeHeld: { pointer: false, key: false, pad: false }, breathHeld: { pointer: false, key: false, pad: false }, fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(4, 8), joins: 0, odds: streetOdds(x, z),
       shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
     for (let k = 0; k < n; k++) if (!spawnFoe(k, variants ? variants[k] : k === 0 ? variant : null, false)) { if (!k) { S = null; return false; } S.duel.foes.length = S.foes.length; break; }
     S.target = S.foes[0];
@@ -969,7 +980,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
 
   // ---------------------------------------------------------------- the clock and the actions
-  // the bar has filled and given breath (the owner, 10 Dec 2026: "I still don't understand how the points refill"): a "+1 ciatu" rises off the new diamond
+  // breath has come (held Pigghia ciatu; the owner, 10 Dec 2026: "I still don't understand how the points refill"): a "+1 ciatu" rises off the new diamond
   function breathIn(n) {
     if (!(n > 0) || !S?.el) return;
     const pip = S.el.pips.children[Math.min(SCIATU_MAX, S.duel.you.sciatu) - 1]; if (!pip) return;
@@ -1004,7 +1015,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     play('sf-nope', 1);
     if (!why) return;
     const short = why === 'ciatu' ? cost - S.duel.you.sciatu : 0;
-    setTurn('no', why === 'ciatu' ? T(`Ci voli ${cost} ciatu · +1 ogni barra china`, `Needs ${cost} breath · +1 each time your bar fills`) : T('Aspiatta ca s’inchi a barra', 'Wait for your bar to fill'),
+    setTurn('no', why === 'ciatu' ? T(`Ci voli ${cost} ciatu · teni primutu Pigghia ciatu`, `Needs ${cost} breath · hold Breathe`) : T('Aspiatta ca s’inchi a barra', 'Wait for your bar to fill'),
       why === 'ciatu' ? T(short > 1 ? `Ti mancanu ${short} ciatu` : 'Ti manca ciatu', short > 1 ? `${short} breath short` : 'Out of breath') : T('Un è prontu', 'Not ready'));
     const el = why === 'ciatu' ? S.el.pips : S.el.aYou.parentElement;
     el.classList.remove('nag'); void el.offsetWidth; el.classList.add('nag');
@@ -1746,11 +1757,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
     if (n !== undefined && !e.repeat) { e.preventDefault(); choose(n); return; }
     if (e.code === 'KeyR') { S.fleeHeld.key = true; e.preventDefault(); return; }
+    if (e.code === 'KeyC') { S.breathHeld.key = true; e.preventDefault(); return; }
     const mv = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }[e.code];
     if (mv) { e.preventDefault(); S.padSeen = true; S.focus = (S.focus + mv + 4) % 4; if (S.fanOn) play('sf-move', 1); paintFocus(); return; }
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) { e.preventDefault(); choose(S.focus); }
   }, true);
-  addEventListener('keyup', e => { if (!e.isTrusted) return; if (S && e.code === 'KeyR') S.fleeHeld.key = false; if (S && /^(Space|Enter|NumpadEnter)$/.test(e.code)) windRelease(); });
+  addEventListener('keyup', e => { if (!e.isTrusted) return; if (S && e.code === 'KeyR') S.fleeHeld.key = false; if (S && e.code === 'KeyC') S.breathHeld.key = false; if (S && /^(Space|Enter|NumpadEnter)$/.test(e.code)) windRelease(); });
   function pollPad() {
     const gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected); if (!gp) return;
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
@@ -1758,7 +1770,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const was = S.pad, edge = k => now[k] && !was[k]; S.pad = now;
     if (Object.values(now).some(Boolean)) S.padSeen = true;
     if (S.endEl) { if (edge('a')) close(); return; }
-    S.fleeHeld.pad = now.bb;
+    S.fleeHeld.pad = now.bb; S.breathHeld.pad = now.y;
     if (edge('lb') || edge('rb')) cycleTarget(edge('rb') ? 1 : -1);
     const mv = edge('l') ? -1 : edge('r') ? 1 : edge('u') ? -2 : edge('d') ? 2 : 0;
     if (mv) { S.focus = (S.focus + mv + 4) % 4; if (S.fanOn) play('sf-move', 1); paintFocus(); }
@@ -1793,8 +1805,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (const o of [S.youA, ...S.foes.map(f => f.a)]) if (o.hopD > 0) { o.hopT += sdt; const k = clamp01(o.hopT / o.hopD); o.lift = o.hopH * 4 * k * (1 - k); if (k >= 1) { o.hopD = 0; o.lift = 0; } }
     // the ATB clock
     if (S.phase === 'fight') {
-      const frozen = (waitMode && ready() && !S.pvp) || !!S.wind;   // PvP: the other player's clock runs anyway, so mine does too   // nobody moves while you charge a hit either
+      const holding = breathing();   // Pigghia ciatu held with a full bar: the clock runs and breath comes (src/sciarra/sfida-rules.js breathe)
+      const frozen = (waitMode && ready() && !S.pvp && !holding) || !!S.wind;   // PvP: the other player's clock runs anyway, so mine does too   // nobody moves while you charge a hit either
       if (!frozen) {
+        if (holding) { const n = breathe(S.duel, sdt); if (n) { play('sf-ready', 0.45); unNag(); paintPanel(); breathIn(n); } }
         if (S.youBar < 1 && !queued('you')) { S.youBar = Math.min(1, S.youBar + sdt / S.duel.you.atb); if (S.youBar >= 1) { const had = S.duel.you.sciatu; charge(S.duel, 'you'); play('sf-ready', 0.8); unNag(); paintPanel(); breathIn(S.duel.you.sciatu - had); } }
         if (S.pvp) { const foe = S.foes[0], r = S.duel.foes[0]; if (foe && !r.down && foe.inPlace && !(S.cur && S.cur.side === foe)) foe.bar = Math.min(1, foe.bar + sdt / r.atb); }   // their bar as this game reckons it (their Velocitudini came with the challenge): full, it waits for their HIT
         if (!S.pvp) for (const foe of S.foes) {   // (PvP: the other player moves when their HIT comes)
@@ -1808,7 +1822,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         if (!S.pvp && (S.joinT -= sdt) <= 0 && !S.cur) { S.joinT = rnd(8, 14) * (S.odds.level >= 5 ? 0.65 : 1); if (S.joins < S.odds.cap && Math.random() < S.odds.join) join(); }
       }
       // the time to pick a move (CHOOSE_S, the owner 11 Dec 2026): it runs while your bar is full and nothing is happening; when it runs out the turn is lost
-      if (ready() && !S.cur && !S.wind) {
+      if (ready() && !S.cur && !S.wind && !holding) {   // (catching your breath is a choice: the time to pick does not run)
         if ((S.chooseT -= dt) <= 0) { S.chooseT = CHOOSE_S; S.youBar = 0; play('sf-boo', 0.5); banner(T('Truappu tardu!', 'Too slow!'), 'them'); unNag(); paintPanel(); }   // DRAFT line (Cademia Siciliana check)
       } else S.chooseT = CHOOSE_S;
       if (S.pvp) { const now = performance.now(); for (const k in S.pvpSent) if (now - S.pvpSent[k].at > PVP_OUCH_S * 1000) { pvpVoid('silent'); break; } }   // a hit of mine they never answered
@@ -1851,6 +1865,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const held = S.phase === 'fight' && (S.fleeHeld.pointer || S.fleeHeld.key || S.fleeHeld.pad);
     S.fleeT = held ? S.fleeT + dt : 0;
     S.el.fleeBar.style.width = Math.min(100, S.fleeT / HOLD_FLEE * 100) + '%';
+    { const on = breathing(), can = ready() && S.duel.you.sciatu < SCIATU_MAX; S.el.breath.classList.toggle('on', on); S.el.breath.classList.toggle('can', can); S.el.breathBar.style.width = (can ? breathK(S.duel) * 100 : 0) + '%'; }
     if (S.fleeT >= HOLD_FLEE) { S.fleeT = 0; S.fleeReq = true; }
     updateHome(); updateWind(dt);
     S.shot.t += dt;
