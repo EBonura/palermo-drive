@@ -16,7 +16,7 @@ import { loadout as savedMoves, addWin, pvpAdd, pvpRecord, styleIcon, moveName, 
 import { perks, winPay, EFFECT, MAX_LEVEL } from './skills.js';
 import { createRivalSprite } from './rival-sprite.js';
 import { createWatch, fightInfo, kindCode, blowCode, blowRoll, leftOf } from './watch.js';   // somebody else's Sciarra seen from the street, and what mine tells them   // the skill tree's perks (Mastrìa)
-import { createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, breathe, tap, over, breathK, flee, FLEE, fleeTaps, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { damage, createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, breathe, tap, over, breathK, flee, FLEE, fleeTaps, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
@@ -151,6 +151,29 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 @keyframes sf-cardout { from { clip-path: var(--open); } to { clip-path: var(--shut); translate: calc(-18 * var(--u)) 0; } }
 @keyframes sf-txout { to { opacity: 0; translate: calc(-22 * var(--u)) 0; } }
 @keyframes sf-cardgo { 0% { clip-path: var(--open); } 16% { translate: calc(34 * var(--u)) 0; scale: 1.14; } 28%, 66% { translate: calc(26 * var(--u)) 0; scale: 1.08; clip-path: var(--open); animation-timing-function: cubic-bezier(.55, 0, .85, .45); } to { translate: calc(8 * var(--u)) 0; scale: 1.08; clip-path: var(--shut); } }
+/* THE SELF-EXPLAINING SCREEN (the owner, 11 Dec 2026). Two columns on the right: the moves, and beside them the tap pad over Scappuatta. A move's card says what it
+   does in small coloured chips with no words (pink: what it takes off; gold with an arrow up: more, its style beats his; grey with an arrow down: less; white dots:
+   everyone; blue arrow: his next hit is softer; green heart: you get some back), and the "i" at its end opens a panel that says each chip in words. With no breath
+   every move is grey and a finger taps at the pad */
+.sf-side { position: absolute; z-index: 3; right: max(calc(14 * var(--u)), env(safe-area-inset-right)); bottom: max(calc(12 * var(--u)), env(safe-area-inset-bottom)); width: max(120px, calc(150 * var(--u))); display: flex; flex-direction: column; gap: calc(9 * var(--u)); }
+.sf-root .sf-side .sf-breath { position: relative; right: auto; bottom: auto; width: 100%; }
+.sf-root .sf-side .sf-flee { width: 100%; height: max(38px, calc(40 * var(--u))); transform: skewX(-12deg); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--ink); pointer-events: auto; cursor: pointer; touch-action: none; }
+.sf-root .sf-plate.you { width: calc(350 * var(--u)); grid-template-columns: calc(44 * var(--u)) minmax(0, 1fr); }
+.sf-taphint { position: absolute; z-index: 4; left: calc(-20 * var(--u)); top: calc(-30 * var(--u)); width: calc(44 * var(--u)); height: calc(44 * var(--u)); rotate: 150deg; pointer-events: none; display: none; filter: drop-shadow(calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--ink)); animation: sf-tapf .42s ease-in-out infinite; }
+.sf-taphint svg { width: 100%; height: 100%; } @keyframes sf-tapf { 0%, 100% { translate: calc(-5 * var(--u)) calc(-7 * var(--u)); } 50% { translate: calc(3 * var(--u)) calc(4 * var(--u)); } }
+.sf-root.sf-fight:not(.sf-acting):not(:has(.sf-card:not(.off))) .sf-side:not(:has(.sf-breath.def)) .sf-taphint { display: block; }
+@media (prefers-reduced-motion: reduce) { .sf-taphint { animation: none; } }
+.sf-card .cst { display: inline-flex; align-items: center; gap: calc(5 * var(--u)); } .sf-card .ch { display: inline-flex; align-items: center; gap: calc(3 * var(--u)); margin-left: calc(3 * var(--u)); }
+.sf-root :is(.sf-card, .sf-info) .c { display: inline-flex; align-items: center; gap: calc(1.5 * var(--u)); flex: none; padding: calc(2.5 * var(--u)) calc(4 * var(--u)) calc(1.5 * var(--u)); font: 700 calc(12 * var(--u))/1 var(--pd-cond); letter-spacing: .02em; color: var(--ink); background: var(--pk); }
+.sf-root .c svg { width: calc(10 * var(--u)); height: calc(10 * var(--u)); } .sf-root .c.up { background: var(--gd); } .sf-root .c.dn { background: #8d8a9c; } .sf-root .c.all { background: #fff; } .sf-root .c.fx { background: #9fd8ff; } .sf-root .c.heal { background: #7be0a0; }
+.sf-card .inf { position: relative; flex: none; margin-left: calc(2 * var(--u)); width: calc(20 * var(--u)); height: calc(20 * var(--u)); border-radius: 50%; border: calc(2 * var(--u)) solid #fff; color: #fff; font: italic 700 calc(14 * var(--u))/calc(20 * var(--u)) Georgia, serif; text-align: center; cursor: help; }
+.sf-card .inf::after { content: ""; position: absolute; inset: calc(-10 * var(--u)); }   /* a thumb's worth of room */
+.sf-root .sf-card.inf-on .inf { background: var(--pk); border-color: var(--pk); color: var(--ink); }
+.sf-info { position: absolute; z-index: 6; left: max(calc(16 * var(--u)), env(safe-area-inset-left)); top: 44%; translate: 0 -50%; width: calc(300 * var(--u)); box-sizing: border-box; padding: calc(11 * var(--u)) calc(14 * var(--u)) calc(11 * var(--u)); background: var(--ink); color: #fff; border: calc(2 * var(--u)) solid var(--pk); box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 rgba(18,10,14,.55); transform: skewX(-4deg); pointer-events: auto; cursor: pointer; animation: sf-infoin .16s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes sf-infoin { from { opacity: 0; translate: calc(-14 * var(--u)) -50%; } }
+.sf-info h4 { margin: 0; font: italic 800 calc(26 * var(--u))/1 var(--pd-cond); letter-spacing: .03em; text-transform: uppercase; } .sf-info h5 { margin: calc(3 * var(--u)) 0 calc(8 * var(--u)); font: 700 calc(11 * var(--u))/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; color: var(--am); }
+.sf-info ul { margin: 0; padding: 0; } .sf-info li { list-style: none; display: flex; gap: calc(9 * var(--u)); align-items: flex-start; padding: calc(5 * var(--u)) 0; border-top: 1px solid var(--well); font: 600 calc(13 * var(--u))/1.25 var(--pd-cond); letter-spacing: .03em; }
+.sf-info small { display: block; margin-top: calc(6 * var(--u)); padding-top: calc(6 * var(--u)); border-top: 1px solid var(--well); font: 700 calc(10 * var(--u))/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; color: #8d8a9c; }
 /* over the top (the owner, 11 Dec 2026: the moves "should be very over the top and final fantasy like mixed with ACME warner bros cartoons"): the screen goes dark for a
    big move, speed lines close in from the edges, a cut crosses the whole screen, a green stink fills it, a star twinkles where somebody left through the sky */
 .sf-dark, .sf-lines, .sf-tint, .sf-cut, .sf-twk { position: absolute; pointer-events: none; }
@@ -201,7 +224,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-turn.swap b { animation: sf-turnb .2s var(--out); } .sf-turn.swap span { animation: sf-turns .26s var(--out); }
 @keyframes sf-turnb { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes sf-turns { from { clip-path: inset(0 100% 0 0); translate: calc(-14 * var(--u)) 0; } to { clip-path: inset(0 0 0 0); } }
-.sf-plate.you { transition: box-shadow .12s; } .sf-plate.you.full { box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--gd); }
+.sf-plate.you { transition: box-shadow .12s; }   /* (no gold edge when full: the owner, 11 Dec 2026, "I hate the yellow border thing") */
 .sf-plate.full .sf-atb i { animation: sf-atbfull .3s steps(1); } @keyframes sf-atbfull { 0%, 50% { background: #fff; } 25%, 75% { background: var(--gd); } }
 .sf-rdy { transform-origin: 100% 50%; } .sf-plate.full .sf-rdy { animation: sf-rdyin .22s var(--sp) backwards, sf-beat .8s .22s steps(1) infinite; }
 @keyframes sf-rdyin { from { scale: 0 1; } } @keyframes sf-beat { 50% { translate: 0 calc(-2 * var(--u)); } }
@@ -585,17 +608,17 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       <div class="sf-foes"></div>
       <div class="sf-tapper"></div><div class="sf-help"></div><div class="sf-mark" hidden>▼</div>
       <div class="sf-fan${FAN_LEFT ? ' left' : ''}"><div class="sf-panel wait">${d.you.moves.map((id, i) => `<button class="sf-card" type="button" data-i="${i}"></button>`).join('')}</div></div>
-      <button class="sf-breath" type="button"><u></u><b></b><small></small><i></i></button>
+      <div class="sf-side"><span class="sf-taphint" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M5 9l5 3M13 3l1 6M22 5l-3 5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M17 15v13l-4-3c-3-2-6 1-3 4l8 8h13c3 0 5-2 5-6V24c0-3-4-3-4 0 0-4-5-4-5-1 0-4-5-4-5 0V15c0-4-5-4-5 0z" fill="#fff" stroke="#120a0e" stroke-width="2.5" stroke-linejoin="round"/></svg></span><button class="sf-breath" type="button"><u></u><b></b><small></small><i></i></button><button class="sf-flee" type="button">${esc(T('Scappuatta', 'Run'))}<i></i></button></div>
       <div class="sf-dock">
         <div class="sf-turn" hidden><b></b><span></span><i class="sf-tmr"></i></div>
         <div class="sf-home"><span class="verb"></span><div class="chg"><div class="bar"><i class="z1" style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%"></i><i class="z2" style="left:${WIND.gold * 100}%"></i><i class="fill"></i><em style="left:${WIND.good * 100}%;right:${(1 - WIND.gold) * 100}%">${esc(T('Fuaitti', 'Strong'))}</em><em style="left:${WIND.gold * 100}%;right:0">${esc(T('Carricatu', 'Charged'))}</em><i class="pk"></i></div><div class="tm"><i></i></div></div><span class="dia"><span></span></span></div>
-        <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span><div class="sf-meter"><span class="sf-lab">${esc(T('Ciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div></div><button class="sf-flee" type="button">${esc(T('Scappuatta', 'Run'))}<i></i></button></div>
+        <div class="sf-plate you"><div class="sf-who"><b>${esc(T('Tu', 'You'))}</b><span>${esc(styleName(d.you.style))}</span>${d.blessed ? `<em>${esc(T('Santuzza', 'Santuzza'))}</em>` : ''}</div><div class="sf-bars"><div class="sf-ticks" data-t="you">${'<i></i>'.repeat(TICKS)}</div><div class="sf-num" data-n="you"></div><div class="sf-atb"><i data-a="you"></i></div><span class="sf-rdy" data-g="you"></span><div class="sf-meter"><span class="sf-lab">${esc(T('Ciatu', 'Breath'))}</span><div class="sf-pips">${'<i></i>'.repeat(SCIATU_MAX)}</div></div></div></div>
       </div>`;
     const q = s => root.querySelector(s);
     S.el = {
       you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
       help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), panel: q('.sf-panel'), fan: q('.sf-fan'),
-      cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'), breath: q('.sf-breath'), breathBar: q('.sf-breath i'), breathKey: q('.sf-breath u'), breathB: q('.sf-breath b'), breathS: q('.sf-breath small'),
+      cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'), side: q('.sf-side'), breath: q('.sf-breath'), breathBar: q('.sf-breath i'), breathKey: q('.sf-breath u'), breathB: q('.sf-breath b'), breathS: q('.sf-breath small'),
       dock: q('.sf-dock'), home: q('.sf-home'), verb: q('.sf-home .verb'), dia: q('.sf-home .dia span'),
       chgBar: q('.chg .bar'), chgFill: q('.chg .fill'), chgPk: q('.chg .pk'), chgTm: q('.chg .tm i'), diaBox: q('.sf-home .dia'),
       turn: q('.sf-turn'), turnB: q('.sf-turn b'), turnS: q('.sf-turn span'), tmr: q('.sf-tmr'),
@@ -604,7 +627,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       // a move is taken on PRESS (the owner, 10 Dec 2026: "sometimes I click on a mossa and it just doesn't work"): a click can go missing on a phone (another finger on
       // the screen, the double-tap guard of src/ui/mobile.js), as with the call's buttons (src/ui/answer.js). The click stays for a keyboard Enter only.
       let downAt = -1e9;
-      b.addEventListener('pointerdown', e => { if (e.button > 0) return; e.stopPropagation(); downAt = performance.now(); choose(i); });
+      b.addEventListener('pointerdown', e => { if (e.button > 0) return; e.stopPropagation(); downAt = performance.now(); if (e.target.closest?.('.inf')) return info(i); closeInfo(); choose(i); });
       b.addEventListener('click', () => { if (performance.now() - downAt > 700) choose(i); });
       b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
       b.addEventListener('pointerenter', e => { if (!S) return; if (S.focus !== i && e.pointerType === 'mouse' && S.fanOn) play('sf-move', 1); S.focus = i; paintFocus(); });
@@ -672,10 +695,37 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const breathHeld = () => !!(S && S.phase === 'fight' && (S.breathHeld.pointer || S.breathHeld.key || S.breathHeld.pad));
   const breathing = () => breathHeld() && S.breathT >= HOLD_AFTER && S.duel.you.sciatu < SCIATU_MAX;   // held long enough to count as holding, not as a tap
   const moveAt = i => S.duel.you.moves[i];
+  const CH_ALL = '<svg viewBox="0 0 16 16"><circle cx="8" cy="4" r="2.7" fill="currentColor"/><circle cx="3.6" cy="12" r="2.7" fill="currentColor"/><circle cx="12.4" cy="12" r="2.7" fill="currentColor"/></svg>';
+  const CH_SOFT = '<svg viewBox="0 0 16 16"><path d="M8 2v9M4 8l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const CH_HEART = '<svg viewBox="0 0 16 16"><path d="M8 14S2 10 2 6a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 4-6 8-6 8z" fill="currentColor"/></svg>';
+  const aimed = () => { const d = S.duel; return (S.target && !d.foes[S.target.k].down && d.foes[S.target.k]) || d.foes.find(f => !f.down) || null; };   // whose style the cards are read against
+  // what a move does, chip by chip: c the colour, h what the chip shows, t what the panel says of it. The panel's lines are DRAFTS
+  function chipsOf(id) {
+    const d = S.duel, m = MOVES[id], tf = aimed(), out = [];
+    if (m.dmg && tf) {
+      const dm = damage(id, d.you, tf), n = dm.hits > 1 ? `${dm.hits}×${dm.per}` : `${dm.total}`, base = Math.max(1, Math.round(m.dmg * (d.you.perks?.dmgK || 1))), a = styleName(m.style), b = styleName(tf.style);
+      const take = dm.hits > 1 ? T(`${dm.hits === 3 ? 'Tri' : dm.hits} corpa, ognunu ci leva ${dm.per}.`, `${dm.hits} hits, each takes ${dm.per} off.`) : T(`Ci leva ${dm.total}.`, `Takes ${dm.total} off.`);
+      if (dm.m > 1) out.push({ c: 'up', h: n + '▲', t: take + ' ' + T(`Giallu ccâ freccia: è na mossa ri ${a} e iḍḍu è ri ${b}, ca ${a} vinci. Senza vantaggiu fussi ${base}.`, `Gold with the arrow: it is a ${a} move and he is ${b}, which ${a} beats. Without that it would be ${base}.`) });
+      else if (dm.m < 1) out.push({ c: 'dn', h: n + '▼', t: take + ' ' + T(`Grigiu ccâ freccia: è na mossa ri ${a} e iḍḍu è ri ${b}, ca vinci ${b}. Senza svantaggiu fussi ${base}.`, `Grey with the arrow: it is a ${a} move and he is ${b}, which beats ${a}. Without that it would be ${base}.`) });
+      else out.push({ c: 'dmg', h: n, t: take });
+    }
+    if (m.target === 'all') out.push({ c: 'all', h: CH_ALL, t: T('Pigghia a tutti chiḍḍi addritta, no a unu sulu.', 'Hits every foe standing, not just one.') });
+    if (m.push) out.push({ c: 'fx', h: CH_SOFT + m.push, t: T(`A so prossima botta ti leva ${m.push} ri menu.`, `His next hit takes ${m.push} less off you.`) });
+    if (m.heal) out.push({ c: 'heal', h: CH_HEART + m.heal, t: T(`Ti ripigghi ${m.heal}.`, `You get ${m.heal} back.`) });
+    return out;
+  }
+  const cardKey = id => { const tf = aimed(); return id + '|' + (tf ? tf.style : '') + '|' + (S.duel.you.weak || 0) + '|' + costOf(S.duel, id); };
+  function closeInfo() { if (!S?.infoEl) return; S.infoEl.remove(); S.infoEl = null; S.el.cards[S.infoI]?.classList.remove('inf-on'); S.infoI = -1; }
+  function info(i) {   // the "i" of a card: its chips, one a line, in words; a tap anywhere closes it
+    if (!S) return; if (S.infoEl && S.infoI === i) return closeInfo(); closeInfo();
+    const id = moveAt(i), m = MOVES[id], c = costOf(S.duel, id), el = document.createElement('div'); el.className = 'sf-info';
+    el.innerHTML = `<h4>${esc(nm(m))}</h4><h5>${esc(c ? T(`Custa ${c} ri ciatu`, `Costs ${c} breath`) : T('Gratis', 'Free'))}</h5><ul>${chipsOf(id).map(x => `<li><span class="c ${x.c}">${x.h}</span><span>${esc(x.t)}</span></li>`).join('')}</ul><small>${esc(T('Testa vinci Manu · Manu vinci Vuci · Vuci vinci Testa', 'Wits beat Hands · Hands beat Voice · Voice beats Wits'))}</small>`;
+    el.addEventListener('pointerdown', e => { e.stopPropagation(); closeInfo(); });
+    root.appendChild(el); S.infoEl = el; S.infoI = i; S.el.cards[i].classList.add('inf-on'); play('sf-move', 0.8);
+  }
   function cardHtml(id, i) {
     const m = MOVES[id], c = costOf(S.duel, id), cost = !c ? esc(T('gratis', 'free')) : c <= 3 ? '<i></i>'.repeat(c) : `${c}<i></i>`;
-    const sub = m.hits > 1 ? T(`${m.hits === 3 ? 'tri' : m.hits} corpa`, `${m.hits} hits`) : '';
-    return `<span class="k">${i + 1}</span><span class="tx"><b>${esc(nm(m))}</b><small><span class="tg" title="${esc(T(targetName(id, 0), targetName(id, 1)))}">${targetIcon(id)}</span>${esc(styleName(m.style))}${sub ? ' · ' + esc(sub) : ''} · ${cost}</small></span>`;
+    return `<span class="k">${i + 1}</span><span class="tx"><b>${esc(nm(m))}</b><small><span class="cst">${cost}</span><span class="ch">${chipsOf(id).map(x => `<span class="c ${x.c}">${x.h}</span>`).join('')}</span></small></span><span class="inf" role="img" aria-label="${esc(T('Chi fa', 'What it does'))}">i</span>`;
   }
   // the turn banner, top right: whose turn it is and what is happening
   function setTurn(who, sub, head) {
@@ -692,11 +742,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const d = S.duel, r = ready();
     S.el.panel.classList.toggle('wait', !r); S.el.panel.classList.toggle('ready', r);
     const mine = S.queue.find(q => q.side === 'you') || (S.cur?.side === 'you' ? S.cur : null), picked = mine?.move || null;
-    S.el.cards.forEach((b, i) => { const id = moveAt(i); if (b.dataset.m !== id) { b.dataset.m = id; b.innerHTML = cardHtml(id, i); } { const no = !canUse(d, id); b.classList.toggle('off', no); b.setAttribute('aria-disabled', no); } b.classList.toggle('picked', id === picked); });
+    S.el.cards.forEach((b, i) => { const id = moveAt(i), key = cardKey(id); if (b.dataset.k !== key) { b.dataset.k = key; b.dataset.m = id; b.innerHTML = cardHtml(id, i); } { const no = !canUse(d, id); b.classList.toggle('off', no); b.setAttribute('aria-disabled', no); } b.classList.toggle('picked', id === picked); });
     { const had = S.pipN, n = d.you.sciatu; S.pipN = n; S.el.pips.querySelectorAll(':scope > i').forEach((i, k) => i.classList.toggle('on', k < n)); if (had !== undefined && had !== n) pipEcho(had, n); }
     paintFocus();
     for (const foe of S.foes) foe.el.int.hidden = S.tele !== foe || S.phase !== 'fight';
-    root.classList.toggle('sf-acting', S.phase === 'fight' && !!S.cur);
+    root.classList.toggle('sf-acting', S.phase === 'fight' && !!S.cur); if (S.cur || S.phase !== 'fight') closeInfo();
     { const on = S.phase === 'fight' && !S.cur; if (on && !S.fanOn && S.el.fan) { S.el.fan.classList.remove('in'); void S.el.fan.offsetWidth; S.el.fan.classList.add('in'); play('sf-fold', 1); } else if (!on && S.fanOn && S.phase === 'fight' && !(S.cur && S.cur.side === 'you')) play('sf-unfold', 1); S.fanOn = on; }
     if (S.phase !== 'fight') setTurn(null);
     else if (S.el.pips.classList.contains('nag') || S.el.aYou.parentElement.classList.contains('nag')) { /* refuse() is showing why a tap did nothing */ }
@@ -751,7 +801,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (const a of [-0.45, 0.45]) for (const b of [-0.3, 0.3]) for (const hh of [0, 1.8]) { const q = toScreen(car.x + S.ux * a + S.nx * b, y0 + hh, car.z + S.uz * a + S.nz * b); pr = Math.max(pr, q.x); pt = Math.min(pt, q.y); }
     const fl = f.getBoundingClientRect().left; let lo = 0, hi = w;
     for (const c of S.el.cards) { const r = c.getBoundingClientRect(); if (r.width) { lo = Math.min(lo, r.left - fl); hi = Math.max(hi, r.right - fl); } }
-    const want = pr + 10 * u - lo, room = innerWidth - 10 * u - hi, side = want <= room;
+    const edge = S.el.side ? Math.min(innerWidth, S.el.side.getBoundingClientRect().left) : innerWidth;   // the moves stop where the pad's column starts
+    const want = pr + 10 * u - lo, room = edge - 10 * u - hi, side = want <= room;
     const V = view(), maxed = V.du >= 1.5;
     const upTop = pt - 12 * u - h, up = !side && maxed && upTop >= 50 * u && hi - lo <= innerWidth - 20 * u;
     if (side || !up) { f.style.left = Math.round(want) + 'px'; f.style.top = Math.round(Math.max(top, Math.min(bot, s.y))) + 'px'; }
