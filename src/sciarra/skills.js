@@ -21,12 +21,12 @@ export const STATS = [
 ];
 // what each level gives (index = level - 1). Level 1 is what everyone has: the fight as it was tuned before the stats.
 export const EFFECT = {
-  forza: [1, 1.08, 1.16, 1.24, 1.32, 1.4, 1.48, 1.56, 1.64, 1.72],        // x damage on every hit of every move (a flat +1..+5 made the free Buaffa and the Timpesta run away)
-  pacienza: [0, 3, 6, 9, 12, 15, 18, 21, 24, 27],                          // + Pacienza (40 at level 1; +4 a level beat every other stat in PvP)
-  ciatu: [0, 0.07, 0.13, 0.2, 0.27, 0.33, 0.4, 0.47, 0.53, 0.6],             // how much more breath a tap (or a second held) gives: 1 + this (src/sciarra/sfida-rules.js breathe). 1.44 at the top left the taps without weight at high levels (the bots of 11 Dec 2026)
-  ciatu0: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4],                                   // + breath at the start (2 at level 1)
-  lestizza: [1, 0.945, 0.89, 0.835, 0.78, 0.725, 0.67, 0.615, 0.56, 0.505], // the bar's time (and the charge is 1/this faster)
-  parata: [0, 0.04, 0.08, 0.12, 0.16, 0.2, 0.24, 0.28, 0.32, 0.36],           // the share taken off every hit, by itself (there is no parry by hand any more: the owner, 11 Dec 2026)
+  forza: [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9],        // x damage on every hit of every move (a flat +1..+5 made the free Buaffa and the Timpesta run away)
+  pacienza: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36],                          // + Pacienza (40 at level 1; +4 a level beat every other stat in PvP)
+  ciatu: [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45],             // how much more breath a tap (or a second held) gives: 1 + this (src/sciarra/sfida-rules.js breathe). 1.44 at the top left the taps without weight at high levels (the bots of 11 Dec 2026)
+  ciatu0: [0, 0, 1, 1, 1, 2, 2, 2, 3, 3],                                   // + breath at the start (2 at level 1)
+  lestizza: [1.0, 0.958, 0.916, 0.873, 0.831, 0.789, 0.747, 0.704, 0.662, 0.62], // the bar's time (and the charge is 1/this faster)
+  parata: [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45],           // the share taken off every hit, by itself (there is no parry by hand any more: the owner, 11 Dec 2026)
   parataWin: [1, 1.08, 1.16, 1.24, 1.32, 1.4, 1.48, 1.56, 1.64, 1.72],      // x what each tap of a block adds to its bar (src/sciarra/sfida.js braceUp; it was the timed parry's window)
 };
 export const stat = id => STATS.find(s => s.id === id) || null;
