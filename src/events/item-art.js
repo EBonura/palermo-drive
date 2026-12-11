@@ -77,64 +77,92 @@ export const FOOD_ART = foods;
 export const leafArt = leaf;
 
 // The twelve things of the item system that no hunt or errand had a shape for (the other twelve reuse the foods above and the pub stock of src/events/event-pubs.js). Same recipe and budget as the foods;
-// where roundness is the point (the arancine, the bottle, the cups) the geometry is built straight from three with a few more sides than the capped helpers give. ITEM_ART[key]() returns a fresh geometry.
-const ball = (r, w = 10, h = 7) => new THREE.SphereGeometry(r, w, h);
+// where the outline is the point (the arancine, the bottle, the cups, the glass) the geometry is turned on a lathe or built straight from three with a few more sides than the capped helpers give, and
+// paint() colours it triangle by triangle, so one turned shape carries its label, its liquid or its kernels. ITEM_ART[key]() returns a fresh geometry.
 const tube = (rt, rb, h, s = 10) => new THREE.CylinderGeometry(rt, rb, h, s, 1);
-// n crumbs on the upper part of an ellipsoid of half axes (ax, ay, az) centred at height cy
-const crumbs = (n, ax, ay, az, cy, hex, r = 0.035) => { const out = []; for (let i = 0; i < n; i++) { const a = rnd() * 6.283, e = -0.25 + rnd() * 1.2, ce = Math.cos(e); out.push(C(at(bit(r), ax * ce * Math.cos(a) * 0.97, cy + ay * Math.sin(e) * 0.97, az * ce * Math.sin(a) * 0.97), hex)); } return out; };
+const disc = (r, s = 10) => new THREE.CircleGeometry(r, s).rotateX(-Math.PI / 2);   // faces up
+const lathe = (pts, s = 10) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), s);
+// colour per triangle from fn(centroid x, y, z, triangle index); flat gives every triangle its own normal, so the baked light facets it
+const paint = (g, fn, flat) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); if (flat) g.computeVertexNormals(); const p = g.attributes.position, n = p.count, a = new Float32Array(n * 3), c = new THREE.Color();
+  for (let i = 0; i < n; i += 3) { c.set(fn((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3, i / 3)); for (let k = 0; k < 3; k++) { a[(i + k) * 3] = c.r; a[(i + k) * 3 + 1] = c.g; a[(i + k) * 3 + 2] = c.b; } }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+// n crumbs on an ellipsoid of half axes (ax, ay, az) centred at height cy, within an arc of bearings (a0, da) and of elevations (e0, de)
+const crumbs = (n, ax, ay, az, cy, hex, r = 0.035, a0 = 0, da = 6.283, e0 = -0.25, de = 1.2) => { const out = []; for (let i = 0; i < n; i++) { const a = a0 + rnd() * da, e = e0 + rnd() * de, ce = Math.cos(e); out.push(C(at(bit(r), ax * ce * Math.cos(a) * 0.97, cy + ay * Math.sin(e) * 0.97, az * ce * Math.sin(a) * 0.97), hex)); } return out; };
 const napkin = (y = 0.06) => C(at(box(0.8, 0.02, 0.8).rotateY(0.6), 0, y, 0), '#fbf8f0');
+// lettering as flat strokes: a word in capitals, u wide per unit, w thick, facing +z, starting at the origin
+const stroke = (x1, y1, x2, y2, w) => new THREE.PlaneGeometry(Math.hypot(x2 - x1, y2 - y1) + w, w).rotateZ(Math.atan2(y2 - y1, x2 - x1)).translate((x1 + x2) / 2, (y1 + y2) / 2, 0);
+const GLYPH = { P: [[0, 0, 0, 1.6], [0, 1.6, 0.8, 1.6], [0.8, 1.6, 0.8, 0.8], [0.8, 0.8, 0, 0.8]], I: [[0.4, 0, 0.4, 1.6]], E: [[0, 0, 0, 1.6], [0, 1.6, 0.8, 1.6], [0, 0.8, 0.6, 0.8], [0, 0, 0.8, 0]], T: [[0.4, 0, 0.4, 1.6], [0, 1.6, 0.8, 1.6]],
+  R: [[0, 0, 0, 1.6], [0, 1.6, 0.8, 1.6], [0.8, 1.6, 0.8, 0.8], [0.8, 0.8, 0, 0.8], [0.3, 0.8, 0.8, 0]], O: [[0, 0, 0, 1.6], [0, 1.6, 0.8, 1.6], [0.8, 1.6, 0.8, 0], [0.8, 0, 0, 0]] };
+const word = (txt, u, w) => mergeGeometries([...txt].flatMap((ch, i) => GLYPH[ch].map(q => stroke((i * 1.15 + q[0]) * u, q[1] * u, (i * 1.15 + q[2]) * u, q[3] * u, w))));
 const items = {
-  // calia e simienza: a coppu of paper, point down, heaped with toasted chickpeas and pumpkin seeds
-  calia() { seed = 21; const P = [C(new THREE.ConeGeometry(0.42, 1.0, 9, 1, true).rotateX(Math.PI).translate(0, 0.5, 0), '#e9dcc0'), C(at(tor(0.42, 0.025, 9), 0, 1.0, 0), '#cdbd98'),
-      C(new THREE.ConeGeometry(0.3, 0.5, 3, 1, true).scale(1, 1, 0.25).translate(0, 1.2, -0.36), '#e0d2b2'), C(at(sph(0.4, 1, 0.5, 1), 0, 0.98, 0), '#c99a44')];
-    P.push(...scatter(7, 0.3, dome(0.98, 0.2, 0.4), () => bit(0.07), '#e6c170'), ...scatter(4, 0.3, dome(1.0, 0.2, 0.4), () => bit(0.065), '#b98432'), ...scatter(6, 0.3, dome(1.02, 0.2, 0.4), () => bit(0.07, 1.5, 0.4, 0.8), '#f8f3e0'));
+  // calia e simienza: a coppu of straw paper, point down, heaped with toasted chickpeas and pumpkin seeds
+  calia() { seed = 21; const P = [C(new THREE.ConeGeometry(0.42, 1.0, 9, 1, true).rotateX(Math.PI).translate(0, 0.5, 0), '#dcc79c'), C(at(tor(0.42, 0.022, 9), 0, 1.0, 0), '#f1e4c4'),
+      C(new THREE.ConeGeometry(0.3, 0.5, 3, 1, true).scale(1, 1, 0.25).translate(0, 1.2, -0.36), '#e8d9b4'), C(at(sph(0.4, 1, 0.55, 1), 0, 0.98, 0), '#c2913e')];
+    P.push(...scatter(9, 0.3, dome(0.98, 0.22, 0.4), () => bit(0.065), '#ecc874'), ...scatter(5, 0.3, dome(1.0, 0.22, 0.4), () => bit(0.06), '#c08a34'),
+      ...scatter(7, 0.3, dome(1.03, 0.22, 0.4), () => new THREE.ConeGeometry(0.05, 0.17, 4).scale(1, 1, 0.35).rotateZ(1.25).rotateY(rnd() * 6.283), '#fbf7e6'));
     const g = mergeGeometries(P).rotateZ(-0.2); return fin([g], 0.45); },
-  // pollanca: a boiled cob, its husk pulled back
-  pollanca() { const P = [...plate(0.66)], Q = [C(tube(0.15, 0.21, 0.9, 9), '#f4c832'), C(at(sph(0.15, 1, 0.9, 1), 0, 0.45, 0), '#f4c832'), C(at(tube(0.06, 0.07, 0.3, 6), 0, -0.6, 0), '#a9bf68')];
-    for (let i = 0; i < 5; i++) Q.push(C(at(tor(0.208 - i * 0.012, 0.022, 9), 0, -0.34 + i * 0.17, 0), '#d39a18'));
-    for (let i = 0; i < 4; i++) Q.push(C(new THREE.ConeGeometry(0.13, 0.6, 4).scale(1, 1, 0.3).translate(0, -0.3, 0).rotateX(0.75).translate(0, -0.45, 0).rotateY(i * 1.571 + 0.5), '#b9d27c'));
-    P.push(mergeGeometries(Q).scale(0.82, 0.82, 0.82).rotateZ(-1.15).translate(-0.02, 0.36, 0)); return fin(P, 0.5); },
+  // pollanca: a boiled cob, kernel by kernel, its husk pulled back
+  pollanca() { const n = 9, pts = [[0, -0.46]]; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([0.2 * (1 - 0.5 * t * t * t) * (i === n ? 0.6 : 1), -0.42 + 0.84 * t]); } pts.push([0, 0.455]);
+    const m = pts.length - 1, Q = [paint(lathe(pts, 9), (x, y, z, t) => { const r = (t % (2 * m)) >> 1, s = (t / (2 * m)) | 0; return r === 0 ? '#c9d98a' : (r + s) % 2 ? '#f8d23c' : '#e3ab1c'; }, true), C(at(tube(0.05, 0.06, 0.25, 6), 0, -0.58, 0), '#9db45e')];
+    for (let i = 0; i < 4; i++) Q.push(C(new THREE.ConeGeometry(0.24, 0.62, 4).scale(1, 1, 0.22).translate(0, 0.31, 0).rotateY(1.571).rotateX(2.1).translate(0, -0.42, 0).rotateY(i * 1.571 + 0.5), i % 2 ? '#b9d27c' : '#a3c268'));
+    return fin([...plate(0.66), mergeGeometries(Q).scale(0.85, 0.85, 0.85).rotateZ(-1.0).translate(0.04, 0.42, 0)], 0.5); },
   // mangia e bevi: a spring onion wound in pancetta off the stigghiularu's grill, on the stigghiola's stick and stand
-  mangiaebevi() { const P = [C(at(cyl(0.45, 0.4, 0.07, 14), 0, 0.035, 0), '#6a5a48'), C(at(cyl(0.025, 0.025, 0.3, 6), 0, 0.15, 0), '#b88a50'), C(at(sph(0.19, 1, 1.05, 1), 0, 0.33, 0), '#f6f1de'), C(at(cyl(0.11, 0.13, 0.62, 8), 0, 0.72, 0), '#e9c2a4')];
-    for (let i = 0; i < 4; i++) P.push(C(at(tor(0.135, 0.06, 8).rotateZ(0.22), 0, 0.5 + i * 0.15, 0), i % 2 ? '#c8553a' : '#a8402c'));
-    for (let i = 0; i < 4; i++) P.push(C(new THREE.ConeGeometry(0.06, 0.55, 5).translate(0, 0.27, 0).rotateZ(0.32 + (i % 2) * 0.15).rotateY(i * 1.571 + 0.3).translate(0, 1.0, 0), i % 2 ? '#4f9a3a' : '#6fb648'));
-    P.push(C(at(bit(0.045), 0.15, 0.58, 0.1), '#2a1a10'), C(at(bit(0.045), -0.13, 0.86, 0.12), '#2a1a10')); return fin(P, 0.4); },
-  // arancina accarne: Palermo's round one
-  accarne() { seed = 31; const P = [...plate(0.64), napkin(), C(at(ball(0.44), 0, 0.5, 0), '#dc8a26')];
-    P.push(...crumbs(8, 0.44, 0.44, 0.44, 0.5, '#b3661a'), ...crumbs(5, 0.44, 0.44, 0.44, 0.5, '#f0aa48', 0.03)); return fin(P, 0.5); },
-  // arancina abburru: the oval one
-  abburru() { seed = 33; const Q = [C(ball(0.31).scale(1.6, 1, 1), '#e4a03c'), ...crumbs(8, 0.5, 0.31, 0.31, 0, '#bd7722'), ...crumbs(5, 0.5, 0.31, 0.31, 0, '#f6c065', 0.03)];
-    return fin([...plate(0.64), napkin(), mergeGeometries(Q).rotateZ(0.16).rotateY(0.5).translate(0, 0.39, 0)], 0.5); },
-  // babbaluci: a cup of small snails with garlic and parsley, and the toothpick to pull them out
-  babbaluci() { seed = 41; const P = [C(at(cyl(0.44, 0.3, 0.46, 14), 0, 0.23, 0), '#f4efe2'), C(at(tor(0.44, 0.03, 14), 0, 0.46, 0), '#d8cdb4'), C(at(sph(0.42, 1, 0.5, 1), 0, 0.44, 0), '#b89a68')];
-    for (let i = 0; i < 8; i++) { const a = i === 0 ? 0 : i * 0.785 + rnd(), d = i === 0 ? 0 : 0.2 + rnd() * 0.1, y = dome(0.46, 0.21, 0.42)(d) + 0.03, x = Math.cos(a) * d, z = Math.sin(a) * d, t = rnd() * 6.283;
-      P.push(C(at(bit(0.105, 1, 0.8, 1).rotateY(t), x, y, z), i % 3 ? '#cdb888' : '#a98a58'), C(at(bit(0.06), x + Math.cos(t) * 0.05, y + 0.05, z + Math.sin(t) * 0.05), '#4a3420')); }
-    P.push(...scatter(3, 0.3, dome(0.5, 0.21, 0.42), () => bit(0.04, 1.4, 0.5, 1), '#2f8f3a'), C(at(cyl(0.012, 0.012, 0.5, 4).rotateZ(-0.6), 0.3, 0.75, 0.1), '#d9b77a')); return fin(P, 0.5); },
-  // pasta cû fuinnu: a tin tray of baked anelletti
+  mangiaebevi() { const P = [C(at(cyl(0.45, 0.4, 0.07, 14), 0, 0.035, 0), '#6a5a48'), C(at(cyl(0.025, 0.025, 0.3, 6), 0, 0.15, 0), '#b88a50'), C(at(sph(0.2, 1, 1.05, 1), 0, 0.34, 0), '#f8f3e2'), C(at(cyl(0.1, 0.13, 0.75, 8), 0, 0.8, 0), '#eef0d8')];
+    for (let i = 0; i < 6; i++) P.push(C(at(tor(0.125, 0.05, 8).rotateZ(0.25), 0, 0.5 + i * 0.115, 0), i % 2 ? '#f0c4aa' : '#b4432c'));
+    for (let i = 0; i < 5; i++) P.push(C(new THREE.ConeGeometry(0.055, 0.5 + (i % 3) * 0.12, 4).translate(0, 0.28, 0).rotateZ(0.2 + (i % 2) * 0.3).rotateY(i * 1.257 + 0.3).translate(0, 1.12, 0), i % 2 ? '#4f9a3a' : '#6fb648'));
+    P.push(C(at(bit(0.045), 0.15, 0.56, 0.1), '#2a1a10'), C(at(bit(0.045), -0.13, 0.8, 0.12), '#2a1a10'), C(at(bit(0.04), 0.06, 0.98, -0.15), '#2a1a10')); return fin(P, 0.4); },
+  // arancina accarne: Palermo's round one, a wedge bitten out: saffron rice, ragù and peas
+  accarne() { seed = 31; const r = 0.44, f0 = 4.5, half = () => new THREE.CircleGeometry(1, 7, Math.PI / 2, Math.PI);
+    const face = s => { const F = [[r, '#c9781f'], [r * 0.9, '#f6d052'], [r * 0.5, '#8f3519']].map(([q, c], i) => { const g = half().scale(q, q, 1); if (s < 0) g.rotateX(Math.PI); return C(g.translate(0, 0, s * 0.004 * i), c); });
+      F.push(C(at(bit(0.035), -0.13, 0.07, s * 0.012), '#5fa83a'), C(at(bit(0.035), -0.1, -0.1, s * 0.012), '#5fa83a')); return F; };
+    const Q = [C(new THREE.SphereGeometry(r, 10, 7, 0, f0), '#dc8a26'), ...face(-1), ...face(1).map(g => g.rotateY(f0)), ...crumbs(6, r, r, r, 0, '#b3661a', 0.035, -1.25, 4.3), ...crumbs(4, r, r, r, 0, '#f0aa48', 0.03, -1.25, 4.3)];
+    return fin([...plate(0.64), napkin(), mergeGeometries(Q).rotateY(2.75).translate(0, 0.5, 0)], 0.5); },
+  // arancina abburru: the oval one, its end bitten off: white rice, besciamella and ham
+  abburru() { seed = 33; const r = 0.33, t0 = 0.8, cy = r * Math.cos(t0), cr = r * Math.sin(t0);
+    const Q = [C(new THREE.SphereGeometry(r, 10, 7, 0, 6.2832, t0, Math.PI - t0), '#e4a03c'), C(at(disc(cr), 0, cy, 0), '#c98a2c'), C(at(disc(cr * 0.88), 0, cy + 0.003, 0), '#f8eecb'), C(at(disc(cr * 0.52), 0.01, cy + 0.006, 0), '#fffdf2'),
+      C(at(box(0.06, 0.012, 0.05), 0.04, cy + 0.012, 0.03), '#f08a8e'), C(at(box(0.05, 0.012, 0.06), -0.05, cy + 0.012, -0.02), '#f08a8e'), C(at(box(0.04, 0.012, 0.04), 0.02, cy + 0.012, -0.07), '#f08a8e'),
+      ...crumbs(6, r, r, r, 0, '#bd7722', 0.035, 0, 6.283, -1.2, 1.8), ...crumbs(4, r, r, r, 0, '#f6c065', 0.03, 0, 6.283, -1.2, 1.8)];
+    return fin([...plate(0.64), napkin(), mergeGeometries(Q).scale(1, 1.6, 1).rotateZ(-1.571 + 0.3).rotateY(0.05).translate(-0.08, 0.44, 0)], 0.5); },
+  // babbaluci: a cup of small snails in their oil, garlic and parsley, and the toothpick to pull them out
+  babbaluci() { seed = 41; const P = [C(at(cyl(0.44, 0.3, 0.46, 14), 0, 0.23, 0), '#f4efe2'), C(at(cyl(0.46, 0.46, 0.04, 14), 0, 0.46, 0), '#d8cdb4'), C(at(sph(0.42, 1, 0.5, 1), 0, 0.44, 0), '#7f8046')];
+    // a shell: a flattened ball on edge, its coil drawn on both sides
+    const shell = (c) => mergeGeometries([C(sph(0.115, 1, 1, 0.55), c), ...[1, -1].flatMap(q => [C(new THREE.CircleGeometry(0.075, 6).translate(0.01, 0, 0.058).rotateY(q > 0 ? 0 : Math.PI), '#8a6238'), C(new THREE.CircleGeometry(0.035, 4).translate(0.025, 0.01, 0.06).rotateY(q > 0 ? 0 : Math.PI), '#f1e6c4')])]);
+    for (let i = 0; i < 6; i++) { const a = i === 0 ? 0 : i * 1.257 + rnd() * 0.3, d = i === 0 ? 0 : 0.25 + rnd() * 0.04, y = dome(0.46, 0.21, 0.42)(d) + 0.07;
+      P.push(shell(i % 2 ? '#eadcb4' : '#d6c08c').rotateZ((rnd() - 0.5) * 0.9).rotateX((rnd() - 0.5) * 0.7).rotateY(i === 0 ? 0.6 : rnd() * 6.283).translate(Math.cos(a) * d, y + (i === 0 ? 0.03 : 0), Math.sin(a) * d)); }
+    P.push(...scatter(2, 0.3, dome(0.5, 0.21, 0.42), () => bit(0.04, 1.4, 0.5, 1), '#3fa046'), C(at(cyl(0.012, 0.012, 0.5, 4).rotateZ(-0.6), 0.3, 0.75, 0.1), '#d9b77a')); return fin(P, 0.5); },
+  // pasta cû fuinnu: a tin tray of baked anelletti, with the fork in it
   pastafuinnu() { seed = 51; const P = [C(new THREE.CylinderGeometry(0.74, 0.62, 0.24, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.68).translate(0, 0.12, 0), '#b9c0c6'), C(at(box(1.16, 0.03, 0.82), 0, 0.245, 0), '#e6eaec'),
-      C(at(box(0.98, 0.05, 0.64), 0, 0.27, 0), '#cf5f24'), C(at(sph(0.42, 1.05, 0.3, 0.7), 0, 0.27, 0), '#d8742a')];
-    for (let i = 0; i < 7; i++) { const x = -0.36 + (i % 4) * 0.24 + (i > 3 ? 0.12 : 0), z = i > 3 ? 0.14 : -0.12; P.push(C(new THREE.TorusGeometry(0.07, 0.024, 3, 6).rotateX(Math.PI / 2 + (rnd() - 0.5) * 0.5).translate(x, dome(0.27, 0.126, 0.42)(Math.hypot(x, z / 0.7)) + 0.02, z + (rnd() - 0.5) * 0.06), '#f4cf6a')); }
-    P.push(...scatter(3, 0.34, 0.33, () => bit(0.05, 1.3, 0.5, 1), '#7a2e12'), ...scatter(3, 0.34, 0.33, () => bit(0.035), '#5fa83a')); return fin(P, 0.55); },
+      C(at(box(0.98, 0.05, 0.64), 0, 0.27, 0), '#c9541e'), C(at(sph(0.44, 1.05, 0.36, 0.7), 0, 0.27, 0), '#d8702a')];
+    for (let i = 0; i < 8; i++) { const x = -0.33 + (i % 4) * 0.22 + (i > 3 ? 0.06 : 0), z = i > 3 ? 0.13 : -0.13; P.push(C(new THREE.TorusGeometry(0.075, 0.026, 3, 6).rotateX(Math.PI / 2 + (rnd() - 0.5) * 0.6).translate(x, dome(0.27, 0.16, 0.44)(Math.hypot(x, z / 0.7)) + 0.02, z + (rnd() - 0.5) * 0.06), i % 3 ? '#f6d270' : '#eebc50')); }
+    P.push(...scatter(3, 0.36, 0.34, () => bit(0.05, 1.3, 0.5, 1), '#7a2e12'), ...scatter(3, 0.36, 0.34, () => bit(0.035), '#5fa83a'),
+      C(box(0.05, 0.5, 0.015).translate(0, 0.25, 0).rotateZ(-0.5).translate(0.3, 0.36, -0.02), '#fbfbf6'), C(box(0.11, 0.14, 0.015).translate(0, -0.03, 0).rotateZ(-0.5).translate(0.3, 0.36, -0.02), '#fbfbf6')); return fin(P, 0.55); },
   // ascarettu: an ice lolly on its wooden stick
-  ascarettu() { const P = [C(at(box(0.1, 0.5, 0.035), 0, 0.2, 0), '#dcbb80'), C(at(box(0.52, 0.62, 0.2), 0, 0.72, 0), '#3fcfa2'), C(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 10, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(0, 1.03, 0), '#3fcfa2')];
-    for (const x of [-0.13, 0.13]) for (const z of [-1, 1]) P.push(C(at(box(0.05, 0.56, 0.02), x, 0.74, z * 0.105), '#2aa882'));
-    P.push(C(at(box(0.06, 0.3, 0.02), -0.2, 0.9, 0.107), '#c4f6e2'), C(at(bit(0.045, 1, 1.5, 1), 0.2, 0.36, 0), '#3fcfa2')); const g = mergeGeometries(P).rotateZ(-0.22); return fin([g], 0.45); },
-  // azzusa: a small glass bottle of gazzosa with a crown cap
-  azzusa() { const P = [C(at(tube(0.21, 0.21, 0.6), 0, 0.3, 0), '#c4ebe0'), C(at(tube(0.215, 0.215, 0.26), 0, 0.3, 0), '#fbfbf2'), C(at(tube(0.218, 0.218, 0.06), 0, 0.36, 0), '#2f9a4a'), C(at(tube(0.218, 0.218, 0.04), 0, 0.2, 0), '#f2d21e'),
-      C(at(tube(0.085, 0.21, 0.24), 0, 0.72, 0), '#c4ebe0'), C(at(tube(0.075, 0.085, 0.22), 0, 0.95, 0), '#c4ebe0'), C(at(tube(0.1, 0.1, 0.06), 0, 1.08, 0), '#e8c21e'), C(at(tube(0.2, 0.2, 0.03), 0, 0.02, 0), '#8fcbbc')];
+  ascarettu() { const sh = new THREE.Shape(); sh.moveTo(-0.2, 0); sh.lineTo(0.2, 0); sh.lineTo(0.25, 0.05); sh.lineTo(0.25, 0.6); sh.absarc(0, 0.6, 0.25, 0, Math.PI); sh.lineTo(-0.25, 0.05); sh.closePath();
+    const P = [C(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.045, bevelSegments: 1, curveSegments: 5 }).translate(0, 0.42, -0.05), '#3fcfa2'), C(at(box(0.1, 0.48, 0.035), 0, 0.2, 0), '#dcbb80'), C(at(tube(0.05, 0.05, 0.035, 6).rotateX(Math.PI / 2), 0, -0.04, 0), '#dcbb80')];
+    for (const x of [-0.12, 0.12]) for (const z of [-1, 1]) P.push(C(at(box(0.05, 0.52, 0.016), x, 0.76, z * 0.1), '#2aa882'));
+    P.push(C(at(box(0.05, 0.28, 0.016), -0.215, 0.92, 0.1), '#c4f6e2'), C(at(bit(0.05, 1, 1.6, 1), 0.2, 0.36, 0), '#3fcfa2'), C(at(bit(0.03, 1, 1.4, 1), 0.2, 0.22, 0), '#3fcfa2')); const g = mergeGeometries(P).rotateZ(-0.22); return fin([g], 0.45); },
+  // azzusa: a small glass bottle of gazzosa, a lemon on the label, a crown cap
+  azzusa() { const pts = [[0, 0], [0.19, 0], [0.21, 0.03], [0.21, 0.14], [0.217, 0.14], [0.217, 0.2], [0.217, 0.38], [0.217, 0.44], [0.21, 0.44], [0.21, 0.52], [0.19, 0.6], [0.11, 0.8], [0.085, 0.88], [0.08, 1.02], [0.098, 1.03], [0.098, 1.07], [0, 1.07]], m = pts.length - 1;
+    const col = ['#9fd3c6', '#9fd3c6', '#c4ebe0', '#c4ebe0', '#2f9a4a', '#fbfbf2', '#f2d21e', '#c4ebe0', '#c4ebe0', '#c4ebe0', '#c4ebe0', '#dcf4ee', '#dcf4ee', '#e8c21e', '#e8c21e', '#f2d64a'];
+    const P = [paint(lathe(pts, 10), (x, y, z, t) => col[(t % (2 * m)) >> 1])];
+    for (const s of [1, -1]) P.push(C(new THREE.CircleGeometry(0.07, 6).translate(0, 0.29, 0.219).rotateY(s > 0 ? 0 : Math.PI), '#f2d21e'), C(new THREE.CircleGeometry(0.035, 3).translate(0.07, 0.34, 0.2195).rotateY(s > 0 ? 0 : Math.PI), '#2f9a4a'));
     P.push(C(at(bit(0.04), 0.2, 1.0, 0.1), '#ffffff'), C(at(bit(0.03), 0.27, 1.14, 0.02), '#ffffff'), C(at(bit(0.025), 0.2, 1.26, 0.08), '#ffffff')); return fin(P, 0.4); },
-  // café: an espresso in its cup, on the saucer, with the spoon
-  cafe() { const P = [...plate(0.56), C(at(tube(0.31, 0.2, 0.36, 12), 0, 0.25, 0), '#fbf8f0'), C(at(tube(0.27, 0.27, 0.02, 12), 0, 0.435, 0), '#9a6430'), C(at(tube(0.15, 0.15, 0.02, 10), 0.02, 0.44, 0.02), '#3a1e10'),
-      C(new THREE.TorusGeometry(0.11, 0.03, 4, 8, Math.PI).rotateZ(-Math.PI / 2).translate(0.29, 0.26, 0), '#fbf8f0'), C(at(box(0.36, 0.02, 0.045).rotateY(0.5), -0.28, 0.085, 0.34), '#b9c0c6'), C(at(bit(0.055, 1.3, 0.4, 1), -0.44, 0.09, 0.25), '#b9c0c6')];
-    P.push(C(at(bit(0.05, 0.7, 1.8, 0.7), -0.05, 0.62, 0), '#ffffff'), C(at(bit(0.04, 0.7, 1.8, 0.7), 0.05, 0.8, 0.03), '#ffffff')); return fin(P, 0.5); },
-  // cicchetto killer: a shot glass, thick bottom, red under amber
-  cicchetto() { const P = [C(at(tube(0.24, 0.21, 0.14, 12), 0, 0.07, 0), '#eef6f8'), C(at(tube(0.275, 0.24, 0.2, 12), 0, 0.24, 0), '#d8281c'), C(at(tube(0.31, 0.275, 0.2, 12), 0, 0.44, 0), '#f0961e'), C(at(tube(0.33, 0.31, 0.12, 12), 0, 0.6, 0), '#dceef2'),
-      C(at(tube(0.3, 0.3, 0.02, 12), 0, 0.655, 0), '#f6b23a'), C(at(new THREE.TorusGeometry(0.33, 0.018, 3, 12).rotateX(Math.PI / 2), 0, 0.66, 0), '#ffffff')];
-    return fin(P, 0.5, 1.7); },
-  // accendino si chiama Pietro: a throwaway lighter, pink and black, lit
-  accendino() { const P = [C(at(tube(0.2, 0.2, 0.72, 10).scale(1, 1, 0.62), 0, 0.36, 0), '#f0609c'), C(at(tube(0.205, 0.205, 0.08, 10).scale(1, 1, 0.62), 0, 0.04, 0), '#1c1c20'), C(at(tube(0.17, 0.19, 0.2, 10).scale(1, 1, 0.62), -0.03, 0.82, 0), '#c6ccd2'),
-      C(at(box(0.16, 0.1, 0.16), 0.13, 0.78, 0), '#1c1c20'), C(at(tube(0.07, 0.07, 0.14, 8).rotateX(Math.PI / 2), 0.02, 0.93, 0), '#5c6268'),
-      C(new THREE.ConeGeometry(0.1, 0.36, 7).translate(-0.1, 1.14, 0), '#ffd83a'), C(at(sph(0.1, 1, 0.9, 1), -0.1, 0.99, 0), '#ffd83a'), C(at(bit(0.055, 1, 1.5, 1), -0.1, 1.0, 0), '#f07a1e')];
-    return fin(P, 0.4); },
+  // café: an espresso in its cup, on the saucer, with the spoon and the sugar
+  cafe() { const pts = [[0, 0.05], [0.13, 0.05], [0.15, 0.07], [0.25, 0.25], [0.3, 0.42], [0.275, 0.42], [0.27, 0.39], [0, 0.39]], m = pts.length - 1;
+    const P = [...plate(0.58), paint(lathe(pts, 12), (x, y, z, t) => ((t % (2 * m)) >> 1) === 6 ? '#b47a38' : '#fbf8f0'), C(at(disc(0.13, 8), 0.03, 0.393, 0.02), '#5a3216'), C(at(disc(0.05, 6), -0.12, 0.394, -0.08), '#dcae68'),
+      C(new THREE.TorusGeometry(0.1, 0.028, 4, 8, Math.PI).rotateZ(-Math.PI / 2).translate(0.27, 0.25, 0), '#fbf8f0'), C(at(box(0.36, 0.02, 0.045).rotateY(0.5), -0.26, 0.085, 0.36), '#b9c0c6'), C(at(bit(0.055, 1.3, 0.4, 1), -0.42, 0.09, 0.27), '#b9c0c6'),
+      C(at(box(0.2, 0.03, 0.11).rotateY(-0.5), 0.2, 0.085, -0.4), '#fbfbf6'), C(at(box(0.06, 0.032, 0.112).rotateY(-0.5), 0.2, 0.085, -0.4), '#d8202c')];
+    P.push(C(at(bit(0.04, 0.7, 2, 0.7), -0.04, 0.6, 0), '#f6f6f6'), C(at(bit(0.03, 0.7, 2, 0.7), 0.04, 0.77, 0.03), '#f6f6f6')); return fin(P, 0.5); },
+  // cicchetto killer: a small cut-crystal glass, thick bottom, filled to the rim line with amber
+  cicchetto() { const pts = [[0, 0], [0.2, 0], [0.23, 0.03], [0.24, 0.16], [0.3, 0.62], [0.315, 0.74], [0.29, 0.74], [0.285, 0.64], [0, 0.64]], m = pts.length - 1;
+    const P = [paint(lathe(pts, 8), (x, y, z, t) => { const j = (t % (2 * m)) >> 1, o = ((t / (2 * m)) | 0) % 2; return j === 7 ? '#e88a1a' : j === 3 ? (o ? '#d9780f' : '#f3a22a') : (o ? '#ffffff' : '#cfe6ee'); }, true)];
+    for (let i = 0; i < 8; i++) for (const [y, rr, k] of [[0.28, 0.238, 0], [0.45, 0.258, 0]]) { const f = (i + 0.5 + k) * 0.7854; P.push(C(new THREE.ConeGeometry(0.07, 0.04, 4, 1, true).rotateX(Math.PI / 2).rotateY(f).translate(Math.sin(f) * rr, y, Math.cos(f) * rr), '#ffd27a')); }
+    P.push(C(at(new THREE.OctahedronGeometry(0.05).scale(1, 2.2, 1), 0.3, 0.86, 0.12), '#ffffff'), C(at(new THREE.OctahedronGeometry(0.05).scale(2.2, 1, 1), 0.3, 0.86, 0.12), '#ffffff')); return fin(P, 0.5, 1.6); },
+  // accendino si chiama Pietro: a throwaway lighter, pink, lit, the name written up both sides in marker
+  accendino() { const txt = word('PIETRO', 0.1, 0.03).translate(-0.3275, -0.08, 0).rotateZ(Math.PI / 2).translate(0, 0.45, 0.104);
+    const P = [C(at(box(0.42, 0.86, 0.2), 0, 0.43, 0), '#f0609c'), C(at(tube(0.1, 0.1, 0.86, 6), -0.21, 0.43, 0), '#f0609c'), C(at(tube(0.1, 0.1, 0.86, 6), 0.21, 0.43, 0), '#f0609c'), C(txt.clone(), '#1c1c20'), C(txt.rotateY(Math.PI), '#1c1c20'),
+      C(at(box(0.36, 0.2, 0.19), -0.1, 0.96, 0), '#c6ccd2'), C(at(box(0.22, 0.1, 0.17), 0.19, 0.91, 0), '#1c1c20'), C(at(tube(0.07, 0.07, 0.16, 8).rotateX(Math.PI / 2), 0.05, 1.07, 0), '#5c6268'),
+      C(at(lathe([[0, 0], [0.09, 0.08], [0.1, 0.18], [0.05, 0.36], [0, 0.5]], 7), -0.13, 1.06, 0), '#ffd83a'), C(at(bit(0.055, 1, 1.6, 1), -0.13, 1.2, 0), '#f07a1e')];
+    return fin(P, 0.4, 1.3); },
 };
 export const ITEM_ART = items;
