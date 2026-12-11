@@ -9,7 +9,7 @@
 // plays the siren and shows the rosanero HUD.
 import * as THREE from 'three';
 import { garage } from '../garage/garage.js';
-import { FINE_PER_LEVEL } from '../progress/economy.js';
+import { fine as fineFor } from '../progress/economy.js';
 import { onPress } from '../ui/press.js';
 import { dangerAt, covered } from '../city/danger.js';
 import { createDangerHud, popPips } from '../ui/danger-hud.js';   // the area and its level, above the police row in the same capsule
@@ -270,7 +270,7 @@ export function createPolice(env, T) {
   onPress(card, dismiss);
   addEventListener('keydown', e => { if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && busted > 0 && !covered()) { e.preventDefault(); dismiss(); } });
   function bust() {
-    const lv = Math.max(1, level()), want = FINE_PER_LEVEL * lv, fine = garage.debit(Math.min(want, garage.cash));
+    const lv = Math.max(1, level()), fine = garage.debit(fineFor(lv, garage.cash));
     const line = BUSTED_LINES[(Math.random() * BUSTED_LINES.length) | 0][langIdx()];   // the line in the language shown, no subtitle
     card.innerHTML = `<h3>T’INCUCCIARU!</h3><p>${line}</p><div class="fine">${fine > 0 ? 'MULTA −€' + fine : 'MULTA €0 · SEI AL VERDE'}</div><button type="button"><i class="pdk" data-k="A"></i><span>${langIdx() ? 'Let’s go' : 'Amunì'}</span></button>`;
     sfx('bust'); card.classList.remove('off'); card.classList.add('on'); busted = 4.2; grace = 9; heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0;

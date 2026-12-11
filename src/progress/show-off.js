@@ -5,10 +5,11 @@
 // Pay goes to the Garage wallet through 'pd-fare', like every other payout.
 // createShowOff(X) -> { update(dt, riding) }; X is the context built in src/events/missions.js.
 import { garage } from '../garage/garage.js';
+import { SHOW_CAP } from './economy.js';
 import { nearAlbero } from '../landmarks/albero-falcone.js';
 
 const SEEN_R = 25;                  // metres: someone must be this close to see it
-const GAP = 2, CAP = 6, WINDOW = 60;   // one payout every 2 s at most, 6 in any minute
+const GAP = 2, CAP = SHOW_CAP, WINDOW = 60;   // one payout every 2 s at most, SHOW_CAP in any minute (src/progress/economy.js)
 // base pay in euro at Style 0, before the Style factor; a good drift near people at Style 1 is about a tenth of an ordinary fare
 const BASE = { drift: 2, wheels: 2.5, jump: 3, miss: 1.5 };
 const LINE = { drift: ['Talìa chi stili! Sciḍḍicata', 'What style! Drift'], wheels: ['Talìa chi stili! Su’ ru ruati', 'What style! Two wheels'], jump: ['Talìa chi stili! Zumpu', 'What style! Jump'], miss: ['Talìa chi stili! Ppì nu pilu', 'What style! Close call'] };

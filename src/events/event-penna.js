@@ -1,11 +1,11 @@
 // "Fratelli La Penna": three invented brothers who sell pens at a silly price on the pavement in front of the steps of the Teatro Massimo (src/events/event-places.js PENNA), by day only.
 // They are callers like the others (src/events/event-calls.js, kind 'penna'), but they do not wait for the lapa to stop: drive past within PASS_R of them and one steps into the road and stops it.
-// The lapa is held still (vehicle.holdSim) while he says stop and asks PRICE euro for one pen, then it is let go and the card says how to answer:
-//   stay put until the bar runs out: you pay. The wallet may go below zero (src/garage/garage.js charge), and the HUD shows it in red with a minus sign.
+// The lapa is held still (vehicle.holdSim) while he says stop and asks for one pen a price that goes with the wallet (penPrice in src/progress/economy.js: a third of it, between 10 and 150 euro), then it is let go and the card says how to answer:
+//   stay put until the bar runs out: you pay, never more than the wallet holds (src/garage/garage.js debit).
 //   drive off (faster than REFUSE_V, or REFUSE_D from where you were stopped): you refuse, and the three run after the lapa on foot.
 // The chase: after REACT_T of disbelief they sprint (RUN_V, picking up speed at RUN_A, slower once TIRE_T has gone by), straight at the lapa while they can see it, else along the lapa's own
 // track (crumbs dropped every CRUMB_D metres), so nobody runs through a building. Scripted sprites do not collide, so a touch is a brother within TOUCH_R of the lapa's centre line.
-//   a touch: CAUGHT. The lapa stops on the spot and is held for CAUGHT_HOLD while they shout, and the pen is charged anyway (CAUGHT_PRICE). This is how the owner's "they stop you right away" is
+//   a touch: CAUGHT. The lapa stops on the spot and is held for CAUGHT_HOLD while they shout, and the pen is charged anyway. This is how the owner's "they stop you right away" is
 //   read; the numbers below are the place to change it.
 //   ESCAPE_D metres between the lapa and the nearest brother, or CHASE_T seconds without a touch (they run out of breath): you got away. That is the only ending the Missioni screen ticks.
 // Every ending puts the slot on a COOL second cooldown, so passing the theatre again does not start it at once. The brothers walk back to the kerb and go when the lapa is far.
@@ -13,12 +13,12 @@
 // createPennaEvents(X) -> { start(slot), update(dt), tick(dt), stop(), active(), state }   tick(dt) runs every frame, event or not (the brothers going home)
 import { PENNA_LINES as PL } from '../../assets/missions/lines.js';
 import { garage } from '../garage/garage.js';
+import { penPrice } from '../progress/economy.js';
 import { esc } from '../core/esc.js';
 
 export const PENNA_TITLE = 'Fratelli La Penna';
 export const PENNA_LOOKS = ['vendor', 'vendor', 'vendor'];   // three of a kind, so they read as brothers: the crowd's generic street seller (assets/peds/sprites.js, white shirt, red apron); the first one stops the lapa
 export const PENNA_COOL = 300;                                 // seconds before they are back on the kerb after any ending (src/events/missions.js endEvent reads slot.cool)
-const PRICE = 150, CAUGHT_PRICE = PRICE;                       // euro for one pen, and what being caught costs
 const STOP_T = 1.2, ASK_T = 3.4, CHOICE_T = 7, ASK_AT = 3.6, ASK_SIDE = 1.2;   // seconds: "stop!", the ask (the lapa is held until ASK_T), then the time to answer; where he asks: metres in front of the lapa and to its road side
 const REFUSE_V = 3, REFUSE_D = 4;                              // m/s and metres: driving off
 const REACT_T = 0.8, RUN_V = [11, 10.5, 10], RUN_A = 7, TIRE_T = 15, TIRE_K = 0.85;   // the chase on foot: seconds before they run, top speed of each brother (m/s), m/s^2, when they tire and by how much
@@ -29,7 +29,7 @@ const CAUGHT_HOLD = 3.2, CARD_T = 4.2, CRUMB_D = 2.5, HOME_R = 140;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
-const priced = l => [l[0].replace('{price}', PRICE), l[1].replace('{price}', PRICE)];
+const priced = (l, p) => [l[0].replace('{price}', p), l[1].replace('{price}', p)];
 
 export function createPennaEvents(X) {
   const { car, pedestrians, vehicle, T, hud, eur, speed, say } = X;
@@ -49,7 +49,7 @@ export function createPennaEvents(X) {
     const ids = slot.callers.slice(); slot.callers = [];
     for (let k = ids.length; k < PENNA_LOOKS.length; k++) { const id = pedestrians.spawnScripted(PENNA_LOOKS[k], car.x + rand(-3, 3), car.z + rand(-3, 3)); if (id >= 0) ids.push(id); }
     const ks = slot.kerb ? Math.sign((slot.kerb.x - car.x) * side()[0] + (slot.kerb.z - car.z) * side()[1]) || 1 : 1;   // which side of the lapa the pavement is on
-    e = { slot, phase: 'stop', t: 0, ks, at: { x: car.x, z: car.z }, bros: ids.map((id, k) => ({ id, k, v: 0, crumb: 0, losT: 0, direct: false })), crumbs: [], chaseT: 0, shoutT: 0, endT: 0, ok: false };
+    e = { slot, price: penPrice(garage.cash), phase: 'stop', t: 0, ks, at: { x: car.x, z: car.z }, bros: ids.map((id, k) => ({ id, k, v: 0, crumb: 0, losT: 0, direct: false })), crumbs: [], chaseT: 0, shoutT: 0, endT: 0, ok: false };
     hold(true);
     for (const b of e.bros) pedestrians.setBounce(b.id, false);
     // the stopper jumps out from the kerb into the road in front of the lapa, a step to its road side where the chase camera sees him past the cargo box (then walks up to it to ask, below);
@@ -76,7 +76,7 @@ export function createPennaEvents(X) {
 
   function pay() {
     e.phase = 'paid'; e.t = 0; X.setPhase('done');
-    const took = garage.charge(PRICE);
+    const took = garage.debit(e.price);
     if (e.bros[0]) say(pick(PL.paid), headOf(e.bros[0].id), 0.2);
     say(pick(PL.driverPaid), X.driverPos, 2.4);
     card(T('Na pinna', 'One pen'), took);
@@ -86,7 +86,7 @@ export function createPennaEvents(X) {
   function caught(b) {
     e.phase = 'caught'; e.t = 0; X.setPhase('done');
     hold(true);   // the lapa halts on the spot
-    const took = CAUGHT_PRICE > 0 ? garage.charge(CAUGHT_PRICE) : 0;
+    const took = garage.debit(e.price);
     say(PL.caught[0], headOf(b.id), 0.1);
     const o = e.bros.find(x => x !== b); if (o && PL.caught[1]) say(PL.caught[1], headOf(o.id), 1.6);
     // the others come up round the lapa
@@ -144,9 +144,9 @@ export function createPennaEvents(X) {
     e.t += dt;
     const sp = speed();
     if (e.phase === 'stop' || e.phase === 'ask') {
-      if (e.phase === 'stop' && e.t >= STOP_T) { e.phase = 'ask'; X.setPhase('ask'); if (e.bros[0]) { const [x, z] = e.spot([ASK_AT, -ASK_SIDE], e.ks); pedestrians.walkTo(e.bros[0].id, x, z, 2.5); say(priced(pick(PL.ask)), headOf(e.bros[0].id), 0.3); } }   // he walks up to the lapa to ask
+      if (e.phase === 'stop' && e.t >= STOP_T) { e.phase = 'ask'; X.setPhase('ask'); if (e.bros[0]) { const [x, z] = e.spot([ASK_AT, -ASK_SIDE], e.ks); pedestrians.walkTo(e.bros[0].id, x, z, 2.5); say(priced(pick(PL.ask), e.price), headOf(e.bros[0].id), 0.3); } }   // he walks up to the lapa to ask
       if (e.t >= ASK_T) { e.phase = 'choice'; e.t = 0; X.setPhase('choice'); hold(false); e.at = { x: car.x, z: car.z }; }
-      hud.set({ label: PENNA_TITLE, title: eur(PRICE) + T(' ppì na pinna', ' for a pen'), sub: '', time: '', frac: null, target: null, ledger: [wallet()] });
+      hud.set({ label: PENNA_TITLE, title: eur(e.price) + T(' ppì na pinna', ' for a pen'), sub: '', time: '', frac: null, target: null, ledger: [wallet()] });
       X.aim(0, 0, false);
       return;
     }
@@ -155,7 +155,7 @@ export function createPennaEvents(X) {
       if (sp > REFUSE_V || Math.hypot(car.x - e.at.x, car.z - e.at.z) > REFUSE_D) { refuse(); return; }
       if (e.t >= CHOICE_T) { pay(); return; }
       const left = CHOICE_T - e.t;
-      hud.set({ label: PENNA_TITLE, title: eur(PRICE) + T(' ppì na pinna', ' for a pen'), sub: T('Arriasta fermu: paghi · Scappa: un paghi', 'Stay put: you pay · Drive off: you do not'), time: '0:0' + Math.ceil(left), low: left < 3, frac: left / CHOICE_T, target: null, ledger: [wallet()] });
+      hud.set({ label: PENNA_TITLE, title: eur(e.price) + T(' ppì na pinna', ' for a pen'), sub: T('Arriasta fermu: paghi · Scappa: un paghi', 'Stay put: you pay · Drive off: you do not'), time: '0:0' + Math.ceil(left), low: left < 3, frac: left / CHOICE_T, target: null, ledger: [wallet()] });
       X.aim(0, 0, false);
       return;
     }

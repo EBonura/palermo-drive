@@ -7,8 +7,8 @@
 //
 // Money: the "Turisti affamati" mode credits every paid fare by dispatching a 'pd-fare' window event ({ detail: { amount } },
 // see the one-line hook in src/events/missions.js). The wallet persists in localStorage and is spent on vehicles and parts in the Garage.
-// The wallet can be in debt: charge() (the pen sellers, src/events/event-penna.js) takes the whole sum even when it is not there. Nothing can be bought while it is below the price, fines and
-// thefts (debit) take nothing from a wallet at or below zero, and fares pay the debt off first.
+// A wallet saved in debt (the pen sellers charged into debt until 11 December 2026) is kept: nothing can be bought while it is below the price, fines, thefts and the pen (debit)
+// take nothing from a wallet at or below zero, and fares pay the debt off first.
 // Test links: ?cash=500 (adds cash for this page load), ?own=all (everything unlocked, nothing saved),
 // ?veh=vespa&liv=rosso&parts=spoiler:gt,neon:rosa,rims:spinner (forces the look for screenshots, nothing saved).
 // A custom colour is a livery id "c" + body hex, optionally "-" + trim hex: ?liv=cc42f2a-f2f0ea
