@@ -12,7 +12,8 @@ import { ZISA, CINESE } from './lmc-f.js';   // review-2 items 6 and 7: the Zisa
 import { FLOATING_DOCK } from './lmc-port.js';   // board item n10
 import { CUBA, EREMITI, NORMANNI, STAZIONE_MARITTIMA } from './lmc-e.js';   // board item c4: rebuilt on the streamed ground, with collision
 
-import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, MAREDOLCE, TONNARA, CAPPUCCINI } from './lmc-d.js';
+import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, MAREDOLCE, TONNARA, CAPPUCCINI } from './lmc-d.js';
+import { VERDURA, VERDURA_TEATRO } from './lmc-verdura.js';   // the Teatro di Verdura: stage, pylons, stand, towers and cypresses, and its entrance on Viale del Fante (src/landmarks/lmc-verdura.js)
 import { STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA } from './lmc-c.js';
 import { MONDELLO_LANDMARKS } from './lmc-mondello.js';
 import { GATES } from './lmc-gates.js';
@@ -76,7 +77,7 @@ import { VB_LANDMARKS } from './lmc-villa-boccadifalco.js';   // the Ospedale Vi
 export const CITY_LANDMARKS = [
   POLITEAMA, STADIO, UTVEGGIO, SANTUARIO, ZISA, CUBA, EREMITI, PONTE_AMM, NORMANNI,
   STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, CINESE, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA, STAZIONE_MARITTIMA,
-  POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, MAREDOLCE, TONNARA, CAPPUCCINI,
+  POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, VERDURA_TEATRO, MAREDOLCE, TONNARA, CAPPUCCINI,
   FLOATING_DOCK,
   ...GROUP_G,
   ...MONDELLO_LANDMARKS,

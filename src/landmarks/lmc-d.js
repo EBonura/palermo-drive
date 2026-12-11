@@ -1,5 +1,5 @@
 // City landmarks, group D: signature places outside the centro that had only a generic extrusion before.
-// Albergo delle Povere, Palazzo di Giustizia, Villa Niscemi, Villa Castelnuovo with the Teatro di Verdura pavilion, Castello di Maredolce,
+// Albergo delle Povere, Palazzo di Giustizia, Villa Niscemi, Villa Castelnuovo, Castello di Maredolce,
 // Tonnara Florio, Convento dei Cappuccini (catacombs) and its church. (Porta Felice is built by src/landmarks/landmarks.js.)
 // Footprints come from src/landmarks/landmarks-city-data2.js (world tiles, OSM); coordinates of the places were checked against Wikipedia (see docs/faithfulness/landmarks.md).
 import * as THREE from 'three';
@@ -296,38 +296,7 @@ const CNU_WALLS = [-1, 1].flatMap((s) => { const p = [[-6.0, CNU_D / 2], [-6.0, 
   return p.slice(1).map((b, i) => [p[i][0], p[i][1], b[0], b[1]]); });
 export const CASTELNUOVO = { name: 'Villa Castelnuovo', x: -2314, z: -4742, radius: 50, skipIds: [FP2.castelnuovo.id], walls: CNU_WALLS, build: buildCastelnuovo };
 
-// ====================================================================================================
-// The entrance pavilion of the Teatro di Verdura on Viale del Fante: a neoclassical pronaos with two herms under a pediment; the gate in front is flanked by stone sphinxes.
-// ====================================================================================================
-function buildVerdura() {
-  initShared();
-  const F = front('verdura'), gr = groundRange(F.pts), gy = gr.hi + 0.1, H = 7.2, M = F.at(gy);
-  begin(gy);
-  defMat('vdWall', 128, 128, [3, 3], (g, w, h) => { g.fillStyle = '#e2cf92'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 300, 2, 991, ['rgba(110,85,50,0.10)', 'rgba(255,250,220,0.10)']); streaks(g, w, h, 8, 992, 0.08, 60); });
-  const W = F.across, D = Math.min(F.ob.d, F.ob.w);
-  body('vdWall', 3, H, F.pts, [], gy, { lo: gr.lo - 1.0, roof: '#a89878', cc: '#d8c680', cornH: 1.0 });
-  // pronaos: shallow porch with two herms (telamones) carrying the architrave, a pediment above
-  bx('dark', M, -W * 0.22, W * 0.22, 0, H - 1.2, -0.02, 0.4, { c: '#2c2622', noao: true });
-  for (const sx of [-1, 1]) {
-    bx('vdWall', M, sx * W * 0.34 - 0.55, sx * W * 0.34 + 0.55, 0, H - 1.2, 0, 1.3);
-    bx('marble', M, sx * W * 0.1 - 0.4, sx * W * 0.1 + 0.4, 0.3, H - 1.8, 0.3, 1.1, { c: '#d9d3c2' });     // herm shaft
-    sphere('marble', 0.38, { M: mul(M, tr(sx * W * 0.1, H - 1.9, 0.7)), c: '#d9d3c2', seg: 6 });             // head
-  }
-  bx('vdWall', M, -W / 2 - 0.3, W / 2 + 0.3, H - 1.2, H, 0, 1.6, { c: '#efe3b8' });
-  const sh = new THREE.Shape(); sh.moveTo(-W * 0.52, 0); sh.lineTo(W * 0.52, 0); sh.lineTo(0, 1.7); sh.lineTo(-W * 0.52, 0);
-  part('flat', new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false }), { M: mul(M, tr(0, H, 0.6)), c: '#efe3b8' });
-  // the gate on the street, with two sphinx pillars and a low iron railing
-  const MG = mul(M, tr(0, 0, 9));
-  for (const sx of [-1, 1]) {
-    bx('tufa', MG, sx * 3.2 - 0.8, sx * 3.2 + 0.8, 0, 2.2, -0.8, 0.8, { c: '#cfc3a0' });
-    bx('marble', MG, sx * 3.2 - 0.4, sx * 3.2 + 0.4, 2.2, 2.9, -0.9, 0.6, { c: '#bdb6a4' });              // sphinx body
-    box('marble', 0.5, 0.7, 0.5, { M: MG, p: [sx * 3.2, 2.2, 0.8], c: '#bdb6a4' });                           // raised head
-    bx('flat', MG, sx * 3.2 - 0.3, sx * 3.2 + 0.3, 0.05, 3.5, 0.9, 1.1, { c: '#6a6a60', noao: true });          // lantern post
-  }
-  rail(mul(MG, tr(-7.5, 0, 0)), 8.5, 1.6, { c: '#ffffff' }); rail(mul(MG, tr(7.5, 0, 0)), 8.5, 1.6, { c: '#ffffff' });
-  return end('Teatro di Verdura (entrance)');
-}
-export const VERDURA = { name: 'Teatro di Verdura (entrance pavilion)', x: -2362, z: -4953, radius: 40, skipIds: [FP2.verdura.id], build: buildVerdura };
+// (The Teatro di Verdura and its entrance pavilion on Viale del Fante are in src/landmarks/lmc-verdura.js.)
 
 // ====================================================================================================
 // Castello di Maredolce (Palazzo della Favara, Brancaccio): plain blocky sandstone Norman pleasure palace with tall blind pointed arches on the

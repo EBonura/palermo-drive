@@ -10,3 +10,7 @@ export const TREE_CLEAR = [
   [773.6, 152.8, 13], [780.7, 162.5, 14],   // the dancehall's stage and dance floor on the lawn of Piazza Magione (src/streetlife/dancehall.js SPOT): kept open for the Shakalab nights
 ];
 export const treeCleared = (x, z) => { for (const c of TREE_CLEAR) if (Math.hypot(x - c[0], z - c[1]) < c[2]) return true; return raveClears(x, z) || dumpClears(x, z); };   // + the dance floor of the rave and its track (src/events/rave-ground.js), and the yard of the landfill mission (src/events/discarica-ground.js)
+// Ground the 2D weeds of src/props/props.js keep off as well (the canes at the foot of a wall, the tufts of the lots): [x, z, radius]. A landmark that draws tended ground adds its circles
+// (the stage, the pit and the stand of the Teatro di Verdura, src/landmarks/lmc-verdura.js). The weeds take no random numbers, so nothing else moves.
+export const WEED_CLEAR = [];
+export const weedCleared = (x, z) => { for (const c of WEED_CLEAR) if (Math.hypot(x - c[0], z - c[1]) < c[2]) return true; return false; };
