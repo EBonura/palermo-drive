@@ -18,6 +18,7 @@ import { treeDetail } from './tree-detail.js';
 import { treeCleared, TREE_CLEAR } from './tree-clear.js';
 import { FIB as PALETTI } from './foro-paletti.js';   // the painted bollards of the Foro Italico cycle path
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
+import { airClear } from './air-clear.js';   // (the Boccadifalco runway, taxiways and apron: no lot scrub or weeds on them)
 import { pitchCentre } from '../stadium/stadium-ground.js';   // (the stadium's asphalt apron: no lot scrub or weeds within 175 m of the pitch, see STADIUM_APRON in src/city/world.js)
 import { buildParkedModels, makeMaterial } from '../../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
 import { BUS_STOPS } from '../../assets/traffic/bus-routes.js';
@@ -3447,7 +3448,7 @@ function* generate(S, BUD) {
         if (vnC[o] !== ix || vnC[o + 1] !== iz) { vnC[o] = ix; vnC[o + 1] = iz; vnC[o + 2] = hash3(ix * 1.31, iz * 2.17, 9.9); vnC[o + 3] = hash3((ix + 1) * 1.31, iz * 2.17, 9.9); vnC[o + 4] = hash3(ix * 1.31, (iz + 1) * 2.17, 9.9); vnC[o + 5] = hash3((ix + 1) * 1.31, (iz + 1) * 2.17, 9.9); }
         return (vnC[o + 2] * (1 - su) + vnC[o + 3] * su) * (1 - sv) + (vnC[o + 4] * (1 - su) + vnC[o + 5] * su) * sv;
       };
-      const apron = (x, z) => (x - pitchCentre.x) ** 2 + (z - pitchCentre.z) ** 2 < 175 * 175;
+      const apron = (x, z) => (x - pitchCentre.x) ** 2 + (z - pitchCentre.z) ** 2 < 175 * 175 || airClear(x, z);
       let pn = 0; const pcap = 650 * DEN, STEP = 6.5;
       for (let gx = Math.ceil(S.x0 / STEP); gx * STEP < S.x1 && pn < pcap; gx++) {
         if (BUD.over()) yield;
