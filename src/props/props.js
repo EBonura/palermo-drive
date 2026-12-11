@@ -2244,7 +2244,10 @@ function* generate(S, BUD) {
       if (inB(x, z)) continue;
       done.push(leg);
       const aw = leg.ow ? leg.w : leg.w / 2, model = aw >= 9 ? 'signal_arm' : 'signal';   // a mast arm over a carriageway of three lanes or more
-      put(model, x, gy(x, z), z, Math.atan2(tx, tz)); occAdd(x, z, 0.5);
+      const nc = colls.length;
+      put(model, x, gy(x, z), z, Math.atan2(tx, tz));
+      if (colls.length === nc) continue;   // put() refused the spot (a blocked place): no mast, so no lamp to drive
+      occAdd(x, z, 0.5);
       res.sigs.push({ coll: colls[colls.length - 1], site, g: leg.g }); stats.signals = (stats.signals || 0) + 1;
     }
   }
@@ -4354,7 +4357,7 @@ export function buildProps(ctx) {
       job.inst = inst; job.colls = res.colls; job.gen = null;
       tileIdx.set(tkey(job.t.i, job.t.j), { inB: job.S.idx.inB });
       phys.add(res.colls, inst.meshOf);
-      for (const g of res.sigs) { const im = inst.meshOf[g.coll.model + '|' + g.coll.key]; if (im) lamps.add(im, g.coll.i, g.site, g.g, g.coll); }
+      for (const g of res.sigs) { if (!g.coll) continue; const im = inst.meshOf[g.coll.model + '|' + g.coll.key]; if (im) lamps.add(im, g.coll.i, g.site, g.g, g.coll); }
       lamps.update();
       for (const im of inst.meshes) { im.visible = false; cull.push(im); }
       scene.add(job.group);
@@ -4379,7 +4382,9 @@ export function buildProps(ctx) {
       for (const j of jobs.values()) if (j.phase < 3) { const dx = j.cx - cp.x, dz = j.cz - cp.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
       if (!best) return;
       if (!best.t0) best.t0 = now;
-      const s0 = performance.now(), fin = stepJob(best), s1 = performance.now();
+      let fin = true; const s0 = performance.now();
+      try { fin = stepJob(best); } catch (e) { best.phase = 3; best.gen = null; console.error('props: tile ' + best.k + ' failed', e); }   // one bad tile must not stop every frame after it: the tile goes without the rest of its props
+      const s1 = performance.now();
       best.cpu = (best.cpu || 0) + (s1 - s0); if (s1 - s0 > tstats.stepMax) tstats.stepMax = s1 - s0;
       if (!fin || BUD.over()) return;
     }
