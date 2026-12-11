@@ -202,7 +202,7 @@ export const DESTS = [
     food_en: 'the fancy arancine', food_de: 'die feinen Arancine', food_fr: 'les arancine' },
   { id: 'franco', name: 'Nni Franco u Vastiḍḍaru', addr: 'Piazza Marina 2, Kalsa', lat: 38.1178795, lon: 13.3671013, meusa: true,
     food_en: 'the spleen sandwich', food_de: 'das Milzbrötchen', food_fr: 'le sandwich à la rate' },
-  { id: 'ballaro', name: 'Mercato di Ballarò', addr: 'Piazza del Carmine, Albergheria', lat: 38.1113556, lon: 13.3615778,
+  { id: 'ballaro', name: 'Mercato di Ballarò', addr: 'Piazza del Carmine, Albergheria', lat: 38.1115604, lon: 13.3614084,   // the drop is at the mouth of Vicolo del Bosco, where the street from Via Maqueda meets the square, clear of the stalls: a lapa does not drive down the market
     food_en: 'street food', food_de: 'Streetfood', food_fr: 'du street food' },
   { id: 'capo', name: 'Mercato del Capo', addr: 'Via Porta Carini', lat: 38.1186189, lon: 13.3540701,
     food_en: 'street food', food_de: 'Streetfood', food_fr: 'du street food' },
