@@ -51,10 +51,12 @@
     var box = document.getElementById('loading'), el = document.getElementById('tip');
     if (!box || !el) return;
     // the turning item and its name, on the left; the tip moves to the right of it (a row under the title and the bar)
+    var row, pic, nm, pickItem = function () { return ITEMS[Math.floor(Math.random() * ITEMS.length)]; };
     try {
-      var q = /[?&]item=([a-z]+)/.exec(location.search), pick = ITEMS[Math.floor(Math.random() * ITEMS.length)], k;
+      var q = /[?&]item=([a-z]+)/.exec(location.search), pick = pickItem(), k;
       if (q) for (k = 0; k < ITEMS.length; k++) if (ITEMS[k][0] === q[1]) pick = ITEMS[k];
-      var row = document.createElement('div'), fig = document.createElement('div'), spin = document.createElement('div'), pic = new Image(), nm = document.createElement('div');
+      var fig = document.createElement('div'), spin = document.createElement('div');
+      row = document.createElement('div'); pic = new Image(); nm = document.createElement('div');
       row.id = 'lrow'; fig.id = 'litem'; spin.id = 'lspin'; nm.id = 'lname'; nm.textContent = pick[1];
       pic.alt = ''; pic.decoding = 'async'; pic.onload = function () { pic.className = 'on'; }; pic.src = 'assets/ui/loading/' + pick[0] + '.webp';
       spin.appendChild(pic); fig.appendChild(spin); fig.appendChild(nm); row.appendChild(fig); box.appendChild(row); row.appendChild(el);
@@ -78,16 +80,25 @@
       l1.lang = big ? 'en' : 'it';
     };
     var timer = 0, begun = false;
-    var go = function () {   // the first tip and then the rotation, once the fonts it is set in have arrived (or FONT_WAIT has passed)
-      if (begun || !document.getElementById('loading')) return;
-      begun = true;
-      show(); el.className = 'on';
+    var rotate = function () {   // the rotation of the tips, until the screen goes away (main.js takes it off, or a transition is over)
+      clearInterval(timer);
       timer = setInterval(function () {
         if (!document.getElementById('loading') || box.classList.contains('out')) { clearInterval(timer); return; }
         el.className = '';
         setTimeout(function () { show(); el.className = 'on'; }, FADE);
       }, EVERY);
     };
+    var go = function () {   // the first tip and then the rotation, once the fonts it is set in have arrived (or FONT_WAIT has passed)
+      if (begun || !document.getElementById('loading')) return;
+      begun = true;
+      show(); el.className = 'on'; rotate();
+    };
+    // The same screen comes back over a long screen transition (src/ui/transition.js, 'pd-loading-show'): another item, another tip.
+    addEventListener('pd-loading-show', function () {
+      if (!begun || !pic) return;
+      var again = pickItem(), url = 'assets/ui/loading/' + again[0] + '.webp'; if (pic.getAttribute('src') !== url) { pic.className = ''; pic.src = url; } nm.textContent = again[1];
+      show(); el.className = 'on'; rotate();
+    });
     // The tip is set in Barlow and Barlow Condensed (font-display: swap): shown at once it would start in the fallback face and jump when the real one arrives. The fonts are
     // preloaded by index.html; the tip stays invisible until document.fonts has them, but never longer than FONT_WAIT, so a slow network still gets its text. Nothing else waits.
     if (document.fonts && document.fonts.load) {

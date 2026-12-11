@@ -31,10 +31,14 @@
   flex-direction: column; gap: 18px; z-index: 900; pointer-events: auto;
   color: var(--pd-cream) !important; text-shadow: 0 2px 10px rgba(10,6,9,.6);
   font: 600 clamp(14px, calc(var(--rvh, 1vh) * 3.4), 20px)/1.2 var(--pd-cond) !important; letter-spacing: .22em; text-transform: uppercase;
+  /* the pink and black squares of the screen transitions (src/ui/transition.js, 14 across), darkened under the same glow and fade as before; one screen for the first load and for the long transitions */
   background:
-    radial-gradient(ellipse 60% 40% at 50% 66%, rgba(232,85,154,.3), transparent 70%),
-    linear-gradient(180deg, #080507 0%, #110910 45%, #411730 75%, #a63a70 100%);   /* the same pink and black, darkened a little (the owner, 11 Dec 2026) */
+    radial-gradient(ellipse 60% 40% at 50% 66%, rgba(232,85,154,.22), transparent 70%),
+    linear-gradient(180deg, rgba(8,5,7,.9) 0%, rgba(17,9,16,.78) 45%, rgba(40,14,30,.66) 75%, rgba(90,30,62,.5) 100%),
+    repeating-conic-gradient(#e8559a 0 25%, #0b0709 0 50%) 50% 50% / calc(var(--rvw, 1vw) * 100 / 7) calc(var(--rvw, 1vw) * 100 / 7);
 }
+#loading.again { z-index: 960; }   /* over the squares of a transition that is covered and still waiting */
+#loading.gone { display: none; }
 #loading::before {
   content: 'Palermo'; display: block; font: 400 clamp(56px, min(calc(var(--rvh, 1vh) * 17), calc(var(--rvw, 1vw) * 22)), 140px)/1 var(--pd-script); letter-spacing: 0; text-transform: none;
   color: var(--pd-cream); -webkit-text-stroke: 2px var(--pd-pink); paint-order: stroke fill;

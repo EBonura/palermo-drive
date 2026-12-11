@@ -80,6 +80,19 @@ function play(ms, dir) { // resolves when the flip is done
 export const covering = () => !!root && root.classList.contains('on');   // the squares are up, from the first flip in to the last flip out (asked every frame by src/city/danger.js)
 const announce = on => { try { dispatchEvent(new CustomEvent('pd-cover', { detail: on })); } catch (e) { /* no events */ } };   // the screen is covered (true) or free again (false): src/render/perf.js ignores frames meanwhile and makes its rebuilding changes now
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// One loading screen for the whole game (the owner, 11 Dec 2026): a transition that stays covered for more than PANEL_AFTER ms (the squares are up and the world is still streaming in) shows the
+// first screen again over the squares, another item and another tip each time (#loading, kept hidden by src/main.js; the item and the tips are src/loading-tips.js). Short ones never show it.
+const PANEL_AFTER = 650;
+function panel(on) {
+  const el = document.getElementById('loading'); if (!el) return;
+  if (on) {
+    el.style.transition = ''; el.classList.remove('gone'); el.classList.add('again', 'out'); void el.offsetWidth;
+    el.classList.remove('out'); dispatchEvent(new Event('pd-loading-show'));
+  } else if (el.classList.contains('again')) {
+    el.style.transition = 'opacity .12s'; el.classList.add('out');
+    setTimeout(() => { el.classList.remove('again'); el.classList.add('gone'); }, 160);
+  }
+}
 
 async function run(work, { cover = 560, reveal = 560, hold = 250, lapa = true } = {}) {
   ensure(); layout();
@@ -89,11 +102,12 @@ async function run(work, { cover = 560, reveal = 560, hold = 250, lapa = true } 
   paint(1, 1);
   announce(true);
   root.classList.toggle('lapa', lapa);
-  const t0 = performance.now();
+  const t0 = performance.now(), panelT = setTimeout(() => panel(true), PANEL_AFTER);
   let res, err, failed = false;
   try { res = await work?.(); } catch (e) { failed = true; err = e; console.error('[transition] work failed', e); }
   const rest = hold - (performance.now() - t0);
   if (rest > 0) await wait(rest);
+  clearTimeout(panelT); panel(false);
   root.classList.remove('lapa');
   await play(reveal, -1);
   root.classList.remove('on');
