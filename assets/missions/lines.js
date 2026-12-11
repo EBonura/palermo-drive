@@ -204,7 +204,7 @@ export const DESTS = [
     food_en: 'the spleen sandwich', food_de: 'das Milzbrötchen', food_fr: 'le sandwich à la rate' },
   { id: 'ballaro', name: 'Mercato di Ballarò', addr: 'Vicolo del Bosco, Albergheria', lat: 38.1115604, lon: 13.3614084,   // the drop is at the mouth of Vicolo del Bosco, where the street from Via Maqueda meets the square, clear of the stalls: a lapa does not drive down the market
     food_en: 'street food', food_de: 'Streetfood', food_fr: 'du street food' },
-  { id: 'capo', name: 'Mercato del Capo', addr: 'Via San Gregorio', lat: 38.1186601, lon: 13.3542038,   // the drop is on Via San Gregorio, a few metres before Via Porta Carini and its stalls
+  { id: 'capo', name: 'Mercato del Capo', addr: 'Via San Gregorio', lat: 38.1186465, lon: 13.3541547,   // the drop is on Via San Gregorio, a few metres before Via Porta Carini and its stalls
     food_en: 'street food', food_de: 'Streetfood', food_fr: 'du street food' },
   { id: 'vucciria', name: 'Piazza Garraffello (Vucciria)', addr: 'Vucciria', lat: 38.1184756, lon: 13.3660897,   // the drop is at the top of Vicolo Tarzanà, the market's mouth on the Cala side, just before Via Cassari and its stalls (every way to the square itself runs between stalls)
     food_en: 'street food', food_de: 'Streetfood', food_fr: 'du street food' },

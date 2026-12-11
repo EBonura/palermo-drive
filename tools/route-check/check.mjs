@@ -44,6 +44,7 @@ export const CFG = {
   LEVEL_STEP: 1.2,    // m of height change in one 2 m step (the car steps up onto a deck at most 1.2 m above it: hooks.level in src/roads/bridges.js)
   STRAYS: [0.25, 0.5, 0.75],
   MARKET: 15,         // m of a line between market stalls above which it fails
+  MARKET_END: 50,     // m next to an end of the line that is itself among the stalls, where stall metres do not count
   NARROW: 1.5,        // m of free travel for the car centre below which a stretch is reported as narrow (a warning)
   FENCE_GAP: 0,       // m: a fence or stall across the line with no gap narrower than this fails. 0: a fence is only a warning. With 1.0 the drives showed it too strict: 7 of 9 drives through fence-only lines went through (the panel breaks above 2.6 m/s); the two that stopped were slow starts
 };
@@ -209,7 +210,11 @@ if (rets.length) {
   const { stallLen } = await import(path.join(path.resolve(arg('src', REPO)), 'src/guide/market-lanes.js'));
   for (const [, st] of legStat) {
     const f = st.flat || st.leg.pts; if (!f || st.leg.kind === 'race') continue;
-    let m = 0, s = 0, at = null; for (let i = 0; i + 3 < f.length; i += 2) { const k = stallLen(f[i], f[i + 1], f[i + 2], f[i + 3]); if (k > 0 && !at) at = [f[i], f[i + 1], s]; m += k; s += Math.hypot(f[i + 2] - f[i], f[i + 3] - f[i + 1]); }
+    // an end of the line that is itself among the stalls (the vendor of Piazza Caracciolo, an item lost in a market lane) cannot be reached any other way: the CFG.MARKET_END m
+    // next to such an end do not count (the returns to that vendor were all flagged for the last 16 to 28 m into his square)
+    const seg = []; let L = 0; for (let i = 0; i + 3 < f.length; i += 2) { const l = Math.hypot(f[i + 2] - f[i], f[i + 3] - f[i + 1]); seg.push([L, l, stallLen(f[i], f[i + 1], f[i + 2], f[i + 3]), f[i], f[i + 1]]); L += l; }
+    const inMkt = far => seg.some(([s0, l, k]) => k > 0 && (far ? L - s0 - l : s0) < 12), e0 = inMkt(false) ? CFG.MARKET_END : 0, e1 = inMkt(true) ? CFG.MARKET_END : 0;
+    let m = 0, at = null; for (const [s0, l, k, x, z] of seg) { const mid = s0 + l / 2; if (k <= 0 || mid < e0 || mid > L - e1) continue; if (!at) at = [x, z, s0]; m += k; }
     if (m > CFG.MARKET) st.problems.push({ r: 'market', s: at[2], x: at[0], z: at[1], len: m, info: {} });
   }
 }
