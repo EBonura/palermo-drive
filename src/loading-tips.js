@@ -207,7 +207,10 @@
   };
   // the first screen: the squares flip in and the text fades in when the wave is half way
   if (sq && lbox) {
+    // the fade is a delayed animation fixed at the start (the compositor runs it), not a timer: while the game loads the main thread is busy and a timer fires late, which left a gap after the squares
     pd.cover(560, false);
-    setTimeout(function () { pd.content(true); }, 330);
+    lbox.classList.remove('out');
+    try { lbox.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 250, fill: 'backwards', easing: 'ease-out' }); } catch (e) { /* the CSS transition fades it */ }
+    shownOnce = true;
   }
 }());
