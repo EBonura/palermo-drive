@@ -45,7 +45,8 @@ export const STREET = {
   accost: [0, 0, 180, 90, 45],
   gang: [1, 1, 1, 2, 2],
   join: [0.1, 0.25, 0.45, 0.65, 0.85],
-  cap: [1, 1, 2, 3, 4],
+  cap: [1, 1, 1, 2, 2],     // joiners in one Sciarra at most (it was 1, 1, 2, 3, 4: at the ZEN, with those who start it, "almost endless", the owner, 11 Dec 2026)
+  total: [2, 2, 3, 4, 5],   // and people against you in one Sciarra from start to end, joiners counted, at most
   night: 1.3,        // by night the chances count for this much more and the stops come this much sooner
 };
 let night = false;
@@ -56,7 +57,7 @@ const HEAT_BACK = 0.05; let streetHeat = () => 0;
 export const setStreetHeat = f => { streetHeat = f; };
 export function streetOdds(x, z) {
   const i = dangerAt(x, z) - 1, k = night ? STREET.night : 1, acc = FAST && STREET.accost[i] ? 4 : STREET.accost[i] / k;
-  return { level: i + 1, back: Math.min(0.95, STREET.back[i] * k + HEAT_BACK * streetHeat()), run: STREET.run[i] / k, accost: acc, gang: STREET.gang[i], join: Math.min(0.95, STREET.join[i] * k), cap: STREET.cap[i] };
+  return { level: i + 1, back: Math.min(0.95, STREET.back[i] * k + HEAT_BACK * streetHeat()), run: STREET.run[i] / k, accost: acc, gang: STREET.gang[i], join: Math.min(0.95, STREET.join[i] * k), cap: STREET.cap[i], total: STREET.total[i] };
 }
 // Cash lost in a fermo (a Sciarra lost in the street): a share of the wallet, at least MIN and at most MAX, never more than the wallet holds. Level 1 loses nothing.
 const LOSS = GANG_LOSS;   // share, min, max (euro) by level (src/progress/economy.js)

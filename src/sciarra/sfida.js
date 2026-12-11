@@ -2034,7 +2034,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         // somebody calls a cousin (the timer runs during moves too: it ran only between them, so cousins almost never came, the balance sims 7 Dec 2026)
         // by the quarter's temper (the owner, 11 Dec 2026: it went by the slaps given lately): how likely at each check, and how many over one fight (src/city/danger.js STREET).
         // First after 4 to 8 s, then every 8 to 14: at 9 to 15 and 10 to 18 a lone foe was down before anyone came (the sims of 11 Dec 2026)
-        if (!S.pvp && (S.joinT -= sdt) <= 0 && !S.cur) { S.joinT = rnd(8, 14) * (S.odds.level >= 5 ? 0.65 : 1); if (S.joins < S.odds.cap && Math.random() < S.odds.join) join(); }
+        if (!S.pvp && (S.joinT -= sdt) <= 0 && !S.cur) { S.joinT = rnd(8, 14) * (S.odds.level >= 5 ? 0.65 : 1); if (S.joins < S.odds.cap && S.duel.foes.length < S.odds.total && Math.random() < S.odds.join) join(); }   // never an endless stream (the owner, 11 Dec 2026, of the ZEN): so many joiners, and so many people in the fight from start to end, by the quarter
       }
       if (S.pvp) { const now = performance.now(); for (const k in S.pvpSent) if (now - S.pvpSent[k].at > PVP_OUCH_S * 1000) { pvpVoid('silent'); break; } }   // a hit of mine they never answered
       next();
