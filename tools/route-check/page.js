@@ -39,7 +39,7 @@
   function sample(x, z, hx, hz) {
     const surf = W.surfaceAt(x, z, false), deck = G.hooks.level(x, z, 1e9), gy = G.groundY(x, z), nx = -hz, nz = hx;
     const segs = [], B = 2 + RF + 0.3;
-    WALLS.query(x - B, z - B, x + B, z + B, s => { segs.push(s); });
+    WALLS.query(x - B, z - B, x + B, z + B, s => { if (s.rampGate && !s.rampGate(x, z)) return; segs.push(s); });   // the steel of a jump ramp is no wall to a car on the ramp (src/roads/ramps.js): two taxi lines over the ramp of the Foro Italico were flagged, and drove fine
     const circles = [];
     let soft = 0, dwc = 9;
     if (PG) {
