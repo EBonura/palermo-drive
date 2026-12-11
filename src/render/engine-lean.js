@@ -160,7 +160,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     groupOk = new Uint8Array(groups.length); groupParent = Int32Array.from(gp); groupKids = Int32Array.from(gk);
     if (boxes.length < leaves.length * BOX) boxes = new Float32Array(leaves.length * 2 * BOX);
     subQueue.length = 0;
-    for (let n = 0; n < leaves.length; n++) { boxes[n * BOX] = NaN; const l = leaves[n]; const bb = boxFor(l, n); if (!bb) boxQueue.push(n); if (l.userData.leanSub === undefined) subQueue.push(l); }
+    for (let n = 0; n < leaves.length; n++) { boxes[n * BOX] = NaN; const l = leaves[n]; const bb = l.userData.leanBox ? boxFor(l, n) : false; if (!bb) boxQueue.push(n); if (l.userData.leanSub === undefined) subQueue.push(l); }   // (a leaf with no box yet waits in boxQueue and is drawn as three decides until boxStep has made it: a new tile's hundreds of leaves were all boxed in the frame their group joined the scene)
     st.leaves = leaves.length; st.groups = groups.length; st.always = always.length;
     staticsDirty = true;
   }
@@ -199,10 +199,11 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const P = pos.array, st = pos.itemSize, idx = geo.index ? geo.index.array : null;
     if (l.isInstancedMesh) {
       const A = l.instanceMatrix.array, gb = geo.boundingBox, n = l.count;
-      for (; J.i < n; J.i++) {
+      for (; J.i < n && budget > 0; J.i++, budget--) {   // (a step's share of instances, as the triangles below: a market's thousand stalls were one step)
         const o = J.i * 16; _m.fromArray(A, o); _box.copy(gb).applyMatrix4(_m);
         add((_box.min.x + _box.max.x) / 2, (_box.min.z + _box.max.z) / 2, _box.min.x, _box.min.z, _box.max.x, _box.max.z, _box.max.y, _box.min.y);
       }
+      if (J.i < n) return budget;
     } else {
       const me = l.matrixWorld.elements, ox = me[12], oy = me[13], oz = me[14];
       if (me[0] !== 1 || me[5] !== 1 || me[10] !== 1 || me[1] || me[2] || me[4] || me[6] || me[8] || me[9]) { u.leanSub = null; u.leanJob = null; return budget; }
@@ -242,6 +243,8 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     while (boxQueue.length && left > 0) {
       const n = boxQueue.pop(), l = leaves[n], geo = l.geometry;
       if (!geo.boundingBox) { left -= geo.attributes.position.count; geo.computeBoundingBox(); }
+      if (l.isInstancedMesh) left -= l.count + 16;
+      else left -= 16;
       boxFor(l, n);
     }
     st.pendingBoxes = boxQueue.length;
