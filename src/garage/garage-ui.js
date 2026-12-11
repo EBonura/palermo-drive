@@ -393,14 +393,14 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 /* the row label reads like the column's own labels: title case, no tracking, a quieter second line */
 .gx-pl b { font: 700 calc(var(--u) * 14)/1.05 var(--pd-cond); white-space: nowrap; }
 .gx-pl small { font: 600 calc(var(--u) * 11.5)/1.05 var(--pd-cond); opacity: .7; }
-#pd-ui .gx-root.side .gx-tg.gx-pw > .gx-ic { flex: 0 0 calc(var(--u) * 70); width: calc(var(--u) * 70); }   /* the picture slot of a Targa card, not a small icon */
+#pd-ui .gx-root.side .gx-tg.gx-pw > .gx-ic { flex: 0 0 calc(var(--u) * 52); width: calc(var(--u) * 52); }   /* the picture slot of a Targa card, not a small icon */
 .gx-rprobe { position: absolute; left: calc(var(--colw, 0px) + var(--u) * 12); right: var(--pad-r); top: 0; height: 0; visibility: hidden; pointer-events: none; }
 .gx-uprobe { position: absolute; left: 0; top: 0; width: calc(var(--u) * 100); height: 0; visibility: hidden; pointer-events: none; }
 /* a Puteri card on a fixed rhythm: name at the top and price or state pinned to the bottom, so both line up across a row whatever the description's length;
    the description is two lines at most (the whole of it is in the header above when the card is chosen) */
-#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx { justify-content: flex-start; gap: calc(var(--u) * 2); padding: calc(var(--u) * 7) calc(var(--u) * 10) calc(var(--u) * 7); }
+#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx { justify-content: flex-start; gap: calc(var(--u) * 2); padding: calc(var(--u) * 7) calc(var(--u) * 8) calc(var(--u) * 7); }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx b { -webkit-line-clamp: 1; flex: none; line-height: 1.15; }
-#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; flex: none; font: 500 calc(var(--u) * 11)/1.2 var(--pd-cond); font-style: normal; opacity: .78; }
+#pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; flex: none; font: 500 calc(var(--u) * 12)/1.2 var(--pd-cond); font-style: normal; opacity: .78; }
 #pd-ui .gx-root.side .gx-tg.gx-pw .gx-tx small { margin-top: auto; flex: none; }
 /* Liveddi (the owner, 9 Dec 2026: the text spilled out, the fifth card ran off the right): a smaller picture, the level and what the next one gives on a line each, the row from the band's edge */
 .gx-root.side .gx-tree.pow.mastria { left: 0; }
@@ -759,15 +759,15 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const powLevel = () => (garage.partsOf(sel).fly ? 2 : garage.partsOf(sel).swim ? 1 : 0);
   const powOwn = (p, id) => !id || garage.ownsPart(p, id);
   function paintPowers() {   // a label column, then cards up to 210 x 70 (as many across as the longer row has), the two rows 76 apart
-    const rows = powRows(), L = li() === 0, X0 = 66, CW = Math.min(210, Math.floor((bandRoom() - X0 - 20) / Math.max(...rows.map(r => r.length)) - 10)), CH = 108, Y = [0, 112];
+    const rows = powRows(), n = Math.max(...rows.map(r => r.length)), L = li() === 0, X0 = 58, GAP = 8, CW = Math.min(260, Math.floor((bandRoom() - X0) / n - GAP)), CH = 108, Y = [0, 112];
     const sea = partById('swim'), sky = partById('fly');
     const labels = [[nm(sea), nm(sky)]];
     let wires = '', nodes = '';
     rows.forEach((row, r) => {
       nodes += `<div class="gx-pl" style="top:${at(Y[r])};height:${at(CH)}"><b>${esc(labels[r][0])}</b><small>${esc(labels[r][1] || '')}</small></div>`;
       row.forEach(([p, id, ic], i) => {
-        const x = X0 + i * (CW + 10), y = Y[r], lv = powLevel(r), look = pending && pending.k === 'part' && pending.part === p && pending.id === id;
-        if (i) wires += wire(x - 10, y + CH / 2, x, y + CH / 2, powOwn(p, id));
+        const x = X0 + i * (CW + GAP), y = Y[r], lv = powLevel(r), look = pending && pending.k === 'part' && pending.part === p && pending.id === id;
+        if (i) wires += wire(x - GAP, y + CH / 2, x, y + CH / 2, powOwn(p, id));
         const o = id ? partById(p).opts.find(q => q.id === id) : null;
         const name = id ? (POW_NAME[id] || [])[li()] || nm(o) : tr('none');
         const desc = o ? (L ? o.desc_it : o.desc_en) || '' : '';
@@ -777,7 +777,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       });
     });
     elBand.dataset.key = 'pow';
-    elBand.innerHTML = `<div class="gx-tree pow"><svg viewBox="0 0 700 142" aria-hidden="true">${wires}</svg>${nodes}</div>`;
+    elBand.innerHTML = `<div class="gx-tree pow" style="height:${at(CH + 4)};width:${at(X0 + n * (CW + GAP))}"><svg viewBox="0 0 700 ${CH + 4}" aria-hidden="true">${wires}</svg>${nodes}</div>`;
   }
   // a power: one of yours is put on at once (the sky wears the sea under it); one that is not is looked at, and its tile asks to be pressed again to buy
   function pickPow(part, id) {
