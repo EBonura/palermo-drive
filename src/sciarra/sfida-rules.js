@@ -70,14 +70,14 @@ TYPES.rivale = {
   it: 'Rivali', en: 'Rival', the: ['U rivali', 'The rival'], variants: ['ragazzo', 'tuta', 'teen', 'skinny'], style: 'cori', pac: 40, atb: 2.6, cycle: ['buaffa'],
   hello: ['Facemu i cunti!', 'Let’s settle this!'], won: ['E chistu fussi?', 'Is that it?'], lost: ['Sta vota vincisti tu.', 'You win this time.'],
 };
-export const PLAYER = { style: 'cori', pac: 40, atb: 1.6, moves: ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'] };
+export const PLAYER = { style: 'cori', pac: 40, atb: 3, moves: ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'] };
 // every move the player can equip (four at a time)
 export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu', 'pignatello'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
 
 // blessed: the Santuzza's miracle is on (src/jobs/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
 export const MAX_FOES = 4;
-export const FOE_DMG = 0.85, FOE_GROW = 0.5, FOE_BAR = 1;   // FOE_BAR: a foe's bar gives a breath every atb x this seconds (the simple fight, 11 Dec 2026)   // the balance sims, 7 Dec 2026
+export const FOE_DMG = 0.85, FOE_GROW = 0.5, FOE_BAR = 1.9;   // FOE_BAR: a foe's bar gives a breath every atb x this seconds (the simple fight, 11 Dec 2026)   // the balance sims, 7 Dec 2026
 // a foe: k is its place in d.foes (and in the ring); joined: came in during the fight (a little slower, so a crowd is not a wall of hits)
 function newFoe(d, type, joined) {
   const t = TYPES[type]; if (!t) throw new Error('no such opponent: ' + type);
