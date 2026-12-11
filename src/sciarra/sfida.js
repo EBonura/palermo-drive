@@ -229,9 +229,11 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 .sf-flee i { position: absolute; left: 0; bottom: 0; height: calc(4 * var(--u)); width: 0; background: var(--pk); }
 /* Pigghia ciatu: dim until your bar is full, pink while held; the strip at its foot is the way to the next breath */
 .sf-root .sf-breath { position: relative; overflow: hidden; height: calc(32 * var(--u)); box-sizing: border-box; padding: 0 calc(4 * var(--u)); border: calc(1.5 * var(--u)) solid var(--pk); background: var(--ink); color: #fff; font: italic 800 calc(13 * var(--u))/1 var(--pd-cond); letter-spacing: .03em; text-transform: uppercase; opacity: .4; transition: scale .08s, opacity .12s, background-color .12s; touch-action: none; -webkit-user-select: none; user-select: none; }
-.sf-breath.can { opacity: 1; } .sf-breath.on { background: var(--pk); color: var(--ink); scale: .96; }
+.sf-root.sf-fight .sf-plate.you > .sf-plus { animation: sf-plus 1.1s cubic-bezier(.2, .8, .2, 1) forwards; }   /* (not the plate's children's entrance) */
+.sf-pipecho { position: absolute; box-sizing: border-box; rotate: 45deg; border: calc(1.5 * var(--u)) solid var(--pk); pointer-events: none; } .sf-pipecho.w { border-color: #fff; }
+.sf-breath.can { opacity: 1; } .sf-breath.on { background: var(--pk); color: var(--ink); animation: sf-breathe .6s ease-in-out infinite; } @keyframes sf-breathe { 0%, 100% { scale: .95; } 50% { scale: 1.03; } }
 .sf-breath i { position: absolute; left: 0; bottom: 0; height: calc(4 * var(--u)); width: 0; background: #fff; }
-.sf-breath u { display: none; margin-left: calc(5 * var(--u)); padding: 0 calc(3 * var(--u)); border: 1px solid currentColor; font-style: normal; font-size: calc(10 * var(--u)); text-decoration: none; } @media (pointer: fine) { .sf-breath u { display: inline-block; } }
+.sf-breath u { display: none; margin-left: calc(5 * var(--u)); padding: 0 calc(3 * var(--u)); border: 1px solid currentColor; font-style: normal; font-size: calc(10 * var(--u)); text-decoration: none; } @media (pointer: fine) { .sf-breath u { display: inline-block; } } .sf-breath.pad u { display: inline-block; border-radius: 50%; }
 .sf-plate.you .sf-who b { font-size: calc(20 * var(--u)); } .sf-plate.you .sf-who span { display: none; }
 .sf-plate.you .sf-bars { column-gap: calc(6 * var(--u)); row-gap: calc(3 * var(--u)); grid-template-columns: minmax(0, 1fr) calc(52 * var(--u)); }
 .sf-plate.you .sf-ticks { height: calc(8 * var(--u)); gap: calc(1.5 * var(--u)); }
@@ -523,7 +525,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.el = {
       you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
       help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), panel: q('.sf-panel'), fan: q('.sf-fan'),
-      cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'), breath: q('.sf-breath'), breathBar: q('.sf-breath i'),
+      cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'), breath: q('.sf-breath'), breathBar: q('.sf-breath i'), breathKey: q('.sf-breath u'),
       dock: q('.sf-dock'), home: q('.sf-home'), verb: q('.sf-home .verb'), dia: q('.sf-home .dia span'),
       chgBar: q('.chg .bar'), chgFill: q('.chg .fill'), chgPk: q('.chg .pk'), chgTm: q('.chg .tm i'), diaBox: q('.sf-home .dia'),
       turn: q('.sf-turn'), turnB: q('.sf-turn b'), turnS: q('.sf-turn span'), tmr: q('.sf-tmr'),
@@ -600,7 +602,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.el.panel.classList.toggle('wait', !r); S.el.panel.classList.toggle('ready', r);
     const mine = S.queue.find(q => q.side === 'you') || (S.cur?.side === 'you' ? S.cur : null), picked = mine?.move || null;
     S.el.cards.forEach((b, i) => { const id = moveAt(i); if (b.dataset.m !== id) { b.dataset.m = id; b.innerHTML = cardHtml(id, i); } { const no = !canUse(d, id); b.classList.toggle('off', no); b.setAttribute('aria-disabled', no); } b.classList.toggle('picked', id === picked); });
-    [...S.el.pips.children].forEach((i, k) => i.classList.toggle('on', k < d.you.sciatu));
+    { const had = S.pipN, n = d.you.sciatu; S.pipN = n; S.el.pips.querySelectorAll(':scope > i').forEach((i, k) => i.classList.toggle('on', k < n)); if (had !== undefined && had !== n) pipEcho(had, n); }
     paintFocus();
     for (const foe of S.foes) foe.el.int.hidden = S.tele !== foe || S.phase !== 'fight';
     root.classList.toggle('sf-acting', S.phase === 'fight' && !!S.cur);
@@ -983,10 +985,27 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // breath has come (held Pigghia ciatu; the owner, 10 Dec 2026: "I still don't understand how the points refill"): a "+1 ciatu" rises off the new diamond
   function breathIn(n) {
     if (!(n > 0) || !S?.el) return;
-    const pip = S.el.pips.children[Math.min(SCIATU_MAX, S.duel.you.sciatu) - 1]; if (!pip) return;
     const el = document.createElement('b'); el.className = 'sf-plus'; el.textContent = T(`+${n} ciatu`, `+${n} breath`);
-    el.style.left = (pip.offsetLeft + pip.offsetWidth / 2) + 'px';
-    S.el.pips.appendChild(el); el.addEventListener('animationend', () => el.remove());
+    el.style.left = (S.el.breath.offsetLeft + S.el.breath.offsetWidth / 2) + 'px';   // off the button held, above the plate (over the diamonds it covered the Panza bar)
+    S.el.pYou.appendChild(el); el.addEventListener('animationend', () => el.remove());
+  }
+  // the Ciatu diamonds echo (the owner, 11 Dec 2026: "a nice echo animation when they are gained or consumed"), in the way of the picked banner (echo() below): every diamond that
+  // came throws three outlines of its shape outward, pink and white, and pops; every one spent flashes white and its outlines fall away and shrink. Several go one after the other.
+  function pipEcho(had, n) {
+    if (!S?.el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const pips = S.el.pips.querySelectorAll(':scope > i'), gain = n > had, lo = Math.min(had, n), hi = Math.max(had, n);
+    for (let k = lo; k < hi; k++) {
+      const pip = pips[k]; if (!pip) continue;
+      const at = (gain ? k - lo : hi - 1 - k) * 70, w = pip.offsetWidth, cx = pip.offsetLeft + w / 2, cy = pip.offsetTop + pip.offsetHeight / 2;
+      for (let j = 0; j < 3; j++) {
+        const e = document.createElement('b'); e.className = 'sf-pipecho' + ((j + (gain ? 0 : 1)) % 2 ? ' w' : '');
+        e.style.cssText = `left:${cx - w / 2}px;top:${cy - w / 2}px;width:${w}px;height:${w}px`;
+        S.el.pips.appendChild(e);
+        const to = gain ? { scale: String(3 + j * 1.6), opacity: 0, translate: '0 0' } : { scale: String(0.3), opacity: 0, translate: `${(j - 1) * w * 1.4}px ${w * (2.2 + j * 0.6)}px` };
+        e.animate([{ scale: gain ? '1' : String(1.5 + j * 0.3), opacity: 0.95, translate: '0 0' }, to], { duration: gain ? 620 : 460, delay: at + 40 + j * 110, easing: gain ? 'cubic-bezier(.2, .8, .2, 1)' : 'cubic-bezier(.5, 0, .8, .6)', fill: 'both' }).onfinish = () => e.remove();
+      }
+      pip.animate(gain ? [{ scale: '.4', backgroundColor: '#fff', borderColor: '#fff' }, { scale: '1.7', backgroundColor: '#fff', borderColor: '#fff', offset: 0.35 }, { scale: '1' }] : [{ scale: '1.5', backgroundColor: '#fff', borderColor: '#fff' }, { scale: '1.5', backgroundColor: '#fff', borderColor: '#fff', offset: 0.3 }, { scale: '.72' }], { duration: 360, delay: at, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' });
+    }
   }
   function choose(i) {
     if (!S || S.phase !== 'fight') return;
@@ -1865,7 +1884,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const held = S.phase === 'fight' && (S.fleeHeld.pointer || S.fleeHeld.key || S.fleeHeld.pad);
     S.fleeT = held ? S.fleeT + dt : 0;
     S.el.fleeBar.style.width = Math.min(100, S.fleeT / HOLD_FLEE * 100) + '%';
-    { const on = breathing(), can = ready() && S.duel.you.sciatu < SCIATU_MAX; S.el.breath.classList.toggle('on', on); S.el.breath.classList.toggle('can', can); S.el.breathBar.style.width = (can ? breathK(S.duel) * 100 : 0) + '%'; }
+    { const on = breathing(), can = ready() && S.duel.you.sciatu < SCIATU_MAX; S.el.breath.classList.toggle('on', on); S.el.breath.classList.toggle('can', can); S.el.breathBar.style.width = (can ? breathK(S.duel) * 100 : 0) + '%'; const key = S.padSeen ? 'Y' : 'C'; if (S.el.breathKey.textContent !== key) { S.el.breathKey.textContent = key; S.el.breath.classList.toggle('pad', !!S.padSeen); } }
     if (S.fleeT >= HOLD_FLEE) { S.fleeT = 0; S.fleeReq = true; }
     updateHome(); updateWind(dt);
     S.shot.t += dt;
