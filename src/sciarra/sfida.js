@@ -16,7 +16,7 @@ import { loadout as savedMoves, addWin, pvpAdd, pvpRecord, styleIcon, moveName, 
 import { perks, winPay, EFFECT, MAX_LEVEL } from './skills.js';
 import { createRivalSprite } from './rival-sprite.js';
 import { createWatch, fightInfo, kindCode, blowCode, blowRoll, leftOf } from './watch.js';   // somebody else's Sciarra seen from the street, and what mine tells them   // the skill tree's perks (Mastrìa)
-import { createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, breathe, tap, over, breathK, flee, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
+import { createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, breathe, tap, over, breathK, flee, FLEE, fleeTaps, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BIS_REFILL } from './sfida-rules.js';
 
 const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
@@ -29,7 +29,6 @@ const CHEERS = [['Dàcci!', 'Go on!'], ['Uuuh!', 'Ooh!'], ['Forza!', 'Come on!']
 const DEBUG = location.search.includes('debug');
 const CHOOSE_S = 8;         // seconds to pick a move once your bar is full (the owner, 11 Dec 2026: "a timer for choosing a move (even in single player)"); when it runs out the turn is lost: the bar starts again from empty
 const PVP_TOP_DMG = EFFECT.forza[MAX_LEVEL - 1], PVP_PAC_MAX = PLAYER.pac + EFFECT.pacienza[MAX_LEVEL - 1] + BLESS_PAC, PVP_HEAL_MAX = 6, PVP_SLACK_S = 2.5, PVP_OUCH_S = 15;   // the limits on what another player's game may send (pvpIn)
-const HOLD_FLEE = 1;       // seconds Scappa must be held
 const FLEE_SHARE = 0.25;   // running off from a Sciarra in the street costs this much of what losing it would (src/player/vehicle-events.js 'pd-fermo-lost'), nothing in a quiet quarter
 const TICKS = 15;          // a Pacienza bar is drawn in ticks, like the Garage's stat bars
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -611,8 +610,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       b.addEventListener('pointerenter', e => { if (!S) return; if (S.focus !== i && e.pointerType === 'mouse' && S.fanOn) play('sf-move', 1); S.focus = i; paintFocus(); });
     });
     const f = S.el.flee;
-    f.addEventListener('pointerdown', e => { e.preventDefault(); S && (S.fleeHeld.pointer = true); });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) f.addEventListener(ev, () => { if (S) S.fleeHeld.pointer = false; });
+    f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fleeTap(); });
     f.addEventListener('contextmenu', e => e.preventDefault());
     // Pigghia ciatu: held with a full bar, breath comes and the clock runs (the same three ways to hold as Scappuatta)
     const br = S.el.breath;
@@ -650,6 +648,15 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // A move goes whenever the breath pays for it and the short pause after the last one is over; the foes' bars never stop.
   const MASH_GAP = 83, HOLD_AFTER = 0.3, HOLD_TPS = 5;
   let mashAt = 0;
+  // Scappuatta is tapped the same way (src/sciarra/sfida-rules.js fleeTaps): the strip at its foot fills a tap at a time and drains by itself
+  let fleeAt = 0;
+  function fleeTap() {
+    if (!S || S.phase !== 'fight' || S.duel.over) return;
+    const now = performance.now(); if (now - fleeAt < MASH_GAP) return; fleeAt = now;
+    S.fleeT = Math.min(1, S.fleeT + 1 / fleeTaps(S.duel)); play('sf-tap', 0.2 + 0.8 * S.fleeT);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) S.el.flee.animate([{ scale: '.92' }, { scale: '1' }], { duration: 110, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    if (S.fleeT >= 1) { S.fleeT = 0; S.fleeReq = true; }
+  }
   function mashTap() {
     if (!S || S.phase !== 'fight') return false;
     if (S.wind) return windPress();
@@ -927,7 +934,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const types = Array.from({ length: n }, (_, k) => (k ? pickType() : type)), lapa = parked?.();
     S = { type, street, fermo, duel: createDuel(type, { blessed: blessT > 0, foes: n, moves: loadout(), types, perks: perks(), ride: !pvp && !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25, rival: pvp && { ...pvp, atb: PLAYER.atb * EFFECT.lestizza[Math.max(1, Math.min(MAX_LEVEL, pvp.speed | 0 || 1)) - 1] } }), pvp, pvpSeq: 0, pvpSent: {}, pvpNextOk: 0, pvpPac: pvp ? pvp.pac : 0, pvpPacSeen: false, chooseT: CHOOSE_S, rival: null, cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
       you: { x: x - ux * MARK, z: z - uz * MARK }, them0: { x: x + ux * MARK, z: z + uz * MARK }, youA: fresh(), youBar: 0, foes: [], target: null, queue: [], cur: null,
-      fleeHeld: { pointer: false, key: false, pad: false }, breathHeld: { pointer: false, key: false, pad: false }, breathT: 0, lastSide: '', fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(4, 8), joins: 0, odds: streetOdds(x, z),
+      breathHeld: { pointer: false, key: false, pad: false }, breathT: 0, lastSide: '', fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(4, 8), joins: 0, odds: streetOdds(x, z),
       shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
     for (let k = 0; k < n; k++) if (!spawnFoe(k, variants ? variants[k] : k === 0 ? variant : null, false)) { if (!k) { S = null; return false; } S.duel.foes.length = S.foes.length; break; }
     S.target = S.foes[0];
@@ -2008,13 +2015,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if ((e.code === 'Space' || ((e.code === 'Enter' || e.code === 'NumpadEnter') && S.cur)) && (S.wind || !e.repeat || e.code === 'Space')) { e.preventDefault(); if (!e.repeat) mashTap(); if (e.code === 'Space') S.breathHeld.key = true; return; }
     const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
     if (n !== undefined && !e.repeat) { e.preventDefault(); choose(n); return; }
-    if (e.code === 'KeyR') { S.fleeHeld.key = true; e.preventDefault(); return; }
+    if (e.code === 'KeyR') { if (!e.repeat) fleeTap(); e.preventDefault(); return; }
     if (e.code === 'KeyC') { if (!e.repeat) mashTap(); S.breathHeld.key = true; e.preventDefault(); return; }
     const mv = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }[e.code];
     if (mv) { e.preventDefault(); S.padSeen = true; S.focus = (S.focus + mv + 4) % 4; if (S.fanOn) play('sf-move', 1); paintFocus(); return; }
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) { e.preventDefault(); choose(S.focus); }
   }, true);
-  addEventListener('keyup', e => { if (!e.isTrusted) return; if (S && e.code === 'KeyR') S.fleeHeld.key = false; if (S && (e.code === 'KeyC' || e.code === 'Space')) S.breathHeld.key = false; if (S && /^(Space|Enter|NumpadEnter)$/.test(e.code)) windRelease(); });
+  addEventListener('keyup', e => { if (!e.isTrusted) return; if (S && (e.code === 'KeyC' || e.code === 'Space')) S.breathHeld.key = false; if (S && /^(Space|Enter|NumpadEnter)$/.test(e.code)) windRelease(); });
   function pollPad() {
     const gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected); if (!gp) return;
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
@@ -2022,7 +2029,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const was = S.pad, edge = k => now[k] && !was[k]; S.pad = now;
     if (Object.values(now).some(Boolean)) S.padSeen = true;
     if (S.endEl) { if (edge('a')) close(); return; }
-    S.fleeHeld.pad = now.bb; S.breathHeld.pad = now.y; if (edge('y')) mashTap();
+    if (edge('bb')) fleeTap(); S.breathHeld.pad = now.y; if (edge('y')) mashTap();
     if (edge('lb') || edge('rb')) cycleTarget(edge('rb') ? 1 : -1);
     const mv = edge('l') ? -1 : edge('r') ? 1 : edge('u') ? -2 : edge('d') ? 2 : 0;
     if (mv) { S.focus = (S.focus + mv + 4) % 4; if (S.fanOn) play('sf-move', 1); paintFocus(); }
@@ -2112,16 +2119,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.el.mark.hidden = !showMark;
     if (showMark) { const s = toScreen(tc.x, tc.y + tc.lift + 2.75, tc.z); S.el.mark.style.left = Math.round(s.x) + 'px'; S.el.mark.style.top = Math.round(s.y - (S.target.lift || 0)) + 'px'; }
     S.youBob = idle ? 0.025 * (1 + Math.sin(S.t * 4.6 + 1)) + (ready() ? 0.07 * Math.abs(Math.sin(S.t * 7)) : 0) : 0;
-    // Scappa: held for HOLD_FLEE
-    const held = S.phase === 'fight' && (S.fleeHeld.pointer || S.fleeHeld.key || S.fleeHeld.pad);
-    S.fleeT = held ? S.fleeT + dt : 0;
-    S.el.fleeBar.style.width = Math.min(100, S.fleeT / HOLD_FLEE * 100) + '%';
+    S.fleeT = Math.max(0, S.fleeT - FLEE.decay * dt);   // Scappuatta drains unless it is mashed
+    S.el.fleeBar.style.width = (S.fleeT * 100).toFixed(1) + '%';
     { const def = !!S.wind?.def, full = !def && S.duel.you.sciatu >= SCIATU_MAX, on = performance.now() - mashAt < 160 || breathing(), br = S.el.breath;   // the pad: Tocca! for breath, Para! while their hit winds up
       br.classList.toggle('on', on); br.classList.toggle('def', def); br.classList.toggle('full', full); br.classList.toggle('pad', !!S.padSeen);
       S.el.breathBar.style.width = (def ? S.wind.v : full ? 0 : breathK(S.duel)) * 100 + '%';
       const b = def ? T('Para!', 'Block!') : full ? T('Chinu', 'Full') : T('Tocca!', 'Tap!'), sm = def ? T('tocca lestu', 'tap fast') : full ? T('scegghi na mossa', 'pick a move') : T('pigghia ciatu', 'for breath'), key = S.padSeen ? (def ? 'A' : 'Y') : '';
       if (S.el.breathB.textContent !== b) S.el.breathB.textContent = b; if (S.el.breathS.textContent !== sm) S.el.breathS.textContent = sm; if (S.el.breathKey.textContent !== key) S.el.breathKey.textContent = key; }
-    if (S.fleeT >= HOLD_FLEE) { S.fleeT = 0; S.fleeReq = true; }
     updateHome(); updateWind(dt);
     S.shot.t += dt;
     updateFx(sdt); updatePops(dt);

@@ -15,7 +15,7 @@
 
 export const BEATS = { manu: 'vuci', vuci: 'testa', testa: 'manu' };
 export const mult = (atk, def) => (BEATS[atk] === def ? 1.5 : BEATS[def] === atk ? 0.5 : 1);
-export const SCIATU_MAX = 10, SCIATU_START = 2, SCIATU_HOLD = 1.6, SCIATU_TAPS = 8, BIS_REFILL = 0.5;   // 8 taps a breath, or 1.6 s held (5 taps a second's worth), at Ciatu 1 (the bots of 11 Dec 2026, 3 to 12 taps a second: at 6 the taps hardly mattered, at 10 a small fight was 140 taps). The Ciatu stat gives more a tap (perks.ciatuBar)
+export const SCIATU_MAX = 10, SCIATU_START = 0, SCIATU_HOLD = 1.6, SCIATU_TAPS = 8, BIS_REFILL = 0.5;   // 8 taps a breath, or 1.6 s held (5 taps a second's worth), at Ciatu 1 (the bots of 11 Dec 2026, 3 to 12 taps a second: at 6 the taps hardly mattered, at 10 a small fight was 140 taps). The Ciatu stat gives more a tap (perks.ciatuBar)
 
 export const STYLE_NAME = { manu: ['Manu', 'Hands'], vuci: ['Vuci', 'Voice'], testa: ['Testa', 'Wits'], cori: ['Cori', 'Heart'] };
 
@@ -236,5 +236,8 @@ export function guard(d, ev, q) {
   if (def.pac > 0 && d.over === 'them') { d.over = null; ev.over = null; }
   return n;
 }
-// leaving the ring: nothing else is lost
+// leaving the ring: nothing else is lost. Scappuatta is tapped too (the owner, 11 Dec 2026: "make the scappuatta tap-based as well, so the harder the battle the harder"): fleeTaps taps fill it,
+// more for every foe still standing, and it drains by itself (FLEE.decay a second), so it has to be mashed while the foes keep hitting
+export const FLEE = { base: 8, foe: 3, decay: 0.15 };   // one foe: 11 taps, about 2 s at 7 taps a second and 8 s at 3; four foes: 20 taps, about 5 s at 7
+export const fleeTaps = d => FLEE.base + FLEE.foe * d.foes.filter(x => !x.down).length;
 export function flee(d) { if (d.over) return false; d.over = 'fled'; return true; }
