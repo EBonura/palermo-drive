@@ -40,7 +40,7 @@ const ROAD_K = 1.45, V_AVG = 8.4, SLACK = 25;       // straight line to road len
 const CASE_DZ = 0, CASE_DY = 0.95;                  // where the case lies from the first seat: metres back and up, so that it rides on top of the tarp (inside it, it would not be seen)
 const LOAD_T = 1.3, DROP_T = 4;                     // seconds at the kerb before the clock; seconds of the result card
 const DRESS_R = 300, DRESS_OUT = 60;                // the club is dressed within this distance (m) and undressed this much farther
-const KNOCK_DV = 4, KNOCK_COST = 2.5, KNOCK_MAX = 25;   // a knock: a loss of speed of at least this (m/s); condition lost per m/s; at most per knock (percent)
+const KNOCK_DV = 6, KNOCK_COST = 1.2, KNOCK_MAX = 10;   // a knock: a loss of speed of at least this (m/s); condition lost per m/s; at most per knock (percent)
 const GUITAR_FLOOR = 0.25;                          // the share of the pay that a wrecked guitar still brings
 const BANDMATES = ['metal_long', 'metal_leather', 'metal_vest', 'metal_bald'];   // the look of the bandmate on the kerb (the metal cast of assets/peds/sprites.js)
 const CROWD = ['metal_f', 'metal_f2', 'metal_long', 'metal_leather', 'nightgirl', 'nightboy', 'glam1', 'glam2', 'nightgirl2', 'metal_vest', 'hooded', 'nightboy2'];   // the queue
