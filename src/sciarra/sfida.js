@@ -1062,7 +1062,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const sub = !last ? '' : strong ? T('Fuaitti!', 'Strong!') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 ciatu', '−1 breath') : '';
     pop(p.x, p.y + 0.55, p.z, `−${n}`, sub, (strong && last ? 'strong ' : weak ? 'weak ' : '') + (isYou(def) ? 'theirs' : 'mine'));
     burst(p, big);
-    const o = animOf(def), way = x.fwd ? -1 : 1; o.f = Math.max(-0.9, Math.min(0.9, o.f - way * (big ? 0.55 : 0.3))); tw(o, 'f', 0, 0.45, k => 1 - (1 - k) * (1 - k));
+    const o = animOf(def), way = x.fwd ? -1 : 1; o.f = x.fwd ? o.f + (big ? 0.55 : 0.3) : Math.max(-0.9, o.f - (big ? 0.55 : 0.3)); if (!x.stay) tw(o, 'f', 0, 0.45, k => 1 - (1 - k) * (1 - k));   // stay: he stays where it threw him (the feint)
     o.roll = way * back(def) * (big ? 0.42 : 0.26); tw(o, 'roll', 0, 0.4);
     slowmo(big ? 0.11 : 0.06, 0.04);
     S.trauma = Math.min(1, S.trauma + (big ? 0.5 : 0.28)); S.punch = big ? 0.45 : 0.25;
@@ -1143,7 +1143,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     later(0.16, () => { if (!S) return; tw(you, 'f', 0, 0.2); tw(you, 's', -1.1, 0.25); hop(you, 0.4, 0.3); twirl('you', 1, 0.3); play('sf-dash', 0.6); });
     later(0.3, () => { if (!S) return; fa.run = 1; tw(fa, 'f', gap('you', foe) + 0.5, 0.42, k => k * k); play('sf-trip', 1); });
     later(0.72, () => {
-      if (!S) return; fa.run = 0; impact(foe, 0, ev, true, { fwd: true });
+      if (!S) return; fa.run = 0; impact(foe, 0, ev, true, { fwd: true, stay: true });
       if (!S.duel.foes[foe.k].down) { fa.roll = -back(foe) * 1.4; hop(fa, 0.25, 0.3); later(0.55, () => S && tw(fa, 'roll', 0, 0.35)); }   // flat on his face, then up
       const p = posOf(foe); dust(p.x, p.z, 8); cheer(0.6, false);
     });
@@ -1300,17 +1300,17 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function playBreath(ev) {
     const o = S.youA, A = art(), near = q => ({ x: q.x + S.nx * 0.25, z: q.z + S.nz * 0.25 });   // the can is held on the camera's side, so the player does not hide it
     tw(o, 'f', -0.4, 0.3); hop(o, 0.1, 0.3); play('sf-can', 1);
-    { const q = chest('you'), n = near(q); spawn(A.can, { ...n, y: q.y - 0.25, s0: 0.42, s1: 0.42, life: 0.34, vy: 1.9, add: false, solid: true }); }
+    { const q = chest('you'), n = near(q); spawn(A.can, { ...n, y: q.y - 0.25, s0: 0.6, s1: 0.6, life: 0.34, vy: 1.9, add: false, solid: true }); }
     later(0.34, () => {   // at the mouth, tipped: three gulps
       if (!S) return; const q = chest('you'), n = near(q);
-      spawn(A.can, { ...n, y: q.y + 0.4, s0: 0.42, s1: 0.42, life: 0.56, add: false, solid: true, rot: 1.0 });
+      spawn(A.can, { ...n, y: q.y + 0.4, s0: 0.6, s1: 0.6, life: 0.56, add: false, solid: true, rot: 1.0 });
       tw(o, 'roll', 0.3, 0.12);
       for (let i = 0; i < 3; i++) later(0.03 + i * 0.15, () => { if (S) hop(o, 0.06, 0.12); });
     });
     later(0.9, () => {   // over the shoulder
       if (!S) return; const q = chest('you'), n = near(q);
       tw(o, 'roll', 0, 0.15);
-      spawn(A.can, { ...n, y: q.y + 0.4, s0: 0.42, s1: 0.42, life: 0.75, vx: -S.ux * 2.6, vy: 3.2, vz: -S.uz * 2.6, g: 11, add: false, spin: 13, rot: 1.0 });
+      spawn(A.can, { ...n, y: q.y + 0.4, s0: 0.6, s1: 0.6, life: 0.75, vx: -S.ux * 2.6, vy: 3.2, vz: -S.uz * 2.6, g: 11, add: false, spin: 13, rot: 1.0 });
       later(0.6, () => S && play('sf-tink', 0.9));
     });
     later(1.0, () => {
