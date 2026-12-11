@@ -14,16 +14,16 @@ import { VS_BUILDINGS, BF_BUILDINGS } from './lmc-vb-data.js';
 import { RUNWAY, TAXI, APRON } from '../props/air-clear.js';
 
 const T = 500;
-const inPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-const areaOf = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
-const get = (L, id) => L.find(b => b.id === id);
-const hashOf = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+export const inPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+export const areaOf = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+export const get = (L, id) => L.find(b => b.id === id);
+export const hashOf = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
 
 // ====================================================================================================
 // materials
 // ====================================================================================================
 let MATS = false;
-function mats() {
+export function mats() {
   if (MATS) return; MATS = true; initShared();
   // Villa Sofia: cream plaster slab with a balcony band, four windows per 12.8 m with rust-brown roller shutters (the photos), two storeys to a tile of 12.8 x 6.4 m
   defMat('hsSlab', 256, 128, [12.8, 6.4], (g, w, h) => {
@@ -163,7 +163,7 @@ function ribbon(key, pts, w, lift, o = {}) {
   flush();
 }
 // outward unit normal of each edge of a ring
-function edgesOf(P) {
+export function edgesOf(P) {
   const o = [];
   for (let i = 0; i < P.length; i++) {
     const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 0.05) continue;
@@ -173,7 +173,7 @@ function edgesOf(P) {
   return o;
 }
 // height above the ground of a mapped building: the area-weighted median of its lidar parts when it is split, else its mapped height
-function heightOf(b) {
+export function heightOf(b) {
   const parts = b.parts;
   if (parts && parts.length > 1 && b.g != null) {
     const hs = parts.map(([ring, rr]) => [rr, areaOf(pairsOf(ring))]).sort((p, q) => p[0] - q[0]), tot = hs.reduce((t, h) => t + h[1], 0); let acc = 0;
@@ -182,7 +182,7 @@ function heightOf(b) {
   return Math.max(3, b.h);
 }
 // a plain block: walls, flat roof with parapet and plant, optional balconies; st { wall, c, roof, bal, hip }
-function block(b, st) {
+export function block(b, st) {
   const P = pairsOf(b.p), holes = (b.holes || []).map(pairsOf), gr = groundRange(P), H = st.H || heightOf(b), y0 = gr.lo - 0.4, top = gr.avg + H, tmv = 6.4;
   prism(st.wall, P, y0, top, { holes, c: st.c, uvo: [0, -y0 / tmv] });
   const rc = st.roof || (b.rc ? '#' + b.rc : '#b0aca2'), E = edgesOf(P);
