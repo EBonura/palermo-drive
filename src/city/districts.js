@@ -64,7 +64,7 @@ export const ZONES = {
   borgoV: { plaster: ['#c9b48e', '#c4a67e', '#d0bc98', '#b99c7a', '#cfb08c', '#bfa88a', '#d6c4a0', '#b48f70', '#c4b8a4'], stone: ['#a98f68', '#9d8560'], pStone: 0.22, grime: 0.62, elig: true,
     w: { res: .5, n19: .22, pw: .13, blk: .1, bar: .03, lib: .02 }, fl: [[2, 1], [3, 3], [4, 3], [5, 2], [6, .5]], fh: 3.4, roof: 0.4 },
   // Piazza Noce (Street View): 5 to 6 storey blocks in yellow-ochre and pale tan, small windows, shops with yellow signs, few balconies.
-  noce: { plaster: ['#dcc994', '#d8c49c', '#e2d4ae', '#d2c092', '#e6dcbc', '#dcd2b8', '#cfbf98', '#e8e0c8', '#d8ceb4'], stone: ['#a98f68'], pStone: 0.1, grime: 0.45, elig: true, mid: true,
+  noce: { plaster: ['#e2cc86', '#dcc89c', '#e8d8b0', '#dcb890', '#eadfc0', '#e0d6c0', '#d6c490', '#ece4cc', '#e0b4a0', '#cfd0a8'], stone: ['#a98f68'], pStone: 0.1, grime: 0.45, elig: true, mid: true,
     w: { pw: .1, blk: .28, res: .3, n19: .14, pal: .14, ind: .02 }, fl: [[3, 1], [4, 3], [5, 3], [6, 2], [7, 1]], fh: 3.2, roof: 0.3 },
   zisa: { plaster: ['#d2bf94', '#cbb68c', '#dccba8', '#c6b69c', '#d6c09c', '#cfc6b0', '#c2a682', '#dccfb4'], stone: ['#a98f68', '#9d8560'], pStone: 0.3, grime: 0.55, elig: true, mid: true,
     w: { res: .38, pw: .08, blk: .2, n19: .1, ind: .1, pal: .14 }, fl: [[1, 1], [2, 3], [3, 3], [4, 2], [5, 1.5], [6, .5]], fh: 3.3, roof: 0.6, ruin: 0.02 },
@@ -73,12 +73,12 @@ export const ZONES = {
   stazione: { plaster: ['#d9c79a', '#d4c8a8', '#d2c7b0', '#c9b79e', '#dccdaa', '#d6cab4', '#c9b08a', '#d0b9a2'], stone: ['#b5a68a', '#a89a80'], pStone: 0.08, grime: 0.55, elig: true,
     w: { n19: .4, pw: .08, blk: .3, res: .1, bar: .06, ind: .04, pal: .06 }, fl: [[4, 2], [5, 3], [6, 3], [7, 1.5]], fh: 3.6, roof: 0.15 },
   // Via Oreto (Street View): worn 4 storey plaster corners among 6 storey ochre blocks with balconies.
-  oreto: { plaster: ['#d2bf94', '#cfb088', '#d8c49e', '#c6b89e', '#dcc096', '#cbb08c', '#dccdac', '#c0b29a'], stone: ['#a98f68'], pStone: 0.12, grime: 0.6, elig: true,
+  oreto: { plaster: ['#dcc27a', '#d8b890', '#e2c8a0', '#d4a888', '#e6d49c', '#c9b8a0', '#ddd0b4', '#d9a888', '#e8dcc0', '#c8a870'], stone: ['#a98f68'], pStone: 0.12, grime: 0.6, elig: true,
     w: { res: .42, pw: .06, blk: .3, n19: .08, ind: .06, pal: .08 }, fl: [[2, 2], [3, 3], [4, 3], [5, 2], [6, 1]], fh: 3.3, roof: 0.4 },
   // Via Giulio Sarmiento (Street View): 4 to 6 storey cream and ochre blocks with stacked balconies and green rails, 3 storey terracotta-orange rendered houses with tile roofs.
-  brancaccio: { plaster: ['#dccba4', '#d4c09c', '#e0d2b0', '#cdbfa4', '#d9a272', '#cfc8b2', '#e6dcc0', '#d49a68', '#e8e0cc'], stone: ['#a98f68'], pStone: 0.05, grime: 0.5, elig: true, mid: true,
+  brancaccio: { plaster: ['#b8c392', '#d8b85e', '#e0aa78', '#cfa86e', '#ece2c8', '#dba698', '#cdd3a6', '#e6d8a6', '#f0ead8', '#d89c70'], stone: ['#a98f68'], pStone: 0.05, grime: 0.5, elig: true, mid: true,
     w: { res: .46, pw: .06, blk: .2, pal: .2, ind: .05, fish: .03 }, fl: [[2, 2], [3, 3], [4, 3], [5, 2], [6, .7]], fh: 3.2, roof: 0.5 },
-  corsoMille: { plaster: ['#d6a894', '#d8b09a', '#dcc89a', '#c9a08a', '#dcc294', '#cfc8b2', '#e0d0ac', '#c8a48a'], stone: ['#a98f68'], pStone: 0.05, grime: 0.55, elig: true, mid: true,
+  corsoMille: { plaster: ['#dea894', '#e0b49c', '#e4cc9a', '#d0a48a', '#e2c690', '#d6cdb6', '#e8d8b0', '#cfa08c', '#ecdcbc', '#d8b87c'], stone: ['#a98f68'], pStone: 0.05, grime: 0.55, elig: true, mid: true,
     w: { n19: .28, res: .32, pw: .05, blk: .16, ind: .08, pal: .1 }, fl: [[2, 1], [3, 3], [4, 3.5], [5, 2.5], [6, 1]], fh: 3.6, roof: 0.3 },
 
   // Via Messina Marine (Street View): 3 to 5 storey orange, ochre and cream blocks and houses along the coast road, iron fences and railings, garages below.
@@ -134,7 +134,7 @@ export const ZONES = {
   // laundry and air conditioners on the faces.
   zen: { plaster: ['#cdb48c', '#c6a87c', '#d2bc96', '#bfa27a', '#d6c4a2', '#c4ae8c', '#c9a98a', '#d8c9aa', '#c2b6a0'], stone: ['#b8a88a'], pStone: 0, grime: 0.55, elig: true,
     w: { ins: .72, pw: .02, res: .14, pal: .12 }, fl: [[3, 1], [4, 2], [5, 3], [6, 3], [7, 2]], fh: 3.0, roof: 0, insArea: 110 },
-  cep: { plaster: ['#d6c8a8', '#cbbfa6', '#d2b890', '#c8c4b4', '#bfb4a0', '#d8cdb4', '#c8a888', '#d0d0c4'], stone: ['#b8b0a0'], pStone: 0, grime: 0.65, elig: true, mid: true,
+  cep: { plaster: ['#efe6d2', '#e0b650', '#e2aa8a', '#d89060', '#ecdc96', '#cf9680', '#bccaa4', '#cbc2b0', '#f4f1ea', '#e6c670'], stone: ['#b8b0a0'], pStone: 0, grime: 0.65, elig: true, mid: true,
     w: { ins: .3, blk: .3, pw: .06, pal: .24, res: .1 }, fl: [[3, 2], [4, 3], [5, 3], [6, 2], [7, 1]], fh: 3.1, roof: 0.05 },
   // Via Cruillas (Street View): a village core of 2 to 3 storey old houses (ochre plaster, green shutters, dark wooden doors, wrought-iron balconies on
   // brackets) with 4 to 5 storey yellow and cream blocks around it.
@@ -185,11 +185,11 @@ export const ZONES = {
 
   // ---------------- west and north-west: Uditore, Passo di Rigano, outskirts ----------------
   // Piazza Uditore (Street View): the old borgata is 1 to 2 storey rendered and rubble-stone houses with crumbling plaster; 5 to 6 storey condos rise right behind it.
-  uditore: { plaster: ['#e6dcc0', '#e0d0b0', '#e8e2d2', '#d8c8a8', '#ece6d6', '#d9b890', '#cfc8b4', '#e0c8a8'], stone: ['#b8a888', '#a89a80'], pStone: 0.14, grime: 0.4, elig: true, mid: true,
+  uditore: { plaster: ['#ece2c4', '#e4d4b0', '#eee8d8', '#e0c890', '#f0ebdc', '#dcb898', '#d4d0bc', '#e6c4a8', '#e8d68c', '#d8a890'], stone: ['#b8a888', '#a89a80'], pStone: 0.14, grime: 0.4, elig: true, mid: true,
     w: { pal: .3, blk: .18, res: .28, pw: .03, fish: .1, n19: .06, lib: .02 }, fl: [[1, 1], [2, 3], [3, 3], [4, 3], [5, 2.5], [6, 1.2]], fh: 3.1, roof: 0.6 },
-  rigano: { plaster: ['#e0d4b4', '#d8c8a8', '#e4dcc8', '#d2bda0', '#e8e2d2', '#d9b890', '#cdc6b2', '#dcc9a0'], stone: ['#bba07a'], pStone: 0.03, grime: 0.35, elig: true, mid: true,
+  rigano: { plaster: ['#e8dcb8', '#e0d0ae', '#ece4d0', '#e2c898', '#eee8d8', '#dcb898', '#d2ccb8', '#e6c8a4', '#ead890', '#d8ac94'], stone: ['#bba07a'], pStone: 0.03, grime: 0.35, elig: true, mid: true,
     w: { pal: .3, res: .32, blk: .14, pw: .04, fish: .12, n19: .06 }, fl: [[1, 1], [2, 3], [3, 3], [4, 3], [5, 2], [6, 1]], fh: 3.1, roof: 0.8 },
-  periph: { plaster: ['#e0d4b4', '#d8c8a8', '#e4dcc8', '#d2bda0', '#e8e2d2', '#d9b890', '#cdc6b2', '#dcc9a0', '#cfa888'], stone: ['#bba07a'], pStone: 0.03, grime: 0.4, elig: true, mid: true,
+  periph: { plaster: ['#e8dcb8', '#e0d0ae', '#ece4d0', '#e2c898', '#eee8d8', '#dcb898', '#d2ccb8', '#e6c8a4', '#ead890', '#d8ac94', '#bccaa4'], stone: ['#bba07a'], pStone: 0.03, grime: 0.4, elig: true, mid: true,
     w: { pal: .32, res: .34, pw: .06, blk: .14, fish: .1, n19: .04 }, fl: [[1, 1], [2, 3], [3, 3], [4, 2], [5, 1], [6, .4]], fh: 3.2, roof: 0.7,
     // storeys of the lidar-measured buildings of this zone by footprint class (tools/district-calibrate.mjs): the unmeasured rest follows the same distribution
     flA: [[[1, 63], [2, 21], [3, 10], [4, 2], [8, 1]], [[1, 41], [2, 38], [3, 13], [4, 2], [5, 1], [8, 3]], [[1, 40], [2, 26], [3, 13], [4, 5], [5, 2], [6, 3], [7, 2], [8, 9]]] },
