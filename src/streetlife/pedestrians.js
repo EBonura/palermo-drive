@@ -614,7 +614,7 @@ export function createPedestrians(env) {
           vUvF = (vec2(code, iA.y) + vec2(ux * ${CELL_W}.0, (1.0 - uv.y) * ${CELL_H}.0)) / uFarSz;
           vUvN = (vec2(code, iA.y) + vec2(ux * ${CELL_W * 3}.0, (1.0 - uv.y) * ${CELL_H * 3}.0)) / uNearSz;
           vNear = near; vSil = 1.0;
-          vA = iB.x * 0.55 * smoothstep(0.3, 0.7, sunS) * (1.0 - 0.35 * position.y);   // a little lighter towards the head
+          vA = iB.x * 0.36 * smoothstep(0.3, 0.7, sunS) * (1.0 - 0.35 * position.y);   // a little lighter towards the head
           if (iB.w > 0.0 && position.y < iB.w) vA = 0.0;   // legs that are not drawn cast nothing
         } else
         #endif

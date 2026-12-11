@@ -538,7 +538,7 @@ const pedestrian = (() => {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.28, 14), new THREE.MeshBasicMaterial({ color: 0x17151a, transparent: true, opacity: 0.25, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.025; shadow.visible = false; shadow.renderOrder = 1; scene.add(shadow);
   // the outline shadow: the sprite's own quad and cell (the same geometry, so the same frame) laid on the ground away from the sun, as the crowd's are (src/streetlife/pedestrians.js SIL); the blob stays for the shade
-  const sil = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: mat.map, color: 0x0d0a0f, transparent: true, opacity: 0.55, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+  const sil = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: mat.map, color: 0x0d0a0f, transparent: true, opacity: 0.36, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
   sil.matrixAutoUpdate = false; sil.frustumCulled = false; sil.visible = false; sil.renderOrder = 1; sil.name = 'player-on-foot-shadow'; scene.add(sil);
   return { sprite, shadow, sil, silOn: new URLSearchParams(location.search).get('pedshadow') !== 'blob', uv, t: 0, cell: -1, flip: null, ready: false };
 })();

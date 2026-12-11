@@ -13,6 +13,7 @@ const SCENES = {
   sfida_sun: { q: 'sfida=picciottu&sfidaat=-3020,-10168,60', settle: 9000 },   // the same in the open sun, on the square at Mondello
   rival: { q: 'sfida=picciottu&sfidarival', settle: 14000 },            // the test ring with the opponent drawn as another player's Autista
   mondello: { q: 'at=-3035.9,-10175.9,-1.1325', foot: true, settle: 5000 },   // on foot among the people at Mondello
+  drive: { q: 'at=-3035.9,-10175.9,-1.1325', settle: 5000 },            // the same street from the lapa
   piazza: { q: 'at=15.4,5.7,2.0344', foot: true, settle: 5000 },      // on foot among the crowd at the Quattro Canti
 };
 const scenes = String(arg('scene', Object.keys(SCENES).join(','))).split(','), times = String(arg('time', '9.5,17.5')).split(','), modes = String(arg('mode', 'blob,sil')).split(',');
