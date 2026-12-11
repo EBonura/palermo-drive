@@ -722,8 +722,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     elName.hidden = step !== 3 || !!ob || play; root.classList.toggle('play', play && !ob);
     $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
     if (document.activeElement !== elNameIn) elNameIn.value = readName();
-    // A cummegghé is only on the Livrea in the Garage (the owner, 9 Dec 2026); the first-run driver step keeps its own (the owner, 11 Dec 2026: it had gone with the Garage's)
-    elSide.innerHTML = step === 3 && ob ? `<button class="gx-act" data-nav data-gx="drrnd" type="button"><i class="pdk" data-k="Y"></i><span>${esc(tr('random'))}</span></button>` : '';
+    elSide.innerHTML = '';   // A cummegghé is only on the Livrea (the owner, 9 Dec 2026), not here (the first-run driver step has its own over the cards, see paintBand)
     $('.gx-drag').textContent = '⟲ ' + tr('drag');
   }
   function paintTree() {   // Mezzi: Targa cards 126 x 44, five columns 141 apart (690 across, as the four of 162 were before the bus), rows 49
@@ -860,7 +859,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       const secs = t => DRAIL[t].filter(r => r[2] !== 'extra' && (r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap'))));
       const col = railBtns(OB_DTABS.map(([t, k]) => [t + '.' + (t === D.tab ? D.rail : secs(t)[0][0]), tr(k), t === D.tab]));
       const sub = `<div class="gx-sub">${secs(D.tab).map(r => `<button data-nav data-gx="rail:${D.tab}.${r[0]}" aria-pressed="${r[0] === D.rail}" type="button">${esc(tr(r[2] === 'col' && D.tab !== 'body' ? 'sBotCol' : r[1]))}</button>`).join('')}</div>`;
-      elBand.innerHTML = col + `<div class="gx-body">${sub}${paintDriver()}</div>`; elBand.dataset.key = 'd:' + D.tab + D.rail; paintThumbs(); return;
+      // A cummegghé where the Mezzu step has it, the right end of the row over the cards (the owner, 11 Dec 2026: it had gone on 9 Dec with the Garage's)
+      const rnd = `<button class="gx-rnd gx-obrnd" data-nav data-gx="drrnd" type="button"><i class="pdk" data-k="Y"></i>${esc(tr('random'))}</button>`;
+      elBand.innerHTML = col + rnd + `<div class="gx-body">${sub}${paintDriver()}</div>`; elBand.dataset.key = 'd:' + D.tab + D.rail; paintThumbs(); return;
     }
     if (step === 1) return paintTree();
     if (step === 2 && group === 'poteri') return paintPowers();
