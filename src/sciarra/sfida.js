@@ -7,7 +7,7 @@
 // scripted people of the street (pedestrians.spawnScripted). The ring's dressing (crates, chairs, poles, string lights) is a handful of instanced boxes made here and thrown away after.
 // ATB (the owner, 6 Dec 2026): both time bars fill all the time; a full bar is one action. They always wait: the clock stops while the player chooses (no switch, the owner 6 Dec 2026).
 import * as THREE from 'three';
-import { createSlap } from './slap.js';
+import { createSlap, handArt } from './slap.js';
 import { T } from '../core/lang.js';
 import { nearAlbero } from '../landmarks/albero-falcone.js';
 import { streetOdds } from '../city/danger.js';   // the quarter's temper (the owner, 11 Dec 2026): who slaps back, who stops you, how many join in
@@ -151,6 +151,26 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 @keyframes sf-cardout { from { clip-path: var(--open); } to { clip-path: var(--shut); translate: calc(-18 * var(--u)) 0; } }
 @keyframes sf-txout { to { opacity: 0; translate: calc(-22 * var(--u)) 0; } }
 @keyframes sf-cardgo { 0% { clip-path: var(--open); } 16% { translate: calc(34 * var(--u)) 0; scale: 1.14; } 28%, 66% { translate: calc(26 * var(--u)) 0; scale: 1.08; clip-path: var(--open); animation-timing-function: cubic-bezier(.55, 0, .85, .45); } to { translate: calc(8 * var(--u)) 0; scale: 1.08; clip-path: var(--shut); } }
+/* over the top (the owner, 11 Dec 2026: the moves "should be very over the top and final fantasy like mixed with ACME warner bros cartoons"): the screen goes dark for a
+   big move, speed lines close in from the edges, a cut crosses the whole screen, a green stink fills it, a star twinkles where somebody left through the sky */
+.sf-dark, .sf-lines, .sf-tint, .sf-cut, .sf-twk { position: absolute; pointer-events: none; }
+.sf-dark { inset: 0; background: radial-gradient(ellipse at 50% 55%, rgba(18,10,14,.2), rgba(18,10,14,.86)); animation: sf-io var(--d, .9s) both; }
+.sf-tint { inset: 0; background: radial-gradient(ellipse at 50% 55%, rgba(150,200,50,.5), rgba(90,130,20,.25)); animation: sf-io var(--d, .9s) both; }
+@keyframes sf-io { 0% { opacity: 0; } 14%, 78% { opacity: 1; } 100% { opacity: 0; } }
+.sf-lines { inset: -25%; background: repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg 4deg, rgba(255,255,255,.75) 4deg 4.7deg, transparent 4.7deg 9deg, rgba(255,255,255,.4) 9deg 9.4deg, transparent 9.4deg 15deg); -webkit-mask: radial-gradient(circle, transparent 24%, #000 60%); mask: radial-gradient(circle, transparent 24%, #000 60%); animation: sf-linesio var(--d, .6s) steps(7) both; }
+@keyframes sf-linesio { 0% { opacity: 0; rotate: 0deg; } 12%, 85% { opacity: 1; } 100% { opacity: 0; rotate: 21deg; } }
+.sf-cut { left: -15%; right: -15%; top: 46%; height: calc(9 * var(--u)); background: #fff; box-shadow: 0 0 0 calc(3 * var(--u)) #e02f4a, 0 0 calc(30 * var(--u)) #fff; rotate: -22deg; animation: sf-cutio .5s cubic-bezier(.2, .8, .2, 1) both; } .sf-cut.rev { rotate: 22deg; }
+@keyframes sf-cutio { 0% { clip-path: inset(-400% 100% -400% 0); } 30%, 62% { clip-path: inset(-400% 0 -400% 0); scale: 1 1; opacity: 1; } 100% { clip-path: inset(-400% 0 -400% 0); scale: 1 0; opacity: 0; } }
+.sf-twk { font: 400 calc(40 * var(--u))/1 var(--pd-cond); color: #fff; text-shadow: 0 0 calc(8 * var(--u)) #ffd25e; translate: -50% -50%; animation: sf-twk .7s ease-out both; } @keyframes sf-twk { 0% { scale: 0; rotate: 0deg; } 35% { scale: 1.3; } 100% { scale: 0; rotate: 180deg; } }
+/* the third pass (the owner, 11 Dec 2026: "more! more spectacle and polish!"): a comic word on every hit, the picture turned to its negative for a frame on the big
+   ones, a pair of glaring eyes across the screen for the stare, and the kick cuts many times */
+.sf-inv { position: absolute; inset: 0; background: #fff; mix-blend-mode: difference; pointer-events: none; }
+.sf-ono { position: absolute; pointer-events: none; translate: -50% -50%; font: 400 calc(64 * var(--u))/1 var(--pd-cond); letter-spacing: .02em; color: #ffe14a; -webkit-text-stroke: calc(3 * var(--u)) #1b1220; paint-order: stroke fill; text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #e02f4a; white-space: nowrap; rotate: var(--r, -8deg); animation: sf-ono var(--d, .7s) cubic-bezier(.2, 1.6, .4, 1) both; }
+.sf-ono.big { font-size: calc(110 * var(--u)); } .sf-ono.green { color: #b9e94a; text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #3d6b12; } .sf-ono.cold { color: #9fe8ff; text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #2a4f8f; }
+@keyframes sf-ono { 0% { scale: .1; opacity: 0; } 18% { scale: 1.35; opacity: 1; } 30% { scale: 1; } 80% { scale: 1.05; opacity: 1; } 100% { scale: 1.5; opacity: 0; } }
+.sf-eyes { position: absolute; left: -10%; right: -10%; top: 18%; height: calc(120 * var(--u)); background: #120a0e; box-shadow: 0 0 0 calc(3 * var(--u)) #e02f4a; rotate: -4deg; display: flex; justify-content: center; gap: calc(90 * var(--u)); align-items: center; pointer-events: none; animation: sf-eyes 1.15s cubic-bezier(.2, .8, .2, 1) both; }
+.sf-eyes i { width: calc(190 * var(--u)); height: calc(80 * var(--u)); background: radial-gradient(circle at 50% 62%, #120a0e 0 9%, #e02f4a 9.5% 24%, #fff 25%); clip-path: polygon(0 8%, 100% 52%, 100% 100%, 0 100%); border-radius: 0 0 50% 50%; animation: sf-eyeshake .09s steps(2) infinite; } .sf-eyes i + i { scale: -1 1; }
+@keyframes sf-eyes { 0% { scale: 1 0; } 14%, 80% { scale: 1 1; } 100% { scale: 1 0; } } @keyframes sf-eyeshake { 50% { translate: calc(2 * var(--u)) calc(-2 * var(--u)); } }
 .sf-echo { position: absolute; z-index: -1; pointer-events: none; clip-path: polygon(0 10%, 100% 0, 95% 100%, 2% 90%); background: var(--pk); } .sf-echo:nth-of-type(2n) { background: #fff; }
 /* a move begins: its name slams in over the fight and echoes outward, three outlines of the same word */
 .sf-call { position: absolute; left: 50%; top: 17%; translate: -50% -50%; rotate: -5deg; font: italic 800 calc(44 * var(--u))/1 var(--pd-cond); letter-spacing: .01em; text-transform: uppercase; white-space: nowrap; pointer-events: none; animation: sf-callin 1.05s var(--out) both; }
@@ -366,6 +386,7 @@ function art() {
     const r = g.createRadialGradient(w / 2, w / 2, 3, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(160,200,70,.85)'); r.addColorStop(1, 'rgba(120,160,50,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w);
     g.strokeStyle = 'rgba(70,95,25,.9)'; g.lineWidth = 3; g.beginPath(); for (let x = 14; x <= 50; x += 2) g.lineTo(x, 32 + Math.sin(x / 4) * 5); g.stroke();
   });
+  ART.hand = handArt();   // the slapping hand (src/sciarra/slap.js), for the storm of them
   ART.can = canvasTex(64, 64, (g) => {   // a drink can (the Reddibull): a slim pink can, a white band with a star, a silver top and bottom
     g.lineJoin = 'round';
     const body = () => { g.beginPath(); g.moveTo(22, 10); g.lineTo(42, 10); g.lineTo(44, 14); g.lineTo(44, 54); g.lineTo(42, 58); g.lineTo(22, 58); g.lineTo(20, 54); g.lineTo(20, 14); g.closePath(); };
@@ -375,6 +396,39 @@ function art() {
     body(); g.lineWidth = 3; g.strokeStyle = '#3a2a30'; g.stroke();
     g.fillStyle = '#3a2a30'; g.fillRect(27, 6, 10, 4);   // the tab
   });
+  ART.bolt = canvasTex(64, 128, (g) => {   // a bolt of lightning, top to bottom
+    const d = () => { g.beginPath(); g.moveTo(36, 0); g.lineTo(22, 34); g.lineTo(38, 40); g.lineTo(20, 78); g.lineTo(36, 84); g.lineTo(26, 128); g.stroke(); };
+    g.lineJoin = 'miter'; g.strokeStyle = 'rgba(255,225,74,.55)'; g.lineWidth = 18; d(); g.strokeStyle = '#ffe14a'; g.lineWidth = 9; d(); g.strokeStyle = '#fff'; g.lineWidth = 4; d();
+  });
+  ART.wing = canvasTex(64, 64, (g) => {   // a white feathered wing, its root on the left (the Reddibull gives you wings; the owner, 11 Dec 2026)
+    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#1b1220'; g.fillStyle = '#fff';
+    for (const [x, y, rx, ry, a] of [[30, 46, 20, 6, 0.5], [36, 38, 24, 6, 0.25], [38, 29, 25, 6, 0], [36, 20, 23, 6, -0.25], [30, 13, 19, 6, -0.5]]) { g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, 7); g.fill(); g.stroke(); }
+    g.beginPath(); g.ellipse(16, 30, 13, 18, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#cfe9ff'; for (const [x, y] of [[40, 29], [38, 38], [38, 20]]) { g.beginPath(); g.ellipse(x, y, 12, 1.6, 0, 0, 7); g.fill(); }
+  });
+  ART.feather = canvasTex(32, 32, (g) => { g.fillStyle = '#fff'; g.strokeStyle = '#1b1220'; g.lineWidth = 2; g.beginPath(); g.ellipse(16, 16, 12, 5, 0.6, 0, 7); g.fill(); g.stroke(); });
+  ART.bag = canvasTex(64, 64, (g) => {   // a black rubbish bag, knotted at the top
+    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#000'; g.fillStyle = '#2b2a33';
+    g.beginPath(); g.moveTo(32, 14); g.bezierCurveTo(58, 20, 62, 58, 46, 60); g.lineTo(18, 60); g.bezierCurveTo(2, 58, 6, 20, 32, 14); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(26, 15); g.lineTo(20, 4); g.lineTo(32, 9); g.lineTo(44, 4); g.lineTo(38, 15); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#6d6b7c'; g.lineWidth = 3; g.beginPath(); g.moveTo(18, 30); g.quadraticCurveTo(14, 42, 20, 52); g.stroke(); g.beginPath(); g.moveTo(42, 26); g.quadraticCurveTo(48, 34, 46, 44); g.stroke();
+  });
+  ART.peel = canvasTex(64, 64, (g) => {   // a banana peel, three flaps hanging
+    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#1b1220'; g.fillStyle = '#ffd92e';
+    for (const a of [-0.9, 0, 0.9]) { g.save(); g.translate(32, 22); g.rotate(a); g.beginPath(); g.moveTo(-7, 0); g.quadraticCurveTo(-10, 26, 0, 38); g.quadraticCurveTo(10, 26, 7, 0); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+    g.fillStyle = '#7a5a12'; g.fillRect(28, 8, 8, 12); g.strokeRect(28, 8, 8, 12);
+  });
+  ART.bone = canvasTex(64, 64, (g) => {   // a fish bone: head, spine, ribs, tail
+    g.strokeStyle = '#1b1220'; g.lineWidth = 7; g.lineCap = 'round'; const d = () => { g.beginPath(); g.moveTo(14, 32); g.lineTo(50, 32); for (const x of [24, 32, 40]) { g.moveTo(x, 20); g.lineTo(x, 44); } g.moveTo(50, 32); g.lineTo(60, 22); g.moveTo(50, 32); g.lineTo(60, 42); g.stroke(); g.beginPath(); g.arc(12, 32, 8, 0, 7); g.fill(); g.stroke(); };
+    g.fillStyle = '#1b1220'; d(); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 3; d(); g.fillStyle = '#1b1220'; g.fillRect(9, 29, 3, 3);
+  });
+  ART.shoe = canvasTex(64, 64, (g) => {   // a trainer seen from the side, toe on the right (the one taken off for the Quasiatta)
+    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#1b1220'; g.fillStyle = '#e02f4a';
+    g.beginPath(); g.moveTo(8, 18); g.lineTo(24, 18); g.lineTo(30, 30); g.quadraticCurveTo(52, 32, 58, 44); g.lineTo(58, 48); g.lineTo(8, 48); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.fillRect(7, 46, 52, 8); g.strokeRect(7, 46, 52, 8);
+    g.strokeStyle = '#fff'; g.lineWidth = 2.5; for (const x of [30, 36, 42]) { g.beginPath(); g.moveTo(x, 31 + (x - 30) * 0.3); g.lineTo(x - 4, 38 + (x - 30) * 0.3); g.stroke(); }
+  });
+  ART.tooth = canvasTex(32, 32, (g) => { g.fillStyle = '#fff'; g.strokeStyle = '#1b1220'; g.lineWidth = 2.5; g.lineJoin = 'round'; g.beginPath(); g.moveTo(8, 6); g.lineTo(24, 6); g.lineTo(24, 18); g.lineTo(20, 27); g.lineTo(16, 19); g.lineTo(12, 27); g.lineTo(8, 18); g.closePath(); g.fill(); g.stroke(); });
   ART.crate = canvasTex(64, 64, (g, w) => {   // a fruit crate: slats with gaps
     g.fillStyle = '#5a3a20'; g.fillRect(0, 0, w, w);
     for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#b98a52' : '#c99a5e'; g.fillRect(2, 2 + i * 16, w - 4, 12); }
@@ -395,16 +449,18 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
 
   // ---------------------------------------------------------------- the effects: a small pool of camera-facing sprites
   const fx = [];
-  function spawn(map, { x, y, z, s0 = 0.5, s1 = 1, life = 0.4, vx = 0, vy = 0, vz = 0, g = 0, add = true, rot = 0, spin = 0, op = 1, orbit = null, lin = false, solid = false, color = 0xffffff }) {   // solid: no fade (a thrown sock)
+  function spawn(map, { x, y, z, s0 = 0.5, s1 = 1, life = 0.4, vx = 0, vy = 0, vz = 0, g = 0, add = true, rot = 0, spin = 0, op = 1, orbit = null, lin = false, solid = false, color = 0xffffff, follow = null }) {   // solid: no fade (a thrown sock)
     const m = new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: !add, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false, opacity: op, rotation: rot, color });
     const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.setScalar(s0); sp.renderOrder = 7; sp.frustumCulled = false; scene.add(sp);
-    fx.push({ sp, t: 0, life, vx, vy, vz, g, s0, s1, spin, op, orbit, lin, solid });
+    fx.push({ sp, t: 0, life, vx, vy, vz, g, s0, s1, spin, op, orbit, lin, solid, follow });
   }
+  const _r = new THREE.Vector3();
   function updateFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i]; f.t += dt; const k = f.t / f.life;
       if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); fx.splice(i, 1); continue; }
-      if (f.orbit) { const o = f.orbit, a = o.a + f.t * o.w; f.sp.position.set(o.x + Math.cos(a) * o.r, o.y + Math.sin(f.t * 5 + o.a) * 0.05, o.z + Math.sin(a) * o.r); }
+      if (f.follow) { const w = f.follow, c = chest(w.side); _r.setFromMatrixColumn(camera.matrixWorld, 0); f.sp.position.set(c.x + _r.x * w.dx - S.nx * (w.far || 0), c.y + w.dy, c.z + _r.z * w.dx - S.nz * (w.far || 0)); if (w.flap) { const b = 0.55 + 0.45 * Math.abs(Math.sin(f.t * w.flap)); f.sp.scale.set(f.s0 * b * (w.dx < 0 ? -1 : 1), f.s0, 1); f.sp.material.rotation = (w.dx < 0 ? 1 : -1) * (0.5 - b) * 0.9; f.sp.material.opacity = k > 0.85 ? (1 - k) / 0.15 : 1; continue; } }
+      else if (f.orbit) { const o = f.orbit, a = o.a + f.t * o.w; f.sp.position.set(o.x + Math.cos(a) * o.r, o.y + Math.sin(f.t * 5 + o.a) * 0.05, o.z + Math.sin(a) * o.r); }
       else { f.vy -= f.g * dt; f.sp.position.x += f.vx * dt; f.sp.position.y += f.vy * dt; f.sp.position.z += f.vz * dt; }
       f.sp.scale.setScalar(f.s0 + (f.s1 - f.s0) * (f.lin ? k : Math.sqrt(k)));
       f.sp.material.rotation += f.spin * dt;
@@ -490,7 +546,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const rulesOf = side => (isYou(side) ? S.duel.you : S.duel.foes[side.k]);
   const animOf = side => (isYou(side) ? S.youA : side.a);
   const liveFoes = () => S.foes.filter(f => !S.duel.foes[f.k].down);
-  const fresh = () => ({ f: 0, s: 0, lift: 0, roll: 0, run: 0, hopH: 0, hopT: 0, hopD: 0, spin: 0, hold: false });   // spin: turned that far from where it faces (a twirl); hold: keeps facing where it faced (somebody steps behind it)
+  const fresh = () => ({ f: 0, s: 0, lift: 0, roll: 0, run: 0, hopH: 0, hopT: 0, hopD: 0, spin: 0, hold: false, sink: 0, size: 1 });   // spin: turned that far from where it faces (a twirl); hold: keeps facing where it faced (somebody steps behind it)
   const back = side => (isYou(side) ? 1 : -1);   // the sign of roll that tips a fighter backwards
   function twirl(side, turns = 1, d = 0.55) { const o = animOf(side); o.spin = 0; tw(o, 'spin', Math.PI * 2 * turns, d, k => k * (2 - k)); later(d + 0.02, () => { o.spin = 0; }); }   // spun round by a hit
   // where a side stands now: its mark, plus f toward whoever it faces (the player: the target; a foe: the player) and s toward the camera
@@ -713,6 +769,27 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const banner = (text, side, sub) => dom(`sf-banner move ${side}`, esc(text) + (sub ? `<small>${esc(sub)}</small>` : ''), 0.95);
   const bigBanner = text => dom('sf-banner big', esc(text), 1.45);
   const flash = () => dom('sf-flash', '', 0.25);
+  const over = (cls, d) => { const el = dom(cls, '', d); el.style.setProperty('--d', d + 's'); return el; };   // a whole-screen effect for d seconds: sf-dark, sf-lines, sf-tint
+  const inv = () => dom('sf-inv', '', 0.085);   // the impact frame: everything in negative for a moment
+  function ono(side, text, cls = '', d = 0.7) {   // a comic word where somebody is hit
+    const c = chest(side), q = toScreen(c.x, c.y + 0.9, c.z), el = dom('sf-ono ' + cls, text, d);
+    el.style.left = Math.round(Math.max(90, Math.min(innerWidth - 90, q.x + rnd(-30, 30)))) + 'px'; el.style.top = Math.round(Math.max(60, q.y + rnd(-20, 10))) + 'px'; el.style.setProperty('--r', rnd(-14, 10).toFixed(0) + 'deg'); el.style.setProperty('--d', d + 's');
+  }
+  function bolt(side) { const c = chest(side); spawn(art().bolt, { x: c.x, y: c.y + 2.0, z: c.z, s0: 4.6, s1: 4.6, life: 0.16, solid: true }); spawn(art().ring, { x: c.x, y: c.y - 0.8, z: c.z, s0: 0.4, s1: 3.4, life: 0.35, op: 0.9, color: 0xffe14a }); }
+  const up = side => !!S && !S.duel.over && !(side !== 'you' && S.duel.foes[side.k].down);   // still in the fight after the hit
+  // ACME: sent up through the sky. Off the top of the screen spinning, a star twinkles where he went, a whistle on the way down, and he lands in a cloud of dust
+  function launch(side, d = 1.6) {
+    const o = animOf(side); hop(o, 12, d); twirl(side, 5, d); play('sf-rocket', 1);
+    later(d * 0.42, () => { if (!S) return; const c = chest(side), q = toScreen(c.x, c.y, c.z), el = dom('sf-twk', '✦', 0.7); el.style.left = Math.round(Math.max(30, Math.min(innerWidth - 30, q.x))) + 'px'; el.style.top = '9%'; play('sf-glint', 1); });
+    later(d * 0.55, () => S && play('sf-whistle', 1));
+    later(d, () => { if (!S) return; const p = posOf(side); dust(p.x, p.z, 12); play('sf-boom', 1); S.trauma = Math.min(1, S.trauma + 0.55); shake?.(0.3); hop(o, 0.35, 0.28); cheer(0.9); for (let i = 0; i < 4; i++) later(i * 0.07, () => { if (S) o.roll = (i % 2 ? 1 : -1) * 0.2; }); later(0.3, () => { if (S) o.roll = 0; }); });
+  }
+  // ACME: driven into the ground like a nail, stuck there shaking, then out with a spring
+  function hammer(side, hold = 0.65) {
+    const o = animOf(side), p = posOf(side); o.sink = 0.95; dust(p.x, p.z, 10); play('sf-boom', 0.9); S.trauma = Math.min(1, S.trauma + 0.4);
+    for (let i = 0; i < 8; i++) later(0.08 + i * 0.07, () => { if (S) o.roll = (i % 2 ? 1 : -1) * 0.1; });
+    later(hold, () => { if (!S) return; o.roll = 0; o.size = 0.5; tw(o, 'sink', 0, 0.1); hop(o, 0.7, 0.4); play('boing', 1); later(0.55, () => { if (!S) return; tw(o, 'size', 1, 0.18, k => k * (2 - k)); play('sf-grow', 0.9); }); });   // squashed to half his size, then back with a pop
+  }
   const hurt = () => dom('sf-hurt', '', 0.5);
   function plateHit(side) { const p = isYou(side) ? S.el.pYou : side.el.p; p.classList.remove('hit'); void p.offsetWidth; p.classList.add('hit'); }
 
@@ -1090,7 +1167,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     { const t = esc(nm(mv)); dom('sf-call ' + (mine ? 'you' : 'them'), `<i>${t}</i><i>${t}</i><i>${t}</i><b>${t}</b>`, 1.1); }
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
-    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick, bonk: playBonk }[mv.kind] || playShout)(ev); };
+    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); if (ev.move === 'timpesta') return playStorm(ev); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick, bonk: playBonk }[mv.kind] || playShout)(ev); };
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
     if (mine) return later(0.2, () => {   // no second charge: the breath left over is spent on the hit (over): a strong one, or a charged one with its flash
       if (!S) return; const q = over(S.duel), n = power(S.duel, ev, q); paintPanel();
@@ -1116,6 +1193,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   // one hit lands on def ('you' or a foe)
   const LAND = { slap: 'sf-hit', trick: 'sf-tumble', shout: 'sf-vhit', horn: 'sf-vhit', stare: 'sf-shiver', throw: 'sf-sock', kick: 'sf-slice', bonk: 'sf-bonk' };   // what a hit of each kind sounds like where it lands
+  const WORD = { slap: 'PAF!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: '', arriviessa: 'SCIAF!', scuppuluni: 'TÀ!', timpulata: 'SBAM!', timpuluni: 'SBAM!', sfuttuta: 'AH! AH! AH!', abbanniata: 'AAAAH!' };
   function impact(def, k, ev, last, x = {}) {
     if (!S) return;
     if (isYou(def) && S.tele) { S.tele.el.int.hidden = true; S.tele = null; }   // the balloon goes when the hit lands
@@ -1124,10 +1202,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const sub = !last ? '' : strong ? T('Fuaitti!', 'Strong!') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 ciatu', '−1 breath') : '';
     pop(p.x, p.y + 0.55, p.z, `−${n}`, sub, (strong && last ? 'strong ' : weak ? 'weak ' : '') + (isYou(def) ? 'theirs' : 'mine'));
     burst(p, big);
+    if (big && ['slap', 'bonk', 'kick'].includes(MOVES[ev.move].kind)) { for (let i = 0; i < 3; i++) spawn(art().tooth, { x: p.x, y: p.y + 0.35, z: p.z, s0: 0.2, s1: 0.2, life: 0.9, vx: rnd(-2.5, 2.5), vy: rnd(3, 5.5), vz: rnd(-2.5, 2.5), g: 12, add: false, solid: true, spin: rnd(-12, 12) }); later(0.8, () => S && play('sf-tink', 0.5)); }   // teeth
     const o = animOf(def), way = x.fwd ? -1 : 1; o.f = x.fwd ? o.f + (big ? 0.55 : 0.3) : Math.max(-0.9, o.f - (big ? 0.55 : 0.3)); if (!x.stay) tw(o, 'f', 0, 0.45, k => 1 - (1 - k) * (1 - k));   // stay: he stays where it threw him (the feint)
     o.roll = way * back(def) * (big ? 0.42 : 0.26); tw(o, 'roll', 0, 0.4);
     slowmo(big ? 0.11 : 0.06, 0.04);
     S.trauma = Math.min(1, S.trauma + (big ? 0.5 : 0.28)); S.punch = big ? 0.45 : 0.25;
+    { const w = x.word !== undefined ? x.word : WORD[ev.move] || WORD[MOVES[ev.move].kind]; if (w) ono(def, w, (big || x.loud ? 'big ' : '') + (MOVES[ev.move].kind === 'throw' ? 'green' : MOVES[ev.move].kind === 'stare' ? 'cold' : ''), big ? 0.85 : 0.65); if (big || x.loud) inv(); }
     play(x.snd || LAND[MOVES[ev.move].kind] || 'sf-hit', big ? 1 : 0.85); if (strong) play('sf-crit', 1);
     if (isYou(def)) { hurt(); shake?.(0.35); } else if (big) flash();
     plateHit(def); paintBars();
@@ -1148,17 +1228,56 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // wind: the arm goes back for that long first, with a rising whoosh; twirl: the one hit is spun round; behind: the slapper runs past and flicks the back of the head,
   // so the head goes forward; twirl: turns (a backhand spins him the other way); alt: forehand, backhand, forehand; last: the sound of the last hit of several
   const HAND = {
-    buaffa: { snd: 'sf-hit' },
-    arriviessa: { how: { back: true }, snd: 'sf-back', twirl: -1 },
-    timpulata: { how: { big: 1.45 }, snd: 'sf-big', wind: 0.34, twirl: 2 },
-    timpuluni: { how: { big: 1.45 }, snd: 'sf-big', wind: 0.34, twirl: 2 },
-    scuppuluni: { how: { flick: true }, snd: 'sf-flick', behind: true },
-    timpesta: { snd: 'sf-hit', alt: true, last: 'sf-big' },
+    buaffa: { snd: 'sf-hit', twirl: 1 },
+    arriviessa: { how: { back: true }, snd: 'sf-back', twirl: -4, spinSnd: true },   // spun like a top
+    timpulata: { how: { big: 2.3 }, snd: 'sf-big', wind: 0.6, launch: true, power: true },   // the screen darkens, the hand grows, and he leaves through the sky
+    timpuluni: { how: { big: 1.6 }, snd: 'sf-big', wind: 0.34, twirl: 2 },   // (a foe's: no trip to the sky for the player at every third move)
+    scuppuluni: { how: { flick: true }, snd: 'sf-flick', behind: true, bob: true },   // the head bobs like a spring
+    boccia: { snd: 'sf-hit', alt: true },
   };
+  // the Timpesta ri timpulati (the owner, 11 Dec 2026: "should be like an actual slapstorm"): the sky goes dark, thunder, and round each one it hits a cloud of hands
+  // whirls, every hand slapping, while he is lifted off the ground and spun; lightning on the hit that counts, then on to the next one. Three counted hits (the rules'),
+  // some thirty slaps heard
+  function playStorm(ev) {
+    const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk), A = art(), hits = ev.hits, PER = 0.7;
+    const tg = ev.targets ? ev.targets.map(k => S.foes.find(f => f.k === k)) : null, p0 = posOf(atk);
+    over('sf-dark', 0.5 + PER * hits.length + 1.3); play('sf-thunder', 1); flash(); bolt(def); S.trauma = Math.min(1, S.trauma + 0.4);
+    play('sf-dash', 0.8); o.run = 1; tw(o, 'f', gap(atk, def) - REACH, 0.24, k => k * (2 - k)); dust(p0.x, p0.z, 4);
+    later(0.3, () => {
+      if (!S) return; o.run = 0; over('sf-lines', PER * hits.length);
+      hits.forEach((n, k) => later(k * PER, () => {
+        if (!S) return;
+        const to = tg ? tg[k] : def, lastOn = tg ? tg.lastIndexOf(to) === k : k === hits.length - 1, od = animOf(to), last = k === hits.length - 1;
+        if (tg && k && to !== tg[k - 1]) { S.target = to; tw(o, 'f', gap('you', to) - REACH, 0.12, q => q * (2 - q)); play('sf-dash', 0.5); }
+        const c = chest(to);
+        for (let i = 0; i < 9; i++) spawn(A.hand, { x: 0, y: 0, z: 0, s0: 0.5, s1: 0.8, life: PER * 0.85, add: false, solid: true, rot: i * 0.7, spin: (i % 2 ? 1 : -1) * 10, orbit: { x: c.x, y: c.y - 0.45 + i * 0.15, z: c.z, r: 0.7 + (i % 3) * 0.14, a: i * 0.7, w: (i % 2 ? 1 : -1) * (15 + i * 1.3) } });   // the cloud of hands
+        for (let i = 0; i < 10; i++) later(i * PER * 0.08, () => {   // and every one of them lands
+          if (!S) return; const q = chest(to);
+          play('sf-pat', 0.6 + 0.4 * Math.random()); if (i % 3 === 0) play('swish', 0.5);
+          spawn(A.spark, { x: q.x + rnd(-0.55, 0.55), y: q.y + rnd(-0.5, 0.65), z: q.z + rnd(-0.3, 0.3), s0: 0.35, s1: 0.9, life: 0.13, rot: rnd(0, 3) });
+          spawn(A.dust, { x: q.x + rnd(-0.6, 0.6), y: q.y + rnd(-0.7, 0.3), z: q.z, s0: 0.3, s1: 0.9, life: 0.4, vx: rnd(-1, 1), vy: rnd(0.2, 1), add: false, op: 0.6 });
+          od.roll = rnd(-0.6, 0.6); S.trauma = Math.min(1, S.trauma + 0.07); o.roll = rnd(-0.25, 0.25);
+        });
+        hop(od, 0.7, PER * 0.85); twirl(to, 4, PER * 0.85); hop(o, 0.25, PER * 0.8); twirl(atk, 2, PER * 0.8);
+        later(PER * 0.82, () => {   // the one that counts, under a flash of lightning
+          if (!S) return; od.roll = 0; o.roll = 0; bolt(to); play('sf-thunder', 0.6);
+          impact(to, k, ev, lastOn, { snd: last ? 'sf-big' : 'sf-hit', word: ['TÀ!', 'TÀ! TÀ!', 'TÀ! TÀ! TÀ!'][Math.min(k, 2)], loud: true });
+          if (last && up(to)) later(0.22, () => {   // and one more for the road: a hand the size of a door, from the sky
+            if (!S || !up(to)) return; const c = chest(to), d = 0.12; spawn(A.hand, { x: c.x, y: c.y + 3.2, z: c.z, s0: 3.0, s1: 3.0, life: d, vy: -2.6 / d, add: false, solid: true, rot: 3.14 });
+            later(d, () => { if (!S || !up(to)) return; bolt(to); inv(); ono(to, 'BUM!', 'big', 0.9); play('sf-thunder', 1); hammer(to, 0.6); });
+          });
+        });
+      }));
+      later(PER * hits.length + 1.3, () => {
+        if (!S) return; if (tg && !S.duel.foes[def.k].down) S.target = def; tw(o, 'f', 0, 0.42); hop(o, 0.55, 0.42);
+        later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); later(0.25, () => done(ev)); });
+      });
+    });
+  }
   // the FF step-in: dash to the target, slap (once or more), hop back to the mark
   function playSlap(ev) {
     const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk), od = animOf(def), h = HAND[ev.move] || HAND.buaffa;
-    const dist = h.behind ? gap(atk, def) + 0.6 : gap(atk, def) - REACH, wind = h.wind || 0;
+    const dist = h.behind ? gap(atk, def) + 0.6 : gap(atk, def) - REACH, wind = h.wind || 0, tail = h.launch ? 0.75 : h.spinSnd ? 0.3 : 0;
     const p0 = posOf(atk);
     play('sf-dash', 0.8); o.run = 1; tw(o, 'f', dist, 0.26, k => k * (2 - k));
     if (h.behind) { od.hold = true; tw(o, 's', 0.55, 0.26); }   // round the camera's side of him, to stand behind
@@ -1170,7 +1289,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const tg = ev.targets ? ev.targets.map(k => S.foes.find(f => f.k === k)) : null, gp = tg ? 0.62 : h.alt ? 0.34 : 0.45, hits = ev.hits;
     later(0.28, () => {
       if (!S) return; o.run = 0;
-      if (wind) { tw(o, 'roll', back(atk) * 0.38, wind * 0.6); tw(o, 'f', dist - 0.3, wind * 0.6); hop(o, 0.14, wind); play('sf-windup', 1); }   // the arm goes all the way back
+      if (wind) { tw(o, 'roll', back(atk) * 0.38, wind * 0.6); tw(o, 'f', dist - 0.3, wind * 0.6); hop(o, 0.14, wind); play(h.power ? 'sf-power' : 'sf-windup', 1); }   // the arm goes all the way back
+      if (h.power) { over('sf-dark', wind + 0.5); over('sf-lines', wind + 0.2); const c = chest(atk); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, r = 1.6; later(i * 0.03, () => S && spawn(art().spark, { x: c.x + Math.cos(a) * r, y: c.y + 0.4 + Math.sin(a) * r, z: c.z, s0: 0.3, s1: 0.06, life: 0.3, vx: -Math.cos(a) * r / 0.3, vy: -Math.sin(a) * r / 0.3, color: 0xffcf4a })); } }   // strength gathers: sparks fly in to the hand
       hits.forEach((n, k) => later(wind + k * gp, () => {
         if (!S) return;
         const to = tg ? tg[k] : def, lastOn = tg ? tg.lastIndexOf(to) === k : k === hits.length - 1;
@@ -1179,7 +1299,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
           const how = h.alt ? { back: k % 2 === 1 } : h.how, snd = h.last && k === hits.length - 1 ? h.last : h.snd;
           const contact = () => {
             impact(to, k, ev, lastOn, { snd, fwd: h.behind });
-            if (h.twirl && lastOn && !S.duel.over && !(to !== 'you' && S.duel.foes[to.k].down)) twirl(to, h.twirl, 0.3 + 0.25 * Math.abs(h.twirl));
+            if (lastOn && up(to)) {
+              if (h.launch) { flash(); launch(to); }
+              else if (h.twirl) { twirl(to, h.twirl, 0.3 + 0.2 * Math.abs(h.twirl)); if (h.spinSnd) { play('sf-spin', 1); { const c = chest(to); for (let i = 0; i < 12; i++) spawn(art().dust, { x: 0, y: 0, z: 0, s0: 0.3 + i * 0.05, s1: 0.5 + i * 0.07, life: 1.0, add: false, op: 0.7, orbit: { x: c.x, y: c.y - 0.9 + i * 0.17, z: c.z, r: 0.25 + i * 0.06, a: i * 1.3, w: 15 } }); } later(0.3 + 0.2 * Math.abs(h.twirl), () => { if (!S) return; const od2 = animOf(to); for (let i = 0; i < 5; i++) later(i * 0.08, () => { if (S) od2.roll = (i % 2 ? 1 : -1) * 0.18; }); later(0.42, () => { if (S) od2.roll = 0; }); }); } }   // and he sways, dizzy
+              if (h.bob) { const od2 = animOf(to); for (let i = 0; i < 6; i++) later(0.05 + i * 0.1, () => { if (!S) return; hop(od2, 0.3 - i * 0.045, 0.09); play('boing', 0.6 - i * 0.08); }); }
+            }
             return chest(to);
           };
           if (wind) { tw(o, 'f', dist, 0.08); o.roll = -back(atk) * 0.3; tw(o, 'roll', 0, 0.35); }   // and the whole body comes through with it
@@ -1190,7 +1314,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         if (tg && k && to !== tg[k - 1]) { S.target = to; o.run = 1; tw(o, 'f', gap('you', to) - REACH, 0.2, q => q * (2 - q)); play('sf-dash', 0.5); later(0.2, () => { if (S) o.run = 0; strike(); }); }
         else strike();
       }));
-      later(wind + gp * (hits.length - 1) + 0.5, () => {   // back to the mark with a hop
+      later(wind + gp * (hits.length - 1) + 0.5 + tail, () => {   // back to the mark with a hop
         if (!S) return; if (tg && !S.duel.foes[def.k].down) S.target = def; tw(o, 'f', 0, 0.42); hop(o, 0.55, 0.42); for (const g of pile) { tw(g.a, 'f', 0, 0.42); hop(g.a, 0.55, 0.42); }
         if (h.behind) { tw(o, 's', 0, 0.42); od.hold = false; }
         later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); later(0.25, () => done(ev)); });
@@ -1203,14 +1327,22 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     shout(car.x, floorY(car.x, car.z) + 1.9, car.z, T('Ccà sugnu!', 'Over here!'));
     tw(you, 'f', 0.35, 0.12); play('sf-fake', 1);   // the hand shown
     later(0.16, () => { if (!S) return; tw(you, 'f', 0, 0.2); tw(you, 's', -1.1, 0.25); hop(you, 0.4, 0.3); twirl('you', 1, 0.3); play('sf-dash', 0.6); });
-    later(0.3, () => { if (!S) return; fa.run = 1; tw(fa, 'f', gap('you', foe) + 0.5, 0.42, k => k * k); play('sf-trip', 1); });
+    later(0.3, () => { if (!S) return; fa.run = 1; tw(fa, 'f', gap('you', foe) + 0.1, 0.42, k => k * k); play('sf-trip', 1); over('sf-lines', 0.45); });   // past the player, out of the ring and into the crates
     later(0.72, () => {
       if (!S) return; fa.run = 0; impact(foe, 0, ev, true, { fwd: true, stay: true });
       if (!S.duel.foes[foe.k].down) { fa.roll = -back(foe) * 1.4; hop(fa, 0.25, 0.3); later(0.55, () => S && tw(fa, 'roll', 0, 0.35)); }   // flat on his face, then up
-      const p = posOf(foe); dust(p.x, p.z, 8); cheer(0.6, false);
+      const p = posOf(foe); dust(p.x, p.z, 14); cheer(1, false); play('tock', 1); play('sf-boom', 0.8); S.trauma = Math.min(1, S.trauma + 0.45);
+      // a heap of rubbish is there where he falls (the owner, 11 Dec 2026): bags, and what was in them goes up in the air; he gets up with a banana peel on his head
+      const A = art(), gy = floorY(p.x, p.z);
+      for (let i = 0; i < 6; i++) { const a = i * 1.05, r = i ? 0.55 : 0; spawn(A.bag, { x: p.x + Math.cos(a) * r, y: gy + 0.38 + (i ? 0 : 0.35), z: p.z + Math.sin(a) * r, s0: 0.3, s1: 0.95, life: 1.55, add: false, solid: true, rot: rnd(-0.3, 0.3) }); }
+      for (let i = 0; i < 9; i++) { const a = rnd(0, 6.283), m = [A.bag, A.peel, A.bone][i % 3]; spawn(m, { x: p.x, y: gy + 0.6, z: p.z, s0: 0.5, s1: 0.5, life: 1.1, vx: Math.cos(a) * rnd(1.5, 3.5), vy: rnd(4, 8), vz: Math.sin(a) * rnd(1.5, 3.5), g: 13, add: false, spin: rnd(-9, 9), solid: true }); }
+      for (let i = 0; i < 6; i++) later(0.1 + i * 0.1, () => S && spawn(A.stink, { x: p.x + rnd(-0.6, 0.6), y: gy + 0.6, z: p.z + rnd(-0.6, 0.6), s0: 0.35, s1: 1.1, life: 1.2, vy: 0.8, add: false, op: 0.8 }));
+      play('sf-flies', 1); later(0.25, () => S && play('sf-can', 0.7));
+      if (up(foe)) spawn(A.peel, { x: 0, y: 0, z: 0, s0: 0.5, s1: 0.5, life: 2.4, add: false, solid: true, follow: { side: foe, dx: 0, dy: 0.72 } });
+      if (up(foe)) { const c = chest(foe); for (let i = 0; i < 4; i++) spawn(art().star, { x: 0, y: 0, z: 0, s0: 0.24, s1: 0.24, life: 1.2, add: false, orbit: { x: c.x, y: c.y + 0.3, z: c.z, r: 0.34, a: i * 1.57, w: 5 } }); later(0.2, () => S && play('sf-twinkle', 0.8)); }
     });
-    later(1.3, () => { if (!S) return; if (!S.duel.foes[foe.k].down) { tw(fa, 'f', 0, 0.5); hop(fa, 0.4, 0.5); } tw(you, 's', 0, 0.35); });
-    later(1.95, () => done(ev));
+    later(1.5, () => { if (!S) return; if (!S.duel.foes[foe.k].down) { fa.run = 1; tw(fa, 'f', 0, 0.6); later(0.6, () => { if (S) fa.run = 0; }); } later(0.35, () => S && tw(you, 's', 0, 0.35)); });
+    later(2.3, () => done(ev));
   }
   // the voice moves, each its own. The Abbanniata: head back, then the cry thrown at everyone in wide amber rings, the street shakes. The mockery: pointing and
   // laughing, three hops and three "Ah!", the crowd joins in and he sinks. A foe's shout: a rough bark and plain rings.
@@ -1234,11 +1366,15 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     });
     later(t0 + v.at, () => {
       if (!S) return; impact(def, 0, ev, true); splash(ev);
-      if (v.mock && !(def !== 'you' && S.duel.foes[def.k].down)) { hop(od, -0.14, 0.7); for (let i = 0; i < 6; i++) later(i * 0.07, () => { if (S) od.roll = (i % 2 ? 1 : -1) * 0.1; }); later(0.45, () => { if (S) od.roll = 0; }); }   // he sinks into his shoulders
-      if (v.cry) cheer(0.8);
+      if (v.mock && up(def)) { tw(od, 'size', 0.5, 0.35); play('sf-shrink', 1); later(0.9, () => { if (S) { tw(od, 'size', 1, 0.25, k => k * (2 - k)); play('sf-grow', 0.8); } });   /* he feels this small */ hop(od, -0.14, 0.7); for (let i = 0; i < 6; i++) later(i * 0.07, () => { if (S) od.roll = (i % 2 ? 1 : -1) * 0.1; }); later(0.45, () => { if (S) od.roll = 0; }); }   // he sinks into his shoulders
+      if (v.cry) {   // the cry blows them off their feet: back they slide, turning, in the dust
+        cheer(0.8); over('sf-lines', 0.5); S.trauma = Math.min(1, S.trauma + 0.4);
+        { const p = chest(atk), q = chest(def), dx = q.x - p.x, dz = q.z - p.z, A = art(); for (let i = 0; i < 12; i++) later(i * 0.04, () => S && spawn([A.crate, A.feather, A.peel, A.dust][i % 4], { x: p.x + rnd(-1, 1), y: p.y + rnd(-0.8, 0.9), z: p.z + rnd(-1, 1), s0: 0.45, s1: 0.45, life: 0.8, vx: dx * 2.2, vy: rnd(0, 2), vz: dz * 2.2, g: 3, add: false, spin: rnd(-12, 12) })); }   // everything loose goes with the wind
+        for (const f of [def, ...(mine ? ev.splash.map(sp => S.foes.find(g => g.k === sp.i)).filter(Boolean) : [])]) { if (!up(f)) continue; const of = animOf(f); tw(of, 'f', -1.7, 0.3, k => k * (2 - k)); twirl(f, 2, 0.55); hop(of, 0.45, 0.4); const p = posOf(f); dust(p.x, p.z, 6); later(0.75, () => { if (S && up(f)) tw(of, 'f', 0, 0.4); }); }
+      }
     });
     later(t0 + v.at + 0.2, () => S && tw(o, 'f', 0, 0.3));
-    later(t0 + v.at + 0.7, () => done(ev));
+    later(t0 + v.at + (v.cry ? 1.25 : v.mock ? 1.25 : 0.7), () => done(ev));
   }
   // a move that hits everyone: the others standing take theirs as the target takes its own
   function splash(ev) {
@@ -1257,37 +1393,46 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // from head to foot, a step back. Their next move is softer
   function playStare(ev) {
     const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk), od = animOf(def), a = chest(atk), ln = MOVES[ev.move].line;
-    play('sf-stare', 1); slowmo(0.5, 0.6);
+    play('sf-stare', 1); slowmo(0.5, 0.6); over('sf-dark', 1.5); dom('sf-eyes', '<i></i><i></i>', 1.15);
     tw(o, 'f', Math.max(0.7, gap(atk, def) - 1.5), 0.5, k => k); tw(o, 'roll', -back(atk) * 0.12, 0.5);   // slowly, leaning in
     shout(a.x, a.y + 0.8, a.z, mine && ln ? T(ln[0], ln[1]) : T('Chi talìi?', 'What you looking at?'));
-    later(0.5, () => { if (!S) return; const p = chest(atk); spawn(art().spark, { x: p.x, y: p.y + 0.5, z: p.z, s0: 0.15, s1: 0.7, life: 0.3, rot: 0.4 }); play('sf-glint', 1); });
+    later(0.5, () => { if (!S) return; const p = chest(atk), q = chest(def), d = 0.22; spawn(art().spark, { x: p.x, y: p.y + 0.5, z: p.z, s0: 0.3, s1: 1.6, life: 0.35, rot: 0.4 }); play('sf-glint', 1);
+      for (let i = 0; i < 5; i++) later(0.08 + i * 0.04, () => S && spawn(art().ring, { x: p.x, y: p.y + 0.5, z: p.z, s0: 0.15, s1: 0.5, life: d, vx: (q.x - p.x) / d, vy: 0, vz: (q.z - p.z) / d, op: 0.9, color: 0xff3b4d })); });   // the look itself crosses the ring, red
     for (let i = 0; i < 8; i++) later(0.62 + i * 0.05, () => { if (S) od.roll = (i % 2 ? 1 : -1) * (0.06 + i * 0.015); });   // the shake grows
     later(1.02, () => {
       if (!S) return; od.roll = 0; impact(def, 0, ev, true);
+      if (up(def)) { hop(od, 0.9, 0.4); play('boing', 0.9); later(0.4, () => { if (!S) return; for (let i = 0; i < 6; i++) later(i * 0.05, () => { if (S) od.roll = (i % 2 ? 1 : -1) * 0.12; }); later(0.32, () => { if (S) od.roll = 0; }); }); }   // he jumps out of his skin, and lands shaking
       const q = chest(def); pop(q.x, q.y + 1.0, q.z, T('cchiù moḍḍu', 'softer'), T(`−${MOVES[ev.move].push} â prossima`, `−${MOVES[ev.move].push} next hit`), 'weak');
-      for (let i = 0; i < 3; i++) spawn(art().dust, { x: q.x + rnd(-0.2, 0.2), y: q.y + 0.55, z: q.z, s0: 0.1, s1: 0.22, life: 0.6, vx: rnd(-0.6, 0.6), vy: 1.4, g: 6, add: false, op: 0.9, color: 0x9fd8ff });   // sweat
+      for (let i = 0; i < 9; i++) spawn(art().dust, { x: q.x + rnd(-0.2, 0.2), y: q.y + 0.55, z: q.z, s0: 0.1, s1: 0.22, life: 0.6, vx: rnd(-0.6, 0.6), vy: 1.4, g: 6, add: false, op: 0.9, color: 0x9fd8ff });   // sweat
     });
     later(1.3, () => { if (S) { tw(o, 'f', 0, 0.35); tw(o, 'roll', 0, 0.3); } });
-    later(1.8, () => done(ev));
+    later(2.0, () => done(ev));
   }
   // the Quasiatta (the owner's move, 8 Dec 2026): the thrower hops on one foot, pulls a shoe off and throws the sock; it spins over in an arc, lands on the face and the target
   // reels in a green cloud. Like the stare, his next hit is softer (push)
   function playThrow(ev) {
     const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk), od = animOf(def), a = chest(atk), ln = MOVES[ev.move].line, A = art();
     shout(a.x, a.y + 0.8, a.z, ln ? T(ln[0], ln[1]) : T('Ciàuru!', 'Smell this!'));
-    for (let i = 0; i < 3; i++) later(i * 0.13, () => { if (!S) return; hop(o, 0.16, 0.12); o.roll = (i % 2 ? 1 : -1) * 0.18; play('boing', 0.35); });   // hopping on one foot, a shoe in the hand
-    later(0.3, () => { if (!S) return; tw(o, 'roll', back(atk) * 0.35, 0.1); });   // the arm back
-    later(0.42, () => { if (!S) return; o.roll = -back(atk) * 0.25; tw(o, 'roll', 0, 0.3); tw(o, 'f', 0.45, 0.12); hop(o, 0.2, 0.25); play('swish', 1); });
+    const T0 = 0.75;   // first the shoe comes off (the owner, 11 Dec 2026: "should show the scarpa levata"): pulled at hopping on one foot, it pops off, flies over his shoulder into the crowd
+    for (let i = 0; i < 5; i++) later(i * 0.13, () => { if (!S) return; hop(o, 0.2, 0.12); o.roll = (i % 2 ? 1 : -1) * 0.22; play('boing', 0.35); });
+    { const p = posOf(atk), gy = floorY(p.x, p.z), fx1 = mine ? S.ux : -S.ux, fz1 = mine ? S.uz : -S.uz; spawn(A.shoe, { x: p.x + fx1 * 0.25, y: gy + 0.3, z: p.z + fz1 * 0.25, s0: 0.55, s1: 0.55, life: 0.5, vy: 1.6, add: false, solid: true, rot: 0.3, spin: 3 });
+      later(0.5, () => { if (!S) return; const q = posOf(atk); play('sf-flick', 1); spawn(A.shoe, { x: q.x + fx1 * 0.25, y: gy + 1.1, z: q.z + fz1 * 0.25, s0: 0.55, s1: 0.8, life: 0.8, vx: -fx1 * 4.5, vy: 6, vz: -fz1 * 4.5, g: 13, add: false, solid: true, spin: 16 }); spawn(A.spark, { x: q.x + fx1 * 0.25, y: gy + 1.1, z: q.z + fz1 * 0.25, s0: 0.3, s1: 0.9, life: 0.2 });
+        later(0.8, () => { if (!S) return; play('tock', 1); cheer(0.5, false); }); });   // and somebody in the crowd gets it
+      later(0.55, () => { if (!S) return; const q = chest(atk); for (let i = 0; i < 5; i++) later(i * 0.04, () => S && spawn(A.stink, { x: q.x + fx1 * 0.25 + rnd(-0.2, 0.2), y: gy + 0.4, z: q.z + fz1 * 0.25, s0: 0.3, s1: 0.9, life: 0.9, vy: 1.1, add: false, op: 0.8 })); }); }   // what was in the shoe
+    later(T0 + 0.3, () => { if (!S) return; tw(o, 'roll', back(atk) * 0.35, 0.1); });   // the arm back
+    later(T0 + 0.42, () => { if (!S) return; o.roll = -back(atk) * 0.25; tw(o, 'roll', 0, 0.3); tw(o, 'f', 0.45, 0.12); hop(o, 0.2, 0.25); play('swish', 1); });
     const FLY = 0.48;
-    later(0.42, () => {   // the sock: from the thrower's hand to the face, up and over
+    later(T0 + 0.42, () => {   // the sock: from the thrower's hand to the face, up and over
       if (!S) return; const p = chest(atk), G = 14, y0 = p.y + 0.35;
       for (const f of [def, ...(mine ? ev.splash.map(s => S.foes.find(o => o.k === s.i)).filter(Boolean) : [])]) {   // an all-foes throw: a sock flies to each foe standing
         const q = chest(f), y1 = q.y + 0.4;
-        spawn(A.sock, { x: p.x, y: y0, z: p.z, s0: 0.55, s1: 0.55, life: FLY, vx: (q.x - p.x) / FLY, vy: (y1 - y0) / FLY + G * FLY / 2, vz: (q.z - p.z) / FLY, g: G, add: false, spin: mine ? -14 : 14, solid: true });
+        for (let i = 1; i < 7; i++) later(i * FLY / 7, () => { if (!S) return; const k = i / 7; spawn(A.stink, { x: p.x + (q.x - p.x) * k, y: y0 + (y1 - y0) * k + G * FLY * FLY / 2 * k * (1 - k) * 2, z: p.z + (q.z - p.z) * k, s0: 0.25, s1: 0.7, life: 0.6, vy: 0.4, add: false, op: 0.7 }); });   // it leaves a trail
+        spawn(A.sock, { x: p.x, y: y0, z: p.z, s0: 0.6, s1: 0.95, life: FLY, lin: true, vx: (q.x - p.x) / FLY, vy: (y1 - y0) / FLY + G * FLY / 2, vz: (q.z - p.z) / FLY, g: G, add: false, spin: mine ? -14 : 14, solid: true });
       }
     });
-    later(0.42 + FLY, () => {
-      if (!S) return; impact(def, 0, ev, true); splash(ev); later(0.12, () => S && play('sf-stink', 1)); cheer(0.5, false);
+    later(T0 + 0.42 + FLY, () => {
+      if (!S) return; impact(def, 0, ev, true); splash(ev); later(0.12, () => S && play('sf-stink', 1)); cheer(0.5, false); over('sf-tint', 1.3);
+      if (up(def)) { later(0.35, () => { if (!S || !up(def)) return; tw(od, 'roll', back(def) * 1.5, 0.3, k => k * k); later(0.3, () => { if (!S) return; const p = posOf(def); dust(p.x, p.z, 6); play('sf-land', 1); play('sf-flies', 1); }); later(0.95, () => { if (!S) return; tw(od, 'roll', 0, 0.12); hop(od, 0.5, 0.35); play('boing', 0.9); }); }); }
       for (const f of [def, ...(mine ? ev.splash.map(s => S.foes.find(o => o.k === s.i)).filter(Boolean) : [])].slice(1)) { const q = chest(f); for (let i = 0; i < 6; i++) { const ang = i / 6 * 6.283; later(i * 0.05, () => S && spawn(A.stink, { x: q.x + Math.cos(ang) * 0.35, y: q.y + 0.3, z: q.z + Math.sin(ang) * 0.35, s0: 0.35, s1: 1.0, life: 1.0, vx: Math.cos(ang) * 0.35, vy: 0.7, vz: Math.sin(ang) * 0.35, add: false, op: 0.8, rot: ang })); } }   // the stink over the others too
       const q = chest(def);
       for (let i = 0; i < 9; i++) { const ang = i / 9 * 6.283; later(i * 0.05, () => S && spawn(A.stink, { x: q.x + Math.cos(ang) * 0.35, y: q.y + 0.3, z: q.z + Math.sin(ang) * 0.35, s0: 0.35, s1: 1.1, life: 1.1, vx: Math.cos(ang) * 0.35, vy: 0.7, vz: Math.sin(ang) * 0.35, add: false, op: 0.8, rot: ang })); }
@@ -1295,8 +1440,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       for (let i = 0; i < 6; i++) later(0.1 + i * 0.08, () => { if (S) od.roll = (i % 2 ? 1 : -1) * 0.16; });
       later(0.6, () => { if (!S) return; od.roll = 0; if (MOVES[ev.move].push) pop(q.x, q.y + 1.0, q.z, T('cchiù moḍḍu', 'softer'), T(`−${MOVES[ev.move].push} â prossima`, `−${MOVES[ev.move].push} next hit`), 'weak'); });
     });
-    later(1.25, () => S && tw(o, 'f', 0, 0.3));
-    later(1.9, () => done(ev));
+    later(T0 + 1.25, () => S && tw(o, 'f', 0, 0.3));
+    later(T0 + 2.75, () => done(ev));
   }
   // the toenail kick (the owner's move, 9 Dec 2026): the kicker runs in, jumps leaning back and swings a bare foot across the face; the nail leaves a cut in the air and he reels
   function playKick(ev) {
@@ -1306,20 +1451,21 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (let i = 0; i < 2; i++) later(i * 0.14, () => { if (!S) return; hop(o, 0.14, 0.12); o.roll = (i % 2 ? 1 : -1) * 0.15; });   // the shoe kicked off, on one foot
     later(0.3, () => { if (!S) return; o.roll = 0; play('sf-dash', 0.8); o.run = 1; tw(o, 'f', dist, 0.24, k => k * (2 - k)); dust(p0.x, p0.z, 3); });
     later(0.54, () => {   // the jump, leaning back, and the foot comes round
-      if (!S) return; o.run = 0; hop(o, 0.7, 0.42); o.roll = tilt * 0.7; tw(o, 'roll', 0, 0.5); twirl(atk, 1, 0.4); slowmo(0.1, 0.35);   // up, leaning far back, the whole body turning with the leg
+      if (!S) return; o.run = 0; hop(o, 1.1, 0.5); o.roll = tilt * 0.7; tw(o, 'roll', 0, 0.5); twirl(atk, 2, 0.45); slowmo(0.1, 0.35); over('sf-dark', 1.5); over('sf-lines', 0.5);   // up, leaning far back, the whole body turning with the leg
       const p = chest(atk), q = chest(def), dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, sx = -dz / l, sz = dx / l, d = 0.22, y = q.y + 0.35;
       spawn(A.foot, { x: q.x - sx * 0.7 - dx / l * 0.15, y: y - 0.15, z: q.z - sz * 0.7 - dz / l * 0.15, s0: 0.6, s1: 0.6, life: d, vx: sx * 1.4 / d, vy: 0.5, vz: sz * 1.4 / d, add: false, solid: true, rot: tilt * 0.3, spin: -tilt * 3 });
       play('swish', 1);
     });
-    later(0.65, () => {
-      if (!S) return; impact(def, 0, ev, true); if (!S.duel.over && !(def !== 'you' && S.duel.foes[def.k].down)) twirl(def, -1, 0.5);
+    for (let i = 0; i < 5; i++) later(0.65 + i * 0.07, () => { if (!S) return; const el = dom('sf-cut', '', 0.55); el.style.rotate = [-22, 31, -58, 12, 74][i] * (mine ? 1 : -1) + 'deg'; el.style.top = [46, 40, 50, 55, 44][i] + '%'; play('sf-slice', 0.8); if (!i) slowmo(0.5, 0.1); S.trauma = Math.min(1, S.trauma + 0.12); const q = chest(def); spawn(A.slash, { x: q.x + rnd(-0.3, 0.3), y: q.y + rnd(0, 0.6), z: q.z, s0: 0.8, s1: 1.8, life: 0.35, op: 0.9, rot: rnd(-1.5, 1.5) }); });   // five cuts, across everything; the world holds its breath   // the cut, across everything; the world holds its breath
+    later(1.12, () => {
+      if (!S) return; impact(def, 0, ev, true, { snd: 'sf-big', loud: true }); if (up(def)) { twirl(def, -3, 0.8); hop(animOf(def), 0.8, 0.6); play('sf-spin', 0.8); }
       const q = chest(def); spawn(A.slash, { x: q.x, y: q.y + 0.35, z: q.z, s0: 0.9, s1: 1.6, life: 0.5, op: 0.95, rot: tilt * 0.35 }); later(0.07, () => S && spawn(A.slash, { x: q.x, y: q.y + 0.3, z: q.z, s0: 1.1, s1: 2.2, life: 0.4, op: 0.5, rot: tilt * 0.35 }));   // the cut, and its echo
       S.trauma = Math.min(1, S.trauma + 0.25);
       for (let i = 0; i < 6; i++) later(0.06 + i * 0.07, () => { if (S) od.roll = (i % 2 ? 1 : -1) * 0.2; });
       later(0.5, () => { if (S) od.roll = 0; });
     });
-    later(1.15, () => { if (!S) return; tw(o, 'f', 0, 0.42); hop(o, 0.45, 0.42); later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); }); });
-    later(1.85, () => done(ev));
+    later(1.7, () => { if (!S) return; tw(o, 'f', 0, 0.42); hop(o, 0.45, 0.42); later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); }); });
+    later(2.45, () => done(ev));
   }
   // the Pignatello (the owner's move, 9 Dec 2026): the puncher steps in, raises a closed fist high and brings it straight down on the top of the head; the target ducks under it,
   // sees stars and, like the stare, his next hit is softer (push)
@@ -1329,23 +1475,23 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     play('sf-dash', 0.7); o.run = 1; tw(o, 'f', dist, 0.24, k => k * (2 - k));
     let fx0 = null;
     later(0.26, () => {   // the fist goes up
-      if (!S) return; o.run = 0; hop(o, 0.45, 0.32); o.roll = back(atk) * 0.3; play('sf-windup', 0.9);
-      const q = front(def, atk); spawn(A.fist, { x: q.x, y: q.y + 1.5, z: q.z, s0: 0.78, s1: 0.78, life: 0.3, vy: 1.0, add: false, solid: true }); fx0 = fx[fx.length - 1];
+      if (!S) return; o.run = 0; hop(o, 0.9, 0.4); o.roll = back(atk) * 0.3; play('sf-power', 0.9); over('sf-dark', 0.9);
+      const q = front(def, atk); spawn(A.fist, { x: q.x, y: q.y + 1.6, z: q.z, s0: 0.78, s1: 1.9, life: 0.3, lin: true, vy: 2.2,   /* the fist goes up and grows, big as an anvil */ add: false, solid: true }); fx0 = fx[fx.length - 1];
     });
     later(0.56, () => {   // and comes straight down on the head
       if (!S) return; if (fx0) fx0.t = fx0.life; o.roll = -back(atk) * 0.3; tw(o, 'roll', 0, 0.3); play('swish', 0.9);
-      const q = front(def, atk), d = 0.1; spawn(A.fist, { x: q.x, y: q.y + 1.85, z: q.z, s0: 0.78, s1: 0.78, life: d, vy: -1.4 / d, add: false, solid: true });
+      const q = front(def, atk), d = 0.1; spawn(A.fist, { x: q.x, y: q.y + 2.4, z: q.z, s0: 1.9, s1: 1.9, life: d, vy: -1.7 / d, add: false, solid: true });
     });
     later(0.66, () => {
-      if (!S) return; impact(def, 0, ev, true); S.trauma = Math.min(1, S.trauma + 0.2);
-      const q = chest(def), f = front(def, atk); spawn(A.fist, { x: f.x, y: f.y + 0.45, z: f.z, s0: 0.78, s1: 0.78, life: 0.3, vy: 1.4, g: 8, add: false });   // it bounces off
-      hop(od, -0.3, 0.45); later(0.2, () => S && play('sf-twinkle', 1));   // the head goes down under it
+      if (!S) return; impact(def, 0, ev, true, { loud: true }); S.trauma = Math.min(1, S.trauma + 0.2); { const c = chest(def); spawn(A.ring, { x: c.x, y: c.y - 0.85, z: c.z, s0: 0.5, s1: 4, life: 0.4, op: 0.9 }); }
+      const q = chest(def), f = front(def, atk); spawn(A.fist, { x: f.x, y: f.y + 0.7, z: f.z, s0: 1.9, s1: 1.2, life: 0.35, vy: 2.4, g: 8, add: false }); flash();   // it bounces off
+      if (up(def)) hammer(def, 0.7); else hop(od, -0.3, 0.45); later(0.2, () => S && play('sf-twinkle', 1));   // down into the ground like a nail
       for (let i = 0; i < 6; i++) later(0.3 + i * 0.09, () => { if (S) od.roll = (i % 2 ? 1 : -1) * 0.14; }); later(0.9, () => { if (S) od.roll = 0; });   // and he sways, seeing stars
       for (let i = 0; i < 5; i++) spawn(A.star, { x: 0, y: 0, z: 0, s0: 0.24, s1: 0.24, life: 1.4, add: false, orbit: { x: q.x, y: q.y + 0.6, z: q.z, r: 0.34, a: i * 1.257, w: 5 } });
       later(0.55, () => { if (!S) return; if (MOVES[ev.move].push) pop(q.x, q.y + 1.2, q.z, T('cchiù moḍḍu', 'softer'), T(`−${MOVES[ev.move].push} â prossima`, `−${MOVES[ev.move].push} next hit`), 'weak'); });
     });
     later(1.05, () => { if (!S) return; tw(o, 'f', 0, 0.42); hop(o, 0.45, 0.42); later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); }); });
-    later(1.75, () => done(ev));
+    later(2.15, () => done(ev));
   }
   // the horn (Clacsonata): your parked ride blasts, rings of sound roll from it over every foe
   function playHorn(ev) {
@@ -1360,31 +1506,40 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the Reddibull (it was a breath out, Rifiatu, under a drink's name): a step back, the can comes up and cracks open, three gulps with the head back, the empty can
   // goes over the shoulder and tinkles away, and the player jumps, good as new: some patience and breath back
   function playBreath(ev) {
-    const o = S.youA, A = art(), near = q => ({ x: q.x + S.nx * 0.25, z: q.z + S.nz * 0.25 });   // the can is held on the camera's side, so the player does not hide it
+    const o = S.youA, A = art();
+    // the can is held in front of the face, on the side the player looks to, and tipped toward the mouth (the owner, 11 Dec 2026: it "should be drunk from the other side":
+    // it was tipped one way whichever way the player faced)
+    const t = S.target ? S.target.mark : S.them0, m = S.you, dl = Math.hypot(t.x - m.x, t.z - m.z) || 1, fx_ = (t.x - m.x) / dl, fz_ = (t.z - m.z) / dl;
+    const right = toScreen(m.x + fx_, floorY(m.x, m.z) + 1, m.z + fz_).x >= toScreen(m.x, floorY(m.x, m.z) + 1, m.z).x, tip = right ? -1.0 : 1.0;   // which way the player looks on screen
+    const near = q => ({ x: q.x + fx_ * 0.5 + S.nx * 0.2, z: q.z + fz_ * 0.5 + S.nz * 0.2 });   // (the head leans back a little under it)
     tw(o, 'f', -0.4, 0.3); hop(o, 0.1, 0.3); play('sf-can', 1);
     { const q = chest('you'), n = near(q); spawn(A.can, { ...n, y: q.y - 0.25, s0: 0.6, s1: 0.6, life: 0.34, vy: 1.9, add: false, solid: true }); }
     later(0.34, () => {   // at the mouth, tipped: three gulps
       if (!S) return; const q = chest('you'), n = near(q);
-      spawn(A.can, { ...n, y: q.y + 0.4, s0: 0.6, s1: 0.6, life: 0.56, add: false, solid: true, rot: 1.0 });
-      tw(o, 'roll', 0.3, 0.12);
+      spawn(A.can, { ...n, y: q.y + 0.06, s0: 0.6, s1: 0.6, life: 0.56, add: false, solid: true, rot: tip });
+      tw(o, 'roll', back('you') * 0.14, 0.12);
       for (let i = 0; i < 3; i++) later(0.03 + i * 0.15, () => { if (S) hop(o, 0.06, 0.12); });
     });
     later(0.9, () => {   // over the shoulder
       if (!S) return; const q = chest('you'), n = near(q);
       tw(o, 'roll', 0, 0.15);
-      spawn(A.can, { ...n, y: q.y + 0.4, s0: 0.6, s1: 0.6, life: 0.75, vx: -S.ux * 2.6, vy: 3.2, vz: -S.uz * 2.6, g: 11, add: false, spin: 13, rot: 1.0 });
+      spawn(A.can, { ...n, y: q.y + 0.06, s0: 0.6, s1: 0.6, life: 0.75, vx: -fx_ * 2.8, vy: 3.4, vz: -fz_ * 2.8, g: 11, add: false, spin: tip * 13, rot: tip });
       later(0.6, () => S && play('sf-tink', 0.9));
     });
-    later(1.0, () => {
+    later(1.0, () => {   // and it gives you wings (the owner, 11 Dec 2026: "we HAVE to add wings to the player"): they open, he rises beating them in a column of light, hangs there, and drops
       if (!S) return; const q = chest('you');
       shout(q.x, q.y + 0.8, q.z, T('Aaah!', 'Aaah!'));
-      S.shownYou = S.duel.you.pac; paintBars(); paintPanel(); play('sf-heal', 1); hop(o, 0.45, 0.36); cheer(0.4, false);
+      S.shownYou = S.duel.you.pac; paintBars(); paintPanel(); play('sf-heal', 1); play('sf-rocket', 0.8); over('sf-lines', 0.8); over('sf-dark', 2.0); cheer(0.7, false); flash();
+      for (const dx of [-0.62, 0.62]) spawn(A.wing, { x: 0, y: 0, z: 0, s0: 1.15, s1: 1.15, life: 2.05, add: false, solid: true, follow: { side: 'you', dx, dy: -0.2, far: 0.3, flap: 13 } });
+      hop(o, 0.85, 2.0);
+      for (let i = 0; i < 6; i++) later(0.1 + i * 0.26, () => S && play('swish', 0.6));   // the wings beat
       pop(q.x, q.y + 0.6, q.z, `+${ev.healed}`, ev.gained ? T(`+${ev.gained} ciatu`, `+${ev.gained} breath`) : '', 'tap paratu');
-      for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; later(i * 0.02, () => S && spawn(A.spark, { x: q.x + Math.cos(a) * 0.4, y: q.y - 0.7, z: q.z + Math.sin(a) * 0.4, s0: 0.22, s1: 0.05, life: 0.7, vy: 2.6, color: 0x9fe8ff })); }
-      spawn(A.ring, { ...q, s0: 0.4, s1: 2.0, life: 0.4, op: 0.7, color: 0x9fe8ff });
+      for (let i = 0; i < 36; i++) later(i * 0.05, () => { if (!S) return; const c = chest('you'), a = i * 0.8; spawn(i % 3 ? A.spark : A.feather, { x: c.x + Math.cos(a) * 0.5, y: c.y + (i % 3 ? -0.3 : 0.3), z: c.z + Math.sin(a) * 0.5, s0: i % 3 ? 0.3 : 0.28, s1: i % 3 ? 0.05 : 0.28, life: i % 3 ? 0.7 : 1.2, vx: i % 3 ? 0 : rnd(-0.8, 0.8), vy: i % 3 ? -3 : -1.1, add: !!(i % 3), spin: i % 3 ? 0 : rnd(-5, 5), color: i % 3 ? 0x9fe8ff : 0xffffff }); });   // light under him, feathers falling
+      spawn(A.ring, { ...q, s0: 0.4, s1: 2.4, life: 0.4, op: 0.7, color: 0x9fe8ff });
+      later(0.6, () => { if (!S) return; const c = chest('you'); play('sf-full', 1); spawn(A.ring, { ...c, y: c.y + 0.75, s0: 0.5, s1: 0.75, life: 1.1, op: 0.95, color: 0xffe066, solid: true }); });   // and a halo, why not
     });
-    later(1.45, () => S && tw(o, 'f', 0, 0.35));
-    later(1.9, () => done(ev));
+    later(3.0, () => { if (!S) return; const p = posOf('you'), q = chest('you'); dust(p.x, p.z, 10); play('sf-boom', 0.7); S.trauma = Math.min(1, S.trauma + 0.3); spawn(A.ring, { ...q, y: q.y - 0.9, s0: 0.5, s1: 3.2, life: 0.45, op: 0.8, color: 0x9fe8ff }); tw(o, 'f', 0, 0.35); });
+    later(3.5, () => done(ev));
   }
   // the prompt's home: the moves' row turns into the tap bar (windUp, braceUp) and the result slams onto it
   const glyph = () => (S.padSeen ? 'A' : matchMedia('(pointer: coarse)').matches ? T('Tocca!', 'Tap!') : T('Spaziu', 'Space'));
@@ -1889,7 +2044,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         const pt = posOf(foe); c.state = 'stand'; c.x = pt.x; c.z = pt.z;
         c.pose = foe.a.run ? 1 + (Math.floor(S.t * 12) & 3) : -1;
         const bob = idle ? 0.03 * (1 + Math.sin(S.t * 5.2 + foe.k)) + (foe.bar > 0.85 ? 0.06 * Math.abs(Math.sin(S.t * 9)) : 0) : 0;
-        c.lift = foe.a.lift + bob; c.roll = foe.a.roll;
+        c.lift = foe.a.lift - foe.a.sink + bob; c.roll = foe.a.roll;
+        if (!S.rival) { if (foe.size0 == null) foe.size0 = c.size || 1; c.size = foe.size0 * foe.a.size; }   // (PvP: the street person under their picture is hidden by its size)
       }
       if (!foe.a.hold || foe.th0 == null) foe.th0 = Math.atan2(car.x - c.x, car.z - c.z);
       c.th = foe.th0 + foe.a.spin;
@@ -1985,7 +2141,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     camOn: () => !!S || !!leaving,
     camera: camera_,
     lean: () => (S ? S.youA.roll : 0),
-    lift: () => (S ? S.youA.lift + (S.youBob || 0) : 0),
+    lift: () => (S ? S.youA.lift - S.youA.sink + (S.youBob || 0) : 0),
     update,
   };
 }
