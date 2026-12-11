@@ -165,6 +165,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
 @keyframes sf-tapf { 0%, 14%, 30%, 46%, 100% { translate: calc(-9 * var(--u)) calc(-13 * var(--u)); animation-timing-function: cubic-bezier(.5, 0, 1, .6); } 7%, 23%, 39% { translate: calc(4 * var(--u)) calc(6 * var(--u)); scale: .92; animation-timing-function: cubic-bezier(0, .5, .4, 1); } }
 @keyframes sf-tapr { 0%, 6.9%, 21%, 22.9%, 37%, 38.9%, 53%, 100% { opacity: 0; scale: .3; } 7%, 23%, 39% { opacity: 1; scale: .3; } 20.9%, 36.9%, 52.9% { opacity: 0; scale: 1.7; } }
 .sf-root.sf-fight:not(.sf-acting):not(:has(.sf-card:not(.off))) .sf-side:not(:has(.sf-breath.def)) .sf-taphint { display: block; }
+.sf-root.sf-fight:has(.sf-home.def.idle) .sf-taphint { display: block; }   /* and on Para!, until the first tap of that block (the owner, 11 Dec 2026: "for both attack and defence") */
 @media (prefers-reduced-motion: reduce) { .sf-taphint svg, .sf-taphint::after { animation: none; } }
 .sf-card .cst { display: inline-flex; align-items: center; gap: calc(5 * var(--u)); } .sf-card .ch { display: inline-flex; align-items: center; gap: calc(3 * var(--u)); margin-left: calc(3 * var(--u)); }
 .sf-root :is(.sf-card, .sf-info) .c { display: inline-flex; align-items: center; gap: calc(1.5 * var(--u)); flex: none; padding: calc(2.5 * var(--u)) calc(4 * var(--u)) calc(1.5 * var(--u)); font: 700 calc(12 * var(--u))/1 var(--pd-cond); letter-spacing: .02em; color: var(--ink); background: var(--pk); }
@@ -808,14 +809,15 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const want = pr + 10 * u - lo, room = edge - 10 * u - hi, side = want <= room;
     const V = view(), maxed = V.du >= 1.5;
     const upTop = pt - 12 * u - h, up = !side && maxed && upTop >= 50 * u && hi - lo <= innerWidth - 20 * u;
-    if (side || !up) { f.style.left = Math.round(want) + 'px'; f.style.top = Math.round(Math.max(top, Math.min(bot, s.y))) + 'px'; }
+    // (11 Dec 2026, the owner: "even though I charged many ciatu, the move don't show": while the camera is still coming back from a hit of theirs the player stands
+    // further right on screen and the fan found no room beside them, so it was hidden with breath to spend. It is never hidden for that now: it is held at the pad's column)
+    if (side || !up) { f.style.left = Math.round(Math.min(want, Math.max(10 * u - lo, room))) + 'px'; f.style.top = Math.round(Math.max(top, Math.min(bot, s.y))) + 'px'; }
     else { f.style.left = Math.round(Math.max(10 * u - lo, room)) + 'px'; f.style.top = Math.round(upTop + h / 2) + 'px'; }   // top is the fan's middle (translateY -50%)
-    const fits = side || up || want - room < 24 * u;   // a few pixels past the edge while the camera sways is no reason to blink it out (it never covers the player: it is always right of them)
     if (S.fanOn && S.shot.name === 'idle') {
       if (!side && !maxed) { if (V.off < MARK + 0.3) V.off = Math.min(MARK + 0.3, V.off + 0.06); else V.du = Math.min(1.5, V.du + 0.08); }
       else if (side && room - want > 110 * u) { if (V.du > 0) V.du = Math.max(0, V.du - 0.004); else V.off = Math.max(0, V.off - 0.003); }
     }
-    f.style.visibility = fits ? '' : 'hidden';
+    f.style.visibility = '';
   }
   function paintFocus() { if (!S?.el) return; S.el.cards.forEach((b, i) => b.classList.toggle('focus', S.padSeen && i === S.focus)); }
   function paintAtb() {
