@@ -26,7 +26,7 @@ import { getLang, setLang } from '../core/lang.js';   // the one language at a t
 import { sfx } from '../audio/sfx.js';
 import { STATIONS } from '../audio/radio.js';   // the radio's stations, for the Options row
 import { eur } from '../core/money.js';
-import { setupPress, pressBlocker, echo, onPress } from './press.js';   // every press shows it was taken (src/ui/press.js)   // one way to write money (src/core/money.js)
+import { setupPress, pressBlocker, echo, onPress, inScroller } from './press.js';   // every press shows it was taken (src/ui/press.js)   // one way to write money (src/core/money.js)
 import { assetUrl } from '../core/asset-url.js';
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
@@ -581,8 +581,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // While driving the bar is closed to its round button (the owner, 7 Dec 2026): a tap opens it into a small card, the radio's row as it was and under it Opzioni and Camera; the button again, a tap anywhere
   // else or a few seconds without a tap close it. On the menus the bar is whole as before. The look and the moves are in ui.css (.hud-open).
   bar.prepend(menuBtn);
-  // the menu button and next track act on the press (src/ui/press.js) through the same delegated click below; play or pause stays on the click, since starting sound needs the lift on a phone
-  onPress(bar, (e, t) => { if (e.type === 'pointerdown') t.click(); }, '.pd-menubtn, .pd-bnext');
   const canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen);
   const fsBtn = h('button', 'pd-fsbtn' + (canFull ? ' ok' : ''), ICON_FULL, { type: 'button', 'aria-label': 'Fullscreen' });
   const onFs = () => { fsBtn.innerHTML = document.fullscreenElement || document.webkitFullscreenElement ? ICON_EXIT : ICON_FULL; };
@@ -871,17 +869,11 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   const miniEl = document.getElementById('mini');
   // A tap opens the map from pointerup as well as click: while another finger holds a steering pad the browser sends the second finger's tap no click at all (pointerdown,
   // touchstart, pointerup and touchend arrive, the click does not), so while driving with a thumb on the pad it took several taps. openMap ignores a second call.
+  // Now on the press (src/ui/press.js onPress), which also drops the lift's click so nothing follows onto the big map that is then under the finger.
   function wireMapOpener(el) {
-    let down = null, handled = false;
-    el.addEventListener('click', openMap);
-    el.addEventListener('pointerdown', e => { down = e.pointerType === 'mouse' ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; });
-    el.addEventListener('pointerup', e => {
-      const d = down; down = null;
-      if (d && d.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 16 && performance.now() - d.t < 800 && game.state === 'play' && !busy) { handled = true; openMap(); }
-    });
-    el.addEventListener('pointercancel', () => { down = null; });
+    onPress(el, () => { if (game.state === 'play' && !busy) openMap(); });
     el.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });   // the page lockdown (src/ui/mobile.js) leaves this tap alone
-    el.addEventListener('touchend', e => { e.stopPropagation(); if (handled) { handled = false; if (e.cancelable) e.preventDefault(); } });   // the tap is done: no click may follow onto the big map that is now under the finger
+    el.addEventListener('touchend', e => e.stopPropagation());
   }
   wireMapOpener(miniEl);
   // The sea's game-over "Menu" button asks the shell to go back to the menu instead of reloading.
@@ -1669,6 +1661,11 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (t.dataset.ask != null) return answerAsk(t.dataset.ask);
     if (t.dataset.do) return act(t.dataset.do, t);
   });
+  // ...and it runs at the press (the owner, 8 Dec 2026: "we should always act on press not on lift"): onPress (src/ui/press.js) drops the click the same press makes on the lift,
+  // so a press that changes the screen never lands on the next one, which is why this was a click before. Left on the click: a button in a list that can scroll at that moment
+  // (a swipe may be starting), the title, fullscreen and the radio's play (a phone grants fullscreen and sound only on the lift), and the Garage (its own presses, src/garage/garage-ui.js).
+  const ACTS = 'button[data-do], button[data-v], button[data-pt], button[data-tape], button[data-hub], button[data-jcat], button[data-goal], button[data-ask], .pd-menubtn';
+  onPress(ui, (e, t) => { if (e.type === 'pointerdown' && !busy && !(now() < lockUntil)) t.click(); }, ACTS, t => inScroller(t, ui) || !!t.closest('.gx-root') || /^(radioPower|qFull)$/.test(t.dataset.do || ''));
 
   // the gamepad presses these same keys (src/ui/gamepad.js)
 
