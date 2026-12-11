@@ -31,12 +31,16 @@
   flex-direction: column; gap: 18px; z-index: 900; pointer-events: auto;
   color: var(--pd-cream) !important; text-shadow: 0 2px 10px rgba(10,6,9,.6);
   font: 600 clamp(14px, calc(var(--rvh, 1vh) * 3.4), 20px)/1.2 var(--pd-cond) !important; letter-spacing: .22em; text-transform: uppercase;
+  /* the pink and black squares of the screen transitions (src/ui/transition.js, 14 across), darkened under the same glow and fade as before; one screen for the first load and for the long transitions */
   background:
-    radial-gradient(ellipse 60% 40% at 50% 66%, rgba(232,85,154,.5), transparent 70%),
-    linear-gradient(180deg, #0b0709 0%, #170c12 45%, #5a1f3e 75%, #e8559a 100%);
+    radial-gradient(ellipse 60% 40% at 50% 66%, rgba(232,85,154,.22), transparent 70%),
+    linear-gradient(180deg, rgba(8,5,7,.9) 0%, rgba(17,9,16,.78) 45%, rgba(40,14,30,.66) 75%, rgba(90,30,62,.5) 100%),
+    repeating-conic-gradient(#e8559a 0 25%, #0b0709 0 50%) 50% 50% / calc(var(--rvw, 1vw) * 100 / 7) calc(var(--rvw, 1vw) * 100 / 7);
 }
+#loading.again { z-index: 960; }   /* over the squares of a transition that is covered and still waiting */
+#loading.gone { display: none; }
 #loading::before {
-  content: 'Palermo'; display: block; font: 400 clamp(56px, calc(var(--rvh, 1vh) * 17), 140px)/1 var(--pd-script); letter-spacing: 0; text-transform: none;
+  content: 'Palermo'; display: block; font: 400 clamp(56px, min(calc(var(--rvh, 1vh) * 17), calc(var(--rvw, 1vw) * 22)), 140px)/1 var(--pd-script); letter-spacing: 0; text-transform: none;
   color: var(--pd-cream); -webkit-text-stroke: 2px var(--pd-pink); paint-order: stroke fill;
   text-shadow: 0 0 18px rgba(232,85,154,.9), 0 0 42px rgba(232,85,154,.6); transform: rotate(-4deg); padding: 0 .1em;
 }
@@ -54,6 +58,28 @@
 #tip .tip-k { display: block; margin-bottom: 6px; font: 700 clamp(10px, calc(var(--rvh, 1vh) * 2.3), 13px)/1 var(--pd-cond); letter-spacing: .3em; text-transform: uppercase; color: var(--pd-amber); }
 #tip .tip-1 { display: block; font: 600 clamp(15px, calc(var(--rvh, 1vh) * 3.7), 22px)/1.22 var(--pd-sans); color: var(--pd-cream); }
 @media (prefers-reduced-motion: reduce) { #loading #tip { transition: none; } }
+
+/* the turning item and its name on the left, the tip on the right (src/loading-tips.js builds #lrow; the strip of 48 views is stepped by a transform animation: no script runs while the game loads) */
+#lrow { order: 2; display: flex; align-items: center; justify-content: center; gap: clamp(18px, calc(var(--rvw, 1vw) * 4), 56px); width: min(calc(var(--rvw, 1vw) * 92), 920px); }
+#litem { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 6px; width: calc(var(--ms) * 1.25); }
+#litem, #lspin { --ms: clamp(110px, min(calc(var(--rvh, 1vh) * 30), calc(var(--rvw, 1vw) * 34)), 224px); }
+#lspin { width: var(--ms); height: var(--ms); overflow: hidden; }
+#lspin img { display: block; height: 100%; width: calc(var(--ms) * 48); opacity: 0; transition: opacity .5s; animation: pd-turn 18s steps(48) infinite; will-change: transform; }
+#lspin img.on { opacity: 1; }
+@keyframes pd-turn { to { transform: translate3d(calc(var(--ms) * -48), 0, 0); } }
+#lname { text-align: center; text-transform: none; letter-spacing: .01em; font: 400 clamp(20px, calc(var(--rvh, 1vh) * 5.4), 32px)/1.05 var(--pd-script); color: var(--pd-cream); text-shadow: 0 0 14px rgba(232,85,154,.7), 0 2px 8px rgba(10,6,9,.7); }
+#lrow #tip { width: auto; flex: 1 1 0; max-width: 400px; min-width: 0; height: clamp(84px, calc(var(--rvh, 1vh) * 25), 124px); display: flex; flex-direction: column; justify-content: center; text-align: left; padding: 0 0 0 clamp(14px, calc(var(--rvw, 1vw) * 2.4), 30px); border-left: 2px solid rgba(232,85,154,.7); }
+@media (prefers-reduced-motion: reduce) { #lspin img { animation: none; } }
+/* on a wide screen (the owner picked this layout, 11 Dec 2026): the item large on the left half, title, bar and tip on the right half; a portrait phone keeps the row above */
+@media (min-aspect-ratio: 1/1) {
+#loading { padding-left: 46%; }
+#lrow { display: contents; }
+#litem { position: absolute; left: 4%; top: 50%; transform: translateY(-50%); width: 40%; }
+#litem, #lspin { --ms: clamp(140px, min(calc(var(--rvh, 1vh) * 52), calc(var(--rvw, 1vw) * 38)), 224px); }
+#lspin { transform: scale(1.3); transform-origin: 50% 60%; margin-bottom: calc(var(--ms) * .2); }
+#lrow #tip { flex: none; width: min(calc(var(--rvw, 1vw) * 44), 460px); max-width: none; text-align: left; border: 0; padding: 0; }
+#tip .tip-k, #tip .tip-1 { text-align: left; }
+}
 
 /* ---------- root ---------- */
 #pd-uiframe { position: fixed; inset: 0; z-index: 500; overflow: hidden; pointer-events: none; contain: strict; }
