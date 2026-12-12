@@ -78,6 +78,7 @@ import { OUT_NORD_COAST } from './lmc-out-nord-coast.js';
 import { MALL_LANDMARKS } from './lmc-malls.js';   // the shopping centres: Conca d'Oro, Forum Palermo, La Torre (src/landmarks/lmc-malls.js)
 import { OUT_OVEST } from './lmc-out-ovest.js';
 import { OUT_CHIESE } from './lmc-out-chiese.js';   // parish churches of the borgate (src/landmarks/lmc-out-chiese.js)
+import { OUT_FUEL } from './lmc-out-fuel.js';   // petrol stations: collision, skipped buildings, cleared fences (src/landmarks/lmc-out-fuel.js)
 import { OUT_EST } from './lmc-out-est.js';   // the fuel depot at Roccella and the water tower of Brancaccio (src/landmarks/lmc-out-est.js)
 import { OUT_CENTRO_NORD } from './lmc-out-centro-nord.js';
 import { OUT_MALLS } from './lmc-out-malls.js';   // big-box retail (src/landmarks/lmc-out-malls.js)
@@ -128,6 +129,7 @@ export const CITY_LANDMARKS = [
   ...CORALLO_SHORE,
   ...OUT_EST,
   ...OUT_CHIESE,
+  ...OUT_FUEL,
   ...OUT_MALLS,
   ...OUT_VM,
 ];

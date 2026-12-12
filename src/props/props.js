@@ -2267,7 +2267,7 @@ function* generate(S, BUD) {
     }
   }
   // petrol stations, before the furniture loop so the canopy and the kiosk take their room first (src/props/fuel-props.js)
-  res.fu = yield* fuelSet({ S, inB, nearWall, nearRoad, occHit, occAdd, gy, inBounds }, osm, BUD.over);
+  res.fu = yield* fuelSet({ S, bl, bAt: S.idx.bAt, inB, nearWall, nearRoad, occHit, occAdd, gy, inBounds }, osm, BUD.over);
   if (res.fu) stats.fuel_stations = res.fu.n;
   for (const it of osm) {
     if (BUD.over()) yield;
