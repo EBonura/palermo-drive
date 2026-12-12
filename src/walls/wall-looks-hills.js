@@ -15,7 +15,18 @@ export const HILLS_STRETCHES = [
   { name: 'Tommaso Natale lattice wall', line: [-3291, -7891, -3273, -7892], look: TN_WALL },
   { name: 'Tommaso Natale lattice wall 2', line: [-3273, -7900, -3273, -7889, -3210, -7887, -3207, -7913], look: TN_WALL },
 ];
+// Round 4 (29 mapped walls sampled over the outskirts, Mapillary, outskirts/sud/hills/r4): the common post-war plot wall is a low render or concrete wall of about 1 m with chain link or green screen on it
+// (505190610674127 Via Ugo La Malfa side, 1233207850448313, 901539260417291, 1396629124048091 CEP tram road: 190 m); one lane has a low pale render wall 1.3 m (119929170122320); one a rubble base with a black
+// railing (245716793997370). Rubble stone walls were NOT common in the sample (none in the Ciaculli, Croceverde, Villagrazia, Resuttana, Sferracavallo or Mondello picks), so no zone rule: boxes on the sampled lanes only.
+const LOWSTONE = { h: 1.0, th: 0.45, ly: 'k', col: '#cfccc2', coping: '#8e897c', rail: { s: 0, h: 1.1 } };
+const LOWRENDER = { h: 1.3, th: 0.4, ly: 'n', col: '#cdc8b8', coping: '#b8b2a0' };
 export const HILLS_AREAS = [
+  { name: 'Lane 3599,2919: low wall with mesh', box: [3560, 2880, 3638, 2958], look: AIRFIELD, force: 1 },
+  { name: 'Lane 5,2942: low wall with mesh', box: [-34, 2902, 44, 2982], look: AIRFIELD, force: 1 },
+  { name: 'Lane 59,3474: low wall with mesh', box: [4, 3420, 114, 3528], look: AIRFIELD, force: 1 },
+  { name: 'CEP tram road: low concrete wall with screen', box: [-5254, -1493, -5024, -1263], look: AIRFIELD, force: 1 },
+  { name: 'Lane -4842,5720: low render wall', box: [-4890, 5672, -4794, 5768], look: LOWRENDER, force: 1 },
+  { name: 'Centro Piccolo lane: rubble base with railing', box: [7668, 3406, 7792, 3530], look: LOWSTONE, force: 1 },
   { name: 'Baida lane', box: [-4720, 235, -4590, 380], look: RUBBLE },
 ];
 
