@@ -8,10 +8,14 @@ const TN_WALL = { h: 1.15, th: 0.3, ly: 'n', col: '#f0e9d6', coping: '#d8d0bc', 
 // Boccadifalco airfield boundary on Via Pitrè, north side (Mapillary 1080495162480530, 581184402765525, 149381423809037, 3932874780127246): a low pale concrete wall of about 0.8 m with a chain-link
 // fence on it, trees behind. The map has these as plain railing fences. Only the three mapped lines along the north kerb are changed; the rest of the airfield boundary has no photo.
 const AIRFIELD = { h: 0.8, th: 0.3, ly: 'j', col: '#d8d4c6', coping: '#c8c4b4', rail: { s: 2, h: 1.4 } };
+// Round 6 (outskirts/sud/audit, pitre06 (-4076,666) 2997186427231387 and pitre07 (-4474,708) 3961586473894958): west of x -4000 the airfield side is a low concrete wall of about 0.8 m with weeds and
+// dry scrub over it, no mesh; the south side at x -4500..-4370 is a low whitewashed wall of about 0.9 m with a hedge behind it. The game drew a 2.2 m lattice on the first and a 2.4 m panel wall on the second.
+const AIRFIELD_LOW = { h: 0.8, th: 0.3, ly: 'j', col: '#d8d4c6', coping: '#c8c4b4', rail: { s: 2, h: 0.4 } };
+const PITRE_SOUTH = { h: 0.9, th: 0.3, ly: 'n', col: '#e4dfd0', coping: '#cfc9b6' };
 export const HILLS_STRETCHES = [
   { name: 'Via Pitre airfield fence 1', line: [-3750.4, 622.6, -3890.3, 637.0, -3975.3, 645.1, -4000.0, 648.2], look: AIRFIELD },
   { name: 'Via Pitre airfield fence 2', line: [-3575.3, 604.2, -3653.8, 611.8, -3736.1, 620.9], look: AIRFIELD },
-  { name: 'Via Pitre airfield fence 3', line: [-4000.1, 648.2, -4026.4, 651.5, -4075.6, 656.0, -4242.9, 675.4, -4266.8, 677.9, -4295.5, 679.7], look: AIRFIELD },
+  { name: 'Via Pitre airfield fence 3', line: [-4000.1, 648.2, -4026.4, 651.5, -4075.6, 656.0, -4242.9, 675.4, -4266.8, 677.9, -4295.5, 679.7], look: AIRFIELD_LOW },
   { name: 'Tommaso Natale lattice wall', line: [-3291, -7891, -3273, -7892], look: TN_WALL },
   { name: 'Tommaso Natale lattice wall 2', line: [-3273, -7900, -3273, -7889, -3210, -7887, -3207, -7913], look: TN_WALL },
 ];
@@ -29,6 +33,7 @@ const LOWSCREEN = { h: 1.0, th: 0.4, ly: 'k', col: '#cfccc2', coping: '#8e897c',
 const GARDEN = { h: 1.3, th: 0.35, ly: 'n', col: '#e8dcc0', coping: '#d0c4a8', rail: { s: 0, h: 0.9 } };
 const OLDSTONE = { h: 1.5, th: 0.5, ly: 'k', col: '#cfccc2', coping: '#8e897c' };
 export const HILLS_AREAS = [
+  { name: 'Via Pitre south side: low whitewashed wall', box: [-4510, 705, -4370, 730], look: PITRE_SOUTH, force: 1 },
   { name: 'Monreale road bend: plastered garden wall', box: [-8340, 5635, -8285, 5695], look: GARDEN, force: 1 },
   { name: 'Via Villagrazia lane 2: render wall with railing', box: [-1655, 3155, -1585, 3205], look: GARDEN, force: 1 },
   { name: 'Via Villagrazia lane 3: old stone walls', box: [-2200, 3555, -2145, 3650], look: OLDSTONE, force: 1 },
