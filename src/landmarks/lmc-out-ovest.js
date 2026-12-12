@@ -202,7 +202,6 @@ const mid = (P) => [P.reduce((s, p) => s + p[0], 0) / P.length, P.reduce((s, p) 
 export const OUT_OVEST = [
   { name: 'Scuola a Noce, il lungo blocco sul viale', x: mid(FP_NOCE)[0], z: mid(FP_NOCE)[1], radius: 62, skipIds: ['w243920718'], build: buildNoce },
   { name: 'PalaMangano', x: -4435, z: -1341, radius: 62, skipIds: ['w279171720'], build: buildPala },
-  { name: 'San Gabriele Arcangelo', x: -2992, z: -250, radius: 40, skipIds: ['w279323827'], build: buildSanGabriele },
   { name: 'Santa Maria della Pace (Pace e Bene)', x: -1908, z: 439, radius: 38, skipIds: ['w747164879'], build: buildPace },
   { name: 'Deposito AMAT di via Roccazzo', x: -5451, z: -1054, radius: 70, skipIds: ['w197367306'], build: buildAmat },
 ];
