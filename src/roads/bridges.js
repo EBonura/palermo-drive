@@ -1079,7 +1079,7 @@ function buildRoadDeck(st) {
   const ys = st.ys, cw = r.cw, po = r.w / 2, h0 = idHash(r.id), h1 = idHash(r.id + ':m'), tone = 0.94 + 0.1 * h0;
   const B = { conc: concBuf(), asph: new Buf(), metal: new Buf() }, M = TEX.asphalt.metres;
   const jersey = /^(motorway|trunk|primary)/.test(r.hw) && !ARCHES[r.id];
-  const metal = new THREE.Color(h1 < 0.4 ? '#4f6157' : h1 < 0.7 ? '#6a6f73' : '#7a5a44');   // railings: green, grey, or rust brown
+  const metal = new THREE.Color(r.id === 'b828370088' ? '#d2a31e' : h1 < 0.4 ? '#4f6157' : h1 < 0.7 ? '#6a6f73' : '#7a5a44');   // (Via Oreto's bridge over the Oreto has yellow painted steel railings: Mapillary 1185733151887486, 313156593705687, 925776924661959)   // railings: green, grey, or rust brown
   const V = [];
   for (let k = 0; k < n; k++) {
     const a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1); let dx = p[2 * b] - p[2 * a], dz = p[2 * b + 1] - p[2 * a + 1]; const l = hh(dx, dz) || 1;
