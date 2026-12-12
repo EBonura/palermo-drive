@@ -9,6 +9,7 @@ import {
   statue, palm, crenel, rail, balus,
 } from './lmc-kit.js';
 import { FP2 } from './landmarks-city-data2.js';
+import { TREE_CLEAR, WEED_CLEAR } from '../props/tree-clear.js';
 
 // ---------------------------------------------------------------------------------------------------
 // helpers
@@ -325,9 +326,21 @@ function buildMaredolce() {
   const tx = best[0] - (best[0] - o.cx) * 0.06, tz = best[1] - (best[1] - o.cz) * 0.06;
   cyl('stone', 2.7, 3.0, H + 3.2, 12, { p: [tx, gy - 0.5, tz], c: '#c9b88f' });   // the corner tower stands a few metres over the roof
   cyl('flat', 3.0, 3.0, 0.45, 12, { p: [tx, gy + H + 2.7, tz], c: '#bfae88' });
+  // the low rendered wall in front of the street front (graffiti on it, an iron railing over its right half), Commons "Castello di Maredolce 01"
+  const W = frame(MD_WALL.cx, gy, MD_WALL.cz, F.nx, F.nz), L = MD_WALL.L;
+  bx('plaster', W, -L / 2, L / 2, -1.2, 1.35, -0.15, 0.15, { c: '#b5ab96' });
+  bx('flat', W, -L / 2 - 0.05, L / 2 + 0.05, 1.35, 1.45, -0.2, 0.2, { c: '#a39a86', noao: true });
+  for (let x = 0.3; x < L / 2 - 0.2; x += 1.0) bx('flat', W, x, x + 0.05, 1.45, 2.55, -0.04, 0.04, { c: '#2c2d2e', noao: true });
+  bx('flat', W, 0.3, L / 2 - 0.2, 2.45, 2.53, -0.04, 0.04, { c: '#2c2d2e', noao: true });
+  bx('flat', W, 0.3, L / 2 - 0.2, 1.6, 1.66, -0.04, 0.04, { c: '#2c2d2e', noao: true });
   return end('Castello di Maredolce');
 }
-export const MAREDOLCE = { name: 'Castello di Maredolce', x: 2288, z: 2587, radius: 50, skipIds: [FP2.maredolce.id], build: buildMaredolce };
+const MD_F = front('maredolce'), MD_WALL = { cx: MD_F.x + MD_F.nx * 2.6, cz: MD_F.z + MD_F.nz * 2.6, L: 16 };
+// the ground between the street and the castle front stays open (the photos show bare ground and the wall, no trees or cane): a dark tree and a cane clump stood in the view from the pin
+const MD_OPEN = [MD_WALL.cx + MD_F.nx * 6, MD_WALL.cz + MD_F.nz * 6, 13];
+TREE_CLEAR.push(MD_OPEN, [2255, 2617, 9]); WEED_CLEAR.push(MD_OPEN, [2255, 2617, 9]);
+const MD_WALLS = [[MD_WALL.cx + MD_F.nz * 8, MD_WALL.cz - MD_F.nx * 8, MD_WALL.cx - MD_F.nz * 8, MD_WALL.cz + MD_F.nx * 8]];   // (a solid segment along it: the lapa does not drive through)
+export const MAREDOLCE = { name: 'Castello di Maredolce', x: 2288, z: 2587, radius: 50, skipIds: [FP2.maredolce.id], walls: MD_WALLS, build: buildMaredolce };
 
 // ====================================================================================================
 // Tonnara Florio (Arenella): the long cream-plastered houses of the old tuna works round its court (two rows of windows with green shutters, arched doors, flat roofs), the
