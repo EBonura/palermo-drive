@@ -5,6 +5,9 @@
 //    No names, logos or numbers on the tanks, and the pipework, gantries and the substation next to it are not drawn.
 // 2. The mushroom water tower of Brancaccio (Mapillary 775369833176633, 38.09355 N 13.38319 E, looking south-south-west): a pale concrete shaft with a wide shallow cap, in a walled compound with an iron
 //    railing and ivy over the wall, in place of the generic block of w80711238. The height (about 16 m) is read from the houses beside it in that one photo; the pump house or whatever else the compound holds isn't drawn.
+// 3. A row of palms beside the depot's road, the walls of two plots the map draws as tall buildings (Oreto, Trinacria Gas) and the sewage treatment plant of Acqua dei Corsari: see the notes above each.
+//    Looked at and not built: Stand Florio (already in src/landmarks/round2/lmc-r2-x1.js), the Ospedale Buccheri La Ferla (in the hospital data of src/landmarks/schools-data.js), the church of San Gaetano
+//    in Brancaccio and the old bathing establishments (no name for them in the map data and no photo found).
 import * as THREE from 'three';
 import { bx, cyl, part, defMat, begin, end, groundY, initShared, noiseDots, RNG, palm } from './lmc-kit.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
@@ -127,10 +130,40 @@ function wallRing(P, key, top, c, th = 0.25) {
 function buildOreto() { mats(); wallRing(OR_P, 'oeIvy', 3.3, null, 0.45); return end('Muro, Oreto'); }
 function buildTrinacria() { mats(); wallRing(TR_P, 'oePlaster', 2.9, '#e0bd8e'); return end('Muro, Brancaccio autostrada'); }
 
+// ---- the sewage treatment plant of Acqua dei Corsari (OSM w35152507). Read off the Esri World Imagery aerial (looked at, nothing copied; a crop of lon 13.4375-13.4425, lat 38.0915-38.0945 enlarged):
+// the grid of dark settling and aeration basins east of the two round digesters (those are the map's own round buildings), three covered round clarifiers under them, and a block of three long
+// channels (grey bed, black basin, bright green algae pool) to the west, two pale percolating filters in the north-west corner. Positions are eyeballed on the enlargement (about 4 m), heights are
+// not measured: rims 0.8 m of concrete, water 0.1 m under the rim. The street photos (Mapillary 294326612195950, 482464866295028, 499748357831119) show only the grey panel fence along the road,
+// so the basins are not seen from the ground, nothing else of the inside is drawn, and no collision.
+const SW_K = 260 / 600, SW_X = 6640, SW_Z = 2450;   // metres per pixel of the enlargement and its corner
+const SW = [   // [cx, cy, w, h, tilt in degrees, water]  in pixels of the enlargement
+  [338, 255, 36, 150, 6, 'd'], [372, 232, 28, 100, 6, 'g'], [408, 255, 54, 140, 6, 'd'], [458, 262, 52, 150, 6, 'd'], [510, 243, 50, 110, 6, 'd'], [455, 172, 240, 28, 13, 'd'],
+  [300, 375, 26, 80, 6, 'd'], [330, 377, 26, 80, 6, 'd'], [358, 380, 26, 80, 6, 'd'], [386, 383, 26, 80, 6, 'd'], [414, 386, 26, 80, 6, 'd'], [442, 390, 26, 80, 6, 'd'], [470, 405, 24, 72, 6, 'd'], [495, 410, 24, 66, 6, 'd'],
+  [292, 445, 54, 54, 6, 'c'], [350, 458, 56, 56, 6, 'c'], [410, 468, 56, 56, 6, 'c'],
+  [150, 268, 175, 38, 10, 's'], [145, 315, 175, 36, 10, 'd'], [140, 352, 170, 28, 10, 's'], [130, 387, 170, 40, 10, 'g'],
+];
+function buildSewage() {
+  mats();
+  const px = (cx, cy) => [SW_X + cx * SW_K, SW_Z + cy * SW_K], WATER = { d: '#1f2b27', g: '#4f8a38', c: '#59635e', s: '#a79f8d' };
+  begin(groundY(6770, 2570));
+  for (const [cx, cy, w, h, tilt, k] of SW) {
+    const [x, z] = px(cx, cy), W = w * SW_K, H = h * SW_K, M = new THREE.Matrix4().makeRotationY(-tilt * Math.PI / 180).setPosition(x, 0, z), y = groundY(x, z) - 0.15;
+    bx('flat', M, -W / 2 - 0.9, W / 2 + 0.9, y, y + 0.8, -H / 2 - 0.9, H / 2 + 0.9, { c: '#c4c0b4', noao: true });
+    bx('flat', M, -W / 2, W / 2, y + 0.7, y + 0.82, -H / 2, H / 2, { c: WATER[k], noao: true });
+  }
+  for (const [cx, cy] of [[47, 75], [105, 88]]) {   // the two percolating filters
+    const [x, z] = px(cx, cy), y = groundY(x, z) - 0.15;
+    cyl('flat', 12.6, 12.6, 0.9, 12, { p: [x, y, z], c: '#b9b4a6', open: true, noao: true });
+    cyl('flat', 11.4, 11.4, 0.05, 12, { p: [x, y + 0.88, z], c: '#e4e0d4', noao: true });
+  }
+  return end('Depuratore, Acqua dei Corsari');
+}
+
 export const OUT_EST = [
   { name: 'Deposito carburanti, Roccella', x: Math.round(DEPOT_C[0]), z: Math.round(DEPOT_C[1]), radius: 190, skipIds: [], walls: tankWalls(), build: buildDepot },
   { name: 'Palme, Roccella', x: 3910, z: 2880, radius: 90, skipIds: [], build: buildPalms },
   { name: 'Muro, Oreto', x: 1540, z: 3281, radius: 130, skipIds: ['w1560815549'], walls: ringWalls(OR_P), build: buildOreto },
   { name: 'Muro, Brancaccio autostrada', x: 4434, z: 3357, radius: 50, skipIds: ['w1463733334'], walls: ringWalls(TR_P), build: buildTrinacria },
+  { name: 'Depuratore, Acqua dei Corsari', x: 6770, z: 2575, radius: 130, skipIds: [], build: buildSewage },
   { name: 'Torre piezometrica, Brancaccio', x: 1909, z: 2490, radius: 20, skipIds: ['w80711238'], walls: wtWalls, build: buildTower },
 ];
