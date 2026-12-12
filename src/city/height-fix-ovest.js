@@ -190,7 +190,7 @@ export const STYLE_FIX = {
   'w262811277': 'low',
   'w220261570': 'ind',
   'c259631.2219': 'ind',
-  'w1099850243': 'ind',
+  'w1099850243': 'ret',   // white three-bay hall with a car park on two sides (Esri aerial; no street photo found)
   'w343961092': 'ind',
   'w320787198': 'ind',
   'w333223923': 'ind',
@@ -234,6 +234,7 @@ export const RETAIL = {
   'w1130605276': ['ret_door', '#ddd3bc'],   // Eva shopping centre
   'w1319900263': ['ret_door', '#e4e2dc'],   // Mondo Convenienza
   'w1027091240': ['ret_door', '#e6e4de'],   // Mondo Auto
+  'w1099850243': ['ret_door', '#e8e6de'],   // white three-bay hall (aerial only)
 };
 const IND_COLS = ['#e8e8e4', '#cfd3d4', '#c8d4dc', '#cfdccb', '#e0d2a8', '#dcc9b4', '#d8d6cc', '#bfc7c9', '#e6dcc4', '#c9cdb8'];
 // How a building of STYLE_FIX is dressed (hook: buildings.js). u in [0,1) is a hash of its place. A retail box gets its front layer; a shed gets one of three walls (corrugated, white panel, block),
