@@ -136,7 +136,7 @@ const SPOTS = [
   ['Mondello (la piazza)', 38.2077898, 13.3266288],
   ['Castello Utveggio', 38.1520766, 13.3556805],
   ['Castello della Zisa', 38.1161147, 13.3411786],
-  ['La Cuba (Corso Calatafimi)', 38.1075791, 13.3426146],
+  ['La Cuba (Corso Calatafimi)', 38.1080214, 13.3425349],
   ['Villa Giulia e Orto Botanico', 38.1134959, 13.3756082],
   ['Ponte dell\'Ammiraglio', 38.1051828, 13.3750044],
   ['Tonnara Florio (Arenella)', 38.1516884, 13.3744234],
