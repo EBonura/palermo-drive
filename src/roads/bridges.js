@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { Buf, hooks } from '../core/core.js';
 import { TEX } from './streets.js';
 import { concreteMaterial } from '../walls/wall-tex.js';
+import { RED_FOOT, footRed } from './foot-red.js';
 
 export const LANDMARK_ZONES = [
   // OSM ways 81030481 and 81030484 (Viale Regione Siciliana Sud Est, bridge=yes, layer 1), 40 to 50 m from the bar Baby Luna (way 81030476).
@@ -1079,7 +1080,7 @@ function buildRoadDeck(st) {
   const ys = st.ys, cw = r.cw, po = r.w / 2, h0 = idHash(r.id), h1 = idHash(r.id + ':m'), tone = 0.94 + 0.1 * h0;
   const B = { conc: concBuf(), asph: new Buf(), metal: new Buf() }, M = TEX.asphalt.metres;
   const jersey = /^(motorway|trunk|primary)/.test(r.hw) && !ARCHES[r.id];
-  const metal = new THREE.Color(h1 < 0.4 ? '#4f6157' : h1 < 0.7 ? '#6a6f73' : '#7a5a44');   // railings: green, grey, or rust brown
+  const metal = new THREE.Color(r.id === 'b828370088' ? '#d2a31e' : h1 < 0.4 ? '#4f6157' : h1 < 0.7 ? '#6a6f73' : '#7a5a44');   // (Via Oreto's bridge over the Oreto has yellow painted steel railings: Mapillary 1185733151887486, 313156593705687, 925776924661959)   // railings: green, grey, or rust brown
   const V = [];
   for (let k = 0; k < n; k++) {
     const a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1); let dx = p[2 * b] - p[2 * a], dz = p[2 * b + 1] - p[2 * a + 1]; const l = hh(dx, dz) || 1;
@@ -1206,6 +1207,7 @@ function footSteel(st, B, po) {
     quad(B, q[0], q[1], q[2], q[3], nx, 0, nz, col, null, 1); quad(B, q[3], q[2], q[1], q[0], -nx, 0, -nz, col, null, 0.86);
   };
   const rise = r.pr ? Math.max(...r.pr) : 0, end = Math.min(FOOT_END, L / 3), raised = rise >= 2 && L - 2 * end > 6;
+  if (raised && RED_FOOT.has(r.id)) { footRed({ id: r.id, B, quad, fquad, po, L, end, P, bar, ground: rawGround }); return; }   // the passerelle of Viale Regione Siciliana (src/roads/foot-red.js)
   for (const sg of [1, -1]) {
     const o = sg * (po - FOOT_UP / 2), S = s => { const q = P(s); return [q.x + q.nx * o, q.y + FOOT_UP, q.z + q.nz * o, q.nx * sg, q.nz * sg]; };
     // the railing: a post every 2 m, three rails

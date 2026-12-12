@@ -30,3 +30,9 @@ export const SUD2_AREAS = [
   { name: 'Via Santa Maria di Gesu', box: [1375, 3430, 1435, 3520], look: GREY_LANE },
   { name: 'Lane by the Convento', box: [1320, 3540, 1375, 3620], look: TUFA_LANE },
 ];
+
+// Continuous wall on the west side of Via Santa Maria di Gesu, north of the bend (Mapillary 1885681374933185, 2250996071721653: dark rubble walls of 2 to 3 m on both sides, no gap; the east one is not traced).
+// Traced as an offset of the road line (4.2 m from the centre, gaps at side roads and buildings) with outskirts/ovest/sud2/genextra2.py; added through the extra-walls hook of wall-looks-sud.js.
+// The south-east stretch is not traced: the photos do not settle which side the wall stands on there.
+import { EXTRA } from './wall-looks-sud.js';
+EXTRA.push({ name: 'Via Santa Maria di Gesu west wall', look: GREY_LANE, line: [1401.7, 3460.2, 1399.1, 3453.1, 1397.5, 3446.9, 1395.9, 3440.7, 1394.4, 3434.5] });
