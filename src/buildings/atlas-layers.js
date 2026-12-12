@@ -1305,6 +1305,74 @@ for (const [name, first, n] of [['res_up', 'res_a', 5], ['n19_up', 'n19_up_g', 3
 }
 // the street clutter's pictures (src/buildings/clutter-kit.js): appended last, as a one-layer group, so no other layer moves and every seed stays the same
 layer('kit_0', paintKit); LID.kit = 200 + GROUPS.length; GROUP_SPAN.push([LID.kit_0, 1]); GROUPS.push('kit');
+// Ground floors of the outskirts (g_sub, a group: the shader picks one per bay). Street photos of Borgo Nuovo, Brancaccio, Sperone, Noce and Uditore (Mapillary, December 2026) show the same
+// front again and again under the flats: a galvanised roller shutter with spray tags, an air conditioner or a meter box on the wall over it, a small faded sign, now and then the aluminium door of the
+// stair, a ground-floor flat behind a grate, a shutter half up on a shop. Appended after the kit so that no other layer moves.
+function subBase(g, r, band = 34) {   // render in the block's own colour (the vertex colour tints it), a darker painted base band, damp at the foot
+  plaster(g, r, '#e3ddd0', { peel: r() < .35 ? 1 : 0 });
+  g.fillStyle = 'rgba(96,84,70,.30)'; g.fillRect(0, T - band, T, band); g.fillStyle = 'rgba(40,34,28,.25)'; g.fillRect(0, T - band, T, 2);
+  g.fillStyle = 'rgba(60,50,40,.18)'; g.fillRect(0, 0, T, 10); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 10, T, 3);   // the slab of the first floor, its shadow line
+}
+function tags(g, r, x, y, w, h, n = 2) {   // spray tags: a few quick strokes in one colour each
+  const cols = ['#1c1c22', '#2a4a8a', '#8a1f2a', '#1f6a3a', '#e8e4d8', '#6a2a7a'];
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let i = 0; i < n; i++) {
+    g.strokeStyle = cols[(r() * cols.length) | 0]; g.globalAlpha = .55 + r() * .3; g.lineWidth = 2.5 + r() * 2.5;
+    let px = x + r() * w * .5, py = y + h * (.25 + r() * .5); g.beginPath(); g.moveTo(px, py);
+    for (let k = 0; k < 7; k++) { px += 6 + r() * w * .09; py += (r() - .5) * h * .45; py = Math.max(y + 6, Math.min(y + h - 6, py)); g.lineTo(Math.min(px, x + w - 4), py); }
+    g.stroke();
+  }
+  g.restore();
+}
+function meterBox(g, x, y) { g.fillStyle = '#b9b6ac'; g.fillRect(x, y, 26, 34); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y + 34, 26, 3); g.fillRect(x + 3, y + 4, 20, 1.5); g.fillStyle = '#6a6a66'; g.fillRect(x + 11, y + 34, 3, 60); }
+function drip(g, r, x, y) { g.fillStyle = 'rgba(70,58,44,.22)'; g.fillRect(x + 8, y + 26, 4, 50 + r() * 60); g.fillRect(x + 30, y + 26, 3, 20 + r() * 30); }   // the stain under an air conditioner
+function subShutter(col, o = {}) {
+  return (g, r) => {
+    subBase(g, r, 22);
+    const x = o.x ?? 26, w = o.w ?? 204, y = 76;
+    g.fillStyle = '#d6d0c2'; g.fillRect(x - 8, y - 10, w + 16, T - y + 10);   // the frame of the opening
+    if (o.up) {   // half up: a dim shop inside, crates at the door
+      g.fillStyle = '#1d1814'; g.fillRect(x, y, w, T - y); g.fillStyle = 'rgba(232,200,138,.38)'; g.fillRect(x + 10, y + 60, w - 20, T - y - 60);
+      g.fillStyle = 'rgba(30,20,10,.6)'; for (let i = 0; i < 4; i++) g.fillRect(x + 14 + i * (w - 28) / 4, y + 84 + r() * 24, (w - 28) / 4 - 8, 70);
+      for (let i = 0; i < 5; i++) { g.fillStyle = PRODUCE[(r() * PRODUCE.length) | 0]; g.fillRect(x + 12 + i * 22, T - 38, 18, 14); }
+      g.fillStyle = '#7a6a4a'; g.fillRect(x + 8, T - 26, 118, 26);
+      rollShutter(g, r, x, y, w, 58, col);
+    } else { rollShutter(g, r, x, y, w, T - y, col); if (o.tag !== 0) tags(g, r, x + 6, y + 30, w - 12, T - y - 50, o.tag ?? 2); }
+    g.fillStyle = '#3a3a38'; g.fillRect(x - 2, y - 8, w + 4, 8);   // the shutter's box
+    if (o.sign) { g.fillStyle = o.sign; g.fillRect(x, 26, w, 34); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x, 26, w, 34 * .0 + 2); g.fillStyle = 'rgba(240,236,224,.75)'; let xx = x + 12; while (xx < x + w - 20) { const lw = 6 + r() * 12; g.fillRect(xx, 37, lw, 12); xx += lw + 4 + r() * 5; } g.fillStyle = 'rgba(120,110,96,.25)'; g.fillRect(x, 26, w, 34); }
+    else if (o.ac !== 0) { const ax = 30 + r() * 150; acUnit(g, ax, 30); drip(g, r, ax, 30); }
+    if (o.meter) meterBox(g, 6, 120);
+    if (o.note) { g.fillStyle = '#e8d23a'; g.fillRect(x + w * .3, y + 60, 62, 40); g.fillStyle = '#b8262a'; g.fillRect(x + w * .3 + 6, y + 68, 50, 8); g.fillStyle = '#2a2a2a'; g.fillRect(x + w * .3 + 6, y + 82, 50, 4); g.fillRect(x + w * .3 + 6, y + 90, 36, 4); }   // AFFITTASI / VENDESI
+  };
+}
+const SUBG = [
+  subShutter('#9a9c98', { tag: 2 }),
+  subShutter('#8a8c88', { sign: '#3a5a7a', tag: 1 }),
+  subShutter('#a4a6a0', { meter: 1, tag: 3 }),
+  subShutter('#55705c', { note: 1, tag: 1 }),
+  subShutter('#7b6a58', { tag: 2, ac: 0 }),
+  subShutter('#8e908a', { up: 1, sign: '#8a2a26' }),
+  (g, r) => {   // the door of the stair: bronze aluminium and glass in a marble surround, the entry phone, the number
+    subBase(g, r);
+    g.fillStyle = '#d9d4c8'; g.fillRect(60, 56, 136, T - 56); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(60, 56, 136, 4);
+    g.fillStyle = '#4a3a2a'; g.fillRect(74, 72, 108, T - 72); g.fillStyle = '#1f2428'; g.fillRect(80, 78, 46, T - 96); g.fillRect(132, 78, 44, T - 96);
+    g.fillStyle = 'rgba(190,210,230,.20)'; g.beginPath(); g.moveTo(80, 190); g.lineTo(126, 100); g.lineTo(126, 140); g.lineTo(80, 230); g.fill();
+    g.fillStyle = '#4a3a2a'; g.fillRect(80, 150, 96, 5); g.fillStyle = '#c8b46a'; g.fillRect(126, 160, 4, 22);
+    g.fillStyle = '#b4b0a4'; g.fillRect(202, 120, 22, 44); g.fillStyle = '#2a2a2a'; for (let i = 0; i < 6; i++) g.fillRect(205, 124 + i * 6, 16, 3);   // entry phone
+    g.fillStyle = '#f0ece0'; g.fillRect(202, 84, 22, 18); g.fillStyle = '#1f3f6e'; g.fillRect(206, 89, 14, 8);   // house number
+    g.fillStyle = '#b9b4a6'; g.fillRect(56, T - 10, 144, 10); acUnit(g, 8, 28);
+  },
+  (g, r) => {   // a flat on the ground floor: the blind half down behind an iron grate, an air conditioner, the gas pipe
+    subBase(g, r, 44);
+    win(g, 70, 92, 104, 104, { st: 'half', fr: 7 });
+    g.strokeStyle = '#1e1e22'; g.lineWidth = 3; for (let x = 76; x <= 170; x += 13) { g.beginPath(); g.moveTo(x, 90); g.lineTo(x, 198); g.stroke(); }
+    for (const y of [112, 150, 186]) { g.beginPath(); g.moveTo(68, y); g.lineTo(176, y); g.stroke(); }
+    acUnit(g, 186, 60); drip(g, r, 186, 60);
+    g.fillStyle = '#d8b83a'; g.fillRect(34, 0, 4, T - 40); g.fillStyle = '#9a9a94'; g.fillRect(28, T - 70, 16, 22);   // yellow gas pipe and its meter
+    tags(g, r, 60, 206, 150, 40, 1);
+  },
+];
+SUBG.forEach((fn, i) => layer('g_sub_' + i, fn)); LID.g_sub = 200 + GROUPS.length; GROUP_SPAN.push([LID.g_sub_0, SUBG.length]); GROUPS.push('g_sub');
 
 
 // one layer drawn on g (a T x T canvas): cleared first, seeded by its place in the atlas

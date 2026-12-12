@@ -287,7 +287,7 @@ const TOWN_GROUND = {
   side: [['g_garage', 3.2], ['g_door2', 2.4], ['og_door', 1], ['g_shop_s', 1.2], ['g_bottega', .5], ['g_bar', .25], ['g_pane', .2], ['og_low', .8]],
   minor: [['g_garage', 3.6], ['g_door2', 2.8], ['og_door', 1.2], ['og_low', 1.2], ['g_shop_s', .4]],
 };
-const REPEATABLE = new Set(['pwg', 'og_door', 'og_shop', 'og_low', 'g_shop_s', 'g_shop_o', 'g_win', 'pw_shop', 'g_garage', 'ch_low', 'ch_base', 'blank_g', 'ind_a', 'silo', 'ruin_wall', 'zen_g', 'bch_a', 'g_mk_a', 'g_mk_b', 'g_mk_c']);
+const REPEATABLE = new Set(['pwg', 'og_door', 'og_shop', 'og_low', 'g_shop_s', 'g_shop_o', 'g_win', 'pw_shop', 'g_garage', 'ch_low', 'ch_base', 'blank_g', 'ind_a', 'silo', 'ruin_wall', 'zen_g', 'bch_a', 'g_mk_a', 'g_mk_b', 'g_mk_c', 'g_sub']);
 
 // =====================================================================================
 // Spatial lookups
@@ -1177,7 +1177,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < 0.35, roofK: 1,
         spec, self: b.split && rast === null ? b : undefined, parts2: b.split && rast === null && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]), rr: q[1] + shift })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
         reach: Z.elig && !Z.shed ? (Z.front ?? 15) : OLDZ.has(zone) ? 13 : 0,   // the old-town zones that are not `elig` (a piazza in front of a facade, a pavement the road data does not reach) look 13 m for a street, as the others do
-        sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
+        sub: !!Z.sub, sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
       if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
@@ -1287,6 +1287,8 @@ function groundMix(S, B) {
   let m = MIX_CACHE.get(S); if (!m) MIX_CACHE.set(S, m = {});
   if (B.town) return m[ctx + 't'] || (m[ctx + 't'] = TOWN_GROUND[ctx]);
   if (B.old) return m[ctx + 'o'] || (m[ctx + 'o'] = [...S.ground.filter(([l]) => l === 'g_arch').map(([l, w]) => [l, w * .4]), ...OLD_GROUND[ctx]]);
+  if (B.sub) return m[ctx + 's'] || (m[ctx + 's'] = ctx === 'main' || ctx === 'market' ? [...S.ground.map(([l, w]) => [l, w * 0.7]), ...SHOP_EXTRA.main.add.filter(([l]) => l !== 'g_portone'), ['g_sub', 5]]
+    : [...S.ground.filter(([l]) => l !== 'g_pilot' || ctx === 'side').map(([l, w]) => [l, w * (ctx === 'side' ? 0.5 : 0.35)]), ['g_sub', ctx === 'side' ? 6 : 7], ['g_bar', ctx === 'side' ? 0.3 : 0.1], ['g_pane', ctx === 'side' ? 0.2 : 0]]);   // the outskirts (zones with `sub`): shutters, stair doors and ground-floor flats under the blocks, the shops on the main streets only
   if (m[ctx]) return m[ctx];
   const E = SHOP_EXTRA[ctx];
   return m[ctx] = [...S.ground.map(([l, w]) => [l, w * E.k * (l === 'g_shop_s' || l === 'g_garage' ? (E.sh ?? 1) : 1)]), ...E.add];   // the shutters-down shops thin out: it is daytime

@@ -151,12 +151,12 @@ export function terrainTask(p) {
         // (the big vacant lots of the built-up outskirts, the ZEN's and Brancaccio's, lie 100 m and more from any wall, past the reach of the rule above: in a built-up tile
         // open ground within 110 to 200 m of a wall is such a lot too, pale dust in every photo, and not the dark soil of the country)
         const wy = Math.max(w * (1 - sl), (1 - hw) * smooth(0.08, 0.25, urban) * (1 - smooth(110, 200, dw)) * (1 - smooth(0.16, 0.34, slope)) * (1 - sl));
-        if (wy > 0.004) { yar[v] = wy; lerp(_c, C.yard, Math.min(1, wy * 1.15)); }
+        if (wy > 0.004) { yar[v] = wy * (1 + (1 - hw) * (1 - smooth(9, 16, dw))); lerp(_c, C.yard, Math.min(1, wy * 1.15)); }   // (over 1: a forecourt, see src/city/world.js)
       }
       if (gt) { const m = tintAt(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
       if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[v] < 0.3) {
         if (rdf) lerp(_c, C.shoulder, (1 - smooth(4.5, 10, roadAt(rdf, x, z))) * (1 - smooth(0.1, 0.35, slope)) * 0.55);
-        outskirtsGrade(_c, (1 - histW(x, z)) * (inGR(x, z) ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)) * (1 - yar[v]));   // (not on the vacant lots: their dust is pale)
+        outskirtsGrade(_c, (1 - histW(x, z)) * (inGR(x, z) ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)) * (1 - Math.min(1, yar[v])));   // (not on the vacant lots: their dust is pale)
       }
       cl[k] = _c.r; cl[k + 1] = _c.g; cl[k + 2] = _c.b;
       const q = v * 2; uv[q] = x * p.uvs; uv[q + 1] = z * p.uvs;

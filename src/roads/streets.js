@@ -284,7 +284,7 @@ function layerMaterial(layer, offset) {
   mat = layer === 'water'
     ? new THREE.MeshStandardMaterial({ color: '#2a6f8c', roughness: 0.1 })
     : new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: layer === 'asphalt' ? 0.85 : 0.95 });
-  if (layer === 'yard') mat.color.setRGB(1.8, 1.78, 1.72);   // the texture is drawn dark so it can hold dark cracks; this brings the dust and asphalt to the grey of the photos
+  if (layer === 'yard') mat.color.setRGB(1.34, 1.32, 1.27);   // the texture is drawn dark so it can hold dark cracks; this brings the dust and asphalt to the grey of the photos
   if (offset && layer === 'raised') gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/city/gardens.js
   surfStreet(mat, layer, tex && tex.metres);   // patches, slabs and polished balate (src/render/city-surface.js)
   if (offset) { const [f, u] = POLY_OFFSET[layer]; mat.polygonOffset = true; mat.polygonOffsetFactor = f; mat.polygonOffsetUnits = u; }

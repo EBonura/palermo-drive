@@ -333,6 +333,11 @@ ape('ape', false); ape('apetaxi', true);
   const mb = new MB();
   mb.prism(0, 0, 0, 0.82, 0.09, 0.08, 5, C('#55585a'));
   def('bollard', mb);
+  {   // the red and white post of the outskirts' kerbs (street photos of Brancaccio and Sperone): the same post as `bollard`, painted in four bands
+    const rw = new MB(), R = C('#c8322c'), Wt = C('#ece8de');
+    for (let i = 0; i < 4; i++) rw.prism(0, 0, i * 0.235, (i + 1) * 0.235, 0.07, 0.07, 5, i % 2 ? R : Wt, { cap: i === 3, k0: i ? 1 : 0.75 });
+    def('bollard_rw', rw);
+  }
   // The Foro Italico paletti ("pedine": a post with a round head, painted in stripes or one colour; they used to be a landmark mesh): paletto0..4 striped, paletto5..10 one colour. Same profile as before, 7 sides.
   const PROF = [[0.17, -0.25], [0.17, 0.05], [0.14, 0.12], [0.11, 0.4], [0.145, 0.48], [0.145, 0.54], [0.08, 0.58], [0.075, 0.64], [0, 0.64]];
   const PCOLS = ['#d63a2f', '#f2c230', '#3a9a4a', '#2f6fc0', '#e8742f', '#ffffff'];
@@ -2268,7 +2273,7 @@ function* generate(S, BUD) {
       const cs = it.r ? (isPalm && it.h ? Math.max(0.6, Math.min(1.6, it.h / (SPECS[kd] ? SPECS[kd].H : 9))) : Math.max(0.55, Math.min(2.4, it.r / (SPECS[kd] ? SPECS[kd].crown : 2.7)))) : 0.95;
       placeTree(it.x, it.z, kd, cs, sp.t); continue;
     }
-    if (k === 'bollard') { if (!inB(it.x, it.z)) { put('bollard', it.x, gy(it.x, it.z), it.z); occAdd(it.x, it.z, 0.2); } continue; }
+    if (k === 'bollard') { if (!inB(it.x, it.z)) { put(ZONES[zoneOf(it.x, it.z)]?.sub ? 'bollard_rw' : 'bollard', it.x, gy(it.x, it.z), it.z); occAdd(it.x, it.z, 0.2); } continue; }
     if (k === 'bin_big') { if (!inB(it.x, it.z)) { const y = gy(it.x, it.z), a = R(0, TAU); put('bin_big', it.x, y, it.z, a); put('bags', it.x + Math.cos(a) * 0.9, y, it.z - Math.sin(a) * 0.9, R(0, TAU)); occAdd(it.x, it.z, 1); } continue; }
     if (k === 'lamp') {
       const w = nearWall(it.x, it.z, 3), drawn = DRAWN_LAMPS.some(q => hyp2(it.x - q[0], it.z - q[1]) < 0.5);
@@ -2712,7 +2717,7 @@ function* generate(S, BUD) {
           if (a1 === a2 || inB(x, z) || (!hush && treeCleared(x, z))) continue;   // (the access road of the stadium crosses a pavement here: no bollards across it)
           const sx = x + (a1 ? -uz : uz) * 0.1, sz = z + (a1 ? ux : -ux) * 0.1;
           if (road(sx, sz) || occHit(sx, sz, 0.3) || nearWall(sx, sz, 0.4)) continue;
-          if (!hush) put('bollard', sx, groundY(sx, sz) + (raisedMask(sx, sz) ? CURB : 0.01), sz);
+          if (!hush) put(ZONES[zoneOf(sx, sz)]?.sub ? 'bollard_rw' : 'bollard', sx, groundY(sx, sz) + (raisedMask(sx, sz) ? CURB : 0.01), sz);
           occAdd(sx, sz, 0.3); n++;
         }
       }
@@ -4186,6 +4191,7 @@ const FAR = { bag_pile3: 180, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 4
   signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
   shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, cypress: 1300, cypress_b: 1300, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
+SPECS.bollard_rw = { kind: 'bend', c: [[0, 0, 0.13]], thr: 5.5, tilt: 1.5, H: 0.9 }; METAL.bollard_rw = 'metal-pole'; FAR.bollard_rw = 280; SHADOW_D.bollard_rw = 60;
 for (let v = 0; v < 11; v++) {   // the Foro Italico paletti: the same as any bollard (thr, tilt, sound), a little shorter
   SPECS['paletto' + v] = { kind: 'bend', c: [[0, 0, 0.16]], thr: 5.5, tilt: 1.5, H: 0.9 }; METAL['paletto' + v] = 'metal-pole'; FAR['paletto' + v] = 280; SHADOW_D['paletto' + v] = 60;
 }

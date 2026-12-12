@@ -205,7 +205,9 @@ function terrainMaterial() {
               eC = mix( eC, eC * mix( vec3( 0.62, 0.64, 0.42 ), vec3( 0.50, 0.60, 0.36 ), tvn( yP / 21.0 + 4.4 ) ), eS * 0.85 );
               yC = mix( eC, yC, smoothstep( 0.60, 0.68, eA ) );
             }` : ''}
-            sampledDiffuseColor = mix( sampledDiffuseColor, vec4( yC, 1.0 ), vYard * ( 1.0 - side ) );
+            // the forecourt of a row of buildings (vYard over 1, src/city/terrain-task.js) is worn tarmac in every street photo of the outskirts (Brancaccio, Borgo Nuovo, Sperone), never bare earth
+            yC = mix( yC, y1 * mix( vec3( 1.0 ), y2 * 1.25, 0.6 ) * vec3( 1.2, 1.31, 1.52 ), clamp( vYard - 1.0, 0.0, 1.0 ) );
+            sampledDiffuseColor = mix( sampledDiffuseColor, vec4( yC, 1.0 ), min( vYard, 1.0 ) * ( 1.0 - side ) );
           }
           { // round the stadium the ground is its apron: grey asphalt and parking all round the bowl, as in every aerial photo, not the dark soil of the orthophoto tint
             float ap = 1.0 - smoothstep( ${(STADIUM_APRON - 14).toFixed(1)}, ${STADIUM_APRON.toFixed(1)}, distance( vTpPos.xz, vec2( ${pitchCentre.x.toFixed(1)}, ${pitchCentre.z.toFixed(1)} ) ) );
@@ -221,7 +223,7 @@ function terrainMaterial() {
       .replace('#include <color_fragment>', '#include <color_fragment>' + ROCK_GLSL.replaceAll('HPOS', 'vTpPos').replaceAll('HDT', 'dtL').replaceAll('HNY', 'abs( normalize( vTpNrm ).y )').replaceAll('HROAD', 'vRoad') + HAZE_GLSL.replaceAll('HZPOS', 'vTpPos'))   // after the vertex colours, so the haze is not tinted by them
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${TERRAIN_FILL.toFixed(2)} * ( 1.0 - smoothstep( 0.25, 0.85, abs( normalize( vTpNrm ).y ) ) );`);   // t6: the same sky fill as the far terrain, so a shaded cliff is not a black wedge
   };
-  m.customProgramCacheKey = () => 'terrain-triplanar-fill-haze-nf-tile-pave-yard-hz-rk-road' + (DETAIL_ON ? '-earth' : '') + '-apron3';
+  m.customProgramCacheKey = () => 'terrain-triplanar-fill-haze-nf-tile-pave-yard-hz-rk-road' + (DETAIL_ON ? '-earth' : '') + '-apron3-fc';
   return m;
 }
 
@@ -736,12 +738,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           // (the big vacant lots of the built-up outskirts, the ZEN's and Brancaccio's, lie 100 m and more from any wall, past the reach of the rule above: in a built-up tile
         // open ground within 110 to 200 m of a wall is such a lot too, pale dust in every photo, and not the dark soil of the country)
         const wy = Math.max(w * (1 - sl), (1 - h) * smooth(0.08, 0.25, urban) * (1 - smooth(110, 200, dw)) * (1 - smooth(0.16, 0.34, slope)) * (1 - sl));
-        if (wy > 0.004) { yar[j * n + i] = wy; _c.lerp(C.yard, Math.min(1, wy * 1.15)); }   // elsewhere: a yard (see histW)
+        if (wy > 0.004) { yar[j * n + i] = wy * (1 + (1 - h) * (1 - smooth(9, 16, dw))); _c.lerp(C.yard, Math.min(1, wy * 1.15)); }   // (over 1: the forecourt of a row of buildings, hard ground and not earth: the shader reads the excess)   // elsewhere: a yard (see histW)
         }
         if (gtT) { const m = gtT(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
         if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[j * n + i] < 0.3) {
           if (rdf) _c.lerp(C.shoulder, (1 - smooth(4.5, 10, roadAt(rdf, x, z))) * (1 - smooth(0.1, 0.35, slope)) * 0.55);   // worn hard shoulder beside the asphalt, on flat ground only
-          outskirtsGrade(_c, (1 - histW(x, z)) * (x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)) * (1 - yar[j * n + i]));   // half as much in the built-up tiles (their yards and open lots were the same pale tan), none in the villa quarters of Mondello
+          outskirtsGrade(_c, (1 - histW(x, z)) * (x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)) * (1 - Math.min(1, yar[j * n + i])));   // half as much in the built-up tiles (their yards and open lots were the same pale tan), none in the villa quarters of Mondello
         }
         col[k] = _c.r; col[k + 1] = _c.g; col[k + 2] = _c.b;
         const q = (j * n + i) * 2; uv[q] = x * UVS; uv[q + 1] = z * UVS;

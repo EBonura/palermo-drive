@@ -146,3 +146,11 @@ red tile roofs (multiplier 1.6), no shops. **(est.)**
 - `window.__bld` / `console` print per-style counts for the centro build; `tools/district-view.html` prints them per tile set.
 - Triangle budget: about the same as before (9 tiles around Via Liberta 491k before, 524k now; 9 tiles in the centro 866k before, 861k now).
   The atlas grew by 30 layers of 256 x 256 (about 10 MB of texture with mips).
+
+### Ground floors, kerb posts and forecourts of the outskirts (12 December 2026)
+Matched against Mapillary street photos taken at the same spot and heading (Brancaccio, Borgo Nuovo, Noce, Sperone). Zones flagged `sub` in `src/city/districts.js`
+(noce, zisa, oreto, brancaccio, corsoMille, cep, cruillas, uditore, rigano, periph, tn) take the `g_sub` ground floors on their side and minor streets: galvanised roller
+shutters with spray tags, an air conditioner or a meter box over them, the aluminium door of the stair, a ground-floor flat behind a grate, a shutter half up on a shop
+(one layer group, the shader picks one per bay; shops stay on the main streets). Their bollards are the red and white posts of the photos, and the ground within 9 to 16 m
+of a row of buildings is worn tarmac, not bare earth (aYard over 1, `src/city/world.js`). Measured at 4x CPU slowdown at Brancaccio and Noce: fewer triangles and draw
+calls than before (the shutter bays merge into longer strips), frame time unchanged.
