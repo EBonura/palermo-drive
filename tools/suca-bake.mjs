@@ -48,7 +48,7 @@ const DRIVABLE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'r
 const KEEPOUT = [[17, 0, 45], [82, 69, 55], [-456, 151, 75], [-478, 124, 60], [-358, -491, 80], [-700, 502, 95], [-752, 396, 50], [141, 108, 40], [118, 27, 45], [157, 12, 45]];
 // popularity of a district: 3 centro, Borgo Vecchio, ZEN; 2 busy quarters; 0 empty country; everything else 1. Per tile: weight of its share, first minimum spacing (m)
 const TIER = { old: 3, alberg: 3, kalsa: 3, corso: 3, roma: 3, politeama: 3, centro: 3, borgoV: 3, zen: 3, rural: 0, favorita: 0,
-  noce: 2, zisa: 2, stazione: 2, cep: 2, viaLib: 2, sacco: 2, avenue: 2, resut: 2, cruillas: 2, calat: 2, oreto: 2, brancaccio: 2, corsoMille: 2 };
+  noce: 2, zisa: 2, stazione: 2, cep: 2, viaLib: 2, sacco: 2, avenue: 2, resut: 2, cruillas: 2, calat: 2, oreto: 2, brancaccio: 2, corsoMille: 2, sperone: 2 };
 const QUOTA = [1, 4, 9, 18], SPACE = [260, 170, 110, 70];
 
 const M = JSON.parse(fs.readFileSync(path.join(ROOT, 'world/manifest.json'), 'utf8'));

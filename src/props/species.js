@@ -34,7 +34,7 @@ const MIX = {
   orchard: { citrus: 78, olive: 8, carob: 6, ficus: 3, plane: 2, oleander: 3 },                                          // OSM orchards on the low land: the Conca d'Oro groves
   orchardHill: { olive: 50, carob: 24, aleppo: 10, holm: 8, citrus: 8 },
 };
-const OLD_AV = new Set(['calat', 'corsoMille', 'sacco', 'resut', 'fiera', 'zisa', 'noce', 'oreto', 'brancaccio', 'brin', 'politeama']);
+const OLD_AV = new Set(['calat', 'corsoMille', 'sperone', 'sacco', 'resut', 'fiera', 'zisa', 'noce', 'oreto', 'brancaccio', 'brin', 'politeama']);
 const CENTRO = new Set(['old', 'alberg', 'kalsa', 'roma', 'corso', 'centro', 'borgoV', 'stazione', 'porto']);
 const SUBURB = new Set(['zen', 'cep', 'cruillas', 'uditore', 'rigano', 'periph', 'tn', 'sferra', 'acquasanta', 'arenella']);
 

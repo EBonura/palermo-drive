@@ -84,7 +84,10 @@ export const ZONES = {
   // Via Giulio Sarmiento (Street View): 4 to 6 storey cream and ochre blocks with stacked balconies and green rails, 3 storey terracotta-orange rendered houses with tile roofs.
   brancaccio: { plaster: ['#b8c392', '#d8b85e', '#e0aa78', '#cfa86e', '#ece2c8', '#dba698', '#cdd3a6', '#e6d8a6', '#f0ead8', '#d89c70'], stone: ['#a98f68'], pStone: 0, grime: 0.5, elig: true, sub: true, mid: true, bands: 0.4, estate: 1,
     w: { res: .46, pw: .06, blk: .2, pal: .2, ind: .05, fish: .03 }, fl: [[2, 2], [3, 3], [4, 3], [5, 2], [6, .7]], fh: 3.2, roof: 0.5 },
-  corsoMille: { plaster: ['#dea894', '#e0b49c', '#e4cc9a', '#d0a48a', '#e2c690', '#d6cdb6', '#e8d8b0', '#cfa08c', '#ecdcbc', '#d8b87c'], stone: ['#a98f68'], pStone: 0, grime: 0.55, elig: true, sub: true, mid: true, bands: 0.4, redRail: 1, estate: 1,
+  corsoMille: { plaster: ['#dea894', '#e0b49c', '#e4cc9a', '#d0a48a', '#e2c690', '#d6cdb6', '#e8d8b0', '#cfa08c', '#ecdcbc', '#d8b87c'], stone: ['#a98f68'], pStone: 0, grime: 0.55, elig: true, sub: true, mid: true,
+    w: { n19: .28, res: .32, pw: .05, blk: .16, ind: .08, pal: .1 }, fl: [[2, 1], [3, 3], [4, 3.5], [5, 2.5], [6, 1]], fh: 3.6, roof: 0.3 },
+  // The Sperone housing estate (x 3000-4300, z 1700-2500): the corsoMille blocks with the estate fields (Mapillary, Via Sperone side streets)
+  sperone: { plaster: ['#dea894', '#e0b49c', '#e4cc9a', '#d0a48a', '#e2c690', '#d6cdb6', '#e8d8b0', '#cfa08c', '#ecdcbc', '#d8b87c'], stone: ['#a98f68'], pStone: 0, grime: 0.55, elig: true, sub: true, mid: true, bands: 0.4, redRail: 1, estate: 1,
     w: { n19: .28, res: .32, pw: .05, blk: .16, ind: .08, pal: .1 }, fl: [[2, 1], [3, 3], [4, 3.5], [5, 2.5], [6, 1]], fh: 3.6, roof: 0.3 },
 
   // Via Messina Marine (Street View): 3 to 5 storey orange, ochre and cream blocks and houses along the coast road, iron fences and railings, garages below.
@@ -199,7 +202,7 @@ export const ZONES = {
     w: { pal: .32, res: .34, pw: .06, blk: .14, fish: .1, n19: .04 }, fl: [[1, 1], [2, 3], [3, 3], [4, 2], [5, 1], [6, .4]], fh: 3.2, roof: 0.7,
     // storeys of the lidar-measured buildings of this zone by footprint class (tools/district-calibrate.mjs): the unmeasured rest follows the same distribution
     flA: [[[1, 63], [2, 21], [3, 10], [4, 2], [8, 1]], [[1, 41], [2, 38], [3, 13], [4, 2], [5, 1], [8, 3]], [[1, 40], [2, 26], [3, 13], [4, 5], [5, 2], [6, 3], [7, 2], [8, 9]]] },
-  rural: { plaster: ['#e0d4b4', '#d8c8a8', '#e8e2d2', '#d2bda0', '#ece6d6', '#cdc6b2'], stone: ['#bba07a'], pStone: 0.1, grime: 0.4, elig: true, bands: 0.4, redRail: 1, estate: 1,
+  rural: { plaster: ['#e0d4b4', '#d8c8a8', '#e8e2d2', '#d2bda0', '#ece6d6', '#cdc6b2'], stone: ['#bba07a'], pStone: 0.1, grime: 0.4, elig: true,
     w: { res: .5, fish: .5 }, fl: [[1, 3], [2, 3], [3, 1]], fh: 3.0, roof: 1.2,
     flA: [[[1, 62], [2, 21], [3, 10], [4, 5], [5, 2]], [[1, 45], [2, 30], [3, 16], [4, 6], [5, 1]], [[1, 32], [2, 29], [3, 25], [4, 5], [5, 2], [6, 2], [7, 3], [8, 3]]] },
   // La Favorita: country villas of the Bourbon park, ochre and pink plaster, red tile roofs.
@@ -230,6 +233,7 @@ const SEEDS_LL = [
   ['stazione', 38.1103, 13.3669, 450], ['stazione', 38.1070, 13.3640, 350],
   ['oreto', 38.1020, 13.3715, 500], ['oreto', 38.0985, 13.3700, 500], ['oreto', 38.1040, 13.3600, 400],
   ['brancaccio', 38.0980, 13.3810, 600], ['brancaccio', 38.0930, 13.3830, 600], ['brancaccio', 38.0960, 13.3900, 500],
+  ['sperone', 38.0963, 13.3989, 450], ['sperone', 38.0963, 13.4029, 450], ['sperone', 38.0967, 13.4069, 450],
   ['corsoMille', 38.1017, 13.3860, 500], ['corsoMille', 38.0880, 13.3990, 600], ['corsoMille', 38.0990, 13.3930, 400],
   ['brin', 38.1030, 13.3785, 450], ['brin', 38.0976, 13.3784, 350],
   // the port and the shipyards
@@ -276,7 +280,7 @@ const STREET_ZONES = [
   [/Strasburgo|^Via Notarbartolo|^Viale Lazio$|^Viale Campania$|^Viale Francia$|^Viale del Fante|^Viale Regione Siciliana|^Viale Leonardo da Vinci/, 'avenue', 18],
   [/^Via Principe di Paternò|^Via Duca della Verdura|^Via Sciuti|^Via Marchese di Villabianca|^Via Empedocle Restivo/, 'sacco', 16],
   [/^Corso Calatafimi$|^Corso Tukory$|^Corso Pisani$/, 'calat', 20],
-  [/^Corso dei Mille$/, 'corsoMille', 22],
+  [/^Corso dei Mille$/, 'corsoMille', 22, 'sperone'],   // 4th entry: where Corso dei Mille runs through the Sperone estate (a seed within half its reach) it is the estate's zone
   [/^Via Oreto$/, 'oreto', 18, 'stazione'],   // a 4th entry: a seed of that zone within half its reach wins (Via Oreto starts at the station, among 19th c. palazzi)
   [/^Via Messina Marine$/, 'marine', 24],
 ];

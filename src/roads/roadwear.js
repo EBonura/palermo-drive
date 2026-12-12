@@ -56,7 +56,7 @@ const DENS = {
 const FAST = 0.12;   // wear multiplier on the fast roads: kept up, nearly clean
 const MARKETS = [[-60, 410, 110], [260, -220, 110], [-390, -245, 90]];   // Ballaro, Vucciria, Capo
 // how much the district neglects its asphalt (multiplies every density); anything not listed is 1
-const ZW = { brancaccio: 1.65, zen: 1.7, borgoV: 1.5, alberg: 1.5, kalsa: 1.2, oreto: 1.25, corsoMille: 1.2, zisa: 1.15, cep: 1.2, noce: 1.1,
+const ZW = { brancaccio: 1.65, zen: 1.7, borgoV: 1.5, alberg: 1.5, kalsa: 1.2, oreto: 1.25, corsoMille: 1.2, sperone: 1.2, zisa: 1.15, cep: 1.2, noce: 1.1,
   viaLib: 0.4, politeama: 0.7, sacco: 0.8, mondello: 0.7, lido: 0.7, valdesi: 0.75, favorita: 0.8 };
 
 // ---------- mesh builder: indexed, vertex coloured, optional alpha ----------
