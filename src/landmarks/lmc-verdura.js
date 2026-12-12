@@ -11,7 +11,7 @@
 // OpenStreetMap has the lot (w1185732584) but not the theatre, and its footprint of the pavilion (w243098992) is turned a quarter: the orthophoto is followed.
 // Not modelled, no photo good enough: the summer roof over the stage (it is put up for some seasons only), the back of the pavilion, the tiled wall by the pond.
 import * as THREE from 'three';
-import { PI, bx, box, begin, end, defMat, part, cyl, lathe, sphere, panel, mul, tr, frame, groundY, initShared, noiseDots, streaks, palm, RNG } from './lmc-kit.js';
+import { PI, bx, box, begin, end, defMat, part, cyl, lathe, sphere, panel, mul, tr, frame, groundY, initShared, noiseDots, streaks, palm, cypress, RNG } from './lmc-kit.js';
 import { TREE_CLEAR, WEED_CLEAR } from '../props/tree-clear.js';
 import { FP2 } from './landmarks-city-data2.js';
 
@@ -56,10 +56,6 @@ function mats() {
     spiral(-1.2, 10.5, 0.8, 'rgba(56,28,16,0.7)', 5); spiral(-1.2, 10.5, 0.7, 'rgba(236,180,150,0.4)', 2);
     g.strokeStyle = 'rgba(56,28,16,0.55)'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(-0.5), Y(10.75)); g.quadraticCurveTo(X(0.8), Y(10.7), X(1.45), Y(12.1)); g.stroke();   // the sweep up to the scroll
     streaks(g, w, h, 26, 4112, 0.16, 120);
-  });
-  defMat('tvCyp', 64, 128, [3, 6], (g, w, h) => {   // cypress foliage
-    g.fillStyle = '#3c5a3c'; g.fillRect(0, 0, w, h); const r = RNG(4121);
-    for (let i = 0; i < 520; i++) { g.fillStyle = ['rgba(22,40,26,0.5)', 'rgba(92,128,74,0.45)', 'rgba(48,78,50,0.5)'][i % 3]; const x = r() * w, y = r() * h; g.fillRect(x, y, 1.5 + r() * 2, 4 + r() * 9); }
   });
   defMat('tvHedge', 64, 64, [2, 2], (g, w, h) => { g.fillStyle = '#4f7a3c'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 500, 3, 4131, ['rgba(26,56,24,0.45)', 'rgba(130,170,84,0.4)', 'rgba(60,100,48,0.4)']); });
   defMat('tvSeats', 128, 64, [1, 1], (g, w, h) => {   // four seats, 2 m x 0.9 m: the backs above, the folded seats and legs below
@@ -115,10 +111,10 @@ function tower(M) {
   for (const px of [-1.1, 0, 1.1]) box('flat', 0.55, 0.45, 0.3, { M, p: [px, 14.5, -1.45], c: '#3a3d42', noao: true });   // the lamps, turned to the stage
 }
 
-function cypress(x, z, h, r, rnd) {
-  const p = W(x, z), M = frame(p[0], groundY(p[0], p[1]), p[1], 0, 1), c = `hsl(${105 + rnd() * 20},${10 + rnd() * 10}%,${78 + rnd() * 20}%)`, ry = rnd() * 6;
-  cyl('flat', 0.26, 0.34, 2.0, 5, { M, c: '#5b4a3a', open: true });
-  lathe('tvCyp', [[0.4 * r, 1.3], [0.9 * r, 0.14 * h], [r, 0.38 * h], [0.95 * r, 0.62 * h], [0.74 * r, 0.82 * h], [0.4 * r, 0.95 * h], [0.03, h]], 6, { M, ry, rz: (rnd() - 0.5) * 0.04, c, noao: true });
+// a cypress of the theatre: one of the tile's trees (src/landmarks/lmc-kit.js cypress), in the theatre's frame
+function cypressAt(x, z, h, r, rnd) {
+  const p = W(x, z), c = new THREE.Color(`hsl(${105 + rnd() * 20},${10 + rnd() * 10}%,${78 + rnd() * 20}%)`), ry = rnd() * 6; rnd();
+  cypress(p[0], groundY(p[0], p[1]), p[1], h, r, ry, c);
 }
 
 // ====================================================================================================
@@ -170,10 +166,10 @@ function buildTeatro() {
   for (const [x, z] of TOWERS) { const p = W(x, z); tower(frame(p[0], groundY(p[0], p[1]), p[1], AX[0], AX[1])); }
   // the cypresses: a wall of them behind the stage and down both sides
   const rnd = RNG(4177);
-  for (let x = -21; x <= 21; x += 6) cypress(x + (rnd() - 0.5) * 1.6, -27 + (rnd() - 0.5) * 2.5, 15 + rnd() * 5, 2.6 + rnd() * 0.8, rnd);
+  for (let x = -21; x <= 21; x += 6) cypressAt(x + (rnd() - 0.5) * 1.6, -27 + (rnd() - 0.5) * 2.5, 15 + rnd() * 5, 2.6 + rnd() * 0.8, rnd);
   for (const sg of [-1, 1]) {
-    for (let z = -20; z <= -1; z += 6.2) cypress(sg * (18.5 + rnd() * 2.5), z + (rnd() - 0.5) * 2, 15 + rnd() * 5, 2.6 + rnd() * 0.8, rnd);
-    for (let z = 17; z <= 50; z += 6.5) cypress(sg > 0 ? 21 + rnd() * 2.5 : -27 - rnd() * 2.5, z + (rnd() - 0.5) * 2, 14 + rnd() * 5, 2.5 + rnd() * 0.8, rnd);
+    for (let z = -20; z <= -1; z += 6.2) cypressAt(sg * (18.5 + rnd() * 2.5), z + (rnd() - 0.5) * 2, 15 + rnd() * 5, 2.6 + rnd() * 0.8, rnd);
+    for (let z = 17; z <= 50; z += 6.5) cypressAt(sg > 0 ? 21 + rnd() * 2.5 : -27 - rnd() * 2.5, z + (rnd() - 0.5) * 2, 14 + rnd() * 5, 2.5 + rnd() * 0.8, rnd);
   }
   return end('Teatro di Verdura');
 }

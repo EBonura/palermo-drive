@@ -86,6 +86,7 @@ export function end(name) {
   for (const m of dets) { m.userData.lmDet = true; m.visible = false; g.add(m); }   // (after the base ones: src/player/camera-clear.js looks at the first child)
   g.userData.tris = Math.round(TRIS);
   if (PALMS.length) { g.userData.palms = PALMS; PALMS = []; }
+  if (TREES.length) { g.userData.trees = TREES; TREES = []; }
   BINS = {};
   return g;
 }
@@ -455,4 +456,8 @@ export function horse(M, s = 1, o = {}) {
 // plants it with the species shapes and the three levels of every other tree (src/city/world.js, src/props/props.js).
 let PALMS = [];
 export function palm(x, y, z, h = 9, o = {}) { PALMS.push(x, y, z, h, o.r || 0); }
+// A cypress in a landmark goes the same way: a row of the tile's trees (userData.trees, nine numbers as t.woodTrees: species, x, y, z, yaw, scale, tint r, g, b), so it has the three levels,
+// the culling, the shadow and the trunk to bump into of every other tree. h: its height in metres, r: the crown's radius (the slim shape under 2.95 m at 17 m of height, the broad one over), c: a THREE.Color tint
+let TREES = [];
+export function cypress(x, y, z, h = 17, r = 2.6, yaw = 0, c = null) { const k = h / 17; TREES.push(r / k < 2.95 ? 8 : 9, x, y, z, yaw, k, c ? c.r : 1, c ? c.g : 1, c ? c.b : 1); }
 export function ensureTrunk() { defMat('trunk', 32, 32, [1.2, 1.2], (g, w, h) => { g.fillStyle = '#7a6448'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,30,20,.5)'; for (let y = 0; y < h; y += 5) g.fillRect(0, y, w, 1.5); }); }

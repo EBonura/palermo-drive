@@ -477,6 +477,23 @@ const BUILD = {
   },
   plane_bare_b() { return this.plane_bare(1); },
   aleppo_lo() { return this.aleppo(1); },
+  // Cupressus sempervirens, the columnar cypress of the villas and theatres (the Teatro di Verdura, src/landmarks/lmc-verdura.js): a short trunk and one dense dark column, 17 m tall,
+  // 5.2 m across (v: the broader one, 6.6 m). Solid, no leaf cards: six sides near, five and four far
+  cypress(v = 0) {
+    const m = new Mini(), H = 17, R = v ? 3.3 : 2.6, seg = LO === 2 ? 4 : LO ? 5 : 6, r = rnd(61 + v), cols = ['#28482b', '#254329', '#2c4e2f'].map(C);
+    m.tube([[0, 0, 0], [0, 2.0, 0]], [0.34, 0.26], 5, C('#5b4a3a'), { seed: 5, keep: 1 });
+    const prof = [[0.4 * R, 1.3], [0.9 * R, 0.14 * H], [R, 0.38 * H], [0.95 * R, 0.62 * H], [0.74 * R, 0.82 * H], [0.4 * R, 0.95 * H], [0.03, H]];
+    const ring = (i) => { const out = []; for (let k = 0; k < seg; k++) { const th = TAU * k / seg; out.push([Math.cos(th) * prof[i][0], prof[i][1], Math.sin(th) * prof[i][0]]); } return out; };
+    for (let i = 0; i < prof.length - 1; i++) {
+      const A = ring(i), B = ring(i + 1);
+      for (let k = 0; k < seg; k++) {
+        const j = (k + 1) % seg, mid = [(A[k][0] + A[j][0]) / 2, 0, (A[k][2] + A[j][2]) / 2], out = norm([mid[0], 0.25 * Math.hypot(mid[0], mid[2]), mid[2]]), col = cols[(r() * cols.length) | 0], kk = 0.96 + r() * 0.08;
+        m.tri(A[k], B[k], B[j], col, kk, out, 0.9).tri(A[k], B[j], A[j], col, kk, out, 0.9);
+      }
+    }
+    return m.geo();
+  },
+  cypress_b() { return this.cypress(1); },
   // the cheap shapes the woods of the tiles are planted with (src/city/world.js): a trunk and three solid lobes, 90 to 120 triangles
   stone_lo() {
     const m = new Mini(), bark = C('#665040'), bark2 = C('#4b392e');
