@@ -1,0 +1,91 @@
+// Shared railway drawing for the landmark lanes (centro-nord: the Palermo-Trapani line; sud: the Brancaccio and Guadagna yards). The tiles carry no railway, so tracks (OSM polylines, flat [x, z, ...]
+// in game metres) are laid on the ground as a ballast strip with sleepers and two rails painted on it, 3.4 m wide, one strip per track, so a double track reads as four rails. Pieces are at most
+// 15 m long and are grouped in 250 m cells, one landmark per cell. Three more things come with it:
+//   * trees, bushes and weeds keep off a corridor along every track (circles in TREE_CLEAR and WEED_CLEAR, src/props/tree-clear.js);
+//   * contact-line masts (a pole and a cantilever arm, 24 triangles) every 50 m on the open side of the longer tracks, only where the caller says the line is electrified (`masts`);
+//   * `cuts` [x, z, r]: where a road or path runs in a cutting under the track the strip stops, r metres each side of the point.
+// Ballast colour: grey-brown, darker than fresh concrete (Mapillary 2832122597002482, the San Lorenzo Colli crossing; Esri aerial of La Malfa and of the Brancaccio yard).
+import * as THREE from 'three';
+import { defMat, part, groundY, initShared, begin, end, RNG } from './lmc-kit.js';
+import { TREE_CLEAR, WEED_CLEAR } from '../props/tree-clear.js';
+
+const STEP = 15, CELL = 250, W = 3.4, CLEAR_R = 6.5, CLEAR_GRID = 8;
+let READY = false;
+function mats() {
+  if (READY) return; READY = true; initShared();
+  const r = RNG(9811);
+  defMat('railStrip', 128, 96, [W, 3], (g, w, h) => {   // 37.6 px per metre across, 32 along; canvas y runs along the track
+    g.clearRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) {   // ballast: a ragged edge on each side, brown-grey with stones
+      const a = 3 + ((y * 37) % 11) * 1.0, b = w - 3 - ((y * 53) % 9) * 1.0;
+      g.fillStyle = y % 5 < 2 ? '#857f72' : '#797367'; g.fillRect(a, y, b - a, 1);
+    }
+    for (let i = 0; i < 900; i++) { g.fillStyle = r() < 0.5 ? 'rgba(170,163,148,0.5)' : 'rgba(40,36,30,0.5)'; g.fillRect(6 + r() * (w - 12), r() * h, 1 + r() * 2, 1 + r() * 2); }
+    for (let k = 0; k < 5; k++) { const y = k * 19.2 + 4;   // a dark concrete sleeper every 0.6 m, 2.6 m long (98 px) and 0.26 m wide
+      g.fillStyle = '#58544c'; g.fillRect(15, y, 98, 8); g.fillStyle = 'rgba(20,18,14,0.4)'; g.fillRect(15, y + 7, 98, 1); }
+    for (const x of [64 - 27, 64 + 27]) { g.fillStyle = '#34312e'; g.fillRect(x - 1.5, 0, 3, h); g.fillStyle = '#8f8c84'; g.fillRect(x - 0.5, 0, 1, h); }   // two rails, 1.435 m apart
+  }, { alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, noShadow: true, side: THREE.DoubleSide });
+  defMat('railMast', 16, 16, [1, 1], (g, w, h) => { g.fillStyle = '#5d6064'; g.fillRect(0, 0, w, h); });
+}
+
+// pl: polylines; opts { name, masts: bool, cuts: [[x, z, r]], mastEvery: 50, mastMin: 120 (a track shorter than this gets no masts) }. Returns landmark entries.
+export function railLandmarks(pl, o = {}) {
+  const cells = new Map(), masts = new Map(), cuts = o.cuts || [], every = o.mastEvery || 50;
+  const cell = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+  const cut = (x, z) => cuts.some(c => Math.hypot(x - c[0], z - c[1]) < c[2]);
+  const near = cuts.length ? (x, z) => cuts.some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + 20) : () => false;
+  const clearSeen = new Set();
+  const dist = (x, z, skip) => { let best = 1e9; pl.forEach((q, qi) => { if (qi === skip) return; for (let i = 0; i + 3 < q.length; i += 2) { const dx = q[i + 2] - q[i], dz = q[i + 3] - q[i + 1], t = Math.max(0, Math.min(1, ((x - q[i]) * dx + (z - q[i + 1]) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(x - q[i] - dx * t, z - q[i + 1] - dz * t)); } }); return best; };
+  pl.forEach((p, wi) => {
+    let along = 0, total = 0, nextMast = 20 + (wi % 5) * 7;
+    for (let i = 0; i + 3 < p.length; i += 2) total += Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (L || 1), uz = (bz - az) / (L || 1);
+      const n = Math.max(1, Math.ceil(L / (near(ax, az) || near(bx, bz) ? 3 : STEP)));
+      for (let k = 0; k < n; k++) {
+        const x0 = ax + (bx - ax) * k / n, z0 = az + (bz - az) * k / n, x1 = ax + (bx - ax) * (k + 1) / n, z1 = az + (bz - az) * (k + 1) / n;
+        if (!cut((x0 + x1) / 2, (z0 + z1) / 2)) { const key = cell((x0 + x1) / 2, (z0 + z1) / 2); let a = cells.get(key); if (!a) cells.set(key, a = []); a.push([x0, z0, x1, z1, wi, (along + L * k / n) / 3]); }
+      }
+      for (let t = 0; t < L; t += 4) {   // keep the trees off a corridor, one circle per 8 m cell
+        const x = ax + ux * t, z = az + uz * t, key = Math.round(x / CLEAR_GRID) + ',' + Math.round(z / CLEAR_GRID);
+        if (!clearSeen.has(key)) { clearSeen.add(key); TREE_CLEAR.push([x, z, CLEAR_R]); WEED_CLEAR.push([x, z, CLEAR_R]); }
+      }
+      if (o.masts && total >= (o.mastMin || 120)) {
+        while (nextMast < along + L) {
+          const t = nextMast - along, x = ax + ux * t, z = az + uz * t, nx = -uz, nz = ux;
+          // the open side: the one with no other track within 5.5 m of the mast foot (so on a double track the masts stand outside, in a yard only at its edge)
+          let side = 0;
+          for (const s of [1, -1]) if (dist(x + nx * 2.7 * s, z + nz * 2.7 * s, wi) > 5.5 && !cut(x, z)) { side = s; break; }
+          if (side) { const key = cell(x, z); let a = masts.get(key); if (!a) masts.set(key, a = []); a.push([x + nx * 2.7 * side, z + nz * 2.7 * side, -side, nx, nz]); }
+          nextMast += every;
+        }
+      }
+      along += L;
+    }
+  });
+  const build = key => {
+    mats();
+    const pcs = cells.get(key) || [], ms = masts.get(key) || [], pos = [], uv = [], nor = [];
+    const all = [...pcs.map(q => groundY(q[0], q[1])), ...ms.map(m => groundY(m[0], m[1]))];
+    begin(Math.min(...all) - 1);
+    for (const [x0, z0, x1, z1, wi, v0] of pcs) {
+      const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, nx = -uz * W / 2, nz = ux * W / 2, e = 0.25;   // a quarter metre of overlap hides the gap at a bend
+      const ax = x0 - ux * e, az = z0 - uz * e, bx = x1 + ux * e, bz = z1 + uz * e, eps = 0.07 + (wi % 7) * 0.004, v1 = v0 + (L + 2 * e) / 3;
+      const c = [[ax + nx, az + nz, 0, v0 - e / 3], [ax - nx, az - nz, 1, v0 - e / 3], [bx - nx, bz - nz, 1, v1 - e / 3], [bx + nx, bz + nz, 0, v1 - e / 3]];
+      for (const i of [0, 2, 1, 0, 3, 2]) { const q = c[i]; pos.push(q[0], groundY(q[0], q[1]) + eps, q[1]); uv.push(q[2], q[3]); nor.push(0, 1, 0); }   // wound upwards, so the double-sided lighting takes the up normal
+    }
+    if (pos.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      part('railStrip', g, { uv: 'keep', noao: true });
+    }
+    for (const [x, z, s, nx, nz] of ms) {   // a pole 6 m high and a 2.6 m arm reaching over the track
+      const y = groundY(x, z), ry = Math.atan2(-nz, nx) ;
+      part('railMast', new THREE.BoxGeometry(0.28, 6.2, 0.28), { p: [x, y + 3.1, z], noao: true });
+      part('railMast', new THREE.BoxGeometry(2.7, 0.16, 0.16), { p: [x + nx * s * 1.2, y + 5.9, z + nz * s * 1.2], ry, noao: true });
+    }
+    return end((o.name || 'Binari') + ' ' + key);
+  };
+  const keys = new Set([...cells.keys(), ...masts.keys()]);
+  return [...keys].map(key => { const [i, j] = key.split(',').map(Number); return { name: (o.name || 'Binari') + ', riquadro ' + key, x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, radius: 180, skipIds: [], build: () => build(key) }; });
+}

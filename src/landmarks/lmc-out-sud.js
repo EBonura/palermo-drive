@@ -24,6 +24,7 @@ import '../buildings/out-sud-specs.js';   // (colours read off street photos, ad
 import * as THREE from 'three';
 import { PI, panel, prism, defMat, frame, groundY, initShared, begin, end, part, RNG } from './lmc-kit.js';
 import { RAILS } from './rail-sud-data.js';
+import { railLandmarks } from './rail-strip.js';
 
 // footprint traced on the Esri aerial (OSM has no outline for it): the east wall runs from the south-east corner (126.5, 1199.6) up the street to the north corner (116.5, 1182); set back 2 m from the aerial roof edge because the photos show a fenced ramp in front of the wall
 const NC = [116.5, 1182], SE = [126.5, 1199.6], FP = [NC, SE, [106, 1199.6], [106, 1194]];
@@ -138,55 +139,8 @@ function buildDIY() {
   return end('Magazzino del bricolage, Viale Regione Siciliana');
 }
 
-// 4. the yards: a flat ballast strip with sleepers and rails painted on it (3 m of track per tile, 4.2 m wide, ragged edges cut out by alpha), pieces of at most 15 m laid on the ground
-const RAIL_STEP = 15, RAIL_CELL = 250, RAIL_W = 4.2;
-function railMat() {
-  mats();
-  defMat('soRail', 128, 96, [RAIL_W, 3], (g, w, h) => {   // 32 px per metre both ways; canvas y runs along the track
-    g.clearRect(0, 0, w, h);
-    for (let y = 0; y < h; y++) {   // ballast: a ragged edge on each side, mid grey-brown with stones
-      const a = 4 + ((y * 37) % 11) * 1.3, b = w - 4 - ((y * 53) % 9) * 1.3;
-      g.fillStyle = y % 5 < 2 ? '#b3ad9f' : '#a8a294'; g.fillRect(a, y, b - a, 1);
-    }
-    for (let i = 0; i < 900; i++) { g.fillStyle = R() < 0.5 ? 'rgba(200,196,184,0.5)' : 'rgba(60,56,48,0.5)'; g.fillRect(8 + R() * (w - 16), R() * h, 1 + R() * 2, 1 + R() * 2); }
-    for (let k = 0; k < 5; k++) { const y = k * 19.2 + 4;   // a concrete sleeper every 0.6 m, 2.6 m long (84 px) and 0.26 m wide
-      g.fillStyle = '#c4c0b6'; g.fillRect(22, y, 84, 8); g.fillStyle = 'rgba(40,36,30,0.35)'; g.fillRect(22, y + 7, 84, 1); }
-    for (const x of [64 - 23, 64 + 23]) { g.fillStyle = '#6a6761'; g.fillRect(x - 1.5, 0, 3, h); g.fillStyle = '#c9c6be'; g.fillRect(x - 0.5, 0, 1, h); }   // two rails, 1.435 m apart
-    g.fillStyle = 'rgba(120,70,40,0.18)'; g.fillRect(64 - 23 - 2, 0, 5, h); g.fillRect(64 + 23 - 2, 0, 5, h);   // rust on the ballast beside them
-  }, { alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, noShadow: true, side: THREE.DoubleSide });
-}
-const RAIL_CELLS = new Map();
-(function () {
-  RAILS.forEach((pl, wi) => {
-    let along = 0;
-    for (let i = 0; i + 3 < pl.length; i += 2) {
-      const ax = pl[i], az = pl[i + 1], bx = pl[i + 2], bz = pl[i + 3], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / RAIL_STEP));
-      for (let k = 0; k < n; k++) {
-        const x0 = ax + (bx - ax) * k / n, z0 = az + (bz - az) * k / n, x1 = ax + (bx - ax) * (k + 1) / n, z1 = az + (bz - az) * (k + 1) / n;
-        const key = Math.floor((x0 + x1) / 2 / RAIL_CELL) + ',' + Math.floor((z0 + z1) / 2 / RAIL_CELL);
-        let a = RAIL_CELLS.get(key); if (!a) RAIL_CELLS.set(key, a = []);
-        a.push([x0, z0, x1, z1, wi, (along + L * k / n) / 3]);
-      }
-      along += L;
-    }
-  });
-})();
-function buildRails(key) {
-  railMat();
-  const pcs = RAIL_CELLS.get(key), pos = [], uv = [], nor = [];
-  begin(Math.min(...pcs.map(q => groundY(q[0], q[1]))) - 1);
-  for (const [x0, z0, x1, z1, wi, v0] of pcs) {
-    const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, nx = -uz * RAIL_W / 2, nz = ux * RAIL_W / 2, e = 0.25;   // a quarter metre of overlap hides the gap at a bend
-    const ax = x0 - ux * e, az = z0 - uz * e, bx = x1 + ux * e, bz = z1 + uz * e, eps = 0.07 + (wi % 7) * 0.004, v1 = v0 + (L + 2 * e) / 3;
-    const c = [[ax + nx, az + nz, 0, v0 - e / 3], [ax - nx, az - nz, 1, v0 - e / 3], [bx - nx, bz - nz, 1, v1 - e / 3], [bx + nx, bz + nz, 0, v1 - e / 3]];
-    for (const i of [0, 1, 2, 0, 2, 3]) { const q = c[i]; pos.push(q[0], groundY(q[0], q[1]) + eps, q[1]); uv.push(q[2], q[3]); nor.push(0, 1, 0); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  part('soRail', g, { uv: 'keep', noao: true });
-  return end('Binari ' + key);
-}
-const RAIL_LM = [...RAIL_CELLS.keys()].map(key => { const [i, j] = key.split(',').map(Number); return { name: 'Binari, riquadro ' + key, x: (i + 0.5) * RAIL_CELL, z: (j + 0.5) * RAIL_CELL, radius: 180, skipIds: [], build: () => buildRails(key) }; });
+// 4. the yards: drawn by the shared strip builder (src/landmarks/rail-strip.js). The Brancaccio yard has contact-line masts in the Mapillary photos (Via Pecoraino 78179965, 48518393), so its long tracks get masts.
+const RAIL_LM = railLandmarks(RAILS, { name: 'Binari', masts: true, mastMin: 200 });
 
 export const OUT_SUD = [
   { name: 'Policlinico, edificio Giaccone', x: 116, z: 1191, radius: 22, skipIds: [], build: buildGiaccone },
