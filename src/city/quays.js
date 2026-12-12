@@ -127,7 +127,8 @@ class Bf {
   }
 }
 function rng(seed) { let s = seed | 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const inFreight = (x, z) => x > FREIGHT[0] && x < FREIGHT[2] && z > FREIGHT[1] && z < FREIGHT[3];
+const MARINA = [640, -3330, 1010, -2880];   // the Acquasanta marina (Villa Igiea) lies inside the freight box: the Esri aerial shows pontoons and boats there, no gantry cranes or container stacks
+const inFreight = (x, z) => x > FREIGHT[0] && x < FREIGHT[2] && z > FREIGHT[1] && z < FREIGHT[3] && !(x > MARINA[0] && x < MARINA[2] && z > MARINA[1] && z < MARINA[3]);
 
 export function buildQuayMeshes(key, tile) {
   const t = byTile.get(key); if (!t) return null;
