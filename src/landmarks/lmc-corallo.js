@@ -69,6 +69,7 @@ const ROAD = [-8256,-9392,-8266,-9381,-8274,-9371,-8283,-9357,-8293,-9341,-8300,
 const SCRUB = [[-9048,-9352,-9033,-9362,-9007,-9372,-8981,-9374,-8967,-9371,-8945,-9372,-8934,-9363,-8922,-9344,-8894,-9328,-8886,-9314,-8867,-9312,-8850,-9305,-8839,-9298,-8824,-9288,-8807,-9282,-8786,-9278,-8770,-9273,-8754,-9278,-8735,-9283,-8716,-9287,-8691,-9283,-8674,-9280,-8654,-9276,-8628,-9271,-8613,-9268,-8599,-9267,-8578,-9270,-8556,-9270,-8519,-9264,-8498,-9267,-8478,-9273,-8465,-9282,-8403,-9288,-8374,-9299,-8343,-9324,-8323,-9348,-8310,-9378,-8295,-9403,-8282,-9425,-8259,-9428,-8253,-9455,-8243,-9478,-8251,-9496,-8233,-9524,-8229,-9551,-8210,-9577,-8186,-9562,-8168,-9533,-8156,-9503,-8182,-9508,-8203,-9496,-8209,-9472,-8200,-9455,-8202,-9448,-8247,-9409,-8275,-9381,-8292,-9350,-8311,-9320,-8336,-9295,-8372,-9271,-8415,-9256,-8459,-9248,-8521,-9244,-8636,-9254,-8760,-9261,-8800,-9265,-8828,-9274,-8877,-9291,-8914,-9309,-8954,-9334,-8997,-9358,-9014,-9362], [-8122,-9502,-8136,-9526,-8147,-9544,-8135,-9552,-8151,-9578,-8177,-9562,-8188,-9581,-8174,-9592,-8149,-9602,-8163,-9613,-8163,-9626,-8177,-9648,-8147,-9669,-8110,-9678,-8088,-9668,-8074,-9665,-8062,-9655,-8050,-9652,-8036,-9638,-8024,-9630,-8012,-9618,-8025,-9601,-8040,-9587,-8041,-9577,-8104,-9517], [-8146,-9305,-8146,-9286,-8134,-9270,-8107,-9255,-8100,-9261,-8111,-9283,-8144,-9312,-8160,-9341,-8165,-9364,-8164,-9384,-8161,-9393,-8177,-9380,-8191,-9392,-8207,-9352,-8208,-9329,-8218,-9305,-8202,-9312,-8177,-9320,-8157,-9308]];
 export function makeShore(cfg) {
   const { COAST, ROAD, SCRUB, PROM_IN, PROM_W } = cfg;
+  const CELLS = cfg.cells || 320, S = T / CELLS;   // the rock lattice: CELLS steps a tile (320: 1.56 m; a coarser one, e.g. 160, costs a quarter)
   const RP = pairs(ROAD);
   function roadDist(x, z) { let best = 1e9; for (let i = 0; i < RP.length - 1; i++) { const [ax, az] = RP[i], [bx, bz] = RP[i + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return best; }
   // points every `step` metres along every coastline, with the unit normal of the line there
@@ -120,7 +121,7 @@ export function makeShore(cfg) {
     if (sd < -30 || (cd > 90 && !PB.has(k))) { _v[3] = 0; _v[4] = -99; return _v; }   // far out at sea, or inland and off the promenade's strip: no rock
     const g = groundY(x, z), land = cd > 90 ? g > -1 : sd > 0, d = land ? cd : -cd, dj = _v[4] = cd > 90 ? d : d + 1.5 + (fbm(x / 8, z / 8) - 0.5) * 13 + (vn(x / 2.4, z / 2.4) - 0.5) * 4;
     const R = PB2.has(k) ? roadAt(x, z) : FAR, rd = R[0], side = R[1], over = R[2], prom = side > 0 && land ? (1 - sst(105, 140, rd)) * (1 - sst(0, 30, over)) : 0;   // 1 on the strip between the promenade and the sea
-    const W = 11 + fbm(x / 21 + 5, z / 21) * 13 + cfg.headland(z) + prom * 95, m = W - dj;   // how far inland the bare rock goes (wider on the tip of the headland), and the margin left
+    const W = (11 + fbm(x / 21 + 5, z / 21) * 13) * (cfg.band || 1) + cfg.headland(z) + prom * 95, m = W - dj;   // how far inland the bare rock goes (wider on the tip of the headland), and the margin left
     _v[3] = (dj > -4.5 || (g > -1.4 && d > -26)) && m > 0 && rd > PROM_IN + PROM_W - 2 && !cfg.skipRock(x, z) ? 1 : 0; _v[5] = side > 0 ? rd : 999;
     if (!_v[3]) return _v;
     const P = dj < 0 ? Math.max(-1.9, SEA - 0.15 + dj * 0.6) : SEA + 0.4 + 0.75 * (1 - Math.exp(-dj / 6));   // the shelf's own profile across the waterline: a broken lip, not a ramp
@@ -159,7 +160,7 @@ export function makeShore(cfg) {
           const a = (2 * n + m) * 3, b = (2 * n + m1) * 3; tri(cx, cy, cz, _r[b], _r[b + 1], _r[b + 2], _r[a], _r[a + 1], _r[a + 2]); }
       };
       // the lattice over this tile, worked out only in the buckets near the coast or on the promenade's strip
-      const i0 = ti * 320, j0 = tj * 320, N = 321, X = new Float32Array(N * N), Y = new Float32Array(N * N), Z = new Float32Array(N * N), IN = new Uint8Array(N * N), DJ = new Float32Array(N * N), RD = new Float32Array(N * N);
+      const i0 = ti * CELLS, j0 = tj * CELLS, N = CELLS + 1, X = new Float32Array(N * N), Y = new Float32Array(N * N), Z = new Float32Array(N * N), IN = new Uint8Array(N * N), DJ = new Float32Array(N * N), RD = new Float32Array(N * N);
       for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) { const o = a * N + b; { const k = bk((i0 + a) * S, (j0 + b) * S); if (!CB.has(k) && !PB.has(k)) { IN[o] = 2; continue; } } const v = punto(i0 + a, j0 + b); X[o] = v[0]; Y[o] = v[1]; Z[o] = v[2]; IN[o] = v[3]; DJ[o] = v[4]; RD[o] = v[5]; }
       for (let a = 0; a < N - 1; a++) for (let b = 0; b < N - 1; b++) {
         const p = a * N + b, q = p + 1, r = p + N + 1, s = p + N; if (IN[p] === 2 || IN[q] === 2 || IN[r] === 2 || IN[s] === 2) continue;
