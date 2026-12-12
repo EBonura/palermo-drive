@@ -20,6 +20,7 @@ import path from 'path';
 import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 import { applyDistrictHeights } from '../src/city/districts.js';
+import { roofTiledAt } from '../src/city/roof-want.js';   // the same roof decision as the full-detail buildings
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return [m[1], m[2] ?? true]; }));
@@ -38,6 +39,12 @@ function inPoly(pts, x, z) { // flat [x, z, ...] ring
   return c;
 }
 
+const TERRA = [0xad, 0x6a, 0x50];   // coppi seen from afar (COPPI_HEX in src/city/roof-want.js)
+function tiledFar(b, p, h) {   // will this building be drawn with a tiled roof at full detail?
+  let cx = 0, cz = 0; for (let k = 0; k < p.length; k += 2) { cx += p[k]; cz += p[k + 1]; } cx /= p.length / 2; cz /= p.length / 2;
+  let a = 0; for (let k = 0; k < p.length; k += 2) { const j = (k + 2) % p.length; a += p[k] * p[j + 1] - p[j] * p[k + 1]; }
+  return roofTiledAt(b, Math.abs(a) / 2, h, cx, cz) > 0;
+}
 function bakeTile(d, i0, j0) {
   applyDistrictHeights(d);
   const cov = new Float32Array(N * N), hs = new Float32Array(N * N), cr = new Float32Array(N * N * 3);
@@ -45,7 +52,7 @@ function bakeTile(d, i0, j0) {
   for (const b of d.buildings) {
     const p = b.p; let ax = 1e9, az = 1e9, bx = -1e9, bz = -1e9;
     for (let k = 0; k < p.length; k += 2) { ax = Math.min(ax, p[k]); bx = Math.max(bx, p[k]); az = Math.min(az, p[k + 1]); bz = Math.max(bz, p[k + 1]); }
-    const h = Math.max(3, b.r !== undefined && b.g !== undefined ? b.r - b.g : b.h), col0 = PLASTER[b.c % PLASTER.length], col = b.rc ? col0.map((c, i) => Math.round(0.5 * c + 0.5 * parseInt(b.rc.slice(2 * i, 2 * i + 2), 16))) : col0, v = 0.92 + ((b.c >> 4) % 9) * 0.02;
+    const h = Math.max(3, b.r !== undefined && b.g !== undefined ? b.r - b.g : b.h), col0 = PLASTER[b.c % PLASTER.length], rf = b.rc ? tiledFar(b, p, h) ? TERRA : b.rc.match(/../g).map(q => parseInt(q, 16)) : null, col = rf ? col0.map((c, i) => Math.round(0.5 * c + 0.5 * rf[i])) : col0, v = 0.92 + ((b.c >> 4) % 9) * 0.02;
     for (let sz = Math.floor((az - z0) / step); sz <= Math.floor((bz - z0) / step); sz++) {
       const z = z0 + (sz + 0.5) * step, cz = Math.floor(sz / SUB); if (cz < 0 || cz >= N) continue;
       for (let sx = Math.floor((ax - x0) / step); sx <= Math.floor((bx - x0) / step); sx++) {

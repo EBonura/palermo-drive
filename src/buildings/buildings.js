@@ -19,6 +19,7 @@ import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
 import { KIT_UV } from './clutter-kit.js';
+import { roofWant, OLDZ } from '../city/roof-want.js';   // the roof decision, shared with the low ring and the far city
 import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/buildings/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
 import * as workPool from '../workers/work-pool.js';
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/streetlife/pub-fronts.js) doors: see pubSign below
@@ -272,21 +273,8 @@ const STYLES = {
     ground: [['ruin_wall', 1]] },
 };
 // The old town: which zones, the palette of its plaster (real albedo before the 1.3 of the build; terracotta, salmon, ochre, cream, grey), and its ground floors by kind of street.
-const OLDZ = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg', 'politeama', 'stazione']);
 const CORE_Z = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg']), TILE_KEYS = new Set(['bar', 'n19', 'res', 'low', 'lib', 'fish']);
 const VILLA_Z = { mondello: 0.6, valdesi: 0.55, sferra: 0.45, arenella: 0.45, acquasanta: 0.45, favorita: 0.55, uditore: 0.35, rigano: 0.35, periph: 0.3, rural: 0.4, monreale: 0.5, isola: 0.4, capaci: 0.4, bellolampo: 0.35, marine: 0.3 };   // [rooftops] share of small houses with a tiled roof, by zone   // [rooftops] the historic core, and the styles that are tiled there
-// [roof shapes] +1 tiled pitched roof, -1 flat terrace, 0 undecided (the old chance rule). From the OSM roof:shape where baked (`rs`), else from the orthophoto roof colour `rc`:
-// warm and saturated is terracotta tile, grey or white or cold is a flat terrace, the weakly warm band between is left to chance. Tuned against Esri aerials, see the lane notes of 12 Dec.
-function roofWant(b, area, H0) {
-  if (b.rs) return /^(hipped|gabled|gambrel|pyramidal|half-hipped|saltbox|skillion)/.test(b.rs) && H0 <= 18 ? 1 : b.rs === 'flat' ? -1 : 0;
-  if (!b.rc) return 0;
-  const n = parseInt(b.rc, 16), R = (n >> 16 & 255) / 255, G = (n >> 8 & 255) / 255, Bl = (n & 255) / 255, mx = Math.max(R, G, Bl), mn = Math.min(R, G, Bl), d = mx - mn, s = mx ? d / mx : 0;
-  let h = 0; if (d) { h = mx === R ? ((G - Bl) / d + 6) % 6 : mx === G ? (Bl - R) / d + 2 : (R - G) / d + 4; h *= 60; }
-  const warm = h <= 50 || h >= 335;
-  if (warm && s >= 0.14 && !(area >= 500 && mx > 0.7)) return H0 <= 18 && area < 1500 ? 1 : 0;
-  if (s < 0.10 || !warm || mx >= 0.85) return -1;
-  return 0;
-}
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
 const OLD_PAL = ['#ae6a52', '#b87258', '#a46048', '#cb9a86', '#c48c7a', '#c9a064', '#d0aa70', '#bf9158', '#d6bf84', '#dcc896', '#d2b672', '#dcd1ba', '#d6cbb4', '#bcb09c', '#aea492', '#d0a99c', '#a2745a', '#b5b8a4', '#e4dfd2', '#c29c70', '#8f8474', '#9a8c7c'].map(C);
 const BAND_RAILS = [['rail_s', 3], ['rail_g', .7], ['rail_m', 1]];   // the condo belt (Z.bands): solid parapets, glass, white aluminium; never the old iron lattices
