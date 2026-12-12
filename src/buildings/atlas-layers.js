@@ -1397,3 +1397,15 @@ export function paintLayer(g, i) {
 }
 // the painters' own canvases (the old-town render and the stone one): made again by the next layer that needs them
 export function releaseLayerCanvases() { for (const c of [OBASE, OSTONE]) if (c) c.width = c.height = 0; OBASE = OSTONE = null; }
+
+// The plot boundary of the public housing estates (Mapillary, Via Hazon and the Sperone side streets, December 2026): a low rendered plinth, a clipped dark green hedge and dark iron bars over it, 3.2 m wide and 1.6 m tall.
+layer('fence_h_0', (g, r) => {
+  g.clearRect(0, 0, T, T);
+  g.fillStyle = '#3b2f2b'; g.fillRect(0, 14, T, 8); for (let x = 3; x < T; x += 10) g.fillRect(x, 22, 4, 170);
+  g.fillStyle = '#d9d2c0'; g.fillRect(0, 196, T, T - 196); g.fillStyle = '#ece6d6'; g.fillRect(0, 190, T, 8); g.fillStyle = 'rgba(70,60,50,.12)'; for (let i = 0; i < 5; i++) g.fillRect(r() * T, 204 + r() * 40, 30 + r() * 50, 12);
+  const greens = ['#2f4a26', '#3a5a2c', '#284020', '#46662f', '#33502a'];
+  g.fillStyle = '#2c4423'; g.fillRect(0, 96, T, 100);
+  for (let i = 0; i < 70; i++) { g.fillStyle = greens[(r() * greens.length) | 0]; const x = r() * T, y = 90 + r() * 100; for (const o of [0, -T, T]) { g.beginPath(); g.ellipse(x + o, y, 12 + r() * 10, 12 + r() * 9, 0, 0, 7); g.fill(); } }
+  g.fillStyle = 'rgba(160,190,90,.25)'; for (let i = 0; i < 40; i++) g.fillRect(r() * T, 92 + r() * 90, 3, 3);
+});
+LID.fence_h = 200 + GROUPS.length; GROUP_SPAN.push([LID.fence_h_0, 1]); GROUPS.push('fence_h');
