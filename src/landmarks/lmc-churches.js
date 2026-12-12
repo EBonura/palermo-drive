@@ -93,7 +93,7 @@ function clipZ(L, zmax) {   // a ring of [x, z] cut at z = zmax (keeps z <= zmax
 }
 const hash = (c, k) => { const s = Math.sin((c + 1) * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
 
-function makeChurch([id, name, flat, fr, bh, hc, st]) {
+export function makeChurch([id, name, flat, fr, bh, hc, st], extra) {   // extra({ F, at, y0, FZ, FW, EAVE, ridge, loc, toW }): optional, adds props to a row's model (src/landmarks/lmc-out-chiese.js)
   const ring = pairsOf(flat), [mx, mz, nx, nz, L] = fr;
   const style = st || (hash(hc, 1) < 0.5 ? 'baroque' : hash(hc, 1) < 0.78 ? 'gothic' : 'plain');   // (a row may name its style, read from photos of the real front)
   const FW = Math.max(9, Math.min(L, style === 'baroque' ? 28 : style === 'gothic' ? 20 : 15));
@@ -174,6 +174,7 @@ function makeChurch([id, name, flat, fr, bh, hc, st]) {
         bx('flat', D, -0.07, 0.07, R * 0.8 + R * 1.8, R * 0.8 + R * 2.5, -0.07, 0.07, { c: '#3e3a36', noao: true });
       }
     }
+    if (extra) extra({ F, at, y0, FZ, FW, EAVE, ridge, loc, toW, bd });
     const o = end(name);
     o.userData.solids = [[flat, null, y0 + EAVE]];
     return o;
@@ -184,4 +185,4 @@ function makeChurch([id, name, flat, fr, bh, hc, st]) {
   const cen = ring.reduce((q, p) => [q[0] + p[0] / ring.length, q[1] + p[1] / ring.length], [0, 0]), tl = p => Math.floor(p[0] / 500) + '_' + Math.floor(p[1] / 500), home = tl(c) === tl(cen) ? c : cen;
   return { name, x: home[0], z: home[1], radius: Math.max(40, bd * 0.7 + FW * 0.4), skipIds: [id], build };
 }
-export const CHURCHES = CHURCH_DATA.map(makeChurch);
+export const CHURCHES = CHURCH_DATA.map((row) => makeChurch(row));

@@ -15,7 +15,31 @@ export const HILLS_STRETCHES = [
   { name: 'Tommaso Natale lattice wall', line: [-3291, -7891, -3273, -7892], look: TN_WALL },
   { name: 'Tommaso Natale lattice wall 2', line: [-3273, -7900, -3273, -7889, -3210, -7887, -3207, -7913], look: TN_WALL },
 ];
+// Round 4 (29 mapped walls sampled over the outskirts, Mapillary, outskirts/sud/hills/r4): the common post-war plot wall is a low render or concrete wall of about 1 m with chain link or green screen on it
+// (505190610674127 Via Ugo La Malfa side, 1233207850448313, 901539260417291, 1396629124048091 CEP tram road: 190 m); one lane has a low pale render wall 1.3 m (119929170122320); one a rubble base with a black
+// railing (245716793997370). Rubble stone walls were NOT common in the sample (none in the Ciaculli, Croceverde, Villagrazia, Resuttana, Sferracavallo or Mondello picks), so no zone rule: boxes on the sampled lanes only.
+const LOWSTONE = { h: 1.0, th: 0.45, ly: 'k', col: '#cfccc2', coping: '#8e897c', rail: { s: 0, h: 1.1 } };
+const LOWRENDER = { h: 1.3, th: 0.4, ly: 'n', col: '#cdc8b8', coping: '#b8b2a0' };
+// Round 5 audit drive (outskirts/sud/audit): castelforte06 (-4029,-8828), Mapillary 1200930143696187: a rough fieldstone wall of about 2.5 m on the lane's left; villagrazia05 (-2345,3944), 174380521226783: a low stone-faced
+// wall of about 1 m with a dark screen on it, the game had a 2 m wall that read as a green block.
+const LANESTONE = { h: 2.5, th: 0.5, ly: 'k', col: '#cfccc2', coping: '#8e897c' };
+const LOWSCREEN = { h: 1.0, th: 0.4, ly: 'k', col: '#cfccc2', coping: '#8e897c', rail: { s: 2, h: 1.0 } };
+// calatafimi09 (-8302,5651), 798806337733217: a plastered garden wall of about 1.3 m with an iron railing, the game had a 4 m brick-faced wall; villagrazia04 (-2169,3584), 747417382589496: old stone walls of about 1.5 m;
+// villagrazia02 (-1610,3180), 1012719985984944: render wall of about 1.2 m with iron railing and gate.
+const GARDEN = { h: 1.3, th: 0.35, ly: 'n', col: '#e8dcc0', coping: '#d0c4a8', rail: { s: 0, h: 0.9 } };
+const OLDSTONE = { h: 1.5, th: 0.5, ly: 'k', col: '#cfccc2', coping: '#8e897c' };
 export const HILLS_AREAS = [
+  { name: 'Monreale road bend: plastered garden wall', box: [-8340, 5635, -8285, 5695], look: GARDEN, force: 1 },
+  { name: 'Via Villagrazia lane 2: render wall with railing', box: [-1655, 3155, -1585, 3205], look: GARDEN, force: 1 },
+  { name: 'Via Villagrazia lane 3: old stone walls', box: [-2200, 3555, -2145, 3650], look: OLDSTONE, force: 1 },
+  { name: 'Via Castelforte lane (Sferracavallo): fieldstone wall', box: [-4115, -8935, -4040, -8860], look: LANESTONE, force: 1 },
+  { name: 'Via Villagrazia lane: low stone wall with screen', box: [-2370, 3895, -2325, 3995], look: LOWSCREEN, force: 1 },
+  { name: 'Lane 3599,2919: low wall with mesh', box: [3560, 2880, 3638, 2958], look: AIRFIELD, force: 1 },
+  { name: 'Lane 5,2942: low wall with mesh', box: [-34, 2902, 44, 2982], look: AIRFIELD, force: 1 },
+  { name: 'Lane 59,3474: low wall with mesh', box: [4, 3420, 114, 3528], look: AIRFIELD, force: 1 },
+  { name: 'CEP tram road: low concrete wall with screen', box: [-5254, -1493, -5024, -1263], look: AIRFIELD, force: 1 },
+  { name: 'Lane -4842,5720: low render wall', box: [-4890, 5672, -4794, 5768], look: LOWRENDER, force: 1 },
+  { name: 'Centro Piccolo lane: rubble base with railing', box: [7668, 3406, 7792, 3530], look: LOWSTONE, force: 1 },
   { name: 'Baida lane', box: [-4720, 235, -4590, 380], look: RUBBLE },
 ];
 

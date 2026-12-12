@@ -1204,6 +1204,7 @@ const SPECS = {
   dump_wreck: { kind: 'object', c: [[0, 0, 0.6]], thr: 1.6, m: 0.3, he: [0.6, 0.2, 0.35], hc: 0.2, ghost: true },
 };
 // the real extent of the tree meshes (src/props/treegeo.js, at scale 1): the radius of the crown, and of the trunk with its buttress roots; SPECS.crown is a nominal value for sizing, not this
+const RS_BARE_Z = -4300;   // north of this (z more negative) the Viale Regione Siciliana nord-ovest has no street trees (audit drive, sud/audit/findings.md)
 const MESH_R = { ficus: 9.5, plane: 6.5, plane_bare: 4.5, pine: 6.5, holm: 5.2, jacaranda: 4.3, tree: 3.3, aleppo: 3.3, cypress: 3.3, orange: 2.0, palm_date_a: 4.0, palm_date_b: 4.5, palm_fan_a: 3.4, palm_fan_b: 3.4, palm_fan_c: 3.0 };
 const BASE_R = { ficus: 2.0, plane: 0.6, plane_bare: 0.6, pine: 0.5, holm: 0.7, jacaranda: 0.4, tree: 0.35, aleppo: 0.35, cypress: 0.35, orange: 0.3, palm_date_a: 0.55, palm_date_b: 0.6, palm_fan_a: 0.35, palm_fan_b: 0.35, palm_fan_c: 0.35 };
 const TREE_VARIANT = new Set(['plane', 'plane_bare', 'pine', 'holm']);   // models with a second individual (name + '_b')
@@ -3879,7 +3880,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
     // b) planes along Via della Liberta and the other grand avenues of the 1960s grid; palms along the seafronts
     const AVENUE = /^(Via|Viale) della Libertà$/, FRONT = /Regina Elena|Lungomare|Foro Italico|Piano di Gallo|Viale Marina|Lido/;
     // Streets whose real canopy closes over the carriageway, read off the Mapillary photos of the faithfulness survey (round 2: po02 and po31 planes and jacaranda, zi08 and zi09 plane rows, su13 pollarded planes, su18 broadleaves, pt10 plane and ficus, pt12 ficus; Viale Campania: Mapillary 2177363602571406, a broadleaf row closing over the parked cars); the same planting is carried along the whole named street, which the photos do not show: [name, tree, scale, spacing in m]
-    const CANOPY = [[/Ruggero Settimo|^Viale Lazio$|Imperatore Federico/, 'plane', 1.55, 11], [/^Viale Michelangelo$/, 'plane_bare', 1.55, 11], [/Ernesto Basile/, 'plane_bare', 1.15, 11], [/Filippo Paruta/, 'tree', 1.55, 10], [/Domenico Costantino/, 'ficus', 1.1, 14], [/^Viale Campania$/, 'plane', 1.3, 12], [/Regione Siciliana/, 'pine', 1.15, 22]];   // (Viale Regione Siciliana: its outer edges here, the strip on the left of its one-way ways below)
+    const CANOPY = [[/Ruggero Settimo|^Viale Lazio$|Imperatore Federico/, 'plane', 1.55, 11], [/^Viale Michelangelo$/, 'plane_bare', 1.55, 11], [/Ernesto Basile/, 'plane_bare', 1.15, 11], [/Filippo Paruta/, 'tree', 1.55, 10], [/Domenico Costantino/, 'ficus', 1.1, 14], [/Leonardo da Vinci/, 'plane_bare', 1.4, 12], [/^Viale Campania$/, 'plane', 1.3, 12], [/Regione Siciliana/, 'pine', 1.15, 22]];   // (Viale Regione Siciliana: its outer edges here, the strip on the left of its one-way ways below)
     for (const r of S.roads) {
       const nm = r.n || '';
       const lib = AVENUE.test(nm), front = FRONT.test(nm) && DRIVE.has(r.k), can = !lib && !front ? CANOPY.find(c => c[0].test(nm)) : null;
@@ -3893,6 +3894,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
         const tx = dx / L, tz = dz / L;
         for (let s = can ? 1 + 5 * hash3(a[0], a[1], i) : RF(1, 6); s < L; s += front ? 13 : lib ? 10.5 : can ? can[3] : 15) {   // (the canopy streets take no number from the flavour generator, so nothing after them moves)
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
+          if (can && cz < RS_BARE_Z && /Regione Siciliana/.test(nm)) continue;   // (the north-west stretch of the Viale has a bare verge with guard rail and cut banks, Mapillary 478590503396916, 829547127667255, 200285628423714, 192005336103082, 648528864099006; the pines are east of z -4300)
           if (nearJunction(cx, cz, 7) && !front) continue;
           for (const sg of [1, -1]) {
             if (can && sg === -1 && r.o === 1 && /Regione Siciliana/.test(nm)) continue;   // (the left of a one-way way of the Viale is its separator: planted below)
@@ -3925,7 +3927,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           const tx = dx / L, tz = dz / L, nx = tz, nz = -tx;   // (nx, nz): left of travel
           for (let s = ROW_STEP * hash3(a[0], a[1], 4.4); s < L; s += ROW_STEP) {
             const cx = a[0] + tx * s, cz = a[1] + tz * s;
-            if (!inBounds(cx, cz) || nearJunction(cx, cz, 9)) continue;
+            if (!inBounds(cx, cz) || nearJunction(cx, cz, 9) || cz < RS_BARE_Z) continue;
             const e = march(cx, cz, nx, nz, 18, road); if (e < 1) continue;
             let g = -1; for (let q = e + 0.6; q <= e + SEP_MAX; q += 0.3) if (road(cx + nx * q, cz + nz * q)) { g = q - e - 0.3; break; }
             if (g < SEP_MIN) continue;
@@ -4050,21 +4052,24 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       const f = fast ? 0.7 : bu > 0.5 ? 1 : bu > 0.2 ? 0.7 : 0.35;
       eligible.push({ r, p, f, fast, bu, cl }); want += 2 * L / cl[0] * cl[1] * f;
     }
+    eligible.sort((a, b) => /Calatafimi/.test(b.r.n || '') - /Calatafimi/.test(a.r.n || ''));   // (stable: Corso Calatafimi's planting first, so the cap of a busy tile does not take it)
     const scale = want > TREE_CAP ? TREE_CAP / want : 1;
     let tn = 0;
     for (const { r, p, f, fast, bu, cl } of eligible) {
       if (tn >= TREE_CAP) break;
       if (BUD.over()) yield;
+      const bareMess = /Messina Marine/.test(r.n || '');
       const tight = /Calatafimi/.test(r.n || '');   // Corso Calatafimi's outer end (Mapillary 507838967058093, 1088719198322707): the houses stand at the kerb and the planes stand in the 1 m of pavement, crowns over the parking lane
       const mix = fast ? MIX_FAST : bu > 0.5 ? (r.k === 'residential' || r.k === 'unclassified' || r.k === 'living_street' || r.k === 'service' ? MIX_TOWN : MIX_MAIN) : bu > 0.2 ? MIX_EDGE : MIX_OPEN;
       for (let i = 0; i < p.length - 1; i++) {
         const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
         const tx = dx / L, tz = dz / L;
-        for (let s = cl[0] * (0.3 + 0.7 * tspot(a[0], a[1], 7)); s < L; s += cl[0]) {
+        for (let s = cl[0] * (0.3 + 0.7 * tspot(a[0], a[1], 7)); s < L; s += tight ? 8 : cl[0]) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
           if (!inBounds(cx, cz) || nearJunction(cx, cz, 8) || near2(zebras, cx, cz, 5)) continue;
+          if ((fast && cz < RS_BARE_Z && /Regione Siciliana/.test(r.n || '')) || (bareMess && cx > 5900)) continue;   // (bare verges: the Viale nord-ovest, and the reed stretch of Via Messina Marine, Mapillary 757332014982753 to 160681389408519)
           for (const sg of [1, -1]) {
-            if (tspot(cx, cz, sg + 11) > (tight ? 0.85 : cl[1] * f * scale)) continue;
+            if (tspot(cx, cz, sg + 11) > (tight ? 0.95 : cl[1] * f * scale)) continue;
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const off = fast ? 3.5 : tight ? 0.9 : 1.7, x = cx + nx * (e + off), z = cz + nz * (e + off);
             if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, tight ? 0.6 : 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || near2(zebras, x, z, 4) || near2(treePts, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
