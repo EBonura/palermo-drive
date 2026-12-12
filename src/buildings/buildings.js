@@ -686,6 +686,14 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const c0 = kc(t0), c1 = kc(t1), j0 = 0.95 + 0.1 * hh(x0, z0), j1 = 0.95 + 0.1 * hh(x1, z1);
         gbuf.q([x0, yb0, z0, u0 + uo, v0, k0 * c0 * j0], [x1, yb1, z1, u1 + uo, v0, k0 * c1 * j1], [x1, yt1, z1, u1 + uo, v1, k1 * c1 * j1], [x0, yt0, z0, u0 + uo, v1, k1 * c0 * j0], nx, 0, nz, lay, col);
       };
+      if (E.fence && kind === 'street' && len > 8 && DET) {   // the estate plot's railing (see the set-back loop): one alpha quad per 6 m, plinth + hedge + iron bars in one layer
+        const m = 1.2, n = Math.ceil((len - 2 * m) / 6), f = E.fence;
+        for (let i = 0; i < n; i++) {
+          const t0 = m + (len - 2 * m) * i / n, t1 = m + (len - 2 * m) * (i + 1) / n;
+          const x0 = ax + ux * t0 + nx * f, z0 = az + uz * t0 + nz * f, x1 = ax + ux * t1 + nx * f, z1 = az + uz * t1 + nz * f, g0 = groundY(x0, z0) - 0.05, g1 = groundY(x1, z1) - 0.05, u1 = (t1 - t0) / 3.2, uu = t0 / 3.2;
+          dc.r.q([x0, g0, z0, uu, 0, 1], [x1, g1, z1, uu + u1, 0, 1], [x1, g1 + 1.6, z1, uu + u1, 1, 1], [x0, g0 + 1.6, z0, uu, 1, 1], nx, 0, nz, LID.fence_h, white);
+        }
+      }
       const foot0 = E.ga - 0.3, foot1 = E.gb - 0.3;
       let W = sp, bm = null;
       if (B.spec && B.spec.walls) {
@@ -696,7 +704,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const yc = yTop - 6.4, lo = Math.min(foot0, foot1);
         strip(0, 1, foot0, foot1, yc, yc, 0, (yc - lo) / 6.4, L.ch_mid, 0.72, 0.97, 0, len / 5);
         strip(0, 1, yc, yc, yTop, yTop, 0, 1, L.ch_top, 0.97, 0.93, 0, len / 5);
-      } else if (kind === 'party' && !S.silo || len < 2.6 && !S.silo) {
+      } else if ((kind === 'party' || E.gable) && !S.silo || len < 2.6 && !S.silo) {   // (E.gable: the short end wall of a long estate slab is blank render, Mapillary)
         // [side walls] A party wall is drawn whole, from the foot to the roof, and shows wherever it stands above what is against it: over a lower neighbour, or over a lower lidar part of the
         // same building (a split building is a heap of parts, and every step between two of them was a party wall). It was blind from top to bottom, and on stone buildings bare ashlar: big tan
         // blocks with no window (Manny, 6 Dec 2026: "ugly placeholder buildings", Piazza Politeama, Teatro Massimo). Palermo side walls are rendered, and where they stand free they have windows:
@@ -1052,6 +1060,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     };
     for (const ring of rings) {
       const pts = ring.pts, N = pts.length;
+      let maxLen = 0; if (B.estate && !ring.hole) for (let i = 0; i < N; i++) maxLen = Math.max(maxLen, Math.hypot(pts[(i + 1) % N][0] - pts[i][0], pts[(i + 1) % N][1] - pts[i][1]));
       for (let i = 0; i < N; i++) {
         const a = pts[i], b = pts[(i + 1) % N], pa = pts[(i + N - 1) % N], pb = pts[(i + 2) % N];
         const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
@@ -1059,7 +1068,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const ux = dx / len, uz = dz / len, nx = uz, nz = -ux;
         const crossA = (a[0] - pa[0]) * dz - (a[1] - pa[1]) * dx, crossB = dx * (pb[1] - b[1]) - dz * (pb[0] - b[0]);
         const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-        let kind, nt = null;
+        let kind, nt = null, fenceOff = 0;
         if (ring.hole) kind = 'court';
         else if (stack !== undefined) kind = 'back';
         else if (touches(mx + nx * 0.6, mz + nz * 0.6) || touches(mx + nx * 1.3, mz + nz * 1.3)) { kind = 'party'; nt = topOf(mx + nx * 0.6, mz + nz * 0.6) || topOf(mx + nx * 1.3, mz + nz * 1.3); }
@@ -1071,10 +1080,18 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           if (kind === 'back' && B.reach && len > 6) for (let t = 5; t <= B.reach; t += B.ov ? 2 : 4) {
             const qx = mx + nx * t, qz = mz + nz * t;
             if (touches(qx, qz)) break;
-            if (roadNear(qx, qz).d < (B.ov ? 3 : 1.2)) { kind = 'street'; break; }
+            if (roadNear(qx, qz).d < (B.ov ? 3 : 1.2)) {
+              kind = 'street';
+              if (B.estate && !B.ov && t >= 9 && S.pwf && len >= 14) {   // an estate block standing well back from the road: the plot has a low wall, an iron railing and a hedge 2.5 m from the carriageway edge (Mapillary, Via Hazon and the Sperone side streets)
+                let gap = t; for (let u = t - 3; u < t; u++) if (roadNear(mx + nx * u, mz + nz * u).d < 1.2) { gap = u; break; }
+                const fo = gap - 2.5;   // the line must run along the road, not cross it: 1.5 to 5 m from the carriageway edge at both ends and the middle
+                if (fo >= 3.5 && [0.05, 0.5, 0.95].every(q => { const d = roadNear(a[0] + dx * q + nx * fo, a[1] + dz * q + nz * fo).d; return d >= 1.5 && d <= 5; })) fenceOff = fo;
+              }
+              break;
+            }
           }
         }
-        edge({ ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, ux, uz, nx, nz, len, reflexA: crossA < -0.05, reflexB: crossB < -0.05, kind, nTop: nt ? nt.top : null, ownPart: !!(nt && nt.part), ga: stack !== undefined ? stack + 0.3 : groundY(a[0], a[1]), gb: stack !== undefined ? stack + 0.3 : groundY(b[0], b[1]) });
+        edge({ gable: kind === 'back' && maxLen >= 30 && len >= 8 && len <= 20 && len < 0.45 * maxLen && !!S.pwf, ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, ux, uz, nx, nz, len, reflexA: crossA < -0.05, reflexB: crossB < -0.05, kind, fence: fenceOff, nTop: nt ? nt.top : null, ownPart: !!(nt && nt.part), ga: stack !== undefined ? stack + 0.3 : groundY(a[0], a[1]), gb: stack !== undefined ? stack + 0.3 : groundY(b[0], b[1]) });
       }
     }
 
