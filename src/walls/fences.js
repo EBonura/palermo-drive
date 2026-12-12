@@ -48,6 +48,7 @@ const KIND = {
   m: { th: 0.3, col: ['#d8d4c6', '#cfcab8', '#e0d9c4', '#c9c6ba'] },                               // old render, grey and mossy
   v: { th: 0.4, col: ['#ffffff', '#f6f6f0', '#eef0e8', '#f8f4ea'] },   // villa wall: hedge over a stone plinth (the texture carries the colours)
   u: { th: 0.4, col: ['#ffffff', '#f8f6ee', '#f2f2ea'] },   // the same hedge on a cream plaster plinth
+  b: { th: 0.22, col: ['#ffffff', '#f6f2e6', '#fbf9f0', '#efeadb'] },   // an industrial estate's plot wall: cream block panels between white pilasters (the texture carries the colours)
   p: { th: 0.1, col: ['#8a9a86', '#b8b2a0', '#7f8c9a', '#a8654b', '#93928b', '#c9c1a8'] },       // hoarding: faded green, cream, blue-grey, rust, grey, beige
 };
 const LAYER_OF = { s: LAYER.r, q: LAYER.j, k: LAYER.c };   // kinds that borrow a texture layer
@@ -386,8 +387,9 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
     }
     // solid and breakable walls
     const L0 = r.look;   // a named stretch: drawn as its look says, collided as the record says
-    const K = KIND[r.k] || KIND.w, hw = (L0?.th ?? K.th) / 2, base = new THREE.Color(L0?.col || K.col[(rnd01(r.p[0], r.p[1]) * K.col.length) | 0]);
-    const hedgeTop = r.k === 'v' || r.k === 'u', top = hedgeTop ? new THREE.Color(['#5c8a3c', '#6a9444', '#548038'][(rnd01(r.p[1], r.p[0]) * 3) | 0]) : new THREE.Color().copy(base).multiplyScalar(1.1), foot = 0.76, LY = LAYER[L0?.ly] || LAYER_OF[r.k] || LAYER[r.k] || LAYER.w, CAP = hedgeTop ? LAYER.h : LAYER.cap;   // a hedge wall's top is leaves, not coping
+    const conc = r.k === 'r' && !L0 && r.p[0] > -5500 && r.p[0] < -3400 && r.p[1] > -6100 && r.p[1] < -4000;   // the retaining walls along the cuttings and ramps of Via Ugo La Malfa are cast concrete, board marked and pale (Mapillary 295770655353830, 178732787452190, 303507557959107), not rubble
+    const K = (conc ? KIND.j : KIND[r.k]) || KIND.w, hw = (L0?.th ?? K.th) / 2, base = new THREE.Color(L0?.col || K.col[(rnd01(r.p[0], r.p[1]) * K.col.length) | 0]);
+    const hedgeTop = r.k === 'v' || r.k === 'u', top = hedgeTop ? new THREE.Color(['#5c8a3c', '#6a9444', '#548038'][(rnd01(r.p[1], r.p[0]) * 3) | 0]) : new THREE.Color().copy(base).multiplyScalar(1.1), foot = 0.76, LY = LAYER[L0?.ly] || LAYER_OF[r.k] || (conc ? LAYER.j : null) || LAYER[r.k] || LAYER.w, CAP = hedgeTop ? LAYER.h : LAYER.cap;   // a hedge wall's top is leaves, not coping
     let sAcc = 0;
     const V = pts.map((q, i) => {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = hh(dx, dz) || 1, nx = -dz / l, nz = dx / l;

@@ -19,7 +19,9 @@ import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
 import { KIT_UV } from './clutter-kit.js';
+import { IND_ROOF, indRoof } from './ind-roofs.js';   // saw-tooth and vaulted roofs of a few halls (northern industrial zone)
 import { roofWant, OLDZ } from '../city/roof-want.js';   // the roof decision, shared with the low ring and the far city
+import { indPitch, indAt } from '../city/ind-zones.js';   // which sheds get a pitched metal roof (red on the aerial, or mapped as gabled)
 import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/buildings/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
 import * as workPool from '../workers/work-pool.js';
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/streetlife/pub-fronts.js) doors: see pubSign below
@@ -605,14 +607,15 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     const wallRoom = roofY - Math.max(lo, hi) - (B.rcRoof > 0 ? 2.4 : 3.4);   // how much rise a roof may take out of the height (the roof is the lidar ridge, so the slopes come off the walls) and still leave 3.4 m of wall
     let pitched = false, rise = 0, ax = 1, az = 0, ridge = null;
     const nHole = (holes || []).length;
-    if (S.pitch > 0 && !nHole && area < 520 && outerPts.length <= 14) {
+    const indHall = B.indPitch && !nHole && area >= 150 && area < 6000 && outerPts.length <= 8;   // a shed with a pitched metal roof (src/city/ind-zones.js indPitch)
+    if ((S.pitch > 0 && !nHole && area < 520 && outerPts.length <= 14) || indHall) {
       let convex = true;
       for (let i = 0; i < outerPts.length; i++) {
         const p = outerPts[i], q = outerPts[(i + 1) % outerPts.length], s = outerPts[(i + 2) % outerPts.length];
         if ((q[0] - p[0]) * (s[1] - q[1]) - (q[1] - p[1]) * (s[0] - q[0]) < -0.02) { convex = false; break; }
       }
       const H0 = roofY - lo, prob = H0 < 9 ? 0.7 : H0 < 15 ? 0.38 : 0.2;
-      if (convex) { const u = r(); pitched = B.rcRoof ? B.rcRoof > 0 : u < Math.min(0.95, prob * (S.church ? 1.2 : 1) * (B.pitchMul ?? 1)); }   // B.rcRoof: outside the old centre the orthophoto roof colour decides (+1 tiled, -1 flat), see roofWant
+      if (convex) { const u = r(); pitched = indHall ? true : B.rcRoof ? B.rcRoof > 0 : u < Math.min(0.95, prob * (S.church ? 1.2 : 1) * (B.pitchMul ?? 1)); }   // B.rcRoof: outside the old centre the orthophoto roof colour decides (+1 tiled, -1 flat), see roofWant
     }
     if (pitched) {
       let bl = 0;
@@ -1100,6 +1103,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const k = B.roofK, V = i => [all[i].x, yTop, all[i].y, all[i].x / 3.5, all[i].y / 3.5, k];
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
       } catch (e) { /* skip broken ring */ }
+      if (B.ir && stack === undefined && !nHole) indRoof(gbuf, THREE, outerPts, yTop, B.ir, B.terrLay, B.roofCol);
       if (!S.ruin && !S.silo) { if (ROOFS && !S.ind && !B.school) { if (DET) TER.terrace(dbuf, dc.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, pw: !!S.pwf || S.pal === 'pw' }); } else roofProps(dbuf, outerPts, hp, yTop, area, r); }   // (roofProps always runs: it draws from the building's random stream, and what the later parts of the building take from it must not depend on the level)
     } else if (hipRing) {
       const lay = B.pitchLay ?? LID.tiles;
@@ -1185,7 +1189,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         // upper parts of an unsplit building stand on the base mass (their walls start at its roof, never coplanar with its own walls)
         if (rast === null && !tileSplit) for (const [poly, rr] of b.parts || []) solids.push(b.split ? [poly, null, rr + shift] : [poly, null, rr + shift, true]);
       }
-      const OV = STYLE_FIX[b.id] && key !== 'low' ? ovestLook(b.id, key, hh(cx * 1.3 + 4.1, cz * 0.7 + 8.9)) : null;   // west outskirts: a retail front, or the wall and tone of a plain shed
+      const OV = (STYLE_FIX[b.id] || (key === 'ind' && (zone === 'brin' || indAt(cx, cz)))) && key !== 'low' ? ovestLook(b.id, key, hh(cx * 1.3 + 4.1, cz * 0.7 + 8.9)) : null;   // west outskirts: a retail front, or the wall and tone of a plain shed
       let S = STYLES[key];
       if (spec) { stats.specs++; S = { ...S }; if (spec.bay) S.bay = spec.bay; if (spec.fh) S.fh = spec.fh; if (spec.corn !== undefined) S.corn = spec.corn; if (spec.rail) S.rail = spec.rail; }
       const old = !spec && (OLDZ.has(zone) || Z.town) && (key === 'bar' || key === 'n19' || key === 'res' || key === 'low');   // old town: its own windows, ground floors, balconies and plaster
@@ -1219,6 +1223,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
       if (OV && OV.gl) B.gl = OV.gl;
+      if (S.ind && IND_ROOF[b.id]) B.ir = IND_ROOF[b.id];
       if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
       B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);
       if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns
@@ -1235,7 +1240,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (!spec) { B.up = UPGRP[B.up] || B.up; if (B.nob) B.nob = UPGRP[B.nob] || B.nob; }
       if (spec && spec.win && spec.win !== 'rect' && WIN_TILES[spec.win]) { const [u, n] = WIN_TILES[spec.win](isStone, r() < 0.6 ? 'g' : 'b'); B.up = u; B.nob = n; }
       { const q = r(); B.terrLay = q < 0.16 ? LID.terrace_b : q < 0.27 ? LID.terrace_c : LID.terrace; }
-      if (S.ind) { B.terrLay = LID.roof_metal; B.pitchLay = LID.roof_metal; } else if (S.ruin) B.terrLay = LID.rubble; else if (Z.beach) { B.terrLay = LID.deck; B.pitchLay = LID.deck; }
+      if (S.ind) { B.terrLay = LID.roof_metal; B.pitchLay = LID.roof_metal; B.indPitch = indPitch(b); } else if (S.ruin) B.terrLay = LID.rubble; else if (Z.beach) { B.terrLay = LID.deck; B.pitchLay = LID.deck; }
       const flatTint = 0.88 + 0.2 * r();
       B.roofCol = new THREE.Color(flatTint, flatTint * 0.97, flatTint * 0.92);
       if (b.rc && !S.ruin && !Z.beach && key !== 'church') { // the roof colour of the 2012-13 orthophoto (derived colour only): grey and dusty tan, not terracotta

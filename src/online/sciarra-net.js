@@ -17,7 +17,7 @@ import { pvpRecord } from '../sciarra/mossi.js';
 import { createAsk } from '../ui/hud-ask.js';
 import { createJoinBanner } from '../sciarra/join-banner.js';
 
-const R = 25, FAR = 40, TTL_MS = 15000, GAP_MS = 10000, WAIT_MS = 6000, LOST_MS = 20000, MUTE_MS = 60000;
+const R = 25, FAR = 40, TTL_MS = 15000, GAP_MS = 10000, WAIT_MS = 6000, LOST_MS = 10000, AWAY_MS = 6000, MUTE_MS = 60000;   // LOST_MS, AWAY_MS: nothing heard from the one I fight, or their game in a menu, for this long: they left (both under the 15 s after which a hit with no answer makes the fight not valid, src/sciarra/sfida.js PVP_OUCH_S)
 const NO_NO = 0, NO_BUSY = 1, NO_FAR = 2, NO_RING = 3, NO_FOOT = 4;
 const FIST = '<path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1 3 0v3.5M12.5 10.5V7.5a1.5 1.5 0 0 1 3 0v3.5M15.5 11V9.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.6 6-6 6s-6-2-6-5.2V12.5a1.5 1.5 0 0 0-2.5-1"/>';
 
@@ -76,6 +76,8 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     const o = incoming; closeCard(); if (!o || o.accepted) return;
     if (!yes) { to(o.from, [PVP.NO, o.id, NO_NO]); incoming = null; const p = others.get(o.from); if (p) p.sciarraMute = performance.now() + MUTE_MS; return; }
     if (!free()) { to(o.from, [PVP.NO, o.id, NO_BUSY]); incoming = null; return; }
+    if (!car.onFoot) getOut?.();   // out of the vehicle now: a yes from somebody who then cannot get out (a call ringing, in the air, on the sea, no room beside the vehicle) left the other alone in the ring
+    if (!car.onFoot) { to(o.from, [PVP.NO, o.id, NO_BUSY]); incoming = null; toast(tr('Uara un si pò scìnniri', 'You can’t get out right now'), '', true); return; }   // (the line: the owner's OK, 12 Dec 2026)
     const [w, l] = rec();
     myLook(o.from);   // before the yes, so it is there when their ring opens
     if (!to(o.from, [PVP.ACC, o.id, myPac(), w, l, mySpeed()])) { incoming = null; toast(tr(`${o.name} un c’è cchiù`, `${o.name} is gone`), '', true); return; }
@@ -123,6 +125,8 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
       if (b[2] > PAC_MAX) { to(h, [PVP.NO, o.id, NO_BUSY]); return true; }
       if (!here(h) || dist(h) > FAR) { to(h, [PVP.NO, o.id, NO_FAR]); toast(why(NO_FAR, o.name), '', true); return true; }
       if (!free()) { to(h, [PVP.NO, o.id, NO_BUSY]); return true; }
+      if (!car.onFoot) getOut?.();
+      if (!car.onFoot) { to(h, [PVP.NO, o.id, NO_BUSY]); toast(tr('Uara un si pò scìnniri', 'You can’t get out right now'), '', true); return true; }
       const ring = sfida.findRing((car.x + p.x) / 2, (car.z + p.z) / 2) || sfida.findRing(car.x, car.z);
       if (!ring) { to(h, [PVP.NO, o.id, NO_RING]); toast(why(NO_RING), '', true); return true; }
       const ax = qa(ring.a), [x0, x1] = i16(ring.x), [z0, z1] = i16(ring.z);
@@ -160,13 +164,14 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     }
     if (fight) {
       if (!sfida.active() && now - fight.at > 4000) { show(fight.h, true); fight = null; return; }   // (the transition is over and no ring opened)
-      const p = others.get(fight.h);
-      if (!p || now - (p.lastRx || 0) > LOST_MS) { sfida.pvpGone(); return; }
+      const p = others.get(fight.h), r = rm.remotes.get(fight.h);
+      if (r?.away && game.state === 'play') fight.awayAt = fight.awayAt || now; else fight.awayAt = 0;   // their game is in a menu (src/online/online.js sendAway) while mine runs
+      if (!p || now - (p.lastRx || 0) > LOST_MS || (fight.awayAt && now - fight.awayAt > AWAY_MS)) { if (p) to(fight.h, [PVP.KO, 3]); sfida.pvpGone(); return; }   // gone, silent or away: I win, and their game is told so for when it is back
       show(fight.h, false);
     }
   }
   const state = () => ({ mine: mine && { ...mine }, incoming: incoming && { ...incoming }, fight: fight && { ...fight }, card: !!card });
   // can this player be challenged now (the Online list shows its Sciarra button)
   const can = h => here(h) && dist(h) < R && !mine && !incoming && !fight && free() && performance.now() - lastAt >= GAP_MS;
-  return { can, R, challenge, receive, update, state, answer, label: l => (l === 'en' ? 'Fancy a fight?' : 'Ciaicchi aggaddu?'), tag: () => { const r = pvpRecord(); return `${r.w}–${r.l}`; } };
+  return { can, R, fighting: () => !!fight, dropped: () => { if (fight) sfida.pvpLost(); }, challenge, receive, update, state, answer, label: l => (l === 'en' ? 'Fancy a fight?' : 'Ciaicchi aggaddu?'), tag: () => { const r = pvpRecord(); return `${r.w}–${r.l}`; } };
 }
