@@ -34,6 +34,7 @@ import { reservedCorridors, carIntersectsReservedCorridors } from '../signage/re
 import { assetUrl } from '../core/asset-url.js';
 import { riverBanks } from './river-banks.js';   // cane and scrub along the Oreto beside its bridges
 import { cemSet, cemMesh } from './cemetery-props.js';   // the tombs and chapels of the big cemeteries (one merged mesh a tile)
+import { fuelSet, fuelMeshes } from './fuel-props.js';   // the petrol stations of the fuel points (one merged mesh per tile)
 import { yardSet, yardMeshes } from './yard-props.js';   // the lorries, containers and pallets of the industrial yards, and the boats of the Arenella and Acquasanta berths (instanced)
 
 const signageParams = new URLSearchParams(location.search);
@@ -2264,6 +2265,9 @@ function* generate(S, BUD) {
       res.sigs.push({ coll: colls[colls.length - 1], site, g: leg.g }); stats.signals = (stats.signals || 0) + 1;
     }
   }
+  // petrol stations, before the furniture loop so the canopy and the kiosk take their room first (src/props/fuel-props.js)
+  res.fu = yield* fuelSet({ S, inB, nearWall, nearRoad, occHit, occAdd, gy, inBounds }, osm, BUD.over);
+  if (res.fu) stats.fuel_stations = res.fu.n;
   for (const it of osm) {
     if (BUD.over()) yield;
     const k = it.k;
@@ -4338,6 +4342,7 @@ function* instantiate(res, parent, BUD) {
     parent.add(m); meshes.push(m); geos.push(res.smk.geo); tris += res.smk.geo.attributes.position.count / 3;
   }
   if (res.cem) { const c = cemMesh(res.cem, parent, MATS.std); meshes.push(c.mesh); geos.push(c.geo); tris += c.tris; }   // the tombs: one mesh, culled by distance
+  if (res.fu) { const f = fuelMeshes(res.fu, parent, MATS.std); meshes.push(...f.meshes); geos.push(...f.geos); tris += f.tris; }
   if (res.yd) { const y = yardMeshes(res.yd, parent, MATS.std); meshes.push(...y.meshes); geos.push(...y.geos); tris += y.tris; }   // the yard (one mesh) and the boats (instanced), culled by distance like the cells
   if (res.rails) {
     const a = new THREE.Mesh(res.rails.posts, MATS.dbl); a.matrixAutoUpdate = false; a.castShadow = true; a.receiveShadow = true; parent.add(a);
