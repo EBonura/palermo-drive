@@ -9,8 +9,22 @@ export const TREE_CLEAR = [
   [-1767, -4038, 4.5],   // where the access road of the Stadio Renzo Barbera (the way in to its main entrance, src/landmarks/lmc-a.js) crosses the pavement of Viale del Fante
   [773.6, 152.8, 13], [780.7, 162.5, 14],   // the dancehall's stage and dance floor on the lawn of Piazza Magione (src/streetlife/dancehall.js SPOT): kept open for the Shakalab nights
 ];
-export const treeCleared = (x, z) => { for (const c of TREE_CLEAR) if (Math.hypot(x - c[0], z - c[1]) < c[2]) return true; return raveClears(x, z) || dumpClears(x, z); };   // + the dance floor of the rave and its track (src/events/rave-ground.js), and the yard of the landfill mission (src/events/discarica-ground.js)
+// The lists grow to thousands of circles once the railways add a corridor along every track, and every tree, bollard and weed of every tile asks, so a list is looked up through a 32 m grid
+// (rebuilt when the list has grown): inAny(list, x, z, from) says whether a circle of the list at index `from` or later holds the point.
+const GRID = 32, IDX = new Map();
+export function inAny(list, x, z, from = 0) {
+  let ix = IDX.get(list);
+  if (!ix || ix.n !== list.length) {
+    ix = { n: list.length, m: new Map() };
+    list.forEach((c, i) => { for (let gx = Math.floor((c[0] - c[2]) / GRID); gx <= Math.floor((c[0] + c[2]) / GRID); gx++) for (let gz = Math.floor((c[1] - c[2]) / GRID); gz <= Math.floor((c[1] + c[2]) / GRID); gz++) { const k = gx + ',' + gz; let a = ix.m.get(k); if (!a) ix.m.set(k, a = []); a.push(i); } });
+    IDX.set(list, ix);
+  }
+  const a = ix.m.get(Math.floor(x / GRID) + ',' + Math.floor(z / GRID));
+  if (a) for (const i of a) { if (i < from) continue; const c = list[i], dx = x - c[0], dz = z - c[1]; if (dx * dx + dz * dz < c[2] * c[2]) return true; }
+  return false;
+}
+export const treeCleared = (x, z) => { if (inAny(TREE_CLEAR, x, z)) return true; return raveClears(x, z) || dumpClears(x, z); };   // + the dance floor of the rave and its track (src/events/rave-ground.js), and the yard of the landfill mission (src/events/discarica-ground.js)
 // Ground the 2D weeds of src/props/props.js keep off as well (the canes at the foot of a wall, the tufts of the lots): [x, z, radius]. A landmark that draws tended ground adds its circles
 // (the stage, the pit and the stand of the Teatro di Verdura, src/landmarks/lmc-verdura.js). The weeds take no random numbers, so nothing else moves.
 export const WEED_CLEAR = [];
-export const weedCleared = (x, z) => { for (const c of WEED_CLEAR) if (Math.hypot(x - c[0], z - c[1]) < c[2]) return true; return false; };
+export const weedCleared = (x, z) => inAny(WEED_CLEAR, x, z);

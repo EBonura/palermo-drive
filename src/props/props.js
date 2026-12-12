@@ -15,7 +15,7 @@ import { speciesFor, SP } from './species.js';
 import { treeGeo } from './treegeo.js';
 import { fadeStep, FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail } from './tree-detail.js';
-import { treeCleared, TREE_CLEAR, weedCleared } from './tree-clear.js';
+import { treeCleared, TREE_CLEAR, weedCleared, inAny } from './tree-clear.js';
 import { FIB as PALETTI } from './foro-paletti.js';   // the painted bollards of the Foro Italico cycle path
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
 import { airClear } from './air-clear.js';   // (the Boccadifalco runway, taxiways and apron: no lot scrub or weeds on them)
@@ -2214,7 +2214,7 @@ function* generate(S, BUD) {
     }
     return false;
   };
-  const hushed = (x, z) => { for (let i = OWN_CLEARS; i < TREE_CLEAR.length; i++) { const c = TREE_CLEAR[i]; if (hyp2(x - c[0], z - c[1]) < c[2]) return true; } return false; };
+  const hushed = (x, z) => inAny(TREE_CLEAR, x, z, OWN_CLEARS);
   const placeTree = (x, z, kind, canopy = 0.95, tc = null) => {
     const hush = hushed(x, z);
     if (!inBounds(x, z) || road(x, z) || inB(x, z) || (!hush && treeCleared(x, z)) || (railSegs.length && onRails(x, z))) return false;
