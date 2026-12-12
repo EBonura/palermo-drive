@@ -2344,7 +2344,7 @@ function* generate(S, BUD) {
       const nr = nearRoad(sp[0], sp[1], 14), y = gy(sp[0], sp[1]);
       put('busstop', sp[0], y, sp[1], nr ? Math.atan2(nr.tx, nr.tz) : 0);
       occAdd(sp[0], sp[1], 1);
-      if (nr && rand() < 0.25 && wallClear(sp[0], sp[1], 1.6)) { const rr = Math.atan2(-nr.tz, nr.tx) ; put('shelter', sp[0] + nr.tz * 0.0, y, sp[1], Math.atan2(nr.px - sp[0], nr.pz - sp[1])); occAdd(sp[0], sp[1], 2); }
+      if (nr && (rand() < 0.25 || (sp[0] > -6700 && sp[0] < -6400 && sp[1] > -8300 && sp[1] < -8020 && /Natale/.test(it.n || ''))) && wallClear(sp[0], sp[1], 1.6)) { const rr = Math.atan2(-nr.tz, nr.tx) ; put('shelter', sp[0] + nr.tz * 0.0, y, sp[1], Math.atan2(nr.px - sp[0], nr.pz - sp[1])); occAdd(sp[0], sp[1], 2); }
       continue;
     }
     if (k === 'monument') {
@@ -4112,13 +4112,35 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       }
     }
     stats.trees_street2 = tn;
+    // Via Messina Marine east of x 5900: the verges are walls of tall reed (Arundo), thickest on the sea side (Mapillary 757332014982753, 461218134939582, 480027223082106, 160681389408519: canes
+    // 2 to 4 m over a steel or yellow guard rail, no trees). 2D cane sprites in stands with gaps, 1.3 to 3.5 m off the asphalt edge, both sides. Not verified: the real density (read by eye).
+    let rn = 0;
+    for (const { r, p } of eligible) {
+      if (!/Messina Marine/.test(r.n || '')) continue;
+      for (let i = 0; i < p.length - 1; i++) {
+        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
+        const tx = dx / L, tz = dz / L;
+        for (let s = 0.4; s < L; s += 1.0 + 1.8 * tspot(a[0] + tx * s, a[1] + tz * s, 31)) {
+          const cx = a[0] + tx * s, cz = a[1] + tz * s;
+          if (cx < 5900 || !inBounds(cx, cz) || nearJunction(cx, cz, 9)) continue;
+          for (const sg of [1, -1]) {
+            if (tspot(cx * 0.2, cz * 0.2, sg + 41) > 0.8) continue;   // gaps of 10 m or so: a drive, a gate, a stand cut
+            const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
+            const o = e + 1.3 + 2.2 * tspot(cx, cz, sg + 51), x = cx + nx * o, z = cz + nz * o;
+            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearBridge(x, z)) continue;
+            spr(sprPick(SPR_CANE, tspot(x, z, 3)), x, z, 0.8 + 0.7 * tspot(x, z, 7), tspot(x, z, 1), tspot(x, z, 2), tspot(x, z, 4)); rn++;
+          }
+        }
+      }
+    }
+    stats.reeds_messina = rn;
   }
 
   // ---------- 13 b. dry scrub on chosen verges. Lungomare Cristoforo Colombo at Addaura (Mapillary 297905041967318, 176371734390290, 516722976174867, 287900746321589; Esri aerial): the road runs under the cliff with
   // dry scrub, lentisk and cane clumps on both verges, not bare sand. Bushes ('macchia', some 'shrub') in clumps 1.5 to 8 m off the asphalt, every 3 m with a hash chance, off houses, walls, junctions and the shore.
   {
-    const VERGE_SCRUB = [{ re: /Cristoforo Colombo/, box: [-1010, -8140, -640, -7980], step: 2, chance: 0.95, off: [1.2, 11] }];
-    const GREENS_V = ['#6b7f3e', '#7a8a4a', '#8a8f56', '#5f7a3a', '#9a9560'].map(h => C(h));
+    const VERGE_SCRUB = [{ re: /Cristoforo Colombo/, box: [-1010, -8140, -640, -7980], step: 1.5, chance: 0.95, off: [0.8, 7] }];
+    const GREENS_V = ['#8a8452', '#9a9158', '#7d7a45', '#a39a62', '#6f7a40'].map(h => C(h));
     let vn = 0;
     for (const r of S.roads) {
       const V = VERGE_SCRUB.find(q => q.re.test(r.n || '')); if (!V || r.br || r.tn || r.p.length < 4) continue;
@@ -4133,12 +4155,12 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           for (const sg of [1, -1]) {
             const h1 = hash3(cx * 0.43 + sg, cz * 0.67, 2.1), h2 = hash3(cx * 0.91, cz * 0.37 + sg, 3.3), h3 = hash3(cx * 0.29, cz * 0.77, sg + 4.4);
             if (h1 > V.chance) continue;
-            const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 14, road); if (e < 1 || e > 12) continue;
+            const nx = -tz * sg, nz = tx * sg, e = (r.w || 8) / 2;
             const o = V.off[0] + h2 * (V.off[1] - V.off[0]), x = cx + nx * (e + o), z = cz + nz * (e + o);
             if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 1.2) || shore(x, z) || (!hushed(x, z) && treeCleared(x, z)) || lampNear(x, z, 1.2)) continue;
             const y = groundY(x, z); if (y < 1.0 || fall(x, z) > 0.5) continue;
             const kind = h3 < 0.18 ? 'shrub' : 'macchia';
-            if (placeTree(x, z, kind, kind === 'shrub' ? 0.9 + h1 * 0.5 : 0.9 + h2 * 1.3, GREENS_V[(h3 * 5 | 0) % 5])) vn++;
+            if (placeTree(x, z, kind, kind === 'shrub' ? 1.1 + h1 * 0.6 : 1.5 + h2 * 1.5, GREENS_V[(h3 * 5 | 0) % 5])) vn++;
           }
         }
       }

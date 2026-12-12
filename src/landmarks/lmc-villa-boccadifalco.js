@@ -278,15 +278,16 @@ function buildAirfield(ci, cj) {
   }
   for (const p of PLANES) if (keep(p[0], p[1])) plane(...p);
   // the boundary fence: chain link, 2.4 m
+  const viaPitre = r => r.x < -4000 && r.z > 600 && r.z < 730;
   for (let i = 0; i < AERODROME.length; i++) {
     const e = [AERODROME[i], AERODROME[(i + 1) % AERODROME.length]], rs = resample(e, 15), lo = [], hi = [];
     let any = false, s = 0;
-    for (let k = 0; k < rs.length; k++) { const r = rs[k], g = groundY(r.x, r.z); lo.push([r.x, g - 0.1, r.z]); hi.push([r.x, g + 2.3, r.z]); }
+    for (let k = 0; k < rs.length; k++) { const r = rs[k], g = groundY(r.x, r.z); lo.push([r.x, g - 0.1, r.z]); hi.push([r.x, g + (viaPitre(r) ? 0.9 : 2.3), r.z]); }   // (viaPitre: west of x -4000 the verge shows a low concrete wall and open scrub, Mapillary 2997186427231387, 3961586473894958; the mesh there stood 2.4 m tall)
     for (let k = 0; k < rs.length - 1; k++) { if (!keep((rs[k].x + rs[k + 1].x) / 2, (rs[k].z + rs[k + 1].z) / 2)) continue; any = true; }
     if (!any) continue;
     // only the pieces in this cell
     let run = [[], []], len0 = 0; void len0;
-    const flush = () => { if (run[0].length > 1) gridMesh('apFence', run, (ii, jj, p) => [Math.hypot(p[0] - run[0][0][0], p[2] - run[0][0][2]) / 3, ii], { noao: true }); run = [[], []]; };
+    const flush = () => { if (run[0].length > 1) gridMesh('apFence', run, (ii, jj, p) => [Math.hypot(p[0] - run[0][0][0], p[2] - run[0][0][2]) / 3, ii * (p[1] - groundY(p[0], p[2]) + 0.1) / 2.4], { noao: true }); run = [[], []]; };
     for (let k = 0; k < rs.length - 1; k++) {
       if (keep((rs[k].x + rs[k + 1].x) / 2, (rs[k].z + rs[k + 1].z) / 2)) { if (!run[0].length) { run[0].push(lo[k]); run[1].push(hi[k]); } run[0].push(lo[k + 1]); run[1].push(hi[k + 1]); } else flush();
     }

@@ -95,6 +95,7 @@ Object.assign(HEIGHT_FIX, {
 
 // Sheds and halls drawn as sheds ('ind'), flat slabs and yards as 'low' (hook in buildings.js before chooseStyle). Schools are left to src/landmarks/schools-data.js.
 Object.assign(STYLE_FIX, {
+  'w80643698': 'res',   // Corso dei Mille at (3963,2460), 173 m of one outline: the lidar height (8.9 m) is right, the photo (Mapillary 799878884066371) shows two and three storey houses, the shed wall was wrong
   'w1080653842': 'ind',
   'w1301208860': 'ind',
   'w48053688': 'low',
