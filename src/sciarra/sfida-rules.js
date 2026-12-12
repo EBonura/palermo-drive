@@ -43,7 +43,7 @@ export const MOVES = {
   clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, need: 'ride', target: 'all', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
   rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 2, heal: 12, gain: 0, target: 'self', kind: 'breath' },   // catch your breath: +6 Pacienza, +2 Sciatu (heal 8 made it unbeatable in PvP: the balance sims)
   quasiatta: { it: 'Quasiatta', en: 'Sock throw', style: 'testa', cost: 2, dmg: 4, push: 2, target: 'all', kind: 'throw', line: ['Mi liavu a scaippa e ti tiru a quasiatta!', 'Off comes my shoe, here comes my sock!'] },   // the owner's, 8 Dec 2026: the stink reaches every foe standing (4 each, was 6 on one: an all-foes move does less per foe) and leaves their next hit softer
-  unghiu: { it: 'Unghiu ru piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 26.5, target: 'one', kind: 'kick', line: ['Taggha faccia cu l’unghiu ru piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
+  unghiu: { it: 'Unghiu rû piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 26.5, target: 'one', kind: 'kick', line: ['Taggha faccia cu l’unghiu rû piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
   pignatello: { it: 'Pignatieiddu', en: 'Hammer fist', style: 'manu', cost: 3, dmg: 21.5, push: 12, target: 'one', kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
   finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, target: 'one', kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
   // the foes' own. Boccia (the owner, 7 Dec 2026): with two or more of them up, every third move of each is everyone piling in to slap you
@@ -82,7 +82,7 @@ export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpest
 // blessed: the Santuzza's miracle is on (src/jobs/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
 export const MAX_FOES = 4;
-export const FOE_DMG = 0.68, FOE_GROW = 1, FOE_BAR = 3.2;   // FOE_BAR: a foe's bar gives a breath every atb x this seconds (the simple fight, 11 Dec 2026)   // the balance sims, 7 Dec 2026
+export const FOE_DMG = 0.74, FOE_GROW = 1, FOE_BAR = 3.2;   // FOE_DMG was 0.68 (the owner, 12 Dec 2026: fights a bit harder; rand2.mjs: a new player beats two foes 63% of the time, was 78%, and ends a lone foe with 70% of the Pacienza, was 75%)   // FOE_BAR: a foe's bar gives a breath every atb x this seconds (the simple fight, 11 Dec 2026)   // the balance sims, 7 Dec 2026
 // a foe: k is its place in d.foes (and in the ring); joined: came in during the fight (a little slower, so a crowd is not a wall of hits)
 function newFoe(d, type, joined) {
   const t = TYPES[type]; if (!t) throw new Error('no such opponent: ' + type);

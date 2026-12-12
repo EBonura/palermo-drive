@@ -24,7 +24,7 @@ export const CORI = [
   ['Sempri cu tia, Palermu!', 'Always with you, Palermo!', 'oh'],
   ['Palermu è a me vita!', 'Palermo is my life!', 'oh'],
   ['Rosa e nivuru, u nostru culuri!', 'Pink and black, our colours!', 'ale'],
-  ['Cu nun zumpa…', 'Who doesn’t jump…', 'oh', ['…nun è palermitanu!', '…isn’t from Palermo!']],
+  ['Cu un zumpa…', 'Who doesn’t jump…', 'oh', ['…un è palermitanu!', '…isn’t from Palermo!']],
 ];
 // the coreografia is always up (the owner's call): each time the lapa comes back near the stadium (within NEAR m, after being further than FAR m) the cards come down and go up again
 // with the next design, over RISE seconds

@@ -23,7 +23,7 @@ export const DESC = {
   sfuttuta: ['U sfutti davanti a tutti.', 'Mock him in front of everyone.'],
   clacsonata: ['U clacson rû tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
   quasiatta: ['Mi liavu a scaippa e ti tiru a quasiatta: u fetu arriva a tutti, e a so prossima botta è cchiù moḍḍa.', 'Shoe off, sock thrown: the stink reaches every foe and makes their next hit softer.'],
-  unghiu: ['Taggha faccia cu l’unghiu ru piari: un caucio ri piari nudu, fuaitti.', 'A barefoot high kick across the face: one big hit.'],
+  unghiu: ['Taggha faccia cu l’unghiu rû piari: un caucio ri piari nudu, fuaitti.', 'A barefoot high kick across the face: one big hit.'],
   pignatello: ['U pugnu chiusu ri ncapu â testa: viri i stiḍḍi e a so prossima botta è cchiù moḍḍa.', 'A closed fist down on the head: he sees stars and his next hit is softer.'],
   rifiatu: ['Na lattina e torni comu nuavu: +12 panza.', 'A can and you are good as new: +12 patience.'],
 };
