@@ -4059,6 +4059,8 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
     const MIX_EDGE = [['plane', 14], ['carob', 22], ['stone', 16], ['aleppo', 14], ['olive', 14], ['ficus', 10], ['holm', 10]];
     const MIX_OPEN = [['stone', 24], ['aleppo', 24], ['olive', 22], ['carob', 16], ['holm', 14]];
     const MIX_FAST = [['stone', 70], ['aleppo', 12], ['holm', 8], ['carob', 10]];
+    // Roads with their own street-tree rule (a row on both pavements, every `step` m): Piazza Tommaso Natale, a long boulevard whose Mapillary photos (458725125424588, 506959483665100, 501492171028351, 667936104014720) show a continuous row of medium broadleaf trees about every 8 m on both pavements.
+    const ROWS = [{ re: /^Piazza Tommaso Natale$/, step: 8, chance: 0.97, mix: [['holm', 36], ['carob', 30], ['plane', 22], ['citrus', 12]] }];
     const TREE_CAP = Math.round(200 * DEN), near2 = (list, x, z, r) => { for (const q of list) if (hyp2(q[0] - x, q[1] - z) < r) return true; return false; }, tspot = (x, z, k) => hash3(x * 0.37 + k, z * 0.53, k * 3.1);
     const spOf = (code, x, z) => { const [model, hex] = SP[code]; return { m: model === 'palm_date' ? 'palm_date_b' : model === 'palm_fan' ? (tspot(x, z, 1) < 0.5 ? 'palm_fan_a' : 'palm_fan_b') : model, t: tintOf(hex) }; };
     const eligible = [];
@@ -4083,16 +4085,17 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       if (BUD.over()) yield;
       const bareMess = /Messina Marine/.test(r.n || '');
       const tight = /Calatafimi/.test(r.n || '');   // Corso Calatafimi's outer end (Mapillary 507838967058093, 1088719198322707): the houses stand at the kerb and the planes stand in the 1 m of pavement, crowns over the parking lane
-      const mix = fast ? MIX_FAST : bu > 0.5 ? (r.k === 'residential' || r.k === 'unclassified' || r.k === 'living_street' || r.k === 'service' ? MIX_TOWN : MIX_MAIN) : bu > 0.2 ? MIX_EDGE : MIX_OPEN;
+      const row = ROWS.find(q => q.re.test(r.n || ''));
+      const mix = row ? row.mix : fast ? MIX_FAST : bu > 0.5 ? (r.k === 'residential' || r.k === 'unclassified' || r.k === 'living_street' || r.k === 'service' ? MIX_TOWN : MIX_MAIN) : bu > 0.2 ? MIX_EDGE : MIX_OPEN;
       for (let i = 0; i < p.length - 1; i++) {
         const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
         const tx = dx / L, tz = dz / L;
-        for (let s = cl[0] * (0.3 + 0.7 * tspot(a[0], a[1], 7)); s < L; s += tight ? 8 : cl[0]) {
+        for (let s = cl[0] * (0.3 + 0.7 * tspot(a[0], a[1], 7)); s < L; s += row ? row.step : tight ? 8 : cl[0]) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
           if (!inBounds(cx, cz) || nearJunction(cx, cz, 8) || near2(zebras, cx, cz, 5)) continue;
           if ((fast && cz < RS_BARE_Z && /Regione Siciliana/.test(r.n || '')) || (bareMess && cx > 5900)) continue;   // (bare verges: the Viale nord-ovest, and the reed stretch of Via Messina Marine, Mapillary 757332014982753 to 160681389408519)
           for (const sg of [1, -1]) {
-            if (tspot(cx, cz, sg + 11) > (tight ? 0.95 : cl[1] * f * scale)) continue;
+            if (tspot(cx, cz, sg + 11) > (row ? row.chance : tight ? 0.95 : cl[1] * f * scale)) continue;
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const off = fast ? 3.5 : tight ? 0.9 : 1.7, x = cx + nx * (e + off), z = cz + nz * (e + off);
             if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, tight ? 0.6 : 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || near2(zebras, x, z, 4) || near2(treePts, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
@@ -4104,6 +4107,38 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       }
     }
     stats.trees_street2 = tn;
+  }
+
+  // ---------- 13 b. dry scrub on chosen verges. Lungomare Cristoforo Colombo at Addaura (Mapillary 297905041967318, 176371734390290, 516722976174867, 287900746321589; Esri aerial): the road runs under the cliff with
+  // dry scrub, lentisk and cane clumps on both verges, not bare sand. Bushes ('macchia', some 'shrub') in clumps 1.5 to 8 m off the asphalt, every 3 m with a hash chance, off houses, walls, junctions and the shore.
+  {
+    const VERGE_SCRUB = [{ re: /Cristoforo Colombo/, box: [-1010, -8140, -640, -7980], step: 2, chance: 0.95, off: [1.2, 11] }];
+    const GREENS_V = ['#6b7f3e', '#7a8a4a', '#8a8f56', '#5f7a3a', '#9a9560'].map(h => C(h));
+    let vn = 0;
+    for (const r of S.roads) {
+      const V = VERGE_SCRUB.find(q => q.re.test(r.n || '')); if (!V || r.br || r.tn || r.p.length < 4) continue;
+      if (BUD.over()) yield;
+      const p = pairs(r.p);
+      for (let i = 0; i < p.length - 1; i++) {
+        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 2) continue;
+        const tx = dx / L, tz = dz / L;
+        for (let s = 1; s < L; s += V.step) {
+          const cx = a[0] + tx * s, cz = a[1] + tz * s;
+          if (cx < V.box[0] || cx > V.box[2] || cz < V.box[1] || cz > V.box[3] || !inBounds(cx, cz) || nearJunction(cx, cz, 6)) continue;
+          for (const sg of [1, -1]) {
+            const h1 = hash3(cx * 0.43 + sg, cz * 0.67, 2.1), h2 = hash3(cx * 0.91, cz * 0.37 + sg, 3.3), h3 = hash3(cx * 0.29, cz * 0.77, sg + 4.4);
+            if (h1 > V.chance) continue;
+            const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 14, road); if (e < 1 || e > 12) continue;
+            const o = V.off[0] + h2 * (V.off[1] - V.off[0]), x = cx + nx * (e + o), z = cz + nz * (e + o);
+            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 1.2) || shore(x, z) || (!hushed(x, z) && treeCleared(x, z)) || lampNear(x, z, 1.2)) continue;
+            const y = groundY(x, z); if (y < 1.0 || fall(x, z) > 0.5) continue;
+            const kind = h3 < 0.18 ? 'shrub' : 'macchia';
+            if (placeTree(x, z, kind, kind === 'shrub' ? 0.9 + h1 * 0.5 : 0.9 + h2 * 1.3, GREENS_V[(h3 * 5 | 0) % 5])) vn++;
+          }
+        }
+      }
+    }
+    stats.trees_verge_scrub = vn;
   }
 
   // ---------- 14. furniture of the roads at the edge of town and in the country (own random stream: nothing above moves)
