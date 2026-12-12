@@ -20,6 +20,9 @@
 //   Maria Santissima Mediatrice: Mapillary 296248575286572, 161619925812116 (2018: low rendered wall, square pillars, metal panels on it), 508999830136843 (2017, the east side).
 //   San Giuseppe, Villabate: Mapillary 160889729320719, 807518163471976 (April 2021: grey lattice railing on a low stone faced wall, gate between two pillars), 1012916579242263
 //     (the same railing at the south west corner of the garden), 1199042473884603 (March 2021: iron bars on a low wall with pillars along the road east of the church).
+//   Coast road under Monte Pellegrino (outskirts pass, 12 Dec): Mapillary 3942212192533853, 6099980096694844 (2019, Via Rampolla: low wall of pale grey-white limestone rubble, uneven blocks in grey
+//     mortar, weeds on top, pines behind), 487134586040772, 469773554308044, 168478648529116 (the same wall under the cliff), 165987085354932, 61683 and 154418196561683 (Via Papa Sergio I: the
+//     Rotoli cemetery's long wall, ochre tufa blocks, about three metres, trees above), 4075892079133834, 136850201826489 (Villa Igiea: a tall cream plastered wall with a clipped hedge on top).
 // Not verified and left as they were: the east side of the Cathedral garden, the stair behind the Martorana gate (the game has no raised terrace, so the churches stand at street level
 // and the wall is drawn lower than the real one), the Mediatrice garden's west sides, the wall between the Villabate garden and the church. The statues on the Cathedral piers are not
 // drawn. Heights, the places of the gates and the spacing of the pillars are read from the photos by eye. The gate openings stay closed to the car, as the mapped line is.
@@ -35,6 +38,10 @@ const MEDIATRICE = { h: 1.05, th: 0.32, ly: 'n', col: '#cdc8b6', rail: { s: 2, h
 const VILLA_GARDEN = { h: 0.7, th: 0.36, ly: 'r', col: '#bab6aa', rail: { s: 2, h: 1.05 } };
 const VILLA_GATE = { bare: 1, h: 0, rail: { s: 2, h: 2.2 }, pier: { every: 99, h: 2.3, w: 0.45 }, ly: 'n', col: '#c9c4b6' };
 const VILLA_ROAD = { h: 0.75, th: 0.34, ly: 'm', col: '#c2beb0', rail: { s: 0, h: 1.2 }, pier: { every: 4, h: 2.05, w: 0.42 } };
+
+const RAMPOLLA = { h: 1.35, th: 0.5, ly: 'd', col: '#ffffff', coping: '#cfcabc' };   // pale limestone rubble
+const CEMETERY = { h: 3.0, th: 0.5, ly: 'c', col: '#b9aa8c', coping: '#a8997c' };   // the Rotoli cemetery wall: ochre tufa
+const IGIEA_WALL = { h: 3.0, th: 0.4, ly: 'u', col: '#ffffff' };   // cream plaster, clipped hedge on top
 
 // line: the mapped line (x, z, ...), as it stands in the tile. look: for the whole line; parts: [from, to, look] in metres along it, which take over there (a gate, a change of kind).
 const STRETCHES = [
@@ -58,6 +65,11 @@ const STRETCHES = [
   { name: 'Villabate garden, north', line: [7675.9, 4246.9, 7629.2, 4228.9], look: VILLA_GARDEN, parts: [[20.5, 23.5, VILLA_GATE]] },
   { name: 'Villabate garden, west', line: [7648.6, 4236.4, 7623.2, 4279], look: VILLA_GARDEN },
   { name: 'Villabate, road east of the church', line: [7781.9, 4287.8, 7679.2, 4248.2], look: VILLA_ROAD },
+  { name: 'Via Rampolla, upper wall', line: [331.7, -3752.1, 331.6, -3746.5, 358.6, -3666.9], look: RAMPOLLA },
+  { name: 'Via Rampolla, lower wall', line: [431.0, -3512.5, 425.9, -3513.5, 425.1, -3519.8, 399.2, -3558.3, 392.3, -3572.7, 380.6, -3604.1, 379.4, -3605.1, 368.2, -3637.7], look: RAMPOLLA },
+  { name: 'Rotoli cemetery wall', line: [825.2, -4555.1, 824.9, -4552.6, 829.0, -4552.3, 852.7, -4742.5, 862.2, -4766.1], look: CEMETERY },
+  { name: 'Villa Igiea wall, south', line: [714, -3229, 722, -3232, 727, -3235, 733, -3241, 751, -3267, 758, -3275], look: IGIEA_WALL },
+  { name: 'Villa Igiea wall, north', line: [760, -3281, 766, -3298, 775, -3338], look: IGIEA_WALL },
 ];
 
 const TOL = 0.8;   // a piece belongs to a line when both its ends are this close to it (so a wall that only meets the line does not)
