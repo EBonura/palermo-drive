@@ -123,7 +123,7 @@ const APRONS = [
   [[49, -1747], [124, -1747], [124, -1620], [49, -1620]],
 ];
 function apronGeo() {
-  const S = new Soup(), c = col('#66686d');
+  const S = new Soup(), c = col('#7c7e82');
   for (const poly of APRONS) {
     let y = -1e9; for (let a = 0; a <= 6; a++) for (let b = 0; b <= 6; b++) { const u = a / 6, v = b / 6, x = (poly[0][0] * (1 - u) + poly[1][0] * u) * (1 - v) + (poly[3][0] * (1 - u) + poly[2][0] * u) * v, z = (poly[0][1] * (1 - u) + poly[1][1] * u) * (1 - v) + (poly[3][1] * (1 - u) + poly[2][1] * u) * v; y = Math.max(y, groundY(x, z)); } y += 0.12;   // the highest ground under the quad
     const c0 = poly[0];
