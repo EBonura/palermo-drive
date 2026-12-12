@@ -21,6 +21,7 @@
 //   town            true: a town of its own (Villabate): the old-town facade machinery of buildings.js with the zone's palette and its own ground floors (TOWN_GROUND); docs/faithfulness/towns.md
 //   insArea         smallest footprint (m2) that may become a housing insula (default 300); front: how far (m) a facade may stand behind a garden strip or lane and still count as a street front
 import { HEIGHT_FIX } from './height-fix-ovest.js';
+import './height-fix-pins-nord.js';
 import './height-fix-est.js';
 import { ROOF_RC, SLIVERS } from './roof-fix-aerial.js';   // roof colours read off the aerial near Via Arimondi   // more heights, south-east outskirts
 import './height-fix-ind.js';   // northern industrial zone: halls that were drawn as flats
