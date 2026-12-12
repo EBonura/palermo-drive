@@ -1146,7 +1146,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S.fleeReq) { S.fleeReq = false; if (flee(S.duel)) return runAway(); }
     let q;
     while (S.queue.length) {
-      { const yi = S.queue.findIndex(x => x.side === 'you'), fi = S.queue.findIndex(x => x.side !== 'you'); q = S.queue.splice(yi >= 0 && !(S.lastSide === 'you' && fi >= 0) ? yi : fi >= 0 ? fi : yi, 1)[0]; }   // the player's pick goes first, but nobody acts twice in a row while the other side waits
+      { const yi = S.queue.findIndex(x => x.side === 'you'), fi = S.queue.findIndex(x => x.side !== 'you'), behind = S.pvp && S.queue.filter(x => x.remote).length > 1;   // (another player's hits already landed on their screen: two waiting here go before my next move, or my moves hold their hits back and the two games drift seconds apart)
+        q = S.queue.splice(yi >= 0 && !behind && !(S.lastSide === 'you' && fi >= 0) ? yi : fi >= 0 ? fi : yi, 1)[0]; }   // the player's pick goes first, but nobody acts twice in a row while the other side waits
       const foe = q.side === 'you' ? (S.duel.foes[q.foe.k].down ? liveFoes()[0] : q.foe) : q.side;
       if (!foe || (q.side !== 'you' && (S.duel.foes[foe.k].down || !foe.inPlace))) continue;
       const ev = q.remote ? actRemote(S.duel, foe.k, q.remote.move, q.remote.hits, q.remote.push) : act(S.duel, q.side === 'you' ? 'you' : 'them', q.move, foe.k);
@@ -1625,11 +1626,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   // against another player: no money (no farming), a win or a loss on the record (src/sciarra/mossi.js pvpRecord, on the challenge card)
   function finishPvp(won, fled) {
-    const r = pvpAdd(won), who = S.pvp.name, why = S.pvpWhy;
+    const draw = !!S.pvpDraw && !won && !fled, r = draw ? pvpRecord() : pvpAdd(won), who = S.pvp.name, why = S.pvpWhy;
     S.phase = 'end'; paintPanel();
-    const el = document.createElement('div'); el.className = 'sf-end';
-    el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : T('Persi', 'You lost'))}</h2>
-      <p>${esc(won ? (why === 1 ? T(`${who} scappò.`, `${who} ran off.`) : why === 2 ? T(`${who} si nni iù.`, `${who} left.`) : T(`${who} arresta ḍḍà nterra.`, `${who} stays down there.`)) : fled ? T('A prossima vuata.', 'Next time.') : T(`${who} ti vincìu.`, `${who} beat you.`))}</p>
+    const el = document.createElement('div'); el.className = 'sf-end';   // the two lines of a draw are DRAFTS, for the owner's word
+    el.innerHTML = `<h2>${esc(draw ? T('Pari', 'A draw') : won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : T('Persi', 'You lost'))}</h2>
+      <p>${esc(draw ? T(`Nterra tutti dui: un cunta ppì nuḍḍu.`, `Both down: it counts for nobody.`) : won ? (why === 1 ? T(`${who} scappò.`, `${who} ran off.`) : why === 2 ? T(`${who} si nni iù.`, `${who} left.`) : T(`${who} arresta ḍḍà nterra.`, `${who} stays down there.`)) : fled ? T('A prossima vuata.', 'Next time.') : T(`${who} ti vincìu.`, `${who} beat you.`))}</p>
       <p class="sf-new">${esc(T('Sciarri cu i jucatura', 'Fights with players'))} · <b>${r.w}–${r.l}</b></p>
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
@@ -1661,10 +1662,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       return true;
     }
     if (b[0] === PVP.OUCH && b.length === 4) {
-      const sent = S.pvpSent[b[1]]; delete S.pvpSent[b[1]];
+      const sent = S.pvpSent[b[1]]; delete S.pvpSent[b[1]]; if (sent) S.pvpHeard = performance.now();
       // what my hit took: never less than the best block leaves, and their Panza goes down by it
       if (sent && (b[2] < minTaken(sent.hits) || b[3] > Math.max(0, S.pvpPac - b[2]))) return pvpVoid('ouch');   // (S.pvpPac: the Panza they last told, where this game's own count runs ahead of their block)
-      S.pvpPac = b[3]; r.pac = Math.min(r.max, b[3]); foe.shown = Math.min(foe.shown ?? r.pac, Math.max(r.pac, 0)); if (foe.shown < r.pac) foe.shown = r.pac;
+      S.pvpPac = b[3]; r.pac = b[3] <= 0 ? 0 : pvpSeen(b[3]); foe.shown = Math.min(foe.shown ?? r.pac, Math.max(r.pac, 0)); if (foe.shown < r.pac) foe.shown = r.pac;
       if (sent !== undefined && b[2] < sent.total && foe.c) { const c = chest(foe); pop(c.x, c.y + 0.9, c.z, T('Paratu!', 'Blocked!'), `−${b[2]}`, 'tap paratu'); }
       paintBars();
       if (r.pac <= 0) { S.pvpWhy = 0; return pvpWon(); }   // down: no waiting for their KO
@@ -1673,11 +1674,18 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (b[0] === PVP.PAC && b.length === 3) {
       // their Panza: at the start whatever their stats give (never above the top), later only what a Reddibull gives back
       if (b[2] > PVP_PAC_MAX || b[1] > b[2] || (S.pvpPacSeen && (b[2] !== r.max || b[1] > S.pvpPac + PVP_HEAL_MAX))) return pvpVoid('pac');
-      S.pvpPacSeen = true; S.pvpPac = b[1]; r.max = Math.max(1, b[2]); r.pac = Math.min(r.max, Math.max(1, b[1])); foe.shown = r.pac; paintBars(); return true;
+      S.pvpPacSeen = true; S.pvpPac = b[1]; r.max = Math.max(1, b[2]); r.pac = pvpSeen(Math.max(1, b[1])); foe.shown = r.pac; paintBars(); return true;
     }
-    if (b[0] === PVP.KO && b.length === 2) { S.pvpWhy = b[1]; return pvpWon(); }
+    if (b[0] === PVP.KO && b.length === 2) {
+      // both down: their last hit was already on its way when mine landed, so each game has its own player on the ground when the other's KO comes. Each used to count a loss
+      // and nobody a win (two real games, 12 Dec 2026); it is a draw, on nobody's record
+      if (b[1] === 0 && S.duel.over === 'them') { if (!S.pvpDraw) { S.pvpDraw = true; if (S.phase === 'end' && S.endEl) { pvpAdd(false, -1); S.endEl.remove(); S.endEl = null; finishPvp(false, false); } } return true; }
+      S.pvpWhy = b[1]; return pvpWon();
+    }
     return false;
   }
+  // the rival's Panza on my screen: what they last told, less my hits their game has not played yet (it told that number before them: the bar jumped back up to it and down again)
+  function pvpSeen(told) { let n = Math.min(S.duel.foes[0].max, told); for (const k in S.pvpSent) n -= S.pvpSent[k].total; return Math.max(1, n); }
   function pvpWon() {
     if (!S?.pvp || !rivalDown(S.duel)) return false;
     paintBars();
@@ -1961,7 +1969,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         // First after 4 to 8 s, then every 8 to 14: at 9 to 15 and 10 to 18 a lone foe was down before anyone came (the sims of 11 Dec 2026)
         if (!S.pvp && (S.joinT -= sdt) <= 0 && !S.cur) { S.joinT = rnd(8, 14) * (S.odds.level >= 5 ? 0.65 : 1); if (S.joins < S.odds.cap && S.duel.foes.length < S.odds.total && Math.random() < S.odds.join) join(); }   // never an endless stream (the owner, 11 Dec 2026, of the ZEN): so many joiners, and so many people in the fight from start to end, by the quarter
       }
-      if (S.pvp) { const now = performance.now(); for (const k in S.pvpSent) if (now - S.pvpSent[k].at > PVP_OUCH_S * 1000) { pvpVoid('silent'); break; } }   // a hit of mine they never answered
+      // a hit of mine they never answered. Their game plays my hits one at a time between its own moves, so an honest answer to the third hit in a row can be later than PVP_OUCH_S
+      // (two real games, 12 Dec 2026: an answer 16 s late ended a fair fight as not valid, on the side that was winning): what no honest game does is go that long with a hit waiting and no answer to any
+      if (S.pvp) { const now = performance.now(); for (const k in S.pvpSent) if (now - Math.max(S.pvpSent[k].at, S.pvpHeard || 0) > PVP_OUCH_S * 1000) { pvpVoid('silent'); break; } }
       next();
     }
     paintAtb();
