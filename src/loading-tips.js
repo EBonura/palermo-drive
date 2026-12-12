@@ -24,7 +24,7 @@
     ['Online a città è china ri genti: nta lista viri unn’è ognunu, e cu Raggiungi ci arrivi.', 'Online the city fills up: the list shows where everyone is, and Raggiungi takes you there.'],
     ['Ô stadiu Barbera c’è un palluni: spìngilu cû lapa e fai gol.', 'At the Barbera stadium there is a ball: push it with the lapa and score.'],
     ['Reti, muretti e siepi ri giardinu si ruimpinu si ci vai fuaitti.', 'Fences, garden walls and hedges break if you hit them hard enough.'],
-    ['Paliaimmu ha tanti segreti: nta Collezioni sunnu ??? finu a quannu un li trovi.', 'Palermo has plenty of secrets: they show as ??? in Collections until you find them.'],
+    ['Paliaimmu avi tanti segreti: nta Collezioni sunnu ??? finu a quannu un li trovi.', 'Palermo has plenty of secrets: they show as ??? in Collections until you find them.'],
     ['Si fai truappu buiḍḍiellu arriva a pulizzìa: si ti fiaimmi ti fannu puru a multa.', 'Cause too much chaos and the police come: if you stop, they fine you too.'],
     ['Nni truavi nni Istagramm: @bonnie_studios_.', 'Find us on Instagram: @bonnie_studios_.'],
   ];
@@ -115,7 +115,7 @@
         rot.innerHTML = '<div class="rot-ring"><svg class="rot-arc" viewBox="0 0 120 120" aria-hidden="true"><path d="M24 40 A42 42 0 0 1 96 36"/><path class="rot-head" d="M97 20 L97 38 L79 36"/></svg>' +
           '<svg class="rot-phone" viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="5" width="26" height="54" rx="6"/><path d="M28 10h8"/><circle cx="32" cy="53" r="1.8"/></svg></div>' +
           '<div class="rot-t"></div><div class="rot-card"><i aria-hidden="true">i</i><p class="rot-it"></p></div>';
-        rot.querySelector('.rot-t').textContent = en ? 'Turn your phone sideways' : 'Gira u telefunu ri latu';
+        rot.querySelector('.rot-t').textContent = en ? 'Turn your phone sideways' : 'Gira u telèfunu ri latu';
         rot.querySelector('.rot-it').textContent = en ? 'If the page doesn\'t rotate (it happens inside Instagram or Facebook), open it in your phone\'s browser: menu \u22ee or \u22ef, then "Open in browser".' : 'Se la pagina non gira (succede aprendo il link da Instagram o Facebook), àprila nel browser del telefono: menu \u22ee o \u22ef, poi "Apri nel browser".';
         document.body.appendChild(rot);
       }

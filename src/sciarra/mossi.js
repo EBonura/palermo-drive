@@ -12,7 +12,7 @@ const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 
 // what each move does, for the Autista screen
 export const DESC = {
-  buaffa: ['Na buaffa rapida. Nun costa nianti.', 'A quick slap. Costs nothing.'],
+  buaffa: ['Na buaffa rapida. Un costa nianti.', 'A quick slap. Costs nothing.'],
   scuppuluni: ['Un colpu darreri â testa: ti torna quasi mezzu ciatu.', 'A flick on the back of the head: you get about half a breath back.'],
   arriviessa: ['Na buaffa â riversa, cô dorsu râ manu.', 'A backhand slap.'],
   timpulata: ['Na timpulata fuaitti.', 'A big slap.'],
@@ -21,11 +21,11 @@ export const DESC = {
   taliata: ['U talìi bonu: a so prossima botta è cchiù moḍḍa.', 'Stare him down: his next hit is softer.'],
   abbanniata: ['Abbanni comu ô mercatu: pigghia a tutti.', 'A market cry that hits everyone.'],
   sfuttuta: ['U sfutti davanti a tutti.', 'Mock him in front of everyone.'],
-  clacsonata: ['U clacson rô tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
+  clacsonata: ['U clacson rû tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
   quasiatta: ['Mi liavu a scaippa e ti tiru a quasiatta: u fetu arriva a tutti, e a so prossima botta è cchiù moḍḍa.', 'Shoe off, sock thrown: the stink reaches every foe and makes their next hit softer.'],
   unghiu: ['Taggha faccia cu l’unghiu ru piari: un caucio ri pieri nudu, fuaitti.', 'A barefoot high kick across the face: one big hit.'],
-  pignatello: ['U pugnu chiusu ri ncapu â testa: viri i stiddi e a so prossima botta è cchiù moḍḍa.', 'A closed fist down on the head: he sees stars and his next hit is softer.'],
-  rifiatu: ['Na lattina e torni comu novu: +12 panza.', 'A can and you are good as new: +12 patience.'],
+  pignatello: ['U pugnu chiusu ri ncapu â testa: viri i stiḍḍi e a so prossima botta è cchiù moḍḍa.', 'A closed fist down on the head: he sees stars and his next hit is softer.'],
+  rifiatu: ['Na lattina e torni comu nuavu: +12 panza.', 'A can and you are good as new: +12 patience.'],
 };
 // how a move is unlocked (none: from the start). The only unlocks are moves, bought here with euros (the owner, 7 Dec 2026); s: the card's tag
 export const UNLOCK = {

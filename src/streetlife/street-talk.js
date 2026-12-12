@@ -12,21 +12,21 @@ const L = {
   nonno: {
     hi: [['Bongiornu, picciuattu.', 'Salutamu.'], ['Bonasira, picciuattu.', 'Salutamu.']],
     chat: ['Sta città un cancia mai.', 'Picciuattu, un ti fidari ri nuḍḍu.', 'Ai tiempi mia u Paliaimmu jucava â Favorita e iu c’era sempri.', 'Viri ca a pinsioni un abbasta mai.', 'Un c’è cchiù rispiettu, un c’è.'],
-    bye: ['Salutamu.', 'Amunì, ca mi aspiatta me muglieri.'],
+    bye: ['Salutamu.', 'Amunì, ca mi aspiatta me mugghieri.'],
   },
   vendor: {
     hi: [['Bieḍḍu, talìa ccà!', 'Chi ti sièivi?'], ['Bieḍḍu, talìa ccà!', 'Chi ti sièivi?']],
     chat: ['Assaggia, assaggia, un custa nianti!', 'Ppì tia fazzu un prezzu spiciali.', 'Tutta robba frisca ri stamatina!', 'Talìa chi bieḍḍa mircanzìa!'],
-    bye: ['Amunì, a prossima vota accatti!', 'Salutamu, e tuinna!'],
+    bye: ['Amunì, a prossima vuata accatti!', 'Salutamu, e tuinna!'],
   },
   kid: {
     hi: [['Ou! Cu sì?', 'Ciau!'], ['Ou! Cu sì?', 'Ciau!']],
-    chat: ['Mi runi un euru?', 'Ci jucamu a palluni?', 'Tu un sì ri ccà, veru?', 'Me patri è cchiù fuoitti ri tia.'],
+    chat: ['Mi runi un euru?', 'Ci jucamu a palluni?', 'Tu un sì ri ccà, viaru?', 'Me patri è cchiù fuoitti ri tia.'],
     bye: ['Ciau!', 'Amunì, mi chiama me matri.'],
   },
   young: {
     hi: [['Ou, chi si rici?', 'Tuttu a postu?'], ['Ou, chi si rici?', 'Bonasira!']],
-    chat: ['Unni si va stasira?', 'Talìa stu vìdeo, talìa.', 'Ma chi è stu trafficu oggi?', 'Hai na sicaretta?'],
+    chat: ['Unni si va stasira?', 'Talìa stu vìdeo, talìa.', 'Ma chi è stu trafficu oggi?', 'Ai na sicaretta?'],
     bye: ['Amunì, nni viremu.', 'Ciau, frà.'],
   },
   tourist: {

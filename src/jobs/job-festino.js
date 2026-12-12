@@ -47,7 +47,7 @@ const L = {
   call: [   // what the sick person shouts, and the card says (Palermitan: the owner passed these on 22 Nov 2026)
     ['Ajutu! Mmiazzu â fuḍḍa c’è un cristianu ca si sienti mali, puaittàtilu ô spitali!', 'Help! A man feels sick in the crowd, take him to the hospital!'],
     ['Curri! Na signura sta mali cu stu cavuru, ô spitali!', 'Quick! A lady is ill in this heat, to the hospital!'],
-    ['A un picciottu ci vinni un sìntomu, puaittàtilu ô spitali, curri!', 'A boy has fainted, take him to the hospital, quick!'],
+    ['A un picciuattu ci vinni un sìntomu, puaittàtilu ô spitali, curri!', 'A boy has fainted, take him to the hospital, quick!'],
   ],
   who: ['Un sìntomu ô Fistinu', 'Taken ill at the Festino'],
   label: ['Un sìntomu ô Fistinu', 'Taken ill at the Festino'],
@@ -60,7 +60,7 @@ const L = {
   toast: ['U Fistinu râ Santuzza', 'Festino of Santa Rosalia'],
   toastSub: ['U carru camina pû Cassaru tutta a nuttata', 'The float walks the Cassaro all night'],
   fare: ['Cuoissa', 'Fare'], tipQ: ['Mancia veloce', 'Speed tip'], total: ['Tutali', 'Total'],   // the owner's words of src/events/event-fares.js
-  timeUp: ['Tiempu finutu!', 'Time is up!'], noPay: ['I passiggeri scinnunu e un pàganu', 'The passengers get out and do not pay'],   // the owner's words of src/events/event-fares.js
+  timeUp: ['Tiempu finutu!', 'Time is up!'], noPay: ['I passiggeri scìnnunu e un pàganu', 'The passengers get out and do not pay'],   // the owner's words of src/events/event-fares.js
 };
 const LOOKS = ['nonno', 'signora', 'signora2', 'coppola', 'ragazzo', 'ragazzo2', 'borsa', 'shopper', 'teen'];   // who may be taken ill (cast ids of src/events/event-calls.js LOCAL_POOL)
 

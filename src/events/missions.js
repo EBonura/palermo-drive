@@ -621,7 +621,7 @@ function build(env) {
       case 'race': return ['Fèrmati ccà e curri cu nuavutri: i primi tri vìncinu i pìcciuli.', 'Stop here and race: the first three win a prize.'];   // DRAFT; the first half is the line the racers shout
       case 'urgent': { const u = URGENT.find(x => 'urgent:' + x.id === id), d = u ? destName(u.to) : ''; return d ? ['Curri! Puaitta u passiggeri a ' + d + ' e un fari taiddu.', 'Hurry! Take the passenger to ' + d + ' and do not be late.'] : null; }   // DRAFT
       case 'fare': {
-        if (s.sub === 'tourist') return ['Puàittali a manciari e un fari taiddu.', 'Take the tourists to a place to eat, and do not be late.'];   // DRAFT; "Puaittali a manciari" is the label of the ride
+        if (s.sub === 'tourist') return ['Puàittali a manciari e un fari taiddu.', 'Take the tourists to a place to eat, and do not be late.'];   // DRAFT; "Puàittali a manciari" is the label of the ride
         const d = s.sub === 'pulle' ? PULLE_DEST.name.split(',')[0] : s.sub === 'nightc' ? ((FARE_SPOTS.find(f => 'fare:' + f.id === id) || {}).dest || {}).name : '';
         return d ? ['Puaitta u passiggeri a ' + d + ' e un fari taiddu.', 'Take the passenger to ' + d + ', and do not be late.']   // DRAFT
           : ['Puaitta u passiggeri unni voli annari e un fari taiddu.', 'Take the passenger where they want to go, and do not be late.'];   // DRAFT

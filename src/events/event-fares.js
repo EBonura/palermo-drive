@@ -130,7 +130,7 @@ export function createFares(X) {
       const ag = X.traffic && X.traffic.agents ? X.traffic.agents() || [] : [];
       for (const a of ag) { const d = Math.hypot(a.x - car.x, a.z - car.z) - (a.r || 1.2); if (d > 0.55 && d < 1.2) { hit = true; break; } }
       if (!hit && pedestrians.near && pedestrians.near(car.x + car.vx * 0.25, car.z + car.vz * 0.25, 1.5) > 0) hit = true;
-      if (hit) { ev.miss = 1.6; tip(1, T('P\'un pilu!', 'Close call!')); if (Math.random() < 0.5) { tline('miss'); dline('miss'); } }
+      if (hit) { ev.miss = 1.6; tip(1, T('P’un pilu!', 'Close call!')); if (Math.random() < 0.5) { tline('miss'); dline('miss'); } }
     }
     // walls and people only make the passengers talk, they cost nothing
     if (car.scrape > 5 && prevScrape <= 5 && ev.wall <= 0 && prevSpeed > 5) { ev.wall = 1.2; tline('hitWall'); dline('hitWall'); }
@@ -138,7 +138,7 @@ export function createFares(X) {
     if (pedHits > 0) { pedHits = 0; if (ev.ped <= 0) { ev.ped = 1.0; tline('hitPed'); dline('hitPed', 1.8); } }
     ev.chat -= dt;
     if (ev.chat <= 0) { ev.chat = f.cl && f.cl.seq ? rand(28, 44) : rand(14, 24); if (!f.urgent) { tline('ambient'); dline('ambient', 1.8); } }
-    if (f.wantsStig && !f.sniffed) for (const v of X.vendors) if (v.kind === 'stigghiola' && v.cd <= 0 && Math.hypot(v.x - car.x, v.z - car.z) < 55) { f.sniffed = true; tline('smell'); toast(T('Chi ciavuru!', 'What a smell!'), T('I turisti vonnu i stigghuala', 'The tourists want stigghiola')); break; }
+    if (f.wantsStig && !f.sniffed) for (const v of X.vendors) if (v.kind === 'stigghiola' && v.cd <= 0 && Math.hypot(v.x - car.x, v.z - car.z) < 55) { f.sniffed = true; tline('smell'); toast(T('Chi ciavuru!', 'What a smell!'), T('I turisti vonnu i stigghiuala', 'The tourists want stigghiola')); break; }
     if (f.left < 12 && !f.lateSaid) { f.lateSaid = true; tline('late'); dline('late'); }
     const d = Math.hypot(car.x - f.dest.x, car.z - f.dest.z);
     if (f.cl && f.cl.stages) for (const [r, k] of f.cl.stages) if (d < r && !f.said[k]) { f.said[k] = 1; tline(k); dline(k, 2.2); }   // lines said once, this far from the destination

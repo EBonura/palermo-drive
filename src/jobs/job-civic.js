@@ -58,7 +58,7 @@ const TITLE = { munnizza: ['Munnizza riturnata ô mittenti', 'Rubbish returned t
 // the owner, 7 Dec 2026: no vigili, the player is the citizen who slaps whoever breaks the law; these are the player's own words on the card: [palermitan, english] DRAFTS
 const REPORT = { munnizza: [['Ḍḍà unu jetta a munnizza nterra. Ci a dugnu iu na lizzioni.', 'Someone over there is dumping rubbish. I will teach him a lesson.']], tripla: [['Una ’n tripla fila ca attuppa a strata. Ci pensu iu.', 'Someone in triple parking, blocking the street. I will deal with it.']], monopattino: [['Chiḍḍu cû monopattinu supra u marciapieri. U fermu iu.', 'That one on the scooter on the pavement. I will stop him.']] };
 const REP_T = 4;   // seconds the "!" stays over the vigile before it goes to the offender
-const NEWS = { munnizza: ['Unu jetta a munnizza ’n terra', 'Someone is dumping rubbish in the street'], tripla: ['Na màchina ’n tripla fila', 'A car in triple parking'], monopattino: ['Monopattinu supra u marciapieri', 'A scooter on the pavement'] };
+const NEWS = { munnizza: ['Unu jetta a munnizza nterra', 'Someone is dumping rubbish in the street'], tripla: ['Na màchina ’n tripla fila', 'A car in triple parking'], monopattino: ['Monopattinu supra u marciapieri', 'A scooter on the pavement'] };
 const BONUS = { munnizza: ['Cû so stissu sacchettu', 'With his own bag'], tripla: ['L’autista mannatu a casa', 'The driver sent packing'], monopattino: ['Firmatu pulitu', 'A clean stop'] };
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -222,7 +222,7 @@ export default function setup(X) {
     o.extra = (o.extra || 0) + 1;
     if (o.extra === 2 && !o.fined) {
       o.fined = true;   // no vigile any more (the owner, 7 Dec 2026): the people round about just tell the player off
-      hud.toast(T('Basta, abbasta!', 'Enough!'), T('Uara si tu ca esaggeri', 'Now you are the one overdoing it'), true);
+      hud.toast(T('Basta, abbasta!', 'Enough!'), T('Uara sì tu ca esaggeri', 'Now you are the one overdoing it'), true);
     }
   }
   // someone of the crowd knocked over while an offence is near: the offender gets away

@@ -355,7 +355,7 @@ export default function setup(X) {
       if (ok && ds < 70) {
         const slow = Math.abs(car.vf) < 2.5 && ds < JOIN_R && X.calls.armed();
         stopT = slow ? stopT + dt : Math.max(0, stopT - dt * 2);
-        hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Cuoissa ri pedalò a Munnieḍḍu', 'Pedalò race at Mondello'), sub: T('Fiaimmati nnâ spiaggia ppì cùrriri', 'Stop on the beach to join'), time: '', frac: stopT / 1.1, target: slot });
+        hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Cuoissa ri pedalò a Munnieḍḍu', 'Pedalò race at Mondello'), sub: T('Fiàimmati nnâ spiaggia ppì cùrriri', 'Stop on the beach to join'), time: '', frac: stopT / 1.1, target: slot });
         if (stopT >= 1.1) { stopT = 0; X.knock(slot); }
       } else if (!R) stopT = 0;
     }

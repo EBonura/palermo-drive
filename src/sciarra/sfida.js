@@ -625,8 +625,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (m.dmg && tf) {
       const dm = damage(id, d.you, tf), n = dm.hits > 1 ? `${dm.hits}×${dm.per}` : `${dm.total}`, base = Math.max(1, Math.round(m.dmg * (d.you.perks?.dmgK || 1) * HIT)) * (dm.hits || 1), a = styleName(m.style), b = styleName(tf.style);
       const take = dm.hits > 1 ? T(`${dm.hits === 3 ? 'Tri' : dm.hits} corpa, ognunu ci leva ${dm.per}.`, `${dm.hits} hits, each takes ${dm.per} off.`) : T(`Ci leva ${dm.total}.`, `Takes ${dm.total} off.`);
-      if (dm.m > 1) out.push({ c: 'up', h: n + '▲', t: take + ' ' + T(`Giallu ccâ freccia: è na mossa ri ${a} e iḍḍu è ri ${b}, ca ${a} vinci. Senza vantaggiu fussi ${base}.`, `Gold with the arrow: it is a ${a} move and he is ${b}, which ${a} beats. Without that it would be ${base}.`) });
-      else if (dm.m < 1) out.push({ c: 'dn', h: n + '▼', t: take + ' ' + T(`Grigiu ccâ freccia: è na mossa ri ${a} e iḍḍu è ri ${b}, ca vinci ${b}. Senza svantaggiu fussi ${base}.`, `Grey with the arrow: it is a ${a} move and he is ${b}, which beats ${a}. Without that it would be ${base}.`) });
+      if (dm.m > 1) out.push({ c: 'up', h: n + '▲', t: take + ' ' + T(`Giallu ccâ freccia: è na mossa ri ${a} e iḍḍu è ri ${b}, ca ${a} vinci. Sienza vantaggiu fussi ${base}.`, `Gold with the arrow: it is a ${a} move and he is ${b}, which ${a} beats. Without that it would be ${base}.`) });
+      else if (dm.m < 1) out.push({ c: 'dn', h: n + '▼', t: take + ' ' + T(`Grigiu ccâ freccia: è na mossa ri ${a} e iḍḍu è ri ${b}, ca vinci ${b}. Sienza svantaggiu fussi ${base}.`, `Grey with the arrow: it is a ${a} move and he is ${b}, which beats ${a}. Without that it would be ${base}.`) });
       else out.push({ c: 'dmg', h: n, t: take });
     }
     if (m.target === 'all') out.push({ c: 'all', h: CH_ALL, t: T('Pigghia a tutti chiḍḍi addritta, no a unu sulu.', 'Hits every foe standing, not just one.') });
@@ -931,7 +931,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     document.documentElement.classList.add('pd-sfida');
     root.hidden = false; root.classList.remove('sf-fight'); build();
     if (S.duel.blessed) later(1.2, () => { if (!S) return; const p = posOf('you'); shout(p.x, floorY(p.x, p.z) + 1.9, p.z, T('A Santuzza è cu mmia!', 'Santa Rosalia is with me!')); spawn(art().ring, { x: p.x, y: floorY(p.x, p.z) + 1, z: p.z, s0: 0.5, s1: 3, life: 0.8, op: 0.9 }); });
-    later(0.6, () => { if (!S) return; const m = S.foes[0].mark; shout(m.x, floorY(m.x, m.z) + 1.9, m.z, n > 1 ? T('Semu tutti cu iḍḍu!', 'We’re all with him!') : T(t.hello[0], t.hello[1])); });
+    later(0.6, () => { if (!S) return; const m = S.foes[0].mark; shout(m.x, floorY(m.x, m.z) + 1.9, m.z, n > 1 ? T('Siemu tutti cu iḍḍu!', 'We’re all with him!') : T(t.hello[0], t.hello[1])); });
     later(1.9, () => { if (!S) return; play('sf-cheer', 0.7); S.trauma = 0.2; cheer(0.8); });
     later(2.9, () => {
       if (!S) return;
@@ -1616,7 +1616,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.phase = 'end'; paintPanel();
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : robbed ? T('Ti fìciru u Fiaimmu!', 'Ti fìciru u Fiaimmu!') :   /* the owner's words and spelling, 11 Dec 2026 */ T('Persi', 'You lost'))}</h2>
-      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vota.', 'Next time.') : robbed ? (fermo.lost > 0 ? T('Ti futtieru i pìcciuli.', 'They took your money.') : T('Per fortuna eri al verde.', 'Lucky you were broke.')) : T('Ti finìu a panza. Nun ti costa nianti.', 'You ran out of patience. It costs you nothing.'))}</p>
+      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vuata.', 'Next time.') : robbed ? (fermo.lost > 0 ? T('Ti futtieru i pìcciuli.', 'They took your money.') : T('Per fortuna eri al verde.', 'Lucky you were broke.')) : T('Ti finìu a panza. Un ti costa nianti.', 'You ran out of patience. It costs you nothing.'))}</p>
       ${won ? `<p class="sf-new">+€${winPay(n)} · <b>${esc(T('Picciuattu, Sciarra', 'Picciuattu, Sciarra'))}</b></p>` : (robbed || fled) && fermo.lost > 0 ? `<p class="sf-new sf-robbed">−€${fermo.lost}</p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
@@ -1628,7 +1628,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.phase = 'end'; paintPanel();
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : T('Persi', 'You lost'))}</h2>
-      <p>${esc(won ? (why === 1 ? T(`${who} scappò.`, `${who} ran off.`) : why === 2 ? T(`${who} si nni iù.`, `${who} left.`) : T(`${who} arresta ḍḍà nterra.`, `${who} stays down there.`)) : fled ? T('A prossima vota.', 'Next time.') : T(`${who} ti vincìu.`, `${who} beat you.`))}</p>
+      <p>${esc(won ? (why === 1 ? T(`${who} scappò.`, `${who} ran off.`) : why === 2 ? T(`${who} si nni iù.`, `${who} left.`) : T(`${who} arresta ḍḍà nterra.`, `${who} stays down there.`)) : fled ? T('A prossima vuata.', 'Next time.') : T(`${who} ti vincìu.`, `${who} beat you.`))}</p>
       <p class="sf-new">${esc(T('Sciarri cu i jucatura', 'Fights with players'))} · <b>${r.w}–${r.l}</b></p>
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
