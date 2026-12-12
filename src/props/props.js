@@ -16,6 +16,7 @@ import { carriageway, TRUNK_CLEAR } from './tree-road.js';   // the one rule: a 
 import { treeGeo } from './treegeo.js';
 import { fadeStep, FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail } from './tree-detail.js';
+import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
 import { treeCleared, TREE_CLEAR, weedCleared, inAny } from './tree-clear.js';
 import { FIB as PALETTI } from './foro-paletti.js';   // the painted bollards of the Foro Italico cycle path
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
@@ -1983,6 +1984,7 @@ function* generate(S, BUD) {
     const MODEL = ['aleppo', 'pine', 'holm', 'holm_b', 'palm_fan_c', 'palm_fan_a', 'palm_fan_b', 'palm_date_b', 'cypress', 'cypress_b'], W = S.woods;
     for (let i = 0; i < W.length; i += 9) {
       let model = MODEL[W[i]]; const x = W[i + 1], z = W[i + 3];
+      if (model.startsWith('palm') && onPellegrino(x, z)) model = 'pine';   // no palms on Monte Pellegrino
       if (model === 'pine' && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) model = 'pine_b';
       if (globalThis.__treeAudit) auditTree(S.tk, model, x, z, W[i + 5], 'woods');
       const b = (buckets[model] ||= new Map()), cell = CELL_OF[model] || S.cell, key = Math.floor(x / cell) * 4096 + Math.floor(z / cell);
@@ -2203,6 +2205,7 @@ function* generate(S, BUD) {
     const [model, hex] = SP[code];
     let m = model === 'palm_date' ? 'palm_date_b' : model === 'palm_fan' ? pick(['palm_fan_a', 'palm_fan_b']) : model;   // two fan palms and one date palm: every model is one more draw call per cell
     if (m === 'plane' && bareAt(x, z)) m = 'plane_bare';
+    if (m.startsWith('palm') && onPellegrino(x, z)) m = 'pine';   // no palms on the mountain (start-pin polish, 12 Dec)
     return { m, t: tintOf(hex), code };
   };
   // the nearest asphalt to a spot within `max` m, as [distance, unit x, unit z] pointing to it: 12 directions in steps of half a metre (distance `max` and no direction when none is that near)
