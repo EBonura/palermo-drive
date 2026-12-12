@@ -9,4 +9,8 @@ Object.assign(PHOTO_COL, {
   w338047583: '#e3cb86',
   // Via Oreto at the Villagrazia roundabout, salmon blocks along the avenue (1828105270700147)
   w80711219: '#d6a289', w80717796: '#d6a289',
+  // Corso Calatafimi towards Mezzomonreale: the tall slabs are terracotta and brick-red with long balcony runs (Mapillary 479641206575375, 913034249552130, 206029257872354)
+  w81410872: '#a85a40', w81943240: '#a85a40', w81410932: '#c08058',
+  // Via Belmonte Chiavelli, the towers on the Bonagia side: brick orange-brown (2015674958588682, 218498116478397)
+  w80933108: '#a8643f', w80933136: '#a8643f', w80933341: '#a8643f', w80933246: '#a8643f',
 });

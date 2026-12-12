@@ -73,6 +73,8 @@ const STRETCHES = [
   { name: 'Villa Igiea wall, north', line: [760, -3281, 766, -3298, 775, -3338], look: IGIEA_WALL },
 ];
 
+import { SUD_STRETCHES } from './wall-looks-sud.js';
+STRETCHES.push(...SUD_STRETCHES);   // outskirts lane sud: the grove walls of Via Brasca and Via Bonagia
 const TOL = 0.8;   // a piece belongs to a line when both its ends are this close to it (so a wall that only meets the line does not)
 for (const s of STRETCHES) {
   const xs = s.line.filter((v, i) => !(i % 2)), zs = s.line.filter((v, i) => i % 2);
