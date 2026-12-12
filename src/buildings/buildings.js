@@ -8,7 +8,7 @@ import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
 import { D, HAS_NEAR, groundY, proj, pairs, signedArea, rng, inPoly } from '../core/core.js';
 import SPECS from '../../assets/facades/specs.js';
-import { STYLE_FIX } from '../city/height-fix-ovest.js';
+import { STYLE_FIX, ovestLook } from '../city/height-fix-ovest.js';
 import { NIGHT } from '../environment/daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from '../city/districts.js';
 import { PUB_ROUTES } from '../streetlife/pub-routes.js';
@@ -25,8 +25,8 @@ const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' han
 
 const CL = makeClutter({ KIT: LID.kit, BLANK: LID.blank, col: c => new THREE.Color(c) });
 const TER = makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF: KIT_UV.leaf });   // [rooftops] terrace life: casotti, tank clusters, aerials, dishes, solar heaters, washing (src/buildings/roofs.js)
-const RC = new THREE.Color(), ROOF_BASE_FLAT = new THREE.Color('#d3ccbf'), ROOF_BASE_TILE = new THREE.Color('#7d7f80');   // roof tints: the photo colour over the base colour of the roof texture
-const GRPV = Array.from({ length: 32 }, () => new THREE.Vector2(0, 1));
+const RC = new THREE.Color(), ROOF_BASE_FLAT = new THREE.Color('#d3ccbf'), ROOF_BASE_TILE = new THREE.Color('#7d7f80'); const ROOF_BASE_METAL = new THREE.Color('#a9aeb0');   // roof tints: the photo colour over the base colour of the roof texture
+const GRPV = Array.from({ length: 64 }, () => new THREE.Vector2(0, 1));
 GROUP_SPAN.forEach((s, i) => GRPV[i].set(s[0], s[1]));   // uGrp[index] = (first layer, count)
 // Build the 2D-array texture once (a generator that yields per layer, so the world streamer can warm it up in slices).
 // Its pixels (61 MB of JavaScript memory, 20 more for the mipmaps) are dropped once they are on the GPU; a lost GL context takes them with it (phones can do this in the background), so they are drawn again on restore. The layers are seeded: the same pixels come back.
@@ -101,7 +101,7 @@ function atlasMaterial(tex, cutout) {
       .replace('#include <common>', '#include <common>\nattribute float aLayer;\nvarying float vLayer;\nvarying vec2 vTileUv;\nvarying vec3 vWp;\nvarying float vNy;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLayer = aLayer; vTileUv = uv; vNy = normal.y; vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uTex;\nuniform float uWin;\nuniform vec2 uGrp[32];\nvarying float vLayer;\nvarying vec2 vTileUv;\nvarying vec3 vWp;\nvarying float vNy;\nfloat bH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
+      .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uTex;\nuniform float uWin;\nuniform vec2 uGrp[64];\nvarying float vLayer;\nvarying vec2 vTileUv;\nvarying vec3 vWp;\nvarying float vNy;\nfloat bH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
       .replace('#include <color_fragment>', `
         float lay = floor(vLayer + 0.5);
         if (lay >= 200.0) { vec2 gp = uGrp[int(lay - 200.0)]; lay = gp.x + floor(bH(floor(vTileUv) * 1.37 + 7.3) * gp.y); }   // a layer group: one variant per bay and floor
@@ -262,6 +262,9 @@ const STYLES = {
   // sheds and warehouses (port, Brin, Corso dei Mille yards): corrugated or prefab walls, roller doors, metal roofs
   ind: { pal: 'pw', bay: 6.0, g0: 99, fh: 4.5, parapet: 0.3, corn: 0.0, nobile: false, up: ['ind_a'], rail: 'rail_a', balc: 'none', pitch: 0.0, ind: true,
     ground: [['ind_a', 4], ['ind_b', 2], ['ind_roll', 1.5]] },
+  // retail box of the western outskirts (supermarket, showroom): a glazed front with an entrance and a fascia below a plain wall; the front layer comes from src/city/height-fix-ovest.js
+  ret: { pal: 'pw', bay: 7.0, g0: 4.0, fh: 4.0, parapet: 0.5, corn: 0.0, nobile: false, up: ['blank_v'], rail: 'rail_a', balc: 'none', pitch: 0.0, ind: true, ret: true,
+    ground: [['ret_door', 1]] },
   silo: { pal: 'pw', bay: 4.0, g0: 99, fh: 4.0, parapet: 0.0, corn: 0.0, nobile: false, up: ['silo'], rail: 'rail_a', balc: 'none', pitch: 0.0, silo: true,
     ground: [['silo', 1]] },
   // bombed shell or rubble lot (Kalsa, Albergheria)
@@ -722,9 +725,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             let lay = prev && !brk && REPEATABLE.has(prev) && r() < 0.6 ? prev : pick(GL, r);
             if (lay === prev && !REPEATABLE.has(lay)) lay = pick(GL, r);
             if (W.portal && W.portal.bay === i && (W.portal.wall === undefined || (bm && W.portal.wall === bm.i))) lay = 'g_arch';
+            if (B.ov && B.ov.ret) lay = i === (nb - 1 >> 1) ? B.ov.ret : 'ret_glass';   // a retail box: the entrance and its sign in the middle of the street wall, glazing either side
             addRun(lay, brk, hi); prev = lay;
           }
-        } else for (let i = 0; i < nb; i++) { const q = r(); addRun(stack !== undefined ? 'blank_g' : q < 0.12 ? 'g_door2' : q < 0.25 ? 'g_win' : 'blank_g'); }
+        } else if (B.ov && !B.school) for (let i = 0; i < nb; i++) addRun(B.ov.back);
+        else for (let i = 0; i < nb; i++) { const q = r(); addRun(stack !== undefined ? 'blank_g' : q < 0.12 ? 'g_door2' : q < 0.25 ? 'g_win' : 'blank_g'); }
         // post-war street walls: the rhythm of balcony columns, and now and then pilotis (the ground floor stands back under the block, concrete columns in front)
         const PF = S.pwf && kind === 'street' && !W.up && !W.ground && nUp > 0 && bw >= 2.9 ? S.pwf : null;
         let pcol = null, rec = 0;
@@ -1039,10 +1044,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           if (kind === 'back' && B.S.church && len >= 6 && !touches(mx + nx * 3, mz + nz * 3) && !touches(mx + nx * 9, mz + nz * 9)) kind = 'street';   // a church wall that looks onto open ground (a piazza, a churchyard) is its front: portal, rose window
           // Set-back fronts: on the wide avenues and in the housing estates the facade stands behind a garden strip, a service lane or a parking row, and is still
           // the front (shops, balconies). Look further out along the normal for a street, stopping at the first building in the way.
-          if (kind === 'back' && B.reach && len > 6) for (let t = 5; t <= B.reach; t += 4) {
+          if (kind === 'back' && B.reach && len > 6) for (let t = 5; t <= B.reach; t += B.ov ? 2 : 4) {
             const qx = mx + nx * t, qz = mz + nz * t;
             if (touches(qx, qz)) break;
-            if (roadNear(qx, qz).d < 1.2) { kind = 'street'; break; }
+            if (roadNear(qx, qz).d < (B.ov ? 3 : 1.2)) { kind = 'street'; break; }
           }
         }
         edge({ ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, ux, uz, nx, nz, len, reflexA: crossA < -0.05, reflexB: crossB < -0.05, kind, nTop: nt ? nt.top : null, ownPart: !!(nt && nt.part), ga: stack !== undefined ? stack + 0.3 : groundY(a[0], a[1]), gb: stack !== undefined ? stack + 0.3 : groundY(b[0], b[1]) });
@@ -1151,6 +1156,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         // upper parts of an unsplit building stand on the base mass (their walls start at its roof, never coplanar with its own walls)
         if (rast === null && !tileSplit) for (const [poly, rr] of b.parts || []) solids.push(b.split ? [poly, null, rr + shift] : [poly, null, rr + shift, true]);
       }
+      const OV = STYLE_FIX[b.id] && key !== 'low' ? ovestLook(b.id, key, hh(cx * 1.3 + 4.1, cz * 0.7 + 8.9)) : null;   // west outskirts: a retail front, or the wall and tone of a plain shed
       let S = STYLES[key];
       if (spec) { stats.specs++; S = { ...S }; if (spec.bay) S.bay = spec.bay; if (spec.fh) S.fh = spec.fh; if (spec.corn !== undefined) S.corn = spec.corn; if (spec.rail) S.rail = spec.rail; }
       const old = !spec && (OLDZ.has(zone) || Z.town) && (key === 'bar' || key === 'n19' || key === 'res' || key === 'low');   // old town: its own windows, ground floors, balconies and plaster
@@ -1165,6 +1171,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       const brick = !!(S.pwf && !spec && !osm && hh(cx * 0.77 + 1.9, cz * 1.37 + 0.3) < S.pwf.brick);   // post-war block in exposed brick: the tile has the colour, the vertex colour stays near white
       if (spec && spec.col) base = new THREE.Color(spec.col);
       else if (osm) { base = osm; stats.osmCol++; }
+      else if (OV) base = C(OV.col);
       else if (brick) base = new THREE.Color('#b8ada0');
       else if (old && !isStone && !Z.town) base = OLD_PAL[((b.c * 2654435761) >>> 0) % OLD_PAL.length].clone();
       else if (S.pwf && (!Z.elig || OLDZ.has(zone))) base = PAL.pw[b.c % PAL.pw.length].clone();   // post-war blocks in the old zones (and in the unclassified rest) take the 1950s to 80s render colours
@@ -1178,10 +1185,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         S, r, ch: chunkOf(cx, cz), dc: dchunkOf(cx, cz, chunkOf(cx, cz)), col, stone, slab: stone.clone().multiplyScalar(0.92), iron: C('#24242a'), lv: Number(b.lv) || spec && spec.floors || nFl || 0,
         railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < 0.35, roofK: 1,
         spec, self: b.split && rast === null ? b : undefined, parts2: b.split && rast === null && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]), rr: q[1] + shift })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
-        reach: Z.elig && !Z.shed ? (Z.front ?? 15) : OLDZ.has(zone) ? 13 : 0,   // the old-town zones that are not `elig` (a piazza in front of a facade, a pavement the road data does not reach) look 13 m for a street, as the others do
+        ov: OV, reach: OV ? 90 : Z.elig && !Z.shed ? (Z.front ?? 15) : OLDZ.has(zone) ? 13 : 0,   // the old-town zones that are not `elig` (a piazza in front of a facade, a pavement the road data does not reach) look 13 m for a street, as the others do
         sub: !!Z.sub, sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
+      if (OV && OV.gl) B.gl = OV.gl;
       if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
       B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);
       if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns
@@ -1200,11 +1208,14 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (S.ind) { B.terrLay = LID.roof_metal; B.pitchLay = LID.roof_metal; } else if (S.ruin) B.terrLay = LID.rubble; else if (Z.beach) { B.terrLay = LID.deck; B.pitchLay = LID.deck; }
       const flatTint = 0.88 + 0.2 * r();
       B.roofCol = new THREE.Color(flatTint, flatTint * 0.97, flatTint * 0.92);
-      if (b.rc && !S.ind && !S.ruin && !Z.beach && key !== 'church') { // the roof colour of the 2012-13 orthophoto (derived colour only): grey and dusty tan, not terracotta
+      if (b.rc && !S.ruin && !Z.beach && key !== 'church') { // the roof colour of the 2012-13 orthophoto (derived colour only): grey and dusty tan, not terracotta
         RC.set('#' + b.rc);
         const tint = (c0, base) => new THREE.Color(Math.min(1.8, Math.max(0.35, c0.r / base.r)), Math.min(1.8, Math.max(0.35, c0.g / base.g)), Math.min(1.8, Math.max(0.35, c0.b / base.b)));
-        B.terrLay = LID.terrace; B.pitchLay = LID.tiles_grey;
-        B.roofCol = tint(RC, ROOF_BASE_FLAT).multiplyScalar(0.97 + 0.06 * r()); B.roofColP = tint(RC, ROOF_BASE_TILE).multiplyScalar(0.97 + 0.06 * r());
+        if (S.ind) B.roofCol = B.roofColP = tint(RC, ROOF_BASE_METAL).multiplyScalar(0.97 + 0.06 * r());   // a shed or hall keeps its metal roof sheet and takes the orthophoto colour of the roof (red, white, dark)
+        else {
+          B.terrLay = LID.terrace; B.pitchLay = LID.tiles_grey;
+          B.roofCol = tint(RC, ROOF_BASE_FLAT).multiplyScalar(0.97 + 0.06 * r()); B.roofColP = tint(RC, ROOF_BASE_TILE).multiplyScalar(0.97 + 0.06 * r());
+        }
       }
       // [rooftops] who gets the coppi ring roof: the palazzi and houses of the historic core (most of them), of the 19th c. town round it (about half), and the hill borgate
       if (ROOFS && !S.church && !S.ind && !S.ruin && !Z.beach && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && TILE_KEYS.has(key)) B.tileP = tiledSplit ? 1.01 : CORE_Z.has(zone) ? 0.86 : OLDZ.has(zone) ? 0.45 : Z.town ? 0.6 : key === 'lib' ? 0.7 : key === 'fish' ? 0.3 : (key === 'low' || key === 'res') && area < 600 ? (VILLA_Z[zone] || 0) : 0;   // outside the town: Liberty villini, and the villas of the seaside and the hills (the rest of the periferie keeps its flat terraces)

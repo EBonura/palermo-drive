@@ -3,6 +3,7 @@
 // gives itself a document that makes OffscreenCanvas). Every layer is seeded by its index (paintLayer): the same pixels come back wherever it is drawn.
 import { heroLayers } from './hero-facades.js';
 import { uniLayers } from './uni-facades.js';
+import { retailLayers } from './out-ovest-layers.js';
 import { rng } from '../core/rng.js';
 import { paintKit } from './clutter-kit.js';
 
@@ -1373,6 +1374,8 @@ const SUBG = [
   },
 ];
 SUBG.forEach((fn, i) => layer('g_sub_' + i, fn)); LID.g_sub = 200 + GROUPS.length; GROUP_SPAN.push([LID.g_sub_0, SUBG.length]); GROUPS.push('g_sub');
+// the retail fronts and two shed walls of the west (src/buildings/out-ovest-layers.js), each a group of one so that a wall can name it
+for (const [name, fn] of retailLayers({ T })) { layer(name, fn); LID[name] = 200 + GROUPS.length; GROUP_SPAN.push([LID[name], 1]); GROUPS.push(name); }
 
 
 // one layer drawn on g (a T x T canvas): cleared first, seeded by its place in the atlas

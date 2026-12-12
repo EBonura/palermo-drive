@@ -118,10 +118,9 @@ export const HEIGHT_FIX = {
   'c315081.1672': 7,   // 819 m2 rural, was 4.7: single red-roofed pavilion
 };
 
-// Buildings drawn as a style other than the one chooseStyle would draw (hook: buildings.js, before chooseStyle). ind = shed or hall (flat metal roof, roller doors), low = a flat slab.
+// Buildings drawn as a style other than the one chooseStyle would draw (hook: buildings.js, before chooseStyle). ind = shed or hall (flat metal roof, roller doors), low = a flat slab,
+// ret = a retail box (supermarket, showroom): glazed front with an entrance and a fascia on the street walls. The two malls Conca d'Oro and La Torre are landmarks (src/landmarks/lmc-malls.js), so they are not here.
 export const STYLE_FIX = {
-  'w242727204': 'ind',
-  'w197367305': 'ind',
   'w1571466863': 'ind',
   'w320787209': 'ind',
   'w170025178': 'ind',
@@ -129,16 +128,16 @@ export const STYLE_FIX = {
   'w1560814195': 'ind',
   'w627791809': 'ind',
   'w1292821182': 'ind',
-  'w1027091240': 'ind',
-  'w1319900263': 'ind',
-  'w1130605276': 'ind',
+  'w1027091240': 'ret',
+  'w1319900263': 'ret',
+  'w1130605276': 'ret',
   'c259632.2223': 'ind',
   'w627113983': 'ind',
   'w262811359': 'low',
   'c259707.2239': 'ind',
   'w1364716783': 'ind',
   'w627791808': 'ind',
-  'w1242967393': 'ind',
+  'w1242967393': 'ret',
   'w669391941': 'ind',
   'w627764608': 'ind',
   'w1364716784': 'ind',
@@ -162,7 +161,7 @@ export const STYLE_FIX = {
   'w627791804': 'ind',
   'w524291414': 'low',
   'w627761783': 'ind',
-  'w280099526': 'ind',
+  'w280099526': 'ret',
   'w320787187': 'ind',
   'w228992298': 'ind',
   'w1427460474': 'ind',
@@ -221,4 +220,26 @@ export const STYLE_FIX = {
   'c241097.1969': 'low',
   'w320787189': 'ind',
   'c315081.1672': 'ind',
+'w318113279': 'ret',
+'w1242782206': 'ret',
 };
+
+// The retail boxes: id -> [front layer (src/buildings/out-ovest-layers.js) or null, wall colour]. A chain store has no front of its own: its glazing, band and parody sign are hung on the wall facing the
+// street by src/props/props.js (2b), so its walls are plain. The wall colours are read off the Esri aerial (roof and car-park context); no street photo shows these fronts.
+export const RETAIL = {
+  'w1242967393': [null, '#e6e2d6'],   // Lidl (Noce)
+  'w280099526': [null, '#e8e4da'],   // Penny
+  'w318113279': [null, '#e8e6de'],   // Eurospin
+  'w1242782206': [null, '#e6e0d0'],   // Eurospin
+  'w1130605276': ['ret_door', '#ddd3bc'],   // Eva shopping centre
+  'w1319900263': ['ret_door', '#e4e2dc'],   // Mondo Convenienza
+  'w1027091240': ['ret_door', '#e6e4de'],   // Mondo Auto
+};
+const IND_COLS = ['#e8e8e4', '#cfd3d4', '#c8d4dc', '#cfdccb', '#e0d2a8', '#dcc9b4', '#d8d6cc', '#bfc7c9', '#e6dcc4', '#c9cdb8'];
+// How a building of STYLE_FIX is dressed (hook: buildings.js). u in [0,1) is a hash of its place. A retail box gets its front layer; a shed gets one of three walls (corrugated, white panel, block),
+// a wall tone, and on the street side the roller doors of the ind style.
+export function ovestLook(id, key, u) {
+  if (key === 'ret') { const R = RETAIL[id] || ['ret_door', '#e6e2d6']; return { col: R[1], ret: R[0], back: 'blank_g', gl: R[0] ? null : [['blank_g', 1]] }; }
+  const w = u < 0.34 ? 'ind_a' : u < 0.64 ? 'ind_pan' : 'ind_blk', c = IND_COLS[Math.floor(((u * 997) % 1) * IND_COLS.length)];
+  return { col: c, ret: null, back: w, gl: [[w, 5], ['ind_roll', 1.2], ['ind_b', 0.8]] };
+}
