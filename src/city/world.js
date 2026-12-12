@@ -15,6 +15,7 @@
 // Build order and readiness follow the camera (markView): tiles the camera can see (its frustum plus a margin for turning, and everything
 // close) are built before the rest of the ring, and visiblePending() counts what those tiles and the far city chunks in view still need,
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
+import { roughShore } from './rough-shore.js';
 import * as THREE from 'three';
 import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
@@ -1362,6 +1363,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         }
         t.data = d; stat.fetched++;
         dropTwins(d);   // before anything is built from it
+        roughShore(d);   // the Costa Sud's beach and park polygons become dry ground (src/city/rough-shore.js)
         applyDistrictHeights(d); // low and full detail agree on storeys, no height pop on LOD swap
         prepareTile(t);
       }).catch(e => { t.failed = true; stat.errors++; console.warn('[world] tile', t.id, e); })
