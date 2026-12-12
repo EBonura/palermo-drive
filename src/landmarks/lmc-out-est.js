@@ -100,7 +100,7 @@ function buildTower() {
 const PALM_ROAD = [[3865, 2958], [3958, 2803]];
 function buildPalms() {
   begin(groundY(3900, 2880));
-  const [a, b] = PALM_ROAD, L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = -uz, nz = ux, r = RNG(9811);
+  const [a, b] = PALM_ROAD, L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = uz, nz = -ux, r = RNG(9811);
   for (let t = 14, i = 0; t < L - 4; i++) {
     t += 8 + r() * 3.5; if (i === 4 || i === 9) t += 12;   // gaps
     const off = 7 + r() * 1.6, x = a[0] + ux * t + nx * off, z = a[1] + uz * t + nz * off;
