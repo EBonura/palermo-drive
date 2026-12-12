@@ -300,33 +300,31 @@ export const CASTELNUOVO = { name: 'Villa Castelnuovo', x: -2314, z: -4742, radi
 
 // ====================================================================================================
 // Castello di Maredolce (Palazzo della Favara, Brancaccio): plain blocky sandstone Norman pleasure palace with tall blind pointed arches on the
-// long walls, narrow slit windows, a crenellated top and a round tower on one corner.
+// long walls, narrow slit windows, a plain parapet and a round tower on one corner (photos: Commons "Castello di Maredolce 01", "02", "04").
 // ====================================================================================================
 function buildMaredolce() {
   initShared();
   const F = front('maredolce'), gr = groundRange(F.pts), gy = gr.hi + 0.1, H = 11.5;
   begin(gy);
   defMat('mdWall', 512, 256, [14, H], (g, w, h) => {
+    // Commons "Castello di Maredolce 01, 02, 04": weathered pale limestone ashlar, plain below; the blind pointed arches are shallow, in the upper register, each with a slit window; no battlements
     const sx = w / 14, sy = h / H, X = (s) => s * sx, Y = (y) => h - y * sy;
-    paintAshlar(g, w, h, 14, H, 0.42, 1.0, '#c4aa7c', '#8f7a54', 1001, 2, 0.06);
-    for (const cx of [3.5, 10.5]) {
-      g.beginPath(); g.moveTo(X(cx - 2.2), Y(0.4)); g.lineTo(X(cx - 2.2), Y(7.2)); g.quadraticCurveTo(X(cx - 2.2), Y(9.3), X(cx), Y(10.2)); g.quadraticCurveTo(X(cx + 2.2), Y(9.3), X(cx + 2.2), Y(7.2)); g.lineTo(X(cx + 2.2), Y(0.4)); g.closePath();
-      g.fillStyle = '#b39967'; g.fill(); g.strokeStyle = 'rgba(60,45,25,0.55)'; g.lineWidth = 3; g.stroke();
-      g.fillStyle = '#2a2219'; g.fillRect(X(cx - 0.18), Y(7.2), 0.36 * sx, 1.6 * sy); g.fillRect(X(cx - 0.18), Y(3.6), 0.36 * sx, 1.4 * sy);
+    paintAshlar(g, w, h, 14, H, 0.42, 1.0, '#bfae8c', '#8a7d62', 1001, 2, 0.06);
+    for (const cx of [2.3, 7.0, 11.7]) {
+      g.beginPath(); g.moveTo(X(cx - 1.25), Y(4.6)); g.lineTo(X(cx - 1.25), Y(7.4)); g.quadraticCurveTo(X(cx - 1.25), Y(9.0), X(cx), Y(9.9)); g.quadraticCurveTo(X(cx + 1.25), Y(9.0), X(cx + 1.25), Y(7.4)); g.lineTo(X(cx + 1.25), Y(4.6)); g.closePath();
+      g.fillStyle = '#a99a78'; g.fill(); g.strokeStyle = 'rgba(60,48,30,0.5)'; g.lineWidth = 3; g.stroke();
+      g.fillStyle = '#2a2219'; g.fillRect(X(cx - 0.14), Y(8.0), 0.28 * sx, 1.7 * sy);
     }
+    for (const cx of [4.65, 9.35]) { g.fillStyle = '#2a2219'; g.fillRect(X(cx - 0.12), Y(7.2), 0.24 * sx, 1.1 * sy); }
     streaks(g, w, h, 40, 1002, 0.22, 200);
   });
   body('mdWall', 14, H, F.pts, [], gy, { lo: gr.lo - 2.5, roof: '#a89a7a', cc: '#cdb98e', cornH: 0.6, cornD: 0.35 });
-  for (let i = 0; i < F.pts.length; i++) {   // crenellation along every wall
-    const A = F.pts[i], B = F.pts[(i + 1) % F.pts.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 2) continue;
-    crenel(frame((A[0] + B[0]) / 2, gy + H + 0.2, (A[1] + B[1]) / 2, -dz / l, dx / l), l, { c: '#cdb98e' });
-  }
   // the round tower on the corner nearest the road
   const o = F.ob, cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [o.cx + o.ux * a * o.w / 2 + o.vx * b * o.d / 2, o.cz + o.uz * a * o.w / 2 + o.vz * b * o.d / 2]);
   let best = cs[0]; for (const c of cs) if (Math.hypot(c[0] - F.x, c[1] - F.z) < Math.hypot(best[0] - F.x, best[1] - F.z)) best = c;
   const tx = best[0] - (best[0] - o.cx) * 0.06, tz = best[1] - (best[1] - o.cz) * 0.06;
-  cyl('stone', 2.7, 3.0, H + 5.5, 10, { p: [tx, gy - 0.5, tz], c: '#d6c39a' });
-  cyl('flat', 3.1, 3.1, 0.5, 10, { p: [tx, gy + H + 5.0, tz], c: '#cdb98e' });
+  cyl('stone', 2.7, 3.0, H + 3.2, 12, { p: [tx, gy - 0.5, tz], c: '#c9b88f' });   // the corner tower stands a few metres over the roof
+  cyl('flat', 3.0, 3.0, 0.45, 12, { p: [tx, gy + H + 2.7, tz], c: '#bfae88' });
   return end('Castello di Maredolce');
 }
 export const MAREDOLCE = { name: 'Castello di Maredolce', x: 2288, z: 2587, radius: 50, skipIds: [FP2.maredolce.id], build: buildMaredolce };

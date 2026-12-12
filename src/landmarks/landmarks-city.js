@@ -78,6 +78,7 @@ import { OUT_NORD_COAST } from './lmc-out-nord-coast.js';
 import { OUT_PINS_NORD } from './lmc-out-pins-nord.js';
 import { MALL_LANDMARKS } from './lmc-malls.js';   // the shopping centres: Conca d'Oro, Forum Palermo, La Torre (src/landmarks/lmc-malls.js)
 import { OUT_OVEST } from './lmc-out-ovest.js';
+import { OUT_ROCK } from './lmc-out-pins-rock.js';
 import { OUT_PINS_CENTRO } from './lmc-out-pins-centro.js';   // start-pin polish (src/landmarks/lmc-out-pins-centro.js)
 import { OUT_PINS_SUD } from './lmc-out-pins-sud.js';   // start-pin fixes, lane sud (src/landmarks/lmc-out-pins-sud.js)
 import { OUT_CHIESE } from './lmc-out-chiese.js';   // parish churches of the borgate (src/landmarks/lmc-out-chiese.js)
@@ -86,6 +87,7 @@ import { OUT_EST } from './lmc-out-est.js';   // the fuel depot at Roccella and 
 import { OUT_CENTRO_NORD } from './lmc-out-centro-nord.js';
 import { OUT_MALLS } from './lmc-out-malls.js';   // big-box retail (src/landmarks/lmc-out-malls.js)
 import { OUT_SPORT } from './lmc-out-sport.js';   // the mapped pitches of the comune
+import { OUT_MONDELLO_HARBOUR } from './lmc-out-mondello-harbour.js';   // Mondello harbour pontoons, boats and mole rubble (src/landmarks/lmc-out-mondello-harbour.js)
 import { OUT_VM } from './lmc-out-vm.js';   // Tonnara Bordonaro at Vergine Maria (src/landmarks/lmc-out-vm.js)
 import { VB_LANDMARKS } from './lmc-villa-boccadifalco.js';   // the Ospedale Villa Sofia and the Boccadifalco airfield (src/landmarks/lmc-villa-boccadifalco.js)
 
@@ -136,8 +138,10 @@ export const CITY_LANDMARKS = [
   ...OUT_FUEL,
   ...OUT_PINS_SUD,
   ...OUT_PINS_CENTRO,
+  ...OUT_ROCK,
   ...OUT_MALLS,
   ...OUT_VM,
+  ...OUT_MONDELLO_HARBOUR,
 ];
 // the schools go last: a school whose street front is a building another landmark replaces keeps its railing and gate but hangs no board or flags on that front
 { const taken = new Set(CITY_LANDMARKS.flatMap(l => l.skipIds || [])); for (const l of SCHOOL_LANDMARKS) { if (l.school && taken.has(l.school.wb)) l.school.wall = null; CITY_LANDMARKS.push(l); } }
