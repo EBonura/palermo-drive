@@ -106,7 +106,7 @@ function goal(M, f, u, wid, hgt, dir) {   // posts and crossbar, the frame on th
 function mast(M, x, z, h) {
   M.box(x, z, 0.35, 0.35, h, 1, 0, STEEL); M.box(x, z, 2.6, 0.5, 1.1, 1, 0, new THREE.Color('#c9ccc8'), h - 0.2);
 }
-function fence(M, f, h, m = 0.5) {
+function fenceAll(M, f, h, m = 0.5) {
   const hu = f.L / 2 + m, hv = f.W / 2 + m, C = [[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]].map(q => f.at(q[0], q[1]));
   for (let k = 0; k < 4; k++) {
     const a = C[k], b = C[(k + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 7));
@@ -180,24 +180,31 @@ function ring(M, f, a, R, w, col, lift) {
   }
   for (let k = 0; k < id.length; k++) { const A = id[k], B = id[(k + 1) % id.length]; M.quad(A[0], A[1], B[1], B[0]); }
 }
-const fanPoly = (M, pts, col, lift) => {
+const fanPoly = (M, pts0, col, lift, coarse) => {
+  const pts = []; for (let i = 0; i < pts0.length; i++) { const a = pts0[i], b = pts0[(i + 1) % pts0.length], n = coarse ? 1 : Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }   // a star-shaped ground piece from its middle outwards in rings of about 10 m, so it follows the ground like the rest
   let cx = 0, cz = 0; for (const p of pts) { cx += p[0] / pts.length; cz += p[1] / pts.length; }
-  const c = M.v(cx, groundY(cx, cz) + lift, cz, col), id = pts.map(p => M.v(p[0], groundY(p[0], p[1]) + lift, p[1], col));
-  for (let k = 0; k < id.length; k++) M.tri(c, id[k], id[(k + 1) % id.length]);
+  let R = 0; for (const p of pts) R = Math.max(R, Math.hypot(p[0] - cx, p[1] - cz));
+  const n = coarse ? 1 : Math.max(1, Math.ceil(R / 10)), c = M.v(cx, groundY(cx, cz) + lift, cz, col); let prev = null;
+  for (let r = 1; r <= n; r++) {
+    const t = r / n, cur = pts.map(p => { const x = cx + (p[0] - cx) * t, z = cz + (p[1] - cz) * t; return M.v(x, groundY(x, z) + lift, z, col); });
+    for (let k = 0; k < cur.length; k++) { const k2 = (k + 1) % cur.length; if (prev) M.quad(prev[k], prev[k2], cur[k2], cur[k]); else M.tri(c, cur[k], cur[k2]); }
+    prev = cur;
+  }
 };
+
 const FRAME = (x, z, th) => { const c = Math.cos(th), s = Math.sin(th); return { ux: c, uz: s, at: (u, v) => [x + c * u - s * v, z + s * u + c * v] }; };
 
 // Campo di baseball, Fondo Patti (OSM w262811291): the whole mapped field is bare orange dirt with a paler arc round the infield and a small diamond in its south end (home plate south, the field
 // opens to the north-east). The aerial shows no grass at all, no fence line to the outfield and no scoreboard; none is drawn.
 const BASEBALL = [[-4100.1,-8364.1],[-4088.5,-8308.2],[-4072.2,-8270.8],[-4063.8,-8264.6],[-4057.4,-8263.3],[-4050.9,-8264.3],[-4011.1,-8281.3],[-3968.8,-8314.7],[-3967.8,-8322.6],[-3967.6,-8331.3],[-3968.2,-8338.9],[-3969.6,-8346.0],[-3972.1,-8353.2],[-3976.9,-8362.3],[-3982.8,-8370.8],[-3990.4,-8378.7],[-3997.3,-8384.4],[-4005.1,-8389.1],[-4013.0,-8392.9],[-4020.1,-8395.4],[-4027.9,-8396.7],[-4035.2,-8397.5],[-4047.0,-8397.2],[-4058.6,-8395.2],[-4070.8,-8390.2],[-4080.8,-8384.2],[-4088.7,-8377.6],[-4096.3,-8369.9]];
 function drawBaseball(M) {
-  fanPoly(M, BASEBALL, new THREE.Color('#b78a63'), SL);
+  fanPoly(M, BASEBALL, new THREE.Color('#b78a63'), 0.3, true);   // (0.3 m up, coarse: finer ground samples fell under the rendered ground of this slope; the mapped sand of the infield is a street layer that would show through)
   const cx = -4049, cz = -8297.4, f = FRAME(cx, cz, 0);   // u east, v south
   const disc = []; for (let k = 0; k < 28; k++) { const t = k / 28 * Math.PI * 2; disc.push([cx + 26 * Math.cos(t), cz + 26 * Math.sin(t)]); }
-  fanPoly(M, disc, new THREE.Color('#d2ad86'), SL + 0.06);
+  fanPoly(M, disc, new THREE.Color('#d9b88f'), 0.9, true);
   const s = 10.6, B = [[0, s], [s, 0], [0, -s], [-s, 0]].map(q => [cx + q[0], cz + q[1]]);   // home, first, second, third
-  for (let k = 0; k < 4; k++) M.line(B[k][0], B[k][1], B[(k + 1) % 4][0], B[(k + 1) % 4][1], 0.12, WHITE);
-  for (const b of B) M.box(b[0], b[1], 0.45, 0.45, 0.08, 1, 0, WHITE, LL);
+  for (let k = 0; k < 4; k++) M.line(B[k][0], B[k][1], B[(k + 1) % 4][0], B[(k + 1) % 4][1], 0.3, WHITE, 1.0);
+  for (const b of B) M.box(b[0], b[1], 0.7, 0.7, 0.1, 1, 0, WHITE, 0.96);
 }
 // Ippodromo della Favorita (OSM w1185730115, the stand is lmc-r2-x2.js): the aerial shows an oval ring of pale sand (about 12 m wide, 122 m across the outside, about 330 m long) inside the grey
 // service road, round a dry brown grass field. Drawn as sand ring plus the brown infield; the road ring is the map's own.
@@ -214,17 +221,36 @@ function drawOval(M, p) {
   ring(M, f, a, R - 0.1, 0.12, WHITE, SL + 0.06); ring(M, f, a, R - 7.5, 0.12, WHITE, SL + 0.06);
 }
 
+// the court cell (long, short) of a sport: a mapped area much bigger than one court is several courts side by side, so it is cut into cells, whichever way round fits better
+const CELL = { t: [36, 18], p: [20.5, 10.3], b: [30, 16], v: [20, 10] }, BIG = { t: 900, p: 300, b: 700, v: 400 };
+function cells(p) {
+  const [kind, srf, , , th, L, W] = p, [cl, cw] = CELL[kind], fit = (a, b) => { const n = Math.max(1, Math.round(L / a)), m = Math.max(1, Math.round(W / b)); return [n, m, Math.abs(L / a - n) + Math.abs(W / b - m)]; };
+  const A = fit(cl, cw), B = fit(cw, cl), rot = B[2] < A[2], [n, m] = rot ? B : A, cu = rot ? cw : cl, cv = rot ? cl : cw, w = L / n, d = W / m, f0 = frame(p), out = [];
+  for (let k = 0; k < n; k++) for (let l = 0; l < m; l++) {
+    const q = [kind, srf, ...f0.at(-L / 2 + w * (k + 0.5), -W / 2 + d * (l + 0.5)), th + (rot ? Math.PI / 2 : 0), rot ? d : w, rot ? w : d, p[7], p[8]];
+    if (rot) { q[5] = d; q[6] = w; }   // (the cell's long side runs across the area)
+    out.push(q);
+  }
+  return out;
+}
 function drawPitch(M, p) {
-  const [kind, srf, x, z, , L, W, lit] = p, f = frame(p);
+  const [kind, srf, x, z, , L, W, lit, nofence] = p;
+  const fence = nofence ? () => {} : fenceAll;   // (a fence that would run into a building or a road is left out)
   if (kind === 'a') return drawOval(M, p);
+  if (BIG[kind] && L * W > BIG[kind]) {   // several courts mapped as one area: each cell its own surface, lines and fence, with a gap of bare ground between them
+    for (const q of cells(p)) {
+      q[5] -= 0.8; q[6] -= 0.8; const f = frame(q), alt = kind === 'p' && srf !== 'K' ? ((Math.round(q[2] * 0.7 + q[3] * 1.3)) & 1 ? '#a24336' : '#31589f') : COL[srf];
+      surface(M, f, tint(alt || COL.G, 0.94 + 0.12 * hash(q[2], q[3])));
+      if (kind === 't') { tennis(M, f); fence(M, f, 3.6, 0.4); } else if (kind === 'p') { padel(M, f); fence(M, f, 4, 0.4); } else if (kind === 'b') basket(M, f); else volley(M, f);
+    }
+    return;
+  }
+  const f = frame(p);
   surface(M, f, tint(COL[srf] || COL.G, 0.94 + 0.12 * hash(x, z)));
   if (kind === 'F') soccer(M, f, true);
   else if (kind === 'f') { soccer(M, f, false); fence(M, f, 4.5); }
   else if (kind === 't') { tennis(M, f); fence(M, f, 3.6); }
-  else if (kind === 'p') {   // a mapped area of several courts side by side (the Cocco club, 57 m) is cut into 20 by 10 m courts
-    const n = Math.max(1, Math.round(f.L / 20.5)), m = Math.max(1, Math.round(f.W / 10.3)), w = f.L / n, d = f.W / m;
-    for (let k = 0; k < n; k++) for (let l = 0; l < m; l++) { const s0 = frame([0, 0, ...f.at(-f.L / 2 + w * (k + 0.5), -f.W / 2 + d * (l + 0.5)), p[4], w, d]); padel(M, s0); fence(M, s0, 4); }
-  }
+  else if (kind === 'p') { padel(M, f); fence(M, f, 4); }
   else if (kind === 'b') basket(M, f);
   else if (kind === 'v') volley(M, f);
   if (lit) {
