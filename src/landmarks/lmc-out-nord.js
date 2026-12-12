@@ -208,8 +208,119 @@ function buildMonument() {
   return o;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Round 2 (12 Dec 2026). Photos and aerials looked at only for shapes, colours and proportions:
+//   Cantieri Navali di Palermo, Acquasanta (OSM w278803248 and the halls beside it: w278802131, w278801443, x44938, w278475677): Esri World Imagery aerial of the yard (the long hall with a tan roof
+//     and rows of skylights, a second hall at its south-east end, two more along the quay on the north-east, the cranes on the quay) and Commons "Cantieri navali palermo.jpg" (the cranes seen from the
+//     hill) and "Cantieri navali palermo2.jpg" (a shed with a low gabled steel roof and light panels). No Mapillary coverage exists. The walls are drawn as plain pale cladding: the wall colour,
+//     the doors and the lettering are not verified, and the OSM heights (32 m for the big hall) are taken as given. The cranes (three, placed on the aerial) are simple lattice towers.
+//   Cimitero di Santa Maria dei Rotoli, the entrance building (OSM r17874286.0, a ring of arcaded galleries round a courtyard): Mapillary 1228510494271483, 139261281529010, 466305407995437,
+//     1192064557911141 (a long ochre sandstone wall under a strong cornice with a row of small arched windows with louvred shutters high up, the big arched gate on the Via Pian dei Lanzi side, a
+//     rough ashlar boundary wall on the south side) and the Esri aerial (red tile roofs round the courtyard). Not seen: the inside of the courtyard, the gate leaves, the inner walls.
+// ---------------------------------------------------------------------------------------------
+let MATS2 = false;
+function mats2() {
+  if (MATS2) return; MATS2 = true; initShared();
+  const grain = (g, w, h, n, seed, a = 0.07) => { const r = RNG(seed); for (let i = 0; i < n; i++) { g.fillStyle = r() < 0.5 ? `rgba(60,45,25,${a})` : `rgba(255,250,235,${a})`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
+  // the yard's halls: pale ribbed cladding, a darker concrete dado, a band of ribbons high up (64 px = 4 m wide, 16 m high)
+  defMat('onClad', 64, 256, [4, 16], (g, w, h) => {
+    g.fillStyle = '#d6d2c4'; g.fillRect(0, 0, w, h); grain(g, w, h, 500, 9830, 0.05);
+    g.fillStyle = 'rgba(70,65,55,0.14)'; for (let x = 0; x < w; x += 4) g.fillRect(x, 0, 1, h);                    // the ribs
+    g.fillStyle = '#a9a396'; g.fillRect(0, h - 24, w, 24);                                                        // the dado, 1.5 m
+    g.fillStyle = 'rgba(60,55,45,0.35)'; g.fillRect(0, h - 25, w, 1); g.fillRect(0, 40, w, 2);
+  });
+  defMat('onShedRoof', 128, 128, [12, 12], (g, w, h) => {
+    g.fillStyle = '#c9ab8c'; g.fillRect(0, 0, w, h); grain(g, w, h, 400, 9831, 0.05);
+    g.fillStyle = 'rgba(70,55,40,0.18)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 1, h);
+    g.fillStyle = 'rgba(70,90,110,0.35)'; for (let y = 10; y < h; y += 42) g.fillRect(0, y, w, 8);               // the skylight bands
+  });
+  defMat('onCrane', 32, 32, [2, 2], (g, w, h) => { g.fillStyle = '#d9d5c6'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(70,70,70,0.5)'; g.lineWidth = 1; g.strokeRect(1, 1, w - 2, h - 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); });
+  defMat('onCraneY', 32, 32, [2, 2], (g, w, h) => { g.fillStyle = '#d4aa22'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(70,50,10,0.5)'; g.lineWidth = 1; g.strokeRect(1, 1, w - 2, h - 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); });
+  // ---- the cemetery building: ochre sandstone, 5 m a bay and 6.7 m high; the bay has a small arched window with louvred shutters under a string course, a cornice on top ----
+  defMat('onRotWall', 160, 214, [5.0, 6.7], (g, w, h) => {
+    const k = w / 5.0, Y = (m) => h - m * k, X = (u) => u * k;
+    g.fillStyle = '#cdae7c'; g.fillRect(0, 0, w, h); grain(g, w, h, 900, 9832, 0.06);
+    g.fillStyle = 'rgba(80,60,30,0.16)'; for (let m = 0.45; m < 6.2; m += 0.45) g.fillRect(0, Y(m), w, 1);          // ashlar courses
+    for (let m = 0.45, i = 0; m < 6.2; m += 0.45, i++) for (let u = (i % 2) * 0.55; u < 5.0; u += 1.1) g.fillRect(X(u), Y(m), 1, 0.45 * k);
+    g.fillStyle = '#b99a68'; g.fillRect(0, Y(0.9), w, 0.9 * k);                                                      // the rusticated foot
+    g.fillStyle = '#dcc08e'; g.fillRect(0, Y(2.1), w, 0.14 * k); g.fillStyle = 'rgba(60,40,15,0.4)'; g.fillRect(0, Y(2.1) + 0.14 * k, w, 2);   // string course
+    const cx = 2.5, y0 = 2.9, ww = 1.1, hh = 1.7;                                                                    // the window
+    g.fillStyle = '#e3cb9c'; g.beginPath(); g.moveTo(X(cx - ww / 2 - 0.15), Y(y0 - 0.1)); g.lineTo(X(cx - ww / 2 - 0.15), Y(y0 + hh - ww / 2)); g.arc(X(cx), Y(y0 + hh - ww / 2), (ww / 2 + 0.15) * k, PI, 0); g.lineTo(X(cx + ww / 2 + 0.15), Y(y0 - 0.1)); g.fill();
+    g.fillStyle = '#5a4a36'; g.beginPath(); g.moveTo(X(cx - ww / 2), Y(y0)); g.lineTo(X(cx - ww / 2), Y(y0 + hh - ww / 2)); g.arc(X(cx), Y(y0 + hh - ww / 2), ww / 2 * k, PI, 0); g.lineTo(X(cx + ww / 2), Y(y0)); g.fill();
+    g.strokeStyle = 'rgba(210,190,150,0.55)'; g.lineWidth = 1; for (let m = y0 + 0.1; m < y0 + hh - ww / 2; m += 0.1) { g.beginPath(); g.moveTo(X(cx - ww / 2), Y(m)); g.lineTo(X(cx + ww / 2), Y(m)); g.stroke(); }
+    g.fillStyle = '#dcc08e'; g.fillRect(0, Y(6.7), w, 0.5 * k); g.fillStyle = 'rgba(60,40,15,0.45)'; g.fillRect(0, Y(6.2) - 1, w, 3);   // the cornice
+    streaks(g, w, h, 12, 9833, 0.1, 80);
+  });
+  // the gate: a 7 m x 7 m face, rough ashlar round a deep arched opening
+  defMat('onRotGate', 224, 224, [7, 7], (g, w, h) => {
+    const k = w / 7, Y = (m) => h - m * k, X = (u) => u * k;
+    g.fillStyle = '#d3b583'; g.fillRect(0, 0, w, h); grain(g, w, h, 700, 9834, 0.06);
+    g.fillStyle = 'rgba(80,60,30,0.2)'; for (let m = 0.4; m < 7; m += 0.4) g.fillRect(0, Y(m), w, 1);
+    const arch = (cx, y0, wd, hh, fill) => { g.beginPath(); g.moveTo(X(cx - wd / 2), Y(y0)); g.lineTo(X(cx - wd / 2), Y(y0 + hh - wd / 2)); g.arc(X(cx), Y(y0 + hh - wd / 2), wd / 2 * k, PI, 0); g.lineTo(X(cx + wd / 2), Y(y0)); g.closePath(); g.fillStyle = fill; g.fill(); };
+    arch(3.5, 0, 5.0, 6.2, '#e2c898'); arch(3.5, 0, 4.0, 5.4, '#7c6444'); arch(3.5, 0, 3.6, 5.0, '#1d1812');
+    g.fillStyle = '#c9ab78'; g.fillRect(X(3.5) - 12, Y(6.4), 24, 0.7 * k);                                          // the keystone
+  });
+}
+
+const CANT = [
+  { id: 'w278803248', h: 32.2, roof: true, P: [[621.2, -2460.4], [766.8, -2295.7], [734.8, -2267.5], [732.4, -2270.3], [690.8, -2317.5], [589.2, -2432.3]] },
+  { id: 'w278802131', h: 14.8, P: [[690.8, -2317.5], [732.4, -2270.3], [712.8, -2253.0], [671.1, -2300.2]] },
+  { id: 'w278801443', h: 29.4, P: [[711.4, -2547.0], [723.6, -2533.5], [697.6, -2510.8], [685.9, -2523.8]] },
+  { id: 'x44938', h: 15.6, P: [[736.7, -2511.2], [740.6, -2514.6], [723.8, -2533.2], [697.8, -2510.5], [714.7, -2491.8], [717.6, -2494.3], [717.6, -2494.8], [736.3, -2511.2]] },
+  { id: 'w278475677', h: 14.0, P: [[754.3, -2454.0], [717.8, -2494.5], [736.5, -2511.0], [755.3, -2490.1], [758.7, -2486.3], [759.4, -2485.5], [763.7, -2480.8], [766.4, -2477.7], [770.4, -2473.4], [772.8, -2470.6]] },
+];
+// the cranes on the quay: [x, z, height, yellow?, jib bearing in degrees from +x towards +z]
+const CRANES = [[646, -2467, 44, false, 300], [766, -2329, 36, false, 330], [836, -2356, 32, true, 20]];
+
+function buildCantieri() {
+  mats2();
+  let lo = 1e9; for (const b of CANT) lo = Math.min(lo, gOf(b.P).lo);
+  begin(lo);
+  const sol = [];
+  for (const b of CANT) {
+    const g = gOf(b.P), top = g.avg + b.h, eave = top - (b.roof ? 3.0 : 1.2);
+    prism('onClad', b.P, g.lo - 0.4, eave, { uvo: [0, -g.avg / 16] });
+    if (b.roof) {
+      const ob = obb(b.P), M = frame(ob.cx, eave, ob.cz, ob.ux, ob.uz);
+      gable('onShedRoof', 'onClad', M, ob.d, ob.w - 0.2, 0, 3.0, { ov: 0, wc: '#d6d2c4' });
+    } else prism('onShedRoof', b.P, eave, top);
+    sol.push([b.P.flat(), null, top]);
+  }
+  for (const [x, z, h, yel, brg] of CRANES) {
+    const y = groundY(x, z), a = brg * PI / 180, M = frame(x, y, z, Math.cos(a), Math.sin(a)), key = yel ? 'onCraneY' : 'onCrane';
+    bx(key, M, -1.2, 1.2, 0, h, -1.2, 1.2);                                                         // the mast
+    bx(key, M, -2.2, 2.2, h, h + 3.0, -2.2, 2.2);                                                    // the machinery house
+    box(key, 1.1, 1.1, 38, { M, p: [0, h + 14.2, 15.5], rx: -0.62, noao: true });                       // the jib, raised (a long box leaning out along the bearing)
+    bx(key, M, -1.5, 1.5, h + 0.5, h + 3.0, -9, -4.5, { noao: true });                               // the counterweight
+  }
+  const o = end('Cantieri Navali di Palermo (Acquasanta)');
+  o.userData.solids = sol;
+  return o;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cimitero di Santa Maria dei Rotoli, the entrance building
+// ---------------------------------------------------------------------------------------------
+const FP_ROT = [[849.4, -4845.0], [862.9, -4871.2], [891.3, -4882.4], [901.9, -4853.8], [879.3, -4804.7], [850.0, -4795.0], [839.2, -4824.1]];
+const HOLE_ROT = [[855.7, -4841.9], [858.5, -4841.0], [861.2, -4846.6], [858.9, -4847.7], [866.9, -4865.6], [886.5, -4873.7], [894.5, -4854.2], [885.8, -4834.8], [883.5, -4835.9], [880.9, -4831.4], [883.8, -4830.1], [874.4, -4810.8], [854.1, -4804.2], [846.4, -4823.9]];
+function buildRotoli() {
+  mats2();
+  const P = FP_ROT, g = gOf(P), H = 6.7, yE = g.avg + H;
+  begin(g.lo);
+  prism('onRotWall', P, g.lo - 0.4, yE - 0.6, { holes: [HOLE_ROT], uvo: [0, -g.avg / 6.7] });
+  prism('tile', P, yE - 0.6, yE, { holes: [HOLE_ROT] });                                           // the red tile roofs of the ring, seen from afar
+  // the gate on the east side: edge (901.9,-4853.8) -> (879.3,-4804.7), the centre 33.8 m along it
+  const gx = 887.8, gz = -4823.1, nx = 0.908, nz = 0.418, gy = groundY(gx, gz), F = frame(gx, gy, gz, nx, nz);
+  panel('onRotGate', 7.0, 7.0, { M: F, p: [0, 0, 0.05], uvk: [1, 1] });
+  const o = end('Cimitero dei Rotoli, ingresso');
+  o.userData.solids = [[P.flat(), [HOLE_ROT.flat()], yE]];
+  return o;
+}
+
 export const OUT_NORD = [
   { name: 'Chiesa di San Giovanni Battista (Tommaso Natale)', x: -6428, z: -8091, radius: 40, skipIds: ['w87015595'], build: buildChurch },
   { name: 'Stazione di Tommaso Natale', x: -6407, z: -8230, radius: 30, skipIds: ['w285440179'], build: buildStation },
+  { name: 'Cantieri Navali di Palermo (Acquasanta)', x: 690, z: -2370, radius: 170, skipIds: CANT.map(b => b.id), build: buildCantieri },
+  { name: 'Cimitero dei Rotoli, ingresso', x: 870, z: -4838, radius: 60, skipIds: ['r17874286.0'], build: buildRotoli },
   { name: 'Monumento ai Santi Cosma e Damiano (Sferracavallo)', x: MON[0], z: MON[1], radius: 20, skipIds: [], build: buildMonument },
 ];
