@@ -1,7 +1,21 @@
 // Start-pin polish, lane nord (12 Dec 2026): the spots where a player who picks a pin on the map lands. Only what the photos show.
 import * as THREE from 'three';
 import { TREE_CLEAR } from '../props/tree-clear.js';
-import { bx, cyl, cone, prism, begin, end, groundY, initShared } from './lmc-kit.js';
+import { bx, cyl, cone, part, begin, end, groundY, initShared } from './lmc-kit.js';
+import { inPoly } from '../core/core.js';
+
+// A flat-coloured surface laid on the ground inside a polygon: cells of `step` m whose centre lies inside, every corner at the ground under it + lift (so a slope is followed and no edge stands up).
+function drape(poly, step, lift, c) {
+  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const P = []; const v = (x, z) => P.push(x, groundY(x, z) + lift, z);
+  for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) {
+    if (!inPoly(poly, x + step / 2, z + step / 2)) continue;
+    v(x, z); v(x, z + step); v(x + step, z); v(x + step, z); v(x, z + step); v(x + step, z + step);
+  }
+  if (!P.length) return;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+  part('flat', g, { c, noao: true });
+}
 
 // Monte Pellegrino, Via Pietro Bonanno up to the Santuario and Via Padre Giordano Cascini: Mapillary photos from the road (1407422019612582, 589858048645530, 153777960086280, 1464300313918392 on Via Bonanno,
 // the Santuario and Cascini photos too) show open rocky scrub hillside, a low dry-stone wall, a few umbrella pines and no palms; the generic trees stood in a close wood on both sides of the carriageway and over the
@@ -39,8 +53,7 @@ function buildStalls() {
     bx('flat', M, -L / 2 - 0.3, L / 2 + 0.3, gm + 2.44, gm + 2.7, -0.12, 0.12, { c: '#963a26' });
   }
   { // the car park's tarmac in front of the row (the game's ground there is bare sand with a ridge)
-    const q = [[-915, -5812], [-876, -5800], [-866, -5819], [-904, -5834]], gs = q.map(a => groundY(a[0], a[1]));
-    prism('flat', q, Math.min(...gs) - 0.4, Math.max(...gs) + 0.05, { c: '#55575a', noao: true });
+    drape([[-915, -5812], [-876, -5800], [-866, -5819], [-904, -5834]], 3, 0.06, '#55575a');
   }
   for (let k = 0; k < 4; k++) {   // umbrellas on the road side of the last stalls
     const t = 0.55 + k * 0.14, ux = STALL_A[0] + dx * t + dz / L * 2.6, uz = STALL_A[1] + dz * t - dx / L * 2.6, gy = groundY(ux, uz);
@@ -56,7 +69,7 @@ function buildPiazzale() {
   initShared();
   const q = [[-1831, -1839], [-1775, -1839], [-1775, -1829], [-1747, -1766], [-1810, -1749], [-1817, -1773], [-1830, -1796]], gs = q.map(a => groundY(a[0], a[1]));
   begin(Math.min(...gs));
-  prism('flat', q, Math.min(...gs) - 0.4, Math.max(...gs) + 0.05, { c: '#6c6764', noao: true });
+  drape(q, 3, 0.06, '#6c6764');
   return end('Piazzale della Stazione Notarbartolo');
 }
 
