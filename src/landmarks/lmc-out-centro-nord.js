@@ -6,11 +6,10 @@
 //   Assessorato Regionale della Salute (OSM w279167816, Piazza Ottavio Ziino): drawn as a cream block with balconies. The photos (316450023320316, 297473491936320, 478818816777570,
 //     740368489991615) show an ochre nine-storey slab, no balconies, window pairs between cream piers that carry small stepped caps above the roof, thin white string courses
 //     every two floors, and a lower ground floor with a canopy and glazing. Not verified: the back and the east side (taken as the front repeated), the exact height steps of the wings.
-//   The railway shed on Via della Ferrovia a San Lorenzo (OSM w280093572, 17,000 m2): drawn as a 12 m flat slab with a bare pale roof. The photos (851421812121501, 298102148596155)
-//     show a tan brick wall about 3 m high and, behind it, a low pitched roof of rusted corrugated sheet. Drawn as a gable on the footprint's long axis; lidar gives the roof median
-//     (12.3 m above ground), so the eaves and ridge are set to average that. Not verified: whether it is one hall or several bays, the north end.
-//   The green shed on Via Pietro Nenni (OSM w784305265): drawn as an 11 m block with windows. The photos (979913979244442, 793675341536674, 981684020335444) show a long shed clad in
-//     dark green corrugated panels over a low concrete plinth, under a grey-green corrugated roof. Drawn as a low gable. Not verified: the height (no lidar here), the far sides.
+//   The green shed on Via Pietro Nenni (OSM w280093691, 1,615 m2, building=yes, lidar roof median 4.6 m): drawn as a generic block. The photos 979913979244442 and 793675341536674
+//     look at it from the road (id.mjs: it is 47 to 51 m ahead, 46 degrees right of the first camera's heading) and show a long shed clad in dark green ribbed panels over a low plinth,
+//     under a grey-green corrugated roof. Drawn as a low gable. Not verified: the height steps, the far sides.
+//   Taken out after checking: the 17,000 m2 shed (w280093572) and a green shed footprint (w784305265) that I had matched to the photos by position only; no camera looks at either.
 // No signs, no brands. The generic buildings are left out (skipIds) and their collision walls stay.
 import * as THREE from 'three';
 import { PI, bx, cyl, defMat, prism, part, frame, groundY, initShared, begin, end, gridMesh, obb, centroid, RNG } from './lmc-kit.js';
@@ -18,8 +17,7 @@ import { PI, bx, cyl, defMat, prism, part, frame, groundY, initShared, begin, en
 const PALLONE = [[-1710.7, -3941.0], [-1672.8, -3959.9], [-1644.4, -3903.6], [-1682.4, -3884.8]];
 const ASSESS = [[-2074.3, -1704.7], [-2064.2, -1673.0], [-2081.8, -1667.5], [-2085.1, -1677.2], [-2079.3, -1679.0], [-2082.3, -1689.9], [-2081.8, -1690.0], [-2082.3, -1691.6], [-2083.1, -1694.1], [-2091.4, -1693.9], [-2091.4, -1700.9], [-2091.4, -1704.3]];
 const ASSESS_E = [[-2072.5, -1707.7], [-2070.3, -1700.8], [-2068.0, -1693.3], [-2067.2, -1691.0], [-2065.0, -1683.8], [-2061.0, -1671.3], [-2081.0, -1665.2], [-2081.8, -1667.5], [-2064.2, -1673.0], [-2074.3, -1704.7], [-2091.4, -1704.3], [-2091.4, -1706.9]];
-const SHED_FERR = [[-3912.3, -5164.4], [-3887.5, -5110.0], [-3865.8, -5119.8], [-3855.7, -5097.7], [-3851.2, -5099.7], [-3846.4, -5089.1], [-3844.6, -5089.9], [-3839.4, -5078.6], [-3846.1, -5075.5], [-3787.5, -4947.0], [-3783.4, -4938.0], [-3805.8, -4927.8], [-3810.7, -4938.6], [-3854.9, -4918.6], [-3900.0, -5017.6], [-3904.1, -5026.5], [-3957.6, -5143.8]];
-const SHED_NENNI = [[-3632.5, -4422.0], [-3549.7, -4484.6], [-3508.2, -4430.5], [-3591.0, -4367.9]];
+const SHED_NENNI = [[-3746.7, -4405.6], [-3747.1, -4406.2], [-3742.1, -4410.1], [-3746.7, -4416.1], [-3722.8, -4434.1], [-3718.8, -4429.0], [-3717.3, -4430.1], [-3719.5, -4432.9], [-3714.8, -4436.5], [-3711.7, -4432.7], [-3694.5, -4410.3], [-3694.3, -4410.1], [-3697.6, -4407.6], [-3729.8, -4383.9], [-3730.6, -4381.9], [-3750.4, -4402.2]];
 
 let MATS = false;
 function mats() {
@@ -33,44 +31,36 @@ function mats() {
     grain(g, w, h, 500, 9801, ['rgba(60,60,60,0.06)', 'rgba(255,255,255,0.10)']);
   }, { side: THREE.DoubleSide, roughness: 0.7 });
   defMat('ocSkirt', 64, 64, [4, 2], (g, w, h) => { g.fillStyle = '#8f9496'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,50,55,0.25)'; for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 2, h); grain(g, w, h, 150, 9802, ['rgba(40,40,40,0.1)']); });
-  // the Assessorato: ochre wall, cream piers every 7.2 m, two windows per bay and floor, a thin white band every two floors (tile 7.2 m x 6.08 m = two floors of 3.04 m)
-  defMat('ocAssess', 256, 256, [7.2, 6.08], (g, w, h) => {
-    const mw = w / 7.2, mh = h / 6.08;
-    g.fillStyle = '#e2c07a'; g.fillRect(0, 0, w, h); grain(g, w, h, 900, 9803, ['rgba(120,80,30,0.07)', 'rgba(255,235,170,0.08)'], 2);
-    g.fillStyle = '#efdfb2'; g.fillRect(0, 0, 0.55 * mw, h); g.fillRect(w - 0.55 * mw, 0, 0.55 * mw, h); g.fillStyle = 'rgba(150,110,50,0.25)'; g.fillRect(0.55 * mw, 0, 2, h); g.fillRect(w - 0.55 * mw - 2, 0, 2, h);
+  // the Assessorato: pale peach-ochre wall, strong cream piers every bay, white band every two floors, wide window pairs with dark frames, a grey shutter box over each, small pale AC boxes under most
+  // (tile 4.8 m x 6.08 m = one bay, two floors of 3.04 m)
+  defMat('ocAssess', 256, 256, [4.8, 6.08], (g, w, h) => {
+    const mw = w / 4.8, mh = h / 6.08, r = RNG(9803);
+    g.fillStyle = '#e9cc9a'; g.fillRect(0, 0, w, h); grain(g, w, h, 700, 9803, ['rgba(140,95,50,0.07)', 'rgba(255,240,200,0.10)'], 2);
+    g.fillStyle = '#f6ecd0'; g.fillRect(0, 0, 0.95 * mw, h);                       // the pier (half of it on each side of the tile)
+    g.fillStyle = 'rgba(120,90,50,0.35)'; g.fillRect(0.95 * mw, 0, 2, h); g.fillRect(0, 0, 2, h);
     for (let f = 0; f < 2; f++) {
       const y0 = f * 3.04 * mh;
-      for (const x0 of [1.45, 4.3]) {
-        const x = x0 * mw, y = y0 + 0.75 * mh, ww = 1.3 * mw, hh = 1.2 * mh;
-        g.fillStyle = '#f0e9d6'; g.fillRect(x - 3, y - 3, ww + 6, hh + 6);   // frame
-        g.fillStyle = '#5d7690'; g.fillRect(x, y, ww, hh);                  // glass
-        g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x, y, ww * 0.45, hh * 0.35);
-        g.fillStyle = '#c9c1ad'; g.fillRect(x + ww * 0.48, y, 2, hh);       // mullion
-        g.fillStyle = '#efe8d4'; g.fillRect(x - 6, y + hh + 3, ww + 12, 4);  // sill
-        if (f === 1) { g.fillStyle = '#d8d3c4'; g.fillRect(x - 2, y - 1, ww + 4, 0.3 * mh); }   // a roller shutter box here and there
+      for (const x0 of [1.3, 3.15]) {
+        const x = x0 * mw, y = y0 + 0.95 * mh, ww = 1.6 * mw, hh = 1.75 * mh;
+        g.fillStyle = '#8e9296'; g.fillRect(x - 3, y0 + 0.55 * mh, ww + 6, 0.4 * mh);          // roller shutter box
+        g.fillStyle = '#2f353c'; g.fillRect(x - 4, y - 3, ww + 8, hh + 6);                     // dark frame
+        g.fillStyle = '#7d93a8'; g.fillRect(x, y, ww, hh);
+        g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(x, y, ww * 0.4, hh * 0.4);
+        g.fillStyle = '#2f353c'; g.fillRect(x + ww * 0.5 - 1, y, 3, hh);
+        g.fillStyle = '#efe6cf'; g.fillRect(x - 6, y + hh + 3, ww + 12, 5);                    // sill
+        if (r() < 0.75) { g.fillStyle = '#e9e9e4'; g.fillRect(x + ww * 0.25, y + hh + 9, 0.7 * mw, 0.45 * mh); g.fillStyle = 'rgba(60,60,60,0.4)'; g.fillRect(x + ww * 0.25, y + hh + 9 + 0.45 * mh - 3, 0.7 * mw, 3); }   // an AC box
       }
     }
-    g.fillStyle = '#fbf8ee'; g.fillRect(0, h - 9, w, 9);
+    g.fillStyle = '#fffdf6'; g.fillRect(0, h - 10, w, 10); g.fillStyle = 'rgba(100,80,50,0.3)'; g.fillRect(0, h - 11, w, 1);   // the white band every two floors
   });
-  // ground floor: grey stone base with dark glazing between the piers (tile 7.2 m x 4 m)
-  defMat('ocAssessBase', 128, 64, [7.2, 4], (g, w, h) => {
-    g.fillStyle = '#a7a79f'; g.fillRect(0, 0, w, h); grain(g, w, h, 250, 9804, ['rgba(40,40,40,0.12)', 'rgba(255,255,255,0.12)']);
-    g.fillStyle = '#e6cf94'; g.fillRect(0, 0, w * 0.1, h);
-    g.fillStyle = '#34444f'; g.fillRect(w * 0.16, h * 0.3, w * 0.76, h * 0.55); g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(w * 0.16, h * 0.3, w * 0.76, h * 0.12);
-    g.fillStyle = '#f0e9d6'; g.fillRect(0, h * 0.18, w, 3);   // the canopy line
+  // ground floor: grey stone, dark glazing between the piers, a canopy line, hedges in pots along the foot (tile 4.8 m x 4 m)
+  defMat('ocAssessBase', 128, 64, [4.8, 4], (g, w, h) => {
+    g.fillStyle = '#9d9d96'; g.fillRect(0, 0, w, h); grain(g, w, h, 250, 9804, ['rgba(40,40,40,0.14)', 'rgba(255,255,255,0.12)']);
+    g.fillStyle = '#f6ecd0'; g.fillRect(0, 0, w * 0.2, h);
+    g.fillStyle = '#2b363f'; g.fillRect(w * 0.28, h * 0.28, w * 0.66, h * 0.5); g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(w * 0.28, h * 0.28, w * 0.66, h * 0.1);
+    g.fillStyle = '#e9e1cc'; g.fillRect(0, h * 0.14, w, 4);
+    const r = RNG(9810); for (let i = 0; i < 9; i++) { g.fillStyle = r() < 0.5 ? '#3f6b35' : '#52803f'; g.beginPath(); g.arc(w * (0.05 + i * 0.11), h * 0.9, h * 0.13, 0, 6.3); g.fill(); }
   });
-  // the railway shed: tan brick (tile 4 m), rusted corrugated sheet with streaks of paler sheet (tile 6 m, ribs every 0.4 m running down the slope)
-  defMat('ocBrick', 128, 128, [4, 4], (g, w, h) => {
-    g.fillStyle = '#b39e6f'; g.fillRect(0, 0, w, h); const r = RNG(9805);
-    for (let y = 0; y < h; y += 8) for (let x = (y / 8) % 2 ? 0 : 8; x < w; x += 16) { g.fillStyle = `rgba(${r() < 0.5 ? '90,70,40' : '230,210,160'},0.14)`; g.fillRect(x + 1, y + 1, 14, 6); }
-    g.fillStyle = 'rgba(70,55,30,0.35)'; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 1);
-  });
-  defMat('ocRust', 128, 128, [6, 6], (g, w, h) => {
-    g.fillStyle = '#6f3a2b'; g.fillRect(0, 0, w, h); const r = RNG(9806);
-    for (let x = 0; x < w; x += 4) { g.fillStyle = `rgba(${r() < 0.3 ? '200,170,140' : '60,25,15'},${0.1 + r() * 0.25})`; g.fillRect(x, 0, 2, h); }
-    for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(196,160,128,0.28)'; g.fillRect(r() * w, 0, 3 + r() * 5, h); }
-    grain(g, w, h, 300, 9807, ['rgba(40,15,10,0.18)']);
-  }, { side: THREE.DoubleSide });
   // the green shed: dark green ribbed panels (tile 3 m), grey-green roof sheet, concrete plinth
   defMat('ocGreen', 64, 64, [3, 3], (g, w, h) => { g.fillStyle = '#3f5a43'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = 'rgba(15,30,18,0.35)'; g.fillRect(x, 0, 2, h); g.fillStyle = 'rgba(150,180,150,0.12)'; g.fillRect(x + 3, 0, 1, h); } });
   defMat('ocGreyRoof', 128, 128, [6, 6], (g, w, h) => { g.fillStyle = '#7f8a83'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 6) { g.fillStyle = 'rgba(30,40,35,0.25)'; g.fillRect(x, 0, 2, h); } grain(g, w, h, 300, 9808, ['rgba(255,255,255,0.1)', 'rgba(30,30,30,0.1)']); }, { side: THREE.DoubleSide });
@@ -170,7 +160,7 @@ function buildAssess() {
       const M = frame((a[0] + b[0]) / 2, top, (a[1] + b[1]) / 2, ox, oz);
       bx('flat', M, -L / 2, L / 2, 0, 0.9, -0.3, 0.05, { c: '#e6d9b4', noao: true });
       if (L > 14) for (let s = -L / 2 + 3.6; s < L / 2 - 2; s += 7.2) bx('flat', M, s - 0.55, s + 0.55, 0.9, 1.8, -0.5, 0.35, { c: '#e6d9b4', noao: true });
-      if (L > 14) bx('flat', M, -L / 2 + 0.5, L / 2 - 0.5, yb - top - 0.2, yb - top, 0, 2.4, { c: '#d8d1bd', noao: true });   // a canopy over the ground floor
+      if (L > 14) bx('flat', M, -L / 2 + 0.5, L / 2 - 0.5, yb - top - 0.4, yb - top, 0, 2.8, { c: '#d8d1bd', noao: true });   // a canopy over the ground floor
     }
   }
   const o = end('Assessorato Salute');
@@ -178,18 +168,10 @@ function buildAssess() {
   return o;
 }
 
-// ---- the railway shed ----
-function buildShedFerr() {
-  mats(); begin(Math.min(...SHED_FERR.map(p => groundY(p[0], p[1]))) - 1);
-  gableHall(SHED_FERR, { eave: 8.5, rise: 5.5, wallKey: 'ocBrick', roofKey: 'ocRust', wallTile: [4, 4], roofTile: [6, 6] });
-  const o = end('Capannone di Via della Ferrovia a San Lorenzo');
-  o.userData.solids = [[SHED_FERR.flat(), null, Math.max(...SHED_FERR.map(p => groundY(p[0], p[1]))) + 12]];
-  return o;
-}
 // ---- the green shed ----
 function buildShedNenni() {
   mats(); begin(Math.min(...SHED_NENNI.map(p => groundY(p[0], p[1]))) - 1);
-  gableHall(SHED_NENNI, { eave: 6, rise: 4, wallKey: 'ocGreen', roofKey: 'ocGreyRoof', wallTile: [3, 3], roofTile: [6, 6] });
+  gableHall(SHED_NENNI, { eave: 3.6, rise: 2.4, wallKey: 'ocGreen', roofKey: 'ocGreyRoof', wallTile: [3, 3], roofTile: [6, 6] });
   const o = end('Capannone di Via Pietro Nenni');
   o.userData.solids = [[SHED_NENNI.flat(), null, Math.max(...SHED_NENNI.map(p => groundY(p[0], p[1]))) + 10]];
   return o;
@@ -199,6 +181,5 @@ const at = (P) => centroid(P);
 export const OUT_CENTRO_NORD = [
   { name: 'Il Pallone, Viale del Fante', x: at(PALLONE)[0], z: at(PALLONE)[1], radius: 50, skipIds: ['w318106875'], build: buildPallone },
   { name: 'Assessorato Regionale della Salute', x: at(ASSESS)[0], z: at(ASSESS)[1], radius: 40, skipIds: ['w279167816', 'w279167281'], build: buildAssess },
-  { name: 'Capannone di Via della Ferrovia a San Lorenzo', x: at(SHED_FERR)[0], z: at(SHED_FERR)[1], radius: 150, skipIds: ['w280093572'], build: buildShedFerr },
-  { name: 'Capannone di Via Pietro Nenni', x: at(SHED_NENNI)[0], z: at(SHED_NENNI)[1], radius: 70, skipIds: ['w784305265'], build: buildShedNenni },
+  { name: 'Capannone di Via Pietro Nenni', x: at(SHED_NENNI)[0], z: at(SHED_NENNI)[1], radius: 45, skipIds: ['w280093691'], build: buildShedNenni },
 ];
