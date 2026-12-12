@@ -2001,7 +2001,8 @@ function* generate(S, BUD) {
   const sandBox = (S.sand || []).map(r => { const pts = pairs(r); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const v of pts) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < z0) z0 = v[1]; if (v[1] > z1) z1 = v[1]; } return { pts, x0, z0, x1, z1 }; });
   const shore = (x, z) => { if (groundY(x, z) < 1.6) return true; for (const q of sandBox) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return true; return false; };
   // (on bare ground a weed stands 0.2 m lower: the terrain is drawn that far under the ground the game answers, src/city/terrain-task.js, and a plant at the answered height hung in the air)
-  const spr = (kind, x, z, k, t1, t2, t3) => { if (shore(x, z) || weedCleared(x, z)) return; const q = SPRITES[kind]; put('spr', x, gy(x, z) - (raisedMask(x, z) || asphalt(x, z) ? 0 : 0.2), z, (q[1] * SPRITE_COLS + q[0]) * SPR_TURN, q[2] * k, C('#ffffff').setRGB(0.82 + 0.3 * t1, 0.86 + 0.24 * t2, 0.74 + 0.3 * t3)); };
+  const spr = (kind, x, z, k, t1, t2, t3, tan) => { if (shore(x, z) || weedCleared(x, z)) return; const q = SPRITES[kind]; put('spr', x, gy(x, z) - (raisedMask(x, z) || asphalt(x, z) ? 0 : 0.2), z, (q[1] * SPRITE_COLS + q[0]) * SPR_TURN, q[2] * k, tan ? C('#ffffff').setRGB(TAN[0] * (0.85 + 0.3 * t1), TAN[1] * (0.85 + 0.3 * t2), TAN[2] * (0.85 + 0.3 * t3)) : C('#ffffff').setRGB(0.82 + 0.3 * t1, 0.86 + 0.24 * t2, 0.74 + 0.3 * t3)); };   // tan: straw-coloured (dry reeds)
+  const TAN = [2.5, 1.75, 0.9];   // multiplies the green cane sprite to straw (instance colours are not clamped)
   const sprPick = (list, h) => list[Math.floor(h * list.length) % list.length];
   const wallClear = (x, z, r) => !inB(x, z) && !nearWall(x, z, r);
 
@@ -4130,7 +4131,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const o = e + 1.3 + 2.2 * tspot(cx, cz, sg + 51), x = cx + nx * o, z = cz + nz * o;
             if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearBridge(x, z)) continue;
-            spr(sprPick(SPR_CANE, tspot(x, z, 3)), x, z, 0.8 + 0.7 * tspot(x, z, 7), tspot(x, z, 1), tspot(x, z, 2), tspot(x, z, 4)); rn++;
+            spr(sprPick(SPR_CANE, tspot(x, z, 3)), x, z, 0.8 + 0.7 * tspot(x, z, 7), tspot(x, z, 1), tspot(x, z, 2), tspot(x, z, 4), true); rn++;
           }
         }
       }
