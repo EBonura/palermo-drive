@@ -1,7 +1,7 @@
 // Start-pin polish, lane nord (12 Dec 2026): the spots where a player who picks a pin on the map lands. Only what the photos show.
 import * as THREE from 'three';
 import { TREE_CLEAR } from '../props/tree-clear.js';
-import { bx, cyl, cone, begin, end, groundY, initShared } from './lmc-kit.js';
+import { bx, cyl, cone, begin, end, groundY, initShared, wood, RNG } from './lmc-kit.js';
 
 
 // Monte Pellegrino, Via Pietro Bonanno up to the Santuario and Via Padre Giordano Cascini: Mapillary photos from the road (1407422019612582, 589858048645530, 153777960086280, 1464300313918392 on Via Bonanno,
@@ -70,20 +70,16 @@ function buildShelter() {
 }
 
 // Borgo Nuovo, the road along the north edge (Viale Michelangelo side). The Esri aerial shows a continuous dark green belt of trees about 5 m wide along the north verge, and Mapillary 273526301138772 and 210145527324679
-// show a tall green tree wall on that side; the game left bare grass there. A line of dense dark crowns on the aerial's centre line (read at four points), two staggered rows, no trunks shown.
+// show a tall green tree wall on that side; the game left bare grass there. Trees from the tile's own roster (holm oaks and a few stone pines) along the aerial's centre line, irregular spacing.
 const BELT = [[-5878, -1398], [-5828, -1410], [-5778, -1428], [-5728, -1445], [-5698, -1454]];
 function buildBelt() {
-  initShared();
-  begin(groundY(BELT[2][0], BELT[2][1]));
+  initShared(); const r = RNG(5411); begin();
   let n = 0;
   for (let i = 0; i < BELT.length - 1; i++) {
     const [ax, az] = BELT[i], [bx_, bz] = BELT[i + 1], L = Math.hypot(bx_ - ax, bz - az), nx = -(bz - az) / L, nz = (bx_ - ax) / L;
-    for (let t = 0; t < L; t += 3.4, n++) {
-      const row = n % 2 ? 1.4 : -1.4, x = ax + (bx_ - ax) * t / L + nx * row, z = az + (bz - az) * t / L + nz * row, g = groundY(x, z), h = 5.5 + (n * 7 % 5) * 0.5;
-      const c = ['#2f5a2a', '#3a6a30', '#294e27'][n % 3], r = 2.5 + (n * 3 % 3) * 0.3;
-      cyl('flat', 0.22, 0.28, 3.4, 5, { p: [x, g, z], c: '#4a3a2a' });
-      cone('flat', r, h * 0.55, 8, { p: [x, g + 2.3, z], c });
-      cone('flat', r * 0.7, h * 0.4, 8, { p: [x, g + 2.3 + h * 0.35, z], c });
+    for (let t = r() * 2; t < L; t += 4 + r() * 3, n++) {   // the tile's own holm oaks (species 1) and, now and then, a stone pine (2), irregular spacing and sizes
+      const off = (r() - 0.5) * 4, x = ax + (bx_ - ax) * t / L + nx * off, z = az + (bz - az) * t / L + nz * off;
+      wood(r() < 0.25 ? 2 : 1, x, groundY(x, z), z, r() * 6.28, 0.8 + r() * 0.5);
     }
   }
   return end('Fascia alberata Borgo Nuovo');
