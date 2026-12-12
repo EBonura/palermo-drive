@@ -75,7 +75,7 @@ try {
   // 5. nobody answers: both cards go, the giver is told
   await reset(A, B); await clear(A); await offer(A, 1);
   ok('Bob gets the card again', !!(await until(() => cardText(B), 5000)));
-  ok('after about 15 s Anna is told Bob did not answer', await has(A, /Bob un rispunniu/, 22000), (await toasts(A)).join(' | '));
+  ok('after about 15 s Anna is told Bob did not answer', await has(A, /Bob un rispunn[iì]u/, 22000), (await toasts(A)).join(' | '));
   ok('and the card on Bob has closed itself', (await cardText(B)) === null);
 
   // 6. Bob walks away before he says yes

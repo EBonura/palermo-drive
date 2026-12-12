@@ -95,8 +95,8 @@ try {
   if (want('silent')) {
     await ev(C, () => window.__p2p.challenge());
     ok('Cara asks Bob: the card comes up', !!(await until(async () => (await card(B)), 6000)));
-    const t = await said(C, /un rispunniu/, 22000);
-    ok('nobody answers: Cara is told after the card\'s time', /un rispunniu/.test(t), t);
+    const t = await said(C, /un rispunn[iì]u/, 22000);
+    ok('nobody answers: Cara is told after the card\'s time', /un rispunn[iì]u/.test(t), t);
     await sleep(1200);
     ok('and the card is gone from Bob', !(await card(B)) && !(await sc(B)).incoming);
     await sleep(11000);
