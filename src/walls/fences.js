@@ -24,6 +24,7 @@ import { wallMaterial, wallTextureSteps, LAYER } from './wall-tex.js';
 import { roadsideWalls } from './fence-walls.js';
 import { placeWallsIter } from './wall-place.js';
 import { dressWalls } from './wall-looks.js';
+import { addExtraWalls } from './wall-looks-sud.js';
 import { expresswayRails, isFastRoad } from '../roads/expressway.js';
 import { buildSigns } from '../roads/direction-signs.js';
 import { sfx } from '../audio/sfx.js';
@@ -356,6 +357,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   if (ctx && !NOROAD && list && list.length) list = yield* roadsideWalls(list, ctx.er && ctx.roads ? ctx.roads.concat(ctx.er) : ctx.roads, ctx.buildings, ctx.tram, ctx.areas, rails);   // er: the neighbours' roads just past the tile's edge (tools/tiles.py EDGE_REACH), read by these rules only
   yield;
   if (rails.length) list = (list || []).concat(rails);
+  list = addExtraWalls(list, key);   // walls the survey never mapped, traced from the photos (src/walls/wall-looks-sud.js)
   yield;
   const signs = ctx ? buildSigns(ctx) : null;   // direction signs and gantries of the motorways (src/roads/direction-signs.js)
   if ((!list || !list.length) && !signs) return null;
