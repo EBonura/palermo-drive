@@ -161,4 +161,4 @@ def main():
     rows = st.pop('rows', [])
     json.dump({'table': res, 'stats': st, 'rows': rows}, open(a.out, 'w'))
     print(json.dumps(st))
-main()
+if __name__ == "__main__": main()
