@@ -5,6 +5,8 @@
 // Sheds (under 35 m2) and big footprints (over 900 m2, halls and schools) keep their estimate. Not verified per building: which house is which.
 const GENERIC = new Set([3.9, 7.3, 11.2, 14.6, 18, 21.4]);
 const AREAS = [
+  { x: [-6560, -5900], z: [3380, 4060], mix: [0, 0, 0.5, 1], any: true },              // Monreale old town: 3 or 4 storeys whatever the footprint (merged blocks included), Mapillary m0 to m5, mm0 to mm2
+  { x: [5500, 8100], z: [2800, 5400], mix: [0.1, 0.45, 0.85, 1] },                       // Villabate
   { x: [-10300, -9450], z: [-9400, -8800], mix: [0.25, 0.70, 0.95, 1] },            // Isola delle Femmine: cumulative share of 1, 2, 3, 4 storeys
   { x: [-10350, -9450], z: [-6800, -5000], mix: [0, 0.15, 0.55, 1] },                // Capaci: up to 4 storeys
   { x: [-7500, -5200], z: [2500, 4900], mix: [0, 0.20, 0.60, 1] },                  // Monreale: 2 to 4 storeys, photos show an even 3 to 4
@@ -16,7 +18,7 @@ export function townHeight(b, skip) {
   const p = b.p; let cx = 0, cz = 0; const n = p.length / 2; for (let i = 0; i < p.length; i += 2) { cx += p[i]; cz += p[i + 1]; } cx /= n; cz /= n;
   const A = AREAS.find(a => cx > a.x[0] && cx < a.x[1] && cz > a.z[0] && cz < a.z[1]); if (!A) return 0;
   let s = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; s += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]; } s = Math.abs(s) / 2;
-  if (s < 35 || s > 900) return 0;
+  if (s < 35 || (s > 900 && !A.any)) return 0;
   // by block: the storeys come from a 60 m cell, so a street reads even; one house in three differs by one storey
   const uc = hash('c' + Math.floor(cx / 60) + ',' + Math.floor(cz / 60)), pick = (u) => { let f = 1; while (f < A.mix.length && u >= A.mix[f - 1]) f++; return f; };
   let fl = pick(uc); const v = hash(b.id); if (v > 0.8) fl += 1; else if (v > 0.6) fl -= 1; fl = Math.max(1, Math.min(A.mix.length, fl));
