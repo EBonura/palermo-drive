@@ -24,3 +24,10 @@ EXTRA.push({ name: 'Sferracavallo sea wall 1', look: SEAWALL, line: [-7601.2, -9
 EXTRA.push({ name: 'Valdesi seafront wall 1', look: SEAWALL, line: [-2557.5, -8991.8, -2560.2, -8993.1, -2563.0, -8994.4, -2565.7, -8995.6, -2568.4, -8996.9, -2571.1, -8998.2] });
 EXTRA.push({ name: 'Via Tommaso Natale retaining wall 1', look: RETAIN, line: [-5956.7, -7383.9, -5957.9, -7386.6, -5959.1, -7389.4, -5960.3, -7392.1, -5961.5, -7394.9, -5962.8, -7397.6, -5964.0, -7400.3, -5965.2, -7403.1, -5966.4, -7405.8, -5967.6, -7408.6, -5968.9, -7411.3, -5970.1, -7414.0, -5971.3, -7416.8, -5972.7, -7419.8, -5974.0, -7422.5, -5975.3, -7425.2, -5976.7, -7427.9, -5978.0, -7430.6, -5979.3, -7433.3, -5980.7, -7436.0, -5982.0, -7438.7, -5983.3, -7441.3, -5984.7, -7444.0, -5986.4, -7447.6, -5987.8, -7450.3, -5989.1, -7452.9, -5990.7, -7455.5, -5992.2, -7458.1, -5993.7, -7460.7, -5995.5, -7464.1, -5997.6, -7466.2, -5999.6, -7468.4, -6001.7, -7470.6] });
 EXTRA.push({ name: 'Via Tommaso Natale retaining wall 2', look: RETAIN, line: [-6004.5, -7473.7, -6006.6, -7475.8, -6009.2, -7478.6, -6011.3, -7480.8, -6013.3, -7483.0, -6015.4, -7485.2, -6017.5, -7487.3, -6019.5, -7489.5, -6021.6, -7491.7] });
+
+// Round 5: Mapillary c32 (-2819,-10400): the curved frontage of the resort on the west side of the coast road is a rubble stone wall; c31 (-2886,-10211): a plain whitewashed boundary wall 2 m+ high on the west side.
+// Lines read off the Esri aerial (zoom 19) along the road's west edge.
+const CURVED_RUBBLE = { h: 1.4, th: 0.55, ly: 'k', col: '#cdc4ae', coping: '#8e897c' };
+const WHITE_BOUNDARY = { h: 2.3, th: 0.3, ly: 'n', col: '#f4f1e8', coping: '#e3dfd2' };
+EXTRA.push({ name: 'Mondello resort curved rubble wall', look: CURVED_RUBBLE, line: [-2820.8, -10401.8, -2822.0, -10413.6, -2824.4, -10425.4, -2829.0, -10434.8, -2836.0, -10446.5, -2844.0, -10456.0, -2856.0, -10463.0] });
+EXTRA.push({ name: 'Mondello coast road white boundary wall', look: WHITE_BOUNDARY, line: [-2901.5, -10182.3, -2895.6, -10196.4, -2889.7, -10205.8, -2885.0, -10214.0, -2879.2, -10223.4, -2874.5, -10230.5] });

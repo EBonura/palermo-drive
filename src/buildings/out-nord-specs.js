@@ -18,3 +18,15 @@ const SF_PAL = ['#d98a52', '#d8ae55', '#dba39c', '#eee8da'];
 // mixed ground floors, balconies on alternate bays. Which block is which cream is not matched facade by facade.
 for (const id of ['w278477672', 'w278478497', 'w278479332', 'w278803483', 'w278804588', 'w1303397950', 'w1303397952', 'w278803260', 'w278800649', 'w278475231', 'w278477024', 'w278478348'])
   SPECS[id] = { style: 'res', ground: 'mixed', balc: 'alt', col: id.charCodeAt(id.length - 1) % 2 ? '#ebe2cc' : '#f1ede2', grime: 0.3 };
+
+// Isola delle Femmine square (Mapillary c29): two-storey houses, yellow and peach plaster (the red brick came from the baked roof colour).
+SPECS.w263128727 = { style: 'res', ground: 'mixed', balc: 'alt', col: '#e4c66a', grime: 0.3 };
+SPECS.w263128751 = { style: 'res', ground: 'mixed', balc: 'alt', col: '#ecc0a0', grime: 0.3 };
+SPECS.w1027609193 = { style: 'res', ground: 'blind', balc: 'none', col: '#efd48a', grime: 0.3 };
+// Via Vergine Maria, round 5 (n-vergine4.jpg, three photos): the right side of the street (east, the tonnara side) is one long plain rendered wall with a few gates and no shops; the left side has low houses
+// with roller shutters and few shops. Heights stay the lidar ones; only the ground floors and balconies change. (Replaces the round 4 'mixed' ground floors of the right side.)
+for (const id of ['w278477024', 'w278479332', 'w278803483', 'w278804588', 'w1303397950', 'w1303397952', 'w278803260', 'w278800649', 'w278475231', 'w278478497'])
+  SPECS[id] = { style: 'res', ground: 'blind', balc: 'none', col: id.charCodeAt(id.length - 1) % 2 ? '#ece1c8' : '#f1ebdd', grime: 0.35 };
+for (const id of ['w278478348', 'w278477672', 'w1303397966', 'w278800495', 'w1303400285', 'w278475802', 'x25531'])
+  SPECS[id] = { style: 'res', ground: 'rustic', balc: 'alt', col: id.charCodeAt(id.length - 1) % 2 ? '#e9dcc0' : '#efe4cf', grime: 0.4 };
+['w627110229', 'w263128735', 'w263128755', 'w263128719'].forEach((id, i) => { SPECS[id] = { style: 'res', ground: 'mixed', balc: 'alt', col: ['#e4c66a', '#ecc0a0', '#efd48a', '#e8b890'][i], grime: 0.3 }; });
