@@ -132,8 +132,20 @@ export function createOnline(env) {
     onClose() { stats.drops++; ev('close'); forgetAll(); },
   });
   function tx(frame) { if (!link.send(frame)) return false; stats.tx++; stats.txBytes += frame.length; return true; }
+  // A direct message to one player (a TO frame). The relay passes on 2 a second from each sender, 6 at once, and drops the rest without a word (relay-worker/src/hub.rs on_to): a drink, a slap,
+  // a bump, every message of a Sciarra and the looks (src/online/appearance.js) all draw on that one allowance. This keeps the same count, so that what can wait (spare: the looks) goes only
+  // while the allowance is nearly whole and leaves the rest for what cannot. With six players in a street the looks alone went over it, 18 dropped in a minute, and some never arrived.
+  const TO_PER_S = 2, TO_BURST = 6, TO_KEEP = 4;
+  const toLeft = { n: TO_BURST, t: performance.now() };
+  function direct(id, bytes, spare = false) {
+    if (!others.has(id)) return false;
+    const now = performance.now(); toLeft.n = Math.min(TO_BURST, toLeft.n + (now - toLeft.t) * TO_PER_S / 1000); toLeft.t = now;
+    if (spare && toLeft.n < TO_KEEP + 1) return false;
+    if (!tx(toFrame(id, bytes))) return false;
+    toLeft.n = Math.max(0, toLeft.n - 1); return true;
+  }
   const bumpOn = params.get('bump') !== 'off';   // ?bump=off: cars of other players are only drawn (tests)
-  const bump = createBump({ send: (id, bytes) => others.has(id) && tx(toFrame(id, bytes)), crunch: k => sfx('crunch', k), feel: k => vehicle.camFx({ trauma: 0.3 + 0.6 * k, kick: 0.3 + 0.7 * k, hop: 0.4 + 1.4 * k }), hit: id => autoList(id, true) });
+  const bump = createBump({ send: (id, bytes) => direct(id, bytes), crunch: k => sfx('crunch', k), feel: k => vehicle.camFx({ trauma: 0.3 + 0.6 * k, kick: 0.3 + 0.7 * k, hop: 0.4 + 1.4 * k }), hit: id => autoList(id, true) });
   // everything about the others goes when the link does: a car on the street whose player the relay can no longer vouch for is a ghost
   function forgetAll() {
     panel.clear(); wheel.close();
@@ -188,7 +200,7 @@ export function createOnline(env) {
     if (!best) return null;
     if (now - slapSent >= slapWire.TX_GAP_MS) {
       const a = Math.atan2(best.pose.x - car.x, best.pose.z - car.z) + (best.type === 'foot' ? 0.8 : 0);   // off the way the hand goes, as the street's people fly; a car just takes the push
-      if (others.has(id) && tx(toFrame(id, slapWire.packSlap(Math.sin(a), Math.cos(a))))) slapSent = now;
+      if (direct(id, slapWire.packSlap(Math.sin(a), Math.cos(a)))) slapSent = now;
     }
     const hy = best.type === 'foot' ? 1.25 : 0.9, to = best.model.root.position, k = best.type === 'foot' ? 0 : slapWire.CAR_HALF / (Math.hypot(to.x - car.x, to.z - car.z) || 1);
     return { x: to.x + (car.x - to.x) * k, y: to.y + hy, z: to.z + (car.z - to.z) * k };
@@ -248,7 +260,7 @@ export function createOnline(env) {
   // ---------- incoming (untrusted) ----------
   // a player drawn with everything we know of them: the paint of a custom finish and the Autista that came by direct message (src/online/appearance.js)
   const redraw = p => { const r = rm.remotes.get(p.handle) || (p.shown ? rm.ensure(p.handle) : null); if (r) rm.setInfo(r, p.name || 'Player', p.paint && VEHICLES.some(v => v.id === p.vehicle) ? p.paint : p.livery, p.vehicle, p.parts, p.look || null); };
-  const appearance = createAppearance({ others, car, send: (h, b) => others.has(h) && tx(toFrame(h, b)), show: redraw });
+  const appearance = createAppearance({ others, car, send: (h, b) => direct(h, b, true), show: redraw });
   const newPlayer = handle => ({ handle, name: '', vehicle: 'calessino', livery: 0, lastRx: performance.now(), x: NaN, z: NaN, tokens: RATE_BURST, tokT: performance.now(), shown: false, held: undefined, far: false, near: false, fts: -1, infoKey: '', infoAt: -1e9 });
   function admit(p, now) {   // token bucket per player
     p.tokens = Math.min(RATE_BURST, p.tokens + (now - p.tokT) * RATE_PER_S / 1000); p.tokT = now;
@@ -627,7 +639,7 @@ export function createOnline(env) {
   const nameOf = id => { const p = others.get(id); return (p && p.name) || 'Player'; };
   const here = id => { const p = others.get(id); return !!(p && p.shown && rm.remotes.get(id)); };   // somebody we can see on the street
   const dist = id => { const p = others.get(id); return p && Number.isFinite(p.x) ? Math.hypot(p.x - car.x, p.z - car.z) : Infinity; };
-  const sendOffer = (id, bytes) => others.has(id) && tx(toFrame(id, bytes));   // a drink's messages go to one player by handle, and the relay passes them on only if that player is near
+  const sendOffer = (id, bytes) => direct(id, bytes);   // a drink's messages go to one player by handle, and the relay passes them on only if that player is near
   const reply = (id, offerId, code) => sendOffer(id, new Uint8Array([7, code, offerId]));
   // what the giver waits for: a line under the buttons until the answer comes (a toast only lasts two seconds)
   function note(text) {
@@ -951,7 +963,7 @@ export function createOnline(env) {
     if (listOpen) { if (ready && now - rosterAsked > ROSTER_EVERY_MS) askRoster(now); if (now - listAt > 250) { listAt = now; panel.setList(listView(now)); } }
     offerClocks(now, playing); if (playing) arrivals(now);
     if (sciarra) sciarra.update(now);
-    if (on && ready && playing) appearance.update(now);
+    if (on && ready && playing && !(sciarra && sciarra.fighting())) appearance.update(now);   // (not during my own Sciarra with a player: its messages have the allowance)
     if (!started) { if (game.state !== 'play') { if (on && mapOpen) link.want(true); return; } started = true; ev('start', { x: Math.round(car.x), z: Math.round(car.z) }); if (!(named && agreed) && !answered && !screenshots) setTimeout(openName, 800); }
     link.want(on && now - activeAt < IDLE);
     if (!on) { rm.update(dt, now); return; }

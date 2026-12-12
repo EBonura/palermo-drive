@@ -2,13 +2,15 @@
 // Two direct messages (a TO frame, 8 bytes at most, only to a player near enough to be held), nothing changes on the relay; a game from before drops them as unknown.
 //   LOOK  [26, 7 bytes]   the sender's Autista (src/sciarra/look-wire.js packLook): drawn on foot as that person and in a vehicle as the driver in the seat. Until it comes the walker is made up from the name and the driver is the stock man.
 //   PAINT [27, flags, body r g b, trim r g b]   a custom paint of the sender's vehicle (the finish list holds only the stock ones, so it went out as the first stock finish). flags: bit 0 custom, bit 1 a trim colour follows
-// Both go to each player we draw when they first show up, whenever ours changes, and now and then again (the relay drops a direct message to a player it does not hold yet).
+// The look goes to each player we draw when they first show up, whenever ours changes, once more ten seconds later (the relay drops a direct message to a player that does not hold us yet)
+// and then every two minutes. The paint goes the same way, but only when there is one to tell: a custom one, or that the custom one they were told is gone.
+// send() refuses while the allowance of direct messages is not nearly whole (src/online/online.js direct): the looks wait, they never take a slap's or a Sciarra's place.
 import { driver } from '../garage/driver.js';
 import { packLook, LOOK_BYTES } from '../sciarra/look-wire.js';
 import { customLivery, isCustomLivery, parseLivery, VEHICLES } from '../garage/garage.js';
 
 export const APP = { LOOK: 26, PAINT: 27 };
-const REPEAT_MS = 30000, PER_TICK = 2;
+const SOON_MS = 10000, REPEAT_MS = 120000;
 const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const hex = (r, g, b) => '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
 
@@ -27,13 +29,16 @@ export function createAppearance({ others, car, send, show }) {   // show(p): dr
   };
   function update(now) {
     if (!pack()) return;
-    const key = ver + '|' + car.onFoot + '|' + car.type + '|' + car.livery;
-    let n = 0;
+    const key = ver + '|' + car.onFoot + '|' + car.type + '|' + car.livery, look = Uint8Array.from([APP.LOOK, ...bytes]), pb = paint(), custom = !!(pb[1] & 1);
     for (const p of others.values()) {
-      if (!p.shown || (p.appKey === key && now - p.appAt < REPEAT_MS)) continue;
-      if (n >= PER_TICK) break;
-      const a = send(p.handle, Uint8Array.from([APP.LOOK, ...bytes])), b = send(p.handle, Uint8Array.from(paint()));
-      if (a || b) { p.appKey = key; p.appAt = now; n++; }
+      if (!p.shown) continue;
+      if (p.appKey !== key) { p.appKey = key; p.appAt = 0; p.appN = 0; p.appPaintAt = 0; p.appClear = 0; }
+      const wait = p.appN < 2 ? SOON_MS : REPEAT_MS;
+      if (!p.appAt || now - p.appAt >= wait) { if (!send(p.handle, look)) return; p.appAt = now; p.appN++; }
+      if ((custom || p.appCustom) && (!p.appPaintAt || now - p.appPaintAt >= wait)) {
+        if (!send(p.handle, Uint8Array.from(pb))) return;
+        p.appPaintAt = now; if (custom) p.appCustom = true; else if (++p.appClear >= 2) p.appCustom = false;   // "no custom paint any more" is said twice, then no more
+      }
     }
   }
   // b: the direct bytes from player p (first byte 26 or 27). False when it is not one a real game sends. Nothing here may throw.

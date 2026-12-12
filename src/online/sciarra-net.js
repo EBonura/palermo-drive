@@ -168,5 +168,5 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   const state = () => ({ mine: mine && { ...mine }, incoming: incoming && { ...incoming }, fight: fight && { ...fight }, card: !!card });
   // can this player be challenged now (the Online list shows its Sciarra button)
   const can = h => here(h) && dist(h) < R && !mine && !incoming && !fight && free() && performance.now() - lastAt >= GAP_MS;
-  return { can, R, challenge, receive, update, state, answer, label: l => (l === 'en' ? 'Fancy a fight?' : 'Ciaicchi aggaddu?'), tag: () => { const r = pvpRecord(); return `${r.w}–${r.l}`; } };
+  return { can, R, fighting: () => !!fight, challenge, receive, update, state, answer, label: l => (l === 'en' ? 'Fancy a fight?' : 'Ciaicchi aggaddu?'), tag: () => { const r = pvpRecord(); return `${r.w}–${r.l}`; } };
 }
