@@ -12,6 +12,7 @@
 //   Taken out after checking: the 17,000 m2 shed (w280093572) and a green shed footprint (w784305265) that I had matched to the photos by position only; no camera looks at either.
 // No signs, no brands. The generic buildings are left out (skipIds) and their collision walls stay.
 import * as THREE from 'three';
+import { RAILS_CN } from './rail-cn-data.js';
 import { PI, pairsOf, bx, cyl, defMat, prism, part, frame, groundY, initShared, begin, end, gridMesh, obb, centroid, RNG } from './lmc-kit.js';
 
 const PALLONE = [[-1710.7, -3941.0], [-1672.8, -3959.9], [-1644.4, -3903.6], [-1682.4, -3884.8]];
@@ -242,7 +243,61 @@ function buildMarina(key, ti, tj) {
   const G = end('Marina boats ' + key + ' ' + ti + '_' + tj); return G;
 }
 
+// The railway (outskirts pass, northern borgate sub-lane). The tiles carry no railway at all, so the Palermo-Trapani line, which runs on the surface from La Malfa station (Via Spadolini) out
+// to Tommaso Natale and for a short stretch at the San Lorenzo Colli station and at Resuttana, was bare ground under the station canopies of src/landmarks/lmc-culture.js. Tracks are OSM's
+// (src/landmarks/rail-cn-data.js); seen on the Esri aerial as a double track with contact-line masts at La Malfa and Via Cardillo, and in Mapillary 2832122597002482 (the San Lorenzo Colli level
+// crossing: ballast, sleepers and rails behind the barrier). Drawn as src/landmarks/lmc-out-sud.js draws the yards: a ballast strip with sleepers and rails painted on it, laid on the ground.
+// Not drawn: contact-line masts and wires, platforms and the barriers of the crossing (no photo of their form here), the tunnel stretches.
+const RAIL_STEP = 15, RAIL_CELL = 250, RAIL_W = 4.2;
+function railMat() {
+  mats();
+  const r = RNG(9811);
+  defMat('ocRail', 128, 96, [RAIL_W, 3], (g, w, h) => {   // 32 px per metre both ways; canvas y runs along the track
+    g.clearRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) {   // ballast: a ragged edge on each side, mid grey with stones
+      const a = 4 + ((y * 37) % 11) * 1.3, b = w - 4 - ((y * 53) % 9) * 1.3;
+      g.fillStyle = y % 5 < 2 ? '#a19e95' : '#96938a'; g.fillRect(a, y, b - a, 1);
+    }
+    for (let i = 0; i < 900; i++) { g.fillStyle = r() < 0.5 ? 'rgba(205,200,188,0.5)' : 'rgba(60,56,50,0.45)'; g.fillRect(8 + r() * (w - 16), r() * h, 1 + r() * 2, 1 + r() * 2); }
+    for (let k = 0; k < 5; k++) { const y = k * 19.2 + 4;   // a concrete sleeper every 0.6 m, 2.6 m long and 0.26 m wide
+      g.fillStyle = '#bdb9ad'; g.fillRect(22, y, 84, 8); g.fillStyle = 'rgba(40,36,30,0.35)'; g.fillRect(22, y + 7, 84, 1); }
+    for (const x of [64 - 23, 64 + 23]) { g.fillStyle = '#3e3b37'; g.fillRect(x - 1.5, 0, 3, h); g.fillStyle = '#a5a29a'; g.fillRect(x - 0.5, 0, 1, h); }   // two rails, 1.435 m apart
+    g.fillStyle = 'rgba(110,80,60,0.10)'; g.fillRect(64 - 23 - 2, 0, 5, h); g.fillRect(64 + 23 - 2, 0, 5, h);
+  }, { alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, noShadow: true, side: THREE.DoubleSide });
+}
+const RAIL_CELLS = new Map();
+RAILS_CN.forEach((pl, wi) => {
+  let along = 0;
+  for (let i = 0; i + 3 < pl.length; i += 2) {
+    const ax = pl[i], az = pl[i + 1], bx_ = pl[i + 2], bz = pl[i + 3], L = Math.hypot(bx_ - ax, bz - az), n = Math.max(1, Math.ceil(L / RAIL_STEP));
+    for (let k = 0; k < n; k++) {
+      const x0 = ax + (bx_ - ax) * k / n, z0 = az + (bz - az) * k / n, x1 = ax + (bx_ - ax) * (k + 1) / n, z1 = az + (bz - az) * (k + 1) / n;
+      const key = Math.floor((x0 + x1) / 2 / RAIL_CELL) + ',' + Math.floor((z0 + z1) / 2 / RAIL_CELL);
+      let a = RAIL_CELLS.get(key); if (!a) RAIL_CELLS.set(key, a = []);
+      a.push([x0, z0, x1, z1, wi, (along + L * k / n) / 3]);
+    }
+    along += L;
+  }
+});
+function buildRails(key) {
+  railMat();
+  const pcs = RAIL_CELLS.get(key), pos = [], uv = [], nor = [];
+  begin(Math.min(...pcs.map(q => groundY(q[0], q[1]))) - 1);
+  for (const [x0, z0, x1, z1, wi, v0] of pcs) {
+    const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, nx = -uz * RAIL_W / 2, nz = ux * RAIL_W / 2, e = 0.25;   // a quarter metre of overlap hides the gap at a bend
+    const ax = x0 - ux * e, az = z0 - uz * e, bx_ = x1 + ux * e, bz = z1 + uz * e, eps = 0.07 + (wi % 7) * 0.004, v1 = v0 + (L + 2 * e) / 3;
+    const c = [[ax + nx, az + nz, 0, v0 - e / 3], [ax - nx, az - nz, 1, v0 - e / 3], [bx_ - nx, bz - nz, 1, v1 - e / 3], [bx_ + nx, bz + nz, 0, v1 - e / 3]];
+    for (const i of [0, 2, 1, 0, 3, 2]) { const q = c[i]; pos.push(q[0], groundY(q[0], q[1]) + eps, q[1]); uv.push(q[2], q[3]); nor.push(0, 1, 0); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  part('ocRail', g, { uv: 'keep', noao: true });
+  return end('Binari nord ' + key);
+}
+const RAIL_LM = [...RAIL_CELLS.keys()].map(key => { const [i, j] = key.split(',').map(Number); return { name: 'Binari Trapani-Palermo, riquadro ' + key, x: (i + 0.5) * RAIL_CELL, z: (j + 0.5) * RAIL_CELL, radius: 180, skipIds: [], build: () => buildRails(key) }; });
+
 export const OUT_CENTRO_NORD = [
+  ...RAIL_LM,
   { name: 'Ospedale Cervello, padiglioni', x: at(HOSP_A)[0], z: at(HOSP_A)[1], radius: 40, skipIds: ['w669391949', 'w1408271224'], build: buildHosp },
   { name: 'Il Pallone, Viale del Fante', x: at(PALLONE)[0], z: at(PALLONE)[1], radius: 50, skipIds: ['w318106875'], build: buildPallone },
   { name: 'Assessorato Regionale della Salute', x: at(ASSESS)[0], z: at(ASSESS)[1], radius: 40, skipIds: ['w279167816', 'w279167281'], build: buildAssess },
