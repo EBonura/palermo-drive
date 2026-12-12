@@ -1,5 +1,6 @@
 import { raveClears } from '../events/rave-ground.js';
 import { dumpClears } from '../events/discarica-ground.js';
+import { cemCleared } from './cemetery-props.js';   // the grave fields and cypress strips of the big cemeteries
 // Ground the generic trees of src/props/props.js keep clear of: [x, z, radius] in metres. A landmark that is a tree itself (the strangler figs of the Villa Garibaldi, src/landmarks/lmc-g.js)
 // is the one tree there; the generic lumps under its crown only hide its aerial roots. The bollards that src/props/props.js sets along the edges of pavements keep clear of them too.
 export const TREE_CLEAR = [
@@ -23,7 +24,8 @@ export function inAny(list, x, z, from = 0) {
   if (a) for (const i of a) { if (i < from) continue; const c = list[i], dx = x - c[0], dz = z - c[1]; if (dx * dx + dz * dz < c[2] * c[2]) return true; }
   return false;
 }
-export const treeCleared = (x, z) => { if (inAny(TREE_CLEAR, x, z)) return true; return raveClears(x, z) || dumpClears(x, z); };   // + the dance floor of the rave and its track (src/events/rave-ground.js), and the yard of the landfill mission (src/events/discarica-ground.js)
+export const treeClearedBase = (x, z) => { if (inAny(TREE_CLEAR, x, z)) return true; return raveClears(x, z) || dumpClears(x, z); };
+export const treeCleared = (x, z) => treeClearedBase(x, z) || cemCleared(x, z);   // (the cemeteries plant their own cypresses: src/props/cemetery-props.js)   // + the dance floor of the rave and its track (src/events/rave-ground.js), and the yard of the landfill mission (src/events/discarica-ground.js)
 // Ground the 2D weeds of src/props/props.js keep off as well (the canes at the foot of a wall, the tufts of the lots): [x, z, radius]. A landmark that draws tended ground adds its circles
 // (the stage, the pit and the stand of the Teatro di Verdura, src/landmarks/lmc-verdura.js). The weeds take no random numbers, so nothing else moves.
 export const WEED_CLEAR = [];

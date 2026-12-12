@@ -32,6 +32,9 @@ import { parkingBayFits, parkingBays, parkingFit, parkingLotBaysIter } from '../
 import { AMAT_STREETS } from '../signage/amat-streets.js';   // the streets the AMAT zone orders make paid: procedural blue goes on these only
 import { reservedCorridors, carIntersectsReservedCorridors } from '../signage/reserved-lanes.js';
 import { assetUrl } from '../core/asset-url.js';
+import { riverBanks } from './river-banks.js';   // cane and scrub along the Oreto beside its bridges
+import { cemSet, cemMesh } from './cemetery-props.js';   // the tombs and chapels of the big cemeteries (one merged mesh a tile)
+import { fuelSet, fuelMeshes } from './fuel-props.js';   // the petrol stations of the fuel points (one merged mesh per tile)
 import { yardSet, yardMeshes } from './yard-props.js';   // the lorries, containers and pallets of the industrial yards, and the boats of the Arenella and Acquasanta berths (instanced)
 
 const signageParams = new URLSearchParams(location.search);
@@ -2262,6 +2265,9 @@ function* generate(S, BUD) {
       res.sigs.push({ coll: colls[colls.length - 1], site, g: leg.g }); stats.signals = (stats.signals || 0) + 1;
     }
   }
+  // petrol stations, before the furniture loop so the canopy and the kiosk take their room first (src/props/fuel-props.js)
+  res.fu = yield* fuelSet({ S, inB, nearWall, nearRoad, occHit, occAdd, gy, inBounds }, osm, BUD.over);
+  if (res.fu) stats.fuel_stations = res.fu.n;
   for (const it of osm) {
     if (BUD.over()) yield;
     const k = it.k;
@@ -3477,6 +3483,9 @@ function* generate(S, BUD) {
         }
       }
       stats.trees_wild = wn;
+      // ...and the banks of the Oreto beside its bridges: cane, bramble and scrub where the game had bare ground (src/props/river-banks.js)
+      stats.river_bank = yield* riverBanks({ S, hash3, inB, asphalt, nearBridge, nearWall, over: BUD.over, groundY,
+        cane: (x, z, k, a, b, c) => spr(sprPick(SPR_CANE, a), x, z, k, a, b, c), shrub: (x, z, k, a) => spr(sprPick(['spr_bush', 'spr_lentisk', 'spr_bush', 'spr_pear', 'spr_pear_b', 'spr_fennel'], a), x, z, k, a, k * 0.7 % 1, 1 - a), tree: (x, z, k, a) => spr('spr_ailanthus', x, z, 1.1 + k * 1.4, a, 0.5, 1 - a) });   // (2D sprites only: the first pass used 3D scrub and cost 29,000 triangles a spot)
       // ...and the plots themselves: the bare ground of the outskirts (no street layer, no mapped land cover, no house within 3 m) is not bare in the photos but scrub, carob and olive
       // in clumps with clearings between (a value noise of 50 m decides where the clumps are, so they have shape, and a spot always gets the same answer).
       const kerbed = yield* rasterMaskIter([S.raised, S.green, S.paving], S.aoi, 1);
@@ -4218,6 +4227,8 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
   // ---------- industrial yards and marina berths (src/props/yard-props.js): last, so they keep clear of everything placed above
   res.yd = yield* yardSet({ S, bl, own, inB, nearWall, asphalt, nearRoad, occHit, occAdd, gy, inBounds, fall }, BUD.over);
   if (res.yd) { stats.yard_props = res.yd.nYard; stats.boats = res.yd.nBoats; }
+  res.cem = yield* cemSet({ S, inB, asphalt, nearWall, occHit, fall }, BUD.over);   // the cemetery fill (src/props/cemetery-props.js), null away from the four big cemeteries
+  if (res.cem) stats.cemetery_tris = res.cem.n;
 
   return res;
 }
@@ -4330,6 +4341,8 @@ function* instantiate(res, parent, BUD) {
     res.smk.geo.computeBoundingSphere(); m.boundingSphere = res.smk.geo.boundingSphere; m.userData.kind = 'supermarkets'; m.userData.maxd = 700 * PFAR; m.userData.lampPts = res.smk.lamps; m.userData.fronts = res.smk.fronts;   // (fronts: x, y, z, nx, nz, chain of each store, for tools)
     parent.add(m); meshes.push(m); geos.push(res.smk.geo); tris += res.smk.geo.attributes.position.count / 3;
   }
+  if (res.cem) { const c = cemMesh(res.cem, parent, MATS.std); meshes.push(c.mesh); geos.push(c.geo); tris += c.tris; }   // the tombs: one mesh, culled by distance
+  if (res.fu) { const f = fuelMeshes(res.fu, parent, MATS.std); meshes.push(...f.meshes); geos.push(...f.geos); tris += f.tris; }
   if (res.yd) { const y = yardMeshes(res.yd, parent, MATS.std); meshes.push(...y.meshes); geos.push(...y.geos); tris += y.tris; }   // the yard (one mesh) and the boats (instanced), culled by distance like the cells
   if (res.rails) {
     const a = new THREE.Mesh(res.rails.posts, MATS.dbl); a.matrixAutoUpdate = false; a.castShadow = true; a.receiveShadow = true; parent.add(a);
