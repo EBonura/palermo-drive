@@ -123,4 +123,6 @@ export default {
   w279175281: { col: '#e6dac6', grime: 0.4, src: 'gds.it piazzale Castronovo' },
   w279177378: { col: '#e6dac6', grime: 0.4, src: 'gds.it piazzale Castronovo' },
   w279171278: { col: '#e6dac6', grime: 0.4, src: 'gds.it piazzale Castronovo' },
+  // The school at x -608, z -2152 (OSM w30930728, type school): four storeys of cream stucco, tall windows at an even spacing, no balconies, behind a low stone plinth with a green iron railing (Mapillary 1148110586027398, 2022).
+  w30930728: { name: 'Scuola (w30930728)', style: 'pw', balc: 'none', ground: 'blind', floors: 4, g0: 3.8, bay: 3.4, corn: 0.25, col: '#e6dcc2', grime: 0.2, src: 'Mapillary 1148110586027398' },
 };
