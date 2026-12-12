@@ -71,6 +71,7 @@ import { PIAZZE_LANDMARKS } from './lmc-piazze.js';   // piazzali of the outskir
 import { BELLEVUE } from './lmc-bellevue.js';   // the hotel on the cliff above the Baia del Corallo, Sferracavallo, without name or sign (src/landmarks/lmc-bellevue.js)
 import { CORALLO_SHORE } from './lmc-corallo.js';   // the limestone shore, rocks and headland scrub round the Baia del Corallo and Punta di Barcarello (src/landmarks/lmc-corallo.js)
 import { OLDTOWN_LANDMARKS } from './lmc-oldtown.js';   // Palazzo Galletti (src/landmarks/lmc-oldtown.js)
+import { OUT_SUD2 } from './lmc-out-sud2.js';   // Oreto valley structures (src/landmarks/lmc-out-sud2.js)
 import { OUT_SUD } from './lmc-out-sud.js';   // outskirts, lane sud (src/landmarks/lmc-out-sud.js)
 import { OUT_NORD } from './lmc-out-nord.js';
 import { OUT_NORD_COAST } from './lmc-out-nord-coast.js';
@@ -108,6 +109,7 @@ export const CITY_LANDMARKS = [
   ...VENUE_LANDMARKS,
   ...MALL_LANDMARKS,
   ...OUT_SUD,
+  ...OUT_SUD2,
   ...OUT_NORD,
   ...OUT_NORD_COAST,
   ...VB_LANDMARKS,
