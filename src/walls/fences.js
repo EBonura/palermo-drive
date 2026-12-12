@@ -74,6 +74,8 @@ const STYLE = [
   { name: 'wbeam2', rail: 1, draw: (g, W, H) => wbeam(g, W, H, 2) },
   // the black arched railing of the median of Viale Regione Siciliana west (Mapillary 786615065613726, 2668635000108554 and others: posts, a top rail and a low rail, arcs between the posts)
   { name: 'arc', draw: (g, W, H) => { g.strokeStyle = g.fillStyle = '#26282a'; g.lineWidth = 2.5; for (let x = 0; x < W; x += 32) { g.fillRect(x, 3, 4, H - 3); g.beginPath(); g.moveTo(x + 2, H - 4); g.quadraticCurveTo(x + 18, -H * 0.35, x + 34, H - 4); g.stroke(); g.beginPath(); g.moveTo(x + 2, H * 0.3); g.quadraticCurveTo(x + 18, H * 1.25, x + 34, H * 0.3); g.stroke(); } g.fillRect(0, 3, W, 4); g.fillRect(0, H - 6, W, 4); } },
+  // precast concrete slat fence on posts (Tommaso Natale, Mapillary 506405817340938, 540024630735806): short horizontal slabs between square posts, gaps between the slabs
+  { name: 'slats', draw: (g, W, H) => { g.fillStyle = '#d6d1c2'; for (let k = 0; k < 4; k++) g.fillRect(0, 3 + k * (H - 6) / 4, W, (H - 6) / 4 - 5); g.fillStyle = '#c4bfb0'; g.fillRect(0, 0, 7, H); g.fillRect(W - 7, 0, 7, H); g.fillStyle = 'rgba(60,54,44,0.25)'; for (let k = 0; k < 4; k++) g.fillRect(0, 3 + k * (H - 6) / 4 + (H - 6) / 4 - 8, W, 3); } },
 ];
 const STYLES = STYLE.length;
 // one galvanised beam: a lit top edge, two dark grooves of the corrugation, a pale lower edge; weathered by rust at the bottom and dust
