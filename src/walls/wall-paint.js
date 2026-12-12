@@ -19,8 +19,10 @@ export const LAYER = {
   o: { i: 10, pw: 3.2, ph: 2.4 },  // old rubble wall grown over: moss in the joints, ivy hanging from the top, weeds (the lanes of the hills and the countryside, zw22)
   m: { i: 11, pw: 4.0, ph: 3.0 },  // old render gone grey and mossy: black algae runs from the top, moss, a curtain of ivy here and there
   t: { i: 12, pw: 4.8, ph: 3.6 },  // cast in place concrete of the tunnel cuttings and portals (src/roads/bridges.js, concreteMaterial): lifts of 1.2 m, an expansion joint every 4.8 m; its alpha is the streak mask
+  v: { i: 13, pw: 4.0, ph: 3.0 },   // villa wall: a clipped hedge over a pale stone plinth (the garden walls of the villa quarters, src/walls/fence-walls.js villaWall): the top 1.5 m is the green, the rest the plinth
+  u: { i: 14, pw: 4.0, ph: 3.0 },   // the same hedge on a cream plaster plinth
 };
-export const N_LAYERS = 13;
+export const N_LAYERS = 15;
 
 // run `fn(x, y)` for the element at (x, y) of size (w, h) and for its copies across the edges of the tile, so the texture repeats without a seam
 function wrap(x, y, w, h, fn) {
@@ -91,6 +93,37 @@ function weeds(g, r, sx, sy, n, y0) {   // tufts of grass and weeds, low on the 
     if (r() < 0.4) for (let q = 0; q < 5; q++) leaf(g, r, x + (r() - 0.5) * 14, y - r() * hgt * 0.6, 3 + r() * 3);
   }
   g.lineCap = 'butt';
+}
+
+// A villa garden wall (Mapillary, Via Mattei, Via Saline, Via Apollo, Viale Venere): a clipped hedge 1.5 m deep from the wall top (y 0), dense and flat faced, in three or four greens with the odd bougainvillea splash,
+// over a pale plinth: rough blocks of tufa and grey limestone, or cream plaster. The vertex colour is near white; the cap (src/walls/fences.js) is the hedge layer's leaves in green.
+function hedgeWall(g, r, sx, sy, plinth) {
+  const edge = 1.5 * sy, rag = x => edge + (Math.sin(x / S * 6.283 * 3) * 0.1 + Math.sin(x / S * 6.283 * 8 + 1) * 0.06) * sy;
+  if (plinth === 'stone') {
+    courses(g, r, sx, sy, { joint: '#aaa28e', rh: 0.26, rv: 0.8, sw: 0.5, sv: 1.1, gap: 1.6, round: 3, pits: 4, pal: [[228, 218, 190], [216, 204, 174], [234, 226, 202], [208, 200, 178], [196, 194, 184], [184, 182, 172], [222, 210, 180], [206, 192, 160]] });
+    moss(g, r, 30, 0.6, 1.0, 0.18);
+  } else {
+    g.fillStyle = '#e8e0c8'; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 70; i++) { const x = r() * S, y = r() * S, rx = 30 + r() * 80, ry = 20 + r() * 50, c = r() < 0.5 ? rgba([140, 120, 84], 0.03 + r() * 0.04) : rgba([255, 252, 238], 0.05 + r() * 0.06); wrap(x - rx, y - ry, 2 * rx, 2 * ry, (X, Y) => { g.fillStyle = c; g.beginPath(); g.ellipse(X + rx, Y + ry, rx, ry, r() * 3, 0, 7); g.fill(); }); }
+    g.fillStyle = 'rgba(110,100,80,0.28)'; g.fillRect(0, S - 0.22 * sy, S, 0.22 * sy);   // the damp, dirty foot
+    g.strokeStyle = 'rgba(60,50,38,0.35)'; g.lineWidth = 1; for (let i = 0; i < 5; i++) { let x = r() * S, y = edge + r() * (S - edge) * 0.7; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 8; y += 6 + r() * 12; g.lineTo(x, y); } g.stroke(); }
+  }
+  g.fillStyle = '#3f5a2c'; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= S; x += 8) g.lineTo(x, rag(x) + 5); g.lineTo(S, 0); g.closePath(); g.fill();   // the dark body of the hedge
+  const tones = [[104, 140, 66], [78, 112, 52], [122, 154, 76], [60, 92, 44], [138, 164, 86], [88, 124, 56], [70, 104, 60]];
+  for (let i = 0; i < 3400; i++) {
+    const x = r() * S, y = r() * (edge + 0.1 * sy), w = 4 + r() * 6, h = 2.5 + r() * 3.5, a = r() * 6.28;
+    if (y > rag(x)) continue;
+    const c = jit(tones[(r() * tones.length) | 0], 0.88 + r() * 0.24);
+    wrap(x - w, y - w, 2 * w, 2 * w, (X, Y) => { g.save(); g.translate(X + w, Y + w); g.rotate(a); g.fillStyle = rgba(c, 0.98); g.beginPath(); g.ellipse(0, 0, w, h, 0, 0, 7); g.fill(); g.restore(); });
+  }
+  for (let i = 0; i < 10; i++) {   // bougainvillea: a few splashes, each a cluster of small papery bracts
+    const cx = r() * S, cy = r() * edge * 0.85, n = 14 + ((r() * 16) | 0), c = r() < 0.7 ? [200, 56, 122] : r() < 0.5 ? [222, 118, 150] : [226, 140, 60];
+    for (let k = 0; k < n; k++) { const x = cx + (r() - 0.5) * 34, y = cy + (r() - 0.5) * 22, rr = 2 + r() * 2.6; wrap(x - rr, y - rr, 2 * rr, 2 * rr, (X, Y) => { g.fillStyle = rgba(jit(c, 0.9 + r() * 0.2), 0.95); g.beginPath(); g.arc(X + rr, Y + rr, rr, 0, 7); g.fill(); }); }
+  }
+  for (let x = 0; x < S; x += 5) { const e = rag(x), n = 1 + ((r() * 2) | 0); for (let k = 0; k < n; k++) leaf(g, r, x + r() * 5, e + (r() - 0.55) * 0.1 * sy, 3 + r() * 3); }   // the fringe where the green meets the plinth
+  const sh = g.createLinearGradient(0, rag(S / 2), 0, rag(S / 2) + 0.3 * sy); sh.addColorStop(0, 'rgba(20,28,12,0.32)'); sh.addColorStop(1, 'rgba(20,28,12,0)'); g.fillStyle = sh; g.fillRect(0, rag(S / 2) + 2, S, 0.3 * sy);   // the shade under the hedge
+  weeds(g, r, sx, sy, 6, 2.3);
+  speckles(g, r, 2200, ['rgba(0,0,0,0.08)', 'rgba(255,255,255,0.07)']);
 }
 
 const PAINT = {
@@ -239,6 +272,8 @@ const PAINT = {
     ivy(g, r, sx, sy, 2, 1.8);
     speckles(g, r, 3000, ['rgba(0,0,0,0.10)', 'rgba(70,90,40,0.12)']);
   },
+  v(g, r, sx, sy) { hedgeWall(g, r, sx, sy, 'stone'); },   // villa wall on a plinth of pale tufa and grey limestone blocks (src/walls/fence-walls.js villaWall): the top 1.5 m is clipped hedge
+  u(g, r, sx, sy) { hedgeWall(g, r, sx, sy, 'plaster'); },  // the same hedge on a cream plaster plinth
   t(g, r, sx, sy) {   // cast in place concrete: y 0 of the layer is the top of a lift (bridges.js maps v to minus the metres above the wall's foot), three lifts of 1.2 m with board marks,
     // an expansion joint at x 0, formwork joints between, tie holes, cement mottling, a few rust runs and repairs. Height dependent dirt (streaks off the coping, the dirty foot, moss) is the shader's.
     g.fillStyle = '#dddbd5'; g.fillRect(0, 0, S, S);

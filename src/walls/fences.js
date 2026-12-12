@@ -46,6 +46,8 @@ const KIND = {
   n: { th: 0.3, col: ['#ece6d6', '#e4dac0', '#e8d9c4', '#dcc9a8', '#e6d3cb', '#d8d4c4', '#e9dfa8'] },        // lime wash, plain: village, garden and parapet walls (no fallen patch)
   o: { th: 0.5, col: ['#d6d0bc', '#cdc7b2', '#ddd6c0', '#c6c1ae', '#d2c9b0'] },                    // old rubble grown over (moss and ivy are in the texture, so the colours stay near neutral)
   m: { th: 0.3, col: ['#d8d4c6', '#cfcab8', '#e0d9c4', '#c9c6ba'] },                               // old render, grey and mossy
+  v: { th: 0.4, col: ['#ffffff', '#f6f6f0', '#eef0e8', '#f8f4ea'] },   // villa wall: hedge over a stone plinth (the texture carries the colours)
+  u: { th: 0.4, col: ['#ffffff', '#f8f6ee', '#f2f2ea'] },   // the same hedge on a cream plaster plinth
   p: { th: 0.1, col: ['#8a9a86', '#b8b2a0', '#7f8c9a', '#a8654b', '#93928b', '#c9c1a8'] },       // hoarding: faded green, cream, blue-grey, rust, grey, beige
 };
 const LAYER_OF = { s: LAYER.r, q: LAYER.j, k: LAYER.c };   // kinds that borrow a texture layer
@@ -385,7 +387,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
     // solid and breakable walls
     const L0 = r.look;   // a named stretch: drawn as its look says, collided as the record says
     const K = KIND[r.k] || KIND.w, hw = (L0?.th ?? K.th) / 2, base = new THREE.Color(L0?.col || K.col[(rnd01(r.p[0], r.p[1]) * K.col.length) | 0]);
-    const top = new THREE.Color().copy(base).multiplyScalar(1.1), foot = 0.76, LY = LAYER[L0?.ly] || LAYER_OF[r.k] || LAYER[r.k] || LAYER.w, CAP = LAYER.cap;
+    const hedgeTop = r.k === 'v' || r.k === 'u', top = hedgeTop ? new THREE.Color(['#5c8a3c', '#6a9444', '#548038'][(rnd01(r.p[1], r.p[0]) * 3) | 0]) : new THREE.Color().copy(base).multiplyScalar(1.1), foot = 0.76, LY = LAYER[L0?.ly] || LAYER_OF[r.k] || LAYER[r.k] || LAYER.w, CAP = hedgeTop ? LAYER.h : LAYER.cap;   // a hedge wall's top is leaves, not coping
     let sAcc = 0;
     const V = pts.map((q, i) => {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = hh(dx, dz) || 1, nx = -dz / l, nz = dx / l;

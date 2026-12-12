@@ -59,14 +59,14 @@ function mixAt(x, z, y, zone, land) {
     if (land === 'orchard') m = hill > 0.5 ? MIX.orchardHill : MIX.orchard;
     else if (zone === 'favorita') m = MIX.favorita;
     else if (zone === 'lido') m = MIX.lido;
-    else if (zone === 'mondello' || zone === 'valdesi') m = MIX.mondello;
+    else if (zone === 'mondello' || zone === 'valdesi' || zone === 'villini') m = MIX.mondello;
     else if (zone === 'viaLib') m = MIX.viaLib;
     else if (zone === 'avenue') m = MIX.avenue;
     else if (OLD_AV.has(zone)) m = MIX.oldAv;
     else if (CENTRO.has(zone)) m = MIX.centro;
     else if (SUBURB.has(zone)) m = MIX.suburb;
     else m = MIX.rural;
-    if (hill > 0.35 && !(zone === 'favorita' || zone === 'mondello' || zone === 'valdesi' || zone === 'lido' || zone === 'viaLib' || zone === 'avenue')) m = MIX.hill;
+    if (hill > 0.35 && !(zone === 'favorita' || zone === 'mondello' || zone === 'valdesi' || zone === 'villini' || zone === 'lido' || zone === 'viaLib' || zone === 'avenue')) m = MIX.hill;
   }
   // the Conca d'Oro: the low land south and west of the city, in the fields and on the edge of the suburbs, is citrus
   const conca = (z > 1500 || (x < -3200 && z > -2200)) && y < 220 && (zone === 'rural' || zone === 'periph' || zone === 'brancaccio' || zone === 'corsoMille' || zone === 'cep' || land === 'farm');
