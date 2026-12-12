@@ -85,7 +85,17 @@ function buildBelt() {
   return end('Fascia alberata Borgo Nuovo');
 }
 
+// Ospedale Civico, west gate. Mapillary 887271337648381 and 913223438176940 (-577,1413, looking north-west): in front of the pale hospital block stand tall stone pines with dark flat crowns; the game had none.
+// Four of the tile's own pines (species 1, the stone pine) about 6 m apart; the spot is read from the photo's bearing (about 35 m ahead, right of centre), so the exact positions are estimates.
+const CIV_PINES = [[-596, 1397], [-603, 1391], [-590, 1389], [-598, 1382]];
+function buildCivicoPines() {
+  initShared(); const r = RNG(2917); begin();
+  for (const [x, z] of CIV_PINES) wood(1, x, groundY(x, z), z, r() * 6.28, 1.2 + r() * 0.4);
+  return end('Pini del Civico');
+}
+
 export const OUT_PINS_CENTRO = [
+  { name: 'Pini del Civico', x: -596, z: -0 + 1390, radius: 25, skipIds: [], walls: [], build: buildCivicoPines },
   { name: 'Fascia alberata Borgo Nuovo', x: -5790, z: -1425, radius: 120, skipIds: [], walls: [], build: buildBelt },
   { name: 'Pensilina Notarbartolo', x: -1802, z: -1763, radius: 35, skipIds: [], walls: [], build: buildShelter },
   { name: 'Bancarelle del Santuario', x: (STALL_A[0] + STALL_B[0]) / 2, z: (STALL_A[1] + STALL_B[1]) / 2, radius: 40, skipIds: [], walls: [], build: buildStalls },
