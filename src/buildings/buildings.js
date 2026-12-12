@@ -290,6 +290,7 @@ function roofWant(b, area, H0) {
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
 const OLD_PAL = ['#ae6a52', '#b87258', '#a46048', '#cb9a86', '#c48c7a', '#c9a064', '#d0aa70', '#bf9158', '#d6bf84', '#dcc896', '#d2b672', '#dcd1ba', '#d6cbb4', '#bcb09c', '#aea492', '#d0a99c', '#a2745a', '#b5b8a4', '#e4dfd2', '#c29c70', '#8f8474', '#9a8c7c'].map(C);
 const BAND_RAILS = [['rail_s', 3], ['rail_g', .7], ['rail_m', 1]];   // the condo belt (Z.bands): solid parapets, glass, white aluminium; never the old iron lattices
+const RED_RAILS = [['rail_r', 5], ['rail_s', 1.5]];   // the housing estates of Sperone and Brancaccio (Z.redRail): red-brown painted iron over a low kerb, now and then a solid parapet
 const PW_RAILS = [['rail_s', 2.2], ['rail_m', 2], ['rail_x', 2], ['rail_c', 1.6], ['rail_a', 1.6], ['rail_g', .8]];   // balcony rails of the post-war blocks
 const OLD_GROUND = {
   market: [['og_shop', 3], ['g_mk_a', 2.4], ['g_mk_b', 1.6], ['g_mk_c', 1.3], ['g_bottega', 1.2], ['og_door', 1], ['g_portone', .4], ['g_bar', .4], ['og_low', .5]],
@@ -1209,7 +1210,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < 0.35, roofK: 1,
         spec, self: b.split && rast === null ? b : undefined, parts2: b.split && rast === null && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]), rr: q[1] + shift })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
         ov: OV, reach: OV ? 90 : Z.elig && !Z.shed ? (Z.front ?? 15) : OLDZ.has(zone) ? 13 : 0,   // the old-town zones that are not `elig` (a piazza in front of a facade, a pavement the road data does not reach) look 13 m for a street, as the others do
-        sub: !!Z.sub, sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
+        sub: !!Z.sub, estate: !!Z.estate, sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
       if (OV && OV.gl) B.gl = OV.gl;
@@ -1219,7 +1220,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         B.brick = brick; if (brick) B.up = 'pwbw';
         B.pdp = S.pwf.depth[0] + (S.pwf.depth[1] - S.pwf.depth[0]) * hh(cx * 0.53 + 4.1, cz * 0.29 + 8.3);
         B.bands = Z.bands || 0;
-        B.pr = [0, 1, 2].map(k => pick(B.bands ? BAND_RAILS : PW_RAILS, () => hh(cx * (0.9 + k * 0.37) + k, cz * (1.1 + k * 0.23) + 2.9 * k)));
+        B.pr = [0, 1, 2].map(k => pick(B.bands ? (Z.redRail ? RED_RAILS : BAND_RAILS) : PW_RAILS, () => hh(cx * (0.9 + k * 0.37) + k, cz * (1.1 + k * 0.23) + 2.9 * k)));
         B.conc = new THREE.Color(0.78, 0.77, 0.74).lerp(col, 0.15);
       }
       if (old) { B.old = true; B.town = !!Z.town; B.bayK = 0.82 + 0.5 * hh(cx * 0.37, cz * 0.61); B.corn = Math.max(S.corn, 0.28) * (0.8 + 0.7 * hh(cx * 0.9, cz * 1.3)); B.balcP = key === 'res' ? 0.5 : key === 'low' ? 0 : 0.62; B.habH = Z.habH || null; }   // habH: a zone's own balcony habit of plain houses (the hill borgate and Belmonte Mezzagno: a balcony on most upper floors)
@@ -1321,11 +1322,12 @@ const MIX_CACHE = new WeakMap();   // (weak: the old town's houses each have a s
 function groundMix(S, B) {
   if (S.church || S.ind || S.silo || S.ruin || S.noShops) return S.ground;
   const nm = B.sn || '', cl = B.sc || '';
-  const ctx = MARKET_FRONT.test(nm) ? 'market' : MAIN_ST.test(nm) || cl === 'primary' || cl === 'secondary' || cl === 'tertiary' || cl === 'pedestrian' ? 'main' : cl === 'residential' || cl === 'living_street' || cl === 'unclassified' ? 'side' : 'minor';
+  const est = B.estate && S.pwf && cl !== 'primary' && cl !== 'secondary' && !MAIN_ST.test(nm);   // the public housing estates (Z.estate): the blocks show shutters, stair doors and fenced gardens even on a through road, no row of shops
+  const ctx = est ? 'side' : MARKET_FRONT.test(nm) ? 'market' : MAIN_ST.test(nm) || cl === 'primary' || cl === 'secondary' || cl === 'tertiary' || cl === 'pedestrian' ? 'main' : cl === 'residential' || cl === 'living_street' || cl === 'unclassified' ? 'side' : 'minor';
   let m = MIX_CACHE.get(S); if (!m) MIX_CACHE.set(S, m = {});
   if (B.town) return m[ctx + 't'] || (m[ctx + 't'] = TOWN_GROUND[ctx]);
   if (B.old) return m[ctx + 'o'] || (m[ctx + 'o'] = [...S.ground.filter(([l]) => l === 'g_arch').map(([l, w]) => [l, w * .4]), ...OLD_GROUND[ctx]]);
-  if (B.sub) return m[ctx + 's'] || (m[ctx + 's'] = ctx === 'main' || ctx === 'market' ? [...S.ground.map(([l, w]) => [l, w * 0.7]), ...SHOP_EXTRA.main.add.filter(([l]) => l !== 'g_portone'), ['g_sub', 5]]
+  if (B.sub || est) return m[ctx + 's'] || (m[ctx + 's'] = ctx === 'main' || ctx === 'market' ? [...S.ground.map(([l, w]) => [l, w * 0.7]), ...SHOP_EXTRA.main.add.filter(([l]) => l !== 'g_portone'), ['g_sub', 5]]
     : [...S.ground.filter(([l]) => l !== 'g_pilot' || ctx === 'side').map(([l, w]) => [l, w * (ctx === 'side' ? 0.5 : 0.35)]), ['g_sub', ctx === 'side' ? 6 : 7], ['g_bar', ctx === 'side' ? 0.3 : 0.1], ['g_pane', ctx === 'side' ? 0.2 : 0]]);   // the outskirts (zones with `sub`): shutters, stair doors and ground-floor flats under the blocks, the shops on the main streets only
   if (m[ctx]) return m[ctx];
   const E = SHOP_EXTRA[ctx];

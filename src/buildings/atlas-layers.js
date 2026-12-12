@@ -1377,6 +1377,18 @@ SUBG.forEach((fn, i) => layer('g_sub_' + i, fn)); LID.g_sub = 200 + GROUPS.lengt
 // the retail fronts and two shed walls of the west (src/buildings/out-ovest-layers.js), each a group of one so that a wall can name it
 for (const [name, fn] of retailLayers({ T })) { layer(name, fn); const li = LAYERS.length - 1; LID[name] = 200 + GROUPS.length; GROUP_SPAN.push([li, 1]); GROUPS.push(name); }
 
+// The balcony rail of the public housing estates of Sperone and Brancaccio (Mapillary, Via Sperone side streets and Via Hazon, December 2026): dark red-brown painted iron, a top rail, a middle bar
+// and close verticals over a low rendered kerb. Appended last so that no other layer moves; a group of one because layer numbers from 200 up are read as groups.
+layer('rail_r_0', (g, r) => {
+  g.clearRect(0, 0, T, T);
+  g.fillStyle = '#e6e0d2'; g.fillRect(0, 176, T, T - 176); g.fillStyle = '#f1ece0'; g.fillRect(0, 168, T, 10); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, 178, T, 5);
+  g.fillStyle = 'rgba(70,60,50,.1)'; for (let i = 0; i < 4; i++) g.fillRect(r() * T, 186 + r() * 50, 30 + r() * 60, 20);
+  g.fillStyle = '#98432f'; g.fillRect(0, 8, T, 14); g.fillRect(0, 90, T, 9); g.fillRect(0, 160, T, 9);
+  for (let x = 4; x < T; x += 21) g.fillRect(x, 22, 9, 140);
+  g.fillStyle = 'rgba(255,200,170,.18)'; g.fillRect(0, 10, T, 3);
+});
+LID.rail_r = 200 + GROUPS.length; GROUP_SPAN.push([LID.rail_r_0, 1]); GROUPS.push('rail_r');   // a layer of 200 and over is a group (the shader's uGrp, 32 at most): the rail is one of one
+
 
 // one layer drawn on g (a T x T canvas): cleared first, seeded by its place in the atlas
 export function paintLayer(g, i) {
