@@ -263,7 +263,7 @@ const STYLES = {
   ind: { pal: 'pw', bay: 6.0, g0: 99, fh: 4.5, parapet: 0.3, corn: 0.0, nobile: false, up: ['ind_a'], rail: 'rail_a', balc: 'none', pitch: 0.0, ind: true,
     ground: [['ind_a', 4], ['ind_b', 2], ['ind_roll', 1.5]] },
   // retail box of the western outskirts (supermarket, showroom): a glazed front with an entrance and a fascia below a plain wall; the front layer comes from src/city/height-fix-ovest.js
-  ret: { pal: 'pw', bay: 7.0, g0: 4.0, fh: 4.0, parapet: 0.5, corn: 0.0, nobile: false, up: ['blank_v'], rail: 'rail_a', balc: 'none', pitch: 0.0, ind: true, ret: true,
+  ret: { pal: 'pw', bay: 7.0, g0: 4.0, fh: 4.0, parapet: 0.5, corn: 0.0, nobile: false, up: ['ind_pan'], rail: 'rail_a', balc: 'none', pitch: 0.0, ind: true, ret: true,
     ground: [['ret_door', 1]] },
   silo: { pal: 'pw', bay: 4.0, g0: 99, fh: 4.0, parapet: 0.0, corn: 0.0, nobile: false, up: ['silo'], rail: 'rail_a', balc: 'none', pitch: 0.0, silo: true,
     ground: [['silo', 1]] },
@@ -1061,6 +1061,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             if (roadNear(qx, qz).d < (B.ov ? 3 : 1.2)) { kind = 'street'; break; }
           }
         }
+        if (B.ov && window.__ovk) console.log('OVK', B.ov.col, Math.round(mx), Math.round(mz), nx.toFixed(2), nz.toFixed(2), kind, Math.round(len));
         edge({ ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, ux, uz, nx, nz, len, reflexA: crossA < -0.05, reflexB: crossB < -0.05, kind, nTop: nt ? nt.top : null, ownPart: !!(nt && nt.part), ga: stack !== undefined ? stack + 0.3 : groundY(a[0], a[1]), gb: stack !== undefined ? stack + 0.3 : groundY(b[0], b[1]) });
       }
     }
