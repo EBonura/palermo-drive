@@ -22,7 +22,7 @@
 //   insArea         smallest footprint (m2) that may become a housing insula (default 300); front: how far (m) a facade may stand behind a garden strip or lane and still count as a street front
 import { HEIGHT_FIX } from './height-fix-ovest.js';
 import './height-fix-est.js';
-import { ROOF_RC, SLIVERS } from './roof-fix-cannizzaro.js';   // roof colours read off the aerial near Via Arimondi   // more heights, south-east outskirts
+import { ROOF_RC, SLIVERS } from './roof-fix-aerial.js';   // roof colours read off the aerial near Via Arimondi   // more heights, south-east outskirts
 import './height-fix-ind.js';   // northern industrial zone: halls that were drawn as flats
 import { HEIGHT_FORCE } from './height-fix-sud.js';   // heights that override a measured 2.5 m floor (south-east industrial belt)
 

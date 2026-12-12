@@ -20,6 +20,7 @@ import { workersDrawLikePage } from '../workers/probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
 import { KIT_UV } from './clutter-kit.js';
 import { IND_ROOF, indRoof } from './ind-roofs.js';   // saw-tooth and vaulted roofs of a few halls (northern industrial zone)
+import { ROOF_RC } from '../city/roof-fix-aerial.js';   // roofs read off the aerial
 import { roofWant, OLDZ } from '../city/roof-want.js';   // the roof decision, shared with the low ring and the far city
 import { indPitch, indAt } from '../city/ind-zones.js';   // which sheds get a pitched metal roof (red on the aerial, or mapped as gabled)
 import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/buildings/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
@@ -1254,7 +1255,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       }
       // [rooftops] who gets the coppi ring roof: the palazzi and houses of the historic core (most of them), of the 19th c. town round it (about half), and the hill borgate
       if (ROOFS && !S.church && !S.ind && !S.ruin && !Z.beach && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && TILE_KEYS.has(key)) B.tileP = tiledSplit ? 1.01 : CORE_Z.has(zone) ? 0.86 : OLDZ.has(zone) ? 0.45 : Z.town ? 0.6 : key === 'lib' ? 0.7 : key === 'fish' ? 0.3 : (key === 'low' || key === 'res') && area < 600 ? (VILLA_Z[zone] || 0) : 0;   // outside the town: Liberty villini, and the villas of the seaside and the hills (the rest of the periferie keeps its flat terraces)
-      if (ROOFS && !spec && (!B.old || B.town) && !S.church && !S.ind && !S.ruin && !Z.beach && !OLDZ.has(zone) && Math.hypot(cx, cz) > 2000) { const w = roofWant(b, area, H0); if (w) { B.rcRoof = w; B.tileP = w > 0 ? 1.01 : 0; } }   // [roof shapes] outside the old centre the roof follows the orthophoto colour and the baked roof:shape, not chance
+      if (ROOFS && !spec && (!B.old || B.town) && !S.church && !S.ind && !S.ruin && !Z.beach && !OLDZ.has(zone) && (Math.hypot(cx, cz) > 2000 || ROOF_RC[b.id])) { const w = roofWant(b, area, H0); if (w) { B.rcRoof = w; B.tileP = w > 0 ? 1.01 : 0; } }   // [roof shapes] outside the old centre the roof follows the orthophoto colour and the baked roof:shape, not chance
       if (ROOFS && !B.old && (S.pwf || key === 'pal' || key === 'blk' || key === 'pw') && hh(cx * 0.61 + 3.7, cz * 0.43 + 9.1) < 0.45) B.roofRail = B.pr ? B.pr[0] : S.rail;   // [rooftops] a rail on top of the parapet
       if (ROOFS && (B.old || B.tileP) && !S.ind && !S.ruin && !Z.beach) { B.pitchLay = LID.tiles; B.roofColP = coppiTint(THREE, hh(cx * 0.83 + 1.9, cz * 0.47 + 7.7), hh(cx * 0.29, cz * 1.13)); }   // [rooftops] old-town roofs are coppi: terracotta, whatever grey the 2012-13 orthophoto gives them
       let stackY;
