@@ -3908,7 +3908,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
     // b) planes along Via della Liberta and the other grand avenues of the 1960s grid; palms along the seafronts
     const AVENUE = /^(Via|Viale) della Libertà$/, FRONT = /Regina Elena|Lungomare|Foro Italico|Piano di Gallo|Viale Marina|Lido/;
     // Streets whose real canopy closes over the carriageway, read off the Mapillary photos of the faithfulness survey (round 2: po02 and po31 planes and jacaranda, zi08 and zi09 plane rows, su13 pollarded planes, su18 broadleaves, pt10 plane and ficus, pt12 ficus; Viale Campania: Mapillary 2177363602571406, a broadleaf row closing over the parked cars); the same planting is carried along the whole named street, which the photos do not show: [name, tree, scale, spacing in m]
-    const CANOPY = [[/Ruggero Settimo|^Viale Lazio$|Imperatore Federico/, 'plane', 1.55, 11], [/^Viale Michelangelo$/, 'plane_bare', 1.55, 11], [/Ernesto Basile/, 'plane_bare', 1.15, 11], [/Filippo Paruta/, 'tree', 1.55, 10], [/Domenico Costantino/, 'ficus', 1.1, 14], [/Leonardo da Vinci/, 'plane_bare', 1.4, 12], [/^Viale Campania$/, 'plane', 1.3, 12], [/Regione Siciliana/, 'pine', 1.15, 22]];   // (Viale Regione Siciliana: its outer edges here, the strip on the left of its one-way ways below)
+    const CANOPY = [[/Ruggero Settimo|^Viale Lazio$|Imperatore Federico/, 'plane', 1.55, 11], [/^Viale Michelangelo$/, 'plane_bare', 1.55, 11], [/Ernesto Basile/, 'plane_bare', 1.15, 11], [/Filippo Paruta/, 'tree', 1.55, 10], [/Domenico Costantino/, 'ficus', 1.1, 14], [/Leonardo da Vinci/, 'plane_bare', 1.4, 12], [/^Viale Campania$/, 'plane', 1.3, 12], [/Regione Siciliana/, 'pine', 1.15, 22], [/^Via Villagrazia$/, 'pine', 1.1, 13, [-1830, 3060, -1560, 3260]], [/^Corso dei Mille$/, 'tree', 1.5, 12, [1590, 1440, 1830, 1580]]];   // (the two boxed rows: Mapillary 281343220306160, a conifer row on Via Villagrazia west of the Altofonte junction; 4264778606886323, the big broadleaves behind the low wall on the Corso dei Mille east of Brancaccio)   // (Viale Regione Siciliana: its outer edges here, the strip on the left of its one-way ways below)
     for (const r of S.roads) {
       const nm = r.n || '';
       const lib = AVENUE.test(nm), front = FRONT.test(nm) && DRIVE.has(r.k), can = !lib && !front ? CANOPY.find(c => c[0].test(nm)) : null;
@@ -3922,6 +3922,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
         const tx = dx / L, tz = dz / L;
         for (let s = can ? 1 + 5 * hash3(a[0], a[1], i) : RF(1, 6); s < L; s += front ? 13 : lib ? 10.5 : can ? can[3] : 15) {   // (the canopy streets take no number from the flavour generator, so nothing after them moves)
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
+          if (can && can[4] && !(cx > can[4][0] && cx < can[4][2] && cz > can[4][1] && cz < can[4][3])) continue;   // (a row that exists only along one stretch)
           if (can && cz < RS_BARE_Z && /Regione Siciliana/.test(nm)) continue;   // (the north-west stretch of the Viale has a bare verge with guard rail and cut banks, Mapillary 478590503396916, 829547127667255, 200285628423714, 192005336103082, 648528864099006; the pines are east of z -4300)
           if (nearJunction(cx, cz, 7) && !front) continue;
           for (const sg of [1, -1]) {
