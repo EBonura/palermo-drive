@@ -1207,7 +1207,7 @@ function footSteel(st, B, po) {
     quad(B, q[0], q[1], q[2], q[3], nx, 0, nz, col, null, 1); quad(B, q[3], q[2], q[1], q[0], -nx, 0, -nz, col, null, 0.86);
   };
   const rise = r.pr ? Math.max(...r.pr) : 0, end = Math.min(FOOT_END, L / 3), raised = rise >= 2 && L - 2 * end > 6;
-  if (raised && RED_FOOT.has(r.id)) { footRed({ B, quad, fquad, po, L, end, P, bar, ground: rawGround }); return; }   // the passerelle of Viale Regione Siciliana (src/roads/foot-red.js)
+  if (raised && RED_FOOT.has(r.id)) { footRed({ id: r.id, B, quad, fquad, po, L, end, P, bar, ground: rawGround }); return; }   // the passerelle of Viale Regione Siciliana (src/roads/foot-red.js)
   for (const sg of [1, -1]) {
     const o = sg * (po - FOOT_UP / 2), S = s => { const q = P(s); return [q.x + q.nx * o, q.y + FOOT_UP, q.z + q.nz * o, q.nx * sg, q.nz * sg]; };
     // the railing: a post every 2 m, three rails

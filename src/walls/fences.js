@@ -72,6 +72,8 @@ const STYLE = [
   // steel guard rails (kind g): a W-beam, single (slip roads, mapped rails) or double (the main carriageway and the median of the fast roads, src/roads/expressway.js)
   { name: 'wbeam', rail: 1, draw: (g, W, H) => wbeam(g, W, H, 1) },
   { name: 'wbeam2', rail: 1, draw: (g, W, H) => wbeam(g, W, H, 2) },
+  // the black arched railing of the median of Viale Regione Siciliana west (Mapillary 786615065613726, 2668635000108554 and others: posts, a top rail and a low rail, arcs between the posts)
+  { name: 'arc', draw: (g, W, H) => { g.strokeStyle = g.fillStyle = '#26282a'; g.lineWidth = 2.5; for (let x = 0; x < W; x += 32) { g.fillRect(x, 3, 4, H - 3); g.beginPath(); g.moveTo(x + 2, H - 4); g.quadraticCurveTo(x + 18, -H * 0.35, x + 34, H - 4); g.stroke(); g.beginPath(); g.moveTo(x + 2, H * 0.3); g.quadraticCurveTo(x + 18, H * 1.25, x + 34, H * 0.3); g.stroke(); } g.fillRect(0, 3, W, 4); g.fillRect(0, H - 6, W, 4); } },
 ];
 const STYLES = STYLE.length;
 // one galvanised beam: a lit top edge, two dark grooves of the corrugation, a pale lower edge; weathered by rust at the bottom and dust
@@ -375,7 +377,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
     const r = list[li], pts = resample(r.p, stepOf(r));
     if (sliceOver()) yield;
     if (r.k === 'f' || r.k === 'g') {
-      const st = r.k === 'g' ? (r.s >= 3 ? r.s : 3) : r.s || 0, rail = r.k === 'g';   // a guard rail is a W-beam, single unless it says double
+      const st = r.k === 'g' ? (r.s >= 3 ? r.s : 3) : !r.s && r.h === 1.1 && r.p[0] > -2900 && r.p[0] < -2650 && r.p[1] > -1700 && r.p[1] < 1000 ? 5 : r.s || 0, rail = r.k === 'g';   // (5: the black arched railing of the Viale Regione Siciliana median, west)   // a guard rail is a W-beam, single unless it says double
       for (let i = 0; i + 1 < pts.length && (rail ? nRail < MAX_RAILS : nPanels < MAX_PANELS); i++) {
         const a = pts[i], b = pts[i + 1], len = hh(b[0] - a[0], b[1] - a[1]); if (len < 0.6) continue;
         const id = key + ':' + li + ':' + i; if (broken.has(id)) continue;
