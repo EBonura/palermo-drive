@@ -1048,6 +1048,30 @@ function archUnder(st, V, B, a, tone) {
   }
   return [mid - half, mid + half];
 }
+// The Ponte Bailey on Via Guadagna (Mapillary 1142762901267755, 1393613262570983, 155920483317671: two olive-green steel panel trusses along the roadway, a heavy chord at deck level and one at the top, uprights and one diagonal
+// in every 3 m panel; about 2.5 m clear above the deck). Flat bars in the plane of each truss, on the metal buffer (about 100 triangles). Not verified: the exact truss height, the cross girders under the deck.
+function baileyTruss(V, B, cw) {
+  const L = V[V.length - 1].s, np = Math.max(2, Math.round(L / 3.05)), col = new THREE.Color('#566050'), H = 3.0, MID = 1.5, OFF = cw / 2 + SIDEWALK - 0.2;
+  const P = s => { let k = 1; while (k < V.length - 1 && V[k].s < s) k++; const u = V[k - 1], v = V[k], t = Math.max(0, Math.min(1, (s - u.s) / ((v.s - u.s) || 1))); return { x: u.x + (v.x - u.x) * t, z: u.z + (v.z - u.z) * t, y: u.y + (v.y - u.y) * t, nx: v.nx, nz: v.nz }; };
+  for (const sg of [1, -1]) for (const off0 of [OFF, OFF - 0.55]) {   // two planes, 0.55 m apart: the panel's depth
+    const pt = (s, dy) => { const q = P(s); return [q.x + q.nx * sg * off0, q.y + KERB + dy, q.z + q.nz * sg * off0]; }, q0 = P(0), nx = q0.nx * sg, nz = q0.nz * sg;
+    const bar = (sa, ya, sb, yb, w) => fquad(B.metal, pt(sa, ya - w / 2), pt(sb, yb - w / 2), pt(sb, yb + w / 2), pt(sa, ya + w / 2), nx, 0, nz, col, null, 1);
+    const vbar = (s, w, y0, y1) => fquad(B.metal, pt(s - w / 2, y0), pt(s + w / 2, y0), pt(s + w / 2, y1), pt(s - w / 2, y1), nx, 0, nz, col, null, 1);
+    bar(0, 0.25, L, 0.25, 0.5);       // the chord at deck level
+    bar(0, MID, L, MID, 0.16);        // the chord between the two stacked panels
+    bar(0, H, L, H, 0.34);            // the top chord
+    for (let i = 0; i <= np; i++) vbar(Math.min(L - 0.12, Math.max(0.12, L * i / np)), 0.24, 0.4, H);
+    for (let i = 0; i < np; i++) {
+      const a = L * i / np, b = L * (i + 1) / np, m = (a + b) / 2;
+      vbar(m, 0.12, 0.4, MID); vbar(m, 0.12, MID, H - 0.1);
+      if (i % 2) { bar(a, 0.4, b, MID, 0.14); bar(b, MID, a, H - 0.15, 0.14); } else { bar(b, 0.4, a, MID, 0.14); bar(a, MID, b, H - 0.15, 0.14); }
+    }
+  }
+  for (const sg of [1, -1]) {   // the flat top of each truss
+    const t = (s, off) => { const q = P(s); return [q.x + q.nx * sg * off, q.y + KERB + H + 0.17, q.z + q.nz * sg * off]; };
+    fquad(B.metal, t(0, OFF - 0.55), t(L, OFF - 0.55), t(L, OFF), t(0, OFF), 0, 1, 0, col, null, 1);
+  }
+}
 function buildRoadDeck(st) {
   const r = st.rec, p = r.p, n = p.length / 2;
   for (let k = 0; k < n; k++) if (!inTiles(p[2 * k], p[2 * k + 1])) return null;   // (see initStructs)
@@ -1063,6 +1087,7 @@ function buildRoadDeck(st) {
   }
   const parK = [1, -1].map(sg => { const o = []; for (let k = 0; k + 1 < n; k++) o.push(r.md ? parOn(st, k, sg) : true); return o; });
   ribbon(V, { cw, po, B, jersey, metal, tone, u0: h0 * 131, par: (k, sg) => parK[sg > 0 ? 0 : 1][k] });
+  if (r.n === 'Ponte Bailey') baileyTruss(V, B, cw);
   // lane paint: edge lines, and a dashed centre line on two-way decks
   const ln = new THREE.Color('#d9d6cb'), at = (v, off, dy) => [v.x + v.nx * off, v.y + dy, v.z + v.nz * off];
   for (let k = 0; k + 1 < n; k++) {
