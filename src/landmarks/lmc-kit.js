@@ -460,4 +460,6 @@ export function palm(x, y, z, h = 9, o = {}) { PALMS.push(x, y, z, h, o.r || 0);
 // the culling, the shadow and the trunk to bump into of every other tree. h: its height in metres, r: the crown's radius (the slim shape under 2.95 m at 17 m of height, the broad one over), c: a THREE.Color tint
 let TREES = [];
 export function cypress(x, y, z, h = 17, r = 2.6, yaw = 0, c = null) { const k = h / 17; TREES.push(r / k < 2.95 ? 8 : 9, x, y, z, yaw, k, c ? c.r : 1, c ? c.g : 1, c ? c.b : 1); }
+// Any tree of the tile's own species in a landmark (species 0 Aleppo pine, 1 stone pine, 2 holm oak, 3 holm oak b; scale 1 is the tile's tree): same row format as cypress above
+export function wood(sp, x, y, z, yaw = 0, k = 1, c = null) { TREES.push(sp, x, y, z, yaw, k, c ? c.r : 1, c ? c.g : 1, c ? c.b : 1); }
 export function ensureTrunk() { defMat('trunk', 32, 32, [1.2, 1.2], (g, w, h) => { g.fillStyle = '#7a6448'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,30,20,.5)'; for (let y = 0; y < h; y += 5) g.fillRect(0, y, w, 1.5); }); }
