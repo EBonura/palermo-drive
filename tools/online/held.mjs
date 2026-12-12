@@ -38,9 +38,9 @@ try {
 
   // 3. the giver drives off while it is held: no card
   await reset(A, B); await clear(A); await B.page.evaluate(() => window.__p2p.forceBusy(true)); await A.page.evaluate(() => window.__p2p.offer(1)); await has(A, /missioni/);
-  await A.page.evaluate(() => { window.game.car.x += 150; }); await sleep(2500);
+  await A.page.evaluate(() => { window.game.car.x += 300; }); await sleep(2500);   // (an offer reaches 100 m since 1 Dec 2026, and is kept up to 240)
   await B.page.evaluate(() => window.__p2p.forceBusy(false)); await sleep(6000);
-  ok('the giver drove away: no card on Bob', (await card(B)) === null);
+  ok('the giver drove away: no card on Bob', (await card(B)) === null, JSON.stringify([await card(B), await A.page.evaluate(() => [Math.round(window.game.car.x), Math.round(window.game.car.z)]), await B.page.evaluate(() => [Math.round(window.game.car.x), Math.round(window.game.car.z), window.__p2p.peerInfo()])]));
 
   // 4. a real race counts as a mission
   const C = await player(h, { name: 'Carl', relay: await h.newRelay(), x: -2850, z: -1500, extra: 'event=race:regione&auto', size: [900, 500], isolated: true });

@@ -213,7 +213,8 @@ export function createRemotes(env) {
     const pk = (parts ? Object.keys(parts).sort().map(k => k + parts[k]).join() : '') + (vt === 'foot' && look ? '|' + Array.from(look).join() : '');   // parts from the network were cleaned for this vehicle by the caller (garage.partsFromCodes)
     if (r.livery !== liv || r.type !== vt || r.pk !== pk || !r.model) {
       const old = r.model;
-      if (old) { old.root.remove(...old.root.children.filter(c => c === r.tag || (r.bubble && c === r.bubble.sprite))); old.dispose(); r.fadeMats = null; r.seatTex?.dispose(); r.seatTex = null; r.seatFor = null; }
+      // (the old one comes off the street too: a person's and a street vehicle's dispose() only frees them, and the person was left standing where they had got in, for good)
+      if (old) { old.root.remove(...old.root.children.filter(c => c === r.tag || (r.bubble && c === r.bubble.sprite) || c === r.badge)); scene.remove(old.root); old.dispose(); r.fadeMats = null; r.seatTex?.dispose(); r.seatTex = null; r.seatFor = null; }
       r.livery = liv; r.type = vt; r.pk = pk;
       const own = () => vehicle.buildVehicleModel ? vehicle.buildVehicleModel({ type: special ? 'calessino' : vt, livery: special ? ALL_LIVERIES.calessino[0].id : lid, parts: special ? {} : parts || {} }) : vehicle.buildLapa(lid);
       r.model = vt === 'foot' ? personModel(name, look) : special ? streetModel(vt.slice(7), liv) || own() : own();   // a street model this game does not have: the lapa, as for any unknown vehicle

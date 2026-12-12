@@ -61,7 +61,10 @@ html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px
 .mpx-rt { flex: 1; min-width: 0; }
 .mpx-rn { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .mpx-rn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 14px/1.15 var(--pd-cond, system-ui, sans-serif); letter-spacing: .03em; color: #ff6fae; unicode-bidi: isolate; }
-.mpx-rn small { flex: none; font: 500 10.5px/1.2 var(--pd-sans, system-ui, sans-serif); opacity: .6; }
+.mpx-rn b { flex: 0 1 auto; min-width: 2ch; }
+.mpx-rn small { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 10.5px/1.2 var(--pd-sans, system-ui, sans-serif); opacity: .6; }   /* the vehicle's name gives way before the player's does (names were cut to five letters on a phone) */
+html.touch .mpx-go:not(.mpx-sf) { gap: 3px; padding: 0 8px 0 6px; font-size: 10px; letter-spacing: .03em; }   /* a phone: the button was 42% of the row */
+html.touch .mpx-r { gap: 6px; }
 .mpx-rl { margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11px/1.25 var(--pd-sans, system-ui, sans-serif); opacity: .85; }
 .mpx-rl .near { color: #00e1ff; font-weight: 700; }
 .mpx-go { flex: none; display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 8px; border: 0; border-radius: 13px; background: linear-gradient(90deg, #e8559a, #f5a9c9); color: #1a0b12; font: 700 11px/26px var(--pd-cond, system-ui, sans-serif); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
@@ -188,7 +191,16 @@ export function createPanel({ zone, onTalk, onList, onGo, onRetry, onSciarra }) 
   press(talk, e => { e.stopPropagation?.(); talk.blur(); onTalk(); });   // blur: the arrow keys go on driving
   press(cap, e => { if (talk.contains(e.target)) return; onList?.(); });   // the capsule opens the list of everybody online (the talk button keeps its own job)
   list.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });   // the touch UI cancels every touchmove on the document (src/ui/mobile.js): stopped here, the list scrolls under a finger
-  press(list, e => { const f = e.target.closest('.mpx-sf'); if (f) { if (!f.disabled) onSciarra?.(+f.dataset.h); return; } const b = e.target.closest('.mpx-go'); if (b && !b.disabled) onGo?.(+b.dataset.h); }, e => !!e.target.closest('.mpx-go, .mpx-sf'));
+  // The list's own buttons are the one place where a finger acts as it lifts: the list scrolls, and its buttons fill a good part of every row, so a scroll that began on one jumped to that
+  // player (multiplayer review, 12 Dec 2026). A finger that lifts on the button it went down on, having moved less than TAP_PX, is a tap (far looser than a phone's own click, which is why
+  // the press was there); one that moves is the list scrolling. A mouse and the keyboard use click.
+  const TAP_PX = 14; let tapAt = 0, tap = null;
+  const rowDo = t => { const f = t.closest('.mpx-sf'); if (f) { if (!f.disabled) onSciarra?.(+f.dataset.h); return; } const b = t.closest('.mpx-go'); if (b && !b.disabled) onGo?.(+b.dataset.h); };
+  list.addEventListener('pointerdown', e => { const b = e.pointerType !== 'mouse' && !(e.button > 0) && e.target.closest('.mpx-go'); tap = b ? { b, id: e.pointerId, x: e.clientX, y: e.clientY } : null; if (b) e.stopPropagation(); });
+  list.addEventListener('pointermove', e => { if (tap && e.pointerId === tap.id && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > TAP_PX) tap = null; });
+  list.addEventListener('pointercancel', () => { tap = null; });   // the browser took the finger for a scroll
+  list.addEventListener('pointerup', e => { const t = tap; tap = null; if (!t || e.pointerId !== t.id || Math.hypot(e.clientX - t.x, e.clientY - t.y) > TAP_PX) return; e.preventDefault(); e.stopPropagation(); tapAt = performance.now(); rowDo(t.b); });
+  list.addEventListener('click', e => { if (!e.target.closest('.mpx-go')) return; if (performance.now() - tapAt < 800) { e.preventDefault(); return; } rowDo(e.target); });
   const timers = new Set();
   let last = '';
   function set(s) {
