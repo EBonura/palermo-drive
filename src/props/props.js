@@ -12,6 +12,7 @@ import { paintAtlas as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W 
 import { zoneAt, ZONES } from '../city/districts.js';
 import { SUCA_TAGS } from '../progress/suca-tags.js';   // (the SUCA wall tags are collectibles: a shopfront never covers one)
 import { speciesFor, SP } from './species.js';
+import { carriageway, TRUNK_CLEAR } from './tree-road.js';   // the one rule: a trunk keeps its radius + 0.6 m off the drawn carriageway, neighbours' asphalt included
 import { treeGeo } from './treegeo.js';
 import { fadeStep, FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail } from './tree-detail.js';
@@ -1935,6 +1936,11 @@ const PARKED_TAKEN = new Set();
 //     with velocity (vx, vz): 0 nothing, 1 the car was pushed (share of the overlap by mass), 2 it was launched (quiet: raises no police chaos)
 export const parked = { near() { return 0; }, bump() { return 0; }, take() { return false; } };
 
+// Measuring hook (tools: outskirts tree audit): when globalThis.__treeAudit is an array, every tree the tile puts is recorded [tile, model, x, z, scale, rule]; the rule is the line of the placing call.
+function auditTree(tk, model, x, z, s, stack) {
+  const rule = stack.includes('\n') ? stack.split('\n').filter(l => /props\.js/.test(l)).map(l => (l.match(/:(\d+):\d+\)?$/) || [])[1]).filter(Boolean).join('>') : stack;
+  globalThis.__treeAudit.push([tk, model, x, z, s, rule]);
+}
 // ------------------------------------------------------------------ one source of props = one 500 m tile
 // generate() is a generator: it yields now and then so the caller can spread the work over frames (BUD.over()).
 // S describes the tile: ctx, data layers (roads, curbs, asphalt, paving, sand, areas, P = OSM furniture), idx (building index), densities.
@@ -1959,6 +1965,7 @@ function* generate(S, BUD) {
     if (propBlocked(x, z, 1.6, TREE_LIKE.has(model) || model === 'macchia' || model === 'shrub')) return;   // (decided as anywhere else, only not put)
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
     if (park && PARKED_TAKEN.has(slot)) return;
+    if (globalThis.__treeAudit && TREE_LIKE.has(model)) auditTree(S.tk, model, x, z, s, new Error().stack);   // (measuring hook of tools: nothing runs without it)
     if (park) {   // a parked car the lapa knocked somewhere stays there for the session, also when its tile is built again
       const mv = PARKED_MOVED.get(slot), my = mv ? gy(mv.x, mv.z) : NaN;
       if (mv && my === my) { x = mv.x; z = mv.z; y = my; rot = mv.h; }
@@ -1977,6 +1984,7 @@ function* generate(S, BUD) {
     for (let i = 0; i < W.length; i += 9) {
       let model = MODEL[W[i]]; const x = W[i + 1], z = W[i + 3];
       if (model === 'pine' && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) model = 'pine_b';
+      if (globalThis.__treeAudit) auditTree(S.tk, model, x, z, W[i + 5], 'woods');
       const b = (buckets[model] ||= new Map()), cell = CELL_OF[model] || S.cell, key = Math.floor(x / cell) * 4096 + Math.floor(z / cell);
       let e = b.get(key); if (!e) b.set(key, e = { m: [], c: [] });
       e.m.push(x, W[i + 2], z, W[i + 4], W[i + 5]); e.c.push(W[i + 6], W[i + 7], W[i + 8]);
@@ -2203,6 +2211,7 @@ function* generate(S, BUD) {
     for (let d = 0.5; d <= max; d += 0.5) for (let k = 0; k < 12; k++) { const a = k * 0.5236, ca = Math.cos(a), sa = Math.sin(a); if (asphalt(x + ca * d, z + sa * d)) return [d - 0.25, ca, sa]; }
     return [max, 0, 0];
   };
+  const CW = carriageway(S.asphalt, S.asphaltN, S.aoi);
   const treePts = [];   // where the trees stand (the street trees of 13 keep their distance)
   // Tram rails (the tile's and its neighbours', S.tram) are no place for a trunk: Viale Leonardo da Vinci and Via Notarbartolo have the tracks beside the carriageway on ground that is not asphalt, so the asphalt test above let a palm or a plane
   // stand with its trunk between the rails. A trunk keeps RAIL_CLEAR m from the middle of a track (half the gauge, the sleeper ends and the trunk's own radius). The crown may still lean over, as street trees do.
@@ -2237,6 +2246,17 @@ function* generate(S, BUD) {
         const m = need - d + 0.3, nx = x - ax * m, nz = z - az * m;
         if (!(ax || az) || !inBounds(nx, nz) || inB(nx, nz) || asphaltNear(nx, nz, need)[0] < need * 0.95 || (kind !== 'shrub' && nearWall(nx, nz, 1.1)) || occHit(nx, nz, Math.min(r, 1.6) * 0.6)) { if (mr * s > 3) return false; }
         else { x = nx; z = nz; }
+      }
+    }
+    // The shared rule (src/props/tree-road.js), for every tree and the neighbours' roads too: the trunk centre keeps its own radius + 0.6 m off the drawn asphalt. A tree that fails is moved to the kerb side (a step of
+    // half a metre at a time, straight away from the asphalt, as far as 3 m) if the spot is free, else left out. Shrubs and hedges are no trunks.
+    const bt = BASE_R[kind] ?? BASE_R[kk];   // (the palms' own _b models: kk has lost the suffix and is no palm key)
+    if (CW.count && (bt !== undefined || TREE_LIKE.has(kind) || TREE_LIKE.has(kk))) {
+      const tn = Math.min((bt ?? 0.4) * s, 1.5) + TRUNK_CLEAR;
+      if (CW.near(x, z, tn)) {
+        const [ax, az] = CW.away(x, z, tn + 3); let ok = false;
+        if (ax || az) for (let k = 1; k <= 6; k++) { const nx = x + ax * 0.5 * k, nz = z + az * 0.5 * k; if (CW.near(nx, nz, tn)) continue; ok = inBounds(nx, nz) && !road(nx, nz) && !inB(nx, nz) && !nearWall(nx, nz, 1.1) && !occHit(nx, nz, Math.min(r, 1.6) * 0.6); if (ok) { x = nx; z = nz; } break; }
+        if (!ok) return false;
       }
     }
     const tint = C('#ffffff').multiplyScalar(R(0.85, 1.12)); if (tc) tint.multiply(tc);
@@ -4407,6 +4427,7 @@ export function buildProps(ctx) {
       x0, z0, x1, z1, aoi: [x0, z0, x1, z1], inBounds: (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1,
       idx: makeIndex(blds), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/roads/streets.js sideZebrasIter, made with the tile's paint)
+      asphaltN: round.map(o => o.data.streets && o.data.streets.asphalt).filter(Boolean),   // the neighbours' asphalt: a road just over the tile border is not in the tile's own layer
       roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], raised: (st.raised || []).concat(st.median || []), green: (st.green || []).concat(st.verge || []),
       sand: sandRings(d),
       fences: null, fenceIn: d.fences || [], fenceCtx: d, woods: t.woodTrees || null, areas: d.areas || [], den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
