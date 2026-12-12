@@ -15,7 +15,7 @@
 //    harbour side. Commons "Mondello BW 2012-10-09 14-02-10" (the tower square on), "Torre di Mondello 1", "Palermo - Torre della Tonnara di Mondello - 2025-09-07"
 //  - boats: wooden gozzi, white hulls with a red line, blue or yellow strakes, hauled out on the slipway or moored along the quay
 import * as THREE from 'three';
-import { PI, defMat, begin, end, part, rotY, box, bx, cyl, sphere, prism, panel, shell, extrude, rail, mul, tr, frame, groundY, groundRange, pairsOf, centroid, initShared, RNG, noiseDots, streaks } from './lmc-kit.js';
+import { PI, defMat, begin, end, part, rotY, box, bx, cyl, sphere, prism, panel, shell, pyramid, extrude, rail, mul, tr, frame, groundY, groundRange, pairsOf, centroid, initShared, RNG, noiseDots, streaks } from './lmc-kit.js';
 
 // landward edge of the sand [z, x] (from the OSM beach polygon, which is the back of the dry beach)
 const LAND = [[-10020, -3128], [-9980, -3137], [-9940, -3158], [-9900, -3159], [-9860, -3153], [-9820, -3147], [-9780, -3141], [-9740, -3128], [-9700, -3104],
@@ -372,27 +372,14 @@ function buildHarbour() {
     if (y < 0.3) continue;
     gozzo(x, y + 0.2, z, PI / 2 + (rn() - 0.5) * 0.5, 5.4 + rn() * 1.6, HULLS[(rn() * HULLS.length) | 0], { cabin: false });
   }
-  // moored along the quay (from (-3052,-10084) to (-2933,-10147)), stern to the wall
+  // (the moored boats, the boats at anchor and the pontile are in src/landmarks/lmc-out-mondello-harbour.js: pontoons and rows of boats read off the aerial)
   const Dx = 0.884, Dz = -0.468, Nx = 0.468, Nz = 0.884;
-  for (let s = 6; s < 128; s += 3.4 + rn() * 1.4) {
-    const rows = rn() < 0.5 ? 1 : 2;
-    for (let q = 0; q < rows; q++) {
-      const off = 3.8 + q * 6.2 + (rn() - 0.5) * 0.8, x = -3052 + Dx * s + Nx * off, z = -10084 + Dz * s + Nz * off;
-      gozzo(x, -0.1, z, Math.atan2(Nx, Nz) + (rn() - 0.5) * 0.5, 5 + rn() * 2, HULLS[(rn() * HULLS.length) | 0], { cabin: rn() < 0.18 });
-    }
-  }
-  // a few at anchor in the bay and by the mole
-  for (let i = 0; i < 9; i++) gozzo(-2985 + rn() * 70, -0.1, -10060 + rn() * 55, rn() * 2 * PI, 5 + rn() * 2.5, HULLS[(rn() * HULLS.length) | 0], { cabin: rn() < 0.3 });
   // the quay front: blue lamp posts and terracotta pots with oleander, as in the piazza photos
   for (let q = 4, k = 0; q < 132; q += 9, k++) {
     const x = -3052 + Dx * q - Nx * 2.2, z = -10084 + Dz * q - Nz * 2.2, y = groundY(x, z);
     if (k % 2 === 0) lampPost(x, y, z, Math.atan2(-Nx, -Nz));
     else { cyl('mnTerra', 0.5, 0.36, 0.7, 8, { p: [x, y, z], noao: true }); sphere('flat', 0.7, { p: [x, y + 1.1, z], c: '#4f7d3a', seg: 6, noao: true }); sphere('flat', 0.22, { p: [x + 0.3, y + 1.55, z + 0.2], c: '#e07a96', seg: 4, noao: true }); }
   }
-  // the pontile: a plain concrete jetty with a railing, out from the quay
-  const px0 = -3004, pz0 = -10122, dx = 0.44, dz = 0.9, pl = 42, M = mul(tr(px0, 0, pz0), new THREE.Matrix4().makeRotationY(Math.atan2(dx, dz)));
-  bx('marble', M, -1.8, 1.8, 0.2, 0.9, 0, pl, { c: '#bdb8a8', noao: true });
-  for (let z = 2; z < pl; z += 6) for (const sg of [-1, 1]) cyl('mdlStone', 0.22, 0.26, 3.2, 5, { M, p: [sg * 1.6, -2.6, z], noao: true });
   return end('Mondello harbour');
 }
 export const MN_HARBOUR = { name: 'Mondello harbour and tower', x: -3010, z: -10090, radius: 130, skipIds: [], build: buildHarbour };
@@ -406,6 +393,8 @@ export const MN_HARBOUR = { name: 'Mondello harbour and tower', x: -3010, z: -10
 // tower a round grey rubble watchtower with a broken crown on the rock at the end of the promontory.
 // ====================================================================================================
 const QUAY_RING = [-3080.9, -10160.0, -3051.4, -10131.2, -3051.6, -10126.7, -3064.2, -10112.5, -3069.1, -10115.4, -3072.7, -10111.9, -3070.1, -10108.3, -3070.8, -10105.4, -3073.5, -10103.8, -3076.5, -10104.1, -3083.2, -10097.5, -3101.0, -10080.8, -3111.7, -10070.4, -3115.8, -10074.7, -3121.2, -10072.0, -3118.6, -10067.5, -3171.3, -10044.3, -3184.9, -10038.9, -3189.3, -10046.7, -3172.0, -10064.3, -3159.5, -10079.0, -3154.5, -10081.3, -3152.7, -10081.3, -3149.1, -10074.4, -3152.4, -10072.4, -3152.8, -10070.0, -3155.0, -10068.6, -3153.3, -10065.9, -3139.0, -10075.7, -3137.1, -10073.8, -3134.5, -10076.0, -3130.8, -10074.3, -3130.3, -10076.0, -3131.1, -10077.7, -3130.3, -10080.1, -3134.4, -10086.2, -3138.2, -10083.8, -3138.5, -10081.9, -3140.0, -10079.4, -3142.2, -10079.3, -3145.4, -10077.0, -3152.8, -10084.8, -3148.9, -10087.3, -3145.7, -10084.2, -3142.8, -10087.5, -3146.2, -10090.8, -3141.3, -10094.4, -3142.7, -10097.7, -3129.0, -10111.2, -3110.2, -10129.3, -3111.5, -10133.2, -3109.8, -10135.0, -3106.5, -10133.5, -3102.6, -10139.6, -3095.3, -10150.7, -3086.8, -10159.4];
+// roof cells of the harbour front, read off the aerial: 6 m cells from (x0, z0), row by row (z), t terracotta tile, f pale flat, g grey flat, . outside
+const QUAY_CELLS = { x0: -3192, z0: -10164, st: 6, rows: [".........................", ".................tt......", "................tttt.....", "...............tttttt....", "...............tttttfg...", "..............gttttfggg..", ".............tgftttftgg..", "............fttftttftf...", "...........ffttttttf.....", "..........ffftffftff.....", ".........ffttfttttt......", "........tttttttttf.......", "........tttttttff........", ".......tt.ttttff.........", ".....tf...fftff..........", "....ftf.tfff.............", "...ffttttff..............", "..fffffff................", ".ttffff..................", "fttf.....................", ".f.......................", "........................."] };
 const HOTEL_RING = [-2737.2, -10566.5, -2731.7, -10564.6, -2733.6, -10559.7, -2729.7, -10557.8, -2744.0, -10523.2, -2746.9, -10516.4, -2749.0, -10517.6, -2749.5, -10513.2, -2753.7, -10513.3, -2754.2, -10510.9, -2757.1, -10510.4, -2757.6, -10507.1, -2761.3, -10506.8, -2761.9, -10503.9, -2764.6, -10503.7, -2765.0, -10501.1, -2767.7, -10500.8, -2759.8, -10487.0, -2753.4, -10476.4, -2772.2, -10463.7, -2769.6, -10459.7, -2776.5, -10454.5, -2779.4, -10459.1, -2778.6, -10464.3, -2781.2, -10464.7, -2781.7, -10463.1, -2787.7, -10464.5, -2787.4, -10466.4, -2788.2, -10466.5, -2788.7, -10465.2, -2805.9, -10469.1, -2809.6, -10470.0, -2807.5, -10479.0, -2808.9, -10479.3, -2805.8, -10491.8, -2804.0, -10491.2, -2801.2, -10504.1, -2785.0, -10500.9, -2782.5, -10503.2, -2780.8, -10511.4, -2778.5, -10512.6, -2776.5, -10523.1, -2792.0, -10526.3, -2791.2, -10530.0, -2788.4, -10543.9, -2768.7, -10539.9, -2774.3, -10512.7, -2772.0, -10509.7, -2761.3, -10518.3, -2756.9, -10523.0, -2753.4, -10531.7, -2759.9, -10534.5, -2746.3, -10566.3, -2739.7, -10563.6];
 const TOWER_C = [-2736.9, -10640.7];
 const inRing = (pts, x, z) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, zi] = pts[i], [xj, zj] = pts[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
@@ -427,6 +416,18 @@ function defMqMats() {
     g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(0, Y(9.4), w, 0.4 * sy); g.fillStyle = 'rgba(60,40,20,0.35)'; g.fillRect(0, Y(9.0), w, 0.08 * sy);
     streaks(g, w, h, 6, 963, 0.14, 120);
   });
+  defMat('mqPlain', 192, 444, [3, 7.4], (g, w, h) => {   // the plain street houses away from the quay (Mapillary along the harbour road, 2019): a door and a roller shutter or window below, two storeys of small shuttered windows above, no arcades
+    const sx = w / 3, sy = h / 7.4, X = (s) => s * sx, Y = (y) => h - y * sy;
+    g.fillStyle = '#fbf7ee'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 400, 2, 964, ['rgba(120,90,60,0.1)', 'rgba(255,255,255,0.1)']);
+    g.fillStyle = 'rgba(70,55,40,0.3)'; g.fillRect(0, Y(0.7), w, 0.7 * sy);                                                          // the plinth
+    g.fillStyle = '#4a3a2e'; g.fillRect(X(0.3), Y(2.4), 1.0 * sx, 2.3 * sy); g.fillStyle = '#ffffff'; g.fillRect(X(0.22), Y(2.5), 1.16 * sx, 0.1 * sy);   // the door
+    g.fillStyle = '#6f7670'; g.fillRect(X(1.7), Y(2.6), 1.15 * sx, 2.5 * sy); g.fillStyle = 'rgba(30,30,30,0.35)'; for (let y = 0.2; y < 2.6; y += 0.14) g.fillRect(X(1.7), Y(y), 1.15 * sx, 1);   // the roller shutter
+    for (const y0 of [3.35, 5.45]) { g.fillStyle = '#ffffff'; g.fillRect(X(0.62), Y(y0 + 1.7), 1.76 * sx, 1.7 * sy); g.fillStyle = '#4d6b4a'; g.fillRect(X(0.72), Y(y0 + 1.6), 0.7 * sx, 1.5 * sy); g.fillRect(X(1.58), Y(y0 + 1.6), 0.7 * sx, 1.5 * sy);
+      g.fillStyle = 'rgba(20,20,20,0.25)'; for (let y = 0.1; y < 1.5; y += 0.14) { g.fillRect(X(0.72), Y(y0 + y), 0.7 * sx, 1); g.fillRect(X(1.58), Y(y0 + y), 0.7 * sx, 1); } }
+    g.fillStyle = '#2a2a2e'; g.fillRect(X(0.55), Y(3.35), 1.9 * sx, 0.08 * sy); for (let k = 0; k <= 9; k++) g.fillRect(X(0.55 + k * 0.21), Y(3.35), 1.2, 0.7 * sy);   // a small balcony rail on the first floor
+    g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(0, Y(7.4), w, 0.35 * sy);
+    streaks(g, w, h, 8, 965, 0.16, 120);
+  });
   defMat('hoWall', 192, 416, [6, 13], (g, w, h) => {   // the hotel: white plaster, a glazed ground floor and three floors of blue balcony fronts
     const sx = w / 6, sy = h / 13, X = (s) => s * sx, Y = (y) => h - y * sy;
     g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 300, 2, 971, ['rgba(120,110,90,0.08)', 'rgba(255,255,255,0.12)']);
@@ -446,9 +447,19 @@ function defMqMats() {
 const PLASTER = ['#f4efe4', '#f1e2bd', '#f6f2e6', '#f8f5ee', '#e9cf9c', '#efd2bd', '#f3e6c4', '#f5eee0'];   // the harbour front photos (Mapillary 2019, Commons): mostly white and cream, a pale yellow, one ochre, one pale pink, no orange
 function buildQuayRow() {
   defMqMats();
-  const pts = pairsOf(QUAY_RING), gr = groundRange(pts), gy = gr.hi + 0.1, H = 9.4, rn = RNG(981);
+  const pts = pairsOf(QUAY_RING), gr = groundRange(pts), gy = gr.hi + 0.1, H = 7.4, rn = RNG(981);   // 7.4 m: the lidar rasters give 6.2 to 6.7 m (median, 75th percentile) over this footprint
   begin(gy);
   shell('mqWall', pts, [], gy, H, { lo: gr.lo - 1.5, roof: '#9b948a', cc: '#efe5cc' });
+  { // the roofs, in 6 m cells read off the aerial: terracotta hips, pale and grey flats (one grey slab was all there was)
+    const C = QUAY_CELLS, TERRA = ['#b9704f', '#c0643f', '#b5603f', '#c47a52', '#a9573a'], PALE = ['#d9d4c8', '#cfc9bb', '#e0dccf'];
+    C.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) {
+      const k = row[i]; if (k === '.') continue; const cx = C.x0 + (i + 0.5) * C.st, cz = C.z0 + (j + 0.5) * C.st;
+      if (!inRing(pts, cx, cz)) continue;
+      const hg = ((i >> 1) * 7 + (j >> 1) * 13 + (i >> 1) * (j >> 1)) % 5;   // cells in 2 x 2 groups share a colour: one roof, not a chessboard
+      if (k === 't') pyramid('flat', C.st + 0.3, C.st + 0.3, 1.0 + (hg % 3) * 0.25, { p: [cx, gy + H + 0.15, cz], c: TERRA[hg], noao: true });
+      else box('flat', C.st + 0.1, 0.12 + (hg % 3) * 0.12, C.st + 0.1, { p: [cx, gy + H + 0.15, cz], c: k === 'g' ? '#9b968c' : PALE[hg % 3], noao: true });
+    } });
+  }
   for (let i = 0; i < pts.length; i++) {
     const A = pts[i], B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz);
     if (L < 3.2) continue;
@@ -459,7 +470,7 @@ function buildQuayRow() {
       const t0 = k / n, t1 = (k + 1) / n, len = L / n, cx = A[0] + dx * (t0 + t1) / 2, cz = A[1] + dz * (t0 + t1) / 2;
       const col = PLASTER[Math.floor(rn() * PLASTER.length)];
       const atTower = Math.hypot(cx - TOWER_Q[0], cz - TOWER_Q[1]) < 7.5;   // the tower stands here: no house front, no rooftop room (rn() is still drawn so the other houses keep their colours)
-      if (!atTower) panel('mqFacade', len, H, { M: frame(cx + nx * 0.03, gy, cz + nz * 0.03, nx, nz), uvk: [len / 3, 1], c: col, noao: false });
+      if (!atTower) panel(Math.hypot(cx - TOWER_Q[0], cz - TOWER_Q[1]) < 75 ? 'mqFacade' : 'mqPlain', len, H, { M: frame(cx + nx * 0.03, gy, cz + nz * 0.03, nx, nz), uvk: [len / 3, 1], c: col, noao: false });
       if (!atTower && nx * 0.63 + nz * 0.78 > 0.55 && Math.hypot(cx - TOWER_Q[0], cz - TOWER_Q[1]) < 95) {   // the street side of the row near the tower: cafe terraces on the pavement, a white umbrella and a pot of oleander in front of each house (Mapillary 2019: umbrellas, planters and tables in front of every shop along the road)
         const ux = cx + nx * 3.4, uz = cz + nz * 3.4, uy = groundY(ux, uz) + 0.02, px = cx + nx * 1.5 + (dx / L) * 2.6, pz = cz + nz * 1.5 + (dz / L) * 2.6;
         cyl('flat', 0.03, 0.04, 2.5, 4, { p: [ux, uy, uz], c: '#7b7468', noao: true }); cyl('flat', 0.05, 1.6, 0.5, 8, { p: [ux, uy + 2.3, uz], c: '#f3f0e6', noao: true }); cyl('flat', 0.5, 0.5, 0.05, 6, { p: [ux, uy + 0.75, uz + 0.9], c: '#e9e4d6', noao: true });
