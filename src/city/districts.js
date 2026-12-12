@@ -166,7 +166,7 @@ export const ZONES = {
     flA: [[[1, 68], [2, 20], [3, 10], [4, 2]], [[1, 47], [2, 37], [3, 13], [4, 1]], [[1, 40], [2, 39], [3, 9], [4, 2], [7, 1], [8, 10]]] },
   // Sferracavallo: low whitewashed and pastel fishermen's houses around the harbour, flat roofs with a parapet, painted wooden doors.
   // Via Sferracavallo (Street View): 2 to 3 storey yellow-ochre and pale houses with flat roofs and concrete pilotis porches, the odd 8 storey tower.
-  sferra: { plaster: ['#e6dcc4', '#dcc48c', '#e0b4a0', '#d6cfc0', '#e0c890', '#d9a89a', '#d8bc84', '#ece6d8', '#d8a890'], stone: ['#bba07a'], pStone: 0, grime: 0.4, elig: true,
+  sferra: { plaster: ['#f1ebdd', '#d98a58', '#dcb45c', '#e0a08e', '#f4f0e6', '#d8c9a2', '#cf7f5a', '#ece4d2', '#e3a98f']   /* 13 Dec: Mapillary c09/c15/c28 (Via Sferracavallo, Via Torretta): white, orange, salmon and yellow plaster, not beige */, stone: ['#bba07a'], pStone: 0, grime: 0.4, elig: true,
     w: { fish: .3, res: .34, pal: .24, pw: .04, blk: .08 }, fl: [[1, 1], [2, 3], [3, 3], [4, 2.5], [5, 1.5]], fh: 3.0, roof: 0.35,
     gl: [['fis_door', 3], ['fis_win', 3], ['g_garage', 1], ['blank_g', 1]] },
   // Mondello village: Liberty villas, summer houses with deep eaves, pastel and cream plaster, blue trim.

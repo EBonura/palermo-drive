@@ -2344,7 +2344,8 @@ function* generate(S, BUD) {
       const nr = nearRoad(sp[0], sp[1], 14), y = gy(sp[0], sp[1]);
       put('busstop', sp[0], y, sp[1], nr ? Math.atan2(nr.tx, nr.tz) : 0);
       occAdd(sp[0], sp[1], 1);
-      if (nr && (rand() < 0.25 || (sp[0] > -6700 && sp[0] < -6400 && sp[1] > -8300 && sp[1] < -8020 && /Natale/.test(it.n || ''))) && wallClear(sp[0], sp[1], 1.6)) { const rr = Math.atan2(-nr.tz, nr.tx) ; put('shelter', sp[0] + nr.tz * 0.0, y, sp[1], Math.atan2(nr.px - sp[0], nr.pz - sp[1])); occAdd(sp[0], sp[1], 2); }
+      const tnStop = sp[0] > -6700 && sp[0] < -6400 && sp[1] > -8300 && sp[1] < -8020 && /Natale/.test(it.n || '');
+      if (nr && (tnStop || (rand() < 0.25 && wallClear(sp[0], sp[1], 1.6)))) { const rr = Math.atan2(-nr.tz, nr.tx) ; put('shelter', sp[0] + nr.tz * 0.0, y, sp[1], Math.atan2(nr.px - sp[0], nr.pz - sp[1])); occAdd(sp[0], sp[1], 2); }
       continue;
     }
     if (k === 'monument') {
