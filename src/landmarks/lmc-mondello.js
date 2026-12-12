@@ -33,7 +33,7 @@ function shoreFrame(z) {
   return { tx, tz, nx, nz };
 }
 
-function defMats() {
+export function defMats() {
   initShared();
   defMat('mnCabW', 256, 256, [1, 1], paintCabinWalls);
   defMat('mnCabR', 256, 256, [1, 1], paintCabinRoof);
@@ -338,7 +338,7 @@ export const MN_LAMPS = [
 // ====================================================================================================
 // the harbour: tower, slipway boats, moored boats, the pontile
 // ====================================================================================================
-function gozzo(x, y, z, yaw, len, cols, o = {}) {
+export function gozzo(x, y, z, yaw, len, cols, o = {}) {
   // hull in plan: pointed bow at +z; three slices with a sheer line
   const hw = len * 0.19, pl = (w, l0, l1, bow) => [[-w * 0.78, l0], [-w, l0 + (l1 - l0) * 0.32], [-w, l0 + (l1 - l0) * 0.7], [-w * 0.55, l1 - bow * 0.35], [0, l1], [w * 0.55, l1 - bow * 0.35], [w, l0 + (l1 - l0) * 0.7], [w, l0 + (l1 - l0) * 0.32], [w * 0.78, l0]];
   const M = mul(tr(x, y, z), new THREE.Matrix4().makeRotationY(yaw));
@@ -350,7 +350,7 @@ function gozzo(x, y, z, yaw, len, cols, o = {}) {
   bx('mnHull', M, -0.07, 0.07, 0.4, 1.05, L * 0.84, L * 0.9, { c: cols[2], noao: true });                              // raised stem
   if (o.cabin) { bx('mnHull', M, -0.55, 0.55, 0.5, 1.7, -L * 0.2, L * 0.15, { c: '#f1ece0', noao: true }); bx('mnHull', M, -0.6, 0.6, 1.7, 1.78, -L * 0.25, L * 0.2, { c: '#2c61a8', noao: true }); }
 }
-const HULLS = [
+export const HULLS = [
   ['#2c4f94', '#f2eee2', '#c8342c'], ['#8b3a2c', '#f2eee2', '#2c61a8'], ['#2c61a8', '#efe9d6', '#e0b52c'], ['#c8342c', '#f4f0e6', '#2c61a8'],
   ['#2f6f87', '#f0ead8', '#c8342c'], ['#1f3f7a', '#eadfc6', '#d6402e'], ['#a8442c', '#f2eee2', '#e0b52c'],
 ];

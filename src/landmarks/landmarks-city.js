@@ -73,6 +73,7 @@ import { CORALLO_SHORE } from './lmc-corallo.js';   // the limestone shore, rock
 import { OLDTOWN_LANDMARKS } from './lmc-oldtown.js';   // Palazzo Galletti (src/landmarks/lmc-oldtown.js)
 import { OUT_SUD } from './lmc-out-sud.js';   // outskirts, lane sud (src/landmarks/lmc-out-sud.js)
 import { OUT_NORD } from './lmc-out-nord.js';
+import { OUT_NORD_COAST } from './lmc-out-nord-coast.js';
 import { MALL_LANDMARKS } from './lmc-malls.js';   // the shopping centres: Conca d'Oro, Forum Palermo, La Torre (src/landmarks/lmc-malls.js)
 import { OUT_OVEST } from './lmc-out-ovest.js';
 import { OUT_EST } from './lmc-out-est.js';   // the fuel depot at Roccella and the water tower of Brancaccio (src/landmarks/lmc-out-est.js)
@@ -108,6 +109,7 @@ export const CITY_LANDMARKS = [
   ...MALL_LANDMARKS,
   ...OUT_SUD,
   ...OUT_NORD,
+  ...OUT_NORD_COAST,
   ...VB_LANDMARKS,
   ...OUT_OVEST,
   ...OUT_CENTRO_NORD,
