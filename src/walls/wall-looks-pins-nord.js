@@ -31,3 +31,13 @@ const CURVED_RUBBLE = { h: 1.4, th: 0.55, ly: 'k', col: '#cdc4ae', coping: '#8e8
 const WHITE_BOUNDARY = { h: 2.3, th: 0.3, ly: 'n', col: '#f4f1e8', coping: '#e3dfd2' };
 EXTRA.push({ name: 'Mondello resort curved rubble wall', look: CURVED_RUBBLE, line: [-2820.8, -10401.8, -2822.0, -10413.6, -2824.4, -10425.4, -2829.0, -10434.8, -2836.0, -10446.5, -2844.0, -10456.0, -2856.0, -10463.0] });
 EXTRA.push({ name: 'Mondello coast road white boundary wall', look: WHITE_BOUNDARY, line: [-2901.5, -10182.3, -2895.6, -10196.4, -2889.7, -10205.8, -2885.0, -10214.0, -2879.2, -10223.4, -2874.5, -10230.5] });
+
+// Round 8 (13 Dec 2026): boxed looks for mapped lines the game drew as black railing or left out. Addaura (Mapillary c10 1140341016466321 at -998,-8074 and c11 504564814017908 at -794,-8067) and Valdesi (c07
+// 367197164827451 at -2865,-9261): the villa boundaries are plastered white walls of about 1.8 to 2.3 m, some with a white railing on top. Viale Regione Siciliana Nord Ovest (rs1, -6790,-8009): the brown retaining wall is not a mapped
+// line the walls code draws (the tile's 'r' records have no height) and a brown box there landed on the wrong side, so it is left out.
+import { HILLS_AREAS } from './wall-looks-hills.js';
+const VILLA_WHITE = { h: 1.9, th: 0.3, ly: 'n', col: '#f4f1e8', coping: '#e3dfd2', rail: { s: 3, h: 0.45 } };
+HILLS_AREAS.push(
+  { name: 'Addaura c10 and c11: white villa walls', box: [-1010, -8112, -740, -8028], look: VILLA_WHITE, force: 1 },
+  { name: 'Valdesi c07: white boundary walls', box: [-2900, -9300, -2820, -9230], look: VILLA_WHITE, force: 1 },
+);
