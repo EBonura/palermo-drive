@@ -197,7 +197,7 @@ export const ZONES = {
   // Piazza Uditore (Street View): the old borgata is 1 to 2 storey rendered and rubble-stone houses with crumbling plaster; 5 to 6 storey condos rise right behind it.
   uditore: { plaster: ['#ece2c4', '#e4d4b0', '#eee8d8', '#e0c890', '#f0ebdc', '#dcb898', '#d4d0bc', '#e6c4a8', '#e8d68c', '#d8a890'], stone: ['#b8a888', '#a89a80'], pStone: 0.14, grime: 0.4, elig: true, sub: true, mid: true,
     w: { pal: .3, blk: .18, res: .28, pw: .03, fish: .1, n19: .06, lib: .02 }, fl: [[1, 1], [2, 3], [3, 3], [4, 3], [5, 2.5], [6, 1.2]], fh: 3.1, roof: 0.6 },
-  rigano: { plaster: ['#e8dcb8', '#e0d0ae', '#ece4d0', '#e2c898', '#eee8d8', '#dcb898', '#d2ccb8', '#e6c8a4', '#ead890', '#d8ac94'], stone: ['#bba07a'], pStone: 0, grime: 0.35, elig: true, sub: true, mid: true,
+  rigano: { plaster: ['#e8dcb8', '#e0d0ae', '#ece4d0', '#e2c898', '#eee8d8', '#dcb898', '#d2ccb8', '#e6c8a4', '#ead890', '#d8ac94'], stone: ['#bba07a'], pStone: 0, grime: 0.35, elig: true, bands: 0.4, sub: true, mid: true,
     w: { pal: .3, res: .32, blk: .14, pw: .04, fish: .12, n19: .06 }, fl: [[1, 1], [2, 3], [3, 3], [4, 3], [5, 2], [6, 1]], fh: 3.1, roof: 0.8 },
   periph: { plaster: ['#e8dcb8', '#e0d0ae', '#ece4d0', '#e2c898', '#eee8d8', '#dcb898', '#d2ccb8', '#e6c8a4', '#ead890', '#d8ac94', '#bccaa4'], stone: ['#bba07a'], pStone: 0, grime: 0.4, elig: true, sub: true, mid: true,
     w: { pal: .32, res: .34, pw: .06, blk: .14, fish: .1, n19: .04 }, fl: [[1, 1], [2, 3], [3, 3], [4, 2], [5, 1], [6, .4]], fh: 3.2, roof: 0.7,
@@ -270,6 +270,8 @@ const SEEDS_LL = [
   ['belmonte', 38.0485, 13.3911, 1100], ['capaci', 38.1707, 13.2392, 1000],
   // the hill borgate, at their OSM place nodes: Baida, Boccadifalco, Partanna
   ['borgata', 38.1141, 13.2976, 700], ['borgata', 38.1090, 13.3065, 1000], ['borgata', 38.1961, 13.3106, 450],
+  // the 1960s-70s condominium belt outside the Lazio/Belgio grid, each seed set on tall balconied blocks seen in Mapillary: Viale Leonardo da Vinci (Rigano to Uditore), Viale Galilei and Via Giotto, Viale Regione Siciliana at Piazza Zanca, Piazzale del Fante, Via Notarbartolo
+  ['avenue', 38.1263, 13.3190, 240], ['avenue', 38.1270, 13.3230, 260], ['avenue', 38.1270, 13.3259, 240], ['avenue', 38.1299, 13.3344, 260], ['avenue', 38.1245, 13.3287, 230], ['avenue', 38.1486, 13.3420, 130], ['avenue', 38.1333, 13.3486, 120],
   // far corners and the countryside
   ['rural', 38.1650, 13.3520, 1100], // Monte Pellegrino: the sanctuary's low convent, kiosks and huts, never apartment blocks
   ['rural', 38.0750, 13.3050, 3000], ['rural', 38.0750, 13.4050, 3000], ['rural', 38.2200, 13.3900, 3000], ['rural', 38.2200, 13.2900, 3000], ['rural', 38.1700, 13.2800, 1500],
