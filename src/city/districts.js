@@ -338,7 +338,7 @@ const SUNK_T = new Set(['apartments', 'house', 'residential', 'detached', 'semid
 export function applyDistrictHeights(data, zoneFor) {
   if (!data || !data.buildings || DONE.has(data)) return;
   DONE.add(data);
-  for (const b of data.buildings) { const f = HEIGHT_FIX[b.id]; if (f && b.r === undefined) { b.h = f; delete b.dh; } }   // heights read off photos (src/city/height-fix-ovest.js)
+  for (let i = data.buildings.length - 1; i >= 0; i--) { const b = data.buildings[i], f = HEIGHT_FIX[b.id]; if (f && b.r === undefined) { if (f < 1) data.buildings.splice(i, 1); else { b.h = f; delete b.dh; } } }   // heights read off photos (src/city/height-fix-ovest.js); under 1 m means open ground mapped as a building, which is left out
   let dens = null; // lazily: centroid grid of the tile, for the density of calibrated zones
   const density = (cx, cz) => {
     const C = 45;
