@@ -7,6 +7,7 @@
 //    the west and south walls (never seen; plain red), the mural's exact likeness (drawn as a simple grey-scale figure).
 // Looked at and left alone: the Civico and Policlinico pavilions (the generic blocks read right in the street photos), the cemeteries and the Pagliarelli prison (not visible from any street
 // photo), the Brancaccio and Roccella stations (no photo of the building).
+import '../buildings/out-sud-specs.js';   // (colours read off street photos, added to PHOTO_COL)
 import { PI, panel, prism, defMat, frame, groundY, initShared, begin, end, RNG } from './lmc-kit.js';
 
 const FP = [[120.2, 1200.9], [121.4, 1205.2], [118.6, 1206.0], [120.0, 1210.7], [123.5, 1209.7], [128.4, 1208.3], [125.9, 1199.3]];
