@@ -23,7 +23,7 @@ const hash = (a, b = 0, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c
 export const YARD_FAR = 260, BOAT_FAR = 380;   // m: drawn within these (cull loop of props.js)
 
 // ------------------------------------------------------------------ a tiny vertex-colour builder (the one of props.js is private)
-class MB {
+export class MB {
   constructor() { this.p = []; this.c = []; }
   vert(v, col, k) { this.p.push(v[0], v[1], v[2]); this.c.push(col[0] * k, col[1] * k, col[2] * k); }
   tri(col, a, b, c, k = 1) { this.vert(a, col, k); this.vert(b, col, k); this.vert(c, col, k); }
