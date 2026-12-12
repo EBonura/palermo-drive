@@ -12,6 +12,7 @@
 //     Positions of the mole and pontoons are read off the aerial (0.47 m a pixel), so they are good to a few metres. Not verified: the boats (count and colours are generic, a handful of
 //     white, blue, red and wood hulls), the exact windows of the Tonnara (read from two views of its west front; the other fronts repeat them), the parapet height.
 import * as THREE from 'three';
+import { OUT_ADDAURA } from './lmc-out-nord-addaura.js';
 import { makeShore, defMats as shoreMats } from './lmc-corallo.js';
 import { gozzo, HULLS, defMats as boatMats } from './lmc-mondello.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
@@ -122,4 +123,4 @@ const HARBOUR = [
   { name: 'Sferracavallo harbour boats', x: -7510, z: -9335, radius: 110, skipIds: [], build: buildBoats },
 ];
 
-export const OUT_NORD_COAST = [...BARCARELLO_EST, ...HARBOUR];
+export const OUT_NORD_COAST = [...BARCARELLO_EST, ...HARBOUR, ...OUT_ADDAURA];
