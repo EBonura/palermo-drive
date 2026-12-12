@@ -16,7 +16,7 @@
 // close) are built before the rest of the ring, and visiblePending() counts what those tiles and the far city chunks in view still need,
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import { roughShore } from './rough-shore.js';
-import { addCarParks } from './roof-fix-cannizzaro.js';
+import { addCarParks } from './roof-fix-aerial.js';
 import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cypress rows of the big cemeteries (planted through the tile's tree list below)
 import * as THREE from 'three';
 import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld } from '../core/core.js';
@@ -1368,7 +1368,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (d.signage?.asphalt?.length && d.streets) {
           d.streets.asphalt = (d.streets.asphalt || []).concat(d.signage.asphalt);
         }
-        addCarParks(d, t.id);   // tarmac car parks round the Liceo Cannizzaro (src/city/roof-fix-cannizzaro.js)
+        addCarParks(d, t.id);   // tarmac car parks round the Liceo Cannizzaro (src/city/roof-fix-aerial.js)
         t.data = d; stat.fetched++;
         dropTwins(d);   // before anything is built from it
         roughShore(d);   // the Costa Sud's beach and park polygons become dry ground (src/city/rough-shore.js)
