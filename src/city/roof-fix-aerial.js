@@ -3,6 +3,8 @@
 // (applied with the height fixes in applyDistrictHeights, src/city/districts.js). 'tile' = warm terracotta, 'flat' = grey or white terrace. Taken from the mean colour of the pixels well inside each footprint.
 // Slivers: footprints under 1.6 m wide (mean width 2 A / perimeter) and over 6 m tall round the school, which stood as paper-thin walls between the blocks in the overhead view.
 // None has a twin of its own height, so they are not duplicates, only strips of party wall or gaps mapped as buildings; they carry a lidar roof, so HEIGHT_FIX cannot remove them: districts.js drops these ids.
+import { REPLACE } from './block-splits.js';   // OSM blocks that are really rows of houses, split into pieces (src/city/block-splits.js)
+export { REPLACE };
 export const SLIVERS = new Set(['w278476161', 'w278477117', 'w278801125', 'w278476594', 'w278803350', 'w278802350', 'w278801221']);
 
 export const ROOF_RC = {
@@ -48,9 +50,15 @@ for (const e of AERIAL.split(' ')) {
   if (c !== 't') ROOF_FLAT.add(id);
   if ('xyzw'.includes(k)) ROOF_RIB[id] = ['vault', c === k ? 'long' : 'short', 5, 1.0];
 }
+for (const [id, ps] of Object.entries(REPLACE)) ps.forEach((q, i) => { const pid = id + '.' + i; ROOF_RC[pid] = q[3] === 't' ? CODE.t : q[3]; if (q[3] !== 't') ROOF_FLAT.add(pid); });
 
 // Car parks the aerial shows as tarmac with parked cars (and some trees at the edges) inside the blocks round the school; the map data leaves them bare ground, which the game paints as bleached sand.
 // They join the street layer as asphalt when their tile loads (src/city/world.js), as signage.asphalt does. Corners read off the Esri aerial, x east, z south, metres from the Quattro Canti.
+// The paved quay along the road and the paved east mole of the Mondello harbour, read off the aerial (pixels of a 1600 x 900 view centred on (-2985, -10105), 0.2225 m a pixel)
+const MQ = [[1020, 262], [930, 275], [850, 300], [780, 318], [715, 330], [690, 345], [660, 395], [600, 445], [540, 495], [470, 545], [435, 575], [430, 610], [380, 640], [340, 650],
+  [335, 625], [400, 590], [470, 520], [560, 445], [640, 380], [700, 325], [790, 285], [900, 262]];
+const MM = [[1040, 262], [1110, 250], [1180, 215], [1260, 235], [1300, 265], [1325, 300], [1290, 350], [1240, 410], [1200, 470], [1215, 560], [1230, 600], [1170, 610], [1150, 560], [1105, 455], [1060, 350]];
+const MONDELLO_PAVING = [MQ, MM].map(poly => poly.flatMap(([px, py]) => [Math.round((-2985 + (px - 800) * 0.2225) * 10) / 10, Math.round((-10105 + (py - 450) * 0.2225) * 10) / 10]));
 export const CAR_PARKS = [
   [-796, -2431, -750, -2431, -749, -2382, -796, -2384],   // behind the Liceo Cannizzaro, between Via Arimondi and the white block
   [-680, -2701, -641, -2701, -641, -2658, -680, -2658],   // the lot north of Via Pindemonte
@@ -63,6 +71,10 @@ export const CAR_PARKS = [
 const tileOf = (x, z) => Math.floor(x / 500) + '_' + Math.floor(z / 500);
 export function addCarParks(d, id) {
   if (!d.streets) return;
+  for (const p of MONDELLO_PAVING) {   // a polygon goes into every tile it touches
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
+    for (let ti = Math.floor(x0 / 500); ti <= Math.floor(x1 / 500); ti++) for (let tj = Math.floor(z0 / 500); tj <= Math.floor(z1 / 500); tj++) if (ti + '_' + tj === id) (d.streets.paving = d.streets.paving || []).push([p]);
+  }
   for (const p of CAR_PARKS) {
     let x = 0, z = 0; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; }
     if (tileOf(x / (p.length / 2), z / (p.length / 2)) === id) (d.streets.asphalt = d.streets.asphalt || []).push([p]);
