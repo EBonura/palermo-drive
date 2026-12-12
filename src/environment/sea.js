@@ -12,6 +12,7 @@
 // overlay offers Riprova (Enter) or Menu (window event 'pd-quit-to-title', cancelable: the shell calls preventDefault()
 // to say it took care of it, else the page reloads). A window event 'pd-drowned' ({ x, z }) tells missions to fail the run.
 import * as THREE from 'three';
+import { WATER_HOLES } from '../city/port-yard.js';
 const SEA_VCOLOR4 = !THREE.ShaderChunk.color_pars_vertex.includes('vec3 vColor');
 import { pairs, rng } from '../core/core.js';
 import { li, T } from '../core/lang.js';   // the game over card is written in the language shown, one at a time (src/core/lang.js)
@@ -114,6 +115,7 @@ function* rasterLandIter(box, k, src, outLand, sliced = false) {
     else if (it.k === 1) { g.beginPath(); path(it.p); g.closePath(); g.fill(); }
     else { g.lineWidth = it.w; g.beginPath(); path(it.p); g.stroke(); }
   }
+  g.fillStyle = '#000'; for (const r of WATER_HOLES) { g.beginPath(); path(r); g.closePath(); g.fill(); }   // flooded dry docks (src/city/port-yard.js)
   if (sliced) yield;
   const px = g.getImageData(0, 0, w, h).data, land = outLand && outLand.length >= w * h ? outLand : new Uint8Array(w * h);
   if (sliced) yield;
