@@ -32,6 +32,7 @@ import { parkingBayFits, parkingBays, parkingFit, parkingLotBaysIter } from '../
 import { AMAT_STREETS } from '../signage/amat-streets.js';   // the streets the AMAT zone orders make paid: procedural blue goes on these only
 import { reservedCorridors, carIntersectsReservedCorridors } from '../signage/reserved-lanes.js';
 import { assetUrl } from '../core/asset-url.js';
+import { fuelSet, fuelMeshes } from './fuel-props.js';   // the petrol stations of the fuel points (one merged mesh per tile)
 import { yardSet, yardMeshes } from './yard-props.js';   // the lorries, containers and pallets of the industrial yards, and the boats of the Arenella and Acquasanta berths (instanced)
 
 const signageParams = new URLSearchParams(location.search);
@@ -2262,6 +2263,9 @@ function* generate(S, BUD) {
       res.sigs.push({ coll: colls[colls.length - 1], site, g: leg.g }); stats.signals = (stats.signals || 0) + 1;
     }
   }
+  // petrol stations, before the furniture loop so the canopy and the kiosk take their room first (src/props/fuel-props.js)
+  res.fu = yield* fuelSet({ S, inB, nearWall, nearRoad, occHit, occAdd, gy, inBounds }, osm, BUD.over);
+  if (res.fu) stats.fuel_stations = res.fu.n;
   for (const it of osm) {
     if (BUD.over()) yield;
     const k = it.k;
@@ -4329,6 +4333,7 @@ function* instantiate(res, parent, BUD) {
     res.smk.geo.computeBoundingSphere(); m.boundingSphere = res.smk.geo.boundingSphere; m.userData.kind = 'supermarkets'; m.userData.maxd = 700 * PFAR; m.userData.lampPts = res.smk.lamps; m.userData.fronts = res.smk.fronts;   // (fronts: x, y, z, nx, nz, chain of each store, for tools)
     parent.add(m); meshes.push(m); geos.push(res.smk.geo); tris += res.smk.geo.attributes.position.count / 3;
   }
+  if (res.fu) { const f = fuelMeshes(res.fu, parent, MATS.std); meshes.push(...f.meshes); geos.push(...f.geos); tris += f.tris; }
   if (res.yd) { const y = yardMeshes(res.yd, parent, MATS.std); meshes.push(...y.meshes); geos.push(...y.geos); tris += y.tris; }   // the yard (one mesh) and the boats (instanced), culled by distance like the cells
   if (res.rails) {
     const a = new THREE.Mesh(res.rails.posts, MATS.dbl); a.matrixAutoUpdate = false; a.castShadow = true; a.receiveShadow = true; parent.add(a);
