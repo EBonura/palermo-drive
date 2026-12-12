@@ -1680,6 +1680,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       // both down: their last hit was already on its way when mine landed, so each game has its own player on the ground when the other's KO comes. Each used to count a loss
       // and nobody a win (two real games, 12 Dec 2026); it is a draw, on nobody's record
       if (b[1] === 0 && S.duel.over === 'them') { if (!S.pvpDraw) { S.pvpDraw = true; if (S.phase === 'end' && S.endEl) { pvpAdd(false, -1); S.endEl.remove(); S.endEl = null; finishPvp(false, false); } } return true; }
+      if (b[1] === 3) return pvpLost();   // they stayed while I was away (src/online/sciarra-net.js): theirs
+      if (S.duel.over) return true;   // already over here (their KO for a fight I won because they were away)
       S.pvpWhy = b[1]; return pvpWon();
     }
     return false;
@@ -1694,6 +1696,15 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   // the other player left the game or went out of reach: it counts as a win, they run
   function pvpGone() { if (!S?.pvp) return false; S.pvpWhy = 2; if (S.phase === 'intro') { S.duel.over = 'you'; close(); return true; } return pvpWon(); }
+  // I was away in the middle: the game paused, the page in the background, the connection gone. The one who stayed has the win (pvpGone on their side), so it is a loss here.
+  // It was "not valid" for the one who stayed, 15 s later, and a win for the one who paused (three real games, 12 Dec 2026): a pause was a way out of a fight going badly
+  function pvpLost() {
+    if (!S?.pvp || S.duel.over) return false;
+    S.duel.over = 'them'; S.queue.length = 0;
+    if (S.phase === 'intro') { close(); return true; }
+    if (!S.cur && S.phase === 'fight') ko('them', null);   // mid-move: done() ends it
+    return true;
+  }
   // the other game sent something no honest game can (pvpIn): the fight stops here and counts for nobody's record (the owner, 11 Dec 2026). Their side is told I left
   function pvpVoid(why) {
     if (!S?.pvp || S.duel.over) return false;
@@ -2075,7 +2086,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     pub, watchPlayers: list => { watching = list; }, watchDebug: () => watch.debug(), helpSlap, helpIn, helpOut: fn => { helpSend = fn; }, watchNear: () => (!S ? watch.near(car.x, car.z) : null), watchBeside: () => (car.onFoot && !S ? watch.beside(car.x, car.z) : null),
     start, close,
     active: () => !!S,
-    findRing, pvpIn, pvpGone, pvpWith: () => S?.pvp?.handle ?? null, busy: () => !!(S || pending || G), heat, maybeFight, runway: () => G && { phase: G.phase, t: +G.t.toFixed(2), x: G.c?.x, z: G.c?.z, need: G.need, hits: G.hits, fermo: G.fermo || 0 }, join: () => S && join(),
+    findRing, pvpIn, pvpGone, pvpLost, pvpWith: () => S?.pvp?.handle ?? null, busy: () => !!(S || pending || G), heat, maybeFight, runway: () => G && { phase: G.phase, t: +G.t.toFixed(2), x: G.c?.x, z: G.c?.z, need: G.need, hits: G.hits, fermo: G.fermo || 0 }, join: () => S && join(),
     debug: () => S && { fan: S.fanDbg, blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length, swept: S.swept, wind: S.wind && { v: +S.wind.v.toFixed(3), held: S.wind.held, taps: S.wind.taps, top: +S.wind.top.toFixed(3) }, home: !!S.home },
     downed: () => downed.length, downedInfo: () => downed.map(o => ({ id: o.id, x: o.x, z: o.z, roll: o.c?.roll, st: o.c?.state, cx: o.c?.x, stars: o.stars.map(f => [f.t.toFixed(1), f.life, fx.includes(f)]) })),
     choose,

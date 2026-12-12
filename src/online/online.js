@@ -148,6 +148,7 @@ export function createOnline(env) {
   const bump = createBump({ send: (id, bytes) => direct(id, bytes), crunch: k => sfx('crunch', k), feel: k => vehicle.camFx({ trauma: 0.3 + 0.6 * k, kick: 0.3 + 0.7 * k, hop: 0.4 + 1.4 * k }), hit: id => autoList(id, true) });
   // everything about the others goes when the link does: a car on the street whose player the relay can no longer vouch for is a ghost
   function forgetAll() {
+    sciarra?.dropped();   // my own connection went in the middle of a Sciarra with a player: they see me gone and have the win, so it is a loss here (it counted as their leaving: a win on both sides)
     panel.clear(); wheel.close();
     for (const p of others.values()) if (p.shown) rm.remove(p.handle);
     others.clear(); myOffer = null; incoming = null; closeCard(); note(null);

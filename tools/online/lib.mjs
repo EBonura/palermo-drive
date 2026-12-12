@@ -24,7 +24,7 @@ export async function start({ root = arg('root'), headless = 'new', extraArgs = 
   const newRelay = async (o = {}) => { if (given) return given; const r = await startRelaySim({ perAddress: 1000, ...sim, ...o }); more.push(r); return r.url; };
   return { server, port, browser, relay, relayUrl, newRelay, close: async () => { await browser.close().catch(() => {}); server.close(); if (relay) await relay.close(); for (const r of more) await r.close(); } };
 }
-// one player: a page at the map point (x, z) heading th, named name, all on the run's relay
+// one player: a page at the map point (x, z) heading th, named name, all on the run's relay. No cloud save unless extra says cloud=...: its address is the relay's, and the simulator has no /save (every page logged a CORS error)
 export async function player(h, { name, x, z, th = 0, extra = '', size = [480, 270], cpu = 1, phone = false, p2p = 'p2p', isolated = false, relay = h.relayUrl }) {
   // a window of its own, so that every player is a visible page and keeps running at full rate (background tabs are throttled)
   // isolated: a browser context of its own too (its own storage, as a second person's browser has), so one player's saved wallet and settings never reach another
@@ -37,7 +37,7 @@ export async function player(h, { name, x, z, th = 0, extra = '', size = [480, 2
   const cdp = await page.createCDPSession();
   if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200))); page.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 160)); });
-  await page.goto(`http://127.0.0.1:${h.port}/?help=0&play&debug&${p2p}&name=${name}&relay=${encodeURIComponent(relay)}${/cash=/.test(extra) ? '' : '&cash=0'}${phone ? '&touch' : ''}${extra ? '&' + extra : ''}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`http://127.0.0.1:${h.port}/?help=0&play&debug&${p2p}&name=${name}&relay=${encodeURIComponent(relay)}${/cash=/.test(extra) ? '' : '&cash=0'}${/cloud=/.test(extra) ? '' : '&cloud=off'}${phone ? '&touch' : ''}${extra ? '&' + extra : ''}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(want => window.game && (!want || window.__p2p) && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 }, /(^|&)p2p/.test(p2p));
   await page.evaluate(([x, z, th]) => { const c = window.game.car; c.x = x; c.z = z; c.th = th; c.vx = c.vz = 0; }, [x, z, th]);
   console.log('  player', name, 'ready');

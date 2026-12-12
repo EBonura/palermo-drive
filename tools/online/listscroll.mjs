@@ -10,12 +10,12 @@ try {
   const bytes = Array.from(rosterBytes(ROWS + 1, Array.from({ length: ROWS }, (_, i) => ({ handle: 100 + i, x: -9000 + (i % 40) * 450, z: -9000 + Math.floor(i / 40) * 900, name: 'Giocatore' + i })), ROWS > 40));
   await A.page.evaluate(b => window.__p2p.inject([Uint8Array.from(b)]), bytes);
   await A.page.evaluate(() => document.querySelector('.mpx-cap').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))); await sleep(900);
-  const m = await A.page.evaluate(() => { const l = document.querySelector('.mpx-list'), b = l.getBoundingClientRect(); return { rows: l.children.length, ch: l.clientHeight, sh: l.scrollHeight, x: b.x + b.width / 2, y: b.y + b.height / 2, top: l.scrollTop, touch: document.documentElement.classList.contains('touch') }; });
+  const m = await A.page.evaluate(() => { const l = document.querySelector('.mpx-list'), b = l.getBoundingClientRect(); return { rows: l.children.length, ch: l.clientHeight, sh: l.scrollHeight, x: b.x + b.width * 0.22, y: b.y + b.height / 2, top: l.scrollTop, touch: document.documentElement.classList.contains('touch') }; });
   console.log('   list', JSON.stringify(m));
   ok('the list overflows (rows > what fits)', m.sh > m.ch + 20 && m.rows > 10);
   ok('the touch UI is on', m.touch);
   await A.page.screenshot({ path: `${out}/listscroll-1-open.png` });
-  // a finger drag upward inside the list, in small steps
+  // a finger drag upward inside the list, in small steps, starting on a row's name: a press on its button acts at once (Raggiungi), it does not scroll
   const { x, y } = m, ts = A.page.touchscreen;
   await ts.touchStart(x, y + 60); for (let i = 1; i <= 12; i++) { await ts.touchMove(x, y + 60 - i * 12); await sleep(16); } await ts.touchEnd(); await sleep(600);
   const top = await A.page.evaluate(() => document.querySelector('.mpx-list').scrollTop);
