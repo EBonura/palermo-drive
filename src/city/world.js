@@ -16,6 +16,7 @@
 // close) are built before the rest of the ring, and visiblePending() counts what those tiles and the far city chunks in view still need,
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import { roughShore } from './rough-shore.js';
+import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cypress rows of the big cemeteries (planted through the tile's tree list below)
 import * as THREE from 'three';
 import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
@@ -41,7 +42,7 @@ import { pitchGround, pitchDepth, pitchCentre } from '../stadium/stadium-ground.
 const STADIUM_APRON = 175;   // metres from the centre of the pitch: the bowl and the asphalt apron round it (src/props/props.js keeps the lot scrub and weeds off the same circle)
 import { dumpGround, dumpSurf } from '../events/discarica-ground.js';   // the pit and the pad of the landfill mission (src/events/discarica.js)
 import { raveGround, raveSurf, raveWood, raveWoodTile } from '../events/rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/events/rave.js)
-import { treeCleared } from '../props/tree-clear.js';
+import { treeCleared, treeClearedBase } from '../props/tree-clear.js';
 import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, disposeQuayMeshes } from './quays.js';   // the harbour's quays (board item n10)
 import { inLane } from '../roads/bridges.js';   // the lane of a deck at street level: fences stand clear of it
 import { buildCanopies } from '../buildings/canopies.js';
@@ -131,7 +132,7 @@ const C = {
   sand: new THREE.Color('#cdbb92'), plain: new THREE.Color('#9d9770'), grove: new THREE.Color('#8f8c5e'), scrub: new THREE.Color('#8d8458'),   // dry open ground: khaki, straw and olive, duller and darker than the sand it was (board item n5, outskirts round); only the irrigated greens below stay green
   rock: new THREE.Color('#c4b69e'), rockLo: new THREE.Color('#a69880'), shoulder: new THREE.Color('#8b8676'), cut: new THREE.Color('#8a7458'), urban: new THREE.Color('#9c968a'), garden: new THREE.Color('#76854c'), forest: new THREE.Color('#44603a'), green: new THREE.Color('#7a7a4a'),
   beach: new THREE.Color('#e4dbc2'), shore: new THREE.Color('#9d978a'), dry: new THREE.Color('#b5a26a'),
-  farm: new THREE.Color('#b19b5d'), orchard: new THREE.Color('#78854c'), olive: new THREE.Color('#939a66'), cemetery: new THREE.Color('#98987a'), rail: new THREE.Color('#8c877c'),
+  farm: new THREE.Color('#b19b5d'), orchard: new THREE.Color('#78854c'), olive: new THREE.Color('#939a66'), cemetery: new THREE.Color('#aaa68c'), rail: new THREE.Color('#8c877c'),
   dirt: new THREE.Color('#a8967a'), pitch: new THREE.Color('#6d9b4f'), pave: new THREE.Color('#d9d2c2'), yard: new THREE.Color('#c4c0b4'),
 };
 // OSM land cover (tools/tiles.py areas[].k) that tints the terrain: colour, strength and priority (first match wins, lower = stronger claim)
@@ -1277,7 +1278,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
       return { pts, x0, z0, x1, z1, p: a.k === 'forest' ? 0.72 : Math.min(x1 - x0, z1 - z0) > 400 && !TOWN_PARKS.has(t.i + '_' + t.j) ? 0.36 : 0 }; // only a really big park (the Favorita) is a wood; the town parks (Foro Italico, the villas) get their trees from src/props/props.js, by species (n4)
     });
-    if (!areas.length) return null;
+    const cemOn = cemTile(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T);   // one of the big cemeteries reaches into this tile
+    if (!areas.length && !cemOn) return null;
     // building footprints (bbox grid), so no tree grows through a house
     const BC = 30, bg = new Map();
     for (const b of d.buildings) {
@@ -1328,7 +1330,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (sliceOver()) yield;
       }
     }
-    if (!nTrees()) return null;
+    if (!nTrees() && !cemOn) return null;
     // The woods are drawn by the props job of the tile (src/props/props.js), with the species shapes and the three levels every other tree has: this only decides where they stand.
     // t.woodTrees: nine numbers a tree: species (0 Aleppo pine, 1 stone pine, 2 holm oak, 3 holm oak b, 4 to 7 the palms, 8 and 9 the cypress slim and broad), x, y, z, yaw, scale, tint r, g, b
     const out = [], dq = new THREE.Quaternion(), dp = new THREE.Vector3(), ds = new THREE.Vector3();
@@ -1339,6 +1341,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (sliceOver()) yield;
       }
     }
+    if (cemOn) out.push(...cemCypresses(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, (x, z) => maskAt(x, z, 'hard') === true || inBld(x, z) || treeClearedBase(x, z) || propBlocked(x, z, 1.6, true)));   // the cypress rows of the cemeteries (src/props/cemetery-props.js)
     t.woodTrees = Float32Array.from(out);
     return null;
   }
