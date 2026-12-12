@@ -16,6 +16,7 @@
 //   ruin            chance a small building is a bombed shell / rubble lot instead
 //   town            true: a town of its own (Villabate): the old-town facade machinery of buildings.js with the zone's palette and its own ground floors (TOWN_GROUND); docs/faithfulness/towns.md
 //   insArea         smallest footprint (m2) that may become a housing insula (default 300); front: how far (m) a facade may stand behind a garden strip or lane and still count as a street front
+import { HEIGHT_FIX } from './height-fix-ovest.js';
 
 const K = Math.cos(38.11572 * Math.PI / 180) * 111320; // same local projection as core.js (origin Quattro Canti)
 const proj = (la, lo) => [(lo - 13.36126) * K, -(la - 38.11572) * 110540];
@@ -335,6 +336,7 @@ const SUNK_T = new Set(['apartments', 'house', 'residential', 'detached', 'semid
 export function applyDistrictHeights(data, zoneFor) {
   if (!data || !data.buildings || DONE.has(data)) return;
   DONE.add(data);
+  for (const b of data.buildings) { const f = HEIGHT_FIX[b.id]; if (f && b.r === undefined) { b.h = f; delete b.dh; } }   // heights read off photos (src/city/height-fix-ovest.js)
   let dens = null; // lazily: centroid grid of the tile, for the density of calibrated zones
   const density = (cx, cz) => {
     const C = 45;

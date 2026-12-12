@@ -72,6 +72,7 @@ import { BELLEVUE } from './lmc-bellevue.js';   // the hotel on the cliff above 
 import { CORALLO_SHORE } from './lmc-corallo.js';   // the limestone shore, rocks and headland scrub round the Baia del Corallo and Punta di Barcarello (src/landmarks/lmc-corallo.js)
 import { OLDTOWN_LANDMARKS } from './lmc-oldtown.js';   // Palazzo Galletti (src/landmarks/lmc-oldtown.js)
 import { MALL_LANDMARKS } from './lmc-malls.js';   // the shopping centres: Conca d'Oro, Forum Palermo, La Torre (src/landmarks/lmc-malls.js)
+import { OUT_OVEST } from './lmc-out-ovest.js';
 import { VB_LANDMARKS } from './lmc-villa-boccadifalco.js';   // the Ospedale Villa Sofia and the Boccadifalco airfield (src/landmarks/lmc-villa-boccadifalco.js)
 
 export const CITY_LANDMARKS = [
@@ -102,6 +103,7 @@ export const CITY_LANDMARKS = [
   ...VENUE_LANDMARKS,
   ...MALL_LANDMARKS,
   ...VB_LANDMARKS,
+  ...OUT_OVEST,
   ...OLDTOWN_LANDMARKS,
   ...PIAZZE_LANDMARKS,
   ...BUST_LANDMARKS,
