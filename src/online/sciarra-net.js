@@ -77,7 +77,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     if (!yes) { to(o.from, [PVP.NO, o.id, NO_NO]); incoming = null; const p = others.get(o.from); if (p) p.sciarraMute = performance.now() + MUTE_MS; return; }
     if (!free()) { to(o.from, [PVP.NO, o.id, NO_BUSY]); incoming = null; return; }
     if (!car.onFoot) getOut?.();   // out of the vehicle now: a yes from somebody who then cannot get out (a call ringing, in the air, on the sea, no room beside the vehicle) left the other alone in the ring
-    if (!car.onFoot) { to(o.from, [PVP.NO, o.id, NO_BUSY]); incoming = null; toast(tr('Uara un pua scìnniri', 'You can’t get out right now'), '', true); return; }   // DRAFT line
+    if (!car.onFoot) { to(o.from, [PVP.NO, o.id, NO_BUSY]); incoming = null; toast(tr('Uara un si pò scìnniri', 'You can’t get out right now'), '', true); return; }   // DRAFT line
     const [w, l] = rec();
     myLook(o.from);   // before the yes, so it is there when their ring opens
     if (!to(o.from, [PVP.ACC, o.id, myPac(), w, l, mySpeed()])) { incoming = null; toast(tr(`${o.name} un c’è cchiù`, `${o.name} is gone`), '', true); return; }
@@ -126,7 +126,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
       if (!here(h) || dist(h) > FAR) { to(h, [PVP.NO, o.id, NO_FAR]); toast(why(NO_FAR, o.name), '', true); return true; }
       if (!free()) { to(h, [PVP.NO, o.id, NO_BUSY]); return true; }
       if (!car.onFoot) getOut?.();
-      if (!car.onFoot) { to(h, [PVP.NO, o.id, NO_BUSY]); toast(tr('Uara un pua scìnniri', 'You can’t get out right now'), '', true); return true; }
+      if (!car.onFoot) { to(h, [PVP.NO, o.id, NO_BUSY]); toast(tr('Uara un si pò scìnniri', 'You can’t get out right now'), '', true); return true; }
       const ring = sfida.findRing((car.x + p.x) / 2, (car.z + p.z) / 2) || sfida.findRing(car.x, car.z);
       if (!ring) { to(h, [PVP.NO, o.id, NO_RING]); toast(why(NO_RING), '', true); return true; }
       const ax = qa(ring.a), [x0, x1] = i16(ring.x), [z0, z1] = i16(ring.z);

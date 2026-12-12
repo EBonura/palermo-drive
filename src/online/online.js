@@ -207,9 +207,10 @@ export function createOnline(env) {
     return { x: to.x + (car.x - to.x) * k, y: to.y + hy, z: to.z + (car.z - to.z) * k };
   }
   // somebody's slap on me: believed only from a player drawn close, one at a time
+  // (not in a Sciarra: the fighter stands on a mark, so the shove waited and threw them aside when the fight closed, and the camera shook in the middle of it)
   function onSlap(p, b, now) {
     const s = slapWire.readSlap(b), rem = rm.remotes.get(p.handle), q = rem?.pose;
-    if (!s || !q || rem.type !== 'foot' || game.state !== 'play' || now - slapGot < slapWire.RX_GAP_MS || Math.hypot(q.x - car.x, q.z - car.z) > (car.onFoot ? slapWire.RX_MAX_DIST : slapWire.RX_MAX_DIST_CAR)) { stats.rxDropped++; return; }
+    if (!s || !q || rem.type !== 'foot' || game.state !== 'play' || env.sfida?.active() || now - slapGot < slapWire.RX_GAP_MS || Math.hypot(q.x - car.x, q.z - car.z) > (car.onFoot ? slapWire.RX_MAX_DIST : slapWire.RX_MAX_DIST_CAR)) { stats.rxDropped++; return; }
     slapGot = now; env.slapped?.(s.nx, s.nz);
   }
   // The relay thins what it forwards by the distance between each receiver and us, so the pace we need is the nearest receiver's. We know only our own set, the players the relay sends us,
@@ -586,6 +587,7 @@ export function createOnline(env) {
     const p = others.get(h), now = performance.now();
     if (!p || !sciarra || !ready || game.state !== 'play' || !sciarra.can(h) || now - ((bumped ? p.listBump : p.listAuto) || -1e9) < (bumped ? AUTO_BUMP_GAP_MS : AUTO_GAP_MS)) return false;
     if (document.querySelector('.pd-chip.on, #pd-phone.on, .pd-bar.hud-open')) return false;   // a question, the telephone or the menu's card has the corner
+    if (wheel.isOpen || (!bumped && p.fight)) return false;   // the talk wheel is open (the list opening closed it under the player's fingers); or they are in a Sciarra of their own, where the card that asks to lend a hand has the corner and the list covered it
     p.listAuto = now; if (bumped) { p.listBump = now; sfHot.set(h, now + AUTO_LIST_MS); }
     const was = listOpen; if (!was) toggleList();
     if (listOpen && (!was || listOutT)) { listOutStop(); listOutT = setTimeout(() => { listOutT = 0; closeList(); }, AUTO_LIST_MS); }   // (a list the player opened themselves is left open)
