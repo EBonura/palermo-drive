@@ -80,6 +80,7 @@ import { OUT_OVEST } from './lmc-out-ovest.js';
 import { OUT_EST } from './lmc-out-est.js';   // the fuel depot at Roccella and the water tower of Brancaccio (src/landmarks/lmc-out-est.js)
 import { OUT_CENTRO_NORD } from './lmc-out-centro-nord.js';
 import { OUT_MALLS } from './lmc-out-malls.js';   // big-box retail (src/landmarks/lmc-out-malls.js)
+import { OUT_VM } from './lmc-out-vm.js';   // Tonnara Bordonaro at Vergine Maria (src/landmarks/lmc-out-vm.js)
 import { VB_LANDMARKS } from './lmc-villa-boccadifalco.js';   // the Ospedale Villa Sofia and the Boccadifalco airfield (src/landmarks/lmc-villa-boccadifalco.js)
 
 export const CITY_LANDMARKS = [
@@ -124,6 +125,7 @@ export const CITY_LANDMARKS = [
   ...CORALLO_SHORE,
   ...OUT_EST,
   ...OUT_MALLS,
+  ...OUT_VM,
 ];
 // the schools go last: a school whose street front is a building another landmark replaces keeps its railing and gate but hangs no board or flags on that front
 { const taken = new Set(CITY_LANDMARKS.flatMap(l => l.skipIds || [])); for (const l of SCHOOL_LANDMARKS) { if (l.school && taken.has(l.school.wb)) l.school.wall = null; CITY_LANDMARKS.push(l); } }
