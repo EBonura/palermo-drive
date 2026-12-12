@@ -3,7 +3,10 @@
 streets.sand), so the game drew a sand beach with bathers along Via Barcarello. The street photos (Mapillary) and the Esri aerial show a pale limestone shelf with grey rubble and no sand
 from the harbour mouth to the Punta: the sand areas whose centre lies in X0..X1, Z0..Z1 are taken out of tiles -15_-19, -15_-20, -14_-20 and -14_-21, and the rock mesh of
 src/landmarks/lmc-out-nord-coast.js (the Corallo shore code) goes over the bare ground. The old low walls and fences between Via Barcarello and the sea (3 to 14 m off the
-road's centre line, on the sea side) go too, and the two 2.3 m walls on the sea side of the harbour road at Sferracavallo (they hid the sea; the photos show a sea wall of about 1 m) come down to 1 m: the photos show a corten railing there, which the same file draws. Run after tools/tiles.py if the tiles are re-baked; running it twice changes nothing."""
+road's centre line, on the sea side) go too, and the two 2.3 m walls on the sea side of the harbour road at Sferracavallo (they hid the sea; the photos show a sea wall of about 1 m) come down to 1 m: the photos show a corten railing there, which the same file draws. 
+THIS PATCHES BAKED TILES: world/tiles/-15_-19.json, -15_-20.json, -14_-20.json and -14_-21.json (and rewrites their byte sizes in world/manifest.json). A tile bake overwrites them, so
+re-run `python3 tools/coast_fix.py` after any bake that touches those four tiles (and after tools/pave_to_wall.py, tools/road_cross.py and tools/road_edge.py if those are re-run). There is
+no list of post-bake steps in tools/ to hook it into (those patch scripts are each run by hand), so this is a manual step. Running it twice changes nothing."""
 import json, os, sys
 X0, X1, Z0, Z1 = -7450, -6890, -10345, -9420
 TILES = ['-15_-19', '-15_-20', '-14_-20', '-14_-21']

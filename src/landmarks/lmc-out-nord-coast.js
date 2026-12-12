@@ -13,6 +13,7 @@
 //     white, blue, red and wood hulls), the exact windows of the Tonnara (read from two views of its west front; the other fronts repeat them), the parapet height.
 import * as THREE from 'three';
 import { makeShore, defMats as shoreMats } from './lmc-corallo.js';
+import { gozzo, HULLS, defMats as boatMats } from './lmc-mondello.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
 import { box, prism, panel, crenel, frame, gridMesh, part, begin, end, defMat, groundY, initShared, RNG, ringSegs, noiseDots } from './lmc-kit.js';
 
@@ -37,7 +38,7 @@ const FP_TON = [[-7426.1, -9402.8], [-7439.5, -9381.1], [-7429.7, -9375.1], [-74
 const SEAL = -0.2;   // the sea's level (as in lmc-corallo.js)
 let HM = false;
 function harbourMats() {
-  if (HM) return; HM = true; initShared(); shoreMats();   // (bcLime, the weathered limestone, is the Corallo shore's)
+  if (HM) return; HM = true; initShared(); shoreMats(); boatMats();   // (bcLime, the weathered limestone, is the Corallo shore's)
   defMat('tonStone', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#a99683'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 900, 3, 7301, ['rgba(70,52,40,0.18)', 'rgba(230,205,185,0.2)', 'rgba(120,96,80,0.18)']); });
   // one bay of the front, 5 m wide and 10.4 m high: stone and old plaster in patches, an arched opening below, two storeys of small shuttered windows above, a slit under the parapet
   defMat('tonBay', 256, 512, [1, 1], (g, w, h) => {
@@ -92,14 +93,9 @@ function buildMole() {
   for (let x = -7630; x < -7468; x += 18) box('flat', 0.5, 0.45, 0.5, { p: [x, top, -9399.5], c: '#4a4d50' });   // bollards along the quay edge
   return end('Sferracavallo harbour mole');
 }
-// boats: a hull of five corners (square stern, pointed bow), some with a white cabin
-const HULLS = ['#ecebe6', '#ecebe6', '#e4e2da', '#2f5f8f', '#9a4a3a', '#c9a845', '#4a7a58', '#8c6a45'];
+// boats: Mondello's gozzi (wooden hulls with a sheer line, bow at +z there), moored or hauled out
 function boat(r, x, z, yaw, L, y, cab) {
-  const hw = L * 0.17, c = Math.cos(yaw), s = Math.sin(yaw), T = ([u, v]) => [x + u * c - v * s, z + u * s + v * c];
-  const pts = [[-L / 2, -hw * 0.9], [L * 0.12, -hw], [L / 2, 0], [L * 0.12, hw], [-L / 2, hw * 0.9]].map(T);
-  const col = HULLS[Math.floor(r() * HULLS.length)];
-  prism('flat', pts, y - 0.9, y + 0.55, { c: col });
-  if (cab) box('flat', L * 0.3, 0.8, hw * 1.4, { p: [x - (L * 0.1) * c, y + 0.55, z - (L * 0.1) * s], ry: -yaw, c: '#f1f0ea' });
+  gozzo(x, y + (y > 1 ? 0 : 0.1), z, Math.PI / 2 - yaw, L, HULLS[Math.floor(r() * HULLS.length)], { cabin: cab });
 }
 const PONT = [[[-7556, -9353], [-7475, -9358], 9], [[-7520, -9324], [-7467, -9296], 6], [[-7545, -9300], [-7478, -9273], 6]];   // pontoons: from, to, boats a side
 function buildBoats() {
