@@ -1689,7 +1689,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const o = t.parts.bldFull; if (!o || t.fade) continue;
       if (!t.railLive && t.railMs && (n++ & 3)) continue;
       let live = false;
-      if (!t.railMs) { t.railMs = []; o.traverse(m => { if (m.isMesh && m.material && m.material.alphaTest > 0 && !m.userData.noFade) t.railMs.push(m); }); }
+      if (!t.railMs) { t.railMs = []; o.traverse(m => { if (m.isMesh && !m.isInstancedMesh && m.material && m.material.alphaTest > 0 && !m.userData.noFade) t.railMs.push(m); }); }   // (not instanced ones: their geometry's sphere is one quad at the origin, not where they stand; it hid the Barbera's crowd)
       for (const m of t.railMs) {
         const b = m.geometry.boundingSphere; if (!b) continue;
         const dx = b.center.x - x, dz = b.center.z - z, d = Math.sqrt(dx * dx + dz * dz) - b.radius;
