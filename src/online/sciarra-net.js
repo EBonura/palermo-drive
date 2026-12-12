@@ -77,7 +77,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     if (!yes) { to(o.from, [PVP.NO, o.id, NO_NO]); incoming = null; const p = others.get(o.from); if (p) p.sciarraMute = performance.now() + MUTE_MS; return; }
     if (!free()) { to(o.from, [PVP.NO, o.id, NO_BUSY]); incoming = null; return; }
     if (!car.onFoot) getOut?.();   // out of the vehicle now: a yes from somebody who then cannot get out (a call ringing, in the air, on the sea, no room beside the vehicle) left the other alone in the ring
-    if (!car.onFoot) { to(o.from, [PVP.NO, o.id, NO_BUSY]); incoming = null; toast(tr('Uara un si pò scìnniri', 'You can’t get out right now'), '', true); return; }   // DRAFT line
+    if (!car.onFoot) { to(o.from, [PVP.NO, o.id, NO_BUSY]); incoming = null; toast(tr('Uara un si pò scìnniri', 'You can’t get out right now'), '', true); return; }   // (the line: the owner's OK, 12 Dec 2026)
     const [w, l] = rec();
     myLook(o.from);   // before the yes, so it is there when their ring opens
     if (!to(o.from, [PVP.ACC, o.id, myPac(), w, l, mySpeed()])) { incoming = null; toast(tr(`${o.name} un c’è cchiù`, `${o.name} is gone`), '', true); return; }

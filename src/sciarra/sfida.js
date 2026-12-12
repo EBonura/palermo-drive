@@ -1628,7 +1628,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function finishPvp(won, fled) {
     const draw = !!S.pvpDraw && !won && !fled, r = draw ? pvpRecord() : pvpAdd(won), who = S.pvp.name, why = S.pvpWhy;
     S.phase = 'end'; paintPanel();
-    const el = document.createElement('div'); el.className = 'sf-end';   // the two lines of a draw are DRAFTS, for the owner's word
+    const el = document.createElement('div'); el.className = 'sf-end';   // (the two lines of a draw: the owner's OK, 12 Dec 2026)
     el.innerHTML = `<h2>${esc(draw ? T('Pari', 'A draw') : won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : T('Persi', 'You lost'))}</h2>
       <p>${esc(draw ? T(`Nterra tutti dui: un cunta ppì nuḍḍu.`, `Both down: it counts for nobody.`) : won ? (why === 1 ? T(`${who} scappò.`, `${who} ran off.`) : why === 2 ? T(`${who} si nni iù.`, `${who} left.`) : T(`${who} arresta ḍḍà nterra.`, `${who} stays down there.`)) : fled ? T('A prossima vuata.', 'Next time.') : T(`${who} ti vincìu.`, `${who} beat you.`))}</p>
       <p class="sf-new">${esc(T('Sciarri cu i jucatura', 'Fights with players'))} · <b>${r.w}–${r.l}</b></p>
