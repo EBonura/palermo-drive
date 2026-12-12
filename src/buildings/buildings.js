@@ -275,7 +275,7 @@ const STYLES = {
 };
 // The old town: which zones, the palette of its plaster (real albedo before the 1.3 of the build; terracotta, salmon, ochre, cream, grey), and its ground floors by kind of street.
 const CORE_Z = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg']), TILE_KEYS = new Set(['bar', 'n19', 'res', 'low', 'lib', 'fish']);
-const VILLA_Z = { mondello: 0.6, valdesi: 0.55, sferra: 0.45, arenella: 0.45, acquasanta: 0.45, favorita: 0.55, uditore: 0.35, rigano: 0.35, periph: 0.3, rural: 0.4, monreale: 0.5, isola: 0.4, capaci: 0.4, bellolampo: 0.35, marine: 0.3 };   // [rooftops] share of small houses with a tiled roof, by zone   // [rooftops] the historic core, and the styles that are tiled there
+const VILLA_Z = { mondello: 0.6, valdesi: 0.55, sferra: 0.45, arenella: 0.45, acquasanta: 0.45, favorita: 0.55, uditore: 0.35, rigano: 0.35, periph: 0.3, vsr: 0.3, medaglie: 0.3, cepsga: 0.3, rural: 0.4, monreale: 0.5, isola: 0.4, capaci: 0.4, bellolampo: 0.35, marine: 0.3 };   // [rooftops] share of small houses with a tiled roof, by zone   // [rooftops] the historic core, and the styles that are tiled there
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
 const OLD_PAL = ['#ae6a52', '#b87258', '#a46048', '#cb9a86', '#c48c7a', '#c9a064', '#d0aa70', '#bf9158', '#d6bf84', '#dcc896', '#d2b672', '#dcd1ba', '#d6cbb4', '#bcb09c', '#aea492', '#d0a99c', '#a2745a', '#b5b8a4', '#e4dfd2', '#c29c70', '#8f8474', '#9a8c7c'].map(C);
 const BAND_RAILS = [['rail_s', 3], ['rail_g', .7], ['rail_m', 1]];   // the condo belt (Z.bands): solid parapets, glass, white aluminium; never the old iron lattices
@@ -1080,7 +1080,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             }
           }
         }
-        edge({ gable: kind === 'back' && maxLen >= 30 && len >= 8 && len <= 20 && len < 0.45 * maxLen && !!S.pwf, ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, ux, uz, nx, nz, len, reflexA: crossA < -0.05, reflexB: crossB < -0.05, kind, fence: fenceOff, nTop: nt ? nt.top : null, ownPart: !!(nt && nt.part), ga: stack !== undefined ? stack + 0.3 : groundY(a[0], a[1]), gb: stack !== undefined ? stack + 0.3 : groundY(b[0], b[1]) });
+        edge({ gable: B.estate >= 1 && kind === 'back' && maxLen >= 30 && len >= 8 && len <= 20 && len < 0.45 * maxLen && !!S.pwf, ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, ux, uz, nx, nz, len, reflexA: crossA < -0.05, reflexB: crossB < -0.05, kind, fence: fenceOff, nTop: nt ? nt.top : null, ownPart: !!(nt && nt.part), ga: stack !== undefined ? stack + 0.3 : groundY(a[0], a[1]), gb: stack !== undefined ? stack + 0.3 : groundY(b[0], b[1]) });
       }
     }
 
@@ -1217,7 +1217,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < 0.35, roofK: 1,
         spec, self: b.split && rast === null ? b : undefined, parts2: b.split && rast === null && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]), rr: q[1] + shift })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
         ov: OV, reach: OV ? 90 : Z.elig && !Z.shed ? (Z.front ?? 15) : OLDZ.has(zone) ? 13 : 0,   // the old-town zones that are not `elig` (a piazza in front of a facade, a pavement the road data does not reach) look 13 m for a street, as the others do
-        sub: !!Z.sub, estate: !!Z.estate, sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
+        sub: !!Z.sub, estate: Z.estate || 0, sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
       if (OV && OV.gl) B.gl = OV.gl;
