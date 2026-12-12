@@ -8,6 +8,7 @@ import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
 import { D, HAS_NEAR, groundY, proj, pairs, signedArea, rng, inPoly } from '../core/core.js';
 import SPECS from '../../assets/facades/specs.js';
+import { STYLE_FIX } from '../city/height-fix-ovest.js';
 import { NIGHT } from '../environment/daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from '../city/districts.js';
 import { PUB_ROUTES } from '../streetlife/pub-routes.js';
@@ -1129,7 +1130,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (b.dh && b.r === undefined && !b.lv) { nFl = b.dz === zone ? b.dh : floorsAt(Z, cx, cz, area); if (nFl) { const fh = Z.fh || 3.2; H0 = fh + 0.8 + (nFl - 1) * fh + 0.9; } }
       let round = false;
       if (Z.elig && pts0.length >= 10 && area > 25) { let per = 0; for (let i = 0; i < pts0.length; i++) { const a = pts0[i], q = pts0[(i + 1) % pts0.length]; per += Math.hypot(q[0] - a[0], q[1] - a[1]); } round = 4 * Math.PI * area / (per * per) > 0.82; }
-      const key = spec && spec.style || chooseStyle(b, H0, area, zone, r, { fl: nFl, round, u: hh(cx * 1.7 + .3, cz * 2.3 + .7), u2: hh(cx * 0.9 + 5.1, cz * 1.9 + 1.3) });
+      const key = spec && spec.style || STYLE_FIX[b.id] || chooseStyle(b, H0, area, zone, r, { fl: nFl, round, u: hh(cx * 1.7 + .3, cz * 2.3 + .7), u2: hh(cx * 0.9 + 5.1, cz * 1.9 + 1.3) });
       let tiledSplit = false;
       if (b.r === undefined || key === 'ruin') {
         const street = Math.max(...pts0.map(p => groundY(p[0], p[1])));
