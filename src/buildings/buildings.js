@@ -823,7 +823,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           }
         }
         // balconies on street fronts (per-spec pattern, otherwise palazzi styles get the default pattern)
-        const bmode = B.old ? 'old' : W.balc || S.balc || (S.rail && S.nobile ? 'default' : 'none'), rail = W.rail || B.railAlt || S.rail || 'rail_a';
+        const bmode = B.old ? 'old' : B.school && !W.balc ? 'none' : W.balc || S.balc || (S.rail && S.nobile ? 'default' : 'none'), rail = W.rail || B.railAlt || S.rail || 'rail_a';
         if (DET && kind === 'street' && (bmode !== 'none' || W.bal || W.canopy) && (hs || bw >= (W.balc ? 2.5 : 2.9)) && nUp > 0) {
           if (bmode === 'none') { /* the balconies and the canopy of a hand-drawn front (W.bal, W.canopy), below */ }
           else if (bmode === 'old') {   // old town: every house has its own balcony habit (oldHouses): iron balconies on every floor in a run per window or two, one on the piano nobile only, a few, or none
@@ -1223,7 +1223,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
       if (OV && OV.gl) B.gl = OV.gl;
-      if (S.ind && IND_ROOF[b.id]) B.ir = IND_ROOF[b.id];
+      if (IND_ROOF[b.id]) B.ir = IND_ROOF[b.id];
       if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
       B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);
       if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns

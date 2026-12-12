@@ -3,6 +3,7 @@
 // id -> [kind, axis, bay width in metres, rise in metres]. kind: 'saw' (one slope per bay, a glazed face on the steep side) or 'vault' (a barrel, five slopes per bay).
 // axis: 'long' the ridges run along the long side of the hall (the bays are counted across it), 'short' the ridges run across it (the bays are counted along the long side).
 export const IND_ROOF = {
+  w278475699: ['vault', 'long', 5, 1.1],       // the school hall by Via Sciuti (5150 m2): red ribbed roof, strips along the long side, about 5 m apart (Esri aerial, 12 Dec)
   w285449586: ['saw', 'short', 6.2, 1.6],    // 7194 m2: 21 saw-teeth in a row, red tile on the aerial
   w280100217: ['vault', 'long', 5.4, 1.4],   // 1990 m2: long ribbed vault strips
   w285445008: ['vault', 'long', 24, 3.2],    // 2824 m2: two white barrel vaults side by side
