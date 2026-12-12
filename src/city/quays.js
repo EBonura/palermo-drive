@@ -6,13 +6,13 @@
 //   carve(x, z, y)   the ground: flat inside a deck, blended into the town beyond a strip, dredged beside a wall (so the sea floor cannot show in front of the wall), applied inside hooks.ground
 //   walls            stone quay wall from the deck down to the sea floor, a coping stone along the top, bollards every 20 m, and the wall pieces are collision (the lapa stops at the edge
 //                    except at a slipway or the end of a pier, where there is no wall and the ground falls away: the sea module takes the lapa from there)
-//   freight          in the commercial port: gantry cranes on the long quays and container stacks on the apron (also collision)
+//   freight          the ro-ro lots of the commercial port: semi-trailers in rows (no collision); the cranes are src/city/port-yard.js
 import * as THREE from 'three';
 import { groundY, pairs } from '../core/core.js';
+import { dockCarve } from './port-yard.js';   // the empty dry dock of the shipyard is a water basin (src/city/port-yard.js)
 
 const BLEND = 8, DREDGE = 6, SEA_FLOOR = -2.4, CELL = 16;
 const hh = Math.hypot;
-export const FREIGHT = [500, -3300, 1300, -1900];   // the commercial port (the same box as tools/quays.py)
 
 // ---------- registry ----------
 let walls = null;
@@ -56,7 +56,8 @@ export function unregisterQuays(key) {
 export const tileQuays = key => byTile.has(key);
 
 // ---------- the ground ----------
-export function carve(x, z, y) {
+export const carve = (x, z, y) => dockCarve(x, z, carveQuays(x, z, y));
+function carveQuays(x, z, y) {
   const ix = Math.floor(x / CELL), iz = Math.floor(z / CELL); if (HIT[hk(ix, iz)] === 0) return y;
   const a = grid.get(ck(ix, iz)); if (!a) return y;
   let inside = -1e9, best = 1e9, bw = false, bh = 0, bb = 0;
@@ -127,8 +128,6 @@ class Bf {
   }
 }
 function rng(seed) { let s = seed | 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const MARINA = [640, -3330, 1010, -2880];   // the Acquasanta marina (Villa Igiea) lies inside the freight box: the Esri aerial shows pontoons and boats there, no gantry cranes or container stacks
-const inFreight = (x, z) => x > FREIGHT[0] && x < FREIGHT[2] && z > FREIGHT[1] && z < FREIGHT[3] && !(x > MARINA[0] && x < MARINA[2] && z > MARINA[1] && z < MARINA[3]);
 
 export function buildQuayMeshes(key, tile) {
   const t = byTile.get(key); if (!t) return null;
@@ -181,68 +180,29 @@ export function disposeQuayMeshes(key) {
 }
 
 // ---------- the commercial port: gantry cranes and container stacks ----------
-const BOX_COL = ['#b5452f', '#2f5f8f', '#d8a62b', '#3f7a52', '#8a8d92', '#c9c4b6', '#a2351f', '#274a6b'];
+// The commercial port as the Esri aerial and the Mapillary drives along Via Crispi show it (outskirts lane ovest, 12 Dec): no container terminal and no gantry cranes. The quays carry
+// ro-ro traffic: lots of semi-trailers (12 m, white, cream, pale blue, a few dark blue and red) parked in rows beside the ferry berths. The yellow harbour cranes are drawn by
+// src/city/port-yard.js (they have to show from far); this only adds the trailer lots, merged into the quay props of the tile. Drivable through (no collision): the lots are fenced in the map.
+// lot: [centre x, centre z, size along the rows, size across, yaw of the rows (rad), fill share]; the rows are read off the aerial (z19) by eye.
+const TRAILER_COL = ['#e8e6df', '#e8e6df', '#e8e6df', '#d9cfb4', '#d9cfb4', '#d9cfb4', '#bfc9d4', '#2f4f86'];
+const LOTS = [
+  [107, -1907, 86, 88, 0.14, 0.62],     // north lot beside the quay edge (aerial 64..154, -1950..-1864)
+  [107, -1817, 86, 92, 0.14, 0.62],     // the second lot under the harbour cranes
+  [86, -1685, 70, 120, 0.95, 0.5],      // west lot, rows at an angle (aerial 49..124, -1747..-1620)
+  [437, -1450, 118, 45, 0, 0.55],       // the tip of the long pier east of the ferry berths (375..500, -1478..-1425)
+];
 function freight(key, t, prop) {
-  const data = t.data, W = data.quays.w;
-  const rn = rng(key.length * 7919 + (t.rings[0] ? Math.round(t.rings[0].x0) : 1));
-  const blds = (data.buildings || []).map(b => { const p = b.p; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); } return { p, x0, z0, x1, z1 }; });
-  const roads = (data.roads || []).filter(r => r.k !== 'pier').map(r => ({ p: r.p, w: (r.w || 6) / 2 + 3 }));
-  const free = (x, z, r) => {
-    for (const b of blds) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) { if (inRing(b.p, x, z) || inRing(b.p, x + r, z) || inRing(b.p, x - r, z) || inRing(b.p, x, z + r) || inRing(b.p, x, z - r)) return false; }
-    for (const rd of roads) { const p = rd.p; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], l2 = dx * dx + dz * dz || 1, tt = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / l2)); if (hh(x - p[i] - dx * tt, z - p[i + 1] - dz * tt) < rd.w + r) return false; } }
-    return true;
-  };
-  let cranes = 0, stacks = 0, since = 60; const placedHere = [];
-  for (const w of W) {
-    const [x0, z0, x1, z1, h] = w, L = hh(x1 - x0, z1 - z0); if (h < 1.5 || L < 6) continue;
-    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; if (!inFreight(mx, mz)) continue;
-    const ux = (x1 - x0) / L, uz = (z1 - z0) / L; let nx = uz, nz = -ux;
-    if (landSide(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; }   // out to sea
-    // a wall of a long quay only: the pieces are chopped by the 50 m grid, so look at the deck wall's neighbours: both ends have to be on the same line
-    since += L;
-    // container stacks: a row of 6.1 m boxes along the quay, 5 m back from the edge (on the apron strip), two or three high, with gaps
-    if (L >= 12 && rn() < 0.7) {
-      const ry = Math.atan2(-uz, ux), n = Math.floor((L - 2) / 6.4);
-      for (let k = 0; k < n; k++) {
-        if (rn() < 0.28) continue;
-        const s = 1.4 + k * 6.4 + 3.1, px = x0 + ux * s - nx * 5.2, pz = z0 + uz * s - nz * 5.2;
-        if (!free(px, pz, 3.2) || !landSide(px - nx * 1.4, pz - nz * 1.4)) continue;
-        const hgt = 1 + Math.floor(rn() * 3), y0 = h - 0.1 + groundOffset(px, pz, h), col = C(BOX_COL[Math.floor(rn() * BOX_COL.length)]);
-        for (let q = 0; q < hgt; q++) prop.box(px, y0 + q * 2.6, pz, 6.1, 2.6, 2.44, ry, SHADE(col, 0.9 + 0.2 * rn()));
-        const wx = Math.cos(ry) * 3.05, wz = -Math.sin(ry) * 3.05, sx = Math.sin(ry) * 1.22, sz = Math.cos(ry) * 1.22;
-        const q = [[px - wx - sx, pz - wz - sz], [px + wx - sx, pz + wz - sz], [px + wx + sx, pz + wz + sz], [px - wx + sx, pz - wz + sz]];
-        if (walls) for (let a = 0; a < 4; a++) { const b = q[(a + 1) % 4], sg = [r1(q[a][0]), r1(q[a][1]), r1(b[0]), r1(b[1])]; walls.addSeg('q' + key + 'f', sg, sg[0], sg[1], sg[2], sg[3]); t.freightWalls = true; }
-        stacks++;
-      }
-    }
-    // a gantry crane every 150 m of straight quay, over a 16 m gauge: seaward legs at the edge, landward legs 14 m back, a boom out over the water and up
-    if (L >= 20 && since >= 150 && stacks < 400) {
-      const px = mx - nx * 2.2, pz = mz - nz * 2.2;
-      if (free(px - nx * 7, pz - nz * 7, 6) && !crowded(placedHere, px, pz)) { since = 0; cranes++; crane(key, t, prop, px, pz, nx, nz, ux, uz, h, rn); }
+  const ti = Math.floor(key / 1000) - 200, tj = key % 1000 - 200, rn = rng(key);
+  for (const [cx, cz, A, Bw, yaw, fill] of LOTS) {
+    if (Math.floor(cx / 500) !== ti || Math.floor(cz / 500) !== tj) continue;
+    const f = [Math.sin(yaw), Math.cos(yaw)], s = [f[1], -f[0]];   // f along the trailers' length, s across
+    const gx = Math.floor(A / 13.2), gz = Math.floor(Bw / 3.4);
+    for (let i = 0; i < gx; i++) for (let j = 0; j < gz; j++) {
+      if (rn() > fill || (j % 4 === 3)) continue;   // an aisle every fourth row
+      const u = (i - (gx - 1) / 2) * 13.2 + (rn() - 0.5) * 1.2, v = (j - (gz - 1) / 2) * 3.4, px = cx + f[0] * u + s[0] * v, pz = cz + f[1] * u + s[1] * v;
+      const y0 = groundY(px, pz), c = C(TRAILER_COL[Math.floor(rn() * TRAILER_COL.length)]);
+      prop.box(px, y0 + 0.9, pz, 12.2, 3.1, 2.55, Math.atan2(-f[1], f[0]), SHADE(c, 0.9 + 0.2 * rn()));
+      prop.box(px, y0 + 0.15, pz, 12.0, 0.75, 2.3, Math.atan2(-f[1], f[0]), SHADE(C('#2d2f33'), 1));   // the chassis and wheels under the box
     }
   }
-}
-const crowded = (list, x, z) => { for (const p of list) if (hh(p[0] - x, p[1] - z) < 90) return true; list.push([x, z]); return false; };
-const r1 = v => Math.round(v * 10) / 10;
-const groundOffset = (x, z, h) => 0;
-function crane(key, t, prop, px, pz, nx, nz, ux, uz, h, rn) {
-  t.freightWalls = true;
-  const blue = C('#2d5f9c'), grey = C('#8a8f95'), dark = C('#3a3d42'), ry = Math.atan2(-uz, ux);   // local x along the quay
-  const at = (a, b) => [px + ux * a + nx * b, pz + uz * a + nz * b];   // a along the quay, b out to sea
-  const H = 38, G = 15;                                                  // girder height, gauge along the quay
-  for (const a of [-G / 2, G / 2]) for (const b of [1.5, -13.0]) {       // four legs: two at the edge, two 14 m inland
-    const [lx, lz] = at(a, b); const gy = Math.max(groundY(lx, lz), h - 0.1);
-    prop.box(lx, gy, lz, 1.6, H + (h - gy), 1.6, ry, blue);
-    if (walls) for (const [ax, az, bx, bz] of [[lx - 0.8, lz - 0.8, lx + 0.8, lz - 0.8], [lx + 0.8, lz - 0.8, lx + 0.8, lz + 0.8], [lx + 0.8, lz + 0.8, lx - 0.8, lz + 0.8], [lx - 0.8, lz + 0.8, lx - 0.8, lz - 0.8]]) { const s = [r1(ax), r1(az), r1(bx), r1(bz)]; walls.addSeg('q' + key + 'f', s, s[0], s[1], s[2], s[3]); }
-  }
-  for (const b of [1.5, -13.0]) { const [cx, cz] = at(0, b); prop.box(cx, h + H - 3.4, cz, G + 1.6, 3.4, 2.0, ry, grey); }   // the portal beams across the front and the back
-  for (const a of [-G / 2, G / 2]) { const [cx, cz] = at(a, -5.75); prop.box(cx, h + H - 3.4, cz, 1.8, 3.4, 15.0, ry, blue); }   // and the girders joining them
-  // the boom: out over the water 38 m, raised 25 degrees would be a lifted boom: drawn horizontal and lifted a little, plus the boom's backstay
-  const [bx, bz] = at(0, 14);
-  prop.box(bx, h + H + 0.2, bz, 52, 2.6, 3.4, ry + Math.PI / 2, grey);
-  const [mx, mz] = at(0, -4); prop.box(mx, h + H + 0.2, mz, 8, 5.2, 7, ry, dark);         // the machinery house
-  const [tx, tz] = at(0, -13); prop.box(tx, h + H - 0.2, tz, 3.0, 12, 3.0, ry, blue);     // the A-frame at the back
-  // the trolley and spreader at the end of the boom
-  const [sx, sz] = at(0, 30); prop.box(sx, h + H - 3, sz, 2.4, 3, 2.4, ry, dark); prop.box(sx, h + H - 12, sz, 6.1, 0.6, 2.44, ry, dark);
-  prop.box(sx, h + H - 0.2, sz, 0.14, 0.2, 0.14, ry, dark);
 }

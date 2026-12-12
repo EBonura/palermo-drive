@@ -14,6 +14,7 @@ import { hooks, typing } from './core/core.js';
 import { T } from './core/lang.js';   // one language at a time (src/core/lang.js)
 import { buildStreets, CURB } from './roads/streets.js'; // street building moved out of main.js so world tiles reuse it
 import { createWorld } from './city/world.js';
+import { buildPortYard } from './city/port-yard.js';   // the shipyard cranes, the hull in dock and the empty dock's walls, seen from far (src/city/port-yard.js)
 import { buildSkyline } from './city/skyline.js';   // pylons, chimneys and a water tower seen from far (src/city/skyline.js)
 import { buildBuildings } from './buildings/buildings.js';
 import { buildProps, parked } from './props/props.js';
@@ -366,6 +367,7 @@ for (const [n, x0, z0, x1, z1, w] of PLACE_STREETS) streets.addSeg([x0, z0, x1, 
 // ---------- world streaming (src/city/world.js) ----------
 // Streams the whole-city tiles around the camera: terrain, streets, buildings, per-tile walls/road names/road vertices.
 world = createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, context: contextGroup });
+if (!new URLSearchParams(location.search).has('noport')) buildPortYard({ scene, world });   // (?noport leaves them out, for before/after)
 if (!new URLSearchParams(location.search).has('nosky')) buildSkyline({ scene, world });   // (?nosky leaves them out, for before/after)
 // the parking fits baked per tile (src/signage/parking.js, tools/bake/parking.mjs): fetched before the first tile is built, a tile built before they arrive tests its bays live.
 // ?parkbake records the live answers instead (window.__parkRec, for the bake); ?parkcheck tests live and counts where the bake disagrees (window.__parkCheck)
