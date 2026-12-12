@@ -1061,7 +1061,6 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             if (roadNear(qx, qz).d < (B.ov ? 3 : 1.2)) { kind = 'street'; break; }
           }
         }
-        if (B.ov && window.__ovk) console.log('OVK', B.ov.col, Math.round(mx), Math.round(mz), nx.toFixed(2), nz.toFixed(2), kind, Math.round(len));
         edge({ ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, ux, uz, nx, nz, len, reflexA: crossA < -0.05, reflexB: crossB < -0.05, kind, nTop: nt ? nt.top : null, ownPart: !!(nt && nt.part), ga: stack !== undefined ? stack + 0.3 : groundY(a[0], a[1]), gb: stack !== undefined ? stack + 0.3 : groundY(b[0], b[1]) });
       }
     }
