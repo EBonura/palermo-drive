@@ -82,7 +82,7 @@ def ribbing(I, mk, u0, v0, pts_world):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--min-area', type=float, default=600); ap.add_argument('--min-r', type=float, default=1500); ap.add_argument('--out', required=True)
-    ap.add_argument('--cache', default=os.path.expanduser('~/.cache/palermo-drive/outskirts/est/roofs/tc')); ap.add_argument('--cap-bytes', type=int, default=30000); ap.add_argument('--only', nargs=4, type=float)
+    ap.add_argument('--cache', default=os.path.expanduser('~/.cache/palermo-drive/outskirts/est/roofs/tc')); ap.add_argument('--cap-bytes', type=int, default=30000); ap.add_argument('--only', nargs=4, type=float); ap.add_argument('--all', action='store_true')
     a = ap.parse_args(); os.makedirs(a.cache, exist_ok=True)
     skip = ar.handled_ids()
     cand = []
@@ -139,7 +139,7 @@ def main():
             n_ = int(rc, 16); g = np.array([(n_ >> 16 & 255) / 255, (n_ >> 8 & 255) / 255, (n_ & 255) / 255]); cd = float(np.abs(g - mean).max())
         # what the game draws: flat unless roofWant says tiled; colour from rc. Skip if nothing would change.
         same_type = (kind == 't' and w == 1) or (kind != 't' and w == -1)
-        if not rib and same_type and cd < 0.14: st['agree'] += 1; continue
+        if not rib and same_type and cd < 0.14 and not a.all: st['agree'] += 1; continue
         rows.append((ar_, b['id'], code, round(bx), round(bz), round(ar_), H0, rc, w, round(cd, 2), 1 if rib else 0))
         if n % 500 == 0: print(n, len(rows), flush=True)
     rows.sort(reverse=True)
