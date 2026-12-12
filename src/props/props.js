@@ -4216,7 +4216,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
 
   // ---------- industrial yards and marina berths (src/props/yard-props.js): last, so they keep clear of everything placed above
   res.yd = yield* yardSet({ S, bl, own, inB, nearWall, asphalt, nearRoad, occHit, occAdd, gy, inBounds, fall }, BUD.over);
-  if (res.yd) { stats.yard_props = res.yd.nYard; stats.boats = res.yd.nBoats; stats.yard_pos = res.yd.pos; }
+  if (res.yd) { stats.yard_props = res.yd.nYard; stats.boats = res.yd.nBoats; }
 
   return res;
 }

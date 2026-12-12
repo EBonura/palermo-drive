@@ -45,11 +45,11 @@ class MB {
   }
   box(x0, y0, z0, x1, y1, z1, col, k0 = 0.8, k1 = 1) { this.frust(y0, [x0, z0, x1, z1], y1, [x0, z0, x1, z1], col, k0, k1); }
   // upright prism of seg sides (a drum, a mast)
-  prism(cx, cz, y0, y1, r, seg, col, rot = 0.3) {
+  prism(cx, cz, y0, y1, r, seg, col, rot = 0.3, cap = true) {
     const ctr = [cx, (y0 + y1) / 2, cz], ring = y => { const a = []; for (let i = 0; i < seg; i++) a.push([cx + Math.cos(rot + TAU * i / seg) * r, y, cz + Math.sin(rot + TAU * i / seg) * r]); return a; };
     const b = ring(y0), t = ring(y1);
     for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; this.face(col, [b[i], b[j], t[j], t[i]], ctr, 0.9); }
-    this.face(col, t, ctr, 1);
+    if (cap) this.face(col, t, ctr, 1);
   }
   geo() {
     const g = new THREE.BufferGeometry();
@@ -59,61 +59,93 @@ class MB {
 const rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 const lin = c => c.map(v => Math.pow(v, 2.2));   // (the props' own colours go through THREE.Color, which reads hex as sRGB and stores linear)
 const K = h => lin(rgb(h));
-const DARK = K('#26282b'), TYRE = K('#18181a'), CHASSIS = K('#4a4d50'), GLASS = K('#28323a'), WOOD = K('#9a7a4e'), WOOD_D = K('#5e4a30');
-const CONT = ['#2f5f8f', '#a63a2c', '#3f7048', '#c97a2a', '#7b8084', '#d8d5cc', '#6b3b2a'].map(K);
-const TRAILER = ['#e6e4de', '#d8dce0', '#2f5f8f', '#a8a39a', '#b8472f', '#e6e4de'].map(K);
-const LORRY = ['#e8e6e0', '#d4d2cc', '#c9b27a', '#2f5f8f', '#e8e6e0'].map(K);
-const SKIPS = ['#d9a21f', '#c9561f', '#2f5f8f', '#3f7048'].map(K);
-const DRUMS = ['#2f5f8f', '#a63a2c', '#3f7048', '#b9b4a6', '#c97a2a'].map(K);
+const DARK = K('#26282b'), TYRE = K('#18181a'), CHASSIS = K('#4a4d50'), GLASS = K('#1f2830'), WOOD = K('#a9865a'), WOOD_D = K('#4e3c26'), METAL = K('#8a8d90');
+const sh = (c, k) => c.map(v => v * k);
+// faded shipping colours (oxide red, dark blue, grey-green, tan, white, orange, grey): fewer saturated ones
+const CONT = ['#a2493a', '#4a6f9c', '#6c8272', '#c2b08a', '#dcdbd3', '#c8773a', '#80868a', '#a2493a', '#4a6f9c', '#dcdbd3'].map(K);
+const TRAILER = ['#dedcd4', '#a9adb0', '#3a5a82', '#dedcd4', '#8f9a93', '#dedcd4'].map(K);
+const LORRY = ['#e2e0d8', '#c9ccd0', '#c9b890', '#3a5a82', '#e2e0d8'].map(K);
+const SKIPS = ['#d9a21f', '#9a4a22', '#d9a21f', '#37603f'].map(K);
+const DRUMS = ['#2b4562', '#8e3b2e', '#4a6a50', '#a9a699', '#b86a2c'].map(K);
 const CRATE = ['#2f5f8f', '#a63a2c', '#d9a21f', '#3f7048'].map(K);
+const FILM = ['#cfd6dc', '#b99b6a', '#9fb4c6'].map(K);
+// quads facing +x / -x (QX) and +z / -z (QZ); d is the way they face
+const QX = (m, col, x, y0, y1, z0, z1, d, k = 1) => d > 0 ? m.quad(col, [x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1], k) : m.quad(col, [x, y0, z1], [x, y1, z1], [x, y1, z0], [x, y0, z0], k);
+const QZ = (m, col, z, x0, x1, y0, y1, d, k = 1) => d > 0 ? m.quad(col, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], k) : m.quad(col, [x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], k);
 
 // Each builder returns triangles into `m` around the origin (local +z along the long side, y up). `u` in 0..1 picks the colour.
 const MODEL = {
   cont20: { hl: 3.03, hw: 1.22, add(m, u) { cont(m, 6.06, CONT[Math.floor(u * CONT.length)]); } },
   cont40: { hl: 6.1, hw: 1.22, add(m, u) { cont(m, 12.19, CONT[Math.floor(u * CONT.length)]); } },
-  trailer: { hl: 6.8, hw: 1.3, add(m, u) {
-    const col = TRAILER[Math.floor(u * TRAILER.length)];
-    m.box(-1.27, 1.12, -6.8, 1.27, 1.34, 6.8, CHASSIS, 0.7, 0.95);            // bed
-    m.box(-1.27, 1.34, -6.8, 1.27, 3.95, 6.8, col, 0.85, 1);                    // box or curtain
-    m.box(-1.28, 3.95, -6.8, 1.28, 4.02, 6.8, K('#8c8f92'), 0.9, 1);            // roof edge
-    for (const s of [-1, 1]) { m.box(s * 1.28 - 0.2, 0.08, -5.5, s * 1.28 + 0.2, 1.1, -2.6, TYRE, 0.8, 1); }   // the three axles of the bogie, one block a side
-    m.box(-0.62, 0.15, 4.7, -0.5, 1.12, 4.82, CHASSIS, 0.8, 1); m.box(0.5, 0.15, 4.7, 0.62, 1.12, 4.82, CHASSIS, 0.8, 1);   // landing legs
-    m.frust(1.0, [-0.5, 6.0, 0.5, 6.8], 1.12, [-0.5, 6.0, 0.5, 6.8], DARK, 0.7, 0.9);   // king pin plate
+  trailer: { hl: 6.9, hw: 1.3, add(m, u) {
+    const col = TRAILER[Math.floor(u * TRAILER.length)], lo = sh(col, 0.55), curtain = u * 7 % 1 < 0.5;
+    m.box(-1.27, 1.12, -6.8, 1.27, 1.34, 6.8, CHASSIS, 0.7, 0.95);                 // bed
+    m.box(-1.27, 1.34, -6.8, 1.27, 1.95, 6.8, lo, 0.8, 0.95);                       // the darker lower skirt
+    m.box(-1.28, 1.95, -6.8, 1.28, 3.95, 6.8, col, 0.9, 1);                          // box or curtain
+    m.box(-1.29, 3.95, -6.8, 1.29, 4.02, 6.8, sh(col, 0.75), 0.9, 1);               // roof edge
+    if (curtain) for (const s of [-1, 1]) for (let z = -6.2; z < 6.4; z += 1.3) QX(m, sh(col, 0.84), s * 1.2825, 2.0, 3.9, z, z + 0.65, s, 1);   // the curtain's folds, alternate darker bands
+    for (const s of [-1, 1]) for (const z of [-5.2, -3.9, -2.6]) m.box(s * 1.27 - 0.22, 0.05, z - 0.52, s * 1.27 + 0.22, 1.05, z + 0.52, TYRE, 0.8, 1);   // the three axles, a wheel a side
+    for (const s of [-1, 1]) m.box(s * 1.27 - 0.26, 1.05, -5.9, s * 1.27 + 0.26, 1.14, -1.9, CHASSIS, 0.8, 1);   // mudguard over the bogie
+    m.box(-1.2, 0.55, -6.95, 1.2, 0.8, -6.8, METAL, 0.8, 1);                         // the under-run bar
+    QZ(m, K('#c42b2b'), -6.812, -1.2, -0.85, 1.0, 1.28, -1, 1); QZ(m, K('#c42b2b'), -6.812, 0.85, 1.2, 1.0, 1.28, -1, 1);   // red rear lights
+    QZ(m, sh(col, 0.5), -6.806, -0.02, 0.02, 1.4, 3.9, -1, 1);                        // the rear doors' join
+    m.box(-0.66, 0.15, 4.7, -0.54, 1.12, 4.82, METAL, 0.8, 1); m.box(0.54, 0.15, 4.7, 0.66, 1.12, 4.82, METAL, 0.8, 1);   // landing legs
+    m.box(-0.55, 0.15, 4.7, 0.55, 0.22, 4.82, METAL, 0.8, 1);                        // their foot bar
+    m.frust(1.0, [-0.5, 6.0, 0.5, 6.9], 1.12, [-0.5, 6.0, 0.5, 6.9], DARK, 0.7, 0.9);   // king pin plate
   } },
-  lorry: { hl: 4.1, hw: 1.3, add(m, u) {
-    const col = LORRY[Math.floor(u * LORRY.length)];
-    m.box(-1.0, 0.62, -4.3, 1.0, 1.0, 3.9, CHASSIS, 0.7, 0.95);                // chassis
-    m.box(-1.28, 1.0, -4.3, 1.28, 3.55, 2.2, col, 0.85, 1);                     // the body
-    m.frust(0.9, [-1.2, 2.35, 1.2, 4.05], 2.95, [-1.2, 2.35, 1.2, 3.5], K('#c8ccd0'), 0.85, 1);   // cab, the windscreen leans back
-    m.quad(GLASS, [-1.0, 2.0, 3.72], [1.0, 2.0, 3.72], [1.0, 2.8, 3.52], [-1.0, 2.8, 3.52], 1);
-    for (const s of [-1, 1]) { m.box(s * 1.2 - 0.17, 0.05, -3.4, s * 1.2 + 0.17, 1.0, -1.6, TYRE, 0.8, 1); m.box(s * 1.2 - 0.17, 0.05, 2.75, s * 1.2 + 0.17, 1.0, 3.6, TYRE, 0.8, 1); }
+  lorry: { hl: 4.2, hw: 1.3, add(m, u) {
+    const col = LORRY[Math.floor(u * LORRY.length)], cab = u * 5 % 1 < 0.5 ? K('#e2e0d8') : K('#3a5a82');
+    m.box(-1.0, 0.62, -4.3, 1.0, 1.0, 3.9, CHASSIS, 0.7, 0.95);                     // chassis
+    m.box(-1.28, 1.0, -4.3, 1.28, 3.55, 2.2, col, 0.9, 1);                           // the body
+    m.box(-1.29, 1.0, -4.3, 1.29, 1.3, 2.2, sh(col, 0.6), 0.8, 0.95);               // dark lower edge of it
+    m.box(-1.2, 0.9, 2.35, 1.2, 1.6, 4.05, cab, 0.8, 1);                             // cab, the engine part
+    m.frust(1.6, [-1.2, 2.35, 1.2, 4.05], 2.95, [-1.2, 2.35, 1.2, 3.55], cab, 0.95, 1);   // the cab leans back
+    QZ(m, DARK, 4.056, -0.8, 0.8, 1.0, 1.45, 1, 1);                                  // grille
+    QZ(m, K('#f0ecd4'), 4.057, -1.1, -0.85, 1.15, 1.3, 1, 1); QZ(m, K('#f0ecd4'), 4.057, 0.85, 1.1, 1.15, 1.3, 1, 1);   // headlamps
+    m.quad(GLASS, [-1.05, 1.75, 3.9], [1.05, 1.75, 3.9], [1.05, 2.8, 3.585], [-1.05, 2.8, 3.585], 1);   // windscreen
+    for (const s of [-1, 1]) QX(m, GLASS, s * 1.207, 1.7, 2.75, 2.55, 3.65, s, 1);   // side windows
+    m.box(-1.25, 0.4, 4.05, 1.25, 0.85, 4.25, METAL, 0.8, 1);                        // bumper
+    for (const s of [-1, 1]) { m.box(s * 1.2 - 0.2, 0.05, -3.5, s * 1.2 + 0.2, 1.0, -2.3, TYRE, 0.8, 1); m.box(s * 1.2 - 0.17, 0.05, 2.75, s * 1.2 + 0.17, 1.0, 3.6, TYRE, 0.8, 1); }
+    QZ(m, K('#c42b2b'), -4.306, -1.1, -0.8, 1.1, 1.3, -1, 1); QZ(m, K('#c42b2b'), -4.306, 0.8, 1.1, 1.1, 1.3, -1, 1);
   } },
-  pallets: { hl: 1.5, hw: 1.5, add(m, u) {
-    for (const [x, z, k] of [[-0.7, -0.5, 0], [0.7, 0.55, 1]]) {
-      if (k === 0) { m.box(x - 0.6, 0, z - 0.4, x + 0.6, 1.0, z + 0.4, WOOD, 0.8, 1); m.quad(WOOD_D, [x - 0.6, 0.3, z + 0.401], [x + 0.6, 0.3, z + 0.401], [x + 0.6, 0.38, z + 0.401], [x - 0.6, 0.38, z + 0.401]); m.quad(WOOD_D, [x - 0.6, 0.7, z + 0.401], [x + 0.6, 0.7, z + 0.401], [x + 0.6, 0.78, z + 0.401], [x - 0.6, 0.78, z + 0.401]); }   // empty ones stacked
-      else { m.box(x - 0.6, 0, z - 0.4, x + 0.6, 0.14, z + 0.4, WOOD, 0.8, 1); m.box(x - 0.58, 0.14, z - 0.38, x + 0.58, 1.55, z + 0.38, u < 0.5 ? K('#d6d9dc') : K('#b99b6a'), 0.85, 1); }   // wrapped goods, or cartons
+  pallets: { hl: 1.6, hw: 1.5, add(m, u) {
+    const x = -0.75, z = -0.5;   // a stack of empty pallets: dark gaps, light deck boards on the long faces
+    m.box(x - 0.6, 0, z - 0.4, x + 0.6, 1.0, z + 0.4, WOOD_D, 0.8, 1);
+    for (let i = 0; i < 6; i++) { const y0 = i * 0.165 + 0.09, y1 = y0 + 0.07; QZ(m, WOOD, z + 0.401, x - 0.6, x + 0.6, y0, y1, 1, 1); QZ(m, WOOD, z - 0.401, x - 0.6, x + 0.6, y0, y1, -1, 1); QX(m, WOOD, x + 0.601, y0, y1, z - 0.4, z + 0.4, 1, 0.9); QX(m, WOOD, x - 0.601, y0, y1, z - 0.4, z + 0.4, -1, 0.9); }
+    const g = 0.75, h = 0.55;   // wrapped goods on a pallet, with a strap
+    const film = FILM[Math.floor(u * FILM.length)];
+    m.box(g - 0.6, 0, h - 0.4, g + 0.6, 0.14, h + 0.4, WOOD, 0.8, 1);
+    m.box(g - 0.58, 0.14, h - 0.38, g + 0.58, 1.55, h + 0.38, film, 0.85, 1);
+    QZ(m, sh(film, 0.6), h + 0.382, g - 0.58, g + 0.58, 0.7, 0.78, 1, 1); QX(m, sh(film, 0.6), g + 0.582, 0.7, 0.78, h - 0.38, h + 0.38, 1, 1);
+  } },
+  drums: { hl: 1.1, hw: 1.1, add(m, u) {
+    const c = DRUMS[Math.floor(u * DRUMS.length)];
+    m.box(-0.62, 0, -0.62, 0.62, 0.12, 0.62, WOOD, 0.8, 1);     // on a pallet
+    for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) { m.prism(x, z, 0.12, 1.0, 0.285, 6, c); m.prism(x, z, 0.5, 0.58, 0.295, 6, sh(c, 0.7), 0.3, false); }   // with a rolling hoop
+  } },
+  crates: { hl: 1.1, hw: 0.9, add(m, u) {
+    const c = CRATE[Math.floor(u * CRATE.length)];
+    for (const [x, y, z] of [[-0.45, 0, 0], [0.45, 0, 0], [-0.45, 0.4, 0], [0.45, 0.4, 0], [0, 0.8, 0]]) {
+      m.box(x - 0.42, y, z - 0.3, x + 0.42, y + 0.39, z + 0.3, c, 0.8, 1);
+      QZ(m, sh(c, 0.45), z + 0.302, x - 0.18, x + 0.18, y + 0.24, y + 0.3, 1, 1);   // the hand slot
     }
   } },
-  drums: { hl: 1.0, hw: 1.0, add(m, u) {
-    const c = DRUMS[Math.floor(u * DRUMS.length)];
-    for (const [x, z] of [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]]) m.prism(x, z, 0, 0.88, 0.29, 6, c);
-  } },
-  crates: { hl: 1.0, hw: 0.8, add(m, u) {
-    const c = CRATE[Math.floor(u * CRATE.length)];
-    for (const [x, y, z] of [[-0.3, 0, 0], [0.3, 0, 0], [-0.3, 0.32, 0.0], [0.3, 0.32, 0], [0, 0.64, 0]]) m.box(x - 0.29, y, z - 0.38, x + 0.29, y + 0.31, z + 0.38, c, 0.8, 1);
-  } },
-  skip: { hl: 1.9, hw: 1.0, add(m, u) {
+  skip: { hl: 1.9, hw: 1.05, add(m, u) {
     const c = SKIPS[Math.floor(u * SKIPS.length)];
-    m.frust(0.15, [-0.8, -1.5, 0.8, 1.5], 1.25, [-0.98, -1.85, 0.98, 1.85], c, 0.75, 1);
+    m.frust(0.04, [-0.85, -1.2, 0.85, 1.2], 1.2, [-1.02, -1.9, 1.02, 1.9], c, 0.75, 1);   // sloped ends and sides
     m.quad(K('#4b463f'), [-0.9, 1.0, -1.7], [-0.9, 1.0, 1.7], [0.9, 1.0, 1.7], [0.9, 1.0, -1.7], 1);   // what is in it
+    for (const s of [-1, 1]) QX(m, sh(c, 0.55), s * 1.0, 0.95, 1.12, -1.75, -1.0, s, 1);   // hazard band at one end
   } },
 };
 function cont(m, L, col) {
-  const h = L / 2;
-  m.box(-1.22, 0.05, -h, 1.22, 2.64, h, col, 0.8, 1);
-  m.box(-1.235, 0.05, -h, 1.235, 0.26, h, DARK, 0.7, 0.9);                       // the bottom rail
-  m.quad(col, [-1.15, 0.3, h + 0.005], [-0.02, 0.3, h + 0.005], [-0.02, 2.5, h + 0.005], [-1.15, 2.5, h + 0.005], 0.55);   // the doors, a shade darker than the body
-  m.quad(col, [0.02, 0.3, h + 0.005], [1.15, 0.3, h + 0.005], [1.15, 2.5, h + 0.005], [0.02, 2.5, h + 0.005], 0.62);
+  const h = L / 2, dk = sh(col, 0.7), n = Math.round(L / 1.1), w = (L - 0.5) / n;
+  m.box(-1.22, 0.1, -h, 1.22, 2.64, h, col, 0.8, 1);
+  m.box(-1.235, 0.05, -h, 1.235, 0.24, h, DARK, 0.7, 0.9);                       // the bottom rail
+  for (const s of [-1, 1]) for (let i = 0; i < n; i += 2) QX(m, sh(col, 0.72), s * 1.2235, 0.3, 2.5, -h + 0.25 + i * w, -h + 0.25 + (i + 1) * w, s, 1);   // corrugation: alternate darker bands
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 1.22 - 0.07, 0.05, sz * h - 0.07, sx * 1.22 + 0.07, 2.66, sz * h + 0.07, dk, 0.9, 1);   // corner posts
+  QZ(m, sh(col, 0.55), h + 0.006, -1.1, -0.03, 0.3, 2.5, 1, 1); QZ(m, sh(col, 0.62), h + 0.006, 0.03, 1.1, 0.3, 2.5, 1, 1);   // the doors, darker
+  for (const x of [-0.5, 0.5]) m.box(x - 0.035, 0.3, h + 0.006, x + 0.035, 2.5, h + 0.05, METAL, 0.8, 1);   // door bars
+  QZ(m, sh(col, 0.8), -h - 0.006, -1.1, 1.1, 0.3, 2.5, -1, 1);                    // the blind end
 }
 const WEIGHTS = [['cont20', 22], ['cont40', 12], ['trailer', 18], ['lorry', 14], ['pallets', 12], ['drums', 7], ['crates', 5], ['skip', 7]];
 const WSUM = WEIGHTS.reduce((s, w) => s + w[1], 0);
@@ -152,16 +184,18 @@ export const PIERS = [
 
 // ------------------------------------------------------------------ what generate() calls
 // env: { S, bl, own, inB, nearWall, asphalt, nearRoad, occHit, occAdd, gy, inBounds, fall }.  Returns null, or { yard: BufferGeometry | null, boats: [{ geo, m: Float32Array(16 per boat), c: Float32Array(3 per boat), n }] }.
+// ?yardrow=x,z: one of each model in a row at that spot of its tile (for the model sheet; drawn with the yard mesh)
+const ROWM = typeof location !== 'undefined' ? location.search.match(/yardrow=(-?\d+),(-?\d+)/) : null;
 const NOYARD = typeof location !== 'undefined' && location.search.includes('noyard');   // ?noyard: neither yards nor boats (for before / now pictures)
 export function* yardSet(env, over) {
   if (NOYARD) return null;
-  const { S } = env, out = { yard: null, boats: [], nYard: 0, nBoats: 0, pos: [] };
+  const { S } = env, out = { yard: null, boats: [], nYard: 0, nBoats: 0 };
   const yd = new MB();
   // --- A. yards
   const fseg = []; for (const f of S.fences || []) { if (f.k !== 'w' && f.k !== 'f' && f.k !== 'r') continue; const p = f.p; if (!p) continue; for (let i = 0; i + 3 < p.length; i += 2) fseg.push(p[i], p[i + 1], p[i + 2], p[i + 3]); }
   const nearFence = (x, z, d) => { for (let i = 0; i < fseg.length; i += 4) { const ax = fseg[i], az = fseg[i + 1], dx = fseg[i + 2] - ax, dz = fseg[i + 3] - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)); if (hh(x - ax - dx * t, z - az - dz * t) < d) return true; } return false; };
   const area = p => { let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += p[j] * p[i + 1] - p[i] * p[j + 1]; return Math.abs(a) / 2; };
-  let cap = 90;
+  let cap = 170;
   for (let bi = 0; bi < env.own.length && cap > 0; bi++) {
     const b = S.bdata[bi]; if (!b || !b.p || b.p.length < 8) continue;
     if (STYLE_FIX[b.id] !== 'ind' && !/^(industrial|warehouse|factory)$/.test(b.t || '')) {
@@ -169,10 +203,10 @@ export function* yardSet(env, over) {
       if (!indAt(cx, cz)) continue;
     }
     const A = area(b.p); if (A < 700) continue;
-    const seed = (b.c || 0) * 7.31 + bi * 0.17, n = Math.min(5, Math.floor(hash(seed, 1.1) * (2.3 + A / 2000)));   // 0 to 4 a shed, more of them at the big ones
+    const seed = (b.c || 0) * 7.31 + bi * 0.17, n = Math.min(9, Math.floor(hash(seed, 1.1) * (4.6 + A / 1000)));   // 0 to 4 a shed, more of them at the big ones
     if (!n) continue;
     const ring = env.bl[bi].outer, o = env.bl[bi];
-    for (let q = 0; q < n * 8 && cap > 0; q++) {   // a few tries for each prop
+    for (let q = 0; q < n * 6 && cap > 0; q++) {   // a few tries for each prop
       if (over()) yield;
       const u1 = hash(seed, 2.3, q), u2 = hash(seed, 3.7, q), u3 = hash(seed, 5.1, q), u4 = hash(seed, 8.9, q);
       const e = Math.floor(u1 * ring.length), P0 = ring[e], P1 = ring[(e + 1) % ring.length], el = hh(P1[0] - P0[0], P1[1] - P0[1]); if (el < 8) continue;
@@ -196,13 +230,20 @@ export function* yardSet(env, over) {
       const stack = (name === 'cont20' || name === 'cont40') && hash(seed, 4.4, q) < 0.22;
       if (stack) { const s2 = new MB(); cont(s2, name === 'cont20' ? 6.06 : 12.19, CONT[Math.floor(hash(seed, 7.7, q) * CONT.length)]); for (let i = 1; i < s2.p.length; i += 3) s2.p[i] += 2.64; sub.p.push(...s2.p); sub.c.push(...s2.c); }
       for (let i = 0; i < sub.p.length; i += 3) { const lx = sub.p[i], lz = sub.p[i + 2]; yd.p.push(x + lx * c + lz * s, gmax + sub.p[i + 1] - 0.06, z - lx * s + lz * c); }
-      yd.c.push(...sub.c); env.occAdd(x, z, Math.max(M.hl, M.hw) * 0.9); out.nYard++; out.pos.push([Math.round(x), Math.round(z), name]); cap--;
+      yd.c.push(...sub.c); env.occAdd(x, z, Math.max(M.hl, M.hw) * 0.9); out.nYard++; cap--;
       if ((name === 'cont20' || name === 'cont40') && hash(seed, 12.5, q) < 0.3 && cap > 0) {   // a second one beside it, the way they are lined up
         const x2 = x + nx * (M.hw * 2 + 0.35), z2 = z + nz * (M.hw * 2 + 0.35); let ok2 = env.inBounds(x2, z2) && !env.occHit(x2, z2, 1.2) && groundY(x2, z2) > 0.4;
         for (const [lx, lz] of [[0, 0], [M.hw, M.hl], [-M.hw, M.hl], [M.hw, -M.hl], [-M.hw, -M.hl]]) { if (!ok2) break; const wx = x2 + lx * c + lz * s, wz = z2 - lx * s + lz * c; if (env.inB(wx, wz) || env.nearWall(wx, wz, 1.4) || env.asphalt(wx, wz) || nearFence(wx, wz, 1.3)) ok2 = false; else { const nr = env.nearRoad(wx, wz, 16); if (nr && nr.d - (nr.road.w || 6) / 2 < 7) ok2 = false; } }
         if (ok2) { const s3 = new MB(); cont(s3, name === 'cont20' ? 6.06 : 12.19, CONT[Math.floor(hash(seed, 13.1, q) * CONT.length)]); const gy2 = groundY(x2, z2); for (let i = 0; i < s3.p.length; i += 3) { const lx = s3.p[i], lz = s3.p[i + 2]; yd.p.push(x2 + lx * c + lz * s, gy2 + s3.p[i + 1] - 0.06, z2 - lx * s + lz * c); } yd.c.push(...s3.c); env.occAdd(x2, z2, Math.max(M.hl, M.hw) * 0.9); out.nYard++; cap--; }
       }
       void y0;
+    }
+  }
+  if (ROWM) {
+    const rx = +ROWM[1], rz = +ROWM[2];
+    if (rx >= S.x0 && rx < S.x1 && rz >= S.z0 && rz < S.z1) {
+      let i = 0;
+      for (const name of ['cont20', 'cont40', 'trailer', 'lorry', 'pallets', 'drums', 'crates', 'skip']) { const sub = new MB(); MODEL[name].add(sub, 0.1 + i * 0.07); for (let q = 0; q < sub.p.length; q += 3) yd.p.push(rx + sub.p[q], groundY(rx, rz + i * 24) + sub.p[q + 1], rz + i * 24 + sub.p[q + 2]); yd.c.push(...sub.c); i++; }
     }
   }
   if (yd.p.length) { out.yard = yd.geo(); }
@@ -217,15 +258,18 @@ export function* yardSet(env, over) {
         const [ax, az] = pl[i], [bx, bz] = pl[i + 1], len = hh(bx - ax, bz - az); if (len < 6) continue; const tx = (bx - ax) / len, tz = (bz - az) / len;
         for (const side of [1, -1]) {
           const nx = -tz * side, nz = tx * side;
-          for (let t = 2.0, k = 0; t < len - 1.5; t += 3.7, k++) {
+          let step = 3.7;
+          for (let t = 2.0, k = 0; t < len - 1.5; t += step, k++) {
+            step = 3.7;
             const r1 = hash(li * 13.7 + i, k * 1.9 + side, 4.1), r2 = hash(li * 3.1 + i, k * 2.3, side * 7.7 + 1), r3 = hash(li + 0.5, k * 0.7 + i, side + 9.3);
             if (r1 < 0.12) continue;   // an empty berth now and then
-            const sail = r2 < 0.3 ? 1 : 0, L = (sail ? 8 : 6.4) + r3 * (sail ? 3.4 : 4.2), s = L / 8, x = ax + tx * t + nx * (2.7 + L / 2), z = az + tz * t + nz * (2.7 + L / 2);
+            const yacht = li >= PIERS.length - 3 && r1 < 0.2 && r2 > 0.3, sail = !yacht && r2 < 0.3 ? 1 : 0, L = yacht ? 17 + r3 * 8 : (sail ? 8 : 6.4) + r3 * (sail ? 3.4 : 4.2), s = L / 8, x = ax + tx * t + nx * (2.7 + L / 2), z = az + tz * t + nz * (2.7 + L / 2);
+            if (yacht) step = L * 0.33 + 1.2;   // a yacht (the motor boat model, 17 to 25 m) on the long walkways of the Acquasanta marina takes several berths
             if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
             if (groundY(x, z) > -0.4 || groundY(x + nx * L / 2, z + nz * L / 2) > -0.3 || groundY(x - nx * L / 2, z - nz * L / 2) > -0.25) continue;
             q4.setFromAxisAngle(up, Math.atan2(nx, nz)); mm.compose(p3.set(x, 0, z), q4, sc.set(s, s, s));   // (nose out, stern to the pontoon)
             mats[sail].push(...mm.elements);
-            const v = hash(li, i + k * 0.31, side + 2.2), c = v < 0.88 ? [1, 1, 1] : v < 0.93 ? [0.6, 0.72, 0.92] : v < 0.96 ? [0.9, 0.5, 0.45] : [0.86, 0.84, 0.78];
+            const v = yacht ? 0 : hash(li, i + k * 0.31, side + 2.2), c = v < 0.88 ? [1, 1, 1] : v < 0.93 ? [0.6, 0.72, 0.92] : v < 0.96 ? [0.9, 0.5, 0.45] : [0.86, 0.84, 0.78];
             cols[sail].push(c[0], c[1], c[2]); out.nBoats++;
           }
         }
