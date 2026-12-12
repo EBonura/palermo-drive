@@ -21,6 +21,7 @@
 //   insArea         smallest footprint (m2) that may become a housing insula (default 300); front: how far (m) a facade may stand behind a garden strip or lane and still count as a street front
 import { HEIGHT_FIX } from './height-fix-ovest.js';
 import './height-fix-est.js';   // more heights, south-east outskirts
+import './height-fix-ind.js';   // northern industrial zone: halls that were drawn as flats
 
 
 const K = Math.cos(38.11572 * Math.PI / 180) * 111320; // same local projection as core.js (origin Quattro Canti)

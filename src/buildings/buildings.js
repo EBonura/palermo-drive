@@ -19,6 +19,7 @@ import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
 import { KIT_UV } from './clutter-kit.js';
+import { IND_ROOF, indRoof } from './ind-roofs.js';   // saw-tooth and vaulted roofs of a few halls (northern industrial zone)
 import { roofWant, OLDZ } from '../city/roof-want.js';   // the roof decision, shared with the low ring and the far city
 import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/buildings/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
 import * as workPool from '../workers/work-pool.js';
@@ -1100,6 +1101,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const k = B.roofK, V = i => [all[i].x, yTop, all[i].y, all[i].x / 3.5, all[i].y / 3.5, k];
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
       } catch (e) { /* skip broken ring */ }
+      if (B.ir && stack === undefined && !nHole) indRoof(gbuf, THREE, outerPts, yTop, B.ir, B.terrLay, B.roofCol);
       if (!S.ruin && !S.silo) { if (ROOFS && !S.ind && !B.school) { if (DET) TER.terrace(dbuf, dc.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, pw: !!S.pwf || S.pal === 'pw' }); } else roofProps(dbuf, outerPts, hp, yTop, area, r); }   // (roofProps always runs: it draws from the building's random stream, and what the later parts of the building take from it must not depend on the level)
     } else if (hipRing) {
       const lay = B.pitchLay ?? LID.tiles;
@@ -1219,6 +1221,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
       if (OV && OV.gl) B.gl = OV.gl;
+      if (S.ind && IND_ROOF[b.id]) B.ir = IND_ROOF[b.id];
       if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
       B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);
       if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns
