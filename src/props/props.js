@@ -4106,6 +4106,28 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       }
     }
     stats.trees_street2 = tn;
+    // Via Messina Marine east of x 5900: the verges are walls of tall reed (Arundo), thickest on the sea side (Mapillary 757332014982753, 461218134939582, 480027223082106, 160681389408519: canes
+    // 2 to 4 m over a steel or yellow guard rail, no trees). 2D cane sprites in stands with gaps, 1.3 to 3.5 m off the asphalt edge, both sides. Not verified: the real density (read by eye).
+    let rn = 0;
+    for (const { r, p } of eligible) {
+      if (!/Messina Marine/.test(r.n || '')) continue;
+      for (let i = 0; i < p.length - 1; i++) {
+        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
+        const tx = dx / L, tz = dz / L;
+        for (let s = 0.4; s < L; s += 1.0 + 1.8 * tspot(a[0] + tx * s, a[1] + tz * s, 31)) {
+          const cx = a[0] + tx * s, cz = a[1] + tz * s;
+          if (cx < 5900 || !inBounds(cx, cz) || nearJunction(cx, cz, 9)) continue;
+          for (const sg of [1, -1]) {
+            if (tspot(cx * 0.2, cz * 0.2, sg + 41) > 0.8) continue;   // gaps of 10 m or so: a drive, a gate, a stand cut
+            const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
+            const o = e + 1.3 + 2.2 * tspot(cx, cz, sg + 51), x = cx + nx * o, z = cz + nz * o;
+            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearBridge(x, z)) continue;
+            spr(sprPick(SPR_CANE, tspot(x, z, 3)), x, z, 0.8 + 0.7 * tspot(x, z, 7), tspot(x, z, 1), tspot(x, z, 2), tspot(x, z, 4)); rn++;
+          }
+        }
+      }
+    }
+    stats.reeds_messina = rn;
   }
 
   // ---------- 14. furniture of the roads at the edge of town and in the country (own random stream: nothing above moves)

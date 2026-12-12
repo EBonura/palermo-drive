@@ -24,12 +24,14 @@ export const EXTRA = [
   { name: 'Monreale road wall', look: MON_WALL, line: [-4778.1, 2606.3, -4777.0, 2600.1, -4776.0, 2593.8, -4774.9, 2587.6, -4773.8, 2581.3] },
   { name: 'Monreale road wall', look: MON_WALL, line: [-5117.6, 2996.8, -5115.4, 2992.9, -5112.3, 2987.5, -5109.3, 2982.1, -5106.3, 2976.6, -5103.2, 2971.2, -5100.2, 2965.8, -5097.1, 2960.4, -5094.1, 2954.9, -5091.0, 2949.3, -5087.6, 2943.7, -5084.2, 2938.0, -5080.8, 2932.4, -5077.0, 2926.3, -5073.0, 2920.7, -5068.9, 2915.2, -5064.8, 2909.6, -5060.8, 2904.1, -5056.7, 2898.5, -5052.0, 2892.2, -5047.4, 2887.7, -5042.8, 2883.1, -5038.0, 2878.3, -5032.4, 2873.4, -5026.7, 2868.4, -5020.8, 2863.2, -5015.2, 2858.8, -5009.6, 2854.4] },
 ];
+import { MESSINA_RAILS } from './wall-looks-messina.js';
 function segd(ax, az, bx, bz, x, z) { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)); return Math.hypot(x - ax - dx * t, z - az - dz * t); }
 function onLines(runs, x, z, tol) { for (const e of runs) for (let i = 0; i + 3 < e.line.length; i += 2) if (segd(e.line[i], e.line[i + 1], e.line[i + 2], e.line[i + 3], x, z) < tol) return true; return false; }
 export function addExtraWalls(list, key) {
   const [ti, tj] = typeof key === 'number' ? [Math.floor(key / 1000) - 200, (key % 1000) - 200] : String(key).split('_').map(Number);   // (world.js nk: (i + 200) * 1000 + (j + 200)) if (!(ti === ti && tj === tj)) return list;
   const x0 = ti * 500 - 10, z0 = tj * 500 - 10, mine = EXTRA.filter(e => { const l = e.line; let hit = false; for (let i = 0; i < l.length; i += 2) if (l[i] >= x0 && l[i] <= x0 + 520 && l[i + 1] >= z0 && l[i + 1] <= z0 + 520) { hit = true; break; } return hit; });
-  if (!mine.length) return list;
+  const rails = MESSINA_RAILS.filter(l => l[0] >= ti * 500 && l[0] < ti * 500 + 500 && l[1] >= tj * 500 && l[1] < tj * 500 + 500).map(l => ({ k: 'g', h: 0.8, s: 3, p: l }));   // (a run belongs to the tile its first point is in)
+  if (!mine.length) return rails.length ? (list || []).concat(rails) : list;
   const keep = (list || []).filter(r => { if (!r.p || r.k === 'g') return true; let on = 0, n = 0; for (let i = 0; i < r.p.length; i += 2) { n++; if (onLines(mine, r.p[i], r.p[i + 1], 6)) on++; } return on * 2 < n; });   // (a survey piece mostly on a traced line is the same wall)
-  return keep.concat(mine.map(e => ({ p: e.line.slice(), bk: 'w', k: 'w', h: e.look.h, look: e.look })));
+  return keep.concat(mine.map(e => ({ p: e.line.slice(), bk: 'w', k: 'w', h: e.look.h, look: e.look })), rails);
 }
