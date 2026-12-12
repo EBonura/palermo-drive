@@ -44,11 +44,12 @@ try {
   await B.page.evaluate(() => { const c = window.game.car; c.x = 142.5; c.z = -219; c.th = 0.12; c.vx = c.vz = 0; });
   if (shots) { await sleep(2500); await B.page.screenshot({ path: shots + '/' + tag + '-bob-sees-anna.png' }); }
   // a change in the Garage while online
-  await A.page.evaluate(() => { const g = window.__p2p.garage; g.setPart('spoiler', 'biplano'); g.setPart('fly', ''); g.setPart('swim', 'galleggianti'); });
-  ok('Anna changes her parts: Bob sees the change', await until(async () => { const p = await partsOn(B, hA); return p && p.spoiler === 'biplano' && !p.fly && p.swim === 'galleggianti'; }, 15000), JSON.stringify(await partsOn(B, hA)));
-  const r2 = await rigOf(B, hA); ok('and the rig is rebuilt', r2.pk.includes('spoilerbiplano') && r2.pk.includes('swimgalleggianti') && !r2.pk.includes('flyali'), r2.pk);
+  // (taking a part off: fitting one needs its node of the Garage tree owned, which a test page does not have)
+  const p0 = await partsOn(B, hA); await A.page.evaluate(() => { const g = window.__p2p.garage; g.setPart('neon', ''); g.setPart('exhaust', ''); });
+  ok('Anna changes her parts: Bob sees the change', !!p0.neon && !!p0.exhaust && await until(async () => { const p = await partsOn(B, hA); return p && !p.neon && !p.exhaust && p.swim === p0.swim; }, 15000), JSON.stringify([p0, await partsOn(B, hA)]));
+  const r2 = await rigOf(B, hA); ok('and the rig is rebuilt', !r2.pk.includes('neon') && !r2.pk.includes('exhaust'), r2.pk);
   if (shots) { await sleep(1500); await B.page.screenshot({ path: shots + '/' + tag + '-bob-sees-anna-changed.png' }); }
-  await A.page.evaluate(() => { const g = window.__p2p.garage; for (const p of ['spoiler', 'exhaust', 'neon', 'swim']) g.setPart(p, ''); });
+  await A.page.evaluate(() => { const g = window.__p2p.garage; for (const p of ['spoiler', 'exhaust', 'neon', 'swim', 'fly']) g.setPart(p, ''); });
   ok('everything taken off: Bob sees a bare lapa again', await until(async () => { const r = await rigOf(B, hA); return r && r.pk === ''; }, 15000), JSON.stringify(await rigOf(B, hA)));
   ok('no page errors', !A.errs.length && !B.errs.length, JSON.stringify([...A.errs, ...B.errs]));
 } finally { await h.close(); }

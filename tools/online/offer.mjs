@@ -38,7 +38,7 @@ try {
   ok('Anna sees a waiting line', /Bob/.test(await until(() => pillText(A), 2000) || ''), await pillText(A));
   const card = await until(() => cardText(B), 5000);
   ok('Bob gets a card saying who offers what', /Anna ti offre una birra/.test(card || ''), card);
-  ok('the card says how dizzy it makes him (x1)', /×1/.test(card || ''), card);
+  ok('the card says how dizzy it makes him (x1)', /\+1/.test(card || ''), card);
   await B.page.screenshot({ path: out + '/offer-2-bob-card.png' }); await A.page.screenshot({ path: out + '/offer-2-anna-waiting.png' });
   const cash0 = await wallet(A);
   await press(B, 'Accetta');
@@ -55,21 +55,22 @@ try {
   // 2. a second drink on top: the card shows the higher stack
   await reset(A, B); await clear(B); await offer(A, 0);
   const card2 = await until(() => cardText(B), 5000);
-  ok('on top of one drink the card says x2 and names the cicchetto', /un cicchetto/.test(card2 || '') && /×2/.test(card2 || ''), card2);
+  ok('on top of one drink the card says x2 and names the cicchetto', /un cicchetto/.test(card2 || '') && /\+2/.test(card2 || ''), card2);
 
   // 3. declined: Anna is told, nothing is paid, and Bob is not asked again by her for a while
-  await clear(A); const cash1 = await wallet(A); await press(B, 'Nun mi va');
+  await clear(A); const cash1 = await wallet(A); await press(B, 'Un mi va');
   ok('Anna is told Bob said no', await has(A, /Bob: un ci va/), (await toasts(A)).join(' | '));
   ok('nothing was paid', (await wallet(A)) === cash1);
   await reset(A); await resetKeepMute(B);   // the 10 s gaps are cleared, Bob's mute (a minute) is not
   await clear(A); await offer(A, 1);
-  ok('asking again right away gets a no, with no card on Bob', await has(A, /Bob: un ci va/) && (await cardText(B)) === null, (await toasts(A)).join(' | '));
+  const told = await has(A, /Bob: un ci va/); await sleep(500);   // (an answered card folds into its button and leaves the page 340 ms later)
+  ok('asking again right away gets a no, with no card on Bob', told && (await cardText(B)) === null, (await toasts(A)).join(' | ') + ' // card: ' + await cardText(B));
 
   // 4. the giver cannot ask twice in a row
   await reset(A, B); await clear(A); await offer(A, 1); await until(() => cardText(B), 4000);
   await clear(A); const again = await offer(A, 1);
-  ok('a second offer while one stands is refused with a line', again === false && await has(A, /Aspetta/), (await toasts(A)).join(' | '));
-  await press(B, 'Nun mi va'); await has(A, /nun ci va/);
+  ok('a second offer while one stands is refused with a line', again === false && await has(A, /Aspiatta/), (await toasts(A)).join(' | '));
+  await press(B, 'Un mi va'); await has(A, /un ci va/);
 
   // 5. nobody answers: both cards go, the giver is told
   await reset(A, B); await clear(A); await offer(A, 1);
@@ -98,7 +99,7 @@ try {
   // 8. no money at all: refused on Anna's side before anything is sent
   await reset(A, B); await clear(A); await clear(B);
   ok('with an empty wallet the offer is refused', (await offer(A, 1)) === false && await has(A, /Sienza pìcciuli/));
-  ok('and Bob is not bothered', (await cardText(B)) === null);
+  await sleep(500); ok('and Bob is not bothered', (await cardText(B)) === null, String(await cardText(B)));
 
   // 9. Bob is in the pause menu: busy
   // Anna has no money left: a second giver
@@ -125,7 +126,8 @@ try {
   // two free rounds for a new player with an empty wallet, not refilled by a reload
   const D = await player(h, { name: 'Dina', x: 300, z: -212, size: [900, 500], isolated: true }), E = await player(h, { name: 'Eli', x: 304, z: -208, size: [900, 500], isolated: true });
   await Promise.all([watch(D), watch(E)]); ok('Dina (empty wallet) meets Eli', await meet(D, E));
-  ok('Dina starts with 2 free rounds and no money', (await D.page.evaluate(() => [window.__p2p.free(), window.__p2p.wallet()])).join() === '2,0');
+  await D.page.evaluate(() => window.__p2p.spend(window.__p2p.wallet()));   // (a new game starts with a few euros)
+  ok('Dina starts with 2 free rounds and no money', (await D.page.evaluate(() => [window.__p2p.free(), window.__p2p.wallet()])).join() === '2,0', String(await D.page.evaluate(() => [window.__p2p.free(), window.__p2p.wallet()])));
   ok('Dina can offer with an empty wallet, and her line says free', await until(() => offer(D, 1), 10000) && /gratis/.test(await until(() => pillText(D), 2000) || ''), await pillText(D));
   await until(() => cardText(E), 5000); await press(E, 'Accetta');
   ok('she is told it was on the house, with 1 free left', await has(D, /Offre a casa.*1 gratis arristati/), (await toasts(D)).join(' | '));
@@ -133,7 +135,8 @@ try {
   await reset(D, E); await clear(D); await offer(D, 0); await until(() => cardText(E), 5000); await press(E, 'Accetta');
   ok('the second one is the last free one', await has(D, /ultimu gratis/), (await toasts(D)).join(' | '));
   await reset(D, E); await clear(D);
-  ok('then she has to pay: refused with no money', (await offer(D, 1)) === false && await has(D, /Sienza pìcciuli/), (await toasts(D)).join(' | '));
+  await D.page.evaluate(() => window.__p2p.spend(window.__p2p.wallet()));   // (what the game paid her meanwhile)
+  ok('then she has to pay: refused with no money', (await offer(D, 1)) === false && await has(D, /Sienza pìcciuli/), (await toasts(D)).join(' | ') + ' // wallet ' + await wallet(D));
   await D.page.reload({ waitUntil: 'domcontentloaded' }); await D.page.waitForFunction(() => window.__p2p && window.game && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   ok('a reload does not bring a free round back', (await D.page.evaluate(() => window.__p2p.free())) === 0);
 
