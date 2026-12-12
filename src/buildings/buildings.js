@@ -274,6 +274,7 @@ const CORE_Z = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg']), T
 const VILLA_Z = { mondello: 0.6, valdesi: 0.55, sferra: 0.45, arenella: 0.45, acquasanta: 0.45, favorita: 0.55, uditore: 0.35, rigano: 0.35, periph: 0.3, rural: 0.4, monreale: 0.5, isola: 0.4, capaci: 0.4, bellolampo: 0.35, marine: 0.3 };   // [rooftops] share of small houses with a tiled roof, by zone   // [rooftops] the historic core, and the styles that are tiled there
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
 const OLD_PAL = ['#ae6a52', '#b87258', '#a46048', '#cb9a86', '#c48c7a', '#c9a064', '#d0aa70', '#bf9158', '#d6bf84', '#dcc896', '#d2b672', '#dcd1ba', '#d6cbb4', '#bcb09c', '#aea492', '#d0a99c', '#a2745a', '#b5b8a4', '#e4dfd2', '#c29c70', '#8f8474', '#9a8c7c'].map(C);
+const BAND_RAILS = [['rail_s', 3], ['rail_g', .7], ['rail_m', 1]];   // the condo belt (Z.bands): solid parapets, glass, white aluminium; never the old iron lattices
 const PW_RAILS = [['rail_s', 2.2], ['rail_m', 2], ['rail_x', 2], ['rail_c', 1.6], ['rail_a', 1.6], ['rail_g', .8]];   // balcony rails of the post-war blocks
 const OLD_GROUND = {
   market: [['og_shop', 3], ['g_mk_a', 2.4], ['g_mk_b', 1.6], ['g_mk_c', 1.3], ['g_bottega', 1.2], ['og_door', 1], ['g_portone', .4], ['g_bar', .4], ['og_low', .5]],
@@ -731,6 +732,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         if (PF) {
           const pu = hh(ax * 0.31 + 5.7, az * 0.53 + 1.1), ps = PF.pat.reduce((a, b) => a + b, 0); let pat = 0, acc = PF.pat[0];
           while (pat < 4 && pu * ps >= acc) acc += PF.pat[++pat];
+          if (B.bands && hh(ax * 0.57 + 3.3, az * 0.77 + 8.1) < B.bands) pat = 0;   // the condo belt: most street walls are one balcony band per floor
           const per = [1, 2, 3, 3, 1][pat], ph = Math.floor(hh(ax * 0.91 + 2.3, az * 1.7 + 0.9) * per);
           pcol = Array.from({ length: nb }, (_, i) => (i === 0 && E.reflexA) || (i === nb - 1 && E.reflexB) ? 0 : pat === 0 ? 1 : pat === 1 ? ((i + ph) % 2 === 0 ? 1 : 0) : pat === 2 ? ((i + ph) % 3 !== 0 ? 1 : 0) : pat === 3 ? ((i + ph) % 3 === 0 ? 1 : 0) : hh(ax * 2.1 + i * 3.7, az * 1.3 + i) < 0.5 ? 1 : 0);
           if (!pcol.some(Boolean)) pcol[nb >> 1] = 1;
@@ -825,7 +827,16 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
               stoneC = B.stone; slabC = B.slab;
             }
           } else if (bmode === 'pw') {   // post-war: a deep balcony in front of every balcony door, in columns, a rail per column (now and then another one)
-            if (pcol) for (let i = 0; i < nb; i++) {
+            if (pcol && B.bands) for (let i = 0, j; i < nb; i = j) {   // the condo belt: each run of balcony bays is one slab and one parapet per floor, not a balcony per bay
+              for (j = i; j < nb && pcol[j] === pcol[i]; j++);
+              if (!pcol[i]) continue;
+              const w2 = (j - i) * bw / 2 - 0.15, t = (i + j) / 2 / nb, rl1 = hh(ax * 0.7 + i * 1.9, az * 1.1 + i) < 0.8 ? B.pr[0] : B.pr[1];
+              for (let f = 1; f <= nUp; f++) {
+                if (f === nUp && nUp >= 5 && hh(ax * 0.17 + i * 2.3, az * 0.41 + 7.7) < 0.35) continue;   // the top floor is often set back
+                pwBalc(t, floorBase(f), w2, B.pdp, rl1, f === 1, true, true);
+              }
+            }
+            else if (pcol) for (let i = 0; i < nb; i++) {
               if (!pcol[i]) continue;
               const w2 = Math.min(bw * 0.5 - 0.15, PF.maxW ? PF.maxW / 2 : 1.75), t = (i + 0.5) / nb, rl1 = hh(ax * 0.7 + i * 1.9, az * 1.1 + i) < 0.72 ? B.pr[0] : B.pr[1];
               for (let f = 1; f <= nUp; f++) {
@@ -1187,7 +1198,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns
         B.brick = brick; if (brick) B.up = 'pwbw';
         B.pdp = S.pwf.depth[0] + (S.pwf.depth[1] - S.pwf.depth[0]) * hh(cx * 0.53 + 4.1, cz * 0.29 + 8.3);
-        B.pr = [0, 1, 2].map(k => pick(PW_RAILS, () => hh(cx * (0.9 + k * 0.37) + k, cz * (1.1 + k * 0.23) + 2.9 * k)));
+        B.bands = Z.bands || 0;
+        B.pr = [0, 1, 2].map(k => pick(B.bands ? BAND_RAILS : PW_RAILS, () => hh(cx * (0.9 + k * 0.37) + k, cz * (1.1 + k * 0.23) + 2.9 * k)));
         B.conc = new THREE.Color(0.78, 0.77, 0.74).lerp(col, 0.15);
       }
       if (old) { B.old = true; B.town = !!Z.town; B.bayK = 0.82 + 0.5 * hh(cx * 0.37, cz * 0.61); B.corn = Math.max(S.corn, 0.28) * (0.8 + 0.7 * hh(cx * 0.9, cz * 1.3)); B.balcP = key === 'res' ? 0.5 : key === 'low' ? 0 : 0.62; B.habH = Z.habH || null; }   // habH: a zone's own balcony habit of plain houses (the hill borgate and Belmonte Mezzagno: a balcony on most upper floors)
