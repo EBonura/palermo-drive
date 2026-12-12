@@ -15,6 +15,8 @@
 //   roof            multiplier on the chance of a pitched tile roof
 //   ruin            chance a small building is a bombed shell / rubble lot instead
 //   bands           0..1: share of street walls of post-war blocks (pw, blk, pal) drawn as one continuous balcony band per floor (solid or glass parapets), as in the 1960s-70s condo belt
+//   bands + estate: the public housing estates of Sperone and Brancaccio (Mapillary): balcony runs of 2 to 3 bays or a whole wall merged into one slab, and a block's ground floor is shutters, stair doors and garages (side-street mix) even on a through road
+//   redRail: balcony rails of those blocks are red-brown painted iron (rail_r, Sperone only)
 //   town            true: a town of its own (Villabate): the old-town facade machinery of buildings.js with the zone's palette and its own ground floors (TOWN_GROUND); docs/faithfulness/towns.md
 //   insArea         smallest footprint (m2) that may become a housing insula (default 300); front: how far (m) a facade may stand behind a garden strip or lane and still count as a street front
 import { HEIGHT_FIX } from './height-fix-ovest.js';
@@ -80,9 +82,9 @@ export const ZONES = {
   oreto: { plaster: ['#dcc27a', '#d8b890', '#e2c8a0', '#d4a888', '#e6d49c', '#c9b8a0', '#ddd0b4', '#d9a888', '#e8dcc0', '#c8a870'], stone: ['#a98f68'], pStone: 0.12, grime: 0.6, elig: true, sub: true,
     w: { res: .42, pw: .06, blk: .3, n19: .08, ind: .06, pal: .08 }, fl: [[2, 2], [3, 3], [4, 3], [5, 2], [6, 1]], fh: 3.3, roof: 0.4 },
   // Via Giulio Sarmiento (Street View): 4 to 6 storey cream and ochre blocks with stacked balconies and green rails, 3 storey terracotta-orange rendered houses with tile roofs.
-  brancaccio: { plaster: ['#b8c392', '#d8b85e', '#e0aa78', '#cfa86e', '#ece2c8', '#dba698', '#cdd3a6', '#e6d8a6', '#f0ead8', '#d89c70'], stone: ['#a98f68'], pStone: 0, grime: 0.5, elig: true, sub: true, mid: true,
+  brancaccio: { plaster: ['#b8c392', '#d8b85e', '#e0aa78', '#cfa86e', '#ece2c8', '#dba698', '#cdd3a6', '#e6d8a6', '#f0ead8', '#d89c70'], stone: ['#a98f68'], pStone: 0, grime: 0.5, elig: true, sub: true, mid: true, bands: 0.4, estate: 1,
     w: { res: .46, pw: .06, blk: .2, pal: .2, ind: .05, fish: .03 }, fl: [[2, 2], [3, 3], [4, 3], [5, 2], [6, .7]], fh: 3.2, roof: 0.5 },
-  corsoMille: { plaster: ['#dea894', '#e0b49c', '#e4cc9a', '#d0a48a', '#e2c690', '#d6cdb6', '#e8d8b0', '#cfa08c', '#ecdcbc', '#d8b87c'], stone: ['#a98f68'], pStone: 0, grime: 0.55, elig: true, sub: true, mid: true,
+  corsoMille: { plaster: ['#dea894', '#e0b49c', '#e4cc9a', '#d0a48a', '#e2c690', '#d6cdb6', '#e8d8b0', '#cfa08c', '#ecdcbc', '#d8b87c'], stone: ['#a98f68'], pStone: 0, grime: 0.55, elig: true, sub: true, mid: true, bands: 0.4, redRail: 1, estate: 1,
     w: { n19: .28, res: .32, pw: .05, blk: .16, ind: .08, pal: .1 }, fl: [[2, 1], [3, 3], [4, 3.5], [5, 2.5], [6, 1]], fh: 3.6, roof: 0.3 },
 
   // Via Messina Marine (Street View): 3 to 5 storey orange, ochre and cream blocks and houses along the coast road, iron fences and railings, garages below.
@@ -197,7 +199,7 @@ export const ZONES = {
     w: { pal: .32, res: .34, pw: .06, blk: .14, fish: .1, n19: .04 }, fl: [[1, 1], [2, 3], [3, 3], [4, 2], [5, 1], [6, .4]], fh: 3.2, roof: 0.7,
     // storeys of the lidar-measured buildings of this zone by footprint class (tools/district-calibrate.mjs): the unmeasured rest follows the same distribution
     flA: [[[1, 63], [2, 21], [3, 10], [4, 2], [8, 1]], [[1, 41], [2, 38], [3, 13], [4, 2], [5, 1], [8, 3]], [[1, 40], [2, 26], [3, 13], [4, 5], [5, 2], [6, 3], [7, 2], [8, 9]]] },
-  rural: { plaster: ['#e0d4b4', '#d8c8a8', '#e8e2d2', '#d2bda0', '#ece6d6', '#cdc6b2'], stone: ['#bba07a'], pStone: 0.1, grime: 0.4, elig: true,
+  rural: { plaster: ['#e0d4b4', '#d8c8a8', '#e8e2d2', '#d2bda0', '#ece6d6', '#cdc6b2'], stone: ['#bba07a'], pStone: 0.1, grime: 0.4, elig: true, bands: 0.4, redRail: 1, estate: 1,
     w: { res: .5, fish: .5 }, fl: [[1, 3], [2, 3], [3, 1]], fh: 3.0, roof: 1.2,
     flA: [[[1, 62], [2, 21], [3, 10], [4, 5], [5, 2]], [[1, 45], [2, 30], [3, 16], [4, 6], [5, 1]], [[1, 32], [2, 29], [3, 25], [4, 5], [5, 2], [6, 2], [7, 3], [8, 3]]] },
   // La Favorita: country villas of the Bourbon park, ochre and pink plaster, red tile roofs.
