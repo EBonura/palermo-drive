@@ -2,6 +2,7 @@
 // Built once for the whole map like src/city/skyline.js, so the cranes show from anywhere (the landmark models and the quay props only exist inside the 450 m of full detail).
 //   cranes     luffing tower cranes of the shipyard and yellow harbour cranes of the ferry quays, one merged mesh each (about 400 triangles), re-seated when their tile arrives
 //   ship       one hull in the flooded dock beside the empty one (a plain white cruise hull, no names, no logos)
+//   aprons     the dark asphalt of the ferry quays and the trailer lots (the ground there is bleached sand in the game; Mapillary 292187089155504, 194387225863309 show grey-blue tarmac)
 //   basin      the empty dock (bacino) is a water basin with stone walls: dockCarve() lowers the terrain inside it (called by quays.js carve), the walls and copings are drawn here
 // Sources looked at (nothing copied): Esri World Imagery z19 over the yard (positions, directions of the booms, the outline of the basin and the hull in the other dock); Wikimedia
 // Commons "Cantieri navali palermo3.jpg" (luffing cranes with a tall splayed four-legged trestle, a cab on top, a lattice jib and a backstay, cream and pale yellow paint, over a grey
@@ -113,6 +114,24 @@ function hullGeo() {
 }
 const SHIP = { x: 894.5, z: -2587, yaw: Math.atan2(-0.243, -0.97) };   // bow towards the north: local +x (the bow) points along (-0.243, -0.97) in x, z
 
+
+// ---- asphalt aprons of the ro-ro port: convex quads read off the aerial (game metres), flat decals just over the ground ----
+const APRONS = [
+  [[165, -1672], [410, -1686], [425, -1622], [167, -1575]],     // the quay between the first two berths
+  [[167, -1459], [500, -1498], [527, -1416], [210, -1387]],     // the long quay with the trailers and the car park
+  [[64, -1950], [154, -1950], [154, -1770], [64, -1770]],        // the trailer lots by the harbour cranes
+  [[49, -1747], [124, -1747], [124, -1620], [49, -1620]],
+];
+function apronGeo() {
+  const S = new Soup(), c = col('#66686d');
+  for (const poly of APRONS) {
+    let y = -1e9; for (let a = 0; a <= 6; a++) for (let b = 0; b <= 6; b++) { const u = a / 6, v = b / 6, x = (poly[0][0] * (1 - u) + poly[1][0] * u) * (1 - v) + (poly[3][0] * (1 - u) + poly[2][0] * u) * v, z = (poly[0][1] * (1 - u) + poly[1][1] * u) * (1 - v) + (poly[3][1] * (1 - u) + poly[2][1] * u) * v; y = Math.max(y, groundY(x, z)); } y += 0.12;   // the highest ground under the quad
+    const c0 = poly[0];
+    for (let i = 1; i < poly.length - 1; i++) { const a = poly[i], b = poly[i + 1]; S.tri([c0[0], y, c0[1]], [b[0], y, b[1]], [a[0], y, a[1]], c); }
+  }
+  return S.geo();
+}
+
 export function buildPortYard({ scene, world }) {
   const root = new THREE.Group(); root.name = 'port-yard'; scene.add(root);
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: true });
@@ -123,6 +142,7 @@ export function buildPortYard({ scene, world }) {
   }
   // the hull: its local x is the bow direction; three's rotation.y turns +x towards -z for positive angles, so use atan2 of the (dz, dx) components
   { const m = new THREE.Mesh(hullGeo(), mat); m.rotation.y = -Math.atan2(-0.97, -0.243); m.position.set(SHIP.x, 0, SHIP.z); m.frustumCulled = false; root.add(m); }
+  const apron = new THREE.Mesh(apronGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); apron.frustumCulled = false; apron.receiveShadow = true; root.add(apron);
   // the basin: stone wall from the deck down into the water, and a coping
   {
     const S = new Soup(), wall = col('#9b958a'), cope = col('#cbc5b6');
@@ -138,6 +158,7 @@ export function buildPortYard({ scene, world }) {
   }
   const unsub = world && world.onTile ? world.onTile((ev, t) => {
     if (ev !== 'full') return;
+    if (APRONS.some(q => Math.floor(q[0][0] / T) === t.i && Math.floor(q[0][1] / T) === t.j)) { apron.geometry.dispose(); apron.geometry = apronGeo(); }
     for (const s of items) if (Math.floor(s.x / T) === t.i && Math.floor(s.z / T) === t.j) s.m.position.y = groundY(s.x, s.z) - 0.3;
   }) : null;
   return { root, dispose() { if (unsub) unsub(); scene.remove(root); } };
