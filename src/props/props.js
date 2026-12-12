@@ -2228,8 +2228,11 @@ function* generate(S, BUD) {
     return false;
   };
   const hushed = (x, z) => inAny(TREE_CLEAR, x, z, OWN_CLEARS);
-  const placeTree = (x, z, kind, canopy = 0.95, tc = null) => {
+  const placeTree = (x, z, kind, canopy = 0.95, tc = null, mapped = false) => {
     const hush = hushed(x, z);
+    // A ficus is the giant of the squares: its buttress roots run 4 to 6 m out from the trunk. Where the rules put one beside a street it took the pavement and put its roots across the lane (Via Vergine Maria).
+    // Only a mapped ficus stays whatever stands near it; one that the rules chose needs that much free ground off the asphalt, else a holm oak (dark and evergreen like it, a plain trunk) stands there.
+    if (kind === 'ficus' && !mapped && CW.count && CW.near(x, z, 4.6 * canopy)) kind = 'holm';
     if (!inBounds(x, z) || road(x, z) || inB(x, z) || (!hush && treeCleared(x, z)) || (railSegs.length && onRails(x, z))) return false;
     const r = { ficus: 3.2, tree: 2.2, jacaranda: 2.2, holm: 2.8, orange: 1.4, pine: 2, plane: 2.4, plane_bare: 2.4, aleppo: 2, shrub: 0.8, macchia: 0.9, hedge: 0.9 }[kind] ?? 0.5;
     if (TREE_VARIANT.has(kind) && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) kind += '_b';   // (by position, not from the random stream of the tile)
@@ -2299,7 +2302,7 @@ function* generate(S, BUD) {
       }
       const sp = treeSpec(it.x, it.z, it), kd = sp.m, isPalm = kd.startsWith('palm');
       const cs = it.r ? (isPalm && it.h ? Math.max(0.6, Math.min(1.6, it.h / (SPECS[kd] ? SPECS[kd].H : 9))) : Math.max(0.55, Math.min(2.4, it.r / (SPECS[kd] ? SPECS[kd].crown : 2.7)))) : 0.95;
-      placeTree(it.x, it.z, kd, cs, sp.t); continue;
+      placeTree(it.x, it.z, kd, cs, sp.t, /Ficus/.test((it.ge || '') + ' ' + (it.sp || '')) || (it.r || 0) >= 6); continue;   // (a ficus the map names, or a mapped crown of 6 m and more, is a real one)
     }
     if (k === 'bollard') { if (!inB(it.x, it.z)) { put(ZONES[zoneOf(it.x, it.z)]?.sub ? 'bollard_rw' : 'bollard', it.x, gy(it.x, it.z), it.z); occAdd(it.x, it.z, 0.2); } continue; }
     if (k === 'bin_big') { if (!inB(it.x, it.z)) { const y = gy(it.x, it.z), a = R(0, TAU); put('bin_big', it.x, y, it.z, a); put('bags', it.x + Math.cos(a) * 0.9, y, it.z - Math.sin(a) * 0.9, R(0, TAU)); occAdd(it.x, it.z, 1); } continue; }
