@@ -78,6 +78,7 @@ import { OUT_NORD_COAST } from './lmc-out-nord-coast.js';
 import { OUT_PINS_NORD } from './lmc-out-pins-nord.js';
 import { MALL_LANDMARKS } from './lmc-malls.js';   // the shopping centres: Conca d'Oro, Forum Palermo, La Torre (src/landmarks/lmc-malls.js)
 import { OUT_OVEST } from './lmc-out-ovest.js';
+import { OUT_ROCK } from './lmc-out-pins-rock.js';
 import { OUT_PINS_CENTRO } from './lmc-out-pins-centro.js';   // start-pin polish (src/landmarks/lmc-out-pins-centro.js)
 import { OUT_PINS_SUD } from './lmc-out-pins-sud.js';   // start-pin fixes, lane sud (src/landmarks/lmc-out-pins-sud.js)
 import { OUT_CHIESE } from './lmc-out-chiese.js';   // parish churches of the borgate (src/landmarks/lmc-out-chiese.js)
@@ -136,6 +137,7 @@ export const CITY_LANDMARKS = [
   ...OUT_FUEL,
   ...OUT_PINS_SUD,
   ...OUT_PINS_CENTRO,
+  ...OUT_ROCK,
   ...OUT_MALLS,
   ...OUT_VM,
 ];
