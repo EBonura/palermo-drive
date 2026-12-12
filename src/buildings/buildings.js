@@ -275,6 +275,18 @@ const STYLES = {
 const OLDZ = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg', 'politeama', 'stazione']);
 const CORE_Z = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg']), TILE_KEYS = new Set(['bar', 'n19', 'res', 'low', 'lib', 'fish']);
 const VILLA_Z = { mondello: 0.6, valdesi: 0.55, sferra: 0.45, arenella: 0.45, acquasanta: 0.45, favorita: 0.55, uditore: 0.35, rigano: 0.35, periph: 0.3, rural: 0.4, monreale: 0.5, isola: 0.4, capaci: 0.4, bellolampo: 0.35, marine: 0.3 };   // [rooftops] share of small houses with a tiled roof, by zone   // [rooftops] the historic core, and the styles that are tiled there
+// [roof shapes] +1 tiled pitched roof, -1 flat terrace, 0 undecided (the old chance rule). From the OSM roof:shape where baked (`rs`), else from the orthophoto roof colour `rc`:
+// warm and saturated is terracotta tile, grey or white or cold is a flat terrace, the weakly warm band between is left to chance. Tuned against Esri aerials, see the lane notes of 12 Dec.
+function roofWant(b, area, H0) {
+  if (b.rs) return /^(hipped|gabled|gambrel|pyramidal|half-hipped|saltbox|skillion)/.test(b.rs) && H0 <= 18 ? 1 : b.rs === 'flat' ? -1 : 0;
+  if (!b.rc) return 0;
+  const n = parseInt(b.rc, 16), R = (n >> 16 & 255) / 255, G = (n >> 8 & 255) / 255, Bl = (n & 255) / 255, mx = Math.max(R, G, Bl), mn = Math.min(R, G, Bl), d = mx - mn, s = mx ? d / mx : 0;
+  let h = 0; if (d) { h = mx === R ? ((G - Bl) / d + 6) % 6 : mx === G ? (Bl - R) / d + 2 : (R - G) / d + 4; h *= 60; }
+  const warm = h <= 50 || h >= 335;
+  if (warm && s >= 0.14 && !(area >= 500 && mx > 0.7)) return H0 <= 18 && area < 1500 ? 1 : 0;
+  if (s < 0.10 || !warm || mx >= 0.85) return -1;
+  return 0;
+}
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
 const OLD_PAL = ['#ae6a52', '#b87258', '#a46048', '#cb9a86', '#c48c7a', '#c9a064', '#d0aa70', '#bf9158', '#d6bf84', '#dcc896', '#d2b672', '#dcd1ba', '#d6cbb4', '#bcb09c', '#aea492', '#d0a99c', '#a2745a', '#b5b8a4', '#e4dfd2', '#c29c70', '#8f8474', '#9a8c7c'].map(C);
 const BAND_RAILS = [['rail_s', 3], ['rail_g', .7], ['rail_m', 1]];   // the condo belt (Z.bands): solid parapets, glass, white aluminium; never the old iron lattices
@@ -601,7 +613,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     let area = signedArea(outerPts); if (area < 0) outerPts.reverse(); area = Math.abs(area);
 
     // convex small footprints may get a hipped tile roof
-    const wallRoom = roofY - Math.max(lo, hi) - 3.4;   // how much rise a roof may take out of the height (the roof is the lidar ridge, so the slopes come off the walls) and still leave 3.4 m of wall
+    const wallRoom = roofY - Math.max(lo, hi) - (B.rcRoof > 0 ? 2.4 : 3.4);   // how much rise a roof may take out of the height (the roof is the lidar ridge, so the slopes come off the walls) and still leave 3.4 m of wall
     let pitched = false, rise = 0, ax = 1, az = 0, ridge = null;
     const nHole = (holes || []).length;
     if (S.pitch > 0 && !nHole && area < 520 && outerPts.length <= 14) {
@@ -611,7 +623,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         if ((q[0] - p[0]) * (s[1] - q[1]) - (q[1] - p[1]) * (s[0] - q[0]) < -0.02) { convex = false; break; }
       }
       const H0 = roofY - lo, prob = H0 < 9 ? 0.7 : H0 < 15 ? 0.38 : 0.2;
-      if (convex && r() < Math.min(0.95, prob * (S.church ? 1.2 : 1) * (B.pitchMul ?? 1))) pitched = true;
+      if (convex) { const u = r(); pitched = B.rcRoof ? B.rcRoof > 0 : u < Math.min(0.95, prob * (S.church ? 1.2 : 1) * (B.pitchMul ?? 1)); }   // B.rcRoof: outside the old centre the orthophoto roof colour decides (+1 tiled, -1 flat), see roofWant
     }
     if (pitched) {
       let bl = 0;
@@ -619,7 +631,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
       for (const p of outerPts) { const u = p[0] * ax + p[1] * az, v = -p[0] * az + p[1] * ax; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
       const hw = (v1 - v0) / 2; rise = Math.min(hw * 0.42, 3.2, B.eave ? 9 : wallRoom);   // the slopes stand inside the height: keep a full storey of wall under the eaves
-      if (rise < 0.9) pitched = false;
+      if (rise < (B.rcRoof > 0 ? 0.6 : 0.9)) pitched = false;
       else { const mid = (u0 + u1) / 2, half = Math.max(0, (u1 - u0) / 2 - hw); ridge = { ua: mid - half, ub: mid + half, vm: (v0 + v1) / 2 }; }
     }
     // [rooftops] the old town is tiled: a hipped ring of coppi round any footprint (and its courtyards), the middle a terrace at ridge height (src/buildings/roofs.js)
@@ -1231,6 +1243,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       }
       // [rooftops] who gets the coppi ring roof: the palazzi and houses of the historic core (most of them), of the 19th c. town round it (about half), and the hill borgate
       if (ROOFS && !S.church && !S.ind && !S.ruin && !Z.beach && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && TILE_KEYS.has(key)) B.tileP = tiledSplit ? 1.01 : CORE_Z.has(zone) ? 0.86 : OLDZ.has(zone) ? 0.45 : Z.town ? 0.6 : key === 'lib' ? 0.7 : key === 'fish' ? 0.3 : (key === 'low' || key === 'res') && area < 600 ? (VILLA_Z[zone] || 0) : 0;   // outside the town: Liberty villini, and the villas of the seaside and the hills (the rest of the periferie keeps its flat terraces)
+      if (ROOFS && !spec && (!B.old || B.town) && !S.church && !S.ind && !S.ruin && !Z.beach && !OLDZ.has(zone) && Math.hypot(cx, cz) > 2000) { const w = roofWant(b, area, H0); if (w) { B.rcRoof = w; B.tileP = w > 0 ? 1.01 : 0; } }   // [roof shapes] outside the old centre the roof follows the orthophoto colour and the baked roof:shape, not chance
       if (ROOFS && !B.old && (S.pwf || key === 'pal' || key === 'blk' || key === 'pw') && hh(cx * 0.61 + 3.7, cz * 0.43 + 9.1) < 0.45) B.roofRail = B.pr ? B.pr[0] : S.rail;   // [rooftops] a rail on top of the parapet
       if (ROOFS && (B.old || B.tileP) && !S.ind && !S.ruin && !Z.beach) { B.pitchLay = LID.tiles; B.roofColP = coppiTint(THREE, hh(cx * 0.83 + 1.9, cz * 0.47 + 7.7), hh(cx * 0.29, cz * 1.13)); }   // [rooftops] old-town roofs are coppi: terracotta, whatever grey the 2012-13 orthophoto gives them
       let stackY;
