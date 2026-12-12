@@ -48,6 +48,7 @@ function mats() {
   defMat('vnDark', 0, 0, [1, 1], null, { roughness: 0.3, metalness: 0.2, color: '#2c3238', side: THREE.DoubleSide });
   defMat('vnRib', 64, 64, [3, 3], (g, w, h) => { g.fillStyle = '#d6d4cd'; g.fillRect(0, 0, w, h); const r = RNG(9204); for (let i = 0; i < 160; i++) { g.fillStyle = 'rgba(60,58,50,0.18)'; g.fillRect(r() * w, r() * h, 1.5, 3 + r() * 6); } }, { side: THREE.DoubleSide });
   defMat('vnRoof', 128, 128, [6, 6], (g, w, h) => { g.fillStyle = '#9fa3a3'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,40,40,0.18)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 1, h); const r = RNG(9205); for (let i = 0; i < 300; i++) { g.fillStyle = 'rgba(80,70,50,0.12)'; g.fillRect(r() * w, r() * h, 3, 3); } });
+  defMat('vnRoofW', 128, 128, [6, 6], (g, w, h) => { g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,40,40,0.18)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 1, h); const r = RNG(9205); for (let i = 0; i < 300; i++) { g.fillStyle = 'rgba(80,70,50,0.12)'; g.fillRect(r() * w, r() * h, 3, 3); } });   // Fondo Patti: the aerial shows a bright white roof
   defMat('vnSalmon', 128, 64, [3, 1.5], (g, w, h) => { g.fillStyle = '#c9876b'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(90,40,25,0.25)'; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 1); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8; x < w; x += 16) g.fillRect(x, y, 1, 8); });
   defMat('vnCream', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#e3d6b8'; g.fillRect(0, 0, w, h); const r = RNG(9206); for (let i = 0; i < 400; i++) { g.fillStyle = r() < 0.5 ? 'rgba(120,100,70,0.12)' : 'rgba(255,255,245,0.14)'; g.fillRect(r() * w, r() * h, 3, 3); } });
   defMat('vnTiles', 64, 64, [1.2, 0.6], (g, w, h) => { g.fillStyle = '#b4583a'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(70,25,15,0.35)'; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 2); for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 1, h); });
@@ -199,7 +200,7 @@ function buildPatti() {
   const roofY = (u, v) => base + 18 + 8 * v * v - 7 * u * u;   // high along the c0-c1 and c2-c3 sides (v = -1, 1), low midway along the other two
   const G = 16, R = [];
   for (let i = 0; i <= G; i++) { const row = []; for (let j = 0; j <= G; j++) { const u = -1 + 2 * j / G, v = -1 + 2 * i / G, [x, z] = map(u, v, 1.02); row.push([x, roofY(u, v) + 0.4, z]); } R.push(row); }
-  gridMesh('vnRoof', R, (i, j, p) => [p[0] / 6, p[2] / 6], { flip: true, c: '#d8d8d4' });
+  gridMesh('vnRoofW', R, (i, j, p) => [p[0] / 6, p[2] / 6], { flip: true, c: '#ffffff' });
   gridMesh('vnRoof', R, (i, j, p) => [p[0] / 6, p[2] / 6], { flip: false, c: '#77797a' });   // the underside
   // the four skirts: from the ground, set in 7 m, up to the roof's edge; a rib every 3 m standing out of the glass
   const IN = 1 - 7 / 42;

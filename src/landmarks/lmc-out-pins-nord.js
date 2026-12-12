@@ -24,7 +24,23 @@ function buildPallGrove() {
   for (const [gx, gz] of GROVE_PALL) { const x = gx + (r() - 0.5) * 2.5, z = gz + (r() - 0.5) * 2.5; wood(r() < 0.12 ? 1 : (r() < 0.5 ? 2 : 3), x, groundY(x, z), z, r() * 6.28, 0.95 + r() * 0.5); }
   return end('Pallavicino grove');
 }
+// Palasport di Fondo Patti (pin -3809,-8366): on the aerial the hall stands in a closed dark wood on its east and south sides (blocks A east, B south-east band, C north-east), the game had bare grass and a few
+// trees. Holm oaks and Aleppo pines on a jittered 7.5 m grid, read off the aerial's canopy outline; species and exact crowns not verified.
+const PATTI_WOOD = [[[-3778, -8408], [-3733, -8416], [-3728, -8346], [-3780, -8336]], [[-3815, -8332], [-3700, -8302], [-3690, -8282], [-3830, -8305]], [[-3766, -8452], [-3716, -8456], [-3720, -8412], [-3768, -8414]]];
+function buildPattiWood() {
+  initShared(); const r = RNG(9137); begin();
+  for (const P of PATTI_WOOD) {
+    const xs = P.map(q => q[0]), zs = P.map(q => q[1]);
+    for (let gx = Math.min(...xs); gx <= Math.max(...xs); gx += 7.5) for (let gz = Math.min(...zs); gz <= Math.max(...zs); gz += 7.5) {
+      const x = gx + (r() - 0.5) * 5, z = gz + (r() - 0.5) * 5;
+      if (!inPoly(x, z, P) || r() < 0.12) continue;
+      wood(r() < 0.3 ? 0 : (r() < 0.5 ? 2 : 3), x, groundY(x, z), z, r() * 6.28, 0.9 + r() * 0.6);
+    }
+  }
+  return end('Fondo Patti wood');
+}
 export const OUT_PINS_NORD = [
+  { name: 'Fondo Patti wood', x: -3745, z: -8370, radius: 95, skipIds: [], build: buildPattiWood },
   { name: 'Piazza Sferracavallo garden', x: -7412, z: -9126, radius: 25, skipIds: [], build: buildSfGarden },
   { name: 'Pallavicino grove', x: -2966, z: -6248, radius: 22, skipIds: [], build: buildPallGrove },
 ];
