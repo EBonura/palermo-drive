@@ -23,11 +23,11 @@ const CAMPUS_LINES = [
 ];
 export const SUD2_STRETCHES = CAMPUS_LINES.map((line, i) => ({ name: 'Campus edge ' + i, line, look: CAMPUS }));
 
-const GREY_LANE = { h: 2.4, th: 0.5, ly: 'r', col: '#77746e', coping: '#8a8680' };   // Via Santa Maria di Gesu: dark dry stone
+const GREY_LANE = { h: 2.4, th: 0.5, ly: 'k', col: '#9c9a94', coping: '#7a776f' };   // Via Santa Maria di Gesu: dark dry stone
 const TUFA_LANE = { h: 2.1, th: 0.5, ly: 'r', col: '#bcab8c', coping: '#cdbb98' };   // the side lane by the convent: tan ashlar blocks, a flat coping
 // area boxes [x0, z0, x1, z1]: any wall piece (not a railing or guard rail) whose middle falls inside takes the look
 export const SUD2_AREAS = [
-  { name: 'Via Santa Maria di Gesu', box: [1375, 3430, 1435, 3520], look: GREY_LANE },
+  { name: 'Via Santa Maria di Gesu', box: [1360, 3380, 1450, 3520], look: GREY_LANE, force: 1 },
   { name: 'Lane by the Convento', box: [1320, 3540, 1375, 3620], look: TUFA_LANE },
 ];
 

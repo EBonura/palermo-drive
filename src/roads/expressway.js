@@ -12,6 +12,7 @@
 // Design values, not data: the 0.9 m offset, the 14 m, the 7.5 m shortest run, the beam heights. ?noexpressway turns the rule off.
 import { rasterMask } from '../core/core.js';
 
+const ARC_BOX = (x, z) => x > -2900 && x < -2650 && z > -1700 && z < 1000;   // the median of Viale Regione Siciliana west has a black arched railing, not a W-beam (src/walls/fences.js 'arc')
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noexpressway');
 const CAR_W = { motorway: 8, motorway_link: 4.5, trunk: 9, trunk_link: 4.5, primary: 10, primary_link: 4.5, secondary: 9, secondary_link: 4.5, tertiary: 8, tertiary_link: 4.5, unclassified: 6, residential: 5.5, living_street: 4.5, service: 3.5, track: 3 };
 const DRIVE = new Set(Object.keys(CAR_W));
@@ -108,11 +109,11 @@ export function expresswayRails(data, fences) {
       });
       const avg = f => E.map((_, i) => { let s = 0, k = 0; for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) { s += f(E[j]); k++; } return s / k; });
       const Es = avg(e => e < 0 ? hw0 + HARD : e), Ed = avg(e => e < 0 ? hw0 : e);   // Es: where the rail goes (a hard shoulder's worth past the mapped width when the edge is unknown); Ed: the edge for measuring a median
-      let run = [], runLen = 0;
-      const flush = () => { if (run.length >= 3 && runLen >= MINRUN) { const p = []; for (const q of run) p.push(Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10); out.push({ k: 'g', h: dbl ? 0.9 : 0.8, s: dbl ? 4 : 3, p, ex: 1 }); } run = []; runLen = 0; };
+      let run = [], runLen = 0, runMed = false;
+      const flush = () => { if (run.length >= 3 && runLen >= MINRUN) { const p = []; for (const q of run) p.push(Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10); out.push(runMed && ARC_BOX(p[0], p[1]) ? { k: 'f', h: 1.0, s: 5, p, ex: 1 } : { k: 'g', h: dbl ? 0.9 : 0.8, s: dbl ? 4 : 3, p, ex: 1 }); } run = []; runLen = 0; };
       for (let i = 0; i < n; i++) {
         const c = C[i], nx = -c.tz * side, nz = c.tx * side, e1 = Es[i];
-        let off = e1 + (dbl ? 1.0 : 0.9), ok = true, beside = false;   // beside: another fast carriageway is within 6 m (the median rail below)
+        let off = e1 + (dbl ? 1.0 : 0.9), ok = true, beside = false, tramSide = false;   // beside: another fast carriageway is within 6 m (the median rail below)
         { // another carriageway beside this one: a narrow median takes one rail in the middle, built by the lower way id
           for (const s of near(c.x + nx * 8, c.z + nz * 8)) {
             const o = roads[s.id]; if (s.id === id || s.st || !isFastRoad(o)) continue;
@@ -120,6 +121,7 @@ export function expresswayRails(data, fences) {
             const d = distSeg(c.x, c.z, s), qx = c.x + nx * d, qz = c.z + nz * d;
             if (distSeg(qx, qz, s) > 3) continue;   // it is not on this side
             const gap = d - s.hw - (lane || isLane(o) ? hw0 : Ed[i]);   // (beside a lane the mapped width: the asphalt of the two runs together there, and its edge is not the carriageway's)
+            if (gap >= 6 && gap < 16 && ARC_BOX(c.x, c.z)) tramSide = true;   // the tram reserve in the middle of the Viale (west): this rail is the median's
             if (gap < 6) { beside = true; if (s.id < id) { ok = false; } else off = Ed[i] + Math.max(gap, 0.3) / 2; }
             break;
           }
@@ -134,7 +136,7 @@ export function expresswayRails(data, fences) {
         }
         if (ok) for (const s of stSegs) { if (roads[s.id] && (mate(r, roads[s.id]) || roads[s.id].k === r.k) && distSeg(c.x, c.z, s) < 14) { ok = false; break; } }   // a bridge or tunnel of this road: the rail stops short of it
         if (ok && haveNear(qx, qz)) { ok = false; }
-        if (ok) { if (run.length) runLen += hh(qx - run[run.length - 1][0], qz - run[run.length - 1][1]); run.push([qx, qz]); } else flush();
+        if (ok) { if (!run.length) runMed = beside || tramSide; if (run.length) runLen += hh(qx - run[run.length - 1][0], qz - run[run.length - 1][1]); run.push([qx, qz]); } else flush();
       }
       flush();
     }

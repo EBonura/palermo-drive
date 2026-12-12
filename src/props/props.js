@@ -33,6 +33,8 @@ import { AMAT_STREETS } from '../signage/amat-streets.js';   // the streets the 
 import { reservedCorridors, carIntersectsReservedCorridors } from '../signage/reserved-lanes.js';
 import { assetUrl } from '../core/asset-url.js';
 import { fuelSet, fuelMeshes } from './fuel-props.js';   // the petrol stations of the fuel points (one merged mesh per tile)
+import { riverBanks } from './river-banks.js';   // cane and scrub along the Oreto beside its bridges
+import { cemSet, cemMesh } from './cemetery-props.js';   // the tombs and chapels of the big cemeteries (one merged mesh a tile)
 import { yardSet, yardMeshes } from './yard-props.js';   // the lorries, containers and pallets of the industrial yards, and the boats of the Arenella and Acquasanta berths (instanced)
 
 const signageParams = new URLSearchParams(location.search);
@@ -3481,6 +3483,9 @@ function* generate(S, BUD) {
         }
       }
       stats.trees_wild = wn;
+      // ...and the banks of the Oreto beside its bridges: cane, bramble and scrub where the game had bare ground (src/props/river-banks.js)
+      stats.river_bank = yield* riverBanks({ S, hash3, inB, asphalt, nearBridge, nearWall, over: BUD.over, groundY,
+        cane: (x, z, k, a, b, c) => spr(sprPick(SPR_CANE, a), x, z, k, a, b, c), shrub: (x, z, k, a) => spr(sprPick(['spr_bush', 'spr_lentisk', 'spr_bush', 'spr_pear', 'spr_pear_b', 'spr_fennel'], a), x, z, k, a, k * 0.7 % 1, 1 - a), tree: (x, z, k, a) => spr('spr_ailanthus', x, z, 1.1 + k * 1.4, a, 0.5, 1 - a) });   // (2D sprites only: the first pass used 3D scrub and cost 29,000 triangles a spot)
       // ...and the plots themselves: the bare ground of the outskirts (no street layer, no mapped land cover, no house within 3 m) is not bare in the photos but scrub, carob and olive
       // in clumps with clearings between (a value noise of 50 m decides where the clumps are, so they have shape, and a spot always gets the same answer).
       const kerbed = yield* rasterMaskIter([S.raised, S.green, S.paving], S.aoi, 1);
@@ -4039,7 +4044,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       const p = pairs(r.p); let L = 0; for (let i = 0; i < p.length - 1; i++) L += hyp2(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
       if (L < 16) continue;
       const mid = p[p.length >> 1];
-      if (oldCity(mid[0], mid[1], r.n)) continue;
+      if (oldCity(mid[0], mid[1], r.n) && !(/Calatafimi/.test(r.n || '') && hyp2(mid[0], mid[1]) > 3000)) continue;   // (Corso Calatafimi's far end, past Altarello, is zone calat but has no avenue planting: its trees are planted here)
       const fast = (r.ms || 0) >= 60 || viale(r, mid[0], mid[1]), bu = fast ? 0 : builtUp(mid[0], mid[1]);
       if (!fast && bu < 0.05 && r.k === 'service') continue;
       const f = fast ? 0.7 : bu > 0.5 ? 1 : bu > 0.2 ? 0.7 : 0.35;
@@ -4050,6 +4055,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
     for (const { r, p, f, fast, bu, cl } of eligible) {
       if (tn >= TREE_CAP) break;
       if (BUD.over()) yield;
+      const tight = /Calatafimi/.test(r.n || '');   // Corso Calatafimi's outer end (Mapillary 507838967058093, 1088719198322707): the houses stand at the kerb and the planes stand in the 1 m of pavement, crowns over the parking lane
       const mix = fast ? MIX_FAST : bu > 0.5 ? (r.k === 'residential' || r.k === 'unclassified' || r.k === 'living_street' || r.k === 'service' ? MIX_TOWN : MIX_MAIN) : bu > 0.2 ? MIX_EDGE : MIX_OPEN;
       for (let i = 0; i < p.length - 1; i++) {
         const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
@@ -4058,10 +4064,10 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
           if (!inBounds(cx, cz) || nearJunction(cx, cz, 8) || near2(zebras, cx, cz, 5)) continue;
           for (const sg of [1, -1]) {
-            if (tspot(cx, cz, sg + 11) > cl[1] * f * scale) continue;
+            if (tspot(cx, cz, sg + 11) > (tight ? 0.85 : cl[1] * f * scale)) continue;
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
-            const x = cx + nx * (e + (fast ? 3.5 : 1.7)), z = cz + nz * (e + (fast ? 3.5 : 1.7));
-            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || near2(zebras, x, z, 4) || near2(treePts, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
+            const off = fast ? 3.5 : tight ? 0.9 : 1.7, x = cx + nx * (e + off), z = cz + nz * (e + off);
+            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, tight ? 0.6 : 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || near2(zebras, x, z, 4) || near2(treePts, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
             const y = groundY(x, z); if (y < 1.0 || Math.abs(y - groundY(cx, cz)) > 1.5 || fall(x, z) > 0.3) continue;
             const sp = spOf(pickBy(mix, tspot(x, z, 5)), x, z);
             if (placeTree(x, z, sp.m, 1.05 + 0.25 * tspot(x, z, 9), sp.t)) tn++;
@@ -4221,6 +4227,8 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
   // ---------- industrial yards and marina berths (src/props/yard-props.js): last, so they keep clear of everything placed above
   res.yd = yield* yardSet({ S, bl, own, inB, nearWall, asphalt, nearRoad, occHit, occAdd, gy, inBounds, fall }, BUD.over);
   if (res.yd) { stats.yard_props = res.yd.nYard; stats.boats = res.yd.nBoats; }
+  res.cem = yield* cemSet({ S, inB, asphalt, nearWall, occHit, fall }, BUD.over);   // the cemetery fill (src/props/cemetery-props.js), null away from the four big cemeteries
+  if (res.cem) stats.cemetery_tris = res.cem.n;
 
   return res;
 }
@@ -4334,6 +4342,7 @@ function* instantiate(res, parent, BUD) {
     parent.add(m); meshes.push(m); geos.push(res.smk.geo); tris += res.smk.geo.attributes.position.count / 3;
   }
   if (res.fu) { const f = fuelMeshes(res.fu, parent, MATS.std); meshes.push(...f.meshes); geos.push(...f.geos); tris += f.tris; }
+  if (res.cem) { const c = cemMesh(res.cem, parent, MATS.std); meshes.push(c.mesh); geos.push(c.geo); tris += c.tris; }   // the tombs: one mesh, culled by distance
   if (res.yd) { const y = yardMeshes(res.yd, parent, MATS.std); meshes.push(...y.meshes); geos.push(...y.geos); tris += y.tris; }   // the yard (one mesh) and the boats (instanced), culled by distance like the cells
   if (res.rails) {
     const a = new THREE.Mesh(res.rails.posts, MATS.dbl); a.matrixAutoUpdate = false; a.castShadow = true; a.receiveShadow = true; parent.add(a);

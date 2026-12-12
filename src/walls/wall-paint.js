@@ -21,9 +21,10 @@ export const LAYER = {
   t: { i: 12, pw: 4.8, ph: 3.6 },  // cast in place concrete of the tunnel cuttings and portals (src/roads/bridges.js, concreteMaterial): lifts of 1.2 m, an expansion joint every 4.8 m; its alpha is the streak mask
   v: { i: 13, pw: 4.0, ph: 3.0 },   // villa wall: a clipped hedge over a pale stone plinth (the garden walls of the villa quarters, src/walls/fence-walls.js villaWall): the top 1.5 m is the green, the rest the plinth
   u: { i: 14, pw: 4.0, ph: 3.0 },   // the same hedge on a cream plaster plinth
+  k: { i: 16, pw: 3.2, ph: 3.2 },   // old rubble stone wall of the hills and lanes (outskirts pass): irregular grey and ochre fieldstones of mixed size in pale lime mortar, no courses, a few weeds at the foot only
   b: { i: 15, pw: 3.0, ph: 3.0 },   // the plot wall of the industrial estates (src/city/ind-zones.js, src/walls/fence-walls.js): cream precast block panels in courses, a white pilaster every 3 m with a capped top, a stained and weedy foot
 };
-export const N_LAYERS = 16;
+export const N_LAYERS = 17;
 
 // run `fn(x, y)` for the element at (x, y) of size (w, h) and for its copies across the edges of the tile, so the texture repeats without a seam
 function wrap(x, y, w, h, fn) {
@@ -127,7 +128,39 @@ function hedgeWall(g, r, sx, sy, plinth) {
   speckles(g, r, 2200, ['rgba(0,0,0,0.08)', 'rgba(255,255,255,0.07)']);
 }
 
+// fieldstone: angular stones of very mixed size packed tight on the tile (toroidal, so it repeats), grey-brown, a little dark mortar between; y 0 is the wall top, which carries a dark stained band
+// and weathering streaks running down. Photo: Mapillary 487438122502598 (Baida lane), small angular stones and larger blocks, tan-grey, plaster patches, dark under the top.
+function fieldstone(g, r, sx, sy) {
+  g.fillStyle = '#78756a'; g.fillRect(0, 0, S, S);
+  const placed = [], tor = (a, b) => { let d = Math.abs(a - b); return d > S / 2 ? S - d : d; };
+  const classes = [[0.13, 200], [0.09, 900], [0.065, 4000], [0.045, 8000], [0.03, 9000], [0.022, 9000]];   // [mean radius in metres, tries]
+  for (const [rm, tries] of classes) for (let t = 0; t < tries; t++) {
+    const rad = rm * sx * (0.7 + r() * 0.6), x = r() * S, y = r() * S, sq = 0.55 + r() * 0.35;
+    let ok = true;
+    for (const q of placed) { if (Math.hypot(tor(x, q.x), tor(y, q.y) / 0.72) < (rad + q.rad) * 0.8) { ok = false; break; } }
+    if (ok) placed.push({ x, y, rad, sq, rot: (r() - 0.5) * 0.6 });
+  }
+  const pal = [[152, 148, 140], [136, 133, 126], [160, 152, 138], [122, 120, 114], [146, 143, 136], [168, 160, 146], [110, 108, 102], [156, 148, 134]];
+  for (const q of placed) {
+    const n = 5 + ((r() * 3) | 0), pts = [], c = jit(pal[(r() * pal.length) | 0], 0.88 + r() * 0.24), a0 = r() * 6.28;
+    for (let i = 0; i < n; i++) { const a = a0 + (i + (r() - 0.5) * 0.45) / n * 6.283, rr = q.rad * (0.72 + r() * 0.5); pts.push([Math.cos(a) * rr, Math.sin(a) * rr * q.sq]); }
+    const cs = Math.cos(q.rot), sn = Math.sin(q.rot);
+    wrap(q.x - q.rad * 1.3, q.y - q.rad * 1.3, 2.6 * q.rad, 2.6 * q.rad, (X, Y) => {
+      const path = (dx, dy) => { g.beginPath(); pts.forEach((p, i) => { const px = X + p[0] * cs - p[1] * sn + dx, py = Y + p[0] * sn + p[1] * cs + dy; i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.closePath(); };
+      path(1, 1.5); g.fillStyle = 'rgba(30,26,18,0.35)'; g.fill();
+      path(0, 0); g.fillStyle = rgba(c, 1); g.fill();
+      path(0, 0); g.save(); g.clip(); const gr = g.createLinearGradient(X - q.rad, Y - q.rad, X + q.rad, Y + q.rad); gr.addColorStop(0, 'rgba(255,250,235,0.16)'); gr.addColorStop(0.55, 'rgba(255,250,235,0)'); gr.addColorStop(1, 'rgba(30,24,16,0.2)'); g.fillStyle = gr; g.fillRect(X - q.rad * 1.3, Y - q.rad * 1.3, 2.6 * q.rad, 2.6 * q.rad); g.restore();
+    });
+  }
+  for (let i = 0; i < 18; i++) { const x = r() * S, w = (0.05 + r() * 0.2) * sx, len = (0.6 + r() * 1.6) * sy;   // weathering streaks from the top
+    wrap(x, 0, w, len, (X, Y) => { const gr = g.createLinearGradient(0, 0, 0, len); gr.addColorStop(0, 'rgba(30,26,18,0.13)'); gr.addColorStop(1, 'rgba(30,26,18,0)'); g.fillStyle = gr; g.fillRect(X, 0, w, len); }); }
+  const band = g.createLinearGradient(0, 0, 0, 0.55 * sy); band.addColorStop(0, 'rgba(28,24,16,0.34)'); band.addColorStop(1, 'rgba(28,24,16,0)'); g.fillStyle = band; g.fillRect(0, 0, S, 0.55 * sy);   // the stained top
+  weeds(g, r, sx, sy, 4, 2.3);
+  speckles(g, r, 4000, ['rgba(0,0,0,0.12)', 'rgba(255,255,255,0.08)']);
+}
+
 const PAINT = {
+  k(g, r, sx, sy) { fieldstone(g, r, sx, sy); },
   w(g, r, sx, sy, clean) {   // plaster: pale lime wash, soft mottling, rain streaks, damp, a patch where the plaster has fallen, hairline cracks
     g.fillStyle = '#ece6d7'; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 90; i++) { const x = r() * S, y = r() * S, rx = 40 + r() * 90, ry = 30 + r() * 70, c = r() < 0.6 ? rgba([125, 104, 72], 0.015 + r() * 0.03) : rgba([255, 252, 240], 0.03 + r() * 0.05); wrap(x - rx, y - ry, 2 * rx, 2 * ry, (X, Y) => { g.fillStyle = c; g.beginPath(); g.ellipse(X + rx, Y + ry, rx, ry, r() * 3, 0, 7); g.fill(); }); }
