@@ -10,10 +10,20 @@
 //    Photos looked at (Mapillary, not copied): 814432999487136, 853113888620215. Not verified: the storey count and the back (courtyard) sides, which no photo shows; the sawtooth roofs are not modelled.
 //    Looked at and not built: the Convento di Santa Maria di Gesu (already a model, round 2), San Ciro (already modelled), the round church Maria SS. di Pompei at (24, 3455) (its outline is a circle already, no
 //    street photo shows it: walled in), the churches of San Sergio, San Basilio, Sant'Oliva, Santissimo Crocifisso and Pietratagliata (Mapillary within 90 m shows streets only, no facade).
+// 3. The big DIY store on Viale Regione Siciliana by the Forum (OSM w182688237, 9,440 m2, tagged 2.5 m by the lidar pass, so the game drew a fishermen's hut 2.5 m high). Mapillary 3908429829204157 (and 2 more of that
+//    walk along the road, 2014 to 2019): a windowless white panel box about 10 to 11 m tall with a roof railing, a green band under the top edge lettered in Italian with its departments
+//    (BRICOLAGE, EDILIZIA, DECORAZIONE, ARREDO BAGNO, GIARDINAGGIO) and a steel stair on the corner. The shop's name and logo are not painted (no brands). Footprint is OSM's, the height 10.8 m read against the lamp posts
+//    and the tram pole in the photo. Not verified: the entrance front (it is on the car-park side no photo shows), the roof (a plain flat roof with a parapet), the exact band height.
+// 4. The railway yards. The tiles carry no railway at all: the Brancaccio yard (15 to 25 parallel tracks on the Esri aerial, between Via Messina Marine's rail line and the industrial estate) and the Guadagna depot
+//    (sidings round the roundhouse) were bare ground. The tracks are OSM's (src/landmarks/rail-sud-data.js, 214 polylines), drawn as 4.2 m ballast strips on the ground with the sleepers and the two rails painted on
+//    (one texture, no geometry beyond the quads: about 1,000 triangles in the densest 250 m cell), one landmark per 250 m cell. Not verified: which tracks are in use (all drawn the same), the turnouts (crossing
+//    strips overlap), the platforms of Brancaccio station, the overhead wires and masts (seen in Mapillary 78179965 and 48518393 behind the verge, not drawn).
 // Looked at and left alone: the Civico and Policlinico pavilions (the generic blocks read right in the street photos), the cemeteries and the Pagliarelli prison (not visible from any street
 // photo), the Brancaccio and Roccella stations (no photo of the building).
 import '../buildings/out-sud-specs.js';   // (colours read off street photos, added to PHOTO_COL)
-import { PI, panel, prism, defMat, frame, groundY, initShared, begin, end, RNG } from './lmc-kit.js';
+import * as THREE from 'three';
+import { PI, panel, prism, defMat, frame, groundY, initShared, begin, end, part, RNG } from './lmc-kit.js';
+import { RAILS } from './rail-sud-data.js';
 
 // footprint traced on the Esri aerial (OSM has no outline for it): the east wall runs from the south-east corner (126.5, 1199.6) up the street to the north corner (116.5, 1182); set back 2 m from the aerial roof edge because the photos show a fenced ramp in front of the wall
 const NC = [116.5, 1182], SE = [126.5, 1199.6], FP = [NC, SE, [106, 1199.6], [106, 1194]];
@@ -104,7 +114,83 @@ function wallsOf(list, key, st, roofKey, roofCol) {
 }
 function buildSchool() { wallsOf(SCHOOL, 'soSchool', 3.4, 'flat', '#b9b2a4'); return end('Scuola, Via Pompei Bonagia'); }
 
+
+// 3. the big DIY store: white panel walls with the green department band under the roof edge (canvas 512 x 192 for 40 m x 12 m: the lettering repeats every 40 m of wall)
+const LM = [[4209.4, 2858.4], [4207.3, 2857.5], [4204.8, 2862.0], [4172.9, 2845.0], [4170.6, 2849.4], [4153.6, 2840.5], [4155.9, 2836.3], [4113.6, 2814.1], [4126.8, 2789.1], [4155.7, 2752.3], [4158.5, 2753.9], [4166.3, 2738.1], [4213.2, 2762.8], [4214.4, 2760.4], [4215.5, 2758.1], [4234.0, 2767.5], [4232.7, 2769.9], [4231.3, 2772.3], [4249.2, 2781.9]];
+const LM_H = 10.8;
+function lmMat() {
+  mats();
+  defMat('soLM', 512, 192, [40, 12], (g, w, h) => {
+    g.fillStyle = '#e9e8e2'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 16) { g.fillStyle = 'rgba(120,118,108,0.16)'; g.fillRect(x, 0, 1, h); }   // panel joints every 1.25 m
+    for (let i = 0; i < 260; i++) { g.fillStyle = R() < 0.5 ? 'rgba(120,112,96,0.06)' : 'rgba(255,255,255,0.12)'; g.fillRect(R() * w, R() * h, 6, 14); }
+    const gr = g.createLinearGradient(0, h * 0.72, 0, h); gr.addColorStop(0, 'rgba(90,86,72,0)'); gr.addColorStop(1, 'rgba(90,86,72,0.22)'); g.fillStyle = gr; g.fillRect(0, h * 0.72, w, h * 0.28);   // dust at the foot
+    g.fillStyle = '#4c9a2e'; g.fillRect(0, 40, w, 38);   // the band, 2.5 m below the top of the canvas, which is 12 m above the foot, so about 1.5 m under the roof edge (canvas y runs down)
+    g.fillStyle = '#f4f6ee'; g.font = 'bold 22px sans-serif'; g.textBaseline = 'middle'; g.fillText('BRICOLAGE - EDILIZIA - DECORAZIONE - ARREDO BAGNO - GIARDINAGGIO', 6, 60, 500);
+  });
+}
+function buildDIY() {
+  lmMat();
+  const lo = Math.min(...LM.map(p => groundY(p[0], p[1]))) - 0.3, top = lo + LM_H + 0.3;
+  begin(lo);
+  prism('soLM', LM, lo, top, { uvo: [0, -lo / 12] });
+  prism('flat', LM, top, top + 0.4, { c: '#c9c8c0' });
+  return end('Magazzino del bricolage, Viale Regione Siciliana');
+}
+
+// 4. the yards: a flat ballast strip with sleepers and rails painted on it (3 m of track per tile, 4.2 m wide, ragged edges cut out by alpha), pieces of at most 15 m laid on the ground
+const RAIL_STEP = 15, RAIL_CELL = 250, RAIL_W = 4.2;
+function railMat() {
+  mats();
+  defMat('soRail', 128, 96, [RAIL_W, 3], (g, w, h) => {   // 32 px per metre both ways; canvas y runs along the track
+    g.clearRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) {   // ballast: a ragged edge on each side, mid grey-brown with stones
+      const a = 4 + ((y * 37) % 11) * 1.3, b = w - 4 - ((y * 53) % 9) * 1.3;
+      g.fillStyle = y % 5 < 2 ? '#b3ad9f' : '#a8a294'; g.fillRect(a, y, b - a, 1);
+    }
+    for (let i = 0; i < 900; i++) { g.fillStyle = R() < 0.5 ? 'rgba(200,196,184,0.5)' : 'rgba(60,56,48,0.5)'; g.fillRect(8 + R() * (w - 16), R() * h, 1 + R() * 2, 1 + R() * 2); }
+    for (let k = 0; k < 5; k++) { const y = k * 19.2 + 4;   // a concrete sleeper every 0.6 m, 2.6 m long (84 px) and 0.26 m wide
+      g.fillStyle = '#c4c0b6'; g.fillRect(22, y, 84, 8); g.fillStyle = 'rgba(40,36,30,0.35)'; g.fillRect(22, y + 7, 84, 1); }
+    for (const x of [64 - 23, 64 + 23]) { g.fillStyle = '#6a6761'; g.fillRect(x - 1.5, 0, 3, h); g.fillStyle = '#c9c6be'; g.fillRect(x - 0.5, 0, 1, h); }   // two rails, 1.435 m apart
+    g.fillStyle = 'rgba(120,70,40,0.18)'; g.fillRect(64 - 23 - 2, 0, 5, h); g.fillRect(64 + 23 - 2, 0, 5, h);   // rust on the ballast beside them
+  }, { alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, noShadow: true, side: THREE.DoubleSide });
+}
+const RAIL_CELLS = new Map();
+(function () {
+  RAILS.forEach((pl, wi) => {
+    let along = 0;
+    for (let i = 0; i + 3 < pl.length; i += 2) {
+      const ax = pl[i], az = pl[i + 1], bx = pl[i + 2], bz = pl[i + 3], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / RAIL_STEP));
+      for (let k = 0; k < n; k++) {
+        const x0 = ax + (bx - ax) * k / n, z0 = az + (bz - az) * k / n, x1 = ax + (bx - ax) * (k + 1) / n, z1 = az + (bz - az) * (k + 1) / n;
+        const key = Math.floor((x0 + x1) / 2 / RAIL_CELL) + ',' + Math.floor((z0 + z1) / 2 / RAIL_CELL);
+        let a = RAIL_CELLS.get(key); if (!a) RAIL_CELLS.set(key, a = []);
+        a.push([x0, z0, x1, z1, wi, (along + L * k / n) / 3]);
+      }
+      along += L;
+    }
+  });
+})();
+function buildRails(key) {
+  railMat();
+  const pcs = RAIL_CELLS.get(key), pos = [], uv = [], nor = [];
+  begin(Math.min(...pcs.map(q => groundY(q[0], q[1]))) - 1);
+  for (const [x0, z0, x1, z1, wi, v0] of pcs) {
+    const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, nx = -uz * RAIL_W / 2, nz = ux * RAIL_W / 2, e = 0.25;   // a quarter metre of overlap hides the gap at a bend
+    const ax = x0 - ux * e, az = z0 - uz * e, bx = x1 + ux * e, bz = z1 + uz * e, eps = 0.07 + (wi % 7) * 0.004, v1 = v0 + (L + 2 * e) / 3;
+    const c = [[ax + nx, az + nz, 0, v0 - e / 3], [ax - nx, az - nz, 1, v0 - e / 3], [bx - nx, bz - nz, 1, v1 - e / 3], [bx + nx, bz + nz, 0, v1 - e / 3]];
+    for (const i of [0, 1, 2, 0, 2, 3]) { const q = c[i]; pos.push(q[0], groundY(q[0], q[1]) + eps, q[1]); uv.push(q[2], q[3]); nor.push(0, 1, 0); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  part('soRail', g, { uv: 'keep', noao: true });
+  return end('Binari ' + key);
+}
+const RAIL_LM = [...RAIL_CELLS.keys()].map(key => { const [i, j] = key.split(',').map(Number); return { name: 'Binari, riquadro ' + key, x: (i + 0.5) * RAIL_CELL, z: (j + 0.5) * RAIL_CELL, radius: 180, skipIds: [], build: () => buildRails(key) }; });
+
 export const OUT_SUD = [
   { name: 'Policlinico, edificio Giaccone', x: 116, z: 1191, radius: 22, skipIds: [], build: buildGiaccone },
+  { name: 'Magazzino del bricolage, Viale Regione Siciliana', x: 4172, z: 2800, radius: 85, skipIds: ['w182688237'], build: buildDIY },
   { name: 'Scuola, Via Pompei Bonagia', x: -20, z: 3578, radius: 62, skipIds: SCHOOL.map(f => f.id), build: buildSchool },
+  ...RAIL_LM,
 ];

@@ -21,6 +21,7 @@
 //   insArea         smallest footprint (m2) that may become a housing insula (default 300); front: how far (m) a facade may stand behind a garden strip or lane and still count as a street front
 import { HEIGHT_FIX } from './height-fix-ovest.js';
 import './height-fix-est.js';   // more heights, south-east outskirts
+import { HEIGHT_FORCE } from './height-fix-sud.js';   // heights that override a measured 2.5 m floor (south-east industrial belt)
 
 
 const K = Math.cos(38.11572 * Math.PI / 180) * 111320; // same local projection as core.js (origin Quattro Canti)
@@ -307,6 +308,7 @@ export function townAt(x, z) {
   return best;
 }
 
+import { indAt, noInd } from './ind-zones.js';   // the south-east industrial estates and the housing the Brin seeds must not take (12 Dec)
 // zone for a building centroid (x, z in metres) given its nearest street name `n` and distance `d` (metres, from the carriageway edge)
 export function zoneAt(cx, cz, n, d) {
   n = n || '';
@@ -317,9 +319,10 @@ export function zoneAt(cx, cz, n, d) {
     if (out) for (const s of SEEDS) if (s[0] === out && Math.hypot(cx - s[1], cz - s[2]) < s[3] * 0.5) return out;
     return z;
   }
-  let best = null, bd = 1;
+  if (indAt(cx, cz)) return 'brin';
+  let best = null, bd = 1; const nb = noInd(cx, cz);
   for (let i = 0; i < SEEDS.length; i++) {
-    const s = SEEDS[i], q = Math.hypot(cx - s[1], cz - s[2]) / s[3];
+    const s = SEEDS[i], q = Math.hypot(cx - s[1], cz - s[2]) / s[3]; if (nb && s[0] === 'brin') continue;
     if (q < bd) { bd = q; best = s[0]; }
   }
   if (best) return best;
@@ -357,6 +360,7 @@ export function applyDistrictHeights(data, zoneFor) {
   if (!data || !data.buildings || DONE.has(data)) return;
   DONE.add(data);
   for (let i = data.buildings.length - 1; i >= 0; i--) { const b = data.buildings[i], f = HEIGHT_FIX[b.id]; if (f && b.r === undefined) { if (f < 1) data.buildings.splice(i, 1); else { b.h = f; delete b.dh; } } }   // heights read off photos (src/city/height-fix-ovest.js); under 1 m means open ground mapped as a building, which is left out
+  for (const b of data.buildings) { const f = HEIGHT_FORCE[b.id]; if (f) { b.h = f; if (b.r !== undefined && b.g !== undefined) b.r = Math.round((b.g + f) * 10) / 10; delete b.dh; delete b.parts; delete b.split; } }
   let dens = null; // lazily: centroid grid of the tile, for the density of calibrated zones
   const density = (cx, cz) => {
     const C = 45;
