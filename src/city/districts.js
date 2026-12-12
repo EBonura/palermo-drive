@@ -170,6 +170,12 @@ export const ZONES = {
   valdesi: { plaster: ['#f0e4c0', '#f2e6c0', '#ecd2b4', '#f2ecdc', '#e6d6b0', '#e6e8d0', '#e8cc96', '#f2dcb4', '#f6efe2'], stone: ['#c8ad84'], pStone: 0.04, grime: 0.12, elig: true,
     w: { lib: .38, res: .26, pal: .2, fish: .1, n19: .06 }, fl: [[1, 1], [2, 3], [3, 3], [4, 1.5]], fh: 3.2, roof: 1.4,
     gl: [['g_win', 2], ['g_door2', 2], ['g_garage', 1], ['fis_door', 1]] },
+  // The villa quarters inland of Mondello (Via Mattei, Via Saline, Via Apollo, Viale Venere, Via Castelforte, Via Gallo) and Addaura (Mapillary, 10 photos looked at): detached villas and two to three storey houses
+  // in white, cream, pale yellow and salmon, in gardens behind walls under hedges and ivy, pines, palms and citrus; the storeys are the lidar-calibrated ones of periph, the walls are src/walls/fence-walls.js villaWall.
+  villini: { plaster: ['#f2eee4', '#ece3cc', '#f0e6c0', '#ecdca0', '#ecc8b0', '#e8dcb8', '#f4f1ea', '#d8d4c4', '#e8d49a', '#eadfc8', '#f6efe2', '#dcc8a0'], stone: ['#bba07a'], pStone: 0.02, grime: 0.22, elig: true, sub: true, mid: true,
+    w: { res: .46, pal: .22, lib: .1, pw: .06, blk: .06, fish: .08, n19: .02 }, fl: [[1, 1], [2, 4], [3, 3], [4, 1.5], [5, .5]], fh: 3.2, roof: 1.0,
+    gl: [['g_win', 2], ['g_door2', 2], ['g_garage', 1]],
+    flA: [[[1, 63], [2, 21], [3, 10], [4, 2], [8, 1]], [[1, 41], [2, 38], [3, 13], [4, 2], [5, 1], [8, 3]], [[1, 40], [2, 26], [3, 13], [4, 5], [5, 2], [6, 3], [7, 2], [8, 9]]] },
 
   // ---------------- Arenella, Acquasanta, Vergine Maria ----------------
   // Piazza Acquasanta (Street View): the old village is 3 storey tufa-ashlar and ochre palazzine with arched doors, wrought-iron balconies on brackets, green and
@@ -241,6 +247,9 @@ const SEEDS_LL = [
   ['mondello', 38.2054, 13.3235, 450], ['mondello', 38.2010, 13.3262, 500], ['mondello', 38.2125, 13.3251, 450],
   ['lido', 38.2090, 13.3262, 220], ['lido', 38.2075, 13.3285, 200],
   ['valdesi', 38.1969, 13.3318, 500], ['valdesi', 38.1930, 13.3350, 500],
+  // the villa quarters: x -4650 to -3000, z -9450 to -7000 (Partanna Mondello inland, between Viale dell'Olimpo and Via Castelforte), and Addaura, x -1900 to -800, z -8450 to -7850
+  ['villini', 38.1962, 13.3215, 650], ['villini', 38.1995, 13.3165, 450], ['villini', 38.1905, 13.3235, 600], ['villini', 38.1870, 13.3170, 600], ['villini', 38.1925, 13.3105, 500], ['villini', 38.1835, 13.3200, 500],
+  ['villini', 38.1880, 13.3455, 500], ['villini', 38.1868, 13.3390, 400],
   // coast north-east: Arenella, Acquasanta, Vergine Maria
   ['acquasanta', 38.1437, 13.3672, 500], ['acquasanta', 38.1454, 13.3702, 350], ['arenella', 38.1515, 13.3730, 450], ['arenella', 38.1576, 13.3710, 450],
   // west

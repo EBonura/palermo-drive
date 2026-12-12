@@ -19,8 +19,9 @@ export const LAYER = {
   o: { i: 10, pw: 3.2, ph: 2.4 },  // old rubble wall grown over: moss in the joints, ivy hanging from the top, weeds (the lanes of the hills and the countryside, zw22)
   m: { i: 11, pw: 4.0, ph: 3.0 },  // old render gone grey and mossy: black algae runs from the top, moss, a curtain of ivy here and there
   t: { i: 12, pw: 4.8, ph: 3.6 },  // cast in place concrete of the tunnel cuttings and portals (src/roads/bridges.js, concreteMaterial): lifts of 1.2 m, an expansion joint every 4.8 m; its alpha is the streak mask
+  v: { i: 13, pw: 4.0, ph: 3.0 },   // villa wall: a hedge or ivy over a stone plinth (the garden walls of the villa quarters, src/walls/fence-walls.js villaWall): the top 1.45 m is the green, the rest the plinth
 };
-export const N_LAYERS = 13;
+export const N_LAYERS = 14;
 
 // run `fn(x, y)` for the element at (x, y) of size (w, h) and for its copies across the edges of the tile, so the texture repeats without a seam
 function wrap(x, y, w, h, fn) {
@@ -238,6 +239,24 @@ const PAINT = {
     weeds(g, r, sx, sy, 14, 0.8);
     ivy(g, r, sx, sy, 2, 1.8);
     speckles(g, r, 3000, ['rgba(0,0,0,0.10)', 'rgba(70,90,40,0.12)']);
+  },
+  v(g, r, sx, sy) {   // y 0 is the wall top: 1.45 m of hedge and ivy (a ragged lower edge, bougainvillea flowers here and there), under it a rubble plinth in grey mortar with a damp, mossy foot. Colours are painted, the vertex colour is near white
+    courses(g, r, sx, sy, { joint: '#8f8a7a', rh: 0.19, rv: 0.7, sw: 0.36, sv: 0.9, gap: 2.4, round: 5, pits: 2, pal: [[170, 162, 142], [182, 170, 146], [152, 146, 130], [190, 178, 152], [160, 154, 136], [176, 150, 120]] });
+    moss(g, r, 60, 0.55, 1.0, 0.25);
+    const edge = 1.45 * sy, rag = x => edge + (Math.sin(x / S * 6.283 * 3) * 0.12 + Math.sin(x / S * 6.283 * 7 + 1) * 0.08) * sy;
+    g.fillStyle = '#4c6236'; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= S; x += 8) g.lineTo(x, rag(x) + 4); g.lineTo(S, 0); g.closePath(); g.fill();   // the dark body of the hedge
+    const tones = [[96, 128, 66], [74, 104, 52], [112, 142, 78], [58, 86, 44], [128, 150, 88], [84, 114, 58]];
+    for (let i = 0; i < 2300; i++) {
+      const x = r() * S, y = r() * (edge + 0.2 * sy), w = 6 + r() * 9, h = 3.5 + r() * 5, a = r() * 6.28;
+      if (y > rag(x) + 2) continue;
+      const c = jit(tones[(r() * tones.length) | 0], 0.88 + r() * 0.26);
+      wrap(x - w, y - w, 2 * w, 2 * w, (X, Y) => { g.save(); g.translate(X, Y); g.rotate(a); g.fillStyle = rgba(c, 0.97); g.beginPath(); g.ellipse(0, 0, w, h, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(14,24,8,0.3)'; g.fillRect(-w * 0.6, -0.5, w * 1.2, 1); g.restore(); });
+    }
+    for (let i = 0; i < 26; i++) { const x = r() * S, y = r() * edge * 0.9, rr = 2.5 + r() * 3.5, c = r() < 0.6 ? [196, 60, 120] : [214, 120, 150]; wrap(x - rr, y - rr, 2 * rr, 2 * rr, (X, Y) => { g.fillStyle = rgba(c, 0.9); g.beginPath(); g.arc(X, Y, rr, 0, 7); g.fill(); }); }   // bougainvillea
+    for (let x = 0; x < S; x += 6) { const e = rag(x), n = 1 + ((r() * 2) | 0); for (let k = 0; k < n; k++) leaf(g, r, x + r() * 6, e + (r() - 0.35) * 0.1 * sy, 3.5 + r() * 3.5); }   // the loose fringe where the green meets the stone
+    const sh = g.createLinearGradient(0, rag(S / 2), 0, rag(S / 2) + 0.35 * sy); sh.addColorStop(0, 'rgba(20,28,12,0.35)'); sh.addColorStop(1, 'rgba(20,28,12,0)'); g.fillStyle = sh; g.fillRect(0, rag(S / 2) + 2, S, 0.35 * sy);   // the shade under the hedge
+    weeds(g, r, sx, sy, 10, 2.2);
+    speckles(g, r, 2500, ['rgba(0,0,0,0.10)', 'rgba(255,255,255,0.08)']);
   },
   t(g, r, sx, sy) {   // cast in place concrete: y 0 of the layer is the top of a lift (bridges.js maps v to minus the metres above the wall's foot), three lifts of 1.2 m with board marks,
     // an expansion joint at x 0, formwork joints between, tie holes, cement mottling, a few rust runs and repairs. Height dependent dirt (streaks off the coping, the dirty foot, moss) is the shader's.
