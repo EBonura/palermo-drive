@@ -164,6 +164,5 @@ export const OUT_EST = [
   { name: 'Palme, Roccella', x: 3910, z: 2880, radius: 90, skipIds: [], build: buildPalms },
   { name: 'Muro, Oreto', x: 1540, z: 3281, radius: 130, skipIds: ['w1560815549'], walls: ringWalls(OR_P), build: buildOreto },
   { name: 'Muro, Brancaccio autostrada', x: 4434, z: 3357, radius: 50, skipIds: ['w1463733334'], walls: ringWalls(TR_P), build: buildTrinacria },
-  { name: 'Depuratore, Acqua dei Corsari', x: 6770, z: 2575, radius: 130, skipIds: [], build: buildSewage },
   { name: 'Torre piezometrica, Brancaccio', x: 1909, z: 2490, radius: 20, skipIds: ['w80711238'], walls: wtWalls, build: buildTower },
 ];
