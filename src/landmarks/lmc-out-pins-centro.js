@@ -47,6 +47,50 @@ function buildStalls() {
 }
 
 
+// Stazione Notarbartolo, the kerb side of the car park. Mapillary 370757540944323 (-1788,-1750, looking west-north-west) shows a low bus shelter with a teal glass roof on two thin posts and a glass back wall, and
+// behind it a run of rust-red tubular railing along the edge of the lot. Placed about 14 m ahead of the camera (the lot's south edge on the aerial); the length and the exact spot are estimates. No sign, no advert.
+const SH = [-1802, -1759], SH_ANG = 0.36, RAIL_A = [-1779, -1757], RAIL_B = [-1826, -1771];
+function buildShelter() {
+  initShared();
+  const y = groundY(SH[0], SH[1]);
+  begin(y);
+  const M = new THREE.Matrix4().makeRotationY(SH_ANG).setPosition(SH[0], 0, SH[1]), gy = y;
+  bx('flat', M, -4.2, 4.2, gy + 2.5, gy + 2.62, -1.1, 1.1, { c: '#3d6f73' });          // the teal glass roof
+  bx('flat', M, -4.2, 4.2, gy + 0.1, gy + 2.5, -1.0, -0.94, { c: '#9fb7ba' });         // the glass back wall
+  for (const sx of [-4, 0, 4]) bx('flat', M, sx - 0.05, sx + 0.05, gy, gy + 2.5, 0.9, 1.0, { c: '#4a4f52' });   // posts on the road side
+  const dx = RAIL_B[0] - RAIL_A[0], dz = RAIL_B[1] - RAIL_A[1], L = Math.hypot(dx, dz), a = Math.atan2(-dz, dx);
+  for (let t = 0; t <= L; t += 3) {   // posts of the red railing every 3 m, two rails
+    const px = RAIL_A[0] + dx * t / L, pz = RAIL_A[1] + dz * t / L, g = groundY(px, pz);
+    cyl('flat', 0.04, 0.04, 1.1, 5, { p: [px, g, pz], c: '#8a3a2a' });
+  }
+  const g0 = groundY(RAIL_A[0], RAIL_A[1]), g1 = groundY(RAIL_B[0], RAIL_B[1]), R = new THREE.Matrix4().makeRotationY(a).setPosition((RAIL_A[0] + RAIL_B[0]) / 2, 0, (RAIL_A[1] + RAIL_B[1]) / 2), gr = (g0 + g1) / 2;
+  bx('flat', R, -L / 2, L / 2, gr + 0.95, gr + 1.0, -0.03, 0.03, { c: '#8a3a2a' });
+  bx('flat', R, -L / 2, L / 2, gr + 0.5, gr + 0.55, -0.03, 0.03, { c: '#8a3a2a' });
+  return end('Pensilina Notarbartolo');
+}
+
+// Borgo Nuovo, the road along the north edge (Viale Michelangelo side). The Esri aerial shows a continuous dark green belt of trees about 5 m wide along the north verge, and Mapillary 273526301138772 and 210145527324679
+// show a tall green tree wall on that side; the game left bare grass there. A line of dense dark crowns on the aerial's centre line (read at four points), two staggered rows, no trunks shown.
+const BELT = [[-5878, -1398], [-5828, -1410], [-5778, -1428], [-5728, -1445], [-5698, -1454]];
+function buildBelt() {
+  initShared();
+  begin(groundY(BELT[2][0], BELT[2][1]));
+  let n = 0;
+  for (let i = 0; i < BELT.length - 1; i++) {
+    const [ax, az] = BELT[i], [bx_, bz] = BELT[i + 1], L = Math.hypot(bx_ - ax, bz - az), nx = -(bz - az) / L, nz = (bx_ - ax) / L;
+    for (let t = 0; t < L; t += 3.4, n++) {
+      const row = n % 2 ? 1.4 : -1.4, x = ax + (bx_ - ax) * t / L + nx * row, z = az + (bz - az) * t / L + nz * row, g = groundY(x, z), h = 5.5 + (n * 7 % 5) * 0.5;
+      const c = ['#2f5a2a', '#3a6a30', '#294e27'][n % 3], r = 2.5 + (n * 3 % 3) * 0.3;
+      cyl('flat', 0.22, 0.28, 3.4, 5, { p: [x, g, z], c: '#4a3a2a' });
+      cone('flat', r, h * 0.55, 8, { p: [x, g + 2.3, z], c });
+      cone('flat', r * 0.7, h * 0.4, 8, { p: [x, g + 2.3 + h * 0.35, z], c });
+    }
+  }
+  return end('Fascia alberata Borgo Nuovo');
+}
+
 export const OUT_PINS_CENTRO = [
+  { name: 'Fascia alberata Borgo Nuovo', x: -5790, z: -1425, radius: 120, skipIds: [], walls: [], build: buildBelt },
+  { name: 'Pensilina Notarbartolo', x: -1802, z: -1763, radius: 35, skipIds: [], walls: [], build: buildShelter },
   { name: 'Bancarelle del Santuario', x: (STALL_A[0] + STALL_B[0]) / 2, z: (STALL_A[1] + STALL_B[1]) / 2, radius: 40, skipIds: [], walls: [], build: buildStalls },
 ];
