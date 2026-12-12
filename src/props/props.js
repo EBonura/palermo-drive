@@ -3932,7 +3932,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 18, road); if (e < 1) continue;
             const d = e + (front ? 1.5 : 1.8), x = cx + nx * d, z = cz + nz * d;
             if (!inBounds(x, z) || (!can && !raisedMask(x, z) && !paving(x, z))) continue;
-            if (front ? placeTree(x, z, pickF(x > -3200 && x < -2850 && z > -9950 && z < -9300 && /Regina Elena/.test(nm) ? ['pine', 'pine_b', 'aleppo', 'pine', 'palm_date_a'] : ['palm_fan_a', 'palm_fan_b', 'palm_fan_a', 'palm_date_a']))   /* Viale Regina Elena at Mondello (Mapillary c08, c25): stone pines and aleppo pines with the odd palm, not a palm row */ : can ? placeTree(x, z, can[1] === 'plane' && /Ruggero Settimo/.test(nm) && hash3(x * 0.37, z * 0.59, 9.1) < 0.22 ? 'jacaranda' : can[1], can[2], null) : placeTree(x, z, lib || grand ? 'plane' : 'tree', lib ? 1.45 : 0.9, null)) { if (front) st.palms++; else st.plane++; }
+            if (front ? placeTree(x, z, pickF(x > -3200 && x < -2850 && z > -9950 && z < -9300 && /Regina Elena/.test(nm) ? ['aleppo', 'aleppo', 'pine_b', 'aleppo', 'palm_date_a'] : ['palm_fan_a', 'palm_fan_b', 'palm_fan_a', 'palm_date_a']))   /* Viale Regina Elena at Mondello (Mapillary c08, c25): stone pines and aleppo pines with the odd palm, not a palm row */ : can ? placeTree(x, z, can[1] === 'plane' && /Ruggero Settimo/.test(nm) && hash3(x * 0.37, z * 0.59, 9.1) < 0.22 ? 'jacaranda' : can[1], can[2], null) : placeTree(x, z, lib || grand ? 'plane' : 'tree', lib ? 1.45 : 0.9, null)) { if (front) st.palms++; else st.plane++; }
           }
         }
       }
