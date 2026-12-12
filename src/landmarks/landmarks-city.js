@@ -79,11 +79,8 @@ import { MALL_LANDMARKS } from './lmc-malls.js';   // the shopping centres: Conc
 import { OUT_OVEST } from './lmc-out-ovest.js';
 import { OUT_EST } from './lmc-out-est.js';   // the fuel depot at Roccella and the water tower of Brancaccio (src/landmarks/lmc-out-est.js)
 import { OUT_CENTRO_NORD } from './lmc-out-centro-nord.js';
-<<<<<<< HEAD
 import { OUT_SPORT } from './lmc-out-sport.js';   // the mapped pitches of the comune
-=======
 import { OUT_MALLS } from './lmc-out-malls.js';   // big-box retail (src/landmarks/lmc-out-malls.js)
->>>>>>> outskirts
 import { VB_LANDMARKS } from './lmc-villa-boccadifalco.js';   // the Ospedale Villa Sofia and the Boccadifalco airfield (src/landmarks/lmc-villa-boccadifalco.js)
 
 export const CITY_LANDMARKS = [
