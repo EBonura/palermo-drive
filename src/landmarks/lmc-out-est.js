@@ -3,10 +3,13 @@
 //    Positions and diameters are read off the Esri World Imagery aerial of the site (looked at, nothing copied); the cream shells, the palm row and the wall in front are from Mapillary photos
 //    923870241793612 and 487249809022072 (38.0885 N 13.4052 E, looking north). Heights are an estimate from those photos (tanks about a third as tall as they are wide): not measured.
 //    No names, logos or numbers on the tanks, and the pipework, gantries and the substation next to it are not drawn.
-// 2. The mushroom water tower of Brancaccio (Mapillary 775369833176633, 38.09355 N 13.38319 E, looking south-south-west): a brick shaft with a flared cap, in a walled compound with an iron
-//    railing, in place of the generic block of w80711238. The height (about 16 m) is read from the houses beside it in that one photo; the pump house or whatever else the compound holds isn't drawn.
+// 2. The mushroom water tower of Brancaccio (Mapillary 775369833176633, 38.09355 N 13.38319 E, looking south-south-west): a pale concrete shaft with a wide shallow cap, in a walled compound with an iron
+//    railing and ivy over the wall, in place of the generic block of w80711238. The height (about 16 m) is read from the houses beside it in that one photo; the pump house or whatever else the compound holds isn't drawn.
+// 3. A row of palms beside the depot's road, the walls of two plots the map draws as tall buildings (Oreto, Trinacria Gas) and the sewage treatment plant of Acqua dei Corsari: see the notes above each.
+//    Looked at and not built: Stand Florio (already in src/landmarks/round2/lmc-r2-x1.js), the Ospedale Buccheri La Ferla (in the hospital data of src/landmarks/schools-data.js), the church of San Gaetano
+//    in Brancaccio and the old bathing establishments (no name for them in the map data and no photo found).
 import * as THREE from 'three';
-import { bx, cyl, part, defMat, begin, end, groundY, initShared, noiseDots, RNG } from './lmc-kit.js';
+import { bx, cyl, part, defMat, begin, end, groundY, initShared, noiseDots, RNG, palm } from './lmc-kit.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
 
 // ---- the Roccella depot: [x, y, diameter] in the pixels of the 3x enlargement the positions were read from (crop origin 420,40 of a 1400 x 1000 export of lon 13.398-13.412, lat 38.084-38.094)
@@ -36,12 +39,19 @@ function mats() {
     const r = RNG(9802); for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(80,60,40,0.10)'; g.fillRect(r() * w, 0, 2 + r() * 4, h); }   // rust streaks
   });
   defMat('oeEarth', 64, 64, [6, 6], (g, w, h) => { g.fillStyle = '#b08a64'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 200, 2.4, 9803, ['rgba(80,55,35,0.2)', 'rgba(220,190,150,0.2)']); });
-  defMat('oeBrick', 128, 128, [4, 3], (g, w, h) => {
-    g.fillStyle = '#b58a62'; g.fillRect(0, 0, w, h); const r = RNG(9804);
-    for (let y = 0; y < h; y += 8) for (let x = (y / 8) % 2 ? 0 : 8; x < w; x += 16) { g.fillStyle = `rgba(${60 + r() * 40},${35 + r() * 25},20,0.22)`; g.fillRect(x, y, 15, 7); }
-    g.fillStyle = 'rgba(70,45,30,0.3)'; for (let y = 0; y < h; y += 8) g.fillRect(0, y + 7, w, 1);
+  // the tower (Mapillary 775369833176633): weathered pale beige concrete, a rib down every corner of the shaft, stains under the cap
+  defMat('oePale', 128, 128, [10, 2], (g, w, h) => {
+    g.fillStyle = '#d6c7a6'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 360, 2.2, 9804, ['rgba(120,100,70,0.13)', 'rgba(255,248,230,0.16)']);
+    g.fillStyle = 'rgba(90,70,45,0.30)'; g.fillRect(0, 0, 3, h); g.fillStyle = 'rgba(255,250,235,0.20)'; g.fillRect(3, 0, 3, h);
+    const r = RNG(9806); for (let i = 0; i < 8; i++) { g.fillStyle = 'rgba(70,55,35,0.12)'; g.fillRect(r() * w, 0, 3 + r() * 6, h * (0.4 + r() * 0.6)); }
   });
-  defMat('oeCap', 128, 128, [4, 3], (g, w, h) => { g.fillStyle = '#cdb089'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 300, 2.4, 9805, ['rgba(110,80,50,0.12)', 'rgba(255,245,225,0.14)']); });
+  defMat('oeCap', 128, 128, [3, 1], (g, w, h) => { g.fillStyle = '#d2c4a4'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 300, 2.4, 9805, ['rgba(110,80,50,0.14)', 'rgba(255,245,225,0.14)']); });
+  // the compound wall: rendered plaster, olive grey where it is damp, peeled to brick in patches
+  defMat('oePlaster', 128, 64, [6, 1], (g, w, h) => {
+    g.fillStyle = '#b3b196'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 280, 2.6, 9807, ['rgba(70,80,50,0.16)', 'rgba(240,235,215,0.16)']);
+    const r = RNG(9808); for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(176,128,96,0.55)'; g.fillRect(r() * w, r() * h * 0.6, 8 + r() * 14, 6 + r() * 10); }
+  });
+  defMat('oeIvy', 64, 64, [8, 1], (g, w, h) => { g.fillStyle = '#4c6a36'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 240, 3, 9809, ['rgba(20,50,20,0.35)', 'rgba(130,160,80,0.30)']); });
 }
 
 function buildDepot() {
@@ -66,25 +76,94 @@ function buildTower() {
   mats();
   const y = Math.max(...WT_P.map(p => groundY(p[0], p[1])), groundY(WT[0], WT[1]));
   begin(y);
-  // the compound: a stone wall 2 m high all round with an iron railing above it, as in the photo
+  // the compound: a rendered wall 2.2 m high all round with a ridge of ivy along the top and an iron railing above, as in the photo
   for (let i = 0; i < WT_P.length; i++) {
     const a = WT_P[i], b = WT_P[(i + 1) % WT_P.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, n = Math.max(1, Math.round(L / 3.2));
-    const lo = Math.min(groundY(a[0], a[1]), groundY(b[0], b[1])) - 0.6, ang = Math.atan2(-uz, ux);
-    bx('stone', new THREE.Matrix4().makeRotationY(ang).setPosition((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), -L / 2, L / 2, lo, y + 2.0, -0.2, 0.2, { c: '#c79a72' });
-    for (let k = 0; k <= n; k++) { const px = a[0] + ux * L * k / n, pz = a[1] + uz * L * k / n; cyl('dark', 0.05, 0.05, 1.6, 5, { p: [px, y + 2.0, pz] }); }
-    cyl('dark', 0.03, 0.03, L, 4, { p: [b[0], y + 3.5, b[1]], rz: Math.PI / 2, ry: ang });
-    cyl('dark', 0.03, 0.03, L, 4, { p: [b[0], y + 2.4, b[1]], rz: Math.PI / 2, ry: ang });
+    const lo = Math.min(groundY(a[0], a[1]), groundY(b[0], b[1])) - 0.6, ang = Math.atan2(-uz, ux), M = new THREE.Matrix4().makeRotationY(ang).setPosition((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2);
+    bx('oePlaster', M, -L / 2, L / 2, lo, y + 2.2, -0.2, 0.2);
+    bx('oeIvy', M, -L / 2, L / 2, y + 2.2, y + 2.75, -0.3, 0.3);
+    for (let k = 0; k <= n; k++) { const px = a[0] + ux * L * k / n, pz = a[1] + uz * L * k / n; cyl('dark', 0.05, 0.05, 1.5, 5, { p: [px, y + 2.7, pz] }); }
+    cyl('dark', 0.03, 0.03, L, 4, { p: [b[0], y + 4.1, b[1]], rz: Math.PI / 2, ry: ang });
+    cyl('dark', 0.03, 0.03, L, 4, { p: [b[0], y + 3.2, b[1]], rz: Math.PI / 2, ry: ang });
   }
-  // the tower: an eight-sided brick shaft, a flared cap, a flat lid
-  cyl('oeBrick', 2.35, 2.5, 12.4, 8, { p: [WT[0], y - 0.4, WT[1]] });
-  cyl('oeCap', 2.9, 2.7, 0.5, 8, { p: [WT[0], y + 11.8, WT[1]] });
-  cyl('oeCap', 4.6, 2.9, 2.4, 12, { p: [WT[0], y + 12.3, WT[1]] });
-  cyl('oeCap', 4.7, 4.7, 0.55, 12, { p: [WT[0], y + 14.7, WT[1]] });
-  cyl('flat', 4.4, 4.4, 0.12, 12, { p: [WT[0], y + 15.25, WT[1]], c: '#a79f92', noao: true });
+  // the tower: a ribbed shaft a little wider at the foot, a thin flared underside, a wide shallow cap with a rim and a low lid (about 16 m in all, the cap 8.4 m across against a shaft 4.6 m across)
+  cyl('oePale', 2.25, 2.45, 12.6, 10, { p: [WT[0], y - 0.4, WT[1]] });
+  cyl('oeCap', 3.6, 2.3, 0.8, 10, { p: [WT[0], y + 12.2, WT[1]] });
+  cyl('oeCap', 4.2, 3.6, 0.55, 12, { p: [WT[0], y + 13.0, WT[1]] });
+  cyl('oeCap', 4.3, 4.3, 0.4, 12, { p: [WT[0], y + 13.55, WT[1]] });
+  cyl('oeCap', 3.9, 4.2, 0.35, 12, { p: [WT[0], y + 13.95, WT[1]] });
+  cyl('flat', 3.0, 3.0, 0.1, 12, { p: [WT[0], y + 14.3, WT[1]], c: '#a79f92', noao: true });
+  // the little house at the foot of the shaft, flat-roofed
+  bx('oePlaster', null, WT[0] + 1.6, WT[0] + 6.2, y - 0.4, y + 3.0, WT[1] - 2.0, WT[1] + 1.6, { c: '#e3d7bd' });
   return end('Torre piezometrica, Brancaccio');
+}
+
+// ---- the palm row beside the depot (Mapillary 923870241793612 and 487249809022072: a row of tall palms between the road and the depot's wall, seen from the roundabout looking north)
+// The row stands along the west kerb of the road that leaves the roundabout at (3865, 2958) for the north-east; the aerial shows their shadows there. Heights 9 to 14 m, spaced 8 to 11 m with a gap or two.
+const PALM_ROAD = [[3865, 2958], [3958, 2803]];
+function buildPalms() {
+  begin(groundY(3900, 2880));
+  const [a, b] = PALM_ROAD, L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = uz, nz = -ux, r = RNG(9811);
+  for (let t = 14, i = 0; t < L - 4; i++) {
+    t += 8 + r() * 3.5; if (i === 4 || i === 9) t += 12;   // gaps
+    const off = 7 + r() * 1.6, x = a[0] + ux * t + nx * off, z = a[1] + uz * t + nz * off;
+    palm(x, groundY(x, z), z, 9 + r() * 5, { r: i % 3 });
+  }
+  return end('Palme, Roccella');
+}
+
+// ---- walled yards: two plots the map draws as tall buildings (w1560815549 "Oreto", 21 m, and w1463733334 "Trinacria Gas", 18 m) that the street photos show as bare yards inside a high wall
+// Oreto (Mapillary 3894947937253805, 527322622308806, 372469874825846): a stone wall overgrown with ivy along the road, about 3 m, the plot inside is bare earth (Esri aerial).
+// Trinacria Gas (Mapillary 2682523525381441, 4199922660071329): a tan rendered wall about 3 m beside the road, scrap vehicles and palms behind it; the aerial shows an open gravel yard with no building but one small shed.
+const OR_P = [[1554.2, 3197.1], [1471.7, 3254.4], [1550.6, 3365.2], [1587.0, 3338.1], [1576.5, 3325.8], [1608.5, 3303.6], [1575.6, 3242.6]];
+const TR_P = [[4424.7, 3328.2], [4444.0, 3329.8], [4466.4, 3331.7], [4437.8, 3386.3], [4402.1, 3367.0]];
+const ringWalls = (P) => P.map((p, i) => { const q = P[(i + 1) % P.length]; return [p[0], p[1], q[0], q[1]]; });
+function wallRing(P, key, top, c, th = 0.25) {
+  const y0 = Math.max(...P.map(p => groundY(p[0], p[1])));
+  begin(y0);
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), ang = Math.atan2(-dz / L, dx / L);
+    const ga = groundY(a[0], a[1]), gb = groundY(b[0], b[1]), lo = Math.min(ga, gb) - 0.5, hi = Math.max(ga, gb) + top;
+    bx(key, new THREE.Matrix4().makeRotationY(ang).setPosition((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), -L / 2, L / 2, lo, hi, -th, th, c ? { c } : {});
+  }
+}
+function buildOreto() { mats(); wallRing(OR_P, 'oeIvy', 3.3, null, 0.45); return end('Muro, Oreto'); }
+function buildTrinacria() { mats(); wallRing(TR_P, 'oePlaster', 2.9, '#e0bd8e'); return end('Muro, Brancaccio autostrada'); }
+
+// ---- the sewage treatment plant of Acqua dei Corsari (OSM w35152507). Read off the Esri World Imagery aerial (looked at, nothing copied; a crop of lon 13.4375-13.4425, lat 38.0915-38.0945 enlarged):
+// the grid of dark settling and aeration basins east of the two round digesters (those are the map's own round buildings), three covered round clarifiers under them, and a block of three long
+// channels (grey bed, black basin, bright green algae pool) to the west, two pale percolating filters in the north-west corner. Positions are eyeballed on the enlargement (about 4 m), heights are
+// not measured: rims 0.8 m of concrete, water 0.1 m under the rim. The street photos (Mapillary 294326612195950, 482464866295028, 499748357831119) show only the grey panel fence along the road,
+// so the basins are not seen from the ground, nothing else of the inside is drawn, and no collision.
+const SW_K = 260 / 600, SW_X = 6640, SW_Z = 2450;   // metres per pixel of the enlargement and its corner
+const SW = [   // [cx, cy, w, h, tilt in degrees, water]  in pixels of the enlargement
+  [338, 255, 36, 150, 6, 'd'], [372, 232, 28, 100, 6, 'g'], [408, 255, 54, 140, 6, 'd'], [458, 262, 52, 150, 6, 'd'], [510, 243, 50, 110, 6, 'd'], [455, 172, 240, 28, 13, 'd'],
+  [300, 375, 26, 80, 6, 'd'], [330, 377, 26, 80, 6, 'd'], [358, 380, 26, 80, 6, 'd'], [386, 383, 26, 80, 6, 'd'], [414, 386, 26, 80, 6, 'd'], [442, 390, 26, 80, 6, 'd'], [470, 405, 24, 72, 6, 'd'], [495, 410, 24, 66, 6, 'd'],
+  [292, 445, 54, 54, 6, 'c'], [350, 458, 56, 56, 6, 'c'], [410, 468, 56, 56, 6, 'c'],
+  [150, 268, 175, 38, 10, 's'], [145, 315, 175, 36, 10, 'd'], [140, 352, 170, 28, 10, 's'], [130, 387, 170, 40, 10, 'g'],
+];
+function buildSewage() {
+  mats();
+  const px = (cx, cy) => [SW_X + cx * SW_K, SW_Z + cy * SW_K], WATER = { d: '#1f2b27', g: '#4f8a38', c: '#59635e', s: '#a79f8d' };
+  begin(groundY(6770, 2570));
+  for (const [cx, cy, w, h, tilt, k] of SW) {
+    const [x, z] = px(cx, cy), W = w * SW_K, H = h * SW_K, M = new THREE.Matrix4().makeRotationY(-tilt * Math.PI / 180).setPosition(x, 0, z), y = groundY(x, z) - 0.15;
+    bx('flat', M, -W / 2 - 0.9, W / 2 + 0.9, y, y + 0.8, -H / 2 - 0.9, H / 2 + 0.9, { c: '#c4c0b4', noao: true });
+    bx('flat', M, -W / 2, W / 2, y + 0.7, y + 0.82, -H / 2, H / 2, { c: WATER[k], noao: true });
+  }
+  for (const [cx, cy] of [[47, 75], [105, 88]]) {   // the two percolating filters
+    const [x, z] = px(cx, cy), y = groundY(x, z) - 0.15;
+    cyl('flat', 12.6, 12.6, 0.9, 12, { p: [x, y, z], c: '#b9b4a6', open: true, noao: true });
+    cyl('flat', 11.4, 11.4, 0.05, 12, { p: [x, y + 0.88, z], c: '#e4e0d4', noao: true });
+  }
+  return end('Depuratore, Acqua dei Corsari');
 }
 
 export const OUT_EST = [
   { name: 'Deposito carburanti, Roccella', x: Math.round(DEPOT_C[0]), z: Math.round(DEPOT_C[1]), radius: 190, skipIds: [], walls: tankWalls(), build: buildDepot },
+  { name: 'Palme, Roccella', x: 3910, z: 2880, radius: 90, skipIds: [], build: buildPalms },
+  { name: 'Muro, Oreto', x: 1540, z: 3281, radius: 130, skipIds: ['w1560815549'], walls: ringWalls(OR_P), build: buildOreto },
+  { name: 'Muro, Brancaccio autostrada', x: 4434, z: 3357, radius: 50, skipIds: ['w1463733334'], walls: ringWalls(TR_P), build: buildTrinacria },
+  { name: 'Depuratore, Acqua dei Corsari', x: 6770, z: 2575, radius: 130, skipIds: [], build: buildSewage },
   { name: 'Torre piezometrica, Brancaccio', x: 1909, z: 2490, radius: 20, skipIds: ['w80711238'], walls: wtWalls, build: buildTower },
 ];
