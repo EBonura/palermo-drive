@@ -203,51 +203,11 @@ function buildHosp() {
 }
 
 const at = (P) => centroid(P);
-// Marinas under Monte Pellegrino (12 Dec, coast lane): the Arenella harbour and the Acquasanta marina (Villa Igiea). Their finger pontoons are mapped (OSM 'pier' lines in the tiles) and drawn, but
-// no boat lay at any of them. The Esri World Imagery aerial (looked at, not stored) shows every pontoon with white and a few blue or red motor boats and gozzi moored stern-to along both sides, nose out,
-// two or three boats to a berth gap. Drawn here: small closed hulls (a pointed deck, a cabin box) at the mapped pontoons, 4.4 m apart, skipping some berths (far fewer than the aerial shows, for the triangle budget), only where the ground is under water.
-// Not verified: the real boats, their count or sizes (the aerial only shows white hulls about 6 to 10 m long); the long mole lines (over 110 m) are left bare.
-const PIERS = {
-  A: [[1257, -3967, 1253, -3958], [1313, -3932, 1299, -3932], [1315, -3973, 1300, -3974], [1318, -4012, 1303, -4013], [1222, -3992, 1248, -4000], [1201, -3908, 1230, -3891], [1308, -3843, 1272, -3846], [1310, -3874, 1274, -3877], [1312, -3907, 1276, -3910], [1182, -3877, 1212, -3855], [1305, -3804, 1268, -3806], [1262, -3753, 1301, -3750], [1220, -3946, 1256, -3931], [1177, -3758, 1224, -3754], [1229, -3979, 1257, -3967, 1267, -3990], [1176, -3805, 1232, -3798], [1164, -3815, 1176, -3812, 1176, -3805, 1171, -3758]],
-  Q: [[972, -3238, 989, -3225], [911, -3047, 939, -3036], [900, -3017, 928, -3007], [923, -3083, 952, -3073], [934, -3266, 960, -3247], [855, -3125, 904, -3102], [664, -3128, 701, -3119, 724, -3116, 727, -3116], [827, -3098, 891, -3069], [776, -3000, 854, -2969], [927, -3275, 1000, -3223], [680, -3038, 776, -3000], [892, -2905, 872, -2913, 900, -2994]],
-};
-const SKIP = { A: 0.82, Q: 0.8 };   // the share of berths left empty: the aerial shows nearly all full, this keeps each harbour near 1,500 to 2,000 triangles
-const HULLS = ['#f4f2ec', '#f4f2ec', '#f4f2ec', '#e9e6dc', '#f4f2ec', '#2f5ea8', '#f4f2ec', '#c0392b', '#dcdad2'];
-function buildMarina(key, ti, tj) {
-  initShared();
-  begin(0);
-  const r = RNG(9930 + ti * 31 + tj * 7), T = 500;
-  const hull = (x, z, nx, nz, L, W, c) => {
-    const M = frame(x, 0, z, nx, nz), h = L / 2, w = W / 2;
-    prism('flat', [[-w, -h], [w, -h], [w * 0.92, h * 0.1], [w * 0.45, h * 0.72], [0, h], [-w * 0.45, h * 0.72], [-w * 0.92, h * 0.1]], -0.45, 0.55, { M, c });
-    bx('flat', M, -w * 0.62, w * 0.62, 0.55, 1.35, -h * 0.35, h * 0.2, { c: '#e9e7e0' });
-    bx('flat', M, -w * 0.55, w * 0.55, 0.85, 1.05, h * 0.2, h * 0.22, { c: '#2c3a44' });
-  };
-  for (const line of PIERS[key]) {
-    const p = pairsOf(line);
-    for (let i = 0; i < p.length - 1; i++) {
-      const [ax, az] = p[i], [bx_, bz] = p[i + 1], len = Math.hypot(bx_ - ax, bz - az), tx = (bx_ - ax) / len, tz = (bz - az) / len;
-      for (const side of [1, -1]) {
-        const nx = -tz * side, nz = tx * side;
-        for (let t = 2.2; t < len - 1.2; t += 4.4) {
-          if (r() < SKIP[key]) continue;
-          const L = 6.4 + r() * 3.6, W = L * 0.34, x = ax + tx * t + nx * (2.9 + L / 2), z = az + tz * t + nz * (2.9 + L / 2);
-          if (Math.floor(x / T) !== ti || Math.floor(z / T) !== tj) continue;
-          if (groundY(x, z) > -0.8 || groundY(x + nx * L / 2, z + nz * L / 2) > -0.8 || groundY(x - nx * L / 2, z - nz * L / 2) > -0.6) continue;
-          hull(x, z, nx, nz, L, W, HULLS[(r() * HULLS.length) | 0]);
-        }
-      }
-    }
-  }
-  const G = end('Marina boats ' + key + ' ' + ti + '_' + tj); return G;
-}
+// The Arenella and Acquasanta moored boats moved to src/props/yard-props.js (instanced, one draw call per boat model per tile, a boat on nearly every berth as on the aerial).
 
 export const OUT_CENTRO_NORD = [
   { name: 'Ospedale Cervello, padiglioni', x: at(HOSP_A)[0], z: at(HOSP_A)[1], radius: 40, skipIds: ['w669391949', 'w1408271224'], build: buildHosp },
   { name: 'Il Pallone, Viale del Fante', x: at(PALLONE)[0], z: at(PALLONE)[1], radius: 50, skipIds: ['w318106875'], build: buildPallone },
   { name: 'Assessorato Regionale della Salute', x: at(ASSESS)[0], z: at(ASSESS)[1], radius: 40, skipIds: ['w279167816', 'w279167281'], build: buildAssess },
   { name: 'Capannone di Via Pietro Nenni', x: at(SHED_NENNI)[0], z: at(SHED_NENNI)[1], radius: 45, skipIds: ['w280093691'], build: buildShedNenni },
-  { name: 'Arenella harbour, moored boats', x: 1250, z: -3880, radius: 200, skipIds: [], build: () => buildMarina('A', 2, -8) },
-  { name: 'Acquasanta marina, moored boats (south)', x: 880, z: -3090, radius: 200, skipIds: [], build: () => buildMarina('Q', 1, -7) },
-  { name: 'Acquasanta marina, moored boats (north)', x: 880, z: -2960, radius: 120, skipIds: [], build: () => buildMarina('Q', 1, -6) },
 ];

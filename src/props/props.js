@@ -32,6 +32,7 @@ import { parkingBayFits, parkingBays, parkingFit, parkingLotBaysIter } from '../
 import { AMAT_STREETS } from '../signage/amat-streets.js';   // the streets the AMAT zone orders make paid: procedural blue goes on these only
 import { reservedCorridors, carIntersectsReservedCorridors } from '../signage/reserved-lanes.js';
 import { assetUrl } from '../core/asset-url.js';
+import { yardSet, yardMeshes } from './yard-props.js';   // the lorries, containers and pallets of the industrial yards, and the boats of the Arenella and Acquasanta berths (instanced)
 
 const signageParams = new URLSearchParams(location.search);
 const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
@@ -4213,6 +4214,10 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
     stats.poles_rural = np; stats.wire_spans = nw; stats.lamps_rural = nl; stats.catenary = nc;
   }
 
+  // ---------- industrial yards and marina berths (src/props/yard-props.js): last, so they keep clear of everything placed above
+  res.yd = yield* yardSet({ S, bl, own, inB, nearWall, asphalt, nearRoad, occHit, occAdd, gy, inBounds, fall }, BUD.over);
+  if (res.yd) { stats.yard_props = res.yd.nYard; stats.boats = res.yd.nBoats; stats.yard_pos = res.yd.pos; }
+
   return res;
 }
 
@@ -4324,6 +4329,7 @@ function* instantiate(res, parent, BUD) {
     res.smk.geo.computeBoundingSphere(); m.boundingSphere = res.smk.geo.boundingSphere; m.userData.kind = 'supermarkets'; m.userData.maxd = 700 * PFAR; m.userData.lampPts = res.smk.lamps; m.userData.fronts = res.smk.fronts;   // (fronts: x, y, z, nx, nz, chain of each store, for tools)
     parent.add(m); meshes.push(m); geos.push(res.smk.geo); tris += res.smk.geo.attributes.position.count / 3;
   }
+  if (res.yd) { const y = yardMeshes(res.yd, parent, MATS.std); meshes.push(...y.meshes); geos.push(...y.geos); tris += y.tris; }   // the yard (one mesh) and the boats (instanced), culled by distance like the cells
   if (res.rails) {
     const a = new THREE.Mesh(res.rails.posts, MATS.dbl); a.matrixAutoUpdate = false; a.castShadow = true; a.receiveShadow = true; parent.add(a);
     const b = new THREE.Mesh(res.rails.panels, panelMat()); b.matrixAutoUpdate = false; b.castShadow = true; b.receiveShadow = true; parent.add(b);
