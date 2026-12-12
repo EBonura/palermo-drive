@@ -1,21 +1,8 @@
 // Start-pin polish, lane nord (12 Dec 2026): the spots where a player who picks a pin on the map lands. Only what the photos show.
 import * as THREE from 'three';
 import { TREE_CLEAR } from '../props/tree-clear.js';
-import { bx, cyl, cone, part, begin, end, groundY, initShared } from './lmc-kit.js';
-import { inPoly } from '../core/core.js';
+import { bx, cyl, cone, begin, end, groundY, initShared } from './lmc-kit.js';
 
-// A flat-coloured surface laid on the ground inside a polygon: cells of `step` m whose centre lies inside, every corner at the ground under it + lift (so a slope is followed and no edge stands up).
-function drape(poly, step, lift, c) {
-  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  const P = []; const v = (x, z) => P.push(x, groundY(x, z) + lift, z);
-  for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) {
-    if (!inPoly(poly, x + step / 2, z + step / 2)) continue;
-    v(x, z); v(x, z + step); v(x + step, z); v(x + step, z); v(x, z + step); v(x + step, z + step);
-  }
-  if (!P.length) return;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
-  part('flat', g, { c, noao: true });
-}
 
 // Monte Pellegrino, Via Pietro Bonanno up to the Santuario and Via Padre Giordano Cascini: Mapillary photos from the road (1407422019612582, 589858048645530, 153777960086280, 1464300313918392 on Via Bonanno,
 // the Santuario and Cascini photos too) show open rocky scrub hillside, a low dry-stone wall, a few umbrella pines and no palms; the generic trees stood in a close wood on both sides of the carriageway and over the
@@ -52,9 +39,6 @@ function buildStalls() {
     bx('flat', M, -L / 2 - 0.3, L / 2 + 0.3, gm + 2.3, gm + 2.44, -1.0, 1.0, { c: '#a8452e' });
     bx('flat', M, -L / 2 - 0.3, L / 2 + 0.3, gm + 2.44, gm + 2.7, -0.12, 0.12, { c: '#963a26' });
   }
-  { // the car park's tarmac in front of the row (the game's ground there is bare sand with a ridge)
-    drape([[-915, -5812], [-876, -5800], [-866, -5819], [-904, -5834]], 3, 0.06, '#55575a');
-  }
   for (let k = 0; k < 4; k++) {   // umbrellas on the road side of the last stalls
     const t = 0.55 + k * 0.14, ux = STALL_A[0] + dx * t + dz / L * 2.6, uz = STALL_A[1] + dz * t - dx / L * 2.6, gy = groundY(ux, uz);
     cyl('flat', 0.03, 0.03, 2.2, 5, { p: [ux, gy, uz], c: '#4a4a4a' }); cone('flat', 1.35, 0.5, 8, { p: [ux, gy + 2.1, uz], c: UMBRELLAS[k] });
@@ -62,18 +46,7 @@ function buildStalls() {
   return end('Bancarelle del Santuario');
 }
 
-// Stazione Notarbartolo: the forecourt. The Esri aerial (0.23 m/px, looked at, nothing copied) shows the station's own piazzale north-east of Via Notarbartolo as one paved, red-and-grey parking apron with its bays painted
-// on it; the game laid sand there. The outline below is read off that aerial (corner pixels converted to metres); it is laid as a flat dark grey slab 5 cm over the ground. The canopy and the front of the station
-// are not built: the aerial shows the long white station block at the north-east corner (already in the map's buildings), and the photos (370757540944323 and others) show a teal-roofed shelter whose place I could not fix.
-function buildPiazzale() {
-  initShared();
-  const q = [[-1831, -1839], [-1775, -1839], [-1775, -1829], [-1747, -1766], [-1810, -1749], [-1817, -1773], [-1830, -1796]], gs = q.map(a => groundY(a[0], a[1]));
-  begin(Math.min(...gs));
-  drape(q, 3, 0.06, '#6c6764');
-  return end('Piazzale della Stazione Notarbartolo');
-}
 
 export const OUT_PINS_CENTRO = [
-  { name: 'Piazzale Stazione Notarbartolo', x: -1790, z: -1795, radius: 60, skipIds: [], walls: [], build: buildPiazzale },
   { name: 'Bancarelle del Santuario', x: (STALL_A[0] + STALL_B[0]) / 2, z: (STALL_A[1] + STALL_B[1]) / 2, radius: 40, skipIds: [], walls: [], build: buildStalls },
 ];
