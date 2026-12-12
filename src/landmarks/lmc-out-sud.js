@@ -5,6 +5,11 @@
 //    the north 55% the board "POLICLINICO "PAOLO GIACCONE"", the big round window, the motto in thin lettering and the glazed entrance under a dark canopy.
 //    Photos looked at (Mapillary, not copied): 815182834396401, 921132970713281, 829386512901967, 1297304412254861. Not verified: the exact height (10.5 m read from the photos), the west and south walls (never seen; plain red),
 //    the stair box on the roof (seen on the aerial only), the mural's exact likeness (drawn as a simple grey-scale figure).
+// 2. The school at the Via Pompei bend in Bonagia (OSM w285397783, w285399055, w285399004, w285399038; no name in OSM). The game drew five tan blocks with small dark windows; the photos show cream-white plaster
+//    with ribbons of blue panel windows and a sawtooth wing (its zigzag is already in the OSM outline, 32 vertices). Footprints and heights are OSM's (8.6, 10, 8.1, 4.8 m), only the wall is new.
+//    Photos looked at (Mapillary, not copied): 814432999487136, 853113888620215. Not verified: the storey count and the back (courtyard) sides, which no photo shows; the sawtooth roofs are not modelled.
+//    Looked at and not built: the Convento di Santa Maria di Gesu (already a model, round 2), San Ciro (already modelled), the round church Maria SS. di Pompei at (24, 3455) (its outline is a circle already, no
+//    street photo shows it: walled in), the churches of San Sergio, San Basilio, Sant'Oliva, Santissimo Crocifisso and Pietratagliata (Mapillary within 90 m shows streets only, no facade).
 // Looked at and left alone: the Civico and Policlinico pavilions (the generic blocks read right in the street photos), the cemeteries and the Pagliarelli prison (not visible from any street
 // photo), the Brancaccio and Roccella stations (no photo of the building).
 import '../buildings/out-sud-specs.js';   // (colours read off street photos, added to PHOTO_COL)
@@ -14,6 +19,14 @@ import { PI, panel, prism, defMat, frame, groundY, initShared, begin, end, RNG }
 const NC = [116.5, 1182], SE = [126.5, 1199.6], FP = [NC, SE, [106, 1199.6], [106, 1194]];
 const MID = [SE[0] + (NC[0] - SE[0]) * 0.45, SE[1] + (NC[1] - SE[1]) * 0.45];   // the mural covers the south 45% of the east wall, the board and entrance the rest
 const RED = '#b8482e';
+// the school: footprints and eave heights from the OSM tile data (world/tiles), metres in the game frame
+const SCHOOL = [
+  { id: 'w285397783', h: 8.6, p: [-61.4, 3563.6, -59.7, 3562.6, -58.9, 3564.1, -50.4, 3559.2, -55.2, 3551.0, -56.8, 3551.9, -59.3, 3547.6, -49.0, 3541.7, -41.8, 3554.1, -31.5, 3548.2, -35.9, 3540.4, -15.7, 3529.0, -10.0, 3539.3, -13.8, 3541.3, -9.8, 3547.7, -16.6, 3551.7, -4.9, 3572.1, 0.6, 3568.5, 18.8, 3599.9, 15.4, 3601.9, 17.4, 3605.3, 11.6, 3608.6, 8.8, 3603.6, 3.2, 3593.2, -4.7, 3579.5, -27.3, 3592.5, -33.9, 3581.0, -11.4, 3568.1, -19.8, 3553.6, -57.7, 3575.3, -58.1, 3574.6, -63.7, 3564.9] },
+  { id: 'w285399055', h: 10.0, p: [-9.8, 3547.7, -6.4, 3545.8, -6.2, 3546.1, -4.3, 3544.9, 7.1, 3564.8, 0.6, 3568.5, -4.9, 3572.1, -16.6, 3551.7] },
+  { id: 'w285399004', h: 8.1, p: [0.3, 3604.3, 2.1, 3607.5, 12.0, 3624.6, -4.6, 3634.0, -10.0, 3637.1, -16.8, 3625.4, -21.4, 3616.4] },
+  { id: 'w285399038', h: 4.8, p: [3.2, 3593.2, 8.8, 3603.6, 2.1, 3607.5, 0.3, 3604.3, -21.4, 3616.4, -16.8, 3625.4, -21.0, 3627.9, -30.1, 3612.3] },
+];
+const flatPts = f => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; };
 let MATS = false;
 const R = RNG(8801);
 function mats() {
@@ -47,6 +60,13 @@ function mats() {
     g.fillStyle = '#6c8794'; g.fillRect(26, 182, 110, 62); g.fillStyle = '#2a2f33'; for (const x of [26, 63, 100, 134]) g.fillRect(x, 182, 3, 62);
     g.fillStyle = '#e8e4dc'; g.fillRect(170, 190, 60, 54);
   });
+  // the school: cream-white plaster, ribbon of blue panel windows (one storey, 3.3 m wide, 3.4 m tall)
+  defMat('soSchool', 128, 128, [3.3, 3.4], (g, w, h) => {
+    g.fillStyle = '#ece8dc'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 120; i++) { g.fillStyle = R() < 0.5 ? 'rgba(120,110,90,0.07)' : 'rgba(255,255,250,0.10)'; g.fillRect(R() * w, R() * h, 3, 4); }
+    g.fillStyle = '#f7f5ee'; g.fillRect(34, 36, 62, 52); g.fillStyle = '#4a7fc8'; g.fillRect(38, 40, 54, 44); g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(38, 40, 54, 7);
+    g.fillStyle = '#d6d1c3'; g.fillRect(0, h - 4, w, 4);
+  });
 }
 function redWall(g, w, h) {
   g.fillStyle = RED; g.fillRect(0, 0, w, h);
@@ -70,6 +90,21 @@ function buildGiaccone() {
   return end('Policlinico, edificio Giaccone');
 }
 
+
+// a footprint prism whose wall texture starts at the ground: one storey of the texture per `st` metres
+function wallsOf(list, key, st, roofKey, roofCol) {
+  mats();
+  const all = list.flatMap(f => flatPts(f.p)), lo = Math.min(...all.map(p => groundY(p[0], p[1]))) - 0.3;
+  begin(lo);
+  for (const f of list) {
+    const pts = flatPts(f.p), top = Math.min(...pts.map(p => groundY(p[0], p[1]))) + f.h;
+    prism(key, pts, lo, top, { uvo: [0, -lo / st] });
+    prism(roofKey, pts, top, top + 0.2, { c: roofCol });
+  }
+}
+function buildSchool() { wallsOf(SCHOOL, 'soSchool', 3.4, 'flat', '#b9b2a4'); return end('Scuola, Via Pompei Bonagia'); }
+
 export const OUT_SUD = [
   { name: 'Policlinico, edificio Giaccone', x: 116, z: 1191, radius: 22, skipIds: [], build: buildGiaccone },
+  { name: 'Scuola, Via Pompei Bonagia', x: -20, z: 3578, radius: 62, skipIds: SCHOOL.map(f => f.id), build: buildSchool },
 ];
