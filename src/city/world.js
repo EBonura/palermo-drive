@@ -30,6 +30,7 @@ import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from '..
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { roofTiledAt, COPPI_HEX } from './roof-want.js';   // the roof decision of the full-detail buildings, so the low ring shows the same roof
 import { ROOFS as ROOF_ON } from '../buildings/roofs.js';   // [rooftops] far tiles: the old town's roofs are coppi too
+import { carriageway } from '../props/tree-road.js';   // the one trunk-off-the-road rule of every tree
 import { buildFarTrees } from '../props/treefar.js';   // the far level of the trees, made with a tile's low detail
 import { createFarCity } from './context.js';
 import { createHills } from './hills.js';   // finer far mesh for the hill tiles (assets/world/hills.bin)
@@ -1291,6 +1292,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (sliceOver()) yield;
     }
     const inBld = (x, z) => { const l = bg.get(Math.floor(x / BC) * 100003 + Math.floor(z / BC)); if (!l) return false; for (const e of l) if (x >= e.x0 && x <= e.x1 && z >= e.z0 && z <= e.z1 && inPoly(e.pts, x, z)) return true; return false; };
+    // no trunk of a wood or of a cemetery row stands on the drawn carriageway, the neighbours' asphalt counted (src/props/tree-road.js)
+    const cw = tileCarriageway(t), onRd = (x, z) => cw.count > 0 && cw.near(x, z, 2);
     const SP = 14, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
     const mats = [], cols = [], smats = [], scols = [], hmats = [], hcols = [], rows = { holm: [[], []], holm_b: [[], []], stone: [[], []], aleppo: [[], []] }, MAX = 1400, nTrees = () => mats.length + smats.length + hmats.length + rows.holm[0].length + rows.holm_b[0].length + rows.stone[0].length + rows.aleppo[0].length;
     // The wood closes over its roads (Viale Diana: a tunnel of oaks): a tree every 7 to 9 m on both sides of a road that runs through a wood, big enough for the crowns to meet over the carriageway. The trunks stay 2.2 m clear of the asphalt.
@@ -1305,7 +1308,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           for (const sd of [-1, 1]) {
             const off = half + 2.2 + hash2(qd * 1.7 + sd, a[1] * 0.3) * 2.6, x = a[0] + dx * qd / L + nx * sd * off, z = a[1] + dz * qd / L + nz * sd * off;
             if (x < t.i * T || x >= (t.i + 1) * T || z < t.j * T || z >= (t.j + 1) * T || !wooded(x, z)) continue;
-            if (maskAt(x, z, 'hard') === true || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true) || nTrees() >= MAX) continue;
+            if (maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true) || nTrees() >= MAX) continue;
             const u = hash2(x * 0.7 + 3.3, z * 1.3 - 8.1), kind = HOLM_SHARE[zoneAt(x, z, '', 1e9)] && u < 0.62 ? (hash2(x * 1.9 + 5.1, z * 0.6 - 2.7) < 0.5 ? 'holm' : 'holm_b') : u < (STONE_SHARE[zoneAt(x, z, '', 1e9)] ?? 0.08) + 0.3 ? 'stone' : 'aleppo', s = (kind.startsWith('holm') ? 1.5 : 1.15) + hash2(x + 1.9, z + 4.2) * 0.45;
             q.setFromAxisAngle(up, hash2(x, z + 9.1) * 6.28); sc.set(s, s * (0.92 + hash2(z, x) * 0.2), s); pos.set(x, groundY(x, z) - 0.1, z); m4.compose(pos, q, sc);
             const v = 0.82 + hash2(x - 5.5, z + 2.2) * 0.3; col.setRGB(v * (1 + hash2(z, x) * 0.1), v * (0.96 + hash2(z, z) * 0.08), v * 0.92);
@@ -1322,7 +1325,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         let pr = 0;
         for (const a of areas) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && a.p > pr && inPoly(a.pts, x, z)) pr = a.p;
         if (pr === 0 || hash2(x * 1.3, z * 0.7) > pr) continue;
-        if (maskAt(x, z, 'hard') === true || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true)) continue;   // (the dance floor of the rave and its track keep clear, src/events/rave-ground.js)
+        if (maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true)) continue;   // (the dance floor of the rave and its track keep clear, src/events/rave-ground.js)
         if (nTrees() >= MAX) break;
         const zn = zoneAt(x, z, '', 1e9), s = 0.75 + hash2(x + 1.9, z + 4.2) * 0.8, u = hash2(x * 0.7 + 3.3, z * 1.3 - 8.1), stone = u < (STONE_SHARE[zn] ?? 0.08), holm = !stone && hash2(x * 0.9 - 4.4, z * 1.1 + 6.6) < (HOLM_SHARE[zn] ?? 0);
         q.setFromAxisAngle(up, hash2(x, z + 9.1) * 6.28); sc.set(s, s * (0.9 + hash2(z, x) * 0.3), s); pos.set(x, groundY(x, z) - 0.1, z);
@@ -1342,7 +1345,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (sliceOver()) yield;
       }
     }
-    if (cemOn) out.push(...cemCypresses(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, (x, z) => maskAt(x, z, 'hard') === true || inBld(x, z) || treeClearedBase(x, z) || propBlocked(x, z, 1.6, true)));   // the cypress rows of the cemeteries (src/props/cemetery-props.js)
+    if (cemOn) out.push(...cemCypresses(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, (x, z) => maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeClearedBase(x, z) || propBlocked(x, z, 1.6, true)));   // the cypress rows of the cemeteries (src/props/cemetery-props.js)
     t.woodTrees = Float32Array.from(out);
     return null;
   }
@@ -1543,7 +1546,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const farShown = farCity && !Q.has('nofade') && !farHidden.has(t.k) && farCity.fadeTile(t.k, 0.001);
     yield* place(t, 'bldLow', low);
     if (farShown && t.parts.bldLow === low) { const a = { value: 0.001 }; startFade(t, { a, far: true, hf: beginFade(low, 1, a), hl: null }); }
-    t.stage = 'treeFar'; { const tf = Q.has('notreefar') ? null : yield* buildFarTrees(t, zoneAt); if (t.want === 0) { if (tf) disposeObj(tf); return; } if (tf) { tf.userData.fade.value = t.treesReal ? 0 : 1; yield* place(t, 'treeFar', tf); } }   // (the tile's trees as blobs until its own stand: src/props/treefar.js)
+    t.stage = 'treeFar'; { const tf = Q.has('notreefar') ? null : yield* buildFarTrees(t, zoneAt, (i, j) => world.tileData(i, j)); if (t.want === 0) { if (tf) disposeObj(tf); return; } if (tf) { tf.userData.fade.value = t.treesReal ? 0 : 1; yield* place(t, 'treeFar', tf); } }   // (the tile's trees as blobs until its own stand: src/props/treefar.js)
     t.lod = 1; stat.built++;
   }
   function* buildFull(t) {
@@ -1589,7 +1592,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'bldFull:lm'; for (const l of lms) { // landmark models standing in for those generic buildings
       // a model reads the ground under its whole footprint: wait (8 s at most) for the tiles round it that are on their way, so it stands on the streamed ground and not on the far grid
       for (let t0 = performance.now(); t.want >= 2 && performance.now() - t0 < 8000 && lmNeighboursPending(l);) yield new Promise(r => setTimeout(r, 200));
-      try { const lt0 = performance.now(); const o = buildLater(() => l.build(ctx)); (stat.lm = stat.lm || []).push([l.name, +(performance.now() - lt0).toFixed(1)]); if (o) { bg.add(o); if (o.userData.palms) { const pl = o.userData.palms, n = pl.length / 5; let cx = 0, cz = 0; for (let i = 0; i < pl.length; i += 5) { cx += pl[i] / n; cz += pl[i + 2] / n; } let rr = 0; for (let i = 0; i < pl.length; i += 5) rr = Math.max(rr, Math.hypot(pl[i] - cx, pl[i + 2] - cz)); (stat.palms ||= []).push([l.name, n, Math.round(cx), Math.round(cz), Math.ceil(rr), Array.from(pl).filter((v, k) => k % 5 === 0 || k % 5 === 2)]); } if (o.userData.palms) t.woodTrees = t.woodTrees ? Float32Array.from([...t.woodTrees, ...palmRows(o.userData.palms)]) : Float32Array.from(palmRows(o.userData.palms)); if (o.userData.trees) t.woodTrees = Float32Array.from([...(t.woodTrees || []), ...o.userData.trees]); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/render/engine-lean.js)
+      try { const lt0 = performance.now(); const o = buildLater(() => l.build(ctx)); (stat.lm = stat.lm || []).push([l.name, +(performance.now() - lt0).toFixed(1)]); if (o) { bg.add(o); if (o.userData.palms) { const pl = o.userData.palms, n = pl.length / 5; let cx = 0, cz = 0; for (let i = 0; i < pl.length; i += 5) { cx += pl[i] / n; cz += pl[i + 2] / n; } let rr = 0; for (let i = 0; i < pl.length; i += 5) rr = Math.max(rr, Math.hypot(pl[i] - cx, pl[i + 2] - cz)); (stat.palms ||= []).push([l.name, n, Math.round(cx), Math.round(cz), Math.ceil(rr), Array.from(pl).filter((v, k) => k % 5 === 0 || k % 5 === 2)]); } if (o.userData.palms) t.woodTrees = t.woodTrees ? Float32Array.from([...t.woodTrees, ...offRoad(t, palmRows(o.userData.palms))]) : Float32Array.from(offRoad(t, palmRows(o.userData.palms))); if (o.userData.trees) t.woodTrees = Float32Array.from([...(t.woodTrees || []), ...offRoad(t, Array.from(o.userData.trees))]); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/render/engine-lean.js)
     }
     t.stage = 'bldFull:finish'; while (finishNext()) if (sliceOver()) yield;   // the models' textures and welds, one at a time (src/landmarks/lmc-kit.js): all done before they go into the scene
     if (t.want < 2) { disposeObj(bg); return; }
@@ -1645,6 +1648,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     d.traverse(m => { const u = m.userData; if (!m.isMesh || u.fs === undefined) return; m.material = u.fbase; u.fs = m.visible ? 1 : 0; u.fa = 0.001; });
   }
 
+  // the one trunk-off-the-road rule for a tile (src/props/tree-road.js), the neighbours' asphalt counted; rows of nine numbers (species, x, y, z, ...) of t.woodTrees lose the trees that stand within 2 m of the drawn carriageway
+  function tileCarriageway(t) {
+    const nbA = []; for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) if (di || dj) { const o = tiles.get(nk(t.i + di, t.j + dj))?.data || cache.get(nk(t.i + di, t.j + dj)); if (o?.streets?.asphalt) nbA.push(o.streets.asphalt); }
+    return carriageway(t.data.streets?.asphalt, nbA, [t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T]);
+  }
+  function offRoad(t, rows) {
+    const cw = tileCarriageway(t); if (!cw.count) return rows;
+    const out = []; for (let i = 0; i + 8 < rows.length; i += 9) if (!cw.near(rows[i + 1], rows[i + 3], 2)) for (let k = 0; k < 9; k++) out.push(rows[i + k]);
+    return out;
+  }
   // the palms a landmark model asks for (x, y, z, trunk height, yaw) as tree rows of t.woodTrees: species 4 to 7 are the fan palm c, a, b and the date palm b, by trunk height and where it stands
   function palmRows(p) {
     const out = [];
