@@ -42,7 +42,7 @@ const LINES = [
   ['Tuttu gira, ma iu mi siantu u rre.', 'Everything spins, but I feel like a king.'],
 ];
 // now and then, at any drink, instead of the line for that drink (owner's lines)
-const BOAST = [["L’acqua fa ruggine!", 'Water makes you rust!'], ["E ppi gradiri si nn’ammucco 60 litra!", 'And just to be polite, he downed 60 litres!']];
+const BOAST = [["L’acqua fa ruggine!", 'Water makes you rust!'], ["E ppì gradiri si nn’ammucco 60 litra!", 'And just to be polite, he downed 60 litres!']];
 const drinkLine = (n, pick) => pick(Math.random() < 0.3 ? BOAST[(Math.random() * BOAST.length) | 0] : LINES[Math.min(LINES.length, n) - 1]);
 const CUT = ['Basta! Un ti n’addunaisti ca parri cû lampiuni?', 'Enough! Haven\'t you noticed you\'re talking to a lamp post?'];
 const BROKE = [

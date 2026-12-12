@@ -53,6 +53,10 @@ html.touch .pc-who { font-size: 14px; } html.touch .pc-line { font-size: 11px; }
 html.touch .pc-tag { flex: none; max-width: none; overflow: visible; }
 html.touch .pc-pay { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: 2px; }
 html.touch .pc-pay small { font-size: 9px; }
+/* the caller's name and the place line take a second line on a phone instead of being cut ("Stazione Notarbartolo · 200…", review of 12 Dec 2026) */
+html.touch .pc-who, html.touch .pc-where { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+html.touch .pc-where:empty { display: none; }
+@media (max-height: 340px) { html.touch .pc-who { -webkit-line-clamp: 1; } html.touch .pc-line { -webkit-line-clamp: 2; } }   /* a 320 px tall phone has room for one extra line above the steering pads, and the place line gets it */
 /* an answered card stays for the buttons' own animation (src/ui/answer.js), then goes: a yes fades up, a no slides back out */
 #pd-call.yes:has(.pa.pick-yes) { transition: transform .3s ease-in .45s, opacity .3s .45s, visibility 0s .8s; }
 #pd-call:not(.on):has(.pa.pick-no) { transition: transform .28s ease-in .42s, visibility 0s .72s; }

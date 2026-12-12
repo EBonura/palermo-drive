@@ -97,6 +97,7 @@ html.pd-sfida #hud :is(.hz-top, .hz-map, .hz-social, .hz-bottom), html.pd-sfida 
    (attack, defence, the Timpulata's wind-up) has ONE home: the moves' row, where a rail shows two markers meeting under a diamond at contact. Foes: a name chip and
    a health bar over the head; their white balloon only when they wind up a hit. Sizes in u: 1px on a phone in landscape, up to 1.25px on a desktop. No glow anywhere. */
 .sf-root { --u: clamp(1px, min(calc(100vw / 844), calc(100vh / 390)), 1.25px); --pk: #e8559a; --am: #f5a9c9; --gd: #ffcf4a; --ink: #120a0e; --well: #3a2530; font-family: var(--pd-cond); }
+@media (max-height: 340px) { .sf-root { --u: .84px; } }   /* a 320 px tall phone: at 1 px the fourth move card lay half under the bottom bar (review of 12 Dec 2026) */
 .sf-root button { font: inherit; color: inherit; margin: 0; cursor: pointer; touch-action: manipulation; }
 .sf-help, .sf-mark { display: none !important; }
 /* whose turn: a tab on top of the bottom strip (the owner, 7 Dec 2026) */

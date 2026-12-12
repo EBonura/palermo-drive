@@ -718,7 +718,7 @@ export function createOnline(env) {
       } else if (code <= R_FAR) {   // to the giver
         if (!myOffer || myOffer.to !== id || myOffer.id !== b[2]) { stats.rxDropped++; return; }
         myOffer = null; note(null); const name = nameOf(id);
-        toast(code === R_NO ? tr(`${name}: un ci va`, `${name} said no thanks`) : code === R_BUSY ? tr(`${name} è occupatu`, `${name} is busy`) : code === R_ENOUGH ? tr(`${name} n’havi abbastanza`, `${name} has had enough`) : tr(`${name} è truappu luntanu`, `${name} is too far`), '', true);
+        toast(code === R_NO ? tr(`${name}: un ci va`, `${name} said no thanks`) : code === R_BUSY ? tr(`${name} è occupatu`, `${name} is busy`) : code === R_ENOUGH ? tr(`${name} n’avi abbastanza`, `${name} has had enough`) : tr(`${name} è truappu luntanu`, `${name} is too far`), '', true);
       } else {   // to the receiver, after their yes
         if (!incoming || incoming.from !== id || incoming.id !== b[2] || !incoming.accepted) { stats.rxDropped++; return; }
         const o = incoming; incoming = null;

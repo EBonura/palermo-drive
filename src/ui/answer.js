@@ -18,6 +18,7 @@ const CSS = `
 .pa button > span { position: relative; }
 .pa button > span { overflow: hidden; text-overflow: ellipsis; }
 html.touch .pa button { min-height: 42px; font-size: 14px; }
+@media (max-width: 600px) { html.touch .pa button { padding: 0 4px; gap: 3px; font-size: 12px; letter-spacing: 0; } }   /* a 568 px wide phone cut both words ("Arrispu…", "No mi si…", review of 12 Dec 2026) */
 .pa button:active { filter: brightness(1.25); }
 /* the choice: the chosen button answers (a yes swells with a ring and a flash of light, a no is pressed in and shakes its head) while the other steps back; whoever
    holds the card waits PICK_MS before taking it away */

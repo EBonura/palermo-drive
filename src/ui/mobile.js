@@ -70,7 +70,7 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     <div class="rot-t"></div>
     <div class="rot-card"><i aria-hidden="true">i</i><p class="rot-it"></p></div>`);
   const rotateText = () => {   // in the language shown, and again when it changes
-    rotate.querySelector('.rot-t').textContent = T('Gira u telefunu ri latu', 'Turn your phone sideways');
+    rotate.querySelector('.rot-t').textContent = T('Gira u telèfunu ri latu', 'Turn your phone sideways');
     rotate.querySelector('.rot-it').textContent = T('Se la pagina non gira (succede aprendo il link da Instagram o Facebook), àprila nel browser del telefono: menu \u22ee o \u22ef, poi "Apri nel browser".', 'If the page doesn\'t rotate (it happens inside Instagram or Facebook), open it in your phone\'s browser: menu \u22ee or \u22ef, then "Open in browser".');
   };
   rotateText(); onLang(rotateText);
