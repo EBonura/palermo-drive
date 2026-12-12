@@ -26,7 +26,11 @@ export const SUD2_STRETCHES = CAMPUS_LINES.map((line, i) => ({ name: 'Campus edg
 const GREY_LANE = { h: 2.4, th: 0.5, ly: 'k', col: '#9c9a94', coping: '#7a776f' };   // Via Santa Maria di Gesu: dark dry stone
 const TUFA_LANE = { h: 2.1, th: 0.5, ly: 'r', col: '#bcab8c', coping: '#cdbb98' };   // the side lane by the convent: tan ashlar blocks, a flat coping
 // area boxes [x0, z0, x1, z1]: any wall piece (not a railing or guard rail) whose middle falls inside takes the look
+// Via Bonagia, the school frontage and the garden opposite it: a low rendered wall under an iron railing, a big tree behind (Mapillary 1405399466486577, 334019948146998, 1102923813550898; the map has a plain 2 m wall)
+const BONAGIA_LOW = { h: 0.9, th: 0.3, ly: 'r', col: '#c4bba8', rail: { s: 0, h: 1.4 } };
 export const SUD2_AREAS = [
+  { name: 'Via Bonagia school', box: [-82, 3495, 8, 3550], look: BONAGIA_LOW, force: 1 },
+  { name: 'Via Bonagia garden', box: [-115, 3290, -50, 3322], look: BONAGIA_LOW, force: 1 },
   { name: 'Via Santa Maria di Gesu', box: [1360, 3380, 1450, 3520], look: GREY_LANE, force: 1 },
   { name: 'Lane by the Convento', box: [1320, 3540, 1375, 3620], look: TUFA_LANE },
 ];
@@ -36,3 +40,6 @@ export const SUD2_AREAS = [
 // The south-east stretch is not traced: the photos do not settle which side the wall stands on there.
 import { EXTRA } from './wall-looks-sud.js';
 EXTRA.push({ name: 'Via Santa Maria di Gesu west wall', look: GREY_LANE, line: [1401.7, 3460.2, 1399.1, 3453.1, 1397.5, 3446.9, 1395.9, 3440.7, 1394.4, 3434.5] });
+
+// Via Oreto at the Via Decollati junction: the lot on the east side is shut by a black iron railing on a low base, 2 m high, with the ruined block behind (Mapillary 1115125135642128). The map has nothing there.
+EXTRA.push({ name: 'Via Oreto lot railing', look: { h: 0.5, th: 0.3, ly: 'r', col: '#a39e90', rail: { s: 0, h: 2.2 } }, line: [686, 1293, 676, 1274, 667, 1258] });
