@@ -226,7 +226,7 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
     const m = pts[pts.length >> 1], x = m[0], z = m[1], u = hash(pts[0][0], pts[0][1]), v = hash(pts[0][1] * 1.3, pts[0][0] * 0.7), w = hash(x * 0.19, z * 0.83), p = flat(pts);
     const open = isOpen(pts);
     const gy = groundY(x, z), old = histW(x, z) > 0.5;
-    if (!old && indAt(x, z)) return indWall(pts, len, u, v, w, (k, h, extra, q) => ({ p: flat(q), ...(r.k === 'f' ? { fence: 1 } : { bk: 'w' }), k, h, ...extra }));
+    if (!old && indAt(x, z)) return estWall(pts, len, u, v, w, (k, h, extra, q) => ({ p: flat(q), ...(r.k === 'f' ? { fence: 1 } : { bk: 'w' }), k, h, ...extra }));
     let green = false;
     if (veg.length) { const e = pts[pts.length - 1], dx = e[0] - pts[0][0], dz = e[1] - pts[0][1], l = hh(dx, dz) || 1, nx = -dz / l * 5, nz = dx / l * 5; green = veg.some(a => inPoly(a, x + nx, z + nz) || inPoly(a, x - nx, z - nz)); }
     const o = { p, ...(r.k === 'f' ? { fence: 1 } : { bk: 'w' }) }, H = (a, b) => Math.round((a + (b - a) * w) * 10) / 10;
@@ -300,7 +300,7 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
 
   // the plot wall of an industrial estate (src/city/ind-zones.js; Mapillary Via Pecoraino 06950399, 09472690, 21803980, 17760660): cream block panels between white pilasters, 2.5 to 3 m, the whole length of a plot, with a sliding
   // steel gate (corrugated sheet, 5 m) in about half of the long ones; a few plots are chain-link on a low kerb or plain render. `mk(kind, h, extra, pts)` builds a piece on the points given.
-  function indWall(pts, len, u, v, w, mk) {
+  function estWall(pts, len, u, v, w, mk) {
     if (u < 0.12) return [mk('f', 2.0, { s: 2 }, pts)];
     if (u < 0.2) return [mk('w', Math.round((2.0 + 0.6 * w) * 10) / 10, {}, pts)];
     const h = Math.round((2.5 + 0.5 * w) * 10) / 10;
@@ -321,7 +321,7 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
     let green = false;   // a park, a field, a pitch or scrub on either side: railings and chain-link are what stands there
     if (veg.length) { const e = pts[pts.length - 1], dx = e[0] - pts[0][0], dz = e[1] - pts[0][1], l = hh(dx, dz) || 1, nx = -dz / l * 5, nz = dx / l * 5; green = veg.some(a => inPoly(a, x + nx, z + nz) || inPoly(a, x - nx, z - nz)); }
     const p = flat(pts), keep = { k: 'f', s: r.s, h: r.h, p };
-    if (!old && indAt(x, z)) return indWall(pts, len, u, v, w, (k, h, extra, q) => ({ p: flat(q), fence: 1, k, h, ...extra }));
+    if (!old && indAt(x, z)) return estWall(pts, len, u, v, w, (k, h, extra, q) => ({ p: flat(q), fence: 1, k, h, ...extra }));
     let kind;
     if (old) kind = u < 0.6 ? 'keep' : u < 0.82 ? 'plaster' : u < 0.94 ? 'low' : 'stone';   // the old town's mapped fences are mostly real railings (gardens, Via della Liberta)
     else if (green) kind = u < 0.85 ? 'keep' : u < 0.93 ? 'low' : u < 0.97 ? 'stone' : 'plaster';
