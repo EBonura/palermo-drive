@@ -123,4 +123,8 @@ export default {
   w279175281: { col: '#e6dac6', grime: 0.4, src: 'gds.it piazzale Castronovo' },
   w279177378: { col: '#e6dac6', grime: 0.4, src: 'gds.it piazzale Castronovo' },
   w279171278: { col: '#e6dac6', grime: 0.4, src: 'gds.it piazzale Castronovo' },
+  // The school at x -608, z -2152 (OSM w30930728, type school): four storeys of cream stucco, tall windows at an even spacing, no balconies, behind a low stone plinth with a green iron railing (Mapillary 1148110586027398, 2022).
+  w30930728: { name: 'Scuola (w30930728)', style: 'pw', balc: 'none', ground: 'blind', floors: 4, g0: 3.8, bay: 3.4, corn: 0.25, col: '#e6dcc2', grime: 0.2, src: 'Mapillary 1148110586027398' },
+  // Liceo Scientifico Cannizzaro (OSM r18803863.0, 16.1 m): a 1950s rationalist school, four storeys of pale plaster with bands of ribbon windows and a flat roof (Commons "Liceo Cannizzaro - Anni '50.jpg", the front on Via Marchese di Villabianca; today's plaster colour not verified, the aerial roof is pale).
+  'r18803863.0': { name: 'Liceo Cannizzaro', style: 'pw', balc: 'none', ground: 'blind', floors: 4, g0: 3.8, bay: 3.6, corn: 0.35, col: '#dcd6c6', grime: 0.2, bl: { ground: ['un_rib_g'], up: ['un_rib'] }, src: 'https://commons.wikimedia.org/wiki/File:Liceo_Cannizzaro_-_Anni_%2750.jpg' },
 };

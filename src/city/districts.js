@@ -21,7 +21,8 @@
 //   town            true: a town of its own (Villabate): the old-town facade machinery of buildings.js with the zone's palette and its own ground floors (TOWN_GROUND); docs/faithfulness/towns.md
 //   insArea         smallest footprint (m2) that may become a housing insula (default 300); front: how far (m) a facade may stand behind a garden strip or lane and still count as a street front
 import { HEIGHT_FIX } from './height-fix-ovest.js';
-import './height-fix-est.js';   // more heights, south-east outskirts
+import './height-fix-est.js';
+import { ROOF_RC, SLIVERS } from './roof-fix-cannizzaro.js';   // roof colours read off the aerial near Via Arimondi   // more heights, south-east outskirts
 import './height-fix-ind.js';   // northern industrial zone: halls that were drawn as flats
 import { HEIGHT_FORCE } from './height-fix-sud.js';   // heights that override a measured 2.5 m floor (south-east industrial belt)
 
@@ -377,7 +378,7 @@ const SUNK_T = new Set(['apartments', 'house', 'residential', 'detached', 'semid
 export function applyDistrictHeights(data, zoneFor) {
   if (!data || !data.buildings || DONE.has(data)) return;
   DONE.add(data);
-  for (let i = data.buildings.length - 1; i >= 0; i--) { const b = data.buildings[i], f = HEIGHT_FIX[b.id]; if (f && b.r === undefined) { if (f < 1) data.buildings.splice(i, 1); else { b.h = f; delete b.dh; } } }   // heights read off photos (src/city/height-fix-ovest.js); under 1 m means open ground mapped as a building, which is left out
+  for (let i = data.buildings.length - 1; i >= 0; i--) { const b = data.buildings[i], f = HEIGHT_FIX[b.id]; if (SLIVERS.has(b.id)) { data.buildings.splice(i, 1); continue; } if (ROOF_RC[b.id]) b.rc = ROOF_RC[b.id]; if (f && b.r === undefined) { if (f < 1) data.buildings.splice(i, 1); else { b.h = f; delete b.dh; } } }   // heights read off photos (src/city/height-fix-ovest.js); under 1 m means open ground mapped as a building, which is left out
   for (const b of data.buildings) { const f = HEIGHT_FORCE[b.id]; if (f) { b.h = f; if (b.r !== undefined && b.g !== undefined) b.r = Math.round((b.g + f) * 10) / 10; delete b.dh; delete b.parts; delete b.split; } }
   let dens = null; // lazily: centroid grid of the tile, for the density of calibrated zones
   const density = (cx, cz) => {

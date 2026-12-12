@@ -3416,7 +3416,9 @@ function* generate(S, BUD) {
       const x0 = Math.max(bx0, S.x0), x1 = Math.min(bx1, S.x1), z0 = Math.max(bz0, S.z0), z1 = Math.min(bz1, S.z1);
       if (x1 <= x0 || z1 <= z0) continue;
       const area = Math.abs(signedArea(pts)) * Math.min(1, (x1 - x0) * (z1 - z0) / Math.max(1, (bx1 - bx0) * (bz1 - bz0)));   // the part inside this tile
-      const dens = area > 4000 ? 1 / 220 : 1 / 130;
+      // Giardino Inglese and Villa Sperlinga: the Esri aerial shows an unbroken canopy there, the park rule (one tree in 220 m2) left them half bare
+      const cxm = (bx0 + bx1) / 2, czm = (bz0 + bz1) / 2, canopy = Math.hypot(cxm + 1000, czm + 2150) < 450 && area > 2500;
+      const dens = canopy ? 1 / 70 : area > 4000 ? 1 / 220 : 1 / 130;
       const want = Math.min(90, Math.floor(area * dens * DEN));
       if (n >= S.treeCap) continue;
       for (let i = 0, tries = 0; i < want && tries < want * 5; tries++) {
