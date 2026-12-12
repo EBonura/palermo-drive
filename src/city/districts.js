@@ -16,6 +16,7 @@
 //   ruin            chance a small building is a bombed shell / rubble lot instead
 //   bands           0..1: share of street walls of post-war blocks (pw, blk, pal) drawn as one continuous balcony band per floor (solid or glass parapets), as in the 1960s-70s condo belt
 //   bands + estate: the public housing estates of Sperone and Brancaccio (Mapillary): balcony runs of 2 to 3 bays or a whole wall merged into one slab, and a block's ground floor is shutters, stair doors and garages (side-street mix) even on a through road
+//   estate 0.5: the same without the blank end walls (the western estates, whose end walls carry windows and balconies in the photos); 1 adds the blank gables of the long slabs
 //   redRail: balcony rails of those blocks are red-brown painted iron (rail_r, Sperone only)
 //   town            true: a town of its own (Villabate): the old-town facade machinery of buildings.js with the zone's palette and its own ground floors (TOWN_GROUND); docs/faithfulness/towns.md
 //   insArea         smallest footprint (m2) that may become a housing insula (default 300); front: how far (m) a facade may stand behind a garden strip or lane and still count as a street front
@@ -220,6 +221,18 @@ export const ZONES = {
 
 // Seeds: [zone, lat, lon, reach in metres]. A building takes the zone whose seed is nearest in units of reach (a weighted
 // Voronoi). Reach is the radius at which a seed stops claiming land: tight in the dense centro, wide in the outskirts.
+// The western housing estates (12 Dec 2026), each a periph zone with its own palette, style mix and estate fields, read off Mapillary photos rendered against the game from the same spot.
+// Villaggio Santa Rosalia (Via Montegrappa side, 939070325498764, 3610314392441804, 4371250576535699): 6 to 7 storey ochre-yellow and white blocks with stacked balconies beside long
+// pale 3 storey case popolari with low tile roofs (aerial: rows of red tile roofs), green shutters, a domed church. No 19th c. palazzi, no fishermen's houses.
+ZONES.vsr = { ...ZONES.periph, plaster: ['#e2b64e', '#dcae48', '#e8dfc8', '#ece6d4', '#e0d4b8', '#e4e0d4', '#e6c890', '#d8cdb4', '#efe9d8'], grime: 0.38, bands: 0.4, estate: 0.5,
+  w: { pal: .26, blk: .22, res: .34, pw: .1, low: .04 }, roof: 1.1 };
+// Largo Medaglie d'Oro (494091448609147, 1193215764444529, 191094019531532, 347953880092623): 7 to 9 storey salmon-orange and white slab blocks with balcony stacks, flat roofs, parked cars along the kerb
+ZONES.medaglie = { ...ZONES.periph, plaster: ['#d98a68', '#e0987a', '#d4805e', '#ecebe4', '#f0eee6', '#e8a88c', '#e4d6bc', '#dc9272'], grime: 0.3, bands: 0.3, estate: 0.5,
+  w: { blk: .42, pal: .32, pw: .12, res: .1, low: .04 }, roof: 0.15 };
+// CEP, San Giovanni Apostolo (1616698798516319, 2903072950014039, 285140659935698): 5 storey cream and white blocks with balcony runs and awnings, set back behind a low wall and a hedge, trolleybus poles in front
+ZONES.cepsga = { ...ZONES.periph, plaster: ['#ece4d0', '#f0ece0', '#e8d8c0', '#f2e8d8', '#e4d0b4', '#e6dcc4', '#efe0c8', '#e0cfae'], grime: 0.3, bands: 0.4, estate: 0.5,
+  w: { blk: .24, pal: .38, pw: .1, res: .22, low: .04 }, roof: 0.35 };
+
 const SEEDS_LL = [
   // centro storico (the original calibration seeds; 330 m reach as before)
   ['old', 38.1170, 13.3550, 330], ['old', 38.1188, 13.3648, 330], ['old', 38.1190, 13.3687, 330],
@@ -280,6 +293,10 @@ const SEEDS_LL = [
   ['borgata', 38.1141, 13.2976, 700], ['borgata', 38.1090, 13.3065, 1000], ['borgata', 38.1961, 13.3106, 450],
   // the 1960s-70s condominium belt outside the Lazio/Belgio grid, each seed set on tall balconied blocks seen in Mapillary: Viale Leonardo da Vinci (Rigano to Uditore), Viale Galilei and Via Giotto, Viale Regione Siciliana at Piazza Zanca, Piazzale del Fante, Via Notarbartolo
   ['avenue', 38.1263, 13.3190, 240], ['avenue', 38.1270, 13.3230, 260], ['avenue', 38.1270, 13.3259, 240], ['avenue', 38.1299, 13.3344, 260], ['avenue', 38.1245, 13.3287, 230], ['avenue', 38.1486, 13.3420, 130], ['avenue', 38.1333, 13.3486, 120],
+  // the western housing estates: CEP (San Giovanni Apostolo), Villaggio Santa Rosalia, Largo Medaglie d'Oro
+  ['cepsga', 38.1361, 13.3082, 450], ['cepsga', 38.1344, 13.3110, 320],
+  ['vsr', 38.0987, 13.3506, 380], ['vsr', 38.1026, 13.3522, 260],
+  ['medaglie', 38.0959, 13.3445, 300], ['medaglie', 38.0958, 13.3460, 220],
   // far corners and the countryside
   ['rural', 38.1650, 13.3520, 1100], // Monte Pellegrino: the sanctuary's low convent, kiosks and huts, never apartment blocks
   ['rural', 38.0750, 13.3050, 3000], ['rural', 38.0750, 13.4050, 3000], ['rural', 38.2200, 13.3900, 3000], ['rural', 38.2200, 13.2900, 3000], ['rural', 38.1700, 13.2800, 1500],

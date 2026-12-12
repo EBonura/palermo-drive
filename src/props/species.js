@@ -36,7 +36,7 @@ const MIX = {
 };
 const OLD_AV = new Set(['calat', 'corsoMille', 'sperone', 'sacco', 'resut', 'fiera', 'zisa', 'noce', 'oreto', 'brancaccio', 'brin', 'politeama']);
 const CENTRO = new Set(['old', 'alberg', 'kalsa', 'roma', 'corso', 'centro', 'borgoV', 'stazione', 'porto']);
-const SUBURB = new Set(['zen', 'cep', 'cruillas', 'uditore', 'rigano', 'periph', 'tn', 'sferra', 'acquasanta', 'arenella']);
+const SUBURB = new Set(['zen', 'cep', 'cruillas', 'uditore', 'rigano', 'periph', 'vsr', 'medaglie', 'cepsga', 'tn', 'sferra', 'acquasanta', 'arenella']);
 
 // named gardens: [x, z, radius]
 const GARDENS = {
@@ -69,7 +69,7 @@ function mixAt(x, z, y, zone, land) {
     if (hill > 0.35 && !(zone === 'favorita' || zone === 'mondello' || zone === 'valdesi' || zone === 'villini' || zone === 'lido' || zone === 'viaLib' || zone === 'avenue')) m = MIX.hill;
   }
   // the Conca d'Oro: the low land south and west of the city, in the fields and on the edge of the suburbs, is citrus
-  const conca = (z > 1500 || (x < -3200 && z > -2200)) && y < 220 && (zone === 'rural' || zone === 'periph' || zone === 'brancaccio' || zone === 'corsoMille' || zone === 'cep' || land === 'farm');
+  const conca = (z > 1500 || (x < -3200 && z > -2200)) && y < 220 && (zone === 'rural' || zone === 'periph' || zone === 'vsr' || zone === 'medaglie' || zone === 'cepsga' || zone === 'brancaccio' || zone === 'corsoMille' || zone === 'cep' || land === 'farm');
   return { m, conca, hill };
 }
 
