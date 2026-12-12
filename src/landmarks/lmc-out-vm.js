@@ -9,8 +9,8 @@
 import { prism, cyl, bx, defMat, groundY, initShared, begin, end, RNG, noiseDots, ringSegs } from './lmc-kit.js';
 
 const NORTH = [[653.4, -5556.0], [623.7, -5559.2], [624.0, -5561.5], [624.6, -5566.4], [624.9, -5569.0], [645.8, -5566.7], [655.6, -5565.6], [656.8, -5565.4], [660.5, -5565.9], [664.1, -5563.9], [665.3, -5560.5], [665.1, -5558.2], [663.2, -5555.8], [660.8, -5555.2], [654.5, -5555.9]];
-const EAST = [[654.5, -5555.9], [651.6, -5521.4], [650.9, -5513.8], [657.7, -5512.5], [660.8, -5555.2]];
-const TOWER = [659.6, -5560.6, 5.5];
+const EAST = [[654.5, -5557.3], [651.6, -5521.4], [650.9, -5513.8], [657.7, -5512.5], [660.8, -5556.6]];   // (its north end runs a metre into the north range, so the two never share a wall plane)
+const TOWER = [659.6, -5560.6, 6.3];   // (wide enough to cover the rounded end of the footprint, which reaches 6 m from this centre: no wall of the block shows through the drum)
 let MATS = false;
 function mats() {
   if (MATS) return; MATS = true; initShared();
@@ -43,7 +43,7 @@ function buildTonnara() {
   cyl('vmWall', tr, tr, topN + 2.0 - (hiN + 3.0), 20, { p: [tx, hiN + 3.0, tz] });
   cyl('flat', tr + 0.7, tr, 0.6, 20, { p: [tx, topN + 2.0 - 1.6, tz], c: '#a79a82' });   // the corbelled ring under the parapet
   cyl('flat', tr + 0.05, tr + 0.05, 0.9, 20, { p: [tx, topN + 2.0, tz], c: '#d3b985' });  // the parapet
-  cyl('flat', tr - 0.1, tr - 0.1, 0.15, 20, { p: [tx, topN + 2.0, tz], c: '#8d8a82' });
+  cyl('flat', tr - 0.1, tr - 0.1, 0.15, 20, { p: [tx, topN + 2.05, tz], c: '#8d8a82' });
   bx('flat', null, tx + tr - 0.4, tx + tr + 1.1, topN - 1.2, topN - 1.0, tz - 0.9, tz + 0.9, { c: '#7a6a52' });   // the small balcony on the east side
   const o = end('Tonnara Bordonaro'); o.userData.solids = [[NORTH.flat(), null, topN], [EAST.flat(), null, topE]]; return o;
 }
