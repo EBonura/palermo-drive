@@ -56,6 +56,9 @@ export const CAR_PARKS = [
   [-680, -2701, -641, -2701, -641, -2658, -680, -2658],   // the lot north of Via Pindemonte
   [-622, -2423, -597, -2423, -597, -2386, -622, -2386],   // beside the filling station
   [-587, -2383, -565, -2383, -565, -2358, -587, -2358],
+  [-1834, -1843, -1780, -1843, -1768, -1820, -1747, -1769, -1808, -1749, -1816, -1766, -1827, -1797],   // Stazione Notarbartolo: the marked-bay lot north of Via Notarbartolo (aerial)
+  [-918, -5781, -905, -5797, -876, -5810, -866, -5800, -876, -5786, -896, -5780],   // Santuario: the tarmac square by the stalls (aerial)
+  [-858, -5793, -837, -5797, -834, -5776, -844, -5765, -857, -5769],   // Santuario: the lot east of it
 ];
 const tileOf = (x, z) => Math.floor(x / 500) + '_' + Math.floor(z / 500);
 export function addCarParks(d, id) {
