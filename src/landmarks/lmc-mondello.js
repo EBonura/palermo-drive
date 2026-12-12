@@ -416,16 +416,28 @@ function defMqMats() {
     g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(0, Y(9.4), w, 0.4 * sy); g.fillStyle = 'rgba(60,40,20,0.35)'; g.fillRect(0, Y(9.0), w, 0.08 * sy);
     streaks(g, w, h, 6, 963, 0.14, 120);
   });
-  defMat('mqPlain', 192, 444, [3, 7.4], (g, w, h) => {   // the plain street houses away from the quay (Mapillary along the harbour road, 2019): a door and a roller shutter or window below, two storeys of small shuttered windows above, no arcades
-    const sx = w / 3, sy = h / 7.4, X = (s) => s * sx, Y = (y) => h - y * sy;
+  defMat('mqPlain', 192, 384, [3, 6.4], (g, w, h) => {   // the plain street houses away from the quay (Mapillary along the harbour road, 2019): a door and a roller shutter or window below, two storeys of small shuttered windows above, no arcades
+    const sx = w / 3, sy = h / 6.4, X = (s) => s * sx, Y = (y) => h - y * sy;
     g.fillStyle = '#fbf7ee'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 400, 2, 964, ['rgba(120,90,60,0.1)', 'rgba(255,255,255,0.1)']);
     g.fillStyle = 'rgba(70,55,40,0.3)'; g.fillRect(0, Y(0.7), w, 0.7 * sy);                                                          // the plinth
     g.fillStyle = '#4a3a2e'; g.fillRect(X(0.3), Y(2.4), 1.0 * sx, 2.3 * sy); g.fillStyle = '#ffffff'; g.fillRect(X(0.22), Y(2.5), 1.16 * sx, 0.1 * sy);   // the door
     g.fillStyle = '#6f7670'; g.fillRect(X(1.7), Y(2.6), 1.15 * sx, 2.5 * sy); g.fillStyle = 'rgba(30,30,30,0.35)'; for (let y = 0.2; y < 2.6; y += 0.14) g.fillRect(X(1.7), Y(y), 1.15 * sx, 1);   // the roller shutter
-    for (const y0 of [3.35, 5.45]) { g.fillStyle = '#ffffff'; g.fillRect(X(0.62), Y(y0 + 1.7), 1.76 * sx, 1.7 * sy); g.fillStyle = '#4d6b4a'; g.fillRect(X(0.72), Y(y0 + 1.6), 0.7 * sx, 1.5 * sy); g.fillRect(X(1.58), Y(y0 + 1.6), 0.7 * sx, 1.5 * sy);
+    for (const y0 of [3.5]) { g.fillStyle = '#ffffff'; g.fillRect(X(0.62), Y(y0 + 1.7), 1.76 * sx, 1.7 * sy); g.fillStyle = '#4d6b4a'; g.fillRect(X(0.72), Y(y0 + 1.6), 0.7 * sx, 1.5 * sy); g.fillRect(X(1.58), Y(y0 + 1.6), 0.7 * sx, 1.5 * sy);
       g.fillStyle = 'rgba(20,20,20,0.25)'; for (let y = 0.1; y < 1.5; y += 0.14) { g.fillRect(X(0.72), Y(y0 + y), 0.7 * sx, 1); g.fillRect(X(1.58), Y(y0 + y), 0.7 * sx, 1); } }
-    g.fillStyle = '#2a2a2e'; g.fillRect(X(0.55), Y(3.35), 1.9 * sx, 0.08 * sy); for (let k = 0; k <= 9; k++) g.fillRect(X(0.55 + k * 0.21), Y(3.35), 1.2, 0.7 * sy);   // a small balcony rail on the first floor
-    g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(0, Y(7.4), w, 0.35 * sy);
+    g.fillStyle = '#2a2a2e'; g.fillRect(X(0.55), Y(3.5), 1.9 * sx, 0.08 * sy); for (let k = 0; k <= 9; k++) g.fillRect(X(0.55 + k * 0.21), Y(3.5), 1.2, 0.7 * sy);   // a small balcony rail on the first floor
+    g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(0, Y(6.4), w, 0.35 * sy);
+    streaks(g, w, h, 8, 965, 0.16, 120);
+  });
+    defMat('mqLow', 192, 240, [3, 4.0], (g, w, h) => {   // the plain street houses away from the quay (Mapillary along the harbour road, 2019): a door and a roller shutter or window below, two storeys of small shuttered windows above, no arcades
+    const sx = w / 3, sy = h / 4.0, X = (s) => s * sx, Y = (y) => h - y * sy;
+    g.fillStyle = '#fbf7ee'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 400, 2, 964, ['rgba(120,90,60,0.1)', 'rgba(255,255,255,0.1)']);
+    g.fillStyle = 'rgba(70,55,40,0.3)'; g.fillRect(0, Y(0.7), w, 0.7 * sy);                                                          // the plinth
+    g.fillStyle = '#4a3a2e'; g.fillRect(X(0.3), Y(2.4), 1.0 * sx, 2.3 * sy); g.fillStyle = '#ffffff'; g.fillRect(X(0.22), Y(2.5), 1.16 * sx, 0.1 * sy);   // the door
+    g.fillStyle = '#6f7670'; g.fillRect(X(1.7), Y(2.6), 1.15 * sx, 2.5 * sy); g.fillStyle = 'rgba(30,30,30,0.35)'; for (let y = 0.2; y < 2.6; y += 0.14) g.fillRect(X(1.7), Y(y), 1.15 * sx, 1);   // the roller shutter
+    for (const y0 of [2.5]) { g.fillStyle = '#ffffff'; g.fillRect(X(0.62), Y(y0 + 1.7), 1.76 * sx, 1.7 * sy); g.fillStyle = '#4d6b4a'; g.fillRect(X(0.72), Y(y0 + 1.6), 0.7 * sx, 1.5 * sy); g.fillRect(X(1.58), Y(y0 + 1.6), 0.7 * sx, 1.5 * sy);
+      g.fillStyle = 'rgba(20,20,20,0.25)'; for (let y = 0.1; y < 1.5; y += 0.14) { g.fillRect(X(0.72), Y(y0 + y), 0.7 * sx, 1); g.fillRect(X(1.58), Y(y0 + y), 0.7 * sx, 1); } }
+    g.fillStyle = '#2a2a2e'; g.fillRect(X(0.55), Y(2.5), 1.9 * sx, 0.08 * sy); for (let k = 0; k <= 9; k++) g.fillRect(X(0.55 + k * 0.21), Y(2.5), 1.2, 0.7 * sy);   // a small balcony rail on the first floor
+    g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(0, Y(4.0), w, 0.35 * sy);
     streaks(g, w, h, 8, 965, 0.16, 120);
   });
   defMat('hoWall', 192, 416, [6, 13], (g, w, h) => {   // the hotel: white plaster, a glazed ground floor and three floors of blue balcony fronts
@@ -447,18 +459,31 @@ function defMqMats() {
 const PLASTER = ['#f4efe4', '#f1e2bd', '#f6f2e6', '#f8f5ee', '#e9cf9c', '#efd2bd', '#f3e6c4', '#f5eee0'];   // the harbour front photos (Mapillary 2019, Commons): mostly white and cream, a pale yellow, one ochre, one pale pink, no orange
 function buildQuayRow() {
   defMqMats();
-  const pts = pairsOf(QUAY_RING), gr = groundRange(pts), gy = gr.hi + 0.1, H = 7.4, rn = RNG(981);   // 7.4 m: the lidar rasters give 6.2 to 6.7 m (median, 75th percentile) over this footprint
+  const pts = pairsOf(QUAY_RING), gr = groundRange(pts), gy = gr.hi + 0.1, H = 6.4, rn = RNG(981);   // 6.4 m: the lidar rasters give 6.2 to 6.7 m (median, 75th percentile) over this footprint; Mapillary shows one and two storey houses
   begin(gy);
   shell('mqWall', pts, [], gy, H, { lo: gr.lo - 1.5, roof: '#9b948a', cc: '#efe5cc' });
-  { // the roofs, in 6 m cells read off the aerial: terracotta hips, pale and grey flats (one grey slab was all there was)
-    const C = QUAY_CELLS, TERRA = ['#b9704f', '#c0643f', '#b5603f', '#c47a52', '#a9573a'], PALE = ['#d9d4c8', '#cfc9bb', '#e0dccf'];
-    C.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) {
-      const k = row[i]; if (k === '.') continue; const cx = C.x0 + (i + 0.5) * C.st, cz = C.z0 + (j + 0.5) * C.st;
-      if (!inRing(pts, cx, cz)) continue;
-      const hg = ((i >> 1) * 7 + (j >> 1) * 13 + (i >> 1) * (j >> 1)) % 5;   // cells in 2 x 2 groups share a colour: one roof, not a chessboard
-      if (k === 't') pyramid('flat', C.st + 0.3, C.st + 0.3, 1.0 + (hg % 3) * 0.25, { p: [cx, gy + H + 0.15, cz], c: TERRA[hg], noao: true });
-      else box('flat', C.st + 0.1, 0.12 + (hg % 3) * 0.12, C.st + 0.1, { p: [cx, gy + H + 0.15, cz], c: k === 'g' ? '#9b968c' : PALE[hg % 3], noao: true });
-    } });
+  { // the roofs: 6 m cells read off the aerial, a majority filter takes out single cells, then runs of cells of one kind are cut into house-sized pieces (up to 5 cells), one colour each
+    const C = QUAY_CELLS, TERRA = ['#b9704f', '#c0643f', '#b5603f', '#c47a52', '#a9573a'], PALE = ['#d9d4c8', '#cfc9bb', '#e0dccf'], cells = new Map(), key = (i, j) => i * 1000 + j;
+    C.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const k = row[i]; if (k === '.') continue; const cx = C.x0 + (i + 0.5) * C.st, cz = C.z0 + (j + 0.5) * C.st; if (inRing(pts, cx, cz)) cells.set(key(i, j), { i, j, k, cx, cz }); } });
+    for (const c of [...cells.values()]) { const n = {}; for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const o = cells.get(key(c.i + di, c.j + dj)); if (o) n[o.k] = (n[o.k] || 0) + 1; }
+      let best = c.k; for (const k in n) if (n[k] > (n[best] || 0) + 1) best = k; c.k2 = best; }
+    for (const c of cells.values()) c.k = c.k2;
+    const seen = new Set(); let pid = 0;
+    for (const c0 of cells.values()) {
+      if (seen.has(c0)) continue; const comp = [c0]; seen.add(c0);
+      for (let q = 0; q < comp.length; q++) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = cells.get(key(comp[q].i + di, comp[q].j + dj)); if (o && !seen.has(o) && o.k === c0.k) { seen.add(o); comp.push(o); } }
+      let mx = 0, mz = 0; for (const c of comp) { mx += c.cx; mz += c.cz; } mx /= comp.length; mz /= comp.length;
+      let sxx = 0, sxz = 0, szz = 0; for (const c of comp) { const x = c.cx - mx, z = c.cz - mz; sxx += x * x; sxz += x * z; szz += z * z; }
+      const th = 0.5 * Math.atan2(2 * sxz, sxx - szz), ux = Math.cos(th), uz = Math.sin(th);
+      comp.sort((a, b) => ((a.cx - mx) * ux + (a.cz - mz) * uz) - ((b.cx - mx) * ux + (b.cz - mz) * uz));
+      const n = Math.max(1, Math.round(comp.length / 5)), per = Math.ceil(comp.length / n);
+      for (let g0 = 0; g0 < comp.length; g0 += per) {
+        const ch = comp.slice(g0, g0 + per), id = pid++, k = c0.k, hg = (id * 7 + 3) % 5, ry = 0.15 * ((id % 3) - 1);
+        let ax = 0, az = 0; for (const c of ch) { ax += c.cx; az += c.cz; } ax /= ch.length; az /= ch.length;
+        for (const c of ch) box('flat', C.st + 0.1, k === 't' ? 0.45 : 0.12 + (hg % 3) * 0.1, C.st + 0.1, { p: [c.cx, gy + H + 0.15, c.cz], c: k === 't' ? TERRA[hg] : k === 'g' ? '#9b968c' : PALE[hg % 3], noao: true });
+        if (k === 't') { const L = Math.max(...ch.map(c => Math.abs((c.cx - ax) * ux + (c.cz - az) * uz))) * 2 + C.st; box('flat', 0.7, 0.45, L, { p: [ax, gy + H + 0.6, az], ry: Math.atan2(ux, uz), c: '#8f4a32', noao: true }); }   // the ridge of a tiled roof
+      }
+    }
   }
   for (let i = 0; i < pts.length; i++) {
     const A = pts[i], B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz);
@@ -470,7 +495,10 @@ function buildQuayRow() {
       const t0 = k / n, t1 = (k + 1) / n, len = L / n, cx = A[0] + dx * (t0 + t1) / 2, cz = A[1] + dz * (t0 + t1) / 2;
       const col = PLASTER[Math.floor(rn() * PLASTER.length)];
       const atTower = Math.hypot(cx - TOWER_Q[0], cz - TOWER_Q[1]) < 7.5;   // the tower stands here: no house front, no rooftop room (rn() is still drawn so the other houses keep their colours)
-      if (!atTower) panel(Math.hypot(cx - TOWER_Q[0], cz - TOWER_Q[1]) < 75 ? 'mqFacade' : 'mqPlain', len, H, { M: frame(cx + nx * 0.03, gy, cz + nz * 0.03, nx, nz), uvk: [len / 3, 1], c: col, noao: false });
+      if (!atTower) {   // arcades only on the harbour front side near the tower (Commons photos); elsewhere the rough one and two storey houses of the Mapillary rows
+        const arc = nx * 0.63 + nz * 0.78 > 0.55 && Math.hypot(cx - TOWER_Q[0], cz - TOWER_Q[1]) < 70, low = !arc && rn() < 0.4, Hb = low ? 4.0 : H;
+        panel(arc ? 'mqFacade' : low ? 'mqLow' : 'mqPlain', len, Hb, { M: frame(cx + nx * 0.03, gy, cz + nz * 0.03, nx, nz), uvk: [len / 3, 1], c: col, noao: false });
+      }
       if (!atTower && nx * 0.63 + nz * 0.78 > 0.55 && Math.hypot(cx - TOWER_Q[0], cz - TOWER_Q[1]) < 95) {   // the street side of the row near the tower: cafe terraces on the pavement, a white umbrella and a pot of oleander in front of each house (Mapillary 2019: umbrellas, planters and tables in front of every shop along the road)
         const ux = cx + nx * 3.4, uz = cz + nz * 3.4, uy = groundY(ux, uz) + 0.02, px = cx + nx * 1.5 + (dx / L) * 2.6, pz = cz + nz * 1.5 + (dz / L) * 2.6;
         cyl('flat', 0.03, 0.04, 2.5, 4, { p: [ux, uy, uz], c: '#7b7468', noao: true }); cyl('flat', 0.05, 1.6, 0.5, 8, { p: [ux, uy + 2.3, uz], c: '#f3f0e6', noao: true }); cyl('flat', 0.5, 0.5, 0.05, 6, { p: [ux, uy + 0.75, uz + 0.9], c: '#e9e4d6', noao: true });

@@ -71,6 +71,12 @@ export const CAR_PARKS = [
 const tileOf = (x, z) => Math.floor(x / 500) + '_' + Math.floor(z / 500);
 export function addCarParks(d, id) {
   if (!d.streets) return;
+  if (d.roads) d.roads = d.roads.filter(r => {   // the OSM pier lines of the Mondello harbour are drawn as dark ribbons on the sea floor; the pontoons are modelled (src/landmarks/lmc-out-mondello-harbour.js), the concrete pier and the road down the mole stay
+    if (r.k !== 'pier' || !r.p) return true;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < r.p.length; i += 2) { x0 = Math.min(x0, r.p[i]); x1 = Math.max(x1, r.p[i]); z0 = Math.min(z0, r.p[i + 1]); z1 = Math.max(z1, r.p[i + 1]); }
+    if (x0 < -3070 || x1 > -2915 || z0 < -10145 || z1 > -9955) return true;
+    return x0 > -3018 && x1 < -2982 && z0 > -10135 && z1 < -10060;   // the pontile
+  });
   for (const p of MONDELLO_PAVING) {   // a polygon goes into every tile it touches
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
     for (let ti = Math.floor(x0 / 500); ti <= Math.floor(x1 / 500); ti++) for (let tj = Math.floor(z0 / 500); tj <= Math.floor(z1 / 500); tj++) if (ti + '_' + tj === id) (d.streets.paving = d.streets.paving || []).push([p]);
