@@ -14,6 +14,7 @@
 //   gl              ground-floor mix for low/residential styles, [[tile, weight], ...]
 //   roof            multiplier on the chance of a pitched tile roof
 //   ruin            chance a small building is a bombed shell / rubble lot instead
+//   bands           0..1: share of street walls of post-war blocks (pw, blk, pal) drawn as one continuous balcony band per floor (solid or glass parapets), as in the 1960s-70s condo belt
 //   town            true: a town of its own (Villabate): the old-town facade machinery of buildings.js with the zone's palette and its own ground floors (TOWN_GROUND); docs/faithfulness/towns.md
 //   insArea         smallest footprint (m2) that may become a housing insula (default 300); front: how far (m) a facade may stand behind a garden strip or lane and still count as a street front
 import { HEIGHT_FIX } from './height-fix-ovest.js';
@@ -51,10 +52,10 @@ export const ZONES = {
   // The grid behind it (Notarbartolo, Strasburgo, Principe di Paterno): orange, cream and terracotta blocks with stacked continuous balconies.
   // Via Olivio Sozzi, Via Notarbartolo side streets (Street View): 7 to 9 storey off-white and cream blocks, protruding balconies, brown and orange
   // tapparelle; the orange and terracotta blocks of the old reference are the minority.
-  sacco: { plaster: ['#ebe7dc', '#e4dfd2', '#e6d9bc', '#d6cfc0', '#efebe2', '#d2cdc0', '#dcc3a8', '#e2cd96', '#d9a874', '#e6e1d4', '#c99a72', '#efe9de', '#e2dccf', '#dcd6c8'], stone: ['#bba07a'], pStone: 0.03, grime: 0.35, elig: true,
+  sacco: { plaster: ['#ebe7dc', '#e4dfd2', '#e6d9bc', '#d6cfc0', '#efebe2', '#f0ebe0', '#e8cfc2', '#e2cd96', '#e6c4ae', '#e6e1d4', '#dcb49c', '#efe9de', '#e2dccf', '#dcd6c8'], stone: ['#bba07a'], pStone: 0.03, grime: 0.3, elig: true, bands: 0.75,
     w: { blk: .5, pal: .22, pw: .03, n19: .1, lib: .03, res: .12 }, fl: [[4, 1], [5, 2], [6, 3], [7, 3], [8, 3], [9, 2], [10, 1], [12, .4]], fh: 3.1, roof: 0.1 },
   // The tall condo avenues of the same belt (Viale Strasburgo, Viale Lazio, Viale Campania, Notarbartolo): 7 to 11 storeys, several 10 to 14.
-  avenue: { plaster: ['#ebe7dc', '#e4dfd2', '#e2d6b6', '#d6cfc0', '#efebe2', '#d8c19a', '#cfcabe', '#dcc3a8', '#e6d08c', '#e6e1d4', '#e2dccf', '#dcd6c8'], stone: ['#bba07a'], pStone: 0.02, grime: 0.3, elig: true,
+  avenue: { plaster: ['#ebe7dc', '#e4dfd2', '#e2d6b6', '#d6cfc0', '#efebe2', '#f0ebe0', '#cfcabe', '#e8cfc2', '#e6d08c', '#e6e1d4', '#e2dccf', '#e6c4ae'], stone: ['#bba07a'], pStone: 0.02, grime: 0.27, elig: true, bands: 0.75,
     w: { blk: .52, pal: .34, pw: .02, n19: .06, res: .06 }, fl: [[6, 1], [7, 3], [8, 3.5], [9, 3], [10, 2.5], [11, 1.5], [12, 1], [14, .4]], fh: 3.1, roof: 0.05 },
   resut: { plaster: ['#e8e2d2', '#e6dcc0', '#ddd5c2', '#ece7dc', '#d6c8ac', '#e4c8a8', '#cfc9bc', '#dcd6c4'], stone: ['#bba07a'], pStone: 0.02, grime: 0.28, elig: true,
     w: { pal: .34, blk: .32, pw: .04, res: .2, lib: .04, n19: .04 }, fl: [[3, 2], [4, 3], [5, 3], [6, 2], [7, 1.5], [8, .6]], fh: 3.1, roof: 0.2 },
