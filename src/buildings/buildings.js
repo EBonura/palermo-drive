@@ -12,6 +12,7 @@ import { NIGHT } from '../environment/daynight.js'; // [day/night] shared unifor
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from '../city/districts.js';
 import { PUB_ROUTES } from '../streetlife/pub-routes.js';
 import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
+import { PHOTO_COL } from './photo-colours.js';
 import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school plots: school ground floors (src/landmarks/lmc-schools.js)
 import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
@@ -1158,7 +1159,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (key === 'ruin' && ruinAt.length < 8) ruinAt.push([Math.round(cx), Math.round(cz)]);
       // colour: spec table, then OSM building:colour, then the zone palette (stone or plaster)
       const isStone = key === 'church' || (spec && spec.stone !== undefined ? spec.stone : (key === 'bar' || key === 'res' || key === 'n19') && r() < Z.pStone * (key === 'bar' ? 1.3 : key === 'res' ? 1 : 0.5));
-      const osm = osmColour(b.col);
+      const osm = osmColour(b.col || PHOTO_COL[b.id]);   // (a colour read off a street photo counts as a mapped one)
       let base;
       const brick = !!(S.pwf && !spec && !osm && hh(cx * 0.77 + 1.9, cz * 1.37 + 0.3) < S.pwf.brick);   // post-war block in exposed brick: the tile has the colour, the vertex colour stays near white
       if (spec && spec.col) base = new THREE.Color(spec.col);
