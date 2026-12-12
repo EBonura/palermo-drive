@@ -454,7 +454,7 @@ const underDeck = (rec, list) => list.some(o => o.md === 'T' && o.ud && o.ud.som
 // A tunnel under a road that crosses over it at ground level (xc) is dug TUN_COVER + XC_MARGIN under that road, and over the whole length of a ramp at 10 %: the two pieces of Via Pietro Calandra at the
 // Raccordo per Via Belgio (Tommaso Natale, x -7000 to -6960, z -8360 to -8300) were a trench 7.8 m deep and 80 m long, walled, where the real road runs level beside the Viale Regione in a cutting under 1 m
 // (the loop ramps of the interchange are the flyovers). Same id list in tools/structures.py (rec.pl) for the next bake; tools/check-sunken-roads.mjs lists the tunnels still dug that have not been checked.
-const AT_GRADE = new Set(['t54177510', 't54177511']);
+const AT_GRADE = new Set(['t54177510', 't54177511', 't666947969']);   // (t666947969: Viale Regione Siciliana Sud Est under the Via Giafar branch, Mapillary 158356852963816, 948050748185345, 1172519726544993: open road with guard rails and pines, no trench)
 function isPlain(rec, list) {
   if (rec.k === 't' && (rec.pl || AT_GRADE.has(rec.id)) && !rec.f && rec.pg && rec.y0 !== undefined) return true;
   if (rec.k !== 't' || rec.f || !rec.pg || (rec.xc && rec.xc.length) || rec.y0 === undefined) return false;

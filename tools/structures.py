@@ -28,7 +28,7 @@ MIN_BRIDGE = 12.0         # shorter bridges (culverts, gutters) are not built
 MIN_TUNNEL = 20.0
 # Tunnels whose road the photos show open and at ground level under a flyover that OSM does not give as a bridge (the owner, 9 Dec 2026): no xc/ap, and rec.pl = 1 so that
 # src/roads/bridges.js lays the road on the ground as a plain street instead of digging 7 m under the crossing road. Keep in step with AT_GRADE in src/roads/bridges.js.
-AT_GRADE = {"t54177510", "t54177511"}   # Via Pietro Calandra at the Raccordo per Via Belgio, Tommaso Natale
+AT_GRADE = {"t54177510", "t54177511", "t666947969"}   # Via Pietro Calandra at the Raccordo per Via Belgio, Tommaso Natale
 SIDEWALK = 1.2            # pavement each side of a vehicle deck, metres
 PARAPET = 0.5
 DIP_CLEAR = 8.0   # metres from the edge of the lower road to either end of the deck that the sinking road needs
