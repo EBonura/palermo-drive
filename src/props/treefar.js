@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { pairs, inPoly, groundY } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
+import { carriageway, TRUNK_CLEAR } from './tree-road.js';
 
 const T = 500, CAP = 260, NEAR_OUT = 40, NEAR_IN = 70;
 const hash = (x, z, k) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -55,7 +56,7 @@ function tileMaterial(fade) {
 }
 
 // a generator (stepped by the tile's build slices): returns a Group holding one instanced mesh, or null when the tile plants nothing
-export function* buildFarTrees(t, zoneAt) {
+export function* buildFarTrees(t, zoneAt, tileData = null) {
   const d = t.data; if (!d) return null;
   const x0 = t.i * T, z0 = t.j * T, x1 = x0 + T, z1 = z0 + T, inT = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1;
   const out = [];   // x, z, crown radius, crown height, species
@@ -69,9 +70,24 @@ export function* buildFarTrees(t, zoneAt) {
     if (sliceOver()) yield;
   }
   const inBld = (x, z) => { const l = bg.get(Math.floor(x / BC) * 100003 + Math.floor(z / BC)); if (!l) return false; for (const e of l) if (x >= e.x0 && x <= e.x1 && z >= e.z0 && z <= e.z1 && inPoly(e.pts, x, z)) return true; return false; };
-  const add = (x, z, r, h, sp) => { if (inT(x, z) && !inBld(x, z)) out.push(x, z, r, h, sp); };
+  // a crown stands over its trunk, and a trunk keeps off the drawn carriageway (src/props/tree-road.js: the tile's asphalt and its neighbours'); a blob that would stand on the road is moved to the kerb side
+  // when it is a street row, else left out. The trunk of a blob is taken as 0.5 m, the crown may lean over.
+  const nbAsph = []; if (tileData) for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) if (di || dj) { const o = tileData(t.i + di, t.j + dj); if (o && o.streets && o.streets.asphalt) nbAsph.push(o.streets.asphalt); }
+  const cw = carriageway(d.streets && d.streets.asphalt, nbAsph, [x0, z0, x1, z1]), TR = 0.5 + TRUNK_CLEAR, tag = [];
+  const add = (x, z, r, h, sp, src = 'mapped', row = false) => {
+    if (!inT(x, z)) return;
+    const tr = TR + Math.min(1.5, 0.3 * r);   // (the bigger the crown, the further its centre stays from the asphalt: a 5 m blob right at the kerb is a tree in the road from above)
+    if (cw.count && cw.near(x, z, tr)) {
+      if (!row) return;
+      const [ax, az] = cw.away(x, z, 12); if (!ax && !az) return;
+      let k = 0; while (k < 8 && cw.near(x, z, tr)) { x += ax * 0.6; z += az * 0.6; k++; }
+      if (k >= 8 || !inT(x, z)) return;
+    }
+    if (inBld(x, z)) return;
+    out.push(x, z, r, h, sp); tag.push(src);
+  };
   // 1. the mapped trees, at their own size
-  for (const it of (d.props && d.props.items) || []) if (it.k === 'tree') add(it.x, it.z, Math.max(2.5, it.r || 5), Math.max(5, it.h || 9), it.kd === 'tall' ? 'stone' : pickMix(MIX.main, hash(it.x, it.z, 1)));
+  for (const it of (d.props && d.props.items) || []) if (it.k === 'tree') add(it.x, it.z, Math.max(2.5, it.r || 5), Math.max(5, it.h || 9), it.kd === 'tall' ? 'stone' : pickMix(MIX.main, hash(it.x, it.z, 1)), 'mapped');
   // 2. parks and woods: a clump every so many metres inside the polygon
   for (const a of d.areas || []) {
     if (a.k !== 'green' && a.k !== 'forest' && a.k !== 'orchard' && a.k !== 'olive') continue;
@@ -81,7 +97,7 @@ export function* buildFarTrees(t, zoneAt) {
     for (let gz = Math.max(z0, Math.floor(bz0 / sp) * sp); gz < Math.min(z1, bz1); gz += sp) for (let gx = Math.max(x0, Math.floor(bx0 / sp) * sp); gx < Math.min(x1, bx1); gx += sp) {
       const x = gx + hash(gx, gz, 2) * sp, z = gz + hash(gz, gx, 3) * sp;
       if (hash(x, z, 4) > (a.k === 'forest' ? 0.72 : 0.5) || !inPoly(pts, x, z)) continue;
-      add(x, z, 4.6 + hash(x, z, 5) * 2.4, 8 + hash(z, x, 6) * 5, kind);
+      add(x, z, 4.6 + hash(x, z, 5) * 2.4, 8 + hash(z, x, 6) * 5, kind, 'area-' + a.k);
     }
     if (sliceOver()) yield;
   }
@@ -89,7 +105,7 @@ export function* buildFarTrees(t, zoneAt) {
   for (const a of (d.props && d.props.areas) || []) {
     if (a.k !== 'tree_row') continue;
     const p = pairs(a.p);
-    for (let i = 0; i < p.length - 1; i++) { const L = Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]); for (let s = 2; s < L; s += 11) add(p[i][0] + (p[i + 1][0] - p[i][0]) * s / L, p[i][1] + (p[i + 1][1] - p[i][1]) * s / L, 5, 9, 'plane'); }
+    for (let i = 0; i < p.length - 1; i++) { const L = Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]); for (let s = 2; s < L; s += 11) add(p[i][0] + (p[i + 1][0] - p[i][0]) * s / L, p[i][1] + (p[i + 1][1] - p[i][1]) * s / L, 5, 9, 'plane', 'tree_row', true); }
   }
   // 4. along the streets
   const street = [];
@@ -121,9 +137,10 @@ export function* buildFarTrees(t, zoneAt) {
   }
   // thin the street rows evenly when they would fill more than the cap
   const room = Math.max(0, CAP - out.length / 5), n5 = street.length / 5, keep = n5 > room ? room / n5 : 1;
-  for (let i = 0; i < street.length; i += 5) { if (keep < 1 && hash(street[i], street[i + 1], 13) > keep) continue; add(street[i], street[i + 1], street[i + 2], street[i + 3], street[i + 4]); }
+  for (let i = 0; i < street.length; i += 5) { if (keep < 1 && hash(street[i], street[i + 1], 13) > keep) continue; add(street[i], street[i + 1], street[i + 2], street[i + 3], street[i + 4], 'street-row', true); }
   let n = out.length / 5; if (!n) return null;
-  if (n > CAP + 120) { const sk = (CAP + 120) / n; const o2 = []; for (let i = 0; i < out.length; i += 5) if (hash(out[i], out[i + 1], 17) < sk) o2.push(out[i], out[i + 1], out[i + 2], out[i + 3], out[i + 4]); out.length = 0; out.push(...o2); n = out.length / 5; }
+  if (n > CAP + 120) { const sk = (CAP + 120) / n; const o2 = [], t2 = []; for (let i = 0; i < out.length; i += 5) if (hash(out[i], out[i + 1], 17) < sk) { o2.push(out[i], out[i + 1], out[i + 2], out[i + 3], out[i + 4]); t2.push(tag[i / 5]); } out.length = 0; out.push(...o2); tag.length = 0; tag.push(...t2); n = out.length / 5; }
+  if (globalThis.__treeAudit) for (let i = 0; i < n; i++) globalThis.__treeAudit.push([t.k, 'far_' + out[i * 5 + 4], out[i * 5], out[i * 5 + 1], 1, 'far:' + tag[i]]);   // (measuring hook of tools)
   yield;
   const fade = { value: 1 }, mesh = new THREE.InstancedMesh(crownGeo(), tileMaterial(fade), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < n; i++) {
