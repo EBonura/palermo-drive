@@ -104,7 +104,7 @@ def area_of(p):
         j = (i + 1) % n; a += p[2*i] * p[2*j+1] - p[2*j] * p[2*i+1]
     return abs(a) / 2
 
-def run_centre(cx, cz, rad, cache, get, skip, seen, res, st):
+def run_centre(cx, cz, rad, cache, get, skip, seen, res, st, every=False):
     half = rad + 60
     W, ox, oy = mosaic(cache, cx, cz, half)
     I = np.asarray(W).astype(np.float32) / 255
@@ -137,10 +137,12 @@ def run_centre(cx, cz, rad, cache, get, skip, seen, res, st):
                 kind, mean = classify(I[v0:v1, u0:u1][mk])
                 if kind is None: st['ambiguous'] += 1; continue
                 if kind == 't':
-                    if H0 > 18 or ar >= 1500: st['cannot'] += 1; continue
-                    if w == 1: st['agree'] += 1; continue
+                    if H0 > 18 or ar >= 1500:
+                        if not every: st['cannot'] += 1; continue
+                        kind = 'R'
+                    elif w == 1 and not every: st['agree'] += 1; continue
                 else:
-                    if w == -1: st['agree'] += 1; continue
+                    if w == -1 and not every: st['agree'] += 1; continue
                 res[id_] = kind
                 st['fix_' + kind] += 1
                 st.setdefault('rows', []).append((id_, kind, round(bx), round(bz), round(ar), H0, b.get('rc'), w, [round(float(x), 2) for x in mean]))
@@ -148,7 +150,7 @@ def run_centre(cx, cz, rad, cache, get, skip, seen, res, st):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--pins'); ap.add_argument('--radius', type=float, default=250); ap.add_argument('--min-r', type=float, default=0); ap.add_argument('--max-r', type=float, default=1e9)
-    ap.add_argument('--centre', nargs=3, type=float, action='append', default=[]); ap.add_argument('--out', required=True); ap.add_argument('--cache', default=os.path.expanduser('~/.cache/palermo-drive/outskirts/est/roofs/tc'))
+    ap.add_argument('--centre', nargs=3, type=float, action='append', default=[]); ap.add_argument('--out', required=True); ap.add_argument('--all', action='store_true'); ap.add_argument('--cache', default=os.path.expanduser('~/.cache/palermo-drive/outskirts/est/roofs/tc'))
     a = ap.parse_args(); os.makedirs(a.cache, exist_ok=True)
     cs = [(c[0], c[1], c[2]) for c in a.centre]
     if a.pins:
@@ -156,7 +158,7 @@ def main():
             if a.min_r < math.hypot(x, z) <= a.max_r: cs.append((x, z, a.radius))
     get = load_tiles(); skip = handled_ids(); seen = set(); res = {}; st = {k: 0 for k in ('small', 'handled', 'type', 'rs', 'checked', 'edge', 'thin', 'ambiguous', 'cannot', 'agree', 'fix_t', 'fix_f', 'fix_g')}
     for c in cs:
-        run_centre(c[0], c[1], c[2], a.cache, get, skip, seen, res, st)
+        run_centre(c[0], c[1], c[2], a.cache, get, skip, seen, res, st, a.all)
         print(f'{c[0]:.0f},{c[1]:.0f} done, {len(res)} entries', flush=True)
     rows = st.pop('rows', [])
     json.dump({'table': res, 'stats': st, 'rows': rows}, open(a.out, 'w'))

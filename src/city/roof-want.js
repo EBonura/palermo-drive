@@ -29,6 +29,6 @@ export function roofTiledAt(b, area, H0, cx, cz) {
   if ((Math.hypot(cx, cz) <= 2000 && !ROOF_RC[b.id]) || SACRED.test(b.t || '')) return 0;
   if (ROOF_FLAT.has(b.id)) return -1;   // decided from the aerial: a flat terrace or a ribbed sheet
   const zone = zoneAt(cx, cz, '', 1e9);
-  if (OLDZ.has(zone) || (ZONES[zone] && ZONES[zone].beach)) return 0;
+  if (OLDZ.has(zone) || (ZONES[zone] && ZONES[zone].beach && !ROOF_RC[b.id])) return 0;
   return roofWant(b, area, H0);
 }

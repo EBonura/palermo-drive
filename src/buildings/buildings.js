@@ -1241,10 +1241,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (!spec) { B.up = UPGRP[B.up] || B.up; if (B.nob) B.nob = UPGRP[B.nob] || B.nob; }
       if (spec && spec.win && spec.win !== 'rect' && WIN_TILES[spec.win]) { const [u, n] = WIN_TILES[spec.win](isStone, r() < 0.6 ? 'g' : 'b'); B.up = u; B.nob = n; }
       { const q = r(); B.terrLay = q < 0.16 ? LID.terrace_b : q < 0.27 ? LID.terrace_c : LID.terrace; }
-      if (S.ind) { B.terrLay = LID.roof_metal; B.pitchLay = LID.roof_metal; B.indPitch = indPitch(b); } else if (S.ruin) B.terrLay = LID.rubble; else if (Z.beach) { B.terrLay = LID.deck; B.pitchLay = LID.deck; }
+      if (S.ind) { B.terrLay = LID.roof_metal; B.pitchLay = LID.roof_metal; B.indPitch = indPitch(b); } else if (S.ruin) B.terrLay = LID.rubble; else if (Z.beach && !ROOF_RC[b.id]) { B.terrLay = LID.deck; B.pitchLay = LID.deck; }
       const flatTint = 0.88 + 0.2 * r();
       B.roofCol = new THREE.Color(flatTint, flatTint * 0.97, flatTint * 0.92);
-      if (b.rc && !S.ruin && !Z.beach && key !== 'church') { // the roof colour of the 2012-13 orthophoto (derived colour only): grey and dusty tan, not terracotta
+      if (b.rc && !S.ruin && !(Z.beach && !ROOF_RC[b.id]) && key !== 'church') { // the roof colour of the 2012-13 orthophoto (derived colour only): grey and dusty tan, not terracotta
         RC.set('#' + b.rc);
         const tint = (c0, base) => new THREE.Color(Math.min(1.8, Math.max(0.35, c0.r / base.r)), Math.min(1.8, Math.max(0.35, c0.g / base.g)), Math.min(1.8, Math.max(0.35, c0.b / base.b)));
         if (S.ind) B.roofCol = B.roofColP = tint(RC, ROOF_BASE_METAL).multiplyScalar(0.97 + 0.06 * r());   // a shed or hall keeps its metal roof sheet and takes the orthophoto colour of the roof (red, white, dark)
@@ -1254,10 +1254,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         }
       }
       // [rooftops] who gets the coppi ring roof: the palazzi and houses of the historic core (most of them), of the 19th c. town round it (about half), and the hill borgate
-      if (ROOFS && !S.church && !S.ind && !S.ruin && !Z.beach && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && TILE_KEYS.has(key)) B.tileP = tiledSplit ? 1.01 : CORE_Z.has(zone) ? 0.86 : OLDZ.has(zone) ? 0.45 : Z.town ? 0.6 : key === 'lib' ? 0.7 : key === 'fish' ? 0.3 : (key === 'low' || key === 'res') && area < 600 ? (VILLA_Z[zone] || 0) : 0;   // outside the town: Liberty villini, and the villas of the seaside and the hills (the rest of the periferie keeps its flat terraces)
-      if (ROOFS && !spec && (!B.old || B.town) && !S.church && (!S.ind || ROOF_RC[b.id]) && !S.ruin && !Z.beach && !OLDZ.has(zone) && (Math.hypot(cx, cz) > 2000 || ROOF_RC[b.id])) { const w = ROOF_FLAT.has(b.id) ? -1 : roofWant(b, area, H0); if (w) { B.rcRoof = w; B.tileP = w > 0 ? 1.01 : 0; if (S.ind) B.rcForce = true; } }   // [roof shapes] outside the old centre the roof follows the orthophoto colour and the baked roof:shape, not chance
+      if (ROOFS && !S.church && !S.ind && !S.ruin && !(Z.beach && !ROOF_RC[b.id]) && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && TILE_KEYS.has(key)) B.tileP = tiledSplit ? 1.01 : CORE_Z.has(zone) ? 0.86 : OLDZ.has(zone) ? 0.45 : Z.town ? 0.6 : key === 'lib' ? 0.7 : key === 'fish' ? 0.3 : (key === 'low' || key === 'res') && area < 600 ? (VILLA_Z[zone] || 0) : 0;   // outside the town: Liberty villini, and the villas of the seaside and the hills (the rest of the periferie keeps its flat terraces)
+      if (ROOFS && !spec && (!B.old || B.town) && !S.church && (!S.ind || ROOF_RC[b.id]) && !S.ruin && !(Z.beach && !ROOF_RC[b.id]) && !OLDZ.has(zone) && (Math.hypot(cx, cz) > 2000 || ROOF_RC[b.id])) { const w = ROOF_FLAT.has(b.id) ? -1 : roofWant(b, area, H0); if (w) { B.rcRoof = w; B.tileP = w > 0 ? 1.01 : 0; if (S.ind) B.rcForce = true; } }   // [roof shapes] outside the old centre the roof follows the orthophoto colour and the baked roof:shape, not chance
       if (ROOFS && !B.old && (S.pwf || key === 'pal' || key === 'blk' || key === 'pw') && hh(cx * 0.61 + 3.7, cz * 0.43 + 9.1) < 0.45) B.roofRail = B.pr ? B.pr[0] : S.rail;   // [rooftops] a rail on top of the parapet
-      if (ROOFS && (B.old || B.tileP) && !S.ind && !S.ruin && !Z.beach) { B.pitchLay = LID.tiles; B.roofColP = coppiTint(THREE, hh(cx * 0.83 + 1.9, cz * 0.47 + 7.7), hh(cx * 0.29, cz * 1.13)); }   // [rooftops] old-town roofs are coppi: terracotta, whatever grey the 2012-13 orthophoto gives them
+      if (ROOFS && (B.old || B.tileP) && !S.ind && !S.ruin && !(Z.beach && !ROOF_RC[b.id])) { B.pitchLay = LID.tiles; B.roofColP = coppiTint(THREE, hh(cx * 0.83 + 1.9, cz * 0.47 + 7.7), hh(cx * 0.29, cz * 1.13)); }   // [rooftops] old-town roofs are coppi: terracotta, whatever grey the 2012-13 orthophoto gives them
       let stackY;
       const ni0 = BDBG ? B.ch.m.ni + B.ch.r.ni : 0;
       for (const [flat, holes, roofY, stacked] of solids) {
