@@ -9,7 +9,10 @@ const SACRED = /church|cathedral|chapel|religious|mosque|synagogue/;
 
 // [roof shapes] +1 tiled pitched roof, -1 flat terrace, 0 undecided (the old chance rule). From the OSM roof:shape where baked (`rs`), else from the orthophoto roof colour `rc`:
 // warm and saturated is terracotta tile, grey or white or cold is a flat terrace, the weakly warm band between is left to chance. Tuned against Esri aerials, see the lane notes of 12 Dec.
+// Large halls whose roof is plainly terracotta tile on the Esri aerial: w280108954, the red-tiled depot hall east of San Lorenzo Colli station (a pitched tiled roof over 2900 m2; Mapillary 301717508136584).
+export const ROOF_TILED = new Set(['w280108954']);
 export function roofWant(b, area, H0) {
+  if (ROOF_TILED.has(b.id)) return 1;
   if (b.rs) return /^(hipped|gabled|gambrel|pyramidal|half-hipped|saltbox|skillion)/.test(b.rs) && H0 <= 18 ? 1 : b.rs === 'flat' ? -1 : 0;
   if (!b.rc) return 0;
   const n = parseInt(b.rc, 16), R = (n >> 16 & 255) / 255, G = (n >> 8 & 255) / 255, Bl = (n & 255) / 255, mx = Math.max(R, G, Bl), mn = Math.min(R, G, Bl), d = mx - mn, s = mx ? d / mx : 0;
