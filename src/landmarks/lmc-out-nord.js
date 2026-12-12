@@ -5,18 +5,17 @@
 //     the apse (plain plaster here), the door leaves, the interior; the heights are read from the photo and the OSM height (11.8 m).
 //   Stazione di Tommaso Natale (w285440179): "Stazione Tommaso Natale - 2021 01.jpg", "Palermo - stazione di Tommaso Natale - 02.jpg" (yellow plaster, pink string courses and pink arched
 //     hoods over the doors and the green shuttered windows, a pink eaves band). The lettering on the band is not drawn. Not seen: the platform side and the roof.
-//   Torre 1 and torre 2 of Sferracavallo (w699195096, w699195095, 13 storeys, 42 m): Mapillary 219466336349714 (cream plaster, window ribbons, a glazed stair strip on one face, a crown). Only that one
-//     view exists: the other faces and the arched window of the left-hand tower's top are not drawn.
+//   Torre 1 and torre 2 of Sferracavallo (w699195096, w699195095): no model (a lattice of window ribbons read worse than the generic tower); they only take the cream plaster of Mapillary 219466336349714
+//     through src/buildings/out-nord-specs.js.
 //   Monument to Santi Cosma e Damiano on the little harbour of Sferracavallo (OSM node monument at -7505.6, -9213.1): "San cosma e san Damiano a Sferracavallo 2012.jpg", "Sferracavallo (8).jpg",
 //     "Sferracavallo (40284431924).jpg": a white notched stele with rust coloured steel beams and a lamp bracket, the two bronze saints standing before it, on a stone base inside an iron railing.
 //     Not seen: the back of the stele and its inscriptions.
 import * as THREE from 'three';
+import '../buildings/out-nord-specs.js';   // (colours read off street photos, added to PHOTO_COL)
 import { PI, bx, box, cyl, sphere, panel, extrude, prism, gable, begin, end, defMat, frame, groundY, initShared, pairsOf, obb, noiseDots, streaks, RNG, rail, pyramid } from './lmc-kit.js';
 
 const FP_CHURCH = [[-6438.3, -8088.0], [-6423.6, -8101.9], [-6419.3, -8102.8], [-6416.8, -8100.2], [-6416.8, -8097.4], [-6418.4, -8094.0], [-6431.8, -8080.7]];
 const FP_STATION = [[-6409.6, -8238.8], [-6398.8, -8227.6], [-6399.6, -8226.9], [-6405.2, -8221.9], [-6415.8, -8232.8]];
-const FP_TORRE1 = [[-7114.6, -8736.4], [-7114.5, -8734.5], [-7116.7, -8734.3], [-7116.7, -8732.0], [-7118.8, -8731.8], [-7118.6, -8723.7], [-7116.6, -8723.6], [-7116.5, -8721.3], [-7114.4, -8721.3], [-7114.3, -8719.6], [-7106.0, -8719.8], [-7106.0, -8721.7], [-7104.5, -8722.0], [-7104.6, -8724.4], [-7102.5, -8724.4], [-7102.8, -8732.4], [-7104.3, -8732.3], [-7104.4, -8734.8], [-7106.3, -8734.8], [-7106.5, -8736.5]];
-const FP_TORRE2 = [[-7091.6, -8716.7], [-7090.2, -8715.2], [-7091.9, -8713.6], [-7090.2, -8711.9], [-7091.6, -8710.6], [-7085.5, -8704.7], [-7084.1, -8706.1], [-7082.3, -8704.6], [-7080.8, -8706.0], [-7079.8, -8704.9], [-7073.6, -8711.2], [-7075.1, -8712.6], [-7073.8, -8714.1], [-7075.5, -8715.4], [-7073.9, -8717.0], [-7079.8, -8722.5], [-7080.9, -8721.4], [-7082.7, -8722.7], [-7083.9, -8721.3], [-7085.7, -8722.9]];
 const MON = [-7505.6, -9213.1];
 
 const gOf = (P) => { let lo = 1e9, s = 0; for (const p of P) { const y = groundY(p[0], p[1]); lo = Math.min(lo, y); s += y; } return { lo, avg: s / P.length }; };
@@ -26,55 +25,99 @@ function mats() {
   if (MATS) return; MATS = true; initShared();
   const grain = (g, w, h, n, seed, a = 0.07) => { const r = RNG(seed); for (let i = 0; i < n; i++) { g.fillStyle = r() < 0.5 ? `rgba(70,50,25,${a})` : `rgba(255,250,235,${a})`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
   // ---- the church of Tommaso Natale ----
-  defMat('onSand', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#d6b878'; g.fillRect(0, 0, w, h); grain(g, w, h, 500, 9801); });
-  // the front of the nave, 6.8 m x 8.8 m on a 256 x 330 canvas (37.6 px a metre)
-  defMat('onChFront', 256, 330, [6.8, 8.8], (g, w, h) => {
-    const k = w / 6.8, Y = (m) => h - m * k, X = (m) => m * k;
-    g.fillStyle = '#d6b878'; g.fillRect(0, 0, w, h); grain(g, w, h, 900, 9802);
-    const cream = '#ecdcae', shade = 'rgba(80,55,25,0.28)';
-    g.fillStyle = '#b79a62'; g.fillRect(0, Y(0.7), w, 0.7 * k);                                 // plinth
-    for (const x of [0.15, 1.55, 4.65, 6.05]) { g.fillStyle = cream; g.fillRect(X(x), Y(7.6), 0.6 * k, 6.9 * k); g.fillStyle = shade; g.fillRect(X(x + 0.6), Y(7.6), 2, 6.9 * k); }   // four pilasters
-    g.fillStyle = cream; g.fillRect(0, Y(8.8), w, 1.2 * k); g.fillStyle = shade; g.fillRect(0, Y(7.6), w, 2); g.fillRect(0, Y(8.3), w, 2);   // entablature
-    const arch = (cx, y0, wd, hh, fill) => { g.beginPath(); g.moveTo(X(cx - wd / 2), Y(y0)); g.lineTo(X(cx - wd / 2), Y(y0 + hh - wd / 2)); g.arc(X(cx), Y(y0 + hh - wd / 2), wd / 2 * k, PI, 0); g.lineTo(X(cx + wd / 2), Y(y0)); g.closePath(); g.fillStyle = fill; g.fill(); };
-    arch(3.4, 0.7, 2.0, 3.6, cream); arch(3.4, 0.7, 1.5, 3.2, '#3d3a2c');                          // the door, its surround and the dark leaves
-    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(X(3.4) - 1, Y(3.4), 2, 2.7 * k);
-    for (const x of [0.9, 5.9]) { arch(x, 1.3, 0.95, 2.1, cream); arch(x, 1.4, 0.6, 1.8, '#c9c3b4'); g.fillStyle = '#efece2'; g.fillRect(X(x) - 3, Y(2.5), 6, 1.1 * k); }   // the two niches with a white statue
-    g.fillStyle = cream; g.beginPath(); g.arc(X(3.4), Y(5.1), 1.7 * k, PI, 0); g.lineTo(X(5.1), Y(5.1)); g.lineTo(X(1.7), Y(5.1)); g.fill(); g.fillRect(X(1.7), Y(5.1), 3.4 * k, 0.25 * k);
-    g.fillStyle = '#2f3438'; g.beginPath(); g.arc(X(3.4), Y(5.2), 1.42 * k, PI, 0); g.fill(); g.fillRect(X(1.98), Y(5.25), 2.84 * k, 0.12 * k);   // the semicircular window
-    g.strokeStyle = 'rgba(220,225,230,0.55)'; g.lineWidth = 2; for (let a = 1; a < 6; a++) { g.beginPath(); g.moveTo(X(3.4), Y(5.2)); g.lineTo(X(3.4 + Math.cos(PI * a / 6) * 1.42), Y(5.2 + Math.sin(PI * a / 6) * 1.42)); g.stroke(); }
-    streaks(g, w, h, 18, 9803, 0.1, 80);
+  defMat('onSand', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#e0c68e'; g.fillRect(0, 0, w, h); grain(g, w, h, 500, 9801); });
+  defMat('onCream', 64, 64, [3, 3], (g, w, h) => { g.fillStyle = '#efdcae'; g.fillRect(0, 0, w, h); grain(g, w, h, 150, 9804, 0.05); });
+  const SAND = '#e0c68e', CREAM = '#efdcae', SHADE = 'rgba(80,55,25,0.3)';
+  const archP = (g, X, Y, k, cx, y0, wd, hh, fill) => { g.beginPath(); g.moveTo(X(cx - wd / 2), Y(y0)); g.lineTo(X(cx - wd / 2), Y(y0 + hh - wd / 2)); g.arc(X(cx), Y(y0 + hh - wd / 2), wd / 2 * k, PI, 0); g.lineTo(X(cx + wd / 2), Y(y0)); g.closePath(); g.fillStyle = fill; g.fill(); };
+  // the lower storey of the front, 9.8 m x 5.0 m: six pilasters, a strong entablature, the door in its surround, two niches with a white statue
+  defMat('onChLow', 512, 262, [9.8, 5.0], (g, w, h) => {
+    const k = w / 9.8, Y = (m) => h - m * k, X = (u) => u * k;
+    g.fillStyle = SAND; g.fillRect(0, 0, w, h); grain(g, w, h, 1400, 9802);
+    g.fillStyle = 'rgba(90,65,30,0.10)'; for (let m = 0.5; m < 4.0; m += 0.42) g.fillRect(0, Y(m), w, 1);   // faint ashlar courses
+    g.fillStyle = '#c9ad74'; g.fillRect(0, Y(0.6), w, 0.6 * k);                                                // plinth
+    for (const u of [0.25, 2.6, 3.8, 6.0, 7.2, 9.55]) { g.fillStyle = CREAM; g.fillRect(X(u - 0.25), Y(3.9), 0.5 * k, 3.3 * k); g.fillStyle = SHADE; g.fillRect(X(u + 0.25), Y(3.9), 2, 3.3 * k); g.fillStyle = '#d9c28e'; g.fillRect(X(u - 0.33), Y(3.95), 0.66 * k, 0.16 * k); }
+    // entablature: architrave, frieze and a deep cornice
+    g.fillStyle = CREAM; g.fillRect(0, Y(4.2), w, 0.3 * k); g.fillStyle = SAND; g.fillRect(0, Y(4.55), w, 0.35 * k); g.fillStyle = '#f2e3b8'; g.fillRect(0, Y(5.0), w, 0.45 * k);
+    g.fillStyle = 'rgba(60,40,15,0.55)'; g.fillRect(0, Y(4.55) - 3, w, 4); g.fillStyle = SHADE; g.fillRect(0, Y(4.2), w, 2);
+    // the door: a plain surround with a lintel, dark bronze leaves
+    g.fillStyle = CREAM; g.fillRect(X(4.9 - 0.8), Y(3.0), 1.6 * k, 2.4 * k); g.fillRect(X(4.9 - 1.0), Y(3.25), 2.0 * k, 0.28 * k);
+    g.fillStyle = '#394038'; g.fillRect(X(4.9 - 0.58), Y(2.85), 1.16 * k, 2.25 * k); g.fillStyle = 'rgba(150,170,120,0.25)'; g.fillRect(X(4.9 - 0.45), Y(2.6), 0.9 * k, 0.12 * k); g.fillRect(X(4.9 - 0.45), Y(1.6), 0.9 * k, 0.12 * k);
+    g.fillStyle = '#2b2b2b'; for (const u of [3.95, 5.85]) g.fillRect(X(u) - 3, Y(2.1), 6, 0.5 * k);                  // the two lamps on brackets
+    for (const u of [1.43, 8.37]) { archP(g, X, Y, k, u, 0.9, 1.0, 1.9, CREAM); archP(g, X, Y, k, u, 0.95, 0.72, 1.72, '#cfc8b6'); g.fillStyle = '#f1eee4'; g.fillRect(X(u) - 4, Y(2.2), 8, 1.1 * k); g.beginPath(); g.arc(X(u), Y(2.3), 5, 0, 7); g.fill(); }   // the niches
+    streaks(g, w, h, 20, 9803, 0.09, 90);
   });
-  defMat('onChClock', 128, 64, [1, 1], (g, w, h) => {
-    g.fillStyle = '#d6b878'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#f2efe4'; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fill(); g.strokeStyle = '#3a3530'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.stroke();
-    g.lineWidth = 2.5; g.beginPath(); g.moveTo(32, 32); g.lineTo(32, 14); g.moveTo(32, 32); g.lineTo(44, 38); g.stroke();
-    g.fillStyle = '#ecdcae'; g.fillRect(70, 12, 40, 52); g.fillStyle = '#2d2a24'; g.beginPath(); g.moveTo(76, 64); g.lineTo(76, 30); g.arc(90, 30, 14, PI, 0); g.lineTo(104, 64); g.fill();   // the belfry opening
+  // the upper tier, 5.0 m x 2.1 m: a plain wall with the big segmental window under the pediment
+  defMat('onChUp', 256, 108, [5.0, 2.1], (g, w, h) => {
+    const k = w / 5.0, Y = (m) => h - m * k, X = (u) => u * k;
+    g.fillStyle = SAND; g.fillRect(0, 0, w, h); grain(g, w, h, 500, 9814);
+    g.fillStyle = 'rgba(90,65,30,0.10)'; for (let m = 0.2; m < 2.1; m += 0.42) g.fillRect(0, Y(m), w, 1);
+    g.fillStyle = CREAM; g.fillRect(0, Y(0.28), w, 0.1 * k);
+    const lun = (rx, ry, fill) => { g.beginPath(); g.ellipse(X(2.5), Y(0.38), rx * k, ry * k, 0, PI, 0); g.closePath(); g.fillStyle = fill; g.fill(); };
+    lun(1.46, 1.2, CREAM); lun(1.26, 1.0, '#2f393b');
+    g.strokeStyle = 'rgba(200,210,205,0.4)'; g.lineWidth = 1.5; for (let a = 1; a < 8; a++) { g.beginPath(); g.moveTo(X(2.5), Y(0.38)); g.lineTo(X(2.5 + Math.cos(PI * a / 8) * 1.26), Y(0.38 + Math.sin(PI * a / 8) * 1.0)); g.stroke(); }
+    g.beginPath(); g.ellipse(X(2.5), Y(0.38), 0.7 * k, 0.55 * k, 0, PI, 0); g.stroke();
+    streaks(g, w, h, 8, 9815, 0.08, 40);
   });
-  defMat('onCream', 64, 64, [3, 3], (g, w, h) => { g.fillStyle = '#ecdcae'; g.fillRect(0, 0, w, h); grain(g, w, h, 150, 9804, 0.05); });
-  // ---- the station ----
-  const pink = '#cf8f95', yel = '#e6cb86';
-  const hood = (g, cx, y0, wd, ht, W, H) => { g.fillStyle = pink; g.beginPath(); g.moveTo(cx - wd / 2 - 7, y0); g.lineTo(cx - wd / 2 - 7, y0 - ht + wd / 2); g.arc(cx, y0 - ht + wd / 2, wd / 2 + 7, PI, 0); g.lineTo(cx + wd / 2 + 7, y0); g.closePath(); g.fill(); };
-  // ground floor: a tall arched white metal door every 3.6 m under a pink hood
-  defMat('onStG', 128, 128, [3.6, 4.4], (g, w, h) => {
-    g.fillStyle = yel; g.fillRect(0, 0, w, h); grain(g, w, h, 300, 9805);
-    hood(g, 64, h, 34, 82, w, h); g.fillStyle = '#e9e8e2'; g.beginPath(); g.moveTo(47, h); g.lineTo(47, h - 66); g.arc(64, h - 66, 17, PI, 0); g.lineTo(81, h); g.fill();
-    g.fillStyle = 'rgba(80,70,60,0.35)'; g.fillRect(63, h - 83, 2, 83); g.fillStyle = pink; g.fillRect(0, 0, w, 7);
+  // the little tower on the left: the clock on its lower stage, a belfry opening above, a flat cap (1.9 m x 2.9 m)
+  defMat('onChTow', 96, 146, [1.9, 2.9], (g, w, h) => {
+    const k = w / 1.9, Y = (m) => h - m * k, X = (u) => u * k;
+    g.fillStyle = SAND; g.fillRect(0, 0, w, h); grain(g, w, h, 160, 9816);
+    g.fillStyle = CREAM; g.fillRect(0, Y(1.5), w, 0.14 * k); g.fillRect(0, Y(2.9), w, 0.2 * k); g.fillRect(0, 0, 0.12 * k, h);
+    g.fillStyle = '#f2efe4'; g.beginPath(); g.arc(X(0.95), Y(0.78), 0.4 * k, 0, 7); g.fill(); g.strokeStyle = '#3a3530'; g.lineWidth = 2; g.stroke();
+    g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(0.95), Y(0.78)); g.lineTo(X(0.95), Y(1.08)); g.moveTo(X(0.95), Y(0.78)); g.lineTo(X(1.2), Y(0.66)); g.stroke();
+    archP(g, X, Y, k, 0.95, 1.7, 0.75, 1.0, '#2d2a24'); g.fillStyle = '#6b5a3c'; g.beginPath(); g.arc(X(0.95), Y(2.0), 0.14 * k, 0, 7); g.fill();
   });
-  // first floor: a window with green shutters under a pink arched hood
-  defMat('onStU', 128, 128, [3.6, 4.4], (g, w, h) => {
-    g.fillStyle = yel; g.fillRect(0, 0, w, h); grain(g, w, h, 300, 9806);
-    hood(g, 64, 96, 28, 64, w, h); g.fillStyle = '#2f6a44'; g.beginPath(); g.moveTo(50, 96); g.lineTo(50, 50); g.arc(64, 50, 14, PI, 0); g.lineTo(78, 96); g.fill();
-    g.fillStyle = 'rgba(0,0,0,0.35)'; for (let y = 54; y < 96; y += 5) g.fillRect(50, y, 28, 1); g.fillRect(63, 36, 2, 60);
-    g.fillStyle = pink; g.fillRect(0, h - 7, w, 7); g.fillStyle = '#e9e8e2'; g.fillRect(0, 0, w, 2);
-  });
+  // ---- the station: pale yellow plaster, pink brick hoods, quoins and eaves, grey doors on the ground floor, green shuttered windows above, the blue lettering between the floors ----
+  const yel = '#ebd79e', pink = '#d69a9b', pinkD = '#b97a7e', grn = '#2e6b4a';
+  defMat('onStPlain', 64, 64, [3, 3], (g, w, h) => { g.fillStyle = yel; g.fillRect(0, 0, w, h); grain(g, w, h, 120, 9805, 0.05); });
   defMat('onPink', 32, 32, [2, 2], (g, w, h) => { g.fillStyle = pink; g.fillRect(0, 0, w, h); grain(g, w, h, 40, 9807, 0.06); });
-  // ---- the towers of Sferracavallo: cream plaster, a window ribbon and a balcony slab on every storey (one tile is a bay of 4 m, a storey of 3.2 m) ----
-  defMat('onTower', 128, 128, [4, 3.2], (g, w, h) => {
-    g.fillStyle = '#ddd2a3'; g.fillRect(0, 0, w, h); grain(g, w, h, 500, 9808, 0.06);
-    g.fillStyle = '#c9bd8d'; g.fillRect(0, h - 10, w, 10); g.fillStyle = 'rgba(60,50,30,0.3)'; g.fillRect(0, h - 10, w, 2);   // the balcony slab edge
-    for (const x of [18, 78]) { g.fillStyle = '#4b5258'; g.fillRect(x, 22, 32, 62); g.fillStyle = 'rgba(190,210,225,0.22)'; g.fillRect(x + 3, 25, 12, 56); g.fillStyle = 'rgba(20,20,20,0.5)'; g.fillRect(x + 15, 22, 2, 62); g.fillStyle = '#3a3a3a'; g.fillRect(x - 2, 84, 36, 3); }
-  });
-  defMat('onTowerTop', 64, 64, [3, 3], (g, w, h) => { g.fillStyle = '#efe9d4'; g.fillRect(0, 0, w, h); grain(g, w, h, 100, 9809, 0.05); });
+  // a segmental hood of pink bricks: springing at y, outer half span s, rise r (outer), thickness t, lines every voussoir
+  const hood = (g, Y, X, k, cx, ys, s, r, t) => {
+    const R = (s * s + r * r) / (2 * r), cy = Y(ys + r - R), a = Math.asin(s / R);
+    g.fillStyle = pink; g.beginPath(); g.arc(X(cx), cy, R * k, -PI / 2 - a, -PI / 2 + a); g.arc(X(cx), cy, (R - t) * k, -PI / 2 + a, -PI / 2 - a, true); g.closePath(); g.fill();
+    g.strokeStyle = pinkD; g.lineWidth = 1; for (let i = -4; i <= 4; i++) { const an = -PI / 2 + i * a / 4.4; g.beginPath(); g.moveTo(X(cx) + Math.cos(an) * R * k, cy + Math.sin(an) * R * k); g.lineTo(X(cx) + Math.cos(an) * (R - t) * k, cy + Math.sin(an) * (R - t) * k); g.stroke(); }
+  };
+  const quoins = (g, Y, X, k, u0, u1, y0, y1) => { let i = 0; for (let m = y0; m < y1; m += 0.42, i++) { const wd = i % 2 ? 0.3 : 0.5; g.fillStyle = pink; g.fillRect(u0 < 5 ? X(u0) : X(u1 - wd), Y(Math.min(m + 0.4, y1)), wd * k, 0.4 * k); g.fillStyle = pinkD; g.fillRect(u0 < 5 ? X(u0) : X(u1 - wd), Y(m), wd * k, 1); } };
+  const PITCH = 3.85, CX = (i) => 1.925 + PITCH * i;
+  // ground floor and the wing, 15.4 m x 5.0 m (40 px a metre); flip draws it from the other end, for the platform side
+  const stGround = (flip, letters) => (g, w, h) => {
+    if (flip) { g.translate(w, 0); g.scale(-1, 1); }
+    const k = w / 15.4, Y = (m) => h - m * k, X = (u) => u * k;
+    g.fillStyle = yel; g.fillRect(0, 0, w, h); grain(g, w, h, 900, 9817);
+    g.fillStyle = pink; g.fillRect(0, Y(0.4), w, 0.4 * k);                                       // low plinth
+    g.fillRect(0, Y(4.3), w, 0.38 * k); g.fillStyle = pinkD; g.fillRect(0, Y(4.3), w, 1);        // the string course
+    g.fillStyle = pink; g.fillRect(0, Y(5.05), w, 0.1 * k);                                        // the thin line above the lettering
+    for (let i = 0; i < 4; i++) {
+      const c = CX(i);
+      if (i === 0) { hood(g, Y, X, k, c, 2.5, 0.95, 0.5, 0.38); g.fillStyle = grn; g.beginPath(); g.moveTo(X(c - 0.45), Y(0.4)); g.lineTo(X(c - 0.45), Y(2.1)); g.arc(X(c), Y(2.1), 0.45 * k, PI, 0); g.lineTo(X(c + 0.45), Y(0.4)); g.fill(); }
+      else { hood(g, Y, X, k, c, 2.65, 1.25, 0.5, 0.38); g.fillStyle = '#c9ced0'; g.fillRect(X(c - 0.65), Y(2.65), 1.3 * k, 2.25 * k); g.fillStyle = 'rgba(60,70,75,0.5)'; g.fillRect(X(c) - 1, Y(2.65), 2, 2.25 * k); g.fillRect(X(c - 0.65), Y(2.65), 1, 2.25 * k); g.fillRect(X(c + 0.65) - 1, Y(2.65), 1, 2.25 * k); }
+    }
+    quoins(g, Y, X, k, 0, 0.5, 0.4, 5.0); quoins(g, Y, X, k, 14.9, 15.4, 0.4, 5.0);
+    if (letters && !flip) {
+      const cx = 5.78 * k; g.fillStyle = '#1f4f9c'; g.font = `bold ${Math.round(0.5 * k)}px Arial, Helvetica, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('Tommaso Natale', cx, Y(4.5));
+      g.fillStyle = '#2d8f8a'; const fx = X(8.55), fy = Y(4.45); g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + 0.55 * k, fy - 0.0 * k); g.lineTo(fx + 0.72 * k, fy - 0.42 * k); g.lineTo(fx + 0.3 * k, fy - 0.42 * k); g.lineTo(fx + 0.25 * k, fy - 0.3 * k); g.lineTo(fx + 0.6 * k, fy - 0.3 * k); g.lineTo(fx + 0.62 * k, fy - 0.2 * k); g.lineTo(fx + 0.15 * k, fy - 0.2 * k); g.closePath(); g.fill();
+    }
+    streaks(g, w, h, 14, 9818, 0.08, 70);
+  };
+  // the upper floor of the three-bay block, 11.55 m x 3.1 m: three green shuttered windows under pink hoods, the pink eaves
+  const stUpper = (flip) => (g, w, h) => {
+    if (flip) { g.translate(w, 0); g.scale(-1, 1); }
+    const k = w / 11.55, Y = (m) => h - m * k, X = (u) => u * k;
+    g.fillStyle = yel; g.fillRect(0, 0, w, h); grain(g, w, h, 500, 9819);
+    for (let i = 0; i < 3; i++) {
+      const c = CX(i); hood(g, Y, X, k, c, 1.75, 0.95, 0.5, 0.38);
+      g.fillStyle = '#d8d4c8'; g.fillRect(X(c - 0.52), Y(0.4), 1.04 * k, 0.1 * k);                 // sill
+      g.fillStyle = grn; g.fillRect(X(c - 0.42), Y(1.8), 0.84 * k, 1.4 * k); g.fillStyle = 'rgba(0,0,0,0.3)'; for (let m = 0.5; m < 1.75; m += 0.11) g.fillRect(X(c - 0.42), Y(m), 0.84 * k, 1);
+      g.fillStyle = '#2b2d2c'; g.fillRect(X(c - 0.42), Y(0.5), 0.84 * k, 0.1 * k);
+    }
+    g.fillStyle = pink; g.fillRect(0, Y(3.1), w, 0.55 * k); g.fillStyle = pinkD; g.fillRect(0, Y(2.55), w, 2);   // the eaves band
+    quoins(g, Y, X, k, 0, 0.5, 0, 2.5); quoins(g, Y, X, k, 11.05, 11.55, 0, 2.5);
+    streaks(g, w, h, 10, 9820, 0.08, 50);
+  };
+  defMat('onStG', 616, 200, [15.4, 5.0], stGround(false, true));
+  defMat('onStGf', 616, 200, [15.4, 5.0], stGround(true, false));
+  defMat('onStU', 462, 124, [11.55, 3.1], stUpper(false));
+  defMat('onStUf', 462, 124, [11.55, 3.1], stUpper(true));
   // ---- the monument of Santi Cosma e Damiano ----
   defMat('onStele', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#e8e4d8'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 300, 2, 9810, ['rgba(110,100,85,0.12)', 'rgba(255,255,250,0.15)']); streaks(g, w, h, 8, 9811, 0.08, 50); });
   defMat('onRust', 64, 64, [2, 2], (g, w, h) => { g.fillStyle = '#7e4a34'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 200, 2, 9812, ['rgba(40,20,10,0.25)', 'rgba(170,100,60,0.2)']); });
@@ -86,32 +129,28 @@ function mats() {
 // ---------------------------------------------------------------------------------------------
 function buildChurch() {
   mats();
-  const P = FP_CHURCH, g = gOf(P), y0 = g.lo - 0.4, yE = g.avg + 8.8, ob = obb(P);
+  const P = FP_CHURCH, g = gOf(P), y0 = g.lo - 0.4, base = g.avg;
   begin(g.lo);
-  prism('onSand', P, y0, yE);
-  // the front wall: edge P6 -> P0 (9.8 m), outward normal towards the piazza
-  const a = P[6], b = P[0], ex = b[0] - a[0], ez = b[1] - a[1], L = Math.hypot(ex, ez), nx = -0.747, nz = 0.665;
-  const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, F = frame(mx, g.avg, mz, nx, nz), half = L / 2;
-  const xN0 = -1.9, xN1 = half;                                                              // the nave's front, right of the tower
-  panel('onChFront', xN1 - xN0, 8.8, { M: F, p: [(xN0 + xN1) / 2, 0, 0.03], uvk: [1, 1] });
-  // the pediment and the roof of the nave, the ridge along the church
-  const cx = ob.cx, cz = ob.cz, Mr = frame(cx, yE, cz, nx, nz), wN = 7.2;
-  gable('tile', 'onSand', Mr, wN + 1.2, ob.w - 0.4, 0, 2.6, { ov: 0.35, wc: '#ffffff' });
-  // cornice along the raking edges of the front pediment and the eaves
-  for (const sg of [-1, 1]) { const run = (wN + 1.2) / 2 + 0.35, rise = 2.6, len = Math.hypot(run, rise), ang = Math.atan2(rise, run); box('onCream', len, 0.3, 0.5, { M: Mr, p: [sg * run / 2, 1.3, ob.w / 2 - 0.1], rz: -sg * ang, noao: true }); }
-  bx('onCream', F, -half - 0.1, half + 0.1, 8.55, 8.95, -0.1, 0.5, { noao: true });
-  // the tower, left of the front: a plain shaft with a clock under a belfry, a small pyramid roof and a cross
-  const tw0 = -half, tw1 = xN0 - 0.05, tcx = (tw0 + tw1) / 2, tH = 15.8;
-  bx('onSand', F, tw0, tw1, 8.7, tH, -3.1, 0.02);
-  bx('onCream', F, tw0 - 0.1, tw1 + 0.1, tH - 0.4, tH + 0.2, -3.2, 0.12, { noao: true });
-  panel('onChClock', 1.8, 1.8, { M: F, p: [tcx, 10.6, 0.06], uvk: [0.5, 1], uvo: [0, 0] });
-  panel('onChClock', 1.5, 2.4, { M: F, p: [tcx, 12.5, 0.06], uvk: [0.31, 0.8], uvo: [0.55, 0.1] });
-  pyramid('tile', tw1 - tw0 + 0.2, 3.3, 1.6, { M: F, p: [tcx, tH + 0.2, -1.55] });
-  bx('onCream', F, tcx - 0.05, tcx + 0.05, tH + 1.7, tH + 2.9, -1.6, -1.5, { noao: true }); bx('onCream', F, tcx - 0.4, tcx + 0.4, tH + 2.3, tH + 2.4, -1.6, -1.5, { noao: true });
-  // the cross on the pediment
-  bx('onCream', Mr, -0.06, 0.06, 2.6 + 0.0, 3.9, ob.w / 2 - 0.2, ob.w / 2 - 0.1, { noao: true }); bx('onCream', Mr, -0.4, 0.4, 3.3, 3.4, ob.w / 2 - 0.2, ob.w / 2 - 0.1, { noao: true });
+  // the front edge P6 -> P0 (9.8 m), the outward normal towards the piazza; frame F: x to the right of a viewer in the piazza, z outwards, y up from the average ground
+  const a = P[6], b = P[0], nx = -0.747, nz = 0.665, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, F = frame(mx, base, mz, nx, nz), half = 4.9, L = 19;
+  prism('onSand', P, y0, base + 5.0);                                                            // the lower body, up to the cornice of the front
+  panel('onChLow', 9.8, 5.0, { M: F, p: [0, 0, 0.03], uvk: [1, 1] });                            // the front, lower storey: six pilasters, the entablature, the door
+  bx('onCream', F, -half - 0.05, half + 0.05, 4.72, 5.05, 0, 0.3, { noao: true });             // the cornice stands out
+  // the upper tier, narrower (5 m), with the big window under the pediment
+  bx('onSand', F, -2.5, 2.5, 5.0, 7.1, -L, 0);
+  panel('onChUp', 5.0, 2.1, { M: F, p: [0, 5.0, 0.03], uvk: [1, 1] });
+  const Mr = frame(mx - nx * L / 2, base + 7.1, mz - nz * L / 2, nx, nz), rise = 1.0;
+  gable('tile', 'onSand', Mr, 5.0, L, 0, rise, { ov: 0.35, wc: '#e6d0a0' });
+  for (const sg of [-1, 1]) { const run = 2.5 + 0.35, len = Math.hypot(run, rise), ang = Math.atan2(rise, run); box('onCream', len, 0.26, 0.4, { M: Mr, p: [sg * run / 2, rise / 2, L / 2 + 0.1], rz: -sg * ang, noao: true }); }
+  bx('onCream', Mr, -2.9, 2.9, -0.12, 0.14, L / 2 - 0.05, L / 2 + 0.45, { noao: true });       // the horizontal cornice of the pediment
+  bx('onCream', Mr, -0.28, 0.28, rise, rise + 0.5, L / 2 - 0.2, L / 2 + 0.05, { noao: true });  // the block under the cross
+  bx('onCream', Mr, -0.05, 0.05, rise + 0.5, rise + 1.7, L / 2 - 0.15, L / 2 - 0.05, { noao: true }); bx('onCream', Mr, -0.4, 0.4, rise + 1.2, rise + 1.3, L / 2 - 0.15, L / 2 - 0.05, { noao: true });
+  // the small tower on the left: its top is hardly above the pediment's base, the clock on its lower stage
+  bx('onSand', F, -4.6, -2.5, 5.0, 7.9, -1.9, 0);
+  panel('onChTow', 1.9, 2.9, { M: F, p: [-3.55, 5.0, 0.03], uvk: [1, 1] }); bx('onCream', F, -4.7, -2.4, 7.9, 8.1, -2.0, 0.1, { noao: true });
+  rail(F, 9.2, 1.2, { p: [0, 0, 1.3] });                                                          // the iron railing in front
   const o = end('Chiesa di San Giovanni Battista (Tommaso Natale)');
-  o.userData.solids = [[P.flat(), null, yE + 2.6]];
+  o.userData.solids = [[P.flat(), null, base + 8.2]];
   return o;
 }
 
@@ -120,39 +159,26 @@ function buildChurch() {
 // ---------------------------------------------------------------------------------------------
 function buildStation() {
   mats();
-  const P = FP_STATION, g = gOf(P), y0 = g.lo - 0.4, yM = g.avg + 4.4, yE = g.avg + 8.8, ob = obb(P);
+  const P = FP_STATION, g = gOf(P), y0 = g.lo - 0.4, base = g.avg;
   begin(g.lo);
-  prism('onStG', P, y0, yM, { uvo: [0, -g.avg / 4.4] });   // (the tile starts at the foot of each floor)
-  prism('onStU', P, yM, yE, { uvo: [0, -yM / 4.4] });
-  // pink eaves band and a shallow roof along the long axis
-  const M = frame(ob.cx, yE, ob.cz, ob.ux, ob.uz);
-  bx('onPink', M, -ob.d / 2 - 0.5, ob.d / 2 + 0.5, -0.1, 0.5, -ob.w / 2 - 0.45, ob.w / 2 + 0.45, { noao: true });
-  gable('tile', 'onStU', M, ob.d - 0.2, ob.w - 0.3, 0.4, 1.3, { ov: 0.3 });
+  // the street side is P4 -> P3 (towards the road), the platform side P1 -> P0; the three-bay upper block sits at the SW end, a one-storey wing at the NE end
+  const edge = (A, B) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]), tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L; return { L, tx, tz, nx: -tz, nz: tx, mx: (A[0] + B[0]) / 2, mz: (A[1] + B[1]) / 2 }; };
+  const s = edge(P[4], P[3]), p = edge(P[1], P[0]);
+  const S = frame(s.mx, base, s.mz, s.nx, s.nz), Q = frame(p.mx, base, p.mz, p.nx, p.nz);
+  const dep = Math.min(...[P[0], P[1]].map(q => -((q[0] - s.mx) * s.nx + (q[1] - s.mz) * s.nz))) - 0.02, half = s.L / 2, UW = 11.55, yW = 8.1;
+  prism('onStPlain', P, y0, base + 5.0);
+  const x0 = -half, x1 = -half + UW;
+  bx('onStPlain', S, x0, x1, 5.0, yW, -dep, 0);                                                   // the upper block
+  panel('onStG', s.L, 5.0, { M: S, p: [0, 0, 0.03], uvk: [1, 1] });
+  panel('onStU', UW, 3.1, { M: S, p: [(x0 + x1) / 2, 5.0, 0.03], uvk: [1, 1] });
+  panel('onStGf', p.L, 5.0, { M: Q, p: [0, 0, 0.03], uvk: [1, 1] });
+  panel('onStUf', UW, 3.1, { M: Q, p: [-(-half + UW / 2) * 1 + 0, 5.0, 0.03], uvk: [1, 1] });
+  bx('onPink', S, x0 - 0.25, x1 + 0.25, yW - 0.1, yW + 0.3, -dep - 0.25, 0.25, { noao: true });  // the eaves
+  bx('onPink', S, x1, half + 0.15, 4.8, 5.1, -dep - 0.15, 0.2, { noao: true });          // the cornice of the wing and the string at the foot of the upper block
+  const R = frame(s.mx + s.tx * (x0 + x1) / 2 - s.nx * dep / 2, base + yW + 0.3, s.mz + s.tz * (x0 + x1) / 2 - s.nz * dep / 2, s.tx, s.tz);
+  gable('tile', 'onStPlain', R, dep + 0.2, UW + 0.4, 0, 0.8, { ov: 0.1, wc: '#ebd79e' });
   const o = end('Stazione di Tommaso Natale');
-  o.userData.solids = [[P.flat(), null, yE + 1.7]];
-  return o;
-}
-
-// ---------------------------------------------------------------------------------------------
-// The two towers of Sferracavallo
-// ---------------------------------------------------------------------------------------------
-function buildTowers() {
-  mats();
-  const g1 = gOf(FP_TORRE1), g2 = gOf(FP_TORRE2);
-  begin(Math.min(g1.lo, g2.lo));
-  const sol = [];
-  for (const [P, g] of [[FP_TORRE1, g1], [FP_TORRE2, g2]]) {
-    const yT = g.avg + 41.6;   // 13 storeys of 3.2 m
-    prism('onTower', P, g.lo - 0.4, yT, { uvo: [0, -g.avg / 3.2] });
-    prism('onTowerTop', P, yT, yT + 0.9);   // the crown: a plain band
-    const ob = obb(P), M = frame(ob.cx, yT + 0.9, ob.cz, ob.ux, ob.uz);
-    prism('flat', P, yT + 0.9, yT + 1.0, { c: '#9a958c' });
-    bx('onTowerTop', M, -2.6, 2.6, 0, 2.6, -1.8, 1.8, { c: '#e6dfc9' });   // the lift and stair house
-    cyl('flat', 0.9, 0.9, 1.6, 8, { M, p: [ob.w * 0.25, 0, ob.d * 0.2], c: '#b9bbb8' });
-    sol.push([P.flat(), null, yT + 1.0]);
-  }
-  const o = end('Torri di Sferracavallo');
-  o.userData.solids = sol;
+  o.userData.solids = [[P.flat(), null, base + 9.2]];
   return o;
 }
 
@@ -185,6 +211,5 @@ function buildMonument() {
 export const OUT_NORD = [
   { name: 'Chiesa di San Giovanni Battista (Tommaso Natale)', x: -6428, z: -8091, radius: 40, skipIds: ['w87015595'], build: buildChurch },
   { name: 'Stazione di Tommaso Natale', x: -6407, z: -8230, radius: 30, skipIds: ['w285440179'], build: buildStation },
-  { name: 'Torri di Sferracavallo', x: -7098, z: -8722, radius: 50, skipIds: ['w699195095', 'w699195096'], build: buildTowers },
   { name: 'Monumento ai Santi Cosma e Damiano (Sferracavallo)', x: MON[0], z: MON[1], radius: 20, skipIds: [], build: buildMonument },
 ];
