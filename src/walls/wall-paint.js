@@ -21,8 +21,9 @@ export const LAYER = {
   t: { i: 12, pw: 4.8, ph: 3.6 },  // cast in place concrete of the tunnel cuttings and portals (src/roads/bridges.js, concreteMaterial): lifts of 1.2 m, an expansion joint every 4.8 m; its alpha is the streak mask
   v: { i: 13, pw: 4.0, ph: 3.0 },   // villa wall: a clipped hedge over a pale stone plinth (the garden walls of the villa quarters, src/walls/fence-walls.js villaWall): the top 1.5 m is the green, the rest the plinth
   u: { i: 14, pw: 4.0, ph: 3.0 },   // the same hedge on a cream plaster plinth
+  b: { i: 15, pw: 3.0, ph: 3.0 },   // the plot wall of the industrial estates (src/city/ind-zones.js, src/walls/fence-walls.js): cream precast block panels in courses, a white pilaster every 3 m with a capped top, a stained and weedy foot
 };
-export const N_LAYERS = 15;
+export const N_LAYERS = 16;
 
 // run `fn(x, y)` for the element at (x, y) of size (w, h) and for its copies across the edges of the tile, so the texture repeats without a seam
 function wrap(x, y, w, h, fn) {
@@ -271,6 +272,21 @@ const PAINT = {
     weeds(g, r, sx, sy, 14, 0.8);
     ivy(g, r, sx, sy, 2, 1.8);
     speckles(g, r, 3000, ['rgba(0,0,0,0.10)', 'rgba(70,90,40,0.12)']);
+  },
+  b(g, r, sx, sy) {   // Via Pecoraino (Mapillary 06950399, 09472690, 21803980, 17760660, 01417714): the wall of a plot is cream concrete block, laid in courses, with white pilasters every 3 m that stand a little proud and run over the top; y 0 is the top
+    g.fillStyle = '#e9e5d6'; g.fillRect(0, 0, S, S);
+    const rows = 6, rh = S / rows;
+    for (let k = 0; k < rows; k++) {   // courses: blocks of 0.5 m, each a shade of its own, joints in a darker cream
+      for (let x = -((k & 1) * 0.25) * sx; x < S; x += 0.5 * sx) { const t = r(); g.fillStyle = t < 0.5 ? 'rgba(255,252,238,0.16)' : t < 0.85 ? 'rgba(120,108,80,0.07)' : 'rgba(110,100,76,0.15)'; g.fillRect(x + 1, k * rh + 1, 0.5 * sx - 2, rh - 2); }
+      g.fillStyle = 'rgba(96,88,68,0.34)'; g.fillRect(0, k * rh, S, 2);
+      for (let x = -((k & 1) * 0.25) * sx; x < S; x += 0.5 * sx) g.fillRect(x, k * rh, 1.5, rh);
+    }
+    for (let i = 0; i < 40; i++) { const x = r() * S, len = (0.3 + r() * 1.4) * sy, w = (0.03 + r() * 0.2) * sx, a = 0.04 + r() * 0.1; wrap(x, 0, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, rgba([70, 62, 44], a)); gr.addColorStop(1, rgba([70, 62, 44], 0)); g.fillStyle = gr; g.fillRect(X, Y, w, len); }); }
+    const foot = g.createLinearGradient(0, S * 0.8, 0, S); foot.addColorStop(0, 'rgba(70,64,48,0)'); foot.addColorStop(1, 'rgba(70,64,48,0.34)'); g.fillStyle = foot; g.fillRect(0, S * 0.8, S, S * 0.2);   // dirt at the foot
+    weeds(g, r, sx, sy, 8, 0.3);
+    const pw = 0.34 * sx;   // the pilaster: white, a shadow edge on the right, a darker line where it meets the panel
+    wrap(-pw / 2, 0, pw, S, (X, Y) => { g.fillStyle = '#ffffff'; g.fillRect(X, Y, pw, S); g.fillStyle = 'rgba(90,84,66,0.38)'; g.fillRect(X + pw - 4, Y, 4, S); g.fillStyle = 'rgba(90,84,66,0.35)'; g.fillRect(X, Y, 2, S); for (let y = rh; y < S; y += rh) { g.fillStyle = 'rgba(120,112,90,0.16)'; g.fillRect(X, y, pw, 1.5); } });
+    speckles(g, r, 4000, ['rgba(0,0,0,0.09)', 'rgba(255,255,255,0.08)']);
   },
   v(g, r, sx, sy) { hedgeWall(g, r, sx, sy, 'stone'); },   // villa wall on a plinth of pale tufa and grey limestone blocks (src/walls/fence-walls.js villaWall): the top 1.5 m is clipped hedge
   u(g, r, sx, sy) { hedgeWall(g, r, sx, sy, 'plaster'); },  // the same hedge on a cream plaster plinth

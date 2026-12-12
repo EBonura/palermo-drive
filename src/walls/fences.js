@@ -48,6 +48,7 @@ const KIND = {
   m: { th: 0.3, col: ['#d8d4c6', '#cfcab8', '#e0d9c4', '#c9c6ba'] },                               // old render, grey and mossy
   v: { th: 0.4, col: ['#ffffff', '#f6f6f0', '#eef0e8', '#f8f4ea'] },   // villa wall: hedge over a stone plinth (the texture carries the colours)
   u: { th: 0.4, col: ['#ffffff', '#f8f6ee', '#f2f2ea'] },   // the same hedge on a cream plaster plinth
+  b: { th: 0.22, col: ['#ffffff', '#f6f2e6', '#fbf9f0', '#efeadb'] },   // an industrial estate's plot wall: cream block panels between white pilasters (the texture carries the colours)
   p: { th: 0.1, col: ['#8a9a86', '#b8b2a0', '#7f8c9a', '#a8654b', '#93928b', '#c9c1a8'] },       // hoarding: faded green, cream, blue-grey, rust, grey, beige
 };
 const LAYER_OF = { s: LAYER.r, q: LAYER.j, k: LAYER.c };   // kinds that borrow a texture layer
