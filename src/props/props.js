@@ -335,7 +335,7 @@ ape('ape', false); ape('apetaxi', true);
   def('bollard', mb);
   {   // the red and white post of the outskirts' kerbs (street photos of Brancaccio and Sperone): the same post as `bollard`, painted in four bands
     const rw = new MB(), R = C('#c8322c'), Wt = C('#ece8de');
-    for (let i = 0; i < 4; i++) rw.prism(0, 0, i * 0.235, (i + 1) * 0.235, 0.07, 0.07, 5, i % 2 ? R : Wt, { cap: i === 3, k0: i ? 1 : 0.75 });
+    for (let i = 0; i < 4; i++) rw.prism(0, 0, i * 0.235, (i + 1) * 0.235, 0.05, 0.05, 5, i % 2 ? R : Wt, { cap: i === 3, k0: i ? 1 : 0.75 });
     def('bollard_rw', rw);
   }
   // The Foro Italico paletti ("pedine": a post with a round head, painted in stripes or one colour; they used to be a landmark mesh): paletto0..4 striped, paletto5..10 one colour. Same profile as before, 7 sides.
@@ -2725,6 +2725,37 @@ function* generate(S, BUD) {
     stats.bollards_proc = n;
   }
 
+  // ---------- 5c. the outskirts: red and white posts along the kerb of a forecourt (street photos of Brancaccio and Sperone: a row of them wherever the ground between the kerb and a row of shutters is
+  // wide enough to park on). A kerb stretch with the asphalt on one side and a wall 4 to 12 m behind it, in a zone flagged `sub`; one 24 m stretch in three, a post every 2.4 m, at most 120 a tile. Hashes only.
+  {
+    let n = 0; const cap = 120;
+    for (const flat of S.curbs) {
+      if (n >= cap) break;
+      const p = pairs(flat); let s0 = 0, blk = -1, on = false, sx = 0, sz = 0, next = 1.6;   // the kerb is walked by length, in 24 m stretches: each is fenced or not as a whole
+      for (let i = 0; i < p.length - 1 && n < cap; i++) {
+        const A = p[i], B = p[i + 1], L = hyp2(B[0] - A[0], B[1] - A[1]); if (L < 0.05) continue;
+        const ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L;
+        for (; next < s0 + L && n < cap; next += 2.4) {
+          const t = next - s0, x0 = A[0] + ux * t, z0 = A[1] + uz * t, bi = Math.floor(next / 24);
+          if (bi !== blk) {
+            blk = bi; on = false;
+            if (!inBounds(x0, z0) || hash3(p[0][0] * 0.31 + bi, p[0][1] * 0.47, 5.3) > 0.35 || !ZONES[zoneOf(x0, z0)]?.sub) continue;
+            const a1 = asphalt(x0 - uz * 0.9, z0 + ux * 0.9), a2 = asphalt(x0 + uz * 0.9, z0 - ux * 0.9); if (a1 === a2) continue;
+            sx = a1 ? uz : -uz; sz = a1 ? -ux : ux;   // away from the asphalt
+            on = !inB(x0 + sx * 3.5, z0 + sz * 3.5) && !!nearWall(x0 + sx * 7, z0 + sz * 7, 8);   // a wall 4 to 15 m behind the kerb, open ground between
+          }
+          if (!on) continue;
+          const x = x0 + sx * 0.3, z = z0 + sz * 0.3;
+          if (!inBounds(x, z) || road(x, z) || inB(x, z) || occHit(x, z, 0.3) || nearJunction(x, z, 4) || treeCleared(x, z)) continue;
+          if (!hushed(x, z)) put('bollard_rw', x, groundY(x, z) + (raisedMask(x, z) ? CURB : 0.01), z);
+          occAdd(x, z, 0.3); n++;
+        }
+        s0 += L;
+      }
+    }
+    stats.bollards_sub = n;
+  }
+
   // ---------- 5b. the painted paletti of the Foro Italico (src/props/foro-paletti.js): breakable props, the look picked by position (no random numbers taken)
   for (let i = 0; i < PALETTI.length; i += 2) {
     const x = PALETTI[i], z = PALETTI[i + 1];
@@ -3837,8 +3868,8 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
 
     // b) planes along Via della Liberta and the other grand avenues of the 1960s grid; palms along the seafronts
     const AVENUE = /^(Via|Viale) della Libertà$/, FRONT = /Regina Elena|Lungomare|Foro Italico|Piano di Gallo|Viale Marina|Lido/;
-    // Streets whose real canopy closes over the carriageway, read off the Mapillary photos of the faithfulness survey (round 2: po02 and po31 planes and jacaranda, zi08 and zi09 plane rows, su13 pollarded planes, su18 broadleaves, pt10 plane and ficus, pt12 ficus); the same planting is carried along the whole named street, which the photos do not show: [name, tree, scale, spacing in m]
-    const CANOPY = [[/Ruggero Settimo|^Viale Lazio$|Imperatore Federico/, 'plane', 1.55, 11], [/^Viale Michelangelo$/, 'plane_bare', 1.55, 11], [/Ernesto Basile/, 'plane_bare', 1.15, 11], [/Filippo Paruta/, 'tree', 1.55, 10], [/Domenico Costantino/, 'ficus', 1.1, 14], [/Regione Siciliana/, 'pine', 1.15, 22]];   // (Viale Regione Siciliana: its outer edges here, the strip on the left of its one-way ways below)
+    // Streets whose real canopy closes over the carriageway, read off the Mapillary photos of the faithfulness survey (round 2: po02 and po31 planes and jacaranda, zi08 and zi09 plane rows, su13 pollarded planes, su18 broadleaves, pt10 plane and ficus, pt12 ficus; Viale Campania: Mapillary 2177363602571406, a broadleaf row closing over the parked cars); the same planting is carried along the whole named street, which the photos do not show: [name, tree, scale, spacing in m]
+    const CANOPY = [[/Ruggero Settimo|^Viale Lazio$|Imperatore Federico/, 'plane', 1.55, 11], [/^Viale Michelangelo$/, 'plane_bare', 1.55, 11], [/Ernesto Basile/, 'plane_bare', 1.15, 11], [/Filippo Paruta/, 'tree', 1.55, 10], [/Domenico Costantino/, 'ficus', 1.1, 14], [/^Viale Campania$/, 'plane', 1.3, 12], [/Regione Siciliana/, 'pine', 1.15, 22]];   // (Viale Regione Siciliana: its outer edges here, the strip on the left of its one-way ways below)
     for (const r of S.roads) {
       const nm = r.n || '';
       const lib = AVENUE.test(nm), front = FRONT.test(nm) && DRIVE.has(r.k), can = !lib && !front ? CANOPY.find(c => c[0].test(nm)) : null;
