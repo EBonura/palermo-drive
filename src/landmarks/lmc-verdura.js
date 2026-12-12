@@ -7,7 +7,7 @@
 // a raked stand of blue seats on dark decking with wooden stairs and white rails, a higher tier of benches behind a cross walk with the control cabin on top,
 // four white lattice lighting towers with two platforms each, and tall cypresses all round. The entrance pavilion on the street side (it was a plain box with a
 // pediment across its whole front): a low ochre building with an attic, a small pediment over a recessed porch where two telamons carry the lintel, a shuttered
-// window each side; the gate on the street between two round stone piers with urns; the oval pond of the forecourt.
+// window each side; the gate on the street between two eight-sided stone piers with urns; the oval pond of the forecourt.
 // OpenStreetMap has the lot (w1185732584) but not the theatre, and its footprint of the pavilion (w243098992) is turned a quarter: the orthophoto is followed.
 // Not modelled, no photo good enough: the summer roof over the stage (it is put up for some seasons only), the back of the pavilion, the tiled wall by the pond.
 import * as THREE from 'three';
@@ -64,7 +64,7 @@ function mats() {
   defMat('tvHedge', 64, 64, [2, 2], (g, w, h) => { g.fillStyle = '#4f7a3c'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 500, 3, 4131, ['rgba(26,56,24,0.45)', 'rgba(130,170,84,0.4)', 'rgba(60,100,48,0.4)']); });
   defMat('tvSeats', 128, 64, [1, 1], (g, w, h) => {   // four seats, 2 m x 0.9 m: the backs above, the folded seats and legs below
     g.clearRect(0, 0, w, h);
-    for (let i = 0; i < 4; i++) { const x = i * 32; g.fillStyle = '#20367c'; g.fillRect(x + 3, 2, 26, 30); g.fillStyle = '#2d4899'; g.fillRect(x + 5, 4, 22, 6); g.fillStyle = '#192b64'; g.fillRect(x + 4, 34, 24, 12); g.fillStyle = '#23262c'; g.fillRect(x + 4, 46, 3, 18); g.fillRect(x + 25, 46, 3, 18); }
+    for (let i = 0; i < 4; i++) { const x = i * 32; g.fillStyle = '#15244f'; g.fillRect(x + 3, 2, 26, 30); g.fillStyle = '#213466'; g.fillRect(x + 5, 4, 22, 6); g.fillStyle = '#101c40'; g.fillRect(x + 4, 34, 24, 12); g.fillStyle = '#23262c'; g.fillRect(x + 4, 46, 3, 18); g.fillRect(x + 25, 46, 3, 18); }
   }, alpha);
   defMat('tvRail', 64, 64, [1, 1], (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.fillRect(0, 1, w, 5); g.fillRect(0, 30, w, 4); g.fillRect(0, h - 5, w, 4); for (let x = 2; x < w; x += 16) g.fillRect(x, 0, 3, h); }, alpha);
   defMat('tvTruss', 64, 128, [1, 1], (g, w, h) => {   // one face of a lattice tower, 1.8 m x 3.6 m
@@ -92,6 +92,8 @@ function quad(key, M, a, b, c, d, o = {}) {
   part(key, g, { M, uv: 'keep', ...o });
 }
 // a strip of floor on the rake, from x0 to x1, facing up
+// a part with flat faces (a many-sided pier, not a round one)
+const faceted = (key, g0, o) => { const g = g0.toNonIndexed(); g.computeVertexNormals(); part(key, g, o); };
 const ramp = (key, M, x0, x1, z0, y0, z1, y1, o) => quad(key, M, [x0, y1, z1], [x1, y1, z1], [x1, y0, z0], [x0, y0, z0], o);
 
 function pylon(M, x, side) {   // side 1: the horn stands on the +x side
@@ -196,14 +198,25 @@ function buildEntrance() {
     panel('tvPavF', PW / 2 - px, 6.0, { M, p: [sg * (PW / 2 + px) / 2, 0, 0.02], uvk: [sg, 1], uvo: [sg < 0 ? 1 : 0, 0] });
     bx('flat', M, sg * px, sg * (px + 0.55), 0, 5.2, 0, 0.28, { c: TRIM });                                   // the pilasters of the porch
     bx('flat', M, sg * (px - 0.05), sg * (px + 0.65), 5.0, 5.2, 0, 0.36, { c: TRIM });
-    // a telamon: pedestal, tapering herm, draped chest with folded arms, bearded head, the block it carries
-    const tx = sg * 1.05, tz = -0.45;
-    bx('flat', M, tx - 0.33, tx + 0.33, 0, 0.95, tz - 0.3, tz + 0.3, { c: STONE });
-    cyl('flat', 0.3, 0.2, 2.1, 4, { M, p: [tx, 0.95, tz], ry: PI / 4, c: STONE });
-    bx('flat', M, tx - 0.42, tx + 0.42, 3.0, 3.95, tz - 0.26, tz + 0.3, { c: STONE });
-    bx('flat', M, tx - 0.36, tx + 0.36, 3.35, 3.6, tz + 0.3, tz + 0.42, { c: '#cfc2a6' });
-    sphere('flat', 0.27, { M, p: [tx, 4.2, tz + 0.02], c: STONE, seg: 6, ky: 1.15 });
-    bx('flat', M, tx - 0.3, tx + 0.3, 4.5, 5.2, tz - 0.28, tz + 0.28, { c: STONE });
+    // a telamon: pedestal, tapering herm, the draped body with the forearms crossed on the chest, bearded head, the cushion and block it carries
+    const tx = sg * 1.05, tz = -0.45, SK = '#d6c4a8', SH = '#c6b596';
+    bx('flat', M, tx - 0.36, tx + 0.36, 0, 0.3, tz - 0.33, tz + 0.33, { c: SH });
+    bx('flat', M, tx - 0.3, tx + 0.3, 0.3, 1.0, tz - 0.27, tz + 0.27, { c: STONE });
+    cyl('flat', 0.33, 0.22, 1.75, 4, { M, p: [tx, 1.0, tz], ry: PI / 4, c: STONE });                                   // the herm, wider upwards
+    cyl('flat', 0.3, 0.34, 0.5, 8, { M, p: [tx, 2.75, tz], s: [1.15, 1, 0.8], c: SK });                                // the hips under the drapery
+    cyl('flat', 0.4, 0.3, 0.8, 8, { M, p: [tx, 3.25, tz], s: [1.15, 1, 0.8], c: SK });                                 // the chest, out to the shoulders
+    sphere('flat', 0.17, { M, p: [tx - 0.43, 3.93, tz], c: SK, seg: 6 }); sphere('flat', 0.17, { M, p: [tx + 0.43, 3.93, tz], c: SK, seg: 6 });
+    for (const a of [-1, 1]) {
+      box('flat', 0.15, 0.62, 0.17, { M, p: [tx + a * 0.47, 3.32, tz + 0.03], rz: a * 0.1, c: SK });                   // upper arm, hanging
+      box('flat', 0.56, 0.14, 0.15, { M, p: [tx + a * 0.2, 3.36 + a * 0.07, tz + 0.3], rz: a * 0.42, c: SH });         // forearm across the chest
+    }
+    box('flat', 0.5, 0.5, 0.06, { M, p: [tx, 2.7, tz + 0.27], c: SH, noao: true });                                    // the fall of the drapery
+    cyl('flat', 0.11, 0.13, 0.16, 6, { M, p: [tx, 4.03, tz], c: SK });
+    sphere('flat', 0.22, { M, p: [tx, 4.36, tz + 0.02], c: SK, seg: 8, ky: 1.15 });
+    sphere('flat', 0.17, { M, p: [tx, 4.2, tz + 0.12], c: SH, seg: 6, ky: 1.2, kz: 0.8 });                             // the beard
+    sphere('flat', 0.25, { M, p: [tx, 4.42, tz - 0.04], c: SH, seg: 6, ky: 0.9 });                                     // the hair
+    cyl('flat', 0.3, 0.2, 0.22, 8, { M, p: [tx, 4.58, tz], c: STONE });                                                // the cushion on the head
+    bx('flat', M, tx - 0.34, tx + 0.34, 4.8, 5.2, tz - 0.3, tz + 0.3, { c: STONE });
   }
   bx('flat', M, -px, px, -1, 6.0, -PD, -1.6, { c: WALL });                                                    // the wall at the back of the porch
   bx('flat', M, -px, px, 5.2, 6.0, -1.6, 0, { c: TRIM });                                                     // the lintel
@@ -216,12 +229,14 @@ function buildEntrance() {
   const ped = new THREE.Shape(); ped.moveTo(-3.0, 0); ped.lineTo(3.0, 0); ped.lineTo(0, 1.25); ped.lineTo(-3.0, 0);
   part('flat', new THREE.ExtrudeGeometry(ped, { depth: 0.55, bevelEnabled: false }), { M, p: [0, 6.02, 0.0], c: TRIM });
   bx('flat', M, -3.1, 3.1, 5.86, 6.04, 0, 0.6, { c: TRIM });
-  // the gate on the street: two round piers of weathered stone, each with a stepped cap and an urn, iron leaves standing open, a lantern on a post behind each pier
+  // the gate on the street: two eight-sided piers of weathered stone, each with a moulding, a low cap and an urn, iron leaves standing open, a lantern on a post behind each pier
   const MG = frame(GATE[0], groundY(GATE[0], GATE[1]) + 0.02, GATE[1], GN[0], GN[1]);
   for (const sg of [-1, 1]) {
     const x = sg * 3.0;
-    cyl('tufa', 1.1, 1.1, 2.0, 12, { M: MG, p: [x, -0.4, 0], c: '#cbbd9c' });
-    lathe('stone', [[1.22, 0], [1.22, 0.16], [1.0, 0.22], [0.5, 0.62], [0.28, 0.7], [0.2, 0.86], [0.4, 1.0], [0.46, 1.3], [0.3, 1.52], [0.36, 1.6], [0.01, 1.68]], 10, { M: MG, p: [x, 1.6, 0], c: '#cfc6b0' });
+    faceted('stone', new THREE.CylinderGeometry(1.2, 1.26, 2.6, 8).translate(0, 0.9, 0), { M: MG, p: [x, 0, 0], ry: PI / 8, c: '#fff6e2' });   // eight-sided, of weathered tufa
+    faceted('stone', new THREE.CylinderGeometry(1.36, 1.26, 0.2, 8).translate(0, 2.3, 0), { M: MG, p: [x, 0, 0], ry: PI / 8, c: '#ffffff' });  // the moulding
+    faceted('stone', new THREE.CylinderGeometry(0.34, 1.3, 0.7, 8).translate(0, 2.75, 0), { M: MG, p: [x, 0, 0], ry: PI / 8, c: '#f4eedf' });  // the low eight-sided cap
+    lathe('stone', [[0.28, 0], [0.28, 0.14], [0.15, 0.2], [0.12, 0.4], [0.3, 0.56], [0.36, 0.95], [0.3, 1.3], [0.18, 1.42], [0.22, 1.5], [0.06, 1.62], [0.01, 1.74]], 8, { M: MG, p: [x, 3.1, 0], c: '#ffffff' });   // the urn
     panel('rail', 2.0, 2.2, { M: MG, p: [sg * 1.85, 0, -1.0], ry: sg * 1.25, uvk: [2, 1] });
     box('flat', 0.08, 2.6, 0.08, { M: MG, p: [sg * 2.2, 0, -2.2], c: '#26302a', noao: true });
     box('glass', 0.42, 0.55, 0.42, { M: MG, p: [sg * 2.2, 2.6, -2.2], c: '#3c5a48', noao: true });
