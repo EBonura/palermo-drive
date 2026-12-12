@@ -81,7 +81,7 @@ const KINDS = {
   big:    { Ht: 31, G: 7.0, Lj: 50, ang: 1.08, body: '#d9d2b4', accent: '#d8b640' },   // 75 m to the tip: the tall one by the long sheds (estimate)
   yard:   { Ht: 22, G: 5.5, Lj: 36, ang: 0.95, body: '#d6cfb3', accent: '#d8b640' },   // about 54 m
   dock:   { Ht: 15, G: 5.0, Lj: 34, ang: 0.9,  body: '#d9c24a', accent: '#d9c24a' },   // yellow gantries on the dock walls, about 41 m
-  harbour: { Ht: 12, G: 6.0, Lj: 46, ang: 0.55, body: '#d9b83a', accent: '#d9b83a' },  // the two yellow harbour cranes on the ro-ro quay, about 37 m
+  harbour: { Ht: 12, G: 6.0, Lj: 46, ang: 0.55, body: '#4a6590', accent: '#d9b83a' },  // the two harbour cranes on the ro-ro quay: blue lattice trestle, yellow boom (Mapillary 292187089155504 shows the blue one from the quay, Esri the yellow boom), about 37 m
 };
 const CRANES = [
   ['C2 big tower crane by the long sheds', 643.5, -2467, 3.24, 'big'],
