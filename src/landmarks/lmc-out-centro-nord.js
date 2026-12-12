@@ -17,6 +17,8 @@ import { PI, bx, cyl, defMat, prism, part, frame, groundY, initShared, begin, en
 const PALLONE = [[-1710.7, -3941.0], [-1672.8, -3959.9], [-1644.4, -3903.6], [-1682.4, -3884.8]];
 const ASSESS = [[-2074.3, -1704.7], [-2064.2, -1673.0], [-2081.8, -1667.5], [-2085.1, -1677.2], [-2079.3, -1679.0], [-2082.3, -1689.9], [-2081.8, -1690.0], [-2082.3, -1691.6], [-2083.1, -1694.1], [-2091.4, -1693.9], [-2091.4, -1700.9], [-2091.4, -1704.3]];
 const ASSESS_E = [[-2072.5, -1707.7], [-2070.3, -1700.8], [-2068.0, -1693.3], [-2067.2, -1691.0], [-2065.0, -1683.8], [-2061.0, -1671.3], [-2081.0, -1665.2], [-2081.8, -1667.5], [-2064.2, -1673.0], [-2074.3, -1704.7], [-2091.4, -1704.3], [-2091.4, -1706.9]];
+const HOSP_A = [[-4189.8, -5631.8], [-4175.1, -5660.9], [-4110.7, -5628.8], [-4125.4, -5599.7]];
+const HOSP_B = [[-4160.7, -5670.9], [-4165.4, -5674.1], [-4171.1, -5678.0], [-4164.0, -5688.4], [-4170.0, -5692.4], [-4165.4, -5699.0], [-4159.6, -5695.1], [-4136.7, -5728.7], [-4125.0, -5720.7], [-4122.3, -5724.7], [-4116.1, -5720.5], [-4118.8, -5716.5], [-4113.5, -5712.9], [-4124.0, -5697.5], [-4125.4, -5696.4], [-4126.8, -5696.1], [-4128.7, -5696.1], [-4129.6, -5696.7], [-4131.1, -5697.8], [-4132.9, -5699.0], [-4143.2, -5683.9], [-4145.6, -5680.5], [-4143.5, -5679.0], [-4144.9, -5677.0], [-4140.1, -5673.8], [-4143.2, -5669.3], [-4136.8, -5664.9], [-4135.2, -5663.8], [-4141.4, -5654.8], [-4147.2, -5658.7], [-4142.5, -5665.6], [-4144.6, -5667.0], [-4147.9, -5662.1], [-4154.9, -5666.8]];
 const SHED_NENNI = [[-3746.7, -4405.6], [-3747.1, -4406.2], [-3742.1, -4410.1], [-3746.7, -4416.1], [-3722.8, -4434.1], [-3718.8, -4429.0], [-3717.3, -4430.1], [-3719.5, -4432.9], [-3714.8, -4436.5], [-3711.7, -4432.7], [-3694.5, -4410.3], [-3694.3, -4410.1], [-3697.6, -4407.6], [-3729.8, -4383.9], [-3730.6, -4381.9], [-3750.4, -4402.2]];
 
 let MATS = false;
@@ -60,6 +62,13 @@ function mats() {
     g.fillStyle = '#2b363f'; g.fillRect(w * 0.28, h * 0.28, w * 0.66, h * 0.5); g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(w * 0.28, h * 0.28, w * 0.66, h * 0.1);
     g.fillStyle = '#e9e1cc'; g.fillRect(0, h * 0.14, w, 4);
     const r = RNG(9810); for (let i = 0; i < 9; i++) { g.fillStyle = r() < 0.5 ? '#3f6b35' : '#52803f'; g.beginPath(); g.arc(w * (0.05 + i * 0.11), h * 0.9, h * 0.13, 0, 6.3); g.fill(); }
+  });
+  // the hospital blocks: pale cream plaster, columns of small windows in groups with blank wall between, a darker band under the parapet (tile 6.4 m x 3.2 m = one bay, one floor)
+  defMat('ocHosp', 128, 64, [6.4, 3.2], (g, w, h) => {
+    const mw = w / 6.4, mh = h / 3.2;
+    g.fillStyle = '#ddd2b9'; g.fillRect(0, 0, w, h); grain(g, w, h, 300, 9811, ['rgba(110,90,60,0.08)', 'rgba(255,250,235,0.12)']);
+    for (const x0 of [0.7, 1.9, 3.1]) { g.fillStyle = '#6b7279'; g.fillRect(x0 * mw, 0.9 * mh, 0.85 * mw, 1.1 * mh); g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(x0 * mw, 0.9 * mh, 0.85 * mw, 0.3 * mh); g.fillStyle = '#c9bfa6'; g.fillRect(x0 * mw - 2, 2.0 * mh, 0.85 * mw + 4, 3); }
+    g.fillStyle = 'rgba(90,75,55,0.18)'; g.fillRect(0, h - 3, w, 3);
   });
   // the green shed: dark green ribbed panels (tile 3 m), grey-green roof sheet, concrete plinth
   defMat('ocGreen', 64, 64, [3, 3], (g, w, h) => { g.fillStyle = '#3f5a43'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = 'rgba(15,30,18,0.35)'; g.fillRect(x, 0, 2, h); g.fillStyle = 'rgba(150,180,150,0.12)'; g.fillRect(x + 3, 0, 1, h); } });
@@ -177,8 +186,25 @@ function buildShedNenni() {
   return o;
 }
 
+// ---- Ospedale Cervello: the two hospital blocks (OSM w669391949, w1408271224) ----
+function buildHosp() {
+  mats();
+  const rings = [[HOSP_A, 21.4], [HOSP_B, 15]]; let lo = 1e9; for (const [P] of rings) for (const p of P) lo = Math.min(lo, groundY(p[0], p[1]));
+  begin(lo);
+  for (const [P, H] of rings) {
+    const y0 = Math.min(...P.map(p => groundY(p[0], p[1]))) - 0.5, top = y0 + 0.5 + H;
+    prism('ocHosp', P, y0 - 1, top, {});
+    prism('flat', P, top, top + 0.15, { c: '#8f8a82', noao: true });
+    for (const [a, b] of edgesOf(P)) { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 2) continue; const sg = area2(P) > 0 ? 1 : -1; bx('flat', frame((a[0] + b[0]) / 2, top, (a[1] + b[1]) / 2, dz / L * sg, -dx / L * sg), -L / 2, L / 2, 0, 0.8, -0.25, 0.05, { c: '#cfc5ad', noao: true }); }
+  }
+  const o = end('Ospedale Cervello');
+  o.userData.solids = rings.map(([P, H]) => [P.flat(), null, lo + H + 1]);
+  return o;
+}
+
 const at = (P) => centroid(P);
 export const OUT_CENTRO_NORD = [
+  { name: 'Ospedale Cervello, padiglioni', x: at(HOSP_A)[0], z: at(HOSP_A)[1], radius: 40, skipIds: ['w669391949', 'w1408271224'], build: buildHosp },
   { name: 'Il Pallone, Viale del Fante', x: at(PALLONE)[0], z: at(PALLONE)[1], radius: 50, skipIds: ['w318106875'], build: buildPallone },
   { name: 'Assessorato Regionale della Salute', x: at(ASSESS)[0], z: at(ASSESS)[1], radius: 40, skipIds: ['w279167816', 'w279167281'], build: buildAssess },
   { name: 'Capannone di Via Pietro Nenni', x: at(SHED_NENNI)[0], z: at(SHED_NENNI)[1], radius: 45, skipIds: ['w280093691'], build: buildShedNenni },
