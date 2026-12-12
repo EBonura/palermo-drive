@@ -22,14 +22,15 @@ import { zoneAt } from '../city/districts.js';
 import { inPoly, groundY } from '../core/core.js';
 import { isFastRoad, fastParts } from '../roads/road-class.js';
 
-const NEAR = 8, STEP = 3, FAST = 6, RAIL_NEAR = 6, EDGE = 3.5, DROP = 0.3;
+const NEAR = 8, VNEAR = 15, STEP = 3, FAST = 6, RAIL_NEAR = 6, EDGE = 3.5, DROP = 0.3;
 const COUNTRY = new Set(['primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'unclassified']);   // the through roads of the countryside (residential lanes and tracks keep their walls)
 const DRIVE = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'unclassified', 'residential', 'living_street', 'service']);
 const GREEN = new Set(['green', 'forest', 'orchard', 'olive', 'farm', 'cemetery', 'pitch']);
 // The villa quarters (Partanna Mondello, Mondello, Valdesi, Addaura, Tommaso Natale). Mapillary (Via Mattei, Via Saline, Via Apollo, Viale Venere, Via Gallo, Via Addaura): the plot edge on the street is a stone or plaster
 // plinth under a hedge, ivy or bougainvillea that makes it a green wall 2 to 2.6 m high, a plaster wall grown over with ivy, or a low stone wall with an iron railing and a hedge behind it; bare plaster, stone and railings are the minority.
-const VILLA = new Set(['villini', 'tn', 'mondello', 'valdesi']);
+const VILLA = new Set(['villini', 'tn', 'mondello', 'valdesi', 'lido']);   // (lido: the villa streets behind the Mondello beach, Via Gallo; its seafront walls stay parapets, seaside() below)
 const villa = (x, z) => VILLA.has(zoneAt(x, z, '', 999));
+const reach = (d, x, z) => d < NEAR || (d < VNEAR && villa(x, z));   // how far from the carriageway edge a wall is still the street's: 8 m, and in the villa quarters 15 m (the gardens there are deep, and the hedge is what stands on the street)
 const hash = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 const hh = Math.hypot;
 function resample(p, step) { // flat polyline -> points about `step` apart, keeping the corners
@@ -116,7 +117,7 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
     if (r.k === 'w' && !r.fence && r.p.length >= 4) { const o = mapped(r); if (o) { out.push(...o); changed = true; } else out.push(r); continue; }
     if (r.k !== 'f' || r.p.length < 4) { out.push(r); continue; }
     if (xg.size && r.s !== 2 && gap(r.p[0], r.p[1], xg) < 12 && gap(r.p[r.p.length - 2], r.p[r.p.length - 1], xg) < 12) { out.push({ ...r, s: 2 }); changed = true; continue; }
-    const pts = resample(r.p, STEP), road = pts.map(q => gap(q[0], q[1]) < NEAR && !tramNear(q[0], q[1]) && !underDeck(q[0], q[1]));
+    const pts = resample(r.p, STEP), road = pts.map(q => reach(gap(q[0], q[1]), q[0], q[1]) && !tramNear(q[0], q[1]) && !underDeck(q[0], q[1]));
     if (!road.some(Boolean)) { out.push(r); continue; }
     changed = true;
     const cls = []; for (let k = 0; k + 1 < pts.length; k++) cls.push(road[k] || road[k + 1]);   // a piece of fence is a street fence if either end is within reach
@@ -145,7 +146,7 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
       const a = pts[k], b = pts[k + 1], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       if (underDeck(mx, mz)) cls.push(0);
       else if (xg.size && Math.min(gap(a[0], a[1], xg), gap(b[0], b[1], xg), gap(mx, mz, xg)) < FAST) cls.push(1);
-      else if (rg.size && Math.min(gap(a[0], a[1]), gap(b[0], b[1]), gap(mx, mz)) < NEAR && !tramNear(mx, mz)) cls.push(2);
+      else if (rg.size && reach(Math.min(gap(a[0], a[1]), gap(b[0], b[1]), gap(mx, mz)), mx, mz) && !tramNear(mx, mz)) cls.push(2);
       else cls.push(0);
     }
     if (!cls.some(Boolean)) return null;
@@ -254,13 +255,13 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
   }
 
   // u picks the kind of wall: a hedge over a stone plinth (the layer v, the commonest), plaster or old render grown over with ivy, a low stone wall under an iron railing, plain lime wash, rough stone
-  function villaWall(piece, f, H) {   // f in 0..1
-    if (f < 0.42) return [piece('v', H(1.9, 2.6))];
-    if (f < 0.56) return [piece('m', H(1.8, 2.5))];
-    if (f < 0.68) return [piece('o', H(1.2, 2.0))];
-    if (f < 0.80) return [piece('n', H(0.7, 1.0), { rail: { s: 0, h: H(1.0, 1.3) } })];
-    if (f < 0.90) return [piece('n', H(1.8, 2.4))];
-    return [piece('s', H(1.2, 2.0))];
+  function villaWall(piece, f, H) {   // f in 0..1: about 82% hedge (on a pale stone plinth or a cream plaster one), the rest ivied render and rubble, a low plastered wall under an iron railing, lime wash
+    if (f < 0.46) return [piece('v', H(1.9, 2.4))];
+    if (f < 0.82) return [piece('u', H(1.8, 2.3))];
+    if (f < 0.87) return [piece('m', H(1.8, 2.5))];
+    if (f < 0.91) return [piece('o', H(1.2, 2.0))];
+    if (f < 0.97) return [piece('n', H(0.7, 1.0), { rail: { s: 0, h: H(1.0, 1.3) } })];
+    return [piece('n', H(1.8, 2.4))];
   }
 
   function stretch(pts, len, r) {
@@ -274,7 +275,7 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
     else if (green) kind = u < 0.85 ? 'keep' : u < 0.93 ? 'low' : u < 0.97 ? 'stone' : 'plaster';
     else if (open) kind = u < 0.55 ? 'keep' : u < 0.73 ? 'low' : u < 0.85 ? 'block' : u < 0.93 ? 'stone' : u < 0.97 && len <= 30 ? 'hoarding' : 'plaster';   // a hoarding is rare and short: a lot being built on
     else kind = u < 0.25 ? 'keep' : u < 0.58 ? 'plaster' : u < 0.80 ? 'low' : u < 0.92 ? 'stone' : 'block';
-    if (!old && villa(x, z) && !seaside(pts)) { if (u < 0.12) return [keep]; const o = { fence: 1, p }, H = (a, b) => Math.round((a + (b - a) * w) * 10) / 10; return villaWall((k, h, extra) => ({ ...o, k, h, ...extra }), (u - 0.12) / 0.88, H); }
+    if (!old && villa(x, z) && !seaside(pts)) { if (u < 0.06) return [keep]; const o = { fence: 1, p }, H = (a, b) => Math.round((a + (b - a) * w) * 10) / 10; return villaWall((k, h, extra) => ({ ...o, k, h, ...extra }), (u - 0.06) / 0.94, H); }
     if (kind === 'keep') return [keep];
     if (!old && (green || open || groundY(x, z) > 90 || seaside(pts))) return wallStretch(pts, len, r);   // a parapet by the sea, stone and lime wash in the countryside and the hill villages (the same finishes as the mapped walls); the town's mix below
     const o = { fence: 1, p };
