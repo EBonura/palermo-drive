@@ -6,11 +6,9 @@
 // Not verified: the real heights (the lidar says 15 m on the north range, probably the tower: the block is drawn 13 m and the tower 15 m), the courtyard sides, the west and south
 // faces (taken as the Commons views repeated), the pointed arch on the south wall (left to the generic building), the battered foot of the wall (drawn as a plain stone plinth).
 
-import { prism, cyl, bx, defMat, groundY, initShared, begin, end, RNG, noiseDots, ringSegs } from './lmc-kit.js';
+import { prism, defMat, groundY, initShared, begin, end, RNG, noiseDots, ringSegs } from './lmc-kit.js';
 
-const NORTH = [[653.4, -5556.0], [623.7, -5559.2], [624.0, -5561.5], [624.6, -5566.4], [624.9, -5569.0], [645.8, -5566.7], [655.6, -5565.6], [656.8, -5565.4], [660.5, -5565.9], [664.1, -5563.9], [665.3, -5560.5], [665.1, -5558.2], [663.2, -5555.8], [660.8, -5555.2], [654.5, -5555.9]];
 const EAST = [[654.5, -5557.3], [651.6, -5521.4], [650.9, -5513.8], [657.7, -5512.5], [660.8, -5556.6]];   // (its north end runs a metre into the north range, so the two never share a wall plane)
-const TOWER = [659.6, -5560.6, 6.3];   // (wide enough to cover the rounded end of the footprint, which reaches 6 m from this centre: no wall of the block shows through the drum)
 let MATS = false;
 function mats() {
   if (MATS) return; MATS = true; initShared();
@@ -33,20 +31,14 @@ function range(P, plinth, top, name) {
   return hi + top;
 }
 function buildTonnara() {
+  // Only the lower east wing: the north range and its round tower already have their model (Torre della Tonnara di Vergine Maria, src/landmarks/round2/lmc-r2-g2.js).
+  // A second copy of them stood here on the same footprint and the two flickered against each other.
   mats();
-  const ysN = NORTH.map(p => groundY(p[0], p[1])), hiN = Math.max(...ysN);
-  begin(Math.min(...ysN));
-  const topN = range(NORTH, 3.0, 13.0), topE = range(EAST, 2.4, 6.0);
-  // the round tower (it covers the rounded east end of the footprint), a little higher than the block, with a corbelled ring and a parapet
-  const [tx, tz, tr] = TOWER, gy = groundY(tx, tz);
-  cyl('vmStone', tr, tr + 0.4, hiN + 3.0 - gy + 0.5, 20, { p: [tx, gy - 0.5, tz] });
-  cyl('vmWall', tr, tr, topN + 2.0 - (hiN + 3.0), 20, { p: [tx, hiN + 3.0, tz] });
-  cyl('flat', tr + 0.7, tr, 0.6, 20, { p: [tx, topN + 2.0 - 1.6, tz], c: '#a79a82' });   // the corbelled ring under the parapet
-  cyl('flat', tr + 0.05, tr + 0.05, 0.9, 20, { p: [tx, topN + 2.0, tz], c: '#d3b985' });  // the parapet
-  cyl('flat', tr - 0.1, tr - 0.1, 0.15, 20, { p: [tx, topN + 2.05, tz], c: '#8d8a82' });
-  bx('flat', null, tx + tr - 0.4, tx + tr + 1.1, topN - 1.2, topN - 1.0, tz - 0.9, tz + 0.9, { c: '#7a6a52' });   // the small balcony on the east side
-  const o = end('Tonnara Bordonaro'); o.userData.solids = [[NORTH.flat(), null, topN], [EAST.flat(), null, topE]]; return o;
+  const ys = EAST.map(p => groundY(p[0], p[1]));
+  begin(Math.min(...ys));
+  const topE = range(EAST, 2.4, 6.0);
+  const o = end('Tonnara Bordonaro'); o.userData.solids = [[EAST.flat(), null, topE]]; return o;
 }
 export const OUT_VM = [
-  { name: 'Tonnara Bordonaro', x: 645, z: -5540, radius: 40, skipIds: ['w278477636', 'w1294656422'], walls: [...ringSegs(NORTH), ...ringSegs(EAST)], build: buildTonnara },
+  { name: 'Tonnara Bordonaro', x: 655, z: -5534, radius: 30, skipIds: ['w1294656422'], walls: ringSegs(EAST), build: buildTonnara },
 ];
