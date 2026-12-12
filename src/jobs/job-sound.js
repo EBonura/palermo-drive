@@ -27,7 +27,7 @@ const CARD = [
 ];
 const SHOUT = [['Lapa! Ccà! I casse!', 'Lapa! Here! The speakers!'], ['Ah, finalmenti! Carrica, carrica!', 'Ah, at last! Load up, load up!']];
 const HAND = [['Araciu chê casse, ca su dilicati! Iu vegnu cu u muturi.', 'Easy with the speakers, they are delicate! I will follow on the scooter.']];
-const HIT = [['Crac! I casse!', 'Crack! The speakers!'], ['Ahia, u subbu!', 'Ouch, the sub!'], ['Attientu, ca si rumpinu!', 'Careful, they will break!']];
+const HIT = [['Crac! I casse!', 'Crack! The speakers!'], ['Ahia, u subbu!', 'Ouch, the sub!'], ['Attientu, ca si rùmpinu!', 'Careful, they will break!']];
 const L = {
   label: ['U sound system', 'The sound system'], loaded: ['Casse carricati!', 'Speakers loaded!'], people: ['Genti ', 'People '], spk: ['Casse ', 'Speakers '],
   note: ['cchiù a genti ca resta', 'more if the crowd stays'], late: ['A genti si nni iu!', 'The crowd went home!'], lateSub: ['Ristaru quattru gatti', 'Only a handful stayed'],

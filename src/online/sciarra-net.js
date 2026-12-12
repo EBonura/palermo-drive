@@ -153,7 +153,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   }
   function update(now) {
     { const w = game.state === 'play' ? sfida.watchNear?.() : null; joinBanner.set(w && { ...w, name: nameOf(w.h) }); }   // somebody else's Sciarra within 60 m: a card at the top says so, points at it and, close enough, says to slap a foe (src/sciarra/join-banner.js)
-    if (mine && (!here(mine.to) || now > mine.until)) { const n = mine.name; const gone = !here(mine.to); mine = null; note(null); toast(gone ? tr(`${n} un c’è cchiù`, `${n} is gone`) : tr(`${n} un rispunniu`, `${n} didn’t answer`), '', true); }
+    if (mine && (!here(mine.to) || now > mine.until)) { const n = mine.name; const gone = !here(mine.to); mine = null; note(null); toast(gone ? tr(`${n} un c’è cchiù`, `${n} is gone`) : tr(`${n} un rispunnìu`, `${n} didn’t answer`), '', true); }
     if (incoming) {
       if (incoming.accepted) { if (now > incoming.waitUntil) { const n = incoming.name; incoming = null; toast(tr(`${n} un c’è cchiù`, `${n} is gone`), '', true); } }
       else if (now > incoming.until || !here(incoming.from) || game.state !== 'play') { if (game.state !== 'play' && here(incoming.from)) to(incoming.from, [PVP.NO, incoming.id, NO_BUSY]); closeCard(); incoming = null; }

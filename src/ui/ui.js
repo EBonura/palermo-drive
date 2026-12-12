@@ -48,7 +48,7 @@ const S = {
   options: ['Opzioni', 'Options'],
   credits: ['Crediti', 'Credits'],
   // the support screen (the owner, 9 Dec 2026, after the Instagram poll on donations): what a donation is and is not, then the link to Buy Me a Coffee. The words are the owner's own
-  supCoffee: ['Amunì, offrimi u café', 'Come on, buy me a coffee'], supEntry: ['Vuoi supportare il progetto?', 'Want to support the project?'], supTitle: ['Vuoi supportare il progetto?', 'Want to support the project?'],
+  supCoffee: ['Amunì, òffrimi u cafè', 'Come on, buy me a coffee'], supEntry: ['Vuoi supportare il progetto?', 'Want to support the project?'], supTitle: ['Vuoi supportare il progetto?', 'Want to support the project?'],
   sup1: ['Palermo Drive è e rimarrà sempre gratuito e open source.', 'Palermo Drive is and will always be free and open source.'],
   sup2: ['Le donazioni non comprano niente: niente pubblicità, niente “ti do i soldi e mi aggiungi”. Il gioco è aperto a chiunque.', 'Donations don’t buy anything: no ads, no “I pay you and you add me in”. The game is open to everyone.'],
   sup3: ['Tenerlo online mi costa circa 80 € l’anno e li metto di tasca mia senza problemi.', 'Keeping it online costs me about 80 € a year, and I’m happy to pay that myself.'],
@@ -1441,7 +1441,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       jList.innerHTML = '';
       jGrid.innerHTML = CATS.map((c, k) => {
         const l = ofCat(c.id), d = l.filter(x => x.done).length;
-        return `<button class="pd-jt${c.img ? '' : ' plain'}${jDealt ? '' : ' deal'}" style="--d:${(k % 5) * 55 + Math.floor(k / 5) * 90}ms" data-nav data-jcat="${c.id}" type="button">${c.img ? `<i style="background-image:url(assets/ui/journal/${c.img}.jpg)"></i>` : ''}${goals.isNew(c.id, d) ? '<em>Novu</em>' : ''}<b>${esc(c.name[i])}</b><small>${d} / ${l.length}</small><u><u style="width:${l.length ? d / l.length * 100 : 0}%"></u></u></button>`;
+        return `<button class="pd-jt${c.img ? '' : ' plain'}${jDealt ? '' : ' deal'}" style="--d:${(k % 5) * 55 + Math.floor(k / 5) * 90}ms" data-nav data-jcat="${c.id}" type="button">${c.img ? `<i style="background-image:url(assets/ui/journal/${c.img}.jpg)"></i>` : ''}${goals.isNew(c.id, d) ? '<em>Nuavu</em>' : ''}<b>${esc(c.name[i])}</b><small>${d} / ${l.length}</small><u><u style="width:${l.length ? d / l.length * 100 : 0}%"></u></u></button>`;
       }).join('');
       jDealt = true;
     } else {

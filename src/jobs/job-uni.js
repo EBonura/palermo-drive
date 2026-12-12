@@ -23,15 +23,15 @@ export default function setup(X) {
   const road = at => { const G = X.traffic && X.traffic.graph, n = G ? G.nearestNode(at[0], at[1], 60, true) : -1; return n >= 0 ? G.nodePos(n) : at; };
   const JOBS = {
     tesi: () => ({ who: 'Giulia', ped: 'nightboy', pay: 35, name: ['A tesi', 'The thesis'],
-      line: ['Pigghiami a tesi nnô copista e puaittala a Lettere. Chiurinu!', 'Pick up my thesis at the copy shop and take it to the Letters building. They are closing!'],
+      line: ['Pìgghiami a tesi nnô copista e puàittala a Lettere. Chiùrinu!', 'Pick up my thesis at the copy shop and take it to the Letters building. They are closing!'],
       steps: [d(road(P.copisteria), 'Vai nnô copista', 'To the copy shop'), f(P.lettere, 'Scinni e puaittala a Lettere', 'Get out and take it to Letters')],
       win: ['Cunsignata. Cientu e lode!', 'Handed in. Top marks!'] }),
     caffe: () => ({ who: 'U prufissuri', ped: 'suit', pay: 40, name: ['U giru ri cafè', 'The coffee round'],
-      line: ['Tri cafè dû bar, a piari. Si s’arrifriddanu un ti pagu.', 'Three coffees from the bar, on foot. If they go cold I do not pay.'],
+      line: ['Tri cafè dû bar, a piari. Si s’arrifrìddanu un ti pagu.', 'Three coffees from the bar, on foot. If they go cold I do not pay.'],
       steps: [f(P.bar, 'Scinni e pigghia i cafè ô bar', 'Get out and collect the coffees'), f(P.lettere, 'Primu cafè: Lettere', 'First coffee: Letters'), f(P.copisteria, 'Secunnu: u copista', 'Second: the copy shop'), f(P.arch, 'Uìttimu: Architettura', 'Last: Architecture')],
       win: ['Cavuri cavuri!', 'Still piping hot!'] }),
     appello: () => ({ who: 'Totò', ped: 'nightboy', pay: 30, name: ['L’appello', 'Roll call'],
-      line: ['Stannu facennu l’appello a Ingegneria! Vienimi a pigghiari a l’ingresso.', 'They are calling the roll at Engineering! Pick me up at the gate.'],
+      line: ['Stannu facennu l’appello a Ingegneria! Viènimi a pigghiari a l’ingresso.', 'They are calling the roll at Engineering! Pick me up at the gate.'],
       steps: [d(road(P.ingresso), 'Pigghia a Totò a l’ingresso', 'Pick Totò up at the gate'), d(road(P.ing), 'A Ingegneria, curri!', 'To Engineering, fast!')],
       win: ['«Presente!» Appena in tiempu.', '"Present!" Just in time.'] }),
     parcheggio: () => ({ who: 'Marta', ped: 'suit', pay: 30, name: ['U parcheggiu', 'Parking'],

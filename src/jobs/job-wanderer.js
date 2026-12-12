@@ -26,7 +26,7 @@ const BOARD = [['Benvenuti nta sta lapa, amici! Rumuri cumpresu!', 'Welcome to t
   ['Si c’è na scossa, un fa nianti: va tuttu ntô video!', 'If there is a jolt, never mind: it all goes in the video!']];
 const AMBIENT = [['Talìa, talìa quant’è bieḍḍa Paliaimmu! Qualità cìnema, amici!', 'Look, look how beautiful Palermo is! Cinema quality, friends!'],
   ['Mèttiti ntô quatru, un fari u cafuni!', 'Get in the frame, do not be a lout!'],
-  ['Araciu, ca u telèfunu un havi u stabilizzaturi!', 'Gently, my phone has no stabiliser!'],
+  ['Araciu, ca u telèfunu un avi u stabilizzaturi!', 'Gently, my phone has no stabiliser!'],
   ['Iscrivìtivi ô canali, amici, e mìttiti mi piaci!', 'Subscribe to the channel, friends, and hit like!']];
 const BUMP = [['Qualità terribbili! Ripresi pessimi!', 'Terrible quality! Awful footage!'], ['Mi trima tuttu u video!', 'My whole video is shaking!'],
   ['Mizzica, ma chi guidi? Un frullaturi?!', 'Damn, what are you driving? A blender?!'], ['Accura, ca mi ruvini a ripresa!', 'Careful, you are ruining my shot!']];

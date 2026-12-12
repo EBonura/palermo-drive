@@ -17,7 +17,7 @@ import { hatch, PANDA, makeMaterial } from '../../assets/traffic/models.js';
 const PELL = [38.157, 13.352], PELL_R = 1500, HIGH = 55, CARS = 3, SPOT = [60, 260], GONE_R = 1900;
 const L = {
   cheers: [['Na birra e passa tuttu!', 'A beer and it all goes away!'], ['Saluti!', 'Cheers!']],
-  inside: [['Ma chi bbuoi?! Vattinni!', 'What do you want?! Go away!'], ['Cu è?! Un viri ca semu mpignati?', 'Who is it?! Can you not see we are busy?']],
+  inside: [['Ma chi bbuoi?! Vattinni!', 'What do you want?! Go away!'], ['Cu è?! Un viri ca siemu mpignati?', 'Who is it?! Can you not see we are busy?']],
   chase: [['Vieni ccà, cuinnutu!', 'Come here, you!']],
   back: [['Va bbè, va bbè...', 'All right, all right...']],
   nonna: [['Turi, cu è?', 'Turi, who is it?']],

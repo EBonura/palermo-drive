@@ -14,7 +14,7 @@ export const INSULTS = [
   'Figghipulla!',
   'Cuinnutu!',
   'Ou ma sì cretino',
-  'To matri è pulla',
+  'Tò matri è pulla',
   "Cuinnut’i to patri!",
   "Talè chi c’è ccà!",
   "Pizz’i fagnu!",
@@ -30,7 +30,7 @@ export const INSULTS = [
   'Minchia râ niagghia',
   'Minchia râ cosa inùtili',
   'Minchia sì na ccuasa ppì ghiccari',
-  "To matri sbatti l’uava chì minni",
+  "Tò matri sbatti l’uava chì minni",
   "T’annagghiù ti rugnu na timpulata ti fazzu a bbìriri u papa vistutu i comunioni",
   "A vo’ vìriri Paliaimmu illuminata?",
   'Ou ma sì spanatu i cieivvieḍḍu?',
@@ -62,7 +62,7 @@ export const INSULTS = [
   'Va caca u scuru',
   'Ok, u viantu nchiasa, ma un astutari i cannili',
   'Mi liavu a scaippa e ti tiru a quasiatta',
-  'Taggha faccia cu l’unghiu ru piari',
+  'Taggha faccia cu l’unghiu rû piari',
 ];
 // The owner's lines that belong to a place: the ZEN, Mondello's sand and the three markets, the last two by day. placeLine(x, z, sand) -> one of them at that spot, or null anywhere else.
 const ZEN_LINES = ['Cutiaḍḍu? Pistuala?'], MARKET_LINES = ['Si sta muriannu râ faaameee', 'Signora i limoni signoraaaaaaaahhhhh'];

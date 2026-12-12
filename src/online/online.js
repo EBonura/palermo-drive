@@ -465,8 +465,8 @@ export function createOnline(env) {
     const fill = waitTotal > 0 ? 1 - wait / waitTotal : 0, retry = tr('Riprova uara', 'Try now');
     if (ready) return { tone: '', steps: ['ok', 'ok', 'ok'], labels: L };
     if (typeof navigator !== 'undefined' && navigator.onLine === false)
-      return { tone: 'off', title: tr('Sienza internet', 'No internet'), sub: tr('u telefonu un è cunnissu', 'the phone is offline'), steps: ['bad', 'off', 'off'], labels: L,
-        msg: tr('U telefonu un avi rete. Comu torna, mi cunnettu sulu.', 'The phone has no network. When it comes back the game connects by itself.') };
+      return { tone: 'off', title: tr('Sienza internet', 'No internet'), sub: tr('u telèfunu un è cunnissu', 'the phone is offline'), steps: ['bad', 'off', 'off'], labels: L,
+        msg: tr('U telèfunu un avi rete. Comu torna, mi cunnettu sulu.', 'The phone has no network. When it comes back the game connects by itself.') };
     const why = whyNot.state;
     if (why === 'quota' || why === 'budget') {
       const d = new Date(), back = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1), bad = describe(why, lang(), Date.now());
@@ -481,7 +481,7 @@ export function createOnline(env) {
     if (link.state === 'wait' && link.stopped) {
       if (hadReady) hadReady = false;   // given up on coming back: it is no longer a drop
       return { tone: 'off', title: tr('Online un funziona', 'Online not working'), sub: tr(`prossimu versu i ${hhmm(Date.now() + wait)}`, `next try around ${hhmm(Date.now() + wait)}`), steps: ['ok', 'bad', 'off'], labels: L,
-        msg: tr(`${T} tentativi e nianti. Riprovu sulu na vota ogni ura, ppì un consumari.`, `${T} tries and nothing. The game now tries once an hour, to save data.`),
+        msg: tr(`${T} tentativi e nianti. Riprovu sulu na vuata ogni ura, ppì un consumari.`, `${T} tries and nothing. The game now tries once an hour, to save data.`),
         note: link.lastAt ? tr(`Ùrtimu tentativu: ${hhmm(link.lastAt)}`, `Last try: ${hhmm(link.lastAt)}`) : '', retry, hot: true };
     }
     if (hadReady) {   // we were connected a moment ago
@@ -718,11 +718,11 @@ export function createOnline(env) {
       } else if (code <= R_FAR) {   // to the giver
         if (!myOffer || myOffer.to !== id || myOffer.id !== b[2]) { stats.rxDropped++; return; }
         myOffer = null; note(null); const name = nameOf(id);
-        toast(code === R_NO ? tr(`${name}: un ci va`, `${name} said no thanks`) : code === R_BUSY ? tr(`${name} è occupatu`, `${name} is busy`) : code === R_ENOUGH ? tr(`${name} n’havi abbastanza`, `${name} has had enough`) : tr(`${name} è truappu luntanu`, `${name} is too far`), '', true);
+        toast(code === R_NO ? tr(`${name}: un ci va`, `${name} said no thanks`) : code === R_BUSY ? tr(`${name} è occupatu`, `${name} is busy`) : code === R_ENOUGH ? tr(`${name} n’avi abbastanza`, `${name} has had enough`) : tr(`${name} è truappu luntanu`, `${name} is too far`), '', true);
       } else {   // to the receiver, after their yes
         if (!incoming || incoming.from !== id || incoming.id !== b[2] || !incoming.accepted) { stats.rxDropped++; return; }
         const o = incoming; incoming = null;
-        toast(code === R_BROKE ? tr(`${o.name} un havi pìcciuli`, `${o.name} can’t pay for it`) : tr('Si’ truappu luntanu', 'You are too far away'), '', true);
+        toast(code === R_BROKE ? tr(`${o.name} un avi pìcciuli`, `${o.name} can’t pay for it`) : tr('Si’ truappu luntanu', 'You are too far away'), '', true);
       }
     }
   }
@@ -761,7 +761,7 @@ export function createOnline(env) {
     if (myOffer) {
       const name = myOffer.name;   // the record of the player may be gone by now
       if (!here(myOffer.to)) { note(null); myOffer = null; toast(tr(`${name} un c’è cchiù`, `${name} is gone`), '', true); }
-      else if (now > myOffer.until + ACCEPT_GRACE_MS) { note(null); myOffer = null; toast(tr(`${name} un rispunniu`, `${name} didn’t answer`), '', true); }
+      else if (now > myOffer.until + ACCEPT_GRACE_MS) { note(null); myOffer = null; toast(tr(`${name} un rispunnìu`, `${name} didn’t answer`), '', true); }
     }
     if (!incoming) return;
     if (incoming.held) {   // on a mission: wait for it to end

@@ -50,7 +50,7 @@ const CLIP = assetUrl('audio/mercato.m4a');   // the market's voices (CC0, asset
 
 // ---- the words (DRAFT Palermitan for the owner, see the top)
 const CARD = [   // the guitarist on the call card
-  ['Stasira sunamu ô Zsa Zsa, â battagghia ri banni, e a chitarra mi a scurdai. U me cumpagnu t’aspitta ccà cu idda. Mi ci a puàitti?', 'Tonight we play the battle of the bands at the Zsa Zsa and I forgot my guitar. My bandmate is waiting for you here with it. Can you bring it to me?'],
+  ['Stasira sunamu ô Zsa Zsa, â battagghia ri banni, e a chitarra mi a scurdai. U me cumpagnu t’aspiatta ccà cu iḍḍa. Mi ci a puàitti?', 'Tonight we play the battle of the bands at the Zsa Zsa and I forgot my guitar. My bandmate is waiting for you here with it. Can you bring it to me?'],
   ['Aiutu! Ntra picca nni tocca ô Zsa Zsa, â battagghia ri banni, e a me chitarra è ancora ccà. Pìgghiala e puàittamilla, curri!', 'Help! We are on soon at the Zsa Zsa, at the battle of the bands, and my guitar is still over there. Pick it up and bring it to me, run!'],
 ];
 const SHOUT = [   // the bandmate on the kerb, once the call is answered
@@ -64,7 +64,7 @@ const L = {
   tag: ['Palermu pirduta', 'Palermo perduta'], label: ['Palermu pirduta: Zsa Zsa, 2010', 'Palermo perduta: Zsa Zsa, 2010'], guitar: ['Chitarra', 'Guitar'],
   loaded: ['Chitarra carricata!', 'Guitar loaded!'], era: ['Palermu, ' + YEAR, 'Palermo, ' + YEAR], eraSub: ['U Zsa Zsa è apertu: c’è a fila ccà fuora', 'The Zsa Zsa is open: there is a queue outside'],
   late: ['Truappu taiddu!', 'Too late!'],   // the owner's (src/jobs/job-delivery.js)
-  lateSub: ['A banna sunò senza chitarra', 'The band played without a guitar'], note: ['cchiù u bonus pû tiempu', 'plus a time bonus'],   // note: the owner's (src/jobs/job-delivery.js)
+  lateSub: ['A banna sunò sienza chitarra', 'The band played without a guitar'], note: ['cchiù u bonus pû tiempu', 'plus a time bonus'],   // note: the owner's (src/jobs/job-delivery.js)
   base: ['Cunsigna', 'Delivery'], bonus: ['Bonus pû tiempu', 'Time bonus'], total: ['Tutali', 'Total'],   // the owner's (src/jobs/job-delivery.js)
   who: ['U chitarrista', 'The guitarist'],
 };

@@ -10,7 +10,7 @@
     ['Ô Garage c’è macari i ali: cu chiḍḍi vuli supra a città.', 'The Garage also sells wings: with them you fly over the city.'],
     ['Puaitta i turisti e guadagni euru: ô Garage ti accatti mezzi nuavi e pezzi.', 'Drive tourists and earn euros: spend them on new vehicles and parts in the Garage.'],
     ['Ô Garage poi cangiari culuri, cerchi, alettuni, neon e macari u clacson.', 'In the Garage you can change colours, rims, spoilers, neon and even the horn.'],
-    ['U telefunu sona mentri guidi: rispunni e parti na missioni.', 'The phone rings while you drive: answer it and a mission starts.'],
+    ['U telèfunu sona mentri guidi: rispunni e parti na missioni.', 'The phone rings while you drive: answer it and a mission starts.'],
     ['Cu jetta a munnizza nta strata o lassa a màchina in terza fila? Scinni e dàcci na buaffa.', 'Someone dumping rubbish or parked in triple file? Get out and give them a slap.'],
     ['Duni troppi buaffi e a genti ti rispunni: parti a Sciarra, cû quaittiari ca fa u tifu.', 'Slap too many people and they slap back: a Sciarra starts, with the whole street cheering.'],
     ['A piari, unni u pirìculu è avutu, ti fannu u fiaimmu: si un vinci a Sciarra ti futtinu i pìcciuli.', 'On foot, where the danger is high, people stop you: lose the Sciarra and they take your money.'],   // DRAFT for the owner (11 Dec 2026)
@@ -24,7 +24,7 @@
     ['Online a città è china ri genti: nta lista viri unn’è ognunu, e cu Raggiungi ci arrivi.', 'Online the city fills up: the list shows where everyone is, and Raggiungi takes you there.'],
     ['Ô stadiu Barbera c’è un palluni: spìngilu cû lapa e fai gol.', 'At the Barbera stadium there is a ball: push it with the lapa and score.'],
     ['Reti, muretti e siepi ri giardinu si ruimpinu si ci vai fuaitti.', 'Fences, garden walls and hedges break if you hit them hard enough.'],
-    ['Paliaimmu ha tanti segreti: nta Collezioni sunnu ??? finu a quannu un li trovi.', 'Palermo has plenty of secrets: they show as ??? in Collections until you find them.'],
+    ['Paliaimmu avi tanti segreti: nta Collezioni sunnu ??? finu a quannu un li trovi.', 'Palermo has plenty of secrets: they show as ??? in Collections until you find them.'],
     ['Si fai truappu buiḍḍiellu arriva a pulizzìa: si ti fiaimmi ti fannu puru a multa.', 'Cause too much chaos and the police come: if you stop, they fine you too.'],
     ['Nni truavi nni Istagramm: @bonnie_studios_.', 'Find us on Instagram: @bonnie_studios_.'],
   ];
@@ -115,7 +115,7 @@
         rot.innerHTML = '<div class="rot-ring"><svg class="rot-arc" viewBox="0 0 120 120" aria-hidden="true"><path d="M24 40 A42 42 0 0 1 96 36"/><path class="rot-head" d="M97 20 L97 38 L79 36"/></svg>' +
           '<svg class="rot-phone" viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="5" width="26" height="54" rx="6"/><path d="M28 10h8"/><circle cx="32" cy="53" r="1.8"/></svg></div>' +
           '<div class="rot-t"></div><div class="rot-card"><i aria-hidden="true">i</i><p class="rot-it"></p></div>';
-        rot.querySelector('.rot-t').textContent = en ? 'Turn your phone sideways' : 'Gira u telefunu ri latu';
+        rot.querySelector('.rot-t').textContent = en ? 'Turn your phone sideways' : 'Gira u telèfunu ri latu';
         rot.querySelector('.rot-it').textContent = en ? 'If the page doesn\'t rotate (it happens inside Instagram or Facebook), open it in your phone\'s browser: menu \u22ee or \u22ef, then "Open in browser".' : 'Se la pagina non gira (succede aprendo il link da Instagram o Facebook), àprila nel browser del telefono: menu \u22ee o \u22ef, poi "Apri nel browser".';
         document.body.appendChild(rot);
       }

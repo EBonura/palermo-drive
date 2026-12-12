@@ -58,7 +58,7 @@ export const GOALS = [
   // Senzu cìvicu and the fermo (src/jobs/job-civic.js, src/sciarra/sfida.js), the steamed-up cars (src/jobs/job-foot.js): DRAFT words for the owner
   g('malu', 'civ-munnizza', 'Munnizza ô mittenti', 'Return to sender', 'Unu ca jetta a munnizza pâ strata.', 'Someone throwing rubbish in the street.', 5, 1, count('civ:munnizza'), null),
   g('malu', 'civ-tripla', 'Tripla fila', 'Triple parking', 'Na màchina ferma ammenzu â strata.', 'A car stopped in the middle of the road.', 5, 1, count('civ:tripla'), null),
-  g('malu', 'civ-monopattino', 'Fermata obbligatoria', 'Compulsory stop', 'Un monopattinu supra u marciapiede.', 'A scooter on the pavement.', 5, 1, count('civ:monopattino'), null),
+  g('malu', 'civ-monopattino', 'Fermata obbligatoria', 'Compulsory stop', 'Un monopattinu supra u marciapieri.', 'A scooter on the pavement.', 5, 1, count('civ:monopattino'), null),
   g('malu', 'civ-10', 'Senzu cìvicu', 'Civic duty', 'Metti a postu 10 maleducati.', 'Put 10 rude people right.', 40, 10, count('civic'), null),
   g('malu', 'civ-quaittiari', 'Senzu cìvicu ovunqui', 'Civic duty everywhere', 'Nta cincu quaittiari riversi.', 'In five different quarters.', 50, 5, setSize('civq'), null),
   g('malu', 'gang', 'U quaittiari ti rispetta', 'The quarter respects you', 'Ti fannu u fiaimmu e a Sciarra a vinci tu.', 'They stop you and you win the Sciarra.', 15, 1, count('beaten'), null),
@@ -66,7 +66,7 @@ export const GOALS = [
   g('malu', 'penna', 'Sienza penna', 'No pen', 'Scappa ri Fratelli La Penna.', 'Get away from the La Penna brothers.', 10, 1, c => Math.min(1, keys(c.ev.done, 'penna:')), kind('penna')),
 
   g('food', 'lost', 'Manciari truvatu', 'Lost food', 'Truova u manciari ri 21 puasti.', 'Find the food of 21 places.', 150, 21, c => Object.keys(c.ev.food || {}).length, kind('food')),
-  g('food', 'pubs', 'Giro ri pub', 'Pub round', 'Fai a commissioni ri ogni pub.', 'Run every pub’s errand.', 120, c => c.pubs, c => Object.keys(c.ev.pubs || {}).length, { missions: id => PUBS.some(p => id === 'pub:' + p.id) }),
+  g('food', 'pubs', 'Giru ri pub', 'Pub round', 'Fai a commissioni ri ogni pub.', 'Run every pub’s errand.', 120, c => c.pubs, c => Object.keys(c.ev.pubs || {}).length, { missions: id => PUBS.some(p => id === 'pub:' + p.id) }),
   g('food', 'stops', 'Tutti i pezzi', 'Every counter', 'Fèrmati nta tutti i 6 Manci.', 'Stop at the 6 Manci shops.', 30, MANCI_SITES.length, setSize('manci'), { at: MANCI_SITES.map(p => [p.lat, p.lon]) }),
   g('food', 'street', 'Manciate ppì strata', 'Street food', 'Stigghiola, pollanche, granita, cornetto.', 'Stigghiola, corn, granita, cornetto.', 25, 4, c => STREET_FOOD.filter(k => c.s.street?.[k]).length, { at: CORNETTI.map(p => [p.lat, p.lon]), night: true }),
   g('food', 'drink', 'A prima bevuta', 'First drink', 'Â puaitta ri un pub, ri sira.', 'At a pub door, after dark.', 5, 1, count('drinks'), { at: PUBS.map(p => [p.lat, p.lon]), night: true }),

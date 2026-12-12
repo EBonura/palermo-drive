@@ -65,13 +65,13 @@ export const FANS = {
   ],
   donut: [
     ['Ma chi fa, gira ntunnu?!', 'What is he doing, spinning around?!'],
-    ['Gira cumu na trottula!', 'He spins like a top!'],
+    ['Gira comu na tròttula!', 'He spins like a top!'],
     ['Chiamati i jardinieri!', 'Call the groundsmen!'],
     ['Nni stai rumpennu tuttu u pratu!', 'You are tearing up the whole lawn!'],
   ],
   park: [
     ['Si fermàu! Chi voli, u paicheggiu?!', 'He stopped! Does he want a parking spot?!'],
-    ['S’assittau nta mienzu ô campu!', 'He sat down in the middle of the pitch!'],
+    ['S’assittàu nta mienzu ô campu!', 'He sat down in the middle of the pitch!'],
     ['Chi fa, u pic-nic?!', 'What, a picnic?!'],
     ['Spingitilu fora, stu lapista!', 'Push him out, this lapa driver!'],
   ],
@@ -96,7 +96,7 @@ export const COMMENT = {
   miss: [['Fora! Ppì nu pilu!', 'Wide! By a hair!']],
   post: [['U palu! U palu!', 'The post! The post!']],
   bar: [['Supra â traivessa!', 'Over the bar!']],
-  donut: [['Gira cumu na trottula! L’aibitru è ciuttu.', 'He spins like a top! The referee is dizzy.']],
+  donut: [['Gira comu na tròttula! L’aibitru è ciuttu.', 'He spins like a top! The referee is dizzy.']],
   park: [['Si fermàu. L’aibitru mostra u cartellinu giallu.', 'He stopped. The referee shows a yellow card.']],
 };
 

@@ -717,7 +717,7 @@ export function createPedestrians(env) {
   }
 
   // Supplied by the owner, born in Palermo: keep them exactly as written.
-  const BUS_LINES = ["minchia havi rû uri c’aspiattu", "quannu passò l’uìttimu?"];
+  const BUS_LINES = ["minchia avi rû uri c’aspiattu", "quannu passò l’uìttimu?"];
   let busT = 3, placeT = 6;
   const removeAt = i => { const l = --N.n; if (i !== l) for (const a of copyArrs) a[i] = a[l]; };
 

@@ -59,7 +59,7 @@ const BUSTED_LINES = [
   ['Giovanotto favorisca documenti', 'Young man, your papers, please.'],
   ['I frecce chi ffa? I lassaisti a casa?', 'What about your indicators? Did you leave them at home?'],
   ['Il brigadiere dice che la lapa non è una macchina da corsa.', 'The sergeant says a lapa is not a racing car.'],
-  ["Ma u viristi u semaforo russu? T’ai a canciari l’occhiali?", 'Did you see the red light? Do you need new glasses?'],
+  ["Ma u viristi u semàforu russu? T’ai a canciari l’occhiali?", 'Did you see the red light? Do you need new glasses?'],
 ];
 
 export function createPolice(env, T) {
