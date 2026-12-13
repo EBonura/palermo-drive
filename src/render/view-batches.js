@@ -7,7 +7,7 @@ function poolFor(o) {
   if (!g.boundingBox) g.computeBoundingBox();
   const center = g.boundingBox.getCenter(new THREE.Vector3());
   const half = g.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-  return { center, half, mat: o.material, color: !!o.instanceColor, sources: [], mesh: null };
+  return { center, half, tree: !!o.userData.viewTree, mat: o.material, color: !!o.instanceColor, sources: [], mesh: null };
 }
 
 // A transformed box, including pitched and overturned vehicles. The small
@@ -22,10 +22,7 @@ function bounds(o, pool) {
     for (let axis = 0; axis < 3; axis++) {
       const k = p + axis, l = a[k], m = a[k+4], n = a[k+8];
       const x = a[k+12] + l*c.x + m*c.y + n*c.z;
-      // Include the maximum crown sway and leaf flutter in local space
-      // before scaling (tree-detail.js uses up to .091 m on x and z).
-      const wind = o.userData.viewTree ? 0.1 : 0;
-      const r = Math.abs(l)*(h.x+wind) + Math.abs(m)*(h.y+wind) + Math.abs(n)*(h.z+wind) + 0.5;
+      const r = Math.abs(l)*h.x + Math.abs(m)*h.y + Math.abs(n)*h.z + 0.5;
       const q = i*6 + (axis === 0 ? 0 : axis === 1 ? 5 : 1);
       b[q] = x - r; b[q + (axis === 1 ? -1 : 2)] = x + r;
     }
@@ -40,7 +37,7 @@ function upload(attr, n) {
   attr.needsUpdate = true;
 }
 
-export function viewBatches(test, outsideView = test) {
+export function viewBatches(test) {
   // One scratch list shared by all geometries. Keep just numeric indices so
   // we can reuse the storage without keeping unloaded tiles alive.
   const rows = [];
@@ -51,7 +48,7 @@ export function viewBatches(test, outsideView = test) {
         !o.receiveShadow || o.renderOrder || o.children.length) return false;
     let pool = pools.get(o.geometry);
     if (!pool) pools.set(o.geometry, pool = poolFor(o));
-    if (pool.mat !== o.material || pool.color !== !!o.instanceColor) return false;
+    if (pool.tree !== !!o.userData.viewTree || pool.mat !== o.material || pool.color !== !!o.instanceColor) return false;
     if (!pool.sources.length) active.push(pool);
     pool.sources.push(o);
     return true;
@@ -63,17 +60,16 @@ export function viewBatches(test, outsideView = test) {
       let n = 0, total = 0;
       for (let source = 0; source < sources.length; source++) {
         const o = sources[source];
-        const boxes = bounds(o, pool);
         total += o.count;
-        // The cell already passed the wall test. Thousands of trees on a
-        // waterfront sightline need only the four camera planes here.
-        const tree = o.userData.viewTree;
+        if (pool.tree) { n += o.count; continue; }
+        const boxes = bounds(o, pool);
         for (let j = 0; j < o.count; j++) {
-          if (tree ? outsideView(boxes, j*6) : test(boxes, j*6)) continue;
+          if (test(boxes, j*6)) continue;
           rows[n*2] = source; rows[n*2+1] = j; n++;
         }
       }
-      stats.tested += total; stats.culled += total - n;
+      if (!pool.tree) stats.tested += total;
+      stats.culled += total - n;
       stats.skippedTris += (total - n) * (g.index || g.attributes.position).count / 3;
       if (n === total && sources.length === 1) flat.push(first);
       else if (n) {
@@ -90,7 +86,22 @@ export function viewBatches(test, outsideView = test) {
         }
         const keys = pool.keys;
         let dirty = false;
-        for (let i = 0; i < n; i++) {
+        // A tree cell is already culled and faded as a unit. Copy contiguous
+        // cells only when a source changes or moves within the packed draw.
+        if (pool.tree) {
+          let offset = 0;
+          for (const o of sources) {
+            const k = 4 * offset, a = o.instanceMatrix, c = o.instanceColor;
+            if (keys[k] !== o.id || keys[k+1] !== o.count || keys[k+2] !== a.version || keys[k+3] !== (c ? c.version : 0)) {
+              keys.fill(-1, k, k + 4 * o.count);
+              keys[k] = o.id; keys[k+1] = o.count; keys[k+2] = a.version; keys[k+3] = c ? c.version : 0;
+              m.instanceMatrix.array.set(a.count === o.count ? a.array : a.array.subarray(0, 16 * o.count), offset * 16);
+              if (c) m.instanceColor.array.set(c.count === o.count ? c.array : c.array.subarray(0, 3 * o.count), offset * 3);
+              dirty = true;
+            }
+            offset += o.count;
+          }
+        } else for (let i = 0; i < n; i++) {
           const o = sources[rows[i*2]], j = rows[i*2+1], k = i*4, a = o.instanceMatrix, c = o.instanceColor;
           if (keys[k] === o.id && keys[k+1] === j && keys[k+2] === a.version && keys[k+3] === (c ? c.version : 0)) continue;
           keys[k] = o.id; keys[k+1] = j; keys[k+2] = a.version; keys[k+3] = c ? c.version : 0;

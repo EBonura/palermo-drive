@@ -44,18 +44,35 @@ assert.equal(a.instanceMatrix.array[12], 20);
 b.material = material.clone();
 assert.equal(batches.add(b), false);
 
-// A crown can sway across the left edge of the view. Its nominal edge
-// and the usual half-metre margin alone would have hidden the first tree.
-const vegetation = viewBatches(() => { throw Error('unexpected per-tree wall test'); },
-  (box, i) => box[i] > 0);
-const trees = source();
-trees.userData.viewTree = true;
-trees.setMatrixAt(0, new THREE.Matrix4().makeTranslation(1.55, 0, 0));
-const view = [];
-assert.ok(vegetation.add(trees));
-vegetation.flush(view);
-assert.equal(view[0].count, 1);
-assert.equal(trees.count, 2);
-assert.equal(vegetation.stats.culled, 1);
-assert.equal(view[0].instanceMatrix.array[12], Math.fround(1.55));
-console.log('Passed compact attributes, batching, movement and tree visibility checks.');
+// Whole tree cells share a draw. Changing visibility can shift the start
+// of the next cell and overwrite part of a previously cached range.
+const vegetation = viewBatches(() => { throw Error('unexpected per-tree test'); });
+const grove = [source(), source(), source()];
+grove.forEach((o, n) => {
+  o.userData.viewTree = true;
+  o.setMatrixAt(0, new THREE.Matrix4().makeTranslation(n, 0, 0));
+});
+function checkCells(cells) {
+  const view = [];
+  for (const o of cells) assert.ok(vegetation.add(o));
+  vegetation.flush(view);
+  assert.equal(view.length, 1);
+  const m = view[0];
+  assert.equal(m.count, cells.reduce((n, o) => n + o.count, 0));
+  for (const attr of ['instanceMatrix', 'instanceColor']) {
+    const size = m[attr].itemSize;
+    assert.deepEqual(Array.from(m[attr].array.subarray(0, size * m.count)),
+      cells.flatMap(o => Array.from(o[attr].array.subarray(0, size * o.count))));
+  }
+  return m.instanceMatrix.version;
+}
+assert.equal(checkCells(grove), checkCells(grove));
+grove[0].count = 1;
+checkCells(grove);
+checkCells(grove.slice(1));
+grove[0].count = 2;
+grove[2].setColorAt(1, new THREE.Color(0, 0, 1));
+grove[2].instanceColor.needsUpdate = true;
+checkCells(grove);
+checkCells(grove.slice().reverse());
+console.log('Passed compact attributes, batching, movement and tree cell checks.');
