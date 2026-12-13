@@ -125,4 +125,5 @@ export const FUEL_SITES = [
   {key:"4057,1929", x:4056.8, z:1928.7, s:-0.1279, c:0.9918, L:23, D:9, I:2, k:0, H:5.2, ki:0, to:[-13, -11.2], ap:null, cr:0, sk:[]},
   {key:"4488,2113", x:4483.6, z:2116.3, s:-0.8674, c:-0.4976, L:26, D:17.2, I:4, k:1, H:5.1, ki:0, to:[14.5, -11.5], ap:[-12.5, 18], cr:[18.5, -13, 12.6], sk:[]},
   {key:"4639,2727", x:4656.5, z:2719.6, s:0.3318, c:-0.9433, L:22, D:9, I:2, k:2, H:5.4, ki:[1, 9.1, 6, 4, 3], to:null, ap:null, cr:[14, -7.5, 11.6], sk:[]},
+  {key:"6017,3601", x:6017.2, z:3601.2, s:0.34, c:-0.94, L:7, D:7, I:1, k:1, H:5, ki:0, to:[5, -6.4], ap:null, cr:0, sk:["w80588958"]},   // Via Messina Montagne, the small station the planner left out (its canopy was mapped as a 7 m square roof): Mapillary 940687656742999; added by hand, plain colours
 ];
