@@ -293,6 +293,14 @@ class WBuf extends Buf {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.p.done(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.n.done(), 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.c.done(), 3)); g.setAttribute('aUv', new THREE.BufferAttribute(this.uv.done(), 2)); g.setAttribute('aLayer', new THREE.BufferAttribute(this.ly.done(), 1));
+    // Keep the contiguous vertex ranges used when a wall breaks. Only the
+    // index is reordered into spatial runs by the renderer, never the positions.
+    const n = g.attributes.position.count;
+    if (n >= 4500) {
+      const order = n < 65536 ? new Uint16Array(n) : new Uint32Array(n);
+      for (let i = 0; i < n; i++) order[i] = i;
+      g.setIndex(new THREE.BufferAttribute(order, 1));
+    }
     return new THREE.Mesh(g, mat);
   }
 }

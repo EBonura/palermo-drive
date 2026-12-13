@@ -3,6 +3,7 @@
 // tiles), 25 m cells within HI_R of the camera, 50 m beyond, one draw call a chunk. The coarse far cells of a tile are left out (world.js reads `fine`) while a fine mesh
 // stands on them, and so are the tiles that stream in as real terrain (`hidden`). Heights only: the manifest and the tiles are not touched, and ground() stays the coarse grid.
 import * as THREE from 'three';
+import { tileRuns } from '../render/tile-runs.js';
 
 const T = 500, STEP = 25, N = 21, CT = 4;   // tile side, node spacing, nodes per tile side, tiles per chunk side
 const HI_R = 4500, SKIRT = 60, HYST = 400;
@@ -79,6 +80,7 @@ export function createHills({ root, url, mat, farM, colour, free }) {
     const mesh = new THREE.Mesh(geo, mat); mesh.name = 'hills_' + a + '_' + b; mesh.receiveShadow = true; mesh.frustumCulled = true;
     if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); }
     free?.(mesh);
+    ch.minY = y0 - 0.6 - SKIRT; ch.maxY = y1;
     ch.mesh = mesh; ch.nn = nn; ch.c = c; ch.nb = nb; ch.ver = -1;
     root.add(mesh);
   }
@@ -86,9 +88,11 @@ export function createHills({ root, url, mat, farM, colour, free }) {
   // which tiles of a built chunk show: those with data that the streamer has not replaced by real terrain
   function index(ch, hidden) {
     const { a, b, c, nn, nb, idx } = ch; let n = 0;
+    const runs = tileRuns(ch.mesh, CT * CT);
     const on = (u, v) => u >= 0 && v >= 0 && u < CT && v < CT && ch.act.has(nk(a * CT + u, b * CT + v)) && !hidden.has(nk(a * CT + u, b * CT + v));
     for (let u = 0; u < CT; u++) for (let v = 0; v < CT; v++) {
       if (!on(u, v)) continue;
+      const start = n;
       for (let j = v * c; j < (v + 1) * c; j++) for (let i = u * c; i < (u + 1) * c; i++) {
         const k = j * nn + i; idx[n++] = k; idx[n++] = k + nn; idx[n++] = k + 1; idx[n++] = k + 1; idx[n++] = k + nn; idx[n++] = k + nn + 1;
       }
@@ -101,7 +105,9 @@ export function createHills({ root, url, mat, farM, colour, free }) {
           idx[n++] = p; idx[n++] = p2; idx[n++] = s0 + q; idx[n++] = p2; idx[n++] = s0 + q + 1; idx[n++] = s0 + q;
         }
       }
+      runs.add(start, n - start, (a * CT + u) * T, (b * CT + v) * T, T, ch.maxY, ch.minY);
     }
+    runs.finish();
     ch.mesh.geometry.setDrawRange(0, n); ch.mesh.geometry.index.needsUpdate = true; ch.mesh.visible = n > 0; ch.tris = n / 3; ch.ver = 0;
   }
 

@@ -5,6 +5,7 @@
 // boxes are shown until the tile has real buildings (low or full detail, src/city/world.js), then its index range drops out of the chunk's draw range.
 // Nothing here fetches tiles: the whole layer is one small file, so the horizon costs a few triangles per tile, not a tile download.
 import * as THREE from 'three';
+import { tileRuns } from '../render/tile-runs.js';
 import '../render/lodfade.js';   // (the shared dither test, fadeBayer, in the alphatest chunks)
 
 const HQ = [3, 5, 7.5, 10.5, 14, 18, 23, 30, 40, 55, 75]; // height classes, same table as tools/farcity.mjs
@@ -88,10 +89,12 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
     };
     for (const e of tiles) {
       const start = ii, v0 = v, x0 = e.i * T, z0 = e.j * T;
+      let minY = Infinity, maxY = -Infinity;
       for (let b = e.off; b < e.off + e.n; b++) {
         const xa = x0 + bx[b] * cell, za = z0 + bz[b] * cell, xb = Math.min(x0 + T, xa + bw[b] * cell), zb = Math.min(z0 + T, za + bd[b] * cell), m = bm[b], p = pal[bc[b]];
         const g = Math.min(ground(xa, za), ground(xb, za), ground(xa, zb), ground(xb, zb), ground((xa + xb) / 2, (za + zb) / 2));
         const top = g + HQ[bq[b]], bot = g - SKIRT;
+        minY = Math.min(minY, bot); maxY = Math.max(maxY, top);
         // roof: (xa,za) (xa,zb) (xb,zb) (xb,za) wound so the normal is +y (the quad helper takes a bottom edge, so write it by hand)
         { const o = v * 3;
           pos[o] = xa; pos[o + 1] = top; pos[o + 2] = za; pos[o + 3] = xa; pos[o + 4] = top; pos[o + 5] = zb; pos[o + 6] = xb; pos[o + 7] = top; pos[o + 8] = zb; pos[o + 9] = xb; pos[o + 10] = top; pos[o + 11] = za;
@@ -103,7 +106,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
         if (m & 8) quad(xa, 0, za, xa, 0, zb, top, bot, -1, 0, 0, p.wall);
         if ((++nbx & 255) === 0) yield;
       }
-      ranges.push({ k: e.k, start, count: ii - start, v0, v1: v });
+      ranges.push({ k: e.k, x0, z0, minY, maxY, start, count: ii - start, v0, v1: v });
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -120,7 +123,13 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
 
   function applyHidden(ch) {
     let n = 0;
-    for (const r of ch.ranges) if (!hidden.has(r.k)) { ch.live.set(ch.master.subarray(r.start, r.start + r.count), n); n += r.count; }
+    const runs = tileRuns(ch.mesh, ch.ranges.length);
+    for (const r of ch.ranges) if (!hidden.has(r.k)) {
+      ch.live.set(ch.master.subarray(r.start, r.start + r.count), n);
+      runs.add(n, r.count, r.x0, r.z0, T, r.maxY, r.minY);
+      n += r.count;
+    }
+    runs.finish();
     ch.geo.setDrawRange(0, n); ch.geo.index.needsUpdate = true; ch.mesh.visible = n > 0; ch.tris = n / 3;
   }
   // keys: the Set of tile keys that have real buildings now (low or full detail)

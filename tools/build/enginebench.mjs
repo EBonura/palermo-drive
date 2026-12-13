@@ -403,8 +403,8 @@ else if (MODE === 'look') {
 }
 else if (MODE === 'drive') {
   const A = await launch(), B = await launch(), rs = [];
-  const run = async (browser, extra) => {
-    const page = await open(browser, port, 'qc', extra); const cdp = await page.createCDPSession(); await cdp.send('Performance.enable'); await sleep(SETTLE);
+  const run = async (browser, extra, site) => {
+    const page = await open(browser, site, 'qc', extra); const cdp = await page.createCDPSession(); await cdp.send('Performance.enable'); await sleep(SETTLE);
     if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
     await sleep(3000);
     const metric = async m => (await cdp.send('Performance.getMetrics')).metrics.find(x => x.name === m).value;
@@ -413,7 +413,7 @@ else if (MODE === 'drive') {
     const t1 = await metric('TaskDuration'); await page.close();
     return { ...R, main: (t1 - t0) * 1000 / R.frames };
   };
-  for (let k = 0; k < RUNS; k++) { const [a, b] = await Promise.all([run(A, QA), run(B, Q)]); rs.push({ a, b }); console.log('run', k, 'before', JSON.stringify(a)); console.log('run', k, 'after ', JSON.stringify(b)); }
+  for (let k = 0; k < RUNS; k++) { const [a, b] = await Promise.all([run(A, QA, port), run(B, Q, srvB ? srvB.port : port)]); rs.push({ a, b }); console.log('run', k, 'before', JSON.stringify(a)); console.log('run', k, 'after ', JSON.stringify(b)); }
   await A.close(); await B.close();
 }
 else if (MODE === 'eval') {   // --file x.js holds an async function body, run in the page after the settle time; what it returns is printed as JSON

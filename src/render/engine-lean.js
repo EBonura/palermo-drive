@@ -268,7 +268,16 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   const sTop = new Float32Array(RAYS + 1), sBot = new Float32Array(RAYS + 1);   // per ray: the slope of the top and the bottom of the view along it
   const topA = new THREE.Vector3(), topB = new THREE.Vector3(), botA = new THREE.Vector3(), botB = new THREE.Vector3(), _nT = new THREE.Vector3(), _nB = new THREE.Vector3();
   let camX = 0, camY = 0, camZ = 0, fx = 0, fz = 1, X = 1, fanOK = false;
+  // The angular fan encloses the widest part of a pitched view. Reject
+  // boxes wholly beyond its actual sides before dividing all four corners.
+  const viewClip = new THREE.Matrix4(), viewPlanes = new THREE.Frustum();
+  function outside(p, x0, z0, x1, z1, top, bot) {
+    const n = p.normal;
+    return n.x * (n.x < 0 ? x0 : x1) + n.z * (n.z < 0 ? z0 : z1) +
+      n.y * (n.y < 0 ? bot : top) + p.constant < -0.5;
+  }
   function setupFan(cam) {
+    viewPlanes.setFromProjectionMatrix(viewClip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     cam.getWorldPosition(_c); camX = _c.x; camY = _c.y; camZ = _c.z;
     cam.getWorldDirection(_f);
     const h = Math.hypot(_f.x, _f.z);
@@ -347,6 +356,8 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // 0 visible, 1 behind the walls, 2 outside the fan
   function test(B, o) {
     const x0 = B[o], z0 = B[o + 1], x1 = B[o + 2], z1 = B[o + 3], top = B[o + 4], bot = B[o + 5];
+    const planes = viewPlanes.planes;
+    for (let i = 0; i < 4; i++) if (outside(planes[i], x0, z0, x1, z1, top, bot)) return 2;
     const ax = x0 - camX, bx = x1 - camX, az = z0 - camZ, bz = z1 - camZ;
     const ndx = Math.max(0, ax, -bx), ndz = Math.max(0, az, -bz), near2 = ndx * ndx + ndz * ndz;
     if (near2 < 1) return 0;
@@ -404,7 +415,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       else { firsts[n] = start[p]; counts[n] = count[p]; n++; }
     }
     if (!n) return 1;
-    R.n = n; R.frame = frameNo; st.runTris += tot / 3; st.runWhole += (start[start.length - 1] + count[count.length - 1]) / 3;
+    R.n = n; R.frame = frameNo; st.runTris += tot / 3; st.runWhole += (start[F.length / BOX - 1] + count[F.length / BOX - 1]) / 3;
     return 0;
   }
 
@@ -444,7 +455,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         const o = n * BOX;
         if (fanOK && boxes[o] === boxes[o]) {
           tested++;
-          const U = l.userData, runs = U.leanRuns;
+          const U = l.userData, runs = on.parts && U.leanRuns;
           const v = runs ? pickRuns(boxes, o, U.leanSub, runs) : verdict(boxes, o, U.leanSub, U);
           if (v === 1) { hid++; hiddenNow.push(l); continue; }
           if (v === 2) { out++; hiddenNow.push(l); continue; }
