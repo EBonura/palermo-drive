@@ -833,12 +833,31 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     let A = [pos, nor, col, uv, pav, yar, rda], I = idx;
     if (xv.length || ii < nIdx) {   // the cut: append the pieces' vertices (every attribute interpolated) and indices
       const nv = total + xv.length, sz = [3, 3, 3, 2, 1, 1, 1];
-      A = A.map((a, q) => { const b = new Float32Array(nv * sz[q]); b.set(a); const d = sz[q];
-        for (let v = 0; v < xv.length; v++) { const [a0, a1, a2, w0, w1, w2] = xv[v], o = (total + v) * d; for (let c = 0; c < d; c++) b[o + c] = a[a0 * d + c] * w0 + a[a1 * d + c] * w1 + a[a2 * d + c] * w2; }
-        if (q === 0) for (let v = 0; v < xv.length; v++) if (xv[v].length > 6) { const o = (total + v) * 3; const [, , , , , , x, z, mx, mz] = xv[v], L = Math.hypot(mx - x, mz - z) || 1; let y = b[o + 1];   // (at the wall itself the carve is still the street above: the lowest of a few steps towards the middle of the piece)
-          for (const t of [0.08, 0.6, 1.5, L]) { const u = Math.min(t, L) / L; y = Math.min(y, carve(x + (mx - x) * u, z + (mz - z) * u, b[o + 1])); }
-          b[o + 1] = y - 0.15; }
-        return b; });
+      // A single tunnel can add over 11,000 vertices. Interpolate the
+      // seven attributes together and allow the streamer to pause mid-cut.
+      const base = A;
+      A = base.map((a, q) => { const b = new Float32Array(nv * sz[q]); b.set(a); return b; });
+      for (let v = 0; v < xv.length; v++) {
+        if ((v & 63) === 0 && sliceOver()) yield;
+        const p = xv[v], a0 = p[0], a1 = p[1], a2 = p[2], w0 = p[3], w1 = p[4], w2 = p[5];
+        for (let q = 0; q < base.length; q++) {
+          const a = base[q], b = A[q], d = sz[q], o = (total + v) * d;
+          for (let c = 0; c < d; c++) b[o + c] = a[a0 * d + c] * w0 + a[a1 * d + c] * w1 + a[a2 * d + c] * w2;
+        }
+        if (p.length > 6) {
+          // At the wall itself the carve is still the street above. Take
+          // the lowest of four steps towards the middle of the piece.
+          const x = p[6], z = p[7], dx = p[8] - x, dz = p[9] - z, L = Math.hypot(dx, dz) || 1;
+          const o = (total + v) * 3 + 1, top = A[0][o];
+          let y = top;
+          for (let k = 0; k < 4; k++) {
+            const u = Math.min(k === 0 ? 0.08 : k === 1 ? 0.6 : k === 2 ? 1.5 : L, L) / L;
+            y = Math.min(y, carve(x + dx * u, z + dz * u, top));
+          }
+          A[0][o] = y - 0.15;
+        }
+      }
+      if (sliceOver()) yield;
       I = nv < 65536 ? new Uint16Array(ii + xi.length) : new Uint32Array(ii + xi.length); I.set(idx.subarray(0, ii)); I.set(xi, ii); ii += xi.length;
     }
     const geo = new THREE.BufferGeometry();
@@ -1863,7 +1882,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         key = dl * (1 + (a < 0 ? -2 * sf * a : -0.25 * sf * a)); lkey = t.d < LOW_BEHIND ? t.d : t.d * (1 + (a < 0 ? -1.5 * sf * a : 0));   // (a minimal low ring stays round the car, so a U-turn is not into far boxes)
       }   // (lkey: the low ring behind the car shrinks as well, its triangles go ahead)
       t.key = key; t.lkey = lkey;
-      t.dw = key < rFull + (t.lod === 2 ? CFG.hyst : 0) ? 2 : t.d < CFG.rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
+      // Protect an in-flight upgrade from the same small speed and budget
+      // fluctuations as a finished one. Otherwise it can restart every turn.
+      t.dw = key < rFull + (t.lod === 2 || t.hasFull ? CFG.hyst : 0) ? 2 : t.d < CFG.rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
       est += estimate(t, 0);
     }
     if (farCity) est += farCity.trisAround(fx, fz, farRadius(), inKeys);
@@ -1882,7 +1903,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const t of byKey) {
       if (t.dw < 2 || t.want >= 2) continue;
       const dl = estimate(t, 2) - estimate(t, t.want);
-      if (est + dl > CFG.triCap * (t.lod === 2 ? 1.08 : 1)) break;
+      if (est + dl > CFG.triCap * (t.lod === 2 || t.hasFull ? 1.08 : 1)) break;
       t.want = 2; est += dl;
     }
     // The tiles round one that gets full detail get low detail whatever the budget says: its border is built from their ground and their data (neighbourGround). Settled, the budget gives them that
