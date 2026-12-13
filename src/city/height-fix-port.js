@@ -1,0 +1,13 @@
+// Halls of the shipyard's back yard and of the port's edge (Acquasanta, Via dei Cantieri) that the district tables dressed as flats and nineteenth-century blocks (13 Dec 2026).
+// Each footprint was laid on the Esri World Imagery aerial: barrel-vaulted and ribbed metal roofs, photovoltaic arrays, yards with lorries, no courtyard, balconies or gardens.
+// The red tile-roofed blocks beside them (the old workshops and the courtyard building on the street) are left as they are. Dressed like the other halls (STYLE_FIX, src/city/height-fix-ovest.js).
+import { STYLE_FIX } from './height-fix-ovest.js';
+Object.assign(STYLE_FIX, {
+  w278800282: 'ind',   // 7568 m2 porto, was n19 at 14 m: the barrel-vaulted halls with solar panels south of the long shed
+  w278804433: 'ind',   // 1975 m2 periph, was pal at 20.6 m: the vaulted hall at their east end
+  x44976: 'ind',       // 2292 m2 acquasanta, was n19 at 15.6 m: the tan-roofed shed row
+  w278475387: 'ind',   // 1109 m2 acquasanta, was n19 at 8.2 m: its lower west aisle
+  w278802691: 'ind',   // 887 m2 acquasanta, was res at 8.2 m: the white ribbed-roof hall
+  w278804965: 'ind',   // 869 m2 acquasanta, was res at 15.9 m: the same hall, the taller part
+  w278803411: 'ind',   // 2258 m2 acquasanta, was n19 at 15.6 m: the sheds at the yard's north gate
+});

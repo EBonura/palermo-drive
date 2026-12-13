@@ -30,6 +30,7 @@ import { ROOF_RC, ROOF_FLAT, SLIVERS, REPLACE } from './roof-fix-aerial.js';
 import { SPLIT_RULES } from './block-split-rules.js';
 import { splitPieces, decodePieces } from './block-split-fn.js';   // roof colours read off the aerial near Via Arimondi   // more heights, south-east outskirts
 import './height-fix-ind.js';   // northern industrial zone: halls that were drawn as flats
+import './height-fix-port.js';   // shipyard back yard and port edge: halls that were drawn as flats
 import { HEIGHT_FORCE } from './height-fix-sud.js';   // heights that override a measured 2.5 m floor (south-east industrial belt)
 
 
