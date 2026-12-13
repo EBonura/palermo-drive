@@ -23,4 +23,8 @@ Object.assign(STYLE_FIX, {
   w81512216: 'ret',    // 2391 m2 periph, was res at 6.1 m: a white-roofed store behind a car park with solar canopies
   w81370312: 'ind',    // 2523 m2 zisa, was n19 at 9.2 m: white-roofed halls
   w81132089: 'ind',    // 2267 m2 vsr, was res at 8.1 m: a grey flat-roofed hall
+  // North-west (Uditore, Via Ugo La Malfa side), same check, same day
+  w279170117: 'ind',   // 4485 m2 uditore, was fish at 7.3 m: white and red ribbed-roof sheds in a yard
+  w280092322: 'ind',   // 3447 m2 uditore, was fish at 5.4 m: white logistics halls with lorries at the docks
+  w280093223: 'ind',   // 2692 m2 uditore, was fish at 6.8 m: the long shed beside them, trailers along it
 });
