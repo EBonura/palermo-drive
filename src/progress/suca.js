@@ -307,15 +307,18 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
 
   // a short reward sound: a spray hiss and two rising notes (own AudioContext, made on the first collect, so after a key press)
   let au = null, noise = null;
-  function chime() {
+  async function chime() {
     try {
       if (!au) {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
         au = new AC(); noise = au.createBuffer(1, au.sampleRate * .4, au.sampleRate);
         const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
+      // A resolved resume can still leave audio suspended. Never requeue
+      // the chime in a microtask loop that keeps the next frame from running.
+      if (au.state === 'suspended' && getVolume() > 0) await au.resume();
+      if (au.state !== 'running') return;
       const v = getVolume(); if (!(v > 0)) return;
-      if (au.state === 'suspended') { au.resume().then(chime, () => {}); return; }   // a new context starts suspended: the first tag was always silent
       const t = au.currentTime, out = au.createGain(); out.gain.value = .2 * v; out.connect(au.destination);
       const hiss = au.createBufferSource(), band = au.createBiquadFilter(), env = au.createGain();
       hiss.buffer = noise; band.type = 'bandpass'; band.Q.value = .8; band.frequency.setValueAtTime(2600, t); band.frequency.exponentialRampToValueAtTime(7500, t + .38);
