@@ -40,4 +40,8 @@ Object.assign(STYLE_FIX, {
   w285401467: 'ind',   // 1819 m2 sperone, was n19 at 8.5 m: long sheds of a vehicle depot
   w285401444: 'ind',   // 1648 m2 corsoMille, was n19 at 11.3 m: a dark flat-roofed hall in the fields
   w80723317: 'ind',    // 1582 m2 corsoMille, was res at 8.8 m: a white box in a fenced lot
+  // Tommaso Natale and the motorway side (same check, same day)
+  w285429709: 'ind',   // 2998 m2 tn, was fish at 4 m: white ribbed-roof sheds beside a car park
+  w285449745: 'ind',   // 2519 m2 tn, was fish at 6.6 m: a row of red and white sheds
+  w280100591: 'ind',   // 1690 m2 periph, was pal at 13 m: a long grey-roofed hall beside the motorway
 });
