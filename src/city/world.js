@@ -332,6 +332,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   walls2d.ext = wallGrid; streets.ext = nameGrid;
   initStructs({ wallGrid, ground: (x, z) => tileGround(x, z), exact: (x, z) => { const t = tiles.get(nk(Math.floor(x / T), Math.floor(z / T))); return t && !t.dead && t.nearS ? tileGround(x, z) : undefined; }, hasTile: (x, z) => !M || !!M.tiles[Math.floor(x / T) + '_' + Math.floor(z / T)] }); initQuays({ wallGrid }); setStructRoot(root); initFences({ wall: wallGrid, scene: root });
   let M = null, farM = () => 0, world = null, landPoly = null, farCity = null, farTask = null, wantedOnce = false, visPending = 1, farMissing = 0;
+  // Before Three uploads attributes and before the lean pass picks tile
+  // runs. Mirrors and the main view can have different eye positions.
+  const beforeView = scene.onBeforeRender;
+  scene.onBeforeRender = function (renderer, sc, cam, ...rest) {
+    beforeView.call(this, renderer, sc, cam, ...rest);
+    farCity?.prepare(cam, !world?.wholeFarCity);
+  };
   let tasks = [], pending = [], inflight = 0;
   // City landmarks (src/landmarks/landmarks-city.js, written by the landmarks work): CITY_LANDMARKS = [{ name, x, z, radius, skipIds, build(ctx) -> Object3D }].
   // Instantiated with the full-detail tile that contains (x, z), their skipIds left out of that tile's generic buildings, disposed with the tile.

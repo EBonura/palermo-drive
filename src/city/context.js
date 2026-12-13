@@ -78,59 +78,87 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
     const t0 = performance.now(), tiles = byChunk.get(key), { x: bx, z: bz, w: bw, d: bd, q: bq, c: bc, m: bm, cell } = cols;
     let nv = 0, ni = 0;
     for (const e of tiles) for (let b = e.off; b < e.off + e.n; b++) { const m = bm[b], s = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1) + (m >> 3 & 1); nv += 4 + 4 * s; ni += 6 + 6 * s; }
-    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), col = new Float32Array(nv * 3), idx = new (nv <= 65536 ? Uint16Array : Uint32Array)(ni), ranges = [];
-    let v = 0, ii = 0, nbx = 0;
+    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), col = new Float32Array(nv * 3), faces = new Uint8Array(nv / 4), ranges = [];
+    let v = 0, nbx = 0, lowestRoof = Infinity, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     const quad = (ax, ay, az, bx2, by, bz2, y1, y0, nx, ny, nz, c) => { // wall: bottom edge a->b, normal given; or roof when y0 === null
       const o = v * 3;
       pos[o] = ax; pos[o + 1] = y0; pos[o + 2] = az; pos[o + 3] = bx2; pos[o + 4] = y0; pos[o + 5] = bz2;
       pos[o + 6] = bx2; pos[o + 7] = y1; pos[o + 8] = bz2; pos[o + 9] = ax; pos[o + 10] = y1; pos[o + 11] = az;
       for (let k = 0; k < 4; k++) { nor[(v + k) * 4] = nx * 127; nor[(v + k) * 4 + 1] = ny * 127; nor[(v + k) * 4 + 2] = nz * 127; col[o + k * 3] = c.r; col[o + k * 3 + 1] = c.g; col[o + k * 3 + 2] = c.b; }
-      idx[ii++] = v; idx[ii++] = v + 1; idx[ii++] = v + 2; idx[ii++] = v; idx[ii++] = v + 2; idx[ii++] = v + 3; v += 4;
+      faces[v / 4] = nz < 0 ? 1 : nx > 0 ? 2 : nz > 0 ? 4 : 8; v += 4;
     };
     for (const e of tiles) {
-      const start = ii, v0 = v, x0 = e.i * T, z0 = e.j * T;
+      const v0 = v, x0 = e.i * T, z0 = e.j * T;
       let minY = Infinity, maxY = -Infinity;
       for (let b = e.off; b < e.off + e.n; b++) {
         const xa = x0 + bx[b] * cell, za = z0 + bz[b] * cell, xb = Math.min(x0 + T, xa + bw[b] * cell), zb = Math.min(z0 + T, za + bd[b] * cell), m = bm[b], p = pal[bc[b]];
         const g = Math.min(ground(xa, za), ground(xb, za), ground(xa, zb), ground(xb, zb), ground((xa + xb) / 2, (za + zb) / 2));
         const top = g + HQ[bq[b]], bot = g - SKIRT;
+        minX = Math.min(minX, xa); maxX = Math.max(maxX, xb);
+        minZ = Math.min(minZ, za); maxZ = Math.max(maxZ, zb);
+        lowestRoof = Math.min(lowestRoof, top);
         minY = Math.min(minY, bot); maxY = Math.max(maxY, top);
         // roof: (xa,za) (xa,zb) (xb,zb) (xb,za) wound so the normal is +y (the quad helper takes a bottom edge, so write it by hand)
         { const o = v * 3;
           pos[o] = xa; pos[o + 1] = top; pos[o + 2] = za; pos[o + 3] = xa; pos[o + 4] = top; pos[o + 5] = zb; pos[o + 6] = xb; pos[o + 7] = top; pos[o + 8] = zb; pos[o + 9] = xb; pos[o + 10] = top; pos[o + 11] = za;
           for (let k = 0; k < 4; k++) { nor[(v + k) * 4 + 1] = 127; col[o + k * 3] = p.roof.r; col[o + k * 3 + 1] = p.roof.g; col[o + k * 3 + 2] = p.roof.b; }
-          idx[ii++] = v; idx[ii++] = v + 1; idx[ii++] = v + 2; idx[ii++] = v; idx[ii++] = v + 2; idx[ii++] = v + 3; v += 4; }
+          faces[v / 4] = 16; v += 4; }
         if (m & 1) quad(xb, 0, za, xa, 0, za, top, bot, 0, 0, -1, p.wall);
         if (m & 2) quad(xb, 0, zb, xb, 0, za, top, bot, 1, 0, 0, p.wall);
         if (m & 4) quad(xa, 0, zb, xb, 0, zb, top, bot, 0, 0, 1, p.wall);
         if (m & 8) quad(xa, 0, za, xa, 0, zb, top, bot, -1, 0, 0, p.wall);
         if ((++nbx & 255) === 0) yield;
       }
-      ranges.push({ k: e.k, x0, z0, minY, maxY, start, count: ii - start, v0, v1: v });
+      ranges.push({ k: e.k, x0, z0, minY, maxY, v0, v1: v });
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const fdA = new THREE.BufferAttribute(new Float32Array(nv), 1); fdA.userData = { keep: true }; geo.setAttribute('aFd', fdA);   // per vertex: how far a tile's boxes have faded out (0 not at all, see fadeTile)
-    const live = idx.slice(); geo.setIndex(new THREE.BufferAttribute(live, 1));
+    const live = new (nv < 65536 ? Uint16Array : Uint32Array)(ni); geo.setIndex(new THREE.BufferAttribute(live, 1));
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, fadeMat()); mesh.name = 'farcity_' + key; mesh.matrixAutoUpdate = false; free?.(mesh);
-    const ch = { key, mesh, geo, master: idx, live, ranges, tris: 0, ni, nv, fd: null };
+    const ch = { key, mesh, geo, faces, live, ranges, minX, maxX, minZ, maxZ, lowestRoof, tris: 0, ni, nv, fd: null };
     chunks.set(key, ch); root.add(mesh); built++; buildMs += performance.now() - t0;
     applyHidden(ch);
   }
 
+  // Walls are axis aligned, roofs horizontal, and the material is front
+  // sided. A whole chunk can omit an orientation when every eye in this
+  // neighbourhood is behind it. A turn alone never changes the indices.
+  let eye = false, x = 0, y = 0, z = 0;
+  function faceMask(ch) {
+    if (!eye) return 31;
+    return (z < ch.maxZ + 66 ? 1 : 0) | (x > ch.minX - 66 ? 2 : 0) |
+      (z > ch.minZ - 66 ? 4 : 0) | (x < ch.maxX + 66 ? 8 : 0) |
+      (y > ch.lowestRoof - 8 ? 16 : 0);
+  }
+  function prepare(camera, enabled) {
+    const view = !!(enabled && camera.isPerspectiveCamera && !camera.isArrayCamera && FM?.side === THREE.FrontSide);
+    const e = camera.matrixWorld.elements;
+    if (view === eye && (!view || (Math.abs(x - e[12]) <= 64 && Math.abs(z - e[14]) <= 64 && Math.abs(y - e[13]) <= 6))) return;
+    eye = view; x = e[12]; y = e[13]; z = e[14];
+    for (const ch of chunks.values()) if (ch.mask !== faceMask(ch)) applyHidden(ch);
+  }
   function applyHidden(ch) {
     let n = 0;
+    const mask = ch.mask = faceMask(ch), { faces, live } = ch;
     const runs = tileRuns(ch.mesh, ch.ranges.length);
     for (const r of ch.ranges) if (!hidden.has(r.k)) {
-      ch.live.set(ch.master.subarray(r.start, r.start + r.count), n);
-      runs.add(n, r.count, r.x0, r.z0, T, r.maxY, r.minY);
-      n += r.count;
+      const start = n;
+      for (let v = r.v0; v < r.v1; v += 4) {
+        if (!(mask & faces[v / 4])) continue;
+        live[n++] = v; live[n++] = v + 1; live[n++] = v + 2;
+        live[n++] = v; live[n++] = v + 2; live[n++] = v + 3;
+      }
+      runs.add(start, n - start, r.x0, r.z0, T, r.maxY, r.minY);
     }
     runs.finish();
-    ch.geo.setDrawRange(0, n); ch.geo.index.needsUpdate = true; ch.mesh.visible = n > 0; ch.tris = n / 3;
+    ch.geo.setDrawRange(0, n);
+    ch.geo.index.clearUpdateRanges();
+    if (n) { ch.geo.index.addUpdateRange(0, n); ch.geo.index.needsUpdate = true; }
+    ch.mesh.visible = n > 0; ch.tris = n / 3;
   }
   // keys: the Set of tile keys that have real buildings now (low or full detail)
   function hide(keys) {
@@ -166,7 +194,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
     return n;
   }
   return {
-    load, sync, hide, missing,
+    load, sync, hide, missing, prepare,
     // p in 0..1: the tile's boxes are drawn through a dither that leaves the fraction (1 - p) of the pixels (0: whole). The tile must not be in the set given to hide() while it fades.
     fadeTile(k, p) {
       const e = dir.get(k), ch = e && chunks.get(e.c); if (!ch) return false;
