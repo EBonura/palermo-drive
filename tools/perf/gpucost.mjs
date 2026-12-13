@@ -1,4 +1,5 @@
 // What each feature costs on an Apple GPU, measured in real WebKit (a WKWebView, ANGLE on Metal: the same tile-based GPU family as an iPhone's).
+//   node tools/perf/gpucost.mjs drive --spots foroBack,maqueda --time 13 --secs 30   # game draws at natural cadence, no readback
 //   node tools/perf/gpucost.mjs costs [--spots qc,ballaro] [--k 4] [--v sh0,fog0,...] [--rounds 10] [--n 12] [--pr 2] [--rep 4] [--warm 8]   # per-feature cost, base against each variant in the same page (--v wx=rain: another weather)
 //   node tools/perf/gpucost.mjs census [--spots qc] [--frames 30]                                      # draws and triangles by material (three's count of whole meshes and what reaches GL), GL calls, programs: one frame, or the mean of several
 //   node tools/perf/gpucost.mjs whole [--spots qc] [--k 4] [--n 60] [--root dir]                         # the whole frame at the raised pixel ratio (three samples) and at the phone's: for comparing two checkouts, page by page in turn
@@ -15,6 +16,7 @@
 // ratio k times over the iPhone's 2 (k = 4, the default, is 6752 x 3120 for an 844 x 390 window: 16 times the pixels), so the GPU is what the frame waits for; read the costs as shares of
 // that frame, not as phone milliseconds. --rep draws each frame that many times over (the game's frame and then renderer.render again), and the times are
 // per draw of the frame: the CPU issues the next copy while the GPU works on the last, so what is left is mostly the GPU's time. This Mac's GPU is a lot bigger than a phone's. The window sits off screen and the probe keeps it silent.
+import { SCENES, PAGE_DRIVER, measureFrames } from './drives.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,12 +60,43 @@ function serve(root) {
   });
   return new Promise(r => srv.listen(0, '127.0.0.1', () => r(srv)));
 }
+// Let WebKit and the game schedule frames normally for driving. The GPU
+// cost probe deliberately waits on a pixel and cannot measure frame pacing.
+async function drivePage(route, seconds, settle, install, measure) {
+  const post = msg => window.webkit.messageHandlers.probe.postMessage(msg);
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  try {
+    HTMLMediaElement.prototype.play = function () { this.muted = true; return Promise.resolve(); };
+    for (const k of ['AudioContext', 'webkitAudioContext']) {
+      const Audio = window[k];
+      if (Audio) window[k] = class extends Audio { constructor(...a) { super(...a); super.suspend(); } resume() { return Promise.resolve(); } };
+    }
+    while (!window.game || document.querySelector('#loading:not(.gone)')) await wait(250);
+    await wait(settle);
+    install();
+    if (route.line) window.__drv.start(route.line, route.v);
+    const timing = await measure(seconds, new URLSearchParams(location.search).has('sections'));
+    const rec = window.__pdRec?.analyse();
+    const canvas = window.game.renderer.domElement;
+    post(JSON.stringify({ timing, drive: window.__drv.status(), size: [canvas.width, canvas.height], stutters: rec?.stutters }));
+  } catch (e) { post(JSON.stringify({ error: String(e) })); }
+  finally { window.__drv?.stop(); post('done'); }
+}
+
 // One page: the plan runs inside it (tools/perf/probe.js), the messages come back as lines.
 async function page(port, spot, plan, { q = '', attr = null, settle = 8000, limit = +arg('limit', 240) } = {}) {
   const cfg = { plan, attr, settle, partShots: !!OUT };
   const probe = path.join(os.tmpdir(), `gpucost-probe-${process.pid}.js`);
-  fs.writeFileSync(probe, `window.__PROBE = ${JSON.stringify(cfg)};\n` + fs.readFileSync(path.join(HERE, 'probe.js'), 'utf8'));
-  const url = `http://127.0.0.1:${port}/?help=0&play&at=${SPOTS[spot] || spot}&fixres&debug&p2p=off&cam=${arg('cam', 1)}${/(^|&)time=/.test(q + '&' + Q) ? '' : '&time=' + arg('time', 12)}${Q ? '&' + Q : ''}${q ? '&' + q : ''}`;
+  const route = MODE === 'drive' ? SCENES[spot] : null;
+  if (MODE === 'drive' && !route) throw Error('Unknown drive ' + spot);
+  let at = SPOTS[spot] || spot;
+  if (route) {
+    const l = route.line;
+    at = route.at || [l[0], l[1], Math.atan2(l[2] - l[0], l[3] - l[1])];
+    fs.writeFileSync(probe, `(${drivePage})(${JSON.stringify(route)},${+arg('secs', 24)},${settle},${PAGE_DRIVER},${measureFrames})`);
+    q += '&cloud=off';
+  } else fs.writeFileSync(probe, `window.__PROBE = ${JSON.stringify(cfg)};\n` + fs.readFileSync(path.join(HERE, 'probe.js'), 'utf8'));
+  const url = `http://127.0.0.1:${port}/?help=0&play&at=${at}&fixres&debug&p2p=off&cam=${arg('cam', 1)}${/(^|&)time=/.test(q + '&' + Q) ? '' : '&time=' + arg('time', 12)}${Q ? '&' + Q : ''}${q ? '&' + q : ''}`;
   const out = [];
   await new Promise(done => {
     const p = spawn(wkBinary(), [url, probe, String(W), String(H), String(limit)], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -88,7 +121,14 @@ const srv = await serve(ROOT); const port = srv.address().port;
 const results = {};
 try {
   for (const spot of names) {
-    console.log(`${spot} (${SPOTS[spot] || spot})`);
+    console.log(MODE === 'drive' ? SCENES[spot]?.name : `${spot} (${SPOTS[spot] || spot})`);
+    if (MODE === 'drive') {
+      const result = (await page(port, spot, [])).find(o => o.timing);
+      if (!result) throw Error('No WebKit timing for ' + spot);
+      results[spot] = result;
+      const { worst, busy, ...summary } = result.timing;
+      console.log(JSON.stringify({ ...summary, size: result.size, drive: result.drive }));
+    }
     if (MODE === 'census') results[spot] = await page(port, spot, [{ do: 'census', pr: PR, n: +arg('frames', 1) }]);
     if (MODE === 'scan') results[spot] = await page(port, spot, [1, 1.5, 2, 3, 4, 6, 8].map(pr => ({ do: 'time', pr, n: 40 })));
     if (MODE === 'costs') results[spot] = await page(port, spot, [{ do: 'time', pr: PR * K, n: 30 }, ...(arg('pr', '') ? [{ pr: +arg('pr') }] : []), { rep: +arg('rep', 4) }, ...String(arg('v', DEFAULT_V)).split(',').map(v => ({ do: 'ab', v, rounds: ROUNDS, n: +arg('n', 12), warm: +arg('warm', 8) }))]);

@@ -95,6 +95,7 @@
     out0: () => patchAll('out0', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <colorspace_fragment>', ''); }),
     sprite1: () => patchAll('sprite1', sh => { sh.fragmentShader = sh.fragmentShader.replace('vec4 cf = texture2D(mapFar, vUvF), cn = texture2D(mapNear, vUvN);\n        vec4 c = vNear > 0.5 ? cn : cf;', 'vec4 c = vNear > 0.5 ? texture2D(mapNear, vUvN) : texture2D(mapFar, vUvF);'); }, m => m.uniforms && m.uniforms.mapNear),
     unweld: () => { const U = []; S.traverse(o => { if (o.isMesh && o.geometry?.index && /^(street_|landmarks-|low_roofs)|:/.test(o.name) && o.geometry.attributes.position?.array) { const g = o.geometry; U.push([o, g]); o.geometry = g.toNonIndexed(); o.geometry.drawRange = g.drawRange; } }); return () => U.forEach(([o, g]) => { o.geometry.dispose(); o.geometry = g; }); },   // the shared vertices of src/core/core.js weld() undone
+    farFaces: () => { G.world.wholeFarCity = true; return () => { G.world.wholeFarCity = false; }; },
     whole: () => { G.lean.wholeParts = true; return () => { G.lean.wholeParts = false; }; },
     order0: () => { R.setOpaqueSort(null); return () => R.setOpaqueSort(window.__lean.cutoutsLast); },   // three's own opaque order: the cut-outs among the solid draws by material id, as before src/render/engine-lean.js put them last (not with ?lean=...,sort)
     // the draw path's parts (src/render/engine-lean.js, ?draw=), one off or all three: the old path for the same instant

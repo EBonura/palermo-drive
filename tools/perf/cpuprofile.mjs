@@ -12,6 +12,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+import { SCENES, PAGE_DRIVER, measureFrames } from './drives.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..');
 const puppeteer = createRequire(path.join(REPO, 'tools/build/package.json'))('puppeteer-core');
 const { startServer } = await import(path.join(REPO, 'tools/build/serve.mjs'));
@@ -20,21 +21,6 @@ const ROOT = path.resolve(arg('root', path.join(REPO, 'dist'))), OUT = path.reso
 const CPUS = String(arg('cpu', '4,6')).split(',').map(Number), TIME = arg('time', '13'), EXTRA = arg('query', '');
 fs.mkdirSync(OUT, { recursive: true });
 
-// Scenes: a place, a heading, and for a drive the line to follow (x, z pairs from the tile roads) and a speed in m/s.
-const SCENES = {
-  foroBack: { name: 'Foro Italico towards Porta Felice', v: 14, line: [1434, 243.9, 1394.6, 176.1, 1331.3, 68.8, 1321.4, 54.9, 1259.8, 0, 1158, -88, 1127.2, -118, 1081.7, -167.7, 1043.5, -216.7, 1000, -284.6, 973.2, -332.3, 909.4, -444.5] },
-  magione: { name: 'Magione', at: [590, 156, 1] },
-  qc: { name: 'Quattro Canti, standing', at: [17.5, 0, 0] },
-  guadagna: { name: 'Via Guadagna, standing', at: [500, 1540, -2.31] },
-  belmonte: { name: 'Belmonte Mezzagno, Corso Aldo Moro, standing', at: [2618, 7431, 0] },
-  vucciria: { name: 'Vucciria, Piazza Garraffello, standing', at: [321.4, -245.4, 0] },
-  monreale: { name: 'Monreale, the Duomo square, standing', at: [-6125, 3752, 1.25] },
-  maqueda: { name: 'Via Maqueda, driving through Quattro Canti', v: 12, line: [133, 229, 102, 169, 78, 121, 63, 92, 44, 55, 30, 28, 16, 0, 0, -30, -50, -126, -69, -164, -94, -214, -115, -254, -136, -296, -179, -379, -211, -443, -240, -500, -255, -529, -277, -573, -297, -609] },
-  vturn: { name: 'Vucciria, Via Vittorio Emanuele and the turn into Via Roma', v: 9, line: [117, -47, 145, -61, 184, -81, 204, -91, 196, -111, 178, -156, 174, -167, 144, -245, 122, -302] },
-  ballaro: { name: 'Ballaro, Via Albergheria at market speed', v: 7, line: [-285, 645, -264, 630, -245, 618, -227, 608, -209, 599, -189, 588, -169, 578, -131, 558, -113, 544, -96, 533, -68, 513, -49, 500, -8, 469, 25, 489, 50, 500] },
-  viale: { name: 'Viale Regione, driving fast (streaming)', v: 26, line: [-2826, -627, -2809, -818, -2791, -1000, -2775, -1176, -2751, -1449, -2728, -1514, -2724, -1579, -2712, -1692, -2705, -1763, -2692, -1890, -2685, -1958, -2677, -2022, -2670, -2089, -2656, -2212, -2646, -2298, -2637, -2387, -2624, -2506, -2614, -2570, -2602, -2635] },
-  mondello: { name: 'Mondello seafront, Viale Regina Elena', v: 14, line: [-2682, -9072, -2722, -9110, -2769, -9157, -2802, -9194, -2833, -9228, -2864, -9262, -2898, -9299, -2928, -9333, -2961, -9377, -2994, -9436, -3017, -9482, -3024, -9521, -3055, -9582, -3075, -9623, -3103, -9655, -3123, -9692, -3149, -9745, -3161, -9797, -3168, -9851, -3173, -9892, -3174, -9943, -3166, -9986, -3143, -10034] },
-};
 const names = String(arg('scenes', Object.keys(SCENES).join(','))).split(',');
 
 // ---------- source map by hand: the unminified bundle says "// src/x.js" before each module
@@ -59,26 +45,6 @@ const PAGE_EARLY = () => {
     F.cur += b - a;
   });
 };
-const PAGE_DRIVER = () => {
-  const G = window.game, keys = G.keys, car = G.car; let timer = null, S = null;
-  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-  const stop = () => { if (timer) clearInterval(timer); timer = null; keys.ArrowUp = keys.ArrowDown = keys.ArrowLeft = keys.ArrowRight = false; };
-  function tick() {
-    const P = S.P; S.fr++;
-    while (S.i < P.length - 2 && Math.hypot(P[S.i] - car.x, P[S.i + 1] - car.z) < clamp(car.vf * 0.8, 10, 40)) S.i += 2;
-    const e = wrap(Math.atan2(P[S.i] - car.x, P[S.i + 1] - car.z) - car.th), v = Math.hypot(car.vx, car.vz), fwd = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th);
-    S.dist += Math.hypot(car.x - S.x, car.z - S.z); S.x = car.x; S.z = car.z;
-    if (S.rev > 0) { S.rev -= 1 / 30; keys.ArrowUp = false; keys.ArrowDown = true; keys.ArrowLeft = e < 0; keys.ArrowRight = e > 0; if (S.rev <= 0) keys.ArrowDown = false; return; }
-    if (v < 0.8) { if ((S.slow += 1 / 30) > 2.5) { S.slow = 0; S.rev = 1.6; S.backs++; } } else S.slow = 0;
-    const duty = Math.min(1, Math.abs(e) / 0.25), pulse = (S.fr % 4) < duty * 4 + 0.001 && duty > 0.05, cap = Math.abs(e) > 0.5 ? Math.min(S.v, 6) : S.v;
-    keys.ArrowLeft = pulse && e > 0; keys.ArrowRight = pulse && e < 0; keys.ArrowUp = fwd < cap * 0.98; keys.ArrowDown = fwd > cap * 1.25;
-  }
-  window.__drv = {
-    start(P, v) { stop(); S = { P, v, i: 2, fr: 0, slow: 0, rev: 0, backs: 0, dist: 0, x: car.x, z: car.z }; timer = setInterval(tick, 33); },
-    stop, status: () => S && { dist: Math.round(S.dist), backs: S.backs, x: Math.round(car.x), z: Math.round(car.z), v: +Math.hypot(car.vx, car.vz).toFixed(1), i: S.i },
-  };
-};
-
 // ---------- CPU profile
 function analyseProfile(profile, frames, win, offset) {
   const nodes = new Map(profile.nodes.map(n => [n.id, n])), self = new Map(); let total = 0;
@@ -160,27 +126,7 @@ async function scene(id, cpu) {
   // --timing-only 1 measures main camera submissions without tracing or profile sampling.
   if (arg('timing-only') === '1') {
     await go();
-    R.timing = await page.evaluate(async seconds => {
-      const g = window.game, r = g.renderer, render = r.render, frames = [];
-      r.render = function (scene, camera) {
-        const start = performance.now();
-        render.call(this, scene, camera);
-        if (scene !== g.scene || camera !== g.camera) return;
-        const prev = frames[frames.length - 1];
-        frames.push({ start, gap: prev ? start - prev.start : 0, render: performance.now() - start,
-          calls: r.info.render.calls, triangles: r.info.render.triangles, x: Math.round(g.car.x), z: Math.round(g.car.z) });
-      };
-      await new Promise(resolve => setTimeout(resolve, seconds * 1000));
-      r.render = render;
-      if (frames.length < 2) throw Error('Insufficient main camera frames');
-      const gaps = frames.slice(1).sort((a, b) => a.gap - b.gap);
-      const pct = p => +gaps[Math.ceil(gaps.length * p) - 1].gap.toFixed(2);
-      const avg = key => +(frames.reduce((sum, f) => sum + f[key], 0) / frames.length).toFixed(2);
-      return { hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
-        p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
-        over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
-        worst: gaps.slice(-8).reverse().map(f => ({ ...f, previous: frames[frames.indexOf(f) - 1] })) };
-    }, SECS);
+    R.timing = await page.evaluate(measureFrames, SECS, arg('sections') === '1');
     R.drive = await end();
     R.errors = errs;
     await page.close();
@@ -245,7 +191,7 @@ for (const c of CPUS) for (const id of names) {
   const R = await scene(id, c).catch(e => ({ scene: id, cpu: c, failed: e.message }));
   fs.writeFileSync(path.join(OUT, `${LABEL}-${id}-${c}x.json`), JSON.stringify(R, null, 1));
   if (R.failed) { console.log(`${id} ${c}x FAILED ${R.failed}`); continue; }
-  if (arg('timing-only') === '1') { const { worst, ...summary } = R.timing; console.log(id, JSON.stringify(summary), JSON.stringify(R.drive), R.errors.length); continue; }
+  if (arg('timing-only') === '1') { const { worst, busy, ...summary } = R.timing; console.log(id, JSON.stringify(summary), JSON.stringify(R.drive), R.errors.length); continue; }
   const T = R.timing, G = R.trace, P = R.cpuProfile;
   const head = `### ${LABEL}: ${R.name}, ${c}x CPU (${R.profile})\n` +
     `fps ${T.fps}, frame gap p50/p95/p99/max ${T.gapP50}/${T.gapP95}/${T.gapP99}/${T.gapMax} ms; rAF work p50/p95/p99/max ${T.workP50}/${T.workP95}/${T.workP99}/${T.workMax} ms; main ${T.mainMsPerFrame} ms/frame (script ${T.scriptMsPerFrame}, renderer.render ${T.renderMs}); ` +
