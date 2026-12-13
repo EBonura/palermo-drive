@@ -272,13 +272,16 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // The angular fan encloses the widest part of a pitched view. Reject
   // boxes wholly beyond its actual sides before dividing all four corners.
   const viewClip = new THREE.Matrix4(), viewPlanes = new THREE.Frustum();
-  function outside(p, x0, z0, x1, z1, top, bot) {
-    const n = p.normal;
-    return n.x * (n.x < 0 ? x0 : x1) + n.z * (n.z < 0 ? z0 : z1) +
-      n.y * (n.y < 0 ? bot : top) + p.constant < -0.5;
-  }
+  // The supporting corner of every box is the same for a given plane.
+  // Resolve its three offsets once per camera instead of branching per box.
+  const side = new Float64Array(4 * 4), corner = new Uint8Array(4 * 4);
   function setupFan(cam) {
     viewPlanes.setFromProjectionMatrix(viewClip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (let i = 0; i < 4; i++) {
+      const p = viewPlanes.planes[i], n = p.normal, k = i * 4;
+      side[k] = n.x; side[k+1] = n.z; side[k+2] = n.y; side[k+3] = p.constant;
+      corner[k] = n.x < 0 ? 0 : 2; corner[k+1] = n.z < 0 ? 1 : 3; corner[k+2] = n.y < 0 ? 5 : 4;
+    }
     cam.getWorldPosition(_c); camX = _c.x; camY = _c.y; camZ = _c.z;
     cam.getWorldDirection(_f);
     const h = Math.hypot(_f.x, _f.z);
@@ -356,9 +359,11 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
   // 0 visible, 1 behind the walls, 2 outside the fan
   function test(B, o) {
+    for (let k = 0; k < 16; k += 4) {
+      if (side[k] * B[o + corner[k]] + side[k+1] * B[o + corner[k+1]] +
+          side[k+2] * B[o + corner[k+2]] + side[k+3] < -0.5) return 2;
+    }
     const x0 = B[o], z0 = B[o + 1], x1 = B[o + 2], z1 = B[o + 3], top = B[o + 4], bot = B[o + 5];
-    const planes = viewPlanes.planes;
-    for (let i = 0; i < 4; i++) if (outside(planes[i], x0, z0, x1, z1, top, bot)) return 2;
     const ax = x0 - camX, bx = x1 - camX, az = z0 - camZ, bz = z1 - camZ;
     const ndx = Math.max(0, ax, -bx), ndz = Math.max(0, az, -bz), near2 = ndx * ndx + ndz * ndz;
     if (near2 < 1) return 0;

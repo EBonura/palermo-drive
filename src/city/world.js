@@ -19,6 +19,7 @@ import { roughShore } from './rough-shore.js';
 import { addCarParks } from './roof-fix-aerial.js';
 import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cypress rows of the big cemeteries (planted through the tile's tree list below)
 import * as THREE from 'three';
+import { tileBounds } from '../render/tile-bounds.js';
 import { compactIds } from '../render/compact.js';
 import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
@@ -514,8 +515,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       onGPU[i] = onGPU[onGPU.length - 1]; onGPU.pop();
       const g = m.geometry;
       if (lean) continue;
-      if (!g.boundingBox) g.computeBoundingBox();
-      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (!g.boundingBox || !g.boundingSphere) tileBounds(g);
       for (const k in g.attributes) if (!g.attributes[k].userData?.keep) g.attributes[k].array = null;   // (keep: the far boxes' fade values, written again when a tile fades)
       if (g.index && !u.keepIndex && !u.leanSorting) g.index.array = null;   // (leanSorting: its sorted index is still to be uploaded, src/render/engine-lean.js frees it then)
       u.freed = true;
@@ -525,7 +525,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // in the first frame that draws the tile, all at once (Box3.setFromBufferAttribute was a fifth of the worst frames while driving).
   function* place(t, name, obj, tris) {
     if (obj) { const ms = []; obj.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.boundingSphere && o.geometry.attributes.position?.array) ms.push(o.geometry); });
-      for (const g of ms) { g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); if (sliceOver()) yield; } }   // (the box too: the street-canyon culling asks for it, and made them in the middle of a draw, 25 to 34 ms of one on the throttled phone test, src/render/engine-lean.js)
+      for (const g of ms) { tileBounds(g); if (sliceOver()) yield; } }   // (the box too: the street-canyon culling asks for it, and made them in the middle of a draw, 25 to 34 ms of one on the throttled phone test, src/render/engine-lean.js)
     let sliced = false;
     if (obj) {   // the matrices frozen and the programs linked a slice at a time too (a part of a tile has thousands of nodes; both were one step of 10 to 20 ms of the throttled frame)
       const nodes = []; obj.traverse(o => { nodes.push(o); });

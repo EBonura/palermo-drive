@@ -674,6 +674,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       const uo = B.uo + (Math.abs(Math.floor(ax * 3 + az * 7)) % 37);   // every wall starts at another bay of the layer groups
       let grec = 0;   // pilotis: how far the ground-floor wall stands back from the facade line (set around the ground runs)
       const strip = (t0, t1, yb0, yb1, yt0, yt1, v0, v1, lay, k0, k1, u0, u1) => {
+        if (!BASE) return;   // only the base pass writes wall strips
         const so = (stack !== undefined ? 0.03 : 0) - grec; // stacked volumes sit 3 cm proud of the base mass parapet below them
         const x0 = ax + dx * t0 + nx * so, z0 = az + dz * t0 + nz * so, x1 = ax + dx * t1 + nx * so, z1 = az + dz * t1 + nz * so;
         const c0 = kc(t0), c1 = kc(t1), j0 = 0.95 + 0.1 * hh(x0, z0), j1 = 0.95 + 0.1 * hh(x1, z1);
@@ -768,16 +769,16 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         col = B.col; grec = 0;
         if (rec) {   // the arcade: the underside of the block, the two returns and a row of columns
           const cc = B.conc, rx = -nx * rec, rz = -nz * rec;
-          gbuf.q([ax, yg, az, 0, 0, .45], [bx, yg, bz, len / 3, 0, .45], [bx + rx, yg, bz + rz, len / 3, rec / 3, .45], [ax + rx, yg, az + rz, 0, rec / 3, .45], 0, -1, 0, L.blank, cc);
-          gbuf.q([ax, foot0, az, 0, 0, .8], [ax + rx, foot0, az + rz, 1, 0, .6], [ax + rx, yg, az + rz, 1, 1, .6], [ax, yg, az, 0, 1, .8], ux, 0, uz, L.blank, cc);
-          gbuf.q([bx, foot1, bz, 0, 0, .8], [bx + rx, foot1, bz + rz, 1, 0, .6], [bx + rx, yg, bz + rz, 1, 1, .6], [bx, yg, bz, 0, 1, .8], -ux, 0, -uz, L.blank, cc);
+          if (BASE) gbuf.q([ax, yg, az, 0, 0, .45], [bx, yg, bz, len / 3, 0, .45], [bx + rx, yg, bz + rz, len / 3, rec / 3, .45], [ax + rx, yg, az + rz, 0, rec / 3, .45], 0, -1, 0, L.blank, cc);
+          if (BASE) gbuf.q([ax, foot0, az, 0, 0, .8], [ax + rx, foot0, az + rz, 1, 0, .6], [ax + rx, yg, az + rz, 1, 1, .6], [ax, yg, az, 0, 1, .8], ux, 0, uz, L.blank, cc);
+          if (BASE) gbuf.q([bx, foot1, bz, 0, 0, .8], [bx + rx, foot1, bz + rz, 1, 0, .6], [bx + rx, yg, bz + rz, 1, 1, .6], [bx, yg, bz, 0, 1, .8], -ux, 0, -uz, L.blank, cc);
           const nc = Math.max(2, Math.round(len / 6.2) + 1);
           for (let k = 0; k < nc; k++) {   // a column: front and two sides, 0.7 m wide and 0.6 m deep, from the pavement to the underside of the block
             const s0 = Math.min(len - 0.75, 0.05 + (len - 0.8) * k / (nc - 1)), s1 = s0 + 0.7, yb = foot0 + (foot1 - foot0) * (s0 + 0.35) / len, dpc = 0.6;
             const p0x = ax + ux * s0, p0z = az + uz * s0, p1x = ax + ux * s1, p1z = az + uz * s1;
-            gbuf.q([p0x, yb, p0z, 0, 0, .78], [p1x, yb, p1z, .6, 0, .78], [p1x, yg, p1z, .6, 1, .9], [p0x, yg, p0z, 0, 1, .9], nx, 0, nz, L.blank, cc);
-            gbuf.q([p0x, yb, p0z, 0, 0, .7], [p0x - nx * dpc, yb, p0z - nz * dpc, .5, 0, .7], [p0x - nx * dpc, yg, p0z - nz * dpc, .5, 1, .8], [p0x, yg, p0z, 0, 1, .8], -ux, 0, -uz, L.blank, cc);
-            gbuf.q([p1x, yb, p1z, 0, 0, .7], [p1x - nx * dpc, yb, p1z - nz * dpc, .5, 0, .7], [p1x - nx * dpc, yg, p1z - nz * dpc, .5, 1, .8], [p1x, yg, p1z, 0, 1, .8], ux, 0, uz, L.blank, cc);
+            if (BASE) gbuf.q([p0x, yb, p0z, 0, 0, .78], [p1x, yb, p1z, .6, 0, .78], [p1x, yg, p1z, .6, 1, .9], [p0x, yg, p0z, 0, 1, .9], nx, 0, nz, L.blank, cc);
+            if (BASE) gbuf.q([p0x, yb, p0z, 0, 0, .7], [p0x - nx * dpc, yb, p0z - nz * dpc, .5, 0, .7], [p0x - nx * dpc, yg, p0z - nz * dpc, .5, 1, .8], [p0x, yg, p0z, 0, 1, .8], -ux, 0, -uz, L.blank, cc);
+            if (BASE) gbuf.q([p1x, yb, p1z, 0, 0, .7], [p1x - nx * dpc, yb, p1z - nz * dpc, .5, 0, .7], [p1x - nx * dpc, yg, p1z - nz * dpc, .5, 1, .8], [p1x, yg, p1z, 0, 1, .8], ux, 0, uz, L.blank, cc);
           }
         }
         // upper floors
@@ -1015,13 +1016,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           const d = h ? B.corn * h.cornK : B.corn ?? S.corn, ext = len > 4 * d ? d : 0, sA = E.reflexA && (!h || h.i0 === 0) ? 0 : h && h.i0 > 0 ? 0 : ext, sB = E.reflexB && (!h || h.i1 === nb) ? 0 : h && h.i1 < nb ? 0 : ext;
           const l0 = h ? bt(h.i0) * len : 0, l1 = h ? bt(h.i1) * len : len;
           const x0 = ax + ux * l0 - ux * sA, z0 = az + uz * l0 - uz * sA, x1 = ax + ux * l1 + ux * sB, z1 = az + uz * l1 + uz * sB, yb = yTop - 0.42, yt = yTop + 0.02, ox0 = x0 + nx * d, oz0 = z0 + nz * d, ox1 = x1 + nx * d, oz1 = z1 + nz * d, ll = (l1 - l0) / 1.2, st = h ? h.stone : B.stone;
-          gbuf.q([ox0, yb, oz0, 0, 0, .95], [ox1, yb, oz1, ll, 0, .95], [ox1, yt, oz1, ll, 1, 1], [ox0, yt, oz0, 0, 1, 1], nx, 0, nz, L.cornice, st);   // (the cornice's front stays in the base; its underside, its top and the underside of the second moulding are under a pixel from 150 m, so they ride with the detail pass)
-          dbuf.q([x0, yb, z0, 0, 0, .55], [x1, yb, z1, 1, 0, .55], [ox1, yb, oz1, 1, .3, .55], [ox0, yb, oz0, 0, .3, .55], 0, -1, 0, L.blank, st);
-          dbuf.q([x0, yt, z0, 0, 0, 1], [x1, yt, z1, 1, 0, 1], [ox1, yt, oz1, 1, .3, 1], [ox0, yt, oz0, 0, .3, 1], 0, 1, 0, L.blank, st);
+          if (BASE) gbuf.q([ox0, yb, oz0, 0, 0, .95], [ox1, yb, oz1, ll, 0, .95], [ox1, yt, oz1, ll, 1, 1], [ox0, yt, oz0, 0, 1, 1], nx, 0, nz, L.cornice, st);   // (the cornice's front stays in the base; its underside, its top and the underside of the second moulding are under a pixel from 150 m, so they ride with the detail pass)
+          if (DET) dbuf.q([x0, yb, z0, 0, 0, .55], [x1, yb, z1, 1, 0, .55], [ox1, yb, oz1, 1, .3, .55], [ox0, yb, oz0, 0, .3, .55], 0, -1, 0, L.blank, st);
+          if (DET) dbuf.q([x0, yt, z0, 0, 0, 1], [x1, yt, z1, 1, 0, 1], [ox1, yt, oz1, 1, .3, 1], [ox0, yt, oz0, 0, .3, 1], 0, 1, 0, L.blank, st);
           if (ROOFS && d >= 0.25 && (B.old || S.nobile)) {   // [rooftops] a crowning cornice is stepped: a second, shallower moulding (the architrave band) under the main one
             const d2 = d * 0.45, yb2 = yb - 0.34, px0 = x0 + nx * d2, pz0 = z0 + nz * d2, px1 = x1 + nx * d2, pz1 = z1 + nz * d2;
-            gbuf.q([px0, yb2, pz0, 0, 0, .9], [px1, yb2, pz1, ll, 0, .9], [px1, yb, pz1, ll, .7, .97], [px0, yb, pz0, 0, .7, .97], nx, 0, nz, L.cornice, st);
-            dbuf.q([x0, yb2, z0, 0, 0, .5], [x1, yb2, z1, 1, 0, .5], [px1, yb2, pz1, 1, .3, .5], [px0, yb2, pz0, 0, .3, .5], 0, -1, 0, L.blank, st);
+            if (BASE) gbuf.q([px0, yb2, pz0, 0, 0, .9], [px1, yb2, pz1, ll, 0, .9], [px1, yb, pz1, ll, .7, .97], [px0, yb, pz0, 0, .7, .97], nx, 0, nz, L.cornice, st);
+            if (DET) dbuf.q([x0, yb2, z0, 0, 0, .5], [x1, yb2, z1, 1, 0, .5], [px1, yb2, pz1, 1, .3, .5], [px0, yb2, pz0, 0, .3, .5], 0, -1, 0, L.blank, st);
           }
         }
       }
@@ -1031,8 +1032,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         if (hs) { for (const h of hs.h) { col = h.col; strip(bt(h.i0), bt(h.i1), yTop, yTop, yTop + parH, yTop + parH, 0, parH / 4, L.blank, 0.9, 1, bt(h.i0) * len / 4, bt(h.i1) * len / 4); } col = B.col; }
         else strip(0, 1, yTop, yTop, yTop + parH, yTop + parH, 0, parH / 4, L.blank, 0.9, 1, 0, len / 4);
         const x0 = ax - ux * sA, z0 = az - uz * sA, x1 = bx + ux * sB, z1 = bz + uz * sB, ix0 = x0 - nx * t, iz0 = z0 - nz * t, ix1 = x1 - nx * t, iz1 = z1 - nz * t;
-        gbuf.q([ix0, yTop, iz0, 0, 0, .85], [ix1, yTop, iz1, len / 4, 0, .85], [ix1, yTop + parH, iz1, len / 4, parH / 4, 1], [ix0, yTop + parH, iz0, 0, parH / 4, 1], -nx, 0, -nz, L.blank, col);
-        gbuf.q([x0, yTop + parH, z0, 0, 0, 1], [x1, yTop + parH, z1, 1, 0, 1], [ix1, yTop + parH, iz1, 1, .2, 1], [ix0, yTop + parH, iz0, 0, .2, 1], 0, 1, 0, L.blank, B.stone);
+        if (BASE) gbuf.q([ix0, yTop, iz0, 0, 0, .85], [ix1, yTop, iz1, len / 4, 0, .85], [ix1, yTop + parH, iz1, len / 4, parH / 4, 1], [ix0, yTop + parH, iz0, 0, parH / 4, 1], -nx, 0, -nz, L.blank, col);
+        if (BASE) gbuf.q([x0, yTop + parH, z0, 0, 0, 1], [x1, yTop + parH, z1, 1, 0, 1], [ix1, yTop + parH, iz1, 1, .2, 1], [ix0, yTop + parH, iz0, 0, .2, 1], 0, 1, 0, L.blank, B.stone);
         if (DET && B.roofRail && kind !== 'court') {   // [rooftops] a railing on the parapet: the post-war terraces are used (washing, chairs), so the low parapet carries a rail
           const rl0 = B.roofRail, rl = L[rl0], rc = rl0 === 'rail_s' ? B.slab : white, rb = yTop + parH, rt = rb + 0.75, xm0 = x0 - nx * t / 2, zm0 = z0 - nz * t / 2, xm1 = x1 - nx * t / 2, zm1 = z1 - nz * t / 2, wu = len / 1.6;
           dc.r.q([xm0, rb, zm0, 0, 0, 1], [xm1, rb, zm1, wu, 0, 1], [xm1, rt, zm1, wu, 0.75, 1], [xm0, rt, zm0, 0, 0.75, 1], nx, 0, nz, rl, rc);
@@ -1089,7 +1090,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     }
 
     // ----- e6: the underside of an archway volume (a bridge over a ground-floor passage, `yb` in the tile data) -----
-    if (B.arch && stack !== undefined) {
+    if (BASE && B.arch && stack !== undefined) {
       try {
         const contour = outerPts.map(p => new THREE.Vector2(p[0], p[1])), tris = THREE.ShapeUtils.triangulateShape(contour, []);
         for (const t of tris) gbuf.tDown([outerPts[t[0]][0], stack, outerPts[t[0]][1], 0, 0, 0.8], [outerPts[t[1]][0], stack, outerPts[t[1]][1], 1, 0, 0.8], [outerPts[t[2]][0], stack, outerPts[t[2]][1], 0, 1, 0.8], LID.terrace, B.slab);
@@ -1099,23 +1100,23 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     // ----- roof -----
     if (!pitched) {
       const hp = rings.slice(1).map(h => h.pts);
-      try {
+      if (BASE) try {
         const contour = outerPts.map(p => new THREE.Vector2(p[0], p[1])), hs = hp.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
         const tris = THREE.ShapeUtils.triangulateShape(contour, hs), all = contour.concat(...hs);
         const k = B.roofK, V = i => [all[i].x, yTop, all[i].y, all[i].x / 3.5, all[i].y / 3.5, k];
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
       } catch (e) { /* skip broken ring */ }
-      if (B.ir && stack === undefined && !nHole) indRoof(gbuf, THREE, outerPts, yTop, B.ir, B.terrLay, B.roofCol);
+      if (BASE && B.ir && stack === undefined && !nHole) indRoof(gbuf, THREE, outerPts, yTop, B.ir, B.terrLay, B.roofCol);
       if (!S.ruin && !S.silo) { if (ROOFS && !S.ind && !B.school) { if (DET) TER.terrace(dbuf, dc.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, pw: !!S.pwf || S.pal === 'pw' }); } else roofProps(dbuf, outerPts, hp, yTop, area, r); }   // (roofProps always runs: it draws from the building's random stream, and what the later parts of the building take from it must not depend on the level)
     } else if (hipRing) {
       const lay = B.pitchLay ?? LID.tiles;
-      try {   // the flat roof at the eave, under the slopes: covers the few decimetres where the straightened outline parts from the walls
+      if (BASE) try {   // the flat roof at the eave, under the slopes: covers the few decimetres where the straightened outline parts from the walls
         const hp = rings.slice(1).map(h => h.pts), contour = outerPts.map(p => new THREE.Vector2(p[0], p[1])), hs = hp.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
         const tris = THREE.ShapeUtils.triangulateShape(contour, hs), all = contour.concat(...hs), V = i => [all[i].x, yTop - 0.02, all[i].y, all[i].x / 3, all[i].y / 3, 0.8];
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), lay, B.roofColP || B.roofCol);
       } catch (e) { /* skip */ }
-      ringSlopes(gbuf, hipRing.rings, hipRing.inner, yTop, hipRing.pitch, lay, B.roofColP || B.roofCol, B.roofK, 0.38, { L: LID.blank, col: B.stone || B.col });   // [rooftops] the coppi run 38 cm past the walls
-      { let sd = (Math.abs(Math.floor(outerPts[0][0] * 37.1 + outerPts[0][1] * 91.7)) % 2147483646) + 1; const R2 = () => (sd = (sd * 16807) % 2147483647) / 2147483647; chimneys(gbuf, hipRing.rings, hipRing.inner, yTop, hipRing.pitch, B.col, Math.min(4, Math.round(R2() * 1.6 + area / 260)), R2, LID.blank); }   // comignoli on the slopes
+      if (BASE) ringSlopes(gbuf, hipRing.rings, hipRing.inner, yTop, hipRing.pitch, lay, B.roofColP || B.roofCol, B.roofK, 0.38, { L: LID.blank, col: B.stone || B.col });   // [rooftops] the coppi run 38 cm past the walls
+      if (BASE) { let sd = (Math.abs(Math.floor(outerPts[0][0] * 37.1 + outerPts[0][1] * 91.7)) % 2147483646) + 1; const R2 = () => (sd = (sd * 16807) % 2147483647) / 2147483647; chimneys(gbuf, hipRing.rings, hipRing.inner, yTop, hipRing.pitch, B.col, Math.min(4, Math.round(R2() * 1.6 + area / 260)), R2, LID.blank); }   // comignoli on the slopes
       try {   // the middle: a terrace at ridge height on a deep block, a ridge on a narrow wing
         const io = hipRing.inner[0], ih = hipRing.inner.slice(1), pc = hipRing.pitch;
         const contour = io.map(p => new THREE.Vector2(p[0], p[1])), hs = ih.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
@@ -1125,7 +1126,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         let flat = true; for (const p of allP) if (Math.abs(p[2] - allP[0][2]) > 0.05) { flat = false; break; }
         if (DET && ia > 60 && flat) TER.terrace(dbuf, dc.r, io, ih, yTop + allP[0][2] * pc, ia, io[0][0] * 131.7 + io[0][1] * 71.3, { col: B.col });
       } catch (e) { /* skip broken ring */ }
-    } else {
+    } else if (BASE) {
       const { ua, ub, vm } = ridge, lay = B.pitchLay ?? (B.greyRoof ? LID.tiles_grey : LID.tiles), k = B.roofK;
       const RP = p => { const u = p[0] * ax + p[1] * az, uc = Math.min(ub, Math.max(ua, u)); return [uc * ax - vm * az, uc * az + vm * ax, uc]; };
       const Eave = p => { const u = p[0] * ax + p[1] * az, v = -p[0] * az + p[1] * ax, uc = Math.min(ub, Math.max(ua, u)); return [p[0], yTop, p[1], u / 3, Math.abs(v - vm) * 1.15 / 3, k]; };   // the texture is laid on the plan (along the ridge, across it), so a hip end is not stretched into streaks

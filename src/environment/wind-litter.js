@@ -141,7 +141,7 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
     p.live = false; p.y = -999; return false;
   };
 
-  const o = new THREE.Object3D(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
+  const rotation = new THREE.Euler(), matrix = new THREE.Matrix4(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
   let inited = false;
   return {
     update(dt) {
@@ -153,11 +153,11 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
       const cvx = car.vx || 0, cvz = car.vz || 0, csp = Math.hypot(cvx, cvz), cy = groundY(car.x, car.z);
       for (let i = 0; i < N; i++) {
         const p = P[i];
-        if (!p.live || Math.hypot(p.x - car.x, p.z - car.z) > 22) { place(p, false); if (!p.live) { im.setMatrixAt(i, hide); continue; } }
+        if (!p.live || (p.x - car.x) ** 2 + (p.z - car.z) ** 2 > 22 * 22) { place(p, false); if (!p.live) { im.setMatrixAt(i, hide); continue; } }
         if (dt > 0) {
           const k = p.k; wind(p.x, p.z, wv);
           // the lapa's wake: what is close to a fast lapa is thrown up and along
-          const dx = p.x - car.x, dz = p.z - car.z, d = Math.hypot(dx, dz);
+          const dx = p.x - car.x, dz = p.z - car.z, d = Math.sqrt(dx * dx + dz * dz);
           if (csp > 4 && d < 3.6 && Math.abs(p.y - cy) < 2.5) { const f = (1 - d / 3.6) * Math.min(1, csp / 14); p.vx += (cvx * 0.6 + dx / (d + 0.1) * 2) * f * dt * 6; p.vz += (cvz * 0.6 + dz / (d + 0.1) * 2) * f * dt * 6; if (!p.air) { p.air = true; p.vy = (1.6 + 2.4 * f) * k.lift; } p.wx += (rnd() - 0.5) * 12 * f; p.wz += (rnd() - 0.5) * 12 * f; }
           const fl = floorY(p.x, p.z);
           if (!p.air) {
@@ -187,9 +187,22 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
           if (!p.air) { p.rx = Math.max(-0.5, Math.min(0.5, p.rx)); p.rz = Math.max(-0.5, Math.min(0.5, p.rz)); }   // on the ground it stays more or less flat
         }
         // never in the camera's face: a piece shrinks away within 2.6 m of the lens and is gone inside 1.4 m
-        const dc = camera ? Math.hypot(p.x - camera.position.x, p.y - camera.position.y, p.z - camera.position.z) : 9, near = Math.min(1, Math.max(0, (dc - 1.4) / 1.2));
-        if (near <= 0) { im.setMatrixAt(i, hide); continue; }
-        o.position.set(p.x, p.y + p.s * 0.02, p.z); o.rotation.set(p.rx, p.ry, p.rz); o.scale.setScalar(p.s * near * near * (3 - 2 * near)); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+        let scale = p.s;
+        if (camera) {
+          const cp = camera.position, x = p.x - cp.x, y = p.y - cp.y, z = p.z - cp.z;
+          const d2 = x*x + y*y + z*z;
+          if (d2 <= 1.4 * 1.4) { im.setMatrixAt(i, hide); continue; }
+          if (d2 < 2.6 * 2.6) {
+            const near = (Math.sqrt(d2) - 1.4) / 1.2;
+            scale *= near * near * (3 - 2 * near);
+          }
+        }
+        // A uniform scale and XYZ rotation need no Object3D or quaternion update.
+        matrix.makeRotationFromEuler(rotation.set(p.rx, p.ry, p.rz));
+        const e = matrix.elements;
+        for (let k = 0; k < 11; k++) e[k] *= scale;
+        matrix.setPosition(p.x, p.y + p.s * 0.02, p.z);
+        im.setMatrixAt(i, matrix);
       }
       im.instanceMatrix.needsUpdate = true;
     },
