@@ -17,7 +17,7 @@ const PI = Math.PI;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
-const STAGE_R = 230, UNSTAGE_R = 460, JOIN_R = 26, STEP = 5;
+const PREP_R = 330, STAGE_R = 230, UNSTAGE_R = 460, JOIN_R = 26, STEP = 5;
 
 // ------------------------------------------------------------------------------------------------ the racing line
 function makeTrack(T) {
@@ -126,7 +126,7 @@ export function createRaces(X) {
     if (!models) { models = buildModels(); carMat = makeMaterial(); }
     const m = new THREE.Mesh(models.carrozza, carMat); m.castShadow = !noShadow; return m;
   }
-  function rigFor(spec, i) {
+  function rigFor(spec, i, detached = false) {
     const [kind, liv] = spec.split(':');
     if (kind === 'carrozza') {
       const m = carrozzaMesh(); scene.add(m);
@@ -141,13 +141,46 @@ export function createRaces(X) {
     else if (kind === 'sulky') look = { type: 'sulky', livery: liv, parts: {} };
     else look = { type: SCOOTER_TYPES[i % SCOOTER_TYPES.length], livery: liv, parts: {} };
     const r = vehicle.buildVehicleModel(look); r.root.visible = true; for (const m of r.meshes) m.castShadow = !noShadow && m.castShadow;
-    scene.add(r.root); r.kind = kind; return r;
+    if (!detached) scene.add(r.root);
+    r.kind = kind; return r;
   }
-  function makeRivals(def) {
-    return def.opp.map((spec, i) => {
-      const kind = spec.split(':')[0], rig = rigFor(spec, i);
-      return { kind, rig, vmax: VMAX[kind] * rand(0.94, 1.02), s: 0, v: 0, spin: 0, lat: 0, wob: rand(0, 6), done: false, doneT: 0, honk: rand(0.5, 3), total: 0, i };
-    });
+  // Keep at most one grid off-scene. Build and prepare one vehicle per
+  // update before the grid is visible. A carriage spawns a live coachman,
+  // so it stays on the normal stage path. Direct starts can skip the lead-in.
+  let pending = null;
+  function cancelPrep() {
+    if (!pending) return;
+    for (const rig of pending.rigs.values()) rig.dispose();
+    pending = null;
+  }
+  function prepareNext(slot) {
+    if (pending && pending.slot !== slot) cancelPrep();
+    if (!slot) return;
+    if (!pending) pending = { slot, rigs: new Map(), next: 0 };
+    const specs = slot.def.opp;
+    while (pending.next < specs.length) {
+      const i = pending.next++;
+      if (specs[i].split(':')[0] === 'carrozza') continue;
+      const rig = rigFor(specs[i], i, true);
+      pending.rigs.set(i, rig);
+      hooks.prep?.(rig.root);
+      break;
+    }
+  }
+  function makeRivals(slot) {
+    const rivals = [];
+    try {
+      slot.def.opp.forEach((spec, i) => {
+        const kind = spec.split(':')[0], ready = pending?.slot === slot && pending.rigs.get(i);
+        const rig = ready || rigFor(spec, i);
+        if (ready) { scene.add(rig.root); pending.rigs.delete(i); }
+        rivals.push({ kind, rig, vmax: VMAX[kind] * rand(0.94, 1.02), s: 0, v: 0, spin: 0, lat: 0, wob: rand(0, 6), done: false, doneT: 0, honk: rand(0.5, 3), total: 0, i });
+      });
+      return rivals;
+    } catch (e) {
+      disposeRivals(rivals);
+      throw e;
+    } finally { cancelPrep(); }
   }
   function disposeRivals(list) { for (const r of list) { if (r.rig.dispose) r.rig.dispose(); } list.length = 0; }
 
@@ -229,7 +262,7 @@ export function createRaces(X) {
   // ---- staging at the start line (the call): racers parked on the grid, revving
   function stageUp(slot) {
     const def = slot.def, trk = trackOf(def);
-    stage = { slot, def, trk, rivals: makeRivals(def), crowd: def.crowd ? makeCrowd(trk, 46) : null, spec: def.crowd ? [] : spectators(trk), escorts: null, t: 0, stop: 0 };
+    stage = { slot, def, trk, rivals: makeRivals(slot), crowd: def.crowd ? makeCrowd(trk, 46) : null, spec: def.crowd ? [] : spectators(trk), escorts: null, t: 0, stop: 0 };
     if (def.crowd) stage.escorts = makeEscorts(trk);
     stage.rivals.forEach((r, k) => { const g = gridSlot(k + 1, trk); r.s = g.s; r.lat = g.lat; place(r, r.s, r.lat); });
   }
@@ -418,6 +451,7 @@ export function createRaces(X) {
     R = null;
   }
   function stop() {
+    cancelPrep();
     if (R) cleanRace();
     stageDown();
   }
@@ -425,12 +459,22 @@ export function createRaces(X) {
   function update(dt, allowed) {
     if (!beacon) { beacon = X.makeBeacon('#5ac8ff', 9); beacon.beam.scale.set(BEAM_W, 1, BEAM_W); }
     if (R) { raceUpdate(dt); return null; }
-    if (!allowed) { if (stage) stageDown(); startRing.show(false); return null; }
+    if (!allowed) { cancelPrep(); if (stage) stageDown(); startRing.show(false); return null; }
     // stage the nearest race that is in range (the night race only after dark)
     const night = X.isNight() || forcedNight();
-    let best = null, bd = STAGE_R;
+    let best = null, bd = PREP_R;
     for (const s of slots) { const d = Math.hypot(car.x - s.x, car.z - s.z); if (d < bd && (!s.def.night || night) && car.type !== 'sulky') { bd = d; best = s; } }
+    if (bd >= STAGE_R) {
+      const nearby = !stage && best && X.now() >= (best.coolUntil || 0) - 4 ? best : null;
+      try { prepareNext(nearby); } catch (e) {
+        console.warn('[races] prepare', e);
+        cancelPrep();
+        if (nearby) nearby.coolUntil = X.now() + 30;
+      }
+      best = null;
+    }
     if (stage && (!best || stage.slot !== best)) { if (!best && Math.hypot(car.x - stage.slot.x, car.z - stage.slot.z) < UNSTAGE_R && (!stage.def.night || night)) { /* keep it a while */ } else stageDown(); }
+    if (best && pending && pending.slot !== best) cancelPrep();
     if (!stage && best && X.now() >= (best.coolUntil || 0) - 4) { try { stageUp(best); } catch (e) { console.warn('[races] stage', best.id, e); stage = null; best.coolUntil = X.now() + 30; } }
     if (stage) {
       startRing.set(stage.slot.x, stage.slot.z); startRing.show(Math.hypot(car.x - stage.slot.x, car.z - stage.slot.z) < 180 && X.now() >= stage.slot.coolUntil);
