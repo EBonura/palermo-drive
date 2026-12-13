@@ -44,4 +44,14 @@ Object.assign(STYLE_FIX, {
   w285429709: 'ind',   // 2998 m2 tn, was fish at 4 m: white ribbed-roof sheds beside a car park
   w285449745: 'ind',   // 2519 m2 tn, was fish at 6.6 m: a row of red and white sheds
   w280100591: 'ind',   // 1690 m2 periph, was pal at 13 m: a long grey-roofed hall beside the motorway
+  // East again, the 800 to 1,500 m2 footprints (same check, same day)
+  w285402299: 'ind',   // 1344 m2 periph, was fish at 5 m: a long flat hall beside lorry bays
+  w285401475: 'ind',   // 1328 m2 periph, was low at 4.6 m: red-roofed sheds, coaches in the yard
+  w80610740: 'ind',   // 1280 m2 corsoMille, was res at 8.7 m: a shed in a walled yard by the railway
+  w285402373: 'ind',   // 1228 m2 brancaccio, was res at 8.1 m: a barrel-roofed workshop
+  w285402364: 'ind',   // 1164 m2 rural, was res at 5.7 m: a big red-roofed shed
+  w80611209: 'ind',   // 1065 m2 rural, was fish at 4.2 m: a white shed in a yard
+  w285401480: 'ind',   // 1034 m2 sperone, was res at 6.6 m: a shed in a vehicle depot
+  w285397761: 'ind',   // 1010 m2 rural, was fish at 4.1 m: a long shed along a yard
+  w285402389: 'ind',   // 1001 m2 rural, was fish at 6.2 m: a white shed with trailers at the docks
 });
