@@ -117,10 +117,29 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
     const mt = new THREE.Matrix4();
     pts.forEach((p, k) => { const [x, z] = at(p[0], p[1]); const im = inst[k % 4]; mt.makeTranslation(x, p[2], z); im.setMatrixAt(im.count++, mt); });
     inst.forEach(im => { im.instanceMatrix.needsUpdate = true; });
-    // the stage lights: a warm wash from the truss and a red and a green from the speaker stacks (lights of their own only while the set stands)
-    const lights = G.userData.lights = [];
-    const L = (col, i, f, r, y) => { const l = new THREE.PointLight(col, i, 18, 1.6); const [x, z] = at(f, r); l.position.set(x, y, z); l.userData.base = i; lights.push(l); G.add(l); };
-    L(0xffd9a0, 6, STAGE_D - STAGE_DEEP / 2 - 1.5, 0, y0 + TH - 0.6); L(0xff3a2a, 4, STAGE_D - 2.5, -STAGE_W / 2 - 1, y0 + 3.6); L(0x3aff6a, 4, STAGE_D - 2.5, STAGE_W / 2 + 1, y0 + 3.6);
+    // Keep the city's light count fixed. Adding PointLights on approach forces
+    // three.js to recompile every lit material in view in a single frame.
+    // Light the set locally with a warm wash and red/green glows instead.
+    const glow = canvasTex(64, 64, ctx => {
+      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, '#fff'); g.addColorStop(0.25, 'rgba(255,255,255,0.32)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+    });
+    texs.push(glow);
+    const lamps = G.userData.lamps = [];
+    function lamp(color, r, y) {
+      const mat = new THREE.SpriteMaterial({ map: glow, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+      mats.push(mat); lamps.push(mat);
+      const sprite = new THREE.Sprite(mat), [x, z] = at(STAGE_D - STAGE_DEEP / 2 - 0.1, r);
+      sprite.position.set(x, y, z); sprite.scale.setScalar(2.8); G.add(sprite);
+    }
+    lamp(0xffd9a0, 0, y0 + TH - 0.8);
+    for (const sd of [-1, 1]) lamp(sd < 0 ? 0xff3a2a : 0x3aff6a, sd * tw, y0 + 3.6);
+    G.userData.wash = [plank, steel, ...front];
+    for (const mat of G.userData.wash) {
+      mat.emissive.copy(mat.color).multiply(new THREE.Color(0xffd9a0));
+      mat.emissiveMap = mat.map;
+    }
     scene.add(G); return G;
   }
   function unbuild() {
@@ -244,7 +263,13 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
       else if (active && crowd.length > crowdAll + 2) for (let k = 0; k < 3 && crowd.length > crowdAll; k++) { const c = crowd.splice((Math.random() * crowd.length) | 0, 1)[0]; pedestrians.remove(c.id); }   // tired of waiting, a few go home
       dirty = false;
     }
-    if (set) { set.userData.stacks.visible = plug === 'on'; for (const l of set.userData.lights) l.intensity = plug !== 'on' ? l.userData.base * 0.25 : cut > 0 ? 0 : l.userData.base * (quality < 0.7 ? 0.75 + 0.25 * Math.random() : 1); }
+    if (set) {
+      const { stacks, lamps, wash } = set.userData;
+      stacks.visible = plug === 'on';
+      const level = !stacks.visible ? 0.25 : cut > 0 ? 0 : quality < 0.7 ? 0.75 + 0.25 * Math.random() : 1;
+      for (const mat of lamps) mat.opacity = level;
+      for (const mat of wash) mat.emissiveIntensity = 0.35 * level;
+    }
     sound(dt, paused, active && plug === 'on');
     if (!active || paused) return;
     say(dt);
