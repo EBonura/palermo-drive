@@ -910,14 +910,12 @@ function walkPhysics(dt) {
       }
     });
   }
-  let leavingLand = false;
-  if (world?.manifest && !world.isLand(px, pz)) {
-    const level = hooks.level?.(px, pz, oldFloor + 0.3);
-    leavingLand = !Number.isFinite(level) || Math.abs(level - oldFloor) > 0.65;
-    if (leavingLand && inSea(px, pz)) leavingLand = false;   // into the sea: a swim
-  }
+  // The fine sea mask includes quays, piers and a slightly different
+  // shoreline from the land polygon. A point outside the polygon that
+  // inSea classifies as dry must still be reachable from either side.
+  // Resolve swimming, floor height and deck transitions after collision.
   const bounds = hooks.bounds || D.bounds;
-  if (!leavingLand && px >= bounds[0] && px <= bounds[2] && pz >= bounds[1] && pz <= bounds[3]) { car.x = px; car.z = pz; }
+  if (px >= bounds[0] && px <= bounds[2] && pz >= bounds[1] && pz <= bounds[3]) { car.x = px; car.z = pz; }
   car.footY = oldFloor;
   footCollision = !!propsApi.collideFoot?.(car);
   if (lastVehiclePose && Math.abs(lastVehiclePose.y - car.footY) <= 2.6) footCollision = footBox(car, lastVehiclePose.x, lastVehiclePose.z, lastVehiclePose.th, lastVehiclePose.length, lastVehiclePose.width) || footCollision;
