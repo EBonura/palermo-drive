@@ -27,4 +27,17 @@ Object.assign(STYLE_FIX, {
   w279170117: 'ind',   // 4485 m2 uditore, was fish at 7.3 m: white and red ribbed-roof sheds in a yard
   w280092322: 'ind',   // 3447 m2 uditore, was fish at 5.4 m: white logistics halls with lorries at the docks
   w280093223: 'ind',   // 2692 m2 uditore, was fish at 6.8 m: the long shed beside them, trailers along it
+  // East (Brancaccio, Sperone, the citrus plain towards Villabate), same check, same day
+  w285397784: 'ind',   // 3134 m2 rural, was fish at 5.3 m: a flat-roofed hall in a lorry yard
+  w80629082: 'ind',    // 2737 m2 rural, was res at 6.4 m: a shed with a yard among the groves
+  w285401483: 'ind',   // 2605 m2 rural, was fish at 5 m: rows of white barrel-vaulted sheds
+  w80920217: 'ind',    // 2579 m2 rural, was res at 6.2 m: white sheds, lorries in the yard
+  w80849134: 'ind',    // 2187 m2 rural, was fish at 5.4 m: a long shed with solar panels
+  w285397771: 'ind',   // 2029 m2 avenue, was n19 at 7.1 m: a big red-roofed shed
+  w285401457: 'ind',   // 1885 m2 brancaccio, was res at 7.4 m: workshops with barrel roofs
+  w285402249: 'ind',   // 1844 m2 sperone, was n19 at 7.9 m: a dark saw-tooth hall
+  w80838672: 'ind',    // 1840 m2 rural, was fish at 6.5 m: white halls with solar panels
+  w285401467: 'ind',   // 1819 m2 sperone, was n19 at 8.5 m: long sheds of a vehicle depot
+  w285401444: 'ind',   // 1648 m2 corsoMille, was n19 at 11.3 m: a dark flat-roofed hall in the fields
+  w80723317: 'ind',    // 1582 m2 corsoMille, was res at 8.8 m: a white box in a fenced lot
 });
