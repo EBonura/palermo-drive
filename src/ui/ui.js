@@ -1531,8 +1531,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     rollIn.innerHTML = `
       <div class="pd-logo">${logoSVG('c')}</div>
       <h3>${T('credCreated')}</h3><div class="pd-big">Emanuele Bonura</div><p class="pd-motto">${esc(MOTTO)}</p>
-      <h3>${T('credWith')}</h3><div class="pd-big">Marco Costanza</div>
-      <h3>${T('credLang')}</h3><div class="pd-big"><a href="https://cademiasiciliana.org" target="_blank" rel="noopener noreferrer">Cademia Siciliana</a></div>
+      <h3 class="pd-cr2">${T('credLang')}</h3><div class="pd-big pd-cr2"><a href="https://cademiasiciliana.org" target="_blank" rel="noopener noreferrer">Cademia Siciliana</a></div>
+      <h3 class="pd-cr3">${T('credWith')}</h3><div class="pd-big pd-cr3">Marco Costanza</div>
       <h3>${T('credData')}</h3>
       <p><b>Map data © OpenStreetMap contributors</b>ODbL · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">openstreetmap.org/copyright</a></p>
       <p><b>Lidar DTM/DSM</b>© Ministero dell'Ambiente e della Sicurezza Energetica, Geoportale Nazionale (CC BY 4.0)</p>

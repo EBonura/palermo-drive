@@ -152,6 +152,7 @@ html.pd-title :is(#hud, .tc) { visibility: hidden !important; }
 .pd-mfoot { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; padding: 0 6px; }
 .pd-vslot { flex: none; margin-left: auto; }
 .pd-s-title .pd-vslot { position: absolute; left: calc(var(--pad-l) + 6px); bottom: var(--pad-b); margin: 0; }
+@media (orientation: landscape) { .pd-s-menu .pd-mfoot .pd-vslot { margin-right: calc(var(--vw, 1vw) * 7 + min(calc(var(--vw, 1vw) * 27), 290px) + 8px); } }   /* the version just left of the buttons' column: in the right corner it ran into the language buttons on short screens */
 .pd-mleft { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: clamp(8px, calc(var(--vh, 1vh) * 2.2), 18px); }   /* the logo, and under it the one card of the socials */
 .pd-s-menu .pd-logo { width: min(calc(var(--vw, 1vw) * 46), calc(var(--vh, 1vh) * 82), 560px); flex: 0 1 auto; }
 .pd-menu { display: flex; flex-direction: column; gap: clamp(8px, calc(var(--vh, 1vh) * 2), 16px); width: min(calc(var(--vw, 1vw) * 40), 380px); flex: 0 0 auto; }
@@ -246,6 +247,10 @@ html.touch .pd-row.pd-pin:not([hidden]) { display: flex; }
 .pd-rollin h3 { margin: calc(var(--vh, 1vh) * 6) 0 12px; font: 400 clamp(20px, calc(var(--vh, 1vh) * 4.6), 30px)/1.1 var(--pd-race); letter-spacing: .1em; text-transform: uppercase; color: var(--pd-amber); text-shadow: 0 0 14px rgba(232,85,154,.6); }
 .pd-rollin h3 small { display: block; margin-top: 4px; font: 600 clamp(11px, calc(var(--vh, 1vh) * 2.4), 14px)/1 var(--pd-cond); letter-spacing: .28em; color: var(--pd-cream); opacity: .65; text-shadow: none; }
 .pd-rollin .pd-big { font: 400 clamp(30px, calc(var(--vh, 1vh) * 8), 54px)/1.05 var(--pd-script); color: var(--pd-cream); -webkit-text-stroke: 1px var(--pd-pink); text-shadow: 0 0 20px rgba(232,85,154,.8); margin-top: 6px; }
+.pd-rollin h3.pd-cr2 { font-size: clamp(15px, calc(var(--vh, 1vh) * 3.4), 22px); }   /* the language credit a step under the maker's, the help under it smaller again */
+.pd-rollin .pd-big.pd-cr2 { font-size: clamp(21px, calc(var(--vh, 1vh) * 5.4), 36px); }
+.pd-rollin h3.pd-cr3 { margin-top: calc(var(--vh, 1vh) * 4); margin-bottom: 6px; font-size: clamp(11px, calc(var(--vh, 1vh) * 2.4), 15px); }
+.pd-rollin .pd-big.pd-cr3 { font-size: clamp(16px, calc(var(--vh, 1vh) * 3.6), 24px); margin-top: 2px; }
 .pd-rollin .pd-motto { margin: 10px 0 0; font: 600 clamp(18px, calc(var(--vh, 1vh) * 4.4), 25px)/1.25 var(--pd-cond); letter-spacing: .04em; text-wrap: balance; color: var(--pd-cream); text-shadow: 0 0 12px rgba(232,85,154,.6); }
 .pd-rollin p { margin: 0 0 12px; font: 400 clamp(14px, calc(var(--vh, 1vh) * 3.1), 18px)/1.4 var(--pd-sans); color: var(--pd-cream); overflow-wrap: anywhere; }
 .pd-rollin p b { display: block; font: 700 clamp(16px, calc(var(--vh, 1vh) * 3.5), 21px)/1.25 var(--pd-cond); letter-spacing: .06em; color: #fff; }
