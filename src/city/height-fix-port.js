@@ -69,4 +69,7 @@ Object.assign(STYLE_FIX, {
   w280091298: 'ind',   // 889 m2 periph, was fish at 3.7 m: a white ribbed-roof shed
   w279167795: 'ind',   // 844 m2 uditore, was fish at 3.5 m: a big white flat-roofed hall
   w285433026: 'ind',   // 840 m2 tn, was fish at 4.4 m: a red-roofed shed in a yard
+  // Port side and Via Messina Marine, the 800 to 1,500 m2 footprints (same check, same day; the red tile-roofed workshop rows are left as they are)
+  w80688904: 'ret',   // 1268 m2 corsoMille, was low at 3.5 m: a white flat-roofed store, car park and delivery bays round it
+  w80625195: 'ind',   // 1173 m2 rural, was fish at 6.3 m: white sheds round a small yard
 });
