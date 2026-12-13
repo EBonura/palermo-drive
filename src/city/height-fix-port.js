@@ -14,4 +14,13 @@ Object.assign(STYLE_FIX, {
   w49706775: 'ind',    // 3977 m2 corsoMille, was pal at 14.6 m: a white ribbed-roof hall in its own yard off Via Messina Marine
   w1248809801: 'ret',  // 1833 m2 rural, was res at 5.5 m: a supermarket box with solar panels and a marked car park in front
   w1248809810: 'ind',  // 1321 m2 rural, was res at 5.4 m: a cluster of white sheds south of it
+  // South and south-west (Viale Regione Siciliana, Via Pitre, Brancaccio), same check, same day
+  w81125435: 'ind',    // 5779 m2 periph, was low at 4.9 m: grey ribbed-roof sheds in a yard
+  w81532842: 'ind',    // 5274 m2 periph, was res at 5.3 m: a row of red and grey sheds
+  w153102204: 'ind',   // 4809 m2 vsr, was res at 8.6 m: barrel-vaulted and saw-tooth workshop roofs
+  w80964939: 'ind',    // 3467 m2 brancaccio, was res at 6.3 m: red-roofed sheds with solar panels, lorries in the yard
+  w80964890: 'ind',    // 2646 m2 brancaccio, was res at 9 m: a white shed in a lorry yard
+  w81512216: 'ret',    // 2391 m2 periph, was res at 6.1 m: a white-roofed store behind a car park with solar canopies
+  w81370312: 'ind',    // 2523 m2 zisa, was n19 at 9.2 m: white-roofed halls
+  w81132089: 'ind',    // 2267 m2 vsr, was res at 8.1 m: a grey flat-roofed hall
 });
