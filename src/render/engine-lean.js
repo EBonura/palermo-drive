@@ -347,18 +347,20 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // 0 visible, 1 behind the walls, 2 outside the fan
   function test(B, o) {
     const x0 = B[o], z0 = B[o + 1], x1 = B[o + 2], z1 = B[o + 3], top = B[o + 4], bot = B[o + 5];
-    const nx = camX < x0 ? x0 : camX > x1 ? x1 : camX, nz = camZ < z0 ? z0 : camZ > z1 ? z1 : camZ, ndx = nx - camX, ndz = nz - camZ, d0 = Math.sqrt(ndx * ndx + ndz * ndz);
-    if (d0 < 1) return 0;
-    let lo = Infinity, hi = -Infinity, behind = 0, far = 0;
-    for (let c = 0; c < 4; c++) {
-      const dx = (c & 1 ? x1 : x0) - camX, dz = (c & 2 ? z1 : z0) - camZ, f = dx * fx + dz * fz, dd = dx * dx + dz * dz;
-      if (dd > far) far = dd;
-      if (f <= 0.1) { behind++; continue; }
-      const s = (dx * -fz + dz * fx) / f; if (s < lo) lo = s; if (s > hi) hi = s;
-    }
-    if (behind === 4) return 2;
-    if (behind) return 0;   // across the camera plane: left to three
+    const ax = x0 - camX, bx = x1 - camX, az = z0 - camZ, bz = z1 - camZ;
+    const ndx = Math.max(0, ax, -bx), ndz = Math.max(0, az, -bz), near2 = ndx * ndx + ndz * ndz;
+    if (near2 < 1) return 0;
+    // Reuse each axis projection for both corners. Keep boxes straddling
+    // the camera plane for Three and skip division for boxes behind it.
+    const u = ax * fx, v = bx * fx, w = az * fz, h = bz * fz;
+    const f00 = u + w, f01 = u + h, f10 = v + w, f11 = v + h;
+    if (Math.min(f00, f01, f10, f11) <= 0.1)
+      return Math.max(f00, f01, f10, f11) <= 0.1 ? 2 : 0;
+    const l = ax * -fz, r = bx * -fz, a = az * fx, b = bz * fx;
+    const s00 = (l + a) / f00, s01 = (l + b) / f01, s10 = (r + a) / f10, s11 = (r + b) / f11;
+    const lo = Math.min(s00, s01, s10, s11), hi = Math.max(s00, s01, s10, s11);
     if (hi < -X || lo > X) return 2;
+    const d0 = Math.sqrt(near2), far = Math.max(ax * ax, bx * bx) + Math.max(az * az, bz * bz);
     let e0 = Math.floor((lo + X) / (2 * X) * RAYS) - 1, e1 = Math.ceil((hi + X) / (2 * X) * RAYS) + 1;
     if (e0 < 0) e0 = 0; if (e1 > RAYS) e1 = RAYS;
     const y = top - camY, yb = bot - camY, fd = Math.sqrt(far), tan = y >= 0 ? y / d0 : y / fd, tanB = yb >= 0 ? yb / fd : yb / d0;

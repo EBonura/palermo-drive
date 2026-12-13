@@ -15,12 +15,32 @@ export function createLpcAtlas(cast, base) {
     pump() {}, want() {}, settle() {}, prioritise() {}, buildNow() {}, nearReady: () => false, pending: () => 0, dispose() { far.dispose(); near.dispose(); } };
   const load = async () => {
     try {
-      const index = await (await fetch(base + 'index.json')).json();
-      const bmp = await createImageBitmap(await (await fetch(base + 'atlas.png')).blob());
-      const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
-      const px = g.getImageData(0, 0, cv.width, cv.height).data, W = cv.width, H = cv.height, n = W * H, data = new Uint16Array(n);
-      bmp.close(); cv.width = cv.height = 0;   // 24 MB of canvas that would wait for the collector (iOS counts it until then)
-      for (let i = 0, k = 0; i < n; i++, k += 4) data[i] = px[k + 3] > 127 ? ((px[k] >> 3) << 11) | ((px[k + 1] >> 3) << 6) | ((px[k + 2] >> 3) << 1) | 1 : (px[k] >> 6 << 11) | (px[k + 1] >> 6 << 6) | (px[k + 2] >> 6 << 1);
+      const file = typeof __PD_ATLAS__ === 'undefined' ? 'atlas.png' : __PD_ATLAS__;
+      const [index, blob] = await Promise.all([
+        fetch(base + 'index.json').then(r => r.json()),
+        fetch(base + file).then(r => r.blob()),
+      ]);
+      const bmp = await createImageBitmap(blob);
+      const W = bmp.width, H = bmp.height, n = W * H, data = new Uint16Array(n);
+      // Pack in strips. The full 2014 x 3465 canvas and its RGBA readback
+      // used to need two extra 26.6 MiB buffers alongside the bitmap.
+      const cv = document.createElement('canvas');
+      try {
+        cv.width = W; cv.height = Math.min(256, H);
+        const g = cv.getContext('2d', { willReadFrequently: true });
+        g.globalCompositeOperation = 'copy';
+        for (let y = 0; y < H; y += cv.height) {
+          const h = Math.min(cv.height, H - y);
+          g.drawImage(bmp, 0, y, W, h, 0, 0, W, h);
+          const px = g.getImageData(0, 0, W, h).data;
+          for (let i = y * W, k = 0; k < px.length; i++, k += 4) {
+            data[i] = px[k + 3] > 127 ? ((px[k] >> 3) << 11) | ((px[k + 1] >> 3) << 6) | ((px[k + 2] >> 3) << 1) | 1
+              : (px[k] >> 6 << 11) | (px[k + 1] >> 6 << 6) | (px[k + 2] >> 6 << 1);
+          }
+        }
+      } finally {
+        bmp.close(); cv.width = cv.height = 0;
+      }
       [out.FCW, out.FCH] = index.cell; out.farCol = index.cols; out.farW = W; out.farH = H;
       index.entries.forEach((e, v) => { if (v >= N || e.id !== cast[v].id) return; for (const c of Object.keys(e.cells)) farIdx[v][+c] = e.cells[c]; farDone[v] = 1; });   // entries are in the order of the cast (assets/peds/sprites.js)
       far.dispose(); far.image = { data, width: W, height: H }; far.generateMipmaps = true; far.minFilter = THREE.LinearMipmapLinearFilter; far.onUpdate = () => { far.image.data = null; far.onUpdate = null; }; far.needsUpdate = true;

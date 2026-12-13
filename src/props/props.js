@@ -1035,7 +1035,7 @@ if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
 // The 2D plants (SPRITES): a cut-out picture on a quad that always faces the camera but stays upright (the instance gives
 // the foot and the size; the quad is laid out along the screen's right and the world's up). Lit as the ground it stands on (normal up), and it throws no shadow.
 function spriteMaterial() {
-  const map = new THREE.TextureLoader().load(assetUrl('textures/sprites/scrub.png'));
+  const map = new THREE.TextureLoader().load(assetUrl('textures/sprites/' + (typeof __PD_SCRUB__ === 'undefined' ? 'scrub.png' : __PD_SCRUB__)));
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 2;   // filtered, soft-edged: painted like the trees' leaf cards (src/props/tree-detail.js), not pixel art
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.35, roughness: 1, metalness: 0 });
   m.onBeforeCompile = sh => {

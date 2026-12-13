@@ -212,7 +212,7 @@ export function createTraffic(env) {
     const tired = () => performance.now() - t0 > 1.5;
     for (const r of BUS_ROUTES) {
       const row = ROWS.findIndex(q => q.ref === r.ref && q.to === r.to);
-      const rstops = []; for (let i = 0; i + 1 < r.stops.length; i += 2) rstops.push([r.stops[i], r.stops[i + 1]]);
+      const rstops = r.stops;
       for (const pc of r.pieces) {
         let edges = [];
         const flush = () => { if (edges.length >= 6) plans.push({ ref: r.ref, to: r.to, row, edges, stops: [], rstops }); edges = []; };
@@ -238,18 +238,23 @@ export function createTraffic(env) {
       if (tired()) { yield; t0 = performance.now(); } // stops: the relation's own plus every OSM bus stop within a few metres of the line
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
       for (const e of pl.edges) { x0 = Math.min(x0, NX[e.a]); x1 = Math.max(x1, NX[e.a]); z0 = Math.min(z0, NZ[e.a]); z1 = Math.max(z1, NZ[e.a]); }
-      const cand = pl.rstops.slice(); for (let i = 0; i + 1 < BUS_STOPS.length; i += 2) cand.push([BUS_STOPS[i], BUS_STOPS[i + 1]]);
+      // Visit route stops first, then city stops, in their baked order.
+      // Don't allocate a copy of every stop in Palermo for each route fragment.
       const found = [];
-      for (const [sx, sz] of cand) {
-        if (sx < x0 - 30 || sx > x1 + 30 || sz < z0 - 30 || sz > z1 + 30) continue;
-        let best = null, bd = 100;
-        for (let i = 0; i < pl.edges.length; i++) {
-          const e = pl.edges[i];
-          if (Math.abs(NX[e.a] - sx) > e.len + 12 && Math.abs(NX[e.b] - sx) > e.len + 12) continue;
-          const t = clamp((sx - NX[e.a]) * e.dx + (sz - NZ[e.a]) * e.dz, 0, e.len), d = (NX[e.a] + e.dx * t - sx) ** 2 + (NZ[e.a] + e.dz * t - sz) ** 2;
-          if (d < bd) { bd = d; best = { i, t: clamp(t, 3, Math.max(3, e.len - 3)) }; }
+      for (let pass = 0; pass < 2; pass++) {
+        const stops = pass ? BUS_STOPS : pl.rstops;
+        for (let k = 0; k + 1 < stops.length; k += 2) {
+          const sx = stops[k], sz = stops[k + 1];
+          if (sx < x0 - 30 || sx > x1 + 30 || sz < z0 - 30 || sz > z1 + 30) continue;
+          let best = null, bd = 100;
+          for (let i = 0; i < pl.edges.length; i++) {
+            const e = pl.edges[i];
+            if (Math.abs(NX[e.a] - sx) > e.len + 12 && Math.abs(NX[e.b] - sx) > e.len + 12) continue;
+            const t = clamp((sx - NX[e.a]) * e.dx + (sz - NZ[e.a]) * e.dz, 0, e.len), d = (NX[e.a] + e.dx * t - sx) ** 2 + (NZ[e.a] + e.dz * t - sz) ** 2;
+            if (d < bd) { bd = d; best = { i, t: clamp(t, 3, Math.max(3, e.len - 3)) }; }
+          }
+          if (best && bd < 100) found.push(best);
         }
-        if (best && bd < 100) found.push(best);
       }
       found.sort((a, b) => a.i - b.i || a.t - b.t);
       for (const f of found) { const l = pl.stops[pl.stops.length - 1]; if (!l || l.i !== f.i || f.t - l.t > 20) pl.stops.push(f); }
