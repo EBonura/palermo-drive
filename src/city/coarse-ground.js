@@ -35,6 +35,7 @@ export function indexGround(c, F, hidden, fine, key) {
     runs.add(start, n - start, x, z, (b.endX - b.x) * s, b.top, b.bottom, (b.endZ - b.z) * s);
   }
   runs.finish();
+  mesh.userData.leanRuns.singleSpan = true;
   mesh.geometry.setDrawRange(0, n);
   mesh.geometry.index.needsUpdate = true;
   mesh.visible = n > 0;

@@ -430,9 +430,26 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     return 1;
   }
 
+  // A coarse ground block is only 200 triangles. Keep the first through
+  // last visible blocks in one draw, without testing the ones in between.
+  function pickSpan(F, R) {
+    let a = 0, b = F.length / BOX - 1;
+    while (a <= b && test(F, a * BOX) !== 0) a++;
+    if (a > b) return 1;
+    while (b > a && test(F, b * BOX) !== 0) b--;
+    const end = F.length / BOX - 1;
+    R.n = 1; R.frame = frameNo;
+    R.firsts[0] = R.start[a];
+    R.counts[0] = R.start[b] + R.count[b] - R.start[a];
+    st.runTris += R.counts[0] / 3;
+    st.runWhole += (R.start[end] + R.count[end]) / 3;
+    return 0;
+  }
+
   // The parts of a mesh sorted by part: which runs of its index to draw this frame. Neighbouring runs in view join up.
   function pickRuns(B, o, F, R) {
     const v = test(B, o); if (v !== 0) return v;
+    if (R.singleSpan) return pickSpan(F, R);
     let n = 0, tot = 0;
     const { start, count, firsts, counts } = R;
     for (let p = 0, q = 0; q < F.length; p++, q += BOX) {
