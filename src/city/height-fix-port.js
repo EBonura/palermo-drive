@@ -10,4 +10,8 @@ Object.assign(STYLE_FIX, {
   w278802691: 'ind',   // 887 m2 acquasanta, was res at 8.2 m: the white ribbed-roof hall
   w278804965: 'ind',   // 869 m2 acquasanta, was res at 15.9 m: the same hall, the taller part
   w278803411: 'ind',   // 2258 m2 acquasanta, was n19 at 15.6 m: the sheds at the yard's north gate
+  // Via Messina Marine and Acqua dei Corsari (same check, same day)
+  w49706775: 'ind',    // 3977 m2 corsoMille, was pal at 14.6 m: a white ribbed-roof hall in its own yard off Via Messina Marine
+  w1248809801: 'ret',  // 1833 m2 rural, was res at 5.5 m: a supermarket box with solar panels and a marked car park in front
+  w1248809810: 'ind',  // 1321 m2 rural, was res at 5.4 m: a cluster of white sheds south of it
 });
