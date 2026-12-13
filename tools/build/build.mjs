@@ -104,9 +104,14 @@ const workerName = `worker.${hash(Buffer.from(workerCode))}.js`; fs.writeFileSyn
 const carCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/vehicles/car-worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'utf8', nodePaths: [path.join(HERE, 'node_modules')], alias: { three: path.join(HERE, 'node_modules/three/build/three.core.js') }, write: false, logLevel: 'warning' }).outputFiles[0].contents;
 const carName = `car-worker.${hash(Buffer.from(carCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', carName), carCode);
 
+import { indexInstanceBindings } from './instance-bindings.mjs';
+
 const plugin = {
   name: 'pd',
   setup(b) {
+    b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.module\.js$/ }, a => ({
+      contents: indexInstanceBindings(fs.readFileSync(a.path, 'utf8')), loader: 'js'
+    }));
     b.onResolve({ filter: /\/(bench|rec)\.js$/ }, a => a.kind === 'dynamic-import' && sideFiles[path.basename(a.path, '.js')] ? { path: './' + sideFiles[path.basename(a.path, '.js')], external: true } : null);
     if (STG) b.onLoad({ filter: /[\\/]online[\\/]relay-url\.js$/ }, a => {   // the staging relay in place of the live one
       const src = fs.readFileSync(a.path, 'utf8'), out = src.replace(/(export const RELAY_URL = )'[^']*'/, `$1${JSON.stringify(STG_RELAY)}`);
