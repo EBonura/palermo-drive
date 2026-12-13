@@ -533,7 +533,23 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     gl0.bindVertexArray = v => { threeVao = glVao = v; bva(v); };
     gl0.useProgram = p => { prog = p; runMat = null; usp(p); };
     const srt = renderer.setRenderTarget; renderer.setRenderTarget = function (a, b, c) { runMat = null; return srt.call(this, a, b, c); };   // three starts its materials over there too
-    gl0.deleteVertexArray = v => { epoch++; if (v === glVao) glVao = null; if (v === threeVao) threeVao = null; dva(v); };   // a geometry or a program let go: every mesh asks three for its vertex array again
+    // Colour and depth records (and multiple meshes) can share one VAO.
+    // Retiring it invalidates all of its users without flushing unrelated
+    // draws. Only a lost context invalidates the entire generation.
+    const lives = new WeakMap(), retired = { epoch: 0 };
+    function lifetime(vao) {
+      if (!vao) return retired;
+      let life = lives.get(vao);
+      if (!life) { life = { epoch }; lives.set(vao, life); }
+      return life;
+    }
+    gl0.deleteVertexArray = v => {
+      const life = lives.get(v);
+      if (life) life.epoch = 0;
+      if (v === glVao) glVao = null;
+      if (v === threeVao) threeVao = null;
+      dva(v);
+    };
     // three is not told that another vertex array is bound; the one it believes in comes back the moment it draws or touches a vertex array's state without binding one first
     const backToThree = () => { if (glVao !== threeVao) { bva(threeVao); glVao = threeVao; } };
     for (const name of ['enableVertexAttribArray', 'disableVertexAttribArray', 'vertexAttribPointer', 'vertexAttribIPointer', 'vertexAttribDivisor']) { const f = gl0[name].bind(gl0); gl0[name] = (a, b, c, d, e, g) => { backToThree(); f(a, b, c, d, e, g); }; }
@@ -560,7 +576,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       return s;
     };
     // The vertex array three bound for a mesh, kept on the mesh, good while the geometry has the same attributes and the same index, uploaded (three sends a changed index up in its own draw).
-    const stale = d => { d.epoch = 0; return false; };
+    const stale = d => { d.life = retired; return false; };
     const fresh = (d, g, ob) => {
       const ix = g.index; if (d.idx !== ix || (ix !== null && ix.version !== d.idxVer) || d.im !== ob.instanceMatrix || d.ic !== ob.instanceColor) return stale(d);
       const A = g.attributes, ao = d.ao; let i = 0;
@@ -569,14 +585,14 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     };
     const record = (ob, g, depth) => {
       let d = depth ? ob._leanDepth : ob._leanDraw; const ix = g.index;
-      if (d === undefined) d = ob[depth ? '_leanDepth' : '_leanDraw'] = { geo: null, prog: null, vao: null, epoch: 0, idx: null, idxVer: 0, type: 0, bytes: 1, im: undefined, ic: undefined, ao: [] };   // (not in userData: three copies that as JSON)
-      else if (d.epoch === epoch && d.geo === g && d.prog === prog && d.vao === threeVao && d.type === dType) return;
-      d.geo = g; d.prog = prog; d.vao = threeVao; d.epoch = epoch; d.idx = ix; d.idxVer = ix !== null ? ix.version : 0; d.type = dType; d.bytes = dType === gl0.UNSIGNED_INT ? 4 : dType === gl0.UNSIGNED_SHORT ? 2 : 1; d.im = ob.instanceMatrix; d.ic = ob.instanceColor;
+      if (d === undefined) d = ob[depth ? '_leanDepth' : '_leanDraw'] = { geo: null, prog: null, vao: null, life: retired, idx: null, idxVer: 0, type: 0, bytes: 1, im: undefined, ic: undefined, ao: [] };   // (not in userData: three copies that as JSON)
+      else if (d.life.epoch === epoch && d.geo === g && d.prog === prog && d.vao === threeVao && d.type === dType) return;
+      d.geo = g; d.prog = prog; d.vao = threeVao; d.life = lifetime(threeVao); d.idx = ix; d.idxVer = ix !== null ? ix.version : 0; d.type = dType; d.bytes = dType === gl0.UNSIGNED_INT ? 4 : dType === gl0.UNSIGNED_SHORT ? 2 : 1; d.im = ob.instanceMatrix; d.ic = ob.instanceColor;
       const A = g.attributes, ao = d.ao; let i = 0; for (const k in A) ao[i++] = A[k]; ao.length = i;
     };
     function quick(g, mat, ob, grp, R) {
       const d = mat.isMeshDepthMaterial === true || mat.isMeshDistanceMaterial === true ? ob._leanDepth : ob._leanDraw;   // a mesh is drawn into the shadow map with another program, so another vertex array
-      if (d === undefined || d.geo !== g || d.prog !== prog || d.epoch !== epoch || !fresh(d, g, ob)) return false;
+      if (d === undefined || d.geo !== g || d.prog !== prog || d.life.epoch !== epoch || !fresh(d, g, ob)) return false;
       if (!runU) {
         const cp = props.get(mat).currentProgram; if (!cp || cp.program !== prog) { runMat = null; return false; }
         const U = cp.getUniforms().map; uMV = U.modelViewMatrix; uN = U.normalMatrix; uM = U.modelMatrix; runU = true;
@@ -612,10 +628,10 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const stand = { attributes: null, morphAttributes: null, index: null, drawRange: { start: 0, count: -1 } };
     function first(self, c, sc, g, mat, ob, grp, R) {
       const d = mat.isMeshDepthMaterial === true || mat.isMeshDistanceMaterial === true ? ob._leanDepth : ob._leanDraw;
-      if (d === undefined || d.geo !== g || d.epoch !== epoch || !fresh(d, g, ob)) return false;
+      if (d === undefined || d.geo !== g || d.life.epoch !== epoch || !fresh(d, g, ob)) return false;
       stand.attributes = g.attributes; stand.morphAttributes = g.morphAttributes;
       rbd.call(self, c, sc, stand, mat, ob, null);
-      if (d.prog !== prog || d.epoch !== epoch) return false;
+      if (d.prog !== prog || d.life.epoch !== epoch) return false;
       tail(g, ob, grp, R, d);
       return true;
     }
