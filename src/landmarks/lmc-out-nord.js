@@ -13,6 +13,8 @@
 import * as THREE from 'three';
 import '../buildings/out-nord-specs.js';   // (colours read off street photos, added to PHOTO_COL)
 import { TREE_CLEAR, WEED_CLEAR } from '../props/tree-clear.js';
+import { HALL_YARDS } from '../city/hall-yards.js';
+for (const c of HALL_YARDS) { TREE_CLEAR.push(c); WEED_CLEAR.push(c); }   // the yards of the restyled halls all over the city
 import { PI, bx, box, cyl, sphere, panel, extrude, prism, gable, begin, end, defMat, frame, groundY, initShared, pairsOf, obb, noiseDots, streaks, RNG, rail, pyramid } from './lmc-kit.js';
 
 const FP_CHURCH = [[-6438.3, -8088.0], [-6423.6, -8101.9], [-6419.3, -8102.8], [-6416.8, -8100.2], [-6416.8, -8097.4], [-6418.4, -8094.0], [-6431.8, -8080.7]];
