@@ -3212,11 +3212,14 @@ function* generate(S, BUD) {
     // Apetaxi at the cathedral, Quattro Canti and Teatro Massimo piazze
     const spots = [[38.11572, 13.36126], [38.1146, 13.3558], [38.1199, 13.3573], [38.1151, 13.3622]].map(s => proj(s[0], s[1]));
     let a = 0;
-    for (const [sx, sz] of spots) if (inBounds(sx, sz)) for (let t = 0; t < 400 && a < 14; t++) {
-      const x = sx + R(-40, 40), z = sz + R(-40, 40);
-      if (inB(x, z) || !(paving(x, z) || raisedMask(x, z)) || occHit(x, z, 2.4) || nearWall(x, z, 2) || hyp2(x - sx, z - sz) < 14) continue;
-      const taxi = rand() < 0.65, hu = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;   // (the colour from the place, not from rand: what is placed after these stays as it was)
-      put(taxi ? 'apetaxi' : 'ape', x, gy(x, z), z, R(0, TAU), 1, C(pickBy(taxi ? APETAXI_COLS : APE_COLS, hu)).multiplyScalar(0.95 + (hu * 7 % 1) * 0.08)); occAdd(x, z, 2); a++;
+    for (const [sx, sz] of spots) if (inBounds(sx, sz)) for (let t = 0; t < 900 && a < 14; t++) {   // each one stands along a front, 2.3 to 3.2 m off the wall and parallel to it: none out in the piazza or across the crossing
+      const w = nearWall(sx + R(-40, 40), sz + R(-40, 40), 7); if (!w) continue;
+      const off = R(2.3, 3.2), x = w.px + w.nx * off, z = w.pz + w.nz * off, flip = rand() < 0.5 ? 1 : -1;
+      if (inB(x, z) || !(paving(x, z) || raisedMask(x, z)) || occHit(x, z, 2.4) || nearWall(x, z, 2) || treeCleared(x, z) || hyp2(x - sx, z - sz) < 14) continue;
+      let clear = true; for (const u of [-1.6, 1.6]) { const ex = x - w.nz * u, ez = z + w.nx * u; if (inB(ex, ez) || nearWall(ex, ez, 1.2) || !(paving(ex, ez) || raisedMask(ex, ez))) clear = false; }   // both ends of it too
+      if (!clear) continue;
+      const taxi = rand() < 0.65, hu = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+      put(taxi ? 'apetaxi' : 'ape', x, gy(x, z), z, Math.atan2(-w.nz * flip, w.nx * flip) + R(-0.06, 0.06), 1, C(pickBy(taxi ? APETAXI_COLS : APE_COLS, hu)).multiplyScalar(0.95 + (hu * 7 % 1) * 0.08)); occAdd(x, z, 2); a++;
     }
     stats.apetaxi = a;
   }

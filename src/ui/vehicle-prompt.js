@@ -10,8 +10,10 @@ const NAMES = {
   apeSfincione: 'Ape Sfincione', apeFood: 'Ape', apePol: 'Ape della polizia',
   bummularu: 'Bummularu', bummularuB: 'Bummularu', apeBummuli: 'Ape dû gassu',
   carrozzaTour: 'Carrozza', carretto: 'Carretto', polizia: 'Polizia', carab: 'Carabinieri',
+  'urban-scooter': 'Scooter', 'sport-scooter': 'Scooter', 'delivery-scooter': 'Scooter', 'naked-moto': 'Moto', 'sport-moto': 'Moto', 'classic-moto': 'Moto',
+  'city-bike': 'Bicicletta', 'mountain-bike': 'Bicicletta', 'trekking-bike': 'Bicicletta', 'urban-e-scooter': 'Monopattino', 'commuter-e-scooter': 'Monopattino',
 };
-const ENGLISH = { bus: 'Bus', busOld: 'Bus', teamBus: 'Team bus', van: 'Van', carrozzaTour: 'Carriage', carretto: 'Cart' };
+const ENGLISH = { 'naked-moto': 'Motorbike', 'sport-moto': 'Motorbike', 'classic-moto': 'Motorbike', 'city-bike': 'Bicycle', 'mountain-bike': 'Bicycle', 'trekking-bike': 'Bicycle', bus: 'Bus', busOld: 'Bus', teamBus: 'Team bus', van: 'Van', carrozzaTour: 'Carriage', carretto: 'Cart' };
 
 export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
   const button = document.createElement('button');
