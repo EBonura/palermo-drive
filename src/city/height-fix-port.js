@@ -54,4 +54,19 @@ Object.assign(STYLE_FIX, {
   w285401480: 'ind',   // 1034 m2 sperone, was res at 6.6 m: a shed in a vehicle depot
   w285397761: 'ind',   // 1010 m2 rural, was fish at 4.1 m: a long shed along a yard
   w285402389: 'ind',   // 1001 m2 rural, was fish at 6.2 m: a white shed with trailers at the docks
+  // South-west and north-west, the 800 to 1,500 m2 footprints (same check, same day)
+  w81370083: 'ind',   // 1487 m2 zisa, was res at 6.4 m: a white ribbed-roof shed in a bare yard
+  w81532857: 'ind',   // 1482 m2 periph, was fish at 4.9 m: a white shed along a field
+  w80957829: 'ind',   // 1481 m2 periph, was low at 4 m: a cluster of sheds round a yard
+  w80964847: 'ind',   // 1422 m2 brancaccio, was fish at 7 m: a shed with solar panels, lorries beside it
+  w285424632: 'ind',   // 1262 m2 tn, was fish at 7 m: a row of red-roofed sheds by the road
+  w280105524: 'ind',   // 1257 m2 uditore, was res at 8.2 m: white logistics sheds
+  w279169474: 'ind',   // 1078 m2 uditore, was res at 5.4 m: ribbed-roof sheds in a row
+  w80964843: 'ind',   // 1009 m2 brancaccio, was res at 7.1 m: a red-roofed shed, coaches parked round it
+  w81370098: 'ind',   // 960 m2 zisa, was low at 3.5 m: a red-roofed shed in a coach yard
+  w80964869: 'ind',   // 910 m2 brancaccio, was res at 8.6 m: a red-roofed shed in a walled yard
+  w81370294: 'ind',   // 899 m2 zisa, was res at 5.6 m: a long dark-roofed shed
+  w280091298: 'ind',   // 889 m2 periph, was fish at 3.7 m: a white ribbed-roof shed
+  w279167795: 'ind',   // 844 m2 uditore, was fish at 3.5 m: a big white flat-roofed hall
+  w285433026: 'ind',   // 840 m2 tn, was fish at 4.4 m: a red-roofed shed in a yard
 });
