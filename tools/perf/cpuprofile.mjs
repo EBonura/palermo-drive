@@ -145,7 +145,7 @@ async function scene(id, cpu) {
       if (r.status() >= 400) errs.push(r.status() + ' ' + r.url().split('?')[0]);
     });
   } else await page.evaluateOnNewDocument(PAGE_EARLY);
-  await page.goto(`http://127.0.0.1:${port}/?help=0&play&fixres&debug&time=${TIME}&at=${at.join(',')}${EXTRA ? '&' + EXTRA : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`http://127.0.0.1:${port}/?cloud=off&help=0&play&fixres&debug&time=${TIME}&at=${at.join(',')}${EXTRA ? '&' + EXTRA : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.game && window.__missions && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   await wait(9000);
   await page.evaluate(PAGE_DRIVER);

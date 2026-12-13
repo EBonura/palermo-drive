@@ -10,7 +10,7 @@ try {
   for (const [name, spot] of [['Foro Italico','1115,-107,0.84'], ['Mondello','-3179,-9616,0']]) {
     const page = await browser.newPage();
     await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
-    await page.goto(`http://127.0.0.1:${port}/?play&help=0&debug&p2p=off&time=13&weather=clear&at=${spot}`);
+    await page.goto(`http://127.0.0.1:${port}/?play&help=0&debug&cloud=off&p2p=off&time=13&weather=clear&at=${spot}`);
     await page.waitForFunction(() => window.game?.sea.stats().windowReady && !document.querySelector('#loading:not(.gone)'), { timeout: 90000 });
     await new Promise(resolve => setTimeout(resolve, 4800));
     const result = await page.evaluate(() => {
