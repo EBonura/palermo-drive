@@ -12,6 +12,7 @@
 //     Not seen: the back of the stele and its inscriptions.
 import * as THREE from 'three';
 import '../buildings/out-nord-specs.js';   // (colours read off street photos, added to PHOTO_COL)
+import { TREE_CLEAR } from '../props/tree-clear.js';
 import { PI, bx, box, cyl, sphere, panel, extrude, prism, gable, begin, end, defMat, frame, groundY, initShared, pairsOf, obb, noiseDots, streaks, RNG, rail, pyramid } from './lmc-kit.js';
 
 const FP_CHURCH = [[-6438.3, -8088.0], [-6423.6, -8101.9], [-6419.3, -8102.8], [-6416.8, -8100.2], [-6416.8, -8097.4], [-6418.4, -8094.0], [-6431.8, -8080.7]];
@@ -234,6 +235,11 @@ function mats2() {
     g.fillStyle = 'rgba(70,55,40,0.18)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 1, h);
     g.fillStyle = 'rgba(70,90,110,0.35)'; for (let y = 10; y < h; y += 42) g.fillRect(0, y, w, 8);               // the skylight bands
   });
+  defMat('onShedRoofW', 128, 128, [12, 12], (g, w, h) => {
+    g.fillStyle = '#dcdad2'; g.fillRect(0, 0, w, h); grain(g, w, h, 400, 9835, 0.05);
+    g.fillStyle = 'rgba(70,65,55,0.14)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 1, h);
+    g.fillStyle = 'rgba(70,90,110,0.35)'; for (let y = 10; y < h; y += 42) g.fillRect(0, y, w, 8);               // the skylight bands
+  });
   defMat('onCrane', 32, 32, [2, 2], (g, w, h) => { g.fillStyle = '#d9d5c6'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(70,70,70,0.5)'; g.lineWidth = 1; g.strokeRect(1, 1, w - 2, h - 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); });
   defMat('onCraneY', 32, 32, [2, 2], (g, w, h) => { g.fillStyle = '#d4aa22'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(70,50,10,0.5)'; g.lineWidth = 1; g.strokeRect(1, 1, w - 2, h - 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); });
   // ---- the cemetery building: ochre sandstone, 5 m a bay and 6.7 m high; the bay has a small arched window with louvred shutters under a string course, a cornice on top ----
@@ -262,38 +268,46 @@ function mats2() {
   });
 }
 
+// The yard spans two world tiles and a landmark hides its skipIds only in the tile its centre falls in, so the halls are two landmarks: north of z = -2500 and south of it.
+// (As one landmark the two southern halls were drawn twice, the model and the generic building in the same walls, which flickered.)
 const CANT = [
   { id: 'w278803248', h: 32.2, roof: true, P: [[621.2, -2460.4], [766.8, -2295.7], [734.8, -2267.5], [732.4, -2270.3], [690.8, -2317.5], [589.2, -2432.3]] },
   { id: 'w278802131', h: 14.8, P: [[690.8, -2317.5], [732.4, -2270.3], [712.8, -2253.0], [671.1, -2300.2]] },
-  { id: 'w278801443', h: 29.4, P: [[711.4, -2547.0], [723.6, -2533.5], [697.6, -2510.8], [685.9, -2523.8]] },
-  { id: 'x44938', h: 15.6, P: [[736.7, -2511.2], [740.6, -2514.6], [723.8, -2533.2], [697.8, -2510.5], [714.7, -2491.8], [717.6, -2494.3], [717.6, -2494.8], [736.3, -2511.2]] },
   { id: 'w278475677', h: 14.0, P: [[754.3, -2454.0], [717.8, -2494.5], [736.5, -2511.0], [755.3, -2490.1], [758.7, -2486.3], [759.4, -2485.5], [763.7, -2480.8], [766.4, -2477.7], [770.4, -2473.4], [772.8, -2470.6]] },
 ];
+// the southern halls (tile 1_-6). w278801011 is the long hall with a white roof and rows of skylights on the Esri aerial; the generic pass drew it as a nine-storey block of flats.
+const CANT_S = [
+  { id: 'w278801011', h: 29.4, roof: 'onShedRoofW', P: [[659.1, -2605.1], [711.4, -2547.0], [685.9, -2523.8], [633.4, -2582.0]] },
+  { id: 'w278801443', h: 29.4, P: [[711.4, -2547.0], [723.6, -2533.5], [697.6, -2510.8], [685.9, -2523.8]] },
+  { id: 'x44938', h: 15.6, P: [[736.7, -2511.2], [740.6, -2514.6], [723.8, -2533.2], [697.8, -2510.5], [714.7, -2491.8], [717.6, -2494.3], [717.6, -2494.8], [736.3, -2511.2]] },
+];
+// no palms along the white hall's quay side: the aerial shows the yard's concrete and a red-roofed shed there, no planting
+for (let t = 4; t < 78; t += 12) TREE_CLEAR.push([659.1 + 0.669 * t + 0.743 * 9, -2605.1 + 0.743 * t - 0.669 * 9, 11]);
 // the cranes on the quay: [x, z, height, yellow?, jib bearing in degrees from +x towards +z]
 const CRANES = [[646, -2467, 44, false, 300], [766, -2329, 36, false, 330], [836, -2356, 32, true, 20]];
 
-function buildCantieri() {
+function buildCantieri(L = CANT, cranes = CRANES, name = 'Cantieri Navali di Palermo (Acquasanta)') {
   mats2();
-  let lo = 1e9; for (const b of CANT) lo = Math.min(lo, gOf(b.P).lo);
+  let lo = 1e9; for (const b of L) lo = Math.min(lo, gOf(b.P).lo);
   begin(lo);
   const sol = [];
-  for (const b of CANT) {
+  for (const b of L) {
     const g = gOf(b.P), top = g.avg + b.h, eave = top - (b.roof ? 3.0 : 1.2);
     prism('onClad', b.P, g.lo - 0.4, eave, { uvo: [0, -g.avg / 16] });
     if (b.roof) {
       const ob = obb(b.P), M = frame(ob.cx, eave, ob.cz, ob.ux, ob.uz);
-      gable('onShedRoof', 'onClad', M, ob.d, ob.w - 0.2, 0, 3.0, { ov: 0, wc: '#d6d2c4' });
+      gable(b.roof === true ? 'onShedRoof' : b.roof, 'onClad', M, ob.d, ob.w - 0.2, 0, 3.0, { ov: 0, wc: '#d6d2c4' });
     } else prism('onShedRoof', b.P, eave, top);
     sol.push([b.P.flat(), null, top]);
   }
-  for (const [x, z, h, yel, brg] of CRANES) {
+  for (const [x, z, h, yel, brg] of cranes) {
     const y = groundY(x, z), a = brg * PI / 180, M = frame(x, y, z, Math.cos(a), Math.sin(a)), key = yel ? 'onCraneY' : 'onCrane';
     bx(key, M, -1.2, 1.2, 0, h, -1.2, 1.2);                                                         // the mast
     bx(key, M, -2.2, 2.2, h, h + 3.0, -2.2, 2.2);                                                    // the machinery house
     box(key, 1.1, 1.1, 38, { M, p: [0, h + 14.2, 15.5], rx: -0.62, noao: true });                       // the jib, raised (a long box leaning out along the bearing)
     bx(key, M, -1.5, 1.5, h + 0.5, h + 3.0, -9, -4.5, { noao: true });                               // the counterweight
   }
-  const o = end('Cantieri Navali di Palermo (Acquasanta)');
+  const o = end(name);
   o.userData.solids = sol;
   return o;
 }
@@ -320,7 +334,8 @@ function buildRotoli() {
 export const OUT_NORD = [
   { name: 'Chiesa di San Giovanni Battista (Tommaso Natale)', x: -6428, z: -8091, radius: 40, skipIds: ['w87015595'], build: buildChurch },
   { name: 'Stazione di Tommaso Natale', x: -6407, z: -8230, radius: 30, skipIds: ['w285440179'], build: buildStation },
-  { name: 'Cantieri Navali di Palermo (Acquasanta)', x: 690, z: -2370, radius: 170, skipIds: CANT.map(b => b.id), build: buildCantieri },
+  { name: 'Cantieri Navali di Palermo (Acquasanta)', x: 690, z: -2370, radius: 170, skipIds: CANT.map(b => b.id), build: () => buildCantieri() },
+  { name: 'Cantieri Navali, capannoni sud', x: 690, z: -2555, radius: 80, skipIds: CANT_S.map(b => b.id), build: () => buildCantieri(CANT_S, [], 'Cantieri Navali, capannoni sud') },
   { name: 'Cimitero dei Rotoli, ingresso', x: 870, z: -4838, radius: 60, skipIds: ['r17874286.0'], build: buildRotoli },
   { name: 'Monumento ai Santi Cosma e Damiano (Sferracavallo)', x: MON[0], z: MON[1], radius: 20, skipIds: [], build: buildMonument },
 ];

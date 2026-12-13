@@ -63,5 +63,5 @@ function buildLeroyW() {
 }
 
 export const OUT_MALLS = [
-  { name: 'Magazzino del bricolage, SS113 Carini', x: -6000, z: -6896, radius: 95, skipIds: ['w368694575'], build: buildLeroyW },
+  { name: 'Magazzino del bricolage, SS113 Carini', x: -6001, z: -6896, radius: 95, skipIds: ['w368694575'], build: buildLeroyW },
 ];
