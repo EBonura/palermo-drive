@@ -310,7 +310,21 @@ const SEEDS_LL = [
   ['rural', 38.0750, 13.3050, 3000], ['rural', 38.0750, 13.4050, 3000], ['rural', 38.2200, 13.3900, 3000], ['rural', 38.2200, 13.2900, 3000], ['rural', 38.1700, 13.2800, 1500],
 ];
 export const SEEDS = SEEDS_LL.map(([z, la, lo, reach]) => { const p = proj(la, lo); return [z, p[0], p[1], reach]; });
-const TOWN_SEEDS = SEEDS.filter(s => ZONES[s[0]].town);
+// Only seeds whose reach overlaps a cell can win there. Preserve seed order
+// for ties and keep the original distance test at the edges of each circle.
+const SEED_CELL = 512, seedCells = new Map(), noSeeds = [];
+const seedKey = (i, j) => i * 65536 + j;
+for (const s of SEEDS) {
+  const [, x, z, r] = s;
+  for (let i = Math.floor((x - r) / SEED_CELL); i <= Math.floor((x + r) / SEED_CELL); i++) {
+    for (let j = Math.floor((z - r) / SEED_CELL); j <= Math.floor((z + r) / SEED_CELL); j++) {
+      const key = seedKey(i, j);
+      let cell = seedCells.get(key);
+      if (!cell) seedCells.set(key, cell = []);
+      cell.push(s);
+    }
+  }
+}
 
 // Streets that define a zone by themselves (matched against the nearest street's name, within `d` metres of its edge).
 const STREET_ZONES = [
@@ -337,18 +351,23 @@ export function townAt(x, z) {
 import { indAt, noInd } from './ind-zones.js';   // the south-east industrial estates and the housing the Brin seeds must not take (12 Dec)
 // zone for a building centroid (x, z in metres) given its nearest street name `n` and distance `d` (metres, from the carriageway edge)
 export function zoneAt(cx, cz, n, d) {
+  const nearby = seedCells.get(seedKey(Math.floor(cx / SEED_CELL), Math.floor(cz / SEED_CELL))) || noSeeds;
   n = n || '';
   // Via Roma, Corso Vittorio Emanuele and Via Verdi are in every town: inside a town zone (its seeds) they are the town's streets, not the centro's
   const roma = /^Via Roma$/.test(n), corso = !roma && /Maqueda|Vittorio Emanuele|Cassaro|Bologni|Pretoria|Verdi|Quattro Canti|San Domenico/.test(n);
-  if ((roma || corso) && !TOWN_SEEDS.some(s => Math.hypot(cx - s[1], cz - s[2]) < s[3])) return roma ? 'roma' : 'corso';
+  if (roma || corso) {
+    let town = false;
+    for (const s of nearby) if (ZONES[s[0]].town && Math.hypot(cx - s[1], cz - s[2]) < s[3]) { town = true; break; }
+    if (!town) return roma ? 'roma' : 'corso';
+  }
   for (const [re, z, dm, out] of STREET_ZONES) if (re.test(n) && d < dm) {
-    if (out) for (const s of SEEDS) if (s[0] === out && Math.hypot(cx - s[1], cz - s[2]) < s[3] * 0.5) return out;
+    if (out) for (const s of nearby) if (s[0] === out && Math.hypot(cx - s[1], cz - s[2]) < s[3] * 0.5) return out;
     return z;
   }
   if (indAt(cx, cz)) return 'brin';
   let best = null, bd = 1; const nb = noInd(cx, cz);
-  for (let i = 0; i < SEEDS.length; i++) {
-    const s = SEEDS[i], q = Math.hypot(cx - s[1], cz - s[2]) / s[3]; if (nb && s[0] === 'brin') continue;
+  for (let i = 0; i < nearby.length; i++) {
+    const s = nearby[i], q = Math.hypot(cx - s[1], cz - s[2]) / s[3]; if (nb && s[0] === 'brin') continue;
     if (q < bd) { bd = q; best = s[0]; }
   }
   if (best) return best;

@@ -1199,6 +1199,10 @@ const TREE_LIKE = new Set(['cypress', 'cypress_b', 'jacaranda', 'holm_b', 'plane
 const SCALE_R = new Set(['cypress', 'cypress_b', 'macchia', 'jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'shrub', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
 
 
+for (const sp of Object.values(SPECS)) {
+  if (sp.kind === 'park') sp.contactRadius = Math.max(...sp.c.map(([x, z, r]) => Math.hypot(x, z) + r));
+}
+
 function makePhysics(env) {
   const { inB, gy, scene } = env;
   let nColl = 0;
@@ -1370,15 +1374,19 @@ function makePhysics(env) {
     launchParkV(c, nx, nz, rel, pc.vx, pc.vz, pen, false);
     const j = 0.1 * rel; pc.vx += nx * j; pc.vz += nz * j; pc.vf = pc.vx * Math.sin(pc.th) + pc.vz * Math.cos(pc.th);   // the lapa only gets a light knock
   }
-  parked.near = (x, z, r, out) => {
-    out.length = 0;
+  parked.near = (x, z, r, out, reuse = false) => {
+    let count = 0;
     const i0 = Math.floor((x - r) / 8), i1 = Math.floor((x + r) / 8), j0 = Math.floor((z - r) / 8), j1 = Math.floor((z + r) / 8);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const k = cellIJ(i, j); if (pocc[pslot(k)] === 0) continue;
       const lst = pgrid.get(k); if (lst === undefined) continue;
-      for (let q = 0; q < lst.length; q++) { const c = lst[q]; if (c.st === 0 && c.sp.kind === 'park' && !c.dead) out.push(c); }
+      for (let q = 0; q < lst.length; q++) { const c = lst[q]; if (c.st === 0 && c.sp.kind === 'park' && !c.dead) out[count++] = c; }
     }
-    return out.length;
+    // Traffic reads only the returned count. Keep its scratch capacity, releasing references to unloaded tiles.
+    if (reuse) {
+      for (let i = count; i < out.length && out[i]; i++) out[i] = null;
+    } else out.length = count;
+    return count;
   };
   parked.take = c => {
     if (!c || c.dead || c.st !== 0 || c.sp?.kind !== 'park' || !c.im) return false;

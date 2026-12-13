@@ -116,6 +116,8 @@ for (const m of TWO_WHEEL) {
 const twW = (cat, k) => TWO_WHEEL.filter(m => m.category === cat).map(m => [m.id, m.traffic.spawnWeight * k]);   // the json's own weights, scaled per kind
 for (const t of Object.values(TYPES)) {
   Object.assign(t, { vf: 1, a: 2.6, b: 3.2, T: 0.95, s0: 1.6, rmin: 4.2, vcap: 99, minW: 0 }, { ...t });
+  t.drawRadius = Math.hypot(t.L * 0.5, t.W * 0.5, 2.4) + 1;
+  t.contactRadius = Math.max(...t.circ.map(([z, r]) => Math.abs(z) + r));
   t.cls = t.bus ? 2 : t.ped ? (t.vcap < 15 || t.scooter ? 3 : 1) : 0; // 0 cars (no pedestrian streets), 1 walking-pace capable (vans), 2 buses, 3 slow ones (apes, scooters, carts: no motorways)
 }
 
@@ -656,7 +658,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const s0 = tv - L2, s1 = front + ty.L + 3, mid = (s0 + s1) / 2;
     next: for (const lat of sides) {
       // parked cars along the strip
-      const nc = parked.near(ax + dx * mid + rx * lat, az + dz * mid + rz * lat, (s1 - s0) / 2 + 4, PK_NEAR);
+      const nc = parked.near(ax + dx * mid + rx * lat, az + dz * mid + rz * lat, (s1 - s0) / 2 + 4, PK_NEAR, true);
       for (let ci = 0; ci < nc; ci++) {
         const c = PK_NEAR[ci], oa = (c.x - ax) * dx + (c.z - az) * dz, ol = (c.x - ax) * rx + (c.z - az) * rz;
         const cj = Math.abs(Math.sin(c.rot) * dx + Math.cos(c.rot) * dz), sj = Math.abs(Math.sin(c.rot) * rx + Math.cos(c.rot) * rz);
@@ -876,23 +878,23 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     let psh = 0;
     if (!e0.br) {   // (a bridge deck is above them)
       let ub = 1e9, lb = -1e9, cg = 1e9, ok = false;
-      const obs = PK_OBS; obs.length = 0;
+      const obs = PK_OBS; let nObs = 0;
       const ax = NX[e0.a], az = NZ[e0.a], vl = (v.x - ax) * e0.rx + (v.z - az) * e0.rz, rr = reach + L2 + 5;
-      const nc = parked.near(v.x + fx * rr * 0.5, v.z + fz * rr * 0.5, rr * 0.5 + 6, PK_NEAR);
+      const nc = parked.near(v.x + fx * rr * 0.5, v.z + fz * rr * 0.5, rr * 0.5 + 6, PK_NEAR, true);
       for (let ci = 0; ci < nc; ci++) {
         const c = PK_NEAR[ci], pL = c.sp.L, pW = c.sp.W, oa = (c.x - ax) * e0.dx + (c.z - az) * e0.dz, al = oa - v.t;
         if (oa < -pL / 2 || oa > e0.len + pL / 2 || al > reach + L2 + pL / 2 || al < -(L2 + pL / 2)) continue;
         const lt = (c.x - ax) * e0.rx + (c.z - az) * e0.rz - vl, ofx = Math.sin(c.rot), ofz = Math.cos(c.rot), cj = Math.abs(ofx * e0.dx + ofz * e0.dz), sj = Math.abs(ofx * e0.rx + ofz * e0.rz);
         const need = sj * pL / 2 + cj * pW / 2 + ty.W / 2;   // lateral distance that just clears it (plus MARGIN below)
         if (Math.abs(lt) >= need + 2.5) continue;
-        obs.push(lt, need); if (Math.abs(lt) < need && al > 0.5) cg = Math.min(cg, al - L2 - (cj * pL / 2 + sj * pW / 2));
+        obs[nObs++] = lt; obs[nObs++] = need; if (Math.abs(lt) < need && al > 0.5) cg = Math.min(cg, al - L2 - (cj * pL / 2 + sj * pW / 2));
       }
       for (let mi = 0; mi < 3; mi++) {   // as much room as it can have (0.35 m), down to a scrape
         const margin = 0.35 - mi * 0.225; ub = 1e9; lb = -1e9;
-        for (let i = 0; i < obs.length; i += 2) { const lt = obs[i], need = obs[i + 1] + margin; if (lt >= 0) ub = Math.min(ub, lt - need); else lb = Math.max(lb, lt + need); }
+        for (let i = 0; i < nObs; i += 2) { const lt = obs[i], need = obs[i + 1] + margin; if (lt >= 0) ub = Math.min(ub, lt - need); else lb = Math.max(lb, lt + need); }
         if (lb <= ub && Math.abs(clamp(0, lb, ub)) <= 2.4) { psh = clamp(0, lb, ub); ok = true; break; }
       }
-      if (obs.length && !ok) {   // no room for it: crawl past on the best line, and what it touches gets pushed aside (bumpParked), never launched at this speed
+      if (nObs && !ok) {   // no room for it: crawl past on the best line, and what it touches gets pushed aside (bumpParked), never launched at this speed
         psh = clamp(lb > ub ? (lb + ub) / 2 : clamp(0, lb, ub), -2.4, 2.4);
         if (cg < 6) v0 = Math.min(v0, 4.5);
       }
@@ -1171,9 +1173,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function bumpParked(v) {
     if (v.route[0].br) return;
     const ty = v.ty, s = Math.sin(v.h), c = Math.cos(v.h), circ = ty.circ;
-    const nc = parked.near(v.x, v.z, ty.L / 2 + 3.5, PK_NEAR2);
+    const nc = parked.near(v.x, v.z, ty.L / 2 + 3.5, PK_NEAR2, true);
     for (let ci = 0; ci < nc; ci++) {
-      const pc = PK_NEAR2[ci], ps = Math.sin(pc.rot), pcs = Math.cos(pc.rot), pcirc = pc.sp.c;
+      // Grid cells extend well beyond contact. Recheck from the current position after each bump.
+      const pc = PK_NEAR2[ci], dx = v.x - pc.x, dz = v.z - pc.z;
+      const reach = ty.contactRadius + pc.sp.contactRadius + 0.001;
+      if (dx * dx + dz * dz > reach * reach) continue;
+      const ps = Math.sin(pc.rot), pcs = Math.cos(pc.rot), pcirc = pc.sp.c;
       next: for (let i = 0; i < circ.length; i++) {
         const zo = circ[i][0], r = circ[i][1], cx = v.x + s * zo, cz = v.z + c * zo;
         for (let j = 0; j < pcirc.length; j++) {
@@ -1240,7 +1246,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const ahead = v.fly ? 0 : v.v * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
       const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0);
       if (cull) {
-        const ty = v.ty, r = Math.hypot(ty.L * 0.5, ty.W * 0.5, 2.4) + 1;   // the body, thrown about or not, lies inside this ball (the model stands up to about 4 m)
+        const ty = v.ty, r = ty.drawRadius;   // the body, thrown about or not, lies inside this ball (the model stands up to about 4 m)
         dSp.center.set(px, py + 2, pz); dSp.radius = r;
         if (!dFr.intersectsSphere(dSp)) {
           seen = false;
