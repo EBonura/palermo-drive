@@ -265,14 +265,15 @@ void main() {
   bed = mix(bed, weed, smoothstep(0.55, 0.95, bn2) * 0.55 * smoothstep(0.8, 3.0, depth));
   bed *= 0.85 + 0.3 * bn2;
   #endif
-  vec3 trans = exp(-vec3(0.55, 0.11, 0.075) * depth);                           // red goes first
+  // Both trips through the water plus the seabed's depth attenuation.
+  vec3 trans = exp(-vec3(1.40, 0.52, 0.45) * depth);
   vec3 scat = mix(vec3(0.020, 0.50, 0.46), vec3(0.004, 0.085, 0.24), 1.0 - exp(-depth * 0.13));
   float sunK = 1.0;   // [clouds] src/environment/clouds.js: under a cloud the water loses the sun's glint and a good part of its light
   #ifdef CLOUD_SH
   if (uCloudL.z > 0.0) sunK = cloudSun(vWorld);
   #endif
   float lit = (0.62 + 0.55 * max(dot(N, uSunDir), 0.0) * sunK) * (0.6 + 0.4 * sunK);
-  vec3 body = (bed * trans * trans * exp(-depth * 0.3) + scat * (1.0 - exp(-depth * 0.5))) * lit * uAmb;
+  vec3 body = (bed * trans + scat * (1.0 - exp(-depth * 0.5))) * lit * uAmb;
 
   // sky reflection (fresnel) and the sun glint path
   float ndv = max(dot(N, V), 0.0);
@@ -283,16 +284,24 @@ void main() {
   col += uSunCol * (pow(sd, 900.0) * 34.0 + pow(sd, 90.0) * 1.3 + pow(sd, 7.0) * 0.07) * (0.35 + 0.65 * fres) * sunK;
 
   // shoreline: lapping foam, crisp waterline, lines of surf running out from the edge
-  float n1 = texture2D(uNrm, p / 9.0 + vec2(uTime * 0.010, 0.0)).a;
-  float n2 = texture2D(uNrm, p / 2.7 - vec2(0.0, uTime * 0.018)).a;
-  float lap = 0.5 + 0.5 * sin(uTime * 0.75 + n1 * 6.283);
-  float wd = 0.30 + 1.30 * lap;
-  float edge = 1.0 - smoothstep(0.0, wd, d + (n1 - 0.5) * 0.9);
-  float foam = edge * smoothstep(0.30, 0.62, n2 * 0.6 + n1 * 0.55);
-  foam = max(foam * 0.9, (1.0 - smoothstep(0.0, 0.22, d)) * 0.85);
-  float rings = smoothstep(0.80, 1.0, sin(d * 1.15 - uTime * 0.8 + n1 * 3.0)) * (1.0 - smoothstep(0.8, 7.0, d)) * smoothstep(0.35, 0.9, n2 + n1 * 0.5) * 0.35;
-  foam = clamp(foam + rings, 0.0, 1.0);
-  col = mix(col, vec3(0.96, 0.98, 1.0) * (0.78 + 0.22 * lit) * uAmb, foam);
+  // Both foam factors are exactly zero past 7 m. Take gradients before
+  // branching so the mip level stays defined along the boundary.
+  vec2 uv1 = p / 9.0 + vec2(uTime * 0.010, 0.0);
+  vec2 uv2 = p / 2.7 - vec2(0.0, uTime * 0.018);
+  vec2 dx1 = dFdx(uv1), dy1 = dFdy(uv1), dx2 = dFdx(uv2), dy2 = dFdy(uv2);
+  float foam = 0.0;
+  if (d < 7.0) {
+    float n1 = textureGrad(uNrm, uv1, dx1, dy1).a;
+    float n2 = textureGrad(uNrm, uv2, dx2, dy2).a;
+    float lap = 0.5 + 0.5 * sin(uTime * 0.75 + n1 * 6.283);
+    float wd = 0.30 + 1.30 * lap;
+    float edge = 1.0 - smoothstep(0.0, wd, d + (n1 - 0.5) * 0.9);
+    foam = edge * smoothstep(0.30, 0.62, n2 * 0.6 + n1 * 0.55);
+    foam = max(foam * 0.9, (1.0 - smoothstep(0.0, 0.22, d)) * 0.85);
+    float rings = smoothstep(0.80, 1.0, sin(d * 1.15 - uTime * 0.8 + n1 * 3.0)) * (1.0 - smoothstep(0.8, 7.0, d)) * smoothstep(0.35, 0.9, n2 + n1 * 0.5) * 0.35;
+    foam = clamp(foam + rings, 0.0, 1.0);
+    col = mix(col, vec3(0.96, 0.98, 1.0) * (0.78 + 0.22 * lit) * uAmb, foam);
+  }
 
   // soft waterline; clear glass round the drowning spot so the lapa can be seen going down
   float alpha = smoothstep(-0.1, 0.25, d);
