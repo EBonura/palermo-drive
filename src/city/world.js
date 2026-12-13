@@ -2001,7 +2001,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (k.wait || k.done) continue;
       while (performance.now() - t0 < budget) {
         let r;
-        const s0 = performance.now(); slice.t0 = s0; slice.ms = world.hurry ? budget : CFG.sliceMs;
+        // A second generator shares the remaining frame budget with the first.
+        const s0 = performance.now(), remaining = budget - (s0 - t0);
+        if (remaining <= 0) break;
+        slice.t0 = s0; slice.ms = world.hurry ? budget : Math.min(CFG.sliceMs, remaining);
         try { r = k.gen.next(); } catch (e) { console.error('[world] task', k.name, e); r = { done: true }; if (k.t.id) { k.t.failed = true; k.t.want = 0; } }
         { const dtm = performance.now() - s0; stat.bms = (stat.bms || 0) + dtm; if (k.t.id) k.t.bms = (k.t.bms || 0) + dtm; if (k.t.stage === 'bldDet') stat.bmsDet = (stat.bmsDet || 0) + dtm; if (k.t.stage === 'bldLow') k.t.bmsLow = (k.t.bmsLow || 0) + dtm; }   // (bench: the main-thread ms of building, in all and per tile)
         { const dtm = performance.now() - s0; if (dtm > 6 && (k.t.id || k.name)) { (stat.slow = stat.slow || []).push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); if (stat.slow.length > 40) stat.slow.shift(); const top = stat.slowTop || (stat.slowTop = []); if (dtm > 30 && (top.length < 12 || dtm > top[top.length - 1][0])) { top.push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); top.sort((a, b) => b[0] - a[0]); if (top.length > 12) top.pop(); } } }

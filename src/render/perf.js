@@ -47,3 +47,36 @@ export function createPerf({ renderer }) {
     stats: () => ({ ratio: applied, refreshMs: R }),
   };
 }
+
+// ?framecheck: local only. Count intervals between completed game draws,
+// without GPU fences or collecting the full diagnostic recording.
+export function frameCheck() {
+  const out = document.createElement('div');
+  out.id = 'framecheck';
+  out.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 5px);left:50%;transform:translateX(-50%);z-index:2147483000;pointer-events:none;white-space:nowrap;padding:4px 8px;border-radius:6px;background:#071822de;color:white;font:600 11px/1.2 monospace';
+  document.body.appendChild(out);
+  let last, count = 0, elapsed = 0, worst = 0, slow = 0;
+  function reset() {
+    last = undefined;
+    count = elapsed = worst = slow = 0;
+    out.textContent = '';
+    out.hidden = true;
+  }
+  document.addEventListener('visibilitychange', reset);
+  reset();
+  return active => {
+    if (!active || document.hidden) { if (last !== undefined) reset(); return; }
+    const now = performance.now(), gap = now - last;
+    last = now;
+    if (!(gap > 0)) return;
+    count++;
+    elapsed += gap;
+    worst = Math.max(worst, gap);
+    if (gap > 25) slow++;
+    if (elapsed >= 1000) {
+      out.textContent = `${(1000 * count / elapsed).toFixed(1)} FPS · max ${Math.round(worst)} ms · >25 ms ×${slow}`;
+      out.hidden = false;
+      count = elapsed = worst = slow = 0;
+    }
+  };
+}

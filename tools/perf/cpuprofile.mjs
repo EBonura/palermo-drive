@@ -22,6 +22,8 @@ fs.mkdirSync(OUT, { recursive: true });
 
 // Scenes: a place, a heading, and for a drive the line to follow (x, z pairs from the tile roads) and a speed in m/s.
 const SCENES = {
+  foroBack: { name: 'Foro Italico towards Porta Felice', v: 14, line: [1434, 243.9, 1394.6, 176.1, 1331.3, 68.8, 1321.4, 54.9, 1259.8, 0, 1158, -88, 1127.2, -118, 1081.7, -167.7, 1043.5, -216.7, 1000, -284.6, 973.2, -332.3, 909.4, -444.5] },
+  magione: { name: 'Magione', at: [590, 156, 1] },
   qc: { name: 'Quattro Canti, standing', at: [17.5, 0, 0] },
   guadagna: { name: 'Via Guadagna, standing', at: [500, 1540, -2.31] },
   belmonte: { name: 'Belmonte Mezzagno, Corso Aldo Moro, standing', at: [2618, 7431, 0] },
@@ -39,7 +41,7 @@ const names = String(arg('scenes', Object.keys(SCENES).join(','))).split(',');
 const appFile = fs.readdirSync(path.join(ROOT, 'js')).find(f => /^app\..*\.js$/.test(f));
 const bundle = fs.readFileSync(path.join(ROOT, 'js', appFile), 'utf8').split('\n');
 const modStart = []; bundle.forEach((l, i) => { const m = l.match(/^\/\/ ((?:[^\s]+\/)?[^\s/]+\.m?js)$/); if (m) modStart.push([i, m[1].replace(/^.*node_modules\//, '').replace(/^.*?(?=(^|\/)src\/)\/?/, '').replace(/^(\.\.\/)+/, '')]); });
-if (modStart.length < 10) console.error('warning: no module markers in', appFile, '(build with --minify=false for readable names)');
+if (arg('timing-only') !== '1' && modStart.length < 10) console.error('warning: no module markers in', appFile, '(build with --minify=false for readable names)');
 const moduleAt = line => { let a = 0, b = modStart.length - 1, r = '?'; while (a <= b) { const m = (a + b) >> 1; if (modStart[m][0] <= line) { r = modStart[m]; a = m + 1; } else b = m - 1; } return r === '?' ? ['?', 0] : r; };
 const short = m => m.replace(/^src\//, '').replace(/^three\/build\/three\.(core|module)(\.min)?\.js$/, 'three').replace(/^three\/.*\//, 'three/');
 
@@ -138,18 +140,52 @@ async function scene(id, cpu) {
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
   await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   const cdp = await page.createCDPSession(); await cdp.send('Performance.enable');
-  await page.evaluateOnNewDocument(PAGE_EARLY);
+  if (arg('timing-only') === '1') {
+    page.on('response', r => {
+      if (r.status() >= 400) errs.push(r.status() + ' ' + r.url().split('?')[0]);
+    });
+  } else await page.evaluateOnNewDocument(PAGE_EARLY);
   await page.goto(`http://127.0.0.1:${port}/?help=0&play&fixres&debug&time=${TIME}&at=${at.join(',')}${EXTRA ? '&' + EXTRA : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.game && window.__missions && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
   await wait(9000);
   await page.evaluate(PAGE_DRIVER);
-  await page.evaluate(() => { const r = window.game.renderer, o = r.render.bind(r); window.__rt = { t: 0, n: 0 }; r.render = (a, c) => { const t0 = performance.now(); o(a, c); window.__rt.t += performance.now() - t0; window.__rt.n++; }; });
+  if (arg('timing-only') !== '1') await page.evaluate(() => { const r = window.game.renderer, o = r.render.bind(r); window.__rt = { t: 0, n: 0 }; r.render = (a, c) => { const t0 = performance.now(); o(a, c); window.__rt.t += performance.now() - t0; window.__rt.n++; }; });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   await wait(4000);
   const metric = async n => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === n).value;
   const go = async () => { if (!line) return; await page.evaluate((x, z, th) => window.__missions.X.vehicle.teleport(x, z, th), at[0], at[1], at[2]); await wait(1000); await page.evaluate((P, v) => window.__drv.start(P, v), line, S.v); };
   const end = async () => line ? page.evaluate(() => { const s = window.__drv.status(); window.__drv.stop(); return s; }) : null;
   const R = { scene: id, name: S.name, cpu, secs: SECS, profile: 'phone 844x390 DPR3, full graphics, headless Chrome with CDP CPU throttling' };
+
+  // --timing-only 1 measures main camera submissions without tracing or profile sampling.
+  if (arg('timing-only') === '1') {
+    await go();
+    R.timing = await page.evaluate(async seconds => {
+      const g = window.game, r = g.renderer, render = r.render, frames = [];
+      r.render = function (scene, camera) {
+        const start = performance.now();
+        render.call(this, scene, camera);
+        if (scene !== g.scene || camera !== g.camera) return;
+        const prev = frames[frames.length - 1];
+        frames.push({ start, gap: prev ? start - prev.start : 0, render: performance.now() - start,
+          calls: r.info.render.calls, triangles: r.info.render.triangles, x: Math.round(g.car.x), z: Math.round(g.car.z) });
+      };
+      await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+      r.render = render;
+      if (frames.length < 2) throw Error('Insufficient main camera frames');
+      const gaps = frames.slice(1).sort((a, b) => a.gap - b.gap);
+      const pct = p => +gaps[Math.ceil(gaps.length * p) - 1].gap.toFixed(2);
+      const avg = key => +(frames.reduce((sum, f) => sum + f[key], 0) / frames.length).toFixed(2);
+      return { hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
+        p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
+        over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
+        worst: gaps.slice(-8).reverse().map(f => ({ ...f, previous: frames[frames.indexOf(f) - 1] })) };
+    }, SECS);
+    R.drive = await end();
+    R.errors = errs;
+    await page.close();
+    return R;
+  }
 
   // timing pass (cold: the first time over the stretch)
   const timingPass = async () => {
@@ -209,6 +245,7 @@ for (const c of CPUS) for (const id of names) {
   const R = await scene(id, c).catch(e => ({ scene: id, cpu: c, failed: e.message }));
   fs.writeFileSync(path.join(OUT, `${LABEL}-${id}-${c}x.json`), JSON.stringify(R, null, 1));
   if (R.failed) { console.log(`${id} ${c}x FAILED ${R.failed}`); continue; }
+  if (arg('timing-only') === '1') { const { worst, ...summary } = R.timing; console.log(id, JSON.stringify(summary), JSON.stringify(R.drive), R.errors.length); continue; }
   const T = R.timing, G = R.trace, P = R.cpuProfile;
   const head = `### ${LABEL}: ${R.name}, ${c}x CPU (${R.profile})\n` +
     `fps ${T.fps}, frame gap p50/p95/p99/max ${T.gapP50}/${T.gapP95}/${T.gapP99}/${T.gapMax} ms; rAF work p50/p95/p99/max ${T.workP50}/${T.workP95}/${T.workP99}/${T.workMax} ms; main ${T.mainMsPerFrame} ms/frame (script ${T.scriptMsPerFrame}, renderer.render ${T.renderMs}); ` +

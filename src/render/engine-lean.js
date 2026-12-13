@@ -191,10 +191,14 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     if (!c || tris < SUB_TRIS || (c[2] - c[0] < SUB_MIN && c[3] - c[1] < SUB_MIN) || /^(far_|hills_|farcity)/.test(l.name)) { u.leanSub = null; return budget; }
     let J = u.leanJob;
     if (!J) J = u.leanJob = { i: 0, cell: Math.max(32, Math.max(c[2] - c[0], c[3] - c[1]) / SUB_DIV), m: new Map() };
+    // Adjacent triangles usually land in the same cell. Keep the last
+    // lookup local to this slice, including when it resumes a partial mesh.
+    let lastKey, lastPart;
     const m = J.m, cell = J.cell, add = (cx, cz, x0, z0, x1, z1, y, yb) => {
-      const k = Math.floor(cx / cell) * 65536 + Math.floor(cz / cell); let b = m.get(k);
+      const k = Math.floor(cx / cell) * 65536 + Math.floor(cz / cell); let b = k === lastKey ? lastPart : m.get(k);
       if (!b) { m.set(k, b = [x0, z0, x1, z1, y, yb]); b.part = m.size - 1; }
       else { if (x0 < b[0]) b[0] = x0; if (z0 < b[1]) b[1] = z0; if (x1 > b[2]) b[2] = x1; if (z1 > b[3]) b[3] = z1; if (y > b[4]) b[4] = y; if (yb < b[5]) b[5] = yb; }
+      lastKey = k; lastPart = b;
       return b.part;
     };
     const P = pos.array, st = pos.itemSize, idx = geo.index ? geo.index.array : null;
@@ -240,6 +244,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     u.leanRuns = { start, count, frame: -1, n: 0, firsts: new Int32Array(parts), counts: new Int32Array(parts) };
   }
   function boxStep() {   // the big ones, about a tile's worth of vertices a frame
+    const started = performance.now();
     let left = 60000;
     while (boxQueue.length && left > 0) {
       const n = boxQueue.pop(), l = leaves[n], geo = l.geometry;
@@ -250,8 +255,20 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     }
     st.pendingBoxes = boxQueue.length;
     if (on.occ) {
-      let budget = MAX_TRIS_STEP;
-      while (subQueue.length && budget > 0) { const l = subQueue[subQueue.length - 1]; budget = subBoxes(l, budget); if (l.userData.leanSub !== undefined) subQueue.pop(); }
+      // A triangle limit alone can take several ms on slower devices.
+      // Check time between chunks. Unfinished meshes keep their full draw.
+      let budget = MAX_TRIS_STEP, steps = 0, checked = budget;
+      while (subQueue.length && budget > 0) {
+        const l = subQueue[subQueue.length - 1];
+        if (!l.userData.leanBox && boxQueue.length) break;
+        const chunk = Math.min(4096, budget);
+        budget -= chunk - subBoxes(l, chunk);
+        if (l.userData.leanSub !== undefined) subQueue.pop();
+        if (++steps >= 16 || checked - budget >= 4096 || l.userData.leanSub === undefined) {
+          if (performance.now() - started >= 0.75) break;
+          checked = budget; steps = 0;
+        }
+      }
     }
   }
   function structureChanged() {

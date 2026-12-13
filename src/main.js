@@ -71,7 +71,7 @@ import { garage as wallet } from './garage/garage.js';
 import { createHitPop } from './progress/hit-pop.js'; // the reward floating up from the hit point (src/progress/hit-pop.js)
 import { createHitPay } from './progress/hit-pay.js'; // a few cents for a person knocked over or a car sent flying (src/progress/hit-pay.js, numbers in src/progress/economy.js)
 import { watchVersion } from './services/version.js'; // "new version" button on the title screen (src/services/version.js)
-import { createPerf } from './render/perf.js'; // Auto graphics: holds 60 fps on any device by moving resolution, draw distance, shadows and crowd (src/render/perf.js, docs/PERF.md)
+import { createPerf, frameCheck } from './render/perf.js';
 import { createClouds } from './environment/clouds.js';   // 3D fair-weather cumulus round the camera, one draw (src/environment/clouds.js)
 import { treeWind } from './props/tree-detail.js'; // the wind clock of the tree crowns and leaf cards
 import { createWindLitter } from './environment/wind-litter.js';   // cartaccia, newspapers and dry leaves blown about round the player
@@ -1268,10 +1268,14 @@ canvas.addEventListener('webglcontextrestored', () => {
   })();
 });
 watchGlContext(canvas);   // a context that stays lost: say so and offer a reload (src/render/glcontext.js)
+const checkFrames = params.has('framecheck') ? frameCheck() : null;
 renderer.setAnimationLoop(now => {
   if (rec) rec.begin(now);
-  const skip = perf.frame(now); // [perf pass] true: the 30 fps cap skips this refresh
-  if (!skip) frame(now);
+  const skip = perf.frame(now);
+  if (!skip) {
+    frame(now);
+    if (checkFrames) checkFrames(!loadingUp && !game.garage && game.state === 'play' && !game.noRender);
+  }
   if (rec) rec.end(skip);
 });
 function frame(now) {
