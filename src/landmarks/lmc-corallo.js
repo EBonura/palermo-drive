@@ -4,7 +4,9 @@
 // above it the headland is low Mediterranean scrub (lentisk and dwarf palm clumps) with agaves and the odd prickly pear. Lines from OSM: coastline w1042857352 and w1042857354, scrub w1320935817,
 // w1320935820, w1487567799. Rocks follow the coastline, so where the streamed shore is a few metres off the OSM line the band still covers it. Not verified: the exact spots of single boulders.
 import * as THREE from 'three';
-import { PI, defMat, begin, end, part, sphere, cone, cyl, box, palm, ensureTrunk, frame, gridMesh, groundY, initShared, RNG, noiseDots } from './lmc-kit.js';
+import { streamed } from './parts.js';
+import { sliceOver } from '../core/slice.js';
+import { PI, defMat, begin, end, collectPart, sphere, cone, cyl, box, palm, ensureTrunk, frame, gridMesh, groundY, initShared, RNG, noiseDots } from './lmc-kit.js';
 
 const T = 500;   // the streaming tile size (src/city/world.js): one model per tile, built with that tile
 const pairs = (f) => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; };
@@ -50,16 +52,21 @@ const fbm = (x, z) => vn(x, z) * 0.55 + vn(x * 2.1 + 11.3, z * 2.1 - 4.7) * 0.3 
 const sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // rock colours (linear): dry ochre-grey in four casts, damp brown, wet dark at the battigia with a green algae cast, by the height over the sea and the face's slope
 const CK = ['#cdc7bb', '#e2ddd3', '#b5ab9a', '#c9c8c4', '#877b69', '#565043', '#4a4c3a'].map(c => new THREE.Color(c)), _k = new THREE.Color();
-function tinge(geo, lift = 0) {
-  const P = geo.attributes.position.array, N = geo.attributes.normal.array, C = geo.attributes.color.array;
+function* tinge({ position: P, normal: N, color: C }, lift = 0) {
   for (let i = 0; i < P.length; i += 3) {
+    if (i && i % 3072 === 0 && sliceOver()) yield;
+    // The shore is already in world space. Match the kit's normalisation of
+    // float32 face normals, including the positive zero of the identity transform.
+    const a = N[i], b = N[i + 1], c = N[i + 2];
+    const inv = 1 / (Math.sqrt(a * a + b * b + c * c) || 1);
+    N[i] = a * inv + 0; N[i + 1] = b * inv + 0; N[i + 2] = c * inv + 0;
     const x = P[i], y = P[i + 1] - SEA + lift, z = P[i + 2], ny = N[i + 1], n = fbm(x / 13, z / 13), n2 = vn(x / 4.1 + 9, z / 4.1);
     _k.copy(CK[0]).lerp(CK[1], sst(0.5, 0.72, n)).lerp(CK[2], sst(0.5, 0.26, n)).lerp(CK[3], sst(0.58, 0.82, n2) * 0.7);
     _k.lerp(CK[4], sst(2.8 + n2 * 1.3, 1.1, y) * 0.8).lerp(CK[5], sst(1.6 + n2 * 0.7, 0.75, y)).lerp(CK[6], sst(0.6, 0.15, y) * 0.5);
     const k = (0.66 + 0.34 * Math.max(0, ny) * ny) * (0.88 + 0.24 * h2(Math.round(x * 3), Math.round(z * 3)));   // steep faces and clefts darker, and a little mottling
     C[i] = _k.r * k; C[i + 1] = _k.g * k; C[i + 2] = _k.b * k;
   }
-  geo.attributes.color.needsUpdate = true;
+
 }
 
 // ---- the sections. Each is one stretch of shore: its coastlines (OSM, flat x,z lists, the land on the same hand all along), the road the promenade follows, the scrub polygons, and a few hooks (skip: where no rock goes, headland: extra width of bare rock by z)
@@ -134,10 +141,10 @@ export function makeShore(cfg) {
     if (rd < PROM_IN + PROM_W + 0.3) y = Math.min(y, g - 0.25);   // under the promenade's deck
     _v[1] = y; return _v;
   }
-  function buildShore(ti, tj) {
+  function* buildShore(ti, tj) {
     defMats();
     const rn = RNG(1410 + ti * 31 + tj * 7);
-    begin(0);
+    let rock;
     // 1. the scogliera: one irregular mesh of rock over the whole shore, built triangle by triangle (flat-shaded, textured from above or from the side by the face's slope)
     { let pos = new Float32Array(9 << 14), nor = new Float32Array(9 << 14), uv = new Float32Array(6 << 14), nt = 0; const more = (a) => { const b = new Float32Array(a.length * 2); b.set(a); return b; };
       const tri = (ax, ay, az, bx, by, bz, cx, cy, cz) => {
@@ -161,28 +168,43 @@ export function makeShore(cfg) {
       };
       // the lattice over this tile, worked out only in the buckets near the coast or on the promenade's strip
       const i0 = ti * CELLS, j0 = tj * CELLS, N = CELLS + 1, X = new Float32Array(N * N), Y = new Float32Array(N * N), Z = new Float32Array(N * N), IN = new Uint8Array(N * N), DJ = new Float32Array(N * N), RD = new Float32Array(N * N);
-      for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) { const o = a * N + b; { const k = bk((i0 + a) * S, (j0 + b) * S); if (!CB.has(k) && !PB.has(k)) { IN[o] = 2; continue; } } const v = punto(i0 + a, j0 + b); X[o] = v[0]; Y[o] = v[1]; Z[o] = v[2]; IN[o] = v[3]; DJ[o] = v[4]; RD[o] = v[5]; }
-      for (let a = 0; a < N - 1; a++) for (let b = 0; b < N - 1; b++) {
-        const p = a * N + b, q = p + 1, r = p + N + 1, s = p + N; if (IN[p] === 2 || IN[q] === 2 || IN[r] === 2 || IN[s] === 2) continue;
-        const i = i0 + a, j = j0 + b, hh = h2(i * 3 + 1, j * 3 + 2), dj = (DJ[p] + DJ[r]) / 2, cx = (X[p] + X[r]) / 2, cz = (Z[p] + Z[r]) / 2;
-        if (IN[p] && IN[q] && IN[r] && IN[s]) {
-          if (hh < 0.5) { tri(X[p], Y[p], Z[p], X[q], Y[q], Z[q], X[r], Y[r], Z[r]); tri(X[p], Y[p], Z[p], X[r], Y[r], Z[r], X[s], Y[s], Z[s]); }
-          else { tri(X[p], Y[p], Z[p], X[q], Y[q], Z[q], X[s], Y[s], Z[s]); tri(X[q], Y[q], Z[q], X[r], Y[r], Z[r], X[s], Y[s], Z[s]); }
-        }
-        // 2. massi: thick along the battigia in clumps, a few loose on the shelf, some awash off the edge, and a rough line of them heaped against the promenade's wall
-        const lo = Math.min(Y[p], Y[q], Y[r], Y[s]), k2 = h2(i + 77, j - 19), k3 = h2(i - 5, j + 131), sd = (i * 7919 + j * 104729) | 0, clump = vn(cx / 7 + 2, cz / 7 - 5);
-        if (dj > -2.5 && dj < 4 && IN[p] && k2 < 0.06 + 0.42 * sst(0.48, 0.75, clump)) masso(cx, Math.max(lo, SEA - 0.5), cz, 0.5 + k3 * k3 * 1.5, 0.45 + k3 * 1.1 + h2(i, j + 55) * 0.5, sd);
-        else if (dj >= 4 && IN[p] && IN[r] && k2 < 0.035) masso(cx, lo, cz, 0.35 + k3 * 0.7, 0.3 + k3 * 0.6, sd);
-        else if (dj < -3 && dj > -13 && k2 < 0.1 * sst(0.55, 0.8, clump) * sst(-13, -5, dj) + 0.004 && groundY(cx, cz) < -1) masso(cx, SEA - 0.3, cz, 0.7 + k3 * 1.4, 0.32 + k3 * 0.4, sd, 1);   // scogli affioranti: just breaking the surface
-        if (dj > 1 && IN[p] && IN[q] && IN[r] && IN[s] && RD[p] > PROM_IN + PROM_W + 6 && h2(i + 9, j + 41) < 0.05 + 0.3 * sst(0.5, 0.8, vn(cx / 5 - 8, cz / 5 + 1))) {   // spuntoni: small sharp fins of rock on the shelf, in patches, so its outline is ragged. A lopsided ridge on four base corners
-          const a = k2 * 2 * PI, c = Math.cos(a), sn = Math.sin(a), l = S * (0.25 + k3 * 0.45), w = l * (0.35 + 0.5 * hh), ox = cx + (hh - 0.5) * S * 0.5, oz = cz + (k2 - 0.5) * S * 0.5, y0 = (Y[p] + Y[q] + Y[r] + Y[s]) / 4 - 0.15, e = (h2(sd, 3) - 0.5) * 1.6 * w;
-          const B = [[-l, -w], [l * (0.7 + 0.5 * k2), -w * (0.5 + hh)], [l, w], [-l * (0.6 + 0.6 * k3), w * (0.6 + k2)], [-l * 0.5 * hh, e], [l * (0.25 + 0.4 * k3), -e * 0.6]].map(([u, v], m) => [ox + u * c - v * sn, m < 4 ? y0 : y0 + 0.16 + (m === 4 ? k3 * k3 : h2(sd, 9) * hh) * 0.6, oz + u * sn + v * c]);
-          for (const [m, n, o] of [[0, 1, 5], [0, 5, 4], [3, 2, 5], [3, 5, 4], [0, 3, 4], [1, 2, 5]]) tro(ox, y0, oz, B[m][0], B[m][1], B[m][2], B[n][0], B[n][1], B[n][2], B[o][0], B[o][1], B[o][2]);
-        }
-        if (IN[p] && IN[r]) { const e = (RD[p] + RD[r]) / 2 - PROM_IN - PROM_W; if (e > 0.6 && e < 4.2 && k3 < 0.62 - e * 0.1) masso(cx, lo - 0.1, cz, 0.45 + k2 * 0.6, 0.4 + k2 * 0.8, sd + 1); }
+      for (let a = 0; a < N; a++) {
+        if (sliceOver()) yield;
+        for (let b = 0; b < N; b++) { const o = a * N + b; { const k = bk((i0 + a) * S, (j0 + b) * S); if (!CB.has(k) && !PB.has(k)) { IN[o] = 2; continue; } } const v = punto(i0 + a, j0 + b); X[o] = v[0]; Y[o] = v[1]; Z[o] = v[2]; IN[o] = v[3]; DJ[o] = v[4]; RD[o] = v[5]; }
       }
-      if (nt) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, nt * 9), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(0, nt * 9), 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv.slice(0, nt * 6), 2)); part('bcScoglio', g, { uv: 'keep', noao: true }); }
+      for (let a = 0; a < N - 1; a++) {
+        if (sliceOver()) yield;
+        for (let b = 0; b < N - 1; b++) {
+          const p = a * N + b, q = p + 1, r = p + N + 1, s = p + N; if (IN[p] === 2 || IN[q] === 2 || IN[r] === 2 || IN[s] === 2) continue;
+          const i = i0 + a, j = j0 + b, hh = h2(i * 3 + 1, j * 3 + 2), dj = (DJ[p] + DJ[r]) / 2, cx = (X[p] + X[r]) / 2, cz = (Z[p] + Z[r]) / 2;
+          if (IN[p] && IN[q] && IN[r] && IN[s]) {
+            if (hh < 0.5) { tri(X[p], Y[p], Z[p], X[q], Y[q], Z[q], X[r], Y[r], Z[r]); tri(X[p], Y[p], Z[p], X[r], Y[r], Z[r], X[s], Y[s], Z[s]); }
+            else { tri(X[p], Y[p], Z[p], X[q], Y[q], Z[q], X[s], Y[s], Z[s]); tri(X[q], Y[q], Z[q], X[r], Y[r], Z[r], X[s], Y[s], Z[s]); }
+          }
+          // 2. massi: thick along the battigia in clumps, a few loose on the shelf, some awash off the edge, and a rough line of them heaped against the promenade's wall
+          const lo = Math.min(Y[p], Y[q], Y[r], Y[s]), k2 = h2(i + 77, j - 19), k3 = h2(i - 5, j + 131), sd = (i * 7919 + j * 104729) | 0, clump = vn(cx / 7 + 2, cz / 7 - 5);
+          if (dj > -2.5 && dj < 4 && IN[p] && k2 < 0.06 + 0.42 * sst(0.48, 0.75, clump)) masso(cx, Math.max(lo, SEA - 0.5), cz, 0.5 + k3 * k3 * 1.5, 0.45 + k3 * 1.1 + h2(i, j + 55) * 0.5, sd);
+          else if (dj >= 4 && IN[p] && IN[r] && k2 < 0.035) masso(cx, lo, cz, 0.35 + k3 * 0.7, 0.3 + k3 * 0.6, sd);
+          else if (dj < -3 && dj > -13 && k2 < 0.1 * sst(0.55, 0.8, clump) * sst(-13, -5, dj) + 0.004 && groundY(cx, cz) < -1) masso(cx, SEA - 0.3, cz, 0.7 + k3 * 1.4, 0.32 + k3 * 0.4, sd, 1);   // scogli affioranti: just breaking the surface
+          if (dj > 1 && IN[p] && IN[q] && IN[r] && IN[s] && RD[p] > PROM_IN + PROM_W + 6 && h2(i + 9, j + 41) < 0.05 + 0.3 * sst(0.5, 0.8, vn(cx / 5 - 8, cz / 5 + 1))) {   // spuntoni: small sharp fins of rock on the shelf, in patches, so its outline is ragged. A lopsided ridge on four base corners
+            const a = k2 * 2 * PI, c = Math.cos(a), sn = Math.sin(a), l = S * (0.25 + k3 * 0.45), w = l * (0.35 + 0.5 * hh), ox = cx + (hh - 0.5) * S * 0.5, oz = cz + (k2 - 0.5) * S * 0.5, y0 = (Y[p] + Y[q] + Y[r] + Y[s]) / 4 - 0.15, e = (h2(sd, 3) - 0.5) * 1.6 * w;
+            const B = [[-l, -w], [l * (0.7 + 0.5 * k2), -w * (0.5 + hh)], [l, w], [-l * (0.6 + 0.6 * k3), w * (0.6 + k2)], [-l * 0.5 * hh, e], [l * (0.25 + 0.4 * k3), -e * 0.6]].map(([u, v], m) => [ox + u * c - v * sn, m < 4 ? y0 : y0 + 0.16 + (m === 4 ? k3 * k3 : h2(sd, 9) * hh) * 0.6, oz + u * sn + v * c]);
+            for (const [m, n, o] of [[0, 1, 5], [0, 5, 4], [3, 2, 5], [3, 5, 4], [0, 3, 4], [1, 2, 5]]) tro(ox, y0, oz, B[m][0], B[m][1], B[m][2], B[n][0], B[n][1], B[n][2], B[o][0], B[o][1], B[o][2]);
+          }
+          if (IN[p] && IN[r]) { const e = (RD[p] + RD[r]) / 2 - PROM_IN - PROM_W; if (e > 0.6 && e < 4.2 && k3 < 0.62 - e * 0.1) masso(cx, lo - 0.1, cz, 0.45 + k2 * 0.6, 0.4 + k2 * 0.8, sd + 1); }
+        }
+      }
+      if (nt) {
+        rock = { count: nt * 3, position: pos.subarray(0, nt * 9), normal: nor.subarray(0, nt * 9),
+          uv: uv.subarray(0, nt * 6), color: new Float32Array(nt * 9) };
+        yield* tinge(rock, cfg.lift || 0);
+      }
     }
+    // Other tiles can run between steps. Only open the shared material bins
+    // once the private shore data is complete, then finish without yielding.
+    if (sliceOver()) yield;
+    begin(0);
+    if (rock) collectPart('bcScoglio', rock);
     // 4. the scrub on the headland: dark green clumps, agaves, a few prickly pears
     for (const f of SCRUB) {
       const p = pairs(f); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
@@ -241,16 +263,14 @@ export function makeShore(cfg) {
         }
       }
     }
-    const G = end(cfg.name + ' ' + ti + '_' + tj), sc = G.children.find(m => m.name.endsWith(':bcScoglio'));
-    if (sc) tinge(sc.geometry, cfg.lift || 0);   // the rock's colours go on after the merge: they hang on each corner's place and slope, not on a part
-    return G;
+    return end(cfg.name + ' ' + ti + '_' + tj);
   }
   // one model per streaming tile the coast passes through (the coast runs over several tiles; each part is built with its own tile)
   const TILES = new Map();
   for (const [x, z] of PTS.filter(Boolean)) TILES.set(Math.floor(x / T) + '_' + Math.floor(z / T), [Math.floor(x / T), Math.floor(z / T)]);
   for (const [x, z] of pairs(ROAD)) TILES.set(Math.floor(x / T) + '_' + Math.floor(z / T), [Math.floor(x / T), Math.floor(z / T)]);
   for (const f of SCRUB) for (const [x, z] of pairs(f)) TILES.set(Math.floor(x / T) + '_' + Math.floor(z / T), [Math.floor(x / T), Math.floor(z / T)]);
-  return [...TILES.values()].map(([ti, tj]) => ({ name: cfg.name + ' ' + ti + '_' + tj, x: ti * T + T / 2, z: tj * T + T / 2, radius: 360, skipIds: [], build: () => buildShore(ti, tj) }));
+  return [...TILES.values()].map(([ti, tj]) => ({ name: cfg.name + ' ' + ti + '_' + tj, x: ti * T + T / 2, z: tj * T + T / 2, radius: 360, skipIds: [], ...streamed(() => buildShore(ti, tj)) }));
 }
 
 export const CORALLO_SHORE = makeShore({ seaDir: [0, -1], name: 'Baia del Corallo shore', COAST, ROAD, SCRUB, PROM_IN: 4.6, PROM_W: 7.4,   // the promenade: from 4.6 m off the road's centre line, 7.4 m wide (photos: grey kerb strip, red cycle lane, grey walk, a low white wall on the rocks side)

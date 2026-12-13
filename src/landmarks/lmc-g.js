@@ -2,9 +2,10 @@
 // dell'Ammiraglio in its garden, and the paved piazza of Mondello with its fountain and church. Same toolkit and way of working as the other city landmarks (src/landmarks/lmc-kit.js): painted textures,
 // real geometry for what stands out, one bin per material, built on the streamed ground, collision for what stands outside the footprints. Proportions come from Wikimedia Commons
 // photographs (nothing of them is stored); the notes are in docs/faithfulness/landmarks.md (review 2). `pave` on a spec lists ground polygons that src/city/world.js paves (the terrain, no mesh).
+import { streamed } from './parts.js';
 import * as THREE from 'three';
 import {
-  PI, bx, gridMesh, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, shell,
+  PI, bx, gridMesh, begin, end, pauseModel, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, shell,
   mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG, palm, rail, balus, archShape,
 } from './lmc-kit.js';
 import { lampPost, tubeGeo } from './lmc-mondello.js';
@@ -245,7 +246,7 @@ function giPond(P, k) {
   limb([[0, 1.55, -0.45], [0, 2.1, -0.28]], 0.16); head(0, 2.45, -0.18); for (const s of [-1, 1]) { limb([[s * 0.1, 1.55, -0.45], [s * 0.18, 1.1, -0.35], [s * 0.2, 0.75, -0.5]], 0.075); limb([[s * 0.15, 2.05, -0.3], [s * 0.22, 1.8, -0.02], [s * 0.14, 1.68, 0.2]], 0.05); }
   for (const [x, z] of [[-846.5, -1802.5], [-835, -1795], [-831.5, -1806.5], [-840, -1807.5]]) jet(x, wl, z, (x + rx) / 2, wl, (z + rz) / 2, 3.2);
 }
-function buildGiardino() {
+function* buildGiardino() {
   initShared(); gardenMats();
   const gy = groundY(-835, -1830); begin(gy);
   const ok = GI_OK;
@@ -253,8 +254,11 @@ function buildGiardino() {
   for (const w of GI_WALKS) { const line = smoothPts(w, 6).filter(p => ok(p[0], p[1])); if (line.length > 2) ribbon('g_gravel', line, 3.4, 0.2); }
   for (const [px, pz, rr] of GI_PONDS) ribbon('g_gravel', circlePts(px, pz, rr, 30), 3.0, 0.2);
   ribbon('g_gravel', circlePts(GI_PAVC[0], GI_PAVC[1], 9.5, 22), 2.6, 0.2);
+  yield* pauseModel();
   giPavilion();
+  yield* pauseModel();
   GI_WATER.forEach((P, k) => giPond(P, k));
+  yield* pauseModel();
   for (let i = 0; i < 8; i++) { const a = i * PI / 4 + PI / 8, x = GI_PAVC[0] + Math.cos(a) * 15, z = GI_PAVC[1] + Math.sin(a) * 15; if (ok(x, z)) cyl('g_bed', 2.4, 2.6, 0.32, 14, { p: [x, groundY(x, z) - 0.04, z], c: i % 2 ? '#ffffff' : '#f4e0d8', noao: true, uv: 'world' }); }
   // flowerbeds: long beds at the south gate, round ones at the walk crossings
   for (const [x, z, a, l] of [[-852, -1704, -0.2, 11], [-826, -1706, 0.2, 11], [-830, -1740, -0.15, 8]]) {
@@ -262,12 +266,14 @@ function buildGiardino() {
     if (ok(x, z)) bx('g_bed', M, -1.4, 1.4, -0.04, 0.3, -l / 2, l / 2, { noao: true });
   }
   for (const [x, z] of [[-868, -1760], [-858, -1790], [-800, -1760], [-815, -1853], [-759, -1850], [-796, -1945], [-770, -1925]]) if (ok(x, z)) cyl('g_bed', 2.6, 2.8, 0.34, 14, { p: [x, groundY(x, z) - 0.04, z], noao: true, uv: 'world' });
+  yield* pauseModel();
   for (const q of GI_PLAN.palms) palm(q.x, groundY(q.x, q.z) - 0.1, q.z, q.h, { r: q.r });
-  for (const f of GI_PLAN.figs) ficus(f.x, f.z, f.s, f.seed);
-  for (const [x, z, fx, fz] of GI_PLAN.benches) bench(x, z, fx, fz);
+  for (const f of GI_PLAN.figs) { yield* pauseModel(); ficus(f.x, f.z, f.s, f.seed); }
+  for (const [x, z, fx, fz] of GI_PLAN.benches) { yield* pauseModel(); bench(x, z, fx, fz); }
+  yield* pauseModel();
   return end('Giardino Inglese');
 }
-export const GIARDINO_INGLESE = { name: 'Giardino Inglese', x: -835, z: -1830, radius: 175, skipIds: ['w194087049'], build: buildGiardino, walls: GI_PLAN.walls };
+export const GIARDINO_INGLESE = { name: 'Giardino Inglese', x: -835, z: -1830, radius: 175, skipIds: ['w194087049'], ...streamed(buildGiardino), walls: GI_PLAN.walls };
 
 // ====================================================================================================
 // 2. Villa Garibaldi (Piazza Marina): the two giant fig trees of the garden, each one huge tree of buttress trunk, limbs and a curtain of aerial roots

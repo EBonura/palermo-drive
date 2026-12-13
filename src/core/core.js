@@ -1,5 +1,6 @@
 // Shared data access, terrain lookup and geometry helpers. Owned by the core; modules import from here.
 import * as THREE from 'three';
+import { sliceOver } from './slice.js';
 
 export const D = window.PALERMO_DATA;
 export const FLOOR = 3.4, BAY = 3.6, TEX_FLOORS = 8;
@@ -85,13 +86,47 @@ export class FBuf {
 // Exactly equal vertices shared through an index: the same triangles in the same order with the same values, but the GPU shades each vertex once instead of three or six times, and the vertex buffers shrink.
 // Only for float attributes (anything else is left alone); bit for bit, no tolerance. Fast enough for a tile's geometry: an open hash table over the raw words, no strings.
 export function weld(g) {
+  const job = weldSteps(g);
+  while (!job.next().done) {}
+  return g;
+}
+
+// Big coastal meshes can span several frames. Publish the new buffers only
+// after all attributes and indices have been remapped.
+export function* weldSteps(g) {
   const names = Object.keys(g.attributes), n = g.attributes.position.count, A = names.map(k => g.attributes[k]), old = g.index ? g.index.array : null;
   if (n < 12 || A.some(a => !(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute)) return g;
   const W = A.map(a => new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length)), S = A.map(a => a.itemSize), m = A.length;
-  let bits = 16; while ((1 << bits) < n * 2) bits++;
+  // At most half full, without a 256 KiB minimum for tiny meshes.
+  let bits = 5; while ((1 << bits) < n * 2) bits++;
   const size = 1 << bits, mask = size - 1, table = new Int32Array(size).fill(-1), map = new Uint32Array(n), keep = new Uint32Array(n);
   let u = 0;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n; i += 2048) {
+    u = weldRange(i, Math.min(i + 2048, n), u, W, S, table, mask, keep, map);
+    if (i + 2048 < n && sliceOver()) yield;
+  }
+  const nt = old ? old.length : n, idx = u < 65536 ? new Uint16Array(nt) : new Uint32Array(nt);
+  for (let i = 0; i < nt; i++) idx[i] = map[old ? old[i] : i];
+  const attrs = [];
+  for (let k = 0; k < m; k++) {
+    const a = A[k], s = S[k], src = a.array, dst = new Float32Array(u * s);
+    for (let i = 0; i < u; i++) {
+      const o = keep[i] * s, p = i * s;
+      for (let c = 0; c < s; c++) dst[p + c] = src[o + c];
+    }
+    attrs.push(new THREE.BufferAttribute(dst, s, a.normalized));
+    if (u > 8192 && sliceOver()) yield;
+  }
+  for (let k = 0; k < m; k++) g.setAttribute(names[k], attrs[k]);
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+
+// Keep the hot hash loop in a normal function so yielding does not require
+// saving the per-vertex loop state.
+function weldRange(start, end, u, W, S, table, mask, keep, map) {
+  const m = W.length;
+  for (let i = start; i < end; i++) {
     let h = 0x811c9dc5 | 0;
     for (let a = 0; a < m; a++) { const w = W[a], s = S[a], o = i * s; for (let c = 0; c < s; c++) { h ^= w[o + c]; h = Math.imul(h, 16777619); h ^= h >>> 13; } }
     let t = h & mask, j;
@@ -104,11 +139,7 @@ export function weld(g) {
       t = (t + 1) & mask;
     }
   }
-  const nt = old ? old.length : n, idx = u < 65536 ? new Uint16Array(nt) : new Uint32Array(nt);
-  for (let i = 0; i < nt; i++) idx[i] = map[old ? old[i] : i];
-  A.forEach((a, k) => { const s = S[k], src = a.array, dst = new Float32Array(u * s); for (let i = 0; i < u; i++) { const o = keep[i] * s, p = i * s; for (let c = 0; c < s; c++) dst[p + c] = src[o + c]; } g.setAttribute(names[k], new THREE.BufferAttribute(dst, s, a.normalized)); });
-  g.setIndex(new THREE.BufferAttribute(idx, 1));
-  return g;
+  return u;
 }
 
 export const pairs = flat => { const out = []; for (let i = 0; i < flat.length; i += 2) out.push([flat[i], flat[i + 1]]); return out; };

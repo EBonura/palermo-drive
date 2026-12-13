@@ -1,7 +1,8 @@
 // City landmarks, group A: Politeama Garibaldi (with its piazza monument), Stadio Renzo Barbera, Castello Utveggio, Santuario di Santa Rosalia.
+import { streamed } from './parts.js';
 import * as THREE from 'three';
 import {
-  PI, bx, gridMesh, begin, end, setBase, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, archShape, rectShape, prism, pyramid, gable,
+  PI, bx, gridMesh, begin, end, pauseModel, setBase, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, archShape, rectShape, prism, pyramid, gable,
   mul, tr, rotY, frame, pairsOf, centroid, obb, facing, groundRange, ringSegs, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG,
   balus, rail, statue, horse, palm, crenel, crag,
 } from './lmc-kit.js';
@@ -421,7 +422,7 @@ function stadiumCollision() {
   return out;
 }
 
-function buildStadio() {
+function* buildStadio() {
   initShared();
   const fp = FP.stadio, outer = pairsOf(fp.p), hole = pairsOf(fp.holes[0]);
   const ob = obb(hole), cx = ob.cx, cz = ob.cz, N = 120;
@@ -477,6 +478,7 @@ function buildStadio() {
     g.beginPath(); g.moveTo(X(0), Y(-34)); g.lineTo(X(0), Y(34)); g.stroke(); g.beginPath(); g.arc(X(0), Y(0), 9.15 * sx, 0, 7); g.stroke();
     for (const s of [-1, 1]) { g.strokeRect(s > 0 ? X(52.5 - 16.5) : X(-52.5), Y(-20.2), 16.5 * sx, 40.4 * sy); g.strokeRect(s > 0 ? X(52.5 - 5.5) : X(-52.5), Y(-9.2), 5.5 * sx, 18.4 * sy); }
   }, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -12 });   // no slope factor: seen edge-on from outside it pulled the pitch through the stands as a green line
+  yield* pauseModel();
   // polar sampling of the two rings from the centre of the playing area
   const D = [], I = [], O = [], gI = [], gO = [];
   for (let k = 0; k < N; k++) {
@@ -502,6 +504,7 @@ function buildStadio() {
   const gateCut = (a, b, c, d) => (a[1] + b[1] + c[1] + d[1]) / 4 - gc < 6.4 && overGate(true, a, b, c, d);
   const band = (i0, i1, key, skip) => gridMesh(key, ST.slice(i0, i1 + 1), (i, j) => [arc[j] / 4, dist[i0 + i][j % N] / 4], { wrap: true, skip: skip ? (i, j, a, b, c, d) => gateCut(a, b, c, d) : undefined });
   band(0, 1, 'stSeats', true); band(1, 2, 'stSeats', true); band(2, 3, 'stConc', true); band(3, 4, 'stRing', true); band(4, 5, 'stConc'); band(5, 6, 'stSeats'); band(6, 7, 'stConc');
+  yield* pauseModel();
   // radial gangways (rose concrete) down both tiers, one every five samples
   for (let k = 2; k < N; k += 5) for (const [i0, i1] of [[1, 2], [5, 6]]) {
     const a = ST[i0][k], b = ST[i1][k], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
@@ -509,6 +512,7 @@ function buildStadio() {
     box('stRing', 1.3, 0.12, len, { p: [a[0], a[1] + 0.04, a[2]], ry: Math.atan2(dx, dz), rx: -Math.asin(dy / len), noao: true });
   }
   // front wall with advertising boards
+  yield* pauseModel();
   gridMesh('stAds', [I.map((p, k) => [p[0], gI[k], p[1]]), I.map((p, k) => [p[0], gI[k] + 1.5, p[1]])], (i, j) => [arc[j] / 16, i], { wrap: true, skip: (i, j, a, b, c, d) => overGate(true, a, b, c, d) });
   // outer facade: lower band (the gate's opening cut out, strips filled in up to its edges) and an upper band that bridges the gate
   const HF = (k) => gI[k] + HT;
@@ -531,6 +535,7 @@ function buildStadio() {
   }
   for (const key of ['stFacade', 'stGlazed']) gridMesh(key, [fa(k => Math.max(gO[k], gI[k]) + 5.6), fa(HF)], (i, j) => [ac[j] / 13, FL + i * (1 - FL)], { wrap: true, skip: (i, j) => isFront(j) !== (key === 'stGlazed') });
   gridMesh('stConc', [fa(HF), fa(k => HF(k) + 0.8)], (i, j) => [ac[j] / 2, i], { wrap: true });
+  yield* pauseModel();
   // pylons on the outside (every 4th sample) and the teal eave ring round the whole rim
   const atGate = (x, z, w) => Math.abs(lat(x, z) - GATE.u) < w && dep(x, z) > 30;   // in front of the entrance block, within w of the gate's axis
   const BLOCK = GATE.halfW + PIER + DOOR + 1;   // half the width of the entrance block, and a metre
@@ -538,6 +543,7 @@ function buildStadio() {
   const eaveIn = (k, d, dy) => [O[k][0] - D[k][0] * d, HF(k) + dy, O[k][1] - D[k][1] * d], eaveOut = (k, d, dy) => [O[k][0] + D[k][0] * d, HF(k) + dy, O[k][1] + D[k][1] * d];
   gridMesh('stTeal', [O.map((p, k) => eaveIn(k, 1.2, 0.5)), O.map((p, k) => eaveOut(k, 2.6, -0.5))], (i, j) => [j * 1.2, i * 3], { wrap: true });
   gridMesh('stTeal', [O.map((p, k) => eaveOut(k, 2.6, -0.5)), O.map((p, k) => eaveOut(k, 2.6, -1.4))], (i, j) => [j * 1.2, i], { wrap: true });
+  yield* pauseModel();
   // the covered main stand (Tribuna, the long side towards Viale del Fante: the side of v = WSW): a deep cantilever roof, pale on top, dark underneath, a teal fascia and white pylons
   { const sgn = Vv[0] < 0 ? 1 : -1, SV = [Vv[0] * sgn, Vv[1] * sgn], av = Math.atan2(SV[1], SV[0]);
     const wrap = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -555,6 +561,7 @@ function buildStadio() {
     }
     // the other long side (Tribuna Montepellegrino) and both ends are open to the sky in the satellite view: no roof there
   }
+  yield* pauseModel();
   // the front's towers: two white concrete fins rising past the roof, a blue core between them with a rounded stair drum in blue and white bands and a glass-block window above it. Below 6 m the
   // fins stand 0.3 m out of the wall (the lapa has no collision with them); above it they step out
   for (let q = 2; q < front.length - 1; q += 5) {
@@ -568,6 +575,7 @@ function buildStadio() {
     for (let y = 19.3; y < 24; y += 1.0) bx('stSteel', T, -1.25, 1.25, y, y + 0.12, 6.08, 6.12, { c: '#6d7468', noao: true });
     for (const x of [-0.4, 0.4]) bx('stSteel', T, x - 0.05, x + 0.05, 18.4, 24.2, 6.08, 6.13, { c: '#6d7468', noao: true });
   }
+  yield* pauseModel();
   // pitch and track, draped on the ground
   const PL = 0.2;   // the pitch is drawn this high over the (lifted) ground: over the raised and green layers of the streets (0.15, 0.16, and their depth offsets), and the lapa stands on it like on a kerb (CURB 0.15)
   const FS = [0, 0.25, 0.5, 0.7, 0.85, 0.9, 0.94, 0.97, 1], rows = [];   // from the centre out (the winding depends on it), finer near the ring where the platform ramps up over a few metres
@@ -577,6 +585,7 @@ function buildStadio() {
   for (const s of [-1, 1]) { const Mg = frame(ob.cx + U[0] * 52.5 * s, groundY(cx, cz) + PL, ob.cz + U[1] * 52.5 * s, -U[0] * s, -U[1] * s);
     bx('stSteel', Mg, -3.7, -3.6, 0, 2.44, 0, 0.12); bx('stSteel', Mg, 3.6, 3.7, 0, 2.44, 0, 0.12); bx('stSteel', Mg, -3.7, 3.7, 2.34, 2.44, 0, 0.12);
     bx('rail', Mg, -3.7, 3.7, 0, 2.4, -2.0, -1.9, { noao: true }); }
+  yield* pauseModel();
   // the gate, the main entrance: a concrete tunnel from the front to a little way over the track (a floor that follows the ground, two abutments that fill the cut in the stands, a roof slab), and
   // in front of it the entrance block: two piers and a lintel round the opening, an attic with the name, and an arched side door each side (the three arches of the 1932 front). Axis of the gate: u = GATE.u
   { const vf = GATE.vOut + GATE.PD, v1 = GATE.vIn - GATE.EX, go = P(GATE.u, GATE.vOut), Mg = frame(go[0], 0, go[1], SD.F[0], SD.F[1]);
@@ -623,11 +632,13 @@ function buildStadio() {
     for (let i = 0; i <= 3; i++) ar.push([0, 1, 2, 3, 4, 5, 6].map(k => { const q = P(lo - aw + (hi - lo + 2 * aw) * k / 6, vf + al * i / 3); return [q[0], groundY(q[0], q[1]) + 0.03, q[1]]; }));
     gridMesh('stApron', ar, (i, j, q) => [lat(q[0], q[2]) / 4, dep(q[0], q[2]) / 4], { noao: true });
   }
+  yield* pauseModel();
   // the name and the banner under the roof, over the main entrance
   { const SW = 26, v = Math.max(...[-SW / 2, -SW / 4, 0, SW / 4, SW / 2].map(a => { const g0 = P(GATE.u + a, 0); return rayHit(SD.outer, g0[0], g0[1], SD.F[0], SD.F[1]); })) + 3.2, q = P(GATE.u, v), y = groundY(q[0], q[1]);
     const Ms = frame(q[0], y, q[1], SD.F[0], SD.F[1]);
     panel('stName', SW, 9.6, { M: mul(Ms, tr(0, 14.6, 0)), uvk: [0.5, 1], uvo: [0.5, 0] }); bx('stSteel', Ms, -SW / 2 - 0.2, SW / 2 + 0.2, 14.4, 24.4, -0.35, -0.04, { c: '#25363c', noao: true });
   }
+  yield* pauseModel();
   // perimeter fence 13 m outside the wall (Via del Fante side shows the sponsor boards on it), with a gate pier at each turnstile bay
   { const FO = 13;
     for (let k = 0; k < N; k++) {
@@ -638,6 +649,7 @@ function buildStadio() {
       if (k % 2 === 0) panel('stAds', l, 1.0, { M: mul(Mf, tr(0, 0.9, 0.05)), uvk: [l / 16, 1] });
     }
   }
+  yield* pauseModel();
   // floodlight towers beyond the four corners
   for (const [sa, sb] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     let bk = 0, bd = -2; const tx = U[0] * 0.75 * sa + Vv[0] * 0.66 * sb, tz = U[1] * 0.75 * sa + Vv[1] * 0.66 * sb;
@@ -647,6 +659,7 @@ function buildStadio() {
     bx('stSteel', Mt, -4.8, 4.8, 50.5, 51.8, -1.2, 0.2, { c: '#cfd2d6', noao: true });
     bx('stSteel', Mt, -4.8, 4.8, 51.8, 55.6, -0.1, 0.12, { c: '#8d9298', noao: true });   // the frame the lamps are bolted to
     for (let r = 0; r < 3; r++) for (let q = 0; q < 7; q++) bx('stLamp', Mt, -4.5 + q * 1.5, -3.5 + q * 1.5, 51.8 + r * 1.3, 52.8 + r * 1.3, 0.1, 0.5, { noao: true });
+    yield* pauseModel();
   }
   // the crowd: rosanero fans on the seats of both tiers (src/stadium/stadium-crowd.js), none in the gate's tunnel or on the cut round it
   const grp = end('Stadio Renzo Barbera');
@@ -696,7 +709,7 @@ export const STADIO = {
   walls: stadiumCollision(), clearFences,
   // the vehicle entrance: its mouth on the front wall (x, z), its mouth on the pitch wall (x1, z1), the way in (dx, dz) and half its width; the tunnel's clear height is about 5.5 m
   gate: (() => { const a = P(GATE.u, GATE.vOut), b = P(GATE.u, GATE.vIn); return { x: a[0], z: a[1], x1: b[0], z1: b[1], dx: -SD.F[0], dz: -SD.F[1], halfW: GATE.halfW }; })(),
-  build: buildStadio,
+  ...streamed(buildStadio),
 };
 
 // ====================================================================================================

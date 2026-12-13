@@ -14,11 +14,11 @@ const _b = new THREE.Box3(), _v = new THREE.Vector3();
 // geos: non-indexed geometries of one material, in world coordinates. Returns { base, det } where det is a Map cell -> geometries
 export function splitBin(key, geos, alphaTest, model) {
   const st = globalThis.__lmStat;
-  if (lmLodOff && !st) return { base: geos, det: null };
+  if ((lmLodOff || alphaTest) && !st) return { base: geos, det: null };
   const base = [], det = new Map();
   for (const g of geos) {
-    g.computeBoundingBox(); const b = g.boundingBox; _b.copy(b); _b.getSize(_v);
-    const e1 = Math.max(_v.x, _v.y, _v.z), tris = g.attributes.position.count / 3;
+    const b = _b.setFromArray(g.position); b.getSize(_v);
+    const e1 = Math.max(_v.x, _v.y, _v.z), tris = g.count / 3;
     if (st) { const s = st[key] ||= { tris: 0, alpha: !!alphaTest, h: new Array(8).fill(0) }, m = (st.__m ||= {})[model] ||= { tris: 0, small: 0 }; s.tris += tris; s.h[e1 < 0.5 ? 0 : e1 < 1 ? 1 : e1 < 1.5 ? 2 : e1 < 2 ? 3 : e1 < 3 ? 4 : e1 < 5 ? 5 : e1 < 10 ? 6 : 7] += tris; m.tris += tris; if (!alphaTest && e1 < LOD.small) m.small += tris; }
     if (lmLodOff || alphaTest || e1 >= LOD.small) { base.push(g); continue; }
     const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, c = Math.floor(cx / LOD.cell) + ',' + Math.floor(cz / LOD.cell);

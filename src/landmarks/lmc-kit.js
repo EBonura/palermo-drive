@@ -3,13 +3,13 @@
 // Textures are painted on canvases once (lazily, on first use) and shared by every model and every tile rebuild;
 // only geometry is created per build (world.js disposes geometry with the tile).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY, rng, freeCanvas, weld } from '../core/core.js';
+import { makePart, mergeParts } from './parts.js';
+import { groundY, rng, freeCanvas, weld, weldSteps } from '../core/core.js';
+import { sliceOver } from '../core/slice.js';
 import { splitBin } from './lmc-lod.js';
 
 export { groundY };
 export const PI = Math.PI;
-const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
 // ====================================================================================================
 // material registry and part collector
@@ -54,7 +54,13 @@ export function defMat(key, w, h, texM, paint, opts = {}) {
 let LATER = false;
 const JOBS = [], UNPAINTED = new Map();   // key -> its paint job
 export function buildLater(fn) { LATER = true; try { return fn(); } finally { LATER = false; } }
-export function finishNext() { const job = JOBS.shift(); if (job) job(); return JOBS.length > 0; }
+export function finishNext() {
+  const job = JOBS[0];
+  if (!job) return false;
+  if (typeof job === 'function') { JOBS.shift(); job(); }
+  else if (job.next().done) JOBS.shift();
+  return JOBS.length > 0;
+}
 function getMat(key) {
   if (CACHE[key]) { if (!LATER) UNPAINTED.get(key)?.(); return CACHE[key]; }
   const d = DEFS[key]; let map = null;
@@ -73,6 +79,15 @@ function getMat(key) {
   return CACHE[key] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo });
 }
 export function begin(baseY = 0) { BINS = {}; TRIS = 0; BASEY = baseY; PALMS = []; }
+// Save the collector in the suspended generator. A different tile may
+// build another model, or this one may be cancelled, before we resume.
+export function* pauseModel() {
+  if (!sliceOver()) return;
+  const bins = BINS, tris = TRIS, base = BASEY, palms = PALMS, trees = TREES;
+  BINS = {}; TRIS = BASEY = 0; PALMS = []; TREES = [];
+  yield;
+  BINS = bins; TRIS = tris; BASEY = base; PALMS = palms; TREES = trees;
+}
 export function setBase(y) { BASEY = y; }
 export function end(name) {
   const g = new THREE.Group(); g.name = name; g.userData.lm = true;
@@ -91,58 +106,27 @@ export function end(name) {
   return g;
 }
 function mesh(name, k, geos, cell = '') {
-  const merged = mergeGeometries(geos, false);
+  const merged = mergeParts(geos);
   const m = new THREE.Mesh(merged, getMat(k));
   m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;
-  if (LATER) JOBS.push(() => weld(merged)); else weld(merged);
+  if (LATER) JOBS.push(weldSteps(merged)); else weld(merged);
   return m;
 }
 
 const UB = new THREE.BoxGeometry(1, 1, 1); UB.translate(0, 0.5, 0);   // base-centred unit box
 const GEO = {};
 const geo = (k, f) => GEO[k] || (GEO[k] = f());
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
-
-// swaps the second and third corner of every triangle of a non-indexed geometry
-function rewind(g) {
-  for (const a of Object.values(g.attributes)) {
-    const v = a.array, s = a.itemSize;
-    for (let i = s; i < v.length; i += 3 * s) for (let k = i; k < i + s; k++) { const t = v[k]; v[k] = v[k + s]; v[k + s] = t; }
-  }
-}
+const _c = new THREE.Color();
 
 // o: p [x,y,z], ry/rx/rz (YXZ), s [sx,sy,sz], M parent matrix, c tint, uv 'world' | 'keep' (uvk, uvo), noao
 export function part(key, g0, o = {}) {
   if (!DEFS[key]) throw new Error('no material ' + key);
-  const bin = BINS[key] || (BINS[key] = []);
-  const g = g0.index ? g0.toNonIndexed() : g0.clone();
-  _e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); _q.setFromEuler(_e);
-  _m.compose(V3(o.p || [0, 0, 0]), _q, V3(o.s || [1, 1, 1]));
-  if (o.M) _m.premultiply(o.M);
-  g.applyMatrix4(_m);
-  if (_m.determinant() < 0) rewind(g);   // a mirrored transform (a negative scale, which bx() gives for a range written from the high end) turns the triangles inside out; applyMatrix4 gets the normals right
-  const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count;
-  const uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
-  const tm = DEFS[key].texM;
-  _c.set(o.c || '#ffffff');
-  const P = pos.array, N = nor?.array, keep = o.uv === 'keep', uk = o.uvk || [1, 1], uo = o.uvo || [0, 0];
-  for (let i = 0; i < n; i++) {
-    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
-    if (keep) { uv[i * 2] = g.attributes.uv.getX(i) * uk[0] + uo[0]; uv[i * 2 + 1] = g.attributes.uv.getY(i) * uk[1] + uo[1]; }
-    else {
-      const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
-      if (Math.abs(ny) > 0.6) { uv[i * 2] = x / tm[0]; uv[i * 2 + 1] = z / tm[1]; }
-      else { uv[i * 2] = (x * nz - z * nx) / tm[0]; uv[i * 2 + 1] = y / tm[1]; }
-      uv[i * 2] += uo[0]; uv[i * 2 + 1] += uo[1];
-    }
-    const ao = o.noao ? 1 : 0.74 + 0.26 * Math.min(1, Math.max(0, (y - BASEY) / 5));
-    col[i * 3] = _c.r * ao; col[i * 3 + 1] = _c.g * ao; col[i * 3 + 2] = _c.b * ao;
-  }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.deleteAttribute('uv1');
-  bin.push(g);
-  TRIS += n / 3;
+  collectPart(key, makePart(g0, o, DEFS[key].texM, BASEY, true));
+}
+
+export function collectPart(key, g) {
+  (BINS[key] ||= []).push(g);
+  TRIS += g.count / 3;
 }
 
 // ---------- primitives ----------

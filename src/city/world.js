@@ -1592,7 +1592,24 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'bldFull:lm'; for (const l of lms) { // landmark models standing in for those generic buildings
       // a model reads the ground under its whole footprint: wait (8 s at most) for the tiles round it that are on their way, so it stands on the streamed ground and not on the far grid
       for (let t0 = performance.now(); t.want >= 2 && performance.now() - t0 < 8000 && lmNeighboursPending(l);) yield new Promise(r => setTimeout(r, 200));
-      try { const lt0 = performance.now(); const o = buildLater(() => l.build(ctx)); (stat.lm = stat.lm || []).push([l.name, +(performance.now() - lt0).toFixed(1)]); if (o) { bg.add(o); if (o.userData.palms) { const pl = o.userData.palms, n = pl.length / 5; let cx = 0, cz = 0; for (let i = 0; i < pl.length; i += 5) { cx += pl[i] / n; cz += pl[i + 2] / n; } let rr = 0; for (let i = 0; i < pl.length; i += 5) rr = Math.max(rr, Math.hypot(pl[i] - cx, pl[i + 2] - cz)); (stat.palms ||= []).push([l.name, n, Math.round(cx), Math.round(cz), Math.ceil(rr), Array.from(pl).filter((v, k) => k % 5 === 0 || k % 5 === 2)]); } if (o.userData.palms) t.woodTrees = t.woodTrees ? Float32Array.from([...t.woodTrees, ...offRoad(t, palmRows(o.userData.palms))]) : Float32Array.from(offRoad(t, palmRows(o.userData.palms))); if (o.userData.trees) t.woodTrees = Float32Array.from([...(t.woodTrees || []), ...offRoad(t, Array.from(o.userData.trees))]); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/render/engine-lean.js)
+      try {
+        let o, ms = 0;
+        if (l.buildSteps) {
+          const job = l.buildSteps(ctx);
+          for (;;) {
+            const start = performance.now(), step = buildLater(() => job.next());
+            ms += performance.now() - start;
+            if (step.done) { o = step.value; break; }
+            yield;
+            if (t.want < 2) { disposeObj(bg); return; }
+          }
+        } else {
+          const start = performance.now();
+          o = buildLater(() => l.build(ctx));
+          ms = performance.now() - start;
+        }
+        (stat.lm = stat.lm || []).push([l.name, +ms.toFixed(1)]);
+        if (o) { bg.add(o); if (o.userData.palms) { const pl = o.userData.palms, n = pl.length / 5; let cx = 0, cz = 0; for (let i = 0; i < pl.length; i += 5) { cx += pl[i] / n; cz += pl[i + 2] / n; } let rr = 0; for (let i = 0; i < pl.length; i += 5) rr = Math.max(rr, Math.hypot(pl[i] - cx, pl[i + 2] - cz)); (stat.palms ||= []).push([l.name, n, Math.round(cx), Math.round(cz), Math.ceil(rr), Array.from(pl).filter((v, k) => k % 5 === 0 || k % 5 === 2)]); } if (o.userData.palms) t.woodTrees = t.woodTrees ? Float32Array.from([...t.woodTrees, ...offRoad(t, palmRows(o.userData.palms))]) : Float32Array.from(offRoad(t, palmRows(o.userData.palms))); if (o.userData.trees) t.woodTrees = Float32Array.from([...(t.woodTrees || []), ...offRoad(t, Array.from(o.userData.trees))]); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/render/engine-lean.js)
     }
     t.stage = 'bldFull:finish'; while (finishNext()) if (sliceOver()) yield;   // the models' textures and welds, one at a time (src/landmarks/lmc-kit.js): all done before they go into the scene
     if (t.want < 2) { disposeObj(bg); return; }
@@ -1891,7 +1908,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (r === 1) { waiting = true; continue; }
         if (r === 0) continue;
         const a = lmAnchor(l);
-        let g = null; try { g = l.build(ctx); } catch (e) { console.error('[world] landmark', l.name, e); }
+        let g = null; try { g = yield* l.buildSteps(ctx); } catch (e) { console.error('[world] landmark', l.name, e); }
+        // The anchor may have streamed out while the model was being built.
+        if (a.dead || lmAnchor(l) !== a || a.lod < 1) {
+          if (g) disposeObj(g);
+          lmSince.delete(l);
+          continue;
+        }
         lmPending.delete(l); lmSince.delete(l);
         if (g && a && !a.dead && a.lod >= 1) setPart(a, 'lm:' + l.name, g, g.userData.tris || 0); else if (g) disposeObj(g);
         yield;
