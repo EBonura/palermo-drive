@@ -62,6 +62,9 @@ function clamp(value, min, max) {
 }
 
 function createBuilderContext(model, options) {
+  // lite: the traffic's version (src/vehicles/traffic-geometry.js), seen from a car's distance, dozens at once: round parts with half the sides, tyres with a
+  // four-sided section, no rim rings and none of the parts under 4 cm. The Garage's and the player's are built whole.
+  const lite = !!options.lite, sides = n => lite ? Math.max(4, Math.min(8, Math.round(n / 2))) : n;
   const geometries = new Set();
   const materials = new Set();
 
@@ -126,21 +129,23 @@ function createBuilderContext(model, options) {
 
   function addBox(parent, w, h, d, mat, pos = [0, 0, 0], rot = [0, 0, 0]) {
     const geometry = primitive(`box|${w}|${h}|${d}`, () => new THREE.BoxGeometry(w, h, d));
-    return addMesh(parent, geometry, mat, pos, rot);
+    return addMesh(lite && Math.max(w, h, d) < 0.04 ? new THREE.Group() : parent, geometry, mat, pos, rot);   // (lite: a tiny part is made, for whoever names or turns it, and not attached)
   }
 
   function cylinder(top, bottom, length, segments) {
+    segments = sides(segments);
     return primitive(`cylinder|${top}|${bottom}|${length}|${segments}`,
       () => new THREE.CylinderGeometry(top, bottom, length, segments));
   }
 
   function addCyl(parent, rTop, rBot, len, segs, mat, pos = [0, 0, 0], rot = [0, 0, 0]) {
-    return addMesh(parent, cylinder(rTop, rBot, len, segs), mat, pos, rot);
+    return addMesh(lite && Math.max(rTop, rBot) * 2 < 0.04 && len < 0.04 ? new THREE.Group() : parent, cylinder(rTop, rBot, len, segs), mat, pos, rot);
   }
 
   function addSphere(parent, radius, wSegs, hSegs, mat, pos = [0, 0, 0], scale = [1, 1, 1]) {
+    if (lite) { wSegs = Math.min(wSegs, 6); hSegs = Math.min(hSegs, 4); }
     const geometry = primitive(`sphere|${radius}|${wSegs}|${hSegs}`, () => new THREE.SphereGeometry(radius, wSegs, hSegs));
-    return addMesh(parent, geometry, mat, pos, [0, 0, 0], scale);
+    return addMesh(lite && radius < 0.02 ? new THREE.Group() : parent, geometry, mat, pos, [0, 0, 0], scale);
   }
 
   function addTube(parent, p0, p1, radius, mat, segs = 8) {
@@ -150,7 +155,7 @@ function createBuilderContext(model, options) {
     const length = dir.length();
     if (length < 1e-5) return null;
     const mid = a.clone().add(b).multiplyScalar(0.5);
-    const geo = trackGeo(cylinder(radius, radius, length, segs));
+    const geo = trackGeo(cylinder(radius, radius, length, lite ? 8 : segs));   // (lite: four sides, through sides())
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(mid);
     mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
@@ -158,7 +163,7 @@ function createBuilderContext(model, options) {
     return mesh;
   }
 
-  return { geometries, materials, primitives, mats, trackGeo, addMesh, addBox, addCyl, addSphere, addTube };
+  return { geometries, materials, primitives, mats, trackGeo, addMesh, addBox, addCyl, addSphere, addTube, lite };
 }
 
 function buildWheel(ctx, wheelGroup, model, isFront) {
@@ -167,8 +172,8 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
   const bicycle = category === 'bicycle', electric = category === 'e-scooter';
   const tireTube = bicycle ? Math.max(0.014, w * 0.48) : Math.min(w * 0.48, r * 0.34);
   const majorR = r - tireTube;
-  const addRing = (radius, tube, rings, segments, material) =>
-    addMesh(wheelGroup, new THREE.TorusGeometry(radius, tube, rings, segments).rotateY(PI / 2), material);
+  const addRing = (radius, tube, rings, segments, material) => ctx.lite && material !== mats.rubber ? null :   // (lite: the tyre only, a four-sided section round ten sides)
+    addMesh(wheelGroup, ctx.lite ? new THREE.TorusGeometry(radius, tube, 4, 10).rotateY(PI / 2) : new THREE.TorusGeometry(radius, tube, rings, segments).rotateY(PI / 2), material);
   addRing(majorR, tireTube, bicycle || electric ? 8 : 10, electric ? 18 : 22, mats.rubber);
 
   if (bicycle) {
@@ -176,7 +181,7 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
 
     // Knobby tread lugs on mountain-bike
     if (model.id === 'mountain-bike') {
-      const lugCount = 16;
+      const lugCount = ctx.lite ? 0 : 16;
       for (let i = 0; i < lugCount; i++) {
         const a = (i / lugCount) * TAU;
         addBox(wheelGroup, w * 0.85, 0.016, 0.024, mats.rubber, [0, Math.cos(a) * (r - 0.004), Math.sin(a) * (r - 0.004)], [a, 0, 0]);
@@ -186,8 +191,8 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
     }
 
     // One instanced draw per wheel keeps the fine wire spokes inexpensive.
-    const spokeCount = 8;
-    const spokeGeometry = ctx.trackGeo(new THREE.BoxGeometry(0.004, 0.004, (majorR - tireTube * 0.8) * 2));
+    const spokeCount = ctx.lite ? 3 : 8;
+    const spokeGeometry = ctx.trackGeo(new THREE.BoxGeometry(ctx.lite ? 0.008 : 0.004, ctx.lite ? 0.008 : 0.004, (majorR - tireTube * 0.8) * 2));
     const spokes = new THREE.InstancedMesh(spokeGeometry, mats.chrome, spokeCount);
     const spokeTransform = new THREE.Object3D();
     for (let i = 0; i < spokeCount; i++) {

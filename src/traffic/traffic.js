@@ -21,6 +21,8 @@ import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } fr
 import { buildModels, buildModel, withCabins, makeMaterial, busSignGeometry } from '../../assets/traffic/models.js';
 import { prebake } from '../vehicles/car-prebake.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from '../vehicles/parametric-vehicles.js';
+import { buildTwoWheelTrafficGeometry } from '../vehicles/traffic-geometry.js';
+import { TWO_WHEEL_MODELS } from '../vehicles/two-wheel-builder.js';
 import { OCCUPANTS } from '../vehicles/surface.js';
 import { seatPeople } from '../vehicles/cabin.js';   // Marco's car families: traffic draws only their outside (shell)
 import { BUS_ROUTES, BUS_STOPS } from '../../assets/traffic/bus-routes.js';
@@ -92,14 +94,34 @@ TYPES.apeBummuli = { ...TYPES.apePick, model: 'apeBummuli', mass: 1.1, vf: 0.68,
 // Marco's six car families (assets/vehicles/vehicle-families.json), with the same paint choices as the hatchbacks
 const FAMILIES = Object.values(VEHICLE_FAMILIES).filter(f => f.traffic);
 for (const { id, dimensions: [W, hy, L], traffic } of FAMILIES) TYPES[id] = { ...traffic, model: id, W, hy, L, cols: hatchCols };
+TYPES.monopattino.mono = true;
+// Marco's eleven two-wheelers (assets/vehicles/two-wheelers.json, built by src/vehicles/two-wheel-builder.js): three scooters, three motorbikes, three bicycles and two
+// electric scooters. Each drives as the two-wheeler of the traffic it is closest to: the scooters as the vespa, the motorbikes a little quicker, the bicycles at a
+// cyclist's pace, the electric scooters as the monopattino (pavement and all). The rider is the crowd's sprite, as on the vespa: rdY is the height its feet stand at
+// (the footboard, the pegs, the pedals, the deck), rdZ how far ahead of the middle. The frame takes the instance colour: the model's own colour most often.
+const TWO_WHEEL = Object.values(TWO_WHEEL_MODELS).filter(m => m.traffic);
+const TW_KIND = {
+  scooter: () => ({ ...TYPES.vespa }),
+  motorcycle: () => ({ ...TYPES.vespa, vf: 1.18, a: 4.2 }),
+  bicycle: () => ({ ...TYPES.vespa, vf: 0.5, vcap: 5.5, a: 1.4, T: 0.8, rmin: 2.4, bike: true }),
+  'e-scooter': () => ({ ...TYPES.monopattino }),
+};
+const TW_COLS = { scooter: TYPES.vespa.cols, motorcycle: [['#2a2a2c', 3], ['#c8301f', 2], ['#e6e2d0', 1], ['#2f6f9a', 1], ['#bcbcbc', 1]], bicycle: [['#c23b3b', 1], ['#e6e2d0', 1], ['#2a2a2c', 2], ['#5a7a4a', 1], ['#d9a21f', 1]], 'e-scooter': [['#2a2a2c', 3], ['#bcbcbc', 1]] };
+for (const m of TWO_WHEEL) {
+  const [W, , L] = m.dimensions, A = m.riderAnchors, feet = [A.leftFoot, A.rightFoot], mono = m.category === 'e-scooter';
+  TYPES[m.id] = { ...TW_KIND[m.category](), model: m.id, L, W, mass: m.traffic.mass, hy: 1.95, tw: m.category, cols: [[m.frameColor, 5], ...TW_COLS[m.category]],
+    circ: mono ? [[0.3, 0.4], [-0.2, 0.4]] : [[L * 0.27, 0.42], [-L * 0.22, 0.42]],
+    rdY: A.deck ? A.deck[1] : Math.min(feet[0][1], feet[1][1]), rdZ: mono ? 0.04 : Math.max(-0.1, Math.min(0.12, (feet[0][2] + feet[1][2]) / 2)) };
+}
+const twW = (cat, k) => TWO_WHEEL.filter(m => m.category === cat).map(m => [m.id, m.traffic.spawnWeight * k]);   // the json's own weights, scaled per kind
 for (const t of Object.values(TYPES)) {
   Object.assign(t, { vf: 1, a: 2.6, b: 3.2, T: 0.95, s0: 1.6, rmin: 4.2, vcap: 99, minW: 0 }, { ...t });
   t.cls = t.bus ? 2 : t.ped ? (t.vcap < 15 || t.scooter ? 3 : 1) : 0; // 0 cars (no pedestrian streets), 1 walking-pace capable (vans), 2 buses, 3 slow ones (apes, scooters, carts: no motorways)
 }
 
-// The ambient monopattini (the owner tunes these): their weight in the spawn lottery on ordinary roads (vespa has 14) and on pedestrian streets (vespa has 2), the share of them
+// The ambient monopattini (the owner tunes these): their weight in the spawn lottery on ordinary roads (vespa has 10) and on pedestrian streets (vespa has 2) (28 and 10 before the electric scooters of the two-wheelers took their share, 13 Dec 2026), the share of them
 // that ride on the pavement where there is one, the speed they keep up there, and the slower one at which they go round a person (m/s).
-const MONOPATTINO_ROAD = 28, MONOPATTINO_PED_STREET = 10, PAVEMENT_SHARE = 1 / 3, PAVEMENT_SPEED = 3, PAVEMENT_PASS_SPEED = 1.5, RECKLESS_SPEED = 7;
+const MONOPATTINO_ROAD = 20, MONOPATTINO_PED_STREET = 7, PAVEMENT_SHARE = 1 / 3, PAVEMENT_SPEED = 3, PAVEMENT_PASS_SPEED = 1.5, RECKLESS_SPEED = 7;
 
 const pickW = list => {
   let t = 0; for (const e of list) t += e[1];
@@ -244,6 +266,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // a car of those once it is taken (by the player or by another one, src/online/remotes.js): built again without the cabin, the first time, so nobody empty shows through its glass
   const PLAIN = {}, plain = m => MODELS[m].userData.seats && !FULL[m] ? PLAIN[m] || (PLAIN[m] = buildModel(m) || buildPoliceModel(m) || MODELS[m]) : MODELS[m];
   for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
+  for (const { id } of TWO_WHEEL) MODELS[id] = buildTwoWheelTrafficGeometry(id);
   // The stolen one is built whole (cabin, spokes, discs): the player sits in it. Asked of a worker while the player on foot is near one (src/vehicles/car-prebake.js),
   // and built here at the theft only if that answer is not in.
   const FULL = {}, whole = {};
@@ -397,16 +420,18 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     candX = cx; candZ = cz;
     target = clamp(Math.round(candLane / LANE_PER_CAR), 6, Math.max(6, MAXV));
   }
+  // the eleven two-wheelers in the lottery: on the roads all of them (the vespa gave up 6 of its 21, the monopattino 8 of its 28), in the pedestrian streets the bicycles and the electric scooters
+  const TW_ROAD = [...twW('scooter', 1), ...twW('motorcycle', 1), ...twW('bicycle', 1), ...twW('e-scooter', 2)], TW_PED = [...twW('bicycle', 0.5), ...twW('e-scooter', 0.7)];
   function chooseType(e) {
     const c = counts;
     const room = k => (c[k] || 0) < CAPS[k];
     if (e.ped) {
       if (e.transit) return pickW([['apePick', 2], ['van', 1], ['vespa', 2]]);
-      return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 3], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET], ['bummularu', 0.6], ['apeBummuli', 0.8]]);
+      return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 3], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET], ['bummularu', 0.6], ['apeBummuli', 0.8], ...TW_PED]);
     }
     if (e.fast) return pickW([['panda', 12], ['punto', 11], ['smart', 3], ['taxi', 4], ['van', 4], ['city-micro', 4], ['modern-hatch', 9], ['compact-suv', 6], ['station-wagon', 5], ['urban-coupe', 4], ['delivery-minivan', 4]]);
     const near = nearSite(NX[e.a], NZ[e.a]);
-    const opts = [['panda', 12], ['punto', 11], ['smart', 6], ['taxi', 5], ['van', e.w >= 3.5 ? 4 : 0], ['city-micro', 6], ['modern-hatch', 9], ['compact-suv', 5], ['station-wagon', 4], ['urban-coupe', 3], ['delivery-minivan', e.w >= 3.5 ? 3 : 0], ['vespa', 14], ['vespaB', 7], ['monopattino', MONOPATTINO_ROAD],
+    const opts = [['panda', 12], ['punto', 11], ['smart', 6], ['taxi', 5], ['van', e.w >= 3.5 ? 4 : 0], ['city-micro', 6], ['modern-hatch', 9], ['compact-suv', 5], ['station-wagon', 4], ['urban-coupe', 3], ['delivery-minivan', e.w >= 3.5 ? 3 : 0], ['vespa', 10], ['vespaB', 5], ['monopattino', MONOPATTINO_ROAD], ...TW_ROAD,
       ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1], ['bummularu', 1.4], ['bummularuB', 0.9], ['apeBummuli', 1.2]];   // the carrozze are not here: they run their own loop (tourPlan below)
     return pickW(opts);
   }
@@ -434,7 +459,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       lat: 0, latT: 0, drv: 0.88 + Math.random() * 0.26, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9,
       yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null,
     };
-    if (name === 'monopattino') Object.assign(v, { amb: true, pavy: Math.random() < PAVEMENT_SHARE, pavO: 0, pavD: 0, pavDT: 0, pavNext: 0, sideT: 0, walkNo: 0, ky: 0 });   // (not a lookout of the gags: those are v.look)
+    if (ty.mono) Object.assign(v, { amb: true, pavy: Math.random() < PAVEMENT_SHARE, pavO: 0, pavD: 0, pavDT: 0, pavNext: 0, sideT: 0, walkNo: 0, ky: 0 });   // (not a lookout of the gags: those are v.look)
     extendRoute(v);
     if (v.route.length < 2 && e.len < 40) return false;
     vs.push(v); counts[name] = (counts[name] || 0) + 1;
@@ -474,9 +499,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // The driver of a vespa is a sprite of the crowd too, in the same pose, standing on the floorboard (its top is 0.40 above the ground) with the fists at the handlebar (1.0 up, 0.48 ahead of the middle).
   const RIDER_DECK = 0.19, RIDER_BACK = -0.04, VESPA_DECK = 0.40, VESPA_BACK = -0.06;
   function placeRider(v, o) {
-    const mono = v.ty.model === 'monopattino', c = Math.cos(v.h), s = Math.sin(v.h), ahead = (v.fly ? 0 : v.v * acc) - (mono ? RIDER_BACK : VESPA_BACK), px = v.x + s * ahead, pz = v.z + c * ahead;
+    const ty = v.ty, mono = ty.model === 'monopattino', c = Math.cos(v.h), s = Math.sin(v.h), ahead = (v.fly ? 0 : v.v * acc) + (ty.rdZ !== undefined ? ty.rdZ : -(mono ? RIDER_BACK : VESPA_BACK)), px = v.x + s * ahead, pz = v.z + c * ahead;
     const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN;
-    o.x = px; o.z = pz; o.y = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0) + (mono ? RIDER_DECK : VESPA_DECK); o.th = v.h;
+    o.x = px; o.z = pz; o.y = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0) + (ty.rdY !== undefined ? ty.rdY : mono ? RIDER_DECK : VESPA_DECK); o.th = v.h;
   }
   function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o)), v.ty.riderV); } }
   function removeAt(i) { const v = vs[i]; if (v.rid > 0) peds.remove(v.rid); v.dead = true; counts[v.name]--; vs[i] = vs[vs.length - 1]; vs.pop(); }
@@ -1665,6 +1690,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     unride: v => T.unride(v),   // the civic scooter rider slapped off (src/jobs/job-civic.js): it called this on the api, where it was missing
     drop(v) { const i = vs.indexOf(v); if (i < 0 || v.cop || v.civ || v.fly) return false; removeAt(i); return true; },   // taken off the street at once (src/sciarra/sfida.js: a car standing in a Sciarra ring when it opens); not a police car or a civic offence, they have their own endings
     agents: () => agentsOut,
+    spawnNamed: (name, dmin = 25, dmax = 120) => spawnOffscreen(name, dmin, dmax),   // one of a type out of view near the lapa: for the capture and test tools (through the debug handle)
     vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/audio/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work the DAY hours, 04:00 to 19:00
     prepareNear(x, z) {   // the player is on foot at (x, z): have the whole model ready for the families close by
       for (const v of vs) { const id = v.ty.model; if (FULL[id] && !whole[id] && Math.abs(v.x - x) < 25 && Math.abs(v.z - z) < 25) prebake(id, g => { whole[id] ||= g; }); }
