@@ -286,6 +286,11 @@ for (let t = 4; t < 78; t += 12) TREE_CLEAR.push([659.1 + 0.669 * t + 0.743 * 9,
 // the dry docks, their walls, the outer mole and the yard north of them are bare concrete on the aerial: no tree, palm or weed there (a few big circles, see the note on cost in tree-clear.js)
 for (const x of [810, 950, 1090, 1230]) for (const z of [-2810, -2670, -2530, -2390]) { TREE_CLEAR.push([x, z, 100]); WEED_CLEAR.push([x, z, 100]); }
 for (const x of [940, 1050]) { TREE_CLEAR.push([x, -2950, 100]); WEED_CLEAR.push([x, -2950, 100]); }
+// the same for the yard along the long hall's quay side, and for the commercial port south of it: the trailer lots, the quay strip and the two ferry piers are tarmac and concrete on the aerial
+// (the trees along the port's fence on Via Crispi, west of x = 50, are real and stay)
+for (const c of [[690, -2400, 60], [640, -2470, 40],
+  [115, -2060, 55], [115, -1990, 55], [109, -1905, 62], [109, -1815, 62], [90, -1715, 55], [90, -1650, 55], [145, -1560, 55], [150, -1750, 40], [150, -1460, 50],
+  [210, -1630, 68], [290, -1630, 68], [370, -1630, 68], [215, -1442, 70], [300, -1442, 70], [385, -1442, 70], [470, -1442, 70]]) { TREE_CLEAR.push(c); WEED_CLEAR.push(c); }
 // the cranes on the quay: [x, z, height, yellow?, jib bearing in degrees from +x towards +z]
 const CRANES = [[646, -2467, 44, false, 300], [766, -2329, 36, false, 330], [836, -2356, 32, true, 20]];
 
