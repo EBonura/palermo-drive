@@ -7,7 +7,7 @@ function poolFor(o) {
   if (!g.boundingBox) g.computeBoundingBox();
   const center = g.boundingBox.getCenter(new THREE.Vector3());
   const half = g.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-  return { center, half, mat: o.material, color: !!o.instanceColor, sources: [], rows: [], mesh: null };
+  return { center, half, mat: o.material, color: !!o.instanceColor, sources: [], mesh: null };
 }
 
 // A transformed box, including pitched and overturned vehicles. The small
@@ -22,7 +22,10 @@ function bounds(o, pool) {
     for (let axis = 0; axis < 3; axis++) {
       const k = p + axis, l = a[k], m = a[k+4], n = a[k+8];
       const x = a[k+12] + l*c.x + m*c.y + n*c.z;
-      const r = Math.abs(l)*h.x + Math.abs(m)*h.y + Math.abs(n)*h.z + 0.5;
+      // Include the maximum crown sway and leaf flutter in local space
+      // before scaling (tree-detail.js uses up to .091 m on x and z).
+      const wind = o.userData.viewTree ? 0.1 : 0;
+      const r = Math.abs(l)*(h.x+wind) + Math.abs(m)*(h.y+wind) + Math.abs(n)*(h.z+wind) + 0.5;
       const q = i*6 + (axis === 0 ? 0 : axis === 1 ? 5 : 1);
       b[q] = x - r; b[q + (axis === 1 ? -1 : 2)] = x + r;
     }
@@ -37,7 +40,10 @@ function upload(attr, n) {
   attr.needsUpdate = true;
 }
 
-export function viewBatches(test) {
+export function viewBatches(test, outsideView = test) {
+  // One scratch list shared by all geometries. Keep just numeric indices so
+  // we can reuse the storage without keeping unloaded tiles alive.
+  const rows = [];
   const pools = new WeakMap(), active = [];
   const stats = { tested: 0, culled: 0, joined: 0, skippedTris: 0 };
   function add(o) {
@@ -53,14 +59,18 @@ export function viewBatches(test) {
   function flush(flat) {
     stats.tested = stats.culled = stats.joined = stats.skippedTris = 0;
     for (const pool of active) {
-      const { sources, rows } = pool, first = sources[0], g = first.geometry;
+      const { sources } = pool, first = sources[0], g = first.geometry;
       let n = 0, total = 0;
-      for (const o of sources) {
+      for (let source = 0; source < sources.length; source++) {
+        const o = sources[source];
         const boxes = bounds(o, pool);
         total += o.count;
+        // The cell already passed the wall test. Thousands of trees on a
+        // waterfront sightline need only the four camera planes here.
+        const tree = o.userData.viewTree;
         for (let j = 0; j < o.count; j++) {
-          if (test(boxes, j*6)) continue;
-          rows[n*2] = o; rows[n*2+1] = j; n++;
+          if (tree ? outsideView(boxes, j*6) : test(boxes, j*6)) continue;
+          rows[n*2] = source; rows[n*2+1] = j; n++;
         }
       }
       stats.tested += total; stats.culled += total - n;
@@ -81,7 +91,7 @@ export function viewBatches(test) {
         const keys = pool.keys;
         let dirty = false;
         for (let i = 0; i < n; i++) {
-          const o = rows[i*2], j = rows[i*2+1], k = i*4, a = o.instanceMatrix, c = o.instanceColor;
+          const o = sources[rows[i*2]], j = rows[i*2+1], k = i*4, a = o.instanceMatrix, c = o.instanceColor;
           if (keys[k] === o.id && keys[k+1] === j && keys[k+2] === a.version && keys[k+3] === (c ? c.version : 0)) continue;
           keys[k] = o.id; keys[k+1] = j; keys[k+2] = a.version; keys[k+3] = c ? c.version : 0;
           for (let v = 0; v < 16; v++) m.instanceMatrix.array[i*16+v] = a.array[j*16+v];
@@ -92,7 +102,7 @@ export function viewBatches(test) {
         if (dirty) { upload(m.instanceMatrix, n); if (m.instanceColor) upload(m.instanceColor, n); }
         flat.push(m);
       }
-      rows.length = 0; sources.length = 0;
+      sources.length = 0;
     }
     active.length = 0;
   }

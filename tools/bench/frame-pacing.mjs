@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { createPerf } from '../../src/render/perf.js';
+
+function simulate(hz, missed = 0) {
+  const perf = createPerf({ renderer: {} });
+  const draw = tick => !perf.frame(tick * 1000 / hz);
+  for (let i = 1; i <= 3 * hz; i++) draw(i);
+  const frames = [];
+  for (let i = 3 * hz + 1; i <= 8 * hz; i++) {
+    if (frames.length === 1 && i <= frames[0] + missed) continue;
+    if (draw(i)) frames.push(i);
+  }
+  return frames;
+}
+for (const hz of [30, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240]) {
+  assert.ok(Math.abs(simulate(hz).length - 5 * Math.min(60, hz)) <= 1, 'steady cadence at ' + hz);
+}
+for (const missed of [2, 3, 5, 9, 20]) {
+  const frames = simulate(120, missed);
+  assert.equal(frames[1] - frames[0], missed + 1);
+  for (let i = 2; i < frames.length; i++) assert.equal(frames[i] - frames[i-1], 2, 'burst after ' + missed + ' skipped refreshes');
+}
+console.log('Passed steady refresh and post-stall frame pacing checks.');

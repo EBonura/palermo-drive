@@ -43,4 +43,19 @@ assert.equal(a.count, 2);
 assert.equal(a.instanceMatrix.array[12], 20);
 b.material = material.clone();
 assert.equal(batches.add(b), false);
-console.log('Passed compact attribute, culling, batching, colour and movement checks.');
+
+// A crown can sway across the left edge of the view. Its nominal edge
+// and the usual half-metre margin alone would have hidden the first tree.
+const vegetation = viewBatches(() => { throw Error('unexpected per-tree wall test'); },
+  (box, i) => box[i] > 0);
+const trees = source();
+trees.userData.viewTree = true;
+trees.setMatrixAt(0, new THREE.Matrix4().makeTranslation(1.55, 0, 0));
+const view = [];
+assert.ok(vegetation.add(trees));
+vegetation.flush(view);
+assert.equal(view[0].count, 1);
+assert.equal(trees.count, 2);
+assert.equal(vegetation.stats.culled, 1);
+assert.equal(view[0].instanceMatrix.array[12], Math.fround(1.55));
+console.log('Passed compact attributes, batching, movement and tree visibility checks.');

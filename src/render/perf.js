@@ -32,7 +32,10 @@ export function createPerf({ renderer }) {
       if (d > 3 && d < 60) { rawBuf.push(d); if (rawBuf.length >= 90) { rawBuf.sort((a, b) => a - b); const e = snapRefresh(rawBuf[22]); rawBuf = []; R = R ? Math.min(R, e) : e; } }
       const r = R || 1000 / 60;
       if (r < FRAME60 * 0.92) {   // the 60 fps ceiling: on a display above 60 Hz a frame is drawn when it is due, so the average is 60 and the battery and heat of a 90, 120 or 144 Hz phone are spared
-        if (!due || now - due > 100) due = now;
+        // A missed refresh is gone. Carrying that debt forward let a
+        // 120 Hz screen draw bursts 8 ms apart after a slow frame. Keep
+        // fractional cadence (e.g. 90 Hz) within one refresh of the target.
+        if (!due || now - due >= r * 0.9) due = now;
         if (now < due - r * 0.25) return true;
         due += FRAME60;
       }
