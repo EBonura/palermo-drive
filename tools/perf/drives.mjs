@@ -39,6 +39,7 @@ export const PAGE_DRIVER = () => {
 export const measureFrames = async (seconds, sections = false) => {
   const g = window.game, r = g.renderer, render = r.render, frames = [];
   let began, raf, costs;
+  let lastSlow = sections ? g.world.stats().slow?.at(-1) : null;
   const restore = [];
   if (sections) {
     const watch = (obj, key, label) => {
@@ -59,7 +60,10 @@ export const measureFrames = async (seconds, sections = false) => {
     watch(CanvasRenderingContext2D.prototype, 'getImageData', 'pixelRead');
     watch(g.vehicle, 'updateVisual', 'vehicle');
     watch(g.traffic, 'draw', 'trafficDraw');
+    watch(g.scene, 'onBeforeRender', 'prepare');
+    watch(r.shadowMap, 'render', 'shadow');
   }
+  let programCount = r.info.programs.length;
   const frame = g.perf.frame;
   g.perf.frame = function (now) {
     began = performance.now(); raf = now; if (sections) costs = {};
@@ -70,7 +74,19 @@ export const measureFrames = async (seconds, sections = false) => {
     render.call(this, scene, camera);
     if (scene !== g.scene || camera !== g.camera) return;
     const prev = frames[frames.length - 1];
-    frames.push({ start, began, raf, costs, gap: prev ? start - prev.start : 0, render: performance.now() - start,
+    const renderMs = performance.now() - start;
+    // Read diagnostic counters only after an expensive frame. The world
+    // retains task steps over 6 ms, including work during the load screen.
+    let task;
+    if (costs?.world > 6) {
+      const slow = g.world.stats().slow?.at(-1);
+      if (slow && slow !== lastSlow && Math.abs(slow[0] - costs.world) < 3) task = slow;
+      lastSlow = slow;
+    }
+    const programs = r.info.programs;
+    const added = sections && programs.length > programCount ? programs.slice(programCount).map(p => p.name) : undefined;
+    programCount = programs.length;
+    frames.push({ start, began, raf, costs, task, added, gap: prev ? start - prev.start : 0, render: renderMs,
       calls: r.info.render.calls, triangles: r.info.render.triangles, x: Math.round(g.car.x), z: Math.round(g.car.z) });
   };
   try { await new Promise(resolve => setTimeout(resolve, seconds * 1000)); }
@@ -82,6 +98,6 @@ export const measureFrames = async (seconds, sections = false) => {
   return { hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
     p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
-    busy: sections ? frames.filter(f => f.start - f.began >= 8) : undefined,
+    busy: sections ? frames.filter(f => f.start - f.began >= 8 || f.render >= 10 || f.gap > 25) : undefined,
     worst: gaps.slice(-8).reverse().map(f => ({ ...f, previous: frames[frames.indexOf(f) - 1] })) };
 };

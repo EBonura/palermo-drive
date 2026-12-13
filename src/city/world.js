@@ -1770,6 +1770,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const a = { value: 0.001 }; startFade(t, { a, kill: o, hf: beginFade(low, 1, a), hl: beginFade(o, 2, a) });
   }
   function* downgrade(t) {
+    t.stage = 'downgrade';
     if (t.fade) endTileFade(t.fade, false);
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
@@ -1777,16 +1778,19 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false; t.treesReal = false;   // (the props of the tile go with the drop event: its blobs come back)
     if (t.lod === 2 || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
       if (yield* ensureData(t)) {
-        if (!t.parts.bldLow) yield* place(t, 'bldLow', yield* lowBuildings(t));
+        if (!t.parts.bldLow) { t.stage = 'downgrade:buildings'; yield* place(t, 'bldLow', yield* lowBuildings(t)); }
+        t.stage = 'downgrade:terrain';
         yield* place(t, 'terrain', yield* terrainMesh(t, 2));
         t.pvf = null;
       }
     }
+    t.stage = 'downgrade:finish';
     if (keepFull) settleFull(t, keepFull);
     t.lod = 1;
     stash(t);
   }
   function release(t) {
+    t.stage = 'release';
     if (t.fade) endTileFade(t.fade, false);
     for (const l of CENTRO_LANDMARKS) if (t.parts['lm:' + l.name]) lmPending.add(l);   // built again when the tile comes back
     onTileDrop(t.k); unregisterStructs(t.k); unregisterQuays(t.k); dropFences(t.k); emit('drop', t);
