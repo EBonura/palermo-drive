@@ -60,6 +60,11 @@ export const measureFrames = async (seconds, sections = false) => {
     watch(CanvasRenderingContext2D.prototype, 'getImageData', 'pixelRead');
     watch(g.vehicle, 'updateVisual', 'vehicle');
     watch(g.traffic, 'draw', 'trafficDraw');
+    for (const key of ['props', 'traffic', 'pedestrians']) watch(g[key], 'collidePlayer', key + 'Collision');
+    for (const key of ['sfida', 'cityAudio', 'ambience', 'drunk', 'suca', 'ramps', 'markets', 'gg']) watch(g[key], 'update', key);
+    watch(g.pedestrians, 'draw', 'pedestrianDraw');
+    watch(g.vehicle, 'drawCockpitDisplays', 'cockpit');
+    watch(r, 'compile', 'compile');
     watch(g.scene, 'onBeforeRender', 'prepare');
     watch(r.shadowMap, 'render', 'shadow');
   }
@@ -84,7 +89,7 @@ export const measureFrames = async (seconds, sections = false) => {
       lastSlow = slow;
     }
     const programs = r.info.programs;
-    const added = sections && programs.length > programCount ? programs.slice(programCount).map(p => p.name) : undefined;
+    const added = sections && programs.length > programCount ? programs.slice(programCount).map(p => p.name || p.cacheKey?.slice(0, 120)) : undefined;
     programCount = programs.length;
     frames.push({ start, began, raf, costs, task, added, gap: prev ? start - prev.start : 0, render: renderMs,
       calls: r.info.render.calls, triangles: r.info.render.triangles, x: Math.round(g.car.x), z: Math.round(g.car.z) });
