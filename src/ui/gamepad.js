@@ -164,6 +164,10 @@ export function setupGamepad({ game, car, turnFootView }) {
     const A = edge('a', b(0)), B = edge('b', b(1)), X = edge('x', b(2)), Y = edge('y', b(3)), LB = edge('lb', b(4)), RB = edge('rb', b(5)), SEL = edge('sel', b(8)), START = edge('start', b(9)), R3 = edge('r3', b(11)), LT = edge('lt', b(6)), RT = edge('rt', b(7));   // LT, RT: read every frame, so a trigger held from the road is not a fresh press in the menu
     const dUp = edge('du', b(12)), dDown = edge('dd', b(13)), dLeft = edge('dl', b(14)), dRight = edge('dr', b(15));
 
+    // The nearby players list can open automatically on approach. It has no X
+    // binding. Give the ring action priority there too, without throwing a slap.
+    const ring = (c === 'drive' || c === 'list') && car?.onFoot && b(2) && !answerUp() && document.querySelector('#pd-join.on.near button');
+    if (ring && X) ring.click();
     if (c === 'drive') {
       // a drink offered by another player: A takes it and B refuses it while the driving goes on
       const offer = !!document.querySelector('.pd-online-bar');
@@ -186,7 +190,7 @@ export function setupGamepad({ game, car, turnFootView }) {
       // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it slides the corner. That rule now lives in src/player/vehicle.js for every
       // controller (the one brake, brakeKey there), so here LT only holds S, and Space is A's jump on foot
       hold('Space', !!car?.onFoot && a0);
-      hold('ShiftLeft', car?.onFoot ? b(7) : a0); hold('KeyH', b1 && !car?.onFoot); hold('KeyF', car?.onFoot ? b(2) && !answerUp() : b(5) && !eatRB);   // RT runs on foot; A jumps
+      hold('ShiftLeft', car?.onFoot ? b(7) : a0); hold('KeyH', b1 && !car?.onFoot); hold('KeyF', car?.onFoot ? b(2) && !ring && !answerUp() : b(5) && !eatRB);   // RT runs on foot; A jumps
       // X answers a call or a tape offer, in the car or on foot. With nothing asking it punches on foot, and in the car opens the doors (kept down: bonnet and boot)
       if (X && answerUp()) tap('KeyQ');
       if (car?.onFoot || answerUp()) delete held.x; else if (X || held.x) shortLong('x', b(2), t, 'KeyO', 'KeyJ');

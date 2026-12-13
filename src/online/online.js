@@ -326,7 +326,7 @@ export function createOnline(env) {
     else if (f.direct[0] === slapWire.SLAP) onSlap(p, f.direct, now);
     else if (f.direct[0] === HIT_TYPE) bump.receive(car, rm.remotes.get(p.handle), f.direct, now);
     else if (f.direct[0] === APP.LOOK || f.direct[0] === APP.PAINT) { if (!appearance.receive(p, f.direct)) stats.rxDropped++; }   // a player's own Autista and paint
-    else if (f.direct[0] >= 16 && f.direct[0] <= 25) { if (!sciarra || !sciarra.receive(p, f.direct, now)) stats.rxDropped++; }   // a Sciarra between players (src/online/sciarra-net.js)
+    else if ((f.direct[0] >= 16 && f.direct[0] <= 25) || f.direct[0] === 28) { if (!sciarra || !sciarra.receive(p, f.direct, now)) stats.rxDropped++; }   // a Sciarra between players (src/online/sciarra-net.js)
     else onOffer(p, f.direct, now);
   }
   // ENTER: a player is now one of ours, or one of ours changed its info (a repeated ENTER with nothing new is nothing)
@@ -587,7 +587,7 @@ export function createOnline(env) {
     const p = others.get(h), now = performance.now();
     if (!p || !sciarra || !ready || game.state !== 'play' || !sciarra.can(h) || now - ((bumped ? p.listBump : p.listAuto) || -1e9) < (bumped ? AUTO_BUMP_GAP_MS : AUTO_GAP_MS)) return false;
     if (document.querySelector('.pd-chip.on, #pd-phone.on, .pd-bar.hud-open')) return false;   // a question, the telephone or the menu's card has the corner
-    if (wheel.isOpen || (!bumped && p.fight)) return false;   // the talk wheel is open (the list opening closed it under the player's fingers); or they are in a Sciarra of their own, where the card that asks to lend a hand has the corner and the list covered it
+    if (wheel.isOpen || p.fight) return false;   // the talk wheel is open (the list opening closed it under the player's fingers); or they are in a Sciarra of their own, where the card that asks to lend a hand has the corner and the list covered it
     p.listAuto = now; if (bumped) { p.listBump = now; sfHot.set(h, now + AUTO_LIST_MS); }
     const was = listOpen; if (!was) toggleList();
     if (listOpen && (!was || listOutT)) { listOutStop(); listOutT = setTimeout(() => { listOutT = 0; closeList(); }, AUTO_LIST_MS); }   // (a list the player opened themselves is left open)
@@ -966,6 +966,7 @@ export function createOnline(env) {
     if (listOpen) { if (ready && now - rosterAsked > ROSTER_EVERY_MS) askRoster(now); if (now - listAt > 250) { listAt = now; panel.setList(listView(now)); } }
     offerClocks(now, playing); if (playing) arrivals(now);
     if (sciarra) sciarra.update(now);
+    if (listOpen && listOutT && (env.sfida?.active() || env.sfida?.watchNear?.())) closeList();
     if (on && ready && playing && !(sciarra && sciarra.fighting())) appearance.update(now);   // (not during my own Sciarra with a player: its messages have the allowance)
     if (!started) { if (game.state !== 'play') { if (on && mapOpen) link.want(true); return; } started = true; ev('start', { x: Math.round(car.x), z: Math.round(car.z) }); if (!(named && agreed) && !answered && !screenshots) setTimeout(openName, 800); }
     link.want(on && now - activeAt < IDLE);

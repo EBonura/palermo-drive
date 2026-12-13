@@ -1,4 +1,4 @@
-// The card that asks a passer-by to join somebody else's Sciarra (src/sciarra/join-banner.js): a made-up fighter on foot with a Sciarra open (info byte 0x80), the passer-by far, then close enough to slap a foe.
+// The card that asks a passer-by to join somebody else's Sciarra (src/sciarra/join-banner.js): a made-up fighter on foot with a Sciarra open (info byte 0x80), the passer-by far, then just inside the ring.
 //   node tools/build/build.mjs --test-relay --out=<dist>;  tools/release/withbrowser.sh node tools/online/joinbanner.mjs --root <dist> [--shots <dir>] [--phone]
 import { start, player, sleep, until, arg } from './lib.mjs';
 const shots = arg('shots', ''), phone = process.argv.includes('--phone');
@@ -18,9 +18,9 @@ try {
   });
   ok('far: the card is up with the name and a distance', !!(await until(async () => { const i = await info(); return i && i.on && /Salvo/.test(i.q) && /\d+ m/.test(i.d); }, 20000, 300)), JSON.stringify(await info()));
   await sleep(800); if (shots) await B.page.screenshot({ path: `${shots}/join-far${phone ? '-phone' : ''}.png` });
-  // walk up to the ring: the foe stands 4 m beyond the fighter, Bob 2.5 m short of it
-  await B.page.evaluate(() => { const c = window.game.car; c.x = c.x + 5; c.z = c.z + 34 + 1.5; c.th = 0; });
-  ok('near: the card tells him to slap a foe', !!(await until(async () => { const i = await info(); return i && i.on && i.near; }, 20000, 300)), JSON.stringify(await info()));
+  // walk up to the ring: on the far side from the foe, beyond slap reach
+  await B.page.evaluate(() => { const c = window.game.car; c.x = c.x + 5; c.z = c.z + 34 - 1.8; c.th = 0; });
+  ok('near: the ring offers a join button', !!(await until(async () => { const i = await info(); return i && i.on && i.near && /Trasi|Join/.test(i.s); }, 20000, 300)), JSON.stringify(await info()));
   await sleep(800); if (shots) await B.page.screenshot({ path: `${shots}/join-near${phone ? '-phone' : ''}.png` });
   await B.page.evaluate(() => { clearInterval(window.__pupT); });
   await B.page.evaluate(() => { window.__p2p.peers.get(901).fight = 0; });

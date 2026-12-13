@@ -138,7 +138,7 @@ export function createWatch({ scene, pedestrians, floorY, shout, play, makeArena
     for (const W of open.values()) { if (W.leave >= 0) continue; const d = Math.hypot(W.cx - x, W.cz - z); if (d < bd) { bd = d; best = W; } }
     if (!best) return null;
     let foe = Infinity; for (const f of best.foes.values()) if (!f.down && !f.gone && f.in && f.x != null) foe = Math.min(foe, Math.hypot(f.x - x, f.z - z));
-    return { h: best.h, x: best.cx, z: best.cz, d: bd, foe };
+    return { h: best.h, x: best.cx, z: best.cz, d: bd, inside: bd <= RING_R + 0.5, angle: Math.atan2(best.ux, best.uz), foe };
   }
-  return { update, strike, beside, near, count: () => open.size, debug: () => [...open.values()].map(W => ({ h: W.h, x: +W.cx.toFixed(1), z: +W.cz.toFixed(1), type: W.type, you: W.youLeft, seen: W.seen, foes: [...W.foes.values()].map(f => ({ k: f.k, left: f.left, down: f.down, x: f.x, z: f.z })) })) };
+  return { update, strike, beside, near, dismiss(h) { if (open.has(h)) stop(open.get(h)); }, count: () => open.size, debug: () => [...open.values()].map(W => ({ h: W.h, x: +W.cx.toFixed(1), z: +W.cz.toFixed(1), type: W.type, you: W.youLeft, seen: W.seen, foes: [...W.foes.values()].map(f => ({ k: f.k, left: f.left, down: f.down, x: f.x, z: f.z })) })) };
 }

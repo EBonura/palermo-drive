@@ -24,7 +24,7 @@ const FIST = '<path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1
 export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, toast, tr, note, chirp, inMission, getOut }) {   // getOut(): out of the vehicle, on foot where it stands (a Sciarra asked or accepted at the wheel)
   let mine = null, incoming = null, fight = null, lastAt = -1e9, seq = 0, card = null;
   const ask = createAsk({ id: 'sciarra', icon: FIST });
-  const joinBanner = createJoinBanner({ tr, car, touch: () => document.documentElement.classList.contains('touch') });
+  const joinBanner = createJoinBanner({ tr, car, onJoin: w => { if (free() && !incoming && !mine && !fight) sfida.coop.ask(peer(w.h)); }, touch: () => document.documentElement.classList.contains('touch') });
   const myPac = () => Math.min(255, PLAYER.pac + (perks().pac || 0));
   const PAC_MAX = PLAYER.pac + EFFECT.pacienza[MAX_LEVEL - 1] + BLESS_PAC;   // no Panza above what the top stat gives (the owner, 11 Dec 2026): a challenge or a yes that claims more is not answered
   const mySpeed = () => level('lestizza');
@@ -42,6 +42,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   const here = h => { const p = others.get(h); return !!(p && p.shown && rm.remotes.get(h)); };
   const onFoot = h => others.get(h)?.vehicle === 'foot';
   const free = () => game.state === 'play' && !sfida.busy() && !sfida.active() && !inMission();   // on foot or at the wheel (the owner, 11 Dec 2026: it should happen mostly while driving): whoever is in a vehicle gets out as the ring opens (begin)
+  const peer = h => ({ h, name: nameOf(h), send: bytes => to(h, bytes) });
   const to = (h, bytes) => send(h, Uint8Array.from(bytes));
 
   // the talk wheel's "Ciaicchi aggaddu?" (the owner's line, 7 Dec 2026): the nearest player on foot within R
@@ -103,6 +104,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   sfida.helpOut?.((h, k) => { to(h, [PVP.HELP, k & 7]); });   // my slap on a foe of somebody's Sciarra
   function receive(p, b, now) {
     const h = p.handle;
+    if (b[0] === 28) return sfida.coop.receive(peer(h), b, p, !inMission());
     if (b[0] === PVP.LOOK) { if (b.length !== 1 + LOOK_BYTES) return false; p.sciarraLook = b.slice(1); return true; }
     if (b[0] === PVP.HELP) {   // a passer-by's slap on one of my foes: only from somebody drawn beside my ring
       if (b.length !== 2 || !(Math.hypot((p.x ?? 1e9) - car.x, (p.z ?? 1e9) - car.z) < 14)) return false;
@@ -156,7 +158,9 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     if (r.mk) r.mk.visible = on && r.shown;
   }
   function update(now) {
-    { const w = game.state === 'play' ? sfida.watchNear?.() : null; joinBanner.set(w && { ...w, name: nameOf(w.h) }); }   // somebody else's Sciarra within 60 m: a card at the top says so, points at it and, close enough, says to slap a foe (src/sciarra/join-banner.js)
+    sfida.coop.tick(here);
+    const w = game.state === 'play' && !mine && !incoming && !inMission() ? sfida.watchNear?.() : null;
+    joinBanner.set(w && { ...w, name: nameOf(w.h), pending: sfida.coop.pending() });
     if (mine && (!here(mine.to) || now > mine.until)) { const n = mine.name; const gone = !here(mine.to); mine = null; note(null); toast(gone ? tr(`${n} un c’è cchiù`, `${n} is gone`) : tr(`${n} un rispunnìu`, `${n} didn’t answer`), '', true); }
     if (incoming) {
       if (incoming.accepted) { if (now > incoming.waitUntil) { const n = incoming.name; incoming = null; toast(tr(`${n} un c’è cchiù`, `${n} is gone`), '', true); } }
@@ -173,5 +177,5 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   const state = () => ({ mine: mine && { ...mine }, incoming: incoming && { ...incoming }, fight: fight && { ...fight }, card: !!card });
   // can this player be challenged now (the Online list shows its Sciarra button)
   const can = h => here(h) && dist(h) < R && !mine && !incoming && !fight && free() && performance.now() - lastAt >= GAP_MS;
-  return { can, R, fighting: () => !!fight, dropped: () => { if (fight) sfida.pvpLost(); }, challenge, receive, update, state, answer, label: l => (l === 'en' ? 'Fancy a fight?' : 'Ciaicchi aggaddu?'), tag: () => { const r = pvpRecord(); return `${r.w}–${r.l}`; } };
+  return { can, R, fighting: () => !!fight || sfida.coop.active(), dropped: () => { sfida.coop.drop(); if (fight) sfida.pvpLost(); }, challenge, receive, update, state, answer, label: l => (l === 'en' ? 'Fancy a fight?' : 'Ciaicchi aggaddu?'), tag: () => { const r = pvpRecord(); return `${r.w}–${r.l}`; } };
 }

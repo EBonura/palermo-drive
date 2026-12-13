@@ -1,7 +1,4 @@
-// The prompt for a passer-by to join somebody else's Sciarra (the owner, 11 Dec 2026: nothing on screen told him he could help). A card in the middle at the top of the screen for as long as a fight
-// is going on within 60 m: who is fighting, an arrow that turns to where the ring is and the distance; close enough to slap a foe it changes to the order to do it, with the key to press.
-// The slap itself is src/sciarra/watch.js strike (src/main.js slapContact), the message to the fighter's game is src/online/sciarra-net.js (HELP).
-//   const banner = createJoinBanner({ tr, car, touch });   banner.set({ name, d, foe, x, z } | null)   banner.dispose()
+// Spectators can still slap a foe with F, or join from anywhere inside the ring.
 const FIST = '<path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1 3 0v3.5M12.5 10.5V7.5a1.5 1.5 0 0 1 3 0v3.5M15.5 11V9.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.6 6-6 6s-6-2-6-5.2V12.5a1.5 1.5 0 0 0-2.5-1"/>';
 const CSS = `
 #pd-join { position: fixed; left: 50%; top: 17%; z-index: 60; transform: translate(-50%, -30px) scale(.92); opacity: 0; pointer-events: none; display: flex; align-items: center; gap: 14px;
@@ -20,38 +17,57 @@ html.pd-paused #pd-join { visibility: hidden; }
 #pd-join kbd { display: inline-block; min-width: 1.5em; padding: 1px 7px; border-radius: 7px; background: #fff; color: #0d0709; font: 800 15px/1.4 system-ui, sans-serif; text-align: center; box-shadow: 0 2px 0 #b8b2b5; }
 #pd-join .jb-d { margin-left: auto; padding-left: 8px; font-size: 22px; font-weight: 800; color: #fff; white-space: nowrap; }
 #pd-join.near .jb-arrow { display: none; }
+#pd-join.on button { pointer-events:auto; touch-action:manipulation; cursor:pointer; background:#ff9bca; color:#220719; border:0; border-radius:12px; padding:8px 14px; min-height:44px; font:800 16px system-ui; }
+html.pd-gp #pd-join kbd { display:none; }
 #pd-join.near { background: rgba(60,12,36,.94); }
 @keyframes pd-jbshake { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg) scale(1.08); } }
 @keyframes pd-jbring { from { transform: scale(.9); opacity: .9; } to { transform: scale(1.45); opacity: 0; } }
 @media (max-width: 700px) { #pd-join { gap: 10px; padding: 8px 14px 8px 9px; } #pd-join .jb-fist { width: 44px; height: 44px; } #pd-join .jb-q { font-size: 17px; } #pd-join .jb-s { font-size: 13px; } #pd-join .jb-d { font-size: 18px; } #pd-join .jb-arrow i { top: -39px; } }
 @media (prefers-reduced-motion: reduce) { #pd-join, #pd-join .jb-fist svg, #pd-join .jb-fist::after { animation: none !important; transition: none !important; } }
 `;
-const NEAR_M = 3.5;   // metres to the nearest foe at which the order is "slap now"
-
-export function createJoinBanner({ tr, car, touch = () => false }) {
+export function createJoinBanner({ tr, car, onJoin, touch = () => false }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'pd-join'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
   el.innerHTML = `<div class="jb-fist"><svg viewBox="0 0 24 24" aria-hidden="true">${FIST}</svg><div class="jb-arrow"><i></i></div></div><div class="jb-t"><div class="jb-q"></div><div class="jb-s"></div></div><div class="jb-d"></div>`;
   document.body.appendChild(el);
   const q = el.querySelector('.jb-q'), s = el.querySelector('.jb-s'), dist = el.querySelector('.jb-d'), arrow = el.querySelector('.jb-arrow');
-  let key = '';
+  let key = '', current;
+  const join = () => { if (current?.inside && car.onFoot && !current.pending) onJoin?.(current); };
+  const shortcut = e => {
+    if (e.code !== 'KeyJ' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !current?.inside || !car.onFoot ||
+        e.target?.closest?.('input,textarea,[contenteditable]') || document.documentElement.classList.contains('pd-paused')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); join();
+  };
+  addEventListener('keydown', shortcut, true);
   function set(o) {
+    current = o;
     if (!o) { if (el.classList.contains('on')) { el.classList.remove('on'); key = ''; } return; }
-    const near = car.onFoot && o.foe <= NEAR_M, d = Math.max(1, Math.round(o.d));
-    const k = `${o.name}|${near}|${car.onFoot}|${touch()}`;
+    const near = car.onFoot && o.inside, d = Math.max(1, Math.round(o.d));
+    const k = `${o.name}|${near}|${o.pending}|${car.onFoot}|${touch()}`;
     if (k !== key) {
       key = k;
-      q.textContent = near ? tr('Runacci na manu!', 'Lend a hand!') : tr(`${o.name} è a sciarra!`, `${o.name} is in a Sciarra!`);   // DRAFT lines (Cademia check)
+      q.textContent = tr(`${o.name} è a sciarra!`, `${o.name} is in a Sciarra!`);
       s.textContent = '';
       if (near) {
-        if (touch()) { const b = document.createElement('b'); b.textContent = tr('Tocca Cafuḍḍa a nu nemicu', 'Tap Cafuḍḍa to slap a foe'); s.append(b); }
-        else { const kb = document.createElement('kbd'); kb.textContent = 'F'; const t = document.createElement('span'); t.textContent = tr('Cafuḍḍa a nu nemicu', 'Slap a foe'); s.append(kb, t); }
+        const b = document.createElement('button'); b.type = 'button';
+        if (o.pending) b.textContent = '…';
+        else {
+          b.innerHTML = '<i class="pdk" data-k="X"></i>' + (touch() ? '' : '<kbd>J</kbd>');
+          b.append(' ' + tr('Trasi nta Sciarra', 'Join Sciarra'));
+        }
+        b.disabled = !!o.pending;
+        for (const event of ['pointerdown', 'touchstart', 'click']) b.addEventListener(event, e => { e.stopPropagation(); if (event === 'click' || (event === 'pointerdown' && !e.button)) join(); });
+        s.append(b);
       } else s.textContent = car.onFoot ? tr('Amunì ḍḍà a runacci na manu', 'Go over and lend a hand') : tr('Scinni e runacci na manu', 'Get out and lend a hand');
+      if (!car.onFoot) {
+        const icon = document.createElement('i'); icon.className = 'pdk'; icon.dataset.k = 'LB'; s.prepend(icon);
+        if (!touch()) { const kb = document.createElement('kbd'); kb.textContent = 'E'; s.prepend(kb); }
+      }
       el.classList.toggle('near', near);
     }
     dist.textContent = near ? '' : `${d} m`;
     if (!near) { const dx = o.x - car.x, dz = o.z - car.z, f = [Math.sin(car.th), Math.cos(car.th)], r = [-Math.cos(car.th), Math.sin(car.th)]; arrow.style.transform = `rotate(${Math.atan2(dx * r[0] + dz * r[1], dx * f[0] + dz * f[1])}rad)`; }
     el.classList.add('on');
   }
-  return { set, dispose() { el.remove(); st.remove(); } };
+  return { set, dispose() { removeEventListener("keydown", shortcut, true); el.remove(); st.remove(); } };
 }

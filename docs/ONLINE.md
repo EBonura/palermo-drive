@@ -53,6 +53,23 @@ All frames are binary, little endian, the first byte is the type, at most 96 byt
 
 The relay gives each player a set of other players (the nearest 32 within 400 m and the nearest two beyond, for the maps; 8 anywhere on a relay of protocol 2) and says when it changes; a player who enters the set arrives with its latest state, so it is drawn at once. A STATE reaches only the players who have the sender in their set, thinned by the distance between the two: always under 150 m, else at most one per 200 ms under 350 m, per 1 s under 1200 m, per 2.5 s farther. A SAY reaches those within 400 m. A TO reaches the target only if the target has the sender in its set. A player that holds 12 or more has its states carried in BATCH frames while the relay is busy (`relay-worker/README.md`, "Batching"); the client treats every state of a batch as a state.
 
+## Joining a street Sciarra
+
+On foot inside a public NPC ring, tap **Trasi nta Sciarra**, press **J**, or use the left face button (Xbox X, PlayStation Square, Switch Y). The vehicle prompt shows E or the left bumper. The game uses the equipped four moves and saved stats on each device.
+
+| Action | Touch or mouse | Keyboard | Standard controller |
+| --- | --- | --- | --- |
+| Choose opponent | Opponent name | Q / E | Left / right bumper |
+| Choose move | Move card | 1–4 or arrows and Enter | D-pad or stick, then bottom face button |
+| Move details | Info icon | I | Top face button |
+| Leave fight | Hold Scappuatta | Hold R | Hold right face button |
+
+One guest can join. The original player simulates the enemies and resolves guest choices. While paired, the roster stays fixed at the surviving opponents. A guest leaving or disconnecting returns the host to solo play. A host disconnect ends the guest session without a win. PvP challenges stay separate.
+
+Direct tag 28 uses a session byte, an operation byte and up to five more bytes. The host sends the roster and current health on entry. The guest sends stats, loadout and picks. Move acknowledgements include the current health of the host and up to four enemies. The guest never advertises a second ring. Both players need a build supporting tag 28.
+
+Run `tools/release/withbrowser.sh node tools/online/coop.mjs --root <test-relay build> --mode phone` locally. Repeat with `keyboard` and `pad`.
+
 ## Connecting
 
 Nothing connects until the player has a name and has said yes on the name card ("Gioca online", or Online in Options). A player who has been through the first-run screens answered there, and that answer is kept between visits (Options changes it); anyone else is asked by the card on every page open. "Gioca da solo" closes the socket and keeps it closed.
