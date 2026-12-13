@@ -12,11 +12,12 @@ const nk = (i, j) => (i + 200) * 1000 + (j + 200);
 // node index (in a chunk's nn x nn grid) of node q of edge e of tile (tu, tv): 0 the -z side, 1 +x, 2 +z, 3 -x
 const edgeNode = (tu, tv, e, q, c, nn) => (e === 0 ? tv * c : e === 2 ? (tv + 1) * c : tv * c + q) * nn + (e === 3 ? tu * c : e === 1 ? (tu + 1) * c : tu * c + q);
 
-export function createHills({ root, url, mat, farM, colour, free }) {
+export function createHills({ root, url, mat, farM, colour, free, coverageChanged }) {
   const tiles = new Map();   // nk -> Float32Array(N * N) metres
-  const chunks = new Map();  // a * 1000 + b -> { mesh, level, active: Set of tile keys, ver, a, b, tris }
+  const chunks = new Map();  // a * 1000 + b -> { mesh, level, active: Set of tile keys, a, b, tris }
   const fine = new Set();    // keys of the tiles a fine mesh stands on now
-  let loaded = false, failed = false, loading = null, fineVer = 0, trisNow = 0, pendingVis = 1;
+  const pending = new Set();
+  let loaded = false, failed = false, loading = null, trisNow = 0, pendingVis = 1;
 
   function load() {
     if (loading) return loading;
@@ -81,7 +82,7 @@ export function createHills({ root, url, mat, farM, colour, free }) {
     if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); }
     free?.(mesh);
     ch.minY = y0 - 0.6 - SKIRT; ch.maxY = y1;
-    ch.mesh = mesh; ch.nn = nn; ch.c = c; ch.nb = nb; ch.ver = -1;
+    ch.mesh = mesh; ch.nn = nn; ch.c = c; ch.nb = nb; pending.add(ch);
     root.add(mesh);
   }
 
@@ -108,11 +109,11 @@ export function createHills({ root, url, mat, farM, colour, free }) {
       runs.add(start, n - start, (a * CT + u) * T, (b * CT + v) * T, T, ch.maxY, ch.minY);
     }
     runs.finish();
-    ch.mesh.geometry.setDrawRange(0, n); ch.mesh.geometry.index.needsUpdate = true; ch.mesh.visible = n > 0; ch.tris = n / 3; ch.ver = 0;
+    ch.mesh.geometry.setDrawRange(0, n); ch.mesh.geometry.index.needsUpdate = true; ch.mesh.visible = n > 0; ch.tris = n / 3;
   }
 
   // generator for the world's far task: builds, rebuilds (another level) and drops chunks around (fx, fz) within R; visible chunks first
-  function* sync(fx, fz, R, hidden, hiddenVer, seen) {
+  function* sync(fx, fz, R, hidden, seen) {
     if (!loading) load();
     if (!loaded) { yield loading; if (!loaded) return; }
     const want = [];
@@ -132,30 +133,41 @@ export function createHills({ root, url, mat, farM, colour, free }) {
     for (const w of want) {
       const key = w.a * 1000 + w.b; keep.add(key);
       let ch = chunks.get(key);
-      if (!ch) { ch = { a: w.a, b: w.b, mesh: null, level: 0, act: null, ver: -1, tris: 0 }; chunks.set(key, ch); }
+      if (!ch) { ch = { a: w.a, b: w.b, mesh: null, level: 0, act: null, tris: 0 }; chunks.set(key, ch); }
       if (ch.level !== w.lv) { yield* build(ch, w.lv); if (w.vis) pendingVis--; }
     }
-    for (const [key, ch] of chunks) if (!keep.has(key)) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); chunks.delete(key); dirty = true; }
-    refresh(hidden, hiddenVer);
+    for (const [key, ch] of chunks) if (!keep.has(key)) {
+      pending.delete(ch);
+      for (const k of ch.act) fine.delete(k);
+      coverageChanged(ch.a * CT, ch.b * CT);
+      trisNow -= ch.tris;
+      root.remove(ch.mesh); ch.mesh.geometry.dispose(); chunks.delete(key);
+    }
+    refresh(hidden);
   }
 
-  // cheap, every frame: index again the chunks whose tiles changed (terrain streamed in or out), and tell the coarse far mesh which tiles a fine mesh covers
-  let lastVer = -1, dirty = false;
-  function refresh(hidden, hiddenVer) {
-    if (hiddenVer !== lastVer) { lastVer = hiddenVer; for (const ch of chunks.values()) ch.ver = -1; }
-    let t = 0;
-    for (const ch of chunks.values()) {
-      if (!ch.mesh) continue;
-      if (ch.ver !== 0) { index(ch, hidden); dirty = true; }
-      t += ch.tris;
-    }
-    trisNow = t;
-    if (dirty) {
-      dirty = false; fine.clear();
-      for (const ch of chunks.values()) if (ch.mesh && ch.mesh.visible) for (const k of ch.act) if (!hidden.has(k)) fine.add(k);
-      fineVer++;
-    }
+  // Skirts only share edges within a 4 x 4 chunk. A changed tile cannot
+  // affect another chunk, even at a chunk boundary (see on() in index).
+  function tileChanged(i, j) {
+    const ch = chunks.get(Math.floor(i / CT) * 1000 + Math.floor(j / CT));
+    if (ch?.mesh && ch.act.has(nk(i, j))) pending.add(ch);
   }
-  function contextRestored() { for (const ch of chunks.values()) { if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); } } chunks.clear(); fine.clear(); fineVer++; pendingVis = 1; }   // the meshes gave up their arrays: the next sync builds them again
-  return { load, sync, refresh, contextRestored, fine, get ver() { return fineVer; }, get loaded() { return loaded; }, get failed() { return failed; }, missing: () => (loaded || failed ? Math.max(0, pendingVis) : loading ? 1 : 0), tris: () => trisNow, stats: () => ({ chunks: chunks.size, tiles: tiles.size, tris: trisNow, fine: fine.size }) };
+  function refresh(hidden) {
+    if (!pending.size) return;
+    for (const ch of pending) {
+      trisNow -= ch.tris;
+      index(ch, hidden);
+      trisNow += ch.tris;
+      let changed = false;
+      for (const k of ch.act) {
+        if (hidden.has(k)) { if (fine.delete(k)) changed = true; }
+        else if (!fine.has(k)) { fine.add(k); changed = true; }
+      }
+      // A resolution swap keeps the same footprint on the coarse terrain.
+      if (changed) coverageChanged(ch.a * CT, ch.b * CT);
+    }
+    pending.clear();
+  }
+  function contextRestored() { for (const ch of chunks.values()) { if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); } } chunks.clear(); pending.clear(); fine.clear(); trisNow = 0; pendingVis = 1; }   // the meshes gave up their arrays: the next sync builds them again
+  return { load, sync, refresh, tileChanged, contextRestored, fine, get loaded() { return loaded; }, get failed() { return failed; }, missing: () => (loaded || failed ? Math.max(0, pendingVis) : loading ? 1 : 0), tris: () => trisNow, stats: () => ({ chunks: chunks.size, tiles: tiles.size, tris: trisNow, fine: fine.size }) };
 }

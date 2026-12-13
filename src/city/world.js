@@ -356,8 +356,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const stat = { frames: 0, work: 0, workMax: 0, workSum: 0, hitches: 0, fetched: 0, bytes: 0, built: 0, errors: 0, parseMax: 0 };
 
   // ---------- manifest and far terrain ----------
-  const far = { chunks: new Map(), hidden: new Set(), holeVer: 0 };
-  let hills = null, hillsVer = -1;
+  const far = { chunks: new Map(), hidden: new Set(), dirty: new Set() };
+  let hills = null;
   const url = p => new URL(CFG.base + p, document.baseURI).href;
 
   // the walls' places baked per tile (src/walls/wall-place.js, tools/bake/walls.mjs) come in with the manifest, so no tile places its walls before they are here
@@ -373,7 +373,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
       landPoly = { pts, x0, z0, x1, z1, islands: (M.islands || []).map(pairs) }; }
     buildFar();
-    hills = createHills({ root, url: new URL('assets/world/hills.bin', document.baseURI).href, mat: getLowMats().far, farM, colour: hillColour, free: m => freeAfterUpload(m, true) }); hills.load();
+    hills = createHills({ root, url: new URL('assets/world/hills.bin', document.baseURI).href, mat: getLowMats().far, farM, colour: hillColour, coverageChanged: markFar, free: m => freeAfterUpload(m, true) }); hills.load();
     farCity = createFarCity({ root, F: M.far, T, nk, url: new URL('assets/world/far.bin', document.baseURI).href, mat: getLowMats().roof, free: m => freeAfterUpload(m, true) });
     farCity.load().then(() => { wantedTimer = 99; }); // the budget needs the far triangle counts
     // warm the facade atlas in slices while the first tiles download
@@ -445,16 +445,22 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const mesh = new THREE.Mesh(geo, mat); mesh.name = 'far_' + a + '_' + b; mesh.receiveShadow = true;
       freeAfterUpload(mesh, true);
       root.add(mesh);
-      far.chunks.set(a * 1000 + b, { mesh, idx, ci0, cj0, vx, vz, dirty: true });
+      const chunk = { mesh, idx, ci0, cj0, vx, vz };
+      far.chunks.set(a * 1000 + b, chunk);
+      far.dirty.add(chunk);
     }
     farUpdate();
   }
+  // Each coarse chunk covers 8 x 8 tiles and contains four complete
+  // hill chunks. Coalesce tile and hill changes before uploading the index.
+  function markFar(i, j) {
+    const c = far.chunks.get(Math.floor(i / 8) * 1000 + Math.floor(j / 8));
+    if (c) far.dirty.add(c);
+  }
   function farUpdate() {
-    if (!M) return;
+    if (!M || !far.dirty.size) return;
     const F = M.far, s = F.s;
-    for (const c of far.chunks.values()) {
-      if (!c.dirty) continue;
-      c.dirty = false;
+    for (const c of far.dirty) {
       let n = 0; const idx = c.idx;
       for (let j = 0; j < c.vz - 1; j++) for (let i = 0; i < c.vx - 1; i++) {
         const x = F.x0 + (c.ci0 + i) * s, z = F.z0 + (c.cj0 + j) * s;
@@ -467,12 +473,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       c.mesh.geometry.index.needsUpdate = true;
       c.mesh.visible = n > 0;
     }
+    far.dirty.clear();
   }
   function farHole(t, on) {
     const k = nk(t.i, t.j);
     if (on === far.hidden.has(k)) return;
-    on ? far.hidden.add(k) : far.hidden.delete(k); far.holeVer++;
-    const c = far.chunks.get(Math.floor(t.i / 8) * 1000 + Math.floor(t.j / 8)); if (c) c.dirty = true;
+    on ? far.hidden.add(k) : far.hidden.delete(k);
+    hills?.tileChanged(t.i, t.j);
+    markFar(t.i, t.j);
   }
 
   // ---------- tiles ----------
@@ -1889,7 +1897,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // one task at a time keeps the far chunks around the camera built (src/city/context.js sync); it sits behind the tile work in the queue
   function ensureFarTask(fx, fz) {
     if (!farCity || (farTask && !farTask.done)) return;
-    farTask = { t: { pd: 5e4 }, gen: (function* () { yield farCity.load(); yield* farCity.sync(fx, fz, farRadius(), seenBox); contextDirty = true; if (hills) yield* hills.sync(fx, fz, farRadius() + 1500, far.hidden, far.holeVer, seenBox); })(), wait: null, name: 'far' };
+    farTask = { t: { pd: 5e4 }, gen: (function* () { yield farCity.load(); yield* farCity.sync(fx, fz, farRadius(), seenBox); contextDirty = true; if (hills) yield* hills.sync(fx, fz, farRadius() + 1500, far.hidden, seenBox); })(), wait: null, name: 'far' };
     tasks.push(farTask);
   }
   // ---------- centro landmarks (src/landmarks/landmarks.js): a model is built once the tile it stands on is loaded and the tiles its footprint reaches into are too (or are not coming), so
@@ -2110,8 +2118,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
       onGPU.length = 0; wantedTimer = 99;
       for (const c of far.chunks.values()) { root.remove(c.mesh); c.mesh.geometry.dispose(); }
-      far.chunks.clear(); if (M) buildFar();
+      if (farTask) farTask.done = true;   // its generator can still hold an unfinished, now detached chunk
       hills?.contextRestored(); farCity?.contextRestored();
+      far.chunks.clear(); far.dirty.clear(); if (M) buildFar();
     },
     // for the bench stills (tools/bench/fadedemo.mjs): every tile that has full buildings gets them dithered over a fresh set of low ones at a frozen ramp value a (0 to 1); null puts all back
     fadeDemo(a) {
@@ -2190,7 +2199,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         const t = tiles.get(nk(Math.floor(tele.x / T), Math.floor(tele.z / T)));
         if (t && t.lod === 2) { const d = tele.done; tele = null; d && d(); }
       }
-      if (hills) { hills.refresh(far.hidden, far.holeVer); if (hills.ver !== hillsVer) { hillsVer = hills.ver; for (const c of far.chunks.values()) c.dirty = true; } }
+      hills?.refresh(far.hidden);
       farUpdate();
       if (contextDirty) refreshContext();
       visPending = countPending();
