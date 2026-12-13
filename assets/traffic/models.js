@@ -171,7 +171,8 @@ VAN.cab = cabOf(VAN, 1.695, true, 1.9);   // the forward-control van: the driver
 let CABINS = false;
 // The hand-built ones get their cabin the same way, before their first face (so their glass becomes panes): the driver alone, as on the taxi between fares.
 // cab: the cabinTris box (src/vehicles/cabin.js) in the model's own axes, +x the driver's side
-function seat(b, cab, crew = CREW.driver) { if (CABINS) { b.cab = cabinTris(cab); b.crew = crew; } return b; }
+// (a parked one, buildParkedModels, has no cabin: its glass is painted, as a parked car's)
+function seat(b, cab, crew = CREW.driver) { if (CABINS && !LITE_WHEELS) { b.cab = cabinTris(cab); b.crew = crew; } return b; }
 const APE_CAB = { front: true, eye: [0, 1.36, 0.22], halfWidth: 0.46, yFoot: 0.89, z0: -0.08, z1: 0.8 };   // the Ape: one seat in the middle, behind the handlebar
 const BUS_CAB = { front: true, eye: [0.68, 2.04, 4.9], halfWidth: 1.1, yFoot: 1.24, z0: -5.6, z1: 5.3 };    // the city bus: the driver high on the left, behind the screen
 const COACH_CAB = { front: true, eye: [0.68, 2.46, 4.95], halfWidth: 1.1, yFoot: 1.74, z0: -5.6, z1: 5.3 }; // the coach: higher again
@@ -496,6 +497,37 @@ function apeFood() {
   return b;
 }
 
+// The Ape Calessino, the tourists' Ape taxi that waits in the piazze of the centre (src/props/props.js): the Ape's cab, and behind it an open tub with a low step
+// each side, a bench for two facing forward, and a burgundy canvas top on four posts that reaches over the cab, a cream valance hanging round its edge.
+function apeCalessino() {
+  const b = new MB(); apeBase(b, WHITE);
+  const T = 1, red = col('#7b2230'), redDk = col('#5e1a25'), cream = col('#efe3c8'), post = col('#b9bdc2'), z0 = -1.58, zc = -0.12;
+  b.box(-0.72, 0.72, 0.4, 0.46, z0, zc, col('#6a5a45'));                                                                    // the floor
+  for (const s of [1, -1]) {
+    b.hexa([[s * 0.7, 0.46, z0], [s * 0.74, 0.46, z0], [s * 0.74, 0.46, -0.62], [s * 0.7, 0.46, -0.62], [s * 0.7, 0.98, z0], [s * 0.74, 0.98, z0], [s * 0.74, 0.98, -0.86], [s * 0.7, 0.98, -0.86]], WHITE, T);   // the rear quarter, cut away towards the step
+    b.box(Math.min(s * 0.7, s * 0.74), Math.max(s * 0.7, s * 0.74), 0.46, 0.6, -0.62, zc, WHITE, T);                        // the sill of the step
+    b.box(s * 0.72 - 0.02, s * 0.72 + 0.02, 0.98, 1.9, z0, z0 + 0.04, post); b.box(s * 0.72 - 0.02, s * 0.72 + 0.02, 0.6, 1.9, zc - 0.05, zc - 0.01, post);   // the posts
+    b.box(s * 0.36 - 0.015, s * 0.36 + 0.015, 1.6, 1.9, 0.4, 0.43, post);                                                   // the struts on the cab's roof
+    b.face([[s * 0.42, 0.62, z0 - 0.024], [s * 0.62, 0.62, z0 - 0.024], [s * 0.62, 0.74, z0 - 0.024], [s * 0.42, 0.74, z0 - 0.024]], [0, 0.7, 0], TAIL, 0);
+  }
+  b.box(-0.74, 0.74, 0.46, 0.98, z0 - 0.02, z0 + 0.02, WHITE, T);                                                           // the tail panel
+  b.box(-0.2, 0.2, 0.52, 0.64, z0 - 0.028, z0 - 0.02, col('#e9e6d8'));                                                      // the plate
+  b.box(-0.3, 0.3, 0.36, 0.44, z0 - 0.06, z0 + 0.02, DARK);                                                                 // the bumper
+  b.as(VSURF ? SURF.cabin : 0, () => {   // canvas and cushions: cloth, not paint
+    b.box(-0.66, 0.66, 0.46, 0.72, -1.4, -0.84, redDk);                                                                     // the bench's box
+    b.box(-0.67, 0.67, 0.72, 0.83, -1.42, -0.8, red);                                                                       // the cushion
+    b.hexa([[-0.67, 0.83, -1.5], [0.67, 0.83, -1.5], [0.67, 0.83, -1.36], [-0.67, 0.83, -1.36], [-0.67, 1.38, -1.56], [0.67, 1.38, -1.56], [0.67, 1.38, -1.45], [-0.67, 1.38, -1.45]], red);   // the back, leaning
+    b.prism([-0.8, 0.8, -1.7, 0.72], 1.9, [-0.68, 0.68, -1.54, 0.58], 2.03, red);                                           // the top
+    b.box(-0.8, 0.8, 1.86, 1.9, -1.7, 0.72, redDk);                                                                         // its hem
+    for (const s of [1, -1]) for (let i = 0; i < 8; i++) { const za = -1.7 + i * 0.3025, c = i % 2 ? red : cream;          // the valance: scallops, cream and burgundy in turn
+      b.face([[s * 0.802, 1.86, za], [s * 0.802, 1.86, za + 0.3025], [s * 0.802, 1.74, za + 0.25], [s * 0.802, 1.7, za + 0.151], [s * 0.802, 1.74, za + 0.05]], [0, 1.8, za + 0.15], c, 0);
+      b.face([[s * 0.798, 1.86, za], [s * 0.798, 1.86, za + 0.3025], [s * 0.798, 1.74, za + 0.25], [s * 0.798, 1.7, za + 0.151], [s * 0.798, 1.74, za + 0.05]], [s * 2, 1.8, za + 0.15], c, 0); }
+    for (let i = 0; i < 5; i++) { const xa = -0.8 + i * 0.32, c = i % 2 ? red : cream;
+      for (const [z, zi] of [[-1.702, 2], [-1.698, -2]]) b.face([[xa, 1.86, z], [xa + 0.32, 1.86, z], [xa + 0.27, 1.74, z], [xa + 0.16, 1.7, z], [xa + 0.05, 1.74, z]], [xa + 0.16, 1.8, zi], c, 0); }
+  });
+  return b;
+}
+
 // ---------- horse-drawn ----------
 const HORSE_DRAWN = { dust: 0, fade: 0, age: 0, grad: 0.08 };   // the surface knobs of what a horse pulls: no dust line up a horse's legs
 // The carrozze's horse (Dec 2026): the carretto's round body (horseBody, below) in a plain dark harness, no plumes: collar, saddle pad and girth, breeching round the
@@ -715,10 +747,10 @@ export function buildModels() {
   };
 }
 
-// The four cars that also stand parked along the kerbs (src/props/props.js: hundreds of them), a fifth lighter in triangles (wheel hubs).
+// The four cars that also stand parked along the kerbs (src/props/props.js: hundreds of them), a fifth lighter in triangles (wheel hubs), and the two Apes that wait in the piazze of the centre.
 export function buildParkedModels() {
   LITE_WHEELS = true;
-  try { const g = b => b.geometry ? b.geometry() : b; return { panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), van: g(van()) }; } finally { LITE_WHEELS = false; }
+  try { const g = b => b.geometry ? b.geometry() : b; return { panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), van: g(van()), ape: g(apePick('')), apetaxi: g(apeCalessino()) }; } finally { LITE_WHEELS = false; }
 }
 
 // One material for every vehicle. Vertex colour gives the fixed parts; the instance colour only

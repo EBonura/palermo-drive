@@ -172,6 +172,7 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
 {
   const TM = buildParkedModels();
   for (const n of ['panda', 'punto', 'smart', 'van']) MODELS[n] = { geo: TM[n], mat: 'veh', tint: true, d1: 60, d2: 95 };
+  for (const n of ['ape', 'apetaxi']) MODELS[n] = { geo: TM[n], mat: 'veh', tint: true };   // the Ape pick-up and the Ape Calessino of the piazze (a dozen of them: no far versions)
   // [round 5] the far versions of the parked cars (they are 354 to 400 triangles near): beyond 60 m a body, a glass cabin with a painted roof, four wheel blocks and the lamps (about 75 triangles);
   // beyond 95 m two boxes (20). The paintwork keeps the instance colour (tint 1) and the surface class of the traffic material; the dimensions are read off the full models.
   const CARS = {   // w: half width, z0..z1: rear to front, y1: top of the body, y2: roof, c0..c1: the cabin at its foot, ci: how far the roof is drawn in, wz: the axles
@@ -211,23 +212,7 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
   def('scooter', mb, { tint: true });
 }
 
-// Piaggio Ape (three-wheeler) and the tourist Ape Calessino
-function ape(name, calessino) {
-  const mb = new MB(), W = 0.7;
-  const body = calessino ? C('#e9dfc4') : C('#f0ede4');
-  mb.cylX(0, 0.2, 0.9, 0.2, 0.1, 6, TYRE); mb.cylX(-0.58, 0.2, -0.45, 0.2, 0.12, 6, TYRE, 1, -1); mb.cylX(0.58, 0.2, -0.45, 0.2, 0.12, 6, TYRE, 1, 1);
-  mb.frust(0.28, [-0.5, 0.45, 0.5, 1.2], 1.0, [-0.4, 0.55, 0.4, 1.0], body, 0.8, 1);          // cab front
-  mb.box(-0.5, 0.28, -1.0, 0.5, 0.85, 0.45, body, 0.8, 1);                                      // bed / seat box
-  if (calessino) {
-    for (const [x, z] of [[-0.55, 0.3], [0.55, 0.3], [-0.55, -0.9], [0.55, -0.9]]) mb.box(x - 0.025, 0.85, z - 0.025, x + 0.025, 1.9, z + 0.025, C('#3a3436'), 1, 1, false);
-    mb.frust(1.9, [-0.7, -1.1, 0.7, 0.4], 2.05, [-0.6, -1.0, 0.6, 0.3], C('#7b2230'), 0.7, 1);   // burgundy canopy
-    mb.box(-0.5, 0.85, -0.2, 0.5, 1.05, 0.15, C('#7b2230'), 1, 1, false);                       // seat cushion
-  } else {
-    mb.box(-0.5, 0.85, -1.0, 0.5, 1.5, 0.0, body, 0.8, 1);
-  }
-  def(name, mb, { tint: false });
-}
-ape('ape', false); ape('apetaxi', true);
+// (the Piaggio Ape and the tourists' Ape Calessino are the traffic's models, with the parked cars above)
 
 // Cassonetto (1100 l wheelie bin, dark green) and loose bin bags
 {
@@ -2180,6 +2165,7 @@ function* generate(S, BUD) {
   const CARS = [['panda', 36], ['punto', 30], ['smart', 14], ['van', 8]];
   const HATCH_COLS = [['#f2f2f0', 30], ['#c3c6cb', 22], ['#6e7378', 16], ['#1f2124', 12], ['#b3241e', 9], ['#8fb3cc', 6], ['#3d5a45', 3]];
   const VAN_COLS = [['#f2f2f0', 70], ['#c3c6cb', 12], ['#8fb3cc', 8], ['#d8d2b8', 10]];
+  const APETAXI_COLS = [['#efe6cf', 5], ['#f2f2f0', 3], ['#8fb3cc', 2], ['#9fc4a8', 1]], APE_COLS = [['#f2f2f0', 4], ['#7fa3c0', 2], ['#4e7a4c', 2], ['#c9cdd0', 2], ['#e9e4d2', 2]];   // the Apes of the piazze: cream and white taxis, the working Ape's colours (src/traffic/traffic.js)
   const carPaint = model => C(wpick(model === 'van' ? VAN_COLS : HATCH_COLS)).multiplyScalar(R(0.94, 1.04));
   // the same picks from given random numbers (0..1), for the cars that have to come out the same each time their tile is built
   const pickBy = (list, u) => { let t = 0; for (const c of list) t += c[1]; u *= t; for (const [v, w] of list) { if ((u -= w) <= 0) return v; } return list[0][0]; };
@@ -3229,7 +3215,8 @@ function* generate(S, BUD) {
     for (const [sx, sz] of spots) if (inBounds(sx, sz)) for (let t = 0; t < 400 && a < 14; t++) {
       const x = sx + R(-40, 40), z = sz + R(-40, 40);
       if (inB(x, z) || !(paving(x, z) || raisedMask(x, z)) || occHit(x, z, 2.4) || nearWall(x, z, 2) || hyp2(x - sx, z - sz) < 14) continue;
-      put(rand() < 0.65 ? 'apetaxi' : 'ape', x, gy(x, z), z, R(0, TAU)); occAdd(x, z, 2); a++;
+      const taxi = rand() < 0.65, hu = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;   // (the colour from the place, not from rand: what is placed after these stays as it was)
+      put(taxi ? 'apetaxi' : 'ape', x, gy(x, z), z, R(0, TAU), 1, C(pickBy(taxi ? APETAXI_COLS : APE_COLS, hu)).multiplyScalar(0.95 + (hu * 7 % 1) * 0.08)); occAdd(x, z, 2); a++;
     }
     stats.apetaxi = a;
   }
