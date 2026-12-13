@@ -469,7 +469,9 @@ export function createRaces(X) {
       try { prepareNext(nearby); } catch (e) {
         console.warn('[races] prepare', e);
         cancelPrep();
-        if (nearby) nearby.coolUntil = X.now() + 30;
+        // A failed preview must not put the race on cooldown. Skip
+        // further attempts on this approach and use the direct-start path.
+        if (nearby) pending = { slot: nearby, rigs: new Map(), next: nearby.def.opp.length };
       }
       best = null;
     }
