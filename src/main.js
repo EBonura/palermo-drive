@@ -1150,7 +1150,7 @@ const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarke
 if (window.game) window.game.suca = suca;
 let radio = null;   // (made below, after the UI)
 const dancers = createDancers({ pedestrians, props: propsApi, game, camera, scene, groundY, anchor: proj(SPOTS.find(s => s[0] === 'Piazza Bellini')[1], SPOTS.find(s => s[0] === 'Piazza Bellini')[2]) });   // the folk dancers of Piazza Bellini on summer evenings (src/streetlife/dancers.js)
-const dancehall = createDancehall({ pedestrians, game, camera, scene, groundY });   // the Shakalab dancehall on the lawn of Piazza Magione, nights (src/streetlife/dancehall.js)
+const dancehall = createDancehall({ pedestrians, game, camera, scene, groundY, hooks });   // the Shakalab dancehall on the lawn of Piazza Magione, nights (src/streetlife/dancehall.js)
 const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, getRadio: () => radio, getVolume: () => game.settings.volume ?? 0.8, QUARTIERI });
 if (window.game) window.game.tapes = tapes;
 const goals = createGoals({ game, car, proj, quartieri: QUARTIERI });

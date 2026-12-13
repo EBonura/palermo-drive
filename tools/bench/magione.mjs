@@ -19,7 +19,7 @@ try {
   await page.goto(`http://127.0.0.1:${srv.port}/?debug&play&help=0&p2p=off&weather=clear&at=510,156,1&time=${hour}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.__dancehall, { timeout: 120000 });
   let baseline;
-  for (const x of [510, 660, 776, 510, 660]) {
+  for (const x of [510, 590, 660, 776, 590, 510, 660]) {
     const sample = await page.evaluate(async x => {
       const { world, placeAt, scene, renderer } = window.game;
       let last = performance.now(), worst = 0;
@@ -35,13 +35,14 @@ try {
       let lights = 0;
       scene.traverseVisible(o => { if (o.isPointLight) lights++; });
       const { active, crowd } = window.__dancehall.state();
-      return { x, active, crowd, lights, frames: renderer.info.render.frame - frame,
+      return { x, active, crowd, lights, stage: !!scene.getObjectByName('dancehall'), frames: renderer.info.render.frame - frame,
         programs: renderer.info.programs.length, worstMs: Math.round(worst) };
     }, x);
     console.log(JSON.stringify(sample));
     baseline ??= sample.lights;
     assert.equal(sample.lights, baseline, 'Stage changed the city shader light count');
-    assert.equal(sample.active, night && x !== 510);
+    assert.equal(sample.active, night && x >= 660);
+    assert.equal(sample.stage, sample.active);
     assert.equal(sample.crowd > 0, sample.active);
     assert.ok(sample.frames > 1);
     assert.deepEqual(errors, []);

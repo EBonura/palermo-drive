@@ -1,7 +1,7 @@
 // The Shakalab dancehall of Piazza Magione: every night (NIGHT_HOURS of src/core/night-hours.js, 19:00 to 04:00, window event 'pd-time' {hour}) the Palermo reggae and dancehall crew Shakalab play on a stage on the big lawn of the
 // piazza, east of the church of the Magione, between the garden's paths: a sound system of stacked speaker boxes, a truss with their banner and a string of bulbs, a DJ at the decks, the four
 // singers on the stage (Jahmento, Br1, Davide Lorrè and Marcolizzo, left to right as on their real stage, as the crew asked: the cast entries shaka_* of assets/peds/sprites.js) and a crowd in front of it dancing to the beat.
-// Nothing is made until the camera is within SPAWN_R metres in the night; all of it goes again when the camera is far or the night is over. ?dancehall=on keeps it on at any hour,
+// At night the set prepares at PREP_R and appears at SPAWN_R; all of it goes again when the camera is far or the night is over. ?dancehall=on keeps it on at any hour,
 // ?dancehall=off takes it out, ?dancehall=x,z,deg puts it somewhere else (the middle of the crowd and the bearing from it to the stage, degrees from +z towards +x): it can be moved to
 // another piazza by changing SPOT below.
 // The song: the crew's own track, when they send it, goes in assets/music (SONG below, with its BPM); until then the dance keeps time with a steady dancehall beat and nothing plays. When it
@@ -18,7 +18,7 @@ export const DANCEHALL = { api: null };   // the sound system mission (src/jobs/
 
 const SPOT = [776, 156, 216];      // the middle of the crowd on the lawn of Piazza Magione (x, z) and the bearing to the stage (degrees from +z towards +x): in the big walled bed east of the church, the stage at its north-west end facing down the length of it
 const SONG = 'shakalab-reggaeby.m4a', SONG_TITLE = 'Reggaeby', SONG_BY = 'Shakalab feat. Sud Sound System', BPM = 89.1, BEAT0 = 0.6;   // the track the crew chose (6 Dec 2026); BPM and the first beat (seconds into the file) measured on the encoded file, steady over the whole song. Until the file is in the bucket it fails once and the dance keeps its silent beat   // the crew's track (a file of assets/music) and its tempo, when it comes; BPM also paces the silent dance
-const SPAWN_R = 130, DROP_R = 170, NEAR = 12, FAR = 140, HEAR = 50;
+const PREP_R = 210, DISCARD_R = 250, SPAWN_R = 130, DROP_R = 170, NEAR = 12, FAR = 140, HEAR = 50;
 const CREW = ['shaka_marcolizzo', 'shaka_lorre', 'shaka_br1', 'shaka_jahmento'];   // their real live frontline (the crew, 6 Dec 2026): as the crowd sees it, Jahmento, Br1, Lorrè, Marcolizzo from left to right (the first here stands at r < 0, which is the crowd's right)
 const CROWD_EXTRA = ['nightboy', 'nightgirl', 'nightboy2', 'nightgirl2', 'nightgirl3', 'ragazzo', 'ragazzo2', 'teen', 'teen2', 'skinny', 'tuta', 'glam1', 'glam2', 'glam3', 'hooded', 'metal_vest', 'metal_f',
   'shopper', 'borsa', 'signora', 'signora2', 'nonno', 'coppola2', 'suit', 'tifoso', 'tifosa', 'amico1_giacca', 'amico2_giacca', 'amico1_tuta', 'amico2_tuta', 'cameriere'];   // the young of the night and everybody else of Palermo, besides the dancers of the cast
@@ -57,7 +57,7 @@ function bannerTex() {
   });
 }
 
-export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
+export function createDancehall({ pedestrians, game, camera, scene, groundY, hooks = {} }) {
   const params = new URLSearchParams(location.search), q = params.get('dancehall');
   if (q === 'off' || !pedestrians.spawnDancer || !scene) return { update() {} };
   const always = q === 'on' || q === 'wait';
@@ -140,10 +140,22 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
       mat.emissive.copy(mat.color).multiply(new THREE.Color(0xffd9a0));
       mat.emissiveMap = mat.map;
     }
-    scene.add(G); return G;
+    return G;
+  }
+  // Prepare off-scene on approach. Spread shader links and texture uploads
+  // over separate frames, without starting the show or adding collisions.
+  const pending = [];
+  function prepareSet() {
+    set = build();
+    if (hooks.prepOne) set.traverse(o => { if (o.material) pending.push(o); });
+    if (hooks.initTex) pending.push(...texs);
   }
   function unbuild() {
-    if (!set) return; scene.remove(set); set = null;
+    if (!set) return;
+    pending.length = 0;
+    scene.remove(set);
+    set.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
+    set = null;
     for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const t of texs) t.dispose(); geos.length = mats.length = texs.length = 0;
   }
 
@@ -256,14 +268,27 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY }) {
     camD = Math.hypot(camera.position.x - CX, camera.position.z - CZ);
     if ((gateT -= dt) <= 0) {
       gateT = 0.5; const on = always || night;
-      if (active && (!on || camD > DROP_R)) { take(); unbuild(); active = false; }
-      else if (!active && on && camD < SPAWN_R && (tryT -= 0.5) <= 0) { tryT = 2; if (!set) set = build(); if (place()) active = true; }
+      if (active && (!on || camD > DROP_R)) { take(); active = false; }
+      if (set && (!on || camD > DISCARD_R)) unbuild();
+      if (set?.parent && camD > DROP_R) scene.remove(set);
+      if (!set && on && camD < PREP_R) prepareSet();
       if (!always && night && plug === 'wait' && !busy && (hour >= BACKUP_H || hour < NIGHT_HOURS[1])) { plug = 'on'; quality = BACKUP_Q; keep = Math.min(keep, BACKUP_KEEP); dirty = true; }   // nobody brought it: a borrowed rig
-      if (active && dirty) { dirty = false; take(); place(); }
-      else if (active && crowd.length > crowdAll + 2) for (let k = 0; k < 3 && crowd.length > crowdAll; k++) { const c = crowd.splice((Math.random() * crowd.length) | 0, 1)[0]; pedestrians.remove(c.id); }   // tired of waiting, a few go home
+      const entering = !active && on && camD < SPAWN_R && (tryT -= 0.5) <= 0;
+      if (entering || (active && dirty)) {
+        if (active) take();
+        if (!set.parent) scene.add(set); // also prepares any remaining meshes after a teleport
+        pending.length = 0;
+        active = place();
+        if (!active) { take(); tryT = 2; }
+      } else if (active && crowd.length > crowdAll + 2) for (let k = 0; k < 3 && crowd.length > crowdAll; k++) { const c = crowd.splice((Math.random() * crowd.length) | 0, 1)[0]; pedestrians.remove(c.id); }   // tired of waiting, a few go home
       dirty = false;
     }
-    if (set) {
+    if (pending.length) {
+      const item = pending.shift();
+      if (item.isTexture) hooks.initTex(item);
+      else hooks.prepOne(item);
+    }
+    if (set?.parent) {
       const { stacks, lamps, wash } = set.userData;
       stacks.visible = plug === 'on';
       const level = !stacks.visible ? 0.25 : cut > 0 ? 0 : quality < 0.7 ? 0.75 + 0.25 * Math.random() : 1;
