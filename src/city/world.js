@@ -19,6 +19,7 @@ import { roughShore } from './rough-shore.js';
 import { addCarParks } from './roof-fix-aerial.js';
 import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cypress rows of the big cemeteries (planted through the tile's tree list below)
 import * as THREE from 'three';
+import { compactIds } from '../render/compact.js';
 import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
@@ -830,9 +831,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     geo.setAttribute('normal', new THREE.BufferAttribute(A[1], 3));
     geo.setAttribute('color', new THREE.BufferAttribute(A[2], 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(A[3], 2));
-    geo.setAttribute('aPave', new THREE.BufferAttribute(A[4], 1));
-    geo.setAttribute('aYard', new THREE.BufferAttribute(A[5], 1));
-    geo.setAttribute('aRoad', new THREE.BufferAttribute(A[6], 1));
+    geo.setAttribute('aPave', new THREE.BufferAttribute(compactIds(A[4]), 1));
+    geo.setAttribute('aYard', new THREE.BufferAttribute(compactIds(A[5]), 1));
+    geo.setAttribute('aRoad', new THREE.BufferAttribute(compactIds(A[6]), 1));
     geo.setIndex(new THREE.BufferAttribute(I, 1));
     const m = new THREE.Mesh(geo, getLowMats().terrain); m.receiveShadow = true; m.name = 'terrain_' + t.id;
     m.userData.tris = ii / 3; m.userData.cut = clip;

@@ -188,6 +188,7 @@ export function createMarkets(env) {
       const im = new THREE.InstancedMesh(geo, material, list.length); im.matrixAutoUpdate = false; im.castShadow = shadow; im.receiveShadow = true; im.visible = false;
       // every mesh of the canopies' material has an instance colour (white when untinted): with and without on one material makes three re-derive the program parameters from one mesh to the next
       if (material === matD) for (let k = 0; k < list.length; k++) im.setColorAt(k, tint ? TARP_TINT[S[list[k]][4] - 4] : NO_TINT);
+      im.userData.viewMaterial = material;
       im.userData.list = list; im.userData.noShadowFar = true; im.userData.part = part; list.forEach((j, k) => { where[j][part] = [im, k]; }); scene.add(im); meshes.push(im); return im;
     };
     const parts = [];

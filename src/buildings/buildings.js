@@ -6,6 +6,7 @@
 // alpha-tested mesh (balcony railings).
 import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
+import { compactIds } from '../render/compact.js';
 import { D, HAS_NEAR, groundY, proj, pairs, signedArea, rng, inPoly } from '../core/core.js';
 import SPECS from '../../assets/facades/specs.js';
 import { STYLE_FIX, ovestLook } from '../city/height-fix-ovest.js';
@@ -206,7 +207,7 @@ class GB {
     g.setAttribute('normal', new THREE.BufferAttribute(this.N.slice(0, n * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.C.slice(0, n * 3), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(this.U.slice(0, n * 2), 2));
-    g.setAttribute('aLayer', new THREE.BufferAttribute(this.L.slice(0, n), 1));
+    g.setAttribute('aLayer', new THREE.BufferAttribute(compactIds(this.L.slice(0, n)), 1));
     g.setIndex(new THREE.BufferAttribute(n <= 65536 ? new Uint16Array(this.I.subarray(0, this.ni)) : this.I.slice(0, this.ni), 1));
     return new THREE.Mesh(g, mat);
   }

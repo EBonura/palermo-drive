@@ -6,6 +6,7 @@
 //   sort    opaque draws front to back instead of by material, for GPUs that shade before the depth test has seen everything
 // The default is occ, shadow and walk; ?lean=occ,sort picks parts by name for measuring. game.lean.stats() with ?debug.
 import * as THREE from 'three';
+import { viewBatches } from './view-batches.js';
 import { hooks } from '../core/core.js';
 
 const T = 500;                        // tile size (src/city/world.js)
@@ -420,6 +421,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
 
   // ---------- each frame, after the props' distance cull and before three walks the scene ----------
+  const batches = viewBatches(test);
   const trueChildren = { saved: null }, flat = [];
   const hiddenNow = [];   // what occ removed this frame (read by the validator in tools/build/enginebench.mjs)
   const prevBR = scene.onBeforeRender, prevAR = scene.onAfterRender;
@@ -440,11 +442,12 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       useTree = draw.tree && fanOK; if (useTree) buildTree();
       const t3 = performance.now(); st.fanT += t3 - t2;
       flat.length = 0; hiddenNow.length = 0; frameNo++; st.runTris = 0; st.runWhole = 0;
+      const batch = on.parts && fanOK && !api.wholeInstances && on.shadow && sun.castShadow;
       for (let n = 0; n < always.length; n++) {
         const a = always[n]; if (a.isInstancedMesh && a.count === 0) continue;   // an empty pool still costs three a full program setup
         const m = a.userData.leanMover;   // something that moves but stays inside known boxes (src/environment/sea.js, the boats)
         if (m && fanOK && a.visible && verdict(m.box, 0, m.parts, m) !== 0) { hiddenNow.push(a); continue; }
-        flat.push(a);
+        if (!batch || !a.userData.viewMaterial || !batches.add(a)) flat.push(a);
       }
       let hid = 0, out = 0, tested = 0;
       for (let n = 0; n < leaves.length; n++) {
@@ -460,8 +463,9 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
           if (v === 1) { hid++; hiddenNow.push(l); continue; }
           if (v === 2) { out++; hiddenNow.push(l); continue; }
         }
-        flat.push(l);
+        if (!batch || !l.userData.viewMaterial || !batches.add(l)) flat.push(l);
       }
+      batches.flush(flat);
       st.leafT += performance.now() - t3; st.fr++;
       st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - always.length;
       trueChildren.saved = scene.children; scene.children = flat;
@@ -776,6 +780,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
 
   const api = {
     bypass: false,   // set by the bench: one render exactly as without this module (the whole scene, three's own shadow pass)
+    wholeInstances: false, instances: batches.stats,
     wholeParts: false,   // set by the bench: draw every part of a mesh sorted by part
     parts: on,
     draw,   // the draw path's switches, live: game.lean.draw.quick = false

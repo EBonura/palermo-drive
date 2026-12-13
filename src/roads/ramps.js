@@ -57,7 +57,7 @@ export function createRamps(env) {
     let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
     for (let i = 0; i < 64 * 64; i++) { const v = 90 + rnd() * 165; d.data.set([v, v, v, 255], i * 4); } x.putImageData(d, 0, 0);
     const b = document.createElement('canvas'); b.width = b.height = 128; const y = b.getContext('2d'); y.imageSmoothingEnabled = true; y.drawImage(c, 0, 0, 128, 128);   // up-scaled with smoothing: soft value noise
-    const t = new THREE.CanvasTexture(b); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; })();
+    const t = new THREE.CanvasTexture(b); t.format = THREE.RedFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; })();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.08, side: THREE.DoubleSide });   // thin plates and mesh bars are seen from both sides
   mat.onBeforeCompile = sh => {
     sh.uniforms.tNoise = { value: noiseTex };

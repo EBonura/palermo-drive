@@ -22,7 +22,7 @@ function detailTexture() {
       for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) if (x + ox > -sz * 2 && x + ox < N + sz * 2 && y + oy > -sz * 2 && y + oy < N + sz * 2) dab(x + ox, y + oy, rx, ry, a, Math.max(30, Math.min(230, v)));
     }
   }
-  tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 2; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex = new THREE.CanvasTexture(cv); tex.format = THREE.RedFormat; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 2; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
   return tex;
 }
 

@@ -18,6 +18,7 @@
 //     in a tile that had no panel of that style yet).
 // Everything is baked at full detail only (like the building walls); the draw cost is four calls per tile at most.
 import * as THREE from 'three';
+import { compactIds } from '../render/compact.js';
 import { Buf, Grow, groundY, hooks, rasterMaskIter } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
 import { wallMaterial, wallTextureSteps, LAYER } from './wall-tex.js';
@@ -292,7 +293,7 @@ class WBuf extends Buf {
   mesh(mat) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.p.done(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.n.done(), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(this.c.done(), 3)); g.setAttribute('aUv', new THREE.BufferAttribute(this.uv.done(), 2)); g.setAttribute('aLayer', new THREE.BufferAttribute(this.ly.done(), 1));
+    g.setAttribute('color', new THREE.BufferAttribute(this.c.done(), 3)); g.setAttribute('aUv', new THREE.BufferAttribute(this.uv.done(), 2)); g.setAttribute('aLayer', new THREE.BufferAttribute(compactIds(this.ly.done()), 1));
     // Keep the contiguous vertex ranges used when a wall breaks. Only the
     // index is reordered into spatial runs by the renderer, never the positions.
     const n = g.attributes.position.count;

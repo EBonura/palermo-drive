@@ -31,3 +31,23 @@ tools/release/withbrowser.sh node tools/build/enginebench.mjs drive --root "$BAS
 tools/release/withbrowser.sh node tools/build/enginebench.mjs pair --root "$BASE" --rootb "$CANDIDATE" --qa "$query" --q "$query" --cpu 6 --spots mondello,qc,zisa --runs 1
 tools/release/withbrowser.sh node tools/build/enginebench.mjs check --points 8 --spots qc,mondello --q "$query"
 ```
+
+## Instance and shading pass
+
+The baseline here is a82b1b3b, which already includes the first pass above. These are two 24-second drives per time of day with browser order reversed, using the same mobile settings. Each cell is an average across the two runs. Local disk maintenance overlapped some runs.
+
+| Time | FPS before → after | Calls before → after | Triangles before → after | Render p95 before → after |
+| --- | --- | --- | --- | --- |
+| 13:00 | 40.50 → 41.13 | 152 → 138.5 | 265,304 → 230,413 | 16.60 → 16.20 ms |
+| 23:00 | 37.54 → 38.04 | 162.5 → 151 | 270,993 → 241,445 | 17.75 → 18.05 ms |
+
+Draw calls and triangle counts fell in every run. FPS moved in both directions, so the small mean improvement needs confirmation on a phone.
+
+Only opaque world-space instance groups with an explicitly marked material can share draws. Set game.lean.wholeInstances to true in a debug build to compare the unfiltered main view. Shadows and mirrors keep the original arrays. The shader skips direct lights outside their cutoff distance. Integer attribute packing falls back to floats if any value cannot round-trip through a byte. Three monochrome textures retain their original resolution and filtering with only the sampled red channel stored.
+
+Run the instance tests from the repository root after installing tools/build dependencies.
+
+```sh
+NODE_PATH="$PWD/tools/build/node_modules" tools/build/node_modules/.bin/esbuild tools/bench/view-batches.mjs --bundle --platform=node --outfile=/tmp/pd-instances.cjs
+node /tmp/pd-instances.cjs
+```

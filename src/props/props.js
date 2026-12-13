@@ -4399,6 +4399,8 @@ function* instantiate(res, parent, BUD) {
         for (let i = 0; i < n; i++) { const r = e.m[i * 5 + 3], c = Math.cos(r), s = Math.sin(r); for (const lx of BB_LAMPS) lp.push(e.m[i * 5] + lx * c + 0.94 * s, e.m[i * 5 + 1], e.m[i * 5 + 2] - lx * s + 0.94 * c, BB_LAMP_Y); }
         im.userData.lampPts = new Float32Array(lp);
       }
+      // Rigid opaque models only. Dither transitions use a different material.
+      if (M.mat === 'std' && per >= 30) im.userData.viewMaterial = im.material;
       meshes.push(im); meshOf[name + '|' + ckey] = im; parent.add(im); tris += per * n; total += n;
       if (M.lo && !(PLOD === 'none' && M.mat !== 'tree') && !(PLOD === 'nocars' && M.mat === 'veh')) {   // level of detail: the far version shares the instances (matrices, colours, culling sphere: a felled tree falls in both) and takes over beyond LOD_D
         const lo = new THREE.InstancedMesh(M.lo, im.material, n); lo.name = im.name + '_lo'; lo.matrixAutoUpdate = false;
