@@ -105,7 +105,7 @@ export function stem(key, pts, radii, sides, o = {}) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   part(key, g, { uv: 'keep', noao: true, ...o });
 }
-function ficus(cx, cz, S, seed) {
+function* ficus(cx, cz, S, seed) {
   const gy = groundY(cx, cz), r = RNG(seed), rr = (a, b) => a + (b - a) * r();
   const V = S * 0.8, TH = 8.5 * V;   // V: the height scale (a fig is broader than tall); TH: where the trunk splits into limbs
   const at = (a, d, y) => [cx + Math.cos(a) * d, y, cz + Math.sin(a) * d];
@@ -114,6 +114,7 @@ function ficus(cx, cz, S, seed) {
   stem('g_bark', [[cx, gy - 0.4, cz], [cx, gy + TH * 0.5, cz], [cx, gy + TH, cz]], [2.2 * S, 1.7 * S, 2.1 * S], 8, { c: '#d6ccbc' });
   const small = S < 0.7, nStr = small ? 9 : 14;
   for (let i = 0; i < nStr; i++) {
+    if ((i & 3) === 0) yield* pauseModel();
     const a = i * 2 * PI / nStr + rr(-0.18, 0.18), a1 = a + rr(-0.4, 0.4), d = rr(1.8, 2.5) * S, foot = at(a, rr(3.0, 3.5) * S, gy + 0.25), w = rr(0.5, 0.85) * S * (small ? 1.3 : 1);
     stem('g_bark', [at(a, rr(3.7, 4.4) * S, gy - 0.15), foot, at(a, d, gy + rr(1.6, 2.4) * V), at(a1, d * 0.85, gy + TH * 0.65), at(a1 + rr(-0.2, 0.2), d * 1.25, gy + TH + 0.6)], [0.1 * S, w * 0.75, w, w * 0.75, w * 0.8], 5, { c: bark() });
     if (i % 2 === 0) stem('g_bark', [foot, at(a + 0.3, 4.1 * S, gy + 0.14), at(a + 0.55, 4.5 * S, gy - 0.12)], [0.3 * S, 0.18 * S, 0.06 * S], 4, { c: bark() });   // a side root snaking away
@@ -121,6 +122,7 @@ function ficus(cx, cz, S, seed) {
   // limbs
   const limbs = [];
   for (let i = 0; i < 9; i++) {
+    if ((i & 3) === 0) yield* pauseModel();
     const a = i * 2 * PI / 9 + r() * 0.5, el = 0.22 + r() * 0.42, len = (10 + r() * 6) * S, y0 = gy + TH - 0.8 * V;
     const L = { a, len, y0, y1: y0 + Math.sin(el) * len * 0.9, d1: 0.8 * S + Math.cos(el) * len };
     stem('g_bark', [at(a, 0.8 * S, y0), at(a + rr(-0.1, 0.1), L.d1 * 0.5, y0 + (L.y1 - y0) * 0.35 + rr(-0.4, 0.4)), at(a, L.d1, L.y1)], [1.15 * S, 0.7 * S, 0.3 * S], 6, { c: bark() });
@@ -130,6 +132,7 @@ function ficus(cx, cz, S, seed) {
   // root pillars: thick aerial roots that have reached the ground, flared at the foot, and thinner ones beside them
   const nPil = Math.round(7 * S + 3), nIn = small ? 5 : limbs.length;   // the first of them crowd round the trunk, the rest stand further out
   for (let i = 0; i < nIn + nPil; i++) {
+    if ((i & 3) === 0) yield* pauseModel();
     const L = limbs[i % limbs.length], [d, top] = onLimb(L, i < nIn ? rr(0.13, 0.28) : rr(0.38, 0.72)), a = L.a + rr(-0.12, 0.12), p = at(a, d, 0), g0 = groundY(p[0], p[2]), w = (i < nIn ? rr(0.4, 0.65) : rr(0.22, 0.42)) * S + 0.06;
     stem('g_bark', [at(a, d + rr(-0.5, 0.9), g0 - 0.2), at(a, d + rr(-0.1, 0.2), g0 + 1.1), at(a + rr(-0.05, 0.05), d + rr(-0.3, 0.3), (g0 + top) / 2), at(a, d, top)], [w * 2.1, w, w * 0.75, w], 5, { c: bark() });
     for (let k = 0; k < (small ? 0 : i < nIn ? 1 : 2); k++) { const ak = a + rr(-0.1, 0.1), dk = d + rr(-1.1, 1.1); stem('g_bark', [at(ak, dk, g0 - 0.1), at(ak + rr(-0.03, 0.03), dk + rr(-0.4, 0.4), (g0 + top) / 2), at(a, d + rr(-0.5, 0.5), top)], [0.12 * S, 0.07 * S, 0.1 * S], 3, { c: bark() }); }
@@ -137,6 +140,7 @@ function ficus(cx, cz, S, seed) {
   // the curtain of thin roots that hang from the limbs and from the fork, most of them short of the ground
   const nHang = Math.round(40 * S + 4);
   for (let i = 0; i < nHang; i++) {
+    if ((i & 3) === 0) yield* pauseModel();
     const L = limbs[(r() * limbs.length) | 0], [d, top] = onLimb(L, rr(0.05, 0.8)), a = L.a + rr(-0.22, 0.22), p = at(a, d, 0), g0 = groundY(p[0], p[2]), end = g0 + (r() < 0.45 ? -0.1 : rr(0.8, 3.2) * V);
     if (top - end < 1.2) continue;
     stem('g_bark', [at(a + rr(-0.04, 0.04), d + rr(-0.4, 0.4), end), at(a, d, top)], [0.035 * S + 0.012, 0.075 * S + 0.02], 3, { c: r() < 0.5 ? '#cdbfa8' : '#a8957c' });
@@ -146,11 +150,21 @@ function ficus(cx, cz, S, seed) {
     const h = (y - gy) / V, top = h > 17.5, c = top ? (r() < 0.5 ? '#fffff0' : '#f0ffd0') : h > 14 && r() < 0.5 ? '#e4f2d0' : '#b6c8ae';
     blob('g_leaf', x, y, z, rad, { ky, seed: seed + k, jit: 0.42, ry: r() * 6, c, smooth: true });
   };
+  yield* pauseModel();
   limbs.forEach((L, i) => { const p = at(L.a, L.d1, L.y1 + 1.3 * V); clump(p[0], p[1], p[2], rr(4.6, 5.8) * S, 0.72, i); });
   const lay = (n, rad, y0, y1, r0, r1, ky, k0) => { for (let i = 0; i < n; i++) { const a = (i + rr(0, 0.8)) * 2 * PI / n, d = rad * S * rr(0.75, 1.05); clump(cx + Math.cos(a) * d, gy + rr(y0, y1) * V, cz + Math.sin(a) * d, rr(r0, r1) * S, ky, k0 + i * 7); } };
-  lay(9, 16.5, 10, 13, 5.4, 6.8, 0.7, 100); lay(8, 12, 14, 17, 5.8, 7.2, 0.74, 200); lay(5, 7.5, 18.5, 20.5, 5.6, 7.0, 0.76, 300); lay(3, 2.8, 22, 23.4, 5.0, 6.0, 0.76, 400); lay(3, 5, 12, 14, 5.6, 6.6, 0.55, 500);
+  lay(9, 16.5, 10, 13, 5.4, 6.8, 0.7, 100);
+  yield* pauseModel();
+  lay(8, 12, 14, 17, 5.8, 7.2, 0.74, 200);
+  yield* pauseModel();
+  lay(5, 7.5, 18.5, 20.5, 5.6, 7.0, 0.76, 300);
+  yield* pauseModel();
+  lay(3, 2.8, 22, 23.4, 5.0, 6.0, 0.76, 400);
+  yield* pauseModel();
+  lay(3, 5, 12, 14, 5.6, 6.6, 0.55, 500);
   const nCard = Math.round(36 * S + 10);
   for (let i = 0; i < nCard; i++) {
+    if ((i & 3) === 0) yield* pauseModel();
     const a = r() * 2 * PI, h = rr(9, 22), d = (h < 15 ? rr(17.5, 20.5) : rr(11, 15) * Math.min(1.1, (25 - h) / 8.5)) * S, w = rr(2.8, 4.2) * S;
     panel('g_card', w, w * 0.75, { p: [cx + Math.cos(a) * d, gy + h * V, cz + Math.sin(a) * d], ry: PI / 2 - a + rr(-0.5, 0.5), rx: rr(-0.35, 0.15), c: h > 17 ? '#ffffee' : '#dcecc4', noao: true });
   }
@@ -268,7 +282,7 @@ function* buildGiardino() {
   for (const [x, z] of [[-868, -1760], [-858, -1790], [-800, -1760], [-815, -1853], [-759, -1850], [-796, -1945], [-770, -1925]]) if (ok(x, z)) cyl('g_bed', 2.6, 2.8, 0.34, 14, { p: [x, groundY(x, z) - 0.04, z], noao: true, uv: 'world' });
   yield* pauseModel();
   for (const q of GI_PLAN.palms) palm(q.x, groundY(q.x, q.z) - 0.1, q.z, q.h, { r: q.r });
-  for (const f of GI_PLAN.figs) { yield* pauseModel(); ficus(f.x, f.z, f.s, f.seed); }
+  for (const f of GI_PLAN.figs) { yield* pauseModel(); yield* ficus(f.x, f.z, f.s, f.seed); }
   for (const [x, z, fx, fz] of GI_PLAN.benches) { yield* pauseModel(); bench(x, z, fx, fz); }
   yield* pauseModel();
   return end('Giardino Inglese');
@@ -279,13 +293,14 @@ export const GIARDINO_INGLESE = { name: 'Giardino Inglese', x: -835, z: -1830, r
 // 2. Villa Garibaldi (Piazza Marina): the two giant fig trees of the garden, each one huge tree of buttress trunk, limbs and a curtain of aerial roots
 // ====================================================================================================
 const VG_FIGS = [[648, -224, 1.3, 11], [704, -168, 0.85, 12]];
-function buildVillaGaribaldi() {
+function* buildVillaGaribaldi() {
   initShared(); gardenMats();
   begin(groundY(650, -222));
-  for (const [x, z, sc, sd] of VG_FIGS) ficus(x, z, sc, sd);
+  for (const [x, z, sc, sd] of VG_FIGS) yield* ficus(x, z, sc, sd);
+  yield* pauseModel();
   return end('Villa Garibaldi, ficus');
 }
-export const VILLA_GARIBALDI = { name: 'Villa Garibaldi (giant ficus)', x: 672, z: -200, radius: 75, skipIds: [], build: buildVillaGaribaldi, walls: VG_FIGS.flatMap(([x, z, sc]) => figWalls(x, z, sc)) };
+export const VILLA_GARIBALDI = { name: 'Villa Garibaldi (giant ficus)', x: 672, z: -200, radius: 75, skipIds: [], ...streamed(buildVillaGaribaldi), walls: VG_FIGS.flatMap(([x, z, sc]) => figWalls(x, z, sc)) };
 
 // ====================================================================================================
 // 3. Stazione Centrale, the front on Piazza Giulio Cesare. From the photos (Wikimedia Commons "Palermo - Stazione Centrale.jpg", "StazioneFS Palermo.JPG", "Piazza Giulio Cesare e la stazione
