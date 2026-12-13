@@ -694,6 +694,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     for (let n = 0; n < leaves.length; n++) { const l = leaves[n]; if (l.castShadow && l.visible && groupOk[leafGroup[n]]) { ownDepth(l); statics.push(l); } }
     for (let n = 0; n < always.length; n++) always[n].traverse(ownDepth);
   }
+  const dynamicCasters = [];
   const shadowRender = function (lights, sc, cam) {
     restore();   // what occ took out of the main view may still cast a shadow into it
     if (this.autoUpdate === false && this.needsUpdate === false) return;
@@ -731,7 +732,16 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, P.get(liveRT).__webglFramebuffer);
     gl.blitFramebuffer(0, 0, size, size, 0, 0, size, size, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
     S.bindFramebuffer(gl.READ_FRAMEBUFFER, null); S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-    dynGroup.children = always;
+    // Pool sizes change every frame. Three still runs material setup for a
+    // zero-count draw. Keep groups intact, including any off-camera casters.
+    dynamicCasters.length = 0;
+    for (let i = 0; i < always.length; i++) {
+      const o = always[i];
+      if (!o.children.length && ((!o.castShadow && this.type !== THREE.VSMShadowMap) ||
+          (o.isInstancedMesh && o.count === 0))) continue;
+      dynamicCasters.push(o);
+    }
+    dynGroup.children = dynamicCasters;
     renderer.clear = noop;
     origRender.call(this, [liveLight], dynGroup, cam);
     renderer.clear = clear;

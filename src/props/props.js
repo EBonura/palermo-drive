@@ -4444,7 +4444,10 @@ const MARKET_OR_POOR = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraff
 export function buildProps(ctx) {
   const { scene, raisedMask, CURB } = ctx;
   const T = 500;
-  let W = null, cull = [];
+  let W = null, cull = [], reindex = false;
+  let extra = [], nextExtra = [];
+  const transitioning = (im, u) => u.fs === 2 || u.fs === 3 ||
+    (u.sib && !u.dith && ((u.a > 0.001 && u.a < 1) || (im.visible && !u.want)));
   const jobs = new Map();       // tile key -> job
   const tileIdx = new Map();    // tile (i * 4096 + j) -> building index of a built tile
   const tkey = (i, j) => i * 4096 + j;
@@ -4512,7 +4515,7 @@ export function buildProps(ctx) {
       phys.add(res.colls, inst.meshOf);
       for (const g of res.sigs) { if (!g.coll) continue; const im = inst.meshOf[g.coll.model + '|' + g.coll.key]; if (im) lamps.add(im, g.coll.i, g.site, g.g, g.coll); }
       lamps.update();
-      for (const im of inst.meshes) { im.visible = false; cull.push(im); }
+      for (const im of inst.meshes) { im.visible = false; extra.push(cull.length); cull.push(im); }
       scene.add(job.group);
       job.lamps = inst.meshes.some(im => im.userData.kind === 'lamp_pole' || im.userData.kind === 'lamp_wall' || im.userData.kind === 'candelabra' || im.userData.lampPts);
       tstats.built++; tstats.instances += inst.total; tstats.tris += inst.tris; tstats.lamps += job.lamps ? 1 : 0;
@@ -4558,7 +4561,7 @@ export function buildProps(ctx) {
     if (job.gen && job.gen.return) job.gen.return();
     if (job.phase === 3) {
       phys.remove(job.colls); tileIdx.delete(tkey(t.i, t.j));
-      const gone = new Set(job.inst.meshes); cull = cull.filter(im => !gone.has(im));
+      const gone = new Set(job.inst.meshes); cull = cull.filter(im => !gone.has(im)); reindex = true;
       lamps.drop(gone);
     }
     scene.remove(job.group);
@@ -4589,11 +4592,29 @@ export function buildProps(ctx) {
     // A mesh that is not in the middle of a fade is looked at one frame in four (its turn by its place in the list): its distance barely moves in a frame, and a fade that starts three
     // frames late is the same fade. One in the middle of a fade (the dither's ramp, a tree level's alpha, a level held for its sibling) is stepped every frame, so no ramp stutters.
     const turn = lodFrame++ & 3;
-    for (let i = 0; i < cull.length; i++) { const im = cull[i], u0 = im.userData;
-      if ((i & 3) !== turn && u0.seen && !(u0.fs === 2 || u0.fs === 3 || (u0.sib && !u0.dith && ((u0.a > 0.001 && u0.a < 1) || (im.visible && !u0.want))))) continue;
-      u0.seen = true;
+    // Merge this quarter with newly added and fading cells in original
+    // order. Tree levels inspect each other's state, so order matters.
+    if (reindex) {
+      extra.length = 0;
+      for (let i = 0; i < cull.length; i++) {
+        const im = cull[i], u = im.userData;
+        if (!u.seen || transitioning(im, u)) extra.push(i);
+      }
+      reindex = false;
+    }
+    let regular = turn, at = 0;
+    nextExtra.length = 0;
+    while (regular < cull.length || at < extra.length) {
+      const i = at < extra.length && extra[at] < regular ? extra[at] : regular;
+      if (i === regular) regular += 4;
+      if (at < extra.length && i === extra[at]) at++;
+      const im = cull[i];
       const b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; const u = im.userData;
-      if (u.sib) lodStep(im, u, d, b.radius, dtl); else if (noFade) im.visible = d < u.maxd && !(d < u.mind); else im.visible = fadeStep(im, d < (u.sm ? u.maxd * LK.small : u.maxd) + (u.fs ? FADE_HY : 0) && !(d < u.mind), dtl, LOD_RAMP) !== 0; if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
+      u.seen = true;
+      if (u.sib) lodStep(im, u, d, b.radius, dtl); else if (noFade) im.visible = d < u.maxd && !(d < u.mind); else im.visible = fadeStep(im, d < (u.sm ? u.maxd * LK.small : u.maxd) + (u.fs ? FADE_HY : 0) && !(d < u.mind), dtl, LOD_RAMP) !== 0; if (u.shadowd) im.castShadow = d < u.shadowd;
+      if (transitioning(im, u)) nextExtra.push(i);
+    }
+    const previous = extra; extra = nextExtra; nextExtra = previous;
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };

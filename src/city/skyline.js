@@ -100,7 +100,7 @@ export function buildSkyline({ scene, world }) {
   // chimneys and the water tower: one mesh each, re-seated like the pylons when their tile arrives
   const stacks = [];
   const solid = new THREE.MeshLambertMaterial({ vertexColors: true, fog: true });
-  const place2 = (list, mk) => list.map(([x, z, ...rest]) => { const m = new THREE.Mesh(merge(mk(...rest)), solid); m.position.set(x, groundY(x, z) - 0.5, z); m.frustumCulled = false; m.castShadow = true; root.add(m); return { m, x, z }; });
+  const place2 = (list, mk) => list.map(([x, z, ...rest]) => { const m = new THREE.Mesh(merge(mk(...rest)), solid); m.position.set(x, groundY(x, z) - 0.5, z); m.castShadow = true; root.add(m); return { m, x, z }; });
   stacks.push(...place2(CHIMNEYS, (h, r0, r1) => stackGeo(h, r0, r1)), ...place2(WATER_TOWERS, (h, rs, rc) => tankGeo(h, rs, rc)));
   const unsub = world && world.onTile ? world.onTile((ev, t) => {
     if (ev !== 'full') return;

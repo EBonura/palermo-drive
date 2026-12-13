@@ -146,11 +146,11 @@ export function buildPortYard({ scene, world }) {
   const items = [];
   for (const [, x, z, yaw, kind] of CRANES) {
     const S = new Soup(); crane(S, KINDS[kind]);   // drawn 1.15 times larger than the numbers say: they have to read from a kilometre
-    const m = new THREE.Mesh(S.geo(), mat); m.rotation.y = yaw; m.scale.setScalar(1.15); m.position.set(x, groundY(x, z) - 0.3, z); m.frustumCulled = false; m.castShadow = true; root.add(m); items.push({ m, x, z });
+    const m = new THREE.Mesh(S.geo(), mat); m.rotation.y = yaw; m.scale.setScalar(1.15); m.position.set(x, groundY(x, z) - 0.3, z); m.castShadow = true; root.add(m); items.push({ m, x, z });
   }
   // the hull: its local x is the bow direction; three's rotation.y turns +x towards -z for positive angles, so use atan2 of the (dz, dx) components
-  { const m = new THREE.Mesh(hullGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide })); m.rotation.y = -Math.atan2(-0.97, -0.243); m.position.set(SHIP.x, 0, SHIP.z); m.frustumCulled = false; root.add(m); }
-  const apron = new THREE.Mesh(apronGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); apron.frustumCulled = false; apron.receiveShadow = true; root.add(apron);
+  { const m = new THREE.Mesh(hullGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide })); m.rotation.y = -Math.atan2(-0.97, -0.243); m.position.set(SHIP.x, 0, SHIP.z); root.add(m); }
+  const apron = new THREE.Mesh(apronGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); apron.receiveShadow = true; root.add(apron);
   // the basin: stone wall from the deck down into the water, and a coping
   {
     const S = new Soup(), wall = col('#9b958a'), cope = col('#cbc5b6');
@@ -162,7 +162,7 @@ export function buildPortYard({ scene, world }) {
       S.quad([a[0], DECK + 0.12, a[1]], [b[0], DECK + 0.12, b[1]], [b[0] + nx * 1.6, DECK + 0.12, b[1] + nz * 1.6], [a[0] + nx * 1.6, DECK + 0.12, a[1] + nz * 1.6], cope);
       S.quad([a[0], DECK + 0.12, a[1]], [a[0] + nx * 1.6, DECK + 0.12, a[1] + nz * 1.6], [b[0] + nx * 1.6, DECK + 0.12, b[1] + nz * 1.6], [b[0], DECK + 0.12, b[1]], cope);
     }
-    const m = new THREE.Mesh(S.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide })); m.frustumCulled = false; m.receiveShadow = true; root.add(m);
+    const m = new THREE.Mesh(S.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide })); m.receiveShadow = true; root.add(m);
   }
   const unsub = world && world.onTile ? world.onTile((ev, t) => {
     if (ev !== 'full') return;
