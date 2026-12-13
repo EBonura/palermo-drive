@@ -291,6 +291,8 @@ for (const x of [940, 1050]) { TREE_CLEAR.push([x, -2950, 100]); WEED_CLEAR.push
 for (const c of [[690, -2400, 60], [640, -2470, 40],
   [115, -2060, 55], [115, -1990, 55], [109, -1905, 62], [109, -1815, 62], [90, -1715, 55], [90, -1650, 55], [145, -1560, 55], [150, -1750, 40], [150, -1460, 50],
   [210, -1630, 68], [290, -1630, 68], [370, -1630, 68], [215, -1442, 70], [300, -1442, 70], [385, -1442, 70], [470, -1442, 70]]) { TREE_CLEAR.push(c); WEED_CLEAR.push(c); }
+// the breakwater of the Acquasanta marina and the mole south of it: rock and concrete, nothing grows on them
+for (const c of [[910, -3310, 28], [945, -3287, 28], [980, -3264, 28], [1010, -3243, 28], [1022, -3215, 28], [1035, -3190, 28], [957, -3165, 28]]) { TREE_CLEAR.push(c); WEED_CLEAR.push(c); }
 // the cranes on the quay: [x, z, height, yellow?, jib bearing in degrees from +x towards +z]
 const CRANES = [[646, -2467, 44, false, 300], [766, -2329, 36, false, 330], [836, -2356, 32, true, 20]];
 
