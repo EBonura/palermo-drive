@@ -12,11 +12,11 @@ export function tileRuns(mesh, capacity) {
   runs.frame = -1;
   let used = 0;
   return {
-    add(start, count, x, z, size, top, bottom) {
+    add(start, count, x, z, size, top, bottom, depth = size) {
       if (!count) return;
       runs.start[used] = start; runs.count[used] = count;
       const b = runs.boxes, i = 6 * used++;
-      b[i] = x; b[i+1] = z; b[i+2] = x + size; b[i+3] = z + size;
+      b[i] = x; b[i+1] = z; b[i+2] = x + size; b[i+3] = z + depth;
       b[i+4] = top; b[i+5] = bottom;
     },
     finish() { u.leanSub = runs.boxes.subarray(0, 6 * used); }

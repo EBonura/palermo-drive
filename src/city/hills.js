@@ -81,7 +81,18 @@ export function createHills({ root, url, mat, farM, colour, free, coverageChange
     const mesh = new THREE.Mesh(geo, mat); mesh.name = 'hills_' + a + '_' + b; mesh.receiveShadow = true; mesh.frustumCulled = true;
     if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); }
     free?.(mesh);
-    ch.minY = y0 - 0.6 - SKIRT; ch.maxY = y1;
+    // Bound each run by its own relief, including the edge skirts.
+    // Heights come from the exact Float32 positions sent to the GPU.
+    ch.bounds = new Float32Array(CT * CT * 2);
+    for (let u = 0; u < CT; u++) for (let v = 0; v < CT; v++) {
+      let lo = Infinity, hi = -Infinity;
+      for (let j = v * c; j <= (v + 1) * c; j++) for (let i = u * c; i <= (u + 1) * c; i++) {
+        const y = pos[(j * nn + i) * 3 + 1];
+        lo = Math.min(lo, y); hi = Math.max(hi, y);
+      }
+      const q = (u * CT + v) * 2;
+      ch.bounds[q] = lo - SKIRT; ch.bounds[q + 1] = hi;
+    }
     ch.mesh = mesh; ch.nn = nn; ch.c = c; ch.nb = nb; pending.add(ch);
     root.add(mesh);
   }
@@ -106,7 +117,8 @@ export function createHills({ root, url, mat, farM, colour, free, coverageChange
           idx[n++] = p; idx[n++] = p2; idx[n++] = s0 + q; idx[n++] = p2; idx[n++] = s0 + q + 1; idx[n++] = s0 + q;
         }
       }
-      runs.add(start, n - start, (a * CT + u) * T, (b * CT + v) * T, T, ch.maxY, ch.minY);
+      const q = (u * CT + v) * 2;
+      runs.add(start, n - start, (a * CT + u) * T, (b * CT + v) * T, T, ch.bounds[q + 1], ch.bounds[q]);
     }
     runs.finish();
     ch.mesh.geometry.setDrawRange(0, n); ch.mesh.geometry.index.needsUpdate = true; ch.mesh.visible = n > 0; ch.tris = n / 3;

@@ -35,6 +35,7 @@ import { ROOFS as ROOF_ON } from '../buildings/roofs.js';   // [rooftops] far ti
 import { carriageway } from '../props/tree-road.js';   // the one trunk-off-the-road rule of every tree
 import { buildFarTrees } from '../props/treefar.js';   // the far level of the trees, made with a tile's low detail
 import { createFarCity } from './context.js';
+import { groundBlocks, indexGround } from './coarse-ground.js';
 import { createHills } from './hills.js';   // finer far mesh for the hill tiles (assets/world/hills.bin)
 import { GARDEN_REGION as GR } from './gardens.js';
 import { fastIndex } from '../roads/expressway.js';   // where the fast roads are: the pavements along them are shoulders
@@ -445,7 +446,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const mesh = new THREE.Mesh(geo, mat); mesh.name = 'far_' + a + '_' + b; mesh.receiveShadow = true;
       freeAfterUpload(mesh, true);
       root.add(mesh);
-      const chunk = { mesh, idx, ci0, cj0, vx, vz };
+      const chunk = { mesh, idx, ci0, cj0, vx, blocks: groundBlocks(pos, vx, vz) };
       far.chunks.set(a * 1000 + b, chunk);
       far.dirty.add(chunk);
     }
@@ -459,20 +460,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   function farUpdate() {
     if (!M || !far.dirty.size) return;
-    const F = M.far, s = F.s;
-    for (const c of far.dirty) {
-      let n = 0; const idx = c.idx;
-      for (let j = 0; j < c.vz - 1; j++) for (let i = 0; i < c.vx - 1; i++) {
-        const x = F.x0 + (c.ci0 + i) * s, z = F.z0 + (c.cj0 + j) * s;
-        const tk = nk(Math.floor(x / T), Math.floor(z / T));
-        if (far.hidden.has(tk) || (hills && hills.fine.has(tk))) continue;
-        const k = j * c.vx + i;
-        idx[n++] = k; idx[n++] = k + c.vx; idx[n++] = k + 1; idx[n++] = k + 1; idx[n++] = k + c.vx; idx[n++] = k + c.vx + 1;
-      }
-      c.mesh.geometry.setDrawRange(0, n);
-      c.mesh.geometry.index.needsUpdate = true;
-      c.mesh.visible = n > 0;
-    }
+    for (const c of far.dirty) indexGround(c, M.far, far.hidden, hills?.fine, nk);
     far.dirty.clear();
   }
   function farHole(t, on) {
