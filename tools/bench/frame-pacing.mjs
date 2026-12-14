@@ -90,4 +90,14 @@ for (const jitter of [2, 4, 6]) {
     assert.equal(perf.frame(Math.round(i * 1000 / 60 + offset)), false, 'skipped 60 Hz callback');
   }
 }
+// Recorded 60 Hz WebKit catch-up bursts on Ballaro and Foro Italico.
+// Vary the alignment of the 12-callback refresh estimator.
+for (const gaps of [[36, 11, 7, 12, 16, 17], [32, 13, 9, 12, 17, 18], [33, 18, 11, 10, 13, 16]]) {
+  for (let phase = 0; phase < 12; phase++) {
+    const perf = createPerf({ renderer: {} });
+    let t = 0;
+    for (let j = 0; j < 24 + phase; j++) perf.frame(t = Math.round(j * 1000 / 60));
+    for (const gap of gaps) assert.equal(perf.frame(t += gap), false, 'skipped recovery at ' + t);
+  }
+}
 console.log('Passed steady refresh, jitter, refresh changes and post-stall frame pacing checks.');

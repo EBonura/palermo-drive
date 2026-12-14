@@ -20,7 +20,8 @@ const snapRefresh = ms => { const hz = 1000 / ms; let best = hz, bd = 0.04; for 
 
 export function createPerf({ renderer }) {
   let blockSum = 0, phase = 0, steady120 = false, pulse = 0, block1, block2, block3;
-  let R = 0, fastUntil = 0, earlier, prior, rawLast, rawStart, rawCount = 0, lastExec = 0, due = 0, applied = 0, meanGap = FRAME60;
+  let R = 0, earlier, prior, rawLast, rawStart, rawCount = 0;
+  let recoverUntil = 0, fastUntil = 0, lastExec = 0, due = 0, applied = 0, meanGap = FRAME60;
   const ratioNow = () => renderer.getPixelRatio();
   function setRatio(r) {
     const v = Math.max(0.25, Math.round(r / STEP) * STEP);
@@ -39,7 +40,7 @@ export function createPerf({ renderer }) {
         rawCount = 0;
         steady120 = false;
         block1 = block2 = block3 = undefined;
-        fastUntil = 0; earlier = prior = undefined;
+        recoverUntil = fastUntil = 0; earlier = prior = undefined;
         due = pulse = 0;
       } else if (++rawCount === 12) {
         // The centre of the last 12 samples is 5.5 ticks behind the
@@ -56,17 +57,22 @@ export function createPerf({ renderer }) {
         rawCount = 0;
         if (R >= FRAME60 * 0.92) pulse = 0;
       } else blockSum += now;
+      const measuredFast = R > 0 && R < FRAME60 * 0.92;
+      // WebKit can deliver several catch-up callbacks after one late
+      // refresh. Keep drawing through recovery on a 60 Hz display.
+      const interval = now - rawLast;
+      if (!measuredFast && interval >= FRAME60 * 1.5 && interval < 60) recoverUntil = now + 4 * FRAME60;
+      const recovering = now < recoverUntil;
       const pair = now - prior, triple = now - earlier;
       earlier = prior;
       prior = rawLast;
       rawLast = now;
       // A single short interval can follow a late 60 Hz callback.
       // Use two or three intervals to react before the 12-tick estimate.
-      const fast = pair < 20 || triple < 36;
+      const fast = !recovering && (pair < 20 || triple < 36);
       if (fast) fastUntil = now + 1500;
       const backAt60 = triple > 48 && pair > 31;
-      const measuredFast = R > 0 && R < FRAME60 * 0.92;
-      const r = backAt60 ? FRAME60 : measuredFast ? R : (fast ? TICK120 : FRAME60);
+      const r = backAt60 || recovering ? FRAME60 : measuredFast ? R : (fast ? TICK120 : FRAME60);
       if (r < FRAME60 * 0.92) {   // the 60 fps ceiling: on a display above 60 Hz a frame is drawn when it is due, so the average is 60 and the battery and heat of a 90, 120 or 144 Hz phone are spared
         if (steady120) {
           // Estimate refresh times only for the skip decision. A noisy
@@ -94,7 +100,7 @@ export function createPerf({ renderer }) {
         // Keep the deadline through refresh changes. Only suppress a
         // very early tick if we recently saw a faster display cadence.
         const drift = now - due;
-        if (now < fastUntil && due && drift < -6.5 && now - lastExec < 10) return true;
+        if (!recovering && now < fastUntil && due && drift < -6.5 && now - lastExec < 10) return true;
         due = (due && Math.abs(drift) < 8 ? due + drift * 0.1 : now) + FRAME60;
       }
       // Average durations before converting to fps. Averaging reciprocal
