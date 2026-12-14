@@ -1053,10 +1053,18 @@ gl_Position = projectionMatrix * mvPosition;`);
   m.customProgramCacheKey = () => 'scrub-sprite-3';
   return m;
 }
+// Solid fronds and branches sample only opaque white. Keep wind, bark
+// detail and fades, but skip the leaf atlas and alpha test on those levels.
+function streetTree(cards) {
+  const mat = treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide }));
+  if (!cards) { mat.map = null; mat.alphaTest = 0; }
+  return mat;
+}
 const MATS = {
   std: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.0 }),
   dbl: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide }),
-  tree: treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide })),   // the trees: the same, with the leaf and bark detail texture (src/props/tree-detail.js)
+  tree: streetTree(true),
+  solidTree: streetTree(false),
   veh: makeMaterial(),   // the traffic material: instance colour tints only the paintwork
   sig: signalMaterial(),   // traffic signal heads: the red channel of the instance colour says which lens is lit
   sprite: spriteMaterial(),   // the 2D weeds of the lots
@@ -4375,6 +4383,7 @@ function markVehicle(mesh) {
 }
 
 function markTree(mesh) {
+  mesh.material = mesh.geometry.userData.solidTree ? MATS.solidTree : MATS.tree;
   mesh.userData.viewTree = true;
   mesh.userData.viewMaterial = mesh.material;
 }
@@ -4476,9 +4485,10 @@ const MARKET_OR_POOR = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraff
 // Compilation alone doesn't upload textures. Upload one ready atlas per
 // covered frame without waiting for the network or painting any posters.
 export function warmStreetProps(prepareOne, renderer) {
-  for (const name of ['billboard', 'ficus', 'awning', 'spr', 'signal']) {
+  for (const name of ['billboard', 'ficus', 'palm_date_a', 'awning', 'spr', 'signal']) {
     const model = MODELS[name];
     const mesh = new THREE.InstancedMesh(model.geo, MATS[model.mat], 1);
+    if (model.mat === 'tree') markTree(mesh);
     mesh.setColorAt(0, name === 'billboard' ? posterCol(0) : WHITE_IC);
     mesh.castShadow = name !== 'spr';
     mesh.receiveShadow = true;

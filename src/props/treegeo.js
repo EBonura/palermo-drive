@@ -45,6 +45,7 @@ class Mini {
   // A leaf card: a square of the leaf atlas (cell: 0 broad lobed leaves, 1 small oval leaves, 2 needle tufts, 3 big glossy ficus leaves) centred on c, turned to face about `face` and spun at random, size metres across.
   // All four corners take the lighting normal nn (the crown's own outward normal, not the card's): the crown is lit as one soft mass, like a cloud, while the cut-out leaves give it a ragged, see-through outline.
   card(c, face, size, cell, col, k, nn, seed) {
+    this.hasCards = true;
     const r = rnd(seed), f = norm(face), t0 = Math.abs(f[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], u0 = norm(cross(t0, f)), v0 = cross(f, u0), a = r() * TAU, ca = Math.cos(a), sa = Math.sin(a);
     const u = add(mul(u0, ca * size * 0.5), mul(v0, sa * size * 0.5)), v = add(mul(u0, -sa * size * 0.5), mul(v0, ca * size * 0.5));
     const P = [sub(sub(c, u), v), sub(add(c, u), v), add(add(c, u), v), add(sub(c, u), v)], cu = (cell % 4) * 0.25, cv = 1 - (Math.floor(cell / 4) + 1) * 0.5, e = 0.003;
@@ -174,6 +175,7 @@ class Mini {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.userData.solidTree = !this.hasCards;
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     return g;
   }
