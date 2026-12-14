@@ -19,7 +19,7 @@ import { roughShore } from './rough-shore.js';
 import { addCarParks } from './roof-fix-aerial.js';
 import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cypress rows of the big cemeteries (planted through the tile's tree list below)
 import * as THREE from 'three';
-import { tileBounds } from '../render/tile-bounds.js';
+import { applyBounds, tileBounds } from '../render/tile-bounds.js';
 import { compactIds } from '../render/compact.js';
 import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
@@ -675,7 +675,6 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const g = TERRCHECK ? memoised(g0) : g0;   // ?terrcheck: one answer for one place
     let pvf = null, rdf = null;   // the paving and road fields: made by the pool's task with the vertices, else here (below)
     const nb = n * n, total = nb + 4 * n;   // the grid, then the skirt (below): one set of arrays, sized for both
-    const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3), uv = new Float32Array(total * 2), pav = new Float32Array(total), yar = new Float32Array(total), rda = new Float32Array(total);
     const tint = t.tint, urban = t.urban, UVS = 1 / GROUND_TEX.terrain.metres;
     const gtT = tintFn(t, 't');   // the orthophoto's ground colours, relative
     // Low detail cells cannot follow a road bench: on a steep hillside a coarse cell would cover the road for hundreds of metres (the
@@ -696,12 +695,19 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const fld = yield* fieldsPayload(t, nbData);
       let res = null;
       const latSent = TERRCHECK ? lat.slice() : lat;
-      yield workPool.run('terrain', { n, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
-      if (res) { pos.set(res.pos); nor.set(res.nor); col.set(res.col); uv.set(res.uv); pav.set(res.pav); yar.set(res.yar); rda.set(res.rda); }
+      yield workPool.run('terrain', { n, clip, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
       if (res) { pvf = t.pvf = res.pvf; rdf = res.rdf; }
     }
+    // Transfer ownership straight to the geometry. Only the fallback and
+    // the independent bit-for-bit check allocate another set of arrays.
+    const grid = TERRCHECK ? null : pooledRes;
+    const { pos, nor, col, uv, pav, yar, rda } = grid || {
+      pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), col: new Float32Array(total * 3),
+      uv: new Float32Array(total * 2), pav: new Float32Array(total), yar: new Float32Array(total), rda: new Float32Array(total)
+    };
+    if (grid?.idx) return terrainObject(t, [pos, nor, col, uv, pav, yar, rda], grid.idx, clip, grid.bounds);
     if (!pooled || TERRCHECK) {
       const ds = held || (TERRCHECK && pooledRes ? nbData : undefined), pv = yield* paveFieldIter(t, ds), rd = yield* roadFieldIter(t, ds);
       if (TERRCHECK && pooledRes) {   // ?terrcheck: the pool's fields against these
@@ -848,6 +854,28 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (sliceOver()) yield;
       I = nv < 65536 ? new Uint16Array(ii + xi.length) : new Uint32Array(ii + xi.length); I.set(idx.subarray(0, ii)); I.set(xi, ii); ii += xi.length;
     }
+    if (TERRCHECK && pooledRes && !clip) {
+      const ref = pooledRes;
+      const attrs = [ref.pos, ref.nor, ref.col, ref.uv, ref.pav, ref.yar, ref.rda];
+      const chk = window.__terrCheck.pool;
+      chk.grids = (chk.grids || 0) + 1;
+      const test = new THREE.BufferGeometry();
+      test.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      test.computeBoundingBox(); test.computeBoundingSphere();
+      const check = new THREE.BufferGeometry();
+      applyBounds(check, ref.bounds);
+      if (!test.boundingBox.equals(check.boundingBox) || !test.boundingSphere.equals(check.boundingSphere)) {
+        chk.bad.push(t.id + ' stride ' + stride + ': worker bounds differ from Three');
+      }
+      if (!ref.idx || I.length !== ref.idx.length || I.some((x, i) => x !== ref.idx[i]) ||
+          A.some((x, i) => x.length !== attrs[i].length || !u32eq(x, attrs[i]))) {
+        chk.bad.push(t.id + ' stride ' + stride + ': completed grid or skirt differs');
+      }
+    }
+    return terrainObject(t, A, I, clip);
+  }
+
+  function terrainObject(t, A, I, clip, bounds) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(A[0], 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(A[1], 3));
@@ -857,8 +885,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     geo.setAttribute('aYard', new THREE.BufferAttribute(compactIds(A[5]), 1));
     geo.setAttribute('aRoad', new THREE.BufferAttribute(compactIds(A[6]), 1));
     geo.setIndex(new THREE.BufferAttribute(I, 1));
+    if (bounds) applyBounds(geo, bounds);
     const m = new THREE.Mesh(geo, getLowMats().terrain); m.receiveShadow = true; m.name = 'terrain_' + t.id;
-    m.userData.tris = ii / 3; m.userData.cut = clip;
+    m.userData.tris = I.length / 3; m.userData.cut = clip;
     return m;
   }
 

@@ -1,8 +1,10 @@
+import { packedBounds } from '../render/packed-bounds.js';
+
 // The number work of a terrain tile's vertices (src/city/world.js terrainMesh): slope and normal from the ground heights, the colour (height, slope, road bench, land cover, paving, yards, the orthophoto's tint) and the
 // pavement, yard and road weights of each vertex of the grid. It runs in a pool worker (src/workers/work-pool.js), so it uses no THREE and reads no game state: everything it needs comes in the payload, and it is the same
 // arithmetic, in the same order, as the loop it replaced (a THREE.Color is three numbers and lerp, copy and multiplyScalar are one line each), so the arrays it returns are the same bytes.
-// What stays on the main thread: the ground heights (they come from closures over the streamed tiles, the bridges, the quays: terrainMesh samples them into the payload), the paving and road distance fields,
-// and everything after the grid (skirt, indices, the tunnel cuts, the geometry).
+// Heights still depend on the main thread's streamed ground, bridges and quays.
+// Return a complete grid except for tiles that need cuts against tunnel walls.
 // payload: n (vertices a side), step, x0, z0, urban, uvs (uv per metre), lat (Float64Array, (n + 2) a side: the ground at every vertex and one ring round the grid, so a vertex's neighbours a step away are its neighbours in the lattice), lowY (the vertices' own heights when they were taken from lower ground, else null), rdf and pvf (the fields,
 // or null), tint (land cover polygons, see tintFlat in world.js), pavez (landmark paving polygons, same shape), gt (the orthophoto tint, 25 x 25 x 2 nibbles, or null) with gtSt, gr (the garden region),
 // hist (the two radii of histW in src/roads/streets.js), pal (the palette, 3 numbers each, in PALETTE order)
@@ -89,6 +91,44 @@ export function roadField(f) {
   return { x0, z0, n, dist: chamfer(null, n, dist) };
 }
 
+// Emit the same triangles in the same order as the sliced fallback in world.js.
+// Each tile owns its index buffer: the renderer can reorder it by visibility.
+function finishGrid(n, { pos, nor, col, uv, pav, yar, rda }) {
+  const nb = n * n, total = nb + 4 * n;
+  const Index = total < 65536 ? Uint16Array : Uint32Array;
+  const idx = new Index(6 * (n - 1) * (n + 3));
+  let k = 0;
+  for (let j = 0; j < n - 1; j++) {
+    for (let i = 0; i < n - 1; i++) {
+      const a = j * n + i;
+      idx[k++] = a; idx[k++] = a + n; idx[k++] = a + 1;
+      idx[k++] = a + 1; idx[k++] = a + n; idx[k++] = a + n + 1;
+    }
+  }
+  // All four edges are interleaved, including duplicate corners.
+  const previous = new Int32Array(4);
+  for (let i = 0; i < n; i++) {
+    for (let side = 0; side < 4; side++) {
+      const v = side === 0 ? i : side === 1 ? nb - n + i : side === 2 ? i * n : i * n + n - 1;
+      const dest = nb + 4 * i + side;
+      for (let c = 0; c < 3; c++) {
+        pos[3 * dest + c] = pos[3 * v + c];
+        nor[3 * dest + c] = nor[3 * v + c];
+        col[3 * dest + c] = col[3 * v + c];
+      }
+      pos[3 * dest + 1] -= 30;
+      uv[2 * dest] = uv[2 * v]; uv[2 * dest + 1] = uv[2 * v + 1];
+      pav[dest] = pav[v]; yar[dest] = yar[v]; rda[dest] = rda[v];
+      if (i) {
+        idx[k++] = previous[side]; idx[k++] = v; idx[k++] = dest - 4;
+        idx[k++] = v; idx[k++] = dest; idx[k++] = dest - 4;
+      }
+      previous[side] = v;
+    }
+  }
+  return idx;
+}
+
 export function terrainTask(p) {
   const { n, step, x0, z0, urban, lat, lowY, tint, pavez, gt, gtSt, gr, hist } = p, nb = n * n, NL = n + 2;
   const pvf = p.pvf !== undefined ? p.pvf : paveField(p.fld), rdf = p.rdf !== undefined ? p.rdf : roadField(p.fld);
@@ -119,7 +159,8 @@ export function terrainTask(p) {
     gtm.r = Math.min(1.45, f * Math.exp(dw / 2)); gtm.g = f; gtm.b = Math.min(1.45, f * Math.exp(-dw / 2));
     return gtm;
   };
-  const pos = new Float32Array(nb * 3), nor = new Float32Array(nb * 3), cl = new Float32Array(nb * 3), uv = new Float32Array(nb * 2), pav = new Float32Array(nb), yar = new Float32Array(nb), rda = new Float32Array(nb);
+  const total = nb + 4 * n;
+  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), cl = new Float32Array(total * 3), uv = new Float32Array(total * 2), pav = new Float32Array(total), yar = new Float32Array(total), rda = new Float32Array(total);
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const v = j * n + i, x = x0 + i * step, z = z0 + j * step, k = v * 3, lk = (j + 1) * NL + i + 1, y = lowY ? lowY[v] : lat[lk], e = step;
@@ -163,5 +204,9 @@ export function terrainTask(p) {
     }
   }
   const value = { pos, nor, col: cl, uv, pav, yar, rda, pvf, rdf };
-  return { value, transfer: [pos, nor, cl, uv, pav, yar, rda, ...(pvf ? [pvf.dist, pvf.dens, pvf.dr] : []), ...(rdf ? [rdf.dist] : [])].map(a => a.buffer) };
+  if (!p.clip) {
+    value.idx = finishGrid(n, value);
+    value.bounds = packedBounds(pos);
+  }
+  return { value, transfer: [...(value.idx ? [value.idx] : []), pos, nor, cl, uv, pav, yar, rda, ...(pvf ? [pvf.dist, pvf.dens, pvf.dr] : []), ...(rdf ? [rdf.dist] : [])].map(a => a.buffer) };
 }
