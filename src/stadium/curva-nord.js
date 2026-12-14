@@ -221,7 +221,13 @@ export function buildCurva({ ST, D, N, U }, plan = planCurva({ ST, D, N, U }, fa
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vA;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vA;');
   };
   sm.customProgramCacheKey = () => 'curva-smoke';
-  const smoke = new THREE.Mesh(sg, sm); smoke.name = 'curva-smoke'; smoke.frustumCulled = false; smoke.renderOrder = 2; smoke.visible = false; smoke.onBeforeRender = tick; grp.add(smoke);
+  // The shader moves each centre up to 5.5 m east, 14 m up and 1.5 m
+  // sideways. An 11 m billboard can reach 7.78 m along any world axis.
+  sg.boundingBox = new THREE.Box3().setFromBufferAttribute(sg.attributes.aC);
+  sg.boundingBox.min.sub(new THREE.Vector3(8, 7, 10));
+  sg.boundingBox.max.add(new THREE.Vector3(14, 22, 10));
+  sg.boundingSphere = sg.boundingBox.getBoundingSphere(new THREE.Sphere());
+  const smoke = new THREE.Mesh(sg, sm); smoke.name = 'curva-smoke'; smoke.renderOrder = 2; smoke.visible = false; smoke.onBeforeRender = tick; grp.add(smoke);
 
   // the chant balloons: points over the curva's seats, the upper tier mostly
   curvaState.seats = []; for (let j = 2; j < n - 2; j += 3) for (const f of [0.3, 0.7]) { const p = rowAt(5, 6)(K[j], f); curvaState.seats.push([p[0], p[1] + 2.2, p[2]]); }

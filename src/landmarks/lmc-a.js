@@ -7,6 +7,7 @@ import {
   balus, rail, statue, horse, palm, crenel, crag,
 } from './lmc-kit.js';
 import { FP } from './landmarks-city-data.js';
+import { pitchPaint } from '../stadium/pitch-paint.js';
 import { PITCH_Y } from '../stadium/stadium-ground.js';
 import { buildCrowdSteps } from '../stadium/stadium-crowd.js';
 import { buildCurva, planCurva } from '../stadium/curva-nord.js';
@@ -481,14 +482,7 @@ function* buildStadio() {
   defMat('stFence', 64, 64, [1, 1], (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#8f9498'; g.fillRect(0, 2, w, 3); g.fillRect(0, h - 5, w, 3); for (let x = 4; x < w; x += 8) g.fillRect(x, 0, 2, h); }, { alphaTest: 0.5, side: THREE.DoubleSide, noShadow: true });
   const PW = ob.w + 4, PH = ob.d + 4;
   defMat('stPitch', 1024, Math.round(1024 * PH / PW), [1, 1], (g, w, h) => {   // the track (red, requested) round the grass; lifted 0.8 m over the raised layer (street_raised sits about 0.35 m over the terrain mesh here)
-    const sx = w / PW, sy = h / PH, X = (m) => w / 2 + m * sx, Y = (m) => h / 2 + m * sy;
-    g.fillStyle = '#b4584a'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 3000, 2, 507, ['rgba(80,30,20,0.18)', 'rgba(230,150,120,0.15)']);
-    const gx0 = -57.5, gx1 = 57.5, gy0 = -37, gy1 = 37;
-    g.fillStyle = '#4a8a3c'; g.fillRect(X(gx0), Y(gy0), (gx1 - gx0) * sx, (gy1 - gy0) * sy);
-    for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(0,30,0,0.10)'; g.fillRect(X(-52.5 + i * 7), Y(-34), 7 * sx, 68 * sy); }
-    g.strokeStyle = '#eef2ea'; g.lineWidth = 3; g.strokeRect(X(-52.5), Y(-34), 105 * sx, 68 * sy);
-    g.beginPath(); g.moveTo(X(0), Y(-34)); g.lineTo(X(0), Y(34)); g.stroke(); g.beginPath(); g.arc(X(0), Y(0), 9.15 * sx, 0, 7); g.stroke();
-    for (const s of [-1, 1]) { g.strokeRect(s > 0 ? X(52.5 - 16.5) : X(-52.5), Y(-20.2), 16.5 * sx, 40.4 * sy); g.strokeRect(s > 0 ? X(52.5 - 5.5) : X(-52.5), Y(-9.2), 5.5 * sx, 18.4 * sy); }
+    pitchPaint(g, w, h, PW, PH, 105, 68, true);
   }, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -12 });   // no slope factor: seen edge-on from outside it pulled the pitch through the stands as a green line
   yield* pauseModel();
   // polar sampling of the two rings from the centre of the playing area
@@ -590,7 +584,7 @@ function* buildStadio() {
   yield* pauseModel();
   // pitch and track, draped on the ground
   const PL = 0.2;   // the pitch is drawn this high over the (lifted) ground: over the raised and green layers of the streets (0.15, 0.16, and their depth offsets), and the lapa stands on it like on a kerb (CURB 0.15)
-  const FS = [0, 0.25, 0.5, 0.7, 0.85, 0.9, 0.94, 0.97, 1], rows = [];   // from the centre out (the winding depends on it), finer near the ring where the platform ramps up over a few metres
+  const FS = [0, 0.85, 0.9, 0.94, 0.97, 1], rows = [];   // from the centre out (the winding depends on it), finer near the ring where the platform ramps up over a few metres
   for (const f of FS) { rows.push(I.map((p, k) => { const x = cx + (p[0] - cx) * f, z = cz + (p[1] - cz) * f; return [x, groundY(x, z) + PL, z]; })); }
   gridMesh('stPitch', rows, (i, j, p) => { const dx = p[0] - ob.cx, dz = p[2] - ob.cz; return [(dx * U[0] + dz * U[1]) / PW + 0.5, (dx * Vv[0] + dz * Vv[1]) / PH + 0.5]; }, { wrap: true, noao: true });
   // goals

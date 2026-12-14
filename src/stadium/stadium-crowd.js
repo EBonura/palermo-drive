@@ -57,13 +57,23 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
   mat.customProgramCacheKey = () => 'stadium-crowd';
   const mesh = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), v = new THREE.Vector3();
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-  const c = new THREE.Color();
+  // The shader can raise a fan by 0.15 local units during a jump.
+  // Include that movement in the bounds used by both visibility paths.
+  geo.computeBoundingBox();
+  geo.boundingBox.max.y += 0.15;
+  geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
+  const c = new THREE.Color(), bounds = new THREE.Box3(), point = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     if ((i & 255) === 0 && sliceOver()) yield;
     const [x, y, z, yaw, sz] = P[i]; q.setFromAxisAngle(e, yaw); s.set(W * sz, H * sz, 1); v.set(x, y - foot * sz, z);
+    bounds.expandByPoint(point.set(x - s.x / 2, v.y, z - s.x / 2));
+    bounds.expandByPoint(point.set(x + s.x / 2, v.y + s.y * 1.15, z + s.x / 2));
     mesh.setMatrixAt(i, M.compose(v, q, s)); fan.set(A[i], i * 4); const k = 0.82 + R() * 0.22; c.setRGB(k, k, k); mesh.setColorAt(i, c);
   }
-  mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = false; mesh.name = 'stadium-crowd'; mesh.castShadow = false; mesh.receiveShadow = false;
+  // Positions in the instance matrix are rounded to float32 metres.
+  mesh.boundingBox = bounds.expandByScalar(.002);
+  mesh.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+  mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = true; mesh.name = 'stadium-crowd'; mesh.castShadow = false; mesh.receiveShadow = false;
   mesh.onBeforeRender = () => { U.uTime.value = performance.now() / 1000; U.uHype.value = crowdState.hype; };
   img.src = URL_PNG;
   crowdState.seats = []; for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 240))) crowdState.seats.push([P[i][0], P[i][1] + 1.2, P[i][2]]);
