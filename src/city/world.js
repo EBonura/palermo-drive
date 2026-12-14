@@ -23,6 +23,7 @@ import { applyBounds, tileBounds } from '../render/tile-bounds.js';
 import { compactIds } from '../render/compact.js';
 import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weldSteps, compactCut, rememberTileMask } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
+import { foroMask, foroPath, onForoPath } from '../roads/foro-path.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
 import { surfaceSupport } from '../workers/probe.js';
 import { surfaceBits, paintLookups } from './surface-task.js';
@@ -1114,7 +1115,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const RK = 2, RW = T * RK;
   function* buildRaised(t) {
     const { asphalt, paving, raised, green, median, verge, sand } = t.data.streets;
-    const job = { st: { asphalt, paving, raised, green, median, verge, sand }, x0: t.i * T, z0: t.j * T, RK, RW };
+    const job = { st: { asphalt, paving, raised, green, median, verge, sand, foro: foroMask(t.i,t.j,T) }, x0: t.i * T, z0: t.j * T, RK, RW };
     let result;
     if (workPool.usesWorkers() && !Q.has('localmasks')) {
       yield surfaceSupport().then(support => {
@@ -1190,7 +1191,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const dv = dumpSurf(x, z); if (dv >= 0) return dv;   // the pad, the track and the pit of the landfill (src/events/discarica-ground.js)
     const hard = maskAt(x, z, 'hard');
     const i = Math.floor(x / T), j = Math.floor(z / T), t = tiles.get(nk(i, j));
-    if (t && t.gsegs && onGravel(t, x, z)) return 1;
+    if (t && t.gsegs && onGravel(t, x, z) && !onForoPath(x, z)) return 1;
     if (hard !== false || deck) return 0;
     // seams in the street polygons (a few tenths of a metre, along hairpins and tile borders) are not off-road: hard ground within a metre counts
     if (maskAt(x + 0.9, z, 'hard') === true || maskAt(x - 0.9, z, 'hard') === true || maskAt(x, z + 0.9, 'hard') === true || maskAt(x, z - 0.9, 'hard') === true) return 0;
@@ -1634,6 +1635,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     yield;
     const g = new THREE.Group(); t.stage = 'streetsHi';
     yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : l === 'raised' ? tintFn(t, 'a') : null });
+    yield* foroPath(g, t.i, t.j, T, groundFor(t));
     t.pvf = null;
     if (t.want < 2) { disposeObj(g); return; }
     yield* place(t, 'streetsHi', g);

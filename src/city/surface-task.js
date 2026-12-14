@@ -6,7 +6,7 @@ let rcv = null, rg = null;
 export function* surfaceBits({ st, x0, z0, RK, RW }) {
   const ext = poly => { let lo = 1e9, hi = -1e9; const r0 = poly[0]; for (let i = 1; i < r0.length; i += 2) { lo = Math.min(lo, r0[i]); hi = Math.max(hi, r0[i]); } return [lo, hi]; };
   const info = [];
-  for (const [layers, col] of [[['raised', 'median', 'green'], '#f00'], [['asphalt', 'paving', 'raised', 'median', 'verge'], '#0f0'], [['sand'], '#00f']])
+  for (const [layers, col] of [[['raised', 'median', 'green', 'foro'], '#f00'], [['asphalt', 'paving', 'raised', 'median', 'verge', 'foro'], '#0f0'], [['sand'], '#00f']])
     for (const l of layers) for (const poly of st[l] || []) { const [lo, hi] = ext(poly); info.push({ poly, col, lo: (lo - z0) * RK, hi: (hi - z0) * RK }); }
   if (!info.length) return { raised: null, hard: null, sandb: null };
   if (!rcv) { rcv = document.createElement('canvas'); rcv.width = RW; rcv.height = BAND; rg = rcv.getContext('2d', { willReadFrequently: true }); }

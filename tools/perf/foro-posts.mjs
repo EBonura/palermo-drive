@@ -1,5 +1,6 @@
 // tools/release/withbrowser.sh node tools/perf/foro-posts.mjs <local build> <output folder> [hour]
 // Matched shoreline views and a census of the live instancing buffers.
+import { surfaceSurvey } from './foro-surface.mjs';
 import { FIB } from '../../src/props/foro-paletti.js';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -11,7 +12,7 @@ const puppeteer = createRequire(new URL('../build/package.json',import.meta.url)
 const [root,out,hour='13'] = process.argv.slice(2);
 const plain=process.argv.includes('--plain');
 const separate=plain || process.argv.includes('--baseline');
-assert.ok(root && out && +hour>6.5 && +hour<20.5,'Expected build, screenshot directory and hour');
+assert.ok(root && out && +hour>=0 && +hour<24,'Expected build, screenshot directory and hour');
 await mkdir(out,{recursive:true});
 const {server,port} = await startServer(path.resolve(root),'');
 let browser;
@@ -27,7 +28,7 @@ try {
     let seed=42;
     Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   });
-  await p.goto('http://127.0.0.1:'+port+'/?'+(plain?'detail=off&':'')+'time='+Number(hour)+'&weather=clear&keepgeo&clean&help=0&play&fixres&debug&p2p=off&cloud=off&at=1048,-180,3.14');
+  await p.goto('http://127.0.0.1:'+port+'/?'+(plain?'detail=off&':'')+(process.argv.includes('--local')?'localmasks&':'')+'time='+Number(hour)+'&weather=clear&keepgeo&clean&help=0&play&fixres&debug&p2p=off&cloud=off&at=1048,-180,3.14');
   await p.waitForFunction(()=>window.game?.markets && !document.querySelector('#loading:not(.gone)'),{timeout:100000});
   await new Promise(resolve=>setTimeout(resolve,3200));
   for (const [id,...pose] of [
@@ -39,7 +40,7 @@ try {
       const y=game.groundY(x,z);
       game.filmCam=cam=>{
         cam.position.set(x+dx,y+h,z+dz);
-        cam.lookAt(x,y+(h>2?1.2:.48),z); cam.fov=f; cam.updateProjectionMatrix();
+        cam.lookAt(x,y+(h>2?1.2:.48),z); cam.near=.2; cam.fov=f; cam.updateProjectionMatrix();
       };
       const frames=[],calls=[],triangles=[];
       let prev;
@@ -58,6 +59,15 @@ try {
     },pose);
     console.log(id,sample);
     await p.screenshot({path:path.join(out,id+'.jpg'),quality:95});
+  }
+  if(process.argv.includes('--surface')){
+    const survey=await p.evaluate(surfaceSurvey,FIB);
+    console.log(survey);
+    assert.equal(survey.misses,0);
+    assert.equal(survey.parts,2);
+    assert.equal(survey.samples,2160);
+    assert.deepEqual(survey.below,[]);
+    assert.deepEqual(survey.offRoad,[]);
   }
   const expected={};
   for(let i=0;i<FIB.length;i+=2){

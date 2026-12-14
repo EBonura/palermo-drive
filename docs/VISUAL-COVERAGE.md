@@ -8,6 +8,23 @@ tools/release/withbrowser.sh node tools/perf/visual-inventory.mjs > /tmp/palermo
 
 The report enumerates every registered street model with its triangle counts, the building layer names, leaf UV bounds, source images and candidate procedural painters. It reads the real registries before loading a map. The painter scan is a discovery aid. It includes support code and cannot find every custom geometry builder. Follow each family into its placement, rendering, shader and distant representations. Do not count a file as improved just because it appeared in the report.
 
+## Citywide polish goal
+
+Cover the full playable map in addition to the asset families below. Track street-level, driving and elevated views. Make the neighbourhoods recognisable from the architecture, public space, vegetation and local materials. Preserve the existing driving and walking controls, the 3,000 triangle vehicle cap and the identity of the game. Check interactive props for clipping, collision, scale and changes of detail. Include loading, tile transitions, camera motion and sustained performance in the review. Keep the current test build stable and production untouched until requested.
+
+| Review area | Focus | Pending evidence |
+|---|---|---|
+| Historic centre, Kalsa and markets | Shopfronts, roofs, stone, signs, pedestrians and clutter | Moving day and night views, interaction checks |
+| Foro Italico, port and Sant’Erasmo | Promenade, waterfront, working port and sea | Flight and both driving directions |
+| Libertà, Politeama and stadium | Avenue shade, street furniture, apartment blocks | Traffic density, shadows and foliage transitions |
+| Mondello, Addaura and Sferracavallo | Lidos, villas, coastal rock and fishing villages | Beach views and shore approaches |
+| ZEN, Borgo Nuovo, CEP and Uditore | Postwar housing, retail and open space | Reference-matched street and skyline views |
+| Brancaccio, Sperone and southeast | Industrial façades, rail, warehouses, residential streets | Side roads and arterial drives |
+| Monte Pellegrino, Bellolampo, Monreale approaches | Hillside vegetation, cliffs, suburban transitions | Distant views, switchbacks and streaming |
+| Remaining playable districts and roads | Reconcile sampled views with actual tile and asset registries | Missing-location audit and follow-up tests |
+
+Aim for steady 60 FPS on mobile. Record median and tail latency, frames above 25 and 50 ms, calls and triangles in matched views. Separate desktop proxies and real device results. Identify regressions before advancing a build.
+
 ## Current ledger
 
 | Family | Evidence | Remaining work |
@@ -73,3 +90,17 @@ Local Chromium at 1152×648, noon light (13:00), 210 measured frames per pose. C
 Mac WebKit, 1688×780, 22-second drives. Final Via Maqueda run measured 59.87 FPS, p99 21 ms, 9 frames over 25 ms, max 53 ms, 2.89 ms render, 276 calls and 539k triangles. Foro toward Porta Felice measured 60.00 FPS, p99 20 ms, 1 frame over 25 ms, max 33 ms, 3.63 ms render, 466 calls and 919k triangles. A first run before the plant clearance measured 59.10/59.89 FPS, p99 31/20 ms. The previous build measured 60.12/60.07 FPS, p99 20/20 ms. Variation on Maqueda warrants more runs on a device. The tests establish fewer calls by the posts, but do not establish faster mobile frame times.
 
 The same probe with `13 --plain` verified the detail-off fallback, including 452 positions, 11 separate designs and the single-post collision.
+
+
+## Foro Italico cycle path
+
+The [Mare Verde project photos](https://divisare.com/projects/122131-italo-rota-marco-bruni-mare-verde) informed the green concrete and white resin detail. The arcs are an interpretation. Covers the roadside section only, stopping at road crossings and the narrow end near Porta Felice. The original horizontal cut at the bottom of the close shot came from the capture camera. Repeated both sides of the comparison with a 20 cm near plane. The underlying mix of verge, paving and grass showed up independently in the triangle survey.
+
+Two streamed meshes, 1,314 triangles combined and one shared 256² map. On a sloping test plane, 89,108 indexed bytes and four matching vertices at the joint. A sweep of 2,160 points checks the visible layer against streets and asphalt. Of 432 centre samples, 256 initially still had the gravel driving response. The finished concrete overrides gravel inside the three paved runs. All 432 now register hard and raised both at 13:00 and at 22:00 with the local mask fallback. All 452 posts retain the right colours and independent collisions.
+
+```sh
+tools/release/withbrowser.sh node tools/perf/foro-posts.mjs <build> /tmp/foro-day 13 --surface
+tools/release/withbrowser.sh node tools/perf/foro-posts.mjs <build> /tmp/foro-night 22 --surface --local
+```
+
+Chromium at 1152×648 held 60 FPS in the three daylight poses before and after. Median calls 352/379/210 before, 350/379/210 after. The route adds one draw per visible tile, within scene variation. WebKit on Mac measured 60.07/60.09 FPS, p99 20/19 ms, maximum 34/30 ms and 3/2 frames over 25 ms. Mean render 3.02/3.39 ms, 277/466 calls, 538k/919k triangles over Via Maqueda and Foro Italico respectively. These figures do not establish a mobile speedup.

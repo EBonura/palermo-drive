@@ -18,6 +18,8 @@ const { outputFiles } = buildSync({
   stdin:{contents:`
     export { marketModels } from './src/streetlife/market-models.js';
     export { MARKETS } from './src/streetlife/markets-data.js';
+    export { foroPath, foroMask, onForoPath } from './src/roads/foro-path.js';
+    export { FIB } from './src/props/foro-paletti.js';
     export { weldModel } from './src/core/core.js';
     export { PROP_MODELS } from './src/props/props.js';
     export { LAYERS } from './src/buildings/atlas-layers.js';
@@ -116,7 +118,33 @@ try {
       awnings:parts.aw.map(measure),
       tarp:measure(parts.tarp),crates:measure(parts.crates),bulbs:measure(parts.bulbs)
     };
-    return {props,layers,cards,market};
+    // Roadside route in reverse streaming order on a sloping test plane.
+    const path=[], group={add:m=>path.push(m)};
+    for(const [i,j] of [[2,-1],[2,0],[1,-1],[1,0],[0,0]]) {
+      census.foroMask(i,j,500);
+      for(const _ of census.foroPath(group,i,j,500,(x,z)=>x*.01+z*.02)) {}
+    }
+    if(path.length!==2 || path[0].material!==path[1].material)throw Error('Foro material or tile count');
+    const edges=path.map(({geometry:g})=>{
+      const {position:p,uv}=g.attributes, keys=new Set();
+      for(let i=0;i<p.count;i++){
+        const point=[p.getX(i),p.getY(i),p.getZ(i),uv.getX(i),uv.getY(i)];
+        if(!point.every(Number.isFinite))throw Error('Invalid Foro vertex');
+        keys.add(point.join(','));
+      }
+      return keys;
+    });
+    const joints=[...edges[0]].filter(x=>edges[1].has(x)).length;
+    if(joints!==4)throw Error('Foro joint vertices '+joints);
+    const f=census.FIB;
+    for(const k of [644,750]) {
+      const x=(f[k]+f[k+2])/2-1.2,z=(f[k+1]+f[k+3])/2+.8;
+      if(census.onForoPath(x,z))throw Error('Foro crossing obstructed');
+    }
+    if(!census.onForoPath(1072.7,-192.4) || census.onForoPath(1078,-192.4))
+      throw Error('Foro path mask');
+    const foro={tiles:path.map(m=>measure(m.geometry)),joints};
+    return {props,layers,cards,market,foro};
   });
   assert.equal(new Set(data.layers).size,data.layers.length);
   console.log(JSON.stringify({...data,images,painters},null,2));
