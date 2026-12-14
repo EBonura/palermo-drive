@@ -1927,9 +1927,12 @@ function makeIndex(buildings) {
 const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100, spr: 125 };   // (the 2D weeds are many and small: smaller cells, so the far ones are not drawn)
 // A roadside ficus can otherwise keep a 250 m grove at full detail.
 // Keep nearby crowns detailed and let viewBatches combine the smaller cells.
-CELL_OF.ficus = 62.5;
-MODELS.ficus.d1 = 80;
-MODELS.ficus.d2 = 180;
+// Opt in while comparing phone frame pacing against the existing groups.
+if (new URLSearchParams(location.search).get('ficus') === 'split') {
+  CELL_OF.ficus = 62.5;
+  MODELS.ficus.d1 = 80;
+  MODELS.ficus.d2 = 180;
+}
 // beyond this distance (m, to the cell's nearest instance) a mesh stops drawing into the shadow map (the shadow pass doubles what it draws). Parked cars at 60 m; [perf pass] so do the
 // things narrower than about a metre (their shadow is one to three texels of the 1024 map there, 0.31 m each, and the cell is still drawn), and the ones up to two metres at 80 m.
 const SHADOW_D = { panda: 60, punto: 60, smart: 60, van: 60,
