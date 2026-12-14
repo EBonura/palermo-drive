@@ -279,7 +279,8 @@ pub fn leave(handle: u16) -> Vec<u8> {
 }
 
 pub fn state_frame(from: u16, body: &[u8]) -> Vec<u8> {
-    let mut o = vec![4];
+    let mut o = Vec::with_capacity(3 + body.len());
+    o.push(4);
     o.extend_from_slice(&from.to_le_bytes());
     o.extend_from_slice(body);
     o

@@ -516,3 +516,11 @@ Delivery: the bots received 20.19 frames a second each over 19 bots, 384 a secon
 * A batching delay on a real network (the local delay is a loopback), packet loss and head of line blocking.
 * A relay of protocol 3 holding more than the 300 connections of `MAX_CONNS`, or running for hours.
 * Safari and Firefox.
+
+## December 14 follow-up on distant players
+
+The client uses the slower map cadence only after a v3 AUDIENCE notification. For the 600–1,200 m band it waits at least 2.55 s and beyond 1,200 m it waits 5.15 s, allowing for jitter around the relay's 5 s limit. After moving 60 m the normal rule takes over. A jump of 100 m also bypasses the distance delay for a player with no audience. The normal 95 ms minimum still applies. A nearer audience notification forces an update. When two players already track one another, an incoming position inside 600 m also wakes the distant sender without waiting for a membership change.
+
+To reproduce the request comparison, build the hubbench crowd binary at efd4c1a5 and at the current revision. Run each with `--ver 3 --rule shipped --drive 0.8 --secs 60`, varying `--seed` from 1 to 8, `--n` across 6, 24 and 96, and `--layout` across city, mix and tight. Compare the means of relay_events_ps and the per-run 95th percentile errors from stderr. For city, events fell by 15.5%, 1.9% and 0.8% respectively. For tight they were unchanged. In the six-player city case the distant map position error at that percentile grew by 0.72 m. The corresponding changes inside 400 m stayed below 0.01 m across the nine groups. These are simulated state events, excluding real-world jitter and other game messages.
+
+For the retained-player handoff test, use tools/online/appearance-range.mjs with a local v3 Worker and a --test-relay build. It moves a peer from 1,800 m to 80 m just after receiving an update and checks the next position arrives within one second.

@@ -595,13 +595,18 @@ impl Hub {
                 acts.push(Action::Persist(handle));
             }
         }
-        let mut frame = None;
         let radius = self.tune.radius;
+        let mut wake = Vec::new();
         let mut nearest: Option<f32> = None;
         for w in self.conns[&handle].watchers.clone() {
             let Some(r) = self.conns.get_mut(&w) else { continue };
             let Some((rx, rz)) = r.pos else { continue };
             let d = (rx - x).hypot(rz - z);
+            // A map dot can become a nearby car without either membership
+            // changing. Wake the other sender even if its next state is seconds away.
+            if d < 600.0 && matches!(r.aud_sent, 7 | 8) && r.watchers.contains(&handle) {
+                wake.push(w);
+            }
             nearest = Some(nearest.map_or(d, |n| n.min(d)));
             let mut wait = forward_interval_ms(d);
             let v3 = r.ver == VERSION_3;
@@ -622,13 +627,16 @@ impl Hub {
                 None => r.last_fwd.push((handle, now)),
             }
             self.stats.forwarded += 1;
-            self.deliver(w, handle, frame.get_or_insert_with(|| state_frame(handle, body)), body, now, acts);
+            self.deliver(w, handle, body, now, acts);
         }
         self.tell_audience(handle, nearest, acts);
+        for w in wake {
+            self.tell_audience(w, self.audience_of(w), acts);
+        }
     }
 
     /// One state for one receiver: straight out, or into the receiver's box when it is a v3 player holding enough players and the relay is busy.
-    fn deliver(&mut self, w: u16, from: u16, frame: &[u8], body: &[u8], now: u64, acts: &mut Vec<Action>) {
+    fn deliver(&mut self, w: u16, from: u16, body: &[u8], now: u64, acts: &mut Vec<Action>) {
         let bx = self.tune.batch_ms;
         let Some(r) = self.conns.get_mut(&w) else { return };
         let batching = r.ver == VERSION_3 && r.set.len() >= self.tune.batch_min_held && bx > 0;
@@ -636,7 +644,7 @@ impl Hub {
             if !r.box_t.is_empty() {
                 self.flush(w, now, acts); // the receiver dropped below the number that is batched: what waits goes first, so the order is kept
             }
-            acts.push(Action::Send(w, frame.to_vec()));
+            acts.push(Action::Send(w, state_frame(from, body)));
             return;
         }
         // The first state after a quiet spell, and any state while the relay is quiet, goes at once; only a state that comes within batch_ms of the last frame
@@ -646,12 +654,20 @@ impl Hub {
             self.stats.batches += 1;
             self.stats.batched_states += 1;
             self.stats.note_wait(0);
-            acts.push(Action::Send(w, frame.to_vec()));
+            acts.push(Action::Send(w, state_frame(from, body)));
             return;
         }
         if r.box_t.is_empty() {
+            // Build the final wire frame in-place. A singleton starts as a
+            // plain STATE. On its second entry add the count byte just once.
+            r.box_full.reserve(2 + 4 * 22);
+            r.box_full.push(4);
             self.pending.push(w);
             self.flush_at = self.flush_at.min(now.saturating_add(bx));
+        }
+        if r.box_t.len() == 1 {
+            r.box_full[0] = T_BATCH;
+            r.box_full.insert(1, 0);
         }
         r.box_full.extend_from_slice(&from.to_le_bytes());
         r.box_full.extend_from_slice(body);
@@ -674,10 +690,11 @@ impl Hub {
             self.stats.note_wait(now.saturating_sub(t));
         }
         r.last_flush = now;
-        let buf = std::mem::take(&mut r.box_full);
+        let mut buf = std::mem::take(&mut r.box_full);
+        if n > 1 { buf[1] = n as u8; }
         self.stats.batches += 1;
         self.stats.batched_states += n as u64;
-        acts.push(Action::Send(w, if n == 1 { [&[4u8][..], &buf].concat() } else { batch_frame(n, &buf) }));
+        acts.push(Action::Send(w, buf));
     }
 
     /// Flushes every receiver whose oldest waiting state is `batch_ms` old. Called after every event: this is the whole mechanism, there is no timer.
@@ -1675,6 +1692,19 @@ mod tests {
     }
 
     #[test]
+    fn approaching_a_retained_map_dot_wakes_it_before_its_next_state() {
+        let mut hub = Hub::new(1);
+        let a = spawn3(&mut hub, "a", 0.0, 0.0, 0);
+        let b = spawn3(&mut hub, "b", 1800.0, 0.0, 0);
+        let t = settle(&mut hub, &[(a, 0.0, 0.0), (b, 1800.0, 0.0)], 0);
+        assert_eq!(hub.conn(b).unwrap().aud_sent, 8);
+        let acts = hub.on_binary(a, &state(1780.0, 0.0), t + 100);
+        assert_eq!(of_type(&acts, b, T_AUDIENCE), vec![&audience_frame(1)]);
+        let acts = hub.on_binary(a, &state(1781.0, 0.0), t + 200);
+        assert!(of_type(&acts, b, T_AUDIENCE).is_empty());
+    }
+
+    #[test]
     fn audience_tells_a_sender_nobody_holds_it_then_who_arrives_and_how_far() {
         let mut hub = Hub::new(1);
         let a = join3(&mut hub, "a", 0, 0);
@@ -1748,11 +1778,11 @@ mod tests {
         hub.busy = true;
         for &w in &hs[..2] {
             hub.conns.get_mut(&w).unwrap().last_flush = t;
-            hub.deliver(w, hs[2], &frame, &frame[1..], t, &mut acts);
+            hub.deliver(w, hs[2], &frame[1..], t, &mut acts);
         }
         hub.flush(hs[0], t + 1, &mut acts);
         hub.flush_due(t + 1, &mut acts);
-        hub.deliver(hs[0], hs[2], &frame, &frame[1..], t + 2, &mut acts);
+        hub.deliver(hs[0], hs[2], &frame[1..], t + 2, &mut acts);
         assert_eq!(hub.pending, vec![hs[1], hs[0]]);
         hub.flush_due(t + BATCH_MS, &mut acts);
         assert_eq!(hub.pending, vec![hs[0]]);

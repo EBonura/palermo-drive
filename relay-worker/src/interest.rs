@@ -7,12 +7,23 @@
 /// A member that is still connected stays unless a non-member is at least `hyst` metres nearer than the farthest
 /// member. Empty slots are filled with the nearest non-members without any margin.
 pub fn select_set(current: &[u16], cands: &[(u16, f32)], k: usize, hyst: f32) -> Vec<u16> {
+    if k == 0 || cands.is_empty() { return Vec::new(); }
     let dist = |h: u16| cands.iter().find(|c| c.0 == h).map(|c| c.1);
     // keep current members that still exist, dropping the farthest if the set is somehow over k
     let mut set: Vec<(u16, f32)> = current.iter().filter_map(|&h| dist(h).map(|d| (h, d))).collect();
     set.sort_by(|a, b| a.1.total_cmp(&b.1));
     set.truncate(k);
-    let mut outside: Vec<(u16, f32)> = cands.iter().filter(|c| !set.iter().any(|m| m.0 == c.0)).copied().collect();
+    // With all slots occupied, the farthest member can only move closer as
+    // swaps proceed. Reject ineligible outsiders before searching and sorting.
+    let full = set.len() == k;
+    let far = set.last().map_or(0.0, |m| m.1);
+    let mut outside: Vec<_> = cands.iter()
+        .filter(|c| !full || far - c.1 >= hyst)
+        .filter(|c| !set.iter().any(|m| m.0 == c.0))
+        .copied().collect();
+    if full && outside.is_empty() {
+        return set.into_iter().map(|m| m.0).collect();
+    }
     outside.sort_by(|a, b| a.1.total_cmp(&b.1));
     let mut outside = outside.into_iter();
     while set.len() < k {

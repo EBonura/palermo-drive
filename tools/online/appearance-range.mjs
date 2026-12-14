@@ -15,7 +15,19 @@ try {
   const cosmetic = () => bot.tos.map(([, b]) => b[0]).filter(t => t === 26 || t === 27);
   await sleep(11500);
   assert.deepEqual(cosmetic(), []);
+  // Approach immediately after a parked update so the next keepalive
+  // cannot mask a missing AUDIENCE notification on a retained connection.
+  const handle = await a.page.evaluate(() => __p2p.relay().handle);
+  const prior = bot.states.get(handle)?.n || 0;
+  assert(await until(() => bot.states.get(handle)?.n > prior, 11500, 10));
+  const start = performance.now();
   bot.state({ x: x + 80, z });
+  const next = await until(() => {
+    const packet = bot.states.get(handle);
+    return packet?.at > start && packet;
+  }, 1000, 10);
+  assert(next, 'nearby driver still waiting for the map keepalive');
+  console.log('First fresh nearby state after', Math.round(next.at - start), 'ms');
   assert(await until(() => cosmetic().includes(26) && cosmetic().includes(27), 14000));
   assert.deepEqual(a.errs, []);
   console.log('No distant appearance messages. Driver and paint arrived on approach.');

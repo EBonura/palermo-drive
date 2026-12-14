@@ -158,13 +158,21 @@ export function createOnline(env) {
   // ---------- outgoing ----------
   // the parts of the car on the street go as their own frame, once the relay has said it takes them (CAPS): the info stays name only, which every relay and every game takes
   let partsAllowed = false, sentParts = null, partsAt = -1e9;
+  // Parts can change in place. Repack on garage changes or vehicle switches,
+  // and leave a pending change dirty until the relay cooldown and send succeed.
+  let partsDirty = true, partsType;
+  garage.onChange(() => { partsDirty = true; });
   const myParts = () => partCodes(car.type, VEHICLES.some(v => v.id === car.type) ? garage.partsOf(car.type) : null);   // the parts the car on the street wears
   const infoKey = () => myName + '|' + vehId() + '|' + livId();
   let sentInfoKey = '', infoAt = -1e9;
   function sendParts(now) {
-    if (!partsAllowed) return;
-    const codes = myParts(), key = codes.join(); if (key === sentParts || now - partsAt < INFO_GAP_MS) return;
-    if (tx(partsFrame(codes))) { sentParts = key; partsAt = now; }
+    if (!partsAllowed || (!partsDirty && sentParts !== null && partsType === car.type) || now - partsAt < INFO_GAP_MS) return;
+    const codes = myParts(), key = codes.join();
+    if (key !== sentParts) {
+      if (!tx(partsFrame(codes))) return;
+      sentParts = key; partsAt = now;
+    }
+    partsType = car.type; partsDirty = false;
   }
   function sendInfo(now) {   // the name, vehicle or livery changed: once, and not faster than the relay allows
     const key = infoKey(); if (key === sentInfoKey || now - infoAt < INFO_GAP_MS) return;
@@ -231,6 +239,14 @@ export function createOnline(env) {
     const age = now - last.t, band = d < 150 ? SEND_NEAR : d < 350 ? SEND_MID : d < 1200 ? SEND_FAR : SEND_AFAR;
     if (age < SEND_NEAR - 5) return false;
     if (forceState) return true;
+    // Only an explicit v3 audience can establish that everyone is distant.
+    // The relay forwards map dots every 5 s. Leave jitter room, update twice
+    // as often in the approach band and restore the normal pace after 60 m.
+    if (audience !== null && d >= 600) {
+      const moved2 = (car.x - last.x) ** 2 + (car.z - last.z) ** 2;
+      if (moved2 >= 100 ** 2) return true; // also publish a solo fast-travel jump
+      if (audience !== 0 && moved2 < 60 ** 2 && age < (d >= 1200 ? 5150 : 2550)) return false;
+    }
     if (age < band - 5) return false;
     const v = car.vf || 0, moving = Math.abs(v) > 0.2 || Math.abs(last.v) > 0.2;
     const nobody = audience === 0, keep = moving ? (nobody ? KEEP_MOVING_NOBODY : KEEP_MOVING) : (nobody ? KEEP_PARKED_NOBODY : audience === null ? 2000 : KEEP_PARKED);   // 2 s on a relay that does not tell us: the old rule
@@ -913,17 +929,19 @@ export function createOnline(env) {
   // The relay sends up to K players and a phone draws a dozen cars, so the players are ranked by distance: the nearest shownCap() may be cars (and are listened to: phrases, offers), a farther one is
   // a ring and a name on the maps, with its position kept up to date. A player beyond DRAW_R is a ring too, not a car, whatever its rank.
   function rank(now) {
-    const known = [], unknown = [];
-    for (const p of others.values()) (Number.isFinite(p.x) ? known : unknown).push(p);
-    const dist = p => Math.hypot(p.x - car.x, p.z - car.z), cap = shownCap();
-    known.sort((a, b) => dist(a) - (a.held ? 50 : 0) - (dist(b) - (b.held ? 50 : 0)));   // one already held has 50 m in hand, so two players at about the same distance do not swap places
+    const known = [], cap = shownCap();
+    for (const p of others.values()) {
+      if (!Number.isFinite(p.x)) { p.held = true; continue; } // no position yet, takes no slot
+      p.rankDistance = Math.hypot(p.x - car.x, p.z - car.z);
+      known.push(p);
+    }
+    known.sort((a, b) => a.rankDistance - (a.held ? 50 : 0) - (b.rankDistance - (b.held ? 50 : 0)));   // one already held has 50 m in hand, so two players at about the same distance do not swap places
     known.forEach((p, n) => {
       p.held = n < cap;
       if (!p.shown) return;
-      const d = dist(p), far = !p.held || (p.far ? d > DRAW_R : d > DRAW_OUT);
+      const d = p.rankDistance, far = !p.held || (p.far ? d > DRAW_R : d > DRAW_OUT);
       if (far !== p.far) { p.far = far; rm.setFar(rm.remotes.get(p.handle), far); ev(far ? 'far' : 'near', { handle: p.handle, m: Math.round(d) }); }
     });
-    for (const p of unknown) p.held = true;   // no position yet: it takes no slot, and the first state ranks it
   }
   // One line when the reason there is nobody appears or changes, one when online comes back after that; connecting says nothing. The sentence stays in the panel as long as it is true.
   let toldWhy = null;
