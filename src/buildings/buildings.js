@@ -150,22 +150,19 @@ export function* warmBuildings() { yield* sharedIter(); } // world.js: build the
 // =====================================================================================
 // Building generators can interleave across frames. Each active chunk
 // owns its scratch space until the finished mesh has copied every array.
-// Keep at most two sets per size from 1K to 16K vertices (3.27 MiB total).
-const freeGeometry = new Map();
-function takeGeometry(cap) {
-  const reuse = freeGeometry.get(cap)?.pop();
-  if (reuse) return reuse;
+// Append whole faces to fixed-size pages. Growing a downtown block used
+// to recopy the entire mesh, including all earlier balconies and roofs.
+// Keep at most 30 spare pages (3.17 MiB) between chunks.
+const freeGeometry = [];
+const PAGE_VERTICES = 2048;
+function takeGeometry() {
+  const cap = PAGE_VERTICES;
   // Triangles write three indices per three vertices, quads six per four.
-  return {
-    cap, P: new Float32Array(cap * 3), N: new Float32Array(cap * 3), C: new Float32Array(cap * 3),
+  return freeGeometry.pop() || {
+    first: 0, count: 0, ni: 0,
+    P: new Float32Array(cap * 3), N: new Float32Array(cap * 3), C: new Float32Array(cap * 3),
     U: new Float32Array(cap * 2), L: new Float32Array(cap), I: new Uint32Array(cap * 3 / 2),
   };
-}
-function releaseGeometry(buf) {
-  if (buf.cap > 16384) return;
-  let pool = freeGeometry.get(buf.cap);
-  if (!pool) freeGeometry.set(buf.cap, pool = []);
-  if (pool.length < 2) pool.push(buf);
 }
 // These corners live only for a synchronous q() call. Keep the source
 // precision for the winding test, then round once in the vertex buffer.
@@ -177,27 +174,25 @@ function corner(i, x, y, z, u, v, k) {
 }
 class GB {
   constructor() {
-    this.n = 0; this.ni = 0; this.cap = 0; this.buf = null;
+    this.n = 0; this.cap = 0; this.buf = null; this.pages = [];
+    this.closedIndices = 0;
   }
-  // Balcony dishes adjust the normals of their freshly written faces in clutter.js.
-  get N() { return this.buf.N; }
+  get ni() { return this.closedIndices + (this.buf ? this.buf.ni : 0); }
   grow() {
-    const old = this.buf, next = takeGeometry(this.cap * 2 || 1024);
-    if (old) {
-      next.P.set(old.P); next.N.set(old.N); next.C.set(old.C);
-      next.U.set(old.U); next.L.set(old.L); next.I.set(old.I);
-      releaseGeometry(old);
-    }
-    this.buf = next; this.cap = next.cap;
+    if (this.buf) this.closedIndices += this.buf.ni;
+    const page = takeGeometry();
+    page.first = this.n; page.count = 0; page.ni = 0;
+    this.pages.push(page);
+    this.buf = page; this.cap = this.n + PAGE_VERTICES;
   }
   v(p, nx, ny, nz, col, layerIdx) {
     const { P, N, C, U, L } = this.buf;
-    const i = this.n++, k = p[5];
+    const i = this.buf.count++, k = p[5];
     P[i * 3] = p[0]; P[i * 3 + 1] = p[1]; P[i * 3 + 2] = p[2];
     N[i * 3] = nx; N[i * 3 + 1] = ny; N[i * 3 + 2] = nz;
     C[i * 3] = col.r * k; C[i * 3 + 1] = col.g * k; C[i * 3 + 2] = col.b * k;
     U[i * 2] = p[3]; U[i * 2 + 1] = p[4]; L[i] = layerIdx;
-    return i;
+    return this.n++; // indices address the assembled mesh
   }
   // A wall strip can follow sloping ground and shade its corners independently.
   strip(x0, z0, x1, z1, yb0, yb1, yt0, yt1, u0, u1, v0, v1, k0, k1, k2, k3, nx, nz, layer, col) {
@@ -217,16 +212,18 @@ class GB {
     const ux = p2[0] - p0[0], uy = p2[1] - p0[1], uz = p2[2] - p0[2], vx = p1[0] - p0[0], vy = p1[1] - p0[1], vz = p1[2] - p0[2];
     const gx = uy * vz - uz * vy, gy = uz * vx - ux * vz, gz = ux * vy - uy * vx;
     const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx), d = this.v(p3, nx, ny, nz, col, layerIdx);
-    const I = this.buf.I; let j = this.ni;
+    const I = this.buf.I; let j = this.buf.ni;
     if (gx * nx + gy * ny + gz * nz >= 0) { I[j++] = a; I[j++] = c; I[j++] = b; I[j++] = a; I[j++] = d; I[j++] = c; }
     else { I[j++] = a; I[j++] = b; I[j++] = c; I[j++] = a; I[j++] = c; I[j++] = d; }
-    this.ni = j;
+    this.buf.ni = j;
   }
-  t(p0, p1, p2, nx, ny, nz, layerIdx, col) {   // one triangle facing (nx, ny, nz)
+  t(p0, p1, p2, nx, ny, nz, layerIdx, col, shade) {   // optional lighting normal independent of winding
     if (this.n + 3 > this.cap) this.grow();
     const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+    const front = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz >= 0;
+    if (shade) { nx = shade[0]; ny = shade[1]; nz = shade[2]; }
     const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx), I = this.buf.I;
-    if ((uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz >= 0) { I[this.ni++] = a; I[this.ni++] = b; I[this.ni++] = c; } else { I[this.ni++] = a; I[this.ni++] = c; I[this.ni++] = b; }
+    if (front) { I[this.buf.ni++] = a; I[this.buf.ni++] = b; I[this.buf.ni++] = c; } else { I[this.buf.ni++] = a; I[this.buf.ni++] = c; I[this.buf.ni++] = b; }
   }
   // triangle facing upwards
   tDown(p0, p1, p2, layerIdx, col) {   // like tUp, facing down (the underside of an archway volume)
@@ -237,7 +234,7 @@ class GB {
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     if (ny > 0) { [p1, p2] = [p2, p1]; nx = -nx; ny = -ny; nz = -nz; }
     const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx);
-    this.buf.I[this.ni++] = a; this.buf.I[this.ni++] = b; this.buf.I[this.ni++] = c;
+    this.buf.I[this.buf.ni++] = a; this.buf.I[this.buf.ni++] = b; this.buf.I[this.buf.ni++] = c;
   }
   tUp(p0, p1, p2, layerIdx, col) {
     if (this.n + 3 > this.cap) this.grow();
@@ -247,18 +244,35 @@ class GB {
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     if (ny < 0) { [p1, p2] = [p2, p1]; nx = -nx; ny = -ny; nz = -nz; }
     const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx);
-    this.buf.I[this.ni++] = a; this.buf.I[this.ni++] = b; this.buf.I[this.ni++] = c;
+    this.buf.I[this.buf.ni++] = a; this.buf.I[this.buf.ni++] = b; this.buf.I[this.buf.ni++] = c;
   }
-  mesh(mat) {
-    const g = new THREE.BufferGeometry(), n = this.n, buf = this.buf;
-    g.setAttribute('position', new THREE.BufferAttribute(buf.P.slice(0, n * 3), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(buf.N.slice(0, n * 3), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(buf.C.slice(0, n * 3), 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(buf.U.slice(0, n * 2), 2));
-    g.setAttribute('aLayer', new THREE.BufferAttribute(compactIds(buf.L.slice(0, n)), 1));
-    g.setIndex(new THREE.BufferAttribute(n <= 65536 ? new Uint16Array(buf.I.subarray(0, this.ni)) : buf.I.slice(0, this.ni), 1));
-    this.buf = null;
-    releaseGeometry(buf);
+  *mesh(mat) {
+    const g = new THREE.BufferGeometry(), n = this.n;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
+    const U = new Float32Array(n * 2), L = new Float32Array(n);
+    const I = n <= 65536 ? new Uint16Array(this.ni) : new Uint32Array(this.ni);
+    this.closedIndices = this.ni; this.buf = null;
+    let j = 0;
+    for (const page of this.pages) {
+      const { first, count, ni } = page;
+      P.set(count * 3 === page.P.length ? page.P : page.P.subarray(0, count * 3), first * 3);
+      N.set(count * 3 === page.N.length ? page.N : page.N.subarray(0, count * 3), first * 3);
+      C.set(count * 3 === page.C.length ? page.C : page.C.subarray(0, count * 3), first * 3);
+      U.set(count * 2 === page.U.length ? page.U : page.U.subarray(0, count * 2), first * 2);
+      L.set(count === page.L.length ? page.L : page.L.subarray(0, count), first);
+      I.set(ni === page.I.length ? page.I : page.I.subarray(0, ni), j);
+      j += ni;
+      if (freeGeometry.length < 30) freeGeometry.push(page);
+      // No mesh enters the scene until all its pages are assembled.
+      if (j < I.length && sliceOver()) yield;
+    }
+    this.pages.length = 0;
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    g.setAttribute('aLayer', new THREE.BufferAttribute(compactIds(L), 1));
+    g.setIndex(new THREE.BufferAttribute(I, 1));
     return new THREE.Mesh(g, mat);
   }
 }
@@ -1324,7 +1338,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     for (const c of MODE === 'all' ? chunks.values() : [...chunks.values(), ...dchunks.values()]) {   // (a detail chunk's meshes are marked, world.js fades them one by one)
       for (const [gb, mat, shadow] of [[c.m, matMain, true], [c.r, matRail, false]]) {
         if (!gb.n) continue;
-        const m = gb.mesh(mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); meshesOut.push(m);
+        const m = yield* gb.mesh(mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); meshesOut.push(m);
         tris += gb.ni / 3; nm++;
       }
       yield;
