@@ -14,7 +14,8 @@ import { SUCA_TAGS } from '../progress/suca-tags.js';   // (the SUCA wall tags a
 import { speciesFor, SP } from './species.js';
 import { carriageway, TRUNK_CLEAR } from './tree-road.js';   // the one rule: a trunk keeps its radius + 0.6 m off the drawn carriageway, neighbours' asphalt included
 import { treeGeo } from './treegeo.js';
-import { fadeStep, FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
+import { cellLevel, updateLevel, transitioning } from './cell-level.js';
+import { FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail } from './tree-detail.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
 import { treeCleared, TREE_CLEAR, weedCleared, inAny } from './tree-clear.js';
@@ -72,13 +73,9 @@ const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes
 const TAU = Math.PI * 2;
 const C = h => new THREE.Color(h);
 const LOD_D = 40;
-const LOD_FADE = 8;   // m: hysteresis of a level of a tree (once on it stays on this much past its edge), and LOD_RAMP s: the time a level takes to dither in
-const LOD_RAMP = 0.4;
-const FADE_HY = 6;   // m: a prop cell that is on screen stays on this much past its distance (it dithers in and out over LOD_RAMP: src/render/lodfade.js fadeStep)
 const NOFADE = typeof location !== 'undefined' && location.search.includes('nofade');
 const LOD_D2 = 140;
 const PLOD = signageParams.get('plod');   // ?plod=none: the props that are not drawn with the tree material keep one model; ?plod=nocars: the parked cars do (A/B in tools/bench)
-const LK = { d2: 1, small: 1 };   // the far tree models' distance factor and the small props' (1 on every device: one look for everyone since 4 Nov, the rungs that lowered them went 10 Dec)   // beyond this (m, to the cell's culling sphere, so every tree of the cell is at least this far) the very far versions take over
 const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 // ------------------------------------------------------------------ geometry builder
@@ -4352,26 +4349,7 @@ const PBUD_HURRY = 12;   // the build budget while the start transition is up (w
 const NEAR_PROPS = 150;  // m: a full tile this close to the focus holds the start transition (and any cover out of the title) until its props are built (src/city/world.js visiblePending)
 
 
-// The levels of a tree cell (full, lo, lo2: the meshes of u.sib) change by distance with a margin (LOD_FADE) so a camera that hovers on an edge does not flicker, and the one that comes in is
-// dithered in over LOD_RAMP seconds (its material is a clone with its own uLodA while it fades, src/props/tree-detail.js) while the one that goes out stays solid until it is done: a parked camera never sees
-// a half faded tree.
 let lodT = 0;
-function lodStep(im, u, d, R, dt) {
-  // [round 5] the distances of a level that is a boundary (l2 for the trees' very far one, l1 for the props, which each have their own) come in nearer on a lower performance level
-  const mx = u.l2 === 'maxd' || u.l1 === 'maxd' ? u.maxd * LK.d2 : u.maxd, mn = u.l2 === 'mind' || u.l1 === 'mind' ? u.mind * LK.d2 : u.mind;
-  const hy = u.want ? LOD_FADE : 0, w = d < mx + hy && !(d < mn - hy);   // (a prop level takes over where the one before leaves, by the nearest point of the cell: with the trees' test, which brings the far level in as soon as the far side of the cell is past the edge, a cell the size of a street drew both for a hundred metres)
-  u.want = w;
-  if (u.dith) { im.visible = fadeStep(im, w, dt, LOD_RAMP) !== 0; return; }   // the props' levels dither into each other (src/render/lodfade.js: the same fade the cells use); the trees' materials do their own (tree-detail.js)
-  let hold = false;
-  if (w) { if (u.a < 1) { u.a = Math.min(1, u.a + dt / LOD_RAMP); lodSet(im, u); } }
-  else { for (const s of u.sib) if (s !== im && s.userData.want && s.userData.a < 1) hold = true; if (!hold && u.a !== 0.001) { u.a = 0.001; if (u.base) { im.material.dispose(); im.material = u.base; u.base = null; } } }
-  im.visible = w || hold;
-}
-function lodSet(im, u) {
-  if (u.a >= 1) { if (u.base) { im.material.dispose(); im.material = u.base; u.base = null; } return; }
-  if (!u.base) { u.base = im.material; const c = u.base.clone(); c.onBeforeCompile = u.base.onBeforeCompile; c.customProgramCacheKey = u.base.customProgramCacheKey; c.userData = { lodA: { value: u.a } }; im.material = c; }
-  im.material.userData.lodA.value = u.a;
-}
 
 function markVehicle(mesh) {
   mesh.userData.viewVehicle = true;
@@ -4489,8 +4467,6 @@ export function buildProps(ctx) {
   const T = 500;
   let W = null, cull = [], reindex = false;
   let extra = [], nextExtra = [];
-  const transitioning = (im, u) => u.fs === 2 || u.fs === 3 ||
-    (u.sib && !u.dith && ((u.a > 0.001 && u.a < 1) || (im.visible && !u.want)));
   const jobs = new Map();       // tile key -> job
   const tileIdx = new Map();    // tile (i * 4096 + j) -> building index of a built tile
   const tkey = (i, j) => i * 4096 + j;
@@ -4558,7 +4534,7 @@ export function buildProps(ctx) {
       phys.add(res.colls, inst.meshOf);
       for (const g of res.sigs) { if (!g.coll) continue; const im = inst.meshOf[g.coll.model + '|' + g.coll.key]; if (im) lamps.add(im, g.coll.i, g.site, g.g, g.coll); }
       lamps.update();
-      for (const im of inst.meshes) { im.visible = false; extra.push(cull.length); cull.push(im); }
+      for (const im of inst.meshes) { im.visible = false; extra.push(cull.length); cull.push(cellLevel(im)); }
       scene.add(job.group);
       job.lamps = inst.meshes.some(im => im.userData.kind === 'lamp_pole' || im.userData.kind === 'lamp_wall' || im.userData.kind === 'candelabra' || im.userData.lampPts);
       tstats.built++; tstats.instances += inst.total; tstats.tris += inst.tris; tstats.lamps += job.lamps ? 1 : 0;
@@ -4604,7 +4580,7 @@ export function buildProps(ctx) {
     if (job.gen && job.gen.return) job.gen.return();
     if (job.phase === 3) {
       phys.remove(job.colls); tileIdx.delete(tkey(t.i, t.j));
-      const gone = new Set(job.inst.meshes); cull = cull.filter(im => !gone.has(im)); reindex = true;
+      const gone = new Set(job.inst.meshes); cull = cull.filter(row => !gone.has(row.mesh)); reindex = true;
       lamps.drop(gone);
     }
     scene.remove(job.group);
@@ -4640,7 +4616,7 @@ export function buildProps(ctx) {
     if (reindex) {
       extra.length = 0;
       for (let i = 0; i < cull.length; i++) {
-        const im = cull[i], u = im.userData;
+        const im = cull[i].mesh, u = im.userData;
         if (!u.seen || transitioning(im, u)) extra.push(i);
       }
       reindex = false;
@@ -4651,11 +4627,11 @@ export function buildProps(ctx) {
       const i = at < extra.length && extra[at] < regular ? extra[at] : regular;
       if (i === regular) regular += 4;
       if (at < extra.length && i === extra[at]) at++;
-      const im = cull[i];
-      const b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; const u = im.userData;
-      u.seen = true;
-      if (u.sib) lodStep(im, u, d, b.radius, dtl); else if (noFade) im.visible = d < u.maxd && !(d < u.mind); else im.visible = fadeStep(im, d < (u.sm ? u.maxd * LK.small : u.maxd) + (u.fs ? FADE_HY : 0) && !(d < u.mind), dtl, LOD_RAMP) !== 0; if (u.shadowd) im.castShadow = d < u.shadowd;
-      if (transitioning(im, u)) nextExtra.push(i);
+      const row = cull[i], b = row.mesh.boundingSphere;
+      const dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z;
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius;
+      if (d >= row.lo && d < row.hi) continue;
+      if (updateLevel(row, d, dtl, noFade)) nextExtra.push(i);
     }
     const previous = extra; extra = nextExtra; nextExtra = previous;
     phys.flush(cp); lamps.update();
