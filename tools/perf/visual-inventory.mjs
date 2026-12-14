@@ -75,6 +75,20 @@ try {
           const uv=mesh.attributes.uv;
           if (!uv || uv.count!==mesh.attributes.position.count || !uv.array.every(x=>x>=0&&x<=1))
             throw Error('Invalid furniture UV '+id);
+          // The former timetable cell now contains three separate inserts.
+          const region={phone:[392,392,104],postbox:[392,272,104],
+            busstop:[272,272,224],shelter:[272,272,224]}[id];
+          if(region) {
+            const [left,top,h]=region,corners=new Set();
+            for(let j=0;j<uv.count;j++){
+              const x=Math.round(uv.getX(j)*1024),y=Math.round((1-uv.getY(j))*768);
+              if(x<256||x>=512||y<256||y>=512) continue;
+              if((x!==left&&x!==left+104)||(y!==top&&y!==top+h))
+                throw Error('Wrong insert region '+id);
+              corners.add(x+','+y);
+            }
+            if(corners.size!==4)throw Error('Incomplete printed panel '+id);
+          }
         }
         if (m.mat !== 'tree') continue;
         const uv = g.attributes.uv;

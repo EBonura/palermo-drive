@@ -6,7 +6,7 @@ const WOOD=0, PAINT=1, STONE=2, CANVAS=3, DOOR=4, ROUTES=5, CRATE=6, CLAY=7;
 const LEAF=8, BLOOM=9, FRUIT=10, BASKET=15;
 const HEIGHT=768;
 const PLASTIC=24, CARRIER=25, PACKING=26, PAPER=27, QUILT=28, FABRIC=29, CHAR=30, LABEL=31;
-const inserts={packing:PACKING,paper:PAPER,crate:CRATE,leaf:LEAF,bloom:BLOOM,fruit:FRUIT,bus:11,meter:12,oranges:13,lemons:14,routes:ROUTES};
+const inserts={post:ROUTES,phone:ROUTES,packing:PACKING,paper:PAPER,crate:CRATE,leaf:LEAF,bloom:BLOOM,fruit:FRUIT,bus:11,meter:12,oranges:13,lemons:14,routes:ROUTES};
 const finishes = [
   [WOOD, 'kiosk dump_chair bench cafe_set cafe_set_b stall_table'],
   [PAINT, 'smk_totem dump_wreck bin_big bin_over bin_small cabinet shelter meter lamp_pole lamp_wall candelabra utility_pole bollard bollard_rw fontanella hydrant postbox phone busstop dump_fridge'],
@@ -102,7 +102,11 @@ function unwrap(name,g,finish) {
         if(name==='hedge' && left>-.51 && left<-.49) s=1-s;
         row=.5+(high-v(k)-h*.5)*density;
       }
-      if(tile>=PLASTIC){
+      if(tile===ROUTES){
+        const square=insert==='phone'||insert==='post';
+        uv.setXY(k,((square?392:272)+104*s)/1024,
+          1-((insert==='phone'?392:272)+(square?104:224)*row)/HEIGHT);
+      } else if(tile>=PLASTIC){
         let a=s,b=row;
         if(tile===QUILT){a=row;b=s;}
         // Follow the four corners of a rotated box or sheet, not its AABB.
@@ -135,7 +139,7 @@ export function furnitureMap() {
   ctx.fillStyle='#b9b9b9';ctx.fillRect(0,0,1,1);
   const map=new THREE.Texture(canvas);
   map.needsUpdate=true;
-  new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v4.webp'),image=>{
+  new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v5.webp'),image=>{
     map.image=image;map.needsUpdate=true;
   });
   sharedMap=map;

@@ -412,11 +412,21 @@ function parkedScooter(g) {
   ph.box(-.46,2.2,-.46,.46,2.32,.46,C('#bd3324'));
   ph.box(-.39,.05,-.45,.39,2.2,-.4,C('#607985'));
   ph.box(-.22,.94,-.41,.22,1.58,-.2,steel);
-  ph.box(-.17,1.1,-.21,-.09,1.53,-.16,iron);
-  ph.box(-.04,1.31,-.21,.17,1.47,-.19,C('#263635'));
+  ph.box(-.158,1.13,-.21,-.10,1.49,-.146,iron);
+  for(const y of [1.125,1.485])ph.box(-.18,y,-.215,-.08,y+.067,-.125,iron);
+  if(DETAIL_ON) ph.panel(-.06,1.15,.191,1.50,-.195,'phone');
+  else ph.box(-.04,1.31,-.21,.17,1.47,-.19,C('#263635'));
   def('phone',ph);
-  const pb = new MB(); pb.box(-0.2, 0.0, -0.2, 0.2, 0.9, 0.2, C('#b3262a'), 0.8, 1); pb.box(-0.23, 0.9, -0.23, 0.23, 1.15, 0.23, C('#b3262a'), 0.9, 1);
-  pb.box(-0.25, 1.0, 0.0, 0.25, 1.1, 0.24, C('#222'), 1, 1, false); def('postbox', pb);
+
+  // Two-slot red pillar box. The hood projects past the collection door.
+  const pb = new MB(), enamel=C('#bb2426');
+  pb.box(-.185,0,-.115,.185,.10,.115,iron,.7,1,false);
+  slab(pb,-.11,.10,-.072,.11,.78,.072,enamel);
+  pb.box(-.28,.78,-.16,.28,1.35,.16,enamel);
+  pb.frust(1.35,[-.30,-.18,.30,.18],1.40,[-.27,-.15,.27,.15],enamel);
+  if(DETAIL_ON)pb.panel(-.275,.79,.275,1.345,.164,'post');
+  else for(const x of [-.13,.13])pb.box(x-.11,1.1,.16,x+.11,1.16,.17,iron);
+  def('postbox',pb);
   const cb = new MB(); cb.box(-0.45, 0, -0.2, 0.45, 1.45, 0.2, C('#8d8f8e'), 0.8, 1); for (const x of [-.21,.21]) {
     cb.box(x-.202,.13,.2,x+.202,1.38,.216,C('#a8aaa7'));
     for (let i=0; i<4; i++) cb.box(x-.13,1+i*.063,.215,x+.13,1.021+i*.063,.235,C('#444743'),.6,1,false);
@@ -2563,8 +2573,15 @@ function* generate(S, BUD) {
       put('meter', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.3); continue;
     }
     if (k === 'hydrant') { const sp = snapOff(it.x, it.z); if (sp) put('hydrant', sp[0], gy(sp[0], sp[1]), sp[1]); continue; }
-    if (k === 'phone') { const sp = snapOff(it.x, it.z); if (sp) { const w = nearWall(sp[0], sp[1], 3); put('phone', sp[0], gy(sp[0], sp[1]), sp[1], w ? Math.atan2(w.nx, w.nz) : 0); } continue; }
-    if (k === 'postbox') { const sp = snapOff(it.x, it.z); if (sp) put('postbox', sp[0], gy(sp[0], sp[1]), sp[1], R(0, TAU)); continue; }
+    if (k === 'postbox' || k === 'phone') {
+      const sp=snapOff(it.x,it.z);
+      if (!sp) continue;
+      const [x,z]=sp, w=nearWall(x,z,3), r=w?null:nearRoad(x,z,14);
+      // Preserve the tile's random sequence. Both fronts must be accessible.
+      const fallback=k==='postbox'?R(0,TAU):0;
+      put(k,x,gy(x,z),z,w?Math.atan2(w.nx,w.nz):r?Math.atan2(r.px-x,r.pz-z):fallback);
+      continue;
+    }
     if (k === 'street_cabinet') { const sp = snapOff(it.x, it.z); if (sp) { const w = nearWall(sp[0], sp[1], 3); put('cabinet', sp[0], gy(sp[0], sp[1]), sp[1], w ? Math.atan2(w.nx, w.nz) : R(0, TAU)); } continue; }
     if (k === 'signal') continue;   // placed per approach before this loop
     if (k === 'busstop') {

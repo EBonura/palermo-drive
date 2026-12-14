@@ -62,7 +62,10 @@ for(let tile=0;tile<8;tile++){
     rect(25,108,65,10,'#f6f5eb');
     for(let x=30;x<86;x+=3)rect(x,110,rand()*2,6,'#131516');
   }
-  if(tile===5){ // shelter route diagram and timetable
+  if(tile===5){
+    // Two 1:2 bus boards use the left half. Preserve the 8px gutter
+    // between the timetable and the two square faces at the right.
+    svg+='<g transform="scale(.464286 1)">';
     rect(0,0,224,224,'#ecead9');rect(0,0,224,32,'#032563');rect(0,32,224,4,'#f48613');
     svg+='<text x="12" y="23" font-family="sans-serif" font-size="21" font-weight="bold" fill="white" transform="scale(1 .85)">PALERMO</text>';
     for(let i=0;i<3;i++){
@@ -72,6 +75,32 @@ for(let tile=0;tile<8;tile++){
       rect(x,133,55,7,c);
       for(let y=145;y<210;y+=6)for(let k=0;k<5;k++)rect(x+11*k,y,8,2,'#353631');
     }
+    svg+='</g>';
+    const label=(x,y,size,txt,ink='#ebe2c5')=>svg+='<text x="'+x+'" y="'+y+'" font-family="sans-serif" font-weight="bold" text-anchor="middle" font-size="'+size+'" fill="'+ink+'">'+txt+'</text>';
+    rect(116,-4,112,112,'#82070a');
+    rect(122,2,100,100,'#ae0809',5);
+    label(172,23,20,'POSTE');
+    for(const x of [125,174]){
+      rect(x,30,45,18,'#510405',2);
+      rect(x,32,45,12,'#050404');
+      rect(x,29,45,3,'#e63628');
+    }
+    label(147,57,6,'CITTÀ'); label(196,57,6,'ALTRE');
+    rect(129,65,52,29,'#4b0707');rect(132,67,46,24,'#c0b593');
+    for(let y=71;y<90;y+=4)rect(135,y,38-(y%3)*4,2,'#292122');
+    rect(194,75,12,12,'#797468',6);rect(199,78,2,7,'#111');
+    for(const x of [125,219])for(const y of [6,98])rect(x,y,2,2,'#d49084');
+    // Coin slot, keypad and change return on the public phone.
+    rect(116,116,112,112,'#585c55');
+    rect(123,122,98,100,'#101515',6);
+    rect(128,126,88,29,'#597355',2);
+    label(172,145,13,'€ 0.00','#071306');
+    for(let j=0;j<4;j++)for(let k=0;k<3;k++){
+      rect(130+k*18,160+j*15,15,12,'#a5a59e',2);
+      label(137+k*18,170+j*15,9,'123456789*0#'[3*j+k],'#101412');
+    }
+    rect(190,159,23,31,'#6e7269');rect(199,162,4,23,'#000');
+    rect(190,195,23,18,'#030404');rect(190,213,23,3,'#aaa8a0');
   }
   if(tile===6){
     for(let j=0;j<4;j++) for(let i=0;i<9;i++){
@@ -259,4 +288,4 @@ for (let tile=0;tile<8;tile++) {
   const input=await sharp(data,{raw:{width:128,height:64,channels:3}}).png().toBuffer();
   images.push({input,top:704,left:tile*128});
 }
-await sharp({create:{width:1024,height:768,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v4.webp');
+await sharp({create:{width:1024,height:768,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v5.webp');
