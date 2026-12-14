@@ -191,3 +191,17 @@ The 30-frame WebKit census at 13:00, camera 0, recorded the following average so
 All eight atlas cells now include printed or organic surface detail, including a fictional Magione concert flyer, a local paper, a sweet wrapper and a [Ballarò panelle](https://tour.palermo.it/it/palermo/cosa-vedere/dettagli/piazza-ballaro) paper. No additional sheets or draws. Cell indices take 96 bytes at the default density, down from 384. The 720-step Chromium fixture covers wind, vehicle wake, proximity, fight visibility and crossing a synthetic shore. It checks an exact checksum of the previous transforms and cell IDs, and the atlas boundary of every piece.
 
 Run `tools/release/withbrowser.sh node tools/tests/wind-litter.mjs /tmp/litter.png`.
+
+### Tree visibility at middle and far distances
+
+Individual crown visibility now covers trees with at least 90 triangles. Smaller plants and plane cards retain contiguous cell uploads. At 13:00, 6 positions × 8 headings × 2 heights passed the Chromium same-frame comparison against whole tree cells. Zero changed stable pixels. Two views excluded 816 and 850 pixels respectively that changed between repeated controls. The independent cylinder test passed at 64 headings.
+
+`tools/release/withbrowser.sh node tools/bench/instance-views.mjs <build> --trees`
+
+WebKit on the development Mac, 22 s per route at 13:00, camera 0, one pass per build. All six runs had a 19 ms p99 animation interval. Values below compare the old 200-triangle threshold to 90. Adjacent builds include other ongoing artwork, so treat the route figures as integration checks. They do not establish physical iPhone frame rates.
+
+| Route | Mean triangles | CPU p99 ms | FPS | RAF frames above 25 ms |
+|---|---:|---:|---:|---:|
+| Valdesi | 934208 → 847769 | 7 → 7 | 60 → 60 | 0 → 0 |
+| Foro Italico | 904492 → 895794 | 9 → 8 | 60 → 60 | 2 → 1 |
+| Tommaso Natale | 804823 → 775488 | 8 → 7 | 59.92 → 60 | 2 → 1 |

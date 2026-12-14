@@ -104,13 +104,13 @@ const crown = new THREE.BoxGeometry(2, 4, 6, 8, 8, 8);
 // Mid-distance models also benefit from per-instance rejection.
 const middle = source();
 middle.userData.viewTree = true;
-middle.geometry = new THREE.BoxGeometry(2, 4, 6, 5, 5, 5);
+middle.geometry = new THREE.BoxGeometry(2, 4, 6, 3, 3, 3);
 const midView = viewBatches(null, (box, off) => box[off] > 10);
 assert.ok(midView.add(middle));
 const midList = [];
 midView.flush(midList);
 assert.equal(midList[0].count, 1);
-assert.equal(midView.stats.skippedTris, 300);
+assert.equal(midView.stats.skippedTris, 108);
 const cell = source();
 cell.geometry = crown;
 cell.userData.viewTree = true;

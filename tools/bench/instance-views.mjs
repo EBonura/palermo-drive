@@ -1,4 +1,4 @@
-// tools/release/withbrowser.sh node tools/bench/instance-views.mjs dist-stg [--crowns|--depth|--fan]
+// tools/release/withbrowser.sh node tools/bench/instance-views.mjs dist-stg [--trees|--crowns|--depth|--fan]
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -7,9 +7,12 @@ const puppeteer = createRequire(new URL('../build/package.json', import.meta.url
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const { server, port } = await startServer(resolve(process.argv[2]), '');
 try {
-  const mode = process.argv.includes('--fan') ? 'fan' : process.argv.includes('--depth') ? 'depth' : process.argv.includes('--crowns') ? 'crowns' : 'whole';
+  const mode = process.argv.includes('--trees') ? 'trees' : process.argv.includes('--fan') ? 'fan' : process.argv.includes('--depth') ? 'depth' : process.argv.includes('--crowns') ? 'crowns' : 'whole';
   let saved = 0;
-  for (const at of ['1434,243.9,-2.61','17.5,0,0','-3033,-10177,-1.07','-2743,-1678,3','-830,-1830,0','-1660,-3267,0.4726','-504,632,0.5','988.8,-224.4,0']) {
+  const spots = mode==='trees'
+    ? ['-3178.2,-9188.7,-0.44269','-5746.8,-8104.7,1.7962','1434,243.9,-2.61','1092,-163,-2.61','932,-344,-2.61','-3033,-10177,-1.07']
+    : ['1434,243.9,-2.61','17.5,0,0','-3033,-10177,-1.07','-2743,-1678,3','-830,-1830,0','-1660,-3267,0.4726','-504,632,0.5','988.8,-224.4,0'];
+  for (const at of spots) {
     const page = await browser.newPage();
     await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await page.goto(`http://127.0.0.1:${port}/?play&debug&help=0&cloud=off&p2p=off&time=13&weather=clear&at=${at}`);
@@ -30,9 +33,15 @@ try {
       performance.now = () => now;
       const control = new Uint8Array(a.length);
       let changed = 0, max = 0, unstable = 0;
-      for (let angle = 0; angle < 8; angle++) {
+      for (let angle = 0; angle < (mode==='trees' ? 16 : 8); angle++) {
+        if (angle===8) {
+          camera.position.y+=22;
+          camera.rotation.x-=.26;
+          camera.updateMatrixWorld();
+        }
         camera.rotateY(Math.PI/4);
-        lean.wholeVehicles = lean.wholeTrees = whole;
+        lean.wholeVehicles = whole;
+        lean.wholeTrees = whole || mode==='trees';
         r.render(scene, camera);
         // Infinity disables only the cylinder rejection. Keep all the
         // same box tests, instance lists, material fades and sort order.
@@ -45,7 +54,8 @@ try {
           const old = pass !== 1;
           if (mode === 'fan') lean.draw.tree = !old; // compare with the per-ray scan
           lean.skipInstanceDepth = mode === 'depth' && old;
-          lean.wholeVehicles = lean.wholeTrees = old && whole;
+          lean.wholeVehicles = old && whole;
+          lean.wholeTrees = old && (whole || mode==='trees');
           for (const [radii, values] of bounds) {
             if (old) radii.fill(Infinity);
             else radii.set(values);
@@ -79,5 +89,5 @@ try {
     assert.ok(result.max <= 4 && result.unstable < 1000);
     await page.close();
   }
-  if (mode === 'depth' || mode === 'crowns') assert.ok(saved > 0);
+  if (mode === 'trees' || mode === 'depth' || mode === 'crowns') assert.ok(saved > 0);
 } finally { await browser.close(); server.close(); }
