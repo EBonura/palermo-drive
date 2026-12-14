@@ -6,9 +6,9 @@ import { inDayHours } from '../core/night-hours.js';
 const X = 776, Z = 156;
 // Two full circles still fit if the shared scripted crowd runs short.
 const circles = [
-  [0,1.65,1.98,.15,['nightgirl2','nightboy','metal_f','ragazzo','nightgirl3','metal_long','nightgirl','borsa']],
-  [-2.65,-2.7,1.78,.38,['ragazzo2','nightgirl','metal_vest','nightgirl2','signora','nightboy2','metal_f2']],
-  [2.85,-2.25,1.46,.57,['nightboy2','metal_long','nightgirl3','ragazzo2','metal_f']]
+  [0,1.65,1.98,.15,['nightgirl2','nightboy','metal_f','metal_bald','nightgirl3','metal_long','nightgirl','metal_f2']],
+  [-2.65,-2.7,1.78,.38,['metal_leather','nightgirl','metal_vest','nightgirl2','nightgirl3','nightboy2','metal_f2']],
+  [2.85,-2.25,1.46,.57,['nightboy2','metal_long','nightgirl3','metal_vest','metal_f']]
 ];
 
 function stationery() {
@@ -34,22 +34,38 @@ function stationery() {
   g.font='bold 48px sans-serif'; g.fillText('Newbookclub',353,93,282);
   g.fillStyle=gold; g.font='bold 34px sans-serif'; g.fillText('community lab®',353,140,275);
   g.fillStyle='#fff9e8'; g.font='italic 27px Georgia'; g.fillText('Scrivi insieme a noi',353,201,274);
-  // One open notebook and a loose ruled sheet, shared by all six readers.
+  // One open notebook, a ruled pad, a striped mat and a closed notebook.
+  // Keep all stationery and the original logo on one shared texture.
   for (const x of [0,256]) {
-    g.fillStyle = x ? '#a44337' : '#2d6b80'; g.fillRect(x,256,256,256);
-    g.fillStyle = '#fff9e8'; g.fillRect(x+9,265,238,238);
-    for (let row=0;row<11;row++) {
-      const y=290+18*row;
-      g.fillStyle='#a8c6c8';g.fillRect(x+14,y,228,2);
-      g.fillStyle='#39486b';
-      for (let i=0;i<24;i++) {
-        if (i%7===0 || (row%3===0 && i>16)) continue;
-        g.fillRect(x+18+i*9,y-5-(i*row%5),7,4);
+    const width=x?128:256;
+    g.fillStyle=x?'#923132':'#234557';g.fillRect(x,256,width,256);
+    g.fillStyle='#fff9e8';g.fillRect(x+7,263,width-14,242);
+    for (let row=0;row<12;row++) {
+      const y=286+18*row;
+      g.fillStyle='#a8c6c8';g.fillRect(x+10,y,width-20,2);
+      if(row>=10)continue;
+      g.strokeStyle='#35446c';g.lineWidth=1.7;
+      for(let page=x+15;page<x+width;page+=128) {
+        g.beginPath();g.moveTo(page,y-2);
+        const stop=page+95-(row%4===3?40:0);
+        for(let i=page;i<stop;i+=4) {
+          if((i+row)%7===0)g.moveTo(i+4,y-2);
+          else g.quadraticCurveTo(i+3,y-6-((i+row)%9),i+4,y-2);
+        }
+        g.stroke();
       }
     }
   }
-  g.fillStyle='#d7c6a9'; g.fillRect(124,265,8,238);
-  g.fillStyle='#bc453d'; g.fillRect(289,265,2,238);
+  g.fillStyle='#d7c6a9';g.fillRect(124,263,8,242);
+  g.fillStyle='#bc453d';g.fillRect(275,263,2,242);
+  g.fillStyle='#eee2c8';g.fillRect(384,256,128,128);
+  for(let n=0;n<16;n++) {
+    g.fillStyle=n%4?'#d3c1a3':'#74594d';
+    g.fillRect(384,256+n*8,128,2);g.fillRect(384+n*8,256,2,128);
+  }
+  g.fillStyle='#181a22';g.fillRect(384,384,128,128);
+  g.drawImage(canvas,12,25,204,204,410,412,76,76);
+  g.fillStyle=gold;g.fillRect(391,384,4,128);
   g.fillStyle='#fff';g.fillRect(0,0,5,5);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -57,29 +73,50 @@ function stationery() {
 }
 
 function build(scene,groundAt) {
-  const vertices=[],colors=[],uv=[],indices=[],pens=[];
-  function quad(a,b,c,d,color,rect) {
-    const i=vertices.length/3, tint=new THREE.Color(color);
+  // Keep the animated vertices contiguous. Seat-order indices still allow
+  // a partial draw if the city's scripted crowd pool is near capacity.
+  const penCount=circles.reduce((n,c)=>n+c[4].length,0)*8;
+  const vertices=new Array(penCount*3), colors=[],uv=[],indices=[],pens=[];
+  const tint=new THREE.Color();
+  function quad(a,b,c,d,color,rect,i=vertices.length/3) {
     const [l,t,r,bottom]=rect || [2,2,2,2];
-    vertices.push(...a,...b,...c,...d);
-    for(let j=0;j<4;j++)colors.push(tint.r,tint.g,tint.b);
-    uv.push(l/512,1-t/512,r/512,1-t/512,r/512,1-bottom/512,l/512,1-bottom/512);
+    tint.set(color);
+    for(const [j,p] of [a,b,c,d].entries()){
+      const v=i+j;
+      vertices[v*3]=p[0];vertices[v*3+1]=p[1];vertices[v*3+2]=p[2];
+      tint.toArray(colors,v*3);
+      uv[v*2]=(j===1||j===2?r:l)/512;
+      uv[v*2+1]=1-(j<2?t:bottom)/512;
+    }
     indices.push(i,i+1,i+2,i,i+2,i+3);
   }
   // The sign faces the lawn approach. Give its reverse a separate UV winding.
   const sx=X+2.6, sz=Z+2.9, sy=groundAt(sx,sz);
   const board=(u,h,v)=>[sx+.94*u-.34*v,sy+h,sz+.34*u+.94*v];
   for (const side of [-1,1]) {
-    const end=.73*side, face=.018*side;
+    const end=.73*side, face=.055*side;
     quad(board(-end,1.91,face),board(end,1.91,face),board(end,1.18,face),board(-end,1.18,face),'white',[1,1,511,255]);
-    quad(board(end*.74,1.97,0),board(end*.74+.07,1.97,0),board(end*.74+.07,0,0),board(end*.74,0,0),'#80502e');
+    const u=end*.74;
+    for (const s of [-1,1]){
+      const p=.043*s;
+      quad(board(u-.043,1.97,p),board(u+.043,1.97,p),board(u+.043,0,p),board(u-.043,0,p),'#995b36');
+      quad(board(u+p,1.97,-.043),board(u+p,1.97,.043),board(u+p,0,.043),board(u+p,0,-.043),'#623619');
+    }
+    quad(board(u-.043,1.97,-.043),board(u+.043,1.97,-.043),board(u+.043,1.97,.043),board(u-.043,1.97,.043),'#be8957');
+    quad(board(end,1.91,-.055),board(end,1.91,.055),board(end,1.18,.055),board(end,1.18,-.055),'#95653a');
   }
+  quad(board(-.73,1.91,-.055),board(.73,1.91,-.055),board(.73,1.91,.055),board(-.73,1.91,.055),'#dca96b');
   const seats=[];
   for (const [ox,oz,radius,offset,cast] of circles) {
     const cx=X+ox, cz=Z+oz;
-    for (let i=0;i<4;i++) {
-      const x=cx-.52+.33*i,z=cz+.18*Math.sin(3.7*i),y=groundAt(x,z)+.04;
-      quad([x-.14,y,z-.18],[x+.14,y,z-.13],[x+.1,y,z+.2],[x-.18,y,z+.15],'white',[258,258,510,510]);
+    // The raised lawn can sit a few cm above the sampled ground.
+    const mat=(u,v,h=.067)=>[cx+u,groundAt(cx+u,cz+v)+h,cz+v];
+    quad(mat(-.68,-.44),mat(.68,-.44),mat(.68,.44),mat(-.68,.44),
+      cast.length===8?'#d6977a':cast.length===7?'#78b1ae':'#dfbe62',[386,258,510,382]);
+    for(let i=-1;i<=1;i++){
+      const u=i*.42, v=.08*Math.cos(i*3);
+      quad(mat(u-.18,v-.2,.083),mat(u+.14,v-.16,.083),mat(u+.18,v+.2,.083),mat(u-.14,v+.16,.083),
+        'white',i===0?[386,386,510,510]:i>0?[258,258,382,510]:[2,258,254,510]);
     }
     cast.forEach((variant,i)=>{
       const theta = offset+i*2*Math.PI/cast.length;
@@ -87,14 +124,16 @@ function build(scene,groundAt) {
       const y=groundAt(x,z);
       // Local axes across the page and towards the centre of the circle.
       const point=(u,h,v)=>[x-dz*u-dx*v,y+h,z+dx*u-dz*v];
-      const paper=i%2?[258,258,510,510]:[2,258,254,510];
-      const w=i%2?.2:.29;
-      quad(point(-w,.57,.23),point(w,.57,.23),point(w,.43,.64),point(-w,.43,.64),'white',paper);
-      const start=vertices.length/3;
-      // Two crossed faces keep the pen legible from both sides.
-      for (const [du,dv] of [[.018,0],[0,.018]]) {
-        quad(point(-du,.514,.4-dv),point(du,.514,.4+dv),
-          point(.115+du,.71,.32+dv),point(.115-du,.71,.32-dv),i%2?'#253550':'#d45725');
+      if(i%2) quad(point(.18,.38,.54),point(-.18,.38,.54),point(-.18,.52,.14),point(.18,.52,.14),'white',[258,258,382,510]);
+      else {
+        quad(point(.27,.41,.54),point(0,.38,.54),point(0,.52,.14),point(.27,.55,.14),'white',[2,258,128,510]);
+        quad(point(0,.38,.54),point(-.27,.41,.54),point(-.27,.55,.14),point(0,.52,.14),'#eee5d2',[128,258,254,510]);
+      }
+      const start=pens.length*8;
+      // Two tapered faces keep each pencil legible from both sides.
+      for(const [du,dv,n] of [[.016,0,0],[0,.016,4]]) {
+        quad(point(-du*.42,.463,.33-dv*.42),point(du*.42,.463,.33+dv*.42),
+          point(.12+du,.65,.22+dv),point(.12-du,.65,.22-dv),i%2?'#253550':'#d45725',null,start+n);
       }
       pens.push({start,dx,dz});
       seats.push({variant,x,z,cx,cz,end:indices.length});
@@ -102,8 +141,8 @@ function build(scene,groundAt) {
   }
   const geo=new THREE.BufferGeometry();
   const pos=new THREE.Float32BufferAttribute(vertices,3).setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('position',pos); geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);
+  geo.setAttribute('position',pos); geo.setAttribute('uv',new THREE.Uint16BufferAttribute(uv.map(x=>Math.round(x*65535)),2,true));
+  geo.setAttribute('color',new THREE.Uint8BufferAttribute(colors.map(x=>Math.round(x*255)),3,true));geo.setIndex(indices);
   geo.computeBoundingSphere();geo.boundingSphere.radius+=.2;
   const mesh=new THREE.Mesh(geo,stationery());
   mesh.name='Newbookclub';mesh.visible=false;scene.add(mesh);
@@ -117,6 +156,8 @@ function build(scene,groundAt) {
         pos.array[j]=vertices[j]-dz*u;pos.array[j+1]=vertices[j+1]+h;pos.array[j+2]=vertices[j+2]+dx*u;
       }
     }
+    pos.clearUpdateRanges();
+    pos.addUpdateRange(0,count*8*3);
     pos.needsUpdate=true;
   }
   return {mesh,seats,write};

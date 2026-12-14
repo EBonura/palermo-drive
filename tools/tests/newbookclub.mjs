@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { VARIANTS } from '../../assets/peds/sprites.js';
 import { registerHooks } from 'node:module';
 
 const threeUrl = new URL('../build/node_modules/three/build/three.module.js', import.meta.url);
@@ -20,7 +21,9 @@ const game = {time: {hour: 13}}, car = {x:0,z:0}, scene = new THREE.Scene();
 const live = new Set();
 let serial = 0, capacity = 3;
 const pedestrians = {
-  spawnWriter() {
+  spawnWriter(variant) {
+    const options = VARIANTS.filter(v=>v.id===variant);
+    assert.ok(options.length && options.every(v=>v.sit),variant+' must have seated poses');
     if (live.size === capacity) return -1;
     live.add(++serial);
     return serial;
@@ -50,10 +53,21 @@ assert.equal(live.size,20);
 assert.equal(mesh.geometry.drawRange.count,mesh.geometry.index.count);
 const {position,uv} = mesh.geometry.attributes;
 assert.equal(uv.count,position.count);
-assert.ok(uv.array.every(x=>x>=0 && x<=1));
+for(let i=0;i<uv.count;i++) {
+  for(const n of [uv.getX(i),uv.getY(i)])assert.ok(n>=0 && n<=1);
+}
+assert.ok(mesh.geometry.index.count / 3 < 220);
+assert.ok(mesh.geometry.index.array.every(i=>i<position.count));
 const initial = position.array.slice();
 club.update(.1);
 assert.notDeepEqual(position.array,initial);
+assert.deepEqual(position.updateRanges,[{start:0,count:20*8*3}]);
+assert.deepEqual(position.array.slice(20*8*3),initial.slice(20*8*3));
+const writes=position.version;
+car.x+=25;
+club.update(.1);
+assert.equal(position.version,writes);
+car.x-=25;
 assert.ok(position.array.every(Number.isFinite));
 car.x += 66;
 club.update(.1);
