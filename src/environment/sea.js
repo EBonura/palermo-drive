@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { scratchFor, signedDistanceGen } from './shore-distance.js';
 import { WATER_HOLES } from '../city/port-yard.js';
 const SEA_VCOLOR4 = !THREE.ShaderChunk.color_pars_vertex.includes('vec3 vColor');
-import { pairs, rng } from '../core/core.js';
+import { pairs, rng, weld } from '../core/core.js';
 import { li, T } from '../core/lang.js';   // the game over card is written in the language shown, one at a time (src/core/lang.js)
 import { createWake } from './sea-wake.js';   // the wake of a lapa on floats (src/environment/sea-wake.js)
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';   // the clouds' shadows on the water
@@ -302,7 +302,8 @@ class Mesher {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('aTint', new THREE.Float32BufferAttribute(this.t, 1));
-    g.computeVertexNormals(); // non-indexed: flat faces
+    g.computeVertexNormals(); // flat faces before sharing identical corners
+    weld(g); // the per-instance colours below are independent of vertex order
     g.setAttribute('iCol1', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
     g.setAttribute('iCol2', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
     return g;
@@ -734,12 +735,20 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   let boatFrame = 0;
   // The gozzi and yachts further than BOAT_FAR_IN from the camera are written into the fleet's far mesh (fewer triangles, src/environment/sea.js gozzoFarGeometry), the others into the full one; a boat changes over at BOAT_FAR_OUT
   // coming back (100 m of hysteresis), and the lists are laid out again (the slots and the colour rows) only when a boat crosses. ?noboatlod keeps every boat full.
+  function uploadBoats(mesh) {
+    if (!mesh.count) return;
+    const attr = mesh.instanceMatrix;
+    // The whole live prefix is valid even after an offscreen reclassification.
+    attr.clearUpdateRanges();
+    if (mesh.count < attr.count) attr.addUpdateRange(0, mesh.count * 16);
+    attr.needsUpdate = true;
+  }
   function animateBoats(t, camera) {
     const cx = camera.position.x, cz = camera.position.z, reclass = (boatFrame & 15) === 0; boatFrame++;
     for (const f of fleets) {
       const { kind, arr, mesh, far } = f;
       const big = kind === 'ferry', amp = big ? 0.15 : kind === 'buoy' ? 1.6 : 1;
-      let all = false;
+      let all = false, nearDirty = false, farDirty = false;
       if (far && (reclass || f.slotted === undefined)) {
         let ch = f.slotted === undefined;
         for (let i = 0; i < arr.length; i++) { const b = arr[i], dx = b.x - cx, dz = b.z - cz, d2 = dx * dx + dz * dz, fr = b.far ? d2 > BOAT_FAR_OUT * BOAT_FAR_OUT : d2 > BOAT_FAR_IN * BOAT_FAR_IN; if (fr !== !!b.far) { b.far = fr; ch = true; } }
@@ -761,9 +770,12 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
         const yaw = b.yaw + (b.swing ? Math.sin(t * 0.07 * b.f + b.phase) * b.swing : 0);
         _e.set(pitch, yaw, roll); _q.setFromEuler(_e);
         _p.set(b.x, SEA_Y + heave + (kind === 'buoy' ? 0.2 : 0.05), b.z); _s.setScalar(b.scale);
-        (far && b.far ? far : mesh).setMatrixAt(far ? b.slot : i, _m.compose(_p, _q, _s));
+        _m.compose(_p, _q, _s);
+        if (far && b.far) { far.setMatrixAt(b.slot, _m); farDirty = true; }
+        else { mesh.setMatrixAt(far ? b.slot : i, _m); nearDirty = true; }
       }
-      mesh.instanceMatrix.needsUpdate = true; if (far) far.instanceMatrix.needsUpdate = true;
+      if (nearDirty) uploadBoats(mesh);
+      if (farDirty) uploadBoats(far);
     }
   }
 

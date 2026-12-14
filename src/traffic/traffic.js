@@ -11,6 +11,7 @@
 // ring) is broken by unjam(); a vehicle that has stood in one place too long is taken away once nobody sees it (cull). tools/perf/gridlock.mjs counts gridlocks.
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
 import * as THREE from 'three';
+import { shadowReach, trafficView } from './shadow-view.js';
 import { proj, freeCanvas } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parked } from '../props/props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
@@ -1250,7 +1251,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   // The pools' matrices, for the camera as it is placed now (src/main.js calls this after the camera moved, every frame). A vehicle that neither the camera nor the sun's shadow can show is
   // left out: the shadow is the vehicle's sphere swept along the light down to the ground (the longest it can reach: 80 m), tested against the same view. loose (a wobbling camera, src/streetlife/drunk.js) keeps all.
-  const dFr = new THREE.Frustum(), dFm = new THREE.Matrix4(), dInv = new THREE.Matrix4(), dSp = new THREE.Sphere(), dSw = new THREE.Sphere();
+  const dFr = new THREE.Frustum(), dFm = new THREE.Matrix4(), dInv = new THREE.Matrix4(), reach = new Float64Array(6);
   // A culled mesh can miss several draws. Extend its pending span until Three uploads it.
   function dirtySlot(attr, slot) {
     const size = attr.itemSize, start = slot * size, range = attr.updateRanges[0];
@@ -1269,10 +1270,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // just written, for the cars the camera sees within OCC_R. Nothing is kept for them: who is aboard is a hash of the vehicle's id. Not on the low tier.
     const occ = OCCUPANTS && cam && peds && peds.occupant ? peds : null, ocx = cam ? cam.position.x : 0, ocz = cam ? cam.position.z : 0;
     if (occ) occ.occupantsBegin(cam);
-    let lx = 0, ly = 0, lz = 0, sinE = 1;
+    let roadSweep = 80;
     if (cull) {
       cam.updateMatrixWorld(); dInv.copy(cam.matrixWorld).invert(); dFm.multiplyMatrices(cam.projectionMatrix, dInv); dFr.setFromProjectionMatrix(dFm);
-      lx = -sunDir.x; ly = -sunDir.y; lz = -sunDir.z; sinE = sunDir.y;   // the way the light travels
+      shadowReach(dFr.planes, sunDir, reach);
+      if (sunDir.y > 0.0625) roadSweep = Math.min(80, 4.5 / sunDir.y);
     }
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], c = Math.cos(v.h), s = Math.sin(v.h);
@@ -1280,14 +1282,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const ahead = v.fly ? 0 : v.v * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
       const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0);
       if (cull) {
-        const ty = v.ty, r = ty.drawRadius;   // the body, thrown about or not, lies inside this ball (the model stands up to about 4 m)
-        dSp.center.set(px, py + 2, pz); dSp.radius = r;
-        if (!dFr.intersectsSphere(dSp)) {
-          seen = false;
-          const T = sinE > 0.0625 ? Math.min(80, (v.fly ? 60 : 4.5) / sinE) : 80, h = T * 0.5;
-          dSw.center.set(px + lx * h, py + 2 + ly * h, pz + lz * h); dSw.radius = r + h;
-          if (!dFr.intersectsSphere(dSw)) continue;
-        }
+        const view = trafficView(dFr.planes, reach, px, py + 2, pz, v.ty.drawRadius,
+          v.fly ? (sunDir.y > 0.0625 ? Math.min(80, 60 / sunDir.y) : 80) : roadSweep);
+        if (!view) continue;
+        seen = view === 2;
       }
       const m = MESH[v.ty.model]; if (m.count >= CAP) continue;   // (a model's pool is full: the vehicle is not drawn rather than written past the buffers)
       const n = m.count++;
