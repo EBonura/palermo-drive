@@ -95,3 +95,25 @@ for(const id of ['carrozza','carrozzaTour','carretto']){
   assert.ok(triangles(distanceMesh(g,budgets[1]))<=budgets[1],id);
 }
 boards.dispose();
+
+// The light and camera passes use the same axis data at every distance.
+const {gaitPart}=await import('../../src/vehicles/horse-motion.js');
+for(const id of ['carrozza','carrozzaTour','carretto']){
+  const base=fleet[id], wheels=new Set();
+  for(const budget of budgets){
+    const g=distanceMesh(base,budget), tag=g.attributes.hitch;
+    assert.equal(tag.count,g.attributes.position.count);
+    assert.ok(tag.array.every(Number.isFinite));
+    const parts=new Set();
+    for(let i=0;i<tag.count;i++){
+      const part=tag.getX(i);
+      parts.add(part);
+      if(part===gaitPart.wheel){
+        assert.ok(tag.getY(i)>0);
+        wheels.add(tag.getY(i).toFixed(2)+','+tag.getZ(i).toFixed(2));
+      }
+    }
+    if(budget>=1600)for(const part of Object.values(gaitPart))assert.ok(parts.has(part),id+' missing part '+part);
+  }
+  assert.deepEqual(wheels,new Set(id==='carretto'?['0.72,-1.83']:['0.46,-0.92','0.66,-2.45']));
+}

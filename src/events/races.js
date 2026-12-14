@@ -1,3 +1,4 @@
+import { coachMaterials } from '../vehicles/horse-motion.js';
 import { VehicleRoot } from '../vehicles/detail.js';
 // Races of the free-roam events: one system for the sprint on Viale Regione Siciliana, the lap races at the University (Viale delle Scienze) and on
 // Viale dell'Olimpo, and the night "Corse clandestine" (horse and sulky, scooters escorting, a crowd). Tracks are racing lines baked from the road
@@ -123,19 +124,26 @@ export function createRaces(X) {
   }
 
   // ---- opponents
-  function carrozzaMesh() {
+  function carrozzaMesh(travel) {
     if (!models) { models = buildModels(); carMat = makeMaterial(); }
-    const m = new THREE.Mesh(models.carrozza, carMat); m.castShadow = !noShadow;
+    const {paint,depth}=coachMaterials(carMat,travel);
+    const m = new THREE.Mesh(models.carrozza, paint); m.customDepthMaterial=depth; m.castShadow = !noShadow;
     const root = new VehicleRoot(); root.add(m); root.track(m); return root;
   }
   function rigFor(spec, i, detached = false, tuning = null) {
     const [kind, liv] = spec.split(':');
     if (kind === 'carrozza') {
-      const m = carrozzaMesh(); scene.add(m);
+      const travel=new THREE.Vector2();
+      const m = carrozzaMesh(travel); scene.add(m);
       // its coachman: a sprite of the crowd seated on the box where the tourist carrozze have theirs (src/traffic/carrozze.js BOX), never a model
       const P = X.pedestrians, cid = P && P.spawnScripted && P.attachTo ? P.spawnScripted('cocchiere', m.position.x, m.position.z) : -1;
       if (cid >= 0) { P.setSize?.(cid, 0.84); P.attachTo(cid, o => { const h = m.rotation.y; o.x = m.position.x - Math.sin(h) * 1.05; o.z = m.position.z - Math.cos(h) * 1.05; o.y = m.position.y + 1.5; o.th = h; }, { seated: true }); }
-      return { kind, root: m, mesh: m, pose() {}, dispose() { scene.remove(m); if (cid >= 0) P.remove(cid); } };
+      return { kind, root: m, mesh: m,
+        pose({spin,speed}) { travel.set(spin*.5,Math.min(1,speed*.5)); },
+        dispose() {
+          m.children[0].material.dispose();
+          m.children[0].customDepthMaterial.dispose();
+          scene.remove(m); if (cid >= 0) P.remove(cid); } };
     }
     let look;
     if (kind === 'car') look = { type: 'tascia', livery: liv, parts: tuning || pick(TUNED) };
@@ -443,7 +451,7 @@ export function createRaces(X) {
       } else r.v = 0;
       const lat = r.lat + Math.sin(R.t * 0.5 + r.wob) * 0.5 * Math.min(1, r.v / 8), a = trk.at(r.s);
       const x = a.x - a.tz * lat, z = a.z + a.tx * lat; r.x = x; r.z = z; r.spin += r.v * dt / (r.rig.A ? (r.rig.A.wheelR || 0.3) : 0.5);
-      r.y = surfY(x, z, r.y); r.rig.root.position.set(x, r.y + (r.kind === 'carrozza' ? Math.abs(Math.sin(r.spin * 0.6)) * 0.07 * Math.min(1, r.v / 6) : 0), z); r.rig.root.rotation.y = Math.atan2(a.tx, a.tz);
+      r.y = surfY(x, z, r.y); r.rig.root.position.set(x, r.y, z); r.rig.root.rotation.y = Math.atan2(a.tx, a.tz);
       r.rig.pose({ pitch: 0, roll: 0, lean: 0, steer: 0, spin: r.spin, t: R.clock, speed: r.v });
     }
   }

@@ -1,3 +1,4 @@
+import { bindCoachPool, coachMaterials } from '../vehicles/horse-motion.js';
 import { streetFinish } from '../vehicles/street-finish.js';
 // Traffic: vehicles driving the OSM road graph. Owned by the traffic work.
 // createTraffic(env) with env = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D }.
@@ -303,6 +304,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     }
     return false;
   }
+  const coaches=coachMaterials(MAT);
   const CAP = MAXV + 16, MESH = {}, tiers = {}, pools = [];
   for (const name of Object.keys(MODELS)) {
     // The theft and remote-player paths still consume the original triangle
@@ -336,6 +338,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       far.userData.seats = m.userData.seats;
       far.userData.crew = m.userData.crew;
       scene.add(far); levels.push(far); pools.push(far);
+    }
+    if(source.attributes.hitch){
+      for(const pool of new Set(levels)) bindCoachPool(pool,coaches,CAP);
     }
   }
   const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
@@ -1091,6 +1096,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       v.v = v.ex = v.ez = v.rv = v.yaw = 0;
       v.stopT = Math.max(v.stopT, 0.35);
     } else {
+      if (ty === TYPES.carrozza || ty === TYPES.carretto) {
+        v.horseMetres = (v.horseMetres || 0) + (v.v - v.rv) * dt;
+      }
       v.x = x; v.z = z; v.h = heading;
     }
     collideAbandoned(v);
@@ -1313,7 +1321,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], c = Math.cos(v.h), s = Math.sin(v.h);
       let seen = true;   // false: only its shadow can show
-      const ahead = v.fly ? 0 : v.v * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
+      const ahead = v.fly ? 0 : (v.v - (v.horseMetres !== undefined ? v.rv : 0)) * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
       const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0);
       if (cull) {
         const view = trafficView(dFr.planes, reach, px, py + 2, pz, v.ty.drawRadius,
@@ -1335,6 +1343,14 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       A[o + 8] = s * cp; A[o + 9] = -sp; A[o + 10] = c * cp; A[o + 11] = 0;
       // the simulation steps 30 times a second: on a faster screen the vehicle is drawn where it has got to since the last step, or it would judder against the camera
       A[o + 12] = px; A[o + 13] = py; A[o + 14] = pz; A[o + 15] = 1;
+      const travel=m.userData.horseTravel;
+      if(travel){
+        const distance=(v.horseMetres||0)+ahead, weight=v.fly ? 0 : Math.min(1,Math.abs(v.v-v.rv)*2.5);
+        if(travel.getX(n)!==Math.fround(distance)||travel.getY(n)!==Math.fround(weight)){
+          travel.setXY(n,distance,weight);
+          dirtySlot(travel,n);
+        }
+      }
       const S = m.userData.seats;
       if (S && occ && seen) {
         const dx = px - ocx, dz = pz - ocz, d2 = dx * dx + dz * dz;

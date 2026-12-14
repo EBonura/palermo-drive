@@ -1,3 +1,4 @@
+import { gaitPart, markMotion, rigGeometry } from '../../src/vehicles/horse-motion.js';
 import { buildHorse } from '../../src/vehicles/horse.js';
 // Traffic vehicle models, built in code at PS2 level (a few hundred to <3000 triangles each).
 // Local frame: +z is forward, +y up, origin at the centre of the footprint on the ground,
@@ -329,6 +330,7 @@ function coach() {
 function midWheel(b, z, r, w, seg = 8) { b.cyl(0, r, z, r, w, TYRE, 0, seg); b.cyl(0, r, z, r * 0.55, w + 0.024, HUB, 0, 6); }
 // Open wooden wheel. Join continuous hoops without internal segment walls.
 function coachWheel(b,x,r,z,paint,hub,festa=false) {
+  const first=b.t.length;
   const n=festa?20:18, t=festa ? .05 : .033, inner=r*(festa ? .898 : .917), iron=col('#242025');
   const at=(dx,rad,i)=>[x+dx,r+rad*Math.cos(i*2*Math.PI/n),z+rad*Math.sin(i*2*Math.PI/n)];
   for(let i=0;i<n;i++){
@@ -344,6 +346,7 @@ function coachWheel(b,x,r,z,paint,hub,festa=false) {
   }
   b.cyl(x,r,z,festa ? .11 : .078,.173,hub,0,8);
   b.cyl(x+Math.sign(x)*.093,r,z,.052,.038,festa?paint:col('#e0b64a'),0,6);
+  markMotion(b,first,gaitPart.wheel,r,z);
 }
 
 // The traffic Vespa: feet on the floor and hands on the
@@ -598,7 +601,7 @@ const HORSE_DRAWN = { dust: 0, fade: 0, age: 0, grad: 0.08 };   // the surface k
 // quarters, traces back to the shafts, bridle with noseband and blinkers, all in black leather with a few brass fittings.
 function horse(b, z0) {
   const zf = z0 + 1.6, zm = z0 + 0.85, tack = col('#1d1612'), brass = col('#e0b64a');
-  horseBody(b, z0);
+  const harness=horseBody(b, z0);
   loft(b, [slice(zf - 0.16, 1.6, 0.2, 0.25), slice(zf - 0.04, 1.62, 0.19, 0.24)], tack, 0);                                                                       // collar
   loft(b, [slice(zm - .06,1.238,.327,.396), slice(zm + .04,1.238,.34,.406)], tack, 0);                                                                      // girth
   loft(b,[slice(zm-.22,1.534,.181,.078),slice(zm,1.55,.231,.087),slice(zm+.104,1.561,.194,.076)],tack,0,'ab');                                                                                                      // saddle pad
@@ -610,6 +613,7 @@ function horse(b, z0) {
   }
   loft(b, [slice(zf + 0.584, 1.87, 0.112, 0.125, 8), slice(zf + 0.646, 1.82, 0.106, 0.118, 8)], tack, 0);                                                               // noseband
   loft(b, [slice(zf + 0.3, 2.06, 0.1, 0.14, 6), slice(zf + 0.34, 2.05, 0.1, 0.14, 6)], tack, 0);                                                                 // headpiece behind the ears
+  markMotion(b,harness,gaitPart.upper,0,z0);
 }
 // Nobody is modelled on it: the coachman is a sprite of the crowd on the box (src/traffic/carrozze.js, src/events/races.js), like every person in every vehicle.
 // tour: the carrozza of the tourist loop (src/traffic/carrozze.js): the hood folded behind the seat so the passengers sit in the open, red plume, brass lamps
@@ -669,10 +673,12 @@ function carrozza(tour = false) {
     tube(b,[x,1.719,.56],[x,1.79,.56],.023,.104,6,brass,0,'ab');
   }
   if(tour) {
+    const plume=b.t.length;
     ball(b,0,2.23,4.44,.099,red);
     for(const k of [-1,0,1])feather(b,[0,2.284,4.445],.358,k*.268,-.42,.072,k?red:brass);
+    markMotion(b,plume,gaitPart.upper,0,2.55);
   }
-  const g = b.geometry(); g.translate(0, 0, -1.9); return g;
+  return rigGeometry(b,b.geometry().translate(0,0,-1.9),-1.9);
 }
 // ---------- the carretto siciliano (c6): a painted Sicilian cart with a decorated horse ----------
 // Big yellow wheels with twelve red spokes, a yellow box with its side boards, front and back painted in the decal (carrettoDecalGeometry, texture in assets/traffic/carretto-art.js),
@@ -734,13 +740,16 @@ function cascia(b, y0, wy, wz, red, yel, grn) {
 function horseBody(b,z0,festa=false) {
   const palette={coat:WHITE,hoof:col('#312926'),muzzle:col('#473630'),hair:col('#191413')};
   buildHorse((part,key,g)=>{
+    const first=b.t.length;
     const a=g.attributes.position.array,c=palette[key];
     for(const i of g.index.array){
       b.p.push(a[i*3],a[i*3+1],a[i*3+2]+z0);
       b.c.push(c.r,c.g,c.b);b.t.push(key==='coat'?1:0);b.s.push(b.kind);
     }
+    markMotion(b,first,gaitPart[part] ?? gaitPart.upper,0,z0);
     g.dispose();
   });
+  const harness=b.t.length;
   const strap=col('#382319'), gold=col('#e0b64a');
   for(const s of [-1,1]){
     tube(b,[s*.128,2.12,z0+1.916],[s*.098,1.785,z0+2.234],.016,.016,4,strap);
@@ -750,11 +759,12 @@ function horseBody(b,z0,festa=false) {
     tube(b,hand,[s*.206,festa?1.305:1.49,z0-1.443],.011,.011,4,strap);
     pom(b,s*.099,1.783,z0+2.229,.026,gold);
   }
+  return harness;
 }
 function festaHorse(b, z0) {
   const zf = z0 + 1.6, zm = z0 + 0.85;
   const red = col('#c0262c'), yel = col('#eab81c'), grn = col('#2c7a45'), blu = col('#274f94'), wht = col('#f3efe2'), blk = col('#17171a'), brass = col('#e0b64a');
-  horseBody(b, z0);
+  const harness=horseBody(b, z0);
   // the bardatura
   loft(b, [slice(zf - 0.16, 1.6, 0.2, 0.25), slice(zf - 0.04, 1.62, 0.19, 0.24)], red, 0);                                                                       // collar
   for (const sx of [1, -1]) pom(b, sx * 0.21, 1.42, zf - 0.08, 0.06, brass);                                                                                      // bells
@@ -792,6 +802,7 @@ function festaHorse(b, z0) {
     for(let i=0;i<6;i++)pom(b,sx*.354,hem[i]-.042,p(i,0)[2],.064,[red,grn,blu,yel][i%4]);
 
   }
+  markMotion(b,harness,gaitPart.upper,0,z0);
 }
 function carretto() {
   const b = new MB(HORSE_DRAWN), yel = col('#eab81c'), red = col('#c0261c'), blue = col('#274f94'), grn = col('#2c7a45'), blk = col('#17171a'), wood = col('#7a4a26');
@@ -826,7 +837,7 @@ function carretto() {
   b.box(-0.5, 0.5, y0 + 0.2, y0 + 0.26, z1 - 0.5, z1 - 0.1, wood);                                                                                      // the carrettiere's plank
   b.box(-0.5, 0.5, y0 + 0.26, y0 + 0.56, z1 - 0.1, z1 - 0.05, wood);
   b.box(-0.2, 0.2, y0 + 0.02, y0 + 0.5, z0 + 0.35, z0 + 0.7, col('#b9892b')); b.box(-0.18, 0.18, y0 + 0.5, y0 + 0.62, z0 + 0.38, z0 + 0.66, col('#8a1f1a'));   // crates and a sack on the floor
-  const g = b.geometry(); g.translate(0, 0, CT.SH); return g;
+  return rigGeometry(b,b.geometry().translate(0,0,CT.SH),CT.SH);
 }
 // Where the painted boards go: the two sides, the dashboard facing the horse and the back board. uv rects (u0, v0, u1, v1) of the 512 x 256 texture, v up.
 export const CARRETTO_UV = { side: [0, 0.5, 1, 1], front: [0, 0, 0.5, 0.5], back: [0.5, 0, 1, 0.5] };

@@ -101,6 +101,13 @@ if (m === 'mix') {
   const mesh = new THREE.InstancedMesh(geo, makeMaterial(), N);
   for (let i = 0; i < N; i++) { mesh.setMatrixAt(i, new THREE.Matrix4().makeRotationY((+q.get('yaw') || 0) * Math.PI / 180).setPosition((i - (N - 1) / 2) * 2.3, 0, 0)); mesh.setColorAt(i, new THREE.Color('#' + cols[i % cols.length])); }
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root = mesh;
+  // ?stride=metres gives a repeatable pose for street and shadow checks.
+  if(geo.attributes.hitch && q.has('stride')){
+    const {coachMaterials,bindCoachPool}=await import('../src/vehicles/horse-motion.js');
+    bindCoachPool(mesh,coachMaterials(mesh.material),N);
+    const attr=mesh.userData.horseTravel;
+    for(let i=0;i<N;i++)attr.setXY(i,+q.get('stride')||0,1);
+  }
   if(m==='carretto'){
     const {makeCarrettoDecal}=await import('../assets/traffic/carretto-art.js');
     const boards=makeCarrettoDecal(mesh,N);
@@ -139,6 +146,13 @@ views.forEach((v, i) => {
   cam.position.copy(c).addScaledVector(d, R / Math.tan(12 * Math.PI / 180) * (v === 'side' ? 0.86 : 0.98)); cam.lookAt(c);
   renderer.setViewport(i * VW, 0, VW, VH); renderer.setScissor(i * VW, 0, VW, VH);
   cam.updateMatrixWorld(); window.__people?.(cam);
+  if(root.userData.horseTravel && views.length===1){
+    window.previewStride=(metres,weight=1)=>{
+      const a=root.userData.horseTravel;
+      a.setXY(0,metres,weight);a.needsUpdate=true;
+      renderer.render(scene,cam);
+    };
+  }
   renderer.shadowMap.enabled = false; scene.remove(ground); renderer.info.reset();
   const t0 = performance.now(); renderer.render(scene, cam); if (!i) { const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); firstMs = Math.round(performance.now() - t0); }   // the vehicle alone: its own draw calls and triangles (firstMs: with its programs compiled and linked)
   calls = renderer.info.render.calls; tris = renderer.info.render.triangles;
