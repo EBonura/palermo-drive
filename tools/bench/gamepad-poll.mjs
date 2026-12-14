@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const require = createRequire(new URL('../build/package.json', import.meta.url));
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const bundle = await require('esbuild').build({
-  entryPoints: [root + 'src/ui/gamepad.js'], globalName: 'controls', bundle: true,
+  stdin: { contents: "export * from './src/ui/gamepad.js'; export {createAnswer} from './src/ui/answer.js';", resolveDir: root }, globalName: 'controls', bundle: true,
   define: { 'import.meta.url': JSON.stringify('http://localhost/src/core/asset-url.js') },
   nodePaths: [root + 'tools/build/node_modules'], write: false
 });
@@ -19,7 +19,8 @@ try {
     window.requestAnimationFrame = fn => { next = fn; };
     navigator.getGamepads = () => { polls++; return slots; };
     for (const type of ['keydown', 'keyup']) addEventListener(type, e => events.push(type + ' ' + e.code));
-    controls.setupGamepad({ game: { state: 'play' }, car });
+    const game = { state:'play' };
+    controls.setupGamepad({ game, car, useOwnVehicle: () => events.push('keydown Vehicle'), stealNearbyCar: () => events.push('keydown Steal') });
     const step = () => next(time += 1000 / 120);
     for (let i = 0; i < 120; i++) step();
     const empty = polls;
@@ -52,6 +53,51 @@ try {
     ps.axes[1] = -0.8;
     step();
     const walking = car.footFwd;
+    const frames = (n=16) => { while(n--) step(); };
+    const button = (i, down) => { ps.buttons[i].pressed = down; frames(); };
+    const press = i => { button(i, true); button(i, false); };
+    const keys = () => events.slice(offset).filter(e=>e.startsWith('keydown')).map(e=>e.slice(8));
+    let offset = events.length;
+    const prompt = controls.createAnswer({ T: s=>s });
+    prompt.show({ yes:'yes', no:'no' });
+    press(5); // RB uses the vehicle without touching the prompt.
+    press(13); // Decline without also drinking.
+    prompt.hide();
+    prompt.show({ yes:'yes', no:'no' });
+    button(2,true); prompt.hide(); frames(); button(2,false);
+    const answer = keys();
+    offset = events.length;
+    const join = document.createElement('div');
+    join.id = 'pd-join'; join.className = 'on near'; join.innerHTML = '<button>Join</button>';
+    document.body.append(join);
+    let joined = 0;
+    join.firstChild.onclick = () => { joined++; join.remove(); };
+    press(2);
+    const onJoin = keys();
+    offset = events.length;
+    const preview = document.createElement('div');
+    preview.className = 'mpx list auto-list'; document.body.append(preview);
+    frames(); press(2); press(6); press(11);
+    const street = keys(), stillWalking = car.footFwd;
+    preview.remove(); offset = events.length;
+    game.inSfida = () => true;
+    press(2); press(1); button(0,true); game.inSfida = () => false;
+    frames(); button(0,false);
+    const combat = keys().filter(k=>k!=='KeyW');
+    offset = events.length;
+    press(0); press(1); press(4); press(5);
+    const foot = keys();
+    offset = events.length;
+    button(4,true);
+    car.onFoot = false; car.wings = true; ps.axes[1] = 0;
+    frames(); button(4,false);
+    const steal = keys();
+    offset = events.length;
+    button(4,true); frames(); button(4,false);
+    press(5);
+    car.wings = false; press(4);
+    const driving = keys();
+    car.onFoot = true;
     slots = [];
     connect('gamepaddisconnected');
     step();
@@ -59,8 +105,17 @@ try {
     slots = [xbox];
     xbox.buttons[7].pressed = true;
     for (let i = 0; i < 15; i++) step();
-    return { empty, gas, active, writes, family, events, walking, stopped };
+    return { empty, gas, active, writes, family, events, walking, stopped, answer, joined, onJoin, street, stillWalking, combat, foot, steal, driving };
   });
+  assert.deepEqual(result.answer, ['Vehicle','KeyE','KeyQ']);
+  assert.equal(result.joined, 1);
+  assert.deepEqual(result.onJoin, []);
+  assert.deepEqual(result.street, ['KeyF', 'KeyU']);
+  assert.equal(result.stillWalking, 0.8);
+  assert.deepEqual(result.combat, []);
+  assert.deepEqual(result.foot, ['Space','KeyR','Steal','Vehicle']);
+  assert.deepEqual(result.steal, ['Steal']);
+  assert.deepEqual(result.driving, ['KeyF','Vehicle']);
   assert.ok(result.empty >= 9 && result.empty <= 11);
   assert.equal(result.active, 121);
   assert.equal(result.writes, 0);

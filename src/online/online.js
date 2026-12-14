@@ -606,11 +606,11 @@ export function createOnline(env) {
     if (wheel.isOpen || p.fight) return false;   // the talk wheel is open (the list opening closed it under the player's fingers); or they are in a Sciarra of their own, where the card that asks to lend a hand has the corner and the list covered it
     p.listAuto = now; if (bumped) { p.listBump = now; sfHot.set(h, now + AUTO_LIST_MS); }
     const was = listOpen; if (!was) toggleList();
-    if (listOpen && (!was || listOutT)) { listOutStop(); listOutT = setTimeout(() => { listOutT = 0; closeList(); }, AUTO_LIST_MS); }   // (a list the player opened themselves is left open)
+    if (listOpen && (!was || listOutT)) { listOutStop(); panel.root.classList.add('auto-list'); listOutT = setTimeout(() => { listOutT = 0; closeList(); }, AUTO_LIST_MS); }   // (a list the player opened themselves is left open)
     if (was && bumped) panel.setList(listView(now));
     return true;
   }
-  const listOutStop = () => { clearTimeout(listOutT); listOutT = 0; };
+  const listOutStop = () => { panel.root.classList.remove('auto-list'); clearTimeout(listOutT); listOutT = 0; };
   addEventListener('pointerdown', e => {
     if (!listOpen) return;
     if (panel.root.contains(e.target)) { listOutStop(); return; }
@@ -622,6 +622,22 @@ export function createOnline(env) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const typing = e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable);
     if (typing || nameCard) return;
+    // A proximity preview never steals steering. U / R3 takes control of
+    // that list, or toggles the full roster when no preview is showing.
+    if (e.code === 'KeyU' && game.state === 'play' && !env.sfida?.active() && !wheel.isOpen && panel.root.classList.contains('on')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (panel.root.classList.contains('auto-list')) listOutStop();
+      else toggleList();
+      return;
+    }
+    if (listOpen && !panel.root.classList.contains('auto-list') && /^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Enter|NumpadEnter)$/.test(e.code)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const items = [...panel.root.querySelectorAll('.mpx-go:not(:disabled)')].filter(b => b.offsetParent);
+      const index = items.indexOf(document.activeElement);
+      if (e.code.endsWith('Enter') && index >= 0) items[index].click();
+      else items[index < 0 ? 0 : Math.max(0, Math.min(items.length - 1, index + (/Up|Left/.test(e.code) ? -1 : 1)))]?.focus();
+      return;
+    }
     if (listOpen && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeList(); return; }
     if (card && (e.code === 'KeyY' || e.code === 'KeyN')) { e.preventDefault(); e.stopImmediatePropagation(); answer(e.code === 'KeyY'); return; }   // N is the radio's key too: the card has it first
     if (e.code === 'KeyT' && online() && game.state === 'play') { e.preventDefault(); e.stopImmediatePropagation(); toggleWheel(); return; }

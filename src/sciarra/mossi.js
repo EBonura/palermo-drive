@@ -1,12 +1,12 @@
 // The Sciarra moves the player owns and the four they have on (the owner picked "a Mossi row in Autista", 6 Dec 2026). Shared by the Autista screen
 // (src/garage/garage-ui.js, the Mossi tab) and the fight (src/sciarra/sfida.js reads loadout() when a ring opens, and addWin() when one is won).
 // Kept on this device (localStorage pd.sfida.moves, pd.sfida.wins, pd.sfida.bought). How a move is unlocked (UNLOCK): from the start, or bought here. All names, lines and unlock texts are DRAFTS (Cademia Siciliana check).
-import { MOVES, POOL, STYLE_NAME } from './sfida-rules.js';
+import { PLAYER, MOVES, POOL, STYLE_NAME } from './sfida-rules.js';
 import { garage, TREES } from '../garage/garage.js';
 import * as skills from './skills.js';
 
 const KEY = 'pd.sfida.moves', WINS = 'pd.sfida.wins';
-export const KIT = ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'];   // the four on before the player picks, of those owned
+export const KIT = PLAYER.moves;   // the four on before the player picks, of those owned
 const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* kept for this visit only */ } };
 
@@ -25,11 +25,11 @@ export const DESC = {
   quasiatta: ['Mi liavu a scaippa e ti tiru a quasiatta: u fetu arriva a tutti, e a so prossima botta è cchiù moḍḍa.', 'Shoe off, sock thrown: the stink reaches every foe and makes their next hit softer.'],
   unghiu: ['Taggha faccia cu l’unghiu rû piari: un caucio ri piari nudu, fuaitti.', 'A barefoot high kick across the face: one big hit.'],
   pignatello: ['U pugnu chiusu ri ncapu â testa: viri i stiḍḍi e a so prossima botta è cchiù moḍḍa.', 'A closed fist down on the head: he sees stars and his next hit is softer.'],
-  rifiatu: ['Na lattina e torni comu nuavu: +12 panza.', 'A can and you are good as new: +12 patience.'],
+  rifiatu: ['+12 panza. In PvP una volta per sfida.', '+12 patience. Once per PvP duel.'],
 };
 // how a move is unlocked (none: from the start). The only unlocks are moves, bought here with euros (the owner, 7 Dec 2026); s: the card's tag
 export const UNLOCK = {
-  timpesta: { eur: 60 }, taliata: { eur: 30 }, sfuttuta: { eur: 30 }, abbanniata: { eur: 60 }, rifiatu: { eur: 40 }, quasiatta: { eur: 40 }, unghiu: { eur: 50 }, pignatello: { eur: 40 },
+  timpesta: { eur: 60 }, abbanniata: { eur: 60 }, rifiatu: { eur: 40 }, quasiatta: { eur: 40 }, unghiu: { eur: 50 }, pignatello: { eur: 40 },
 };
 const BOUGHT = 'pd.sfida.bought';
 export const bought = () => { const b = get(BOUGHT, []); return Array.isArray(b) ? b : []; };
@@ -49,7 +49,7 @@ export function owns(id) {
 // fights with other players online (src/online/sciarra-net.js): wins and losses, kept here, shown on the challenge card. No money for them (no farming)
 export const pvpRecord = () => { const r = get('pd.sfida.pvp', null); return { w: Math.max(0, (r && r.w) | 0), l: Math.max(0, (r && r.l) | 0) }; };
 export function pvpAdd(won, n = 1) { const r = pvpRecord(); if (won) r.w = Math.max(0, r.w + n); else r.l = Math.max(0, r.l + n); put('pd.sfida.pvp', r); return r; }   // n -1: taken back (a loss that turned out to be a draw)
-export function addWin(beaten = 1) { const had = POOL.filter(owns); put(WINS, wins() + 1); skills.earn(beaten); return POOL.filter(id => owns(id) && !had.includes(id)); }
+export function addWin(beaten = 1, danger = 1) { const had = POOL.filter(owns); put(WINS, wins() + 1); skills.earn(beaten, danger); return POOL.filter(id => owns(id) && !had.includes(id)); }
 // the four on: the saved pick where every one is still owned, else filled from the kit and then the rest owned
 export function loadout() {
   const s = get(KEY, null), out = [];

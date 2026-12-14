@@ -2,6 +2,8 @@
 //   #pd-hood  the area's name and its level as a small number
 // createDangerHud(car) -> { els: [hood], draw() }; draw() every frame (it only touches the page when something changed). Same on a phone and a desktop.
 import { dangerAt, areaAt, covered } from '../city/danger.js';
+import { DISTRICTS } from '../sciarra/sfida-rules.js';
+import { perks, winPay } from '../sciarra/skills.js';
 import { townAt } from '../city/districts.js';
 
 const CSS = `
@@ -18,6 +20,7 @@ const CSS = `
   #pd-hood .ph-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 1px; }
   #pd-hood .ph-n { min-width: 0; font-size: 12.5px; letter-spacing: .05em; line-height: 1.2; color: #ffb3d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #pd-hood .ph-t { display: none; margin-top: 1px; font: 600 10px/1.1 'Barlow Condensed', system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #d9c3cd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #pd-hood.walk .ph-t { display: block; white-space: pre-line; font-size: 11px; letter-spacing: .02em; color: var(--hc); }
   #pd-hood.ex .ph-t { display: block; }
   #pd-hood .ph-r { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
   #pd-hood .ph-k { font: 600 10px/1 'Barlow Condensed', system-ui, sans-serif; letter-spacing: .04em; color: #d9c3cd; }   /* the number's name stays beside it after the long label fades */
@@ -45,6 +48,7 @@ export function createDangerHud(car) {
   hood.innerHTML = '<div class="ph-row"><div class="ph-n"></div><span class="ph-r"><small class="ph-k"></small><span class="ph-lv"></span></span></div><div class="ph-t"></div>';
   const elK = hood.querySelector('.ph-k'), elN = hood.querySelector('.ph-n'), elLv = hood.querySelector('.ph-lv'), elT = hood.querySelector('.ph-t');
   let on = null, name = '', lv = -1, lang = '', ex = 0;
+  let foot = false, refresh = 0;
   function draw() {
     const shown = !covered();
     if (shown !== on) { on = shown; hood.classList.toggle('on', shown); }
@@ -53,7 +57,21 @@ export function createDangerHud(car) {
     if (n !== name) { name = n; elN.textContent = n; ex = performance.now() + EX_MS; hood.classList.add('ex'); }
     else if (ex && performance.now() > ex) { ex = 0; hood.classList.remove('ex'); }
     const lg = document.documentElement.lang === 'en' ? 'en' : 'it';
-    if (lg !== lang) { lang = lg; elK.textContent = lg === 'en' ? 'Danger' : 'Pirìculu'; elT.textContent = lg === 'en' ? 'Neighbourhood danger' : 'Pericolosità quartiere'; }
+    const walking = !!car.onFoot;
+    if (walking !== foot || lg !== lang || l !== lv || (walking && performance.now() >= refresh)) {
+      foot = walking;
+      hood.classList.toggle('walk', foot);
+      let text = lg === 'en' ? 'Neighbourhood danger' : 'Pericolosità quartiere';
+      if (foot) {
+        refresh = performance.now() + 1500;
+        const rec = DISTRICTS[l - 1]?.recommended || 1, own = perks().lv;
+        const bonus = winPay(1, l) - winPay(1);
+        const warn = own < rec ? (lg === 'en' ? 'Bring a cousin!' : 'Chiama tò cucì!') : (lg === 'en' ? 'Ready!' : 'Fatti sutta!');
+        text = (lg === 'en' ? 'You ' : 'Tu ') + own.toFixed(1) + (lg === 'en' ? ' · Suggested ' : ' · Liv. cuns. ') + rec + '\n' + warn + (bonus ? ' +€' + bonus : '');
+      }
+      if (elT.textContent !== text) elT.textContent = text;
+    }
+    if (lg !== lang) { lang = lg; elK.textContent = lg === 'en' ? 'Danger' : 'Pirìculu'; }
     if (l !== lv) { lv = l; elLv.textContent = l; hood.style.setProperty('--hc', HOOD_C[l - 1] || HOOD_C[0]); }
   }
   return { els: [hood], draw };

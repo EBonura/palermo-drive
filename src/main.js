@@ -389,13 +389,13 @@ function closestOnSeg(px, pz, s) {
 
 const keys = {};
 addEventListener('keydown', e => {
-  if (typing(e)) return;   // a name being typed is not driving: no camera, no reset, no jump to a spot on a digit
+  if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;   // a name being typed is not driving: no camera, no reset, no jump to a spot on a digit
   keys[e.code] = true;
   if (e.code === 'KeyC' && !e.repeat) vehicle.cycleCamera();
   if (e.code === 'KeyR' && !e.repeat) { if (car.onFoot) { if (game.state === 'play') callVehicle(); } else placeAt(car.x, car.z); }
-  if (e.code === 'Slash' || e.code === 'F1') { dispatchEvent(new Event('pd-controls')); e.preventDefault(); }   // the Controls screen of the menu (src/ui/ui.js)
+  if (!e.repeat && (e.key === '?' || e.code === 'Slash' || e.code === 'F1')) { dispatchEvent(new Event('pd-controls')); e.preventDefault(); }   // the Controls screen of the menu (src/ui/ui.js)
   const n = parseInt(e.key, 10);
-  if (n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); callVehicle({ own: true, here: false }); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => placeAt(x, z)); }
+  if (!e.repeat && n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); callVehicle({ own: true, here: false }); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => placeAt(x, z)); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -552,9 +552,10 @@ const pedestrian = (() => {
 const HOP_T = 0.34, HOP_H = 0.55;
 let hop = null;   // { mode: 'in'|'out', t, x, y, z } — x,y,z: the other end of the hop
 const hopArc = k => 4 * HOP_H * k * (1 - k);
-function setOnFoot(on) {
+// Remember the look offset relative to the walker, not a compass bearing.
+let footYaw = 0, footPitch = 0;
+function setOnFoot(on, walkerHeading = car.th) {
   if (on === onFoot) return;
-  if (on && answerUp()) return;   // a call or a tape is asking: answer it first, by key, pad or tap alike (the keyboard's E already waited)
   if (on && (car.flying || car.wet > 0.05 || car.agl > 2)) return;
   const bailV = on ? [car.vx, car.vz] : null;   // getting out while moving is allowed (the owner, 5 Dec 2026): you land with a little of its speed
   const rolling = on && Math.hypot(car.vx, car.vz) > COAST_V;   // and since 10 Dec 2026 the vehicle goes on with the speed it had until it stops (src/player/vehicle-coast.js); slower than that it stops where you jump
@@ -577,6 +578,7 @@ function setOnFoot(on) {
     vehicle.parkAt(lastVehiclePose);
     if (rolling) vehicle.coast.bind(lastVehiclePose);
     vehicle.resetFootView();
+    vehicle.turnFootView(footYaw, footPitch);
     car.x = exit.x; car.z = exit.z;
     car.deck = exit.floor - groundY(exit.x, exit.z);
     car.lift = car.deck + (raisedMask(exit.x, exit.z) ? CURB : 0);
@@ -585,6 +587,8 @@ function setOnFoot(on) {
     car.hopIn = false;
     hop = { mode: 'out', t: 0, x: lastVehiclePose.x + (exit.x - lastVehiclePose.x) * 0.45, y: lastVehiclePose.y + 0.35, z: lastVehiclePose.z + (exit.z - lastVehiclePose.z) * 0.45 };
   } else {
+    footYaw = car.footViewHeading - walkerHeading;
+    footPitch = car.footViewPitch;
     vehicle.coast.stop();
     vehicle.parkAt(null);
     const p = pedestrian.sprite.position;
@@ -597,6 +601,8 @@ function setOnFoot(on) {
   pedestrian.sprite.scale.setScalar(1);
   if (on) driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; driver.ensureSlapSprite(); }).catch(e => console.warn('[player] sprite composition failed', e));
   slap.cancel();
+  if (on) showFootHint();
+  else document.getElementById('foot-hint')?.remove();
   vehicle.camBlend(0.75);   // glide from the old view to the new one (src/player/vehicle.js camBlend)
   camState.init = false;
   updateFootButton();
@@ -612,7 +618,7 @@ function updateFootButton() {
   const disabled = !onFoot && (car.flying || car.wet > 0.05 || car.agl > 2);
   if (actionButton.dataset.label !== label) {   // 'E · SCINNI': the key gives way to the pad's button while a pad is in use
     actionButton.dataset.label = label;
-    actionButton.replaceChildren(...keyed(onFoot ? 'RB' : 'LB', label));
+    actionButton.replaceChildren(...keyed('RB', label));
   }
   if (actionButton.getAttribute('aria-label') !== aria) actionButton.setAttribute('aria-label', aria);
   if (actionButton.disabled !== disabled) actionButton.disabled = disabled;
@@ -732,6 +738,7 @@ function stealNearbyCar() {
   vehicle.coast.stop();   // a vehicle still rolling stands where it is when you take another
   const old = lastVehiclePose && vehicle.detachParked(lastVehiclePose);
   if (old) { old.abandonedAt = performance.now(); abandonedVehicles.push(old); }
+  const walkerHeading = car.th;
   const pose = target.kind === 'abandoned' ? v.pose : { x: street.x, z: street.z, y: street.y, deck: street.deck, th: street.rot };
   if (target.kind === 'abandoned') { vehicle.attachParked(v); abandonedVehicles.splice(abandonedVehicles.indexOf(v), 1); }
   else vehicle.takeStreetVehicle(vehicleTypeForStreetModel(street.model), street);
@@ -740,7 +747,7 @@ function stealNearbyCar() {
   car.lift = Number.isFinite(pose.y) ? pose.y - groundY(car.x, car.z) : 0;
   lastVehiclePose = null;
   stealTarget = stealPromptInfo = null; vehiclePrompt.show(null);
-  setOnFoot(false);
+  setOnFoot(false, walkerHeading);
   return true;
 }
 const slap = createSlap({ scene, camera });
@@ -795,9 +802,10 @@ function callVehicle({ own = car.type !== 'sulky', here = true } = {}) {
 function enterOwnCar() {
   if (!canEnterOwnVehicle()) return false;
   const rolled = vehicle.coast.active ? { ...vehicle.coast.ghost } : null;   // got in while it was still rolling (slowly): it goes on with its speed
+  const walkerHeading = car.th;
   car.x = lastVehiclePose.x; car.z = lastVehiclePose.z; car.th = lastVehiclePose.th;
   car.deck = lastVehiclePose.deck || 0; car.lift = lastVehiclePose.y - groundY(car.x, car.z);
-  setOnFoot(false);
+  setOnFoot(false, walkerHeading);
   if (rolled) { car.vx = rolled.vx; car.vz = rolled.vz; car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th); }
   lastVehiclePose = null;
   return true;
@@ -807,13 +815,18 @@ addEventListener('keydown', e => {
   if (!onFoot && e.code === 'KeyE' && !actionButton.disabled) { setOnFoot(true); e.preventDefault(); }
   else if (onFoot && e.code === 'KeyE') { if (stealNearbyCar()) e.preventDefault(); }
   else if (onFoot && e.code === 'KeyQ') { if (enterOwnCar()) e.preventDefault(); }
-  else if (onFoot && e.code === 'KeyF') { cafuddaDown(); e.preventDefault(); }
+  else if (onFoot && (e.code === 'KeyF' || e.code === 'KeyH')) { cafuddaDown(); e.preventDefault(); }
   else if (onFoot && e.code === 'Space') { footJumpRequested = true; e.preventDefault(); }
 });
 const actionButton = document.createElement('button');
 actionButton.type = 'button'; actionButton.className = 'pd-act'; actionButton.textContent = 'E · SCINNI'; actionButton.hidden = true;
 actionButton.setAttribute('aria-label', 'Scinni râ màchina');
-onPress(actionButton, () => { if (game.state !== 'play') return; if (onFoot) enterOwnCar(); else if (!actionButton.disabled) setOnFoot(true); });
+function useOwnVehicle() {
+  if (game.state !== 'play' || sfida?.active()) return;
+  if (onFoot) enterOwnCar();
+  else if (!actionButton.disabled) setOnFoot(true);
+}
+onPress(actionButton, () => { if (onFoot || !answerUp()) useOwnVehicle(); });
 zone('act').appendChild(actionButton);
 const vehiclePrompt = createVehiclePrompt({
   parent: zone('act'),
@@ -822,7 +835,7 @@ const vehiclePrompt = createVehiclePrompt({
   onUse: () => { if (game.state === 'play' && onFoot) stealNearbyCar(); },
 });
 const punchButton = document.createElement('button');
-  punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.replaceChildren(...keyed('X', 'F · CAFUḌḌA')); punchButton.hidden = true;
+  punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.replaceChildren(...keyed('LT', 'F · CAFUḌḌA')); punchButton.hidden = true;
   punchButton.setAttribute('aria-label', 'Cafuḍḍa');
 punchButton.addEventListener('pointerdown', () => { if (game.state === 'play' && onFoot) cafuddaDown(); });
 punchButton.addEventListener('click', e => { if (!e.detail && game.state === 'play' && onFoot) punchOnFoot(); });   // the keyboard's Enter on the button (a pointer's click has already slapped)
@@ -1008,10 +1021,21 @@ let groundGuide = null;   // marks on the road along the route to the next objec
 
 // ---------- HUD ----------
 const elStreet = document.getElementById('street'), elLand = document.getElementById('landmark'), elSpeed = document.getElementById('speed');
+let flightHintShown = false;
 let hudTimer = 0, hudSpd = -1, hudUnit = '', hudStreet = '', hudLand = '', hudGone = 0;
 function updateHud(dt) {
   cleanupAbandonedVehicles();
   updateFootButton();
+  if (car.wings && !onFoot && !flightHintShown && game.state === 'play' && document.documentElement.classList.contains('pd-gp')) {
+    flightHintShown = true;
+    document.getElementById('keyhint')?.remove();
+    const el = document.createElement('div');
+    el.id = 'flight-hint';
+    el.setAttribute('role', 'status');
+    el.append(...keyed('LB', 'F · ' + T('Tieni pi vulàri', 'Hold to fly')));
+    zone('act').appendChild(el);
+    setTimeout(() => el.remove(), 4800);
+  }
   const v = Math.abs(car.vf || 0) * 3.6, mph = game.settings.units === 'mph', n = Math.round(mph ? v * 0.6214 : v), u = mph ? 'mph' : 'km/h';
   // [perf pass] text only when it changes: a DOM write every frame, even of the same string, restyles the page (about 0.4 ms a frame at 4x CPU)
   if (n !== hudSpd) { hudSpd = n; elSpeed.firstChild.nodeValue = n; }
@@ -1099,6 +1123,31 @@ function applyLook() {
   world?.setFenceDist?.(700, 200); world?.setDetailDist?.(150);   // the fences and walls within 700 m, the balconies and roof clutter of the buildings within 150 m (their base from 450 m)
 }
 // First drive on a keyboard: say once where the controls are, then get out of the way.
+// A single short reminder per input family. Leave the street clear afterwards.
+const footHints = new Set();
+function showFootHint() {
+  const root = document.documentElement, pad = root.classList.contains('pd-gp');
+  if (!onFoot || game.state !== 'play' || (!pad && root.classList.contains('touch')) || sfida?.active()) return;
+  const family = pad ? root.dataset.pad : 'keyboard';
+  if (footHints.has(family)) return;
+  footHints.add(family);
+  document.getElementById('keyhint')?.remove();
+  document.getElementById('foot-hint')?.remove();
+  const el = document.createElement('div');
+  el.id = 'foot-hint';
+  el.setAttribute('role', 'status');
+  for (const [button, key, action] of [['LT','F','Cafuḍḍa'], ['A','Space',T('Sauta','Jump')], ['B','R',T('Chiama','Call ride')]]) {
+    const item = document.createElement('span');
+    item.append(...keyed(button, key + ' · ' + action));
+    el.append(item);
+  }
+  zone('act').appendChild(el);
+  setTimeout(() => el.remove(), 4800);
+}
+addEventListener('pd-padmode', () => {
+  document.getElementById('foot-hint')?.remove();
+  if (onFoot) showFootHint();
+});
 function showKeyHint() {
   if (QUALITY.mobile || document.getElementById('keyhint')) return;
   try { if (localStorage.getItem('palermoDrive.keyhint')) return; localStorage.setItem('palermoDrive.keyhint', '1'); } catch (e) { /* private mode: show it anyway */ }
@@ -1167,7 +1216,7 @@ const placeStart = (x, z) => new Promise(done => {
 });
 const cloud = createCloudSave(); cloud.start();
 setupUI({ getArrotini: () => traffic.arrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, mapPin, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
-setupGamepad({ game, car, turnFootView: vehicle.turnFootView });
+setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFootView: vehicle.turnFootView });
 let footLookDrag = null;
 const canLookOnFoot = () => game.state === 'play' && !game.garage && car.onFoot && !freeCam && !filmCam;
 canvas.addEventListener('pointerdown', e => {

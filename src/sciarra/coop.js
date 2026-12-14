@@ -1,10 +1,14 @@
 // One partner per public NPC ring. Ordered relay messages have eight bytes:
 // tag, session, operation, five payload bytes. Only the host advances NPCs.
 // Slot numbers stay stable even when the original fight already had casualties.
-import { act, actRemote, guard, createDuel, FOE_TYPES, TYPES, MOVES, POOL, SCIATU_MAX } from './sfida-rules.js';
+import { act, actRemote, guard, createDuel, FOE_TYPES, TYPES, MOVES, POOL, mult, SCIATU_MAX } from './sfida-rules.js';
 import { levels, perks } from './skills.js';
 const ASK = 1, META = 2, START = 3, READY = 4, PICK = 5, LEFT = 6, PING = 7, STATE = 8, HIT = 9, RETRY = 10, LOST = 11;
 const WIND = 12; // remaining four bytes carry each NPC’s breath and bar fraction
+// Two bits per live slot at join. A host-targeted NPC strike updates
+// one slot in the existing state opcode. Guest hits already carry the move.
+const STYLES = ['manu','testa','vuci'], STANCE = 16;
+const isStance = op => op >= STANCE && op < STANCE + STYLES.length * 4;
 const ACK = 64, PARTNER = 128;
 const moves = Object.keys(MOVES);
 const now = () => performance.now();
@@ -75,13 +79,16 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
     c.slots = d.foes.filter(f => !f.down).map(f => f.k);
     if (!c.slots.length || c.slots.length > 4) return c.post(LEFT);
     s.coop = c;
-    let looks = 0;
+    let looks = 0, styles = 0;
     const roster = c.slots.map((k, i) => {
       const f = d.foes[k];
+      styles |= STYLES.indexOf(f.style) << (2 * i);
       if (TYPES[f.type].variants.indexOf(s.foes[k].variant) === 1) looks |= 1 << i;
       return (FOE_TYPES.indexOf(f.type) << 6) | f.pac;
     });
-    c.post(META, d.you.max, looks, Math.round(d.you.perks.lv * 5));
+    // Four appearance bits in the low nibble. Carry the host ring's
+    // district in the high nibble, even on a neighbourhood boundary.
+    c.post(META, d.you.max, looks | (d.district.level << 4), Math.round(d.you.perks.lv * 5), styles);
     c.post(START, d.you.pac, ...roster);
   }
   function enter(c, b) {
@@ -96,9 +103,8 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
     if (!begin(types[0], { x: w.x, z: w.z, a: w.angle, variants, coop: c, types })) { c.post(LEFT); notice(); return; }
     const s = state(), d = s.duel;
     if (d.foes.length !== types.length) { c.post(LEFT); return drop(); }
-    const original = createDuel(types[0], { types, foes: types.length, perks: { lv: c.level } });
-    d.foes = original.foes;
-    d.foes.forEach((f,i) => { s.foes[i].shown = f.pac = roster[i] & 63; });
+    d.foes.forEach((f,i) => { s.foes[i].shown = f.pac = roster[i] & 63;
+      if (c.styles != null) f.style = STYLES[(c.styles >> (2 * i)) & 3] || f.style; });
     hud(c, b[3]); refresh();
     c.post(READY, +d.blessed | (+d.ride << 1), ...d.you.moves.map(m => POOL.indexOf(m)));
   }
@@ -120,7 +126,7 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
       return true;
     }
     if (pending) {
-      if (op === META && b.length === 6) { c.max = b[3]; c.looks = b[4]; c.level = b[5] / 5; }
+      if (op === META && (b.length === 6 || b.length === 7)) { c.styles = b[6]; c.max = b[3]; c.looks = b[4] & 15; c.danger = b[4] >> 4; }
       if (op === START && b.length >= 5 && b.length <= 8) enter(c, b);
     } else if (c.guest) {
       if (op === WIND && b.length === 3 + s.foes.length) {
@@ -128,13 +134,13 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
       }
       if (op === RETRY) { c.wait = null; refresh(); }
       if (op === LOST || (op === HIT && b.length >= 6 && moves[b[4]] && s.foes[b[3]]) ||
-          (b.length === 4 + s.foes.length && (op === STATE || (op >= ACK && POOL[(op & 63) >> 2] && s.foes[op & 3])))) {
+          (b.length === 4 + s.foes.length && (op === STATE || (isStance(op) && s.foes[op & 3]) || (op >= ACK && POOL[(op & 63) >> 2] && s.foes[op & 3])))) {
         if (c.events.length >= 16) drop(); else c.events.push(b);
       }
     } else if (op === READY && !c.helper && b.length === 8) {
       const deck = Array.from(b.slice(4), i => POOL[i]);
       if (deck.some(m => !m)) return false;
-      c.helper = createDuel(s.type, { perks: c.skills, moves: deck, blessed: !!(b[3] & 1), ride: !!(b[3] & 2) });
+      c.helper = createDuel(s.type, { danger: s.duel.district.level, perks: c.skills, moves: deck, blessed: !!(b[3] & 1), ride: !!(b[3] & 2) });
       c.helper.foes = s.duel.foes;
       c.max = c.helper.you.max; c.targetGuest = true;
       hud(c, c.max);
@@ -148,7 +154,10 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
   function after(ev) {
     const c = state().coop;
     if (!c || c.guest || ev.partner) return;
-    sync(ev.side === 'you' ? PARTNER + POOL.indexOf(ev.move) * 4 + c.slots.indexOf(ev.i) : STATE);
+    const slot = c.slots.indexOf(ev.i);
+    if (slot < 0) return sync();
+    sync(ev.side === 'you' ? PARTNER + POOL.indexOf(ev.move) * 4 + slot
+      : STANCE + 4 * STYLES.indexOf(MOVES[ev.move].style) + slot);
   }
   function pick(move, foe) {
     const s = state(), c = s.coop;
@@ -177,6 +186,7 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
       const move = moves[b[4]], mv = MOVES[move];
       const ev = actRemote(d, b[3], move, Array.from(b.slice(5)), mv.push);
       if (ev) {
+        ev.m = mult(mv.style, d.you.style); ev.counter = ev.m > 1;
         ev.drained = Math.min(mv.drain || 0, d.you.sciatu); d.you.sciatu -= ev.drained;
         playMove(ev, s.foes[b[3]]);
       }
@@ -184,6 +194,7 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
     }
     hud(c, b[3]);
     const slot = op & 3, move = POOL[(op & 63) >> 2], own = op >= ACK && op < PARTNER;
+    if (isStance(op)) d.foes[slot].style = STYLES[(op - STANCE) >> 2];
     // A Vuciata may have drained breath during the round trip. Honour the
     // already accepted pick, then resume the local breath clock.
     if (own) d.you.sciatu = Math.max(d.you.sciatu, Math.max(1, MOVES[move].cost));
@@ -192,7 +203,7 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
     d.foes.forEach((f,i) => { f.pac = b[4+i]; f.down = !f.pac; });
     d.over = d.foes.every(f => f.down) ? 'you' : null;
     if (ev) playMove(ev, s.foes[slot]);
-    else if (op !== STATE || d.over) partner(s.foes[slot], move);
+    else if (op >= PARTNER || d.over) partner(s.foes[slot], move);
     else refresh();
     return true;
   }
@@ -208,5 +219,9 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
     partner(foe, ev.move, true);
     return true;
   }
-  return { ask, active: () => !!pending || !!state()?.coop, pending: () => !!pending, receive, tick, drop, end, next, pick, after, redirect, lost: () => end(LOST) };
+  function defender() {
+    const s = state(), c = s.coop;
+    return c?.targetGuest && c.helper && !c.helper.over ? c.helper : s.duel;
+  }
+  return { ask, defender, active: () => !!pending || !!state()?.coop, pending: () => !!pending, receive, tick, drop, end, next, pick, after, redirect, lost: () => end(LOST) };
 }
