@@ -2,7 +2,7 @@
 // in game metres) are laid on the ground as a ballast strip with sleepers and two rails painted on it, 3.4 m wide, one strip per track, so a double track reads as four rails. Pieces are at most
 // 15 m long and are grouped in 250 m cells, one landmark per cell. Three more things come with it:
 //   * trees, bushes and weeds keep off a corridor along every track (circles in TREE_CLEAR and WEED_CLEAR, src/props/tree-clear.js);
-//   * contact-line masts (a pole and a cantilever arm, 24 triangles) every 50 m on the open side of the longer tracks, only where the caller says the line is electrified (`masts`);
+//   * contact-line masts (a pole and a cantilever arm, 19 triangles) every 50 m on the open side of the longer tracks, only where the caller says the line is electrified (`masts`);
 //   * `cuts` [x, z, r]: where a road or path runs in a cutting under the track the strip stops, r metres each side of the point.
 // Ballast colour: grey-brown, darker than fresh concrete (Mapillary 2832122597002482, the San Lorenzo Colli crossing; Esri aerial of La Malfa and of the Brancaccio yard).
 import * as THREE from 'three';
@@ -10,22 +10,59 @@ import { defMat, part, groundY, initShared, begin, end, RNG } from './lmc-kit.js
 import { TREE_CLEAR, WEED_CLEAR } from '../props/tree-clear.js';
 
 const STEP = 15, CELL = 250, W = 3.4, CLEAR_R = 6.5, CLEAR_GRID = 8;
-let READY = false;
+let READY = false, post, arm;
 function mats() {
   if (READY) return; READY = true; initShared();
-  const r = RNG(9811);
   defMat('railStrip', 128, 96, [W, 3], (g, w, h) => {   // 37.6 px per metre across, 32 along; canvas y runs along the track
+    const r = RNG(9811);
     g.clearRect(0, 0, w, h);
     for (let y = 0; y < h; y++) {   // ballast: a ragged edge on each side, brown-grey with stones
-      const a = 3 + ((y * 37) % 11) * 1.0, b = w - 3 - ((y * 53) % 9) * 1.0;
+      const a = 6 + 1.7 * Math.sin(y * Math.PI / 12) + r() * 3, b = w - 6 - 1.5 * Math.cos(y * Math.PI / 16) - r() * 3;
       g.fillStyle = y % 5 < 2 ? '#857f72' : '#797367'; g.fillRect(a, y, b - a, 1);
     }
     for (let i = 0; i < 900; i++) { g.fillStyle = r() < 0.5 ? 'rgba(170,163,148,0.5)' : 'rgba(40,36,30,0.5)'; g.fillRect(6 + r() * (w - 12), r() * h, 1 + r() * 2, 1 + r() * 2); }
-    for (let k = 0; k < 5; k++) { const y = k * 19.2 + 4;   // a dark concrete sleeper every 0.6 m, 2.6 m long (98 px) and 0.26 m wide
-      g.fillStyle = '#58544c'; g.fillRect(15, y, 98, 8); g.fillStyle = 'rgba(20,18,14,0.4)'; g.fillRect(15, y + 7, 98, 1); }
-    for (const x of [64 - 27, 64 + 27]) { g.fillStyle = '#34312e'; g.fillRect(x - 1.5, 0, 3, h); g.fillStyle = '#8f8c84'; g.fillRect(x - 0.5, 0, 1, h); }   // two rails, 1.435 m apart
+    const box = (x, y, dx, dy, c) => { g.fillStyle = c; g.fillRect(x, y, dx, dy); };
+    for (const x of [37, 91]) {
+      const rust = g.createLinearGradient(x - 14, 0, x + 14, 0);
+      rust.addColorStop(0, '#7b432600'); rust.addColorStop(.5, '#63311d88'); rust.addColorStop(1, '#7b432600');
+      box(x - 14, 0, 28, h, rust);
+    }
+    for (let k = 0; k < 5; k++) {
+      const y = k * 19.2 + 4; // cast concrete, darkened centre and anchor clips
+      box(15, y + 1, 99, 9, '#38332eb0'); box(15, y, 98, 8, k % 2 ? '#888076' : '#968c7e');
+      box(15, y, 98, 1, '#c5bcb0'); box(48, y + 1, 32, 7, '#5e534a55');
+      for (const x of [37, 91]) {
+        box(x - 7, y, 14, 8, '#493c33');
+        for (const dx of [-6, 3]) { box(x + dx, y + 2, 3, 4, '#92512e'); box(x + dx, y + 2, 2, 1, '#d8b697'); }
+      }
+    }
+    for (const x of [37, 91]) { // 1.435 m gauge, oxidised foot and polished railhead
+      box(x - 3, 0, 6, h, '#543525'); box(x - 2, 0, 4, h, '#362b25');
+      box(x - 1, 0, 2, h, '#a4a299'); box(x - 1, 0, 1, h, '#dfdbcb');
+    }
   }, { alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, noShadow: true, side: THREE.DoubleSide });
-  defMat('railMast', 16, 16, [1, 1], (g, w, h) => { g.fillStyle = '#5d6064'; g.fillRect(0, 0, w, h); });
+  defMat('railMast', 32, 128, [1, 1], (g, w, h) => {
+    g.fillStyle = '#64635d'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#3b4042'; g.fillRect(4, 0, 24, h);
+    g.fillStyle = '#909398'; g.fillRect(0, 0, 3, h); g.fillRect(29, 0, 3, h);
+    for (let y = 0; y < h; y += 12) {
+      g.fillStyle = '#737875'; g.fillRect(0, y, w, 2);
+      g.fillStyle = '#a5a49e'; g.fillRect(0, y, w, 1);
+    }
+    g.fillStyle = '#817161'; g.fillRect(0, 114, w, 14);
+    g.fillStyle = '#b8a793'; g.fillRect(0, 114, w, 1);
+  });
+  // The two templates are read by the landmark merger; never instantiate
+  // two BoxGeometries for each individual mast. Omit the buried post base.
+  post = new THREE.BoxGeometry(.28, 6.2, .28);
+  const idx = [...post.index.array], bottom = post.groups.find(group => group.materialIndex === 3);
+  idx.splice(bottom.start, bottom.count); post.setIndex(idx); post.clearGroups();
+  // Three-sided steel profile has one closed outer end. The other end
+  // penetrates the mast, so keep only the cap facing away from the post.
+  arm = new THREE.CylinderGeometry(.115, .115, 2.7, 3).rotateZ(Math.PI / 2);
+  const sides = arm.groups[0], tip = arm.groups[2];
+  arm.setIndex([...arm.index.array.slice(0, sides.count), ...arm.index.array.slice(tip.start, tip.start + tip.count)]);
+  arm.clearGroups();
 }
 
 // pl: polylines; opts { name, masts: bool, cuts: [[x, z, r]], mastEvery: 50, mastMin: 120 (a track shorter than this gets no masts) }. Returns landmark entries.
@@ -81,8 +118,8 @@ export function railLandmarks(pl, o = {}) {
     }
     for (const [x, z, s, nx, nz] of ms) {   // a pole 6 m high and a 2.6 m arm reaching over the track
       const y = groundY(x, z), ry = Math.atan2(-nz, nx) ;
-      part('railMast', new THREE.BoxGeometry(0.28, 6.2, 0.28), { p: [x, y + 3.1, z], noao: true });
-      part('railMast', new THREE.BoxGeometry(2.7, 0.16, 0.16), { p: [x + nx * s * 1.2, y + 5.9, z + nz * s * 1.2], ry, noao: true });
+      part('railMast', post, { p: [x, y + 3.1, z], ry, uv: 'keep', noao: true });
+      part('railMast', arm, { uv: 'keep', p: [x + nx * s * 1.31, y + 5.9, z + nz * s * 1.31], ry: ry + (s < 0 ? Math.PI : 0), noao: true });
     }
     return end((o.name || 'Binari') + ' ' + key);
   };

@@ -1,0 +1,114 @@
+// tools/release/withbrowser.sh node tools/build/tram-smoke.mjs
+// All mapped tram tiles on two synthetic grades, railway landmark batches and one moving fleet.
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+import { CHROME, GPU_ARGS } from './browser.mjs';
+import { startServer } from './serve.mjs';
+
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: GPU_ARGS });
+const { server, port } = await startServer(fileURLToPath(new URL('../../', import.meta.url)), '');
+try {
+  const page = await browser.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(`http://127.0.0.1:${port}/tools/build/serve.mjs`);
+  await page.setContent(`<link rel="icon" href="data:,"><script type="importmap">{"imports":{
+    "three":"/tools/build/node_modules/three/build/three.module.js",
+    "three/addons/":"/tools/build/node_modules/three/examples/jsm/"
+  }}</script>`);
+  const result = await page.evaluate(async () => {
+    window.PALERMO_DATA = { bounds: [-10000, -10000, 10000, 10000] };
+    const T = await import('three');
+    const { hooks } = await import('/src/core/core.js');
+    const { initTrams, drawTrams, buildTram } = await import('/src/roads/trams.js');
+    const { label } = await import('/src/roads/tram-atlas.js');
+    const { tramTrackGeometry } = await import('/src/roads/tram-track.js');
+    const { railLandmarks } = await import('/src/landmarks/rail-strip.js');
+    const { RAILS } = await import('/src/landmarks/rail-sud-data.js');
+    const { RAILS_CN } = await import('/src/landmarks/rail-cn-data.js');
+    const tiles = '-10_-3 -10_-4 -10_-5 -11_-2 -11_-3 -11_-4 -12_-3 -12_-4 -4_-4 -5_-4 -6_-1 -6_-2 -6_-3 -6_-4 -6_0 -6_1 -6_2 -7_-3 -8_-3 -9_-3 -9_-4 -9_-5 1_1 2_1 2_2 3_2 3_3 4_2 4_3 5_3 6_3 6_4 7_4 8_4 8_5 9_5 9_6'.split(' ');
+    const check = (ok, label) => { if (!ok) throw new Error(label); };
+    function measure(g) {
+      const n = g.attributes.position.count;
+      check(g.index && g.index.array.every(i => i < n), 'valid indices');
+      let bytes = g.index.array.byteLength;
+      for (const a of Object.values(g.attributes)) {
+        check(a.count === n && a.array.every(Number.isFinite), 'attribute alignment');
+        bytes += a.array.byteLength;
+      }
+      return { vertices: n, triangles: g.index.count / 3, bytes };
+    }
+    const scene = new T.Scene(), renderer = new T.WebGLRenderer(), camera = new T.PerspectiveCamera(60, 1, .1, 12000);
+    let samples = 0, sloped = false;
+    hooks.ground = (x,z) => { samples++; return sloped ? .02*x + .013*z : 0; };
+    initTrams({ scene, raised: () => false });
+    const train = scene.children[0], { map } = train.material;
+    check(train.count === 36 && train.isInstancedMesh && measure(train.geometry).triangles <= 22, 'tram modules');
+    check(map.image.width === 512 && map.image.height === 512, 'shared transit atlas');
+    const before = train.instanceMatrix.array.slice();
+    hooks.tick(1/30); drawTrams();
+    check(train.instanceMatrix.array.some((x,i) => before[i] !== x) && train.instanceMatrix.array.every(Number.isFinite), 'fleet movement');
+    camera.position.set(0, 9000, 0); camera.lookAt(0, 0, 0);
+    renderer.render(scene, camera);
+    check(renderer.info.render.calls === 1, 'single fleet draw');
+    scene.remove(train);
+
+    const ramps = tramTrackGeometry([{ p: [0,0, 0,0, 30,0] }], x => x >= 12 && x <= 18 ? .2 : .05);
+    const ys = ramps.line.attributes.position;
+    check(Array.from({ length: ys.count }, (_,i) => ys.getX(i)).filter(x => [9,12,18,21].includes(x)).length === 4, 'both kerb transitions');
+    const data = await Promise.all(tiles.map(t => fetch('/world/tiles/' + t + '.json').then(r => r.json()).then(d => d.tram)));
+    const stats = [];
+    for (const slope of [false, true]) {
+      sloped = slope; samples = 0;
+      let triangles = 0, draws = 0, bytes = 0, platforms = 0;
+      for (const [i,tr] of data.entries()) {
+        const g = buildTram(tr, tiles[i]);
+        let tileTris = 0, freed = 0;
+        for (const st of tr.s || []) {
+          if (st.a) platforms++;
+          check(label(st.n)[1] >= 272, 'missing sign ' + st.n);
+        }
+        for (const m of g.children) {
+          const info = measure(m.geometry);
+          bytes += info.bytes + (m.instanceMatrix?.array.byteLength || 0);
+          if (m.isMesh) tileTris += info.triangles * (m.count || 1);
+          if (m.isInstancedMesh) {
+            m.addEventListener('dispose', () => freed++);
+            check(m.count === tr.o.length && m.material.map === map, 'mast instances');
+            const matrix = new T.Matrix4();
+            m.getMatrixAt(0, matrix);
+            check(Math.abs(matrix.elements[0] - Math.cos(tr.o[0][2])) < .001, 'mast arm across track');
+          }
+        }
+        check(g.userData.tris === tileTris, 'reported triangle count');
+        triangles += tileTris; draws += g.children.length;
+        if (tiles[i] === '8_4') {
+          scene.add(g); camera.position.set(4339, 4, 2436); camera.lookAt(4336, 1, 2431);
+          renderer.render(scene, camera); scene.remove(g);
+        }
+        for (const m of g.children) m.geometry.dispose();
+        check(freed === Number(!!tr.o?.length), 'instance lifetime');
+      }
+      check(platforms === 71 && draws === 137 && samples < 14000, 'coverage and height lookup budget');
+      check(triangles < (slope ? 52000 : 34000) && bytes < (slope ? 1500000 : 680000), 'geometry budget');
+      stats.push({ slope, platforms, draws, triangles, bytes, samples });
+    }
+    const rail = [
+      ...railLandmarks(RAILS, { masts: true, mastMin: 200 }),
+      ...railLandmarks(RAILS_CN, { masts: true, cuts: [[-4573,-5741,9],[-4657,-5736,4],[-5539,-6445,4]] }),
+    ];
+    let calls = 0, triangles = 0;
+    for (const cell of rail) {
+      const g = cell.build(); calls += g.children.length; triangles += g.userData.tris;
+      for (const m of g.children) m.geometry.dispose();
+    }
+    check(rail.length === 38 && calls <= 72 && triangles < 16000, 'railway budget');
+    renderer.dispose();
+    return { stats, rail: { cells: rail.length, calls, triangles } };
+  });
+  assert.deepEqual(errors, []);
+  console.log('Trams passed', result);
+} finally {
+  await browser.close(); server.close();
+}
