@@ -68,7 +68,7 @@ function upload(attr, first, end) {
   attr.needsUpdate = true;
 }
 
-export function viewBatches(test, outsideView, outsideCrown) {
+export function viewBatches(test, outsideVehicle, outsideCrown) {
   // One scratch list shared by all geometries. Keep just numeric indices so
   // we can reuse the storage without keeping unloaded tiles alive.
   const rows = [];
@@ -90,9 +90,9 @@ export function viewBatches(test, outsideView, outsideCrown) {
     for (const pool of active) {
       const { sources } = pool, first = sources[0], g = first.geometry;
       // Keep cheap tree models contiguous. Cull detailed trees and parked
-      // vehicles against the view planes only.
-      const wholeCell = pool.tree && (wholeTrees || !pool.detailed || !outsideView);
-      const reject = pool.detailed && outsideView ? outsideView : test;
+      // vehicles against the view planes and the building depth fan.
+      const wholeCell = pool.tree && (wholeTrees || !pool.detailed || !outsideVehicle);
+      const reject = pool.detailed && outsideVehicle ? outsideVehicle : test;
       let n = 0, total = 0;
       for (let source = 0; source < sources.length; source++) {
         const o = sources[source];

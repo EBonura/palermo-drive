@@ -443,11 +443,16 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       if (side[k]*x + side[k+1]*z + horizontal[k >> 2]*radius < limit ||
           side[k]*B[o + corner[k]] + side[k+1]*B[o + corner[k+1]] < limit) return true;
     }
-    return false;
+    // A visible cell can straddle an entire block. Only skip an individual
+    // crown when its full wind-expanded box is hidden on every covered ray.
+    return !api.skipInstanceDepth && fanTest(B, o) === 1;
   }
   // 0 visible, 1 behind the walls, 2 outside the fan
   function test(B, o) {
     if (outsideView(B, o)) return 2;
+    return fanTest(B, o);
+  }
+  function fanTest(B, o) {
     const x0 = B[o], z0 = B[o + 1], x1 = B[o + 2], z1 = B[o + 3], top = B[o + 4], bot = B[o + 5];
     const ax = x0 - camX, bx = x1 - camX, az = z0 - camZ, bz = z1 - camZ;
     const ndx = Math.max(0, ax, -bx), ndz = Math.max(0, az, -bz), near2 = ndx * ndx + ndz * ndz;
@@ -532,7 +537,10 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
 
   // ---------- each frame, after the props' distance cull and before three walks the scene ----------
-  const batches = viewBatches(test, outsideView, outsideCrown);
+  function outsideVehicle(B, o) {
+    return outsideView(B, o) || (!api.skipInstanceDepth && fanTest(B, o) === 1);
+  }
+  const batches = viewBatches(test, outsideVehicle, outsideCrown);
   const trueChildren = { saved: null }, flat = [];
   const hiddenNow = [];   // what occ removed this frame (read by the validator in tools/build/enginebench.mjs)
   const prevBR = scene.onBeforeRender, prevAR = scene.onAfterRender;
