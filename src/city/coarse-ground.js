@@ -25,12 +25,31 @@ export function indexGround(c, F, hidden, fine, key) {
   let n = 0;
   for (const b of blocks) {
     const start = n, x = F.x0 + (c.ci0 + b.x) * s, z = F.z0 + (c.cj0 + b.z) * s;
-    for (let j = b.z; j < b.endZ; j++) for (let i = b.x; i < b.endX; i++) {
-      const tk = key(Math.floor((x + (i - b.x) * s) / 500), Math.floor((z + (j - b.z) * s) / 500));
-      if (hidden.has(tk) || fine?.has(tk)) continue;
-      const k = j * vx + i;
-      idx[n++] = k; idx[n++] = k + vx; idx[n++] = k + 1;
-      idx[n++] = k + 1; idx[n++] = k + vx; idx[n++] = k + vx + 1;
+    // All cells in a 500 m tile share the same visibility. Reuse the
+    // row mask until the next tile boundary. Edge chunks can begin part
+    // way through a tile. Each block is at most ten columns wide.
+    let row = -Infinity, mask = 0;
+    for (let j = b.z; j < b.endZ; j++) {
+      const tz = Math.floor((z + (j - b.z) * s) / 500);
+      if (row !== tz) {
+        row = tz;
+        mask = 0;
+        let column = -Infinity, visible = false;
+        for (let i = b.x; i < b.endX; i++) {
+          const tx = Math.floor((x + (i - b.x) * s) / 500);
+          if (column !== tx) {
+            const tk = key(tx, tz);
+            visible = !hidden.has(tk) && !fine?.has(tk);
+            column = tx;
+          }
+          if (visible) mask |= 1 << (i - b.x);
+        }
+      }
+      for (let bits = mask, k = j * vx + b.x; bits; bits >>>= 1, k++) {
+        if (!(bits & 1)) continue;
+        idx[n++] = k; idx[n++] = k + vx; idx[n++] = k + 1;
+        idx[n++] = k + 1; idx[n++] = k + vx; idx[n++] = k + vx + 1;
+      }
     }
     runs.add(start, n - start, x, z, (b.endX - b.x) * s, b.top, b.bottom, (b.endZ - b.z) * s);
   }
