@@ -9,7 +9,6 @@
 // The photos these are drawn from are listed in docs/pubs.md (reference only, nothing is copied from them).
 import { SHARE } from '../core/mat-share.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const TAU = Math.PI * 2;
 const hex = h => new THREE.Color(h);
@@ -26,12 +25,70 @@ function speck(g, w, h, n, a, dark = '#000', light = '#fff', from = 0, to = n) {
 function* speckIter(g, w, h, n, a, dark, light) { for (let i = 0; i < n; i += 1500) { speck(g, w, h, n, a, dark, light, i, Math.min(n, i + 1500)); yield; } }   // the same specks in pieces of 1500, a step each
 
 let glowTex = null;
+// Backlit shelves painted into the existing room map, never separate meshes.
+function shelves(g,x,y,w,h,rows,cols) {
+  const dx=w/cols, dy=h/rows, colors=['#976427','#476052','#a03e28','#674031','#617968'];
+  g.save();
+  for(let r=0;r<rows;r++){
+    const base=y+(r+1)*dy;
+    const light=g.createLinearGradient(0,base-dy,0,base);
+    light.addColorStop(0,'#281412');
+    light.addColorStop(.83,'#ffac58');
+    light.addColorStop(1,'#714229');
+    g.fillStyle=light; g.fillRect(x,base-dy,w,dy);
+    for(let i=0;i<cols;i++){
+      const n=i*13+r*7, b=dx*(.5+.06*(n%4)), a=x+(i+.5)*dx-b/2, t=dy*(.62+.04*(n%6));
+      g.fillStyle=colors[n%5]; g.fillRect(a,base-t*.7,b,t*.7); g.fillRect(a+b*.31,base-t,b*.38,t);
+      g.fillStyle=n%3?'#efd496':'#b13723'; g.fillRect(a,base-t*.52,b,t*.29);
+      g.fillStyle='rgba(255,245,207,.6)'; g.fillRect(a+b*.12,base-t*.66,b*.15,t*.55);
+    }
+    g.fillStyle='#341f18'; g.fillRect(x,base-dy*.09,w,dy*.09);
+  }
+  g.restore();
+}
+
 function glowTexture() {
   if (glowTex) return glowTex;
   const [c, g] = canvas(64, 64), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   glowTex = new THREE.CanvasTexture(c); glowTex.colorSpace = THREE.SRGBColorSpace; return glowTex;
+}
+
+// Retain indexed corners of each primitive and omit UVs on the
+// untextured solids. The painted signs and their glow maps stay separate.
+function joinSolids(parts) {
+  let vertices = 0, indices = 0;
+  for (const {g} of parts) {
+    vertices += g.attributes.position.count;
+    indices += (g.index || g.attributes.position).count;
+  }
+  const position = new Float32Array(vertices*3), normal = new Int8Array(vertices*3);
+  const color = new Uint16Array(vertices*3);
+  const index = vertices < 65535 ? new Uint16Array(indices) : new Uint32Array(indices);
+  let offset = 0, cursor = 0;
+  for (const {g, color:c} of parts) {
+    const p = g.attributes.position, n = g.attributes.normal;
+    position.set(p.array,offset*3);
+    for (let i=0; i<p.count; i++) {
+      const k = (offset+i)*3;
+      normal[k] = Math.round(n.getX(i)*127);
+      normal[k+1] = Math.round(n.getY(i)*127);
+      normal[k+2] = Math.round(n.getZ(i)*127);
+      const scale = 65535 * (n.getY(i)<-.5 ? .77 : 1);
+      color[k] = Math.round(c.r*scale);
+      color[k+1] = Math.round(c.g*scale);
+      color[k+2] = Math.round(c.b*scale);
+    }
+    for (let i=0; i<(g.index || p).count; i++) index[cursor++] = offset + (g.index ? g.index.getX(i) : i);
+    offset += p.count;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setIndex(new THREE.BufferAttribute(index,1));
+  geo.setAttribute('position',new THREE.BufferAttribute(position,3));
+  geo.setAttribute('normal',new THREE.BufferAttribute(normal,3,true));
+  geo.setAttribute('color',new THREE.BufferAttribute(color,3,true));
+  return geo;
 }
 
 // Collects the pieces of one front
@@ -44,10 +101,8 @@ class Front {
   box(x, y, z, w, h, d, color) { return this.push(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), color); }
   cyl(x, y, z, r, h, color, seg = 10, r2 = r) { return this.push(new THREE.CylinderGeometry(r2, r, h, seg).translate(x, y + h / 2, z), color); }
   push(g, color) {
-    g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv');
-    const c = hex(color), a = new Float32Array(g.attributes.position.count * 3);
-    for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.parts.push(g); return this;
+    this.parts.push({g, color:hex(color)});
+    return this;
   }
   // a textured rectangle on the wall: y bottom, z the plane's depth. kind 'wall' is lit by the sun and the lamps, 'lit' is a shop interior that glows
   quad(tex, x, y, z, w, h, o = {}) {
@@ -75,19 +130,55 @@ class Front {
   place(g, x, y, z, ry, color) { if (ry) g.rotateY(ry); return this.push(g.translate(x, y, z), color); }
   chair(x, z, ry, color = '#1c1c1e') {
     const c = Math.cos(ry), s = Math.sin(ry), W = (a, b) => [x + a * c + b * s, z - a * s + b * c];   // local (a right, b forward) -> world
-    this.place(new THREE.BoxGeometry(0.42, 0.05, 0.42), x, 0.45, z, ry, color);
-    const [bx, bz] = W(0, -0.2); this.place(new THREE.BoxGeometry(0.42, 0.45, 0.04), bx, 0.7, bz, ry, color);
-    for (const [a, b] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) { const [lx, lz] = W(a, b); this.cyl(lx, 0, lz, 0.015, 0.45, color, 5); }
+    const frame = color === '#1c1c1e' ? '#343436' : color;
+    const folding = color === '#b82a2a' || color === '#2a52b8' || color === '#6a4a30';
+    // Splayed frame, open back and separate slats. The red and blue
+    // Lizard chairs have scissor legs, the moulded chairs a broad top.
+    const tube = (a, bottom, top, b0, b1) => {
+      const [lx,lz] = W(a,(b0+b1)*.5);
+      const leg = new THREE.CylinderGeometry(.015,.018,Math.hypot(top-bottom,b1-b0),4,1,true);
+      leg.rotateX(Math.atan2(b1-b0,top-bottom));
+      this.place(leg,lx,(bottom+top)*.5,lz,ry,frame);
+    };
+    for (const side of [-1,1]) {
+      const a = side * .18;
+      tube(a,0,.445,folding ? .2 : -.19,-.155);
+      tube(a,0,.445,folding ? -.2 : .19,.155);
+      tube(a,.44,.89,-.155,-.216);
+    }
+    this.place(new THREE.BoxGeometry(.425,.035,.404),x,.45,z,ry,color);
+    for (const y of [.68,.832]) {
+      const [bx,bz] = W(0,-.155-(y-.44)*.136);
+      const plank = new THREE.BoxGeometry(.425,folding ? .085 : .115,.025).rotateX(-.136);
+      this.place(plank,bx,y,bz,ry,color);
+    }
     return this;
   }
-  table(x, z, r = 0.38, h = 0.74, color = '#2a2420', top = '#cfc8b8') { this.cyl(x, 0, z, 0.03, h, color, 6); this.cyl(x, h, z, r, 0.035, top, 14); this.cyl(x, 0, z, 0.2, 0.03, color, 8); return this; }
+  table(x, z, r = 0.38, h = 0.74, color = '#2a2420', top = '#cfc8b8') {
+    this.push(new THREE.CylinderGeometry(.026,.04,h,6,1,true).translate(x,h/2,z),color);
+    this.cyl(x,h,z,r,.035,top,12);
+    this.cyl(x,0,z,.22,.045,color,8,.145);
+    // Thin rolled edge below the tabletop.
+    this.push(new THREE.CylinderGeometry(r*.998,r*.97,.025,10,1,true).translate(x,h-.012,z),color);
+    return this;
+  }
   parasol(x, z, color = '#e8dfc6', r = 1.5, y = 2.3) {
-    this.cyl(x, 0, z, 0.025, y, '#c8c4bc', 6); this.push(new THREE.ConeGeometry(r, 0.45, 8).translate(x, y + 0.22, z), color); this.cyl(x, y + 0.42, z, 0.03, 0.12, '#c8c4bc', 5);
+    const side = r * 1.52, trim = '#b1a182';
+    this.cyl(x,0,z,.032,y+.45,'#51483e',6);
+    this.push(new THREE.ConeGeometry(side/Math.SQRT2,.45,4).rotateY(Math.PI/4).translate(x,y+.225,z),color);
+    for (let i=0;i<4;i++) {
+      const angle = i * Math.PI/2;
+      const flap = new THREE.PlaneGeometry(side,.145).rotateY(angle);
+      this.push(flap.translate(x+Math.sin(angle)*side/2,y-.072,z+Math.cos(angle)*side/2),color);
+      const hem = new THREE.PlaneGeometry(side,.022).rotateY(angle);
+      this.push(hem.translate(x+Math.sin(angle)*side/2,y-.155,z+Math.cos(angle)*side/2),trim);
+    }
+    this.cyl(x,y+.42,z,.042,.095,'#72593d',5);
     return this;
   }
   sphere(x, y, z, r, color) { return this.push(new THREE.SphereGeometry(r, 14, 10).translate(x, y + r, z), color); }
   finish() {
-    if (this.parts.length) { const g = mergeGeometries(this.parts); this.parts.length = 0; const m = new THREE.Mesh(g, this.solidMat); m.castShadow = false; this.group.add(m); this.owned.push(g); }
+    if (this.parts.length) { const g = joinSolids(this.parts); this.parts.length = 0; const m = new THREE.Mesh(g, this.solidMat); m.castShadow = false; this.group.add(m); this.owned.push(g); }
     return this;
   }
   update(night, open, t) {
@@ -236,7 +327,7 @@ function* wdWall() {
   rectM(P, -1.9, 2.35, 0.55, 0.38, '#2a3a58'); rectM(P, -1.84, 2.4, 0.43, 0.28, '#a9c4ea');                                  // the TV
   rectM(P, -2.35, 1.2, 0.7, 0.95, '#efece0'); g.fillStyle = '#c0703a'; g.beginPath(); g.ellipse(P.x(-2.0), P.y(1.95), 0.26 * P.PX, 0.09 * P.PX, 0, 0, TAU); g.fill();   // the hot dog
   rectM(P, 0.1, 0, 1.7, 3.0, '#3a1612'); rectM(P, 0.3, 0.1, 1.3, 2.4, '#7a2a24'); rectM(P, 0.35, 0.9, 1.2, 0.5, '#d89a52');
-  for (let i = 0; i < 9; i++) rectM(P, 0.4 + i * 0.13, 1.5 + (i % 3) * 0.22, 0.07, 0.3, ['#c8a050', '#9ac8a0', '#7a3a2a'][i % 3]);   // bottles
+  shelves(g,P.x(.35),P.y(2.38),1.2*P.PX,.94*P.PX,3,9);
   // the half-round fanlight in red and white sectors
   g.save(); g.beginPath(); g.arc(P.x(0.95), P.y(3.0), 0.85 * P.PX, Math.PI, TAU); g.closePath(); g.clip();
   for (let k = 0; k < 10; k++) { g.fillStyle = k & 1 ? '#f2eee4' : '#c5262c'; g.beginPath(); g.moveTo(P.x(0.95), P.y(3.0)); g.arc(P.x(0.95), P.y(3.0), 0.9 * P.PX, Math.PI + k * Math.PI / 10, Math.PI + (k + 1) * Math.PI / 10); g.closePath(); g.fill(); }
@@ -388,7 +479,7 @@ function* wdmWall() {
   rectM(P, -2.35, 0, 0.95, 2.3, '#4a2e1c'); rectM(P, -2.25, 0.1, 0.75, 2.1, '#6a3e22'); for (let i = 0; i < 4; i++) rectM(P, -2.25, 0.4 + i * 0.5, 0.75, 0.04, 'rgba(0,0,0,.35)');
   g.fillStyle = '#e8b33a'; g.beginPath(); g.moveTo(P.x(-0.4), P.y(0)); g.lineTo(P.x(-0.4), P.y(2.4)); g.arc(P.x(0.55), P.y(2.4), 0.95 * P.PX, Math.PI, TAU); g.lineTo(P.x(1.5), P.y(0)); g.closePath();
   const gr = g.createLinearGradient(0, P.y(2.4), 0, P.y(0)); gr.addColorStop(0, '#d8483c'); gr.addColorStop(1, '#6a1e18'); g.fillStyle = gr; g.fill();
-  for (let r = 0; r < 3; r++) for (let u = 0; u < 9; u++) rectM(P, -0.2 + u * 0.15, 1.6 + r * 0.32, 0.07, 0.24, ['#f0d08a', '#9ad0b0', '#c05030', '#e8e0c8'][(u + r) % 4]);   // bottles on the back wall
+  shelves(g,P.x(-.18),P.y(2.52),1.42*P.PX,.62*P.PX,2,10);
   rectM(P, -0.4, 0.95, 1.9, 0.9, '#7a3a1c'); rectM(P, -0.4, 1.85, 1.9, 0.05, '#c89a4a');   // the bar
   // the round window on the right
   g.fillStyle = '#6a4a22'; g.beginPath(); g.arc(P.x(2.4), P.y(3.0), 0.3 * P.PX, 0, TAU); g.fill(); g.fillStyle = '#2a1a10'; g.beginPath(); g.arc(P.x(2.4), P.y(3.0), 0.22 * P.PX, 0, TAU); g.fill();
@@ -441,7 +532,7 @@ function* lizWall() {
 function lizDoor() {
   const [c, g] = canvas(220, 265);
   g.fillStyle = '#d8d4c8'; g.fillRect(0, 0, 220, 265);                                         // the back wall
-  g.fillStyle = '#5a3a24'; g.fillRect(8, 40, 74, 150); for (let r = 0; r < 4; r++) for (let u = 0; u < 5; u++) { g.fillStyle = ['#c8a050', '#9ac8a0', '#a8483a', '#e0d8c0'][(r + u) % 4]; g.fillRect(14 + u * 14, 50 + r * 34, 8, 22); }   // bottle shelves on the left
+  shelves(g,8,40,74,150,4,5);
   g.fillStyle = '#7ab8d8'; g.fillRect(84, 20, 40, 190); for (let u = 0; u < 40; u += 6) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(84 + u, 20, 2, 190); }   // the pale blue curtain
   g.fillStyle = '#8a1620'; g.fillRect(150, 10, 52, 215); for (let u = 0; u < 52; u += 7) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(150 + u, 10, 3, 215); }   // the deep red curtain
   g.fillStyle = '#e8e4d8'; g.fillRect(8, 190, 74, 60);                                         // the white bar counter
@@ -526,11 +617,44 @@ function slGlass() {
   const [c, g] = canvas(840, 320), gr = g.createLinearGradient(0, 0, 0, 320);
   gr.addColorStop(0, '#3a2a1a'); gr.addColorStop(0.5, '#a8743a'); gr.addColorStop(1, '#d8a460'); g.fillStyle = gr; g.fillRect(0, 0, 840, 320);
   g.fillStyle = '#7a3a22'; g.fillRect(0, 60, 840, 12);                                          // roof beam inside
-  for (let u = 0; u < 7; u++) { g.fillStyle = '#ffe8b0'; g.beginPath(); g.arc(70 + u * 117, 100, 9, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,230,160,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(70 + u * 117, 72); g.lineTo(70 + u * 117, 92); g.stroke(); }   // hanging lamps
+  // Exposed rafters and industrial pendants.
+  for(let u=0;u<7;u++){
+    const x=70+u*117;
+    g.fillStyle='#38261c'; g.fillRect(x-46,0,7,132); g.fillRect(x-1,47,2,50);
+    g.beginPath(); g.moveTo(x-20,99); g.lineTo(x-6,86); g.lineTo(x+6,86); g.lineTo(x+20,99); g.fill();
+    const halo=g.createRadialGradient(x,102,2,x,102,47);
+    halo.addColorStop(0,'#ffeab9'); halo.addColorStop(1,'rgba(248,174,85,0)');
+    g.fillStyle=halo; g.fillRect(x-47,55,94,94);
+    g.fillStyle='#ffe6a8'; g.fillRect(x-18,99,36,3);
+  }
+  shelves(g,14,136,452,68,2,34);
   g.fillStyle = '#b02a22'; g.beginPath(); g.moveTo(520, 120); g.lineTo(760, 120); g.lineTo(790, 170); g.lineTo(490, 170); g.closePath(); g.fill();   // the red awning of the butcher
   g.fillStyle = '#f2e8d0'; g.font = '700 14px Georgia, serif'; g.textAlign = 'center'; g.fillText('CARNEZZERIA', 640, 156);
   g.fillStyle = '#e0c898'; g.fillRect(0, 230, 840, 90); for (let u = 0; u < 20; u++) { g.fillStyle = u & 1 ? '#2a2420' : '#e8e0cc'; g.fillRect(u * 42, 290, 42, 30); }   // counters and a checkerboard floor
-  for (let i = 0; i < 40; i++) { g.fillStyle = ['#2a2a2a', '#d8c8a8', '#6a3a22'][i % 3]; g.beginPath(); g.arc(30 + rnd() * 780, 190 + rnd() * 60, 7 + rnd() * 5, 0, TAU); g.fill(); }   // people, as dark shapes
+  // Sloping glass cases, then clusters of shoppers at the counter.
+  for(let i=0;i<7;i++){
+    const x=i*120;
+    g.fillStyle='#492d20'; g.fillRect(x,198,120,89);
+    g.fillStyle='#b4693c'; g.fillRect(x+3,204,114,28);
+    for(let j=0;j<5;j++){
+      g.fillStyle=['#df943e','#a9452a','#747337'][(j+i)%3]; g.fillRect(x+6+j*22,215,19,11);
+    }
+    g.fillStyle='rgba(198,225,224,.32)'; g.fillRect(x+3,201,114,32);
+    g.fillStyle='#ebc690'; g.fillRect(x,200,120,3); g.fillRect(x,232,120,4);
+    g.fillStyle='#79442c'; g.fillRect(x+5,241,110,40);
+  }
+  // Ten samples per shopper keep the shared paint stream aligned (formerly 40 dots × 3).
+  for(const centre of [28,62,177,205,244,360,396,538,567,596,762,802]){
+    const x=centre+rnd()*10, y=178+rnd()*25, lean=rnd()*8-4, radius=8+rnd()*4;
+    const width=15+rnd()*5, hem=y+53+rnd()*12, foot=290+rnd()*17;
+    g.fillStyle=rnd()<.5?'#34282a':'#483834';
+    g.fillRect(x-12,hem-12,10,foot-hem+12); g.fillRect(x+2,hem-12,10,foot-hem+12);
+    g.fillStyle=rnd()<.5?'#36241f':'#674132';
+    g.beginPath(); g.arc(x+lean,y,radius,0,TAU); g.fill();
+    g.fillStyle=['#31201c','#5c473f','#79392d','#352b26'][Math.floor(rnd()*4)];
+    g.beginPath(); g.ellipse(x,y+25,width,18,0,0,TAU); g.fill();
+    g.fillRect(x-width,y+25,2*width,hem-y-25);
+  }
   return texOf(c);
 }
 function slBunting() {
@@ -559,7 +683,18 @@ function* buildSanlorenzo() {
   for (let i = -4; i <= 4; i++) F.light(i * 1.0, 3.35 - Math.abs(i) * 0.02, 0.9, 0.7, '#ffd890', 0.75);
   F.light(-2.6, 1.8, 0.4, 4.4, '#ffb060', 0.5); F.light(2.6, 1.8, 0.4, 4.4, '#ffb060', 0.5);
   // picnic tables and plastic chairs on the covered terrace, a rack of bikes
-  for (const [tx, tz] of [[-3.0, 2.2], [0.0, 2.4], [3.0, 2.2]]) { F.box(tx, 0.72, tz, 1.8, 0.05, 0.8, '#b08a56'); for (const dz of [-0.62, 0.62]) F.box(tx, 0.42, tz + dz, 1.8, 0.05, 0.28, '#b08a56'); F.box(tx - 0.7, 0, tz, 0.06, 0.72, 0.9, '#6a5236'); F.box(tx + 0.7, 0, tz, 0.06, 0.72, 0.9, '#6a5236'); yield; }
+  for (const [tx, tz] of [[-3.0, 2.2], [0.0, 2.4], [3.0, 2.2]]) {
+    for(let i=0;i<4;i++) F.box(tx,.72,tz-.3+i*.2,1.8,.05,.193,i%2?'#bc925e':'#ae8051');
+    for(const dz of [-.62,.62]) F.box(tx,.42,tz+dz,1.8,.05,.28,'#b08a56');
+    for(const dx of [-.68,.68]){
+      F.box(tx+dx,.345,tz,.09,.075,1.45,'#92693e');
+      for(const dir of [-1,1]){
+        const leg=new THREE.BoxGeometry(.09,.83,.087).rotateX(dir*.53);
+        F.push(leg.translate(tx+dx,.36,tz-dir*.35),'#795737');
+      }
+    }
+    yield;
+  }
   for (const [cx, cz, ry] of [[-1.6, 3.6, 0.2], [-0.8, 3.7, -0.2], [1.5, 3.7, 0.3], [2.2, 3.5, -0.3]]) { F.chair(cx, cz, ry, '#d8d4c8'); yield; }
   F.pool(0, 2.2, 5.2, '#ffa860', 0.4);
   yield;
@@ -600,11 +735,29 @@ function* polWall() {
 function polInside() {   // the shutter up: a glass door on the left, a window on the right, a warm room with a bar, bottles, a red and white scarf on the wall
   const [c, g] = canvas(270, 275), gr = g.createLinearGradient(0, 0, 0, 275);
   gr.addColorStop(0, '#3a2414'); gr.addColorStop(0.6, '#8a5a2a'); gr.addColorStop(1, '#c8904a'); g.fillStyle = gr; g.fillRect(0, 0, 270, 275);
-  g.fillStyle = '#5a3a1e'; g.fillRect(120, 40, 140, 90); for (let r = 0; r < 3; r++) for (let u = 0; u < 12; u++) { g.fillStyle = ['#d8a040', '#3a6a3a', '#a83a2a', '#e8e0c8'][(r + u) % 4]; g.fillRect(126 + u * 11, 48 + r * 28, 6, 20); }   // bottle shelves
+  shelves(g,120,40,140,90,3,12);
   g.fillStyle = '#f0ece2'; g.fillRect(130, 20, 60, 9); g.fillStyle = '#c8202e'; g.fillRect(190, 20, 60, 9);                 // a white and red scarf over the shelves
   g.fillStyle = '#6a3e1c'; g.fillRect(110, 175, 160, 60); g.fillStyle = '#9a6430'; g.fillRect(110, 170, 160, 8);       // the bar counter
   for (let i = 0; i < 3; i++) { g.fillStyle = '#e8b030'; g.fillRect(140 + i * 40, 150, 12, 20); g.fillStyle = '#fbf6e6'; g.fillRect(140 + i * 40, 146, 12, 5); }   // three beers on the counter
-  for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(20,12,8,.65)'; g.beginPath(); g.arc(30 + i * 60 + rnd() * 10, 150 + rnd() * 20, 13, 0, TAU); g.fill(); g.fillRect(18 + i * 60, 160, 26, 70); }   // people, as dark shapes
+  // Sloping glass cases, then clusters of shoppers at the counter.
+  for(let i=0;i<7;i++){
+    const x=i*120;
+    g.fillStyle='#492d20'; g.fillRect(x,198,120,89);
+    g.fillStyle='#b4693c'; g.fillRect(x+3,204,114,28);
+    for(let j=0;j<5;j++){
+      g.fillStyle=['#df943e','#a9452a','#747337'][(j+i)%3]; g.fillRect(x+6+j*22,215,19,11);
+    }
+    g.fillStyle='rgba(198,225,224,.32)'; g.fillRect(x+3,201,114,32);
+    g.fillStyle='#ebc690'; g.fillRect(x,200,120,3); g.fillRect(x,232,120,4);
+    g.fillStyle='#79442c'; g.fillRect(x+5,241,110,40);
+  }
+  for(let i=0;i<16;i++){
+    const x=26+49*i+16*Math.sin(i*5), y=182+(i*13)%28;
+    g.fillStyle=['#251b19','#51413a','#583227','#352b26'][i%4];
+    g.beginPath(); g.arc(x,y,10,0,TAU); g.fill();
+    g.beginPath(); g.ellipse(x,y+33,18,26,0,0,TAU); g.fill();
+    g.fillRect(x-14,y+39,11,262-y); g.fillRect(x+2,y+39,11,262-y);
+  }
   g.fillStyle = 'rgba(255,240,210,.12)'; g.fillRect(0, 0, 270, 275);
   g.fillStyle = '#2c2c2e'; g.fillRect(0, 0, 270, 6); g.fillRect(0, 0, 6, 275); g.fillRect(264, 0, 6, 275); g.fillRect(100, 0, 7, 275); g.fillRect(100, 190, 170, 6);   // aluminium frames
   g.fillStyle = 'rgba(200,220,235,.12)'; g.beginPath(); g.moveTo(10, 10); g.lineTo(60, 10); g.lineTo(10, 90); g.fill(); g.beginPath(); g.moveTo(115, 10); g.lineTo(190, 10); g.lineTo(115, 110); g.fill();   // reflections
@@ -685,7 +838,7 @@ function* drunksWall() {
 function drunksInside() {   // the shutter up: a long bar with shelves of bottles in warm light, people at the counter
   const [c, g] = canvas(320, 270), gr = g.createLinearGradient(0, 0, 0, 270);
   gr.addColorStop(0, '#2a1608'); gr.addColorStop(0.6, '#8a4a1a'); gr.addColorStop(1, '#d08a3a'); g.fillStyle = gr; g.fillRect(0, 0, 320, 270);
-  for (let r = 0; r < 3; r++) for (let u = 0; u < 16; u++) { g.fillStyle = ['#e8b030', '#3a6a3a', '#a83a2a', '#e8e0c8', '#5a3018'][(r * 3 + u) % 5]; g.fillRect(20 + u * 18, 30 + r * 30, 8, 22); }
+  shelves(g,16,24,288,92,3,16);
   g.fillStyle = '#4a2a12'; g.fillRect(0, 170, 320, 60); g.fillStyle = '#8a5428'; g.fillRect(0, 164, 320, 8);   // the counter
   for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(16,10,6,.7)'; g.beginPath(); g.arc(30 + i * 62 + rnd() * 10, 140 + rnd() * 16, 14, 0, TAU); g.fill(); g.fillRect(17 + i * 62, 150, 28, 80); }
   g.fillStyle = 'rgba(200,220,235,.1)'; g.beginPath(); g.moveTo(10, 10); g.lineTo(90, 10); g.lineTo(10, 120); g.fill();
