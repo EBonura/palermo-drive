@@ -27,17 +27,27 @@ export const transitioning = (im, u) => u.fs === 2 || u.fs === 3 ||
 // visit would keep the same level and shadow state. Empty during fades.
 export function cellLevel(mesh) {
   const u = mesh.userData;
-  return { mesh, min: u.mind ?? -Infinity, max: u.maxd, lo: 0, hi: 0 };
+  const row = { mesh, min: u.mind ?? -Infinity, max: u.maxd, lo: 0, hi: 0, words: null, slot: 0 };
+  mesh._cellLevel = row;
+  return row;
 }
 
 export function updateLevel(row, d, dt, noFade) {
   const { mesh: im, min, max } = row, u = im.userData;
+  const wasVisible = im.visible;
   u.seen = true;
   if (u.sib) {
     const margin = u.want ? LOD_FADE : 0;
     lodStep(im, u, d >= min - margin && d < max + margin, dt);
   } else if (noFade) im.visible = d >= min && d < max;
   else im.visible = fadeStep(im, d >= min && d < max + (u.fs ? FADE_HY : 0), dt, LOD_RAMP) !== 0;
+  // The main view assigns slots during each scene rebuild. Keep a fading
+  // level in the list until its last visible frame, including sibling holds.
+  if (row.words && im.visible !== wasVisible) {
+    const slot = row.slot, bit = 1 << (slot & 31);
+    if (im.visible) row.words[slot >>> 5] |= bit;
+    else row.words[slot >>> 5] &= ~bit;
+  }
   if (u.shadowd) im.castShadow = d < u.shadowd;
 
   const active = transitioning(im, u);

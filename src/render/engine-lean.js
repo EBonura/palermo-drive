@@ -172,6 +172,9 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // leaves: static meshes with a box that can be tested. always: anything that moves, is not a mesh, or asks not to be frustum culled (kept whole, children and all).
   // groups: the frozen nodes in between; a change in any of them is noticed the frame it happens and the lists are rebuilt before anything stale is drawn.
   const worldRoot = world ? scene.children.find(o => o.name === 'world') : null;
+  // One bit per leaf in scene order. Only distance-managed props may
+  // clear theirs. Other meshes keep the ordinary dynamic visibility check.
+  const leafWords = [];
   const leaves = [], leafGroup = [], always = [], groups = [], groupParent = [], groupKids = [], groupLast = [], boxQueue = [];
   let boxes = new Float32Array(0), groupOk = new Uint8Array(0), leafCount = 0;
   // Streaming changes the scene several times a second. Reuse the packed box
@@ -185,6 +188,10 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       boxes = larger;
     }
     leafGroup[n] = g;
+    const cell = l._cellLevel;
+    if (cell) { cell.words = leafWords; cell.slot = n; }
+    if ((n & 31) === 0) leafWords[n >>> 5] = 0;
+    if (!cell || l.visible) leafWords[n >>> 5] |= 1 << (n & 31);
     // A scene change and a moved mesh can land on the same frame.
     // Don't let the rebuild consume the dirty flag before refreshing its box.
     if (l.matrixWorldNeedsUpdate) {
@@ -231,6 +238,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       else if (c.isMesh && !c.matrixAutoUpdate && c.frustumCulled && !c.children.length) addLeaf(c, r);
       else always.push(c);
     }
+    leafWords.length = (leafCount + 31) >>> 5;
     leaves.length = leafGroup.length = leafCount;
     if (groupOk.length < groups.length) groupOk = new Uint8Array(2 * groups.length);
     st.leaves = leaves.length; st.groups = groups.length; st.always = always.length;
@@ -392,7 +400,11 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const nearlyFlat = Math.abs(_nT.y) < 1e-4 * _nT.length() || Math.abs(_nB.y) < 1e-4 * _nB.length();
     const left = Math.floor(camX / T) - 1, north = Math.floor(camZ / T) - 1;
     fanGrid.update(grids, key, left, north);
-    const { heights, width } = fanGrid, x0 = left * T, z0 = north * T;
+    castFan(fanGrid.heights, fanGrid.width, left * T, north * T, camX, camY, camZ, X, fx, fz, nearlyFlat);
+  }
+  // Keep the camera numbers local to the inner loop. WebKit can optimise
+  // this independently of the matrix and grid setup, even on a moving view.
+  function castFan(heights, width, x0, z0, camX, camY, camZ, X, fx, fz, nearlyFlat) {
     let steps = 0;
     for (let e = 0; e <= RAYS; e++) {
       const sx = -X + 2 * X * e / RAYS, q = 1 / Math.sqrt(1 + sx * sx), dx = (fx - fz * sx) * q, dz = (fz + fx * sx) * q, base = e * REC;
@@ -598,7 +610,11 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         if (!batch || !a.userData.viewMaterial || !batches.add(a, api.wholeVehicles)) flat.push(a);
       }
       let hid = 0, out = 0, tested = 0;
-      for (let n = 0; n < leaves.length; n++) {
+      let remaining = 0, word = -1;
+      while (remaining || word + 1 < leafWords.length) {
+        if (!remaining) { remaining = leafWords[++word]; if (!remaining) continue; }
+        const n = word * 32 + 31 - Math.clz32(remaining & -remaining);
+        remaining &= remaining - 1;
         const l = leaves[n];
         if (l.matrixWorldNeedsUpdate) { l.updateMatrixWorld(true); boxFor(l, n, true); staticsDirty = true; }   // a frozen object that was moved
         if (!l.visible || !groupOk[leafGroup[n]]) continue;

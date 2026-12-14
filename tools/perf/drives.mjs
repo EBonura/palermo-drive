@@ -178,6 +178,7 @@ export const measureFrames = async (seconds, sections = false) => {
   const frame = g.perf.frame;
   const ticks = sections ? [] : undefined;
   const initialRefresh = g.perf.stats().refreshMs;
+  const leanStart = sections && g.lean?.stats();
   let skipped = 0;
   g.perf.frame = function (now) {
     began = performance.now(); raf = now; if (sections) costs = {};
@@ -234,7 +235,11 @@ export const measureFrames = async (seconds, sections = false) => {
   const gaps = frames.slice(1).sort((a, b) => a.gap - b.gap);
   const pct = p => +gaps[Math.ceil(gaps.length * p) - 1].gap.toFixed(2);
   const avg = key => +(frames.reduce((sum, f) => sum + f[key], 0) / frames.length).toFixed(2);
-  return { hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
+  const leanEnd = leanStart && g.lean.stats();
+  const count = leanEnd && leanEnd.fr - leanStart.fr;
+  const culling = count > 0 ? { frames: count, fanMs: (leanEnd.fanT - leanStart.fanT) / count,
+    leafMs: (leanEnd.leafT - leanStart.leafT) / count } : undefined;
+  return { culling, hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
     cadence, p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
     // Compact rows keep long drives within WebKit's message limit.
