@@ -65,10 +65,12 @@ export function wallMaterial() {
 }
 // a material with the wall program (same code, same cache key) and a one-layer array instead of the painted one, for src/render/warm.js: the program is linked while the loading screen is up, and the painting of the
 // layers (workers, a layer a step) is not asked for before the first tile with walls
-export function wallStandIn() {
+function placeholderTexture() {
   const t = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
-  return makeWallMaterial(t);
+  return t;
 }
+export function wallStandIn() { return makeWallMaterial(placeholderTexture()); }
+export function concreteStandIn() { return makeConcreteMaterial(placeholderTexture()); }
 function makeWallMaterial(tex) {
   const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
   MAT.onBeforeCompile = (sh) => {
@@ -92,9 +94,11 @@ let CMAT = null;
 const CGLSL = `
 float cN( float x ) { float i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f ); return mix( wtH( vec2( i, 0.5 ) ), wtH( vec2( i + 1.0, 0.5 ) ), f ); }`;
 export function concreteMaterial() {
-  if (CMAT) return CMAT;
-  const tex = wallTexture(), L = LAYER.t, f = v => v.toFixed(6);
-  CMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
+  return CMAT ||= makeConcreteMaterial(wallTexture());
+}
+function makeConcreteMaterial(tex) {
+  const L = LAYER.t, f = v => v.toFixed(6);
+  const CMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
   CMAT.onBeforeCompile = (sh) => {
     sh.uniforms.wallTex = { value: tex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aConc; varying vec4 vCc;')
