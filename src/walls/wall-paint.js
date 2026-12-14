@@ -1,9 +1,13 @@
-// The painters of the baked walls' texture array (src/walls/wall-tex.js): one 512 px layer per kind, drawn with canvas 2D and a seeded generator. No THREE and no game data, so the same file runs on the main thread and in a
+// The painters of the baked walls' texture array (src/walls/wall-tex.js): one 384 px layer per kind, drawn with canvas 2D and a seeded generator. No THREE and no game data, so the same code runs on the main thread and in a
 // pool worker (src/walls/wall-task.js, which gives the worker a document that makes OffscreenCanvas, as src/workers/worker.js does for the buildings' atlas).
+import { paintHedge, paintWallHedge } from './hedge-wall.js';
 import { rng } from '../core/rng.js';
 
 
-export const S = 512;
+// Keep the 512-unit artwork independent of the GPU backing. This retains
+// physical dimensions and line weights, including on OffscreenCanvas.
+const S = 512, SIZE = 384;
+export { SIZE as S };
 // layer order is part of the contract with src/walls/fences.js
 export const LAYER = {
   w: { i: 0, pw: 4.0, ph: 3.0 },   // plaster with age stains: garden and parcel walls
@@ -14,7 +18,7 @@ export const LAYER = {
   h: { i: 5, pw: 2.4, ph: 2.4 },   // hedge: leafy clumps
   cap: { i: 6, pw: 2.0, ph: 2.0 }, // the top of a wall: coping stone
   x: { i: 7, pw: 4.0, ph: 3.0 },   // worn city wall: patched lime wash, torn posters and black-bordered notices, spray tags (long street walls, src/walls/fence-walls.js)
-  p: { i: 8, pw: 4.0, ph: 3.0 },   // hoarding: corrugated sheet on posts, rust, pasted bills, tags
+  p: { i: 8, pw: 6.0, ph: 3.0 },   // hoarding: corrugated sheet on posts, rust, pasted bills, tags
   n: { i: 9, pw: 4.0, ph: 3.0 },   // lime wash without a fallen patch: village, garden and parapet walls (src/walls/fence-walls.js), so not every plaster wall carries the same torn mark
   o: { i: 10, pw: 3.2, ph: 2.4 },  // old rubble wall grown over: moss in the joints, ivy hanging from the top, weeds (the lanes of the hills and the countryside, zw22)
   m: { i: 11, pw: 4.0, ph: 3.0 },  // old render gone grey and mossy: black algae runs from the top, moss, a curtain of ivy here and there
@@ -34,30 +38,48 @@ function wrap(x, y, w, h, fn) {
     fn(X, Y);
   }
 }
-const speckles = (g, r, n, cols, a = 1) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; const s = 1 + r() * 2; g.fillStyle = cols[i % cols.length]; wrap(r() * S, r() * S, s, s, (X, Y) => g.fillRect(X, Y, s, s)); } };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const jit = (c, k) => c.map(v => Math.max(0, Math.min(255, Math.round(v * k))));
 
-// courses of stones: rows of height `rh` (metres, +-var), stones of width `sw` (+-var), colours from `pal`, joints in `joint`; `round` rounds the corners (px)
+// courses of stones: rows of height `rh` (metres, +-var), stones of width `sw` (+-var), colours from `pal`, joints in `joint`; `round` sets the corner chip size (px)
 function courses(g, r, sx, sy, o) {
   g.fillStyle = o.joint; g.fillRect(0, 0, S, S);
   // row heights and stone widths are scaled to add up to exactly the tile, so the courses meet across the edges and the texture repeats without a seam
   const fit = (list) => { const t = list.reduce((a, v) => a + v, 0); return list.map(v => v * S / t); };
   const rows = []; let tot = 0; while (tot < S) { const v = o.rh * (1 + (r() - 0.5) * o.rv) * sy; rows.push(v); tot += v; }
   if (tot - S > rows[rows.length - 1] * 0.5) { rows.pop(); }
-  let y = 0;
+  let y = 0, row = 0;
   for (const rh of fit(rows)) {
-    const ws = []; let t = 0; while (t < S) { const v = o.sw * (1 + (r() - 0.5) * o.sv) * sx; ws.push(v); t += v; }
-    if (t - S > ws[ws.length - 1] * 0.5) ws.pop();
-    let x = 0;
+    const ws = []; let t = 0;
+    while (t < S) { const v = o.sw * (1 + (r() - .5) * o.sv) * sx; ws.push(v); t += v; }
+    if (t - S > ws[ws.length - 1] * .5) ws.pop();
+    // Shift alternate courses. All random choices are made before wrapping:
+    // both sides of a boundary stone have the same colour, bevel and pits.
+    let x = -(row++ % 2 ? .48 : .05) * S / ws.length;
     for (const sw of fit(ws)) {
-      const k = 0.88 + r() * 0.24, c = jit(o.pal[(r() * o.pal.length) | 0], k), gap = o.gap;
-      wrap(x, y, sw, rh, (X, Y) => {
-        g.fillStyle = rgba(c, 1);
-        g.beginPath(); if (g.roundRect) g.roundRect(X + gap, Y + gap, sw - 2 * gap, rh - 2 * gap, o.round); else g.rect(X + gap, Y + gap, sw - 2 * gap, rh - 2 * gap); g.fill();
-        g.fillStyle = 'rgba(255,255,245,0.16)'; g.fillRect(X + gap + 1, Y + gap, sw - 2 * gap - 2, 2);          // the lit top edge
-        g.fillStyle = 'rgba(30,24,16,0.20)'; g.fillRect(X + gap + 1, Y + rh - gap - 3, sw - 2 * gap - 2, 3);      // the shadow under it
-        if (o.pits) for (let q = 0; q < o.pits; q++) { g.fillStyle = 'rgba(40,32,22,0.28)'; const px = X + gap + r() * (sw - 2 * gap), py = Y + gap + r() * (rh - 2 * gap), pr = 1 + r() * 2.2; g.beginPath(); g.arc(px, py, pr, 0, 7); g.fill(); }
+      const c = jit(o.pal[(r() * o.pal.length) | 0], .91 + r() * .18);
+      const gap = o.gap * .58, w = sw - 2*gap, h = rh - 2*gap;
+      const chip = Math.min(o.round, w*.2, h*.22), points = [];
+      for (const [u,v] of [[0,0],[1,0],[1,1],[0,1]]) {
+        const dx = chip * (.12 + r()*.88), dy = chip * (.12 + r()*.88);
+        const a = [u*w, v*h + (v ? -dy : dy)], b = [u*w + (u ? -dx : dx), v*h];
+        points.push(...(u === v ? [a,b] : [b,a]));
+      }
+      const pits = [];
+      for (let i=0; i<o.pits; i++) pits.push([.1+r()*.8, .12+r()*.76, .8+r()*1.6]);
+      wrap(x, y, sw, rh, (X,Y) => {
+        X += gap; Y += gap;
+        g.beginPath();
+        for (const [u,v] of points) g.lineTo(X+u,Y+v);
+        g.closePath();
+        const gr = g.createLinearGradient(X,Y,X+w*.09,Y+h);
+        gr.addColorStop(0,rgba(jit(c,1.12),1)); gr.addColorStop(.12,rgba(c,1));
+        gr.addColorStop(.89,rgba(jit(c,.95),1)); gr.addColorStop(1,rgba(jit(c,.74),1));
+        g.fillStyle = gr; g.fill();
+        g.strokeStyle = 'rgba(65,45,23,.31)'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = 'rgba(232,220,185,.35)'; g.fillRect(X+chip,Y,w-2*chip,1);
+        g.fillStyle = 'rgba(41,30,22,.33)';
+        for (const [u,v,d] of pits) g.fillRect(X+u*w,Y+v*h,d*1.4,d);
       });
       x += sw;
     }
@@ -87,9 +109,10 @@ function moss(g, r, n, y0, y1, a0) {   // soft green patches between y0 and y1 (
     wrap(x - rx, y - ry, 2 * rx, 2 * ry, (X, Y) => { const gr = g.createRadialGradient(X + rx, Y + ry, 1, X + rx, Y + ry, rx); gr.addColorStop(0, rgba(c, a0 + r() * 0.25)); gr.addColorStop(1, rgba(c, 0)); g.fillStyle = gr; g.beginPath(); g.ellipse(X + rx, Y + ry, rx, ry, r() * 3, 0, 7); g.fill(); });
   }
 }
-function weeds(g, r, sx, sy, n, y0) {   // tufts of grass and weeds, low on the wall (below y0 m from the top) and in its cracks
+function weeds(g, r, sx, sy, n, y0, joint = 0) {   // tufts of grass and weeds, low on the wall (below y0 m from the top) and in its cracks
   for (let i = 0; i < n; i++) {
-    const x = r() * S, y = (y0 + r() * (S / sy - y0)) * sy, k = 5 + ((r() * 7) | 0), hgt = (0.08 + r() * 0.2) * sy;
+    const depth = (y0 + r() * (S / sy - y0)) * sy;
+    const x = r() * S, y = joint ? Math.ceil(depth / joint) * joint : depth, k = 5 + ((r() * 7) | 0), hgt = (0.08 + r() * 0.2) * sy;
     g.lineWidth = 1.6; g.lineCap = 'round';
     for (let q = 0; q < k; q++) { const c = jit(LEAF[(r() * LEAF.length) | 0], 1.05 + r() * 0.25), ang = -Math.PI / 2 + (r() - 0.5) * 1.6, l = hgt * (0.5 + r() * 0.6); g.strokeStyle = rgba(c, 0.9); wrap(x - l, y - l, 2 * l, 2 * l, (X, Y) => { g.beginPath(); g.moveTo(X + l, Y + l); g.quadraticCurveTo(X + l + Math.cos(ang) * l * 0.5, Y + l + Math.sin(ang) * l * 0.6, X + l + Math.cos(ang) * l, Y + l + Math.sin(ang) * l); g.stroke(); }); }
     if (r() < 0.4) for (let q = 0; q < 5; q++) leaf(g, r, x + (r() - 0.5) * 14, y - r() * hgt * 0.6, 3 + r() * 3);
@@ -110,22 +133,8 @@ function hedgeWall(g, r, sx, sy, plinth) {
     g.fillStyle = 'rgba(110,100,80,0.28)'; g.fillRect(0, S - 0.22 * sy, S, 0.22 * sy);   // the damp, dirty foot
     g.strokeStyle = 'rgba(60,50,38,0.35)'; g.lineWidth = 1; for (let i = 0; i < 5; i++) { let x = r() * S, y = edge + r() * (S - edge) * 0.7; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 8; y += 6 + r() * 12; g.lineTo(x, y); } g.stroke(); }
   }
-  g.fillStyle = '#3f5a2c'; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= S; x += 8) g.lineTo(x, rag(x) + 5); g.lineTo(S, 0); g.closePath(); g.fill();   // the dark body of the hedge
-  const tones = [[104, 140, 66], [78, 112, 52], [122, 154, 76], [60, 92, 44], [138, 164, 86], [88, 124, 56], [70, 104, 60]];
-  for (let i = 0; i < 3400; i++) {
-    const x = r() * S, y = r() * (edge + 0.1 * sy), w = 4 + r() * 6, h = 2.5 + r() * 3.5, a = r() * 6.28;
-    if (y > rag(x)) continue;
-    const c = jit(tones[(r() * tones.length) | 0], 0.88 + r() * 0.24);
-    wrap(x - w, y - w, 2 * w, 2 * w, (X, Y) => { g.save(); g.translate(X + w, Y + w); g.rotate(a); g.fillStyle = rgba(c, 0.98); g.beginPath(); g.ellipse(0, 0, w, h, 0, 0, 7); g.fill(); g.restore(); });
-  }
-  for (let i = 0; i < 10; i++) {   // bougainvillea: a few splashes, each a cluster of small papery bracts
-    const cx = r() * S, cy = r() * edge * 0.85, n = 14 + ((r() * 16) | 0), c = r() < 0.7 ? [200, 56, 122] : r() < 0.5 ? [222, 118, 150] : [226, 140, 60];
-    for (let k = 0; k < n; k++) { const x = cx + (r() - 0.5) * 34, y = cy + (r() - 0.5) * 22, rr = 2 + r() * 2.6; wrap(x - rr, y - rr, 2 * rr, 2 * rr, (X, Y) => { g.fillStyle = rgba(jit(c, 0.9 + r() * 0.2), 0.95); g.beginPath(); g.arc(X + rr, Y + rr, rr, 0, 7); g.fill(); }); }
-  }
-  for (let x = 0; x < S; x += 5) { const e = rag(x), n = 1 + ((r() * 2) | 0); for (let k = 0; k < n; k++) leaf(g, r, x + r() * 5, e + (r() - 0.55) * 0.1 * sy, 3 + r() * 3); }   // the fringe where the green meets the plinth
-  const sh = g.createLinearGradient(0, rag(S / 2), 0, rag(S / 2) + 0.3 * sy); sh.addColorStop(0, 'rgba(20,28,12,0.32)'); sh.addColorStop(1, 'rgba(20,28,12,0)'); g.fillStyle = sh; g.fillRect(0, rag(S / 2) + 2, S, 0.3 * sy);   // the shade under the hedge
+  paintWallHedge(g, r, sy, rag);
   weeds(g, r, sx, sy, 6, 2.3);
-  speckles(g, r, 2200, ['rgba(0,0,0,0.08)', 'rgba(255,255,255,0.07)']);
 }
 
 // fieldstone: angular stones of very mixed size packed tight on the tile (toroidal, so it repeats), grey-brown, a little dark mortar between; y 0 is the wall top, which carries a dark stained band
@@ -133,12 +142,30 @@ function hedgeWall(g, r, sx, sy, plinth) {
 function fieldstone(g, r, sx, sy) {
   g.fillStyle = '#78756a'; g.fillRect(0, 0, S, S);
   const placed = [], tor = (a, b) => { let d = Math.abs(a - b); return d > S / 2 ? S - d : d; };
-  const classes = [[0.13, 200], [0.09, 900], [0.065, 4000], [0.045, 8000], [0.03, 9000], [0.022, 9000]];   // [mean radius in metres, tries]
+  // A toroidal proximity grid avoids searching every stone for each of
+  // the 31,100 placement attempts. Insert into every touched cell so only
+  // a trial stone's own cells are visited, including across the seam.
+  const side = 32, grid = Array.from({ length: side * side }, () => []);
+  function fits(x, y, rad, insert) {
+    const d = rad * .8, unit = side / S;
+    for (let iz=Math.floor((y-d)*unit); iz<=Math.floor((y+d)*unit); iz++) {
+      for (let ix=Math.floor((x-d)*unit); ix<=Math.floor((x+d)*unit); ix++) {
+        const cell = grid[(iz & (side - 1)) * side + (ix & (side - 1))];
+        if (insert) { cell.push(insert); continue; }
+        for (const q of cell) {
+          const dx = tor(x,q.x), dy = tor(y,q.y)/.72, limit = (rad+q.rad)*.8;
+          if (dx*dx+dy*dy < limit*limit) return false;
+        }
+      }
+    }
+    return true;
+  }
+  const classes = [[.13,200],[.09,900],[.065,4000],[.045,8000],[.03,9000],[.022,9000]];
   for (const [rm, tries] of classes) for (let t = 0; t < tries; t++) {
-    const rad = rm * sx * (0.7 + r() * 0.6), x = r() * S, y = r() * S, sq = 0.55 + r() * 0.35;
-    let ok = true;
-    for (const q of placed) { if (Math.hypot(tor(x, q.x), tor(y, q.y) / 0.72) < (rad + q.rad) * 0.8) { ok = false; break; } }
-    if (ok) placed.push({ x, y, rad, sq, rot: (r() - 0.5) * 0.6 });
+    const rad = rm*sx*(.7+r()*.6), x = r()*S, y = r()*S, sq = .55+r()*.35;
+    if (!fits(x,y,rad)) continue;
+    const q = { x, y, rad, sq, rot: (r()-.5)*.6 };
+    placed.push(q); fits(x,y,rad,q);
   }
   const pal = [[152, 148, 140], [136, 133, 126], [160, 152, 138], [122, 120, 114], [146, 143, 136], [168, 160, 146], [110, 108, 102], [156, 148, 134]];
   for (const q of placed) {
@@ -146,17 +173,31 @@ function fieldstone(g, r, sx, sy) {
     for (let i = 0; i < n; i++) { const a = a0 + (i + (r() - 0.5) * 0.45) / n * 6.283, rr = q.rad * (0.72 + r() * 0.5); pts.push([Math.cos(a) * rr, Math.sin(a) * rr * q.sq]); }
     const cs = Math.cos(q.rot), sn = Math.sin(q.rot);
     wrap(q.x - q.rad * 1.3, q.y - q.rad * 1.3, 2.6 * q.rad, 2.6 * q.rad, (X, Y) => {
+      X += q.rad*1.3; Y += q.rad*1.3; // wrap passes the box corner, not its centre
       const path = (dx, dy) => { g.beginPath(); pts.forEach((p, i) => { const px = X + p[0] * cs - p[1] * sn + dx, py = Y + p[0] * sn + p[1] * cs + dy; i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.closePath(); };
       path(1, 1.5); g.fillStyle = 'rgba(30,26,18,0.35)'; g.fill();
       path(0, 0); g.fillStyle = rgba(c, 1); g.fill();
-      path(0, 0); g.save(); g.clip(); const gr = g.createLinearGradient(X - q.rad, Y - q.rad, X + q.rad, Y + q.rad); gr.addColorStop(0, 'rgba(255,250,235,0.16)'); gr.addColorStop(0.55, 'rgba(255,250,235,0)'); gr.addColorStop(1, 'rgba(30,24,16,0.2)'); g.fillStyle = gr; g.fillRect(X - q.rad * 1.3, Y - q.rad * 1.3, 2.6 * q.rad, 2.6 * q.rad); g.restore();
+      // Refill the same path directly: clip() would force the worker to
+      // discard this expensive layer and paint it again on the main thread.
+      const gr = g.createLinearGradient(X-q.rad,Y-q.rad,X+q.rad,Y+q.rad);
+      gr.addColorStop(0,'rgba(255,250,235,.31)'); gr.addColorStop(.5,'rgba(255,250,235,0)');
+      gr.addColorStop(1,'rgba(30,24,16,.34)'); g.fillStyle = gr; g.fill();
     });
   }
   for (let i = 0; i < 18; i++) { const x = r() * S, w = (0.05 + r() * 0.2) * sx, len = (0.6 + r() * 1.6) * sy;   // weathering streaks from the top
     wrap(x, 0, w, len, (X, Y) => { const gr = g.createLinearGradient(0, 0, 0, len); gr.addColorStop(0, 'rgba(30,26,18,0.13)'); gr.addColorStop(1, 'rgba(30,26,18,0)'); g.fillStyle = gr; g.fillRect(X, 0, w, len); }); }
   const band = g.createLinearGradient(0, 0, 0, 0.55 * sy); band.addColorStop(0, 'rgba(28,24,16,0.34)'); band.addColorStop(1, 'rgba(28,24,16,0)'); g.fillStyle = band; g.fillRect(0, 0, S, 0.55 * sy);   // the stained top
   weeds(g, r, sx, sy, 4, 2.3);
-  speckles(g, r, 4000, ['rgba(0,0,0,0.12)', 'rgba(255,255,255,0.08)']);
+}
+
+// Small silkscreen graphics, using paths rather than fonts so a distant
+// notice still reads as a poster and the worker can paint it identically.
+function billArt(g, x, y, w, h, style) {
+  g.fillStyle = style === 1 ? '#274d5d' : '#9f4433'; g.fillRect(x,y,w,h);
+  g.fillStyle = style === 1 ? '#efa454' : '#f1d990';
+  g.beginPath(); g.arc(x+w*.68,y+h*.38,h*.27,0,Math.PI*2); g.fill();
+  g.beginPath(); g.moveTo(x,y+h*.75); g.lineTo(x+w*.31,y+h*.3); g.lineTo(x+w*.7,y+h*.75); g.fill();
+  for (let i=0; i<5; i++) g.fillRect(x+w*(.06+i*.119), y+h*.77,w*.065,h*.18);
 }
 
 const PAINT = {
@@ -168,20 +209,20 @@ const PAINT = {
       const x = r() * S, y = r() * S * 0.55, len = (0.4 + r() * 1.4) * sy, w = (0.015 + r() * 0.05) * sx, a = 0.04 + r() * 0.09;
       wrap(x, y, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, rgba([98, 82, 58], a)); gr.addColorStop(1, rgba([98, 82, 58], 0)); g.fillStyle = gr; g.fillRect(X, Y, w, len); });
     }
-    // places where the plaster has come off, each different: a few big and shallow ones at the damp foot or under the coping, several small ones, a tonal spread of the stone under
-    // (grey, ochre, tufa), a ragged edge with a lip of render, a shadow along its top. The old three identical tan patches repeated every 4 m as a stamp.
-    const stones = [[176, 164, 140], [190, 170, 126], [162, 156, 146], [196, 178, 142], [150, 142, 128]];
-    for (let i = 0; i < (clean ? 0 : 4); i++) {   // [texround2] was 9 (three big and six small): the same nine marks came back every 4 m; two shallow ones and two small remain, the soft stains below carry the variation
-      const big = i < 2, w = (big ? 0.5 + r() * 0.7 : 0.12 + r() * 0.3) * sx, h = (big ? 0.3 + r() * 0.35 : 0.1 + r() * 0.22) * sy, x = r() * S, y = big ? (r() < 0.5 ? S * (0.72 + r() * 0.2) : r() * S * 0.2) : r() * S, sc = stones[(r() * stones.length) | 0];
-      wrap(x, y, w, h, (X, Y) => {
-        g.save(); g.beginPath(); const m = 14; for (let q = 0; q < m; q++) { const a = q / m * 6.283, rr = 0.62 + r() * 0.38; g[q ? 'lineTo' : 'moveTo'](X + w / 2 + Math.cos(a) * w / 2 * rr, Y + h / 2 + Math.sin(a) * h / 2 * rr); } g.closePath(); g.clip();
-        g.fillStyle = rgba(sc, 0.82); g.fillRect(X - 2, Y - 2, w + 4, h + 4);
-        const rr2 = rng(Math.floor(X * 7 + Y * 3)); for (let q = 0; q < 18; q++) { g.fillStyle = rgba(jit(sc, 0.78 + rr2() * 0.4), 0.75); g.fillRect(X + rr2() * w, Y + rr2() * h, 3 + rr2() * 9, 2 + rr2() * 5); }
-        const sh = g.createLinearGradient(X, Y, X + w * 0.3, Y + h * 0.5); sh.addColorStop(0, 'rgba(30,24,16,0.5)'); sh.addColorStop(1, 'rgba(30,24,16,0)'); g.fillStyle = sh; g.fillRect(X - 2, Y - 2, w + 4, h + 4);
-        g.restore();
-        g.beginPath(); for (let q = 0; q < 14; q++) { const a = q / 14 * 6.283, rr = 0.62 + r() * 0.38; g[q ? 'lineTo' : 'moveTo'](X + w / 2 + Math.cos(a) * w / 2 * rr, Y + h / 2 + Math.sin(a) * h / 2 * rr); } g.closePath();
-        g.strokeStyle = 'rgba(255,252,238,0.2)'; g.lineWidth = 2; g.stroke();
-      });
+    // Spalled lime render. Reuse the path for the ledge shadow, avoiding
+    // clip() so workers can return the completed layer.
+    if (!clean) for (let i = 0; i < 7; i++) {
+      const x = 60 + r()*380, y = i < 3 ? 362+r()*65 : 35+r()*330;
+      const w = (i < 3 ? .16+r()*.22 : .05+r()*.11)*sx, h = w*(.28+r()*.51);
+      g.beginPath();
+      for (let j=0; j<28; j++) {
+        const a = j*Math.PI/14, scale = .6+r()*.45;
+        g.lineTo(x+Math.cos(a)*w*scale,y+Math.sin(a)*h*scale);
+      }
+      g.closePath();
+      const gr = g.createLinearGradient(x,y-h,x,y+h);
+      gr.addColorStop(0,'#766453'); gr.addColorStop(.28,'#b7a284'); gr.addColorStop(1,'#cab697');
+      g.fillStyle = gr; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#7d684c72'; g.stroke();
     }
     for (let i = 0; i < 9; i++) {   // large soft stains: damp, soot, a fresher wash: tonal variation across the tile so no stretch of wall is one colour
       const x = r() * S, y = r() * S, rad = 70 + r() * 110, k = r(), c = k < 0.4 ? '96,82,60' : k < 0.7 ? '255,250,236' : '150,110,78', a = 0.04 + r() * 0.07;
@@ -189,23 +230,19 @@ const PAINT = {
     }
     g.strokeStyle = 'rgba(70,60,48,0.45)'; g.lineWidth = 1.2;
     for (let i = 0; i < 6; i++) { let x = r() * S, y = r() * S; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (r() - 0.5) * 16; y += 6 + r() * 18; g.lineTo(x, y); } g.stroke(); }
-    speckles(g, r, 5200, ['rgba(80,66,46,0.10)', 'rgba(255,255,248,0.10)', 'rgba(110,95,70,0.08)']);
   },
   n(g, r, sx, sy) { PAINT.w(g, r, sx, sy, true); },   // the same lime wash, stains and hairline cracks, no fallen patch
   d(g, r, sx, sy) {   // dry-stone: irregular stones stacked without mortar, dark gaps, a little moss
     courses(g, r, sx, sy, { joint: '#3d372e', rh: 0.27, rv: 0.85, sw: 0.62, sv: 1.1, gap: 3.5, round: 13, pits: 3, pal: [[170, 162, 142], [186, 176, 152], [150, 144, 128], [196, 184, 158], [160, 152, 134]] });
     for (let i = 0; i < 40; i++) { const x = r() * S, y = r() * S, rr = 3 + r() * 9; wrap(x - rr, y - rr, 2 * rr, 2 * rr, (X, Y) => { g.fillStyle = rgba([86, 100, 56], 0.18 + r() * 0.2); g.beginPath(); g.ellipse(X, Y, rr, rr * 0.6, r() * 3, 0, 7); g.fill(); }); }
-    speckles(g, r, 2500, ['rgba(0,0,0,0.12)', 'rgba(255,255,255,0.09)']);
   },
   r(g, r, sx, sy) {   // retaining wall: small rough rubble in pale grey mortar, darker at the damp foot of the tile
     courses(g, r, sx, sy, { joint: '#9a9484', rh: 0.17, rv: 0.6, sw: 0.3, sv: 0.8, gap: 2.4, round: 4, pits: 2, pal: [[142, 136, 122], [158, 150, 132], [126, 122, 110], [168, 158, 136], [136, 130, 118]] });
     for (let i = 0; i < 30; i++) { const x = r() * S, y = r() * S, w = (0.3 + r() * 0.9) * sx, a = 0.05 + r() * 0.1; wrap(x, y, w, S * 0.3, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + S * 0.3); gr.addColorStop(0, rgba([40, 36, 28], a)); gr.addColorStop(1, rgba([40, 36, 28], 0)); g.fillStyle = gr; g.fillRect(X, Y, w * 0.2, S * 0.3); }); }
-    speckles(g, r, 3000, ['rgba(0,0,0,0.11)', 'rgba(255,255,255,0.08)']);
   },
   c(g, r, sx, sy) {   // city wall: big tufa blocks in running bond, honey colour, pitted, the odd repaired block
     courses(g, r, sx, sy, { joint: '#8d7b55', rh: 0.675, rv: 0.04, sw: 1.2, sv: 0.12, gap: 3.5, round: 5, pits: 22, pal: [[236, 220, 176], [226, 208, 162], [242, 228, 186], [218, 198, 152], [230, 214, 168]] });
     for (let i = 0; i < 26; i++) { const x = r() * S, w = (0.02 + r() * 0.05) * sx, len = (0.6 + r() * 1.4) * sy, y = r() * S; wrap(x, y, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, 'rgba(70,56,34,0.16)'); gr.addColorStop(1, 'rgba(70,56,34,0)'); g.fillStyle = gr; g.fillRect(X, Y, w, len); }); }
-    speckles(g, r, 4000, ['rgba(0,0,0,0.10)', 'rgba(255,250,230,0.10)']);
   },
   j(g, r, sx, sy) {   // cast concrete: board marks, panel seams every 1.5 m, tie holes, stains
     g.fillStyle = '#c4c1b6'; g.fillRect(0, 0, S, S);
@@ -213,18 +250,8 @@ const PAINT = {
     for (let x = 0; x < S; x += 1.5 * sx) { g.fillStyle = 'rgba(40,38,34,0.38)'; g.fillRect(x, 0, 2.5, S); g.fillStyle = 'rgba(255,255,250,0.2)'; g.fillRect(x + 2.5, 0, 1.5, S); }
     for (let x = 0.75 * sx; x < S; x += 1.5 * sx) for (const yy of [0.35, 1.1]) { g.fillStyle = 'rgba(40,38,34,0.5)'; g.beginPath(); g.arc(x, yy * sy, 3.2, 0, 7); g.fill(); g.fillStyle = 'rgba(120,70,40,0.25)'; g.fillRect(x - 1, yy * sy + 2, 2, 0.2 * sy); }
     for (let i = 0; i < 70; i++) { const x = r() * S, y = r() * S * 0.7, len = (0.2 + r() * 0.7) * sy, w = (0.02 + r() * 0.05) * sx, a = 0.04 + r() * 0.09; wrap(x, y, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, rgba([60, 56, 48], a)); gr.addColorStop(1, rgba([60, 56, 48], 0)); g.fillStyle = gr; g.fillRect(X, Y, w, len); }); }
-    speckles(g, r, 6000, ['rgba(0,0,0,0.10)', 'rgba(255,255,255,0.10)']);
   },
-  h(g, r, sx, sy) {   // clipped hedge: dense small leaves in clumps, dark between the clumps; near neutral so the vertex green colours it
-    g.fillStyle = '#6c7a58'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 70; i++) { const x = r() * S, y = r() * S, rr = 24 + r() * 46; wrap(x - rr, y - rr, 2 * rr, 2 * rr, (X, Y) => { g.fillStyle = rgba([r() < 0.5 ? 54 : 90, r() < 0.5 ? 66 : 100, 44], 0.35); g.beginPath(); g.ellipse(X, Y, rr, rr * 0.8, r() * 3, 0, 7); g.fill(); }); }
-    const tones = [[196, 210, 170], [172, 190, 146], [214, 226, 188], [150, 170, 126], [228, 236, 200], [120, 140, 100]];
-    for (let i = 0; i < 2600; i++) {
-      const x = r() * S, y = r() * S, w = 7 + r() * 11, h = 4 + r() * 6, a = r() * 6.28, c = jit(tones[(r() * tones.length) | 0], 0.9 + r() * 0.2);
-      wrap(x - w, y - w, 2 * w, 2 * w, (X, Y) => { g.save(); g.translate(X, Y); g.rotate(a); g.fillStyle = rgba(c, 0.95); g.beginPath(); g.ellipse(0, 0, w, h, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(20,28,12,0.28)'; g.fillRect(-w * 0.6, -0.5, w * 1.2, 1); g.restore(); });
-    }
-    for (let i = 0; i < 160; i++) { const x = r() * S, y = r() * S, rr = 4 + r() * 10; wrap(x - rr, y - rr, 2 * rr, 2 * rr, (X, Y) => { g.fillStyle = 'rgba(22,34,14,0.38)'; g.beginPath(); g.ellipse(X, Y, rr, rr * 0.6, r() * 3, 0, 7); g.fill(); }); }
-  },
+  h: paintHedge,
   x(g, r, sx, sy) {   // a worn street wall: the lime wash gone patchy, repairs in other washes, a band of torn posters and death notices at hand height, spray tags
     g.fillStyle = '#e6dfcf'; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 70; i++) { const x = r() * S, y = r() * S, rx = 30 + r() * 80, ry = 24 + r() * 60, c = r() < 0.6 ? rgba([125, 104, 72], 0.02 + r() * 0.04) : rgba([255, 252, 240], 0.03 + r() * 0.05); wrap(x - rx, y - ry, 2 * rx, 2 * ry, (X, Y) => { g.fillStyle = c; g.beginPath(); g.ellipse(X + rx, Y + ry, rx, ry, r() * 3, 0, 7); g.fill(); }); }
@@ -239,14 +266,14 @@ const PAINT = {
     }
     // posters: pasted over one another along a band 0.5 to 1.5 m below the top; an off-white bill, a yellow one, a red one, a blue one, and the black-bordered death notice
     const pal = [[238, 236, 226], [232, 206, 90], [208, 74, 64], [112, 150, 204], [240, 168, 90], [244, 244, 238], [226, 226, 220], [238, 236, 226]];
-    let px = r() * 0.3 * sx;
-    while (px < S - 0.2 * sx) {
-      const pw = (0.45 + r() * 0.5) * sx, ph = (0.6 + r() * 0.6) * sy, py = (0.4 + r() * 0.45) * sy, notice = r() < 0.22, c = notice ? [244, 244, 238] : pal[(r() * pal.length) | 0];
+    let px = (r() * .3 + .12) * sx, bill = 0;
+    while (px < S - .63 * sx) {
+      const pw = Math.min(S - px - 18, (.45 + r()*.42)*sx), ph = (0.6 + r() * 0.6) * sy, py = (0.4 + r() * 0.45) * sy, notice = bill++ === 1, c = notice ? [244, 244, 238] : pal[(r() * pal.length) | 0];
       wrap(px, py, pw, ph, (X, Y) => {
         g.fillStyle = 'rgba(40,34,26,0.25)'; g.fillRect(X + 2, Y + 2, pw, ph);   // its shadow
         g.fillStyle = rgba(c, 1); g.fillRect(X, Y, pw, ph);
         if (notice) { g.strokeStyle = '#1c1b1a'; g.lineWidth = 3; g.strokeRect(X + 3, Y + 3, pw - 6, ph - 6); g.fillStyle = '#1c1b1a'; g.fillRect(X + pw * 0.38, Y + ph * 0.12, pw * 0.24, ph * 0.1); }   // the cross
-        else { g.fillStyle = rgba(jit(c, 0.62), 0.9); g.fillRect(X + pw * 0.08, Y + ph * 0.08, pw * 0.84, ph * (0.18 + r() * 0.2)); }   // the headline
+        else billArt(g, X+pw*.07, Y+ph*.06, pw*.86, ph*.38, bill);
         for (let q = 0; q < 6; q++) { g.fillStyle = 'rgba(30,28,26,0.55)'; g.fillRect(X + pw * 0.1, Y + ph * (0.5 + q * 0.07), pw * (0.4 + r() * 0.45), 1.6); }   // lines of print
         if (r() < 0.7) { g.fillStyle = rgba([232, 224, 206], 1); g.beginPath(); const t = (0.15 + r() * 0.3) * Math.min(pw, ph); const c0 = r() < 0.5; g.moveTo(X + (c0 ? 0 : pw), Y + ph); g.lineTo(X + (c0 ? t : pw - t), Y + ph); g.lineTo(X + (c0 ? 0 : pw), Y + ph - t); g.fill(); }   // a torn corner, the wall showing
         g.strokeStyle = 'rgba(30,26,20,0.35)'; g.lineWidth = 1; g.strokeRect(X, Y, pw, ph);
@@ -260,7 +287,6 @@ const PAINT = {
       g.stroke();
     }
     g.lineCap = 'butt';
-    speckles(g, r, 5000, ['rgba(80,66,46,0.10)', 'rgba(255,255,248,0.10)', 'rgba(110,95,70,0.08)']);
   },
   p(g, r, sx, sy) {   // hoarding: corrugated sheets (2 m wide) on dark posts, bolts and rust runs, a grid of pasted bills, a tag, dirt at the foot; near neutral so the vertex colour is the paint
     g.fillStyle = '#c8c6c0'; g.fillRect(0, 0, S, S);
@@ -277,15 +303,14 @@ const PAINT = {
     for (let k = 0; k < 4; k++) {
       if (k === 2 && r() < 0.6) continue;
       const X = bx + k * (bw + 0.02 * sx), Y = 0.9 * sy;
-      g.fillStyle = rgba(col, 1); g.fillRect(X, Y, bw, bh); g.fillStyle = rgba(jit(col, 0.8), 0.9); g.fillRect(X + 3, Y + 3, bw - 6, bh * 0.3);
+      g.fillStyle = rgba(col, 1); g.fillRect(X, Y, bw, bh); billArt(g, X+2, Y+3, bw-4, bh*.32, 1);
       for (let q = 0; q < 5; q++) { g.fillStyle = 'rgba(30,28,26,0.5)'; g.fillRect(X + 5, Y + bh * (0.45 + q * 0.09), bw * (0.4 + r() * 0.45), 1.5); }
       g.strokeStyle = 'rgba(30,26,20,0.35)'; g.strokeRect(X, Y, bw, bh);
     }
-    let x = r() * S, y = (1.9 + r() * 0.8) * sy; g.strokeStyle = 'rgba(20,20,22,0.8)'; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x, y);
+    let x = .76 * S, y = (1.35 + r() * .5) * sy; g.strokeStyle = 'rgba(20,20,22,0.8)'; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x, y);
     for (let k = 0; k < 8; k++) { x += (r() - 0.3) * 24; y += (r() - 0.5) * 30; g.lineTo(x, y); }
     g.stroke(); g.lineCap = 'butt';
     const gr = g.createLinearGradient(0, S * 0.8, 0, S); gr.addColorStop(0, 'rgba(60,50,38,0)'); gr.addColorStop(1, 'rgba(60,50,38,0.3)'); g.fillStyle = gr; g.fillRect(0, S * 0.8, S, S * 0.2);
-    speckles(g, r, 4000, ['rgba(0,0,0,0.10)', 'rgba(255,255,255,0.10)']);
   },
   o(g, r, sx, sy) {   // old rubble grown over: weathered stones in dark mortar, moss in the joints and over the lower stones, ivy hanging from the top, weeds in the cracks
     courses(g, r, sx, sy, { joint: '#6f6a5c', rh: 0.21, rv: 0.75, sw: 0.4, sv: 1.0, gap: 2.8, round: 7, pits: 2, pal: [[168, 160, 140], [184, 172, 148], [150, 146, 132], [190, 180, 156], [158, 150, 128], [140, 138, 126]] });
@@ -294,7 +319,6 @@ const PAINT = {
     moss(g, r, 90, 0.4, 1.0, 0.35);
     weeds(g, r, sx, sy, 26, 0.6);
     ivy(g, r, sx, sy, 3, 1.5);
-    speckles(g, r, 2500, ['rgba(0,0,0,0.12)', 'rgba(255,255,255,0.07)', 'rgba(70,90,40,0.15)']);
   },
   m(g, r, sx, sy) {   // old render: the lime wash gone grey, black algae running from the top, moss and damp, an ivy curtain, weeds at the foot
     PAINT.w(g, r, sx, sy, true);
@@ -304,7 +328,6 @@ const PAINT = {
     moss(g, r, 80, 0.3, 1.0, 0.25);
     weeds(g, r, sx, sy, 14, 0.8);
     ivy(g, r, sx, sy, 2, 1.8);
-    speckles(g, r, 3000, ['rgba(0,0,0,0.10)', 'rgba(70,90,40,0.12)']);
   },
   b(g, r, sx, sy) {   // Via Pecoraino (Mapillary 06950399, 09472690, 21803980, 17760660, 01417714): the wall of a plot is cream concrete block, laid in courses, with white pilasters every 3 m that stand a little proud and run over the top; y 0 is the top
     g.fillStyle = '#e9e5d6'; g.fillRect(0, 0, S, S);
@@ -316,10 +339,9 @@ const PAINT = {
     }
     for (let i = 0; i < 40; i++) { const x = r() * S, len = (0.3 + r() * 1.4) * sy, w = (0.03 + r() * 0.2) * sx, a = 0.04 + r() * 0.1; wrap(x, 0, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, rgba([70, 62, 44], a)); gr.addColorStop(1, rgba([70, 62, 44], 0)); g.fillStyle = gr; g.fillRect(X, Y, w, len); }); }
     const foot = g.createLinearGradient(0, S * 0.8, 0, S); foot.addColorStop(0, 'rgba(70,64,48,0)'); foot.addColorStop(1, 'rgba(70,64,48,0.34)'); g.fillStyle = foot; g.fillRect(0, S * 0.8, S, S * 0.2);   // dirt at the foot
-    weeds(g, r, sx, sy, 8, 0.3);
+    weeds(g, r, sx, sy, 6, 1.85, rh);
     const pw = 0.34 * sx;   // the pilaster: white, a shadow edge on the right, a darker line where it meets the panel
     wrap(-pw / 2, 0, pw, S, (X, Y) => { g.fillStyle = '#ffffff'; g.fillRect(X, Y, pw, S); g.fillStyle = 'rgba(90,84,66,0.38)'; g.fillRect(X + pw - 4, Y, 4, S); g.fillStyle = 'rgba(90,84,66,0.35)'; g.fillRect(X, Y, 2, S); for (let y = rh; y < S; y += rh) { g.fillStyle = 'rgba(120,112,90,0.16)'; g.fillRect(X, y, pw, 1.5); } });
-    speckles(g, r, 4000, ['rgba(0,0,0,0.09)', 'rgba(255,255,255,0.08)']);
   },
   v(g, r, sx, sy) { hedgeWall(g, r, sx, sy, 'stone'); },   // villa wall on a plinth of pale tufa and grey limestone blocks (src/walls/fence-walls.js villaWall): the top 1.5 m is clipped hedge
   u(g, r, sx, sy) { hedgeWall(g, r, sx, sy, 'plaster'); },  // the same hedge on a cream plaster plinth
@@ -359,12 +381,10 @@ const PAINT = {
       const w = (0.2 + r() * 0.6) * sx, h = (0.08 + r() * 0.2) * sy, x = r() * S, y = Math.floor(r() * 3) * lift + (r() < 0.5 ? -h * 0.6 : 2), c = r() < 0.5 ? [150, 144, 132] : [214, 210, 200];
       wrap(x, y, w, h, (X, Y) => { g.fillStyle = rgba(c, 0.18); g.beginPath(); g.ellipse(X + w / 2, Y + h / 2, w / 2, h / 2, 0, 0, 7); g.fill(); for (let q = 0; q < 26; q++) { g.fillStyle = 'rgba(50,46,40,0.18)'; g.fillRect(X + r() * w, Y + r() * h, 1 + r() * 2, 1 + r() * 2); } });
     }
-    speckles(g, r, 9000, ['rgba(0,0,0,0.10)', 'rgba(255,255,255,0.10)', 'rgba(90,80,64,0.09)']);
   },
   cap(g, r, sx, sy) {   // coping: pale slabs with fine joints and a little weathering
     g.fillStyle = '#d9d3c4'; g.fillRect(0, 0, S, S);
     for (let y = 0; y < S; y += 1.0 * sy) for (let x = ((y / sy) % 2) * 0.5 * sx; x < S + sx; x += 1.0 * sx) { const k = 0.92 + r() * 0.14; g.fillStyle = `rgba(${Math.round(222 * k)},${Math.round(216 * k)},${Math.round(200 * k)},1)`; g.fillRect(x + 1, y + 1, 1.0 * sx - 2, 1.0 * sy - 2); }
-    speckles(g, r, 3500, ['rgba(0,0,0,0.10)', 'rgba(255,255,255,0.10)']);
   },
 };
 
@@ -383,13 +403,55 @@ const MASK = {
 };
 export const KINDS = Object.keys(LAYER), seedOf = kind => 4100 + KINDS.indexOf(kind) * 37;   // the generator's seed of a layer: the same pixels come back wherever it is drawn
 export function pixels(kind, seed) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = S;
-  // willReadFrequently in a worker too: a 512 px canvas there starts on the GPU, and with the GPU on it then draws a level or so differently from the page's canvas (measured); with the flag it is the same bytes
+  const cv = document.createElement('canvas'); cv.width = cv.height = SIZE;
+  // willReadFrequently in a worker too: a canvas there starts on the GPU, and with the GPU on it then draws a level or so differently from the page's canvas (measured); with the flag it is the same bytes
   const g = cv.getContext('2d', { willReadFrequently: true }), L = LAYER[kind];
+  g.scale(SIZE/S, SIZE/S);
   PAINT[kind](g, rng(seed), S / L.pw, S / L.ph);
-  const px = g.getImageData(0, 0, S, S).data;
-  if (MASK[kind]) { g.globalAlpha = 1; MASK[kind](g, rng(seed + 1), S / L.pw, S / L.ph); const m = g.getImageData(0, 0, S, S).data; for (let i = 3; i < px.length; i += 4) px[i] = m[i - 3]; }
+  const px = g.getImageData(0, 0, SIZE, SIZE).data;
+  if (MASK[kind]) { g.globalAlpha = 1; MASK[kind](g, rng(seed + 1), S / L.pw, S / L.ph); const m = g.getImageData(0, 0, SIZE, SIZE).data; for (let i = 3; i < px.length; i += 4) px[i] = m[i - 3]; }
   cv.width = cv.height = 0;   // (on iOS a canvas nobody holds still counts until the collector finds it)
+  finishSurface(px, kind, seed);
   return px;
 }
 
+
+// A shared tileable grain replaces tens of thousands of tiny Canvas calls.
+// Vary its phase per material. At 384 px this is 144 KiB per painting worker.
+let grain;
+function surfaceGrain() {
+  const data = new Int8Array(SIZE*SIZE), r = rng(41872);
+  for (const [span, strength] of [[32,16],[12,22],[4,22],[2,18],[1,30]]) {
+    const n = SIZE/span, field = new Int8Array(n*n);
+    for (let i=0; i<field.length; i++) field[i] = (r()-.5)*strength;
+    let offset = 0;
+    for (let y=0; y<SIZE; y++) {
+      const v = y/span, a = (v|0)*n, b = (a+n)%field.length, f = v-(v|0);
+      for (let x=0; x<n; x++) {
+        const x1 = (x+1)%n;
+        const start = field[a+x]*(1-f)+field[b+x]*f, end = field[a+x1]*(1-f)+field[b+x1]*f;
+        for (let i=0; i<span; i++) data[offset++] += start+(end-start)*i/span;
+      }
+    }
+  }
+  return data;
+}
+
+function finishSurface(px, kind, seed) {
+  const noise = grain ??= surfaceGrain();
+  const plaster = kind === 'w' || kind === 'x' || kind === 'n';
+  const scale = 'cdrok'.includes(kind) ? 1.3 : 'huv'.includes(kind) ? .4 : .77;
+  for (let y=0; y<SIZE; y++) {
+    let j = ((y+seed*13)%SIZE)*SIZE;
+    for (let x=0, i=y*SIZE*4; x<SIZE; x++, i+=4) {
+      const delta = noise[j++]*scale;
+      // Adjacent 4 m plaster sections can use different finishes. Bring
+      // their last few cm back to bare lime to hide the transition.
+      if (plaster && (x<10 || x>=SIZE-10)) {
+        const t = Math.min(x,SIZE-x-1)*.1;
+        px[i] = 227+(px[i]-227)*t; px[i+1] = 219+(px[i+1]-219)*t; px[i+2] = 203+(px[i+2]-203)*t;
+      }
+      px[i] += delta; px[i+1] += delta; px[i+2] += delta;
+    }
+  }
+}

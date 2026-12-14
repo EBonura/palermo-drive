@@ -1,6 +1,6 @@
 // Textures of the baked walls (src/walls/fences.js): one texture array with a layer per kind, drawn in code with a seeded generator (so every device gets the same pixels), and one shared material.
 //
-// Every layer is a 512 px square that stands for pw x ph real metres (`LAYER[k].pw/.ph`), and fences.js writes the uvs of the wall quads in those units (metres along the wall over pw,
+// Every layer is a 384 px square that stands for pw x ph real metres (`LAYER[k].pw/.ph`), and fences.js writes the uvs of the wall quads in those units (metres along the wall over pw,
 // metres below the wall top over ph), so a stone is the size of a stone whatever the length of the wall; the array repeats natively, so there are no seams and the mip levels are right.
 // The pixels are light, near neutral detail: the colour of a wall still comes from its vertex colour (per wall variation, the darker foot, the paler cap). A world space value noise in the
 // shader breaks up the repeat. One material for every wall of every tile, and the flying chunks of a broken piece use the same one (instanced layer), so they show the same stone.
@@ -53,7 +53,7 @@ export function wallTexture() {
   TEX.format = THREE.RGBAFormat; TEX.type = THREE.UnsignedByteType;
   TEX.wrapS = TEX.wrapT = THREE.RepeatWrapping; TEX.minFilter = THREE.LinearMipmapLinearFilter; TEX.magFilter = THREE.LinearFilter; TEX.generateMipmaps = true;
   TEX.anisotropy = 4; TEX.colorSpace = THREE.SRGBColorSpace; TEX.needsUpdate = true;
-  // the pixels (13 MB) go once they are on the GPU; a lost GL context paints them again (they are seeded: the same ones)
+  // the pixels (9.56 MiB) go once they are on the GPU; a lost GL context paints them again (they are seeded: the same ones)
   TEX.onUpdate = () => { TEX.image.data = null; DATA = null; };
   document.getElementById('view')?.addEventListener('webglcontextrestored', () => { const d = new Uint8Array(S * S * 4 * N_LAYERS); KINDS.forEach(k => d.set(pixels(k, seedOf(k)), LAYER[k].i * S * S * 4)); TEX.image.data = d; TEX.needsUpdate = true; });
   return TEX;
@@ -75,14 +75,21 @@ function makeWallMaterial(tex) {
   const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
   MAT.onBeforeCompile = (sh) => {
     sh.uniforms.wallTex = { value: tex };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; attribute float aLayer; varying vec2 vWUv; varying float vWL; varying vec3 vWP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWUv = aUv; vWL = aLayer; vWP = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray wallTex; varying vec2 vWUv; varying float vWL; varying vec3 vWP;' + GLSL)
-      .replace('#include <map_fragment>', `vec4 wtc = texture( wallTex, vec3( vWUv, floor( vWL + 0.5 ) ) );
-        float wtm = 0.88 + 0.26 * wtN( vWP.xz * 0.11 + vWP.y * 0.05 ) * ( 0.6 + 0.4 * wtN( vWP.xz * 0.9 + 3.7 ) );   // two octaves of world value noise: patches of cleaner and dirtier wall
-        diffuseColor.rgb *= wtc.rgb * wtm;`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; attribute float aLayer; varying vec2 vWUv; varying float vWL; varying float vWt;' + GLSL)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWUv = aUv; vWL = aLayer;\n        vWt = 0.84 + 0.34 * wtN( position.xz * 0.16 + position.y * 0.12 );');
+    // Compute weather variation at shared wall vertices. A repeating run of
+    // street plaster interleaves posters, bare lime and chipped render. The
+    // layer changes discretely, with continuous UV derivatives and one fetch.
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray wallTex; varying vec2 vWUv; varying float vWL; varying float vWt;')
+      .replace('#include <map_fragment>', `float ly = floor( vWL + 0.5 );
+        float section = mod( floor( vWUv.x ), 7.0 );
+        if ( ly == ${LAYER.x.i}.0 ) {
+          if ( section == 1.0 || section == 4.0 ) ly = ${LAYER.w.i}.0;
+          else if ( section != 0.0 && section != 2.0 && section != 5.0 ) ly = ${LAYER.n.i}.0;
+        } else if ( ly == ${LAYER.w.i}.0 && section != 0.0 && section != 3.0 && section != 5.0 ) ly = ${LAYER.n.i}.0;
+        diffuseColor.rgb *= texture( wallTex, vec3( vWUv, ly ) ).rgb * vWt;`);
   };
-  MAT.customProgramCacheKey = () => 'wall-array-v1';
+  MAT.customProgramCacheKey = () => 'wall-array-v2';
   return MAT;
 }
 // The concrete of the tunnel cuttings and portals (src/roads/bridges.js buildTunnel): the same texture array, layer t, and one attribute aConc per vertex, in metres:
