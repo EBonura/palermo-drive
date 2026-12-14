@@ -1,6 +1,6 @@
 // The folk dancers of Piazza Bellini: every evening (NIGHT_HOURS of src/core/night-hours.js, 19:00 to 04:00, window event 'pd-time' {hour, isNight, dusk}) a ring of twelve people dances a tarantella on the bare paving
 // of the piazza, to the music of Radio Abbanniata's Bushwick Tarantella (Kevin MacLeod, CC BY 4.0, the same file as the radio's: assets/music/CREDITS.md), which plays from the ring.
-// Nothing is made until the camera is within SPAWN_R metres of the piazza in the evening: then the ring is found (the largest bare patch of paving near the start spot, checked against the
+// The patrol mesh is prepared during loading. The event starts within SPAWN_R metres of the piazza in the evening: then the ring is found (the largest bare patch of paving near the start spot, checked against the
 // walkability mask of src/streetlife/pedestrians.js and the solid props), twelve ordinary people of the cast are placed (the entries of DANCE_CAST in assets/peds/sprites.js, drawn by the crowd's
 // scripted instances: pedestrians.spawnDancer / dance), the onlookers and the patrol car with them and the song is opened. All of it goes again when the camera is gone or the evening is over.
 //
