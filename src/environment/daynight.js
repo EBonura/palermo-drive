@@ -177,19 +177,27 @@ function patchSky(sky) {
   // The physical sky is far brighter than the city under our exposure and ACES clips it to white: scale its output down (0.42) so the
   // zenith reads the saturated blue of a clear Palermo day. r183 dropped Sky's legacy gamma (retColor = pow(texColor, ...)); put it back.
   const m = /gl_FragColor = vec4\( ([^;]*?), 1\.0 \);/.exec(sky.material.fragmentShader);
-  if (!m) { console.warn('[daynight] sky shader not recognised, leaving the day sky alone'); return; }
+  if (!m || !sky.material.fragmentShader.includes('void main() {')) { console.warn('[daynight] sky shader not recognised, leaving the day sky alone'); return; }
   const expr = m[1], day = expr.includes('0.42') ? expr : (expr.includes('texColor') && !expr.includes('pow') ? 'pow( texColor, vec3( 1.0 / 2.4 ) )' : expr) + ' * 0.42';
   const fs0 = sky.material.fragmentShader, wx = SKY_WEATHER.replace(/PD_NOISE/g, fs0.includes('float noise( vec2 p )') ? 'noise' : 'pdNoNoise');   // (no noise in the Sky: a plain gradient)
-  sky.material.fragmentShader = SKY_UNIFORMS + fs0.replace('void main() {', wx + 'void main() {').replace(m[0],
+  // Once twilight owns the full dome, skip the physical day scattering.
+  // Weather and output transforms still apply to both paths.
+  const main = `void main() {
+    vec3 dirN = normalize( vWorldPosition - cameraPosition );
+    vec3 skyCol;
+    if ( uMix >= 1.0 ) {
+      skyCol = pdTwilight( dirN );
+    } else {`;
+  sky.material.fragmentShader = SKY_UNIFORMS + fs0.replace('void main() {', wx + main).replace(m[0],
     `vec3 dayCol = ${day};
-     vec3 dirN = normalize( vWorldPosition - cameraPosition );
      { // x2: the physical sky reads pale grey-white (zenith 199, 207, 216 at 30 degrees up); the style guide wants a saturated clean blue, zenith #3a7ebf to horizon #8ac8f7. Blend towards that
        // gradient, less in the glow round the sun (the physical sky keeps the sun's halo), and more the higher the camera is (uDayG), so street level changes little
        vec3 dg = mix( uDayH, uDayZ, pow( clamp( dirN.y, 0.0, 1.0 ), 0.45 ) );
        float sc = max( dot( dirN, uSunV ), 0.0 );
        dayCol = mix( dayCol, dg, uDayG * ( 1.0 - 0.85 * pow( sc, 10.0 ) ) );
      }
-     vec3 skyCol = uMix > 0.001 ? mix( dayCol, pdTwilight( dirN ), uMix ) : dayCol;
+     skyCol = uMix > 0.001 ? mix( dayCol, pdTwilight( dirN ), uMix ) : dayCol;
+     }
      if ( uWx.x > 0.001 ) skyCol = pdWeather( skyCol, dirN );
      gl_FragColor = vec4( skyCol, 1.0 );`);
   sky.material.needsUpdate = true;

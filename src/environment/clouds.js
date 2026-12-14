@@ -38,7 +38,7 @@ const FADE0 = 8000, FADE1 = 9600;             // clouds fade out between these (
 const LOD0 = 3500, LOD1 = 5500;               // between these a cloud lets its smaller puffs go and the body puffs grow to fill in (far away they are a few pixels)
 const NCLOUD = 84, EXTRA = 76, MAXP = 1600;   // clouds in the field as shipped; more for a grey sky (src/environment/weather.js); puff slots (the veil included)
 const WIND = new THREE.Vector2(0.92, 0.39).multiplyScalar(4);   // m/s, towards the east-south-east
-const STRIDE = 12;                            // floats per instance: x y z r | base top alpha veil | rotation variant (spare) unfaded
+const STRIDE = 10;                            // floats per instance: x y z r | base top alpha veil | rotation variant
 const VEIL_D = 9000;                          // the sky veil's distance ahead of the camera while inside a cloud
 const IN_FOG = 0.011;                         // fog density deep inside a cloud: about 150 m of sight
 
@@ -101,7 +101,7 @@ function puffTexture() {
 
 // ------------------------------------------------------------------------------------------------ the shader
 const VERT = `
-attribute vec4 iA; attribute vec4 iB; attribute vec4 iC;   // x y z r | base top alpha veil | rotation variant (spare) unfaded
+attribute vec4 iA; attribute vec4 iB; attribute vec2 iC;   // x y z r | base top alpha veil | rotation variant
 uniform vec3 uTight;   // x: how far from its middle a puff's texture has anything in it (1: the quad's edge), y: pixels a metre covers 1 m away, z: 0 leaves every quad whole (tests)
 varying vec2 vUv; varying vec3 vWp; varying vec4 vB; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vK;
 #include <fog_pars_vertex>
@@ -129,7 +129,7 @@ void main() {
   }
   vUv = (q * 0.5 + 0.5 + vec2(mod(iC.y, 2.0), floor(iC.y * 0.5))) * 0.5;
   vWp = wp; vB = iB;
-  vK = iC.w > 0.5 ? 1.0 : smoothstep(0.18, 0.7, d / iA.w);   // a puff fades as the camera nears its middle, long before its quad could cut the view
+  vK = iB.w < -0.5 ? 1.0 : smoothstep(0.18, 0.7, d / iA.w);   // a puff fades as the camera nears its middle, long before its quad could cut the view
   vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -228,7 +228,8 @@ function oneCloud(rnd, A) {   // a cloud's shape and place from the stream rnd; 
     const y = (layer === 0 ? 0.4 : layer === 1 ? 0.2 + rnd() * 0.15 : 0.5 + rnd() * 0.35 * (1 - rr / 0.3)) * H;
     const r = (layer === 0 ? 0.38 : layer === 1 ? 0.25 + 0.08 * rnd() : 0.2 + 0.08 * rnd()) * W;   // big and overlapping: one mass, not a bunch of balls
     const lx = Math.cos(a) * rr * stretch, lz = Math.sin(a) * rr;
-    puffs.push({ x: (lx * ca - lz * sa) * W, z: (lx * sa + lz * ca) * W, y, r, rot: rnd() * Math.PI * 2, v: (rnd() * 4) | 0, seed: rnd() });
+    const rot = rnd() * Math.PI * 2, v = (rnd() * 4) | 0, seed = rnd();
+    puffs.push({ x: (lx * ca - lz * sa) * W, z: (lx * sa + lz * ca) * W, y, r, rot, v, seed, sin: Math.sin(seed * 40), cos: Math.cos(seed * 40) });
   }
   let reach = 0; for (const p of puffs) reach = Math.max(reach, Math.sqrt(p.x * p.x + p.z * p.z) + 1.8 * p.r);   // how far a puff's quad can stand from the cloud's axis (its corner, grown by the far LOD and the breathing), before the cloud's own scale
   return {
@@ -255,7 +256,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
   const ib = new THREE.InstancedInterleavedBuffer(data, STRIDE, 1); ib.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('iA', new THREE.InterleavedBufferAttribute(ib, 4, 0));
   geo.setAttribute('iB', new THREE.InterleavedBufferAttribute(ib, 4, 4));
-  geo.setAttribute('iC', new THREE.InterleavedBufferAttribute(ib, 4, 8));
+  geo.setAttribute('iC', new THREE.InterleavedBufferAttribute(ib, 2, 8));
   geo.instanceCount = 0;
 
   const U = {
@@ -292,6 +293,16 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
     c.sx = c.x; c.sz = c.z;
   }
 
+  // The camera can still wobble after update (drunk.js). Expand each
+  // half-angle by the full rotation budget plus zoom, and each sphere
+  // by a metre for the lateral offset. Keep the view asymmetric fallback.
+  let sinH, cosH, sinV, cosV;
+  function outside(x, y, z, r) {
+    const m = camera.matrixWorld.elements, depth = x * _v.x + y * _v.y + z * _v.z;
+    if (cosH > 0 && Math.abs(x * m[0] + y * m[1] + z * m[2]) * cosH - depth * sinH > r + 1) return true;
+    return cosV > 0 && Math.abs(x * m[4] + y * m[5] + z * m[6]) * cosV - depth * sinV > r + 1;
+  }
+
   let on = true, cull = true;
   function update(dt) {
     if (game.state !== 'pause') drift += dt;
@@ -314,10 +325,13 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
     let n = 0, near = 0;
     const ei = inside * inside * (3 - 2 * inside), hidden = 2.3 / lerp(scene.fog.density, IN_FOG, ei * ei);   // past this the fog (last frame's, inside a cloud) leaves nothing of a puff to see
     const qk = MAXP <= 1024 ? 1024 : 2048, dx0 = WIND.x * drift, dz0 = WIND.y * drift;
-    // Only the clouds the camera can see are written: a cloud whose every quad lies outside a cone round the view gives no puff (the GPU would clip them all, after the
-    // CPU had placed, sorted and uploaded them). The cone is the screen's corner plus 17 degrees, more than the camera turns after this (the drunk wobble, src/streetlife/drunk.js).
     camera.getWorldDirection(_v);
-    const cone = Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.sqrt(1 + camera.aspect * camera.aspect)) * 1.05 + 0.3, coneC = Math.cos(cone), coneS = Math.sin(cone), coneOn = cull && cone < 1.5;
+    const vAngle = camera.fov * Math.PI / 360 * 1.05, hAngle = Math.atan(Math.tan(vAngle) * camera.aspect);
+    const crop = cull && !camera.view?.enabled && !camera.filmOffset && camera.zoom >= 1 && vAngle < Math.PI / 2;
+    sinH = Math.sin(hAngle + 0.3); cosH = Math.cos(hAngle + 0.3);
+    sinV = Math.sin(vAngle + 0.3); cosV = Math.cos(vAngle + 0.3);
+    // All puffs breathe at the same frequency with seeded phase offsets.
+    const ease = 1 - Math.exp(-dt / 8), pulseSin = Math.sin(drift * 0.07), pulseCos = Math.cos(drift * 0.07);
     rr = (rr + 1) % clouds.length;
     for (let i = 0; i < clouds.length; i++) {
       const c = clouds[i];
@@ -333,7 +347,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
       if (!c.seen || jumped || first) { readGround(c); c.k = c.kT; c.base = c.baseT; }
       else {
         if (i === rr) readGround(c);   // one cloud a frame: each is read every second and a half or so
-        const e = 1 - Math.exp(-dt / 8); c.k += (c.kT - c.k) * e; c.base += (c.baseT - c.base) * e;
+        c.k += (c.kT - c.k) * ease; c.base += (c.baseT - c.base) * ease;
       }
       c.seen = true;
       const ck = c.k * c.g, H = c.H * c.k * (0.8 + 0.4 * c.k) * c.g, top = c.base + H * 1.05, alpha = fade * c.op * opK * c.a;   // over the mountains they also tower
@@ -341,20 +355,20 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
       const k = ck * (1 + 0.2 * lod);
       const cy = cam.y - c.base, cr = c.W * ck * 0.9;
       const close = dh < cr + 50 && cy > -100 && cy < H + 100;   // the camera may be in this one
-      if (coneOn && !close) {   // out of view: the sphere round the whole cloud against the cone (how far along the view, how far off it)
-        const vy = c.base + H * 0.5 - cam.y, al = x * _v.x + vy * _v.y + z * _v.z, off = Math.sqrt(Math.max(0, x * x + vy * vy + z * z - al * al));
-        if (off * coneC - al * coneS > c.reach * ck + H * 0.5) continue;
-      }
+      if (crop && !close && outside(x, c.base + H * 0.5 - cam.y, z, c.reach * ck + H * 0.5)) continue;
       for (let p = 0; p < np && n < MAXP - 1; p++) {
-        const P = c.puffs[p], br = 1 + 0.05 * Math.sin(drift * 0.07 + P.seed * 40);   // puffs breathe a little
+        const P = c.puffs[p], br = 1 + 0.05 * (pulseSin * P.cos + pulseCos * P.sin);   // puffs breathe a little
         const px = c.x + P.x * ck, py = c.base + P.y * H / c.H, pz = c.z + P.z * ck, r = P.r * k * br, pa = p < c.keep ? alpha : alpha * (1 - lod);
         const ex = px - cam.x, ey = py - cam.y, ez = pz - cam.z, d = Math.sqrt(ex * ex + ey * ey + ez * ez);
         if (close) near = Math.max(near, 1 - ss(0.3 * r, 0.62 * r, d));
         if (d < 0.19 * r || d - r > hidden || pa < 0.004) continue;   // faded out round the camera, lost in the fog, or gone: no quad to fill
+        // The whole turned quad, including mipmapped edges. Keep near/fog
+        // evaluation above and the ground shadow independent of visibility.
+        if (crop && outside(ex, ey, ez, r * Math.SQRT2)) continue;
         const o = n * STRIDE;
         stage[o] = px; stage[o + 1] = py; stage[o + 2] = pz; stage[o + 3] = r;
         stage[o + 4] = c.base; stage[o + 5] = top; stage[o + 6] = pa; stage[o + 7] = 0;
-        stage[o + 8] = P.rot + drift * 0.004 * (P.seed - 0.5); stage[o + 9] = P.v; stage[o + 10] = P.seed; stage[o + 11] = 0;
+        stage[o + 8] = P.rot + drift * 0.004 * (P.seed - 0.5); stage[o + 9] = P.v;
         keys[n] = ((65535 - Math.min(65535, Math.round(d * 4))) * qk + n) >>> 0;   // far first; quarter metres, then the slot
         n++;
       }
@@ -382,7 +396,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
       const r = VEIL_D * Math.tan(camera.fov * Math.PI / 360) * Math.max(camera.aspect, 1) * 1.6;
       data[o] = cam.x + _v.x * VEIL_D; data[o + 1] = cam.y + _v.y * VEIL_D; data[o + 2] = cam.z + _v.z * VEIL_D; data[o + 3] = r;
       data[o + 4] = 0; data[o + 5] = 1; data[o + 6] = 1; data[o + 7] = -1;
-      data[o + 8] = 0; data[o + 9] = 0; data[o + 10] = 0; data[o + 11] = 1;
+      data[o + 8] = 0; data[o + 9] = 0;
       w = 1;
     } else U.uVeil.value = 0;
     for (let s = 0; s < n; s++) {
