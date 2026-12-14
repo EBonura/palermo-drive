@@ -17,7 +17,7 @@ for (let e = 0; e < VARIANTS.length; e++) {
     const sw = {}; for (const k of Object.keys(b.frames)) sw[k] = b.frames[k.slice(0, -1) + swapPose(+k.slice(-1))] || b.frames[k];
     frames = mergePair(a.frames, sw, 4);
   } else {
-    const P = stackOf(sp, e), r = await personFrames(P, { drink: !!sp.drink && !sp.chair, sit: (!!sp.sit || SIT_TOO(sp)) && !P.noSit, ride: !!sp.ride, extra: EXTRA_POSE(sp) }); frames = r.frames; allUsed.push(...r.used);
+    const P = stackOf(sp, e), r = await personFrames(P, { drink: !!sp.drink && !sp.chair, sit: (!!sp.sit || SIT_TOO(sp)) && !P.noSit, ride: !!sp.ride, dance: !!sp.dance, extra: EXTRA_POSE(sp) }); frames = r.frames; allUsed.push(...r.used);
   }
   list.push({ sp, frames });
   if (e % 20 === 0) console.log('entry', e, sp.id);
@@ -26,10 +26,20 @@ for (let e = 0; e < VARIANTS.length; e++) {
 let x0 = 64, y0 = 64, x1 = 0, y1 = 0; const widest = [], tallest = [], lowest = [];
 for (const it of list) if (it) { const pairEntry = !!it.sp.pair; let bx0 = 64, bx1 = 0, by0 = 64, by1 = 0; for (const f of Object.values(it.frames)) for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (f[(y * 64 + x) * 4 + 3]) { if (!pairEntry) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } if (y > by1) by1 = y; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; } widest.push([bx1 - bx0 + 1, it.sp.id]); tallest.push([60 - by0, it.sp.id]); lowest.push([by1, it.sp.id]); }
 widest.sort((a, b) => b[0] - a[0]); tallest.sort((a, b) => b[0] - a[0]); console.log('widest', widest.slice(0, 8).map(w => w.join(' ')).join(', '), '| tallest', tallest.slice(0, 8).map(w => w.join(' ')).join(', '), '| lowest', lowest.sort((a, b) => b[0] - a[0]).slice(0, 6).map(w => w.join(' ')).join(', '), '| median w', widest[widest.length >> 1][0], 'h', tallest[tallest.length >> 1][0]);
-const CX0 = Math.max(0, x0 - 1), CW = Math.min(64 - CX0, 38, (x1 - x0 + 1) + 2 + ((x1 - x0 + 1) & 1)), CY0 = Math.max(0, y0 - 1), CH = Math.min(64 - CY0, 55, y1 - y0 + 3);
+// Keep the shipped anchor and crop even when a dancer reaches far past
+// the box. Centering every frame on the widest pose shifts the entire city.
+const CX0 = 12, CY0 = 8, CW = 38, CH = 55;
 const GROUND = 60 - CY0 + 1;   // the feet of a standing LPC figure end on row 59 of the frame
 console.log('union of the single figures: x', x0, x1, 'y', y0, y1, '(the couples are cropped to the cell)'); console.log('cell', CW, 'x', CH, 'crop at', CX0, CY0, 'ground row', GROUND);
 const cells = []; list.forEach((it, e) => { if (!it) return; for (const dir of ['front', 'back', 'left']) for (let pose = 0; pose < 8; pose++) if (it.frames[dir + pose]) cells.push([e, DI[dir] * 8 + pose, it.frames[dir + pose]]); });
+// Preserve the published order when regenerating a cast extended by
+// append.mjs. Existing entry and cell ids stay stable for saved assets.
+const previousPath = path.join(ROOT, 'assets/peds/lpc/index.json');
+if (!ONLY && fs.existsSync(previousPath)) {
+  const previous = JSON.parse(fs.readFileSync(previousPath));
+  const rank = ([e, c]) => previous.entries[e]?.id === VARIANTS[e].id ? previous.entries[e].cells[c] ?? Infinity : Infinity;
+  cells.sort((a, b) => rank(a) - rank(b));
+}
 const COLS = Math.floor(2048 / CW), rowsN = Math.ceil((cells.length + (ONLY ? 0 : writerCells)) / COLS), W = COLS * CW, H = rowsN * CH, atlas = Buffer.alloc(W * H * 4);
 for (let i = 0; i < W * H; i++) { atlas[i * 4] = 22; atlas[i * 4 + 1] = 16; atlas[i * 4 + 2] = 26; atlas[i * 4 + 3] = 0; }
 const index = { cell: [CW, CH], crop: [CX0, CY0], ground: GROUND, cols: COLS, atlas: [W, H], pin: '86160e7', entries: list.map((it, e) => ({ id: VARIANTS[e].id, cells: {} })) };
