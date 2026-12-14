@@ -115,10 +115,10 @@ try {
       await ev(A, () => window.game.sfida.choose(0));
       const read = await until(() => ev(B, () => {
         const d = window.game.sfida.debug()?.duel;
-        return d?.foes[0].style === 'manu' && document.querySelector('.sf-match')?.textContent.includes('▲');
+        return d?.foes[0].style === 'manu' && document.querySelector('.sf-card.counter .result')?.textContent.includes('+35%');
       }), 10000);
       ok('A real attack exposes a counter on the rival screen', !!read);
-      ok('Repeat attack marked on the attacker screen', await ev(A, () => document.querySelector('.sf-card')?.textContent.includes('↻')));
+      ok('Repeat attack marked on the attacker screen', await ev(A, () => document.querySelector('.sf-card.spent .result')?.textContent.includes('−30%')));
       await brawl(A, B, 'styles', {pickA:n => n % 4, pickB:n => n < 20 ? 2 : (n+1)%4});
     }
     for (const P of [A,B]) await ev(P, () => { localStorage.removeItem('pd.sfida.bought'); localStorage.removeItem('pd.sfida.moves'); });
