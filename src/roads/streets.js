@@ -193,7 +193,10 @@ function isYard(poly, minWidth, ctx) {
   const mw = 2 * a / per;
   if (mw < minWidth) return false;
   if (ctx.density) { let cx = 0, cz = 0; const m = r0.length >> 1; for (let i = 0; i < m; i++) { cx += r0[2 * i]; cz += r0[2 * i + 1]; } if (ctx.density(cx / m, cz / m) >= SPARSE) return false; }   // walls all round: the pavement of a street
-  if (mw < ISLAND_WIDTH && ctx.curbs) {   // kerbs along nearly all of its edge: an island or median, not a lay-by
+  if (mw < ISLAND_WIDTH && ctx.lines?.length) {   // kerbs along nearly all of its edge: an island or median, not a lay-by
+    // Most tiles never reach this test. The paving pass cannot reach it
+    // at all because its minimum yard width exceeds ISLAND_WIDTH.
+    ctx.curbs ||= curbIndex(ctx.lines);
     let tot = 0, hit = 0;
     const r = r0, n = r.length >> 1;
     for (let i = 0; i < n; i++) {
@@ -300,7 +303,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 export function* streetsIter(streets, group, opts = {}) {
   const layers = opts.layers || Object.keys(LAYERS), offset = !!opts.offset, dmax = opts.drape || DRAPE_MAX, chunk = opts.chunk === undefined ? 250 : opts.chunk; // opts.drape: longest triangle edge (m); streamed tiles use more
   let tris = 0;
-  const yctx = { density: opts.density, curbs: offset ? curbIndex(streets.curbs) : null, fast: offset ? opts.fast : null };
+  const yctx = { density: opts.density, lines: streets.curbs, curbs: null, fast: offset ? opts.fast : null };
   const g0 = opts.ground || groundY, f0 = !!opts.fine;   // (set again after every yield: another tile's build may have run in between)
   GROUND = g0; FINE = f0;
   const gardens = opts.gardens !== false;

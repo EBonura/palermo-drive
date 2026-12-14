@@ -29,6 +29,9 @@ export { isExpressway, isFastRoad };   // (the classes live apart, with no impor
 // Where a tile's fast roads are, for the layers that take the road's character (the pavements, src/roads/streets.js): gap(x, z) is how far (m, 40 at most) the edge of the nearest fast
 // carriageway is, and how far the edge of the nearest other drivable road. Null when the tile has no fast road.
 export function fastIndex(roads) {
+  // Most tiles contain only ordinary streets. Avoid building a grid of
+  // every segment just to discard it when there are no fast roads.
+  if (!roads?.some(isFastRoad)) return null;
   const C = 32, cells = [new Map(), new Map()]; let any = false;
   const add = (f, x0, z0, x1, z1, hw) => {
     const s = [x0, z0, x1, z1, hw];
