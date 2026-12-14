@@ -57,6 +57,23 @@ let disposals = 0;
 low.addEventListener('dispose', () => disposals++);
 high.dispose();
 assert.equal(disposals, 1);
+// A second lifetime must not dispose cached geometry from the first.
+const rebuilt = distanceMesh(high);
+assert.notEqual(rebuilt,low);
+high.dispose();
+assert.equal(disposals,1);
+// Force growth of the scratch table and then revisit an unselected
+// intermediate tier. It must use this geometry's keys, not another vehicle's.
+const small = new THREE.SphereGeometry(.5,24,16).toNonIndexed();
+distanceMesh(small,60);
+distanceMesh(new THREE.SphereGeometry(1,80,64),130);
+const again = distanceMesh(small,280);
+const fresh = distanceMesh(small.clone(),280);
+assert.deepEqual(again.index.array,fresh.index.array);
+for (const key in fresh.attributes) assert.deepEqual(again.attributes[key].array,fresh.attributes[key].array);
+const grouped=small.clone();
+grouped.addGroup(0,grouped.attributes.position.count,0);
+assert.equal(distanceMesh(grouped,60),grouped);
 globalThis.location = { search: '?vehicleLOD=off' };
 const disabled = await import('../../src/vehicles/detail.js?disabled');
 assert.equal(disabled.distanceMesh(high), high);

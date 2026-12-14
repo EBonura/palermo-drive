@@ -55,47 +55,79 @@ export function distanceMesh(source, target = 280) {
   let levels = cache.get(source);
   if (!levels) {
     cache.set(source,levels = { counts: [], selected: new Map() });
-    source.addEventListener('dispose', () => {
+    source.addEventListener('dispose', function release() {
+      source.removeEventListener('dispose',release);
       for (const g of levels.selected.values()) if (g !== source) g.dispose();
       cache.delete(source);
     });
   }
-  let best = -1, n = triangles(source);
+  const p = source.attributes.position, index = source.index?.array;
+  const count = index ? index.length : p.count;
+  if (count < 24 || source.groups.length || source.drawRange.start || source.drawRange.count < count ||
+      Object.values(source.attributes).some(a => a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute || a.count !== p.count)) return source;
+  let best = -1, n = count/3, last = -1;
   for (let j = 0; j < steps.length; j++) {
-    let candidate;
     if (levels.counts[j] === undefined) {
-      candidate = reduce(source,steps[j]);
-      levels.counts[j] = triangles(candidate);
+      last = j;
+      levels.counts[j] = countLevel(p,index,count,steps[j]);
     }
     if (levels.counts[j] >= n) continue;
     best = j;
     n = levels.counts[j];
-    if (n <= target) {
-      if (candidate) levels.selected.set(j,candidate);
-      break;
-    }
+    if (n <= target) break;
   }
   if (best === -1) return source;
-  if (!levels.selected.has(best)) levels.selected.set(best,reduce(source,steps[best]));
+  if (!levels.selected.has(best)) levels.selected.set(best,reduce(source,steps[best],last===best));
   return levels.selected.get(best);
 }
 
-function reduce(g, scale) {
+// A triangle survives exactly when its three rounded positions are distinct.
+// Compare the same numeric keys as the centroid map. No temporary geometry,
+// normal/paint copies or bounding spheres for the rejected levels.
+let keys = new Float64Array(0);
+function cellKey(x,y,z,scale) {
+  return Math.round(x*scale) + 4096 * (Math.round(y*scale) + 4096*Math.round(z*scale));
+}
+function countLevel(p,index,count,scale) {
+  if (keys.length < p.count) keys = new Float64Array(THREE.MathUtils.ceilPowerOfTwo(p.count));
+  for (let i=0;i<p.count;i++) keys[i]=cellKey(p.getX(i),p.getY(i),p.getZ(i),scale);
+  let kept=0;
+  for (let i=0;i<count;i+=3) {
+    const a=keys[index?index[i]:i], b=keys[index?index[i+1]:i+1], c=keys[index?index[i+2]:i+2];
+    if (a!==b && b!==c && c!==a) kept++;
+  }
+  return kept && kept*3 < count*.94 ? kept : count/3;
+}
+
+// Reuse only numeric scratch storage. No references to streamed objects or
+// returned attributes survive here. The first vertex in a cell owns its sum.
+let table=new Int32Array(0), ids=new Uint32Array(0), centre=new Float32Array(0);
+function reduce(g, scale, reuseKeys) {
   const p = g.attributes.position, index = g.index?.array;
   const count = index ? index.length : p.count;
-  if (count < 24 || g.groups.length || g.drawRange.start || g.drawRange.count < count ||
-      Object.values(g.attributes).some(a => a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute || a.count !== p.count)) return g;
-  // All coincident vertices, including split normals and UV seams, move to
-  // exactly the same point. Keep the original attributes on each side.
-  const cells = new Map(), ids = new Uint32Array(p.count);
-  const centre = new Float32Array(p.count * 4);
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const key = Math.round(x*scale) + 4096 * (Math.round(y*scale) + 4096*Math.round(z*scale));
-    let k = cells.get(key);
-    if (k === undefined) { k = cells.size * 4; cells.set(key,k); }
-    ids[i] = k;
-    centre[k] += x; centre[k+1] += y; centre[k+2] += z; centre[k+3]++;
+  const capacity=THREE.MathUtils.ceilPowerOfTwo(p.count);
+  if(ids.length < capacity){
+    ids = new Uint32Array(capacity);
+    table = new Int32Array(capacity*2);
+    centre = new Float32Array(capacity*4);
+  }
+  table.fill(-1,0,capacity*2);
+  const mask=capacity*2-1;
+  for (let i=0;i<p.count;i++) {
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    const key=reuseKeys ? keys[i] : (keys[i]=cellKey(x,y,z,scale));
+    const mix=Math.imul(key,0x9e3779b1);
+    let slot=(mix^(mix>>>16)) & mask;
+    while(table[slot]!==-1 && keys[table[slot]]!==key) slot=(slot+1)&mask;
+    if(table[slot]===-1){
+      table[slot]=i;
+      const k=ids[i]=i*4;
+      // Match accumulation into a zero-filled array, including signed zero.
+      centre[k]=0+x; centre[k+1]=0+y; centre[k+2]=0+z; centre[k+3]=1;
+    }else{
+      const k=ids[i]=table[slot]*4;
+      centre[k]+=x; centre[k+1]+=y; centre[k+2]+=z; centre[k+3]++;
+    }
   }
   const out = [], used = [], remap = new Uint32Array(p.count);
   function emit(i) {

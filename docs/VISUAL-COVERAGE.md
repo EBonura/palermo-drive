@@ -120,3 +120,47 @@ Run `node tools/tests/forecourts.mjs` for all 125 stations. Originally 28 sites 
 ## Telephone kiosks, letter boxes and bus timetables
 
 [Palermo public phone booths](https://palermo.repubblica.it/cronaca/2021/08/09/news/le_ultime_ventotto_cabine_telefoniche_testimoni_di_un_epoca_tramontata-313499643/) and a [Sicilian double-slot letter box](https://castelvetranonews.it/notizie/curiosita/) informed the new shapes. Booths and boxes face away from walls or towards the street. The timetable area now fits the tall sign and shares the remaining pixels with the payphone keypad and postal instructions. Unchanged 1024×768 sheet, 104×224 timetable instead of 224×224. Inspect both on the bus stop and shelter. The inventory verifies all four printed faces. The booth grew from 116 to 130 triangles, the letter box from 34 to 44. No new draws or material slots.
+
+## Outer districts and mobile performance
+
+On Mac WebKit at 1688×780. Local staging-mode builds only. No phone measurement. Test the first stretch of each route with
+
+```sh
+node tools/perf/gpucost.mjs drive --root <build> --spots zen,sperone,brancaccio,cep,sferra,arenella,uditore,tn,oreto,villini --time 13 --cam 0 --secs 18 --limit 100
+```
+
+First survey of build dfd557a68f, with other visual work and builds on the same machine. Use for finding hotspots, not for comparing versions. The player drove 202–208 m per route.
+
+| Scene | FPS | p99 interval (ms) | Frames over 25 ms | Mean calls | Mean triangles |
+|---|---:|---:|---:|---:|---:|
+| San Filippo Neri, Via Patti | 59.99 | 19 | 2 | 288 | 619412 |
+| Sperone, Via Sperone | 58.78 | 32 | 25 | 177 | 237186 |
+| Brancaccio, Via Brancaccio | 59.45 | 27 | 14 | 311 | 630221 |
+| Borgo Nuovo, Via Tindari | 58.34 | 36 | 23 | 316 | 742239 |
+| Sferracavallo, Via Sferracavallo | 58.44 | 39 | 30 | 276 | 642225 |
+| Arenella, Via Papa Sergio Primo | 59.49 | 30 | 16 | 308 | 598602 |
+| Uditore, Via Uditore | 58.89 | 37 | 29 | 274 | 531326 |
+| Tommaso Natale, Via Partanna Mondello | 59.16 | 28 | 15 | 366 | 845853 |
+| Oreto, Via Oreto | 59.79 | 23 | 7 | 227 | 361249 |
+| Valdesi, Viale Giunone | 58.91 | 29 | 24 | 376 | 960501 |
+
+The quieter repeat on build 0a26f09748 included one unexplained 1,417 ms interval on Via Tindari with game CPU time at most 15 ms. The 25-second trace with sections, frameprobe, uploads and shadertrace on that road recorded 60 FPS, three intervals over 25 ms, maximum 34 ms, no new links or streaming errors. Keep tracking the outlier.
+
+Integration run on 23b58d0a69 before the vehicle preparation change, same viewport with 22 seconds per route.
+
+| Scene | FPS | p99 interval (ms) | Frames over 25 ms | Mean calls | Mean triangles |
+|---|---:|---:|---:|---:|---:|
+| Via Maqueda, driving through Quattro Canti | 59.95 | 20 | 3 | 281 | 537294 |
+| Foro Italico towards Porta Felice | 59.86 | 21 | 7 | 466 | 912040 |
+| Borgo Nuovo, Via Tindari | 59.96 | 19 | 2 | 320 | 753439 |
+
+The 68-layer outer-district pass retained the same atlas footprint. Building worker and main thread results agreed across 300 layers and nine mips. The fence fixture retained 11,666 panels on 12 tiles, 36 to 12 draws and 103,428 to 69,996 triangles. Road paint buffers dropped from 12,992,040 to 7,523,442 bytes across 212 tiles. Distant woodland dropped from 7,832 to 1,896 triangles across three tiles with three draws. All 1,146 woodland samples matched near species, scale and position. All 18 scrub sprites render after the winding correction. Aggregate fixture totals are not single-frame counts.
+
+### Vehicle mesh preparation
+
+```sh
+git show 76879e32:src/vehicles/detail.js > /tmp/old-detail.mjs
+node tools/perf/vehicle-reductions.mjs /tmp/old-detail.mjs
+```
+
+The median of seven alternating runs went from 161.15 to 59.74 ms on Node 22.15.0. This isolates cold-cache level construction for 39 fleet models. Hashes matched across all 234 comparisons including indices, paint, wheel pivots and normals. The selector now counts surviving triangles before generating any geometry. Reusable numeric scratch arrays scale with the largest source. Live traffic updates wheel poses, transforms and paint independently when packing the main camera batches.
