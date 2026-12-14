@@ -2,13 +2,14 @@
 // along the real streets (src/streetlife/markets-data.js, laid out by tools/make_markets.py from the baked tiles), each with a striped awning or a tarp on poles, crates of
 // fruit, vegetables, fish on ice, hams and cheeses, sacks of olives and spices, a few strings of bulbs, and the vendors standing behind the tables (the crowd's own
 // vendor sprites, scripted so they stay put). The stalls are solid for the lapa (a box each), packed away at night (the Vucciria's evening crowd is the movida,
-// src/streetlife/pedestrians.js), and cost a few instanced meshes per market: everything is vertex-coloured low poly, one InstancedMesh per model and market, switched off
+// src/streetlife/pedestrians.js), and cost a few instanced meshes per market: shared furniture atlas with vertex tints, one InstancedMesh per model and market, switched off
 // when the market is far away. Numbers are in docs/PERF.md (markets).
 // The stalls are yeetable like the other props: a stall (table, frame, goods) hit at 3 m/s or more breaks free and its pieces fly separately (the frame, the goods on the table, the
 // canopy with its bulbs), loose fruit, fish and vegetables spill and scatter (the bag pool of src/props/props.js), and a pile of crates beside a stall goes at 1.6 m/s. Slower, they are walls.
 // The pieces are instances of the market's own meshes (the canopy, the bulbs, the crates) or of a few wreck meshes made when the first stall of a kind is smashed (the frame and the
 // goods of the table, which the intact stall draws as one mesh); src/props/props.js flies them (throwPiece). A smashed stall stays smashed for the session.
 import * as THREE from 'three';
+import { furnitureMap, marketTiles as T, marketUV } from '../props/furniture.js';
 import { MARKETS } from './markets-data.js';
 import { NIGHT } from '../environment/daynight.js';
 import { hooks } from '../core/core.js';
@@ -18,34 +19,69 @@ const C = h => new THREE.Color(h), WHITE = C('#ffffff');
 
 // ------------------------------------------------------------------ geometry builder (convex solids wind away from their centre)
 class G {
-  constructor() { this.p = []; this.c = []; this.gp = []; this.gc = []; this.on = false; }   // gp, gc: the goods (crates, heaps, trays), apart from the frame, so a smashed stall can spill them
+  constructor(textured = true) { this.textured = textured; this.p = []; this.c = []; this.gp = []; this.gc = []; this.uv = []; this.guv = []; this.on = false; this.tile = T.WOOD; this.produce = null; }   // gp, gc: the goods (crates, heaps, trays), apart from the frame, so a smashed stall can spill them
   v(a, col, k) { const p = this.on ? this.gp : this.p, c = this.on ? this.gc : this.c; p.push(a[0], a[1], a[2]); c.push(col.r * k, col.g * k, col.b * k); }
   face(col, vs, k = 1, ctr = null) {
+    const original = vs;
     if (ctr) {
       const [a, b, c] = vs, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
       const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
       const mx = (a[0] + b[0] + c[0]) / 3 - ctr[0], my = (a[1] + b[1] + c[1]) / 3 - ctr[1], mz = (a[2] + b[2] + c[2]) / 3 - ctr[2];
       if (nx * mx + ny * my + nz * mz < 0) vs = vs.slice().reverse();
     }
-    for (let i = 1; i < vs.length - 1; i++) { this.v(vs[0], col, k); this.v(vs[i], col, k); this.v(vs[i + 1], col, k); }
+    if (!this.textured) {
+      for (let i=1; i<vs.length-1; i++) {
+        this.v(vs[0],col,k); this.v(vs[i],col,k); this.v(vs[i+1],col,k);
+      }
+      return;
+    }
+    const uv = this.on ? this.guv : this.uv;
+    const tile = this.tile;
+    const gain = tile === T.LEAF ? 1.9 : 255/185;
+    // Corners follow the original face winding, even if the normal was reversed.
+    const emit = j => {
+      const a = vs[j];
+      this.v(a, col, k * gain);
+      const ix = original.indexOf(a);
+      const u = ix === 1 || ix === 2 ? 1 : 0;
+      const v = ix < 2 ? 0 : 1;
+      const t = ctr && original[0][1] < original[2][1] ? 1-v : v;
+      // Around six pieces across one tray. Crop the side faces to the
+      // height of the heap instead of crushing eight rows into its edge.
+      if (tile === T.FRUIT || tile === T.LEAF) {
+        const side = original[0][1] !== original[2][1];
+        const row = side ? .23 : .6;
+        const offset = (.5 + .48*Math.sin(ctr[0]*37+ctr[2]*13)) * (1-row);
+        marketUV(uv, tile, u, offset+row*t);
+      } else marketUV(uv, tile, u, tile === T.WOOD ? .25+.75*t : t);
+    };
+    for (let i = 1; i < vs.length - 1; i++) { emit(0); emit(i); emit(i+1); }
   }
   // box x0..x1, y0..y1, z0..z1 (no bottom unless bot)
   box(x0, y0, z0, x1, y1, z1, col, bot = false) {
+    const saved = this.tile;
+    const crate = saved === T.CRATE || (this.on && (col === WOOD || col === WOODD));
+    this.tile = crate ? T.BASKET : col === POLE ? T.PAINT : col === CLOTH ? T.CANVAS : saved;
     const ctr = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
     this.face(col, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], 1, ctr);
+    if (crate) this.tile = T.CRATE;
     this.face(col, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], 0.84, ctr);
     this.face(col, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], 0.7, ctr);
     this.face(col, [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], 0.78, ctr);
     this.face(col, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], 0.74, ctr);
     if (bot) this.face(col, [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], 0.5, ctr);
+    this.tile = saved;
     return this;
   }
   // a heap: box-like frustum from the bottom rectangle to a smaller top rectangle
   heap(x0, z0, x1, z1, y0, y1, col, top = 0.55) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2 * top, hz = (z1 - z0) / 2 * top, ctr = [cx, (y0 + y1) / 2, cz];
     const b = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], t = [[cx - hx, y1, cz - hz], [cx + hx, y1, cz - hz], [cx + hx, y1, cz + hz], [cx - hx, y1, cz + hz]];
+    const saved = this.tile;
+    this.tile = this.produce ?? T.STONE;
     this.face(col, t, 1.05, ctr);
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face(col, [b[i], b[j], t[j], t[i]], i % 2 ? 0.8 : 0.9, ctr); }
+    this.tile = saved;
     return this;
   }
   // a bulb: small octahedron
@@ -56,6 +92,7 @@ class G {
   }
   geo(part) {   // the whole model, or only its 'frame' or its 'goods'
     const g = new THREE.BufferGeometry(), p = part === 'frame' ? this.p : part === 'goods' ? this.gp : this.p.concat(this.gp), c = part === 'frame' ? this.c : part === 'goods' ? this.gc : this.c.concat(this.gc);
+    if (this.textured) g.setAttribute('uv',new THREE.Float32BufferAttribute(part === 'frame' ? this.uv : part === 'goods' ? this.guv : this.uv.concat(this.guv), 2));
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals();
     return g;
   }
@@ -77,13 +114,13 @@ const FISH = ['#b8c4cc', '#6c8ca8', '#d8604a', '#e8a8a0', '#8aa0b0', '#c8d4da'],
 const LOOT = [FRUIT, VEG, FISH, MEAT, MISC].map(l => l.map(C)), LUMP = [0.4, 0.45, 0.55, 0.6, 0.5];   // lump colours and sizes (times a bag of rubbish) per kind
 // each model is a G: the frame (table and poles, what holds the awning) and the goods (g.on) are kept apart, drawn together until the stall is smashed
 function fruit() {
-  const g = new G(); base(g); g.on = true;
+  const g = new G(); base(g); g.on = true; g.produce = T.FRUIT;
   let i = 0; for (const z of [-0.16, 0.2]) for (const x of [-0.7, 0, 0.7]) { crate(g, x, z); g.heap(x - 0.27, z - 0.19, x + 0.27, z + 0.19, 0.92, 1.06, C(FRUIT[i++ % 6]), 0.85); }
   g.box(-0.9, 0, -0.95, -0.45, 0.28, -0.6, WOOD); g.box(-0.9, 0.28, -0.95, -0.45, 0.56, -0.6, WOODD);   // empty crates stacked behind
   return g;
 }
 function veg() {
-  const g = new G(); base(g); g.on = true;
+  const g = new G(); base(g); g.on = true; g.produce = T.LEAF;
   let i = 0; for (const z of [-0.16, 0.2]) for (const x of [-0.7, 0, 0.7]) { crate(g, x, z); g.heap(x - 0.27, z - 0.19, x + 0.27, z + 0.19, 0.92, 1.08, C(VEG[(i++ * 3) % 8]), 0.9); }
   g.box(0.5, 0, -0.95, 0.95, 0.3, -0.55, WOOD); g.heap(0.52, -0.93, 0.93, -0.57, 0.3, 0.46, C('#6a8a4a'), 0.8);
   return g;
@@ -113,16 +150,19 @@ function meat() {
   return g;
 }
 function misc() {
-  const g = new G(); base(g, C('#8b7455')); g.on = true;
+  const g = new G(); base(g, C('#8b7455')); g.on = true; g.produce = T.FRUIT;
   const heaps = MISC;
   let i = 0; for (const x of [-0.75, -0.25, 0.25, 0.75]) { g.box(x - 0.2, 0.8, -0.3, x + 0.2, 0.9, 0.3, C('#e8e4d8')); g.heap(x - 0.19, -0.29, x + 0.19, 0.29, 0.9, 1.04, C(heaps[i++ % 6]), 0.9); }
+  g.produce = T.CANVAS;
   for (const [x, c] of [[-0.55, '#c8b078'], [0, '#b8a068'], [0.55, '#d0bc84']]) { g.heap(x - 0.25, -0.95, x + 0.25, -0.55, 0, 0.55, C(c), 0.7); }   // sacks standing behind
+  g.produce = T.FRUIT;
   g.box(-1.05, 0, 0.5, -0.62, 0.35, 0.8, WOOD); g.heap(-1.03, 0.52, -0.64, 0.78, 0.35, 0.5, C('#5a6a2c'), 0.85);                    // a tub of olives on the ground
   return g;
 }
 const AW = [['#c4281f', '#f4f0e6'], ['#2b7a45', '#f4f0e6'], ['#2a5aa0', '#f4f0e6'], ['#e0a820', '#f4f0e6']];
 function awning(pair) {   // striped canopy, sloping from the back (high) to the front (low), a valance on the front edge
   const g = new G(), n = 10, W = 2.6, zb = -1.1, yb = 2.6, zf = 0.8, yf = 2.08, ca = C(AW[pair][0]), cb = C(AW[pair][1]);
+  g.tile = T.CANVAS;
   for (let i = 0; i < n; i++) {
     const x0 = -W / 2 + W * i / n, x1 = -W / 2 + W * (i + 1) / n, c = i % 2 ? cb : ca;
     g.face(c, [[x0, yb, zb], [x1, yb, zb], [x1, yf, zf], [x0, yf, zf]], 1);
@@ -133,19 +173,20 @@ function awning(pair) {   // striped canopy, sloping from the back (high) to the
 }
 function tarp() {   // one plain sheet, tinted per instance, slack in the middle
   const g = new G(), W = 2.7, zb = -1.15, yb = 2.62, zf = 0.85, yf = 2.0, c = WHITE;
+  g.tile = T.CANVAS;
   g.face(c, [[-W / 2, yb, zb], [0, yb - 0.05, zb], [0, yf - 0.1, zf], [-W / 2, yf, zf]], 1);
   g.face(c, [[0, yb - 0.05, zb], [W / 2, yb + 0.04, zb], [W / 2, yf + 0.06, zf], [0, yf - 0.1, zf]], 0.92);
   g.face(c, [[-W / 2, yf, zf], [0, yf - 0.1, zf], [0, yf - 0.34, zf], [-W / 2, yf - 0.24, zf]], 0.78); g.face(c, [[0, yf - 0.1, zf], [W / 2, yf + 0.06, zf], [W / 2, yf - 0.16, zf], [0, yf - 0.34, zf]], 0.74);
   return g.geo();
 }
 function bulbs() {
-  const g = new G(), c = C('#fff0bc');
+  const g = new G(false), c = C('#fff0bc');
   for (const x of [-0.9, -0.3, 0.3, 0.9]) g.bulb(x, 1.92, 0.82, 0.05, c);
   g.box(-1.0, 2.0, 0.8, 1.0, 2.01, 0.82, C('#222222'));   // the wire
   return g.geo();
 }
 function crates() {   // a pile of empty and full crates on the ground beside the stall
-  const g = new G(); const c1 = WOOD, c2 = C('#8f7448');
+  const g = new G(); g.tile = T.CRATE; g.produce = T.FRUIT; const c1 = WOOD, c2 = C('#8f7448');
   for (const [x, z, n] of [[0, 0, 3], [0.62, 0.05, 2]]) for (let k = 0; k < n; k++) { g.box(x - 0.28, k * 0.2, z - 0.2, x + 0.28, k * 0.2 + 0.19, z + 0.2, k % 2 ? c2 : c1); }
   g.heap(0.34, -0.15, 0.9, 0.25, 0.4, 0.5, C('#e8841a'), 0.85);
   return g.geo();
@@ -167,8 +208,8 @@ const piece = (im, i, x, y, z, rot, sp) => ({ im, i, x, z, x0: x, y0: y, z0: z, 
 
 export function createMarkets(env) {
   const { scene, camera, groundY, walls2d, props } = env;
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
-  const matD = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ map: furnitureMap(), vertexColors: true, roughness: 0.92, metalness: 0 });
+  const matD = new THREE.MeshStandardMaterial({ map: furnitureMap(), vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
   const bulbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: C('#ffcf70'), emissiveIntensity: 0.15 });
   const bodyG = [fruit(), veg(), fish(), meat(), misc()], bodyGeo = bodyG.map(g => g.geo());
   const geos = { tarp: tarp(), bulbs: bulbs(), crates: crates(), aw: AW.map((_, i) => awning(i)) };

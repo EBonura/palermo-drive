@@ -28,6 +28,7 @@ import { FIB as PALETTI } from './foro-paletti.js';   // the painted bollards of
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
 import { airClear } from './air-clear.js';   // (the Boccadifalco runway, taxiways and apron: no lot scrub or weeds on them)
 import { pitchCentre } from '../stadium/stadium-ground.js';   // (the stadium's asphalt apron: no lot scrub or weeds within 175 m of the pitch, see STADIUM_APRON in src/city/world.js)
+import { nearStall } from '../guide/market-lanes.js';
 import { buildParkedModels, makeMaterial } from '../../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
 import { BUS_STOPS } from '../../assets/traffic/bus-routes.js';
 import { placed as rampZones } from '../roads/ramp-spots.js';   // the road works around the ramps: no parked cars inside (src/roads/ramps.js)
@@ -2072,6 +2073,9 @@ function* generate(S, BUD) {
     // Leave the Zsa Zsa gate and its delivery bay clear of generated cars.
     if (park && (x + 2165) ** 2 + (z + 1499) ** 2 < 5.5 ** 2) return;
     if (park && PARKED_TAKEN.has(slot)) return;
+    if (sp?.kind === 'bags' || model.startsWith('mega') || model === 'cardboard') {
+      if (nearStall(x, z, model.startsWith('mega') ? 5.5 : 2.4)) return;
+    }
     if (globalThis.__treeAudit && TREE_LIKE.has(model)) auditTree(S.tk, model, x, z, s, new Error().stack);   // (measuring hook of tools: nothing runs without it)
     if (park) {   // a parked car the lapa knocked somewhere stays there for the session, also when its tile is built again
       const mv = PARKED_MOVED.get(slot), my = mv ? gy(mv.x, mv.z) : NaN;

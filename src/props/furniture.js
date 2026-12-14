@@ -84,7 +84,9 @@ function unwrap(name,g,finish) {
 }
 
 // One shared, mipmapped linear map, including while its image is in flight.
-export function finishFurniture(models) {
+let sharedMap;
+export function furnitureMap() {
+  if(sharedMap) return sharedMap;
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=1;
   const ctx=canvas.getContext('2d');
@@ -94,6 +96,12 @@ export function finishFurniture(models) {
   new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v2.webp'),image=>{
     map.image=image;map.needsUpdate=true;
   });
+  sharedMap=map;
+  return map;
+}
+
+export function finishFurniture(models) {
+  const map=furnitureMap();
   const materials=new Map();
   for(const [finish,list] of finishes) for(const name of list.split(' ')){
     const m=models[name];
@@ -106,4 +114,12 @@ export function finishFurniture(models) {
     m.finish=materials.get(key);
     for(const geo of [m.geo,m.lo,m.lo2]) if(geo) unwrap(name,geo,finish);
   }
+}
+
+// The markets draw intact tables and split them into separate wrecks.
+// Keep the same face UVs on both, using the existing linear furniture atlas.
+export const marketTiles = { WOOD, PAINT, CRATE, CANVAS, LEAF, FRUIT, BASKET, STONE };
+export function marketUV(out,tile,s,t) {
+  if(tile>=LEAF) out.push(((tile-LEAF)*128+8+112*s)/1024,1-(520+112*t)/640);
+  else out.push(((tile%4)*256+16+224*s)/1024,1-((tile>>2)*256+16+224*t)/640);
 }

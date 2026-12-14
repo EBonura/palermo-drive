@@ -14,6 +14,20 @@ function cells() {
 }
 const nearMarket = (x, z, pad) => { for (const M of MARKETS) { const r = M.r + pad, dx = x - M.cx, dz = z - M.cz; if (dx * dx + dz * dz < r * r) return true; } return false; };
 
+// Keep oversized street props clear of the same stall positions as the guide.
+export function nearStall(x,z,r) {
+  if (!nearMarket(x,z,r)) return false;
+  const g = cells();
+  for (let i=Math.floor((x-r)/CELL); i<=Math.floor((x+r)/CELL); i++)
+    for (let j=Math.floor((z-r)/CELL); j<=Math.floor((z+r)/CELL); j++) {
+      const a = g.get(i*100003+j);
+      if (!a) continue;
+      for (let k=0; k<a.length; k+=2)
+        if ((a[k]-x)**2+(a[k+1]-z)**2 < r*r) return true;
+    }
+  return false;
+}
+
 // metres of the straight stretch (ax, az) to (bx, bz) that have a stall beside them
 export function stallLen(ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (!L || !nearMarket((ax + bx) / 2, (az + bz) / 2, L / 2 + REACH)) return 0;
