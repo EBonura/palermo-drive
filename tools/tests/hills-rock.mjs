@@ -16,7 +16,10 @@ const {outputFiles}=require('esbuild').buildSync({
   define:{'import.meta.url':'"http://localhost/src/core/asset-url.js"'},
   nodePaths:[path.resolve('tools/build/node_modules')],bundle:true,format:'iife',globalName:'landscape',write:false
 });
-const browser=await puppeteer.launch({executablePath:process.env.PD_CHROME,headless:true,args:['--mute-audio','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+// PROFILE_HILLS=1 compares the same decoded data as float and normalized
+// shorts, alternating order on Metal. Discard the first six warmup pairs.
+const profile=process.env.PROFILE_HILLS==='1';
+const browser=await puppeteer.launch({executablePath:process.env.PD_CHROME,headless:true,args:profile?['--mute-audio','--enable-gpu','--use-angle=metal']:['--mute-audio','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
 try {
   const page=await browser.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
@@ -31,7 +34,7 @@ try {
   await page.addScriptTag({path:'props-data.js'});
   await page.addScriptTag({content:outputFiles[0].text});
   assert.deepEqual(errors,[]);
-  const result=await page.evaluate(async far=>{
+  const result=await page.evaluate(async (far,profile)=>{
     const { THREE:T,createHills,farMaterial,terrainMaterial,hillColour,gridSampler }=landscape;
     const renderer=new T.WebGLRenderer({antialias:false}), scene=new T.Scene(), root=new T.Group();
     renderer.setSize(864,432);
@@ -44,6 +47,41 @@ try {
     await hills.load();
     for(const step of hills.sync(-2200,-7200,5200,new Set(),()=>true)) await step;
     const frames={};
+    if(profile){
+      let bytes=0,original=0;
+      const variants=root.children.map(m=>{
+        const g=m.geometry, alt=g.clone();
+        bytes+=g.index.array.byteLength;
+        original+=g.index.array.byteLength;
+        for(const [name,a] of Object.entries(g.attributes)){
+          bytes+=a.array.byteLength;
+          original+=4*a.array.length;
+          if(name==='color'||name==='normal'){
+            if(!a.normalized)throw new Error(name+' was not packed');
+            const out=new Float32Array(a.array.length);
+            for(let i=0;i<a.count;i++){
+              out[3*i]=a.getX(i);out[3*i+1]=a.getY(i);out[3*i+2]=a.getZ(i);
+            }
+            alt.setAttribute(name,new T.BufferAttribute(out,3));
+          }
+        }
+        return [m,g,alt];
+      });
+      if(bytes>=original)throw Error('uncompressed');
+      const perf=[[],[]], gl2=renderer.getContext(), sample=new Uint8Array(4);
+      cam.position.set(-2100,870,-2400);cam.lookAt(-620,110,-5950);
+      for(let j=0;j<28;j++)for(let z=0;z<2;z++){
+        const v=(j+z)%2;
+        for(const [m,g,alt] of variants)m.geometry=v?g:alt;
+        renderer.render(scene,cam);gl2.readPixels(432,216,1,1,gl2.RGBA,gl2.UNSIGNED_BYTE,sample);
+        const start=performance.now();
+        for(let k=0;k<42;k++)renderer.render(scene,cam);
+        gl2.readPixels(432,216,1,1,gl2.RGBA,gl2.UNSIGNED_BYTE,sample);
+        if(j>5)perf[v].push((performance.now()-start)/42);
+      }
+      for(const [m,g,alt] of variants){m.geometry=g;alt.dispose();}
+      frames.profile={bytes,original,medians:perf.map(a=>a.sort((x,y)=>x-y)[11])};
+    }
     function shoot(key,eye,target,count=1){
       cam.position.set(...eye);cam.lookAt(...target);
       renderer.render(scene,cam);
@@ -78,9 +116,10 @@ try {
     for (const step of hills.sync(3500,9500,5200,new Set(),()=>true)) await step;
     shoot('south',[3570,830,10040],[3500,485,9440]);
     return frames;
-  },JSON.parse(readFileSync('world/manifest.json')).far);
+  },JSON.parse(readFileSync('world/manifest.json')).far,profile);
   assert.deepEqual(errors,[]);
   for(const [key,{png,...stats}] of Object.entries(result)){
+    if(key==='profile'){console.log(key,stats);continue;}
     assert.ok(stats.calls>0 && stats.triangles>500);
     console.log(key,stats);
     if(process.argv[2])writeFileSync(process.argv[2]+'-'+key+'.png',Buffer.from(png.split(',')[1],'base64'));

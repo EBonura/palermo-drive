@@ -116,8 +116,16 @@ try {
 
     const base = { k: 'w', h: .9, fence: true, rail: { s: 2, h: .8 }, p: [0, 4, 5, 4] };
     const wall = build([input[0], base], 'attached');
+    const stone = wall.children.find(m => m.geometry?.attributes.aLayer);
+    const {position,normal,color} = stone.geometry.attributes;
+    check(position.array instanceof Float32Array && normal.normalized && color.normalized, 'packed static wall attributes');
+    scene.add(wall);
+    renderer.render(scene,camera);
     const mounted = segments.find(s => s.fn?.rails);
     check(mounted && hooks.breakFence(mounted, 20, 0, 1, car), 'attached railing impact');
+    const {v0,v1,x,y,z} = mounted.fn;
+    for(let i=v0;i<v1;i++)check(Math.hypot(position.getX(i)-x,position.getY(i)-y,position.getZ(i)-z)<.0001,'broken face stayed upright');
+    scene.remove(wall);
     const rails = wall.children.find(m => m.isInstancedMesh);
     const attachedIndex = mounted.fn.rails[0].i;
     rails.getMatrixAt(attachedIndex, matrix);
@@ -139,12 +147,20 @@ try {
     check(renderer.getContext().getError() === 0, 'WebGL error');
     renderer.dispose();
 
-    const stats = { styles: STYLES.length, tiles: 0, calls: 0, triangles: 0, panels: 0, guardRails: 0 };
+    const stats = { styles: STYLES.length, tiles: 0, calls: 0, triangles: 0, panels: 0, guardRails: 0, wallBytes: 0, oldBytes: 0 };
     if (replay) {
       hooks.ground = () => 0;
       for (const k of ['-13_7', '-12_7', '-11_7', '-10_7', '-6_-2', '-6_0', '4_5', '4_6', '5_6', '6_6', '7_6', '3_6']) {
         const data = await fetch('/world/tiles/' + k + '.json').then(r => r.json());
         const tile = build(data.fences, k, data);
+        for(const m of tile.children){
+          const g=m.geometry;
+          if(!g?.attributes.aLayer)continue;
+          for(const [name,a] of Object.entries({...g.attributes,index:g.index})){
+            stats.wallBytes+=a.array.byteLength;
+            stats.oldBytes+=name==='normal'||name==='color'?4*a.array.length:a.array.byteLength;
+          }
+        }
         stats.tiles++;
         const batches = tile.children.filter(m => m.isInstancedMesh);
         check(batches.length === 1, 'one batch on ' + k);
@@ -156,6 +172,7 @@ try {
         dropFences(k);
       }
     }
+    if(replay)check(stats.wallBytes>0 && stats.wallBytes<stats.oldBytes,'wall byte budget');
     return stats;
   }, process.argv.includes('--tiles'));
   assert.deepEqual(errors, []);

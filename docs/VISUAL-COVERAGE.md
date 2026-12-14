@@ -271,3 +271,15 @@ tools/release/withbrowser.sh node tools/bench/store-entrance.mjs <build> /tmp/fa
 ```
 
 Three 30 s Via Tindari drives at 22:00 on the local Mac WebKit build 13ab82f37b with the Fami clearance change had 59.83 / 60 / 59.94 FPS, 20 ms p99, maxima 50 / 33 / 45 ms, and 7 / 2 / 2 intervals above 25 ms. No script errors. The first run overlapped the end of a browser capture. These repeats did not reproduce the earlier 1.35 s stall and do not establish a fix.
+
+### Geometry submission and lighting data
+
+The material coverage probe now works on bundled local builds. GL triangles in this command count submissions after cutting the mesh into visible runs. The pixel column uses an opaque object ID pass and can understate transparent surfaces. In particular, a tiny visible fraction of a ridge can still define a distinctive silhouette.
+
+```sh
+node tools/perf/gpucost.mjs waste --root <build> --spots cep,foroBack,zen --top 25
+PROFILE_HILLS=1 tools/release/withbrowser.sh node tools/tests/hills-rock.mjs
+tools/release/withbrowser.sh node tools/build/fence-detail-smoke.mjs --tiles
+```
+
+At the Via Tindari start 19,021 of the 63,030 wall triangles and 73,560 of 108,600 hill triangles reached GL. The next change keeps the heights, UVs, indices and writable positions for destruction. Normal and colour arrays use normalized 16-bit components with float fallback outside range. Across 12 flat-ground fence fixtures wall buffers fell from 9,221,760 to 6,916,320 bytes. The hill fixture fell from 3,404,040 to 2,534,400 bytes. Maximum channel change in six matched software views was 1/255. The isolated Metal test alternates 42 renders of decoded float and packed attributes. The last run measured 0.160 vs 0.162 ms per render, with previous pairs showing up to 0.012 ms extra. Treat this as a memory saving only. Eight streamed terrain comparisons and context restoration passed.

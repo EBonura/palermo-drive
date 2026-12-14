@@ -17,7 +17,7 @@
 //     pieces collide and break as the map's own. The extra stone and planting go into the wall mesh and the panels into the tile's shared panel batch.
 // Everything is baked at full detail only (like the building walls); the walls and panels take two calls per tile at most, plus any gantry signs.
 import * as THREE from 'three';
-import { compactIds } from '../render/compact.js';
+import { compactIds, compactUnit16 } from '../render/compact.js';
 import { Buf, Grow, groundY, hooks, rasterMaskIter } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
 import { wallMaterial, wallTextureSteps, LAYER } from './wall-tex.js';
@@ -279,8 +279,16 @@ class WBuf extends Buf {
   }
   mesh(mat) {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.p.done(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.n.done(), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(this.c.done(), 3)); g.setAttribute('aUv', new THREE.BufferAttribute(this.uv.done(), 2)); g.setAttribute('aLayer', new THREE.BufferAttribute(compactIds(this.ly.done()), 1));
+    // Positions stay writable at full precision for breakage. Pack static
+    // channels directly from the grow buffers without an extra float copy.
+    const channel = (buf, signed) => {
+      const src = buf.a.subarray(0,buf.length), packed = compactUnit16(src,signed);
+      return new THREE.BufferAttribute(packed === src ? buf.done() : packed, 3, packed !== src);
+    };
+    g.setAttribute('position', new THREE.BufferAttribute(this.p.done(), 3));
+    g.setAttribute('normal', channel(this.n,true));
+    g.setAttribute('color', channel(this.c,false));
+    g.setAttribute('aUv', new THREE.BufferAttribute(this.uv.done(), 2)); g.setAttribute('aLayer', new THREE.BufferAttribute(compactIds(this.ly.done()), 1));
     const Index = this.ly.length < 65536 ? Uint16Array : Uint32Array;
     g.setIndex(new THREE.BufferAttribute(new Index(this.indices.a.subarray(0, this.indices.length)), 1));
     return new THREE.Mesh(g, mat);
