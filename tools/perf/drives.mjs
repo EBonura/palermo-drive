@@ -4,6 +4,7 @@ export const SCENES = {
   portaFelice: { name: 'Porta Felice to the port', v: 14, line: [1081.7, -167.7, 1043.5, -216.7, 1000, -284.6, 973.2, -332.3, 909.4, -444.5] },
   politeama: { name: 'Piazza Politeama facing the theatre', at: [-458, -1014, 2.04] },
   barbera: { name: 'Stadio Renzo Barbera, on the pitch', at: [-1666, -4097, Math.PI] },
+  giardino: { name: 'Giardino Inglese, standing', at: [-830, -1830, 0] },
   magione: { name: 'Magione', at: [590, 156, 1] },
   qc: { name: 'Quattro Canti, standing', at: [17.5, 0, 0] },
   guadagna: { name: 'Via Guadagna, standing', at: [500, 1540, -2.31] },
