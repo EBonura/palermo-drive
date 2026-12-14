@@ -1604,10 +1604,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       const scale = sm(reveal) + 0.13 * Math.sin(Math.PI * reveal) - sm(clamp01((t - 1.46) / 0.18));
       const angle = turn * Math.PI * 2 - 1.17;
       spinner.spin = dir * turn * Math.PI * 2;
-      prop.position.set(p.x, p.y, p.z);
+      prop.position.set(p.x, p.y - 0.27, p.z);
       prop.rotation.set(-0.035 * (1 - sm(clamp01(t / 0.53))), yaw + dir * angle, 0, 'YXZ');
       prop.scale.setScalar(scale);
-      tube.extend(length);
+      // Telescope out of the reveal pose so the bell never fills the lens.
+      const reach = sm(clamp01((1.17 - Math.abs(angle)) / 0.55));
+      tube.extend(length * (0.42 + 0.58 * reach));
       // Cross every angle even on a slow frame. Damage was resolved once by act().
       while (contacts.length && angle >= contacts[0].angle) {
         const { hit } = contacts.shift();
