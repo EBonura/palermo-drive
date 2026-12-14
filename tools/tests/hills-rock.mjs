@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 const require=createRequire(path.resolve('tools/build/package.json'));
 const puppeteer=require('puppeteer-core');
 const src=readFileSync('src/city/world.js','utf8');
+const rock=readFileSync('src/city/hills-rock.js','utf8');
+assert.equal((rock.match(/texture2D\(rkNoise,/g)||[]).length,3);
 const hill=src.slice(src.indexOf('  function hillColour('),src.indexOf('  function buildFar()'));
 const {outputFiles}=require('esbuild').buildSync({
   stdin:{contents:src+'\n'+hill+'\nexport { THREE, farMaterial, terrainMaterial, hillColour, createHills, gridSampler };',resolveDir:path.resolve('src/city')},
@@ -51,6 +53,8 @@ try {
         gl.readPixels(432,216,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
       }
       const ms=(performance.now()-start)/count;
+      if (pixel[0]===177 && pixel[1]===210 && pixel[2]===226) throw new Error('Bare sky at '+key);
+      if (gl.getError()!==gl.NO_ERROR) throw new Error('GL error at '+key);
       frames[key]={ms,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,png:renderer.domElement.toDataURL()};
     }
     shoot('addaura',[-900,24,-8370],[-680,275,-6450],3);
