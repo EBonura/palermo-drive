@@ -74,24 +74,21 @@ export function cassaroSurface(sh, kind) {
   const road = ['asphalt', 'paving', 'raised'].includes(kind);
   const facade = kind === 'facade';
   sh.uniforms.uCassaro = map('sky');
-  sh.uniforms.uRelief = map(road ? 'basole' : 'grain');
-  if (kind === 'asphalt') sh.uniforms.uAggregate = map('grain');
-  const decl = field + '\nuniform sampler2D uRelief;\n' +
-    (kind === 'asphalt' ? 'uniform sampler2D uAggregate;\n' : '');
+  // Resolve the material once per mesh. Asphalt must never sample slab joints,
+  // including the second, larger-scale sample used for rain.
+  const stone = kind === 'paving' || kind === 'raised';
+  sh.uniforms.uRelief = map(stone ? 'basole' : 'grain');
+  const decl = field + '\nuniform sampler2D uRelief;\n';
   const paving = `
-    // Run the courses parallel to the Cassaro and the perpendicular Via Maqueda.
     vec2 corso = mat2(.892,.452,-.452,.892)*(cp.xz-vec2(17.5,4.));
-    vec3 stone = texture(uRelief,corso/${kind === 'raised' ? '3.2' : '4.0'}).rgb;
-    ${kind === 'asphalt' ? `
-    float paved = 1.-smoothstep(5.,6.8,min(abs(corso.x),abs(corso.y)));
-    vec3 grit = texture(uAggregate,corso/2.4).rgb;
-    stone = mix(grit,stone,paved);` : 'float paved = 1.;'}
-    float polish = smoothstep(.24,.52,stone.b);
-    vec2 tilt = mat2(.892,-.452,.452,.892)*(stone.rg-.5);
+    vec3 detailSample = texture(uRelief,corso/${stone ? (kind === 'raised' ? '3.2' : '4.0') : '2.4'}).rgb;
+    float paved = ${stone ? '1.' : '0.'};
+    float polish = smoothstep(.24,.52,detailSample.b);
+    vec2 tilt = mat2(.892,-.452,.452,.892)*(detailSample.rg-.5);
     float damp = uWet * smoothstep(.18,.8,texture(uRelief,corso/21.).b);
     normal = normalize(normal + mat3(viewMatrix)*vec3(tilt.x,0.,tilt.y)*nearK*(.83-.47*damp));
     vec3 baseStone = mix(diffuseColor.rgb,vec3(.255,.237,.207),paved*.66);
-    diffuseColor.rgb = mix(diffuseColor.rgb,baseStone*clamp(1.+(stone.b-.5)*1.65,.36,1.45)*(.91-.26*damp),nearK);
+    diffuseColor.rgb = mix(diffuseColor.rgb,baseStone*clamp(1.+(detailSample.b-.5)*1.65,.36,1.45)*(.91-.26*damp),nearK);
     roughnessFactor = mix(roughnessFactor,mix(.91,.58,polish*paved)-.37*damp,nearK);
     if (damp > .01) {
       vec3 ray = reflect(normalize(cp-cameraPosition),normal*mat3(viewMatrix));

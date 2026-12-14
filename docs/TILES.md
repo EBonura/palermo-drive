@@ -502,3 +502,14 @@ OSM road lines the traffic and the markings follow. Per tile, with a 20 m margin
 
 First run (2026-12-05): 633 of 1,122 tiles changed, 697,000 m2 of gaps closed, 18,000 m2 of bands cut. Walls meeting a pavement went from 40 % to 68 % of
 the street-facing samples, walls with a gap from 41 % to 16 % (what is left is mostly side yards and courtyard mouths). Street vertices +7 %.
+
+### Quattro Canti surface check
+
+The Cassaro and Via Maqueda have asphalt carriageways through Piazza Vigliena.
+See the reference photos in the Mapillary survey (ce01, ce03, ce04, ce05,
+2021–22). A pedestrian designation alone does not establish a stone surface.
+The crossing in tiles 0_-1 and 0_0 joins the existing asphalt approaches,
+leaving the fountain surrounds and pedestrian margins paved. The geometry
+comes from the game tiles. No photo data is baked. Recheck when the planned
+basolato restoration is confirmed complete. Keep both dry and wet material
+samples tied to the mesh layer in src/render/cassaro.js.
