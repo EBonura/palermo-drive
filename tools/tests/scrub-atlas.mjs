@@ -49,11 +49,12 @@ try {
     for(const [i,id] of row.entries()) {
       const [col,line,size]=cells[id], x=i<9 ? (i-4)*1.9 : (i-13)*1.86+.2;
       e.m.push(x,i<9?.05:-.72,i<9?0:1,col+8*line,size);
-      e.c.push(1,1,1);
+      e.c.push(...(i ? [1,1,1] : [2.875,2.0125,1.035]));
     }
     const mesh=flora.scrubBatch(e);
     const {plant,plantTint}=mesh.geometry.attributes;
-    if(plant.array.byteLength+plantTint.array.byteLength!==32*row.length)throw Error('Plant buffer size');
+    if(plant.array.byteLength+plantTint.array.byteLength!==20*row.length)throw Error('Plant buffer size');
+    if(plantTint.getX(0)!==230 || plantTint.getY(0)!==161 || plantTint.getX(1)!==80) throw Error('Plant tint range');
     for(let i=0;i<row.length;i++)for(const a of [-.5,.5]){
       const pos=new T.Vector3(plant.getX(i)+a*plant.getW(i),plant.getY(i)+plant.getW(i),plant.getZ(i));
       if(!mesh.geometry.boundingBox.containsPoint(pos))throw Error('Clipped plant');
@@ -75,9 +76,25 @@ try {
     gl.readPixels(0,80,1440,80,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
     const coverage=cells.map(()=>0);
     for(let i=0;i<pixels.length;i+=4) if(pixels[i+1]>0) coverage[Math.floor((i/4%1440)/80)]++;
-    return {cells,png,coverage,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};
+    // Reproduce the flyover from normal incidence to directly overhead.
+    const angles = [];
+    for (let i=0;i<=9;i++) {
+      const t=i*Math.PI/18;
+      camera.position.set(0,5*Math.sin(t),5*Math.cos(t));
+      camera.lookAt(0,0,0);
+      renderer.render(scene,camera);
+      gl.readPixels(0,80,1440,80,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      let count=0;
+      for(let k=1;k<pixels.length;k+=4)if(pixels[k])count++;
+      angles.push(count);
+    }
+    const top=renderer.domElement.toDataURL();
+    return {cells,png,top,angles,coverage,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};
   });
   if(process.argv[2]) writeFileSync(process.argv[2],Buffer.from(result.png.split(',')[1],'base64'));
+  if(process.argv[2]) writeFileSync(process.argv[2]+'.top.png',Buffer.from(result.top.split(',')[1],'base64'));
+  console.log(result.angles);
+  assert.ok(result.angles.every(n=>n>result.angles[0]*.6));
   assert.deepEqual(errors,[]);
   assert.equal(result.calls,1);
   assert.equal(result.coverage.length,18);

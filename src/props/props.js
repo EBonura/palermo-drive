@@ -1215,10 +1215,10 @@ if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
   m.customProgramCacheKey = () => 'supermarket-sign';
   return SIGN_MAT = m;
 }
-// Grass never collides, tilts or turns. Store position, size, tint and
+// Grass never collides or rotates independently. Store position, size, tint and
 // atlas index directly, without composing a matrix for every blade.
 function scrubBatch(e){
-  const n=e.m.length/5, plant=new Float32Array(n*4), tint=new Float32Array(n*4);
+  const n=e.m.length/5, plant=new Float32Array(n*4), tint=new Uint8Array(n*4);
   const g=new THREE.InstancedBufferGeometry(), quad=MODELS.spr.geo;
   // The tile owns these buffers, including the four corners. Disposing
   // a streamed-out cell must never invalidate a neighbour's VAO.
@@ -1228,8 +1228,12 @@ function scrubBatch(e){
   const box=g.boundingBox=new THREE.Box3(), a=box.min,b=box.max;
   for(let i=0,j=0,k=0;i<n;i++,j+=5,k+=4){
     const x=plant[k]=e.m[j],y=plant[k+1]=e.m[j+1],z=plant[k+2]=e.m[j+2];
-    const h=plant[k+3]=e.m[j+4],r=h*.5;
-    tint[k]=e.c[i*3];tint[k+1]=e.c[i*3+1];tint[k+2]=e.c[i*3+2];
+    // From above, the card can lean away from its root. The half-width
+    // and full height together bound any camera-facing orientation.
+    const h=plant[k+3]=e.m[j+4],r=h*1.12;
+    // Linear highlights on dry grass reach 2.875. Leave headroom while
+    // representing neutral white exactly. Alpha is the integer cell id.
+    tint[k]=Math.round(80*e.c[i*3]);tint[k+1]=Math.round(80*e.c[i*3+1]);tint[k+2]=Math.round(80*e.c[i*3+2]);
     tint[k+3]=e.m[j+3];
     a.x=Math.min(a.x,x-r);a.y=Math.min(a.y,y);a.z=Math.min(a.z,z-r);
     b.x=Math.max(b.x,x+r);b.y=Math.max(b.y,y+h);b.z=Math.max(b.z,z+r);
@@ -1243,7 +1247,7 @@ function scrubBatch(e){
   return mesh;
 }
 
-// The 2D plants (SPRITES): a cut-out picture on a quad that always faces the camera but stays upright (the instance gives
+// The 2D plants (SPRITES): a cut-out picture on a quad that always faces the camera and stays upright at street level (the instance gives
 // the foot and the size; the quad is laid out along the screen's right and the world's up). Lit as the ground it stands on (normal up), and it throws no shadow.
 function spriteMaterial() {
   const map = new THREE.TextureLoader().load(assetUrl('textures/sprites/' + (typeof __PD_SCRUB__ === 'undefined' ? 'scrub.png' : __PD_SCRUB__)));
@@ -1253,14 +1257,17 @@ function spriteMaterial() {
     sh.vertexShader = 'attribute vec4 plant;\nattribute vec4 plantTint;\nvarying vec3 vPlant;\n'+sh.vertexShader
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\ntransformedNormal = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
-{ vPlant = plantTint.rgb;
+{ vPlant = plantTint.rgb * (1.0 / 80.0);
   float sC = mod( plantTint.w, ${SPRITE_COLS}.0 ), sR = floor( plantTint.w / ${SPRITE_COLS}.0 );
   // Mirror inside the inset. Reflecting geometry reverses triangle winding
   // and a front-sided material would cull roughly half the plants.
   float sx = fract(sin(dot(plant.xz, vec2(12.9898, 78.233))) * 43758.5453) < .5 ? 1. - uv.x : uv.x;
   vMapUv = vec2( ( sC + 0.004 + sx * 0.992 ) / ${SPRITE_COLS}.0, 1.0 - ( sR + 0.004 + ( 1.0 - uv.y ) * 0.992 ) / ${SPRITE_ROWS}.0 ); }`)
       .replace('#include <project_vertex>', `vec4 bbO = modelViewMatrix * vec4( plant.xyz, 1.0 );
-vec3 bbU = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), bbR = normalize( cross( bbU, vec3( 0.0, 0.0, 1.0 ) ) );
+// Ease towards the screen at steep pitches. Keep the base planted,
+// with enough rise for the tips to clear the terrain even at zenith.
+vec3 bbU = normalize( mix( viewMatrix[1].xyz, vec3(0.,1.,0.), 0.58 * smoothstep(.55,.98,abs(viewMatrix[1].z)) ) );
+vec3 bbR = normalize( vec3(bbU.y,-bbU.x,0.) );
 vec4 mvPosition = bbO + vec4( ( bbR * transformed.x + bbU * transformed.y ) * plant.w, 0.0 );
 gl_Position = projectionMatrix * mvPosition;`);
     // Shadow lookups and night lighting need the world-space quad too.
@@ -1269,7 +1276,7 @@ gl_Position = projectionMatrix * mvPosition;`);
     sh.fragmentShader='varying vec3 vPlant;\n'+sh.fragmentShader.replace('#include <color_fragment>',
       '#include <color_fragment>\ndiffuseColor.rgb *= vPlant;');
   };
-  m.customProgramCacheKey = () => 'scrub-sprite-5';
+  m.customProgramCacheKey = () => 'scrub-sprite-6';
   return m;
 }
 // Solid fronds and branches sample only opaque white. Keep wind, bark

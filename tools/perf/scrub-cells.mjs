@@ -52,7 +52,7 @@ try {
   await p.screenshot({path:path.join(out,'valdesi-'+hour+'.jpg'),quality:94});
   console.log({counts,errors});
   assert.ok(counts.plants>0&&counts.submitted>0);
-  assert.equal(counts.bytes,counts.plants*(process.argv.includes('--baseline')?76:32));
+  assert.equal(counts.bytes,counts.plants*(process.argv.includes('--baseline')?76:process.argv.includes('--float-tint')?32:20));
   assert.deepEqual(errors,[]);
 } finally {
   await browser?.close();
