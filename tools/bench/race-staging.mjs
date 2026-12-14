@@ -12,6 +12,8 @@ try {
   console.log(await page.evaluate(() => {
     const { races, X } = window.__missions;
     const { car, vehicle, scene } = X, build = vehicle.buildVehicleModel;
+    const paintPrograms = () => game.renderer.info.programs.filter(p => p.cacheKey.includes('vehiclepal'));
+    const warmed = new Set(paintPrograms());
     const timings = [];
     const rigs = [], disposed = new Set();
     const check = (ok, why) => { if (!ok) throw Error(why); };
@@ -43,6 +45,9 @@ try {
     races.stop();
     try {
       step(310); step(305);
+      check(warmed.size > 0 && paintPrograms().every(p => warmed.has(p)), 'race paint linked on approach');
+      const paint = rig => rig.meshes.find(m => m.geometry.hasAttribute('aPal')).material;
+      check(paint(rigs[0]) !== paint(rigs[1]), 'live rivals share a paint material');
       check(rigs.length === 2 && !races.stage && rigs.every(r => !r.root.parent), 'off-scene preparation');
       step(400);
       check(disposed.size === 2, 'turned away');

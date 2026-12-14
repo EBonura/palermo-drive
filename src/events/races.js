@@ -151,13 +151,26 @@ export function createRaces(X) {
     ...TUNED.map(parts => ['car:viola', 0, parts]),
     ['lapa:rosanero', 0], ['scooter:rosso', 1], ['scooter:verde', 0], ['sulky:sauro', 0]
   ];
+  // The disposable rigs own their paint materials. Compiling those directly
+  // can release the last reference to a shader while it is still linking.
+  // Keep only a stand-in per palette size for this finite set of previews.
+  // Live opponents still get independent colours and their own materials.
+  const previewPaint = new Map();
   let preview = 0;
   function warmRival() {
     if (preview >= previews.length) return;
     const [spec, i, tuning] = previews[preview++];
     try {
       const rig = rigFor(spec, i, true, tuning);
-      try { hooks.prep?.(rig.root); } finally { rig.dispose(); }
+      try {
+        for (const mesh of rig.meshes) {
+          if (!mesh.geometry.hasAttribute('aPal')) continue;
+          const key = mesh.material.customProgramCacheKey();
+          if (!previewPaint.has(key)) previewPaint.set(key, mesh.material.clone());
+          mesh.material = previewPaint.get(key);
+        }
+        hooks.prep?.(rig.root);
+      } finally { rig.dispose(); }
     } catch (e) { console.warn('[races] warm', e); }
   }
 
