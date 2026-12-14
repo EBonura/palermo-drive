@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { freeCanvas } from '../core/core.js';
 import { MAT, canvasTex } from './vehicle-art.js';
-import { box, cylX, cylZ, PI, TAU } from './vehicle-kit.js';
+import { plane, box, cylX, cylZ, PI, TAU } from './vehicle-kit.js';
 
 export const rounded = (w,h,d,r) => new RoundedBoxGeometry(w,h,d,1,r);
 const plates = ['PA 2841','PA 5096','PA 7012','PA 3815','PA 9011','PA 1987','PA 6245','PA 1030'];
@@ -65,14 +65,14 @@ export function commercialCab(T,B) {
     B.tube(MAT.chrome,[s*.253,.012,0],[s*.296,.023,.064],.007);
     B.tube(MAT.chrome,[s*.296,.023,.064],[s*.397,.018,.044],.007);
     B.tube(MAT.dark,[s*.254,0,.018],[0,-.2,.12],.007);
-    for(let i=0;i<4;i++)B.add(MAT.dark,cylX(.024,.024,.007,8,true),s*(.325+i*.02),0,0);
+    for(let i=0;i<4;i++)B.add(MAT.dark,cylX(.024,.024,.007,5,true),s*(.325+i*.02),0,0);
   }
   T.add(MAT.dark,rounded(.225,.12,.19,.041),0,1.067,1.158);
-  T.add(MAT.chrome,cylZ(.051,.051,.03,16),0,1.074,1.061,.28);
-  T.add(MAT.white,cylZ(.043,.043,.012,16),0,1.079,1.044,.28);
+  T.add(MAT.chrome,cylZ(.051,.051,.03,10),0,1.074,1.061,.28);
+  T.add(MAT.white,new THREE.CircleGeometry(.043,10).rotateY(PI),0,1.079,1.044,.28);
   T.limb(MAT.tail,[0,1.08,1.033],[.03,1.061,1.028],.005);
   grille(T,.255,.066,0,.908,1.605,0);
-  lamp(T,.293,.114,0,.76,1.621);
+  lamp(T,.293,.114,0,.76,1.627);
 }
 
 export function freight(T,M,van) {
@@ -95,7 +95,7 @@ export function freight(T,M,van) {
         T.add(M.body,box(.016,.032,1.53),s*.702,y,-.99);
         T.add(M.body,box(.63,.032,.016),s*.34,y,z-.003);
       }
-      for(const x of [.18,.532]) T.add(MAT.alu,cylX(.022,.022,.133,8),s*x,.61,z-.026);
+      for(const x of [.18,.532]) T.add(MAT.alu,cylX(.022,.022,.133,6,true),s*x,.61,z-.026);
       T.add(MAT.dark,box(.088,.107,.027),s*.614,.863,z-.018);
       T.add(MAT.chrome,box(.068,.024,.038),s*.614,.894,z-.036);
       lamp(T,.125,.063,s*.56,.5,z-.01);
@@ -168,13 +168,12 @@ export function lorryTrim(T,M) {
 
 export function transitTrim(T) {
   for(const s of [-1,1]) {
-    plate(T,7,.52,.14,.57,s*5.918);
+    plate(T,7,.52,.14,.57,s>0?6.116:-5.918);
     for (const z of [-5.15,-3.71,-1.93,-.95,.636,2.26,4.107,5.34]) {
-      T.add(MAT.dark,box(.022,.093,.164),s*1.257,.641,z);
-      T.add(MAT.orange,box(.023,.059,.122),s*1.266,.642,z);
+      T.add(MAT.dark,plane(.164,.093),s*1.269,.641,z,0,s*PI/2);
     }
     for(const z of [-5.02,-3.598,-2.22,-.905,.506,1.903,3.13,4.116])
-      T.add(MAT.dark,box(.026,1.186,.055),s*1.254,1.87,z);
+      T.add(MAT.dark,plane(.055,1.186),s*1.268,1.87,z,0,s*PI/2);
     for(const z of [-1.612,1.48,3.79]) T.add(MAT.dark,box(.016,.478,.014),s*1.252,.994,z);
     T.add(MAT.dark,box(.033,.053,11.313),s*1.251,2.451,-.11);
     T.add(MAT.chrome,box(.034,.019,11.31),s*1.253,2.477,-.11);

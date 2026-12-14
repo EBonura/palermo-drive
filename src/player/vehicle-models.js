@@ -1,3 +1,4 @@
+import { apePanels, transitPanels } from '../vehicles/commercial-body.js';
 // The garage vehicles and the tamarro parts, as merged-geometry templates. Owned by the driving work.
 //   buildVehicleModel({ type, livery, parts }) -> a rig for one vehicle (used for the local car and for remote players, src/online/online.js)
 // A rig is { root, lean, tilt, bar, wheels, meshes, ... , pose(p), dispose() }, see instantiate() at the bottom.
@@ -86,7 +87,20 @@ function decal(T, key, cx, cy, cz, w, h, face) {
 // ===================================================================================================================
 // LAPE
 // ===================================================================================================================
-// The Ape's cab, shared by the three lape (drawn after the real thing): a tub narrower than the load behind it that tapers to a blunt prow with one headlamp, a big
+// Merge the shared bodywork by material before handing it to the kit.
+function commercialPanels(T,M,draw) {
+  const mats={black:MAT.black,silver:MAT.chrome,blue:M.trim,orange:BUS_ORANGE,
+    amber:MAT.orange,lamp:MAT.lamp,tail:MAT.tail,door:BUS_DOOR,body:M.body,glass:MAT.glaze};
+  const batches=new Map();
+  draw((key,a,b,c,d)=>{
+    const mat=mats[key];
+    if(!batches.has(mat))batches.set(mat,[]);
+    batches.get(mat).push(...a,...b,...c,...a,...c,...d);
+  });
+  for(const [mat,pos] of batches)T.add(mat,runGeo(pos));
+}
+
+// The enclosed cab, shared by the Cassone and Lapa 50 (drawn after the real thing): a tub narrower than the load behind it that tapers to a blunt prow with one headlamp, a big
 // raked windscreen, the single front wheel in the open under the nose with its deep mudguard, the handlebar, the seat. Model units (the kit scales them: the Lapa 50
 // by 0.86): the wheels, the seat, the handlebar and the pivots are where the first lape had them, so the driver, the physics and the tuning parts are untouched.
 //   o.closed  a hard roof, glazed doors, a back wall (the van and the pickup); else open sides and a bare screen frame (the Calessino)
@@ -102,13 +116,11 @@ function apeCab(K, M, P, o = {}) {
   T.add(...padded(0.55, 0.28, 0.45), 0, 0.92, 0.18); T.add(...padded(0.55, 0.42, 0.09), 0, 1.2, -0.07);
   K.stage = 1;
   commercialCab(T,B);
-  // --- tub, raised nose over the front wheel, prow in two facets, thin flanks up to the waist ---
+  // --- tub, raised nose over the front wheel, formed prow, thin flanks up to the waist ---
   solid(M.body, ring(0.34, Z0, Z1), ring(0.8, Z0, Z1));
   if (o.flank) { const sides = [flankM, flankM, M.body, M.body, M.body, M.body], g = new THREE.BoxGeometry(0.012, 0.46, Z1 - Z0 - 0.01);   // the painted flanks: a skin with a box's own faces and uvs
     for (const sx of [-1, 1]) T.add(sides, g, sx * (hw((Z0 + Z1) / 2) + 0.001), 0.57, (Z0 + Z1) / 2, 0, -sx * yaw, 0); }
   solid(M.body, ring(0.52, Z1, ZW), ring(0.8, Z1, ZW));
-  solid(M.body, ring(0.52, ZW, 1.5, hw(ZW), 0.38), ring(1.02, ZW, 1.5, hw(ZW), 0.38));
-  solid(M.body, ring(0.56, 1.5, ZN, 0.38, 0.25), [[-0.38, 1.02, 1.5], [0.38, 1.02, 1.5], [0.25, 0.97, ZN], [-0.25, 0.97, ZN]]);
   for (const sx of [-1, 1]) {
     const ox = z => sx * hw(z), ix = z => sx * (hw(z) - 0.04);
     T.add(M.body, hexa([[ox(Z0), 0.8, Z0], [ox(ZW), 0.8, ZW], [ix(ZW), 0.8, ZW], [ix(Z0), 0.8, Z0], [ox(Z0), 1.02, Z0], [ox(ZW), 1.02, ZW], [ix(ZW), 1.02, ZW], [ix(Z0), 1.02, Z0]]));
@@ -126,11 +138,12 @@ function apeCab(K, M, P, o = {}) {
     }
     // the mirror on its stalk, the indicator
     T.limb(MAT.dark, [sx * 0.5, 1.12, 1.2], [sx * 0.69, 1.3, 1.24], 0.018); T.add(BRIGHT, box(0.1, 0.16, 0.03), sx * 0.72, 1.36, 1.24);
-    T.add(MAT.orange, box(0.09, 0.06, 0.03), sx * 0.335, 0.8, 1.56, 0, sx * 0.92, 0);
+    T.add(MAT.orange, box(0.09, 0.06, 0.03), sx * 0.354, 0.8, 1.546, 0, sx * 0.74, 0);
   }
   if (o.closed) {   // roof (a crowned lid with a brow over the screen) and back wall
-    solid(M.body, [[-0.6, 1.84, Z0 - 0.03], [0.6, 1.84, Z0 - 0.03], [0.49, 1.84, 0.92], [-0.49, 1.84, 0.92]], [[-0.6, 1.89, Z0 - 0.03], [0.6, 1.89, Z0 - 0.03], [0.48, 1.89, 0.86], [-0.48, 1.89, 0.86]]);
-    solid(M.body, [[-0.6, 1.89, Z0 - 0.03], [0.6, 1.89, Z0 - 0.03], [0.48, 1.89, 0.86], [-0.48, 1.89, 0.86]], [[-0.52, 1.925, Z0 + 0.03], [0.52, 1.925, Z0 + 0.03], [0.42, 1.925, 0.74], [-0.42, 1.925, 0.74]]);
+    commercialPanels(T,M,emit=>apePanels(emit,true));
+    T.add(MAT.black,plane(1.08,.45),0,1.504,Z0-.034,0,PI);
+    T.add(MAT.glaze,plane(1,.37),0,1.504,Z0-.038,0,PI);
     T.add(M.body, box(1.2, 0.86, 0.05), 0, 1.43, Z0 - 0.005);
   }
   // windscreen in its rubber, wiper, dash, steering column
@@ -140,7 +153,7 @@ function apeCab(K, M, P, o = {}) {
     W.add(MAT.dark, box(0.42, 0.014, 0.014), 0.14, 0.1, 0.02, 0, 0, 0.16); W.add(MAT.dark, box(0.02, 0.05, 0.03), -0.06, 0.05, 0.015); }
   T.add(MAT.dark, box(0.9, 0.05, 0.2), 0, 1.0, 1.19); T.limb(MAT.dark, [0, 1.06, 0.66], [0, 0.8, 1.02], 0.035);
   // nose: the one headlamp in its dark bezel, the bumper bar under it
-  T.add(BRIGHT, box(0.36, 0.17, 0.02), 0, 0.76, ZN); T.add(MAT.lamp, box(0.3, 0.12, 0.03), 0, 0.76, ZN + 0.004);
+  T.add(MAT.black, box(0.36, 0.17, 0.026), 0, 0.76, ZN+.008); T.add(MAT.lamp, box(0.3, 0.12, 0.03), 0, 0.76, ZN + 0.004);
   T.add(BRIGHT, box(0.56, 0.07, 0.07), 0, 0.59, ZN - 0.005); T.add(BRIGHT, box(0.07, 0.07, 0.2), 0.3, 0.59, ZN - 0.11, 0, 0.66, 0); T.add(BRIGHT, box(0.07, 0.07, 0.2), -0.3, 0.59, ZN - 0.11, 0, -0.66, 0);
   K.stage = null;
   // handlebar (turns with the front wheel)
@@ -149,7 +162,7 @@ function apeCab(K, M, P, o = {}) {
   // front wheel with its fork and the deep mudguard that turns with it
   const wf = K.wheel(0, 0.23, 1.15, 0.23, 0.15, true);
   for (const sx of [-1, 1]) wf.p.add(MAT.dark, box(0.025, 0.5, 0.04), sx * 0.1, 0.25, 0);
-  wf.p.add(o.arch || M.body, cylX(0.285, 0.285, 0.21, 12, false, -0.25, PI * 0.82), 0, 0, 0);
+  wf.p.add(o.arch || M.body, cylX(0.285, 0.285, 0.204, 14, true, -0.25, PI * 0.82), 0, 0, 0);
   wf.p.add(MAT.dark, linerX(0.282, 0.21, 4, -0.25, PI * 0.82), 0, 0, 0);   // its inside, seen from under the nose
   addWheel(K, wf, o.wheel || 'ape', P.rims);
   return { T, Z0, ZW, ZN, hw, yaw };
@@ -298,7 +311,7 @@ function buildCassone(K, M, P, A) {
   // a heap of fruit crates
   const crate = (x, y, z, w = 0.52, h = 0.3, d = 0.42) => { T.add(MAT.wood, box(w, h, d), x, y, z);
     for(const s of [-1,1]) {
-      for(const k of [-1,1]) T.add(MAT.wood, box(.041,h,.041),x+s*(w/2-.013),y,z+k*(d/2-.013));
+      for(const k of [-1,1]) T.add(MAT.wood, plane(.042,h),x+s*(w/2-.018),y,z+k*(d/2+.002),0,k<0?PI:0);
       T.add(MAT.dark,plane(.14,.034),x,y+.063,z+s*(d/2+.003),0,s<0?PI:0);
     } T.add(MAT.dark, box(w + 0.01, 0.03, d + 0.01), x, y + h / 2 - 0.02, z); };
   crate(-0.31, 0.75, -0.58); crate(0.31, 0.75, -0.58); crate(-0.31, 0.75, -1.04); crate(0.31, 0.75, -1.04); crate(0, 1.05, -0.8, 0.56, 0.3, 0.46);
@@ -812,15 +825,14 @@ function buildAutobus(K, M, P, A) {
   T.add(MAT.dark, box(0.03, 0.6, zc - ZB), 1.225, 1.0, (zc + ZB) / 2); T.add(MAT.dark, box(2.44, 0.03, f - ZB), 0, 2.645, (f + ZB) / 2 - 0.02);
   T.add(MAT.dark, hexa([[-1.1, 0.74, 5.3], [1.1, 0.74, 5.3], [1.1, 0.74, 5.86], [-1.1, 0.74, 5.86], [-1.1, 1.22, 5.42], [1.1, 1.22, 5.42], [1.1, 1.3, 5.86], [-1.1, 1.3, 5.86]]));
   T.add(MAT.black, box(0.62, 0.16, 0.2), 0.64, 1.34, 5.5, -0.5);
-  // ---- the glass you see through: the screen, its wrapped ends, the driver's window; two wipers, the screen's middle post ----
-  T.add(MAT.glaze, box(2 * xn, 1.44, 0.012), 0, 1.9, f);
+  // The curved windscreen, wipers and door leaves share the street bus surfaces.
+  commercialPanels(T,M,transitPanels);
   for (const sx of [-1, 1]) {
     T.add(MAT.glaze, hexa([[sx * hw, 1.18, zc], [sx * xn, 1.18, f], [sx * (xn - 0.01), 1.18, f - 0.012], [sx * (hw - 0.012), 1.18, zc - 0.006], [sx * hw, 2.62, zc], [sx * xn, 2.62, f], [sx * (xn - 0.01), 2.62, f - 0.012], [sx * (hw - 0.012), 2.62, zc - 0.006]]));
     T.limb(MAT.black, [sx * xn, 1.18, f], [sx * xn, 2.62, f], 0.06); T.limb(MAT.black, [sx * hw, 1.18, zc], [sx * hw, 2.62, zc], 0.07);
-    T.limb(MAT.black, [sx * 0.12, 1.24, f + 0.02], [sx * 0.86, 1.62, f + 0.02], 0.025);
   }
   T.add(MAT.glaze, box(0.012, 1.16, zc - 4.25), hw, 1.88, (zc + 4.25) / 2); T.limb(MAT.black, [hw, 1.3, 4.25], [hw, 2.46, 4.25], 0.06);
-  T.add(MAT.black, box(0.05, 1.44, 0.03), 0, 1.9, f + 0.004);
+
   transitTrim(T);
   // ---- the LED boards: the front one in the display's housing, one high on each flank, the number on the tail ----
   const line = busLine(P), led = ledBoard(line.ref, line.to), un = LED.NUM / LED.COLS;

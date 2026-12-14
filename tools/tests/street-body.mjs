@@ -51,3 +51,15 @@ for (const [id,axle,r] of [['panda',1.15,.29],['smart',.9,.25],['van',1.25,.32]]
   }
   assert.equal(wheels.size,4);
 }
+
+// Leave room for the independent route-board and vendor decal batches.
+// Verify each commercial family explicitly so a bypass cannot silently pass.
+const fleet={...withCabins(buildModels),...withCabins(buildPoliceModels)};
+for(const id of ['bus','busOld','teamBus','apePick','apeCrate','apeFrutta','apeFood','apeSfincione','apeBummuli','apePol']){
+  const g=streetFinish(id,fleet[id]);
+  assert.notEqual(g,fleet[id],id);
+  assert.ok(triangles(g)<budgets[0]-32,id);
+  g.computeBoundingBox();
+  assert.ok(g.boundingBox.min.y>=-.01 && g.boundingBox.min.y<.05,id+' tyre contact');
+  assert.ok(Math.max(Math.abs(g.boundingBox.max.z),Math.abs(g.boundingBox.min.z))<(id.startsWith('ape')?2.2:6.3),id+' length');
+}
