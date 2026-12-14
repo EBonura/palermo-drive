@@ -127,7 +127,7 @@ try {
       const result = (await page(port, spot, [])).find(o => o.timing);
       if (!result) throw Error('No WebKit timing for ' + spot);
       results[spot] = result;
-      const { worst, busy, late, transfers, textures, ...summary } = result.timing;
+      const { worst, busy, late, transfers, textures, ticks, ...summary } = result.timing;
       console.log(JSON.stringify({ ...summary, size: result.size, drive: result.drive }));
     }
     if (MODE === 'census') results[spot] = await page(port, spot, [{ do: 'census', pr: PR, n: +arg('frames', 1) }]);

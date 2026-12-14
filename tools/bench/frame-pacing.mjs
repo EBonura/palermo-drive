@@ -20,4 +20,17 @@ for (const missed of [2, 3, 5, 9, 20]) {
   assert.equal(frames[1] - frames[0], missed + 1);
   for (let i = 2; i < frames.length; i++) assert.equal(frames[i] - frames[i-1], 2, 'burst after ' + missed + ' skipped refreshes');
 }
-console.log('Passed steady refresh and post-stall frame pacing checks.');
+for (const jitter of [0, 2, 4, 6]) {
+  const perf = createPerf({ renderer: {} });
+  let now = 0;
+  for (const hz of [60, 120, 60]) {
+    let accepted = 0;
+    for (let i = 0; i < 24 + hz * 5; i++) {
+      now += 1000 / hz;
+      const tick = Math.round(now) + (hz === 60 && i % 2 ? jitter : 0);
+      if (!perf.frame(tick) && i >= 24) accepted++;
+    }
+    assert.ok(Math.abs(accepted - 300) <= 1, hz + ' Hz with ' + jitter + ' ms jitter drew ' + accepted);
+  }
+}
+console.log('Passed steady refresh, jitter, refresh changes and post-stall frame pacing checks.');

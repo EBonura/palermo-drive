@@ -17,7 +17,7 @@ const RATES = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240];
 const snapRefresh = ms => { const hz = 1000 / ms; let best = hz, bd = 0.04; for (const r of RATES) { const d = Math.abs(hz - r) / r; if (d < bd) { bd = d; best = r; } } return 1000 / best; };
 
 export function createPerf({ renderer }) {
-  let R = 0, rawLast = 0, rawBuf = [], lastExec = 0, due = 0, applied = 0, fps = 60;
+  let R = 0, rawLast, rawStart, rawCount = 0, lastExec = 0, due = 0, applied = 0, fps = 60;
   const ratioNow = () => renderer.getPixelRatio();
   function setRatio(r) {
     const v = Math.max(0.25, Math.round(r / STEP) * STEP);
@@ -27,10 +27,21 @@ export function createPerf({ renderer }) {
   return {
     configure({ ratio }) { setRatio(ratio); },
     frame(now) {
-      // refresh interval from the raw animation frame deltas (also the skipped ones): the lowest estimate seen, snapped to a real display rate
-      const d = now - rawLast; rawLast = now;
-      if (d > 3 && d < 60) { rawBuf.push(d); if (rawBuf.length >= 90) { rawBuf.sort((a, b) => a - b); const e = snapRefresh(rawBuf[22]); rawBuf = []; R = R ? Math.min(R, e) : e; } }
-      const r = R || 1000 / 60;
+      // Measure consecutive callbacks, including skipped ones. A late tick
+      // usually has a short neighbour. Picking only short intervals could
+      // misclassify a jittery 60 Hz stream as 75 Hz for the whole session.
+      // Twelve intervals span whole cadence cycles at 60, 90 and 120 Hz.
+      if (rawLast === undefined || now <= rawLast || now - rawLast >= 60) {
+        rawStart = now;
+        rawCount = 0;
+      } else if (++rawCount === 12) {
+        R = snapRefresh((now - rawStart) / rawCount);
+        rawStart = now;
+        rawCount = 0;
+        if (R >= FRAME60 * 0.92) due = 0;
+      }
+      rawLast = now;
+      const r = R || FRAME60;
       if (r < FRAME60 * 0.92) {   // the 60 fps ceiling: on a display above 60 Hz a frame is drawn when it is due, so the average is 60 and the battery and heat of a 90, 120 or 144 Hz phone are spared
         // A missed refresh is gone. Carrying that debt forward let a
         // 120 Hz screen draw bursts 8 ms apart after a slow frame. Keep

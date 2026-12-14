@@ -129,9 +129,15 @@ export const measureFrames = async (seconds, sections = false) => {
   }
   let programCount = r.info.programs.length;
   const frame = g.perf.frame;
+  const ticks = sections ? [] : undefined;
+  const initialRefresh = g.perf.stats().refreshMs;
+  let skipped = 0;
   g.perf.frame = function (now) {
     began = performance.now(); raf = now; if (sections) costs = {};
-    return frame.call(this, now);
+    const skip = frame.call(this, now);
+    if (skip) skipped++;
+    if (ticks) ticks.push(now);
+    return skip;
   };
   r.render = function (scene, camera) {
     const start = performance.now();
@@ -186,6 +192,7 @@ export const measureFrames = async (seconds, sections = false) => {
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
     // Compact rows keep long drives within WebKit's message limit.
     textures, transfers: uploads ? frames.map(f => [f.render, f.costs?.newBytes || 0, f.costs?.changed || 0, f.costs?.buffers || 0, f.costs?.uploadMs || 0, f.costs?.textureMs || 0, f.costs?.prepare || 0, f.costs?.shadow || 0, f.x, f.z]) : undefined,
+    refresh: { initial: initialRefresh, final: g.perf.stats().refreshMs, skipped }, ticks,
     links, late,
     busy: sections ? frames.filter(f => f.start - f.began >= 8 || f.render >= 10 || f.gap > 25) : undefined,
     worst: gaps.slice(-8).reverse().map(f => ({ ...f, previous: frames[frames.indexOf(f) - 1] })) };
