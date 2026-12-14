@@ -52,10 +52,12 @@ try {
   assert.deepEqual(result.sent, [3, 4]);
   assert.deepEqual(result.indexed, []);
 
-  const batches = await page.evaluate(async () => {
+  const batches = wall => page.evaluate(async wall => {
     const { scene, camera, renderer, hooks, world } = game;
     const source = [...world.tiles.values()].find(t => t.parts.terrain?.geometry.attributes.position.array);
-    const m = source.parts.terrain.clone(), g = m.geometry = m.geometry.clone();
+    const template = wall ? game.lean.debug.leaves().find(o => o.isMesh && !o.isInstancedMesh &&
+      o.geometry.attributes.aLayer && o.geometry.attributes.aUv && o.geometry.attributes.position.array) : source.parts.terrain;
+    const m = template.clone(false), g = m.geometry = template.geometry.clone();
     const all = g.attributes, sent = [], frames = [];
     for (const a of Object.values(all)) {
       a.array = new a.array.constructor(32000 * a.itemSize);
@@ -64,15 +66,24 @@ try {
     g.boundingSphere.center.copy(camera.position);
     for (const [key, a] of Object.entries(all)) a.onUpload(() => sent.push(key));
     g.index.onUpload(() => sent.push('index'));
-    const it = hooks.occ.stageTerrain({ want: 2 }, m);
+    const group = new scene.constructor();
+    if (wall) {
+      group.add(m);
+      for (const options of [{ d: 10 }, { dead: true }, { want: 1 }]) {
+        const test = hooks.occ.stageFence({ want: 2, d: 350, ...options }, group);
+        if (!test.next().done) throw new Error('Staged an ineligible fence');
+      }
+    }
+    const it = wall ? hooks.occ.stageFence({ want: 2, d: 350 }, group) : hooks.occ.stageTerrain({ want: 2 }, m);
     for (let step = it.next(); !step.done; step = it.next()) {
       renderer.render(scene, camera);
-      if (g.attributes !== all) throw new Error('Terrain attributes were not restored');
+      if (g.attributes !== all) throw new Error('Staged attributes were not restored');
       frames.push(sent.splice(0));
       await step.value;
     }
     g.dispose();
     return frames;
-  });
-  assert.deepEqual(batches, [['position', 'normal'], ['color', 'uv']]);
+  }, wall);
+  assert.deepEqual(await batches(false), [['position', 'normal'], ['color', 'uv']]);
+  assert.deepEqual(await batches(true), [['position', 'aLayer'], ['normal'], ['color']]);
 } finally { await browser.close(); server.close(); }

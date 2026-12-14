@@ -51,6 +51,7 @@ export const measureFrames = async (seconds, sections = false) => {
   const glLinks = links ? [] : undefined;
   const uploads = sections && new URLSearchParams(location.search).has('uploads');
   const buffers = uploads && new URLSearchParams(location.search).has('meshtrace') ? [] : undefined;
+  const updates = buffers ? [] : undefined;
   const textures = uploads ? [] : undefined;
   let lastSlow = sections ? g.world.stats().slow?.at(-1) : null;
   const restore = [];
@@ -171,7 +172,7 @@ export const measureFrames = async (seconds, sections = false) => {
           if (costs && data) {
             const bytes = typeof data === 'number' ? data :
               args[4] ? args[4] * data.BYTES_PER_ELEMENT : data.byteLength - (args[3] || 0) * (data.BYTES_PER_ELEMENT || 1);
-            if (buffers && !sub && bytes >= 32768) buffers.push([frames.length, bytes, ...(owners.get(data) || [])]);
+            if (buffers && bytes >= 32768) (sub ? updates : buffers).push([frames.length, bytes, ...(owners.get(data) || [])]);
             costs[label] = (costs[label] || 0) + bytes;
             costs.buffers = (costs.buffers || 0) + 1;
           }
@@ -302,7 +303,7 @@ export const measureFrames = async (seconds, sections = false) => {
     cadence, p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
     // Compact rows keep long drives within WebKit's message limit.
-    buffers, textures, transfers: uploads ? frames.map(f => [f.render, f.costs?.newBytes || 0, f.costs?.changed || 0, f.costs?.buffers || 0, f.costs?.uploadMs || 0, f.costs?.textureMs || 0, f.costs?.prepare || 0, f.costs?.shadow || 0, f.x, f.z]) : undefined,
+    buffers, updates, textures, transfers: uploads ? frames.map(f => [f.render, f.costs?.newBytes || 0, f.costs?.changed || 0, f.costs?.buffers || 0, f.costs?.uploadMs || 0, f.costs?.textureMs || 0, f.costs?.prepare || 0, f.costs?.shadow || 0, f.x, f.z]) : undefined,
     refresh: { initial: initialRefresh, final: g.perf.stats().refreshMs, skipped }, ticks,
     reads, links, glLinks, late,
     concert: concert && { start: concert, end: window.__dancehall.state() },

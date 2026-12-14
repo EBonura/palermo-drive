@@ -90,16 +90,33 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   const emptyGeometry = uploadMesh.geometry;
   // Keep the old ground visible until the replacement is ready. Only the
   // detached mesh is borrowed, and only for the duration of projection.
-  let terrainUpload = null, savedAttributes = null;
+  let pendingUpload = null, savedAttributes = null;
   function* stageTerrain(t, m) {
     const g = m.geometry, { position, normal, color, uv } = g.attributes;
     if (position.count < 32000 || api.bypass || !viewPlanes.intersectsSphere(g.boundingSphere)) return;
-    for (const attrs of [{ position, normal }, { position, color, uv }]) {
-      if (terrainUpload || t.dead || t.want < 2 || m.parent) return;
-      const job = terrainUpload = { g, attrs };
+    yield* stageAttributes(t, m, [{ position, normal }, { position, color, uv }]);
+  }
+  function* stageFence(t, group) {
+    // Only distant tiles. Nearby collisions need the visible wall immediately.
+    if (api.bypass || !(t.d > 150)) return;
+    for (const m of group.children) {
+      if (!m.isMesh || m.isInstancedMesh) continue;
+      const g = m.geometry, { position, normal, color, aUv, aLayer } = g.attributes;
+      if (!aLayer || !aUv || !normal || !color || position.count < 24000 ||
+          !viewPlanes.intersectsSphere(g.boundingSphere)) continue;
+      // The UVs and index go up with the first real draw. Reusing position
+      // keeps the proxy valid without transferring its buffer again.
+      yield* stageAttributes(t, m, [{ position, aLayer }, { position, normal }, { position, color }], group);
+    }
+  }
+  function* stageAttributes(t, m, batches, group = null) {
+    const g = m.geometry;
+    for (const attrs of batches) {
+      if (pendingUpload || t.dead || t.want < 2 || m.parent !== group || group?.parent) return;
+      const job = pendingUpload = { g, attrs };
       // A skipped render is harmless. The first draw uploads whatever remains.
       yield new Promise(resolve => requestAnimationFrame(() => {
-        if (terrainUpload === job) terrainUpload = null;
+        if (pendingUpload === job) pendingUpload = null;
         resolve();
       }));
       if (!job.sent) return;
@@ -118,7 +135,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
   st.stagedFacades = 0;
   if (on.occ) hooks.occ = {
-    stageTerrain, terrainParts: on.parts,
+    stageTerrain, stageFence, terrainParts: on.parts,
     stageFacade(t, m) { facades.push({ t, m }); },
     begin() { const solids = []; return { solids, add(flat, holes, roofY) { solids.push(flat, holes, roofY); } }; },
     end(t, job) { rasterQueue.push({ i: t.i, j: t.j, k: key(t.i, t.j), solids: job.solids }); },
@@ -664,13 +681,13 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       batches.flush(flat, api.wholeTrees);
       st.leafT += performance.now() - t3; st.fr++;
       st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - always.length;
-      if (terrainUpload) {
-        const { g, attrs } = terrainUpload;
+      if (pendingUpload) {
+        const { g, attrs } = pendingUpload;
         savedAttributes = g.attributes;
         g.attributes = attrs;
         uploadMesh.geometry = g;
         flat.push(uploadMesh);
-        terrainUpload.sent = true;
+        pendingUpload.sent = true;
       } else if (facades.length) uploadFacade(flat);
       trueChildren.saved = scene.children; scene.children = flat;
     }

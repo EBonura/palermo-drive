@@ -550,6 +550,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (t.parts.terrain && !tele && !world.hurry && hooks.occ?.stageTerrain && !Q.has('coldTerrain'))
         yield* hooks.occ.stageTerrain(t, obj);
     }
+    if (obj && name === 'fences' && !tele && !world.hurry && hooks.occ?.stageFence)
+      yield* hooks.occ.stageFence(t, obj);
     setPart(t, name, obj, tris, sliced);
   }
   function setPart(t, name, obj, tris, done) {
