@@ -1,5 +1,6 @@
 import { DETAIL_ON } from '../render/detail-tex.js';
-import { finishFurniture, sackTile } from './furniture.js';
+import { compactFurniture, finishFurniture, sackTile } from './furniture.js';
+import { basin, castFountain, hydrant, streetBin } from './civic-furniture.js';
 import { finishPoster } from '../signage/poster-finish.js';
 import { SURF } from '../vehicles/surface.js';
 import { streetFinish } from '../vehicles/street-finish.js';
@@ -224,19 +225,20 @@ function parkedScooter(g) {
   for (const [x, y, z, r, col] of [[0, 0.25, 0, 0.32, '#1c1c1f'], [0.4, 0.2, 0.15, 0.27, '#d9d8d0']])
     bags.lump(x, y, z, r, r * 0.85, r, C(col), 0, 0.2, 0.7);
   def('bags', bags);
-  const sm = new MB();
-  sm.prism(0, 0, 0.1, 0.85, 0.2, 0.23, 7, C('#3c4a42')); sm.prism(0, 0, 0.85, 0.9, 0.24, 0.24, 7, C('#222a26'));
+  const sm = new MB(); streetBin(sm);
   def('bin_small', sm);
 }
 
 // Lamps
 {
   const grey = C('#8c9094'), mb = new MB();
-  mb.prism(0, 0, 0, 0.5, 0.17, 0.12, 5, grey, { k0: 0.6 }); mb.prism(0, 0, 0.5, 8.6, 0.1, 0.07, 5, grey);
-  for (const s of [-1, 1]) {   // double curved arm
-    
-    mb.box(Math.min(0, s * 1.6), 8.9, -0.04, Math.max(0, s * 1.6), 9.0, 0.04, grey, 1, 1, false);
-    mb.box(s * 1.45 - 0.35, 8.82, -0.16, s * 1.45 + 0.35, 8.95, 0.16, C('#cfd3d5'), 0.8, 1, false);
+  mb.prism(0, 0, 0, .5, .17, .12, 5, grey, { k0: .6 });
+  mb.prism(0, 0, .5, 8.91, .1, .07, 5, grey, { cap: false });
+  // Seat the crossbar on the shaft and close the lenses seen from below.
+  mb.box(-1.6, 8.9, -.04, 1.6, 9, .04, grey, 1, 1);
+  for (const s of [-1, 1]) {
+    const x = s * 1.45;
+    mb.frust(8.82, [x-.28, -.12, x+.28, .12], 8.95, [x-.35, -.16, x+.35, .16], C('#d4d7d1'), 1, .74);
   }
   def('lamp_pole', mb);
   // a roadside billboard of the fast roads (photos su07, su09, nw30): a 6 x 2.82 m poster on two steel posts, 4 m up, front +z, with a walkway under it and two lamps over it.
@@ -261,8 +263,8 @@ function parkedScooter(g) {
   MODELS.billboard = { geo: bg, mat: 'poster', tint: true };   // tint: the instance colour carries the advert (posterCol)
   BB_LAMP_Y = PY1 - 0.01;
   const wl = new MB(), blk = C('#232326'), glow = C('#f4e6b8');   // wall lantern on a curly bracket, wall is z=0, out is +z
-  wl.box(-0.025, 4.45, 0.0, 0.025, 4.52, 0.75, blk, 1, 1, false);
-  wl.frust(4.0, [-0.1, 0.62, 0.1, 0.82], 4.3, [-0.17, 0.57, 0.17, 0.87], glow, 1, 1, false);
+  wl.box(-0.025, 4.41, 0.0, 0.025, 4.52, 0.75, blk, 1, 1);
+  wl.frust(4.0, [-0.1, 0.62, 0.1, 0.82], 4.3, [-0.17, 0.57, 0.17, 0.87], glow, 1, 1);
   wl.frust(4.3, [-0.17, 0.57, 0.17, 0.87], 4.42, [-0.04, 0.68, 0.04, 0.76], blk, 1, 1, false);
   def('lamp_wall', wl);
   // black candelabra post with globes (Piazza Pretoria style)
@@ -396,14 +398,17 @@ function parkedScooter(g) {
   for (const x of [-.73,.73]) {
     slab(bn,x-.032,0,-.239,x+.032,.89,-.177,iron);
     slab(bn,x-.032,0,.12,x+.032,.42,.18,iron);
-    bn.box(x-.032,.36,-.19,x+.032,.42,.2,iron);
+    // Hidden ends meet the legs. Keep the underside visible.
+    bn.face(iron, [[x-.032,.36,-.19],[x+.032,.36,-.19],[x+.032,.36,.2],[x-.032,.36,.2]]);
+    for (const s of [-1, 1]) {
+      const u=x+s*.032, a=s>0?-.19:.2, b=s>0?.2:-.19;
+      bn.face(iron, [[u,.36,a],[u,.42,a],[u,.42,b],[u,.36,b]]);
+    }
   }
   def('bench', bn);
-  const fw = new MB();   // a Palermo fontanella: a green cast-iron column with a tap and a stone foot
-  fw.box(-0.26, 0, -0.26, 0.26, 0.14, 0.26, C('#8d9094'), 0.8, 1); fw.prism(0, 0, 0.14, 0.9, 0.15, 0.11, 8, C('#2f4a3a'));
-  fw.prism(0,0,.89,1,.11,.17,8,C("#23392e")); fw.prism(0, 0, 1.0, 1.08, 0.17, 0.17, 8, C('#2f4a3a')); fw.box(-0.035, 0.66, 0.1, 0.035, 0.74, 0.3, C('#b8bdc0'), 1, 1); fw.box(-0.2, 0.4, 0.12, 0.2, 0.44, 0.34, C('#7d8286'), 1, 1);
+  const fw = new MB(); castFountain(fw);
   def('fontanella', fw);
-  const hy = new MB(); hy.prism(0, 0, 0, 0.7, 0.07, 0.07, 6, C('#a8282a')); hy.lump(0, 0.74, 0, 0.1, 0.08, 0.1, C('#a8282a'), 0, 0, 0.9);
+  const hy = new MB(); hydrant(hy);
   def('hydrant', hy);
   const ph = new MB(), steel = C('#889197');
   for (const x of [-.415,.415]) {
@@ -514,9 +519,7 @@ function parkedScooter(g) {
   ms.prism(0, 0, 0.9, 2.1, 0.36, 0.2, 6, ws); ms.box(-0.32, 1.95, -0.13, 0.32, 2.2, 0.13, ws, 0.9, 1);
   ms.lump(0, 2.45, 0, 0.15, 0.18, 0.15, ws, 0, 0.08, 0.85); ms.box(0.32, 1.7, -0.06, 0.42, 2.35, 0.06, ws, 1, 1);
   def('monument_s', ms);
-  const fn = new MB(); fn.prism(0, 0, 0, 0.55, 1.5, 1.4, 10, C('#c4bfb0'));
-  fn.prism(0, 0, 0.5, 0.5, 1.2, 1.2, 10, C('#3a7c8c'), { cap: true });
-  fn.prism(0, 0, 0.5, 1.5, 0.22, 0.12, 8, C('#c4bfb0')); fn.prism(0, 0, 1.5, 1.6, 0.6, 0.5, 10, C('#c4bfb0'));
+  const fn = new MB(); basin(fn);
   def('fountain', fn);
 }
 
@@ -4735,7 +4738,10 @@ function* instantiate(res, parent, BUD) {
     // and cell. Do this before creating the first mesh, never after upload.
     if (!M.indexed) {
       M.indexed = true;
-      for (const g of [M.geo, M.lo, M.lo2]) if (g && !g.index) weldModel(g);
+      for (const g of [M.geo, M.lo, M.lo2]) if (g && !g.index) {
+        weldModel(g);
+        compactFurniture(M, g);
+      }
     }
     const per = (M.geo.index || M.geo.attributes.position).count / 3;
     for (const [ckey, e] of cells.entries()) {

@@ -6,7 +6,7 @@ const WOOD=0, PAINT=1, STONE=2, CANVAS=3, DOOR=4, ROUTES=5, CRATE=6, CLAY=7;
 const LEAF=8, BLOOM=9, FRUIT=10, BASKET=15;
 const HEIGHT=768;
 const PLASTIC=24, CARRIER=25, PACKING=26, PAPER=27, QUILT=28, FABRIC=29, CHAR=30, LABEL=31;
-const inserts={post:ROUTES,phone:ROUTES,packing:PACKING,paper:PAPER,crate:CRATE,leaf:LEAF,bloom:BLOOM,fruit:FRUIT,bus:11,meter:12,oranges:13,lemons:14,routes:ROUTES};
+const inserts={cast:PAINT,vent:PAINT,post:ROUTES,phone:ROUTES,packing:PACKING,paper:PAPER,crate:CRATE,leaf:LEAF,bloom:BLOOM,fruit:FRUIT,bus:11,meter:12,oranges:13,lemons:14,routes:ROUTES};
 const finishes = [
   [WOOD, 'kiosk dump_chair bench cafe_set cafe_set_b stall_table'],
   [PAINT, 'smk_totem dump_wreck bin_big bin_over bin_small cabinet shelter meter lamp_pole lamp_wall candelabra utility_pole bollard bollard_rw fontanella hydrant postbox phone busstop dump_fridge'],
@@ -72,8 +72,9 @@ function unwrap(name,g,finish) {
     if((name==='pot0' || name==='pot2') && c.getY(i)>c.getX(i)*1.1) tile=LEAF;
     const insert=g.userData.inserts?.get(i);
     if(insert) tile=inserts[insert];
+    const blade=name==='pot3' && c.getY(i)>c.getX(i)*1.1;
+    const water=name==='fountain' && top && c.getZ(i)>c.getX(i);
     const neutral=(name==='shelter' && w>2.6 && h>1.6) ||
-      (name==='pot3' && c.getY(i)>c.getX(i)*1.1) ||
       (name==='fountain' && c.getZ(i)>c.getX(i));
     const full=tile===DOOR || tile===ROUTES || tile===CRATE || tile>=LEAF || (name==='awning' && !side);
     // Sub-rectangles keep thin rails and boards from stretching a full tile.
@@ -102,7 +103,20 @@ function unwrap(name,g,finish) {
         if(name==='hedge' && left>-.51 && left<-.49) s=1-s;
         row=.5+(high-v(k)-h*.5)*density;
       }
-      if(tile===ROUTES){
+      if(water){
+        // Both pools share concentric ripples in the horizontal plane.
+        const radius=p.getY(i)>1 ? .46 : 1.25;
+        uv.setXY(k,(953+48*p.getX(k)/radius)/1024,1-(322+48*p.getZ(k)/radius)/HEIGHT);
+      } else if(blade){
+        // Five corners emitted as a triangle fan, independent of blade yaw.
+        const corner=[0,1,2,0,2,3,0,3,4][k-i];
+        const axis=[.22,.78,1,.5,0][corner];
+        uv.setXY(k,(903+21*axis)/1024,1-(382+112*t)/HEIGHT);
+      } else if(insert==='cast'||insert==='vent'){
+        const corner=[0,1,2,0,2,3][k-i];
+        uv.setXY(k,((insert==='cast'?937:977)+(corner===1||corner===2?30:0))/1024,
+          1-(382+(corner<2?112:0))/HEIGHT);
+      } else if(tile===ROUTES){
         const square=insert==='phone'||insert==='post';
         uv.setXY(k,((square?392:272)+104*s)/1024,
           1-((insert==='phone'?392:272)+(square?104:224)*row)/HEIGHT);
@@ -117,7 +131,7 @@ function unwrap(name,g,finish) {
         }
         uv.setXY(k,((tile-24)*128+8+112*a)/1024,1-(712+48*b)/HEIGHT);
       } else if(tile>=LEAF) uv.setXY(k,((tile-LEAF)*128+8+112*s)/1024,1-(520+112*row)/HEIGHT);
-      else uv.setXY(k,neutral?0:((tile%4)*256+16+224*(a+du*s))/1024,
+      else uv.setXY(k,neutral?0:((tile%4)*256+16+(tile===CLAY?100:224)*(a+du*s))/1024,
         neutral?1:1-((tile>>2)*256+16+224*row)/HEIGHT);
       const gain=tile===LEAF||tile===BLOOM?1.9:255/185;
       c.setXYZ(k,c.getX(k)*gain,c.getY(k)*gain,c.getZ(k)*gain);
@@ -139,7 +153,7 @@ export function furnitureMap() {
   ctx.fillStyle='#b9b9b9';ctx.fillRect(0,0,1,1);
   const map=new THREE.Texture(canvas);
   map.needsUpdate=true;
-  new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v5.webp'),image=>{
+  new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v6.webp'),image=>{
     map.image=image;map.needsUpdate=true;
   });
   sharedMap=map;
@@ -191,3 +205,23 @@ export function marketUV(out,tile,s,t) {
 }
 
 export const sackTile = (burnt,pale) => burnt ? CHAR : pale ? CARRIER : PLASTIC;
+
+// Only immutable, atlas-backed models, after their exact vertex weld. Keep
+// positions full precision. The atlas gain exceeds 1 on bright surfaces,
+// so normalised colour bytes would clip highlights and glaze palette IDs.
+export function compactFurniture(model, geo) {
+  if (!sharedMap || model.finish?.map !== sharedMap) return;
+  const { normal, uv, color } = geo.attributes;
+  if (!normal || !uv || !color || normal.normalized) return;
+  const n = new THREE.Int8BufferAttribute(normal.array.length, 3, true);
+  const t = new THREE.Uint16BufferAttribute(uv.array.length, 2, true);
+  for (let i = 0; i < n.array.length; i++) n.array[i] = Math.round(127 * normal.array[i]);
+  for (let i = 0; i < t.array.length; i++) t.array[i] = Math.round(65535 * uv.array[i]);
+  geo.setAttribute('normal', n);
+  geo.setAttribute('uv', t);
+  if (!model.palette) {
+    const c = new THREE.Float16BufferAttribute(color.array.length, 3);
+    for (let i = 0; i < c.array.length; i++) c.array[i] = THREE.DataUtils.toHalfFloat(color.array[i]);
+    geo.setAttribute('color', c);
+  }
+}

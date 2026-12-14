@@ -51,6 +51,12 @@ node tools/tests/balcony-detail.mjs
 node tools/tests/vehicle-screen-lod.mjs
 ```
 
+## Civic furniture
+
+[Via Volturno's drinking fountain](https://palermo.repubblica.it/cronaca/2019/07/24/foto/palermo_ritornano_le_fontanelle_pubbliche_la_prima_inaugurata_in_via_volturno-231889813/1/) and [the Palazzina Cinese garden](https://www.beniculturalionline.it/location-2602_Palazzina-Cinese.php) informed the cast iron posts and stone basins. An open rim exposes the pool. Baskets now stand on the ground, lamps connect to their brackets and agaves use a dedicated leaf swatch.
+
+Run `node tools/textures/furniture.mjs` to regenerate the 1024 × 768 v6 atlas. Keep v5 available to cached builds. Run `tools/release/withbrowser.sh node tools/build/furniture-atlas-smoke.mjs` to verify 74 variants across 92 mesh levels. Packing after welding reduced unique vertex and index buffers from 1,043,294 to 645,058 bytes, including the extra detailing (13,209 to 13,389 triangles across the library). Ceramic bollards retain full precision palette colors. These totals describe stored meshes, not frame rates.
+
 ## Market detail and geometry
 
 The [Vucciria fish counter](https://note.com/alberocooking/n/nc161518e1f35) and [cheese at Ballarò](https://commons.wikimedia.org/wiki/File:Mercante_di_formaggio_del_mercato_storico_di_Ballar%C3%B2_a_Palermo.jpg) informed the original illustrations. Rebuild the common atlas with `node tools/textures/furniture.mjs`. The file grew from 185,576 to 206,116 bytes. At RGBA8 with mipmaps the extra 64 rows cost about 341 KiB on the GPU.

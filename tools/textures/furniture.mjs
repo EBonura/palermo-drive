@@ -110,6 +110,39 @@ for(let tile=0;tile<8;tile++){
     for(const y of [5,203]){rect(0,y,224,12,'#676769');rect(0,y,224,5,'#ffffff')}
     rect(75,21,74,26,'#ffffff',10);rect(75,20,74,23,'#070909',10);
   }
+  if(tile===7){
+    // Right-hand side of the old clay square. Keep even the gutters
+    // isolated from the narrow terracotta faces at its left.
+    rect(108,-7,122,238,'#b9b9b9');
+    for(let j=0;j<100;j++)for(let i=0;i<100;i++){
+      const u=i-50,v=j-50,r=Math.hypot(u,v),n=noise(i/4,j/2);
+      const wave=Math.sin(r*1.24+n*1.8+Math.sin(v*.48));
+      const l=Math.round(Math.min(250,Math.max(92,184+42*n+65*Math.pow(Math.max(wave,0),6)-Math.max(0,r-41)*8)));
+      rect(119+i,j,1,1,'rgb('+l+','+l+','+l+')');
+    }
+    // The agave blade, fluted cast iron and perforated metal basket.
+    rect(116,105,28,122,'#a1ad9c');
+    for(let i=0;i<22;i++){
+      const l=Math.round(189+28*Math.sin(i*2.41)+45*Math.cos(i*.63));
+      rect(119+i,105,1,122,'rgb('+l+','+l+','+Math.round(.9*l)+')');
+    }
+    rect(129,106,2,118,'#ecf2d6');
+    for(const x of [153,193]){
+      rect(x-2,106,34,118,'#b6b8b4');
+      for(const y of [114,210]){
+        rect(x,y,30,4,'#494d4c');rect(x,y,30,2,'#eee9d3');
+        rect(x+10,y+4,10,2,'#93968d');
+      }
+      for(const u of [2,15]){
+        rect(x+u,120,10,86,'#808584',4);rect(x+u+1,121,9,85,'#d0d1c5',4);
+        rect(x+u+3,122,3,81,'#edeee2',1);
+      }
+    }
+    for(let j=0;j<15;j++)for(let i=0;i<4;i++){
+      const x=194+7*i+(j%2)*2,y=121+5.7*j;
+      rect(x,y+1,4,4,'#ddded9',2);rect(x,y,4,4,'#191d1a',2);
+    }
+  }
   const overlay=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><g transform="translate(16 16)">'+svg+'</g></svg>');
   const input=await sharp(data,{raw:{width:256,height:256,channels:3}}).composite([{input:overlay}]).png().toBuffer();
   images.push({input,left:256*(tile%4),top:256*(tile>>2)});
@@ -288,4 +321,4 @@ for (let tile=0;tile<8;tile++) {
   const input=await sharp(data,{raw:{width:128,height:64,channels:3}}).png().toBuffer();
   images.push({input,top:704,left:tile*128});
 }
-await sharp({create:{width:1024,height:768,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v5.webp');
+await sharp({create:{width:1024,height:768,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v6.webp');
