@@ -4,7 +4,12 @@ import * as THREE from 'three';
 import { inDayHours } from '../core/night-hours.js';
 
 const X = 776, Z = 156;
-const cast = ['nightgirl2','nightboy','nightgirl','metal_long','nightgirl3','nightboy2'];
+// Two full circles still fit if the shared scripted crowd runs short.
+const circles = [
+  [0,1.65,1.98,.15,['nightgirl2','nightboy','metal_f','ragazzo','nightgirl3','metal_long','nightgirl','borsa']],
+  [-2.65,-2.7,1.78,.38,['ragazzo2','nightgirl','metal_vest','nightgirl2','signora','nightboy2','metal_f2']],
+  [2.85,-2.25,1.46,.57,['nightboy2','metal_long','nightgirl3','ragazzo2','metal_f']]
+];
 
 function stationery() {
   const canvas = document.createElement('canvas');
@@ -61,35 +66,39 @@ function build(scene,groundAt) {
     uv.push(l/512,1-t/512,r/512,1-t/512,r/512,1-bottom/512,l/512,1-bottom/512);
     indices.push(i,i+1,i+2,i,i+2,i+3);
   }
-  const seats=cast.map((variant,i)=>{
-    const theta = (i+.5)*Math.PI/3;
-    const dx=Math.cos(theta),dz=Math.sin(theta), x=X+1.68*dx,z=Z+1.68*dz;
-    const y=groundAt(x,z);
-    // Local axes across the page and towards the centre of the circle.
-    const point=(u,h,v)=>[x-dz*u-dx*v,y+h,z+dx*u-dz*v];
-    const paper=i%2?[258,258,510,510]:[2,258,254,510];
-    const w=i%2?.2:.29;
-    quad(point(-w,.57,.23),point(w,.57,.23),point(w,.43,.64),point(-w,.43,.64),'white',paper);
-    const start=vertices.length/3;
-    // Two crossed faces keep the pen legible from both sides.
-    for (const [du,dv] of [[.018,0],[0,.018]]) {
-      quad(point(-du,.514,.4-dv),point(du,.514,.4+dv),
-        point(.115+du,.71,.32+dv),point(.115-du,.71,.32-dv),i%2?'#253550':'#d45725');
-    }
-    pens.push({start,dx,dz});
-    return {variant,x,z};
-  });
   // The sign faces the lawn approach. Give its reverse a separate UV winding.
-  const sx=X+1.43, sz=Z-1.76, sy=groundAt(sx,sz);
+  const sx=X+2.6, sz=Z+2.9, sy=groundAt(sx,sz);
   const board=(u,h,v)=>[sx+.94*u-.34*v,sy+h,sz+.34*u+.94*v];
   for (const side of [-1,1]) {
     const end=.73*side, face=.018*side;
     quad(board(-end,1.91,face),board(end,1.91,face),board(end,1.18,face),board(-end,1.18,face),'white',[1,1,511,255]);
     quad(board(end*.74,1.97,0),board(end*.74+.07,1.97,0),board(end*.74+.07,0,0),board(end*.74,0,0),'#80502e');
   }
-  for (let i=0;i<4;i++) {
-    const x=X-.52+.33*i,z=Z+.18*Math.sin(3.7*i),y=groundAt(x,z)+.04;
-    quad([x-.14,y,z-.18],[x+.14,y,z-.13],[x+.1,y,z+.2],[x-.18,y,z+.15],'white',[258,258,510,510]);
+  const seats=[];
+  for (const [ox,oz,radius,offset,cast] of circles) {
+    const cx=X+ox, cz=Z+oz;
+    for (let i=0;i<4;i++) {
+      const x=cx-.52+.33*i,z=cz+.18*Math.sin(3.7*i),y=groundAt(x,z)+.04;
+      quad([x-.14,y,z-.18],[x+.14,y,z-.13],[x+.1,y,z+.2],[x-.18,y,z+.15],'white',[258,258,510,510]);
+    }
+    cast.forEach((variant,i)=>{
+      const theta = offset+i*2*Math.PI/cast.length;
+      const dx=Math.cos(theta),dz=Math.sin(theta), x=cx+radius*dx,z=cz+radius*dz;
+      const y=groundAt(x,z);
+      // Local axes across the page and towards the centre of the circle.
+      const point=(u,h,v)=>[x-dz*u-dx*v,y+h,z+dx*u-dz*v];
+      const paper=i%2?[258,258,510,510]:[2,258,254,510];
+      const w=i%2?.2:.29;
+      quad(point(-w,.57,.23),point(w,.57,.23),point(w,.43,.64),point(-w,.43,.64),'white',paper);
+      const start=vertices.length/3;
+      // Two crossed faces keep the pen legible from both sides.
+      for (const [du,dv] of [[.018,0],[0,.018]]) {
+        quad(point(-du,.514,.4-dv),point(du,.514,.4+dv),
+          point(.115+du,.71,.32+dv),point(.115-du,.71,.32-dv),i%2?'#253550':'#d45725');
+      }
+      pens.push({start,dx,dz});
+      seats.push({variant,x,z,cx,cz,end:indices.length});
+    });
   }
   const geo=new THREE.BufferGeometry();
   const pos=new THREE.Float32BufferAttribute(vertices,3).setUsage(THREE.DynamicDrawUsage);
@@ -98,8 +107,8 @@ function build(scene,groundAt) {
   geo.computeBoundingSphere();geo.boundingSphere.radius+=.2;
   const mesh=new THREE.Mesh(geo,stationery());
   mesh.name='Newbookclub';mesh.visible=false;scene.add(mesh);
-  function write(t) {
-    for(let i=0;i<pens.length;i++) {
+  function write(t,count) {
+    for(let i=0;i<count;i++) {
       const {start,dx,dz}=pens[i];
       const phase=(t*(.61+i*.021)+i*.382)%1;
       const u=.19*(Math.min(1,phase*1.35)-.5)+.009*Math.sin(t*32+i);
@@ -115,7 +124,7 @@ function build(scene,groundAt) {
 
 export function createNewbookclub({scene,car,pedestrians,groundAt,game}) {
   if (!pedestrians?.spawnWriter) return null;
-  let group, clock=0, next=0;
+  let group, clock=0, next=0, retry=0;
   const ids=[];
   function clear() {
     for(const id of ids) pedestrians.remove(id);
@@ -126,20 +135,31 @@ export function createNewbookclub({scene,car,pedestrians,groundAt,game}) {
     const d2=(car.x-X)**2+(car.z-Z)**2, hour=game.time?.hour;
     if (d2>75*75 || !inDayHours(hour)) {
       if (ids.length) clear();
+      retry=0;
       return;
     }
     clock+=dt;
-    if(!ids.length) {
-      if(d2>60*60 || clock<next) return;
-      group ||= build(scene,groundAt);
-      for(const {variant,x,z} of group.seats) {
-        const id=pedestrians.spawnWriter(variant,x,z,X,Z);
-        if(id<0){clear();next=clock+2;return;}
+    if(!ids.length && (d2>60*60 || clock<retry)) return;
+    group ||= build(scene,groundAt);
+    // Limit first-use sprite preparation to four people per frame. Draw
+    // notebooks only for seats occupied by a real scripted pedestrian.
+    if(ids.length<group.seats.length && clock>=retry) {
+      const end=Math.min(ids.length+4,group.seats.length);
+      while(ids.length<end) {
+        const {variant,x,z,cx,cz}=group.seats[ids.length];
+        const id=pedestrians.spawnWriter(variant,x,z,cx,cz);
+        if(id<0){
+          retry=clock+2;
+          if(ids.length<15) { clear(); return; }
+          while(ids.length>15) pedestrians.remove(ids.pop());
+          break;
+        }
         ids.push(id);
       }
+      group.mesh.geometry.setDrawRange(0,group.seats[ids.length-1].end);
       group.mesh.visible=true;
     }
-    if(d2<22*22 && clock>=next){group.write(clock);next=clock+1/16;}
+    if(ids.length && d2<22*22 && clock>=next){group.write(clock,ids.length);next=clock+1/16;}
   }
   return {update,x:X,z:Z,count:()=>ids.length};
 }
