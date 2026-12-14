@@ -5,7 +5,7 @@
 //    the water off the beach by the Charleston: four wait in a row at the start line of the race, three rock close to the sand, three drift slowly. They are built when the lapa is within
 //    BUILD_R metres of the beach and taken out of the scene again beyond DROP_R, by day only (at night the pedalò are hauled out and nothing is drawn). All of them are two InstancedMeshes (one
 //    merged geometry with the slide, one without; a colour per instance for the hulls, the white parts keep their own through a vertex attribute `aTint`), the buoys of the course are a third:
-//    three draw calls and about 5000 triangles in all. Their heave, pitch and roll are the same cheap bob the boats of src/environment/sea.js have (that module keeps its wave function to itself, and
+//    three draw calls and 6496 triangles in all. Their heave, pitch and roll are the same cheap bob the boats of src/environment/sea.js have (that module keeps its wave function to itself, and
 //    its water is flat: a few sines on a phase of its own per boat is all it does). No per-frame allocation. No wake for the pedalò (the lapa's own is the sea's, src/environment/sea-wake.js).
 // 2. The race. The start is a ring on the sand at the end of the beach (a pin on the minimap too). Stop in it for a second (or X.start(slot) with kind 'pedalo') and the lapa is put on the
 //    water at the grid, with the four pedalò, and the usual 3, 2, 1, VIA! The course is five buoys out in the bay and back (about 1.4 km, 60 to 90 s). The next buoy is pink and marked by a
@@ -20,7 +20,7 @@
 //   Test link: ?debug&pedalo=1 puts the lapa on the sand at the start and, with &auto, starts the race 3 s later (the boats also show by night then).
 //   Words are [Italian, English] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite"); the countdown and result words are the land races' own.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { pedaloGeometry, buoyGeometry } from './pedalo-geometry.js';
 import { pedaloMaterial } from './pedalo-material.js';
 import { PAY_X } from '../progress/economy.js';
 import { SEA_Y } from '../environment/sea.js';
@@ -44,49 +44,7 @@ const HOOP_R = 6.5, HOOP_NEAR = 150, HOOP_FULL = 95, BEAM_W = 0.35;
 const COLS = ['#d8352a', '#f2c230', '#2f6fd0', '#f4f1ea'], BUOY_COLS = ['#f2a21a', '#e8e4d6'], NEXT_COL = '#ff4fa3';
 
 // ---------------------------------------------------------------------------------------------------- the model
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e2 = new THREE.Euler();
-const SPH = new THREE.SphereGeometry(1, 12, 6), BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
-// a primitive baked into a list: geometry g, centre (x, y, z), turn (rx, ry, rz), size (sx, sy, sz), its own colour, and tint 1 when the colour of the instance multiplies it
-function put(list, g, x, y, z, rx, ry, rz, sx, sy, sz, col, tint) {
-  const q = g.toNonIndexed(); q.deleteAttribute('uv');
-  q.applyMatrix4(_m.compose(_p.set(x, y, z), _q.setFromEuler(_e2.set(rx, ry, rz)), _s.set(sx, sy, sz)));
-  const n = q.attributes.position.count, cc = new Float32Array(n * 3), tt = new Float32Array(n).fill(tint); _c.set(col);
-  for (let i = 0; i < n; i++) { cc[i * 3] = _c.r; cc[i * 3 + 1] = _c.g; cc[i * 3 + 2] = _c.b; }
-  q.setAttribute('color', new THREE.BufferAttribute(cc, 3)); q.setAttribute('aTint', new THREE.BufferAttribute(tt, 1));
-  list.push(q);
-}
-// one pedalò, origin on the waterline under the middle, +z the bow: two hulls with a white gunwale, the deck, two seats with backs, the pedals, the console; the slide (a ramp from a
-// platform over the stern, with two rails) only when `slide`
-function pedaloGeometry(slide) {
-  const L = [], W = '#f4f1ea', D = '#2a2d31';
-  for (const sx of [-1, 1]) {
-    put(L, SPH, sx * 0.64, 0.1, -0.05, 0, 0, 0, 0.3, 0.27, 1.75, W, 1);               // a hull, the colour of the instance
-    put(L, SPH, sx * 0.64, 0.17, 1.55, 0.35, 0, 0, 0.16, 0.14, 0.4, W, 1);              // the up-turned bow
-    put(L, BOX, sx * 0.64, 0.33, -0.1, 0, 0, 0, 0.1, 0.2, 2.6, W, 0);                   // the white strip along the top
-  }
-  put(L, BOX, 0, 0.45, -0.1, 0, 0, 0, 1.74, 0.09, 2.2, W, 0);                           // the deck
-  for (const sx of [-1, 1]) {
-    put(L, BOX, sx * 0.34, 0.6, -0.55, 0, 0, 0, 0.5, 0.14, 0.5, '#c0bcb0', 1);          // seat
-    put(L, BOX, sx * 0.34, 0.9, -0.82, -0.12, 0, 0, 0.5, 0.5, 0.1, '#c0bcb0', 1);       // back
-    put(L, BOX, sx * 0.3, 0.5, 0.08, 0, 0, 0, 0.1, 0.09, 0.5, D, 0);                    // pedals
-  }
-  put(L, BOX, 0, 0.64, 0.5, 0, 0, 0, 1.0, 0.28, 0.4, W, 0);                              // the console
-  put(L, CYL, 0, 0.95, 0.52, 0.5, 0, 0, 0.03, 0.55, 0.03, D, 0);                         // the steering stick
-  if (slide) {
-    for (const sx of [-1, 1]) put(L, BOX, sx * 0.72, 0.85, -1.1, 0, 0, 0, 0.06, 0.95, 0.06, W, 0);   // the posts of the platform
-    put(L, BOX, 0, 1.33, -1.1, 0, 0, 0, 1.6, 0.07, 0.5, W, 0);                          // the platform
-    put(L, BOX, 0, 0.72, -2.4, -0.5, 0, 0, 0.9, 0.06, 2.5, W, 1);                       // the ramp, down to the water behind the stern
-    for (const sx of [-1, 1]) put(L, BOX, sx * 0.46, 0.78, -2.4, -0.5, 0, 0, 0.06, 0.14, 2.5, W, 1);
-  }
-  const g = mergeGeometries(L, false); for (const q of L) q.dispose(); return g;
-}
-// a buoy of the course: a body in the colour of the instance, a white cap, a mast and a little flag (about 2 m tall at the scale it is drawn)
-function buoyGeometry() {
-  const L = [];
-  put(L, CYL, 0, 0.45, 0, 0, 0, 0, 0.5, 0.9, 0.5, '#ffffff', 1); put(L, SPH, 0, 0.95, 0, 0, 0, 0, 0.36, 0.36, 0.36, '#ffffff', 0);
-  put(L, CYL, 0, 1.5, 0, 0, 0, 0, 0.05, 1.1, 0.05, '#e8e4d6', 0); put(L, BOX, 0.18, 1.95, 0, 0, 0, 0, 0.34, 0.2, 0.03, '#ffffff', 1);
-  const g = mergeGeometries(L, false); for (const q of L) q.dispose(); return g;
-}
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 // ---------------------------------------------------------------------------------------------------- the racing line
 const STEP = 4;
