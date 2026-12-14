@@ -97,11 +97,27 @@ export const measureFrames = async (seconds, sections = false) => {
   try { await new Promise(resolve => setTimeout(resolve, seconds * 1000)); }
   finally { r.render = render; g.perf.frame = frame; for (const undo of restore) undo(); }
   if (frames.length < 2) throw Error('Insufficient main camera frames');
+  // A long interval between render starts can be a late animation tick,
+  // simulation work before the draw, or a slow previous draw. Compare
+  // the timestamps already captured in the loop after recording ends.
+  const cadence = {};
+  for (const key of ['raf', 'submitted', 'cpu']) {
+    const samples = [];
+    for (let i = 1; i < frames.length; i++) {
+      const f = frames[i], prev = frames[i - 1];
+      const ms = key === 'raf' ? f.raf - prev.raf : key === 'cpu' ? f.start + f.render - f.began :
+        (f.start + f.render) - (prev.start + prev.render);
+      samples.push(ms);
+    }
+    samples.sort((a, b) => a - b);
+    cadence[key] = { p99: +samples[Math.ceil(samples.length * .99) - 1].toFixed(2),
+      max: +samples.at(-1).toFixed(2), over25: samples.filter(ms => ms > 25).length };
+  }
   const gaps = frames.slice(1).sort((a, b) => a.gap - b.gap);
   const pct = p => +gaps[Math.ceil(gaps.length * p) - 1].gap.toFixed(2);
   const avg = key => +(frames.reduce((sum, f) => sum + f[key], 0) / frames.length).toFixed(2);
   return { hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
-    p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
+    cadence, p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
     busy: sections ? frames.filter(f => f.start - f.began >= 8 || f.render >= 10 || f.gap > 25) : undefined,
     worst: gaps.slice(-8).reverse().map(f => ({ ...f, previous: frames[frames.indexOf(f) - 1] })) };
