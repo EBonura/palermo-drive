@@ -22,7 +22,7 @@ try {
   const caps = {
     // Triangles, geometry bytes, mesh count, texture pixels (including near detail).
     'Antico Stabilimento Balneare di Mondello': [4444, 260000, 14, 335872],
-    "Conca d'Oro": [21500, 1700000, 23, 75776],
+    "Conca d'Oro": [26500, 2200000, 23, 75776],
     'Forum Palermo': [17500, 1310000, 26, 153600],
     'La Torre': [14500, 1250000, 10, 67584],
   };

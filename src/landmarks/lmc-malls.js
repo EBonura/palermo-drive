@@ -165,7 +165,7 @@ function* roofKit(P, y, seed, ok = () => true, o = {}) {
 function* solarField(Q, P, y, ang, o = {}) {
   const ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux, step = o.step || 2.6, tilt = o.tilt || 0.22, W = o.w || 1.8;
   const cx = Q.reduce((s, p) => s + p[0], 0) / Q.length, cz = Q.reduce((s, p) => s + p[1], 0) / Q.length;
-  const ok = o.ok || (() => true), co = Math.cos(tilt), si = Math.sin(tilt);
+  const ok = o.ok || (() => true);
   for (let k = -80; k <= 80; k++) {
     yield* pauseModel();
     const px = cx + vx * k * step, pz = cz + vz * k * step;
@@ -174,16 +174,13 @@ function* solarField(Q, P, y, ang, o = {}) {
         const e = Math.min(s + 6, s1 - 1), m = (s + e) / 2, mx = px + ux * m, mz = pz + uz * m;
         if (!inPoly(mx, mz, P) || dEdge(mx, mz, P) < 3 || !ok(mx, mz)) continue;
         const M = frame(mx, y, mz, vx, vz);
-        // High on the hall roof, only the cell face, long rims and support cheeks
-        // are visible. Retain the complete boxes for the street-level canopies.
+        // Low flight exposes both the ends and undersides. Keep each panel
+        // closed, with a single thin folded steel bracket under the frame.
         const w = e - s - 0.2;
         if (w <= 0) continue;
-        panel('mlSolar', w, W, { M, p: [0, 0.35 + 0.06 * co - W * si / 2, 0.06 * si + W * co / 2],
-          rx: tilt - PI / 2, uvk: [w / 1.6, W / 1.6] });
+        box('mlSolar', w, 0.06, W, { M, p: [0, 0.35, 0], rx: tilt, noao: true });
         for (const side of [-1, 1]) {
-          panel('mlSolar', w, 0.06, { M, p: [0, 0.35 - side * W * si / 2, side * W * co / 2],
-            rx: side * tilt, ry: side < 0 ? PI : 0, uvk: [w / 1.6, 0.06 / 1.6] });
-          panel('flat', 1.2, 0.35, { M, p: [-(e - s) / 2 + 0.35 + side * 0.05, 0, 0], ry: side * PI / 2, c: '#8a8c8c' });
+          panel('flat', 1.2, 0.35, { M, p: [-(e - s) / 2 + 0.35, 0, 0], ry: side * PI / 2, c: '#8a8c8c' });
         }
       }
     }
