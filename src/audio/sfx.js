@@ -107,6 +107,13 @@ const CUES = {
   'sf-back':  ['world', 0.06, (o, t, k) => { hiss(o, t, 0.05, 0.3 * k, 'highpass', 3500, 0.7); sample(o, t + 0.004, 'slap', 0.5 * k, 1.28 + Math.random() * 0.08); tone(o, t, 420, 0.08, 0.14 * k, 'triangle', 190, 0.002); }],   // the backhand: a dry, high crack
   'sf-big':   ['world', 0.1, (o, t, k) => { tone(o, t, 95, 0.5, 0.5 * k, 'sine', 30, 0.003); hiss(o, t, 0.28, 0.3 * k, 'lowpass', 2200, 0.7, 300); sample(o, t + 0.004, 'slap', 0.6 * k, 0.62); sample(o, t + 0.03, 'slap', 0.25 * k, 0.5); }],   // the Timpulata: a slow, heavy clap with a tail
   'sf-flick': ['world', 0.05, (o, t, k) => { tone(o, t, 820, 0.07, 0.3 * k, 'triangle', 480, 0.002); tone(o, t + 0.004, 1650, 0.03, 0.12 * k, 'square', 1200, 0.001); hiss(o, t, 0.02, 0.2 * k, 'highpass', 5000); }],   // the Scuppuluni: a hollow knock on the head
+  'sf-tappina': ['world', 0.08, (o, t, k) => {
+    // A flat rubber smack, then a little squeak from the sole.
+    hiss(o, t, 0.085, 0.83 * k, 'bandpass', 2400, 0.7, 650, 0.001);
+    tone(o, t, 320, 0.095, 0.48 * k, 'triangle', 92, 0.001);
+    hiss(o, t + 0.021, 0.055, 0.45 * k, 'highpass', 1800);
+    tone(o, t + 0.04, 740, 0.11, 0.13 * k, 'sine', 1240, 0.012);
+  }],
   'sf-tube': ['world', 0.025, (o, t, k) => {
     const r = 0.94 + Math.random() * 0.12;
     hiss(o, t, 0.038, 0.55 * k, 'bandpass', 1650, 1.8, 640, 0.001);

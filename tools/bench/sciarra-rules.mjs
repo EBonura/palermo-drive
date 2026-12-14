@@ -191,3 +191,25 @@ console.log('Passed +25% counters, repeated weakening cap, opening breath and re
   assert.equal(got.total, spin.total);
   assert.equal(receiver.you.weak, 4);
 }
+
+{
+  const moves = ['tappina', ...KIT.slice(0, 3)];
+  assert.equal(POOL.indexOf('tappina'), 14);
+  assert.equal(priceOf('tappina'), 50);
+  for (const weak of [0, 12]) {
+    const d = createDuel('picciottu', { foes: 3, moves });
+    d.foes[1].style = 'testa';
+    d.you.weak = weak;
+    const before = d.foes.map(f => f.pac);
+    const ev = act(d, 'you', 'tappina', 1);
+    assert.equal(d.you.sciatu, 0);
+    assert.deepEqual(ev.hits, weak ? [0, 10] : [11, 11]);
+    assert.deepEqual(before.map((n,i) => n - d.foes[i].pac), [0, ev.total, 0]);
+    assert.deepEqual(ev.splash, []);
+  }
+  const sender = fight(1, moves), receiver = fight(10);
+  const pair = act(sender, 'you', 'tappina', 0);
+  const got = actRemote(receiver, 0, pair.move, pair.hits);
+  assert.equal(got.hits.length, 2);
+  assert.equal(got.total, pair.total);
+}

@@ -375,6 +375,27 @@ function art() {
     g.strokeStyle = 'rgba(244,239,230,.25)'; g.lineWidth = 1.5;
     for (let i = 0; i < 40; i++) { const a = Math.random() * 7, d = Math.random() * c * .8, x = c + Math.cos(a) * d, y = c + Math.sin(a) * d, b = Math.random() * 7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b) * 12, y + Math.sin(b) * 12); g.stroke(); }
   });
+  ART.tappina = canvasTex(96, 96, g => {
+    // A hot-pink house slipper with a striped strap and a daisy.
+    g.lineJoin = 'round';
+    const shape = (path, fill, width = 3) => {
+      const p = new Path2D(path);
+      g.fillStyle = fill; g.fill(p);
+      if (width) { g.lineWidth = width; g.strokeStyle = '#361732'; g.stroke(p); }
+    };
+    const sole = 'M28 28 C26 1 73 -4 70 27 L65 72 C64 95 31 95 31 72 Z';
+    g.translate(0, 4); shape(sole, '#bd175b'); g.translate(0, -4);
+    shape(sole, '#ff6598');
+    shape('M36 63 Q47 49 60 61 L58 72 Q47 90 37 72Z', '#ffb8b2', 0);
+    shape('M25 23 Q48 10 72 22 L69 51 Q47 38 27 51Z', '#45dece');
+    shape('M27 28 Q48 17 70 27 L70 33 Q47 23 27 34Z', '#fffbd6', 0);
+    g.translate(48,34);
+    for (let i = 0; i < 6; i++) {
+      g.rotate(Math.PI / 3); g.fillStyle = '#fff';
+      g.beginPath(); g.ellipse(0,8,4,7,0,0,Math.PI*2); g.fill();
+    }
+    g.fillStyle = '#ffb100'; g.beginPath(); g.arc(0,0,6,0,Math.PI*2); g.fill();
+  });
   ART.sock = canvasTex(64, 64, (g) => {   // a sock (the Quasiatta): a white tube with a heel, grey sole and toe, two stripes at the top
     g.lineJoin = 'round'; g.lineCap = 'round';
     const path = () => { g.beginPath(); g.moveTo(22, 6); g.lineTo(38, 6); g.lineTo(38, 36); g.quadraticCurveTo(38, 44, 46, 46); g.lineTo(54, 48); g.quadraticCurveTo(60, 52, 56, 58); g.lineTo(30, 58); g.quadraticCurveTo(20, 58, 21, 46); g.closePath(); };
@@ -1266,7 +1287,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     { const t = (ev.self ? '' : svg(mv.style) + ' ') + esc(nm(mv)); dom('sf-call ' + (mine ? 'you' : 'them'), `<i>${t}</i><i>${t}</i><i>${t}</i><b>${t}</b>`, 1.1); }
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
-    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); if (ev.move === 'timpesta') return playStorm(ev); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick, tube: playTube, bonk: playBonk }[mv.kind] || playShout)(ev); };
+    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); if (ev.move === 'timpesta') return playStorm(ev); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick, slipper: playTappina, tube: playTube, bonk: playBonk }[mv.kind] || playShout)(ev); };
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
     if (mine) return later(0.2, () => { if (!S) return; if (S.pvp) pvpHit(ev); go(); });   // no charge to tap: the hit goes as it is
     // their hit: the warning over their head, then it lands. Nobody blocks by hand (the owner, 11 Dec 2026: "remove the tap to para, it's also very confusing"): the Parata stat takes its share off (guard)
@@ -1290,8 +1311,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     setShot('idle'); paintPanel();
   }
   // one hit lands on def ('you' or a foe)
-  const LAND = { slap: 'sf-hit', trick: 'sf-tumble', shout: 'sf-vhit', horn: 'sf-vhit', stare: 'sf-shiver', throw: 'sf-sock', kick: 'sf-slice', tube: 'sf-tube', bonk: 'sf-bonk' };   // what a hit of each kind sounds like where it lands
-  const WORD = { slap: 'PAF!', tube: 'PÒNK!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: '', arriviessa: 'SCIAF!', scuppuluni: 'TÀ!', timpulata: 'SBAM!', timpuluni: 'SBAM!', sfuttuta: 'AH! AH! AH!', abbanniata: 'AAAAH!' };
+  const LAND = { slap: 'sf-hit', trick: 'sf-tumble', shout: 'sf-vhit', horn: 'sf-vhit', stare: 'sf-shiver', throw: 'sf-sock', kick: 'sf-slice', slipper: 'sf-tappina', tube: 'sf-tube', bonk: 'sf-bonk' };   // what a hit of each kind sounds like where it lands
+  const WORD = { slap: 'PAF!', slipper: 'CIÀFF!', tube: 'PÒNK!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: '', arriviessa: 'SCIAF!', scuppuluni: 'TÀ!', timpulata: 'SBAM!', timpuluni: 'SBAM!', sfuttuta: 'AH! AH! AH!', abbanniata: 'AAAAH!' };
   function impact(def, k, ev, last, x = {}) {
     if (!S) return;
     if (isYou(def) && S.tele) { S.tele.el.int.hidden = true; S.tele = null; }   // the balloon goes when the hit lands
@@ -1507,6 +1528,45 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     later(1.3, () => { if (S) { tw(o, 'f', 0, 0.35); tw(o, 'roll', 0, 0.3); } });
     later(2.0, () => done(ev));
   }
+  function playTappina(ev) {
+    const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you';
+    const a = chest(atk), b = chest(def), o = animOf(atk), map = art().tappina;
+    const at = (k, h) => ({
+      x: a.x + (b.x - a.x) * k + S.nx * 0.42,
+      y: a.y + (b.y - a.y) * k + h,
+      z: a.z + (b.z - a.z) * k + S.nz * 0.42,
+    });
+    const foot = at(0.06, -0.86), hand = at(0.12, 0.05), target = at(1, 0.27);
+    function arc(p, q, life, height, s0, s1, turns) {
+      const g = 8 * height / (life * life);
+      spawn(map, { ...p, life, s0, s1, g, add: false, solid: true,
+        vx: (q.x - p.x) / life, vy: (q.y - p.y) / life + g * life / 2,
+        vz: (q.z - p.z) / life, spin: (mine ? 1 : -1) * turns * 2 * Math.PI / life });
+    }
+    setShot('idle');
+    hop(o, 0.22, 0.3); tw(o, 'roll', back(atk) * 0.32, 0.27);
+    play('sf-flick', 0.8); arc(foot, hand, 0.3, 0.12, 0.55, 1.12, 1);
+    later(0.3, () => {
+      tw(o, 'roll', 0, 0.22); play('swish', 0.9);
+      arc(hand, target, 0.46, 0.47, 1.12, 1.25, 1);
+    });
+    const beyond = at(1 + 1.05 / Math.max(1, gap(atk, def)), 0.58);
+    later(0.76, () => {
+      impact(def, 0, ev, false);
+      arc(target, beyond, 0.24, 0.25, 1.25, 1.05, 0.5);
+    });
+    later(1, () => {
+      play('boing', 0.6);
+      arc(beyond, target, 0.26, 0.1, 1.05, 1.25, 0.5);
+    });
+    later(1.26, () => {
+      impact(def, 1, ev, true, { loud: true, word: 'RI-CIÀFF!' });
+      arc(target, foot, 0.42, 0.35, 1.25, 0.55, 1);
+    });
+    later(1.68, () => { hop(o, 0.12, 0.18); play('sf-flick', 0.55); });
+    later(1.88, () => done(ev));
+  }
+
   // the Quasiatta (the owner's move, 8 Dec 2026): the thrower hops on one foot, pulls a shoe off and throws the sock; it spins over in an arc, lands on the face and the target
   // reels in a green cloud. Like the stare, his next hit is softer (push)
   function playThrow(ev) {
@@ -1731,7 +1791,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         const r = S.duel.foes[f.k], n = f.shown - r.pac;
         if (n <= 0) continue;
         const p = chest(f);
-        pop(p.x, p.y + 0.55, p.z, '−' + n, name, 'mine'); burst(p, false); plateHit(f); play(move === 'tubbiciantu' ? 'sf-tube' : 'sf-hit', 0.85);
+        pop(p.x, p.y + 0.55, p.z, '−' + n, name, 'mine'); burst(p, false); plateHit(f); play(move === 'tappina' ? 'sf-tappina' : move === 'tubbiciantu' ? 'sf-tube' : 'sf-hit', 0.85);
         if (!S.coop.guest) pubBlow(f, { move });
         if (r.down && !f.done && (!S.duel.over || f !== foe)) knockDown(f, false);
         f.shown = r.pac;

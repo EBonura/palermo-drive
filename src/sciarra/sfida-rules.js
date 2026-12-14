@@ -53,6 +53,7 @@ export const MOVES = {
   boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 2, dmg: 3, hits: 3, target: 'one', kind: 'slap', pile: true },
   vuciata: { it: 'Vuciata', en: 'Shout', style: 'vuci', cost: 1, dmg: 4, drain: 1, target: 'one', kind: 'shout' },
   timpuluni: { it: 'Timpuluni', en: 'Big slap', style: 'manu', cost: 2, dmg: 8, target: 'one', kind: 'slap', big: true },
+  tappina: { it: 'Cuipp’i tappina', en: 'Cuipp’i tappina', style: 'testa', cost: 2, dmg: 5.5, hits: 2, target: 'one', kind: 'slipper' },
 };
 
 // the opponents. variants: the street cast entries (assets/peds/sprites.js) that can play them; cycle: the moves they make in turn; atb: seconds to fill the bar;
@@ -80,7 +81,7 @@ TYPES.rivale = {
 };
 export const PLAYER = { style: 'cori', pac: 40, atb: 5, moves: ['buaffa', 'timpulata', 'taliata', 'sfuttuta'] };
 // every move the player can equip (four at a time)
-export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu', 'pignatello', 'tubbiciantu'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
+export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu', 'pignatello', 'tubbiciantu', 'tappina'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
 
 // blessed: the Santuzza's miracle is on (src/jobs/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
@@ -136,7 +137,7 @@ export const HIT = 2;
 const DUEL_HIT = {
   buaffa: 8, arriviessa: 17, timpulata: 15, scuppuluni: 5, timpesta: 10,
   taliata: 4, abbanniata: 13, sfuttuta: 15, quasiatta: 12, finta: 14,
-  unghiu: 26, pignatello: 20, tubbiciantu: 31,
+  unghiu: 26, pignatello: 20, tubbiciantu: 31, tappina: 8,
 };
 export function damage(moveId, atk, def) {
   const mv = MOVES[moveId], pvp = !!def.remote;
@@ -266,7 +267,7 @@ export function act(d, side, moveId, i) {
   }
   if (MOVES[moveId].spread && side === 'you' && alive(d).length >= 2) return spreadAct(d, moveId, i);
   const mv = MOVES[moveId], dm = damage(moveId, atk, def), hits = Array(dm.hits).fill(dm.per);
-  if (def.remote) {
+  if (def.remote || mv.hits === 2) {
     // Apply a debuff across all blows, keeping the transmitted sum exact.
     let left = dm.per * dm.hits - dm.total;
     for (let j = 0; j < hits.length && left > 0; j++) {
