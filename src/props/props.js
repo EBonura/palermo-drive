@@ -34,7 +34,7 @@ import { crossingHasPaint, paintRoadStrip, paintZebraCrossing, zebraLengthForRoa
 import { stampLetters } from '../signage/controls.js';
 import { parkingBayFits, parkingBays, parkingFit, parkingLotBaysIter } from '../signage/parking.js';
 import { AMAT_STREETS } from '../signage/amat-streets.js';   // the streets the AMAT zone orders make paid: procedural blue goes on these only
-import { reservedCorridors, carIntersectsReservedCorridors } from '../signage/reserved-lanes.js';
+import { reservedCorridors, parkingLaneTest } from '../signage/reserved-lanes.js';
 import { assetUrl } from '../core/asset-url.js';
 import { riverBanks } from './river-banks.js';   // cane and scrub along the Oreto beside its bridges
 import { cemSet, cemMesh } from './cemetery-props.js';   // the tombs and chapels of the big cemeteries (one merged mesh a tile)
@@ -2819,8 +2819,8 @@ function* generate(S, BUD) {
   const reservedBayFootprints = allBays.concat(nearbyBays);
   const mappedSignPosts = SIGNAGE_VERTICAL ? (S.signage?.signs || []).concat(S.nearbySigns || [])
     .filter(sign => sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) : [];
-  const laneCorridors = reservedCorridors(S.signage?.busCorridors, 'bus')
-    .concat(reservedCorridors(S.signage?.cycleCorridors, 'cycle'));
+  const laneCorridors = parkingLaneTest(reservedCorridors(S.signage?.busCorridors, 'bus')
+    .concat(reservedCorridors(S.signage?.cycleCorridors, 'cycle')));
   const reservedLaneMarks = S.signage?.laneMarks?.filter(mark => mark.k === 'cycle') || [];
   const allowsBayCar = (x, z, hx, hz, spec, bay) => {
     for (const end of [-1, 1]) for (const side of [-1, 1]) {
@@ -2835,7 +2835,7 @@ function* generate(S, BUD) {
   const placeCar = (x, z, hx, hz, model = wpick(CARS), paint = null, inset = 0, mappedBay = null) => {
     const sp = SPECS[model], L = sp.L, W = sp.W;
     if (mappedBay && !allowsBayCar(x, z, hx, hz, sp, mappedBay)) return false;
-    if (laneCorridors.length && carIntersectsReservedCorridors(laneCorridors, x, z, hx, hz, L, W)) return false;
+    if (laneCorridors?.(x, z, hx, hz, L, W)) return false;
     for (const crossing of zebraFootprints) {
       const dx = x - crossing.x, dz = z - crossing.z;
       if (Math.abs(dx) > 15 || Math.abs(dz) > 15) continue;

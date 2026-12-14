@@ -51,11 +51,16 @@ const QUALITY = { cap: 1000, R: 120 };   // the crowd, the same on every device:
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
-const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; return d; };
+const angDiff = (a, b) => { let d = a - b; if (d >= TAU || d <= -TAU) d %= TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; return d; };
 // which side of a person the camera sees (0 front, 1 back, 2 and 3 the two profiles), from the walking direction against the line to the camera (s along it, c across).
 // The side shown holds until the view is well past the diagonal: without it a walker near 45 degrees flicked between front and profile several times a second.
 const SIDE_AT = [0, Math.PI, -Math.PI / 2, Math.PI / 2], SIDE_HOLD = Math.PI / 4 + 0.3;
-const sideOf = (s, c, was) => was >= 0 && Math.abs(angDiff(Math.atan2(c, s), SIDE_AT[was])) < SIDE_HOLD ? was : Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
+function sideOf(s, c, was) {
+  const side = Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
+  // Only a change of side needs the angular hysteresis test.
+  if (was < 0 || was === side) return side;
+  return Math.abs(angDiff(Math.atan2(c, s), SIDE_AT[was])) < SIDE_HOLD ? was : side;
+}
 
 export function createPedestrians(env) {
   const { scene, camera, car, groundY, raisedMask, CURB, walls2d, D, world, props } = env;   // world: the tile streamer (src/city/world.js), always present
@@ -678,6 +683,17 @@ export function createPedestrians(env) {
   const BUS = U(CAP);                                   // 1: waiting at a bus stop (moans about the bus when the lapa drives by)
   const ACC = F(CAP);                                   // seconds since this one was last stepped (see "what the camera can see" below)
   const RX = U(CAP), RXT = F(CAP), RXX = F(CAP), RXZ = F(CAP), RXW = U(CAP), RXH = F(CAP), BMP = F(CAP), EYC = F(CAP);
+  // Movement and drawing use the same heading, often for several frames.
+  // Key by the actual angle so swaps, spawns and paused camera turns need
+  // no explicit invalidation. Preserve double precision for cell boundaries.
+  const facing = F(CAP).fill(NaN), faceX = new Float64Array(CAP), faceZ = new Float64Array(CAP);
+  function faceVector(i) {
+    const angle = TH[i];
+    if (Object.is(facing[i], angle)) return;
+    facing[i] = angle;
+    faceX[i] = Math.sin(angle);
+    faceZ[i] = Math.cos(angle);
+  }
   const UID = F(CAP), DIR = U(CAP); let uidN = 0;   // UID: who is in this slot (slots are swapped as people leave); DIR: the side drawn last, plus one (0: none yet)
   // where this person is, wherever their slot has moved to: for a speech bubble that follows them
   const follow = i => { const who = UID[i], at = { x: X[i], y: Y[i] + 1.9, z: Z[i] }; let k = i; return () => { if (k >= N.n || UID[k] !== who) for (k = 0; k < N.n && UID[k] !== who; k++); if (k < N.n) { at.x = X[k]; at.y = Y[k] + 1.9; at.z = Z[k]; } return at; }; };
@@ -1388,7 +1404,8 @@ export function createPedestrians(env) {
         V[i] += clamp(want - V[i], -5 * dti, 3 * dti);
         if (st === IDLE && Math.abs(dh) > 0.01) TH[i] += clamp(dh, -2.5 * dti, 2.5 * dti);
         if (V[i] > 0.02) {
-          const d = V[i] * dti, nx = x + Math.sin(TH[i]) * d, nz = z + Math.cos(TH[i]) * d;
+          faceVector(i);
+          const d = V[i] * dti, nx = x + faceX[i] * d, nz = z + faceZ[i] * d;
           if (cell(nx, nz)) { X[i] = nx; Z[i] = nz; TRAV[i] += d; PH[i] += d / STRIDE[VAR[i]]; }
           else { V[i] = 0; STEER[i] = 0; THT[i] += (Math.random() < 0.5 ? 1 : -1) * 1.2; }
         }
@@ -1486,7 +1503,8 @@ export function createPedestrians(env) {
       if (st >= FLY) { dir = 0; pose = st === FLY ? 1 : 0; }
       else {
         // angle between the camera and the walking direction picks front / back / left / right
-        const wx = Math.sin(TH[i]), wz = Math.cos(TH[i]), tx = dxc / dist, tz = dzc / dist;
+        faceVector(i);
+        const wx = faceX[i], wz = faceZ[i], tx = dxc / dist, tz = dzc / dist;
         const s = wx * tx + wz * tz, c = wx * tz - wz * tx;     // c > 0: walking to the right on screen
         dir = sideOf(s, c, DIR[i] - 1); DIR[i] = dir + 1;
         if (st === DODGE) pose = 1;
