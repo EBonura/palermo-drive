@@ -43,6 +43,7 @@ import { parkingBayFits, parkingBays, parkingFit, parkingLotBaysIter } from '../
 import { AMAT_STREETS } from '../signage/amat-streets.js';   // the streets the AMAT zone orders make paid: procedural blue goes on these only
 import { reservedCorridors, parkingLaneTest } from '../signage/reserved-lanes.js';
 import { assetUrl } from '../core/asset-url.js';
+import { plantingMask } from './planting-mask.js';
 import { channelClearance } from './channel-clearance.js';
 import { riverBanks } from './river-banks.js';   // cane and scrub along the Oreto beside its bridges
 import { cemSet, cemMesh } from './cemetery-props.js';   // the tombs and chapels of the big cemeteries (one merged mesh a tile)
@@ -2203,6 +2204,7 @@ function* generate(S, BUD) {
   const P = S.P;
   S.fences = (yield* placeWallsIter(S.fenceIn, S.fenceCtx, undefined, BUD.over, S.tk)) || [];   // (placed here and not in tileSource: a tile's walls took 170 ms at a 4x CPU slowdown, and the fences of the tile may have made them already)
   const inChannel = channelClearance(S.fenceCtx);
+  const noPlants = plantingMask(S.fenceCtx, S.x0, S.z0);
   const rand = rng(S.seed);
   const R = (a, b) => a + rand() * (b - a);
   const pick = arr => arr[Math.floor(rand() * arr.length)];
@@ -2218,6 +2220,8 @@ function* generate(S, BUD) {
   function put(model, x, y, z, rot = 0, s = 1, col = null) {
     const m = MODELS[model]; if (!m) return;
     if (inChannel && TREE_LIKE.has(model) && inChannel(x,z)) return;
+    // Reject only the final placement. Preserve street seeds and occupancy.
+    if (noPlants && (TREE_LIKE.has(model) || model === 'shrub' || model === 'macchia' || model === 'spr') && noPlants(x,z)) return;
     if (propBlocked(x, z, 1.6, TREE_LIKE.has(model) || model === 'macchia' || model === 'shrub')) return;   // (decided as anywhere else, only not put)
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
     // Leave the Zsa Zsa gate and its delivery bay clear of generated cars.
@@ -2254,7 +2258,7 @@ function* generate(S, BUD) {
     const MODEL = ['aleppo', 'pine', 'holm', 'holm_b', 'palm_fan_c', 'palm_fan_a', 'palm_fan_b', 'palm_date_b', 'cypress', 'cypress_b'], W = S.woods;
     for (let i = 0; i < W.length; i += 9) {
       let model = MODEL[W[i]]; const x = W[i + 1], z = W[i + 3];
-      if (inChannel?.(x,z)) continue;
+      if (inChannel?.(x,z) || noPlants?.(x,z)) continue;
       if (model.startsWith('palm') && onPellegrino(x, z)) model = 'pine';   // no palms on Monte Pellegrino
       if (model === 'pine' && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) model = 'pine_b';
       if (globalThis.__treeAudit) auditTree(S.tk, model, x, z, W[i + 5], 'woods');

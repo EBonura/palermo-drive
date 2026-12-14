@@ -7,6 +7,7 @@ import { WOOD_STEP, WOOD_SPECIES, woodRate, woodX, woodZ, woodDensity, woodScale
 import { portraits } from './tree-portraits.js';
 import { hash01, speciesFor } from './species.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
+import { plantingMask } from './planting-mask.js';
 import { channelClearance } from './channel-clearance.js';
 import { treeCleared } from './tree-clear.js';
 import { assetUrl } from '../core/asset-url.js';
@@ -224,6 +225,22 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
   for (let i = 0; i < street.length; i += 5) { if (keep < 1 && hash(street[i], street[i + 1], 13) > keep) continue; add(street[i], street[i + 1], street[i + 2], street[i + 3], street[i + 4], 'street-row', true); }
   let n = out.length / 5; if (!n) return null;
   if (n > CAP + 120) { const sk = (CAP + 120) / n; const o2 = [], t2 = []; for (let i = 0; i < out.length; i += 5) if (hash(out[i], out[i + 1], 17) < sk) { o2.push(out[i], out[i + 1], out[i + 2], out[i + 3], out[i + 4]); t2.push(tag[i / 5]); } out.length = 0; out.push(...o2); tag.length = 0; tag.push(...t2); n = out.length / 5; }
+  // Filter after thinning so a corrected field doesn't reshuffle trees
+  // elsewhere in the tile. Compact the existing arrays without allocation.
+  const noPlants = plantingMask(d,x0,z0);
+  if (noPlants) {
+    let kept = 0;
+    for (let i=0; i<n; i++) {
+      if (noPlants(out[5*i],out[5*i+1])) continue;
+      if (i !== kept) {
+        for (let j=0; j<5; j++) out[5*kept+j] = out[5*i+j];
+        tag[kept] = tag[i];
+      }
+      kept++;
+    }
+    n = kept;
+    if (!n) return null;
+  }
   if (globalThis.__treeAudit) for (let i = 0; i < n; i++) globalThis.__treeAudit.push([t.k, 'far_' + out[i * 5 + 4], out[i * 5], out[i * 5 + 1], out[i*5+2]/TYPES[out[i*5+4]][1], 'far:' + tag[i]]);   // (measuring hook of tools)
   yield;
   const geo = new THREE.PlaneGeometry(1,1).translate(0,.5,0);

@@ -10,10 +10,11 @@ export const TAXI = [
 export const APRON = [[-4392, 536], [-4272, 536], [-4272, 642], [-4392, 642]];
 const dSeg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2)); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz); };
 const near = (x, z, line, r) => { for (let i = 0; i + 1 < line.length; i++) if (dSeg(x, z, line[i], line[i + 1]) < r) return true; return false; };
-export function airClear(x, z) {
+export function airClear(x, z, buffer = true) {
   if (x < -4560 || x > -4030 || z < -620 || z > 660) return false;   // (the box round all of it: nearly every call ends here)
-  if (x >= APRON[0][0] - 4 && x <= APRON[1][0] + 4 && z >= APRON[0][1] - 4 && z <= APRON[2][1] + 4) return true;
-  if (near(x, z, RUNWAY, 19)) return true;
-  for (const t of TAXI) if (near(x, z, t, 9)) return true;
+  const pad = buffer ? 4 : 0;
+  if (x >= APRON[0][0] - pad && x <= APRON[1][0] + pad && z >= APRON[0][1] - pad && z <= APRON[2][1] + pad) return true;
+  if (near(x, z, RUNWAY, 15 + pad)) return true;
+  for (const t of TAXI) if (near(x, z, t, buffer ? 9 : 6)) return true;
   return false;
 }
