@@ -91,6 +91,25 @@ checkCells(grove);
 checkCells(grove.slice().reverse());
 console.log('Passed compact attributes, batching, movement and tree cell checks.');
 
+// Billboards rotate on the GPU. Preserve every row of a visible cell,
+// including rows outside the planes of the original unrotated geometry.
+const plants = [source(), source(), source()];
+for (const o of plants) o.userData.viewCell = true;
+const scrub = viewBatches(() => { throw Error('unexpected per-plant test'); });
+const first = plants[0], plantMaterial = first.material;
+first.material = plantMaterial.clone();
+assert.equal(scrub.add(first), false, 'keep fades separate');
+first.material = plantMaterial;
+for (const list of [plants, plants.slice(1), plants.slice().reverse()]) {
+  const flat = [];
+  for (const o of list) assert.ok(scrub.add(o));
+  scrub.flush(flat);
+  assert.equal(flat.length, 1);
+  assert.equal(flat[0].count, list.length * 2);
+  assert.equal(scrub.stats.tested, 0);
+  assert.equal(flat[0].instanceMatrix.array[28], 20);
+}
+
 // A near tree can have hundreds of triangles. Its crown moves before
 // scaling, and only the view planes may exclude it from a visible cell.
 const crown = new THREE.BoxGeometry(2, 4, 6, 8, 8, 8);
