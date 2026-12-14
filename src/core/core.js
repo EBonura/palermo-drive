@@ -101,9 +101,11 @@ export function* weldSteps(g) {
   // At most half full, without a 256 KiB minimum for tiny meshes.
   let bits = 5; while ((1 << bits) < n * 2) bits++;
   const size = 1 << bits, mask = size - 1, table = new Int32Array(size).fill(-1), map = new Uint32Array(n), keep = new Uint32Array(n);
+  const standard = m === 4 && S[0] === 3 && S[1] === 3 && S[2] === 2 && S[3] === 3;
+  const weldBatch = standard ? weldLandmarkRange : weldRange;
   let u = 0;
   for (let i = 0; i < n; i += 2048) {
-    u = weldRange(i, Math.min(i + 2048, n), u, W, S, table, mask, keep, map);
+    u = weldBatch(i, Math.min(i + 2048, n), u, W, S, table, mask, keep, map);
     if (i + 2048 < n && sliceOver()) yield;
   }
   const nt = old ? old.length : n, idx = u < 65536 ? new Uint16Array(nt) : new Uint32Array(nt);
@@ -152,6 +154,33 @@ export function* compactCut(A, sizes, first, indices) {
     if (sliceOver()) yield;
   }
   return first + unique;
+}
+
+// mergeParts emits position, normal, UV and colour. Hash a subset of
+// those words, then compare all eleven bit for bit on every hit. The
+// first occurrence still wins, including at UV seams and hard edges.
+function weldLandmarkRange(start, end, u, W, sizes, table, mask, keep, map) {
+  const pos = W[0], nor = W[1], uv = W[2], col = W[3];
+  for (let i = start; i < end; i++) {
+    const p = i * 3, v = i * 2;
+    let h = Math.imul(pos[p], 73856093) ^ Math.imul(pos[p+1], 19349663) ^ Math.imul(pos[p+2], 83492791);
+    h ^= nor[p] ^ nor[p+1] ^ nor[p+2] ^ uv[v] ^ uv[v+1];
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    let t = (h ^ (h >>> 15)) & mask;
+    for (;;) {
+      const j = table[t];
+      if (j < 0) { table[t] = u; keep[u] = i; map[i] = u++; break; }
+      const q = keep[j] * 3, w = keep[j] * 2;
+      if (pos[p] === pos[q] && pos[p+1] === pos[q+1] && pos[p+2] === pos[q+2] &&
+          nor[p] === nor[q] && nor[p+1] === nor[q+1] && nor[p+2] === nor[q+2] &&
+          uv[v] === uv[w] && uv[v+1] === uv[w+1] &&
+          col[p] === col[q] && col[p+1] === col[q+1] && col[p+2] === col[q+2]) {
+        map[i] = j; break;
+      }
+      t = (t + 1) & mask;
+    }
+  }
+  return u;
 }
 
 // Keep the hot hash loop in a normal function so yielding does not require
