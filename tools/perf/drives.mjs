@@ -179,6 +179,8 @@ export const measureFrames = async (seconds, sections = false) => {
   const ticks = sections ? [] : undefined;
   const initialRefresh = g.perf.stats().refreshMs;
   const leanStart = sections && g.lean?.stats();
+  const tiles = sections && g.props?.tileStats;
+  const streaming = tiles && g.world?.propsPending ? { built: tiles.built, initial: tiles.queued(), nearSamples: 0, pendingNear: 0 } : undefined;
   let skipped = 0;
   g.perf.frame = function (now) {
     began = performance.now(); raf = now; if (sections) costs = {};
@@ -193,6 +195,10 @@ export const measureFrames = async (seconds, sections = false) => {
     if (scene !== g.scene || camera !== g.camera) return;
     const prev = frames[frames.length - 1];
     const renderMs = performance.now() - start;
+    if (streaming && frames.length % 15 === 0) {
+      streaming.nearSamples++;
+      if (g.world.propsPending(g.car.x, g.car.z)) streaming.pendingNear++;
+    }
     // Read diagnostic counters only after an expensive frame. The world
     // retains task steps over 6 ms, including work during the load screen.
     let task;
@@ -239,7 +245,12 @@ export const measureFrames = async (seconds, sections = false) => {
   const count = leanEnd && leanEnd.fr - leanStart.fr;
   const culling = count > 0 ? { frames: count, fanMs: (leanEnd.fanT - leanStart.fanT) / count,
     leafMs: (leanEnd.leafT - leanStart.leafT) / count } : undefined;
-  return { culling, hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
+  if (streaming) {
+    streaming.built = tiles.built - streaming.built;
+    streaming.final = tiles.queued();
+    if (leanEnd) streaming.rebuilds = leanEnd.rebuilds - leanStart.rebuilds;
+  }
+  return { culling, streaming, hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
     cadence, p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
     // Compact rows keep long drives within WebKit's message limit.

@@ -4531,7 +4531,9 @@ export function buildProps(ctx) {
   }
 
   // ---------- job steps
-  const BUD = { t: 0, over: () => performance.now() > BUD.t };
+  // WebKit can round to whole milliseconds. Stop on the deadline, so a
+  // three millisecond slice does not routinely occupy a fourth millisecond.
+  const BUD = { t: 0, over: () => performance.now() >= BUD.t };
   function stepJob(job) {   // true when finished
     if (job.phase === 0) {
       job.S = tileSource(job); job.nb = null; job.gen = generate(job.S, BUD); job.phase = 1;
@@ -4563,15 +4565,28 @@ export function buildProps(ctx) {
     return true;
   }
   const cp = new THREE.Vector3();
-  let lastPump = -1;
+  let lastPump = -1, frameStart = Infinity;
+  function beginFrame() { frameStart = performance.now(); }
   function pump(now) {
     if (now - lastPump < 2) return;
     lastPump = now;
-    BUD.t = now + (W && W.hurry && W.hurry !== 2 ? PBUD_HURRY : PBUD);   // the start transition covers the game (world.hurry true): the tiles' props get a longer slice, as the streamer does (src/city/world.js cfg.hurryMs); not under the first loading screen (2), where the streamer's 40 ms want the frame
+    const budget = W?.hurry && W.hurry !== 2 ? PBUD_HURRY : PBUD;
+    // Leave time for visibility, shadows and rendering after simulation and
+    // city streaming. Even on a long frame, distant jobs get at least 1 ms.
+    const distantEnd = Math.max(now + 1, frameStart + 6);
+    BUD.t = now + budget;
     for (;;) {
       let best = null, bd = 1e18;
       for (const j of jobs.values()) if (j.phase < 3) { const dx = j.cx - cp.x, dz = j.cz - cp.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
       if (!best) return;
+      if (!W?.hurry && distantEnd < BUD.t) {
+        const dx = Math.max(0, Math.abs(best.cx - cp.x) - T / 2);
+        const dz = Math.max(0, Math.abs(best.cz - cp.z) - T / 2);
+        if (dx * dx + dz * dz >= NEAR_PROPS * NEAR_PROPS) {
+          BUD.t = distantEnd;
+          if (BUD.over()) return;
+        }
+      }
       if (!best.t0) best.t0 = now;
       let fin = true; const s0 = performance.now();
       try { fin = stepJob(best); } catch (e) { best.phase = 3; best.gen = null; console.error('props: tile ' + best.k + ' failed', e); }   // one bad tile must not stop every frame after it: the tile goes without the rest of its props
@@ -4654,7 +4669,7 @@ export function buildProps(ctx) {
     prev.call(this, r, sc, camera, ...rest);
   };
   if (location.search.includes('debug')) window.__fadeFreeze = FREEZE;
-  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, clearVehicles: phys.clearVehicles, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
+  const api = { beginFrame, pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, clearVehicles: phys.clearVehicles, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

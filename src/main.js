@@ -1283,6 +1283,7 @@ renderer.setAnimationLoop(now => {
   if (rec) rec.end(skip);
 });
 function frame(now) {
+  propsApi.beginFrame?.();
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); const away = now - last; last = now; // never negative (headless virtual time)
   if (game.garage) { // the Garage: draw its scene and nothing else, so the street is exactly as it was when we come back (the flyover clock is held too)
     if (titleT0 >= 0) titleT0 += Math.max(0, away);
