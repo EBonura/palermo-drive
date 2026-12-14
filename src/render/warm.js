@@ -124,6 +124,16 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     const plain = new THREE.MeshStandardMaterial();
     const tram = new THREE.InstancedMesh(geo, plain, 1);
     tram.castShadow = true; depth(tram, plain); mats.push(plain);
+    // Custom depth shaders are excluded from the generic depth cache.
+    // All moving street coaches share this one material across every tier.
+    const coach = scene.getObjectByName('traffic_carrozzaTour');
+    if (renderer.shadowMap.enabled && coach?.customDepthMaterial && coach.userData.horseTravel) {
+      const paint = coach.material;
+      coach.material = coach.customDepthMaterial;
+      coach.material.side = SHADOW_SIDE[paint.side];
+      try { inShadowPass(() => compile(coach)); stats.depth++; }
+      finally { coach.material = paint; }
+    }
     keep.push(geo, tex, ...mats);
   }
 
