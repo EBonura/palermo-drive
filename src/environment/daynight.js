@@ -547,12 +547,20 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         const [bx0, bz0, bx1, bz1] = D.bounds, pad = 40, X0 = bx0 - pad, Z0 = bz0 - pad, W = bx1 - bx0 + 2 * pad, H = bz1 - bz0 + 2 * pad, S = 1024 / Math.max(W, H);
         const cv = document.createElement('canvas'); cv.width = Math.ceil(W * S); cv.height = Math.ceil(H * S);
         const g = cv.getContext('2d');
+        const dirty = new THREE.Box2();
         const disc = (px, pz, pr) => {
           const x = (px - X0) * S, z = (pz - Z0) * S, rad = pr * 1.1 * S, gr = g.createRadialGradient(x, z, 0, x, z, rad);
           gr.addColorStop(0, 'rgba(255,0,0,0.5)'); gr.addColorStop(0.5, 'rgba(255,0,0,0.2)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
           g.fillStyle = gr; g.fillRect(x - rad, z - rad, rad * 2, rad * 2);
+          // Include the antialiased edges. Clip to actual canvas pixels
+          // because lamps just outside the field can still light its rim.
+          dirty.min.x = Math.min(dirty.min.x, Math.max(0, Math.floor(x - rad) - 1));
+          dirty.min.y = Math.min(dirty.min.y, Math.max(0, Math.floor(z - rad) - 1));
+          dirty.max.x = Math.max(dirty.max.x, Math.min(cv.width, Math.ceil(x + rad) + 1));
+          dirty.max.y = Math.max(dirty.max.y, Math.min(cv.height, Math.ceil(z + rad) + 1));
         };
         const paintField = () => {   // everything known so far: the first paint, and again on a restored GL context
+          field.ready = false;
           g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
           for (const r of D.roads) {
             if (!DRIVE.has(r.k)) continue;
@@ -568,19 +576,28 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         paintField();
         const tex = freeCanvas(new THREE.CanvasTexture(cv), paintField); tex.colorSpace = THREE.NoColorSpace; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
         tex.flipY = false;   // the shader reads v = (z - z0) / height, canvas row 0 at z0: flipped (three's default) the field lay mirrored north to south
-        tex.onUpdate = null;   // keep the canvas (freeCanvas would shrink it once uploaded): later tiles paint their lamps on it
+        tex.onUpdate = () => { field.ready = true; };   // keep the canvas for later tiles
+        // Use a separate CPU-only source. Three treats an already uploaded
+        // source as a framebuffer copy, which would reuse the old pixels.
+        field.dirty = dirty; field.src = new THREE.Texture(cv);
         field.tex = tex; LT.value = tex; LB.value.set(X0, Z0, 1 / (cv.width / S), 1 / (cv.height / S));
       }
-      let added = 0;
+      const dirty = field.dirty.makeEmpty();
       for (let i = 0; i < poolM.length; i += 4) {
         const x = poolM[i], z = poolM[i + 2];
         if (x < field.x0 || z < field.z0 || x > field.x1 || z > field.z1) continue;
         const k = Math.round(x * 10) + ',' + Math.round(z * 10);   // the same lamp every time its tile comes back (tiles are seeded), so it is painted once
         if (field.seen.has(k)) continue;
         field.seen.add(k); field.pools.push(x, z, poolM[i + 3]);
-        field.disc(x, z, poolM[i + 3]); added++;   // (the canvas is still in 'lighter' from paintField)
+        field.disc(x, z, poolM[i + 3]);   // (the canvas is still in 'lighter' from paintField)
       }
-      if (added) field.tex.needsUpdate = true;
+      if (!dirty.isEmpty()) {
+        // The initial upload (and context recovery) reads the whole canvas.
+        // Later additions only need their enclosing rectangle.
+        if (field.ready && !renderer.getContext().isContextLost()) {
+          renderer.copyTextureToTexture(field.src, field.tex, dirty, dirty.min);
+        } else field.tex.needsUpdate = true;
+      }
     } catch (e) { console.warn('[daynight] lamp field skipped', e); field = false; }   // and not tried again
     for (let i = 0; i < poolM.length; i += 4) winLamp(poolM[i], poolM[i + 2], poolM[i + 3]);
     const n = bulbs.length / 3, np = poolM.length / 4;
