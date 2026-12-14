@@ -197,6 +197,7 @@ html.pd-gp .sf-card:not(.focus) .inf .pdk { display:none; }
 .sf-inv { position: absolute; inset: 0; background: #fff; mix-blend-mode: difference; pointer-events: none; }
 .sf-ono { position: absolute; pointer-events: none; translate: -50% -50%; font: 400 calc(64 * var(--u))/1 var(--pd-cond); letter-spacing: .02em; color: #ffe14a; -webkit-text-stroke: calc(3 * var(--u)) #1b1220; paint-order: stroke fill; text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #e02f4a; white-space: nowrap; rotate: var(--r, -8deg); animation: sf-ono var(--d, .7s) cubic-bezier(.2, 1.6, .4, 1) both; }
 .sf-ono.big { font-size: calc(110 * var(--u)); } .sf-ono.green { color: #b9e94a; text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #3d6b12; } .sf-ono.cold { color: #9fe8ff; text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #2a4f8f; }
+.sf-ono.tappina { font-size: min(5vw, calc(62 * var(--u))); }
 @keyframes sf-ono { 0% { scale: .1; opacity: 0; } 18% { scale: 1.35; opacity: 1; } 30% { scale: 1; } 80% { scale: 1.05; opacity: 1; } 100% { scale: 1.5; opacity: 0; } }
 .sf-eyes { position: absolute; left: -10%; right: -10%; top: 18%; height: calc(120 * var(--u)); background: #120a0e; box-shadow: 0 0 0 calc(3 * var(--u)) #e02f4a; rotate: -4deg; display: flex; justify-content: center; gap: calc(90 * var(--u)); align-items: center; pointer-events: none; animation: sf-eyes 1.15s cubic-bezier(.2, .8, .2, 1) both; }
 .sf-eyes i { width: calc(190 * var(--u)); height: calc(80 * var(--u)); background: radial-gradient(circle at 50% 62%, #120a0e 0 9%, #e02f4a 9.5% 24%, #fff 25%); clip-path: polygon(0 8%, 100% 52%, 100% 100%, 0 100%); border-radius: 0 0 50% 50%; animation: sf-eyeshake .09s steps(2) infinite; } .sf-eyes i + i { scale: -1 1; }
@@ -1312,11 +1313,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   // one hit lands on def ('you' or a foe)
   const LAND = { slap: 'sf-hit', trick: 'sf-tumble', shout: 'sf-vhit', horn: 'sf-vhit', stare: 'sf-shiver', throw: 'sf-sock', kick: 'sf-slice', slipper: 'sf-tappina', tube: 'sf-tube', bonk: 'sf-bonk' };   // what a hit of each kind sounds like where it lands
-  const WORD = { slap: 'PAF!', slipper: 'CIÀFF!', tube: 'PÒNK!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: '', arriviessa: 'SCIAF!', scuppuluni: 'TÀ!', timpulata: 'SBAM!', timpuluni: 'SBAM!', sfuttuta: 'AH! AH! AH!', abbanniata: 'AAAAH!' };
+  const WORD = { slap: 'PAF!', tube: 'PÒNK!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: '', arriviessa: 'SCIAF!', scuppuluni: 'TÀ!', timpulata: 'SBAM!', timpuluni: 'SBAM!', sfuttuta: 'AH! AH! AH!', abbanniata: 'AAAAH!' };
   function impact(def, k, ev, last, x = {}) {
     if (!S) return;
     if (isYou(def) && S.tele) { S.tele.el.int.hidden = true; S.tele = null; }   // the balloon goes when the hit lands
-    const n = ev.hits[k], p = chest(def), mk = ev.ms ? ev.ms[k] : ev.m, strong = mk > 1, weak = mk < 1, big = strong || MOVES[ev.move].big, r = rulesOf(def);
+    const n = ev.hits[k], p = chest(def), mk = ev.ms ? ev.ms[k] : ev.m, strong = mk > 1, weak = mk < 1, big = !x.soft && (strong || MOVES[ev.move].big), r = rulesOf(def);
     if (isYou(def)) S.shownYou = Math.max(r.pac, S.shownYou - n); else def.shown = Math.max(r.pac, def.shown - n);
     const sub = !last ? '' : ev.repeat ? T('Ti liggìu!', 'Too predictable!') : strong ? T('Risposta +25%', 'Counter +25%') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 ciatu', '−1 breath') : '';
     pop(p.x, p.y + 0.55, p.z, `−${n}`, sub, (strong && last ? 'strong ' : weak ? 'weak ' : '') + (isYou(def) ? 'theirs' : 'mine'));
@@ -1552,7 +1553,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     });
     const beyond = at(1 + 1.05 / Math.max(1, gap(atk, def)), 0.58);
     later(0.76, () => {
-      impact(def, 0, ev, false);
+      impact(def, 0, ev, false, { soft: true });
+      ono(def, 'CIÀFF!', 'tappina', 0.38);
       arc(target, beyond, 0.24, 0.25, 1.25, 1.05, 0.5);
     });
     later(1, () => {
@@ -1560,7 +1562,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       arc(beyond, target, 0.26, 0.1, 1.05, 1.25, 0.5);
     });
     later(1.26, () => {
-      impact(def, 1, ev, true, { loud: true, word: 'RI-CIÀFF!' });
+      impact(def, 1, ev, true);
+      ono(def, 'RI-CIÀFF!', 'tappina', 0.58);
       arc(target, foot, 0.42, 0.35, 1.25, 0.55, 1);
     });
     later(1.68, () => { hop(o, 0.12, 0.18); play('sf-flick', 0.55); });
