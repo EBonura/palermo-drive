@@ -85,4 +85,68 @@ for(let tile=0;tile<8;tile++){
   const input=await sharp(data,{raw:{width:256,height:256,channels:3}}).composite([{input:overlay}]).png().toBuffer();
   images.push({input,left:256*(tile%4),top:256*(tile>>2)});
 }
-await sharp({create:{width:1024,height:512,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v1.webp');
+// Eight 128px inserts share one narrow row. Draw at twice resolution
+// to preserve the lettering and the outlines of the produce in the mip chain.
+for(let tile=0;tile<8;tile++){
+  let svg='';
+  const box=(x,y,w,h,c,r=0)=>svg+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'"/>';
+  const label=(x,y,t,size,c)=>svg+='<text font-family="sans-serif" font-weight="bold" text-anchor="middle" x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+c+'">'+t+'</text>';
+  const ink='#06122a', paper='#efebd9', blue='#032686', gold='#fc8d08';
+  if(tile<2){
+    box(-16,-16,256,256,'#292929');
+    for(let j=0;j<420;j++){
+      const x=rand()*270-23,y=rand()*270-23,angle=rand()*360,scale=.45+rand()*.7;
+      const grey=()=> 'rgb('+Array(3).fill(Math.floor(90+rand()*165)).join(',')+')';
+      svg+='<g transform="translate('+x+' '+y+') rotate('+angle+') scale('+scale+')">';
+      if(tile===0){
+        svg+='<path fill="#202020" d="M0 4Q9 -14 34 4Q10 20 0 4"/><path fill="'+grey()+'" d="M0 0Q12 -17 34 0Q14 15 0 0"/><path fill="#000" opacity=".27" d="M0 0L34 0Q14 15 0 0"/>';
+      }else{
+        for(let a=0;a<360;a+=72)svg+='<ellipse cy="-8" rx="7" ry="11" transform="rotate('+a+')" fill="'+grey()+'"/>';
+        svg+='<circle r="4" fill="#412614"/>';
+      }
+      svg+='</g>';
+    }
+  }
+  if(tile===2){
+    box(-16,-16,256,256,'#1b1b1b');
+    svg+='<defs><radialGradient id="p" cx=".36" cy=".3" r=".72"><stop stop-color="white"/><stop offset=".6" stop-color="#c8c8c8"/><stop offset="1" stop-color="#424242"/></radialGradient></defs>';
+    for(let j=-1;j<9;j++)for(let i=-1;i<6;i++){
+      const x=44*i+(j%2?22:0)+rand()*8,y=29*j+rand()*8;
+      svg+='<g transform="translate('+x+' '+y+') rotate('+(rand()*70-35)+')"><ellipse rx="23" ry="17" fill="url(#p)" stroke="#343434"/><ellipse cx="-5" cy="-9" rx="4" ry="1.6" fill="white"/><path fill="#12290a" d="M2 -6L-6 -12L5 -10L8 -15L8 -9L17 -5L7 -7L1 -2Z"/></g>';
+    }
+  }
+  if(tile===3){
+    box(-8,-8,240,240,blue);box(5,5,214,214,paper,10);box(10,10,204,204,blue,7);
+    label(112,51,'FERMATA',34,'white');box(23,63,178,113,paper,5);
+    box(58,72,108,82,ink,14);box(69,89,86,35,'#dbebfc',5);
+    box(88,77,48,6,gold);
+    for(const x of [70,139]){box(x,148,15,19,ink,4);box(x,133,14,8,'white',4)}
+    label(112,205,'PALERMO',25,'white');
+  }
+  if(tile===4){
+    box(-6,-6,236,236,'#444949');box(3,3,218,218,'#9fa29c',6);
+    box(10,10,204,29,ink);label(112,31,'PARCHEGGIO',20,paper);
+    box(16,47,192,43,'#151714',5);box(22,51,180,33,'#9eb986',3);
+    label(112,75,'INSERIRE MONETE',16,ink);
+    box(14,100,84,48,'#313737',5);box(21,117,70,8,'#080809');
+    for(let i=0;i<3;i++) for(let j=0;j<2;j++) box(111+i*33,100+j*25,28,20,[paper,paper,j?'#059630':'#a0100a'][i],5);
+    label(56,112,'EURO',11,paper);label(112,169,'BIGLIETTO',16,ink);
+    box(22,177,180,32,'#191a1c',6);box(31,181,162,8,'#030406');box(62,186,100,15,paper);
+  }
+  if(tile===5||tile===6){
+    box(-8,-8,240,240,'#b88e46');box(6,8,212,208,'#040808');
+    label(112,59,tile===5?'ARANCE':'LIMONI',39,paper);
+    box(14,73,194,3,paper);label(112,160,tile===5?'1,50':'2,00',75,paper);
+    label(112,202,'€/kg',33,gold);
+  }
+  if(tile===7){
+    box(-8,-8,240,240,'#fafafa');box(6,7,212,210,'#454545');
+    box(14,20,196,184,'#757575');
+    for(let j=0;j<7;j++)for(let i=0;i<10;i++)box(18+i*19,25+j*25,15,21,'#161616',3);
+    box(0,0,224,5,'#aaaaaa');
+  }
+  const source=Buffer.from('<svg width="256" height="256" xmlns="http://www.w3.org/2000/svg"><g transform="translate(16 16)">'+svg+'</g></svg>');
+  const input=await sharp(source).resize(128).png().toBuffer();
+  images.push({input,top:512,left:tile*128});
+}
+await sharp({create:{width:1024,height:640,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v2.webp');

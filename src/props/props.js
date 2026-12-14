@@ -87,6 +87,15 @@ const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7
 class MB {
   constructor() { this.p = []; this.c = []; this.ctr = null; this.nrm = null; }   // nrm: vertex index -> [nx, ny, nz] where a part wants smooth shading (the bags)
   vert(v, col, kk) { this.p.push(v[0], v[1], v[2]); const k = (v[3] === undefined ? 1 : v[3]) * kk; this.c.push(col.r * k, col.g * k, col.b * k); }
+  swatch(insert) {
+    if (DETAIL_ON) (this.inserts ||= new Map()).set(this.p.length/3,insert);
+  }
+  // Front-facing printed panel. Keep the insert attached to its face
+  // through construction, then bake its UVs before welding the shared mesh.
+  panel(x0,y0,x1,y1,z,insert) {
+    this.swatch(insert);
+    this.face(WHITE,[[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]]);
+  }
   // Polygon fan. With this.ctr set (convex solids) the winding is fixed to face away from it.
   face(col, vs, kk = 1) {
     if (this.ctr) {
@@ -144,6 +153,7 @@ class MB {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    if (this.inserts) g.userData.inserts=this.inserts;
     g.computeVertexNormals();
     if (this.nrm) { const n = g.attributes.normal; for (const [i, v] of this.nrm) n.setXYZ(i, v[0], v[1], v[2]); }
     return g;
@@ -306,7 +316,7 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
   def('utility_pole', mb, { tint: true });
 }
 
-// A parking ticket meter, front +z. One shared vertex-coloured geometry for all mapped meters.
+// A parking ticket meter, front +z. One shared geometry for all mapped meters.
 {
   const mb = new MB(), steel = C('#727d82'), blue = C('#28678f');
   const dark = C('#20282b'), white = C('#e5e5d7');
@@ -316,11 +326,17 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
   mb.frust(1.44, [-0.21, -0.18, 0.21, 0.18], 1.50, [-0.17, -0.14, 0.17, 0.14], steel, 0.9, 1, false);
   const face = (left, bottom, right, top, color, z = 0.183) =>
     mb.face(color, [[left, bottom, z], [right, bottom, z], [right, top, z], [left, top, z]]);
-  face(-0.17, 0.88, 0.17, 1.20, steel);
-  face(-0.132, 1.075, 0.132, 1.165, dark, 0.185);
-  face(-0.106, 1.099, 0.106, 1.143, C('#7f9f92'), 0.187);
-  face(-0.115, 0.932, 0.115, 0.977, dark, 0.185);
-  face(-0.09, 0.928, 0.09, 0.940, white, 0.187);
+  if (DETAIL_ON) {
+    mb.box(-.18,.87,.18,.18,1.21,.205,dark,.7,1,false);
+    mb.panel(-.17,.88,.17,1.20,.206,'meter');
+    mb.box(-.164,1.14,.205,.164,1.153,.236,steel,.6,1,false);
+  } else {
+    face(-0.17, 0.88, 0.17, 1.20, steel);
+    face(-0.132, 1.075, 0.132, 1.165, dark, 0.185);
+    face(-0.106, 1.099, 0.106, 1.143, C('#7f9f92'), 0.187);
+    face(-0.115, 0.932, 0.115, 0.977, dark, 0.185);
+    face(-0.09, 0.928, 0.09, 0.940, white, 0.187);
+  }
   face(-0.073, 1.235, -0.037, 1.409, white);
   face(-0.037, 1.371, 0.075, 1.409, white);
   face(0.039, 1.329, 0.075, 1.371, white);
@@ -454,8 +470,13 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
     sigHead(ma, 0, 2.62, 0.115, true);    // and the one on the pole
     MODELS.signal_arm = { geo: sigGeo(ma), mat: 'sig', tint: false };
   }
-  const bs = new MB(); bs.prism(0, 0, 0, 2.7, 0.04, 0.04, 6, C('#7d8286'));
+  const bs = new MB(); bs.prism(0, -.07, 0, 2.65, 0.04, 0.04, 6, C('#7d8286'));
   bs.box(-0.25, 2.2, -0.02, 0.25, 2.7, 0.02, C('#1f5aa8'), 1, 1); bs.face(C('#f0f0f0'), [[-0.14, 2.3, 0.025], [0.14, 2.3, 0.025], [0.14, 2.55, 0.025], [-0.14, 2.55, 0.025]]);
+  if (DETAIL_ON) {
+    bs.panel(-.246,2.204,.246,2.696,.027,'bus');
+    bs.box(-.146,1.31,-.042,.146,1.88,.009,C('#323943'));
+    bs.panel(-.134,1.32,.134,1.87,.011,'routes');
+  }
   def('busstop', bs);
   const sh = new MB();    // small glazed shelter, open to +z
   sh.box(-1.4, 2.3, -0.5, 1.4, 2.4, 0.5, C('#5c6064'), 1, 1);
@@ -532,8 +553,27 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   const mb = new MB();
   mb.box(-1.0, 0.7, -0.4, 1.0, 0.76, 0.4, C('#8b7455'), 0.9, 1);
   for (const x of [-0.9, 0.9]) mb.box(x - 0.03, 0, -0.35, x + 0.03, 0.7, 0.35, C('#5a4a38'), 1, 1, false);
-  const prod = ['#d9701f', '#c0392b', '#7aa23a', '#e0c13a', '#8a2f5a', '#5d8a35'];
-  for (let i = 0; i < 4; i++) { const x = -0.75 + i * 0.5; mb.box(x - 0.2, 0.76, -0.3, x + 0.2, 0.9, 0.3, C('#a98a5a'), 0.9, 1, false); mb.frust(0.9, [x - 0.18, -0.26, x + 0.18, 0.26], 1.0, [x - 0.1, -0.2, x + 0.1, 0.2], C(prod[i]), 0.9, 1, false); }
+  const prod = ['#f8831e', '#de3924', '#8aba39', '#f6cd28'];
+  for (let i = 0; i < 4; i++) {
+    const x = -.75 + i*.5;
+    mb.box(x-.2,.76,-.3,x+.2,.9,.3,C('#a98a5a'),.9,1,false);
+    // One shallow crown for each crate. The fruit is baked into the
+    // surface so a whole market neither draws nor updates individual fruit.
+    const colour=C(prod[i]), peak=[x+.021*Math.sin(i*4),1.01,-.03];
+    const rim=[];
+    for(let j=0;j<8;j++){
+      const a=j*Math.PI/4, scale=1/Math.max(Math.abs(Math.sin(a)),Math.abs(Math.cos(a)));
+      rim.push([x+.185*scale*Math.cos(a),.904+.023*(j%2),.277*scale*Math.sin(a),.8]);
+    }
+    for(let j=0;j<8;j++){
+      mb.swatch('fruit');
+      mb.face(colour,[peak,rim[(j+1)%8],rim[j]]);
+    }
+    if(DETAIL_ON && (i===0 || i===3)){
+      mb.box(x-.009,.9,.24,x+.009,1.115,.257,C('#796046'),.7,1,false);
+      mb.panel(x-.101,1.015,x+.101,1.153,.26,i===0?'oranges':'lemons');
+    }
+  }
   mb.prism(-1.0, 0.0, 0, 2.6, 0.03, 0.03, 4, C('#6d6d6d'));
   def('stall_table', mb);
   const um = new MB();
@@ -597,33 +637,64 @@ function tableModel(top = WOOD_L, base = WOOD_D, r = 0.34) {
 // Piazza Marina (a row of terracotta pots on the cobbles), Piazza San Domenico (pots dotted round the benches), Sant'Anna (pots on the church step).
 // Planter along x, 1.1 x 0.42 m, 0.42 m high: a lipped trough, soil, then the plants. Pots stand 0.4 m high with a 0.45 m plant on top.
 const GREENS = ['#3f6b34', '#4a7a3a', '#35602e'];
+// Overlapping scalloped crowns break up the rim in silhouette. Each
+// crown is opaque and shares the trough's draw and shadow pass.
+function crown(m,x,y,z,r,h,col,seed,flower=false){
+  const n=flower?6:9, ring=[];
+  for(let i=0;i<n;i++){
+    const a=seed+i*TAU/n, k=r*(.83+.25*hash3(seed,i,3));
+    ring.push([x+k*Math.cos(a),y+h*(.47+.25*Math.sin(4*a)),z+k*Math.sin(a)*.87,.83]);
+  }
+  for(let i=0;i<n;i++){
+    const a=ring[i], b=ring[(i+1)%n];
+    m.swatch(flower?'bloom':'leaf');
+    m.face(col,[[x,y+h,z],b,a]);
+    m.swatch(flower?'bloom':'leaf');
+    m.face(col,[[x,y,z,.42],a,b]);
+  }
+}
+function flowers(m,x,y,z,white,seed){
+  for(let j=0;j<2;j++){
+    const a=seed+j*3;
+    crown(m,x+.065*Math.cos(a),y+.015*j,z+.072*Math.sin(a),.066,.085,
+      C(white?(j?'#fff5d8':'#fffef5'):(j?'#ec372c':'#bc1726')),a,true);
+  }
+}
 function planterModel(kind) {
   const m = new MB(), body = C('#46504a'), rim = C('#5c665e'), soil = C('#3a2c20');
-  // [round 5] 272 to 392 triangles down to about 85 to 120: the plants are icosahedra of 20 triangles (80 before), the soil one flat quad, the lip and the trough open underneath, fewer flower heads
   m.frust(0, [-0.54, -0.2, 0.54, 0.2], 0.4, [-0.55, -0.21, 0.55, 0.21], body, 0.75, 1, false);
   m.box(-0.57, 0.4, -0.23, 0.57, 0.44, 0.23, rim, 0.9, 1, false);   // the lip
   m.face(soil, [[-0.5, 0.45, -0.17], [-0.5, 0.45, 0.17], [0.5, 0.45, 0.17], [0.5, 0.45, -0.17]]);
   const g = C(GREENS[kind % 3]);
-  if (kind === 0) { for (const x of [-0.34, 0, 0.34]) m.lump(x, 0.62, 0, 0.2, 0.19, 0.17, g, 0, 0.14, 0.55, kind * 7 + x * 10); }                         // clipped box balls
-  else if (kind === 1) {                                                                                                                                  // geraniums: a green mound with red heads
-    for (const x of [-0.3, 0.05, 0.36]) m.lump(x, 0.57, 0, 0.19, 0.13, 0.15, g, 0, 0.12, 0.6, x * 9);
-    for (const [x, y, z] of [[-0.3, 0.7, 0.04], [0.1, 0.72, -0.04]]) m.lump(x, y, z, 0.1, 0.07, 0.1, C('#c42f33'), 0, 0.1, 0.8, x * 5);
-  } else {                                                                                                                                                // white marguerites among oleander-green
-    for (const x of [-0.3, 0.05, 0.36]) m.lump(x, 0.58, 0, 0.2, 0.14, 0.15, g, 0, 0.12, 0.6, x * 3);
-    for (const [x, y, z] of [[-0.2, 0.71, 0.03], [0.22, 0.72, -0.03]]) m.lump(x, y, z, 0.1, 0.07, 0.1, C('#f1eee2'), 0, 0.1, 0.85, x * 4);
+  for(let i=0;i<4;i++){
+    const x=(i-1.5)*.25, z=.046*Math.cos(i*3), h=(kind===0 ? .36 : .25)+.037*Math.sin(i*4);
+    crown(m,x,.42,z,.221,h,g,3.4*i);
+    if(kind && i!==2) flowers(m,x,.42+h*.65,z,kind===2,i*1.7);
   }
   return m;
 }
 function potModel(kind) {
   const m = new MB(), clay = C('#b5653b'), clayD = C('#a15830'), soil = C('#3a2c20');
   const big = kind >= 2, s = big ? 1.55 : 1.2;   // Piazza Marina: the pots are about 0.5 m high and as wide, with a dense shrub twice as wide as the rim
-  // [round 5] 165 to 235 triangles down to about 80 to 100: six sided pots, the soil is the top of the rim, the shrubs are 20 triangle icosahedra (80 before)
-  m.prism(0, 0, 0, 0.36 * s, 0.14 * s, 0.2 * s, 6, clay, { k0: 0.7 });
-  m.prism(0, 0, 0.36 * s, 0.43 * s, 0.215 * s, 0.215 * s, 6, clayD, { k0: 0.9, cap: false });   // the rolled rim
-  m.prism(0, 0, 0.43 * s, 0.431 * s, 0.18 * s, 0.18 * s, 6, soil);
-  if (kind === 0) { m.lump(0, 0.43 * s + 0.22, 0, 0.36, 0.28, 0.36, C(GREENS[0]), 0, 0.2, 0.55, 3); m.lump(0.12, 0.43 * s + 0.38, 0.08, 0.2, 0.17, 0.2, C(GREENS[2]), 0, 0.2, 0.6, 5); }                           // a leafy shrub
-  else if (kind === 1) { const y0 = 0.43 * s; m.lump(0, y0 + 0.17, 0, 0.3, 0.21, 0.3, C(GREENS[1]), 0, 0.15, 0.6, 9); for (const [x, y, z] of [[0.14, 0.2, 0.12], [-0.2, 0.2, -0.05]]) m.lump(x, y0 + y + 0.1, z, 0.1, 0.08, 0.1, C('#d84a3a'), 0, 0.1, 0.8, x * 8); }   // geranium
-  else if (kind === 2) { m.prism(0, 0, 0.62, 1.02, 0.025, 0.02, 4, C('#5a4632'), { cap: false }); m.lump(0, 1.28, 0, 0.3, 0.28, 0.3, C('#2f5f2e'), 0, 0.1, 0.65, 21); }   // a clipped bay ball on a stem
+  // Recess the soil and leave the outside of the lip proud of the body.
+  m.prism(0, 0, 0, 0.36 * s, 0.14 * s, 0.2 * s, 10, clay, { k0: 0.7, cap:false });
+  m.prism(0, 0, 0.36 * s, 0.43 * s, 0.215 * s, 0.215 * s, 10, clayD, { k0: 0.9, cap: false });   // the rolled rim
+  const at=(i,r,h)=>[r*s*Math.cos(.3+i*TAU/10),h*s,r*s*Math.sin(.3+i*TAU/10)];
+  for(let i=0;i<10;i++){
+    const a=at(i,.215,.43), b=at(i+1,.215,.43), c=at(i+1,.18,.407), d=at(i,.18,.407);
+    m.face(clay,[a,d,c,b]);
+    m.face(soil,[[0,.407*s,0],c,d]);
+  }
+  if (kind === 0) { m.lump(0, 0.43 * s + 0.22, 0, 0.36, 0.28, 0.36, C(GREENS[0]), 1, 0.08, 0.55, 3); m.lump(0.12, 0.43 * s + 0.38, 0.08, 0.2, 0.17, 0.2, C(GREENS[2]), 0, 0.2, 0.6, 5); }                           // a leafy shrub
+  else if (kind === 1) {
+    const y=.39*s;
+    for(let i=0;i<4;i++){
+      const x=.14*Math.cos(i*1.57),z=.14*Math.sin(i*1.57),h=.27+.06*Math.sin(i*2);
+      crown(m,x,y,z,.19,h,C(GREENS[1]),i*2);
+      if(i!==2) flowers(m,x,y+h*.66,z,false,i*2);
+    }
+  }
+  else if (kind === 2) { m.prism(0, 0, 0.62, 1.02, 0.025, 0.02, 4, C('#5a4632'), { cap: false }); m.lump(0, 1.28, 0, 0.3, 0.28, 0.3, C('#2f5f2e'), 1, 0.055, 0.65, 21); }   // a clipped bay ball on a stem
   else {   // an agave: a rosette of spear leaves leaning out (flat quads, drawn double sided)
     for (let i = 0; i < 11; i++) {
       const a = i * 2.4 + (i % 2) * 0.3, lean = 0.12 + (i % 3) * 0.09, len = 0.5 + (i % 4) * 0.07, wd = 0.045, col = C(i % 2 ? '#5f7f4c' : '#729160');
@@ -643,7 +714,10 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
   for (let i = 0; i < n; i++) {
     const x0 = -W / 2 + W * i / n, x1 = -W / 2 + W * (i + 1) / n, k = i % 2 ? 0.55 : 1;
     mb.face(WHITE, [[x0, top, 0.02], [x1, top, 0.02], [x1, drop, out], [x0, drop, out]], k);
-    mb.face(WHITE, [[x0, drop, out], [x1, drop, out], [x1, drop - 0.25, out], [x0, drop - 0.25, out]], k);
+    // Scallop the hem along each stitched stripe.
+    mb.face(WHITE, [[x0,drop,out],[x1,drop,out],[x1,drop-.16,out,.85],
+      [x1-.1,drop-.23,out,.95],[x0+.25,drop-.26,out],
+      [x0+.1,drop-.23,out,.95],[x0,drop-.16,out,.85]],k);
   }
   mb.face(WHITE, [[-W / 2, top, 0.02], [-W / 2, drop, out], [-W / 2, drop, 0.02]], 0.7);
   mb.face(WHITE, [[W / 2, top, 0.02], [W / 2, drop, 0.02], [W / 2, drop, out]], 0.7);

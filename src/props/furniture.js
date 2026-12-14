@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { assetUrl } from '../core/asset-url.js';
 
-// The eight swatches in tools/textures/furniture.mjs, row major.
+// Two rows of materials and one half-height row of illustrated inserts in tools/textures/furniture.mjs, row major.
 const WOOD=0, PAINT=1, STONE=2, CANVAS=3, DOOR=4, ROUTES=5, CRATE=6, CLAY=7;
+const LEAF=8, BLOOM=9, FRUIT=10, BASKET=15;
+const inserts={leaf:LEAF,bloom:BLOOM,fruit:FRUIT,bus:11,meter:12,oranges:13,lemons:14,routes:ROUTES};
 const finishes = [
   [WOOD, 'bench cafe_set cafe_set_b stall_table'],
   [PAINT, 'bin_big bin_over bin_small cabinet shelter meter lamp_pole lamp_wall candelabra utility_pole bollard bollard_rw fontanella hydrant postbox phone busstop dump_fridge'],
@@ -36,12 +38,14 @@ function unwrap(name,g,finish) {
     if(name==='shelter' && front && w>.39 && w<.41 && h>.8 && h<.84) tile=ROUTES;
     if(name==='bench' && w<1) tile=PAINT;
     if(name==='stall_table' && !top && low>.75 && high<.91 && w>.35) tile=CRATE;
-    if(tile===CRATE && top) tile=PAINT;
-    const panel=tile===DOOR || tile===ROUTES || tile===CRATE;
+    if(tile===CRATE && top) tile=BASKET;
+    if((name==='pot0' || name==='pot2') && c.getY(i)>c.getX(i)*1.1) tile=LEAF;
+    const insert=g.userData.inserts?.get(i);
+    if(insert) tile=inserts[insert];
     const neutral=(name==='shelter' && w>2.6 && h>1.6) ||
-      ((finish===CLAY || name.startsWith('planter')) && c.getY(i)>c.getX(i)*1.1) ||
-      (name==='stall_table' && high>.91) || (name==='fountain' && c.getZ(i)>c.getX(i));
-    const full=panel || (name==='awning' && !side);
+      (name==='pot3' && c.getY(i)>c.getX(i)*1.1) ||
+      (name==='fountain' && c.getZ(i)>c.getX(i));
+    const full=tile===DOOR || tile===ROUTES || tile===CRATE || tile>=LEAF || (name==='awning' && !side);
     // Sub-rectangles keep thin rails and boards from stretching a full tile.
     const du=full || (name==='bench' && tile===WOOD) ? 1 : Math.min(1,w/(tile===WOOD ? 1.85 : 1.35));
     const dv=full ? 1 : Math.min(1,h/(tile===WOOD ? .57 : .98));
@@ -55,13 +59,27 @@ function unwrap(name,g,finish) {
       const t=(high-v(k))/(h||1);
       let row=b+dv*t;
       if(tile===WOOD) row=board ? .21*t : .25+.75*row;
-      uv.setXY(k,neutral?0:((tile%4)*256+16+224*(a+du*s))/1024,
-        neutral?1:1-((tile>>2)*256+16+224*row)/512);
-      const gain=255/185;
+      if(tile===FRUIT){
+        // Project the entire crown together so the oranges cross its edges.
+        const centre=Math.round((p.getX(k)+.75)*2)*.5-.75;
+        s=.5+(p.getX(k)-centre)/.38;
+        row=.5+p.getZ(k)/.56;
+      }else if(tile===LEAF || tile===BLOOM){
+        // A triangular patch from the dense leaf bed, scaled in metres.
+        const density=Math.min(tile===LEAF?2.6:5,1/Math.max(w,h));
+        s=.5+(u(k)-left-w*.5)*density;
+        if(i%2) s=1-s;
+        row=.5+(high-v(k)-h*.5)*density;
+      }
+      if(tile>=LEAF) uv.setXY(k,((tile-LEAF)*128+8+112*s)/1024,1-(520+112*row)/640);
+      else uv.setXY(k,neutral?0:((tile%4)*256+16+224*(a+du*s))/1024,
+        neutral?1:1-((tile>>2)*256+16+224*row)/640);
+      const gain=tile===LEAF||tile===BLOOM?1.9:255/185;
       c.setXYZ(k,c.getX(k)*gain,c.getY(k)*gain,c.getZ(k)*gain);
     }
     i=end;
   }
+  delete g.userData.inserts;
   g.setAttribute('uv',uv);
 }
 
@@ -73,7 +91,7 @@ export function finishFurniture(models) {
   ctx.fillStyle='#b9b9b9';ctx.fillRect(0,0,1,1);
   const map=new THREE.Texture(canvas);
   map.needsUpdate=true;
-  new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v1.webp'),image=>{
+  new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v2.webp'),image=>{
     map.image=image;map.needsUpdate=true;
   });
   const materials=new Map();
