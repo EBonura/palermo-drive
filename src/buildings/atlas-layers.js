@@ -6,6 +6,7 @@ import { shopfront, groundDetails, tools } from './shopfronts.js';
 import { heroLayers } from './hero-facades.js';
 import { uniLayers } from './uni-facades.js';
 import { coppi, seamRoof, terraceJoints } from './roof-layers.js';
+import { coastalPainters, beachFront } from './coastal-layers.js';
 import { industrialPainters } from './industrial-layers.js';
 import { retailLayers } from './out-ovest-layers.js';
 import { rng } from '../core/rng.js';
@@ -362,38 +363,14 @@ function store(type) {
   };
 }
 layer('g_shop_o',store('shop_o'));
-layer('g_door', (g, r) => {
-  plaster(g, r, '#e2dccd', { peel: 1 });
-  g.fillStyle = '#f4eedd'; g.fillRect(78, 54, 100, T - 54); ped(g, 78, 54, 100, 'tri');
-  g.fillStyle = '#3d2c22'; g.fillRect(90, 70, 76, T - 70);
-  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(96, 78, 28, 80); g.fillRect(132, 78, 28, 80); g.fillRect(96, 168, 28, 70); g.fillRect(132, 168, 28, 70);
-  g.fillStyle = '#c9a24a'; g.fillRect(124, 160, 8, 5); g.fillStyle = '#111'; g.fillRect(100, 62, 56, 6);
-  g.fillStyle = '#b9ae98'; g.fillRect(70, T - 12, 116, 12);
-  win(g, 20, 108, 36, 70, { fr: 4, sill: false }); g.strokeStyle = '#222'; g.lineWidth = 3; for (let x = 28; x < 56; x += 9) { g.beginPath(); g.moveTo(x, 108); g.lineTo(x, 178); g.stroke(); }
-  dado(g, 40, .35);
-});
-layer('g_door2', (g, r) => {
-  plaster(g, r, '#e0d9c8', { peel: 1 });
-  g.fillStyle = '#d4cab4'; g.fillRect(82, 70, 92, T - 70);
-  g.fillStyle = r() < .5 ? '#3f5a4a' : '#5a3b2a'; g.fillRect(90, 78, 76, T - 78);
-  g.fillStyle = 'rgba(0,0,0,.3)'; for (let y = 90; y < T - 20; y += 26) g.fillRect(96, y, 64, 3);
-  g.fillStyle = '#d8d0b8'; g.fillRect(150, 150, 6, 6);
-  g.fillStyle = '#efe9d3'; g.fillRect(100, 40, 56, 22); g.fillStyle = '#222'; g.fillRect(104, 46, 48, 10);
-  win(g, 190, 100, 40, 66, { sh: 'g', st: 'closed', fr: 4, sill: true });
-  dado(g, 50, .45);
-});
-// garage doors in four states (a group, GMAP g_garage): light metal, brown, green, and one rolled up on a dark box with a car in it
-const garageDoor = (col, up) => (g, r) => {
-  plaster(g, r, '#e0d9c8', { peel: 0 }); g.fillStyle = '#ebe4d2'; g.fillRect(16, 60, 224, T - 60);
-  if (up) { g.fillStyle = '#17120e'; g.fillRect(26, 70, 204, 186); g.fillStyle = 'rgba(220,190,120,.35)'; g.fillRect(150, 120, 70, 136); g.fillStyle = '#6a6c70'; g.fillRect(46, 190, 100, 50); g.fillStyle = '#4a4c52'; g.fillRect(64, 164, 62, 30); g.fillStyle = 'rgba(190,210,230,.3)'; g.fillRect(70, 170, 50, 18); rollShutter(g, r, 26, 70, 204, 22, col); }
-  else rollShutter(g, r, 26, 70, 204, 186, col);
-  g.fillStyle = '#2a2a2a'; g.fillRect(26, 62, 204, 8);
-  dado(g, 30, .35);
-};
-const GARS = [garageDoor('#a6a8a2'), garageDoor('#6a5a4a'), garageDoor('#50705a'), garageDoor('#7a7b76', 1)];
+const coastal = coastalPainters({ plaster, owin, oleaf, dado, pwLaundry, acUnit, ashlar, glazing, rollShutter });
+layer('g_door', (g, r) => coastal.entry(g, r, 0));
+layer('g_door2', (g, r) => coastal.entry(g, r, 1));
+const GARS = [coastal.garage('#a6a8a2'), coastal.garage('#6a5a4a'), coastal.garage('#50705a'), coastal.garage('#7a7b76', true)];
 layer('g_win', (g, r) => {
   plaster(g, r, '#dfd8c6', { peel: 1 });
-  win(g, 84, 92, 88, 96, { sh: r() < .5 ? 'g' : 'b', st: 'half', fr: 8 });
+  owin(g, r, 84, 92, 88, 96, { sh: 'g', st: 'half', fr: 8, sill: 1, hood: 1 });
+  drainpipe(g, 50, 256);
   g.strokeStyle = '#1e1e22'; g.lineWidth = 3.5; for (let x = 92; x < 170; x += 14) { g.beginPath(); g.moveTo(x, 92); g.lineTo(x, 188); g.stroke(); }
   g.beginPath(); g.moveTo(84, 140); g.lineTo(172, 140); g.stroke();
   dado(g, 70, .45);
@@ -496,25 +473,7 @@ layer('n19_nob', (g, r) => {
 });
 
 // ---- plain residential
-layer('res_a', (g, r) => { plaster(g, r, '#e7e0d0', { peel: 1 }); win(g, 98, 56, 60, 112, { sh: 'g', st: 'closed', fr: 4, frc: '#d9d0bc' }); streak(g, 110, 190, 50, 10); });
-layer('res_b', (g, r) => { plaster(g, r, '#e7e0d0', { peel: 1 }); win(g, 98, 56, 60, 112, { sh: 'b', st: 'open', fr: 4, frc: '#d9d0bc' }); streak(g, 150, 190, 60, 10); });
-layer('res_c', (g, r) => { // laundry
-  plaster(g, r, '#e5dfcf', { peel: 1 }); win(g, 98, 70, 60, 112, { sh: 'g', st: 'open', fr: 4, frc: '#d9d0bc' });
-  g.strokeStyle = '#555'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(8, 30); g.lineTo(248, 38); g.stroke();
-  const cl = ['#e8e8e0', '#c8423a', '#3a64a8', '#e8c43a', '#f2f2f2', '#6aa05a'];
-  for (let i = 0; i < 6; i++) { g.fillStyle = cl[(r() * cl.length) | 0]; g.fillRect(18 + i * 38, 32 + i * 1.3, 18 + r() * 10, 26 + r() * 20); }
-});
-layer('res_d', (g, r) => { // roller blind + AC unit
-  plaster(g, r, '#e7e0d0', { peel: 1 }); win(g, 98, 60, 60, 106, { fr: 4, frc: '#d9d0bc' });
-  g.fillStyle = '#d4d0c4'; g.fillRect(94, 56, 68, 64); g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 60; y < 118; y += 5) g.fillRect(94, y, 68, 2);
-  g.fillStyle = '#eceae4'; g.fillRect(176, 150, 46, 26); g.fillStyle = '#777'; g.fillRect(180, 160, 38, 3); g.fillRect(180, 166, 38, 3);
-});
-layer('res_e', (g, r) => { // painted balcony
-  plaster(g, r, '#e7e0d0', { peel: 1 }); win(g, 94, 40, 68, 150, { sh: 'g', st: 'open', fr: 5, frc: '#d9d0bc', sill: false });
-  g.fillStyle = '#cfc6b2'; g.fillRect(52, 186, 152, 12); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(52, 198, 152, 5);
-  g.fillStyle = '#26262c'; g.fillRect(56, 146, 144, 4); for (let x = 60; x < 200; x += 10) g.fillRect(x, 146, 3, 40);
-  g.fillStyle = '#4f7a3a'; g.beginPath(); g.arc(78, 138, 12, 0, 6.3); g.arc(176, 134, 10, 0, 6.3); g.fill();
-});
+for (const [i, letter] of [...'abcde'].entries()) layer('res_' + letter, (g, r) => coastal.upper(g, r, i));
 
 // ---- church / civic stone
 // Church walls, drawn the way a Palermo church wall reads from the street: dressed limestone in fine courses, a pilaster at each bay edge (half a pier on each side of the tile, so two bays meet in one),
@@ -717,50 +676,10 @@ layer('rail_l', (g) => { // Liberty ironwork: whiplash curves and lyre scrolls
 });
 
 // ---- Liberty (stile floreale): ornate stucco frames, whiplash lintels, polychrome bands, wooden doors
-function libFrame(g, x, y, w, h, c = '#f4eedc') { // window with a segmental floral hood
-  g.fillStyle = c; g.beginPath(); g.moveTo(x - 12, y + h + 6); g.lineTo(x - 12, y - 2); g.quadraticCurveTo(x + w / 2, y - 40, x + w + 12, y - 2); g.lineTo(x + w + 12, y + h + 6); g.fill();
-  g.fillStyle = 'rgba(60,45,30,.3)'; g.beginPath(); g.moveTo(x - 4, y + h); g.lineTo(x - 4, y + 2); g.quadraticCurveTo(x + w / 2, y - 24, x + w + 4, y + 2); g.lineTo(x + w + 4, y + h); g.fill();
-  g.fillStyle = '#f9f4e6'; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(x + w * (0.1 + 0.2 * i), y - 12 + Math.sin(i / 4 * 3.14) * -8, 4, 0, 6.3); g.fill(); }
-}
-layer('lib_up_a', (g, r) => {
-  plaster(g, r, '#e8dfca', { peel: 0 });
-  g.fillStyle = '#f3ecd8'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T); g.fillStyle = 'rgba(60,45,30,.25)'; g.fillRect(14, 0, 3, T); g.fillRect(T - 17, 0, 3, T);
-  libFrame(g, 88, 70, 80, 130);
-  win(g, 88, 70, 80, 130, { sh: 'g', st: 'open', fr: 5, frc: '#f3ecd8', sill: false });
-  g.fillStyle = '#c9a24a'; g.fillRect(0, 12, T, 6); g.fillStyle = '#4f7a6a'; for (let x = 4; x < T; x += 22) { g.beginPath(); g.arc(x + 8, 30, 6, 0, 6.3); g.fill(); } // majolica frieze
-  g.fillStyle = '#f1eadb'; g.fillRect(0, T - 14, T, 14); streak(g, 98, 205, 40, 9); streak(g, 160, 205, 40, 8);
-});
-layer('lib_up_b', (g, r) => { // twin arched windows on a slender column (bifora)
-  plaster(g, r, '#e8dfca', { peel: 1 });
-  g.fillStyle = '#f3ecd8'; g.fillRect(0, 0, 12, T); g.fillRect(T - 12, 0, 12, T);
-  for (const x of [66, 146]) {
-    g.fillStyle = '#f5efde'; g.beginPath(); g.moveTo(x - 8, 210); g.lineTo(x - 8, 100); g.arc(x + 22, 100, 30, Math.PI, 0); g.lineTo(x + 52, 210); g.fill();
-    g.fillStyle = '#26303a'; g.beginPath(); g.moveTo(x, 210); g.lineTo(x, 102); g.arc(x + 22, 102, 22, Math.PI, 0); g.lineTo(x + 44, 210); g.fill();
-    g.fillStyle = '#e6dfcf'; g.fillRect(x + 20, 102, 3, 108);
-  }
-  g.fillStyle = '#d8cfb8'; g.fillRect(122, 96, 8, 120); g.fillStyle = '#f2ebd8'; g.fillRect(118, 90, 16, 8);
-  g.fillStyle = '#4f7a6a'; for (let x = 4; x < T; x += 22) { g.beginPath(); g.arc(x + 8, 30, 5, 0, 6.3); g.fill(); }
-  band(g, T - 9, 6, '#f2ecdd'); streak(g, 76, 210, 40, 9);
-});
-layer('lib_nob', (g, r) => { // piano nobile: tall window under a carved hood, garland
-  plaster(g, r, '#e8dfca', { peel: 0 });
-  g.fillStyle = '#f3ecd8'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T);
-  libFrame(g, 78, 66, 100, 168, '#f6f0df');
-  win(g, 78, 66, 100, 168, { sh: 'g', st: 'open', fr: 6, frc: '#f6f0df', sill: false });
-  g.strokeStyle = '#6f8a5a'; g.lineWidth = 4; g.beginPath(); g.moveTo(40, 24); g.quadraticCurveTo(128, 60, 216, 24); g.stroke();
-  g.fillStyle = '#c9a24a'; g.fillRect(0, 6, T, 5);
-  band(g, T - 8, 5, '#f1ead8'); streak(g, 90, 236, 20, 9);
-});
-layer('g_lib', (g, r) => { // rusticated base, arched window with iron grille, carved doorway
-  ashlar(g, r, 0, 0, T, T, '#e2dac6', 34, 68, .3);
-  g.fillStyle = '#d7ceb6'; g.beginPath(); g.moveTo(40, T); g.lineTo(40, 112); g.arc(128, 112, 88, Math.PI, 0); g.lineTo(216, T); g.fill();
-  g.fillStyle = '#4a3322'; g.beginPath(); g.moveTo(54, T); g.lineTo(54, 116); g.arc(128, 116, 74, Math.PI, 0); g.lineTo(202, T); g.fill();
-  g.fillStyle = '#8a7a5a'; g.beginPath(); g.arc(128, 100, 54, Math.PI, 0); g.lineTo(182, 118); g.lineTo(74, 118); g.fill();
-  g.fillStyle = '#1d242a'; g.beginPath(); g.arc(128, 104, 46, Math.PI, 0); g.lineTo(174, 118); g.lineTo(82, 118); g.fill();
-  g.strokeStyle = '#c9a24a'; g.lineWidth = 3; for (let x = 92; x < 170; x += 14) { g.beginPath(); g.moveTo(x, 118); g.lineTo(x, 66); g.stroke(); }
-  g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(126, 130, 4, T - 130);
-  g.fillStyle = '#b9ae98'; g.fillRect(34, T - 10, 188, 10); dado(g, 40, .35);
-});
+layer('lib_up_a', (g, r) => coastal.liberty(g, r, 'single'));
+layer('lib_up_b', (g, r) => coastal.liberty(g, r, 'pair'));
+layer('lib_nob', (g, r) => coastal.liberty(g, r, 'noble'));
+layer('g_lib', (g, r) => coastal.liberty(g, r, 'door'));
 
 // ---- post-war blocks, 1950s to 1980s (sacco di Palermo): a concrete frame with render panels, a French window and a deep balcony in the living-room bay, plain windows in the others, tapparelle in every state.
 // Variants are gathered in groups (PWD balcony-door bays, PWW plain bays, PWBD and PWBW the same on exposed brick, PWG shop fronts); the shader picks one per bay and floor. Balconies are geometry (buildings.js, pwBalc).
@@ -953,29 +872,9 @@ layer('zen_stair', estate.stairs);
 layer('zen_g', estate.ground);
 const ZENUP = estate.upper;
 // ---- fishermen's houses and summer houses: whitewash, painted wood doors, pastel shutters
-function fisBase(g, r, base = '#ece6d6') { plaster(g, r, base, { peel: r() < .5 ? 1 : 0 }); g.fillStyle = 'rgba(60,70,90,.14)'; g.fillRect(0, T - 46, T, 46); }
-layer('fis_door', (g, r) => {
-  fisBase(g, r);
-  const dc = ['#2f5f8a', '#3f7a5a', '#8a5a3a', '#b0442e'][(r() * 4) | 0];
-  g.fillStyle = '#f6f2e6'; g.fillRect(84, 78, 88, T - 78); g.fillStyle = dc; g.fillRect(92, 86, 72, T - 86);
-  g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(98, 94, 26, 60); g.fillRect(132, 94, 26, 60); g.fillRect(98, 164, 26, 60); g.fillRect(132, 164, 26, 60);
-  g.fillStyle = '#c9a24a'; g.fillRect(124, 160, 8, 6);
-  win(g, 192, 108, 38, 56, { sh: 'l', st: 'closed', fr: 3, sill: true });
-  g.fillStyle = '#c8c0a8'; g.fillRect(80, T - 8, 96, 8);
-});
-layer('fis_win', (g, r) => {
-  fisBase(g, r);
-  win(g, 38, 92, 56, 90, { sh: 'l', st: 'open', fr: 5, frc: '#f8f4ea' });
-  win(g, 150, 92, 56, 90, { sh: r() < .5 ? 'l' : 'g', st: 'half', fr: 5, frc: '#f8f4ea' });
-  g.strokeStyle = '#666'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(10, 40); g.lineTo(246, 48); g.stroke();
-  const cl = ['#e8e8e0', '#c8423a', '#3a64a8', '#e8c43a', '#f2f2f2']; for (let i = 0; i < 5; i++) { g.fillStyle = cl[(r() * cl.length) | 0]; g.fillRect(24 + i * 44, 42 + i, 16 + r() * 8, 22 + r() * 16); }
-});
-layer('fis_a', (g, r) => { // upper floor: shutters, small iron balcony painted on
-  fisBase(g, r, '#eee8d8');
-  win(g, 94, 60, 68, 126, { sh: r() < .5 ? 'l' : 'p', st: 'half', fr: 5, frc: '#f8f4ea', sill: false });
-  g.fillStyle = '#d8d0bc'; g.fillRect(60, 190, 136, 10); g.fillStyle = '#26262c'; g.fillRect(64, 152, 128, 4); for (let x = 68; x < 190; x += 10) g.fillRect(x, 152, 3, 38);
-  g.fillStyle = '#c0392b'; g.beginPath(); g.arc(84, 146, 8, 0, 6.3); g.arc(170, 143, 7, 0, 6.3); g.fill();
-});
+layer('fis_door', (g, r) => coastal.entry(g, r, 2));
+layer('fis_win', (g, r) => coastal.upper(g, r, 0, true));
+layer('fis_a', (g, r) => coastal.upper(g, r, 4, true));
 
 // ---- industrial sheds, silos
 const workshops = industrialPainters({ concrete, softNoise, streak, dado, rollShutter });
@@ -1015,23 +914,17 @@ layer('rubble', (g, r) => {
 });
 
 // ---- beach clubs and summer cabins (Mondello lido)
-layer('bch_a', (g, r) => { // white wooden cabin, teal trim, louvred door
-  g.fillStyle = '#f0ede4'; g.fillRect(0, 0, T, T); for (let x = 0; x < T; x += 22) { g.fillStyle = 'rgba(60,70,80,.1)'; g.fillRect(x, 0, 2, T); }
-  softNoise(g, r, 6, '255,255,250', .2); softNoise(g, r, 8, '60,70,80', .15);
-  g.fillStyle = '#2f8f9a'; g.fillRect(0, 0, T, 16); g.fillRect(0, T - 18, T, 18);
-  g.fillStyle = '#2f8f9a'; g.fillRect(84, 52, 88, T - 70); g.fillStyle = '#f4f2ea'; g.fillRect(92, 60, 72, T - 86);
-  g.fillStyle = 'rgba(47,143,154,.55)'; for (let y = 66; y < T - 30; y += 10) g.fillRect(96, y, 64, 4);
-});
-layer('bch_b', (g, r) => { // cabana front: striped awning over an open counter
-  g.fillStyle = '#ece8dc'; g.fillRect(0, 0, T, T); softNoise(g, r, 6, '255,255,250', .2);
-  const c1 = r() < .5 ? '#2f6f9a' : '#d8741f';
-  for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#f6f4ec' : c1; g.fillRect(i * 21.4, 20, 21.5, 52); g.beginPath(); g.arc(i * 21.4 + 10.7, 72, 10.7, 0, Math.PI); g.fill(); }
-  g.fillStyle = '#2a2622'; g.fillRect(22, 92, 212, 120); g.fillStyle = 'rgba(230,200,140,.35)'; g.fillRect(30, 100, 196, 36);
-  g.fillStyle = '#d9d0bc'; g.fillRect(14, 212, 228, 14); g.fillStyle = '#2f8f9a'; g.fillRect(0, T - 18, T, 18);
-});
+layer('bch_a', (g, r) => beachFront(g, r, false));
+layer('bch_b', (g, r) => beachFront(g, r, true));
 layer('deck', (g, r) => { // timber deck roofs and terraces
   g.fillStyle = '#a58a66'; g.fillRect(0, 0, T, T);
-  for (let y = 0; y < T; y += 21) { g.fillStyle = 'rgba(40,28,16,.5)'; g.fillRect(0, y, T, 2); }
+  const { box, oval, ramp } = tools(g);
+  for (let y = 0; y < T; y += 16) {
+    const x = 20 + Math.floor(r() * 215);
+    ramp(0, y, T, 16, '#c7aa81', '#95764e'); box(0, y, T, 2, '#664e37');
+    box(x, y, 2, 16, '#423321');
+    for (const sx of [x - 4, x + 6]) oval(sx, y + 8, 1.5, 1.5, '#624a35');
+  }
   for (let i = 0; i < 400; i++) { g.fillStyle = r() < .5 ? 'rgba(255,240,210,.12)' : 'rgba(40,28,16,.14)'; g.fillRect(r() * T, r() * T, 8 + r() * 30, 1.5); }
   softNoise(g, r, 6, '255,245,220', .2); softNoise(g, r, 8, '50,34,20', .22);
 });
@@ -1610,3 +1503,10 @@ for (let i = 0; i < 4; i++) fitting('vetrina_'+i, (g,r) => {
   g.lineTo(150,0); g.lineTo(224,0); g.lineTo(0,222); g.fill();
   rect(0,225,256,7,metal);
 });
+
+// A fishing village changes from iron balcony to shuttered room within
+// the same house. Keep ground-level windows and specified walls explicit.
+LID.fis_up = 200 + GROUPS.length;
+GROUP_SPAN.push([LID.fis_win, 2]);
+GROUPS.push('fis_up');
+UPGRP.fis_win = UPGRP.fis_a = 'fis_up';

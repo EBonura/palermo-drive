@@ -26,7 +26,7 @@ import { IND_ROOF, indRoof } from './ind-roofs.js';   // saw-tooth and vaulted r
 import { ROOF_RC, ROOF_FLAT, ROOF_RIB } from '../city/roof-fix-aerial.js';   // roofs read off the aerial
 import { roofWant, OLDZ } from '../city/roof-want.js';   // the roof decision, shared with the low ring and the far city
 import { indPitch, indAt } from '../city/ind-zones.js';   // which sheds get a pitched metal roof (red on the aerial, or mapped as gabled)
-import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/buildings/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
+import { ROOFS, fitRing, ringSlopes, hipSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/buildings/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
 import * as workPool from '../workers/work-pool.js';
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/streetlife/pub-fronts.js) doors: see pubSign below
 
@@ -356,6 +356,7 @@ const STYLES = {
 };
 // The old town: which zones, the palette of its plaster (real albedo before the 1.3 of the build; terracotta, salmon, ochre, cream, grey), and its ground floors by kind of street.
 const CORE_Z = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg']), TILE_KEYS = new Set(['bar', 'n19', 'res', 'low', 'lib', 'fish']);
+const COASTAL_Z = new Set(['sferra', 'arenella', 'acquasanta', 'tn', 'mondello', 'valdesi', 'marine', 'isola', 'capaci']);
 const VILLA_Z = { mondello: 0.6, valdesi: 0.55, sferra: 0.45, arenella: 0.45, acquasanta: 0.45, favorita: 0.55, uditore: 0.35, rigano: 0.35, periph: 0.3, vsr: 0.3, medaglie: 0.3, cepsga: 0.3, rural: 0.4, monreale: 0.5, isola: 0.4, capaci: 0.4, bellolampo: 0.35, marine: 0.3 };   // [rooftops] share of small houses with a tiled roof, by zone   // [rooftops] the historic core, and the styles that are tiled there
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
 const OLD_PAL = ['#ae6a52', '#b87258', '#a46048', '#cb9a86', '#c48c7a', '#c9a064', '#d0aa70', '#bf9158', '#d6bf84', '#dcc896', '#d2b672', '#dcd1ba', '#d6cbb4', '#bcb09c', '#aea492', '#d0a99c', '#a2745a', '#b5b8a4', '#e4dfd2', '#c29c70', '#8f8474', '#9a8c7c'].map(C);
@@ -1258,13 +1259,15 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (!pitched && parH > 0 && kind !== 'party' && len >= 1.5) {
         const t = 0.25, ext = len > 1 ? t : 0, sA = E.reflexA ? 0 : ext, sB = E.reflexB ? 0 : ext;
         if (hs) { for (const h of hs.h) { col = h.col; strip(bt(h.i0), bt(h.i1), yTop, yTop, yTop + parH, yTop + parH, 0, parH / 4, L.blank, 0.9, 1, bt(h.i0) * len / 4, bt(h.i1) * len / 4); } col = B.col; }
+        // Crop out the transparent handrail at the top of the parapet tile.
+        else if (B.seaside) strip(0, 1, yTop, yTop, yTop + parH, yTop + parH, .04, .88, L.rail_s, .9, 1, 0, len / 2);
         else strip(0, 1, yTop, yTop, yTop + parH, yTop + parH, 0, parH / 4, L.blank, 0.9, 1, 0, len / 4);
         const x0 = ax - ux * sA, z0 = az - uz * sA, x1 = bx + ux * sB, z1 = bz + uz * sB, ix0 = x0 - nx * t, iz0 = z0 - nz * t, ix1 = x1 - nx * t, iz1 = z1 - nz * t;
         if (BASE) gbuf.panel(ix0, iz0, ix1, iz1, yTop, yTop + parH, len / 4, parH / 4, .85, 1, -nx, -nz, L.blank, col);
         if (BASE) gbuf.q([x0, yTop + parH, z0, 0, 0, 1], [x1, yTop + parH, z1, 1, 0, 1], [ix1, yTop + parH, iz1, 1, .2, 1], [ix0, yTop + parH, iz0, 0, .2, 1], 0, 1, 0, L.blank, B.stone);
         if (DET && B.roofRail && kind !== 'court') {   // [rooftops] a railing on the parapet: the post-war terraces are used (washing, chairs), so the low parapet carries a rail
           const rl0 = B.roofRail, rl = L[rl0], rc = rl0 === 'rail_s' ? B.slab : white, rb = yTop + parH, rt = rb + 0.75, xm0 = x0 - nx * t / 2, zm0 = z0 - nz * t / 2, xm1 = x1 - nx * t / 2, zm1 = z1 - nz * t / 2, wu = len / 1.6;
-          dc.r.panel(xm0, zm0, xm1, zm1, rb, rt, wu, 0.75, 1, 1, nx, nz, rl, rc);
+          dc.r.panel(xm0, zm0, xm1, zm1, rb, rt, wu, 1, 1, 1, nx, nz, rl, rc);   // include the top rail on a shorter terrace panel
         }
       }
     }
@@ -1335,7 +1338,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
       } catch (e) { /* skip broken ring */ }
       if (BASE && B.ir && stack === undefined && !nHole) indRoof(gbuf, THREE, outerPts, yTop, B.ir, B.terrLay, B.roofCol);
-      if (!S.ruin && !S.silo) { if (ROOFS && !S.ind && !B.school) { if (DET) TER.terrace(dbuf, dc.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, pw: !!S.pwf || S.pal === 'pw' }); } else roofProps(dbuf, outerPts, hp, yTop, area, r); }   // (roofProps always runs: it draws from the building's random stream, and what the later parts of the building take from it must not depend on the level)
+      if (!S.ruin && !S.silo) { if (ROOFS && !S.ind && !B.school) { if (DET) TER.terrace(dbuf, dc.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, seaside: B.seaside, pw: !!S.pwf || S.pal === 'pw' }); } else roofProps(dbuf, outerPts, hp, yTop, area, r); }   // (roofProps always runs: it draws from the building's random stream, and what the later parts of the building take from it must not depend on the level)
     } else if (hipRing) {
       const lay = B.pitchLay ?? LID.tiles;
       if (BASE) try {   // the flat roof at the eave, under the slopes: covers the few decimetres where the straightened outline parts from the walls
@@ -1355,16 +1358,9 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         if (DET && ia > 60 && flat) TER.terrace(dbuf, dc.r, io, ih, yTop + allP[0][2] * pc, ia, io[0][0] * 131.7 + io[0][1] * 71.3, { col: B.col });
       } catch (e) { /* skip broken ring */ }
     } else if (BASE) {
-      const { ua, ub, vm } = ridge, lay = B.pitchLay ?? (B.greyRoof ? LID.tiles_grey : LID.tiles), k = B.roofK;
-      const RP = p => { const u = p[0] * ax + p[1] * az, uc = Math.min(ub, Math.max(ua, u)); return [uc * ax - vm * az, uc * az + vm * ax, uc]; };
-      const Eave = p => { const u = p[0] * ax + p[1] * az, v = -p[0] * az + p[1] * ax, uc = Math.min(ub, Math.max(ua, u)); return [p[0], yTop, p[1], u / 3, Math.abs(v - vm) * 1.15 / 3, k]; };   // the texture is laid on the plan (along the ridge, across it), so a hip end is not stretched into streaks
-      const Rid = (p, q) => [q[0], roofY, q[1], q[2] / 3, 0, k];
-      const N = outerPts.length;
-      for (let i = 0; i < N; i++) {
-        const a = outerPts[i], b = outerPts[(i + 1) % N], ra = RP(a), rb = RP(b);
-        gbuf.tUp(Eave(a), Eave(b), Rid(b, rb), lay, B.roofColP || B.roofCol);
-        if (Math.hypot(ra[0] - rb[0], ra[1] - rb[1]) > 0.05) gbuf.tUp(Eave(a), Rid(b, rb), Rid(a, ra), lay, B.roofColP || B.roofCol);
-      }
+      const lay = B.pitchLay ?? (B.greyRoof ? LID.tiles_grey : LID.tiles);
+      // For a survey height the ridge sits above the measured eave.
+      hipSlopes(gbuf, outerPts, ridge, ax, az, yTop, rise, lay, B.roofColP || B.roofCol, B.roofK);
     }
     return yTop;
   }
@@ -1453,6 +1449,12 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         sub: !!Z.sub, estate: Z.estate || 0, sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
+      if (!spec && !OV && !old && !b.split && area < 600 && H0 < 16 &&
+          (key === 'fish' || key === 'lib' || key === 'res' || key === 'low') && COASTAL_Z.has(zone)) {
+        B.seaside = true;
+        // Vary the width of the projecting courses without adding another strip.
+        if (S.corn) B.corn = S.corn * (.77 + .43 * hh(cx * .9, cz * 1.3));
+      }
       if (OV && OV.gl) B.gl = OV.gl;
       if (IND_ROOF[b.id]) B.ir = IND_ROOF[b.id]; else if (ROOF_RIB[b.id]) B.ir = ROOF_RIB[b.id];
       if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
@@ -1486,6 +1488,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       // [rooftops] who gets the coppi ring roof: the palazzi and houses of the historic core (most of them), of the 19th c. town round it (about half), and the hill borgate
       if (ROOFS && !S.church && !S.ind && !S.ruin && !(Z.beach && !ROOF_RC[b.id]) && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && TILE_KEYS.has(key)) B.tileP = tiledSplit ? 1.01 : CORE_Z.has(zone) ? 0.86 : OLDZ.has(zone) ? 0.45 : Z.town ? 0.6 : key === 'lib' ? 0.7 : key === 'fish' ? 0.3 : (key === 'low' || key === 'res') && area < 600 ? (VILLA_Z[zone] || 0) : 0;   // outside the town: Liberty villini, and the villas of the seaside and the hills (the rest of the periferie keeps its flat terraces)
       if (ROOFS && !spec && (!B.old || B.town) && !S.church && (!S.ind || ROOF_RC[b.id]) && !S.ruin && !(Z.beach && !ROOF_RC[b.id]) && !OLDZ.has(zone) && (Math.hypot(cx, cz) > 2000 || ROOF_RC[b.id])) { const w = ROOF_FLAT.has(b.id) ? -1 : roofWant(b, area, H0); if (w) { B.rcRoof = w; B.tileP = w > 0 ? 1.01 : 0; if (S.ind) B.rcForce = true; } }   // [roof shapes] outside the old centre the roof follows the orthophoto colour and the baked roof:shape, not chance
+      if (ROOFS && B.seaside && !B.school && hh(cx * .31, cz * .7) < .24)
+        B.roofRail = key === 'lib' ? 'rail_l' : key === 'fish' ? 'rail_m' : 'rail_x';
       if (ROOFS && !B.old && (S.pwf || key === 'pal' || key === 'blk' || key === 'pw') && hh(cx * 0.61 + 3.7, cz * 0.43 + 9.1) < 0.45) B.roofRail = B.pr ? B.pr[0] : S.rail;   // [rooftops] a rail on top of the parapet
       if (ROOFS && (B.old || B.tileP) && !S.ind && !S.ruin && !(Z.beach && !ROOF_RC[b.id])) { B.pitchLay = LID.tiles; B.roofColP = coppiTint(THREE, hh(cx * 0.83 + 1.9, cz * 0.47 + 7.7), hh(cx * 0.29, cz * 1.13)); }   // [rooftops] old-town roofs are coppi: terracotta, whatever grey the 2012-13 orthophoto gives them
       let stackY;

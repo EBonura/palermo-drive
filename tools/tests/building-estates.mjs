@@ -17,7 +17,7 @@ for (let n = 1; n <= 256; n++) {
 }
 assert.equal(T, 256);
 assert.ok(GROUP_SPAN.length <= 64);
-const variants = { g_sub: 8, zen_up: 7, pwd: 10, pww: 10, pwbd: 2, pwbw: 2 };
+const variants = { g_gars: 4, g_sub: 8, zen_up: 7, pwd: 10, pww: 10, pwbd: 2, pwbw: 2 };
 for (const [name, length] of Object.entries(variants)) {
   const [start, size] = GROUP_SPAN[LID[name] - 200];
   assert.equal(size, length);
@@ -36,7 +36,7 @@ try {
   const checks = await page.evaluate(() => {
     const { LAYERS, T, paintLayer, releaseLayerCanvases } = atlas;
     const ids = LAYERS.flatMap(({ name }, i) =>
-      /^(zen_|pw[bwd]|rail_[cgsmrx]|g_sub_|g_pilot|g_lobby|terrace|tiles|roof_metal|silo|ind_|ret_|cop_)/.test(name) ? [i] : []);
+      /^(fis_|lib_|g_lib|g_gars_|g_win|g_door2?$|res_[abcde]$|deck|bch_|zen_|pw[bwd]|rail_[cgsmrx]|g_sub_|g_pilot|g_lobby|terrace|tiles|roof_metal|silo|ind_|ret_|cop_)/.test(name) ? [i] : []);
     function pass(order) {
       const c = document.createElement('canvas'); c.width = c.height = T;
       const g = c.getContext('2d', { willReadFrequently: true }), results = {};
@@ -60,7 +60,7 @@ try {
     if (name.startsWith('rail_')) assert.ok(holes > 0 && holes < T * T, name);
     else assert.equal(holes, 0, name);
   }
-  console.log(Object.keys(checks[0]).length + ' estate, retail and roof layers passed reverse-order redraw and alpha checks');
+  console.log(Object.keys(checks[0]).length + ' residential, retail, coastal and roof layers passed reverse-order redraw and alpha checks');
 } finally {
   await browser.close();
 }

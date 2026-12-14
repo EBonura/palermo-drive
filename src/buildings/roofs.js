@@ -94,6 +94,35 @@ export function fitRing(rings, dMax) {
   return null;
 }
 
+// Small convex roofs have a ridge, sometimes just one point. Project the
+// courses into the plane of each face. In ridge coordinates both corners
+// at a short end can have the same UV, smearing a whole hip into a stripe.
+// Local UVs also avoid losing detail to distant world coordinates.
+export function hipSlopes(gb, points, ridge, ax, az, y, rise, lay, col, k) {
+  const { ua, ub, vm } = ridge;
+  const peak = p => {
+    const u = Math.min(ub, Math.max(ua, p[0] * ax + p[1] * az));
+    return [u * ax - vm * az, u * az + vm * ax];
+  };
+  const n = points.length;
+  let A = peak(points[0]);
+  for (let i = 0; i < n; i++) {
+    const a = points[i], b = points[(i + 1) % n], B = peak(b);
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+    if (len < .001) { A = B; continue; }
+    const ux = dx / len, uz = dz / len;
+    const top = q => {
+      const x = q[0] - a[0], z = q[1] - a[1];
+      return [q[0], y + rise, q[1], (x * ux + z * uz) / 3,
+        Math.hypot(rise, z * ux - x * uz) * 1.15 / 3, k];
+    };
+    const e = [a[0], y, a[1], 0, 0, k * .92], high = top(B);
+    gb.tUp(e, [b[0], y, b[1], len / 3, 0, k * .92], high, lay, col);
+    if (Math.hypot(A[0] - B[0], A[1] - B[1]) > .05) gb.tUp(e, high, top(A), lay, col);
+    A = B;
+  }
+}
+
 // The slopes: one quad per wall from the eave (y0) to the set-back line (y1). Texture laid along the wall and up the slope (3 m a tile, as the hipped roofs).
 export function ringSlopes(gb, rings, inner, y0, pitch, lay, col, k = 1, eave = 0.35, fascia = null) {   // each set-back vertex stands pitch * its set-back above the eave (inner[r][i][2])
   // the eave: the coppi run on past the wall by `eave` metres (the same plane, so lower), ending in a thin fascia (the gutter board)
@@ -348,15 +377,17 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
         taken.push([p[0], p[1], Math.max(w, d) / 2]); ROOF_COUNT.sheds++;
       }
     }
-    // a pergola: four posts and a roof of vine leaves (the kit's leaf picture, laid flat in the cutout buffer), over a corner of the terrace
+    // A pergola in the corner. Alternate vines with slatted timber shades along the coast.
     if (rb && KIT_LEAF && R() < (o.pw ? 0.08 : 0.2)) {
       const w = 2.4 + R() * 1.6, d = 2.2 + R() * 1.2, p = spot(Math.max(w, d) / 2 + 0.2);
       if (p) {
-        const ca = Math.cos(ang), sa = Math.sin(ang), c = (u, v) => [p[0] + ca * u - sa * v, p[1] + sa * u + ca * v], yt = y + 2.25, [l0, m0, l1, m1] = KIT_LEAF;
+        const ca = Math.cos(ang), sa = Math.sin(ang), c = (u, v) => [p[0] + ca * u - sa * v, p[1] + sa * u + ca * v];
+        const timber = o.seaside && w > 3, yt = y + 2.25, layer = timber ? LID.deck : LID.kit;
+        const [l0, m0, l1, m1] = timber ? [0, 0, w / 2.5, d / 2.5] : KIT_LEAF;
         const Q = [c(-w / 2, -d / 2), c(w / 2, -d / 2), c(w / 2, d / 2), c(-w / 2, d / 2)];
-        for (const q of Q) bar(gb, q[0], q[1], y, yt, 0.09, POLE);
-        rb.q([Q[0][0], yt, Q[0][1], l0, m0, 1], [Q[1][0], yt, Q[1][1], l1, m0, 1], [Q[2][0], yt, Q[2][1], l1, m1, 1], [Q[3][0], yt, Q[3][1], l0, m1, 1], 0, 1, 0, LID.kit, WHITE);
-        rb.q([Q[0][0], yt - 0.02, Q[0][1], l0, m0, .7], [Q[1][0], yt - 0.02, Q[1][1], l1, m0, .7], [Q[2][0], yt - 0.02, Q[2][1], l1, m1, .7], [Q[3][0], yt - 0.02, Q[3][1], l0, m1, .7], 0, -1, 0, LID.kit, WHITE);   // seen from below too
+        for (const q of Q) bar(gb, q[0], q[1], y, yt, 0.09, timber ? DOOR[0] : POLE);
+        rb.q([Q[0][0], yt, Q[0][1], l0, m0, 1], [Q[1][0], yt, Q[1][1], l1, m0, 1], [Q[2][0], yt, Q[2][1], l1, m1, 1], [Q[3][0], yt, Q[3][1], l0, m1, 1], 0, 1, 0, layer, WHITE);
+        rb.q([Q[0][0], yt - 0.02, Q[0][1], l0, m0, .7], [Q[1][0], yt - 0.02, Q[1][1], l1, m0, .7], [Q[2][0], yt - 0.02, Q[2][1], l1, m1, .7], [Q[3][0], yt - 0.02, Q[3][1], l0, m1, .7], 0, -1, 0, layer, WHITE);   // seen from below too
         taken.push([p[0], p[1], Math.max(w, d) / 2]);
       }
     }

@@ -247,7 +247,7 @@ export function groundDetails(g,r,name){
   if(shutter){
     const x=name.startsWith('g_gars')?44:31;
     for(let i=0;i<95;i++)box(x+r()*158,88+r()*122,r()*16,1,r()<.5?'#e4c6914a':'#23170e55');
-    for(let i=0;i<3;i++){
+    if(!name.startsWith('g_gars')) for(let i=0;i<3;i++){
       const u=x+14+r()*82,v=119+r()*25;
       frame(u,v,23,34,i===1?'#982c24':'#e2d6ae');
       text(i===1?'LIVE':'FESTA',u+11,v+7,6,20,ink);
