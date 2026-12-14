@@ -499,7 +499,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   // The JavaScript copy of the geometry. Tile terrain, streets and buildings never change once built, and collisions, masks and the minimap read the tile data, not the meshes (the fences edit theirs, the camera reads the landmarks and bridges,
   // the instanced parts move: those keep their arrays). So a mesh's arrays go once it is on the GPU and the lean renderer has its boxes. Three.js would upload them again after a lost GL context: the tile is rebuilt then (contextRestored below).
-  const FREE_PARTS = new Set(['terrain', 'streets', 'streetsHi', 'paint', 'tracks', 'bldLow']);
+  const FREE_PARTS = new Set(['streets', 'streetsHi', 'paint', 'tracks', 'bldLow']);
   const onGPU = [];   // meshes whose arrays are all uploaded
   function freeAfterUpload(o, keepIndex) {   // keepIndex: the far meshes rewrite their index as tiles come and go
     if (Q.has('keepgeo')) return;   // ?keepgeo: tests that read the built geometry (tools/perf/tilehash.mjs)
@@ -544,6 +544,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         }
       }
       if (hooks.prep && hooks.prepOne) { for (let i = 0; i < nodes.length; i++) { hooks.prepOne(nodes[i]); if (sliceOver()) yield; } sliced = true; }
+    }
+    if (obj && name === 'terrain') {
+      freeAfterUpload(obj);   // count uploads before staging any attributes
+      if (t.parts.terrain && !tele && !world.hurry && hooks.occ?.stageTerrain && !Q.has('coldTerrain'))
+        yield* hooks.occ.stageTerrain(t, obj);
     }
     setPart(t, name, obj, tris, sliced);
   }
@@ -799,16 +804,26 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (let i = 0, q = 0; i < n; i++) { sk[q++] = at(i, 0); sk[q++] = at(i, n - 1); sk[q++] = at(0, i); sk[q++] = at(n - 1, i); }
     for (let q = 0; q < sk.length; q++) { const v = sk[q], a = v * 3, b = (nb + q) * 3; pos[b] = pos[a]; pos[b + 1] = pos[a + 1] - SKIRT; pos[b + 2] = pos[a + 2]; nor[b] = nor[a]; nor[b + 1] = nor[a + 1]; nor[b + 2] = nor[a + 2]; col[b] = col[a]; col[b + 1] = col[a + 1]; col[b + 2] = col[a + 2]; uv[(nb + q) * 2] = uv[v * 2]; uv[(nb + q) * 2 + 1] = uv[v * 2 + 1]; pav[nb + q] = pav[v]; yar[nb + q] = yar[v]; rda[nb + q] = rda[v]; }
     const nIdx = (n - 1) * (n - 1) * 6 + (n - 1) * 24, idx = total < 65536 ? new Uint16Array(nIdx) : new Uint32Array(nIdx); let ii = 0;
-    const xv = [], xi = [];   // cut cells: their pieces outside the cutting, as new vertices (interpolated in the triangle, so the surface is unchanged) after the skirt's
+    // Cut vertices are consumed in order after clipping. Keep their
+    // interpolation data in 512-vertex blocks instead of thousands of
+    // short arrays. Preserve double precision until writing the mesh.
+    const xv = [], xi = [];
+    let vertexCount = 0;
     const piece = (A, B, Cc, P, under) => {
       let mx = 0, mz = 0; if (under) { for (let q = 0; q < P.length; q += 2) { mx += P[q]; mz += P[q + 1]; } mx /= P.length / 2; mz /= P.length / 2; }
       const ax = pos[A * 3], az = pos[A * 3 + 2], bx = pos[B * 3], bz = pos[B * 3 + 2], cx = pos[Cc * 3], cz = pos[Cc * 3 + 2], det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
-      const ids = [];
+      const first = total + vertexCount;
       for (let q = 0; q < P.length; q += 2) {
         const x = P[q], z = P[q + 1], wa = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det, wb = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det, wc = 1 - wa - wb;
-        ids.push(total + xv.length); xv.push(under ? [A, B, Cc, wa, wb, wc, x, z, mx, mz] : [A, B, Cc, wa, wb, wc]);
+        if ((vertexCount & 511) === 0) xv.push(new Float64Array(512 * 10));
+        const block = xv[vertexCount >> 9], o = (vertexCount & 511) * 10;
+        block[o] = A; block[o+1] = B; block[o+2] = Cc;
+        block[o+3] = wa; block[o+4] = wb; block[o+5] = wc;
+        block[o+6] = under ? x : NaN;
+        if (under) { block[o+7] = z; block[o+8] = mx; block[o+9] = mz; }
+        vertexCount++;
       }
-      for (let q = 1; q + 1 < ids.length; q++) xi.push(ids[0], ids[q], ids[q + 1]);
+      for (let i = first + 1; i + 1 < total + vertexCount; i++) xi.push(first, i, i + 1);
     };
     const tri = (A, B, Cc) => {
       const pc = clip ? cutPieces(pos[A * 3], pos[A * 3 + 2], pos[B * 3], pos[B * 3 + 2], pos[Cc * 3], pos[Cc * 3 + 2]) : null;
@@ -835,23 +850,24 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
     }
     let A = [pos, nor, col, uv, pav, yar, rda], I = idx;
-    if (xv.length || ii < nIdx) {   // the cut: append the pieces' vertices (every attribute interpolated) and indices
-      const nv = total + xv.length, sz = [3, 3, 3, 2, 1, 1, 1];
+    if (vertexCount || ii < nIdx) {   // the cut: append the pieces' vertices (every attribute interpolated) and indices
+      const nv = total + vertexCount, sz = [3, 3, 3, 2, 1, 1, 1];
       // A single tunnel can add over 11,000 vertices. Interpolate the
       // seven attributes together and allow the streamer to pause mid-cut.
       const base = A;
       A = base.map((a, q) => { const b = new Float32Array(nv * sz[q]); b.set(a); return b; });
-      for (let v = 0; v < xv.length; v++) {
+      for (let v = 0; v < vertexCount; v++) {
         if ((v & 63) === 0 && sliceOver()) yield;
-        const p = xv[v], a0 = p[0], a1 = p[1], a2 = p[2], w0 = p[3], w1 = p[4], w2 = p[5];
+        const p = xv[v >> 9], offset = (v & 511) * 10;
+        const a0 = p[offset], a1 = p[offset+1], a2 = p[offset+2], w0 = p[offset+3], w1 = p[offset+4], w2 = p[offset+5];
         for (let q = 0; q < base.length; q++) {
           const a = base[q], b = A[q], d = sz[q], o = (total + v) * d;
           for (let c = 0; c < d; c++) b[o + c] = a[a0 * d + c] * w0 + a[a1 * d + c] * w1 + a[a2 * d + c] * w2;
         }
-        if (p.length > 6) {
+        if (!Number.isNaN(p[offset+6])) {
           // At the wall itself the carve is still the street above. Take
           // the lowest of four steps towards the middle of the piece.
-          const x = p[6], z = p[7], dx = p[8] - x, dz = p[9] - z, L = Math.hypot(dx, dz) || 1;
+          const x = p[offset+6], z = p[offset+7], dx = p[offset+8] - x, dz = p[offset+9] - z, L = Math.hypot(dx, dz) || 1;
           const o = (total + v) * 3 + 1, top = A[0][o];
           let y = top;
           for (let k = 0; k < 4; k++) {

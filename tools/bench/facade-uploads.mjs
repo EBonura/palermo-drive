@@ -51,4 +51,28 @@ try {
   assert.deepEqual(result.once, [3]);
   assert.deepEqual(result.sent, [3, 4]);
   assert.deepEqual(result.indexed, []);
+
+  const batches = await page.evaluate(async () => {
+    const { scene, camera, renderer, hooks, world } = game;
+    const source = [...world.tiles.values()].find(t => t.parts.terrain?.geometry.attributes.position.array);
+    const m = source.parts.terrain.clone(), g = m.geometry = m.geometry.clone();
+    const all = g.attributes, sent = [], frames = [];
+    for (const a of Object.values(all)) {
+      a.array = new a.array.constructor(32000 * a.itemSize);
+      a.count = 32000;
+    }
+    g.boundingSphere.center.copy(camera.position);
+    for (const [key, a] of Object.entries(all)) a.onUpload(() => sent.push(key));
+    g.index.onUpload(() => sent.push('index'));
+    const it = hooks.occ.stageTerrain({ want: 2 }, m);
+    for (let step = it.next(); !step.done; step = it.next()) {
+      renderer.render(scene, camera);
+      if (g.attributes !== all) throw new Error('Terrain attributes were not restored');
+      frames.push(sent.splice(0));
+      await step.value;
+    }
+    g.dispose();
+    return frames;
+  });
+  assert.deepEqual(batches, [['position', 'normal'], ['color', 'uv']]);
 } finally { await browser.close(); server.close(); }

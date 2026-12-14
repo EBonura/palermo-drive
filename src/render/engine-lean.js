@@ -87,6 +87,23 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   const uploadMesh = new THREE.Mesh();
   uploadMesh.material.visible = false;
   const emptyGeometry = uploadMesh.geometry;
+  // Keep the old ground visible until the replacement is ready. Only the
+  // detached mesh is borrowed, and only for the duration of projection.
+  let terrainUpload = null, savedAttributes = null;
+  function* stageTerrain(t, m) {
+    const g = m.geometry, { position, normal, color, uv } = g.attributes;
+    if (position.count < 32000 || api.bypass || !viewPlanes.intersectsSphere(g.boundingSphere)) return;
+    for (const attrs of [{ position, normal }, { position, color, uv }]) {
+      if (terrainUpload || t.dead || t.want < 2 || m.parent) return;
+      const job = terrainUpload = { g, attrs };
+      // A skipped render is harmless. The first draw uploads whatever remains.
+      yield new Promise(resolve => requestAnimationFrame(() => {
+        if (terrainUpload === job) terrainUpload = null;
+        resolve();
+      }));
+      if (!job.sent) return;
+    }
+  }
   function uploadFacade(flat) {
     while (facades.length) {
       const { t, m } = facades.shift();
@@ -100,6 +117,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
   st.stagedFacades = 0;
   if (on.occ) hooks.occ = {
+    stageTerrain,
     stageFacade(t, m) { facades.push({ t, m }); },
     begin() { const solids = []; return { solids, add(flat, holes, roofY) { solids.push(flat, holes, roofY); } }; },
     end(t, job) { rasterQueue.push({ i: t.i, j: t.j, k: key(t.i, t.j), solids: job.solids }); },
@@ -598,13 +616,26 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       batches.flush(flat, api.wholeTrees);
       st.leafT += performance.now() - t3; st.fr++;
       st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - always.length;
-      if (facades.length) uploadFacade(flat);
+      if (terrainUpload) {
+        const { g, attrs } = terrainUpload;
+        savedAttributes = g.attributes;
+        g.attributes = attrs;
+        uploadMesh.geometry = g;
+        flat.push(uploadMesh);
+        terrainUpload.sent = true;
+      } else if (facades.length) uploadFacade(flat);
       trueChildren.saved = scene.children; scene.children = flat;
     }
     st.cullMs = performance.now() - t0;
   };
   scene.onAfterRender = function (...a) { restore(); drawReset(); prevAR.apply(this, a); };
-  const restore = () => { if (trueChildren.saved) { scene.children = trueChildren.saved; trueChildren.saved = null; uploadMesh.geometry = emptyGeometry; } };
+  const restore = () => {
+    if (!trueChildren.saved) return;
+    scene.children = trueChildren.saved;
+    trueChildren.saved = null;
+    if (savedAttributes) { uploadMesh.geometry.attributes = savedAttributes; savedAttributes = null; }
+    uploadMesh.geometry = emptyGeometry;
+  };
 
   // ---------- drawing only the runs in view ----------
   // Between three's own call and GL: its render of a mesh with runs picked this frame becomes a few plain draws with no state change in between, for the main view only.

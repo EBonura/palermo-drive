@@ -55,7 +55,7 @@ async function measure(root, id, at) {
   }
 }
 try {
-  for (const [id, at] of [['0_-2', '190,-735,0'], ['-6_-6', '-2700,-2570,0']]) {
+  for (const [id, at] of [['0_-2', '190,-735,0'], ['-6_-6', '-2700,-2570,0'], ['-6_-4', '-2776,-1690,3.1'], ['-6_-3', '-2776,-1169,3.1']]) {
     const before = await measure(process.argv[2], id, at);
     assert.ok(before.report.cut && before.report.raised && before.report.hard);
     const after = await measure(process.argv[3], id, at);
