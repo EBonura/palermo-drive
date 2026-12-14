@@ -867,7 +867,7 @@ function build(env) {
   const friend = worldOn() ? createFriendStops({ env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex }) : null;
   const wanderer = worldOn() ? createWanderer({ env, car, pedestrians, params, scene }) : null;   // the Sicilian Wanderer, a likeness cameo standing in the Vucciria (src/jobs/wanderer.js)
   X.wanderer = wanderer;   // src/jobs/job-wanderer.js
-  const api = { mode: 'free', setMode, update, stop, events, progress, busy: () => !!S.ev, state: S, pubs, rave, status, describe, ready, stand, arrive };   // pubs and rave: src/streetlife/drunk.js reads their doors and the stage
+  const api = { mode: 'free', warmRival: races.warmRival, setMode, update, stop, events, progress, busy: () => !!S.ev, state: S, pubs, rave, status, describe, ready, stand, arrive };   // pubs and rave: src/streetlife/drunk.js reads their doors and the stage
   if (params.has('debug')) window.__missions = { wanderer, S, slots, prog, polls, api, night, friend, vendors, calls, fares, food, races, pubs, secrets, X, director, rave, raves, horns, dump, dumps, pennas };
   return api;
 }

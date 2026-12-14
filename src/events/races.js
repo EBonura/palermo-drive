@@ -126,7 +126,7 @@ export function createRaces(X) {
     if (!models) { models = buildModels(); carMat = makeMaterial(); }
     const m = new THREE.Mesh(models.carrozza, carMat); m.castShadow = !noShadow; return m;
   }
-  function rigFor(spec, i, detached = false) {
+  function rigFor(spec, i, detached = false, tuning = null) {
     const [kind, liv] = spec.split(':');
     if (kind === 'carrozza') {
       const m = carrozzaMesh(); scene.add(m);
@@ -136,7 +136,7 @@ export function createRaces(X) {
       return { kind, root: m, mesh: m, pose() {}, dispose() { scene.remove(m); if (cid >= 0) P.remove(cid); } };
     }
     let look;
-    if (kind === 'car') look = { type: 'tascia', livery: liv, parts: pick(TUNED) };
+    if (kind === 'car') look = { type: 'tascia', livery: liv, parts: tuning || pick(TUNED) };
     else if (kind === 'lapa') look = { type: 'calessino', livery: liv, parts: { exhaust: 'tromba', rims: 'cromati' } };
     else if (kind === 'sulky') look = { type: 'sulky', livery: liv, parts: {} };
     else look = { type: SCOOTER_TYPES[i % SCOOTER_TYPES.length], livery: liv, parts: {} };
@@ -144,6 +144,23 @@ export function createRaces(X) {
     if (!detached) scene.add(r.root);
     r.kind = kind; return r;
   }
+  // Build one reusable template per covered loading frame. A first car
+  // otherwise pays for the full geometry and baked shading in free roam.
+  // Keep the normal bounded cache and release each temporary rig immediately.
+  const previews = [
+    ...TUNED.map(parts => ['car:viola', 0, parts]),
+    ['lapa:rosanero', 0], ['scooter:rosso', 1], ['scooter:verde', 0], ['sulky:sauro', 0]
+  ];
+  let preview = 0;
+  function warmRival() {
+    if (preview >= previews.length) return;
+    const [spec, i, tuning] = previews[preview++];
+    try {
+      const rig = rigFor(spec, i, true, tuning);
+      try { hooks.prep?.(rig.root); } finally { rig.dispose(); }
+    } catch (e) { console.warn('[races] warm', e); }
+  }
+
   // Keep at most one grid off-scene. Build and prepare one vehicle per
   // update before the grid is visible. A carriage spawns a live coachman,
   // so it stays on the normal stage path. Direct starts can skip the lead-in.
@@ -485,5 +502,5 @@ export function createRaces(X) {
     startRing.show(false);
     return null;
   }
-  return { slots: () => slots, buildSlots, update, start, stop, active: () => !!R, staged: () => !!stage, get R() { return R; }, get stage() { return stage; } };
+  return { slots: () => slots, buildSlots, warmRival, update, start, stop, active: () => !!R, staged: () => !!stage, get R() { return R; }, get stage() { return stage; } };
 }

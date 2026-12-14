@@ -12,10 +12,21 @@ try {
   console.log(await page.evaluate(() => {
     const { races, X } = window.__missions;
     const { car, vehicle, scene } = X, build = vehicle.buildVehicleModel;
+    const timings = [];
     const rigs = [], disposed = new Set();
     const check = (ok, why) => { if (!ok) throw Error(why); };
     vehicle.buildVehicleModel = function (...args) {
+      const start = performance.now();
       const rig = build.apply(this, args), dispose = rig.dispose;
+      const ms = performance.now() - start;
+      let bytes = 0;
+      const seen = new Set();
+      rig.root.traverse(o => {
+        if (!o.geometry || seen.has(o.geometry)) return;
+        seen.add(o.geometry);
+        for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) bytes += a?.array?.byteLength || 0;
+      });
+      timings.push([args[0].type, args[0].parts?.spoiler, +ms.toFixed(2), bytes]);
       rigs.push(rig);
       rig.dispose = function () {
         check(!disposed.has(rig), 'double disposal');
@@ -60,7 +71,9 @@ try {
       check(races.stage?.rivals.length === 5, 'direct fallback');
       races.stop();
       check(disposed.size === rigs.length, 'all resources released');
-      return 'Race approach, cancellation, reuse, direct arrival partial grid and fallback passed';
+      check(rigs.every(r => r.tpl.users === 0), 'preview or race still holds a template');
+      return { builds: timings.length, maxBuildMs: Math.max(...timings.map(row => row[2])),
+        largestBytes: Math.max(...timings.map(row => row[3])), result: 'Approach, cancellation, reuse, direct arrival, partial grid and fallback passed' };
     } finally { vehicle.buildVehicleModel = build; }
   }));
 } finally {

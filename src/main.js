@@ -1223,7 +1223,10 @@ const LOAD_DRAW_MS = params.has('loaddraw') ? +params.get('loaddraw') : 250; let
 if (world) world.hurry = 2;   // 2: the long build budget of the first loading screen (src/city/world.js cfg.loadMs)
 (function waitForCity(t0 = performance.now(), calm = 0) {
   calm = !world || world.visiblePending() === 0 ? calm + 1 : 0;
-  if (calm < 2 && performance.now() - t0 < 25000) return requestAnimationFrame(() => waitForCity(t0, calm));
+  if (calm < 2 && performance.now() - t0 < 25000) {
+    if (params.get('warm') !== 'off') missions.warmRival?.();
+    return requestAnimationFrame(() => waitForCity(t0, calm));
+  }
   if (world) world.hurry = false;
   if (params.get('warm') !== 'off') signage.warm(renderer);
   const el = document.getElementById('loading');
