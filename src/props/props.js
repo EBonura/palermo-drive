@@ -19,7 +19,7 @@ import { paintStorefronts as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, C
 import { zoneAt, ZONES } from '../city/districts.js';
 import { SUCA_TAGS } from '../progress/suca-tags.js';   // (the SUCA wall tags are collectibles: a shopfront never covers one)
 import { speciesFor, SP } from './species.js';
-import { carriageway, TRUNK_CLEAR } from './tree-road.js';   // the one rule: a trunk keeps its radius + 0.6 m off the drawn carriageway, neighbours' asphalt included
+import { crossingGap, carriageway, TRUNK_CLEAR } from './tree-road.js';   // the one rule: a trunk keeps its radius + 0.6 m off the drawn carriageway, neighbours' asphalt included
 import { treeGeo } from './treegeo.js';
 import { pavementScan, PAVEMENT_STEP } from './pavement-noise.js';
 import { cellLevel, updateLevel, transitioning } from './cell-level.js';
@@ -2206,6 +2206,8 @@ function* generate(S, BUD) {
   const { raisedMask, CURB } = S.ctx;
   const P = S.P;
   S.fences = (yield* placeWallsIter(S.fenceIn, S.fenceCtx, undefined, BUD.over, S.tk)) || [];   // (placed here and not in tileSource: a tile's walls took 170 ms at a 4x CPU slowdown, and the fences of the tile may have made them already)
+  const CW = carriageway(S.asphalt, S.asphaltN, S.aoi);
+  const onCrossing = crossingGap(S.fenceCtx, CW, S.aoi);
   const inChannel = channelClearance(S.fenceCtx);
   const noPlants = plantingMask(S.fenceCtx, S.x0, S.z0);
   const rand = rng(S.seed);
@@ -2222,7 +2224,7 @@ function* generate(S, BUD) {
   const res = { buckets, colls, stats, decals: [], rails: null, wires: null };
   function put(model, x, y, z, rot = 0, s = 1, col = null) {
     const m = MODELS[model]; if (!m) return;
-    if (inChannel && TREE_LIKE.has(model) && inChannel(x,z)) return;
+    if (TREE_LIKE.has(model) && (inChannel?.(x,z) || onCrossing?.(x,z))) return;
     // Reject only the final placement. Preserve street seeds and occupancy.
     if (noPlants && (TREE_LIKE.has(model) || model === 'shrub' || model === 'macchia' || model === 'spr') && noPlants(x,z)) return;
     if (propBlocked(x, z, 1.6, TREE_LIKE.has(model) || model === 'macchia' || model === 'shrub')) return;   // (decided as anywhere else, only not put)
@@ -2261,7 +2263,7 @@ function* generate(S, BUD) {
     const MODEL = ['aleppo', 'pine', 'holm', 'holm_b', 'palm_fan_c', 'palm_fan_a', 'palm_fan_b', 'palm_date_b', 'cypress', 'cypress_b'], W = S.woods;
     for (let i = 0; i < W.length; i += 9) {
       let model = MODEL[W[i]]; const x = W[i + 1], z = W[i + 3];
-      if (inChannel?.(x,z) || noPlants?.(x,z)) continue;
+      if (inChannel?.(x,z) || noPlants?.(x,z) || onCrossing?.(x,z)) continue;
       if (model.startsWith('palm') && onPellegrino(x, z)) model = 'pine';   // no palms on Monte Pellegrino
       if (model === 'pine' && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) model = 'pine_b';
       if (globalThis.__treeAudit) auditTree(S.tk, model, x, z, W[i + 5], 'woods');
@@ -2516,7 +2518,6 @@ function* generate(S, BUD) {
     for (let d = 0.5; d <= max; d += 0.5) for (let k = 0; k < 12; k++) { const a = k * 0.5236, ca = Math.cos(a), sa = Math.sin(a); if (asphalt(x + ca * d, z + sa * d)) return [d - 0.25, ca, sa]; }
     return [max, 0, 0];
   };
-  const CW = carriageway(S.asphalt, S.asphaltN, S.aoi);
   const treePts = [];   // where the trees stand (the street trees of 13 keep their distance)
   // Tram rails (the tile's and its neighbours', S.tram) are no place for a trunk: Viale Leonardo da Vinci and Via Notarbartolo have the tracks beside the carriageway on ground that is not asphalt, so the asphalt test above let a palm or a plane
   // stand with its trunk between the rails. A trunk keeps RAIL_CLEAR m from the middle of a track (half the gauge, the sleeper ends and the trunk's own radius). The crown may still lean over, as street trees do.

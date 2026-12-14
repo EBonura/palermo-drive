@@ -8,6 +8,7 @@ const { outputFiles } = require('esbuild').buildSync({
   stdin: {
     contents: `export {buildFarTrees} from './src/props/treefar.js';
     export {plantingMask} from './src/props/planting-mask.js';
+    export {carriageway,crossingGap} from './src/props/tree-road.js';
     export {airClear} from './src/props/air-clear.js';
     export {pairs,inPoly,hooks} from './src/core/core.js';
     export {zoneAt} from './src/city/districts.js';`, resolveDir: process.cwd()
@@ -50,3 +51,27 @@ for (const k of keys) {
 }
 console.log({ tiles: keys.length, sites, roots });
 assert.ok(roots > 1000 && sites >= 10);
+
+const { carriageway, crossingGap } = m.exports;
+const foro = JSON.parse(readFileSync('world/tiles/2_0.json'));
+const box = [1000, 0, 1500, 500], cw = carriageway(foro.streets.asphalt, null, box);
+const cross = crossingGap(foro, cw, box);
+assert.ok(cross(1424.253, 229.479), 'Foro Italico crossing at the bus camera');
+assert.ok(!cross(1432.74, 227.5), 'keep the date palm on its island');
+const slab = (l, t, r, b) => [l, t, r, t, r, b, l, b];
+const streets = { asphalt: [[slab(-5, -40, 5, -2)], [slab(-5, 2, 5, 40)]], paving: [[slab(-8, -2, 8, 2), slab(-4, -1, -2, 1)]] };
+const tile = { streets, roads: [{ p: [0, -40, 0, 40], k: 'secondary', w: 10 }] };
+function check(x) { return crossingGap(tile, carriageway(streets.asphalt, null, [-500, -500, 0, 0]), [-500, -500, 0, 0])(x, 0); }
+assert.ok(check(0));
+assert.ok(!check(-3), 'pocket in path');
+assert.ok(!check(6), 'beyond kerb');
+for (const layer of ['median', 'verge', 'raised', 'green']) {
+  streets[layer] = [[slab(-1, -1, 1, 1)]];
+  assert.ok(!check(0), layer);
+  delete streets[layer];
+}
+tile.roads[0].br = true;
+assert.ok(!check(0), 'bridge above a sidewalk');
+tile.roads[0].br = false;
+streets.asphalt.pop();
+assert.ok(!check(0), 'end of a street');

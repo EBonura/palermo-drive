@@ -14,7 +14,7 @@ import { assetUrl } from '../core/asset-url.js';
 import * as THREE from 'three';
 import { pairs, inPoly, groundY } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
-import { carriageway, TRUNK_CLEAR } from './tree-road.js';
+import { crossingGap, carriageway, TRUNK_CLEAR } from './tree-road.js';
 
 const T = 500, CAP = 260, NEAR_OUT = 40, NEAR_IN = 70;
 const hash = (x, z, k) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -228,10 +228,11 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
   // Filter after thinning so a corrected field doesn't reshuffle trees
   // elsewhere in the tile. Compact the existing arrays without allocation.
   const noPlants = plantingMask(d,x0,z0);
-  if (noPlants) {
+  const onCrossing = crossingGap(d,cw,[x0,z0,x1,z1]);
+  if (noPlants || onCrossing) {
     let kept = 0;
     for (let i=0; i<n; i++) {
-      if (noPlants(out[5*i],out[5*i+1])) continue;
+      if (noPlants?.(out[5*i],out[5*i+1]) || onCrossing?.(out[5*i],out[5*i+1])) continue;
       if (i !== kept) {
         for (let j=0; j<5; j++) out[5*kept+j] = out[5*i+j];
         tag[kept] = tag[i];
