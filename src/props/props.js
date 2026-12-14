@@ -180,7 +180,6 @@ const SPR_CANE = ['spr_cane', 'spr_cane_b', 'spr_cane_c'];
 // in town: what comes up through the cracks at the foot of a house, along a kerb, on a lawn nobody mows
 const SPR_CRACK = ['spr_grass_b', 'spr_grass_b', 'spr_grass', 'spr_weed', 'spr_weed_b', 'spr_daisies', 'spr_oats', 'spr_thistle', 'spr_fennel_b', 'spr_ailanthus'];
 const SPR_LAWN = ['spr_daisies', 'spr_daisies', 'spr_grass_b', 'spr_grass_b', 'spr_weed', 'spr_oats', 'spr_thistle'];
-const SPR_TURN = Math.PI * 2 / 32;
 const def = (name, mb, o = {}) => { MODELS[name] = { geo: mb.geo(), mat: o.dbl ? 'dbl' : 'std', tint: !!o.tint }; };
 
 const GLASS = C('#262e35'), TYRE = C('#1a1a1c'), WHITE = C('#ffffff'), BLACKMET = C('#26262b');
@@ -559,8 +558,8 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   MODELS.macchia = { geo: treeGeo('macchia'), mat: 'tree', tint: true };
   // The weeds of the empty lots are 2D: one upright quad each, turned to the camera by its material (MATS.sprite), a cell of the strip assets/textures/sprites/scrub.png
   // (painted by tools/textures/sprites.py; SPRITES lists them)
-  { // one model for all of them (one draw call a cell, however many kinds stand in it): a unit quad; the instance's scale is the plant's size in metres and its
-    // turn about the vertical, which a picture that always faces the camera has no use for, says which cell of the strip it shows (SPR_TURN a cell; MATS.sprite reads it back)
+  { // Every species uses the same upright quad. Its slot in the atlas
+    // travels with the tint in scrubBatch, one draw per visible cell.
     const g = new THREE.BufferGeometry(), P = [], U = [], N = [];
     for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { P.push(x - 0.5, y, 0); U.push(x, y); N.push(0, 1, 0); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
@@ -1208,6 +1207,34 @@ if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
   m.customProgramCacheKey = () => 'supermarket-sign';
   return SIGN_MAT = m;
 }
+// Grass never collides, tilts or turns. Store position, size, tint and
+// atlas index directly, without composing a matrix for every blade.
+function scrubBatch(e){
+  const n=e.m.length/5, plant=new Float32Array(n*4), tint=new Float32Array(n*4);
+  const g=new THREE.InstancedBufferGeometry(), quad=MODELS.spr.geo;
+  // The tile owns these buffers, including the four corners. Disposing
+  // a streamed-out cell must never invalidate a neighbour's VAO.
+  for(const [name,a] of Object.entries(quad.attributes))g.setAttribute(name,a.clone());
+  g.setIndex(quad.index.clone());
+  g.instanceCount=n;
+  const box=g.boundingBox=new THREE.Box3(), a=box.min,b=box.max;
+  for(let i=0,j=0,k=0;i<n;i++,j+=5,k+=4){
+    const x=plant[k]=e.m[j],y=plant[k+1]=e.m[j+1],z=plant[k+2]=e.m[j+2];
+    const h=plant[k+3]=e.m[j+4],r=h*.5;
+    tint[k]=e.c[i*3];tint[k+1]=e.c[i*3+1];tint[k+2]=e.c[i*3+2];
+    tint[k+3]=e.m[j+3];
+    a.x=Math.min(a.x,x-r);a.y=Math.min(a.y,y);a.z=Math.min(a.z,z-r);
+    b.x=Math.max(b.x,x+r);b.y=Math.max(b.y,y+h);b.z=Math.max(b.z,z+r);
+  }
+  g.setAttribute('plant',new THREE.InstancedBufferAttribute(plant,4));
+  g.setAttribute('plantTint',new THREE.InstancedBufferAttribute(tint,4));
+  const mesh=new THREE.Mesh(g,MATS.sprite);
+  mesh.boundingSphere=g.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
+  mesh.matrixAutoUpdate=false;mesh.name='prop_spr';mesh.receiveShadow=true;
+  Object.assign(mesh.userData,{sm:true,kind:'spr',maxd:(FAR.spr??300)*PFAR});
+  return mesh;
+}
+
 // The 2D plants (SPRITES): a cut-out picture on a quad that always faces the camera but stays upright (the instance gives
 // the foot and the size; the quad is laid out along the screen's right and the world's up). Lit as the ground it stands on (normal up), and it throws no shadow.
 function spriteMaterial() {
@@ -1215,20 +1242,26 @@ function spriteMaterial() {
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 2;   // filtered, soft-edged: painted like the trees' leaf cards (src/props/tree-detail.js), not pixel art
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.35, roughness: 1, metalness: 0 });
   m.onBeforeCompile = sh => {
-    sh.vertexShader = sh.vertexShader
+    sh.vertexShader = 'attribute vec4 plant;\nattribute vec4 plantTint;\nvarying vec3 vPlant;\n'+sh.vertexShader
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\ntransformedNormal = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
-{ float sI = floor( mod( atan( -instanceMatrix[ 0 ].z, instanceMatrix[ 0 ].x ) + 6.2831853, 6.2831853 ) / ${SPR_TURN.toFixed(8)} + 0.5 ), sC = mod( sI, ${SPRITE_COLS}.0 ), sR = floor( sI / ${SPRITE_COLS}.0 );
+{ vPlant = plantTint.rgb;
+  float sC = mod( plantTint.w, ${SPRITE_COLS}.0 ), sR = floor( plantTint.w / ${SPRITE_COLS}.0 );
   // Mirror inside the inset. Reflecting geometry reverses triangle winding
   // and a front-sided material would cull roughly half the plants.
-  float sx = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453) < .5 ? 1. - uv.x : uv.x;
+  float sx = fract(sin(dot(plant.xz, vec2(12.9898, 78.233))) * 43758.5453) < .5 ? 1. - uv.x : uv.x;
   vMapUv = vec2( ( sC + 0.004 + sx * 0.992 ) / ${SPRITE_COLS}.0, 1.0 - ( sR + 0.004 + ( 1.0 - uv.y ) * 0.992 ) / ${SPRITE_ROWS}.0 ); }`)
-      .replace('#include <project_vertex>', `vec4 bbO = modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
+      .replace('#include <project_vertex>', `vec4 bbO = modelViewMatrix * vec4( plant.xyz, 1.0 );
 vec3 bbU = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), bbR = normalize( cross( bbU, vec3( 0.0, 0.0, 1.0 ) ) );
-vec4 mvPosition = bbO + vec4( ( bbR * transformed.x + bbU * transformed.y ) * length( instanceMatrix[ 1 ].xyz ), 0.0 );
+vec4 mvPosition = bbO + vec4( ( bbR * transformed.x + bbU * transformed.y ) * plant.w, 0.0 );
 gl_Position = projectionMatrix * mvPosition;`);
+    // Shadow lookups and night lighting need the world-space quad too.
+    sh.vertexShader=sh.vertexShader.replace('#include <worldpos_vertex>',
+      'transformed = plant.xyz + (bbR * position.x + bbU * position.y) * mat3(viewMatrix) * plant.w;\n#include <worldpos_vertex>');
+    sh.fragmentShader='varying vec3 vPlant;\n'+sh.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\ndiffuseColor.rgb *= vPlant;');
   };
-  m.customProgramCacheKey = () => 'scrub-sprite-4';
+  m.customProgramCacheKey = () => 'scrub-sprite-5';
   return m;
 }
 // Solid fronds and branches sample only opaque white. Keep wind, bark
@@ -2222,8 +2255,18 @@ function* generate(S, BUD) {
   const sandBox = (S.sand || []).map(r => { const pts = pairs(r); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const v of pts) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < z0) z0 = v[1]; if (v[1] > z1) z1 = v[1]; } return { pts, x0, z0, x1, z1 }; });
   const shore = (x, z) => { if (groundY(x, z) < 1.6) return true; for (const q of sandBox) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return true; return false; };
   // (on bare ground a weed stands 0.2 m lower: the terrain is drawn that far under the ground the game answers, src/city/terrain-task.js, and a plant at the answered height hung in the air)
-  const spr = (kind, x, z, k, t1, t2, t3, tan) => { if (shore(x, z) || weedCleared(x, z)) return; const q = SPRITES[kind]; put('spr', x, gy(x, z) - (raisedMask(x, z) || asphalt(x, z) ? 0 : 0.2), z, (q[1] * SPRITE_COLS + q[0]) * SPR_TURN, q[2] * k, tan ? C('#ffffff').setRGB(TAN[0] * (0.85 + 0.3 * t1), TAN[1] * (0.85 + 0.3 * t2), TAN[2] * (0.85 + 0.3 * t3)) : C('#ffffff').setRGB(0.82 + 0.3 * t1, 0.86 + 0.24 * t2, 0.74 + 0.3 * t3)); };   // tan: straw-coloured (dry reeds)
-  const TAN = [2.5, 1.75, 0.9];   // multiplies the green cane sprite to straw (instance colours are not clamped)
+  // put copies the colour immediately. Reuse it instead of allocating
+  // a temporary THREE.Color for each tuft. The fourth field carries a
+  // sprite index rather than a rotation, since these face the camera.
+  const plantColour=new THREE.Color();
+  const spr = (kind,x,z,k,t1,t2,t3,tan) => {
+    if (shore(x,z) || weedCleared(x,z)) return;
+    const [column,row,size]=SPRITES[kind];
+    const y=gy(x,z)-(raisedMask(x,z)||asphalt(x,z)?0:.2);
+    if(tan)plantColour.setRGB(2.5*(.85+.3*t1),1.75*(.85+.3*t2),.9*(.85+.3*t3));
+    else plantColour.setRGB(.82+.3*t1,.86+.24*t2,.74+.3*t3);
+    put('spr',x,y,z,row*SPRITE_COLS+column,size*k,plantColour);
+  };
   const sprPick = (list, h) => list[Math.floor(h * list.length) % list.length];
   const wallClear = (x, z, r) => !inB(x, z) && !nearWall(x, z, r);
 
@@ -4666,6 +4709,13 @@ function* instantiate(res, parent, BUD) {
     const per = (M.geo.index || M.geo.attributes.position).count / 3;
     for (const [ckey, e] of cells.entries()) {
       const n = e.m.length / 5;
+      if(name==='spr'){
+        const mesh=scrubBatch(e);
+        meshes.push(mesh);geos.push(mesh.geometry);parent.add(mesh);
+        tris+=per*n;total+=n;
+        if(BUD.over())yield;
+        continue;
+      }
       const im = new THREE.InstancedMesh(M.geo, M.finish || MATS[M.mat], n); im.name = 'prop_' + name; im.matrixAutoUpdate = false;   // [perf pass] a cell never moves (its instances do, through the instance matrices); a frozen matrix is not composed and multiplied every frame
       for (let i = 0; i < n; i++) {
         q4.setFromAxisAngle(up, e.m[i * 5 + 3]);
@@ -4678,8 +4728,8 @@ function* instantiate(res, parent, BUD) {
       }
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
-      im.castShadow = !/^(bags|spr)$/.test(name); im.receiveShadow = true;
-      if (name === 'spr') im.userData.sm = true; im.userData.kind = name; /* [day/night] src/environment/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? (name === 'spr' ? 300 : 450)) * PFAR; if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
+      im.castShadow = name !== 'bags'; im.receiveShadow = true;
+      im.userData.kind = name; /* [day/night] src/environment/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? 450) * PFAR; if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
       if (name === 'billboard') {   // its two lamps light at night like the lamps on wires (src/environment/daynight.js reads userData.lampPts: x, ground y, z, height of the lens)
         const lp = [];
         for (let i = 0; i < n; i++) { const r = e.m[i * 5 + 3], c = Math.cos(r), s = Math.sin(r); for (const lx of BB_LAMPS) lp.push(e.m[i * 5] + lx * c + 0.94 * s, e.m[i * 5 + 1], e.m[i * 5 + 2] - lx * s + 0.94 * c, BB_LAMP_Y); }
@@ -4761,10 +4811,15 @@ const MARKET_OR_POOR = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraff
 export function warmStreetProps(prepareOne, renderer) {
   for (const name of ['billboard', 'ficus', 'palm_fan_a', 'bench', 'awning', 'spr', 'signal']) {
     const model = MODELS[name];
+    if(name==='spr'){
+      const sample=scrubBatch({m:[0,0,0,0,1],c:[1,1,1]});
+      try { prepareOne(sample); } finally { sample.geometry.dispose(); }
+      continue;
+    }
     const mesh = new THREE.InstancedMesh(model.geo, model.finish || MATS[model.mat], 1);
     if (model.mat === 'tree') markTree(mesh);
     mesh.setColorAt(0, name === 'billboard' ? posterCol(0) : WHITE_IC);
-    mesh.castShadow = name !== 'spr';
+    mesh.castShadow = true;
     mesh.receiveShadow = true;
     try { prepareOne(mesh); } finally { mesh.dispose(); }
   }

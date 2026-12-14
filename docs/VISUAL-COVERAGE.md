@@ -164,3 +164,12 @@ node tools/perf/vehicle-reductions.mjs /tmp/old-detail.mjs
 ```
 
 The median of seven alternating runs went from 161.15 to 59.74 ms on Node 22.15.0. This isolates cold-cache level construction for 39 fleet models. Hashes matched across all 234 comparisons including indices, paint, wheel pivots and normals. The selector now counts surviving triangles before generating any geometry. Reusable numeric scratch arrays scale with the largest source. Live traffic updates wheel poses, transforms and paint independently when packing the main camera batches.
+
+### Compact roadside vegetation
+
+Two four-float records per plant hold position and size, then tint and atlas cell. Dried reeds preserve tints above 1. Replaced the matrix, colour and rotation decoding. Each cell owns its quad for disposal. An 18-sprite test image was byte-identical before and after. The full Valdesi daytime probe saw 70,636 tufts in 56 resident cells, nine submitted. 5,368,336 bytes of instance data became 2,260,352 bytes plus 7,840 bytes for the cells' quads. Day and night loaded without shader errors. At the WebKit Viale Giunone pose both versions drew 30,814 scrub triangles in ten draws. No claim of a corresponding FPS gain.
+
+```sh
+tools/release/withbrowser.sh node tools/tests/scrub-atlas.mjs /tmp/plants.png
+tools/release/withbrowser.sh node tools/perf/scrub-cells.mjs <build> /tmp/valdesi 13
+```

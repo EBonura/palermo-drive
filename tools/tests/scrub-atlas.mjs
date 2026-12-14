@@ -11,7 +11,7 @@ const {data,info} = await sharp(body).raw().toBuffer({resolveWithObject:true});
 assert.deepEqual([info.width,info.height,info.channels],[2048,768,4]);
 const atlas = readFileSync('src/props/props.js','utf8');
 const {outputFiles} = require('esbuild').buildSync({
-  stdin:{contents:atlas+'\nexport { SPRITES, SPR_TURN, MATS }; export * as T from "three";',resolveDir:path.resolve('src/props')},
+  stdin:{contents:atlas+'\nexport { SPRITES, MATS, scrubBatch }; export * as T from "three";',resolveDir:path.resolve('src/props')},
   define:{'import.meta.url':'"http://localhost/src/core/asset-url.js"'},
   nodePaths:[path.resolve('tools/build/node_modules')],bundle:true,format:'iife',globalName:'flora',write:false
 });
@@ -30,7 +30,7 @@ try {
   });
   await p.addScriptTag({content:outputFiles[0].text});
   const result = await p.evaluate(async()=>{
-    const {T, MATS, SPRITES, SPR_TURN, PROP_MODELS} = flora;
+    const {T, MATS, SPRITES} = flora;
     const texture = MATS.sprite.map;
     if (!texture.image) await new Promise((resolve,reject)=>{
       T.DefaultLoadingManager.onLoad=resolve;
@@ -44,15 +44,19 @@ try {
     sun.position.set(1,2,1);
     scene.add(sun,new T.HemisphereLight(0xf7fcff,0xffdebf,1.75));
     const row=[5,6,11,14,0,10,7,8,9,1,2,15,3,13,16,4,12,17];
-    const mesh=new T.InstancedMesh(PROP_MODELS.spr.geo,MATS.sprite,row.length);
+    const e={m:[],c:[]};
     const cells=Object.values(SPRITES);
     for(const [i,id] of row.entries()) {
       const [col,line,size]=cells[id], x=i<9 ? (i-4)*1.9 : (i-13)*1.86+.2;
-      const m=new T.Matrix4().makeRotationY((col+8*line)*SPR_TURN);
-      m.scale(new T.Vector3(size,size,size));
-      m.setPosition(x,i<9 ? .05 : -.72,i<9?0:1);
-      mesh.setMatrixAt(i,m);
-      mesh.setColorAt(i,new T.Color(0xffffff));
+      e.m.push(x,i<9?.05:-.72,i<9?0:1,col+8*line,size);
+      e.c.push(1,1,1);
+    }
+    const mesh=flora.scrubBatch(e);
+    const {plant,plantTint}=mesh.geometry.attributes;
+    if(plant.array.byteLength+plantTint.array.byteLength!==32*row.length)throw Error('Plant buffer size');
+    for(let i=0;i<row.length;i++)for(const a of [-.5,.5]){
+      const pos=new T.Vector3(plant.getX(i)+a*plant.getW(i),plant.getY(i)+plant.getW(i),plant.getZ(i));
+      if(!mesh.geometry.boundingBox.containsPoint(pos))throw Error('Clipped plant');
     }
     scene.add(mesh);
     renderer.render(scene,camera);
@@ -62,11 +66,10 @@ try {
     scene.background=new T.Color(0);
     for(let i=0;i<cells.length;i++) {
       const [x,y]=cells[i];
-      const matrix=new T.Matrix4().makeRotationY((8*y+x)*SPR_TURN);
-      matrix.setPosition(i-8.5,0,0);
-      mesh.setMatrixAt(i,matrix);
+      plant.setXYZW(i,i-8.5,0,0,1);
+      plantTint.setW(i,8*y+x);
     }
-    mesh.instanceMatrix.needsUpdate=true;
+    plant.needsUpdate=plantTint.needsUpdate=true;
     renderer.render(scene,camera);
     const gl=renderer.getContext(), pixels=new Uint8Array(1440*80*4);
     gl.readPixels(0,80,1440,80,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
