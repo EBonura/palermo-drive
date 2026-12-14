@@ -3,9 +3,9 @@ import { vehicleLOD } from '../vehicles/detail.js';
 //
 // createSea({ scene, camera, renderer, sun, SUN_DIR, D, groundY }) -> { update(dt, camera), checkPlayer({ car, game, vehicle, placeAt, shout }), isWater(x, z), wake(car, dt), dip(x, z, speed) }
 //
-// Water: one camera-following disc (~3.5k triangles, one draw call). The fragment shader does everything from three
-// small textures: a signed distance to the shore (fine 2 m raster round the harbour and the coast, coarse raster for the
-// open sea), a tileable procedural slope map (three scrolling layers) and nothing else. No render targets, no extra passes.
+// Water: one camera-following disc (1,104 triangles, one draw call). The fragment shader does everything from three
+// small textures: a signed distance to the shore (fine 3 m raster round the harbour and the coast, coarse raster for the
+// open sea), a tileable procedural slope map (two scrolling layers by default) and nothing else. No render targets, no extra passes.
 // The terrain grids hold no bathymetry (sea cells are a flat -1.5 m), so depth comes from the distance to the shore.
 // The land mask is the OSM coastline plus quays, piers and pontoons, so "land" here is whatever a lapa can stand on.
 //
@@ -97,44 +97,65 @@ function halfTexture(sdf, w, h) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Procedural water slope texture: R,G = slope (x, y), A = soft noise (foam breakup, seabed patches). Tiles.
+// Procedural water slope texture: R,G = slope (x, y), B = caustic filaments, A = soft noise (foam breakup, seabed patches). Tiles.
 // ---------------------------------------------------------------------------------------------------------------
 function makeWaterTexture(S) {
   const rand = rng(7311);
   const tileNoise = cells => {
-    const g = new Float32Array(cells * cells); for (let i = 0; i < g.length; i++) g[i] = rand();
-    return (x, y) => {
-      const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-      const xi = ((x0 % cells) + cells) % cells, xj = (xi + 1) % cells, yi = ((y0 % cells) + cells) % cells, yj = (yi + 1) % cells;
-      return (g[yi * cells + xi] * (1 - ux) + g[yi * cells + xj] * ux) * (1 - uy) + (g[yj * cells + xi] * (1 - ux) + g[yj * cells + xj] * ux) * uy;
+    // Each lattice and its wrapped last row/column get built once. All
+    // octaves sample the same S x S domain, so the weights are separable.
+    const stride = cells + 1, g = new Float32Array(stride * stride);
+    for (let y=0; y<cells; y++) {
+      for (let x=0; x<cells; x++) g[y*stride + x] = rand();
+      g[y*stride + cells] = g[y*stride];
+    }
+    g.copyWithin(cells*stride,0,stride);
+    const origin = new Uint16Array(S), weight = new Float64Array(S);
+    for (let i=0; i<S; i++) {
+      const u=i/S*cells;
+      origin[i]=Math.floor(u);
+      const f=u-origin[i];
+      weight[i]=f*f*(3-2*f);
+    }
+    return (x,y) => {
+      const k=origin[y]*stride+origin[x], tx=weight[x], ty=weight[y];
+      return (g[k]*(1-tx) + g[k+1]*tx)*(1-ty)
+        + (g[k+stride]*(1-tx) + g[k+stride+1]*tx)*ty;
     };
   };
-  const oct = [4, 8, 16, 32, 64].map(c => ({ c, f: tileNoise(c) })), amp = [1, 0.6, 0.34, 0.2, 0.11];
-  const al = [6, 12, 24].map(c => ({ c, f: tileNoise(c) })), aamp = [0.55, 0.3, 0.15];
+  const oct = [4, 8, 16, 32, 64].map(tileNoise), amp = [1, 0.6, 0.34, 0.2, 0.11];
+  const al = [6, 12, 24].map(tileNoise), aamp = [0.55, 0.3, 0.15];
   const H = new Float32Array(S * S), A = new Float32Array(S * S);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     let h = 0, a = 0;
-    for (let o = 0; o < oct.length; o++) { const n = oct[o].f(x / S * oct[o].c, y / S * oct[o].c), r = 1 - Math.abs(2 * n - 1); h += amp[o] * r * r; }
-    for (let o = 0; o < al.length; o++) a += aamp[o] * al[o].f(x / S * al[o].c, y / S * al[o].c);
+    for (let o = 0; o < oct.length; o++) { const n = oct[o](x,y), r = 1 - Math.abs(2 * n - 1); h += amp[o] * r * r; }
+    for (let o = 0; o < al.length; o++) a += aamp[o] * al[o](x,y);
     H[y * S + x] = h; A[y * S + x] = a;
   }
   let amin = 1e9, amax = -1e9; for (const a of A) { if (a < amin) amin = a; if (a > amax) amax = a; }
   const gx = new Float32Array(S * S), gy = new Float32Array(S * S); let sum2 = 0;
-  const at = (x, y) => H[((y + S) % S) * S + ((x + S) % S)];
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const a = at(x + 1, y) - at(x - 1, y), b = at(x, y + 1) - at(x, y - 1);
-    gx[y * S + x] = a; gy[y * S + x] = b; sum2 += a * a + b * b;
+  for (let y = 0; y < S; y++) {
+    const row = y*S, up = y ? row-S : (S-1)*S, down = y<S-1 ? row+S : 0;
+    for (let x = 0; x < S; x++) {
+      const a = H[row + (x<S-1 ? x+1 : 0)] - H[row + (x ? x-1 : S-1)];
+      const b = H[down+x] - H[up+x];
+      gx[row+x] = a; gy[row+x] = b; sum2 += a*a + b*b;
+    }
   }
   const k = 1 / (3 * Math.sqrt(sum2 / (2 * S * S))), data = new Uint8Array(S * S * 4);
   for (let i = 0; i < S * S; i++) {
     data[i * 4] = Math.round((clamp(gx[i] * k, -1, 1) * 0.5 + 0.5) * 255);
     data[i * 4 + 1] = Math.round((clamp(gy[i] * k, -1, 1) * 0.5 + 0.5) * 255);
-    data[i * 4 + 2] = 128;
+    // The third channel rides along with both moving slope reads. Fold
+    // the low-frequency field around a contour to focus light into ribbons.
+    data[i * 4 + 2] = Math.round(255 * (1 - smooth(0, .095, Math.abs(A[i]-.5))));
     data[i * 4 + 3] = Math.round(smooth(0.08, 0.92, (A[i] - amin) / (amax - amin)) * 255);
   }
   const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  // A two-tap anisotropy limit damps fine ripples at grazing angles.
+  // Keep both scrolling slopes and the sky/reflection response.
+  t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true;
   return t;
 }
 
@@ -172,18 +193,24 @@ ${CLOUD_GLSL}
 #endif
 
 float shoreDist(vec2 p) {
-  float c = texture2D(uSdfC, (p - uBoxC.xy) * uBoxC.zw).r;
   vec2 uf = (p - uBoxF.xy) * uBoxF.zw;
-  float f = texture2D(uSdfF, clamp(uf, 0.0, 1.0)).r;
-  vec2 e = min(uf, 1.0 - uf) / (uBoxF.zw * 70.0);                 // metres to the window edge, in 70 m units: the fine field fades out there
-  float inside = clamp(min(e.x, e.y), 0.0, 1.0);
-  return mix(c, f, inside * (1.0 - smoothstep(40.0, 80.0, f)));
+  vec2 e = min(uf, 1.0 - uf) / (uBoxF.zw * 70.0);
+  float inside = clamp(min(e.x,e.y),0.0,1.0);
+  // Single-level distance maps. Most pixels need only one of these
+  // lookups. Preserve both blends at the moving window and offshore.
+  float f = 0.;
+  if (inside > 0.) {
+    f = texture2D(uSdfF,uf).r;
+    inside *= 1.0 - smoothstep(40.0,80.0,f);
+    if (inside >= 1.) return f;
+  }
+  float c = texture2D(uSdfC,(p-uBoxC.xy)*uBoxC.zw).r;
+  return mix(c,f,inside);
 }
 
-vec3 skyCol(vec3 r) {
+vec3 skyCol(vec3 r, float s) {
   float h = clamp(r.y, 0.0, 1.0);
   vec3 c = mix(uHorizon, uZenith, pow(h, 0.55));
-  float s = max(dot(r, uSunDir), 0.0);
   return c + uSunCol * (pow(s, 10.0) * 0.12 + pow(s, 200.0) * 1.5);
 }
 
@@ -195,74 +222,91 @@ void main() {
   float dist = length(toCam);
   vec3 V = toCam / dist;
 
-  // slopes: three scrolling layers of the same tile at different scales and angles
-  vec2 s1 = texture2D(uNrm, (p + uTime * vec2(0.50, 0.30)) / 5.0).rg;
+  // Scrolling slopes at different scales and angles. B is moving caustics, A soft foam breakup.
+  vec4 wave1 = texture2D(uNrm, (p + uTime * vec2(0.50, 0.30)) / 5.0);
   mat2 R2 = mat2(0.8, -0.6, 0.6, 0.8);
-  vec2 s2 = texture2D(uNrm, (R2 * p + uTime * vec2(-0.20, 0.34)) / 17.0).rg;
-  vec2 sl = (s1 - 0.5) * 1.0 + (s2 - 0.5) * 1.3 * R2;
+  vec4 wave2 = texture2D(uNrm, (R2 * p + uTime * vec2(-0.20, 0.34)) / 17.0);
+  vec2 sl = (wave1.rg - 0.5) * 1.0 + (wave2.rg - 0.5) * 1.3 * R2;
   #ifndef LOW
   vec2 s3 = texture2D(uNrm, (p * mat2(0.6, 0.8, -0.8, 0.6) + uTime * vec2(0.12, -0.10)) / 61.0).rg;
   sl += (s3 - 0.5) * 1.6 * mat2(0.6, -0.8, 0.8, 0.6);
   #endif
-  float calm = 0.55 + 0.45 * smoothstep(0.0, 30.0, d);          // lapping, not chop, at the quay
+  // Distance alone used to give every pontoon a sandy beach. Grade
+  // La Cala into the sheltered, deeper port basin. Use a smooth ellipse
+  // so the transition stays continuous when viewed from above.
+  vec2 basin = (p - vec2(390.,-1260.)) * vec2(.00106,.00082);
+  float port = (1. - smoothstep(.47,1.,dot(basin,basin))) * (1.-smoothstep(55.,110.,d));
+  float calm = (.55 + .45 * smoothstep(0.,30.,d)) * (1. - .51 * port);
   sl *= 0.46 * calm / (1.0 + dist * 0.0011);
   vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y));
 
-  // depth from the distance to the shore: shallow shelf, then dropping away
-  float depth = 0.25 + 0.06 * min(d, 70.0) + 0.5 * max(d - 70.0, 0.0);
-
-  // seabed seen through the water (sand, rock, a hint of posidonia), shifted by the waves
-  vec2 q = p + N.xz * min(depth, 3.0) * 0.8;
-  float bn = texture2D(uNrm, q / 11.0).a;
-  vec3 sand = vec3(0.70, 0.60, 0.38), rock = vec3(0.26, 0.24, 0.20), weed = vec3(0.10, 0.17, 0.08);
-  vec3 bed = mix(sand, rock, smoothstep(0.30, 0.95, bn) * 0.22);   // rock only as a faint shading over the sand, with soft edges: at 0.50..0.78 and 0.85 it was dark blotches all over the shallows (owner's call)
-  #ifndef LOW
-  float bn2 = texture2D(uNrm, q / 2.9 + 0.37).a;
-  bed = mix(bed, weed, smoothstep(0.55, 0.95, bn2) * 0.55 * smoothstep(0.8, 3.0, depth));
-  bed *= 0.85 + 0.3 * bn2;
-  #endif
-  // Both trips through the water plus the seabed's depth attenuation.
-  vec3 trans = exp(-vec3(1.40, 0.52, 0.45) * depth);
-  vec3 scat = mix(vec3(0.020, 0.50, 0.46), vec3(0.004, 0.085, 0.24), 1.0 - exp(-depth * 0.13));
   float sunK = 1.0;   // [clouds] src/environment/clouds.js: under a cloud the water loses the sun's glint and a good part of its light
   #ifdef CLOUD_SH
   if (uCloudL.z > 0.0) sunK = cloudSun(vWorld);
   #endif
+  float depth = .25 + .06 * min(d,70.) + .5 * max(d-70.,0.) + port*5.;
+  float trans = exp(-depth*.5);
+  vec3 scat = mix(vec3(.014,.49,.51),vec3(.004,.085,.24),1.-exp(-depth*.13));
+  scat = mix(scat, vec3(.012,.135,.167), port);
+  // No seabed fetch on open water. At the cutoff even blue transmission
+  // is below half a thousandth. Derivatives taken outside the branch keep
+  // the seabed stable at the boundary and through the waterline.
+  vec2 q = p + N.xz * min(depth,3.) * .8;
+  vec2 dx = dFdx(q), dy = dFdy(q);
+  vec3 floorLight = vec3(0.);
+  if (depth < 17.) {
+    float bn = textureGrad(uNrm,q/11.,dx/11.,dy/11.).a;
+    vec3 bed = mix(vec3(.74,.645,.428),vec3(.27,.255,.215),smoothstep(.30,.95,bn)*.22);
+    #ifndef LOW
+    float bn2 = textureGrad(uNrm,q/2.9 + .37,dx/2.9,dy/2.9).a;
+    bed = mix(bed,vec3(.10,.17,.08),smoothstep(.55,.95,bn2)*.55*smoothstep(.8,3.,depth));
+    bed *= .85 + .3 * bn2;
+    #endif
+    // First order corrections around the common attenuation exponent
+    // approximate red/green/blue falloff without three more exponentials.
+    vec3 atten = vec3(trans*trans*(1.+.1*depth),1.-.02*depth,1.+.05*depth)*trans;
+    float lace = max(wave1.b, wave2.b);
+    float shimmer = (lace-.31) * (1.-smoothstep(1.,4.,depth)) * max(uSunDir.y,0.) * sunK * min(1.,uSunCol.g);
+    floorLight = bed * atten * (1. + .52*shimmer);
+  }
   float lit = (0.62 + 0.55 * max(dot(N, uSunDir), 0.0) * sunK) * (0.6 + 0.4 * sunK);
-  vec3 body = (bed * trans + scat * (1.0 - exp(-depth * 0.5))) * lit * uAmb;
+  vec3 body = (floorLight + scat * (1.0 - trans)) * lit * uAmb;
 
   // sky reflection (fresnel) and the sun glint path
-  float ndv = max(dot(N, V), 0.0);
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
   float fres = mix(0.03, 1.0, pow(1.0 - ndv, 4.2));
   vec3 Rf = reflect(-V, N); Rf.y = abs(Rf.y);
-  vec3 col = mix(body, skyCol(Rf), fres);
   float sd = max(dot(Rf, uSunDir), 0.0);
+  vec3 col = mix(body, skyCol(Rf, sd), fres);
   col += uSunCol * (pow(sd, 900.0) * 34.0 + pow(sd, 90.0) * 1.3 + pow(sd, 7.0) * 0.07) * (0.35 + 0.65 * fres) * sunK;
 
-  // shoreline: lapping foam, crisp waterline, lines of surf running out from the edge
+  // shoreline: lapping foam, crisp waterline, lines of surf rolling towards the beach
   // Both foam factors are exactly zero past 7 m. Take gradients before
   // branching so the mip level stays defined along the boundary.
-  vec2 uv1 = p / 9.0 + vec2(uTime * 0.010, 0.0);
   vec2 uv2 = p / 2.7 - vec2(0.0, uTime * 0.018);
-  vec2 dx1 = dFdx(uv1), dy1 = dFdy(uv1), dx2 = dFdx(uv2), dy2 = dFdy(uv2);
+  vec2 dx2 = dFdx(uv2), dy2 = dFdy(uv2);
   float foam = 0.0;
   if (d < 7.0) {
-    float n1 = textureGrad(uNrm, uv1, dx1, dy1).a;
+    float n1 = wave2.a;
     float n2 = textureGrad(uNrm, uv2, dx2, dy2).a;
     float lap = 0.5 + 0.5 * sin(uTime * 0.75 + n1 * 6.283);
     float wd = 0.30 + 1.30 * lap;
     float edge = 1.0 - smoothstep(0.0, wd, d + (n1 - 0.5) * 0.9);
     foam = edge * smoothstep(0.30, 0.62, n2 * 0.6 + n1 * 0.55);
     foam = max(foam * 0.9, (1.0 - smoothstep(0.0, 0.22, d)) * 0.85);
-    float rings = smoothstep(0.80, 1.0, sin(d * 1.15 - uTime * 0.8 + n1 * 3.0)) * (1.0 - smoothstep(0.8, 7.0, d)) * smoothstep(0.35, 0.9, n2 + n1 * 0.5) * 0.35;
-    foam = clamp(foam + rings, 0.0, 1.0);
+    float rings = smoothstep(0.80, 1.0, sin(d * 1.15 + uTime * 0.8 + n1 * 3.0)) * (1.0 - smoothstep(0.8, 7.0, d)) * smoothstep(0.35, 0.9, n2 + n1 * 0.5) * 0.35;
+    foam = clamp(foam + rings, 0.0, 1.0) * (1.0 - .85 * port);
+    // A narrow, rippling contact shadow under the harbour walls.
+    col *= 1. - .34 * port * (1. - smoothstep(.0, 2.1, d + .6*(n2-.5)));
     col = mix(col, vec3(0.96, 0.98, 1.0) * (0.78 + 0.22 * lit) * uAmb, foam);
   }
 
   // soft waterline; clear glass round the drowning spot so the lapa can be seen going down
   float alpha = smoothstep(-0.1, 0.25, d);
-  float clearA = uClear.w * (1.0 - smoothstep(0.35 * uClear.z, uClear.z, length(p - uClear.xy)));
-  alpha = min(alpha, 1.0 - 0.58 * clearA * (1.0 - foam));
+  if (uClear.w > 0.) {
+    float clearA = uClear.w * (1.0 - smoothstep(0.35 * uClear.z, uClear.z, length(p - uClear.xy)));
+    alpha = min(alpha, 1.0 - 0.58 * clearA * (1.0 - foam));
+  }
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -270,7 +314,9 @@ void main() {
 }`;
 
 function makeDisc() {
-  const NR = 48, M = 38, r0 = 2, R = 24000, pos = [], idx = [];
+  // Keep the 48-sided horizon and interpolation precision near the camera.
+  // The water is planar, so the intermediate logarithmic rings can be sparse.
+  const NR = 48, M = 11, r0 = 2, R = 24000, pos = [], idx = [];
   pos.push(0, 0, 0);
   for (let i = 0; i <= M; i++) {
     const r = r0 * Math.pow(R / r0, i / M);
@@ -469,7 +515,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   const extras = new Map();   // tile key -> shore items harvested when the tile reached full detail
   let extrasDirty = false, extrasAt = 0;
 
-  // Is (x, z) open water? Exact (a 2 m field, bilinear) near the camera, the manifest coastline (world.isLand) elsewhere.
+  // Is (x, z) open water? Exact (a 3 m field, bilinear) near the camera, the manifest coastline (world.isLand) elsewhere.
   // Never true before the manifest is in: nobody drowns while the map is still loading.
   function isWater(x, z) {
     if (front) { const v = sampleField(front, x, z); if (v === v) return v > 0; }
