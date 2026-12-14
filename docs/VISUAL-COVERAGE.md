@@ -14,9 +14,9 @@ The report enumerates every registered street model with its triangle counts, th
 |---|---|---|
 | Street trees | 22 registered tree and shrub variants, 61 geometry levels. Test for invalid geometry, UV clipping and opaque/cutout material selection. | Check distant tile stand-ins, mixed stands, overpasses and night views. |
 | Building atlas | 300 named layers. 37 changed in the storefront pass and 91 in the following balcony pass, with some overlap. All 8 mip levels matched the reference calculation. | Review roof tiles, industrial, coastal, religious, landmark and residential variants individually. |
-| Street furniture | 37 of 107 street models use the shared furniture finish. | Inspect finish scale and wear on each family, including low-detail switches. |
+| Street furniture | 60 of 107 street models use the shared furniture finish. | Inspect finish scale and wear on each family, including low-detail switches. |
 | Ballarò, Capo and Vucciria | All five stall bodies, four striped awnings, tarp and crate pile share the existing furniture map. Frame and goods position, tint and UV streams match the intact models. Vucciria fruit and canopy captures at (322.7,-336.7) and (320.6,-355.5). Checked 78 routes and stall clearance. | Fish, cured meat, cheese and signs now use the 64px strip of the shared atlas. Verify moving shots, shadows and closing time on a phone. |
-| Other registered props | 48 remaining after excluding furniture and trees. Includes 6 parked vehicles with screen-size LOD. | Inspect refuse, rubble and abandoned items, signals, signs, posts, hedge, weeds, kiosk and parked scooter. |
+| Other registered props | 25 remaining after excluding furniture and trees. Includes 6 parked vehicles with screen-size LOD. | Inspect signals, signs, posts, hedge, weeds, kiosk and parked scooter. |
 | Source images | 542 files at census, including 302 sky pages, 203 pedestrian images and 31 UI files. | Trace live use, distinguish source art and material data, preserve readability and attribution. |
 | Procedural artwork | 75 candidate source modules at census. | Audit roads and markings, signage, walls, bridges, water, weather, terrain, vegetation, stadium, jobs, event spaces, people, vehicles and interiors, effects and UI. |
 
@@ -48,3 +48,11 @@ node tools/tests/market-routes.mjs
 tools/release/withbrowser.sh node tools/perf/market-check.mjs <local-build> /tmp/market-noon 13
 tools/release/withbrowser.sh node tools/perf/market-check.mjs <local-build> /tmp/market-evening 19.5
 ```
+
+## Street waste and discarded furniture
+
+[Palermo photo reference at ZEN 2](https://palermo.repubblica.it/cronaca/2021/03/05/foto/palermo_capre_sui_materassi_abbandonati_le_immagini_del_degrado_allo_zen_2-290511569/1/). Compared matching isolated views of 14 props including burnt piles, mattresses, paper and cardboard. Eight patches share a 64 px row of the existing atlas (+18,498 bytes WebP, about 341 KiB more with RGBA8 mipmaps). No additional texture sampler.
+
+The 24 affected models across 42 geometry levels retain the same triangle counts. After welding, their combined geometry buffers went from 952,162 to 625,782 bytes and 24,375 to 12,948 vertices. These are registry totals, not per-frame savings. Small hard-surface models gained UV bytes. Check sack creases at grazing angles and distant litter on mobile.
+
+Mac WebKit, 1688×780, 22 seconds each, including the daytime club and Sciarra changes. Via Maqueda measured 60.12 FPS, 4 frames over 25 ms, 3.22 ms render time, 278 calls and 549k triangles on average. Foro Italico toward Porta Felice measured 60.07 FPS, 3 frames over 25 ms, 3.75 ms render time, 474 calls and 917k triangles. Both p99 intervals were 20 ms (previously 19 ms), with no frames over 50 ms. Neither route measures the club up close.

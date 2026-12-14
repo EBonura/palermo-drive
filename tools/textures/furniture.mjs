@@ -206,4 +206,57 @@ for(let tile=0;tile<8;tile++){
   const source=Buffer.from('<svg width="256" height="128" xmlns="http://www.w3.org/2000/svg"><g transform="translate(16 16)">'+svg+'</g></svg>');
   images.push({input:await sharp(source).resize(128).png().toBuffer(),top:640,left:tile*128});
 }
-await sharp({create:{width:1024,height:704,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v3.webp');
+// Kerb materials. 8px guard on every edge, linear tint multiplier around 185.
+// Keep the authored folds in the bag's coordinates when it tumbles.
+for (let tile=0;tile<8;tile++) {
+  const data=Buffer.alloc(128*64*3);
+  for(let j=0;j<64;j++) for(let i=0;i<128;i++){
+    const x=i-8,y=j-8,u=x/112,v=y/48;
+    const speck=rand()-.5, smudge=noise(x/15,y/8), fine=noise(x/3,y/2);
+    const dist=Math.min(x,111-x,y*2,94-y*2);
+    let l=185+speck*24+smudge*32, rust=0;
+    if(tile===0||tile===1){
+      // Compression folds pulled towards the tie and irregular translucent patches.
+      const a=(x-56)/(1+.035*Math.max(0,y))+3*smudge;
+      const crease=Math.sin(1.9*a+fine);
+      l+=48*crease+40*noise(a*.55,v*5)+21*Math.sin(a*4.7)+fine*31;
+      if(tile===1)l+=smudge*70-74*Math.max(0,noise(x/17,y/3)+.12);
+    }else if(tile===2){
+      // Corrugated fibreboard with a strip of tape, barcode and scuffed corners.
+      l+=12*Math.cos(x*2.3)+fine*34-78*Math.exp(-Math.max(0,dist)*.42);
+      if(Math.abs(x-54)<7)l+=Math.abs(x-54)>5?-49:26;
+      if(x>70&&x<102&&y>19&&y<39)l=y<24||y>35||x<74||x>98||noise(x*1.1,2)<0?238:42;
+      if(x>9&&x<32&&y>6&&y<16&&y%4===0)l-=98;
+    }else if(tile===3){
+      // Newsprint, an uneven central crease, columns, photo and masthead.
+      l=221+speck*25+smudge*33-40*Math.exp(-Math.abs(x-56));
+      if(x>4&&x<107&&y>3&&y<11)l=x%7===0?206:51;
+      if(x>5&&x<106&&x%26>3&&y>13&&y<45&&y%3===0)l-=122;
+      if(x>7&&x<48&&y>14&&y<33)l=114+smudge*95+speck*80;
+    }else if(tile===4){
+      // Quilted ticking. Long axis is horizontal in the strip.
+      const dx=(x+8)%16-8,dy=(y+8)%16-8;
+      const r=Math.hypot(dx,dy);
+      l+=22*Math.cos((x+y)*.39)+21*Math.cos((x-y)*.39)-140*Math.exp(-r*r*.28);
+      if(dist<4)l-=dist<2?86:38;
+      rust=Math.max(0,.36-u+smudge*.8);l-=105*rust;
+    }else if(tile===5){
+      l+=16*Math.cos(x*3.1)+14*Math.cos(y*3.1)+fine*50;
+      if(dist<4||Math.abs(x-56)<2)l-=75;
+      if((x===52||x===60||y===4)&&j%3)l+=52;
+    }else if(tile===6){
+      l+=fine*132+speck*55+smudge*75;
+      if(Math.abs(noise(x/6,y/3))<.045)l-=85;
+      rust=Math.max(0,smudge+.15);
+    }else{
+      l+=36*Math.cos(u*11)+fine*30;
+      if(y<5||y>43)l-=y===2||y===46?100:33;
+      if(Math.abs(y-26+6*Math.sin(x*.06))<4)l-=93;
+    }
+    if(dist<0)l=185,rust=0;
+    for(let k=0;k<3;k++)data[3*(j*128+i)+k]=Math.max(0,Math.min(255,l+[32,-6,-68][k]*rust));
+  }
+  const input=await sharp(data,{raw:{width:128,height:64,channels:3}}).png().toBuffer();
+  images.push({input,top:704,left:tile*128});
+}
+await sharp({create:{width:1024,height:768,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v4.webp');

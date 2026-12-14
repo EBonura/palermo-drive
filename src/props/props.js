@@ -1,5 +1,5 @@
 import { DETAIL_ON } from '../render/detail-tex.js';
-import { finishFurniture } from './furniture.js';
+import { finishFurniture, sackTile } from './furniture.js';
 import { streetFinish } from '../vehicles/street-finish.js';
 import { distanceMesh, vehicleLOD, budgets, vehicleSpan, instanceTier } from '../vehicles/detail.js';
 // Street props and vegetation for the whole city: real OSM street furniture (tile.data.props, baked by tools/tiles.py) plus procedural fill
@@ -155,6 +155,7 @@ class MB {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     if (this.inserts) g.userData.inserts=this.inserts;
+    if (this.sacks) g.userData.sacks=this.sacks;
     g.computeVertexNormals();
     if (this.nrm) { const n = g.attributes.normal; for (const [i, v] of this.nrm) n.setXYZ(i, v[0], v[1], v[2]); }
     return g;
@@ -732,14 +733,32 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
       const ux = t[1][0] - t[0][0], uy = t[1][1] - t[0][1], uz = t[1][2] - t[0][2], wx = t[2][0] - t[0][0], wy = t[2][1] - t[0][1], wz = t[2][2] - t[0][2];
       if ((uy * wz - uz * wy) * mx + (uz * wx - ux * wz) * my + (ux * wy - uy * wx) * mz < 0) tris[n] = [t[0], t[2], t[1]];
     });
-    tris.forEach((t, n) => {
-      const [a, b, c] = t, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
-      let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-      const d = nx * LIT.x + ny * LIT.y + nz * LIT.z, hv = hash3(seed, n, 3), ear = n >= tris.length - 2;
-      let fc = col, kk = 0.97 + 0.06 * hv;
-      if (dark && d > 0.5 && hv > 0.3 && !ear) kk = burnt ? 1.3 : 2.2 + hv;   // the sheen of a black bag
-      else if (pale && hv < 0.12) fc = col.clone().lerp(INSIDE[(seed + n) % 4], 0.25);   // what is inside, seen through the plastic
-      [a, b, c].forEach(v => { const h = (v[1] - lo) / (H * 1.1); if (!ear) mb.nrm.push([mb.p.length / 3, nOf(v)]); mb.vert([ox + v[0], oy + v[1], oz + v[2], 0.62 + 0.38 * Math.min(1, h)], fc, kk); });
+    // One tint per shared vertex. Creases now live in the map, so adjacent
+    // faces can share their positions, normals, colours and UVs after welding.
+    const coords = DETAIL_ON ? new Float32Array(tris.length*6) : null;
+    if (coords) {
+      (mb.sacks ||= new Map()).set(mb.p.length/3,{tile:sackTile(burnt,pale),coords});
+      for(let k=0;k<R;k++) for(let i=0;i<N;i++){
+        const v=rings[k][i];
+        v[3]=.5+.47*Math.cos(i*TAU/N+seed);
+        v[4]=1-bagRings[k][0];
+      }
+    }
+    const tint=pale ? col.clone().lerp(INSIDE[seed%4],.15) : col;
+    let at=0;
+    tris.forEach((t,n)=>{
+      const ear=n>=tris.length-2;
+      for(const v of t){
+        const h=(v[1]-lo)/(H*1.1), normal=nOf(v);
+        if(!ear)mb.nrm.push([mb.p.length/3,normal]);
+        const lit=normal[0]*LIT.x+normal[1]*LIT.y+normal[2]*LIT.z;
+        const shine=dark && !ear ? Math.max(0,lit-.5)*(burnt ? .5 : 2.6) : 0;
+        mb.vert([ox+v[0],oy+v[1],oz+v[2],.62+.38*Math.min(1,h)],pale && lit<-.22?tint:col,1+shine);
+        if(coords){
+          coords[at++]=v[3]??.5;
+          coords[at++]=v[4]??(v===bot?1:0);
+        }
+      }
     });
   };
   // A heap that settles: each piece lands on what is already there (a coarse height field), so nothing floats and the bags lean on each other. Blocks (the bins) raise the field.
@@ -786,6 +805,7 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     for (let i = 0; i < n; i++) {
       const a = hash3(seed, i, 21) * TAU, rr = 0.75 + hash3(seed, i, 22) * 0.5, x = ox + Math.cos(a) * rx * rr, z = oz + Math.sin(a) * rz * rr, w = 0.08 + hash3(seed, i, 23) * 0.18, d = w * (0.5 + hash3(seed, i, 24) * 0.5), ro = hash3(seed, i, 25) * TAU;
       const c = Math.cos(ro), s = Math.sin(ro), col = C(['#ecebe4', '#d9c9a0', '#f2f0ea', '#a98558', '#cfd9e0', '#e3a9bf'][(seed + i) % 6]);
+      mb.swatch('paper');
       mb.face(col, [[-w, -d], [w, -d], [w, d], [-w, d]].map(([p, q], k) => [x + p * c - q * s, 0.014 + (k === 2 ? 0.03 : 0), z + p * s + q * c]), 0.95);
     }
   };
@@ -795,7 +815,10 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     const c = Math.cos(rot), s = Math.sin(rot), P = (px, py, pz) => [x + px * c - pz * s, y + py, z + px * s + pz * c];
     const col = BOARD[seed % 3], in_ = col.clone().multiplyScalar(0.62);
     const v = [P(-w, 0, -d), P(w, 0, -d), P(w, 0, d), P(-w, 0, d), P(-w, h, -d), P(w, h, -d), P(w, h, d), P(-w, h, d)];
-    for (const [a, b, e, f, k] of [[0, 1, 5, 4, 0.8], [1, 2, 6, 5, 0.9], [2, 3, 7, 6, 1], [3, 0, 4, 7, 0.85]]) mb.face(col, [v[a], v[b], v[e], v[f]], k);
+    for (const [a, b, e, f, k] of [[0, 1, 5, 4, 0.8], [1, 2, 6, 5, 0.9], [2, 3, 7, 6, 1], [3, 0, 4, 7, 0.85]]) {
+      if(a===2 || a===0) mb.swatch('packing');
+      mb.face(col, [v[a], v[b], v[e], v[f]], k);
+    }
     mb.face(in_, [P(-w, h * 0.3, -d), P(w, h * 0.3, -d), P(w, h * 0.3, d), P(-w, h * 0.3, d)], 1);
     const fl = 0.55 + hash3(seed, 1, 1) * 0.5;   // the four flaps fall open
     mb.face(col, [v[4], v[5], P(w, h + d * Math.cos(fl), -d - d * Math.sin(fl)), P(-w, h + d * Math.cos(fl), -d - d * Math.sin(fl))], 1.05);
@@ -805,7 +828,7 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
   const crate = (mb, x, y, z, rot, hex) => {
     const w = 0.28, d = 0.2, h = 0.2, c = Math.cos(rot), s = Math.sin(rot), P = (px, py, pz) => [x + px * c - pz * s, y + py, z + px * s + pz * c], col = C(hex), dk = col.clone().multiplyScalar(0.55);
     const v = [P(-w, 0, -d), P(w, 0, -d), P(w, 0, d), P(-w, 0, d), P(-w, h, -d), P(w, h, -d), P(w, h, d), P(-w, h, d)];
-    for (const [a, b, e, f] of [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) { mb.face(col, [v[a], v[b], v[e], v[f]], 0.95);
+    for (const [a, b, e, f] of [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) { mb.swatch('crate'); mb.face(col, [v[a], v[b], v[e], v[f]], 0.95);
       const m = (A, B, t) => A.map((q, i) => q + (B[i] - q) * t);   // the slots of the crate's sides
       for (const t of [0.35, 0.65]) mb.face(dk, [m(v[a], v[f], t - 0.07), m(v[b], v[e], t - 0.07), m(v[b], v[e], t + 0.07), m(v[a], v[f], t + 0.07)].map(q => q.map((u, i) => i === 1 ? u : u)), 1); }
     mb.face(dk, [v[0], v[1], v[2], v[3]].map(q => [q[0], q[1] + 0.03, q[2]]), 0.8);
@@ -1036,6 +1059,7 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     const mb = new MB();
     for (let i = 0; i < n; i++) {
       const x = (hash3(i, name.length, 5) - 0.5) * 1.6, z = (hash3(i, name.length, 6) - 0.5) * 0.9, rot = hash3(i, name.length, 7) * TAU, k = kinds[i % kinds.length];
+      if (k === 'paper' || k === 'leaf') mb.swatch(k);
       if (k === 'paper') quad(mb, x, z, 0.1 + hash3(i, 1, 9) * 0.1, 0.07, rot, C(['#e6e3d8', '#cfd6dc', '#d9c9a0'][i % 3]));
       else if (k === 'bottle') mb.box(x - 0.1, 0.0, z - 0.03, x + 0.1, 0.06, z + 0.03, C(['#9ec4d4', '#3f7a5a', '#d8d8d0'][i % 3]), 0.8, 1, false);
       else if (k === 'can') mb.box(x - 0.04, 0.0, z - 0.04, x + 0.04, 0.12, z + 0.04, C(['#b8b8b2', '#b3262a', '#2f5f93'][i % 3]), 0.8, 1, false);

@@ -18,6 +18,7 @@ const { outputFiles } = buildSync({
   stdin:{contents:`
     export { marketModels } from './src/streetlife/market-models.js';
     export { MARKETS } from './src/streetlife/markets-data.js';
+    export { weldModel } from './src/core/core.js';
     export { PROP_MODELS } from './src/props/props.js';
     export { LAYERS } from './src/buildings/atlas-layers.js';
     export { leafAtlas } from './src/props/tree-detail.js';
@@ -43,11 +44,22 @@ try {
     const rgba = atlas.getContext('2d').getImageData(0,0,width,height).data;
     const cards = {};
     for (const [id,m] of Object.entries(census.PROP_MODELS)) {
-      const model = props[id] = {material:m.mat, furniture:!!m.finish, triangles:[]};
+      const model = props[id] = {material:m.mat, furniture:!!m.finish, triangles:[], buffers:[]};
       for (const g of [m.geo,m.lo,m.lo2]) {
         if (!g) continue;
         const pos = g.attributes.position;
         model.triangles.push((g.index || pos).count/3);
+        const mesh=census.weldModel(g.clone());
+        const arrays=Object.values(mesh.attributes).concat(mesh.index||[]);
+        model.buffers.push({
+          vertices:mesh.attributes.position.count,
+          bytes:arrays.reduce((n,a)=>n+a.array.byteLength,0)
+        });
+        if (m.finish) {
+          const uv=mesh.attributes.uv;
+          if (!uv || uv.count!==mesh.attributes.position.count || !uv.array.every(x=>x>=0&&x<=1))
+            throw Error('Invalid furniture UV '+id);
+        }
         if (m.mat !== 'tree') continue;
         const uv = g.attributes.uv;
         let alphaTest = false;
