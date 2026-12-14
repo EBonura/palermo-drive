@@ -1,5 +1,6 @@
 // What each feature costs on an Apple GPU, measured in real WebKit (a WKWebView, ANGLE on Metal: the same tile-based GPU family as an iPhone's).
 //   node tools/perf/gpucost.mjs drive --spots foroBack,maqueda --time 13 --secs 30   # game draws at natural cadence, no readback
+//   node tools/perf/gpucost.mjs drive --reveal --spots foroBack,maqueda --secs 5 --q 'uploads&shadertrace'   # stand still from the start of the loading fade
 //   node tools/perf/gpucost.mjs costs [--spots qc,ballaro] [--k 4] [--v sh0,fog0,...] [--rounds 10] [--n 12] [--pr 2] [--rep 4] [--warm 8]   # per-feature cost, base against each variant in the same page (--v wx=rain: another weather)
 //   node tools/perf/gpucost.mjs census [--spots qc] [--frames 30]                                      # draws and triangles by material (three's count of whole meshes and what reaches GL), GL calls, programs: one frame, or the mean of several
 //   node tools/perf/gpucost.mjs whole [--spots qc] [--k 4] [--n 60] [--root dir]                         # the whole frame at the raised pixel ratio (three samples) and at the phone's: for comparing two checkouts, page by page in turn
@@ -64,7 +65,7 @@ function serve(root) {
 }
 // Let WebKit and the game schedule frames normally for driving. The GPU
 // cost probe deliberately waits on a pixel and cannot measure frame pacing.
-async function drivePage(route, seconds, settle, install, measure) {
+async function drivePage(route, seconds, settle, install, measure, reveal) {
   const post = msg => window.webkit.messageHandlers.probe.postMessage(msg);
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   try {
@@ -73,14 +74,37 @@ async function drivePage(route, seconds, settle, install, measure) {
       const Audio = window[k];
       if (Audio) window[k] = class extends Audio { constructor(...a) { super(...a); super.suspend(); } resume() { return Promise.resolve(); } };
     }
-    while (!window.game || document.querySelector('#loading:not(.gone)')) await wait(250);
-    await wait(settle);
-    install();
-    if (route.line) window.__drv.start(route.line, route.v);
-    const timing = await measure(seconds, new URLSearchParams(location.search).has('sections'));
+    let timing;
+    if (reveal) {
+      // Install before the loading screen leaves. The normal settled run
+      // misses first-use shader links, geometry uploads and texture reads.
+      while (!window.pdLoading) await wait(20);
+      const pd = window.pdLoading, leave = pd.leave;
+      const marks = {};
+      timing = await new Promise((resolve, reject) => {
+        pd.leave = function (onReveal, ms) {
+          pd.leave = leave;
+          marks.start = performance.now();
+          measure(seconds, true).then(resolve, reject);
+          const done = leave.call(this, () => {
+            marks.reveal = performance.now();
+            onReveal?.();
+          }, ms);
+          done.then(() => { marks.end = performance.now(); });
+          return done;
+        };
+      });
+      timing.loading = marks;
+    } else {
+      while (!window.game || document.querySelector('#loading:not(.gone)')) await wait(250);
+      await wait(settle);
+      install();
+      if (route.line) window.__drv.start(route.line, route.v);
+      timing = await measure(seconds, new URLSearchParams(location.search).has('sections'));
+    }
     const rec = window.__pdRec?.analyse();
     const canvas = window.game.renderer.domElement;
-    post(JSON.stringify({ timing, drive: window.__drv.status(), size: [canvas.width, canvas.height], stutters: rec?.stutters }));
+    post(JSON.stringify({ timing, drive: reveal ? null : window.__drv.status(), size: [canvas.width, canvas.height], stutters: rec?.stutters }));
   } catch (e) { post(JSON.stringify({ error: String(e) })); }
   finally { window.__drv?.stop(); post('done'); }
 }
@@ -95,7 +119,7 @@ async function page(port, spot, plan, { q = '', attr = null, settle = 8000, limi
   if (route) {
     const l = route.line;
     at = route.at || [l[0], l[1], Math.atan2(l[2] - l[0], l[3] - l[1])];
-    fs.writeFileSync(probe, `(${drivePage})(${JSON.stringify(route)},${+arg('secs', 24)},${settle},${PAGE_DRIVER},${measureFrames})`);
+    fs.writeFileSync(probe, `(${drivePage})(${JSON.stringify(route)},${+arg('secs', 24)},${settle},${PAGE_DRIVER},${measureFrames},${!!arg('reveal', false)})`);
     q += '&cloud=off';
   } else fs.writeFileSync(probe, `window.__PROBE = ${JSON.stringify(cfg)};\n` + fs.readFileSync(path.join(HERE, 'probe.js'), 'utf8'));
   const url = `http://127.0.0.1:${port}/?help=0&play&at=${at}&fixres&debug&p2p=off&cam=${arg('cam', 1)}${/(^|&)time=/.test(q + '&' + Q) ? '' : '&time=' + arg('time', 12)}${Q ? '&' + Q : ''}${q ? '&' + q : ''}`;

@@ -4471,13 +4471,27 @@ const MARKET_OR_POOR = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraff
 // ctx: { scene, raisedMask, CURB }. Props now exist per tile only: call api.attachWorld(world) once the streamer exists; every tile that
 // reaches full detail gets its props (parked cars, bins, rubbish, scooters, trees, lamps, benches, kiosks, stalls ...), built in slices of a few
 // ms per frame and disposed when the tile drops. The collidePlayer API (cars yeeted, rubbish bursting, trees felled) works on all of them.
-// Compile both passes with the billboard's real vertex layout. No draw or
-// posterMaterial.need() here, so the large atlas stays demand-loaded.
-export function warmBillboard(prepareOne) {
-  const mesh = new THREE.InstancedMesh(MODELS.billboard.geo, MATS.poster, 1);
-  mesh.setColorAt(0, posterCol(0));
-  mesh.castShadow = mesh.receiveShadow = true;
-  try { prepareOne(mesh); } finally { mesh.dispose(); }
+// The first street tile can finish just as the loading screen opens.
+// Compile its common instanced variants against the real vertex layouts.
+// Compilation alone doesn't upload textures. Upload one ready atlas per
+// covered frame without waiting for the network or painting any posters.
+export function warmStreetProps(prepareOne, renderer) {
+  for (const name of ['billboard', 'ficus', 'awning', 'spr', 'signal']) {
+    const model = MODELS[name];
+    const mesh = new THREE.InstancedMesh(model.geo, MATS[model.mat], 1);
+    mesh.setColorAt(0, name === 'billboard' ? posterCol(0) : WHITE_IC);
+    mesh.castShadow = name !== 'spr';
+    mesh.receiveShadow = true;
+    try { prepareOne(mesh); } finally { mesh.dispose(); }
+  }
+  const pending = [MATS.sprite.map, MATS.tree.map].filter(Boolean);
+  return () => {
+    if (!pending.length) return;
+    const map = pending.at(-1);
+    if (!map.image?.width || renderer.getContext().isContextLost()) return;
+    pending.pop();
+    renderer.initTexture(map);
+  };
 }
 
 export function buildProps(ctx) {

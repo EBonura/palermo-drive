@@ -287,7 +287,10 @@ export const measureFrames = async (seconds, sections = false) => {
     lateTasks: frames.filter(f => f.taskAt - f.start - f.render > 8).length,
     costlyPolls: frames.filter(f => f.pollMs > 1).length,
   } : undefined;
-  return { culling, streaming, probe, hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
+  // The first frame has no preceding interval, so it is absent from cadence.
+  const first = sections ? { loopMs: frames[0].start + frames[0].render - frames[0].began,
+    renderMs: frames[0].render, costs: frames[0].costs } : undefined;
+  return { culling, streaming, probe, first, hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
     cadence, p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
     // Compact rows keep long drives within WebKit's message limit.
