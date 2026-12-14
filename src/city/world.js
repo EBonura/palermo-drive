@@ -39,6 +39,7 @@ import { carriageway } from '../props/tree-road.js';   // the one trunk-off-the-
 import { buildFarTrees } from '../props/treefar.js';   // the far level of the trees, made with a tile's low detail
 import { createFarCity } from './context.js';
 import { groundBlocks, indexGround } from './coarse-ground.js';
+import { ROCK_GLSL, FACET_GLSL, ROCK_NOISE } from './hills-rock.js';
 import { createHills } from './hills.js';   // finer far mesh for the hill tiles (assets/world/hills.bin)
 import { GARDEN_REGION as GR, gardenTile } from './gardens.js';
 import { fastIndex } from '../roads/expressway.js';   // where the fast roads are: the pavements along them are shoulders
@@ -248,38 +249,6 @@ const FAR_FILL = 0.5, TERRAIN_FILL = 0.4;
 const TILING_GLSL = `
 float tvh( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float tvn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( tvh( i ), tvh( i + vec2( 1.0, 0.0 ) ), f.x ), mix( tvh( i + vec2( 0.0, 1.0 ) ), tvh( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }`;
-// Mountains as limestone (board item 4 of the Mondello round): on slopes steeper than about 25 degrees, above 40 m, the ground colour gives way to grey rock with horizontal strata
-// (bands in height, bent by two noises) and dark green-brown scrub on the gentler part of the slope; level ground and anything below 40 m keep their own colour. On the steep part the
-// normal is mixed with the face normal (derivatives), so the 25 m facets of the far mesh light as crags instead of a smooth ramp. rkC (0..1) is how much rock a fragment is.
-const ROCK_GLSL = `
-float rkY = HPOS.y, rkS = 1.0 - clamp( HNY, 0.0, 1.0 ), rkC = 0.0, rkB = 0.5, rkN = 0.5;
-if ( rkY > 40.0 && rkS > 0.01 ) {
-  float rkH = smoothstep( 40.0, 110.0, rkY ), rkW = smoothstep( 0.01, 0.06, rkS ) * rkH;   // 8 to 20 degrees: city streets stay as they are
-  vec3 rkT = vec3( texture2D( rkNoise, HPOS.xz / ( 41.0 * 64.0 ) ).r, texture2D( rkNoise, HPOS.xz / ( 11.0 * 64.0 ) + 0.37 ).g, texture2D( rkNoise, HPOS.xz / ( 67.0 * 64.0 ) + 0.71 ).b );
-  float n1 = rkT.r, n2 = rkT.g;
-  float rkR = smoothstep( 0.2, 0.42, rkS + 0.1 * ( n1 - 0.5 ) );
-  float rkRd = HROAD;   // 0 to 1: how close a carriageway is (roadField): the bank of a road bench is earth and scrub, not rock
-  rkC = rkR * rkH * ( 1.0 - 0.7 * rkRd ); rkN = n2;
-  float band = fract( rkY / 26.0 + n1 * 2.3 + n2 * 0.5 ); rkB = band;   // ledges: each layer darkens towards its foot and is lit on its top edge
-  // warm limestone, golden to pink-ochre in the photos of the north-west cliffs and the A29 (grey and cream before): dark brown in the hollows, buff on the faces, vertical water streaks, faint ledges
-  vec3 rock = mix( vec3( 0.20, 0.145, 0.105 ), vec3( 0.50, 0.375, 0.265 ), clamp( 0.45 + 0.4 * n2 + 0.15 * ( n1 - 0.5 ), 0.0, 1.0 ) ) * ( 1.0 + 0.5 * rkR * rkR * rkR * ( band - 0.5 ) * 0.22 );
-  rock *= 0.8 + 0.36 * smoothstep( 0.25, 0.75, texture2D( rkNoise, vec2( ( HPOS.x + HPOS.z ) / ( 6.0 * 64.0 ), HPOS.y / ( 70.0 * 64.0 ) + 0.13 ) ).g );
-  vec3 scrub = mix( vec3( 0.11, 0.13, 0.07 ), vec3( 0.26, 0.25, 0.14 ), clamp( n1 * 0.8 + n2 * 0.4, 0.0, 1.0 ) );
-  rock = mix( rock, rock * vec3( 1.1, 0.92, 0.7 ), smoothstep( 0.45, 0.7, rkT.b ) * 0.6 );   // ochre patches
-  rock = mix( rock, rock * vec3( 1.06, 0.86, 0.84 ), smoothstep( 0.4, 0.7, rkT.r ) * 0.45 );   // pink ones
-  vec3 scree = vec3( 0.50, 0.45, 0.37 ) * ( 0.85 + 0.3 * n2 );
-  scrub = mix( scrub, scree, smoothstep( 0.55, 0.8, n2 + 0.4 * ( rkS - 0.15 ) ) * smoothstep( 0.1, 0.2, rkS ) * ( 1.0 - rkRd ) );
-  if ( rkRd > 0.01 ) {   // the cut: brown earth with a fringe of grass and broom, over the same slope
-    vec3 cutE = mix( vec3( 0.12, 0.085, 0.052 ), vec3( 0.26, 0.19, 0.12 ), clamp( 0.45 + 0.7 * ( n2 - 0.5 ) + 0.4 * ( rkT.b - 0.5 ), 0.0, 1.0 ) );
-    cutE = mix( cutE, scrub * 1.5, smoothstep( 0.5, 0.75, n1 ) * 0.7 );
-    rock = mix( rock, cutE, rkRd * 0.92 ); scrub = mix( scrub, cutE, rkRd * 0.6 );
-  }
-  diffuseColor.rgb = mix( diffuseColor.rgb, mix( scrub, rock, rkR ) * ( 0.25 + 0.75 * clamp( HDT / 0.8, 0.0, 1.4 ) ), rkW );   // HDT: the detail texture's brightness (the tile terrain), so rock keeps its flecks and streaks up close
-  hzRk = 1.0 - 0.8 * rkW;
-}`;
-const FACET_GLSL = `\nnormal = normalize( mix( normal, normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ), 0.6 * rkC ) );\nnormal = normalize( normal + rkC * rkC * vec3( 0.6 * ( rkN - 0.5 ), 0.3 * ( rkB - 0.5 ), 0.0 ) );`;
-// a 64 x 64 random texture (one channel per scale, bilinear and mipmapped, so the detail fades out with distance instead of shimmering) for ROCK_GLSL: three noise lookups cost less than the hashes they replace
-const ROCK_NOISE = (() => { const d = new Uint8Array(64 * 64 * 4); let q = 12345; for (let i = 0; i < d.length; i++) { q = (q * 1664525 + 1013904223) >>> 0; d[i] = q >>> 24; } const t = new THREE.DataTexture(d, 64, 64, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
 const NORMAL_NOFLIP = () => THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0');
 // Distant mountains read hazed blue #7297b4 (style guide section 6, board item n9): more with height and, now, with the real distance from the camera, in the shader of every
 // terrain material (full detail, low detail ring and the far mesh), so a hill that is half in one and half in another has no seam and nothing is tinted up close.
