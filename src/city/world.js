@@ -21,7 +21,7 @@ import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cyp
 import * as THREE from 'three';
 import { applyBounds, tileBounds } from '../render/tile-bounds.js';
 import { compactIds } from '../render/compact.js';
-import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld } from '../core/core.js';
+import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weld } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
 import * as workPool from '../workers/work-pool.js';
@@ -533,6 +533,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (obj) {   // the matrices frozen and the programs linked a slice at a time too (a part of a tile has thousands of nodes; both were one step of 10 to 20 ms of the throttled frame)
       const nodes = []; obj.traverse(o => { nodes.push(o); });
       for (let i = 0; i < nodes.length; i++) { const o = nodes[i]; o.updateMatrix(); o.matrixAutoUpdate = false; if ((i & 15) === 15 && sliceOver()) yield; }
+      if (name === 'bldFull' && !world.hurry) {
+        for (const node of nodes) {
+          const map = node.material?.map;
+          if (!map?.isCanvasTexture) continue;
+          flushCanvas(map);
+          if (sliceOver()) yield;
+        }
+      }
       if (hooks.prep && hooks.prepOne) { for (let i = 0; i < nodes.length; i++) { hooks.prepOne(nodes[i]); if (sliceOver()) yield; } sliced = true; }
     }
     setPart(t, name, obj, tris, sliced);
@@ -1641,6 +1649,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'bldFull:canopy';
     if (typeof location !== 'undefined' && location.search.includes('canopies')) try { const cg = buildCanopies(t.data.canopies, t.data.roads); if (cg) bg.add(cg); } catch (e) { console.error('[world] canopies', e); }
     t.stage = 'bldFull:free'; freeAfterUpload(bg);   // (the landmark models added next keep their arrays: src/player/camera-clear.js reads them)
+    // While the landmarks are still being built, let the renderer upload
+    // one ordinary facade at a time. These meshes already use world coords.
+    if (lms.length && hooks.occ?.stageFacade && !Q.has('coldFacades')) {
+      for (const m of bg.children) {
+        if (!m.isMesh || m.isInstancedMesh || !m.geometry.attributes.aLayer) continue;
+        tileBounds(m.geometry);
+        hooks.occ.stageFacade(t, m);
+        if (sliceOver()) yield;
+      }
+    }
     t.stage = 'bldFull:lm'; for (const l of lms) { // landmark models standing in for those generic buildings
       // a model reads the ground under its whole footprint: wait (8 s at most) for the tiles round it that are on their way, so it stands on the streamed ground and not on the far grid
       for (let t0 = performance.now(); t.want >= 2 && performance.now() - t0 < 8000 && lmNeighboursPending(l);) yield new Promise(r => setTimeout(r, 200));

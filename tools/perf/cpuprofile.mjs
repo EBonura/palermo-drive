@@ -191,7 +191,7 @@ for (const c of CPUS) for (const id of names) {
   const R = await scene(id, c).catch(e => ({ scene: id, cpu: c, failed: e.message }));
   fs.writeFileSync(path.join(OUT, `${LABEL}-${id}-${c}x.json`), JSON.stringify(R, null, 1));
   if (R.failed) { console.log(`${id} ${c}x FAILED ${R.failed}`); continue; }
-  if (arg('timing-only') === '1') { const { worst, busy, late, ...summary } = R.timing; console.log(id, JSON.stringify(summary), JSON.stringify(R.drive), R.errors.length); continue; }
+  if (arg('timing-only') === '1') { const { worst, busy, late, transfers, textures, ...summary } = R.timing; console.log(id, JSON.stringify(summary), JSON.stringify(R.drive), R.errors.length); continue; }
   const T = R.timing, G = R.trace, P = R.cpuProfile;
   const head = `### ${LABEL}: ${R.name}, ${c}x CPU (${R.profile})\n` +
     `fps ${T.fps}, frame gap p50/p95/p99/max ${T.gapP50}/${T.gapP95}/${T.gapP99}/${T.gapMax} ms; rAF work p50/p95/p99/max ${T.workP50}/${T.workP95}/${T.workP99}/${T.workMax} ms; main ${T.mainMsPerFrame} ms/frame (script ${T.scriptMsPerFrame}, renderer.render ${T.renderMs}); ` +

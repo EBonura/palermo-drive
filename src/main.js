@@ -1225,6 +1225,7 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
   calm = !world || world.visiblePending() === 0 ? calm + 1 : 0;
   if (calm < 2 && performance.now() - t0 < 25000) return requestAnimationFrame(() => waitForCity(t0, calm));
   if (world) world.hurry = false;
+  if (params.get('warm') !== 'off') signage.warm(renderer);
   const el = document.getElementById('loading');
   loadingUp = false;
   titleT0 = performance.now();

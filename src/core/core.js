@@ -174,6 +174,15 @@ const pump = () => {
   if (queue.length) requestAnimationFrame(pump); else pumping = false;
 };
 const uploadSoon = t => { queue.push(t); if (!pumping) { pumping = true; requestAnimationFrame(pump); } };
+// A landmark can become visible before the background queue reaches its
+// maps. Charge those uploads to the streamer's time budget before reveal.
+export function flushCanvas(t) {
+  if (!queue.length || !t?.isCanvasTexture || !glr) return;
+  const i = queue.indexOf(t);
+  if (i < 0 || glr.getContext().isContextLost()) return;
+  queue.splice(i, 1);
+  glr.initTexture(t);
+}
 export function freeCanvas(t, paint) {
   const c = t.image, w = c.width, h = c.height;
   const again = () => { c.width = w; c.height = h; paint(c.getContext('2d'), w, h); t.needsUpdate = true; uploadSoon(t); };

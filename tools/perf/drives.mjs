@@ -42,6 +42,8 @@ export const measureFrames = async (seconds, sections = false) => {
   const g = window.game, r = g.renderer, render = r.render, frames = [];
   let began, raf, costs;
   const links = sections && new URLSearchParams(location.search).has('shadertrace') ? [] : undefined;
+  const uploads = sections && new URLSearchParams(location.search).has('uploads');
+  const textures = uploads ? [] : undefined;
   let lastSlow = sections ? g.world.stats().slow?.at(-1) : null;
   const restore = [];
   if (sections) {
@@ -84,6 +86,44 @@ export const measureFrames = async (seconds, sections = false) => {
       restore.push(() => { r.compile = compile; });
     }
     watch(r, 'compile', 'compile');
+    // ?sections&uploads records buffer traffic and texture uploads. Use
+    // the WebGL overloads' source offsets and element counts, without a GPU sync.
+    if (uploads) {
+      const gl = r.getContext();
+      for (const key of ['bufferData', 'bufferSubData']) {
+        const fn = gl[key], sub = key === 'bufferSubData', label = sub ? 'changed' : 'newBytes';
+        gl[key] = function (...args) {
+          const data = args[sub ? 2 : 1];
+          if (costs && data) {
+            const bytes = typeof data === 'number' ? data :
+              args[4] ? args[4] * data.BYTES_PER_ELEMENT : data.byteLength - (args[3] || 0) * (data.BYTES_PER_ELEMENT || 1);
+            costs[label] = (costs[label] || 0) + bytes;
+            costs.buffers = (costs.buffers || 0) + 1;
+          }
+          return fn.apply(this, args);
+        };
+        restore.push(() => { gl[key] = fn; });
+        watch(gl, key, 'uploadMs');
+      }
+      for (const key of ['texImage2D', 'texSubImage2D', 'texSubImage3D', 'generateMipmap']) {
+        const fn = gl[key];
+        gl[key] = function (...args) {
+          const t = performance.now();
+          const result = fn.apply(this, args);
+          const ms = performance.now() - t;
+          if (ms && costs) costs.textureMs = (costs.textureMs || 0) + ms;
+          if (key !== 'generateMipmap') {
+            const src = args.at(-1);
+            const w = key === 'texImage2D' ? 3 : key === 'texSubImage2D' ? 4 : 5;
+            const implicit = args.length === w + 3;
+            textures.push([frames.length, key, ms, implicit ? src?.width : args[w],
+              implicit ? src?.height : args[w + 1], key === 'texSubImage3D' ? args[7] : 1]);
+          }
+          return result;
+        };
+        restore.push(() => { gl[key] = fn; });
+      }
+    }
     watch(g.scene, 'onBeforeRender', 'prepare');
     watch(r.shadowMap, 'render', 'shadow');
   }
@@ -144,6 +184,8 @@ export const measureFrames = async (seconds, sections = false) => {
   return { hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
     cadence, p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
+    // Compact rows keep long drives within WebKit's message limit.
+    textures, transfers: uploads ? frames.map(f => [f.render, f.costs?.newBytes || 0, f.costs?.changed || 0, f.costs?.buffers || 0, f.costs?.uploadMs || 0, f.costs?.textureMs || 0, f.costs?.prepare || 0, f.costs?.shadow || 0, f.x, f.z]) : undefined,
     links, late,
     busy: sections ? frames.filter(f => f.start - f.began >= 8 || f.render >= 10 || f.gap > 25) : undefined,
     worst: gaps.slice(-8).reverse().map(f => ({ ...f, previous: frames[frames.indexOf(f) - 1] })) };

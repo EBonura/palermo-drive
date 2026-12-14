@@ -79,7 +79,27 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
 
   // ---------- occluder grids, one per full detail tile, from the same solids the building generator emits ----------
   const grids = new Map(), rasterQueue = [];
+  // Three uploads a mesh's attributes during projection, before it checks
+  // material visibility. This proxy never joins the scene or a draw list.
+  // Leave index uploads to the eventual draw, after the visibility sort.
+  const facades = [];
+  const uploadMesh = new THREE.Mesh();
+  uploadMesh.material.visible = false;
+  const emptyGeometry = uploadMesh.geometry;
+  function uploadFacade(flat) {
+    while (facades.length) {
+      const { t, m } = facades.shift();
+      if (t.dead || t.want < 2 || !m.visible || !m.parent || m.parent.parent ||
+          !viewPlanes.intersectsSphere(m.geometry.boundingSphere)) continue;
+      uploadMesh.geometry = m.geometry;
+      flat.push(uploadMesh);
+      st.stagedFacades++;
+      break;
+    }
+  }
+  st.stagedFacades = 0;
   if (on.occ) hooks.occ = {
+    stageFacade(t, m) { facades.push({ t, m }); },
     begin() { const solids = []; return { solids, add(flat, holes, roofY) { solids.push(flat, holes, roofY); } }; },
     end(t, job) { rasterQueue.push({ i: t.i, j: t.j, k: key(t.i, t.j), solids: job.solids }); },
     drop(t) { grids.delete(key(t.i, t.j)); if (rasterJob && rasterJob.k === key(t.i, t.j)) rasterJob = null; for (let q = rasterQueue.length - 1; q >= 0; q--) if (rasterQueue[q].k === key(t.i, t.j)) rasterQueue.splice(q, 1); },
@@ -548,12 +568,13 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       batches.flush(flat, api.wholeTrees);
       st.leafT += performance.now() - t3; st.fr++;
       st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - always.length;
+      if (facades.length) uploadFacade(flat);
       trueChildren.saved = scene.children; scene.children = flat;
     }
     st.cullMs = performance.now() - t0;
   };
   scene.onAfterRender = function (...a) { restore(); drawReset(); prevAR.apply(this, a); };
-  const restore = () => { if (trueChildren.saved) { scene.children = trueChildren.saved; trueChildren.saved = null; } };
+  const restore = () => { if (trueChildren.saved) { scene.children = trueChildren.saved; trueChildren.saved = null; uploadMesh.geometry = emptyGeometry; } };
 
   // ---------- drawing only the runs in view ----------
   // Between three's own call and GL: its render of a mesh with runs picked this frame becomes a few plain draws with no state change in between, for the main view only.
