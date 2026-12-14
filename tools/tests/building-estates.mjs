@@ -1,0 +1,66 @@
+// tools/release/withbrowser.sh node tools/tests/building-estates.mjs
+// A worker or a context restore can repaint layers in a different order.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { coreCount, coreBay } from '../../src/buildings/estate-cores.js';
+import { T, GROUP_SPAN, LAYERS, LID } from '../../src/buildings/atlas-layers.js';
+import { CHROME } from '../build/browser.mjs';
+
+for (let n = 1; n <= 256; n++) {
+  const count = coreCount(n), bays = Array.from({ length: count }, (_, i) => coreBay(n, count, i));
+  assert.equal(coreBay(n, count, count), -1);
+  assert.equal(coreBay(n, 0, 0), -1);
+  assert.equal(new Set(bays).size, count);
+  assert.ok(bays.every((b, i) => b >= 0 && b < n && (i === 0 || b - bays[i - 1] >= 5)));
+  assert.ok(Math.abs(n - 1 - bays.at(-1) - bays[0]) <= 1);
+}
+assert.equal(T, 256);
+assert.ok(GROUP_SPAN.length <= 64);
+const variants = { g_sub: 8, zen_up: 7, pwd: 10, pww: 10, pwbd: 2, pwbw: 2 };
+for (const [name, length] of Object.entries(variants)) {
+  const [start, size] = GROUP_SPAN[LID[name] - 200];
+  assert.equal(size, length);
+  for (let i = 0; i < size; i++) assert.equal(LAYERS[start + i].name, name + '_' + i);
+}
+
+const req = createRequire(new URL('../build/package.json', import.meta.url));
+const { outputFiles } = req('esbuild').buildSync({
+  entryPoints: [fileURLToPath(new URL('../../src/buildings/atlas-layers.js', import.meta.url))],
+  write: false, bundle: true, format: 'iife', globalName: 'atlas',
+});
+const browser = await req('puppeteer-core').launch({ executablePath: CHROME, headless: true, args: ['--mute-audio'] });
+try {
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: outputFiles[0].text });
+  const checks = await page.evaluate(() => {
+    const { LAYERS, T, paintLayer, releaseLayerCanvases } = atlas;
+    const ids = LAYERS.flatMap(({ name }, i) =>
+      /^(zen_|pw[bwd]|rail_[cgsmrx]|g_sub_|g_pilot|g_lobby|terrace|tiles|roof_metal|silo|ind_|ret_|cop_)/.test(name) ? [i] : []);
+    function pass(order) {
+      const c = document.createElement('canvas'); c.width = c.height = T;
+      const g = c.getContext('2d', { willReadFrequently: true }), results = {};
+      for (const id of order) {
+        paintLayer(g, id);
+        const px = g.getImageData(0, 0, T, T).data;
+        let hash = 17, holes = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          for (let j = i; j < i + 4; j++) hash = Math.imul(16777619, hash ^ px[j]);
+          if (px[i + 3] < 115) holes++;
+        }
+        results[LAYERS[id].name] = { hash, holes };
+      }
+      releaseLayerCanvases();
+      return results;
+    }
+    return [pass(ids), pass(ids.reverse())];
+  });
+  assert.deepEqual(checks[0], checks[1]);
+  for (const [name, { holes }] of Object.entries(checks[0])) {
+    if (name.startsWith('rail_')) assert.ok(holes > 0 && holes < T * T, name);
+    else assert.equal(holes, 0, name);
+  }
+  console.log(Object.keys(checks[0]).length + ' estate, retail and roof layers passed reverse-order redraw and alpha checks');
+} finally {
+  await browser.close();
+}

@@ -11,7 +11,7 @@ const palettes={
   salone:['PARRUCCHIERE','#262227',''], fiori:['FIORI E PIANTE','#255139','']
 };
 
-function tools(g) {
+export function tools(g) {
   const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
   const oval=(x,y,w,h,c,angle=0)=>{
     g.fillStyle=c;g.beginPath();g.ellipse(x,y,w,h,angle,0,Math.PI*2);g.fill();

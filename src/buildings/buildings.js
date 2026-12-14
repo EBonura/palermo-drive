@@ -7,6 +7,7 @@
 import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
 import { CASSARO } from '../render/cassaro.js';
+import { coreCount, coreBay } from './estate-cores.js';
 import { compactIds } from '../render/compact.js';
 import { D, HAS_NEAR, groundY, proj, pairs, signedArea, rng, inPoly } from '../core/core.js';
 import SPECS from '../../assets/facades/specs.js';
@@ -805,15 +806,16 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         // A house is 10 to 24 m of wall with its own plaster colour, bay width, storey count (when the storey height stays in range), cornice and balcony habit; the strips below are laid per house.
         hs = B.old && kind === 'street' ? oldHouses(E, B, S, len, nUp, yTop - yg, nb) : null;
         if (hs) { nb = hs.nb; bts = hs.bts; }
-        let upT = W.up || B.up; const nobT = W.nob || B.nob || 'n19_nob', gmode = W.ground;
-        if (S.alt && !W.up && hh(ax * 0.77 + 3, az * 1.31) < S.altP) upT = S.alt; // e.g. an exterior stairwell bay on a housing insulae
+        const upT = W.up || B.up, nobT = W.nob || B.nob || 'n19_nob', gmode = W.ground;
+        const cores = S.alt && !W.up && !W.bl && nUp > 0 && upT === 'zen_up' &&
+          hh(ax * 0.77 + 3, az * 1.31) < S.altP ? coreCount(nb) : 0;
         // ground floor runs
         const runs = [];
         const addRun = (lay, brk, h) => { const q = runs[runs.length - 1]; if (q && q.lay === lay && !brk && REPEATABLE.has(lay)) q.n++; else runs.push({ lay, n: 1, h }); };   // brk: a new house starts here, so a run never crosses two colours
         if (S.church) for (let i = 0; i < nb; i++) addRun(nb > 2 && i === (nb >> 1) && kind === 'street' && r() < 0.9 ? 'ch_door' : 'ch_base');
         else if (W.bl && W.bl.ground) for (let i = 0; i < nb; i++) addRun(W.bl.ground[(nb - 1 - i) % W.bl.ground.length]);   // a hand-drawn facade (src/buildings/hero-facades.js): the layer of every bay, in order
         else if (kind === 'street') {
-          let prev = null;
+          let prev = null, core = 0, next = coreBay(nb, cores, core);
           const GL = GROUND_MODES[gmode] || B.gl || groundMix(S, B);
           for (let i = 0; i < nb; i++) {
             const hi = hs ? hs.of[i] : 0, brk = hs && hs.h[hi].i0 === i;
@@ -821,7 +823,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             if (lay === prev && !REPEATABLE.has(lay)) lay = pick(GL, r);
             if (W.portal && W.portal.bay === i && (W.portal.wall === undefined || (bm && W.portal.wall === bm.i))) lay = 'g_arch';
             if (B.ov && B.ov.ret) lay = i === (nb - 1 >> 1) ? B.ov.ret : 'ret_glass';   // a retail box: the entrance and its sign in the middle of the street wall, glazing either side
-            addRun(lay, brk, hi); prev = lay;
+            // Keep the original random sequence, even when a lobby replaces a shop.
+            prev = lay;
+            if (i === next) {
+              if (!gmode && !W.portal && !B.ov && stack === undefined) lay = 'g_lobby';
+              next = coreBay(nb, cores, ++core);
+            }
+            addRun(lay, brk, hi);
           }
         } else if (B.ov && !B.school) for (let i = 0; i < nb; i++) addRun(B.ov.back);
         else for (let i = 0; i < nb; i++) { const q = r(); addRun(stack !== undefined ? 'blank_g' : q < 0.12 ? 'g_door2' : q < 0.25 ? 'g_win' : 'blank_g'); }
@@ -923,6 +931,17 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
                 strip(i / nb, (i + 1) / nb, y0, y0, yt, yt, 0, nfu, L[W.bl.up[(nb - 1 - i) % W.bl.up.length]], 0.97, top ? 0.945 : 0.93, 0, 1);
                 if (top) strip(i / nb, (i + 1) / nb, yt, yt, yTop, yTop, 0, 1, L[W.bl.top[(nb - 1 - i) % W.bl.top.length]], 0.945, 0.93, 0, 1);
               }
+            }
+            else if (nf >= 1 && cores) {
+              // One strip per stair core and one per uninterrupted run of flats.
+              let first = 0;
+              for (let i = 0; i < cores; i++) {
+                const j = coreBay(nb, cores, i);
+                if (j > first) strip(first / nb, j / nb, y0, y0, yTop, yTop, 0, nf, L[upT], .97, .93, first, j);
+                strip(j / nb, (j + 1) / nb, y0, y0, yTop, yTop, 0, nf, L[S.alt], .97, .93, j, j + 1);
+                first = j + 1;
+              }
+              if (first < nb) strip(first / nb, 1, y0, y0, yTop, yTop, 0, nf, L[upT], .97, .93, first, nb);
             }
             else if (nf >= 1 && pcol) {   // one strip per run of bays with the same kind of window: balcony doors or plain windows
               for (let i = 0, j; i < nb; i = j) {
