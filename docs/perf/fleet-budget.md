@@ -17,21 +17,21 @@ Run `tools/release/withbrowser.sh node tools/perf/fleet-budget.mjs dist-stg` on 
 
 ## Work backwards from the heavy view
 
-Foro submitted 90 parked instances and 13 moving ones. The three vehicle categories cost 51,006 triangles and 41 draws. Everything else used 906,642 triangles and 409 draws. Hold the total approximately flat. Before using the proposed 60,000 and 48 fleet allowance, reclaim at least 9,000 triangles and 7 calls elsewhere in that view or stay at the measured fleet cost. Preserve cheaper views at their own baselines.
+Foro submitted 90 parked instances and 13 moving ones. The three vehicle categories cost 51,006 triangles and 41 draws. Everything else used 906,642 triangles and 409 draws. Hold the total approximately flat. Before using the proposed 57,000 and 48 fleet allowance, reclaim at least 6,000 triangles and 7 calls elsewhere in that view or stay at the measured fleet cost. Preserve cheaper views at their own baselines.
 
-Use the same exterior for the same model at the same projected size, regardless of ownership or motion. Keep full dashboard geometry for cockpit and inspection views. Start with the following provisional mix of 141 vehicles. These are averages across models. They are neither hard instance limits nor a requirement to build six meshes per vehicle.
+Use the same exterior for the same model at the same projected size, regardless of ownership or motion. Cockpit, garage and photo views use the same 3,000-triangle top tier. Smaller vehicles can stay below it. Start with the following provisional mix of 141 vehicles. These are averages across models. They are neither hard instance limits nor a requirement to build six meshes per vehicle.
 
 | Apparent size | Instances | Mean triangles per instance | Total |
 | --- | ---: | ---: | ---: |
-| Large foreground, including player | 5 | 3,600 | 18,000 |
+| Large foreground, including player | 5 | 3,000 | 15,000 |
 | Nearby | 10 | 1,600 | 16,000 |
 | Mid-range | 16 | 625 | 10,000 |
 | Small | 30 | 280 | 8,400 |
 | Distant | 40 | 130 | 5,200 |
 | Skyline | 40 | 60 | 2,400 |
-| Total | 141 | | 60,000 |
+| Total | 141 | | 57,000 |
 
-The mix is a design exercise. The current 3,199-triangle reduced Calessino is a starting point for a foreground exterior. Check its silhouette, wheels and trim next to the 10,953-triangle model before adopting it. Bake small fittings and preserve the outlines. Share meshes and material batches across traffic and parked vehicles. Include hysteresis around screen-size transitions. If many vehicles fill the view, reduce distant detail first. Test side-by-side matching with parked, remote and player examples of the same vehicle. Measure material batches separately, with a first goal of 16 player draws versus 25 today.
+The mix is a design exercise. The stock Calessino now uses 2,951 triangles including its dashboard. Bake small fittings and preserve the outlines. Share meshes and material batches across traffic and parked vehicles. Include hysteresis around screen-size transitions. If many vehicles fill the view, reduce distant detail first. Test side-by-side matching with parked, remote and player examples of the same vehicle. Measure material batches separately, with a first goal of 16 player draws versus 25 today.
 
 Hold Foro buildings around 163k triangles and 112 draws. Trade distant relief for near reveals and balcony silhouettes. Measure other views independently. The remaining geometry still needs a breakdown before assigning the next optimisation.
 

@@ -22,6 +22,18 @@ import { Panels, drawPeriodShape } from '../vehicles/period-cars.js';
 // One wheel: tyre + rim, in the wheel's own frame (the axle is the origin). style: 'lapa' whitewall, 'bike' alloy, 'car' flashy.
 function addWheel(K, W, style, rimOpt, M) {
   const r = W.r, w = W.w, S = W.s, X = W.x;
+  if (K.compact) {
+    S.add(MAT.tyre,cylX(r,r,w,12));
+    for (const side of [-1,1]) {
+      S.add(rimOpt === 'oro' ? MAT.gold : rimOpt === 'neri' ? MAT.black : rimOpt === 'rosa' ? PINKM : rimOpt ? MAT.chrome : MAT.white,new THREE.CircleGeometry(r*.74,10),side*(w/2+.004),0,0,0,side*PI/2);
+      if (W.cx && side !== Math.sign(W.cx)) continue;
+      if (rimOpt === 'spinner') for (let k = 0; k < 2; k++)
+        W.x.add(MAT.chrome,plane(r*1.3,r*.12),side*(w/2+.013),0,0,0,side*PI/2,k*PI/2);
+      S.add(MAT.chrome,new THREE.CircleGeometry(r*.4,8),side*(w/2+.007),0,0,0,side*PI/2);
+      S.add(MAT.dark,new THREE.CircleGeometry(r*.19,6),side*(w/2+.01),0,0,0,side*PI/2);
+    }
+    return;
+  }
   if (style === 'cart') { // spoked wooden cart wheel: a painted rim ring, thin tyre band, four crossing spokes and a hub
     S.add(M.trim, tor(r * 0.93, r * 0.055, 5, 24).clone().rotateY(PI / 2)); S.add(MAT.dark, tor(r * 0.995, r * 0.02, 4, 24).clone().rotateY(PI / 2));
     for (let k = 0; k < 4; k++) S.add(MAT.wood, box(w * 0.7, r * 0.06, r * 1.86), 0, 0, 0, k * PI / 4);
@@ -30,7 +42,7 @@ function addWheel(K, W, style, rimOpt, M) {
   if (style === 'moped') S.add(MAT.tyre, tor(r * 0.9, r * 0.1, 6, 22).clone().rotateY(PI / 2)); else {
     // Rolled shoulders, a flat contact band and sidewalls meeting the rim.
     const profile = [[.01,-.47],[.76,-.47],[.92,-.5],[1,-.33],[1,.33],[.92,.5],[.76,.47],[.01,.47]];
-    const tyre = new THREE.LatheGeometry(profile.map(([a,b])=>new THREE.Vector2(a*r,b*w)),20);
+    const tyre = new THREE.LatheGeometry(profile.map(([a,b])=>new THREE.Vector2(a*r,b*w)),12);
     S.add(MAT.tyre, tyre.rotateZ(PI / 2));
   }
   const rm = rimOpt === 'oro' ? MAT.gold : rimOpt === 'neri' ? MAT.black : (rimOpt === 'cromati' || rimOpt === 'spinner') ? MAT.chrome : rimOpt === 'rosa' ? PINKM : rimOpt === 'bianchi' ? MAT.white : null;
@@ -156,7 +168,7 @@ const apeChrome = ZN => (C, m) => { C.add(m, box(0.035, 0.44, 0.035), 0.2, 0.74,
 // half doors of canvas between chrome rails, a canvas roof on four poles from the screen to the back with a clear panel behind, whitewall tyres.
 // Stretch the hood across five hoops. Share the rear edge with the window surround.
 function calessinoHood(T, M) {
-  const roof = new THREE.PlaneGeometry(1, 1, 12, 16), p = roof.attributes.position;
+  const roof = new THREE.PlaneGeometry(1, 1, 8, 8), p = roof.attributes.position;
   const curtain = new THREE.Shape();
   curtain.moveTo(-.66, .86);
   for (let i = 0; i < p.count; i++) {
@@ -168,12 +180,12 @@ function calessinoHood(T, M) {
   }
   roof.computeVertexNormals();
   T.add(M.roof, roof);
-  for (const side of [0,12]) {
-    const hem = new THREE.PlaneGeometry(1,1,16,1), q = hem.attributes.position;
-    for (let i=0; i<=16; i++) {
-      const k = 13*i+side;
+  for (const side of [0,8]) {
+    const hem = new THREE.PlaneGeometry(1,1,8,1), q = hem.attributes.position;
+    for (let i=0; i<=8; i++) {
+      const k = 9*i+side;
       q.setXYZ(i,p.getX(k),p.getY(k),p.getZ(k));
-      q.setXYZ(i+17,p.getX(k)*.993,p.getY(k)-.082,p.getZ(k));
+      q.setXYZ(i+9,p.getX(k)*.993,p.getY(k)-.082,p.getZ(k));
     }
     hem.computeVertexNormals();
     T.add(M.roof,hem);
@@ -192,18 +204,19 @@ function calessinoHood(T, M) {
   const seal = windowPath(new THREE.Shape(),.514,.305);
   curtain.holes.push(windowPath(new THREE.Path(),.50,.29));
   seal.holes.push(windowPath(new THREE.Path(),.486,.276));
-  const back=new THREE.ShapeGeometry(curtain,3), uv=back.attributes.uv;
+  const back=new THREE.ShapeGeometry(curtain,2), uv=back.attributes.uv;
   for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)/1.43+.5,(uv.getY(i)-.86)/1.08);
   T.add(M.roof,back,0,0,-1.60);
-  T.add(MAT.dark,new THREE.ShapeGeometry(seal,3),0,0,-1.604,0,PI);
+  T.add(MAT.dark,new THREE.ShapeGeometry(seal,2),0,0,-1.604,0,PI);
   T.add(MAT.plastic,plane(1.02,.6),0,1.46,-1.596);
   for (const s of [-1,1]) {
     T.add(MAT.dark,box(.046,.145,.02),s*.57,.958,-1.607);
-    T.add(MAT.chrome,cylZ(.016,.016,.018,8),s*.57,.93,-1.62);
+    T.add(MAT.chrome,new THREE.CircleGeometry(.016,6),s*.57,.93,-1.62,0,PI);
   }
 }
 
 function buildCalessino(K, M, P, A) {
+  K.compact = true;
   K.spec.tiltPivot = [0, 0.45, 0]; K.spec.barPos = [0, 1.12, 0.62];
   K.group('tilt', [0, 0.45, 0]).group('bar', [0, 1.12, 0.62]);
   const T = K.on('tilt'), ZB = -1.565, BW = 0.66;
@@ -224,19 +237,19 @@ function buildCalessino(K, M, P, A) {
     T.tube(MAT.chrome,[sx*.581,.84,-.099],[sx*.64,1.285,-.2],.012);
     for (const z of [-1.35,-.31]) {
       T.add(MAT.chrome,box(.031,.477,.045),sx*.668,.59,z);
-      for(const y of [.448,.737]) T.add(MAT.dark,cylX(.011,.011,.009,6),sx*.686,y,z);
+      for(const y of [.448,.737]) T.add(MAT.dark,plane(.02,.02),sx*.686,y,z,0,sx*PI/2);
     }
     T.add(MAT.chrome, box(.035,.46,.028),sx*.625,.59,ZB-.013);
-    T.add(MAT.chrome, cylX(.022,.022,.145,8),sx*.31,.395,ZB-.024);
+    T.add(MAT.chrome, cylX(.022,.022,.145,5,true),sx*.31,.395,ZB-.024);
     T.add(MAT.dark, box(.095,.11,.104),sx*.45,.34,ZB-.03);
     T.add(MAT.white, box(.076,.044,.023),sx*.403,.55,ZB-.022);
     for (const [y,r,lens] of [[.55,.073,MAT.tail],[.73,.044,MAT.orange]]) {
-      T.add(MAT.chrome,cylZ(r+.014,r+.014,.05),sx*.527,y,ZB-.021);
-      T.add(lens,cylZ(r,r*.85,.028),sx*.527,y,ZB-.059);
+      T.add(MAT.chrome,cylZ(r+.014,r+.014,.05,8,true),sx*.527,y,ZB-.021);
+      T.add(lens,new THREE.CircleGeometry(r,8),sx*.527,y,ZB-.054,0,PI);
     }
   }
-  T.add(MAT.dark,box(.344,.15,.018),0,.526,ZB-.025);
-  T.add(MAT.white,box(.32,.126,.018),0,.526,ZB-.038);
+  T.add(MAT.dark,plane(.344,.15),0,.526,ZB-.025,0,PI);
+  T.add(MAT.white,plane(.32,.126),0,.526,ZB-.038,0,PI);
   // PA 88, printed on the plate in the existing dark trim batch.
   const digits = ['7557444','2575555','7557557','7557557'];
   for (let i=0; i<4; i++) for (let j=0; j<7; j++) for (let k=0; k<3; k++) {
@@ -261,6 +274,7 @@ function buildCalessino(K, M, P, A) {
 // The Lapa Cassone: the Ape pickup. The closed cab, and behind it a flat bed with ribbed drop sides and a tailgate in the body's colour over the rear wheels,
 // loaded with crates of oranges and lemons.
 function buildCassone(K, M, P, A) {
+  K.compact = true;
   K.spec.tiltPivot = [0, 0.45, 0]; K.spec.barPos = [0, 1.12, 0.62];
   K.group('tilt', [0, 0.45, 0]).group('bar', [0, 1.12, 0.62]);
   const T = K.on('tilt'), ZB = -1.8, BW = 0.7, yF = 0.6, yS = 0.96;   // tail, half width of the bed, its floor and the top of its sides
@@ -285,11 +299,11 @@ function buildCassone(K, M, P, A) {
   const crate = (x, y, z, w = 0.52, h = 0.3, d = 0.42) => { T.add(MAT.wood, box(w, h, d), x, y, z);
     for(const s of [-1,1]) {
       for(const k of [-1,1]) T.add(MAT.wood, box(.041,h,.041),x+s*(w/2-.013),y,z+k*(d/2-.013));
-      T.add(MAT.dark,box(.14,.034,.02),x,y+.063,z+s*d/2);
+      T.add(MAT.dark,plane(.14,.034),x,y+.063,z+s*(d/2+.003),0,s<0?PI:0);
     } T.add(MAT.dark, box(w + 0.01, 0.03, d + 0.01), x, y + h / 2 - 0.02, z); };
   crate(-0.31, 0.75, -0.58); crate(0.31, 0.75, -0.58); crate(-0.31, 0.75, -1.04); crate(0.31, 0.75, -1.04); crate(0, 1.05, -0.8, 0.56, 0.3, 0.46);
   { const fr = [MAT.orange, MAT.orange, MAT.lemon, MAT.orange, MAT.leaf]; let k = 0;
-    for (const [x, z] of [[-0.18, -0.64], [0, -0.64], [0.18, -0.64], [-0.18, -0.8], [0, -0.8], [0.18, -0.8], [-0.18, -0.96], [0, -0.96], [0.18, -0.96]]) T.add(fr[k++ % fr.length], sph(0.075, 6, 4), x, 1.23, z); }
+    for (const [x, z] of [[-0.18, -0.64], [0, -0.64], [0.18, -0.64], [-0.18, -0.8], [0, -0.8], [0.18, -0.8], [-0.18, -0.96], [0, -0.96], [0.18, -0.96]]) T.add(fr[k++ % fr.length], sph(.075,5,3), x, 1.23, z); }
   K.stage = null;
   Object.assign(A, {
     kind: 'lapa', spoil: { y: 1.95, z: -0.2, w: 1.24, h: 0.14 }, neon: { x: 0.64, z0: -1.6, z1: 1.2, y: 0.24 }, glow: { w: 2.6, l: 4.2, z: -0.2 },
@@ -305,6 +319,7 @@ function buildCassone(K, M, P, A) {
 // The Lapa 50 is the little Ape van (the "furgoncino"): the closed cab at 0.86 of the size and a plain box with two rear doors. The body is as long as the 2.7 m the
 // game takes it for (A.len).
 function buildLapa50(K, M, P, A) {
+  K.compact = true;
   const s = 0.86; K.s = s;
   K.spec.tiltPivot = [0, 0.45 * s, 0]; K.spec.barPos = [0, 1.12 * s, 0.62 * s];
   K.group('tilt', [0, 0.45 * s, 0]).group('bar', [0, 1.12 * s, 0.62 * s]);
@@ -586,13 +601,13 @@ const CANVAS_TARP = colMat('#b7a57a', 0.95), ORANGES = colMat('#e8861c', 0.8);
 // A lorry wheel: a tall tyre on a painted steel disc, the hub standing proud at the front, twin tyres with a deep dish at the back. One mesh while the rim is stock.
 function truckWheel(K, W, rimOpt, M, twin) {
   const r = W.r, w = W.w, S = W.s, sd = Math.sign(W.cx) || 1;
-  if (twin) { S.add(MAT.tyre, cylX(r, r, 0.29, 14), sd * (w / 2 - 0.145)); S.add(MAT.tyre, cylX(r, r, 0.29, 8), -sd * (w / 2 - 0.145)); }
-  else S.add(MAT.tyre, cylX(r, r, w, 14));
+  if (twin) { S.add(MAT.tyre, cylX(r, r, 0.29, 10), sd * (w / 2 - 0.145)); S.add(MAT.tyre, cylX(r, r, 0.29, 8), -sd * (w / 2 - 0.145)); }
+  else S.add(MAT.tyre, cylX(r, r, w, 10));
   const rm = rimOpt === 'oro' ? MAT.gold : rimOpt === 'neri' ? MAT.black : (rimOpt === 'cromati' || rimOpt === 'spinner') ? MAT.chrome : rimOpt === 'rosa' ? PINKM : rimOpt === 'bianchi' ? MAT.white : null;
   K.stage = rm ? 1 : 0;   // the stock rim is in the trim paint and stays with the tyre; a chosen one is a tuning part
-  const rim = rm || M.trim, hubOut = (a, b, len, x) => S.add(rim, sd > 0 ? cylX(b, a, len, 8) : cylX(a, b, len, 8), sd * x);
-  S.add(rim, cylX(r * 0.6, r * 0.6, w + 0.012, 12));
-  if (twin) { S.add(RIM_WELL, cylX(r * 0.44, r * 0.44, w + 0.02, 10)); hubOut(r * 0.24, r * 0.24, 0.1, w / 2 - 0.02); }
+  const rim = rm || M.trim, hubOut = (a, b, len, x) => S.add(rim, sd > 0 ? cylX(b, a, len, 6) : cylX(a, b, len, 6), sd * x);
+  S.add(rim, cylX(r * 0.6, r * 0.6, w + 0.012, 8));
+  if (twin) { S.add(RIM_WELL, cylX(r * 0.44, r * 0.44, w + 0.02, 6)); hubOut(r * 0.24, r * 0.24, 0.1, w / 2 - 0.02); }
   else hubOut(r * 0.3, r * 0.17, 0.16, w / 2 + 0.05);
   if (rimOpt === 'spinner') { K.stage = 1;
     for (let k = 0; k < 3; k++) W.x.add(MAT.chrome, box(0.02, r * 0.17, r * 1.5), sd * (w / 2 + 0.14), 0, 0, k * PI / 3);
@@ -620,9 +635,9 @@ function buildCamion(K, M, P, A) {
   T.tube(MAT.dark, [0, 0.62, 2.7], [0, WR + 0.02, ZRA + 0.15], 0.045, 5);
   T.add(MAT.dark, box(0.74, 0.58, 1.1), 0, 0.98, 3.3);
   T.add(MAT.alu, cylZ(0.27, 0.27, 1.15, 8), 0.84, 0.72, 0.9); T.add(MAT.dark, box(0.46, 0.4, 0.7), -0.84, 0.74, 0.9);
-  T.add(MAT.dark, cyl(0.47, 0.47, 0.26, 12), 0, 0.68, -3.45);
+  T.add(MAT.dark, cyl(0.47, 0.47, 0.26, 8), 0, 0.68, -3.45);
   T.limb(MAT.dark, [0.6, 1.3, 4.0], [0.6, 1.99, 3.725], 0.05);
-  B.add(MAT.dark, tor(0.23, 0.02, 4, 12), 0, 0, 0, PI / 2, 0, 0); B.add(MAT.dark, box(0.44, 0.02, 0.045), 0, -0.005, 0, 0, PI / 4, 0); B.add(MAT.dark, box(0.44, 0.02, 0.045), 0, -0.005, 0, 0, -PI / 4, 0);
+  B.add(MAT.dark, tor(0.23, 0.02, 3, 10), 0, 0, 0, PI / 2, 0, 0); B.add(MAT.dark, box(0.44, 0.02, 0.045), 0, -0.005, 0, 0, PI / 4, 0); B.add(MAT.dark, box(0.44, 0.02, 0.045), 0, -0.005, 0, 0, -PI / 4, 0);
 
   K.stage = 1;
   // ---- cab: a tub to the waist with its nose narrowing in plan, the apron down to the bumper, the skirt behind the wheel ----
@@ -649,7 +664,7 @@ function buildCamion(K, M, P, A) {
     // mirror on its arm, the indicator on the corner, the round lamp in its ring
     T.limb(MAT.dark, [sx * 1.12, 2.0, 4.12], [sx * 1.46, 2.2, 4.2], 0.025); T.add(MAT.dark, box(0.17, 0.3, 0.03), sx * 1.5, 2.2, 4.2);
     T.add(MAT.orange, box(0.07, 0.12, 0.08), sx * 1.135, 1.5, 4.2, 0, sx * 0.55, 0);
-    T.add(MAT.chrome, cylZ(0.165, 0.165, 0.05, 10), sx * 0.8, 1.0, ZN); T.add(MAT.lamp, cylZ(0.125, 0.125, 0.07, 8), sx * 0.8, 1.0, ZN);
+    T.add(MAT.chrome, cylZ(0.165, 0.165, 0.05, 10), sx * 0.8, 1.0, ZN); T.add(MAT.lamp, new THREE.CircleGeometry(.125, 10), sx * 0.8, 1.0, ZN+.035);
     // black wings: round over the front wheel, flat over the twins with a flap behind
     arc(MAT.dark, ZFA, WR, sx * 0.8, sx * 1.24, 0.63, 0.68, 0.26, PI - 0.26, 5);
     for (const [za, ya, zc, yc] of [[ZRA + 0.74, 0.74, ZRA + 0.58, 1.14], [ZRA + 0.58, 1.14, ZRA - 0.58, 1.14], [ZRA - 0.58, 1.14, ZRA - 0.74, 0.74]])

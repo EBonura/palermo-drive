@@ -1,3 +1,4 @@
+import { streetFinish } from '../vehicles/street-finish.js';
 // Traffic: vehicles driving the OSM road graph. Owned by the traffic work.
 // createTraffic(env) with env = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D }.
 // Returns { update(dt, camera), collidePlayer(car), agents(), setVolume(v) }.
@@ -273,13 +274,21 @@ export function createTraffic(env) {
   const MODELS = withCabins(buildModels), MAT = makeMaterial();
 Object.assign(MODELS, withCabins(buildPoliceModels));
   // a car of those once it is taken (by the player or by another one, src/online/remotes.js): built again without the cabin, the first time, so nobody empty shows through its glass
-  const PLAIN = {}, plain = m => MODELS[m].userData.seats && !FULL[m] ? PLAIN[m] || (PLAIN[m] = buildModel(m) || buildPoliceModel(m) || MODELS[m]) : MODELS[m];
   for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
   for (const { id } of TWO_WHEEL) MODELS[id] = buildTwoWheelTrafficGeometry(id);
-  // The stolen one is built whole (cabin, spokes, discs): the player sits in it. Asked of a worker while the player on foot is near one (src/vehicles/car-prebake.js),
-  // and built here at the theft only if that answer is not in.
-  const FULL = {}, whole = {};
-  for (const { id } of FAMILIES) FULL[id] = () => whole[id] || (whole[id] = buildParametricTrafficGeometry(id, { lodLevel: 0 }));
+  // Keep the inexpensive original for distant batches. Share the same
+  // foreground exterior between the street, a theft and a remote driver.
+  const roadBase = { ...MODELS }, whole = {};
+  const finish = (id, geo) => distanceMesh(streetFinish(id, geo, VEHICLE_FAMILIES[id]), budgets[0]);
+  for (const id of Object.keys(MODELS)) MODELS[id] = finish(id, roadBase[id]);
+  function plain(id) {
+    if (whole[id]) return whole[id];
+    if (VEHICLE_FAMILIES[id]) {
+      return whole[id] = finish(id, buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false }));
+    }
+    if (!MODELS[id].userData.seats) return MODELS[id];
+    return whole[id] = finish(id, buildModel(id) || buildPoliceModel(id) || roadBase[id]);
+  }
   // The driving camera also keeps cars whose shadows might cross its view.
   // Test each model against the actual light (including the fading shadow
   // map) or mirror camera, using the current poses without reordering slots.
@@ -314,7 +323,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // Reuse a batch wherever two budgets choose the same geometry. Signs,
     // occupants and decals share the first batch's instance slots.
     for (let i = 1; i < budgets.length; i++) {
-      const low = distanceMesh(m.geometry,budgets[i]);
+      const low = distanceMesh(i >= 2 && MODELS[name] !== roadBase[name] ? roadBase[name] : m.geometry, budgets[i]);
       const same = levels.find(obj => obj.geometry === low);
       if (same) { levels.push(same); continue; }
       const far = new THREE.InstancedMesh(low,MAT,CAP);
@@ -1774,7 +1783,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     spawnNamed: (name, dmin = 25, dmax = 120) => spawnOffscreen(name, dmin, dmax),   // one of a type out of view near the lapa: for the capture and test tools (through the debug handle)
     vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/audio/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work the DAY hours, 04:00 to 19:00
     prepareNear(x, z) {   // the player is on foot at (x, z): have the whole model ready for the families close by
-      for (const v of vs) { const id = v.ty.model; if (FULL[id] && !whole[id] && Math.abs(v.x - x) < 25 && Math.abs(v.z - z) < 25) prebake(id, g => { whole[id] ||= g; }); }
+      for (const v of vs) { const id = v.ty.model; if (VEHICLE_FAMILIES[id] && !whole[id] && Math.abs(v.x - x) < 25 && Math.abs(v.z - z) < 25) prebake(id, g => { whole[id] ||= finish(id, g); }); }
     },
     // what another player's stolen street vehicle looks like (src/online/remotes.js): the same geometry and material as the one taken, nothing removed from the street
     streetLook(model) {
@@ -1796,7 +1805,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
-      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: FULL[model] ? FULL[model]() : plain(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: plain(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
       // taking a patrol's car brings the police (at least three sirens); taking a picciotto's scooter counts with his quarter, not with them
       if (v.cop && v.cop.mob) dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'steal', amt: 8 } }));
       else if (v.cop || model === 'polizia' || model === 'carab' || model === 'apePol') police.chaos('steal');

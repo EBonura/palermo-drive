@@ -37,6 +37,22 @@ for (const [distance, zoom, tier] of [[1.8,1,0],[3,1,1],[5,1,2],[10,1,2],[11,1,3
 root.inspect = true;
 root.update(camera);
 assert.equal(body.geometry === high,true);
+// Inspection and extreme zoom must respect the same aggregate budget.
+assert.equal(budgets[0],3000);
+const tuned = new VehicleRoot();
+for (let i=0; i<2; i++) {
+  const m = new THREE.Mesh(high);
+  tuned.add(m);
+  tuned.track(m);
+}
+camera.position.z = .1;
+camera.updateMatrixWorld();
+for (const inspect of [false,true]) {
+  tuned.inspect = inspect;
+  tuned.update(camera);
+  assert.equal(tuned.tier,0);
+  assert.ok(tuned.children.reduce((n,m) => n + m.geometry.index.count/3,0) <= budgets[0]);
+}
 let disposals = 0;
 low.addEventListener('dispose', () => disposals++);
 high.dispose();

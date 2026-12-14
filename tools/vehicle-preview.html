@@ -87,8 +87,10 @@ if (m === 'mix') {
   const { buildParametricTrafficGeometry, VEHICLE_FAMILIES } = await import('../src/vehicles/parametric-vehicles.js');
   const { buildPoliceModels } = await import('../assets/traffic/police-models.js');
   const { buildParkedModels } = await import('../assets/traffic/models.js');
-  const geo = VEHICLE_FAMILIES[m] ? buildParametricTrafficGeometry(m, q.get('lod') === '0' ? { lodLevel: 0 } : { lodLevel: 1, shell: true })
+  const { streetFinish } = await import('../src/vehicles/street-finish.js');
+  let geo = VEHICLE_FAMILIES[m] ? buildParametricTrafficGeometry(m, q.get('lod') === '0' ? { lodLevel: 0 } : { lodLevel: 1, shell: true })
     : q.get('parked') ? buildParkedModels()[m] : withCabins(buildModels)[m] || withCabins(buildPoliceModels)[m];   // &parked=1: the lighter copy that stands along the kerbs (src/props/props.js); a moving one is built with its cabin, as src/traffic/traffic.js builds it
+  geo = streetFinish(m,geo,VEHICLE_FAMILIES[m]);
   if (!geo) throw new Error('no model ' + m);
   const N = +q.get('n') || 1, cols = (q.get('col') || 'f2f2f0').split(',');   // &n=5: a row of them (one draw), &col=a,b,c their paints
   const mesh = new THREE.InstancedMesh(geo, makeMaterial(), N);

@@ -7,7 +7,7 @@ const cache = new WeakMap();
 
 // Fraction of the view height covered by a vehicle's longest dimension.
 // Keep this independent of resolution scaling and vehicle ownership.
-export const budgets = [3600, 1600, 625, 280, 130, 60];
+export const budgets = [3000, 1600, 625, 280, 130, 60];
 const boundaries = [.235, .115, .055, .026, .013];
 export function vehicleTier(previous, span, d2, camera) {
   if (!vehicleLOD || !camera?.isPerspectiveCamera) return 0;
@@ -124,9 +124,7 @@ export class VehicleRoot extends THREE.LOD {
     if (!this.parts.length || !camera.isPerspectiveCamera || camera.userData.cockpitMirror) return;
     const a = this.matrixWorld.elements, b = camera.matrixWorld.elements;
     const d2 = (a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2;
-    // Very close views can fill the screen even outside a garage (photo camera).
-    const close = this.span * camera.projectionMatrix.elements[5] > (this.tier === -1 ? 1.12 : 1.28) * Math.sqrt(d2);
-    const next = this.inspect || close ? -1 : vehicleTier(Math.max(0,this.tier),this.span,d2,camera);
+    const next = this.inspect ? 0 : vehicleTier(Math.max(0,this.tier),this.span,d2,camera);
     if (next === this.tier && this.lastStrip === this.stripped) return;
     this.lastStrip = this.stripped;
     this.tier = next;
@@ -139,8 +137,9 @@ export class VehicleRoot extends THREE.LOD {
         return;
       }
     }
+    let drawn = 0;
     for (const p of this.parts) {
-      if (next < 0 || this.total <= budgets[next]) p.mesh.geometry = p.high;
+      if (this.total <= budgets[next]) p.mesh.geometry = p.high;
       else {
         const share = Math.ceil(budgets[next]*triangles(p.high)/this.total);
         // Drop the smallest independent trim when shorter than two phone
@@ -150,6 +149,20 @@ export class VehicleRoot extends THREE.LOD {
           continue;
         }
         p.mesh.geometry = p.levels[next] ||= distanceMesh(p.high,share);
+      }
+      drawn += triangles(p.mesh.geometry);
+    }
+    // Tuned parts share one budget. Rounding and parts too small to
+    // simplify may overshoot it. Cache the correction alongside this tier.
+    if (next === 0 && drawn > budgets[0]) {
+      const size = p => triangles(p.mesh.geometry);
+      for (const p of [...this.parts].sort((a,b) => size(b)-size(a))) {
+        const n = size(p);
+        const reduced = distanceMesh(p.high, Math.max(1,n - (drawn-budgets[0])));
+        if (triangles(reduced) >= n) continue;
+        p.mesh.geometry = p.levels[next] = reduced;
+        drawn -= n-size(p);
+        if (drawn <= budgets[0]) break;
       }
     }
   }

@@ -62,9 +62,9 @@ function clamp(value, min, max) {
 }
 
 function createBuilderContext(model, options) {
-  // lite: the traffic's version (src/vehicles/traffic-geometry.js), seen from a car's distance, dozens at once: round parts with half the sides, tyres with a
+  // lite: the traffic's version (src/vehicles/traffic-geometry.js), seen from a car's distance, dozens at once: round parts with fewer sides, tyres with a
   // four-sided section, no rim rings and none of the parts under 4 cm. The Garage's and the player's are built whole.
-  const lite = !!options.lite, sides = n => lite ? Math.max(4, Math.min(8, Math.round(n / 2))) : n;
+  const lite = !!options.lite, sides = n => lite ? Math.max(4, Math.min(10, Math.round(n * .7))) : n;
   const geometries = new Set();
   const materials = new Set();
 
@@ -155,7 +155,7 @@ function createBuilderContext(model, options) {
     const length = dir.length();
     if (length < 1e-5) return null;
     const mid = a.clone().add(b).multiplyScalar(0.5);
-    const geo = trackGeo(cylinder(radius, radius, length, lite ? 8 : segs));   // (lite: four sides, through sides())
+    const geo = trackGeo(cylinder(radius, radius, length, lite ? 8 : segs));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(mid);
     mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
@@ -172,8 +172,8 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
   const bicycle = category === 'bicycle', electric = category === 'e-scooter';
   const tireTube = bicycle ? Math.max(0.014, w * 0.48) : Math.min(w * 0.48, r * 0.34);
   const majorR = r - tireTube;
-  const addRing = (radius, tube, rings, segments, material) => ctx.lite && material !== mats.rubber ? null :   // (lite: the tyre only, a four-sided section round ten sides)
-    addMesh(wheelGroup, ctx.lite ? new THREE.TorusGeometry(radius, tube, 4, 10).rotateY(PI / 2) : new THREE.TorusGeometry(radius, tube, rings, segments).rotateY(PI / 2), material);
+  const addRing = (radius, tube, rings, segments, material) => ctx.lite && material !== mats.rubber ? null :   // (lite: the tyre only, a five-sided section round fourteen sides)
+    addMesh(wheelGroup, ctx.lite ? new THREE.TorusGeometry(radius, tube, 5, 14).rotateY(PI / 2) : new THREE.TorusGeometry(radius, tube, rings, segments).rotateY(PI / 2), material);
   addRing(majorR, tireTube, bicycle || electric ? 8 : 10, electric ? 18 : 22, mats.rubber);
 
   if (bicycle) {
@@ -191,7 +191,7 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
     }
 
     // One instanced draw per wheel keeps the fine wire spokes inexpensive.
-    const spokeCount = ctx.lite ? 3 : 8;
+    const spokeCount = ctx.lite ? 5 : 8;
     const spokeGeometry = ctx.trackGeo(new THREE.BoxGeometry(ctx.lite ? 0.008 : 0.004, ctx.lite ? 0.008 : 0.004, (majorR - tireTube * 0.8) * 2));
     const spokes = new THREE.InstancedMesh(spokeGeometry, mats.chrome, spokeCount);
     const spokeTransform = new THREE.Object3D();

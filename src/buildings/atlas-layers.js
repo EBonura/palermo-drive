@@ -1582,3 +1582,80 @@ layer('fence_h_0', (g, r) => {
   g.fillStyle = 'rgba(160,190,90,.25)'; for (let i = 0; i < 40; i++) g.fillRect(r() * T, 92 + r() * 90, 3, 3);
 });
 LID.fence_h = 200 + GROUPS.length; GROUP_SPAN.push([LID.fence_h_0, 1]); GROUPS.push('fence_h');
+
+// Street fittings. Register through the existing group lookup since indices
+// >= 200 in the vertex stream refer to groups, even for a single tile.
+function fitting(name, paint) {
+  layer(name + '_0', paint);
+  LID[name] = 200 + GROUPS.length;
+  GROUP_SPAN.push([LAYERS.length - 1, 1]);
+  GROUPS.push(name);
+}
+
+fitting('canvas_stripe', g => {
+  for (let i = 0; i < 8; i++) {
+    const x = 32*i;
+    const fold = g.createLinearGradient(x,0,x+32,0);
+    fold.addColorStop(0,'#aba29a'); fold.addColorStop(.18,'#eee7dc');
+    fold.addColorStop(.44,'#fffdf5'); fold.addColorStop(1,'#d7cdc1');
+    g.fillStyle = fold; g.fillRect(x,0,32,T);
+    g.fillStyle = 'rgba(48,25,10,.25)'; g.fillRect(x,0,1,T);
+  }
+  const shade = g.createLinearGradient(0,0,0,T);
+  shade.addColorStop(0,'rgba(32,22,17,.45)'); shade.addColorStop(.5,'rgba(30,20,12,0)');
+  shade.addColorStop(1,'rgba(36,16,5,.13)'); g.fillStyle = shade; g.fillRect(0,0,T,T);
+});
+
+const enamel = [
+  ['bar','#922e24','BAR','CAFFÈ'],
+  ['pane','#975125','PANE','FORNO'],
+  ['tabacchi','#193851','T','TABACCHI'],
+  ['farm','#156449','+','FARMACIA'],
+  ['market','#27523d','FRUTTA','E VERDURA'],
+];
+for (const [key,base,word,small] of enamel) fitting('blade_'+key, g => {
+  g.fillStyle = '#271e19'; g.fillRect(0,0,T,T);
+  g.fillStyle = base; g.fillRect(7,7,242,242);
+  g.strokeStyle = '#ffdb92'; g.lineWidth = 4; g.strokeRect(15,15,226,226);
+  lettering(g,word,128,105,word.length === 1 ? 164 : 89,'#fff1cd',198);
+  lettering(g,small,128,194,35,'#ffdb92',190);
+  g.fillStyle = '#ffdc99'; g.fillRect(58,164,140,3);
+  const sheen = g.createLinearGradient(0,0,96,232);
+  sheen.addColorStop(0,'rgba(255,252,225,.27)'); sheen.addColorStop(.56,'rgba(255,252,225,0)');
+  sheen.addColorStop(1,'rgba(14,10,6,.2)'); g.fillStyle = sheen; g.fillRect(0,0,T,T);
+});
+
+// Backlit display cases inside the reveal. The shutters and entrances of
+// named venues stay in their own layers. The four variants have a common sill.
+for (let i = 0; i < 4; i++) fitting('vetrina_'+i, (g,r) => {
+  const rect = (x,y,w,h,c) => { g.fillStyle = c; g.fillRect(x,y,w,h); };
+  const dark = '#28221e', metal = '#bf985e';
+  const goods = [['#ad3f1e','#ffc756','#658836'],['#ce7132','#f6c778','#e3a345'],
+    ['#42664e','#76442e','#f6cf87'],['#af4641','#e2ae45','#478b85']][i];
+  rect(0,0,T,T,dark);
+  const wall = g.createLinearGradient(0,0,0,T);
+  wall.addColorStop(0,'#261a17'); wall.addColorStop(.37,'#b26d37'); wall.addColorStop(1,'#4b2919');
+  rect(6,5,244,232,wall);
+  for (const x of [44,128,211]) {
+    const glow = g.createRadialGradient(x,41,4,x,57,70);
+    glow.addColorStop(0,'#ffedb7'); glow.addColorStop(1,'rgba(255,170,58,0)');
+    rect(x-68,0,136,135,glow); rect(x-13,19,26,7,'#fff5cf');
+  }
+  for (let j=0;j<3;j++) {
+    const y=105+j*53;
+    rect(6,y,244,10,'#402619'); rect(6,y,244,3,metal);
+    for (let x=10; x<238; x+=18) {
+      const h=11+r()*15, c=goods[Math.floor(r()*3)];
+      if (i===2) {
+        rect(x+4,y-h-10,5,14,c); rect(x,y-h,13,h,c); rect(x,y-h+6,13,7,'#f2d8a7');
+      } else {
+        g.fillStyle=c; g.beginPath(); g.ellipse(x+9,y-h*.45,8,h*.49,i*.43,0,Math.PI*2); g.fill();
+      }
+      rect(x+4,y-h+3,3,5,'rgba(255,240,191,.64)');
+    }
+  }
+  for (const x of [78,165]) { rect(x,0,9,239,dark); rect(x,0,2,239,metal); }
+  g.fillStyle='rgba(189,220,233,.16)'; g.beginPath(); g.moveTo(0,145);
+  g.lineTo(150,0); g.lineTo(224,0); g.lineTo(0,222); g.fill();
+  rect(0,225,256,7,metal);
+});

@@ -1,3 +1,4 @@
+import { streetFinish } from '../vehicles/street-finish.js';
 import { distanceMesh, vehicleLOD, budgets } from '../vehicles/detail.js';
 // Street props and vegetation for the whole city: real OSM street furniture (tile.data.props, baked by tools/tiles.py) plus procedural fill
 // along the tile's roads, curbs, buildings and areas, per district (zoneAt). Built per tile when it reaches full detail, disposed when it drops.
@@ -170,10 +171,10 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
 // Parked cars are the traffic cars' own models (windows, wheels, lamps, a body colour tinted per instance), drawn with the traffic material.
 {
   const TM = buildParkedModels();
-  for (const n of ['panda', 'punto', 'smart', 'van']) MODELS[n] = { geo: TM[n], mat: 'veh', tint: true, d1: vehicleLOD ? 43 : 60, d2: 95 };
+  for (const n of ['panda', 'punto', 'smart', 'van']) MODELS[n] = { geo: TM[n], close: streetFinish(n, TM[n]), mat: 'veh', tint: true, d1: vehicleLOD ? 43 : 60, d2: 95 };
   for (const n of ['ape', 'apetaxi']) {
     const geo = TM[n];
-    MODELS[n] = { geo, mat: 'veh', tint: true, d1: 33, d2: 82 };
+    MODELS[n] = { geo, close: streetFinish(n, geo), mat: 'veh', tint: true, d1: 33, d2: 82 };
     if (vehicleLOD) {
       MODELS[n].lo = distanceMesh(geo,budgets[3]);
       MODELS[n].lo2 = distanceMesh(geo,budgets[5]);
@@ -4452,7 +4453,7 @@ function* instantiate(res, parent, BUD) {
     // and cell. Do this before creating the first mesh, never after upload.
     if (!M.indexed) {
       M.indexed = true;
-      for (const g of [M.geo, M.lo, M.lo2]) if (g && !g.index) weldModel(g);
+      for (const g of [M.geo, M.lo, M.lo2, M.close]) if (g && !g.index) weldModel(g);
     }
     const per = (M.geo.index || M.geo.attributes.position).count / 3;
     for (const [ckey, e] of cells.entries()) {
@@ -4479,7 +4480,10 @@ function* instantiate(res, parent, BUD) {
       // Wind uses the original world translation. Fading levels with their
       // own material stay separate until they have finished blending.
       if (M.mat === 'tree') markTree(im);
-      else if (M.mat === 'veh') markVehicle(im);
+      else if (M.mat === 'veh') {
+        markVehicle(im);
+        if (M.close) { im.userData.streetNear = M.close; im.userData.streetBase = M.geo; }
+      }
       else if (M.mat === 'std' && per >= 30) im.userData.viewMaterial = im.material;
       meshes.push(im); meshOf[name + '|' + ckey] = im; parent.add(im); tris += per * n; total += n;
       if (M.lo && !(PLOD === 'none' && M.mat !== 'tree') && !(PLOD === 'nocars' && M.mat === 'veh')) {   // level of detail: the far version shares the instances (matrices, colours, culling sphere: a felled tree falls in both) and takes over beyond LOD_D
@@ -4744,6 +4748,11 @@ export function buildProps(ctx) {
       // Keep all siblings on the same screen scale and retain the cell fade.
       if (vehicleLOD && row.mesh.userData.viewVehicle && camera.isPerspectiveCamera)
         d *= 1.73 / camera.projectionMatrix.elements[5];
+      const data = row.mesh.userData;
+      if (data.streetNear) {
+        const near = row.mesh.geometry === data.streetNear;
+        row.mesh.geometry = d + b.radius < (near ? 32 : 27) ? data.streetNear : data.streetBase;
+      }
       if (d >= row.lo && d < row.hi) continue;
       if (updateLevel(row, d, dtl, noFade)) nextExtra.push(i);
     }

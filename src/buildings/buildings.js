@@ -122,7 +122,8 @@ function atlasMaterial(tex, cutout) {
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.94 + 0.2 * pn, 0.97 + 0.08 * pn, 1.08 - 0.22 * pn) * (1.0 - 0.18 * smoothstep(0.55, 0.85, dn)), 1.0 - abs(vNy)); }`}
         // [day/night] lit windows: the dark bluish glass texels glow warm, a random share of them (uWin, 0 by day) one bay at a time
         vec3 winGlow = vec3(0.0);
-        ${cutout ? '' : `if (uWin > 0.002 && lum < 0.16 && tc.b > tc.g * 1.09 && tc.b > tc.r * 1.5) {
+        ${cutout ? '' : `if (lay >= ${LID.blade_bar_0}.0 && lay <= ${LID.vetrina_3_0}.0) winGlow = tc.rgb * (.12 + .72*uWin);
+        else if (uWin > 0.002 && lum < 0.16 && tc.b > tc.g * 1.09 && tc.b > tc.r * 1.5) {
           vec3 cid = vec3(floor(vTileUv), lay + 37.0 * floor(vWp.x / 31.0) + 91.0 * floor(vWp.z / 29.0));
           float wh = fract(sin(dot(cid, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
           float tv = step(0.93, fract(wh * 7.31));
@@ -367,6 +368,7 @@ const TOWN_GROUND = {
   side: [['g_garage', 3.2], ['g_door2', 2.4], ['og_door', 1], ['g_shop_s', 1.2], ['g_bottega', .5], ['g_bar', .25], ['g_pane', .2], ['og_low', .8]],
   minor: [['g_garage', 3.6], ['g_door2', 2.8], ['og_door', 1.2], ['og_low', 1.2], ['g_shop_s', .4]],
 };
+const SHOP_SIGNS = {g_bar:'blade_bar',g_pane:'blade_pane',g_tabacchi:'blade_tabacchi',g_farm:'blade_farm'};
 const SHOP_REVEALS = new Set(['g_shop_s','g_shop_o','pw_shop','og_shop','g_bar','g_tabacchi','g_farm','g_pane','g_bottega']);
 const REPEATABLE = new Set(['pwg', 'og_door', 'og_shop', 'og_low', 'g_shop_s', 'g_shop_o', 'g_win', 'pw_shop', 'g_garage', 'ch_low', 'ch_base', 'blank_g', 'ind_a', 'silo', 'ruin_wall', 'zen_g', 'bch_a', 'g_mk_a', 'g_mk_b', 'g_mk_c', 'g_sub']);
 
@@ -852,6 +854,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             gbuf.strip(x,z,x+rx,z+rz,bottom(a),bottom(a),yg,yg,0,1,0,1,.72,.44,.54,.87,ux,uz,L.blank,col);
             gbuf.strip(X,Z,X+rx,Z+rz,bottom(b),bottom(b),yg,yg,0,1,0,1,.72,.44,.54,.87,-ux,-uz,L.blank,col);
             gbuf.q([x,yg,z,0,0,.61],[X,yg,Z,1,0,.61],[X+rx,yg,Z+rz,1,1,.38],[x+rx,yg,z+rz,0,1,.38],0,-1,0,L.blank,col);
+            // Keep a door beside the display, just inside the shop reveal.
+            if ((run.lay === 'og_shop' || run.lay === 'g_shop_o') && bw > 3) {
+              const w = Math.min((b-a)*len*.61,2.6);
+              const sx = x+rx*.96, sz = z+rz*.96;
+              const display = L['vetrina_'+Math.floor(hh(x,z)*4)];
+              gbuf.panel(sx,sz,sx+ux*w,sz+uz*w,Math.max(bottom(a),bottom(b))+.22,yg-.65,1,1,.84,1,nx,nz,display,white);
+            }
             gbuf.q([x,bottom(a),z,0,0,.8],[X,bottom(b),Z,1,0,.8],[X+rx,bottom(b),Z+rz,1,1,.45],[x+rx,bottom(a),z+rz,0,1,.45],0,1,0,L.blank,col);
           } else {
             strip(t0,t1,bottom(t0),bottom(t1),Math.max(yg,foot0+1),Math.max(yg,foot1+1),0,1,layer,.64,.9,i0,i0+run.n);
@@ -976,17 +985,28 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           let bay = 0;
           for (const run of runs) {
             const start = bay; bay += run.n;
-            if (!SHOP_REVEALS.has(run.lay) || hh(ax+start*.97,az+2) > .56) continue;
+            if (!SHOP_REVEALS.has(run.lay) || hh(ax+start*.97,az+2) > .82) continue;
             const a = bt(start)+.21/len, b = bt(bay)-.21/len;
-            const y = yg-.34;
-            if (y-Math.max(foot0,foot1)<3.05 || pubSign((a+b)/2,y,(b-a)*len*.5)) continue;
+            const y = yg-.17;
+            if (y-Math.max(foot0,foot1)<2.98 || pubSign((a+b)/2,y,(b-a)*len*.5)) continue;
             const x = ax+dx*a, z = az+dz*a, X = ax+dx*b, Z = az+dz*b;
-            const d = 1.05+seed*.4, rx = nx*d, rz = nz*d;
+            const d = 1.15+seed*.4, rx = nx*d, rz = nz*d;
             const cloth = SHADES[(Math.floor(seed*SHADES.length)+start)%SHADES.length];
-            const A=[x,y,z,0,0,.64], Bq=[X,y,Z,1,0,.64], D=[x+rx,y-.48,z+rz,0,1,1], F=[X+rx,y-.48,Z+rz,1,1,1];
-            dbuf.q(A,Bq,F,D,nx*.36,.93,nz*.36,L.blank,cloth);
-            dbuf.q(A,Bq,F,D,-nx*.36,-.93,-nz*.36,L.blank,cloth);
-            dbuf.panel(x+rx,z+rz,X+rx,Z+rz,y-.71,y-.48,1,1,.78,1,nx,nz,L.blank,cloth);
+            const sign = SHOP_SIGNS[run.lay];
+            if (sign) {
+              const px = x-ux*.12, pz = z-uz*.12;
+              const ex = px+nx*.8, ez = pz+nz*.8;
+              dbuf.panel(px,pz,ex,ez,y-.69,y+.11,1,1,.92,1,ux,uz,L[sign],white);
+              dbuf.panel(ex,ez,px,pz,y-.69,y+.11,1,1,.92,1,-ux,-uz,L[sign],white);
+            }
+            const point = (t,v) => [x+(X-x)*t+rx*v,y-.48*v,z+(Z-z)*t+rz*v,t,v,.64+.36*v];
+            for (let j=0; j<6; j++) {
+              const C = j%2 ? HEM : cloth;
+              const A=point(j/6,0), Bq=point((j+1)/6,0), D=point(j/6,1), F=point((j+1)/6,1);
+              dbuf.q(A,Bq,F,D,nx*.36,.93,nz*.36,L.canvas_stripe,C);
+              dbuf.q(A,Bq,F,D,-nx*.36,-.93,-nz*.36,L.canvas_stripe,C);
+              dbuf.panel(D[0],D[2],F[0],F[2],y-.71,y-.48,1,1,.78,1,nx,nz,L.canvas_stripe,C);
+            }
             dbuf.panel(x+rx,z+rz,X+rx,Z+rz,y-.77,y-.71,1,1,.87,1,nx,nz,L.blank,HEM);
           }
         }
