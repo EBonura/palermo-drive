@@ -15,6 +15,7 @@
 // Options screen; ?time=HH (also 19.5) freezes the clock for screenshots, ?timespeed=MINUTES_PER_DAY lets it run again.
 // The weather (src/environment/weather.js, stepped from here with the hour shown) bends the palette after it is blended: weatherPalette below.
 import * as THREE from 'three';
+import { uploadCanvasRegion } from '../render/canvas-region.js';
 import { D, groundY, proj, freeCanvas } from '../core/core.js';
 import { MAT } from '../player/vehicle-art.js';
 import { VEH_LAMPS, setVehEnv } from '../vehicles/surface.js';
@@ -598,9 +599,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         const tex = freeCanvas(new THREE.CanvasTexture(cv), paintField); tex.colorSpace = THREE.NoColorSpace; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
         tex.flipY = false;   // the shader reads v = (z - z0) / height, canvas row 0 at z0: flipped (three's default) the field lay mirrored north to south
         tex.onUpdate = () => { field.ready = true; };   // keep the canvas for later tiles
-        // Use a separate CPU-only source. Three treats an already uploaded
-        // source as a framebuffer copy, which would reuse the old pixels.
-        field.dirty = dirty; field.src = new THREE.Texture(cv);
+        field.dirty = dirty;
         field.tex = tex; LT.value = tex; LB.value.set(X0, Z0, 1 / (cv.width / S), 1 / (cv.height / S));
       }
       const dirty = field.dirty.makeEmpty();
@@ -616,7 +615,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         // The initial upload (and context recovery) reads the whole canvas.
         // Later additions only need their enclosing rectangle.
         if (field.ready && !renderer.getContext().isContextLost()) {
-          renderer.copyTextureToTexture(field.src, field.tex, dirty, dirty.min);
+          uploadCanvasRegion(renderer, field.tex, dirty);
         } else field.tex.needsUpdate = true;
       }
     } catch (e) { console.warn('[daynight] lamp field skipped', e); field = false; }   // and not tried again

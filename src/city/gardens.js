@@ -6,6 +6,7 @@
 // wherever the ground is more than a few metres from asphalt or stone paving. The mask (white = keep the paving) is one shared canvas
 // for the whole region, drawn tile by tile as the tiles stream in, so there is a single material and nothing to dispose per tile.
 import * as THREE from 'three';
+import { uploadCanvasRegion } from '../render/canvas-region.js';
 
 const REG = { x0: -3950, z0: -10750, x1: -2150, z1: -8650, res: 2 };   // metres, and metres per mask pixel
 const KEEP = [[-3060, -10150, 80], [-2995, -10120, 45], [-2500, -8960, 45]];                // piazza Mondello with the harbour front, piazza Valdesi: stay paved
@@ -19,7 +20,7 @@ export function gardenTile(i, j, size) {
 }
 
 const mask = { value: null }, dirty = new THREE.Box2();
-let cv = null, ctx = null, tex = null, ready = false, scratch = null;
+let cv = null, ctx = null, tex = null, ready = false;
 
 function init() {
   if (cv || typeof document === 'undefined') return;
@@ -29,26 +30,6 @@ function init() {
   tex = new THREE.CanvasTexture(cv); tex.format = THREE.RedFormat; tex.flipY = false; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
   tex.onUpdate = () => { ready = true; };
   mask.value = tex;
-}
-
-// WebKit can convert the entire source canvas even on a subregion upload.
-// Stage only the painted pixels. A 500 m tile occupies 250 pixels, plus
-// both stroke margins. Grow if a caller supplies a larger street layer.
-function upload(renderer) {
-  const x = dirty.min.x, y = dirty.min.y, w = dirty.max.x - x, h = dirty.max.y - y;
-  if (!scratch) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 288;
-    scratch = { canvas, g: canvas.getContext('2d'), src: new THREE.Texture(canvas),
-      rect: new THREE.Box2(new THREE.Vector2(), new THREE.Vector2()) };
-  }
-  const { canvas, g, src, rect } = scratch;
-  if (!g || g.isContextLost?.()) { tex.needsUpdate = true; return; }
-  if (w > canvas.width) canvas.width = w;
-  if (h > canvas.height) canvas.height = h;
-  g.drawImage(cv, x, y, w, h, 0, 0, w, h);
-  rect.max.set(w, h);
-  renderer.copyTextureToTexture(src, tex, rect, dirty.min);
 }
 
 function trace(poly) {   // poly: [outer, hole, ...] flat rings
@@ -84,7 +65,7 @@ export function gardenDraw(streets, renderer) {
   }
   if (dirty.isEmpty()) return;
   if (ready && renderer && !renderer.getContext().isContextLost()) {
-    upload(renderer);
+    uploadCanvasRegion(renderer, tex, dirty);
   } else tex.needsUpdate = true;
 }
 
