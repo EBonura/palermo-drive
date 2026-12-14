@@ -42,14 +42,14 @@ function choose(b) {
   if (policy==='adaptive') for (const x of d.foes) if (!x.down && x.pac<f.pac) f=x;
   b.slot=f.k;
   if (policy==='plan') {
-    if (!b.goal) do { b.goal=pick(y.moves); } while(R.MOVES[b.goal].heal && y.pac===y.max);
+    if (!b.goal) do { b.goal=pick(y.moves); } while(R.MOVES[b.goal].heal && (y.pac===y.max || !R.healAvailable(d)));
     return b.goal;
   }
   if (starter.includes(policy)) return policy;
   let best=null, score=-Infinity, count=0;
   for (const id of y.moves) {
     const m=R.MOVES[id], cost=R.costOf(d,id);
-    if (m.heal && y.pac===y.max) continue;
+    if (m.heal && (y.pac===y.max || !R.healAvailable(d))) continue;
     if (policy==='gold') {
       // Model the former gold prompt. Take an affordable counter, else random legal play.
       if (cost<=y.sciatu) {

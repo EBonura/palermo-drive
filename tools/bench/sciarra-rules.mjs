@@ -1,6 +1,6 @@
 // node tools/bench/sciarra-rules.mjs
 import assert from 'node:assert/strict';
-import { intent, createDuel, addFoe, act, actRemote, guard, damage, maxBlow, FOE_TYPES, POOL, MOVES, STYLE_NAME, DISTRICTS } from '../../src/sciarra/sfida-rules.js';
+import { canUse, intent, createDuel, addFoe, act, actRemote, guard, damage, maxBlow, FOE_TYPES, POOL, MOVES, STYLE_NAME, DISTRICTS } from '../../src/sciarra/sfida-rules.js';
 import { perks, STATS, winPay } from '../../src/sciarra/skills.js';
 
 import { KIT, loadout, owns, bought } from '../../src/sciarra/mossi.js';
@@ -141,3 +141,29 @@ assert.equal(recv.you.weak,2);
 assert.equal(fight(1).you.sciatu,2);
 assert.equal(fight(10).you.sciatu,2);
 console.log('Passed +25% counters, repeated weakening cap, opening breath and resets.');
+
+// A full-health tap cannot spend the only PvP heal. The allowance belongs
+// to each fighter and resets on the next challenge, even with the same kit.
+{
+  const moves = ['rifiatu', 'buaffa', 'taliata', 'timpesta'];
+  const duel = () => createDuel('rivale', {moves, rival:{max:40}});
+  const a = duel(), b = duel();
+  assert.equal(act(a, 'you', 'rifiatu', 0), null);
+  assert.equal(a.you.sciatu, 2);
+  for (const d of [a, b, duel()]) {
+    d.you.pac -= 15;
+    assert.equal(act(d, 'you', 'rifiatu', 0).healed, 12);
+    d.you.sciatu = 2;
+    assert.equal(canUse(d, 'rifiatu'), false);
+    assert.equal(act(d, 'you', 'rifiatu', 0), null);
+    assert.equal(d.you.sciatu, 2);
+    assert.ok(act(d, 'you', 'buaffa', 0));
+  }
+  const street = createDuel('picciottu', {moves});
+  street.you.pac -= 24;
+  for (let i=0; i<2; i++) {
+    street.you.sciatu = 2;
+    assert.equal(act(street, 'you', 'rifiatu', 0).healed, 12);
+  }
+  console.log('Passed PvP heal limit, full health, independent allowances, resets and repeat street heals.');
+}

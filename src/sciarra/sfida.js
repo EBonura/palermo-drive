@@ -17,7 +17,7 @@ import { loadout as savedMoves, wins, addWin, pvpAdd, pvpRecord, styleIcon, move
 import { perks, winPay, EFFECT, MAX_LEVEL } from './skills.js';
 import { createRivalSprite } from './rival-sprite.js';
 import { createWatch, fightInfo, kindCode, blowCode, blowRoll, leftOf } from './watch.js';   // somebody else's Sciarra seen from the street, and what mine tells them   // the skill tree's perks (Mastrìa)
-import { damage, createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, fill, foeCan, flee, fleeHold, intent, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BEATS } from './sfida-rules.js';
+import { damage, createDuel, act, actRemote, rivalDown, PVP, maxBlow, minTaken, PLAYER, BLESS_PAC, charge, fill, foeCan, flee, fleeHold, intent, healAvailable, canUse, costOf, power, guard, addFoe, MAX_FOES, MOVES, POOL, FOE_TYPES, TYPES, STYLE_NAME, SCIATU_MAX, BEATS } from './sfida-rules.js';
 
 const FAN_LEFT = /[?&]mosse=left\b/.test(location.search);   // ?mosse=left: the move fan on the left edge, to compare (the owner, 7 Dec 2026)
 const MARK = 2.0;          // metres from the ring's centre to each fighter's mark
@@ -681,10 +681,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const push = dm ? dm.push : m.push;
     if (push) out.push({ c: 'fx', h: CH_SOFT + push, t: T(`A so prossima botta ti leva ${push} ri menu.`, `His next hit takes ${push} less off you.`) });
     if (m.refill) out.push({ c: 'heal', h: '◆+', t: m.refill >= 0.4 && m.refill <= 0.6 ? T('Ti torna quasi mezzu ciatu.', 'You get about half a breath back.') : T('Ti torna na pocu ri ciatu.', 'You get a bit of breath back.') });   // (refill: a share of a breath, sfida-rules.js act)
-    if (m.heal) out.push({ c: 'heal', h: CH_HEART + m.heal, t: T(`Ti ripigghi ${m.heal}.`, `You get ${m.heal} back.`) });
+    if (m.heal) {
+      const limit = S.pvp ? T(' Una volta per sfida.', ' Once per duel.') : '';
+      out.push({ c: 'heal', h: CH_HEART + m.heal + (S.pvp ? ' ×1' : ''), t: T(`Ti ripigghi ${m.heal}.`, `You get ${m.heal} back.`) + limit });
+    }
     return out;
   }
-  const cardKey = id => { const tf = aimed(); return id + '|' + (tf ? tf.style : '') + '|' + (S.duel.you.weak || 0) + '|' + costOf(S.duel, id) + '|' + (S.duel.you.lastAttack || ''); };
+  const cardKey = id => { const tf = aimed(); return id + '|' + (tf ? tf.style : '') + '|' + (S.duel.you.weak || 0) + '|' + costOf(S.duel, id) + '|' + (S.duel.you.lastAttack || '') + '|' + !!S.duel.you.healUsed; };
   const infoOff = e => { if (!e.target.closest?.('.sf-card, .sf-info')) closeInfo(); };   // a tap anywhere else closes the help too (the fight waits while it is open)
   function closeInfo() { if (!S?.infoEl) return; removeEventListener('pointerdown', infoOff, true); S.infoEl.remove(); S.infoEl = null; S.el.cards[S.infoI]?.classList.remove('inf-on'); S.infoI = -1; }
   function info(i) {   // the "i" of a card: its chips, one a line, in words; a tap anywhere closes it
@@ -705,8 +708,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const price = cost <= 3 ? '<i></i>'.repeat(cost) : `${cost}<i></i>`;
     // Show resolved damage on every attack. Matchup reasoning stays in help.
     const chips = chipsOf(id, false).map(x => `<span class="c ${x.c}">${x.h}</span>`).join('');
-    const badge = dm?.repeat ? T('Ripetuta −30%', 'Repeat −30%') : '';
-    card.classList.toggle('spent', !!dm?.repeat);
+    const used = m.heal && S.duel.you.healUsed;
+    const badge = used ? T('Usata', 'Used') : dm?.repeat ? T('Ripetuta −30%', 'Repeat −30%') : '';
+    card.classList.toggle('spent', !!used || !!dm?.repeat);
     card.innerHTML = `<span class="k"><span>${i + 1}</span><i class="pdk" data-k="A"></i></span><span class="tx"><b>${esc(nm(m))}<span class="school">${svg(m.style)} ${esc(styleName(m.style))}</span></b><small><span class="cst">${price}</span><span class="ch">${chips}</span>${badge ? `<span class="result">${esc(badge)}</span>` : ''}</small></span><span class="inf" role="img" aria-label="${esc(T('Chi fa', 'What it does'))}"><span>i</span><i class="pdk" data-k="Y"></i></span>`;
   }
   // the turn banner, top right: whose turn it is and what is happening
@@ -1182,6 +1186,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (!S || S.phase !== 'fight') return;
     const id = moveAt(i);
     if (!ready()) return refuse(i, S.cur || queued('you') ? null : 'wait');
+    if (MOVES[id].heal && !healAvailable(S.duel)) return refuse(i, S.duel.you.healUsed ? 'used' : 'full');
     if (!canUse(S.duel, id)) return refuse(i, 'ciatu', costOf(S.duel, id));
     if (!S.target || S.duel.foes[S.target.k].down) S.target = liveFoes()[0];
     S.queue.push({ side: 'you', move: id, foe: S.target }); play('sf-pick', 1); echo(S.el.cards[i]); paintPanel();
@@ -1205,9 +1210,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     play('sf-nope', 1);
     if (!why) return;
     const short = why === 'ciatu' ? cost - S.duel.you.sciatu : 0;
-    setTurn('no', why === 'ciatu' ? T(`Ci voli ${cost} ciatu · aspiatta a barra`, `Needs ${cost} breath · wait for the bar`) : T('Aspiatta ca s’inchi a barra', 'Wait for your bar to fill'),
+    if (why === 'used' || why === 'full') {
+      setTurn('no', T('Una volta per sfida', 'Once per duel'), why === 'used' ? T('Già usata', 'Already used') : T('Panza piena', 'Full health'));
+    } else setTurn('no', why === 'ciatu' ? T(`Ci voli ${cost} ciatu · aspiatta a barra`, `Needs ${cost} breath · wait for the bar`) : T('Aspiatta ca s’inchi a barra', 'Wait for your bar to fill'),
       why === 'ciatu' ? T(short > 1 ? `Ti mancanu ${short} ciatu` : 'Ti manca ciatu', short > 1 ? `${short} breath short` : 'Out of breath') : T('Un è prontu', 'Not ready'));
-    const el = why === 'ciatu' ? S.el.pips : S.el.aYou.parentElement;
+    const el = why === 'ciatu' ? S.el.pips : why === 'wait' ? S.el.aYou.parentElement : b;
     el.classList.remove('nag'); void el.offsetWidth; el.classList.add('nag');
     const k = S.nagK = (S.nagK || 0) + 1;
     later(1.8, () => { if (!S || S.nagK !== k) return; el.classList.remove('nag'); if (S.el.turn.classList.contains('no')) { S.el.turn.dataset.k = ''; paintPanel(); } });
@@ -1810,6 +1817,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (b[0] === PVP.PAC && b.length === 3) {
       // their Panza: at the start whatever their stats give (never above the top), later only what a Reddibull gives back
       if (b[2] > PVP_PAC_MAX || b[1] > b[2] || (S.pvpPacSeen && (b[2] !== r.max || b[1] > S.pvpPac + PVP_HEAL_MAX))) return pvpVoid('pac');
+      if (S.pvpPacSeen && b[1] > S.pvpPac) {
+        if (r.healUsed) return pvpVoid('pac');
+        r.healUsed = true;
+      }
       S.pvpPacSeen = true; S.pvpPac = b[1]; r.max = Math.max(1, b[2]); r.pac = pvpSeen(Math.max(1, b[1])); foe.shown = r.pac; paintBars(); return true;
     }
     if (b[0] === PVP.KO && b.length === 2) {

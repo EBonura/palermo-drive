@@ -43,7 +43,7 @@ export const MOVES = {
   abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 4.5, target: 'all', kind: 'shout', line: ['Frischi frischi, tutti ppì vuavutri!', 'Fresh, fresh, all for you lot!'] },
   sfuttuta: { it: 'Pigghiata pû culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 12.5, target: 'one', kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
   clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, need: 'ride', target: 'all', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
-  rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 2, heal: 12, gain: 0, target: 'self', kind: 'breath' },   // catch your breath: +6 Pacienza, +2 Sciatu (heal 8 made it unbeatable in PvP: the balance sims)
+  rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 2, heal: 12, gain: 0, target: 'self', kind: 'breath' },
   quasiatta: { it: 'Quasiatta', en: 'Sock throw', style: 'testa', cost: 2, dmg: 4, push: 2, target: 'all', kind: 'throw', line: ['Mi liavu a scaippa e ti tiru a quasiatta!', 'Off comes my shoe, here comes my sock!'] },   // the owner's, 8 Dec 2026: the stink reaches every foe standing (4 each, was 6 on one: an all-foes move does less per foe) and leaves their next hit softer
   unghiu: { it: 'Unghiu rû piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 26.5, target: 'one', kind: 'kick', line: ['Taggha faccia cu l’unghiu rû piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
   pignatello: { it: 'Pignatieiddu', en: 'Hammer fist', style: 'manu', cost: 3, dmg: 21.5, push: 12, target: 'one', kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
@@ -189,7 +189,10 @@ export function intent(d, i) {
 }
 // (no Applausu: the owner took the crowd meter and its finisher out, 6 Dec 2026)
 export const costOf = (d, moveId) => Math.max(1, MOVES[moveId].cost - (d.you.perks?.costLess?.[MOVES[moveId].style] || 0));   // (Vuci ri mircatu: a Vuci move costs less)
-export const canUse = (d, moveId) => !d.over && d.you.moves.includes(moveId) && costOf(d, moveId) <= d.you.sciatu && (!MOVES[moveId].need || !!d[MOVES[moveId].need]);
+// One can per fighter in PvP. Check separately from cost so a bot can
+// save breath for an available move, without waiting for a spent can.
+export const healAvailable = d => !d.foes[0].remote || (!d.you.healUsed && d.you.pac < d.you.max);
+export const canUse = (d, moveId) => !d.over && (!MOVES[moveId]?.heal || healAvailable(d)) && d.you.moves.includes(moveId) && costOf(d, moveId) <= d.you.sciatu && (!MOVES[moveId].need || !!d[MOVES[moveId].need]);
 // THE SIMPLE FIGHT (the owner, 11 Dec 2026: tap to charge "is REALLY unintuitive ... rely back on the ATB and each time it recharges it fills one", "remove the tap to para", "the enemy
 // should use the same exact combat system as us"): everybody has a bar that fills by itself, and every time it does it gives one breath (fill) and starts again. A move costs breath
 // (at least 1) and goes as soon as it is paid for; a foe plays the next move of its cycle the same way (foeCost, foeCan). Nobody blocks by hand: the Parata stat takes its share off every hit (guard).
@@ -256,6 +259,7 @@ export function act(d, side, moveId, i) {
   else { if (!canUse(d, moveId)) return null; d.you.sciatu -= costOf(d, moveId); if (MOVES[moveId].refill && d.you.sciatu < SCIATU_MAX) d.you.sciK = (d.you.sciK || 0) + MOVES[moveId].refill; }   // refill: that share of a breath comes back (it counts with the bar's next one)
   if (MOVES[moveId].target === 'self') {   // a breather: nobody is hit
     const mv = MOVES[moveId], y = d.you, healed = Math.min(mv.heal || 0, y.max - y.pac), gained = Math.min(mv.gain || 0, SCIATU_MAX - y.sciatu);
+    if (healed && d.foes[0].remote) y.healUsed = true;
     y.pac += healed; y.sciatu += gained; d.actions++;
     return { side, i, move: moveId, hits: [], total: 0, m: 1, counter: false, drained: 0, down: false, over: null, self: true, healed, gained, splash: [] };
   }
