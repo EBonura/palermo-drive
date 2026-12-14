@@ -8,6 +8,7 @@
 // Nothing here changes what is drawn: the programs are the ones the first draw would have made (same material, same object, same scene for the lights and fog; the depth ones with a render target set, as the shadow pass has).
 // A material is looked at once per kind of object (a WeakMap of sets), so a tile whose materials are all known costs one walk over its meshes.
 import * as THREE from 'three';
+import { pedaloMaterial } from '../jobs/pedalo-material.js';
 import { wallStandIn } from '../walls/wall-tex.js';
 
 export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(mesh): src/environment/daynight.js, what a material gets at its first draw before its program is chosen
@@ -69,7 +70,10 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
   function warmLate() {
     const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); tex.colorSpace = THREE.SRGBColorSpace;
     const geo = new THREE.PlaneGeometry(1, 1), geoC = new THREE.PlaneGeometry(1, 1); geoC.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12).fill(1), 3));
+    const boat = geoC.clone();
+    boat.setAttribute('aTint', new THREE.BufferAttribute(new Float32Array(4), 1));
     const S = THREE.MeshStandardMaterial, B = THREE.MeshBasicMaterial, list = [
+      [pedaloMaterial(), boat, false, true],  // Mondello boats and buoys, always drawn with instance colours
       [new S({ map: tex, vertexColors: true, side: THREE.DoubleSide }), geoC, true],                                   // a landmark's tiled or painted surface (Porta Nuova's majolica)
       [new S({ map: tex, transparent: true }), geo, false],                                                          // a pub front's painted sign
       [new S({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0 }), geo, false],                 // and its lit one
@@ -83,7 +87,7 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     const wm = wallStandIn(); list.push([wm, geoW, true]); list.push([wm, geoW, false, true]);
     const t0 = performance.now();
     for (const [m, g, rs, inst] of list) { const o = inst ? new THREE.InstancedMesh(g, m, 1) : new THREE.Mesh(g, m); if (inst) o.setColorAt(0, new THREE.Color(1, 1, 1)); o.receiveShadow = rs; if (prewash) prewash(o); try { compile(o); stats.late = (stats.late || 0) + 1; } catch (e) { /* the first draw will do it */ } keep.push(m); }
-    keep.push(tex, geo, geoC, geoW); stats.ms += performance.now() - t0;
+    keep.push(tex, geo, geoC, geoW, boat); stats.ms += performance.now() - t0;
   }
 
   // the depth programs every street needs: a caster with a map and with a cut-out map, one-sided and two-sided

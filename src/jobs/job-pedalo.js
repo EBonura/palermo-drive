@@ -21,6 +21,7 @@
 //   Words are [Italian, English] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite"); the countdown and result words are the land races' own.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { pedaloMaterial } from './pedalo-material.js';
 import { PAY_X } from '../progress/economy.js';
 import { SEA_Y } from '../environment/sea.js';
 import { SPEED_SCALE as SS } from '../player/vehicle.js';
@@ -85,13 +86,6 @@ function buoyGeometry() {
   put(L, CYL, 0, 0.45, 0, 0, 0, 0, 0.5, 0.9, 0.5, '#ffffff', 1); put(L, SPH, 0, 0.95, 0, 0, 0, 0, 0.36, 0.36, 0.36, '#ffffff', 0);
   put(L, CYL, 0, 1.5, 0, 0, 0, 0, 0.05, 1.1, 0.05, '#e8e4d6', 0); put(L, BOX, 0.18, 1.95, 0, 0, 0, 0, 0.34, 0.2, 0.03, '#ffffff', 1);
   const g = mergeGeometries(L, false); for (const q of L) q.dispose(); return g;
-}
-function makeMaterial() {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  mat.onBeforeCompile = sh => {   // the vertex colour times the instance colour only where aTint is 1
-    sh.vertexShader = 'attribute float aTint;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n vColor.xyz = color.xyz * mix(vec3(1.0), instanceColor.xyz, aTint);\n#endif');
-  };
-  return mat;
 }
 
 // ---------------------------------------------------------------------------------------------------- the racing line
@@ -168,8 +162,8 @@ export default function setup(X) {
   const setCol = (mesh, i, hex) => { mesh.setColorAt(i, _c.set(hex)); mesh.instanceColor.needsUpdate = true; };
 
   function build() {
-    if (!mats) { mats = makeMaterial(); geoA = pedaloGeometry(false); geoB = pedaloGeometry(true); geoBuoy = buoyGeometry(); }
-    const mk = (g, n) => { const m = new THREE.InstancedMesh(g, mats, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; scene.add(m); return m; };
+    if (!mats) { mats = pedaloMaterial(); geoA = pedaloGeometry(false); geoB = pedaloGeometry(true); geoBuoy = buoyGeometry(); }
+    const mk = (g, n) => { const m = new THREE.InstancedMesh(g, mats, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; return m; };
     meshes = [mk(geoA, 7), mk(geoB, 3)]; buoyMesh = mk(geoBuoy, BUOYS.length);
     boats.length = racers.length = 0;
     const used = [0, 0];
@@ -185,6 +179,10 @@ export default function setup(X) {
     [[true, 2, -100, 60], [false, 0, -150, 90], [false, 1, -75, 105]].forEach(([s, c, u, v]) => { const b = add(s, COLS[c], 'drift', u, v), a = rand(0, TAU), sp = rand(0.15, 0.35); b.vx = Math.cos(a) * sp; b.vz = Math.sin(a) * sp; b.yaw = a; });
     BUOYS.forEach((b, i) => { buoyMesh.count = i + 1; setCol(buoyMesh, i, BUOY_COLS[i % 2]); _p.set(buoyW[i][0], SEA_Y + 0.1, buoyW[i][1]); buoyMesh.setMatrixAt(i, _m.compose(_p, _q.identity(), _s.setScalar(2.2))); });
     buoyMesh.instanceMatrix.needsUpdate = true;
+    // scene.add prepares shaders immediately. Wait for setColorAt to create
+    // instanceColor so we never compile an unused uncoloured variant.
+    for (const m of meshes) scene.add(m);
+    scene.add(buoyMesh);
     gridIdle();
     if (!beacon) { beacon = X.makeBeacon('#5ac8ff', 9); beacon.beam.scale.set(BEAM_W, 1, BEAM_W); beacon.show(false); }
     if (!ring) { ring = X.makeBeacon('#5ac8ff', 14); ring.beam.scale.set(0.25, 1, 0.25); ring.set(START[0], START[1]); ring.show(false); }

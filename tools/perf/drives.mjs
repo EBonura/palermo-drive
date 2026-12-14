@@ -41,6 +41,7 @@ export const PAGE_DRIVER = () => {
 export const measureFrames = async (seconds, sections = false) => {
   const g = window.game, r = g.renderer, render = r.render, frames = [];
   let began, raf, costs;
+  const links = sections && new URLSearchParams(location.search).has('shadertrace') ? [] : undefined;
   let lastSlow = sections ? g.world.stats().slow?.at(-1) : null;
   const restore = [];
   if (sections) {
@@ -66,6 +67,22 @@ export const measureFrames = async (seconds, sections = false) => {
     for (const key of ['sfida', 'cityAudio', 'ambience', 'drunk', 'suca', 'ramps', 'markets', 'gg']) watch(g[key], 'update', key);
     watch(g.pedestrians, 'draw', 'pedestrianDraw');
     watch(g.vehicle, 'drawCockpitDisplays', 'cockpit');
+    if (links) {
+      const compile = r.compile;
+      r.compile = function (o, ...args) {
+        const n = r.info.programs.length;
+        const result = compile.call(this, o, ...args);
+        if (r.info.programs.length > n) {
+          const m = o.material || {};
+          links.push({ frame: frames.length, name: o.name, parent: o.parent?.name, material: m.type,
+            instanced: !!o.isInstancedMesh, instanceColor: !!o.instanceColor, receive: o.receiveShadow,
+            map: !!m.map, color: m.vertexColors, side: m.side, alpha: m.alphaTest, transparent: m.transparent,
+            attributes: Object.keys(o.geometry?.attributes || {}), keys: r.info.programs.slice(n).map(p => p.cacheKey) });
+        }
+        return result;
+      };
+      restore.push(() => { r.compile = compile; });
+    }
     watch(r, 'compile', 'compile');
     watch(g.scene, 'onBeforeRender', 'prepare');
     watch(r.shadowMap, 'render', 'shadow');
@@ -97,7 +114,7 @@ export const measureFrames = async (seconds, sections = false) => {
       calls: r.info.render.calls, triangles: r.info.render.triangles, x: Math.round(g.car.x), z: Math.round(g.car.z) });
   };
   try { await new Promise(resolve => setTimeout(resolve, seconds * 1000)); }
-  finally { r.render = render; g.perf.frame = frame; for (const undo of restore) undo(); }
+  finally { r.render = render; g.perf.frame = frame; for (const undo of restore.reverse()) undo(); }
   if (frames.length < 2) throw Error('Insufficient main camera frames');
   // A long interval between render starts can be a late animation tick,
   // simulation work before the draw, or a slow previous draw. Compare
@@ -127,7 +144,7 @@ export const measureFrames = async (seconds, sections = false) => {
   return { hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
     cadence, p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
-    late,
+    links, late,
     busy: sections ? frames.filter(f => f.start - f.began >= 8 || f.render >= 10 || f.gap > 25) : undefined,
     worst: gaps.slice(-8).reverse().map(f => ({ ...f, previous: frames[frames.indexOf(f) - 1] })) };
 };
