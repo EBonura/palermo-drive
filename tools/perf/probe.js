@@ -173,7 +173,8 @@
 	return vec4( mix( 0.585122381 * a + 0.783140355 * b - 0.368262736 * sqrt( b ), value.rgb * 12.92, vec3( lessThanEqual( value.rgb, vec3( 0.0031308 ) ) ) ), value.a );
 }`);
   // categories by what draws them: material type and the program key are the most stable handle there is
-  const catOf = o => { const m = matOf(o); if (!m) return '?'; const k = (m.customProgramCacheKey && m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey() : '') || ''; return m.type.replace('Material', '') + (k ? ':' + String(k).replace(/\s+/g, ' ').slice(0, 24) : '') + (m.transparent ? ':T' : '') + (m.alphaTest > 0 ? ':A' : ''); };
+  let defaultProgramKey;
+  const catOf = o => { const m = matOf(o); if (!m) return '?'; const k = (m.customProgramCacheKey && m.customProgramCacheKey !== defaultProgramKey ? m.customProgramCacheKey() : '') || ''; return m.type.replace('Material', '') + (k ? ':' + String(k).replace(/\s+/g, ' ').slice(0, 24) : '') + (m.transparent ? ':T' : '') + (m.alphaTest > 0 ? ':A' : ''); };
 
   async function census(n = 1) {   // n frames, the counts as a mean per frame (the cached shadow map of src/render/engine-lean.js redraws a slice of the static casters on some frames only)
     const out = {}, tot = { draws: 0, tris: 0, shadowDraws: 0, shadowTris: 0, glDraws: 0, glTris: 0, glShadowDraws: 0, glShadowTris: 0 };
@@ -336,7 +337,22 @@
 
   async function main() {
     while (!(window.game && window.game.renderer && !document.querySelector('#loading:not(.gone)'))) await sleep(250);
-    G = window.game; R = G.renderer; S = G.scene; THREE = await import('three'); window.__shade = await import(location.origin + '/src/render/shading.js'); window.__lean = await import(location.origin + '/src/render/engine-lean.js').catch(() => ({}));
+    G = window.game; R = G.renderer; S = G.scene;
+    // Built releases inline Three and omit the raw modules. A census
+    // only needs the base material method to distinguish custom shaders.
+    if (P.plan.every(step => step.do === 'census')) {
+      S.traverse(o => {
+        if (defaultProgramKey) return;
+        for (let proto = matOf(o); proto; proto = Object.getPrototypeOf(proto)) {
+          if (Object.hasOwn(proto, 'customProgramCacheKey')) defaultProgramKey = proto.customProgramCacheKey;
+        }
+      });
+    } else {
+      THREE = await import('three');
+      defaultProgramKey = THREE.Material.prototype.customProgramCacheKey;
+      window.__shade = await import(location.origin + '/src/render/shading.js');
+      window.__lean = await import(location.origin + '/src/render/engine-lean.js').catch(() => ({}));
+    }
     post({ phase: 'loaded', t: Math.round(performance.now()), dpr: devicePixelRatio, size: [innerWidth, innerHeight], renderer: (() => { const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })(), attr: gl.getContextAttributes(), timer: !!gl.getExtension('EXT_disjoint_timer_query_webgl2') });
     // the world around the car first: the tile under it at full detail and nothing in view still on its way (a minute at most on a busy machine)
     for (const t0 = performance.now(); performance.now() - t0 < 60000; await sleep(250)) {
