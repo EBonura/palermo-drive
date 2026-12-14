@@ -191,6 +191,8 @@ export function createVehicle(env) {
   const IND_G = new THREE.BoxGeometry(0.09, 0.06, 0.04);
   const brakeMat = new THREE.MeshBasicMaterial({ color: '#ff1a10', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const brakeLamps = [];   // their meshes: left out of the draw while the lamps are dark (opacity 0 draws nothing, but each was a draw and a change of material every frame)
+  const ROUND_BRAKE_G = new THREE.CircleGeometry(.062,12).rotateY(PI);
+  const ROUND_IND_G = new THREE.CircleGeometry(.038,12).rotateY(PI);
   const BRAKE_G = new THREE.PlaneGeometry(0.15, 0.07);
   const reverseMat = new THREE.MeshBasicMaterial({ color: '#f4f8ff', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const reverseLamps = [];
@@ -941,10 +943,10 @@ export function createVehicle(env) {
     rightIndLamps.length = 0;
     brakeLamps.length = 0;
     reverseLamps.length = 0;
-    const addInd = (side, x, y, z) => {
+    const addInd = (side, x, y, z, geometry = IND_G) => {
       const left = side === 'left';
       const lamps = left ? leftIndLamps : rightIndLamps;
-      lamps.push(addMeshAt(rig.tilt, IND_G, left ? leftIndMat : rightIndMat, x - tp[0], y - tp[1], z - tp[2], false));
+      lamps.push(addMeshAt(rig.tilt, geometry, left ? leftIndMat : rightIndMat, x - tp[0], y - tp[1], z - tp[2], false));
     };
     const fixed = new THREE.Group(); rig.tilt.add(fixed);   // lamp bodies and exhaust pipes: nothing switches them (mergeStill)
     const headPositions = A.heads?.length ? A.heads
@@ -982,6 +984,15 @@ export function createVehicle(env) {
       }
     }
     for (const [x, y, z] of A.tails) {
+      if (A.roundTails) {
+        // The Calessino already has physical lens and bezel meshes in its body.
+        brakeLamps.push(addMeshAt(rig.tilt, ROUND_BRAKE_G, brakeMat, x-tp[0], y-tp[1], z-tp[2], brakeMat.opacity>0));
+        const reverse = addMeshAt(rig.tilt, REV_G, reverseMat, Math.sign(x)*.403-tp[0], y-tp[1], z+.04-tp[2], reverseMat.opacity>0);
+        reverse.rotation.y = PI;
+        reverseLamps.push(reverse);
+        addInd(x>0 ? 'left' : 'right', x, y+.18, z, ROUND_IND_G);
+        continue;
+      }
       const size = A.kind === 'car' ? 1 : 0.72;
       const tz = Math.min(z - PLAYER_LIGHTING.rear.bodyOffset, -(A.len || 2) * 0.5 - PLAYER_LIGHTING.rear.bodyOffset);
       const housing = new THREE.Mesh(TAIL_CASE_G, tailCaseMat);

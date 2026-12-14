@@ -142,11 +142,21 @@ class MBPanels extends Panels {
   }
 }
 // A car's wheel: the tread, the two walls of the tyre and the hub cap on the outer one; a parked car's has eight sides and no tread up in the arch.
-function carWheel(b, x, z, r, w, n = 10) {
+function carWheel(b, x, z, r, w, n = 14) {
   const seg = LITE_WHEELS ? 8 : n, s = Math.sign(x), ring = (xx, rr) => Array.from({ length: seg }, (_, i) => { const a = (i + 0.5) / seg * Math.PI * 2; return [xx, r + Math.cos(a) * rr, z + Math.sin(a) * rr]; });
   const A = ring(x - s * w / 2, r), B = ring(x + s * w / 2, r), ctr = [x, r, z];
   for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; if (LITE_WHEELS && A[i][1] + A[j][1] > 2 * r + r) continue; b.face([A[i], A[j], B[j], B[i]], ctr, TYRE, 0); }
-  b.face(B, ctr, VSURF ? WALL : TYRE, 0); b.face(A, ctr, TYRE, 0); b.face(ring(x + s * (w / 2 + 0.012), r * 0.6), ctr, HUB, 0);   // (the inner wall: seen under the car when it is in the air or on its roof)
+  b.face(B, ctr, VSURF ? WALL : TYRE, 0);
+  b.face(A, ctr, TYRE, 0);
+  const lip = ring(x+s*(w/2+.012),r*.6);
+  if (LITE_WHEELS) { b.face(lip,ctr,HUB,0); return; }
+  const dish = ring(x+s*(w/2+.004),r*.47);
+  for (let i=0; i<seg; i++) {
+    const j = (i+1)%seg;
+    b.face([lip[i],lip[j],dish[j],dish[i]],ctr,HUB,0);
+  }
+  b.face(dish,ctr,WALL,0);
+  b.face(ring(x+s*(w/2+.016),r*.27),ctr,HUB,0);
 }
 function hatch(o, trim = o.trim || DARK) {
   const b = new MB(o.surface);

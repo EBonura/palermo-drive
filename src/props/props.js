@@ -358,20 +358,41 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
     def('paletto' + v, pm);
   }
   const bn = new MB(), wood = C('#8b6a45'), iron = C('#2a2c2e');   // bench facing +z
-  bn.box(-0.9, 0.42, -0.2, 0.9, 0.46, 0.22, wood, 0.9, 1); bn.box(-0.9, 0.55, -0.22, 0.9, 0.9, -0.17, wood, 0.9, 1);
-  for (const s of [-0.8, 0.8]) { bn.box(s - 0.03, 0, -0.2, s + 0.03, 0.42, 0.2, iron, 1, 1, false); bn.box(s - 0.03, 0.42, -0.24, s + 0.03, 0.9, -0.17, iron, 1, 1, false); }
+  for (let i=0; i<3; i++) {
+    const z = -.2 + i*.145, y = .55+i*.124;
+    bn.box(-.9,.42,z,.9,.46,z+.13,wood,.78,1,false);
+    bn.box(-.9,y,-.22,.9,y+.105,-.17,wood,.84,1);
+  }
+  for (const x of [-.73,.73]) {
+    slab(bn,x-.032,0,-.239,x+.032,.89,-.177,iron);
+    slab(bn,x-.032,0,.12,x+.032,.42,.18,iron);
+    bn.box(x-.032,.36,-.19,x+.032,.42,.2,iron);
+  }
   def('bench', bn);
   const fw = new MB();   // a Palermo fontanella: a green cast-iron column with a tap and a stone foot
   fw.box(-0.26, 0, -0.26, 0.26, 0.14, 0.26, C('#8d9094'), 0.8, 1); fw.prism(0, 0, 0.14, 0.9, 0.15, 0.11, 8, C('#2f4a3a'));
-  fw.prism(0, 0, 1.0, 1.08, 0.17, 0.17, 8, C('#2f4a3a')); fw.box(-0.035, 0.66, 0.1, 0.035, 0.74, 0.3, C('#b8bdc0'), 1, 1); fw.box(-0.2, 0.4, 0.12, 0.2, 0.44, 0.34, C('#7d8286'), 1, 1);
+  fw.prism(0,0,.89,1,.11,.17,8,C("#23392e")); fw.prism(0, 0, 1.0, 1.08, 0.17, 0.17, 8, C('#2f4a3a')); fw.box(-0.035, 0.66, 0.1, 0.035, 0.74, 0.3, C('#b8bdc0'), 1, 1); fw.box(-0.2, 0.4, 0.12, 0.2, 0.44, 0.34, C('#7d8286'), 1, 1);
   def('fontanella', fw);
   const hy = new MB(); hy.prism(0, 0, 0, 0.7, 0.07, 0.07, 6, C('#a8282a')); hy.lump(0, 0.74, 0, 0.1, 0.08, 0.1, C('#a8282a'), 0, 0, 0.9);
   def('hydrant', hy);
-  const ph = new MB(); ph.box(-0.45, 0, -0.45, 0.45, 2.3, 0.45, C('#8a8f93'), 0.8, 1);
-  ph.face(C('#2a343a'), [[-0.3, 0.9, 0.46], [0.3, 0.9, 0.46], [0.3, 2.1, 0.46], [-0.3, 2.1, 0.46]]); def('phone', ph);
+  const ph = new MB(), steel = C('#889197');
+  for (const x of [-.415,.415]) {
+    for (const z of [-.415,.415]) slab(ph,x-.035,0,z-.035,x+.035,2.2,z+.035,steel);
+    ph.box(x-.03,.84,-.39,x+.03,.91,.39,steel);
+  }
+  ph.box(-.46,2.2,-.46,.46,2.32,.46,C('#bd3324'));
+  ph.box(-.39,.05,-.45,.39,2.2,-.4,C('#607985'));
+  ph.box(-.22,.94,-.41,.22,1.58,-.2,steel);
+  ph.box(-.17,1.1,-.21,-.09,1.53,-.16,iron);
+  ph.box(-.04,1.31,-.21,.17,1.47,-.19,C('#263635'));
+  def('phone',ph);
   const pb = new MB(); pb.box(-0.2, 0.0, -0.2, 0.2, 0.9, 0.2, C('#b3262a'), 0.8, 1); pb.box(-0.23, 0.9, -0.23, 0.23, 1.15, 0.23, C('#b3262a'), 0.9, 1);
   pb.box(-0.25, 1.0, 0.0, 0.25, 1.1, 0.24, C('#222'), 1, 1, false); def('postbox', pb);
-  const cb = new MB(); cb.box(-0.45, 0, -0.2, 0.45, 1.45, 0.2, C('#8d8f8e'), 0.8, 1); def('cabinet', cb);
+  const cb = new MB(); cb.box(-0.45, 0, -0.2, 0.45, 1.45, 0.2, C('#8d8f8e'), 0.8, 1); for (const x of [-.21,.21]) {
+    cb.box(x-.202,.13,.2,x+.202,1.38,.216,C('#a8aaa7'));
+    for (let i=0; i<4; i++) cb.box(x-.13,1+i*.063,.215,x+.13,1.021+i*.063,.235,C('#444743'),.6,1,false);
+  }
+  def('cabinet',cb);
   // Traffic signals (src/traffic/signals.js): an Italian head is a dark housing with three round lenses of 25 cm under tunnel visors, red on top, on a white-bordered backplate.
   // Poles stand at the right kerb of the approach and the heads face the traffic coming (+z); on wide roads a mast arm carries one more head over the lanes (Corso
   // Calatafimi has them). The lens vertices carry attributes (lamp 1 red, 2 amber, 3 green, and the lens centre) that the material of the heads (signalMaterial) lights.
@@ -430,6 +451,13 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
   for (const x of [-1.35, 1.35]) sh.box(x - 0.03, 0, -0.45, x + 0.03, 2.3, -0.4, C('#5c6064'), 1, 1, false);
   sh.box(-1.35, 0.5, -0.5, 1.35, 2.2, -0.45, C('#9db8c0'), 1, 1, false);
   sh.box(-0.8, 0.42, -0.4, 0.8, 0.46, -0.05, C('#5c6064'), 1, 1);
+  for (const x of [-.65,.65]) {
+    slab(sh,x-.035,0,-.25,x+.035,.42,-.17,iron);
+    sh.box(x-.02,.48,-.46,x+.02,2.3,-.39,iron);
+  }
+  sh.box(.76,.84,-.46,1.22,1.78,-.37,iron);
+  sh.box(.79,.87,-.37,1.19,1.69,-.36,C('#dbd6bf'));
+  sh.box(-1.41,2.32,.49,1.41,2.38,.52,C('#245690'));
   def('shelter', sh);
   const mn = new MB(), st = C('#cdc6b4');
   mn.box(-0.7, 0, -0.7, 0.7, 1.2, 0.7, st, 0.7, 1); mn.box(-0.55, 1.2, -0.55, 0.55, 1.6, 0.55, st, 0.9, 1);
@@ -499,7 +527,11 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   def('stall_table', mb);
   const um = new MB();
   um.prism(0, 0, 0, 2.5, 0.03, 0.03, 4, C('#6d6d6d'));
-  um.frust(2.4, [-1.4, -1.4, 1.4, 1.4], 2.9, [-0.05, -0.05, 0.05, 0.05], WHITE, 0.9, 1, false);
+  um.prism(0,0,2.48,2.94,.025,.02,5,C('#646465'));
+  const rim = [-1.4,-1.4,1.4,1.4], mid = [-.46,-.46,.46,.46];
+  slab(um,-1.4,2.24,-1.4,1.4,2.4,1.4,WHITE,.72,.87);
+  um.frust(2.4,rim,2.69,mid,WHITE,.84,.96,false);
+  um.frust(2.69,mid,2.9,[-.05,-.05,.05,.05],WHITE,.96,1,false);
   def('umbrella', um, { tint: true, dbl: true });
 }
 
@@ -511,7 +543,7 @@ function addXf(dst, src, x, z, ry) {
   for (let i = 0; i < n; i += 3) { const px = src.p[i], pz = src.p[i + 2]; dst.p.push(x + c * px + s * pz, src.p[i + 1], z - s * px + c * pz); dst.c.push(src.c[i], src.c[i + 1], src.c[i + 2]); }
 }
 const WOOD = C('#7a5434'), WOOD_D = C('#5a3d24'), WOOD_L = C('#95693f'), IRON = C('#2a2a2d');
-// [round 5] 338 and 246 triangles down to about 130 and 100: the seat, a back slab and two side slabs for the legs; a top and two slab legs for the table (a slab is four sides, no ends)
+// Open ends for joined frame members.
 function slab(m, x0, y0, z0, x1, y1, z1, col, k0 = 0.8, k1 = 1) {
   m.ctr = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
   const b = [[x0, y0, z0, k0], [x1, y0, z0, k0], [x1, y0, z1, k0], [x0, y0, z1, k0]], t = [[x0, y1, z0, k1], [x1, y1, z0, k1], [x1, y1, z1, k1], [x0, y1, z1, k1]];
@@ -521,14 +553,19 @@ function slab(m, x0, y0, z0, x1, y1, z1, col, k0 = 0.8, k1 = 1) {
 function chairModel(seat = WOOD_L, frame = WOOD) {
   const m = new MB(), w = 0.2;
   m.box(-w, 0.43, -w, w, 0.47, w, seat, 0.9, 1, false);                                // seat
-  for (const s of [-1, 1]) slab(m, s * (w - 0.02) - 0.012, 0, -w + 0.02, s * (w - 0.02) + 0.012, 0.43, w - 0.02, frame);   // the legs, a pair
-  m.box(-w + 0.02, 0.6, -w + 0.005, w - 0.02, 0.88, -w + 0.035, frame, 0.9, 1, false);   // the back
+  for (const x of [-.178,.178]) {
+    slab(m,x-.016,0,-.196,x+.016,.85,-.164,frame);
+    slab(m,x-.016,0,.16,x+.016,.43,.192,frame);
+  }
+  for (const y of [.64,.79]) m.box(-w,y,-.196,w,y+.078,-.16,frame,.85,1,false);
   return m;
 }
 function tableModel(top = WOOD_L, base = WOOD_D, r = 0.34) {
   const m = new MB();
   m.box(-r, 0.7, -r, r, 0.74, r, top, 0.85, 1, false);
-  for (const s of [-1, 1]) slab(m, s * (r - 0.05) - 0.012, 0, -r + 0.05, s * (r - 0.05) + 0.012, 0.7, r - 0.05, base);
+  slab(m,-.047,.04,-.047,.047,.7,.047,base);
+  m.box(-r*.84,0,-.04,r*.84,.045,.04,base,.68,.89,false);
+  m.box(-.04,0,-r*.84,.04,.042,r*.84,base,.68,.89,false);
   return m;
 }
 {

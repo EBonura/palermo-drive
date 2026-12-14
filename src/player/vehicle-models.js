@@ -23,7 +23,12 @@ function addWheel(K, W, style, rimOpt, M) {
     for (let k = 0; k < 4; k++) S.add(MAT.wood, box(w * 0.7, r * 0.06, r * 1.86), 0, 0, 0, k * PI / 4);
     S.add(M.trim, cylX(r * 0.12, r * 0.12, w + 0.05, 8)); return;
   }
-  if (style === 'moped') S.add(MAT.tyre, tor(r * 0.9, r * 0.1, 4, 14).clone().rotateY(PI / 2)); else S.add(MAT.tyre, cylX(r, r, w, style === 'bike' ? 14 : 16));
+  if (style === 'moped') S.add(MAT.tyre, tor(r * 0.9, r * 0.1, 4, 14).clone().rotateY(PI / 2)); else {
+    // Rolled shoulders, a flat contact band and sidewalls meeting the rim.
+    const profile = [[.01,-.47],[.76,-.47],[.92,-.5],[1,-.33],[1,.33],[.92,.5],[.76,.47],[.01,.47]];
+    const tyre = new THREE.LatheGeometry(profile.map(([a,b])=>new THREE.Vector2(a*r,b*w)),20);
+    S.add(MAT.tyre, tyre.rotateZ(PI / 2));
+  }
   const rm = rimOpt === 'oro' ? MAT.gold : rimOpt === 'neri' ? MAT.black : (rimOpt === 'cromati' || rimOpt === 'spinner') ? MAT.chrome : rimOpt === 'rosa' ? PINKM : rimOpt === 'bianchi' ? MAT.white : null;
   const spokes = (mat, n = 3, len = 1.3, wd = 0.12) => { for (let k = 0; k < n; k++) S.add(mat, box(w + 0.03, r * wd, r * len), 0, 0, 0, k * PI / n); };
   if (rm) { // a chosen rim (a tuning part: it vanishes with the others when the vehicle is stripped, leaving the bare tyre)
@@ -144,6 +149,53 @@ const apeChrome = ZN => (C, m) => { C.add(m, box(0.035, 0.44, 0.035), 0.2, 0.74,
 
 // The Calessino: the Ape with open sides that carries the tourists. The Ape's nose and screen, no doors, a wood-sided tub with a bench for two behind the driver,
 // half doors of canvas between chrome rails, a canvas roof on four poles from the screen to the back with a clear panel behind, whitewall tyres.
+// Stretch the hood across five hoops. Share the rear edge with the window surround.
+function calessinoHood(T, M) {
+  const roof = new THREE.PlaneGeometry(1, 1, 12, 16), p = roof.attributes.position;
+  const curtain = new THREE.Shape();
+  curtain.moveTo(-.66, .86);
+  for (let i = 0; i < p.count; i++) {
+    const u = 2*p.getX(i), v = .5-p.getY(i);
+    const x = .715*Math.sin(1.4*u)/Math.sin(1.4);
+    const y = 1.94+.12*v-.125*(Math.abs(x)/.715)**3-.027*Math.sin(PI*v*4)**2-.08*Math.max(0,(v-.87)/.13)**2;
+    p.setXYZ(i, x, y, -1.60+2.5*v);
+    if (!v) curtain.lineTo(x, y);
+  }
+  roof.computeVertexNormals();
+  T.add(M.roof, roof);
+  for (const side of [0,12]) {
+    const hem = new THREE.PlaneGeometry(1,1,16,1), q = hem.attributes.position;
+    for (let i=0; i<=16; i++) {
+      const k = 13*i+side;
+      q.setXYZ(i,p.getX(k),p.getY(k),p.getZ(k));
+      q.setXYZ(i+17,p.getX(k)*.993,p.getY(k)-.082,p.getZ(k));
+    }
+    hem.computeVertexNormals();
+    T.add(M.roof,hem);
+  }
+  curtain.lineTo(.66,.86);
+  curtain.closePath();
+  function windowPath(path,w,h) {
+    const r = .09, b = 1.46-h, t = 1.46+h;
+    path.moveTo(-w+r,b);
+    path.lineTo(w-r,b); path.quadraticCurveTo(w,b,w,b+r);
+    path.lineTo(w,t-r); path.quadraticCurveTo(w,t,w-r,t);
+    path.lineTo(-w+r,t); path.quadraticCurveTo(-w,t,-w,t-r);
+    path.lineTo(-w,b+r); path.quadraticCurveTo(-w,b,-w+r,b);
+    return path;
+  }
+  const seal = windowPath(new THREE.Shape(),.514,.305);
+  curtain.holes.push(windowPath(new THREE.Path(),.50,.29));
+  seal.holes.push(windowPath(new THREE.Path(),.486,.276));
+  T.add(M.roof,new THREE.ShapeGeometry(curtain,3),0,0,-1.60);
+  T.add(MAT.dark,new THREE.ShapeGeometry(seal,3),0,0,-1.604,0,PI);
+  T.add(MAT.plastic,plane(1.02,.6),0,1.46,-1.596);
+  for (const s of [-1,1]) {
+    T.add(MAT.dark,box(.046,.145,.02),s*.57,.958,-1.607);
+    T.add(MAT.chrome,cylZ(.016,.016,.018,8),s*.57,.93,-1.62);
+  }
+}
+
 function buildCalessino(K, M, P, A) {
   K.spec.tiltPivot = [0, 0.45, 0]; K.spec.barPos = [0, 1.12, 0.62];
   K.group('tilt', [0, 0.45, 0]).group('bar', [0, 1.12, 0.62]);
@@ -153,30 +205,41 @@ function buildCalessino(K, M, P, A) {
   K.stage = 1;
   // the passengers' tub: wood (or painted) sides and back, the floor, the bench
   T.add([M.rear, M.rear, MAT.floor, M.body, M.body, M.rear], new THREE.BoxGeometry(2 * BW, 0.5, Z0 - ZB), 0, 0.59, (Z0 + ZB) / 2);
-  T.add(MAT.seat, box(1.12, 0.28, 0.5), 0, 0.94, -1.2); T.add(MAT.seat, box(1.12, 0.5, 0.09), 0, 1.3, -1.48);
+  T.add(MAT.seat, box(1.12, 0.28, 0.5), 0, 0.94, -1.2); T.add(MAT.seat, box(1.12, 0.5, 0.09), 0, 1.09, -1.48);
   T.add(M.body, box(2 * BW + 0.02, 0.05, 0.06), 0, 0.86, ZB - 0.0);   // the rail along the top of the back
-  // canvas roof: a crowned, back-sloping panel on chrome poles, with a canvas drop and clear plastic at the back
-  { const rg = new THREE.BoxGeometry(1.42, 0.05, 2.5, 6, 1, 8), p = rg.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, p.getY(i) + z * 0.05 - x * x * 0.2 - (z > 0.9 ? (z - 0.9) * 0.2 : 0)); }
-    rg.computeVertexNormals();
-    T.add(M.roof, rg, 0, 1.97, -0.35);
-    T.add(M.roof, box(1.36, 0.03, 0.44), 0, 1.6, -1.6, -1.3); T.add(MAT.plastic, box(1.1, 0.4, 0.015), 0, 1.5, -1.5, -0.25); }
+  calessinoHood(T, M);
   for (const sx of [-1, 1]) {
     for (const z of [-1.5, -0.2]) T.add(MAT.chrome, cyl(0.017, 0.017, 1.08, 6), sx * 0.64, 1.38, z);
     // half door of the passengers' tub, and the grab rail by the driver
     T.add(M.door, box(0.035, 0.36, 0.86), sx * 0.67, 1.0, -0.86);
     T.add(MAT.chrome, box(0.05, 0.03, 0.9), sx * 0.67, 1.19, -0.86); T.add(MAT.dark, box(0.052, 0.07, 0.2), sx * 0.67, 1.06, -0.6);
     T.tube(MAT.chrome, [sx * 0.6, 1.02, -0.1], [sx * 0.6, 1.3, -0.16], 0.012);
-    T.add(MAT.tail, box(0.12, 0.07, 0.03), sx * 0.5, 0.64, ZB - 0.005);
+    T.add(MAT.chrome, box(.035,.46,.028),sx*.625,.59,ZB-.013);
+    T.add(MAT.chrome, cylX(.022,.022,.145,8),sx*.31,.395,ZB-.024);
+    T.add(MAT.dark, box(.095,.11,.104),sx*.45,.34,ZB-.03);
+    T.add(MAT.white, box(.076,.044,.023),sx*.403,.55,ZB-.022);
+    for (const [y,r,lens] of [[.55,.073,MAT.tail],[.73,.044,MAT.orange]]) {
+      T.add(MAT.chrome,cylZ(r+.014,r+.014,.05),sx*.527,y,ZB-.021);
+      T.add(lens,cylZ(r,r*.85,.028),sx*.527,y,ZB-.059);
+    }
   }
-  T.add(MAT.white, box(0.3, 0.1, 0.02), 0, 0.5, ZB - 0.006); T.add(MAT.chrome, box(1.24, 0.05, 0.08), 0, 0.33, ZB - 0.02);
+  T.add(MAT.dark,box(.344,.15,.018),0,.526,ZB-.025);
+  T.add(MAT.white,box(.32,.126,.018),0,.526,ZB-.038);
+  // PA 88, printed on the plate in the existing dark trim batch.
+  const digits = ['7557444','2575555','7557557','7557557'];
+  for (let i=0; i<4; i++) for (let j=0; j<7; j++) for (let k=0; k<3; k++) {
+    if (Number(digits[i][j]) & (4>>k))
+      T.add(MAT.dark,plane(.015,.014),(.5-i%2)*.061+(i<2?.072:-.072)+(1-k)*.014,.526+(3-j)*.013,ZB-.048,0,PI);
+  }
+  T.add(MAT.chrome,box(.22,.036,.055),0,.625,ZB-.032);
+  T.add(MAT.chrome,box(1.29,.063,.08),0,.33,ZB-.02);
   K.stage = null;
   Object.assign(A, {
     kind: 'lapa', spoil: { y: 1.9, z: -1.6, w: 1.3, h: 0.16 }, neon: { x: 0.64, z0: -1.5, z1: 1.2, y: 0.24 }, glow: { w: 2.6, l: 4.0, z: -0.1 },
     roof: { y: 2.04, z: 0.55, w: 0.9 }, rack: { y: 1.94, z: -0.7, w: 1.1, l: 1.2 },
     flank: { x: 0.665, y: 0.59, z: -0.85, l: 1.36, h: 0.4 }, top: null, back: { y: 0.95, z: -1.58, w: 0.9, h: 0.3 }, front: { y: 0.76, z: ZN, w: 0.3, h: 0.3 },
     heads: [[0, 0.76, ZN - 0.02]], decals: { flank: { x: 0.672, y: 0.59, z: -0.85, l: 1.3, h: 0.4 }, back: { y: 0.6, z: ZB - 0.012, w: 0.9, h: 0.3 }, front: { y: 0.91, z: ZN + 0.004, w: 0.11, h: 0.1 } },
-    exh: [[0.32, 0.3, -1.6], [-0.32, 0.3, -1.6]], tails: [[-0.5, 0.64, -1.59], [0.5, 0.64, -1.59]], sub: { x: 0, y: 0.7, z: -1.8, w: 0.9, h: 0.4, d: 0.34 },
+    exh: [[0.32, 0.3, -1.6], [-0.32, 0.3, -1.6]], roundTails: true, tails: [[-.527, .55, ZB-.077], [.527, .55, ZB-.077]], sub: { x: 0, y: 0.7, z: -1.8, w: 0.9, h: 0.4, d: 0.34 },
     seats: [{ x: -0.26, z: -1.1, y: 1.04 }, { x: 0.26, z: -1.1, y: 1.04 }], barK: 0.9, steerMax: 0.62, tipMax: 0.17, track: 0.66, rearTrack: 0.66, wheelR: 0.23, len: 3.1,
     chrome(C, m) { C.add(m, box(0.06, 0.06, 1.5), 0.7, 0.36, -0.82); C.add(m, box(0.06, 0.06, 1.5), -0.7, 0.36, -0.82); C.add(m, box(1.1, 0.06, 0.06), 0, 0.42, -1.63); apeChrome(ZN)(C, m); C.add(m, box(0.86, 0.04, 0.04), 0, 1.92, 0.84); },
   });

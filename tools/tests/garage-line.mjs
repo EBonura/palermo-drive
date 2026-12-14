@@ -29,5 +29,5 @@ assert.deepEqual(partCodes('vespa', { screen: 'alto', line: '806' }), [SCREEN <<
 assert.deepEqual(partsFromCodes('calessino', [SCREEN << 3 | 3]), {});
 assert.deepEqual(partsFromCodes('tascia', [SCREEN << 3 | 3]), {});
 // the parts of before keep their codes
-PARTS.slice(0, 16).forEach((p, i) => { if (!p.power) { const v = VEHICLES.find(x => partOpts(p.id, x.id).length); assert.deepEqual(partCodes(v.id, { [p.id]: partOpts(p.id, v.id)[0].id }), [i << 3 | p.opts.indexOf(partOpts(p.id, v.id)[0])], p.id); } });
+PARTS.slice(0, 16).forEach((p, i) => { if (!p.power) { const v = VEHICLES.find(x => partOpts(p.id, x.id).length); assert.deepEqual(partCodes(v.id, { [p.id]: partOpts(p.id, v.id)[0].id }), [(p.id === 'line' ? SCREEN : i) << 3 | p.opts.indexOf(partOpts(p.id, v.id)[0])], p.id); } });
 console.log('garage-line: ok');

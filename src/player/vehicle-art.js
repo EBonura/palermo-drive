@@ -16,7 +16,7 @@ export function canvasTex(w, h, draw, repeat) {
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
   return t;
 }
-const artTex = (w, h, draw) => freeCanvas(canvasTex(w, h, draw), draw);   // this file's textures live for good, so they free their canvas after upload (the Garage makes and disposes its own with canvasTex)
+const artTex = (w, h, draw, repeat) => freeCanvas(canvasTex(w, h, draw, repeat), draw);   // this file's textures live for good, so they free their canvas after upload (the Garage makes and disposes its own with canvasTex)
 const FOLK = { yellow: '#f2c200', red: '#d42a1f', blue: '#1c4fb8', green: '#1f9a4a', cream: '#fff0cf', orange: '#ec7a1c', dark: '#2a1a10' };
 function flower(g, x, y, r, petal, centre, n = 8) {
   for (let i = 0; i < n; i++) {
@@ -67,16 +67,33 @@ function folkPanel(g, w, h, seed) {
 export const T_FOLK_REAR = artTex(512, 200, (g, w, h) => folkPanel(g, w, h, 11));
 export const T_FOLK_CAB = artTex(384, 190, (g, w, h) => folkPanel(g, w, h, 29));
 export const T_CHECK = artTex(64, 64, g => { for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = (x + y) % 2 ? '#fdfbf2' : '#1c4fb8'; g.fillRect(x * 32, y * 32, 32, 32); } }, [1, 12]);
-export const T_CANVAS = artTex(128, 128, (g, w, h) => {
+export const T_CANVAS = artTex(256, 256, (g, w, h) => {
   const R = rngOf(5); g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < w; i += 3) { g.fillStyle = `rgba(0,0,0,${0.05 + R() * 0.05})`; g.fillRect(i, 0, 1, h); g.fillRect(0, i, w, 1); }
-  for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(0,0,0,${R() * 0.06})`; g.fillRect(R() * w, R() * h, 2, 2); }
+  for (let i=0; i<w; i+=3) {
+    g.fillStyle = `rgba(83,64,44,${.06+R()*.1})`;
+    g.fillRect(i,0,1,h); g.fillRect(0,i,w,1);
+  }
+  for (let i=0; i<5; i++) {
+    const x = w*(i+.5)/5, fold = g.createLinearGradient(x-24,0,x+24,0);
+    fold.addColorStop(0,'#48321a00'); fold.addColorStop(.4,'#48321a18'); fold.addColorStop(.63,'#ffffff26'); fold.addColorStop(1,'#48321a00');
+    g.fillStyle=fold; g.fillRect(x-24,0,48,h);
+  }
 }, [2, 2]);
-export const T_WOOD = artTex(256, 128, (g, w, h) => {
+export const T_WOOD = artTex(512, 256, (g, w, h) => {
   const R = rngOf(3), n = 6, sh = h / n;
   for (let i = 0; i < n; i++) {
     const l = 36 + R() * 8; g.fillStyle = `hsl(28,62%,${l}%)`; g.fillRect(0, i * sh, w, sh);
-    for (let k = 0; k < 14; k++) { g.fillStyle = `rgba(60,30,10,${0.08 + R() * 0.1})`; g.fillRect(0, i * sh + R() * sh, w, 1); }
+    g.save(); g.beginPath(); g.rect(0,i*sh,w,sh); g.clip();
+    const knot = w*(.16+.68*R());
+    for (let k=0; k<48; k++) {
+      const y = (i+R())*sh, bend = (y-(i+.5)*sh)*.6;
+      g.strokeStyle = R()<.4 ? '#ffe0a520' : '#36160836';
+      g.lineWidth=.5+R(); g.beginPath(); g.moveTo(0,y);
+      g.bezierCurveTo(knot*.6,y+3,knot-24,y+bend,knot,y+bend);
+      g.bezierCurveTo(knot+24,y+bend,knot+.25*w,y-3,w,y);
+      g.stroke();
+    }
+    g.restore();
     g.fillStyle = 'rgba(255,230,170,0.22)'; g.fillRect(0, i * sh + 2, w, 3);
     g.fillStyle = '#2e1a0c'; g.fillRect(0, i * sh, w, 2);
   }

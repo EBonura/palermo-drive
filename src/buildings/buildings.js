@@ -364,6 +364,7 @@ const TOWN_GROUND = {
   side: [['g_garage', 3.2], ['g_door2', 2.4], ['og_door', 1], ['g_shop_s', 1.2], ['g_bottega', .5], ['g_bar', .25], ['g_pane', .2], ['og_low', .8]],
   minor: [['g_garage', 3.6], ['g_door2', 2.8], ['og_door', 1.2], ['og_low', 1.2], ['g_shop_s', .4]],
 };
+const SHOP_REVEALS = new Set(['g_shop_s','g_shop_o','pw_shop','og_shop','g_bar','g_tabacchi','g_farm','g_pane','g_bottega']);
 const REPEATABLE = new Set(['pwg', 'og_door', 'og_shop', 'og_low', 'g_shop_s', 'g_shop_o', 'g_win', 'pw_shop', 'g_garage', 'ch_low', 'ch_base', 'blank_g', 'ind_a', 'silo', 'ruin_wall', 'zen_g', 'bch_a', 'g_mk_a', 'g_mk_b', 'g_mk_c', 'g_sub']);
 
 // =====================================================================================
@@ -829,7 +830,29 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         for (const run of runs) {
           const t0 = bt(i0), t1 = bt(i0 + run.n);
           if (hs && run.h !== undefined) col = hs.h[run.h].col;
-          strip(t0, t1, foot0 + (foot1 - foot0) * t0, foot0 + (foot1 - foot0) * t1, Math.max(yg, foot0 + 1), Math.max(yg, foot1 + 1), 0, 1, L[GMAP[run.lay] || run.lay], 0.64, 0.9, i0, i0 + run.n);
+          const layer = L[GMAP[run.lay] || run.lay];
+          const bottom = t => foot0 + (foot1 - foot0) * t;
+          if (BASE && CASSARO && !rec && kind === 'street' && !W.bl && stack === undefined &&
+              SHOP_REVEALS.has(run.lay) && bw > 2.5 && yg > Math.max(foot0,foot1)+2.4 &&
+              !(i0 === 0 && E.reflexA) && !(i0+run.n === nb && E.reflexB)) {
+            // Keep end piers at the original footprint. One inset per continuous shop,
+            // preserving the atlas phase even where adjacent houses use unequal bays.
+            const margin = Math.min(.095,.32*run.n/((t1-t0)*len));
+            const gap = margin*(t1-t0)/run.n, a = t0+gap, b = t1-gap;
+            const x = ax+dx*a, z = az+dz*a, X = ax+dx*b, Z = az+dz*b;
+            const d = .24, rx = -nx*d, rz = -nz*d;
+            strip(t0,a,bottom(t0),bottom(a),yg,yg,0,1,layer,.64,.9,i0,i0+margin);
+            grec = d;
+            strip(a,b,bottom(a),bottom(b),yg,yg,0,1,layer,.54,.72,i0+margin,i0+run.n-margin);
+            grec = 0;
+            strip(b,t1,bottom(b),bottom(t1),yg,yg,0,1,layer,.64,.9,i0+run.n-margin,i0+run.n);
+            gbuf.strip(x,z,x+rx,z+rz,bottom(a),bottom(a),yg,yg,0,1,0,1,.72,.44,.54,.87,ux,uz,L.blank,col);
+            gbuf.strip(X,Z,X+rx,Z+rz,bottom(b),bottom(b),yg,yg,0,1,0,1,.72,.44,.54,.87,-ux,-uz,L.blank,col);
+            gbuf.q([x,yg,z,0,0,.61],[X,yg,Z,1,0,.61],[X+rx,yg,Z+rz,1,1,.38],[x+rx,yg,z+rz,0,1,.38],0,-1,0,L.blank,col);
+            gbuf.q([x,bottom(a),z,0,0,.8],[X,bottom(b),Z,1,0,.8],[X+rx,bottom(b),Z+rz,1,1,.45],[x+rx,bottom(a),z+rz,0,1,.45],0,1,0,L.blank,col);
+          } else {
+            strip(t0,t1,bottom(t0),bottom(t1),Math.max(yg,foot0+1),Math.max(yg,foot1+1),0,1,layer,.64,.9,i0,i0+run.n);
+          }
           i0 += run.n;
         }
         col = B.col; grec = 0;
