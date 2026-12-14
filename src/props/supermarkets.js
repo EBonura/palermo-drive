@@ -190,3 +190,70 @@ export function paintAtlas(g, w = COLS * CELL_W, h = ROWS * CELL_H) {
   const cw = w / COLS, ch = h / ROWS;
   for (let i = 0; i < COUNT; i++) paintSign(g, i, (i % COLS) * cw, Math.floor(i / COLS) * ch, cw, ch);
 }
+
+// Two shop windows in the last row of the same material as the signs.
+// The narrow entrance and broad supermarket use the same 2.4 m pane rhythm.
+export function paintStorefronts(g) {
+  paintAtlas(g);
+  for(let k=0;k<2;k++){
+    g.save();
+    g.translate(k*CELL_W,ROWS*CELL_H);
+    g.beginPath(); g.rect(0,0,CELL_W,CELL_H); g.clip();
+    const w=k?512:304;
+    g.scale(512/w,1);
+    const rect=(x,y,b,h,color)=>{g.fillStyle=color;g.fillRect(x,y,b,h);};
+    const room=g.createLinearGradient(0,0,0,128);
+    room.addColorStop(0,'#272832'); room.addColorStop(.35,'#787568');
+    room.addColorStop(.78,'#484342'); room.addColorStop(1,'#85837b');
+    rect(0,0,w,128,room);
+    for(let x=0;x<w;x+=72){
+      rect(x,12,52,5,'#f9f4db'); rect(x+12,26,36,3,'#e4decb');
+      rect(x,39,69,57,'#232528');
+      for(let y=43;y<93;y+=13){
+        for(let i=0;i<10;i++){
+          const n=x+y+i*7, h=6+n%5;
+          rect(x+i*6.8,y+10-h,6,h,['#97483a','#bfb291','#766d48','#c49952','#55715e'][n%5]);
+        }
+        rect(x,y+10,69,2,'#bcad96');
+      }
+    }
+    // Cold street reflections over warm shelving and floor.
+    rect(0,0,w,128,'rgba(27,52,72,.42)');
+    for(let x=-67;x<w;x+=144){
+      g.fillStyle='rgba(189,217,231,.13)'; g.beginPath();
+      g.moveTo(x,0);g.lineTo(x+90,0);g.lineTo(x+48,128);g.lineTo(x-42,128);g.fill();
+    }
+    const mid=w*.5;
+    // Sliding doors with safety film, rails and hours card.
+    // An open aisle behind the doors. The shelves turn towards its vanishing point.
+    rect(mid-55,15,110,109,'#323b41');
+    rect(mid-55,72,110,52,'#6a6c68');
+    for(const side of [-1,1]){
+      for(let j=0;j<5;j++){
+        const y=32+j*15;
+        g.fillStyle=['#9f855a','#7c614d','#646b5c','#815550','#575049'][j];
+        g.beginPath();g.moveTo(mid+side*54,y);g.lineTo(mid+side*13,52+j*5);
+        g.lineTo(mid+side*13,56+j*5);g.lineTo(mid+side*54,y+12);g.fill();
+      }
+    }
+    for(let j=0;j<3;j++)rect(mid-17+j*5,21+j*11,34-j*10,4-j,'#dedbd0');
+    rect(mid-56,8,112,117,'rgba(20,31,37,.22)');
+    for(const x of [mid-56,mid,mid+56]){
+      rect(x-2,9,4,119,'#232b31'); rect(x-1,9,1,118,'#a1a9aa');
+    }
+    rect(mid-58,6,116,6,'#83898a'); rect(mid-58,12,116,3,'#242b30');
+    rect(0,62,w,5,'rgba(220,225,218,.61)');
+    rect(mid+30,39,17,20,'#e1dac8');
+    for(let y=43;y<56;y+=3)rect(mid+33,y,11,1,'#584a3e');
+    for(const x of [12,w-61]){
+      rect(x,31,49,64,'#e7ddc6'); rect(x+2,33,45,13,'#bb3025');
+      rect(x+6,38,37,3,'#feecc8');
+      for(const y of [49,70])for(const a of [x+5,x+26]){
+        rect(a,y,17,13,y===49?'#aa7140':'#647748');
+        rect(a+3,y+11,15,6,'#ecae31'); rect(a+6,y+13,9,2,'#753f23');
+      }
+    }
+    rect(0,123,w,5,'#262b30');
+    g.restore();
+  }
+}

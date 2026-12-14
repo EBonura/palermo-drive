@@ -258,3 +258,16 @@ These counts come from individual geometry and asset tests. Geometry bytes cover
 | Sanlorenzo, Lizard and other bars | Slatted chairs, picnic benches, pendant lighting, counters and shelves | terraces renders 13 venues open and closed. 12,914 → 12,238 triangles, 1,394,712 → 489,396 bytes of solid geometry. Draw counts match per view |
 
 Reference material includes [Sanlorenzo interior photographs](https://www.tripadvisor.com.br/Attraction_Review-g187890-d13835761-Reviews-Sanlorenzo_Mercato-Palermo_Province_of_Palermo_Sicily.html), the [pub reference notes](pubs.md), [Bellolampo](https://palermo.gds.it/articoli/politica/2023/06/03/palermo-e-lincubo-rifiuti-vasche-piene-nella-discarica-di-bellolampo-b5f81656-611b-49da-89e8-c6d5fbfbeff2/), [Mura delle Cattive](https://www.palermodavedere.it/mura-delle-cattive.html) and [Giardino Inglese](https://www.giardini-mondo.it/palermo/319/giardino-inglese/). Materials are generated in code.
+
+### Supermarket entrances
+
+- Replaced the gradient panes with two widths of glazed frontage on one extra 1024 × 128 row. One texture fetch as before, +0.67 MiB with mips. The 16 parody sign cells still match their old canvases. For the street glass and entrance treatment see [this Palermo storefront reference](https://palermo.gds.it/articoli/economia/2020/12/09/palermo-possibile-cessione-per-13-supermercati-todis-e-conad-a-rischio-400-posti-di-lavoro-369f522e-01e1-4a5e-a557-7a0c0fd1a070/).
+- Matched 13:00 and 22:00 views around (-2630, -3890). Three sampled tile buffers for four fronts fell from 39,864 to 29,704 bytes including the new base and upper cover. No change to sign names or lamp anchors. The wide and narrow doors share one extra texture row.
+- Keep generated waste away from each registered entrance in the generating tile. The Fami regression runs with the player near the door so the streamer has loaded its props. A detached camera several hundred metres ahead of the player can see a wall before its sign loads.
+
+```sh
+tools/release/withbrowser.sh node tools/tests/storefronts.mjs
+tools/release/withbrowser.sh node tools/bench/store-entrance.mjs <build> /tmp/fami.jpg 22
+```
+
+Three 30 s Via Tindari drives at 22:00 on the local Mac WebKit build 13ab82f37b with the Fami clearance change had 59.83 / 60 / 59.94 FPS, 20 ms p99, maxima 50 / 33 / 45 ms, and 7 / 2 / 2 intervals above 25 ms. No script errors. The first run overlapped the end of a browser capture. These repeats did not reproduce the earlier 1.35 s stall and do not establish a fix.

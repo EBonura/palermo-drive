@@ -14,7 +14,7 @@ import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../player/foot-collisions.j
 import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, weldModel } from '../core/core.js';
 import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from '../environment/daynight.js';   // (read only: its shared night uniform lights the billboards)
-import { paintAtlas as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
+import { paintStorefronts as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
 import { zoneAt, ZONES } from '../city/districts.js';
 import { SUCA_TAGS } from '../progress/suca-tags.js';   // (the SUCA wall tags are collectibles: a shopfront never covers one)
 import { speciesFor, SP } from './species.js';
@@ -1183,15 +1183,15 @@ if ( vPart >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
   m.customProgramCacheKey = () => 'billboard-poster';
   return finishPoster(m);
 }
-// The supermarkets' material (generate, 2b): the atlas of the sixteen parody signs (src/props/supermarkets.js, 1024 x 1024, 5.6 MB with its mipmaps), made with the first tile that
+// The supermarkets' material (generate, 2b): the atlas of the sixteen parody signs (src/props/supermarkets.js, 1024 x 1152, 6 MiB with its mipmaps), made with the first tile that
 // has a store and freed after upload like the posters. uv inside 0..1 reads the atlas; uv.x -1 is a part in its vertex colour that glows warm by uv.y at night (the shop
 // windows), uv.x -2 one that glows in its own colour by uv.y (the bands, the sign boxes). The sign faces glow as a backlit sign does.
 let SIGN_MAT = null;
 function signMat() {
   if (SIGN_MAT) return SIGN_MAT;
-  const cv = document.createElement('canvas'); cv.width = SIGN_COLS * SIGN_W; cv.height = SIGN_ROWS * SIGN_H;
+  const cv = document.createElement('canvas'); cv.width = SIGN_COLS * SIGN_W; cv.height = (SIGN_ROWS+1) * SIGN_H;
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  paintSigns(cv.getContext('2d'), cv.width, cv.height); map.needsUpdate = true; freeCanvas(map, (g, w, h) => paintSigns(g, w, h));   // (the fonts are the page's own by the time a tile builds)
+  paintSigns(cv.getContext('2d')); map.needsUpdate = true; freeCanvas(map, paintSigns);   // (the fonts are the page's own by the time a tile builds)
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.6, metalness: 0.0 });
   m.onBeforeCompile = sh => {
     sh.uniforms.uWin = NIGHT.win;
@@ -1201,7 +1201,10 @@ function signMat() {
 if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { float nk = smoothstep( 0.0, 0.08, uWin );
-  if ( vMapUv.x >= 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * 0.55 * nk;
+  if ( vMapUv.x >= 0.0 ) {
+    vec3 glow = vMapUv.y < 1.0 / ${SIGN_ROWS+1}.0 ? vec3(1.48, 1.14, 0.79) : vec3(0.55);
+    totalEmissiveRadiance += diffuseColor.rgb * glow * nk;
+  }
   else if ( vMapUv.x > -1.5 ) totalEmissiveRadiance += vec3( 1.0, 0.82, 0.58 ) * vMapUv.y * nk;
   else totalEmissiveRadiance += diffuseColor.rgb * vMapUv.y * nk; }`);
   };
@@ -2223,6 +2226,16 @@ function* generate(S, BUD) {
     if (sp?.kind === 'bags' || model.startsWith('mega') || model === 'cardboard') {
       if (nearStall(x, z, model.startsWith('mega') ? 5.5 : 2.4)) return;
     }
+    // Keep generated waste out of store entrances. Reject only the final
+    // placement, preserving the tile's random sequence and occupancy.
+    if (res.smk && (sp?.kind === 'bags' || model.startsWith('dump_') || model.startsWith('mega') || model === 'cardboard')) {
+      const doors = res.smk.fronts, reach = model.startsWith('mega') ? 5.5 : 2.6;
+      for (let i=0; i<doors.length; i+=6) {
+        const dx = x-doors[i], dz = z-doors[i+2], nx = doors[i+3], nz = doors[i+4];
+        const depth = dx*nx+dz*nz;
+        if (depth >= -.3 && depth < reach && Math.abs(dx*nz-dz*nx) < reach) return;
+      }
+    }
     if (globalThis.__treeAudit && TREE_LIKE.has(model)) auditTree(S.tk, model, x, z, s, new Error().stack);   // (measuring hook of tools: nothing runs without it)
     if (park) {   // a parked car the lapa knocked somewhere stays there for the session, also when its tile is built again
       const mv = PARKED_MOVED.get(slot), my = mv ? gy(mv.x, mv.z) : NaN;
@@ -2724,13 +2737,15 @@ function* generate(S, BUD) {
   // on the band, under the first floor's balconies. On a low hall: the band along the top of the wall and the sign on it, standing a little over the parapet. A car park beside it gets a totem at the
   // entrance. All of it is one merged mesh per tile on the sign atlas (res.smk), plus the totems' posts as props. Nothing here draws from the tile's random stream.
   {
-    const SP = [], SC = [], SU = [], shops = [], fronts = [], totems = [], SK = 0.002;   // positions, colours, uvs (the atlas, or x -1: warm glow y, x -2: own-colour glow y)
-    const cellUv = k => { const c = k % SIGN_COLS, r = Math.floor(k / SIGN_COLS); return [(c + SK) / SIGN_COLS, (c + 1 - SK) / SIGN_COLS, 1 - (r + 1 - SK * 4) / SIGN_ROWS, 1 - (r + SK * 4) / SIGN_ROWS]; };
+    const SP = [], SC = [], SU = [], SI = [], shops = [], fronts = [], totems = [], SK = 0.002;   // positions, colours, uvs (the atlas, or x -1: warm glow y, x -2: own-colour glow y)
+    const cellUv = k => { const c = k % SIGN_COLS, r = Math.floor(k / SIGN_COLS); return [(c + SK) / SIGN_COLS, (c + 1 - SK) / SIGN_COLS, 1 - (r + 1 - SK * 4) / (SIGN_ROWS+1), 1 - (r + SK * 4) / (SIGN_ROWS+1)]; };
     const sc3 = new THREE.Color();
     // a frame on a wall: origin (ox, oz), n out of the wall, r = the viewer's right (looking at the wall), y absolute
     const frame = (ox, oz, nx, nz) => { const rx = nz, rz = -nx; return (u, y, w) => [ox + rx * u + nx * w, y, oz + rz * u + nz * w]; };
     const quad = (a, b, c, d, col, ua = null) => {   // a b c d counter-clockwise seen from the front; ua: [u0, u1, v0, v1] over a..d, else [part, glow]
-      for (const [p, i] of [[a, 0], [b, 1], [c, 2], [a, 0], [c, 2], [d, 3]]) {
+      const start = SP.length / 3;
+      SI.push(start,start+1,start+2,start,start+2,start+3);
+      for (const [p, i] of [[a, 0], [b, 1], [c, 2], [d, 3]]) {
         SP.push(p[0], p[1], p[2]); SC.push(col.r, col.g, col.b);
         if (ua && ua.length === 4) SU.push(i === 0 || i === 3 ? ua[0] : ua[1], i < 2 ? ua[2] : ua[3]); else SU.push(ua ? ua[0] : -1, ua ? ua[1] : 0);
       }
@@ -2786,12 +2801,15 @@ function* generate(S, BUD) {
       const cx = A[0] + tx * tc, cz = A[1] + tz * tc, F = frame(cx, cz, nx, nz), rs = tx * nz - tz * nx > 0 ? 1 : -1;   // rs: the edge runs along the viewer's right (1) or left
       const at = u => { const x = cx + tx * u * rs, z = cz + tz * u * rs; return gy(x + nx * 0.8, z + nz * 0.8); };
       const gw = Math.min(hs, 6), yL = at(-gw), yR = at(gw), y0 = Math.max(yL, yR), yTop = Math.min(at(-hs), at(hs)) + s.H;
-      // the shopfront: glass from the pavement up (the sky in it, paler at the top), mullions every 2.4 m, lit warm inside at night
-      const gTop = y0 + 2.5, gLo = new THREE.Color('#2e3c44'), gHi = new THREE.Color('#617784');
+      // Keep the actual pavement slope and the tagged walls. Both window widths
+      // live below the signs in one extra atlas row, sharing the same sample.
+      const gTop = y0 + 2.5;
       if (!best.tagged) {
-        quad(F(-gw, yL + 0.1, 0.07), F(gw, yR + 0.1, 0.07), F(gw, gTop, 0.07), F(-gw, gTop, 0.07), gLo, [-1, 0.05]);
-        for (let i = SC.length - 18, j = SU.length - 12; i < SC.length; i += 3, j += 2) if (SP[i + 1] > gTop - 0.01) { SC[i] = gHi.r; SC[i + 1] = gHi.g; SC[i + 2] = gHi.b; SU[j + 1] = 0.22; }   // (at night the ceiling lights: brighter at the top)
-        for (let u = -gw; u <= gw + 0.01; u += Math.max(1.6, (2 * gw) / Math.max(1, Math.round(2 * gw / 2.4)))) box(F, u - 0.06, u + 0.06, Math.min(yL, yR) + 0.1, gTop, 0.05, 0.11, sc3.set('#5d6468'));
+        const glass = cellUv(SIGN_ROWS * SIGN_COLS + (gw >= 4 ? 1 : 0));
+        quad(F(-gw, yL - .04, .07), F(gw, yR - .04, .07), F(gw, gTop, .07), F(-gw, gTop, .07), WHITE, glass);
+        for (let u = -gw; u <= gw + 0.01; u += Math.max(1.6, (2 * gw) / Math.max(1, Math.round(2 * gw / 2.4)))) box(F, u - 0.06, u + 0.06, Math.min(yL, yR) - .12, gTop, 0.05, 0.11, sc3.set('#5d6468'));
+        // Recess the base behind the glass so slopes cannot expose the old shop.
+        quad(F(-gw,yL-.42,.06), F(gw,yR-.42,.06), F(gw,yR,.06), F(-gw,yL,.06), sc3.set('#343638'));
       }
       let sw = Math.min(2 * hs - 0.4, low ? 10 : 4.2), sh = sw / 4, sy;   // (on a palazzo the sign stays under the balconies of the first floor, about 3.8 m up)
       if (low) {   // the band along the top of the hall, the sign on it standing over the parapet by up to 40 % of its height
@@ -2800,6 +2818,10 @@ function* generate(S, BUD) {
         sy = Math.max(gTop + 0.25, bTop - sh * 0.6);
         if (sy > gTop + 0.25) box(F, -0.45, 0.45, bBot, sy, 0.1, 0.14, trim);   // a short stand where the sign rises over the band
       } else {   // the band over the shop windows, the sign on it
+        // Mask the old lettering where the palazzo's fascia sits higher.
+        const cap = Math.min(yTop, gTop + 1.39);
+        if(cap>gTop+.85) quad(F(-gw-.3,gTop+.85,.055), F(gw+.3,gTop+.85,.055),
+          F(gw+.3,cap,.055), F(-gw-.3,cap,.055), sc3.set('#968776'));
         box(F, -gw - 0.3, gw + 0.3, gTop, gTop + 0.85, 0.02, 0.12, band, [-2, 0.35]);
         sy = gTop + 0.425 - sh / 2;
       }
@@ -2829,6 +2851,7 @@ function* generate(S, BUD) {
     if (SP.length) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(SC, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2));
+      g.setIndex(SI);
       g.computeVertexNormals();
       res.smk = { geo: g, lamps: new Float32Array(shops), fronts };
     }
@@ -4789,7 +4812,7 @@ function* instantiate(res, parent, BUD) {
   if (res.smk) {   // the supermarkets' fronts and signs (generate, 2b): one mesh, culled by distance like the cells; its shop doors are lamps for src/environment/daynight.js
     const m = new THREE.Mesh(res.smk.geo, signMat()); m.name = 'prop_supermarkets'; m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = true;
     res.smk.geo.computeBoundingSphere(); m.boundingSphere = res.smk.geo.boundingSphere; m.userData.kind = 'supermarkets'; m.userData.maxd = 700 * PFAR; m.userData.lampPts = res.smk.lamps; m.userData.fronts = res.smk.fronts;   // (fronts: x, y, z, nx, nz, chain of each store, for tools)
-    parent.add(m); meshes.push(m); geos.push(res.smk.geo); tris += res.smk.geo.attributes.position.count / 3;
+    parent.add(m); meshes.push(m); geos.push(res.smk.geo); tris += res.smk.geo.index.count / 3;
   }
   if (res.cem) { const c = cemMesh(res.cem, parent, MATS.std); meshes.push(c.mesh); geos.push(c.geo); tris += c.tris; }   // the tombs: one mesh, culled by distance
   if (res.fu) { const f = fuelMeshes(res.fu, parent, NIGHT.win); meshes.push(...f.meshes); geos.push(...f.geos); tris += f.tris; }
