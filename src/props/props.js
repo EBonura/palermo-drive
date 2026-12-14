@@ -23,7 +23,7 @@ import { cellLevel, updateLevel, transitioning } from './cell-level.js';
 import { FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail } from './tree-detail.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
-import { treeCleared, TREE_CLEAR, weedCleared, inAny } from './tree-clear.js';
+import { treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny } from './tree-clear.js';
 import { FIB as PALETTI } from './foro-paletti.js';   // the painted bollards of the Foro Italico cycle path
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
 import { airClear } from './air-clear.js';   // (the Boccadifalco runway, taxiways and apron: no lot scrub or weeds on them)
@@ -163,6 +163,8 @@ class MB {
 }
 
 // ------------------------------------------------------------------ models
+// Keep wild plants out of the paved strip between the Foro pedine.
+for (let i=0;i<PALETTI.length;i+=2) WEED_CLEAR.push([PALETTI[i],PALETTI[i+1],1.35]);
 const MODELS = {}; // name -> { geo, mat: 'std'|'dbl', tint }
 export { MODELS as PROP_MODELS };   // (read by tools/munnizza-preview.html)
 const SPRITE_COLS = 8, SPRITE_ROWS = 3;   // the strip of 2D plants: name -> [column, row, size in metres]
@@ -348,13 +350,37 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
       }
     }
   };
+  // Three body stripes and a head colour per pedina. With detail on, all
+  // eleven designs fit in one instanced draw, even in mirrors and shadows.
+  const palette = [], bands = [0, 1, 2, 0, 1, 2, 1];
   for (let v = 0; v < 11; v++) {
-    const pm = new MB(), st = v < 5, body = st ? PSTR[v].map(C) : null, one = st ? null : C(PCOLS[v - 5]);
-    lathe(pm, PROF, 0, i => st ? body[[0, 1, 2, 0, 1, 2, 1][i]] : one);
-    const hc = C(PCOLS[st ? (v + 2) % 6 : (v - 5 + 3) % 6]), hp = [];
-    for (let q = 0; q <= 6; q++) { const a = -Math.PI / 2 + q * Math.PI / 6; hp.push([Math.max(0, 0.14 * Math.cos(a)), 0.76 + 0.14 * Math.sin(a)]); }
-    lathe(pm, hp, 0, () => hc);   // the round head
-    def('paletto' + v, pm);
+    const one = PCOLS[v - 5];
+    palette.push(...(PSTR[v] || [one,one,one]).map(C), C(PCOLS[v < 5 ? (v+2)%6 : (v-2)%6]));
+  }
+  const hp = [];
+  for (let q = 0; q <= 6; q++) { const a = -Math.PI / 2 + q * Math.PI / 6; hp.push([Math.max(0, 0.14 * Math.cos(a)), 0.76 + 0.14 * Math.sin(a)]); }
+  for (let v = 0; v < 11; v++) {
+    const name = 'paletto' + v;
+    if (!DETAIL_ON || v === 0) {
+      const pm = new MB();
+      // R carries shading, G/R the colour slot. Use the original colours
+      // directly on the untextured fallback path.
+      const band = slot => DETAIL_ON ? new THREE.Color(1,slot,0) : palette[v*4+slot];
+      lathe(pm, PROF, 0, i => band(bands[i]));
+      const head = pm.p.length;
+      lathe(pm, hp, 0, () => band(3));
+      if (DETAIL_ON) {
+        pm.nrm = [];
+        for (let j=head;j<pm.p.length;j+=3) {
+          pm.nrm.push([j/3,[pm.p[j]/.14,(pm.p[j+1]-.76)/.14,pm.p[j+2]/.14]]);
+        }
+      }
+      def(name, pm, {tint:DETAIL_ON});
+    } else MODELS[name] = { ...MODELS.paletto0 };
+    if (DETAIL_ON) {
+      MODELS[name].palette = palette;
+      MODELS[name].paletteOffset = new THREE.Color(4*v,0,0);
+    }
   }
   const bn = new MB(), wood = C('#8b6a45'), iron = C('#2a2c2e');   // bench facing +z
   for (let i=0; i<3; i++) {
@@ -499,7 +525,22 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   MODELS.cypress = { geo: treeGeo('cypress'), mat: 'tree', tint: true };   // the columnar cypress, slim and broad: planted where a landmark asks for one (src/landmarks/lmc-kit.js cypress)
   MODELS.cypress_b = { geo: treeGeo('cypress_b'), mat: 'tree', tint: true };
   MODELS.shrub = { geo: treeGeo('oleander'), mat: 'tree', tint: false };   // oleander: an upright clump of arching stems with pink flower tips (src/props/treegeo.js); and the clipped hedge block
-  const hd = new MB(); hd.box(-1.5, 0, -0.45, 1.5, 1.1, 0.45, C('#3f6a30'), 0.6, 1); def('hedge', hd, { tint: true });
+  const hd = new MB(), green = C('#3f6a30');
+  // Separate metre-wide faces so the leaves stay the same size around
+  // the corners. There are no internal faces between the three sections.
+  if (DETAIL_ON) {
+    hd.ctr = [0,.55,0];
+    const edge = (x,z) => [x,1.08+.025*Math.sin(8*x),z];
+    for (let x=-1.5; x<1.5; x++) {
+      for (const z of [-.45,.45]) {
+        hd.face(green,[[x,0,z,.55],[x+1,0,z,.55],[x+1,.98,z,.92],[x,.98,z,.92]]);
+        hd.face(green,[[x,.98,z,.92],[x+1,.98,z,.92],edge(x+1,z*.8),edge(x,z*.8)]);
+      }
+      hd.face(green,[edge(x,-.36),edge(x+1,-.36),edge(x+1,.36),edge(x,.36)]);
+    }
+    for (const x of [-1.5,1.5]) hd.face(green,[[x,0,-.45,.55],[x,0,.45,.55],[x,.98,.45],edge(x,.36),edge(x,-.36),[x,.98,-.45]]);
+  } else hd.box(-1.5, 0, -.45, 1.5, 1.1, .45, green, .6, 1);
+  def('hedge', hd, { tint: true });
   // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts, about 240 triangles, near-white so the tint of the place colours it
   MODELS.macchia = { geo: treeGeo('macchia'), mat: 'tree', tint: true };
   // The weeds of the empty lots are 2D: one upright quad each, turned to the camera by its material (MATS.sprite), a cell of the strip assets/textures/sprites/scrub.png
@@ -1207,11 +1248,41 @@ const MATS = {
   sb.face(fr, [[-0.32, 0.27, -0.45], [0.32, 0.27, -0.45], [0.32, 0.62, -0.78], [-0.32, 0.62, -0.78]], 0.95);   // back rest
   def('sunbed', sb, { tint: true, dbl: true });
   const ks = new MB();   // lido kiosk: pale box with a striped awning over the hatch
-  ks.box(-1.6, 0, -1.2, 1.6, 2.5, 1.2, C('#eadfc6'), 0.75, 1);
-  ks.box(-1.7, 2.5, -1.3, 1.7, 2.65, 1.3, C('#b5654a'), 0.8, 1, false);
+  const boards = C('#eadfc6');
+  if (DETAIL_ON) {
+    ks.ctr = [0,1.25,0];
+    for (let i=0;i<10;i++) {
+      const y=i*.25, k=(.76+.024*i)*(i%2 ? 1 : .91);
+      for (const z of [-1.2,1.2]) ks.face(boards,[[-1.6,y,z,k*.82],[1.6,y,z,k*.82],[1.6,y+.25,z,k],[-1.6,y+.25,z,k]]);
+      for (const x of [-1.6,1.6]) ks.face(boards,[[x,y,-1.2,k*.82],[x,y,1.2,k*.82],[x,y+.25,1.2,k],[x,y+.25,-1.2,k]]);
+    }
+    ks.ctr = null;
+  } else ks.box(-1.6, 0, -1.2, 1.6, 2.5, 1.2, boards, .75, 1);
+  ks.box(-1.7, 2.5, -1.3, 1.7, 2.65, 1.3, C('#b5654a'), 0.8, 1, DETAIL_ON);
   ks.box(-1.1, 0.95, 1.2, 1.1, 1.75, 1.23, C('#2c2b2e'), 1, 1, false);               // hatch
   ks.box(-1.2, 0.9, 1.2, 1.2, 0.98, 1.6, C('#8b7455'), 0.9, 1, false);                // counter
   for (let i = 0; i < 6; i++) { const x0 = -1.5 + i * 0.5, x1 = x0 + 0.5; ks.face(WHITE, [[x0, 2.25, 1.2], [x1, 2.25, 1.2], [x1, 1.95, 1.9], [x0, 1.95, 1.9]], i % 2 ? 0.45 : 1); }
+  if (DETAIL_ON) {
+    const trim = C('#25565a');
+    for (const x of [-1.55,1.55]) for (const z of [-1.16,1.16]) ks.box(x-.06,0,z-.06,x+.06,2.5,z+.06,trim,.65,1,false);
+    for (const x of [-1.11,0,1.11]) ks.box(x-.033,.98,1.23,x+.033,1.8,1.28,trim,.8,1,false);
+    ks.box(-1.18,1.75,1.2,1.18,1.83,1.31,trim);
+    // Shelves and backlit bottles below the awning, on the same mesh.
+    const glass = ['#6a9c89','#c78944','#b34535','#9aafbc'].map(C);
+    for (let row=0;row<2;row++) {
+      const y = 1+row*.36;
+      ks.face(C('#997d54'),[[-1.1,y,1.24],[1.1,y,1.24],[1.1,y+.032,1.24],[-1.1,y+.032,1.24]]);
+      for (let i=0;i<14;i++) {
+        if ((i+row*3)%9===4) continue;
+        const x = (i-6.5)*.15, h = y+.18+.075*hash3(row,i,2);
+        ks.face(glass[(i+row)%4],[[x-.05,y+.032,1.24,.6],[x+.05,y+.032,1.24,.6],[x+.05,h,1.24],[x+.02,h+.055,1.24],[x-.02,h+.055,1.24],[x-.05,h,1.24]]);
+      }
+    }
+    for (let i=0;i<6;i++) {
+      const x = -1.5+i*.5;
+      ks.face(i%2 ? trim : WHITE,[[x,1.82,1.9],[x+.5,1.82,1.9],[x+.5,1.95,1.9],[x,1.95,1.9]]);
+    }
+  }
   def('kiosk', ks, { tint: true, dbl: true });
 }
 
@@ -2943,7 +3014,8 @@ function* generate(S, BUD) {
   for (let i = 0; i < PALETTI.length; i += 2) {
     const x = PALETTI[i], z = PALETTI[i + 1];
     if (!inBounds(x, z)) continue;
-    put('paletto' + (((i * 1327104081) >>> 0) % 997 % 3 ? ((i * 2654435761 >>> 0) % 997) % 5 : 5 + ((i * 2654435761 >>> 0) % 997) % 6), x, groundY(x, z), z);
+    const variant = 'paletto' + (((i * 1327104081) >>> 0) % 997 % 3 ? ((i * 2654435761 >>> 0) % 997) % 5 : 5 + ((i * 2654435761 >>> 0) % 997) % 6);
+    put(DETAIL_ON ? 'paletto0' : variant, x, groundY(x, z), z, 0, 1, MODELS[variant].paletteOffset);
   }
 
   // ---------- 6. cars, cassonetti, market stalls along the carriageways

@@ -42,17 +42,31 @@ try {
     const atlas = census.leafAtlas().image;
     const {width,height} = atlas;
     const rgba = atlas.getContext('2d').getImageData(0,0,width,height).data;
-    const cards = {};
+    const cards = {}, owners = new Map();
     for (const [id,m] of Object.entries(census.PROP_MODELS)) {
       const model = props[id] = {material:m.mat, furniture:!!m.finish, triangles:[], buffers:[]};
       for (const g of [m.geo,m.lo,m.lo2]) {
         if (!g) continue;
         const pos = g.attributes.position;
         model.triangles.push((g.index || pos).count/3);
+        // Variant names can refer to the same uploaded geometry. Keep
+        // per-model numbers but identify the owner for unique byte totals.
+        const sharedWith=owners.get(g);
+        if (!sharedWith) owners.set(g,id);
         const mesh=census.weldModel(g.clone());
+        if ((mesh.index || mesh.attributes.position).count!==(g.index || pos).count)
+          throw Error('Weld changed triangle count '+id);
+        if (m.palette) {
+          const c=mesh.attributes.color;
+          for(let i=0;i<c.count;i++) {
+            const slot=c.getY(i)/c.getX(i);
+            if (!(slot>=0 && slot<3.01 && Math.abs(slot-Math.round(slot))<.001 &&
+                  m.palette[Math.round(slot)+m.paletteOffset.r])) throw Error('Invalid palette slot '+id);
+          }
+        }
         const arrays=Object.values(mesh.attributes).concat(mesh.index||[]);
         model.buffers.push({
-          vertices:mesh.attributes.position.count,
+          sharedWith, vertices:mesh.attributes.position.count,
           bytes:arrays.reduce((n,a)=>n+a.array.byteLength,0)
         });
         if (m.finish) {

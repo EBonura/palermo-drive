@@ -8,10 +8,10 @@ const HEIGHT=768;
 const PLASTIC=24, CARRIER=25, PACKING=26, PAPER=27, QUILT=28, FABRIC=29, CHAR=30, LABEL=31;
 const inserts={packing:PACKING,paper:PAPER,crate:CRATE,leaf:LEAF,bloom:BLOOM,fruit:FRUIT,bus:11,meter:12,oranges:13,lemons:14,routes:ROUTES};
 const finishes = [
-  [WOOD, 'dump_chair bench cafe_set cafe_set_b stall_table'],
-  [PAINT, 'dump_wreck bin_big bin_over bin_small cabinet shelter meter lamp_pole lamp_wall candelabra utility_pole bollard bollard_rw fontanella hydrant postbox phone busstop dump_fridge'],
+  [WOOD, 'kiosk dump_chair bench cafe_set cafe_set_b stall_table'],
+  [PAINT, 'smk_totem dump_wreck bin_big bin_over bin_small cabinet shelter meter lamp_pole lamp_wall candelabra utility_pole bollard bollard_rw fontanella hydrant postbox phone busstop dump_fridge'],
   [STONE, 'rubble0 rubble1 rubble2 monument monument_s fountain planter0 planter1 planter2'],
-  [CANVAS, 'dump_sofa dump_mattress awning umbrella beach_umbrella sunbed'],
+  [CANVAS, 'hedge dump_sofa dump_mattress awning umbrella beach_umbrella sunbed'],
   [CRATE, 'mcrates'],
   [CLAY, 'bags bag_pile0 bag_pile1 bag_pile2 bag_pile3 mega0 mega1 mega2 mega_burnt0 mega_burnt1 cardboard litter0 litter1 litter_cafe mwaste0 mwaste1'],
   [CLAY, 'pot0 pot1 pot2 pot3']
@@ -48,6 +48,11 @@ function unwrap(name,g,finish) {
     const w=right-left,h=high-low;
     let tile=finish;
     const front=n.getZ(i)>.99;
+    if(name==='hedge') tile=LEAF;
+    if(name==='kiosk'){
+      if(p.getZ(i)>1.8 || (top && p.getY(i)>1.9 && p.getY(i)<2.4)) tile=CANVAS;
+      else if(w<.2 || low>=2.49 || (front && low>=.95 && w<3)) tile=PAINT;
+    }
     if(name==='cabinet' && front && w>.39 && w<.42 && h>1.2) tile=DOOR;
     if(name==='shelter' && front && w>.39 && w<.41 && h>.8 && h<.84) tile=ROUTES;
     if(name==='bench' && w<1) tile=PAINT;
@@ -94,6 +99,7 @@ function unwrap(name,g,finish) {
         const density=Math.min(tile===LEAF?2.6:5,1/Math.max(w,h));
         s=.5+(u(k)-left-w*.5)*density;
         if(i%2) s=1-s;
+        if(name==='hedge' && left>-.51 && left<-.49) s=1-s;
         row=.5+(high-v(k)-h*.5)*density;
       }
       if(tile>=PLASTIC){
@@ -139,6 +145,24 @@ export function furnitureMap() {
 export function finishFurniture(models) {
   const map=furnitureMap();
   const materials=new Map();
+  // Glazed ceramic. Pack each instance's palette offset into the existing
+  // colour stream so the view batcher can reorder fallen and upright posts.
+  const post=models.paletto0;
+  unwrap('paletto0',post.geo,PAINT);
+  const glaze=new THREE.MeshStandardMaterial({vertexColors:true,map,roughness:.36});
+  glaze.customProgramCacheKey=()=> 'foro-ceramic-v1';
+  glaze.onBeforeCompile=sh=>{
+    sh.uniforms.pedina={value:post.palette};
+    sh.vertexShader='uniform vec3 pedina[44];\n'+sh.vertexShader.replace('#include <color_vertex>', `
+      float base = 0.0;
+      #ifdef USE_INSTANCING_COLOR
+        base = instanceColor.r;
+      #endif
+      vColor = vec4(pedina[int(base + floor(color.g/color.r + .5))] * color.r, 1.);
+    `);
+  };
+  for(let i=0;i<11;i++) models['paletto'+i].finish=glaze;
+
   for(const [finish,list] of finishes) for(const name of list.split(' ')){
     const m=models[name];
     const side=m.mat==='dbl'?THREE.DoubleSide:THREE.FrontSide;
