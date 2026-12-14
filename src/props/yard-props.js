@@ -4,7 +4,7 @@
 //    height-fix-ovest.js, or OSM industrial / warehouse / factory) and of the Brancaccio estate (src/city/ind-zones.js indAt) stood in bare yards. The Esri World Imagery aerial (looked at, not
 //    stored; outskirts/est/props/aer-*.jpg) shows, between plot wall and shed, the same few things: articulated trailers parked without a cab along a wall, rigid box lorries, 20 ft and 40 ft shipping
 //    containers (blue, red, green, orange, grey, a few stacked two high), pallets with wrapped goods, drum and crate stacks, skips. Street photos (Mapillary) only see the wall and the gate, not inside.
-//    Built here: eight models of 12 to 100 triangles, laid on open ground next to the sheds (parallel to the nearest shed wall), a few per shed, chosen by a hash of the building, so a yard is the same on every
+//    Built here: eight indexed models sharing a small atlas, laid on open ground next to the sheds (parallel to the nearest shed wall), a few per shed, chosen by a hash of the building, so a yard is the same on every
 //    visit. The whole tile's yard is ONE merged vertex-coloured mesh (one draw call), drawn within YARD_FAR of the camera by the cull loop of props.js.
 //    Not placed: inside a building, on asphalt or within 7 m of a road edge (the plot wall and its gate stand there), within 1.3 m of a mapped wall, over water, on a slope, on another prop.
 //    Not verified: which plots are really lorry parks; the prop colours (read off the aerial at 0.3 m/px, so only the common ones).
@@ -14,6 +14,7 @@
 //    ground is under 0.4 m of water. The pontoon lines are the OSM 'pier' lines read for the old landmark (PIERS below, copied from it; the landmark entries are removed).
 //    Not verified: the real boats and their number; the long yachts of the aerial's main mole are not drawn.
 import * as THREE from 'three';
+import { Freight, freightMaterial, wheels, drum, NEUTRAL } from './freight-geometry.js';
 import { groundY } from '../core/core.js';
 import { indAt } from '../city/ind-zones.js';
 import { STYLE_FIX } from '../city/height-fix-ovest.js';
@@ -59,8 +60,7 @@ export class MB {
 const rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 const lin = c => c.map(v => Math.pow(v, 2.2));   // (the props' own colours go through THREE.Color, which reads hex as sRGB and stores linear)
 const K = h => lin(rgb(h));
-const DARK = K('#26282b'), TYRE = K('#18181a'), CHASSIS = K('#4a4d50'), GLASS = K('#1f2830'), WOOD = K('#a9865a'), WOOD_D = K('#4e3c26'), METAL = K('#8a8d90');
-const sh = (c, k) => c.map(v => v * k);
+const DARK = K('#26282b'), CHASSIS = K('#4a4d50'), WOOD = K('#a9865a'), METAL = K('#8a8d90');
 // faded shipping colours (oxide red, dark blue, grey-green, tan, white, orange, grey): fewer saturated ones
 const CONT = ['#a2493a', '#4a6f9c', '#6c8272', '#c2b08a', '#dcdbd3', '#c8773a', '#80868a', '#a2493a', '#4a6f9c', '#dcdbd3'].map(K);
 const TRAILER = ['#dedcd4', '#a9adb0', '#3a5a82', '#dedcd4', '#8f9a93', '#dedcd4'].map(K);
@@ -69,83 +69,83 @@ const SKIPS = ['#d9a21f', '#9a4a22', '#d9a21f', '#37603f'].map(K);
 const DRUMS = ['#2b4562', '#8e3b2e', '#4a6a50', '#a9a699', '#b86a2c'].map(K);
 const CRATE = ['#2f5f8f', '#a63a2c', '#d9a21f', '#3f7048'].map(K);
 const FILM = ['#cfd6dc', '#b99b6a', '#9fb4c6'].map(K);
-// quads facing +x / -x (QX) and +z / -z (QZ); d is the way they face
-const QX = (m, col, x, y0, y1, z0, z1, d, k = 1) => d > 0 ? m.quad(col, [x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1], k) : m.quad(col, [x, y0, z1], [x, y1, z1], [x, y1, z0], [x, y0, z0], k);
-const QZ = (m, col, z, x0, x1, y0, y1, d, k = 1) => d > 0 ? m.quad(col, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], k) : m.quad(col, [x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], k);
-
-// Each builder returns triangles into `m` around the origin (local +z along the long side, y up). `u` in 0..1 picks the colour.
+// Dimensions used for placement stay unchanged. Roofless lower containers
+// stay flush against the one above rather than drawing a hidden top panel.
 const MODEL = {
-  cont20: { hl: 3.03, hw: 1.22, add(m, u) { cont(m, 6.06, CONT[Math.floor(u * CONT.length)]); } },
-  cont40: { hl: 6.1, hw: 1.22, add(m, u) { cont(m, 12.19, CONT[Math.floor(u * CONT.length)]); } },
+  cont20: { hl: 3.03, hw: 1.22, add(m, u, covered) { cont(m, 6.06, CONT[Math.floor(u * CONT.length)], covered); } },
+  cont40: { hl: 6.1, hw: 1.22, add(m, u, covered) { cont(m, 12.19, CONT[Math.floor(u * CONT.length)], covered); } },
   trailer: { hl: 6.9, hw: 1.3, add(m, u) {
-    const col = TRAILER[Math.floor(u * TRAILER.length)], lo = sh(col, 0.55), curtain = u * 7 % 1 < 0.5;
-    m.box(-1.27, 1.12, -6.8, 1.27, 1.34, 6.8, CHASSIS, 0.7, 0.95);                 // bed
-    m.box(-1.27, 1.34, -6.8, 1.27, 1.95, 6.8, lo, 0.8, 0.95);                       // the darker lower skirt
-    m.box(-1.28, 1.95, -6.8, 1.28, 3.95, 6.8, col, 0.9, 1);                          // box or curtain
-    m.box(-1.29, 3.95, -6.8, 1.29, 4.02, 6.8, sh(col, 0.75), 0.9, 1);               // roof edge
-    if (curtain) for (const s of [-1, 1]) for (let z = -6.2; z < 6.4; z += 1.3) QX(m, sh(col, 0.84), s * 1.2825, 2.0, 3.9, z, z + 0.65, s, 1);   // the curtain's folds, alternate darker bands
-    for (const s of [-1, 1]) for (const z of [-5.2, -3.9, -2.6]) m.box(s * 1.27 - 0.22, 0.05, z - 0.52, s * 1.27 + 0.22, 1.05, z + 0.52, TYRE, 0.8, 1);   // the three axles, a wheel a side
-    for (const s of [-1, 1]) m.box(s * 1.27 - 0.26, 1.05, -5.9, s * 1.27 + 0.26, 1.14, -1.9, CHASSIS, 0.8, 1);   // mudguard over the bogie
-    m.box(-1.2, 0.55, -6.95, 1.2, 0.8, -6.8, METAL, 0.8, 1);                         // the under-run bar
-    QZ(m, K('#c42b2b'), -6.812, -1.2, -0.85, 1.0, 1.28, -1, 1); QZ(m, K('#c42b2b'), -6.812, 0.85, 1.2, 1.0, 1.28, -1, 1);   // red rear lights
-    QZ(m, sh(col, 0.5), -6.806, -0.02, 0.02, 1.4, 3.9, -1, 1);                        // the rear doors' join
-    m.box(-0.66, 0.15, 4.7, -0.54, 1.12, 4.82, METAL, 0.8, 1); m.box(0.54, 0.15, 4.7, 0.66, 1.12, 4.82, METAL, 0.8, 1);   // landing legs
-    m.box(-0.55, 0.15, 4.7, 0.55, 0.22, 4.82, METAL, 0.8, 1);                        // their foot bar
-    m.frust(1.0, [-0.5, 6.0, 0.5, 6.9], 1.12, [-0.5, 6.0, 0.5, 6.9], DARK, 0.7, 0.9);   // king pin plate
+    const col = TRAILER[Math.floor(u * TRAILER.length)];
+    m.shell(-1.27, 1.12, -6.8, 1.27, 4.02, 6.8, col, u * 7 % 1 < .5 ? 'curtain' : 'box', 'end', 'rear', 'plain', NEUTRAL);
+    m.shell(-1.2, 1, -6.8, 1.2, 1.12, 6.8, CHASSIS, 'plain', 'plain', 'plain', null);
+    m.shell(-1.15, .56, -6.9, 1.15, .75, -6.77, METAL);
+    for (const s of [-1, 1]) {
+      m.shell(s * .63 - .065, .05, 4.7, s * .63 + .065, 1, 4.84, METAL, 'plain', 'plain', 'plain', null);
+      m.shell(s * .73 - .06, .75, -6.88, s * .73 + .06, 1.12, -6.74, CHASSIS, 'plain', 'plain', 'plain', null);
+    }
+    for (const z of [-5.2, -3.9, -2.6]) wheels(m, z, .48);
   } },
   lorry: { hl: 4.2, hw: 1.3, add(m, u) {
-    const col = LORRY[Math.floor(u * LORRY.length)], cab = u * 5 % 1 < 0.5 ? K('#e2e0d8') : K('#3a5a82');
-    m.box(-1.0, 0.62, -4.3, 1.0, 1.0, 3.9, CHASSIS, 0.7, 0.95);                     // chassis
-    m.box(-1.28, 1.0, -4.3, 1.28, 3.55, 2.2, col, 0.9, 1);                           // the body
-    m.box(-1.29, 1.0, -4.3, 1.29, 1.3, 2.2, sh(col, 0.6), 0.8, 0.95);               // dark lower edge of it
-    m.box(-1.2, 0.9, 2.35, 1.2, 1.6, 4.05, cab, 0.8, 1);                             // cab, the engine part
-    m.frust(1.6, [-1.2, 2.35, 1.2, 4.05], 2.95, [-1.2, 2.35, 1.2, 3.55], cab, 0.95, 1);   // the cab leans back
-    QZ(m, DARK, 4.056, -0.8, 0.8, 1.0, 1.45, 1, 1);                                  // grille
-    QZ(m, K('#f0ecd4'), 4.057, -1.1, -0.85, 1.15, 1.3, 1, 1); QZ(m, K('#f0ecd4'), 4.057, 0.85, 1.1, 1.15, 1.3, 1, 1);   // headlamps
-    m.quad(GLASS, [-1.05, 1.75, 3.9], [1.05, 1.75, 3.9], [1.05, 2.8, 3.585], [-1.05, 2.8, 3.585], 1);   // windscreen
-    for (const s of [-1, 1]) QX(m, GLASS, s * 1.207, 1.7, 2.75, 2.55, 3.65, s, 1);   // side windows
-    m.box(-1.25, 0.4, 4.05, 1.25, 0.85, 4.25, METAL, 0.8, 1);                        // bumper
-    for (const s of [-1, 1]) { m.box(s * 1.2 - 0.2, 0.05, -3.5, s * 1.2 + 0.2, 1.0, -2.3, TYRE, 0.8, 1); m.box(s * 1.2 - 0.17, 0.05, 2.75, s * 1.2 + 0.17, 1.0, 3.6, TYRE, 0.8, 1); }
-    QZ(m, K('#c42b2b'), -4.306, -1.1, -0.8, 1.1, 1.3, -1, 1); QZ(m, K('#c42b2b'), -4.306, 0.8, 1.1, 1.1, 1.3, -1, 1);
+    const col = LORRY[Math.floor(u * LORRY.length)], cab = u * 5 % 1 < .5 ? LORRY[0] : LORRY[3];
+    m.shell(-1.1, .65, -4.2, 1.1, 1, 3.88, CHASSIS, 'plain', 'plain', 'plain', null);
+    m.shell(-1.28, 1, -4.3, 1.28, 3.55, 2.2, col, 'box', 'plain', 'rear', 'plain', NEUTRAL);
+    m.shell(-1.17, .99, 2.32, 1.17, 1.73, 4.06, cab, 'plain', null, 'plain', null);
+    m.face('grille', NEUTRAL, [[-1.17,.52,4.06],[1.17,.52,4.06],[1.17,1.73,4.06],[-1.17,1.73,4.06]]);
+    // The windscreen is the actual inclined front of the cab.
+    m.face('glass', NEUTRAL, [[-1.17,1.73,4.06],[1.17,1.73,4.06],[1.11,2.79,3.83],[-1.11,2.79,3.83]]);
+    for (const s of [-1, 1]) {
+      const side = [[s*1.17,1.73,4.06],[s*1.17,1.73,2.32],[s*1.11,2.79,2.32],[s*1.11,2.79,3.83]];
+      m.face('side', NEUTRAL, s === 1 ? side : [side[1],side[0],side[3],side[2]]);
+      const fairing = [[s*1.07,2.98,3.82],[s*1.07,2.98,2.36],[s,3.39,2.36]];
+      m.face('plain', cab, s === 1 ? fairing : fairing.reverse());
+      m.shell(s*1.22-.07, 1.99, 3.67, s*1.22+.07, 2.4, 3.83, DARK);
+    }
+    m.face('plain', cab, [[1.17,1.73,2.32],[-1.17,1.73,2.32],[-1.11,2.79,2.32],[1.11,2.79,2.32]]);
+    m.shell(-1.13, 2.79, 2.32, 1.13, 2.98, 3.91, cab);
+    m.face('plain', cab, [[-1.07,2.98,3.82],[1.07,2.98,3.82],[1,3.39,2.36],[-1,3.39,2.36]]);
+    m.shell(-1.2,.43,4.03,1.2,.59,4.2,METAL);
+    wheels(m, -2.93, .48); wheels(m, 3.1, .46);
   } },
   pallets: { hl: 1.6, hw: 1.5, add(m, u) {
-    const x = -0.75, z = -0.5;   // a stack of empty pallets: dark gaps, light deck boards on the long faces
-    m.box(x - 0.6, 0, z - 0.4, x + 0.6, 1.0, z + 0.4, WOOD_D, 0.8, 1);
-    for (let i = 0; i < 6; i++) { const y0 = i * 0.165 + 0.09, y1 = y0 + 0.07; QZ(m, WOOD, z + 0.401, x - 0.6, x + 0.6, y0, y1, 1, 1); QZ(m, WOOD, z - 0.401, x - 0.6, x + 0.6, y0, y1, -1, 1); QX(m, WOOD, x + 0.601, y0, y1, z - 0.4, z + 0.4, 1, 0.9); QX(m, WOOD, x - 0.601, y0, y1, z - 0.4, z + 0.4, -1, 0.9); }
-    const g = 0.75, h = 0.55;   // wrapped goods on a pallet, with a strap
-    const film = FILM[Math.floor(u * FILM.length)];
-    m.box(g - 0.6, 0, h - 0.4, g + 0.6, 0.14, h + 0.4, WOOD, 0.8, 1);
-    m.box(g - 0.58, 0.14, h - 0.38, g + 0.58, 1.55, h + 0.38, film, 0.85, 1);
-    QZ(m, sh(film, 0.6), h + 0.382, g - 0.58, g + 0.58, 0.7, 0.78, 1, 1); QX(m, sh(film, 0.6), g + 0.582, 0.7, 0.78, h - 0.38, h + 0.38, 1, 1);
+    m.shell(-1.35, 0, -.9, -.15, 1, -.1, NEUTRAL, 'pallet', 'pallet', 'pallet', 'pallet');
+    m.shell(.15, 0, .15, 1.35, .14, .95, WOOD);
+    m.shell(.17, .14, .17, 1.33, 1.55, .93, FILM[Math.floor(u * FILM.length)], 'film', 'film', 'film', 'film');
   } },
   drums: { hl: 1.1, hw: 1.1, add(m, u) {
-    const c = DRUMS[Math.floor(u * DRUMS.length)];
-    m.box(-0.62, 0, -0.62, 0.62, 0.12, 0.62, WOOD, 0.8, 1);     // on a pallet
-    for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) { m.prism(x, z, 0.12, 1.0, 0.285, 6, c); m.prism(x, z, 0.5, 0.58, 0.295, 6, sh(c, 0.7), 0.3, false); }   // with a rolling hoop
+    const col = DRUMS[Math.floor(u * DRUMS.length)];
+    m.shell(-.62, 0, -.62, .62, .12, .62, WOOD);
+    for (const x of [-.3, .3]) for (const z of [-.3, .3]) drum(m, x, z, col);
   } },
-  crates: { hl: 1.1, hw: 0.9, add(m, u) {
-    const c = CRATE[Math.floor(u * CRATE.length)];
-    for (const [x, y, z] of [[-0.45, 0, 0], [0.45, 0, 0], [-0.45, 0.4, 0], [0.45, 0.4, 0], [0, 0.8, 0]]) {
-      m.box(x - 0.42, y, z - 0.3, x + 0.42, y + 0.39, z + 0.3, c, 0.8, 1);
-      QZ(m, sh(c, 0.45), z + 0.302, x - 0.18, x + 0.18, y + 0.24, y + 0.3, 1, 1);   // the hand slot
+  crates: { hl: 1.1, hw: .9, add(m, u) {
+    const col = CRATE[Math.floor(u * CRATE.length)];
+    for (const [x, y] of [[-.45, 0], [.45, 0], [-.45, .4], [.45, .4], [0, .8]]) {
+      m.shell(x - .42, y, -.3, x + .42, y + .4, .3, col, 'crate', 'crate', 'crate', y ? 'plain' : null);
     }
   } },
   skip: { hl: 1.9, hw: 1.05, add(m, u) {
-    const c = SKIPS[Math.floor(u * SKIPS.length)];
-    m.frust(0.04, [-0.85, -1.2, 0.85, 1.2], 1.2, [-1.02, -1.9, 1.02, 1.9], c, 0.75, 1);   // sloped ends and sides
-    m.quad(K('#4b463f'), [-0.9, 1.0, -1.7], [-0.9, 1.0, 1.7], [0.9, 1.0, 1.7], [0.9, 1.0, -1.7], 1);   // what is in it
-    for (const s of [-1, 1]) QX(m, sh(c, 0.55), s * 1.0, 0.95, 1.12, -1.75, -1.0, s, 1);   // hazard band at one end
+    const col = SKIPS[Math.floor(u * SKIPS.length)];
+    const corners = [[1,1], [1,-1], [-1,-1], [-1,1]];
+    const row = (w, y, l) => corners.map(([x,z]) => [x*w,y,z*l]);
+    const low = row(.85,.04,1.2), high = row(1.02,1.2,1.9), inner = row(.91,1.18,1.78);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      m.face('skip', col, [low[i], low[j], high[j], high[i]]);
+      m.face('plain', col, [high[i], high[j], inner[j], inner[i]]);
+    }
+    const floor = row(.8, .85, 1.45);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      m.face('plain', CHASSIS, [inner[i], inner[j], floor[j], floor[i]]);
+    }
+    m.face('plain', DARK, floor);
   } },
 };
-function cont(m, L, col) {
-  const h = L / 2, dk = sh(col, 0.7), n = Math.round(L / 1.1), w = (L - 0.5) / n;
-  m.box(-1.22, 0.1, -h, 1.22, 2.64, h, col, 0.8, 1);
-  m.box(-1.235, 0.05, -h, 1.235, 0.24, h, DARK, 0.7, 0.9);                       // the bottom rail
-  for (const s of [-1, 1]) for (let i = 0; i < n; i += 2) QX(m, sh(col, 0.72), s * 1.2235, 0.3, 2.5, -h + 0.25 + i * w, -h + 0.25 + (i + 1) * w, s, 1);   // corrugation: alternate darker bands
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 1.22 - 0.07, 0.05, sz * h - 0.07, sx * 1.22 + 0.07, 2.66, sz * h + 0.07, dk, 0.9, 1);   // corner posts
-  QZ(m, sh(col, 0.55), h + 0.006, -1.1, -0.03, 0.3, 2.5, 1, 1); QZ(m, sh(col, 0.62), h + 0.006, 0.03, 1.1, 0.3, 2.5, 1, 1);   // the doors, darker
-  for (const x of [-0.5, 0.5]) m.box(x - 0.035, 0.3, h + 0.006, x + 0.035, 2.5, h + 0.05, METAL, 0.8, 1);   // door bars
-  QZ(m, sh(col, 0.8), -h - 0.006, -1.1, 1.1, 0.3, 2.5, -1, 1);                    // the blind end
+function cont(m, length, col, covered) {
+  const h = length / 2;
+  m.shell(-1.22, 0, -h, 1.22, 2.64, h, col, length > 7 ? 'long' : 'short', 'door', 'end', covered ? null : 'roof');
+  for (const x of [-.57, .57]) {
+    m.face('plain', METAL, [[x-.028,.3,h+.018],[x+.028,.3,h+.018],[x+.028,2.41,h+.018],[x-.028,2.41,h+.018]]);
+  }
 }
 const WEIGHTS = [['cont20', 22], ['cont40', 12], ['trailer', 18], ['lorry', 14], ['pallets', 12], ['drums', 7], ['crates', 5], ['skip', 7]];
 const WSUM = WEIGHTS.reduce((s, w) => s + w[1], 0);
@@ -190,10 +190,40 @@ const NOYARD = typeof location !== 'undefined' && location.search.includes('noya
 export function* yardSet(env, over) {
   if (NOYARD) return null;
   const { S } = env, out = { yard: null, boats: [], nYard: 0, nBoats: 0 };
-  const yd = new MB();
+  const yd = new Freight();
   // --- A. yards
-  const fseg = []; for (const f of S.fences || []) { if (f.k !== 'w' && f.k !== 'f' && f.k !== 'r') continue; const p = f.p; if (!p) continue; for (let i = 0; i + 3 < p.length; i += 2) fseg.push(p[i], p[i + 1], p[i + 2], p[i + 3]); }
-  const nearFence = (x, z, d) => { for (let i = 0; i < fseg.length; i += 4) { const ax = fseg[i], az = fseg[i + 1], dx = fseg[i + 2] - ax, dz = fseg[i + 3] - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)); if (hh(x - ax - dx * t, z - az - dz * t) < d) return true; } return false; };
+  // Most tiles have no eligible industrial plot. Defer indexing until
+  // the first candidate, then query only nearby segments at its nine probes.
+  let fenceCells;
+  function nearFence(x, z) {
+    const reach = 1.3, cell = 24;
+    if (!fenceCells) {
+      fenceCells = new Map();
+      for (const f of S.fences || []) {
+        if (!f.p || (f.k !== 'w' && f.k !== 'f' && f.k !== 'r')) continue;
+        const p = f.p;
+        for (let i = 0; i + 3 < p.length; i += 2) {
+          const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3], dx = bx - ax, dz = bz - az;
+          const segment = { ax, az, dx, dz, length2: dx * dx + dz * dz || 1 };
+          const endX = Math.floor((Math.max(ax, bx) + reach) / cell), endZ = Math.floor((Math.max(az, bz) + reach) / cell);
+          for (let a = Math.floor((Math.min(ax, bx) - reach) / cell); a <= endX; a++) {
+            for (let b = Math.floor((Math.min(az, bz) - reach) / cell); b <= endZ; b++) {
+              const key = a * 65536 + b;
+              let pieces = fenceCells.get(key);
+              if (!pieces) fenceCells.set(key, pieces = []);
+              pieces.push(segment);
+            }
+          }
+        }
+      }
+    }
+    const pieces = fenceCells.get(Math.floor(x / cell) * 65536 + Math.floor(z / cell));
+    if (pieces) for (const { ax, az, dx, dz, length2 } of pieces) {
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / length2));
+      if ((x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2 < reach * reach) return true;
+    }
+    return false;
+  }
   const area = p => { let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += p[j] * p[i + 1] - p[i] * p[j + 1]; return Math.abs(a) / 2; };
   let cap = 170;
   for (let bi = 0; bi < env.own.length && cap > 0; bi++) {
@@ -220,30 +250,39 @@ export function* yardSet(env, over) {
       let ok = true;
       for (const [lx, lz] of [[0, 0], [M.hw, M.hl], [-M.hw, M.hl], [M.hw, -M.hl], [-M.hw, -M.hl], [0, M.hl], [0, -M.hl], [M.hw, 0], [-M.hw, 0]]) {
         const wx = x + lx * c + lz * s, wz = z - lx * s + lz * c;
-        if (!env.inBounds(wx, wz) || env.inB(wx, wz) || env.nearWall(wx, wz, 1.4) || env.asphalt(wx, wz) || nearFence(wx, wz, 1.3) || groundY(wx, wz) < 0.4) { ok = false; break; }
+        if (!env.inBounds(wx, wz) || env.inB(wx, wz) || env.nearWall(wx, wz, 1.4) || env.asphalt(wx, wz) || nearFence(wx, wz) || groundY(wx, wz) < 0.4) { ok = false; break; }
         const nr = env.nearRoad(wx, wz, 16); if (nr && nr.d - (nr.road.w || 6) / 2 < 7) { ok = false; break; }
       }
       if (!ok) continue;
-      const y0 = groundY(x, z), fl = env.fall(x, z); if (fl > 0.12) continue;
+      const fl = env.fall(x, z); if (fl > 0.12) continue;
       let gmax = -1e9; for (const [lx, lz] of [[M.hw, M.hl], [-M.hw, M.hl], [M.hw, -M.hl], [-M.hw, -M.hl]]) gmax = Math.max(gmax, env.gy(x + lx * c + lz * s, z - lx * s + lz * c));
-      const sub = new MB(); M.add(sub, hash(seed, 9.9, q));
       const stack = (name === 'cont20' || name === 'cont40') && hash(seed, 4.4, q) < 0.22;
-      if (stack) { const s2 = new MB(); cont(s2, name === 'cont20' ? 6.06 : 12.19, CONT[Math.floor(hash(seed, 7.7, q) * CONT.length)]); for (let i = 1; i < s2.p.length; i += 3) s2.p[i] += 2.64; sub.p.push(...s2.p); sub.c.push(...s2.c); }
-      for (let i = 0; i < sub.p.length; i += 3) { const lx = sub.p[i], lz = sub.p[i + 2]; yd.p.push(x + lx * c + lz * s, gmax + sub.p[i + 1] - 0.06, z - lx * s + lz * c); }
-      yd.c.push(...sub.c); env.occAdd(x, z, Math.max(M.hl, M.hw) * 0.9); out.nYard++; cap--;
+      yd.at(x, gmax - .06, z, s, c);
+      M.add(yd, hash(seed, 9.9, q), stack);
+      if (stack) {
+        yd.at(x, gmax + 2.64 - .06, z, s, c);
+        M.add(yd, hash(seed, 7.7, q));
+      }
+      env.occAdd(x, z, Math.max(M.hl, M.hw) * 0.9); out.nYard++; cap--;
       if ((name === 'cont20' || name === 'cont40') && hash(seed, 12.5, q) < 0.3 && cap > 0) {   // a second one beside it, the way they are lined up
         const x2 = x + nx * (M.hw * 2 + 0.35), z2 = z + nz * (M.hw * 2 + 0.35); let ok2 = env.inBounds(x2, z2) && !env.occHit(x2, z2, 1.2) && groundY(x2, z2) > 0.4;
-        for (const [lx, lz] of [[0, 0], [M.hw, M.hl], [-M.hw, M.hl], [M.hw, -M.hl], [-M.hw, -M.hl]]) { if (!ok2) break; const wx = x2 + lx * c + lz * s, wz = z2 - lx * s + lz * c; if (env.inB(wx, wz) || env.nearWall(wx, wz, 1.4) || env.asphalt(wx, wz) || nearFence(wx, wz, 1.3)) ok2 = false; else { const nr = env.nearRoad(wx, wz, 16); if (nr && nr.d - (nr.road.w || 6) / 2 < 7) ok2 = false; } }
-        if (ok2) { const s3 = new MB(); cont(s3, name === 'cont20' ? 6.06 : 12.19, CONT[Math.floor(hash(seed, 13.1, q) * CONT.length)]); const gy2 = groundY(x2, z2); for (let i = 0; i < s3.p.length; i += 3) { const lx = s3.p[i], lz = s3.p[i + 2]; yd.p.push(x2 + lx * c + lz * s, gy2 + s3.p[i + 1] - 0.06, z2 - lx * s + lz * c); } yd.c.push(...s3.c); env.occAdd(x2, z2, Math.max(M.hl, M.hw) * 0.9); out.nYard++; cap--; }
+        for (const [lx, lz] of [[0, 0], [M.hw, M.hl], [-M.hw, M.hl], [M.hw, -M.hl], [-M.hw, -M.hl]]) { if (!ok2) break; const wx = x2 + lx * c + lz * s, wz = z2 - lx * s + lz * c; if (env.inB(wx, wz) || env.nearWall(wx, wz, 1.4) || env.asphalt(wx, wz) || nearFence(wx, wz)) ok2 = false; else { const nr = env.nearRoad(wx, wz, 16); if (nr && nr.d - (nr.road.w || 6) / 2 < 7) ok2 = false; } }
+        if (ok2) {
+          yd.at(x2, groundY(x2, z2) - .06, z2, s, c);
+          M.add(yd, hash(seed, 13.1, q));
+          env.occAdd(x2, z2, Math.max(M.hl, M.hw) * 0.9); out.nYard++; cap--;
+        }
       }
-      void y0;
     }
   }
   if (ROWM) {
     const rx = +ROWM[1], rz = +ROWM[2];
     if (rx >= S.x0 && rx < S.x1 && rz >= S.z0 && rz < S.z1) {
       let i = 0;
-      for (const name of ['cont20', 'cont40', 'trailer', 'lorry', 'pallets', 'drums', 'crates', 'skip']) { const sub = new MB(); MODEL[name].add(sub, 0.1 + i * 0.07); for (let q = 0; q < sub.p.length; q += 3) yd.p.push(rx + sub.p[q], groundY(rx, rz + i * 24) + sub.p[q + 1], rz + i * 24 + sub.p[q + 2]); yd.c.push(...sub.c); i++; }
+      for (const name of ['cont20', 'cont40', 'trailer', 'lorry', 'pallets', 'drums', 'crates', 'skip']) {
+        yd.at(rx, groundY(rx, rz + i * 24), rz + i * 24);
+        MODEL[name].add(yd, .1 + i * .07); i++;
+      }
     }
   }
   if (yd.p.length) { out.yard = yd.geo(); }
@@ -286,8 +325,8 @@ export function yardMeshes(set, parent, mat) {
   const meshes = [], geos = []; let tris = 0;
   if (set.yard) {
     const g = set.yard; g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, mat); m.name = 'prop_yard'; m.matrixAutoUpdate = false; m.castShadow = true; m.receiveShadow = true; m.boundingSphere = g.boundingSphere;
-    m.userData.kind = 'yard'; m.userData.maxd = YARD_FAR; m.userData.shadowd = 50; parent.add(m); meshes.push(m); geos.push(g); tris += g.attributes.position.count / 3;
+    const m = new THREE.Mesh(g, freightMaterial()); m.name = 'prop_yard'; m.matrixAutoUpdate = false; m.castShadow = true; m.receiveShadow = true; m.boundingSphere = g.boundingSphere;
+    m.userData.kind = 'yard'; m.userData.maxd = YARD_FAR; m.userData.shadowd = 50; parent.add(m); meshes.push(m); geos.push(g); tris += g.index.count / 3;
   }
   for (const b of set.boats) {
     const im = new THREE.InstancedMesh(b.geo, mat, b.n); im.name = 'prop_boats'; im.matrixAutoUpdate = false;

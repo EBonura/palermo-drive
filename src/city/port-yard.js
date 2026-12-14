@@ -1,6 +1,6 @@
 // The Cantieri Navali shipyard and the ro-ro quays of the port of Palermo (outskirts lane ovest, 12 Dec 2026): what makes the northern waterfront recognisable from a distance.
 // Built once for the whole map like src/city/skyline.js, so the cranes show from anywhere (the landmark models and the quay props only exist inside the 450 m of full detail).
-//   cranes     luffing tower cranes of the shipyard and yellow harbour cranes of the ferry quays, one merged mesh each (about 400 triangles), re-seated when their tile arrives
+//   cranes     luffing tower cranes of the shipyard and yellow harbour cranes of the ferry quays, one merged mesh each (shared indexed geometry per kind), re-seated when their tile arrives
 //   ship       one hull in the flooded dock beside the empty one (a plain white cruise hull, no names, no logos)
 //   aprons     the dark asphalt of the ferry quays and the trailer lots (the ground there is bleached sand in the game; Mapillary 292187089155504, 194387225863309 show grey-blue tarmac)
 //   basin      the empty dock (bacino) is a water basin with stone walls: dockCarve() lowers the terrain inside it (called by quays.js carve), the walls and copings are drawn here
@@ -10,6 +10,8 @@
 // guesses from the trestle and the jib in the Commons photo, 55 to 75 m to the tip), the exact boom headings (read from the aerial, the booms swing), whether the hull is there
 // habitually (the aerial shows a cruise ship in dock; it is one instance, drawn once).
 import * as THREE from 'three';
+import { freightAtlas } from '../props/freight-atlas.js';
+import { craneGeometry } from './yard-cranes.js';
 import { groundY } from '../core/core.js';
 
 const T = 500;
@@ -33,7 +35,7 @@ export function dockCarve(x, z, y) {
   return y;
 }
 
-// ---- small geometry helpers: everything is boxes and struts, merged with vertex colours ----
+// ---- simple hull and basin geometry, merged with vertex colours ----
 class Soup {
   constructor() { this.p = []; this.n = []; this.c = []; }
   tri(a, b, c, col) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; for (const q of [a, b, c]) { this.p.push(q[0], q[1], q[2]); this.n.push(nx, ny, nz); this.c.push(col.r, col.g, col.b); } }
@@ -46,39 +48,15 @@ class Soup {
     q(P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1)); q(P(-1, -1, 1), P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1));
     q(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)); q(P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1));
   }
-  // an upright box (axis aligned in the crane's frame)
+  // an upright box (axis aligned in local coordinates)
   box(x, y, z, sx, sy, sz, col) { this.obox([x, y + sy / 2, z], [sx / 2, sy / 2, sz / 2], [1, 0, 0], [0, 1, 0], [0, 0, 1], col); }
-  // a thin bar from a to b
-  strut(a, b, t, col) {
-    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d) || 1, w = [d[0] / L, d[1] / L, d[2] / L];
-    let u = Math.abs(w[1]) < 0.95 ? [-w[2], 0, w[0]] : [1, 0, 0]; const ul = Math.hypot(...u); u = [u[0] / ul, u[1] / ul, u[2] / ul];
-    const v = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]];
-    this.obox([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], [t / 2, t / 2, L / 2], u, v, w, col);
-  }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); return g; }
 }
 const col = h => new THREE.Color(h);
 
-// A luffing tower crane in its own frame: +z is where the jib points, y up, the foot at the origin. Thick members only (they must read from a kilometre):
+// A luffing tower crane in its own frame: +z is where the jib points, y up, the foot at the origin. Wide chords carry the silhouette:
 // a four-legged tapering trestle, a big slewing machinery house, a box-truss jib with cross pieces, a counterweight and a backstay. Pale grey with rust tint as in the Commons photo.
 //   Ht trestle height, G half gauge at the foot, Lj jib length, ang jib elevation (rad), body / accent / rust colours.
-function crane(S, { Ht, G, Lj, ang, body, accent, rust = '#9a7a63' }) {
-  const B = col(body), A = col(accent), R = col(rust), top = G * 0.36, k = G / 7;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) S.strut([sx * G, 0, sz * G], [sx * top, Ht, sz * top], 1.5 * k, B);        // four splayed legs
-  for (const f of [0.22, 0.48, 0.74]) { const h = Ht * f, g = G + (top - G) * f, t = 1.0 * k; S.box(0, h - t / 2, g, 2 * g, t, t, B); S.box(0, h - t / 2, -g, 2 * g, t, t, B); S.box(g, h - t / 2, 0, t, t, 2 * g, B); S.box(-g, h - t / 2, 0, t, t, 2 * g, B); }
-  for (const [f0, f1] of [[0, 0.22], [0.22, 0.48], [0.48, 0.74]]) { const g0 = G + (top - G) * f0, g1 = G + (top - G) * f1; for (const sz of [-1, 1]) { S.strut([-g0, Ht * f0, sz * g0], [g1, Ht * f1, sz * g1], 0.7 * k, B); S.strut([g0, Ht * f0, sz * g0], [-g1, Ht * f1, sz * g1], 0.7 * k, B); } }   // cross bracing on two faces
-  S.box(0, Ht, 0, top * 2 + 4, 1.6, top * 2 + 4, R);                                                                                // the slewing ring
-  S.box(0, Ht + 1.6, -top * 0.9, top * 2 + 4, 6.5, top * 2 + 9, B);                                                                   // machinery house
-  S.box(0, Ht + 1.6 + 6.5, -top * 0.9, top * 2 + 1, 1.2, top * 2 + 7, R);                                                          // its roof
-  S.box(0, Ht + 2.4, top * 1.9, 4.6, 5.5, 4.6, A);                                                                                  // the cab in front, offset
-  S.box(0, Ht + 1.6, -top * 3.6, top * 2 + 2, 5, 5, R);                                                                             // counterweight
-  const pv = [0, Ht + 5, top * 1.8], tip = [0, pv[1] + Math.sin(ang) * Lj, pv[2] + Math.cos(ang) * Lj], w = 1.7 * Math.max(1, k * 0.8);   // the jib: a box truss of four chords
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const off = (x, y, e) => [x + sx * w, y + sy * w * 0.7, e]; S.strut(off(0, pv[1], pv[2]), off(0, tip[1] - w * 0.3 * (1 - Math.abs(sy)), tip[2]), 0.9 * k + 0.2, A); }
-  for (let i = 1; i <= 8; i++) { const f = i / 8.5, y = pv[1] + (tip[1] - pv[1]) * f, z = pv[2] + (tip[2] - pv[2]) * f; S.box(0, y - w * 0.7, z, 2 * w, 0.7, 0.9, A); S.box(0, y + w * 0.7 - 0.7, z, 2 * w, 0.7, 0.9, A); S.box(-w, y - w * 0.7, z, 0.7, 1.4 * w, 0.9, A); S.box(w, y - w * 0.7, z, 0.7, 1.4 * w, 0.9, A); }
-  const mast = [0, Ht + 20, -top * 1.5];                                                                                            // A-frame behind and the backstay to the tip
-  S.strut([-top * 0.8, Ht + 3, -top * 1.5], mast, 1.3 * k + 0.3, B); S.strut([top * 0.8, Ht + 3, -top * 1.5], mast, 1.3 * k + 0.3, B); S.strut(mast, tip, 0.5, R);
-  S.strut(tip, [0, tip[1] - Ht * 0.5, tip[2]], 0.2, R);
-}
 // the cranes: [name, x, z, heading (rad, atan2(dx, dz) of the jib), kind]. Headings read off the aerial.
 const KINDS = {
   big:    { Ht: 34, G: 9.0, Lj: 52, ang: 1.08, body: '#c9cbc9', accent: '#b9bcb9' },   // pale grey lattice, about 80 m to the tip: the tall one by the long sheds (estimate)
@@ -142,11 +120,12 @@ function apronGeo() {
 
 export function buildPortYard({ scene, world }) {
   const root = new THREE.Group(); root.name = 'port-yard'; scene.add(root);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: true });
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, map: freightAtlas() });
+  const cranes = new Map();
   const items = [];
   for (const [, x, z, yaw, kind] of CRANES) {
-    const S = new Soup(); crane(S, KINDS[kind]);   // drawn 1.15 times larger than the numbers say: they have to read from a kilometre
-    const m = new THREE.Mesh(S.geo(), mat); m.rotation.y = yaw; m.scale.setScalar(1.15); m.position.set(x, groundY(x, z) - 0.3, z); m.castShadow = true; root.add(m); items.push({ m, x, z });
+    if (!cranes.has(kind)) cranes.set(kind, craneGeometry(KINDS[kind]));   // drawn 1.15 times larger than the numbers say: they have to read from a kilometre
+    const m = new THREE.Mesh(cranes.get(kind), mat); m.rotation.y = yaw; m.scale.setScalar(1.15); m.position.set(x, groundY(x, z) - 0.3, z); m.castShadow = true; root.add(m); items.push({ m, x, z });
   }
   // the hull: its local x is the bow direction; three's rotation.y turns +x towards -z for positive angles, so use atan2 of the (dz, dx) components
   { const m = new THREE.Mesh(hullGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide })); m.rotation.y = -Math.atan2(-0.97, -0.243); m.position.set(SHIP.x, 0, SHIP.z); root.add(m); }
@@ -169,5 +148,9 @@ export function buildPortYard({ scene, world }) {
     if (APRONS.some(q => Math.floor(q[0][0] / T) === t.i && Math.floor(q[0][1] / T) === t.j)) { apron.geometry.dispose(); apron.geometry = apronGeo(); }
     for (const s of items) if (Math.floor(s.x / T) === t.i && Math.floor(s.z / T) === t.j) s.m.position.y = groundY(s.x, s.z) - 0.3;
   }) : null;
-  return { root, dispose() { if (unsub) unsub(); scene.remove(root); } };
+  return { root, dispose() {
+    unsub?.(); scene.remove(root);
+    for (const geo of cranes.values()) geo.dispose();
+    mat.dispose();  // the atlas remains shared with streamed yards
+  } };
 }
