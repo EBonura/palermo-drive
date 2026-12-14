@@ -45,6 +45,13 @@ const GARDENS = {
   villa: [[-1187, -1591, 170], [-1708, -864, 150], [-1637, -2501, 100], [-1262, -2384, 90], [-2005, -2977, 90], [-1551, -426, 70], [-531, 367, 90], [-1628, -111, 110], [-2845, 1797, 170],
     [-2957, -1577, 150], [-3587, -1312, 130], [-827, -1879, 140], [-912, -1736, 100], [-1100, -1500, 120], [-837, -553, 90]],
 };
+// Group these once. The map has many thousands of lidar crowns. Most are
+// outside any named garden, and can skip every circle test.
+const gardens = Object.entries(GARDENS).flatMap(([k, list]) =>
+  list.map(([x,z,r]) => ({ x,z, r2:r*r, mix:MIX[k] })));
+const gardenBounds = Object.values(GARDENS).flat().reduce((b,[x,z,r]) =>
+  [Math.min(b[0],x-r), Math.min(b[1],z-r), Math.max(b[2],x+r), Math.max(b[3],z+r)],
+  [Infinity,Infinity,-Infinity,-Infinity]);
 // the Foro Italico: a strip along the sea from the Cala to Villa a Mare, [x0, z0, x1, z1, half width]
 const FORO = [900, -420, 1460, 260, 130];
 const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
@@ -52,8 +59,13 @@ const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, 
 // the weights for a place: zone is the districts.js zone, y the ground height, land the land use around ('orchard', 'farm', 'forest', 'scrub', 'green' or '')
 function mixAt(x, z, y, zone, land) {
   let m = null;
-  if (segDist(x, z, FORO[0], FORO[1], FORO[2], FORO[3]) < FORO[4]) m = MIX.foro;
-  else for (const [k, list] of Object.entries(GARDENS)) { for (const [gx, gz, r] of list) if (Math.hypot(x - gx, z - gz) < r) { m = MIX[k]; break; } if (m) break; }
+  if (x > FORO[0]-FORO[4] && x < FORO[2]+FORO[4] && segDist(x, z, FORO[0], FORO[1], FORO[2], FORO[3]) < FORO[4]) m = MIX.foro;
+  else if (x > gardenBounds[0] && z > gardenBounds[1] && x < gardenBounds[2] && z < gardenBounds[3]) {
+    for (const g of gardens) {
+      const dx = x - g.x, dz = z - g.z;
+      if (dx*dx + dz*dz < g.r2) { m = g.mix; break; }
+    }
+  }
   const hill = sstep(45, 130, y);
   if (!m) {
     if (land === 'orchard') m = hill > 0.5 ? MIX.orchardHill : MIX.orchard;
@@ -76,7 +88,6 @@ function mixAt(x, z, y, zone, land) {
 // code of the species for a tree. it: the baked item ({kd, ge, sp, lt, r, h}) or null; land: the land use polygon around it
 export function speciesFor(x, z, y, zone, it = null, land = '') {
   const ge = it && it.ge || '', sp = it && it.sp || '', s = ge + ' ' + sp, u = hash01(x * 0.731 + 3.1, z * 0.913 + 5.7);
-  const { m, conca, hill } = mixAt(x, z, y, zone, land);
   // 1. the explicit species
   if (/Ficus/.test(s)) return 'ficus';
   if (/Phoenix/.test(s)) return 'canary';
@@ -92,6 +103,9 @@ export function speciesFor(x, z, y, zone, it = null, land = '') {
   if (/Pinus pinea|pinea/.test(s)) return 'stone';
   // 2. the kind of crown
   const kd = it && it.kd || '', lt = it && it.lt || '', r = it && it.r || 0;
+  if (kd === 'olive' && lt !== 'palm') return 'olive';
+  if (kd === 'citrus' && lt !== 'palm') return 'citrus';
+  const { m, conca, hill } = mixAt(x, z, y, zone, land);
   const pick = (allow) => {
     let tot = 0;
     for (const k in m) if (allow(k)) tot += m[k] * (k === 'citrus' && conca ? 3 : k === 'aleppo' ? 1 + 2 * hill : k === 'plane' || k === 'ficus' ? 1 - 0.5 * hill : 1);
@@ -110,8 +124,6 @@ export function speciesFor(x, z, y, zone, it = null, land = '') {
     const canary = zone === 'lido' || zone === 'mondello' || zone === 'valdesi' || (m === MIX.foro) || m === MIX.villa ? 0.55 : 0.4;
     return hash01(x * 1.7 + 11, z * 0.37 + 2) < canary ? 'canary' : 'wash';
   }
-  if (kd === 'olive') return 'olive';
-  if (kd === 'citrus') return 'citrus';
   if (kd === 'pine' || lt === 'needleleaved') return hill > 0.3 && zone !== 'favorita' ? 'aleppo' : (zone === 'favorita' || zone === 'mondello' || zone === 'valdesi' || zone === 'lido' || m === MIX.villa) ? (u < 0.5 ? 'stone' : 'aleppo') : u < 0.7 ? 'aleppo' : 'stone';
   if (kd === 'fruit') return conca || land === 'orchard' || (y < 200 && hill < 0.5) ? 'citrus' : u < 0.7 ? 'olive' : 'carob';   // an orchard symbol: citrus in the lowland, olive and carob on the hills
   // 3. by place, restricted to the crown sizes that fit
