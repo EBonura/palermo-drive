@@ -143,7 +143,15 @@ function writeFlyers() {
     _e.set(f.tilt, f.yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z); _s.set(f.len / PANEL, f.h, 1);
     m.setMatrixAt(n[f.st]++, _m.compose(_p, _q, _s));
   }
-  for (let i = 0; i < STYLES; i++) { P[i].count = n[i]; P[i].instanceMatrix.needsUpdate = true; }
+  for (let i = 0; i < STYLES; i++) {
+    P[i].count = n[i];
+    if (!n[i]) continue;
+    // Every visible flyer was rewritten, including any previously culled instances.
+    const a = P[i].instanceMatrix;
+    a.clearUpdateRanges();
+    a.addUpdateRange(0, n[i] * a.itemSize);
+    a.needsUpdate = true;
+  }
 }
 // chunks of a broken wall and leaves of a broken hedge: two small instanced pools shared by the whole world
 const CH = 150, LF = 240;
@@ -211,10 +219,28 @@ export function tickFences(dt) {
 // a broken wall piece or hedge piece: the quads are collapsed in the tile mesh, chunks or leaves fly
 const LEAFCOL = ['#4a7a30', '#5f8a3a', '#7aa04a', '#3f6a2a'].map(h => new THREE.Color(h));
 const HEDGECOL = ['#4c6b34', '#44622f', '#55723a', '#3e5c2d'].map(h => new THREE.Color(h));   // the hedge's own greens, for the chunks (the leaf texture lightens them as on the wall)
+function collapsePanel(m, index) {
+  _m.makeScale(0, 0, 0);
+  m.setMatrixAt(index, _m);
+  const a = m.instanceMatrix;
+  a.addUpdateRange(index * a.itemSize, a.itemSize);
+  a.needsUpdate = true;
+}
 function breakWall(f, vs, nx, nz, car, vsIn) {
   f.gone = true; broken.add(f.id);
-  const m = f.tile && f.tile.wall; if (m) { const pos = m.geometry.attributes.position; for (let i = f.v0; i < f.v1; i++) pos.setXYZ(i, f.x, f.y, f.z); pos.needsUpdate = true; }
-  if (f.rails) for (const q of f.rails) { const m = f.tile && f.tile.mesh[q.st]; if (m) { _m.makeScale(0, 0, 0); m.setMatrixAt(q.i, _m); m.instanceMatrix.needsUpdate = true; } q.gone = true; }
+  const m = f.tile && f.tile.wall;
+  if (m && f.v1 > f.v0) {
+    const pos = m.geometry.attributes.position;
+    for (let i = f.v0; i < f.v1; i++) pos.setXYZ(i, f.x, f.y, f.z);
+    // Keep prior breaks pending until the renderer actually draws the tile.
+    pos.addUpdateRange(f.v0 * pos.itemSize, (f.v1 - f.v0) * pos.itemSize);
+    pos.needsUpdate = true;
+  }
+  if (f.rails) for (const q of f.rails) {
+    const rail = f.tile && f.tile.mesh[q.st];
+    if (rail) collapsePanel(rail, q.i);
+    q.gone = true;
+  }
   debrisPools();
   const k = 2 + vs * 0.45, hedge = f.kind === 'hedge', n = hedge ? 5 : 9;
   for (let q = 0; q < n; q++) {   // chunks (a hedge: green clumps of twigs)
@@ -251,7 +277,7 @@ function breakFence(seg, vs, nx, nz, car) {
   if (f.wk) { seg[0] = seg[1] = seg[2] = seg[3] = 1e7; breakWall(f, vs, nx, nz, car, vsIn); return true; }   // a garden wall or a hedge piece (below)
   f.gone = true; broken.add(f.id);
   seg[0] = seg[1] = seg[2] = seg[3] = 1e7;                       // out of every query: the gap stays open
-  const tile = f.tile; if (tile) { const m = tile.mesh[f.st]; _m.makeScale(0, 0, 0); m.setMatrixAt(f.i, _m); m.instanceMatrix.needsUpdate = true; }
+  if (f.tile) collapsePanel(f.tile.mesh[f.st], f.i);
   const sp = Math.hypot(car.vx, car.vz);
   flyers.push({ st: f.st, x: f.x, y: f.y, z: f.z, vx: -nx * (2.5 + vs * 0.5) + car.vx * 0.35, vz: -nz * (2.5 + vs * 0.5) + car.vz * 0.35, vy: 3 + Math.min(5, vs * 0.45),
     yaw: f.yaw, wy: (rnd01(f.x, f.z) - 0.5) * 9, tilt: 0, wt: 3 + sp * 0.2, len: f.len, h: f.h, age: 0 });
