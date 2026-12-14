@@ -101,6 +101,6 @@ for (const deck of [starter,mixed]) {
   console.log(deck.join(', '), 'stat levels 1 through 10');
   for (const {level} of R.DISTRICTS) console.log(level,...[1,2,3,4,5,6,7,8,9,10].map(lv=>run(()=>street(level,lv,deck))));
 }
-for (const [a,b,x,y,m] of [[1,1,'random','random',starter],[7,7,'random','random',mixed],[5,5,'read','repeat',mixed],[5,5,'read','random',mixed],[5,7,'read','random',mixed],[10,1,'random','random',starter]]) {
-  console.log(a,b,x,y,run(()=>duel(a,b,x,y,m)));
+for (const [a,b,x,y,m] of [[1,1,'random','random',starter],[5,5,'read','repeat',starter],[5,5,'read','random',starter],[7,7,'random','random',mixed],[5,5,'read','repeat',mixed],[5,5,'read','random',mixed],[5,7,'read','random',mixed],[10,1,'random','random',starter]]) {
+  console.log(m === starter ? 'starter' : 'mixed',a,b,x,y,run(()=>duel(a,b,x,y,m)));
 }

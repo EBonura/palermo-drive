@@ -1,12 +1,12 @@
 // The Sciarra moves the player owns and the four they have on (the owner picked "a Mossi row in Autista", 6 Dec 2026). Shared by the Autista screen
 // (src/garage/garage-ui.js, the Mossi tab) and the fight (src/sciarra/sfida.js reads loadout() when a ring opens, and addWin() when one is won).
 // Kept on this device (localStorage pd.sfida.moves, pd.sfida.wins, pd.sfida.bought). How a move is unlocked (UNLOCK): from the start, or bought here. All names, lines and unlock texts are DRAFTS (Cademia Siciliana check).
-import { MOVES, POOL, STYLE_NAME } from './sfida-rules.js';
+import { PLAYER, MOVES, POOL, STYLE_NAME } from './sfida-rules.js';
 import { garage, TREES } from '../garage/garage.js';
 import * as skills from './skills.js';
 
 const KEY = 'pd.sfida.moves', WINS = 'pd.sfida.wins';
-export const KIT = ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'];   // the four on before the player picks, of those owned
+export const KIT = PLAYER.moves;   // the four on before the player picks, of those owned
 const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* kept for this visit only */ } };
 
@@ -29,7 +29,7 @@ export const DESC = {
 };
 // how a move is unlocked (none: from the start). The only unlocks are moves, bought here with euros (the owner, 7 Dec 2026); s: the card's tag
 export const UNLOCK = {
-  timpesta: { eur: 60 }, taliata: { eur: 30 }, sfuttuta: { eur: 30 }, abbanniata: { eur: 60 }, rifiatu: { eur: 40 }, quasiatta: { eur: 40 }, unghiu: { eur: 50 }, pignatello: { eur: 40 },
+  timpesta: { eur: 60 }, abbanniata: { eur: 60 }, rifiatu: { eur: 40 }, quasiatta: { eur: 40 }, unghiu: { eur: 50 }, pignatello: { eur: 40 },
 };
 const BOUGHT = 'pd.sfida.bought';
 export const bought = () => { const b = get(BOUGHT, []); return Array.isArray(b) ? b : []; };

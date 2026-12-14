@@ -75,7 +75,7 @@ TYPES.rivale = {
   it: 'Rivali', en: 'Rival', the: ['U rivali', 'The rival'], variants: ['ragazzo', 'tuta', 'teen', 'skinny'], style: 'cori', pac: 40, atb: 2.6, cycle: ['buaffa'],
   hello: ['Facemu i cunti!', 'Let’s settle this!'], won: ['E chistu fussi?', 'Is that it?'], lost: ['Sta vuata vincisti tu.', 'You win this time.'],
 };
-export const PLAYER = { style: 'cori', pac: 40, atb: 5, moves: ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'] };
+export const PLAYER = { style: 'cori', pac: 40, atb: 5, moves: ['buaffa', 'timpulata', 'taliata', 'sfuttuta'] };
 // every move the player can equip (four at a time)
 export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu', 'pignatello'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
 
@@ -135,7 +135,7 @@ const DUEL_HIT = {
 export function damage(moveId, atk, def) {
   const mv = MOVES[moveId], pvp = !!def.remote;
   const base = pvp ? DUEL_HIT[moveId] ?? mv.dmg * HIT : mv.dmg * HIT;
-  // Repeating an attack gives away the opening, even on the all-Manu starter kit.
+  // Repeating an attack gives away the opening.
   const repeat = pvp && atk.lastAttack === moveId;
   const style = mult(mv.style, def.style);
   const matchup = pvp ? 1 + (style - 1) * 2 * (COUNTER - 1) : style;

@@ -3,6 +3,27 @@ import assert from 'node:assert/strict';
 import { createDuel, addFoe, act, actRemote, guard, damage, maxBlow, FOE_TYPES, POOL, MOVES, STYLE_NAME, DISTRICTS } from '../../src/sciarra/sfida-rules.js';
 import { perks, STATS, winPay } from '../../src/sciarra/skills.js';
 
+import { KIT, loadout, owns, bought } from '../../src/sciarra/mossi.js';
+
+const save = new Map();
+globalThis.localStorage = { getItem: k => save.get(k) ?? null, setItem: (k, v) => save.set(k, v) };
+assert.deepEqual(KIT, ['buaffa', 'timpulata', 'taliata', 'sfuttuta']);
+assert.deepEqual(loadout(), KIT);
+assert.deepEqual(createDuel('picciottu').you.moves, KIT);
+assert.ok(KIT.every(owns));
+for (const style of ['manu', 'testa', 'vuci']) {
+  const d = createDuel('picciottu');
+  assert.ok(KIT.some(id => damage(id, d.you, {style}).m > 1));
+}
+const legacy = ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni'];
+save.set('pd.sfida.moves', JSON.stringify(legacy));
+assert.deepEqual(loadout(), legacy);
+save.set('pd.sfida.bought', JSON.stringify(['taliata', 'timpesta']));
+save.set('pd.sfida.moves', JSON.stringify(['timpesta', ...legacy.slice(1)]));
+assert.deepEqual(loadout(), ['timpesta', ...legacy.slice(1)]);
+assert.deepEqual(bought(), ['taliata', 'timpesta']);
+delete globalThis.localStorage;
+
 const stats = n => perks(Object.fromEntries(STATS.map(s => [s.id, n])));
 for (const type of FOE_TYPES) {
   let prev;
