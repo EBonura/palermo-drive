@@ -2001,8 +2001,8 @@ function* generate(S, BUD) {
 
   // ---------- street masks
   // [perf pass] bit-packed tiled raster (core.js rasterMask) instead of a 66 MB RGBA read-back per call
-  const asphalt = yield* rasterMaskIter([S.asphalt], S.aoi, 2);
-  const paving = yield* rasterMaskIter([S.paving], S.aoi, 1);
+  const asphalt = S.paintMasks?.asphalt || (yield* rasterMaskIter([S.asphalt], S.aoi, 2));
+  const paving = S.paintMasks?.paving || (yield* rasterMaskIter([S.paving], S.aoi, 1));
   const road = (x, z) => asphalt(x, z) && !inB(x, z);
 
   // ---------- roads
@@ -3517,7 +3517,7 @@ function* generate(S, BUD) {
         cane: (x, z, k, a, b, c) => spr(sprPick(SPR_CANE, a), x, z, k, a, b, c), shrub: (x, z, k, a) => spr(sprPick(['spr_bush', 'spr_lentisk', 'spr_bush', 'spr_pear', 'spr_pear_b', 'spr_fennel'], a), x, z, k, a, k * 0.7 % 1, 1 - a), tree: (x, z, k, a) => spr('spr_ailanthus', x, z, 1.1 + k * 1.4, a, 0.5, 1 - a) });   // (2D sprites only: the first pass used 3D scrub and cost 29,000 triangles a spot)
       // ...and the plots themselves: the bare ground of the outskirts (no street layer, no mapped land cover, no house within 3 m) is not bare in the photos but scrub, carob and olive
       // in clumps with clearings between (a value noise of 50 m decides where the clumps are, so they have shape, and a spot always gets the same answer).
-      const kerbed = yield* rasterMaskIter([S.raised, S.green, S.paving], S.aoi, 1);
+      const kerbed = S.paintMasks?.kerbed || (yield* rasterMaskIter([S.raised, S.green, S.paving], S.aoi, 1));
       const anyArea = (S.areas || []).map(q => { const pts = pairs(q.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const v of pts) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < z0) z0 = v[1]; if (v[1] > z1) z1 = v[1]; } return { pts, x0, z0, x1, z1 }; });
       const inArea = (x, z) => { for (const q of anyArea) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return true; return false; };
       // (the four corners of the lattice cell asked last are kept, in eight slots by cell: a walk over a 3.4 m grid asks the same 50 m cell fifteen times running, and the hash's sine was a fifth of a tile's whole build)
@@ -3636,7 +3636,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           line(a[0], a[1], dx, dz, L, -nx, -nz, 0.05, 0.14, 0.42, 55, null);   // and small tufts in the gutter joint, fewer (its own run noise)
         }
       }
-      { const lawn = yield* rasterMaskIter([S.green], S.aoi, 1), LT = 2.6;   // the lawns, medians and planted strips: daisies and long grass
+      { const lawn = S.paintMasks?.lawn || (yield* rasterMaskIter([S.green], S.aoi, 1)), LT = 2.6;   // the lawns, medians and planted strips: daisies and long grass
         for (let gx = Math.ceil(S.x0 / LT); gx * LT < S.x1; gx++) {
           if (BUD.over()) yield;
           for (let gz = Math.ceil(S.z0 / LT); gz * LT < S.z1; gz++) {
@@ -4517,7 +4517,7 @@ export function buildProps(ctx) {
     const props = d.props || { items: [], areas: [], counts: {} };
     const P = d.signage?.crossings?.length ? { ...props, items: props.items.concat(d.signage.crossings) } : props;
     return {
-      ctx, tk: t.k, tram, P, seed: 1868 + k, seed2: 7011 + k, seed3: 4242 + k, cell: 250,
+      ctx, tk: t.k, tram, P, paintMasks: t.paintMasks, seed: 1868 + k, seed2: 7011 + k, seed3: 4242 + k, cell: 250,
       signage: d.signage, nearbyBays, nearbySigns, parkingSurfaceAt: W?.parkingSurfaceAt,
       x0, z0, x1, z1, aoi: [x0, z0, x1, z1], inBounds: (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1,
       idx: makeIndex(blds), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)

@@ -1,4 +1,5 @@
 // Shared data access, terrain lookup and geometry helpers. Owned by the core; modules import from here.
+import { rasterBits, maskLookup } from './raster-bits.js';
 import * as THREE from 'three';
 import { sliceOver } from './slice.js';
 
@@ -239,39 +240,21 @@ export function inPoly(pts, x, z) {
 // Returns (x, z) => boolean, same answers as the old canvas version (even-odd fill per polygon, alpha > 127).
 // One canvas for all of it (a new 1024 canvas per call was 4 MB each until the collector came by), and the last few answers kept: a tile asks for the same asphalt up to four times (guard rails, direction signs, road paint, props).
 // rasterMaskIter yields between bands of rows; rasterMask is the same thing in one go, and answers at once when the iterator has just done the job.
-const RM_BAND = 128, rmLast = [];
-let rmCv = null, rmG = null;
+const rmLast = [];
+// Side crossings, paint and fences use the same 2x asphalt as props.
+// Layer identity alone is insufficient when a caller crops its area.
+const tileMasks = new WeakMap();
+export function rememberTileMask(layer, x, z, size, fn) {
+  tileMasks.set(layer, { x, z, size, fn });
+}
 export function* rasterMaskIter(layers, aoi, k) {
+  if (layers.length === 1 && k === 2) {
+    const m = tileMasks.get(layers[0]);
+    if (m && aoi[0] === m.x && aoi[1] === m.z && aoi[2] === m.x + m.size && aoi[3] === m.z + m.size) return m.fn;
+  }
   for (const m of rmLast) if (m.k === k && m.aoi[0] === aoi[0] && m.aoi[1] === aoi[1] && m.aoi[2] === aoi[2] && m.aoi[3] === aoi[3] && m.layers.length === layers.length && m.layers.every((l, i) => l === layers[i])) return m.fn;
-  const [x0, z0, x1, z1] = aoi, W = Math.ceil((x1 - x0) * k), H = Math.ceil((z1 - z0) * k), TS = 1024;
-  const bits = new Uint8Array((W * H + 7) >> 3);
-  const items = [];
-  for (const polys of layers) for (const poly of polys) {
-    const r = poly[0]; let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
-    for (let i = 0; i < r.length; i += 2) { const x = (r[i] - x0) * k, z = (r[i + 1] - z0) * k; if (x < a) a = x; if (x > c) c = x; if (z < b) b = z; if (z > d) d = z; }
-    items.push([poly, a, b, c, d]);
-  }
-  yield;
-  if (!rmCv) { rmCv = document.createElement('canvas'); rmCv.width = TS; rmCv.height = RM_BAND; rmG = rmCv.getContext('2d'); }   // GPU canvas on purpose: same rasteriser (and edge pixels) as the old whole-map canvas
-  const g = rmG;
-  for (let ty = 0; ty < H; ty += RM_BAND) for (let tx = 0; tx < W; tx += TS) {
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, TS, RM_BAND); g.fillStyle = '#fff';
-    let any = false;
-    for (const [poly, a, b, c, d] of items) {
-      if (c < tx - 2 || a > tx + TS + 2 || d < ty - 2 || b > ty + RM_BAND + 2) continue;
-      g.beginPath();
-      for (const ring of poly) for (let i = 0; i < ring.length; i += 2) g[i ? 'lineTo' : 'moveTo']((ring[i] - x0) * k - tx, (ring[i + 1] - z0) * k - ty);
-      g.fill('evenodd'); any = true;
-    }
-    if (!any) continue;
-    const w = Math.min(TS, W - tx), h = Math.min(RM_BAND, H - ty), px = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer);
-    for (let j = 0; j < h; j++) for (let i = 0, o = j * w; i < w; i++) {
-      if ((px[o + i] >>> 24) > 127) { const n = (ty + j) * W + tx + i; bits[n >> 3] |= 1 << (n & 7); }
-    }
-    yield;
-  }
-  const fn = (x, z) => { const i = ((x - x0) * k) | 0, j = ((z - z0) * k) | 0; if (i < 0 || j < 0 || i >= W || j >= H) return false; const n = j * W + i; return (bits[n >> 3] >> (n & 7) & 1) === 1; };
-  rmLast.unshift({ layers, aoi: [x0, z0, x1, z1], k, fn }); if (rmLast.length > 4) rmLast.pop();
+  const fn = maskLookup(yield* rasterBits(layers, aoi, k), aoi, k);
+  rmLast.unshift({ layers, aoi: aoi.slice(), k, fn }); if (rmLast.length > 4) rmLast.pop();
   return fn;
 }
 export function rasterMask(layers, aoi, k) {

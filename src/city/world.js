@@ -21,9 +21,11 @@ import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cyp
 import * as THREE from 'three';
 import { applyBounds, tileBounds } from '../render/tile-bounds.js';
 import { compactIds } from '../render/compact.js';
-import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weld } from '../core/core.js';
+import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weld, rememberTileMask } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
+import { surfaceSupport } from '../workers/probe.js';
+import { surfaceBits, paintLookups } from './surface-task.js';
 import * as workPool from '../workers/work-pool.js';
 import { beginFade, endFade, fadeStep } from '../render/lodfade.js';
 import { PALETTE } from './terrain-task.js';
@@ -1083,39 +1085,20 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // ---------- surface masks: raised ground (sidewalks, grass: the car bumps up onto them) and hard ground (asphalt, paving, raised) ----------
   // 0.5 m cells, bit-packed, drawn band by band into one canvas: raised+green in the red channel, asphalt+paving+raised in green.
   // Anything not hard (park ground, dirt, hillside) is off-road for drivePlayer().
-  const RK = 2, RW = T * RK, BAND = 50;
-  let rcv = null, rg = null;
+  const RK = 2, RW = T * RK;
   function* buildRaised(t) {
-    const st = t.data.streets, ext = poly => { let lo = 1e9, hi = -1e9; const r0 = poly[0]; for (let i = 1; i < r0.length; i += 2) { lo = Math.min(lo, r0[i]); hi = Math.max(hi, r0[i]); } return [lo, hi]; };
-    const x0 = t.i * T, z0 = t.j * T, info = [];
-    for (const [layers, col] of [[['raised', 'median', 'green'], '#f00'], [['asphalt', 'paving', 'raised', 'median', 'verge'], '#0f0'], [['sand'], '#00f']])
-      for (const l of layers) for (const poly of st[l] || []) { const [lo, hi] = ext(poly); info.push({ poly, col, lo: (lo - z0) * RK, hi: (hi - z0) * RK }); }
-    if (!info.length) { t.raised = null; t.hard = null; t.sandb = null; buildGravel(t); return; }
-    if (!rcv) { rcv = document.createElement('canvas'); rcv.width = RW; rcv.height = BAND; rg = rcv.getContext('2d', { willReadFrequently: true }); }
-    const bitsR = new Uint8Array(RW * RW / 8), bitsH = new Uint8Array(RW * RW / 8);
-    let bitsS = null;   // e6: beach sand, the third channel (null while the tile has none)
-    if ((st.sand || []).length) bitsS = new Uint8Array(RW * RW / 8);
-    for (let band = 0; band < RW / BAND; band++) {
-      const y0 = band * BAND;
-      rg.setTransform(1, 0, 0, 1, 0, 0); rg.globalCompositeOperation = 'source-over'; rg.fillStyle = '#000'; rg.fillRect(0, 0, RW, BAND);
-      rg.globalCompositeOperation = 'lighter';
-      for (const { poly, col, lo, hi } of info) {
-        if (hi < y0 || lo > y0 + BAND) continue;
-        rg.fillStyle = col; rg.beginPath();
-        for (const ring of poly) for (let i = 0; i < ring.length; i += 2) rg[i ? 'lineTo' : 'moveTo']((ring[i] - x0) * RK, (ring[i + 1] - z0) * RK - y0);
-        rg.fill('evenodd');
-      }
-      const img = rg.getImageData(0, 0, RW, BAND).data, px = new Uint32Array(img.buffer, img.byteOffset, RW * BAND), base = band * BAND * RW;
-      for (let q = 0, n = RW * BAND; q < n; q++) {
-        if (px[q] === 0xff000000) continue; // opaque black: neither mask (little-endian RGBA)
-        const b = base + q, o = q * 4;
-        if (img[o] > 127) bitsR[b >> 3] |= 1 << (b & 7);
-        if (img[o + 1] > 127) bitsH[b >> 3] |= 1 << (b & 7);
-        if (bitsS && img[o + 2] > 127) bitsS[b >> 3] |= 1 << (b & 7);
-      }
-      yield;
+    const { asphalt, paving, raised, green, median, verge, sand } = t.data.streets;
+    const job = { st: { asphalt, paving, raised, green, median, verge, sand }, x0: t.i * T, z0: t.j * T, RK, RW };
+    let result;
+    if (workPool.usesWorkers() && !Q.has('localmasks')) {
+      yield surfaceSupport().then(support => {
+        if (support) return workPool.run('surfaces', { ...job, paint: support.paint });
+      }).then(value => { result = value; }, () => {});
     }
-    t.raised = bitsR; t.hard = bitsH; t.sandb = bitsS;
+    if (!result) result = yield* surfaceBits(job);
+    t.raised = result.raised; t.hard = result.hard; t.sandb = result.sandb;
+    t.paintMasks = result.paint ? paintLookups(job, result.paint) : null;
+    if (asphalt && t.paintMasks) rememberTileMask(asphalt, job.x0, job.z0, T, t.paintMasks.asphalt);
     buildGravel(t);
   }
   let lastR = null;
@@ -1832,7 +1815,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
     const keepFull = detachFull(t); setPart(t, 'quays', null); disposeQuayMeshes(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); t.woodTrees = null;
-    unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false; t.treesReal = false;   // (the props of the tile go with the drop event: its blobs come back)
+    unregisterPhysics(t); t.paintMasks = null; t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false; t.treesReal = false;   // (the props of the tile go with the drop event: its blobs come back)
     if (t.lod === 2 || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
       if (yield* ensureData(t)) {
         if (!t.parts.bldLow) { t.stage = 'downgrade:buildings'; yield* place(t, 'bldLow', yield* lowBuildings(t)); }
@@ -1852,7 +1835,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const l of CENTRO_LANDMARKS) if (t.parts['lm:' + l.name]) lmPending.add(l);   // built again when the tile comes back
     onTileDrop(t.k); unregisterStructs(t.k); unregisterQuays(t.k); dropFences(t.k); emit('drop', t);
     for (const n of Object.keys(t.parts)) setPart(t, n, null);
-    unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null;
+    unregisterPhysics(t); t.paintMasks = null; t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null;
     stash(t);
     t.treesReal = false; t.dead = true; t.nearS = null; t.nearStep = 0; t.benched = false; t.lod = 0; t.hasFull = false; t.nb = null; t.masked = false; maskKick();
     tiles.delete(t.k);

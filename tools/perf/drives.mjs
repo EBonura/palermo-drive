@@ -42,6 +42,7 @@ export const PAGE_DRIVER = () => {
 export const measureFrames = async (seconds, sections = false) => {
   const g = window.game, r = g.renderer, render = r.render, frames = [];
   let began, raf, costs;
+  const reads = sections ? {} : undefined;
   const links = sections && new URLSearchParams(location.search).has('shadertrace') ? [] : undefined;
   const uploads = sections && new URLSearchParams(location.search).has('uploads');
   const textures = uploads ? [] : undefined;
@@ -56,6 +57,13 @@ export const measureFrames = async (seconds, sections = false) => {
         try { return fn.apply(this, args); }
         finally {
           const ms = performance.now() - t;
+          if (label === 'pixelRead') {
+            const key = args[2] + 'x' + args[3];
+            const row = reads[key] ||= { count: 0, total: 0, max: 0 };
+            row.count++;
+            row.total += ms;
+            row.max = Math.max(ms, row.max);
+          }
           if (costs && ms) costs[label] = (costs[label] || 0) + ms;
         }
       };
@@ -194,7 +202,7 @@ export const measureFrames = async (seconds, sections = false) => {
     // Compact rows keep long drives within WebKit's message limit.
     textures, transfers: uploads ? frames.map(f => [f.render, f.costs?.newBytes || 0, f.costs?.changed || 0, f.costs?.buffers || 0, f.costs?.uploadMs || 0, f.costs?.textureMs || 0, f.costs?.prepare || 0, f.costs?.shadow || 0, f.x, f.z]) : undefined,
     refresh: { initial: initialRefresh, final: g.perf.stats().refreshMs, skipped }, ticks,
-    links, late,
+    reads, links, late,
     busy: sections ? frames.filter(f => f.start - f.began >= 8 || f.render >= 10 || f.gap > 25) : undefined,
     worst: gaps.slice(-8).reverse().map(f => ({ ...f, previous: frames[frames.indexOf(f) - 1] })) };
 };
