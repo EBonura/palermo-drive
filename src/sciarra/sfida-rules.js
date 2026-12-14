@@ -46,6 +46,7 @@ export const MOVES = {
   rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 2, heal: 12, gain: 0, target: 'self', kind: 'breath' },
   quasiatta: { it: 'Quasiatta', en: 'Sock throw', style: 'testa', cost: 2, dmg: 4, push: 2, target: 'all', kind: 'throw', line: ['Mi liavu a scaippa e ti tiru a quasiatta!', 'Off comes my shoe, here comes my sock!'] },   // the owner's, 8 Dec 2026: the stink reaches every foe standing (4 each, was 6 on one: an all-foes move does less per foe) and leaves their next hit softer
   unghiu: { it: 'Unghiu rû piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 26.5, target: 'one', kind: 'kick', line: ['Taggha faccia cu l’unghiu rû piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
+  tubbiciantu: { it: 'Tubb’i ciantu', en: 'Tubb’i ciantu', style: 'manu', cost: 4, dmg: 10.5, push: 4, target: 'all', kind: 'tube' },
   pignatello: { it: 'Pignatieiddu', en: 'Hammer fist', style: 'manu', cost: 3, dmg: 21.5, push: 12, target: 'one', kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
   finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, target: 'one', kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
   // the foes' own. Boccia (the owner, 7 Dec 2026): with two or more of them up, every third move of each is everyone piling in to slap you
@@ -79,7 +80,7 @@ TYPES.rivale = {
 };
 export const PLAYER = { style: 'cori', pac: 40, atb: 5, moves: ['buaffa', 'timpulata', 'taliata', 'sfuttuta'] };
 // every move the player can equip (four at a time)
-export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu', 'pignatello'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
+export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu', 'pignatello', 'tubbiciantu'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
 
 // blessed: the Santuzza's miracle is on (src/jobs/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
@@ -135,7 +136,7 @@ export const HIT = 2;
 const DUEL_HIT = {
   buaffa: 8, arriviessa: 17, timpulata: 15, scuppuluni: 5, timpesta: 10,
   taliata: 4, abbanniata: 13, sfuttuta: 15, quasiatta: 12, finta: 14,
-  unghiu: 26, pignatello: 20,
+  unghiu: 26, pignatello: 20, tubbiciantu: 31,
 };
 export function damage(moveId, atk, def) {
   const mv = MOVES[moveId], pvp = !!def.remote;

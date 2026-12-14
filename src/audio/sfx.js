@@ -107,6 +107,13 @@ const CUES = {
   'sf-back':  ['world', 0.06, (o, t, k) => { hiss(o, t, 0.05, 0.3 * k, 'highpass', 3500, 0.7); sample(o, t + 0.004, 'slap', 0.5 * k, 1.28 + Math.random() * 0.08); tone(o, t, 420, 0.08, 0.14 * k, 'triangle', 190, 0.002); }],   // the backhand: a dry, high crack
   'sf-big':   ['world', 0.1, (o, t, k) => { tone(o, t, 95, 0.5, 0.5 * k, 'sine', 30, 0.003); hiss(o, t, 0.28, 0.3 * k, 'lowpass', 2200, 0.7, 300); sample(o, t + 0.004, 'slap', 0.6 * k, 0.62); sample(o, t + 0.03, 'slap', 0.25 * k, 0.5); }],   // the Timpulata: a slow, heavy clap with a tail
   'sf-flick': ['world', 0.05, (o, t, k) => { tone(o, t, 820, 0.07, 0.3 * k, 'triangle', 480, 0.002); tone(o, t + 0.004, 1650, 0.03, 0.12 * k, 'square', 1200, 0.001); hiss(o, t, 0.02, 0.2 * k, 'highpass', 5000); }],   // the Scuppuluni: a hollow knock on the head
+  'sf-tube': ['world', 0.025, (o, t, k) => {
+    const r = 0.94 + Math.random() * 0.12;
+    hiss(o, t, 0.038, 0.55 * k, 'bandpass', 1650, 1.8, 640, 0.001);
+    tone(o, t, 224 * r, 0.24, 0.57 * k, 'sine', 157 * r, 0.002);
+    tone(o, t, 493 * r, 0.14, 0.34 * k, 'sine', 422 * r, 0.001);
+    tone(o, t + 0.009, 858 * r, 0.08, 0.15 * k, 'sine', 740 * r, 0.002);
+  }],
   'sf-bonk':  ['world', 0.1, (o, t, k) => { sample(o, t, any('bonk1', 'bonk2'), 0.6 * k, 0.8); tone(o, t, 130, 0.3, 0.4 * k, 'sine', 55, 0.003); tone(o, t + 0.05, 300, 0.4, 0.14 * k, 'triangle', 620, 0.01); }],   // the Pignatieddu: a comic bonk, then the head rings
   'sf-twinkle': ['world', 0.3, (o, t, k) => { for (let i = 0; i < 6; i++) tone(o, t + i * 0.09, [2093, 2637, 2349, 3136, 2637, 3520][i], 0.16, 0.07 * k, 'sine'); }],   // seeing stars
   'sf-windup': ['world', 0.15, (o, t, k) => { hiss(o, t, 0.3, 0.16 * k, 'bandpass', 300, 1.6, 2400, 0.22); tone(o, t, 140, 0.3, 0.12 * k, 'triangle', 420, 0.2); }],   // the arm goes back: air and a rising note

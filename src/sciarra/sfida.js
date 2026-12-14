@@ -6,6 +6,7 @@
 // While one is open the player stands on their mark (main.js skips walkPhysics), the camera is ours, the street HUD steps aside (html.pd-sfida), and the opponent and the crowd are
 // scripted people of the street (pedestrians.spawnScripted). The ring's dressing (crates, chairs, poles, string lights) is a handful of instanced boxes made here and thrown away after.
 // ATB (the owner, 6 Dec 2026): both time bars fill all the time; a full bar is one action. They always wait: the clock stops while the player chooses (no switch, the owner 6 Dec 2026).
+import { makeTubo } from './tubo.js';
 import * as THREE from 'three';
 import { createSlap, handArt } from './slap.js';
 import { createCoop } from './coop.js';
@@ -1119,7 +1120,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S && S.fov0 != null && camera.fov !== S.fov0) { camera.fov = S.fov0; camera.updateProjectionMatrix(); }   // the lens as it was (update() widens it on tall screens)
     if (!S) return;
     if (S.pvp && !S.duel.over) pvpSend([PVP.KO, 2]);   // I left in the middle: they win
-    closeInfo(); const s = S; S = null; timers.length = 0; tweens.length = 0;
+    stopTube(); closeInfo(); const s = S; S = null; timers.length = 0; tweens.length = 0;
     s.pvp?.onEnd?.();
     if (s.rival) { s.rival.dispose(); for (const f of s.foes) { if (f.c) f.c.size = 1; const o = downed.find(e => e.id === f.id); if (o) o.t = 1e9; } }   // their picture goes with the ring (they are a player again, drawn by src/online/remotes.js): nobody stays lying there
     for (const v of s.held || []) traffic?.pin(v, 0);   // the road opens again
@@ -1265,7 +1266,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     { const t = (ev.self ? '' : svg(mv.style) + ' ') + esc(nm(mv)); dom('sf-call ' + (mine ? 'you' : 'them'), `<i>${t}</i><i>${t}</i><i>${t}</i><b>${t}</b>`, 1.1); }
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
-    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); if (ev.move === 'timpesta') return playStorm(ev); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick, bonk: playBonk }[mv.kind] || playShout)(ev); };
+    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); if (ev.move === 'timpesta') return playStorm(ev); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick, tube: playTube, bonk: playBonk }[mv.kind] || playShout)(ev); };
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
     if (mine) return later(0.2, () => { if (!S) return; if (S.pvp) pvpHit(ev); go(); });   // no charge to tap: the hit goes as it is
     // their hit: the warning over their head, then it lands. Nobody blocks by hand (the owner, 11 Dec 2026: "remove the tap to para, it's also very confusing"): the Parata stat takes its share off (guard)
@@ -1289,8 +1290,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     setShot('idle'); paintPanel();
   }
   // one hit lands on def ('you' or a foe)
-  const LAND = { slap: 'sf-hit', trick: 'sf-tumble', shout: 'sf-vhit', horn: 'sf-vhit', stare: 'sf-shiver', throw: 'sf-sock', kick: 'sf-slice', bonk: 'sf-bonk' };   // what a hit of each kind sounds like where it lands
-  const WORD = { slap: 'PAF!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: '', arriviessa: 'SCIAF!', scuppuluni: 'TÀ!', timpulata: 'SBAM!', timpuluni: 'SBAM!', sfuttuta: 'AH! AH! AH!', abbanniata: 'AAAAH!' };
+  const LAND = { slap: 'sf-hit', trick: 'sf-tumble', shout: 'sf-vhit', horn: 'sf-vhit', stare: 'sf-shiver', throw: 'sf-sock', kick: 'sf-slice', tube: 'sf-tube', bonk: 'sf-bonk' };   // what a hit of each kind sounds like where it lands
+  const WORD = { slap: 'PAF!', tube: 'PÒNK!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: '', arriviessa: 'SCIAF!', scuppuluni: 'TÀ!', timpulata: 'SBAM!', timpuluni: 'SBAM!', sfuttuta: 'AH! AH! AH!', abbanniata: 'AAAAH!' };
   function impact(def, k, ev, last, x = {}) {
     if (!S) return;
     if (isYou(def) && S.tele) { S.tele.el.int.hidden = true; S.tele = null; }   // the balloon goes when the hit lands
@@ -1568,6 +1569,56 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the Pignatello (the owner's move, 9 Dec 2026): the puncher steps in, raises a closed fist high and brings it straight down on the top of the head; the target ducks under it,
   // sees stars and, like the stare, his next hit is softer (push)
   const front = (def, atk) => { const q = chest(def), p = chest(atk), l = Math.hypot(p.x - q.x, p.z - q.z) || 1; return { x: q.x + (p.x - q.x) / l * 0.35, y: q.y, z: q.z + (p.z - q.z) / l * 0.35 }; };   // just in front of the head, on the puncher's side, so the head does not hide the fist
+  let tube, tubeFrame, spinner;
+  function stopTube() {
+    if (!spinner) return;
+    spinner.spin = 0;
+    scene.remove(tube.prop);
+    spinner = tubeFrame = null;
+  }
+  function playTube(ev) {
+    const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you';
+    const a = chest(atk), b = chest(def), yaw = Math.atan2(b.x - a.x, b.z - a.z);
+    // Start with the open bell visible from the side camera.
+    const dir = Math.cos(yaw) * S.nx - Math.sin(yaw) * S.nz > 0 ? -1 : 1;
+    const start = S.clock, contacts = [{ angle: 0 }];
+    let length = gap(atk, def);
+    for (const hit of ev.splash || []) {
+      const f = S.foes.find(g => g.k === hit.i);
+      if (!f) continue;
+      const p = chest(f), delta = Math.atan2(p.x - a.x, p.z - a.z) - yaw;
+      contacts.push({ angle: dir * Math.atan2(Math.sin(delta), Math.cos(delta)), hit });
+      length = Math.max(length, gap(atk, f));
+    }
+    contacts.sort((x, y) => x.angle - y.angle);
+    tube ??= makeTubo();
+    const { prop } = tube;
+    scene.add(prop);
+    spinner = animOf(atk);
+    setShot('idle');
+    play('sf-power', 0.55);
+    later(0.38, () => play('swish', 1));
+    tubeFrame = () => {
+      const t = S.clock - start, p = chest(atk);
+      const reveal = clamp01(t / 0.26), turn = sm(clamp01((t - 0.32) / 1.14));
+      const scale = sm(reveal) + 0.13 * Math.sin(Math.PI * reveal) - sm(clamp01((t - 1.46) / 0.18));
+      const angle = turn * Math.PI * 2 - 1.17;
+      spinner.spin = dir * turn * Math.PI * 2;
+      prop.position.set(p.x, p.y, p.z);
+      prop.rotation.set(-0.035 * (1 - sm(clamp01(t / 0.53))), yaw + dir * angle, 0, 'YXZ');
+      prop.scale.setScalar(scale);
+      tube.extend(length);
+      // Cross every angle even on a slow frame. Damage was resolved once by act().
+      while (contacts.length && angle >= contacts[0].angle) {
+        const { hit } = contacts.shift();
+        if (!hit) impact(def, 0, ev, true, { loud: true });
+        else { splash({ splash: [hit] }); play('sf-tube', 0.8); }
+      }
+      if (t >= 1.64) { stopTube(); done(ev); }
+    };
+    tubeFrame();
+  }
+
   function playBonk(ev) {
     const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk), od = animOf(def), A = art(), dist = gap(atk, def) - REACH;
     play('sf-dash', 0.7); o.run = 1; tw(o, 'f', dist, 0.24, k => k * (2 - k));
@@ -1675,7 +1726,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         const r = S.duel.foes[f.k], n = f.shown - r.pac;
         if (n <= 0) continue;
         const p = chest(f);
-        pop(p.x, p.y + 0.55, p.z, '−' + n, name, 'mine'); burst(p, false); plateHit(f); play('sf-hit', 0.85);
+        pop(p.x, p.y + 0.55, p.z, '−' + n, name, 'mine'); burst(p, false); plateHit(f); play(move === 'tubbiciantu' ? 'sf-tube' : 'sf-hit', 0.85);
         if (!S.coop.guest) pubBlow(f, { move });
         if (r.down && !f.done && (!S.duel.over || f !== foe)) knockDown(f, false);
         f.shown = r.pac;
@@ -1856,7 +1907,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function pvpVoid(why) {
     if (!S?.pvp || S.duel.over) return false;
     console.warn('[sciarra] fight void:', why);
-    pvpSend([PVP.KO, 2]); S.duel.over = 'void'; S.queue.length = 0; timers.length = 0; tweens.length = 0; S.cur = null; S.tele = null; setShot('end');
+    stopTube(); pvpSend([PVP.KO, 2]); S.duel.over = 'void'; S.queue.length = 0; timers.length = 0; tweens.length = 0; S.cur = null; S.tele = null; setShot('end');
     S.phase = 'end'; root.classList.remove('sf-fight'); paintPanel(); paintAtb(); for (const f of S.foes) f.el.int.hidden = true;
     const el = document.createElement('div'); el.className = 'sf-end';   // DRAFT lines (Cademia Siciliana check)
     el.innerHTML = `<h2>${esc(T('Sciarra annullata', 'Fight void'))}</h2>
@@ -2124,6 +2175,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (let i = 0; i < timers.length; i++) { const k = timers[i]; k.t -= sdt; if (k.t <= 0) { timers.splice(i--, 1); k.fn(); if (!S) return; } }
     for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += sdt; const k = clamp01(w.t / w.d); if (w.k !== 'lift') w.o[w.k] = w.a + (w.b - w.a) * w.e(k); if (k >= 1) tweens.splice(i, 1); }
     for (const o of [S.youA, ...S.foes.map(f => f.a)]) if (o.hopD > 0) { o.hopT += sdt; const k = clamp01(o.hopT / o.hopD); o.lift = o.hopH * 4 * k * (1 - k); if (k >= 1) { o.hopD = 0; o.lift = 0; } }
+    tubeFrame?.();
     // the ATB clock
     if (S.phase === 'fight') {
       // THE SIMPLE FIGHT (src/sciarra/sfida-rules.js): every bar fills by itself, gives one breath when full and starts again; the clock never stops

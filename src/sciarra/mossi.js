@@ -24,12 +24,13 @@ export const DESC = {
   clacsonata: ['U clacson rû tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
   quasiatta: ['Mi liavu a scaippa e ti tiru a quasiatta: u fetu arriva a tutti, e a so prossima botta è cchiù moḍḍa.', 'Shoe off, sock thrown: the stink reaches every foe and makes their next hit softer.'],
   unghiu: ['Taggha faccia cu l’unghiu rû piari: un caucio ri piari nudu, fuaitti.', 'A barefoot high kick across the face: one big hit.'],
+  tubbiciantu: ['Di unni u nisciu? Un giru e PÒNK! Tutti si pìgghianu a botta e a prossima so è cchiù moḍḍa.', 'Where was he keeping that?! One spin hits everyone and weakens their next hit.'],
   pignatello: ['U pugnu chiusu ri ncapu â testa: viri i stiḍḍi e a so prossima botta è cchiù moḍḍa.', 'A closed fist down on the head: he sees stars and his next hit is softer.'],
   rifiatu: ['+12 panza. In PvP una volta per sfida.', '+12 patience. Once per PvP duel.'],
 };
 // how a move is unlocked (none: from the start). The only unlocks are moves, bought here with euros (the owner, 7 Dec 2026); s: the card's tag
 export const UNLOCK = {
-  timpesta: { eur: 60 }, abbanniata: { eur: 60 }, rifiatu: { eur: 40 }, quasiatta: { eur: 40 }, unghiu: { eur: 50 }, pignatello: { eur: 40 },
+  timpesta: { eur: 60 }, abbanniata: { eur: 60 }, rifiatu: { eur: 40 }, quasiatta: { eur: 40 }, unghiu: { eur: 50 }, pignatello: { eur: 40 }, tubbiciantu: { eur: 100 },
 };
 const BOUGHT = 'pd.sfida.bought';
 export const bought = () => { const b = get(BOUGHT, []); return Array.isArray(b) ? b : []; };
