@@ -1565,21 +1565,48 @@ export function createPedestrians(env) {
   //   setSize(id, k)                         scale the sprite (1 = as the crowd)
   //   info(id) -> { x, y, z, state }         state: 'stand' | 'walk' | 'seat'
   //   remove(id); near(x, z, r) -> crowd members within r; onKnock(fn(x, z, variant)) when the lapa sends a crowd member flying
-  // Each draw reads a contiguous prefix. The seated occupants added by
-  // traffic extend the scripted prefix and share its attributes with the
-  // standing shadows. Mark the entire live prefix even after a skipped draw.
+  function uploadPrefix(attr, count) {
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0, count * attr.itemSize);
+    attr.needsUpdate = true;
+  }
   function uploadPeople(pos, a, b, count) {
     if (!count) return;
-    pos.clearUpdateRanges(); a.clearUpdateRanges(); b.clearUpdateRanges();
-    pos.addUpdateRange(0, count * pos.itemSize);
-    a.addUpdateRange(0, count * a.itemSize);
-    b.addUpdateRange(0, count * b.itemSize);
-    pos.needsUpdate = a.needsUpdate = b.needsUpdate = true;
+    uploadPrefix(pos, count); uploadPrefix(a, count); uploadPrefix(b, count);
+  }
+
+  // Scripted crowds move on every frame, but their poses and lighting
+  // often stay put for a beat. Track those two attributes as exact words.
+  // Passengers append a separate tail after the standing people and seats.
+  function changedRows(attr) {
+    const words = new Uint32Array(attr.array.buffer), queued = new Uint32Array(words.length);
+    return (first, end) => {
+      let lo = first * 4, hi = end * 4;
+      while (lo < hi && words[lo] === queued[lo]) lo++;
+      if (lo === hi) return;
+      while (words[hi - 1] === queued[hi - 1]) hi--;
+      lo &= ~3; hi = (hi + 3) & ~3;
+      queued.set(words.subarray(lo, hi), lo);
+      // A skipped draw leaves the range outstanding until Three consumes it.
+      const pending = attr.updateRanges[0];
+      if (pending) {
+        hi = Math.max(hi, pending.start + pending.count);
+        pending.start = Math.min(lo, pending.start);
+        pending.count = hi - pending.start;
+      } else attr.addUpdateRange(lo, hi - lo);
+      attr.needsUpdate = true;
+    };
   }
   const SC = 96, RC = 96, DNC = 360, OC = 64;   // (and 64 at the end for the people in the traffic's cars, see occupant)   // 96 places for the missions and the groups, 96 more for the people riding the monopattini and the vespas of the traffic (spawnRider), who are in nobody's way, and 360 for the folk dancers and their onlookers and the crowd of the dancehall of Piazza Magione (spawnDancer)
   const sPos = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 3), 3).setUsage(THREE.DynamicDrawUsage);
   const sA = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
   const sB = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const posesChanged = changedRows(sA), lightingChanged = changedRows(sB);
+  function uploadScripted(first, end) {
+    uploadPrefix(sPos, end);
+    posesChanged(first, end);
+    lightingChanged(first, end);
+  }
   const mkGeoS = () => {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(quadPos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(quadUv, 2));
@@ -1653,7 +1680,7 @@ export function createPedestrians(env) {
   }
   function occupantsEnd() {
     const n = sK + occN, g = sSprites.geometry;
-    if (occN) uploadPeople(sPos, sA, sB, n);
+    if (occN) uploadScripted(sK, n);
     if (g.instanceCount !== n) g.instanceCount = n;
     sShow(n > 0, sOnB);
   }
@@ -1894,7 +1921,11 @@ export function createPedestrians(env) {
       let y = (seatedNow ? c.hipY - (leg - 1) * PX * c.size : (c.att ? c.hipY : c.y)) + c.lift;
       if (c.bounce && !c.att) y += Math.abs(Math.sin(scriptClock * 6 + c.id)) * 0.16;
       sp[i * 3] = c.x; sp[i * 3 + 1] = y; sp[i * 3 + 2] = c.z;
-      const wx = Math.sin(c.th), wz = Math.cos(c.th), tx = dxc / dist, tz = dzc / dist;
+      // Most dancers keep their heading while their position and pose change.
+      if (c.faceAngle !== c.th) {
+        c.faceAngle = c.th; c.faceX = Math.sin(c.th); c.faceZ = Math.cos(c.th);
+      }
+      const wx = c.faceX, wz = c.faceZ, tx = dxc / dist, tz = dzc / dist;
       const s = wx * tx + wz * tz, cc = wx * tz - wz * tx;
       const dir = c.dir = sideOf(s, cc, c.dir ?? -1);
       let pose = 0;
@@ -1907,7 +1938,7 @@ export function createPedestrians(env) {
       lodPick(c.v, dir, pose, dist, c.size, c.nr); c.nr = lodNear; sa[i * 4] = lodX; sa[i * 4 + 1] = lodY; sa[i * 4 + 2] = c.size; sa[i * 4 + 3] = c.roll;
       sb[i * 4] = 1; sb[i * 4 + 1] = 0.8 * (1 - nightK); sb[i * 4 + 2] = 1; sb[i * 4 + 3] = seatedNow ? (GROUND + leg - 1.3) / CELL_H : 0;
     }
-    uploadPeople(sPos, sA, sB, k);
+    if (k) uploadScripted(0, k);
     sK = k; sSprites.geometry.instanceCount = k; sShadows.geometry.instanceCount = standing; sShow(k > 0, standing > 0);
   }
 

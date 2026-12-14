@@ -6,7 +6,9 @@ export const SCENES = {
   politeama: { name: 'Piazza Politeama facing the theatre', at: [-458, -1014, 2.04] },
   barbera: { name: 'Stadio Renzo Barbera, on the pitch', at: [-1666, -4097, Math.PI] },
   giardino: { name: 'Giardino Inglese, standing', at: [-830, -1830, 0] },
-  magione: { name: 'Magione', at: [590, 156, 1] },
+  magione: { name: 'Magione, outside the crowd spawn radius', at: [590, 156, 1] },
+  // Look across the lawn towards the stage. Use time 23 and dancehall=on for the full crowd.
+  magioneCrowd: { name: 'Magione, facing the stage', at: [788, 172, -2.513274] },
   qc: { name: 'Quattro Canti, standing', at: [17.5, 0, 0] },
   guadagna: { name: 'Via Guadagna, standing', at: [500, 1540, -2.31] },
   belmonte: { name: 'Belmonte Mezzagno, Corso Aldo Moro, standing', at: [2618, 7431, 0] },
@@ -42,6 +44,7 @@ export const PAGE_DRIVER = () => {
 // Sent directly into the game page by Chrome or WebKit. No GPU sync or tracing.
 export const measureFrames = async (seconds, sections = false) => {
   const g = window.game, r = g.renderer, render = r.render, frames = [];
+  const concert = window.__dancehall?.state();
   let began, raf, costs;
   const reads = sections ? {} : undefined;
   const links = sections && new URLSearchParams(location.search).has('shadertrace') ? [] : undefined;
@@ -238,6 +241,7 @@ export const measureFrames = async (seconds, sections = false) => {
     buffers, textures, transfers: uploads ? frames.map(f => [f.render, f.costs?.newBytes || 0, f.costs?.changed || 0, f.costs?.buffers || 0, f.costs?.uploadMs || 0, f.costs?.textureMs || 0, f.costs?.prepare || 0, f.costs?.shadow || 0, f.x, f.z]) : undefined,
     refresh: { initial: initialRefresh, final: g.perf.stats().refreshMs, skipped }, ticks,
     reads, links, glLinks, late,
+    concert: concert && { start: concert, end: window.__dancehall.state() },
     busy: sections ? frames.filter(f => f.start - f.began >= 8 || f.render >= 10 || f.gap > 25) : undefined,
     worst: gaps.slice(-8).reverse().map(f => ({ ...f, previous: frames[frames.indexOf(f) - 1] })) };
 };
