@@ -1,3 +1,5 @@
+import { DETAIL_ON } from '../render/detail-tex.js';
+import { finishFurniture } from './furniture.js';
 import { streetFinish } from '../vehicles/street-finish.js';
 import { distanceMesh, vehicleLOD, budgets } from '../vehicles/detail.js';
 // Street props and vegetation for the whole city: real OSM street furniture (tile.data.props, baked by tools/tiles.py) plus procedural fill
@@ -1143,6 +1145,8 @@ const MATS = {
   for (let i = 0; i < 6; i++) { const x0 = -1.5 + i * 0.5, x1 = x0 + 0.5; ks.face(WHITE, [[x0, 2.25, 1.2], [x1, 2.25, 1.2], [x1, 1.95, 1.9], [x0, 1.95, 1.9]], i % 2 ? 0.45 : 1); }
   def('kiosk', ks, { tint: true, dbl: true });
 }
+
+if (DETAIL_ON) finishFurniture(MODELS);
 
 // which recording a metal thing makes when the lapa hits it (src/audio/sfx.js: one for each kind of metal). A metal thing not listed here sounds like a sign, the lightest and most general of the four.
 const METAL = {
@@ -4458,7 +4462,7 @@ function* instantiate(res, parent, BUD) {
     const per = (M.geo.index || M.geo.attributes.position).count / 3;
     for (const [ckey, e] of cells.entries()) {
       const n = e.m.length / 5;
-      const im = new THREE.InstancedMesh(M.geo, MATS[M.mat], n); im.name = 'prop_' + name; im.matrixAutoUpdate = false;   // [perf pass] a cell never moves (its instances do, through the instance matrices); a frozen matrix is not composed and multiplied every frame
+      const im = new THREE.InstancedMesh(M.geo, M.finish || MATS[M.mat], n); im.name = 'prop_' + name; im.matrixAutoUpdate = false;   // [perf pass] a cell never moves (its instances do, through the instance matrices); a frozen matrix is not composed and multiplied every frame
       for (let i = 0; i < n; i++) {
         q4.setFromAxisAngle(up, e.m[i * 5 + 3]);
         if (TREE_LIKE.has(name)) { const k = e.m[i * 5 + 4], px = e.m[i * 5], pz = e.m[i * 5 + 2]; s3.set(k * (0.86 + 0.28 * hash3(px, pz, 1.7)), k * (0.82 + 0.36 * hash3(px, pz, 5.9)), k * (0.86 + 0.28 * hash3(px, pz, 3.3))); }   // no two trees of one species are one shape: wider or narrower, taller or squatter
@@ -4543,9 +4547,9 @@ const MARKET_OR_POOR = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraff
 // Compilation alone doesn't upload textures. Upload one ready atlas per
 // covered frame without waiting for the network or painting any posters.
 export function warmStreetProps(prepareOne, renderer) {
-  for (const name of ['billboard', 'ficus', 'palm_fan_a', 'awning', 'spr', 'signal']) {
+  for (const name of ['billboard', 'ficus', 'palm_fan_a', 'bench', 'awning', 'spr', 'signal']) {
     const model = MODELS[name];
-    const mesh = new THREE.InstancedMesh(model.geo, MATS[model.mat], 1);
+    const mesh = new THREE.InstancedMesh(model.geo, model.finish || MATS[model.mat], 1);
     if (model.mat === 'tree') markTree(mesh);
     mesh.setColorAt(0, name === 'billboard' ? posterCol(0) : WHITE_IC);
     mesh.castShadow = name !== 'spr';
