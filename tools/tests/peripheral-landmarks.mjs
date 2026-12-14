@@ -30,7 +30,7 @@ try {
     const { CITY_LANDMARKS, buildLater, finishNext, slice } = models;
     const stats = [];
     for (const l of CITY_LANDMARKS) {
-      if (!(l.name in limits) && !l.name.includes(' shore ')) continue;
+      if (!l.school && !(l.name in limits) && !l.name.includes(' shore ')) continue;
       const ctx = { skip: new Set() }, job = l.buildSteps?.(ctx);
       let group;
       for (;;) {
@@ -40,7 +40,7 @@ try {
       }
       do { slice.t0 = performance.now(); } while (finishNext());
       const maps = new Set();
-      let tris = 0, bytes = 0, meshes = 0, pixels = 0, rocks = 0;
+      let tris = 0, bytes = 0, meshes = 0, pixels = 0, rocks = 0, plaster = 0, front = 0, doors = 0;
       group?.traverse(m => {
         if (!m.isMesh) return;
         const g = m.geometry, { position, normal, color, uv } = g.attributes, map = m.material.map;
@@ -48,6 +48,12 @@ try {
         if (map && !maps.has(map)) { pixels += map.image.width * map.image.height; maps.add(map); }
         tris += (g.index?.count ?? position.count) / 3;
         bytes += Object.values(g.attributes).reduce((sum, a) => sum + a.array.byteLength, 0) + (g.index?.array.byteLength || 0);
+        if (l.school) {
+          if (m.name.includes(':schPlaster')) plaster += (g.index?.count ?? position.count) / 3;
+          if (m.name.includes(':schDoor')) doors += (g.index?.count ?? position.count) / 3;
+          if (m.name.includes(':schAmbFront')) front += (g.index?.count ?? position.count) / 3;
+          if (!position.array.every(Number.isFinite) || !uv.array.every(Number.isFinite)) throw Error('Invalid geometry at ' + l.name);
+        }
         if (m.name.includes(':bcScoglio')) {
           rocks++;
           if (!normal.normalized || !(normal.array instanceof Int8Array) || !color.normalized || !(color.array instanceof Uint8Array))
@@ -61,7 +67,12 @@ try {
         }
         g.dispose();
       });
-      if (rocks || l.name in limits) stats.push({ name: l.name, tris, bytes, meshes, pixels, rocks });
+      if (l.school) {
+        if (plaster !== 8 * l.walls.length) throw Error('Visible and collision wall counts differ at ' + l.name);
+        if (l.school.ps && front !== 4) throw Error('Missing ambulance grille or windshield at ' + l.name);
+        if (l.school.wall && !doors) throw Error('Missing school entrance at ' + l.name);
+      }
+      if (l.school || rocks || l.name in limits) stats.push({ name: l.name, tris, bytes, meshes, pixels, rocks, campus: !!l.school });
     }
     return stats;
   }, caps);
@@ -70,10 +81,14 @@ try {
     for (const [i, k] of ['tris', 'bytes', 'meshes', 'pixels'].entries())
       assert(row?.[k] > 0 && row[k] <= cap[i], name + ' ' + k + ' ' + row?.[k]);
   }
+  const campuses = rows.filter(r => r.campus);
+  assert.equal(campuses.length, 228);
+  for (const [k, cap] of [['tris', 320000], ['bytes', 29500000], ['meshes', 2094]])
+    assert(campuses.reduce((sum, r) => sum + r[k], 0) <= cap, 'Campus budget for ' + k);
   const coast = rows.filter(r => r.rocks);
   assert.equal(coast.length, 31);
   assert.equal(coast.reduce((sum, r) => sum + r.tris, 0), 437855);
   const bytes = coast.reduce((sum, r) => sum + r.bytes, 0);
   assert(bytes < 38000000);
-  console.log('Checked four landmarks and', coast.length, 'shore meshes using', bytes, 'shore geometry bytes.');
+  console.log('Checked 228 campuses, four landmarks and', coast.length, 'shore meshes using', bytes, 'shore geometry bytes.');
 } finally { await browser.close(); }
