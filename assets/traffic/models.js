@@ -899,8 +899,8 @@ export function buildModels() {
 }
 
 // The four cars that also stand parked along the kerbs (src/props/props.js: hundreds of them), a fifth lighter in triangles (wheel hubs), and the two Apes that wait in the piazze of the centre.
-export function buildParkedModels() {
-  LITE_WHEELS = true;
+export function buildParkedModels(lite = true) {
+  LITE_WHEELS = lite;
   try { const g = b => b.geometry ? b.geometry() : b; return { panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), van: g(van()), ape: g(apePick('')), apetaxi: g(apeCalessino()) }; } finally { LITE_WHEELS = false; }
 }
 

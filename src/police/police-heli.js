@@ -125,8 +125,7 @@ export function createHeli({ scene, camera, car, T, los, groundY, peds }) {
     _e.set(clamp(fwd / VMAX, -1, 1) * 0.28, h.hd, clamp(-side / VMAX, -1, 1) * 0.35);
     _q.setFromEuler(_e);
     if (camera) {
-      const eye = camera.position;
-      const next = vehicleTier(tier,span,(h.x-eye.x)**2+(h.y-eye.y)**2+(h.z-eye.z)**2,camera);
+      const next = vehicleTier(tier,span,h.x,h.y,h.z,camera);
       if (tier !== next) body.geometry = distanceMesh(high,budgets[tier = next]);
     }
     body.matrix.compose(_p.set(h.x, h.y, h.z), _q, _s.set(1, 1, 1));

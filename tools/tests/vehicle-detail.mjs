@@ -25,7 +25,7 @@ root.add(body);
 root.track(body);
 const { budgets } = await import('../../src/vehicles/detail.js');
 camera.fov = 90;
-for (const [distance, zoom, tier] of [[1.8,1,0],[3,1,1],[5,1,2],[10,1,2],[11,1,3],[9,1,3],[8,1,2],[23,1,4],[50,1,5],[10,4,1],[1.8,1,0]]) {
+for (const [distance, zoom, tier] of [[1.8,1,0],[3,1,0],[5,1,1],[10,1,2],[15,1,3],[12,1,3],[11,1,2],[32,1,4],[60,1,5],[16,4,1],[1.8,1,0]]) {
   camera.position.z = distance;
   camera.zoom = zoom;
   camera.updateProjectionMatrix();

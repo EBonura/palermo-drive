@@ -186,8 +186,7 @@ export function createCanotti({ scene, camera, car, sea, T, slotTarget, los, ped
       const heave = 0.05 * Math.sin(t * 1.9) + 0.025 * Math.sin(t * 3.1 + 1.3), pitch = 0.035 * Math.sin(t * 1.4 + 0.7) - 0.06 * sp, roll = 0.045 * Math.sin(t * 1.15 + 2.0) - b.yaw * 0.05 * sp;
       const y = b.y = SEA_Y + 0.02 + heave;
       _m.compose(_p.set(b.x, y, b.z), _q.setFromEuler(_e.set(pitch, b.h, roll)), _s.set(1, 1, 1));
-      const eye = camera?.position || car;
-      b.tier = vehicleTier(b.tier,span,(b.x-eye.x)**2+(b.z-eye.z)**2+(y-eye.y)**2,camera);
+      b.tier = vehicleTier(b.tier,span,b.x,y,b.z,camera);
       const batch = levels[b.tier];
       batch.setMatrixAt(batch.count++, _m);
       const w = Math.max(0.001, clamp(b.v / 4 - 0.15, 0, 1.6));   // the foam grows with the speed

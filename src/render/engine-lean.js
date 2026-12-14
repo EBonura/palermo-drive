@@ -676,9 +676,9 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
           if (v === 1) { hid++; if (trackHidden) hiddenNow.push(l); continue; }
           if (v === 2) { out++; if (trackHidden) hiddenNow.push(l); continue; }
         }
-        if (!batch || !l.userData.viewMaterial || !batches.add(l, api.wholeVehicles)) flat.push(l);
+        if ((!batch && !(fanOK && !api.wholeInstances && l.userData.streetLevels)) || !l.userData.viewMaterial || !batches.add(l, api.wholeVehicles)) flat.push(l);
       }
-      batches.flush(flat, api.wholeTrees);
+      batches.flush(flat, api.wholeTrees, cam);
       st.leafT += performance.now() - t3; st.fr++;
       st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - always.length;
       if (pendingUpload) {

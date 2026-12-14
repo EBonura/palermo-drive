@@ -326,7 +326,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // Reuse a batch wherever two budgets choose the same geometry. Signs,
     // occupants and decals share the first batch's instance slots.
     for (let i = 1; i < budgets.length; i++) {
-      const low = distanceMesh(i >= 2 && MODELS[name] !== roadBase[name] ? roadBase[name] : m.geometry, budgets[i]);
+      // Preserve the finished silhouette and surface attributes through
+      // the three closest levels before falling back to a distant shell.
+      const low = distanceMesh(i >= 3 && MODELS[name] !== roadBase[name] ? roadBase[name] : m.geometry, budgets[i]);
       const same = levels.find(obj => obj.geometry === low);
       if (same) { levels.push(same); continue; }
       const far = new THREE.InstancedMesh(low,MAT,CAP);
@@ -1341,7 +1343,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       // Only the near pool feeds the line boards and livery decals. Each pool
       // owns its slot colours so moving a vehicle never borrows another paint.
       const levels = tiers[v.ty.model];
-      v.tier = cam ? vehicleTier(v.tier,levels[0].userData.span,(px-ocx)**2+(pz-ocz)**2+(py-cam.position.y)**2,cam) : 0;
+      v.tier = cam ? vehicleTier(v.tier,levels[0].userData.span,px,py,pz,cam) : 0;
       const m = levels[v.tier]; if (m.count >= CAP) continue;   // (a model's pool is full: the vehicle is not drawn rather than written past the buffers)
       const n = m.count++;
       let rl = v.roll, pi = v.pitch || 0;

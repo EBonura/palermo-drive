@@ -1,7 +1,7 @@
 import { DETAIL_ON } from '../render/detail-tex.js';
 import { finishFurniture } from './furniture.js';
 import { streetFinish } from '../vehicles/street-finish.js';
-import { distanceMesh, vehicleLOD, budgets } from '../vehicles/detail.js';
+import { distanceMesh, vehicleLOD, budgets, vehicleSpan, instanceTier } from '../vehicles/detail.js';
 // Street props and vegetation for the whole city: real OSM street furniture (tile.data.props, baked by tools/tiles.py) plus procedural fill
 // along the tile's roads, curbs, buildings and areas, per district (zoneAt). Built per tile when it reaches full detail, disposed when it drops.
 // Owned by the props work. Everything is vertex-coloured low-poly in shared InstancedMeshes,
@@ -182,41 +182,11 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
 
 // Parked cars are the traffic cars' own models (windows, wheels, lamps, a body colour tinted per instance), drawn with the traffic material.
 {
-  const TM = buildParkedModels();
-  for (const n of ['panda', 'punto', 'smart', 'van']) MODELS[n] = { geo: TM[n], close: streetFinish(n, TM[n]), mat: 'veh', tint: true, d1: vehicleLOD ? 43 : 60, d2: 95 };
-  for (const n of ['ape', 'apetaxi']) {
-    const geo = TM[n];
-    MODELS[n] = { geo, close: streetFinish(n, geo), mat: 'veh', tint: true, d1: 33, d2: 82 };
-    if (vehicleLOD) {
-      MODELS[n].lo = distanceMesh(geo,budgets[3]);
-      MODELS[n].lo2 = distanceMesh(geo,budgets[5]);
-    }
+  const full = buildParkedModels(false);
+  for (const name of ['panda','punto','smart','van','ape','apetaxi']) {
+    const geo = distanceMesh(streetFinish(name,full[name]),budgets[0]);
+    MODELS[name] = { geo, parked: true, mat: 'veh', tint: true };
   }
-  // [round 5] the far versions of the parked cars (they are 354 to 400 triangles near): beyond 60 m a body, a glass cabin with a painted roof, four wheel blocks and the lamps (about 75 triangles);
-  // beyond 95 m two boxes (20). The paintwork keeps the instance colour (tint 1) and the surface class of the traffic material; the dimensions are read off the full models.
-  const CARS = {   // w: half width, z0..z1: rear to front, y1: top of the body, y2: roof, c0..c1: the cabin at its foot, ci: how far the roof is drawn in, wz: the axles
-    smart: { w: 0.65, z0: -1.39, z1: 1.39, y1: 0.9, y2: 1.3, c0: -0.76, c1: 0.33, ci: 0.12, wz: 0.9 },
-    punto: { w: 0.84, z0: -2.03, z1: 2.04, y1: 0.95, y2: 1.48, c0: -1.53, c1: 0.37, ci: 0.15, wz: 1.27 },
-    panda: { w: 0.82, z0: -1.81, z1: 1.81, y1: 0.95, y2: 1.62, c0: -1.63, c1: 0.45, ci: 0.1, wz: 1.15 },
-    van: { w: 0.92, z0: -2.22, z1: 2.22, y1: 1.1, y2: 1.92, c0: -2.12, c1: 1.7, ci: 0.09, wz: 1.4 } };
-  const carFar = (n, lvl) => {
-    const o = CARS[n], m = new MB(), parts = [], PAINT = C('#c0c0c0'), GL = C('#2a323a'), TY = C('#141416'), part = (k, f) => { const a = m.p.length / 3; f(); parts.push([a, m.p.length / 3, k]); };
-    const { w, z0, z1, y1, y2, c0, c1, ci } = o, yb = lvl === 2 ? 0.15 : 0.25;
-    part(1, () => m.frust(yb, [-w, z0, w, z1], y1, [-w * 0.96, z0 + 0.05, w * 0.96, z1 - 0.05], PAINT, 0.8, 1, false));
-    part(2, () => m.frust(y1, [-w * 0.94, c0, w * 0.94, c1], y2, [-w * 0.94 + ci, c0 + ci * 1.6, w * 0.94 - ci, c1 - ci * 1.2], GL, 0.9, 1, false));
-    if (lvl === 2) return finishCar(m, parts);
-    part(1, () => m.face(PAINT, [[-w * 0.94 + ci, y2 + 0.004, c0 + ci * 1.6], [-w * 0.94 + ci, y2 + 0.004, c1 - ci * 1.2], [w * 0.94 - ci, y2 + 0.004, c1 - ci * 1.2], [w * 0.94 - ci, y2 + 0.004, c0 + ci * 1.6]]));
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(5, () => m.box(sx * (w - 0.1) - 0.13, 0, sz * o.wz - 0.29, sx * (w - 0.1) + 0.13, 0.58, sz * o.wz + 0.29, TY, 0.9, 1, false));
-    for (const sx of [-1, 1]) { part(6, () => m.face(C('#f1efe2'), [[sx * w * 0.8 - 0.14, 0.55, z1 + 0.003], [sx * w * 0.8 + 0.14, 0.55, z1 + 0.003], [sx * w * 0.8 + 0.14, 0.68, z1 + 0.003], [sx * w * 0.8 - 0.14, 0.68, z1 + 0.003]]));
-      part(7, () => m.face(C('#a3262a'), [[sx * w * 0.8 + 0.14, 0.62, z0 - 0.003], [sx * w * 0.8 - 0.14, 0.62, z0 - 0.003], [sx * w * 0.8 - 0.14, 0.74, z0 - 0.003], [sx * w * 0.8 + 0.14, 0.74, z0 - 0.003]])); }
-    return finishCar(m, parts);
-  };
-  const finishCar = (m, parts) => {   // the traffic material's attributes: tint (the paintwork takes the instance colour) and surf (class, wear)
-    const g = m.geo(), nv = g.attributes.position.count, tint = new Float32Array(nv), surf = new Float32Array(nv * 2);
-    for (const [a, b, k] of parts) for (let i = a; i < b; i++) { tint[i] = k === 1 ? 1 : 0; surf[i * 2] = k; surf[i * 2 + 1] = k === 1 ? 0.25 : 0; }
-    g.setAttribute('tint', new THREE.BufferAttribute(tint, 1)); g.setAttribute('surf', new THREE.BufferAttribute(surf, 2)); return g;
-  };
-  for (const n of Object.keys(CARS)) { MODELS[n].lo = carFar(n, 1); MODELS[n].lo2 = carFar(n, 2); }
 }
 
 // Vespa / Piaggio Beverly style scooter, front is +z
@@ -1528,7 +1498,7 @@ function makePhysics(env) {
     if (!c || c.dead || c.st !== 0 || c.sp?.kind !== 'park' || !c.im) return false;
     const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), rotation = new THREE.Quaternion(), scale = new THREE.Vector3(), color = new THREE.Color(0xffffff);
     c.im.getMatrixAt(c.i, matrix); matrix.decompose(position, rotation, scale); c.im.getColorAt(c.i, color);
-    const stolen = { model: c.model, x: c.x, y: c.y0, z: c.z, rot: c.rot, geometry: c.im.geometry, material: c.im.material, color, scale: [scale.x, scale.y, scale.z], length: c.sp.L * Math.abs(scale.z), width: c.sp.W * Math.abs(scale.x) };
+    const stolen = { model: c.model, x: c.x, y: c.y0, z: c.z, rot: c.rot, geometry: c.im.userData.streetNear || c.im.geometry, material: c.im.userData.viewMaterial || c.im.material, color, scale: [scale.x, scale.y, scale.z], length: c.sp.L * Math.abs(scale.z), width: c.sp.W * Math.abs(scale.x) };
     PARKED_TAKEN.add(c.slot);
     c.st = 'gone'; c.dead = true; gDel(c); poseInstance(c);
     return stolen;
@@ -4531,7 +4501,7 @@ function* instantiate(res, parent, BUD) {
     // and cell. Do this before creating the first mesh, never after upload.
     if (!M.indexed) {
       M.indexed = true;
-      for (const g of [M.geo, M.lo, M.lo2, M.close]) if (g && !g.index) weldModel(g);
+      for (const g of [M.geo, M.lo, M.lo2]) if (g && !g.index) weldModel(g);
     }
     const per = (M.geo.index || M.geo.attributes.position).count / 3;
     for (const [ckey, e] of cells.entries()) {
@@ -4560,11 +4530,18 @@ function* instantiate(res, parent, BUD) {
       if (M.mat === 'tree') markTree(im);
       else if (M.mat === 'veh') {
         markVehicle(im);
-        if (M.close) { im.userData.streetNear = M.close; im.userData.streetBase = M.geo; }
+        if (M.parked) {
+          // One physics slot per vehicle. The view builds draw lists per
+          // level, so no distance-switched copies of entire street blocks.
+          M.streetLevels ||= budgets.map(target => distanceMesh(M.geo,target));
+          im.userData.streetNear = M.geo;
+          im.userData.streetSpan = vehicleSpan(M.geo);
+          if (PLOD !== 'none' && PLOD !== 'nocars' && vehicleLOD) im.userData.streetLevels = M.streetLevels;
+        }
       }
       else if (M.mat === 'std' && per >= 30) im.userData.viewMaterial = im.material;
       meshes.push(im); meshOf[name + '|' + ckey] = im; parent.add(im); tris += per * n; total += n;
-      if (M.lo && !(PLOD === 'none' && M.mat !== 'tree') && !(PLOD === 'nocars' && M.mat === 'veh')) {   // level of detail: the far version shares the instances (matrices, colours, culling sphere: a felled tree falls in both) and takes over beyond LOD_D
+      if (M.lo && !M.parked && !(PLOD === 'none' && M.mat !== 'tree') && !(PLOD === 'nocars' && M.mat === 'veh')) {   // level of detail: the far version shares the instances (matrices, colours, culling sphere: a felled tree falls in both) and takes over beyond LOD_D
         const lo = new THREE.InstancedMesh(M.lo, im.material, n); lo.name = im.name + '_lo'; lo.matrixAutoUpdate = false;
         lo.instanceMatrix = im.instanceMatrix; lo.instanceColor = im.instanceColor; lo.boundingSphere = im.boundingSphere;
         lo.castShadow = im.castShadow; lo.receiveShadow = true; lo.userData.kind = name; lo.userData.maxd = im.userData.maxd; lo.userData.mind = M.d1 || LOD_D; if (M.d1) lo.userData.l1 = 'mind'; if (M.mat !== 'tree') lo.userData.dith = true; lo.userData.far0 = true; lo.userData.a = 1; lo.userData.sib = (im.userData.sib ||= [im]); lo.userData.sib.push(lo); if (im.userData.shadowd) lo.userData.shadowd = im.userData.shadowd;
@@ -4823,13 +4800,18 @@ export function buildProps(ctx) {
       const row = cull[i], b = row.mesh.boundingSphere;
       const dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z;
       let d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius;
-      // Keep all siblings on the same screen scale and retain the cell fade.
+      // Scale only the outer streaming fade here. The view selects individual levels.
       if (vehicleLOD && row.mesh.userData.viewVehicle && camera.isPerspectiveCamera)
         d *= 1.73 / camera.projectionMatrix.elements[5];
       const data = row.mesh.userData;
-      if (data.streetNear) {
-        const near = row.mesh.geometry === data.streetNear;
-        row.mesh.geometry = d + b.radius < (near ? 32 : 27) ? data.streetNear : data.streetBase;
+      if (data.streetLevels) {
+        // Shadow, mirror and fade passes retain a single source mesh.
+        // Never undersample its most prominent vehicle.
+        const mesh = row.mesh, a = mesh.instanceMatrix.array;
+        let tier = budgets.length-1;
+        for (let j = 0; j < mesh.count && tier; j++)
+          tier = Math.min(tier,instanceTier(data.cellTier,data.streetSpan,a,j*16,camera));
+        mesh.geometry = data.streetLevels[data.cellTier = tier];
       }
       if (d >= row.lo && d < row.hi) continue;
       if (updateLevel(row, d, dtl, noFade)) nextExtra.push(i);

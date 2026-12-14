@@ -48,16 +48,15 @@ export function createCarrettoProp(env) {
   }
   function update(dt) {
     t += dt; tick += dt; if (tick < 0.5) return; tick = 0;
-    const cx = camera.position.x, cz = camera.position.z; let any = false, nearest = Infinity;
+    const cx = camera.position.x, cz = camera.position.z; let any = false, next = budgets.length-1;
     for (let i = 0; i < n; i++) {
       const s = spots[i], d = Math.hypot(s.x - cx, s.z - cz);
-      if (d < SEE) { any = true; nearest = Math.min(nearest,d); place(s, i); }
+      if (d < SEE) { any = true; place(s, i); next = Math.min(next,vehicleTier(tier,span,s.x,s.y,s.z,camera)); }
       if (peds) {
         if (s.id < 0 && d < NEAR_PED) { const id = peds.spawnScripted('carrettiere', s.x, s.z); if (id >= 0) { peds.setSize?.(id, 0.84); peds.attachTo(id, seatFn(s), { seated: true }); s.id = id; } }
         else if (s.id >= 0 && d > FAR_PED) { peds.remove(s.id); s.id = -1; }
       }
     }
-    const next = vehicleTier(tier,span,nearest*nearest,camera);
     if (tier !== next) mesh.geometry = distanceMesh(high,budgets[tier = next]);
     mesh.instanceMatrix.needsUpdate = true; mesh.visible = any; decal.visible = any && tier < 3;
   }

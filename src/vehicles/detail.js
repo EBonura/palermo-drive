@@ -8,14 +8,35 @@ const cache = new WeakMap();
 // Fraction of the view height covered by a vehicle's longest dimension.
 // Keep this independent of resolution scaling and vehicle ownership.
 export const budgets = [3000, 1600, 625, 280, 130, 60];
-const boundaries = [.235, .115, .055, .026, .013];
-export function vehicleTier(previous, span, d2, camera) {
-  if (!vehicleLOD || !camera?.isPerspectiveCamera) return 0;
-  const size = span * .5 * camera.projectionMatrix.elements[5] / Math.sqrt(Math.max(.01,d2));
-  let i = previous ?? 0;
-  while (i < boundaries.length && size < boundaries[i] * .90) i++;
-  while (i > 0 && size > boundaries[i-1] * 1.10) i--;
+// Diameter of a sphere enclosing the longest axis, projected as a fraction
+// of viewport height. Using view depth avoids downgrading cars at the edges
+// of wide phone screens. No dependence on pixel ratio or adaptive resolution.
+const boundaries = [.15, .08, .04, .02, .01];
+export function vehicleTier(previous, span, x, y, z, camera) {
+  if (!vehicleLOD || !camera) return 0;
+  const eye = camera.matrixWorld.elements;
+  const depth = (eye[12]-x)*eye[8] + (eye[13]-y)*eye[9] + (eye[14]-z)*eye[10];
+  const radius = span * .5;
+  const projected = radius * Math.abs(camera.projectionMatrix.elements[5]);
+  const size = camera.isOrthographicCamera ? projected :
+    projected / Math.sqrt(Math.max(.0001, depth*depth - radius*radius));
+  // First sight and camera cuts can jump straight to any level. Only
+  // use hysteresis across the boundary adjacent to the previous level.
+  let i = 0;
+  while (i < boundaries.length) {
+    const bias = previous === i ? .88 : previous === i+1 ? 1.12 : 1;
+    if (size >= boundaries[i]*bias) break;
+    i++;
+  }
   return i;
+}
+
+export function instanceTier(previous, span, a, k, camera) {
+  const scale = Math.sqrt(Math.max(
+    a[k]**2+a[k+1]**2+a[k+2]**2,
+    a[k+4]**2+a[k+5]**2+a[k+6]**2,
+    a[k+8]**2+a[k+9]**2+a[k+10]**2));
+  return vehicleTier(previous,span*scale,a[k+12],a[k+13],a[k+14],camera);
 }
 
 export const triangles = g => (g.index?.count ?? g.attributes.position.count) / 3;
@@ -122,9 +143,7 @@ export class VehicleRoot extends THREE.LOD {
   }
   update(camera) {
     if (!this.parts.length || !camera.isPerspectiveCamera || camera.userData.cockpitMirror) return;
-    const a = this.matrixWorld.elements, b = camera.matrixWorld.elements;
-    const d2 = (a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2;
-    const next = this.inspect ? 0 : vehicleTier(Math.max(0,this.tier),this.span,d2,camera);
+    const next = this.inspect ? 0 : instanceTier(this.tier,this.span,this.matrixWorld.elements,0,camera);
     if (next === this.tier && this.lastStrip === this.stripped) return;
     this.lastStrip = this.stripped;
     this.tier = next;
