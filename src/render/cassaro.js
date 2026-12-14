@@ -26,13 +26,20 @@ export function cassaroContact(car, vehicle, onFoot) {
 const sky = { value: null };
 const origin = { value: new THREE.Vector2(1e6, 1e6) };
 const loader = new THREE.TextureLoader();
-let pending = null, retryAt = 0, failedKey = null;
+let pending = null, retryAt = 0, failedKey = null, candidate = null, settled = 0;
 function updateSky(x, z) {
   if (Math.abs(x-origin.value.x) <= 535 && Math.abs(z-origin.value.y) <= 535) {
-    pending = null;
+    candidate = pending = null;
     return;
   }
   const i = Math.round(x/1000), j = Math.round(z/1000), key = i*100+j;
+  // Teleports briefly pass through a temporary spawn. Avoid loading its page.
+  if (candidate !== key) {
+    candidate = key;
+    settled = 0;
+    pending = null;
+  }
+  if (settled < 6) { settled++; return; }
   if (pending === key || !SKY_PAGES.has(key) || (key === failedKey && performance.now() < retryAt)) return;
   pending = key;
   loader.load(assetUrl('textures/detail/sky/' + i + '_' + j + '.webp'), t => {
