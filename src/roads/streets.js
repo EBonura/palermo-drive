@@ -291,6 +291,7 @@ function layerMaterial(layer, offset, gardens) {
     : new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: layer === 'asphalt' ? 0.85 : 0.95 });
   if (layer === 'yard') mat.color.setRGB(1.34, 1.32, 1.27);   // the texture is drawn dark so it can hold dark cracks; this brings the dust and asphalt to the grey of the photos
   if (masked) gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/city/gardens.js
+  if (['asphalt', 'paving', 'raised'].includes(layer)) mat.userData.cassaro = layer;
   surfStreet(mat, layer, tex && tex.metres);   // patches, slabs and polished balate (src/render/city-surface.js)
   if (offset) { const [f, u] = POLY_OFFSET[layer]; mat.polygonOffset = true; mat.polygonOffsetFactor = f; mat.polygonOffsetUnits = u; }
   matCache.set(key, mat);

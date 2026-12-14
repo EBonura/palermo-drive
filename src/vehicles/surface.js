@@ -10,6 +10,7 @@
 // ?vsurf=off: nothing is baked and the materials are the old ones, for comparing on a phone.
 // The rest is in the vertices and costs nothing. No DOM here but the query string: the car worker and the node tests import this file.
 import * as THREE from 'three';
+import { cassaroVehicle } from '../render/cassaro.js';
 
 const QS = typeof location === 'object' && location ? new URLSearchParams(location.search) : null;
 export const VSURF = !QS || QS.get('vsurf') !== 'off';
@@ -152,6 +153,7 @@ export function surfTraffic(sh) {
     .replace('void main() {', 'void main() {\n\tfloat vehWear = clamp( vWear, 0.0, 1.0 ), vehCoatK = vSurf.z * ( 1.0 - vehWear );\n\troughness = vehWear > 0.5 ? 0.92 : vSurf.x; metalness = vSurf.y * ( 1.0 - vehWear );')
     .replace('#include <color_fragment>', `#include <color_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * ( vSurf.w * ( 0.1 + uVehLamps ) );\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, ${DUST_GLSL}, vehWear );`);
   coatAt(sh, 'vehCoatK');
+  cassaroVehicle(sh);
 }
 export const SURF_TRAFFIC_KEY = VSURF ? '|surf' : '';
 
@@ -160,6 +162,7 @@ export const SURF_PAL = VSURF;
 export function surfPalette(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n\tdiffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - vPalS.x ), ${DUST_GLSL}, vehWear );`);
   coatAt(sh, 'vehCoatK');
+  cassaroVehicle(sh);
 }
 export const SURF_PAL_KEY = VSURF ? 's' : '';
 

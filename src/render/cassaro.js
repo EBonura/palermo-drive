@@ -1,0 +1,162 @@
+// Street-level rendering study. The bake covers the four tiles meeting at (0,0).
+// ?realism=off leaves the original shaders and geometry intact for A/B runs.
+import * as THREE from 'three';
+import { assetUrl } from '../core/asset-url.js';
+
+export const CASSARO = typeof document !== 'undefined' && new URLSearchParams(location.search).get('realism') !== 'off';
+const footprint = { value: new THREE.Vector4(0,0,0,0) };
+const forward = { value: new THREE.Vector2() };
+const dimensions = {};
+export function cassaroContact(car, vehicle, onFoot) {
+  if (!CASSARO) return;
+  if (onFoot || car.flying || car.agl > 0.5 || Math.abs(car.x)>230 || Math.abs(car.z)>230) {
+    footprint.value.z = 0;
+    return;
+  }
+  const { width, length } = vehicle.getDimensions(dimensions);
+  footprint.value.set(car.x, car.z, 2/width, 2/length);
+  forward.value.set(Math.sin(car.th), Math.cos(car.th));
+}
+
+const maps = new Map();
+function map(name) {
+  if (!maps.has(name)) {
+    const t = new THREE.TextureLoader().load(assetUrl('textures/detail/cassaro-' + name + '.png'));
+    t.flipY = false;
+    if (name !== 'sky') {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 2;
+    } else {
+      t.generateMipmaps = false;
+      t.minFilter = THREE.LinearFilter;
+    }
+    maps.set(name, { value: t });
+  }
+  return maps.get(name);
+}
+
+const field = `
+uniform sampler2D uCassaro;
+float centroWeight(vec3 p) {
+  return 1.0 - smoothstep(158.0, 211.0, length(p.xz - vec2(17.5,4.0)));
+}
+vec3 streetSample(vec2 p) { return textureLod(uCassaro, p/512.0+0.5, 0.0).rgb; }
+// Roof-height samples give a blurred silhouette, not a second render of the scene.
+float skyline(vec3 p, vec3 ray) {
+  vec2 dir = ray.xz / max(0.12,length(ray.xz));
+  vec3 nearRoof = streetSample(p.xz + dir*9.0);
+  vec3 farRoof = streetSample(p.xz + dir*25.0);
+  float slope = max((nearRoof.b*51.0 + nearRoof.g*40.0 - p.y)/9.0,
+                    (farRoof.b*51.0 + farRoof.g*40.0 - p.y)/25.0);
+  return smoothstep(-0.12,0.12,ray.y/max(0.12,length(ray.xz))-max(0.0,slope));
+}`;
+
+export function cassaroVehicle(sh) {
+  if (!CASSARO) return;
+  sh.uniforms.uCassaro = map('sky');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + field)
+    .replace('vec3 vehE = vehEnv();', `vec3 vehE = vehEnv();
+      vec3 carP = cameraPosition - vViewPosition * mat3(viewMatrix);
+      float area = centroWeight(carP)*(1.0-smoothstep(24.,60.,length(vViewPosition)));
+      if (area > 0.) {
+        float sky = skyline(carP, vehR);
+        vec3 stone = uVehEnv[1].rgb * vec3(.46,.36,.29) * (.55+.45*max(0.,vehR.y));
+        vehE = mix(vehE, mix(stone,vehE,sky), area*smoothstep(-.24,.0,vehR.y));
+        vehW = mix(vehW, min(.65,vehW*1.55+.12),area*vehT*(1.-vehC));
+        vehG = mix(vehG,.78,area*vehT*(1.-vehC));
+      }`);
+}
+
+// Runs after the standard night and rain hooks. Only the tagged street, wall and
+// landmark materials participate. RG is a tangent slope, B is material variation.
+export function cassaroSurface(sh, kind) {
+  if (!CASSARO || !kind) return;
+  const road = ['asphalt', 'paving', 'raised'].includes(kind);
+  const facade = kind === 'facade';
+  sh.uniforms.uCassaro = map('sky');
+  sh.uniforms.uRelief = map(road ? 'basole' : 'grain');
+  if (kind === 'asphalt') sh.uniforms.uAggregate = map('grain');
+  const decl = field + '\nuniform sampler2D uRelief;\n' +
+    (kind === 'asphalt' ? 'uniform sampler2D uAggregate;\n' : '');
+  const paving = `
+    // Run the courses parallel to the Cassaro and the perpendicular Via Maqueda.
+    vec2 corso = mat2(.892,.452,-.452,.892)*(cp.xz-vec2(17.5,4.));
+    vec3 stone = texture(uRelief,corso/${kind === 'raised' ? '3.2' : '4.0'}).rgb;
+    ${kind === 'asphalt' ? `
+    float paved = 1.-smoothstep(5.,6.8,min(abs(corso.x),abs(corso.y)));
+    vec3 grit = texture(uAggregate,corso/2.4).rgb;
+    stone = mix(grit,stone,paved);` : 'float paved = 1.;'}
+    float polish = smoothstep(.24,.52,stone.b);
+    vec2 tilt = mat2(.892,-.452,.452,.892)*(stone.rg-.5);
+    float damp = uWet * smoothstep(.18,.8,texture(uRelief,corso/21.).b);
+    normal = normalize(normal + mat3(viewMatrix)*vec3(tilt.x,0.,tilt.y)*nearK*(.83-.47*damp));
+    vec3 baseStone = mix(diffuseColor.rgb,vec3(.255,.237,.207),paved*.66);
+    diffuseColor.rgb = mix(diffuseColor.rgb,baseStone*clamp(1.+(stone.b-.5)*1.65,.36,1.45)*(.91-.26*damp),nearK);
+    roughnessFactor = mix(roughnessFactor,mix(.91,.58,polish*paved)-.37*damp,nearK);
+    if (damp > .01) {
+      vec3 ray = reflect(normalize(cp-cameraPosition),normal*mat3(viewMatrix));
+      float fresnel = pow(1.-clamp(ray.y,0.,1.),3.);
+      float gap = skyline(cp,ray);
+      float glint = (.02+.38*gap)*fresnel*damp*polish*nearK;
+      totalEmissiveRadiance += glint*mix(vec3(.66,.75,.83),vec3(.16,.14,.18),uNightK.x);
+    }`;
+  const masonry = `
+    vec2 uv = vec2(abs(cn.x)>abs(cn.z) ? cp.z : cp.x, cp.y);
+    if(abs(cn.y)>.7) uv = cp.xz;
+    vec3 grit = texture(uRelief,uv/2.85).rgb;
+    float stain = texture(uRelief,uv*vec2(.24,.058)).b;
+    float base = (1.-smoothstep(.04,1.1+stain,above))*wall;
+    float glass = 0.;
+    ${facade ? `
+    glass = (1.-smoothstep(.13,.19,lum))*step(tc.r*1.35,tc.b)*step(tc.g*1.06,tc.b)*wall;
+    if (glass>.01) {
+      vec3 ray = reflect(normalize(cp-cameraPosition),cn);
+      float sky = skyline(cp,ray);
+      float curtain = smoothstep(.18,.31,abs(fract(vTileUv.x+ray.x*.04)-.5));
+      float blind = .53+.47*smoothstep(.34,.4,fract(vTileUv.y));
+      totalEmissiveRadiance += glass*nearK*(1.-uNightK.x)*blind*
+        mix(vec3(.036,.029,.021),vec3(.17,.23,.31),sky)*(1.-.52*curtain);
+      winGlow *= mix(1.,blind*(1.-.6*curtain),glass*nearK);
+    }` : ''}
+    float k = nearK*(1.-glass);
+    vec3 tangent = abs(cn.x)>abs(cn.z) ? vec3(0,0,1) : vec3(1,0,0);
+    normal = normalize(normal + mat3(viewMatrix)*(tangent*(grit.r-.5)+vec3(0,grit.g-.5,0))*.66*k*wall);
+    vec3 tint = mix(vec3(1.),vec3(.68,.62,.56),base);
+    diffuseColor.rgb *= mix(vec3(1.),tint*clamp(1.+.95*(grit.b-.5)+.52*(stain-.5),.6,1.38),k);
+    roughnessFactor = mix(roughnessFactor,.38,nearK*glass);`;
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n'+decl)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    vec3 cp = cameraPosition - vViewPosition * mat3(viewMatrix);
+    float nearK = centroWeight(cp)*(1.-smoothstep(44.,98.,length(vViewPosition)));
+    vec3 ambientK = vec3(1.);
+    if (nearK > 0.) {
+      vec3 cn = normal * mat3(viewMatrix);
+      float wall = 1.-abs(cn.y);
+      vec3 localSky = streetSample(cp.xz+cn.xz*1.25);
+      float above = max(0.,cp.y-localSky.g*40.);
+      float openSky = mix(localSky.r,1.,smoothstep(1.,22.,above));
+      float contact = (1.-smoothstep(.0,.46,above))*wall;
+      ambientK = mix(vec3(1.),mix(vec3(.54,.59,.68),vec3(1.08),sqrt(openSky))*(1.-.39*contact),nearK);
+      ${road ? paving : masonry}
+    }`)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      reflectedLight.indirectDiffuse *= ambientK;
+      reflectedLight.indirectSpecular *= ambientK;`);
+  if (road) {
+    sh.uniforms.uFootprint = footprint;
+    sh.uniforms.uForward = forward;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform vec4 uFootprint;
+      uniform vec2 uForward;`)
+      .replace('#include <opaque_fragment>', `
+        if (nearK > 0.) {
+          outgoingLight *= mix(vec3(1.),vec3(.52,.66,.83),nearK*uNightK.x);
+          if (uFootprint.z > 0.) {
+            vec2 delta = cp.xz-uFootprint.xy;
+            vec2 q = vec2(dot(delta,vec2(uForward.y,-uForward.x)),dot(delta,uForward))*uFootprint.zw;
+            outgoingLight *= 1.-.78*nearK*(1.-smoothstep(.06,.92,length(max(abs(q)-.55,0.))));
+          }
+        }
+        #include <opaque_fragment>`);
+  }
+}

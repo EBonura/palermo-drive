@@ -97,7 +97,9 @@ function getMat(key) {
     map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   }
   const { noShadow, ...mo } = d.opts;
-  return CACHE[key] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo });
+  const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo });
+  if (!mat.transparent && !mat.alphaTest && mat.roughness >= .8) mat.userData.cassaro = 'monument';
+  return CACHE[key] = mat;
 }
 export function begin(baseY = 0) { BINS = {}; TRIS = 0; BASEY = baseY; PALMS = []; }
 // Save the collector in the suspended generator. A different tile may

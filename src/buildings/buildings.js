@@ -6,6 +6,7 @@
 // alpha-tested mesh (balcony railings).
 import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
+import { CASSARO } from '../render/cassaro.js';
 import { compactIds } from '../render/compact.js';
 import { D, HAS_NEAR, groundY, proj, pairs, signedArea, rng, inPoly } from '../core/core.js';
 import SPECS from '../../assets/facades/specs.js';
@@ -99,6 +100,7 @@ function* buildAtlasIter() {
 
 function atlasMaterial(tex, cutout) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0, side: cutout ? THREE.DoubleSide : THREE.FrontSide, alphaTest: cutout ? 0.45 : 0 });
+  if (!cutout) m.userData.cassaro = 'facade';
   m.onBeforeCompile = sh => {
     sh.uniforms.uTex = { value: tex };
     sh.uniforms.uWin = NIGHT.win; sh.uniforms.uGrp = { value: GRPV };
@@ -887,6 +889,25 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
               }
             }
             else if (nf >= 1) strip(0, 1, y0, y0, yTop, yTop, 0, nf, L[upT], 0.97, 0.93, 0, nb);
+          }
+        }
+        // Projecting stone courses and jambs on the narrow pedestrian streets.
+        // Keep these in the detail mesh. No extra objects or changes to the shared RNG.
+        if (CASSARO && DET && hs && !rec && !W.bl && bw > 2.25 && nUp > 0 &&
+            Math.hypot((ax+bx)/2-17.5, (az+bz)/2-4) < 144) {
+          const angle = Math.atan2(uz, ux);
+          const trim = (s, w, depth, low, high, k) => {
+            const offset = depth * .45;
+            boxAt(dbuf, ax+ux*s+nx*offset, az+uz*s+nz*offset, w, depth, angle, low, high, stoneC, k);
+          };
+          trim(len/2, len, .19, yg-.21, yg-.07, .84);
+          trim(len/2, len, .26, yg-.07, yg+.015, 1.03);
+          for (let i=1; i<nb; i++) {
+            const t = bt(i), y = foot0 + t*(foot1-foot0);
+            if (yg-y < 2.1) continue;
+            trim(len*t, .21, .11, y, yg-.21, .83);
+            trim(len*t, .34, .19, y, y+.63, .64);
+            trim(len*t, .30, .16, yg-.39, yg-.21, .96);
           }
         }
         // balconies on street fronts (per-spec pattern, otherwise palazzi styles get the default pattern)

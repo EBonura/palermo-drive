@@ -22,6 +22,7 @@ import { VEH_LAMPS, setVehEnv } from '../vehicles/surface.js';
 import { SHADE, envProbe } from '../render/shading.js';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';
 import { WX } from './weather.js';
+import { cassaroSurface, CASSARO } from '../render/cassaro.js';
 import { detailWorld, DETAIL_KEY } from '../render/city-surface.js';   // detail textures on the plain materials
 
 // Shared uniforms other modules read (buildings.js facade shader): imported, never copied.
@@ -345,9 +346,10 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         f = f.replace('#include <common>', '#include <common>\n' + CLOUD_GLSL).replace('#include <lights_fragment_begin>', CLOUD_LIGHTS());
       }
       sh.fragmentShader = f;
+      if (night) cassaroSurface(sh, m.userData.cassaro);
     };
     m.onBeforeCompile.dnwash = true;
-    m.customProgramCacheKey = function () { return (own ? key.call(this) : prev.toString()) + (night ? '|dnwash' : '|dncloud') + (plain ? DETAIL_KEY + (m.userData.detailLayer ?? '') : ''); };
+    m.customProgramCacheKey = function () { return (own ? key.call(this) : prev.toString()) + (CASSARO && m.userData.cassaro ? '|cassaro-' + m.userData.cassaro : '') + (night ? '|dnwash' : '|dncloud') + (plain ? DETAIL_KEY + (m.userData.detailLayer ?? '') : ''); };
   }
   scene.traverse(o => { if (o.userData.honestLight) o.traverse(q => { for (const m of matsOf(q)) if (!seenMats.has(m)) { seenMats.add(m); if (m.isMeshStandardMaterial) wash(m, false); } }); });
   scene.traverse(o => { for (const m of matsOf(o)) if (m.isMeshStandardMaterial && !seenMats.has(m)) { seenMats.add(m); wash(m); } });

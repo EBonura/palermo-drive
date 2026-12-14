@@ -1,3 +1,4 @@
+import { cassaroContact } from './render/cassaro.js';
 import './diag/gl-recorder.js';   // first of all: with ?glrec it wraps the WebGL contexts before any is made (it does nothing without the parameter)
 import { canvasStats } from './diag/canvas-tally.js';   // first of all: notes every canvas, for the ?coords box
 import { onViewport } from './core/viewport.js';
@@ -1410,6 +1411,7 @@ function frame(now) {
   dayNight.update(dt); // advances the clock (play only) and relights everything; rewrites SUN_DIR
   drawBlend(true);
   const carPos = vehicle.updateVisual(dt);
+  cassaroContact(car, vehicle, onFoot);
   if (onFoot) {
     const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0), moving = Math.abs(car.vf) > 0.12;
     pedestrian.t += dt * (moving ? Math.min(3.6, 1.15 * Math.sqrt(Math.abs(car.vf))) : 0);   // walk cycles a second: a faster gait is a longer stride as well as a quicker one (the same 1.9 at the walk, 2.4 at the jog, 3 at the run; was capped at 2.3, so the run slid)

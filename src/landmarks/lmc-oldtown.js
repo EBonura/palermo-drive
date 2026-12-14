@@ -3,6 +3,7 @@
 // Palazzo Galletti di San Cataldo (r4779985, Piazza Marina). Photos (Bing Images, Dec 2026: "Palazzo Galletti di San Cataldo", balarm/Alamy/Experience Sicily views from the piazza):
 // a neo-Gothic block in honey-yellow ashlar, four storeys, swallowtail merlons all round the roof, a tall pointed portal in the middle of the ground floor, pointed two-light windows with
 // a slim column on the upper floors, small iron balconies on the first floor, string courses between the floors, dark green shutters. The front is the 20.7 m edge on the piazza.
+import { CASSARO } from '../render/cassaro.js';
 import * as THREE from 'three';
 import { PI, bx, extrude, shell, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, pairsOf, groundRange, statue } from './lmc-kit.js';
 
@@ -152,6 +153,37 @@ function sideFront(P, i, j) {
   let nx = dz / L, nz = -dx / L; if (nx * (mx - cx) + nz * (mz - cz) < 0) { nx = -nx; nz = -nz; }
   return [mx, mz, nx, nz, L];
 }
+// Match the painted lunettes and first two balcony courses on Guggino's side fronts.
+function gugginoRelief(F, W, P, key) {
+  const bays = Math.max(3, Math.round(W / 3.8)), bw = W / bays;
+  const r = Math.min(bw * .78, 3.4) / 2, spring = 4.2 - r;
+  const iron = { c: '#302c25' };
+  bx(key, F, -W/2, W/2, 4.4, 4.59, .28, .58);
+  for (let b = 0; b < bays; b++) {
+    const x = (b + .5) * bw - W/2, arch = new THREE.Shape();
+    arch.absarc(x, spring, r+.15, 0, PI, false);
+    arch.lineTo(x-r, spring);
+    arch.absarc(x, spring, r, PI, 0, true);
+    arch.closePath();
+    extrude(key, arch, .18, { M: mul(F,tr(0,0,.29)), cs: 6 });
+    for (const side of [-1,1]) {
+      const a = x + side*(r+.075);
+      bx(key, F, a-.075, a+.075, .45, spring, .28, .47);
+      bx(key, F, a-.12, a+.12, spring-.12, spring+.03, .28, .53);
+    }
+    for (let i = 0; i < 2; i++) {
+      const y = 5.1 + i*(P.H-5.8)/P.fl, w = bw*.43;
+      bx(key, F, x-w, x+w, y-.32, y-.1, .29, 1.03);
+      bx(key, F, x-1, x+1, y+3.2, y+3.4, .29, .55);
+      bx(key, F, x-w, x+w, y+.84, y+.9, .96, 1.02, iron);
+      for (let j = -4; j <= 4; j++) {
+        const a = x + j*(w-.04)/4;
+        bx(key, F, a-.024, a+.024, y-.1, y+.84, .97, 1.01, iron);
+      }
+      for (const a of [x-w,x+w]) bx(key, F, a-.03, a+.03, y+.84, y+.9, .29, 1.02, iron);
+    }
+  }
+}
 function buildPalazzo(P) {
   initShared();
   const [mx, mz, nx, nz, L] = P.f, W = Math.min(L - 0.4, 50), H = P.H, Q = { ...P, W };
@@ -167,6 +199,7 @@ function buildPalazzo(P) {
   extrude(key, s, 0.3, { M: F, uv: 'keep', uvk: [1 / W, 1 / H], uvo: [0.5, 0], noao: true });
   for (const { f, Ws, kk } of sides) {   // the other street fronts: the same painted face, no roof ornaments
     const Fs = frame(f[0], y0, f[1], f[2], f[3]), ss = new THREE.Shape(); ss.moveTo(-Ws / 2, 0); ss.lineTo(Ws / 2, 0); ss.lineTo(Ws / 2, H); ss.lineTo(-Ws / 2, H); ss.lineTo(-Ws / 2, 0);
+    if (CASSARO && P.id === 'w86870880') gugginoRelief(Fs, Ws, P, key + 'w');
     extrude(kk, ss, 0.3, { M: Fs, uv: 'keep', uvk: [1 / Ws, 1 / H], uvo: [0.5, 0], noao: true });
   }
   if (P.ruin) for (let x = -W / 2, i = 0; x < W / 2 - 0.5; x += 1.6, i++) { const t = ((i * 7) % 5) * 0.45; if (t > 0) bx(key + 'w', F, x, x + 1.6, H, H + t, -0.4, 0.3, { c: '#bdb095' }); }   // the broken top of the walls
