@@ -4,7 +4,7 @@
 // so the world streamer can spread a tile over several frames.
 import { surfStreet } from '../render/city-surface.js';
 import * as THREE from 'three';
-import { groundY, FBuf, weld, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from '../core/core.js';
+import { groundY, FBuf, weldSteps, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
 import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from '../city/gardens.js';
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
@@ -336,7 +336,7 @@ export function* streetsIter(streets, group, opts = {}) {
     for (const [bm, ly] of [[bufs, layer], [ybufs, 'yard']]) for (const buf of bm.values()) {
       if (!buf.n) continue;
       const mesh = buf.mesh(layerMaterial(ly, offset, gardens));
-      weld(mesh.geometry);
+      yield* weldSteps(mesh.geometry);
       mesh.receiveShadow = true;
       mesh.name = 'street_' + ly;
       tris += buf.n / 3;
@@ -369,7 +369,7 @@ export function* streetsIter(streets, group, opts = {}) {
       curbMat.userData.detailLayer = 8;   // the kerb stones' picture (src/render/detail-tex.js DL.kerb)
       curbMat.polygonOffset = true; curbMat.polygonOffsetFactor = -6; curbMat.polygonOffsetUnits = -6;   // the stone's top shows as a band of its own between the pavement's slabs and the road (the raised layer is pulled -4)
       const curbMesh = curb.mesh(curbMat);
-      weld(curbMesh.geometry);
+      yield* weldSteps(curbMesh.geometry);
       curbMesh.receiveShadow = true;
       curbMesh.name = 'street_curbs';
       tris += curb.n / 3;

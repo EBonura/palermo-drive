@@ -21,7 +21,7 @@ import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cyp
 import * as THREE from 'three';
 import { applyBounds, tileBounds } from '../render/tile-bounds.js';
 import { compactIds } from '../render/compact.js';
-import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weld, compactCut, rememberTileMask } from '../core/core.js';
+import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weldSteps, compactCut, rememberTileMask } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
 import { surfaceSupport } from '../workers/probe.js';
@@ -1030,13 +1030,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     yield;
     if (rv) {
-      const geo = new THREE.BufferGeometry(), nor = new Float32Array(rv * 3), idx = rv < 65536 ? new Uint16Array(rv) : new Uint32Array(rv);
-      for (let i = 0; i < rv; i++) { nor[i * 3 + 1] = 1; idx[i] = i; }
+      const geo = new THREE.BufferGeometry(), nor = new Float32Array(rv * 3);
+      for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
       geo.setAttribute('position', new THREE.BufferAttribute(rp.slice(0, rv * 3), 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(rc.slice(0, rv * 3), 3));
-      geo.setIndex(new THREE.BufferAttribute(idx, 1));
-      weld(geo);   // the roofs: walls share nothing
+      // Roof triangles are already in draw order. Only tiny geometries
+      // bypass welding and need an explicit identity index.
+      if (rv < 12) geo.setIndex(Array.from({ length: rv }, (_, i) => i));
+      else yield* weldSteps(geo);
       mk(geo, getLowMats().roof, 'low_roofs');
     }
     g.userData.tris = (nwi + rv) / 3;

@@ -108,14 +108,23 @@ export function* weldSteps(g) {
     u = weldBatch(i, Math.min(i + 2048, n), u, W, S, table, mask, keep, map);
     if (i + 2048 < n && sliceOver()) yield;
   }
-  const nt = old ? old.length : n, idx = u < 65536 ? new Uint16Array(nt) : new Uint32Array(nt);
-  for (let i = 0; i < nt; i++) idx[i] = map[old ? old[i] : i];
+  // Without an input index, map already contains the final draw order.
+  // Only narrow it if the welded mesh fits a 16-bit index.
+  if (n > 2048 && sliceOver()) yield;
+  const idx = old ? (u < 65536 ? new Uint16Array(old.length) : new Uint32Array(old.length))
+                  : (u < 65536 ? new Uint16Array(map) : map);
+  if (old) for (let start = 0; start < old.length; start += 8192) {
+    const end = Math.min(start + 8192, old.length);
+    for (let i = start; i < end; i++) idx[i] = map[old[i]];
+    if (old.length > 8192 && sliceOver()) yield;
+  }
   const attrs = [];
   for (let k = 0; k < m; k++) {
     const a = A[k], s = S[k], src = a.array, dst = new Float32Array(u * s);
-    for (let i = 0; i < u; i++) {
-      const o = keep[i] * s, p = i * s;
-      for (let c = 0; c < s; c++) dst[p + c] = src[o + c];
+    for (let start = 0; start < u; start += 4096) {
+      const end = Math.min(start + 4096, u);
+      copyVertices(src, dst, keep, s, start, end);
+      if (end < u && sliceOver()) yield;
     }
     attrs.push(new THREE.BufferAttribute(dst, s, a.normalized));
     if (u > 8192 && sliceOver()) yield;
@@ -123,6 +132,27 @@ export function* weldSteps(g) {
   for (let k = 0; k < m; k++) g.setAttribute(names[k], attrs[k]);
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   return g;
+}
+
+// The common 2D and 3D attributes have a fixed stride. Keep this loop
+// outside the generator and leave arbitrary custom attributes supported.
+function copyVertices(src, dst, keep, size, start, end) {
+  if (size === 3) {
+    for (let i = start, p = start * 3; i < end; i++, p += 3) {
+      const q = keep[i] * 3;
+      dst[p] = src[q]; dst[p+1] = src[q+1]; dst[p+2] = src[q+2];
+    }
+  } else if (size === 2) {
+    for (let i = start, p = start * 2; i < end; i++, p += 2) {
+      const q = keep[i] * 2;
+      dst[p] = src[q]; dst[p+1] = src[q+1];
+    }
+  } else {
+    for (let i = start; i < end; i++) {
+      const q = keep[i] * size, p = i * size;
+      for (let j = 0; j < size; j++) dst[p+j] = src[q+j];
+    }
+  }
 }
 
 // The terrain grid already shares its corners. Only the appended pieces
