@@ -46,6 +46,9 @@ async function stream(x, z) {
 
 try {
   for (const root of process.argv.length > 2 ? process.argv.slice(2) : ['dist']) {
+    const stops = process.env.PD_MALLS
+      ? [[-4650, -7330], [-1666, -4097], [-458, -1014], [4465, 3100], [-5320, -1960]]
+      : [[-7350, -9600], [17, 0]];
     const { server, port } = await startServer(path.resolve(root), '');
     const page = await browser.newPage();
     const errors = [];
@@ -59,7 +62,7 @@ try {
         { timeout: 90000 });
       await new Promise(resolve => setTimeout(resolve, 6500));
       await page.emulateCPUThrottling(3);
-      for (const [x, z] of [[-7350, -9600], [17, 0]]) {
+      for (const [x, z] of stops) {
         const result = await page.evaluate(stream, x, z);
         console.log(root, JSON.stringify(result));
         if (Math.hypot(result.position[0] - x, result.position[1] - z) > 50) errors.push('Teleport missed the requested tile');

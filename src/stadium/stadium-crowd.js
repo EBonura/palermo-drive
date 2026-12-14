@@ -4,6 +4,7 @@
 // throw up their arms with the scarf (pose 1); while the lapa is on the pitch (crowdState.hype, set by src/stadium/stadium.js) they all jump and cheer. Lit like the rest of the scene (Lambert).
 import * as THREE from 'three';
 import { TIFOSI } from '../../assets/peds/lpc/tifosi.js';
+import { sliceOver } from '../core/slice.js';
 import { assetUrl } from '../core/asset-url.js';
 
 export const crowdState = { hype: 0, seats: [] };   // seats: a few positions in the stands for the chant balloons (src/stadium/stadium.js)
@@ -14,9 +15,10 @@ const lerp3 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 
 
 // ST[i][k]: the seat surface rows (x, y, z) of the bowl at sample k; tiers: [first row, second row, from, to]: the slopes the fans stand on; I, O: the inner and outer rings per sample;
 // skip(x, y, z): true where there must be nobody (the vehicle gate); dense(x, z): true in the Curva Nord (src/stadium/curva-nord.js), where nearly every seat is taken
-export function buildCrowd({ ST, I, O, tiers, skip, dense }) {
+export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
   const N = I.length, R = mulberry(20260502), P = [], A = [];
   for (const [ia, ib, f0, f1] of tiers) for (let k = 0; k < N; k++) {
+    if (sliceOver()) yield;
     const k1 = (k + 1) % N, fx = I[k][0] - O[k][0], fz = I[k][1] - O[k][1], fl = Math.hypot(fx, fz) || 1, yaw = Math.atan2(fx / fl, fz / fl);   // facing the pitch
     const slope = Math.hypot(ST[ib][k][0] - ST[ia][k][0], ST[ib][k][1] - ST[ia][k][1], ST[ib][k][2] - ST[ia][k][2]) * (f1 - f0), nr = Math.max(2, Math.floor(slope / ROW));
     for (let r = 0; r < nr; r++) {
@@ -36,7 +38,6 @@ export function buildCrowd({ ST, I, O, tiers, skip, dense }) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   const img = new Image();   // transparent until the picture is in; then a texture of its own size replaces the 1 pixel one
   img.onload = () => { const t2 = new THREE.Texture(img); t2.colorSpace = THREE.SRGBColorSpace; t2.magFilter = THREE.NearestFilter; t2.minFilter = THREE.NearestFilter; t2.generateMipmaps = false; t2.needsUpdate = true; mat.map = t2; tex.dispose(); };
-  img.src = URL_PNG;
   const U = { uTime: { value: 0 }, uHype: { value: 0 }, uGrid: { value: new THREE.Vector2(TIFOSI.cols, TIFOSI.rows) } };
   const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
@@ -58,11 +59,13 @@ export function buildCrowd({ ST, I, O, tiers, skip, dense }) {
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
   const c = new THREE.Color();
   for (let i = 0; i < n; i++) {
+    if ((i & 255) === 0 && sliceOver()) yield;
     const [x, y, z, yaw, sz] = P[i]; q.setFromAxisAngle(e, yaw); s.set(W * sz, H * sz, 1); v.set(x, y - foot * sz, z);
     mesh.setMatrixAt(i, M.compose(v, q, s)); fan.set(A[i], i * 4); const k = 0.82 + R() * 0.22; c.setRGB(k, k, k); mesh.setColorAt(i, c);
   }
   mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = false; mesh.name = 'stadium-crowd'; mesh.castShadow = false; mesh.receiveShadow = false;
   mesh.onBeforeRender = () => { U.uTime.value = performance.now() / 1000; U.uHype.value = crowdState.hype; };
+  img.src = URL_PNG;
   crowdState.seats = []; for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 240))) crowdState.seats.push([P[i][0], P[i][1] + 1.2, P[i][2]]);
   mesh.userData.tris = n * 2;
   return mesh;

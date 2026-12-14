@@ -10,7 +10,8 @@
 //     solar canopies; a terracotta paved fan-shaped piazza in front of the east hall.
 // No brands, logos or shop names anywhere (the owner's rule): the shopfronts are plain glass, the tower and the pylons carry no signs.
 import * as THREE from 'three';
-import { palm, PI, bx, box, cyl, lathe, defMat, panel, prism, frame, groundY, initShared, begin, end, gridMesh, RNG, noiseDots } from './lmc-kit.js';
+import { streamed } from './parts.js';
+import { palm, PI, bx, box, cyl, lathe, defMat, panel, prism, frame, groundY, initShared, begin, endSteps, pauseModel, gridMesh, RNG, noiseDots } from './lmc-kit.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
 
 const FP_CONCA = [[-4744.6,-7699.8],[-4757.0,-7629.8],[-4771.9,-7546.0],[-4770.5,-7540.9],[-4774.9,-7540.1],[-4775.2,-7536.2],[-4775.0,-7533.7],[-4770.4,-7534.1],[-4769.5,-7527.4],[-4708.1,-7468.1],[-4712.3,-7465.1],[-4707.7,-7458.3],[-4703.3,-7451.8],[-4698.6,-7455.1],[-4661.0,-7376.8],[-4655.8,-7374.0],[-4658.5,-7369.2],[-4656.2,-7367.6],[-4651.6,-7365.1],[-4648.8,-7370.7],[-4644.5,-7368.4],[-4588.1,-7359.2],[-4533.7,-7350.2],[-4487.5,-7383.9],[-4537.4,-7453.7],[-4592.9,-7414.6],[-4597.1,-7421.1],[-4529.4,-7468.6],[-4631.9,-7617.8],[-4644.3,-7609.1],[-4703.3,-7567.9],[-4707.0,-7574.4],[-4649.3,-7614.1],[-4638.4,-7684.0],[-4666.1,-7688.1],[-4671.4,-7688.9]];
@@ -127,11 +128,12 @@ function hall(P, y0, y1, key, o = {}) {
   for (const e of edgesOf(P)) if (e.L > 0.8) bx('flat', frame(e.mx, y1, e.mz, e.nx, e.nz), -e.L / 2 - 0.2, e.L / 2 + 0.2, -0.3, 0.75, -0.45, 0.05, { c: cc, noao: true });
 }
 // plant on a flat roof: AC units, extract fans, small vents and roof hatches on a jittered grid, kept 4 m from the edges and out of ok()==false
-function roofKit(P, y, seed, ok = () => true, o = {}) {
+function* roofKit(P, y, seed, ok = () => true, o = {}) {
   const r = RNG(seed), step = o.step || 14, xs = P.map(p => p[0]), zs = P.map(p => p[1]), ca = Math.cos(o.ang || 0), sa = Math.sin(o.ang || 0);
   for (let x = Math.min(...xs); x < Math.max(...xs); x += step) for (let z = Math.min(...zs); z < Math.max(...zs); z += step) {
     const px = x + (r() - 0.5) * step * 0.8, pz = z + (r() - 0.5) * step * 0.8, k = r();
     if (k > (o.dens || 0.55) || !inPoly(px, pz, P) || dEdge(px, pz, P) < 4 || !ok(px, pz)) continue;
+    yield* pauseModel();
     const M = frame(px, y, pz, sa, ca);
     if (k < 0.18) { bx('mlAC', M, -2.2, 2.2, 0, 1.6, -1.1, 1.1); cyl('dark', 0.55, 0.55, 0.12, 10, { M, p: [-1.1, 1.6, 0] }); cyl('dark', 0.55, 0.55, 0.12, 10, { M, p: [1.1, 1.6, 0] }); }
     else if (k < 0.3) { bx('mlAC', M, -4, 4, 0, 2.2, -1.6, 1.6, { c: '#d6d7d3' }); bx('mlAC', M, -3.6, 3.6, 2.2, 2.6, -1.2, 1.2, { c: '#9ea2a0' }); }
@@ -141,11 +143,12 @@ function roofKit(P, y, seed, ok = () => true, o = {}) {
   }
 }
 // solar panels in rows along angle ang, clipped to the region Q and the hall P (and ok)
-function solarField(Q, P, y, ang, o = {}) {
+function* solarField(Q, P, y, ang, o = {}) {
   const ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux, step = o.step || 2.6, tilt = o.tilt || 0.22, W = o.w || 1.8;
   const cx = Q.reduce((s, p) => s + p[0], 0) / Q.length, cz = Q.reduce((s, p) => s + p[1], 0) / Q.length;
   const ok = o.ok || (() => true);
   for (let k = -80; k <= 80; k++) {
+    yield* pauseModel();
     const px = cx + vx * k * step, pz = cz + vz * k * step;
     for (const [s0, s1] of cutLine(px, pz, ux, uz, Q)) {
       for (let s = s0 + 1; s < s1 - 1; s += 6) {
@@ -218,36 +221,39 @@ const CONCA_IN = [  // the entrances, in the notches of the footprint: [x, z, gl
   [-4773.5, -7537.2, 10, 0.9], [-4705.5, -7461.0, 12, 1.1], [-4653.5, -7369.0, 10, 0.9], [-4668.8, -7689.0, 9, 0]];
 const nearGal = (x, z, gal, d) => gal.some(pl => pl.some((p, i) => i + 1 < pl.length && dSeg(x, z, p, pl[i + 1]) < d));
 
-function buildConca() {
+function* buildConca() {
   mats();
   const g = groundOf(C), y0 = g.lo - 0.6, yT = g.avg + 12, yN = yT + 2.5;
   begin(g.lo);
   hall(C, y0, yT, 'mlConca', { plinth: 0.9 });
   hall(CONCA_NB, yT - 0.3, yN, 'mlConca');
+  yield* pauseModel();
   // the gallery and its domed piazze
   for (const pl of CONCA_GAL) gallery(pl, yT, 11);
   dome(CP1, yT, 16, 'mlOchre', { k: 0.2, drum: 0.6 }); dome(CP2, yT, 11, 'mlOchre', { k: 0.2, drum: 0.6 }); dome(GN1, yT, 7.5, 'mlOchre', { k: 0.22, drum: 0.6 });
   const clear = (x, z) => !nearGal(x, z, CONCA_GAL, 9) && Math.hypot(x - CP1[0], z - CP1[1]) > 20 && Math.hypot(x - CP2[0], z - CP2[1]) > 15 && Math.hypot(x - GN1[0], z - GN1[1]) > 11;
   // solar panels in rows along the hall
   const a = C[28], b = C[27], ang = Math.atan2(a[1] - b[1], a[0] - b[0]);
-  solarField(CONCA_SOLAR, C, yT + 0.06, ang, { ok: (x, z) => clear(x, z) && !inPoly(x, z, CONCA_NB) });
-  roofKit(C, yT + 0.06, 9721, (x, z) => clear(x, z) && !inPoly(x, z, CONCA_NB) && !inPoly(x, z, CONCA_SOLAR), { ang, dens: 0.5 });
-  roofKit(CONCA_NB, yN + 0.06, 9722, () => true, { ang: Math.atan2(C[33][1] - C[0][1], C[33][0] - C[0][0]), step: 11, dens: 0.75 });
+  yield* solarField(CONCA_SOLAR, C, yT + 0.06, ang, { ok: (x, z) => clear(x, z) && !inPoly(x, z, CONCA_NB) });
+  yield* roofKit(C, yT + 0.06, 9721, (x, z) => clear(x, z) && !inPoly(x, z, CONCA_NB) && !inPoly(x, z, CONCA_SOLAR), { ang, dens: 0.5 });
+  yield* roofKit(CONCA_NB, yN + 0.06, 9722, () => true, { ang: Math.atan2(C[33][1] - C[0][1], C[33][0] - C[0][0]), step: 11, dens: 0.75 });
+  yield* pauseModel();
   // entrances and the pylons
   for (const [x, z, w, s] of CONCA_IN) {
     const M = entrance(C, x, z, w, 6, { cc: '#efe7d2', depth: 5 });
     if (s) pylonPair(new THREE.Matrix4().makeTranslation(0, -0.5, -3.5).premultiply(M), s);
   }
   // lamp posts in the car parks
-  for (const Pk of PARK_CONCA) parkLamps(Pk, C, 9723);
-  const o = end("Conca d'Oro");
+  for (const Pk of PARK_CONCA) yield* parkLamps(Pk, C, 9723);
+  const o = yield* endSteps("Conca d'Oro");
   o.userData.solids = [[C.flat(), null, yT], [CONCA_NB.flat(), null, yN]];
   return o;
 }
 // lamp posts on a 34 m grid in a car park, away from the hall
-function parkLamps(Pk, hallP, seed) {
+function* parkLamps(Pk, hallP, seed) {
   const xs = Pk.map(p => p[0]), zs = Pk.map(p => p[1]), r = RNG(seed);
   for (let x = Math.min(...xs) + 10; x < Math.max(...xs); x += 34) for (let z = Math.min(...zs) + 10; z < Math.max(...zs); z += 34) {
+    yield* pauseModel();
     const px = x + (r() - 0.5) * 6, pz = z + (r() - 0.5) * 6;
     if (inPoly(px, pz, Pk) && dEdge(px, pz, Pk) > 3 && !inPoly(px, pz, hallP) && dEdge(px, pz, hallP) > 8) lamp(px, pz);
   }
@@ -262,12 +268,13 @@ const FORUM_RING = [4463.4, 2928.6];
 const FORUM_TOWER = [4375.7, 2971.5];
 const FORUM_BULGE = F.slice(51, 61);
 
-function buildForum() {
+function* buildForum() {
   mats();
   const g = groundOf(F), y0 = g.lo - 0.6, yT = g.avg + 11.5, yC = g.avg + 17.5;
   begin(g.lo);
   hall(F, y0, yT, 'mlForum', { roof: 'mlRoofDark', uvo: [0, -g.avg / 12], cope: '#d8d6d0' });
   hall(FORUM_CINEMA, yT - 0.3, yC, 'mlPanel', { roof: 'mlRoofDark', cope: '#d8d6d0' });
+  yield* pauseModel();
   // the white boxes stacked on the front south of the tower
   const A = F[45], B = F[42];
   [[0.06, 13, 3.5, 2.2], [0.2, 10, 5.5, 3.4], [0.33, 15, 2.5, 2.4], [0.5, 12, 4.8, 3.0], [0.64, 9, 3.2, 2.0], [0.78, 14, 5.2, 3.2], [0.92, 11, 2.2, 2.4]].forEach(([t, w, up, out]) => {
@@ -276,17 +283,20 @@ function buildForum() {
     bx('flat', M, -w / 2 - 0.05, w / 2 + 0.05, 7 + up - 0.4, 7 + up, -1, out + 0.05, { c: '#dcdcd6', noao: true });
     if (w > 10) panel('mlShop', w * 0.5, 2.2, { M, p: [-w * 0.15, 2.5, out + 0.03], uvk: [w * 0.5 / 1.5, 0.7] });
   });
+  yield* pauseModel();
   // the tower on the boulevard's axis: dark brick, slit windows, no sign
   const tw = wallAt(F, FORUM_TOWER[0], FORUM_TOWER[1]), tx = tw.px + tw.e.nx * 6, tz = tw.pz + tw.e.nz * 6, ty = groundY(tx, tz), TM = frame(tx, ty, tz, tw.e.nx, tw.e.nz);
   bx('mlBrickDark', TM, -4, 4, -0.5, 27, -4, 4);
   bx('flat', TM, -4.2, 4.2, 27, 27.6, -4.2, 4.2, { c: '#3c2a22', noao: true });
   for (const [nx, nz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) for (const u of [-1.6, 1.6]) bx('dark', frame(tx + nx * 4.0, ty, tz + nz * 4.0, nx, nz), u - 0.25, u + 0.25, 9, 21, 0, 0.06, { c: '#24272a', noao: true });
   for (const [nx, nz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) bx('mlSky', frame(tx + nx * 4.03, ty, tz + nz * 4.03, nx, nz), -1.5, 1.5, 0, 3.4, 0, 0.05);
+  yield* pauseModel();
   // the boulevard: pink paving out to the car park, palms both sides
   const bn = [tw.e.nx, tw.e.nz], bu = [tw.e.ux, tw.e.uz];
   { const rows = []; for (let s = 10; s <= 100; s += 6) { const cx = tx + bn[0] * s, cz = tz + bn[1] * s; rows.push([-5.5, 5.5].map(u => { const x = cx + bu[0] * u, z = cz + bu[1] * u; return [x, groundY(x, z) + 0.06, z]; })); }
     gridMesh('mlPink', rows, (i, j, p) => [p[0] / 3, p[2] / 3], { flip: true });
     for (let s = 16; s <= 100; s += 12) for (const u of [-7, 7]) { const x = tx + bn[0] * s + bu[0] * u, z = tz + bn[1] * s + bu[1] * u; palmTree(x, groundY(x, z), z, 8 + ((s * 7) % 3)); } }
+  yield* pauseModel();
   // the wave canopy over the curved entrance, on slanted white posts
   { const cx = FORUM_BULGE.reduce((s, p) => s + p[0], 0) / FORUM_BULGE.length, cz = FORUM_BULGE.reduce((s, p) => s + p[1], 0) / FORUM_BULGE.length;
     const w = wallAt(F, cx, cz), M = frame(cx, groundY(cx, cz), cz, w.e.nx, w.e.nz), rows = [];
@@ -297,19 +307,21 @@ function buildForum() {
       const R = new THREE.Matrix4().lookAt(new THREE.Vector3(0, 0, 0), new THREE.Vector3(dx, dy, dz), new THREE.Vector3(0, 1, 0)); R.multiply(new THREE.Matrix4().makeRotationX(PI / 2)); R.setPosition(P0[0], P0[1], P0[2]);
       cyl('mlSteel', 0.22, 0.3, L, 8, { M: new THREE.Matrix4().multiplyMatrices(M, R), noao: true }); }
     panel('mlShop', 22, 6, { M, p: [0, 0, 1.0], uvk: [22 / 1.5, 1.6] }); }
+  yield* pauseModel();
   // the round piazza inside, and the plant on the roofs
   dome(FORUM_RING, yT, 16, 'mlPanel', { k: 0.16, drum: 0.8 });
   const clear = (x, z) => Math.hypot(x - FORUM_RING[0], z - FORUM_RING[1]) > 20 && !inPoly(x, z, FORUM_CINEMA);
   const ang = Math.atan2(B[1] - A[1], B[0] - A[0]);
-  roofKit(F, yT + 0.06, 9731, clear, { ang, dens: 0.6, step: 12 });
-  roofKit(FORUM_CINEMA, yC + 0.06, 9732, () => true, { ang, dens: 0.5 });
+  yield* roofKit(F, yT + 0.06, 9731, clear, { ang, dens: 0.6, step: 12 });
+  yield* roofKit(FORUM_CINEMA, yC + 0.06, 9732, () => true, { ang, dens: 0.5 });
+  yield* pauseModel();
   // the white steel pergola over the north-west entrance
   { const p = lerp2(F[63], F[66], 0.5), M = entrance(F, p[0], p[1], 12, 5.5, { cc: '#d9d9d4' });
     for (let k = 0; k <= 8; k++) { const x = -9 + k * 2.25; box('mlSteel', 0.25, 0.4, 13, { M, p: [x, 9 + k * 0.15, 4.5], rx: -0.18, noao: true }); }
     for (let k = 0; k <= 5; k++) box('mlSteel', 19, 0.3, 0.25, { M, p: [0, 9.2 + k * 0.05 + (5 - k) * 0.38 * 0, -1 + k * 2.4], rx: 0, noao: true });
     for (const s of [-1, 1]) { const R = new THREE.Matrix4().makeRotationZ(s * 0.25); R.setPosition(s * 8.5, 0, 10); cyl('mlSteel', 0.25, 0.35, 10.2, 8, { M: new THREE.Matrix4().multiplyMatrices(M, R) }); } }
-  for (const Pk of PARK_FORUM) parkLamps(Pk, F, 9733);
-  const o = end('Forum Palermo');
+  for (const Pk of PARK_FORUM) yield* parkLamps(Pk, F, 9733);
+  const o = yield* endSteps('Forum Palermo');
   o.userData.solids = [[F.flat(), null, yT], [FORUM_CINEMA.flat(), null, yC], [[tx - 4, tz - 4, tx + 4, tz - 4, tx + 4, tz + 4, tx - 4, tz + 4], null, ty + 27]];
   return o;
 }
@@ -324,17 +336,19 @@ function palmTree(x, y, z, h) {
 const TW = FP_TORREW, TE = FP_TORREE, TB = FP_TORREBRIDGE;
 const TORRE_FAN = [-5153.7, -1955.0];
 
-function buildTorre() {
+function* buildTorre() {
   mats();
   const gW = groundOf(TW), gE = groundOf(TE), yW = gW.avg + 9.5, yE = gE.avg + 9.5;
   begin(Math.min(gW.lo, gE.lo));
   hall(TW, gW.lo - 0.6, yW, 'mlBrick', { roof: 'mlDeckPlain', cope: '#f1efe9', plinth: 0.7, pc: '#a9a59b' });
   hall(TE, gE.lo - 0.6, yE, 'mlBrick', { roof: 'mlDeckPlain', cope: '#f1efe9', plinth: 0.7, pc: '#a9a59b' });
+  yield* pauseModel();
   // the car parks on the roofs: parapet rails, bay lines, solar canopies in rows, lamp posts
   for (const [P, y, seed] of [[TW, yW, 9741], [TE, yE, 9742]]) {
     const e = edgesOf(P).sort((a, b) => b.L - a.L)[0], ux = e.ux, uz = e.uz, vx = -uz, vz = ux, cx = P.reduce((s, p) => s + p[0], 0) / P.length, cz = P.reduce((s, p) => s + p[1], 0) / P.length;
     for (const ed of edgesOf(P)) if (ed.L > 1) bx('flat', frame(ed.mx, y + 0.75, ed.mz, ed.nx, ed.nz), -ed.L / 2, ed.L / 2, 0, 0.35, -0.4, -0.25, { c: '#9aa0a3', noao: true });
     for (let k = -14; k <= 14; k++) {
+      yield* pauseModel();
       const px = cx + vx * k * 17, pz = cz + vz * k * 17;
       for (const [s0, s1] of cutLine(px, pz, ux, uz, P)) {
         if (s1 - s0 < 16) continue;
@@ -349,6 +363,7 @@ function buildTorre() {
       }
     }
   }
+  yield* pauseModel();
   // the glazed bridge over the canal, under a curved metal roof
   { const m0 = lerp2(TB[0], TB[3], 0.5), m1 = lerp2(TB[1], TB[2], 0.5), dx = m1[0] - m0[0], dz = m1[1] - m0[1], L = Math.hypot(dx, dz), W = Math.hypot(TB[3][0] - TB[0][0], TB[3][1] - TB[0][1]);
     const yb = Math.max(groundY(m0[0], m0[1]), groundY(m1[0], m1[1])), M = frame((m0[0] + m1[0]) / 2, yb, (m0[1] + m1[1]) / 2, dz / L, -dx / L), hl = L / 2 + 1;
@@ -357,6 +372,7 @@ function buildTorre() {
     const rows = []; for (const x of [-hl - 1, hl + 1]) { const r = []; for (let k = 0; k <= 14; k++) { const a = k / 14 * PI; r.push([x, 5.6 + Math.sin(a) * 3.2, -Math.cos(a) * (W / 2 + 0.8)]); } rows.push(r); }
     gridMesh('mlMetal', rows, (i, j, p) => [j * 0.5, i * 4], { M });
     for (let x = -hl; x <= hl; x += 3.5) for (const s of [-1, 1]) cyl('mlSteel', 0.12, 0.12, 5, 6, { M, p: [x, 0.6, s * (W / 2 - 0.3)] }); }
+  yield* pauseModel();
   // the fan-shaped piazza in front of the east hall
   { const w = wallAt(TE, TORRE_FAN[0], TORRE_FAN[1]), c = [w.px, w.pz], rows = [], a0 = Math.atan2(w.e.nz, w.e.nx);
     for (let r = 0; r <= 22; r += 2.75) { const row = []; for (let k = 0; k <= 16; k++) { const a = a0 - PI / 2 + k / 16 * PI, x = c[0] + Math.cos(a) * Math.max(r, 0.5), z = c[1] + Math.sin(a) * Math.max(r, 0.5); row.push([x, groundY(x, z) + 0.07, z]); } rows.push(row); }
@@ -366,18 +382,19 @@ function buildTorre() {
     const M = w.M, rr = []; for (const x of [-12, 12]) { const r = []; for (let k = 0; k <= 10; k++) { const a = k / 10 * PI * 0.55; r.push([x, 7.2 + Math.sin(a) * 2.4, Math.cos(a) * -1 + k * 0.9]); } rr.push(r); }
     gridMesh('mlMetal', rr, (i, j, p) => [j * 0.5, i * 4], { M });
     for (const x of [-10, 0, 10]) cyl('mlSteel', 0.18, 0.18, 8.2, 8, { M, p: [x, 0, 8.6] }); }
+  yield* pauseModel();
   // the other entrances: the south end of the west hall, the bridge's west side
   entrance(TW, TW[0][0] + 6, TW[0][1] - 10, 12, 5.2, { cc: '#f1efe9' });
   entrance(TW, -5404, -2176, 10, 5.2, { cc: '#f1efe9' });
-  for (const Pk of PARK_TORRE) parkLamps(Pk, TW, 9743);
-  const o = end('La Torre');
+  for (const Pk of PARK_TORRE) yield* parkLamps(Pk, TW, 9743);
+  const o = yield* endSteps('La Torre');
   o.userData.solids = [[TW.flat(), null, yW], [TE.flat(), null, yE]];
   return o;
 }
 
 // (each anchor lies in the tile that holds its generic building, which the model replaces)
 export const MALL_LANDMARKS = [
-  { name: "Conca d'Oro", x: -4672, z: -7496, radius: 210, skipIds: ['w242727204'], build: buildConca },
-  { name: 'Forum Palermo', x: 4465, z: 2979, radius: 230, skipIds: ['w182699073'], build: buildForum },
-  { name: 'La Torre', x: -5330, z: -2060, radius: 200, skipIds: ['w197367305'], build: buildTorre },
+  { name: "Conca d'Oro", x: -4672, z: -7496, radius: 210, skipIds: ['w242727204'], ...streamed(buildConca) },
+  { name: 'Forum Palermo', x: 4465, z: 2979, radius: 230, skipIds: ['w182699073'], ...streamed(buildForum) },
+  { name: 'La Torre', x: -5330, z: -2060, radius: 200, skipIds: ['w197367305'], ...streamed(buildTorre) },
 ];

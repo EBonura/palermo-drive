@@ -2,14 +2,14 @@
 import { streamed } from './parts.js';
 import * as THREE from 'three';
 import {
-  PI, bx, gridMesh, begin, end, pauseModel, setBase, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, archShape, rectShape, prism, pyramid, gable,
+  PI, bx, gridMesh, begin, end, endSteps, pauseModel, setBase, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, archShape, rectShape, prism, pyramid, gable,
   mul, tr, rotY, frame, pairsOf, centroid, obb, facing, groundRange, ringSegs, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG,
   balus, rail, statue, horse, palm, crenel, crag,
 } from './lmc-kit.js';
 import { FP } from './landmarks-city-data.js';
 import { PITCH_Y } from '../stadium/stadium-ground.js';
-import { buildCrowd } from '../stadium/stadium-crowd.js';
-import { buildCurva, curvaState } from '../stadium/curva-nord.js';
+import { buildCrowdSteps } from '../stadium/stadium-crowd.js';
+import { buildCurva, planCurva } from '../stadium/curva-nord.js';
 
 // grey-ochre limestone of the Pellegrino cliffs (the Utveggio footing; the Santuario has its own rock): mottled ochre and lichen-grey patches, short horizontal bedding cracks with a pale lip
 // under each, a few vertical joints and dark scrub specks. No long vertical streaks (they read as wood grain).
@@ -218,7 +218,7 @@ function pgRider(M0, phi, o = {}) {
 // Pompeian wall with a dark figured frieze, dentilled cornice, salmon drum with palmette crest, glazed copper dome; in the middle the arch block (archivolt, stained glass, eagle
 // corbel, angels, inscription, putti frieze, trophy panels, palmette crest) carrying the quadriga and a horse-and-rider group at each corner; a tall pavilion at each end of the rotunda.
 // ====================================================================================================
-function buildPolitea(ctx) {
+function* buildPolitea(ctx) {
   initShared(); ensureTrunk(); pgMats();
   const fp = FP.politeama, pts = pairsOf(fp.p), gr = groundRange(pts);
   const FX = -0.891, FZ = 0.454;                          // front normal (towards Piazza Ruggero Settimo, west-south-west)
@@ -239,6 +239,7 @@ function buildPolitea(ctx) {
   // ---- foundations
   bx('tufa', M, -27, 27, -(gr.hi - gr.lo) - 1.5, -0.12, -50, 33, { c: '#b9a67c' });
 
+  yield* pauseModel();
   // ---- the rotunda. Radii: wall 17.5, columns 20.6, slab edge 22.3, cornice 22.8 (inside the footprint)
   const RW = 17.5, RC = 20.6, BAY = 8.2 * PG_D, K0 = 24 * PG_D, NCOL = 9;
   const colAng = []; for (const sg of [-1, 1]) for (let k = 0; k < NCOL; k++) colAng.push(sg * (K0 + k * BAY));
@@ -249,22 +250,27 @@ function buildPolitea(ctx) {
     arcWall('pgtPompG', RW, 0.5, 7.4, a0, a1, 24, { M });
     deck(PL, RW, RC + 0.9, 7.4, a0, a1, 24, { M, c: '#b8ad98', noao: true }, true);
   }
+  yield* pauseModel();
   // ground colonnade: fluted shafts, lower third painted red, simple abacus
   for (const a of colAng) {
+    yield* pauseModel();
     const x = Math.sin(a) * RC, z = Math.cos(a) * RC, Mc = mul(M, mul(tr(x, 0.5, z), rotY(a)));
     cyl('pgtCol', 0.4, 0.42, 1.6, 10, { M: Mc, c: '#b5503a' });
     cyl('pgtCol', 0.36, 0.4, 3.1, 10, { M: Mc, p: [0, 1.6, 0], c: CREAM, uvo: [0, 0.27] });
     box(PL, 1.0, 0.18, 1.0, { M: Mc, p: [0, 4.7, 0], c: '#efe3c4', noao: true }); cyl(PL, 0.5, 0.36, 0.28, 10, { M: Mc, p: [0, 4.45, 0], c: '#e8dbb8', noao: true });
     box(PL, 0.95, 0.2, 0.95, { M: Mc, p: [0, -0.0, 0], c: '#e6d8b4' });
   }
+  yield* pauseModel();
   // ground entablature (architrave, polychrome frieze) and the slab of the first gallery
   band(PL, 17.4, 21.6, 5.4, 5.9, A0, A1, SEG, { M, c: '#eadbb4' });
   arcWall('pgtFrieze', 21.7, 5.9, 6.8, A0, A1, SEG, { M, uvk: [(A1 - A0) * 21.7 / 6.0, 1], noao: true });
   band(PL, 17.4, 22.3, 6.8, 7.4, A0, A1, SEG, { M, c: '#e6d6ae' });
 
+  yield* pauseModel();
   // first gallery: ochre Pompeian wall, Ionic columns, entablature with dentils and cornice
   for (const [a0, a1] of sideArcs) arcWall('pgtPomp', RW, 7.4, 13.8, a0, a1, 24, { M });
   for (const a of colAng) {
+    yield* pauseModel();
     const x = Math.sin(a) * RC, z = Math.cos(a) * RC, Mc = mul(M, mul(tr(x, 7.4, z), rotY(a)));
     cyl('pgtCol', 0.34, 0.38, 5.4, 10, { M: Mc, p: [0, 0.35, 0], c: CREAM, uvk: [1, 0.9], uvo: [0, 0.05] });
     box(PL, 0.95, 0.35, 0.95, { M: Mc, c: '#efe3c4' }); cyl(PL, 0.42, 0.42, 0.25, 10, { M: Mc, p: [0, 0.3, 0], c: '#b5503a', noao: true });
@@ -275,6 +281,7 @@ function buildPolitea(ctx) {
   band(PL, 17.4, 22.0, 13.8, 14.7, A0, A1, SEG, { M, c: '#e6d6ae' });                                               // architrave
   arcWall('pgtRelief', 22.1, 14.7, 15.05, A0, A1, SEG, { M, ...pgRegion(0, 352, 512, 32), uvk: [(A1 - A0) * 22.1 / 2.4, 32 / 512], noao: true });   // dentils
   band(PL, 17.4, 22.8, 15.05, 15.7, A0, A1, SEG, { M, c: '#eadbb4' });                                             // cornice
+  yield* pauseModel();
   // drum, palmette crest, glazed ring and dome
   arcWall(PL, 19.4, 15.7, 19.0, A0, A1, SEG, { M, c: '#f8b0a4', noao: false });
   for (let k = -4; k <= 4; k++) { const a = k * 19 * PG_D * 0.99, Mw = mul(M, mul(tr(Math.sin(a) * 19.45, 16.7, Math.cos(a) * 19.45), rotY(a))); box('pgtStone', 0.9, 1.5, 0.12, { M: Mw, c: '#ecdcb6', noao: true }); box('dark', 0.64, 1.2, 0.15, { M: Mw, p: [0, 0.15, 0.0], c: '#2a2d30', noao: true }); }
@@ -284,6 +291,7 @@ function buildPolitea(ctx) {
   cyl('dark', 12.3, 12.3, 1.5, 32, { M, p: [0, 19.7, 0], c: '#3a4448', noao: true });
   lathe('lead', [[12.9, 0], [11.8, 1.0], [8.8, 2.6], [4.5, 3.6], [0.01, 3.9]], 32, { M, p: [0, 21.2, 0], c: '#a9bdad', noao: true });
 
+  yield* pauseModel();
   // ---- arch block (width 15.7 m, front at z = 26.9)
   const BW = 15.7, BZ1 = 26.9, BZ0 = 12, OW = 6.3, OH = 11.5, SP = OH - OW / 2, ZF = BZ1 - 1.0;
   bx(ST, M, -BW / 2, BW / 2, 0, 19.9, BZ0, ZF, { c: '#f6eed6' });
@@ -309,6 +317,7 @@ function buildPolitea(ctx) {
   bx(PL, M, -4.4, 4.4, 0, 0.3, BZ1 - 0.2, BZ1 + 1.4, { c: '#cfc6b0' }); bx(PL, M, -4.0, 4.0, 0.3, 0.6, BZ1 - 0.2, BZ1 + 0.8, { c: '#d8cfba' });
   // stained glass, set back in the opening, and the dark vestibule behind it
   extrude('pgtGlass', archShape(OW, OH), 0.06, { M: mul(M, tr(0, 0, ZF + 0.05)), uv: 'keep', uvk: [1 / OW, 1 / OH], uvo: [0.5, 0], noao: true });
+  yield* pauseModel();
   // archivolt: two stepped rings from the impost blocks over the springing
   for (const [ro, ri, d] of [[4.3, 3.15, 0.3], [5.4, 4.3, 0.14]]) {
     const s = new THREE.Shape(), y0 = 7.6; s.moveTo(-ro, y0); s.lineTo(ro, y0); s.lineTo(ro, SP); s.absarc(0, SP, ro, 0, PI, false); s.lineTo(-ro, y0);
@@ -322,6 +331,7 @@ function buildPolitea(ctx) {
   panel('pgtRelief', BW + 0.6, 0.3, { M: mul(M, tr(0, 16.3, BZ1 + 0.1)), uvk: [(BW + 0.6) / 3.4 * 1.0, 32 / 512], uvo: [0, 1 - 384 / 512] });   // dentils under the cornice
   bx(PL, M, -BW / 2 - 0.5, BW / 2 + 0.5, 16.6, 17.2, BZ0, BZ1 + 0.8, { c: '#eadbb4' });
   bx(PL, M, -BW / 2 - 0.25, BW / 2 + 0.25, 16.3, 16.6, BZ0, BZ1 + 0.45, { c: '#e2d0a6' });
+  yield* pauseModel();
   // attic: putti frieze flanked by two trophy panels, framed by corner pilasters
   bx(PL, M, -BW / 2, BW / 2, 17.2, 19.5, BZ1 - 0.1, BZ1 - 0.0, { c: '#efe0ba' });
   bx(PL, M, -4.7, 4.7, 17.3, 19.4, BZ1, BZ1 + 0.05, { c: '#e2d0a6' });
@@ -336,6 +346,7 @@ function buildPolitea(ctx) {
   panel('pgtRelief', BW + 0.6, 1.0, { M: mul(M, tr(0, 19.9, BZ1 + 0.42)), ...pgRegion(0, 128, 512, 64), uvk: [(BW + 0.6) / 2.8, 64 / 512] });
   for (const sg of [-1, 1]) panel('pgtRelief', BZ1 - BZ0 + 0.5, 1.0, { M: mul(M, mul(tr(sg * (BW / 2 + 0.28), 19.9, (BZ0 + BZ1 + 0.5) / 2), rotY(sg * PI / 2))), ...pgRegion(0, 128, 512, 64), uvk: [(BZ1 - BZ0 + 0.5) / 2.8, 64 / 512] });
   for (const sx of [-1, 1]) for (const z of [BZ1 + 0.4, BZ0]) box('tile', 0.45, 0.6, 0.3, { M: mul(M, tr(sx * (BW / 2 + 0.3), 19.9, z)), c: '#e0905c', noao: true });
+  yield* pauseModel();
   // the quadriga (four horses abreast and the charioteer with a palm) and a horse-and-rider group on each corner, in dark green bronze
   const MQ = mul(M, tr(0, 19.9, BZ1 - 4.2));
   bx(PL, M, -9.4, 9.4, 19.9, 20.2, BZ1 - 6.5, BZ1 - 1.2, { c: '#d9c89e' });
@@ -346,6 +357,7 @@ function buildPolitea(ctx) {
   box('bronze', 0.16, 1.4, 0.16, { M: MQ, p: [0.6, 3.3, -2.9], rz: -0.35, c: '#4b6655', noao: true }); box('bronze', 0.06, 1.0, 0.06, { M: MQ, p: [1.0, 4.6, -2.9], rz: 0.3, c: '#5c7a52', noao: true });
   for (const sg of [-1, 1]) { const Mg = mul(M, mul(tr(sg * 6.7, 19.9, BZ1 - 2.6), rotY(sg * PI / 2))); pgHorse(Mg, 0.95, { c: '#4b6655' }); pgRider(Mg, 0.95, { c: '#4b6655' }); }
 
+  yield* pauseModel();
   // ---- end pavilions (tall, ashlar, red arched door, polychrome band) and the stage house behind
   const PW0 = 22.6, PW1 = 29.4, PH = 20.6, SZ0 = -1.0, SZ1 = -43.3, SW = 58.8;
   bx('polBack', M, -SW / 2, SW / 2, 0, PH, SZ1, SZ0);
@@ -357,13 +369,13 @@ function buildPolitea(ctx) {
   bx('flat', M, -SW / 2 + 3, SW / 2 - 3, PH + 0.5, PH + 0.9, SZ1 + 3, SZ0 - 3, { c: '#9a948a' });
   bx('polBack', M, -21.3, 21.3, 0, 19, SZ1 - 9, SZ1 + 0.1);
   bx(PL, M, -21.7, 21.7, 19, 19.6, SZ1 - 9.4, SZ1 + 0.1, { c: '#d0c3a0' });
-  return end('Politeama Garibaldi');
+  return yield* endSteps('Politeama Garibaldi');
 }
 
 export const POLITEAMA = {
   name: 'Politeama Garibaldi', x: -409, z: -1039, radius: 70, skipIds: [FP.politeama.id],
   // iron railing round the monument (an octagon of r ~ 8.6 m centred 49 m in front of the colonnade)
-  build: buildPolitea,
+  ...streamed(buildPolitea),
 };
 
 // ====================================================================================================
@@ -662,11 +674,11 @@ function* buildStadio() {
     yield* pauseModel();
   }
   // the crowd: rosanero fans on the seats of both tiers (src/stadium/stadium-crowd.js), none in the gate's tunnel or on the cut round it
-  const grp = end('Stadio Renzo Barbera');
+  const grp = yield* endSteps('Stadio Renzo Barbera');
   // the Curva Nord (src/stadium/curva-nord.js): the ultras' end, its banner, flags, smoke and the coreografia; it seats more fans there
-  const curva = buildCurva({ ST, D, N, U });
-  grp.add(buildCrowd({ ST, I, O, tiers: [[1, 2, 0.1, 0.95], [5, 6, 0.04, 0.96]], dense: curva ? curvaState.dense : null, skip: (x, y, z) => lat(x, z) > ext.lo - 0.5 && lat(x, z) < ext.hi + 0.5 && dep(x, z) > 30 && y - gc < 12 }));
-  if (curva) grp.add(curva);
+  const plan = yield* planCurva({ ST, D, N, U });
+  grp.add(yield* buildCrowdSteps({ ST, I, O, tiers: [[1, 2, 0.1, 0.95], [5, 6, 0.04, 0.96]], dense: plan?.dense, skip: (x, y, z) => lat(x, z) > ext.lo - 0.5 && lat(x, z) < ext.hi + 0.5 && dep(x, z) > 30 && y - gc < 12 }));
+  if (plan) grp.add(buildCurva({ ST, D, N, U }, plan));
   return grp;
 }
 

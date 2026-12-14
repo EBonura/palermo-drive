@@ -2652,7 +2652,18 @@ const BUILDERS = [
 ];
 
 const SKIP_IDS = ['w28002543', 'w24937131', 'w49750033', 'w815701117', 'r6309453.0', 'r6309453.1', 'w86870896', 'w49750065'];
-export function prepareLandmarks(ctx) { for (const id of SKIP_IDS) ctx.skip.add(id); }
+export function prepareLandmarks(ctx) {
+  for (const id of SKIP_IDS) ctx.skip.add(id);
+  // Resolve the fallback font for the stars on Politeama's inscription
+  // during loading. First use can otherwise block a drive through town.
+  if (ctx.renderer) {
+    const g = document.createElement('canvas').getContext('2d');
+    if (g) {
+      g.font = 'bold 24px serif';
+      g.measureText('★  POLITEAMA  ★  GARIBALDI  ★');
+    }
+  }
+}
 
 // The centro landmarks are built like the city landmarks (src/landmarks/landmarks-city.js): by the streamer, once the tile they stand on (and the tiles their footprint reaches
 // into) has loaded, so every height they read is the streamed ground, the same the terrain mesh, the roads and the car use. world.js keeps the group with the tile

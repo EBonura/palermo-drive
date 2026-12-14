@@ -10,7 +10,7 @@ const bundle = await require('esbuild').build({
   stdin: { contents: `
     export { slice } from './src/core/slice.js';
     export { CITY_LANDMARKS } from './src/landmarks/landmarks-city.js';
-    export { CENTRO_LANDMARKS } from './src/landmarks/landmarks.js';
+    export { CENTRO_LANDMARKS, prepareLandmarks } from './src/landmarks/landmarks.js';
     export { buildLater, finishNext } from './src/landmarks/lmc-kit.js';
   `, resolveDir: root },
   define: { 'import.meta.url': JSON.stringify('http://localhost/src/core/asset-url.js') },
@@ -25,14 +25,26 @@ try {
   await page.addScriptTag({ path: root + 'palermo-data.js' });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   await page.emulateCPUThrottling(Number(process.argv[3] || 1));
-  const rows = await page.evaluate(() => {
+  const { rows, loadingMs } = await page.evaluate(() => {
     const { CITY_LANDMARKS, CENTRO_LANDMARKS, buildLater, finishNext } = models;
     const ctx = { skip: new Set() }, rows = [];
+    const loadingStart = performance.now();
+    models.prepareLandmarks({ skip: new Set(), renderer: true });
+    const loadingMs = performance.now() - loadingStart;
     function digest(group) {
-      let hash = 2166136261, meshes = 0, tris = 0;
+      let hash = 2166136261, meshes = 0, tris = 0, instances = 2166136261, mosaic = 2166136261;
       group?.traverse(m => {
         if (!m.isMesh) return;
         const g = m.geometry;
+        for (const attr of [m.instanceMatrix, m.instanceColor]) {
+          if (!attr) continue;
+          const a = attr.array, bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+          for (let i = 0; i < bytes.length; i++) instances = Math.imul(instances ^ bytes[i], 16777619);
+        }
+        if (m.name === 'curva-mosaic') {
+          const cv = m.material.map.image, bytes = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+          for (let i = 0; i < bytes.length; i++) mosaic = Math.imul(mosaic ^ bytes[i], 16777619);
+        }
         meshes++; tris += (g.index || g.attributes.position).count / 3;
         for (const attr of [g.index, ...Object.keys(g.attributes).sort().map(k => g.attributes[k])]) {
           if (!attr) continue;
@@ -41,7 +53,7 @@ try {
         }
         g.dispose();
       });
-      return { hash, meshes, tris, palms: group?.userData.palms?.length || 0, trees: group?.userData.trees?.length || 0 };
+      return { hash, meshes, tris, instances, mosaic, palms: group?.userData.palms?.length || 0, trees: group?.userData.trees?.length || 0 };
     }
     for (const l of [...CENTRO_LANDMARKS, ...CITY_LANDMARKS]) {
       const t = performance.now();
@@ -68,7 +80,7 @@ try {
     // Force every checkpoint to suspend. Alternate independent jobs so an
     // accidentally shared collector cannot hide behind sequential execution.
     models.slice.ms = -1;
-    const names = ['Mondello beach front', 'Mondello beach gate', 'Antico Stabilimento Balneare di Mondello', 'Mondello cabins north', 'Villa Garibaldi (giant ficus)', 'Stadio Renzo Barbera', 'Giardino Inglese', 'Sferracavallo harbour boats', 'Via Barcarello east shore -15_-20'];
+    const names = ["Conca d'Oro", 'La Torre', 'Forum Palermo', 'Politeama Garibaldi', 'Mondello beach front', 'Mondello beach gate', 'Antico Stabilimento Balneare di Mondello', 'Mondello cabins north', 'Villa Garibaldi (giant ficus)', 'Stadio Renzo Barbera', 'Giardino Inglese', 'Sferracavallo harbour boats', 'Via Barcarello east shore -15_-20'];
     const jobs = CITY_LANDMARKS.filter(l => names.includes(l.name) && l.buildSteps)
       .map(l => ({ name: l.name, job: l.buildSteps(ctx) }));
     while (jobs.length) {
@@ -81,14 +93,16 @@ try {
         jobs.splice(i, 1);
       }
     }
-    return rows;
+    return { rows, loadingMs };
   });
+  console.log("Landmark preparation (ms)", loadingMs);
   if (errors.length) throw Error(errors.join('\n'));
   if (process.argv[4]) {
     const baseline = JSON.parse(fs.readFileSync(process.argv[4], 'utf8'));
     if (baseline.length !== rows.length) throw Error('Landmark count changed');
     rows.forEach((row, i) => {
-      for (const key of ['name', 'meshes', 'tris', 'hash']) {
+      for (const key of ['name', 'meshes', 'tris', 'hash', 'instances', 'mosaic', 'palms', 'trees']) {
+        if (!(key in baseline[i])) continue;
         if (row[key] !== baseline[i][key]) throw Error(row.name + ' differs from baseline: ' + key);
       }
     });

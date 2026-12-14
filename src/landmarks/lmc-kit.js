@@ -90,9 +90,13 @@ export function* pauseModel() {
 }
 export function setBase(y) { BASEY = y; }
 export function end(name) {
+  return endSteps(name, false).next().value;
+}
+export function* endSteps(name, sliced = true) {
   const g = new THREE.Group(); g.name = name; g.userData.lm = true;
   const dets = [];
   for (const k in BINS) {
+    if (sliced) yield* pauseModel();
     if (!BINS[k].length) continue;
     const { base, det } = splitBin(k, BINS[k], DEFS[k].opts.alphaTest, name);   // (the small parts apart, shown near: src/landmarks/lmc-lod.js)
     if (base.length) g.add(mesh(name, k, base));
@@ -133,8 +137,22 @@ export function collectPart(key, g) {
 export const box = (key, sx, sy, sz, o = {}) => part(key, UB, { ...o, s: [sx, sy, sz] });
 // axis-aligned box in the frame M, from (x0,y0,z0) to (x1,y1,z1), each range written either way round
 export const bx = (key, M, x0, x1, y0, y1, z0, z1, o = {}) => box(key, x1 - x0, y1 - y0, z1 - z0, { M, p: [(x0 + x1) / 2, y0, (z0 + z1) / 2], ...o });
+// Columns, railings and rooftop units repeat the same source geometry.
+// makePart reads it without mutation. Bound the cache for varying heights.
+const rounds = new Map();
+function roundGeometry(rt, rb, h, seg, open, start, arc) {
+  const id = rt + ':' + rb + ':' + h + ':' + seg + ':' + open + ':' + start + ':' + arc;
+  let g = rounds.get(id);
+  if (!g) {
+    g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, open, start, arc);
+    g.translate(0, h / 2, 0);
+    if (rounds.size >= 64) rounds.delete(rounds.keys().next().value);
+    rounds.set(id, g);
+  }
+  return g;
+}
 export function cyl(key, rt, rb, h, seg, o = {}) {
-  const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, !!o.open, o.t0 || 0, o.tl || 2 * PI); g.translate(0, h / 2, 0);
+  const g = roundGeometry(rt, rb, h, seg, !!o.open, o.t0 || 0, o.tl || 2 * PI);
   const tm = DEFS[key].texM;
   part(key, g, { uv: 'keep', uvk: [(o.tl || 2 * PI) * Math.max(rt, rb) / tm[0], h / tm[1]], ...o });
 }
@@ -146,7 +164,7 @@ export function sphere(key, r, o = {}) {
   part(key, g, { ...o, s: [r, r * (o.ky || 1), r * (o.kz || 1)] });
 }
 export function cone(key, r, h, seg, o = {}) {
-  const g = new THREE.ConeGeometry(r, h, seg, 1); g.translate(0, h / 2, 0);
+  const g = roundGeometry(0, r, h, seg, false, 0, 2 * PI);
   part(key, g, o);
 }
 // flat panel on its base-centre, facing +z, w x h metres; texture region via uvk/uvo (default the whole canvas)
