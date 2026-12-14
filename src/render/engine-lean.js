@@ -479,6 +479,13 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const mid = (e0 + e1) >> 1;
     if (recN[mid] === 0 && tan >= sBot[mid] && tanB <= sTop[mid]) return 0;
     if (useTree) {
+      // Drop the differing low bits of the endpoint indices to get
+      // their smallest common subtree. Its range may include extra rays,
+      // so it can prove occlusion, never visibility. The maximum wall
+      // distance and minimum slope must both clear the entire box.
+      const node = (TN + e0) >> (32 - Math.clz32(e0 ^ e1));
+      if ((tD1[node] <= d0 && tS1[node] > tan) ||
+          (tDL[node] <= d0 && tSL[node] > tan)) return 1;
       for (let l = e0 + TN, r = e1 + TN + 1; l < r; l >>= 1, r >>= 1) {
         if (l & 1 && !hid(l++, d0, tan, tanB)) return 0;
         if (r & 1 && !hid(--r, d0, tan, tanB)) return 0;

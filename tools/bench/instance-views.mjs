@@ -1,4 +1,4 @@
-// tools/release/withbrowser.sh node tools/bench/instance-views.mjs dist-stg [--crowns|--depth]
+// tools/release/withbrowser.sh node tools/bench/instance-views.mjs dist-stg [--crowns|--depth|--fan]
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -7,7 +7,7 @@ const puppeteer = createRequire(new URL('../build/package.json', import.meta.url
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const { server, port } = await startServer(resolve(process.argv[2]), '');
 try {
-  const mode = process.argv.includes('--depth') ? 'depth' : process.argv.includes('--crowns') ? 'crowns' : 'whole';
+  const mode = process.argv.includes('--fan') ? 'fan' : process.argv.includes('--depth') ? 'depth' : process.argv.includes('--crowns') ? 'crowns' : 'whole';
   let saved = 0;
   for (const at of ['1434,243.9,-2.61','17.5,0,0','-3033,-10177,-1.07','-2743,-1678,3','-830,-1830,0','-1660,-3267,0.4726','-504,632,0.5','988.8,-224.4,0']) {
     const page = await browser.newPage();
@@ -43,6 +43,7 @@ try {
         });
         for (const pass of [0,1,2]) {
           const old = pass !== 1;
+          if (mode === 'fan') lean.draw.tree = !old; // compare with the per-ray scan
           lean.skipInstanceDepth = mode === 'depth' && old;
           lean.wholeVehicles = lean.wholeTrees = old && whole;
           for (const [radii, values] of bounds) {
@@ -71,8 +72,12 @@ try {
     saved += result.before.triangles - result.after.triangles;
     console.log(at, JSON.stringify(result));
     assert.ok(result.after.triangles && result.after.triangles <= result.before.triangles);
+    if (mode === 'fan') {
+      assert.deepEqual(result.after, result.before);
+      assert.equal(result.changed, 0);
+    }
     assert.ok(result.max <= 4 && result.unstable < 1000);
     await page.close();
   }
-  if (mode !== 'whole') assert.ok(saved > 0);
+  if (mode === 'depth' || mode === 'crowns') assert.ok(saved > 0);
 } finally { await browser.close(); server.close(); }
