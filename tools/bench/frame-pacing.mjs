@@ -33,4 +33,24 @@ for (const jitter of [0, 2, 4, 6]) {
     assert.ok(Math.abs(accepted - 300) <= 1, hz + ' Hz with ' + jitter + ' ms jitter drew ' + accepted);
   }
 }
+// Quantised callbacks can fall on either side of a deadline. Check the
+// spacing as well as throughput so a burst cannot hide a skipped frame.
+for (const jitter of [2, 3, 4]) {
+  let draws = 0, uneven = 0;
+  for (let run = 1; run <= 20; run++) {
+    const perf = createPerf({ renderer: {} });
+    let seed = run * 123456, previous;
+    for (let i = 0; i < 31 * 120; i++) {
+      seed = seed * 16807 % 2147483647;
+      const offset = (2 * seed / 2147483647 - 1) * jitter;
+      if (perf.frame(Math.round(i * 1000 / 120 + offset)) || i < 120) continue;
+      if (previous !== undefined && i - previous !== 2) uneven++;
+      previous = i;
+      draws++;
+    }
+  }
+  const fps = draws / (20 * 30);
+  assert.ok(Math.abs(fps - 60) < (jitter === 4 ? 0.2 : 0.05), jitter + ' ms jitter drew ' + fps + ' fps');
+  assert.ok(uneven < draws * 0.03, uneven + ' uneven intervals at ' + jitter + ' ms jitter');
+}
 console.log('Passed steady refresh, jitter, refresh changes and post-stall frame pacing checks.');

@@ -13,10 +13,13 @@
 
 const STEP = 0.125;                              // pixel ratio is quantised: fewer distinct buffer sizes
 const FRAME60 = 1000 / 60;
+const TICK120 = FRAME60 / 2;
+const BLOCK120 = 12 * TICK120;
 const RATES = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240];
 const snapRefresh = ms => { const hz = 1000 / ms; let best = hz, bd = 0.04; for (const r of RATES) { const d = Math.abs(hz - r) / r; if (d < bd) { bd = d; best = r; } } return 1000 / best; };
 
 export function createPerf({ renderer }) {
+  let steady120 = false, pulse = 0, block1, block2, block3;
   let R = 0, rawLast, rawStart, rawCount = 0, lastExec = 0, due = 0, applied = 0, fps = 60;
   const ratioNow = () => renderer.getPixelRatio();
   function setRatio(r) {
@@ -34,20 +37,45 @@ export function createPerf({ renderer }) {
       if (rawLast === undefined || now <= rawLast || now - rawLast >= 60) {
         rawStart = now;
         rawCount = 0;
+        steady120 = false;
+        block1 = block2 = block3 = undefined;
+        pulse = 0;
       } else if (++rawCount === 12) {
+        // Require both 48 and 12 intervals near 120 Hz. The long window
+        // rejects nearby rates, the short one catches refresh changes.
+        // Allow one callback of jitter across the two endpoints.
+        steady120 = block3 !== undefined && Math.abs(now - block3 - 4 * BLOCK120) <= 9
+          && Math.abs(now - rawStart - BLOCK120) <= 9;
+        block3 = block2; block2 = block1; block1 = rawStart;
         R = snapRefresh((now - rawStart) / rawCount);
         rawStart = now;
         rawCount = 0;
-        if (R >= FRAME60 * 0.92) due = 0;
+        if (R >= FRAME60 * 0.92) due = pulse = 0;
       }
       rawLast = now;
       const r = R || FRAME60;
       if (r < FRAME60 * 0.92) {   // the 60 fps ceiling: on a display above 60 Hz a frame is drawn when it is due, so the average is 60 and the battery and heat of a 90, 120 or 144 Hz phone are spared
-        // A missed refresh is gone. Carrying that debt forward let a
-        // 120 Hz screen draw bursts 8 ms apart after a slow frame. Keep
-        // fractional cadence (e.g. 90 Hz) within one refresh of the target.
-        if (!due || now - due >= r * 0.9) due = now;
-        if (now < due - r * 0.25) return true;
+        if (steady120) {
+          // Estimate refresh times only for the skip decision. A noisy
+          // timestamp shouldn't swap the odd/even frames we draw.
+          if (!pulse) {
+            pulse = now;
+            due = now - lastExec < TICK120 * 1.5 ? now + TICK120 : now;
+          } else {
+            // Count a missed callback after 1.65 ticks. Follow slow drift
+            // by folding in only 8% of each timestamp's error.
+            const slots = Math.max(1, Math.floor((now - pulse) / TICK120 + 0.35));
+            const expected = pulse + slots * TICK120;
+            pulse = slots > 6 ? now : expected + (now - expected) * 0.08;
+          }
+          if (pulse < due - TICK120 * 0.45) return true;
+          if (pulse - due > TICK120 * 0.65) due = pulse;
+        } else {
+          // Forget missed refreshes while preserving fractional cadence at 90 Hz etc.
+          pulse = 0;
+          if (!due || now - due >= r * 0.9) due = now;
+          if (now < due - r * 0.25) return true;
+        }
         due += FRAME60;
       }
       const e = lastExec ? now - lastExec : 0; lastExec = now; if (e > 0 && e < 250) fps += (1000 / e - fps) * 0.05;
