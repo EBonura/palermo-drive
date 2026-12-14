@@ -10,7 +10,7 @@
 //   node tools/perf/gpucost.mjs diff --v gate,vogel [--spots qc] [--times 12,18.5,23] [--out dir] [--points 30]   # the same instant drawn with and without a variant: pixel differences (--points: at random places on the roads round the spot)
 //   node tools/perf/gpucost.mjs waste [--spots qc] [--top 45]                                          # each object in a flat colour: triangles drawn against pixels that reach the screen
 //   node tools/perf/gpucost.mjs eval --js file [--spots qc]                                            # a snippet run in the settled page (G, R, S, THREE, gl), its result as JSON
-//   node tools/perf/gpucost.mjs partcheck [--spots qc] [--points 40]                                   # random road places: only the parts in view against every part, pixels that differ
+//   node tools/perf/gpucost.mjs partcheck [--spots qc] [--points 40] [--terrain-only]                                   # random road places: only the parts in view against every part, pixels that differ
 //   node tools/perf/gpucost.mjs frame [--spots qc]                                                     # frame time at the phone's pixel ratio and animation frames per second, with and without src/render/shading.js and part drawing
 //   --q 'extra=1&...' adds to every page's query, --root <dir> serves another checkout (a before/after pair)
 // A frame is timed from the start of the game's animation callback to the end of a 1-pixel readPixels (the GPU has finished it). --k raises the pixel
@@ -169,7 +169,12 @@ try {
     }
     if (MODE === 'frame') for (const q of ['shade=off&lean=occ,shadow,walk,noparts', '', 'shade=off&lean=occ,shadow,walk,noparts', '']) console.log(q || 'as shipped', JSON.stringify((await page(port, spot, [{ do: 'time', pr: PR, n: 240 }, { do: 'fps', ms: 6000 }], { q })).filter(o => o.time || o.fps).map(o => o.time ? +o.time.tot.toFixed(2) : o.fps)));
     if (MODE === 'eval') { const m = await page(port, spot, [{ do: 'eval', pr: PR, js: fs.readFileSync(arg('js'), 'utf8') }]); console.log(JSON.stringify(m.find(o => 'eval' in o)?.eval, null, 1)); }
-    if (MODE === 'partcheck') { const m = await page(port, spot, [{ do: 'partcheck', pr: PR, points: +arg('points', 40) }]); console.log(JSON.stringify(m.find(o => o.partcheck)?.partcheck)); }
+    if (MODE === 'partcheck') {
+      const m = await page(port, spot, [{ do: 'partcheck', pr: PR, terrainOnly: !!arg('terrain-only', false), points: +arg('points', 40) }], { q: 'cloud=off' });
+      const result = m.find(o => o.partcheck)?.partcheck;
+      if (!result?.pts) throw new Error('No partition comparisons completed at ' + spot);
+      console.log(JSON.stringify(result));
+    }
     if (MODE === 'waste') {
       const m = await page(port, spot, [{ do: 'idpass', pr: 1 }]), o = m.find(x => x.idpass);
       if (o) {

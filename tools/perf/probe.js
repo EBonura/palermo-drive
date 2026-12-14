@@ -343,19 +343,57 @@
   }
 
   // Random places on the roads: the frame with only the parts in view against the same instant with every part of every mesh. A pixel that differs is a part that should have been drawn.
-  async function partcheck(points) {
+  async function partcheck(points, terrainOnly) {
     const next = roadPlaces();
-    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; let bad = 0, worst = 0, pts = 0, saved = 0, where = [];
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; let bad = 0, worst = 0, pts = 0, unstable = 0, where = [];
     for (let q = 0; q < points; q++) {
       const at = next(); if (!at) continue; const [x, z] = at;
       for (let i = 0; i < 14; i++) await frame();
-      R.render(S, G.camera); const a = grab(w, h), ja = P.partShots ? R.domElement.toDataURL('image/jpeg', 0.7) : '';
-      G.lean.wholeParts = true; R.render(S, G.camera); const b = grab(w, h), jb = P.partShots ? R.domElement.toDataURL('image/jpeg', 0.7) : ''; G.lean.wholeParts = false;
-      let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 8 || Math.abs(a[i + 1] - b[i + 1]) > 8 || Math.abs(a[i + 2] - b[i + 2]) > 8) n++;
+      // A readback can take several milliseconds. Hold the same time
+      // for prop fades and animation uniforms throughout the three draws.
+      const now = performance.now(), date = Date.now, wall = date();
+      const ownClock = Object.getOwnPropertyDescriptor(performance, 'now');
+      let a, b, c, ja, jb;
+      try {
+        Object.defineProperty(performance, 'now', { configurable: true, value: () => now });
+        Date.now = () => wall;
+        R.render(S, G.camera);
+        R.render(S, G.camera); a = grab(w, h); ja = P.partShots ? R.domElement.toDataURL('image/jpeg', 0.7) : '';
+        const savedRuns = [];
+        if (terrainOnly) {
+          S.traverse(o => {
+            if (!o.name.startsWith('terrain_') || !o.userData.leanRuns) return;
+            savedRuns.push([o, o.userData.leanRuns]);
+            o.userData.leanRuns = null;
+          });
+        } else G.lean.wholeParts = true;
+        try {
+          R.render(S, G.camera);
+          b = grab(w, h);
+          jb = P.partShots ? R.domElement.toDataURL('image/jpeg', 0.7) : '';
+        } finally {
+          G.lean.wholeParts = false;
+          for (const [o, runs] of savedRuns) o.userData.leanRuns = runs;
+        }
+        if (terrainOnly && !savedRuns.length) throw new Error('No terrain runs found');
+        // Re-render the original settings as a control for effects that
+        // advance between draws even when the camera has not moved.
+        R.render(S, G.camera);
+        c = grab(w, h);
+      } finally {
+        Date.now = date;
+        if (ownClock) Object.defineProperty(performance, 'now', ownClock);
+        else delete performance.now;
+      }
+      let n = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        if (Math.abs(a[i] - c[i]) > 8 || Math.abs(a[i+1] - c[i+1]) > 8 || Math.abs(a[i+2] - c[i+2]) > 8) unstable++;
+        if (Math.abs(a[i] - b[i]) > 8 || Math.abs(a[i+1] - b[i+1]) > 8 || Math.abs(a[i+2] - b[i+2]) > 8) n++;
+      }
       pts++; bad += n; if (n > worst) worst = n; if (n) where.push([Math.round(x), Math.round(z), n]);
       if (n > 100 && P.partShots) post({ partshot: [Math.round(x), Math.round(z), n], ja, jb, cam: G.camera.position.toArray().map(v => +v.toFixed(1)) });
     }
-    return { partcheck: { pts, w, h, badPixels: bad, worst, where: where.slice(0, 12) } };
+    return { partcheck: { pts, w, h, unstable, badPixels: bad, worst, where: where.slice(0, 12) } };
   }
 
   async function main() {
@@ -363,7 +401,8 @@
     G = window.game; R = G.renderer; S = G.scene;
     // Built releases inline Three and omit the raw modules. A census
     // only needs the base material method to distinguish custom shaders.
-    if (P.plan.every(step => step.do === 'census')) {
+    // Part comparisons use the game's renderer directly.
+    if (P.plan.every(step => step.do === 'census' || step.do === 'partcheck')) {
       S.traverse(o => {
         if (defaultProgramKey) return;
         for (let proto = matOf(o); proto; proto = Object.getPrototypeOf(proto)) {
@@ -399,7 +438,7 @@
         if (!on) { post({ error: 'no variant ' + step.v }); continue; }
         post({ ab: await ab(step.v, on, step.rounds || 3, step.n || 16, step.warm || 10), pr: R.getPixelRatio() });
       }
-      if (step.do === 'partcheck') post(await partcheck(step.points || 40));
+      if (step.do === 'partcheck') post(await partcheck(step.points || 40, step.terrainOnly));
       if (step.do === 'idpass') post(await idpass());
       if (step.do === 'eval') { await frame(); post({ eval: await (new Function('G', 'R', 'S', 'THREE', 'gl', 'return (async () => {' + step.js + '})()'))(G, R, S, THREE, gl) }); }
       if (step.do === 'diff') post(await diff(step.v, step.shots, step.points));
