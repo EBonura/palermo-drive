@@ -92,12 +92,40 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
     // the sound system: a stack of three boxes either side of the stage, on the grass, and a wall of boxes at the back of the stage
     const tex = [speakerTex(0), speakerTex(1), speakerTex(2)]; texs.push(...tex);
     const front = tex.map(t => M({ map: t })), side = black, SK = new THREE.Group(); SK.name = 'stacks'; G.add(SK); G.userData.stacks = SK;
-    const spk = (f, r, y, w, h, d, kind) => { const g = new THREE.BoxGeometry(w, h, d); geos.push(g); const fm = front[kind]; const m = new THREE.Mesh(g, [side, side, side, side, fm, side]); const [x, z] = at(f, r); m.position.set(x, y + h / 2, z); m.rotation.y = BR + Math.PI; m.castShadow = m.receiveShadow = true; SK.add(m); };   // (the box's +z face, turned to the crowd)
+    // All cabinets face the same way. Put the five plain faces together
+    // and keep one group per grille texture, including the emissive wash.
+    const unit = new THREE.BoxGeometry(), pos = [], normals = [], uv = [], faces = [[], [], [], []];
+    const spk = (f, r, y, w, h, d, kind) => {
+      const base = pos.length / 3, a = unit.attributes.position;
+      for (let i = 0; i < a.count; i++) {
+        // The mesh is turned towards the audience, so +x is left and +z is back towards the crowd.
+        pos.push(a.getX(i) * w - r, a.getY(i) * h + h / 2 + y - y0, a.getZ(i) * d + STAGE_D - f);
+      }
+      normals.push(...unit.attributes.normal.array);
+      uv.push(...unit.attributes.uv.array);
+      for (const group of unit.groups) {
+        const indices = faces[group.materialIndex === 4 ? 1 + kind : 0]; // BoxGeometry +z
+        for (let i = group.start; i < group.start + group.count; i++) indices.push(base + unit.index.getX(i));
+      }
+    };
     for (const sd of [-1, 1]) {
       const r = sd * (STAGE_W / 2 + 0.9), f = STAGE_D - 0.6, yb = gy(...at(f, r));
       spk(f, r, yb, 1.3, 1.1, 0.9, 0); spk(f, r, yb + 1.1, 1.3, 1.1, 0.9, 0); spk(f, r, yb + 2.2, 1.3, 0.9, 0.9, 1); spk(f, r, yb + 3.1, 1.3, 0.7, 0.9, 2);
     }
     for (let k = -2; k <= 1; k++) { const r = (k + 0.5) * 1.25; spk(STAGE_D + STAGE_DEEP / 2 - 0.45, r, y0 + STAGE_H, 1.2, 1.0, 0.8, 0); spk(STAGE_D + STAGE_DEEP / 2 - 0.45, r, y0 + STAGE_H + 1.0, 1.2, 0.8, 0.8, k & 1 ? 1 : 2); }
+    unit.dispose();
+    const cabinets = new THREE.BufferGeometry();
+    cabinets.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    cabinets.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    cabinets.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const indices = [];
+    faces.forEach((group, i) => { cabinets.addGroup(indices.length, group.length, i); indices.push(...group); });
+    cabinets.setIndex(indices);
+    geos.push(cabinets);
+    const speakers = new THREE.Mesh(cabinets, [side, ...front]), [sx, sz] = at(STAGE_D, 0);
+    speakers.position.set(sx, y0, sz); speakers.rotation.y = BR + Math.PI;
+    speakers.castShadow = speakers.receiveShadow = true;
+    SK.add(speakers);
     // the truss: two posts and a beam over the front of the stage, the banner hanging from it
     const TH = 5.2, tw = STAGE_W / 2 + 0.3;
     for (const sd of [-1, 1]) box(G, 0.28, TH, 0.28, steel, STAGE_D - STAGE_DEEP / 2 + 0.2, sd * tw, y0);
