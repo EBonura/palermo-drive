@@ -309,14 +309,15 @@ html.pd-gp .sf-card:not(.focus) .inf .pdk { display:none; }
 .sf-card .tx { align-items: flex-start; }
 .sf-card .tx b { font-size: calc(22 * var(--u)); }
 .sf-card:is(.focus:not(.off), :not(.off):hover, .picked) .tx b { font-size: calc(24 * var(--u)); }
-.sf-card .tx small, .sf-card .school { font: 700 max(11px,calc(14 * var(--u)))/1.05 var(--pd-cond); letter-spacing: .015em; }
-.sf-card .tx small { margin-top: 1px; color: #fff; }
-.sf-card .school { color: #ffadd1; margin-left: .45em; }
+.sf-card .school, .sf-plate.you .sf-who span.current { display: inline-flex; align-items: center; gap: .18em; font: 800 max(11px,calc(14 * var(--u)))/1 var(--pd-cond); letter-spacing: .02em; }
+.sf-card .school { color: #ffadd1; margin-left: .4em; }
 .sf-card:is(.focus:not(.off), :not(.off):hover, .picked) .school { color: #99255a; }
-.sf-card:is(.counter,.spent,.weak) { height: max(58px,calc(68 * var(--u))); }
+.sf-plate.you:has(.current) { grid-template-columns: calc(74 * var(--u)) minmax(0, 1fr) calc(92 * var(--u)); }
+.sf-root :is(.school,.stance,.current,.sf-cycle) svg { width: 1.15em; height: 1.15em; vertical-align: -.2em; }
+.sf-info .rule { margin: .5em 0 0; font: 600 max(12px,calc(15 * var(--u)))/1.15 var(--pd-cond); }
+.sf-card .tx small { margin-top: 1px; }
 .sf-card.off .tx { opacity: .68; }
 .sf-card .result { margin-top: 2px; text-transform: uppercase; font: 800 max(10px,calc(13 * var(--u)))/1.15 var(--pd-cond); padding: .08em .35em; color: #241422; background: #ffce48; white-space: nowrap; letter-spacing: .02em; }
-.sf-card.weak .result { background: #ddd5e4; }
 .sf-card.spent .result { color: white; background: #ac183b; }
 .sf-card.spent:not(.focus,:hover) b { color: #e7a3ae; text-decoration: line-through; }
 .sf-card.spent:not(.focus,:hover)::before { background: #351320; }
@@ -606,7 +607,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       </div>`;
     const q = s => root.querySelector(s);
     S.el = {
-      you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
+      you: q('[data-t=you]'), nYou: q('[data-n=you]'), aYou: q('[data-a=you]'), pYou: q('.sf-plate.you'), myStyle: q('.sf-who span'), tagYou: q('[data-g=you]'), foes: q('.sf-foes'), mark: q('.sf-mark'),
       help: q('.sf-help'), tapper: q('.sf-tapper'), pips: q('.sf-pips'), panel: q('.sf-panel'), fan: q('.sf-fan'),
       cards: [...root.querySelectorAll('.sf-card')], flee: q('.sf-flee'), fleeBar: q('.sf-flee i'),
       dock: q('.sf-dock'),
@@ -634,7 +635,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function plateFor(foe) {
     const r = S.duel.foes[foe.k], t = TYPES[foe.type], p = document.createElement('div');
     p.className = 'sf-plate them';
-    p.innerHTML = `<svg class="car" viewBox="0 0 12 10" aria-hidden="true"><path d="M1 1h10L6 9z" fill="#e8559a" stroke="#120a0e" stroke-width="1.5" stroke-linejoin="round"/></svg><b>${esc(foeName(foe))}${foe.k ? ' ' + (foe.k + 1) : ''}<span class="stance"></span></b><div class="sf-ticks">${'<i></i>'.repeat(TICKS)}</div>${S.pvp ? '<div class="sf-atb"><i></i></div>' : '<div class="sf-fp"></div>'}`;
+    p.innerHTML = `<svg class="car" viewBox="0 0 12 10" aria-hidden="true"><path d="M1 1h10L6 9z" fill="#e8559a" stroke="#120a0e" stroke-width="1.5" stroke-linejoin="round"/></svg><b>${esc(foeName(foe))}${foe.k ? ' ' + (foe.k + 1) : ''} <span class="stance"></span></b><div class="sf-ticks">${'<i></i>'.repeat(TICKS)}</div>${S.pvp ? '<div class="sf-atb"><i></i></div>' : '<div class="sf-fp"></div>'}`;
     p.addEventListener('pointerdown', e => { e.preventDefault(); setTarget(foe); });
     S.el.foes.appendChild(p);
     const int = document.createElement('div'); int.className = 'sf-int'; int.hidden = true; root.appendChild(int);
@@ -643,13 +644,21 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   function paintTime() {}
   function ticks(el, f, shown) { const on = Math.ceil(f.pac / f.max * TICKS), was = Math.ceil(shown / f.max * TICKS); [...el.children].forEach((i, k) => { i.classList.toggle('on', k < on); if (i.classList.toggle('lost', k >= on && k < was)) i.style.setProperty('--d', ((was - 1 - k) * 0.03).toFixed(2) + 's'); }); }   // --d: lost health drains from the far end
+  function showStyle(el, style) {
+    if (el.dataset.style === style) return;
+    el.dataset.style = style;
+    el.innerHTML = svg(style) + ' ' + esc(style === 'cori' ? T('Neutru', 'Neutral') : styleName(style));
+  }
   function paintBars() {
     if (!S?.el) return;
     const y = S.duel.you, n = S.el.nYou, was = n.dataset.v; ticks(S.el.you, y, S.shownYou);
+    if (S.pvp) {
+      S.el.myStyle.classList.add('current');
+      showStyle(S.el.myStyle, y.style);
+    }
     if (was !== String(y.pac) || n.dataset.m !== String(y.max)) { n.dataset.v = y.pac; n.dataset.m = y.max; n.innerHTML = `${y.pac}<small> / ${y.max}</small>`; if (was !== undefined && was !== String(y.pac)) { n.classList.remove('up', 'dn'); void n.offsetWidth; n.classList.add(y.pac < +was ? 'dn' : 'up'); } }   // a plain health bar: no label (the owner, 6 Dec 2026)
     for (const foe of S.foes) { const r = S.duel.foes[foe.k]; ticks(foe.el.ticks, r, foe.shown); foe.el.p.classList.toggle('down', r.down); foe.el.p.classList.toggle('tgt', foe === S.target && !r.down);
-      const stance = ' · ' + styleName(r.style) + ' · ' + Math.max(0, foe.shown ?? r.pac) + '/' + r.max;
-      if (foe.el.stance.textContent !== stance) foe.el.stance.textContent = stance;
+      showStyle(foe.el.stance, r.style);
       if (foe.el.fp) { const n = Math.max(0, Math.min(SCIATU_MAX, r.sciatu | 0)); if (foe.fpN !== n) { const fp = foe.el.fp; while (fp.children.length > n) fp.lastChild.remove(); while (fp.children.length < n) fp.appendChild(document.createElement('i')); foe.fpN = n; } } }   // the foe's breath
   }
   const queued = side => S.queue.some(q => q.side === side) || (S.cur && S.cur.side === side);
@@ -676,39 +685,31 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (m.heal) out.push({ c: 'heal', h: CH_HEART + m.heal, t: T(`Ti ripigghi ${m.heal}.`, `You get ${m.heal} back.`) });
     return out;
   }
-  const cardKey = id => { const tf = aimed(); return id + '|' + (tf ? tf.style : '') + '|' + (S.duel.you.weak || 0) + '|' + costOf(S.duel, id) + '|' + (S.duel.you.lastAttack || '') + '|' + (MOVES[id].heal ? S.duel.you.pac : MOVES[id].spread ? liveFoes().length : ''); };
+  const cardKey = id => { const tf = aimed(); return id + '|' + (tf ? tf.style : '') + '|' + (S.duel.you.weak || 0) + '|' + costOf(S.duel, id) + '|' + (S.duel.you.lastAttack || ''); };
   const infoOff = e => { if (!e.target.closest?.('.sf-card, .sf-info')) closeInfo(); };   // a tap anywhere else closes the help too (the fight waits while it is open)
   function closeInfo() { if (!S?.infoEl) return; removeEventListener('pointerdown', infoOff, true); S.infoEl.remove(); S.infoEl = null; S.el.cards[S.infoI]?.classList.remove('inf-on'); S.infoI = -1; }
   function info(i) {   // the "i" of a card: its chips, one a line, in words; a tap anywhere closes it
     if (!S) return; if (S.infoEl && S.infoI === i) return closeInfo(); closeInfo();
     const id = moveAt(i), m = MOVES[id], c = costOf(S.duel, id), el = document.createElement('div'); el.className = 'sf-info';
     const rival = aimed()?.style || 'cori';
-    const node = k => `<span class="${rival === k ? 'their' : BEATS[k] === rival ? 'good' : ''}">${esc(styleName(k))}</span>`;
+    const node = k => `<span class="${rival === k ? 'their' : BEATS[k] === rival ? 'good' : ''}">${svg(k)} ${esc(styleName(k))}</span>`;
     const cycle = `<span class="sf-cycle"><i>↗</i>${node('manu')}<i>↘</i>${node('testa')}<i>←</i>${node('vuci')}</span>`;
-    el.innerHTML = `<h4>${esc(nm(m))}</h4><h5>${esc(c ? T(`Custa ${c} ri ciatu`, `Costs ${c} breath`) : T('Gratis', 'Free'))}</h5><ul>${chipsOf(id).map(x => `<li><span class="c ${x.c}">${x.h}</span><span>${esc(x.t)}</span></li>`).join('')}</ul><small class="sf-key">${cycle}<span>${T('→ vinci', '→ beats')}<br>${T('Cori neutru', 'Heart neutral')}</span></small>`;
+    const rule = S.pvp ? T('Prendi lo stile del tuo ultimo attacco. Anche il rivale fa così.', 'Your last attack sets your style. The same goes for your rival.')
+      : T('Lo stile del rivale è fisso. Scegli la mossa che lo batte.', 'Their style is fixed. Pick a move that beats it.');
+    el.innerHTML = `<h4>${esc(nm(m))}</h4><h5>${esc(c ? T(`Custa ${c} ri ciatu`, `Costs ${c} breath`) : T('Gratis', 'Free'))}</h5><ul>${chipsOf(id).map(x => `<li><span class="c ${x.c}">${x.h}</span><span>${esc(x.t)}</span></li>`).join('')}</ul><small class="sf-key">${cycle}<span>${T('→ vinci', '→ beats')}<br>${T('Cori neutru', 'Heart neutral')}</span></small><p class="rule">${esc(rule)}</p>`;
     el.addEventListener('pointerdown', e => { e.stopPropagation(); closeInfo(); });
     root.appendChild(el); addEventListener('pointerdown', infoOff, true); S.infoEl = el; S.infoI = i; S.el.cards[i].classList.add('inf-on'); play('sf-move', 0.8);
   }
   function paintCard(card, id, i) {
     const m = MOVES[id], cost = costOf(S.duel, id), foe = aimed();
     const dm = m.dmg && foe && damage(id, S.duel.you, foe);
-    const facts = [cost + T(' ciatu', ' breath')];
-    if (dm) {
-      const split = m.spread && liveFoes().length > 1;
-      const amount = split ? dm.hits + T(' colpi', ' hits') : dm.total + T(' danni', ' damage');
-      facts.push(amount);
-      if (m.target === 'all' && !m.spread) facts.push(T('a tutti', 'all foes'));
-      if (m.push) facts.push(T('Subisci −', 'Take −') + m.push);
-      if (m.refill) facts.push(T('Ricarica', 'Recharge'));
-    } else if (m.heal) facts.push('+' + Math.min(m.heal, S.duel.you.max - S.duel.you.pac) + T(' vita', ' health'));
-    const school = styleName(m.style);
-    const badge = dm?.repeat ? T('Ripetuta −30% · Cancia!', 'Repeated −30% · Switch!')
-      : dm?.m > 1 ? school + T(' batte ', ' beats ') + styleName(foe.style) + ' · +' + Math.round((dm.m - 1) * 100) + '%'
-      : dm?.m < 1 ? T('Debole contro ', 'Weak against ') + styleName(foe.style) : '';
-    card.classList.toggle('weak', !!dm && !dm.repeat && dm.m < 1);
+    const price = cost <= 3 ? '<i></i>'.repeat(cost) : `${cost}<i></i>`;
+    const chips = chipsOf(id).map(x => `<span class="c ${x.c}">${x.h}</span>`).join('');
+    const badge = dm?.repeat ? T('Ripetuta −30%', 'Repeat −30%')
+      : dm?.m > 1 ? T('Batte ', 'Beats ') + styleName(foe.style) + ' +' + Math.round((dm.m - 1) * 100) + '%' : '';
     card.classList.toggle('spent', !!dm?.repeat);
     card.classList.toggle('counter', dm?.m > 1);
-    card.innerHTML = `<span class="rim"></span><span class="k"><span>${i + 1}</span><i class="pdk" data-k="A"></i></span><span class="tx"><b>${esc(nm(m))}${dm?.m > 1 ? '' : `<span class="school">${esc(school)}</span>`}</b><small>${esc(facts.join(' · '))}</small>${badge ? `<span class="result">${esc(badge)}</span>` : ''}</span><span class="inf" role="img" aria-label="${esc(T('Chi fa', 'What it does'))}"><span>i</span><i class="pdk" data-k="Y"></i></span>`;
+    card.innerHTML = `<span class="rim"></span><span class="k"><span>${i + 1}</span><i class="pdk" data-k="A"></i></span><span class="tx"><b>${esc(nm(m))}<span class="school">${svg(m.style)} ${esc(styleName(m.style))}</span></b><small><span class="cst">${price}</span><span class="ch">${chips}</span>${badge ? `<span class="result">${esc(badge)}</span>` : ''}</small></span><span class="inf" role="img" aria-label="${esc(T('Chi fa', 'What it does'))}"><span>i</span><i class="pdk" data-k="Y"></i></span>`;
   }
   // the turn banner, top right: whose turn it is and what is happening
   function setTurn(who, sub, head) {
@@ -733,7 +734,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (i >= 0) {
         const card = S.el.cards[i], badge = card.querySelector('.result');
         const original = badge.textContent;
-        badge.textContent = T('Usa ', 'Use ') + styleName(MOVES[moveAt(i)].style) + T(' contro ', ' against ') + styleName(aimed().style) + ' · +50%';
+        badge.textContent = T('Usa ', 'Use ') + styleName(MOVES[moveAt(i)].style) + T(' contro ', ' against ') + styleName(aimed().style);
         S.coach = false;
         S.offered = true;
         later(4, () => { badge.textContent = original; });

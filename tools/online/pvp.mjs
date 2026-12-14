@@ -112,12 +112,15 @@ try {
     }
     await stand(); await sleep(11000);
     if (await open(A, B, 'styles')) {
+      ok('Neutral opening without a repeat penalty', await ev(A, () => document.querySelector('.sf-who .current')?.dataset.style === 'cori' && !document.querySelector('.sf-card.spent')));
       await ev(A, () => window.game.sfida.choose(0));
       const read = await until(() => ev(B, () => {
         const d = window.game.sfida.debug()?.duel;
         return d?.foes[0].style === 'manu' && document.querySelector('.sf-card.counter .result')?.textContent.includes('+35%');
       }), 10000);
       ok('A real attack exposes a counter on the rival screen', !!read);
+      ok('Both players see Manu after the first slap', await ev(A, () => document.querySelector('.sf-who .current')?.dataset.style === 'manu') && await ev(B, () => document.querySelector('.stance')?.dataset.style === 'manu'));
+      if (shots) await shot(B, 'answer');
       ok('Repeat attack marked on the attacker screen', await ev(A, () => document.querySelector('.sf-card.spent .result')?.textContent.includes('−30%')));
       await brawl(A, B, 'styles', {pickA:n => n % 4, pickB:n => n < 20 ? 2 : (n+1)%4});
     }
