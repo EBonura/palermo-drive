@@ -19,8 +19,8 @@ const RATES = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240];
 const snapRefresh = ms => { const hz = 1000 / ms; let best = hz, bd = 0.04; for (const r of RATES) { const d = Math.abs(hz - r) / r; if (d < bd) { bd = d; best = r; } } return 1000 / best; };
 
 export function createPerf({ renderer }) {
-  let steady120 = false, pulse = 0, block1, block2, block3;
-  let R = 0, rawLast, rawStart, rawCount = 0, lastExec = 0, due = 0, applied = 0, meanGap = FRAME60;
+  let blockSum = 0, phase = 0, steady120 = false, pulse = 0, block1, block2, block3;
+  let R = 0, fastUntil = 0, earlier, prior, rawLast, rawStart, rawCount = 0, lastExec = 0, due = 0, applied = 0, meanGap = FRAME60;
   const ratioNow = () => renderer.getPixelRatio();
   function setRatio(r) {
     const v = Math.max(0.25, Math.round(r / STEP) * STEP);
@@ -34,13 +34,17 @@ export function createPerf({ renderer }) {
       // usually has a short neighbour. Picking only short intervals could
       // misclassify a jittery 60 Hz stream as 75 Hz for the whole session.
       // Twelve intervals span whole cadence cycles at 60, 90 and 120 Hz.
-      if (rawLast === undefined || now <= rawLast || now - rawLast >= 60) {
-        rawStart = now;
+      if (rawLast === undefined || now < rawLast || now - rawLast >= 60) {
+        rawStart = now; blockSum = 0;
         rawCount = 0;
         steady120 = false;
         block1 = block2 = block3 = undefined;
-        pulse = 0;
+        fastUntil = 0; earlier = prior = undefined;
+        due = pulse = 0;
       } else if (++rawCount === 12) {
+        // The centre of the last 12 samples is 5.5 ticks behind the
+        // latest one. Average out rounding before choosing odd/even ticks.
+        phase = (blockSum + now) / 12 + 5.5 * TICK120;
         // Require both 48 and 12 intervals near 120 Hz. The long window
         // rejects nearby rates, the short one catches refresh changes.
         // Allow one callback of jitter across the two endpoints.
@@ -48,19 +52,28 @@ export function createPerf({ renderer }) {
           && Math.abs(now - rawStart - BLOCK120) <= 9;
         block3 = block2; block2 = block1; block1 = rawStart;
         R = snapRefresh((now - rawStart) / rawCount);
-        rawStart = now;
+        rawStart = now; blockSum = 0;
         rawCount = 0;
-        if (R >= FRAME60 * 0.92) due = pulse = 0;
-      }
+        if (R >= FRAME60 * 0.92) pulse = 0;
+      } else blockSum += now;
+      const pair = now - prior, triple = now - earlier;
+      earlier = prior;
+      prior = rawLast;
       rawLast = now;
-      const r = R || FRAME60;
+      // A single short interval can follow a late 60 Hz callback.
+      // Use two or three intervals to react before the 12-tick estimate.
+      const fast = pair < 20 || triple < 36;
+      if (fast) fastUntil = now + 1500;
+      const backAt60 = triple > 48 && pair > 31;
+      const measuredFast = R > 0 && R < FRAME60 * 0.92;
+      const r = backAt60 ? FRAME60 : measuredFast ? R : (fast ? TICK120 : FRAME60);
       if (r < FRAME60 * 0.92) {   // the 60 fps ceiling: on a display above 60 Hz a frame is drawn when it is due, so the average is 60 and the battery and heat of a 90, 120 or 144 Hz phone are spared
         if (steady120) {
           // Estimate refresh times only for the skip decision. A noisy
           // timestamp shouldn't swap the odd/even frames we draw.
           if (!pulse) {
-            pulse = now;
-            due = now - lastExec < TICK120 * 1.5 ? now + TICK120 : now;
+            pulse = Math.abs(phase - now) > 5 ? now : phase;
+            due = pulse - lastExec < TICK120 * 1.5 ? pulse + TICK120 : pulse;
           } else {
             // Count a missed callback after 1.65 ticks. Follow slow drift
             // by folding in only 8% of each timestamp's error.
@@ -73,10 +86,16 @@ export function createPerf({ renderer }) {
         } else {
           // Forget missed refreshes while preserving fractional cadence at 90 Hz etc.
           pulse = 0;
-          if (!due || now - due >= r * 0.9) due = now;
-          if (now < due - r * 0.25) return true;
+          if (!due || now - due >= r * 0.98) due = now;
+          if (now < due - r * 0.42) return true;
         }
         due += FRAME60;
+      } else {
+        // Keep the deadline through refresh changes. Only suppress a
+        // very early tick if we recently saw a faster display cadence.
+        const drift = now - due;
+        if (now < fastUntil && due && drift < -6.5 && now - lastExec < 10) return true;
+        due = (due && Math.abs(drift) < 8 ? due + drift * 0.1 : now) + FRAME60;
       }
       // Average durations before converting to fps. Averaging reciprocal
       // durations overstates throughput when fast and slow frames alternate.

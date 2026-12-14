@@ -51,9 +51,9 @@ for (const jitter of [2, 3, 4]) {
   }
   const fps = draws / (20 * 30);
   assert.ok(Math.abs(fps - 60) < (jitter === 4 ? 0.2 : 0.05), jitter + ' ms jitter drew ' + fps + ' fps');
-  assert.ok(uneven < draws * 0.03, uneven + ' uneven intervals at ' + jitter + ' ms jitter');
+  assert.ok(uneven < draws * 0.01, uneven + ' uneven intervals at ' + jitter + ' ms jitter');
 }
-console.log('Passed steady refresh, jitter, refresh changes and post-stall frame pacing checks.');
+
 
 const noisy = createPerf({ renderer: { domElement: {}, getPixelRatio: () => 2 } });
 let now = 1;
@@ -63,3 +63,31 @@ for (let i = 0; i < 600; i++) {
 }
 const rate = Number(noisy.hud().match(/fps (\d+)/)[1]);
 assert.ok(Math.abs(rate - 1000 / 17) < 1, 'alternating intervals displayed ' + rate);
+
+// Short changes can alias with the refresh estimator's 12-tick window.
+// Check physical intervals, including the boundaries between rates.
+for (const length of [6, 12, 24, 48]) {
+  const perf = createPerf({ renderer: {} });
+  let tick = 0, previous;
+  for (let cycle = 0; cycle < 60; cycle++) {
+    for (const step of [2, 1]) {
+      for (let i = 0; i < length; i++) {
+        tick += step;
+        if (perf.frame(Math.round(tick * 1000 / 120)) || cycle < 2) continue;
+        if (previous !== undefined) assert.equal(tick - previous, 2, 'switch every ' + length + ' ticks');
+        previous = tick;
+      }
+    }
+  }
+  assert.equal(previous, tick);
+}
+for (const jitter of [2, 4, 6]) {
+  const perf = createPerf({ renderer: {} });
+  let seed = 132;
+  for (let i = 0; i < 3600; i++) {
+    seed = seed * 16807 % 2147483647;
+    const offset = (2 * seed / 2147483647 - 1) * jitter;
+    assert.equal(perf.frame(Math.round(i * 1000 / 60 + offset)), false, 'skipped 60 Hz callback');
+  }
+}
+console.log('Passed steady refresh, jitter, refresh changes and post-stall frame pacing checks.');
