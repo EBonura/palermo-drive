@@ -28,6 +28,8 @@ const pedestrians = {
   remove(id) { assert.ok(live.delete(id)); }
 };
 const club = createNewbookclub({scene,car,game,pedestrians,groundAt:()=>3});
+assert.deepEqual([club.x,club.z],[776,156]);
+Object.assign(car,{x:329.1,z:-247});
 club.update(.1);
 assert.equal(scene.children.length,0);
 car.x = club.x;
@@ -53,10 +55,10 @@ club.update(.1);
 assert.equal(live.size,0);
 assert.equal(mesh.visible,false);
 car.x = club.x;
-for (const hour of [7,8,19,20,22,13]) {
+for (const hour of [3.99,4,8,18.99,19,20,22,13]) {
   game.time.hour = hour;
   club.update(.2);
-  assert.equal(live.size,hour>=8 && hour<20 ? 6 : 0);
+  assert.equal(live.size,hour>=4 && hour<19 ? 6 : 0);
   assert.equal(mesh.visible,live.size>0);
   assert.equal(scene.children.length,1);
 }

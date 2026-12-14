@@ -1,8 +1,9 @@
-// A community writing circle by the Fontana del Garraffello in the Vucciria.
-// Fictional daytime gathering, independent of the pub and job systems.
+// A community writing circle on the lawn of Piazza Magione.
+// Share the dancehall lawn on the opposite shift, using the city event clock.
 import * as THREE from 'three';
+import { inDayHours } from '../core/night-hours.js';
 
-const X = 329.1, Z = -247;
+const X = 776, Z = 156;
 const cast = ['nightgirl2','nightboy','nightgirl','metal_long','nightgirl3','nightboy2'];
 
 function stationery() {
@@ -78,7 +79,7 @@ function build(scene,groundAt) {
     pens.push({start,dx,dz});
     return {variant,x,z};
   });
-  // The sign faces the market lane. Give its reverse a separate UV winding.
+  // The sign faces the lawn approach. Give its reverse a separate UV winding.
   const sx=X+1.43, sz=Z-1.76, sy=groundAt(sx,sz);
   const board=(u,h,v)=>[sx+.94*u-.34*v,sy+h,sz+.34*u+.94*v];
   for (const side of [-1,1]) {
@@ -122,8 +123,8 @@ export function createNewbookclub({scene,car,pedestrians,groundAt,game}) {
     if(group)group.mesh.visible=false;
   }
   function update(dt) {
-    const d2=(car.x-X)**2+(car.z-Z)**2, hour=game.time?.hour ?? 13;
-    if (d2>75*75 || hour<8 || hour>=20) {
+    const d2=(car.x-X)**2+(car.z-Z)**2, hour=game.time?.hour;
+    if (d2>75*75 || !inDayHours(hour)) {
       if (ids.length) clear();
       return;
     }
