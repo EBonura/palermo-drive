@@ -185,3 +185,9 @@ The 30-frame WebKit census at 13:00, camera 0, recorded the following average so
 | Valdesi | 13,000 | 11,584 |
 | Foro Italico toward Porta Felice | 59,164 | 52,152 |
 | Tommaso Natale | 6,965 | 5,856 |
+
+### Windblown paper and leaves
+
+All eight atlas cells now include printed or organic surface detail, including a fictional Magione concert flyer, a local paper, a sweet wrapper and a [Ballarò panelle](https://tour.palermo.it/it/palermo/cosa-vedere/dettagli/piazza-ballaro) paper. No additional sheets or draws. Cell indices take 96 bytes at the default density, down from 384. The 720-step Chromium fixture covers wind, vehicle wake, proximity, fight visibility and crossing a synthetic shore. It checks an exact checksum of the previous transforms and cell IDs, and the atlas boundary of every piece.
+
+Run `tools/release/withbrowser.sh node tools/tests/wind-litter.mjs /tmp/litter.png`.
