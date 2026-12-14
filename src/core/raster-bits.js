@@ -35,5 +35,31 @@ export function* rasterBits(layers, aoi, k) {
 
 export function maskLookup(bits, aoi, k) {
   const [x0, z0, x1, z1] = aoi, W = Math.ceil((x1 - x0) * k), H = Math.ceil((z1 - z0) * k);
-  return (x, z) => { const i = ((x - x0) * k) | 0, j = ((z - z0) * k) | 0; if (i < 0 || j < 0 || i >= W || j >= H) return false; const n = j * W + i; return (bits[n >> 3] >> (n & 7) & 1) === 1; };
+  const lookup = (x, z) => { const i = ((x - x0) * k) | 0, j = ((z - z0) * k) | 0; if (i < 0 || j < 0 || i >= W || j >= H) return false; const n = j * W + i; return (bits[n >> 3] >> (n & 7) & 1) === 1; };
+  lookup.candidates = step => sampleCandidates(bits, x0, z0, W, H, k, step);
+  return lookup;
+}
+
+// A jittered grid sample can land anywhere within half a step of its
+// centre. Mark all grid points that could touch an occupied byte. Keep
+// the exact lookup for later, once the jitter has been calculated.
+function sampleCandidates(bits, x0, z0, W, H, k, step) {
+  const gx0 = Math.ceil(x0 / step), gz0 = Math.ceil(z0 / step);
+  const cols = Math.ceil(W / k / step) + 1, rows = Math.ceil(H / k / step) + 1;
+  const possible = new Uint8Array(cols * rows);
+  const pad = 0.5 + 1e-9;
+  for (let i = 0; i < bits.length; i++) {
+    if (!bits[i]) continue;
+    // Width need not be a multiple of eight. Split a byte crossing a row.
+    for (let p = i * 8, end = Math.min(p + 8, W * H); p < end;) {
+      const z = Math.floor(p / W), x = p - z * W, n = Math.min(W - x, end - p);
+      const a = Math.max(0, Math.ceil((x0 + x / k) / step - pad) - gx0);
+      const b = Math.min(cols - 1, Math.floor((x0 + (x + n) / k) / step + pad) - gx0);
+      const c = Math.max(0, Math.ceil((z0 + z / k) / step - pad) - gz0);
+      const d = Math.min(rows - 1, Math.floor((z0 + (z + 1) / k) / step + pad) - gz0);
+      for (let gx = a; gx <= b; gx++) for (let gz = c; gz <= d; gz++) possible[gx * rows + gz] = 1;
+      p += n;
+    }
+  }
+  return (gx, gz) => possible[(gx - gx0) * rows + gz - gz0];
 }

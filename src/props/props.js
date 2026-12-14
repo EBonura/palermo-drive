@@ -14,6 +14,7 @@ import { SUCA_TAGS } from '../progress/suca-tags.js';   // (the SUCA wall tags a
 import { speciesFor, SP } from './species.js';
 import { carriageway, TRUNK_CLEAR } from './tree-road.js';   // the one rule: a trunk keeps its radius + 0.6 m off the drawn carriageway, neighbours' asphalt included
 import { treeGeo } from './treegeo.js';
+import { pavementScan, PAVEMENT_STEP } from './pavement-noise.js';
 import { cellLevel, updateLevel, transitioning } from './cell-level.js';
 import { FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail } from './tree-detail.js';
@@ -2065,18 +2066,30 @@ function* generate(S, BUD) {
     const o = bl[bi], k = Math.floor((o.x0 + o.x1) / 2 / BU) * 4096 + Math.floor((o.z0 + o.z1) / 2 / BU); bCov.set(k, (bCov.get(k) || 0) + Math.abs(signedArea(o.outer)));
     if ((bi & 255) === 255 && BUD.over()) yield;
   }
+  // Coverage is fixed once the building pass above finishes. Every plant
+  // in a 40 m square asks for the same nine cells and edge correction.
+  const coverage = new Map();
   const builtUp = (x, z) => {
-    const ci = Math.floor(x / BU), cj = Math.floor(z / BU); let a = 0;
+    const ci = Math.floor(x / BU), cj = Math.floor(z / BU), key = ci * 4096 + cj;
+    const cached = coverage.get(key);
+    if (cached !== undefined) return cached;
+    let a = 0;
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) a += bCov.get(i * 4096 + j) || 0;
     // where the square runs over the tile edge the neighbour's houses are not known (a 6 m margin only): divide by the part that is
     const fx = (Math.min((ci + 2) * BU, S.x1 + 6) - Math.max((ci - 1) * BU, S.x0 - 6)) / (3 * BU), fz = (Math.min((cj + 2) * BU, S.z1 + 6) - Math.max((cj - 1) * BU, S.z0 - 6)) / (3 * BU);
-    return Math.max(0, Math.min(1, (a / (9 * BU * BU * Math.max(0.35, fx * fz)) - BU0) / (BU1 - BU0)));
+    const density = Math.max(0, Math.min(1, (a / (9 * BU * BU * Math.max(0.35, fx * fz)) - BU0) / (BU1 - BU0)));
+    coverage.set(key, density);
+    return density;
   };
   // the old centre and the belts of the 1960s grid keep the planting, the cars and the lamps they have (the rules for the outskirts below leave them alone)
   const viale = (r, x, z) => /Regione Siciliana/.test(r.n || '') && !(isLane(r) && builtAt(x, z));   // a stretch of the Viale that is a fast road (its lanes are city streets where houses line them: src/roads/road-class.js)
   const OLD_ZONES = new Set(['corso', 'roma', 'old', 'alberg', 'kalsa', 'centro', 'politeama', 'viaLib', 'sacco', 'avenue', 'calat', 'fiera', 'resut', 'stazione', 'porto']);
+  // Plot candidates must pass inBounds. If even the farthest tile corner
+  // is inside the central exclusion, none can pass the oldCity test.
+  const centreRadius = 2000;
+  const centralTile = hyp2(Math.max(Math.abs(S.x0), Math.abs(S.x1)), Math.max(Math.abs(S.z0), Math.abs(S.z1))) < centreRadius;
   const oldCity = (x, z, n = '') => {
-    const d = hyp2(x, z); if (d < 2000) return true;
+    const d = hyp2(x, z); if (d < centreRadius) return true;
     const zn = zoneOf(x, z); return OLD_ZONES.has(zn) && !(zn === 'avenue' && d > 4500 && /Regione Siciliana/.test(n));   // (the far ends of the Viale Regione Siciliana are the outskirts)
   };
   // the tile's mapped fences and walls (their pieces are built and collided in src/walls/fences.js; the line is the same whatever the style): a tree or a pole does not stand in one
@@ -3515,7 +3528,7 @@ function* generate(S, BUD) {
       // ...and the plots themselves: the bare ground of the outskirts (no street layer, no mapped land cover, no house within 3 m) is not bare in the photos but scrub, carob and olive
       // in clumps with clearings between (a value noise of 50 m decides where the clumps are, so they have shape, and a spot always gets the same answer).
       const kerbed = S.paintMasks?.kerbed || (yield* rasterMaskIter([S.raised, S.green, S.paving], S.aoi, 1));
-      const anyArea = (S.areas || []).map(q => { const pts = pairs(q.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const v of pts) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < z0) z0 = v[1]; if (v[1] > z1) z1 = v[1]; } return { pts, x0, z0, x1, z1 }; });
+      const anyArea = centralTile ? [] : (S.areas || []).map(q => { const pts = pairs(q.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const v of pts) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < z0) z0 = v[1]; if (v[1] > z1) z1 = v[1]; } return { pts, x0, z0, x1, z1 }; });
       const inArea = (x, z) => { for (const q of anyArea) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return true; return false; };
       // (the four corners of the lattice cell asked last are kept, in eight slots by cell: a walk over a 3.4 m grid asks the same 50 m cell fifteen times running, and the hash's sine was a fifth of a tile's whole build)
       const vnC = new Float64Array(8 * 6).fill(NaN);
@@ -3526,7 +3539,7 @@ function* generate(S, BUD) {
       };
       const apron = (x, z) => (x - pitchCentre.x) ** 2 + (z - pitchCentre.z) ** 2 < 175 * 175 || airClear(x, z);
       let pn = 0; const pcap = 650 * DEN, STEP = 6.5;
-      for (let gx = Math.ceil(S.x0 / STEP); gx * STEP < S.x1 && pn < pcap; gx++) {
+      for (let gx = Math.ceil(S.x0 / STEP); !centralTile && gx * STEP < S.x1 && pn < pcap; gx++) {
         if (BUD.over()) yield;
         for (let gz = Math.ceil(S.z0 / STEP); gz * STEP < S.z1 && pn < pcap; gz++) {
           const h1 = hash3(gx * 0.71, gz * 1.13, 5.5), h2 = hash3(gx * 1.37, gz * 0.59, 6.6), h3 = hash3(gx * 0.33, gz * 0.47, 7.7);
@@ -3541,7 +3554,7 @@ function* generate(S, BUD) {
       // ...and all over them, the weeds (photos of the lots of the ZEN, Brancaccio and Bonagia: dry grass and mallow everywhere, stands of canes, bramble, a prickly pear, last year's
       // wild fennel): 2D sprites (SPRITES), thicker where the clumps are, on a 3.4 m grid of fixed hashes so a lot always grows the same weeds
       let sn = 0; const scap = 14000 * DEN, ST = 3.4;
-      for (let gx = Math.ceil(S.x0 / ST); gx * ST < S.x1 && sn < scap; gx++) {
+      for (let gx = Math.ceil(S.x0 / ST); !centralTile && gx * ST < S.x1 && sn < scap; gx++) {
         if (BUD.over()) yield;
         for (let gz = Math.ceil(S.z0 / ST); gz * ST < S.z1 && sn < scap; gz++) {
           const h1 = hash3(gx * 0.91, gz * 1.27, 15.5);
@@ -3558,7 +3571,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       // rubble and rubbish on the lots, as in the photos: tipped in heaps along the edge by the road (where a lorry can back up), several together, and loose
       // litter thin over the dust further in. Built-up outskirts only; a 23 m noise says which edges are tips.
       { let rn = 0; const RT7 = 7;
-        for (let gx = Math.ceil(S.x0 / RT7); gx * RT7 < S.x1; gx++) {
+        for (let gx = Math.ceil(S.x0 / RT7); !centralTile && gx * RT7 < S.x1; gx++) {
           if (BUD.over()) yield;
           for (let gz = Math.ceil(S.z0 / RT7); gz * RT7 < S.z1; gz++) {
             const h1 = hash3(gx * 0.61, gz * 1.17, 81.5); if (h1 > 0.5) continue;
@@ -3633,10 +3646,12 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           line(a[0], a[1], dx, dz, L, -nx, -nz, 0.05, 0.14, 0.42, 55, null);   // and small tufts in the gutter joint, fewer (its own run noise)
         }
       }
-      { const lawn = S.paintMasks?.lawn || (yield* rasterMaskIter([S.green], S.aoi, 1)), LT = 2.6;   // the lawns, medians and planted strips: daisies and long grass
+      if (S.green.length) { const lawn = S.paintMasks?.lawn || (yield* rasterMaskIter([S.green], S.aoi, 1)), LT = 2.6;   // the lawns, medians and planted strips: daisies and long grass
+        const possible = lawn.candidates(LT);
         for (let gx = Math.ceil(S.x0 / LT); gx * LT < S.x1; gx++) {
           if (BUD.over()) yield;
           for (let gz = Math.ceil(S.z0 / LT); gz * LT < S.z1; gz++) {
+            if (!possible(gx, gz)) continue;
             const h1 = hash3(gx * 0.83, gz * 1.19, 61.5); if (h1 > 0.6) continue;
             const h2 = hash3(gx * 1.43, gz * 0.37, 62.6), h3 = hash3(gx * 0.39, gz * 0.73, 63.7), x = (gx + h2 - 0.5) * LT, z = (gz + h3 - 0.5) * LT;
             if (!S.inBounds(x, z) || !lawn(x, z) || inB(x, z) || asphalt(x, z) || occHit(x, z, 0.3)) continue;
@@ -3644,11 +3659,12 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           }
         }
       }
-      { const PT = 0.9;                                                     // broken patches of pavement in the wild stretches: a knot of low weeds, a few metres across, not a sprinkle
+      { const PT = PAVEMENT_STEP, scan = pavementScan(S.z0, S.z1, hash3);
         for (let gx = Math.ceil(S.x0 / PT); gx * PT < S.x1; gx++) {
           if (BUD.over()) yield;
-          for (let gz = Math.ceil(S.z0 / PT); gz * PT < S.z1; gz++) {
-            const x0 = gx * PT, z0 = gz * PT; if (vn(x0 * 7 + 800, z0 * 7 - 260) < 0.8) continue;   // a 7 m noise, its top fifth
+          const count = scan.column(gx), x0 = gx * PT;
+          for (let i = 0; i < count; i++) {
+            const gz = scan.rows[i], z0 = gz * PT;
             const w = wild(x0, z0); if (w < 0.45) continue;
             const h1 = hash3(gx * 0.77, gz * 1.23, 71.5); if (h1 > 0.75) continue;
             const h2 = hash3(gx * 1.49, gz * 0.41, 72.6), h3 = hash3(gx * 0.37, gz * 0.79, 73.7), x = (gx + h2 - 0.5) * PT, z = (gz + h3 - 0.5) * PT;
