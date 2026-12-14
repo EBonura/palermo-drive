@@ -92,12 +92,25 @@ export function weld(g) {
   return g;
 }
 
+// Flat faces often get opposite signs of zero from the normal cross
+// product. They shade identically. Canonicalise only model normals and
+// leave the exact, general-purpose weld (including positions) untouched.
+export function weldModel(g) {
+  if (g.index) return g;
+  const n = g.attributes.normal?.array;
+  if (n) for (let i = 0; i < n.length; i++) if (n[i] === 0) n[i] = 0;
+  const job = weldSteps(g, true);
+  while (!job.next().done) {}
+  return g;
+}
+
 // Big coastal meshes can span several frames. Publish the new buffers only
 // after all attributes and indices have been remapped.
-export function* weldSteps(g) {
+export function* weldSteps(g, model = false) {
   const names = Object.keys(g.attributes), n = g.attributes.position.count, A = names.map(k => g.attributes[k]), old = g.index ? g.index.array : null;
-  if (n < 12 || A.some(a => !(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute)) return g;
-  const W = A.map(a => new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length)), S = A.map(a => a.itemSize), m = A.length;
+  if (n < 12 || A.some(a => a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute || a.count !== n ||
+    (!(a.array instanceof Float32Array) && !(model && a.array instanceof Uint8Array)))) return g;
+  const W = A.map(a => a.array instanceof Uint8Array ? a.array : new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length)), S = A.map(a => a.itemSize), m = A.length;
   // At most half full, without a 256 KiB minimum for tiny meshes.
   let bits = 5; while ((1 << bits) < n * 2) bits++;
   const size = 1 << bits, mask = size - 1, table = new Int32Array(size).fill(-1), map = new Uint32Array(n), keep = new Uint32Array(n);
@@ -120,7 +133,7 @@ export function* weldSteps(g) {
   }
   const attrs = [];
   for (let k = 0; k < m; k++) {
-    const a = A[k], s = S[k], src = a.array, dst = new Float32Array(u * s);
+    const a = A[k], s = S[k], src = a.array, dst = new src.constructor(u * s);
     for (let start = 0; start < u; start += 4096) {
       const end = Math.min(start + 4096, u);
       copyVertices(src, dst, keep, s, start, end);

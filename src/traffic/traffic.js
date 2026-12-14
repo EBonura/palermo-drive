@@ -12,7 +12,7 @@
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
 import * as THREE from 'three';
 import { shadowReach, trafficView } from './shadow-view.js';
-import { proj, freeCanvas } from '../core/core.js';
+import { proj, freeCanvas, weldModel } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parked } from '../props/props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
 import { footBlocksVehicleStep, FOOT_RADIUS } from '../player/foot-collisions.js';
@@ -295,7 +295,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   const CAP = MAXV + 16, MESH = {};
   for (const name of Object.keys(MODELS)) {
-    const m = new THREE.InstancedMesh(MODELS[name], MAT, CAP);
+    // The theft and remote-player paths still consume the original triangle
+    // lists. Only the street pool uses an indexed copy. The weld replaces
+    // every attribute, so only normals need a private copy up front.
+    const source = MODELS[name], draw = new THREE.BufferGeometry();
+    for (const [key, attr] of Object.entries(source.attributes)) draw.setAttribute(key, key === 'normal' ? attr.clone() : attr);
+    const m = new THREE.InstancedMesh(source.index ? source : weldModel(draw), MAT, CAP);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
     m.instanceColor.setUsage(THREE.DynamicDrawUsage);

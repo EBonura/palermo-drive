@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { scratchFor, signedDistanceGen } from './shore-distance.js';
 import { WATER_HOLES } from '../city/port-yard.js';
 const SEA_VCOLOR4 = !THREE.ShaderChunk.color_pars_vertex.includes('vec3 vColor');
-import { pairs, rng, weld } from '../core/core.js';
+import { pairs, rng, weldModel } from '../core/core.js';
 import { li, T } from '../core/lang.js';   // the game over card is written in the language shown, one at a time (src/core/lang.js)
 import { createWake } from './sea-wake.js';   // the wake of a lapa on floats (src/environment/sea-wake.js)
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';   // the clouds' shadows on the water
@@ -303,7 +303,7 @@ class Mesher {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('aTint', new THREE.Float32BufferAttribute(this.t, 1));
     g.computeVertexNormals(); // flat faces before sharing identical corners
-    weld(g); // the per-instance colours below are independent of vertex order
+    weldModel(g); // the per-instance colours below are independent of vertex order
     g.setAttribute('iCol1', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
     g.setAttribute('iCol2', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
     return g;

@@ -5,7 +5,7 @@
 import { placeWallsIter } from '../walls/wall-place.js';   // the walls as src/walls/fences.js places them, so the weeds and grime at a wall's foot follow the walls that stand
 import * as THREE from 'three';
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../player/foot-collisions.js';
-import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, weld } from '../core/core.js';
+import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, weldModel } from '../core/core.js';
 import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from '../environment/daynight.js';   // (read only: its shared night uniform lights the billboards)
 import { paintAtlas as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
@@ -4398,7 +4398,7 @@ function* instantiate(res, parent, BUD) {
     // and cell. Do this before creating the first mesh, never after upload.
     if (!M.indexed) {
       M.indexed = true;
-      for (const g of [M.geo, M.lo, M.lo2]) if (g && !g.index) weld(g);
+      for (const g of [M.geo, M.lo, M.lo2]) if (g && !g.index) weldModel(g);
     }
     const per = (M.geo.index || M.geo.attributes.position).count / 3;
     for (const [ckey, e] of cells.entries()) {
