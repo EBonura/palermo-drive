@@ -123,6 +123,37 @@ export function* weldSteps(g) {
   return g;
 }
 
+// The terrain grid already shares its corners. Only the appended pieces
+// of a cutting repeat vertices. Compare all float bits, including normals,
+// tint and interpolated surface masks, then compact that suffix in place.
+export function* compactCut(A, sizes, first, indices) {
+  const count = A[0].length / sizes[0] - first;
+  if (count < 2) return first + count;
+  const words = A.map((a, k) => new Uint32Array(a.buffer, a.byteOffset + 4 * first * sizes[k], count * sizes[k]));
+  let capacity = 4;
+  while (capacity < count * 2) capacity *= 2;
+  const table = new Int32Array(capacity).fill(-1), keep = new Uint32Array(count), map = new Uint32Array(count);
+  let unique = 0;
+  for (let i = 0; i < count; i += 1024) {
+    unique = weldRange(i, Math.min(i + 1024, count), unique, words, sizes, table, capacity - 1, keep, map);
+    if (sliceOver()) yield;
+  }
+  if (unique === count) return first + count;
+  for (let i = 0; i < indices.length; i++) indices[i] = first + map[indices[i] - first];
+  // First occurrences are in ascending order. Each write is at or before
+  // its source, so later vertices remain intact.
+  for (let k = 0; k < words.length; k++) {
+    const a = words[k], d = sizes[k];
+    for (let i = 0; i < unique; i++) {
+      const dst = i * d, src = keep[i] * d;
+      for (let j = 0; j < d; j++) a[dst+j] = a[src+j];
+    }
+    A[k] = A[k].subarray(0, (first + unique) * d);
+    if (sliceOver()) yield;
+  }
+  return first + unique;
+}
+
 // Keep the hot hash loop in a normal function so yielding does not require
 // saving the per-vertex loop state.
 function weldRange(start, end, u, W, S, table, mask, keep, map) {

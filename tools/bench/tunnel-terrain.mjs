@@ -16,8 +16,20 @@ async function measure(root, id, at) {
       const tile = [...game.world.tiles.values()].find(t => t.id === id);
       const terrain = tile.parts.terrain, g = terrain.geometry;
       const hash = async a => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', a))).map(n => n.toString(16).padStart(2, '0')).join('');
-      const report = { cut: terrain.userData.cut, vertices: g.attributes.position.count, index: await hash(g.index.array) };
-      for (const [name, attr] of Object.entries(g.attributes)) report[name] = await hash(attr.array);
+      // Vertex sharing can change raw indices. Hash the ordered triangle
+      // stream as read by the GPU, including every attribute at every corner.
+      const idx = g.index.array, vertices = g.attributes.position.count;
+      if (idx.some(i => i >= vertices || (idx instanceof Uint16Array && i === 65535))) throw Error('Invalid index');
+      let bytes = idx.byteLength;
+      const report = { cut: terrain.userData.cut, corners: idx.length };
+      for (const [name, attr] of Object.entries(g.attributes)) {
+        bytes += attr.array.byteLength;
+        const d = attr.itemSize, expanded = new Float32Array(idx.length * d);
+        for (let i = 0; i < idx.length; i++) {
+          for (let j = 0; j < d; j++) expanded[i*d+j] = attr.array[idx[i]*d+j];
+        }
+        report[name] = await hash(expanded);
+      }
       for (const key of ['raised', 'hard', 'sandb']) if (tile[key]) report[key] = await hash(tile[key]);
       if (id === '0_-2') {
         report.structures = {};
@@ -35,7 +47,7 @@ async function measure(root, id, at) {
           }));
         }
       }
-      return report;
+      return { report, vertices, bytes, indexBytes: idx.BYTES_PER_ELEMENT };
     }, id);
   } finally {
     await page.close();
@@ -45,10 +57,13 @@ async function measure(root, id, at) {
 try {
   for (const [id, at] of [['0_-2', '190,-735,0'], ['-6_-6', '-2700,-2570,0']]) {
     const before = await measure(process.argv[2], id, at);
-    assert.ok(before.cut && before.raised && before.hard);
+    assert.ok(before.report.cut && before.report.raised && before.report.hard);
     const after = await measure(process.argv[3], id, at);
-    assert.deepEqual(after, before);
-    console.log(id, after.vertices, 'vertices, terrain attributes, indices and surface masks match');
+    assert.deepEqual(after.report, before.report);
+    assert.ok(after.bytes <= before.bytes);
+    assert.equal(after.indexBytes, 2);
+    console.log(id, before.vertices, 'to', after.vertices, 'vertices,', before.bytes, 'to', after.bytes,
+      'bytes, index width', after.indexBytes, 'bytes, ordered triangle attributes and surface masks match');
   }
 } finally {
   await browser.close();

@@ -21,7 +21,7 @@ import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cyp
 import * as THREE from 'three';
 import { applyBounds, tileBounds } from '../render/tile-bounds.js';
 import { compactIds } from '../render/compact.js';
-import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weld, rememberTileMask } from '../core/core.js';
+import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weld, compactCut, rememberTileMask } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
 import { surfaceSupport } from '../workers/probe.js';
@@ -862,7 +862,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         }
       }
       if (sliceOver()) yield;
-      I = nv < 65536 ? new Uint16Array(ii + xi.length) : new Uint32Array(ii + xi.length); I.set(idx.subarray(0, ii)); I.set(xi, ii); ii += xi.length;
+      const vertices = yield* compactCut(A, sz, total, xi);
+      I = vertices < 65536 ? new Uint16Array(ii + xi.length) : new Uint32Array(ii + xi.length); I.set(idx.subarray(0, ii)); I.set(xi, ii); ii += xi.length;
     }
     if (TERRCHECK && pooledRes && !clip) {
       const ref = pooledRes;
