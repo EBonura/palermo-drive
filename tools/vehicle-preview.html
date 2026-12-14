@@ -101,6 +101,12 @@ if (m === 'mix') {
   const mesh = new THREE.InstancedMesh(geo, makeMaterial(), N);
   for (let i = 0; i < N; i++) { mesh.setMatrixAt(i, new THREE.Matrix4().makeRotationY((+q.get('yaw') || 0) * Math.PI / 180).setPosition((i - (N - 1) / 2) * 2.3, 0, 0)); mesh.setColorAt(i, new THREE.Color('#' + cols[i % cols.length])); }
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root = mesh;
+  if(m==='carretto'){
+    const {makeCarrettoDecal}=await import('../assets/traffic/carretto-art.js');
+    const boards=makeCarrettoDecal(mesh,N);
+    boards.count=N;
+    mesh.add(boards);
+  }
   // The people aboard a car whose cabin shows: the crowd's own sprites, written as src/traffic/traffic.js writeInstances writes them (src/vehicles/cabin.js seatPeople), by the
   // game's own crowd (src/streetlife/pedestrians.js) standing on a world of nothing. &people=0: none; &ids=3,8: which vehicle ids the row has (who is aboard goes by the id).
   if (geo.userData.seats && q.get('people') !== '0') {

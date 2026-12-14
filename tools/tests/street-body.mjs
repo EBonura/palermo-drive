@@ -80,3 +80,18 @@ for(const model of Object.values(TWO_WHEEL_MODELS)){
 for(const id of ['vespa','vespaB','bummularu','bummularuB','monopattino']){
   assert.ok(triangles(streetFinish(id,fleet[id]))<3000,id);
 }
+
+// Horse-drawn traffic bypasses streetFinish. Include the painted boards
+// and reserve a pair of triangles for each scripted occupant.
+const {carrettoDecalGeometry}=await import('../../assets/traffic/models.js');
+const boards=carrettoDecalGeometry();
+for(const id of ['carrozza','carrozzaTour','carretto']){
+  const g=fleet[id];
+  const extras=id==='carretto'?triangles(boards)+2:id==='carrozzaTour'?6:2;
+  assert.ok(triangles(g)+extras<3000,id+' with passengers');
+  for(const a of Object.values(g.attributes))assert.ok(a.array.every(Number.isFinite),id);
+  g.computeBoundingBox();
+  assert.ok(Math.abs(g.boundingBox.min.y)<.005,id+' ground contact');
+  assert.ok(triangles(distanceMesh(g,budgets[1]))<=budgets[1],id);
+}
+boards.dispose();

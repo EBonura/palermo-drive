@@ -1,3 +1,4 @@
+import { buildHorse } from '../vehicles/horse.js';
 import { cyclePanel, saddle, mudguard } from '../vehicles/cycle-panels.js';
 import { apePanels, transitPanels } from '../vehicles/commercial-body.js';
 // The garage vehicles and the tamarro parts, as merged-geometry templates. Owned by the driving work.
@@ -36,10 +37,13 @@ function addWheel(K, W, style, rimOpt, M) {
     }
     return;
   }
-  if (style === 'cart') { // spoked wooden cart wheel: a painted rim ring, thin tyre band, four crossing spokes and a hub
-    S.add(M.trim, tor(r * 0.93, r * 0.055, 5, 24).clone().rotateY(PI / 2)); S.add(MAT.dark, tor(r * 0.995, r * 0.02, 4, 24).clone().rotateY(PI / 2));
-    for (let k = 0; k < 4; k++) S.add(MAT.wood, box(w * 0.7, r * 0.06, r * 1.86), 0, 0, 0, k * PI / 4);
-    S.add(M.trim, cylX(r * 0.12, r * 0.12, w + 0.05, 8)); return;
+  if (style === 'cart') {
+    // Narrow, lightweight racing wheels with paired wire spokes.
+    S.add(MAT.tyre,tor(r*.955,r*.045,5,24).clone().rotateY(PI/2));
+    S.add(M.trim,tor(r*.904,r*.026,3,24).clone().rotateY(PI/2));
+    for(let k=0;k<8;k++) S.add(MAT.chrome,box(.011,.01,r*1.8),0,0,0,k*PI/8);
+    S.add(M.trim,cylX(.054,.054,w+.053,8));
+    return;
   }
   if (style === 'moped') S.add(MAT.tyre, tor(r * 0.9, r * 0.1, 6, 22).clone().rotateY(PI / 2)); else {
     // Rolled shoulders, a flat contact band and sidewalls meeting the rim.
@@ -733,45 +737,64 @@ function buildCamion(K, M, P, A) {
 }
 
 // ===================================================================================================================
-// HORSE AND SULKY (calesse da corsa): the vehicle of the "corse clandestine" night event, not in the garage. Cartoon horse, always happy.
+// HORSE AND SULKY (calesse da corsa): the vehicle of the "corse clandestine" night event, not in the garage.
 // ===================================================================================================================
 function buildSulky(K, M, P, A) {
   K.spec.tiltPivot = [0, 0.5, 0]; K.spec.barPos = [0, 1.2, 0.2]; K.spec.len = 3.6;
   K.group('tilt', [0, 0.5, 0]).group('bar', [0, 1.2, 0.2]);
-  const T = K.on('tilt'), coat = M.body, cart = M.trim, wood = MAT.wood, blk = MAT.black;
-  // the sulky: two big spoked wheels on a bare axle, a light frame, a seat and a footboard, the shafts, a pink pennant
-  for (const sx of [-1, 1]) {
-    const w = K.wheel(sx * 0.68, 0.5, -0.65, 0.5, 0.07, false); addWheel(K, w, 'cart', '', M);
-    T.limb(wood, [sx * 0.34, 0.5, -0.65], [sx * 0.28, 0.98, -0.7], 0.05);
-    T.limb(wood, [sx * 0.36, 0.78, -0.95], [sx * 0.4, 0.95, 1.25], 0.055);   // shafts to the horse
-    T.limb(cart, [sx * 0.3, 0.74, -0.02], [sx * 0.34, 0.52, -0.62], 0.035);
+  const T=K.on('tilt'),cart=M.trim;
+  // The seat, shafts and axle stay with the wheels. The harness follows
+  // the horse. The existing race camera and driver seat use these anchors.
+  for(const s of [-1,1]){
+    const wheel=K.wheel(s*.68,.5,-.65,.5,.07,false);
+    addWheel(K,wheel,'cart','',M);
+    T.tube(cart,[s*.566,.5,-.65],[s*.226,.956,-.734],.031,5);
+    T.tube(cart,[s*.566,.5,-.65],[s*.454,.848,-.057],.026,5);
+    T.tube(cart,[s*.206,.933,-.776],[s*.454,.848,-.057],.027,5);
+    T.tube(cart,[s*.454,.848,-.057],[s*.363,1.258,1.248],.022,5,.031);
+    T.tube(MAT.dark,[s*.363,1.258,1.248],[s*.267,1.435,1.318],.025,4);
+    T.add(MAT.dark,box(.144,.025,.25),s*.443,.828,-.074,-.25);
+    T.tube(MAT.black,[s*.141,1.317,-.484],[s*.349,1.493,1.204],.009,4);
+    T.tube(MAT.black,[s*.349,1.493,1.204],[s*.097,1.788,2.326],.009,4);
   }
-  T.add(MAT.dark, cylX(0.03, 0.03, 1.4, 6), 0, 0.5, -0.65);
-  T.add(cart, hexa([[-0.3, 0.95, -0.94], [0.3, 0.95, -0.94], [0.26, 0.95, -0.5], [-0.26, 0.95, -0.5], [-0.3, 1.02, -0.94], [0.3, 1.02, -0.94], [0.26, 1.02, -0.5], [-0.26, 1.02, -0.5]]));
-  T.add(cart, hexa([[-0.3, 1.02, -0.99], [0.3, 1.02, -0.99], [0.3, 1.02, -0.94], [-0.3, 1.02, -0.94], [-0.27, 1.34, -1.04], [0.27, 1.34, -1.04], [0.27, 1.34, -1.0], [-0.27, 1.34, -1.0]]));
-  T.add(cart, box(0.6, 0.04, 0.6), 0, 0.74, -0.3);
-  T.add(wood, box(0.8, 0.05, 0.05), 0, 0.88, 0.5);
-  T.tube(MAT.dark, [-0.22, 1.0, -0.98], [-0.22, 1.95, -0.98], 0.014, 5); T.add(colMat('#f27aa8', 0.6), box(0.012, 0.16, 0.34), -0.22, 1.82, -1.16);
-  for (const sx of [-1, 1]) T.tube(MAT.dark, [sx * 0.17, 1.18, -0.2], [sx * 0.1, 1.55, 2.0], 0.008, 4);   // reins
-  // the horse, in facets: body and head bob, four jointed legs and the tail swing (see rig.pose)
-  const B = K.anim('body', [0, 1.1, 0.9], { bob: 0.045 });
-  const ring = (z, w, ya, yb) => [[-w, ya, z], [w, ya, z], [w, yb, z], [-w, yb, z]], span = (G, m, a, b) => G.add(m, hexa([a[0], a[1], b[1], b[0], a[3], a[2], b[2], b[3]]));
-  const R0 = ring(-0.8, 0.12, -0.02, 0.28), R1 = ring(-0.45, 0.26, -0.3, 0.38), R2 = ring(0.3, 0.28, -0.36, 0.36), R3 = ring(0.82, 0.15, -0.08, 0.34);
-  span(B, coat, R0, R1); span(B, coat, R1, R2); span(B, coat, R2, R3);
-  B.add(cart, box(0.6, 0.76, 0.1), 0, 0.01, 0.2); B.add(cart, box(0.4, 0.04, 0.3), 0, 0.385, 0.15);
-  const Hd = K.anim('head', [0, 1.35, 1.55], { bob: 0.045, axis: 'x', amp: 0.07, freq: 2, steerY: 0.4 });
-  span(Hd, coat, [[-0.14, -0.3, -0.02], [0.14, -0.3, -0.02], [0.13, 0.12, -0.28], [-0.13, 0.12, -0.28]], [[-0.09, 0.4, 0.42], [0.09, 0.4, 0.42], [0.09, 0.66, 0.2], [-0.09, 0.66, 0.2]]);   // neck
-  Hd.add(coat, hexa([[-0.1, 0.36, 0.34], [0.1, 0.36, 0.34], [0.065, 0.2, 0.86], [-0.065, 0.2, 0.86], [-0.1, 0.7, 0.24], [0.1, 0.7, 0.24], [0.065, 0.4, 0.9], [-0.065, 0.4, 0.9]]));          // head
-  Hd.add(MAT.dark, hexa([[-0.066, 0.19, 0.82], [0.066, 0.19, 0.82], [0.06, 0.18, 0.95], [-0.06, 0.18, 0.95], [-0.066, 0.41, 0.86], [0.066, 0.41, 0.86], [0.06, 0.33, 0.97], [-0.06, 0.33, 0.97]]));   // muzzle
-  for (const sx of [-1, 1]) { Hd.add(MAT.white, box(0.02, 0.06, 0.07), sx * 0.092, 0.54, 0.5); Hd.add(blk, box(0.024, 0.04, 0.04), sx * 0.096, 0.54, 0.52); Hd.add(coat, box(0.05, 0.15, 0.05), sx * 0.07, 0.74, 0.26, 0.25); }
-  Hd.add(blk, hexa([[-0.03, -0.02, -0.3], [0.03, -0.02, -0.3], [0.03, 0.1, -0.2], [-0.03, 0.1, -0.2], [-0.035, 0.74, 0.2], [0.035, 0.74, 0.2], [0.035, 0.7, 0.34], [-0.035, 0.7, 0.34]]));   // mane
-  const tailA = K.anim('tail', [0, 1.3, 0.14], { axis: 'x', bias: 0.5, amp: 0.3, freq: 1, phase: 0.6, idle: 0.3 });
-  tailA.add(blk, hexa([[-0.04, -0.62, -0.42], [0.04, -0.62, -0.42], [0.05, -0.6, -0.28], [-0.05, -0.6, -0.28], [-0.05, 0, -0.04], [0.05, 0, -0.04], [0.05, 0.04, 0.06], [-0.05, 0.04, 0.06]]));
-  const leg = (nm, x, z, ph, hind) => { const L = K.anim(nm, [x, 0.86, z], { axis: 'x', amp: 0.75, freq: 1, phase: ph }), k = hind ? -0.07 : 0.03;   // the knee ahead of the line, the hock behind it
-    L.add(coat, hexa([[-0.05, -0.42, k - 0.055], [0.05, -0.42, k - 0.055], [0.05, -0.42, k + 0.055], [-0.05, -0.42, k + 0.055], [-0.08, 0.1, -0.12], [0.08, 0.1, -0.12], [0.08, 0.1, 0.12], [-0.08, 0.1, 0.12]]));
-    L.add(coat, hexa([[-0.04, -0.8, -0.04], [0.04, -0.8, -0.04], [0.04, -0.8, 0.05], [-0.04, -0.8, 0.05], [-0.045, -0.4, k - 0.05], [0.045, -0.4, k - 0.05], [0.045, -0.4, k + 0.05], [-0.045, -0.4, k + 0.05]]));
-    L.add(MAT.dark, box(0.1, 0.07, 0.13), 0, -0.825, 0.02); };
-  leg('fl', 0.17, 1.4, 0); leg('fr', -0.17, 1.4, PI * 0.5); leg('hl', 0.17, 0.4, PI, 1); leg('hr', -0.17, 0.4, PI * 1.5, 1);
+  T.add(MAT.dark,cylX(.031,.031,1.4,8),0,.5,-.65);
+  T.add(cart,cyclePanel([[-.981,1.044,.187,.045],[-.906,.987,.273,.081],
+    [-.697,.951,.254,.051],[-.493,.948,.178,.043]],8));
+  T.add(MAT.black,saddle(.462,.096,.396),0,1.017,-.702);
+  T.tube(MAT.dark,[-.214,1.015,-.932],[-.214,1.923,-.932],.012,4);
+  T.add(colMat('#f27aa8',.6),box(.012,.145,.32),-.214,1.84,-1.087);
+
+  const pivot={
+    body:[0,1.26,.946],head:[0,1.427,1.512],tail:[0,1.439,.096],
+    fl:[.154,1.146,1.453],fr:[-.154,1.146,1.453],
+    hl:[.154,1.146,.347],hr:[-.154,1.146,.347]
+  };
+  const groups={
+    body:K.anim('body',pivot.body,{bob:.042}),
+    head:K.anim('head',pivot.head,{bob:.042,axis:'x',amp:.064,freq:2,steerY:.31}),
+    tail:K.anim('tail',pivot.tail,{axis:'x',bias:-.071,amp:.114,freq:1,phase:.6,idle:.3})
+  };
+  // Opposite fore and hind legs move together at a trot.
+  for(const key of ['fl','fr','hl','hr']){
+    groups[key]=K.anim(key,pivot[key],{axis:'x',amp:.562,phase:key==='fl'||key==='hr'?0:PI});
+  }
+  const palette={coat:M.body,hair:MAT.black,muzzle:MAT.dark,hoof:MAT.dark};
+  buildHorse((part,key,g)=>{
+    const [x,y,z]=pivot[part];
+    groups[part].add(palette[key],g,-x,-y,.1-z);
+    g.dispose();
+  },true);
+  const frame=key=>groups[key].child(...pivot[key].map(v=>-v));
+  const body=frame('body'),head=frame('head');
+  body.add(cart,cyclePanel([[1.023,1.233,.329,.423],[1.113,1.23,.329,.425]],12,1));
+  body.add(MAT.black,saddle(.395,.1,.295),0,1.604,1.092);
+  head.add(cart,cyclePanel([[2.284,1.87,.115,.134],[2.35,1.816,.109,.114]],8,1));
+  for(const s of [-1,1]){
+    head.tube(MAT.black,[s*.123,2.129,2.013],[s*.094,1.781,2.339],.015,4);
+    head.add(MAT.chrome,cylX(.035,.035,.022,6),s*.105,1.807,2.334);
+    body.tube(cart,[s*.299,1.374,1.069],[s*.108,1.613,1.09],.028,4);
+    body.tube(MAT.black,[s*.327,1.332,1.051],[s*.279,1.388,.329],.016,4);
+  }
   Object.assign(A, {
     kind: 'horse', neon: null, glow: { w: 2, l: 4, z: 0.4 }, flank: null, exh: [], tails: [], seats: [{ x: 0, z: -0.7, y: 1.0 }], barK: 0, steerMax: 0.62, tipMax: 0, track: 0.68, rearTrack: 0.68, wheelR: 0.5, len: 3.6,
   });
