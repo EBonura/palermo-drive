@@ -941,10 +941,35 @@ function mats() {
   matConc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   matAsph = new THREE.MeshStandardMaterial({ map: TEX.asphalt, vertexColors: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 }
+// All structure surfaces are quads. Keep the four distinct corners local
+// to each face (hard normals and concrete data can differ across a seam).
+// Generate indices at final size, promoting to 32-bit only for large spans.
+class DeckBuf extends Buf {
+  flipped = [];
+  mesh(mat) {
+    const m = super.mesh(mat), count = m.geometry.attributes.position.count;
+    const Index = count > 65535 ? Uint32Array : Uint16Array;
+    const indices = new Index(count / 4 * 6);
+    for (let v = 0, i = 0; v < count; v += 4, i += 6) {
+      indices[i] = v; indices[i + 1] = v + 1; indices[i + 2] = v + 2;
+      indices[i + 3] = v; indices[i + 4] = v + 2; indices[i + 5] = v + 3;
+    }
+    // Reversing only the winding preserves the original diagonal on bends.
+    for (const v of this.flipped) {
+      const i = v / 4 * 6;
+      indices[i + 1] = v + 2; indices[i + 2] = v + 1;
+      indices[i + 4] = v + 3; indices[i + 5] = v + 2;
+    }
+    m.geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    return m;
+  }
+}
+
+const ZERO_UV = [0, 0, 0, 0, 0, 0, 0, 0];
 function quad(b, a, bb, c, d, nx, ny, nz, col, uv = null, k = 1) { // a b c d counter-clockwise seen from the normal side
   const u = uv || [0, 0, 1, 0, 1, 1, 0, 1];
   b.v(a[0], a[1], a[2], nx, ny, nz, col, u[0], u[1], k); b.v(bb[0], bb[1], bb[2], nx, ny, nz, col, u[2], u[3], k); b.v(c[0], c[1], c[2], nx, ny, nz, col, u[4], u[5], k);
-  b.v(a[0], a[1], a[2], nx, ny, nz, col, u[0], u[1], k); b.v(c[0], c[1], c[2], nx, ny, nz, col, u[4], u[5], k); b.v(d[0], d[1], d[2], nx, ny, nz, col, u[6], u[7], k);
+  b.v(d[0], d[1], d[2], nx, ny, nz, col, u[6], u[7], k);
 }
 
 // ---------- the road bridge ----------
@@ -952,12 +977,13 @@ function quad(b, a, bb, c, d, nx, ny, nz, col, uv = null, k = 1) { // a b c d co
 // over something (a New Jersey barrier on the fast roads, a kerb with an iron railing on the streets), and the same road carried on over the walled embankments of its ramps.
 const GIRDER = 1.4, FASCIA = 0.55, CANT = 0.9, JERSEY_H = 0.85, UPSTAND = 0.3, RAIL_H = 1.05;
 let matMetal = null;
-const concBuf = () => { const b = new Buf(); b.cc = []; return b; };
+const concBuf = () => { const b = new DeckBuf(); b.cc = []; return b; };
 const facing = (p0, p1, p2, nx, ny, nz) => ((p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1])) * nx + ((p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2])) * ny + ((p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0])) * nz >= 0;
 // a quad of the textured concrete (src/walls/wall-tex.js): u = [metres along, above the foot, below the top, dirt] at each corner; wound to face its normal
 function cquad(b, p0, p1, p2, p3, nx, ny, nz, col, u0, u1, u2, u3, k = 1) {
-  const L = facing(p0, p1, p2, nx, ny, nz) ? [[p0, u0], [p1, u1], [p2, u2], [p0, u0], [p2, u2], [p3, u3]] : [[p0, u0], [p2, u2], [p1, u1], [p0, u0], [p3, u3], [p2, u2]];
-  for (const [q, u] of L) { b.v(q[0], q[1], q[2], nx, ny, nz, col, 0, 0, k); b.cc.push(u[0], u[1], u[2], u[3]); }
+  if (!facing(p0, p1, p2, nx, ny, nz)) b.flipped.push(b.p.length / 3);
+  quad(b, p0, p1, p2, p3, nx, ny, nz, col, ZERO_UV, k);
+  b.cc.push(...u0, ...u1, ...u2, ...u3);
 }
 function fquad(b, p0, p1, p2, p3, nx, ny, nz, col, uv = null, k = 1) {   // quad(), wound to face its normal
   if (facing(p0, p1, p2, nx, ny, nz)) quad(b, p0, p1, p2, p3, nx, ny, nz, col, uv, k); else quad(b, p0, p3, p2, p1, nx, ny, nz, col, uv ? [uv[0], uv[1], uv[6], uv[7], uv[4], uv[5], uv[2], uv[3]] : null, k);
@@ -1096,7 +1122,7 @@ function buildRoadDeck(st) {
   for (let k = 0; k < n; k++) if (!inTiles(p[2 * k], p[2 * k + 1])) return null;   // (see initStructs)
   const g = new THREE.Group(); g.name = 'struct_' + r.id;
   const ys = st.ys, cw = r.cw, po = r.w / 2, h0 = idHash(r.id), h1 = idHash(r.id + ':m'), tone = 0.94 + 0.1 * h0;
-  const B = { conc: concBuf(), asph: new Buf(), metal: new Buf() }, M = TEX.asphalt.metres;
+  const B = { conc: concBuf(), asph: new DeckBuf(), metal: new DeckBuf() }, M = TEX.asphalt.metres;
   const jersey = /^(motorway|trunk|primary)/.test(r.hw) && !ARCHES[r.id];
   const metal = new THREE.Color(r.id === 'b828370088' ? '#d2a31e' : h1 < 0.4 ? '#4f6157' : h1 < 0.7 ? '#6a6f73' : '#7a5a44');   // (Via Oreto's bridge over the Oreto has yellow painted steel railings: Mapillary 1185733151887486, 313156593705687, 925776924661959)   // railings: green, grey, or rust brown
   const V = [];
@@ -1277,7 +1303,7 @@ function buildDeck(st) {
   for (let k = 0; k < n; k++) if (!inTiles(p[2 * k], p[2 * k + 1])) return null;   // (see initStructs)
   const g = new THREE.Group(); g.name = 'struct_' + r.id;
   const ys = st.ys, cw = r.f ? 0 : r.cw, ph = cw / 2 + (r.f ? 0 : SIDEWALK), po = r.w / 2;
-  const conc = new Buf(), asph = new Buf(), M = TEX.asphalt.metres;
+  const conc = new DeckBuf(), asph = new DeckBuf(), M = TEX.asphalt.metres;
   const T = [], N = [];
   for (let k = 0; k < n; k++) { // tangent and left normal per vertex (mitred)
     const a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1);
@@ -1433,7 +1459,7 @@ let matLamp = null;
 const idHash = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
 function buildTunnel(st, cut = st.cut) {
   const r = st.rec, g = new THREE.Group(); g.name = 'struct_' + r.id;
-  const { Q, seg, hw, W } = cut, m = Q.length, buf = new Buf(), road = new Buf(), lamps = new Buf(), M = TEX.asphalt.metres;
+  const { Q, seg, hw, W } = cut, m = Q.length, buf = new DeckBuf(), road = new DeckBuf(), lamps = new DeckBuf(), M = TEX.asphalt.metres;
   // the concrete (src/walls/wall-tex.js, concreteMaterial): a warm grey, a little warmer or cooler, lighter or darker from tunnel to tunnel; the texture darkens it to about the old flat grey
   const h0 = idHash(r.id), h1 = idHash(r.id + ':s'), tone = 0.95 + 0.1 * h0;
   const conc = (hex) => new THREE.Color(hex).lerp(new THREE.Color(hex).offsetHSL(-0.02, -0.03, 0), h1).multiplyScalar(tone);
@@ -1444,7 +1470,8 @@ function buildTunnel(st, cut = st.cut) {
   // the concrete's coordinates at every vertex of buf, in metres: [along the wall, above its foot, below its top, dirt] (the foot is 0.3 m under the road, so the road meets a wall at 0.3)
   const cc = [];
   const cq = (a, b, c, d, nx, ny, nz, col, ua, ub, uc, ud, k = 1) => {   // quad() with the concrete's coordinates at its corners
-    for (const [p, u] of [[a, ua], [b, ub], [c, uc], [a, ua], [c, uc], [d, ud]]) { buf.v(p[0], p[1], p[2], nx, ny, nz, col, 0, 0, k); cc.push(u[0], u[1], u[2], u[3]); }
+    quad(buf, a, b, c, d, nx, ny, nz, col, ZERO_UV, k);
+    cc.push(...ua, ...ub, ...uc, ...ud);
   };
   const TOPS = 6, NOTOP = 9;   // horizontal faces: up the layer, clear of the foot; and no streaks
   const sideU = sg => (sg > 0 ? 0 : 211.7) + h0 * 97;   // the two walls of a cutting, and two tunnels, are not the same stretch of the texture
@@ -1576,7 +1603,7 @@ function groundStrip(o) {
     if (gl === undefined || gr === undefined) return null;   // a tile of its line is not in yet
     L.push([lx, gl + 0.07, lz]); R.push([rx, gr + 0.07, rz]); S2.push(s);
   }
-  mats(); const buf = new Buf();
+  mats(); const buf = new DeckBuf();
   for (let k = 0; k + 1 < n; k++) fquad(buf, L[k], R[k], R[k + 1], L[k + 1], 0, 1, 0, WHITE, [hw / M, S2[k] / M, -hw / M, S2[k] / M, -hw / M, S2[k + 1] / M, hw / M, S2[k + 1] / M]);
   const m = buf.mesh(matAsph); m.receiveShadow = true; m.name = 'plain_' + r.id; return m;
 }
