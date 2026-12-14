@@ -39,7 +39,7 @@ import { buildFarTrees } from '../props/treefar.js';   // the far level of the t
 import { createFarCity } from './context.js';
 import { groundBlocks, indexGround } from './coarse-ground.js';
 import { createHills } from './hills.js';   // finer far mesh for the hill tiles (assets/world/hills.bin)
-import { GARDEN_REGION as GR } from './gardens.js';
+import { GARDEN_REGION as GR, gardenTile } from './gardens.js';
 import { fastIndex } from '../roads/expressway.js';   // where the fast roads are: the pavements along them are shoulders
 import { initFences, buildFences, dropFences } from '../walls/fences.js';   // walls and fences
 import { setWallBake } from '../walls/wall-place.js';   // the walls' places baked per tile, loaded with the manifest
@@ -1581,7 +1581,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'terrain'; yield* place(t, 'terrain', yield* terrainMesh(t, 2));
     yield;
     const g = new THREE.Group(); t.stage = 'streetsLow';
-    yield* streetsIter(t.data.streets, g, { layers: ['asphalt', 'paving', 'sand', 'water'], curbs: false, offset: true, drape: 18, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'asphalt' ? asphaltTint(tintFn(t, 'a')) : l === 'paving' ? tintFn(t, 'a') : null });
+    yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['asphalt', 'paving', 'sand', 'water'], curbs: false, offset: true, drape: 18, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'asphalt' ? asphaltTint(tintFn(t, 'a')) : l === 'paving' ? tintFn(t, 'a') : null });
     t.pvf = null;
     if (t.want === 0) { disposeObj(g); return; }
     yield* place(t, 'streets', g);
@@ -1608,7 +1608,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     onTileFull(t.k);   // (the tunnels' walls and portals at once: this terrain is cut away under them)
     yield;
     const g = new THREE.Group(); t.stage = 'streetsHi';
-    yield* streetsIter(t.data.streets, g, { layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : l === 'raised' ? tintFn(t, 'a') : null });
+    yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : l === 'raised' ? tintFn(t, 'a') : null });
     t.pvf = null;
     if (t.want < 2) { disposeObj(g); return; }
     yield* place(t, 'streetsHi', g);

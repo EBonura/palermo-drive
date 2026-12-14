@@ -8,6 +8,7 @@
 // Nothing here changes what is drawn: the programs are the ones the first draw would have made (same material, same object, same scene for the lights and fog; the depth ones with a render target set, as the shadow pass has).
 // A material is looked at once per kind of object (a WeakMap of sets), so a tile whose materials are all known costs one walk over its meshes.
 import * as THREE from 'three';
+import { raisedMaterial } from '../roads/streets.js';
 import { pedaloMaterial } from '../jobs/pedalo-material.js';
 import { surfStreet } from './city-surface.js';
 import { concreteStandIn, wallStandIn } from '../walls/wall-tex.js';
@@ -89,6 +90,9 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
       [new B({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), sign, false],
       [concreteStandIn(), concrete, true],
       [median, geoC, true],
+      // Cross into or out of Mondello without linking the other pavement shader.
+      [raisedMaterial(false), geoC, true],
+      [raisedMaterial(true), geoC, true],
       [new S({ map: tex, transparent: true, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0 }), geo, false],
       [pedaloMaterial(), boat, false, true],  // Mondello boats and buoys, always drawn with instance colours
       [new S({ map: tex, vertexColors: true, side: THREE.DoubleSide }), geoC, true],                                   // a landmark's tiled or painted surface (Porta Nuova's majolica)

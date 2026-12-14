@@ -11,7 +11,15 @@ const REG = { x0: -3950, z0: -10750, x1: -2150, z1: -8650, res: 2 };   // metres
 const KEEP = [[-3060, -10150, 80], [-2995, -10120, 45], [-2500, -8960, 45]];                // piazza Mondello with the harbour front, piazza Valdesi: stay paved
 const ROAD_MARGIN = 3.0, SAND_MARGIN = 14;                              // pavement kept this far from roads, and from the back of the beach (the promenade)
 export const GARDEN_REGION = REG;
-let cv = null, ctx = null, tex = null;
+// tools/tiles.py clips every street polygon to its tile. Include tiles
+// touching the boundary because the shader's step() includes both edges.
+export function gardenTile(i, j, size) {
+  return i * size <= REG.x1 && (i + 1) * size >= REG.x0 &&
+    j * size <= REG.z1 && (j + 1) * size >= REG.z0;
+}
+
+const mask = { value: null }, dirty = new THREE.Box2();
+let cv = null, ctx = null, tex = null, source = null, ready = false;
 
 function init() {
   if (cv || typeof document === 'undefined') return;
@@ -19,6 +27,10 @@ function init() {
   ctx = cv.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.fillStyle = '#fff'; for (const [x, z, r] of KEEP) { ctx.beginPath(); ctx.arc((x - REG.x0) / REG.res, (z - REG.z0) / REG.res, r / REG.res, 0, 7); ctx.fill(); }
   tex = new THREE.CanvasTexture(cv); tex.format = THREE.RedFormat; tex.flipY = false; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+  tex.onUpdate = () => { ready = true; };
+  mask.value = tex;
+  // A separate CPU-only source keeps Three from copying the old GPU pixels.
+  source = new THREE.Texture(cv);
 }
 
 function trace(poly) {   // poly: [outer, hole, ...] flat rings
@@ -27,33 +39,43 @@ function trace(poly) {   // poly: [outer, hole, ...] flat rings
     ctx.closePath();
   }
 }
-function inReg(poly) {
+function inReg(poly, margin) {
   const o = poly[0]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < o.length - 1; i += 2) { if (o[i] < x0) x0 = o[i]; if (o[i] > x1) x1 = o[i]; if (o[i + 1] < z0) z0 = o[i + 1]; if (o[i + 1] > z1) z1 = o[i + 1]; }
-  return x1 > REG.x0 && x0 < REG.x1 && z1 > REG.z0 && z0 < REG.z1;
+  if (!(x1 > REG.x0 && x0 < REG.x1 && z1 > REG.z0 && z0 < REG.z1)) return false;
+  // Round joins extend by the stroke radius, plus one antialiased pixel.
+  dirty.min.x = Math.min(dirty.min.x, Math.max(0, Math.floor((x0 - margin - REG.x0) / REG.res) - 1));
+  dirty.min.y = Math.min(dirty.min.y, Math.max(0, Math.floor((z0 - margin - REG.z0) / REG.res) - 1));
+  dirty.max.x = Math.max(dirty.max.x, Math.min(cv.width, Math.ceil((x1 + margin - REG.x0) / REG.res) + 1));
+  dirty.max.y = Math.max(dirty.max.y, Math.min(cv.height, Math.ceil((z1 + margin - REG.z0) / REG.res) + 1));
+  return true;
 }
 
 // Called with a tile's `streets` before its raised layer is built.
-export function gardenDraw(streets) {
+export function gardenDraw(streets, renderer) {
   init(); if (!ctx) return;
-  let any = false;
+  dirty.makeEmpty();
   ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round';
   for (const [layer, margin] of [['asphalt', ROAD_MARGIN], ['paving', ROAD_MARGIN], ['sand', SAND_MARGIN]]) {
     const polys = streets[layer]; if (!polys) continue;
     ctx.lineWidth = margin * 2 / REG.res;
     for (const poly of polys) {
-      if (!poly.length || !inReg(poly)) continue;
-      ctx.beginPath(); trace(poly); if (layer !== 'sand') ctx.fill('evenodd'); ctx.stroke(); any = true;
+      if (!poly.length || !inReg(poly, margin)) continue;
+      ctx.beginPath(); trace(poly); if (layer !== 'sand') ctx.fill('evenodd'); ctx.stroke();
     }
   }
-  if (any) tex.needsUpdate = true;
+  if (dirty.isEmpty()) return;
+  if (ready && renderer && !renderer.getContext().isContextLost()) {
+    renderer.copyTextureToTexture(source, tex, dirty, dirty.min);
+  } else tex.needsUpdate = true;
 }
 
 // Patches the raised-ground material (map: the slab texture); garden: the lawn texture to use.
 export function gardenPatch(mat, garden) {
-  init();
+  // Compiling this variant during loading needs no canvas. gardenDraw
+  // supplies the texture before the first garden mesh enters the scene.
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.gMask = { value: tex }; sh.uniforms.gTex = { value: garden };
+    sh.uniforms.gMask = mask; sh.uniforms.gTex = { value: garden };
     sh.uniforms.gRect = { value: new THREE.Vector4(REG.x0, REG.z0, 1 / (REG.x1 - REG.x0), 1 / (REG.z1 - REG.z0)) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xz;');

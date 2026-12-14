@@ -276,8 +276,10 @@ export const LAYERS = { asphalt: 0.0, paving: 0.01, sand: 0.005, verge: 0.004, w
 const POLY_OFFSET = { asphalt: [-2, -2], sand: [-1, -1], verge: [-1, -1], paving: [-3, -3], water: [0, 0], raised: [-4, -4], median: [-4, -4], green: [-5, -5], yard: [-4, -4] };
 
 const matCache = new Map();
-function layerMaterial(layer, offset) {
-  const key = layer + (offset ? '+' : '');
+export function raisedMaterial(gardens) { return layerMaterial('raised', true, gardens); }
+function layerMaterial(layer, offset, gardens) {
+  const masked = offset && layer === 'raised' && gardens;
+  const key = layer + (masked ? '+garden' : offset ? '+' : '');
   let mat = matCache.get(key);
   if (mat) return mat;
   const tex = { asphalt: TEX.asphalt, paving: TEX.balate, raised: TEX.sidewalk, median: TEX.median, green: TEX.grass, sand: TEX.sand, verge: TEX.verge, yard: TEX.yard }[layer];
@@ -285,7 +287,7 @@ function layerMaterial(layer, offset) {
     ? new THREE.MeshStandardMaterial({ color: '#2a6f8c', roughness: 0.1 })
     : new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: layer === 'asphalt' ? 0.85 : 0.95 });
   if (layer === 'yard') mat.color.setRGB(1.34, 1.32, 1.27);   // the texture is drawn dark so it can hold dark cracks; this brings the dust and asphalt to the grey of the photos
-  if (offset && layer === 'raised') gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/city/gardens.js
+  if (masked) gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/city/gardens.js
   surfStreet(mat, layer, tex && tex.metres);   // patches, slabs and polished balate (src/render/city-surface.js)
   if (offset) { const [f, u] = POLY_OFFSET[layer]; mat.polygonOffset = true; mat.polygonOffsetFactor = f; mat.polygonOffsetUnits = u; }
   matCache.set(key, mat);
@@ -301,7 +303,8 @@ export function* streetsIter(streets, group, opts = {}) {
   const yctx = { density: opts.density, curbs: offset ? curbIndex(streets.curbs) : null, fast: offset ? opts.fast : null };
   const g0 = opts.ground || groundY, f0 = !!opts.fine;   // (set again after every yield: another tile's build may have run in between)
   GROUND = g0; FINE = f0;
-  if (offset) gardenDraw(streets);
+  const gardens = opts.gardens !== false;
+  if (offset && gardens) gardenDraw(streets, opts.renderer);
   for (const layer of layers) {
     const polys = streets[layer];
     if (!polys || !polys.length) continue;
@@ -329,7 +332,7 @@ export function* streetsIter(streets, group, opts = {}) {
     }
     for (const [bm, ly] of [[bufs, layer], [ybufs, 'yard']]) for (const buf of bm.values()) {
       if (!buf.n) continue;
-      const mesh = buf.mesh(layerMaterial(ly, offset));
+      const mesh = buf.mesh(layerMaterial(ly, offset, gardens));
       weld(mesh.geometry);
       mesh.receiveShadow = true;
       mesh.name = 'street_' + ly;
