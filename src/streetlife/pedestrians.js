@@ -1812,28 +1812,28 @@ export function createPedestrians(env) {
     const i = addAgent(x, z, cell(x, z) || 1, zoneCode(x, z), true, 0, 1); if (i < 0) return false;
     VAR[i] = v; AGE[i] = 5; knock(i, nx, nz, true); return true;
   }
-  const attOut = { x: 0, y: 0, z: 0, th: 0 }, scriptOrder = [];
+  const attOut = { x: 0, y: 0, z: 0, th: 0 }, scriptOrder = [], scriptSeats = [];
   // does the move from (x0, z0) to (x1, z1), padded by 0.3 m, cross a building wall (walls2d; bridge and tunnel walls, s.lv, are left out)
-  let cw = [0, 0, 0, 0];
+  const cw = new Float64Array(4);
   const cwHit = s => {
     if (s.lv !== undefined) return false;
-    const [x0, z0, x1, z1] = cw, dx = x1 - x0, dz = z1 - z0, ex = s[2] - s[0], ez = s[3] - s[1], den = dx * ez - dz * ex;
+    const x0 = cw[0], z0 = cw[1], x1 = cw[2], z1 = cw[3], dx = x1 - x0, dz = z1 - z0, ex = s[2] - s[0], ez = s[3] - s[1], den = dx * ez - dz * ex;
     if (Math.abs(den) < 1e-9) return false;
     const ax = s[0] - x0, az = s[1] - z0, t = (ax * ez - az * ex) / den, u = (ax * dz - az * dx) / den;
     return t >= 0 && t <= 1.15 && u >= 0 && u <= 1;
   };
   function crossesWall(x0, z0, x1, z1) {
     const d = hyp2(x1 - x0, z1 - z0); if (d < 1e-4) return false;
-    const k = (d + 0.3) / d; cw = [x0, z0, x0 + (x1 - x0) * k, z0 + (z1 - z0) * k];
+    const k = (d + 0.3) / d; cw[0] = x0; cw[1] = z0; cw[2] = x0 + (x1 - x0) * k; cw[3] = z0 + (z1 - z0) * k;
     return walls2d.some(Math.min(cw[0], cw[2]), Math.min(cw[1], cw[3]), Math.max(cw[0], cw[2]), Math.max(cw[1], cw[3]), cwHit);
   }
   function updateScripted(dt, cam) {
     dt = clamp(dt, 0, 0.05); scriptClock += dt;
     const cpx = cam.position.x, cpz = cam.position.z;
+    const order = scriptOrder; order.length = 0;
     if (!scripted.size) { sK = 0; sSprites.geometry.instanceCount = sShadows.geometry.instanceCount = 0; sShow(false, false); return; }
     const sp = sPos.array, sa = sA.array, sb = sB.array;
     let k = 0;
-    const order = scriptOrder; order.length = 0;
     for (const c of scripted.values()) {
       if (c.state === 'walk') {
         const dx = c.tx - c.x, dz = c.tz - c.z, d = hyp2(dx, dz), step = c.speed * dt;
@@ -1856,13 +1856,18 @@ export function createPedestrians(env) {
     }
     // thrown, knocked or swept by a script (src/sciarra/brawl.js, src/jobs/job-civic.js, src/sciarra/sfida.js...): in the air, or moved more than 0.25 m in a frame, nobody goes through a wall
     // (the owner, 6 Dec 2026: people "very easily disappear into buildings"); walking to a goal is the script's own business
-    for (const c of order) {
+    // Partition after callbacks have run. Only the standing prefix casts ground shadows.
+    for (let i = 0; i < order.length; i++) {
+      const c = order[i];
+      if (c.state === 'seat' && c.seated) scriptSeats.push(c);
+      else if (scriptSeats.length) order[i - scriptSeats.length] = c;
       if (c.att || c.px === undefined) { c.px = c.x; c.pz = c.z; continue; }
       const mx = c.x - c.px, mz = c.z - c.pz;
       if ((c.lift > 0.05 || mx * mx + mz * mz > 0.0625) && c.state !== 'walk' && crossesWall(c.px, c.pz, c.x, c.z)) { c.x = c.px; c.z = c.pz; }
       c.px = c.x; c.pz = c.z;
     }
-    order.sort((a, b) => (a.state === 'seat' && a.seated) - (b.state === 'seat' && b.seated));   // standing first: only those get a ground shadow
+    for (let i = 0; i < scriptSeats.length; i++) order[order.length - scriptSeats.length + i] = scriptSeats[i];
+    scriptSeats.length = 0;
     let standing = 0;
     for (const c of order) {
       const v = VARIANTS[c.v], i = k++, seatedNow = c.att && c.seated, leg = LPC ? LPC_HIP + 1 : (v.leg || 19) * LK;

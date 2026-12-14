@@ -1228,6 +1228,17 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // The pools' matrices, for the camera as it is placed now (src/main.js calls this after the camera moved, every frame). A vehicle that neither the camera nor the sun's shadow can show is
   // left out: the shadow is the vehicle's sphere swept along the light down to the ground (the longest it can reach: 80 m), tested against the same view. loose (a wobbling camera, src/streetlife/drunk.js) keeps all.
   const dFr = new THREE.Frustum(), dFm = new THREE.Matrix4(), dInv = new THREE.Matrix4(), dSp = new THREE.Sphere(), dSw = new THREE.Sphere();
+  // A culled mesh can miss several draws. Extend its pending span until Three uploads it.
+  function dirtySlot(attr, slot) {
+    const size = attr.itemSize, start = slot * size, range = attr.updateRanges[0];
+    if (!range) attr.addUpdateRange(start, size);
+    else {
+      const end = Math.max(range.start + range.count, start + size);
+      range.start = Math.min(range.start, start);
+      range.count = end - range.start;
+    }
+    attr.needsUpdate = true;
+  }
   function writeInstances(cam, sunDir, loose) {
     for (const k in MESH) MESH[k].count = 0;
     const cull = !!cam && !loose;
@@ -1272,12 +1283,15 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           seatPeople(occ, S, v.id, A, o, v.h, Math.min(1, (OCC_R * OCC_R - d2) * OCC_FADE), m.userData.crew);
         }
       }
-      if (v.name === 'bus') (m === MESH.bus ? SIGN_ROW : SIGN_ROW_O).array[n] = v.plan ? v.plan.row : v.row || 0;
+      if (v.name === 'bus') {
+        const attr = m === MESH.bus ? SIGN_ROW : SIGN_ROW_O, row = v.plan ? v.plan.row : v.row || 0;
+        if (attr.array[n] !== row) { attr.array[n] = row; dirtySlot(attr, n); }
+      }
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
-      if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; m.instanceColor.needsUpdate = true; }
+      if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; dirtySlot(m.instanceColor, n); }
     }
     for (const k in MESH) { const m = MESH[k]; if (!m.count) continue; const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true; }   // only the slots in use, and nothing for a model with no vehicle on the road
-    if (SIGN) { SIGN.count = MESH.bus.count; if (SIGN.count) SIGN_ROW.needsUpdate = true; SIGN_O.count = MESH.busOld.count; if (SIGN_O.count) SIGN_ROW_O.needsUpdate = true; SIGN_T.count = MESH.teamBus.count; }
+    if (SIGN) { SIGN.count = MESH.bus.count; SIGN_O.count = MESH.busOld.count; SIGN_T.count = MESH.teamBus.count; }
     DECAL.count = MESH.apePol.count; CART_DECAL.count = MESH.carretto.count;
     if (occ) occ.occupantsEnd();
   }

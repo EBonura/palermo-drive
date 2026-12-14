@@ -240,13 +240,16 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
   const frontF = STAGE_D - STAGE_DEEP / 2, DEST = at(frontF - 3.2, 0), LANE = 2.3, ROOM = 2.6;
   function lane(dt) {
     const car = game.car, near = car && Math.hypot(car.x - CX, car.z - CZ) < 45, k = Math.min(1, dt * 3);
-    const ax = near ? car.x : 0, az = near ? car.z : 0, bx = DEST[0], bz = DEST[1], vx = bx - ax, vz = bz - az, vv = vx * vx + vz * vz || 1, open = near && coming;
+    const ax = near ? car.x : 0, az = near ? car.z : 0, bx = DEST[0], bz = DEST[1], vx = bx - ax, vz = bz - az, vv = vx * vx + vz * vz || 1, open = near && coming, want = open ? LANE : ROOM;
     for (const c of crowd) {
       let tx = 0, tz = 0;
       if (near) {
         const px = c.x - ax, pz = c.z - az; let t = open ? clamp((px * vx + pz * vz) / vv, 0, 1) : 0;   // the nearest point of the lane (or the lapa itself)
-        const qx = c.x - (ax + vx * t), qz = c.z - (az + vz * t), d = Math.hypot(qx, qz) || 0.01, want = open ? LANE : ROOM;
-        if (d < want) { const s = want - d; tx = qx / d * s; tz = qz / d * s; }
+        const qx = c.x - (ax + vx * t), qz = c.z - (az + vz * t);
+        if (Math.abs(qx) < want && Math.abs(qz) < want) {
+          const d = Math.hypot(qx, qz) || 0.01;
+          if (d < want) { const s = want - d; tx = qx / d * s; tz = qz / d * s; }
+        }
       }
       c.ox += (tx - c.ox) * k; c.oz += (tz - c.oz) * k;
     }

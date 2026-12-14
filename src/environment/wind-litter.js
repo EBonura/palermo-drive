@@ -108,52 +108,72 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
   for (let i = 0; i < N; i++) P.push({ k: KINDS[0], s: 0.2, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, air: false, ph: rnd() * TAU, live: false });
   const ca = Math.cos(PALME_TH), sa = Math.sin(PALME_TH);
   const onPitch = (x, z) => { if (pitchDepth(x, z) >= 0) return true;   // the Barbera: pitch and track
-    const dx = x - PALME_C[0], dz = z - PALME_C[1], s = dx * ca + dz * sa, t = -dx * sa + dz * ca, sc = Math.max(-PALME_S / 2, Math.min(PALME_S / 2, s)); return Math.hypot(s - sc, t) < PALME_R; };   // the Stadio delle Palme's oval
+    const dx = x - PALME_C[0], dz = z - PALME_C[1];
+    if (Math.abs(dx) > PALME_S / 2 + PALME_R + 1 || Math.abs(dz) > PALME_S / 2 + PALME_R + 1) return false;
+    const s = dx * ca + dz * sa, t = -dx * sa + dz * ca, sc = Math.max(-PALME_S / 2, Math.min(PALME_S / 2, s)); return Math.hypot(s - sc, t) < PALME_R; };   // the Stadio delle Palme's oval
   const dry = (x, z) => groundY(x, z) > 1.6 && (!isLand || isLand(x, z)) && !onPitch(x, z);   // the terrain's own shore rule (as props.js shore()), and never on the stadium grass
   // nothing in the way from (ax, az) to (bx, bz): no wall segment crosses the line
-  const clearLine = (ax, az, bx, bz) => !walls2d.some(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), s => {
-    const d1x = bx - ax, d1z = bz - az, d2x = s[2] - s[0], d2z = s[3] - s[1], den = d1x * d2z - d1z * d2x; if (Math.abs(den) < 1e-9) return false;
-    const t = ((s[0] - ax) * d2z - (s[1] - az) * d2x) / den, u = ((s[0] - ax) * d1z - (s[1] - az) * d1x) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1; });
+  // walls2d.some visits synchronously. Reuse the segment and predicate
+  // across moving cards rather than allocating a closure per movement.
+  const line = { x: 0, z: 0, dx: 0, dz: 0 };
+  function crosses(s) {
+    const d2x = s[2] - s[0], d2z = s[3] - s[1], den = line.dx * d2z - line.dz * d2x;
+    if (Math.abs(den) < 1e-9) return false;
+    const dx = s[0] - line.x, dz = s[1] - line.z;
+    const t = (dx * d2z - dz * d2x) / den, u = (dx * line.dz - dz * line.dx) / den;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+  }
+  function clearLine(ax, az, bx, bz) {
+    line.x = ax; line.z = az; line.dx = bx - ax; line.dz = bz - az;
+    return !walls2d.some(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), crosses);
+  }
 
   // the wind: a slow breeze off the sea that turns through the day, and gusts that sweep across the street every few seconds
-  const W = { t: 0, dir: 0.7 };
+  const W = { t: 0, dir: 0.7, strength: 0.6, upwind: NaN, heading: 0, fast: false };
   const wind = (x, z, out) => {
-    const t = W.t, a = W.dir + 0.35 * Math.sin(t * 0.021) + 0.25 * Math.sin(t * 0.13 + x * 0.01), ca = Math.cos(a), sa = Math.sin(a), along = x * ca + z * sa;
+    const t = W.t, a = W.dir + 0.25 * Math.sin(t * 0.13 + x * 0.01), ca = Math.cos(a), sa = Math.sin(a), along = x * ca + z * sa;
     const g1 = Math.max(0, Math.sin(t * 0.55 - along * 0.06) - 0.35) * 2.4, g2 = Math.max(0, Math.sin(t * 1.3 - along * 0.15 + z * 0.05) - 0.55) * 2.2;
-    const sp = 0.8 + 3.2 * g1 * (0.6 + 0.4 * Math.sin(t * 0.07)) + 2.0 * g2;
+    const sp = 0.8 + 3.2 * g1 * W.strength + 2.0 * g2;
     out.x = ca * sp; out.z = sa * sp; out.s = sp; return out;
   };
   const wv = { x: 0, z: 0, s: 0 };
 
-  const place = (p, first) => {   // lay a piece down on the ground near the player, ahead and upwind, where it can be seen and nothing stands between
-    for (let tries = 0; tries < 6; tries++) {
+  const place = (p, first, index) => {   // lay a piece down on the ground near the player, ahead and upwind, where it can be seen and nothing stands between
+    if (Number.isNaN(W.upwind)) {
       wind(car.x, car.z, wv);
-      const heading = Math.atan2(car.vx || 0, car.vz || 0), fast = Math.hypot(car.vx || 0, car.vz || 0) > 3;
-      const a = rnd() < 0.5 ? Math.atan2(-wv.z, -wv.x) + (rnd() - 0.5) * 2.4 : fast ? Math.PI / 2 - heading + (rnd() - 0.5) * 1.6 : rnd() * TAU;   // upwind, or ahead of a moving lapa
+      W.upwind = Math.atan2(-wv.z, -wv.x);
+      W.heading = Math.atan2(car.vx || 0, car.vz || 0);
+      W.fast = Math.hypot(car.vx || 0, car.vz || 0) > 3;
+    }
+    for (let tries = 0; tries < 6; tries++) {
+      const a = rnd() < 0.5 ? W.upwind + (rnd() - 0.5) * 2.4 : W.fast ? Math.PI / 2 - W.heading + (rnd() - 0.5) * 1.6 : rnd() * TAU;
       const r = first ? 2 + rnd() * 14 : 8 + rnd() * 9, x = car.x + Math.cos(a) * r, z = car.z + Math.sin(a) * r;
       if (!dry(x, z) || !clearLine(car.x, car.z, x, z)) continue;
       p.k = pickKind(); p.s = p.k.size[0] + rnd() * (p.k.size[1] - p.k.size[0]);
       p.x = x; p.z = z; p.y = floorY(x, z) + 0.015; p.vx = p.vy = p.vz = 0; p.air = false;
       p.rx = (rnd() - 0.5) * 0.3; p.ry = rnd() * TAU; p.rz = (rnd() - 0.5) * 0.3; p.wx = p.wy = p.wz = 0; p.live = true;
-      cellAttr.array[P.indexOf(p)] = p.k.cell; cellAttr.needsUpdate = true;
+      cellAttr.array[index] = p.k.cell; cellAttr.needsUpdate = true;
       return true;
     }
     p.live = false; p.y = -999; return false;
   };
 
-  const rotation = new THREE.Euler(), matrix = new THREE.Matrix4(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
+  const hide = new THREE.Matrix4().makeScale(0, 0, 0);
   let inited = false;
   return {
     update(dt) {
       if (!car || !isFinite(car.x)) return;
       const off = !!hidden?.();   // a Sciarra (src/sciarra/sfida.js) has its own close camera and its ring: no litter at all while it lasts
       im.visible = !off; if (off) return;
-      if (!inited) { inited = true; P.forEach(p => place(p, true)); }
+      if (!inited) { inited = true; for (let i = 0; i < N; i++) place(P[i], true, i); }
       dt = Math.min(dt, 0.05); W.t += dt;
+      W.dir = 0.7 + 0.35 * Math.sin(W.t * 0.021);
+      W.strength = 0.6 + 0.4 * Math.sin(W.t * 0.07);
+      W.upwind = NaN;
       const cvx = car.vx || 0, cvz = car.vz || 0, csp = Math.hypot(cvx, cvz), cy = groundY(car.x, car.z);
       for (let i = 0; i < N; i++) {
         const p = P[i];
-        if (!p.live || (p.x - car.x) ** 2 + (p.z - car.z) ** 2 > 22 * 22) { place(p, false); if (!p.live) { im.setMatrixAt(i, hide); continue; } }
+        if (!p.live || (p.x - car.x) ** 2 + (p.z - car.z) ** 2 > 22 * 22) { place(p, false, i); if (!p.live) { im.setMatrixAt(i, hide); continue; } }
         if (dt > 0) {
           const k = p.k; wind(p.x, p.z, wv);
           // the lapa's wake: what is close to a fast lapa is thrown up and along
@@ -197,12 +217,14 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
             scale *= near * near * (3 - 2 * near);
           }
         }
-        // A uniform scale and XYZ rotation need no Object3D or quaternion update.
-        matrix.makeRotationFromEuler(rotation.set(p.rx, p.ry, p.rz));
-        const e = matrix.elements;
-        for (let k = 0; k < 11; k++) e[k] *= scale;
-        matrix.setPosition(p.x, p.y + p.s * 0.02, p.z);
-        im.setMatrixAt(i, matrix);
+        // Three's XYZ Euler matrix with uniform scale, written straight
+        // into the instance buffer (one float rounding per component).
+        const a = Math.cos(p.rx), b = Math.sin(p.rx), c = Math.cos(p.ry), d = Math.sin(p.ry);
+        const e = Math.cos(p.rz), f = Math.sin(p.rz), m = im.instanceMatrix.array, o = i * 16;
+        m[o] = c * e * scale; m[o+1] = (a*f + b*e*d) * scale; m[o+2] = (b*f - a*e*d) * scale; m[o+3] = 0;
+        m[o+4] = -c * f * scale; m[o+5] = (a*e - b*f*d) * scale; m[o+6] = (b*e + a*f*d) * scale; m[o+7] = 0;
+        m[o+8] = d * scale; m[o+9] = -b * c * scale; m[o+10] = a * c * scale; m[o+11] = 0;
+        m[o+12] = p.x; m[o+13] = p.y + p.s * 0.02; m[o+14] = p.z; m[o+15] = 1;
       }
       im.instanceMatrix.needsUpdate = true;
     },
