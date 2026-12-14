@@ -1,6 +1,7 @@
 // The painters of the buildings' wall atlas: every layer of it (facades, roofs, railings, the weathering noise) drawn with canvas 2D on a 256 px tile, and the groups of variant layers the building shader picks
 // from. No THREE, no game data and no DOM beyond document.createElement('canvas'), so the same file runs on the main thread (src/buildings/buildings.js) and in a pool worker (src/buildings/atlas-task.js, src/workers/work-pool.js: the worker
 // gives itself a document that makes OffscreenCanvas). Every layer is seeded by its index (paintLayer): the same pixels come back wherever it is drawn.
+import { shopfront, groundDetails } from './shopfronts.js';
 import { heroLayers } from './hero-facades.js';
 import { uniLayers } from './uni-facades.js';
 import { retailLayers } from './out-ovest-layers.js';
@@ -323,17 +324,13 @@ layer('g_shop_s', (g, r) => {
   g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16);
   dado(g, 30, .3);
 });
-layer('g_shop_o', (g, r) => {
-  plaster(g, r, '#e2dccd', { peel: 0 });
-  g.fillStyle = '#f1ebdb'; g.fillRect(0, 0, 12, T); g.fillRect(T - 12, 0, 12, T);
-  sign(g, r, 22, 20, 212, 36);
-  const col = r() < .5 ? ['#b8322e', '#f2eee4'] : ['#2f5f9a', '#f2eee4']; // striped awning
-  for (let i = 0; i < 12; i++) { g.fillStyle = col[i % 2]; g.fillRect(22 + i * 17.7, 58, 17.7, 26); g.beginPath(); g.arc(22 + i * 17.7 + 8.85, 84, 8.85, 0, Math.PI); g.fill(); }
-  glassFront(g, 28, 100, 200, 136);
-  g.fillStyle = 'rgba(40,25,10,.55)'; for (let i = 0; i < 4; i++) g.fillRect(36 + i * 48, 130 + r() * 30, 36, 60 + r() * 30);
-  g.fillStyle = '#3a342c'; for (const x of [76, 124, 172]) g.fillRect(x, 100, 4, 136);
-  g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16); dado(g, 30, .3);
-});
+function store(type) {
+  return (g,r) => {
+    plaster(g,r,'#e1d8c4',{peel:0});
+    shopfront(g,r,type);
+  };
+}
+layer('g_shop_o',store('shop_o'));
 layer('g_door', (g, r) => {
   plaster(g, r, '#e2dccd', { peel: 1 });
   g.fillStyle = '#f4eedd'; g.fillRect(78, 54, 100, T - 54); ped(g, 78, 54, 100, 'tri');
@@ -370,18 +367,7 @@ layer('g_win', (g, r) => {
   g.beginPath(); g.moveTo(84, 140); g.lineTo(172, 140); g.stroke();
   dado(g, 70, .45);
 });
-layer('pw_shop', (g, r) => {
-  plaster(g, r, '#e6e1d6', { peel: 0 });
-  g.fillStyle = '#cfcabd'; g.fillRect(0, 0, T, 64);
-  sign(g, r, 18, 24, 220, 30);
-  g.fillStyle = '#9aa0a4'; g.fillRect(10, 70, 236, 174);
-  const gr = g.createLinearGradient(0, 78, 0, 238); gr.addColorStop(0, '#6a7d8c'); gr.addColorStop(1, '#2c3238'); g.fillStyle = gr; g.fillRect(16, 76, 224, 162);
-  glazing(g, 16, 76, 224, 162);
-  g.fillStyle = '#9aa0a4'; g.fillRect(126, 76, 4, 162); g.fillRect(16, 120, 224, 3);
-  g.fillStyle = 'rgba(255,230,160,.5)'; g.fillRect(150, 140, 70, 60);
-  dado(g, 24, .25);
-});
-
+layer('pw_shop',store('pw_shop'));
 // ---- shopfront variety (board item 2): a bar, a tabaccheria, a bakery, a greengrocer with goods outside, a palazzo portone, a chemist, and the market fronts with the shutter rolled up.
 // Text is drawn with the canvas font; the atlas is painted once at load.
 function lettering(g, txt, x, y, size, col, w) {
@@ -421,56 +407,7 @@ function crateRow(g, r, x0, x1, y, h, cols) {   // crates of produce standing in
   }
 }
 const PRODUCE = ['#e0771c', '#c8301c', '#e8c82a', '#5d8a35', '#7a2c60', '#d84a1c', '#8aaa38'];
-layer('g_bar', (g, r) => {   // caffe / bar: sign, green-white awning, warm glass front with the counter and the bottle shelf, a chalkboard on the pavement
-  plaster(g, r, '#e0d9c6', { peel: 0 });
-  g.fillStyle = '#efe9d8'; g.fillRect(0, 0, 12, T); g.fillRect(T - 12, 0, 12, T);
-  g.fillStyle = '#5a1f26'; g.fillRect(24, 14, 208, 40); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(24, 14, 208, 3);
-  lettering(g, 'BAR', 128, 36, 34, '#f1e6c0', 190);
-  stripedAwning(g, 22, 58, 212, 26, '#2f6a45', '#efe9d8');
-  glassFront(g, 28, 96, 128, 128, '#f0d090', '#7a5a34');
-  g.fillStyle = '#2a1e16'; g.fillRect(28, 186, 128, 38); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(28, 186, 128, 3);   // the counter
-  for (let i = 0; i < 9; i++) { g.fillStyle = ['#2a6a4a', '#8a2a24', '#c8a838', '#3a5a8a', '#d8d4c4'][i % 5]; g.fillRect(36 + i * 13, 132, 7, 18 + (i % 3) * 4); }   // bottles on the shelf
-  g.fillStyle = '#c8c4b8'; g.fillRect(58, 166, 40, 18); g.fillStyle = '#8a8a86'; g.fillRect(66, 158, 24, 8);                         // espresso machine
-  g.fillStyle = '#2a2420'; g.fillRect(168, 96, 62, 128); g.fillStyle = 'rgba(210,225,240,.2)'; g.fillRect(172, 100, 54, 120); g.fillStyle = '#c8c0a0'; g.fillRect(172, 156, 3, 18);   // glass door
-  g.fillStyle = '#1c1c1c'; g.fillRect(206, 184, 40, 56); g.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 5; i++) g.fillRect(210, 190 + i * 9, 20 + (i * 7) % 12, 2);   // the chalkboard menu
-  g.fillStyle = '#b9ae98'; g.fillRect(12, 236, 232, 20); dado(g, 30, .3);
-});
-layer('g_tabacchi', (g, r) => {   // tabaccheria: the navy plate with the white T, the lotto board, a window of posters, a glass door
-  plaster(g, r, '#d8d1c0', { peel: 1 });
-  g.fillStyle = '#efe9d8'; g.fillRect(0, 0, 12, T); g.fillRect(T - 12, 0, 12, T);
-  g.fillStyle = '#16213c'; g.fillRect(28, 14, 76, 76); g.strokeStyle = '#d8d4c4'; g.lineWidth = 3; g.strokeRect(32, 18, 68, 68);
-  lettering(g, 'T', 66, 54, 62, '#f4f1e8', 60);
-  g.fillStyle = '#c8281e'; g.fillRect(118, 20, 110, 28); lettering(g, 'LOTTO', 173, 34, 22, '#f4f1e8', 100);
-  g.fillStyle = '#e8c830'; g.fillRect(118, 52, 110, 26); lettering(g, 'SUPERENALOTTO', 173, 65, 14, '#2a2420', 104);
-  glassFront(g, 28, 104, 100, 122, '#cfc7b0', '#8a7e64');
-  for (let i = 0; i < 6; i++) { g.fillStyle = ['#d8302a', '#2a5aa8', '#e8c830', '#f2eee4', '#3a8a4a', '#d8702a'][i]; g.fillRect(36 + (i % 3) * 30, 112 + ((i / 3) | 0) * 50, 24, 42); }   // posters and lottery slips
-  g.fillStyle = '#2a2420'; g.fillRect(142, 104, 86, 122); g.fillStyle = 'rgba(210,225,240,.22)'; g.fillRect(146, 108, 78, 114); g.fillStyle = '#b8b09a'; g.fillRect(150, 150, 3, 22);
-  g.fillStyle = '#16213c'; g.fillRect(190, 112, 30, 16); lettering(g, 'SALI', 205, 120, 10, '#f4f1e8', 26);
-  g.fillStyle = '#b9ae98'; g.fillRect(12, 236, 232, 20); dado(g, 30, .35);
-});
-layer('g_pane', (g, r) => {   // panificio: cream plate with the name, a big lit window with loaves and trays, a wooden door
-  plaster(g, r, '#e6dbc0', { peel: 0 });
-  g.fillStyle = '#efe9d8'; g.fillRect(0, 0, 12, T); g.fillRect(T - 12, 0, 12, T);
-  g.fillStyle = '#7a4a22'; g.fillRect(26, 14, 204, 44); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(26, 14, 204, 3);
-  lettering(g, 'PANIFICIO', 128, 37, 30, '#f6e2a8', 190);
-  glassFront(g, 24, 74, 150, 150, '#fbe6a8', '#c08a44');
-  for (const y of [112, 156, 198]) { g.fillStyle = '#6a4a2a'; g.fillRect(24, y, 150, 5); }
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 6; i++) { const x = 34 + i * 24 + (row % 2) * 8, y = [100, 144, 186][row]; g.fillStyle = ['#b8742a', '#c88a3a', '#9a5a22', '#d8a458'][(i + row) % 4]; g.beginPath(); g.ellipse(x + 8, y + 6, 11, 7, 0, 0, 6.3); g.fill(); g.fillStyle = 'rgba(255,230,160,.45)'; g.fillRect(x + 2, y + 1, 7, 2); }
-  g.fillStyle = '#4a2c18'; g.fillRect(186, 74, 46, 150); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(190, 80, 38, 66); g.fillRect(190, 152, 38, 66); g.fillStyle = '#c9a24a'; g.fillRect(193, 148, 6, 5);
-  g.fillStyle = '#b9ae98'; g.fillRect(12, 236, 232, 20); dado(g, 30, .3);
-});
-layer('g_bottega', (g, r) => {   // alimentari / frutta e verdura: shutter half up, a small awning, crates of produce on the pavement
-  plaster(g, r, '#e0d6bc', { peel: 1 });
-  g.fillStyle = '#efe9d8'; g.fillRect(0, 0, 12, T); g.fillRect(T - 12, 0, 12, T);
-  g.fillStyle = '#2f5a35'; g.fillRect(24, 12, 208, 36); lettering(g, 'FRUTTA E VERDURA', 128, 30, 20, '#f1e6c0', 196);
-  g.fillStyle = '#6c6c6a'; g.fillRect(26, 52, 204, 20); g.fillStyle = 'rgba(0,0,0,.3)'; for (let y = 55; y < 70; y += 4) g.fillRect(26, y, 204, 2);   // the shutter rolled up under its box
-  g.fillStyle = '#241c14'; g.fillRect(26, 72, 204, 128);
-  for (let i = 0; i < 7; i++) { g.fillStyle = PRODUCE[(r() * PRODUCE.length) | 0]; g.fillRect(34 + i * 28, 90 + (i % 2) * 22, 20, 16); }   // shelves inside
-  g.fillStyle = 'rgba(255,220,140,.4)'; g.fillRect(26, 72, 204, 6);
-  stripedAwning(g, 22, 80, 212, 22, '#d8721c', '#efe9d8');
-  crateRow(g, r, 20, 240, 196, 52, PRODUCE);
-  g.fillStyle = '#b9ae98'; g.fillRect(12, 244, 232, 12); dado(g, 24, .3);
-});
+for (const type of ['bar','tabacchi','pane','bottega']) layer('g_'+type,store(type));
 layer('g_portone', (g, r) => {   // palazzo portone: ashlar jambs, a round arch with a carved keystone, two tall studded leaves shut
   plaster(g, r, '#ddd4be', { peel: 0 });
   ashlar(g, r, 0, 0, 56, T, '#ece4cf', 30, 56); ashlar(g, r, 200, 0, T, T, '#ece4cf', 30, 56);
@@ -483,41 +420,7 @@ layer('g_portone', (g, r) => {   // palazzo portone: ashlar jambs, a round arch 
   g.fillStyle = '#d8d0b8'; g.fillRect(206, 120, 30, 42); g.fillStyle = '#4a4a46'; for (let i = 0; i < 4; i++) g.fillRect(212, 126 + i * 8, 18, 4);          // the buzzer plate
   g.fillStyle = '#b9ae98'; g.fillRect(40, T - 10, 176, 10); dado(g, 40, .35);
 });
-layer('g_farm', (g, r) => {   // farmacia: white plate with the green letters, the green cross, a window of boxes, a glass door
-  plaster(g, r, '#dcd8cc', { peel: 0 });
-  g.fillStyle = '#efe9d8'; g.fillRect(0, 0, 12, T); g.fillRect(T - 12, 0, 12, T);
-  g.fillStyle = '#f4f2ea'; g.fillRect(24, 14, 208, 46); g.strokeStyle = '#8a8a82'; g.lineWidth = 2; g.strokeRect(24, 14, 208, 46);
-  lettering(g, 'FARMACIA', 150, 38, 30, '#1f8a46', 140);
-  g.fillStyle = '#1f9a4c'; g.fillRect(36, 22, 14, 30); g.fillRect(28, 30, 30, 14);   // the cross
-  glassFront(g, 28, 80, 112, 146, '#dce8e4', '#8aa098');
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 5; i++) { g.fillStyle = ['#f4f2ea', '#3a78b8', '#1f8a46', '#e8e4d8', '#d8302a'][(i + row) % 5]; g.fillRect(36 + i * 20, 92 + row * 42, 14, 26); }
-  g.fillStyle = '#6a6a66'; g.fillRect(28, 124, 112, 3); g.fillRect(28, 166, 112, 3);
-  g.fillStyle = '#2a2a28'; g.fillRect(154, 80, 76, 146); g.fillStyle = 'rgba(210,230,236,.26)'; g.fillRect(158, 84, 68, 138); g.fillStyle = '#c8c8c0'; g.fillRect(162, 146, 3, 24);
-  g.fillStyle = '#b9ae98'; g.fillRect(12, 236, 232, 20); dado(g, 30, .3);
-});
-function marketFront(g, r, o) {   // the shutter rolled up, the front open to the street: goods on shelves and hooks, bulbs, crates on the ground
-  plaster(g, r, '#dcd2ba', { peel: 1 });
-  g.fillStyle = '#efe9d8'; g.fillRect(0, 0, 10, T); g.fillRect(T - 10, 0, 10, T);
-  g.fillStyle = o.sign; g.fillRect(22, 14, 212, 32); lettering(g, o.name, 128, 30, 20, '#f4ecd0', 200);
-  g.fillStyle = '#6c6c6a'; g.fillRect(22, 50, 212, 22); g.fillStyle = 'rgba(0,0,0,.32)'; for (let y = 53; y < 70; y += 4) g.fillRect(22, y, 212, 2);   // the rolled shutter
-  g.fillStyle = '#4b4b49'; g.fillRect(22, 70, 212, 4);
-  g.fillStyle = '#1e1812'; g.fillRect(22, 74, 212, 150);
-  const gr = g.createLinearGradient(0, 74, 0, 224); gr.addColorStop(0, 'rgba(255,214,140,.45)'); gr.addColorStop(1, 'rgba(120,80,40,.1)'); g.fillStyle = gr; g.fillRect(22, 74, 212, 150);
-  for (let i = 0; i < 9; i++) { g.fillStyle = '#fff0bc'; g.fillRect(30 + i * 24, 78, 6, 6); }   // string of bulbs
-  o.inside(g, r);
-  if (o.awn) stripedAwning(g, 18, 84, 220, 22, o.awn[0], o.awn[1]);
-  o.front(g, r);
-  g.fillStyle = '#b9ae98'; g.fillRect(10, 244, 236, 12); dado(g, 24, .3);
-}
-layer('g_mk_a', (g, r) => marketFront(g, r, { name: 'FRUTTA', sign: '#2f5a35', awn: ['#c8281e', '#efe9d8'],
-  inside: (g, r) => { for (let row = 0; row < 3; row++) for (let i = 0; i < 8; i++) { g.fillStyle = PRODUCE[(r() * PRODUCE.length) | 0]; g.fillRect(30 + i * 26, 120 + row * 26, 20, 16); } },
-  front: (g, r) => crateRow(g, r, 16, 244, 196, 54, PRODUCE) }));
-layer('g_mk_b', (g, r) => marketFront(g, r, { name: 'MACELLERIA', sign: '#7a1f24', awn: null,
-  inside: (g, r) => { g.fillStyle = '#d8d4c8'; g.fillRect(30, 190, 196, 34); for (let i = 0; i < 10; i++) { g.fillStyle = ['#8a3a2c', '#c46a58', '#7a2c24', '#b85a48'][i % 4]; const x = 36 + i * 19, l = 36 + (i % 3) * 14; g.fillRect(x, 92, 8, l); g.fillStyle = '#e8e0d0'; g.fillRect(x + 3, 88, 2, 6); } for (let i = 0; i < 4; i++) { g.fillStyle = '#e6c866'; g.beginPath(); g.ellipse(52 + i * 46, 206, 16, 8, 0, 0, 6.3); g.fill(); } },
-  front: (g, r) => { g.fillStyle = '#efe9d8'; g.fillRect(24, 214, 208, 30); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(24, 240, 208, 4); for (let i = 0; i < 6; i++) { g.fillStyle = ['#b83030', '#c85048', '#e8a8a0'][i % 3]; g.fillRect(34 + i * 33, 218, 26, 14); } } }));
-layer('g_mk_c', (g, r) => marketFront(g, r, { name: 'PESCHERIA', sign: '#1f4a72', awn: ['#2a5aa0', '#efe9d8'],
-  inside: (g, r) => { for (let i = 0; i < 8; i++) { g.fillStyle = ['#b8c4cc', '#6c8ca8', '#d8604a', '#e8a8a0'][i % 4]; g.beginPath(); g.ellipse(46 + i * 24, 150 + (i % 2) * 10, 12, 5, 0, 0, 6.3); g.fill(); } g.fillStyle = 'rgba(210,230,240,.35)'; g.fillRect(30, 178, 196, 30); },
-  front: (g, r) => { g.fillStyle = '#dfe9ee'; g.fillRect(22, 206, 212, 38); g.fillStyle = '#f4f8fa'; g.fillRect(24, 206, 208, 6); for (let i = 0; i < 9; i++) { g.fillStyle = ['#b8c4cc', '#6c8ca8', '#d8604a', '#e8a8a0', '#8aa0b0'][i % 5]; g.beginPath(); g.ellipse(40 + i * 22, 218 + (i % 3) * 6, 10, 4, 0, 0, 6.3); g.fill(); } } }));
+for (const type of ['farm','mk_a','mk_b','mk_c']) layer('g_'+type,store(type));
 
 // ---- upper floors: baroque palazzo
 function barUp(g, r, sh) {
@@ -925,22 +828,7 @@ const brickBay = (door, o) => (g, r) => {
 };
 const PWBD = [brickBay(1, { blind: '#7f8588', down: .5 }), brickBay(1, { curt: .5, perc: 'g', pst: 'open' })];
 const PWBW = [brickBay(0, { blind: '#7a5a3e', down: .6, sill: 1 }), brickBay(0, { perc: 'w', pst: 'closed', sill: 1 })];
-function pwShop(g, r, o) {   // a glass shop front under the slab: coloured fascia with the name, a big window, a glass door
-  plaster(g, r, '#e4e0d6', { peel: 0 });
-  g.fillStyle = '#cfccc2'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T);
-  g.fillStyle = o.sign; g.fillRect(20, 22, 216, 44); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(20, 22, 216, 3); lettering(g, o.txt, 128, 45, 28, o.ink, 196);
-  glassFront(g, 26, 82, 148, 150, o.lit, o.dark);
-  g.fillStyle = '#3a342c'; for (const x of [75, 124]) g.fillRect(x - 2, 82, 4, 150);
-  for (let i = 0; i < 5; i++) { g.fillStyle = o.goods[(r() * o.goods.length) | 0]; g.fillRect(34 + i * 28, 168 + (i % 2) * 8, 20, 36 - (i % 2) * 8); }
-  g.fillStyle = '#2a2420'; g.fillRect(184, 82, 46, 150); g.fillStyle = 'rgba(210,225,240,.2)'; g.fillRect(188, 86, 38, 142); g.fillStyle = '#c8c0a0'; g.fillRect(192, 150, 3, 18);
-  g.fillStyle = '#b9b4a6'; g.fillRect(14, 236, 228, 20); dado(g, 30, .25);
-}
-const PWG = [
-  { txt: 'OTTICA', sign: '#1f3f6e', ink: '#f1ede0', lit: '#e8dcb8', dark: '#6a6a5a', goods: ['#cfd4d8', '#8a9aa6', '#e8e4d8'] },
-  { txt: 'ABBIGLIAMENTO', sign: '#7a1f24', ink: '#f1ede0', lit: '#f0d8a8', dark: '#7a5a3c', goods: ['#3a5a8a', '#c8423a', '#e8e0d0', '#2a2a2e'] },
-  { txt: 'PARRUCCHIERE', sign: '#1c1c1e', ink: '#d8b25a', lit: '#f0e4c8', dark: '#8a7a5a', goods: ['#d8c8b0', '#a85a4a', '#3a3a3e'] },
-  { txt: 'FIORI E PIANTE', sign: '#2f5f35', ink: '#f1ede0', lit: '#dce8c0', dark: '#4a6a3a', goods: ['#c8302a', '#e8c830', '#5d8a35', '#d86aa0'] },
-].map(o => (g, r) => pwShop(g, r, o));
+const PWG = ['ottica','moda','salone','fiori'].map(store);
 layer('rail_s', (g, r) => {   // solid parapet, rendered and capped, with a trailing plant (tinted by the building colour)
   g.clearRect(0, 0, T, T); g.fillStyle = '#e6e2d8'; g.fillRect(0, 34, T, T - 34); g.fillStyle = '#f4f1ea'; g.fillRect(0, 24, T, 14); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, 38, T, 6);
   g.fillStyle = 'rgba(70,60,50,.1)'; for (let i = 0; i < 5; i++) g.fillRect(r() * T, 50 + r() * 150, 30 + r() * 60, 30);
@@ -1567,6 +1455,7 @@ LID.rail_r = 200 + GROUPS.length; GROUP_SPAN.push([LID.rail_r_0, 1]); GROUPS.pus
 export function paintLayer(g, i) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, T, T);
   LAYERS[i].fn(g, rng(9100 + i * 131));
+  groundDetails(g, rng(21700 + i * 131), LAYERS[i].name);
 }
 // the painters' own canvases (the old-town render and the stone one): made again by the next layer that needs them
 export function releaseLayerCanvases() { for (const c of [OBASE, OSTONE]) if (c) c.width = c.height = 0; OBASE = OSTONE = null; }
