@@ -12,7 +12,18 @@ function poolFor(o) {
   if (tree) half.addScalar(0.1);
   const vehicle = !!o.userData.viewVehicle;
   const detailed = vehicle || (tree && (g.index || g.attributes.position).count >= 200 * 3);
-  return { center, half, tree, vehicle, detailed, mat: o.material, color: !!o.instanceColor, sources: [], mesh: null };
+  // The corners of a rotated box can project well beyond the crown.
+  // Bound the same vertices by a vertical cylinder as well.
+  let radius = 0;
+  if (tree && detailed) {
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) - center.x, z = pos.getZ(i) - center.z;
+      radius = Math.max(radius, x*x + z*z);
+    }
+    radius = Math.sqrt(radius) + Math.SQRT2 * 0.1;
+  }
+  return { center, half, radius, tree, vehicle, detailed, mat: o.material, color: !!o.instanceColor, sources: [], mesh: null };
 }
 
 // A transformed box, including pitched and overturned vehicles. The small
@@ -20,10 +31,18 @@ function poolFor(o) {
 function bounds(o, pool) {
   const attr = o.instanceMatrix, a = attr.array;
   let cache = o.userData.viewBounds;
-  if (!cache) cache = o.userData.viewBounds = { data: new Float32Array(attr.count * 6) };
+  if (!cache) cache = o.userData.viewBounds = { data: new Float32Array(attr.count * 6), radii: pool.radius ? new Float32Array(attr.count) : null };
   if (cache.version === attr.version && cache.count === o.count) return cache.data;
   const { center: c, half: h } = pool, b = cache.data;
   for (let i = 0, p = 0; i < o.count; i++, p += 16) {
+    if (cache.radii) {
+      // Bound horizontal stretch by the maximum absolute row sum of
+      // M^T M. Include tilt of the trunk separately for moving props.
+      const x = a[p], z = a[p+2], u = a[p+8], v = a[p+10];
+      const stretch = Math.sqrt(Math.max(x*x + z*z, u*u + v*v) + Math.abs(x*u + z*v));
+      const tilt = Math.abs(a[p+4]) + Math.abs(a[p+6]);
+      cache.radii[i] = pool.radius * stretch + h.y * tilt + 0.5;
+    }
     for (let axis = 0; axis < 3; axis++) {
       const k = p + axis, l = a[k], m = a[k+4], n = a[k+8];
       const x = a[k+12] + l*c.x + m*c.y + n*c.z;
@@ -49,7 +68,7 @@ function upload(attr, first, end) {
   attr.needsUpdate = true;
 }
 
-export function viewBatches(test, outsideView) {
+export function viewBatches(test, outsideView, outsideCrown) {
   // One scratch list shared by all geometries. Keep just numeric indices so
   // we can reuse the storage without keeping unloaded tiles alive.
   const rows = [];
@@ -80,8 +99,9 @@ export function viewBatches(test, outsideView) {
         total += o.count;
         if (wholeCell) { n += o.count; continue; }
         const boxes = bounds(o, pool);
+        const radii = outsideCrown && o.userData.viewBounds.radii;
         for (let j = 0; j < o.count; j++) {
-          if (reject(boxes, j*6)) continue;
+          if (radii ? outsideCrown(boxes, j*6, radii[j]) : reject(boxes, j*6)) continue;
           rows[n*2] = source; rows[n*2+1] = j; n++;
         }
       }

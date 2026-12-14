@@ -344,10 +344,12 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // The supporting corner of every box is the same for a given plane.
   // Resolve its three offsets once per camera instead of branching per box.
   const side = new Float64Array(4 * 4), corner = new Uint8Array(4 * 4);
+  const horizontal = new Float64Array(4);
   function setupFan(cam) {
     viewPlanes.setFromProjectionMatrix(viewClip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (let i = 0; i < 4; i++) {
       const p = viewPlanes.planes[i], n = p.normal, k = i * 4;
+      horizontal[i] = Math.hypot(n.x, n.z);
       side[k] = n.x; side[k+1] = n.z; side[k+2] = n.y; side[k+3] = p.constant;
       corner[k] = n.x < 0 ? 0 : 2; corner[k+1] = n.z < 0 ? 1 : 3; corner[k+2] = n.y < 0 ? 5 : 4;
     }
@@ -430,6 +432,16 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     for (let k = 0; k < 16; k += 4) {
       if (side[k] * B[o + corner[k]] + side[k+1] * B[o + corner[k+1]] +
           side[k+2] * B[o + corner[k+2]] + side[k+3] < -0.5) return true;
+    }
+    return false;
+  }
+  function outsideCrown(B, o, radius) {
+    const x = (B[o] + B[o+2]) * 0.5, z = (B[o+1] + B[o+3]) * 0.5;
+    for (let k = 0; k < 16; k += 4) {
+      // Both bounds enclose the tree. Use the smaller projection per plane.
+      const limit = -0.5 - side[k+3] - side[k+2]*B[o + corner[k+2]];
+      if (side[k]*x + side[k+1]*z + horizontal[k >> 2]*radius < limit ||
+          side[k]*B[o + corner[k]] + side[k+1]*B[o + corner[k+1]] < limit) return true;
     }
     return false;
   }
@@ -520,7 +532,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
 
   // ---------- each frame, after the props' distance cull and before three walks the scene ----------
-  const batches = viewBatches(test, outsideView);
+  const batches = viewBatches(test, outsideView, outsideCrown);
   const trueChildren = { saved: null }, flat = [];
   const hiddenNow = [];   // what occ removed this frame (read by the validator in tools/build/enginebench.mjs)
   const prevBR = scene.onBeforeRender, prevAR = scene.onAfterRender;

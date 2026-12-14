@@ -186,3 +186,41 @@ for (const whole of [false, true, false]) {
   assert.equal(list[0].instanceMatrix.array[12], whole ? 45 : 12);
 }
 console.log('Sort bounds and switching instance layouts pass.');
+
+// A projected crown must contain the displaced vertices, even when the
+// instance is tilted, non-uniformly scaled, or sheared by an impact.
+const canopy = source();
+canopy.userData.viewTree = true;
+canopy.geometry = new THREE.SphereGeometry(4, 16, 12).translate(2, 6, -1);
+canopy.count = 1;
+const matrix = new THREE.Matrix4(), point = new THREE.Vector3();
+let checked = 0;
+const crowns = viewBatches(null, () => false, (box, off, radius) => {
+  const x = (box[off] + box[off+2]) / 2, z = (box[off+1] + box[off+3]) / 2;
+  const positions = canopy.geometry.attributes.position;
+  for (let i = 0; i < positions.count; i++) for (let j = 0; j < 8; j++) {
+    point.fromBufferAttribute(positions, i);
+    point.x += j & 1 ? 0.1 : -0.1;
+    point.y += j & 2 ? 0.1 : -0.1;
+    point.z += j & 4 ? 0.1 : -0.1;
+    point.applyMatrix4(matrix);
+    assert.ok(Math.hypot(point.x-x, point.z-z) <= radius);
+    assert.ok(point.y >= box[off+5] && point.y <= box[off+4]);
+  }
+  checked++;
+  return true;
+});
+for (let i = 0; i < 12; i++) {
+  matrix.makeRotationFromEuler(new THREE.Euler(i/5, i, i/7));
+  matrix.scale(new THREE.Vector3(1.5, 3, 0.8));
+  matrix.elements[8] += i/8;
+  matrix.setPosition(-1800 + i, 14, -3400);
+  canopy.setMatrixAt(0, matrix);
+  canopy.instanceMatrix.needsUpdate = true;
+  assert.ok(crowns.add(canopy));
+  const result = [];
+  crowns.flush(result);
+  assert.equal(result.length, 0);
+}
+assert.equal(checked, 12);
+console.log('Crown bounds cover tilted and sheared instances with wind.');
