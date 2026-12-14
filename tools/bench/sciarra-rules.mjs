@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { canUse, intent, createDuel, addFoe, act, actRemote, guard, damage, maxBlow, FOE_TYPES, POOL, MOVES, STYLE_NAME, DISTRICTS } from '../../src/sciarra/sfida-rules.js';
 import { perks, STATS, winPay } from '../../src/sciarra/skills.js';
 
-import { KIT, loadout, owns, bought } from '../../src/sciarra/mossi.js';
+import { KIT, loadout, owns, bought, priceOf } from '../../src/sciarra/mossi.js';
 
 const save = new Map();
 globalThis.localStorage = { getItem: k => save.get(k) ?? null, setItem: (k, v) => save.set(k, v) };
@@ -166,4 +166,50 @@ console.log('Passed +25% counters, repeated weakening cap, opening breath and re
     assert.equal(act(street, 'you', 'rifiatu', 0).healed, 12);
   }
   console.log('Passed PvP heal limit, full health, independent allowances, resets and repeat street heals.');
+}
+
+{
+  const move = 'tubbiciantu', moves = [move, ...KIT.slice(0, 3)];
+  assert.equal(POOL.indexOf(move), 13);
+  assert.equal(priceOf(move), 100);
+  const d = createDuel('picciottu', { danger: 3, foes: 4, moves });
+  d.foes[3].down = true;
+  d.foes[3].pac = 0;
+  const before = d.foes.map(f => f.pac);
+  d.you.sciatu = 3;
+  assert.equal(act(d, 'you', move, 1), null);
+  d.you.sciatu = 4;
+  const ev = act(d, 'you', move, 1);
+  assert.equal(d.you.sciatu, 0);
+  assert.deepEqual(ev.splash.map(s => s.i), [0, 2]);
+  assert.deepEqual(before.map((n,i) => n - d.foes[i].pac), [ev.splash[0].n, ev.total, ev.splash[1].n, 0]);
+  assert.deepEqual(d.foes.slice(0,3).map(f => f.weak), [4,4,4]);
+  const sender = fight(1, moves), receiver = fight(10);
+  sender.you.sciatu = 4;
+  const spin = act(sender, 'you', move, 0);
+  const got = actRemote(receiver, 0, move, spin.hits, spin.push);
+  assert.equal(got.total, spin.total);
+  assert.equal(receiver.you.weak, 4);
+}
+
+{
+  const moves = ['tappina', ...KIT.slice(0, 3)];
+  assert.equal(POOL.indexOf('tappina'), 14);
+  assert.equal(priceOf('tappina'), 50);
+  for (const weak of [0, 12]) {
+    const d = createDuel('picciottu', { foes: 3, moves });
+    d.foes[1].style = 'testa';
+    d.you.weak = weak;
+    const before = d.foes.map(f => f.pac);
+    const ev = act(d, 'you', 'tappina', 1);
+    assert.equal(d.you.sciatu, 0);
+    assert.deepEqual(ev.hits, weak ? [0, 10] : [11, 11]);
+    assert.deepEqual(before.map((n,i) => n - d.foes[i].pac), [0, ev.total, 0]);
+    assert.deepEqual(ev.splash, []);
+  }
+  const sender = fight(1, moves), receiver = fight(10);
+  const pair = act(sender, 'you', 'tappina', 0);
+  const got = actRemote(receiver, 0, pair.move, pair.hits);
+  assert.equal(got.hits.length, 2);
+  assert.equal(got.total, pair.total);
 }

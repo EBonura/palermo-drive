@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { TYPES, MOVES } from './sfida-rules.js';
 
-const KINDS = ['slap', 'trick', 'shout', 'stare', 'throw', 'kick', 'bonk'], KIND_OF = { horn: 'shout' };   // a breather hits nobody: not told
+const KINDS = ['slap', 'trick', 'shout', 'stare', 'throw', 'kick', 'bonk'], KIND_OF = { horn: 'shout', tube: 'bonk', slipper: 'slap' };   // a breather hits nobody: not told
 const TYPE_IDS = Object.keys(TYPES).filter(k => k !== 'rivale');
 const WORD = { slap: 'PAF!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: 'AAAH!' };
 const LAND = { slap: 'sf-hit', trick: 'sf-tumble', shout: 'sf-vhit', stare: 'sf-shiver', throw: 'sf-sock', kick: 'sf-slice', bonk: 'sf-bonk' };

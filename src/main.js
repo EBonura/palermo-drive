@@ -1178,7 +1178,7 @@ if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a
     if (++tries > 40) return;
     if (game.state !== 'play') return setTimeout(go, 500);
     if (!onFoot) { car.th = a0; setOnFoot(true); }
-    if (!onFoot || !sfida.start(type, { x: x0, z: z0, a: deg * Math.PI / 180, trans: true })) setTimeout(go, 500);
+    if (!onFoot || !sfida.start(type, { x: x0, z: z0, a: deg * Math.PI / 180, foes: parseInt(params.get('sfidafoes'), 10) || 1, trans: true })) setTimeout(go, 500);
   };
   const a0 = deg * Math.PI / 180, px = x0 - Math.cos(a0) * 6.6, pz = z0 + Math.sin(a0) * 6.6;   // the vehicle parks right by the ring (the owner, 6 Dec 2026), just outside the chalk on the far side from the camera, along the fight
   placeAt(px, pz, a0); if (world) world.teleport(px, pz, () => { placeAt(px, pz, a0); setTimeout(go, 800); }); else setTimeout(go, 800);   // th given: exactly there, not the nearest road

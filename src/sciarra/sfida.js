@@ -6,6 +6,7 @@
 // While one is open the player stands on their mark (main.js skips walkPhysics), the camera is ours, the street HUD steps aside (html.pd-sfida), and the opponent and the crowd are
 // scripted people of the street (pedestrians.spawnScripted). The ring's dressing (crates, chairs, poles, string lights) is a handful of instanced boxes made here and thrown away after.
 // ATB (the owner, 6 Dec 2026): both time bars fill all the time; a full bar is one action. They always wait: the clock stops while the player chooses (no switch, the owner 6 Dec 2026).
+import { makeTubo } from './tubo.js';
 import * as THREE from 'three';
 import { createSlap, handArt } from './slap.js';
 import { createCoop } from './coop.js';
@@ -196,6 +197,7 @@ html.pd-gp .sf-card:not(.focus) .inf .pdk { display:none; }
 .sf-inv { position: absolute; inset: 0; background: #fff; mix-blend-mode: difference; pointer-events: none; }
 .sf-ono { position: absolute; pointer-events: none; translate: -50% -50%; font: 400 calc(64 * var(--u))/1 var(--pd-cond); letter-spacing: .02em; color: #ffe14a; -webkit-text-stroke: calc(3 * var(--u)) #1b1220; paint-order: stroke fill; text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #e02f4a; white-space: nowrap; rotate: var(--r, -8deg); animation: sf-ono var(--d, .7s) cubic-bezier(.2, 1.6, .4, 1) both; }
 .sf-ono.big { font-size: calc(110 * var(--u)); } .sf-ono.green { color: #b9e94a; text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #3d6b12; } .sf-ono.cold { color: #9fe8ff; text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #2a4f8f; }
+.sf-ono.tappina { font-size: min(5vw, calc(62 * var(--u))); }
 @keyframes sf-ono { 0% { scale: .1; opacity: 0; } 18% { scale: 1.35; opacity: 1; } 30% { scale: 1; } 80% { scale: 1.05; opacity: 1; } 100% { scale: 1.5; opacity: 0; } }
 .sf-eyes { position: absolute; left: -10%; right: -10%; top: 18%; height: calc(120 * var(--u)); background: #120a0e; box-shadow: 0 0 0 calc(3 * var(--u)) #e02f4a; rotate: -4deg; display: flex; justify-content: center; gap: calc(90 * var(--u)); align-items: center; pointer-events: none; animation: sf-eyes 1.15s cubic-bezier(.2, .8, .2, 1) both; }
 .sf-eyes i { width: calc(190 * var(--u)); height: calc(80 * var(--u)); background: radial-gradient(circle at 50% 62%, #120a0e 0 9%, #e02f4a 9.5% 24%, #fff 25%); clip-path: polygon(0 8%, 100% 52%, 100% 100%, 0 100%); border-radius: 0 0 50% 50%; animation: sf-eyeshake .09s steps(2) infinite; } .sf-eyes i + i { scale: -1 1; }
@@ -373,6 +375,27 @@ function art() {
     g.fillStyle = r; g.fillRect(0, 0, w, w);
     g.strokeStyle = 'rgba(244,239,230,.25)'; g.lineWidth = 1.5;
     for (let i = 0; i < 40; i++) { const a = Math.random() * 7, d = Math.random() * c * .8, x = c + Math.cos(a) * d, y = c + Math.sin(a) * d, b = Math.random() * 7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b) * 12, y + Math.sin(b) * 12); g.stroke(); }
+  });
+  ART.tappina = canvasTex(96, 96, g => {
+    // A hot-pink house slipper with a striped strap and a daisy.
+    g.lineJoin = 'round';
+    const shape = (path, fill, width = 3) => {
+      const p = new Path2D(path);
+      g.fillStyle = fill; g.fill(p);
+      if (width) { g.lineWidth = width; g.strokeStyle = '#361732'; g.stroke(p); }
+    };
+    const sole = 'M28 28 C26 1 73 -4 70 27 L65 72 C64 95 31 95 31 72 Z';
+    g.translate(0, 4); shape(sole, '#bd175b'); g.translate(0, -4);
+    shape(sole, '#ff6598');
+    shape('M36 63 Q47 49 60 61 L58 72 Q47 90 37 72Z', '#ffb8b2', 0);
+    shape('M25 23 Q48 10 72 22 L69 51 Q47 38 27 51Z', '#45dece');
+    shape('M27 28 Q48 17 70 27 L70 33 Q47 23 27 34Z', '#fffbd6', 0);
+    g.translate(48,34);
+    for (let i = 0; i < 6; i++) {
+      g.rotate(Math.PI / 3); g.fillStyle = '#fff';
+      g.beginPath(); g.ellipse(0,8,4,7,0,0,Math.PI*2); g.fill();
+    }
+    g.fillStyle = '#ffb100'; g.beginPath(); g.arc(0,0,6,0,Math.PI*2); g.fill();
   });
   ART.sock = canvasTex(64, 64, (g) => {   // a sock (the Quasiatta): a white tube with a heel, grey sole and toe, two stripes at the top
     g.lineJoin = 'round'; g.lineCap = 'round';
@@ -1119,7 +1142,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S && S.fov0 != null && camera.fov !== S.fov0) { camera.fov = S.fov0; camera.updateProjectionMatrix(); }   // the lens as it was (update() widens it on tall screens)
     if (!S) return;
     if (S.pvp && !S.duel.over) pvpSend([PVP.KO, 2]);   // I left in the middle: they win
-    closeInfo(); const s = S; S = null; timers.length = 0; tweens.length = 0;
+    stopTube(); closeInfo(); const s = S; S = null; timers.length = 0; tweens.length = 0;
     s.pvp?.onEnd?.();
     if (s.rival) { s.rival.dispose(); for (const f of s.foes) { if (f.c) f.c.size = 1; const o = downed.find(e => e.id === f.id); if (o) o.t = 1e9; } }   // their picture goes with the ring (they are a player again, drawn by src/online/remotes.js): nobody stays lying there
     for (const v of s.held || []) traffic?.pin(v, 0);   // the road opens again
@@ -1265,7 +1288,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     { const t = (ev.self ? '' : svg(mv.style) + ' ') + esc(nm(mv)); dom('sf-call ' + (mine ? 'you' : 'them'), `<i>${t}</i><i>${t}</i><i>${t}</i><b>${t}</b>`, 1.1); }
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
-    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); if (ev.move === 'timpesta') return playStorm(ev); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick, bonk: playBonk }[mv.kind] || playShout)(ev); };
+    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); if (ev.move === 'timpesta') return playStorm(ev); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick, slipper: playTappina, tube: playTube, bonk: playBonk }[mv.kind] || playShout)(ev); };
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
     if (mine) return later(0.2, () => { if (!S) return; if (S.pvp) pvpHit(ev); go(); });   // no charge to tap: the hit goes as it is
     // their hit: the warning over their head, then it lands. Nobody blocks by hand (the owner, 11 Dec 2026: "remove the tap to para, it's also very confusing"): the Parata stat takes its share off (guard)
@@ -1289,12 +1312,12 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     setShot('idle'); paintPanel();
   }
   // one hit lands on def ('you' or a foe)
-  const LAND = { slap: 'sf-hit', trick: 'sf-tumble', shout: 'sf-vhit', horn: 'sf-vhit', stare: 'sf-shiver', throw: 'sf-sock', kick: 'sf-slice', bonk: 'sf-bonk' };   // what a hit of each kind sounds like where it lands
-  const WORD = { slap: 'PAF!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: '', arriviessa: 'SCIAF!', scuppuluni: 'TÀ!', timpulata: 'SBAM!', timpuluni: 'SBAM!', sfuttuta: 'AH! AH! AH!', abbanniata: 'AAAAH!' };
+  const LAND = { slap: 'sf-hit', trick: 'sf-tumble', shout: 'sf-vhit', horn: 'sf-vhit', stare: 'sf-shiver', throw: 'sf-sock', kick: 'sf-slice', slipper: 'sf-tappina', tube: 'sf-tube', bonk: 'sf-bonk' };   // what a hit of each kind sounds like where it lands
+  const WORD = { slap: 'PAF!', tube: 'PÒNK!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: '', arriviessa: 'SCIAF!', scuppuluni: 'TÀ!', timpulata: 'SBAM!', timpuluni: 'SBAM!', sfuttuta: 'AH! AH! AH!', abbanniata: 'AAAAH!' };
   function impact(def, k, ev, last, x = {}) {
     if (!S) return;
     if (isYou(def) && S.tele) { S.tele.el.int.hidden = true; S.tele = null; }   // the balloon goes when the hit lands
-    const n = ev.hits[k], p = chest(def), mk = ev.ms ? ev.ms[k] : ev.m, strong = mk > 1, weak = mk < 1, big = strong || MOVES[ev.move].big, r = rulesOf(def);
+    const n = ev.hits[k], p = chest(def), mk = ev.ms ? ev.ms[k] : ev.m, strong = mk > 1, weak = mk < 1, big = !x.soft && (strong || MOVES[ev.move].big), r = rulesOf(def);
     if (isYou(def)) S.shownYou = Math.max(r.pac, S.shownYou - n); else def.shown = Math.max(r.pac, def.shown - n);
     const sub = !last ? '' : ev.repeat ? T('Ti liggìu!', 'Too predictable!') : strong ? T('Risposta +25%', 'Counter +25%') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 ciatu', '−1 breath') : '';
     pop(p.x, p.y + 0.55, p.z, `−${n}`, sub, (strong && last ? 'strong ' : weak ? 'weak ' : '') + (isYou(def) ? 'theirs' : 'mine'));
@@ -1506,6 +1529,47 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     later(1.3, () => { if (S) { tw(o, 'f', 0, 0.35); tw(o, 'roll', 0, 0.3); } });
     later(2.0, () => done(ev));
   }
+  function playTappina(ev) {
+    const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you';
+    const a = chest(atk), b = chest(def), o = animOf(atk), map = art().tappina;
+    const at = (k, h) => ({
+      x: a.x + (b.x - a.x) * k + S.nx * 0.42,
+      y: a.y + (b.y - a.y) * k + h,
+      z: a.z + (b.z - a.z) * k + S.nz * 0.42,
+    });
+    const foot = at(0.06, -0.86), hand = at(0.12, 0.05), target = at(1, 0.27);
+    function arc(p, q, life, height, s0, s1, turns) {
+      const g = 8 * height / (life * life);
+      spawn(map, { ...p, life, s0, s1, g, add: false, solid: true,
+        vx: (q.x - p.x) / life, vy: (q.y - p.y) / life + g * life / 2,
+        vz: (q.z - p.z) / life, spin: (mine ? 1 : -1) * turns * 2 * Math.PI / life });
+    }
+    setShot('idle');
+    hop(o, 0.22, 0.3); tw(o, 'roll', back(atk) * 0.32, 0.27);
+    play('sf-flick', 0.8); arc(foot, hand, 0.3, 0.12, 0.55, 1.12, 1);
+    later(0.3, () => {
+      tw(o, 'roll', 0, 0.22); play('swish', 0.9);
+      arc(hand, target, 0.46, 0.47, 1.12, 1.25, 1);
+    });
+    const beyond = at(1 + 1.05 / Math.max(1, gap(atk, def)), 0.58);
+    later(0.76, () => {
+      impact(def, 0, ev, false, { soft: true });
+      ono(def, 'CIÀFF!', 'tappina', 0.38);
+      arc(target, beyond, 0.24, 0.25, 1.25, 1.05, 0.5);
+    });
+    later(1, () => {
+      play('boing', 0.6);
+      arc(beyond, target, 0.26, 0.1, 1.05, 1.25, 0.5);
+    });
+    later(1.26, () => {
+      impact(def, 1, ev, true);
+      ono(def, 'RI-CIÀFF!', 'tappina', 0.58);
+      arc(target, foot, 0.42, 0.35, 1.25, 0.55, 1);
+    });
+    later(1.68, () => { hop(o, 0.12, 0.18); play('sf-flick', 0.55); });
+    later(1.88, () => done(ev));
+  }
+
   // the Quasiatta (the owner's move, 8 Dec 2026): the thrower hops on one foot, pulls a shoe off and throws the sock; it spins over in an arc, lands on the face and the target
   // reels in a green cloud. Like the stare, his next hit is softer (push)
   function playThrow(ev) {
@@ -1568,6 +1632,61 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // the Pignatello (the owner's move, 9 Dec 2026): the puncher steps in, raises a closed fist high and brings it straight down on the top of the head; the target ducks under it,
   // sees stars and, like the stare, his next hit is softer (push)
   const front = (def, atk) => { const q = chest(def), p = chest(atk), l = Math.hypot(p.x - q.x, p.z - q.z) || 1; return { x: q.x + (p.x - q.x) / l * 0.35, y: q.y, z: q.z + (p.z - q.z) / l * 0.35 }; };   // just in front of the head, on the puncher's side, so the head does not hide the fist
+  let tube, tubeFrame, spinner;
+  function stopTube() {
+    if (!spinner) return;
+    spinner.spin = 0;
+    scene.remove(tube.prop);
+    spinner = tubeFrame = null;
+  }
+  function playTube(ev) {
+    const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you';
+    const a = chest(atk), yaw = mine ? S.a : S.a + Math.PI;
+    // Start with the open bell visible from the side camera.
+    const dir = Math.cos(yaw) * S.nx - Math.sin(yaw) * S.nz > 0 ? -1 : 1;
+    const contactAngle = f => {
+      const p = chest(f), delta = Math.atan2(p.x - a.x, p.z - a.z) - yaw;
+      return dir * Math.atan2(Math.sin(delta), Math.cos(delta));
+    };
+    const start = S.clock, contacts = [{ angle: contactAngle(def) }];
+    let length = gap(atk, def);
+    for (const hit of ev.splash || []) {
+      const f = S.foes.find(g => g.k === hit.i);
+      if (!f) continue;
+      contacts.push({ angle: contactAngle(f), hit });
+      length = Math.max(length, gap(atk, f));
+    }
+    contacts.sort((x, y) => x.angle - y.angle);
+    tube ??= makeTubo();
+    const { prop } = tube;
+    scene.add(prop);
+    spinner = animOf(atk);
+    setShot('idle');
+    play('sf-power', 0.55);
+    later(0.38, () => play('swish', 1));
+    tubeFrame = () => {
+      const t = S.clock - start, p = chest(atk);
+      const reveal = clamp01(t / 0.26), turn = sm(clamp01((t - 0.32) / 1.14));
+      const scale = sm(reveal) + 0.13 * Math.sin(Math.PI * reveal) - sm(clamp01((t - 1.46) / 0.18));
+      const angle = turn * Math.PI * 2 - 1.17;
+      spinner.spin = dir * turn * Math.PI * 2;
+      prop.position.set(p.x, p.y - 0.27, p.z);
+      prop.rotation.set(-0.035 * (1 - sm(clamp01(t / 0.53))), yaw + dir * angle, 0, 'YXZ');
+      prop.scale.setScalar(scale);
+      // Telescope out of the reveal pose so the bell never fills the lens.
+      const reach = sm(clamp01((1.17 - Math.abs(angle)) / 0.55));
+      tube.extend(length * (0.42 + 0.58 * reach));
+      // Cross every angle even on a slow frame. Damage was resolved once by act().
+      while (contacts.length && angle >= contacts[0].angle) {
+        const { hit } = contacts.shift();
+        if (!hit) impact(def, 0, ev, true, { loud: true });
+        else { splash({ splash: [hit] }); play('sf-tube', 0.8); }
+      }
+      if (t >= 1.64) { stopTube(); done(ev); }
+    };
+    tubeFrame();
+  }
+
   function playBonk(ev) {
     const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk), od = animOf(def), A = art(), dist = gap(atk, def) - REACH;
     play('sf-dash', 0.7); o.run = 1; tw(o, 'f', dist, 0.24, k => k * (2 - k));
@@ -1675,7 +1794,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         const r = S.duel.foes[f.k], n = f.shown - r.pac;
         if (n <= 0) continue;
         const p = chest(f);
-        pop(p.x, p.y + 0.55, p.z, '−' + n, name, 'mine'); burst(p, false); plateHit(f); play('sf-hit', 0.85);
+        pop(p.x, p.y + 0.55, p.z, '−' + n, name, 'mine'); burst(p, false); plateHit(f); play(move === 'tappina' ? 'sf-tappina' : move === 'tubbiciantu' ? 'sf-tube' : 'sf-hit', 0.85);
         if (!S.coop.guest) pubBlow(f, { move });
         if (r.down && !f.done && (!S.duel.over || f !== foe)) knockDown(f, false);
         f.shown = r.pac;
@@ -1856,7 +1975,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function pvpVoid(why) {
     if (!S?.pvp || S.duel.over) return false;
     console.warn('[sciarra] fight void:', why);
-    pvpSend([PVP.KO, 2]); S.duel.over = 'void'; S.queue.length = 0; timers.length = 0; tweens.length = 0; S.cur = null; S.tele = null; setShot('end');
+    stopTube(); pvpSend([PVP.KO, 2]); S.duel.over = 'void'; S.queue.length = 0; timers.length = 0; tweens.length = 0; S.cur = null; S.tele = null; setShot('end');
     S.phase = 'end'; root.classList.remove('sf-fight'); paintPanel(); paintAtb(); for (const f of S.foes) f.el.int.hidden = true;
     const el = document.createElement('div'); el.className = 'sf-end';   // DRAFT lines (Cademia Siciliana check)
     el.innerHTML = `<h2>${esc(T('Sciarra annullata', 'Fight void'))}</h2>
@@ -2124,6 +2243,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (let i = 0; i < timers.length; i++) { const k = timers[i]; k.t -= sdt; if (k.t <= 0) { timers.splice(i--, 1); k.fn(); if (!S) return; } }
     for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += sdt; const k = clamp01(w.t / w.d); if (w.k !== 'lift') w.o[w.k] = w.a + (w.b - w.a) * w.e(k); if (k >= 1) tweens.splice(i, 1); }
     for (const o of [S.youA, ...S.foes.map(f => f.a)]) if (o.hopD > 0) { o.hopT += sdt; const k = clamp01(o.hopT / o.hopD); o.lift = o.hopH * 4 * k * (1 - k); if (k >= 1) { o.hopD = 0; o.lift = 0; } }
+    tubeFrame?.();
     // the ATB clock
     if (S.phase === 'fight') {
       // THE SIMPLE FIGHT (src/sciarra/sfida-rules.js): every bar fills by itself, gives one breath when full and starts again; the clock never stops
