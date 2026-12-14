@@ -4721,7 +4721,7 @@ function* instantiate(res, parent, BUD) {
     parent.add(m); meshes.push(m); geos.push(res.smk.geo); tris += res.smk.geo.attributes.position.count / 3;
   }
   if (res.cem) { const c = cemMesh(res.cem, parent, MATS.std); meshes.push(c.mesh); geos.push(c.geo); tris += c.tris; }   // the tombs: one mesh, culled by distance
-  if (res.fu) { const f = fuelMeshes(res.fu, parent, MATS.std); meshes.push(...f.meshes); geos.push(...f.geos); tris += f.tris; }
+  if (res.fu) { const f = fuelMeshes(res.fu, parent, NIGHT.win); meshes.push(...f.meshes); geos.push(...f.geos); tris += f.tris; }
   if (res.yd) { const y = yardMeshes(res.yd, parent, MATS.std); meshes.push(...y.meshes); geos.push(...y.geos); tris += y.tris; }   // the yard (one mesh) and the boats (instanced), culled by distance like the cells
   if (res.rails) {
     const a = new THREE.Mesh(res.rails.posts, MATS.dbl); a.matrixAutoUpdate = false; a.castShadow = true; a.receiveShadow = true; parent.add(a);

@@ -12,6 +12,8 @@
 // Not verified: the canopy size of stations other than the ones measured on the aerial (fuel-overrides.js); the OSM point is taken as the middle of the forecourt.
 import * as THREE from 'three';
 import { TREE_CLEAR } from './tree-clear.js';
+import { weldModel } from '../core/core.js';
+import { panels, stationMaterial } from './forecourt.js';
 import { MB } from './yard-props.js';
 import { FUEL_SITES } from './fuel-sites.js';
 import { planStations } from './fuel-plan.js';
@@ -24,22 +26,42 @@ if (!NOFUEL) for (const t of FUEL_SITES) TREE_CLEAR.push([t.x, t.z, 13]);
 
 const rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 const K = h => rgb(h).map(v => Math.pow(v, 2.2));
-const sh = (c, k) => c.map(v => v * k);
-const TARMAC = K('#47484b'), UNDER = K('#bdbfbd'), ROOF = K('#d8d8d4'), PILLAR = K('#dcdcd6'), ISLAND = K('#9b9c98'), LIT = K('#e8b93a'), BLACK = K('#1b1d21'), GLASS = K('#26323b'), POLE = K('#8a8c8f');
-const PANEL = K('#e6e6e0'), TAB = [K('#3f8f4a'), K('#d9a21f')];
+
+const TARMAC = K('#47484b'), UNDER = K('#bdbfbd'), ROOF = K('#d8d8d4'), PILLAR = K('#dcdcd6'), ISLAND = K('#9b9c98'), WHITE = [1,1,1], POLE = K('#8a8c8f');
+const PANEL = K('#e6e6e0');
 const KIOSK = ['#d9d4c6', '#c9c4b6', '#e6e2d6', '#b9b4a6'].map(K);
 // five plain two-colour fascia schemes: band, stripe (the colours of the Eni, Q8, Esso, Agip, IP canopies of the photos, without a name or a mark)
 const SCHEMES = [['#e2b91c', '#f1efe6'], ['#2a5da8', '#f1efe6'], ['#c4302b', '#f1efe6'], ['#2f7d4a', '#f1efe6'], ['#f1efe6', '#e0742a']].map(([a, b]) => [K(a), K(b)]);
-// quads facing +z / -z (QZ) and +x / -x (QX); d is the way they face
+// quads facing +z / -z (QZ); d is the way they face
 const QZ = (m, col, z, x0, x1, y0, y1, d) => d > 0 ? m.quad(col, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], 1) : m.quad(col, [x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], 1);
-const QX = (m, col, x, y0, y1, z0, z1, d) => d > 0 ? m.quad(col, [x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1], 1) : m.quad(col, [x, y0, z1], [x, y1, z1], [x, y1, z0], [x, y0, z0], 1);
+// Map selected faces before the tile rotation. MB emits two triangles
+// per face. Their winding gives the horizontal reading direction.
+function finish(m, name, faces=1, axis=2) {
+  const [x,y,w,h]=panels[name];
+  for(let i=m.p.length-18*faces;i<m.p.length;i+=18){
+    const p=m.p, u=(axis+1)%3, v=(axis+2)%3;
+    const cross=(p[i+3+u]-p[i+u])*(p[i+6+v]-p[i+v])-(p[i+3+v]-p[i+v])*(p[i+6+u]-p[i+u]);
+    if(!cross)continue;
+    const a=axis===0?2:0, b=axis===1?2:1;
+    const flip=axis===0?cross>0:cross<0;
+    for(let j=i;j<i+18;j+=3){
+      const left=(p[j+a]===Math.min(p[i+a],p[i+6+a]))!==flip;
+      const top=p[j+b]===Math.max(p[i+b],p[i+6+b]);
+      m.sheet[j/3*2]=(x+(left?0:w))/512;
+      m.sheet[j/3*2+1]=1-(y+(top?0:h))/256;
+    }
+  }
+}
 
 // One station around the origin: local +x along the road, +z away from it, y up.
 // the islands (z of each), the pumps and the pillars of a canopy, shared by the drawing and the collision walls
 export function layout(L, D, I) {
   const iz = []; for (let i = 0; i < I; i++) iz.push(-D / 2 + (i + 0.5) * D / I);
   const pumps = [], pillars = [], ncol = L > 21 ? 6 : 4;
-  for (const z of iz) for (const px of I > 3 ? [0] : [-L * 0.2, L * 0.2]) pumps.push([px, z]);
+  // On short islands the old pair at ±20% of length intersected the
+  // supports. Keep the pumps on the island with 20 cm to the pillar.
+  const offset=Math.min(L*.2,L*.5-3.9);
+  for (const z of iz) for (const px of I > 3 ? [0] : offset<.5 ? [-L*.5+1.9,L*.5-1.9] : [-offset,offset]) pumps.push([px, z]);
   const cz = iz.length > 1 ? [iz[0], iz[iz.length - 1]] : iz, cx = ncol >= 6 && I < 3 ? [-L / 2 + 3, 0, L / 2 - 3] : [-L / 2 + 3, L / 2 - 3];
   for (const z of cz) for (const x of cx) pillars.push([x, z]);
   return { iz, pumps, pillars };
@@ -51,35 +73,46 @@ function station(m, o) {
   m.frust(H - 0.42, [x0, z0, x1, z1], H + 0.2, [x0, z0, x1, z1], band, 0.85, 1);
   m.frust(H - 0.08, [x0 - 0.02, z0 - 0.02, x1 + 0.02, z1 + 0.02], H + 0.08, [x0 - 0.02, z0 - 0.02, x1 + 0.02, z1 + 0.02], stripe, 0.9, 1);
   m.frust(H + 0.2, [x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1], H + 0.27, [x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1], ROOF, 0.9, 1);
+  finish(m,"roof",5,1);
   m.quad(UNDER, [x0, H - 0.41, z0], [x1, H - 0.41, z0], [x1, H - 0.41, z1], [x0, H - 0.41, z1], 1);
+  finish(m,"ceiling",1,1);
+  // Thin recessed fixtures, facing down, in two rows above the lanes.
+  for (const x of [-L*.28,L*.28]) for (const z of [-D*.25,D*.25]){
+    const y=H-.44;
+    m.quad(WHITE,[x-.85,y,z-.14],[x+.85,y,z-.14],[x+.85,y,z+.14],[x-.85,y,z+.14]);
+    finish(m,"light",1,1);
+  }
   // islands (along the road), a pair of pumps on each
   const { iz, pumps, pillars } = layout(L, D, I), il = L / 2 - 1.5;
   for (const z of iz) m.frust(0, [-il, z - 0.55, il, z + 0.55], 0.17, [-il, z - 0.55, il, z + 0.55], ISLAND, 0.8, 1);
-  for (const [px, z] of pumps) {   // one box in the band colour, a lit display on each long face
-    m.box(px - 0.3, 0.17, z - 0.22, px + 0.3, 1.75, z + 0.22, sh(band, 0.9), 0.85, 1);
-    for (const s of [-1, 1]) QZ(m, LIT, z + s * 0.2225, px - 0.18, px + 0.18, 1.3, 1.6, s);
+  for (const [px, z] of pumps) {   // both long faces show the controls and hoses
+    m.box(px - 0.3, 0.17, z - 0.22, px + 0.3, 1.75, z + 0.22, WHITE, 0.85, 1);
+    finish(m,"pump",5);
   }
-  for (const [x, z] of pillars) m.frust(0.17, [x - 0.4, z - 0.55, x + 0.4, z + 0.55], H - 0.42, [x - 0.4, z - 0.55, x + 0.4, z + 0.55], PILLAR, 0.82, 1);
+  for (const [x, z] of pillars) {
+    m.frust(0.17, [x - 0.4, z - 0.55, x + 0.4, z + 0.55], H - 0.42, [x - 0.4, z - 0.55, x + 0.4, z + 0.55], PILLAR, 0.82, 1);
+    finish(m,"pillar",5,0); finish(m,"pillar",5);
+  }
   // the kiosk behind the canopy
   if (kiosk) {
     const { x, z, w, d } = ks, kh = 3.1, r = [x - w / 2, z - d / 2, x + w / 2, z + d / 2], zf = z - d / 2 - 0.01;
     m.frust(0, r, kh, r, ks.col, 0.8, 1);
     const ro = [r[0] - 0.25, r[1] - 0.25, r[2] + 0.25, r[3] + 0.25]; m.frust(kh, ro, kh + 0.3, ro, band, 0.85, 1);
-    QZ(m, GLASS, zf, x - w / 2 + 0.6, x + w / 2 - 1.8, 0.9, 2.4, -1);   // the glazed front toward the canopy, a door beside it
-    QZ(m, BLACK, zf, x + w / 2 - 1.6, x + w / 2 - 0.7, 0, 2.2, -1);
+    QZ(m, WHITE, zf, x - w / 2 + 0.6, x + w / 2 - 1.8, 0.9, 2.4, -1);   // the glazed front toward the canopy, a door beside it
+    finish(m,"window");
+    QZ(m, WHITE, zf, x + w / 2 - 1.6, x + w / 2 - 0.7, 0, 2.2, -1);
+    finish(m,"door");
   }
 }
 
-// the price totem: a pole, a blank coloured panel with a stripe, and a pale panel with two price rows (a coloured tab and three dark digit blocks); both faces look along the road (+x and -x)
-function totem(m, x, z, band, stripe) {
-  m.box(x - 0.12, 0, z - 0.12, x + 0.12, 5.4, z + 0.12, POLE, 0.8, 1);
-  m.box(x - 0.1, 4.4, z - 0.8, x + 0.1, 5.6, z + 0.8, band, 0.85, 1);
-  m.box(x - 0.11, 4.4, z - 0.8, x + 0.11, 4.5, z + 0.8, stripe, 0.85, 1);
-  m.box(x - 0.1, 3.0, z - 0.8, x + 0.1, 4.3, z + 0.8, PANEL, 0.85, 1);
-  for (const s of [-1, 1]) for (let r = 0; r < 2; r++) {
-    const y = 3.7 - r * 0.55; QX(m, TAB[r], x + s * 0.111, y, y + 0.36, z - 0.7, z - 0.4, s);
-    for (let d = 0; d < 3; d++) { const zz = z - 0.28 + d * 0.32; QX(m, BLACK, x + s * 0.111, y, y + 0.36, zz, zz + 0.2, s); }
-  }
+// the price totem: a pole, a self-service panel with a stripe, and a pale panel with two price rows (illustrative prices); both faces look along the road (+x and -x)
+function totem(m, x, z, band) {
+  m.box(x - 0.12, 0, z - 0.12, x + 0.12, 3.0, z + 0.12, POLE, 0.8, 1);
+  m.box(x - 0.1, 4.4, z - 0.8, x + 0.1, 5.6, z + 0.8, WHITE, 0.85, 1);
+  finish(m,"self",5,0);
+  m.box(x - 0.11, 4.4, z - 0.8, x + 0.11, 4.5, z + 0.8, band, 0.85, 1);
+  m.box(x - 0.1, 3.0, z - 0.8, x + 0.1, 4.4, z + 0.8, PANEL, 0.85, 1);
+  finish(m,"rates",5,0);
 }
 
 // The solid parts of a site as wall segments [x0, z0, x1, z1] in world coordinates: a cross for each pillar, a segment along each pump, the kiosk's four sides (src/landmarks/lmc-out-fuel.js registers them).
@@ -125,23 +158,27 @@ export function* fuelSet(env, items, over) {
   }
   const { S } = env, mine = FUEL_SITES.filter(t => t.x >= S.x0 && t.x < S.x1 && t.z >= S.z0 && t.z < S.z1);   // (a station belongs to the tile of its centre; its geometry may cross the border)
   if (!mine.length) return null;
-  const out = new MB();
+  const out = new MB(), uv=[];
   for (const t of mine) {
     const sc = SCHEMES[t.k], base = env.gy(t.x, t.z), sub = new MB(), W = (lx, lz) => [t.x + lx * t.c + lz * t.s, t.z - lx * t.s + lz * t.c];
+    sub.sheet=[];
     station(sub, { L: t.L, D: t.D, I: t.I, H: t.H, band: sc[0], stripe: sc[1], kiosk: !!t.ki, ks: t.ki && { x: t.ki[0], z: t.ki[1], w: t.ki[2], d: t.ki[3], col: KIOSK[t.ki[4]] } });
-    if (t.to) totem(sub, t.to[0], t.to[1], sc[0], sc[1]);
+    if (t.to) totem(sub, t.to[0], t.to[1], sc[0]);
     for (let i = 0; i < sub.p.length; i += 3) { const lx = sub.p[i], lz = sub.p[i + 2]; out.p.push(t.x + lx * t.c + lz * t.s, base + sub.p[i + 1], t.z - lx * t.s + lz * t.c); }
     out.c.push(...sub.c);
-    if (t.ap) { const back = t.D / 2 + 3.5, q4 = [[-t.ap[1], t.ap[0]], [t.ap[1], t.ap[0]], [t.ap[1], back], [-t.ap[1], back]].map(([lx, lz]) => { const w = W(lx, lz); return [w[0], env.gy(w[0], w[1]) + 0.05, w[1]]; });  out.quad(TARMAC, q4[0], q4[3], q4[2], q4[1], 1); }
+    for(let i=0;i<sub.p.length/3*2;i++)uv.push(sub.sheet[i]??-1);
+    if (t.ap) { const back = t.D / 2 + 3.5, q4 = [[-t.ap[1], t.ap[0]], [t.ap[1], t.ap[0]], [t.ap[1], back], [-t.ap[1], back]].map(([lx, lz]) => { const w = W(lx, lz); return [w[0], env.gy(w[0], w[1]) + 0.05, w[1]]; });  out.quad(TARMAC, q4[0], q4[3], q4[2], q4[1], 1); for(let i=0;i<12;i++)uv.push(-1); }
     for (let lx = -t.L / 2; lx <= t.L / 2 + 0.1; lx += 4.5) for (const lz of [-t.D / 2, 0, t.D / 2]) { const w = W(lx, lz); env.occAdd(w[0], w[1], 3); }
     if (t.ki) { const w = W(t.ki[0], t.ki[1]); env.occAdd(w[0], w[1], t.ki[2] / 2 + 1); }
   }
-  return { geo: out.geo(), n: mine.length };
+  const geo=out.geo();
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  return { geo:weldModel(geo), n:mine.length };
 }
 
-export function fuelMeshes(set, parent, mat) {
+export function fuelMeshes(set, parent, win) {
   const g = set.geo; g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, mat); m.name = 'prop_fuel'; m.matrixAutoUpdate = false; m.castShadow = true; m.receiveShadow = true; m.boundingSphere = g.boundingSphere;
+  const m = new THREE.Mesh(g, stationMaterial(win)); m.name = 'prop_fuel'; m.matrixAutoUpdate = false; m.castShadow = true; m.receiveShadow = true; m.boundingSphere = g.boundingSphere;
   m.userData.kind = 'fuel'; m.userData.maxd = FUEL_FAR; m.userData.shadowd = 60; parent.add(m);
-  return { meshes: [m], geos: [g], tris: g.attributes.position.count / 3 };
+  return { meshes: [m], geos: [g], tris: (g.index||g.attributes.position).count / 3 };
 }
