@@ -4,6 +4,7 @@
 // A snapshot is { t (performance.now), x, z, th, v, steer, roll, lean, fl }: fl bit0 nitro. A snapshot with ts (the sender's own clock, ms) also has k (the curvature of its
 // path, 1/m) and a (its acceleration, m/s2): the sender sends it only when the car's path stops following predict() (src/online/predict.js, src/online/online.js), so the receiver draws it just behind
 // its latest snapshot, carried on by predict(), and its buffer follows the network's jitter, not the time between snapshots.
+import { VehicleRoot } from '../vehicles/detail.js';
 import * as THREE from 'three';
 import { LIVERIES as ALL_LIVERIES } from '../garage/garage.js';
 import { predict } from './predict.js';
@@ -131,8 +132,8 @@ export function createRemotes(env) {
   const fakeModel = (root, meshes, pose, dispose) => ({ root, tilt: root, A: {}, tpl: { spec: { tiltPivot: [0, 0, 0] } }, wheels: [], meshes, pose, dispose });
   function streetModel(model, hex) {   // the traffic's own geometry and material for that model (src/traffic/traffic.js streetLook), in the colour the sender's one had
     const look = env.traffic?.streetLook?.(model); if (!look) return null;
-    const root = new THREE.Group(), m4 = new THREE.Matrix4(), owned = [], parts = [];
-    const body = new THREE.InstancedMesh(look.geometry, look.material, 1); body.setMatrixAt(0, m4); body.setColorAt(0, new THREE.Color(hex)); body.frustumCulled = false; body.castShadow = true; root.add(body); parts.push(body);
+    const root = new VehicleRoot(), m4 = new THREE.Matrix4(), owned = [], parts = [];
+    const body = new THREE.InstancedMesh(look.geometry, look.material, 1); body.setMatrixAt(0, m4); body.setColorAt(0, new THREE.Color(hex)); body.frustumCulled = false; body.castShadow = true; root.add(body); root.track(body); parts.push(body);
     for (const part of look.extras) {
       let g = part.geometry;
       if (part.row !== undefined) { g = g.clone(); g.setAttribute('row', new THREE.InstancedBufferAttribute(new Float32Array([part.row]), 1)); owned.push(g); }

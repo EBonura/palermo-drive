@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+const threeUrl = new URL('../build/node_modules/three/build/three.module.js', import.meta.url);
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'three') {
+      return { url: threeUrl.href, shortCircuit: true };
+    }
+    return next(specifier, context);
+  },
+});
+
+const THREE = await import(threeUrl.href);
+const { VehicleRoot, distanceMesh } = await import('../../src/vehicles/detail.js');
+const high = new THREE.SphereGeometry(0.5, 48, 32);
+const low = distanceMesh(high);
+assert.equal(distanceMesh(high), low);
+assert.ok(low.index.count < high.index.count / 2);
+assert.equal(low.attributes.uv.count, low.attributes.position.count);
+assert.ok(low.attributes.position.array.every(Number.isFinite));
+const root = new VehicleRoot(), camera = new THREE.PerspectiveCamera();
+const body = new THREE.Mesh(high);
+root.add(body);
+root.track(body);
+const { budgets } = await import('../../src/vehicles/detail.js');
+camera.fov = 90;
+for (const [distance, zoom, tier] of [[1.8,1,0],[3,1,1],[5,1,2],[10,1,2],[11,1,3],[9,1,3],[8,1,2],[23,1,4],[50,1,5],[10,4,1],[1.8,1,0]]) {
+  camera.position.z = distance;
+  camera.zoom = zoom;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  root.update(camera);
+  assert.equal(root.tier,tier);
+  assert.equal(body.geometry === distanceMesh(high,budgets[tier]),true);
+}
+root.inspect = true;
+root.update(camera);
+assert.equal(body.geometry === high,true);
+let disposals = 0;
+low.addEventListener('dispose', () => disposals++);
+high.dispose();
+assert.equal(disposals, 1);
+globalThis.location = { search: '?vehicleLOD=off' };
+const disabled = await import('../../src/vehicles/detail.js?disabled');
+assert.equal(disabled.distanceMesh(high), high);
+console.log('Vehicle distance meshes OK');

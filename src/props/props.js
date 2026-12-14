@@ -1,3 +1,4 @@
+import { distanceMesh, vehicleLOD, budgets } from '../vehicles/detail.js';
 // Street props and vegetation for the whole city: real OSM street furniture (tile.data.props, baked by tools/tiles.py) plus procedural fill
 // along the tile's roads, curbs, buildings and areas, per district (zoneAt). Built per tile when it reaches full detail, disposed when it drops.
 // Owned by the props work. Everything is vertex-coloured low-poly in shared InstancedMeshes,
@@ -169,8 +170,15 @@ const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps 
 // Parked cars are the traffic cars' own models (windows, wheels, lamps, a body colour tinted per instance), drawn with the traffic material.
 {
   const TM = buildParkedModels();
-  for (const n of ['panda', 'punto', 'smart', 'van']) MODELS[n] = { geo: TM[n], mat: 'veh', tint: true, d1: 60, d2: 95 };
-  for (const n of ['ape', 'apetaxi']) MODELS[n] = { geo: TM[n], mat: 'veh', tint: true };   // the Ape pick-up and the Ape Calessino of the piazze (a dozen of them: no far versions)
+  for (const n of ['panda', 'punto', 'smart', 'van']) MODELS[n] = { geo: TM[n], mat: 'veh', tint: true, d1: vehicleLOD ? 43 : 60, d2: 95 };
+  for (const n of ['ape', 'apetaxi']) {
+    const geo = TM[n];
+    MODELS[n] = { geo, mat: 'veh', tint: true, d1: 33, d2: 82 };
+    if (vehicleLOD) {
+      MODELS[n].lo = distanceMesh(geo,budgets[3]);
+      MODELS[n].lo2 = distanceMesh(geo,budgets[5]);
+    }
+  }
   // [round 5] the far versions of the parked cars (they are 354 to 400 triangles near): beyond 60 m a body, a glass cabin with a painted roof, four wheel blocks and the lamps (about 75 triangles);
   // beyond 95 m two boxes (20). The paintwork keeps the instance colour (tint 1) and the surface class of the traffic material; the dimensions are read off the full models.
   const CARS = {   // w: half width, z0..z1: rear to front, y1: top of the body, y2: roof, c0..c1: the cabin at its foot, ci: how far the roof is drawn in, wz: the axles
@@ -4732,7 +4740,10 @@ export function buildProps(ctx) {
       if (at < extra.length && i === extra[at]) at++;
       const row = cull[i], b = row.mesh.boundingSphere;
       const dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z;
-      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius;
+      let d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius;
+      // Keep all siblings on the same screen scale and retain the cell fade.
+      if (vehicleLOD && row.mesh.userData.viewVehicle && camera.isPerspectiveCamera)
+        d *= 1.73 / camera.projectionMatrix.elements[5];
       if (d >= row.lo && d < row.hi) continue;
       if (updateLevel(row, d, dtl, noFade)) nextExtra.push(i);
     }

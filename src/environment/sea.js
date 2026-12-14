@@ -1,3 +1,4 @@
+import { vehicleLOD } from '../vehicles/detail.js';
 // The sea: water surface, shoreline foam, boats and the drown-in-the-sea game over. Owned by the sea work.
 //
 // createSea({ scene, camera, renderer, sun, SUN_DIR, D, groundY }) -> { update(dt, camera), checkPlayer({ car, game, vehicle, placeAt, shout }), isWater(x, z), wake(car, dt), dip(x, z, speed) }
@@ -389,14 +390,15 @@ function yachtGeometry(count) {
   m.box(0, 0.95, -3.0, 2.6, 0.3, 1.4, white, 2);               // sunbathing pad
   return m.geometry(count);
 }
-function ferryGeometry(count) {
+function ferryGeometry(count, far = false) {
   const m = new Mesher(), white = C('#f1f2f0'), dark = C('#1b2733'), deck = C('#9aa0a4'), grey = C('#787f86'), orange = C('#d9561f');
-  loft(m, { L: 136, B: 25, F: 9.5, draft: 6, rise: 5, transom: 0.92, band: { col: white, tint: 0 }, top: { col: white, tint: 1 }, bottom: { col: C('#7a2d24'), tint: 0 }, deck: { col: deck, tint: 0 }, N: 12 });
+  loft(m, { L: 136, B: 25, F: 9.5, draft: 6, rise: 5, transom: 0.92, band: { col: white, tint: 0 }, top: { col: white, tint: 1 }, bottom: { col: C('#7a2d24'), tint: 0 }, deck: { col: deck, tint: 0 }, N: far ? 5 : 12 });
   const win = (cx, y, cz, len, w, h) => { m.box(cx, y, cz, w + 0.12, h, len, dark); };
   m.box(0, 9.5, -8, 21.5, 6.0, 96, white, 0);                  // main deck block
   win(0, 12.2, -8, 90, 21.5, 1.3); win(0, 14.4, -8, 90, 21.5, 1.0);
   m.box(0, 15.5, -14, 19.5, 4.0, 70, white, 0); win(0, 17.4, -14, 64, 19.5, 1.2);
   m.box(0, 19.5, 14, 17.0, 3.4, 26, white, 0); win(0, 20.8, 14, 24, 17.0, 1.2); // bridge block
+  if (far) return m.geometry(count);
   m.box(0, 22.9, 16, 18.4, 1.4, 6, dark);                      // bridge windows
   m.box(0, 20.0, -34, 8.5, 9.0, 11, white, 2);                 // funnel
   m.box(0, 28.0, -34, 8.7, 1.4, 11.2, dark);
@@ -702,14 +704,14 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     spots(6, 300, 460, 900, -820, -340, 6, 40, (x, z) => { if (!free({ x, z, yaw: 0, L: 1, B: 1 }, 6)) return false; add('buoy', x, z, 0, 1, 1, 1, { c1: C(BC[Math.floor(rand() * 4)]), c2: C('#fff') }); return true; });
     spots(8, 400, 500, 1500, -900, 100, 25, 220, (x, z) => { if (!free({ x, z, yaw: 0, L: 1, B: 1 }, 8)) return false; add('buoy', x, z, 0, 1, 1, 1, { c1: C(BC[Math.floor(rand() * 4)]), c2: C('#fff') }); return true; });
 
-    const geos = { gozzo: gozzoGeometry, yacht: yachtGeometry, ferry: ferryGeometry, buoy: buoyGeometry }, geosFar = { gozzo: gozzoFarGeometry, yacht: yachtFarGeometry };
+    const geos = { gozzo: gozzoGeometry, yacht: yachtGeometry, ferry: ferryGeometry, buoy: buoyGeometry }, geosFar = { gozzo: gozzoFarGeometry, yacht: yachtFarGeometry, ferry: n => ferryGeometry(n,true) };
     for (const kind of Object.keys(list)) {
       const arr = list[kind]; if (!arr.length) continue;
       const g = geos[kind](arr.length), mesh = new THREE.InstancedMesh(g, boatMat, arr.length);
       mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       arr.forEach((b, i) => { b.c1.toArray(g.attributes.iCol1.array, i * 3); b.c2.toArray(g.attributes.iCol2.array, i * 3); });
       scene.add(mesh);
-      const far = !NOBOATLOD && geosFar[kind] ? new THREE.InstancedMesh(geosFar[kind](arr.length), boatMat, arr.length) : null;   // the boats beyond BOAT_FAR_IN metres are drawn by this one (animateBoats sorts them)
+      const far = !NOBOATLOD && (vehicleLOD || kind !== 'ferry') && geosFar[kind] ? new THREE.InstancedMesh(geosFar[kind](arr.length), boatMat, arr.length) : null;   // the boats beyond BOAT_FAR_IN metres are drawn by this one (animateBoats sorts them)
       if (far) { far.frustumCulled = false; far.instanceMatrix.setUsage(THREE.DynamicDrawUsage); far.count = 0; far.visible = false; scene.add(far); }
       fleets.push({ kind, arr, mesh, far });
       // the boats barely move: a box per stretch of water lets the street-canyon culling (src/render/engine-lean.js) leave a fleet out when none of its parts can be seen from where the car is
@@ -751,7 +753,12 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
       let all = false, nearDirty = false, farDirty = false;
       if (far && (reclass || f.slotted === undefined)) {
         let ch = f.slotted === undefined;
-        for (let i = 0; i < arr.length; i++) { const b = arr[i], dx = b.x - cx, dz = b.z - cz, d2 = dx * dx + dz * dz, fr = b.far ? d2 > BOAT_FAR_OUT * BOAT_FAR_OUT : d2 > BOAT_FAR_IN * BOAT_FAR_IN; if (fr !== !!b.far) { b.far = fr; ch = true; } }
+        const altitude = camera.position.y - SEA_Y;
+        const extent = mesh.geometry.boundingSphere.radius * camera.projectionMatrix.elements[5];
+        for (let i = 0; i < arr.length; i++) { const b = arr[i], dx = b.x - cx, dz = b.z - cz, d2 = dx*dx + dz*dz + altitude*altitude;
+          const cutoff = b.far ? BOAT_FAR_OUT : BOAT_FAR_IN;
+          const radius = vehicleLOD ? Math.min(cutoff,extent*b.scale/(b.far ? .067 : .055)) : cutoff;
+          const fr = d2 > radius*radius; if (fr !== !!b.far) { b.far = fr; ch = true; } }
         if (ch) {
           f.slotted = true; all = true; let nn = 0, nf = 0;
           const g0 = mesh.geometry.attributes, g1 = far.geometry.attributes;

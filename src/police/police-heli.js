@@ -1,3 +1,4 @@
+import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 // The police helicopter: it goes after a lapa that flies away from a chase on its wings (src/player/vehicle-air.js). Owned by the traffic work; driven by src/police/police.js.
 //
 // Escalation (7 Dec 2026): it comes from three sirens when the lapa flies, and at five sirens it is always up, watching the streets too.
@@ -59,8 +60,9 @@ function rotorGeometry(r, w) {   // two crossed blades, origin at the hub
   const g = mergeGeometries(L, false); for (const q of L) q.dispose(); BOX.dispose(); return g;
 }
 
-export function createHeli({ scene, car, T, los, groundY, peds }) {
+export function createHeli({ scene, camera, car, T, los, groundY, peds }) {
   const h = { on: false, leave: false, x: 0, y: 0, z: 0, hd: 0, vx: 0, vy: 0, vz: 0, spin: 0, lostT: 0, los: false, crew: [-1, -1] };
+  let high, span, tier;
   let body = null, main = null, tail = null, time = 0, active = false, coolT = 0;
   const CREW_X = 0.32, CREW_Y = 1.05, CREW_Z = 0.75;
   h.seat = [-1, 1].map(sx => o => { const s = Math.sin(h.hd), c = Math.cos(h.hd); o.x = h.x + c * sx * CREW_X + s * CREW_Z; o.z = h.z - s * sx * CREW_X + c * CREW_Z; o.y = h.y + CREW_Y; o.th = h.hd; });
@@ -71,7 +73,8 @@ export function createHeli({ scene, car, T, los, groundY, peds }) {
   function land() { const P = peds && peds(); for (let k = 0; k < 2; k++) { if (h.crew[k] >= 0 && P) P.remove(h.crew[k]); h.crew[k] = -1; } }
   function build() {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    body = new THREE.Mesh(bodyGeometry(), mat);
+    high = bodyGeometry(); span = vehicleSpan(high);
+    body = new THREE.Mesh(high, mat);
     const rm = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false });   // a spinning rotor reads as a blur
     main = new THREE.Mesh(rotorGeometry(4.6, 0.28), rm); tail = new THREE.Mesh(rotorGeometry(0.7, 0.12), rm);
     for (const m of [body, main, tail]) { m.matrixAutoUpdate = false; m.frustumCulled = false; m.visible = false; scene.add(m); }
@@ -121,6 +124,11 @@ export function createHeli({ scene, car, T, los, groundY, peds }) {
     const fwd = h.vx * Math.sin(h.hd) + h.vz * Math.cos(h.hd), side = h.vx * Math.cos(h.hd) - h.vz * Math.sin(h.hd);
     _e.set(clamp(fwd / VMAX, -1, 1) * 0.28, h.hd, clamp(-side / VMAX, -1, 1) * 0.35);
     _q.setFromEuler(_e);
+    if (camera) {
+      const eye = camera.position;
+      const next = vehicleTier(tier,span,(h.x-eye.x)**2+(h.y-eye.y)**2+(h.z-eye.z)**2,camera);
+      if (tier !== next) body.geometry = distanceMesh(high,budgets[tier = next]);
+    }
     body.matrix.compose(_p.set(h.x, h.y, h.z), _q, _s.set(1, 1, 1));
     h.spin += dt * 38;
     _m.makeRotationY(h.spin); main.matrix.copy(body.matrix).multiply(_m.setPosition(0, 2.9, 0));

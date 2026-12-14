@@ -1,3 +1,4 @@
+import { VehicleRoot } from '../vehicles/detail.js';
 // Races of the free-roam events: one system for the sprint on Viale Regione Siciliana, the lap races at the University (Viale delle Scienze) and on
 // Viale dell'Olimpo, and the night "Corse clandestine" (horse and sulky, scooters escorting, a crowd). Tracks are racing lines baked from the road
 // data (src/events/event-routes.js TRACKS, made by assets/missions/snap-places.mjs); the definitions (name, opponents, prizes) are RACES in src/events/event-places.js.
@@ -124,7 +125,8 @@ export function createRaces(X) {
   // ---- opponents
   function carrozzaMesh() {
     if (!models) { models = buildModels(); carMat = makeMaterial(); }
-    const m = new THREE.Mesh(models.carrozza, carMat); m.castShadow = !noShadow; return m;
+    const m = new THREE.Mesh(models.carrozza, carMat); m.castShadow = !noShadow;
+    const root = new VehicleRoot(); root.add(m); root.track(m); return root;
   }
   function rigFor(spec, i, detached = false, tuning = null) {
     const [kind, liv] = spec.split(':');

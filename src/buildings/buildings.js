@@ -289,6 +289,9 @@ class NullGB {
 // Styles
 // =====================================================================================
 const C = c => new THREE.Color(c);
+const SHUTTERS = ['#446253','#344b48','#75543e','#526972','#5b6345'].map(c=>C(c));
+const SHADES = ['#982f29','#215950','#dba748','#3d5363','#ac502e'].map(c=>C(c));
+const HEM = C('#f6dead'), POT = C('#b75a38'), LEAF = C('#49632c'), FLOWER = C('#da335c');
 const CANOPY_GLASS = C('#8aa1ac');   // the glass of an entrance canopy (ocanopy)
 const PAL = {
   bar: ['#c2a878', '#b9a185', '#c9b087', '#bfa27a', '#cdb892', '#b49a72', '#d0b88c', '#c9a58a', '#d4b894'].map(C),
@@ -840,7 +843,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             const margin = Math.min(.095,.32*run.n/((t1-t0)*len));
             const gap = margin*(t1-t0)/run.n, a = t0+gap, b = t1-gap;
             const x = ax+dx*a, z = az+dz*a, X = ax+dx*b, Z = az+dz*b;
-            const d = .24, rx = -nx*d, rz = -nz*d;
+            const d = .38, rx = -nx*d, rz = -nz*d;
             strip(t0,a,bottom(t0),bottom(a),yg,yg,0,1,layer,.64,.9,i0,i0+margin);
             grec = d;
             strip(a,b,bottom(a),bottom(b),yg,yg,0,1,layer,.54,.72,i0+margin,i0+run.n-margin);
@@ -932,6 +935,61 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             trim(len*t, .30, .16, yg-.39, yg-.21, .96);
           }
         }
+        // Near-cell additions only. Hash the house independently so turning
+        // detail on never changes the ground-floor layout or the next house.
+        if (DET && CASSARO && kind === 'street' && !rec && !W.bl && !S.church &&
+            !W.canopy && stack === undefined && nUp > 0 && bw >= 2.45) {
+          const seed = hh(ax * .78, az * .63);
+          // Overhanging coping, with a deeply shaded return below the lip.
+          if (len > 5 && (hs || S.pwf) && !E.reflexA && !E.reflexB) {
+            const d = hs ? .42 : .56;
+            const x = ax+nx*d, z = az+nz*d, X = ax+dx+nx*d, Z = az+dz+nz*d;
+            dbuf.panel(x,z,X,Z,yTop-.3,yTop,1,.2,.7,1,nx,nz,L.blank,stoneC);
+            dbuf.slab(ax,az,ax+dx,az+dz,X,Z,x,z,yTop-.3,.46,-1,L.blank,stoneC);
+            dbuf.slab(ax,az,ax+dx,az+dz,X,Z,x,z,yTop,1,1,L.blank,stoneC);
+          }
+          // Hinged timber leaves on selected first and second floor bays.
+          // The diagonal planes read edge-on down the long streets.
+          if (hs) for (const h of hs.h) {
+            const fh = (yTop-yg)/h.nUp;
+            if (fh < 2.6 || h.bw < 2.75) continue;
+            const paint = SHUTTERS[Math.floor(hh(ax+h.i0,az+4)*SHUTTERS.length)];
+            for (let i=h.i0; i<h.i1; i++) {
+              const u = hh(ax+3.17*i,az+17);
+              if (u > .74) continue;
+              const t = (bt(i)+bt(i+1))*.5;
+              if (pubSign(t,yg,h.bw*.42)) continue;
+              const y = yg + (u < .18 && h.nUp > 1 ? fh : 0);
+              const low = y+.29*fh, high = y+.82*fh;
+              for (const sign of [-1,1]) {
+                const offset = sign*h.bw*.217;
+                const x = ax+dx*t+ux*offset+nx*.045, z = az+dz*t+uz*offset+nz*.045;
+                const v = .28+.25*hh(x,z), d = .62-v*.44;
+                const X = x+ux*sign*v+nx*d, Z = z+uz*sign*v+nz*d;
+                const inv = 1/Math.hypot(v,d), sx = (nx*v-ux*sign*d)*inv, sz = (nz*v-uz*sign*d)*inv;
+                dbuf.panel(x,z,X,Z,low,high,1,1,.65,1,sx,sz,L.blank,paint);
+                dbuf.panel(x,z,X,Z,low,high,1,1,.55,.8,-sx,-sz,L.blank,paint);
+              }
+            }
+          }
+          // Fabric shades with a contrasting lower hem and a dark underside.
+          let bay = 0;
+          for (const run of runs) {
+            const start = bay; bay += run.n;
+            if (!SHOP_REVEALS.has(run.lay) || hh(ax+start*.97,az+2) > .56) continue;
+            const a = bt(start)+.21/len, b = bt(bay)-.21/len;
+            const y = yg-.34;
+            if (y-Math.max(foot0,foot1)<3.05 || pubSign((a+b)/2,y,(b-a)*len*.5)) continue;
+            const x = ax+dx*a, z = az+dz*a, X = ax+dx*b, Z = az+dz*b;
+            const d = 1.05+seed*.4, rx = nx*d, rz = nz*d;
+            const cloth = SHADES[(Math.floor(seed*SHADES.length)+start)%SHADES.length];
+            const A=[x,y,z,0,0,.64], Bq=[X,y,Z,1,0,.64], D=[x+rx,y-.48,z+rz,0,1,1], F=[X+rx,y-.48,Z+rz,1,1,1];
+            dbuf.q(A,Bq,F,D,nx*.36,.93,nz*.36,L.blank,cloth);
+            dbuf.q(A,Bq,F,D,-nx*.36,-.93,-nz*.36,L.blank,cloth);
+            dbuf.panel(x+rx,z+rz,X+rx,Z+rz,y-.71,y-.48,1,1,.78,1,nx,nz,L.blank,cloth);
+            dbuf.panel(x+rx,z+rz,X+rx,Z+rz,y-.77,y-.71,1,1,.87,1,nx,nz,L.blank,HEM);
+          }
+        }
         // balconies on street fronts (per-spec pattern, otherwise palazzi styles get the default pattern)
         const bmode = B.old ? 'old' : B.school && !W.balc ? 'none' : W.balc || S.balc || (S.rail && S.nobile ? 'default' : 'none'), rail = W.rail || B.railAlt || S.rail || 'rail_a';
         if (DET && kind === 'street' && (bmode !== 'none' || W.bal || W.canopy) && (hs || bw >= (W.balc ? 2.5 : 2.9)) && nUp > 0) {
@@ -944,7 +1002,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
               for (let f = 1; f <= h.nUp; f++) {
                 const u = hh(ax * 1.7 + f * 3.1 + h.k * 11.3, az * 0.9 + f * 5.3), nobF = f === 1 && hasNob, yF = yg + (f - 1) * fhH;
                 if (h.bal === 'nob' ? f !== 1 : u > (h.bal === 'full' ? 0.93 : nobF ? 0.9 : 0.62)) continue;
-                const rl = h.rail, dp = h.dp + 0.1 * (f === 1) + 0.12 * hh(ax + f * 0.37, az * 1.1);
+                const rl = h.rail, dp = h.dp + 0.28 * (f === 1) + 0.12 * hh(ax + f * 0.37, az * 1.1);
                 if (h.bal === 'nob' || (h.bal === 'full' && f === 1) || (nobF ? u < 0.45 : u < 0.19)) { const w2 = (hi - lo) * bwH / 2 - 0.3, t = (bt(lo) + bt(hi)) / 2; obalc(t, yF, w2, Math.max(1, Math.round(w2 / (nobF ? 1.1 : 1.6))), rl, dp); continue; }
                 for (let i = lo, k = 0; i < hi; k++) {
                   const h2 = hh(ax * 3.1 + i * 1.3 + f * 7.7, az * 2.3 + k), n = 1 + (h2 < 0.35) + (h2 < 0.12), run = Math.min(n, hi - i);
@@ -1034,6 +1092,23 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           dc.r.panel(rx0, rz0, rx1, rz1, rb, rt, wu, 1, 1, 1, nx, nz, rl, white);
           dc.r.panel(px0 + ux * ins, pz0 + uz * ins, rx0 + ux * ins, rz0 + uz * ins, rb, rt, du, 1, 1, 1, -ux, -uz, rl, white);
           dc.r.panel(px1 - ux * ins, pz1 - uz * ins, rx1 - ux * ins, rz1 - uz * ins, rb, rt, du, 1, 1, 1, ux, uz, rl, white);
+          // A trough hangs from the outer rail. Two overlapping foliage
+          // planes and the lit terracotta lip stay in the facade batch.
+          if (CASSARO && yFloor < yg + 7 && w2 > .9 && hh(cx+rt,cz) < .38) {
+            const x = cx+nx*(dp+.08), z = cz+nz*(dp+.08);
+            const w = Math.min(1.6,w2*1.35);
+            const band = (start,end,low,high,off,c) => {
+              const a = x+off*nx, b = z+off*nz;
+              dbuf.panel(a+ux*start,b+uz*start,a+ux*end,b+uz*end,low,high,1,1,.57,1,nx,nz,L.blank,c);
+            };
+            boxAt(dbuf,x,z,w,.29,Math.atan2(uz,ux),rt-.31,rt-.04,POT,.87);
+            band(-w*.52,w*.52,rt-.12,rt-.04,.16,POT);
+            for (let k=-1;k<=1;k++) {
+              const c = w*.32*k, h = .17+.2*hh(x+k,z);
+              band(c-w*.19,c+w*.19,rt-.06,rt+h,.04+.04*k,LEAF);
+              band(c-.11,c+.09,rt+h-.10,rt+h+.03,.14,FLOWER);
+            }
+          }
           clut(HABIT.old, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
         }

@@ -115,7 +115,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     shownKey = key; shownLook = look;
     const keepYaw = room.turntable.rotation.y;
     dropRig();
-    rig = vehicle.buildVehicleModel(look, true);   // true: the player's own driver sits in it (src/garage/driver.js)
+    rig = vehicle.buildVehicleModel(look, true); rig.root.inspect = true;   // true: the player's own driver sits in it (src/garage/driver.js)
     rig.root.position.y = room.top; room.turntable.add(rig.root); room.turntable.rotation.y = keepYaw;
     kind = rig.kind;
     rig.pose({ t: 0 }); measure();
@@ -144,7 +144,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
       tCam = new THREE.PerspectiveCamera(28, 1, 0.05, 60);
     }
     tScene.environment = envRT ? envRT.texture : null;
-    const r = vehicle.buildVehicleModel(j.look, false), V = TVIEW[j.view] || TVIEW.top;
+    const r = vehicle.buildVehicleModel(j.look, false), V = TVIEW[j.view] || TVIEW.top; r.root.inspect = true;
     tScene.add(r.root); r.pose({ t: 0 }); r.root.updateMatrixWorld(true);
     const bx = new THREE.Box3(); for (const m of r.meshes) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); bx.union(_b); }
     bx.getSize(_s);

@@ -11,6 +11,7 @@
 // Bikes bank into corners instead, pop wheelies on a launch and can be high-sided by a big pothole. The car just grips more.
 // The rolling-ball model in src/player/vehicle-sphere.js is the default for the yaw, grip, movement and wall part (same inputs and car fields); ?physics=classic gets the bicycle model.
 // ?speed=N scales every vehicle's speed and acceleration (default 1.5, 1 is the original feel); see SPEED_SCALE.
+import { VehicleRoot } from '../vehicles/detail.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, groundY, hooks, typing } from '../core/core.js';
@@ -145,11 +146,11 @@ export function createVehicle(env) {
   function setStreetVisual(data) {
     clearStreetVisual(); if (!data?.geometry || !data.material) return;
     streetData = data;
-    const root = new THREE.Group(), mesh = new THREE.InstancedMesh(data.geometry, data.material, 1), m = new THREE.Matrix4();
+    const root = new VehicleRoot(), mesh = new THREE.InstancedMesh(data.geometry, data.material, 1), m = new THREE.Matrix4();
     m.compose(new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(...(data.scale || [1, 1, 1])));
     mesh.setMatrixAt(0, m); mesh.setColorAt(0, data.color || new THREE.Color(0xffffff)); mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.frustumCulled = false; root.add(mesh);
+    mesh.frustumCulled = false; root.add(mesh); root.track(mesh);
     root.userData.ownedGeometries = [];
     for (const part of data.extras || []) {
       let geometry = part.geometry;
@@ -718,6 +719,8 @@ export function createVehicle(env) {
     const interior = !walking && carViews && (m === 1 || showDisplays);
     const overhead = !walking && m === (carViews ? 6 : 3);
     if (interior !== interiorActive) { interiorActive = interior; applyVehicleVisibility(); }
+    if (rig) rig.root.inspect = interior || previewing || showcase;
+    if (streetVisual) streetVisual.inspect = interior;
     if (cockpit) cockpit.visible = interior;
     if (!walking && lastCameraMode !== m) {
       if (lastCameraMode !== null) {
@@ -1353,8 +1356,15 @@ export function createVehicle(env) {
     const look = cleanLook(curLook), data = streetData;
     let root, parkedRig = null, ownedGeometries = [];
     if (streetVisual) {
-      root = new THREE.Group();
-      for (const child of streetVisual.children) root.add(child.clone(true));
+      root = new VehicleRoot();
+      for (const child of streetVisual.children) {
+        const copy = child.clone(true);
+        if (child === streetVisual.children[0]) {
+          copy.geometry = data.geometry;
+          root.track(copy);
+        }
+        root.add(copy);
+      }
       const originals = streetVisual.userData.ownedGeometries || [];
       root.traverse(node => { if (node.isMesh && originals.includes(node.geometry)) { node.geometry = node.geometry.clone(); ownedGeometries.push(node.geometry); } });
     } else {

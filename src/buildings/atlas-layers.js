@@ -12,7 +12,7 @@ export const T = 256;
 export const LAYERS = [], LID = {};
 function layer(name, fn) { LID[name] = LAYERS.length; LAYERS.push({ name, fn }); }
 
-const SH = { g: ['#4c5c51', '#36443b'], b: ['#3c2724', '#2a1a17'], t: ['#547174', '#3f5759'], k: ['#2f3a35', '#222b27'] };
+const SH = { g: ['#30644e', '#163c31'], b: ['#3c2724', '#2a1a17'], t: ['#547174', '#3f5759'], k: ['#2f3a35', '#222b27'] };
 
 function wrapped(x, y, rad, fn) {
   for (const dx of [-T, 0, T]) for (const dy of [-T, 0, T]) {
@@ -130,8 +130,42 @@ function glazing(g, x, y, w, h, curtain = 0) {
   }
   reveal(g, x, y, w, h);
 }
+// The exposed limestone edge and its shaded return are broad enough to survive
+// mip filtering from the opposite pavement. All the relief is baked at load.
+function surround(g, x, y, w, h, fr, modern = false) {
+  const l = x - fr, t = y - fr, r = x + w + fr, b = y + h + fr;
+  const len = Math.min(18, T - r);
+  if (len > 0) {
+    const shadow = g.createLinearGradient(r, 0, r + len, 0);
+    shadow.addColorStop(0, 'rgba(41,30,22,.54)');
+    shadow.addColorStop(1, 'rgba(54,35,21,0)');
+    g.fillStyle = shadow; g.fillRect(r, t + 5, len, b - t);
+  }
+  g.fillStyle = modern ? '#777568' : '#ac8963';
+  g.fillRect(l - 3, t - 3, w + 2 * fr + 6, h + 2 * fr + 6);
+  g.fillStyle = '#fff5da'; g.fillRect(l - 3, t - 3, w + 2 * fr + 6, 2);
+  g.fillRect(l - 3, t, 2, b - t);
+  g.fillStyle = 'rgba(48,32,17,.4)'; g.fillRect(r, t, 3, b - t);
+  if (b < T - 12) {
+    streak(g, x + w / 2 + 4, b + 3, 35, w + 2 * fr + 8, .45);
+    streak(g, r - 2, b + 3, 70, 8, .27);
+    streak(g, l + 4, b + 3, 47, 4, .22);
+  }
+}
+function recess(g, x, y, w, h) {
+  const shade = g.createLinearGradient(0, y, 0, y + h);
+  shade.addColorStop(0, 'rgba(24,17,11,.7)');
+  shade.addColorStop(.18, 'rgba(24,17,11,.12)');
+  shade.addColorStop(.62, 'rgba(24,17,11,0)');
+  shade.addColorStop(1, 'rgba(255,225,168,.11)');
+  g.fillStyle = shade; g.fillRect(x, y, w, h);
+  g.fillStyle = 'rgba(17,11,9,.5)'; g.fillRect(x, y, 5, h);
+  g.fillRect(x, y, w, 4);
+  g.fillStyle = 'rgba(245,205,148,.48)'; g.fillRect(x + w - 2, y, 2, h);
+}
 function win(g, x, y, w, h, o = {}) {
   const fr = o.fr ?? 7;
+  surround(g, x, y, w, h, fr);
   g.fillStyle = 'rgba(40,30,20,.35)'; g.fillRect(x - fr + 3, y - fr + 3, w + 2 * fr, h + 2 * fr);
   g.fillStyle = o.frc || '#f8f4ea'; g.fillRect(x - fr, y - fr, w + 2 * fr, h + 2 * fr);
   const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, o.lit ? '#d8b878' : '#46525e'); gr.addColorStop(1, o.lit ? '#9a7a48' : '#1c2228');
@@ -148,6 +182,7 @@ function win(g, x, y, w, h, o = {}) {
     else if (st === 'half') { leaf(g, x, y, lw, h, c); leaf(g, x + w + fr, y, lw, h, c); }
     else { leaf(g, x - fr - lw, y, lw, h, c); leaf(g, x + w + fr, y, lw, h, c); }
   }
+  recess(g, x, y, w, h);
 }
 function ashlar(g, r, x0, y0, x1, y1, base, rowH = 32, bw = 64, dark = .26) {
   g.fillStyle = base; g.fillRect(x0, y0, x1 - x0, y1 - y0);
@@ -681,7 +716,15 @@ function awnDrop(g, x, y, w, h, c1, c2 = '#f2eee4') { // vertical drop awning (t
   for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? c2 : c1; g.fillRect(x + i * sw, y, sw + .5, h); g.beginPath(); g.arc(x + i * sw + sw / 2, y + h, sw / 2, 0, Math.PI); g.fill(); }
   g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x, y, w, 5); g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(x + w - 6, y, 6, h);
 }
-function acUnit(g, x, y) { g.fillStyle = '#eceae4'; g.fillRect(x, y, 44, 24); g.fillStyle = '#9a9a94'; g.fillRect(x + 4, y + 8, 36, 2.5); g.fillRect(x + 4, y + 14, 36, 2.5); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, y + 24, 44, 4); }
+function acUnit(g, x, y) {
+  g.fillStyle = 'rgba(33,28,20,.39)'; g.fillRect(x + 4, y + 5, 44, 25);
+  g.fillStyle = '#d5d2c4'; g.fillRect(x, y, 44, 24);
+  g.fillStyle = '#fff9e6'; g.fillRect(x, y, 44, 2);
+  g.fillStyle = '#464940'; g.beginPath(); g.arc(x + 13, y + 12, 9.5, 0, 2 * Math.PI); g.fill();
+  g.fillStyle = '#acae9e'; for (let i = 5; i <= 19; i += 3) g.fillRect(x + 4, y + i, 18, 1.2);
+  g.fillStyle = '#65645c'; g.fillRect(x + 26, y + 2, 1.5, 22); g.fillRect(x + 31, y + 6, 10, 3);
+  g.fillRect(x + 5, y + 24, 5, 4); g.fillRect(x + 35, y + 24, 5, 4);
+}
 function shutterBox(g, x, y, w, h = 22) { g.fillStyle = '#d9d3c4'; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x, y + h, w, 4); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(x, y, w, 2); }
 
 layer('rail_c', (g, r) => { // 1960s balcony: solid painted parapet below, thin iron bars above, flower pots
@@ -770,7 +813,7 @@ function pwRender(g, r) {   // the render panel of one flat: neutral light rende
   g.fillStyle = '#ebe8e1'; g.fillRect(0, 0, T, T); softNoise(g, r, 5, '110,102,92', .14); softNoise(g, r, 9, '255,255,250', .2); softNoise(g, r, 3, '70,66,60', .14, 2.4);
   for (let i = 0; i < 500; i++) { g.fillStyle = r() < .5 ? 'rgba(80,74,66,.10)' : 'rgba(255,255,255,.12)'; g.fillRect(r() * T, r() * T, 1 + r() * 1.6, 1 + r() * 1.6); }
   g.fillStyle = '#f3f0e8'; g.fillRect(0, T - 24, T, 24); g.fillStyle = 'rgba(40,34,28,.3)'; g.fillRect(0, T - 24, T, 3);
-  const gr = g.createLinearGradient(0, 0, 0, 34); gr.addColorStop(0, 'rgba(40,34,28,.22)'); gr.addColorStop(1, 'rgba(40,34,28,0)'); g.fillStyle = gr; g.fillRect(0, 0, T, 34);
+  const gr = g.createLinearGradient(0, 0, 0, 56); gr.addColorStop(0, 'rgba(40,34,28,.48)'); gr.addColorStop(1, 'rgba(40,34,28,0)'); g.fillStyle = gr; g.fillRect(0, 0, T, 56);
   for (let i = 0; i < 2; i++) streak(g, 20 + r() * 216, 0, 60 + r() * 90, 6 + r() * 12, .1);
   pwFrame(g, r);
 }
@@ -808,18 +851,45 @@ function pwBrick(g, r) {   // exposed facing brick (klinker) in running bond, a 
 }
 function pwWin(g, r, x, y, w, h, o = {}) {   // a flat's window or French window: frame set in the wall, glass, then tapparella, louvred shutters, curtain
   const fr = o.fr ?? 5, fc = o.frame || '#e4e0d4';
+  surround(g, x, y, w, h, fr, true);
   g.fillStyle = 'rgba(30,24,18,.34)'; g.fillRect(x - fr + 3, y - fr + 4, w + 2 * fr, h + 2 * fr);
   g.fillStyle = fc; g.fillRect(x - fr, y - fr, w + 2 * fr, h + 2 * fr);
   const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#34414f'); gr.addColorStop(1, '#10161e'); g.fillStyle = gr; g.fillRect(x, y, w, h);
   glazing(g, x, y, w, h, o.curt);
   g.fillStyle = fc; const n = o.leaves || 1; for (let i = 1; i < n; i++) g.fillRect(x + w * i / n - 1.5, y, 3, h);
   if (o.door) g.fillRect(x, y + h * .22, w, 3);
-  if (o.blind) { shutterBox(g, x - fr, y - fr - 17, w + 2 * fr, 17); tapp(g, x - 1, y - 2, w + 2, h * o.down + 2, o.blind); }
+  if (o.blind) {
+    const drop = h * o.down + 2;
+    shutterBox(g, x - fr, y - fr - 17, w + 2 * fr, 17);
+    tapp(g, x - 1, y - 2, w + 2, drop, o.blind);
+    if (drop < h - 3) streak(g, x + w / 2, y + drop - 2, Math.min(h - drop, 24), w, .58);
+  }
   if (o.perc) { const c = SH[o.perc], lw = w / 2 + .5; if (o.pst === 'open') { leaf(g, x - fr - lw, y, lw, h, c); leaf(g, x + w + fr, y, lw, h, c); } else { leaf(g, x, y, lw, h, c); leaf(g, x + w - lw, y, lw, h, c); } }
+  recess(g, x, y, w, h);
   if (o.sill) { sillStain(g, r, x - fr, y + h + fr + 8, w + 2 * fr); g.fillStyle = '#eeeae0'; g.fillRect(x - fr - 5, y + h + fr, w + 2 * fr + 10, 6); g.fillStyle = 'rgba(30,20,10,.35)'; g.fillRect(x - fr - 5, y + h + fr + 6, w + 2 * fr + 10, 3); }
   if (o.grille) grilleAt(g, x, y, w, h);
 }
-function pwLaundry(g, r, y) { g.strokeStyle = '#555'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(40, y); g.lineTo(216, y + 5); g.stroke(); const cl = ['#e8e8e0', '#c8423a', '#3a64a8', '#e8c43a', '#f2f2f2', '#6aa05a']; for (let i = 0; i < 5; i++) { g.fillStyle = cl[(r() * cl.length) | 0]; g.fillRect(48 + i * 34, y + 1 + i, 16 + r() * 10, 26 + r() * 20); } }
+function pwLaundry(g, r, y, n = 5) {
+  const left = n === 5 ? 40 : 8, span = T - left * 2;
+  g.strokeStyle = '#48443e'; g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(left, y); g.quadraticCurveTo(T / 2, y + 15, T - left, y + 3); g.stroke();
+  const cloth = ['#fff9e6', '#b43b31', '#2e5881', '#e0ae49', '#f7f1de', '#3f7762'];
+  for (let i = 0; i < n; i++) {
+    const u = (i + .5) / n, cx = left + u * span, cy = y + 30 * u - 27 * u * u;
+    const colour = cloth[(r() * cloth.length) | 0], w = 16 + r() * 8, h = 23 + r() * 17;
+    g.save(); g.translate(cx, cy); g.rotate((i % 3 - 1) * .09);
+    g.fillStyle = 'rgba(48,32,23,.26)'; g.fillRect(5 - w / 2, 6, w, h);
+    g.fillStyle = colour; g.fillRect(-w / 2, 0, w, h);
+    if (i % 2) {
+      g.fillRect(-w / 2 - 5, 1, w + 10, h * .3);
+      g.fillStyle = 'rgba(34,23,17,.48)'; g.beginPath(); g.arc(0, 0, 4, 0, Math.PI); g.fill();
+    }
+    g.fillStyle = 'rgba(30,24,19,.25)'; g.fillRect(-w / 2 + 4, 0, 3, h);
+    g.fillStyle = 'rgba(255,249,220,.4)'; g.fillRect(-w / 2, h - 5, w, 2);
+    g.fillStyle = '#996839'; g.fillRect(-w / 2 + 1, -3, 2, 6); g.fillRect(w / 2 - 3, -3, 2, 6);
+    g.restore();
+  }
+}
 const PWBL = ['#7f8588', '#7a5a3e', '#4d6a4e', '#8c8a80', '#6a4e3a'];   // tapparella colours: grey, brown, green, putty, dark brown
 const pwBl = r => PWBL[(r() * PWBL.length) | 0];
 const PWD = [   // bays with the balcony door
@@ -1070,7 +1140,7 @@ layer('deck', (g, r) => { // timber deck roofs and terraces
 // ---- old town (Kalsa, Albergheria, Capo, Vucciria, Quattro Canti): aged lime render in repainted patches, stone trim, tall windows in every state of repair, wooden doors, dark painted skirts.
 // Every tile here starts from the same render (obase), so neighbouring bays and tiles meet without a seam. Variant layers are gathered in groups (GROUPS below): the shader picks one per bay and floor,
 // so a facade does not repeat one window. Colour stays near neutral: the plaster is tinted per building by the vertex colour, the shutters and wood keep their own.
-Object.assign(SH, { x: ['#7d8ba2', '#5d6b84'], r: ['#6e3b30', '#522a22'], v: ['#46604a', '#324738'], o: ['#8a5a34', '#6a4224'] });
+Object.assign(SH, { x: ['#467f81', '#284e4a'], r: ['#6e3b30', '#522a22'], v: ['#486539', '#273928'], o: ['#995331', '#542f20'] });
 let OBASE = null, OSTONE = null, STONEF = false;   // STONEF: a stone variant of the old-town tiles is being drawn (below, `stonify`): obase gives dressed ashlar and not lime render
 function obase(g) {
   if (STONEF) {
@@ -1168,13 +1238,23 @@ function oshut(g, x, y, w, h, c) {   // a closed shutter leaf: frame, slats with
   g.fillStyle = 'rgba(0,0,0,.30)'; g.fillRect(x, y, 3, h); g.fillRect(x + w - 3, y, 3, h); g.fillRect(x, y, w, 3); g.fillRect(x, y + h - 3, w, 3);
   g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(x + 3, y + 3, 1.5, h - 6);
 }
-function oshutOpen(g, x, y, w, h, c, side) {   // a shutter swung back against the wall: seen nearly edge on, a narrow wedge with foreshortened slats and a shadow on the wall
-  const vw = w * .44, near = x + (side < 0 ? vw : 0), far = x + (side < 0 ? 0 : vw), dy = h * .045;
+const SHUTTER_SPAN = .81;   // projected width at the open angle
+function oshutOpen(g, x, y, w, h, c, side) {
+  const vw = w * SHUTTER_SPAN, near = x + (side < 0 ? vw : 0), far = x + (side < 0 ? 0 : vw), dy = h * .045;
   g.fillStyle = 'rgba(30,22,14,.24)'; g.beginPath(); g.moveTo(near + side * 3, y + 2); g.lineTo(far + side * 7, y + dy + 4); g.lineTo(far + side * 7, y + h - dy + 4); g.lineTo(near + side * 3, y + h + 2); g.closePath(); g.fill();
   g.fillStyle = c[0]; g.beginPath(); g.moveTo(near, y); g.lineTo(far, y + dy); g.lineTo(far, y + h - dy); g.lineTo(near, y + h); g.closePath(); g.fill();
   g.save(); g.clip();
   for (let yy = y + 4; yy < y + h - 4; yy += 6.5) { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x, yy + 4.6, vw, 1.9); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x, yy, vw, 1); }
   const sh = g.createLinearGradient(x, 0, x + vw, 0); sh.addColorStop(side < 0 ? 0 : 1, 'rgba(0,0,0,.35)'); sh.addColorStop(side < 0 ? 1 : 0, 'rgba(255,255,255,.08)'); g.fillStyle = sh; g.fillRect(x, y, vw, h);
+  // Solid rails, a stile along the free edge and the blacksmith's strap hinges.
+  g.fillStyle = c[1]; g.fillRect(x, y + h * .49, vw, 7);
+  g.fillRect(far - (side > 0 ? 4 : 0), y, 4, h);
+  g.fillStyle = 'rgba(255,232,190,.34)'; g.fillRect(x, y + h * .49, vw, 1.5);
+  for (const v of [.13, .88]) {
+    const span = vw * .53;
+    g.fillStyle = '#2c281f'; g.fillRect(near, y + h * v, side * span, 3);
+    g.fillStyle = '#c7a577'; g.fillRect(near + side * (span - 3), y + h * v + .5, side * 1.5, 1.5);
+  }
   g.restore();
 }
 function oped(g, x, yb, w, type, col) {   // a window pediment: moulded raking cornice, a dark tympanum, a shadow below
@@ -1192,6 +1272,7 @@ function oped(g, x, yb, w, type, col) {   // a window pediment: moulded raking c
 }
 function owin(g, r, x, y, w, h, o = {}) {   // a tall old-town window: moulded stone surround, a recessed opening with a deep reveal, glazing bars, shutters in some state, a bracketed sill
   const fr = o.fr ?? 9, st = o.st || 'none', stn = o.stone || '#efe8d5';
+  surround(g, x, y, w, h, fr);
   g.save(); g.shadowColor = 'rgba(40,30,20,.45)'; g.shadowBlur = 7; g.shadowOffsetX = 4; g.shadowOffsetY = 5; g.fillStyle = stn; g.fillRect(x - fr, y - fr, w + 2 * fr, h + 2 * fr); g.restore();   // the surround stands proud: soft shadow down and to the right
   if (o.ped) oped(g, x - fr + 3, y - fr, w + 2 * fr - 6, o.ped, stn);
   g.fillStyle = stn; g.fillRect(x - fr, y - fr, w + 2 * fr, h + 2 * fr);
@@ -1210,22 +1291,30 @@ function owin(g, r, x, y, w, h, o = {}) {   // a tall old-town window: moulded s
     const c = SH[o.sh || 'g'], lw = w / 2 + .5;
     if (st === 'closed') { oshut(g, x, y, lw, h, c); oshut(g, x + w - lw, y, lw, h, c); }
     else if (st === 'half') { oshut(g, x, y, lw, h, c); oshutOpen(g, x + w + fr, y, lw, h, c, 1); }
-    else { oshutOpen(g, x - fr - lw * .44, y, lw, h, c, -1); oshutOpen(g, x + w + fr, y, lw, h, c, 1); }
+    else { oshutOpen(g, x - fr - lw * SHUTTER_SPAN, y, lw, h, c, -1); oshutOpen(g, x + w + fr, y, lw, h, c, 1); }
   }
+  recess(g, x, y, w, h);
   if (o.sill) {
     g.fillStyle = '#f2ecdd'; g.fillRect(x - fr - 7, y + h + fr, w + 2 * fr + 14, 7); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - fr - 7, y + h + fr, w + 2 * fr + 14, 1.6);
     g.fillStyle = 'rgba(30,20,10,.4)'; g.fillRect(x - fr - 7, y + h + fr + 7, w + 2 * fr + 14, 4);
     for (const bx of [x - fr - 3, x + w + fr - 7]) { g.fillStyle = stn; g.beginPath(); g.moveTo(bx, y + h + fr + 7); g.lineTo(bx + 10, y + h + fr + 7); g.lineTo(bx + 8, y + h + fr + 22); g.lineTo(bx + 2, y + h + fr + 15); g.closePath(); g.fill(); g.fillStyle = 'rgba(60,45,30,.35)'; g.fillRect(bx + 7, y + h + fr + 7, 3, 12); }   // the two brackets under it
-    g.fillStyle = 'rgba(70,58,44,.16)'; g.fillRect(x - fr, y + h + fr + 11, w + 2 * fr, 40);   // rain stain under the sill, fading
+    streak(g, x + w / 2, y + h + fr + 11, 42, w + 2 * fr, .21);
   }
-  if (o.pots) for (let i = 0; i < 3; i++) { const px = x + 6 + i * (w - 12) / 2.2 + r() * 6; g.fillStyle = '#9a5a3e'; g.fillRect(px - 7, y + h + fr - 12, 15, 12); g.fillStyle = ['#4f7a3a', '#5a8a44', '#c8423a'][i % 3]; g.beginPath(); g.arc(px, y + h + fr - 18, 9, 0, 7); g.fill(); }
+  if (o.pots) potRow(g, r, x + 2, y + h + fr);
   if (o.ac) acUnit(g, x + w + fr + 6, y + h * .5);
 }
 function lintelShade(g) { const gr = g.createLinearGradient(0, 0, 0, 30); gr.addColorStop(0, 'rgba(40,30,20,.28)'); gr.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, T, 30); }
 function ofloor(g, r, line = true) {   // the render of a floor: aged, a shadow under the string course above, and the string course (a projecting band) along the bottom
   obase(g); opatch(g, r, 1 + (r() < .5 ? 1 : 0)); lintelShade(g);
+  for (let i = 0; i < 4; i++) {
+    const x = 24 + r() * 208, len = 48 + r() * 98, w = 5 + r() * 10;
+    // Feathered wash runs below the ledge, with darker centres.
+    streak(g, x, 0, len, 2 * w, .06);
+    streak(g, x, 0, len * .83, w, .08);
+    streak(g, x - w * .2, 0, len * 1.1, 2, .09);
+  }
   if (line) {
-    g.fillStyle = 'rgba(40,30,20,.20)'; g.fillRect(0, T - 14, T, 3);
+    g.fillStyle = 'rgba(40,30,20,.34)'; g.fillRect(0, T - 15, T, 4);
     g.fillStyle = '#ece5d1'; g.fillRect(0, T - 11, T, 7); g.fillStyle = 'rgba(255,255,250,.55)'; g.fillRect(0, T - 11, T, 1.6);
     g.fillStyle = 'rgba(40,30,20,.34)'; g.fillRect(0, T - 4, T, 4);
     const gr = g.createLinearGradient(0, T - 40, 0, T - 14); gr.addColorStop(0, 'rgba(70,58,44,0)'); gr.addColorStop(1, 'rgba(70,58,44,.10)'); g.fillStyle = gr; g.fillRect(0, T - 40, T, 26);
@@ -1245,12 +1334,12 @@ const F0 = 34, FH = 188;   // a French window: from the top of the cell to the f
 // upper floors (one bay of one floor each)
 const OUP = [
   (g, r) => owin(g, r, 90, F0, 76, FH, { st: 'closed', sh: 'g', hood: 1 }),
-  (g, r) => owin(g, r, 90, F0, 76, FH, { st: 'open', sh: 'o', curt: 1, ped: 'seg' }),
+  (g, r) => owin(g, r, 90, F0, 76, FH, { st: 'open', sh: 'o', curt: 1, ped: 'seg', stone: '#f8dfb1' }),
   (g, r) => owin(g, r, 90, F0, 76, FH, { st: 'half', sh: 'x', hood: 1 }),
   (g, r) => owin(g, r, 90, F0, 76, FH, { blind: '#cfc8b6', ac: r() < .5, hood: 1 }),
   (g, r) => owin(g, r, 92, 62, 72, 138, { st: 'closed', sh: 'o', sill: 1, pots: 1 }),
-  (g, r) => { owin(g, r, 92, 62, 72, 138, { sill: 1, curt: 1 }); g.strokeStyle = '#666'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(8, 30); g.lineTo(248, 38); g.stroke(); const cl = ['#e8e8e0', '#c8423a', '#3a64a8', '#e8c43a', '#f2f2f2', '#6aa05a']; for (let i = 0; i < 6; i++) { g.fillStyle = cl[(r() * cl.length) | 0]; g.fillRect(16 + i * 38, 32 + i * 1.3, 16 + r() * 12, 24 + r() * 22); } },
-  (g, r) => owin(g, r, 90, F0, 76, FH, { st: 'closed', sh: 'x', hood: 1 }),
+  (g, r) => { owin(g, r, 92, 62, 72, 138, { sill: 1, curt: 1 }); pwLaundry(g, r, 24, 6); },
+  (g, r) => owin(g, r, 90, F0, 76, FH, { st: 'closed', sh: 'r', hood: 1, stone: '#e4ca9f' }),
   (g, r) => { g.fillStyle = '#f1ebdb'; g.fillRect(78, 54, 100, 160); g.fillStyle = 'rgba(40,30,20,.14)'; g.fillRect(88, 64, 80, 140); g.fillStyle = 'rgba(40,30,20,.25)'; g.fillRect(88, 64, 80, 5); g.fillRect(88, 64, 5, 140); },   // a painted-in blind window
 ].map((f, i) => (g, r) => { ofloor(g, r); f(g, r); streak(g, 100 + (i % 3) * 20, 214, 34, 9, .14); streak(g, 60 + i * 12, 0, 50, 12, .12); });
 const ONOB = [

@@ -1,3 +1,4 @@
+import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 // The police canotti: inflatable police boats that go after a lapa on its Garage floats (src/player/vehicle-water.js). Owned by the traffic work; driven by src/police/police.js.
 //
 // A police car never drives into the sea (src/police/police.js refuses a step onto water). While the lapa is on the water with the police after it, up to three canotti are launched from the
@@ -62,11 +63,13 @@ function foamGeometry() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); return g;
 }
 
-export function createCanotti({ scene, car, sea, T, slotTarget, los, peds }) {   // peds: () => the crowd (src/streetlife/pedestrians.js) once it is bound, for the officers
+export function createCanotti({ scene, camera, car, sea, T, slotTarget, los, peds }) {   // peds: () => the crowd (src/streetlife/pedestrians.js) once it is bound, for the officers
   const isWater = sea && sea.isWater ? sea.isWater : () => false;
   const shore = sea && sea.shoreAt ? sea.shoreAt : () => 1000;
   const pool = [];
   for (let i = 0; i < MAXB; i++) pool.push({ on: false, leave: false, x: 0, z: 0, h: 0, v: 0, yaw: 0, ex: 0, ez: 0, slot: i, tx: 0, tz: 0, ph: i * 2.1, los: false, idleT: 0 });
+  const levels = [], batches = new Set();
+  let span;
   let mesh = null, foam = null, time = 0, nextSpawn = 0, active = false;
   // The two officers aboard a canotto: carabinieri of the crowd's cast, sprites seated behind the console (the hips CREW_Y above the waterline), placed with the boat
   // every frame like the coachman of a carrozza (src/traffic/carrozze.js). People are never modelled.
@@ -84,9 +87,16 @@ export function createCanotti({ scene, car, sea, T, slotTarget, los, peds }) {  
   function build() {   // the first time one is needed
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     mesh = new THREE.InstancedMesh(canottoGeometry(), mat, MAXB);
+    span = vehicleSpan(mesh.geometry);
+    batches.add(mesh);
+    for (const budget of budgets) {
+      const g = distanceMesh(mesh.geometry,budget);
+      const batch = levels.find(m=>m.geometry===g) || (g===mesh.geometry ? mesh : new THREE.InstancedMesh(g,mat,MAXB));
+      levels.push(batch); batches.add(batch);
+    }
     const fm = new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
     foam = new THREE.InstancedMesh(foamGeometry(), fm, MAXB); foam.renderOrder = -9;
-    for (const m of [mesh, foam]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; scene.add(m); }
+    for (const m of [...batches, foam]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; scene.add(m); }
   }
 
   // ---- where they come in
@@ -165,6 +175,7 @@ export function createCanotti({ scene, car, sea, T, slotTarget, los, peds }) {  
     if (active && n < WANT[lv] && time >= nextSpawn) { if (spawn()) n++; nextSpawn = time + 2.5; }
     if (!n && !mesh) return;
     let k = 0;
+    for (const m of batches) m.count = 0;
     for (const b of pool) {
       if (!b.on) continue;
       if (active) { b.idleT = 0; b.leave = false; } else if (b.v < 3 && (b.idleT += dt) > IDLE) b.leave = true;   // nothing to chase: once stopped at the shore, wait a while, then motor off
@@ -174,12 +185,23 @@ export function createCanotti({ scene, car, sea, T, slotTarget, los, peds }) {  
       const t = time + b.ph, sp = clamp(b.v / VMAX, 0, 1);
       const heave = 0.05 * Math.sin(t * 1.9) + 0.025 * Math.sin(t * 3.1 + 1.3), pitch = 0.035 * Math.sin(t * 1.4 + 0.7) - 0.06 * sp, roll = 0.045 * Math.sin(t * 1.15 + 2.0) - b.yaw * 0.05 * sp;
       const y = b.y = SEA_Y + 0.02 + heave;
-      _m.compose(_p.set(b.x, y, b.z), _q.setFromEuler(_e.set(pitch, b.h, roll)), _s.set(1, 1, 1)); mesh.setMatrixAt(k, _m);
+      _m.compose(_p.set(b.x, y, b.z), _q.setFromEuler(_e.set(pitch, b.h, roll)), _s.set(1, 1, 1));
+      const eye = camera?.position || car;
+      b.tier = vehicleTier(b.tier,span,(b.x-eye.x)**2+(b.z-eye.z)**2+(y-eye.y)**2,camera);
+      const batch = levels[b.tier];
+      batch.setMatrixAt(batch.count++, _m);
       const w = Math.max(0.001, clamp(b.v / 4 - 0.15, 0, 1.6));   // the foam grows with the speed
       _m.compose(_p.set(b.x, SEA_Y + 0.1, b.z), _q.setFromEuler(_e2.set(0, b.h, 0)), _s.set(1, 1, w)); foam.setMatrixAt(k, _m);
       k++;
     }
-    if (mesh) { mesh.count = foam.count = k; mesh.visible = foam.visible = k > 0; if (k) mesh.instanceMatrix.needsUpdate = foam.instanceMatrix.needsUpdate = true; }
+    if (mesh) {
+      foam.count = k; foam.visible = k > 0;
+      if (k) foam.instanceMatrix.needsUpdate = true;
+      for (const m of batches) {
+        m.visible = m.count > 0;
+        if (m.count) m.instanceMatrix.needsUpdate = true;
+      }
+    }
   }
   // the flashing blue and red of the mast lamp: the glow of the light bars (createBeacons)
   function glow(fx, night, t) {
