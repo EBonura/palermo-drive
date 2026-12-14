@@ -104,3 +104,9 @@ tools/release/withbrowser.sh node tools/perf/foro-posts.mjs <build> /tmp/foro-ni
 ```
 
 Chromium at 1152×648 held 60 FPS in the three daylight poses before and after. Median calls 352/379/210 before, 350/379/210 after. The route adds one draw per visible tile, within scene variation. WebKit on Mac measured 60.07/60.09 FPS, p99 20/19 ms, maximum 34/30 ms and 3/2 frames over 25 ms. Mean render 3.02/3.39 ms, 277/466 calls, 538k/919k triangles over Via Maqueda and Foro Italico respectively. These figures do not establish a mobile speedup.
+
+## Parked scooters and moving Vespa silhouettes
+
+[Palermo rally photographs](https://palermo.repubblica.it/cronaca/2014/04/06/foto/la_vespa_supestar_a_palermo_raduno_e_sfilata_per_le_vie_del_centro-82876887/1/) informed the shields and bodies. The 76-triangle parked placeholder now uses the fleet Vespa with lights off and six screen tiers of 1440/1440/492/270/126/60 triangles. The three leanest meshes keep the floorboard and both wheels connected. The moving variants retain wheel pivots. The original scooter collision and knockdown rules remain.
+
+Run `tools/release/withbrowser.sh node tools/perf/parked-scooters.mjs <build> /tmp/mondello 13` with `--baseline` for older builds. In the five-scooter Mondello row one tyre floated 15 cm before, all ten now match the ground. Three fixed Chromium views at 1152×648 had 360/388/442 median calls before and 364/391/438 after, with zero frames above 25 ms in each 120-frame sample. The close view adds about 4.7k submitted triangles. These are whole scenes with moving traffic and concurrent visual changes, not isolated model timings.

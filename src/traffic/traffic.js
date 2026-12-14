@@ -23,7 +23,7 @@ import { footBlocksVehicleStep, FOOT_RADIUS } from '../player/foot-collisions.js
 import { resolveParkedContact } from '../player/vehicle-contact.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
-import { buildModels, buildModel, withCabins, makeMaterial, busSignGeometry } from '../../assets/traffic/models.js';
+import { buildModels, buildModel, scooterLevel, withCabins, makeMaterial, busSignGeometry } from '../../assets/traffic/models.js';
 import { prebake } from '../vehicles/car-prebake.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from '../vehicles/parametric-vehicles.js';
 import { buildTwoWheelTrafficGeometry } from '../vehicles/traffic-geometry.js';
@@ -328,7 +328,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     for (let i = 1; i < budgets.length; i++) {
       // Preserve the finished silhouette and surface attributes through
       // the three closest levels before falling back to a distant shell.
-      const low = distanceMesh(i >= 3 && MODELS[name] !== roadBase[name] ? roadBase[name] : m.geometry, budgets[i]);
+      const low = i>=3 && (name==='vespa' || name==='vespaB') ? weldModel(scooterLevel(i))
+        : distanceMesh(i >= 3 && MODELS[name] !== roadBase[name] ? roadBase[name] : m.geometry, budgets[i]);
       const same = levels.find(obj => obj.geometry === low);
       if (same) { levels.push(same); continue; }
       const far = new THREE.InstancedMesh(low,MAT,CAP);

@@ -76,3 +76,31 @@ assert.notEqual(own.material,mat);
 assert.ok(own.customDepthMaterial);
 driver.dispose();
 console.log(count+' moving models, axle coverage, LOD, steering and view compaction OK');
+
+// Keep a continuous scooter silhouette as it crosses into the small
+// screen tiers. Two independent axle pivots survive at every distance.
+const {scooterLevel,buildParkedModels}=await import('../../assets/traffic/models.js');
+const parked=streetFinish('vespa',buildParkedModels(false).scooter);
+for(const [tier,budget] of budgets.entries()){
+  const g=tier>=3?scooterLevel(tier):distanceMesh(parked,budget);
+  const {position:p,wheelPivot:w,tint}=g.attributes;
+  assert.ok((g.index||p).count/3<=budget);
+  assert.ok(Math.abs(wheelbase(g)-1.2)<.001);
+  assert.equal(tint.count,p.count);
+  const bins=new Set();
+  for(let i=0;i<p.count;i++) {
+    if(w.getX(i)>0)bins.add(w.getY(i).toFixed(2));
+  }
+  assert.deepEqual(bins,new Set(['-0.58','0.62']));
+  g.computeBoundingBox();
+  assert.ok(g.boundingBox.min.y<.05 && g.boundingBox.max.y>1);
+  // No gap between the shield and rear body when seen side-on.
+  for(let z=-.45;z<.48;z+=.025){
+    let filled=false;
+    for(let k=0;k<(g.index||p).count;k+=3){
+      const v=[0,1,2].map(j=>p.getZ(g.index?g.index.getX(k+j):k+j));
+      if(Math.min(...v)<=z&&Math.max(...v)>=z){filled=true;break;}
+    }
+    assert.ok(filled,'scooter tier '+tier+' has gap at '+z);
+  }
+}

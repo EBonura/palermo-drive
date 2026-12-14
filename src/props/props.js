@@ -1,5 +1,7 @@
 import { DETAIL_ON } from '../render/detail-tex.js';
 import { finishFurniture, sackTile } from './furniture.js';
+import { finishPoster } from '../signage/poster-finish.js';
+import { SURF } from '../vehicles/surface.js';
 import { streetFinish } from '../vehicles/street-finish.js';
 import { distanceMesh, vehicleLOD, budgets, vehicleSpan, instanceTier } from '../vehicles/detail.js';
 // Street props and vegetation for the whole city: real OSM street furniture (tile.data.props, baked by tools/tiles.py) plus procedural fill
@@ -29,7 +31,7 @@ import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments an
 import { airClear } from './air-clear.js';   // (the Boccadifalco runway, taxiways and apron: no lot scrub or weeds on them)
 import { pitchCentre } from '../stadium/stadium-ground.js';   // (the stadium's asphalt apron: no lot scrub or weeds within 175 m of the pitch, see STADIUM_APRON in src/city/world.js)
 import { nearStall } from '../guide/market-lanes.js';
-import { buildParkedModels, makeMaterial } from '../../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
+import { buildParkedModels, makeMaterial, scooterLevel } from '../../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
 import { BUS_STOPS } from '../../assets/traffic/bus-routes.js';
 import { placed as rampZones } from '../roads/ramp-spots.js';   // the road works around the ramps: no parked cars inside (src/roads/ramps.js)
 import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, clock as signalClock, light as signalLight } from '../traffic/signals.js';   // the traffic signals: where they stand, which road each head faces, the lamp it shows
@@ -184,25 +186,27 @@ const def = (name, mb, o = {}) => { MODELS[name] = { geo: mb.geo(), mat: o.dbl ?
 const GLASS = C('#262e35'), TYRE = C('#1a1a1c'), WHITE = C('#ffffff'), BLACKMET = C('#26262b');
 const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps (x on the model; the lens height is set where it is built)
 
+// The street prop has no driver or powered lights. Keep the moving
+// pool's wheel pivots and lamp classes separate from the parked copy.
+function parkedScooter(g) {
+  g.deleteAttribute('wheelPivot');
+  const surf=g.attributes.surf;
+  if(surf) for(let i=0;i<surf.count;i++) {
+    const kind=surf.getX(i);
+    if(kind===SURF.head) surf.setX(i,SURF.steel);
+    if(kind===SURF.tail || kind===SURF.amber) surf.setX(i,SURF.plastic);
+  }
+  return g;
+}
+
 // Parked cars are the traffic cars' own models (windows, wheels, lamps, a body colour tinted per instance), drawn with the traffic material.
 {
   const full = buildParkedModels(false);
-  for (const name of ['panda','punto','smart','van','ape','apetaxi']) {
-    const geo = distanceMesh(streetFinish(name,full[name]),budgets[0]);
+  for (const name of ['panda','punto','smart','van','ape','apetaxi','scooter']) {
+    const geo = distanceMesh(streetFinish(name==='scooter' ? 'vespa' : name,full[name]),budgets[0]);
+    if(name==='scooter') parkedScooter(geo);
     MODELS[name] = { geo, parked: true, mat: 'veh', tint: true };
   }
-}
-
-// Vespa / Piaggio Beverly style scooter, front is +z
-{
-  const mb = new MB(), seat = C('#1d1d20');
-  mb.cylX(0, 0.2, 0.62, 0.2, 0.1, 5, TYRE, 1, 1); mb.cylX(0, 0.2, -0.62, 0.2, 0.12, 5, TYRE, 1, 1);
-  mb.box(-0.2, 0.26, -0.95, 0.2, 0.78, -0.12, WHITE, 0.75, 1, false);       // rear body
-  mb.box(-0.19, 0.24, -0.12, 0.19, 0.32, 0.4, WHITE, 0.8, 1, false);
-  mb.frust(0.3, [-0.2, 0.34, 0.2, 0.42], 1.0, [-0.17, 0.5, 0.17, 0.56], WHITE, 0.85, 1, false);      // leg shield
-  mb.box(-0.14, 0.78, -0.62, 0.14, 0.86, -0.02, seat, 0.9, 1, false);        // seat
-  mb.box(-0.34, 0.98, 0.42, 0.34, 1.05, 0.52, BLACKMET, 0.9, 1, false);      // handlebar
-  def('scooter', mb, { tint: true });
 }
 
 // (the Piaggio Ape and the tourists' Ape Calessino are the traffic's models, with the parked cars above)
@@ -1167,7 +1171,7 @@ if ( vPart >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
   else if ( vPart >= 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.25 + 0.35 * vPart ) * nk; }`);
   };
   m.customProgramCacheKey = () => 'billboard-poster';
-  return m;
+  return finishPoster(m);
 }
 // The supermarkets' material (generate, 2b): the atlas of the sixteen parody signs (src/props/supermarkets.js, 1024 x 1024, 5.6 MB with its mipmaps), made with the first tile that
 // has a store and freed after upload like the posters. uv inside 0..1 reads the atlas; uv.x -1 is a part in its vertex colour that glows warm by uv.y at night (the shop
@@ -2514,6 +2518,9 @@ function* generate(S, BUD) {
   // petrol stations, before the furniture loop so the canopy and the kiosk take their room first (src/props/fuel-props.js)
   res.fu = yield* fuelSet({ S, bl, bAt: S.idx.bAt, inB, nearWall, nearRoad, occHit, occAdd, gy, inBounds }, osm, BUD.over);
   if (res.fu) stats.fuel_stations = res.fu.n;
+  let lawnMask=S.paintMasks?.lawn;
+  if(!lawnMask && S.green.length && osm.some(it=>it.k==='bikepark'))
+    lawnMask=yield* rasterMaskIter([S.green], S.aoi, 1);
   for (const it of osm) {
     if (BUD.over()) yield;
     const k = it.k;
@@ -2586,9 +2593,34 @@ function* generate(S, BUD) {
       if (inB(it.x, it.z)) continue;
       put('fountain', it.x, gy(it.x, it.z), it.z, 0); occAdd(it.x, it.z, 2); continue;
     }
-    if (k === 'bikepark') { // motorcycle / bicycle parking: a few scooters
-      const nn = 3 + Math.floor(rand() * 3), a0 = R(0, Math.PI);
-      for (let i = 0; i < nn; i++) { const x = it.x + Math.cos(a0 + Math.PI / 2) * (i - nn / 2) * 0.8, z = it.z + Math.sin(a0 + Math.PI / 2) * (i - nn / 2) * 0.8; if (!inB(x, z)) put('scooter', x, gy(x, z), z, a0 + R(-0.25, 0.25), 1, C(pick(SCOOT))); }
+    if (k === 'bikepark') {
+      // Keep the same paint and random sequence as before. Follow the kerb
+      // instead of running the row across the road or through parked cars.
+      const nn=3+Math.floor(rand()*3), a0=R(0,Math.PI);
+      const nr=nearRoad(it.x,it.z,16);
+      const tx=nr ? nr.tx : -Math.sin(a0), tz=nr ? nr.tz : Math.cos(a0);
+      const side=nr && (it.x-nr.px)*tz-(it.z-nr.pz)*tx<0 ? -1 : 1;
+      const nx=tz*side,nz=-tx*side;
+      for(let i=0;i<nn;i++){
+        const old=(i-nn/2)*.8;
+        if(inB(it.x-Math.sin(a0)*old,it.z+Math.cos(a0)*old))continue;
+        const u=(i-(nn-1)/2)*.92, rot=Math.atan2(-nx,-nz)+R(-.075,.075), paint=C(pick(SCOOT));
+        const dx=Math.sin(rot),dz=Math.cos(rot);
+        for(const move of [0,.4,-.4,.8,-.8,1.2,-1.2,1.6,-1.6,2,-2,2.4,-2.4,2.8,-2.8]){
+          const x=it.x+tx*u+nx*move,z=it.z+tz*u+nz*move;
+          if(!inBounds(x,z) || road(x,z) || !wallClear(x,z,.4) || occHit(x,z,.35))continue;
+          const fx=x+dx*.8,fz=z+dz*.8,rx=x-dx*.9,rz=z-dz*.9;
+          if(lawnMask && (lawnMask(x,z)||lawnMask(x+dx*.62,z+dz*.62)||lawnMask(x-dx*.58,z-dz*.58)))continue;
+          if(!raisedMask(x,z)&&!paving(x,z))continue;
+          if(road(fx,fz)||road(rx,rz)||!wallClear(fx,fz,.28)||!wallClear(rx,rz,.28)||
+             occHit(fx,fz,.28)||occHit(rx,rz,.28))continue;
+          const front=gy(x+dx*.62,z+dz*.62),rear=gy(x-dx*.58,z-dz*.58);
+          if(Math.abs(front-rear)>.09)continue;
+          put('scooter',x,(front+rear)*.5,z,rot,1,paint);
+          occAdd(x,z,.42); occAdd(fx,fz,.32); occAdd(rx,rz,.32);
+          break;
+        }
+      }
       continue;
     }
   }
@@ -3415,11 +3447,18 @@ function* generate(S, BUD) {
     let n = 0;
     const park = (x, z, ax, az, count) => {
       for (let q = 0; q < count; q++) {
-        const u = (q - (count - 1) / 2) * 0.85 + R(-0.1, 0.1), px = x + ax * u, pz = z + az * u;
+        // These scooters face along the wall, so reserve a whole scooter length.
+        const u = (q - (count - 1) / 2) * 2.12 + R(-.06,.06), px = x + ax * u, pz = z + az * u;
         if (inB(px, pz) || occHit(px, pz, 0.5) || nearWall(px, pz, 0.35)) continue;
         if (!(road(px, pz) || raisedMask(px, pz) || paving(px, pz))) continue;
-        put('scooter', px, gy(px, pz), pz, Math.atan2(-az, ax) + Math.PI / 2 + R(-0.35, 0.35) + (rand() < 0.5 ? Math.PI : 0), 1, C(pick(SCOOT)));
-        occAdd(px, pz, 0.5); n++;
+        const rot=Math.atan2(ax,az)+R(-.15,.15)+(rand()<.5?Math.PI:0), paint=C(pick(SCOOT));
+        const dx=Math.sin(rot), dz=Math.cos(rot);
+        const front=gy(px+dx*.62,pz+dz*.62), rear=gy(px-dx*.58,pz-dz*.58);
+        if(Math.abs(front-rear)>.09 || !inBounds(px,pz))continue;
+        if(!wallClear(px+dx*.8,pz+dz*.8,.29)||!wallClear(px-dx*.9,pz-dz*.9,.29))continue;
+        if(occHit(px+dx*.8,pz+dz*.8,.27)||occHit(px-dx*.9,pz-dz*.9,.27))continue;
+        put('scooter',px,(front+rear)*.5,pz,rot,1,paint);
+        occAdd(px,pz,.42); occAdd(px+dx*.75,pz+dz*.75,.27); occAdd(px-dx*.8,pz-dz*.8,.27); n++;
       }
     };
     for (const o of own) {
@@ -3861,7 +3900,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           line(a[0], a[1], dx, dz, L, -nx, -nz, 0.05, 0.14, 0.42, 55, null);   // and small tufts in the gutter joint, fewer (its own run noise)
         }
       }
-      if (S.green.length) { const lawn = S.paintMasks?.lawn || (yield* rasterMaskIter([S.green], S.aoi, 1)), LT = 2.6;   // the lawns, medians and planted strips: daisies and long grass
+      if (S.green.length) { const lawn = lawnMask || (yield* rasterMaskIter([S.green], S.aoi, 1)), LT = 2.6;   // the lawns, medians and planted strips: daisies and long grass
         const possible = lawn.candidates(LT);
         for (let gx = Math.ceil(S.x0 / LT); gx * LT < S.x1; gx++) {
           if (BUD.over()) yield;
@@ -4635,7 +4674,8 @@ function* instantiate(res, parent, BUD) {
         if (M.parked) {
           // One physics slot per vehicle. The view builds draw lists per
           // level, so no distance-switched copies of entire street blocks.
-          M.streetLevels ||= budgets.map(target => distanceMesh(M.geo,target));
+          M.streetLevels ||= budgets.map((target,tier) => name==='scooter' && tier>=3
+            ? weldModel(parkedScooter(scooterLevel(tier).clone())) : distanceMesh(M.geo,target));
           im.userData.streetNear = M.geo;
           im.userData.streetSpan = vehicleSpan(M.geo);
           if (PLOD !== 'none' && PLOD !== 'nocars' && vehicleLOD) im.userData.streetLevels = M.streetLevels;

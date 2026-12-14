@@ -370,6 +370,41 @@ function coachWheel(b,x,r,z,paint,hub,festa=false) {
 // The traffic Vespa: feet on the floor and hands on the
 // handlebar (1.0 up, 0.48 ahead of the middle). The classic shape: a leg shield leaning back from the front mudguard to the headset with its lamp, a flat floor, and
 // behind it the pear of the body with a bulging cowl each side of the rear wheel, a long saddle on top.
+// Clustering the thin fork and floorboard independently can leave the
+// two wheels floating at phone sizes. Keep a connected side profile and
+// the original wheel axes in the three smallest screen tiers.
+const farScooters = new Map();
+export function scooterLevel(tier) {
+  if (farScooters.has(tier)) return farScooters.get(tier);
+  const b = new MB({ dust: .1, dustTop: .3, cell: .05, age: .3 });
+  for (const z of [-.58,.62]) {
+    if (tier===3) midWheel(b,z,.22,.12);
+    else {
+      const n=tier===4?6:4, start=b.t.length;
+      b.cyl(0,.22,z,.22/Math.cos(Math.PI/n),.12,TYRE,0,n);
+      b.axle(start,0,z,.22);
+    }
+  }
+  b.prism([-.18,.18,-.91,-.13],.33,[-.16,.16,-.8,-.035],.78,WHITE,1);
+  b.box(-.19,.19,.32,.4,-.24,.49,WHITE,1);
+  b.prism([-.21,.21,.335,.57],.32,[-.17,.17,.33,.47],1.04,WHITE,1);
+  if (tier<5) {
+    b.box(-.15,.15,.78,.87,-.76,-.065,DARK);
+    b.box(-.32,.32,.99,1.065,.38,.49,DARK);
+    b.box(-.092,.092,.97,1.1,.42,.58,WHITE,1);
+    b.face([[-.06,1,.581],[.06,1,.581],[.06,1.085,.581],[-.06,1.085,.581]],[0,1,.5],LAMP,0);
+    b.box(-.09,.09,.405,.48,.47,.765,WHITE,1);
+    if(tier===3) for(const s of [-1,1]) {
+      b.box(s*.20-.012,s*.20+.012,1.04,1.22,.43,.46,DARK);
+      b.cyl(s*.2,1.22,.45,.05,.032,HUB,0,6,'z');
+      b.prism([s*.19-.024,s*.19+.024,-.81,-.22],.39,[s*.18-.026,s*.18+.026,-.73,-.27],.65,WHITE,1);
+    }
+  }
+  const g=b.geometry();
+  farScooters.set(tier,g);
+  return g;
+}
+
 function scooter() {
   const b = new MB({ dust: 0.1, dustTop: 0.3, cell: 0.05, age: 0.3 }), T = 1, sad = col('#2a2a2c');
   midWheel(b, 0.62, 0.22, 0.1); midWheel(b, -0.58, 0.22, 0.11);
@@ -898,10 +933,10 @@ export function buildModels() {
   };
 }
 
-// The four cars that also stand parked along the kerbs (src/props/props.js: hundreds of them), a fifth lighter in triangles (wheel hubs), and the two Apes that wait in the piazze of the centre.
+// Cars, Apes and the scooter parked along the kerbs. The optional lighter hubs are for previews.
 export function buildParkedModels(lite = true) {
   LITE_WHEELS = lite;
-  try { const g = b => b.geometry ? b.geometry() : b; return { panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), van: g(van()), ape: g(apePick('')), apetaxi: g(apeCalessino()) }; } finally { LITE_WHEELS = false; }
+  try { const g = b => b.geometry ? b.geometry() : b; return { panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), van: g(van()), ape: g(apePick('')), apetaxi: g(apeCalessino()), scooter: g(scooter()) }; } finally { LITE_WHEELS = false; }
 }
 
 // One material for every vehicle. Vertex colour gives the fixed parts; the instance colour only
