@@ -119,7 +119,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
     const live = new (nv < 65536 ? Uint16Array : Uint32Array)(ni); geo.setIndex(new THREE.BufferAttribute(live, 1));
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, fadeMat()); mesh.name = 'farcity_' + key; mesh.matrixAutoUpdate = false; free?.(mesh);
-    const ch = { key, mesh, geo, faces, live, ranges, minX, maxX, minZ, maxZ, lowestRoof, tris: 0, ni, nv, fd: null };
+    const ch = { key, mesh, geo, faces, live, ranges, minX, maxX, minZ, maxZ, lowestRoof, tris: 0, ni, nv };
     chunks.set(key, ch); root.add(mesh); built++; buildMs += performance.now() - t0;
     applyHidden(ch);
   }
@@ -199,8 +199,15 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
     fadeTile(k, p) {
       const e = dir.get(k), ch = e && chunks.get(e.c); if (!ch) return false;
       const r = ch.ranges.find(q => q.k === k); if (!r) return false;
-      const at = ch.geo.attributes.aFd; if (!ch.fd) ch.fd = new Float32Array(ch.nv);
-      ch.fd.fill(p, r.v0, r.v1); at.array = ch.fd; at.needsUpdate = true; return true;
+      const at = ch.geo.attributes.aFd;
+      if (r.v0 === r.v1 || at.array[r.v0] === Math.fround(p)) return true;
+      at.array.fill(p, r.v0, r.v1);
+      // A hidden chunk can wait many frames for its next upload. Keep
+      // one pending range per tile, including the reset at the end of a fade.
+      // Three merges neighbouring ranges and clears them on upload.
+      if (!at.updateRanges.some(range => range.start === r.v0)) at.addUpdateRange(r.v0, r.v1 - r.v0);
+      at.needsUpdate = true;
+      return true;
     },
     get loaded() { return loaded; }, get failed() { return failed; },
     // triangles the tile's boxes cost while they are shown (0 where the tile has no buildings or the file is not in)
