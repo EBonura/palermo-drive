@@ -229,9 +229,35 @@ export function heroLayers(H) {
   // ============================== Villa Malfitano (Via Pitre): pale stone, a four-column portico with a balustraded terrace over it, shuttered windows with moulded frames and quoins in the wings
   const mW = (g, r, up) => { ofloor(g, r, true); g.fillStyle = 'rgba(255,252,240,.22)'; g.fillRect(0, 0, 10, T); g.fillStyle = dk; g.fillRect(T - 8, 0, 8, T); owin(g, r, 94, up ? 54 : 64, 68, up ? 130 : 120, { st: up ? 'half' : 'closed', sh: 'b', fr: 9, sill: up ? 0 : 1, hood: up ? 1 : 0 }); };
   add('hr_malf_w', (g, r) => mW(g, r, false)); add('hr_malf_wu', (g, r) => mW(g, r, true));
-  add('hr_malf_pl', (g, r) => { obase(g); g.fillStyle = 'rgba(40,30,20,.32)'; g.fillRect(0, 0, T, T); g.fillStyle = 'rgba(210,200,176,.4)'; g.fillRect(0, 0, T, T); oskirt(g, 20, '#8f8878'); col(g, 214, 34, 22, T - 20); g.fillStyle = '#d4ccb6'; g.fillRect(0, 0, T, 22); });
-  add('hr_malf_pc', (g, r) => { obase(g); g.fillStyle = 'rgba(40,30,20,.35)'; g.fillRect(0, 0, T, T); g.fillStyle = 'rgba(200,190,166,.45)'; g.fillRect(0, 0, T, T); oskirt(g, 20, '#8f8878'); g.fillStyle = '#d4ccb6'; archPath(g, 128, 112, 54, T - 20); g.fill(); g.fillStyle = '#17120e'; archPath(g, 128, 114, 44, T - 20); g.fill(); oleaf(g, r, 84, 120, 44, T - 140, '#3d2c22'); oleaf(g, r, 130, 120, 42, T - 140, '#3d2c22'); g.fillStyle = 'rgba(230,200,140,.5)'; g.fillRect(100, 60, 56, 40); g.fillStyle = '#d4ccb6'; g.fillRect(0, 0, T, 22); });
-  add('hr_malf_pr', (g, r) => { obase(g); g.fillStyle = 'rgba(40,30,20,.32)'; g.fillRect(0, 0, T, T); g.fillStyle = 'rgba(210,200,176,.4)'; g.fillRect(0, 0, T, T); oskirt(g, 20, '#8f8878'); col(g, 8, 34, 22, T - 20); g.fillStyle = '#d4ccb6'; g.fillRect(0, 0, T, 22); });
+  // The three arches sit behind the four columns. Keep the setback shaded
+  // and let the mouldings catch the light at the front of the portico.
+  function portico(g, r, side) {
+    obase(g);
+    const shade = g.createLinearGradient(0, 20, 0, T);
+    shade.addColorStop(0, '#33291eb8'); shade.addColorStop(.6, '#78634887'); shade.addColorStop(1, '#59493890');
+    g.fillStyle = shade; g.fillRect(0, 0, T, T);
+    oskirt(g, 20, '#8f8878');
+    const cx = 128 - side * 9;
+    g.fillStyle = '#716453'; archPath(g, cx + 3, 116, 58, 236); g.fill();
+    g.fillStyle = '#d4ccb6'; archPath(g, cx, 112, 56, 236); g.fill();
+    ovouss(g, cx, 112, 46, 56);
+    g.fillStyle = '#17120e'; archPath(g, cx, 112, 46, 236); g.fill();
+    g.fillStyle = '#475158'; archPath(g, cx, 112, 42, 112); g.fill();
+    g.strokeStyle = '#bfa477'; g.lineWidth = 2;
+    for (let i = 1; i < 8; i++) {
+      const a = i * Math.PI / 8;
+      g.beginPath(); g.moveTo(cx, 112); g.lineTo(cx + Math.cos(a) * 42, 112 - Math.sin(a) * 42); g.stroke();
+    }
+    g.fillStyle = '#826646'; g.fillRect(cx - 44, 111, 88, 4);
+    for (const dx of [-44, 1]) oleaf(g, r, cx + dx, 117, 43, 119, '#3d2c22');
+    if (side) for (const x of [8, 214]) col(g, x, 34, 22, T - 20);
+    g.fillStyle = '#d4ccb6'; g.fillRect(0, 0, T, 22);
+    g.fillStyle = dk; g.fillRect(0, 16, T, 3);
+    g.fillStyle = lt; g.fillRect(0, 12, T, 3);
+  }
+  add('hr_malf_pl', (g, r) => portico(g, r, -1));
+  add('hr_malf_pc', (g, r) => portico(g, r, 0));
+  add('hr_malf_pr', (g, r) => portico(g, r, 1));
   const mU = (name, mode) => add(name, (g, r) => {   // the terrace over the portico: a stone balustrade, a round-arched window in the middle, pilasters at the corners
     ofloor(g, r, true); g.fillStyle = '#e4dcc6'; g.fillRect(0, 190, T, 40); g.strokeStyle = 'rgba(50,38,24,.45)'; g.lineWidth = 2; for (let x = 6; x < T; x += 13) { g.beginPath(); g.moveTo(x, 194); g.lineTo(x, 226); g.stroke(); } g.fillStyle = lt; g.fillRect(0, 190, T, 3); g.fillStyle = '#d4ccb6'; g.fillRect(0, 186, T, 8);
     if (mode === 'c') { g.fillStyle = '#d8ceb4'; archPath(g, 128, 100, 40, 186); g.fill(); const gr = g.createLinearGradient(0, 60, 0, 186); gr.addColorStop(0, '#34414f'); gr.addColorStop(1, '#10161e'); g.fillStyle = gr; archPath(g, 128, 102, 32, 186); g.fill(); g.fillStyle = '#e4ddcc'; g.fillRect(126, 70, 3, 116); }

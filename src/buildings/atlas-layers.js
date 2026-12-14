@@ -2,6 +2,7 @@
 // from. No THREE, no game data and no DOM beyond document.createElement('canvas'), so the same file runs on the main thread (src/buildings/buildings.js) and in a pool worker (src/buildings/atlas-task.js, src/workers/work-pool.js: the worker
 // gives itself a document that makes OffscreenCanvas). Every layer is seeded by its index (paintLayer): the same pixels come back wherever it is drawn.
 import { estatePainters, drainpipe, windowBox, slabEdge, balconyBay, lobby, arcade } from './estate-layers.js';
+import { skim, groundRender, flankRender, hedge } from './rendered-walls.js';
 import { shopfront, groundDetails, tools } from './shopfronts.js';
 import { heroLayers } from './hero-facades.js';
 import { uniLayers } from './uni-facades.js';
@@ -260,7 +261,7 @@ function rollShutter(g, r, x, y, w, h, col = '#6c6c6a') {
 }
 
 // ---- generic
-layer('blank', (g, r) => { plaster(g, r, '#e7e1d3', { peel: 0 }); for (let i = 0; i < 3; i++) streak(g, 30 + r() * 190, r() * 80, 100 + r() * 100, 6 + r() * 10, .09); });
+layer('blank', (g, r) => { plaster(g, r, '#e7e1d3', { peel: 0 }); for (let i = 0; i < 3; i++) streak(g, 30 + r() * 190, r() * 80, 100 + r() * 100, 6 + r() * 10, .09); skim(g, r); });
 // The ground selector maps blank_g to the g_blank group below. Use its
 // retired single-variant slot for rooftop services, preserving layer order.
 layer('roof_kit', paintRoofKit);
@@ -1222,14 +1223,37 @@ const OSHOP = [
   },
   (g, r) => {   // a low arched shop opening onto a dark room, crates in front
     obase(g); oskirt(g); g.fillStyle = '#ddd2b6'; archPath(g, 128, 112, 84, T - 44); g.fill(); g.fillStyle = '#1b160f'; archPath(g, 128, 116, 72, T - 44); g.fill();
-    g.fillStyle = 'rgba(255,214,140,.3)'; g.fillRect(74, 120, 108, 60); for (let i = 0; i < 6; i++) { g.fillStyle = PRODUCE[(r() * PRODUCE.length) | 0]; g.fillRect(80 + i * 16, 132 + (i % 2) * 18, 12, 14); }
+    ovouss(g, 128, 112, 72, 84);
+    const lit = g.createRadialGradient(128, 96, 4, 128, 96, 77);
+    lit.addColorStop(0, '#e4ab5c'); lit.addColorStop(1, '#2e1a0f');
+    g.fillStyle = lit; archPath(g, 128, 116, 70, 212); g.fill();
+    g.fillStyle = '#261a14'; g.fillRect(127, 47, 2, 29); g.fillRect(116, 75, 24, 5);
+    g.fillStyle = '#fff2a9'; g.fillRect(120, 80, 16, 4);
+    for (const y of [118, 145]) {
+      g.fillStyle = '#58391e'; g.fillRect(64, y, 128, 7);
+      g.fillStyle = '#c5945d'; g.fillRect(64, y, 128, 2);
+      for (let x = 66; x < 189; x += 10) {
+        g.fillStyle = PRODUCE[Math.floor(r() * PRODUCE.length)];
+        g.fillRect(x, y - 12, 8, 12); g.fillStyle = '#f2daa1'; g.fillRect(x, y - 7, 8, 4); g.fillRect(x, y - 14, 8, 2);
+      }
+    }
     crateRow(g, r, 60, 200, T - 100, 54, PRODUCE);
   },
 ];
 const OLOW = [
   (g, r) => { obase(g); oskirt(g); opatch(g, r, 1); owin(g, r, 88, 70, 80, 98, { st: 'half', sh: 'g', sill: 1, fr: 8 }); g.strokeStyle = '#26262c'; g.lineWidth = 3.5; for (let x = 96; x < 168; x += 14) { g.beginPath(); g.moveTo(x, 70); g.lineTo(x, 168); g.stroke(); } },
   (g, r) => { obase(g); oskirt(g); opatch(g, r, 1); owin(g, r, 50, 78, 56, 84, { st: 'closed', sh: 'o', fr: 7 }); owin(g, r, 150, 78, 56, 84, { st: 'open', sh: 'o', curt: 1, fr: 7 }); },
-  (g, r) => { obase(g); oskirt(g); g.fillStyle = 'rgba(40,30,20,.1)'; g.fillRect(0, 0, T, T - 44); opatch(g, r, 2); g.fillStyle = '#d8d0bc'; g.fillRect(180, 90, 34, 40); g.fillStyle = '#6a6a66'; g.fillRect(186, 96, 22, 4); g.fillRect(186, 104, 22, 4); g.fillStyle = '#9a9a92'; g.fillRect(40, 40, 7, T - 84); },   // blank wall: meter box, drainpipe
+  (g, r) => {
+    obase(g); oskirt(g); opatch(g, r, 2);
+    g.fillStyle = '#473d305c'; g.fillRect(46, 0, 10, T - 44); g.fillRect(183, 95, 34, 40);
+    g.fillStyle = '#70695e'; g.fillRect(40, 0, 9, T - 44); g.fillRect(180, 90, 34, 40);
+    g.fillStyle = '#c6bca8'; g.fillRect(41, 0, 4, T - 44); g.fillRect(181, 91, 31, 37);
+    for (const y of [26, 113, 188]) {
+      g.fillStyle = '#60574d'; g.fillRect(38, y, 13, 6);
+      g.fillStyle = '#d1c8b1'; g.fillRect(38, y, 11, 2);
+    }
+    g.fillStyle = '#4e504f'; g.fillRect(186, 96, 22, 4); g.fillRect(186, 104, 22, 4); g.fillRect(205, 116, 4, 5);
+  },
 ];
 const OWALL = [   // blind side and party walls: worn plaster with soft tonal variation, a few stains and a patch or two; no hard features, so a run of tiles does not show a grid (the group picks another variant per tile)
   (g, r) => { obase(g); wash(g, r, 4); opatch(g, r, 2, [0, .5]); },
@@ -1414,21 +1438,17 @@ LID.rail_r = 200 + GROUPS.length; GROUP_SPAN.push([LID.rail_r_0, 1]); GROUPS.pus
 export function paintLayer(g, i) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, T, T);
   LAYERS[i].fn(g, rng(9100 + i * 131));
-  groundDetails(g, rng(21700 + i * 131), LAYERS[i].name);
+  const r = rng(21700 + i * 131);
+  if (i >= LID.g_blank_0 && i < LID.g_blank_0 + BLANKG.length) groundRender(g, r, i - LID.g_blank_0);
+  if (i >= LID.blank_v_0 && i < LID.blank_v_0 + BLANKW.length) flankRender(g, r, i - LID.blank_v_0, false);
+  if (i >= LID.old_wall_0 && i < LID.old_wall_0 + OWALL.length) flankRender(g, r, i - LID.old_wall_0, true);
+  groundDetails(g, r, LAYERS[i].name);
 }
 // the painters' own canvases (the old-town render and the stone one): made again by the next layer that needs them
 export function releaseLayerCanvases() { for (const c of [OBASE, OSTONE]) if (c) c.width = c.height = 0; OBASE = OSTONE = null; }
 
 // The plot boundary of the public housing estates (Mapillary, Via Hazon and the Sperone side streets, December 2026): a low rendered plinth, a clipped dark green hedge and dark iron bars over it, 3.2 m wide and 1.6 m tall.
-layer('fence_h_0', (g, r) => {
-  g.clearRect(0, 0, T, T);
-  g.fillStyle = '#3b2f2b'; g.fillRect(0, 14, T, 8); for (let x = 3; x < T; x += 10) g.fillRect(x, 22, 4, 170);
-  g.fillStyle = '#d9d2c0'; g.fillRect(0, 196, T, T - 196); g.fillStyle = '#ece6d6'; g.fillRect(0, 190, T, 8); g.fillStyle = 'rgba(70,60,50,.12)'; for (let i = 0; i < 5; i++) g.fillRect(r() * T, 204 + r() * 40, 30 + r() * 50, 12);
-  const greens = ['#2f4a26', '#3a5a2c', '#284020', '#46662f', '#33502a'];
-  g.fillStyle = '#2c4423'; g.fillRect(0, 96, T, 100);
-  for (let i = 0; i < 70; i++) { g.fillStyle = greens[(r() * greens.length) | 0]; const x = r() * T, y = 90 + r() * 100; for (const o of [0, -T, T]) { g.beginPath(); g.ellipse(x + o, y, 12 + r() * 10, 12 + r() * 9, 0, 0, 7); g.fill(); } }
-  g.fillStyle = 'rgba(160,190,90,.25)'; for (let i = 0; i < 40; i++) g.fillRect(r() * T, 92 + r() * 90, 3, 3);
-});
+layer('fence_h_0', hedge);
 LID.fence_h = 200 + GROUPS.length; GROUP_SPAN.push([LID.fence_h_0, 1]); GROUPS.push('fence_h');
 
 // Street fittings. Register through the existing group lookup since indices

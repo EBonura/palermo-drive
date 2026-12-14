@@ -18,7 +18,7 @@ for (let n = 1; n <= 256; n++) {
 assert.equal(T, 256);
 assert.equal(LID.blank_g, LID.g_blank);
 assert.ok(GROUP_SPAN.length <= 64);
-const variants = { g_gars: 4, g_sub: 8, zen_up: 7, pwd: 10, pww: 10, pwbd: 2, pwbw: 2 };
+const variants = { blank_v: 7, g_blank: 6, old_wall: 8, fence_h: 1, g_gars: 4, g_sub: 8, zen_up: 7, pwd: 10, pww: 10, pwbd: 2, pwbw: 2 };
 for (const [name, length] of Object.entries(variants)) {
   const [start, size] = GROUP_SPAN[LID[name] - 200];
   assert.equal(size, length);
@@ -37,7 +37,7 @@ try {
   const checks = await page.evaluate(() => {
     const { LAYERS, T, paintLayer, releaseLayerCanvases } = atlas;
     const ids = LAYERS.flatMap(({ name }, i) =>
-      /^(un_|roof_kit|fis_|lib_|g_lib|g_gars_|g_win|g_door2?$|res_[abcde]$|deck|bch_|zen_|pw[bwd]|rail_[cgsmrx]|g_sub_|g_pilot|g_lobby|terrace|tiles|roof_metal|silo|ind_|ret_|cop_)/.test(name) ? [i] : []);
+      /^(hr_malf_p|og_shop_3|og_low_2|blank$|blank_v_|g_blank_|old_wall_|fence_h_|un_|roof_kit|fis_|lib_|g_lib|g_gars_|g_win|g_door2?$|res_[abcde]$|deck|bch_|zen_|pw[bwd]|rail_[cgsmrx]|g_sub_|g_pilot|g_lobby|terrace|tiles|roof_metal|silo|ind_|ret_|cop_)/.test(name) ? [i] : []);
     function pass(order) {
       const c = document.createElement('canvas'); c.width = c.height = T;
       const g = c.getContext('2d', { willReadFrequently: true }), results = {};
@@ -58,7 +58,7 @@ try {
   });
   assert.deepEqual(checks[0], checks[1]);
   for (const [name, { holes }] of Object.entries(checks[0])) {
-    if (name.startsWith('rail_')) assert.ok(holes > 0 && holes < T * T, name);
+    if (name.startsWith('rail_') || name === 'fence_h_0') assert.ok(holes > 0 && holes < T * T, name);
     else assert.equal(holes, 0, name);
   }
   console.log(Object.keys(checks[0]).length + ' institutional, residential, retail, coastal and roof layers passed reverse-order redraw and alpha checks');
