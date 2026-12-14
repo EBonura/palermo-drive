@@ -117,36 +117,57 @@ export function signalMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05 });
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lamp;\nattribute vec3 lampC;\nvarying float vLit;\nvarying float vLens;\nvarying float vLensR;')
+      .replace('#include <common>', '#include <common>\nattribute float lamp;\nattribute vec3 lampC;\nvarying vec4 vOptics;')
       .replace('#include <color_vertex>', `vColor = vec4( 1.0 );
 #ifdef USE_COLOR
 vColor.rgb *= color;
 #endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vLens = lamp > 0.5 ? 1.0 : 0.0;
-vLit = ( lamp > 0.5 && abs( lamp - instanceColor.r ) < 0.5 ) ? 1.0 : 0.0;
-vLensR = vLens > 0.5 ? clamp( length( position.xy - lampC.xy ) / 0.125, 0.0, 1.0 ) : 0.0;
-if ( vLit > 0.5 ) {
-  float dl = length( ( modelViewMatrix * instanceMatrix * vec4( lampC, 1.0 ) ).xyz );
-  float grow = clamp( dl / 30.0, 1.0, 6.0 );
-  transformed.xy = lampC.xy + ( position.xy - lampC.xy ) * grow;
-  transformed.z += ( grow - 1.0 ) * 0.03;
+vOptics = vec4(0.);
+if (lamp > .5) {
+  float dl = length((modelViewMatrix * instanceMatrix * vec4(lampC, 1.)).xyz);
+  float lit = abs(lamp - instanceColor.r) < .5 ? 1. : 0.;
+  vOptics = vec4((position.xy - lampC.xy) * 8., 1. + lit, 1. - smoothstep(3., 11., dl));
+  if (lit > .5) {
+    float grow = clamp(dl / 30., 1., 6.);
+    transformed.xy = lampC.xy + (position.xy - lampC.xy) * grow;
+    transformed.z += (grow - 1.) * .03;
+  }
+} else if (position.y < 2.5) {
+  // Darker splash zone on the foot of the galvanized post.
+  vColor.rgb *= mix(vec3(.59,.54,.49),vec3(1.),smoothstep(.0,.52,position.y));
 }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLit;\nvarying float vLens;\nvarying float vLensR;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vOptics;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 vec3 lensCol = diffuseColor.rgb;
-if ( vLens > 0.5 ) diffuseColor.rgb *= vLit > 0.5 ? 0.10 : 0.05;`)
+vec2 lensPx = fwidth(vOptics.xy);
+float lensRadius = length(vOptics.xy);
+float aperture = 1. - smoothstep(.78,.88,lensRadius);
+if (vOptics.z > .5) {
+  // The aperture fits inside the six-sided low-cost lens. The unlit
+  // reflector shows a weak glass highlight, never a second bright lamp.
+  float ridge = smoothstep(.85,.92,lensRadius) * (1.-smoothstep(.92,1.,lensRadius));
+  float glint = max(0.,1. - 8. * abs(dot(vOptics.xy,vec2(.32,.94))-.34));
+  diffuseColor.rgb = mix(vec3(.012+.045*ridge),lensCol*.032+vec3(.009+.062*glint*vOptics.w),aperture);
+}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-if ( vLens > 0.5 ) roughnessFactor = vLit > 0.5 ? 0.2 : 0.18;`)
+if (vOptics.z > .5) roughnessFactor = mix(.54,.28,aperture);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-if ( vLit > 0.5 ) {
-  float core = 1.0 - smoothstep( 0.0, 0.92, vLensR );
-  float rim = 1.0 - smoothstep( 0.86, 1.0, vLensR ) * 0.35;
-  vec3 litCol = mix( lensCol, vec3( 1.0 ), 0.26 * core );
-  totalEmissiveRadiance += litCol * ( 2.2 + 0.9 * core ) * rim;
+if (vOptics.z > 1.5) {
+  float core = 1. - smoothstep(.0,.92,lensRadius);
+  float intensity = mix(1.,aperture,vOptics.w);
+  // Resolve individual diodes only close enough to avoid crawling when driving.
+  if (vOptics.w > .0) {
+    float detail = vOptics.w * (1. - smoothstep(.038,.075,max(lensPx.x,lensPx.y)));
+    vec2 cell = fract(vOptics.xy * 6.5) - .5;
+    float diode = 1. - smoothstep(.05,.23,dot(cell,cell));
+    intensity *= mix(1.,.49+.94*diode,detail);
+  }
+  vec3 litCol = mix(lensCol,vec3(1.),mix(.22,.09,vOptics.w)*core);
+  totalEmissiveRadiance += litCol * (2.2 + .9 * core) * intensity;
 }`);
   };
-  m.customProgramCacheKey = () => 'signal-lens';
+  m.customProgramCacheKey = () => 'signal-optics-v2';
   return m;
 }

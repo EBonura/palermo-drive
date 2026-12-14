@@ -62,4 +62,12 @@ assert.equal(shared.count, 2);
 assert.ok(shared.batches.get('free').length < singleSizes[0] + singleSizes[1]);
 assert.equal(parkingBays([null, undefined]).length, 0);
 assert.equal(parkingPaint(undefined, () => 0).count, 0);
+
+// A 5×2.5 m stall needs 12 sections. Shared corners are projected only
+// once per edge. A missing middle sample suppresses both adjacent spans.
+let samples = 0;
+const flat = parkingPaint([bays[1]], () => { samples++; return 0; });
+assert.equal(samples, 2 * (12 + 4));
+const gap = parkingPaint([bays[1]], x => x === 2.5 ? NaN : 0);
+assert.equal(flat.batches.get('paid').length - gap.batches.get('paid').length, 4 * 18);
 console.log('Mapped parking bays: classification, poses, accessible symbol and surface projection passed.');

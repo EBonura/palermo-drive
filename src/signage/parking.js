@@ -176,14 +176,25 @@ export function parkingBayFits(bay, supports, inset = 0) {
   return true;
 }
 
-function appendStroke(vertices, x, z, ex, ez, halfWidth, surfaceY) {
+// A long edge is sampled in sections so paint follows the road. Adjacent
+// sections share both corners, including the result of each surface query.
+function appendStroke(vertices, x, z, ex, ez, halfWidth, surfaceY, subdivide = false) {
   const dx = ex - x, dz = ez - z, length = Math.hypot(dx, dz);
   if (length < 0.02) return;
+  const sections = subdivide ? Math.ceil(length / 1.25) : 1;
   const nx = -dz / length * halfWidth, nz = dx / length * halfWidth;
-  const corners = [[x + nx, z + nz], [ex + nx, ez + nz], [ex - nx, ez - nz], [x - nx, z - nz]]
-    .map(([px, pz]) => [px, surfaceY(px, pz), pz]);
-  if (!corners.every(point => Number.isFinite(point[1]))) return;
-  for (const j of [0, 1, 2, 0, 2, 3]) vertices.push(...corners[j]);
+  let ax = x + nx, az = z + nz, ay = surfaceY(ax, az);
+  let bx = x - nx, bz = z - nz, by = surfaceY(bx, bz);
+  for (let section = 1; section <= sections; section++) {
+    const t = section / sections, px = x + dx * t, pz = z + dz * t;
+    const cx = px + nx, cz = pz + nz, cy = surfaceY(cx, cz);
+    const dx2 = px - nx, dz2 = pz - nz, dy2 = surfaceY(dx2, dz2);
+    if (Number.isFinite(ay) && Number.isFinite(by) && Number.isFinite(cy) && Number.isFinite(dy2)) {
+      vertices.push(ax, ay, az, cx, cy, cz, dx2, dy2, dz2, ax, ay, az, dx2, dy2, dz2, bx, by, bz);
+    }
+    ax = cx; ay = cy; az = cz;
+    bx = dx2; by = dy2; bz = dz2;
+  }
 }
 
 function accessibilityMark(vertices, bay, surfaceY) {
@@ -259,12 +270,7 @@ export function* parkingPaintIter(bays = [], surfaceY, offRoad = null, over = nu
         if (offRoad(mx + ox / ol * 0.45, mz + oz / ol * 0.45)) continue;
       }
       const before = vertices.length;
-      const sections = Math.ceil(Math.hypot(ex - x, ez - z) / 1.25);
-      for (let section = 0; section < sections; section++) {
-        const from = section / sections, to = (section + 1) / sections;
-        appendStroke(vertices, x + (ex - x) * from, z + (ez - z) * from,
-          x + (ex - x) * to, z + (ez - z) * to, bay.color === 'paid' ? 0.06 : 0.045, surfaceY);
-      }
+      appendStroke(vertices, x, z, ex, ez, bay.color === 'paid' ? 0.06 : 0.045, surfaceY, true);
       if (vertices.length !== before) edges.add(key);
     }
     if (vertices.length === start) continue;

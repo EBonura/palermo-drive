@@ -4,9 +4,10 @@ import { signContour } from './geometry.js';
 
 export const SIGN_ATLAS_WIDTH = 1024;
 export const SIGN_ATLAS_HEIGHT = 1024;
-const CELL_SIZE = 48;
-const GUTTER = 6;
-const ART_SIZE = CELL_SIZE - GUTTER * 2;
+// Four 88px rows for all symbol boards and common limits. The 384
+// remaining numeric variants keep their original 36px face below them.
+const LARGE = 88, SMALL = 42, LARGE_ROWS = 4;
+const MAIN_SPEEDS = new Set([20, 30, 40, 50, 60, 70, 90, 100]);
 const RED = '#c8121b';
 const BLUE = '#07529b';
 const WHITE = '#f6f6f2';
@@ -150,7 +151,9 @@ function drawSignGraphic(ctx, sign) {
   if (graphic === 'stop') {
     polygon(ctx, facePoints('octagon', 0.94), WHITE);
     polygon(ctx, facePoints('octagon', 0.83), RED);
-    label(ctx, 'STOP', 27, 50, 51, WHITE);
+    // Slightly condensed capitals, like the octagonal Italian stop face.
+    ctx.save(); ctx.translate(50, 51); ctx.scale(.77, 1);
+    label(ctx, 'STOP', 32, 0, 0, WHITE); ctx.restore();
   } else if (graphic === 'give-way') {
     polygon(ctx, facePoints(sign.shape, 0.93), WHITE);
     polygon(ctx, facePoints(sign.shape, 0.84), RED);
@@ -268,46 +271,84 @@ export function createSignAtlas() {
   canvas.height = SIGN_ATLAS_HEIGHT;
   const ctx = canvas.getContext('2d', { alpha: false });
   const regions = new Map();
-  const graphics = [{ graphic: '__back' }];
+  const graphics = [{ graphic: '__back' }, { graphic: '__post' }], numbers = [];
   for (const sign of SIGN_CATALOG) {
     if (sign.graphic === 'speed-limit' || sign.graphic === 'end-speed-limit') {
       for (let value = SPEED_MIN; value <= SPEED_MAX; value++) {
-        graphics.push({ ...sign, graphic: `${sign.graphic}:${value}`, value });
+        const list = sign.graphic === 'speed-limit' && MAIN_SPEEDS.has(value) ? graphics : numbers;
+        list.push({ ...sign, graphic: `${sign.graphic}:${value}`, value });
       }
     } else {
       graphics.push(sign);
     }
   }
-  const columns = Math.floor(canvas.width / CELL_SIZE);
-  const rows = Math.floor(canvas.height / CELL_SIZE);
-  if (graphics.length > columns * rows) throw new RangeError('Sign atlas capacity exceeded');
+  const lower = LARGE_ROWS * LARGE;
+  if (graphics.length > Math.floor(canvas.width / LARGE) * LARGE_ROWS ||
+      numbers.length > Math.floor(canvas.width / SMALL) * Math.floor((canvas.height - lower)/SMALL))
+    throw new RangeError('Sign atlas capacity exceeded');
 
-  for (const [index, sign] of graphics.entries()) {
-    const cellX = index % columns * CELL_SIZE;
-    const cellY = Math.floor(index / columns) * CELL_SIZE;
-    const x = cellX + GUTTER, y = cellY + GUTTER;
-    const back = sign.graphic === '__back';
-    ctx.fillStyle = back ? '#80898e' : faceBackground(sign);
-    ctx.fillRect(cellX, cellY, CELL_SIZE, CELL_SIZE);
+  // Gradients are defined in the original 100 unit artwork space.
+  const wash = ctx.createLinearGradient(0, 0, 18, 100);
+  wash.addColorStop(0, 'rgba(255, 243, 217, .14)');
+  wash.addColorStop(.6, 'rgba(255, 248, 226, 0)');
+  wash.addColorStop(1, 'rgba(72, 45, 28, .11)');
+  const zinc = ctx.createLinearGradient(0, 0, 0, 100);
+  zinc.addColorStop(0, '#969fa4'); zinc.addColorStop(.32, '#788388');
+  zinc.addColorStop(.85, '#9d9f97'); zinc.addColorStop(1, '#756f65');
+  for (const list of [graphics, numbers]) for (const [index, sign] of list.entries()) {
+    const large = list === graphics, cell = large ? LARGE : SMALL;
+    const columns = Math.floor(canvas.width / cell);
+    const cellX = index % columns * cell;
+    const cellY = (large ? 0 : lower) + Math.floor(index / columns) * cell;
+    const gutter = large ? 6 : 3, size = cell - 2 * gutter;
+    const x = cellX + gutter, y = cellY + gutter;
+    const back = sign.graphic === '__back', post = sign.graphic === '__post';
+    ctx.fillStyle = back || post ? '#80898e' : faceBackground(sign);
+    ctx.fillRect(cellX, cellY, cell, cell);
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(ART_SIZE / 100, ART_SIZE / 100);
+    ctx.scale(size / 100, size / 100);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    if (back) {
-      for (const boltY of [36, 64]) {
-        ctx.fillStyle = '#5c656a';
-        ctx.fillRect(35, boltY - 2, 30, 4);
-        dot(ctx, 43, boltY, 2, '#c6cfd1');
-        dot(ctx, 57, boltY, 2, '#c6cfd1');
+    if (back || post) {
+      ctx.fillStyle = zinc; ctx.fillRect(-6, -6, 112, 112);
+      // Rolled zinc, ageing streaks, clamps, bolt heads and a faded service label.
+      for (let n = 0; n < 94; n++) {
+        ctx.fillStyle = n % 2 ? 'rgba(44, 38, 24, .11)' : 'rgba(255, 255, 255, .15)';
+        ctx.fillRect((n * 17) % 99, (n * 43) % 96, .45 + n % 3 * .31, 2 + (n * 31) % 13);
+      }
+      if (back) {
+        for (const y of [36, 64]) {
+          ctx.fillStyle = '#495254'; ctx.fillRect(32, y - 2, 36, 6);
+          ctx.fillStyle = '#b1b9bb'; ctx.fillRect(32, y - 3, 36, 4);
+          for (const bx of [39, 61]) {
+            dot(ctx, bx, y, 2.4, '#444f50');
+            dot(ctx, bx, y - 1, 1.5, '#e3ddd3');
+          }
+        }
+        ctx.fillStyle = '#cbc9ac'; ctx.fillRect(27, 45, 13, 9);
+        ctx.fillStyle = '#677174'; ctx.fillRect(29, 47, 9, 2); ctx.fillRect(29, 51, 6, 1);
+      } else {
+        for (const y of [3, 18, 90, 98]) {
+          ctx.fillStyle = '#566065'; ctx.fillRect(0, y, 100, 1.2);
+          ctx.fillStyle = '#c6c7bc'; ctx.fillRect(0, y + 1, 100, .7);
+        }
       }
     } else {
       drawSignGraphic(ctx, sign);
+      if (large) {
+        ctx.fillStyle = wash; ctx.fillRect(-5, -5, 110, 110);
+        // Fine scuffs confined to the outer perimeter preserve small letters.
+        for (let j = 0; j < 14; j++) {
+          ctx.fillStyle = 'rgba(63, 45, 32, .16)';
+          ctx.fillRect((index * 13 + j * 37) % 96, 93 + (j * 3) % 7, .7 + j % 3, .8);
+        }
+      }
     }
     ctx.restore();
-    regions.set(sign.graphic, { x, y, width: ART_SIZE, height: ART_SIZE,
+    regions.set(sign.graphic, { x, y, width: size, height: size,
       atlasWidth: canvas.width, atlasHeight: canvas.height, back: regions.get('__back') });
   }
 

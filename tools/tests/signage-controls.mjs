@@ -50,4 +50,19 @@ assert.equal(cyclePathPaint([path], () => 0, x => x > 40,
   [{ k: 'cycle', x: 15, z: 0 }]).count, 0, 'deduplicate existing paint and avoid crossings');
 assert.equal(cyclePathPaint([path], (x, z) => z < -0.3 ? NaN : 0, () => false).count, 0,
   'require enough continuous paved ground for the whole symbol');
+
+// Road lettering must stay readable on both the approach and the reversed
+// approach. The triangle budget includes the stop bar when present.
+for (const [kind, render, budget] of [['bus', lanePaint, 56], ['stop', controlPaint, 60]]) {
+  for (const [dx, dz] of [[0, 1], [0, -1], [.8, .6]]) {
+    const item = { ...stop, dx, dz, k: kind };
+    const { positions: p } = render([item], project, () => false);
+    assert.ok(p.length && p.length <= budget * 9, kind + ' stencil triangle budget');
+    for (let i = 0; i < p.length; i += 9) {
+      const [x, y, z, ax, , az, bx, , bz] = p.slice(i, i + 9);
+      assert.ok((az - z) * (bx - x) - (ax - x) * (bz - z) > 0, kind + ' faces up');
+      assert.equal(y, project(x, z));
+    }
+  }
+}
 console.log('Mapped control paint: clearance, orientation, projection and separate cycle path symbols passed.');

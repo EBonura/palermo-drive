@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh,
+  BufferGeometry, Float32BufferAttribute, Group, InstancedMesh,
   Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3,
 } from 'three';
 import { SIGN_CATALOG, resolveSign } from './catalog.js';
@@ -10,10 +10,9 @@ import { parkingBayFits, parkingBays, parkingFit, parkingLotBaysIter, parkingPai
 import { sliceOver } from '../core/slice.js';
 import { controlPaint, cyclePathPaint, hasCrossingConflict, lanePaint } from './controls.js';
 import { topY } from '../roads/bridges.js';
-import { inPoly } from '../core/core.js';
+import { inPoly, weldSteps } from '../core/core.js';
 
 const SIGN_HEIGHT = 2.55;
-const POST_HEIGHT = SIGN_HEIGHT;
 const RAD = Math.PI / 180;
 const PAINT_COLORS = { paid: 0x3b8bd2, free: 0xdedbd0, reserved: 0xe7bd42, control: 0xdedbd0 };
 
@@ -32,16 +31,16 @@ function signIsPhysical(item) {
   return String(item?.tag || '').toLowerCase().startsWith('traffic_sign=');
 }
 
-function geometryKey(sign) { return `${sign.shape}|${sign.graphic}`; }
+function geometryKey(sign, post) { return `${sign.shape}|${sign.graphic}|${post ? 'pole' : 'wall'}`; }
 
 /**
  * Owns static, tile-scoped road-sign batches. The renderer never creates one Object3D per sign:
- * each tile uses one InstancedMesh per shape/artwork pair and one shared post batch.
+ * each tile uses one InstancedMesh per shape/artwork/mount. Posts share their board draw.
  */
 export function createSignageEngine({ scene, world, car, groundY, raisedMask = () => false, curb = 0.15,
   preview = false, showStats = false, vertical = true, bays = true, controls = true } = {}) {
   if (!scene || !world || typeof groundY !== 'function') throw new TypeError('SignageEngine requires scene, world and groundY');
-  let texture = null, regions = null, boardMaterial = null, postGeometry = null, postMaterial = null;
+  let texture = null, regions = null, boardMaterial = null;
   const boardGeometries = new Map(), tiles = new Map();
   const paintMaterials = new Map();
   const up = new Vector3(0, 1, 0), position = new Vector3(), scale = new Vector3(), rotation = new Quaternion(), matrix = new Matrix4();
@@ -52,18 +51,18 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     if (texture) return;
     ({ texture, regions } = createSignAtlas());
     boardMaterial = createSignMaterial(texture);
-    postGeometry = new CylinderGeometry(0.026, 0.035, 1, 6, 1, false);
-    postMaterial = new MeshStandardMaterial({ color: 0x9ca6aa, roughness: 0.64, metalness: 0.62 });
   }
 
-  function geometryFor(sign) {
+  function geometryFor(sign, post) {
     ensureResources();
-    const key = geometryKey(sign);
+    const key = geometryKey(sign, post);
     let geometry = boardGeometries.get(key);
     if (!geometry) {
       const region = regions.get(sign.graphic);
       if (!region) return null;
-      geometry = createSignBoardGeometry(sign.shape, region);
+      geometry = createSignBoardGeometry(sign.shape, region, post ? {
+        ...sign, postHeight: SIGN_HEIGHT, steel: regions.get('__post')
+      } : null);
       boardGeometries.set(key, geometry);
     }
     return geometry;
@@ -73,17 +72,17 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     if (!entries.length) return null;
     ensureResources();
     const group = new Group(); group.name = name; group.matrixAutoUpdate = false;
-    const byArtwork = new Map(), posts = [];
+    const byArtwork = new Map();
     for (const entry of entries) {
-      const key = geometryKey(entry.sign);
+      const post = entry.post !== false;
+      const key = geometryKey(entry.sign, post);
       let batch = byArtwork.get(key);
-      if (!batch) byArtwork.set(key, batch = { sign: entry.sign, entries: [] });
+      if (!batch) byArtwork.set(key, batch = { sign: entry.sign, post, entries: [] });
       batch.entries.push(entry);
-      if (entry.post !== false) posts.push(entry);
     }
 
     for (const [key, batch] of byArtwork) {
-      const geometry = geometryFor(batch.sign);
+      const geometry = geometryFor(batch.sign, batch.post);
       if (!geometry) { stats.unsupported += batch.entries.length; continue; }
       const mesh = new InstancedMesh(geometry, boardMaterial, batch.entries.length);
       mesh.name = `sign-batch-${key.replaceAll('|', '-')}`;
@@ -101,18 +100,6 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
       group.add(mesh);
     }
 
-    if (posts.length) {
-      const mesh = new InstancedMesh(postGeometry, postMaterial, posts.length);
-      mesh.name = 'signage-post-batch'; mesh.castShadow = false; mesh.receiveShadow = false; mesh.frustumCulled = true;
-      for (let i = 0; i < posts.length; i++) {
-        const entry = posts[i];
-        position.set(entry.x - Math.sin(entry.heading) * 0.032, entry.baseY + POST_HEIGHT / 2,
-          entry.z - Math.cos(entry.heading) * 0.032);
-        rotation.set(0, 0, 0, 1); scale.set(1, POST_HEIGHT, 1);
-        matrix.compose(position, rotation, scale); mesh.setMatrixAt(i, matrix);
-      }
-      mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); group.add(mesh);
-    }
     return group;
   }
 
@@ -214,6 +201,10 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
       }
       const geometry = new BufferGeometry();
       geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
+      // Stroke corners coincide. Reuse them for both slope-aware normals
+      // and the actual draw, yielding on dense parking lots while streaming.
+      yield* weldSteps(geometry);
+      if (job.cancel) return;
       geometry.computeVertexNormals();
       const mesh = new Mesh(geometry, material);
       mesh.name = kind === 'control' ? 'signage-control-paint' : `signage-parking-${kind}`;
@@ -348,6 +339,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     dropTile,
     dispose() {
       if (disposed) return; disposed = true; unsubscribe?.();
+      for (const job of building.values()) job.cancel = true;
       for (const k of tiles.keys()) dropTile({ k });
       if (previewGroup) { scene.remove(previewGroup); for (const child of previewGroup.children) if (child.isInstancedMesh) child.dispose(); }
       if (previewMarkingGroup) {
@@ -356,7 +348,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
       }
       if (statsPanel) statsPanel.remove(); clearInterval(statsTimer);
       for (const geometry of boardGeometries.values()) geometry.dispose();
-      boardGeometries.clear(); postGeometry?.dispose(); boardMaterial?.dispose(); postMaterial?.dispose(); texture?.dispose();
+      boardGeometries.clear(); boardMaterial?.dispose(); texture?.dispose();
       for (const material of paintMaterials.values()) material.dispose();
       paintMaterials.clear();
     },
