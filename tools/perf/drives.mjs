@@ -31,12 +31,36 @@ export const SCENES = {
   mondello: { name: 'Mondello seafront, Viale Regina Elena', v: 14, line: [-2682, -9072, -2722, -9110, -2769, -9157, -2802, -9194, -2833, -9228, -2864, -9262, -2898, -9299, -2928, -9333, -2961, -9377, -2994, -9436, -3017, -9482, -3024, -9521, -3055, -9582, -3075, -9623, -3103, -9655, -3123, -9692, -3149, -9745, -3161, -9797, -3168, -9851, -3173, -9892, -3174, -9943, -3166, -9986, -3143, -10034] },
 };
 
+// Reuse the shoreline route and steer through the two reported troughs.
+SCENES.foroFlight = {
+  name: 'Foro Italico, low flight past Palazzo Butera', v: 45, altitude: 16,
+  line: [...SCENES.foroBack.line.slice(0,14),1092,-163,984,-291,932,-344,911,-405,907,-488,907,-765],
+};
+
 export const PAGE_DRIVER = () => {
   const G = window.game, keys = G.keys, car = G.car; let timer = null, S = null;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-  const stop = () => { if (timer) clearInterval(timer); timer = null; keys.ArrowUp = keys.ArrowDown = keys.ArrowLeft = keys.ArrowRight = false; };
+  const stop = () => {
+    if (timer) clearInterval(timer);
+    timer = null;
+    if (S?.altitude) {
+      keys.KeyF = false;
+      G.vehicle.garage.look = S.savedLook;
+      car.wings = S.wings;
+      G.vehicle.preview(null);
+      S = null;
+    }
+    keys.ArrowUp = keys.ArrowDown = keys.ArrowLeft = keys.ArrowRight = false;
+  };
   function tick() {
     const P = S.P; S.fr++;
+    if (S.altitude) {
+      keys.KeyF = !car.flying || car.agl + car.fvy * .5 < S.altitude;
+      if (car.agl > 5) S.air++;
+      if (car.agl > 5 && car.vf > 33) S.fast++;
+      S.peak = Math.max(S.peak, car.agl || 0);
+      for (const m of S.markers) m.miss = Math.min(m.miss, Math.hypot(car.x-m.x,car.z-m.z));
+    }
     while (S.i < P.length - 2 && Math.hypot(P[S.i] - car.x, P[S.i + 1] - car.z) < clamp(car.vf * 0.8, 10, 40)) S.i += 2;
     const e = wrap(Math.atan2(P[S.i] - car.x, P[S.i + 1] - car.z) - car.th), v = Math.hypot(car.vx, car.vz), fwd = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th);
     S.dist += Math.hypot(car.x - S.x, car.z - S.z); S.x = car.x; S.z = car.z;
@@ -46,8 +70,25 @@ export const PAGE_DRIVER = () => {
     keys.ArrowLeft = pulse && e > 0; keys.ArrowRight = pulse && e < 0; keys.ArrowUp = fwd < cap * 0.98; keys.ArrowDown = fwd > cap * 1.25;
   }
   window.__drv = {
-    start(P, v) { stop(); S = { P, v, i: 2, fr: 0, slow: 0, rev: 0, backs: 0, dist: 0, x: car.x, z: car.z }; timer = setInterval(tick, 33); },
-    stop, status: () => S && { dist: Math.round(S.dist), backs: S.backs, x: Math.round(car.x), z: Math.round(car.z), v: +Math.hypot(car.vx, car.vz).toFixed(1), i: S.i },
+    start(P, v, altitude) {
+      stop();
+      S = { P, v, i: 2, fr: 0, slow: 0, rev: 0, backs: 0, dist: 0, x: car.x, z: car.z };
+      if (altitude) {
+        // Only the benchmark page changes. No garage purchase or save edits.
+        const look = G.vehicle.look();
+        Object.assign(S, { altitude, wings: car.wings, air: 0, fast: 0, peak: 0,
+          markers: [{x:1092,z:-163,miss:Infinity},{x:932,z:-344,miss:Infinity}] });
+        // Cash awards also notify the garage while the test is running.
+        // Return the winged preview on sync, leaving the save data intact.
+        S.savedLook = G.vehicle.garage.look;
+        G.vehicle.garage.look = () => ({...look, parts:{...look.parts, fly:'ali'}});
+        G.vehicle.preview(G.vehicle.garage.look());
+        car.wings = true;
+      }
+      timer = setInterval(tick, 33);
+    },
+    stop, status: () => S && { dist: Math.round(S.dist), backs: S.backs, x: Math.round(car.x), z: Math.round(car.z), v: +Math.hypot(car.vx, car.vz).toFixed(1), i: S.i,
+      flight: S.altitude ? { peak: S.peak, airborne: S.air / S.fr, fast: S.fast / S.fr, markers: S.markers } : undefined },
   };
 };
 
@@ -222,8 +263,24 @@ export const measureFrames = async (seconds, sections = false) => {
   const streaming = tiles && g.world?.propsPending ? { built: tiles.built, initial: tiles.queued(), nearSamples: 0, pendingNear: 0 } : undefined;
   const worldStart = streaming && g.world.stats();
   if (streaming) streaming.lowDetailFrames = 0;
+  // A failed tick, a different camera, and a stalled WebView all look like
+  // a gap when counting only completed draws. Keep independent counts.
+  const events = { ticks: 0, errors: 0, samples: [], maxGap: 0 };
+  let lastTick;
+  const recordError = e => {
+    events.errors++;
+    if (events.samples.length < 3) events.samples.push({
+      time: performance.now(), message: String(e.message || e.reason).slice(0, 200),
+      stack: String(e.error?.stack || e.reason?.stack || '').slice(0, 400)
+    });
+  };
+  window.addEventListener('error', recordError);
+  window.addEventListener('unhandledrejection', recordError);
   let skipped = 0;
   g.perf.frame = function (now) {
+    events.ticks++;
+    if (lastTick !== undefined) events.maxGap = Math.max(events.maxGap, now - lastTick);
+    lastTick = now;
     began = performance.now(); raf = now; if (sections) costs = {};
     poll?.();
     const skip = frame.call(this, now);
@@ -260,7 +317,10 @@ export const measureFrames = async (seconds, sections = false) => {
     checkpoint?.();
   };
   try { await new Promise(resolve => setTimeout(resolve, seconds * 1000)); }
-  finally { r.render = render; g.perf.frame = frame; for (const undo of restore.reverse()) undo(); }
+  finally {
+    window.removeEventListener('error', recordError);
+    window.removeEventListener('unhandledrejection', recordError);
+    r.render = render; g.perf.frame = frame; for (const undo of restore.reverse()) undo(); }
   if (frames.length < 2) throw Error('Insufficient main camera frames');
   // A long interval between render starts can be a late animation tick,
   // simulation work before the draw, or a slow previous draw. Compare
@@ -309,7 +369,7 @@ export const measureFrames = async (seconds, sections = false) => {
   // The first frame has no preceding interval, so it is absent from cadence.
   const first = sections ? { loopMs: frames[0].start + frames[0].render - frames[0].began,
     renderMs: frames[0].render, costs: frames[0].costs } : undefined;
-  return { culling, streaming, probe, first, hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
+  return { events, culling, streaming, probe, first, hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
     cadence, p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
     // Compact rows keep long drives within WebKit's message limit.

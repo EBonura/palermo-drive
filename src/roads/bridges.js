@@ -21,6 +21,7 @@ import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
 import { Buf, hooks } from '../core/core.js';
 import { TEX } from './streets.js';
+import { riverStrip } from './river-strip.js';
 import { concreteMaterial } from '../walls/wall-tex.js';
 import { RED_FOOT, footRed } from './foot-red.js';
 
@@ -934,13 +935,11 @@ function addWalls(st) {
 // ---------- meshes ----------
 const CONC = new THREE.Color('#b4afa3'), CONC2 = new THREE.Color('#9d988c'), PAVE = new THREE.Color('#c4c1b6'), DARK = new THREE.Color('#58564f'), WHITE = new THREE.Color(1, 1, 1);
 const APRON = 1.5, APRON_DEEP = 0.35, APRON_MAX = 0.6;   // deck ends: the apron's length, how far under the ground it ends, the most the deck may stand off the ground for one
-let matConc = null, matAsph = null, matWater = null, matBed = null;
+let matConc = null, matAsph = null;
 function mats() {
   if (matConc) return;
   matConc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   matAsph = new THREE.MeshStandardMaterial({ map: TEX.asphalt, vertexColors: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  matWater = new THREE.MeshStandardMaterial({ color: '#4c7c78', roughness: 0.15, metalness: 0.0, transparent: true, opacity: 0.82 });
-  matBed = new THREE.MeshStandardMaterial({ color: '#7a7260', roughness: 1 });
 }
 function quad(b, a, bb, c, d, nx, ny, nz, col, uv = null, k = 1) { // a b c d counter-clockwise seen from the normal side
   const u = uv || [0, 0, 1, 0, 1, 1, 0, 1];
@@ -1396,13 +1395,13 @@ function addRiver(st, g) {
   const r = st.rec;
   // the river: a bed strip and the water, under the deck
   if (r.rv) {
-    const water = new Buf(), bedb = new Buf();
+    const water = riverStrip(), bedb = riverStrip();
     for (const rv of r.rv) {
-      const m = rv.length / 2, on = new Uint8Array(m), he = r.rw / 2 + 1.0, hw = r.rw * 0.4, hb = r.rw / 2 + 1.0, w = new THREE.Color(1, 1, 1);
-      const N = k => { const a = Math.max(0, k - 1), b = Math.min(m - 1, k + 1), dx = rv[2 * b] - rv[2 * a], dz = rv[2 * b + 1] - rv[2 * a + 1], l = hh(dx, dz) || 1; return [-dz / l, dx / l]; };
+      const m = rv.length / 2, on = new Uint8Array(m), he = r.rw / 2 + 1, hw = r.rw * .4;
+      const bed = st.chans?.find(q => q.pts === rv)?.bedY;
       for (let k = 0; k + 1 < m; k++) {
         const ax = rv[2 * k], az = rv[2 * k + 1], bx = rv[2 * k + 2], bz = rv[2 * k + 3], l = hh(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l;
-        const ca = chanBed(st, rv, k), cb = chanBed(st, rv, k + 1);
+        const ca = bed?.[k] ?? 0, cb = bed?.[k+1] ?? 0;
         if (waterHangs(ax, az, ca) || waterHangs(bx, bz, cb)) continue;   // past the end of the trench the water would hang in the air
         // ... and so would its edges where the valley side falls away below the bed (the pool of the Oreto under Ponte Corleone ended as a slab in the air)
         if (waterHangs(ax + nx * he, az + nz * he, ca - 0.6) || waterHangs(ax - nx * he, az - nz * he, ca - 0.6) || waterHangs(bx + nx * he, bz + nz * he, cb - 0.6) || waterHangs(bx - nx * he, bz - nz * he, cb - 0.6)) continue;
@@ -1410,15 +1409,23 @@ function addRiver(st, g) {
       }
       // the water and its bed narrow to a point over the last two stretches of each run: the pool ended in a blunt rectangle on the valley floor
       const fac = k => { let f = 1; for (const d of [1, 2]) { if (!(k - d >= 0 && on[k - d])) f = Math.min(f, (d - 1) / 2); if (!(k + d - 1 < m - 1 && on[k + d - 1])) f = Math.min(f, (d - 1) / 2); } return f; };
-      for (let k = 0; k + 1 < m; k++) {
-        if (!on[k]) continue;
-        const ax = rv[2 * k], az = rv[2 * k + 1], bx = rv[2 * k + 2], bz = rv[2 * k + 3], [nax, naz] = N(k), [nbx, nbz] = N(k + 1), fa = fac(k), fb = fac(k + 1);
-        const ca = chanBed(st, rv, k), cb = chanBed(st, rv, k + 1);
-        quad(water, [ax + nax * hw * fa, ca + WATER_UP, az + naz * hw * fa], [bx + nbx * hw * fb, cb + WATER_UP, bz + nbz * hw * fb], [bx - nbx * hw * fb, cb + WATER_UP, bz - nbz * hw * fb], [ax - nax * hw * fa, ca + WATER_UP, az - naz * hw * fa], 0, 1, 0, w, [0, 0, 1, 0, 1, 1, 0, 1]);
-        quad(bedb, [ax + nax * hb * fa, ca + 0.04, az + naz * hb * fa], [bx + nbx * hb * fb, cb + 0.04, bz + nbz * hb * fb], [bx - nbx * hb * fb, cb + 0.04, bz - nbz * hb * fb], [ax - nax * hb * fa, ca + 0.04, az - naz * hb * fa], 0, 1, 0, w);
+      // Share each cross-section between consecutive visible spans.
+      // UVs follow distance along the stream, independent of sample spacing.
+      let distance = 0;
+      for (let k = 0; k < m; k++) {
+        const x = rv[2*k], z = rv[2*k+1];
+        if (k) distance += hh(x - rv[2*k-2], z - rv[2*k-1]);
+        if (!on[k-1] && !on[k]) continue;
+        const a = 2 * Math.max(0,k-1), b = 2 * Math.min(m-1,k+1);
+        const dx = rv[b] - rv[a], dz = rv[b+1] - rv[a+1], len = hh(dx,dz) || 1;
+        const scale = fac(k), nx = -dz / len, nz = dx / len, y = bed?.[k] ?? 0;
+        water.section(x,z,nx*hw*scale,nz*hw*scale,y+WATER_UP,distance/18,!on[k-1]);
+        bedb.section(x,z,nx*he*scale,nz*he*scale,y+.04,distance/9,!on[k-1]);
       }
     }
-    const mw = water.mesh(matWater), mb = bedb.mesh(matBed); mw.renderOrder = 2; mb.receiveShadow = true;
+    const mw = water.mesh(true), mb = bedb.mesh(false);
+    mw.renderOrder = 2;
+    mb.receiveShadow = true;
     g.add(mb, mw);
   }
 }
@@ -1542,10 +1549,6 @@ function buildTunnel(st, cut = st.cut) {
 
 const WATER_UP = 0.4;
 const waterHangs = (x, z, bedY) => !(rawGround(x, z) >= bedY + 0.15);   // the ground is not above the bed here: the river is not dug into anything
-function chanBed(st, rv, k) {
-  const c = (st.chans || []).find(q => q.pts === rv); return c ? c.bedY[k] : 0;
-}
-
 function disposeMeshes(st) {
   if (!st.meshes) return;
   st.meshes.parent && st.meshes.parent.remove(st.meshes);

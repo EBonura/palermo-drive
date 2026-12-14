@@ -211,3 +211,20 @@ WebKit on the development Mac, 22 s per route at 13:00, camera 0, one pass per b
 The packaged city uses the existing worker pool to convert the LPC sprite sheet into RGB5_A1. Four cold Chromium loads confirmed 14 main-thread pixel reads in each forced fallback and zero on both worker runs. The worker results arrived at 1.50–1.54 s on the page clock, before the loading screen disappeared at 4.57–4.58 s. Isolated completion can take longer due to worker startup. The benefit is freeing the main thread. No additional download or resident texture.
 
 Run `tools/release/withbrowser.sh node tools/bench/sprite-sheets.mjs <build>` to compare all 6,978,510 packed pixels against the PNG on page, worker and failed-transfer paths, including a synthetic restoration event. Run `node tools/tests/pool-transfer.mjs` for immediate and queued rejection with one worker.
+
+### Oreto crossings and tributaries
+
+[Oreto photographs](https://panormus.es/Palermo/Zona-sur/Ponte-del-Ammiraglio.html) and [channel and bridge](https://palermo.gds.it/articoli/cronaca/2024/01/04/palermo-monopattino-lanciato-nel-fiume-oreto-0610859e-ff91-4ced-b0cf-3cf1ba703c60/). Cross sections share indexed vertices, longitudinal UVs follow distance and the two 128 × 64 maps add about 87 KB including mips once. Both surfaces still use one draw each. In the all-spans fixture, 28 crossings retained their 5,948 triangles and used 175,068 bytes of geometry instead of 785,136. Compare original triangle positions on both continuous and interrupted ground with the command below. Via Oreto no longer has a palm in the channel at (785, 1483). Both tree levels exclude channel centres.
+
+```sh
+git show 98d8490e:src/roads/bridges.js >/tmp/bridges-original.js
+node tools/tests/river-strip.mjs /tmp/bridges-original.js
+```
+
+### Driving and flight checks
+
+`node tools/perf/gpucost.mjs drive --root <build> --spots foroFlight --cam 0 --time 13 --secs 26 --limit 100`
+
+Benchmark-only wing preview and regular controls. The test rejects a route missing either location by over 15 m, with less than 85% of samples above 5 m or less than 50% above 5 m and 33 m/s simultaneously. The first valid extended run in WebKit on the Mac drove 1,010 m with 97.7% airborne, 82.1% fast, passing within 1.09 and 3.45 m of the two reports. Average 59.88 FPS, RAF p99 23 ms, peak 58 ms, eight intervals above 25 ms.
+
+The earlier local e646c98b6d integration build averaged 60 FPS by day on Maqueda, Foro Italico and Via Tindari. At 22:00 it averaged 59.82, 59.73 and 56.21 respectively. Via Tindari had a 1,350 ms gap, 14 ms maximum recorded CPU and no refresh skips. A traced 22 s follow-up peaked at 43 ms. Four 12 s repeats with separate animation tick and error counters all reached 60 FPS, every tick rendered, zero script errors, maximum 27 ms. The long gap remains unexplained. Investigate any recurrence before claiming consistent frame pacing.

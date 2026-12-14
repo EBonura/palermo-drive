@@ -7,6 +7,7 @@ import { WOOD_STEP, WOOD_SPECIES, woodRate, woodX, woodZ, woodDensity, woodScale
 import { portraits } from './tree-portraits.js';
 import { hash01, speciesFor } from './species.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
+import { channelClearance } from './channel-clearance.js';
 import { treeCleared } from './tree-clear.js';
 import { assetUrl } from '../core/asset-url.js';
 import * as THREE from 'three';
@@ -107,6 +108,7 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
   // when it is a street row, else left out. The trunk of a tree is taken as 0.5 m, the crown may lean over.
   const nbAsph = []; if (tileData) for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) if (di || dj) { const o = tileData(t.i + di, t.j + dj); if (o && o.streets && o.streets.asphalt) nbAsph.push(o.streets.asphalt); }
   const cw = carriageway(d.streets && d.streets.asphalt, nbAsph, [x0, z0, x1, z1]), TR = 0.5 + TRUNK_CLEAR, tag = [];
+  const inChannel = channelClearance(d);
   const add = (x, z, r, h, sp, src = 'mapped', row = false) => {
     if (!inT(x, z)) return;
     const tr = TR + Math.min(1.5, 0.3 * r);   // (the bigger the crown, the further its centre stays from the asphalt: a 5 m tree right at the kerb is a tree in the road from above)
@@ -116,7 +118,7 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
       let k = 0; while (k < 8 && cw.near(x, z, tr)) { x += ax * 0.6; z += az * 0.6; k++; }
       if (k >= 8 || !inT(x, z)) return;
     }
-    if (inBld(x, z) || treeCleared(x, z)) return;
+    if (inBld(x, z) || treeCleared(x, z) || inChannel?.(x,z)) return;
     if (isPalm(sp) && onPellegrino(x,z)) { sp = 'stone'; r = 4.5; h = 11; }
     out.push(x, z, r, h, sp); tag.push(src);
   };

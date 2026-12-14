@@ -104,7 +104,7 @@ async function drivePage(route, seconds, settle, install, measure, reveal) {
       while (!window.game || document.querySelector('#loading:not(.gone)')) await wait(250);
       await wait(settle);
       install();
-      if (route.line) window.__drv.start(route.line, route.v);
+      if (route.line) window.__drv.start(route.line, route.v, route.altitude);
       timing = await measure(seconds, new URLSearchParams(location.search).has('sections'));
     }
     const rec = window.__pdRec?.analyse();
@@ -155,6 +155,9 @@ try {
     if (MODE === 'drive') {
       const result = (await page(port, spot, [])).find(o => o.timing);
       if (!result) throw Error('No WebKit timing for ' + spot);
+      const flight = result.drive?.flight;
+      if (SCENES[spot].altitude && (!flight || flight.airborne < .85 || flight.fast < .5 || flight.markers.some(m=>m.miss>15)))
+        throw Error('Flight route missed its targets '+JSON.stringify(result.drive));
       results[spot] = result;
       const { worst, busy, late, buffers, updates, transfers, textures, ticks, ...summary } = result.timing;
       console.log(JSON.stringify({ ...summary, size: result.size, drive: result.drive }));
