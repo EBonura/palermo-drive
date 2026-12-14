@@ -3,11 +3,17 @@
 // the ficus (buttressed trunk, the big dark trees of the squares), the holm oak, a generic broadleaf, the orange, the jacaranda, the oleander shrub, and the fan and date palms.
 // A crown is a few solid faceted lobes (Mini.lobe: a jittered icosahedron of 20 or 80 faces, flattened underneath, light on top and dark under and inside, lit as one crown) that sit on the tips of real branches, with a fringe of small
 // open leaf sprays (Mini.sprig, 5 triangles) to break the outline; the pines of the woods use the same lobes in the cheap `*_lo` shapes. The palms are ribbons of quads with notched edges and fans of blades, not combs of leaflets.
-// Sprays and fronds are open sheets, so these geometries need a two-sided material (the props `dbl` material, `treeMat` in src/city/world.js). Vertex coloured in linear colours with their own normals, no uvs, no alpha test;
-// built once, 55 to 500 triangles a tree (the woods of the tiles use the `*_lo` shapes, 80 to 95).
+// Sprays and fronds need two-sided materials. Atlas UVs carry both bark
+// and foliage. Only models with cutout cards require alpha testing.
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
+// U/V bounds in the original card, with padding for minification and
+// edge filtering. The V origin is at the bottom of the canvas. Shrink the
+// quad and UVs together so the projected leaf size and position stay fixed.
+const CROP = [
+  [.13,0,.95,.81], [.13,0,.96,.81], [0,0,1,.96], [.025,0,.97,.88]
+];
 const SOLID = [0.875, 0.25];
 // leaf card size and density per level (full, lo, lo2): fewer, bigger cards where the leaf atlas does the work, the count falls with the square of the size (bigger and fewer cover the same)
 const CARD_SZ = [1.7, 1.9, 2.8], CARD_DENS = [0.95, 0.3, 0.1], CLUMP2 = 2.2, CLUMP1 = 1.4;
@@ -40,16 +46,21 @@ function ico(detail) {
 
 class Mini {
   constructor() { this.p = []; this.c = []; this.n = []; this.uv = []; this.tips = []; }   // tips: the ends of the branches (boughs), which a card crown always covers with leaves
-  // every vertex has a uv into the leaf atlas (src/props/tree-detail.js leafAtlas); the solid parts (bark, lobes, fronds) all point at its opaque white cell, so they look as they did
-  vert(v, col, k, nn, uv = SOLID) { this.p.push(v[0], v[1], v[2]); const kk = (v[3] === undefined ? 1 : v[3]) * k; this.c.push(col.r * kk, col.g * kk, col.b * kk); this.n.push(nn[0], nn[1], nn[2]); if (uv !== SOLID) this.usesAtlas = true; this.uv.push(uv[0], uv[1]); }
+  // every vertex has a uv into the leaf atlas (src/props/tree-detail.js leafAtlas); only leaf cards need an alpha-tested material. Tube vertices store opaque bark coordinates in slot 4.
+  vert(v, col, k, nn, uv = SOLID) { this.p.push(v[0], v[1], v[2]); const kk = (v[3] === undefined ? 1 : v[3]) * k; this.c.push(col.r * kk, col.g * kk, col.b * kk); this.n.push(nn[0], nn[1], nn[2]); if (uv !== SOLID) this.usesAtlas = true; const tex = v[4] || uv; this.uv.push(tex[0], tex[1]); }
   // A leaf card: a square of the leaf atlas (cell: 0 broad lobed leaves, 1 small oval leaves, 2 needle tufts, 3 big glossy ficus leaves) centred on c, turned to face about `face` and spun at random, size metres across.
   // All four corners take the lighting normal nn (the crown's own outward normal, not the card's): the crown is lit as one soft mass, like a cloud, while the cut-out leaves give it a ragged, see-through outline.
   card(c, face, size, cell, col, k, nn, seed) {
     const r = rnd(seed), f = norm(face), t0 = Math.abs(f[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], u0 = norm(cross(t0, f)), v0 = cross(f, u0), a = r() * TAU, ca = Math.cos(a), sa = Math.sin(a);
     const u = add(mul(u0, ca * size * 0.5), mul(v0, sa * size * 0.5)), v = add(mul(u0, -sa * size * 0.5), mul(v0, ca * size * 0.5));
-    const P = [sub(sub(c, u), v), sub(add(c, u), v), add(add(c, u), v), add(sub(c, u), v)], cu = (cell % 4) * 0.25, cv = 1 - (Math.floor(cell / 4) + 1) * 0.5, e = 0.003;
-    const T = [[cu + e, cv + e], [cu + 0.25 - e, cv + e], [cu + 0.25 - e, cv + 0.5 - e], [cu + e, cv + 0.5 - e]], K = [k * 0.86, k * 0.95, k * 1.08, k];   // a little darker at one edge: the leaves overlap
-    for (const i of [0, 1, 2, 0, 2, 3]) { const q = P[i]; this.vert([q[0], q[1], q[2]], col, K[i], nn, T[i]); }
+    const [left,bottom,right,top] = CROP[cell];
+    const e = .003;
+    for (const i of [0,1,2,0,2,3]) {
+      const x = (i===1 || i===2) ? right : left, y = i>1 ? top : bottom;
+      const q = add(add(c,mul(u,x*2-1)),mul(v,y*2-1));
+      const uv = [cell*.25 + e + x*(.25-2*e), .5 + e + y*(.5-2*e)];
+      this.vert(q,col,k*(.86+.09*x+.14*y-.01*Math.min(x,y)),nn,uv);
+    }
     return this;
   }
   // a triangle with its own colour; the lighting normal is the face normal turned `w` of the way to `hint` (a crown-wide normal); the winding is made to face the way the normal does
@@ -72,11 +83,24 @@ class Mini {
       for (let k = 0; k < seg; k++) { const th = (o.rot ?? 0.3) + TAU * k / seg, f = 1 + (o.flute ? o.flute * (k & 1 ? 1 : -1) : 0), rr = radii[i] * f; ring.push([path[i][0] + (U[0] * Math.cos(th) + V[0] * Math.sin(th)) * rr, path[i][1] + (U[1] * Math.cos(th) + V[1] * Math.sin(th)) * rr, path[i][2] + (U[2] * Math.cos(th) + V[2] * Math.sin(th)) * rr, kv]); }
       rings.push(ring);
     }
+    // Cylindrical bark mapping stays on the branch as it bends. Duplicate
+    // only the UV seam. Thin twigs keep their solid colour.
+    const bark = radii[0] >= .11;
+    if (bark) {
+      const start = o.palm === 'date' ? .5 : o.palm === 'fan' ? .625 : .25;
+      const width = o.palm ? .125 : .25;
+      for (let i=0; i<rings.length; i++) {
+        const ring = rings[i], v = .018+.464*i/(rings.length-1);
+        ring.push(ring[0].slice());
+        for (let j=0; j<=seg; j++) ring[j][4] = [start+.008+(width-.016)*j/seg,v];
+      }
+    }
     for (let i = 0; i < path.length - 1; i++) for (let k = 0; k < seg; k++) {
-      const j = (k + 1) % seg, a = rings[i][k], b = rings[i][j], c = rings[i + 1][j], d = rings[i + 1][k], mid = mul(add(add(a, b), add(c, d)), 0.25), ax = lerp(path[i], path[i + 1], 0.5), out = norm(sub(mid, ax));
+      const j = bark ? k+1 : (k+1)%seg, a = rings[i][k], b = rings[i][j], c = rings[i + 1][j], d = rings[i + 1][k], mid = mul(add(add(a, b), add(c, d)), 0.25), ax = lerp(path[i], path[i + 1], 0.5), out = norm(sub(mid, ax));
       const cc = o.col2 && r() < (o.mot ?? 0.3) ? o.col2 : col, jit = 1 + (r() - 0.5) * (o.jit ?? 0.2);
       this.tri(a, b, c, cc, jit, out, 0.9).tri(a, c, d, cc, jit, out, 0.9);
     }
+    if (o.cap && bark) for (const v of rings[rings.length-1]) v.length = 4;
     if (o.cap) { const e = rings[rings.length - 1], c0 = path[path.length - 1]; for (let k = 0; k < seg; k++) this.tri(c0, e[k], e[(k + 1) % seg], col, 0.9, [0, 1, 0], 0.8); }
     return this;
   }
@@ -270,10 +294,10 @@ function crown(m, L, o) {
 // Washingtonia / Trachycarpus (palm_fan_*): a slender, slightly leaning trunk in rings of leaf scars with a shaggy dead skirt, and a head of palmate fronds at every angle: each a stalk with a fan of narrow, hanging
 // leaflet blades that part towards the tips (young fronds stand up, old ones arch over and hang), so the outline is spiky and the sky shows between the blades.
 function fanPalm(H, n, seed, o = {}) {
-  const m = new Mini(), r = rnd(seed * 3.3), trunk = C(o.trunk ?? '#8a7c66'), trunk2 = C('#6a5d4a'), dead = C('#85774a'), dead2 = C('#6d6038'), greens = ['#4a7a2b', '#5a8a30', '#42702a', '#66953a'].map(C);
+  const m = new Mini(), r = rnd(seed * 3.3), trunk = C(o.trunk ?? '#8a7c66'), trunk2 = C('#80745e'), dead = C('#85774a'), dead2 = C('#6d6038'), greens = ['#4a7a2b', '#5a8a30', '#42702a', '#66953a'].map(C);
   const lean = [(r() - 0.5) * 0.12 * H, (r() - 0.5) * 0.12 * H], pts = [], rad = [], rings = Math.max(6, Math.round(H / 0.5));
   for (let i = 0; i <= rings; i++) { const t = i / rings; pts.push([lean[0] * t * t + (i ? (r() - 0.5) * 0.05 : 0), H * t, lean[1] * t * t]); rad.push(0.3 - 0.1 * t + (i & 1 ? 0.025 : 0) + (i === 0 ? 0.08 : 0)); }
-  m.tube(pts, rad, 6, trunk, { col2: trunk2, mot: 0.35, band: 0.1, seed, rot: 0.2, dark: 0.8, jit: 0.25 });
+  m.tube(pts, rad, 6, trunk, { palm: 'fan', col2: trunk2, mot: 0.35, band: 0.1, seed, rot: 0.2, dark: 0.8, jit: 0.25 });
   const top = pts[rings];
   for (let i = 0; i < (LO === 2 ? 0 : LO ? 6 : 12); i++) {   // the skirt: the dead fronds hanging down the trunk under the head, a shaggy sleeve
     const a = i * TAU / (LO ? 6 : 12) + r() * 0.4, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, L = 1.6 + 1.3 * r(), cl = i & 1 ? dead : dead2;
@@ -301,10 +325,10 @@ function fanPalm(H, n, seed, o = {}) {
 // pattern of diamond leaf scars with a swelling under the crown, and a big dense dome of long feather fronds. Each frond is a curved rachis (a thin ribbon) with pairs of narrow leaflets in a V, the young fronds
 // standing up round the heart, the old ones arching over and the lowest hanging; the dead ones at the bottom are brown. n: how many fronds in the tiers (19 and 20 of the old model became about 38 and 40).
 function datePalm(H, n, seed) {
-  const m = new Mini(), r = rnd(seed * 2.9), trunk = C('#a08a62'), trunk2 = C('#6f5d41'), dead = C('#8b7a4a');
+  const m = new Mini(), r = rnd(seed * 2.9), trunk = C('#a08a62'), trunk2 = C('#938063'), dead = C('#8b7a4a');
   const lx = (r() - 0.5) * 0.08 * H, lz = (r() - 0.5) * 0.08 * H, rings = Math.max(8, Math.round(H / 0.42)), pts = [], rad = [];
   for (let i = 0; i <= rings; i++) { const t = i / rings; pts.push([lx * t * t, H * t, lz * t * t]); rad.push(0.52 + 0.1 * Math.sin(Math.PI * Math.min(1, t * 6)) * (1 - t) + 0.12 * t * t * t - 0.05 * t + (i & 1 ? 0.035 : 0)); }   // flared at the foot, scar rings (alternate rings a little fatter), a swelling under the crown
-  m.tube(pts, rad, 7, trunk, { col2: trunk2, mot: 0.3, seed, band: 0.12, dark: 0.8, jit: 0.2, rot: 0.2 });
+  m.tube(pts, rad, 7, trunk, { palm: 'date', col2: trunk2, mot: 0.3, seed, band: 0.04, dark: 0.8, jit: 0.09, rot: 0.2 });
   const top = [pts[rings][0], H + 0.15, pts[rings][2]];
   m.tube([[top[0], H - 0.2, top[2]], [top[0], H + 0.45, top[2]]], [0.6, 0.38], 7, C('#6c5a3a'), { seed, cap: true, dark: 0.9 });
   const greens = ['#3f6c2a', '#4a7830', '#55843a', '#3a6527', '#628f3e'].map(C), Lbase = Math.max(3.6, Math.min(5.0, 0.6 * H + 0.5));

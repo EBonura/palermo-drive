@@ -1,0 +1,80 @@
+// Run from the project root with tools/release/withbrowser.sh node tools/perf/visual-inventory.mjs > inventory.json
+// Read the actual registries after the procedural model builders have run.
+// No world tiles or external assets are fetched during this census.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const require = createRequire(new URL('../build/package.json',import.meta.url));
+const { buildSync } = require('esbuild');
+const puppeteer = require('puppeteer-core');
+const files = root => readdirSync(root,{recursive:true,withFileTypes:true})
+  .filter(f=>f.isFile()).map(f=>path.join(f.parentPath,f.name)).sort();
+const images = files('assets').filter(f=>/\.(png|jpe?g|webp|avif|ktx2|svg|gif)$/i.test(f));
+const painters = files('src').filter(f=>f.endsWith('.js') &&
+  /createElement\(['"]canvas|new (?:THREE\.)?(?:CanvasTexture|DataTexture|DataArrayTexture|TextureLoader|OffscreenCanvas)\(/.test(readFileSync(f,'utf8')));
+const { outputFiles } = buildSync({
+  stdin:{contents:`
+    export { PROP_MODELS } from './src/props/props.js';
+    export { LAYERS } from './src/buildings/atlas-layers.js';
+    export { leafAtlas } from './src/props/tree-detail.js';
+  `,resolveDir:process.cwd()},
+  define:{'import.meta.url':'"http://localhost/src/core/asset-url.js"'},
+  nodePaths:[path.resolve('tools/build/node_modules')],bundle:true,format:'iife',globalName:'census',write:false
+});
+const browser = await puppeteer.launch({executablePath:process.env.PD_CHROME,headless:true,args:['--mute-audio']});
+try {
+  const p = await browser.newPage();
+  await p.setRequestInterception(true);
+  p.on('request',r=>r.respond({status:200,contentType:'text/html',body:'<html></html>'}));
+  await p.goto('http://localhost/');
+  await p.evaluate(()=>{
+    window.PALERMO_DATA={bounds:[-1000,-1000,1000,1000],heights:{}};
+    window.PALERMO_PROPS={};
+  });
+  await p.addScriptTag({content:outputFiles[0].text});
+  const data = await p.evaluate(()=>{
+    const props = {}, layers = census.LAYERS.map(l=>l.name);
+    const atlas = census.leafAtlas().image;
+    const {width,height} = atlas;
+    const rgba = atlas.getContext('2d').getImageData(0,0,width,height).data;
+    const cards = {};
+    for (const [id,m] of Object.entries(census.PROP_MODELS)) {
+      const model = props[id] = {material:m.mat, furniture:!!m.finish, triangles:[]};
+      for (const g of [m.geo,m.lo,m.lo2]) {
+        if (!g) continue;
+        const pos = g.attributes.position;
+        model.triangles.push((g.index || pos).count/3);
+        if (m.mat !== 'tree') continue;
+        const uv = g.attributes.uv;
+        let alphaTest = false;
+        for (let i=0;i<uv.count;i++) {
+          const u=uv.getX(i),v=uv.getY(i);
+          if (!(u>=0 && u<=1 && v>=0 && v<=1 && Number.isFinite(pos.getX(i)+pos.getY(i)+pos.getZ(i)))) throw Error('Invalid tree vertex '+id);
+          if (v<.5 && u>.25) continue;
+          alphaTest = true;
+          const cell = Math.floor(u*4)+4*Math.floor((1-v)*2);
+          const bounds = cards[cell] ||= [256,256,0,0];
+          const x = (u*width)%256, y = ((1-v)*height)%256;
+          bounds[0]=Math.min(bounds[0],x); bounds[1]=Math.min(bounds[1],y);
+          bounds[2]=Math.max(bounds[2],x); bounds[3]=Math.max(bounds[3],y);
+        }
+        if (alphaTest === g.userData.solidTree) throw Error('Tree material mismatch '+id);
+      }
+    }
+    // For square leaf cards, verify every nontransparent texel sits inside
+    // the cropped UV rectangle. The feather palm is a curved strip instead.
+    for(const [key,[l,t,r,b]] of Object.entries(cards)) {
+      const cell = Number(key);
+      if(cell===4) continue;
+      for(let y=0;y<256;y++) for(let x=0;x<256;x++) {
+        if (x>=l && x+1<=r && y>=t && y+1<=b) continue;
+        if (rgba[(y*width+cell*256+x)*4+3]) throw Error('Leaf clipped at '+[cell,x,y]);
+      }
+    }
+    return {props,layers,cards};
+  });
+  assert.equal(new Set(data.layers).size,data.layers.length);
+  console.log(JSON.stringify({...data,images,painters},null,2));
+} finally { await browser.close(); }
