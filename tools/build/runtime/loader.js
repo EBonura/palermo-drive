@@ -22,15 +22,47 @@ export async function loadBlobs(base, blobs, opts = {}) {
 function installTileShim() {
   const orig = window.fetch.bind(window);
   const RE = /(^|\/)(world\/(?:manifest|tiles\/[^/?#]+))\.json(\?[^#]*)?(#.*)?$/;
+  // Up to five requests can finish together on a fast road. Charge all
+  // their decoding to one frame, including work before the first yield.
+  const budget = { until: 0 };
+  let nextFrame;
+  function startSlice() {
+    budget.until = performance.now() + 1.5;
+    nextFrame = new Promise(resolve => {
+      const resume = () => {
+        clearTimeout(timer);
+        cancelAnimationFrame(frame);
+        nextFrame = null;
+        resolve();
+      };
+      const frame = requestAnimationFrame(resume);
+      const timer = setTimeout(resume, 100); // background tabs can stop rAF
+    });
+  }
+  async function readTile(bytes) {
+    if (!window.__pdHurry || window.__pdHurry()) return decode(bytes);
+    const it = decodeSteps(bytes, 1.5, budget);
+    for (;;) {
+      if (window.__pdHurry()) {
+        // A teleport or loading screen began while this tile was paused.
+        let s;
+        do { s = it.next(); } while (!s.done);
+        return s.value;
+      }
+      if (!nextFrame) startSlice();
+      if (performance.now() < budget.until) {
+        const s = it.next();
+        if (s.done) return s.value;
+      }
+      await nextFrame;
+    }
+  }
   window.fetch = function (input, init) {
     const url = typeof input === 'string' ? input : input && input.url ? input.url : String(input);
     if (!RE.test(url)) return orig(input, init);
     return orig(url.replace(/\.json(\?[^#]*)?(#.*)?$/, '.bin'), init).then(async r => {
       if (!r.ok) return r;
-      const it = decodeSteps(new Uint8Array(await r.arrayBuffer()), 1.5);
-      let obj;
-      // a piece per frame while the game is running; all at once while a loading screen or a transition covers it (world.hurry)
-      for (;;) { const s = it.next(); if (s.done) { obj = s.value; break; } if (window.__pdHurry && !window.__pdHurry()) await new Promise(res => { requestAnimationFrame(res); setTimeout(res, 100); }); }
+      const obj = await readTile(new Uint8Array(await r.arrayBuffer()));
       return { ok: true, status: 200, statusText: 'OK', url: r.url, headers: r.headers, redirected: false, type: r.type,
         json: () => Promise.resolve(obj), text: () => Promise.resolve(JSON.stringify(obj)), clone() { return this; } };
     });
