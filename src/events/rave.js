@@ -2,10 +2,11 @@
 // through the pines, a stage with two speaker stacks and a DJ booth on the far side of it, six coloured searchlight beams and two flashing floor discs that follow the beat, a ring
 // of lamps, a crowd of dancing people that scatters from the lapa, and a thumping house loop made with the Web Audio oscillators (a kick, a clap, an off-beat hat and a bass line:
 // nothing recorded, nothing copyrighted). The slab and the track are there day and night; the rest exists at night (src/events/event-rave.js adds the delivery of the speakers: once they
-// are in, the stage is "powered": louder, brighter, more people). Built when the lapa is near, thrown away when it is far; the beams are four to six additive meshes and the
+// are in, the stage is "powered": louder, brighter, more people). Built when the lapa is near, thrown away when it is far; the beams use one instanced draw and the
 // crowd is the pedestrians' own scripted slots, so a night at the rave costs a few draws and a dozen scripted people. Only the stage is solid.
 // createRave(env) -> { update(dt), setPowered(on), site: { x, z } (the middle of the floor), stage: { x, z }, live(), powered() }
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRadio } from '../audio/radio.js';
 import { CURB } from '../roads/streets.js';
 import { FLOOR, FLOOR_R, TRACK } from './rave-ground.js';
@@ -79,12 +80,88 @@ export function createRave(env) {
 
   // ------------------------------------------------------------------ the scene
   const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
-  const dropGroup = g => { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); };
+  const dropGroup = g => {
+    const seen = new Set();
+    const drop = r => { if (r && !seen.has(r)) { seen.add(r); r.dispose(); } };
+    scene.remove(g);
+    g.traverse(o => {
+      if (o.isInstancedMesh) drop(o);
+      drop(o.geometry); drop(o.material?.map); drop(o.material);
+    });
+  };
+  const texture = (size, paint) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = size;
+    paint(cv.getContext('2d'), size);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  // Gravel and pine litter, studied at the Bosco Vecchio. The party is fictional.
+  // https://www.grotteaddaura.altervista.org/immagini/mappa/b_bosco-vecchio.jpg
+  function gravel(g, size) {
+    let n = 1523;
+    const r = () => (n = n * 16807 % 2147483647) / 2147483647;
+    g.fillStyle = '#eedfc5'; g.fillRect(0, 0, size, size);
+    const colours = ['#51412968', '#947a5180', '#fff6d8ba', '#7b6e4650'];
+    for (let i = 0; i < 750; i++) {
+      g.fillStyle = colours[i % 4]; g.fillRect(r() * size, r() * size, .6 + r() * 2.4, .6 + r() * 1.4);
+    }
+    g.strokeStyle = '#6e512574'; g.lineWidth = .7; g.beginPath();
+    for (let i = 0; i < 95; i++) {
+      const x = r() * size, y = r() * size;
+      g.moveTo(x, y); g.lineTo(x + 6 * Math.cos(i), y + 6 * Math.sin(i));
+    }
+    g.stroke();
+  }
+  // Stage lighting reference from Palermo's Unlocked festival:
+  // https://www.ticketsms.it/it/location/Velodromo-Paolo-Borsellino
+  function rig(g) {
+    const fill = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    fill(0, 0, 128, 128, '#13161d');
+    // Stage apron and equipment panels.
+    for (let x = 2; x < 64; x += 15) {
+      fill(x, 2, 14, 28, '#363743'); fill(x + 1, 4, 12, 24, '#1c1d27');
+      fill(x + 3, 5, 8, 1, '#545260'); fill(x + 3, 25, 8, 1, '#63264d');
+    }
+    // Streamlined LED wall, modulated by the same six beat colours.
+    for (let i = 0; i < 30; i++) {
+      const h = 2 + Math.abs(10 * Math.sin(i * .38) * Math.cos(i * .15));
+      fill(66 + i * 2, 16 - h, 1.6, 2 * h, '#fff7fb');
+    }
+    for (let y = 3; y < 31; y += 3) fill(66, y, 60, 1, '#16151a80');
+    // Truss and mixing desk.
+    for (let y = 33; y < 64; y += 3) {
+      fill(0, y, 64, 1, '#dbd1c3'); fill(0, y + 1, 64, 1, '#534450');
+    }
+    for (let x = 68; x < 125; x += 6) {
+      fill(x, 34, 2, 28, '#393d4a');
+      fill(x, 38 + x % 9, 3, 3, '#c33a88'); fill(x, 52, 3, 3, '#28adba');
+    }
+    // Speaker cone and cabinet.
+    for (const [r, c] of [[30, '#101015'], [27, '#6a6b72'], [25, '#15151b'], [22, '#4c4854'], [19, '#282531'], [10, '#121219'], [8, '#55525d']]) {
+      g.fillStyle = c; g.beginPath(); g.arc(32, 96, r, 0, TAU); g.fill();
+    }
+    for (let y = 69; y < 125; y += 3) fill(68, y, 56, 1, '#383944');
+    for (const x of [68, 122]) fill(x, 68, 2, 56, '#686575');
+    fill(71, 94, 50, 4, '#0c0b11');
+    fill(90, 95, 12, 2, '#da9f55');
+  }
+  function region(geo, x, y, w = 64, h = 32) {
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + 2 + uv.getX(i) * (w - 4)) / 128, 1 - (y + h - 2 - uv.getY(i) * (h - 4)) / 128);
+    return geo;
+  }
   // the slab of the dance floor (its top a hair over the grass layer; the ground is level inside it, src/events/rave-ground.js) and the gravel track to the road: day and night
   function buildFloor() {
     const g = new THREE.Group(); g.name = 'RaveFloor'; const top = FLOOR.y + LIFT;
-    const slab = new THREE.Mesh(new THREE.CylinderGeometry(FLOOR_R, FLOOR_R + 0.25, 0.7, 48, 1), mat(0xb4a27c, { flatShading: true })); slab.position.set(site.x, top - 0.35, site.z); slab.receiveShadow = true; g.add(slab);
-    const cap = new THREE.Mesh(new THREE.CircleGeometry(FLOOR_R, 48), mat(0xa8946c, { polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); cap.rotation.x = -Math.PI / 2; cap.position.set(site.x, top + 0.01, site.z); cap.receiveShadow = true; g.add(cap);
+    const map = texture(96, gravel); map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    // No buried bottom disc or duplicate top cap. Repeat in metres so the
+    // aggregate stays the same size from the track onto the circular slab.
+    const slab = new THREE.CylinderGeometry(FLOOR_R, FLOOR_R + .25, .71, 48, 1, true).translate(site.x, top - .345, site.z);
+    const cap = new THREE.CircleGeometry(FLOOR_R, 48).rotateX(-Math.PI / 2).translate(site.x, top + .01, site.z);
+    for (const geo of [slab, cap]) {
+      const { position, uv } = geo.attributes;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, position.getX(i) / 4, position.getZ(i) / 4);
+    }
     // the track: a strip draped on the ground every 2 m, running a little under the rim of the slab
     const n = Math.ceil((TRACK.len + 0.5) / 2), P = [], I = [], hw = TRACK.w / 2, ox = -TRACK.uz * hw, oz = TRACK.ux * hw;
     for (let i = 0; i <= n; i++) {
@@ -93,7 +170,11 @@ export function createRave(env) {
       if (i) { const b = (i - 1) * 2; I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I); geo.computeVertexNormals();
-    const trk = new THREE.Mesh(geo, mat(0x9c8a68, { polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, side: THREE.DoubleSide })); trk.receiveShadow = true; g.add(trk);
+    const uv = [];
+    for (let i = 0; i < P.length; i += 3) uv.push(P[i] / 4, P[i + 2] / 4);
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const trk = new THREE.Mesh(mergeGeometries([slab, cap, geo]), mat(0xbba67e, { map, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+    trk.receiveShadow = true; g.add(trk);
     g.userData.sig = trackSig();
     scene.add(g);
     return g;
@@ -104,27 +185,56 @@ export function createRave(env) {
     const g = new THREE.Group(); g.name = 'Rave'; g.position.set(site.x, 0, site.z); g.rotation.y = Math.atan2(-uz, ux);
     // stage on the side away from the road: floor, back wall, a truss over it, two speaker stacks, the DJ booth with a laser-bright screen
     const st = new THREE.Group(); st.position.set(10, top, 0); st.rotation.y = -Math.PI / 2; g.add(st);   // +z of the group looks along -x, to the crowd and the road beyond it
-    const box = (w, h, d, x, y, z, c, o) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, o)); m.position.set(x, y, z); m.castShadow = true; st.add(m); return m; };
-    box(9, 0.9, 4.4, 0, 0.45, 0, 0x26262c); box(9, 5, 0.4, 0, 3.4, -2, 0x16161a);
-    for (const sg of [-1, 1]) { box(0.3, 6, 0.3, sg * 4.5, 3, 2, 0x303036); }
-    box(9.3, 0.3, 0.3, 0, 6, 2, 0x303036); box(9.3, 0.3, 0.3, 0, 6, -1.8, 0x303036);
-    const screen = box(5, 2.6, 0.12, 0, 3.4, -1.75, 0xffffff, { emissive: new THREE.Color(0xff2fa0), emissiveIntensity: 1.2 });
-    const cones = [];
+    const map = texture(128, rig), parts = [];
+    const box = (w, h, d, x, y, z, u = 0, v = 0, size = 32) => parts.push(region(new THREE.BoxGeometry(w, h, d), u, v, 64, size).translate(x, y, z));
+    box(9, .9, 4.4, 0, .45, 0); box(9, 5, .4, 0, 3.4, -2);
+    for (const sg of [-1, 1]) box(.3, 6, .3, sg * 4.5, 3, 2, 0, 32);
+    for (const z of [2, -1.8]) box(9.3, .3, .3, 0, 6, z, 0, 32);
+    const screen = new THREE.Mesh(region(new THREE.BoxGeometry(5, 2.6, .12), 64, 0),
+      mat(0xffffff, { map, emissiveMap: map, emissive: 0xff2fa0, emissiveIntensity: 1.2 }));
+    screen.position.set(0, 3.4, -1.75); st.add(screen);
+    const driver = region(new THREE.CircleGeometry(.5, 14), 0, 64, 64, 64);
+    const membrane = mat(0xffffff, { map, emissiveMap: map, emissive: 0x655777 });
+    const cones = new THREE.InstancedMesh(driver, membrane, 4);
+    const coneMatrix = new THREE.Matrix4();
+    let index = 0;
     for (const sg of [-1, 1]) {
-      box(1.5, 3.2, 1.4, sg * 3.6, 2.5, 0.2, 0x0c0c0e);
-      for (const y of [1.6, 3.4]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.14, 14), mat(0x2c2c34, { emissive: new THREE.Color(0x111118) })); c.rotation.x = Math.PI / 2; c.position.set(sg * 3.6, y, 0.95); st.add(c); cones.push(c); }
+      box(1.5, 3.2, 1.4, sg * 3.6, 2.5, .2, 64, 64, 64);
+      for (const y of [1.6, 3.4]) {
+        cones.setMatrixAt(index++, coneMatrix.makeTranslation(sg * 3.6, y, .94));
+      }
     }
-    box(2.2, 1.0, 0.9, 0, 1.4, 0.4, 0x1a1a20); box(1.6, 0.06, 0.5, 0, 1.93, 0.35, 0x909098);
+    st.add(cones);
+    box(2.2, 1, .9, 0, 1.4, .4, 64, 32); box(1.6, .06, .5, 0, 1.93, .35, 64, 32);
+    const frame = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { map, emissiveMap: map, emissive: 0x775e86 }));
+    frame.castShadow = true; st.add(frame);
     // lights: six beams from the truss, two floor discs; additive, no depth write
-    const beams = [], bm = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
-    const bgeo = new THREE.ConeGeometry(1.7, 26, 14, 1, true).translate(0, -13, 0);
-    for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(bgeo, bm(COLS[i])); b.position.set((i - 2.5) * 1.7, 6, 1.6); b.userData.i = i; st.add(b); beams.push(b); }
-    const discs = [];
-    for (let i = 0; i < 2; i++) { const d = new THREE.Mesh(new THREE.CircleGeometry(6.5, 28), new THREE.MeshBasicMaterial({ color: COLS[i * 2], transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); d.rotation.x = -Math.PI / 2; d.position.set(-1.5 - i * 2, top + 0.06, i ? -3 : 3); g.add(d); discs.push(d); }
+    // The beams meet the floor within 13 m at the widest sweep. Omit
+    // the underground half, preserving the opening angle, and fade the ends.
+    const bgeo = new THREE.ConeGeometry(.85, 13, 14, 1, true).translate(0, -6.5, 0);
+    const colors = new Float32Array(bgeo.attributes.position.count * 3);
+    for (let i = 0; i < bgeo.attributes.position.count; i++) {
+      colors.fill(bgeo.attributes.position.getY(i) < -1 ? .03 : 1, i * 3, i * 3 + 3);
+    }
+    bgeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const beams = new THREE.InstancedMesh(bgeo, new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide, forceSinglePass: true, fog: false,
+    }), 6);
+    beams.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 1.6), 18);
+    st.add(beams);
+    const discs = [], pool = new THREE.CircleGeometry(6.5, 28);
+    const fade = new Float32Array(pool.attributes.position.count * 3); fade.fill(1, 0, 3);
+    pool.setAttribute('color', new THREE.BufferAttribute(fade, 3));
+    for (let i = 0; i < 2; i++) {
+      const d = new THREE.Mesh(pool, new THREE.MeshBasicMaterial({ color: COLS[i * 2], vertexColors: true, transparent: true, opacity: .18, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      d.rotation.x = -Math.PI / 2; d.position.set(-1.5 - i * 2, top + .06, i ? -3 : 3);
+      g.add(d); discs.push(d);
+    }
     // a ring of small coloured lamps round the rim of the floor (one instanced mesh, the colours follow the beat)
-    const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), 16), lm = new THREE.Matrix4(), lc = new THREE.Color();
+    const lamps = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.28, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 16), lm = new THREE.Matrix4(), lc = new THREE.Color();
     for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; lm.makeTranslation(Math.cos(a) * 14.4, top + 0.5, Math.sin(a) * 14.4); lamps.setMatrixAt(k, lm); lamps.setColorAt(k, lc.setHex(COLS[k % 6])); }
-    lamps.frustumCulled = false; g.add(lamps);
+    g.add(lamps);
     scene.add(g);
     wakeStage(true);
     return { g, st, screen, beams, discs, cones, top, lamps };
@@ -180,6 +290,7 @@ export function createRave(env) {
   const beatNow = () => ac ? (ac.currentTime * BPM / 60) : (performance.now() / 1000 * BPM / 60);
   const beatK = () => Math.pow(1 - (beatNow() % 1), 3);
 
+  const tilt = new THREE.Euler(), pose = new THREE.Matrix4(), tint = new THREE.Color();
   function update(dt) {
     t += dt; tick -= dt; dtF = clamp(dt, 0, 0.05);
     const d = Math.hypot(camera.position.x - site.x, camera.position.z - site.z), on = live();
@@ -195,9 +306,20 @@ export function createRave(env) {
     if (built) {
       const beat = beatNow(), ph = beat % 1, k = Math.pow(1 - ph, 3), lv = powered ? 1 : 0.55;
       built.screen.material.emissiveIntensity = (0.4 + 1.6 * k) * lv + 0.1; built.screen.material.emissive.setHex(COLS[Math.floor(beat / 4) % 6]);
-      for (const b of built.beams) { const i = b.userData.i; b.rotation.z = Math.sin(t * 0.7 + i * 1.1) * 0.9; b.rotation.x = Math.cos(t * 0.5 + i * 0.8) * 0.55 - 0.1; b.material.opacity = (0.14 + 0.32 * (0.35 + 0.65 * k)) * lv * (0.7 + 0.3 * Math.sin(t * 2 + i)); }
+      const beams = built.beams;
+      beams.material.opacity = (.14 + .32 * (.35 + .65 * k)) * lv;
+      for (let i = 0; i < beams.count; i++) {
+        tilt.set(Math.cos(t * .5 + i * .8) * .55 - .1, 0, Math.sin(t * .7 + i * 1.1) * .9);
+        beams.setMatrixAt(i, pose.makeRotationFromEuler(tilt).setPosition((i - 2.5) * 1.7, 6, 1.6));
+        beams.setColorAt(i, tint.setHex(COLS[i]).multiplyScalar(.7 + .3 * Math.sin(t * 2 + i)));
+      }
+      beams.instanceMatrix.needsUpdate = beams.instanceColor.needsUpdate = true;
       built.discs.forEach((m, i) => { m.material.opacity = (0.12 + 0.4 * k) * lv; m.material.color.setHex(COLS[(Math.floor(beat / 2) + i * 2) % 6]); });
-      for (const c of built.cones) c.scale.setScalar(1 + 0.12 * k * lv);
+      const scale = 1 + .12 * k * lv;
+      for (let i = 0; i < built.cones.count; i++) {
+        built.cones.setMatrixAt(i, pose.makeScale(scale, scale, 1).setPosition(i < 2 ? -3.6 : 3.6, i % 2 ? 3.4 : 1.6, .94));
+      }
+      built.cones.instanceMatrix.needsUpdate = true;
     }
     if (tick > 0) return; tick = 0.4;
     // the crowd

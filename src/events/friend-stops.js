@@ -25,7 +25,7 @@ export function createFriendStops(h) {
   const stops = [], KIND = {};
   const nightK = () => (game.time && Number.isFinite(game.time.night) ? game.time.night : 0);
   const headAt = s => () => ({ x: s.x, y: s.gy + 0.4, z: s.z });
-  const ownMat = (c, r = 0.85, extra) => std(c, r, extra);
+
 
   // ---------------------------------------------------------------------------------------------------- small drawing kit: boxes, cylinders and spheres merged per material
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -34,12 +34,28 @@ export function createFriendStops(h) {
     const add = (mat, g, x, y, z, o = {}) => {   // g is always a geometry made for this one piece (box, cyl, sph below), so it is moved in place: copying it first was most of what building a stop cost (a frame of 130 to 146 ms on four phones when the carro came into range)
       _e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); _q.setFromEuler(_e);
       _m.compose(_p.set(x, y, z), _q, _s.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1)); g.applyMatrix4(_m);
+      if (mat !== M.gold && mat !== M.glass && mat !== M.lamp) {
+        const uv = g.attributes.uv, rgb = new Uint8Array(uv.count * 3), c = mat.color;
+        const slot = o.tile ?? (mat === M.wood ? 1 : mat === M.stone ? 2 : 0);
+        mapTile(g, slot);
+        const red = Math.round(255 * c.r), green = Math.round(255 * c.g), blue = Math.round(255 * c.b);
+        for (let i = 0; i < rgb.length; i += 3) {
+          rgb[i] = red; rgb[i + 1] = green; rgb[i + 2] = blue;
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
+        mat = panels();
+      }
       let l = by.get(mat); if (!l) by.set(mat, l = []); l.push(g);
     };
     return {
       box: (mat, w, hh, d, x, y, z, o) => add(mat, new THREE.BoxGeometry(w, hh, d), x, y, z, o),   // y: the centre
       cyl: (mat, rt, rb, hh, x, y, z, o, seg = 10) => add(mat, new THREE.CylinderGeometry(rt, rb, hh, seg), x, y, z, o),
-      sph: (mat, r, x, y, z, o, seg = 8) => add(mat, new THREE.SphereGeometry(r, seg, Math.max(5, seg - 2)), x, y, z, o),
+      shelves: () => add(M.white, new THREE.PlaneGeometry(3.39, 1.58), -.98, 1.72, 0, { ry: Math.PI / 2, tile: 4 }),
+      roll: (x, z) => add(M.fry, new THREE.SphereGeometry(.14, 5, 2, 0, Math.PI * 2, 0, Math.PI / 2), x, 1.06, z, { sx: 1.15 }),
+      stripe: (mat, z) => {
+        for (const side of [-1, 1]) add(mat, new THREE.PlaneGeometry(.4, .34), 1.84 + side * .03, 2.42, z, { ry: side * Math.PI / 2 });
+      },
+      sph: (mat, r, x, y, z, o, seg = 8) => add(mat, new THREE.SphereGeometry(r, seg, Math.max(3, seg >> 1)), x, y, z, o),
       build(parent, shadow = true) {
         for (const [mat, l] of by) { const m = new THREE.Mesh(mergeGeometries(l, false), mat); m.castShadow = shadow && !mat.transparent; m.receiveShadow = true; parent.add(m); for (const g of l) g.dispose(); }
         by.clear();
@@ -48,12 +64,88 @@ export function createFriendStops(h) {
   }
   const plane = (w, hh, mat, x, y, z, ry, parent) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), mat); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; };
   const canvasTex = (w, hh, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; draw(cv.getContext('2d'), w, hh); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  // Six counters and two prayer stops share a single 128 px sheet. The
+  // existing metallic, glass and lit pieces retain their separate response.
+  // References for the counter, sanctuary and carro ornament:
+  // https://restaurantguru.it/Ganci-and-Figli-Cornetteria-Panineria-Rosticceria-Palermo
+  // https://www.atlasobscura.com/places/santuario-di-santa-rosalia
+  // https://palermo.repubblica.it/cronaca/2021/07/13/foto/palermo_il_carro_di_santa_rosalia_ai_quattro_canti_per_il_festino_senza_festa-310210137/1/
+  const tint = c => ({ color: new THREE.Color(c) });
   const M = {
-    cream: ownMat('#efe2c4'), ivory: ownMat('#f1e8d2', 0.8), marble: ownMat('#f4f0e6', 0.6), red: ownMat('#9e2a26', 0.8), wood: ownMat('#6e4a2a', 0.9), dark: ownMat('#2a2420', 0.95), stone: ownMat('#c3b8a0', 0.95),
-    gold: ownMat('#d4a73c', 0.45, { metalness: 0.5 }), rose: ownMat('#e0668f', 0.8), rose2: ownMat('#f3b6c9', 0.8), leaf: ownMat('#4f7a3a', 0.9), fry: ownMat('#d9a54a', 0.7), candle: ownMat('#f6efe0', 0.8),
-    glass: new THREE.MeshStandardMaterial({ color: '#dbeef2', roughness: 0.1, transparent: true, opacity: 0.4 }), lamp: new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), iron: ownMat('#26282b', 0.7, { metalness: 0.4 }),
-    rosePink: ownMat('#c9507a', 0.8), pot: ownMat('#a8603a', 0.9),
+    cream: tint('#efe2c4'), ivory: tint('#f1e8d2'), marble: tint('#f4f0e6'), red: tint('#9e2a26'),
+    wood: tint('#6e4a2a'), dark: tint('#2a2420'), stone: tint('#c3b8a0'), white: tint('#ffffff'),
+    rose: tint('#e0668f'), rose2: tint('#f3b6c9'), leaf: tint('#4f7a3a'), fry: tint('#d9a54a'), candle: tint('#f6efe0'),
+    gold: std('#d4a73c', .45, { metalness: .5 }), glass: new THREE.MeshStandardMaterial({ color: '#dbeef2', roughness: .1, transparent: true, opacity: .4 }),
+    lamp: new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), iron: tint('#26282b'),
+    rosePink: tint('#c9507a'), pot: tint('#a8603a'),
   };
+  let surface;
+  function panels() {
+    if (surface) return surface;
+    const map = canvasTex(128, 128, g => {
+      const fill = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+      fill(0, 0, 128, 128, '#fffdfa');
+      for (let i = 0; i < 8; i++) {
+        g.save(); g.translate(i % 2 * 64, (i >> 1) * 32);
+        if (i === 1) {
+          for (let x = 0; x < 64; x += 8) {
+            fill(x, 0, 1, 32, '#756858'); fill(x + 1, 0, 1, 32, '#ffffff');
+            fill(x + 3, 4 + x % 13, 1, 12, '#c3bba8');
+          }
+        } else if (i === 2) {
+          for (let y = 0; y < 32; y += 4) {
+            fill(0, y, 64, 1, '#b9ac97');
+            for (let x = y % 8; x < 64; x += 11) fill(x, y, 1, 4, '#c8bba6');
+          }
+        } else if (i === 3) {
+          // Faience counter front.
+          for (let y = 0; y < 32; y += 8) for (let x = 0; x < 64; x += 8) {
+            fill(x, y, 7, 7, '#194657'); fill(x + 1, y + 2, 5, 3, '#fff0c6');
+            fill(x + 2, y + 1, 3, 5, '#eee5c1'); fill(x + 3, y + 3, 1, 1, '#c7572e');
+          }
+        } else if (i === 4) {
+          // Trays on shelves behind the seller.
+          fill(0, 0, 64, 32, '#644535');
+          for (const y of [7, 14, 21]) {
+            for (let x = 5; x < 60; x += 11) {
+              fill(x, y - 3, 9, 4, '#271c19'); fill(x + 1, y - 1, 7, 2, '#dea74f');
+              fill(x + 2, y - 2, 3, 1, '#e6c58b');
+            }
+            fill(3, y + 1, 58, 1, '#f3ebcd'); fill(3, y + 2, 58, 1, '#382820');
+          }
+        } else if (i === 5) {
+          // Crimson and gilt panels between the Festino float pilasters.
+          fill(0, 0, 64, 32, '#712338'); fill(4, 3, 56, 26, '#f4d284'); fill(7, 5, 50, 22, '#ac3548');
+          g.translate(32, 16);
+          for (let j = 0; j < 8; j++) {
+            g.rotate(Math.PI / 4); g.fillStyle = '#f2a29b';
+            g.beginPath(); g.ellipse(6, 0, 4, 2, 0, 0, Math.PI * 2); g.fill();
+          }
+          fill(-3, -3, 6, 6, '#ffda81');
+        } else if (i === 6) {
+          for (let y = 0; y < 32; y += 3) {
+            fill(0, y, 64, 1, '#635d58'); fill(0, y + 1, 64, 1, '#e8e5dc');
+          }
+          fill(27, 23, 10, 3, '#474543'); fill(28, 23, 8, 1, '#ceccc3');
+        } else if (i === 7) {
+          for (let x = 0; x < 64; x += 5) {
+            fill(x, 0, 1, 32, '#b49b84'); fill(x + 1, 0, 1, 32, '#d4c5b3');
+          }
+          fill(0, 26, 64, 1, '#b79953');
+        }
+        const wash = g.createLinearGradient(0, 0, 0, 32);
+        wash.addColorStop(0, '#36221b52'); wash.addColorStop(.25, '#36221b00');
+        wash.addColorStop(.75, '#36221b00'); wash.addColorStop(1, '#36221b39');
+        fill(0, 0, 64, 32, wash); g.restore();
+      }
+    });
+    surface = std(0xffffff, .82, { map, vertexColors: true });
+    return surface;
+  }
+  function mapTile(g, tile) {
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (tile % 2 * 64 + 2 + 60 * uv.getX(i)) / 128, 1 - ((tile >> 1) * 32 + 30 - 28 * uv.getY(i)) / 128);
+  }
   const glowMat = (c0, op) => new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op, fog: false, color: c0 });
   const glows = [];   // [{ s: sprite, day, night }]: warm glows that grow with the dark
   function addGlow(parent, x, y, z, sx, sy, day, nightOp, col = 0xffffff) { const s = new THREE.Sprite(glowMat(col, nightOp)); s.scale.set(sx, sy, 1); s.position.set(x, y, z); parent.add(s); const gl = { s, day, night: nightOp }; glows.push(gl); return gl; }
@@ -82,19 +174,29 @@ export function createFriendStops(h) {
     g.fillStyle = '#8c1f22'; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 104; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; while (g.measureText(a).width > w - 60 && fs > 40) { fs -= 4; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; }
     g.fillText(a, w / 2, b ? 66 : 82); if (b) { g.fillStyle = '#2f6b49'; g.font = '700 34px "Arial Narrow", Impact, sans-serif'; g.fillText(b, w / 2, 124); }
   });
+  const signs = new Map();
   function buildManci(s) {
-    const o = s.o, g = place(s), B = Bin(), sign = new THREE.MeshBasicMaterial({ map: signTex(o.sign, o.sub), toneMapped: false, side: THREE.DoubleSide });
+    const o = s.o, g = place(s), B = Bin(), key = o.sign + '/' + o.sub;
+    if (!signs.has(key)) signs.set(key, new THREE.MeshBasicMaterial({ map: signTex(o.sign, o.sub), toneMapped: false, side: THREE.DoubleSide }));
+    const sign = signs.get(key);
+    B.shelves();
     B.box(M.cream, 0.14, 3.0, 3.6, -1.1, 1.5, 0); B.box(M.red, 0.16, 0.9, 3.6, -1.09, 0.45, 0);                    // the shop front behind the counter, with a dark red plinth
-    B.box(M.wood, 0.9, 1.0, 3.2, 0.25, 0.5, 0); B.box(M.marble, 1.0, 0.06, 3.3, 0.28, 1.03, 0);                       // counter
+    B.box(M.white, 0.9, 1.0, 3.2, 0.25, 0.5, 0, { tile: 3 }); B.box(M.marble, 1.0, 0.06, 3.3, 0.28, 1.03, 0);                       // counter
     B.box(M.glass, 0.7, 0.42, 2.9, 0.1, 1.3, 0);                                                                       // the glass case on it, and the pezzi in it
-    for (let i = 0; i < 9; i++) B.box(i % 3 ? M.fry : M.rose2, 0.28, 0.12, 0.26, 0.1, 1.15, -1.25 + i * 0.31, { ry: 0.3 * (i % 2 ? 1 : -1) });
+    for (let i = 0; i < 9; i++) {
+      const z = -1.25 + i * .31;
+      if (i % 3) B.roll(.11, z);
+      else B.box(M.fry, .28, .12, .26, .1, 1.15, z, { ry: .3 });
+    }
+    for (const z of [-1.45, 0, 1.45]) B.box(M.iron, .035, .44, .035, .46, 1.3, z);
+    B.box(M.marble, .72, .035, 2.97, .1, 1.52, 0);
     B.box(M.cream, 2.9, 0.1, 3.6, 0.4, 2.62, 0);                                                                       // flat awning over the counter, red and cream valance in front
-    for (let i = 0; i < 9; i++) B.box(i % 2 ? M.cream : M.red, 0.06, 0.34, 0.4, 1.84, 2.42, -1.6 + i * 0.4);
+    for (let i = 0; i < 9; i++) B.stripe(i % 2 ? M.cream : M.red, -1.6 + i * .4);
     B.box(M.lamp, 0.08, 0.05, 3.2, 1.7, 2.3, 0);                                                                       // a strip lamp under the awning (a basic material: it glows)
-    B.cyl(M.iron, 0.04, 0.04, 3.6, 1.9, 1.8, 1.85, {});                                                                // the pole of the blade sign
+    B.cyl(M.iron, 0.04, 0.04, 3.6, 1.9, 1.8, 1.85, {}, 6);                                                                // the pole of the blade sign
     B.build(g);
     plane(3.0, 0.66, sign, 1.88, 2.9, 0, Math.PI / 2, g);                                                              // the sign over the awning, facing the road
-    plane(0.95, 0.95, sign, 1.9, 3.35, 1.86, 0, g); plane(0.95, 0.95, sign, 1.9, 3.35, 1.84, Math.PI, g);          // a blade sign on the corner, seen from along the street (one board each way, so the letters never read backwards)
+    plane(1.25, .65, sign, 1.9, 3.35, 1.86, 0, g); plane(1.25, .65, sign, 1.9, 3.35, 1.84, Math.PI, g);          // a blade sign on the corner, seen from along the street (one board each way, so the letters never read backwards)
     addGlow(g, 1.2, 1.5, 0, 4.2, 2.4, 0.18, 0.9, 0xffd9a0);
     const [vsx, vsz] = s.wl(-0.55, 0); s.cid = pedestrians.spawnScripted('vendor', vsx, vsz);
     if (s.cid >= 0) { pedestrians.attachTo(s.cid, out => { out.x = vsx; out.y = s.gy; out.z = vsz; out.th = Math.atan2(s.vx0, s.vz0); }); }
@@ -106,7 +208,7 @@ export function createFriendStops(h) {
 
   // ---------------------------------------------------------------------------------------------------- a statue of Santa Rosalia: robe, head, a crown of roses, arms open with roses in the hands
   function statue(B, x, y, z, k) {   // k: scale; y: the feet
-    B.cyl(M.ivory, 0.12 * k, 0.4 * k, 1.5 * k, x, y + 0.75 * k, z);                                   // robe
+    B.cyl(M.ivory, 0.12 * k, 0.4 * k, 1.5 * k, x, y + 0.75 * k, z, { tile: 7 });                                   // robe
     B.cyl(M.ivory, 0.2 * k, 0.12 * k, 0.28 * k, x, y + 1.6 * k, z);                                   // shoulders
     B.sph(M.marble, 0.15 * k, x, y + 1.88 * k, z);                                                    // head
     for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; B.sph(M.rosePink, 0.05 * k, x + Math.cos(a) * 0.16 * k, y + 2.0 * k, z + Math.sin(a) * 0.16 * k, {}, 6); }   // the crown of roses
@@ -141,7 +243,7 @@ export function createFriendStops(h) {
     B.box(M.wood, 0.35, 0.35, 3.4, 0, 0.9, -7.4);                                                      // the draw-bar
     B.box(M.red, 5.6, 1.1, 11.4, 0, 1.6, 0); B.box(M.gold, 5.75, 0.14, 11.55, 0, 2.2, 0); B.box(M.gold, 5.75, 0.14, 11.55, 0, 1.05, 0);     // the base: red with gold trim
     B.box(M.ivory, 4.6, 3.0, 8.8, 0, 3.7, 0);                                                          // first tier
-    for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) { B.cyl(M.gold, 0.18, 0.18, 3.0, sx * 2.35, 3.7, -4.0 + i * 1.6, {}, 8); B.box(M.rosePink, 0.06, 1.9, 1.15, sx * 2.32, 3.7, -3.2 + i * 1.6); }   // gilded pilasters, rose panels between
+    for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) { B.cyl(M.gold, 0.18, 0.18, 3.0, sx * 2.35, 3.7, -4.0 + i * 1.6, {}, 8); if (i < 5) B.box(M.white, 0.06, 1.9, 1.15, sx * 2.32, 3.7, -3.2 + i * 1.6, { tile: 5 }); }   // gilded pilasters, rose panels between
     B.box(M.gold, 5.0, 0.25, 9.2, 0, 5.32, 0);                                                         // cornice
     B.box(M.ivory, 3.4, 2.4, 6.2, 0, 6.65, 0);                                                         // second tier
     for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) B.cyl(M.gold, 0.15, 0.15, 2.4, sx * 1.7, 6.65, -2.6 + i * 1.3, {}, 8);
@@ -192,6 +294,9 @@ export function createFriendStops(h) {
   const inHours = (hr, [a, b]) => hr != null && (a <= b ? hr >= a && hr < b : hr >= a || hr < b);
   function buildCornetto(s) {
     const o = s.o, kiosk = buildKiosk({ id: o.id, marker: { color: '#ffb347' }, sign: [o.sign, '', '#8c1f22'], accent: '#8c1f22', hot: true, shutter: true, late: true, skin: 'vendor', ring: '#ffb347' }, s.x, s.z, s.th);
+    const shutter = kiosk.parts.shutter;
+    mapTile(shutter.geometry, 6);
+    shutter.material.map = panels().map;
     s.k = kiosk; s.g = kiosk.g; s.ring = kiosk.ring; s.sx = kiosk.sx; s.sz = kiosk.sz;
     s.glow = addGlow(kiosk.g, 1.9, 1.6, 0, 6.5, 3.4, 0, 1, 0xffb86a);
     s.ground = addGlow(kiosk.g, 3.6, 0.6, 0, 9, 5, 0, 0.5, 0xffa850);   // a warm pool of light on the ground in front
