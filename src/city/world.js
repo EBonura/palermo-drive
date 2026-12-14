@@ -36,6 +36,7 @@ import { applyDistrictHeights, zoneAt } from './districts.js';
 import { roofTiledAt, COPPI_HEX } from './roof-want.js';   // the roof decision of the full-detail buildings, so the low ring shows the same roof
 import { ROOFS as ROOF_ON } from '../buildings/roofs.js';   // [rooftops] far tiles: the old town's roofs are coppi too
 import { carriageway } from '../props/tree-road.js';   // the one trunk-off-the-road rule of every tree
+import { WOOD_STEP, woodRate, woodX, woodZ, woodDensity, woodScale, woodKind } from '../props/tree-wood.js';
 import { buildFarTrees } from '../props/treefar.js';   // the far level of the trees, made with a tile's low detail
 import { createFarCity } from './context.js';
 import { groundBlocks, indexGround } from './coarse-ground.js';
@@ -1306,18 +1307,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
 
   // ---------- trees: cheap instanced pines in forest areas, a few in parks (full-detail tiles only) ----------
-  // n4: the woods are Aleppo pines (light olive, irregular) with stone pines (dark umbrellas) among them, mostly in the Favorita and at Mondello (src/props/treegeo.js); one instanced mesh each
-  const STONE_SHARE = { favorita: 0.22, mondello: 0.4, valdesi: 0.4, lido: 0.4, sferra: 0.25 }, HOLM_SHARE = { favorita: 0.45 };   // the Favorita is mostly holm oak and the other dark broadleaves, with stone and Aleppo pines among them (src/props/species.js MIX.favorita)
-  // The wood rule below measures a park by its polygon as cut to the tile, so any park that fills a whole tile reads as 400 m across and was planted with the cheap pines (the flat-crowned aleppo and stone pine
-  // shapes of the woods) on top of the species trees of src/props/props.js: the campus park of the university (tile -4_3: umbrella slabs among the new leafy trees) and the park of Mezzomonreale (-6_3). Parks of the
-  // town keep only the trees of src/props/props.js. (The other seven tiles the rule catches are the Favorita and its edge, where a wood is what stands.)
-  const TOWN_PARKS = new Set(['-4_3', '-6_3']);
   const hash2 = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
   function* buildTrees(t) {
     const d = t.data, areas = (d.areas || []).filter(a => a.k === 'forest' || a.k === 'green').map(a => {
       const pts = pairs(a.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      return { pts, x0, z0, x1, z1, p: a.k === 'forest' ? 0.72 : Math.min(x1 - x0, z1 - z0) > 400 && !TOWN_PARKS.has(t.i + '_' + t.j) ? 0.36 : 0 }; // only a really big park (the Favorita) is a wood; the town parks (Foro Italico, the villas) get their trees from src/props/props.js, by species (n4)
+      return { pts, x0, z0, x1, z1, p: woodRate(a.k, x1-x0, z1-z0, t.i, t.j) };
     });
     const cemOn = cemTile(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T);   // one of the big cemeteries reaches into this tile
     if (!areas.length && !cemOn) return null;
@@ -1333,8 +1328,20 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const inBld = (x, z) => { const l = bg.get(Math.floor(x / BC) * 100003 + Math.floor(z / BC)); if (!l) return false; for (const e of l) if (x >= e.x0 && x <= e.x1 && z >= e.z0 && z <= e.z1 && inPoly(e.pts, x, z)) return true; return false; };
     // no trunk of a wood or of a cemetery row stands on the drawn carriageway, the neighbours' asphalt counted (src/props/tree-road.js)
     const cw = tileCarriageway(t), onRd = (x, z) => cw.count > 0 && cw.near(x, z, 2);
-    const SP = 14, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-    const mats = [], cols = [], smats = [], scols = [], hmats = [], hcols = [], rows = { holm: [[], []], holm_b: [[], []], stone: [[], []], aleppo: [[], []] }, MAX = 1400, nTrees = () => mats.length + smats.length + hmats.length + rows.holm[0].length + rows.holm_b[0].length + rows.stone[0].length + rows.aleppo[0].length;
+    // Pack the nine consumed values directly. The old temporary matrices
+    // were composed, cloned, decomposed and discarded for every tree.
+    const stands = [[],[],[]], rows = [[],[],[],[]], MAX = 1400;
+    let count = 0;
+    function record(bucket, kind, x, z, scale, row) {
+      const yaw = hash2(x, z + 9.1) * 6.28;
+      // Preserve the previous quaternion decomposition's wrap point.
+      const angle = yaw > 4 * Math.PI / 3 ? yaw - 2 * Math.PI : yaw;
+      const v = (row ? .82 : .78) + hash2(x - 5.5, z + 2.2) * (row ? .3 : .4);
+      bucket[kind].push(kind, x, groundY(x,z) - .1, z, angle, scale,
+        v * (1 + hash2(z,x) * (row ? .1 : .12)),
+        v * (.96 + hash2(z,z) * (row ? .08 : .1)), v * (row ? .92 : .9));
+      count++;
+    }
     // The wood closes over its roads (Viale Diana: a tunnel of oaks): a tree every 7 to 9 m on both sides of a road that runs through a wood, big enough for the crowns to meet over the carriageway. The trunks stay 2.2 m clear of the asphalt.
     const wooded = (x, z) => { for (const a of areas) if (a.p > 0 && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.pts, x, z)) return true; return false; };
     for (const r of d.roads || []) {
@@ -1347,43 +1354,33 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           for (const sd of [-1, 1]) {
             const off = half + 2.2 + hash2(qd * 1.7 + sd, a[1] * 0.3) * 2.6, x = a[0] + dx * qd / L + nx * sd * off, z = a[1] + dz * qd / L + nz * sd * off;
             if (x < t.i * T || x >= (t.i + 1) * T || z < t.j * T || z >= (t.j + 1) * T || !wooded(x, z)) continue;
-            if (maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true) || nTrees() >= MAX) continue;
-            const u = hash2(x * 0.7 + 3.3, z * 1.3 - 8.1), kind = HOLM_SHARE[zoneAt(x, z, '', 1e9)] && u < 0.62 ? (hash2(x * 1.9 + 5.1, z * 0.6 - 2.7) < 0.5 ? 'holm' : 'holm_b') : u < (STONE_SHARE[zoneAt(x, z, '', 1e9)] ?? 0.08) + 0.3 ? 'stone' : 'aleppo', s = (kind.startsWith('holm') ? 1.5 : 1.15) + hash2(x + 1.9, z + 4.2) * 0.45;
-            q.setFromAxisAngle(up, hash2(x, z + 9.1) * 6.28); sc.set(s, s * (0.92 + hash2(z, x) * 0.2), s); pos.set(x, groundY(x, z) - 0.1, z); m4.compose(pos, q, sc);
-            const v = 0.82 + hash2(x - 5.5, z + 2.2) * 0.3; col.setRGB(v * (1 + hash2(z, x) * 0.1), v * (0.96 + hash2(z, z) * 0.08), v * 0.92);
-            rows[kind][0].push(m4.clone()); rows[kind][1].push(col.clone());
+            if (maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true) || count >= MAX) continue;
+            const kind = woodKind(x, z, zoneAt(x,z,'',1e9), true);
+            const scale = (kind >= 2 ? 1.5 : 1.15) + hash2(x + 1.9, z + 4.2) * .45;
+            record(rows, kind, x, z, scale, true);
           }
         }
       }
       if (sliceOver()) yield;
     }
-    for (const dense of raveWoodTile(t.i * T, t.j * T, T) ? [false, true] : [false]) for (let gz = t.j * T; gz < (t.j + 1) * T; gz += dense ? 7 : SP) {   // (dense: a second, finer planting round the clearing of the rave, src/events/rave-ground.js raveWood)
-      for (let gx = t.i * T; gx < (t.i + 1) * T; gx += dense ? 7 : SP) {
-        const x = gx + hash2(gx, gz) * (dense ? 7 : SP), z = gz + hash2(gz + 7.1, gx - 3.3) * (dense ? 7 : SP);
+    for (const dense of raveWoodTile(t.i * T, t.j * T, T) ? [false, true] : [false]) for (let gz = t.j * T; gz < (t.j + 1) * T; gz += dense ? 7 : WOOD_STEP) {   // (dense: a second, finer planting round the clearing of the rave, src/events/rave-ground.js raveWood)
+      for (let gx = t.i * T; gx < (t.i + 1) * T; gx += dense ? 7 : WOOD_STEP) {
+        const x = woodX(gx, gz, dense ? 7 : WOOD_STEP), z = woodZ(gx, gz, dense ? 7 : WOOD_STEP);
         if (dense && hash2(x * 2.1 - 1.3, z * 1.7 + 0.4) > raveWood(x, z)) continue;
         let pr = 0;
         for (const a of areas) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && a.p > pr && inPoly(a.pts, x, z)) pr = a.p;
-        if (pr === 0 || hash2(x * 1.3, z * 0.7) > pr) continue;
+        if (pr === 0 || woodDensity(x,z) > pr) continue;
         if (maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true)) continue;   // (the dance floor of the rave and its track keep clear, src/events/rave-ground.js)
-        if (nTrees() >= MAX) break;
-        const zn = zoneAt(x, z, '', 1e9), s = 0.75 + hash2(x + 1.9, z + 4.2) * 0.8, u = hash2(x * 0.7 + 3.3, z * 1.3 - 8.1), stone = u < (STONE_SHARE[zn] ?? 0.08), holm = !stone && hash2(x * 0.9 - 4.4, z * 1.1 + 6.6) < (HOLM_SHARE[zn] ?? 0);
-        q.setFromAxisAngle(up, hash2(x, z + 9.1) * 6.28); sc.set(s, s * (0.9 + hash2(z, x) * 0.3), s); pos.set(x, groundY(x, z) - 0.1, z);
-        m4.compose(pos, q, sc); (stone ? smats : holm ? hmats : mats).push(m4.clone());
-        const v = 0.78 + hash2(x - 5.5, z + 2.2) * 0.4; (stone ? scols : holm ? hcols : cols).push(col.setRGB(v * (1 + hash2(z, x) * 0.12), v * (0.96 + hash2(z, z) * 0.1), v * 0.9).clone());
+        if (count >= MAX) break;
+        record(stands, woodKind(x, z, zoneAt(x,z,'',1e9)), x, z, woodScale(x,z), false);
         if (sliceOver()) yield;
       }
     }
-    if (!nTrees() && !cemOn) return null;
+    if (!count && !cemOn) return null;
     // The woods are drawn by the props job of the tile (src/props/props.js), with the species shapes and the three levels every other tree has: this only decides where they stand.
     // t.woodTrees: nine numbers a tree: species (0 Aleppo pine, 1 stone pine, 2 holm oak, 3 holm oak b, 4 to 7 the palms, 8 and 9 the cypress slim and broad), x, y, z, yaw, scale, tint r, g, b
-    const out = [], dq = new THREE.Quaternion(), dp = new THREE.Vector3(), ds = new THREE.Vector3();
-    for (const [kind, ms, cs] of [[0, mats, cols], [1, smats, scols], [2, hmats, hcols], [0, rows.aleppo[0], rows.aleppo[1]], [1, rows.stone[0], rows.stone[1]], [2, rows.holm[0], rows.holm[1]], [3, rows.holm_b[0], rows.holm_b[1]]]) {
-      for (let i = 0; i < ms.length; i++) {
-        ms[i].decompose(dp, dq, ds);
-        out.push(kind, dp.x, dp.y, dp.z, 2 * Math.atan2(dq.y, dq.w), ds.x, cs[i].r, cs[i].g, cs[i].b);
-        if (sliceOver()) yield;
-      }
-    }
+    const out = [];
+    for (const bucket of [...stands, ...rows]) out.push(...bucket);
     if (cemOn) out.push(...cemCypresses(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, (x, z) => maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeClearedBase(x, z) || propBlocked(x, z, 1.6, true)));   // the cypress rows of the cemeteries (src/props/cemetery-props.js)
     t.woodTrees = Float32Array.from(out);
     return null;

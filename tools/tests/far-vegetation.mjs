@@ -5,12 +5,26 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(path.resolve('tools/build/package.json'));
 const { buildSync } = require('esbuild'), puppeteer = require('puppeteer-core');
+// Test both distances on unobstructed ground, with overlapping woodland
+// tags. Restrict the near pass to the planting job inside createWorld().
+const world = readFileSync('src/city/world.js','utf8');
+const nearWood = world.slice(world.indexOf('  // ---------- trees: cheap'), world.indexOf('  // ---------- fetching'));
 const {outputFiles} = buildSync({
   stdin: {contents: `
     export * as T from 'three';
     export { buildFarTrees } from './src/props/treefar.js';
     export { hooks } from './src/core/core.js';
     export { zoneAt } from './src/city/districts.js';
+    import { pairs, inPoly, groundY } from './src/core/core.js';
+    import { WOOD_STEP, woodRate, woodX, woodZ, woodDensity, woodScale, woodKind } from './src/props/tree-wood.js';
+    import { treeCleared } from './src/props/tree-clear.js';
+    export function nearForest(t,zoneAt) {
+      const T=500, skip=()=>false, tileCarriageway=()=>({count:0});
+      const cemTile=skip, maskAt=skip, propBlocked=skip, sliceOver=skip, raveWoodTile=skip;
+      ${nearWood}
+      for(const _ of buildTrees(t)){}
+      return t.woodTrees;
+    }
   `,resolveDir:process.cwd()},
   define:{'import.meta.url':'"http://localhost/src/core/asset-url.js"'},
   nodePaths:[path.resolve('tools/build/node_modules')], bundle:true, format:'iife', globalName:'flora', write:false
@@ -96,12 +110,31 @@ try {
       scene.remove(gr);
     }
     const clear=build(1,0,{props:{items:[{k:'tree',x:773.6,z:152.8}]}})===null;
-    return {shots,arc,yaw,near,mid,whole,half,off,above,close,clear,triangles,calls,species,real};
+    const forest=[];
+    for(const zone of ['favorita','mondello','rural']) {
+      window.__treeAudit=[];
+      const p=[0,0,500,0,500,500,0,500];
+      const t={i:0,j:0,k:'0_0',data:{buildings:[],areas:[{k:'green',p},{k:'forest',p}]}};
+      const stand=flora.nearForest(t,()=>zone), sites=new Set();
+      for(let i=0;i<stand.length;i+=9) {
+        const species=['aleppo','stone','holm'][stand[i]];
+        sites.add([stand[i+1],stand[i+3],species,stand[i+5]].join('/'));
+      }
+      for(const step of buildFarTrees(t,()=>zone)) {}
+      const sparse=window.__treeAudit.map(([,sp,x,z,k])=>[Math.fround(x),Math.fround(z),sp.slice(4),Math.fround(k)].join('/'));
+      forest.push({zone,near:sites.size,far:sparse.length,unique:new Set(sparse).size,missing:sparse.filter(s=>!sites.has(s)).length});
+    }
+    return {shots,forest,arc,yaw,near,mid,whole,half,off,above,close,clear,triangles,calls,species,real};
   },Object.fromEntries(['-5_-11','-7_-18','-2_-12'].map(k=>[k,JSON.parse(readFileSync('world/tiles/'+k+'.json'))])));
   const {shots,...stats}=result;
   console.log(stats);
   if(process.argv[2]) for(const [k,v] of Object.entries(shots)) writeFileSync(process.argv[2]+'-'+k+'.png',Buffer.from(v.split(',')[1],'base64'));
   assert.deepEqual(errors,[]);
+  for(const {near,far,unique,missing} of stats.forest) {
+    assert.ok(far>near*.3 && far<near*.5);
+    assert.equal(unique,far);
+    assert.equal(missing,0);
+  }
   assert.equal(stats.calls,1);
   assert.equal(stats.triangles,18);
   assert.equal(stats.off,0);

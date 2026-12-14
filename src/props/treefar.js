@@ -3,8 +3,9 @@
 // photographed by tools/textures/treefar.mjs. src/city/world.js fades them away
 // as soon as that tile's actual trees stand. Keep the GL resources tile-local
 // except the single shared atlas.
+import { WOOD_STEP, WOOD_SPECIES, woodRate, woodX, woodZ, woodDensity, woodScale, woodKind } from './tree-wood.js';
 import { portraits } from './tree-portraits.js';
-import { speciesFor } from './species.js';
+import { hash01, speciesFor } from './species.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
 import { treeCleared } from './tree-clear.js';
 import { assetUrl } from '../core/asset-url.js';
@@ -141,18 +142,41 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
     add(x,z,r*k,h*k,sp);
     if (sliceOver()) yield;
   }
-  // 2. parks and woods: a clump every so many metres inside the polygon
+  // 2. Keep two in five positions of the near woodland's 14 m lattice.
+  // Test the density and polygon only at those sites. Park and forest
+  // polygons can overlap, so claim each accepted lattice point once.
+  const planted = new Set();
   for (const a of d.areas || []) {
     if (a.k !== 'green' && a.k !== 'forest' && a.k !== 'orchard' && a.k !== 'olive') continue;
     const pts = pairs(a.p); if (pts.length < 3) continue;
     let bx0 = 1e9, bz0 = 1e9, bx1 = -1e9, bz1 = -1e9; for (const p of pts) { if (p[0] < bx0) bx0 = p[0]; if (p[0] > bx1) bx1 = p[0]; if (p[1] < bz0) bz0 = p[1]; if (p[1] > bz1) bz1 = p[1]; }
-    const sp = a.k === 'forest' ? 22 : a.k === 'green' ? 19 : 12, kind = a.k === 'forest' ? 'wood' : a.k === 'green' ? 'park' : a.k === 'olive' ? 'olive' : 'citrus';
+    const rate = woodRate(a.k, bx1-bx0, bz1-bz0, t.i, t.j);
+    if (rate) {
+      const col0 = Math.max(0, Math.floor((bx0-x0)/WOOD_STEP));
+      const row0 = Math.max(0, Math.floor((bz0-z0)/WOOD_STEP));
+      for (let row=row0; z0+row*WOOD_STEP < Math.min(z1,bz1); row++) {
+        const gz = z0+row*WOOD_STEP;
+        for (let col=col0; x0+col*WOOD_STEP < Math.min(x1,bx1); col++) {
+          const cell = row*64 + col;
+          if ((row + col*2) % 5 >= 2 || planted.has(cell)) continue;
+          const gx = x0+col*WOOD_STEP, x = woodX(gx,gz), z = woodZ(gx,gz);
+          if (!inT(x,z) || woodDensity(x,z) > rate || !inPoly(pts,x,z)) continue;
+          planted.add(cell);
+          const zone = zoneAt ? zoneAt(x,z,'',1e9) : '';
+          const code = WOOD_SPECIES[woodKind(x,z,zone)], [,r,h] = TYPES[code], k = woodScale(x,z);
+          add(x,z,r*k,h*k,code,'wood');
+        }
+        if (sliceOver()) yield;
+      }
+      continue;
+    }
+    const sp = a.k === 'green' ? 19 : 12, kind = a.k === 'green' ? 'park' : a.k === 'olive' ? 'olive' : 'citrus';
     for (let gz = Math.max(z0, Math.floor(bz0 / sp) * sp); gz < Math.min(z1, bz1); gz += sp) for (let gx = Math.max(x0, Math.floor(bx0 / sp) * sp); gx < Math.min(x1, bx1); gx += sp) {
       const x = gx + hash(gx, gz, 2) * sp, z = gz + hash(gz, gx, 3) * sp;
-      if (hash(x, z, 4) > (a.k === 'forest' ? 0.72 : 0.5) || !inPoly(pts, x, z)) continue;
+      if (hash(x, z, 4) > 0.5 || !inPoly(pts, x, z)) continue;
       // The palms and stone pines are tall; orchards stay low.
       const hill = groundY(x,z) > 90, u = hash(x,z,5);
-      const code = kind === 'wood' || kind === 'park' ? (hill ? u < .6 ? 'aleppo' : 'carob' : u < .5 ? 'holm' : u < .75 ? 'stone' : 'carob') : hill ? 'olive' : kind;
+      const code = kind === 'park' ? (hill ? u < .6 ? 'aleppo' : 'carob' : u < .5 ? 'holm' : u < .75 ? 'stone' : 'carob') : hill ? 'olive' : kind;
       const [,r,h] = TYPES[code], k = .82 + .35 * hash(z,x,6);
       add(x,z,r*k,h*k,code,'area-' + a.k);
     }
@@ -198,12 +222,12 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
   for (let i = 0; i < street.length; i += 5) { if (keep < 1 && hash(street[i], street[i + 1], 13) > keep) continue; add(street[i], street[i + 1], street[i + 2], street[i + 3], street[i + 4], 'street-row', true); }
   let n = out.length / 5; if (!n) return null;
   if (n > CAP + 120) { const sk = (CAP + 120) / n; const o2 = [], t2 = []; for (let i = 0; i < out.length; i += 5) if (hash(out[i], out[i + 1], 17) < sk) { o2.push(out[i], out[i + 1], out[i + 2], out[i + 3], out[i + 4]); t2.push(tag[i / 5]); } out.length = 0; out.push(...o2); tag.length = 0; tag.push(...t2); n = out.length / 5; }
-  if (globalThis.__treeAudit) for (let i = 0; i < n; i++) globalThis.__treeAudit.push([t.k, 'far_' + out[i * 5 + 4], out[i * 5], out[i * 5 + 1], 1, 'far:' + tag[i]]);   // (measuring hook of tools)
+  if (globalThis.__treeAudit) for (let i = 0; i < n; i++) globalThis.__treeAudit.push([t.k, 'far_' + out[i * 5 + 4], out[i * 5], out[i * 5 + 1], out[i*5+2]/TYPES[out[i*5+4]][1], 'far:' + tag[i]]);   // (measuring hook of tools)
   yield;
   const geo = new THREE.PlaneGeometry(1,1).translate(0,.5,0);
   // Rotating cards: enclose every orientation about the root, including flight.
   // The lean renderer reads the box, Three reads the sphere.
-  geo.boundingBox = new THREE.Box3(new THREE.Vector3(-.5,0,-.5), new THREE.Vector3(.5,1,.5));
+  geo.boundingBox = new THREE.Box3(new THREE.Vector3(-2,0,-2), new THREE.Vector3(2,1,2));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.sqrt(1.25));
   const slots = new Uint8Array(n);
   geo.setAttribute('portrait', new THREE.InstancedBufferAttribute(slots, 1));
@@ -211,8 +235,13 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
   for (let i = 0; i < n; i++) {
     const x = out[i*5], z = out[i*5+1], r = out[i*5+2], h = out[i*5+3], sp = out[i*5+4];
     const [base, radius, height] = TYPES[sp], u = hash(x,z,23);
+    const wood = tag[i] === 'wood';
     let id = base;
-    if (u < .5) {
+    if (wood && sp === 'stone') {
+      // props.js chooses the pine variant after packing to Float32.
+      const seed = Math.sin(Math.fround(x)*.73*127.1 + Math.fround(z)*.41*311.7 + 3.7*74.7)*43758.5453;
+      if (seed - Math.floor(seed) < .5) id++;
+    } else if (!wood && u < .5) {
       if (sp === 'stone' || sp === 'plane' || sp === 'wash') id++;
       else if (sp === 'holm') id = 11;
       else if (sp === 'palm') id = 12;
@@ -220,10 +249,14 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
     slots[i] = id + ((u * 2) % 1 < .5 ? 0 : 16);
     const [,w,H] = portraits[id], width = w * r / radius;
     m4.makeScale(width, H * h / (id === 13 && tag[i] === 'mapped' ? 13 : height), width);
-    m4.setPosition(x, groundY(x,z) - .08, z);
+    m4.setPosition(x, groundY(x,z) - .1, z);
     mesh.setMatrixAt(i, m4);
     const v = .88 + hash(x,z,21) * .24;
     col.setRGB(v, v, v);
+    if (wood) {
+      const shade = .78 + hash01(x-5.5,z+2.2)*.4;
+      col.setRGB(shade*(1+hash01(z,x)*.12), shade*(.96+hash01(z,z)*.1), shade*.9);
+    }
     if (sp === 'olive') col.setRGB(v * 1.2, v * 1.1, v * 1.5);
     mesh.setColorAt(i, col);
     if (sliceOver()) yield;
