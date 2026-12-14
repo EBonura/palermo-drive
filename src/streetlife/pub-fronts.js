@@ -840,7 +840,72 @@ function* buildCastigamatti() {
   return F.finish();
 }
 
-const BUILDERS = { castigamatti: buildCastigamatti, krust: buildKrust, whisky: buildWhisky, taverna: buildTaverna, punkfunk: buildPunkfunk, wdmagione: buildWdMagione, lizard: buildLizard, monkey: buildMonkey, sanlorenzo: buildSanlorenzo, polacco: buildPolacco, drunks: buildDrunks, mindhouse: buildMindhouse };
+// Beta, Via Malta. The glass, lettering, table and neon are painted together.
+// Keep the lane clear and use the shared pub light pool.
+function betaGlass(open) {
+  const [c, g] = canvas(384, 512);
+  const bg = g.createLinearGradient(0,0,0,512);
+  bg.addColorStop(0, open ? '#171237' : '#293039');
+  bg.addColorStop(.7, open ? '#211942' : '#494745');
+  bg.addColorStop(1, open ? '#685caa' : '#22252c');
+  g.fillStyle = bg; g.fillRect(0,0,384,512);
+  if (open) {
+    // Bottles on the back bar, behind the window table.
+    for (const y of [252, 298]) {
+      g.fillStyle = '#afa488'; g.fillRect(218,y,166,3);
+      for (let x=226; x<378; x+=17) {
+        g.fillStyle = ['#6c918c','#9f633d','#799499','#8b824e'][x%4];
+        g.fillRect(x,y-22,10,22); g.fillRect(x+3,y-32,4,11);
+        g.fillStyle = '#dac9b4'; g.fillRect(x,y-15,10,7);
+      }
+    }
+    g.fillStyle = '#101324'; g.fillRect(214,306,170,81);
+    for (const [x,y,w,h,color] of [[55,24,270,5,'#383cff'],[37,214,4,112,'#395eff'],[129,197,4,129,'#ff256b']]) {
+      g.shadowColor = color; g.shadowBlur = 24; g.fillStyle = color;
+      g.fillRect(x-3,y-3,w+6,h+6); g.fillRect(x-3,y-3,w+6,h+6);
+      g.fillStyle = '#fff6ff'; g.fillRect(x,y,w,h); g.shadowBlur = 0;
+    }
+    for (const x of [82,249]) {
+      g.strokeStyle = '#09091b'; g.lineWidth = 5;
+      g.strokeRect(x,349,58,68); g.fillStyle = '#10101b';
+      for (let j=0; j<=4; j++) g.fillRect(x+j*14,351,2,65);
+      g.fillStyle = '#10101b'; g.fillRect(x,410,61,9);
+      for (const u of [x,x+54]) g.fillRect(u,416,4,68);
+    }
+    g.fillStyle = '#161220'; g.fillRect(180,392,9,98); g.fillRect(144,484,80,6);
+    g.fillStyle = '#a24694'; g.fillRect(102,371,165,18);
+    g.fillStyle = '#1b1527'; g.fillRect(102,389,165,7);
+  }
+  g.fillStyle = 'rgba(158,187,237,.09)';
+  g.beginPath(); g.moveTo(0,80); g.lineTo(384,0); g.lineTo(384,60); g.lineTo(0,196); g.fill();
+  g.textAlign = 'center'; g.fillStyle = '#eeeaf7';
+  g.font = '90px "Helvetica Neue", sans-serif'; g.fillText('beta',192,151);
+  g.font = 'bold 14px Arial'; g.fillText('C O C K T A I L S   L A B O R A T O R Y',192,179);
+  return texOf(c,4);
+}
+function* buildBeta() {
+  const F = new Front(), wall = yield* wallPaint(4.6,4.25,{base:'#e8d4ad',plinth:.42,courses:.46});
+  rectM(wall,1.67,2.1,.32,.24,'#f6efdd');
+  wall.g.fillStyle = '#292937'; wall.g.font = 'bold 18px Arial'; wall.g.fillText('25',wall.x(1.72),wall.y(2.15));
+  F.quad(texOf(wall.c),0,0,.065,4.6,4.25,{offset:2});
+  const room = F.quad(yield* P(()=>betaGlass(true)),0,0,.13,2.7,3.6,{basic:true});
+  const closed = F.quad(yield* P(()=>betaGlass(false)),0,0,.13,2.7,3.6);
+  for (const side of [-1,1]) {
+    F.box(side*1.4,0,.13,.12,3.68,.19,'#191722');
+    F.box(side*1.53,0,.14,.14,3.85,.26,'#d9c3a0');
+    F.box(side*1.91,0,.42,.54,.45,.56,'#363641');
+    F.cyl(side*1.91,.44,.42,.037,1.15,'#6b4d32',6);
+    for (let i=0;i<4;i++) F.push(new THREE.IcosahedronGeometry(.31).translate(side*1.91+.13*Math.sin(i*2),1.12+i*.23,.42),['#344e30','#4b623d'][i%2]);
+  }
+  F.box(0,3.6,.14,2.9,.12,.24,'#191722');
+  F.box(0,3.72,.16,3.26,.18,.31,'#d9c3a0');
+  F.box(0,0,.22,2.86,.09,.42,'#837c78');
+  const pool = F.pool(0,1.25,2.3,'#5950ff',.6);
+  F.hooks.push((night,open)=>{room.visible=open; closed.visible=!open; pool.visible=open && night>0;});
+  return F.finish();
+}
+
+const BUILDERS = { beta: buildBeta, castigamatti: buildCastigamatti, krust: buildKrust, whisky: buildWhisky, taverna: buildTaverna, punkfunk: buildPunkfunk, wdmagione: buildWdMagione, lizard: buildLizard, monkey: buildMonkey, sanlorenzo: buildSanlorenzo, polacco: buildPolacco, drunks: buildDrunks, mindhouse: buildMindhouse };
 
 export function* buildFrontIter(kind) {
   const b = BUILDERS[kind]; if (!b) return null;

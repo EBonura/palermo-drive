@@ -16,7 +16,15 @@ const pick = a => a[(Math.random() * a.length) | 0];
 function itemGeo(shape) {
   const col = (g, h) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(h), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const P = [];
-  if (shape === 'crate') {   // a red plastic crate of green bottles with gold caps
+  if (shape === 'shaker') {
+    const band = (top, bottom, height, y, tint) => P.push(col(
+      new THREE.CylinderGeometry(top, bottom, height, 12).translate(0, y, 0), tint));
+    band(.18, .12, .42, .21, '#cbd7e5');
+    band(.19, .19, .045, .44, '#37376a');
+    band(.095, .18, .1, .51, '#f3f6fc');
+    band(.088, .088, .09, .605, '#929fb8');
+    band(.16, .155, .045, .25, '#4e64fc');
+  } else if (shape === 'crate') {   // a red plastic crate of green bottles with gold caps
     P.push(col(new THREE.BoxGeometry(0.62, 0.32, 0.42).translate(0, 0.16, 0), '#c8312a'), col(new THREE.BoxGeometry(0.66, 0.05, 0.46).translate(0, 0.33, 0), '#8a1f1a'));
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
       const x = -0.2 + i * 0.2, z = -0.1 + j * 0.2;
