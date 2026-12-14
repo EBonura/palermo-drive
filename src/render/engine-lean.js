@@ -203,13 +203,15 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         return;
       }
     }
+    const u = l.userData;
     if (leaves[n] !== l) {
       leaves[n] = l;
-      if (l.userData.leanBox) boxFor(l, n);
+      const b = u.leanBox;
+      if (b) copyBox(offset, b);
       else boxes[offset] = NaN;
     }
-    if (!l.userData.leanBox) boxQueue.push(n);
-    if (l.userData.leanSub === undefined) subQueue.push(l);
+    if (!u.leanBox) boxQueue.push(n);
+    if (u.leanSub === undefined) subQueue.push(l);
   }
   const isStaticRoot = o => o === worldRoot || (o.isGroup && /^props_/.test(o.name));
   function rebuild() {
@@ -231,7 +233,13 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       if (o.matrixWorldNeedsUpdate) o.updateMatrixWorld(true);
       if (o.isMesh) { always.push(o); return; }
       const n = addGroup(o, g);
-      for (const c of o.children) walk(c, n, under);
+      for (const c of o.children) {
+        // Distance-managed props are instanced meshes under a tile group.
+        // Send ordinary frozen cells straight to the packed leaf list.
+        if (!under && c._cellLevel && !c.matrixAutoUpdate && c.frustumCulled && !c.children.length)
+          addLeaf(c, n);
+        else walk(c, n, under);
+      }
     };
     const r = addGroup(scene, -1);
     for (const c of scene.children) {
@@ -256,8 +264,11 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       c = l.userData.leanBox = [_box.min.x, _box.min.z, _box.max.x, _box.max.z, _box.max.y, _box.min.y];
       if (again) { l.userData.leanSub = undefined; l.userData.leanJob = null; l.userData.leanLast = 0; l.userData.leanRuns = null; subQueue.push(l); }
     }
-    boxes[o] = c[0]; boxes[o + 1] = c[1]; boxes[o + 2] = c[2]; boxes[o + 3] = c[3]; boxes[o + 4] = c[4]; boxes[o + 5] = c[5];
+    copyBox(o, c);
     return true;
+  }
+  function copyBox(o, c) {
+    boxes[o] = c[0]; boxes[o + 1] = c[1]; boxes[o + 2] = c[2]; boxes[o + 3] = c[3]; boxes[o + 4] = c[4]; boxes[o + 5] = c[5];
   }
   // A single box round a 250 m chunk or a whole market catches one open street and the lot is drawn. So big leaves also get boxes per part of their area, each grown to hold whole triangles
   // or instances (none of them is cut, so there is no gap between them), and a leaf is hidden when every part is. The far terrain and far city change their index ranges as tiles come and go: they keep the one box.
@@ -505,10 +516,14 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     let e0 = Math.floor((lo + X) / (2 * X) * RAYS) - 1, e1 = Math.ceil((hi + X) / (2 * X) * RAYS) + 1;
     if (e0 < 0) e0 = 0; if (e1 > RAYS) e1 = RAYS;
     const y = top - camY, yb = bot - camY, fd = Math.sqrt(far), tan = y >= 0 ? y / d0 : y / fd, tanB = yb >= 0 ? yb / fd : yb / d0;
-    // A single unobstructed ray is enough to accept a box. Along the
-    // seafront most ranges include one, so skip the tree descent there.
+    // One visible ray suffices. Along the middle ray the wall distances
+    // and slopes both increase. If the nearest wall is beyond the box or
+    // even the steepest wall is too low, skip the whole tree traversal.
     const mid = (e0 + e1) >> 1;
-    if (recN[mid] === 0 && tan >= sBot[mid] && tanB <= sTop[mid]) return 0;
+    if (tan >= sBot[mid] && tanB <= sTop[mid]) {
+      const n = recN[mid], base = mid * REC;
+      if (!n || recD[base] > d0 || recS[base+n-1] <= Math.min(tan, sTop[mid])) return 0;
+    }
     if (useTree) {
       // Drop the differing low bits of the endpoint indices to get
       // their smallest common subtree. Its range may include extra rays,
