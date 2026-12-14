@@ -1578,16 +1578,19 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   function playTube(ev) {
     const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you';
-    const a = chest(atk), b = chest(def), yaw = Math.atan2(b.x - a.x, b.z - a.z);
+    const a = chest(atk), yaw = mine ? S.a : S.a + Math.PI;
     // Start with the open bell visible from the side camera.
     const dir = Math.cos(yaw) * S.nx - Math.sin(yaw) * S.nz > 0 ? -1 : 1;
-    const start = S.clock, contacts = [{ angle: 0 }];
+    const contactAngle = f => {
+      const p = chest(f), delta = Math.atan2(p.x - a.x, p.z - a.z) - yaw;
+      return dir * Math.atan2(Math.sin(delta), Math.cos(delta));
+    };
+    const start = S.clock, contacts = [{ angle: contactAngle(def) }];
     let length = gap(atk, def);
     for (const hit of ev.splash || []) {
       const f = S.foes.find(g => g.k === hit.i);
       if (!f) continue;
-      const p = chest(f), delta = Math.atan2(p.x - a.x, p.z - a.z) - yaw;
-      contacts.push({ angle: dir * Math.atan2(Math.sin(delta), Math.cos(delta)), hit });
+      contacts.push({ angle: contactAngle(f), hit });
       length = Math.max(length, gap(atk, f));
     }
     contacts.sort((x, y) => x.angle - y.angle);
