@@ -22,6 +22,7 @@
 // owner's own from src/jobs/job-delivery.js (passed by him on 22 Nov 2026) it is marked.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { paintMrPrince } from './mr-prince.js';
 import { PAY_X } from '../progress/economy.js';
 import { JOBS, KIND_COLOR } from '../events/event-calls.js';
 import { getRadio } from '../audio/radio.js';
@@ -59,10 +60,9 @@ const SHOUT = [   // the bandmate on the kerb, once the call is answered
 ];
 const HAND = [['Araciu câ chitarra, ca è dilicata! Nni viremu ô Zsa Zsa!', 'Easy with the guitar, it is delicate! See you at the Zsa Zsa!']];   // the bandmate when the case goes on
 const HIT = [['Crac! A chitarra!', 'Crack! The guitar!'], ['Ahia, u manicu!', 'Ouch, the neck!'], ['Attientu, ca si stuna!', 'Careful, it will go out of tune!']];   // a knock
-const THANKS = [['Sì n’angilu! Aju ancora tiempu ppì accurdari!', 'You are an angel! I still have time to tune it!'], ['Grazzi, mi salvasti a serata! Uara nni tocca a nuavutri!', 'Thanks, you saved my night! Now it is our turn!']];   // the guitarist at the door
 const L = {
   tag: ['Palermu pirduta', 'Palermo perduta'], label: ['Palermu pirduta: Zsa Zsa, 2010', 'Palermo perduta: Zsa Zsa, 2010'], guitar: ['Chitarra', 'Guitar'],
-  loaded: ['Chitarra carricata!', 'Guitar loaded!'], era: ['Palermu, ' + YEAR, 'Palermo, ' + YEAR], eraSub: ['U Zsa Zsa è apertu: c’è a fila ccà fuora', 'The Zsa Zsa is open: there is a queue outside'],
+  loaded: ['Chitarra carricata!', 'Guitar loaded!'], era: ['Palermu, ' + YEAR, 'Palermo, ' + YEAR], eraSub: ['Mr Prince t’aspetta â porta dû Zsa Zsa!', 'Mr Prince is waiting at the Zsa Zsa entrance!'],
   late: ['Truappu taiddu!', 'Too late!'],   // the owner's (src/jobs/job-delivery.js)
   lateSub: ['A banna sunò sienza chitarra', 'The band played without a guitar'], note: ['cchiù u bonus pû tiempu', 'plus a time bonus'],   // note: the owner's (src/jobs/job-delivery.js)
   base: ['Cunsigna', 'Delivery'], bonus: ['Bonus pû tiempu', 'Time bonus'], total: ['Tutali', 'Total'],   // the owner's (src/jobs/job-delivery.js)
@@ -119,6 +119,7 @@ function atlas() {   // the job's: the lit sign, the poster, the door, the spill
   // the spill on the ground
   const sg = g.createRadialGradient(832, 576, 4, 832, 576, 190); sg.addColorStop(0, 'rgba(255,170,80,.62)'); sg.addColorStop(.55, 'rgba(255,90,170,.22)'); sg.addColorStop(1, 'rgba(255,90,170,0)');
   g.fillStyle = sg; g.fillRect(640, 384, 384, 384);
+  paintMrPrince(g);
   return c;
 }
 // the permanent atlas (1024 x 512): the sign switched off (the same dark panel, the tubes unlit, no glow), the number plate at (0,384 to 256,512)
@@ -303,16 +304,19 @@ export default function setup(X) {
     quad(P, I, Uv, on(POSTER_U, 1.55), sc(R, 0.42), sc(Y, 0.7), [0, 384, 384, 1024]);     // the poster: 0.84 x 1.4 m
     quad(P, I, Uv, on(DOOR_U, 1.75), sc(R, 0.7), sc(Y, 1.75), [384, 384, 640, 1024]);     // the door and its glow: 1.4 x 3.5 m, the leaf 1.1 x 1.95 m
     const sp = at(DOOR_U, 2.6); quad(P, I, Uv, [sp[0], y0 + 0.07, sp[1]], sc([U[0], 0, U[1]], 2.6), sc([N[0], 0, N[1]], 2.6), [640, 384, 1024, 768]);   // the spill on the pavement: 5.2 m square
+    const [px,pz] = at(DOOR_U+1.02,RAIL_N+.38);
+    const py = groundAt(px,pz);
+    quad(P,I,Uv,[px,py+1.15,pz],sc(R,1.14),sc(Y,1.15),[712,772,952,1014]);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Uv, 2)); g.setIndex(I); g.computeBoundingSphere();
     const tex = new THREE.CanvasTexture(atlas()); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const m = new THREE.MeshBasicMaterial({ map: tex, ...basic() });
     const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5; mesh.matrixAutoUpdate = false; mesh.userData.leanMover = B.lean;
     scene.add(mesh); B.g.setDrawRange(6, 6);   // the lit sign takes the dark one's place (the first quad of the permanent mesh; its second quad is the number plate, which stays)
-    // the queue: a bouncer at the door and people along the wall, all looking at the door
+    // Mr Prince takes the old doorman's place, just outside the rail.
     const ids = [], add = (look, u, n) => { const p = at(u, n), id = pedestrians.spawnScripted(look, p[0], p[1]); if (id >= 0) { pedestrians.face(id, DOOR[0], DOOR[1]); ids.push(id); } };
-    add('suit', DOOR_U + 1.0, 0.9);
+    // Queue along the wall, facing the entrance.
     for (let i = 0; i < QUEUE_N; i++) add(pick(CROWD), DOOR_U - 1.3 - i * QUEUE_GAP, QUEUE_OFF + (i % 2) * 0.55);
-    D = { mesh, g, m, tex, ids, snd: null, guitarist: -1, sT: 0 };
+    D = { mesh, g, m, tex, ids, prince: {x:px,y:py+2.4,z:pz}, snd: null, guitarist: -1, sT: 0 };
     if (!toasted) { toasted = true; hud.toast(tx(L.era), tx(L.eraSub)); }
   }
   function undress() {
@@ -421,7 +425,14 @@ export default function setup(X) {
     if (!ok) { hud.result(`<h3>${esc(tx(L.late))}</h3><div class="row"><span>${esc(tx(L.lateSub))}</span></div>`, 3); return; }
     const bonus = Math.round(r.base * 0.9 * clamp(r.left / r.limit, 0, 1) * 2) / 2, k = GUITAR_FLOOR + (1 - GUITAR_FLOOR) * r.cond / 100, total = Math.round((r.base + bonus) * k * 2) / 2;
     r.total = total; X.addFare(total);
-    if (D) { const p = at(DOOR_U - 0.9, 1.7), id = pedestrians.spawnScripted('metal_leather', p[0], p[1]); if (id >= 0) { D.guitarist = id; pedestrians.face(id, car.x, car.z); say(tx(pick(THANKS)), head(id), 0.4); } }   // the guitarist comes out for it
+    if (D) {
+      const p = at(DOOR_U - 0.9,1.7), id = pedestrians.spawnScripted('metal_leather',p[0],p[1]);
+      if (id >= 0) { D.guitarist = id; pedestrians.face(id,car.x,car.z); }
+      const host = D.prince;
+      say(r.cond >= 90
+        ? ['Grazzi! Ora sì ca si sona!','Thanks! Now we can play!']
+        : ['A chitarra arrivau… e i cordi?','The guitar made it… what about the strings?'], () => host, .15, 2.8);
+    }
     const good = r.cond >= 90 && bonus >= r.base * 0.5;
     hud.result(`<h3>${esc(CLUB.name)}</h3>
       <div class="row"><span>${esc(tx(L.base))}</span><span>${eur(r.base)}</span></div>

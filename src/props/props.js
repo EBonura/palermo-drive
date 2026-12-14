@@ -2069,6 +2069,8 @@ function* generate(S, BUD) {
     const m = MODELS[model]; if (!m) return;
     if (propBlocked(x, z, 1.6, TREE_LIKE.has(model) || model === 'macchia' || model === 'shrub')) return;   // (decided as anywhere else, only not put)
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
+    // Leave the Zsa Zsa gate and its delivery bay clear of generated cars.
+    if (park && (x + 2165) ** 2 + (z + 1499) ** 2 < 5.5 ** 2) return;
     if (park && PARKED_TAKEN.has(slot)) return;
     if (globalThis.__treeAudit && TREE_LIKE.has(model)) auditTree(S.tk, model, x, z, s, new Error().stack);   // (measuring hook of tools: nothing runs without it)
     if (park) {   // a parked car the lapa knocked somewhere stays there for the session, also when its tile is built again
