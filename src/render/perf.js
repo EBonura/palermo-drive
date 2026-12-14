@@ -130,10 +130,11 @@ export function frameCheck(trip = false) {
   // Compare overlapping windows of three completed readout intervals.
   // Keep the position at the end of the middle interval for each low.
   const recent = [];
-  let low, lowX, lowZ;
+  let low, lowX, lowZ, lowLoop, lowHeight, work;
   function reset() {
     recent.length = 0;
     low = Infinity;
+    work = 0;
     total = draws = peak = peakWork = peakX = peakZ = stalls = 0;
     last = undefined;
     count = elapsed = worst = slow = 0;
@@ -152,6 +153,7 @@ export function frameCheck(trip = false) {
     worst = Math.max(worst, gap);
     if (gap > 25) slow++;
     if (trip) {
+      work += now - began;
       draws++;
       total += gap;
       if (gap > 25) stalls++;
@@ -166,16 +168,19 @@ export function frameCheck(trip = false) {
       out.textContent = `${(1000 * count / elapsed).toFixed(1)} FPS · max ${Math.round(worst)} ms · >25 ms ×${slow}`;
       if (trip) out.textContent += `\n${Math.floor(total / 1000)}s · ${(1000 * draws / total).toFixed(1)} FPS · >25 ×${stalls}\nmax ${Math.round(peak)} ms · loop ${Math.round(peakWork)} ms · (${peakX},${peakZ})`;
       if (trip) {
-        recent.push({ count, elapsed, x: car.x, z: car.z });
+        recent.push({ count, elapsed, work, x: car.x, z: car.z, height: car.flying ? car.agl : 0 });
+        work = 0;
         if (recent.length === 3) {
           const [a, b, c] = recent;
           const fps = 1000 * (a.count + b.count + c.count) / (a.elapsed + b.elapsed + c.elapsed);
           if (fps < low) {
             low = fps;
+            lowLoop = (a.work + b.work + c.work) / (a.count + b.count + c.count);
+            lowHeight = Math.round(b.height);
             lowX = Math.round(b.x);
             lowZ = Math.round(b.z);
           }
-          out.textContent += `\n3s low ${low.toFixed(1)} FPS · (${lowX},${lowZ})`;
+          out.textContent += `\n3s low ${low.toFixed(1)} FPS · (${lowX},${lowZ})\nloop ${lowLoop.toFixed(1)} ms · ${lowHeight} m AGL`;
           recent.shift();
         }
       }
