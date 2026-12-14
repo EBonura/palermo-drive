@@ -164,7 +164,7 @@ export function createPubs(X, { game }) {
         // people in front: the crowd of the hour, replaced when the hour changes from day to open
         const kind = isOpen(v) ? 'night' : 'day';
         if (v.crowd.length && (d > CROWD_DROP || kind !== v.crowdKind)) dropCrowd(v);
-        if (!v.crowd.length && d < CROWD_R && v.crowdTry < 4 && v.front) spawnCrowd(v);
+        if (!v.crowd.length && d < CROWD_R && v.crowdTry < 4 && v.front && v.def.crowd[kind] !== 0) spawnCrowd(v);
         if (v.cheerT > 0 && (v.cheerT -= 0.5) <= 0) for (const id of v.crowd) pedestrians.setBounce(id, false);
       }
       // "the player stopped at the door at night" for the achievements: 'pd-pub-stop' { id, name, hour } once per visit (re-armed beyond 30 m)

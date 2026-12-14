@@ -884,10 +884,10 @@ function betaGlass(open) {
   return texOf(c,4);
 }
 function* buildBeta() {
-  const F = new Front(), wall = yield* wallPaint(4.6,4.25,{base:'#e8d4ad',plinth:.42,courses:.46});
+  const F = new Front(), wall = yield* wallPaint(6.2,4.65,{base:'#e8d4ad',plinth:.42,courses:.46});
   rectM(wall,1.67,2.1,.32,.24,'#f6efdd');
   wall.g.fillStyle = '#292937'; wall.g.font = 'bold 18px Arial'; wall.g.fillText('25',wall.x(1.72),wall.y(2.15));
-  F.quad(texOf(wall.c),0,0,.065,4.6,4.25,{offset:2});
+  F.quad(texOf(wall.c),0,0,.065,6.2,4.65,{offset:2});
   const room = F.quad(yield* P(()=>betaGlass(true)),0,0,.13,2.7,3.6,{basic:true});
   const closed = F.quad(yield* P(()=>betaGlass(false)),0,0,.13,2.7,3.6);
   for (const side of [-1,1]) {
