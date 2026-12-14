@@ -33,7 +33,7 @@ for (const type of FOE_TYPES) {
     assert.deepEqual(d.foes, ring(10).foes);
     assert.ok(f.max <= 63);
     if (prev) {
-      assert.ok(f.max > prev.max && f.atb < prev.atb && f.perks.dmgK > prev.perks.dmgK);
+      assert.ok(f.max > prev.max);
       assert.ok(winPay(2,danger) > winPay(2,danger-1));
     }
     const extra = addFoe(d, type);
@@ -42,9 +42,9 @@ for (const type of FOE_TYPES) {
     prev = f;
   }
 }
-const fight = (lv, moves) => createDuel('rivale', {rival:{pac:81}, danger:5, perks:stats(lv), moves});
+const fight = (lv, moves) => createDuel('rivale', {rival:{pac:67}, danger:5, perks:stats(lv), moves});
 const a = fight(10), b = fight(1,['taliata','sfuttuta','timpesta','buaffa']);
-assert.equal(a.you.max,81);
+assert.equal(a.you.max,67);
 assert.equal(b.you.max,40);
 assert.equal(b.you.moves[0],'taliata');
 assert.equal(a.district,null);
@@ -55,7 +55,7 @@ assert.equal(b.foes[0].style,'manu');
 assert.ok(damage('buaffa',a.you,a.foes[0]).total < first.total);
 b.you.sciatu = 3;
 const reply = act(b,'you','taliata',0);
-assert.ok(reply.bis && reply.m > 1);
+assert.ok(reply.counter && reply.m === 1.25);
 const incoming = actRemote(a,0,reply.move,reply.hits,MOVES[reply.move].push);
 guard(a,incoming,'strong');
 assert.ok(incoming.total < reply.total);
@@ -73,7 +73,7 @@ for (const move of POOL.filter(m => MOVES[m].dmg)) {
     assert.equal(ev.total,Math.max(1,preview.total-12));
     assert.equal(ev.hits.reduce((a,b)=>a+b),ev.total);
     assert.ok(preview.per <= maxBlow(move,2,false));
-    assert.ok(!repeat || !ev.bis);
+    assert.ok(!repeat || !ev.counter);
   }
 }
 console.log('Passed districts, reinforcements, co-op packing, rewards, real stats, counters, repeats and multi-hit totals.');
@@ -95,7 +95,7 @@ for (const {level: danger} of DISTRICTS) {
   assert.equal(intent(d,0).move, danger >= 4 ? 'taliata' : 'buaffa');
   const ev = act(d,'them',null,0);
   assert.equal(d.foes[0].style, MOVES[ev.move].style);
-  assert.equal(ev.bis, danger >= 4);
+  assert.equal(ev.counter, danger >= 4);
   for (const type of FOE_TYPES) {
     const ring = createDuel(type, { danger });
     const styles = [];
@@ -113,10 +113,31 @@ for (const {level: danger} of DISTRICTS) {
 const group = createDuel('picciottu',{danger:3,foes:3,moves:['timpesta','taliata','buaffa','rifiatu']});
 group.you.sciatu = 10;
 group.foes.forEach(f => { f.pac = 999; f.style = 'vuci'; });
-assert.ok(act(group,'you','timpesta',0).bis);
+assert.ok(act(group,'you','timpesta',0).counter);
 assert.equal(group.you.style, 'manu');
 act(group,'you','rifiatu',0);
 assert.equal(group.you.style, 'manu');
 const spread = act(group,'you','timpesta',0);
-assert.ok(spread.repeat && !spread.bis && spread.ms.every(m=>m===0.7));
+assert.ok(spread.repeat && !spread.counter && spread.ms.every(m=>m===0.7));
 console.log('Passed stance changes, preview isolation, tier reactions, healing and repeated group attacks.');
+
+for (const type of ['rivale','picciottu']) {
+  const d = createDuel(type,{danger:3, rival:type==='rivale'?{}:null});
+  d.you.sciatu = 10;
+  const f = d.foes[0];
+  f.style = 'manu';
+  assert.equal(act(d,'you','taliata',0).push,7);
+  assert.equal(d.you.sciatu,9);
+  assert.equal(damage('taliata',d.you,f).push,2);
+  assert.equal(act(d,'you','taliata',0).push,2);
+  assert.equal(f.weak,2);
+  assert.equal(act(d,'you','timpulata',0).push,6);
+}
+const recv = fight(1);
+actRemote(recv,0,'taliata',[4],7);
+assert.equal(recv.you.weak,7);
+actRemote(recv,0,'taliata',[3],7);
+assert.equal(recv.you.weak,2);
+assert.equal(fight(1).you.sciatu,2);
+assert.equal(fight(10).you.sciatu,2);
+console.log('Passed +25% counters, repeated weakening cap, opening breath and resets.');

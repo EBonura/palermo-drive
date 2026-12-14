@@ -38,14 +38,13 @@ function think(b, policy) {
 }
 function attack(b, i) {
   const ev = R.act(b.d, 'you', b.goal, i);
-  if (ev.bis) b.bar = Math.max(b.bar, R.BIS_REFILL);
   b.goal = null;
   return ev;
 }
 function street(tier, lv, moves, policy = 'random') {
   const k = tier - 1, types = Array.from({length:STREET.gang[k]}, (_, i) => i ? pick(R.FOE_TYPES) : 'picciottu');
   const d = R.createDuel(types[0], { danger:tier, types, foes:types.length, moves, perks:stats(lv) });
-  const player = bot(d), bars = types.map(() => 0.05 + roll() * 0.25);
+  const player = bot(d), bars = d.foes.map(f => f.headStart + 0.05 + roll() * 0.25);
   let busy = 0, lastMine = false, join = 4 + roll()*4, time = 0;
   const pending = [];
   while (!d.over && time < 240) {
@@ -67,7 +66,6 @@ function street(tier, lv, moves, policy = 'random') {
       attack(player, R.alive(d)[0].k); busy = 1.5; lastMine = true;
     } else if (pending.length) {
       const i = pending.shift(), ev = R.act(d,'them',null,i);
-      if (ev.bis) bars[i] = Math.max(bars[i], R.BIS_REFILL);
       R.guard(d, ev, 'strong'); busy = 2; lastMine = false;
     }
   }
@@ -84,7 +82,7 @@ function duel(a, b, policy, other, moves) {
     const ev = attack(players[i], 0), dst = players[1-i].d;
     assert.ok(ev.hits.every((h,j) => h <= R.maxBlow(ev.move,2,j === ev.hits.length-1)));
     assert.equal(ev.hits.reduce((a,b)=>a+b,0),ev.total);
-    R.guard(dst, R.actRemote(dst,0,ev.move,ev.hits,R.MOVES[ev.move].push), 'strong');
+    R.guard(dst, R.actRemote(dst,0,ev.move,ev.hits,ev.push), 'strong');
     players[i].d.foes[0].pac = dst.you.pac;
     if (dst.over) return [i === 0, time, false];
     busy = 1.6;

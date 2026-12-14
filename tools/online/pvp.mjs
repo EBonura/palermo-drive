@@ -116,9 +116,10 @@ try {
       await ev(A, () => window.game.sfida.choose(0));
       const read = await until(() => ev(B, () => {
         const d = window.game.sfida.debug()?.duel;
-        return d?.foes[0].style === 'manu' && document.querySelector('.sf-card.counter .result')?.textContent.includes('+35%');
+        return d?.foes[0].style === 'manu' && !document.querySelector('.sf-card.counter, .sf-card .rim') &&
+          document.querySelector('.sf-card[data-m="taliata"] .c.dmg')?.textContent === '7';
       }), 10000);
-      ok('A real attack exposes a counter on the rival screen', !!read);
+      ok('Counter preview shows damage without recommending a card', !!read);
       ok('Both players see Manu after the first slap', await ev(A, () => document.querySelector('.sf-who .current')?.dataset.style === 'manu') && await ev(B, () => document.querySelector('.stance')?.dataset.style === 'manu'));
       if (shots) await shot(B, 'answer');
       ok('Repeat attack marked on the attacker screen', await ev(A, () => document.querySelector('.sf-card.spent .result')?.textContent.includes('−30%')));

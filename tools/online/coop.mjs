@@ -44,7 +44,7 @@ try {
   await wait('Both fighting', async () => (await read(B)).phase === 'fight' && (await read(A)).ally);
   const b = await read(B), a = await read(A);
   console.log(a,b);
-  assert.equal(b.watch,0); assert.equal(b.moves[0],'unghiu'); assert.equal(b.max,81); assert.notEqual(b.max,a.max);
+  assert.equal(b.watch,0); assert.equal(b.moves[0],'unghiu'); assert.equal(b.max,67); assert.notEqual(b.max,a.max);
   assert.deepEqual(a.foe,b.foe);
   await sleep(850); await shot('fight');
   await wait('Guest can act', async () => { const p = await read(B); return !p.cur && p.breath >= 3; });

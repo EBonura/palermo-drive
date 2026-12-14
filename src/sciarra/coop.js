@@ -1,7 +1,7 @@
 // One partner per public NPC ring. Ordered relay messages have eight bytes:
 // tag, session, operation, five payload bytes. Only the host advances NPCs.
 // Slot numbers stay stable even when the original fight already had casualties.
-import { act, actRemote, guard, createDuel, FOE_TYPES, TYPES, MOVES, POOL, BIS_REFILL, mult, SCIATU_MAX } from './sfida-rules.js';
+import { act, actRemote, guard, createDuel, FOE_TYPES, TYPES, MOVES, POOL, mult, SCIATU_MAX } from './sfida-rules.js';
 import { levels, perks } from './skills.js';
 const ASK = 1, META = 2, START = 3, READY = 4, PICK = 5, LEFT = 6, PING = 7, STATE = 8, HIT = 9, RETRY = 10, LOST = 11;
 const WIND = 12; // remaining four bytes carry each NPC’s breath and bar fraction
@@ -186,7 +186,7 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
       const move = moves[b[4]], mv = MOVES[move];
       const ev = actRemote(d, b[3], move, Array.from(b.slice(5)), mv.push);
       if (ev) {
-        ev.m = mult(mv.style, d.you.style); ev.bis = ev.m > 1;
+        ev.m = mult(mv.style, d.you.style); ev.counter = ev.m > 1;
         ev.drained = Math.min(mv.drain || 0, d.you.sciatu); d.you.sciatu -= ev.drained;
         playMove(ev, s.foes[b[3]]);
       }
@@ -214,7 +214,6 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
     if (c.targetGuest) return false;
     const ev = act(c.helper, 'them', null, foe.k);
     if (!ev) return false;
-    if (ev.bis) foe.bar = Math.max(foe.bar, BIS_REFILL);
     c.post(HIT, c.slots.indexOf(foe.k), moves.indexOf(ev.move), ...ev.hits);
     guard(c.helper, ev, 'strong'); hud(c, c.helper.you.pac);
     partner(foe, ev.move, true);

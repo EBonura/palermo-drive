@@ -21,12 +21,11 @@ export const STATS = [
 ];
 // what each level gives (index = level - 1). Level 1 is what everyone has: the fight as it was tuned before the stats.
 export const EFFECT = {
-  forza: [1.0, 1.111, 1.222, 1.333, 1.444, 1.556, 1.667, 1.778, 1.889, 2.0],        // x damage on every hit of every move (a flat +1..+5 made the free Buaffa and the Timpesta run away)
-  pacienza: [0, 5, 9, 14, 18, 23, 27, 32, 36, 41],                          // + Pacienza (40 at level 1; +4 a level beat every other stat in PvP)
-  ciatu: [0.0, 0.042, 0.084, 0.127, 0.169, 0.211, 0.253, 0.296, 0.338, 0.38],             // how much more breath a tap (or a second held) gives: 1 + this (src/sciarra/sfida-rules.js breathe). 1.44 at the top left the taps without weight at high levels (the bots of 11 Dec 2026)
-  ciatu0: [0, 0, 1, 1, 1, 2, 2, 2, 3, 3],                                   // + breath at the start (2 at level 1)
-  lestizza: [1.0, 0.958, 0.916, 0.873, 0.831, 0.789, 0.747, 0.704, 0.662, 0.62], // the bar's time (and the charge is 1/this faster)
-  parata: [0.0, 0.056, 0.111, 0.167, 0.222, 0.278, 0.333, 0.389, 0.444, 0.5],           // the share taken off every hit, by itself (there is no parry by hand any more: the owner, 11 Dec 2026)
+  forza: [1.0, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45],
+  pacienza: [0, 3, 6, 9, 12, 15, 18, 21, 24, 27],
+  ciatu: [0.0, 0.025, 0.05, 0.075, 0.1, 0.125, 0.15, 0.175, 0.2, 0.225],
+  lestizza: [1.0, 0.977, 0.954, 0.931, 0.908, 0.885, 0.862, 0.839, 0.816, 0.793],
+  parata: [0.0, 0.03, 0.06, 0.09, 0.12, 0.15, 0.18, 0.21, 0.24, 0.27],
   parataWin: [1, 1.08, 1.16, 1.24, 1.32, 1.4, 1.48, 1.56, 1.64, 1.72],      // x what each tap of a block adds to its bar (src/sciarra/sfida.js braceUp; it was the timed parry's window)
 };
 export const stat = id => STATS.find(s => s.id === id) || null;
@@ -65,5 +64,5 @@ export function earn(beaten, danger) { const p = winPay(beaten, danger); garage.
 // what the levels add up to, for the fight (the same shape the skill tree gave, so src/sciarra/sfida-rules.js reads it unchanged). lv: other levels (a preview, or a remote player)
 export function perks(lv = levels()) {
   const at = (id, t = id) => EFFECT[t][Math.max(1, Math.min(MAX_LEVEL, lv[id] | 0 || 1)) - 1], f = at('forza'), atb = at('lestizza'), avg = STATS.reduce((t, s) => t + Math.max(1, Math.min(MAX_LEVEL, lv[s.id] | 0 || 1)), 0) / STATS.length;
-  return { lv: avg, dmgK: f, costLess: {}, pac: at('pacienza'), ciatu0: at('ciatu', 'ciatu0'), ciatuBar: at('ciatu'), parryWin: at('parata', 'parataWin'), atbK: atb, parryK: at('parata'), parryCiatu: 0, windK: 1 / atb };
+  return { lv: avg, dmgK: f, costLess: {}, pac: at('pacienza'), ciatuBar: at('ciatu'), parryWin: at('parata', 'parataWin'), atbK: atb, parryK: at('parata'), parryCiatu: 0, windK: 1 / atb };
 }

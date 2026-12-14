@@ -29,7 +29,7 @@ assert.deepEqual(messages[1], [28, 17, 3, 40, duel.foes[1].pac, 7, duel.foes[3].
 assert.deepEqual(s.coop.slots, [1, 2, 3]);
 globalThis.document = { createElement:() => ({ remove() {} }) };
 receive(4, 0, ...duel.you.moves.map(m => POOL.indexOf(m)));
-assert.equal(s.coop.helper.you.max, 58);
+assert.equal(s.coop.helper.you.max, 52);
 assert.equal(co.receive(peer, Uint8Array.of(28, 16, 5, 0, 1, 3), p, true), false);
 assert.equal(co.next(), false);
 receive(5, 0, 1, 3);
