@@ -46,6 +46,7 @@ export const measureFrames = async (seconds, sections = false) => {
   const links = sections && new URLSearchParams(location.search).has('shadertrace') ? [] : undefined;
   const glLinks = links ? [] : undefined;
   const uploads = sections && new URLSearchParams(location.search).has('uploads');
+  const buffers = uploads && new URLSearchParams(location.search).has('meshtrace') ? [] : undefined;
   const textures = uploads ? [] : undefined;
   let lastSlow = sections ? g.world.stats().slow?.at(-1) : null;
   const restore = [];
@@ -111,6 +112,26 @@ export const measureFrames = async (seconds, sections = false) => {
     // the WebGL overloads' source offsets and element counts, without a GPU sync.
     if (uploads) {
       const gl = r.getContext();
+      // Optional attribution pass. Index arrays while the lean renderer
+      // exposes the projected scene, including detached upload proxies.
+      const owners = buffers && new WeakMap();
+      if (buffers) {
+        const seen = new WeakSet(), before = g.scene.onBeforeRender;
+        g.scene.onBeforeRender = function (...args) {
+          before.apply(this, args);
+          this.traverse(o => {
+            const geo = o.geometry;
+            if (!geo || seen.has(geo)) return;
+            seen.add(geo);
+            const name = o.name || o.parent?.name || o.material?.type || o.type;
+            for (const [key, a] of Object.entries({ ...geo.attributes, index: geo.index })) {
+              const array = a?.isInterleavedBufferAttribute ? a.data.array : a?.array;
+              if (array) owners.set(array, [geo.id, name, key, array.constructor.name]);
+            }
+          });
+        };
+        restore.push(() => { g.scene.onBeforeRender = before; });
+      }
       for (const key of ['bufferData', 'bufferSubData']) {
         const fn = gl[key], sub = key === 'bufferSubData', label = sub ? 'changed' : 'newBytes';
         gl[key] = function (...args) {
@@ -118,6 +139,7 @@ export const measureFrames = async (seconds, sections = false) => {
           if (costs && data) {
             const bytes = typeof data === 'number' ? data :
               args[4] ? args[4] * data.BYTES_PER_ELEMENT : data.byteLength - (args[3] || 0) * (data.BYTES_PER_ELEMENT || 1);
+            if (buffers && !sub && bytes >= 32768) buffers.push([frames.length, bytes, ...(owners.get(data) || [])]);
             costs[label] = (costs[label] || 0) + bytes;
             costs.buffers = (costs.buffers || 0) + 1;
           }
@@ -212,7 +234,7 @@ export const measureFrames = async (seconds, sections = false) => {
     cadence, p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
     // Compact rows keep long drives within WebKit's message limit.
-    textures, transfers: uploads ? frames.map(f => [f.render, f.costs?.newBytes || 0, f.costs?.changed || 0, f.costs?.buffers || 0, f.costs?.uploadMs || 0, f.costs?.textureMs || 0, f.costs?.prepare || 0, f.costs?.shadow || 0, f.x, f.z]) : undefined,
+    buffers, textures, transfers: uploads ? frames.map(f => [f.render, f.costs?.newBytes || 0, f.costs?.changed || 0, f.costs?.buffers || 0, f.costs?.uploadMs || 0, f.costs?.textureMs || 0, f.costs?.prepare || 0, f.costs?.shadow || 0, f.x, f.z]) : undefined,
     refresh: { initial: initialRefresh, final: g.perf.stats().refreshMs, skipped }, ticks,
     reads, links, glLinks, late,
     busy: sections ? frames.filter(f => f.start - f.began >= 8 || f.render >= 10 || f.gap > 25) : undefined,
