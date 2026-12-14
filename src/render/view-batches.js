@@ -11,7 +11,7 @@ function poolFor(o) {
   // Account for sway and leaf flutter before instance scaling (tree-detail.js).
   if (tree) half.addScalar(0.1);
   const vehicle = !!o.userData.viewVehicle;
-  const detailed = vehicle || (tree && (g.index || g.attributes.position).count >= 500 * 3);
+  const detailed = vehicle || (tree && (g.index || g.attributes.position).count >= 200 * 3);
   return { center, half, tree, vehicle, detailed, mat: o.material, color: !!o.instanceColor, sources: [], mesh: null };
 }
 
@@ -36,9 +36,16 @@ function bounds(o, pool) {
   return b;
 }
 
-function upload(attr, n) {
-  attr.clearUpdateRanges();
-  attr.addUpdateRange(0, n * attr.itemSize);
+function upload(attr, first, end) {
+  // A culled batch may still have an unconsumed update from a previous
+  // frame. Keep the union until Three actually uploads and clears it.
+  const start = first * attr.itemSize, stop = end * attr.itemSize;
+  const pending = attr.updateRanges[0];
+  if (pending) {
+    const last = Math.max(stop, pending.start + pending.count);
+    pending.start = Math.min(start, pending.start);
+    pending.count = last - pending.start;
+  } else attr.addUpdateRange(start, stop - start);
   attr.needsUpdate = true;
 }
 
@@ -101,7 +108,7 @@ export function viewBatches(test, outsideView) {
           keys.fill(-1);
           pool.wholeCell = wholeCell;
         }
-        let dirty = false;
+        let dirtyStart = n, dirtyEnd = 0;
         // A tree cell is already culled and faded as a unit. Copy contiguous
         // cells only when a source changes or moves within the packed draw.
         if (wholeCell) {
@@ -113,7 +120,8 @@ export function viewBatches(test, outsideView) {
               keys[k] = o.id; keys[k+1] = o.count; keys[k+2] = a.version; keys[k+3] = c ? c.version : 0;
               m.instanceMatrix.array.set(a.count === o.count ? a.array : a.array.subarray(0, 16 * o.count), offset * 16);
               if (c) m.instanceColor.array.set(c.count === o.count ? c.array : c.array.subarray(0, 3 * o.count), offset * 3);
-              dirty = true;
+              if (offset < dirtyStart) dirtyStart = offset;
+              dirtyEnd = offset + o.count;
             }
             offset += o.count;
           }
@@ -123,7 +131,8 @@ export function viewBatches(test, outsideView) {
           keys[k] = o.id; keys[k+1] = j; keys[k+2] = a.version; keys[k+3] = c ? c.version : 0;
           for (let v = 0; v < 16; v++) m.instanceMatrix.array[i*16+v] = a.array[j*16+v];
           if (c) for (let v = 0; v < 3; v++) m.instanceColor.array[i*3+v] = c.array[j*3+v];
-          dirty = true;
+          if (i < dirtyStart) dirtyStart = i;
+          dirtyEnd = i + 1;
         }
         // For one partially visible cell, keep the original sort depth.
         // A pooled mesh may have last been used somewhere else in town.
@@ -137,7 +146,10 @@ export function viewBatches(test, outsideView) {
           }
         }
         m.count = n;
-        if (dirty) { upload(m.instanceMatrix, n); if (m.instanceColor) upload(m.instanceColor, n); }
+        if (dirtyEnd) {
+          upload(m.instanceMatrix, dirtyStart, dirtyEnd);
+          if (m.instanceColor) upload(m.instanceColor, dirtyStart, dirtyEnd);
+        }
         flat.push(m);
       }
       sources.length = 0;
