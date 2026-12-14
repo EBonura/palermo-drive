@@ -32,14 +32,15 @@ const mesh = frame(), version = mesh.instanceMatrix.version;
 assert.equal(mesh.count, 2);
 assert.equal(batches.stats.culled, 2);
 assert.equal(frame().instanceMatrix.version, version);
-// A single changed slot only needs its own matrix and colour. Updates
+// Repainting a single slot changes only its colour. Pending updates
 // not consumed by the renderer must survive a second change.
 mesh.instanceMatrix.clearUpdateRanges();
 mesh.instanceColor.clearUpdateRanges();
 function checkUpload(start, count) {
-  for (const attr of [mesh.instanceMatrix, mesh.instanceColor]) {
-    assert.deepEqual(attr.updateRanges, [{ start: start * attr.itemSize, count: count * attr.itemSize }]);
-  }
+  const attr = mesh.instanceColor;
+  assert.deepEqual(attr.updateRanges, [{ start: start * attr.itemSize, count: count * attr.itemSize }]);
+  assert.deepEqual(mesh.instanceMatrix.updateRanges, []);
+  assert.equal(mesh.instanceMatrix.version, version);
 }
 b.setColorAt(0, new THREE.Color(0, 1, 0));
 b.instanceColor.needsUpdate = true;
@@ -49,6 +50,12 @@ a.setColorAt(0, new THREE.Color(0, 0, 1));
 a.instanceColor.needsUpdate = true;
 assert.equal(frame().instanceColor.getZ(0), 1);
 checkUpload(0, 2);
+mesh.instanceColor.clearUpdateRanges();
+b.setMatrixAt(0, new THREE.Matrix4().makeTranslation(2, 0, 0));
+b.instanceMatrix.needsUpdate = true;
+assert.equal(frame().instanceMatrix.array[28], 2);
+assert.deepEqual(mesh.instanceMatrix.updateRanges, [{ start:16, count:16 }]);
+assert.deepEqual(mesh.instanceColor.updateRanges, []);
 a.setMatrixAt(0, new THREE.Matrix4().makeTranslation(20, 0, 0));
 a.instanceMatrix.needsUpdate = true;
 assert.equal(frame().count, 1);
