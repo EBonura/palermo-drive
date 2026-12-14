@@ -8,7 +8,7 @@
 //   left stick, steer               stick or d-pad  move                 stick or d-pad  choose (wheel), move (list, card)
 //   RT gas        LT brake, reverse A  confirm      B  back              A confirm, B back
 //   A nitro       and handbrake     Start  close the menu                offer card: A accept, B refuse
-//   B horn        Y camera          Y  map or list (the picker)          X / RB accept / refuse a call or a tape          arrival card: A yes, B no
+//   B horn        Y camera          Y  map or list (the picker)          X / D-pad down accept / refuse a call or a tape          arrival card: A yes, B no
 //   On foot: LS walk, RS look, RT run, A jump, LB steal, RB get in, B call ride.
 //   X answers or joins. LT is the only slap button, including inside the join ring.
 //   LB fly, RB exit   Select big map    X  events on the map
@@ -51,7 +51,7 @@ html.pd-gp .tc { display: none !important; }
 `;
 const ICON = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9.5 9h13a5 5 0 0 1 4.9 4l1.5 8a3.2 3.2 0 0 1-5.6 2.4L20 20.5h-8L8.2 23.4A3.2 3.2 0 0 1 2.6 21l1.5-8a5 5 0 0 1 4.9-4z"/><path d="M9 13v4M7 15h4"/><circle cx="21" cy="13.5" r=".8"/><circle cx="23.5" cy="16" r=".8"/></svg>';
 
-export function setupGamepad({ game, car, turnFootView }) {
+export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFootView }) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
 
   // ---- the popup: a pad came, a pad went ----
@@ -196,7 +196,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (ring) ring.click();
     if (answering && (c === 'drive' || c === 'list')) {
       if (X) tap('KeyQ');
-      else if (RB) tap('KeyE');
+      else if (dDown) tap('KeyE');
     }
     if (c === 'drive') {
       // a drink offered by another player: A takes it and B refuses it while the driving goes on
@@ -230,15 +230,16 @@ export function setupGamepad({ game, car, turnFootView }) {
       if (car?.onFoot && LT && !ring) tap('KeyF');
       if (car?.onFoot || answering) delete held.x;
       else if (X || held.x) shortLong('x', b(2), t, 'KeyO', 'KeyJ');
-      if (!answering) {
-        if (RB) tap(car?.onFoot ? 'KeyQ' : 'KeyE');
-        else if (LB && car?.onFoot) tap('KeyE');
+      // Q and E also answer the phone. Keep vehicle buttons independent of prompts.
+      if (game.state === 'play') {
+        if (RB) useOwnVehicle();
+        else if (LB && car?.onFoot) stealNearbyCar();
       }
       if (B && car?.onFoot && !offer) tap('KeyR');   // on foot: call your vehicle to the road beside you
       if (Y) tap('KeyC'); if (SEL) tap('KeyG'); if (START) tap('KeyP');
       if (!car?.onFoot) shortLong('l3', b(10), t, 'KeyR', 'KeyV');   // reset; kept down, the next vehicle owned
       if (R3) tap('KeyU');
-      if (dUp) tap('KeyT'); if (dDown) tap('KeyB'); if (dLeft) tap('KeyN');
+      if (dUp) tap('KeyT'); if (dDown && !answering) tap('KeyB'); if (dLeft) tap('KeyN');
       shortLong('right', b(15), t, 'KeyM', 'KeyK');   // next song; kept down, the next station
       // the right stick in the car (on foot it looks around): a push up turns the lights, left and right the indicators, down the hazards
       const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;

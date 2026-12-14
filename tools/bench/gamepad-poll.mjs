@@ -20,7 +20,7 @@ try {
     navigator.getGamepads = () => { polls++; return slots; };
     for (const type of ['keydown', 'keyup']) addEventListener(type, e => events.push(type + ' ' + e.code));
     const game = { state:'play' };
-    controls.setupGamepad({ game, car });
+    controls.setupGamepad({ game, car, useOwnVehicle: () => events.push('keydown Vehicle'), stealNearbyCar: () => events.push('keydown Steal') });
     const step = () => next(time += 1000 / 120);
     for (let i = 0; i < 120; i++) step();
     const empty = polls;
@@ -60,7 +60,8 @@ try {
     let offset = events.length;
     const prompt = controls.createAnswer({ T: s=>s });
     prompt.show({ yes:'yes', no:'no' });
-    press(5); // RB refuses the prompt without entering the car.
+    press(5); // RB uses the vehicle without touching the prompt.
+    press(13); // Decline without also drinking.
     prompt.hide();
     prompt.show({ yes:'yes', no:'no' });
     button(2,true); prompt.hide(); frames(); button(2,false);
@@ -106,15 +107,15 @@ try {
     for (let i = 0; i < 15; i++) step();
     return { empty, gas, active, writes, family, events, walking, stopped, answer, joined, onJoin, street, stillWalking, combat, foot, steal, driving };
   });
-  assert.deepEqual(result.answer, ['KeyE','KeyQ']);
+  assert.deepEqual(result.answer, ['Vehicle','KeyE','KeyQ']);
   assert.equal(result.joined, 1);
   assert.deepEqual(result.onJoin, []);
   assert.deepEqual(result.street, ['KeyF', 'KeyU']);
   assert.equal(result.stillWalking, 0.8);
   assert.deepEqual(result.combat, []);
-  assert.deepEqual(result.foot, ['Space','KeyR','KeyE','KeyQ']);
-  assert.deepEqual(result.steal, ['KeyE']);
-  assert.deepEqual(result.driving, ['KeyF','KeyE']);
+  assert.deepEqual(result.foot, ['Space','KeyR','Steal','Vehicle']);
+  assert.deepEqual(result.steal, ['Steal']);
+  assert.deepEqual(result.driving, ['KeyF','Vehicle']);
   assert.ok(result.empty >= 9 && result.empty <= 11);
   assert.equal(result.active, 121);
   assert.equal(result.writes, 0);

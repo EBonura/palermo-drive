@@ -556,7 +556,6 @@ const hopArc = k => 4 * HOP_H * k * (1 - k);
 let footYaw = 0, footPitch = 0;
 function setOnFoot(on, walkerHeading = car.th) {
   if (on === onFoot) return;
-  if (on && answerUp()) return;   // a call or a tape is asking: answer it first, by key, pad or tap alike (the keyboard's E already waited)
   if (on && (car.flying || car.wet > 0.05 || car.agl > 2)) return;
   const bailV = on ? [car.vx, car.vz] : null;   // getting out while moving is allowed (the owner, 5 Dec 2026): you land with a little of its speed
   const rolling = on && Math.hypot(car.vx, car.vz) > COAST_V;   // and since 10 Dec 2026 the vehicle goes on with the speed it had until it stops (src/player/vehicle-coast.js); slower than that it stops where you jump
@@ -822,7 +821,12 @@ addEventListener('keydown', e => {
 const actionButton = document.createElement('button');
 actionButton.type = 'button'; actionButton.className = 'pd-act'; actionButton.textContent = 'E · SCINNI'; actionButton.hidden = true;
 actionButton.setAttribute('aria-label', 'Scinni râ màchina');
-onPress(actionButton, () => { if (game.state !== 'play') return; if (onFoot) enterOwnCar(); else if (!actionButton.disabled) setOnFoot(true); });
+function useOwnVehicle() {
+  if (game.state !== 'play' || sfida?.active()) return;
+  if (onFoot) enterOwnCar();
+  else if (!actionButton.disabled) setOnFoot(true);
+}
+onPress(actionButton, () => { if (onFoot || !answerUp()) useOwnVehicle(); });
 zone('act').appendChild(actionButton);
 const vehiclePrompt = createVehiclePrompt({
   parent: zone('act'),
@@ -1212,7 +1216,7 @@ const placeStart = (x, z) => new Promise(done => {
 });
 const cloud = createCloudSave(); cloud.start();
 setupUI({ getArrotini: () => traffic.arrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, mapPin, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
-setupGamepad({ game, car, turnFootView: vehicle.turnFootView });
+setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFootView: vehicle.turnFootView });
 let footLookDrag = null;
 const canLookOnFoot = () => game.state === 'play' && !game.garage && car.onFoot && !freeCam && !filmCam;
 canvas.addEventListener('pointerdown', e => {

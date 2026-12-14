@@ -50,7 +50,7 @@ try {
   await until(() => !game.car.onFoot && !game.car.flying);
   assert.equal(await read(() => game.vehicle.camState.mode), drivingView);
   await read(pos => game.placeAt(pos[0], pos[1], pos[2]+0.3), spawn);
-  await key('KeyE');
+  await pad(5);
   await until(() => game.car.onFoot);
   assert.ok(await read(() => Math.abs(Math.sin(game.car.footViewHeading-game.car.th-0.6)) < 0.001 && Math.abs(game.car.footViewPitch-0.2)<0.001));
   console.log('Driving mode, walking pitch and relative look direction restored');
@@ -113,12 +113,12 @@ try {
   assert.deepEqual(await read(() => commands), ['KeyC']);
   await pad(4);
   await until(() => !game.car.onFoot && game.vehicle.borrowed());
-  assert.deepEqual(await read(() => commands), ['KeyC','KeyE']);
+  assert.deepEqual(await read(() => commands), ['KeyC']);
   const view = await read(() => game.vehicle.camState.mode);
   assert.equal(view, drivingView);
   await pad(3);
   assert.notEqual(await read(() => game.vehicle.camState.mode), view);
-  assert.deepEqual(await read(() => commands), ['KeyC','KeyE','KeyC']);
+  assert.deepEqual(await read(() => commands), ['KeyC','KeyC']);
   console.log('Triangle recentred on foot and changed driving view. L1 alone took the parked', model);
   const chosen = await read(() => game.vehicle.camState.mode);
   await page.reload();
