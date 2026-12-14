@@ -76,3 +76,89 @@ grove[2].instanceColor.needsUpdate = true;
 checkCells(grove);
 checkCells(grove.slice().reverse());
 console.log('Passed compact attributes, batching, movement and tree cell checks.');
+
+// A near tree can have hundreds of triangles. Its crown moves before
+// scaling, and only the view planes may exclude it from a visible cell.
+const crown = new THREE.BoxGeometry(2, 4, 6, 8, 8, 8);
+const cell = source();
+cell.geometry = crown;
+cell.userData.viewTree = true;
+cell.setMatrixAt(0, new THREE.Matrix4().makeScale(10, 10, 10));
+cell.setMatrixAt(1, new THREE.Matrix4().makeTranslation(30, 0, 0));
+cell.instanceMatrix.needsUpdate = true;
+const trees = viewBatches(() => { throw Error('unexpected tree occlusion test'); },
+  (box, off) => box[off] > 12 || box[off+2] < 11);
+function drawTrees(whole = false) {
+  const list = [];
+  assert.ok(trees.add(cell));
+  trees.flush(list, whole);
+  return list;
+}
+const [packed] = drawTrees();
+assert.equal(packed.count, 1);
+assert.equal(packed.instanceMatrix.array[0], 10);
+assert.equal(trees.stats.skippedTris, crown.index.count / 3);
+assert.equal(drawTrees(true)[0], cell);
+assert.equal(cell.count, 2);
+cell.setMatrixAt(0, new THREE.Matrix4().makeTranslation(45, 0, 0));
+cell.instanceMatrix.needsUpdate = true;
+assert.equal(drawTrees().length, 0);
+cell.setMatrixAt(1, new THREE.Matrix4().makeTranslation(12, 0, 0));
+cell.instanceMatrix.needsUpdate = true;
+const [shifted] = drawTrees();
+assert.equal(shifted.count, 1);
+assert.equal(shifted.instanceMatrix.array[12], 12);
+console.log('Detailed tree bounds cover wind, movement and whole-cell fallback.');
+
+// The same parked vehicle can tip, be pushed, or be taken from the pool.
+// Keep the gameplay slots untouched across all of these transitions.
+const car = source(), original = car.material;
+car.userData.viewVehicle = true;
+const cars = viewBatches(() => { throw Error('unexpected car occlusion test'); },
+  (b, off) => b[off] > 10);
+assert.equal(cars.add(car, true), false);
+car.material = original.clone();
+assert.equal(cars.add(car), false);
+car.material = original;
+function carsInView() {
+  const list = [];
+  assert.ok(cars.add(car));
+  cars.flush(list);
+  return list;
+}
+assert.equal(carsInView()[0].count, 1);
+const collision = new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(12, 1, 0);
+car.setMatrixAt(1, collision);
+car.instanceMatrix.needsUpdate = true;
+assert.equal(carsInView()[0], car);
+car.setMatrixAt(0, new THREE.Matrix4().makeTranslation(40, 0, 0));
+car.instanceMatrix.needsUpdate = true;
+const [tipped] = carsInView();
+assert.equal(tipped.count, 1);
+assert.deepEqual([...tipped.instanceMatrix.array.slice(0, 16)], [...car.instanceMatrix.array.slice(16, 32)]);
+assert.equal(car.count, 2);
+assert.equal(car.instanceMatrix.array[12], 40);
+console.log('Parked vehicle movement, material changes and source indices pass.');
+
+const neighbor = source();
+neighbor.geometry = crown;
+neighbor.userData.viewTree = true;
+neighbor.computeBoundingSphere();
+const firstOnly = [];
+trees.add(neighbor);
+neighbor.setMatrixAt(0, new THREE.Matrix4().makeTranslation(11, 0, 0));
+neighbor.instanceMatrix.needsUpdate = true;
+neighbor.computeBoundingSphere();
+trees.flush(firstOnly);
+assert.equal(firstOnly[0].boundingSphere, neighbor.boundingSphere);
+for (const whole of [false, true, false]) {
+  const list = [];
+  trees.add(cell);
+  trees.add(neighbor);
+  trees.flush(list, whole);
+  assert.equal(list[0].count, whole ? 4 : 2);
+  assert.equal(list[0].frustumCulled, false);
+  assert.notEqual(list[0].boundingSphere, neighbor.boundingSphere);
+  assert.equal(list[0].instanceMatrix.array[12], whole ? 45 : 12);
+}
+console.log('Sort bounds and switching instance layouts pass.');

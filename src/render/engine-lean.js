@@ -374,12 +374,16 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     while (k >= 0 && recD[base + k] > qd) k--;
     return k >= 0 && recS[base + k] > t;
   }
-  // 0 visible, 1 behind the walls, 2 outside the fan
-  function test(B, o) {
+  function outsideView(B, o) {
     for (let k = 0; k < 16; k += 4) {
       if (side[k] * B[o + corner[k]] + side[k+1] * B[o + corner[k+1]] +
-          side[k+2] * B[o + corner[k+2]] + side[k+3] < -0.5) return 2;
+          side[k+2] * B[o + corner[k+2]] + side[k+3] < -0.5) return true;
     }
+    return false;
+  }
+  // 0 visible, 1 behind the walls, 2 outside the fan
+  function test(B, o) {
+    if (outsideView(B, o)) return 2;
     const x0 = B[o], z0 = B[o + 1], x1 = B[o + 2], z1 = B[o + 3], top = B[o + 4], bot = B[o + 5];
     const ax = x0 - camX, bx = x1 - camX, az = z0 - camZ, bz = z1 - camZ;
     const ndx = Math.max(0, ax, -bx), ndz = Math.max(0, az, -bz), near2 = ndx * ndx + ndz * ndz;
@@ -464,7 +468,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
 
   // ---------- each frame, after the props' distance cull and before three walks the scene ----------
-  const batches = viewBatches(test);
+  const batches = viewBatches(test, outsideView);
   const trueChildren = { saved: null }, flat = [];
   const hiddenNow = [];   // what occ removed this frame (read by the validator in tools/build/enginebench.mjs)
   const prevBR = scene.onBeforeRender, prevAR = scene.onAfterRender;
@@ -490,7 +494,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         const a = always[n]; if (a.isInstancedMesh && a.count === 0) continue;   // an empty pool still costs three a full program setup
         const m = a.userData.leanMover;   // something that moves but stays inside known boxes (src/environment/sea.js, the boats)
         if (m && fanOK && a.visible && verdict(m.box, 0, m.parts, m) !== 0) { hiddenNow.push(a); continue; }
-        if (!batch || !a.userData.viewMaterial || !batches.add(a)) flat.push(a);
+        if (!batch || !a.userData.viewMaterial || !batches.add(a, api.wholeVehicles)) flat.push(a);
       }
       let hid = 0, out = 0, tested = 0;
       for (let n = 0; n < leaves.length; n++) {
@@ -506,9 +510,9 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
           if (v === 1) { hid++; hiddenNow.push(l); continue; }
           if (v === 2) { out++; hiddenNow.push(l); continue; }
         }
-        if (!batch || !l.userData.viewMaterial || !batches.add(l)) flat.push(l);
+        if (!batch || !l.userData.viewMaterial || !batches.add(l, api.wholeVehicles)) flat.push(l);
       }
-      batches.flush(flat);
+      batches.flush(flat, api.wholeTrees);
       st.leafT += performance.now() - t3; st.fr++;
       st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - always.length;
       trueChildren.saved = scene.children; scene.children = flat;
@@ -839,6 +843,8 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
 
   const api = {
     bypass: false,   // set by the bench: one render exactly as without this module (the whole scene, three's own shadow pass)
+    wholeVehicles: false,
+    wholeTrees: false,   // compare against complete tree cells at the same camera
     wholeInstances: false, instances: batches.stats,
     wholeParts: false,   // set by the bench: draw every part of a mesh sorted by part
     parts: on,

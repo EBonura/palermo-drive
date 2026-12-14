@@ -7,7 +7,12 @@ function poolFor(o) {
   if (!g.boundingBox) g.computeBoundingBox();
   const center = g.boundingBox.getCenter(new THREE.Vector3());
   const half = g.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-  return { center, half, tree: !!o.userData.viewTree, mat: o.material, color: !!o.instanceColor, sources: [], mesh: null };
+  const tree = !!o.userData.viewTree;
+  // Account for sway and leaf flutter before instance scaling (tree-detail.js).
+  if (tree) half.addScalar(0.1);
+  const vehicle = !!o.userData.viewVehicle;
+  const detailed = vehicle || (tree && (g.index || g.attributes.position).count >= 500 * 3);
+  return { center, half, tree, vehicle, detailed, mat: o.material, color: !!o.instanceColor, sources: [], mesh: null };
 }
 
 // A transformed box, including pitched and overturned vehicles. The small
@@ -37,38 +42,43 @@ function upload(attr, n) {
   attr.needsUpdate = true;
 }
 
-export function viewBatches(test) {
+export function viewBatches(test, outsideView) {
   // One scratch list shared by all geometries. Keep just numeric indices so
   // we can reuse the storage without keeping unloaded tiles alive.
   const rows = [];
   const pools = new WeakMap(), active = [];
   const stats = { tested: 0, culled: 0, joined: 0, skippedTris: 0 };
-  function add(o) {
+  function add(o, wholeVehicles = false) {
+    if (wholeVehicles && o.userData.viewVehicle) return false;
     if (!o.visible || !o.count || o.material !== o.userData.viewMaterial || o.material.transparent ||
         !o.receiveShadow || o.renderOrder || o.children.length) return false;
     let pool = pools.get(o.geometry);
     if (!pool) pools.set(o.geometry, pool = poolFor(o));
-    if (pool.tree !== !!o.userData.viewTree || pool.mat !== o.material || pool.color !== !!o.instanceColor) return false;
+    if (pool.tree !== !!o.userData.viewTree || pool.vehicle !== !!o.userData.viewVehicle || pool.mat !== o.material || pool.color !== !!o.instanceColor) return false;
     if (!pool.sources.length) active.push(pool);
     pool.sources.push(o);
     return true;
   }
-  function flush(flat) {
+  function flush(flat, wholeTrees = false) {
     stats.tested = stats.culled = stats.joined = stats.skippedTris = 0;
     for (const pool of active) {
       const { sources } = pool, first = sources[0], g = first.geometry;
+      // Keep cheap tree models contiguous. Cull detailed trees and parked
+      // vehicles against the view planes only.
+      const wholeCell = pool.tree && (wholeTrees || !pool.detailed || !outsideView);
+      const reject = pool.detailed && outsideView ? outsideView : test;
       let n = 0, total = 0;
       for (let source = 0; source < sources.length; source++) {
         const o = sources[source];
         total += o.count;
-        if (pool.tree) { n += o.count; continue; }
+        if (wholeCell) { n += o.count; continue; }
         const boxes = bounds(o, pool);
         for (let j = 0; j < o.count; j++) {
-          if (test(boxes, j*6)) continue;
+          if (reject(boxes, j*6)) continue;
           rows[n*2] = source; rows[n*2+1] = j; n++;
         }
       }
-      if (!pool.tree) stats.tested += total;
+      if (!wholeCell) stats.tested += total;
       stats.culled += total - n;
       stats.skippedTris += (total - n) * (g.index || g.attributes.position).count / 3;
       if (n === total && sources.length === 1) flat.push(first);
@@ -85,10 +95,16 @@ export function viewBatches(test) {
           pool.keys = new Float64Array(capacity * 4).fill(-1);
         }
         const keys = pool.keys;
+        // The whole-cell comparison uses offsets and counts instead of
+        // individual instance indices. Never reuse keys across formats.
+        if (pool.wholeCell !== wholeCell) {
+          keys.fill(-1);
+          pool.wholeCell = wholeCell;
+        }
         let dirty = false;
         // A tree cell is already culled and faded as a unit. Copy contiguous
         // cells only when a source changes or moves within the packed draw.
-        if (pool.tree) {
+        if (wholeCell) {
           let offset = 0;
           for (const o of sources) {
             const k = 4 * offset, a = o.instanceMatrix, c = o.instanceColor;
@@ -108,6 +124,17 @@ export function viewBatches(test) {
           for (let v = 0; v < 16; v++) m.instanceMatrix.array[i*16+v] = a.array[j*16+v];
           if (c) for (let v = 0; v < 3; v++) m.instanceColor.array[i*3+v] = c.array[j*3+v];
           dirty = true;
+        }
+        // For one partially visible cell, keep the original sort depth.
+        // A pooled mesh may have last been used somewhere else in town.
+        if (pool.detailed) {
+          if (sources.length === 1 && first.boundingSphere) {
+            m.boundingSphere = first.boundingSphere;
+            m.frustumCulled = first.frustumCulled;
+          } else {
+            if (m.frustumCulled) m.boundingSphere = null;
+            m.frustumCulled = false;
+          }
         }
         m.count = n;
         if (dirty) { upload(m.instanceMatrix, n); if (m.instanceColor) upload(m.instanceColor, n); }
