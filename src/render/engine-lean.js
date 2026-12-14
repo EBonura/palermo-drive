@@ -505,17 +505,32 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     // Reuse each axis projection for both corners. Keep boxes straddling
     // the camera plane for Three and skip division for boxes behind it.
     const u = ax * fx, v = bx * fx, w = az * fz, h = bz * fz;
-    const f00 = u + w, f01 = u + h, f10 = v + w, f11 = v + h;
-    if (Math.min(f00, f01, f10, f11) <= 0.1)
-      return Math.max(f00, f01, f10, f11) <= 0.1 ? 2 : 0;
-    const l = ax * -fz, r = bx * -fz, a = az * fx, b = bz * fx;
-    const s00 = (l + a) / f00, s01 = (l + b) / f01, s10 = (r + a) / f10, s11 = (r + b) / f11;
-    const lo = Math.min(s00, s01, s10, s11), hi = Math.max(s00, s01, s10, s11);
+    if (Math.min(u, v) + Math.min(w, h) <= 0.1)
+      return Math.max(u, v) + Math.max(w, h) <= 0.1 ? 2 : 0;
+    // In front of the camera, projected slope increases with z for
+    // positive x and decreases with x for positive z. Select the two
+    // silhouette corners directly, including boxes spanning either axis.
+    let lo, hi;
+    if (az >= 0) {
+      lo = bx >= 0 ? (az * fx - bx * fz) / (v + w) : (bz * fx - bx * fz) / (v + h);
+      hi = ax >= 0 ? (bz * fx - ax * fz) / (u + h) : (az * fx - ax * fz) / (u + w);
+    } else if (bz <= 0) {
+      lo = ax >= 0 ? (az * fx - ax * fz) / (u + w) : (bz * fx - ax * fz) / (u + h);
+      hi = bx >= 0 ? (bz * fx - bx * fz) / (v + h) : (az * fx - bx * fz) / (v + w);
+    } else if (ax >= 0) {
+      lo = (az * fx - ax * fz) / (u + w);
+      hi = (bz * fx - ax * fz) / (u + h);
+    } else {
+      lo = (bz * fx - bx * fz) / (v + h);
+      hi = (az * fx - bx * fz) / (v + w);
+    }
     if (hi < -X || lo > X) return 2;
-    const d0 = Math.sqrt(near2), far = Math.max(ax * ax, bx * bx) + Math.max(az * az, bz * bz);
+    const d0 = Math.sqrt(near2);
     let e0 = Math.floor((lo + X) / (2 * X) * RAYS) - 1, e1 = Math.ceil((hi + X) / (2 * X) * RAYS) + 1;
     if (e0 < 0) e0 = 0; if (e1 > RAYS) e1 = RAYS;
-    const y = top - camY, yb = bot - camY, fd = Math.sqrt(far), tan = y >= 0 ? y / d0 : y / fd, tanB = yb >= 0 ? yb / fd : yb / d0;
+    const y = top - camY, yb = bot - camY,
+      fd = y < 0 || yb >= 0 ? Math.sqrt(Math.max(ax * ax, bx * bx) + Math.max(az * az, bz * bz)) : 0,
+      tan = y >= 0 ? y / d0 : y / fd, tanB = yb >= 0 ? yb / fd : yb / d0;
     // One visible ray suffices. Along the middle ray the wall distances
     // and slopes both increase. If the nearest wall is beyond the box or
     // even the steepest wall is too low, skip the whole tree traversal.
