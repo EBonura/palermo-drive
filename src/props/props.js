@@ -4485,7 +4485,7 @@ const MARKET_OR_POOR = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraff
 // Compilation alone doesn't upload textures. Upload one ready atlas per
 // covered frame without waiting for the network or painting any posters.
 export function warmStreetProps(prepareOne, renderer) {
-  for (const name of ['billboard', 'ficus', 'palm_date_a', 'awning', 'spr', 'signal']) {
+  for (const name of ['billboard', 'ficus', 'palm_fan_a', 'awning', 'spr', 'signal']) {
     const model = MODELS[name];
     const mesh = new THREE.InstancedMesh(model.geo, MATS[model.mat], 1);
     if (model.mat === 'tree') markTree(mesh);
