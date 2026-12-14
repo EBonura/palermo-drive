@@ -1502,7 +1502,7 @@ export function createPedestrians(env) {
     }
     const nc = writeChairs(w, cpx, cpz, fadeStart), nb = writeBeach(w + nc, cpx, cpz, fadeStart), all = w + nc + nb;
     // only the part in use goes to the GPU
-    if (all > 0) { aPos.clearUpdateRanges(); aA.clearUpdateRanges(); aB.clearUpdateRanges(); aPos.addUpdateRange(0, all * 3); aA.addUpdateRange(0, all * 4); aB.addUpdateRange(0, all * 4); aPos.needsUpdate = aA.needsUpdate = aB.needsUpdate = true; }
+    uploadPeople(aPos, aA, aB, all);
     sprites.geometry.instanceCount = shadows.geometry.instanceCount = all;
   }
 
@@ -1547,6 +1547,17 @@ export function createPedestrians(env) {
   //   setSize(id, k)                         scale the sprite (1 = as the crowd)
   //   info(id) -> { x, y, z, state }         state: 'stand' | 'walk' | 'seat'
   //   remove(id); near(x, z, r) -> crowd members within r; onKnock(fn(x, z, variant)) when the lapa sends a crowd member flying
+  // Each draw reads a contiguous prefix. The seated occupants added by
+  // traffic extend the scripted prefix and share its attributes with the
+  // standing shadows. Mark the entire live prefix even after a skipped draw.
+  function uploadPeople(pos, a, b, count) {
+    if (!count) return;
+    pos.clearUpdateRanges(); a.clearUpdateRanges(); b.clearUpdateRanges();
+    pos.addUpdateRange(0, count * pos.itemSize);
+    a.addUpdateRange(0, count * a.itemSize);
+    b.addUpdateRange(0, count * b.itemSize);
+    pos.needsUpdate = a.needsUpdate = b.needsUpdate = true;
+  }
   const SC = 96, RC = 96, DNC = 360, OC = 64;   // (and 64 at the end for the people in the traffic's cars, see occupant)   // 96 places for the missions and the groups, 96 more for the people riding the monopattini and the vespas of the traffic (spawnRider), who are in nobody's way, and 360 for the folk dancers and their onlookers and the crowd of the dancehall of Piazza Magione (spawnDancer)
   const sPos = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 3), 3).setUsage(THREE.DynamicDrawUsage);
   const sA = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -1624,7 +1635,7 @@ export function createPedestrians(env) {
   }
   function occupantsEnd() {
     const n = sK + occN, g = sSprites.geometry;
-    if (occN) sPos.needsUpdate = sA.needsUpdate = sB.needsUpdate = true;
+    if (occN) uploadPeople(sPos, sA, sB, n);
     if (g.instanceCount !== n) g.instanceCount = n;
     sShow(n > 0, sOnB);
   }
@@ -1873,7 +1884,7 @@ export function createPedestrians(env) {
       lodPick(c.v, dir, pose, dist, c.size, c.nr); c.nr = lodNear; sa[i * 4] = lodX; sa[i * 4 + 1] = lodY; sa[i * 4 + 2] = c.size; sa[i * 4 + 3] = c.roll;
       sb[i * 4] = 1; sb[i * 4 + 1] = 0.8 * (1 - nightK); sb[i * 4 + 2] = 1; sb[i * 4 + 3] = seatedNow ? (GROUND + leg - 1.3) / CELL_H : 0;
     }
-    sPos.needsUpdate = sA.needsUpdate = sB.needsUpdate = true;
+    uploadPeople(sPos, sA, sB, k);
     sK = k; sSprites.geometry.instanceCount = k; sShadows.geometry.instanceCount = standing; sShow(k > 0, standing > 0);
   }
 
@@ -2114,7 +2125,7 @@ export function createPedestrians(env) {
         P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; A[i * 4] = lodX; A[i * 4 + 1] = lodY; A[i * 4 + 2] = size; A[i * 4 + 3] = 0;
         B[i * 4] = 1; B[i * 4 + 1] = 0.6 * (1 - nightK); B[i * 4 + 2] = 1; B[i * 4 + 3] = 0;
       },
-      show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
+      show(count) { g.instanceCount = count; mesh.visible = count > 0; uploadPeople(p, a, b, count); },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
   const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };
