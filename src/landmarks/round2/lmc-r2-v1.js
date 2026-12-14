@@ -30,7 +30,8 @@
 //  golf club's board. The street front is otherwise hidden by trees in every photo found: the other bays carry only the pilasters, cornice and parapet, no windows. Not verified: those bays, the exact
 //  place of the portal along the front, the back and the courtyard.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, cone, sphere, panel, part, prism, pyramid, extrude, begin, end, defMat, mul, tr, frame, groundY, initShared, pairsOf, groundRange, RNG } from '../lmc-kit.js';
+import { streamed } from '../parts.js';
+import { PI, bx, box, cyl, cone, sphere, panel, part, prism, pyramid, extrude, begin, endSteps, pauseModel, defMat, mul, tr, frame, groundY, initShared, pairsOf, groundRange, RNG } from '../lmc-kit.js';
 
 // ---- shared helpers
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -96,13 +97,14 @@ function hip(M, x0, x1, z0, z1, y, rise, c, c2 = c) {
 }
 // An iron railing on a low wall along a world polyline whose outer (street) side is to `out` = [x, z]. o.wh wall height, o.rh railing height, o.wc wall colour, o.face (E, x0, x1, y0, y1) paints the
 // street face, o.pier [every nth joint, size, height, colour, cap]. Returns nothing; collision comes from fenceWalls over the same points.
-function fenceRun(line, out, o) {
+function* fenceRun(line, out, o) {
   const wh = o.wh, rh = o.rh;
   for (let i = 0; i + 1 < line.length; i++) {
     const a = line[i], b = line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
     let nx = -dz / len, nz = dx / len; if ((out[0] - a[0]) * nx + (out[1] - a[1]) * nz < 0) { nx = -nx; nz = -nz; }
     const sg = Math.sign(dx * nz - dz * nx) || 1, n = Math.max(1, Math.round(len / (o.step || 4)));
     for (let k = 0; k < n; k++) {
+      if ((k & 3) === 0) yield* pauseModel();
       const p = [a[0] + dx * k / n, a[1] + dz * k / n], q = [a[0] + dx * (k + 1) / n, a[1] + dz * (k + 1) / n], s = len / n;
       const y = Math.min(groundY(p[0], p[1]), groundY(q[0], q[1])), M = frame((p[0] + q[0]) / 2, y, (p[1] + q[1]) / 2, nx, nz);
       bx('flat', M, -s / 2, s / 2, -0.5, wh, -0.2, 0.2, { c: o.wc, noao: true });
@@ -201,12 +203,13 @@ const WHA = atlas('v1Whit', 640, 352, 33.6, 18, (g, w, h, p) => {
   whParapet(p, 30.4, 0); whBaluster(p, 30.4, 1.4);
   p.wear(0, 0, 30.2, 18, 41, 0.07);
 });
-function buildWhitaker() {
+function* buildWhitaker() {
   initShared(); WHA.define();
   const S = site(WH.p, [119, -694.05], [-0.37, -0.929]), { F, y0 } = S, A = WHA;
   begin(y0);
   // walls, edge by edge: 3 and 7 the wing fronts, 5 the middle, 4 and 6 the wings' inner sides, the rest plain brick
   for (let i = 0; i < S.pts.length; i++) {
+    yield* pauseModel();
     const E = S.wall(i);
     foot(E, S.lo - y0, '#aaa08e');
     if (i === 5) A.quad(E.M, -E.l / 2, E.l / 2, 0, WHH, 0, 0, 0, { uw: 14.9 });
@@ -219,6 +222,7 @@ function buildWhitaker() {
   }
   prism('flat', S.pts, y0 + WHH - 0.1, y0 + WHH, { c: '#a8705a', noao: true });
   hip(F, -7.6, 7.6, -9.2, 0.15, WHH + 0.1, 2.2, '#c08766', '#ad775b');
+  yield* pauseModel();
   for (const s of [-1, 1]) hip(F, s < 0 ? -16.5 : 7.5, s < 0 ? -7.5 : 16.5, -8.6, 2.05, WHWH + 0.1, 2.0, '#c8906d', '#b47d5f');
   // the long balcony of the middle with its pierced parapet, on brackets
   const E5 = S.wall(5), M = E5.M, hw = E5.l / 2 - 0.1;
@@ -226,6 +230,7 @@ function buildWhitaker() {
   for (let x = -hw; x < hw - 0.1; x += 3) A.quad(M, x, Math.min(hw, x + 3), 5.85, 6.95, 1.12, 30.4, 0);
   bx('flat', M, -hw, hw, 6.92, 7.02, 0.98, 1.16, { c: WHSTONE, noao: true });
   for (let i = 0; i < 7; i++) { const x = -hw + 0.4 + i * (2 * hw - 0.8) / 6; bx('flat', M, x - 0.14, x + 0.14, 4.85, 5.55, 0, 0.75, { c: '#c4b9a2', noao: true }); }
+  yield* pauseModel();
   // the small balcony of the top floor with the two flags
   bx('flat', M, -2.5, 2.5, 11.85, 12.05, 0, 0.75, { c: WHSTONE, noao: true });
   A.quad(M, -2.5, 2.5, 12.05, 12.95, 0.73, 30.4, 1.4, { uw: 3, vh: 1.1 });
@@ -246,9 +251,10 @@ function buildWhitaker() {
   }
   // the street railing on Via Cavour and its gate
   const fo = { wh: 1.2, rh: 2.1, wc: '#a99877', cap: '#c2b496', pier: [4, 0.55, 3.2, '#b5a688'], step: 4.2 };
-  fenceRun(WHF1, WHOUT, fo); fenceRun(WHF2, WHOUT, fo); gate(WHG[0], WHG[1], WHOUT, 3.0);
+  yield* pauseModel();
+  yield* fenceRun(WHF1, WHOUT, fo); yield* fenceRun(WHF2, WHOUT, fo); gate(WHG[0], WHG[1], WHOUT, 3.0);
   for (const q of [WHG[0]]) { const gy = groundY(q[0], q[1]), Mq = frame(q[0], gy, q[1], -0.19, -0.98); bx('flat', Mq, -0.35, 0.35, -0.5, 3.6, -0.35, 0.35, { c: '#b5a688' }); pyramid('flat', 0.6, 0.6, 0.55, { M: Mq, p: [0, 3.6, 0], c: '#b5a688', noao: true }); }
-  const o = end('Villa Whitaker');
+  const o = yield* endSteps('Villa Whitaker');
   o.userData.solids = [[WH.p, null, y0 + WHH]];
   return o;
 }
@@ -308,7 +314,7 @@ const ZIA = atlas('v1Zito', 320, 384, 15, 17.4, (g, w, h, p) => {
   R(13.1, 2.2, 15, 3.15, '#8a6a3c'); R(13.1, 3.0, 15, 3.15, '#e8c98e'); R(13.1, 2.2, 15, 2.32, '#e8c98e'); for (let x = 13.18; x < 14.95; x += 0.38) { R(x, 2.32, x + 0.15, 3.0, '#e2c088'); R(x - 0.05, 2.45, x + 0.2, 2.65, '#e2c088'); }
   p.wear(0, 0, 10.6, 17.4, 51, 0.07); p.wear(10.8, 0, 15, 1.6, 52, 0.12);
 });
-function buildZito() {
+function* buildZito() {
   initShared(); ZIA.define();
   const S = site(ZI.p, [-1069, -2061.55], [0.952, -0.305]), { F, y0 } = S, A = ZIA;
   begin(y0);
@@ -316,6 +322,7 @@ function buildZito() {
   // the front, nine bays, each upper window with its iron balcony on two brackets
   const bw = (ZIX1 - ZIX0) / ZIN;
   for (let i = 0; i < ZIN; i++) {
+    yield* pauseModel();
     const x = ZIX0 + (i + 0.5) * bw;
     A.quad(F, x - bw / 2, x + bw / 2, 0, ZIH, 0.02, 0, 0, { uw: 5.2 });
     for (const y of [6.38, 11.78]) {
@@ -324,6 +331,7 @@ function buildZito() {
       panel('rail', 2.6, 1.0, { M: F, p: [x, y, 0.72], uvk: [2.6, 1], c: '#9aa0a8' });
     }
   }
+  yield* pauseModel();
   const front = S.edge(S.pts[0], ZIS1, main); foot(front, S.lo - y0, '#a9a295');
   // the other walls stay plain stone
   for (const [a, b] of [[ZIS1, ZIS2], [ZIS2, S.pts[4]], [S.pts[4], S.pts[0]]]) { const E = S.edge(a, b, main); bays(A, E, 0, ZIH, 5.4, 0, 5.2); foot(E, S.lo - y0, '#a9a295'); }
@@ -334,6 +342,7 @@ function buildZito() {
   }
   prism('flat', main, y0 + ZIH + 0.4, y0 + ZIH + 0.55, { c: '#a9805e', noao: true });
   hip(F, ZIX0 + 0.2, ZIX1 - 0.2, -14.9, -0.2, ZIH + 0.55, 2.2, '#bf7f58', '#ab6f4c');
+  yield* pauseModel();
   // the south end: a rounded terrace over the ground floor, the loggia above it
   const a = ZIS1, c = S.pts[2], d = S.pts[3], e = ZIS2, ux = (c[0] - a[0]) / Math.hypot(c[0] - a[0], c[1] - a[1]), uz = (c[1] - a[1]) / Math.hypot(c[0] - a[0], c[1] - a[1]), vx = (d[0] - c[0]) / Math.hypot(d[0] - c[0], d[1] - c[1]), vz = (d[1] - c[1]) / Math.hypot(d[0] - c[0], d[1] - c[1]);
   const R = 3, arc = Array.from({ length: 6 }, (_, i) => { const t = i / 5 * PI / 2; return [c[0] - ux * R * (1 - Math.sin(t)) + vx * R * (1 - Math.cos(t)), c[1] - uz * R * (1 - Math.sin(t)) + vz * R * (1 - Math.cos(t))]; });
@@ -354,15 +363,16 @@ function buildZito() {
   for (const t of [0.02, 0.34, 0.67, 0.98]) { const q = [lg[1][0] + (lg[2][0] - lg[1][0]) * t, lg[1][1] + (lg[2][1] - lg[1][1]) * t], M = frame(q[0], y0, q[1], ux, uz); bx('flat', M, -0.36, 0.36, 6.3, 11.4, -0.36, 0.36, { c: ZITRIM }); bx('flat', M, -0.48, 0.48, 11.15, 11.4, -0.48, 0.48, { c: '#e8c98e', noao: true }); bx('flat', M, -0.45, 0.45, 6.3, 6.75, -0.45, 0.45, { c: '#c99f5e' }); }
   prism('flat', lg, y0 + 11.4, y0 + 12.3, { c: ZIOCHRE, noao: true });
   for (let i = 0; i < 3; i++) { const E = S.edge(lg[i], lg[i + 1], lg); bx('flat', E.M, -E.l / 2 - 0.2, E.l / 2 + 0.2, 12.3, 12.55, -0.25, 0.3, { c: '#e8c98e', noao: true }); bx('flat', E.M, -E.l / 2, E.l / 2, 12.55, 13.45, -0.22, 0.02, { c: ZITRIM, noao: true }); }
+  yield* pauseModel();
   // the garden: tufa wall, railing and stone pillars on the street, the gate between two black lamp posts, the banner, the round basin
   const fo = { wh: 1.45, rh: 1.9, wc: '#bd9a5c', cap: '#cbab6e', rc: '#8a8f96', pier: [3, 0.62, 3.5, '#c2a46c'], step: 4.1, face: (M, x0, x1) => A.quad(M, x0, x1, 0, 1.45, 0.21, 10.8, 0, { uw: Math.min(4.2, x1 - x0), vh: 1.45 }) };
-  fenceRun(ZIF1, ZIOUT, fo); fenceRun(ZIF2, ZIOUT, fo); gate(ZIF1[2], ZIF2[0], ZIOUT, 3.3);
+  yield* fenceRun(ZIF1, ZIOUT, fo); yield* fenceRun(ZIF2, ZIOUT, fo); gate(ZIF1[2], ZIF2[0], ZIOUT, 3.3);
   for (const s of [-1.2, 3.2]) { const q = ziAt(s), M = frame(q[0], groundY(q[0], q[1]), q[1], 0.892, -0.453); cyl('flat', 0.3, 0.34, 0.7, 6, { M, p: [0, 0, 0.15], c: '#c2a46c' }); cyl('flat', 0.12, 0.2, 3.8, 5, { M, p: [0, 0.7, 0.15], c: '#25272c', noao: true }); cyl('flat', 0.34, 0.14, 0.4, 6, { M, p: [0, 4.5, 0.15], c: '#25272c', noao: true }); sphere('flat', 0.22, { M, p: [0, 5.1, 0.15], seg: 6, c: '#d9d5c4', noao: true }); }
   const bq = ziAt(-9), BM = frame(bq[0], groundY(bq[0], bq[1]), bq[1], 0.892, -0.453);
   A.quad(BM, -0.95, 0.95, 1.9, 5.7, -0.3, 11, 2.2); bx('flat', BM, -0.95, 0.95, 1.9, 5.7, -0.33, -0.31, { c: '#10283c', noao: true }); for (const x of [-1.0, 1.0]) bx('flat', BM, x - 0.04, x + 0.04, 0, 5.8, -0.37, -0.31, { c: '#8a8e92', noao: true });
   const fy = groundY(ZIFN[0], ZIFN[1]);
   cyl('flat', 2.05, 2.1, 0.55, 12, { p: [ZIFN[0], fy - 0.05, ZIFN[1]], open: true, c: '#dcd8cc', noao: true }); cyl('flat', 1.85, 1.85, 0.44, 12, { p: [ZIFN[0], fy - 0.05, ZIFN[1]], c: '#4c6258', noao: true });
-  const o = end('Villa Zito');
+  const o = yield* endSteps('Villa Zito');
   o.userData.solids = [[main.flat(), null, y0 + ZIH]];
   return o;
 }
@@ -411,11 +421,12 @@ const PJAT = atlas('v1Pajno', 768, 256, 39.4, 13.6, (g, w, h, p) => {
   R(36.2, 1.4, 39.2, 2.2, '#9d9684'); for (const x of [36.2, 37.7]) { R(x + 0.06, 1.48, x + 0.62, 2.1, '#cfc9ba'); R(x + 0.7, 1.46, x + 1.46, 2.12, '#a8a08c'); } R(36.2, 2.08, 39.2, 2.2, '#bdb5a2');
   p.wear(0, 0, 36, 13.6, 61, 0.06); p.wear(36.2, 1.4, 39.2, 2.2, 62, 0.2);
 });
-function buildPajno() {
+function* buildPajno() {
   initShared(); PJAT.define();
   const S = site(PJ.p, [-1258.15, -2406.1], [0.873, -0.487]), { F, y0 } = S, A = PJAT;
   begin(y0);
   for (let i = 0; i < 4; i++) {
+    yield* pauseModel();
     const E = S.wall(i);
     if (i === 2) A.quad(E.M, -E.l / 2, E.l / 2, 0, 13.4, 0, 0, 0, { uw: 29.8, vh: 13.4 }); else bays(A, E, 0, 13.4, 30, 0, 6);
     foot(E, S.lo - y0, '#a9977f');
@@ -423,6 +434,7 @@ function buildPajno() {
     bx('flat', E.M, -E.l / 2, E.l / 2, 13.3, 13.45, -0.3, 0.06, { c: '#e4d0b4', noao: true });
   }
   prism('flat', S.pts, y0 + PJH, y0 + PJH + 0.15, { c: '#b9876a', noao: true });
+  yield* pauseModel();
   // the set back attic with its railing and chimneys
   bx('flat', F, -8.6, 8.6, PJH, 14.4, -15, -5, { c: '#c4a68a', noao: true }); bx('flat', F, -8.8, 8.8, 14.4, 14.55, -15.2, -4.8, { c: '#dcc5a8', noao: true });
   panel('rail', 17.2, 0.8, { M: F, p: [0, 14.55, -5], uvk: [17.2, 1], c: '#8a8f96' });
@@ -434,16 +446,18 @@ function buildPajno() {
   bx('flat', F, -3.05, 3.05, 7.22, 7.32, 0.82, 0.99, { c: '#e4d0b4', noao: true });
   for (const x of [-2.4, -0.8, 0.8, 2.4]) bx('flat', F, x - 0.16, x + 0.16, 5.3, 5.9, 0, 0.7, { c: '#c4a68a', noao: true });
   for (const s of [-1, 1]) flagStaff(F, s * 0.25, 7.25, 0.85, s * 0.28);
+  yield* pauseModel();
   // the boundary on the street: low wall, iron fence, the hedge behind it
   const fo = { wh: 0.72, rh: 1.45, wc: '#9d9684', cap: '#bdb5a2', rc: '#6d737a', step: 3.0, face: (M, x0, x1) => A.quad(M, x0, x1, 0, 0.72, 0.21, 36.2, 1.4, { uw: Math.min(3, x1 - x0), vh: 0.8 }) };
-  fenceRun(PJF, PJOUT, fo);
+  yield* fenceRun(PJF, PJOUT, fo);
   const dx = PJF[1][0] - PJF[0][0], dz = PJF[1][1] - PJF[0][1], len = Math.hypot(dx, dz), r = RNG(9);
+  yield* pauseModel();
   for (let k = 0; k < 17; k++) {
     const q = [PJF[0][0] + dx * (k + 0.5) / 17, PJF[0][1] + dz * (k + 0.5) / 17], M = frame(q[0], groundY(q[0], q[1]), q[1], 0.894, -0.449), top = 2.3 + r() * 0.25;
     bx('flat', M, -len / 34 - 0.02, len / 34 + 0.02, 0.1, top - 0.2, -0.85, -0.22, { c: ['#5d8a45', '#679650', '#54803f'][k % 3], noao: true });
     bx('flat', M, -len / 34 - 0.02, len / 34 + 0.02, top - 0.2, top, -0.75, -0.32, { c: '#7aa95a', noao: true });
   }
-  const o = end('Villa Pajno');
+  const o = yield* endSteps('Villa Pajno');
   o.userData.solids = [[PJ.p, null, y0 + PJH]];
   return o;
 }
@@ -465,7 +479,7 @@ const TRA = atlas('v1Casina', 256, 128, 17, 6.6, (g, w, h, p) => {
   win(13.4, 3.4, 1.2, 1.4); win(14.0, 0.9, 1.2, 1.3);
   p.wear(0, 0, 17, 6.6, 92, 0.22);
 });
-function buildCasina() {
+function* buildCasina() {
   initShared(); TRA.define();
   const S = site(TR.p, [-1105.4, -1649], [-0.954, 0.3]), { y0 } = S, A = TRA;
   begin(y0);
@@ -473,11 +487,12 @@ function buildCasina() {
     const E = S.wall(i), long = i % 2 === 0;
     A.quad(E.M, -E.l / 2, E.l / 2, 0, 6.2, 0, long ? 0 : 9.6, 0, { uw: long ? 9.4 : 7.3 });
     foot(E, S.lo - y0, '#9a8d76');
+    yield* pauseModel();
     bx('flat', E.M, -E.l / 2 - 0.18, E.l / 2 + 0.18, 5.62, 5.82, -0.15, 0.25, { c: '#bdb4a0', noao: true });
     bx('flat', E.M, -E.l / 2, E.l / 2, 6.18, 6.36, -0.28, 0.04, { c: '#c9c1ae', noao: true });
   }
   prism('flat', S.pts, y0 + 5.82, y0 + 5.9, { c: '#8d8578', noao: true });
-  const o = end('Casina di Villa Trabia');
+  const o = yield* endSteps('Casina di Villa Trabia');
   o.userData.solids = [[TR.p, null, y0 + 5.9]];
   return o;
 }
@@ -539,12 +554,13 @@ const FVA = atlas('v1Fava', 912, 256, 45.6, 12.4, (g, w, h, p) => {
   fvWall(p, 43.6, 45.3); fvWindow(p, 44.45, 7.4, 10.3, 1.0); R(43.6, 11.4, 45.3, 12.4, '#d9d4c4'); ring(44.45, 11.85, 0.32, 0.07, '#9c9684'); fvWindow(p, 44.45, 2.2, 5.0, 0.8);
   p.wear(0, 0, 17.7, 12.4, 71, 0.09); p.wear(27.6, 0, 45.3, 12.4, 72, 0.12);
 });
-function buildFavaloro() {
+function* buildFavaloro() {
   initShared(); FVA.define();
   const S = site(FV.p, [-1096.1, -859.25], [0.987, 0.158]), { F, y0 } = S, A = FVA, hw = 8.85, LX = 4.6, L0 = 6.4, L1 = 10.65, white = '#e6e2d4';
   begin(y0);
   const E = S.wall(1), k = E.l / 17.7;
   for (const [x0, x1, a, b] of [[-hw, hw, 0, L0], [-hw, -LX, L0, L1], [LX, hw, L0, L1], [-hw, hw, L1, FVH]]) A.quad(E.M, x0 * k, x1 * k, a, b, 0, x0 + hw, a, { uw: x1 - x0 });
+  yield* pauseModel();
   // the loggia: back wall, sides, floor and ceiling, a low parapet, six slender columns under pierced arches
   A.quad(E.M, -LX, LX, L0, L1, -1.3, 18, 0, { uw: 9.2, vh: 4.4 });
   for (const s of [-1, 1]) bx('flat', E.M, s * LX - 0.08, s * LX + 0.08, L0, L1, -1.3, -0.01, { c: '#cdbf99', noao: true });
@@ -555,11 +571,13 @@ function buildFavaloro() {
   sh.lineTo(LX, 9.15); sh.lineTo(LX, L1); sh.closePath();
   extrude('flat', sh, 0.12, { cs: 3, M: E.M, p: [0, 0, -0.04], c: white, noao: true });
   for (let i = 0; i <= 5; i++) { const x = Math.max(-LX + 0.1, Math.min(LX - 0.1, -LX + i * step)); cyl('flat', 0.075, 0.095, 2.2, 6, { M: E.M, p: [x, L0 + 0.62, 0.02], c: white, noao: true }); bx('flat', E.M, x - 0.14, x + 0.14, 9.0, 9.18, -0.12, 0.16, { c: white, noao: true }); }
+  yield* pauseModel();
   // the steps to the door with their side walls
   for (let i = 0; i < 7; i++) bx('flat', E.M, -1.55, 1.55, -0.3, 1.5 - i * 0.215, i * 0.34, (i + 1) * 0.34, { c: i % 2 ? '#cfc9b9' : '#c2bcac', noao: true });
   for (const s of [-1, 1]) { bx('flat', E.M, s * 1.72 - 0.17, s * 1.72 + 0.17, -0.3, 0.75, 0, 2.5, { c: '#b9b2a0' }); extrude('flat', shapeFrom([[0, 0.75], [2.5, 0.75], [0, 1.9]]), 0.34, { M: mul(E.M, mul(tr(s * 1.72 + 0.17, 0, 0), new THREE.Matrix4().makeRotationY(-PI / 2))), c: '#c9c3b2', noao: true }); }
   // the other walls
   for (const i of [0, 2, 3, 4, 5, 6]) {
+    yield* pauseModel();
     const W = S.wall(i); foot(W, S.lo - y0, '#aaa392');
     if (i === 6) { const n = 3, s = W.l / n; for (let j = 0; j < n; j++) A.quad(W.M, -W.l / 2 + j * s, -W.l / 2 + (j + 1) * s, 0, FVH, 0, j === 1 ? 33.4 : 27.6, 0, { uw: 5.4 }); }
     else if (i === 3) bays(A, W, 0, FVH, 27.6, 0, 5.4); else bays(A, W, 0, FVH, 39.2, 0, 4);
@@ -568,14 +586,17 @@ function buildFavaloro() {
   for (const i of [0, 1, 3, 6]) { const W = S.wall(i); bx('flat', W.M, -W.l / 2 - 0.55, W.l / 2 + 0.55, FVH, FVH + 0.22, -0.2, 0.75, { c: '#c9c1ac', noao: true }); bx('flat', W.M, -W.l / 2 - 0.35, W.l / 2 + 0.35, FVH + 0.22, FVH + 0.42, -0.2, 0.55, { c: white, noao: true }); }
   prism('flat', S.pts, y0 + FVH + 0.15, y0 + FVH + 0.3, { c: '#a66a4c', noao: true });
   hip(F, -8.3, 8.3, -15.0, -0.3, FVH + 0.4, 2.1, '#bd7453', '#a96446');
+  yield* pauseModel();
   // the glass and iron canopy over the west door
   const W6 = S.wall(6);
   box('flat', 3.2, 0.07, 1.7, { M: W6.M, p: [0, 4.7, 0.8], rx: 0.22, c: '#cdbd7c', noao: true });
   for (const x of [-1.55, -0.52, 0.52, 1.55]) box('flat', 0.07, 0.1, 1.75, { M: W6.M, p: [x, 4.74, 0.8], rx: 0.22, c: '#3a3c36', noao: true });
   for (const x of [-1.55, 1.55]) box('flat', 0.06, 0.06, 1.55, { M: W6.M, p: [x, 4.0, 0.68], rx: -0.55, c: '#3a3c36', noao: true });
+  yield* pauseModel();
   // the winter garden: frosted glass in iron on a dark base, pitched glass roofs up to the wall
   const G = frame(FVS([0, 0])[0], y0, FVS([0, 0])[1], -0.152, 0.988);
   for (let i = 1; i + 2 < FVGL.length + 1 && i < FVGL.length; i++) {
+    yield* pauseModel();
     const a = FVGL[i - 1], b = FVGL[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), W = S.edge(FVS(a), FVS(b), FVGL.map(FVS));
     for (let j = 0, n = Math.max(1, Math.round(l / 3)); j < n; j++) A.quad(W.M, -l / 2 + j * l / n, -l / 2 + (j + 1) * l / n, 0, 4.2, 0, 20, 4.8, { uw: Math.min(3, l / n) });
     bx('flat', W.M, -l / 2, l / 2, -1.0, 0.02, -0.12, 0.04, { c: '#8f897a', noao: true });
@@ -589,9 +610,11 @@ function buildFavaloro() {
     box('flat', 0.08, 0.08, Math.hypot(g[i][2], 1.4), { M: G, p: [g[i][0], 4.96, g[i][2] / 2], rx: Math.atan2(1.4, g[i][2]), c: '#2b3230', noao: true });
   }
   roofTris(G, [[g[0], g[1], ridge[1]], [g[g.length - 2], g[g.length - 1], ridge[g.length - 2]]], '#8fa39d');
+  yield* pauseModel();
   // the octagonal turret: shaft, open loggia on eight shafts, tiled frieze, bracketed cornice and its crest
   const T = (x, y, z) => frame(FVT[0] + x, y0 + y, FVT[1] + z, 0, 1), side = 2 * FVR * Math.sin(PI / 8), ap = FVR * Math.cos(PI / 8);
   for (let i = 0; i < 8; i++) {
+    yield* pauseModel();
     const a = i * PI / 4 + 0.17, nx = Math.sin(a), nz = Math.cos(a), M = frame(FVT[0] + nx * ap, y0, FVT[1] + nz * ap, nx, nz);
     A.quad(M, -side / 2, side / 2, 0, 12.4, 0, 43.6, 0, { uw: 1.7 });
     bx('flat', M, -side / 2, side / 2, S.lo - y0, 0, -0.2, 0, { c: '#aaa392', noao: true });
@@ -606,10 +629,11 @@ function buildFavaloro() {
   }
   const O8 = (r, y, h, c) => cyl('flat', r, r, h, 8, { M: T(0, y, 0), t0: 0.17 + PI / 8, c, noao: true });
   O8(FVR + 0.22, 12.15, 0.28, '#cfc6b2'); O8(FVR - 0.05, 15.65, 0.8, '#bfae8c'); O8(FVR + 0.42, 16.45, 0.25, '#c7b393'); O8(FVR + 0.25, 16.7, 0.32, '#b59a7c');
+  yield* pauseModel();
   // the street railing on stone pillars
   const fo = { wh: 0.7, rh: 1.75, wc: '#a39a86', cap: '#bdb5a0', pier: [3, 0.5, 2.8, '#b3aa94'], step: 5.5 };
-  fenceRun(FVF1, FVOUT, fo); fenceRun(FVF2, FVOUT2, fo); gate(FVG0[0], FVG0[1], FVOUT, 2.7);
-  const o = end('Villino Favaloro');
+  yield* fenceRun(FVF1, FVOUT, fo); yield* fenceRun(FVF2, FVOUT2, fo); gate(FVG0[0], FVG0[1], FVOUT, 2.7);
+  const o = yield* endSteps('Villino Favaloro');
   o.userData.solids = [[FV.p, null, y0 + FVH]];
   return o;
 }
@@ -650,7 +674,7 @@ const AIA = atlas('v1Airoldi', 384, 256, 18.4, 11.6, (g, w, h, p) => {
   g.save(); g.translate(X(16.1), Y(1.9)); g.scale(sx / sy, 1); g.font = `bold ${Math.round(0.34 * sy)}px sans-serif`; g.fillText('GOLF CLUB', 0, 0); g.restore();
   p.wear(0, 0, 14.4, 11.6, 81, 0.2);
 });
-function buildAiroldi() {
+function* buildAiroldi() {
   initShared(); AIA.define();
   const S = site(AI.p, [-1408.8, -3351.65], [-0.731, 0.682]), { F, y0 } = S, A = AIA, N = S.pts.length, hw = Math.hypot(44, 47.1) / 2;
   begin(y0);
@@ -658,6 +682,7 @@ function buildAiroldi() {
   A.quad(F, AIX - 4.5, AIX + 4.5, 0, 11.6, 0.02, 0, 0);
   for (const [x0, x1] of [[-hw, AIX - 4.5], [AIX + 4.5, hw]]) { const n = Math.max(1, Math.round((x1 - x0) / 5)), s = (x1 - x0) / n; for (let i = 0; i < n; i++) A.quad(F, x0 + i * s, x0 + (i + 1) * s, 0, 11.6, 0.02, 9.4, 0, { uw: 5 }); }
   for (let i = 0; i < N; i++) {
+    yield* pauseModel();
     const E = S.wall(i), low = S.lo - y0;
     if (i !== 3) bays(A, E, 0, 11.6, 9.4, 0, 5);
     foot(E, low, '#a99a80');
@@ -665,8 +690,10 @@ function buildAiroldi() {
     bx('flat', E.M, -E.l / 2, E.l / 2, 11.5, 11.66, -0.3, 0.1, { c: AIWHITE, noao: true });
   }
   prism('flat', S.pts, y0 + AIH, y0 + AIH + 0.15, { c: '#b07d61', noao: true });
+  yield* pauseModel();
   // busts and vases along the parapet over the pilasters
   for (let x = -hw + 2.5; x < hw - 1; x += 5) if (Math.abs(x - AIX) > 2.6) { cyl('flat', 0.14, 0.24, 0.45, 5, { M: F, p: [x, 11.6, -0.08], c: '#d8d1c0', noao: true }); pyramid('flat', 0.42, 0.34, 0.5, { M: F, p: [x, 12.05, -0.08], c: '#d8d1c0', noao: true }); }
+  yield* pauseModel();
   // the portal: two columns on pedestals, the balcony with its balusters
   for (const s of [-1, 1]) {
     const x = AIX + s * 2.2;
@@ -677,26 +704,28 @@ function buildAiroldi() {
   bx('flat', F, AIX - 2.95, AIX + 2.95, 5.0, 5.35, 0, 1.1, { c: '#d6cdb9', noao: true });
   for (const x of [-2.9, 0]) A.quad(F, AIX + x, AIX + x + 2.9, 5.35, 6.4, 1.05, 15, 0, { vh: 1.1 });
   bx('flat', F, AIX - 2.98, AIX + 2.98, 6.38, 6.5, 0.94, 1.12, { c: AIWHITE, noao: true });
+  yield* pauseModel();
   // a lantern on a bracket beside each column
   for (const s of [-1, 1]) { const x = AIX + s * 3.05; bx('flat', F, x - 0.03, x + 0.03, 4.35, 4.41, 0, 0.45, { c: '#2b2b2c', noao: true }); bx('flat', F, x - 0.18, x + 0.18, 3.8, 4.3, 0.3, 0.62, { c: '#33322f', noao: true }); pyramid('flat', 0.46, 0.42, 0.22, { M: F, p: [x, 4.3, 0.46], c: '#2b2b2c', noao: true }); }
   // the arms with the eagle over the portal
   const U = mul(F, tr(AIX, 0, -0.12));
   extrude('flat', shapeFrom([[-2.2, 11.55], [-1.7, 12.15], [-1.0, 12.0], [-0.9, 13.0], [-0.55, 13.35], [-0.2, 13.15], [0, 13.75], [0.25, 13.45], [0.55, 13.35], [0.9, 13.0], [1.0, 12.0], [1.7, 12.15], [2.2, 11.55]]), 0.3, { M: U, c: '#d9d3c4', noao: true });
   extrude('flat', shapeFrom([[-0.72, 12.75], [-0.62, 12.05], [0, 11.65], [0.62, 12.05], [0.72, 12.75], [0, 12.92]]), 0.1, { M: U, p: [0, 0, 0.3], c: '#eeeadf', noao: true });
+  yield* pauseModel();
   // the iron fences at the sides of the portal, the golf club's board on the southern one
-  for (const run of AIR) fenceRun(run.map(AIF), AIOUT, { wh: 0.35, rh: 1.9, wc: '#b3a58c', pier: [9, 0.4, 2.5, '#c4b9a2'], step: 3.1 });
+  for (const run of AIR) yield* fenceRun(run.map(AIF), AIOUT, { wh: 0.35, rh: 1.9, wc: '#b3a58c', pier: [9, 0.4, 2.5, '#c4b9a2'], step: 3.1 });
   const bd = AIF([AIX + 5.2, 1.35]), BM = frame(bd[0], y0, bd[1], -0.731, 0.682);
   A.quad(BM, -1.0, 1.0, 0.9, 2.4, 0.3, 15.1, 1.4, { uw: 2, vh: 1.5 }); bx('flat', BM, -1.0, 1.0, 0.9, 2.4, 0.24, 0.28, { c: '#c9c5ba', noao: true });
-  const o = end('Villa Airoldi');
+  const o = yield* endSteps('Villa Airoldi');
   o.userData.solids = [[AI.p, null, y0 + AIH]];
   return o;
 }
 
 export const R2_V1 = [
-  { name: 'Villa Whitaker', x: 118, z: -705, radius: 60, skipIds: [WH.id], build: buildWhitaker, walls: [...fenceWalls(WHF1, WHOUT), ...fenceWalls(WHG, WHOUT, 0.06), ...fenceWalls(WHF2, WHOUT)] },
-  { name: 'Villa Zito', x: -1065, z: -2062, radius: 60, skipIds: [ZI.id], build: buildZito, walls: [...fenceWalls(ZIF1, ZIOUT), ...fenceWalls([ZIF1[2], ZIF2[0]], ZIOUT, 0.06), ...fenceWalls(ZIF2, ZIOUT), ...ziRing.slice(1).map((q, i) => [...ziRing[i], ...q])] },
-  { name: 'Villa Pajno', x: -1250, z: -2408, radius: 55, skipIds: [PJ.id], build: buildPajno, walls: fenceWalls(PJF, PJOUT), clearFences: pjFences },
-  { name: 'Casina di Villa Trabia', x: -1101, z: -1650, radius: 20, skipIds: [TR.id], build: buildCasina },
-  { name: 'Villino Favaloro', x: -1104, z: -861, radius: 50, skipIds: [FV.id, FV.tid], build: buildFavaloro, walls: FVWALLS },
-  { name: 'Villa Airoldi', x: -1388, z: -3370, radius: 75, skipIds: [AI.id], build: buildAiroldi, walls: [...AIR.flatMap(r => chain([[r[0][0], 0], r[0], r[1], [r[1][0], 0]].map(AIF)))] },
+  { name: 'Villa Whitaker', x: 118, z: -705, radius: 60, skipIds: [WH.id], ...streamed(buildWhitaker), walls: [...fenceWalls(WHF1, WHOUT), ...fenceWalls(WHG, WHOUT, 0.06), ...fenceWalls(WHF2, WHOUT)] },
+  { name: 'Villa Zito', x: -1065, z: -2062, radius: 60, skipIds: [ZI.id], ...streamed(buildZito), walls: [...fenceWalls(ZIF1, ZIOUT), ...fenceWalls([ZIF1[2], ZIF2[0]], ZIOUT, 0.06), ...fenceWalls(ZIF2, ZIOUT), ...ziRing.slice(1).map((q, i) => [...ziRing[i], ...q])] },
+  { name: 'Villa Pajno', x: -1250, z: -2408, radius: 55, skipIds: [PJ.id], ...streamed(buildPajno), walls: fenceWalls(PJF, PJOUT), clearFences: pjFences },
+  { name: 'Casina di Villa Trabia', x: -1101, z: -1650, radius: 20, skipIds: [TR.id], ...streamed(buildCasina) },
+  { name: 'Villino Favaloro', x: -1104, z: -861, radius: 50, skipIds: [FV.id, FV.tid], ...streamed(buildFavaloro), walls: FVWALLS },
+  { name: 'Villa Airoldi', x: -1388, z: -3370, radius: 75, skipIds: [AI.id], ...streamed(buildAiroldi), walls: [...AIR.flatMap(r => chain([[r[0][0], 0], r[0], r[1], [r[1][0], 0]].map(AIF)))] },
 ];
