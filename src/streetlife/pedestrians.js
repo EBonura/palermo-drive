@@ -884,9 +884,9 @@ export function createPedestrians(env) {
   // slapped or bumped, someone bold and hot-headed comes back for a slap of their own (src/sciarra/brawl.js plays them as a scripted fighter: one slap back, then off). Light on purpose, the real fights are a design of their own.
   let grudgeT = 0, eyeT = 0;
   // sure: the quarter's odds were rolled here already (afterSlap), so the Sciarra's runway takes it up without a roll of its own (src/sciarra/sfida.js)
-  function grudge(i, sure = false) {
+  function grudge(i, cause) {
     if (grudgeT > 0 || CALM[VAR[i]] || !car.onFoot) return false;
-    const e = new CustomEvent('pd-grudge', { detail: { v: VAR[i], x: X[i], z: Z[i], ok: false, sure } }); dispatchEvent(e);
+    const e = new CustomEvent('pd-grudge', { detail: { v: VAR[i], x: X[i], z: Z[i], ok: false, sure: true, retaliation: cause === 'slap' } }); dispatchEvent(e);
     if (!e.detail.ok) return false;
     grudgeT = 6; AGE[i] = -999; LEAVE[i] = -1; RX[i] = 0; return true;
   }
@@ -901,7 +901,7 @@ export function createPedestrians(env) {
       const v = VAR[i], d = Math.sqrt(d2), u = Math.random();
       if (CALM[v]) { if (u < 0.5) react(i, R_LOOK, x, z, rand(1.5, 3)); n++; continue; }
       if (kind === 'horn') { if (u < 0.5) { react(i, R_LOOK, x, z, rand(1, 2.2)); if (d < 12 && u < 0.5 * TEMPER[v] && n < 2) yell(i); n++; } continue; }
-      if (kind === 'slap' && d < 9 && BOLD[v] * TEMPER[v] > 0.55 && u < 0.3 * streetOdds(x, z).back / 0.5 && grudge(i, true)) { n++; continue; }   // a bystander steps in: more often the rougher the quarter
+      if (kind === 'slap' && d < 9 && BOLD[v] * TEMPER[v] > 0.55 && u < 0.3 * streetOdds(x, z).back / 0.5 && grudge(i, 'slap')) { n++; continue; }   // a bystander steps in: more often the rougher the quarter
       if (BOLD[v] < 0.35 && u < 0.75) react(i, NONNA[v] && u < 0.35 ? R_COWER : R_FLEE, x, z, rand(3, 6));
       else if (NOSY[v] > 0.55 && u < 0.85) react(i, PHONE[v] && u < 0.45 ? R_FILM : R_GAWK, x, z, rand(4, 9));
       else react(i, R_LOOK, x, z, rand(1.5, 3));
@@ -915,7 +915,7 @@ export function createPedestrians(env) {
     BMP[i] = 3; const v = VAR[i], u = Math.random();
     car.vx *= 0.55; car.vz *= 0.55; sfx('bonk', 0.5);
     if (CALM[v] || VAR[i] === WCV || VAR[i] === HEALV) return;
-    if (BOLD[v] * TEMPER[v] > 0.6 && u < 0.35 * streetOdds(X[i], Z[i]).back / 0.5 && grudge(i, true)) return;
+    if (BOLD[v] * TEMPER[v] > 0.6 && u < 0.35 * streetOdds(X[i], Z[i]).back / 0.5 && grudge(i, 'bump')) return;
     if (!RX[i]) { RXW[i] = ST[i] === WALK ? 1 : 0; RXH[i] = THT[i]; }
     ST[i] = DODGE; TMR[i] = 0.25; VX[i] = nx * 2.4; VZ[i] = nz * 2.4; TH[i] = THT[i] = Math.atan2(-nx, -nz); V[i] = 0; REACT[i] = -2;
     RX[i] = R_EYE; RXT[i] = rand(1.8, 3); RXX[i] = car.x; RXZ[i] = car.z;
@@ -928,7 +928,7 @@ export function createPedestrians(env) {
     SLAPPED[i] = 0; const v = VAR[i], u = Math.random();
     if (!car.onFoot || CALM[v]) return;
     const o = streetOdds(X[i], Z[i]), meek = NONNA[v] || KIDF[v];
-    if (!meek && u < o.back && hyp2(car.x - X[i], car.z - Z[i]) < 16 && grudge(i, true)) return;
+    if (!meek && u < o.back && hyp2(car.x - X[i], car.z - Z[i]) < 16 && grudge(i, 'slap')) return;
     if (meek || u < o.back + o.run) {
       react(i, R_FLEE, car.x, car.z, rand(6, 9)); V0[i] = rand(4.2, 5);
       const l = HELP[(Math.random() * HELP.length) | 0]; yell(i, l[document.documentElement.lang === 'en' ? 1 : 0]);
@@ -1801,7 +1801,7 @@ export function createPedestrians(env) {
       const dx = sc.x - x, dz = sc.z - z, d = Math.hypot(dx, dz) || 1, at = { x: sc.x, y: sc.y + 1.25, z: sc.z };
       let mates = 0; for (const c of scripted.values()) if (c !== sc && slappable(c) && !CALM[c.v] && !NONNA[c.v] && !KIDF[c.v] && hyp2(c.x - sc.x, c.z - sc.z) < 7) mates++;
       remove(sc.id);
-      const e = new CustomEvent('pd-grudge', { detail: { v: sc.v, x: sc.x, z: sc.z, ok: false, mates: Math.min(2, mates), crowd: true } });
+      const e = new CustomEvent('pd-grudge', { detail: { v: sc.v, x: sc.x, z: sc.z, ok: false, mates: Math.min(2, mates), crowd: true, retaliation: true } });
       if (!CALM[sc.v] && car.onFoot) dispatchEvent(e);
       if (!e.detail.ok) fling(sc.v, sc.x, sc.z, dx / d, dz / d);
       return at;

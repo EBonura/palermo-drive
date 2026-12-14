@@ -1988,12 +1988,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function paintEnd() { if (!S?.endEl) return; [...S.endEl.querySelectorAll('button')].forEach(b => b.classList.toggle('focus', S.padSeen)); }
 
   // ---------------------------------------------------------------- the Sciarra in the street: whoever you made angry comes after you
-  // (The owner, 11 Dec 2026: "if we piss off some people, and some would be pissed off regardless depending on how dangerous the neighbourhood is, they start slapping us and
-  // after 1 to 3 slaps where they chase us they start the sciarra". Until then it was a back and forth: they slapped once, stood there daring you, and only your second slap
-  // started it.) Someone takes it up: the one slapped once back on their feet, someone near stepping in for them, a pub crowd's own, or somebody of a bad quarter for no
-  // reason at all (updateFermo). They are taken out of the crowd (pedestrians.recruit) and run after the player (CHASE_V: faster than a walk or a jog, slower than a run),
-  // slap when in reach, and after as many slaps as they had in mind (1 to 3) the slashes cover the screen and a ring opens in the nearest open area (findRing) with them and,
-  // the more people slapped lately (heat, the last HEAT_S seconds), the more of the people round. Slap them first and it starts there and then. Outrun them, step out of the
+  // A landed reply to the player's slap starts the fight. A bump or an unprovoked
+  // street stop still allows 1–3 hits. Slap a pursuer and the ring opens at once.
+  // The street's heat and nearby mates determine numbers. Outrun them, step out of the
   // way of every swing for CHASE_S seconds or get in the vehicle and they give up. Never in the Albero Falcone's quiet circle, never within COOL_S of the last fight (the
   // time the camera takes to come back: it was 25 seconds, and with the street round the ring emptied a second Sciarra was very hard to start, the owner, 11 Dec 2026).
   const HEAT_S = 120, COOL_S = 5, SEARCH_R = 110, DOWN_S = 150, BACK_D = 1.15, CHASE_V = 6.5, CHASE_S = 14, CHASE_FAR = 24, SWING_GAP = 0.9, STUN_S = 0.55;
@@ -2016,7 +2013,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     shout(d.x, floorY(d.x, d.z) + 1.9, d.z, T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
     setTimeout(() => { pending = false; if (S || game.state !== 'play') { dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); return; } transition(() => { if (!begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: d.variants, street: true })) dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); }); }, 350);
   });
-  addEventListener('pd-grudge', e => { const d = e.detail; if (d.ok) return; if (maybeFight(d.x, d.z, d.v, d.mates || 0, !!d.sure)) d.ok = true; }, true);   // src/sciarra/brawl.js listens a tick late, so this one hears it first
+  addEventListener('pd-grudge', e => {
+    const d = e.detail;
+    if (d.ok) return;
+    // A scripted crowd member already responds via brawl.js if the street
+    // roll fails. Route that same reply through the ring when available.
+    if (maybeFight(d.x, d.z, d.v, d.mates || 0, !!(d.sure || d.crowd), !!d.retaliation)) d.ok = true;
+  }, true);
   // the player's slap finds the one daring them before anybody of the crowd (src/jobs/civic-hook.js, read by src/main.js slapContact)
   strikeHooks.push((x, z, fx, fz) => {
     if (!G || G.phase === 'go' || !G.c) return null;
@@ -2025,7 +2028,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   });
   const canRun = () => !(STREET_OFF || S || pending || G || game.state !== 'play' || !car.onFoot || performance.now() / 1000 - lastEnd < COOL_S || nearAlbero(car.x, car.z, 40));
   // a slap (x, z: where it landed) or a grudge (v: the person, already out of the crowd): maybe somebody takes it up. True when the runway starts
-  function maybeFight(x, z, v, mates = 0, sure = false) {   // mates: a pub crowd's own, who join the one slapped at its door (src/streetlife/pedestrians.js); sure: the odds were rolled already
+  function maybeFight(x, z, v, mates = 0, sure = false, retaliation = true) {   // mates: a pub crowd's own, who join the one slapped at its door (src/streetlife/pedestrians.js); sure: the odds were rolled already
     if (!canRun()) return false;
     if (!sure && Math.random() >= Math.min(0.95, streetOdds(x, z).back + (v != null ? 0.3 : 0))) return false;   // by the quarter's temper (the owner, 11 Dec 2026; it was half the time everywhere, 6 Dec)
     if (v == null && !pedestrians.recruit) return false;
@@ -2036,13 +2039,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       let p = v != null ? { v, x, z } : (pedestrians.recruit(x, z, self ? 3 : 9, 1, self ? null : (px, pz) => Math.hypot(px - x, pz - z) < 0.9) || [])[0];
       if (!p) return;
       const id = pedestrians.spawnScripted(p.v, p.x, p.z); if (id < 0) return;
-      G = chaser(id, p.v, { self, mates });
+      G = chaser(id, p.v, { self, mates, retaliation });
       shout(p.x, floorY(p.x, p.z) + 1.9, p.z, self ? T('Ma chi fai?!', 'What are you doing?!') : T('Oi! Lassalu stari!', 'Oi! Leave him alone!'));
       comeUp();
     }, v != null ? 50 : 1100);
     return true;
   }
-  const chaser = (id, v, more) => Object.assign({ id, c: pedestrians.puppet(id), v, phase: 'chase', t: 0, need: 1 + ((Math.random() * 3) | 0), hits: 0, wait: 0 }, more);
+  const chaser = (id, v, more) => Object.assign({ id, c: pedestrians.puppet(id), v, phase: 'chase', t: 0, need: more.retaliation ? 1 : 1 + ((Math.random() * 3) | 0), hits: 0, wait: 0 }, more);
   function comeUp() {
     const c = G.c, dx = c.x - car.x, dz = c.z - car.z, d = Math.hypot(dx, dz) || 1;
     pedestrians.walkTo(G.id, car.x + dx / d * BACK_D, car.z + dz / d * BACK_D, CHASE_V);
@@ -2050,6 +2053,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // in reach: they swing. It lands unless the player has stepped out of reach by then; a slap that lands knocks the player a step back, and the last one they had in mind starts the Sciarra
   function slapBack() {
     const g = G; g.phase = 'swing'; pedestrians.face(g.id, car.x, car.z); pedestrians.walkTo(g.id, g.c.x, g.c.z, CHASE_V);
+    g.swingTime = 0;
     theirHand.start(() => {
       if (G !== g) return null;
       const dx = car.x - g.c.x, dz = car.z - g.c.z, d = Math.hypot(dx, dz) || 1;
@@ -2060,20 +2064,17 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       car.th = Math.atan2(-dx, -dz);   // the player turns to face whoever slapped them
       return { x: car.x, y: floorY(car.x, car.z) + 1.45, z: car.z };
     });
-    setTimeout(() => {
-      if (G !== g) return;
-      if (g.hits >= g.need) return fight();
-      g.phase = 'chase'; g.wait = SWING_GAP;
-    }, 650);
   }
   function letGo() {
     const g = G; G = null; if (!g) return;
+    theirHand.cancel();
     const ax = g.c.x - car.x, az = g.c.z - car.z, d = Math.hypot(ax, az) || 1;
     pedestrians.walkTo(g.id, g.c.x + ax / d * 25, g.c.z + az / d * 25, 1.4, () => pedestrians.remove(g.id)); setTimeout(() => pedestrians.remove(g.id), 20000);
   }
   // their last slap landed, or the player's on them: the Sciarra starts, with the one who came after you and, the hotter the street, more of the people round
   function fight() {
     const g = G; G = null; if (!g) return;
+    theirHand.cancel();
     const ring = findRing(car.x, car.z); if (!ring) { shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Ahi!', 'Ow!')); G = g; g.phase = 'go'; letGo(); return; }
     const h = heat(), want = Math.max(1, Math.min(MAX_FOES, Math.max(1 + Math.floor(h / 3), 1 + (g.mates || 0), g.fermo || 0))), gx = g.c.x, gz = g.c.z;
     pending = true;
@@ -2118,7 +2119,16 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (!car.onFoot) return letGo();
     if (g.phase === 'go') return;
     theirHand.update(dt, g.c.x, g.c.y, g.c.z, Math.atan2(car.x - g.c.x, car.z - g.c.z));
-    if (g.phase === 'swing') { pedestrians.face(g.id, car.x, car.z); return; }
+    if (g.phase === 'swing') {
+      pedestrians.face(g.id, car.x, car.z);
+      g.swingTime += dt;
+      // Contact is decided by the hand, never a wall-clock timer. Let the
+      // hand and impact star finish, even on a slow or paused device.
+      if (theirHand.busy()) return;
+      if (g.hits >= g.need) return fight();
+      if (g.swingTime >= .65) { g.phase = 'chase'; g.wait = SWING_GAP; }
+      return;
+    }
     if (g.t > CHASE_S || d > CHASE_FAR) { shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Accussì mi piaci.', 'That\'s what I thought.')); return letGo(); }
     if (g.wait > 0) g.wait -= dt;
     if (d < BACK_D + 0.35) { if (g.wait <= 0) slapBack(); else pedestrians.face(g.id, car.x, car.z); }
