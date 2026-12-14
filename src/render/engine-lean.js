@@ -838,6 +838,45 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     for (let n = 0; n < leaves.length; n++) { const l = leaves[n]; if (l.castShadow && l.visible && groupOk[leafGroup[n]]) { ownDepth(l); statics.push(l); } }
     for (let n = 0; n < always.length; n++) always[n].traverse(ownDepth);
   }
+  // A single tree cell can outweigh a whole street of small casters.
+  // Schedule the largest draws first, without dropping off-camera meshes:
+  // the shadow renderer still checks each one at its actual draw time.
+  const slices = Array.from({ length: SLICES }, () => []);
+  const load = new Float64Array(SLICES), weights = [], order = [];
+  const byCost = (a, b) => weights[b] - weights[a];
+  function scheduleStatics() {
+    const per = poseReady ? Math.max(1, Math.ceil(statics.length / SLICES)) : Math.max(1, statics.length);
+    const count = Math.max(1, Math.ceil(statics.length / per));
+    for (const slice of slices) slice.length = 0;
+    if (count === 1 || api.linearShadows) {
+      for (let i = 0; i < statics.length; i++) slices[Math.floor(i / per)].push(statics[i]);
+      return count;
+    }
+    pendLight.shadow.updateMatrices(pendLight);
+    const frustum = pendLight.shadow.getFrustum();
+    load.fill(0);
+    order.length = 0;
+    let next = 0;
+    for (let i = 0; i < statics.length; i++) {
+      const o = statics[i], g = o.geometry;
+      if (!g || (o.frustumCulled && !o.intersectsFrustum(frustum))) {
+        slices[next++ % count].push(o);
+        continue;
+      }
+      const elements = (g.index || g.attributes.position)?.count || 0;
+      // Include fixed per-draw work, even on tiny objects.
+      weights[i] = 900 + Math.min(elements, g.drawRange.count) * (o.isInstancedMesh ? o.count : 1);
+      order.push(i);
+    }
+    order.sort(byCost);
+    for (const i of order) {
+      let lightest = 0;
+      for (let j = 1; j < count; j++) if (load[j] < load[lightest]) lightest = j;
+      slices[lightest].push(statics[i]);
+      load[lightest] += weights[i];
+    }
+    return count;
+  }
   const dynamicCasters = [];
   const shadowRender = function (lights, sc, cam) {
     restore();   // what occ took out of the main view may still cast a shadow into it
@@ -852,16 +891,15 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       job = { n: 0, pose: {}, first: true, turn: !poseReady || turned };
       if (job.turn) snapped(job.pose, tx.x, tx.y, tx.z, sx, sy, sz); else snapped(job.pose, tx.x, tx.y, tx.z, pose.dx, pose.dy, pose.dz);
       setLight(pendLight, job.pose);
-      collectStatics(); staticsDirty = false; st.statics = statics.length; lastRefresh = now;
+      collectStatics(); job.count = scheduleStatics(); staticsDirty = false; st.statics = statics.length; lastRefresh = now;
     }
     const clear = renderer.clear;
     if (job) {   // a slice of the static casters into the map that is on its way; the very first map, or a jump, is drawn whole
-      const per = poseReady ? Math.ceil(statics.length / SLICES) : statics.length;
-      staGroup.children = statics.slice(job.n, job.n + per); job.n += per;
+      staGroup.children = slices[job.n++];
       if (!job.first) renderer.clear = noop;
       origRender.call(this, [pendLight], staGroup, cam);
       renderer.clear = clear; job.first = false;
-      if (job.n >= statics.length) {
+      if (job.n >= job.count) {
         if (ghost && job.turn && poseReady && Math.abs(job.pose.x - pose.x) < MOVE * 4 && Math.abs(job.pose.z - pose.z) < MOVE * 4) {   // the sun turned: the map it replaces fades out (not after a teleport)
           const r = oldStaticRT; oldStaticRT = staticRT; staticRT = pendRT; pendRT = r; Object.assign(oldPose, pose); setLight(oldLight, oldPose); fadeT0 = now; st.fades = (st.fades || 0) + 1;
         } else { const r = staticRT; staticRT = pendRT; pendRT = r; }
@@ -909,6 +947,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
 
   const api = {
     bypass: false,   // set by the bench: one render exactly as without this module (the whole scene, three's own shadow pass)
+    linearShadows: false,   // compare with the original equal-object slices
     wholeVehicles: false,
     wholeTrees: false,   // compare against complete tree cells at the same camera
     wholeInstances: false, instances: batches.stats,
