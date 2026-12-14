@@ -84,6 +84,15 @@
   const hold = pred => { const hid = []; S.traverse(o => { if (o.visible && pred(o)) { Object.defineProperty(o, 'visible', { get() { return false; }, set() {}, configurable: true }); hid.push(o); } }); return () => hid.forEach(o => { delete o.visible; o.visible = true; }); };   // hide, for an object whose own update shows it again every frame
   const matOf = o => Array.isArray(o.material) ? o.material[0] : o.material;
   const VARIANTS = {
+    wholetraffic: () => {
+      const models = [];
+      S.traverse(o => {
+        if (o.frustumCulled && o.name.startsWith('traffic_') && o.userData.viewMaterial) {
+          models.push(o); o.frustumCulled = false;
+        }
+      });
+      return () => { for (const o of models) o.frustumCulled = true; };
+    },
     sh0: () => { R.shadowMap.enabled = false; recompile(); return () => { R.shadowMap.enabled = true; recompile(); }; },
     shpass0: () => { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = false; return () => { R.shadowMap.autoUpdate = true; }; },
     blit0: () => { const b = gl.blitFramebuffer; gl.blitFramebuffer = function (...a) { if (a[8] & gl.DEPTH_BUFFER_BIT) return; return b.apply(this, a); }; return () => { gl.blitFramebuffer = b; }; },   // the cached shadow map's copy into the live one (src/render/engine-lean.js), skipped

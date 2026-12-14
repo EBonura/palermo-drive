@@ -278,13 +278,27 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // and built here at the theft only if that answer is not in.
   const FULL = {}, whole = {};
   for (const { id } of FAMILIES) FULL[id] = () => whole[id] || (whole[id] = buildParametricTrafficGeometry(id, { lodLevel: 0 }));
+  // The driving camera also keeps cars whose shadows might cross its view.
+  // Test each model against the actual light (including the fading shadow
+  // map) or mirror camera, using the current poses without reordering slots.
+  const modelPose = new THREE.Matrix4(), modelSphere = new THREE.Sphere();
+  function intersectsTraffic(frustum) {
+    const g = this.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    for (let i = 0; i < this.count; i++) {
+      this.getMatrixAt(i, modelPose);
+      modelSphere.copy(g.boundingSphere).applyMatrix4(modelPose).applyMatrix4(this.matrixWorld);
+      if (frustum.intersectsSphere(modelSphere)) return true;
+    }
+    return false;
+  }
   const CAP = MAXV + 16, MESH = {};
   for (const name of Object.keys(MODELS)) {
     const m = new THREE.InstancedMesh(MODELS[name], MAT, CAP);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
     m.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
+    m.count = 0; m.intersectsFrustum = intersectsTraffic; m.castShadow = true; m.receiveShadow = true;
     m.userData.seats = MODELS[name].userData.seats || null; m.userData.crew = MODELS[name].userData.crew || 0;   // a car whose cabin shows: where its people sit and who they are (writeInstances)
     m.userData.viewMaterial = MAT;
     m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;   // named for the measuring tools (src/diag/bench.js hides the traffic by it)
