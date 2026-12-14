@@ -5,9 +5,9 @@
 import fs from 'fs'; import path from 'path';
 import { sharp, ROOT } from './lib.mjs'; import { stackOf } from './cast.mjs'; import { personFrames } from './frames.mjs';
 const { VARIANTS, EXTRA_POSE, SIT_TOO } = await import(path.join(ROOT, 'assets/peds/sprites.js'));
-const OUT = process.argv[2] || path.join(ROOT, 'assets/peds/lpc'), ONLY = (process.env.ONLY || '').split(',').filter(Boolean), CX0 = 12, CY0 = 8, DI = { front: 0, back: 1, left: 2 };
+const OUT = process.argv[2] || path.join(ROOT, 'assets/peds/lpc'), ONLY = (process.env.ONLY || '').split(',').filter(Boolean), DI = { front: 0, back: 1, left: 2 };
 if (!ONLY.length) throw new Error('say which entries: ONLY=id,id');
-const index = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'))), [CW, CH] = index.cell, cols = index.cols;
+const index = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'))), [CW, CH] = index.cell, [CX0, CY0] = index.crop || [12, 8], cols = index.cols;
 const raw = await sharp(path.join(OUT, 'atlas.png')).raw().toBuffer({ resolveWithObject: true }), W = raw.info.width;
 const cells = [], redo = [];
 for (const id of ONLY) for (const e of /^\d+$/.test(id) ? [+id] : VARIANTS.flatMap((v, i) => v.id === id ? [i] : [])) {   // every person of a type (a type id has several entries), or one entry by its number
@@ -24,7 +24,7 @@ for (const id of ONLY) for (const e of /^\d+$/.test(id) ? [+id] : VARIANTS.flatM
   for (const dir of ['front', 'back', 'left']) for (let pose = 0; pose < 8; pose++) if (r.frames[dir + pose]) cells.push([e, DI[dir] * 8 + pose, r.frames[dir + pose]]);
 }
 if (!cells.length && !redo.length) process.exit(0);
-let next = Math.max(...index.entries.flatMap(en => Object.values(en.cells)), -1) + 1;
+let next = Math.max(...index.entries.flatMap(en => Object.values(en.cells)), ...Object.values(index.writers || {}).flat(), -1) + 1;
 const rows = Math.ceil((next + cells.length) / cols), H = Math.max(raw.info.height, rows * CH), atlas = Buffer.alloc(W * H * 4);
 for (let i = 0; i < W * H; i++) { atlas[i * 4] = 22; atlas[i * 4 + 1] = 16; atlas[i * 4 + 2] = 26; atlas[i * 4 + 3] = 0; }
 raw.data.copy(atlas, 0, 0, W * raw.info.height * 4);

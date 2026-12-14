@@ -42,6 +42,7 @@ export function createLpcAtlas(cast, base, dispatch = null) {
       const { W, H, data } = packed, n = W * H;
       if (disposed || version !== generation) return;
       [out.FCW, out.FCH] = index.cell; out.farCol = index.cols; out.farW = W; out.farH = H;
+      out.writers = index.writers;
       index.entries.forEach((e, v) => { if (v >= N || e.id !== cast[v].id) return; for (const c of Object.keys(e.cells)) farIdx[v][+c] = e.cells[c]; farDone[v] = 1; });   // entries are in the order of the cast (assets/peds/sprites.js)
       far.dispose(); far.image = { data, width: W, height: H }; far.generateMipmaps = true; far.minFilter = THREE.LinearMipmapLinearFilter; far.onUpdate = () => { far.image.data = null; far.onUpdate = null; }; far.needsUpdate = true;
       farSz.set(W, H);

@@ -1,6 +1,7 @@
 // Builds the pedestrian atlas from LPC layers: node tools/lpc/build.mjs
 // For every entry of the cast (assets/peds/sprites.js) it picks a stack of LPC layers (cast.mjs), composes the walk, idle, run and sit sheets, paints our extras on top (extras.mjs),
 // crops all frames to one cell size and packs them into assets/peds/lpc/atlas.png (RGBA, alpha 0 or 255) with index.json (cell numbers), cast.js, CREDITS.json and CREDITS.md.
+import { paintWriters, writerCells } from './writers.mjs';
 import fs from 'fs'; import path from 'path';
 import { sharp, creditsOf, ROOT, HERE, CLONE, defFile, DEFS } from './lib.mjs';
 import { stackOf } from './cast.mjs'; import { personFrames, mergePair, swapPose } from './frames.mjs'; import { castJs } from './castjs.mjs';
@@ -29,13 +30,14 @@ const CX0 = Math.max(0, x0 - 1), CW = Math.min(64 - CX0, 38, (x1 - x0 + 1) + 2 +
 const GROUND = 60 - CY0 + 1;   // the feet of a standing LPC figure end on row 59 of the frame
 console.log('union of the single figures: x', x0, x1, 'y', y0, y1, '(the couples are cropped to the cell)'); console.log('cell', CW, 'x', CH, 'crop at', CX0, CY0, 'ground row', GROUND);
 const cells = []; list.forEach((it, e) => { if (!it) return; for (const dir of ['front', 'back', 'left']) for (let pose = 0; pose < 8; pose++) if (it.frames[dir + pose]) cells.push([e, DI[dir] * 8 + pose, it.frames[dir + pose]]); });
-const COLS = Math.floor(2048 / CW), rowsN = Math.ceil(cells.length / COLS), W = COLS * CW, H = rowsN * CH, atlas = Buffer.alloc(W * H * 4);
+const COLS = Math.floor(2048 / CW), rowsN = Math.ceil((cells.length + (ONLY ? 0 : writerCells)) / COLS), W = COLS * CW, H = rowsN * CH, atlas = Buffer.alloc(W * H * 4);
 for (let i = 0; i < W * H; i++) { atlas[i * 4] = 22; atlas[i * 4 + 1] = 16; atlas[i * 4 + 2] = 26; atlas[i * 4 + 3] = 0; }
-const index = { cell: [CW, CH], ground: GROUND, cols: COLS, atlas: [W, H], pin: '86160e7', entries: list.map((it, e) => ({ id: VARIANTS[e].id, cells: {} })) };
+const index = { cell: [CW, CH], crop: [CX0, CY0], ground: GROUND, cols: COLS, atlas: [W, H], pin: '86160e7', entries: list.map((it, e) => ({ id: VARIANTS[e].id, cells: {} })) };
 cells.forEach(([e, c, f], n) => {
   index.entries[e].cells[c] = n; const cx = (n % COLS) * CW, cy = Math.floor(n / COLS) * CH;
   for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const sx = CX0 + x, sy = CY0 + y; if (sx > 63 || sy > 63) continue; const i = (sy * 64 + sx) * 4, o = ((cy + y) * W + cx + x) * 4; if (f[i + 3]) { atlas[o] = f[i]; atlas[o + 1] = f[i + 1]; atlas[o + 2] = f[i + 2]; atlas[o + 3] = 255; } }
 });
+if (!ONLY) await paintWriters(index, atlas, cells.length, CX0, CY0);
 fs.mkdirSync(OUT, { recursive: true });
 await sharp(atlas, { raw: { width: W, height: H, channels: 4 } }).png({ compressionLevel: 9 }).toFile(path.join(OUT, 'atlas.png'));
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));

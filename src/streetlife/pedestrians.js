@@ -1639,7 +1639,7 @@ export function createPedestrians(env) {
     const id=spawnScripted(variant,x,z);
     if (id>=0) {
       const person=scripted.get(id);
-      person.sit=true;
+      person.sit=true; person.writer=variant;
       face(id,cx,cz);
     }
     return id;
@@ -1945,7 +1945,17 @@ export function createPedestrians(env) {
       if (c.sit && VARIANTS[c.v].sit) pose = c.drinking && VARIANTS[c.v].drink && ((lodClock + c.id * 2.31) % 6.1) < 1.7 ? POSE_SIT_SIP : POSE_SIT;
       else if (c.drinking && pose === 0 && VARIANTS[c.v].drink && ((lodClock + c.id * 2.31) % 6.1) < 1.7) pose = 5;
       lodSee = dxc * camFwdX + dzc * camFwdZ < 0;
-      lodPick(c.v, dir, pose, dist, c.size, c.nr); c.nr = lodNear; sa[i * 4] = lodX; sa[i * 4 + 1] = lodY; sa[i * 4 + 2] = c.size; sa[i * 4 + 3] = c.roll;
+      const writing = c.writer && atlas.writers?.[c.writer];
+      if (writing) {
+        // Two beats of pencil and wrist movement, on the same sprite as the
+        // page. The back is still and the right profile mirrors the left.
+        const beat = dist < 22 && (scriptClock * 1.45 + c.ph) % 1 < .46 ? 1 : 0;
+        const a = writing[dir === 1 ? 2 : dir === 0 ? beat : 3 + beat];
+        lodX = (a % atlas.farCol) * atlas.FCW + (dir === 3 ? 4096 : 0);
+        lodY = Math.floor(a / atlas.farCol) * atlas.FCH;
+        lodNear = false;
+      } else lodPick(c.v, dir, pose, dist, c.size, c.nr);
+      c.nr = lodNear; sa[i * 4] = lodX; sa[i * 4 + 1] = lodY; sa[i * 4 + 2] = c.size; sa[i * 4 + 3] = c.roll;
       sb[i * 4] = 1; sb[i * 4 + 1] = 0.8 * (1 - nightK); sb[i * 4 + 2] = 1; sb[i * 4 + 3] = seatedNow ? (GROUND + leg - 1.3) / CELL_H : 0;
     }
     if (k) uploadScripted(0, k);

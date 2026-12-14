@@ -1,7 +1,9 @@
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import { VARIANTS } from '../../assets/peds/sprites.js';
 import { registerHooks } from 'node:module';
 
+const atlas=JSON.parse(readFileSync(new URL('../../assets/peds/lpc/index.json',import.meta.url)));
 const threeUrl = new URL('../build/node_modules/three/build/three.module.js', import.meta.url);
 registerHooks({
   resolve(specifier, context, next) {
@@ -25,6 +27,7 @@ const pedestrians = {
     const options = VARIANTS.filter(v=>v.id===variant);
     assert.ok(options.length && options.every(v=>v.sit),variant+' must have seated poses');
     if (live.size === capacity) return -1;
+    assert.equal(atlas.writers[variant].length,5);
     live.add(++serial);
     return serial;
   },
@@ -56,13 +59,12 @@ assert.equal(uv.count,position.count);
 for(let i=0;i<uv.count;i++) {
   for(const n of [uv.getX(i),uv.getY(i)])assert.ok(n>=0 && n<=1);
 }
-assert.ok(mesh.geometry.index.count / 3 < 220);
+assert.ok(mesh.geometry.index.count / 3 < 60);
 assert.ok(mesh.geometry.index.array.every(i=>i<position.count));
 const initial = position.array.slice();
 club.update(.1);
-assert.notDeepEqual(position.array,initial);
-assert.deepEqual(position.updateRanges,[{start:0,count:20*8*3}]);
-assert.deepEqual(position.array.slice(20*8*3),initial.slice(20*8*3));
+assert.deepEqual(position.array,initial);
+assert.equal(position.version,0);
 const writes=position.version;
 car.x+=25;
 club.update(.1);
@@ -84,4 +86,4 @@ for (const hour of [3.99,4,8,18.99,19,20,22,13]) {
   assert.equal(mesh.visible,live.size>0);
   assert.equal(scene.children.length,1);
 }
-console.log('Newbookclub lifecycle, capacity rollback and animated geometry OK');
+console.log('Newbookclub lifecycle, capacity rollback and static props OK');
