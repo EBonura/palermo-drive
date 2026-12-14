@@ -133,35 +133,67 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // leaves: static meshes with a box that can be tested. always: anything that moves, is not a mesh, or asks not to be frustum culled (kept whole, children and all).
   // groups: the frozen nodes in between; a change in any of them is noticed the frame it happens and the lists are rebuilt before anything stale is drawn.
   const worldRoot = world ? scene.children.find(o => o.name === 'world') : null;
-  let leaves = [], leafGroup = [], boxes = new Float32Array(0), always = [], groups = [], groupOk = new Uint8Array(0), groupParent = new Int32Array(0), groupKids = new Int32Array(0), groupLast = [], boxQueue = [];
+  const leaves = [], leafGroup = [], always = [], groups = [], groupParent = [], groupKids = [], groupLast = [], boxQueue = [];
+  let boxes = new Float32Array(0), groupOk = new Uint8Array(0), leafCount = 0;
+  // Streaming changes the scene several times a second. Reuse the packed box
+  // when the same object still occupies this slot. boxFor updates moved
+  // objects in place. A leaf awaiting its first box stays visible until ready.
+  function addLeaf(l, g) {
+    const n = leafCount++, offset = n * BOX;
+    if (offset >= boxes.length) {
+      const larger = new Float32Array(Math.max(256 * BOX, boxes.length * 2));
+      larger.set(boxes);
+      boxes = larger;
+    }
+    leafGroup[n] = g;
+    // A scene change and a moved mesh can land on the same frame.
+    // Don't let the rebuild consume the dirty flag before refreshing its box.
+    if (l.matrixWorldNeedsUpdate) {
+      l.updateMatrixWorld(true);
+      if (l.userData.leanBox) {
+        leaves[n] = l;
+        boxFor(l, n, true); // also queues the sub-boxes again
+        return;
+      }
+    }
+    if (leaves[n] !== l) {
+      leaves[n] = l;
+      if (l.userData.leanBox) boxFor(l, n);
+      else boxes[offset] = NaN;
+    }
+    if (!l.userData.leanBox) boxQueue.push(n);
+    if (l.userData.leanSub === undefined) subQueue.push(l);
+  }
   const isStaticRoot = o => o === worldRoot || (o.isGroup && /^props_/.test(o.name));
   function rebuild() {
     st.rebuilds++;
     if (worldRoot && worldRoot.matrixAutoUpdate) { worldRoot.updateMatrix(); worldRoot.matrixAutoUpdate = false; }
-    leaves = []; leafGroup = []; always = []; groups = []; groupLast = []; boxQueue = [];
-    const gp = [], gk = [];
-    const addGroup = (o, parent) => { const n = groups.length; groups.push(o); gp.push(parent); gk.push(o.children.length); groupLast.push(o.children[o.children.length - 1]); return n; };
+    leafCount = always.length = groups.length = groupLast.length = boxQueue.length = subQueue.length = 0;
+    const addGroup = (o, parent) => {
+      const n = groups.length;
+      groups.push(o);
+      groupParent[n] = parent;
+      groupKids[n] = o.children.length;
+      groupLast.push(o.children[o.children.length - 1]);
+      return n;
+    };
     const walk = (o, g, under) => {
       if (under && o.matrixAutoUpdate && o.isMesh && /^(far_|hills_)/.test(o.name)) { o.updateMatrix(); o.matrixAutoUpdate = false; }   // the far terrain and hill chunks never move; they were left out when the tile parts were frozen
       if (o.matrixAutoUpdate || !(o.isMesh || o.isGroup || o.type === 'Object3D')) { always.push(o); return; }
+      if (o.isMesh && o.frustumCulled && !o.children.length && !o.isSkinnedMesh) { addLeaf(o, g); return; }
       if (o.matrixWorldNeedsUpdate) o.updateMatrixWorld(true);
-      if (o.isMesh) {
-        if (!o.frustumCulled || o.children.length || o.isSkinnedMesh) { always.push(o); return; }
-        leaves.push(o); leafGroup.push(g); return;
-      }
+      if (o.isMesh) { always.push(o); return; }
       const n = addGroup(o, g);
       for (const c of o.children) walk(c, n, under);
     };
     const r = addGroup(scene, -1);
     for (const c of scene.children) {
       if (isStaticRoot(c)) walk(c, r, c === worldRoot);
-      else if (c.isMesh && !c.matrixAutoUpdate && c.frustumCulled && !c.children.length) { if (c.matrixWorldNeedsUpdate) c.updateMatrixWorld(true); leaves.push(c); leafGroup.push(r); }
+      else if (c.isMesh && !c.matrixAutoUpdate && c.frustumCulled && !c.children.length) addLeaf(c, r);
       else always.push(c);
     }
-    groupOk = new Uint8Array(groups.length); groupParent = Int32Array.from(gp); groupKids = Int32Array.from(gk);
-    if (boxes.length < leaves.length * BOX) boxes = new Float32Array(leaves.length * 2 * BOX);
-    subQueue.length = 0;
-    for (let n = 0; n < leaves.length; n++) { boxes[n * BOX] = NaN; const l = leaves[n]; const bb = l.userData.leanBox ? boxFor(l, n) : false; if (!bb) boxQueue.push(n); if (l.userData.leanSub === undefined) subQueue.push(l); }   // (a leaf with no box yet waits in boxQueue and is drawn as three decides until boxStep has made it: a new tile's hundreds of leaves were all boxed in the frame their group joined the scene)
+    leaves.length = leafGroup.length = leafCount;
+    if (groupOk.length < groups.length) groupOk = new Uint8Array(2 * groups.length);
     st.leaves = leaves.length; st.groups = groups.length; st.always = always.length;
     staticsDirty = true;
   }
@@ -489,11 +521,12 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       useTree = draw.tree && fanOK; if (useTree) buildTree();
       const t3 = performance.now(); st.fanT += t3 - t2;
       flat.length = 0; hiddenNow.length = 0; frameNo++; st.runTris = 0; st.runWhole = 0;
+      const trackHidden = api.trackHidden;
       const batch = on.parts && fanOK && !api.wholeInstances && on.shadow && sun.castShadow;
       for (let n = 0; n < always.length; n++) {
         const a = always[n]; if (a.isInstancedMesh && a.count === 0) continue;   // an empty pool still costs three a full program setup
         const m = a.userData.leanMover;   // something that moves but stays inside known boxes (src/environment/sea.js, the boats)
-        if (m && fanOK && a.visible && verdict(m.box, 0, m.parts, m) !== 0) { hiddenNow.push(a); continue; }
+        if (m && fanOK && a.visible && verdict(m.box, 0, m.parts, m) !== 0) { if (trackHidden) hiddenNow.push(a); continue; }
         if (!batch || !a.userData.viewMaterial || !batches.add(a, api.wholeVehicles)) flat.push(a);
       }
       let hid = 0, out = 0, tested = 0;
@@ -507,8 +540,8 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
           tested++;
           const U = l.userData, runs = on.parts && U.leanRuns;
           const v = runs ? pickRuns(boxes, o, U.leanSub, runs) : verdict(boxes, o, U.leanSub, U);
-          if (v === 1) { hid++; hiddenNow.push(l); continue; }
-          if (v === 2) { out++; hiddenNow.push(l); continue; }
+          if (v === 1) { hid++; if (trackHidden) hiddenNow.push(l); continue; }
+          if (v === 2) { out++; if (trackHidden) hiddenNow.push(l); continue; }
         }
         if (!batch || !l.userData.viewMaterial || !batches.add(l, api.wholeVehicles)) flat.push(l);
       }
@@ -850,7 +883,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     parts: on,
     draw,   // the draw path's switches, live: game.lean.draw.quick = false
     stats: () => ({ ...st, subs: st_.subs, subPending: subQueue.length }),
-    hiddenNow,
+    trackHidden: false, hiddenNow,
     debug: { recN, recD, recS, grids, leaves: () => leaves, always: () => always, pose, view: () => ({ X, fanOK, camY, sTop, sBot }) },
   };
   return api;

@@ -102,6 +102,9 @@ export const measureFrames = async (seconds, sections = false) => {
   // A long interval between render starts can be a late animation tick,
   // simulation work before the draw, or a slow previous draw. Compare
   // the timestamps already captured in the loop after recording ends.
+  // A slow draw can miss a submission deadline even with regular render
+  // starts. Keep both frames so these stalls survive summary filtering.
+  const late = sections ? [] : undefined;
   const cadence = {};
   for (const key of ['raf', 'submitted', 'cpu']) {
     const samples = [];
@@ -109,6 +112,9 @@ export const measureFrames = async (seconds, sections = false) => {
       const f = frames[i], prev = frames[i - 1];
       const ms = key === 'raf' ? f.raf - prev.raf : key === 'cpu' ? f.start + f.render - f.began :
         (f.start + f.render) - (prev.start + prev.render);
+      if (late && key === 'submitted' && ms > 25) {
+        late.push({ interval: ms, animation: f.raf - prev.raf, previous: prev, current: f });
+      }
       samples.push(ms);
     }
     samples.sort((a, b) => a - b);
@@ -121,6 +127,7 @@ export const measureFrames = async (seconds, sections = false) => {
   return { hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
     cadence, p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
+    late,
     busy: sections ? frames.filter(f => f.start - f.began >= 8 || f.render >= 10 || f.gap > 25) : undefined,
     worst: gaps.slice(-8).reverse().map(f => ({ ...f, previous: frames[frames.indexOf(f) - 1] })) };
 };

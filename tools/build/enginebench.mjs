@@ -207,6 +207,7 @@ async function falseCulls(points) {
   const THREE = await import('three');
   const g = window.game, r = g.renderer, scene = g.scene, camera = g.camera, lean = g.lean, frames = n => new Promise(res => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : res()); f(); });
   const size = r.getDrawingBufferSize(new THREE.Vector2()), W = size.x, H = size.y, rt = new THREE.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4);
+  lean.trackHidden = true;
   const out = { pts: 0, hidden: 0, bad: [], px: 0, tris: 0, trisAll: 0 }, orig = r.renderBufferDirect, seedRoads = [];
   for (const t of g.world.fullTiles()) { const d = t.data; if (d && d.roads) for (const o of d.roads) if (o.p && o.p.length >= 4 && !o.tn && !o.br) seedRoads.push(o.p); }
   const keyOf = o => { const chain = []; for (let p = o; p && p !== scene && chain.length < 4; p = p.parent) chain.push(p.name || p.type); return chain.join(' < ').replace(/[-_]?-?\d+([_.:-]-?\d+)*/g, '#'); };
