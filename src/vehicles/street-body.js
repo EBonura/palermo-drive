@@ -27,13 +27,13 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
   const classic = name==='smart', cargo = name.includes('van'), suv = name==='compact-suv';
   const sleek = name==='urban-coupe' || name==='modern-hatch';
   const stripe = {taxi:0xeadfbe,polizia:0x164aa3,carab:0xd61d31}[name];
-  const edge = l-.21, sill=suv ? .255:.185;
+  const edge = l-.21, sill=suv ? .27:classic ? .197:.219;
   // Roll the rocker in, swell over the axles and break the shoulder at
   // the belt. The arch cut and the door skins use the same section.
   function flank(y,z) {
     const v=clamp((y-sill)/(belt-sill));
     const bulge=clamp(1-Math.abs(Math.abs(z)-wb/2)/(.6+r));
-    return w*(.936+.061*Math.sin(v*2.7))+.021*bulge*Math.sin(Math.PI*v)*clamp((edge-Math.abs(z))/.28);
+    return w*(.892+.077*Math.sin(v*2.85))+.025*bulge*Math.sin(Math.PI*v)*clamp((edge-Math.abs(z))/.28);
   }
   const rearDrop=classic ? .16:stripe ? .072:.035;
   const heightAt = z => {
@@ -44,7 +44,10 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
   const cornerW = flank(belt,0);
   const roof = H-(classic ? .16:sleek ? .108:.085);
   const bounds = v => [mix(rear,back,v),mix(cowl,front,v)];
-  const cabW = v => mix(cornerW,w*(1-taper),v)+.061*Math.sin(v*Math.PI);
+  // The glass should lean in continuously above the shoulder, even on
+  // the upright van. Limit the bow relative to each roof's inset.
+  const roofW = w*(1-taper-(cargo ? .048:.069));
+  const cabW = v => mix(cornerW,roofW,v)+.17*(cornerW-roofW)*Math.sin(v*Math.PI);
   const top = (u,v) => [u*cabW(1),roof+(H-roof)*(1-u*u)*(.54+.46*Math.sin(Math.PI*v)),mix(back,front,v)];
   // A curved roof, bonded front and back glass and the surrounding weather strips.
   const us=[-1,-.94,-.89,-.65,-.33,0,.33,.65,.89,.94,1];
@@ -76,7 +79,7 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
     const windowAt=(u,v)=>[u*cabW(v),mix(belt,roof,v)+crown(u)*mix(.046,(H-roof)*.54,v),
       mix(foot,header,v)+s*.048*crown(u)*Math.sin(v*Math.PI)];
     const hood=(u,t)=>[u*flank(mix(belt,endY,t*t),edge),mix(belt,endY,t*t)+crown(u)*mix(.046,.021,t),
-      mix(foot,s*edge,t)+s*t*.19*(1-u**6)];
+      mix(foot,s*edge,t)+s*t*.19*(1-u**4)];
     const vs=[0,.052,.11,.58,.91,.96,1];
     for(let i=1;i<us.length;i++) {
       const a=s*us[i-1],b=s*us[i], k=Math.max(Math.abs(a),Math.abs(b));
@@ -117,7 +120,7 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
     // Wrap the bumper and light clusters around the corners.
     const nose=(u,v,o=0)=> {
       const y=mix(sill,endY,v);
-      return [u*flank(y,edge),y+.021*crown(u)*v,s*(edge+(.19+.034*Math.sin(v*Math.PI))*(1-u**6)+o)];
+      return [u*flank(y,edge),y+.021*crown(u)*v,s*(edge+(.19+.026*Math.sin(v*Math.PI))*(1-u**4)+o)];
     };
     const bands=[0,.105,.32,.53,.93,1];
     for(let i=1;i<us.length;i++) for(let j=1;j<bands.length;j++) {
@@ -232,6 +235,10 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
       }
       const inside=([z,y])=>[s*(w-.23),y,z];
       panel(at(a,0),at(b,0),inside(b),inside(a),black,SURF.rubber);
+      // A dark liner behind the tyre keeps the sky out of the wheel well.
+      if (arch && b[0]>a[0]) {
+        panel(inside([b[0],sill]),inside([a[0],sill]),inside(a),inside(b),black,SURF.rubber);
+      }
     }
     const patch=(a,b,y,Y,col,mat,o=.009)=>panel(side(b,y,o),side(a,y,o),side(a,Y,o),side(b,Y,o),col,mat);
     const cut=mix(rear,cowl,jamb);
@@ -261,7 +268,7 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
     // Streamlined mirror housings with a contrasting reflective back.
     const mirror=(k,z)=>{
       const size=z>.04 ? .54:1;
-      return [s*(w+.058+.126*size*Math.cos(k*Math.PI/4)),belt+.082+.072*size*Math.sin(k*Math.PI/4),cowl-.25+z];
+      return [s*(cornerW+.055+.105*size*Math.cos(k*Math.PI/4)),belt+.082+.072*size*Math.sin(k*Math.PI/4),cowl-.25+z];
     };
     for(let k=0;k<8;k++) {
       panel(mirror(k,-.04),mirror(k+1,-.04),mirror(k+1,.039),mirror(k,.039),black);

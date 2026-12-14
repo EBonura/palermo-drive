@@ -44,14 +44,15 @@ export function streetFinish(name, base, family) {
     const b=dy/2,a=Math.sign(x)*dz/2;
     face([x,y-b,z+a],[x,y-b,z-a],[x,y+b,z-a],[x,y+b,z+a],color,kind);
   }
+  const spokes = name==='smart'? 8 : bus||ape||name.includes('van') ? 6 : 5;
   function wheel(x,z,r,b) {
     const sign = Math.sign(x), outer = x+sign*(b/2+.028);
     pivot = [r,z,z>0?1:0,x];
     const point=(a,k,depth)=>[outer+sign*depth,r+Math.cos(a)*r*k,z+Math.sin(a)*r*k];
-    const spokes = name==='smart'? 8 : bus||ape||name.includes('van') ? 6 : 5;
+    const shoulder = a => point(a,spec ? 1 : .96,spec ? -.028 : -.032);
     for (let j=0; j<spokes*3; j++) {
       const a=sign*j*2*Math.PI/(spokes*3), b=sign*(j+1)*2*Math.PI/(spokes*3);
-      face(point(a,.96,-.032),point(b,.96,-.032),point(b,.69,0),point(a,.69,0),j%3===0?0x28292b:0x242528,SURF.sidewall);
+      face(shoulder(a),shoulder(b),point(b,.69,0),point(a,.69,0),j%3===0?0x28292b:0x242528,SURF.sidewall);
       face(point(a,.69,0),point(b,.69,0),point(b,.56,.006),point(a,.56,.006),steel,SURF.chrome);
       face(point(a,.56,.006),point(b,.56,.006),point(b,.18,.013),point(a,.18,.013),j%3===1?bright:dark,j%3===1?SURF.steel:SURF.plastic);
     }
@@ -72,10 +73,11 @@ export function streetFinish(name, base, family) {
   function tread(x,z,r,b) {
     const sign=Math.sign(x);
     pivot=[r,z,z>0?1:0,x];
-    const ring=(j,k)=>[x+sign*b*k,r+r*Math.cos(j*sign*Math.PI/8),z+r*Math.sin(j*sign*Math.PI/8)];
-    for(let j=0;j<16;j++) {
-      face(ring(j,.5),ring(j+1,.5),ring(j+1,-.5),ring(j,-.5),0x161619,SURF.rubber);
-      if(j<7) face(ring(0,-.5),ring(j*2+3,-.5),ring(j*2+2,-.5),ring(j*2+1,-.5),dark,SURF.rubber);
+    const segments=spokes*3;
+    const ring=(j,k)=>[x+sign*b*k,r+r*Math.cos(j*sign*2*Math.PI/segments),z+r*Math.sin(j*sign*2*Math.PI/segments)];
+    for(let j=0;j<segments;j++) {
+      face(ring(j,-.5),ring(j+1,-.5),ring(j+1,.5),ring(j,.5),0x161619,SURF.rubber);
+      if(j*2+2<segments) face(ring(0,-.5),ring(Math.min(segments-1,j*2+3),-.5),ring(j*2+2,-.5),ring(j*2+1,-.5),dark,SURF.rubber);
     }
     pivot=fixed;
   }

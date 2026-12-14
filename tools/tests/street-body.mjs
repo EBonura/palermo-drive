@@ -35,3 +35,19 @@ for(const id of Object.keys(VEHICLE_FAMILIES)) for(const occupants of [true,fals
   check(id,buildParametricTrafficGeometry(id,{shell:true,lodLevel:1,occupants}));
 assert.ok(count>=35);
 console.log({count,max});
+
+// A front-on camera sees the tread only if its normals face away from
+// the axle. Check both sides and each wheel tessellation.
+const { SURF } = await import('../../src/vehicles/surface.js');
+const cars = buildModels();
+for (const [id,axle,r] of [['panda',1.15,.29],['smart',.9,.25],['van',1.25,.32]]) {
+  const {position:p,normal:n,surf}=streetFinish(id,cars[id]).attributes;
+  const wheels = new Set();
+  for(let i=0;i<p.count;i+=3) {
+    if(surf.getX(i)!==SURF.rubber || p.getY(i)>r*.45 || Math.abs(n.getX(i))>.01) continue;
+    const z=p.getZ(i)-Math.sign(p.getZ(i))*axle;
+    assert.ok((p.getY(i)-r)*n.getY(i)+z*n.getZ(i)>0,id+' inward tread');
+    wheels.add(Math.sign(p.getX(i))+':'+Math.sign(p.getZ(i)));
+  }
+  assert.equal(wheels.size,4);
+}
