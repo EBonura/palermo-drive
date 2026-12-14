@@ -11,6 +11,7 @@ const { outputFiles } = req('esbuild').buildSync({
     export { buildSkyline } from './src/city/skyline.js';
     export { PYLONS, SPANS } from './src/city/skyline-data.js';
     export { hooks } from './src/core/core.js';
+    export { BUST_LANDMARKS } from './src/landmarks/lmc-busts.js';
     export { CHURCHES } from './src/landmarks/lmc-churches.js';
     export { OUT_CHIESE } from './src/landmarks/lmc-out-chiese.js';
     export { OUT_PINS_SUD } from './src/landmarks/lmc-out-pins-sud.js';
@@ -70,13 +71,20 @@ try {
         }
       });
     }
-    return { bytes, texBytes: Math.ceil(width * height * 4 * 4 / 3), changes: changes * 4,
+    let bustTris = 0;
+    for (const entry of study.BUST_LANDMARKS.filter(m => m.name.startsWith('Busto di '))) {
+      const model = entry.build();
+      if (model.children.length !== 1 || !model.children[0].visible) throw Error(entry.name);
+      bustTris += model.userData.tris;
+    }
+    return { bustTris, bytes, texBytes: Math.ceil(width * height * 4 * 4 / 3), changes: changes * 4,
       fullWire: old.byteLength, churchMats: mats.size, models: models.length };
   });
   // The former non-indexed geometry alone took 130,152 bytes.
   assert.ok(stats.bytes + stats.texBytes <= 130152);
   assert.ok(stats.changes > 0 && stats.changes < stats.fullWire);
   assert.equal(stats.churchMats, 4);
+  assert.ok(stats.bustTris > 0 && stats.bustTris < 4368);
   console.log(stats);
 } finally {
   await browser.close();
