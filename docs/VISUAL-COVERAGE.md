@@ -228,3 +228,13 @@ node tools/tests/river-strip.mjs /tmp/bridges-original.js
 Benchmark-only wing preview and regular controls. The test rejects a route missing either location by over 15 m, with less than 85% of samples above 5 m or less than 50% above 5 m and 33 m/s simultaneously. The first valid extended run in WebKit on the Mac drove 1,010 m with 97.7% airborne, 82.1% fast, passing within 1.09 and 3.45 m of the two reports. Average 59.88 FPS, RAF p99 23 ms, peak 58 ms, eight intervals above 25 ms.
 
 The earlier local e646c98b6d integration build averaged 60 FPS by day on Maqueda, Foro Italico and Via Tindari. At 22:00 it averaged 59.82, 59.73 and 56.21 respectively. Via Tindari had a 1,350 ms gap, 14 ms maximum recorded CPU and no refresh skips. A traced 22 s follow-up peaked at 43 ms. Four 12 s repeats with separate animation tick and error counters all reached 60 FPS, every tick rendered, zero script errors, maximum 27 ms. The long gap remains unexplained. Investigate any recurrence before claiming consistent frame pacing.
+
+### Tree transitions
+
+Previously two settled meshes could both stay selected within 8 m of a boundary. A single distance check now updates a whole tree group. Retain the outgoing solid level while the next one fades in and show only one at rest. At five elevated cameras toward the port the earlier build had 72, 9, 9, 24 and 0 extra instances before individual culling. The corrected build has zero at all five. The earlier flight averaged 59.94 FPS, 503 draws and 943,380 triangles. The revised one averaged 60 FPS, 507 draws and 942,774 triangles. Both had 20 ms RAF p99. No clear change in moving performance. The important result is removing persistent overlap.
+
+```sh
+tools/release/withbrowser.sh node tools/bench/tree-transitions.mjs <build>
+NODE_PATH=$PWD/tools/build/node_modules tools/build/node_modules/.bin/esbuild tools/bench/cell-level.mjs --bundle --platform=node --format=esm --outfile=/tmp/cell-level.mjs
+node /tmp/cell-level.mjs
+```

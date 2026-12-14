@@ -4914,7 +4914,15 @@ export function buildProps(ctx) {
       phys.add(res.colls, inst.meshOf);
       for (const g of res.sigs) { if (!g.coll) continue; const im = inst.meshOf[g.coll.model + '|' + g.coll.key]; if (im) lamps.add(im, g.coll.i, g.site, g.g, g.coll); }
       lamps.update();
-      for (const im of inst.meshes) { im.visible = false; extra.push(cull.length); cull.push(cellLevel(im)); }
+      for (const im of inst.meshes) {
+        im.visible = false;
+        const row = cellLevel(im), u = im.userData;
+        // Each mesh has a visibility bit. Only one tree row needs to
+        // calculate the camera distance and update all its siblings.
+        if (u.sib && !u.dith && im !== u.sib[0]) continue;
+        extra.push(cull.length);
+        cull.push(row);
+      }
       scene.add(job.group);
       job.lamps = inst.meshes.some(im => im.userData.kind === 'lamp_pole' || im.userData.kind === 'lamp_wall' || im.userData.kind === 'candelabra' || im.userData.lampPts);
       tstats.built++; tstats.instances += inst.total; tstats.tris += inst.tris; tstats.lamps += job.lamps ? 1 : 0;
