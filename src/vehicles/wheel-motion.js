@@ -35,6 +35,9 @@ function animate(mat,pose) {
           transformed = centre + wheelDirection(transformed-centre);
         }`);
   };
+  // Borrowed vehicles can inherit an already lit street material. Preserve
+  // the day/night hook marker so the first draw does not inject it twice.
+  if(base.dnwash) mat.onBeforeCompile.dnwash=true;
   return mat;
 }
 

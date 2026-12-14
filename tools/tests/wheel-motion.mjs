@@ -66,7 +66,11 @@ assert.deepEqual([...flat[0].geometry.attributes.wheelMotion.array.slice(0,4)],[
 assert.deepEqual([...a.array],[0,-1,3,0,6,1]);
 assert.ok(!model.attributes.wheelMotion);
 const own=new THREE.InstancedMesh(model,mat,1);
+mat.onBeforeCompile.dnwash=true;
 const driver=drivenWheels(own);
+assert.equal(own.material.onBeforeCompile.dnwash,true);
+assert.equal(wheelMaterials(mat).paint.onBeforeCompile.dnwash,true);
+assert.ok(!own.customDepthMaterial.onBeforeCompile.dnwash);
 driver.pose.set(6,.15);
 assert.notEqual(own.material,mat);
 assert.ok(own.customDepthMaterial);
