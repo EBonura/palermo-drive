@@ -90,6 +90,7 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
       [new B({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), sign, false],
       [concreteStandIn(), concrete, true],
       [median, geoC, true],
+      [new S({ map: tex, vertexColors: true, alphaTest: 0.5 }), geoC, true],  // Crispi monument
       // Cross into or out of Mondello without linking the other pavement shader.
       [raisedMaterial(false), geoC, true],
       [raisedMaterial(true), geoC, true],
@@ -119,6 +120,10 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
       const o = inst ? new THREE.InstancedMesh(geo, m, 1) : new THREE.Mesh(geo, m);
       o.castShadow = true; depth(o, m); mats.push(m);
     }
+    // The first tram brings an untextured instanced shadow caster.
+    const plain = new THREE.MeshStandardMaterial();
+    const tram = new THREE.InstancedMesh(geo, plain, 1);
+    tram.castShadow = true; depth(tram, plain); mats.push(plain);
     keep.push(geo, tex, ...mats);
   }
 
