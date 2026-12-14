@@ -710,7 +710,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const fld = yield* fieldsPayload(t, nbData);
       let res = null;
       const latSent = TERRCHECK ? lat.slice() : lat;
-      yield workPool.run('terrain', { n, clip, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
+      yield workPool.run('terrain', { n, clip, parts: !TERRCHECK && hooks.occ?.terrainParts, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
       if (res) { pvf = t.pvf = res.pvf; rdf = res.rdf; }
@@ -722,7 +722,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), col: new Float32Array(total * 3),
       uv: new Float32Array(total * 2), pav: new Float32Array(total), yar: new Float32Array(total), rda: new Float32Array(total)
     };
-    if (grid?.idx) return terrainObject(t, [pos, nor, col, uv, pav, yar, rda], grid.idx, clip, grid.bounds);
+    if (grid?.idx) return terrainObject(t, [pos, nor, col, uv, pav, yar, rda], grid.idx, clip, grid);
     if (!pooled || TERRCHECK) {
       const ds = held || (TERRCHECK && pooledRes ? nbData : undefined), pv = yield* paveFieldIter(t, ds), rd = yield* roadFieldIter(t, ds);
       if (TERRCHECK && pooledRes) {   // ?terrcheck: the pool's fields against these
@@ -902,7 +902,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     return terrainObject(t, A, I, clip);
   }
 
-  function terrainObject(t, A, I, clip, bounds) {
+  function terrainObject(t, A, I, clip, grid) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(A[0], 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(A[1], 3));
@@ -912,9 +912,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     geo.setAttribute('aYard', new THREE.BufferAttribute(compactIds(A[5]), 1));
     geo.setAttribute('aRoad', new THREE.BufferAttribute(compactIds(A[6]), 1));
     geo.setIndex(new THREE.BufferAttribute(I, 1));
-    if (bounds) applyBounds(geo, bounds);
+    if (grid?.bounds) applyBounds(geo, grid.bounds);
     const m = new THREE.Mesh(geo, getLowMats().terrain); m.receiveShadow = true; m.name = 'terrain_' + t.id;
     m.userData.tris = I.length / 3; m.userData.cut = clip;
+    if (grid?.boxes) {
+      const { start, count, boxes } = grid;
+      m.userData.leanSub = boxes;
+      m.userData.leanRuns = { start, count, frame: -1, n: 0, firsts: new Int32Array(start.length), counts: new Int32Array(start.length) };
+    }
     return m;
   }
 

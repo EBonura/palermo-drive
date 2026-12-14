@@ -1,3 +1,4 @@
+import { gridParts } from './terrain-parts.js';
 import { packedBounds } from '../render/packed-bounds.js';
 
 // The number work of a terrain tile's vertices (src/city/world.js terrainMesh): slope and normal from the ground heights, the colour (height, slope, road bench, land cover, paving, yards, the orthophoto's tint) and the
@@ -93,7 +94,7 @@ export function roadField(f) {
 
 // Emit the same triangles in the same order as the sliced fallback in world.js.
 // Each tile owns its index buffer: the renderer can reorder it by visibility.
-function finishGrid(n, { pos, nor, col, uv, pav, yar, rda }) {
+function gridIndex(n) {
   const nb = n * n, total = nb + 4 * n;
   const Index = total < 65536 ? Uint16Array : Uint32Array;
   const idx = new Index(6 * (n - 1) * (n + 3));
@@ -111,14 +112,6 @@ function finishGrid(n, { pos, nor, col, uv, pav, yar, rda }) {
     for (let side = 0; side < 4; side++) {
       const v = side === 0 ? i : side === 1 ? nb - n + i : side === 2 ? i * n : i * n + n - 1;
       const dest = nb + 4 * i + side;
-      for (let c = 0; c < 3; c++) {
-        pos[3 * dest + c] = pos[3 * v + c];
-        nor[3 * dest + c] = nor[3 * v + c];
-        col[3 * dest + c] = col[3 * v + c];
-      }
-      pos[3 * dest + 1] -= 30;
-      uv[2 * dest] = uv[2 * v]; uv[2 * dest + 1] = uv[2 * v + 1];
-      pav[dest] = pav[v]; yar[dest] = yar[v]; rda[dest] = rda[v];
       if (i) {
         idx[k++] = previous[side]; idx[k++] = v; idx[k++] = dest - 4;
         idx[k++] = v; idx[k++] = dest; idx[k++] = dest - 4;
@@ -127,6 +120,24 @@ function finishGrid(n, { pos, nor, col, uv, pav, yar, rda }) {
     }
   }
   return idx;
+}
+
+function finishSkirts(n, { pos, nor, col, uv, pav, yar, rda }) {
+  const nb = n * n;
+  for (let i = 0; i < n; i++) {
+    for (let side = 0; side < 4; side++) {
+      const v = side === 0 ? i : side === 1 ? nb - n + i : side === 2 ? i * n : i * n + n - 1;
+      const dest = nb + 4 * i + side;
+      for (let c = 0; c < 3; c++) {
+        pos[3 * dest + c] = pos[3 * v + c];
+        nor[3 * dest + c] = nor[3 * v + c];
+        col[3 * dest + c] = col[3 * v + c];
+      }
+      pos[3 * dest + 1] -= 30;
+      uv[2 * dest] = uv[2 * v]; uv[2 * dest + 1] = uv[2 * v + 1];
+      pav[dest] = pav[v]; yar[dest] = yar[v]; rda[dest] = rda[v];
+    }
+  }
 }
 
 export function terrainTask(p) {
@@ -205,8 +216,11 @@ export function terrainTask(p) {
   }
   const value = { pos, nor, col: cl, uv, pav, yar, rda, pvf, rdf };
   if (!p.clip) {
-    value.idx = finishGrid(n, value);
+    finishSkirts(n, value);
+    if (p.parts && (n === 51 || n === 101 || n === 201) && step * (n - 1) === 500 && x0 % 500 === 0 && z0 % 500 === 0) {
+      Object.assign(value, gridParts(n, pos, () => gridIndex(n)));
+    } else value.idx = gridIndex(n);
     value.bounds = packedBounds(pos);
   }
-  return { value, transfer: [...(value.idx ? [value.idx] : []), pos, nor, cl, uv, pav, yar, rda, ...(pvf ? [pvf.dist, pvf.dens, pvf.dr] : []), ...(rdf ? [rdf.dist] : [])].map(a => a.buffer) };
+  return { value, transfer: [...(value.idx ? [value.idx] : []), ...(value.boxes ? [value.start, value.count, value.boxes] : []), pos, nor, cl, uv, pav, yar, rda, ...(pvf ? [pvf.dist, pvf.dens, pvf.dr] : []), ...(rdf ? [rdf.dist] : [])].map(a => a.buffer) };
 }

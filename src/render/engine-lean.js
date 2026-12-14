@@ -118,7 +118,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
   st.stagedFacades = 0;
   if (on.occ) hooks.occ = {
-    stageTerrain,
+    stageTerrain, terrainParts: on.parts,
     stageFacade(t, m) { facades.push({ t, m }); },
     begin() { const solids = []; return { solids, add(flat, holes, roofY) { solids.push(flat, holes, roofY); } }; },
     end(t, job) { rasterQueue.push({ i: t.i, j: t.j, k: key(t.i, t.j), solids: job.solids }); },
