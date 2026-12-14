@@ -33,3 +33,40 @@ for (let i = 0; i < 150000; i++) {
   }
 }
 console.log('Checked 150000 boxes including', projected, 'in front of the camera.');
+
+// Compare the four fixed offsets with all eight corners of a box. Include
+// boxes at nonzero offsets and normals parallel to the coordinate axes.
+const viewStart = source.indexOf('  function outsideView(');
+const viewEnd = source.indexOf('  function outsideCrown(', viewStart);
+assert.ok(viewStart > 0 && viewEnd > viewStart);
+const side = new Float64Array(16), corner = new Uint8Array(16);
+const outside = new Function('side', 'corner',
+  source.slice(viewStart, viewEnd) + 'return outsideView;')(side, corner);
+const boxes = new Float32Array(6 * 16);
+const rejected = [0, 0, 0, 0, 0];
+for (let t = 0; t < 100000; t++) {
+  const o = (t % 16) * 6;
+  for (let i = 0; i < 3; i++) {
+    const lo = o + [0, 1, 5][i], hi = o + [2, 3, 4][i];
+    boxes[lo] = random() * 500 - 250;
+    boxes[hi] = boxes[lo] + random() * 150;
+  }
+  let first = 4;
+  for (let k = 0; k < 16; k += 4) {
+    for (let i = 0; i < 3; i++) {
+      side[k+i] = t % 7 || i === t % 3 ? random() * 2 - 1 : 0;
+      corner[k+i] = side[k+i] < 0 ? [0, 1, 5][i] : [2, 3, 4][i];
+    }
+    side[k+3] = random() * 400 - 200;
+    let max = -Infinity;
+    for (let mask = 0; mask < 8; mask++) {
+      const x = boxes[o + (mask & 2)], z = boxes[o + (mask & 4 ? 3 : 1)], y = boxes[o + 4 + (mask & 1)];
+      max = Math.max(max, side[k]*x + side[k+1]*z + side[k+2]*y + side[k+3]);
+    }
+    if (max < -0.5 && first === 4) first = k / 4;
+  }
+  rejected[first]++;
+  assert.equal(outside(boxes, o), first !== 4);
+}
+assert.ok(rejected.every(n => n > 0));
+console.log('Checked 100000 frustum decisions against all box corners.');

@@ -473,12 +473,13 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     while (k >= 0 && recD[base + k] > qd) k--;
     return k >= 0 && recS[base + k] > t;
   }
+  // Test the four sides explicitly so WebKit can use constant offsets
+  // in the plane and supporting-corner arrays for every scene box.
   function outsideView(B, o) {
-    for (let k = 0; k < 16; k += 4) {
-      if (side[k] * B[o + corner[k]] + side[k+1] * B[o + corner[k+1]] +
-          side[k+2] * B[o + corner[k+2]] + side[k+3] < -0.5) return true;
-    }
-    return false;
+    return side[0] * B[o + corner[0]] + side[1] * B[o + corner[1]] + side[2] * B[o + corner[2]] + side[3] < -0.5 ||
+      side[4] * B[o + corner[4]] + side[5] * B[o + corner[5]] + side[6] * B[o + corner[6]] + side[7] < -0.5 ||
+      side[8] * B[o + corner[8]] + side[9] * B[o + corner[9]] + side[10] * B[o + corner[10]] + side[11] < -0.5 ||
+      side[12] * B[o + corner[12]] + side[13] * B[o + corner[13]] + side[14] * B[o + corner[14]] + side[15] < -0.5;
   }
   function outsideCrown(B, o, radius) {
     const x = (B[o] + B[o+2]) * 0.5, z = (B[o+1] + B[o+3]) * 0.5;
