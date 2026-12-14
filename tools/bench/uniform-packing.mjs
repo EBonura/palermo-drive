@@ -33,3 +33,30 @@ const shadow = new Matrix4();
 shadow.toString = () => { throw Error('matrix coerced to a string'); };
 assert.deepEqual(after([shadow], 1, 16), Float32Array.from(shadow.elements));
 console.log('Uniform packing matched Three for 1,800 object batches and 3,600 flat inputs.');
+
+// Exercise the actual list builder, including shaders with only one
+// shared sampler. The other uniforms must keep Three's relative order.
+function listBuilder(text) {
+  const start = text.indexOf('static seqWithValue( seq, values )');
+  const end = text.indexOf('\n\n}', start);
+  assert.ok(start > 0 && end > start);
+  return new Function('return class { ' + text.slice(start, end) + ' }.seqWithValue;')();
+}
+const originalList = listBuilder(src), orderedList = listBuilder(packed);
+for (const names of [
+  ['map', 'envMap', 'color', 'dfgLUT', 'uCloudTex'],
+  ['dfgLUT', 'normalMap', 'map', 'envMap', 'roughness'],
+  ['map', 'alphaTest', 'uCloudTex', 'normalMap', 'color'],
+]) {
+  const seq = Object.freeze(names.map(id => Object.freeze({ id })));
+  for (let mask = 0; mask < 1 << seq.length; mask++) {
+    const values = Object.fromEntries(names.filter((_, i) => mask & (1 << i)).map(id => [id, {}]));
+    const expected = originalList(seq, values);
+    const priority = u => u.id === 'envMap' ? 0 : u.id === 'dfgLUT' ? 1 : 2;
+    expected.sort((a, b) => priority(a) - priority(b));
+    const got = orderedList(seq, values);
+    assert.equal(got.length, expected.length);
+    got.forEach((u, i) => assert.equal(u, expected[i]));
+  }
+}
+console.log('Shared sampler order and all 96 active uniform subsets passed.');
