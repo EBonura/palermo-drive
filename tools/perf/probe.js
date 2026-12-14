@@ -84,14 +84,19 @@
   const hold = pred => { const hid = []; S.traverse(o => { if (o.visible && pred(o)) { Object.defineProperty(o, 'visible', { get() { return false; }, set() {}, configurable: true }); hid.push(o); } }); return () => hid.forEach(o => { delete o.visible; o.visible = true; }); };   // hide, for an object whose own update shows it again every frame
   const matOf = o => Array.isArray(o.material) ? o.material[0] : o.material;
   const VARIANTS = {
-    separateCells: () => {
-      const cells = [];
+    unindexedScrub: () => {
+      const original = new Map(), expanded = new Map();
       S.traverse(o => {
-        if (!o.userData.viewCell) return;
-        cells.push([o, o.userData.viewMaterial]);
-        o.userData.viewMaterial = null;
+        if (o.name !== 'prop_spr' || !o.geometry?.index) return;
+        const g = o.geometry;
+        if (!expanded.has(g)) expanded.set(g, g.toNonIndexed());
+        original.set(o, g);
+        o.geometry = expanded.get(g);
       });
-      return () => { for (const [o, m] of cells) o.userData.viewMaterial = m; };
+      return () => {
+        for (const [o, g] of original) o.geometry = g;
+        for (const g of expanded.values()) g.dispose();
+      };
     },
     wholetraffic: () => {
       const models = [];

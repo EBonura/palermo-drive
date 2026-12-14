@@ -89,9 +89,9 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
     stats.tested = stats.culled = stats.joined = stats.skippedTris = 0;
     for (const pool of active) {
       const { sources } = pool, first = sources[0], g = first.geometry;
-      // Keep small props, scrub and cheap tree models contiguous. Cull detailed trees and parked
+      // Keep cheap tree models contiguous. Cull detailed trees and parked
       // vehicles against the view planes and the building depth fan.
-      const wholeCell = !!first.userData.viewCell || (pool.tree && (wholeTrees || !pool.detailed || !outsideVehicle));
+      const wholeCell = pool.tree && (wholeTrees || !pool.detailed || !outsideVehicle);
       const reject = pool.detailed && outsideVehicle ? outsideVehicle : test;
       let n = 0, total = 0;
       for (let source = 0; source < sources.length; source++) {
@@ -119,33 +119,32 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
           m.name = first.name; m.matrixAutoUpdate = false; m.frustumCulled = false; m.receiveShadow = true;
           m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           if (pool.color) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
-          pool.keys = null;
-        }
-        // A whole cell can contain thousands of plants. Keep one key per
-        // source in that case, and invalidate both layouts on a mode change.
-        if (!pool.keys || pool.wholeCell !== wholeCell) {
-          pool.keys = wholeCell ? [] : new Float64Array(m.instanceMatrix.count * 4).fill(-1);
-          pool.wholeCell = wholeCell;
+          pool.keys = new Float64Array(capacity * 4).fill(-1);
         }
         const keys = pool.keys;
+        // The whole-cell comparison uses offsets and counts instead of
+        // individual instance indices. Never reuse keys across formats.
+        if (pool.wholeCell !== wholeCell) {
+          keys.fill(-1);
+          pool.wholeCell = wholeCell;
+        }
         let dirtyStart = n, dirtyEnd = 0;
-        // A whole cell is already culled and faded as a unit. Copy contiguous
+        // A tree cell is already culled and faded as a unit. Copy contiguous
         // cells only when a source changes or moves within the packed draw.
         if (wholeCell) {
-          let offset = 0, k = 0;
+          let offset = 0;
           for (const o of sources) {
-            const a = o.instanceMatrix, c = o.instanceColor;
-            if (keys[k+4] !== offset || keys[k] !== o.id || keys[k+1] !== o.count || keys[k+2] !== a.version || keys[k+3] !== (c ? c.version : 0)) {
-              keys[k+4] = offset;
+            const k = 4 * offset, a = o.instanceMatrix, c = o.instanceColor;
+            if (keys[k] !== o.id || keys[k+1] !== o.count || keys[k+2] !== a.version || keys[k+3] !== (c ? c.version : 0)) {
+              keys.fill(-1, k, k + 4 * o.count);
               keys[k] = o.id; keys[k+1] = o.count; keys[k+2] = a.version; keys[k+3] = c ? c.version : 0;
               m.instanceMatrix.array.set(a.count === o.count ? a.array : a.array.subarray(0, 16 * o.count), offset * 16);
               if (c) m.instanceColor.array.set(c.count === o.count ? c.array : c.array.subarray(0, 3 * o.count), offset * 3);
               if (offset < dirtyStart) dirtyStart = offset;
               dirtyEnd = offset + o.count;
             }
-            offset += o.count; k += 5;
+            offset += o.count;
           }
-          keys.length = k; // discard stale entries after a shorter draw
         } else for (let i = 0; i < n; i++) {
           const o = sources[rows[i*2]], j = rows[i*2+1], k = i*4, a = o.instanceMatrix, c = o.instanceColor;
           if (keys[k] === o.id && keys[k+1] === j && keys[k+2] === a.version && keys[k+3] === (c ? c.version : 0)) continue;

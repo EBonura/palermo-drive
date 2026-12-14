@@ -468,11 +468,12 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   MODELS.macchia = { geo: treeGeo('macchia'), mat: 'tree', tint: true };
   // The weeds of the empty lots are 2D: one upright quad each, turned to the camera by its material (MATS.sprite), a cell of the strip assets/textures/sprites/scrub.png
   // (painted by tools/textures/sprites.py; SPRITES lists them)
-  { // one model for all of them (shared by all kinds across cells): a unit quad; the instance's scale is the plant's size in metres and its
+  { // one model for all of them (one draw call a cell, however many kinds stand in it): a unit quad; the instance's scale is the plant's size in metres and its
     // turn about the vertical, which a picture that always faces the camera has no use for, says which cell of the strip it shows (SPR_TURN a cell; MATS.sprite reads it back)
     const g = new THREE.BufferGeometry(), P = [], U = [], N = [];
     for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { P.push(x - 0.5, y, 0); U.push(x, y); N.push(0, 1, 0); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    // Share the diagonal corners. The general weld skips meshes this small.
     g.setIndex([0, 1, 2, 0, 2, 3]);
     MODELS.spr = { geo: g, mat: 'sprite', tint: true };
   }
@@ -4368,18 +4369,17 @@ const NEAR_PROPS = 150;  // m: a full tile this close to the focus holds the sta
 
 let lodT = 0;
 
-// The base material is also the eligibility check. Cells with an active
-// fade use their own material and must keep their own draw.
-function markBatch(mesh, mat, per = 0) {
-  const u = mesh.userData;
-  if (mat === 'tree') u.viewTree = true;
-  else if (mat === 'veh') u.viewVehicle = true;
-  else if (mat === 'dbl' || mat === 'sprite' || (mat === 'std' && per < 30)) u.viewCell = true;
-  else if (mat !== 'std') return;
-  u.viewMaterial = mesh.material;
+function markVehicle(mesh) {
+  mesh.userData.viewVehicle = true;
+  mesh.userData.viewMaterial = mesh.material;
 }
 
-// Turns the generated buckets into InstancedMeshes (one per model and cell) under parent.
+function markTree(mesh) {
+  mesh.userData.viewTree = true;
+  mesh.userData.viewMaterial = mesh.material;
+}
+
+// Turns the generated buckets into InstancedMeshes (one per model and 250 m cell) under `parent`.
 function* instantiate(res, parent, BUD) {
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   const meshes = [], meshOf = {}, geos = []; let tris = 0, total = 0;
@@ -4415,21 +4415,25 @@ function* instantiate(res, parent, BUD) {
       }
       // Wind uses the original world translation. Fading levels with their
       // own material stay separate until they have finished blending.
-      markBatch(im, M.mat, per);
+      if (M.mat === 'tree') markTree(im);
+      else if (M.mat === 'veh') markVehicle(im);
+      else if (M.mat === 'std' && per >= 30) im.userData.viewMaterial = im.material;
       meshes.push(im); meshOf[name + '|' + ckey] = im; parent.add(im); tris += per * n; total += n;
       if (M.lo && !(PLOD === 'none' && M.mat !== 'tree') && !(PLOD === 'nocars' && M.mat === 'veh')) {   // level of detail: the far version shares the instances (matrices, colours, culling sphere: a felled tree falls in both) and takes over beyond LOD_D
         const lo = new THREE.InstancedMesh(M.lo, im.material, n); lo.name = im.name + '_lo'; lo.matrixAutoUpdate = false;
         lo.instanceMatrix = im.instanceMatrix; lo.instanceColor = im.instanceColor; lo.boundingSphere = im.boundingSphere;
         lo.castShadow = im.castShadow; lo.receiveShadow = true; lo.userData.kind = name; lo.userData.maxd = im.userData.maxd; lo.userData.mind = M.d1 || LOD_D; if (M.d1) lo.userData.l1 = 'mind'; if (M.mat !== 'tree') lo.userData.dith = true; lo.userData.far0 = true; lo.userData.a = 1; lo.userData.sib = (im.userData.sib ||= [im]); lo.userData.sib.push(lo); if (im.userData.shadowd) lo.userData.shadowd = im.userData.shadowd;
         im.userData.maxd = Math.min(im.userData.maxd, M.d1 || LOD_D); if (M.d1) im.userData.l1 = 'maxd'; if (M.mat !== 'tree') im.userData.dith = true; im.userData.far0 = false; im.userData.a = 1;
-        markBatch(lo, M.mat);
+        if (M.mat === 'tree') markTree(lo);
+        else if (M.mat === 'veh') markVehicle(lo);
         meshes.push(lo); parent.add(lo);
         if (M.lo2) {   // the very far version: same instances again, from LOD_D2 out
           const lo2 = new THREE.InstancedMesh(M.lo2, im.material, n); lo2.name = im.name + '_lo2'; lo2.matrixAutoUpdate = false;
           lo2.instanceMatrix = im.instanceMatrix; lo2.instanceColor = im.instanceColor; lo2.boundingSphere = im.boundingSphere;
           lo2.castShadow = false; lo2.receiveShadow = true; lo2.userData.kind = name; lo2.userData.maxd = lo.userData.maxd; lo2.userData.mind = M.d2 || LOD_D2; lo2.userData.l2 = 'mind'; if (M.mat !== 'tree') lo2.userData.dith = true; lo2.userData.far0 = true; lo2.userData.a = 1; lo2.userData.sib = im.userData.sib; im.userData.sib.push(lo2); if (im.userData.shadowd) lo2.userData.shadowd = im.userData.shadowd;
           if (lo.userData.maxd > (M.d2 || LOD_D2)) { lo.userData.maxd = M.d2 || LOD_D2; lo.userData.l2 = 'maxd'; }
-          markBatch(lo2, M.mat);
+          if (M.mat === 'tree') markTree(lo2);
+          else if (M.mat === 'veh') markVehicle(lo2);
           meshes.push(lo2); parent.add(lo2);
         }
       }
