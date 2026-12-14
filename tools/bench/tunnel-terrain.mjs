@@ -19,6 +19,22 @@ async function measure(root, id, at) {
       const report = { cut: terrain.userData.cut, vertices: g.attributes.position.count, index: await hash(g.index.array) };
       for (const [name, attr] of Object.entries(g.attributes)) report[name] = await hash(attr.array);
       for (const key of ['raised', 'hard', 'sandb']) if (tile[key]) report[key] = await hash(tile[key]);
+      if (id === '0_-2') {
+        report.structures = {};
+        for (const name of ['struct_b361705666', 'struct_b389257525', 'struct_b926609497']) {
+          const groups = game.scene.getObjectsByProperty('name', name);
+          if (!groups.length) throw new Error(name + ' count ' + groups.length);
+          const geometries = [];
+          for (const group of groups) group.traverse(o => { if (o.geometry) geometries.push(o.geometry); });
+          if (!geometries.length) throw new Error('Empty ' + name);
+          report.structures[name] = await Promise.all(geometries.map(async geo => {
+            const hashes = {};
+            if (geo.index) hashes.index = await hash(geo.index.array);
+            for (const [key, attr] of Object.entries(geo.attributes)) hashes[key] = await hash(attr.array);
+            return hashes;
+          }));
+        }
+      }
       return report;
     }, id);
   } finally {

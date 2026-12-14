@@ -42,7 +42,7 @@ import { fastIndex } from '../roads/expressway.js';   // where the fast roads ar
 import { initFences, buildFences, dropFences } from '../walls/fences.js';   // walls and fences
 import { setWallBake } from '../walls/wall-place.js';   // the walls' places baked per tile, loaded with the manifest
 import { initTrams, buildTram, drawTrams } from '../roads/trams.js';   // tram tracks, poles, platforms and the trams
-import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut, inOpenCut, propBlocked } from '../roads/bridges.js'; // bridges, viaducts, tunnels
+import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, prepareTileStructures, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut, inOpenCut, propBlocked } from '../roads/bridges.js'; // bridges, viaducts, tunnels
 import { pitchGround, pitchDepth, pitchCentre } from '../stadium/stadium-ground.js';
 const STADIUM_APRON = 175;   // metres from the centre of the pitch: the bowl and the asphalt apron round it (src/props/props.js keeps the lot scrub and weeds off the same circle)
 import { dumpGround, dumpSurf } from '../events/discarica-ground.js';   // the pit and the pad of the landfill mission (src/events/discarica.js)
@@ -1617,7 +1617,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (t.want < 2) return;
     t.stage = 'masksRound'; yield* neighbourMasks(t);
     if (t.want < 2) return;
-    t.stage = 'terrainFull'; yield* place(t, 'terrain', yield* terrainMesh(t, 1));
+    t.stage = 'terrainFull'; const terrain = yield* terrainMesh(t, 1);
+    t.stage = 'structures'; yield* prepareTileStructures(t.k);
+    t.stage = 'terrainPlace'; yield* place(t, 'terrain', terrain);
+    t.stage = 'structureReveal';
     onTileFull(t.k);   // (the tunnels' walls and portals at once: this terrain is cut away under them)
     yield;
     const g = new THREE.Group(); t.stage = 'streetsHi';

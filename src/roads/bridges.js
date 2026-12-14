@@ -17,6 +17,7 @@
 //
 // Secret spot: LANDMARK_ZONES. Falling off the Ponte Corleone (Viale Regione Siciliana over the Oreto, next to Baby Luna) fires
 // window event 'pd-landmark' with { id: 'baby-luna-jump', x, z, fall } once per fall, and calls the listeners of onLandmarkEvent().
+import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
 import { Buf, hooks } from '../core/core.js';
 import { TEX } from './streets.js';
@@ -1560,12 +1561,37 @@ function groundStrip(o) {
 }
 function groundStrips() { if (!root) return; for (const o of GROUND.values()) if (!o.mesh) { try { o.mesh = groundStrip(o); if (o.mesh) { hooks.prep?.(o.mesh); root.add(o.mesh); } } catch (e) { console.error('[bridges] strip', o.rec.id, e); } } }
 function groundLeave(key) { for (const [id, o] of GROUND) { if (!o.tiles.delete(key) || o.tiles.size) continue; if (o.mesh) { o.mesh.parent && o.mesh.parent.remove(o.mesh); o.mesh.geometry && o.mesh.geometry.dispose(); } GROUND.delete(id); PLAIN.delete(id); } }
-const buildMesh = st => { try { st.meshes = st.rec.k === 'b' ? buildDeck(st) : st.cut ? buildTunnel(st) : null; if (st.meshes) { hooks.prep?.(st.meshes); root.add(st.meshes); } } catch (e) { console.error('[bridges]', st.id, e); } };
+function buildMesh(st, attach = true) {
+  try {
+    const mesh = st.rec.k === 'b' ? buildDeck(st) : st.cut ? buildTunnel(st) : null;
+    if (!mesh) return;
+    hooks.prep?.(mesh);
+    st.meshes = mesh;
+    if (attach) root.add(mesh);
+  } catch (e) { console.error('[bridges]', st.id, e); }
+}
+// Share detached geometry across tiles. Only onTileFull can reveal it,
+// in the same frame as the terrain cut. A neighbour may get there first.
+export function* prepareTileStructures(key) {
+  const mine = byTile.get(key); if (!mine || !root) return;
+  for (const id of mine) {
+    if (sliceOver()) yield;
+    const st = S.get(id);
+    if (!st || st.meshes || !(st.cut || groundReady(st))) continue;
+    if (st.ys0) reheight(st);
+    buildMesh(st, false);
+  }
+  if (sliceOver()) yield;
+}
 // a deck whose heights changed after it was registered (heights): its walls and its mesh again
 function reheight(st) {
   if (!heights(st)) return;
   if (walls) { walls.removeTile('s' + st.id); addWalls(st); }
-  if (st.meshes) { disposeMeshes(st); if (root) buildMesh(st); }
+  if (st.meshes) {
+    const attached = !!st.meshes.parent;
+    disposeMeshes(st);
+    if (attached && root) buildMesh(st);
+  }
 }
 export function onTileFull(key) {
   groundStrips();
@@ -1574,7 +1600,8 @@ export function onTileFull(key) {
     const st = S.get(id); if (!st) continue;
     st.full.add(key);
     if (st.ys0) reheight(st);   // this tile's ground is in: the deck's clearance over it
-    if (!st.meshes && (st.cut || groundReady(st))) { try { st.meshes = st.rec.k === 'b' ? buildDeck(st) : st.cut ? buildTunnel(st) : null; if (st.meshes) { hooks.prep?.(st.meshes); root.add(st.meshes); } } catch (e) { console.error('[bridges]', id, e); } }   // (a tunnel reads its cutting from the bake, and the baked ground where a tile is not loaded)
+    if (st.meshes && !st.meshes.parent) root.add(st.meshes);
+    else if (!st.meshes && (st.cut || groundReady(st))) buildMesh(st);
   }
 }
 export function onTileDrop(key) {
