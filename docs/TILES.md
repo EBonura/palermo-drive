@@ -513,3 +513,21 @@ leaving the fountain surrounds and pedestrian margins paved. The geometry
 comes from the game tiles. No photo data is baked. Recheck when the planned
 basolato restoration is confirmed complete. Keep both dry and wet material
 samples tied to the mesh layer in src/render/cassaro.js.
+
+### Street shading and sky visibility
+
+Run `python3 tools/textures/cassaro.py` after city height, footprint or extent changes.
+Use Pillow with lossless WebP and numpy. Pass `--check` to verify coverage and
+overlap without regenerating. Each 1 km page includes a 220 m margin. The
+renderer switches after travelling 35 m past the boundary, sharing one
+linear, unmipped texture across road, building and vehicle materials.
+The WebP channels hold sky visibility, low terrain byte, roof height and
+inverted high terrain byte. These are data, so keep them lossless.
+Use `?realism=off` to compare the original materials without the pages.
+
+Reference checks in the Mapillary survey include pt03 and pt07 (waterfront),
+mo02 (Mondello), po08 and po23 (pavements and apartment blocks), su02,
+su05, su09 and su24 (Via Oreto, Corso dei Mille, the ring road and Ciaculli).
+Keep carriageways on their mapped surface even on pedestrian streets. Only
+fronts already classified as traditional street houses get projecting stone
+trim. References are for visual comparison only.

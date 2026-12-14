@@ -1,5 +1,6 @@
-// Street-level rendering study. The bake covers the four tiles meeting at (0,0).
+// Street-level materials and streamed sky visibility for the city.
 // ?realism=off leaves the original shaders and geometry intact for A/B runs.
+import { SKY_PAGES } from './sky-pages.js';
 import * as THREE from 'three';
 import { assetUrl } from '../core/asset-url.js';
 
@@ -9,7 +10,8 @@ const forward = { value: new THREE.Vector2() };
 const dimensions = {};
 export function cassaroContact(car, vehicle, onFoot) {
   if (!CASSARO) return;
-  if (onFoot || car.flying || car.agl > 0.5 || Math.abs(car.x)>230 || Math.abs(car.z)>230) {
+  updateSky(car.x, car.z);
+  if (onFoot || car.flying || car.agl > 0.5) {
     footprint.value.z = 0;
     return;
   }
@@ -18,18 +20,45 @@ export function cassaroContact(car, vehicle, onFoot) {
   forward.value.set(Math.sin(car.th), Math.cos(car.th));
 }
 
+// Each 1 km square includes a 220 m border baked from the same grid. Keep
+// the last texture until its replacement is decoded, even across a teleport.
+// The 35 m hysteresis prevents repeated requests at a boundary.
+const sky = { value: null };
+const origin = { value: new THREE.Vector2(1e6, 1e6) };
+const loader = new THREE.TextureLoader();
+let pending = null, retryAt = 0, failedKey = null;
+function updateSky(x, z) {
+  if (Math.abs(x-origin.value.x) <= 535 && Math.abs(z-origin.value.y) <= 535) {
+    pending = null;
+    return;
+  }
+  const i = Math.round(x/1000), j = Math.round(z/1000), key = i*100+j;
+  if (pending === key || !SKY_PAGES.has(key) || (key === failedKey && performance.now() < retryAt)) return;
+  pending = key;
+  loader.load(assetUrl('textures/detail/sky/' + i + '_' + j + '.webp'), t => {
+    if (pending !== key) { t.dispose(); return; }
+    pending = failedKey = null;
+    t.flipY = false;
+    t.generateMipmaps = false;
+    t.minFilter = THREE.LinearFilter;
+    sky.value?.dispose();
+    sky.value = t;
+    origin.value.set(i*1000, j*1000);
+  }, undefined, () => {
+    if (pending !== key) return;
+    pending = null;
+    failedKey = key;
+    retryAt = performance.now() + 10000;
+  });
+}
+
 const maps = new Map();
 function map(name) {
   if (!maps.has(name)) {
-    const t = new THREE.TextureLoader().load(assetUrl('textures/detail/cassaro-' + name + '.png'));
+    const t = loader.load(assetUrl('textures/detail/cassaro-' + name + '.png'));
     t.flipY = false;
-    if (name !== 'sky') {
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.anisotropy = 2;
-    } else {
-      t.generateMipmaps = false;
-      t.minFilter = THREE.LinearFilter;
-    }
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 2;
     maps.set(name, { value: t });
   }
   return maps.get(name);
@@ -37,27 +66,34 @@ function map(name) {
 
 const field = `
 uniform sampler2D uCassaro;
-float centroWeight(vec3 p) {
-  return 1.0 - smoothstep(158.0, 211.0, length(p.xz - vec2(17.5,4.0)));
+uniform vec2 uSkyOrigin;
+// Fade to ordinary scene lighting at the edge of a page if loading lags.
+float skyWeight(vec3 p) {
+  vec2 d = abs(p.xz-uSkyOrigin);
+  return 1.0 - smoothstep(645.,690.,max(d.x,d.y));
 }
-vec3 streetSample(vec2 p) { return textureLod(uCassaro, p/512.0+0.5, 0.0).rgb; }
+vec3 streetSample(vec2 p) {
+  vec4 s = textureLod(uCassaro,(p-uSkyOrigin)/1440.+.5,0.);
+  return vec3(s.r, (s.g + (1.-s.a)*256.)*63.75-32., s.b*63.75);
+}
 // Roof-height samples give a blurred silhouette, not a second render of the scene.
 float skyline(vec3 p, vec3 ray) {
   vec2 dir = ray.xz / max(0.12,length(ray.xz));
   vec3 nearRoof = streetSample(p.xz + dir*9.0);
   vec3 farRoof = streetSample(p.xz + dir*25.0);
-  float slope = max((nearRoof.b*51.0 + nearRoof.g*40.0 - p.y)/9.0,
-                    (farRoof.b*51.0 + farRoof.g*40.0 - p.y)/25.0);
+  float slope = max((nearRoof.b + nearRoof.g - p.y)/9.0,
+                    (farRoof.b + farRoof.g - p.y)/25.0);
   return smoothstep(-0.12,0.12,ray.y/max(0.12,length(ray.xz))-max(0.0,slope));
 }`;
 
 export function cassaroVehicle(sh) {
   if (!CASSARO) return;
-  sh.uniforms.uCassaro = map('sky');
+  sh.uniforms.uCassaro = sky;
+  sh.uniforms.uSkyOrigin = origin;
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + field)
     .replace('vec3 vehE = vehEnv();', `vec3 vehE = vehEnv();
       vec3 carP = cameraPosition - vViewPosition * mat3(viewMatrix);
-      float area = centroWeight(carP)*(1.0-smoothstep(24.,60.,length(vViewPosition)));
+      float area = skyWeight(carP)*(1.0-smoothstep(24.,60.,length(vViewPosition)));
       if (area > 0.) {
         float sky = skyline(carP, vehR);
         vec3 stone = uVehEnv[1].rgb * vec3(.46,.36,.29) * (.55+.45*max(0.,vehR.y));
@@ -73,7 +109,8 @@ export function cassaroSurface(sh, kind) {
   if (!CASSARO || !kind) return;
   const road = ['asphalt', 'paving', 'raised'].includes(kind);
   const facade = kind === 'facade';
-  sh.uniforms.uCassaro = map('sky');
+  sh.uniforms.uCassaro = sky;
+  sh.uniforms.uSkyOrigin = origin;
   // Resolve the material once per mesh. Asphalt must never sample slab joints,
   // including the second, larger-scale sample used for rain.
   const stone = kind === 'paving' || kind === 'raised';
@@ -85,7 +122,8 @@ export function cassaroSurface(sh, kind) {
     float paved = ${stone ? '1.' : '0.'};
     float polish = smoothstep(.24,.52,detailSample.b);
     vec2 tilt = mat2(.892,-.452,.452,.892)*(detailSample.rg-.5);
-    float damp = uWet * smoothstep(.18,.8,texture(uRelief,corso/21.).b);
+    float damp = 0.;
+    if (uWet > .001) damp = uWet * smoothstep(.18,.8,texture(uRelief,corso/21.).b);
     normal = normalize(normal + mat3(viewMatrix)*vec3(tilt.x,0.,tilt.y)*nearK*(.83-.47*damp));
     vec3 baseStone = mix(diffuseColor.rgb,vec3(.255,.237,.207),paved*.66);
     diffuseColor.rgb = mix(diffuseColor.rgb,baseStone*clamp(1.+(detailSample.b-.5)*1.65,.36,1.45)*(.91-.26*damp),nearK);
@@ -108,7 +146,7 @@ export function cassaroSurface(sh, kind) {
     glass = (1.-smoothstep(.13,.19,lum))*step(tc.r*1.35,tc.b)*step(tc.g*1.06,tc.b)*wall;
     if (glass>.01) {
       vec3 ray = reflect(normalize(cp-cameraPosition),cn);
-      float sky = skyline(cp,ray);
+      float sky = uNightK.x < .99 ? skyline(cp,ray) : 0.;
       float curtain = smoothstep(.18,.31,abs(fract(vTileUv.x+ray.x*.04)-.5));
       float blind = .53+.47*smoothstep(.34,.4,fract(vTileUv.y));
       totalEmissiveRadiance += glass*nearK*(1.-uNightK.x)*blind*
@@ -124,13 +162,13 @@ export function cassaroSurface(sh, kind) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n'+decl)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     vec3 cp = cameraPosition - vViewPosition * mat3(viewMatrix);
-    float nearK = centroWeight(cp)*(1.-smoothstep(44.,98.,length(vViewPosition)));
+    float nearK = skyWeight(cp)*(1.-smoothstep(36.,84.,length(vViewPosition)));
     vec3 ambientK = vec3(1.);
     if (nearK > 0.) {
       vec3 cn = normal * mat3(viewMatrix);
       float wall = 1.-abs(cn.y);
       vec3 localSky = streetSample(cp.xz+cn.xz*1.25);
-      float above = max(0.,cp.y-localSky.g*40.);
+      float above = max(0.,cp.y-localSky.g);
       float openSky = mix(localSky.r,1.,smoothstep(1.,22.,above));
       float contact = (1.-smoothstep(.0,.46,above))*wall;
       ambientK = mix(vec3(1.),mix(vec3(.54,.59,.68),vec3(1.08),sqrt(openSky))*(1.-.39*contact),nearK);

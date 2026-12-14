@@ -893,8 +893,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         }
         // Projecting stone courses and jambs on the narrow pedestrian streets.
         // Keep these in the detail mesh. No extra objects or changes to the shared RNG.
-        if (CASSARO && DET && hs && !rec && !W.bl && bw > 2.25 && nUp > 0 &&
-            Math.hypot((ax+bx)/2-17.5, (az+bz)/2-4) < 144) {
+        if (CASSARO && DET && hs && !rec && !W.bl && bw > 2.25 && nUp > 0) {
           const angle = Math.atan2(uz, ux);
           const trim = (s, w, depth, low, high, k) => {
             const offset = depth * .45;
