@@ -58,10 +58,10 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'js'), { recursive: true });
 
 // ---------- 1. data ----------
-let dataBlobs = [], hasTiles = false;   // blobs are decoded (runtime/loader.js) before the game modules run
+let dataBlobs = [], hasTiles = false, worldHash = '';   // blobs are decoded (runtime/loader.js) before the game modules run
 if (DATA_MODE === 'bin') {
   const simp = flag('simplify', '0.06');
-  ({ blobs: dataBlobs, tiles: hasTiles } = await buildDataBlobs({ ROOT, OUT, hash, prune: !flag('no-prune', false), simplify: +simp, log: console.log }));
+  ({ blobs: dataBlobs, tiles: hasTiles, worldHash } = await buildDataBlobs({ ROOT, OUT, hash, prune: !flag('no-prune', false), simplify: +simp, log: console.log }));
 }
 
 // The two large sprite sheets are also used by the unbundled game. Keep the PNGs
@@ -104,9 +104,15 @@ const workerName = `worker.${hash(Buffer.from(workerCode))}.js`; fs.writeFileSyn
 const carCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/vehicles/car-worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'utf8', nodePaths: [path.join(HERE, 'node_modules')], alias: { three: path.join(HERE, 'node_modules/three/build/three.core.js') }, write: false, logLevel: 'warning' }).outputFiles[0].contents;
 const carName = `car-worker.${hash(Buffer.from(carCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', carName), carCode);
 
+import { packUniforms } from './uniform-packing.mjs';
+import { indexInstanceBindings } from './instance-bindings.mjs';
+
 const plugin = {
   name: 'pd',
   setup(b) {
+    b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.module\.js$/ }, a => ({
+      contents: packUniforms(indexInstanceBindings(fs.readFileSync(a.path, 'utf8'))), loader: 'js'
+    }));
     b.onResolve({ filter: /\/(bench|rec)\.js$/ }, a => a.kind === 'dynamic-import' && sideFiles[path.basename(a.path, '.js')] ? { path: './' + sideFiles[path.basename(a.path, '.js')], external: true } : null);
     if (STG) b.onLoad({ filter: /[\\/]online[\\/]relay-url\.js$/ }, a => {   // the staging relay in place of the live one
       const src = fs.readFileSync(a.path, 'utf8'), out = src.replace(/(export const RELAY_URL = )'[^']*'/, `$1${JSON.stringify(STG_RELAY)}`);
@@ -116,7 +122,7 @@ const plugin = {
     b.onResolve({ filter: /^pd-boot-data$/ }, () => ({ path: 'pd-boot-data', namespace: 'pd' }));
     b.onLoad({ filter: /.*/, namespace: 'pd' }, () => ({
       contents: `import { loadBlobs } from ${JSON.stringify(path.join(HERE, 'runtime/loader.js'))};\n` +
-        `await loadBlobs(new URL('../', import.meta.url).href, ${JSON.stringify(dataBlobs)}, { tiles: ${hasTiles} });\n`,
+        `await loadBlobs(new URL('../', import.meta.url).href, ${JSON.stringify(dataBlobs)}, { tiles: ${hasTiles}, worldHash: ${JSON.stringify(worldHash)} });\n`,
       resolveDir: ROOT, loader: 'js',
     }));
     // Baked data that modules import as ES modules (assets/traffic/bus-routes.js) comes out of the decoded blobs.
@@ -269,7 +275,7 @@ for (const f of ['favicon.ico', 'robots.txt', 'sitemap.xml']) fs.copyFileSync(pa
 if (STG) {   // staging: nothing to index (Cloudflare serves _headers as rules, never as a file)
   fs.writeFileSync(path.join(OUT, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
   fs.rmSync(path.join(OUT, 'sitemap.xml'));
-  fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Robots-Tag: noindex, nofollow\n');
+  fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Robots-Tag: noindex, nofollow\n/js/*\n  Cache-Control: public, max-age=31536000, immutable\n/data/*\n  Cache-Control: public, max-age=31536000, immutable\n');
 }
 // the static content pages (stampa, monumenti, radio, come-si-gioca, novita): plain HTML with their own images and the PDF, one stylesheet in assets/ui/pagine.css. They never load the game.
 for (const dir of ['stampa', 'monumenti', 'radio', 'come-si-gioca', 'novita']) fs.cpSync(path.join(ROOT, dir), path.join(OUT, dir), { recursive: true, filter: s => !path.basename(s).startsWith('.') });

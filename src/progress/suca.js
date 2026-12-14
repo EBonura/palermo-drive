@@ -212,7 +212,7 @@ function onWall(d, id, x, z) {
 // ---------- the collectible ----------
 export function createSuca({ scene, mapMarkers, world = null, getVolume = () => .8 }) {
   const L = [], done = new Set(); // L: live tags of the tiles at full detail
-  let dirty = false;
+  let dirtyFrom = CAP;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch (e) { /* private mode */ } };
   // saved ids: a tag that is still one stays found, a tag that is gone counts for the new one within a few metres (SUCA_MOVED), anything else
   // is dropped (older saves, tags of a previous bake). The cleaned list is written back, and the old per-tile totals key goes.
@@ -258,16 +258,27 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
   mesh.name = 'suca'; mesh.renderOrder = 2; mesh.frustumCulled = false;
   scene.add(mesh);
 
-  // every live tag back into the buffers (a tile came or went)
+  // The renderer coalesces adjacent ranges and clears them after upload.
+  // An append touches only the new tags. A removal shifts the suffix.
+  function changed(name, i, count = 1) {
+    const a = geo.attributes[name], stride = a.itemSize * 4;
+    a.addUpdateRange(i * stride, count * stride);
+    a.needsUpdate = true;
+  }
   function rebuild() {
-    dirty = false;
+    const first = dirtyFrom;
+    dirtyFrom = CAP;
     if (L.length > CAP) L.length = CAP;
-    for (let i = 0; i < L.length; i++) {
+    for (let i = first; i < L.length; i++) {
       const t = L[i]; fx(i, t.pop === undefined ? -1 : t.pop); cell(i);
-      for (let k = 0; k < 4; k++) { nor.set([t.nx, 0, t.nz], i * 12 + k * 3); col.set([1, 1, 1], i * 12 + k * 3); }
+      for (let j = i * 12; j < i * 12 + 12; j += 3) {
+        nor[j] = t.nx; nor[j+2] = t.nz;
+      }
     }
     geo.setDrawRange(0, L.length * 6);
-    for (const a of ['position', 'normal', 'uv', 'color', 'dis']) geo.attributes[a].needsUpdate = true;
+    if (first < L.length) {
+      for (const name of ['position', 'normal', 'uv', 'dis']) changed(name, first, L.length - first);
+    }
   }
 
   // the flecks: spawn writes a few slots of the ring, the vertex shader does the flying (see FLECK_VS)
@@ -288,6 +299,7 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
   const SPARK = ['#ffb347', '#e8559a', '#fff1c2'].map(c => new THREE.Color(c));
   let clock = 0, head = 0, fxEnd = 0;
   function emit(t) {
+    const start = head;
     const tx = t.nz, tz = -t.nx, pal = PAL[t.w === 2 ? t.v * 2 : t.v];
     for (let k = 0; k < NFLECK + NDRIP; k++, head = (head + 1) % NP) {
       const drip = k >= NFLECK, ux = .12 + .76 * Math.random(), s = (ux - .5) * 2 * t.hw, o = head * 3, o4 = head * 4;
@@ -301,21 +313,29 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
       fT[o4 + 2] = drip ? .11 : r < .64 ? .09 + Math.random() * .14 : .07 + Math.random() * .08; fT[o4 + 3] = drip ? 1 : 0;
       fC[o] = c.r; fC[o + 1] = c.g; fC[o + 2] = c.b;
     }
-    for (const a of ['position', 'aV', 'aT', 'aC']) pg.attributes[a].needsUpdate = true;
+    for (const name of ['position', 'aV', 'aT', 'aC']) {
+      const a = pg.attributes[name], stride = a.itemSize;
+      a.addUpdateRange(start * stride, Math.min(NP - start, NFLECK + NDRIP) * stride);
+      if (head < start && head) a.addUpdateRange(0, head * stride);
+      a.needsUpdate = true;
+    }
     fxEnd = clock + 3; flecks.visible = true;
   }
 
   // a short reward sound: a spray hiss and two rising notes (own AudioContext, made on the first collect, so after a key press)
   let au = null, noise = null;
-  function chime() {
+  async function chime() {
     try {
       if (!au) {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
         au = new AC(); noise = au.createBuffer(1, au.sampleRate * .4, au.sampleRate);
         const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
+      // A resolved resume can still leave audio suspended. Never requeue
+      // the chime in a microtask loop that keeps the next frame from running.
+      if (au.state === 'suspended' && getVolume() > 0) await au.resume();
+      if (au.state !== 'running') return;
       const v = getVolume(); if (!(v > 0)) return;
-      if (au.state === 'suspended') { au.resume().then(chime, () => {}); return; }   // a new context starts suspended: the first tag was always silent
       const t = au.currentTime, out = au.createGain(); out.gain.value = .2 * v; out.connect(au.destination);
       const hiss = au.createBufferSource(), band = au.createBiquadFilter(), env = au.createGain();
       hiss.buffer = noise; band.type = 'bandpass'; band.Q.value = .8; band.frequency.setValueAtTime(2600, t); band.frequency.exponentialRampToValueAtTime(7500, t + .38);
@@ -331,13 +351,13 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
   // a tile's picks become live tags: height from the ground along the wall, a hand above the pavement
   function addTile(t, picks) {
     if (L.some(o => o.tile === t)) return; // already up (a second 'full' without a 'drop' in between)
+    dirtyFrom = Math.min(dirtyFrom, L.length);
     for (const [id, x, z, deg, hw, w0, v0] of picks) {
       const w = isRare(id) ? 2 : w0, v = w === 2 ? v0 % COLS : v0;   // (the rare word has four styles in its one row)
       const nx = Math.cos(deg * Math.PI / 180), nz = Math.sin(deg * Math.PI / 180), tx = nz, tz = -nx;
       const g = Math.max(groundY(x, z), groundY(x + tx * hw, z + tz * hw), groundY(x - tx * hw, z - tz * hw), groundY(x + nx * 1.5, z + nz * 1.5));
       L.push({ id, x, z, nx, nz, hw, w, v, word: WORDS[w], y: g + .4 + hw / 2, tile: t });
     }
-    dirty = true;
   }
   const checked = new Set();
   function tileEvent(kind, t) {
@@ -351,8 +371,12 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
       }
       addTile(t, picks);
     } else {
-      let w = 0; for (let i = 0; i < L.length; i++) if (L[i].tile !== t) L[w++] = L[i];
-      if (w !== L.length) { L.length = w; dirty = true; }
+      let w = 0;
+      for (let i = 0; i < L.length; i++) {
+        if (L[i].tile !== t) L[w++] = L[i];
+        else dirtyFrom = Math.min(dirtyFrom, w);
+      }
+      L.length = w;
     }
   }
   world?.onTile(tileEvent);
@@ -406,23 +430,23 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
 
   let slow = 0;
   function update(dt, car) {
-    if (dirty) rebuild();
+    if (dirtyFrom < CAP || L.length > CAP) rebuild();
     if ((slow -= dt) <= 0) { slow = .5; syncMarkers(car); }
     clock += dt; fu.uTime.value = clock;
     if (flecks.visible && clock > fxEnd) flecks.visible = false;
-    let pop = false;
     for (let i = 0; i < L.length; i++) {
       const t = L[i];
       if (t.pop !== undefined) {
         const a = t.pop + dt;
-        if (a >= DUR) { t.pop = undefined; fx(i, -1); cell(i); geo.attributes.uv.needsUpdate = true; } else { t.pop = a; fx(i, a); }
-        pop = true; continue;
+        if (a >= DUR) { t.pop = undefined; fx(i, -1); cell(i); changed('uv', i); } else { t.pop = a; fx(i, a); }
+        changed('position', i);
+        changed('dis', i);
+        continue;
       }
       if (done.has(t.id)) continue;
       const dx = car.x - t.x, dz = car.z - t.z;
       if (dx * dx + dz * dz < R_COLLECT * R_COLLECT && dx * t.nx + dz * t.nz > 0) collect(i);
     }
-    if (pop) geo.attributes.position.needsUpdate = geo.attributes.dis.needsUpdate = true;
   }
 
   return { update, tags: L, progress, get count() { return done.size; }, get total() { return progress().total; }, has: id => done.has(id), mesh };

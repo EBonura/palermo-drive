@@ -51,9 +51,7 @@ export function makeClutter({ KIT, BLANK, col }) {
       const p = ring[i], q = ring[(i + 1) % 6];
       gb.t([mid[0], mid[1], mid[2], 0, 0, 1], [p[0], p[1], p[2], .1, 0, .95], [q[0], q[1], q[2], .1, .1, .95], SD[0], SD[1], SD[2], BLANK, DISH);
       // the back, as its own fan lit like the wall it hangs on (a two-sided face lit from below read as a dark brown blob)
-      const v0 = gb.n;
-      gb.t([cx - SD[0] * 0.04, cy - SD[1] * 0.04, cz - SD[2] * 0.04, 0, 0, .9], [p[0], p[1], p[2], .1, 0, .9], [q[0], q[1], q[2], .1, .1, .9], -SD[0], -SD[1], -SD[2], BLANK, DISHB);
-      for (let v = v0; v < gb.n; v++) { gb.N[v * 3] = BN[0]; gb.N[v * 3 + 1] = BN[1]; gb.N[v * 3 + 2] = BN[2]; }   // wound to face away from the satellite, shaded as if it faced the street
+      gb.t([cx - SD[0] * 0.04, cy - SD[1] * 0.04, cz - SD[2] * 0.04, 0, 0, .9], [p[0], p[1], p[2], .1, 0, .9], [q[0], q[1], q[2], .1, .1, .9], -SD[0], -SD[1], -SD[2], BLANK, DISHB, BN);
     }
     // the arm: a thin strip from the wall to the back of the dish
     gb.q([x, y, z, 0, 0, .8], [cx, cy - 0.02, cz, .1, 0, .8], [cx, cy + 0.03, cz, .1, .1, .9], [x, y + 0.05, z, 0, .1, .9], F.ux, 0, F.uz, BLANK, ARM);

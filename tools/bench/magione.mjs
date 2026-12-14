@@ -35,7 +35,9 @@ try {
       let lights = 0;
       scene.traverseVisible(o => { if (o.isPointLight) lights++; });
       const { active, crowd } = window.__dancehall.state();
-      return { x, active, crowd, lights, stage: !!scene.getObjectByName('dancehall'), frames: renderer.info.render.frame - frame,
+      const groups = scene.getObjectByName('dancehall')?.userData.stacks.children.flatMap(m => m.geometry.groups.map(g => g.count));
+
+      return { x, active, crowd, lights, groups, stage: !!scene.getObjectByName('dancehall'), frames: renderer.info.render.frame - frame,
         programs: renderer.info.programs.length, worstMs: Math.round(worst) };
     }, x);
     console.log(JSON.stringify(sample));
@@ -43,6 +45,7 @@ try {
     assert.equal(sample.lights, baseline, 'Stage changed the city shader light count');
     assert.equal(sample.active, night && x >= 660);
     assert.equal(sample.stage, sample.active);
+    if (sample.active) assert.deepEqual(sample.groups, [480, 48, 24, 24]);
     assert.equal(sample.crowd > 0, sample.active);
     assert.ok(sample.frames > 1);
     assert.deepEqual(errors, []);

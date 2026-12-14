@@ -22,7 +22,7 @@ function detailTexture() {
       for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) if (x + ox > -sz * 2 && x + ox < N + sz * 2 && y + oy > -sz * 2 && y + oy < N + sz * 2) dab(x + ox, y + oy, rx, ry, a, Math.max(30, Math.min(230, v)));
     }
   }
-  tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 2; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex = new THREE.CanvasTexture(cv); tex.format = THREE.RedFormat; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 2; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
   return tex;
 }
 
@@ -133,15 +133,20 @@ export function treeDetail(mat, strength = 0.85) {
           vec3 fn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
           diffuseColor.a *= smoothstep(0.1, 0.38, abs(dot(fn, normalize(vViewPosition))));
         }
-        diffuseColor.a = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 0.0001) + 0.5, 0.0, 1.0);
+        // A hard cut at 0.5 gives the same result before and after sharpening.
+        #ifdef ALPHA_TO_COVERAGE
+          diffuseColor.a = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 0.0001) + 0.5, 0.0, 1.0);
+        #endif
       }
       #endif`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
       {
-        float keep = smoothstep(3.5, 8.0, distance(vTP, cameraPosition));   // right at the lens
+        vec3 delta = vTP - cameraPosition;
+        float dist = length(delta);
+        float keep = smoothstep(3.5, 8.0, dist);   // right at the lens
         keep = min(keep, uLodA);   // a level of detail that is fading in (src/props/props.js): dithered in over a few tenths of a second, never by distance, so a parked camera sees it still
         if (uFocus.y > -1e4) {   // between the camera and the lapa
-          vec3 ab = uFocus - cameraPosition; float l2 = max(dot(ab, ab), 1e-3), tt = dot(vTP - cameraPosition, ab) / l2;
+          vec3 ab = uFocus - cameraPosition; float l2 = max(dot(ab, ab), 1e-3), tt = dot(delta, ab) / l2;
           if (tt > 0.0 && tt < 0.92) keep = min(keep, smoothstep(1.4, 3.2, distance(vTP, cameraPosition + ab * tt)));
         }
         if (keep < 0.999) {
@@ -149,11 +154,12 @@ export function treeDetail(mat, strength = 0.85) {
           float b = fract(dot(q2, vec2(0.5, q2.y * 0.75))) * 0.25 + fract(dot(q1, vec2(0.5, q1.y * 0.75))) + 0.03125;   // a 4 x 4 Bayer threshold
           if (keep < b) discard;
         }
-        float d1 = texture2D(tDetail, vTP.xz * 0.2 + vTP.y * 0.09).r;
-        float d2 = texture2D(tDetail, (vTP.xy + vTP.zy) * 0.32 + 0.37).r;
-        float dt = (d1 + d2) * 0.5;
-        float fade = 1.0 - smoothstep(70.0, 190.0, distance(vTP, cameraPosition));
-        diffuseColor.rgb *= mix(1.0, clamp(dt * 2.0, 0.25, 1.9), uDetail * fade);
+        if (dist < 190.0) {
+          float d1 = texture2D(tDetail, vTP.xz * 0.2 + vTP.y * 0.09).r;
+          float d2 = texture2D(tDetail, (vTP.xy + vTP.zy) * 0.32 + 0.37).r;
+          float fade = 1.0 - smoothstep(70.0, 190.0, dist);
+          diffuseColor.rgb *= mix(1.0, clamp(d1 + d2, 0.25, 1.9), uDetail * fade);
+        }
       }`);
   };
   mat.customProgramCacheKey = () => 'treedetail2-fade';

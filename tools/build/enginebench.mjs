@@ -3,7 +3,7 @@
 //   node tools/build/enginebench.mjs pair [--spots qc,...] [--runs 3] [--cpu 4]                      # concurrent pairs, two browsers, same spot, same moment: --qa (default engine=off) against --q
 //   node tools/build/enginebench.mjs check [--spots qc,...] [--points 60]            # false culls: random places on the roads, anything occ hid that a full ID render shows
 //   node tools/build/enginebench.mjs look [--spots ...] [--times 8,12,16.5,19,23] --out <dir>   # the same instant drawn both ways in one page, images and pixel difference
-//   node tools/build/enginebench.mjs drive [--runs 2] [--cpu 4]                      # concurrent pair on a route through the centro: frame times, hitches
+//   node tools/build/enginebench.mjs drive [--route qc|foro|foroBack] [--runs 2] [--cpu 4]                      # paired driving, city centre or Foro Italico: frame times, hitches
 //   node tools/build/enginebench.mjs heap [--spots qc]                                               # what holds the JS heap after load: sampling profile by allocation site
 //   node tools/build/enginebench.mjs smoke                                                           # settings, garage and title with no page errors: quality tiers switched while running
 // Serves the checkout it lives in on a free port; three.js comes from tools/build/node_modules, not the CDN. Chrome: CHROME=/path/to/chrome, else the macOS default.
@@ -20,13 +20,15 @@ const MODE = process.argv[2] || 'attrib';
 const arg = (k, d) => { const A = process.argv, i = A.findIndex(x => x === '--' + k || x.startsWith('--' + k + '=')); if (i < 0) return d; if (A[i].includes('=')) return A[i].split('=').slice(1).join('='); return A[i + 1] && !A[i + 1].startsWith('--') ? A[i + 1] : true; };
 const DESKTOP = !!arg('desktop', false), CPU = DESKTOP ? 1 : +arg('cpu', 4), RUNS = +arg('runs', 3), Q = arg('q', ''), ROOT = path.resolve(arg('root', path.join(HERE, '../..'))), ROOTB = arg('rootb', '') && path.resolve(arg('rootb')), OUT = arg('out', '/tmp'), SETTLE = +arg('settle', 7000), PIXELS = arg('ratio', '');
 const SPOTS = {
+  foroBack: ['Foro Italico northbound', 1434, 243.9, -2.61],
+  foro: ['Foro Italico', 895.6, -438.5, 0.515],
   qc: ['Quattro Canti', 17.5, 0, 0],
   ballaro: ['Ballaro market', 24.9, 488.6, -2.01],
   zisa: ['Piazza Zisa', -1758.8, -43.6, -0.14],
   porto: ['the port (Via Crispi)', 91.6, -1300.1, -2.71],
   mondello: ['Mondello piazza', -3033.1, -10177.4, -1.07],
 };
-const names = String(arg('spots', Object.keys(SPOTS).join(','))).split(',');
+const names = String(arg('spots', Object.keys(SPOTS).filter(k => !k.startsWith('foro')).join(','))).split(',');
 const TIMES = String(arg('times', '8,12,16.5,19,23')).split(','), QA = arg('qa', 'engine=off');
 const median = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -205,6 +207,7 @@ async function falseCulls(points) {
   const THREE = await import('three');
   const g = window.game, r = g.renderer, scene = g.scene, camera = g.camera, lean = g.lean, frames = n => new Promise(res => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : res()); f(); });
   const size = r.getDrawingBufferSize(new THREE.Vector2()), W = size.x, H = size.y, rt = new THREE.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4);
+  lean.trackHidden = true;
   const out = { pts: 0, hidden: 0, bad: [], px: 0, tris: 0, trisAll: 0 }, orig = r.renderBufferDirect, seedRoads = [];
   for (const t of g.world.fullTiles()) { const d = t.data; if (d && d.roads) for (const o of d.roads) if (o.p && o.p.length >= 4 && !o.tn && !o.br) seedRoads.push(o.p); }
   const keyOf = o => { const chain = []; for (let p = o; p && p !== scene && chain.length < 4; p = p.parent) chain.push(p.name || p.type); return chain.join(' < ').replace(/[-_]?-?\d+([_.:-]-?\d+)*/g, '#'); };
@@ -234,8 +237,14 @@ async function falseCulls(points) {
 }
 
 // Runs in the page: 14 m/s along Via Maqueda, Via Ruggero Settimo and Via della Liberta; frame intervals and the time inside renderer.render.
-async function driveRoute(seconds) {
-  const g = window.game, r = g.renderer, W = [[38.115684, 13.36146], [38.1199, 13.3573], [38.1247846, 13.3559943], [38.1387821, 13.3465045]].map(p => g.proj(p[0], p[1]));
+async function driveRoute(seconds, route) {
+  const g = window.game, r = g.renderer;
+  // Follow the two one-way carriageways in world/tiles/{1_-1,2_-1,2_0}.
+  const W = route === 'foroBack'
+    ? [[1434,243.9],[1331.3,68.8],[1321.4,54.9],[1259.8,0],[1158,-88],[1127.2,-118],[1081.7,-167.7],[1043.5,-216.7],[1000,-284.6],[973.2,-332.3],[909.4,-444.5]]
+    : route === 'foro'
+    ? [[895.6,-438.5],[959.8,-324.8],[1000,-254.3],[1030.7,-208],[1070.1,-157.7],[1115.2,-107.3],[1145.6,-75.8],[1233.3,0],[1305.3,62],[1419.4,253.2]]
+    : [[38.115684, 13.36146], [38.1199, 13.3573], [38.1247846, 13.3559943], [38.1387821, 13.3465045]].map(p => g.proj(p[0], p[1]));
   const rend = [], gaps = []; let tris = 0, calls = 0, seg = 0, u = 0, last = performance.now(), cur = 0;
   const orig = r.render; r.render = function (a, b) { const t = performance.now(); orig.call(this, a, b); cur = performance.now() - t; };
   const end = last + seconds * 1000;
@@ -249,7 +258,7 @@ async function driveRoute(seconds) {
   }; requestAnimationFrame(f); });
   r.render = orig;
   const pc = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(a.length * p)];
-  return { frames: gaps.length, renderP50: +pc(rend, 0.5).toFixed(2), renderP95: +pc(rend, 0.95).toFixed(2), renderMax: +Math.max(...rend).toFixed(1), gapP95: +pc(gaps, 0.95).toFixed(1), gapMax: +Math.max(...gaps).toFixed(1), over33: gaps.filter(x => x > 33.4).length, over50: gaps.filter(x => x > 50).length, tris: Math.round(tris / gaps.length), calls: Math.round(calls / gaps.length), lean: g.lean ? { rebuilds: g.lean.stats().rebuilds, refreshes: g.lean.stats().refreshes, rasterMs: +g.lean.stats().rasterMs.toFixed(0) } : null };
+  return { frames: gaps.length, renderP50: +pc(rend, 0.5).toFixed(2), renderP95: +pc(rend, 0.95).toFixed(2), renderMax: +Math.max(...rend).toFixed(1), gapP95: +pc(gaps, 0.95).toFixed(1), gapP99: +pc(gaps, 0.99).toFixed(1), gapMax: +Math.max(...gaps).toFixed(1), over33: gaps.filter(x => x > 33.4).length, over50: gaps.filter(x => x > 50).length, tris: Math.round(tris / gaps.length), calls: Math.round(calls / gaps.length), lean: g.lean ? { rebuilds: g.lean.stats().rebuilds, refreshes: g.lean.stats().refreshes, rasterMs: +g.lean.stats().rasterMs.toFixed(0) } : null };
 }
 
 async function attrib(name, port) {
@@ -403,17 +412,17 @@ else if (MODE === 'look') {
 }
 else if (MODE === 'drive') {
   const A = await launch(), B = await launch(), rs = [];
-  const run = async (browser, extra) => {
-    const page = await open(browser, port, 'qc', extra); const cdp = await page.createCDPSession(); await cdp.send('Performance.enable'); await sleep(SETTLE);
+  const run = async (browser, extra, site) => {
+    const page = await open(browser, site, arg('route', 'qc'), extra); const cdp = await page.createCDPSession(); await cdp.send('Performance.enable'); await sleep(SETTLE);
     if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
     await sleep(3000);
     const metric = async m => (await cdp.send('Performance.getMetrics')).metrics.find(x => x.name === m).value;
     const t0 = await metric('TaskDuration');
-    const R = await page.evaluate(driveRoute, +arg('seconds', 60));
+    const R = await page.evaluate(driveRoute, +arg('seconds', 60), arg('route', 'qc'));
     const t1 = await metric('TaskDuration'); await page.close();
     return { ...R, main: (t1 - t0) * 1000 / R.frames };
   };
-  for (let k = 0; k < RUNS; k++) { const [a, b] = await Promise.all([run(A, QA), run(B, Q)]); rs.push({ a, b }); console.log('run', k, 'before', JSON.stringify(a)); console.log('run', k, 'after ', JSON.stringify(b)); }
+  for (let k = 0; k < RUNS; k++) { const [a, b] = await Promise.all([run(A, QA, port), run(B, Q, srvB ? srvB.port : port)]); rs.push({ a, b }); console.log('run', k, 'before', JSON.stringify(a)); console.log('run', k, 'after ', JSON.stringify(b)); }
   await A.close(); await B.close();
 }
 else if (MODE === 'eval') {   // --file x.js holds an async function body, run in the page after the settle time; what it returns is printed as JSON

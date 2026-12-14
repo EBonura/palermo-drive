@@ -1,6 +1,6 @@
 // The folk dancers of Piazza Bellini: every evening (NIGHT_HOURS of src/core/night-hours.js, 19:00 to 04:00, window event 'pd-time' {hour, isNight, dusk}) a ring of twelve people dances a tarantella on the bare paving
 // of the piazza, to the music of Radio Abbanniata's Bushwick Tarantella (Kevin MacLeod, CC BY 4.0, the same file as the radio's: assets/music/CREDITS.md), which plays from the ring.
-// Nothing is made until the camera is within SPAWN_R metres of the piazza in the evening: then the ring is found (the largest bare patch of paving near the start spot, checked against the
+// The patrol mesh is prepared during loading. The event starts within SPAWN_R metres of the piazza in the evening: then the ring is found (the largest bare patch of paving near the start spot, checked against the
 // walkability mask of src/streetlife/pedestrians.js and the solid props), twelve ordinary people of the cast are placed (the entries of DANCE_CAST in assets/peds/sprites.js, drawn by the crowd's
 // scripted instances: pedestrians.spawnDancer / dance), the onlookers and the patrol car with them and the song is opened. All of it goes again when the camera is gone or the evening is over.
 //
@@ -138,6 +138,19 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
     }
     return best;
   }
+  // The parked patrol uses the traffic material without instancing.
+  // Keep one mesh across visits so its first link and model build can
+  // happen under the loading screen, before the dance is in range.
+  let parked = null;
+  function patrolMesh() {
+    if (!parked) {
+      parked = new THREE.Mesh(buildPolizia(), makeMaterial());
+      parked.castShadow = parked.receiveShadow = true;
+      parked.name = 'paf_patrol';
+      parked.matrixAutoUpdate = false;
+    }
+    return parked;
+  }
   function place() {
     const cast = [];
     for (let k = 0; k < N / 2; k++) cast.push(DANCE_CAST[k], DANCE_CAST[N / 2 + k]);   // a man, a woman, a man...: the pairs of the swap
@@ -156,7 +169,11 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
     for (const w of watchers) solids.push(w.x, w.z, 0.3);
     const cs = carSpot();
     if (cs && scene) {
-      const geo = buildPolizia(), m = new THREE.Mesh(geo, makeMaterial()); m.position.set(cs[0], groundY ? groundY(cs[0], cs[1]) : 0, cs[1]); m.rotation.y = cs[2]; m.castShadow = m.receiveShadow = true; m.name = 'paf_patrol'; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); patrol = m;
+      patrol = patrolMesh();
+      patrol.position.set(cs[0], groundY ? groundY(cs[0], cs[1]) : 0, cs[1]);
+      patrol.rotation.y = cs[2];
+      patrol.updateMatrix();
+      scene.add(patrol);
       const fx = Math.sin(cs[2]), fz = Math.cos(cs[2]); for (const o of [1.4, 0, -1.4]) solids.push(cs[0] + fx * o, cs[1] + fz * o, 0.95);
     }
     pedestrians.setSolids(solids); sayT = 4; founderT = 9;
@@ -166,7 +183,7 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
     for (let d = 0; d < N; d++) pedestrians.remove(ids[d]);
     for (const w of watchers) pedestrians.remove(w.id);
     watchers = []; founder = -1; pedestrians.setSolids([]);
-    if (patrol) { scene.remove(patrol); patrol.geometry.dispose(); patrol = null; }
+    if (patrol) { scene.remove(patrol); patrol = null; }
   }
   // the onlookers' calls: a line every several seconds from one of them (the founder with his own, less often), only while the player is within earshot
   function say(dt) {
@@ -281,5 +298,5 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
     setPulse: p => { manual = p; }, free: () => { manual = null; }, ids, X, Z, watchers: () => watchers, founder: () => founder, patrol: () => patrol, say: w => { if (w !== 'founder') sayT = 0; if (w !== 'crowd') founderT = 0; },
     beatAt: t => beatAt(t), BT, setEvening: b => { evening = b; },
   };
-  return { update };
+  return { update, warmPatrol: prepare => prepare(patrolMesh()) };
 }

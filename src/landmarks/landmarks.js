@@ -2,6 +2,7 @@
 // prepareLandmarks runs before buildings: add building ids to ctx.skip for any footprint a model replaces.
 // All models are assembled from merged parts (one mesh per material) in local frames, on groundY.
 import * as THREE from 'three';
+import { noiseDots, noiseSteps } from './texture-dots.js';
 import { sliceOver } from '../core/slice.js';
 import { makePart, mergeParts, streamed } from './parts.js';
 import { splitBin } from './lmc-lod.js';
@@ -23,10 +24,13 @@ let CUR = 'misc', BASEY = 0;
 function mkTex(w, h, draw) { return { make() {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'); draw(g, w, h);
+  return paintedTexture(cv, draw);
+} }; }
+function paintedTexture(cv, draw) {
   const t = freeCanvas(new THREE.CanvasTexture(cv), draw);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
-} }; }
+}
 function defMat(key, map, texM, opts = {}) { if (MATS[key]) { MATS[key].texM = texM; return; } MATS[key] = { map: map && map.make ? map.make() : map, texM, opts }; BINS[key] = []; }
 
 const UB = new THREE.BoxGeometry(1, 1, 1); UB.translate(0, 0.5, 0);   // base-centred unit box
@@ -131,10 +135,6 @@ function keepBuilt(name, probe, group, tris) {
 
 // ---------- painters ----------
 const R_ = (seed) => rng(seed);
-function noiseDots(g, w, h, n, r, seed, cols) {
-  const r_ = R_(seed);
-  for (let i = 0; i < n; i++) { g.fillStyle = cols[(i % cols.length)]; const s = r * (0.4 + r_()); g.fillRect(r_() * w, r_() * h, s, s); }
-}
 function streaks(g, w, h, n, seed, alpha, len) {
   const r_ = R_(seed);
   for (let i = 0; i < n; i++) {
@@ -290,9 +290,9 @@ const QC_FRONTS = [
 // The facade painted: Wd metres wide, 25.6 m high on the QCW x QCH canvas, the same wall for all four. The heavy parts are real geometry (buildQuattroCanti), this is the wall they stand on:
 // dressed stone (darker below, pale honey above), rusticated edges on the lowest tier and fluted pilasters above, stone window frames below and white stucco ones at the top, the carved cartouche
 // of the plaque; then, in the hidden parts, the four inscriptions, the royal arms and the king's tablet.
-function paintQC(Wd) {
+function* paintQC(Wd) {
   const W = QCW, H = QCH, sx = W / Wd, sy = H / 25.6;
-  return mkTex(W, H, (g) => {
+  function* draw(g) {
     const X = (s) => (s + Wd / 2) * sx, Y = (y) => H - y * sy;
     const rect = (s0, y0, s1, y1, f) => { g.fillStyle = f; g.fillRect(X(s0), Y(y1), (s1 - s0) * sx, (y1 - y0) * sy); };
     const frame = (s0, y0, s1, y1, c, wd) => { rect(s0 - wd, y0 - wd, s1 + wd, y0, c); rect(s0 - wd, y1, s1 + wd, y1 + wd, c); rect(s0 - wd, y0, s0, y1, c); rect(s1, y0, s1 + wd, y1, c); };
@@ -308,6 +308,7 @@ function paintQC(Wd) {
     for (const [a, w] of [[-Wd / 2, 1.0], [Wd / 2 - 1.0, 1.0], [-3.05, 0.5], [2.55, 0.5]]) for (let y = 2.1; y < T1 - 0.8; y += 0.62) {
       const k = 0.9 + r_() * 0.18; rect(a, y, a + w, y + 0.56, `rgb(${(170 * k) | 0},${(146 * k) | 0},${(106 * k) | 0})`); rect(a, y, a + w, y + 0.07, 'rgba(255,240,200,0.3)'); rect(a, y + 0.5, a + w, y + 0.56, 'rgba(40,28,16,0.35)');
     }
+    if (sliceOver()) yield;
     // the two upper tiers: fluted pilasters at the edges and beside the middle bay, a leafy capital on each
     for (const [ya, yb] of [[T1 + 1.1, T2 - 0.45], [T2 + 0.8, T3 - 0.45]]) for (const s of [-5.8, -2.9, 2.9, 5.8]) {
       rect(s - 0.4, ya, s + 0.4, yb, '#b39c74'); for (let k = -2; k <= 2; k++) { rect(s + k * 0.14 - 0.04, ya + 0.25, s + k * 0.14 + 0.01, yb - 0.65, 'rgba(48,34,18,.38)'); rect(s + k * 0.14 + 0.01, ya + 0.25, s + k * 0.14 + 0.05, yb - 0.65, 'rgba(250,236,200,.3)'); }
@@ -348,13 +349,22 @@ function paintQC(Wd) {
     rect(-Wd / 2, T1 - 0.78, Wd / 2, T1, '#9c8662'); rect(-Wd / 2, T1 - 0.82, Wd / 2, T1 - 0.76, '#5e4e36');   // the frieze under the balcony (carveQC)
     // the attic: plain dressed stone behind the arms (the piers, scrolls and shields are geometry)
     rect(-Wd / 2, T3 + 0.7, Wd / 2, 25.6, '#ab9570'); rect(-3.1, 25.35, 3.1, 25.6, '#c8b48c');
+    if (sliceOver()) yield;
     carveQC(g, W, H, Wd);
+    if (sliceOver()) yield;
     // weathering: dark streaks under every ledge, a blackened foot, pale patches
     streaks(g, W, H, 520, 103, 0.24, 260);
-    noiseDots(g, W, H, 14000, 2, 104, ['rgba(40,30,20,0.17)', 'rgba(240,225,190,0.10)']);
+    yield* noiseSteps(g, W, H, 14000, 2, 104, ['rgba(40,30,20,0.17)', 'rgba(240,225,190,0.10)']);
     const gb = g.createLinearGradient(0, H, 0, Y(5.5)); gb.addColorStop(0, 'rgba(25,20,15,0.42)'); gb.addColorStop(1, 'rgba(25,20,15,0)'); g.fillStyle = gb; g.fillRect(0, Y(5.5), W, 5.5 * sy);
     plaqueFrameQC(g, Wd);
+    if (sliceOver()) yield;
     atlasQC(g);
+  }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  yield* draw(cv.getContext('2d'));
+  return paintedTexture(cv, g => {
+    const job = draw(g);
+    while (!job.next().done) {}
   });
 }
 
@@ -635,8 +645,8 @@ function* buildQuattroCanti() {
     for (const p of cl) { let d = p.a - last; if (d < 0) d += TWO; a1 += d; last = p.a; }
     arcs.push({ a0, a1, mid: (a0 + a1) / 2 });
   }
-  const tex = paintQC(Wd);
   if (sliceOver()) yield;
+  const tex = MATS.qcwall?.map ?? (yield* paintQC(Wd));
   defMat('qcwall', tex, [Wd, 25.6]);
   const T1 = 7.4, T2 = 15.0, T3 = 21.8, GREY = '#9a9ea3', GREY_D = '#7d8187', WHITE = '#e4decd', STONE = '#a49780', STONE_L = '#c0b298', STONE_D = '#7f7563', WATER = '#5f93ab';
   // a shape from points (x, y); mirrored with sg = -1
@@ -2652,7 +2662,18 @@ const BUILDERS = [
 ];
 
 const SKIP_IDS = ['w28002543', 'w24937131', 'w49750033', 'w815701117', 'r6309453.0', 'r6309453.1', 'w86870896', 'w49750065'];
-export function prepareLandmarks(ctx) { for (const id of SKIP_IDS) ctx.skip.add(id); }
+export function prepareLandmarks(ctx) {
+  for (const id of SKIP_IDS) ctx.skip.add(id);
+  // Resolve the fallback font for the stars on Politeama's inscription
+  // during loading. First use can otherwise block a drive through town.
+  if (ctx.renderer) {
+    const g = document.createElement('canvas').getContext('2d');
+    if (g) {
+      g.font = 'bold 24px serif';
+      g.measureText('★  POLITEAMA  ★  GARIBALDI  ★');
+    }
+  }
+}
 
 // The centro landmarks are built like the city landmarks (src/landmarks/landmarks-city.js): by the streamer, once the tile they stand on (and the tiles their footprint reaches
 // into) has loaded, so every height they read is the streamed ground, the same the terrain mesh, the roads and the car use. world.js keeps the group with the tile

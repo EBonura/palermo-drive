@@ -12,9 +12,10 @@
 // overlay offers Riprova (Enter) or Menu (window event 'pd-quit-to-title', cancelable: the shell calls preventDefault()
 // to say it took care of it, else the page reloads). A window event 'pd-drowned' ({ x, z }) tells missions to fail the run.
 import * as THREE from 'three';
+import { scratchFor, signedDistanceGen } from './shore-distance.js';
 import { WATER_HOLES } from '../city/port-yard.js';
 const SEA_VCOLOR4 = !THREE.ShaderChunk.color_pars_vertex.includes('vec3 vColor');
-import { pairs, rng } from '../core/core.js';
+import { pairs, rng, weldModel } from '../core/core.js';
 import { li, T } from '../core/lang.js';   // the game over card is written in the language shown, one at a time (src/core/lang.js)
 import { createWake } from './sea-wake.js';   // the wake of a lapa on floats (src/environment/sea-wake.js)
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';   // the clouds' shadows on the water
@@ -27,52 +28,6 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 // Land mask and signed distance fields
 // ---------------------------------------------------------------------------------------------------------------
 
-// Felzenszwalb squared-distance transform along one line.
-function edtPass(f, n, d, v, z) {
-  let k = 0; v[0] = 0; z[0] = -1e30; z[1] = 1e30;
-  for (let q = 1; q < n; q++) {
-    let s;
-    for (;;) {
-      const p = v[k];
-      s = ((f[q] + q * q) - (f[p] + p * p)) / (2 * q - 2 * p);
-      if (s <= z[k]) k--; else break;
-    }
-    k++; v[k] = q; z[k] = s; z[k + 1] = 1e30;
-  }
-  k = 0;
-  for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const p = v[k]; d[q] = (q - p) * (q - p) + f[p]; }
-}
-// Distance (in cells) from every cell to the nearest cell where feat is 1, written to g. A generator: it yields every few dozen
-// lines so the caller can spread a big field over several frames (see drive()).
-function* edtGen(feat, w, h, g) {
-  const INF = 1e12, n = Math.max(w, h);
-  const f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
-  for (let x = 0; x < w; x++) {
-    for (let y = 0; y < h; y++) f[y] = feat[y * w + x] ? 0 : INF;
-    edtPass(f, h, d, v, z);
-    for (let y = 0; y < h; y++) g[y * w + x] = d[y];
-    if ((x & 31) === 31) yield;
-  }
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) f[x] = g[y * w + x];
-    edtPass(f, w, d, v, z);
-    for (let x = 0; x < w; x++) g[y * w + x] = Math.sqrt(d[x]);
-    if ((y & 31) === 31) yield;
-  }
-}
-const scratchFor = n => ({ water: new Uint8Array(n), a: new Float32Array(n), b: new Float32Array(n) });
-// Signed distance (metres, + over water, - over land) of a land mask into out; sc = scratchFor(w * h).
-function* signedDistanceGen(m, maxD, out, sc) {
-  const { w, h, land } = m, water = sc.water, dW = sc.a, dL = sc.b, s = 1 / m.k;
-  for (let i = 0, n = w * h; i < n; i++) water[i] = land[i] ? 0 : 1;
-  yield* edtGen(land, w, h, dW);
-  yield* edtGen(water, w, h, dL);
-  for (let j = 0; j < h; j++) {
-    for (let i = 0, o = j * w; i < w; i++, o++) out[o] = clamp(land[o] ? -(dL[o] - 0.5) * s : (dW[o] - 0.5) * s, -maxD, maxD);
-    if ((j & 63) === 63) yield;
-  }
-  return out;
-}
 // Run a generator for about ms milliseconds; true when it has finished.
 function drive(gen, ms) {
   const t0 = performance.now();
@@ -265,14 +220,15 @@ void main() {
   bed = mix(bed, weed, smoothstep(0.55, 0.95, bn2) * 0.55 * smoothstep(0.8, 3.0, depth));
   bed *= 0.85 + 0.3 * bn2;
   #endif
-  vec3 trans = exp(-vec3(0.55, 0.11, 0.075) * depth);                           // red goes first
+  // Both trips through the water plus the seabed's depth attenuation.
+  vec3 trans = exp(-vec3(1.40, 0.52, 0.45) * depth);
   vec3 scat = mix(vec3(0.020, 0.50, 0.46), vec3(0.004, 0.085, 0.24), 1.0 - exp(-depth * 0.13));
   float sunK = 1.0;   // [clouds] src/environment/clouds.js: under a cloud the water loses the sun's glint and a good part of its light
   #ifdef CLOUD_SH
   if (uCloudL.z > 0.0) sunK = cloudSun(vWorld);
   #endif
   float lit = (0.62 + 0.55 * max(dot(N, uSunDir), 0.0) * sunK) * (0.6 + 0.4 * sunK);
-  vec3 body = (bed * trans * trans * exp(-depth * 0.3) + scat * (1.0 - exp(-depth * 0.5))) * lit * uAmb;
+  vec3 body = (bed * trans + scat * (1.0 - exp(-depth * 0.5))) * lit * uAmb;
 
   // sky reflection (fresnel) and the sun glint path
   float ndv = max(dot(N, V), 0.0);
@@ -283,16 +239,24 @@ void main() {
   col += uSunCol * (pow(sd, 900.0) * 34.0 + pow(sd, 90.0) * 1.3 + pow(sd, 7.0) * 0.07) * (0.35 + 0.65 * fres) * sunK;
 
   // shoreline: lapping foam, crisp waterline, lines of surf running out from the edge
-  float n1 = texture2D(uNrm, p / 9.0 + vec2(uTime * 0.010, 0.0)).a;
-  float n2 = texture2D(uNrm, p / 2.7 - vec2(0.0, uTime * 0.018)).a;
-  float lap = 0.5 + 0.5 * sin(uTime * 0.75 + n1 * 6.283);
-  float wd = 0.30 + 1.30 * lap;
-  float edge = 1.0 - smoothstep(0.0, wd, d + (n1 - 0.5) * 0.9);
-  float foam = edge * smoothstep(0.30, 0.62, n2 * 0.6 + n1 * 0.55);
-  foam = max(foam * 0.9, (1.0 - smoothstep(0.0, 0.22, d)) * 0.85);
-  float rings = smoothstep(0.80, 1.0, sin(d * 1.15 - uTime * 0.8 + n1 * 3.0)) * (1.0 - smoothstep(0.8, 7.0, d)) * smoothstep(0.35, 0.9, n2 + n1 * 0.5) * 0.35;
-  foam = clamp(foam + rings, 0.0, 1.0);
-  col = mix(col, vec3(0.96, 0.98, 1.0) * (0.78 + 0.22 * lit) * uAmb, foam);
+  // Both foam factors are exactly zero past 7 m. Take gradients before
+  // branching so the mip level stays defined along the boundary.
+  vec2 uv1 = p / 9.0 + vec2(uTime * 0.010, 0.0);
+  vec2 uv2 = p / 2.7 - vec2(0.0, uTime * 0.018);
+  vec2 dx1 = dFdx(uv1), dy1 = dFdy(uv1), dx2 = dFdx(uv2), dy2 = dFdy(uv2);
+  float foam = 0.0;
+  if (d < 7.0) {
+    float n1 = textureGrad(uNrm, uv1, dx1, dy1).a;
+    float n2 = textureGrad(uNrm, uv2, dx2, dy2).a;
+    float lap = 0.5 + 0.5 * sin(uTime * 0.75 + n1 * 6.283);
+    float wd = 0.30 + 1.30 * lap;
+    float edge = 1.0 - smoothstep(0.0, wd, d + (n1 - 0.5) * 0.9);
+    foam = edge * smoothstep(0.30, 0.62, n2 * 0.6 + n1 * 0.55);
+    foam = max(foam * 0.9, (1.0 - smoothstep(0.0, 0.22, d)) * 0.85);
+    float rings = smoothstep(0.80, 1.0, sin(d * 1.15 - uTime * 0.8 + n1 * 3.0)) * (1.0 - smoothstep(0.8, 7.0, d)) * smoothstep(0.35, 0.9, n2 + n1 * 0.5) * 0.35;
+    foam = clamp(foam + rings, 0.0, 1.0);
+    col = mix(col, vec3(0.96, 0.98, 1.0) * (0.78 + 0.22 * lit) * uAmb, foam);
+  }
 
   // soft waterline; clear glass round the drowning spot so the lapa can be seen going down
   float alpha = smoothstep(-0.1, 0.25, d);
@@ -338,7 +302,8 @@ class Mesher {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('aTint', new THREE.Float32BufferAttribute(this.t, 1));
-    g.computeVertexNormals(); // non-indexed: flat faces
+    g.computeVertexNormals(); // flat faces before sharing identical corners
+    weldModel(g); // the per-instance colours below are independent of vertex order
     g.setAttribute('iCol1', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
     g.setAttribute('iCol2', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
     return g;
@@ -537,8 +502,8 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   const winTex = new THREE.DataTexture(new Uint16Array(WW * WW), WW, WW, THREE.RedFormat, THREE.HalfFloatType);
   winTex.minFilter = winTex.magFilter = THREE.LinearFilter; winTex.wrapS = winTex.wrapT = THREE.ClampToEdgeWrapping; winTex.generateMipmaps = false; winTex.unpackAlignment = 1;
   const bufs = [{ sdf: new Float32Array(WW * WW) }, { sdf: new Float32Array(WW * WW) }];
-  const winLand = new Uint8Array(WW * WW), winScratch = scratchFor(WW * WW), winU16 = new Uint16Array(WW * WW);
-  let flip = 0, build = null, buildSince = 0;
+  const winLand = new Uint8Array(WW * WW), winScratch = scratchFor(WW, WW), winU16 = new Uint16Array(WW * WW);
+  let flip = 0, build = null, buildSince = 0, textureUniform = 0;
 
   // Quays, pontoons and piers of a tile that just reached full detail, kept only where the coast is near (coarse field).
   function harvest(t) {
@@ -559,7 +524,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     const m = rasterLand(box, CK, { land: landFlat, islands: islandsFlat });
     yield;
     const sdf = new Float32Array(m.w * m.h);
-    yield* signedDistanceGen(m, 3000, sdf, scratchFor(m.w * m.h));
+    yield* signedDistanceGen(m, 3000, sdf, scratchFor(m.w, m.h));
     coarse = { x0: box.x0, z0: box.z0, w: m.w, h: m.h, k: CK, sdf };
     uniforms.uSdfC.value = halfTexture(sdf, m.w, m.h);
     uniforms.uBoxC.value.set(box.x0, box.z0, 1 / (m.w / CK), 1 / (m.h / CK));
@@ -587,11 +552,21 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     yield;
     const back = bufs[flip ^ 1];
     yield* signedDistanceGen(m, 120, back.sdf, winScratch);
-    for (let j = 0; j < WW; j++) {
-      for (let i = 0, o = j * WW; i < WW; i++, o++) winU16[o] = THREE.DataUtils.toHalfFloat(back.sdf[o]);
-      if ((j & 31) === 31) yield;
+    // Successive inland windows often have the same constant texture.
+    // Even when its pixels are unchanged the world-space box still moves.
+    if (winScratch.uniform) {
+      if (textureUniform !== winScratch.uniform) {
+        winTex.image.data.fill(THREE.DataUtils.toHalfFloat(winScratch.uniform));
+        winTex.needsUpdate = true;
+      }
+    } else {
+      for (let j = 0; j < WW; j++) {
+        for (let i = 0, o = j * WW; i < WW; i++, o++) winU16[o] = THREE.DataUtils.toHalfFloat(back.sdf[o]);
+        if ((j & 31) === 31) yield;
+      }
+      winTex.image.data.set(winU16); winTex.needsUpdate = true;
     }
-    winTex.image.data.set(winU16); winTex.needsUpdate = true;
+    textureUniform = winScratch.uniform;
     uniforms.uSdfF.value = winTex; uniforms.uBoxF.value.set(wx0, wz0, 1 / WSIZE, 1 / WSIZE);
     flip ^= 1; front = { x0: wx0, z0: wz0, w: WW, h: WW, k: WK, sdf: back.sdf };
     stats.winBuilds++; stats.winLastMs = performance.now() - t0;
@@ -600,7 +575,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   function fieldsUpdate(camera) {
     if (!world) { world = getWorld && getWorld(); if (!world) return; }
     if (!world.manifest) return;
-    const budget = ready ? 2.5 : 10, t0 = performance.now();
+    const t0 = performance.now();
     if (!job && !ready) job = { gen: setup(), win: false };
     if (!job && ready) {
       const cp = camera.position, far = (cp.x - centre.x) ** 2 + (cp.z - centre.z) ** 2 > 330 * 330;
@@ -612,7 +587,12 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     }
     if (job) {
       const isWin = job.win;
-      if (drive(job.gen, budget)) job = null;
+      // Keep startup and teleport budgets until the camera is safely inside
+      // a fine field. While driving, spread replacement work over spare frames.
+      const p = camera.position;
+      const covered = front && Math.abs(p.x - front.x0 - WSIZE / 2) < WSIZE / 2 - 70 &&
+        Math.abs(p.z - front.z0 - WSIZE / 2) < WSIZE / 2 - 70;
+      if (drive(job.gen, covered ? 0.8 : ready ? 2.5 : 10)) job = null;
       stats[isWin ? 'winMs' : 'setupMs'] += performance.now() - t0;
     }
   }
@@ -623,7 +603,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     for (const box of [{ x0: 400, z0: -900, x1: 960, z1: -290 }, { x0: 40, z0: -1900, x1: 920, z1: -1000 }]) {
       const items = shoreItems(D.streets, D.areas, D.roads, b => b[2] >= box.x0 - 20 && b[0] <= box.x1 + 20 && b[3] >= box.z0 - 20 && b[1] <= box.z1 + 20);
       const m = rasterLand(box, 1 / 2, { land: landFlat, islands: islandsFlat, items });
-      const sdf = yield* signedDistanceGen(m, 120, new Float32Array(m.w * m.h), scratchFor(m.w * m.h));
+      const sdf = yield* signedDistanceGen(m, 120, new Float32Array(m.w * m.h), scratchFor(m.w, m.h));
       boatFields.push({ x0: box.x0, z0: box.z0, w: m.w, h: m.h, k: 1 / 2, sdf });
       yield;
     }
@@ -755,12 +735,20 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   let boatFrame = 0;
   // The gozzi and yachts further than BOAT_FAR_IN from the camera are written into the fleet's far mesh (fewer triangles, src/environment/sea.js gozzoFarGeometry), the others into the full one; a boat changes over at BOAT_FAR_OUT
   // coming back (100 m of hysteresis), and the lists are laid out again (the slots and the colour rows) only when a boat crosses. ?noboatlod keeps every boat full.
+  function uploadBoats(mesh) {
+    if (!mesh.count) return;
+    const attr = mesh.instanceMatrix;
+    // The whole live prefix is valid even after an offscreen reclassification.
+    attr.clearUpdateRanges();
+    if (mesh.count < attr.count) attr.addUpdateRange(0, mesh.count * 16);
+    attr.needsUpdate = true;
+  }
   function animateBoats(t, camera) {
     const cx = camera.position.x, cz = camera.position.z, reclass = (boatFrame & 15) === 0; boatFrame++;
     for (const f of fleets) {
       const { kind, arr, mesh, far } = f;
       const big = kind === 'ferry', amp = big ? 0.15 : kind === 'buoy' ? 1.6 : 1;
-      let all = false;
+      let all = false, nearDirty = false, farDirty = false;
       if (far && (reclass || f.slotted === undefined)) {
         let ch = f.slotted === undefined;
         for (let i = 0; i < arr.length; i++) { const b = arr[i], dx = b.x - cx, dz = b.z - cz, d2 = dx * dx + dz * dz, fr = b.far ? d2 > BOAT_FAR_OUT * BOAT_FAR_OUT : d2 > BOAT_FAR_IN * BOAT_FAR_IN; if (fr !== !!b.far) { b.far = fr; ch = true; } }
@@ -782,9 +770,12 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
         const yaw = b.yaw + (b.swing ? Math.sin(t * 0.07 * b.f + b.phase) * b.swing : 0);
         _e.set(pitch, yaw, roll); _q.setFromEuler(_e);
         _p.set(b.x, SEA_Y + heave + (kind === 'buoy' ? 0.2 : 0.05), b.z); _s.setScalar(b.scale);
-        (far && b.far ? far : mesh).setMatrixAt(far ? b.slot : i, _m.compose(_p, _q, _s));
+        _m.compose(_p, _q, _s);
+        if (far && b.far) { far.setMatrixAt(b.slot, _m); farDirty = true; }
+        else { mesh.setMatrixAt(far ? b.slot : i, _m); nearDirty = true; }
       }
-      mesh.instanceMatrix.needsUpdate = true; if (far) far.instanceMatrix.needsUpdate = true;
+      if (nearDirty) uploadBoats(mesh);
+      if (farDirty) uploadBoats(far);
     }
   }
 

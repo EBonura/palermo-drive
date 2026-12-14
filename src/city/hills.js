@@ -3,6 +3,7 @@
 // tiles), 25 m cells within HI_R of the camera, 50 m beyond, one draw call a chunk. The coarse far cells of a tile are left out (world.js reads `fine`) while a fine mesh
 // stands on them, and so are the tiles that stream in as real terrain (`hidden`). Heights only: the manifest and the tiles are not touched, and ground() stays the coarse grid.
 import * as THREE from 'three';
+import { tileRuns } from '../render/tile-runs.js';
 
 const T = 500, STEP = 25, N = 21, CT = 4;   // tile side, node spacing, nodes per tile side, tiles per chunk side
 const HI_R = 4500, SKIRT = 60, HYST = 400;
@@ -11,11 +12,12 @@ const nk = (i, j) => (i + 200) * 1000 + (j + 200);
 // node index (in a chunk's nn x nn grid) of node q of edge e of tile (tu, tv): 0 the -z side, 1 +x, 2 +z, 3 -x
 const edgeNode = (tu, tv, e, q, c, nn) => (e === 0 ? tv * c : e === 2 ? (tv + 1) * c : tv * c + q) * nn + (e === 3 ? tu * c : e === 1 ? (tu + 1) * c : tu * c + q);
 
-export function createHills({ root, url, mat, farM, colour, free }) {
+export function createHills({ root, url, mat, farM, colour, free, coverageChanged }) {
   const tiles = new Map();   // nk -> Float32Array(N * N) metres
-  const chunks = new Map();  // a * 1000 + b -> { mesh, level, active: Set of tile keys, ver, a, b, tris }
+  const chunks = new Map();  // a * 1000 + b -> { mesh, level, active: Set of tile keys, a, b, tris }
   const fine = new Set();    // keys of the tiles a fine mesh stands on now
-  let loaded = false, failed = false, loading = null, fineVer = 0, trisNow = 0, pendingVis = 1;
+  const pending = new Set();
+  let loaded = false, failed = false, loading = null, trisNow = 0, pendingVis = 1;
 
   function load() {
     if (loading) return loading;
@@ -79,16 +81,30 @@ export function createHills({ root, url, mat, farM, colour, free }) {
     const mesh = new THREE.Mesh(geo, mat); mesh.name = 'hills_' + a + '_' + b; mesh.receiveShadow = true; mesh.frustumCulled = true;
     if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); }
     free?.(mesh);
-    ch.mesh = mesh; ch.nn = nn; ch.c = c; ch.nb = nb; ch.ver = -1;
+    // Bound each run by its own relief, including the edge skirts.
+    // Heights come from the exact Float32 positions sent to the GPU.
+    ch.bounds = new Float32Array(CT * CT * 2);
+    for (let u = 0; u < CT; u++) for (let v = 0; v < CT; v++) {
+      let lo = Infinity, hi = -Infinity;
+      for (let j = v * c; j <= (v + 1) * c; j++) for (let i = u * c; i <= (u + 1) * c; i++) {
+        const y = pos[(j * nn + i) * 3 + 1];
+        lo = Math.min(lo, y); hi = Math.max(hi, y);
+      }
+      const q = (u * CT + v) * 2;
+      ch.bounds[q] = lo - SKIRT; ch.bounds[q + 1] = hi;
+    }
+    ch.mesh = mesh; ch.nn = nn; ch.c = c; ch.nb = nb; pending.add(ch);
     root.add(mesh);
   }
 
   // which tiles of a built chunk show: those with data that the streamer has not replaced by real terrain
   function index(ch, hidden) {
     const { a, b, c, nn, nb, idx } = ch; let n = 0;
+    const runs = tileRuns(ch.mesh, CT * CT);
     const on = (u, v) => u >= 0 && v >= 0 && u < CT && v < CT && ch.act.has(nk(a * CT + u, b * CT + v)) && !hidden.has(nk(a * CT + u, b * CT + v));
     for (let u = 0; u < CT; u++) for (let v = 0; v < CT; v++) {
       if (!on(u, v)) continue;
+      const start = n;
       for (let j = v * c; j < (v + 1) * c; j++) for (let i = u * c; i < (u + 1) * c; i++) {
         const k = j * nn + i; idx[n++] = k; idx[n++] = k + nn; idx[n++] = k + 1; idx[n++] = k + 1; idx[n++] = k + nn; idx[n++] = k + nn + 1;
       }
@@ -101,12 +117,15 @@ export function createHills({ root, url, mat, farM, colour, free }) {
           idx[n++] = p; idx[n++] = p2; idx[n++] = s0 + q; idx[n++] = p2; idx[n++] = s0 + q + 1; idx[n++] = s0 + q;
         }
       }
+      const q = (u * CT + v) * 2;
+      runs.add(start, n - start, (a * CT + u) * T, (b * CT + v) * T, T, ch.bounds[q + 1], ch.bounds[q]);
     }
-    ch.mesh.geometry.setDrawRange(0, n); ch.mesh.geometry.index.needsUpdate = true; ch.mesh.visible = n > 0; ch.tris = n / 3; ch.ver = 0;
+    runs.finish();
+    ch.mesh.geometry.setDrawRange(0, n); ch.mesh.geometry.index.needsUpdate = true; ch.mesh.visible = n > 0; ch.tris = n / 3;
   }
 
   // generator for the world's far task: builds, rebuilds (another level) and drops chunks around (fx, fz) within R; visible chunks first
-  function* sync(fx, fz, R, hidden, hiddenVer, seen) {
+  function* sync(fx, fz, R, hidden, seen) {
     if (!loading) load();
     if (!loaded) { yield loading; if (!loaded) return; }
     const want = [];
@@ -126,30 +145,41 @@ export function createHills({ root, url, mat, farM, colour, free }) {
     for (const w of want) {
       const key = w.a * 1000 + w.b; keep.add(key);
       let ch = chunks.get(key);
-      if (!ch) { ch = { a: w.a, b: w.b, mesh: null, level: 0, act: null, ver: -1, tris: 0 }; chunks.set(key, ch); }
+      if (!ch) { ch = { a: w.a, b: w.b, mesh: null, level: 0, act: null, tris: 0 }; chunks.set(key, ch); }
       if (ch.level !== w.lv) { yield* build(ch, w.lv); if (w.vis) pendingVis--; }
     }
-    for (const [key, ch] of chunks) if (!keep.has(key)) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); chunks.delete(key); dirty = true; }
-    refresh(hidden, hiddenVer);
+    for (const [key, ch] of chunks) if (!keep.has(key)) {
+      pending.delete(ch);
+      for (const k of ch.act) fine.delete(k);
+      coverageChanged(ch.a * CT, ch.b * CT);
+      trisNow -= ch.tris;
+      root.remove(ch.mesh); ch.mesh.geometry.dispose(); chunks.delete(key);
+    }
+    refresh(hidden);
   }
 
-  // cheap, every frame: index again the chunks whose tiles changed (terrain streamed in or out), and tell the coarse far mesh which tiles a fine mesh covers
-  let lastVer = -1, dirty = false;
-  function refresh(hidden, hiddenVer) {
-    if (hiddenVer !== lastVer) { lastVer = hiddenVer; for (const ch of chunks.values()) ch.ver = -1; }
-    let t = 0;
-    for (const ch of chunks.values()) {
-      if (!ch.mesh) continue;
-      if (ch.ver !== 0) { index(ch, hidden); dirty = true; }
-      t += ch.tris;
-    }
-    trisNow = t;
-    if (dirty) {
-      dirty = false; fine.clear();
-      for (const ch of chunks.values()) if (ch.mesh && ch.mesh.visible) for (const k of ch.act) if (!hidden.has(k)) fine.add(k);
-      fineVer++;
-    }
+  // Skirts only share edges within a 4 x 4 chunk. A changed tile cannot
+  // affect another chunk, even at a chunk boundary (see on() in index).
+  function tileChanged(i, j) {
+    const ch = chunks.get(Math.floor(i / CT) * 1000 + Math.floor(j / CT));
+    if (ch?.mesh && ch.act.has(nk(i, j))) pending.add(ch);
   }
-  function contextRestored() { for (const ch of chunks.values()) { if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); } } chunks.clear(); fine.clear(); fineVer++; pendingVis = 1; }   // the meshes gave up their arrays: the next sync builds them again
-  return { load, sync, refresh, contextRestored, fine, get ver() { return fineVer; }, get loaded() { return loaded; }, get failed() { return failed; }, missing: () => (loaded || failed ? Math.max(0, pendingVis) : loading ? 1 : 0), tris: () => trisNow, stats: () => ({ chunks: chunks.size, tiles: tiles.size, tris: trisNow, fine: fine.size }) };
+  function refresh(hidden) {
+    if (!pending.size) return;
+    for (const ch of pending) {
+      trisNow -= ch.tris;
+      index(ch, hidden);
+      trisNow += ch.tris;
+      let changed = false;
+      for (const k of ch.act) {
+        if (hidden.has(k)) { if (fine.delete(k)) changed = true; }
+        else if (!fine.has(k)) { fine.add(k); changed = true; }
+      }
+      // A resolution swap keeps the same footprint on the coarse terrain.
+      if (changed) coverageChanged(ch.a * CT, ch.b * CT);
+    }
+    pending.clear();
+  }
+  function contextRestored() { for (const ch of chunks.values()) { if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); } } chunks.clear(); pending.clear(); fine.clear(); trisNow = 0; pendingVis = 1; }   // the meshes gave up their arrays: the next sync builds them again
+  return { load, sync, refresh, tileChanged, contextRestored, fine, get loaded() { return loaded; }, get failed() { return failed; }, missing: () => (loaded || failed ? Math.max(0, pendingVis) : loading ? 1 : 0), tris: () => trisNow, stats: () => ({ chunks: chunks.size, tiles: tiles.size, tris: trisNow, fine: fine.size }) };
 }

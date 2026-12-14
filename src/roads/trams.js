@@ -146,7 +146,7 @@ function startTrams() {
   const pats = TRAM_PATTERNS.map(p => pathOf({ ...p }));
   const geo = moduleGeo(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
   const total = pats.reduce((n, p) => n + Math.max(1, Math.min(5, Math.round(p.L / (p.head * 60 * SPEED)))), 0) * MODULES;
-  meshes = new THREE.InstancedMesh(geo, mat, total); meshes.frustumCulled = false; meshes.castShadow = true; meshes.receiveShadow = true; meshes.name = 'trams';
+  meshes = new THREE.InstancedMesh(geo, mat, total); meshes.castShadow = true; meshes.receiveShadow = true; meshes.name = 'trams';
   meshes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(total * 3), 3);
   root.add(meshes);
   let mi = 0;
@@ -161,10 +161,19 @@ function startTrams() {
     }
   });
   meshes.instanceColor.needsUpdate = true; meshes.count = mi;
-  // The trams are spread over the whole city and the mesh is never culled as one: a box per tram, kept where it is drawn, lets the street-canyon culling
-  // (src/render/engine-lean.js, userData.leanMover, as for the boats in src/environment/sea.js) leave the draw out when no tram can be seen from where the car is.
+  // Test the same per-tram bounds for the camera and each shadow map.
+  // One city-wide sphere would always pass, even far from every track.
   geo.computeBoundingSphere(); reach = geo.boundingSphere.center.length() + geo.boundingSphere.radius;
-  meshes.userData.leanMover = { box: [0, 0, 0, 0, 0, 0], parts: new Float32Array(trams.length * 6) };
+  const parts = new Float32Array(trams.length * 6), box = new THREE.Box3();
+  meshes.userData.leanMover = { box: [0, 0, 0, 0, 0, 0], parts };
+  meshes.intersectsFrustum = frustum => {
+    for (let i = 0; i < parts.length; i += 6) {
+      box.min.set(parts[i], parts[i + 5], parts[i + 1]);
+      box.max.set(parts[i + 2], parts[i + 4], parts[i + 3]);
+      if (frustum.intersectsBox(box)) return true;
+    }
+    return false;
+  };
   const other = pi => pats.findIndex((q, j) => j !== pi && q.line === pats[pi].line);
   const tick = dt => { stepTrams(dt, pats, other); };
   const prevTick = hooks.tick; hooks.tick = dtt => { if (prevTick) prevTick(dtt); tick(dtt); };

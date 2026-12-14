@@ -298,7 +298,7 @@ export default function setup(X) {
   // ---- fireworks: one Points, one shader, every burst a random place over the sea at the Foro Italico end (no JS per frame but the clock)
   let fw = null;
   const FW_K = 8, FW_S = 48, FW_PERIOD = 2.4, FW_LIFE = 3.4;
-  function fireworksOn() {
+  function prepareFireworks() {
     if (fw) return;
     const n = FW_K * FW_S, pos = new Float32Array(n * 3), seed4 = new Float32Array(n * 4), R = mulberry(77);
     for (let k = 0; k < FW_K; k++) for (let j = 0; j < FW_S; j++) { const i = k * FW_S + j; seed4[i * 4] = k; seed4[i * 4 + 1] = R(); seed4[i * 4 + 2] = R(); seed4[i * 4 + 3] = R(); }
@@ -330,6 +330,7 @@ export default function setup(X) {
     });
     fw = new THREE.Points(g, mat); fw.frustumCulled = false; fw.renderOrder = 6; fw.name = 'festino_fireworks'; fw.userData.tris = 0;
     fw.onBeforeRender = () => { mat.uniforms.uTime.value = (now() % 1000) + 10; };
+    fw.visible = false;
     scene.add(fw);
   }
   function fireworksOff() { if (!fw) return; scene.remove(fw); fw.geometry.dispose(); fw.material.dispose(); fw = null; }
@@ -341,6 +342,8 @@ export default function setup(X) {
     dispatchEvent(new CustomEvent('pd-festino', { detail: on }));   // the carro on the Foro Italico lawn is away while this one walks (src/events/friend-stops.js): there is one carro
     if (on) {
       if (!RX && !buildRoute()) { on = false; dispatchEvent(new CustomEvent('pd-festino', { detail: false })); if (X.params.has('debug')) console.warn('[festino] no route'); return; }
+      // Link the points shader once when the festival starts, before entering view.
+      prepareFireworks();
       C.s = clamp(S_QC + 28, S_MIN, S_MAX); C.dir = 1; C.dirVis = 1; C.pause = 0; C.k = 1; C.shoutT = 6; C.toasted = false; C.qcT = 0;
       at(C.s, _o); C.x = _o.x; C.z = _o.z; C.tx = _o.tx; C.tz = _o.tz; C.yaw = Math.atan2(C.tx, C.tz); C.gy = groundAt(C.x, C.z);
       if (!X.slots.includes(slot)) X.slots.push(slot);
@@ -417,7 +420,7 @@ export default function setup(X) {
     miracleCd = Math.max(0, miracleCd - dt);
     if (d < MIRACLE_R && miracleCd <= 0) { miracleCd = MIRACLE_COOL; dispatchEvent(new Event('pd-miracle')); car.nosFreeT = MIRACLE_S; car.nosLock = false; hud.toast(L.miracle[0], tx([L.miracle[1], L.miracle[2]])); hud.burst(); shoutViva(); }
     const sky = d < SKY_R && h >= 0 && inNightHours(h) || (FORCE && d < SKY_R && X.isNight());
-    if (sky) { if (!fw && endSky) fireworksOn(); } else if (fw && d > SKY_R + 300) fireworksOff();
+    if (sky) fw.visible = true; else if (d > SKY_R + 300) fw.visible = false;
   }
   let busy = false;
 

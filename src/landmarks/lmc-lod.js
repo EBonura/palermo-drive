@@ -32,7 +32,7 @@ export function splitBin(key, geos, alphaTest, model) {
 const dist = (b, x, z) => Math.hypot(Math.max(b.min.x - x, 0, x - b.max.x), Math.max(b.min.z - z, 0, z - b.max.z));
 
 // The stepper: world.js makes one and calls step() every frame with the streamed tiles. fadeStep (lodfade.js) and fadeS (its ramp, s) come from there.
-export function createLmLod({ fadeStep, fadeS, nofade }) {
+export function createLmLod({ fadeStep, settleFade, fadeS, nofade }) {
   const found = new WeakMap();   // a root group -> its detail meshes
   const meshesOf = root => { let a = found.get(root); if (!a) { a = []; root.traverse(m => { if (m.isMesh && m.userData.lmDet) a.push(m); }); found.set(root, a); } return a; };
   function run(root, on, dt, x, z, detD) {
@@ -52,6 +52,6 @@ export function createLmLod({ fadeStep, fadeS, nofade }) {
       }
     },
     // the meshes of a group that is about to go in a crossfade are put back on their own material and made solid (or gone), as world.js settleDetail does for the buildings' detail
-    settle(root) { for (const m of meshesOf(root)) { const u = m.userData; if (u.fs === undefined) continue; m.material = u.fbase; u.fs = m.visible ? 1 : 0; u.fa = 0.001; } },
+    settle(root) { for (const m of meshesOf(root)) settleFade(m); },
   };
 }

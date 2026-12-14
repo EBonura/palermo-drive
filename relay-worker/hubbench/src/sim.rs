@@ -316,6 +316,15 @@ impl Bot {
         if self.force {
             return 1;
         }
+        if r.use_audience && self.audience.is_some() && d >= 600.0 {
+            let moved = (self.x - last.x).hypot(self.z - last.z);
+            if moved >= 100.0 {
+                return 3;
+            }
+            if self.audience != Some(0) && moved < 60.0 && age < (if d >= 1200.0 { 5150.0 } else { 2550.0 }) {
+                return 0;
+            }
+        }
         if age < band - 5.0 {
             return 0;
         }

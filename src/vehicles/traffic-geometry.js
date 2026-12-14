@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { compactIds } from '../render/compact.js';
 import { buildTwoWheeler, getTwoWheelModel } from './two-wheel-builder.js';
 import { bakeShade, SURF } from './surface.js';
 
@@ -111,8 +112,8 @@ export function bakeTrafficGeometry(root, describeMesh, { generateNormals = fals
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.setAttribute('tint', new THREE.BufferAttribute(tints, 1));
-  geometry.setAttribute('panelSlot', new THREE.BufferAttribute(slots, 1));
+  geometry.setAttribute('tint', new THREE.BufferAttribute(compactIds(tints), 1));
+  geometry.setAttribute('panelSlot', new THREE.BufferAttribute(compactIds(slots), 1));
   geometry.setAttribute('wheelPivot', new THREE.BufferAttribute(pivots, 4));
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();

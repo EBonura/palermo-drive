@@ -4,13 +4,22 @@ import * as THREE from 'three';
 
 const C = THREE.ShaderChunk;
 export const SHADE = new URLSearchParams(location.search).get('shade') !== 'off';
-export const CHUNKS0 = { lights_fragment_begin: C.lights_fragment_begin, lights_fragment_maps: C.lights_fragment_maps, shadowmap_pars_fragment: C.shadowmap_pars_fragment };   // for tools/perf/probe.js: the picture as it was
+export const CHUNKS0 = { lights_pars_begin: C.lights_pars_begin, lights_fragment_begin: C.lights_fragment_begin, lights_fragment_maps: C.lights_fragment_maps, shadowmap_pars_fragment: C.shadowmap_pars_fragment };   // for tools/perf/probe.js: the picture as it was
 // The sky's reflection map only varies with height (src/environment/daynight.js bakes a gradient), so what a surface gets from it follows from the height of its normal. The two cube map lookups per pixel, the dearest thing left in a
 // rough wall or street, become a little sum over these three: daynight.js writes the numbers into a LightProbe (three's one uniform that every lit material already has) each time it bakes. A rough surface's reflection is that same value.
 // Weights on the gradient's three colours (horizon, zenith, below), measured from the bake: they sum to 1, and the fit is exact on floors, walls and ceilings, within 1 % of each weight anywhere else.
 const W = { h: [0.3028, 0.09395, -0.16565], z: [0.2848, 0.3825, 0.0988], b: [0.4117, -0.4768, 0.0671] };
 export function envProbe(probe, H, Z, B) { for (let i = 0; i < 3; i++) probe.sh.coefficients[i].set(H.r * W.h[i] + Z.r * W.z[i] + B.r * W.b[i], H.g * W.h[i] + Z.g * W.z[i] + B.g * W.b[i], H.b * W.h[i] + Z.b * W.z[i] + B.b * W.b[i]); }
 if (SHADE) {
+  // Street lights and headlights have finite reach. Outside it Three's
+  // smooth falloff is exactly zero. Skip the normalisation, cone and pow.
+  C.lights_pars_begin = C.lights_pars_begin
+    .replace(/vec3 lVector = (pointLight|spotLight)\.position - geometryPosition;/g, `$&
+    if ( $1.distance > 0.0 && dot( lVector, lVector ) > $1.distance * $1.distance ) {
+      light.color = vec3( 0.0 ); light.visible = false; light.direction = vec3( 0.0 );
+      return;
+    }`)
+    .replace('pow( lightDistance, decayExponent )', '( decayExponent == 2.0 ? lightDistance * lightDistance : pow( lightDistance, decayExponent ) )');
   // Each light's shadow lookup and BRDF sit behind a branch: where the light adds nothing (out of a lamp's reach, outside the headlight's cone, a surface facing away from the sun)
   // both are skipped, and those are the two dearest things a pixel does. dotNL at or below 0 makes the direct term exactly 0 in the lit materials; toon and the extra lobes of the physical material keep their own rule.
   C.lights_fragment_begin = `#if defined( TOON ) || defined( USE_SHEEN ) || defined( USE_CLEARCOAT ) || defined( USE_IRIDESCENCE )

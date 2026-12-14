@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { reservedCorridors, carIntersectsReservedCorridors } from '../../src/signage/reserved-lanes.js';
+import { parkingLaneTest, reservedCorridors, carIntersectsReservedCorridors } from '../../src/signage/reserved-lanes.js';
 
 const busCorridors = records => reservedCorridors(records, 'bus');
 const carIntersectsBusCorridors = carIntersectsReservedCorridors;
@@ -28,6 +28,21 @@ const bend = busCorridors([{ k: 'bus', p: [0, 0, 10, 0, 10, 3.2, 0, 3.2] },
 assert.ok(carIntersectsBusCorridors(bend, 10.7, 0.7, 1, 0, 0.2, 0.2), 'outer bend join');
 assert.equal(carIntersectsBusCorridors(bend, 10.7, 3.3, 1, 0, 0.2, 0.2), false, 'outside bend');
 
+// Force the indexed path. Include negative coordinates, exact cell
+// boundaries, mixed lane types, and vehicles wider than the padded bins.
+const dense = [];
+for (let x = -256; x <= 256; x += 16) {
+  const k = x % 32 ? 'bus' : 'cycle';
+  dense.push(...reservedCorridors([{ k, p: [x,-48,x+2,-48,x+6,48,x+4,48] }], k));
+}
+const indexed = parkingLaneTest(dense);
+for (let x = -288; x <= 288; x++) for (const z of [-64,-48,-32,0,32,48,64]) {
+  for (const angle of [0, Math.PI/4, Math.PI/2]) for (const length of [4.45, 34]) {
+    const args = [x, z, Math.sin(angle), Math.cos(angle), length, 1.82];
+    assert.equal(indexed(...args), carIntersectsReservedCorridors(dense, ...args));
+  }
+}
+
 // Execute the actual placeCar closure and its corridor setup with signageBays off.
 const source = readFileSync(new URL('../../src/props/props.js', import.meta.url), 'utf8');
 const start = source.indexOf('  const laneCorridors = ');
@@ -37,7 +52,7 @@ const context = {
   S: { signage: { busCorridors: records,
     cycleCorridors: [{ k: 'cycle', p: [25, 8, 90, 8, 90, 9.5, 25, 9.5] }],
     laneMarks: [{ k: 'cycle', x: 120, z: 8, dx: 1, dz: 0 }] } }, SIGNAGE_BAYS: false,
-  reservedCorridors, carIntersectsReservedCorridors, SPECS: { van: { L: 4.45, W: 1.82 } },
+  parkingLaneTest, reservedCorridors, carIntersectsReservedCorridors, SPECS: { van: { L: 4.45, W: 1.82 } },
   zebraFootprints: [], nearbyBays: [], reservedBayFootprints: [], mappedSignPosts: [],
   road: () => true, nearWall: () => false, occHit: () => false, occAdd: () => {},
   groundY: () => 0, put: () => {}, carCount: 0,

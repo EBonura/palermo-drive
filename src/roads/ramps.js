@@ -57,7 +57,7 @@ export function createRamps(env) {
     let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
     for (let i = 0; i < 64 * 64; i++) { const v = 90 + rnd() * 165; d.data.set([v, v, v, 255], i * 4); } x.putImageData(d, 0, 0);
     const b = document.createElement('canvas'); b.width = b.height = 128; const y = b.getContext('2d'); y.imageSmoothingEnabled = true; y.drawImage(c, 0, 0, 128, 128);   // up-scaled with smoothing: soft value noise
-    const t = new THREE.CanvasTexture(b); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; })();
+    const t = new THREE.CanvasTexture(b); t.format = THREE.RedFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; })();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.08, side: THREE.DoubleSide });   // thin plates and mesh bars are seen from both sides
   mat.onBeforeCompile = sh => {
     sh.uniforms.tNoise = { value: noiseTex };
@@ -231,9 +231,9 @@ export function createRamps(env) {
     const mine = list.filter(r => r.kind === kind); if (!mine.length) continue;
     geos[kind] = geo(kind);
     const m = new THREE.InstancedMesh(geos[kind], mat, mine.length);
-    m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.castShadow = true; m.receiveShadow = true; m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     const ex = [new THREE.InstancedMesh(geos[kind].userData.signs, signMat, mine.length), new THREE.InstancedMesh(geos[kind].userData.net, netMat, mine.length)];
-    for (const e of ex) { e.frustumCulled = false; e.visible = false; e.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
+    for (const e of ex) { e.visible = false; e.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
     ex[1].castShadow = true; scene.add(m, ...ex); meshes[kind] = { m, mine, ex };
   }
   // ----- the cones: one cone (with its square foot and the sticker) instanced for all of them, each standing on the ground under it, not on the ramp's base (a kerb or a camber would bury it) -----
@@ -264,7 +264,7 @@ export function createRamps(env) {
   let coneMesh = null, stickMesh = null;
   if (coneN) {
     coneMesh = new THREE.InstancedMesh(coneGeos.g, mat, coneN); stickMesh = new THREE.InstancedMesh(coneGeos.sg, stickerMat, coneN);
-    for (const m of [coneMesh, stickMesh]) { m.frustumCulled = false; m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
+    for (const m of [coneMesh, stickMesh]) { m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
     coneMesh.castShadow = true; coneMesh.receiveShadow = true; scene.add(coneMesh, stickMesh);
   }
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), q5 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), p3 = new THREE.Vector3(), v3 = new THREE.Vector3();
@@ -346,26 +346,47 @@ export function createRamps(env) {
   let panelMesh = null, lampMesh = null;
   if (panelBodies.length) {
     panelMesh = new THREE.InstancedMesh(panelGeo, mat, panelBodies.length); lampMesh = new THREE.InstancedMesh(lampGeo, mat, list.length * 2);
-    for (const m of [panelMesh, lampMesh]) { m.frustumCulled = false; m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
+    for (const m of [panelMesh, lampMesh]) { m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
     panelMesh.castShadow = true; panelMesh.receiveShadow = true; scene.add(panelMesh, lampMesh);
   }
-  const HIDE = new THREE.Matrix4().compose(new THREE.Vector3(0, -1000, 0), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
-  function put(b) {   // the matrices of a body (and of its sticker or lamp)
-    m4.compose(p3.set(b.x, b.y, b.z), b.q, one);
-    if (b.type === 0) { coneMesh.setMatrixAt(b.idx, m4); stickMesh.setMatrixAt(b.idx, b.stick ? m4 : HIDE); coneMesh.instanceMatrix.needsUpdate = stickMesh.instanceMatrix.needsUpdate = true; }
-    else { panelMesh.setMatrixAt(b.idx, m4); panelMesh.instanceMatrix.needsUpdate = true; }
+  // Keep stable body IDs for collisions. Only the live prefix goes to the GPU,
+  // so the camera and shadow frusta both see bounds for the nearby zones.
+  function finish(m, count) {
+    m.count = count;
+    m.visible = count > 0;
+    if (!count) return;
+    m.computeBoundingSphere();
+    m.instanceMatrix.clearUpdateRanges();
+    m.instanceMatrix.addUpdateRange(0, count * 16);
+    m.instanceMatrix.needsUpdate = true;
   }
-  function putLamp(b) {   // a lamp stands on its piece: gone when the piece is gone
-    if (b.lamp < 0 || !lampMesh) return;
-    const r = list[b.zi], [x, z] = world(r, b.lx, b.lampLs), k = b.zi * 2 + b.lamp;
-    if (b.state !== 0 || b.gone) lampMesh.setMatrixAt(k, HIDE); else lampMesh.setMatrixAt(k, m4.compose(p3.set(x, b.y, z), q5.setFromAxisAngle(up, r.th), one));
-    lampMesh.instanceMatrix.needsUpdate = true;
+  function packPieces(mesh, pieces, stickers) {
+    if (!mesh) return;
+    let n = 0, labels = 0;
+    for (const b of pieces) {
+      if (!zoneNear[b.zi]) continue;
+      m4.compose(p3.set(b.x, b.y, b.z), b.q, one);
+      mesh.setMatrixAt(n++, m4);
+      if (stickers && b.stick) stickers.setMatrixAt(labels++, m4);
+    }
+    finish(mesh, n);
+    if (stickers) finish(stickers, labels);
+  }
+  function packLamps() {
+    if (!lampMesh) return;
+    let n = 0;
+    for (const b of panelBodies) {
+      if (b.lamp < 0 || !zoneNear[b.zi] || b.gone || b.state !== 0) continue;
+      const r = list[b.zi], [x, z] = world(r, b.lx, b.lampLs);
+      lampMesh.setMatrixAt(n++, m4.compose(p3.set(x, b.y, z), q5.setFromAxisAngle(up, r.th), one));
+    }
+    finish(lampMesh, n);
   }
   const rnd = () => Math.random();
   function launch(b, vx, vy, vz, spin) {
     b.state = 1; b.vx = vx; b.vy = vy; b.vz = vz; b.t = 0; b.settle = 0;
     b.w.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5); if (b.w.lengthSq() < 1e-4) b.w.set(1, 0, 0); b.w.setLength(spin);
-    if (b.type === 1) { b.gone = true; for (const s of b.segs) { s[0] = s[1] = s[2] = s[3] = 1e7; } putLamp(b); }
+    if (b.type === 1) { b.gone = true; for (const s of b.segs) { s[0] = s[1] = s[2] = s[3] = 1e7; } if (b.lamp >= 0) packLamps(); }
   }
   function rest(b) {   // it lands: it lies where it fell, on its side, turned any way
     b.state = 2; b.vx = b.vy = b.vz = 0; b.w.set(0, 0, 0); b.settle = 0.5;
@@ -418,30 +439,41 @@ export function createRamps(env) {
   function update(dt) {
     dt = Math.min(dt, 0.05);
     const cx = camera.position.x, cz = camera.position.z;
-    for (const b of bodies) {   // flyers and settling pieces, every frame
-      if (b.state === 1) { stepBody(b, dt); put(b); }
-      else if (b.state === 2 && b.settle > 0) { b.settle -= dt; b.q.slerp(b.qT, 1 - Math.exp(-12 * dt)); put(b); }
+    let conesMoved = false, panelsMoved = false;
+    for (const b of bodies) {
+      if (b.state === 1) stepBody(b, dt);
+      else if (b.state === 2 && b.settle > 0) { b.settle -= dt; b.q.slerp(b.qT, 1 - Math.exp(-12 * dt)); }
+      else continue;
+      if (b.type === 0) conesMoved = true;
+      else panelsMoved = true;
     }
     hitCones();
-    tick += dt; if (tick < 0.5) return; tick = 0;
-    for (let zi = 0; zi < list.length; zi++) zoneNear[zi] = Math.hypot(list[zi].x - cx, list[zi].z - cz) < SEE ? 1 : 0;
-    let anyCone = false, anyPanel = false;
-    for (const b of bodies) {   // standing and lying pieces: on the ground under them (the fine heights arrive late), hidden when their zone is far
-      const near = zoneNear[b.zi]; if (b.state === 1) { if (near) { if (b.type === 0) anyCone = true; else anyPanel = true; } continue; }
-      if (near) { b.y = gAt(b.x, b.z) + (b.state === 2 ? restY(b) : (b.type === 0 ? 0.005 : 0.0)); put(b); putLamp(b); if (b.type === 0) anyCone = true; else if (!b.gone) anyPanel = true; else anyPanel = true; }
-      else if (b.type === 0) { coneMesh.setMatrixAt(b.idx, HIDE); stickMesh.setMatrixAt(b.idx, HIDE); coneMesh.instanceMatrix.needsUpdate = stickMesh.instanceMatrix.needsUpdate = true; }
-      else { panelMesh.setMatrixAt(b.idx, HIDE); panelMesh.instanceMatrix.needsUpdate = true; if (b.lamp >= 0) { lampMesh.setMatrixAt(b.zi * 2 + b.lamp, HIDE); lampMesh.instanceMatrix.needsUpdate = true; } }
+    tick += dt;
+    if (tick < 0.5) {
+      if (conesMoved) packPieces(coneMesh, coneBodies, stickMesh);
+      if (panelsMoved) packPieces(panelMesh, panelBodies);
+      return;
     }
-    if (coneMesh) coneMesh.visible = stickMesh.visible = anyCone;
-    if (panelMesh) panelMesh.visible = lampMesh.visible = anyPanel;
+    tick = 0;
+    for (let zi = 0; zi < list.length; zi++) zoneNear[zi] = Math.hypot(list[zi].x - cx, list[zi].z - cz) < SEE ? 1 : 0;
+    for (const b of bodies) {   // fine terrain heights arrive late
+      if (zoneNear[b.zi] && b.state !== 1) b.y = gAt(b.x, b.z) + (b.state === 2 ? restY(b) : (b.type === 0 ? 0.005 : 0.0));
+    }
+    packPieces(coneMesh, coneBodies, stickMesh);
+    packPieces(panelMesh, panelBodies);
+    packLamps();
     for (const kind in meshes) {
-      const { m, mine, ex } = meshes[kind]; let any = false;
-      for (let i = 0; i < mine.length; i++) {
-        const r = mine[i], near = Math.hypot(r.x - cx, r.z - cz) < SEE;
-        if (near) { r.base = lowest(r); any = true; }
-        m.setMatrixAt(i, m4.compose(p3.set(r.x, near ? r.base : -1000, r.z), q4.setFromAxisAngle(up, r.th), one)); for (const e of ex) e.setMatrixAt(i, m4);
+      const { m, mine, ex } = meshes[kind];
+      let n = 0;
+      for (const r of mine) {
+        if (Math.hypot(r.x - cx, r.z - cz) >= SEE) continue;
+        r.base = lowest(r);
+        m.setMatrixAt(n, m4.compose(p3.set(r.x, r.base, r.z), q4.setFromAxisAngle(up, r.th), one));
+        for (const e of ex) e.setMatrixAt(n, m4);
+        n++;
       }
-      m.instanceMatrix.needsUpdate = true; m.visible = any; for (const e of ex) { e.instanceMatrix.needsUpdate = true; e.visible = any; }
+      finish(m, n);
+      for (const e of ex) finish(e, n);
     }
   }
   return { surfaceAt, update, list, zonesNear, bindCar: c => { car = c; }, bodies };   // bodies: for tests (window.game.ramps with ?debug)

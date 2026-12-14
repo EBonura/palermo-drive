@@ -17,7 +17,7 @@ import { createWorld } from './city/world.js';
 import { buildPortYard } from './city/port-yard.js';   // the shipyard cranes, the hull in dock and the empty dock's walls, seen from far (src/city/port-yard.js)
 import { buildSkyline } from './city/skyline.js';   // pylons, chimneys and a water tower seen from far (src/city/skyline.js)
 import { buildBuildings } from './buildings/buildings.js';
-import { buildProps, parked } from './props/props.js';
+import { buildProps, parked, warmStreetProps } from './props/props.js';
 import { createSignageEngine } from './signage/index.js';
 import { checkParking, parkingBakeStats, recordParking, setParkingBake } from './signage/parking.js';
 import { wallBakeStats } from './walls/wall-place.js';   // (the walls' bake is loaded with the world's manifest, src/city/world.js)
@@ -71,7 +71,7 @@ import { garage as wallet } from './garage/garage.js';
 import { createHitPop } from './progress/hit-pop.js'; // the reward floating up from the hit point (src/progress/hit-pop.js)
 import { createHitPay } from './progress/hit-pay.js'; // a few cents for a person knocked over or a car sent flying (src/progress/hit-pay.js, numbers in src/progress/economy.js)
 import { watchVersion } from './services/version.js'; // "new version" button on the title screen (src/services/version.js)
-import { createPerf } from './render/perf.js'; // Auto graphics: holds 60 fps on any device by moving resolution, draw distance, shadows and crowd (src/render/perf.js, docs/PERF.md)
+import { createPerf, frameCheck } from './render/perf.js';
 import { createClouds } from './environment/clouds.js';   // 3D fair-weather cumulus round the camera, one draw (src/environment/clouds.js)
 import { treeWind } from './props/tree-detail.js'; // the wind clock of the tree crowns and leaf cards
 import { createWindLitter } from './environment/wind-litter.js';   // cartaccia, newspapers and dry leaves blown about round the player
@@ -910,14 +910,12 @@ function walkPhysics(dt) {
       }
     });
   }
-  let leavingLand = false;
-  if (world?.manifest && !world.isLand(px, pz)) {
-    const level = hooks.level?.(px, pz, oldFloor + 0.3);
-    leavingLand = !Number.isFinite(level) || Math.abs(level - oldFloor) > 0.65;
-    if (leavingLand && inSea(px, pz)) leavingLand = false;   // into the sea: a swim
-  }
+  // The fine sea mask includes quays, piers and a slightly different
+  // shoreline from the land polygon. A point outside the polygon that
+  // inSea classifies as dry must still be reachable from either side.
+  // Resolve swimming, floor height and deck transitions after collision.
   const bounds = hooks.bounds || D.bounds;
-  if (!leavingLand && px >= bounds[0] && px <= bounds[2] && pz >= bounds[1] && pz <= bounds[3]) { car.x = px; car.z = pz; }
+  if (px >= bounds[0] && px <= bounds[2] && pz >= bounds[1] && pz <= bounds[3]) { car.x = px; car.z = pz; }
   car.footY = oldFloor;
   footCollision = !!propsApi.collideFoot?.(car);
   if (lastVehiclePose && Math.abs(lastVehiclePose.y - car.footY) <= 2.6) footCollision = footBox(car, lastVehiclePose.x, lastVehiclePose.z, lastVehiclePose.th, lastVehiclePose.length, lastVehiclePose.width) || footCollision;
@@ -1207,7 +1205,19 @@ renderer.setOpaqueSort(cutoutsLast);   // solid draws, then cut-outs, then (as e
 const lean = params.get('engine') !== 'off' ? createLeanEngine({ renderer, scene, camera, sun, world, parts: (params.get('lean') || 'occ,shadow,walk').split(',') }) : null; if (lean && window.game) window.game.lean = lean;   // ?engine=off draws as three.js does on its own (for comparing)
 renderer.compile(scene, camera); // [perf pass] issue every program link up front so the driver compiles them in parallel instead of one by one on first use
 // and the ones that arrive later (a tile's bridge or fence, a mission's beams, the shadow pass's depth programs, the drink shader) are linked when they join the scene, not at their first draw; ?warm=off for comparing
-if (params.get('warm') !== 'off') { const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash }); warm.warmDepth(); warm.warmLate(); hooks.prep = warm.prepare; hooks.prepOne = warm.prepareOne; hooks.initTex = t => renderer.initTexture(t);   /* initTex: a texture sent to the GPU now, not at its first draw (src/streetlife/pubs.js) */ drunk.warm(renderer); if (window.game) window.game.warm = warm; }
+let uploadStreetMap;
+if (params.get('warm') !== 'off') {
+  const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash });
+  warm.warmDepth();
+  warm.warmLate();
+  uploadStreetMap = warmStreetProps(warm.prepareOne, renderer);
+  dancers.warmPatrol?.(warm.prepareOne);
+  hooks.prep = warm.prepare;
+  hooks.prepOne = warm.prepareOne;
+  hooks.initTex = t => renderer.initTexture(t);   // Send a texture to the GPU before its first draw (src/streetlife/pubs.js).
+  drunk.warm(renderer);
+  if (window.game) window.game.warm = warm;
+}
 // ?bench: the device measures itself and shows the numbers (src/diag/bench.js, docs/PERF.md). A file of its own that only this link fetches: without the parameter nothing of it loads or runs.
 if (params.has('bench')) import('./diag/bench.js').then(m => m.runBench({ game, renderer, scene, camera, vehicle, world, lean, cutoutsLast, canvasStats, roadVerts, CHUNKS0: SHADE && CHUNKS0, sys: { traffic, pedestrians, world, dayNight, clouds, weather, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }));
 // ?rec: the stutter recorder (src/diag/rec.js, docs/PERF.md). Also a file of its own that only this link fetches. `rec` stays null without the parameter: the loop below then does what it always did.
@@ -1225,8 +1235,16 @@ const LOAD_DRAW_MS = params.has('loaddraw') ? +params.get('loaddraw') : 250; let
 if (world) world.hurry = 2;   // 2: the long build budget of the first loading screen (src/city/world.js cfg.loadMs)
 (function waitForCity(t0 = performance.now(), calm = 0) {
   calm = !world || world.visiblePending() === 0 ? calm + 1 : 0;
-  if (calm < 2 && performance.now() - t0 < 25000) return requestAnimationFrame(() => waitForCity(t0, calm));
+  if (calm < 2 && performance.now() - t0 < 25000) {
+    // The first quiet frame has the near geometry. Draw it under cover
+    // instead of deferring all its buffer uploads to the first reveal.
+    if (calm === 1) loadDrawn = -Infinity;
+    uploadStreetMap?.();
+    if (params.get('warm') !== 'off') missions.warmRival?.();
+    return requestAnimationFrame(() => waitForCity(t0, calm));
+  }
   if (world) world.hurry = false;
+  if (params.get('warm') !== 'off') signage.warm(renderer);
   const el = document.getElementById('loading');
   loadingUp = false;
   titleT0 = performance.now();
@@ -1270,13 +1288,19 @@ canvas.addEventListener('webglcontextrestored', () => {
   })();
 });
 watchGlContext(canvas);   // a context that stays lost: say so and offer a reload (src/render/glcontext.js)
+const checkFrames = params.has('framecheck') ? frameCheck(params.get('framecheck') === 'trip') : null;
 renderer.setAnimationLoop(now => {
   if (rec) rec.begin(now);
-  const skip = perf.frame(now); // [perf pass] true: the 30 fps cap skips this refresh
-  if (!skip) frame(now);
+  const skip = perf.frame(now);
+  if (!skip) {
+    const began = checkFrames && performance.now();
+    frame(now);
+    if (checkFrames) checkFrames(!loadingUp && !game.garage && game.state === 'play' && !game.noRender, began, car);
+  }
   if (rec) rec.end(skip);
 });
 function frame(now) {
+  propsApi.beginFrame?.();
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); const away = now - last; last = now; // never negative (headless virtual time)
   if (game.garage) { // the Garage: draw its scene and nothing else, so the street is exactly as it was when we come back (the flyover clock is held too)
     if (titleT0 >= 0) titleT0 += Math.max(0, away);

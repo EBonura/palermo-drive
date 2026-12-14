@@ -2,8 +2,9 @@
 // Villa Giulia's gate, Teatro Garibaldi, the Ucciardone walls, the Fiera del Mediterraneo gate, Villa Igiea, two Liberty villini, the Stazione Marittima.
 // Each rebuilt model carries its photos and what is not verified above its builder; the photos were looked at only, nothing is stored.
 import * as THREE from 'three';
+import { streamed } from './parts.js';
 import {
-  PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, pyramid, gable,
+  PI, bx, begin, end, pauseModel, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, pyramid, gable,
   mul, tr, rotY, frame, pairsOf, obb, facing, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG,
   statue, palm, rail, balus, extrude,
 } from './lmc-kit.js';
@@ -21,7 +22,7 @@ const ang = (nx, nz) => Math.atan2(nx, nz);
 // Photos: Wikimedia Commons "Antico Stabilimento Balneare di Mondello" (the front from the boardwalk), "Stabilimento Balneare, Mondello" (from the beach), "Stabilimento balneare - panoramio";
 // Mapillary 2022 and 2018 from the boardwalk. Not verified: the sea side and the far ends, the exact heights, the carved heads and ironwork (plain).
 // ====================================================================================================
-function buildStabilimento() {
+function* buildStabilimento() {
   initShared();
   const pts = pairsOf(FP.mondelloStab.p), ob = obb(pts), fr = facing(ob, -1, 0.35);
   const deck = 1.9, M = frame(ob.cx, 0, ob.cz, fr.nx, fr.nz);   // +z towards the beach, x along the coast, y = 0 at the sea surface
@@ -61,6 +62,7 @@ function buildStabilimento() {
   for (const z of [-DEP / 2, DEP / 2]) bx('flat', M, -LEN / 2 - 0.15, LEN / 2 + 0.15, deck - 0.95, deck - 0.05, z - 0.2, z + 0.2, { c: '#d5c9a6', noao: true });
   for (const x of [-LEN / 2, LEN / 2]) bx('flat', M, x - 0.2, x + 0.2, deck - 0.95, deck - 0.05, -DEP / 2, DEP / 2, { c: '#d5c9a6', noao: true });
   for (let x = -LEN / 2 + 1.5; x <= LEN / 2; x += 6.05) for (const z of [-DEP / 2 + 0.8, DEP / 2 - 0.8]) cyl('flat', 0.48, 0.55, deck + 2.5, 7, { M: mul(M, tr(x, -3.4, z)), c: CONC, noao: true });
+  yield* pauseModel();
   // central pavilion
   const CW = 28, CD = 20, CH = 9.4, FZ = CD / 2 - 2;
   bx('mnYellow', M, -CW / 2, CW / 2, deck, deck + CH, -CD / 2 - 2, FZ);
@@ -70,6 +72,7 @@ function buildStabilimento() {
     bx('flat', M, sg * (CW / 2 - 1.2), sg * CW / 2, deck + CH + 0.3, deck + CH + 1.3, FZ - 0.5, FZ + 0.05, { c: YEL });
     bx('flat', M, sg * (CW / 2 - 0.45), sg * CW / 2, deck + CH + 0.3, deck + CH + 0.85, -CD / 2 - 2, FZ - 0.5, { c: YEL });
   }
+  yield* pauseModel();
   // the curved gable over the middle, edged in cream, its round window, the knobs and masts
   const gab = (k) => { const q = new THREE.Shape(); q.moveTo(-5.9 * k, 0); q.lineTo(-5.9 * k, 1.1 * k); q.quadraticCurveTo(-3.3 * k, 1.0 * k, -2.6 * k, 2.4 * k); q.quadraticCurveTo(0, 4.7 * k, 2.6 * k, 2.4 * k); q.quadraticCurveTo(3.3 * k, 1.0 * k, 5.9 * k, 1.1 * k); q.lineTo(5.9 * k, 0); q.closePath(); return q; };
   const Mg = mul(M, tr(0, deck + CH + 0.3, FZ - 0.5));
@@ -96,6 +99,7 @@ function buildStabilimento() {
   panel('mnFront', CW, CH, { M: mul(M, tr(0, deck, FZ + 0.25)), noao: true });   // the painted front
   for (const x of [-5.9, -2.35, 2.35, 5.9]) cyl('flat', 0.27, 0.31, 4.1, 8, { M: mul(M, tr(x, deck, FZ + 0.75)), c: CREAM });
   bx('flat', M, -6.4, 6.4, deck + 4.2, deck + 4.65, FZ, FZ + 1.15, { c: CREAM }); rail(mul(M, tr(0, deck + 4.65, FZ + 1.1)), 12.6, 0.95, { c: '#7a3a40' });
+  yield* pauseModel();
   // wings, as on the photos: from the pavilion a long gallery of cabin fronts (maroon and cream stripes, doors) under a balustrade,
   // ending on the south side in a small box; on the north side the gallery runs into the big plain two-storey block on piles.
   const gal = (x0, x1) => {
@@ -110,6 +114,7 @@ function buildStabilimento() {
   bx('flat', M, -LEN / 2 - 0.4, -CW / 2 - 16.6, deck + 9.0, deck + 9.55, -3.6, 9.4, { c: '#f0e2c4' });
   bx('flat', M, -LEN / 2 - 0.2, -CW / 2 - 16.8, deck + 9.55, deck + 10.0, -3.4, 9.2, { c: '#e9d8b8' });
   for (let x = -LEN / 2; x <= -CW / 2 - 17; x += 3.1) for (const z of [-3.3, 9.1]) sphere('flat', 0.3, { M: mul(M, tr(x, deck + 10.2, z)), c: CREAM, seg: 5 });
+  yield* pauseModel();
   // boardwalk to the beach gate
   const [gx, gz] = MG_PIER, sx = ob.cx + fr.nx * (CD / 2 + 1), sz = ob.cz + fr.nz * (CD / 2 + 1), dl = Math.hypot(gx - sx, gz - sz), gnx = (gx - sx) / dl, gnz = (gz - sz) / dl;
   const MG = frame(sx, 0, sz, gnx, gnz);
@@ -119,7 +124,7 @@ function buildStabilimento() {
     for (let z = 3; z < dl - 1; z += 5.5) { bx('flat', MG, sg * 2.36 - 0.2, sg * 2.36 + 0.2, deck, deck + 1.25, z - 0.2, z + 0.2, { c: YEL, noao: true }); cyl('flat', 0.17, 0.17, 0.07, 8, { M: mul(MG, mul(tr(sg * 2.13, deck + 0.95, z), new THREE.Matrix4().makeRotationZ(PI / 2))), c: '#d9704a', noao: true }); } }
   return end('Antico Stabilimento Balneare');
 }
-export const STABILIMENTO = { name: 'Antico Stabilimento Balneare di Mondello', x: -2990, z: -9604, radius: 100, skipIds: [FP.mondelloStab.id], build: buildStabilimento };
+export const STABILIMENTO = { name: 'Antico Stabilimento Balneare di Mondello', x: -2990, z: -9604, radius: 100, skipIds: [FP.mondelloStab.id], ...streamed(buildStabilimento) };
 
 // The Liberty entrance gate of the old beach establishment, on its own footprint (w370274804, the curved line of the gate): two tall square towers joined by a colonnade
 // that bows towards the sea. Pale yellow; each tower with a rusticated foot, a chequer band, ochre stripes round a white carved frieze, and a crown of four terracotta
@@ -151,7 +156,7 @@ function paintMgTower(g, w, h) {   // one face of a tower, 2.1 m x 11.2 m
   g.fillStyle = '#2c2a3a'; g.fillRect(w * 0.42, Y(10.7), w * 0.16, 0.42 * sy);
   streaks(g, w, h, 8, 812, 0.10, 80);
 }
-function buildMondelloGate() {
+function* buildMondelloGate() {
   initShared();
   const gy = Math.max(groundY(MG_C[0], MG_C[1]), 0.6), M = frame(MG_C[0], gy, MG_C[1], MG_N[0], MG_N[1]);
   begin(gy);
@@ -169,6 +174,7 @@ function buildMondelloGate() {
     bx('flat', Mt, -0.85, 0.85, 11.55, 12.15, -0.85, 0.85, { c: Y }); bx('flat', Mt, -0.6, 0.6, 12.15, 12.45, -0.6, 0.6, { c: PALE });
     finial(mul(Mt, tr(0, 12.45, 0)), 1.0);
   }
+  yield* pauseModel();
   // the pillars along the arc, each turned to the curve
   const at = (a, y = 0) => { const [x, z] = mgArc(a); return mul(M, mul(tr(x, y, z), rotY(a))); };
   MG_COLS.forEach((a, i) => {
@@ -190,6 +196,7 @@ function buildMondelloGate() {
   crest(-62 * PI / 180, -28 * PI / 180, 1.05);
   crest(-14 * PI / 180, 5 * PI / 180, 0.35); crest(20 * PI / 180, 37 * PI / 180, 0.35); crest(51 * PI / 180, 63 * PI / 180, 0.3);
   finial(at(-45 * PI / 180, 9.4), 0.4);
+  yield* pauseModel();
   // the ticket kiosk and the railings
   const Mk = at(28 * PI / 180);
   bx('flat', Mk, -1.05, 1.05, -0.7, 2.6, -0.55, 0.55, { c: Y }); bx('flat', Mk, -1.2, 1.2, 2.6, 2.9, -0.7, 0.7, { c: PALE });
@@ -204,10 +211,11 @@ const MG_WALLS = [
   ...mgSquare(-MG_HALF, 0, 1.2), ...mgSquare(MG_HALF, 0, 1.2), ...MG_COLS.flatMap((a) => mgSquare(...mgArc(a), 0.45)),
   ...[[12, 44], [44, 68]].map(([a, b]) => mgSeg(...mgArc(a * PI / 180), ...mgArc(b * PI / 180))),
 ];
-export const MONDELLO_GATE = { name: 'Mondello beach gate', x: -3037, z: -9580, radius: 40, skipIds: ['w370274804'], dropWalls: ['w370274804'], walls: MG_WALLS, build: buildMondelloGate };
+export const MONDELLO_GATE = { name: 'Mondello beach gate', x: -3037, z: -9580, radius: 40, skipIds: ['w370274804'], dropWalls: ['w370274804'], walls: MG_WALLS, ...streamed(buildMondelloGate) };
 
 // the beach itself: rows of umbrellas and sunbeds along the waterline, lifeguard stands
-function buildMondelloBeach() {
+function* buildMondelloBeach() {
+  ensureTrunk();
   initShared();
   const rn = RNG(821), wl = (z) => { for (let x = -3200; x < -2900; x += 2) if (groundY(x, z) < 0.3) return x; return -3000; };
   begin(0);
@@ -215,6 +223,7 @@ function buildMondelloBeach() {
   defMat('stilt', 0, 0, [1, 1], null, {});
   let n = 0;
   for (let z = -9790; z <= -9440; z += 5.5) {
+    yield* pauseModel();
     const xw = wl(z);
     for (let row = 0; row < 3; row++) {
       if (rn() < 0.22) continue;
@@ -227,6 +236,7 @@ function buildMondelloBeach() {
       n++;
     }
   }
+  yield* pauseModel();
   for (const z of [-9740, -9660, -9560]) {
     const x = wl(z) - 16, y = groundY(x, z);
     for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cyl('trunk', 0.1, 0.12, 2.6, 4, { p: [x + dx, y, z + dz], noao: true });
@@ -236,7 +246,7 @@ function buildMondelloBeach() {
   ensureTrunk();
   return end('Mondello beach');
 }
-export const MONDELLO_BEACH = { name: 'Mondello beach front', x: -3060, z: -9640, radius: 180, skipIds: [], build: () => { ensureTrunk(); return buildMondelloBeach(); } };
+export const MONDELLO_BEACH = { name: 'Mondello beach front', x: -3060, z: -9640, radius: 180, skipIds: [], ...streamed(buildMondelloBeach) };
 
 // ====================================================================================================
 // Orto Botanico: the Gymnasium (Doric portico, sphinxes, low red dome) and Villa Giulia's entrance gate

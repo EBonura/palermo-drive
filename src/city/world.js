@@ -19,11 +19,15 @@ import { roughShore } from './rough-shore.js';
 import { addCarParks } from './roof-fix-aerial.js';
 import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cypress rows of the big cemeteries (planted through the tile's tree list below)
 import * as THREE from 'three';
-import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld } from '../core/core.js';
+import { applyBounds, tileBounds } from '../render/tile-bounds.js';
+import { compactIds } from '../render/compact.js';
+import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weldSteps, compactCut, rememberTileMask } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
+import { surfaceSupport } from '../workers/probe.js';
+import { surfaceBits, paintLookups } from './surface-task.js';
 import * as workPool from '../workers/work-pool.js';
-import { beginFade, endFade, fadeStep } from '../render/lodfade.js';
+import { beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
 import { PALETTE } from './terrain-task.js';
 import { slice, sliceOver } from '../core/slice.js';
 import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from '../buildings/buildings.js';
@@ -33,13 +37,14 @@ import { ROOFS as ROOF_ON } from '../buildings/roofs.js';   // [rooftops] far ti
 import { carriageway } from '../props/tree-road.js';   // the one trunk-off-the-road rule of every tree
 import { buildFarTrees } from '../props/treefar.js';   // the far level of the trees, made with a tile's low detail
 import { createFarCity } from './context.js';
+import { groundBlocks, indexGround } from './coarse-ground.js';
 import { createHills } from './hills.js';   // finer far mesh for the hill tiles (assets/world/hills.bin)
-import { GARDEN_REGION as GR } from './gardens.js';
+import { GARDEN_REGION as GR, gardenTile } from './gardens.js';
 import { fastIndex } from '../roads/expressway.js';   // where the fast roads are: the pavements along them are shoulders
 import { initFences, buildFences, dropFences } from '../walls/fences.js';   // walls and fences
 import { setWallBake } from '../walls/wall-place.js';   // the walls' places baked per tile, loaded with the manifest
 import { initTrams, buildTram, drawTrams } from '../roads/trams.js';   // tram tracks, poles, platforms and the trams
-import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut, inOpenCut, propBlocked } from '../roads/bridges.js'; // bridges, viaducts, tunnels
+import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, prepareTileStructures, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut, inOpenCut, propBlocked } from '../roads/bridges.js'; // bridges, viaducts, tunnels
 import { pitchGround, pitchDepth, pitchCentre } from '../stadium/stadium-ground.js';
 const STADIUM_APRON = 175;   // metres from the centre of the pitch: the bowl and the asphalt apron round it (src/props/props.js keeps the lot scrub and weeds off the same circle)
 import { dumpGround, dumpSurf } from '../events/discarica-ground.js';   // the pit and the pad of the landfill mission (src/events/discarica.js)
@@ -330,6 +335,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   walls2d.ext = wallGrid; streets.ext = nameGrid;
   initStructs({ wallGrid, ground: (x, z) => tileGround(x, z), exact: (x, z) => { const t = tiles.get(nk(Math.floor(x / T), Math.floor(z / T))); return t && !t.dead && t.nearS ? tileGround(x, z) : undefined; }, hasTile: (x, z) => !M || !!M.tiles[Math.floor(x / T) + '_' + Math.floor(z / T)] }); initQuays({ wallGrid }); setStructRoot(root); initFences({ wall: wallGrid, scene: root });
   let M = null, farM = () => 0, world = null, landPoly = null, farCity = null, farTask = null, wantedOnce = false, visPending = 1, farMissing = 0;
+  // Before Three uploads attributes and before the lean pass picks tile
+  // runs. Mirrors and the main view can have different eye positions.
+  const beforeView = scene.onBeforeRender;
+  scene.onBeforeRender = function (renderer, sc, cam, ...rest) {
+    beforeView.call(this, renderer, sc, cam, ...rest);
+    farCity?.prepare(cam, !world?.wholeFarCity);
+  };
   let tasks = [], pending = [], inflight = 0;
   // City landmarks (src/landmarks/landmarks-city.js, written by the landmarks work): CITY_LANDMARKS = [{ name, x, z, radius, skipIds, build(ctx) -> Object3D }].
   // Instantiated with the full-detail tile that contains (x, z), their skipIds left out of that tile's generic buildings, disposed with the tile.
@@ -347,8 +359,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const stat = { frames: 0, work: 0, workMax: 0, workSum: 0, hitches: 0, fetched: 0, bytes: 0, built: 0, errors: 0, parseMax: 0 };
 
   // ---------- manifest and far terrain ----------
-  const far = { chunks: new Map(), hidden: new Set(), holeVer: 0 };
-  let hills = null, hillsVer = -1;
+  const far = { chunks: new Map(), hidden: new Set(), dirty: new Set() };
+  let hills = null;
   const url = p => new URL(CFG.base + p, document.baseURI).href;
 
   // the walls' places baked per tile (src/walls/wall-place.js, tools/bake/walls.mjs) come in with the manifest, so no tile places its walls before they are here
@@ -364,7 +376,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
       landPoly = { pts, x0, z0, x1, z1, islands: (M.islands || []).map(pairs) }; }
     buildFar();
-    hills = createHills({ root, url: new URL('assets/world/hills.bin', document.baseURI).href, mat: getLowMats().far, farM, colour: hillColour, free: m => freeAfterUpload(m, true) }); hills.load();
+    hills = createHills({ root, url: new URL('assets/world/hills.bin', document.baseURI).href, mat: getLowMats().far, farM, colour: hillColour, coverageChanged: markFar, free: m => freeAfterUpload(m, true) }); hills.load();
     farCity = createFarCity({ root, F: M.far, T, nk, url: new URL('assets/world/far.bin', document.baseURI).href, mat: getLowMats().roof, free: m => freeAfterUpload(m, true) });
     farCity.load().then(() => { wantedTimer = 99; }); // the budget needs the far triangle counts
     // warm the facade atlas in slices while the first tiles download
@@ -436,34 +448,29 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const mesh = new THREE.Mesh(geo, mat); mesh.name = 'far_' + a + '_' + b; mesh.receiveShadow = true;
       freeAfterUpload(mesh, true);
       root.add(mesh);
-      far.chunks.set(a * 1000 + b, { mesh, idx, ci0, cj0, vx, vz, dirty: true });
+      const chunk = { mesh, idx, ci0, cj0, vx, blocks: groundBlocks(pos, vx, vz) };
+      far.chunks.set(a * 1000 + b, chunk);
+      far.dirty.add(chunk);
     }
     farUpdate();
   }
+  // Each coarse chunk covers 8 x 8 tiles and contains four complete
+  // hill chunks. Coalesce tile and hill changes before uploading the index.
+  function markFar(i, j) {
+    const c = far.chunks.get(Math.floor(i / 8) * 1000 + Math.floor(j / 8));
+    if (c) far.dirty.add(c);
+  }
   function farUpdate() {
-    if (!M) return;
-    const F = M.far, s = F.s;
-    for (const c of far.chunks.values()) {
-      if (!c.dirty) continue;
-      c.dirty = false;
-      let n = 0; const idx = c.idx;
-      for (let j = 0; j < c.vz - 1; j++) for (let i = 0; i < c.vx - 1; i++) {
-        const x = F.x0 + (c.ci0 + i) * s, z = F.z0 + (c.cj0 + j) * s;
-        const tk = nk(Math.floor(x / T), Math.floor(z / T));
-        if (far.hidden.has(tk) || (hills && hills.fine.has(tk))) continue;
-        const k = j * c.vx + i;
-        idx[n++] = k; idx[n++] = k + c.vx; idx[n++] = k + 1; idx[n++] = k + 1; idx[n++] = k + c.vx; idx[n++] = k + c.vx + 1;
-      }
-      c.mesh.geometry.setDrawRange(0, n);
-      c.mesh.geometry.index.needsUpdate = true;
-      c.mesh.visible = n > 0;
-    }
+    if (!M || !far.dirty.size) return;
+    for (const c of far.dirty) indexGround(c, M.far, far.hidden, hills?.fine, nk);
+    far.dirty.clear();
   }
   function farHole(t, on) {
     const k = nk(t.i, t.j);
     if (on === far.hidden.has(k)) return;
-    on ? far.hidden.add(k) : far.hidden.delete(k); far.holeVer++;
-    const c = far.chunks.get(Math.floor(t.i / 8) * 1000 + Math.floor(t.j / 8)); if (c) c.dirty = true;
+    on ? far.hidden.add(k) : far.hidden.delete(k);
+    hills?.tileChanged(t.i, t.j);
+    markFar(t.i, t.j);
   }
 
   // ---------- tiles ----------
@@ -492,7 +499,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   // The JavaScript copy of the geometry. Tile terrain, streets and buildings never change once built, and collisions, masks and the minimap read the tile data, not the meshes (the fences edit theirs, the camera reads the landmarks and bridges,
   // the instanced parts move: those keep their arrays). So a mesh's arrays go once it is on the GPU and the lean renderer has its boxes. Three.js would upload them again after a lost GL context: the tile is rebuilt then (contextRestored below).
-  const FREE_PARTS = new Set(['terrain', 'streets', 'streetsHi', 'paint', 'tracks', 'bldLow']);
+  const FREE_PARTS = new Set(['streets', 'streetsHi', 'paint', 'tracks', 'bldLow']);
   const onGPU = [];   // meshes whose arrays are all uploaded
   function freeAfterUpload(o, keepIndex) {   // keepIndex: the far meshes rewrite their index as tiles come and go
     if (Q.has('keepgeo')) return;   // ?keepgeo: tests that read the built geometry (tools/perf/tilehash.mjs)
@@ -513,8 +520,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       onGPU[i] = onGPU[onGPU.length - 1]; onGPU.pop();
       const g = m.geometry;
       if (lean) continue;
-      if (!g.boundingBox) g.computeBoundingBox();
-      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (!g.boundingBox || !g.boundingSphere) tileBounds(g);
       for (const k in g.attributes) if (!g.attributes[k].userData?.keep) g.attributes[k].array = null;   // (keep: the far boxes' fade values, written again when a tile fades)
       if (g.index && !u.keepIndex && !u.leanSorting) g.index.array = null;   // (leanSorting: its sorted index is still to be uploaded, src/render/engine-lean.js frees it then)
       u.freed = true;
@@ -524,13 +530,28 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // in the first frame that draws the tile, all at once (Box3.setFromBufferAttribute was a fifth of the worst frames while driving).
   function* place(t, name, obj, tris) {
     if (obj) { const ms = []; obj.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.boundingSphere && o.geometry.attributes.position?.array) ms.push(o.geometry); });
-      for (const g of ms) { g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); if (sliceOver()) yield; } }   // (the box too: the street-canyon culling asks for it, and made them in the middle of a draw, 25 to 34 ms of one on the throttled phone test, src/render/engine-lean.js)
+      for (const g of ms) { tileBounds(g); if (sliceOver()) yield; } }   // (the box too: the street-canyon culling asks for it, and made them in the middle of a draw, 25 to 34 ms of one on the throttled phone test, src/render/engine-lean.js)
     let sliced = false;
     if (obj) {   // the matrices frozen and the programs linked a slice at a time too (a part of a tile has thousands of nodes; both were one step of 10 to 20 ms of the throttled frame)
       const nodes = []; obj.traverse(o => { nodes.push(o); });
       for (let i = 0; i < nodes.length; i++) { const o = nodes[i]; o.updateMatrix(); o.matrixAutoUpdate = false; if ((i & 15) === 15 && sliceOver()) yield; }
+      if (name === 'bldFull' && !world.hurry) {
+        for (const node of nodes) {
+          const map = node.material?.map;
+          if (!map?.isCanvasTexture) continue;
+          flushCanvas(map);
+          if (sliceOver()) yield;
+        }
+      }
       if (hooks.prep && hooks.prepOne) { for (let i = 0; i < nodes.length; i++) { hooks.prepOne(nodes[i]); if (sliceOver()) yield; } sliced = true; }
     }
+    if (obj && name === 'terrain') {
+      freeAfterUpload(obj);   // count uploads before staging any attributes
+      if (t.parts.terrain && !tele && !world.hurry && hooks.occ?.stageTerrain && !Q.has('coldTerrain'))
+        yield* hooks.occ.stageTerrain(t, obj);
+    }
+    if (obj && name === 'fences' && !tele && !world.hurry && hooks.occ?.stageFence)
+      yield* hooks.occ.stageFence(t, obj);
     setPart(t, name, obj, tris, sliced);
   }
   function setPart(t, name, obj, tris, done) {
@@ -671,7 +692,6 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const g = TERRCHECK ? memoised(g0) : g0;   // ?terrcheck: one answer for one place
     let pvf = null, rdf = null;   // the paving and road fields: made by the pool's task with the vertices, else here (below)
     const nb = n * n, total = nb + 4 * n;   // the grid, then the skirt (below): one set of arrays, sized for both
-    const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3), uv = new Float32Array(total * 2), pav = new Float32Array(total), yar = new Float32Array(total), rda = new Float32Array(total);
     const tint = t.tint, urban = t.urban, UVS = 1 / GROUND_TEX.terrain.metres;
     const gtT = tintFn(t, 't');   // the orthophoto's ground colours, relative
     // Low detail cells cannot follow a road bench: on a steep hillside a coarse cell would cover the road for hundreds of metres (the
@@ -692,12 +712,19 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const fld = yield* fieldsPayload(t, nbData);
       let res = null;
       const latSent = TERRCHECK ? lat.slice() : lat;
-      yield workPool.run('terrain', { n, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
-      if (res) { pos.set(res.pos); nor.set(res.nor); col.set(res.col); uv.set(res.uv); pav.set(res.pav); yar.set(res.yar); rda.set(res.rda); }
+      yield workPool.run('terrain', { n, clip, parts: !TERRCHECK && hooks.occ?.terrainParts, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
       if (res) { pvf = t.pvf = res.pvf; rdf = res.rdf; }
     }
+    // Transfer ownership straight to the geometry. Only the fallback and
+    // the independent bit-for-bit check allocate another set of arrays.
+    const grid = TERRCHECK ? null : pooledRes;
+    const { pos, nor, col, uv, pav, yar, rda } = grid || {
+      pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), col: new Float32Array(total * 3),
+      uv: new Float32Array(total * 2), pav: new Float32Array(total), yar: new Float32Array(total), rda: new Float32Array(total)
+    };
+    if (grid?.idx) return terrainObject(t, [pos, nor, col, uv, pav, yar, rda], grid.idx, clip, grid);
     if (!pooled || TERRCHECK) {
       const ds = held || (TERRCHECK && pooledRes ? nbData : undefined), pv = yield* paveFieldIter(t, ds), rd = yield* roadFieldIter(t, ds);
       if (TERRCHECK && pooledRes) {   // ?terrcheck: the pool's fields against these
@@ -779,16 +806,26 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (let i = 0, q = 0; i < n; i++) { sk[q++] = at(i, 0); sk[q++] = at(i, n - 1); sk[q++] = at(0, i); sk[q++] = at(n - 1, i); }
     for (let q = 0; q < sk.length; q++) { const v = sk[q], a = v * 3, b = (nb + q) * 3; pos[b] = pos[a]; pos[b + 1] = pos[a + 1] - SKIRT; pos[b + 2] = pos[a + 2]; nor[b] = nor[a]; nor[b + 1] = nor[a + 1]; nor[b + 2] = nor[a + 2]; col[b] = col[a]; col[b + 1] = col[a + 1]; col[b + 2] = col[a + 2]; uv[(nb + q) * 2] = uv[v * 2]; uv[(nb + q) * 2 + 1] = uv[v * 2 + 1]; pav[nb + q] = pav[v]; yar[nb + q] = yar[v]; rda[nb + q] = rda[v]; }
     const nIdx = (n - 1) * (n - 1) * 6 + (n - 1) * 24, idx = total < 65536 ? new Uint16Array(nIdx) : new Uint32Array(nIdx); let ii = 0;
-    const xv = [], xi = [];   // cut cells: their pieces outside the cutting, as new vertices (interpolated in the triangle, so the surface is unchanged) after the skirt's
+    // Cut vertices are consumed in order after clipping. Keep their
+    // interpolation data in 512-vertex blocks instead of thousands of
+    // short arrays. Preserve double precision until writing the mesh.
+    const xv = [], xi = [];
+    let vertexCount = 0;
     const piece = (A, B, Cc, P, under) => {
       let mx = 0, mz = 0; if (under) { for (let q = 0; q < P.length; q += 2) { mx += P[q]; mz += P[q + 1]; } mx /= P.length / 2; mz /= P.length / 2; }
       const ax = pos[A * 3], az = pos[A * 3 + 2], bx = pos[B * 3], bz = pos[B * 3 + 2], cx = pos[Cc * 3], cz = pos[Cc * 3 + 2], det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
-      const ids = [];
+      const first = total + vertexCount;
       for (let q = 0; q < P.length; q += 2) {
         const x = P[q], z = P[q + 1], wa = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det, wb = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det, wc = 1 - wa - wb;
-        ids.push(total + xv.length); xv.push(under ? [A, B, Cc, wa, wb, wc, x, z, mx, mz] : [A, B, Cc, wa, wb, wc]);
+        if ((vertexCount & 511) === 0) xv.push(new Float64Array(512 * 10));
+        const block = xv[vertexCount >> 9], o = (vertexCount & 511) * 10;
+        block[o] = A; block[o+1] = B; block[o+2] = Cc;
+        block[o+3] = wa; block[o+4] = wb; block[o+5] = wc;
+        block[o+6] = under ? x : NaN;
+        if (under) { block[o+7] = z; block[o+8] = mx; block[o+9] = mz; }
+        vertexCount++;
       }
-      for (let q = 1; q + 1 < ids.length; q++) xi.push(ids[0], ids[q], ids[q + 1]);
+      for (let i = first + 1; i + 1 < total + vertexCount; i++) xi.push(first, i, i + 1);
     };
     const tri = (A, B, Cc) => {
       const pc = clip ? cutPieces(pos[A * 3], pos[A * 3 + 2], pos[B * 3], pos[B * 3 + 2], pos[Cc * 3], pos[Cc * 3 + 2]) : null;
@@ -815,27 +852,76 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
     }
     let A = [pos, nor, col, uv, pav, yar, rda], I = idx;
-    if (xv.length || ii < nIdx) {   // the cut: append the pieces' vertices (every attribute interpolated) and indices
-      const nv = total + xv.length, sz = [3, 3, 3, 2, 1, 1, 1];
-      A = A.map((a, q) => { const b = new Float32Array(nv * sz[q]); b.set(a); const d = sz[q];
-        for (let v = 0; v < xv.length; v++) { const [a0, a1, a2, w0, w1, w2] = xv[v], o = (total + v) * d; for (let c = 0; c < d; c++) b[o + c] = a[a0 * d + c] * w0 + a[a1 * d + c] * w1 + a[a2 * d + c] * w2; }
-        if (q === 0) for (let v = 0; v < xv.length; v++) if (xv[v].length > 6) { const o = (total + v) * 3; const [, , , , , , x, z, mx, mz] = xv[v], L = Math.hypot(mx - x, mz - z) || 1; let y = b[o + 1];   // (at the wall itself the carve is still the street above: the lowest of a few steps towards the middle of the piece)
-          for (const t of [0.08, 0.6, 1.5, L]) { const u = Math.min(t, L) / L; y = Math.min(y, carve(x + (mx - x) * u, z + (mz - z) * u, b[o + 1])); }
-          b[o + 1] = y - 0.15; }
-        return b; });
-      I = nv < 65536 ? new Uint16Array(ii + xi.length) : new Uint32Array(ii + xi.length); I.set(idx.subarray(0, ii)); I.set(xi, ii); ii += xi.length;
+    if (vertexCount || ii < nIdx) {   // the cut: append the pieces' vertices (every attribute interpolated) and indices
+      const nv = total + vertexCount, sz = [3, 3, 3, 2, 1, 1, 1];
+      // A single tunnel can add over 11,000 vertices. Interpolate the
+      // seven attributes together and allow the streamer to pause mid-cut.
+      const base = A;
+      A = base.map((a, q) => { const b = new Float32Array(nv * sz[q]); b.set(a); return b; });
+      for (let v = 0; v < vertexCount; v++) {
+        if ((v & 63) === 0 && sliceOver()) yield;
+        const p = xv[v >> 9], offset = (v & 511) * 10;
+        const a0 = p[offset], a1 = p[offset+1], a2 = p[offset+2], w0 = p[offset+3], w1 = p[offset+4], w2 = p[offset+5];
+        for (let q = 0; q < base.length; q++) {
+          const a = base[q], b = A[q], d = sz[q], o = (total + v) * d;
+          for (let c = 0; c < d; c++) b[o + c] = a[a0 * d + c] * w0 + a[a1 * d + c] * w1 + a[a2 * d + c] * w2;
+        }
+        if (!Number.isNaN(p[offset+6])) {
+          // At the wall itself the carve is still the street above. Take
+          // the lowest of four steps towards the middle of the piece.
+          const x = p[offset+6], z = p[offset+7], dx = p[offset+8] - x, dz = p[offset+9] - z, L = Math.hypot(dx, dz) || 1;
+          const o = (total + v) * 3 + 1, top = A[0][o];
+          let y = top;
+          for (let k = 0; k < 4; k++) {
+            const u = Math.min(k === 0 ? 0.08 : k === 1 ? 0.6 : k === 2 ? 1.5 : L, L) / L;
+            y = Math.min(y, carve(x + dx * u, z + dz * u, top));
+          }
+          A[0][o] = y - 0.15;
+        }
+      }
+      if (sliceOver()) yield;
+      const vertices = yield* compactCut(A, sz, total, xi);
+      I = vertices < 65536 ? new Uint16Array(ii + xi.length) : new Uint32Array(ii + xi.length); I.set(idx.subarray(0, ii)); I.set(xi, ii); ii += xi.length;
     }
+    if (TERRCHECK && pooledRes && !clip) {
+      const ref = pooledRes;
+      const attrs = [ref.pos, ref.nor, ref.col, ref.uv, ref.pav, ref.yar, ref.rda];
+      const chk = window.__terrCheck.pool;
+      chk.grids = (chk.grids || 0) + 1;
+      const test = new THREE.BufferGeometry();
+      test.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      test.computeBoundingBox(); test.computeBoundingSphere();
+      const check = new THREE.BufferGeometry();
+      applyBounds(check, ref.bounds);
+      if (!test.boundingBox.equals(check.boundingBox) || !test.boundingSphere.equals(check.boundingSphere)) {
+        chk.bad.push(t.id + ' stride ' + stride + ': worker bounds differ from Three');
+      }
+      if (!ref.idx || I.length !== ref.idx.length || I.some((x, i) => x !== ref.idx[i]) ||
+          A.some((x, i) => x.length !== attrs[i].length || !u32eq(x, attrs[i]))) {
+        chk.bad.push(t.id + ' stride ' + stride + ': completed grid or skirt differs');
+      }
+    }
+    return terrainObject(t, A, I, clip);
+  }
+
+  function terrainObject(t, A, I, clip, grid) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(A[0], 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(A[1], 3));
     geo.setAttribute('color', new THREE.BufferAttribute(A[2], 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(A[3], 2));
-    geo.setAttribute('aPave', new THREE.BufferAttribute(A[4], 1));
-    geo.setAttribute('aYard', new THREE.BufferAttribute(A[5], 1));
-    geo.setAttribute('aRoad', new THREE.BufferAttribute(A[6], 1));
+    geo.setAttribute('aPave', new THREE.BufferAttribute(compactIds(A[4]), 1));
+    geo.setAttribute('aYard', new THREE.BufferAttribute(compactIds(A[5]), 1));
+    geo.setAttribute('aRoad', new THREE.BufferAttribute(compactIds(A[6]), 1));
     geo.setIndex(new THREE.BufferAttribute(I, 1));
+    if (grid?.bounds) applyBounds(geo, grid.bounds);
     const m = new THREE.Mesh(geo, getLowMats().terrain); m.receiveShadow = true; m.name = 'terrain_' + t.id;
-    m.userData.tris = ii / 3; m.userData.cut = clip;
+    m.userData.tris = I.length / 3; m.userData.cut = clip;
+    if (grid?.boxes) {
+      const { start, count, boxes } = grid;
+      m.userData.leanSub = boxes;
+      m.userData.leanRuns = { start, count, frame: -1, n: 0, firsts: new Int32Array(start.length), counts: new Int32Array(start.length) };
+    }
     return m;
   }
 
@@ -951,13 +1037,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     yield;
     if (rv) {
-      const geo = new THREE.BufferGeometry(), nor = new Float32Array(rv * 3), idx = rv < 65536 ? new Uint16Array(rv) : new Uint32Array(rv);
-      for (let i = 0; i < rv; i++) { nor[i * 3 + 1] = 1; idx[i] = i; }
+      const geo = new THREE.BufferGeometry(), nor = new Float32Array(rv * 3);
+      for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
       geo.setAttribute('position', new THREE.BufferAttribute(rp.slice(0, rv * 3), 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(rc.slice(0, rv * 3), 3));
-      geo.setIndex(new THREE.BufferAttribute(idx, 1));
-      weld(geo);   // the roofs: walls share nothing
+      // Roof triangles are already in draw order. Only tiny geometries
+      // bypass welding and need an explicit identity index.
+      if (rv < 12) geo.setIndex(Array.from({ length: rv }, (_, i) => i));
+      else yield* weldSteps(geo);
       mk(geo, getLowMats().roof, 'low_roofs');
     }
     g.userData.tris = (nwi + rv) / 3;
@@ -1023,39 +1111,20 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // ---------- surface masks: raised ground (sidewalks, grass: the car bumps up onto them) and hard ground (asphalt, paving, raised) ----------
   // 0.5 m cells, bit-packed, drawn band by band into one canvas: raised+green in the red channel, asphalt+paving+raised in green.
   // Anything not hard (park ground, dirt, hillside) is off-road for drivePlayer().
-  const RK = 2, RW = T * RK, BAND = 50;
-  let rcv = null, rg = null;
+  const RK = 2, RW = T * RK;
   function* buildRaised(t) {
-    const st = t.data.streets, ext = poly => { let lo = 1e9, hi = -1e9; const r0 = poly[0]; for (let i = 1; i < r0.length; i += 2) { lo = Math.min(lo, r0[i]); hi = Math.max(hi, r0[i]); } return [lo, hi]; };
-    const x0 = t.i * T, z0 = t.j * T, info = [];
-    for (const [layers, col] of [[['raised', 'median', 'green'], '#f00'], [['asphalt', 'paving', 'raised', 'median', 'verge'], '#0f0'], [['sand'], '#00f']])
-      for (const l of layers) for (const poly of st[l] || []) { const [lo, hi] = ext(poly); info.push({ poly, col, lo: (lo - z0) * RK, hi: (hi - z0) * RK }); }
-    if (!info.length) { t.raised = null; t.hard = null; t.sandb = null; buildGravel(t); return; }
-    if (!rcv) { rcv = document.createElement('canvas'); rcv.width = RW; rcv.height = BAND; rg = rcv.getContext('2d', { willReadFrequently: true }); }
-    const bitsR = new Uint8Array(RW * RW / 8), bitsH = new Uint8Array(RW * RW / 8);
-    let bitsS = null;   // e6: beach sand, the third channel (null while the tile has none)
-    if ((st.sand || []).length) bitsS = new Uint8Array(RW * RW / 8);
-    for (let band = 0; band < RW / BAND; band++) {
-      const y0 = band * BAND;
-      rg.setTransform(1, 0, 0, 1, 0, 0); rg.globalCompositeOperation = 'source-over'; rg.fillStyle = '#000'; rg.fillRect(0, 0, RW, BAND);
-      rg.globalCompositeOperation = 'lighter';
-      for (const { poly, col, lo, hi } of info) {
-        if (hi < y0 || lo > y0 + BAND) continue;
-        rg.fillStyle = col; rg.beginPath();
-        for (const ring of poly) for (let i = 0; i < ring.length; i += 2) rg[i ? 'lineTo' : 'moveTo']((ring[i] - x0) * RK, (ring[i + 1] - z0) * RK - y0);
-        rg.fill('evenodd');
-      }
-      const img = rg.getImageData(0, 0, RW, BAND).data, px = new Uint32Array(img.buffer, img.byteOffset, RW * BAND), base = band * BAND * RW;
-      for (let q = 0, n = RW * BAND; q < n; q++) {
-        if (px[q] === 0xff000000) continue; // opaque black: neither mask (little-endian RGBA)
-        const b = base + q, o = q * 4;
-        if (img[o] > 127) bitsR[b >> 3] |= 1 << (b & 7);
-        if (img[o + 1] > 127) bitsH[b >> 3] |= 1 << (b & 7);
-        if (bitsS && img[o + 2] > 127) bitsS[b >> 3] |= 1 << (b & 7);
-      }
-      yield;
+    const { asphalt, paving, raised, green, median, verge, sand } = t.data.streets;
+    const job = { st: { asphalt, paving, raised, green, median, verge, sand }, x0: t.i * T, z0: t.j * T, RK, RW };
+    let result;
+    if (workPool.usesWorkers() && !Q.has('localmasks')) {
+      yield surfaceSupport().then(support => {
+        if (support) return workPool.run('surfaces', { ...job, paint: support.paint });
+      }).then(value => { result = value; }, () => {});
     }
-    t.raised = bitsR; t.hard = bitsH; t.sandb = bitsS;
+    if (!result) result = yield* surfaceBits(job);
+    t.raised = result.raised; t.hard = result.hard; t.sandb = result.sandb;
+    t.paintMasks = result.paint ? paintLookups(job, result.paint) : null;
+    if (asphalt && t.paintMasks) rememberTileMask(asphalt, job.x0, job.z0, T, t.paintMasks.asphalt);
     buildGravel(t);
   }
   let lastR = null;
@@ -1537,7 +1606,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'terrain'; yield* place(t, 'terrain', yield* terrainMesh(t, 2));
     yield;
     const g = new THREE.Group(); t.stage = 'streetsLow';
-    yield* streetsIter(t.data.streets, g, { layers: ['asphalt', 'paving', 'sand', 'water'], curbs: false, offset: true, drape: 18, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'asphalt' ? asphaltTint(tintFn(t, 'a')) : l === 'paving' ? tintFn(t, 'a') : null });
+    yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['asphalt', 'paving', 'sand', 'water'], curbs: false, offset: true, drape: 18, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'asphalt' ? asphaltTint(tintFn(t, 'a')) : l === 'paving' ? tintFn(t, 'a') : null });
     t.pvf = null;
     if (t.want === 0) { disposeObj(g); return; }
     yield* place(t, 'streets', g);
@@ -1557,11 +1626,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (t.want < 2) return;
     t.stage = 'masksRound'; yield* neighbourMasks(t);
     if (t.want < 2) return;
-    t.stage = 'terrainFull'; yield* place(t, 'terrain', yield* terrainMesh(t, 1));
+    t.stage = 'terrainFull'; const terrain = yield* terrainMesh(t, 1);
+    t.stage = 'structures'; yield* prepareTileStructures(t.k);
+    t.stage = 'terrainPlace'; yield* place(t, 'terrain', terrain);
+    t.stage = 'structureReveal';
     onTileFull(t.k);   // (the tunnels' walls and portals at once: this terrain is cut away under them)
     yield;
     const g = new THREE.Group(); t.stage = 'streetsHi';
-    yield* streetsIter(t.data.streets, g, { layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : l === 'raised' ? tintFn(t, 'a') : null });
+    yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : l === 'raised' ? tintFn(t, 'a') : null });
     t.pvf = null;
     if (t.want < 2) { disposeObj(g); return; }
     yield* place(t, 'streetsHi', g);
@@ -1589,6 +1661,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'bldFull:canopy';
     if (typeof location !== 'undefined' && location.search.includes('canopies')) try { const cg = buildCanopies(t.data.canopies, t.data.roads); if (cg) bg.add(cg); } catch (e) { console.error('[world] canopies', e); }
     t.stage = 'bldFull:free'; freeAfterUpload(bg);   // (the landmark models added next keep their arrays: src/player/camera-clear.js reads them)
+    // While the landmarks are still being built, let the renderer upload
+    // one ordinary facade at a time. These meshes already use world coords.
+    if (lms.length && hooks.occ?.stageFacade && !Q.has('coldFacades')) {
+      for (const m of bg.children) {
+        if (!m.isMesh || m.isInstancedMesh || !m.geometry.attributes.aLayer) continue;
+        tileBounds(m.geometry);
+        hooks.occ.stageFacade(t, m);
+        if (sliceOver()) yield;
+      }
+    }
     t.stage = 'bldFull:lm'; for (const l of lms) { // landmark models standing in for those generic buildings
       // a model reads the ground under its whole footprint: wait (8 s at most) for the tiles round it that are on their way, so it stands on the streamed ground and not on the far grid
       for (let t0 = performance.now(); t.want >= 2 && performance.now() - t0 < 8000 && lmNeighboursPending(l);) yield new Promise(r => setTimeout(r, 200));
@@ -1662,7 +1744,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
   }
   function settleDetail(d) {   // its chunks are put back on their own material and made solid (or gone), to go in the fade of the full buildings they hang under
-    d.traverse(m => { const u = m.userData; if (!m.isMesh || u.fs === undefined) return; m.material = u.fbase; u.fs = m.visible ? 1 : 0; u.fa = 0.001; });
+    d.traverse(m => { if (m.isMesh) settleFade(m); });
   }
 
   // the one trunk-off-the-road rule for a tile (src/props/tree-road.js), the neighbours' asphalt counted; rows of nine numbers (species, x, y, z, ...) of t.woodTrees lose the trees that stand within 2 m of the drawn carriageway
@@ -1690,7 +1772,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   //   down  the low ones dither in under the full ones, which dither out and are disposed (`kill`, detached from the tile's parts)
   //   far   the low ones dither in while the far boxes of the tile dither out (`far`: farCity.fadeTile), then the boxes are hidden as before
   const NOFADE = Q.has('nofade');
-  const fades = [], FADE_S = 0.4, lmLod = createLmLod({ fadeStep, fadeS: FADE_S, nofade: Q.has('nofade') });
+  const fades = [], FADE_S = 0.4, lmLod = createLmLod({ fadeStep, settleFade, fadeS: FADE_S, nofade: Q.has('nofade') });
   function endTileFade(f, done) {
     endFade(f.hf); endFade(f.hl); if (f.t.fade === f) f.t.fade = null;
     const i = fades.indexOf(f); if (i >= 0) fades.splice(i, 1);
@@ -1754,28 +1836,32 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const a = { value: 0.001 }; startFade(t, { a, kill: o, hf: beginFade(low, 1, a), hl: beginFade(o, 2, a) });
   }
   function* downgrade(t) {
+    t.stage = 'downgrade';
     if (t.fade) endTileFade(t.fade, false);
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
     const keepFull = detachFull(t); setPart(t, 'quays', null); disposeQuayMeshes(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); t.woodTrees = null;
-    unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false; t.treesReal = false;   // (the props of the tile go with the drop event: its blobs come back)
+    unregisterPhysics(t); t.paintMasks = null; t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false; t.treesReal = false;   // (the props of the tile go with the drop event: its blobs come back)
     if (t.lod === 2 || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
       if (yield* ensureData(t)) {
-        if (!t.parts.bldLow) yield* place(t, 'bldLow', yield* lowBuildings(t));
+        if (!t.parts.bldLow) { t.stage = 'downgrade:buildings'; yield* place(t, 'bldLow', yield* lowBuildings(t)); }
+        t.stage = 'downgrade:terrain';
         yield* place(t, 'terrain', yield* terrainMesh(t, 2));
         t.pvf = null;
       }
     }
+    t.stage = 'downgrade:finish';
     if (keepFull) settleFull(t, keepFull);
     t.lod = 1;
     stash(t);
   }
   function release(t) {
+    t.stage = 'release';
     if (t.fade) endTileFade(t.fade, false);
     for (const l of CENTRO_LANDMARKS) if (t.parts['lm:' + l.name]) lmPending.add(l);   // built again when the tile comes back
     onTileDrop(t.k); unregisterStructs(t.k); unregisterQuays(t.k); dropFences(t.k); emit('drop', t);
     for (const n of Object.keys(t.parts)) setPart(t, n, null);
-    unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null;
+    unregisterPhysics(t); t.paintMasks = null; t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null;
     stash(t);
     t.treesReal = false; t.dead = true; t.nearS = null; t.nearStep = 0; t.benched = false; t.lod = 0; t.hasFull = false; t.nb = null; t.masked = false; maskKick();
     tiles.delete(t.k);
@@ -1843,7 +1929,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         key = dl * (1 + (a < 0 ? -2 * sf * a : -0.25 * sf * a)); lkey = t.d < LOW_BEHIND ? t.d : t.d * (1 + (a < 0 ? -1.5 * sf * a : 0));   // (a minimal low ring stays round the car, so a U-turn is not into far boxes)
       }   // (lkey: the low ring behind the car shrinks as well, its triangles go ahead)
       t.key = key; t.lkey = lkey;
-      t.dw = key < rFull + (t.lod === 2 ? CFG.hyst : 0) ? 2 : t.d < CFG.rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
+      // Protect an in-flight upgrade from the same small speed and budget
+      // fluctuations as a finished one. Otherwise it can restart every turn.
+      t.dw = key < rFull + (t.lod === 2 || t.hasFull ? CFG.hyst : 0) ? 2 : t.d < CFG.rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
       est += estimate(t, 0);
     }
     if (farCity) est += farCity.trisAround(fx, fz, farRadius(), inKeys);
@@ -1862,7 +1950,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const t of byKey) {
       if (t.dw < 2 || t.want >= 2) continue;
       const dl = estimate(t, 2) - estimate(t, t.want);
-      if (est + dl > CFG.triCap * (t.lod === 2 ? 1.08 : 1)) break;
+      if (est + dl > CFG.triCap * (t.lod === 2 || t.hasFull ? 1.08 : 1)) break;
       t.want = 2; est += dl;
     }
     // The tiles round one that gets full detail get low detail whatever the budget says: its border is built from their ground and their data (neighbourGround). Settled, the budget gives them that
@@ -1881,7 +1969,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // one task at a time keeps the far chunks around the camera built (src/city/context.js sync); it sits behind the tile work in the queue
   function ensureFarTask(fx, fz) {
     if (!farCity || (farTask && !farTask.done)) return;
-    farTask = { t: { pd: 5e4 }, gen: (function* () { yield farCity.load(); yield* farCity.sync(fx, fz, farRadius(), seenBox); contextDirty = true; if (hills) yield* hills.sync(fx, fz, farRadius() + 1500, far.hidden, far.holeVer, seenBox); })(), wait: null, name: 'far' };
+    farTask = { t: { pd: 5e4 }, gen: (function* () { yield farCity.load(); yield* farCity.sync(fx, fz, farRadius(), seenBox); contextDirty = true; if (hills) yield* hills.sync(fx, fz, farRadius() + 1500, far.hidden, seenBox); })(), wait: null, name: 'far' };
     tasks.push(farTask);
   }
   // ---------- centro landmarks (src/landmarks/landmarks.js): a model is built once the tile it stands on is loaded and the tiles its footprint reaches into are too (or are not coming), so
@@ -2000,7 +2088,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (k.wait || k.done) continue;
       while (performance.now() - t0 < budget) {
         let r;
-        const s0 = performance.now(); slice.t0 = s0; slice.ms = world.hurry ? budget : CFG.sliceMs;
+        // A second generator shares the remaining frame budget with the first.
+        const s0 = performance.now(), remaining = budget - (s0 - t0);
+        if (remaining <= 0) break;
+        slice.t0 = s0; slice.ms = world.hurry ? budget : Math.min(CFG.sliceMs, remaining);
         try { r = k.gen.next(); } catch (e) { console.error('[world] task', k.name, e); r = { done: true }; if (k.t.id) { k.t.failed = true; k.t.want = 0; } }
         { const dtm = performance.now() - s0; stat.bms = (stat.bms || 0) + dtm; if (k.t.id) k.t.bms = (k.t.bms || 0) + dtm; if (k.t.stage === 'bldDet') stat.bmsDet = (stat.bmsDet || 0) + dtm; if (k.t.stage === 'bldLow') k.t.bmsLow = (k.t.bmsLow || 0) + dtm; }   // (bench: the main-thread ms of building, in all and per tile)
         { const dtm = performance.now() - s0; if (dtm > 6 && (k.t.id || k.name)) { (stat.slow = stat.slow || []).push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); if (stat.slow.length > 40) stat.slow.shift(); const top = stat.slowTop || (stat.slowTop = []); if (dtm > 30 && (top.length < 12 || dtm > top[top.length - 1][0])) { top.push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); top.sort((a, b) => b[0] - a[0]); if (top.length > 12) top.pop(); } } }
@@ -2099,8 +2190,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
       onGPU.length = 0; wantedTimer = 99;
       for (const c of far.chunks.values()) { root.remove(c.mesh); c.mesh.geometry.dispose(); }
-      far.chunks.clear(); if (M) buildFar();
+      if (farTask) farTask.done = true;   // its generator can still hold an unfinished, now detached chunk
       hills?.contextRestored(); farCity?.contextRestored();
+      far.chunks.clear(); far.dirty.clear(); if (M) buildFar();
     },
     // for the bench stills (tools/bench/fadedemo.mjs): every tile that has full buildings gets them dithered over a fresh set of low ones at a frozen ramp value a (0 to 1); null puts all back
     fadeDemo(a) {
@@ -2179,7 +2271,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         const t = tiles.get(nk(Math.floor(tele.x / T), Math.floor(tele.z / T)));
         if (t && t.lod === 2) { const d = tele.done; tele = null; d && d(); }
       }
-      if (hills) { hills.refresh(far.hidden, far.holeVer); if (hills.ver !== hillsVer) { hillsVer = hills.ver; for (const c of far.chunks.values()) c.dirty = true; } }
+      hills?.refresh(far.hidden);
       farUpdate();
       if (contextDirty) refreshContext();
       visPending = countPending();

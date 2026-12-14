@@ -51,11 +51,16 @@ const QUALITY = { cap: 1000, R: 120 };   // the crowd, the same on every device:
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
-const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; return d; };
+const angDiff = (a, b) => { let d = a - b; if (d >= TAU || d <= -TAU) d %= TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; return d; };
 // which side of a person the camera sees (0 front, 1 back, 2 and 3 the two profiles), from the walking direction against the line to the camera (s along it, c across).
 // The side shown holds until the view is well past the diagonal: without it a walker near 45 degrees flicked between front and profile several times a second.
 const SIDE_AT = [0, Math.PI, -Math.PI / 2, Math.PI / 2], SIDE_HOLD = Math.PI / 4 + 0.3;
-const sideOf = (s, c, was) => was >= 0 && Math.abs(angDiff(Math.atan2(c, s), SIDE_AT[was])) < SIDE_HOLD ? was : Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
+function sideOf(s, c, was) {
+  const side = Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
+  // Only a change of side needs the angular hysteresis test.
+  if (was < 0 || was === side) return side;
+  return Math.abs(angDiff(Math.atan2(c, s), SIDE_AT[was])) < SIDE_HOLD ? was : side;
+}
 
 export function createPedestrians(env) {
   const { scene, camera, car, groundY, raisedMask, CURB, walls2d, D, world, props } = env;   // world: the tile streamer (src/city/world.js), always present
@@ -678,6 +683,17 @@ export function createPedestrians(env) {
   const BUS = U(CAP);                                   // 1: waiting at a bus stop (moans about the bus when the lapa drives by)
   const ACC = F(CAP);                                   // seconds since this one was last stepped (see "what the camera can see" below)
   const RX = U(CAP), RXT = F(CAP), RXX = F(CAP), RXZ = F(CAP), RXW = U(CAP), RXH = F(CAP), BMP = F(CAP), EYC = F(CAP);
+  // Movement and drawing use the same heading, often for several frames.
+  // Key by the actual angle so swaps, spawns and paused camera turns need
+  // no explicit invalidation. Preserve double precision for cell boundaries.
+  const facing = F(CAP).fill(NaN), faceX = new Float64Array(CAP), faceZ = new Float64Array(CAP);
+  function faceVector(i) {
+    const angle = TH[i];
+    if (Object.is(facing[i], angle)) return;
+    facing[i] = angle;
+    faceX[i] = Math.sin(angle);
+    faceZ[i] = Math.cos(angle);
+  }
   const UID = F(CAP), DIR = U(CAP); let uidN = 0;   // UID: who is in this slot (slots are swapped as people leave); DIR: the side drawn last, plus one (0: none yet)
   // where this person is, wherever their slot has moved to: for a speech bubble that follows them
   const follow = i => { const who = UID[i], at = { x: X[i], y: Y[i] + 1.9, z: Z[i] }; let k = i; return () => { if (k >= N.n || UID[k] !== who) for (k = 0; k < N.n && UID[k] !== who; k++); if (k < N.n) { at.x = X[k]; at.y = Y[k] + 1.9; at.z = Z[k]; } return at; }; };
@@ -1388,7 +1404,8 @@ export function createPedestrians(env) {
         V[i] += clamp(want - V[i], -5 * dti, 3 * dti);
         if (st === IDLE && Math.abs(dh) > 0.01) TH[i] += clamp(dh, -2.5 * dti, 2.5 * dti);
         if (V[i] > 0.02) {
-          const d = V[i] * dti, nx = x + Math.sin(TH[i]) * d, nz = z + Math.cos(TH[i]) * d;
+          faceVector(i);
+          const d = V[i] * dti, nx = x + faceX[i] * d, nz = z + faceZ[i] * d;
           if (cell(nx, nz)) { X[i] = nx; Z[i] = nz; TRAV[i] += d; PH[i] += d / STRIDE[VAR[i]]; }
           else { V[i] = 0; STEER[i] = 0; THT[i] += (Math.random() < 0.5 ? 1 : -1) * 1.2; }
         }
@@ -1486,7 +1503,8 @@ export function createPedestrians(env) {
       if (st >= FLY) { dir = 0; pose = st === FLY ? 1 : 0; }
       else {
         // angle between the camera and the walking direction picks front / back / left / right
-        const wx = Math.sin(TH[i]), wz = Math.cos(TH[i]), tx = dxc / dist, tz = dzc / dist;
+        faceVector(i);
+        const wx = faceX[i], wz = faceZ[i], tx = dxc / dist, tz = dzc / dist;
         const s = wx * tx + wz * tz, c = wx * tz - wz * tx;     // c > 0: walking to the right on screen
         dir = sideOf(s, c, DIR[i] - 1); DIR[i] = dir + 1;
         if (st === DODGE) pose = 1;
@@ -1502,7 +1520,7 @@ export function createPedestrians(env) {
     }
     const nc = writeChairs(w, cpx, cpz, fadeStart), nb = writeBeach(w + nc, cpx, cpz, fadeStart), all = w + nc + nb;
     // only the part in use goes to the GPU
-    if (all > 0) { aPos.clearUpdateRanges(); aA.clearUpdateRanges(); aB.clearUpdateRanges(); aPos.addUpdateRange(0, all * 3); aA.addUpdateRange(0, all * 4); aB.addUpdateRange(0, all * 4); aPos.needsUpdate = aA.needsUpdate = aB.needsUpdate = true; }
+    uploadPeople(aPos, aA, aB, all);
     sprites.geometry.instanceCount = shadows.geometry.instanceCount = all;
   }
 
@@ -1547,10 +1565,48 @@ export function createPedestrians(env) {
   //   setSize(id, k)                         scale the sprite (1 = as the crowd)
   //   info(id) -> { x, y, z, state }         state: 'stand' | 'walk' | 'seat'
   //   remove(id); near(x, z, r) -> crowd members within r; onKnock(fn(x, z, variant)) when the lapa sends a crowd member flying
+  function uploadPrefix(attr, count) {
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0, count * attr.itemSize);
+    attr.needsUpdate = true;
+  }
+  function uploadPeople(pos, a, b, count) {
+    if (!count) return;
+    uploadPrefix(pos, count); uploadPrefix(a, count); uploadPrefix(b, count);
+  }
+
+  // Scripted crowds move on every frame, but their poses and lighting
+  // often stay put for a beat. Track those two attributes as exact words.
+  // Passengers append a separate tail after the standing people and seats.
+  function changedRows(attr) {
+    const words = new Uint32Array(attr.array.buffer), queued = new Uint32Array(words.length);
+    return (first, end) => {
+      let lo = first * 4, hi = end * 4;
+      while (lo < hi && words[lo] === queued[lo]) lo++;
+      if (lo === hi) return;
+      while (words[hi - 1] === queued[hi - 1]) hi--;
+      lo &= ~3; hi = (hi + 3) & ~3;
+      queued.set(words.subarray(lo, hi), lo);
+      // A skipped draw leaves the range outstanding until Three consumes it.
+      const pending = attr.updateRanges[0];
+      if (pending) {
+        hi = Math.max(hi, pending.start + pending.count);
+        pending.start = Math.min(lo, pending.start);
+        pending.count = hi - pending.start;
+      } else attr.addUpdateRange(lo, hi - lo);
+      attr.needsUpdate = true;
+    };
+  }
   const SC = 96, RC = 96, DNC = 360, OC = 64;   // (and 64 at the end for the people in the traffic's cars, see occupant)   // 96 places for the missions and the groups, 96 more for the people riding the monopattini and the vespas of the traffic (spawnRider), who are in nobody's way, and 360 for the folk dancers and their onlookers and the crowd of the dancehall of Piazza Magione (spawnDancer)
   const sPos = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 3), 3).setUsage(THREE.DynamicDrawUsage);
   const sA = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
   const sB = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const posesChanged = changedRows(sA), lightingChanged = changedRows(sB);
+  function uploadScripted(first, end) {
+    uploadPrefix(sPos, end);
+    posesChanged(first, end);
+    lightingChanged(first, end);
+  }
   const mkGeoS = () => {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(quadPos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(quadUv, 2));
@@ -1624,7 +1680,7 @@ export function createPedestrians(env) {
   }
   function occupantsEnd() {
     const n = sK + occN, g = sSprites.geometry;
-    if (occN) sPos.needsUpdate = sA.needsUpdate = sB.needsUpdate = true;
+    if (occN) uploadScripted(sK, n);
     if (g.instanceCount !== n) g.instanceCount = n;
     sShow(n > 0, sOnB);
   }
@@ -1801,28 +1857,28 @@ export function createPedestrians(env) {
     const i = addAgent(x, z, cell(x, z) || 1, zoneCode(x, z), true, 0, 1); if (i < 0) return false;
     VAR[i] = v; AGE[i] = 5; knock(i, nx, nz, true); return true;
   }
-  const attOut = { x: 0, y: 0, z: 0, th: 0 }, scriptOrder = [];
+  const attOut = { x: 0, y: 0, z: 0, th: 0 }, scriptOrder = [], scriptSeats = [];
   // does the move from (x0, z0) to (x1, z1), padded by 0.3 m, cross a building wall (walls2d; bridge and tunnel walls, s.lv, are left out)
-  let cw = [0, 0, 0, 0];
+  const cw = new Float64Array(4);
   const cwHit = s => {
     if (s.lv !== undefined) return false;
-    const [x0, z0, x1, z1] = cw, dx = x1 - x0, dz = z1 - z0, ex = s[2] - s[0], ez = s[3] - s[1], den = dx * ez - dz * ex;
+    const x0 = cw[0], z0 = cw[1], x1 = cw[2], z1 = cw[3], dx = x1 - x0, dz = z1 - z0, ex = s[2] - s[0], ez = s[3] - s[1], den = dx * ez - dz * ex;
     if (Math.abs(den) < 1e-9) return false;
     const ax = s[0] - x0, az = s[1] - z0, t = (ax * ez - az * ex) / den, u = (ax * dz - az * dx) / den;
     return t >= 0 && t <= 1.15 && u >= 0 && u <= 1;
   };
   function crossesWall(x0, z0, x1, z1) {
     const d = hyp2(x1 - x0, z1 - z0); if (d < 1e-4) return false;
-    const k = (d + 0.3) / d; cw = [x0, z0, x0 + (x1 - x0) * k, z0 + (z1 - z0) * k];
+    const k = (d + 0.3) / d; cw[0] = x0; cw[1] = z0; cw[2] = x0 + (x1 - x0) * k; cw[3] = z0 + (z1 - z0) * k;
     return walls2d.some(Math.min(cw[0], cw[2]), Math.min(cw[1], cw[3]), Math.max(cw[0], cw[2]), Math.max(cw[1], cw[3]), cwHit);
   }
   function updateScripted(dt, cam) {
     dt = clamp(dt, 0, 0.05); scriptClock += dt;
     const cpx = cam.position.x, cpz = cam.position.z;
+    const order = scriptOrder; order.length = 0;
     if (!scripted.size) { sK = 0; sSprites.geometry.instanceCount = sShadows.geometry.instanceCount = 0; sShow(false, false); return; }
     const sp = sPos.array, sa = sA.array, sb = sB.array;
     let k = 0;
-    const order = scriptOrder; order.length = 0;
     for (const c of scripted.values()) {
       if (c.state === 'walk') {
         const dx = c.tx - c.x, dz = c.tz - c.z, d = hyp2(dx, dz), step = c.speed * dt;
@@ -1845,13 +1901,18 @@ export function createPedestrians(env) {
     }
     // thrown, knocked or swept by a script (src/sciarra/brawl.js, src/jobs/job-civic.js, src/sciarra/sfida.js...): in the air, or moved more than 0.25 m in a frame, nobody goes through a wall
     // (the owner, 6 Dec 2026: people "very easily disappear into buildings"); walking to a goal is the script's own business
-    for (const c of order) {
+    // Partition after callbacks have run. Only the standing prefix casts ground shadows.
+    for (let i = 0; i < order.length; i++) {
+      const c = order[i];
+      if (c.state === 'seat' && c.seated) scriptSeats.push(c);
+      else if (scriptSeats.length) order[i - scriptSeats.length] = c;
       if (c.att || c.px === undefined) { c.px = c.x; c.pz = c.z; continue; }
       const mx = c.x - c.px, mz = c.z - c.pz;
       if ((c.lift > 0.05 || mx * mx + mz * mz > 0.0625) && c.state !== 'walk' && crossesWall(c.px, c.pz, c.x, c.z)) { c.x = c.px; c.z = c.pz; }
       c.px = c.x; c.pz = c.z;
     }
-    order.sort((a, b) => (a.state === 'seat' && a.seated) - (b.state === 'seat' && b.seated));   // standing first: only those get a ground shadow
+    for (let i = 0; i < scriptSeats.length; i++) order[order.length - scriptSeats.length + i] = scriptSeats[i];
+    scriptSeats.length = 0;
     let standing = 0;
     for (const c of order) {
       const v = VARIANTS[c.v], i = k++, seatedNow = c.att && c.seated, leg = LPC ? LPC_HIP + 1 : (v.leg || 19) * LK;
@@ -1860,7 +1921,11 @@ export function createPedestrians(env) {
       let y = (seatedNow ? c.hipY - (leg - 1) * PX * c.size : (c.att ? c.hipY : c.y)) + c.lift;
       if (c.bounce && !c.att) y += Math.abs(Math.sin(scriptClock * 6 + c.id)) * 0.16;
       sp[i * 3] = c.x; sp[i * 3 + 1] = y; sp[i * 3 + 2] = c.z;
-      const wx = Math.sin(c.th), wz = Math.cos(c.th), tx = dxc / dist, tz = dzc / dist;
+      // Most dancers keep their heading while their position and pose change.
+      if (c.faceAngle !== c.th) {
+        c.faceAngle = c.th; c.faceX = Math.sin(c.th); c.faceZ = Math.cos(c.th);
+      }
+      const wx = c.faceX, wz = c.faceZ, tx = dxc / dist, tz = dzc / dist;
       const s = wx * tx + wz * tz, cc = wx * tz - wz * tx;
       const dir = c.dir = sideOf(s, cc, c.dir ?? -1);
       let pose = 0;
@@ -1873,7 +1938,7 @@ export function createPedestrians(env) {
       lodPick(c.v, dir, pose, dist, c.size, c.nr); c.nr = lodNear; sa[i * 4] = lodX; sa[i * 4 + 1] = lodY; sa[i * 4 + 2] = c.size; sa[i * 4 + 3] = c.roll;
       sb[i * 4] = 1; sb[i * 4 + 1] = 0.8 * (1 - nightK); sb[i * 4 + 2] = 1; sb[i * 4 + 3] = seatedNow ? (GROUND + leg - 1.3) / CELL_H : 0;
     }
-    sPos.needsUpdate = sA.needsUpdate = sB.needsUpdate = true;
+    if (k) uploadScripted(0, k);
     sK = k; sSprites.geometry.instanceCount = k; sShadows.geometry.instanceCount = standing; sShow(k > 0, standing > 0);
   }
 
@@ -2114,7 +2179,7 @@ export function createPedestrians(env) {
         P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; A[i * 4] = lodX; A[i * 4 + 1] = lodY; A[i * 4 + 2] = size; A[i * 4 + 3] = 0;
         B[i * 4] = 1; B[i * 4 + 1] = 0.6 * (1 - nightK); B[i * 4 + 2] = 1; B[i * 4 + 3] = 0;
       },
-      show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
+      show(count) { g.instanceCount = count; mesh.visible = count > 0; uploadPeople(p, a, b, count); },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
   const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };

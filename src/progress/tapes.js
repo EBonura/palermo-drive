@@ -121,15 +121,18 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
 
   // ---------- the chime: a click of the tape going in, then two rising notes (own AudioContext, made on the first collect) ----------
   let au = null, noise = null;
-  function chime() {
+  async function chime() {
     try {
       if (!au) {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
         au = new AC(); noise = au.createBuffer(1, au.sampleRate * .08, au.sampleRate);
         const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
       }
+      // A resolved resume can still leave audio suspended. Never requeue
+      // the chime in a microtask loop that keeps the next frame from running.
+      if (au.state === 'suspended' && getVolume() > 0) await au.resume();
+      if (au.state !== 'running') return;
       const v = getVolume(); if (!(v > 0)) return;
-      if (au.state === 'suspended') { au.resume().then(chime, () => {}); return; }
       const t = au.currentTime, out = au.createGain(); out.gain.value = .2 * v; out.connect(au.destination);
       const click = au.createBufferSource(), band = au.createBiquadFilter(), env = au.createGain();
       click.buffer = noise; band.type = 'bandpass'; band.frequency.value = 1800; band.Q.value = 1.2; env.gain.value = .6;

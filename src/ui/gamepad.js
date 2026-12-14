@@ -71,13 +71,25 @@ export function setupGamepad({ game, car, turnFootView }) {
     pop.classList.toggle('off', kind === 'off'); pop.classList.add('on');
     clearTimeout(popTimer); popTimer = setTimeout(() => pop.classList.remove('on'), 3200);
   }
-  const standard = gp => !!gp && gp.connected;
-  const pads = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(standard);
+  // Prefer a controller with input, otherwise use the first connected
+  // slot. Browsers can leave holes after a disconnect.
+  function currentPad() {
+    const slots = navigator.getGamepads?.();
+    if (!slots) return null;
+    let first = null;
+    for (const gp of slots) {
+      if (!gp?.connected) continue;
+      first ||= gp;
+      if (gp.buttons.some(b => b.pressed) || gp.axes.some(a => Math.abs(a) > 0.5)) return gp;
+    }
+    return first;
+  }
+  let nextProbe = 0, activeId;
   let seen = false;
-  addEventListener('gamepadconnected', e => { seen = true; root.classList.add('pd-gp-seen'); say('on', e.gamepad); });
+  addEventListener('gamepadconnected', e => { nextProbe = 0; seen = true; root.classList.add('pd-gp-seen'); say('on', e.gamepad); });
   addEventListener('gamepaddisconnected', e => {
     say('off', e.gamepad);
-    const was = padMode; releaseAll(); if (!pads().length) setPadMode(false);
+    const was = padMode; releaseAll(); if (!currentPad()) setPadMode(false);
     if (was && context() === 'drive') tap('KeyP');   // the car does not drive on by itself: the menu opens, as a console does
   });
 
@@ -151,11 +163,19 @@ export function setupGamepad({ game, car, turnFootView }) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, Math.max(0, (t - lastT) / 1000)); lastT = t;
     if (car) car.footStick = car.footFwd = 0;   // on foot the left stick turns in proportion and pushes forward in proportion (walk or jog, src/main.js); set again below only while walking
-    const list = pads(); if (!list.length) return;
-    const gp = list.find(g => g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > 0.5)) || list[0];
+    // The connection event wakes the very next frame. Also probe at
+    // 10 Hz while empty for controllers exposed without an event.
+    if (t < nextProbe) return;
+    const gp = currentPad();
+    if (!gp) { nextProbe = t + 100; return; }
+    nextProbe = 0;
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4);
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
-    if (gp.buttons.some(x => x && (x.pressed || x.value > 0.4)) || gp.axes.some(v => Math.abs(v) > 0.5)) { if (!seen) { seen = true; root.classList.add('pd-gp-seen'); } root.dataset.pad = padFamily(gp.id); setPadMode(true); }
+    if (gp.buttons.some(x => x && (x.pressed || x.value > 0.4)) || gp.axes.some(v => Math.abs(v) > 0.5)) {
+      if (!seen) { seen = true; root.classList.add('pd-gp-seen'); }
+      if (activeId !== gp.id) { activeId = gp.id; root.dataset.pad = padFamily(gp.id); }
+      setPadMode(true);
+    }
     const c = context(t);
     cur.classList.toggle('on', c === 'map' && padMode);
     if (c !== 'drive') wasMode = '';
@@ -170,11 +190,11 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (ring && X) ring.click();
     if (c === 'drive') {
       // a drink offered by another player: A takes it and B refuses it while the driving goes on
-      const offer = !!document.querySelector('.pd-online-bar');
+      const offer = (b(0) || b(1)) && !!document.querySelector('.pd-online-bar');
       if (offer && A) { eatA = true; tap('KeyY'); } else if (offer && B) { eatB = true; tap('KeyN'); }
       // a button still down from the screen before (B that closed the menu, RB that got in) does nothing until let go: no horn, nitro or take-off by itself
-      const bustOk = document.querySelector('#pd-busted.on button');   // the police card: A sends it away
-      if (bustOk && A && !offer) { eatA = true; bustOk.click(); }
+      const bustOk = A && !offer && document.querySelector('#pd-busted.on button');   // the police card: A sends it away
+      if (bustOk) { eatA = true; bustOk.click(); }
       const mode = car?.onFoot ? 'foot' : 'car';
       if (mode !== wasMode) { wasMode = mode; eatA = b(0); eatB = b(1); eatRB = b(5); }
       if (!b(0)) eatA = false; if (!b(1)) eatB = false; if (!b(5)) eatRB = false;

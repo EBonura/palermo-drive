@@ -1,4 +1,5 @@
 // Shared data access, terrain lookup and geometry helpers. Owned by the core; modules import from here.
+import { rasterBits, maskLookup } from './raster-bits.js';
 import * as THREE from 'three';
 import { sliceOver } from './slice.js';
 
@@ -91,28 +92,52 @@ export function weld(g) {
   return g;
 }
 
+// Flat faces often get opposite signs of zero from the normal cross
+// product. They shade identically. Canonicalise only model normals and
+// leave the exact, general-purpose weld (including positions) untouched.
+export function weldModel(g) {
+  if (g.index) return g;
+  const n = g.attributes.normal?.array;
+  if (n) for (let i = 0; i < n.length; i++) if (n[i] === 0) n[i] = 0;
+  const job = weldSteps(g, true);
+  while (!job.next().done) {}
+  return g;
+}
+
 // Big coastal meshes can span several frames. Publish the new buffers only
 // after all attributes and indices have been remapped.
-export function* weldSteps(g) {
+export function* weldSteps(g, model = false) {
   const names = Object.keys(g.attributes), n = g.attributes.position.count, A = names.map(k => g.attributes[k]), old = g.index ? g.index.array : null;
-  if (n < 12 || A.some(a => !(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute)) return g;
-  const W = A.map(a => new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length)), S = A.map(a => a.itemSize), m = A.length;
+  if (n < 12 || A.some(a => a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute || a.count !== n ||
+    (!(a.array instanceof Float32Array) && !(model && a.array instanceof Uint8Array)))) return g;
+  const W = A.map(a => a.array instanceof Uint8Array ? a.array : new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length)), S = A.map(a => a.itemSize), m = A.length;
   // At most half full, without a 256 KiB minimum for tiny meshes.
   let bits = 5; while ((1 << bits) < n * 2) bits++;
   const size = 1 << bits, mask = size - 1, table = new Int32Array(size).fill(-1), map = new Uint32Array(n), keep = new Uint32Array(n);
+  const standard = m === 4 && S[0] === 3 && S[1] === 3 && S[2] === 2 && S[3] === 3;
+  const weldBatch = standard ? weldLandmarkRange : weldRange;
   let u = 0;
   for (let i = 0; i < n; i += 2048) {
-    u = weldRange(i, Math.min(i + 2048, n), u, W, S, table, mask, keep, map);
+    u = weldBatch(i, Math.min(i + 2048, n), u, W, S, table, mask, keep, map);
     if (i + 2048 < n && sliceOver()) yield;
   }
-  const nt = old ? old.length : n, idx = u < 65536 ? new Uint16Array(nt) : new Uint32Array(nt);
-  for (let i = 0; i < nt; i++) idx[i] = map[old ? old[i] : i];
+  // Without an input index, map already contains the final draw order.
+  // Only narrow it if the welded mesh fits a 16-bit index.
+  if (n > 2048 && sliceOver()) yield;
+  const idx = old ? (u < 65536 ? new Uint16Array(old.length) : new Uint32Array(old.length))
+                  : (u < 65536 ? new Uint16Array(map) : map);
+  if (old) for (let start = 0; start < old.length; start += 8192) {
+    const end = Math.min(start + 8192, old.length);
+    for (let i = start; i < end; i++) idx[i] = map[old[i]];
+    if (old.length > 8192 && sliceOver()) yield;
+  }
   const attrs = [];
   for (let k = 0; k < m; k++) {
-    const a = A[k], s = S[k], src = a.array, dst = new Float32Array(u * s);
-    for (let i = 0; i < u; i++) {
-      const o = keep[i] * s, p = i * s;
-      for (let c = 0; c < s; c++) dst[p + c] = src[o + c];
+    const a = A[k], s = S[k], src = a.array, dst = new src.constructor(u * s);
+    for (let start = 0; start < u; start += 4096) {
+      const end = Math.min(start + 4096, u);
+      copyVertices(src, dst, keep, s, start, end);
+      if (end < u && sliceOver()) yield;
     }
     attrs.push(new THREE.BufferAttribute(dst, s, a.normalized));
     if (u > 8192 && sliceOver()) yield;
@@ -120,6 +145,85 @@ export function* weldSteps(g) {
   for (let k = 0; k < m; k++) g.setAttribute(names[k], attrs[k]);
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   return g;
+}
+
+// The common 2D and 3D attributes have a fixed stride. Keep this loop
+// outside the generator and leave arbitrary custom attributes supported.
+function copyVertices(src, dst, keep, size, start, end) {
+  if (size === 3) {
+    for (let i = start, p = start * 3; i < end; i++, p += 3) {
+      const q = keep[i] * 3;
+      dst[p] = src[q]; dst[p+1] = src[q+1]; dst[p+2] = src[q+2];
+    }
+  } else if (size === 2) {
+    for (let i = start, p = start * 2; i < end; i++, p += 2) {
+      const q = keep[i] * 2;
+      dst[p] = src[q]; dst[p+1] = src[q+1];
+    }
+  } else {
+    for (let i = start; i < end; i++) {
+      const q = keep[i] * size, p = i * size;
+      for (let j = 0; j < size; j++) dst[p+j] = src[q+j];
+    }
+  }
+}
+
+// The terrain grid already shares its corners. Only the appended pieces
+// of a cutting repeat vertices. Compare all float bits, including normals,
+// tint and interpolated surface masks, then compact that suffix in place.
+export function* compactCut(A, sizes, first, indices) {
+  const count = A[0].length / sizes[0] - first;
+  if (count < 2) return first + count;
+  const words = A.map((a, k) => new Uint32Array(a.buffer, a.byteOffset + 4 * first * sizes[k], count * sizes[k]));
+  let capacity = 4;
+  while (capacity < count * 2) capacity *= 2;
+  const table = new Int32Array(capacity).fill(-1), keep = new Uint32Array(count), map = new Uint32Array(count);
+  let unique = 0;
+  for (let i = 0; i < count; i += 1024) {
+    unique = weldRange(i, Math.min(i + 1024, count), unique, words, sizes, table, capacity - 1, keep, map);
+    if (sliceOver()) yield;
+  }
+  if (unique === count) return first + count;
+  for (let i = 0; i < indices.length; i++) indices[i] = first + map[indices[i] - first];
+  // First occurrences are in ascending order. Each write is at or before
+  // its source, so later vertices remain intact.
+  for (let k = 0; k < words.length; k++) {
+    const a = words[k], d = sizes[k];
+    for (let i = 0; i < unique; i++) {
+      const dst = i * d, src = keep[i] * d;
+      for (let j = 0; j < d; j++) a[dst+j] = a[src+j];
+    }
+    A[k] = A[k].subarray(0, (first + unique) * d);
+    if (sliceOver()) yield;
+  }
+  return first + unique;
+}
+
+// mergeParts emits position, normal, UV and colour. Hash a subset of
+// those words, then compare all eleven bit for bit on every hit. The
+// first occurrence still wins, including at UV seams and hard edges.
+function weldLandmarkRange(start, end, u, W, sizes, table, mask, keep, map) {
+  const pos = W[0], nor = W[1], uv = W[2], col = W[3];
+  for (let i = start; i < end; i++) {
+    const p = i * 3, v = i * 2;
+    let h = Math.imul(pos[p], 73856093) ^ Math.imul(pos[p+1], 19349663) ^ Math.imul(pos[p+2], 83492791);
+    h ^= nor[p] ^ nor[p+1] ^ nor[p+2] ^ uv[v] ^ uv[v+1];
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    let t = (h ^ (h >>> 15)) & mask;
+    for (;;) {
+      const j = table[t];
+      if (j < 0) { table[t] = u; keep[u] = i; map[i] = u++; break; }
+      const q = keep[j] * 3, w = keep[j] * 2;
+      if (pos[p] === pos[q] && pos[p+1] === pos[q+1] && pos[p+2] === pos[q+2] &&
+          nor[p] === nor[q] && nor[p+1] === nor[q+1] && nor[p+2] === nor[q+2] &&
+          uv[v] === uv[w] && uv[v+1] === uv[w+1] &&
+          col[p] === col[q] && col[p+1] === col[q+1] && col[p+2] === col[q+2]) {
+        map[i] = j; break;
+      }
+      t = (t + 1) & mask;
+    }
+  }
+  return u;
 }
 
 // Keep the hot hash loop in a normal function so yielding does not require
@@ -174,6 +278,15 @@ const pump = () => {
   if (queue.length) requestAnimationFrame(pump); else pumping = false;
 };
 const uploadSoon = t => { queue.push(t); if (!pumping) { pumping = true; requestAnimationFrame(pump); } };
+// A landmark can become visible before the background queue reaches its
+// maps. Charge those uploads to the streamer's time budget before reveal.
+export function flushCanvas(t) {
+  if (!queue.length || !t?.isCanvasTexture || !glr) return;
+  const i = queue.indexOf(t);
+  if (i < 0 || glr.getContext().isContextLost()) return;
+  queue.splice(i, 1);
+  glr.initTexture(t);
+}
 export function freeCanvas(t, paint) {
   const c = t.image, w = c.width, h = c.height;
   const again = () => { c.width = w; c.height = h; paint(c.getContext('2d'), w, h); t.needsUpdate = true; uploadSoon(t); };
@@ -230,39 +343,21 @@ export function inPoly(pts, x, z) {
 // Returns (x, z) => boolean, same answers as the old canvas version (even-odd fill per polygon, alpha > 127).
 // One canvas for all of it (a new 1024 canvas per call was 4 MB each until the collector came by), and the last few answers kept: a tile asks for the same asphalt up to four times (guard rails, direction signs, road paint, props).
 // rasterMaskIter yields between bands of rows; rasterMask is the same thing in one go, and answers at once when the iterator has just done the job.
-const RM_BAND = 128, rmLast = [];
-let rmCv = null, rmG = null;
+const rmLast = [];
+// Side crossings, paint and fences use the same 2x asphalt as props.
+// Layer identity alone is insufficient when a caller crops its area.
+const tileMasks = new WeakMap();
+export function rememberTileMask(layer, x, z, size, fn) {
+  tileMasks.set(layer, { x, z, size, fn });
+}
 export function* rasterMaskIter(layers, aoi, k) {
+  if (layers.length === 1 && k === 2) {
+    const m = tileMasks.get(layers[0]);
+    if (m && aoi[0] === m.x && aoi[1] === m.z && aoi[2] === m.x + m.size && aoi[3] === m.z + m.size) return m.fn;
+  }
   for (const m of rmLast) if (m.k === k && m.aoi[0] === aoi[0] && m.aoi[1] === aoi[1] && m.aoi[2] === aoi[2] && m.aoi[3] === aoi[3] && m.layers.length === layers.length && m.layers.every((l, i) => l === layers[i])) return m.fn;
-  const [x0, z0, x1, z1] = aoi, W = Math.ceil((x1 - x0) * k), H = Math.ceil((z1 - z0) * k), TS = 1024;
-  const bits = new Uint8Array((W * H + 7) >> 3);
-  const items = [];
-  for (const polys of layers) for (const poly of polys) {
-    const r = poly[0]; let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
-    for (let i = 0; i < r.length; i += 2) { const x = (r[i] - x0) * k, z = (r[i + 1] - z0) * k; if (x < a) a = x; if (x > c) c = x; if (z < b) b = z; if (z > d) d = z; }
-    items.push([poly, a, b, c, d]);
-  }
-  yield;
-  if (!rmCv) { rmCv = document.createElement('canvas'); rmCv.width = TS; rmCv.height = RM_BAND; rmG = rmCv.getContext('2d'); }   // GPU canvas on purpose: same rasteriser (and edge pixels) as the old whole-map canvas
-  const g = rmG;
-  for (let ty = 0; ty < H; ty += RM_BAND) for (let tx = 0; tx < W; tx += TS) {
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, TS, RM_BAND); g.fillStyle = '#fff';
-    let any = false;
-    for (const [poly, a, b, c, d] of items) {
-      if (c < tx - 2 || a > tx + TS + 2 || d < ty - 2 || b > ty + RM_BAND + 2) continue;
-      g.beginPath();
-      for (const ring of poly) for (let i = 0; i < ring.length; i += 2) g[i ? 'lineTo' : 'moveTo']((ring[i] - x0) * k - tx, (ring[i + 1] - z0) * k - ty);
-      g.fill('evenodd'); any = true;
-    }
-    if (!any) continue;
-    const w = Math.min(TS, W - tx), h = Math.min(RM_BAND, H - ty), px = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer);
-    for (let j = 0; j < h; j++) for (let i = 0, o = j * w; i < w; i++) {
-      if ((px[o + i] >>> 24) > 127) { const n = (ty + j) * W + tx + i; bits[n >> 3] |= 1 << (n & 7); }
-    }
-    yield;
-  }
-  const fn = (x, z) => { const i = ((x - x0) * k) | 0, j = ((z - z0) * k) | 0; if (i < 0 || j < 0 || i >= W || j >= H) return false; const n = j * W + i; return (bits[n >> 3] >> (n & 7) & 1) === 1; };
-  rmLast.unshift({ layers, aoi: [x0, z0, x1, z1], k, fn }); if (rmLast.length > 4) rmLast.pop();
+  const fn = maskLookup(yield* rasterBits(layers, aoi, k), aoi, k);
+  rmLast.unshift({ layers, aoi: aoi.slice(), k, fn }); if (rmLast.length > 4) rmLast.pop();
   return fn;
 }
 export function rasterMask(layers, aoi, k) {

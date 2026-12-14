@@ -2,7 +2,7 @@
 const P10 = [1, 10, 100, 1e3, 1e4, 1e5, 1e6];
 // decode(buf) is the whole thing in one go. decodeSteps(buf, ms) is a generator that does the same in steps of about ms milliseconds, for a tile that arrives while the game is being played (a big one took 20 ms at a 4x CPU slowdown in one piece).
 export function decode(buf) { const it = decodeSteps(buf, Infinity); for (;;) { const r = it.next(); if (r.done) return r.value; } }
-export function* decodeSteps(buf, ms) {
+export function* decodeSteps(buf, ms, budget = null) {
   let o = 4;
   const rv = () => { let r = 0, m = 1, b; while ((b = buf[o++]) & 128) { r += (b & 127) * m; m *= 128; } return r + b * m; };
   const sizes = [rv(), rv(), rv(), rv(), rv()];
@@ -11,10 +11,39 @@ export function* decodeSteps(buf, ms) {
   // streams: string table, tags, lengths, values, floats
   let ps = base[0], pt = base[1], pl = base[2], pv = base[3], pf = base[4];
   const rL = () => { let r = 0, m = 1, b; while ((b = buf[pl++]) & 128) { r += (b & 127) * m; m *= 128; } return r + b * m; };
-  const rV = () => { let r = 0, m = 1, b; while ((b = buf[pv++]) & 128) { r += (b & 127) * m; m *= 128; } r += b * m; return r & 1 ? -(r + 1) / 2 : r / 2; };
-  const dec = new TextDecoder();
-  const strs = [];
-  while (ps < ends[0]) { let r = 0, m = 1, b; while ((b = buf[ps++]) & 128) { r += (b & 127) * m; m *= 128; } r += b * m; strs.push(dec.decode(buf.subarray(ps, ps + r))); ps += r; }
+  const rV = () => {
+    // Coordinates and their deltas usually fit in three bytes. Keep the
+    // arithmetic path for larger values, including long OSM identifiers.
+    let b = buf[pv++], r = b & 127;
+    if (b & 128) {
+      b = buf[pv++]; r |= (b & 127) << 7;
+      if (b & 128) {
+        b = buf[pv++]; r |= (b & 127) << 14;
+        if (b & 128) {
+          for (let m = 2097152; b & 128; m *= 128) {
+            b = buf[pv++]; r += (b & 127) * m;
+          }
+          return r & 1 ? -(r + 1) / 2 : r / 2;
+        }
+      }
+    }
+    return (r >>> 1) ^ -(r & 1);
+  };
+  // PDB1 disallows NUL in strings. Replace length prefixes with
+  // separators in a scratch buffer and decode the whole table at once.
+  // Skip a leading UTF-8 BOM per entry as TextDecoder did for each string.
+  const text = new Uint8Array(sizes[0]);
+  let nText = 0, entries = 0;
+  while (ps < ends[0]) {
+    let r = 0, m = 1, b;
+    while ((b = buf[ps++]) & 128) { r += (b & 127) * m; m *= 128; }
+    const end = ps + r + b * m;
+    if (!(end <= ends[0] && end <= buf.length)) throw new Error('Invalid PDB1 string length');
+    if (entries++) nText++;
+    if (end - ps >= 3 && buf[ps] === 239 && buf[ps+1] === 187 && buf[ps+2] === 191) ps += 3;
+    while (ps < end) text[nText++] = buf[ps++];
+  }
+  const strs = entries ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(text.subarray(0, nText)).split('\0') : [];
   const shapes = [], prev = [0, 0, 0], KIND = 'wrn';
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   function get() {
@@ -50,17 +79,37 @@ export function* decodeSteps(buf, ms) {
     }
     throw new Error('bad PDB1 tag ' + t);
   }
-  // the outer two levels of arrays and objects (a tile: its lists of buildings, roads, polygons of each street layer) can stop between their members
-  let t0 = performance.now();
+  // An uninterrupted read needs no generator per record or clock checks.
+  if (ms === Infinity) return get();
+  // Tile lists contain individual records. Yield between records, and
+  // between layers of nested dictionaries such as streets and props.
+  // The loader may share one deadline across several incoming tiles.
+  const clock = budget || { until: performance.now() + ms };
+  function* pause() {
+    yield;
+    if (!budget) clock.until = performance.now() + ms;
+  }
   function* steps(depth) {
     const t = buf[pt];
     if (t !== 12 && t !== 13) return get();
     pt++;
-    const over = () => performance.now() - t0 > ms;
-    if (t === 12) { const n = rL(), a = []; for (let i = 0; i < n; i++) { a.push(depth < 2 ? yield* steps(depth + 1) : get()); if (over()) { yield; t0 = performance.now(); } } return a; }
-    let id = rL(), keys;
+    if (t === 12) {
+      const n = rL(), a = new Array(n);
+      for (let i = 0; i < n; i++) {
+        a[i] = get();
+        if ((i & 7) === 7 && performance.now() > clock.until) yield* pause();
+      }
+      return a;
+    }
+    const id = rL();
+    let keys;
     if (id === 0) { const n = rL(); keys = []; for (let i = 0; i < n; i++) keys.push(strs[rL()]); shapes.push(keys); } else keys = shapes[id - 1];
-    const ob = {}; for (let i = 0; i < keys.length; i++) { ob[keys[i]] = depth < 2 ? yield* steps(depth + 1) : get(); if (over()) { yield; t0 = performance.now(); } } return ob;
+    const ob = {};
+    for (let i = 0; i < keys.length; i++) {
+      ob[keys[i]] = depth < 2 ? yield* steps(depth + 1) : get();
+      if (performance.now() > clock.until) yield* pause();
+    }
+    return ob;
   }
   return yield* steps(0);
 }

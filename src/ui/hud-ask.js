@@ -62,9 +62,11 @@ export function busyElse(me) {
 }
 export function originOf(chip, card) {
   const b = chip.parentNode === box ? box : null;
-  card.style.setProperty('--ox', (chip.offsetLeft + (b ? b.offsetLeft : 0) + chip.offsetWidth / 2 - card.offsetLeft) + 'px');
-  card.style.setProperty('--oy', (chip.offsetTop + (b ? b.offsetTop : 0) + chip.offsetHeight / 2 - card.offsetTop) + 'px');
-  void card.offsetWidth;
+  // Read both axes before changing either CSS variable.
+  const x = chip.offsetLeft + (b ? b.offsetLeft : 0) + chip.offsetWidth / 2 - card.offsetLeft;
+  const y = chip.offsetTop + (b ? b.offsetTop : 0) + chip.offsetHeight / 2 - card.offsetTop;
+  card.style.setProperty('--ox', x + 'px');
+  card.style.setProperty('--oy', y + 'px');
 }
 
 export function createAsk({ id, icon }) {
@@ -89,8 +91,12 @@ export function createAsk({ id, icon }) {
     const c = chips(); if (!c) return;
     if (chip.parentNode !== c) c.appendChild(chip);
     card = el; el.classList.add('pd-askcard'); el.classList.remove('open'); if (el.parentNode !== c.parentNode) c.parentNode.prepend(el);
-    void el.offsetWidth; on = true; opened = false; ready.add(chip); el.classList.add('on'); chip.classList.remove('open'); chip.classList.add('on'); chip.setAttribute('aria-label', label || '');
-    tm.classList.remove('run'); if (ms) { ring.style.animationDuration = ms + 'ms'; void tm.offsetWidth; tm.classList.add('run'); }
+    // Start the chip transition and reset the countdown with one layout.
+    tm.classList.remove('run');
+    if (ms) ring.style.animationDuration = ms + 'ms';
+    void chip.offsetWidth;
+    on = true; opened = false; ready.add(chip); el.classList.add('on'); chip.classList.remove('open'); chip.classList.add('on'); chip.setAttribute('aria-label', label || '');
+    if (ms) tm.classList.add('run');
     dispatchEvent(new Event('pd-ask-ring'));   // the menu's card and the Online list, if an outside tap has them counting down, close now to make room (src/ui/ui.js, src/online/online.js)
     soon(380);   // it rings for a moment, then the card comes out of it
   }

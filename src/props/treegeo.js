@@ -41,7 +41,7 @@ function ico(detail) {
 class Mini {
   constructor() { this.p = []; this.c = []; this.n = []; this.uv = []; this.tips = []; }   // tips: the ends of the branches (boughs), which a card crown always covers with leaves
   // every vertex has a uv into the leaf atlas (src/props/tree-detail.js leafAtlas); the solid parts (bark, lobes, fronds) all point at its opaque white cell, so they look as they did
-  vert(v, col, k, nn, uv = SOLID) { this.p.push(v[0], v[1], v[2]); const kk = (v[3] === undefined ? 1 : v[3]) * k; this.c.push(col.r * kk, col.g * kk, col.b * kk); this.n.push(nn[0], nn[1], nn[2]); this.uv.push(uv[0], uv[1]); }
+  vert(v, col, k, nn, uv = SOLID) { this.p.push(v[0], v[1], v[2]); const kk = (v[3] === undefined ? 1 : v[3]) * k; this.c.push(col.r * kk, col.g * kk, col.b * kk); this.n.push(nn[0], nn[1], nn[2]); if (uv !== SOLID) this.usesAtlas = true; this.uv.push(uv[0], uv[1]); }
   // A leaf card: a square of the leaf atlas (cell: 0 broad lobed leaves, 1 small oval leaves, 2 needle tufts, 3 big glossy ficus leaves) centred on c, turned to face about `face` and spun at random, size metres across.
   // All four corners take the lighting normal nn (the crown's own outward normal, not the card's): the crown is lit as one soft mass, like a cloud, while the cut-out leaves give it a ragged, see-through outline.
   card(c, face, size, cell, col, k, nn, seed) {
@@ -174,6 +174,7 @@ class Mini {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.userData.solidTree = !this.usesAtlas;
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     return g;
   }

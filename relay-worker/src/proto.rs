@@ -279,7 +279,8 @@ pub fn leave(handle: u16) -> Vec<u8> {
 }
 
 pub fn state_frame(from: u16, body: &[u8]) -> Vec<u8> {
-    let mut o = vec![4];
+    let mut o = Vec::with_capacity(3 + body.len());
+    o.push(4);
     o.extend_from_slice(&from.to_le_bytes());
     o.extend_from_slice(body);
     o
@@ -378,7 +379,13 @@ pub fn origin_allowed(origin: Option<&str>, allowed: &str) -> bool {
 
 /// The attachment travels as a hex string: a plain JS string clones compactly and needs no extra crate.
 pub fn to_hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut text = String::with_capacity(2 * b.len());
+    for &x in b {
+        text.push(HEX[(x >> 4) as usize] as char);
+        text.push(HEX[(x & 15) as usize] as char);
+    }
+    text
 }
 
 pub fn from_hex(s: &str) -> Option<Vec<u8>> {

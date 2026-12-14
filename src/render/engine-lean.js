@@ -6,6 +6,9 @@
 //   sort    opaque draws front to back instead of by material, for GPUs that shade before the depth test has seen everything
 // The default is occ, shadow and walk; ?lean=occ,sort picks parts by name for measuring. game.lean.stats() with ?debug.
 import * as THREE from 'three';
+import { transformedBox, instanceBounds } from './instance-bounds.js';
+import { viewBatches } from './view-batches.js';
+import { createFanGrid } from './fan-grid.js';
 import { hooks } from '../core/core.js';
 
 const T = 500;                        // tile size (src/city/world.js)
@@ -78,7 +81,62 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
 
   // ---------- occluder grids, one per full detail tile, from the same solids the building generator emits ----------
   const grids = new Map(), rasterQueue = [];
+  // Three uploads a mesh's attributes during projection, before it checks
+  // material visibility. This proxy never joins the scene or a draw list.
+  // Leave index uploads to the eventual draw, after the visibility sort.
+  const facades = [];
+  const uploadMesh = new THREE.Mesh();
+  uploadMesh.material.visible = false;
+  const emptyGeometry = uploadMesh.geometry;
+  // Keep the old ground visible until the replacement is ready. Only the
+  // detached mesh is borrowed, and only for the duration of projection.
+  let pendingUpload = null, savedAttributes = null;
+  function* stageTerrain(t, m) {
+    const g = m.geometry, { position, normal, color, uv } = g.attributes;
+    if (position.count < 32000 || api.bypass || !viewPlanes.intersectsSphere(g.boundingSphere)) return;
+    yield* stageAttributes(t, m, [{ position, normal }, { position, color, uv }]);
+  }
+  function* stageFence(t, group) {
+    // Only distant tiles. Nearby collisions need the visible wall immediately.
+    if (api.bypass || !(t.d > 150)) return;
+    for (const m of group.children) {
+      if (!m.isMesh || m.isInstancedMesh) continue;
+      const g = m.geometry, { position, normal, color, aUv, aLayer } = g.attributes;
+      if (!aLayer || !aUv || !normal || !color || position.count < 24000 ||
+          !viewPlanes.intersectsSphere(g.boundingSphere)) continue;
+      // The UVs and index go up with the first real draw. Reusing position
+      // keeps the proxy valid without transferring its buffer again.
+      yield* stageAttributes(t, m, [{ position, aLayer }, { position, normal }, { position, color }], group);
+    }
+  }
+  function* stageAttributes(t, m, batches, group = null) {
+    const g = m.geometry;
+    for (const attrs of batches) {
+      if (pendingUpload || t.dead || t.want < 2 || m.parent !== group || group?.parent) return;
+      const job = pendingUpload = { g, attrs };
+      // A skipped render is harmless. The first draw uploads whatever remains.
+      yield new Promise(resolve => requestAnimationFrame(() => {
+        if (pendingUpload === job) pendingUpload = null;
+        resolve();
+      }));
+      if (!job.sent) return;
+    }
+  }
+  function uploadFacade(flat) {
+    while (facades.length) {
+      const { t, m } = facades.shift();
+      if (t.dead || t.want < 2 || !m.visible || !m.parent || m.parent.parent ||
+          !viewPlanes.intersectsSphere(m.geometry.boundingSphere)) continue;
+      uploadMesh.geometry = m.geometry;
+      flat.push(uploadMesh);
+      st.stagedFacades++;
+      break;
+    }
+  }
+  st.stagedFacades = 0;
   if (on.occ) hooks.occ = {
+    stageTerrain, stageFence, terrainParts: on.parts,
+    stageFacade(t, m) { facades.push({ t, m }); },
     begin() { const solids = []; return { solids, add(flat, holes, roofY) { solids.push(flat, holes, roofY); } }; },
     end(t, job) { rasterQueue.push({ i: t.i, j: t.j, k: key(t.i, t.j), solids: job.solids }); },
     drop(t) { grids.delete(key(t.i, t.j)); if (rasterJob && rasterJob.k === key(t.i, t.j)) rasterJob = null; for (let q = rasterQueue.length - 1; q >= 0; q--) if (rasterQueue[q].k === key(t.i, t.j)) rasterQueue.splice(q, 1); },
@@ -132,51 +190,102 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // leaves: static meshes with a box that can be tested. always: anything that moves, is not a mesh, or asks not to be frustum culled (kept whole, children and all).
   // groups: the frozen nodes in between; a change in any of them is noticed the frame it happens and the lists are rebuilt before anything stale is drawn.
   const worldRoot = world ? scene.children.find(o => o.name === 'world') : null;
-  let leaves = [], leafGroup = [], boxes = new Float32Array(0), always = [], groups = [], groupOk = new Uint8Array(0), groupParent = new Int32Array(0), groupKids = new Int32Array(0), groupLast = [], boxQueue = [];
+  // One bit per leaf in scene order. Only distance-managed props may
+  // clear theirs. Other meshes keep the ordinary dynamic visibility check.
+  const leafWords = [];
+  const leaves = [], leafGroup = [], always = [], groups = [], groupParent = [], groupKids = [], groupLast = [], boxQueue = [];
+  let boxes = new Float32Array(0), groupOk = new Uint8Array(0), leafCount = 0;
+  // Streaming changes the scene several times a second. Reuse the packed box
+  // when the same object still occupies this slot. boxFor updates moved
+  // objects in place. A leaf awaiting its first box stays visible until ready.
+  function addLeaf(l, g) {
+    const n = leafCount++, offset = n * BOX;
+    if (offset >= boxes.length) {
+      const larger = new Float32Array(Math.max(256 * BOX, boxes.length * 2));
+      larger.set(boxes);
+      boxes = larger;
+    }
+    leafGroup[n] = g;
+    const cell = l._cellLevel;
+    if (cell) { cell.words = leafWords; cell.slot = n; }
+    if ((n & 31) === 0) leafWords[n >>> 5] = 0;
+    if (!cell || l.visible) leafWords[n >>> 5] |= 1 << (n & 31);
+    // A scene change and a moved mesh can land on the same frame.
+    // Don't let the rebuild consume the dirty flag before refreshing its box.
+    if (l.matrixWorldNeedsUpdate) {
+      l.updateMatrixWorld(true);
+      if (l.userData.leanBox) {
+        leaves[n] = l;
+        boxFor(l, n, true); // also queues the sub-boxes again
+        return;
+      }
+    }
+    const u = l.userData;
+    if (leaves[n] !== l) {
+      leaves[n] = l;
+      const b = u.leanBox;
+      if (b) copyBox(offset, b);
+      else boxes[offset] = NaN;
+    }
+    if (!u.leanBox) boxQueue.push(n);
+    if (u.leanSub === undefined) subQueue.push(l);
+  }
   const isStaticRoot = o => o === worldRoot || (o.isGroup && /^props_/.test(o.name));
   function rebuild() {
     st.rebuilds++;
     if (worldRoot && worldRoot.matrixAutoUpdate) { worldRoot.updateMatrix(); worldRoot.matrixAutoUpdate = false; }
-    leaves = []; leafGroup = []; always = []; groups = []; groupLast = []; boxQueue = [];
-    const gp = [], gk = [];
-    const addGroup = (o, parent) => { const n = groups.length; groups.push(o); gp.push(parent); gk.push(o.children.length); groupLast.push(o.children[o.children.length - 1]); return n; };
+    leafCount = always.length = groups.length = groupLast.length = boxQueue.length = subQueue.length = 0;
+    const addGroup = (o, parent) => {
+      const n = groups.length;
+      groups.push(o);
+      groupParent[n] = parent;
+      groupKids[n] = o.children.length;
+      groupLast.push(o.children[o.children.length - 1]);
+      return n;
+    };
     const walk = (o, g, under) => {
       if (under && o.matrixAutoUpdate && o.isMesh && /^(far_|hills_)/.test(o.name)) { o.updateMatrix(); o.matrixAutoUpdate = false; }   // the far terrain and hill chunks never move; they were left out when the tile parts were frozen
       if (o.matrixAutoUpdate || !(o.isMesh || o.isGroup || o.type === 'Object3D')) { always.push(o); return; }
+      if (o.isMesh && o.frustumCulled && !o.children.length && !o.isSkinnedMesh) { addLeaf(o, g); return; }
       if (o.matrixWorldNeedsUpdate) o.updateMatrixWorld(true);
-      if (o.isMesh) {
-        if (!o.frustumCulled || o.children.length || o.isSkinnedMesh) { always.push(o); return; }
-        leaves.push(o); leafGroup.push(g); return;
-      }
+      if (o.isMesh) { always.push(o); return; }
       const n = addGroup(o, g);
-      for (const c of o.children) walk(c, n, under);
+      for (const c of o.children) {
+        // Distance-managed props are instanced meshes under a tile group.
+        // Send ordinary frozen cells straight to the packed leaf list.
+        if (!under && c._cellLevel && !c.matrixAutoUpdate && c.frustumCulled && !c.children.length)
+          addLeaf(c, n);
+        else walk(c, n, under);
+      }
     };
     const r = addGroup(scene, -1);
     for (const c of scene.children) {
       if (isStaticRoot(c)) walk(c, r, c === worldRoot);
-      else if (c.isMesh && !c.matrixAutoUpdate && c.frustumCulled && !c.children.length) { if (c.matrixWorldNeedsUpdate) c.updateMatrixWorld(true); leaves.push(c); leafGroup.push(r); }
+      else if (c.isMesh && !c.matrixAutoUpdate && c.frustumCulled && !c.children.length) addLeaf(c, r);
       else always.push(c);
     }
-    groupOk = new Uint8Array(groups.length); groupParent = Int32Array.from(gp); groupKids = Int32Array.from(gk);
-    if (boxes.length < leaves.length * BOX) boxes = new Float32Array(leaves.length * 2 * BOX);
-    subQueue.length = 0;
-    for (let n = 0; n < leaves.length; n++) { boxes[n * BOX] = NaN; const l = leaves[n]; const bb = l.userData.leanBox ? boxFor(l, n) : false; if (!bb) boxQueue.push(n); if (l.userData.leanSub === undefined) subQueue.push(l); }   // (a leaf with no box yet waits in boxQueue and is drawn as three decides until boxStep has made it: a new tile's hundreds of leaves were all boxed in the frame their group joined the scene)
+    leafWords.length = (leafCount + 31) >>> 5;
+    leaves.length = leafGroup.length = leafCount;
+    if (groupOk.length < groups.length) groupOk = new Uint8Array(2 * groups.length);
     st.leaves = leaves.length; st.groups = groups.length; st.always = always.length;
     staticsDirty = true;
   }
-  const _box = new THREE.Box3(), _m = new THREE.Matrix4(), subQueue = [], st_ = { subs: 0 };
+  const _box = new THREE.Box3(), subQueue = [], st_ = { subs: 0 };
   function boxFor(l, n, again) {   // the world box of a leaf, kept on the leaf (the lists are rebuilt several times a second while tiles stream in); a big geometry's box is computed later, a little at a time, and the leaf stays visible until then
     const o = n * BOX; let c = l.userData.leanBox;
     if (!c || again) {
       const geo = l.geometry; let b;
-      if (l.isInstancedMesh) { if (!geo.boundingBox) { if (geo.attributes.position.count > 20000) return false; geo.computeBoundingBox(); } l.computeBoundingBox(); l.userData.leanV = l.instanceMatrix.version * 65536 + l.count; b = l.boundingBox; }
+      if (l.isInstancedMesh) { if (!geo.boundingBox) { if (geo.attributes.position.count > 20000) return false; geo.computeBoundingBox(); } b = instanceBounds(l); l.userData.leanV = l.instanceMatrix.version * 65536 + l.count; }
       else { if (!geo.boundingBox) { if (geo.attributes.position && geo.attributes.position.count > 8000) return false; geo.computeBoundingBox(); } b = geo.boundingBox; }
-      _box.copy(b); _box.applyMatrix4(l.matrixWorld);
+      transformedBox(_box, b, l.matrixWorld.elements);
       c = l.userData.leanBox = [_box.min.x, _box.min.z, _box.max.x, _box.max.z, _box.max.y, _box.min.y];
       if (again) { l.userData.leanSub = undefined; l.userData.leanJob = null; l.userData.leanLast = 0; l.userData.leanRuns = null; subQueue.push(l); }
     }
-    boxes[o] = c[0]; boxes[o + 1] = c[1]; boxes[o + 2] = c[2]; boxes[o + 3] = c[3]; boxes[o + 4] = c[4]; boxes[o + 5] = c[5];
+    copyBox(o, c);
     return true;
+  }
+  function copyBox(o, c) {
+    boxes[o] = c[0]; boxes[o + 1] = c[1]; boxes[o + 2] = c[2]; boxes[o + 3] = c[3]; boxes[o + 4] = c[4]; boxes[o + 5] = c[5];
   }
   // A single box round a 250 m chunk or a whole market catches one open street and the lot is drawn. So big leaves also get boxes per part of their area, each grown to hold whole triangles
   // or instances (none of them is cut, so there is no gap between them), and a leaf is hidden when every part is. The far terrain and far city change their index ranges as tiles come and go: they keep the one box.
@@ -190,17 +299,21 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     if (!c || tris < SUB_TRIS || (c[2] - c[0] < SUB_MIN && c[3] - c[1] < SUB_MIN) || /^(far_|hills_|farcity)/.test(l.name)) { u.leanSub = null; return budget; }
     let J = u.leanJob;
     if (!J) J = u.leanJob = { i: 0, cell: Math.max(32, Math.max(c[2] - c[0], c[3] - c[1]) / SUB_DIV), m: new Map() };
+    // Adjacent triangles usually land in the same cell. Keep the last
+    // lookup local to this slice, including when it resumes a partial mesh.
+    let lastKey, lastPart;
     const m = J.m, cell = J.cell, add = (cx, cz, x0, z0, x1, z1, y, yb) => {
-      const k = Math.floor(cx / cell) * 65536 + Math.floor(cz / cell); let b = m.get(k);
+      const k = Math.floor(cx / cell) * 65536 + Math.floor(cz / cell); let b = k === lastKey ? lastPart : m.get(k);
       if (!b) { m.set(k, b = [x0, z0, x1, z1, y, yb]); b.part = m.size - 1; }
       else { if (x0 < b[0]) b[0] = x0; if (z0 < b[1]) b[1] = z0; if (x1 > b[2]) b[2] = x1; if (z1 > b[3]) b[3] = z1; if (y > b[4]) b[4] = y; if (yb < b[5]) b[5] = yb; }
+      lastKey = k; lastPart = b;
       return b.part;
     };
     const P = pos.array, st = pos.itemSize, idx = geo.index ? geo.index.array : null;
     if (l.isInstancedMesh) {
       const A = l.instanceMatrix.array, gb = geo.boundingBox, n = l.count;
       for (; J.i < n && budget > 0; J.i++, budget--) {   // (a step's share of instances, as the triangles below: a market's thousand stalls were one step)
-        const o = J.i * 16; _m.fromArray(A, o); _box.copy(gb).applyMatrix4(_m);
+        transformedBox(_box, gb, A, J.i * 16);
         add((_box.min.x + _box.max.x) / 2, (_box.min.z + _box.max.z) / 2, _box.min.x, _box.min.z, _box.max.x, _box.max.z, _box.max.y, _box.min.y);
       }
       if (J.i < n) return budget;
@@ -239,6 +352,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     u.leanRuns = { start, count, frame: -1, n: 0, firsts: new Int32Array(parts), counts: new Int32Array(parts) };
   }
   function boxStep() {   // the big ones, about a tile's worth of vertices a frame
+    const started = performance.now();
     let left = 60000;
     while (boxQueue.length && left > 0) {
       const n = boxQueue.pop(), l = leaves[n], geo = l.geometry;
@@ -249,8 +363,20 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     }
     st.pendingBoxes = boxQueue.length;
     if (on.occ) {
-      let budget = MAX_TRIS_STEP;
-      while (subQueue.length && budget > 0) { const l = subQueue[subQueue.length - 1]; budget = subBoxes(l, budget); if (l.userData.leanSub !== undefined) subQueue.pop(); }
+      // A triangle limit alone can take several ms on slower devices.
+      // Check time between chunks. Unfinished meshes keep their full draw.
+      let budget = MAX_TRIS_STEP, steps = 0, checked = budget;
+      while (subQueue.length && budget > 0) {
+        const l = subQueue[subQueue.length - 1];
+        if (!l.userData.leanBox && boxQueue.length) break;
+        const chunk = Math.min(4096, budget);
+        budget -= chunk - subBoxes(l, chunk);
+        if (l.userData.leanSub !== undefined) subQueue.pop();
+        if (++steps >= 16 || checked - budget >= 4096 || l.userData.leanSub === undefined) {
+          if (performance.now() - started >= 0.75) break;
+          checked = budget; steps = 0;
+        }
+      }
     }
   }
   function structureChanged() {
@@ -263,12 +389,27 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
 
   // ---------- the fan of rays ----------
+  const fanGrid = createFanGrid(NC, EMPTY);
   const recD = new Float32Array((RAYS + 1) * REC), recS = new Float32Array((RAYS + 1) * REC), recN = new Int32Array(RAYS + 1);
   const _c = new THREE.Vector3(), _f = new THREE.Vector3();
   const sTop = new Float32Array(RAYS + 1), sBot = new Float32Array(RAYS + 1);   // per ray: the slope of the top and the bottom of the view along it
   const topA = new THREE.Vector3(), topB = new THREE.Vector3(), botA = new THREE.Vector3(), botB = new THREE.Vector3(), _nT = new THREE.Vector3(), _nB = new THREE.Vector3();
   let camX = 0, camY = 0, camZ = 0, fx = 0, fz = 1, X = 1, fanOK = false;
+  // The angular fan encloses the widest part of a pitched view. Reject
+  // boxes wholly beyond its actual sides before dividing all four corners.
+  const viewClip = new THREE.Matrix4(), viewPlanes = new THREE.Frustum();
+  // The supporting corner of every box is the same for a given plane.
+  // Resolve its three offsets once per camera instead of branching per box.
+  const side = new Float64Array(4 * 4), corner = new Uint8Array(4 * 4);
+  const horizontal = new Float64Array(4);
   function setupFan(cam) {
+    viewPlanes.setFromProjectionMatrix(viewClip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (let i = 0; i < 4; i++) {
+      const p = viewPlanes.planes[i], n = p.normal, k = i * 4;
+      horizontal[i] = Math.hypot(n.x, n.z);
+      side[k] = n.x; side[k+1] = n.z; side[k+2] = n.y; side[k+3] = p.constant;
+      corner[k] = n.x < 0 ? 0 : 2; corner[k+1] = n.z < 0 ? 1 : 3; corner[k+2] = n.y < 0 ? 5 : 4;
+    }
     cam.getWorldPosition(_c); camX = _c.x; camY = _c.y; camZ = _c.z;
     cam.getWorldDirection(_f);
     const h = Math.hypot(_f.x, _f.z);
@@ -286,18 +427,23 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     X = mx * 1.02;
     _nT.crossVectors(topB, topA); _nB.crossVectors(botA, botB);   // the top and bottom planes of the view, through the eye. On a plane the slope along a horizontal direction is a straight sum, so it is known ray by ray
     const nearlyFlat = Math.abs(_nT.y) < 1e-4 * _nT.length() || Math.abs(_nB.y) < 1e-4 * _nB.length();
+    const left = Math.floor(camX / T) - 1, north = Math.floor(camZ / T) - 1;
+    fanGrid.update(grids, key, left, north);
+    castFan(fanGrid.heights, fanGrid.width, left * T, north * T, camX, camY, camZ, X, fx, fz, nearlyFlat);
+  }
+  // Keep the camera numbers local to the inner loop. WebKit can optimise
+  // this independently of the matrix and grid setup, even on a moving view.
+  function castFan(heights, width, x0, z0, camX, camY, camZ, X, fx, fz, nearlyFlat) {
     let steps = 0;
     for (let e = 0; e <= RAYS; e++) {
       const sx = -X + 2 * X * e / RAYS, q = 1 / Math.sqrt(1 + sx * sx), dx = (fx - fz * sx) * q, dz = (fz + fx * sx) * q, base = e * REC;
       const top = nearlyFlat ? Infinity : -(_nT.x * dx + _nT.z * dz) / _nT.y + 0.002; sTop[e] = top; sBot[e] = nearlyFlat ? -Infinity : -(_nB.x * dx + _nB.z * dz) / _nB.y - 0.002;
-      let n = 0, cur = -Infinity, gx0 = 1e9, gx1 = -1e9, gz0 = 0, gz1 = 0, g = null, open = false, step = NEAR_STEP;
+      let n = 0, cur = -Infinity, open = false, step = NEAR_STEP;
       for (let d = 0; d < MAXR; d += step) {
         if (d >= NEAR_R) step = FAR_STEP;
         const x = camX + dx * d, z = camZ + dz * d;
-        if (!(x >= gx0 && x < gx1 && z >= gz0 && z < gz1)) { const i = Math.floor(x / T), j = Math.floor(z / T); gx0 = i * T; gx1 = gx0 + T; gz0 = j * T; gz1 = gz0 + T; g = grids.get(key(i, j)) || null; }
         steps++;
-        if (g === null) { open = true; continue; }
-        const h = g[((z - gz0) / CELL | 0) * NC + ((x - gx0) / CELL | 0)];
+        const h = heights[((z - z0) / CELL | 0) * width + ((x - x0) / CELL | 0)];
         if (h === EMPTY || h !== h) { open = true; continue; }
         if (d < EYE_R) open = false;   // a solid this close may have the eye in it (the high camera in a narrow street stands in the buildings, and their walls are not drawn from inside): the first one a ray meets does not count
         if (!open) continue;
@@ -344,8 +490,32 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     while (k >= 0 && recD[base + k] > qd) k--;
     return k >= 0 && recS[base + k] > t;
   }
+  // Test the four sides explicitly so WebKit can use constant offsets
+  // in the plane and supporting-corner arrays for every scene box.
+  function outsideView(B, o) {
+    return side[0] * B[o + corner[0]] + side[1] * B[o + corner[1]] + side[2] * B[o + corner[2]] + side[3] < -0.5 ||
+      side[4] * B[o + corner[4]] + side[5] * B[o + corner[5]] + side[6] * B[o + corner[6]] + side[7] < -0.5 ||
+      side[8] * B[o + corner[8]] + side[9] * B[o + corner[9]] + side[10] * B[o + corner[10]] + side[11] < -0.5 ||
+      side[12] * B[o + corner[12]] + side[13] * B[o + corner[13]] + side[14] * B[o + corner[14]] + side[15] < -0.5;
+  }
+  function outsideCrown(B, o, radius) {
+    const x = (B[o] + B[o+2]) * 0.5, z = (B[o+1] + B[o+3]) * 0.5;
+    for (let k = 0; k < 16; k += 4) {
+      // Both bounds enclose the tree. Use the smaller projection per plane.
+      const limit = -0.5 - side[k+3] - side[k+2]*B[o + corner[k+2]];
+      if (side[k]*x + side[k+1]*z + horizontal[k >> 2]*radius < limit ||
+          side[k]*B[o + corner[k]] + side[k+1]*B[o + corner[k+1]] < limit) return true;
+    }
+    // A visible cell can straddle an entire block. Only skip an individual
+    // crown when its full wind-expanded box is hidden on every covered ray.
+    return !api.skipInstanceDepth && fanTest(B, o) === 1;
+  }
   // 0 visible, 1 behind the walls, 2 outside the fan
   function test(B, o) {
+    if (outsideView(B, o)) return 2;
+    return fanTest(B, o);
+  }
+  function fanTest(B, o) {
     const x0 = B[o], z0 = B[o + 1], x1 = B[o + 2], z1 = B[o + 3], top = B[o + 4], bot = B[o + 5];
     const ax = x0 - camX, bx = x1 - camX, az = z0 - camZ, bz = z1 - camZ;
     const ndx = Math.max(0, ax, -bx), ndz = Math.max(0, az, -bz), near2 = ndx * ndx + ndz * ndz;
@@ -353,18 +523,48 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     // Reuse each axis projection for both corners. Keep boxes straddling
     // the camera plane for Three and skip division for boxes behind it.
     const u = ax * fx, v = bx * fx, w = az * fz, h = bz * fz;
-    const f00 = u + w, f01 = u + h, f10 = v + w, f11 = v + h;
-    if (Math.min(f00, f01, f10, f11) <= 0.1)
-      return Math.max(f00, f01, f10, f11) <= 0.1 ? 2 : 0;
-    const l = ax * -fz, r = bx * -fz, a = az * fx, b = bz * fx;
-    const s00 = (l + a) / f00, s01 = (l + b) / f01, s10 = (r + a) / f10, s11 = (r + b) / f11;
-    const lo = Math.min(s00, s01, s10, s11), hi = Math.max(s00, s01, s10, s11);
+    if (Math.min(u, v) + Math.min(w, h) <= 0.1)
+      return Math.max(u, v) + Math.max(w, h) <= 0.1 ? 2 : 0;
+    // In front of the camera, projected slope increases with z for
+    // positive x and decreases with x for positive z. Select the two
+    // silhouette corners directly, including boxes spanning either axis.
+    let lo, hi;
+    if (az >= 0) {
+      lo = bx >= 0 ? (az * fx - bx * fz) / (v + w) : (bz * fx - bx * fz) / (v + h);
+      hi = ax >= 0 ? (bz * fx - ax * fz) / (u + h) : (az * fx - ax * fz) / (u + w);
+    } else if (bz <= 0) {
+      lo = ax >= 0 ? (az * fx - ax * fz) / (u + w) : (bz * fx - ax * fz) / (u + h);
+      hi = bx >= 0 ? (bz * fx - bx * fz) / (v + h) : (az * fx - bx * fz) / (v + w);
+    } else if (ax >= 0) {
+      lo = (az * fx - ax * fz) / (u + w);
+      hi = (bz * fx - ax * fz) / (u + h);
+    } else {
+      lo = (bz * fx - bx * fz) / (v + h);
+      hi = (az * fx - bx * fz) / (v + w);
+    }
     if (hi < -X || lo > X) return 2;
-    const d0 = Math.sqrt(near2), far = Math.max(ax * ax, bx * bx) + Math.max(az * az, bz * bz);
+    const d0 = Math.sqrt(near2);
     let e0 = Math.floor((lo + X) / (2 * X) * RAYS) - 1, e1 = Math.ceil((hi + X) / (2 * X) * RAYS) + 1;
     if (e0 < 0) e0 = 0; if (e1 > RAYS) e1 = RAYS;
-    const y = top - camY, yb = bot - camY, fd = Math.sqrt(far), tan = y >= 0 ? y / d0 : y / fd, tanB = yb >= 0 ? yb / fd : yb / d0;
+    const y = top - camY, yb = bot - camY,
+      fd = y < 0 || yb >= 0 ? Math.sqrt(Math.max(ax * ax, bx * bx) + Math.max(az * az, bz * bz)) : 0,
+      tan = y >= 0 ? y / d0 : y / fd, tanB = yb >= 0 ? yb / fd : yb / d0;
+    // One visible ray suffices. Along the middle ray the wall distances
+    // and slopes both increase. If the nearest wall is beyond the box or
+    // even the steepest wall is too low, skip the whole tree traversal.
+    const mid = (e0 + e1) >> 1;
+    if (tan >= sBot[mid] && tanB <= sTop[mid]) {
+      const n = recN[mid], base = mid * REC;
+      if (!n || recD[base] > d0 || recS[base+n-1] <= Math.min(tan, sTop[mid])) return 0;
+    }
     if (useTree) {
+      // Drop the differing low bits of the endpoint indices to get
+      // their smallest common subtree. Its range may include extra rays,
+      // so it can prove occlusion, never visibility. The maximum wall
+      // distance and minimum slope must both clear the entire box.
+      const node = (TN + e0) >> (32 - Math.clz32(e0 ^ e1));
+      if ((tD1[node] <= d0 && tS1[node] > tan) ||
+          (tDL[node] <= d0 && tSL[node] > tan)) return 1;
       for (let l = e0 + TN, r = e1 + TN + 1; l < r; l >>= 1, r >>= 1) {
         if (l & 1 && !hid(l++, d0, tan, tanB)) return 0;
         if (r & 1 && !hid(--r, d0, tan, tanB)) return 0;
@@ -392,9 +592,26 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     return 1;
   }
 
+  // A coarse ground block is only 200 triangles. Keep the first through
+  // last visible blocks in one draw, without testing the ones in between.
+  function pickSpan(F, R) {
+    let a = 0, b = F.length / BOX - 1;
+    while (a <= b && test(F, a * BOX) !== 0) a++;
+    if (a > b) return 1;
+    while (b > a && test(F, b * BOX) !== 0) b--;
+    const end = F.length / BOX - 1;
+    R.n = 1; R.frame = frameNo;
+    R.firsts[0] = R.start[a];
+    R.counts[0] = R.start[b] + R.count[b] - R.start[a];
+    st.runTris += R.counts[0] / 3;
+    st.runWhole += (R.start[end] + R.count[end]) / 3;
+    return 0;
+  }
+
   // The parts of a mesh sorted by part: which runs of its index to draw this frame. Neighbouring runs in view join up.
   function pickRuns(B, o, F, R) {
     const v = test(B, o); if (v !== 0) return v;
+    if (R.singleSpan) return pickSpan(F, R);
     let n = 0, tot = 0;
     const { start, count, firsts, counts } = R;
     for (let p = 0, q = 0; q < F.length; p++, q += BOX) {
@@ -404,11 +621,15 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       else { firsts[n] = start[p]; counts[n] = count[p]; n++; }
     }
     if (!n) return 1;
-    R.n = n; R.frame = frameNo; st.runTris += tot / 3; st.runWhole += (start[start.length - 1] + count[count.length - 1]) / 3;
+    R.n = n; R.frame = frameNo; st.runTris += tot / 3; st.runWhole += (start[F.length / BOX - 1] + count[F.length / BOX - 1]) / 3;
     return 0;
   }
 
   // ---------- each frame, after the props' distance cull and before three walks the scene ----------
+  function outsideVehicle(B, o) {
+    return outsideView(B, o) || (!api.skipInstanceDepth && fanTest(B, o) === 1);
+  }
+  const batches = viewBatches(test, outsideVehicle, outsideCrown);
   const trueChildren = { saved: null }, flat = [];
   const hiddenNow = [];   // what occ removed this frame (read by the validator in tools/build/enginebench.mjs)
   const prevBR = scene.onBeforeRender, prevAR = scene.onAfterRender;
@@ -429,14 +650,20 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       useTree = draw.tree && fanOK; if (useTree) buildTree();
       const t3 = performance.now(); st.fanT += t3 - t2;
       flat.length = 0; hiddenNow.length = 0; frameNo++; st.runTris = 0; st.runWhole = 0;
+      const trackHidden = api.trackHidden;
+      const batch = on.parts && fanOK && !api.wholeInstances && on.shadow && sun.castShadow;
       for (let n = 0; n < always.length; n++) {
         const a = always[n]; if (a.isInstancedMesh && a.count === 0) continue;   // an empty pool still costs three a full program setup
         const m = a.userData.leanMover;   // something that moves but stays inside known boxes (src/environment/sea.js, the boats)
-        if (m && fanOK && a.visible && verdict(m.box, 0, m.parts, m) !== 0) { hiddenNow.push(a); continue; }
-        flat.push(a);
+        if (m && fanOK && a.visible && verdict(m.box, 0, m.parts, m) !== 0) { if (trackHidden) hiddenNow.push(a); continue; }
+        if (!batch || !a.userData.viewMaterial || !batches.add(a, api.wholeVehicles)) flat.push(a);
       }
       let hid = 0, out = 0, tested = 0;
-      for (let n = 0; n < leaves.length; n++) {
+      let remaining = 0, word = -1;
+      while (remaining || word + 1 < leafWords.length) {
+        if (!remaining) { remaining = leafWords[++word]; if (!remaining) continue; }
+        const n = word * 32 + 31 - Math.clz32(remaining & -remaining);
+        remaining &= remaining - 1;
         const l = leaves[n];
         if (l.matrixWorldNeedsUpdate) { l.updateMatrixWorld(true); boxFor(l, n, true); staticsDirty = true; }   // a frozen object that was moved
         if (!l.visible || !groupOk[leafGroup[n]]) continue;
@@ -444,21 +671,36 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         const o = n * BOX;
         if (fanOK && boxes[o] === boxes[o]) {
           tested++;
-          const U = l.userData, runs = U.leanRuns;
+          const U = l.userData, runs = on.parts && U.leanRuns;
           const v = runs ? pickRuns(boxes, o, U.leanSub, runs) : verdict(boxes, o, U.leanSub, U);
-          if (v === 1) { hid++; hiddenNow.push(l); continue; }
-          if (v === 2) { out++; hiddenNow.push(l); continue; }
+          if (v === 1) { hid++; if (trackHidden) hiddenNow.push(l); continue; }
+          if (v === 2) { out++; if (trackHidden) hiddenNow.push(l); continue; }
         }
-        flat.push(l);
+        if (!batch || !l.userData.viewMaterial || !batches.add(l, api.wholeVehicles)) flat.push(l);
       }
+      batches.flush(flat, api.wholeTrees);
       st.leafT += performance.now() - t3; st.fr++;
       st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - always.length;
+      if (pendingUpload) {
+        const { g, attrs } = pendingUpload;
+        savedAttributes = g.attributes;
+        g.attributes = attrs;
+        uploadMesh.geometry = g;
+        flat.push(uploadMesh);
+        pendingUpload.sent = true;
+      } else if (facades.length) uploadFacade(flat);
       trueChildren.saved = scene.children; scene.children = flat;
     }
     st.cullMs = performance.now() - t0;
   };
   scene.onAfterRender = function (...a) { restore(); drawReset(); prevAR.apply(this, a); };
-  const restore = () => { if (trueChildren.saved) { scene.children = trueChildren.saved; trueChildren.saved = null; } };
+  const restore = () => {
+    if (!trueChildren.saved) return;
+    scene.children = trueChildren.saved;
+    trueChildren.saved = null;
+    if (savedAttributes) { uploadMesh.geometry.attributes = savedAttributes; savedAttributes = null; }
+    uploadMesh.geometry = emptyGeometry;
+  };
 
   // ---------- drawing only the runs in view ----------
   // Between three's own call and GL: its render of a mesh with runs picked this frame becomes a few plain draws with no state change in between, for the main view only.
@@ -492,7 +734,23 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     gl0.bindVertexArray = v => { threeVao = glVao = v; bva(v); };
     gl0.useProgram = p => { prog = p; runMat = null; usp(p); };
     const srt = renderer.setRenderTarget; renderer.setRenderTarget = function (a, b, c) { runMat = null; return srt.call(this, a, b, c); };   // three starts its materials over there too
-    gl0.deleteVertexArray = v => { epoch++; if (v === glVao) glVao = null; if (v === threeVao) threeVao = null; dva(v); };   // a geometry or a program let go: every mesh asks three for its vertex array again
+    // Colour and depth records (and multiple meshes) can share one VAO.
+    // Retiring it invalidates all of its users without flushing unrelated
+    // draws. Only a lost context invalidates the entire generation.
+    const lives = new WeakMap(), retired = { epoch: 0 };
+    function lifetime(vao) {
+      if (!vao) return retired;
+      let life = lives.get(vao);
+      if (!life) { life = { epoch }; lives.set(vao, life); }
+      return life;
+    }
+    gl0.deleteVertexArray = v => {
+      const life = lives.get(v);
+      if (life) life.epoch = 0;
+      if (v === glVao) glVao = null;
+      if (v === threeVao) threeVao = null;
+      dva(v);
+    };
     // three is not told that another vertex array is bound; the one it believes in comes back the moment it draws or touches a vertex array's state without binding one first
     const backToThree = () => { if (glVao !== threeVao) { bva(threeVao); glVao = threeVao; } };
     for (const name of ['enableVertexAttribArray', 'disableVertexAttribArray', 'vertexAttribPointer', 'vertexAttribIPointer', 'vertexAttribDivisor']) { const f = gl0[name].bind(gl0); gl0[name] = (a, b, c, d, e, g) => { backToThree(); f(a, b, c, d, e, g); }; }
@@ -519,7 +777,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       return s;
     };
     // The vertex array three bound for a mesh, kept on the mesh, good while the geometry has the same attributes and the same index, uploaded (three sends a changed index up in its own draw).
-    const stale = d => { d.epoch = 0; return false; };
+    const stale = d => { d.life = retired; return false; };
     const fresh = (d, g, ob) => {
       const ix = g.index; if (d.idx !== ix || (ix !== null && ix.version !== d.idxVer) || d.im !== ob.instanceMatrix || d.ic !== ob.instanceColor) return stale(d);
       const A = g.attributes, ao = d.ao; let i = 0;
@@ -528,14 +786,14 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     };
     const record = (ob, g, depth) => {
       let d = depth ? ob._leanDepth : ob._leanDraw; const ix = g.index;
-      if (d === undefined) d = ob[depth ? '_leanDepth' : '_leanDraw'] = { geo: null, prog: null, vao: null, epoch: 0, idx: null, idxVer: 0, type: 0, bytes: 1, im: undefined, ic: undefined, ao: [] };   // (not in userData: three copies that as JSON)
-      else if (d.epoch === epoch && d.geo === g && d.prog === prog && d.vao === threeVao && d.type === dType) return;
-      d.geo = g; d.prog = prog; d.vao = threeVao; d.epoch = epoch; d.idx = ix; d.idxVer = ix !== null ? ix.version : 0; d.type = dType; d.bytes = dType === gl0.UNSIGNED_INT ? 4 : dType === gl0.UNSIGNED_SHORT ? 2 : 1; d.im = ob.instanceMatrix; d.ic = ob.instanceColor;
+      if (d === undefined) d = ob[depth ? '_leanDepth' : '_leanDraw'] = { geo: null, prog: null, vao: null, life: retired, idx: null, idxVer: 0, type: 0, bytes: 1, im: undefined, ic: undefined, ao: [] };   // (not in userData: three copies that as JSON)
+      else if (d.life.epoch === epoch && d.geo === g && d.prog === prog && d.vao === threeVao && d.type === dType) return;
+      d.geo = g; d.prog = prog; d.vao = threeVao; d.life = lifetime(threeVao); d.idx = ix; d.idxVer = ix !== null ? ix.version : 0; d.type = dType; d.bytes = dType === gl0.UNSIGNED_INT ? 4 : dType === gl0.UNSIGNED_SHORT ? 2 : 1; d.im = ob.instanceMatrix; d.ic = ob.instanceColor;
       const A = g.attributes, ao = d.ao; let i = 0; for (const k in A) ao[i++] = A[k]; ao.length = i;
     };
     function quick(g, mat, ob, grp, R) {
       const d = mat.isMeshDepthMaterial === true || mat.isMeshDistanceMaterial === true ? ob._leanDepth : ob._leanDraw;   // a mesh is drawn into the shadow map with another program, so another vertex array
-      if (d === undefined || d.geo !== g || d.prog !== prog || d.epoch !== epoch || !fresh(d, g, ob)) return false;
+      if (d === undefined || d.geo !== g || d.prog !== prog || d.life.epoch !== epoch || !fresh(d, g, ob)) return false;
       if (!runU) {
         const cp = props.get(mat).currentProgram; if (!cp || cp.program !== prog) { runMat = null; return false; }
         const U = cp.getUniforms().map; uMV = U.modelViewMatrix; uN = U.normalMatrix; uM = U.modelMatrix; runU = true;
@@ -571,10 +829,10 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const stand = { attributes: null, morphAttributes: null, index: null, drawRange: { start: 0, count: -1 } };
     function first(self, c, sc, g, mat, ob, grp, R) {
       const d = mat.isMeshDepthMaterial === true || mat.isMeshDistanceMaterial === true ? ob._leanDepth : ob._leanDraw;
-      if (d === undefined || d.geo !== g || d.epoch !== epoch || !fresh(d, g, ob)) return false;
+      if (d === undefined || d.geo !== g || d.life.epoch !== epoch || !fresh(d, g, ob)) return false;
       stand.attributes = g.attributes; stand.morphAttributes = g.morphAttributes;
       rbd.call(self, c, sc, stand, mat, ob, null);
-      if (d.prog !== prog || d.epoch !== epoch) return false;
+      if (d.prog !== prog || d.life.epoch !== epoch) return false;
       tail(g, ob, grp, R, d);
       return true;
     }
@@ -694,6 +952,45 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     for (let n = 0; n < leaves.length; n++) { const l = leaves[n]; if (l.castShadow && l.visible && groupOk[leafGroup[n]]) { ownDepth(l); statics.push(l); } }
     for (let n = 0; n < always.length; n++) always[n].traverse(ownDepth);
   }
+  // A single tree cell can outweigh a whole street of small casters.
+  // Schedule the largest draws first, without dropping off-camera meshes:
+  // the shadow renderer still checks each one at its actual draw time.
+  const slices = Array.from({ length: SLICES }, () => []);
+  const load = new Float64Array(SLICES), weights = [], order = [];
+  const byCost = (a, b) => weights[b] - weights[a];
+  function scheduleStatics() {
+    const per = poseReady ? Math.max(1, Math.ceil(statics.length / SLICES)) : Math.max(1, statics.length);
+    const count = Math.max(1, Math.ceil(statics.length / per));
+    for (const slice of slices) slice.length = 0;
+    if (count === 1 || api.linearShadows) {
+      for (let i = 0; i < statics.length; i++) slices[Math.floor(i / per)].push(statics[i]);
+      return count;
+    }
+    pendLight.shadow.updateMatrices(pendLight);
+    const frustum = pendLight.shadow.getFrustum();
+    load.fill(0);
+    order.length = 0;
+    let next = 0;
+    for (let i = 0; i < statics.length; i++) {
+      const o = statics[i], g = o.geometry;
+      if (!g || (o.frustumCulled && !o.intersectsFrustum(frustum))) {
+        slices[next++ % count].push(o);
+        continue;
+      }
+      const elements = (g.index || g.attributes.position)?.count || 0;
+      // Include fixed per-draw work, even on tiny objects.
+      weights[i] = 900 + Math.min(elements, g.drawRange.count) * (o.isInstancedMesh ? o.count : 1);
+      order.push(i);
+    }
+    order.sort(byCost);
+    for (const i of order) {
+      let lightest = 0;
+      for (let j = 1; j < count; j++) if (load[j] < load[lightest]) lightest = j;
+      slices[lightest].push(statics[i]);
+      load[lightest] += weights[i];
+    }
+    return count;
+  }
   const dynamicCasters = [];
   const shadowRender = function (lights, sc, cam) {
     restore();   // what occ took out of the main view may still cast a shadow into it
@@ -708,16 +1005,15 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       job = { n: 0, pose: {}, first: true, turn: !poseReady || turned };
       if (job.turn) snapped(job.pose, tx.x, tx.y, tx.z, sx, sy, sz); else snapped(job.pose, tx.x, tx.y, tx.z, pose.dx, pose.dy, pose.dz);
       setLight(pendLight, job.pose);
-      collectStatics(); staticsDirty = false; st.statics = statics.length; lastRefresh = now;
+      collectStatics(); job.count = scheduleStatics(); staticsDirty = false; st.statics = statics.length; lastRefresh = now;
     }
     const clear = renderer.clear;
     if (job) {   // a slice of the static casters into the map that is on its way; the very first map, or a jump, is drawn whole
-      const per = poseReady ? Math.ceil(statics.length / SLICES) : statics.length;
-      staGroup.children = statics.slice(job.n, job.n + per); job.n += per;
+      staGroup.children = slices[job.n++];
       if (!job.first) renderer.clear = noop;
       origRender.call(this, [pendLight], staGroup, cam);
       renderer.clear = clear; job.first = false;
-      if (job.n >= statics.length) {
+      if (job.n >= job.count) {
         if (ghost && job.turn && poseReady && Math.abs(job.pose.x - pose.x) < MOVE * 4 && Math.abs(job.pose.z - pose.z) < MOVE * 4) {   // the sun turned: the map it replaces fades out (not after a teleport)
           const r = oldStaticRT; oldStaticRT = staticRT; staticRT = pendRT; pendRT = r; Object.assign(oldPose, pose); setLight(oldLight, oldPose); fadeT0 = now; st.fades = (st.fades || 0) + 1;
         } else { const r = staticRT; staticRT = pendRT; pendRT = r; }
@@ -765,11 +1061,15 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
 
   const api = {
     bypass: false,   // set by the bench: one render exactly as without this module (the whole scene, three's own shadow pass)
+    linearShadows: false,   // compare with the original equal-object slices
+    wholeVehicles: false,
+    wholeTrees: false,   // compare against complete tree cells at the same camera
+    wholeInstances: false, instances: batches.stats,
     wholeParts: false,   // set by the bench: draw every part of a mesh sorted by part
     parts: on,
     draw,   // the draw path's switches, live: game.lean.draw.quick = false
     stats: () => ({ ...st, subs: st_.subs, subPending: subQueue.length }),
-    hiddenNow,
+    trackHidden: false, hiddenNow,
     debug: { recN, recD, recS, grids, leaves: () => leaves, always: () => always, pose, view: () => ({ X, fanOK, camY, sTop, sBot }) },
   };
   return api;

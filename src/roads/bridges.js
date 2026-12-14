@@ -17,6 +17,7 @@
 //
 // Secret spot: LANDMARK_ZONES. Falling off the Ponte Corleone (Viale Regione Siciliana over the Oreto, next to Baby Luna) fires
 // window event 'pd-landmark' with { id: 'baby-luna-jump', x, z, fall } once per fall, and calls the listeners of onLandmarkEvent().
+import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
 import { Buf, hooks } from '../core/core.js';
 import { TEX } from './streets.js';
@@ -309,20 +310,39 @@ export function inCut(x, z) {
 export function cutTouches(x0, z0, x1, z1) {
   if (!cutGrid.size) return false;
   for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) for (let iz = Math.floor(z0 / CELL); iz <= Math.floor(z1 / CELL); iz++) {
+    if (!cutGrid.hit[hk(ix, iz)]) continue;
     const a = cutGrid.get(ck(ix, iz)); if (a) for (const q of a) if (q.bx1 >= x0 && q.bx0 <= x1 && q.bz1 >= z0 && q.bz0 <= z1) return true;
   }
   return false;
 }
-// a convex polygon [x, z, ...] cut by the line nx * x + nz * z = d: the part with nx * x + nz * z <= d (keep 1) or >= d (keep -1)
-function clipPoly(P, nx, nz, d, keep) {
-  const out = [], n = P.length / 2;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n, ax = P[2 * i], az = P[2 * i + 1], bx = P[2 * j], bz = P[2 * j + 1];
-    const sa = (nx * ax + nz * az - d) * keep, sb = (nx * bx + nz * bz - d) * keep;
-    if (sa <= 0) out.push(ax, az);
-    if ((sa < 0 && sb > 0) || (sa > 0 && sb < 0)) { const t = sa / (sa - sb); out.push(ax + (bx - ax) * t, az + (bz - az) * t); }
+// Split a convex polygon against one wall. Most walls leave the
+// entire polygon on one side. Reuse it in that case. For a crossing,
+// emit each intersection in both halves in the original winding order.
+const outsideCut = [];
+function splitCut(P, nx, nz, d, pieces) {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < P.length; i += 2) {
+    const s = nx * P[i] + nz * P[i + 1] - d;
+    lo = Math.min(lo, s); hi = Math.max(hi, s);
   }
-  return out;
+  if (hi < 0) return P;
+  if (lo > 0) return outsideCut; // no remainder, caller keeps the original
+  const inside = [], outside = [];
+  let sa = nx * P[0] + nz * P[1] - d;
+  for (let i = 0; i < P.length; i += 2) {
+    const j = i + 2 === P.length ? 0 : i + 2;
+    const ax = P[i], az = P[i + 1], bx = P[j], bz = P[j + 1];
+    const sb = nx * bx + nz * bz - d;
+    if (sa <= 0) inside.push(ax, az);
+    if (sa >= 0) outside.push(ax, az);
+    if ((sa < 0 && sb > 0) || (sa > 0 && sb < 0)) {
+      const t = sa / (sa - sb), x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+      inside.push(x, z); outside.push(x, z);
+    }
+    sa = sb;
+  }
+  if (outside.length >= 6 && polyArea(outside) > 1e-4) pieces.push(outside);
+  return inside;
 }
 const polyArea = P => { let a = 0; const n = P.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; a += P[2 * i] * P[2 * j + 1] - P[2 * j] * P[2 * i + 1]; } return Math.abs(a) / 2; };
 // A triangle of a ground-draped mesh, cut along the walls of every open cutting it crosses: null where it crosses none, else { out: polygons outside every
@@ -332,6 +352,7 @@ export function cutPieces(ax, az, bx, bz, cx, cz) {
   const x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), z0 = Math.min(az, bz, cz), z1 = Math.max(az, bz, cz);
   let qs = null;
   for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) for (let iz = Math.floor(z0 / CELL); iz <= Math.floor(z1 / CELL); iz++) {
+    if (!cutGrid.hit[hk(ix, iz)]) continue;
     const a = cutGrid.get(ck(ix, iz)); if (a) for (const q of a) if (q.bx1 >= x0 && q.bx0 <= x1 && q.bz1 >= z0 && q.bz0 <= z1) (qs || (qs = new Set())).add(q);
   }
   if (!qs) return null;
@@ -341,9 +362,7 @@ export function cutPieces(ax, az, bx, bz, cx, cz) {
     for (const P of out) {
       const pieces = []; let rest = P;
       for (let i = 0; i < 4 && rest.length >= 6; i++) {
-        const o = clipPoly(rest, q.pl[3 * i], q.pl[3 * i + 1], q.pl[3 * i + 2], -1);
-        if (o.length >= 6 && polyArea(o) > 1e-4) pieces.push(o);
-        rest = clipPoly(rest, q.pl[3 * i], q.pl[3 * i + 1], q.pl[3 * i + 2], 1);
+        rest = splitCut(rest, q.pl[3 * i], q.pl[3 * i + 1], q.pl[3 * i + 2], pieces);
       }
       if (rest.length >= 6 && polyArea(rest) > 1e-4) { next.push(...pieces); ins.push(rest); hit = true; }
       else next.push(P);   // (it does not reach into this one: kept whole)
@@ -1560,12 +1579,37 @@ function groundStrip(o) {
 }
 function groundStrips() { if (!root) return; for (const o of GROUND.values()) if (!o.mesh) { try { o.mesh = groundStrip(o); if (o.mesh) { hooks.prep?.(o.mesh); root.add(o.mesh); } } catch (e) { console.error('[bridges] strip', o.rec.id, e); } } }
 function groundLeave(key) { for (const [id, o] of GROUND) { if (!o.tiles.delete(key) || o.tiles.size) continue; if (o.mesh) { o.mesh.parent && o.mesh.parent.remove(o.mesh); o.mesh.geometry && o.mesh.geometry.dispose(); } GROUND.delete(id); PLAIN.delete(id); } }
-const buildMesh = st => { try { st.meshes = st.rec.k === 'b' ? buildDeck(st) : st.cut ? buildTunnel(st) : null; if (st.meshes) { hooks.prep?.(st.meshes); root.add(st.meshes); } } catch (e) { console.error('[bridges]', st.id, e); } };
+function buildMesh(st, attach = true) {
+  try {
+    const mesh = st.rec.k === 'b' ? buildDeck(st) : st.cut ? buildTunnel(st) : null;
+    if (!mesh) return;
+    hooks.prep?.(mesh);
+    st.meshes = mesh;
+    if (attach) root.add(mesh);
+  } catch (e) { console.error('[bridges]', st.id, e); }
+}
+// Share detached geometry across tiles. Only onTileFull can reveal it,
+// in the same frame as the terrain cut. A neighbour may get there first.
+export function* prepareTileStructures(key) {
+  const mine = byTile.get(key); if (!mine || !root) return;
+  for (const id of mine) {
+    if (sliceOver()) yield;
+    const st = S.get(id);
+    if (!st || st.meshes || !(st.cut || groundReady(st))) continue;
+    if (st.ys0) reheight(st);
+    buildMesh(st, false);
+  }
+  if (sliceOver()) yield;
+}
 // a deck whose heights changed after it was registered (heights): its walls and its mesh again
 function reheight(st) {
   if (!heights(st)) return;
   if (walls) { walls.removeTile('s' + st.id); addWalls(st); }
-  if (st.meshes) { disposeMeshes(st); if (root) buildMesh(st); }
+  if (st.meshes) {
+    const attached = !!st.meshes.parent;
+    disposeMeshes(st);
+    if (attached && root) buildMesh(st);
+  }
 }
 export function onTileFull(key) {
   groundStrips();
@@ -1574,7 +1618,8 @@ export function onTileFull(key) {
     const st = S.get(id); if (!st) continue;
     st.full.add(key);
     if (st.ys0) reheight(st);   // this tile's ground is in: the deck's clearance over it
-    if (!st.meshes && (st.cut || groundReady(st))) { try { st.meshes = st.rec.k === 'b' ? buildDeck(st) : st.cut ? buildTunnel(st) : null; if (st.meshes) { hooks.prep?.(st.meshes); root.add(st.meshes); } } catch (e) { console.error('[bridges]', id, e); } }   // (a tunnel reads its cutting from the bake, and the baked ground where a tile is not loaded)
+    if (st.meshes && !st.meshes.parent) root.add(st.meshes);
+    else if (!st.meshes && (st.cut || groundReady(st))) buildMesh(st);
   }
 }
 export function onTileDrop(key) {

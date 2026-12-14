@@ -11,7 +11,8 @@
 // ring) is broken by unjam(); a vehicle that has stood in one place too long is taken away once nobody sees it (cull). tools/perf/gridlock.mjs counts gridlocks.
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
 import * as THREE from 'three';
-import { proj, freeCanvas } from '../core/core.js';
+import { shadowReach, trafficView } from './shadow-view.js';
+import { proj, freeCanvas, weldModel } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parked } from '../props/props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
 import { footBlocksVehicleStep, FOOT_RADIUS } from '../player/foot-collisions.js';
@@ -116,6 +117,8 @@ for (const m of TWO_WHEEL) {
 const twW = (cat, k) => TWO_WHEEL.filter(m => m.category === cat).map(m => [m.id, m.traffic.spawnWeight * k]);   // the json's own weights, scaled per kind
 for (const t of Object.values(TYPES)) {
   Object.assign(t, { vf: 1, a: 2.6, b: 3.2, T: 0.95, s0: 1.6, rmin: 4.2, vcap: 99, minW: 0 }, { ...t });
+  t.drawRadius = Math.hypot(t.L * 0.5, t.W * 0.5, 2.4) + 1;
+  t.contactRadius = Math.max(...t.circ.map(([z, r]) => Math.abs(z) + r));
   t.cls = t.bus ? 2 : t.ped ? (t.vcap < 15 || t.scooter ? 3 : 1) : 0; // 0 cars (no pedestrian streets), 1 walking-pace capable (vans), 2 buses, 3 slow ones (apes, scooters, carts: no motorways)
 }
 
@@ -276,14 +279,34 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // and built here at the theft only if that answer is not in.
   const FULL = {}, whole = {};
   for (const { id } of FAMILIES) FULL[id] = () => whole[id] || (whole[id] = buildParametricTrafficGeometry(id, { lodLevel: 0 }));
+  // The driving camera also keeps cars whose shadows might cross its view.
+  // Test each model against the actual light (including the fading shadow
+  // map) or mirror camera, using the current poses without reordering slots.
+  const modelPose = new THREE.Matrix4(), modelSphere = new THREE.Sphere();
+  function intersectsTraffic(frustum) {
+    const g = this.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    for (let i = 0; i < this.count; i++) {
+      this.getMatrixAt(i, modelPose);
+      modelSphere.copy(g.boundingSphere).applyMatrix4(modelPose).applyMatrix4(this.matrixWorld);
+      if (frustum.intersectsSphere(modelSphere)) return true;
+    }
+    return false;
+  }
   const CAP = MAXV + 16, MESH = {};
   for (const name of Object.keys(MODELS)) {
-    const m = new THREE.InstancedMesh(MODELS[name], MAT, CAP);
+    // The theft and remote-player paths still consume the original triangle
+    // lists. Only the street pool uses an indexed copy. The weld replaces
+    // every attribute, so only normals need a private copy up front.
+    const source = MODELS[name], draw = new THREE.BufferGeometry();
+    for (const [key, attr] of Object.entries(source.attributes)) draw.setAttribute(key, key === 'normal' ? attr.clone() : attr);
+    const m = new THREE.InstancedMesh(source.index ? source : weldModel(draw), MAT, CAP);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
     m.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
+    m.count = 0; m.intersectsFrustum = intersectsTraffic; m.castShadow = true; m.receiveShadow = true;
     m.userData.seats = MODELS[name].userData.seats || null; m.userData.crew = MODELS[name].userData.crew || 0;   // a car whose cabin shows: where its people sit and who they are (writeInstances)
+    m.userData.viewMaterial = MAT;
     m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;   // named for the measuring tools (src/diag/bench.js hides the traffic by it)
   }
   const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
@@ -390,9 +413,18 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         if (pl.edges[i].dead) break;
         r.push(pl.edges[i]); v.pidx = i;
       }
-      return;
+    } else {
+      while (r.length < 4) { const n = pickNext(r[r.length - 1], v.ty, v); if (!n) break; r.push(n); }
     }
-    while (r.length < 4) { const n = pickNext(r[r.length - 1], v.ty, v); if (!n) break; r.push(n); }
+    // Routes change only here, including after a shift, a turn around or
+    // a bus replan. Keep just the geometric factor. Speed limits, junction
+    // priority and boosts are still evaluated on each physics tick.
+    const turns = v.turns || (v.turns = [0, 0, 0]);
+    for (let k = 0; k + 1 < r.length; k++) {
+      const a = r[k], b = r[k + 1];
+      const angle = Math.acos(clamp(a.dx * b.dx + a.dz * b.dz, -1, 1));
+      turns[k] = angle < 0.12 ? 0 : 1 - 0.75 * Math.min(1, (angle - 0.12) / 1.3);
+    }
   }
   // A bus whose line ran out (its plan was matched while the tiles further on were not in): onto the line's new plan if that goes on from where it is, else it drives
   // on like any other vehicle, its board unchanged. Without this it stands at the end of its old plan with a queue behind it until it is culled.
@@ -655,7 +687,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const s0 = tv - L2, s1 = front + ty.L + 3, mid = (s0 + s1) / 2;
     next: for (const lat of sides) {
       // parked cars along the strip
-      const nc = parked.near(ax + dx * mid + rx * lat, az + dz * mid + rz * lat, (s1 - s0) / 2 + 4, PK_NEAR);
+      const nc = parked.near(ax + dx * mid + rx * lat, az + dz * mid + rz * lat, (s1 - s0) / 2 + 4, PK_NEAR, true);
       for (let ci = 0; ci < nc; ci++) {
         const c = PK_NEAR[ci], oa = (c.x - ax) * dx + (c.z - az) * dz, ol = (c.x - ax) * rx + (c.z - az) * rz;
         const cj = Math.abs(Math.sin(c.rot) * dx + Math.cos(c.rot) * dz), sj = Math.abs(Math.sin(c.rot) * rx + Math.cos(c.rot) * rz);
@@ -779,6 +811,16 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     v.pav = v.pavO !== 0 && Math.abs((v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz - (v.pavD || v.pavO)) < 0.5;   // on it, not just on its way there: only then it is out of the road's queues and keeps the pavement's pace
   }
 
+  // Drivers decide serially before any vehicle moves. Reuse the leader
+  // calculation instead of allocating a closure for every driver every tick.
+  const leader = { minI: 0, minGap: 1e9, blocker: null };
+  function interact(state, ty, sp, sab, ot, gap, vl, o) {
+    if (o && !ot && (o === 'player' ? pStill > 3 : o.hold2 === 2 || o.dwell > 0)) gap -= 2;   // stop two metres further back from what will stand there a while: room to pull out round it
+    const sStar = ty.s0 + Math.max(0, sp * ty.T + sp * (sp - vl) / sab), g = gap > 0.05 ? gap : 0.05;
+    const term = -ty.a * (sStar / g) * (sStar / g);
+    if (term < state.minI) state.minI = term;
+    if (gap < state.minGap) { state.minGap = gap; state.blocker = o; }
+  }
   function control(v, dt) {
     const ty = v.ty, route = v.route, e0 = route[0], rem = e0.len - v.t, L2 = ty.L / 2;
     const sp = v.v, a = ty.a, b = ty.b, sab = 2 * Math.sqrt(a * b);
@@ -790,8 +832,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     let dist = rem;
     for (let k = 0; k + 1 < route.length; k++) {
       const ek = route[k], en = route[k + 1];
-      const ang = Math.acos(clamp(ek.dx * en.dx + ek.dz * en.dz, -1, 1));
-      let vt = ang < 0.12 ? 99 : Math.max(3.2, vbase * (1 - 0.75 * Math.min(1, (ang - 0.12) / 1.3)));
+      const factor = v.turns[k];
+      let vt = factor === 0 ? 99 : Math.max(3.2, vbase * factor);
       if (k === 0 && ek.slowJ) vt = Math.min(vt, ek.giveWay ? 5.5 : 7.5);
       vt = Math.min(vt, en.v * ty.vf * 1.05 * bo, ty.vcap * bo);
       v0 = Math.min(v0, Math.sqrt(vt * vt + 6 * Math.max(0, dist - L2)));
@@ -805,16 +847,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (v.stopT > 0) { v.acc = -Math.min(b * 2.2, sp * 4 + 1); return; }
     if (v.dwell > 0) { v.dwell -= dt; if (v.dwell <= 0) v.si++; v.acc = -Math.min(b * 2.2, sp * 4 + 1); return; }
 
-    let minI = 0, minGap = 1e9, blocker = null, exitSpace = 1e9;
+    leader.minI = 0; leader.minGap = 1e9; leader.blocker = null;
+    let exitSpace = 1e9;
     const filt = ty.scooter && v.filtO && Math.abs(v.lat) > 1.0;
     const ot = v.ot && v.ot.ph ? v.ot.o : null;   // going round these (planOt): not leaders on the route, and close up to them while the nose swings out
-    const interact = (gap, vl, o) => {
-      if (o && !ot && (o === 'player' ? pStill > 3 : o.hold2 === 2 || o.dwell > 0)) gap -= 2;   // stop two metres further back from what will stand there a while: room to pull out round it
-      const sStar = ty.s0 + Math.max(0, sp * ty.T + sp * (sp - vl) / sab), g = gap > 0.05 ? gap : 0.05;
-      const term = -a * (sStar / g) * (sStar / g);
-      if (term < minI) minI = term;
-      if (gap < minGap) { minGap = gap; blocker = o; }
-    };
     // leaders along the route
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : null;   // a deadlock being broken (unjam): the vehicles of the knot do not see one another for a moment
     let base = -v.t;
@@ -827,7 +863,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         if (gh && gh.has(o)) continue;
         if (k === 1 && o.v < 2 && o.t - o.ty.L / 2 < exitSpace) { exitSpace = o.t - o.ty.L / 2; v.exitO = o; } // free room past the node
         if ((filt && o === v.filtO) || (o.hold && o.why2 === v) || (v.stuck > 20 && o.stuck > 10 && !o.qP) || (ot && ot.includes(o))) continue;
-        interact(d - L2 - o.ty.L / 2, o.v, o);
+        interact(leader, ty, sp, sab, ot, d - L2 - o.ty.L / 2, o.v, o);
       }
       base = k === 0 ? rem : base + route[k].len;
     }
@@ -844,10 +880,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const hl = acj * o.ty.L / 2 + sj * o.ty.W / 2, hw = sj * o.ty.L / 2 + acj * o.ty.W / 2;
       if (Math.abs(lt) >= hw + ty.W / 2 + 0.15) continue;
       if (gh && gh.has(o)) continue;
-      if (ot && ot.includes(o)) { interact(swingGap(v, o) + ty.s0 - 0.2, 0, o); continue; }   // the nose is not out yet: on as long as its line takes it clear
+      if (ot && ot.includes(o)) { interact(leader, ty, sp, sab, ot, swingGap(v, o) + ty.s0 - 0.2, 0, o); continue; }   // the nose is not out yet: on as long as its line takes it clear
       if ((filt && o === v.filtO) || (o.hold && o.why2 === v) || (v.stuck > 20 && o.stuck > 10 && !o.qP)) continue;
       if (cj < 0.45 && S(v) > 3 && v.id < o.id) continue; // crossing or oncoming standoff: the lower id drives on
-      interact(al - L2 - hl, (o.v) * cj, o);
+      interact(leader, ty, sp, sab, ot, al - L2 - hl, (o.v) * cj, o);
     }
     { // the player
       const dx = car.x - v.x, dz = car.z - v.z;
@@ -860,7 +896,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           if (Math.abs(lt) < hw + ty.W / 2 + 0.2 &&
               (!car.onFoot || Math.abs(baseY(v) - (groundY(car.x, car.z) + (car.deck || 0))) <= 2.6)) {
             const gap = !car.onFoot && ot && ot.includes('player') ? swingGap(v, 'player') + ty.s0 - 0.2 : al - L2 - hl;
-            interact(gap, car.vx * fx + car.vz * fz, 'player');
+            interact(leader, ty, sp, sab, ot, gap, car.vx * fx + car.vz * fz, 'player');
           }
         }
       }
@@ -871,23 +907,23 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     let psh = 0;
     if (!e0.br) {   // (a bridge deck is above them)
       let ub = 1e9, lb = -1e9, cg = 1e9, ok = false;
-      const obs = PK_OBS; obs.length = 0;
+      const obs = PK_OBS; let nObs = 0;
       const ax = NX[e0.a], az = NZ[e0.a], vl = (v.x - ax) * e0.rx + (v.z - az) * e0.rz, rr = reach + L2 + 5;
-      const nc = parked.near(v.x + fx * rr * 0.5, v.z + fz * rr * 0.5, rr * 0.5 + 6, PK_NEAR);
+      const nc = parked.near(v.x + fx * rr * 0.5, v.z + fz * rr * 0.5, rr * 0.5 + 6, PK_NEAR, true);
       for (let ci = 0; ci < nc; ci++) {
         const c = PK_NEAR[ci], pL = c.sp.L, pW = c.sp.W, oa = (c.x - ax) * e0.dx + (c.z - az) * e0.dz, al = oa - v.t;
         if (oa < -pL / 2 || oa > e0.len + pL / 2 || al > reach + L2 + pL / 2 || al < -(L2 + pL / 2)) continue;
         const lt = (c.x - ax) * e0.rx + (c.z - az) * e0.rz - vl, ofx = Math.sin(c.rot), ofz = Math.cos(c.rot), cj = Math.abs(ofx * e0.dx + ofz * e0.dz), sj = Math.abs(ofx * e0.rx + ofz * e0.rz);
         const need = sj * pL / 2 + cj * pW / 2 + ty.W / 2;   // lateral distance that just clears it (plus MARGIN below)
         if (Math.abs(lt) >= need + 2.5) continue;
-        obs.push(lt, need); if (Math.abs(lt) < need && al > 0.5) cg = Math.min(cg, al - L2 - (cj * pL / 2 + sj * pW / 2));
+        obs[nObs++] = lt; obs[nObs++] = need; if (Math.abs(lt) < need && al > 0.5) cg = Math.min(cg, al - L2 - (cj * pL / 2 + sj * pW / 2));
       }
       for (let mi = 0; mi < 3; mi++) {   // as much room as it can have (0.35 m), down to a scrape
         const margin = 0.35 - mi * 0.225; ub = 1e9; lb = -1e9;
-        for (let i = 0; i < obs.length; i += 2) { const lt = obs[i], need = obs[i + 1] + margin; if (lt >= 0) ub = Math.min(ub, lt - need); else lb = Math.max(lb, lt + need); }
+        for (let i = 0; i < nObs; i += 2) { const lt = obs[i], need = obs[i + 1] + margin; if (lt >= 0) ub = Math.min(ub, lt - need); else lb = Math.max(lb, lt + need); }
         if (lb <= ub && Math.abs(clamp(0, lb, ub)) <= 2.4) { psh = clamp(0, lb, ub); ok = true; break; }
       }
-      if (obs.length && !ok) {   // no room for it: crawl past on the best line, and what it touches gets pushed aside (bumpParked), never launched at this speed
+      if (nObs && !ok) {   // no room for it: crawl past on the best line, and what it touches gets pushed aside (bumpParked), never launched at this speed
         psh = clamp(lb > ub ? (lb + ub) / 2 : clamp(0, lb, ub), -2.4, 2.4);
         if (cg < 6) v0 = Math.min(v0, 4.5);
       }
@@ -903,7 +939,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         if (l) { v.pavD = l; v.pavDT = time + clamp((wd + 2) / PAVEMENT_PASS_SPEED, 1, 4); v.sideT = time + 0.3; }
         else {
           if (v.pav) v.sideT = time + 0.5;
-          interact(wd - L2 - 0.5, 0, null);   // (a gap of its own to show)
+          interact(leader, ty, sp, sab, ot, wd - L2 - 0.5, 0, null);   // (a gap of its own to show)
           if (v.stuck > 2) { v.walkNo = time + 4; v.pavO = 0; v.pavNext = time + 8; }   // held up too long: down to the road, or on through slowly where there is no road to go to
         }
       }
@@ -913,7 +949,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (rem < 40 && !(v.cop && v.cop.pursue)) hold = mustHold(v, e0, rem, exitSpace); // sirens skip the stop lines
     if (hold) {
       const sg = rem - L2 - NBOX[e0.b];
-      if (sg > -1.2 && sp * sp / (2 * Math.max(sg, 0.1)) < 6.5) interact(sg, 0, null);
+      if (sg > -1.2 && sp * sp / (2 * Math.max(sg, 0.1)) < 6.5) interact(leader, ty, sp, sab, ot, sg, 0, null);
       if (sp < 0.5 && sg < 4) v.wait += dt;
     } else if (sp > 3) v.wait = 0;   // (not at once: when a breaker below lets it go it must stay let go, or it holds again the next step and never moves; reset as it passes the node)
     // traffic signals: stop at the line on red, and on amber when it can be done without standing on the brake. A light that has held a vehicle for a minute lets it go: a jam
@@ -926,7 +962,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           const st = signalLight(sg.site, sg.g, sigT);
           if (st && v.sigW < 60) {
             const gap = dd - L2 - STOP_BACK - 0.4;
-            if (gap > -0.5 && sp * sp / (2 * Math.max(gap, 0.1)) < (st === 1 ? 4 : 6.5)) { interact(gap, 0, null); lit = true; break; }
+            if (gap > -0.5 && sp * sp / (2 * Math.max(gap, 0.1)) < (st === 1 ? 4 : 6.5)) { interact(leader, ty, sp, sab, ot, gap, 0, null); lit = true; break; }
           }
         }
         if (k + 1 < route.length) dd += route[k + 1].len;
@@ -935,7 +971,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (lit) v.sigW += dt; else if (v.sigW < 60) v.sigW = 0; else if ((v.sigW += dt) > 66) v.sigW = 0;
     v.sigHold = lit;
     if (route.length < 4 && (stepN + v.id) % 30 === 0) { if (v.plan && !v.tour) replan(v); extendRoute(v); }   // a route cut short (the road on was not loaded yet, or not judged usable yet): look again now and then
-    if (!route[1] && rem < 60) interact(rem - L2 - 0.4, 0, null); // end of the road
+    if (!route[1] && rem < 60) interact(leader, ty, sp, sab, ot, rem - L2 - 0.4, 0, null); // end of the road
     if (v.plan) { // the next bus stop on the line: pull up with the front door at the pole, wait, go on
       const pl = v.plan, n = pl.edges.length;
       let st = pl.stops[v.si];
@@ -944,12 +980,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         if ((v.cur + k) % n === st.i) {
           const gap = d0 + st.t - L2 + 3.5;
           if (gap < -2) v.si++;
-          else if (gap < 70) { interact(gap, 0, null); if (sp < 0.4 && gap < 4) { v.dwell = 6 + Math.random() * 6; dispatchEvent(new CustomEvent('pd-bus-stop', { detail: { x: v.x, z: v.z, h: v.h, t: v.dwell } })); } }   // the people at the stop get on (src/streetlife/pedestrians.js)
+          else if (gap < 70) { interact(leader, ty, sp, sab, ot, gap, 0, null); if (sp < 0.4 && gap < 4) { v.dwell = 6 + Math.random() * 6; dispatchEvent(new CustomEvent('pd-bus-stop', { detail: { x: v.x, z: v.z, h: v.h, t: v.dwell } })); } }   // the people at the stop get on (src/streetlife/pedestrians.js)
           break;
         }
         d0 = k === 0 ? rem : d0 + route[k].len; // distance to the start of route[k + 1]
       }
     }
+    const { blocker, minGap, minI } = leader;
     v.blocker = blocker; v.hold = hold; v.gap = minGap;
     v.qP = blocker === 'player' || !!(blocker && (blocker.qP || blocker.hold2));   // in a queue behind the lapa or a double-parked car: the ones behind do not give up on it and drive through
     if (!v.filtO) { // make room for a honking lapa: edge towards the kerb where the road allows
@@ -1165,9 +1202,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function bumpParked(v) {
     if (v.route[0].br) return;
     const ty = v.ty, s = Math.sin(v.h), c = Math.cos(v.h), circ = ty.circ;
-    const nc = parked.near(v.x, v.z, ty.L / 2 + 3.5, PK_NEAR2);
+    const nc = parked.near(v.x, v.z, ty.L / 2 + 3.5, PK_NEAR2, true);
     for (let ci = 0; ci < nc; ci++) {
-      const pc = PK_NEAR2[ci], ps = Math.sin(pc.rot), pcs = Math.cos(pc.rot), pcirc = pc.sp.c;
+      // Grid cells extend well beyond contact. Recheck from the current position after each bump.
+      const pc = PK_NEAR2[ci], dx = v.x - pc.x, dz = v.z - pc.z;
+      const reach = ty.contactRadius + pc.sp.contactRadius + 0.001;
+      if (dx * dx + dz * dz > reach * reach) continue;
+      const ps = Math.sin(pc.rot), pcs = Math.cos(pc.rot), pcirc = pc.sp.c;
       next: for (let i = 0; i < circ.length; i++) {
         const zo = circ[i][0], r = circ[i][1], cx = v.x + s * zo, cz = v.z + c * zo;
         for (let j = 0; j < pcirc.length; j++) {
@@ -1215,7 +1256,18 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   // The pools' matrices, for the camera as it is placed now (src/main.js calls this after the camera moved, every frame). A vehicle that neither the camera nor the sun's shadow can show is
   // left out: the shadow is the vehicle's sphere swept along the light down to the ground (the longest it can reach: 80 m), tested against the same view. loose (a wobbling camera, src/streetlife/drunk.js) keeps all.
-  const dFr = new THREE.Frustum(), dFm = new THREE.Matrix4(), dInv = new THREE.Matrix4(), dSp = new THREE.Sphere(), dSw = new THREE.Sphere();
+  const dFr = new THREE.Frustum(), dFm = new THREE.Matrix4(), dInv = new THREE.Matrix4(), reach = new Float64Array(6);
+  // A culled mesh can miss several draws. Extend its pending span until Three uploads it.
+  function dirtySlot(attr, slot) {
+    const size = attr.itemSize, start = slot * size, range = attr.updateRanges[0];
+    if (!range) attr.addUpdateRange(start, size);
+    else {
+      const end = Math.max(range.start + range.count, start + size);
+      range.start = Math.min(range.start, start);
+      range.count = end - range.start;
+    }
+    attr.needsUpdate = true;
+  }
   function writeInstances(cam, sunDir, loose) {
     for (const k in MESH) MESH[k].count = 0;
     const cull = !!cam && !loose;
@@ -1223,10 +1275,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // just written, for the cars the camera sees within OCC_R. Nothing is kept for them: who is aboard is a hash of the vehicle's id. Not on the low tier.
     const occ = OCCUPANTS && cam && peds && peds.occupant ? peds : null, ocx = cam ? cam.position.x : 0, ocz = cam ? cam.position.z : 0;
     if (occ) occ.occupantsBegin(cam);
-    let lx = 0, ly = 0, lz = 0, sinE = 1;
+    let roadSweep = 80;
     if (cull) {
       cam.updateMatrixWorld(); dInv.copy(cam.matrixWorld).invert(); dFm.multiplyMatrices(cam.projectionMatrix, dInv); dFr.setFromProjectionMatrix(dFm);
-      lx = -sunDir.x; ly = -sunDir.y; lz = -sunDir.z; sinE = sunDir.y;   // the way the light travels
+      shadowReach(dFr.planes, sunDir, reach);
+      if (sunDir.y > 0.0625) roadSweep = Math.min(80, 4.5 / sunDir.y);
     }
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], c = Math.cos(v.h), s = Math.sin(v.h);
@@ -1234,14 +1287,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const ahead = v.fly ? 0 : v.v * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
       const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0);
       if (cull) {
-        const ty = v.ty, r = Math.hypot(ty.L * 0.5, ty.W * 0.5, 2.4) + 1;   // the body, thrown about or not, lies inside this ball (the model stands up to about 4 m)
-        dSp.center.set(px, py + 2, pz); dSp.radius = r;
-        if (!dFr.intersectsSphere(dSp)) {
-          seen = false;
-          const T = sinE > 0.0625 ? Math.min(80, (v.fly ? 60 : 4.5) / sinE) : 80, h = T * 0.5;
-          dSw.center.set(px + lx * h, py + 2 + ly * h, pz + lz * h); dSw.radius = r + h;
-          if (!dFr.intersectsSphere(dSw)) continue;
-        }
+        const view = trafficView(dFr.planes, reach, px, py + 2, pz, v.ty.drawRadius,
+          v.fly ? (sunDir.y > 0.0625 ? Math.min(80, 60 / sunDir.y) : 80) : roadSweep);
+        if (!view) continue;
+        seen = view === 2;
       }
       const m = MESH[v.ty.model]; if (m.count >= CAP) continue;   // (a model's pool is full: the vehicle is not drawn rather than written past the buffers)
       const n = m.count++;
@@ -1260,12 +1309,15 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           seatPeople(occ, S, v.id, A, o, v.h, Math.min(1, (OCC_R * OCC_R - d2) * OCC_FADE), m.userData.crew);
         }
       }
-      if (v.name === 'bus') (m === MESH.bus ? SIGN_ROW : SIGN_ROW_O).array[n] = v.plan ? v.plan.row : v.row || 0;
+      if (v.name === 'bus') {
+        const attr = m === MESH.bus ? SIGN_ROW : SIGN_ROW_O, row = v.plan ? v.plan.row : v.row || 0;
+        if (attr.array[n] !== row) { attr.array[n] = row; dirtySlot(attr, n); }
+      }
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
-      if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; m.instanceColor.needsUpdate = true; }
+      if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; dirtySlot(m.instanceColor, n); }
     }
     for (const k in MESH) { const m = MESH[k]; if (!m.count) continue; const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true; }   // only the slots in use, and nothing for a model with no vehicle on the road
-    if (SIGN) { SIGN.count = MESH.bus.count; if (SIGN.count) SIGN_ROW.needsUpdate = true; SIGN_O.count = MESH.busOld.count; if (SIGN_O.count) SIGN_ROW_O.needsUpdate = true; SIGN_T.count = MESH.teamBus.count; }
+    if (SIGN) { SIGN.count = MESH.bus.count; SIGN_O.count = MESH.busOld.count; SIGN_T.count = MESH.teamBus.count; }
     DECAL.count = MESH.apePol.count; CART_DECAL.count = MESH.carretto.count;
     if (occ) occ.occupantsEnd();
   }

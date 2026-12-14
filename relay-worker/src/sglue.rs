@@ -93,8 +93,9 @@ impl Saves {
         };
         let st = self.state.storage();
         let now = now_ms();
-        let old_t: Option<String> = st.get("t").await?;
-        let old_cash: Option<String> = st.get("cash").await?;
+        let prior = st.get_multiple(vec!["t", "cash"]).await?;
+        let old_t = prior.get(&"t".into()).as_string();
+        let old_cash = prior.get(&"cash".into()).as_string();
         let gap = old_t.as_deref().and_then(|t| t.parse::<u64>().ok()).map(|t| now.saturating_sub(t));
         if gap.is_some_and(save::too_soon) {
             return Ok((429, "too soon".into()));
@@ -106,9 +107,12 @@ impl Saves {
         if !save::wallet_ok(w.cash, old) {
             return Ok((409, "wallet".into()));
         }
-        st.put("blob", w.blob.to_string()).await?;
-        st.put("cash", w.cash.to_string()).await?;
-        st.put("t", now.to_string()).await?;
+        // One write preserves the three existing string keys and keeps them together.
+        let record = js_sys::Object::new();
+        js_sys::Reflect::set(&record, &"blob".into(), &w.blob.into())?;
+        js_sys::Reflect::set(&record, &"cash".into(), &w.cash.to_string().into())?;
+        js_sys::Reflect::set(&record, &"t".into(), &now.to_string().into())?;
+        st.put_multiple_raw(record).await?;
         st.set_alarm(save::RETENTION_MS).await?;
         Ok((200, "ok".into()))
     }
@@ -127,10 +131,12 @@ impl Saves {
 
     async fn get(&self) -> Result<(u16, String)> {
         let st = self.state.storage();
-        let Some(blob) = st.get::<String>("blob").await? else { return Ok((404, "none".into())) };
-        let t = st.get::<String>("t").await?.unwrap_or_else(|| "0".into());
-        let cash = st.get::<String>("cash").await?.unwrap_or_else(|| "0".into());
-        let driver = match st.get::<String>("driver").await? {
+        let record = st.get_multiple(vec!["blob", "cash", "t", "driver"]).await?;
+        let field = |name: &str| record.get(&name.into()).as_string();
+        let Some(blob) = field("blob") else { return Ok((404, "none".into())) };
+        let t = field("t").unwrap_or_default();
+        let cash = field("cash").unwrap_or_default();
+        let driver = match field("driver") {
             Some(d) => serde_json::to_string(&d).unwrap_or_else(|_| "null".into()),
             None => "null".into(),
         };

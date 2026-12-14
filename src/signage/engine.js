@@ -330,6 +330,13 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
   setStatsPanel();
 
   return {
+    // Even a tiny give-way sign needs the entire shared atlas. Upload once
+    // under the loading screen, before a previously hidden sign comes into view.
+    warm(renderer) {
+      if (disposed || !vertical || renderer.getContext().isContextLost()) return;
+      ensureResources();
+      renderer.initTexture(texture);
+    },
     stats() {
       const categories = {};
       for (const batch of tiles.values()) for (const [category, count] of Object.entries(batch.categories)) {

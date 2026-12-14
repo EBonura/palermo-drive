@@ -84,6 +84,29 @@
   const hold = pred => { const hid = []; S.traverse(o => { if (o.visible && pred(o)) { Object.defineProperty(o, 'visible', { get() { return false; }, set() {}, configurable: true }); hid.push(o); } }); return () => hid.forEach(o => { delete o.visible; o.visible = true; }); };   // hide, for an object whose own update shows it again every frame
   const matOf = o => Array.isArray(o.material) ? o.material[0] : o.material;
   const VARIANTS = {
+    unindexedScrub: () => {
+      const original = new Map(), expanded = new Map();
+      S.traverse(o => {
+        if (o.name !== 'prop_spr' || !o.geometry?.index) return;
+        const g = o.geometry;
+        if (!expanded.has(g)) expanded.set(g, g.toNonIndexed());
+        original.set(o, g);
+        o.geometry = expanded.get(g);
+      });
+      return () => {
+        for (const [o, g] of original) o.geometry = g;
+        for (const g of expanded.values()) g.dispose();
+      };
+    },
+    wholetraffic: () => {
+      const models = [];
+      S.traverse(o => {
+        if (o.frustumCulled && o.name.startsWith('traffic_') && o.userData.viewMaterial) {
+          models.push(o); o.frustumCulled = false;
+        }
+      });
+      return () => { for (const o of models) o.frustumCulled = true; };
+    },
     sh0: () => { R.shadowMap.enabled = false; recompile(); return () => { R.shadowMap.enabled = true; recompile(); }; },
     shpass0: () => { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = false; return () => { R.shadowMap.autoUpdate = true; }; },
     blit0: () => { const b = gl.blitFramebuffer; gl.blitFramebuffer = function (...a) { if (a[8] & gl.DEPTH_BUFFER_BIT) return; return b.apply(this, a); }; return () => { gl.blitFramebuffer = b; }; },   // the cached shadow map's copy into the live one (src/render/engine-lean.js), skipped
@@ -95,6 +118,12 @@
     out0: () => patchAll('out0', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <colorspace_fragment>', ''); }),
     sprite1: () => patchAll('sprite1', sh => { sh.fragmentShader = sh.fragmentShader.replace('vec4 cf = texture2D(mapFar, vUvF), cn = texture2D(mapNear, vUvN);\n        vec4 c = vNear > 0.5 ? cn : cf;', 'vec4 c = vNear > 0.5 ? texture2D(mapNear, vUvN) : texture2D(mapFar, vUvF);'); }, m => m.uniforms && m.uniforms.mapNear),
     unweld: () => { const U = []; S.traverse(o => { if (o.isMesh && o.geometry?.index && /^(street_|landmarks-|low_roofs)|:/.test(o.name) && o.geometry.attributes.position?.array) { const g = o.geometry; U.push([o, g]); o.geometry = g.toNonIndexed(); o.geometry.drawRange = g.drawRange; } }); return () => U.forEach(([o, g]) => { o.geometry.dispose(); o.geometry = g; }); },   // the shared vertices of src/core/core.js weld() undone
+    farFaces: () => { G.world.wholeFarCity = true; return () => { G.world.wholeFarCity = false; }; },
+    wholeCells: () => {
+      const l = G.lean, trees = l.wholeTrees, vehicles = l.wholeVehicles;
+      l.wholeTrees = l.wholeVehicles = true;
+      return () => { l.wholeTrees = trees; l.wholeVehicles = vehicles; };
+    },
     whole: () => { G.lean.wholeParts = true; return () => { G.lean.wholeParts = false; }; },
     order0: () => { R.setOpaqueSort(null); return () => R.setOpaqueSort(window.__lean.cutoutsLast); },   // three's own opaque order: the cut-outs among the solid draws by material id, as before src/render/engine-lean.js put them last (not with ?lean=...,sort)
     // the draw path's parts (src/render/engine-lean.js, ?draw=), one off or all three: the old path for the same instant
@@ -167,7 +196,8 @@
 	return vec4( mix( 0.585122381 * a + 0.783140355 * b - 0.368262736 * sqrt( b ), value.rgb * 12.92, vec3( lessThanEqual( value.rgb, vec3( 0.0031308 ) ) ) ), value.a );
 }`);
   // categories by what draws them: material type and the program key are the most stable handle there is
-  const catOf = o => { const m = matOf(o); if (!m) return '?'; const k = (m.customProgramCacheKey && m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey() : '') || ''; return m.type.replace('Material', '') + (k ? ':' + String(k).replace(/\s+/g, ' ').slice(0, 24) : '') + (m.transparent ? ':T' : '') + (m.alphaTest > 0 ? ':A' : ''); };
+  let defaultProgramKey;
+  const catOf = o => { const m = matOf(o); if (!m) return '?'; const k = (m.customProgramCacheKey && m.customProgramCacheKey !== defaultProgramKey ? m.customProgramCacheKey() : '') || ''; return m.type.replace('Material', '') + (k ? ':' + String(k).replace(/\s+/g, ' ').slice(0, 24) : '') + (m.transparent ? ':T' : '') + (m.alphaTest > 0 ? ':A' : ''); };
 
   async function census(n = 1) {   // n frames, the counts as a mean per frame (the cached shadow map of src/render/engine-lean.js redraws a slice of the static casters on some frames only)
     const out = {}, tot = { draws: 0, tris: 0, shadowDraws: 0, shadowTris: 0, glDraws: 0, glTris: 0, glShadowDraws: 0, glShadowTris: 0 };
@@ -313,24 +343,78 @@
   }
 
   // Random places on the roads: the frame with only the parts in view against the same instant with every part of every mesh. A pixel that differs is a part that should have been drawn.
-  async function partcheck(points) {
+  async function partcheck(points, terrainOnly) {
     const next = roadPlaces();
-    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; let bad = 0, worst = 0, pts = 0, saved = 0, where = [];
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; let bad = 0, worst = 0, pts = 0, unstable = 0, where = [];
     for (let q = 0; q < points; q++) {
       const at = next(); if (!at) continue; const [x, z] = at;
       for (let i = 0; i < 14; i++) await frame();
-      R.render(S, G.camera); const a = grab(w, h), ja = P.partShots ? R.domElement.toDataURL('image/jpeg', 0.7) : '';
-      G.lean.wholeParts = true; R.render(S, G.camera); const b = grab(w, h), jb = P.partShots ? R.domElement.toDataURL('image/jpeg', 0.7) : ''; G.lean.wholeParts = false;
-      let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 8 || Math.abs(a[i + 1] - b[i + 1]) > 8 || Math.abs(a[i + 2] - b[i + 2]) > 8) n++;
+      // A readback can take several milliseconds. Hold the same time
+      // for prop fades and animation uniforms throughout the three draws.
+      const now = performance.now(), date = Date.now, wall = date();
+      const ownClock = Object.getOwnPropertyDescriptor(performance, 'now');
+      let a, b, c, ja, jb;
+      try {
+        Object.defineProperty(performance, 'now', { configurable: true, value: () => now });
+        Date.now = () => wall;
+        R.render(S, G.camera);
+        R.render(S, G.camera); a = grab(w, h); ja = P.partShots ? R.domElement.toDataURL('image/jpeg', 0.7) : '';
+        const savedRuns = [];
+        if (terrainOnly) {
+          S.traverse(o => {
+            if (!o.name.startsWith('terrain_') || !o.userData.leanRuns) return;
+            savedRuns.push([o, o.userData.leanRuns]);
+            o.userData.leanRuns = null;
+          });
+        } else G.lean.wholeParts = true;
+        try {
+          R.render(S, G.camera);
+          b = grab(w, h);
+          jb = P.partShots ? R.domElement.toDataURL('image/jpeg', 0.7) : '';
+        } finally {
+          G.lean.wholeParts = false;
+          for (const [o, runs] of savedRuns) o.userData.leanRuns = runs;
+        }
+        if (terrainOnly && !savedRuns.length) throw new Error('No terrain runs found');
+        // Re-render the original settings as a control for effects that
+        // advance between draws even when the camera has not moved.
+        R.render(S, G.camera);
+        c = grab(w, h);
+      } finally {
+        Date.now = date;
+        if (ownClock) Object.defineProperty(performance, 'now', ownClock);
+        else delete performance.now;
+      }
+      let n = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        if (Math.abs(a[i] - c[i]) > 8 || Math.abs(a[i+1] - c[i+1]) > 8 || Math.abs(a[i+2] - c[i+2]) > 8) unstable++;
+        if (Math.abs(a[i] - b[i]) > 8 || Math.abs(a[i+1] - b[i+1]) > 8 || Math.abs(a[i+2] - b[i+2]) > 8) n++;
+      }
       pts++; bad += n; if (n > worst) worst = n; if (n) where.push([Math.round(x), Math.round(z), n]);
       if (n > 100 && P.partShots) post({ partshot: [Math.round(x), Math.round(z), n], ja, jb, cam: G.camera.position.toArray().map(v => +v.toFixed(1)) });
     }
-    return { partcheck: { pts, w, h, badPixels: bad, worst, where: where.slice(0, 12) } };
+    return { partcheck: { pts, w, h, unstable, badPixels: bad, worst, where: where.slice(0, 12) } };
   }
 
   async function main() {
     while (!(window.game && window.game.renderer && !document.querySelector('#loading:not(.gone)'))) await sleep(250);
-    G = window.game; R = G.renderer; S = G.scene; THREE = await import('three'); window.__shade = await import(location.origin + '/src/render/shading.js'); window.__lean = await import(location.origin + '/src/render/engine-lean.js').catch(() => ({}));
+    G = window.game; R = G.renderer; S = G.scene;
+    // Built releases inline Three and omit the raw modules. A census
+    // only needs the base material method to distinguish custom shaders.
+    // Part comparisons use the game's renderer directly.
+    if (P.plan.every(step => step.do === 'census' || step.do === 'partcheck')) {
+      S.traverse(o => {
+        if (defaultProgramKey) return;
+        for (let proto = matOf(o); proto; proto = Object.getPrototypeOf(proto)) {
+          if (Object.hasOwn(proto, 'customProgramCacheKey')) defaultProgramKey = proto.customProgramCacheKey;
+        }
+      });
+    } else {
+      THREE = await import('three');
+      defaultProgramKey = THREE.Material.prototype.customProgramCacheKey;
+      window.__shade = await import(location.origin + '/src/render/shading.js');
+      window.__lean = await import(location.origin + '/src/render/engine-lean.js').catch(() => ({}));
+    }
     post({ phase: 'loaded', t: Math.round(performance.now()), dpr: devicePixelRatio, size: [innerWidth, innerHeight], renderer: (() => { const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })(), attr: gl.getContextAttributes(), timer: !!gl.getExtension('EXT_disjoint_timer_query_webgl2') });
     // the world around the car first: the tile under it at full detail and nothing in view still on its way (a minute at most on a busy machine)
     for (const t0 = performance.now(); performance.now() - t0 < 60000; await sleep(250)) {
@@ -354,7 +438,7 @@
         if (!on) { post({ error: 'no variant ' + step.v }); continue; }
         post({ ab: await ab(step.v, on, step.rounds || 3, step.n || 16, step.warm || 10), pr: R.getPixelRatio() });
       }
-      if (step.do === 'partcheck') post(await partcheck(step.points || 40));
+      if (step.do === 'partcheck') post(await partcheck(step.points || 40, step.terrainOnly));
       if (step.do === 'idpass') post(await idpass());
       if (step.do === 'eval') { await frame(); post({ eval: await (new Function('G', 'R', 'S', 'THREE', 'gl', 'return (async () => {' + step.js + '})()'))(G, R, S, THREE, gl) }); }
       if (step.do === 'diff') post(await diff(step.v, step.shots, step.points));

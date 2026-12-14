@@ -5,7 +5,7 @@
 import { streamed } from './parts.js';
 import * as THREE from 'three';
 import {
-  PI, bx, gridMesh, begin, end, pauseModel, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, shell,
+  PI, bx, gridMesh, begin, end, endSteps, pauseModel, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, shell,
   mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG, palm, rail, balus, archShape,
 } from './lmc-kit.js';
 import { lampPost, tubeGeo } from './lmc-mondello.js';
@@ -39,13 +39,23 @@ export function gardenMats() {
   defMat('g_stone', 128, 128, [2.4, 2.4], (g, w, h) => paintAshlar(g, w, h, 2.4, 2.4, 0.4, 0.9, '#cdc4ae', '#8f866f', 908, 1.5, 0.07));
 }
 
+// part() copies positions and normals immediately. Reuse one scratch
+// mesh per detail level, always deforming the original unit positions.
+const blobShapes = new Map();
+const faceNormal = new THREE.Vector3(), radial = new THREE.Vector3();
 // a jittered lump of foliage (low poly, flat shaded); `ky` flattens it
 export function blob(key, x, y, z, r, o = {}) {
-  const g = new THREE.IcosahedronGeometry(1, o.det === undefined ? 1 : o.det), pos = g.attributes.position, sd = o.seed || 1;
+  const detail = o.det ?? 1;
+  let shape = blobShapes.get(detail);
+  if (!shape) {
+    const g = new THREE.IcosahedronGeometry(1, detail);
+    blobShapes.set(detail, shape = { g, unit: g.attributes.position.array.slice() });
+  }
+  const { g, unit } = shape, pos = g.attributes.position, sd = o.seed || 1;
   const hv = (a, b, c) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719 + sd * 3.7) * 43758.5453; return s - Math.floor(s); };
-  for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i), k = 1 + (hv(px, py, pz) - 0.5) * (o.jit === undefined ? 0.36 : o.jit); pos.setXYZ(i, px * k, py * k, pz * k); }
+  for (let i = 0; i < pos.count; i++) { const px = unit[3*i], py = unit[3*i+1], pz = unit[3*i+2], k = 1 + (hv(px, py, pz) - 0.5) * (o.jit === undefined ? 0.36 : o.jit); pos.setXYZ(i, px * k, py * k, pz * k); }
   g.computeVertexNormals();
-  if (o.smooth) { const nrm = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).normalize().multiplyScalar(0.35).add(new THREE.Vector3().fromBufferAttribute(nrm, i).multiplyScalar(0.65)).normalize(); nrm.setXYZ(i, v.x, v.y, v.z); } }   // rounder shading: a clump of leaves, not a cut stone
+  if (o.smooth) { const nrm = g.attributes.normal, v = radial; for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).normalize().multiplyScalar(0.35).add(faceNormal.fromBufferAttribute(nrm, i).multiplyScalar(0.65)).normalize(); nrm.setXYZ(i, v.x, v.y, v.z); } }   // rounder shading: a clump of leaves, not a cut stone
   part(key, g, { p: [x, y, z], s: [r * (o.kx || 1), r * (o.ky || 0.78), r * (o.kz || 1)], ry: o.ry || 0, c: o.c, noao: true });
 }
 
@@ -105,7 +115,7 @@ export function stem(key, pts, radii, sides, o = {}) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   part(key, g, { uv: 'keep', noao: true, ...o });
 }
-function ficus(cx, cz, S, seed) {
+function* ficus(cx, cz, S, seed) {
   const gy = groundY(cx, cz), r = RNG(seed), rr = (a, b) => a + (b - a) * r();
   const V = S * 0.8, TH = 8.5 * V;   // V: the height scale (a fig is broader than tall); TH: where the trunk splits into limbs
   const at = (a, d, y) => [cx + Math.cos(a) * d, y, cz + Math.sin(a) * d];
@@ -114,6 +124,7 @@ function ficus(cx, cz, S, seed) {
   stem('g_bark', [[cx, gy - 0.4, cz], [cx, gy + TH * 0.5, cz], [cx, gy + TH, cz]], [2.2 * S, 1.7 * S, 2.1 * S], 8, { c: '#d6ccbc' });
   const small = S < 0.7, nStr = small ? 9 : 14;
   for (let i = 0; i < nStr; i++) {
+    if ((i & 3) === 0) yield* pauseModel();
     const a = i * 2 * PI / nStr + rr(-0.18, 0.18), a1 = a + rr(-0.4, 0.4), d = rr(1.8, 2.5) * S, foot = at(a, rr(3.0, 3.5) * S, gy + 0.25), w = rr(0.5, 0.85) * S * (small ? 1.3 : 1);
     stem('g_bark', [at(a, rr(3.7, 4.4) * S, gy - 0.15), foot, at(a, d, gy + rr(1.6, 2.4) * V), at(a1, d * 0.85, gy + TH * 0.65), at(a1 + rr(-0.2, 0.2), d * 1.25, gy + TH + 0.6)], [0.1 * S, w * 0.75, w, w * 0.75, w * 0.8], 5, { c: bark() });
     if (i % 2 === 0) stem('g_bark', [foot, at(a + 0.3, 4.1 * S, gy + 0.14), at(a + 0.55, 4.5 * S, gy - 0.12)], [0.3 * S, 0.18 * S, 0.06 * S], 4, { c: bark() });   // a side root snaking away
@@ -121,6 +132,7 @@ function ficus(cx, cz, S, seed) {
   // limbs
   const limbs = [];
   for (let i = 0; i < 9; i++) {
+    if ((i & 3) === 0) yield* pauseModel();
     const a = i * 2 * PI / 9 + r() * 0.5, el = 0.22 + r() * 0.42, len = (10 + r() * 6) * S, y0 = gy + TH - 0.8 * V;
     const L = { a, len, y0, y1: y0 + Math.sin(el) * len * 0.9, d1: 0.8 * S + Math.cos(el) * len };
     stem('g_bark', [at(a, 0.8 * S, y0), at(a + rr(-0.1, 0.1), L.d1 * 0.5, y0 + (L.y1 - y0) * 0.35 + rr(-0.4, 0.4)), at(a, L.d1, L.y1)], [1.15 * S, 0.7 * S, 0.3 * S], 6, { c: bark() });
@@ -130,6 +142,7 @@ function ficus(cx, cz, S, seed) {
   // root pillars: thick aerial roots that have reached the ground, flared at the foot, and thinner ones beside them
   const nPil = Math.round(7 * S + 3), nIn = small ? 5 : limbs.length;   // the first of them crowd round the trunk, the rest stand further out
   for (let i = 0; i < nIn + nPil; i++) {
+    if ((i & 3) === 0) yield* pauseModel();
     const L = limbs[i % limbs.length], [d, top] = onLimb(L, i < nIn ? rr(0.13, 0.28) : rr(0.38, 0.72)), a = L.a + rr(-0.12, 0.12), p = at(a, d, 0), g0 = groundY(p[0], p[2]), w = (i < nIn ? rr(0.4, 0.65) : rr(0.22, 0.42)) * S + 0.06;
     stem('g_bark', [at(a, d + rr(-0.5, 0.9), g0 - 0.2), at(a, d + rr(-0.1, 0.2), g0 + 1.1), at(a + rr(-0.05, 0.05), d + rr(-0.3, 0.3), (g0 + top) / 2), at(a, d, top)], [w * 2.1, w, w * 0.75, w], 5, { c: bark() });
     for (let k = 0; k < (small ? 0 : i < nIn ? 1 : 2); k++) { const ak = a + rr(-0.1, 0.1), dk = d + rr(-1.1, 1.1); stem('g_bark', [at(ak, dk, g0 - 0.1), at(ak + rr(-0.03, 0.03), dk + rr(-0.4, 0.4), (g0 + top) / 2), at(a, d + rr(-0.5, 0.5), top)], [0.12 * S, 0.07 * S, 0.1 * S], 3, { c: bark() }); }
@@ -137,6 +150,7 @@ function ficus(cx, cz, S, seed) {
   // the curtain of thin roots that hang from the limbs and from the fork, most of them short of the ground
   const nHang = Math.round(40 * S + 4);
   for (let i = 0; i < nHang; i++) {
+    if ((i & 3) === 0) yield* pauseModel();
     const L = limbs[(r() * limbs.length) | 0], [d, top] = onLimb(L, rr(0.05, 0.8)), a = L.a + rr(-0.22, 0.22), p = at(a, d, 0), g0 = groundY(p[0], p[2]), end = g0 + (r() < 0.45 ? -0.1 : rr(0.8, 3.2) * V);
     if (top - end < 1.2) continue;
     stem('g_bark', [at(a + rr(-0.04, 0.04), d + rr(-0.4, 0.4), end), at(a, d, top)], [0.035 * S + 0.012, 0.075 * S + 0.02], 3, { c: r() < 0.5 ? '#cdbfa8' : '#a8957c' });
@@ -146,11 +160,21 @@ function ficus(cx, cz, S, seed) {
     const h = (y - gy) / V, top = h > 17.5, c = top ? (r() < 0.5 ? '#fffff0' : '#f0ffd0') : h > 14 && r() < 0.5 ? '#e4f2d0' : '#b6c8ae';
     blob('g_leaf', x, y, z, rad, { ky, seed: seed + k, jit: 0.42, ry: r() * 6, c, smooth: true });
   };
+  yield* pauseModel();
   limbs.forEach((L, i) => { const p = at(L.a, L.d1, L.y1 + 1.3 * V); clump(p[0], p[1], p[2], rr(4.6, 5.8) * S, 0.72, i); });
   const lay = (n, rad, y0, y1, r0, r1, ky, k0) => { for (let i = 0; i < n; i++) { const a = (i + rr(0, 0.8)) * 2 * PI / n, d = rad * S * rr(0.75, 1.05); clump(cx + Math.cos(a) * d, gy + rr(y0, y1) * V, cz + Math.sin(a) * d, rr(r0, r1) * S, ky, k0 + i * 7); } };
-  lay(9, 16.5, 10, 13, 5.4, 6.8, 0.7, 100); lay(8, 12, 14, 17, 5.8, 7.2, 0.74, 200); lay(5, 7.5, 18.5, 20.5, 5.6, 7.0, 0.76, 300); lay(3, 2.8, 22, 23.4, 5.0, 6.0, 0.76, 400); lay(3, 5, 12, 14, 5.6, 6.6, 0.55, 500);
+  lay(9, 16.5, 10, 13, 5.4, 6.8, 0.7, 100);
+  yield* pauseModel();
+  lay(8, 12, 14, 17, 5.8, 7.2, 0.74, 200);
+  yield* pauseModel();
+  lay(5, 7.5, 18.5, 20.5, 5.6, 7.0, 0.76, 300);
+  yield* pauseModel();
+  lay(3, 2.8, 22, 23.4, 5.0, 6.0, 0.76, 400);
+  yield* pauseModel();
+  lay(3, 5, 12, 14, 5.6, 6.6, 0.55, 500);
   const nCard = Math.round(36 * S + 10);
   for (let i = 0; i < nCard; i++) {
+    if ((i & 3) === 0) yield* pauseModel();
     const a = r() * 2 * PI, h = rr(9, 22), d = (h < 15 ? rr(17.5, 20.5) : rr(11, 15) * Math.min(1.1, (25 - h) / 8.5)) * S, w = rr(2.8, 4.2) * S;
     panel('g_card', w, w * 0.75, { p: [cx + Math.cos(a) * d, gy + h * V, cz + Math.sin(a) * d], ry: PI / 2 - a + rr(-0.5, 0.5), rx: rr(-0.35, 0.15), c: h > 17 ? '#ffffee' : '#dcecc4', noao: true });
   }
@@ -207,36 +231,41 @@ function paintGiPav(g, w, h) {   // one side of the pavilion, 8 x 7.4 m
   g.fillStyle = '#c9a458'; g.fillRect(0, Y(7.4), w, 0.14 * sy);
   streaks(g, w, h, 10, 922, 0.1, 70);
 }
-function giPavilion() {
+function* giPavilion() {
   defMat('giPav', 192, 192, [8, 7.4], paintGiPav);
   const gr = groundRange(GI_PAV), gy = gr.hi + 0.05, H = 7.4;
   prism('flat', GI_PAV, gr.lo - 0.8, gy + H, { c: '#e9c67c' });
   const merlon = new THREE.Shape(); [[-0.42, 0], [0.42, 0], [0.42, 0.32], [0.24, 0.32], [0.24, 0.55], [0, 0.82], [-0.24, 0.55], [-0.24, 0.32], [-0.42, 0.32]].forEach(([x, y], i) => i ? merlon.lineTo(x, y) : merlon.moveTo(x, y));
+  const cap = new THREE.ExtrudeGeometry(merlon, { depth: 0.25, bevelEnabled: false, curveSegments: 8 });
   for (let i = 0; i < 4; i++) {
+    yield* pauseModel();
     const a = GI_PAV[i], b = GI_PAV[(i + 1) % 4], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); let nx = dz / L, nz = -dx / L;
     const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; if (nx * (mx - GI_PAVC[0]) + nz * (mz - GI_PAVC[1]) < 0) { nx = -nx; nz = -nz; }
     const M = frame(mx, gy, mz, nx, nz);
     panel('giPav', L, H, { M: mul(M, tr(0, 0, 0.03)), noao: true });
     for (const sg of [-1, 1]) { const u = sg * L * 0.23; cyl('flat', 0.12, 0.14, 3.4, 6, { M, p: [u, 0, 0.14], c: '#f2ede0', open: true, noao: true }); bx('flat', M, u - 0.22, u + 0.22, 3.4, 3.65, 0.0, 0.32, { c: '#f2ede0', noao: true }); }
     bx('flat', M, -L / 2 - 0.12, L / 2 + 0.12, H - 0.12, H + 0.1, -0.2, 0.18, { c: '#f2ede0', noao: true });
-    const n = 6; for (let k = 0; k < n; k++) extrude('flat', merlon, 0.25, { M: mul(M, tr(-L / 2 + (k + 0.5) * L / n, H + 0.1, -0.2)), s: [L / n / 1.05, 1, 1], c: '#e6c47e', noao: true });
+    const n = 6; for (let k = 0; k < n; k++) part('flat', cap, { M: mul(M, tr(-L / 2 + (k + 0.5) * L / n, H + 0.1, -0.2)), s: [L / n / 1.05, 1, 1], c: '#e6c47e', noao: true });
   }
 }
 // a pond: still water a little over the lawn, a rim of rough stones along its edge, rock islands and jets; k = 1 (south) has the two bronze children
-function giPond(P, k) {
+function* giPond(P, k) {
   const r = RNG(961 + k), gr = groundRange(P), wl = gr.hi + 0.3;
   const cx = P.reduce((q, p) => q + p[0], 0) / P.length, cz = P.reduce((q, p) => q + p[1], 0) / P.length;
   prism('flat', P, gr.lo - 0.3, wl, { c: '#5d7f62' });
   for (let i = 0; i < P.length; i++) {
+    yield* pauseModel();
     const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.2));
     for (let q = 0; q < n; q++) { const t = (q + 0.5) / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, s = 0.5 + r() * 0.36; blob('flat', x, wl - 0.1 + r() * 0.12, z, s, { ky: 0.65 + r() * 0.4, seed: i * 31 + q, det: 0, jit: 0.5, ry: r() * 6, c: r() < 0.35 ? '#827861' : r() < 0.6 ? '#6a6250' : '#524d40' }); }
   }
+  yield* pauseModel();
   const jet = (x0, y0, z0, x1, y1, z1, top) => part('flat', tubeGeo([0, 0.25, 0.5, 0.75, 1].map(t => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + 4 * top * t * (1 - t), z0 + (z1 - z0) * t]), 0.035), { c: '#e4f2f2', noao: true });
   // the rock in the middle with its high spray
   const rx = k ? -837 : cx, rz = k ? -1801.5 : cz;
   for (let i = 0; i < 4; i++) blob('flat', rx + (i - 1.5) * 0.35, wl + 0.2 + i * 0.42, rz + (i % 2) * 0.3, 1.1 - i * 0.2, { ky: 0.8, seed: 40 + i, det: 0, jit: 0.5, c: '#575244' });
   for (let i = 0; i < 6; i++) { const a = i * PI / 3 + 0.3; jet(rx, wl + 1.7, rz, rx + Math.cos(a) * 2.6, wl, rz + Math.sin(a) * 2.6, 1.6 + (i % 2) * 0.7); }
   if (!k) return;
+  yield* pauseModel();
   // two bronze children on a rock, one bending, one behind with the hands on its back
   const gx = -842.2, gz = -1800.2, M = frame(gx, wl, gz, -0.55, 0.83), C = '#4a4a3c';
   bx('flat', M, -1.2, 1.2, -0.4, 0.22, -1.2, 1.2, { c: '#a89c80', noao: true });
@@ -251,13 +280,13 @@ function* buildGiardino() {
   const gy = groundY(-835, -1830); begin(gy);
   const ok = GI_OK;
   // walks: gravel strips, 3.4 m wide, and a ring walk round each pond and the pavilion
-  for (const w of GI_WALKS) { const line = smoothPts(w, 6).filter(p => ok(p[0], p[1])); if (line.length > 2) ribbon('g_gravel', line, 3.4, 0.2); }
+  for (const w of GI_WALKS) { yield* pauseModel(); const line = smoothPts(w, 6).filter(p => ok(p[0], p[1])); if (line.length > 2) ribbon('g_gravel', line, 3.4, 0.2); }
   for (const [px, pz, rr] of GI_PONDS) ribbon('g_gravel', circlePts(px, pz, rr, 30), 3.0, 0.2);
   ribbon('g_gravel', circlePts(GI_PAVC[0], GI_PAVC[1], 9.5, 22), 2.6, 0.2);
   yield* pauseModel();
-  giPavilion();
+  yield* giPavilion();
   yield* pauseModel();
-  GI_WATER.forEach((P, k) => giPond(P, k));
+  for (const [k, pond] of GI_WATER.entries()) yield* giPond(pond, k);
   yield* pauseModel();
   for (let i = 0; i < 8; i++) { const a = i * PI / 4 + PI / 8, x = GI_PAVC[0] + Math.cos(a) * 15, z = GI_PAVC[1] + Math.sin(a) * 15; if (ok(x, z)) cyl('g_bed', 2.4, 2.6, 0.32, 14, { p: [x, groundY(x, z) - 0.04, z], c: i % 2 ? '#ffffff' : '#f4e0d8', noao: true, uv: 'world' }); }
   // flowerbeds: long beds at the south gate, round ones at the walk crossings
@@ -268,10 +297,10 @@ function* buildGiardino() {
   for (const [x, z] of [[-868, -1760], [-858, -1790], [-800, -1760], [-815, -1853], [-759, -1850], [-796, -1945], [-770, -1925]]) if (ok(x, z)) cyl('g_bed', 2.6, 2.8, 0.34, 14, { p: [x, groundY(x, z) - 0.04, z], noao: true, uv: 'world' });
   yield* pauseModel();
   for (const q of GI_PLAN.palms) palm(q.x, groundY(q.x, q.z) - 0.1, q.z, q.h, { r: q.r });
-  for (const f of GI_PLAN.figs) { yield* pauseModel(); ficus(f.x, f.z, f.s, f.seed); }
+  for (const f of GI_PLAN.figs) { yield* pauseModel(); yield* ficus(f.x, f.z, f.s, f.seed); }
   for (const [x, z, fx, fz] of GI_PLAN.benches) { yield* pauseModel(); bench(x, z, fx, fz); }
   yield* pauseModel();
-  return end('Giardino Inglese');
+  return yield* endSteps('Giardino Inglese');
 }
 export const GIARDINO_INGLESE = { name: 'Giardino Inglese', x: -835, z: -1830, radius: 175, skipIds: ['w194087049'], ...streamed(buildGiardino), walls: GI_PLAN.walls };
 
@@ -279,13 +308,14 @@ export const GIARDINO_INGLESE = { name: 'Giardino Inglese', x: -835, z: -1830, r
 // 2. Villa Garibaldi (Piazza Marina): the two giant fig trees of the garden, each one huge tree of buttress trunk, limbs and a curtain of aerial roots
 // ====================================================================================================
 const VG_FIGS = [[648, -224, 1.3, 11], [704, -168, 0.85, 12]];
-function buildVillaGaribaldi() {
+function* buildVillaGaribaldi() {
   initShared(); gardenMats();
   begin(groundY(650, -222));
-  for (const [x, z, sc, sd] of VG_FIGS) ficus(x, z, sc, sd);
-  return end('Villa Garibaldi, ficus');
+  for (const [x, z, sc, sd] of VG_FIGS) yield* ficus(x, z, sc, sd);
+  yield* pauseModel();
+  return yield* endSteps('Villa Garibaldi, ficus');
 }
-export const VILLA_GARIBALDI = { name: 'Villa Garibaldi (giant ficus)', x: 672, z: -200, radius: 75, skipIds: [], build: buildVillaGaribaldi, walls: VG_FIGS.flatMap(([x, z, sc]) => figWalls(x, z, sc)) };
+export const VILLA_GARIBALDI = { name: 'Villa Garibaldi (giant ficus)', x: 672, z: -200, radius: 75, skipIds: [], ...streamed(buildVillaGaribaldi), walls: VG_FIGS.flatMap(([x, z, sc]) => figWalls(x, z, sc)) };
 
 // ====================================================================================================
 // 3. Stazione Centrale, the front on Piazza Giulio Cesare. From the photos (Wikimedia Commons "Palermo - Stazione Centrale.jpg", "StazioneFS Palermo.JPG", "Piazza Giulio Cesare e la stazione
@@ -360,7 +390,7 @@ function stArches(x0, x1, opens, y0, y1) {
   for (const [a, b] of opens) { s.lineTo(a, y0); s.absarc((a + b) / 2, y0, (b - a) / 2, PI, 0, true); }
   s.lineTo(x1, y0); s.lineTo(x1, y1); s.lineTo(x0, y1); s.lineTo(x0, y0); return s;
 }
-function buildStazione() {
+function* buildStazione() {
   initShared(); gardenMats();
   const gr = groundRange(ST_P), gy = gr.hi + 0.15, nx = ST_NX, nz = ST_NZ, lo = gr.lo - 1.5 - gy, D = ST.DEPTH;
   begin(gy);
@@ -379,7 +409,9 @@ function buildStazione() {
   const slab = (x0, x1, y0, y1, z0, z1, c, o = {}) => bx('stzStone', M, x0, x1, y0, y1, z0, z1, { c, ...o });
   const column = (x, z, y0, y1) => { slab(x - 0.3, x + 0.3, y0, y0 + 1.0, z - 0.3, z + 0.25, TRIM, { noao: true }); cyl('stzStone', 0.17, 0.22, y1 - y0 - 1.3, 6, { M, p: [x, y0 + 1.0, z], open: true, c: '#e0cbac', noao: true }); slab(x - 0.28, x + 0.28, y1 - 0.3, y1, z - 0.3, z + 0.27, TRIM, { noao: true }); };
   for (const sec of ST_SEC) {
+    yield* pauseModel();
     const [x0, x1, zf, n, kind] = sec, bw = (x1 - x0) / n, pav = kind === 'p', back = zf - ST.ARC;
+    yield* pauseModel();
     // ---- the arcade: piers with marble feet, the arches over them, archivolts and roundels, the back wall with its doors
     const edge = (i) => i === 0 ? [x0, x0 + 0.85] : i === n ? [x1 - 0.85, x1] : [x0 + i * bw - 0.7, x0 + i * bw + 0.7], opens = [];
     for (let i = 0; i <= n; i++) {
@@ -394,6 +426,7 @@ function buildStazione() {
     bx('stzTufa', M, x0, x1, lo, 6.4, back - 0.5, back, { c: '#c9b89a' });
     for (let i = 0; i < n; i++) cell('door', bw, 6.0, { M, p: [x0 + (i + 0.5) * bw, 0, back + 0.02], c: '#d8c8ae' });
     slab(x0, x1, lo, 0.04, back, zf - 0.9, '#bdb3a2', { noao: true });   // the floor of the arcade
+    yield* pauseModel();
     // ---- the floors above
     slab(x0, x1, 6.4, 12.7, pav ? -D : -5.4, zf, WALL);
     slab(x0 - 0.05, x1 + 0.05, 6.25, 6.75, zf - 0.5, zf + 0.35, TRIM, { noao: true });
@@ -414,6 +447,7 @@ function buildStazione() {
       slab(x0, x1, 16.75, 17.35, -5.8, -4.85, TRIM, { noao: true });
     }
   }
+  yield* pauseModel();
   // ---- the outer sides of the end pavilions, three bays back
   for (const sg of [-1, 1]) {
     const x = sg * 39.12, Ms = mul(M, mul(tr(x, 0, 0), rotY(sg * PI / 2))), zf = 0.9, bw = 4.9;
@@ -429,6 +463,7 @@ function buildStazione() {
     balus(mul(M, mul(tr(sg * 39.2, 19.0, -D / 2 + 0.6), rotY(sg * PI / 2))), D + 1.3, 1.15, { c: TRIM, noao: true });
     for (const px of [x0 + 0.3, (x0 + x1) / 2, x1 - 0.3]) slab(px - 0.3, px + 0.3, 19.0, 20.35, 0.95, 1.5, TRIM, { noao: true });
   }
+  yield* pauseModel();
   // ---- the attic of the centre, the clock between two scrolls under its round crown and finial, the relief under the middle cornice
   slab(-11, 11, 19.0, 20.6, -1.0, 1.15, '#d8bc9c', { noao: true });
   slab(-11.2, 11.2, 20.6, 20.95, -1.15, 1.4, TRIM, { noao: true });
@@ -439,13 +474,14 @@ function buildStazione() {
   for (const sg of [-1, 1]) { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(sg * 2.0, 0); s.quadraticCurveTo(sg * 0.5, 0.35, 0, 1.7); s.lineTo(0, 0); extrude('stzStone', s, 0.5, { M: mul(M, tr(sg * 2.2, 20.95, 0.5)), c: TRIM, noao: true, cs: 5 }); }
   cone('stzStone', 0.5, 1.0, 6, { M, p: [0, 24.45, 0.4], c: TRIM, noao: true });
   bx('flat', M, -0.55, 0.55, 11.2, 12.45, 1.4, 1.55, { c: '#6a5c48', noao: true }); bx('flat', M, -0.95, 0.95, 11.85, 12.2, 1.4, 1.5, { c: '#6a5c48', noao: true });
+  yield* pauseModel();
   // ---- the two flagpoles on the terraces
   for (const sg of [-1, 1]) {
     const x = sg * 12.6; cyl('flat', 0.06, 0.09, 8.5, 4, { M, p: [x, 13.9, 0.2], c: '#7d9aa2', noao: true });
     if (sg > 0) ['#1f8a4c', '#f2efe8', '#cc3a34'].forEach((c, k) => bx('flat', M, x + 0.08 + k * 0.5, x + 0.58 + k * 0.5, 20.6, 22.2, 0.18, 0.22, { c, noao: true }));
     else bx('flat', M, x + 0.08, x + 1.58, 20.6, 22.2, 0.18, 0.22, { c: '#24509c', noao: true });
   }
-  return end('Stazione Centrale');
+  return yield* endSteps('Stazione Centrale');
 }
 const ST_WALLS = (() => {   // along the feet of the piers, and back down the two ends
   const out = [], pts = [[-39.3, -1.5], [-39.3, 1.02]];
@@ -455,7 +491,7 @@ const ST_WALLS = (() => {   // along the feet of the piers, and back down the tw
   return out;
 })();
 // skipIds: the station is in the map twice, the same outline with its courtyard (r1223249 and r4779720); with only the first hidden the second stood under the model
-export const STAZIONE_CENTRALE = { name: 'Stazione Centrale', x: 513, z: 659, radius: 110, skipIds: ['r1223249.0', 'r4779720.0'], build: buildStazione, walls: ST_WALLS };
+export const STAZIONE_CENTRALE = { name: 'Stazione Centrale', x: 513, z: 659, radius: 110, skipIds: ['r1223249.0', 'r4779720.0'], ...streamed(buildStazione), walls: ST_WALLS };
 
 // ====================================================================================================
 // 4. Ponte dell'Ammiraglio (1131): seven pointed arches of grey-ochre rubble, a high hump, a parapet; the dry bed of the Oreto under it is gravel and rushes, and the garden round it has a

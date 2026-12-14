@@ -9,6 +9,7 @@
 // buildCurva({ ST, D, N, U }) -> THREE.Group (or null with ?curva=off). ST: the bowl's rows per sample (src/landmarks/lmc-a.js PROF), D: sample directions, U: the pitch's long axis.
 // curvaState.seats: points in the curva for the chant balloons (src/stadium/stadium.js); curvaState.dense(x, z): true inside the curva, where src/stadium/stadium-crowd.js seats more fans.
 import * as THREE from 'three';
+import { sliceOver } from '../core/slice.js';
 
 const Q = new URLSearchParams(location.search).get('curva');   // off: no curva; coreo: the mosaic stays up (for screenshots); 0, 1, 2: that design
 export const curvaState = { show: 0, smoke: 0, wave: 0, design: 0, seats: [], dense: () => false, built: false, force: Q === 'coreo' || /^[0-2]$/.test(Q || '') };
@@ -45,15 +46,18 @@ const lerp3 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 
 const tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
 // the mosaic's texture for a design: the design painted at one pixel a card, then every card drawn 4 px with a dark gap and a little jitter in its shade and place
-const cardCanvas = document.createElement('canvas'), small = document.createElement('canvas');
-cardCanvas.width = CARD_U * 4; cardCanvas.height = CARD_V * 4; small.width = CARD_U; small.height = CARD_V;
-function paintCards(i) {
+const small = document.createElement('canvas');
+small.width = CARD_U; small.height = CARD_V;
+function* paintCards(i, cardCanvas, sliced) {
   const s = small.getContext('2d', { willReadFrequently: true }); s.clearRect(0, 0, CARD_U, CARD_V); DESIGNS[i].paint(s, CARD_U, CARD_V);
   const px = s.getImageData(0, 0, CARD_U, CARD_V).data, g = cardCanvas.getContext('2d');
   g.fillStyle = '#1a1418'; g.fillRect(0, 0, cardCanvas.width, cardCanvas.height);
-  for (let y = 0; y < CARD_V; y++) for (let x = 0; x < CARD_U; x++) {
-    const o = (y * CARD_U + x) * 4, n = y * CARD_U + x, k = 0.86 + hash(n * 3 + i) * 0.2, j = hash(n * 7 + 1) < 0.5 ? 0 : 1;
-    g.fillStyle = `rgb(${Math.min(255, px[o] * k) | 0},${Math.min(255, px[o + 1] * k) | 0},${Math.min(255, px[o + 2] * k) | 0})`; g.fillRect(x * 4 + j * 0.5, y * 4, 3.5, 3.5);
+  for (let y = 0; y < CARD_V; y++) {
+    if (sliced && sliceOver()) yield;
+    for (let x = 0; x < CARD_U; x++) {
+      const o = (y * CARD_U + x) * 4, n = y * CARD_U + x, k = 0.86 + hash(n * 3 + i) * 0.2, j = hash(n * 7 + 1) < 0.5 ? 0 : 1;
+      g.fillStyle = `rgb(${Math.min(255, px[o] * k) | 0},${Math.min(255, px[o + 1] * k) | 0},${Math.min(255, px[o + 2] * k) | 0})`; g.fillRect(x * 4 + j * 0.5, y * 4, 3.5, 3.5);
+    }
   }
 }
 const stripCanvas = document.createElement('canvas'); stripCanvas.width = 1600; stripCanvas.height = 48;
@@ -86,7 +90,7 @@ const smokeCanvas = document.createElement('canvas'); smokeCanvas.width = smokeC
 const U_ = { uTime: { value: 0 }, uShow: { value: 0 }, uSmoke: { value: 0 }, uWave: { value: 0 } };
 const tick = () => { U_.uTime.value = performance.now() / 1000; U_.uShow.value = curvaState.show; U_.uSmoke.value = curvaState.smoke; U_.uWave.value = curvaState.wave; };
 
-export function buildCurva({ ST, D, N, U }) {
+export function* planCurva({ ST, D, N, U }, sliced = true) {
   if (Q === 'off') return null;
   // the north end: the samples whose direction from the centre is within about 38 degrees of the long axis pointing north (-z)
   const s = U[1] > 0 ? -1 : 1, ax = U[0] * s, az = U[1] * s, ks = [];
@@ -94,11 +98,27 @@ export function buildCurva({ ST, D, N, U }) {
   if (ks.length < 4) return null;
   // in order round the bowl (the set may wrap past sample 0)
   let start = 0; for (let i = 0; i < ks.length; i++) { const p = ks[(i + ks.length - 1) % ks.length]; if (p !== (ks[i] + N - 1) % N) { start = i; break; } }
-  const K = ks.slice(start).concat(ks.slice(0, start)), n = K.length, grp = new THREE.Group(); grp.name = 'curva-nord';
+  const K = ks.slice(start).concat(ks.slice(0, start));
   // a point counts as in the curva when its direction from the centre is in the same cone
   const c0 = ST[0].reduce((a, p) => [a[0] + p[0] / N, a[1] + p[2] / N], [0, 0]);
-  curvaState.dense = (x, z) => { const dx = x - c0[0], dz = z - c0[1], l = Math.hypot(dx, dz) || 1; return (dx * ax + dz * az) / l > 0.79; };
+  const dense = (x, z) => { const dx = x - c0[0], dz = z - c0[1], l = Math.hypot(dx, dz) || 1; return (dx * ax + dz * az) / l > 0.79; };
 
+  // Keep partial artwork local. Cancelling a tile must not overwrite
+  // the cards of the stadium that is currently visible.
+  const di = /^[0-2]$/.test(Q || '') ? +Q : 0;
+  const cardCanvas = document.createElement('canvas');
+  cardCanvas.width = CARD_U * 4; cardCanvas.height = CARD_V * 4;
+  yield* paintCards(di, cardCanvas, sliced);
+  return { K, dense, di, cardCanvas };
+}
+
+// Publish state only once all the seats are ready, since a tile can be
+// cancelled while its crowd is being constructed.
+export function buildCurva({ ST, D, N, U }, plan = planCurva({ ST, D, N, U }, false).next().value) {
+  if (!plan) return null;
+  const { K, dense, di, cardCanvas } = plan, n = K.length, grp = new THREE.Group();
+  grp.name = 'curva-nord';
+  curvaState.dense = dense;
   // ---- the mosaic: both tiers, 4 rows of quads each, uv u along the curva (left to right seen from the pitch), v from the bottom of the lower tier to the top of the upper one
   const TI = [[1, 2, 0.1, 0.95, 0, 0.42], [5, 6, 0.04, 0.96, 0.5, 1]], ROWS = 4, pos = [], uv = [], idx = [];
   for (const [ia, ib, f0, f1, v0, v1] of TI) {
@@ -110,7 +130,7 @@ export function buildCurva({ ST, D, N, U }) {
     for (let r = 0; r < ROWS; r++) for (let j = 0; j < n - 1; j++) { const a = base + r * n + j, b = a + n; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   }
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); mg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); mg.setIndex(idx); mg.computeVertexNormals();
-  const di = /^[0-2]$/.test(Q || '') ? +Q : 0; curvaState.design = di; paintCards(di); paintStrip(di);
+  curvaState.design = di; paintStrip(di);
   const cardTex = tex(cardCanvas); cardTex.magFilter = THREE.NearestFilter;
   const mm = new THREE.MeshLambertMaterial({ map: cardTex, side: THREE.DoubleSide });
   mm.onBeforeCompile = sh => {   // a card shows once the wave rising from the front row has passed it; each card a moment early or late
@@ -206,7 +226,7 @@ export function buildCurva({ ST, D, N, U }) {
   // the chant balloons: points over the curva's seats, the upper tier mostly
   curvaState.seats = []; for (let j = 2; j < n - 2; j += 3) for (const f of [0.3, 0.7]) { const p = rowAt(5, 6)(K[j], f); curvaState.seats.push([p[0], p[1] + 2.2, p[2]]); }
   curvaState.built = true;
-  curvaState.setDesign = (i) => { i = ((i % DESIGNS.length) + DESIGNS.length) % DESIGNS.length; if (i === curvaState.design) return; curvaState.design = i; paintCards(i); paintStrip(i); cardTex.needsUpdate = true; strip.material.map.needsUpdate = true; };
+  curvaState.setDesign = (i) => { i = ((i % DESIGNS.length) + DESIGNS.length) % DESIGNS.length; if (i === curvaState.design) return; curvaState.design = i; paintCards(i, cardCanvas, false).next(); paintStrip(i); cardTex.needsUpdate = true; strip.material.map.needsUpdate = true; };
   curvaState.sync = () => {   // what is drawn follows the state (src/stadium/stadium.js calls it every frame while the stadium is near)
     const on = curvaState.show > 0.001; mosaic.visible = on; strip.visible = curvaState.show > 0.5; banner.visible = curvaState.show < 0.3; smoke.visible = curvaState.smoke > 0.01;
   };

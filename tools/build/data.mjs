@@ -10,6 +10,7 @@
 //     the data is only 0.1 m precise anyway); curbs are rounded to 0.1 m (they were 0.01)
 // Everything else is bit-exact; every blob is decoded again and compared with its source before it is written.
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import vm from 'node:vm';
 import zlib from 'node:zlib';
@@ -135,22 +136,27 @@ export async function buildDataBlobs({ ROOT, OUT, hash, prune = true, simplify =
   }
 
   // world tiles (optional)
-  let tiles = false;
+  let tiles = false, worldHash = '';
   const wdir = path.join(ROOT, 'world');
   if (fs.existsSync(path.join(wdir, 'manifest.json'))) {
     tiles = true;
+    // One deterministic cache namespace for the manifest and its tiles. Include names
+    // so even swapping two files or removing a tile changes the version.
+    const digest = createHash('sha256');
     fs.mkdirSync(path.join(OUT, 'world/tiles'), { recursive: true });
     let nj = 0, njg = 0, nb = 0, nbg = 0, n = 0;
     const one = (src, dst) => {
       const raw = fs.readFileSync(src), obj = JSON.parse(raw);
       if (obj.streets) obj.streets = processStreets(obj.streets, simplify, { before: 0, after: 0 });
       const b = pack(obj, src, log);
+      digest.update(path.relative(OUT, dst)).update('\0').update(String(b.length)).update('\0').update(b);
       fs.writeFileSync(dst, b);
       nj += raw.length; njg += gz(raw); nb += b.length; nbg += gz(b); n++;
     };
     one(path.join(wdir, 'manifest.json'), path.join(OUT, 'world/manifest.bin'));
-    for (const f of fs.readdirSync(path.join(wdir, 'tiles'))) if (f.endsWith('.json')) one(path.join(wdir, 'tiles', f), path.join(OUT, 'world/tiles', f.replace(/\.json$/, '.bin')));
+    for (const f of fs.readdirSync(path.join(wdir, 'tiles')).sort()) if (f.endsWith('.json')) one(path.join(wdir, 'tiles', f), path.join(OUT, 'world/tiles', f.replace(/\.json$/, '.bin')));
+    worldHash = digest.digest("hex").slice(0, 20);
     log(`world: ${n} files: json ${kb(nj)} (${kb(njg)} gzip) -> ${kb(nb)} (${kb(nbg)} gzip)`);
   }
-  return { blobs, tiles };
+  return { blobs, tiles, worldHash };
 }

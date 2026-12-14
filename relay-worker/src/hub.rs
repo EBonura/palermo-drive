@@ -66,6 +66,7 @@ pub struct Conn {
     malformed: u32,
     rate_strikes: u32,
     last_strike_ms: u64,
+    pos_dirty: bool, // movement since the last attachment checkpoint, including between recomputes
     last_recompute: Option<u64>,
     last_seen: u64,
     online_ms: u64,
@@ -103,6 +104,7 @@ impl Conn {
             malformed: 0,
             rate_strikes: 0,
             last_strike_ms: 0,
+            pos_dirty: false,
             last_recompute: None,
             last_seen: now,
             online_ms: now,
@@ -246,6 +248,7 @@ impl Default for Tuning {
 
 pub struct Hub {
     conns: BTreeMap<u16, Conn>,
+    online_count: u16, // helloed connections only, rebuilt on wake
     next: u16,
     last_sweep: u64,
     day: u64,
@@ -259,6 +262,7 @@ pub struct Hub {
     pub tune: Tuning,
     /// Receivers with states waiting in a box, and when the last incoming event of any player came (batching, see `flush_due`).
     pending: Vec<u16>,
+    flush_at: u64,
     last_event: u64,
     short_run: usize,
     busy: bool,
@@ -267,7 +271,7 @@ pub struct Hub {
 impl Hub {
     /// `seed` picks where handle numbering starts, so a handle is not reused soon after a restart.
     pub fn new(seed: u16) -> Self {
-        Hub { conns: BTreeMap::new(), next: seed.max(1), last_sweep: 0, day: 0, per_address: HashMap::new(), day_limit: FRAMES_PER_IP_PER_DAY, stats: Stats::default(), k: K, k3: K_V3, tune: Tuning::default(), pending: vec![], last_event: 0, short_run: 0, busy: false }
+        Hub { conns: BTreeMap::new(), online_count: 0, next: seed.max(1), last_sweep: 0, day: 0, per_address: HashMap::new(), day_limit: FRAMES_PER_IP_PER_DAY, stats: Stats::default(), k: K, k3: K_V3, tune: Tuning::default(), pending: vec![], flush_at: u64::MAX, last_event: 0, short_run: 0, busy: false }
     }
 
     pub fn restore(&mut self, conns: Vec<Conn>) {
@@ -277,6 +281,7 @@ impl Hub {
         }
         // A saved set may name a player that is gone: drop it, then rebuild the reverse lists.
         let live: Vec<u16> = self.conns.values().filter(|c| c.helloed).map(|c| c.handle).collect();
+        self.online_count = live.len() as u16;
         let mut pairs = vec![];
         for c in self.conns.values_mut() {
             c.set.retain(|m| live.contains(m));
@@ -292,7 +297,7 @@ impl Hub {
     }
 
     pub fn online(&self) -> u16 {
-        self.conns.values().filter(|c| c.helloed).count() as u16
+        self.online_count
     }
 
     /// Has this address used its frames for today (an upgrade from it would be refused with 429)? For /status.
@@ -407,7 +412,10 @@ impl Hub {
         if self.per_address.len() >= MAX_ADDRESSES && !self.per_address.contains_key(ip) {
             self.per_address.clear();
         }
-        let n = self.per_address.entry(ip.to_string()).or_insert(0);
+        let n = match self.per_address.get_mut(ip) {
+            Some(n) => n,
+            None => self.per_address.entry(ip.to_string()).or_insert(0),
+        };
         *n = n.saturating_add(1);
         *n <= self.day_limit
     }
@@ -482,7 +490,8 @@ impl Hub {
         };
         match (helloed, frame) {
             (false, Frame::Hello { ver, want_k, info }) => {
-                let online = self.conns.values().filter(|c| c.helloed).count() as u16 + 1;
+                self.online_count += 1;
+                let online = self.online_count;
                 let k = if want_k == 0 { self.k3.clamp(1, K_MAX) } else { clamp_k(want_k) };
                 let c = self.conns.get_mut(&handle).unwrap();
                 c.info = info.to_vec();
@@ -529,7 +538,7 @@ impl Hub {
             .collect();
         list.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         list.truncate(if long { ROSTER_LONG_MAX } else { ROSTER_MAX });
-        let online = self.conns.values().filter(|c| c.helloed).count() as u16;
+        let online = self.online_count;
         let entries: Vec<(u16, f32, f32, &[u8])> = list.iter().map(|e| (e.1, e.2, e.3, e.4)).collect();
         acts.push(Action::Send(handle, if long { roster_long_frame(online, &entries) } else { roster_frame(online, &entries) }));
     }
@@ -574,19 +583,30 @@ impl Hub {
 
     fn on_state(&mut self, handle: u16, body: &[u8], x: f32, z: f32, now: u64, acts: &mut Vec<Action>) {
         let c = self.conns.get_mut(&handle).unwrap();
+        c.pos_dirty |= c.pos != Some((x, z));
         c.pos = Some((x, z));
-        c.last_state = Some(body.to_vec());
+        let latest = c.last_state.get_or_insert_with(|| Vec::with_capacity(20));
+        latest.clear();
+        latest.extend_from_slice(body);
         if c.last_recompute.is_none_or(|t| now >= t + RECOMPUTE_MS) {
             self.recompute(handle, now, acts);
-            acts.push(Action::Persist(handle)); // the new position goes into the attachment with the set
+            // apply_set saves membership changes independently, even when parked.
+            if std::mem::take(&mut self.conns.get_mut(&handle).unwrap().pos_dirty) {
+                acts.push(Action::Persist(handle));
+            }
         }
-        let frame = state_frame(handle, body);
         let radius = self.tune.radius;
+        let mut wake = Vec::new();
         let mut nearest: Option<f32> = None;
         for w in self.conns[&handle].watchers.clone() {
             let Some(r) = self.conns.get_mut(&w) else { continue };
             let Some((rx, rz)) = r.pos else { continue };
             let d = (rx - x).hypot(rz - z);
+            // A map dot can become a nearby car without either membership
+            // changing. Wake the other sender even if its next state is seconds away.
+            if d < 600.0 && matches!(r.aud_sent, 7 | 8) && r.watchers.contains(&handle) {
+                wake.push(w);
+            }
             nearest = Some(nearest.map_or(d, |n| n.min(d)));
             let mut wait = forward_interval_ms(d);
             let v3 = r.ver == VERSION_3;
@@ -607,13 +627,16 @@ impl Hub {
                 None => r.last_fwd.push((handle, now)),
             }
             self.stats.forwarded += 1;
-            self.deliver(w, handle, &frame, body, now, acts);
+            self.deliver(w, handle, body, now, acts);
         }
         self.tell_audience(handle, nearest, acts);
+        for w in wake {
+            self.tell_audience(w, self.audience_of(w), acts);
+        }
     }
 
     /// One state for one receiver: straight out, or into the receiver's box when it is a v3 player holding enough players and the relay is busy.
-    fn deliver(&mut self, w: u16, from: u16, frame: &[u8], body: &[u8], now: u64, acts: &mut Vec<Action>) {
+    fn deliver(&mut self, w: u16, from: u16, body: &[u8], now: u64, acts: &mut Vec<Action>) {
         let bx = self.tune.batch_ms;
         let Some(r) = self.conns.get_mut(&w) else { return };
         let batching = r.ver == VERSION_3 && r.set.len() >= self.tune.batch_min_held && bx > 0;
@@ -621,7 +644,7 @@ impl Hub {
             if !r.box_t.is_empty() {
                 self.flush(w, now, acts); // the receiver dropped below the number that is batched: what waits goes first, so the order is kept
             }
-            acts.push(Action::Send(w, frame.to_vec()));
+            acts.push(Action::Send(w, state_frame(from, body)));
             return;
         }
         // The first state after a quiet spell, and any state while the relay is quiet, goes at once; only a state that comes within batch_ms of the last frame
@@ -631,11 +654,20 @@ impl Hub {
             self.stats.batches += 1;
             self.stats.batched_states += 1;
             self.stats.note_wait(0);
-            acts.push(Action::Send(w, frame.to_vec()));
+            acts.push(Action::Send(w, state_frame(from, body)));
             return;
         }
         if r.box_t.is_empty() {
+            // Build the final wire frame in-place. A singleton starts as a
+            // plain STATE. On its second entry add the count byte just once.
+            r.box_full.reserve(2 + 4 * 22);
+            r.box_full.push(4);
             self.pending.push(w);
+            self.flush_at = self.flush_at.min(now.saturating_add(bx));
+        }
+        if r.box_t.len() == 1 {
+            r.box_full[0] = T_BATCH;
+            r.box_full.insert(1, 0);
         }
         r.box_full.extend_from_slice(&from.to_le_bytes());
         r.box_full.extend_from_slice(body);
@@ -651,15 +683,18 @@ impl Hub {
         if r.box_t.is_empty() {
             return;
         }
+        // An early flush must retire its queue slot before a later batch reuses it.
+        if !self.pending.is_empty() { self.flush_at = 0; }
         let n = r.box_t.len();
         for t in r.box_t.drain(..) {
             self.stats.note_wait(now.saturating_sub(t));
         }
         r.last_flush = now;
-        let buf = std::mem::take(&mut r.box_full);
+        let mut buf = std::mem::take(&mut r.box_full);
+        if n > 1 { buf[1] = n as u8; }
         self.stats.batches += 1;
         self.stats.batched_states += n as u64;
-        acts.push(Action::Send(w, if n == 1 { [&[4u8][..], &buf].concat() } else { batch_frame(n, &buf) }));
+        acts.push(Action::Send(w, buf));
     }
 
     /// Flushes every receiver whose oldest waiting state is `batch_ms` old. Called after every event: this is the whole mechanism, there is no timer.
@@ -669,18 +704,24 @@ impl Hub {
     /// 4 s parked; a player held by nobody is not in a box). So the wait is at most the longest gap between two events of those players: 1 s if any of them
     /// is moving, and the car it concerns is then also the one whose next state flushes the box; 4 s if all are parked, and nothing it holds moves.
     fn flush_due(&mut self, now: u64, acts: &mut Vec<Action>) {
-        if self.pending.is_empty() {
+        let bx = self.tune.batch_ms;
+        // An early flush or disconnect can leave an old lower bound. That only triggers
+        // an extra scan. Preserve the original send order and reuse the queue storage.
+        if self.pending.is_empty() || now < self.flush_at {
             return;
         }
-        let bx = self.tune.batch_ms;
-        let list = std::mem::take(&mut self.pending);
-        for w in list {
-            match self.conns.get(&w).map(|r| r.box_t.first().copied()) {
-                Some(Some(t)) if now >= t + bx => self.flush(w, now, acts),
-                Some(Some(_)) => self.pending.push(w),
-                _ => {}
+        let mut list = std::mem::take(&mut self.pending);
+        self.flush_at = u64::MAX;
+        list.retain(|&w| {
+            let Some(t) = self.conns.get(&w).and_then(|r| r.box_t.first().copied()) else { return false };
+            if now >= t + bx {
+                self.flush(w, now, acts);
+                return false;
             }
-        }
+            self.flush_at = self.flush_at.min(t.saturating_add(bx));
+            true
+        });
+        self.pending = list;
     }
 
     /// Tells a v3 player how far the nearest player that holds it is, as a band, when the band changed. Sent on the back of events that happen anyway; never from a timer.
@@ -779,15 +820,15 @@ impl Hub {
         let new = if c.ver == VERSION_3 {
             // within the radius (a member stays until it is 15 % beyond it), the nearest k; plus the nearest few beyond it
             let rad = self.tune.radius;
-            let near_c: Vec<(u16, f32)> = cands.iter().filter(|o| o.1 <= rad || (o.1 <= rad * SET_RADIUS_STAY && c.set.contains(&o.0))).copied().collect();
-            let far_c: Vec<(u16, f32)> = cands.iter().filter(|o| !near_c.iter().any(|n| n.0 == o.0)).copied().collect();
+            let (near_c, far_c): (Vec<_>, Vec<_>) = cands.into_iter()
+                .partition(|o| o.1 <= rad || (o.1 <= rad * SET_RADIUS_STAY && c.set.contains(&o.0)));
             let mut set = select_set(&c.set, &near_c, c.k, HYSTERESIS_M);
             let near_n = set.len();   // the budget is for the players held inside the radius: the far slots have their own, slower, pace
             if self.tune.far_slots > 0 {
                 set.extend(select_set(&c.set, &far_c, self.tune.far_slots, HYSTERESIS_M));
             }
             if near_n > self.tune.budget_above {
-                let ws: Vec<(u16, f32)> = set[..near_n].iter().map(|m| (*m, 1.0 / (1.0 + cands.iter().find(|o| o.0 == *m).map_or(1e4, |o| o.1) / 60.0))).collect();
+                let ws: Vec<(u16, f32)> = set[..near_n].iter().map(|m| (*m, 1.0 / (1.0 + near_c.iter().find(|o| o.0 == *m).map_or(1e4, |o| o.1) / 60.0))).collect();
                 let tot: f32 = ws.iter().map(|w| w.1).sum();
                 let b = self.tune.budget_rate;
                 let gaps: Vec<(u16, u64)> = ws.iter().map(|(m, w)| (*m, { let rate = b * w / tot; if rate >= 10.0 { 0 } else { (1000.0 / rate) as u64 } })).collect();
@@ -804,7 +845,7 @@ impl Hub {
     }
 
     fn apply_set(&mut self, handle: u16, new: Vec<u16>, now: u64, acts: &mut Vec<Action>) {
-        let old = self.conns[&handle].set.clone();
+        let old = &self.conns[&handle].set;
         let removed: Vec<u16> = old.iter().copied().filter(|m| !new.contains(m)).collect();
         let added: Vec<u16> = new.iter().copied().filter(|m| !old.contains(m)).collect();
         if removed.is_empty() && added.is_empty() {
@@ -827,10 +868,9 @@ impl Hub {
                 acts.push(Action::Send(handle, parts_frame(m, &o.parts)));
             }
             // Its latest state goes right after the ENTER, so the new neighbour appears at once instead of at its next one.
-            let latest = o.last_state.clone();
-            if let Some(body) = latest {
+            if let Some(body) = &o.last_state {
                 self.stats.forwarded += 1;
-                acts.push(Action::Send(handle, state_frame(m, &body)));
+                acts.push(Action::Send(handle, state_frame(m, body)));
                 self.conns.get_mut(&handle).unwrap().last_fwd.push((m, now));
             }
         }
@@ -853,6 +893,7 @@ impl Hub {
         if !gone.helloed {
             return;
         }
+        self.online_count -= 1;
         for m in &gone.set {
             if let Some(o) = self.conns.get_mut(m) {
                 o.watchers.retain(|w| *w != handle);
@@ -918,6 +959,19 @@ mod tests {
         let h = join(hub, name, &format!("ip-{name}"), now);
         hub.on_binary(h, &state(x, 0.0), now);
         h
+    }
+
+    #[test]
+    fn parked_checkpoints_track_changes_between_recomputes() {
+        let mut hub = Hub::new(1);
+        let h = spawn(&mut hub, "a", 0.0, 0);
+        let checkpoint = |hub: &mut Hub, x, t| hub.on_binary(h, &state(x, 0.0), t).contains(&Action::Persist(h));
+        assert!(!checkpoint(&mut hub, 0.0, 4000));
+        assert!(!checkpoint(&mut hub, 1.0, 4100));
+        assert!(checkpoint(&mut hub, 1.0, 5100));
+        assert!(!checkpoint(&mut hub, 1.0, 9100));
+        spawn(&mut hub, "b", 2.0, 9500);
+        assert!(checkpoint(&mut hub, 1.0, 13100));
     }
 
     #[test]
@@ -1638,6 +1692,19 @@ mod tests {
     }
 
     #[test]
+    fn approaching_a_retained_map_dot_wakes_it_before_its_next_state() {
+        let mut hub = Hub::new(1);
+        let a = spawn3(&mut hub, "a", 0.0, 0.0, 0);
+        let b = spawn3(&mut hub, "b", 1800.0, 0.0, 0);
+        let t = settle(&mut hub, &[(a, 0.0, 0.0), (b, 1800.0, 0.0)], 0);
+        assert_eq!(hub.conn(b).unwrap().aud_sent, 8);
+        let acts = hub.on_binary(a, &state(1780.0, 0.0), t + 100);
+        assert_eq!(of_type(&acts, b, T_AUDIENCE), vec![&audience_frame(1)]);
+        let acts = hub.on_binary(a, &state(1781.0, 0.0), t + 200);
+        assert!(of_type(&acts, b, T_AUDIENCE).is_empty());
+    }
+
+    #[test]
     fn audience_tells_a_sender_nobody_holds_it_then_who_arrives_and_how_far() {
         let mut hub = Hub::new(1);
         let a = join3(&mut hub, "a", 0, 0);
@@ -1700,6 +1767,27 @@ mod tests {
         hub.stats.batched_states = 0;
         hub.stats.batch_wait.clear();
         (who.iter().map(|w| w.0).collect(), who, t)
+    }
+
+    #[test]
+    fn early_flush_retires_the_slot_before_requeue() {
+        let mut hub = Hub::new(1);
+        let (hs, _, t) = crowd3(&mut hub, 14);
+        let mut acts = vec![];
+        let frame = state(0.0, 0.0);
+        hub.busy = true;
+        for &w in &hs[..2] {
+            hub.conns.get_mut(&w).unwrap().last_flush = t;
+            hub.deliver(w, hs[2], &frame[1..], t, &mut acts);
+        }
+        hub.flush(hs[0], t + 1, &mut acts);
+        hub.flush_due(t + 1, &mut acts);
+        hub.deliver(hs[0], hs[2], &frame[1..], t + 2, &mut acts);
+        assert_eq!(hub.pending, vec![hs[1], hs[0]]);
+        hub.flush_due(t + BATCH_MS, &mut acts);
+        assert_eq!(hub.pending, vec![hs[0]]);
+        hub.flush_due(t + BATCH_MS + 2, &mut acts);
+        assert!(hub.pending.is_empty());
     }
 
     #[test]

@@ -18,6 +18,7 @@
 //     in a tile that had no panel of that style yet).
 // Everything is baked at full detail only (like the building walls); the draw cost is four calls per tile at most.
 import * as THREE from 'three';
+import { compactIds } from '../render/compact.js';
 import { Buf, Grow, groundY, hooks, rasterMaskIter } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
 import { wallMaterial, wallTextureSteps, LAYER } from './wall-tex.js';
@@ -142,7 +143,15 @@ function writeFlyers() {
     _e.set(f.tilt, f.yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z); _s.set(f.len / PANEL, f.h, 1);
     m.setMatrixAt(n[f.st]++, _m.compose(_p, _q, _s));
   }
-  for (let i = 0; i < STYLES; i++) { P[i].count = n[i]; P[i].instanceMatrix.needsUpdate = true; }
+  for (let i = 0; i < STYLES; i++) {
+    P[i].count = n[i];
+    if (!n[i]) continue;
+    // Every visible flyer was rewritten, including any previously culled instances.
+    const a = P[i].instanceMatrix;
+    a.clearUpdateRanges();
+    a.addUpdateRange(0, n[i] * a.itemSize);
+    a.needsUpdate = true;
+  }
 }
 // chunks of a broken wall and leaves of a broken hedge: two small instanced pools shared by the whole world
 const CH = 150, LF = 240;
@@ -210,10 +219,28 @@ export function tickFences(dt) {
 // a broken wall piece or hedge piece: the quads are collapsed in the tile mesh, chunks or leaves fly
 const LEAFCOL = ['#4a7a30', '#5f8a3a', '#7aa04a', '#3f6a2a'].map(h => new THREE.Color(h));
 const HEDGECOL = ['#4c6b34', '#44622f', '#55723a', '#3e5c2d'].map(h => new THREE.Color(h));   // the hedge's own greens, for the chunks (the leaf texture lightens them as on the wall)
+function collapsePanel(m, index) {
+  _m.makeScale(0, 0, 0);
+  m.setMatrixAt(index, _m);
+  const a = m.instanceMatrix;
+  a.addUpdateRange(index * a.itemSize, a.itemSize);
+  a.needsUpdate = true;
+}
 function breakWall(f, vs, nx, nz, car, vsIn) {
   f.gone = true; broken.add(f.id);
-  const m = f.tile && f.tile.wall; if (m) { const pos = m.geometry.attributes.position; for (let i = f.v0; i < f.v1; i++) pos.setXYZ(i, f.x, f.y, f.z); pos.needsUpdate = true; }
-  if (f.rails) for (const q of f.rails) { const m = f.tile && f.tile.mesh[q.st]; if (m) { _m.makeScale(0, 0, 0); m.setMatrixAt(q.i, _m); m.instanceMatrix.needsUpdate = true; } q.gone = true; }
+  const m = f.tile && f.tile.wall;
+  if (m && f.v1 > f.v0) {
+    const pos = m.geometry.attributes.position;
+    for (let i = f.v0; i < f.v1; i++) pos.setXYZ(i, f.x, f.y, f.z);
+    // Keep prior breaks pending until the renderer actually draws the tile.
+    pos.addUpdateRange(f.v0 * pos.itemSize, (f.v1 - f.v0) * pos.itemSize);
+    pos.needsUpdate = true;
+  }
+  if (f.rails) for (const q of f.rails) {
+    const rail = f.tile && f.tile.mesh[q.st];
+    if (rail) collapsePanel(rail, q.i);
+    q.gone = true;
+  }
   debrisPools();
   const k = 2 + vs * 0.45, hedge = f.kind === 'hedge', n = hedge ? 5 : 9;
   for (let q = 0; q < n; q++) {   // chunks (a hedge: green clumps of twigs)
@@ -250,7 +277,7 @@ function breakFence(seg, vs, nx, nz, car) {
   if (f.wk) { seg[0] = seg[1] = seg[2] = seg[3] = 1e7; breakWall(f, vs, nx, nz, car, vsIn); return true; }   // a garden wall or a hedge piece (below)
   f.gone = true; broken.add(f.id);
   seg[0] = seg[1] = seg[2] = seg[3] = 1e7;                       // out of every query: the gap stays open
-  const tile = f.tile; if (tile) { const m = tile.mesh[f.st]; _m.makeScale(0, 0, 0); m.setMatrixAt(f.i, _m); m.instanceMatrix.needsUpdate = true; }
+  if (f.tile) collapsePanel(f.tile.mesh[f.st], f.i);
   const sp = Math.hypot(car.vx, car.vz);
   flyers.push({ st: f.st, x: f.x, y: f.y, z: f.z, vx: -nx * (2.5 + vs * 0.5) + car.vx * 0.35, vz: -nz * (2.5 + vs * 0.5) + car.vz * 0.35, vy: 3 + Math.min(5, vs * 0.45),
     yaw: f.yaw, wy: (rnd01(f.x, f.z) - 0.5) * 9, tilt: 0, wt: 3 + sp * 0.2, len: f.len, h: f.h, age: 0 });
@@ -287,12 +314,25 @@ function resample(p, step) { // flat polyline -> points about `step` apart (at m
 
 // the wall mesh: Buf plus a texture layer per vertex; uvs are in layer units (src/walls/wall-tex.js), attributes aUv and aLayer
 class WBuf extends Buf {
-  constructor() { super(); this.ly = new Grow(); this.layer = 0; }
+  constructor() { super(); this.ly = new Grow(); this.layer = 0; this.indices = new Grow(); }
   v(x, y, z, nx, ny, nz, col, u, w, k) { super.v(x, y, z, nx, ny, nz, col, u, w, k); this.ly.push(this.layer); }
+  // Share the two corners of a face's diagonal, never vertices across
+  // faces or pieces. Breaking one piece still collapses its own [v0,v1).
+  quad() {
+    const i = this.ly.length - 4;
+    this.indices.push3(i, i + 1, i + 2);
+    this.indices.push3(i, i + 2, i + 3);
+  }
+  tri() {
+    const i = this.ly.length - 3;
+    this.indices.push3(i, i + 1, i + 2);
+  }
   mesh(mat) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.p.done(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.n.done(), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(this.c.done(), 3)); g.setAttribute('aUv', new THREE.BufferAttribute(this.uv.done(), 2)); g.setAttribute('aLayer', new THREE.BufferAttribute(this.ly.done(), 1));
+    g.setAttribute('color', new THREE.BufferAttribute(this.c.done(), 3)); g.setAttribute('aUv', new THREE.BufferAttribute(this.uv.done(), 2)); g.setAttribute('aLayer', new THREE.BufferAttribute(compactIds(this.ly.done()), 1));
+    const Index = this.ly.length < 65536 ? Uint16Array : Uint32Array;
+    g.setIndex(new THREE.BufferAttribute(new Index(this.indices.a.subarray(0, this.indices.length)), 1));
     return new THREE.Mesh(g, mat);
   }
 }
@@ -306,18 +346,26 @@ function block(B, ly, cx, cz, ux, uz, hl, hw, y0, y1, col, top = true, foot = 0.
   B.layer = ly.i;
   const side = (nx, nz, out, half) => {
     const dx = nz, dz = -nx, x = cx + nx * out, z = cz + nz * out;
-    for (const [e, up] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) B.v(x + dx * e * half, up ? y1 : y0, z + dz * e * half, nx, 0, nz, col, e * half / ly.pw, up ? 0 : (y1 - y0) / ly.ph, up ? 1 : foot);
+    for (const [e, up] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) B.v(x + dx * e * half, up ? y1 : y0, z + dz * e * half, nx, 0, nz, col, e * half / ly.pw, up ? 0 : (y1 - y0) / ly.ph, up ? 1 : foot);
+    B.quad();
   };
   side(-uz, ux, hw, hl); side(uz, -ux, hw, hl); side(ux, uz, hl, hw); side(-ux, -uz, hl, hw);
-  if (top) for (const [e, s] of [[-1, 1], [1, 1], [1, -1], [-1, 1], [1, -1], [-1, -1]]) { const x = cx + ux * e * hl - uz * s * hw, z = cz + uz * e * hl + ux * s * hw; B.v(x, y1, z, 0, 1, 0, col, x / ly.pw, z / ly.ph, 1.08); }
+  if (top) {
+    for (const [e, s] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { const x = cx + ux * e * hl - uz * s * hw, z = cz + uz * e * hl + ux * s * hw; B.v(x, y1, z, 0, 1, 0, col, x / ly.pw, z / ly.ph, 1.08); }
+    B.quad();
+  }
 }
 const BUSH = ['#58763a', '#4a6a30', '#6a8242', '#51703a'].map(h => new THREE.Color(h));
 function bush(B, x, y, z, r, col) {   // a squat six sided clump: 30 triangles
   const rings = [[0.75, -0.08], [1, 0.34], [0.62, 0.7]], at = (k, i) => { const a = i / 6 * Math.PI * 2, [q, h] = rings[k]; return [x + Math.cos(a) * r * q, y + h * r * 1.35, z + Math.sin(a) * r * q, Math.cos(a), Math.sin(a), h]; };
   const put = (p, ny) => B.v(p[0], p[1], p[2], p[3] * (1 - ny), ny, p[4] * (1 - ny), col, (p[0] + p[2]) / 1.2, -p[1] / 1.2, 0.75 + p[5] * 0.45);
   for (let i = 0; i < 6; i++) {
-    for (let k = 0; k < 2; k++) for (const [kk, j] of [[k, i + 1], [k, i], [k + 1, i], [k, i + 1], [k + 1, i], [k + 1, i + 1]]) put(at(kk, j), kk * 0.25);
-    put(at(2, i + 1), 0.7); put(at(2, i), 0.7); put([x, y + r * 1.12, z, 0, 0, 1], 1);
+    for (let k = 0; k < 2; k++) {
+      put(at(k, i + 1), k * 0.25); put(at(k, i), k * 0.25);
+      put(at(k + 1, i), (k + 1) * 0.25); put(at(k + 1, i + 1), (k + 1) * 0.25);
+      B.quad();
+    }
+    put(at(2, i + 1), 0.7); put(at(2, i), 0.7); put([x, y + r * 1.12, z, 0, 0, 1], 1); B.tri();
   }
 }
 // what stands on and round one piece a-b of a stretch with the look L: a coping, a balustrade, pillars, a bush
@@ -357,7 +405,9 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   if (list) list = list.filter(r => !notThere(r));
   if (ctx && ctx.streets && ctx.streets.aoi && ctx.roads && ctx.roads.some(r => isFastRoad(r) || r.k === 'primary_link')) yield* rasterMaskIter([ctx.streets.asphalt || []], ctx.streets.aoi, 2);   // (so that the rules below find it done)
   if (ctx) list = yield* placeWallsIter(list, ctx, undefined, sliceOver, key);   // the survey's walls where they really stand: bed borders in squares and parks low, walls mid-pavement and loose stubs out (src/walls/wall-place.js)
+  if (sliceOver()) yield;
   const rails = ctx ? expresswayRails(ctx, list) : [];   // the guard rails of the fast roads, by rule (src/roads/expressway.js); asked first, so a mapped wall beside a fast road knows whether a rail already stands there
+  if (sliceOver()) yield;
   if (ctx && !NOROAD && list && list.length) list = yield* roadsideWalls(list, ctx.er && ctx.roads ? ctx.roads.concat(ctx.er) : ctx.roads, ctx.buildings, ctx.tram, ctx.areas, rails);   // er: the neighbours' roads just past the tile's edge (tools/tiles.py EDGE_REACH), read by these rules only
   yield;
   if (rails.length) list = (list || []).concat(rails);
@@ -366,7 +416,14 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   const signs = ctx ? buildSigns(ctx) : null;   // direction signs and gantries of the motorways (src/roads/direction-signs.js)
   if ((!list || !list.length) && !signs) return null;
   list = (list || []).map(lowPrecinct);
-  if (hooks.inCut) list = list.flatMap(outOfCuts);
+  if (hooks.inCut) {
+    const clipped = [];
+    for (const r of list) {
+      for (const piece of outOfCuts(r)) clipped.push(piece);
+      if (sliceOver()) yield;
+    }
+    list = clipped;
+  }
   list = dressWalls(list, r => resample(r.p, stepOf(r)));   // the named stretches with their real look (src/walls/wall-looks.js)
   panelAssets();
   yield* wallTextureSteps();   // the wall textures, a layer per step, the first time only
@@ -406,6 +463,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
       return { x: q[0], z: q[1], nx, nz, y0, y1, s: sAcc, drop };
     });
     for (let i = 0; i + 1 < V.length; i++) {
+      if ((i & 31) === 31 && sliceOver()) yield;
       const a = V[i], b = V[i + 1], wid = key + ':w' + li + ':' + i, hgt = r.k === 'r' ? Math.max(a.y1 - a.y0, b.y1 - b.y0) : r.h;
       const thr = r.fence ? BREAK_SPEED : breakSpeed(r.bk || r.k, hgt, Math.max(a.drop, b.drop)), breakable = thr > 0;   // see breakSpeed: a wall that holds up ground, a city wall stay solid
       if (breakable && broken.has(wid)) continue;   // smashed earlier in the session: the gap stays
@@ -415,18 +473,24 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
       const vt = (P, e, y, nx, nz, k) => wall.v(P[e][0], y, P[e][1], nx, 0, nz, base, E[e].s / LY.pw, (E[e].y1 - y) / LY.ph, k);
       if (!L0?.bare) {
       wall.layer = LY.i;
-      for (const [e, yy, k] of [[0, 0, foot], [1, 0, foot], [1, 1, 1], [0, 0, foot], [1, 1, 1], [0, 1, 1]]) vt(L, e, yy ? E[e].y1 : E[e].y0, a.nx, a.nz, k);      // left face
-      for (const [e, yy, k] of [[1, 0, foot], [0, 0, foot], [0, 1, 1], [1, 0, foot], [0, 1, 1], [1, 1, 1]]) vt(R, e, yy ? E[e].y1 : E[e].y0, -a.nx, -a.nz, k);   // right face
+      vt(L, 0, a.y0, a.nx, a.nz, foot); vt(L, 1, b.y0, a.nx, a.nz, foot);
+      vt(L, 1, b.y1, a.nx, a.nz, 1); vt(L, 0, a.y1, a.nx, a.nz, 1);
+      wall.quad();
+      vt(R, 1, b.y0, -a.nx, -a.nz, foot); vt(R, 0, a.y0, -a.nx, -a.nz, foot);
+      vt(R, 0, a.y1, -a.nx, -a.nz, 1); vt(R, 1, b.y1, -a.nx, -a.nz, 1);
+      wall.quad();
       // the two ends: inside the wall until a neighbouring piece is smashed, then they are what you see of it (a wall is solid, not a hollow shell)
       { const dx = b.x - a.x, dz = b.z - a.z, dl = hh(dx, dz) || 1;
         for (const [e, sg] of [[0, -1], [1, 1]]) {
           const ev = (P, top, u, k) => { const y = top ? E[e].y1 : E[e].y0; wall.v(P[e][0], y, P[e][1], dx / dl * sg * 0.8, 0.6, dz / dl * sg * 0.8, base, E[e].s / LY.pw + u, (E[e].y1 - y) / LY.ph, k); }, uR = sg * 2 * hw / LY.pw;   // the texture runs on round the corner from the left face, away from the wall
           // shaded as tilted up a little (0.6 of the normal): a flat end facing away from the sun was a black slot, which read as a hollow wall; wound so the face looks out of the wall at both ends (the near end used to be wound inwards: seen from the gap it was lit as a back face, nearly black)
-          if (sg > 0) { ev(L, 0, 0, foot); ev(R, 0, uR, foot); ev(R, 1, uR, 1); ev(L, 0, 0, foot); ev(R, 1, uR, 1); ev(L, 1, 0, 1); }
-          else { ev(R, 0, uR, foot); ev(L, 0, 0, foot); ev(L, 1, 0, 1); ev(R, 0, uR, foot); ev(L, 1, 0, 1); ev(R, 1, uR, 1); }
+          if (sg > 0) { ev(L, 0, 0, foot); ev(R, 0, uR, foot); ev(R, 1, uR, 1); ev(L, 1, 0, 1); }
+          else { ev(R, 0, uR, foot); ev(L, 0, 0, foot); ev(L, 1, 0, 1); ev(R, 1, uR, 1); }
+          wall.quad();
         } }
       wall.layer = CAP.i;   // the cap
-      for (const [P, e] of [[L, 0], [L, 1], [R, 1], [L, 0], [R, 1], [R, 0]]) wall.v(P[e][0], E[e].y1, P[e][1], 0, 1, 0, top, P[e][0] / CAP.pw, P[e][1] / CAP.ph, 1);
+      for (const [P, e] of [[L, 0], [L, 1], [R, 1], [R, 0]]) wall.v(P[e][0], E[e].y1, P[e][1], 0, 1, 0, top, P[e][0] / CAP.pw, P[e][1] / CAP.ph, 1);
+      wall.quad();
       }
       if (L0) dressing(wall, L0, a, b, i, V.length - 2, base);
       const len = hh(b.x - a.x, b.z - a.z);
@@ -447,6 +511,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
       }
     }
   }
+  if (sliceOver()) yield;
   const rec = { mesh: STYLE.map(() => null), wall: null };
   for (const f of wallPieces) f.tile = rec;
   if (wall.p.length) {
@@ -456,6 +521,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
 
   for (let s = 0; s < STYLES; s++) {
     const L = panels[s]; if (!L.length) continue;
+    if (sliceOver()) yield;
     const m = new THREE.InstancedMesh(geoOf(s), MAT[s], L.length); m.receiveShadow = true; m.frustumCulled = true;
     L.forEach((f, i) => {
       _e.set(0, f.yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z); _s.set(f.len / PANEL, f.h, 1);
@@ -464,7 +530,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
     m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); rec.mesh[s] = m; group.add(m);
   }
   if (signs) { group.add(signs.group); for (const q of signs.segs) addSeg(q[0], q[1], q[2], q[3], null); }
-  group.userData.tris = (wall.p.length / 9) + nPanels * 10 + nRail * 6 + (signs ? signs.group.userData.tris : 0);
+  group.userData.tris = (wall.indices.length / 3) + nPanels * 10 + nRail * 6 + (signs ? signs.group.userData.tris : 0);
   group.userData.panels = nPanels + nRail;
   totals.breakM += nBreak; totals.solidM += nSolid;
   return group;

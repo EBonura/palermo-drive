@@ -8,7 +8,10 @@
 // Nothing here changes what is drawn: the programs are the ones the first draw would have made (same material, same object, same scene for the lights and fog; the depth ones with a render target set, as the shadow pass has).
 // A material is looked at once per kind of object (a WeakMap of sets), so a tile whose materials are all known costs one walk over its meshes.
 import * as THREE from 'three';
-import { wallStandIn } from '../walls/wall-tex.js';
+import { raisedMaterial } from '../roads/streets.js';
+import { pedaloMaterial } from '../jobs/pedalo-material.js';
+import { surfStreet } from './city-surface.js';
+import { concreteStandIn, wallStandIn } from '../walls/wall-tex.js';
 
 export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(mesh): src/environment/daynight.js, what a material gets at its first draw before its program is chosen
   const seen = new WeakMap(), depthMats = new Map(), keep = [];   // material > the kinds of object already compiled with it; depth variant key > its MeshDepthMaterial (kept, so the programs stay cached)
@@ -65,11 +68,34 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
   // The programs that only a few places need, linked while the loading screen is up instead of in the middle of a drive: a phone without KHR_parallel_shader_compile stops for a third of a second at each
   // (24 Nov 2026: every phone of a Device Farm run froze 270 to 390 ms 30 m into a drive from the Quattro Canti, where a pub's sign first joins the scene). A program is shared by every material with the same
   // parameters on the same kind of mesh, so a stand-in with those parameters makes it: nothing of these is ever drawn. The list is what tools/perf/shaders.mjs still finds linked after loading on a tour of
-  // the city; a material with a shader of its own (the tunnels' concrete, the boats' tint) is its module's to warm and is not here.
+  // the city; a material with a shader of its own (the sea boats' tint) is its module's to warm and is not here.
   function warmLate() {
     const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); tex.colorSpace = THREE.SRGBColorSpace;
     const geo = new THREE.PlaneGeometry(1, 1), geoC = new THREE.PlaneGeometry(1, 1); geoC.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12).fill(1), 3));
-    const S = THREE.MeshStandardMaterial, B = THREE.MeshBasicMaterial, list = [
+    // The club's sign supplies positions and UVs only. Three includes
+    // the presence of normals in the program key even for unlit meshes.
+    const sign = geo.clone();
+    sign.deleteAttribute('normal');
+    const boat = geoC.clone();
+    boat.setAttribute('aTint', new THREE.BufferAttribute(new Float32Array(4), 1));
+    const concrete = geoC.clone();
+    concrete.setAttribute('aConc', new THREE.BufferAttribute(new Float32Array(16), 4));
+    const S = THREE.MeshStandardMaterial, B = THREE.MeshBasicMaterial;
+    const median = new S({ map: tex, vertexColors: true, roughness: 0.95 });
+    surfStreet(median, 'median', 2);
+    const list = [
+      // The club frontage streams in on Viale Regione. Its railing is
+      // alpha tested and Three links both faces of the transparent sign.
+      [new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.3, side: THREE.DoubleSide }), geo, false],
+      [new B({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), sign, false],
+      [concreteStandIn(), concrete, true],
+      [median, geoC, true],
+      [new S({ map: tex, vertexColors: true, alphaTest: 0.5 }), geoC, true],  // Crispi monument
+      // Cross into or out of Mondello without linking the other pavement shader.
+      [raisedMaterial(false), geoC, true],
+      [raisedMaterial(true), geoC, true],
+      [new S({ map: tex, transparent: true, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0 }), geo, false],
+      [pedaloMaterial(), boat, false, true],  // Mondello boats and buoys, always drawn with instance colours
       [new S({ map: tex, vertexColors: true, side: THREE.DoubleSide }), geoC, true],                                   // a landmark's tiled or painted surface (Porta Nuova's majolica)
       [new S({ map: tex, transparent: true }), geo, false],                                                          // a pub front's painted sign
       [new S({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0 }), geo, false],                 // and its lit one
@@ -83,7 +109,7 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     const wm = wallStandIn(); list.push([wm, geoW, true]); list.push([wm, geoW, false, true]);
     const t0 = performance.now();
     for (const [m, g, rs, inst] of list) { const o = inst ? new THREE.InstancedMesh(g, m, 1) : new THREE.Mesh(g, m); if (inst) o.setColorAt(0, new THREE.Color(1, 1, 1)); o.receiveShadow = rs; if (prewash) prewash(o); try { compile(o); stats.late = (stats.late || 0) + 1; } catch (e) { /* the first draw will do it */ } keep.push(m); }
-    keep.push(tex, geo, geoC, geoW); stats.ms += performance.now() - t0;
+    keep.push(tex, geo, geoC, geoW, boat, concrete, sign); stats.ms += performance.now() - t0;
   }
 
   // the depth programs every street needs: a caster with a map and with a cut-out map, one-sided and two-sided
@@ -94,6 +120,10 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
       const o = inst ? new THREE.InstancedMesh(geo, m, 1) : new THREE.Mesh(geo, m);
       o.castShadow = true; depth(o, m); mats.push(m);
     }
+    // The first tram brings an untextured instanced shadow caster.
+    const plain = new THREE.MeshStandardMaterial();
+    const tram = new THREE.InstancedMesh(geo, plain, 1);
+    tram.castShadow = true; depth(tram, plain); mats.push(plain);
     keep.push(geo, tex, ...mats);
   }
 

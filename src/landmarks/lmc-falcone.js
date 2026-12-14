@@ -8,8 +8,9 @@
 // Not verified, drawn as the likeliest reading: the size and height of the raised bed, the exact lean, the shape of the crown after the 2024 pruning, how many notes there are today and
 // how high they reach. No note is readable and no face is drawn: they are small pale sheets, coloured drawings and photo-sized rectangles, read as a whole from the road.
 import * as THREE from 'three';
+import { streamed } from './parts.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
-import { PI, bx, cyl, cone, begin, end, defMat, part, panel, frame, mul, tr, rotY, groundY, initShared, RNG } from './lmc-kit.js';
+import { PI, bx, cyl, cone, begin, endSteps, pauseModel, defMat, part, panel, frame, mul, tr, rotY, groundY, initShared, RNG } from './lmc-kit.js';
 import { gardenMats, stem, blob } from './lmc-g.js';
 import { unit, siteRect } from './lmc-monuments.js';
 
@@ -52,7 +53,7 @@ function mats() {
   defMat('afBed', 64, 64, [1.2, 1.2], (g, w, h) => { g.fillStyle = '#d2cbbd'; g.fillRect(0, 0, w, h); const r = RNG(2302); for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? 'rgba(90,80,64,0.16)' : 'rgba(255,255,250,0.3)'; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } g.fillStyle = 'rgba(60,50,40,0.18)'; g.fillRect(0, h * 0.8, w, h * 0.2); });
 }
 
-function buildAlbero() {
+function* buildAlbero() {
   mats();
   const S = ALBERO, cx = S.O[0], cz = S.O[1], gy = groundY(cx, cz), M = frame(cx, gy, cz, S.N[0], S.N[1]);
   begin(gy);
@@ -67,10 +68,12 @@ function buildAlbero() {
   bx('g_soil', M, -BED + T, BED - T, -0.3, BED_H - 0.08, -BED + T, BED - T, { noao: true });
   for (let i = 0; i < 7; i++) { const a = rr(0, 2 * PI), d = rr(0.95, 1.35), p = L(Math.cos(a) * d, BED_H - 0.05, Math.sin(a) * d); blob('g_leaf', p[0], p[1], p[2], rr(0.28, 0.42), { ky: 0.45, det: 0, seed: 40 + i, c: '#9fb88f' }); }
 
+  yield* pauseModel();
   // the trunk: a core of fused pale strands about 0.93 m across at chest height (291 cm round), roots flaring over the kerb of the bed to the pavement, leaning a little to the road
   const LEAN = 0.09, FORK = 4.4, BARK = ['#ffffff', '#eee6d8', '#fff4e2', '#e2dace'];
   stem('g_bark', [A(0, 0, BED_H - 0.4), A(0, 0, 1.4, LEAN), A(0, 0, FORK, LEAN)], [0.5, 0.44, 0.5], 9, { c: '#d6ccbc' });
   const nStr = 9;
+  yield* pauseModel();
   for (let i = 0; i < nStr; i++) {
     const a = i * 2 * PI / nStr + rr(-0.15, 0.15), w = rr(0.15, 0.22), over = r() < 0.4;
     const pts = over ? [A(a, BED + 0.35, -0.08), A(a, BED + 0.02, BED_H + 0.04), A(a, 0.95, BED_H + 0.12)] : [A(a, 1.05, BED_H - 0.1)];
@@ -84,6 +87,7 @@ function buildAlbero() {
 
   // limbs: six heavy ones from the fork, the longer reaching out over the road
   const limbs = [];
+  yield* pauseModel();
   for (let i = 0; i < 6; i++) {
     const a = i * 2 * PI / 6 + rr(-0.25, 0.25), toRoad = Math.max(0, Math.sin(a)), len = rr(4.4, 5.8) + toRoad * 1.6, el = rr(0.42, 0.62);
     const y0 = FORK - 0.4, d1 = 0.4 + Math.cos(el) * len, y1 = y0 + 1.6 + Math.sin(el) * len, b = rr(-0.12, 0.12);
@@ -95,27 +99,31 @@ function buildAlbero() {
     const l = limbs[i % limbs.length], t = rr(0.25, 0.75), d = 0.4 + (l.d1 - 0.4) * t, top = l.y0 + (l.y1 - l.y0) * t, a = l.a + rr(-0.15, 0.15), bot = Math.max(BED_H + 0.5, top - rr(1.2, 3.0));
     stem('g_bark', [A(a, d, bot, LEAN), A(a, d, top, LEAN)], [0.02, 0.04], 3, { c: r() < 0.5 ? '#cdbfa8' : '#a8957c' });
   }
+  yield* pauseModel();
   // the crown: about 15 m across and 14.5 m high, a dense rounded dome, dark beneath and lighter on top, set over the road side
   const crown = (n, rad, y0, y1, r0, r1, ky, k0) => { for (let i = 0; i < n; i++) { const a = (i + rr(0, 0.8)) * 2 * PI / n, d = rad * rr(0.75, 1.05), y = rr(y0, y1), p = A(a, d, y, LEAN), c = y > 12 ? (r() < 0.5 ? '#fffff0' : '#f0ffd0') : y > 10 ? '#e4f2d0' : '#b6c8ae'; blob('g_leaf', p[0], p[1], p[2] , rr(r0, r1), { ky, seed: k0 + i * 7, jit: 0.42, ry: r() * 6, c, smooth: true }); } };
   limbs.forEach((l, i) => { const p = A(l.a, l.d1, l.y1 + 0.9, LEAN); blob('g_leaf', p[0], p[1], p[2], rr(2.4, 3.0), { ky: 0.72, seed: 600 + i, jit: 0.42, ry: r() * 6, c: '#c8d8bc', smooth: true }); });
   crown(9, 5.8, 7.4, 9.0, 2.5, 3.2, 0.7, 700); crown(7, 3.9, 9.8, 11.4, 2.7, 3.3, 0.74, 800); crown(3, 1.6, 12.2, 12.8, 2.4, 2.9, 0.76, 900);
+  yield* pauseModel();
   for (let i = 0; i < 22; i++) {
     const a = r() * 2 * PI, h = rr(7, 13), d = (h < 10 ? rr(6.8, 8.0) : rr(4.2, 5.8)), w = rr(1.6, 2.4), p = A(a, d, h, LEAN);
     panel('g_card', w, w * 0.75, { p, ry: PI / 2 - a + rr(-0.5, 0.5), rx: rr(-0.35, 0.15), c: h > 11 ? '#ffffee' : '#dcecc4', noao: true });
   }
 
   // at the foot, on the kerb towards the street and the house: a few bunches of flowers in cellophane and two candles in red glass
+  yield* pauseModel();
+  const flower = new THREE.IcosahedronGeometry(0.075, 0);
   const FL = ['#d6303e', '#f2f2ea', '#f2c230', '#e86aa0', '#f08a2c'];
   for (let i = 0; i < 7; i++) {   // bunches lying on the top of the kerb and leaning on it from the pavement, most on the road side
     const front = i < 5, x = rr(-1.3, 1.3), lying = r() < 0.5, z = front ? BED - 0.08 : -BED + 0.08, y = lying ? BED_H : 0;
     const K = mul(M, mul(tr(x, y, z + (lying ? 0 : (front ? 0.12 : -0.12))), mul(rotY(rr(-0.6, 0.6) + (front ? 0 : PI) + (lying ? PI / 2 : 0)), new THREE.Matrix4().makeRotationX(lying ? PI / 2 - 0.1 : -0.35))));
     cone('flat', 0.09, 0.42, 5, { M: K, p: [0, 0, 0], c: '#cfe0dc', noao: true });   // the cellophane, narrow end down
-    for (let k = 0; k < 4; k++) part('flat', new THREE.IcosahedronGeometry(0.075, 0), { M: K, p: [rr(-0.08, 0.08), 0.42 + rr(-0.03, 0.05), rr(-0.08, 0.08)], c: FL[(r() * FL.length) | 0], noao: true });
+    for (let k = 0; k < 4; k++) part('flat', flower, { M: K, p: [rr(-0.08, 0.08), 0.42 + rr(-0.03, 0.05), rr(-0.08, 0.08)], c: FL[(r() * FL.length) | 0], noao: true });
   }
   for (const x of [0.5, -0.7]) cyl('flat', 0.05, 0.05, 0.16, 6, { M, p: [x, BED_H, BED - 0.08], c: '#b8242c', noao: true });   // two candles in red glass
-  return end('Albero Falcone');
+  return yield* endSteps('Albero Falcone');
 }
 
 // No generic tree within 8 m (the map's tree on this spot is this one) and none of the pavement's bollards on the bed
 TREE_CLEAR.push([ALBERO.O[0], ALBERO.O[1], 8]);
-export const ALBERO_FALCONE = { name: 'Albero Falcone', x: ALBERO.O[0], z: ALBERO.O[1], radius: 18, skipIds: [], build: buildAlbero, walls: siteRect(ALBERO, -BED, BED, -BED, BED) };
+export const ALBERO_FALCONE = { name: 'Albero Falcone', x: ALBERO.O[0], z: ALBERO.O[1], radius: 18, skipIds: [], ...streamed(buildAlbero), walls: siteRect(ALBERO, -BED, BED, -BED, BED) };

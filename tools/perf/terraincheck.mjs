@@ -16,7 +16,7 @@ const ROOT = path.resolve(arg('root', path.join(REPO, 'dist'))), SPOTS = String(
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const { server, port } = await startServer(ROOT, ROOT);
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
-let tiles = 0, vertices = 0, bad = [];
+let grids = 0, tiles = 0, vertices = 0, bad = [];
 for (const spot of SPOTS) {
   const page = await browser.newPage();
   await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 1 });
@@ -31,9 +31,10 @@ for (const spot of SPOTS) {
   const r = await page.evaluate(() => window.__terrCheck || { tiles: 0, vertices: 0, bad: [] });
   console.log(`spot ${spot}: ${r.tiles} tiles, ${r.vertices} vertices (lattice against direct calls), ${r.pool ? r.pool.tiles : 0} tiles' arrays and ${r.fields ? r.fields.tiles : 0} tiles' fields against the pool's, ${r.bad.length + (r.pool ? r.pool.bad.length : 0)} differ`);
   for (const b of r.bad.concat(r.pool ? r.pool.bad : []).slice(0, 10)) console.log('   ' + b);
+  grids += r.pool?.grids || 0;
   tiles += r.pool ? r.pool.tiles : 0; vertices += r.vertices; bad = bad.concat(r.bad, r.pool ? r.pool.bad : []);
   await page.close();
 }
 await browser.close(); server.close();
-console.log(!tiles ? 'FAIL: no tile was compared' : bad.length ? `FAIL: ${bad.length} tile(s) differ` : `PASS: ${tiles} tiles, ${vertices} vertices, every array bit for bit the loop's`);
-process.exit(!tiles || bad.length ? 1 : 0);
+console.log(!tiles || !grids ? 'FAIL: no completed worker grid was compared' : bad.length ? `FAIL: ${bad.length} tile(s) differ` : `PASS: ${tiles} tiles, ${grids} completed grids with indices, skirts and bounds, ${vertices} vertices, every array bit for bit the loop's`);
+process.exit(!tiles || !grids || bad.length ? 1 : 0);

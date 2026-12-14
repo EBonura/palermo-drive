@@ -1,4 +1,6 @@
 // What each feature costs on an Apple GPU, measured in real WebKit (a WKWebView, ANGLE on Metal: the same tile-based GPU family as an iPhone's).
+//   node tools/perf/gpucost.mjs drive --spots foroBack,maqueda --time 13 --secs 30   # game draws at natural cadence, no readback
+//   node tools/perf/gpucost.mjs drive --reveal --spots foroBack,maqueda --secs 5 --q 'uploads&shadertrace'   # stand still from the start of the loading fade
 //   node tools/perf/gpucost.mjs costs [--spots qc,ballaro] [--k 4] [--v sh0,fog0,...] [--rounds 10] [--n 12] [--pr 2] [--rep 4] [--warm 8]   # per-feature cost, base against each variant in the same page (--v wx=rain: another weather)
 //   node tools/perf/gpucost.mjs census [--spots qc] [--frames 30]                                      # draws and triangles by material (three's count of whole meshes and what reaches GL), GL calls, programs: one frame, or the mean of several
 //   node tools/perf/gpucost.mjs whole [--spots qc] [--k 4] [--n 60] [--root dir]                         # the whole frame at the raised pixel ratio (three samples) and at the phone's: for comparing two checkouts, page by page in turn
@@ -8,13 +10,14 @@
 //   node tools/perf/gpucost.mjs diff --v gate,vogel [--spots qc] [--times 12,18.5,23] [--out dir] [--points 30]   # the same instant drawn with and without a variant: pixel differences (--points: at random places on the roads round the spot)
 //   node tools/perf/gpucost.mjs waste [--spots qc] [--top 45]                                          # each object in a flat colour: triangles drawn against pixels that reach the screen
 //   node tools/perf/gpucost.mjs eval --js file [--spots qc]                                            # a snippet run in the settled page (G, R, S, THREE, gl), its result as JSON
-//   node tools/perf/gpucost.mjs partcheck [--spots qc] [--points 40]                                   # random road places: only the parts in view against every part, pixels that differ
+//   node tools/perf/gpucost.mjs partcheck [--spots qc] [--points 40] [--terrain-only]                                   # random road places: only the parts in view against every part, pixels that differ
 //   node tools/perf/gpucost.mjs frame [--spots qc]                                                     # frame time at the phone's pixel ratio and animation frames per second, with and without src/render/shading.js and part drawing
 //   --q 'extra=1&...' adds to every page's query, --root <dir> serves another checkout (a before/after pair)
 // A frame is timed from the start of the game's animation callback to the end of a 1-pixel readPixels (the GPU has finished it). --k raises the pixel
 // ratio k times over the iPhone's 2 (k = 4, the default, is 6752 x 3120 for an 844 x 390 window: 16 times the pixels), so the GPU is what the frame waits for; read the costs as shares of
 // that frame, not as phone milliseconds. --rep draws each frame that many times over (the game's frame and then renderer.render again), and the times are
 // per draw of the frame: the CPU issues the next copy while the GPU works on the last, so what is left is mostly the GPU's time. This Mac's GPU is a lot bigger than a phone's. The window sits off screen and the probe keeps it silent.
+import { SCENES, PAGE_DRIVER, measureFrames } from './drives.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,10 +32,12 @@ const W = 844, H = 390, PR = 2;   // the iPhone's landscape viewport in the brie
 const LAT0 = 38.11572, LON0 = 13.36126, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KZ = 110540;   // src/core/core.js proj
 const ll = (lat, lon) => [((lon - LON0) * KX).toFixed(1), (-(lat - LAT0) * KZ).toFixed(1)].join(',');
 const SPOTS = {
+  foroBack: '1434,243.9,-2.61', giardino: '-830,-1830,0',
   qc: '17.5,0,0', ballaro: '24.9,488.6,-2.01', viaroma: ll(38.1183, 13.3632), regione: ll(38.090479, 13.343314), mondello: '-3033.1,-10177.4,-1.07',
   guadagna: '500,1540,-2.31', monreale: '-6125,3752,1.25', belmonte: ll(38.0485, 13.3911),
   foro: ll(38.11775, 13.37255), pretoria: ll(38.11535, 13.3622), maqueda: ll(38.1176, 13.3601), vittorio: ll(38.1151, 13.3637), zisa: '-1758.8,-43.6,-0.14', vucciria: ll(38.1179401, 13.3649292),
 };
+const locationOf = spot => SPOTS[spot] || SCENES[spot]?.at?.join(',') || spot;
 const names = String(arg('spots', 'qc')).split(',');
 const THREE_DIR = path.join(fs.realpathSync(path.join(HERE, '../build/node_modules')), 'three');
 
@@ -58,12 +63,66 @@ function serve(root) {
   });
   return new Promise(r => srv.listen(0, '127.0.0.1', () => r(srv)));
 }
+// Let WebKit and the game schedule frames normally for driving. The GPU
+// cost probe deliberately waits on a pixel and cannot measure frame pacing.
+async function drivePage(route, seconds, settle, install, measure, reveal) {
+  const post = msg => window.webkit.messageHandlers.probe.postMessage(msg);
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  try {
+    HTMLMediaElement.prototype.play = function () { this.muted = true; return Promise.resolve(); };
+    for (const k of ['AudioContext', 'webkitAudioContext']) {
+      const Audio = window[k];
+      if (Audio) window[k] = class extends Audio { constructor(...a) { super(...a); super.suspend(); } resume() { return Promise.resolve(); } };
+    }
+    let timing;
+    if (reveal) {
+      // Install before the loading screen leaves. The normal settled run
+      // misses first-use shader links, geometry uploads and texture reads.
+      while (!window.pdLoading) await wait(20);
+      const pd = window.pdLoading, leave = pd.leave;
+      const marks = {};
+      timing = await new Promise((resolve, reject) => {
+        pd.leave = function (onReveal, ms) {
+          pd.leave = leave;
+          marks.start = performance.now();
+          measure(seconds, true).then(resolve, reject);
+          const done = leave.call(this, () => {
+            marks.reveal = performance.now();
+            onReveal?.();
+          }, ms);
+          done.then(() => { marks.end = performance.now(); });
+          return done;
+        };
+      });
+      timing.loading = marks;
+    } else {
+      while (!window.game || document.querySelector('#loading:not(.gone)')) await wait(250);
+      await wait(settle);
+      install();
+      if (route.line) window.__drv.start(route.line, route.v);
+      timing = await measure(seconds, new URLSearchParams(location.search).has('sections'));
+    }
+    const rec = window.__pdRec?.analyse();
+    const canvas = window.game.renderer.domElement;
+    post(JSON.stringify({ timing, drive: reveal ? null : window.__drv.status(), size: [canvas.width, canvas.height], stutters: rec?.stutters }));
+  } catch (e) { post(JSON.stringify({ error: String(e) })); }
+  finally { window.__drv?.stop(); post('done'); }
+}
+
 // One page: the plan runs inside it (tools/perf/probe.js), the messages come back as lines.
 async function page(port, spot, plan, { q = '', attr = null, settle = 8000, limit = +arg('limit', 240) } = {}) {
   const cfg = { plan, attr, settle, partShots: !!OUT };
   const probe = path.join(os.tmpdir(), `gpucost-probe-${process.pid}.js`);
-  fs.writeFileSync(probe, `window.__PROBE = ${JSON.stringify(cfg)};\n` + fs.readFileSync(path.join(HERE, 'probe.js'), 'utf8'));
-  const url = `http://127.0.0.1:${port}/?help=0&play&at=${SPOTS[spot] || spot}&fixres&debug&p2p=off&cam=${arg('cam', 1)}${/(^|&)time=/.test(q + '&' + Q) ? '' : '&time=' + arg('time', 12)}${Q ? '&' + Q : ''}${q ? '&' + q : ''}`;
+  const route = MODE === 'drive' ? SCENES[spot] : null;
+  if (MODE === 'drive' && !route) throw Error('Unknown drive ' + spot);
+  let at = locationOf(spot);
+  if (route) {
+    const l = route.line;
+    at = route.at || [l[0], l[1], Math.atan2(l[2] - l[0], l[3] - l[1])];
+    fs.writeFileSync(probe, `(${drivePage})(${JSON.stringify(route)},${+arg('secs', 24)},${settle},${PAGE_DRIVER},${measureFrames},${!!arg('reveal', false)})`);
+    q += '&cloud=off';
+  } else fs.writeFileSync(probe, `window.__PROBE = ${JSON.stringify(cfg)};\n` + fs.readFileSync(path.join(HERE, 'probe.js'), 'utf8'));
+  const url = `http://127.0.0.1:${port}/?help=0&play&at=${at}&fixres&debug&p2p=off&cam=${arg('cam', 1)}${/(^|&)time=/.test(q + '&' + Q) ? '' : '&time=' + arg('time', 12)}${Q ? '&' + Q : ''}${q ? '&' + q : ''}`;
   const out = [];
   await new Promise(done => {
     const p = spawn(wkBinary(), [url, probe, String(W), String(H), String(limit)], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -88,7 +147,14 @@ const srv = await serve(ROOT); const port = srv.address().port;
 const results = {};
 try {
   for (const spot of names) {
-    console.log(`${spot} (${SPOTS[spot] || spot})`);
+    console.log(MODE === 'drive' ? SCENES[spot]?.name : `${spot} (${locationOf(spot)})`);
+    if (MODE === 'drive') {
+      const result = (await page(port, spot, [])).find(o => o.timing);
+      if (!result) throw Error('No WebKit timing for ' + spot);
+      results[spot] = result;
+      const { worst, busy, late, buffers, updates, transfers, textures, ticks, ...summary } = result.timing;
+      console.log(JSON.stringify({ ...summary, size: result.size, drive: result.drive }));
+    }
     if (MODE === 'census') results[spot] = await page(port, spot, [{ do: 'census', pr: PR, n: +arg('frames', 1) }]);
     if (MODE === 'scan') results[spot] = await page(port, spot, [1, 1.5, 2, 3, 4, 6, 8].map(pr => ({ do: 'time', pr, n: 40 })));
     if (MODE === 'costs') results[spot] = await page(port, spot, [{ do: 'time', pr: PR * K, n: 30 }, ...(arg('pr', '') ? [{ pr: +arg('pr') }] : []), { rep: +arg('rep', 4) }, ...String(arg('v', DEFAULT_V)).split(',').map(v => ({ do: 'ab', v, rounds: ROUNDS, n: +arg('n', 12), warm: +arg('warm', 8) }))]);
@@ -103,7 +169,12 @@ try {
     }
     if (MODE === 'frame') for (const q of ['shade=off&lean=occ,shadow,walk,noparts', '', 'shade=off&lean=occ,shadow,walk,noparts', '']) console.log(q || 'as shipped', JSON.stringify((await page(port, spot, [{ do: 'time', pr: PR, n: 240 }, { do: 'fps', ms: 6000 }], { q })).filter(o => o.time || o.fps).map(o => o.time ? +o.time.tot.toFixed(2) : o.fps)));
     if (MODE === 'eval') { const m = await page(port, spot, [{ do: 'eval', pr: PR, js: fs.readFileSync(arg('js'), 'utf8') }]); console.log(JSON.stringify(m.find(o => 'eval' in o)?.eval, null, 1)); }
-    if (MODE === 'partcheck') { const m = await page(port, spot, [{ do: 'partcheck', pr: PR, points: +arg('points', 40) }]); console.log(JSON.stringify(m.find(o => o.partcheck)?.partcheck)); }
+    if (MODE === 'partcheck') {
+      const m = await page(port, spot, [{ do: 'partcheck', pr: PR, terrainOnly: !!arg('terrain-only', false), points: +arg('points', 40) }], { q: 'cloud=off' });
+      const result = m.find(o => o.partcheck)?.partcheck;
+      if (!result?.pts) throw new Error('No partition comparisons completed at ' + spot);
+      console.log(JSON.stringify(result));
+    }
     if (MODE === 'waste') {
       const m = await page(port, spot, [{ do: 'idpass', pr: 1 }]), o = m.find(x => x.idpass);
       if (o) {

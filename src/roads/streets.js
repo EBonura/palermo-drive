@@ -4,7 +4,7 @@
 // so the world streamer can spread a tile over several frames.
 import { surfStreet } from '../render/city-surface.js';
 import * as THREE from 'three';
-import { groundY, FBuf, weld, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from '../core/core.js';
+import { groundY, FBuf, weldSteps, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
 import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from '../city/gardens.js';
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
@@ -193,7 +193,10 @@ function isYard(poly, minWidth, ctx) {
   const mw = 2 * a / per;
   if (mw < minWidth) return false;
   if (ctx.density) { let cx = 0, cz = 0; const m = r0.length >> 1; for (let i = 0; i < m; i++) { cx += r0[2 * i]; cz += r0[2 * i + 1]; } if (ctx.density(cx / m, cz / m) >= SPARSE) return false; }   // walls all round: the pavement of a street
-  if (mw < ISLAND_WIDTH && ctx.curbs) {   // kerbs along nearly all of its edge: an island or median, not a lay-by
+  if (mw < ISLAND_WIDTH && ctx.lines?.length) {   // kerbs along nearly all of its edge: an island or median, not a lay-by
+    // Most tiles never reach this test. The paving pass cannot reach it
+    // at all because its minimum yard width exceeds ISLAND_WIDTH.
+    ctx.curbs ||= curbIndex(ctx.lines);
     let tot = 0, hit = 0;
     const r = r0, n = r.length >> 1;
     for (let i = 0; i < n; i++) {
@@ -276,8 +279,10 @@ export const LAYERS = { asphalt: 0.0, paving: 0.01, sand: 0.005, verge: 0.004, w
 const POLY_OFFSET = { asphalt: [-2, -2], sand: [-1, -1], verge: [-1, -1], paving: [-3, -3], water: [0, 0], raised: [-4, -4], median: [-4, -4], green: [-5, -5], yard: [-4, -4] };
 
 const matCache = new Map();
-function layerMaterial(layer, offset) {
-  const key = layer + (offset ? '+' : '');
+export function raisedMaterial(gardens) { return layerMaterial('raised', true, gardens); }
+function layerMaterial(layer, offset, gardens) {
+  const masked = offset && layer === 'raised' && gardens;
+  const key = layer + (masked ? '+garden' : offset ? '+' : '');
   let mat = matCache.get(key);
   if (mat) return mat;
   const tex = { asphalt: TEX.asphalt, paving: TEX.balate, raised: TEX.sidewalk, median: TEX.median, green: TEX.grass, sand: TEX.sand, verge: TEX.verge, yard: TEX.yard }[layer];
@@ -285,7 +290,7 @@ function layerMaterial(layer, offset) {
     ? new THREE.MeshStandardMaterial({ color: '#2a6f8c', roughness: 0.1 })
     : new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: layer === 'asphalt' ? 0.85 : 0.95 });
   if (layer === 'yard') mat.color.setRGB(1.34, 1.32, 1.27);   // the texture is drawn dark so it can hold dark cracks; this brings the dust and asphalt to the grey of the photos
-  if (offset && layer === 'raised') gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/city/gardens.js
+  if (masked) gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/city/gardens.js
   surfStreet(mat, layer, tex && tex.metres);   // patches, slabs and polished balate (src/render/city-surface.js)
   if (offset) { const [f, u] = POLY_OFFSET[layer]; mat.polygonOffset = true; mat.polygonOffsetFactor = f; mat.polygonOffsetUnits = u; }
   matCache.set(key, mat);
@@ -298,10 +303,11 @@ const WHITE = new THREE.Color(1, 1, 1);
 export function* streetsIter(streets, group, opts = {}) {
   const layers = opts.layers || Object.keys(LAYERS), offset = !!opts.offset, dmax = opts.drape || DRAPE_MAX, chunk = opts.chunk === undefined ? 250 : opts.chunk; // opts.drape: longest triangle edge (m); streamed tiles use more
   let tris = 0;
-  const yctx = { density: opts.density, curbs: offset ? curbIndex(streets.curbs) : null, fast: offset ? opts.fast : null };
+  const yctx = { density: opts.density, lines: streets.curbs, curbs: null, fast: offset ? opts.fast : null };
   const g0 = opts.ground || groundY, f0 = !!opts.fine;   // (set again after every yield: another tile's build may have run in between)
   GROUND = g0; FINE = f0;
-  if (offset) gardenDraw(streets);
+  const gardens = opts.gardens !== false;
+  if (offset && gardens) gardenDraw(streets, opts.renderer);
   for (const layer of layers) {
     const polys = streets[layer];
     if (!polys || !polys.length) continue;
@@ -329,8 +335,8 @@ export function* streetsIter(streets, group, opts = {}) {
     }
     for (const [bm, ly] of [[bufs, layer], [ybufs, 'yard']]) for (const buf of bm.values()) {
       if (!buf.n) continue;
-      const mesh = buf.mesh(layerMaterial(ly, offset));
-      weld(mesh.geometry);
+      const mesh = buf.mesh(layerMaterial(ly, offset, gardens));
+      yield* weldSteps(mesh.geometry);
       mesh.receiveShadow = true;
       mesh.name = 'street_' + ly;
       tris += buf.n / 3;
@@ -363,7 +369,7 @@ export function* streetsIter(streets, group, opts = {}) {
       curbMat.userData.detailLayer = 8;   // the kerb stones' picture (src/render/detail-tex.js DL.kerb)
       curbMat.polygonOffset = true; curbMat.polygonOffsetFactor = -6; curbMat.polygonOffsetUnits = -6;   // the stone's top shows as a band of its own between the pavement's slabs and the road (the raised layer is pulled -4)
       const curbMesh = curb.mesh(curbMat);
-      weld(curbMesh.geometry);
+      yield* weldSteps(curbMesh.geometry);
       curbMesh.receiveShadow = true;
       curbMesh.name = 'street_curbs';
       tris += curb.n / 3;

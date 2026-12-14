@@ -121,8 +121,8 @@ export function createRoadWear(env) {
     const t = W.t, data = t.data, st = data.streets || {}, tx0 = t.i * TS, tz0 = t.j * TS;
     const seedT = hash(t.i, t.j, 77);
     const aoi = [tx0, tz0, tx0 + TS, tz0 + TS];
-    const asph = yield* rasterMaskIter([st.asphalt || []], aoi, 1);
-    const block = yield* rasterMaskIter([st.paving || [], st.raised || [], st.green || []], aoi, 1);
+    const asph = t.paintMasks?.road || (yield* rasterMaskIter([st.asphalt || []], aoi, 1));
+    const block = t.paintMasks?.block || (yield* rasterMaskIter([st.paving || [], st.raised || [], st.green || []], aoi, 1));
     const onRoad = (x, z) => asph(x, z) && !block(x, z);
     const cellAt = (x, z) => {
       const ix = Math.floor(x / CELL), iz = Math.floor(z / CELL), k = (ix + 4096) * 8192 + (iz + 4096);
