@@ -87,9 +87,28 @@ function mats() {
     g.fillRect(0, h * 0.31, w, 2); g.fillRect(0, h * 0.69, w, 2);
   });
   // shopfront glass: dark glazing, aluminium mullions every 1.5 m and a transom at 3 m (the panel's own uv, tiled by uvk)
-  defMat('mlShop', 64, 96, [1, 1], (g, w, h) => { g.fillStyle = '#3e4a52'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(190,215,225,0.18)'; g.fillRect(4, 4, w * 0.45, h - 8); g.fillStyle = '#c3c6c8'; g.fillRect(0, 0, 3, h); g.fillRect(w - 3, 0, 3, h); g.fillRect(0, h * 0.32, w, 3); g.fillRect(0, 0, w, 3); });
+  defMat('mlShop', 64, 96, [1, 1], (g, w, h) => {
+    const glass = g.createLinearGradient(0, 0, 0, h);
+    for (const [t, c] of [[0, '#283138'], [.3, '#5c7482'], [.62, '#91a9ad'], [.66, '#485758'], [.93, '#273438'], [1, '#586061']]) glass.addColorStop(t, c);
+    g.fillStyle = glass; g.fillRect(0, 0, w, h);
+    // The transom shades the shop interior. Break the reflected skyline with the mullions.
+    g.fillStyle = '#33434a88';
+    for (const [x, y, dx] of [[0, 56, 22], [19, 59, 14], [37, 54, 8], [47, 57, 17]]) g.fillRect(x, y, dx, h - y);
+    g.fillStyle = '#fff2c69c'; g.fillRect(9, 40, 30, 2); g.fillRect(20, 47, 22, 1);
+    g.fillStyle = '#bcdae225'; g.beginPath(); g.moveTo(10, 0); g.lineTo(51, 0); g.lineTo(22, h); g.lineTo(0, h); g.fill();
+    g.fillStyle = '#192329'; g.fillRect(0, 0, 6, h); g.fillRect(w - 4, 0, 4, h); g.fillRect(0, 30, w, 6); g.fillRect(0, 0, w, 6);
+    g.fillStyle = '#b6bec0'; g.fillRect(0, 0, 3, h); g.fillRect(w - 2, 0, 2, h);
+    for (const y of [0, 30, 91]) g.fillRect(0, y, w, 3);
+  });
   defMat('mlSky', 0, 0, [1, 1], null, { color: '#8fa6b0', roughness: 0.15, metalness: 0.2 });
-  defMat('mlSolar', 64, 64, [1.6, 1.6], (g, w, h) => { g.fillStyle = '#24324a'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(160,180,210,0.22)'; for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 1, h); for (let y = 0; y < h; y += 32) g.fillRect(0, y, w, 1); }, { roughness: 0.3, metalness: 0.3 });
+  defMat('mlSolar', 64, 64, [1.6, 1.6], (g, w, h) => {
+    g.fillStyle = '#8799ab'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 8) for (let y = 0; y < h; y += 8) {
+      g.fillStyle = ((x + 3 * y) % 40) ? '#192f4e' : '#203e60'; g.fillRect(x, y, 7.6, 7.6);
+      g.fillStyle = '#7897c066'; g.fillRect(x + 3, y, 0.8, 8);
+    }
+    g.fillStyle = '#b4bac2'; g.fillRect(0, 0, 1, h); g.fillRect(32, 0, 1, h); g.fillRect(0, 0, w, 1);
+  }, { roughness: 0.3, metalness: 0.3 });
   defMat('mlAC', 0, 0, [1, 1], null, { color: '#b9bbb8', roughness: 0.6, metalness: 0.2 });
   defMat('mlSteel', 0, 0, [1, 1], null, { color: '#f1f1ee', roughness: 0.5, metalness: 0.1 });
   defMat('mlMetal', 128, 64, [3, 1.5], (g, w, h) => { g.fillStyle = '#9ea3a6'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,45,50,0.25)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 2, h); }, { roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide });
@@ -146,7 +165,7 @@ function* roofKit(P, y, seed, ok = () => true, o = {}) {
 function* solarField(Q, P, y, ang, o = {}) {
   const ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux, step = o.step || 2.6, tilt = o.tilt || 0.22, W = o.w || 1.8;
   const cx = Q.reduce((s, p) => s + p[0], 0) / Q.length, cz = Q.reduce((s, p) => s + p[1], 0) / Q.length;
-  const ok = o.ok || (() => true);
+  const ok = o.ok || (() => true), co = Math.cos(tilt), si = Math.sin(tilt);
   for (let k = -80; k <= 80; k++) {
     yield* pauseModel();
     const px = cx + vx * k * step, pz = cz + vz * k * step;
@@ -155,8 +174,17 @@ function* solarField(Q, P, y, ang, o = {}) {
         const e = Math.min(s + 6, s1 - 1), m = (s + e) / 2, mx = px + ux * m, mz = pz + uz * m;
         if (!inPoly(mx, mz, P) || dEdge(mx, mz, P) < 3 || !ok(mx, mz)) continue;
         const M = frame(mx, y, mz, vx, vz);
-        box('mlSolar', e - s - 0.2, 0.06, W, { M, p: [0, 0.35, 0], rx: tilt, noao: true });
-        bx('flat', M, -(e - s) / 2 + 0.3, -(e - s) / 2 + 0.4, 0, 0.35, -0.6, 0.6, { c: '#8a8c8c', noao: true });
+        // High on the hall roof, only the cell face, long rims and support cheeks
+        // are visible. Retain the complete boxes for the street-level canopies.
+        const w = e - s - 0.2;
+        if (w <= 0) continue;
+        panel('mlSolar', w, W, { M, p: [0, 0.35 + 0.06 * co - W * si / 2, 0.06 * si + W * co / 2],
+          rx: tilt - PI / 2, uvk: [w / 1.6, W / 1.6] });
+        for (const side of [-1, 1]) {
+          panel('mlSolar', w, 0.06, { M, p: [0, 0.35 - side * W * si / 2, side * W * co / 2],
+            rx: side * tilt, ry: side < 0 ? PI : 0, uvk: [w / 1.6, 0.06 / 1.6] });
+          panel('flat', 1.2, 0.35, { M, p: [-(e - s) / 2 + 0.35 + side * 0.05, 0, 0], ry: side * PI / 2, c: '#8a8c8c' });
+        }
       }
     }
   }
@@ -353,7 +381,9 @@ function* buildTorre() {
       for (const [s0, s1] of cutLine(px, pz, ux, uz, P)) {
         if (s1 - s0 < 16) continue;
         const L = s1 - s0 - 8, m = (s0 + s1) / 2, M = frame(px + ux * m, y + 0.06, pz + uz * m, vx, vz);
-        for (const dv of [-5.6, 5.6]) for (let s = -L / 2; s <= L / 2; s += 2.5) bx('flat', M, s - 0.06, s + 0.06, 0.01, 0.03, dv - 2.4, dv + 2.4, { c: '#e9e7e0', noao: true });
+        for (const dv of [-5.6, 5.6]) for (let s = -L / 2; s <= L / 2; s += 2.5) {
+          panel('flat', 0.12, 4.8, { M, p: [s, 0.03, dv + 2.4], rx: -PI / 2, c: '#e9e7e0' });
+        }
         for (let s = -L / 2 + 5; s <= L / 2 - 5; s += 12.5) {
           if (!inPoly(px + ux * (m + s), pz + uz * (m + s), P)) continue;
           box('mlSolar', 10, 0.12, 6.4, { M, p: [s, 3.6, 0], rx: 0.12, noao: true });

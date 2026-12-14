@@ -59,21 +59,37 @@ const fbm = (x, z) => vn(x, z) * 0.55 + vn(x * 2.1 + 11.3, z * 2.1 - 4.7) * 0.3 
 const sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // rock colours (linear): dry ochre-grey in four casts, damp brown, wet dark at the battigia with a green algae cast, by the height over the sea and the face's slope
 const CK = ['#cdc7bb', '#e2ddd3', '#b5ab9a', '#c9c8c4', '#877b69', '#565043', '#4a4c3a'].map(c => new THREE.Color(c)), _k = new THREE.Color();
-function* tinge({ position: P, normal: N, color: C }, lift = 0) {
+// A face has a single normal and a UV projection chosen by its slope.
+// At Barcarello nearly every corner was unique, but the general-purpose
+// weld still allocated a hash table and copied all four attributes twice.
+// Keep float positions/UVs and use normalized bytes for light and tint.
+// The explicit index lets the renderer partition this mesh into cells.
+function* packShore(P, N, uv, lift = 0) {
+  const count = P.length / 3;
+  const tint = new Uint8ClampedArray(P.length), normal = new Int8Array(P.length);
+  const index = count < 65536 ? new Uint16Array(count) : new Uint32Array(count);
   for (let i = 0; i < P.length; i += 3) {
     if (i && i % 3072 === 0 && sliceOver()) yield;
-    // The shore is already in world space. Match the kit's normalisation of
-    // float32 face normals, including the positive zero of the identity transform.
-    const a = N[i], b = N[i + 1], c = N[i + 2];
-    const inv = 1 / (Math.sqrt(a * a + b * b + c * c) || 1);
-    N[i] = a * inv + 0; N[i + 1] = b * inv + 0; N[i + 2] = c * inv + 0;
+    index[i / 3] = i / 3;
+    normal[i] = Math.round(N[i] * 127);
+    normal[i + 1] = Math.round(N[i + 1] * 127);
+    normal[i + 2] = Math.round(N[i + 2] * 127);
     const x = P[i], y = P[i + 1] - SEA + lift, z = P[i + 2], ny = N[i + 1], n = fbm(x / 13, z / 13), n2 = vn(x / 4.1 + 9, z / 4.1);
     _k.copy(CK[0]).lerp(CK[1], sst(0.5, 0.72, n)).lerp(CK[2], sst(0.5, 0.26, n)).lerp(CK[3], sst(0.58, 0.82, n2) * 0.7);
     _k.lerp(CK[4], sst(2.8 + n2 * 1.3, 1.1, y) * 0.8).lerp(CK[5], sst(1.6 + n2 * 0.7, 0.75, y)).lerp(CK[6], sst(0.6, 0.15, y) * 0.5);
     const k = (0.66 + 0.34 * Math.max(0, ny) * ny) * (0.88 + 0.24 * h2(Math.round(x * 3), Math.round(z * 3)));   // steep faces and clefts darker, and a little mottling
-    C[i] = _k.r * k; C[i + 1] = _k.g * k; C[i + 2] = _k.b * k;
+    tint[i] = _k.r * k * 255; tint[i + 1] = _k.g * k * 255; tint[i + 2] = _k.b * k * 255;
   }
-
+  // Trim the growth margins so the streamed tile retains only used bytes.
+  if (sliceOver()) yield;
+  const g = new THREE.BufferGeometry(), position = P.slice();
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  if (sliceOver()) yield;
+  g.setAttribute('uv', new THREE.BufferAttribute(uv.slice(), 2));
+  g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true));
+  g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(tint.buffer), 3, true));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  return { count, position, packedGeometry: g };
 }
 
 // ---- the sections. Each is one stretch of shore: its coastlines (OSM, flat x,z lists, the land on the same hand all along), the road the promenade follows, the scrub polygons, and a few hooks (skip: where no rock goes, headland: extra width of bare rock by z)
@@ -202,9 +218,7 @@ export function makeShore(cfg) {
         }
       }
       if (nt) {
-        rock = { count: nt * 3, position: pos.subarray(0, nt * 9), normal: nor.subarray(0, nt * 9),
-          uv: uv.subarray(0, nt * 6), color: new Float32Array(nt * 9) };
-        yield* tinge(rock, cfg.lift || 0);
+        rock = yield* packShore(pos.subarray(0, nt * 9), nor.subarray(0, nt * 9), uv.subarray(0, nt * 6), cfg.lift || 0);
       }
     }
     // Once the bins are open, suspend through pauseModel so another tile

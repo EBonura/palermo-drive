@@ -133,10 +133,14 @@ export function* endSteps(name, sliced = true) {
   return g;
 }
 function mesh(name, k, geos, cell = '') {
-  const merged = mergeParts(geos);
+  // Very large prepacked parts (the limestone shore) already carry an
+  // index, normalized attributes and a sliced build. Do not expand those
+  // buffers to floats just to weld their unique, flat-shaded corners.
+  const ready = geos.length === 1 && geos[0].packedGeometry;
+  const merged = ready || mergeParts(geos);
   const m = new THREE.Mesh(merged, getMat(k));
   m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;
-  if (LATER) JOBS.push(weldSteps(merged)); else weld(merged);
+  if (!ready) { if (LATER) JOBS.push(weldSteps(merged)); else weld(merged); }
   return m;
 }
 
