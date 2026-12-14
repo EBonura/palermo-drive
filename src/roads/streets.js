@@ -6,6 +6,7 @@ import { surfStreet } from '../render/city-surface.js';
 import * as THREE from 'three';
 import { groundY, FBuf, weldSteps, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
+import { paintLawn } from '../city/lawn.js';
 import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from '../city/gardens.js';
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
 import { crossingHasPaint, paintRoadStrip, zebraLengthForRoad } from '../signage/markings.js';
@@ -103,12 +104,7 @@ export const TEX = {
     for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(50,46,40,${rnd(0.05, 0.1)})`; const x = rnd(0, S), y = rnd(0, S), r = rnd(10, 40), a = rnd(0, 3); all(() => { g.beginPath(); g.ellipse(x, y, r, r * 0.5, a, 0, 7); g.fill(); }); } // oil
     for (let i = 0; i < 9000; i++) { g.fillStyle = ['#a39d8c', '#827e72', '#aaa493', '#8f897a', '#b3ac98'][i % 5]; const r = rnd(1, 3), x = rnd(0, S), y = rnd(0, S); g.fillRect(x, y, r, r); if (x > S - 3) g.fillRect(x - S, y, r, r); if (y > S - 3) g.fillRect(x, y - S, r, r); }
   }, 12),
-  grass: canvasTex(256, (g, S) => { // park lawn: Palermo's grass is never lime, it is dry olive and khaki with straw, dark leaf litter and the odd clump of scrub (the Favorita under its oaks and pines is mostly bare dry ground)
-    g.fillStyle = '#6f6c3e'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(${Math.random() < 0.55 ? '158,146,88' : Math.random() < 0.5 ? '62,52,34' : '70,88,48'},${rnd(0.14, 0.34)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(14, 50), rnd(10, 34), rnd(0, 3), 0, 7); g.fill(); }
-    for (let i = 0; i < 16; i++) { const x = rnd(0, S), y = rnd(0, S), r = rnd(3, 8); g.fillStyle = `rgba(${Math.random() < 0.7 ? '46,58,32' : '84,72,40'},${rnd(0.35, 0.6)})`; for (const dx of [0, -S]) for (const dy of [0, -S]) { g.beginPath(); g.ellipse(x + dx, y + dy, r, r * rnd(0.6, 0.9), rnd(0, 3), 0, 7); g.fill(); } }   // scrub and bramble clumps
-    speckle(g, S, 7000, ['#7c7a48', '#5e5f36', '#8f8a52', '#675f3a', '#9a945c', '#4e4a2e'], 1, 3);
-  }, 3),
+  grass: canvasTex(256, paintLawn, 3),
   sand: canvasTex(256, (g, S) => { // beaches of the world tiles (Mondello: pale, fine, slightly rippled sand)
     g.fillStyle = '#ddd3b9'; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 26; i++) { // wind ripples and footprints-sized dimples

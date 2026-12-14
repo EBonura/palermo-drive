@@ -179,7 +179,11 @@ export function cassaroSurface(sh, kind) {
       float openSky = mix(localSky.r,1.,smoothstep(1.,22.,above));
       float contact = (1.-smoothstep(.0,.46,above))*wall;
       ambientK = mix(vec3(1.),mix(vec3(.54,.59,.68),vec3(1.08),sqrt(openSky))*(1.-.39*contact),nearK);
-      ${road ? paving : masonry}
+      ${sh.uniforms.gMask && kind === 'raised' ? `
+        // Keep ambient light and the contact shadow on the lawn. Stone
+        // normals, tint and puddles belong only to the pavement.
+        float stoneK = nearK * (1. - gk);
+        if (stoneK > 0.) { ${paving.replaceAll('nearK', 'stoneK')} }` : road ? paving : masonry}
     }`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.indirectDiffuse *= ambientK;

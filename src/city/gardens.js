@@ -19,6 +19,9 @@ export function gardenTile(i, j, size) {
     j * size <= REG.z1 && (j + 1) * size >= REG.z0;
 }
 
+// Low and high street passes share a tile's immutable polygons. The
+// canvas persists between them, including after a GL context reset.
+const painted = new WeakSet();
 const mask = { value: null }, dirty = new THREE.Box2();
 let cv = null, ctx = null, tex = null, ready = false;
 
@@ -41,7 +44,7 @@ function trace(poly) {   // poly: [outer, hole, ...] flat rings
 function inReg(poly, margin) {
   const o = poly[0]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < o.length - 1; i += 2) { if (o[i] < x0) x0 = o[i]; if (o[i] > x1) x1 = o[i]; if (o[i + 1] < z0) z0 = o[i + 1]; if (o[i + 1] > z1) z1 = o[i + 1]; }
-  if (!(x1 > REG.x0 && x0 < REG.x1 && z1 > REG.z0 && z0 < REG.z1)) return false;
+  if (!(x1 + margin > REG.x0 && x0 - margin < REG.x1 && z1 + margin > REG.z0 && z0 - margin < REG.z1)) return false;
   // Round joins extend by the stroke radius, plus one antialiased pixel.
   dirty.min.x = Math.min(dirty.min.x, Math.max(0, Math.floor((x0 - margin - REG.x0) / REG.res) - 1));
   dirty.min.y = Math.min(dirty.min.y, Math.max(0, Math.floor((z0 - margin - REG.z0) / REG.res) - 1));
@@ -52,7 +55,7 @@ function inReg(poly, margin) {
 
 // Called with a tile's `streets` before its raised layer is built.
 export function gardenDraw(streets, renderer) {
-  init(); if (!ctx) return;
+  init(); if (!ctx || painted.has(streets)) return;
   dirty.makeEmpty();
   ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round';
   for (const [layer, margin] of [['asphalt', ROAD_MARGIN], ['paving', ROAD_MARGIN], ['sand', SAND_MARGIN]]) {
@@ -63,6 +66,7 @@ export function gardenDraw(streets, renderer) {
       ctx.beginPath(); trace(poly); if (layer !== 'sand') ctx.fill('evenodd'); ctx.stroke();
     }
   }
+  painted.add(streets);
   if (dirty.isEmpty()) return;
   if (ready && renderer && !renderer.getContext().isContextLost()) {
     uploadCanvasRegion(renderer, tex, dirty);
@@ -83,11 +87,18 @@ export function gardenPatch(mat, garden) {
       vec2 gu = (vGW - gRect.xy) * gRect.zw;
       float gin = step(0.0, gu.x) * step(gu.x, 1.0) * step(0.0, gu.y) * step(gu.y, 1.0);
       float gk = (1.0 - smoothstep(0.3, 0.7, texture2D(gMask, clamp(gu, 0.0, 1.0)).r)) * gin;
-      vec3 g1 = texture2D(gTex, vGW / 6.0).rgb, g2 = texture2D(gTex, vGW / 37.0 + 0.31).rgb;
-      float dry = smoothstep(0.35, 0.75, g2.g * 2.1 - g2.b);
-      vec3 gc = mix(g1 * 1.12, g2 * 1.2, 0.35);
-      gc = mix(gc, vec3(0.66, 0.6, 0.4) * (0.7 + 0.6 * g1.g), dry * 0.45);
-      diffuseColor.rgb = mix(diffuseColor.rgb, gc, gk);`);
+      // Use explicit gradients at the grass/pavement boundary. Fully
+      // paved pixels skip both lawn reads. Dry edges and worn ground
+      // pick up the larger pattern without inheriting paving joints.
+      vec2 gx = dFdx(vGW), gz = dFdy(vGW);
+      if (gk > 0.) {
+        vec3 grass = textureGrad(gTex, vGW / 3., gx / 3., gz / 3.).rgb;
+        const mat2 patchUV = mat2(.8, .6, -.6, .8) / 29.;
+        vec3 coarse = textureGrad(gTex, patchUV * vGW, patchUV * gx, patchUV * gz).rgb;
+        float dry = smoothstep(.105, .23, coarse.r) * .52 + .30 * (1. - gk);
+        vec3 lawn = grass * mix(vec3(.60, 1.36, .82), vec3(1.58, 1.19, 1.23), dry);
+        diffuseColor.rgb = mix(diffuseColor.rgb, lawn, gk);
+      }`);
   };
   mat.customProgramCacheKey = () => 'garden';
   return mat;
