@@ -55,6 +55,7 @@ mesh.receiveShadow=true;
 const a=mesh.geometry.attributes.wheelMotion;
 for(let i=0;i<3;i++){
   mesh.setMatrixAt(i,new THREE.Matrix4().makeTranslation(i*10,0,0));
+  mesh.setColorAt(i,new THREE.Color(i/3,0,0));
   a.setXY(i,i*3,i-1);
 }
 const batches=viewBatches((bounds,k)=>bounds[k]>5 && bounds[k]<15);
@@ -65,6 +66,31 @@ assert.equal(flat[0].count,2);
 assert.deepEqual([...flat[0].geometry.attributes.wheelMotion.array.slice(0,4)],[0,-1,6,1]);
 assert.deepEqual([...a.array],[0,-1,3,0,6,1]);
 assert.ok(!model.attributes.wheelMotion);
+// Compacted traffic has independent paint, steering and transform streams.
+const packed=flat[0], streams=[packed.instanceMatrix,packed.instanceColor,packed.geometry.attributes.wheelMotion];
+function update(expected){
+  const before=streams.map(v=>v.version);
+  flat.length=0;
+  assert.ok(batches.add(mesh));
+  batches.flush(flat);
+  assert.equal(flat[0],packed);
+  assert.deepEqual(streams.map((v,i)=>v.version-before[i]),expected);
+}
+update([0,0,0]);
+a.setXY(2,12,.25); a.needsUpdate=true;
+update([0,0,1]);
+assert.equal(streams[2].getX(1),12);
+mesh.instanceColor.setXYZ(2,0,0,1); mesh.instanceColor.needsUpdate=true;
+update([0,1,0]);
+assert.equal(streams[1].getZ(1),1);
+mesh.instanceMatrix.needsUpdate=true;
+update([1,0,0]);
+mesh.setMatrixAt(1,new THREE.Matrix4().makeTranslation(20,0,0));
+mesh.setMatrixAt(2,new THREE.Matrix4().makeTranslation(10,0,0));
+mesh.instanceMatrix.needsUpdate=true;
+update([1,1,1]);
+assert.equal(streams[2].getX(1),3);
+assert.equal(streams[1].getZ(1),0);
 const own=new THREE.InstancedMesh(model,mat,1);
 mat.onBeforeCompile.dnwash=true;
 const driver=drivenWheels(own);

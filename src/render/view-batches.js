@@ -183,6 +183,7 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       if (pool.color) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
       pool.keys = new Float64Array(capacity * 4).fill(-1);
+      if (motion) pool.wheelVersions = new Float64Array(capacity).fill(-1);
     }
     const keys = pool.keys, wheels=m.geometry.attributes.wheelMotion;
     // The whole-cell comparison uses offsets and counts instead of
@@ -191,7 +192,7 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
       keys.fill(-1);
       pool.wholeCell = wholeCell;
     }
-    let dirtyStart = n, dirtyEnd = 0;
+    let dirtyStart = n, dirtyEnd = 0, paintStart = n, paintEnd = 0, wheelStart = n, wheelEnd = 0;
     // A tree cell is already culled and faded as a unit. Copy contiguous
     // cells only when a source changes or moves within the packed draw.
     if (wholeCell) {
@@ -210,13 +211,31 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
       }
     } else for (let i = 0; i < n; i++) {
       const o = sources[rows[i*2]], j = rows[i*2+1], k = i*4, a = o.instanceMatrix, c = o.instanceColor;
-      if (keys[k] === o.id && keys[k+1] === j && keys[k+2] === a.version && keys[k+3] === (c ? c.version : 0)) continue;
-      keys[k] = o.id; keys[k+1] = j; keys[k+2] = a.version; keys[k+3] = c ? c.version : 0;
-      for (let v = 0; v < 16; v++) m.instanceMatrix.array[i*16+v] = a.array[j*16+v];
-      if (c) for (let v = 0; v < 3; v++) m.instanceColor.array[i*3+v] = c.array[j*3+v];
-      if(wheels) wheels.copyAt(i,o.geometry.attributes.wheelMotion,j);
-      if (i < dirtyStart) dirtyStart = i;
-      dirtyEnd = i + 1;
+      // A new occupant invalidates all streams. Otherwise motion alone
+      // must not resend paint, and a repaint must not resend transforms.
+      const moved = keys[k] !== o.id || keys[k+1] !== j;
+      if (moved) { keys[k] = o.id; keys[k+1] = j; }
+      if (moved || keys[k+2] !== a.version) {
+        keys[k+2] = a.version;
+        for (let v = 0; v < 16; v++) m.instanceMatrix.array[i*16+v] = a.array[j*16+v];
+        if (i < dirtyStart) dirtyStart = i;
+        dirtyEnd = i + 1;
+      }
+      if (c && (moved || keys[k+3] !== c.version)) {
+        keys[k+3] = c.version;
+        m.instanceColor.copyAt(i,c,j);
+        if (i < paintStart) paintStart = i;
+        paintEnd = i + 1;
+      }
+      if (wheels) {
+        const motion = o.geometry.attributes.wheelMotion;
+        if (moved || pool.wheelVersions[i] !== motion.version) {
+          pool.wheelVersions[i] = motion.version;
+          wheels.copyAt(i,motion,j);
+          if (i < wheelStart) wheelStart = i;
+          wheelEnd = i + 1;
+        }
+      }
     }
     // For one partially visible cell, keep the original sort depth.
     // A pooled mesh may have last been used somewhere else in town.
@@ -232,9 +251,10 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
     m.count = n;
     if (dirtyEnd) {
       upload(m.instanceMatrix, dirtyStart, dirtyEnd);
-      if(wheels) upload(wheels,dirtyStart,dirtyEnd);
-      if (m.instanceColor) upload(m.instanceColor, dirtyStart, dirtyEnd);
+      if (wholeCell && m.instanceColor) upload(m.instanceColor, dirtyStart, dirtyEnd);
     }
+    if (paintEnd) upload(m.instanceColor,paintStart,paintEnd);
+    if (wheelEnd) upload(wheels,wheelStart,wheelEnd);
     flat.push(m);
   }
   return { add, flush, stats };
