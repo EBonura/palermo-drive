@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { finishCabin } from './cabin-trim.js';
 import displays from '../../assets/vehicles/cockpit-displays.json' with { type: 'json' };
 import cabins from '../../assets/vehicles/cockpit-cabins.json' with { type: 'json' };
 import { drawRoundedRect } from '../render/texture-engine.js';
@@ -118,12 +119,16 @@ function releaseScreen(texture) {
   if (canvas) canvas.width = canvas.height = 0;
 }
 
-export function layoutCockpitDisplays(tablet, phone, variant, showDisplays) {
+export function layoutCockpitDisplays(tablet, phone, variant, showDisplays, ratio = 1) {
   if (tablet) {
     tablet.root.visible = showDisplays;
+    tablet.root.scale.y = ratio;
     tablet.root.position.fromArray(displays.tablet.positions[variant]);
+    tablet.root.position.y -= .18*(1-ratio);
   }
+  phone.root.scale.y = ratio;
   phone.root.position.fromArray(displays.phone.positions[variant][showDisplays ? 'displays' : 'plain']);
+  phone.root.position.y -= .245*(1-ratio);
 }
 
 export function createRadioTablet(parent) {
@@ -226,10 +231,15 @@ export function createNavigationPhone(parent) {
 export function createCarCabin(parent) {
   const root = composeOverlay(parent, cabins.car);
   const wheel = root.getObjectByName('cockpit-car-wheel');
+  const {needle,fit}=finishCabin(root,wheel,false);
   let disposed = false;
   return {
     root,
-    update(car) { wheel.rotation.z = -car.steer * 1.5; },
+    fit,
+    update(car) {
+      wheel.rotation.z = -car.steer * 1.5;
+      needle.rotation.z = -Math.PI * (.75 + 1.5 * Math.min(1, Math.abs(car.vf || 0) * 3.6 / 200));
+    },
     dispose() { if (!disposed) { disposed = true; root.userData.dispose(); } },
   };
 }
@@ -238,11 +248,13 @@ export function createBusCabin(parent) {
   const { ctx, texture, width, height } = createScreen(cabins.bus.canvas, cabins.bus.texture);
   const root = composeOverlay(parent, cabins.bus, { screen: texture });
   const wheel = root.getObjectByName('cockpit-bus-wheel');
+  const {fit}=finishCabin(root,wheel,true);
   const { background, primary, accent, speedFont, unitFont, driveFont } = cabins.bus.screenStyle;
   const refreshInterval = 1000 / cabins.bus.refreshHz;
   let lastFrame = -Infinity, lastSpeed, lastDrive, lastUnit, disposed = false;
   return {
     root,
+    fit,
     update(car, units, now = performance.now()) {
       if (disposed) return;
       wheel.rotation.z = -car.steer * 2.2;
@@ -280,24 +292,77 @@ export function createCockpitMirrors(parent) {
   });
   const rear = new THREE.PerspectiveCamera(42, width / height, 0.45, 85);
   rear.userData.cockpitMirror = true;
-  const variants = [car, bus];
-  const parts = variants.map(({ name, frames }) => ({
-    name,
-    parts: frames.map(({ position, size }) => ({
-      position, parts: [{ ...frame.backing, size: size.map((n, i) => n + frame.padding[i]) }, { ...frame.view, size }],
-    })),
-  }));
-  const root = composeOverlay(parent, { name, materials, parts }, { feed: target.texture });
-  const [carMirrors, busMirrors] = root.children;
-  for (const [index, variant] of variants.entries()) {
-    variant.frames.forEach(({ size: [w, h], u: [u0, u1] }, i) => {
-      const uv = root.children[index].children[i].children[1].geometry.attributes.uv;
-      const spanY = rear.aspect * (u1 - u0) * h / w;
-      for (let j = 0; j < uv.count; j++) {
-        uv.setXY(j, u1 - uv.getX(j) * (u1 - u0), frame.uvCenterY + (uv.getY(j) - 0.5) * spanY);
+  // Both variants use the same rear view. Keep one frame batch and one
+  // sampled batch each. Only resize their small arrays on aspect changes.
+  const backing=overlay(materials.backing), feed=overlay({map:target.texture});
+  const root=new THREE.Group();
+  root.name=name;
+  parent.add(root);
+  const geometries=[];
+  function mirrorSet(variant) {
+    const group=new THREE.Group();
+    group.name=variant.name || 'cockpit-car-mirrors';
+    root.add(group);
+    const pieces=variant.frames;
+    function layer(spec,mat,back){
+      const n=pieces.length+(back && variant===car ? 1 : 0);
+      const geo=new THREE.BufferGeometry();
+      const pos=new THREE.BufferAttribute(new Float32Array(n*12),3);
+      const uv=new THREE.BufferAttribute(new Float32Array(n*8),2);
+      const index=[];
+      for(let i=0;i<n;i++){
+        const k=4*i;
+        index.push(k,k+1,k+2,k,k+2,k+3);
       }
-    });
+      geo.setAttribute('position',pos);
+      if(!back)geo.setAttribute('uv',uv);
+      geo.setIndex(index);
+      geometries.push(geo);
+      const mesh=new THREE.Mesh(geo,mat);
+      mesh.renderOrder=spec.order;
+      mesh.frustumCulled=false;
+      group.add(mesh);
+      function quad(i,x,y,z,w,h){
+        pos.setXYZ(4*i,x-w/2,y-h/2,z);
+        pos.setXYZ(4*i+1,x+w/2,y-h/2,z);
+        pos.setXYZ(4*i+2,x+w/2,y+h/2,z);
+        pos.setXYZ(4*i+3,x-w/2,y+h/2,z);
+      }
+      return ratio=>{
+        pieces.forEach(({position:[x,y,z],size:[w,h],u:[u0,u1]},i)=>{
+          const span=Math.min(1,rear.aspect*(u1-u0)*h/w);
+          if(back){
+            quad(i,x,y,z+spec.position[2],w+frame.padding[0],(h+frame.padding[1])*ratio);
+          }else{
+            quad(i,x,y,z,w,h*ratio);
+            // Keep the tall bus mirrors inside the target without stretching
+            // the bottom edge into a band of repeated pixels.
+            const lo=Math.max(0,Math.min(1-span,frame.uvCenterY-span/2)),hi=lo+span;
+            uv.setXY(i*4,u1,lo);uv.setXY(i*4+1,u0,lo);
+            uv.setXY(i*4+2,u0,hi);uv.setXY(i*4+3,u1,hi);
+          }
+        });
+        if(back && variant===car){
+          const {position:[x,y,z]}=pieces[0];
+          quad(pieces.length,x,(.82+y)/2,z-.01,.022,.82-y);
+        }
+        pos.needsUpdate=true;
+        geo.computeBoundingSphere();
+      };
+    }
+    const border=layer(frame.backing,backing,true), glass=layer(frame.view,feed,false);
+    return {group,fit(ratio){border(ratio);glass(ratio);}};
   }
+  const carMirrors=mirrorSet(car),busMirrors=mirrorSet(bus);
+  carMirrors.fit(1);
+  busMirrors.fit(1);
+  busMirrors.group.visible=false;
+  let layoutScale=1;
+  root.userData.dispose=()=>{
+    root.removeFromParent();
+    for(const geo of geometries)geo.dispose();
+    backing.dispose();feed.dispose();
+  };
   let lastFrame = -Infinity;
   let rearOffset = 1.4;
   let disposed = false;
@@ -325,12 +390,16 @@ export function createCockpitMirrors(parent) {
         root.visible = visible;
       }
     },
-    setBusLength(length) {
+    setBusLength(length,ratio=1) {
+      if(layoutScale!==ratio){
+        carMirrors.fit(ratio);busMirrors.fit(ratio);
+        layoutScale=ratio;
+      }
       const offset = length ? length / 2 + 0.2 : 1.4;
       if (offset !== rearOffset) lastFrame = -Infinity;
       rearOffset = offset;
-      carMirrors.visible = !length;
-      busMirrors.visible = !!length;
+      carMirrors.group.visible = !length;
+      busMirrors.group.visible = !!length;
     },
     render(renderer, scene, camera, car, cockpit, now, drawPedestrians) {
       if (!needsFrame(now)) return;

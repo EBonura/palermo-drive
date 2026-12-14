@@ -298,3 +298,34 @@ The rave frame fell from 27 draws to 8. Six Manci stops, the shrine and the floa
 - [Barcarello](https://www.booking.com/hotel/it/casa-punta-barcarello-fronte-mare-e-tramonti-da-sogno-a-due-passi-dalla-splendid.en-gb.html) and 30 other coastal meshes retained position and UV hashes. 59.06 → 37.42 MB. [Mondello](https://www.thethinkingtraveller.com/blog/liberty-style-architecture-in-sicily) has revised Liberty fanlights, mouldings, glazing and decking. The three malls save 21,516 triangles after closing the solar panel undersides for low flight.
 - 228 school and hospital sites, including five new ambulance bodies. 361,110 → 318,370 triangles. One new 96² door map. The children's hospital gained 94 triangles. References include [Cervello](https://www.nuovosud.it/articoli/224240-politica-palermo/cimo-riaprire-il-pronto-soccorso-pediatrico-del-cervello-di-palermo) and [Meli](https://www.qualitas1998.net/ultimissime/meli_energia_solare.htm).
 - Tour della Morte uses a shared atlas for the four stalls. Roadworks at [Ponte Corleone](https://palermo.gds.it/articoli/cronaca/2025/03/15/ponte-corleone-restringimento-per-due-mesi-verso-catania-f4583486-5a68-47bb-b8c9-b67e308aa6e3/) now face outwards. The [Festino cart](https://ilfestinodisantarosalia.it/search/-/search/attrazione/att-storia-del-fistinu) has 5,808 triangles instead of 9,812 and retains two draws. Ten [Mondello](https://palermo.for91days.com/mondello/) pedal boats and five buoys total 6,496 triangles with three draws.
+
+### Cockpit cameras
+
+Use the [Panda interior](https://autozeeland.nl/aanbod/fiat-panda-150287) and [AMAT driver's station](https://palermo.gds.it/foto/cronaca/2019/01/18/palermo-ecco-i-38-nuovi-autobus-pronti-per-il-servizio-altri-51-entro-gennaio-fd051c66-c217-43e7-9388-391964d73289/) as material and layout references. Keep the game's own logos, accent colour and readable bus instruments. The generic car uses a km/h dial. The bus and HUD retain the user's choice of units. The Calessino keeps its native dashboard.
+
+| Isolated cabin | Before | Current |
+|---|---|---|
+| Car | 57 draws, 1,344 triangles | 5 draws, 843 triangles |
+| Bus | 46–47 draws, 1,006–1,018 triangles | 4 draws, 784 triangles |
+
+These numbers exclude the phone, radio and rear-camera pass. Each cabin paints a static inlay map once (512 × 128 car, 256 × 128 bus). The mirrors reuse the same target and 15 Hz cadence with two overlay draws. No runtime mesh changes to the vehicle body. The narrow layout scales the wheel mount separately from steering and sizes the displays to avoid a squeezed view.
+
+```sh
+tools/release/withbrowser.sh node tools/tests/cabin-view.mjs
+tools/release/withbrowser.sh node tools/bench/cabin-cameras.mjs <build> /tmp/cabin-views
+```
+
+### Integrated daytime and nighttime routes
+
+Build 2156a5ab78, before the cabin changes and later planting work. Mac WebKit mobile viewport at 1688 × 780 drawing resolution. Each route ran for 22 seconds per time of day. Every run recorded 20 ms p99, no gaps over 50 ms and zero script errors. Other local tests ran on this machine during parts of the survey. The previous rare long gap remains unexplained.
+
+| Route | Day FPS | Night FPS | Day / night max ms | Day / night over 25 ms |
+|---|---:|---:|---:|---:|
+| Maqueda | 60 | 60 | 30 / 33 | 2 / 2 |
+| Foro toward Porta Felice | 60 | 59.95 | 33 / 27 | 3 / 4 |
+| Via Tindari | 60 | 59.95 | 26 / 32 | 2 / 2 |
+| Brancaccio | 60 | 60 | 31 / 28 | 2 / 1 |
+| San Filippo Neri | 60 | 60 | 34 / 29 | 1 / 1 |
+| Tommaso Natale | 60 | 60 | 24 / 31 | 0 / 1 |
+
+A separate 26 s Foro flight averaged 60.02 FPS with 21 ms p99. These are desktop results. They cannot establish 60 FPS on an iPhone.

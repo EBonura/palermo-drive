@@ -784,13 +784,15 @@ export function createVehicle(env) {
       // Campu visivu (and the speed widening) is for the street only: the cabin is stretched across and up by the same ratio the wider lens shrinks it, so it fills the screen as it does at 60 degrees
       const fovK = Math.tan(camera.fov * Math.PI / 360) / Math.tan(COCKPIT_FOV * Math.PI / 360);
       cockpit.scale.set(horizontalScale * fovK, fovK, 1);
-      layoutCockpitDisplays(tablet, phone, busLength ? 'bus' : 'car', showDisplays);
+      if (busLength) busCabin.fit(horizontalScale);
+      else if (!nativeDash) carCabin.fit(horizontalScale);
+      layoutCockpitDisplays(tablet, phone, busLength ? 'bus' : 'car', showDisplays, horizontalScale);
       if (nativeDash && showDisplays) {
         // Keep the centre dial visible, including on narrow screens.
         tablet.root.position.set(-.56,-.365,-1.4);
         phone.root.position.set(.52,-.36,-1.45);
       }
-      if (mirrors) { mirrors.root.visible = showMirrors; if (showMirrors) mirrors.setBusLength(busLength); }
+      if (mirrors) { mirrors.root.visible = showMirrors; if (showMirrors) mirrors.setBusLength(busLength,horizontalScale); }
       const street = previewing ? null : streetData;
       const anchor = street ? streetCockpitEyes.get(street.model) : rig.A.cockpitEye;
       const scale = street?.scale;
