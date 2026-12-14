@@ -132,6 +132,9 @@ function belongsTo(node, ancestor) {
  * One caller-owned BufferGeometry, compatible with makeMaterial() and its
  * wheelSpin/wheelSteer instance attributes. Rider and navigation are separate.
  */
+const cycleClasses={frame:SURF.paint,accent:SURF.paint,chrome:SURF.chrome,alloy:SURF.steel,
+  engine:SURF.steel,rubber:SURF.rubber,headlight:SURF.head,taillight:SURF.tail,
+  glass:SURF.glass,smokedGlass:SURF.glass,indicator:SURF.amber};
 export function buildTwoWheelTrafficGeometry(modelId) {
   const model = getTwoWheelModel(modelId);
   if (!model) {
@@ -150,7 +153,7 @@ export function buildTwoWheelTrafficGeometry(modelId) {
       else if (belongsTo(node, rig.rearWheel)) pivot = rearPivot;
       else if (belongsTo(node, rig.fork)) pivot = forkPivot;
       const paint = material?.color?.getHex() === PAINT_HEX;
-      return { pivot, tint: paint ? 1 : 0, color: paint ? null : material?.color };
-    }, { missingAttributes: `Missing geometry attributes in ${modelId}`, skipMesh: node => node.userData?.licensePlate });
+      return { pivot, tint: paint ? 1 : 0, color: paint ? null : material?.color, surf:cycleClasses[material?.userData.cycleSurface] ?? SURF.plastic };
+    }, { surface:{cell:.056,ao:.48,dust:.1,grad:.11}, missingAttributes: `Missing geometry attributes in ${modelId}`, skipMesh: node => node.userData?.licensePlate });
   } finally { rig.dispose(); }
 }

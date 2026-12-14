@@ -1,3 +1,4 @@
+import { vendorLoad } from './vendor-loads.js';
 import { apePanels, transitPanels } from './commercial-body.js';
 // Close exterior pass shared by ambient traffic, parked cars and street
 // vehicles driven locally or online. Emit the traffic shader's native
@@ -102,6 +103,7 @@ export function streetFinish(name, base, family) {
     streetBody(name,spec,base.userData.seats?SURF.pane:SURF.glass,face,plate,wheel,tread);
   } else if (ape) {
     apePanels(emit,false);
+    vendorLoad(name,face,side,end);
     const seal=(t,h)=>[t,.986+h,.922-.645*h];
     face(seal(-.46,0),seal(.46,0),seal(.46,.028),seal(-.46,.028),dark);
     const blade=(t,h)=>[t,.999+t*.17+h,.932-(t*.17+h)*.645];

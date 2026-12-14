@@ -63,3 +63,20 @@ for(const id of ['bus','busOld','teamBus','apePick','apeCrate','apeFrutta','apeF
   assert.ok(g.boundingBox.min.y>=-.01 && g.boundingBox.min.y<.05,id+' tyre contact');
   assert.ok(Math.max(Math.abs(g.boundingBox.max.z),Math.abs(g.boundingBox.min.z))<(id.startsWith('ape')?2.2:6.3),id+' length');
 }
+
+// Check the complete baked two-wheel rigs, including rotating components.
+const {buildTwoWheelTrafficGeometry}=await import('../../src/vehicles/traffic-geometry.js');
+const {TWO_WHEEL_MODELS}=await import('../../src/vehicles/two-wheel-builder.js');
+for(const model of Object.values(TWO_WHEEL_MODELS)){
+  if(!model.traffic)continue;
+  const g=buildTwoWheelTrafficGeometry(model.id);
+  assert.ok(triangles(g)<3000,model.id);
+  for(const attr of Object.values(g.attributes))assert.ok(attr.array.every(Number.isFinite),model.id);
+  const pivot=g.attributes.wheelPivot, groups=new Set();
+  for(let i=0;i<pivot.count;i++)if(pivot.getX(i)>0)groups.add(pivot.getZ(i));
+  assert.deepEqual(groups,new Set([0,1,2]),model.id);
+  g.dispose();
+}
+for(const id of ['vespa','vespaB','bummularu','bummularuB','monopattino']){
+  assert.ok(triangles(streetFinish(id,fleet[id]))<3000,id);
+}

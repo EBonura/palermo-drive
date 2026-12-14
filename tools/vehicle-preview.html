@@ -91,7 +91,9 @@ if (m === 'mix') {
   const { buildPoliceModels } = await import('../assets/traffic/police-models.js');
   const { buildParkedModels } = await import('../assets/traffic/models.js');
   const { streetFinish } = await import('../src/vehicles/street-finish.js');
-  let geo = VEHICLE_FAMILIES[m] ? buildParametricTrafficGeometry(m, q.get('lod') === '0' ? { lodLevel: 0 } : { lodLevel: 1, shell: true })
+  const { buildTwoWheelTrafficGeometry } = await import('../src/vehicles/traffic-geometry.js');
+  const { TWO_WHEEL_MODELS } = await import('../src/vehicles/two-wheel-builder.js');
+  let geo = TWO_WHEEL_MODELS[m] ? buildTwoWheelTrafficGeometry(m) : VEHICLE_FAMILIES[m] ? buildParametricTrafficGeometry(m, q.get('lod') === '0' ? { lodLevel: 0 } : { lodLevel: 1, shell: true })
     : q.get('parked') ? buildParkedModels()[m] : withCabins(buildModels)[m] || withCabins(buildPoliceModels)[m];   // &parked=1: the lighter copy that stands along the kerbs (src/props/props.js); a moving one is built with its cabin, as src/traffic/traffic.js builds it
   geo = streetFinish(m,geo,VEHICLE_FAMILIES[m]);
   if (!geo) throw new Error('no model ' + m);

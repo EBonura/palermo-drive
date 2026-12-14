@@ -115,14 +115,18 @@ export function cycleTrim(T,B,id) {
     B.tube(MAT.dark,root,[s*.078,-.105,.035],.006,4);
     if(id===0) {
       T.tube(MAT.chrome,[s*.248,.235,.396],[s*.199,.91,.299],.009);
-      for(let i=0;i<5;i++) T.add(MAT.dark,box(.011,.012,.147),s*(.254-.004*Math.abs(i-2)),.413+i*.026,-.71);
+      for(let i=0;i<5;i++) T.add(MAT.dark,box(.011,.012,.136),s*(.277-.004*Math.abs(i-2)),.413+i*.026,-.71);
+      T.add(MAT.chrome,box(.018,.021,.31),s*.269,.482,-.56,0,s*.024);
+      T.tube(MAT.chrome,[s*.201,.258,-.822],[s*.222,.267,-.396],.009);
+      T.tube(MAT.chrome,[s*.13,.642,-.81],[s*.127,.699,-.962],.012);
+      T.add(MAT.dark,box(.028,.018,.48),s*.083,.232,.153);
     } else if(id===1) {
       T.add(MAT.alu,box(.027,.016,.43),s*.191,1.116,-1);
       T.add(MAT.orange,box(.07,.035,.021),s*.137,1.062,-1.209);
     } else {
       T.add(MAT.chrome,cylX(.066,.066,.017,12),s*.11,.376,-.072);
       T.add(MAT.dark,cylX(.019,.019,.022,8),s*.113,.376,-.072);
-      for(let i=0;i<6;i++)T.add(MAT.dark,cylX(.009,.009,.015,6),s*.118,.376+.05*Math.cos(i*TAU/6),-.072+.05*Math.sin(i*TAU/6));
+      for(let i=0;i<6;i++)T.add(MAT.dark,new THREE.CircleGeometry(.009,6).rotateY(s*PI/2),s*.122,.376+.05*Math.cos(i*TAU/6),-.072+.05*Math.sin(i*TAU/6));
     }
   }
 }

@@ -2,6 +2,7 @@
 // Local frame: +z is forward, +y up, origin at the centre of the footprint on the ground,
 // the driver's right is -x. Each model is one non-indexed geometry with per-vertex colour and a
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
+import { cyclePanel, mudguard, saddle } from '../../src/vehicles/cycle-panels.js';
 import * as THREE from 'three';
 import { SHARE } from '../../src/core/mat-share.js';
 import { surfTraffic, SURF_TRAFFIC_KEY, SURF, VSURF, OCCUPANTS, bakeShade } from '../../src/vehicles/surface.js';
@@ -62,7 +63,7 @@ class MB {
       const out = [];
       for (let i = 0; i < seg; i++) {
         const a = (i / seg) * Math.PI * 2 + Math.PI / seg, u = Math.cos(a) * r, v = Math.sin(a) * r;
-        out.push(axis === 'x' ? [cx + s * len / 2, cy + u, cz + v] : [cx + u, cy + s * len / 2, cz + v]);
+        out.push(axis === 'x' ? [cx + s * len / 2, cy + u, cz + v] : axis === 'z' ? [cx + u, cy + v, cz + s * len / 2] : [cx + u, cy + s * len / 2, cz + v]);
       }
       return out;
     };
@@ -346,13 +347,31 @@ function scooter() {
   midWheel(b, 0.62, 0.22, 0.1); midWheel(b, -0.58, 0.22, 0.11);
   b.box(-0.2, 0.2, 0.33, 0.4, -0.2, 0.5, WHITE, T);                                                                       // floor
   b.hexa([[-0.22, 0.33, 0.46], [0.22, 0.33, 0.46], [0.22, 0.4, 0.56], [-0.22, 0.4, 0.56], [-0.19, 1.0, 0.34], [0.19, 1.0, 0.34], [0.16, 0.98, 0.44], [-0.16, 0.98, 0.44]], WHITE, T);   // leg shield
-  b.hexa([[-0.08, 0.38, 0.52], [0.08, 0.38, 0.52], [0.08, 0.3, 0.9], [-0.08, 0.3, 0.9], [-0.08, 0.5, 0.5], [0.08, 0.5, 0.5], [0.07, 0.47, 0.84], [-0.07, 0.47, 0.84]], WHITE, T);     // front mudguard
+  function skin(g,x,y,z,c,tint){
+    const p=g.attributes.position.array;
+    for(const i of g.index.array){
+      b.p.push(p[3*i]+x,p[3*i+1]+y,p[3*i+2]+z);
+      b.c.push(c.r,c.g,c.b);b.t.push(tint);b.s.push(tint?SURF.paint:SURF.plastic);
+    }
+    g.dispose();
+  }
+  skin(mudguard(.22,.188),0,.22,.62,WHITE,T);
+  skin(cyclePanel([[.393,.755,.045,.095],[.465,.694,.056,.154],[.523,.599,.057,.126],[.552,.576,.049,.085]]),0,0,0,WHITE,T);
+  for(const x of [-.11,-.054,.054,.11]) b.box(x-.008,x+.008,.4,.411,-.106,.426,DARK);
+  for(const s of [-1,1]){
+    b.box(s*.202-.009,s*.202+.009,1.049,1.216,.46,.476,DARK);
+    b.cyl(s*.202,1.22,.46,.049,.026,col('#c9ccd0'),0,10,'z');
+    b.box(s*.072-.011,s*.072+.011,.22,.474,.59,.628,DARK);
+  }
   b.hexa([[-0.1, 0.98, 0.34], [0.1, 0.98, 0.34], [0.07, 0.98, 0.6], [-0.07, 0.98, 0.6], [-0.1, 1.1, 0.36], [0.1, 1.1, 0.36], [0.07, 1.1, 0.58], [-0.07, 1.1, 0.58]], WHITE, T);       // headset
   b.face([[-0.06, 0.995, 0.602], [0.06, 0.995, 0.602], [0.06, 1.085, 0.582], [-0.06, 1.085, 0.582]], [0, 1, 0], LAMP, 0);
   b.box(-0.36, 0.36, 1.02, 1.06, 0.44, 0.5, DARK);                                                                         // handlebar
   b.hexa([[-0.13, 0.33, -0.95], [0.13, 0.33, -0.95], [0.16, 0.33, -0.12], [-0.16, 0.33, -0.12], [-0.09, 0.66, -0.98], [0.09, 0.66, -0.98], [0.13, 0.76, -0.16], [-0.13, 0.76, -0.16]], WHITE, T);   // body
-  for (const s of [1, -1]) b.hexa([[s * 0.12, 0.3, -0.9], [s * 0.2, 0.28, -0.82], [s * 0.25, 0.28, -0.4], [s * 0.12, 0.3, -0.26], [s * 0.12, 0.6, -0.92], [s * 0.19, 0.6, -0.84], [s * 0.23, 0.64, -0.42], [s * 0.12, 0.64, -0.3]], WHITE, T);   // the cowls
-  b.hexa([[-0.14, 0.74, -0.72], [0.14, 0.74, -0.72], [0.12, 0.76, -0.08], [-0.12, 0.76, -0.08], [-0.12, 0.84, -0.7], [0.12, 0.84, -0.7], [0.1, 0.85, -0.12], [-0.1, 0.85, -0.12]], sad, 0);         // saddle
+  for(const s of [-1,1]){
+    skin(cyclePanel([[-.921,.481,.026,.082],[-.814,.486,.082,.15],[-.621,.499,.101,.188],[-.437,.497,.097,.178],[-.291,.49,.067,.132],[-.217,.469,.019,.068]],12,.89),s*.146,0,0,WHITE,T);
+    for(let i=0;i<4;i++) b.box(s*.243-.006,s*.243+.006,.461,.539,-.661+i*.054,-.649+i*.054,DARK);
+  }
+  skin(saddle(.302,.121,.678),0,.79,-.413,sad,0);
   b.face([[-0.05, 0.5, -0.972], [0.05, 0.5, -0.972], [0.05, 0.58, -0.98], [-0.05, 0.58, -0.98]], [0, 0.5, 0], TAIL, 0);
   return b;
 }
@@ -422,7 +441,17 @@ function apeSfincione() {
   b.prism([-0.73, 0.73, -1.58, -0.14], 0.46, [-0.7, 0.7, -1.55, -0.16], 1.5, col('#f4ecd6'), 1);
   b.box(-0.74, 0.74, 1.5, 1.58, -1.6, -0.1, col('#e0a82a'));
   b.box(-0.6, 0.6, 1.58, 1.62, -1.5, -0.2, col('#9cc4cf'));                                               // glass lid
-  for (let i = 0; i < 3; i++) b.box(-0.55, 0.55, 1.62 + i * 0.1, 1.68 + i * 0.1, -1.45, -0.25, i % 2 ? col('#c9531f') : col('#d8742a'));   // trays of sfincione
+  // Three shallow sheet pans with a rolled edge, portions on the top tray.
+  for(let i=0;i<3;i++){
+    const y=1.622+i*.113;
+    b.box(-.566,.566,y,y+.026,-1.47,-.23,col('#999997'));
+    b.prism([-.546,.546,-1.45,-.25],y+.026,[-.53,.53,-1.434,-.266],y+.098,col('#cf8834'));
+    b.box(-.572,.572,y+.022,y+.049,-1.48,-1.451,col('#d5d6ce'));
+  }
+  for(let i=0;i<3;i++)for(let j=0;j<4;j++){
+    const x=(i-1)*.353,z=-1.284+j*.291;
+    b.prism([x-.172,x+.172,z-.14,z+.14],1.945,[x-.158,x+.158,z-.132,z+.132],1.968,col((i+j)%2?'#b0401d':'#c14f23'));
+  }
   b.box(0.74, 0.745, 0.95, 1.4, -1.45, -0.3, col('#2b2e2a'));                                             // hatch
   for (let i = 0; i < 5; i++) b.hexa([[-0.74, 1.4, -1.45 + i * 0.28], [-0.74, 1.4, -1.2 + i * 0.28], [-0.74, 1.38, -1.2 + i * 0.28], [-0.74, 1.38, -1.45 + i * 0.28],
     [-1.35, 1.14, -1.45 + i * 0.28], [-1.35, 1.14, -1.2 + i * 0.28], [-1.35, 1.12, -1.2 + i * 0.28], [-1.35, 1.12, -1.45 + i * 0.28]], i % 2 ? col('#e0a82a') : col('#c42a2a'), 0);   // the awning
@@ -441,7 +470,13 @@ function apePick(load) {
     let i = 0;
     for (const z of [-1.25, -0.62]) for (const x of [-0.37, 0.37]) {
       const h = i % 3 === 0 ? 2 : 1; i++;
-      for (let l = 0; l < h; l++) b.box(x - 0.33, x + 0.33, 0.46 + l * 0.3, 0.74 + l * 0.3, z - 0.28, z + 0.28, col(cs[(i + l) % 4]));
+      for(let l=0;l<h;l++){
+        const y=.46+l*.3, tint=col(cs[(i+l)%4]);
+        // Open, stackable produce crates. The rim is wider than the base.
+        b.prism([x-.302,x+.302,z-.245,z+.245],y,[x-.33,x+.33,z-.28,z+.28],y+.263,tint);
+        b.box(x-.333,x+.333,y+.263,y+.293,z-.283,z+.283,tint);
+        b.box(x-.301,x+.301,y+.293,y+.297,z-.251,z+.251,col('#342a1d'));
+      }
     }
   } else if (load === 'tarp') {
     b.wedge(-0.7, 0.7, 0.46, -1.5, 1.05, -0.2, 1.25, col('#4a6f8c'), 0, 0.18);
@@ -452,11 +487,22 @@ function apePick(load) {
 // (teal, grey, orange, blue in the Palermo photos), a dark foot ring, a domed shoulder and a ring that guards the valve. Lying or standing, seen from both ends.
 const GAS = ['#3d9aa0', '#858b91', '#d9672a', '#2f62a8'], GAS_DK = col('#2e3033');
 function bombola(b, x, y, z, c, lying, h = 0.46) {
-  const C = col(c), cy = (a, r, l, k, seg) => lying ? b.cyl(x + a, y, z, r, l, k, 0, seg, 'x') : b.cyl(x, y + a, z, r, l, k, 0, seg, 'y');
-  cy(0.035, 0.135, 0.07, GAS_DK, 8);                 // the foot ring
-  cy(0.07 + h / 2, 0.15, h, C, 8);                   // the body
-  cy(0.095 + h, 0.11, 0.05, C, 8);                   // the shoulder
-  cy(0.16 + h, 0.075, 0.08, GAS_DK, 6);              // the ring round the valve
+  // A single continuous profile replaces the buried cylinder caps.
+  // The recessed brass centre sits below a hollow painted protective rim.
+  const C=col(c), centre=lying?[x+.31,y,z]:[x,y+.31,z];
+  const profile=[[.118,0],[.15,.072],[.15,h+.025],[.128,h+.075],
+    [.073,h+.106],[.073,h+.2],[.054,h+.2],[.046,h+.13],[0,h+.143]];
+  const ring=(j,i)=>{
+    const [r,t]=profile[j],a=i*Math.PI/4, u=r*Math.sin(a),v=r*Math.cos(a);
+    return lying?[x+t,y+u,z+v]:[x+u,y+t,z+v];
+  };
+  for(let j=0;j<profile.length-1;j++) for(let i=0;i<8;i++){
+    const pts=[ring(j,i),ring(j,i+1),ring(j+1,i+1)];
+    if(j<7)pts.push(ring(j+1,i));
+    b.face(pts,j===6?ring(6,i).map((v,k)=>k===(lying?0:1)?v:centre[k]):centre,
+      j===0||j===6?GAS_DK:j===7?col('#c69654'):j===5?col('#aaa89c'):C,0);
+  }
+  if(lying)b.face(Array.from({length:8},(_,i)=>ring(0,i)),centre,GAS_DK,0);
 }
 // The vespa of the bummularu: the traffic's vespa with a rack over the tail and one bottle strapped across it, the way they go round the quarters (the rider is the
 // crowd's sprite, as on every vespa), and a little loudspeaker on the headset that calls out (src/traffic/vendors.js).
@@ -465,12 +511,13 @@ function scooterGas(c) {
   for (const s of [1, -1]) { b.box(s * 0.17 - 0.012, s * 0.17 + 0.012, 0.86, 0.885, -1.08, -0.7, ch); b.box(s * 0.13 - 0.012, s * 0.13 + 0.012, 0.66, 0.87, -1.0, -0.97, ch); }   // the rack's rails and legs
   for (const z of [-1.06, -0.9, -0.74]) b.box(-0.18, 0.18, 0.86, 0.885, z - 0.012, z + 0.012, ch);
   bombola(b, -0.31, 1.035, -0.9, c, true);
-  for (const x of [-0.12, 0.12]) b.cyl(x, 1.035, -0.9, 0.156, 0.035, strap, 0, 8, 'x');                         // the straps
+  for (const x of [-0.12, 0.12]) b.cyl(x, 1.035, -0.9, 0.156, 0.035, strap, 0, 16, 'x');                         // the straps
   const g = col('#a7abb0'), d = col('#26272a'), y = 1.12, z = 0.5;                                                // the loudspeaker on a stalk over the lamp
   b.box(-0.02, 0.02, 1.1, y + 0.06, z - 0.02, z + 0.02, d);
   b.box(-0.05, 0.05, y + 0.02, y + 0.14, z - 0.1, z, d);
   b.hexa([[-0.035, y + 0.045, z], [0.035, y + 0.045, z], [0.035, y + 0.115, z], [-0.035, y + 0.115, z], [-0.13, y - 0.02, z + 0.26], [0.13, y - 0.02, z + 0.26], [0.13, y + 0.18, z + 0.26], [-0.13, y + 0.18, z + 0.26]], g, 0);
   b.box(-0.11, 0.11, y, y + 0.16, z + 0.26, z + 0.27, d);
+  b.box(-.031,.031,y+.055,y+.105,z+.27,z+.293,g);
   return b;
 }
 // The bummularu's Ape: the pick-up's bed full of bottles standing three abreast, a loudspeaker on the cab and the orange danger plate on the tailgate (Sicily, Bari:
