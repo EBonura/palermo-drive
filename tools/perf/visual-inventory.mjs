@@ -16,6 +16,8 @@ const painters = files('src').filter(f=>f.endsWith('.js') &&
   /createElement\(['"]canvas|new (?:THREE\.)?(?:CanvasTexture|DataTexture|DataArrayTexture|TextureLoader|OffscreenCanvas)\(/.test(readFileSync(f,'utf8')));
 const { outputFiles } = buildSync({
   stdin:{contents:`
+    export { marketModels } from './src/streetlife/market-models.js';
+    export { MARKETS } from './src/streetlife/markets-data.js';
     export { PROP_MODELS } from './src/props/props.js';
     export { LAYERS } from './src/buildings/atlas-layers.js';
     export { leafAtlas } from './src/props/tree-detail.js';
@@ -73,7 +75,22 @@ try {
         if (rgba[(y*width+cell*256+x)*4+3]) throw Error('Leaf clipped at '+[cell,x,y]);
       }
     }
-    return {props,layers,cards};
+    const {bodies,parts} = census.marketModels();
+    const measure = g => ({
+      vertices:g.attributes.position.count,
+      triangles:g.index.count/3,
+      bytes:Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,g.index.array.byteLength)
+    });
+    const market = {
+      bodies:bodies.map((b,i)=>({
+        kind:['fruit','vegetables','fish','meat','misc'][i],
+        placements:census.MARKETS.map(m=>[m.id,m.s.filter(s=>s[3]===i).length]),
+        intact:measure(b.geo()), frame:measure(b.geo('frame')), goods:measure(b.geo('goods'))
+      })),
+      awnings:parts.aw.map(measure),
+      tarp:measure(parts.tarp),crates:measure(parts.crates),bulbs:measure(parts.bulbs)
+    };
+    return {props,layers,cards,market};
   });
   assert.equal(new Set(data.layers).size,data.layers.length);
   console.log(JSON.stringify({...data,images,painters},null,2));

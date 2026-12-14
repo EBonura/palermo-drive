@@ -149,4 +149,61 @@ for(let tile=0;tile<8;tile++){
   const input=await sharp(source).resize(128).png().toBuffer();
   images.push({input,top:512,left:tile*128});
 }
-await sharp({create:{width:1024,height:640,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v2.webp');
+// Narrow final row. The 8px gutters stay inside each cell through four mip levels.
+// The albedo atlas is linear, so use low values in the shadows.
+for(let tile=0;tile<8;tile++){
+  let svg='';
+  const path=(d,fill)=>svg+='<path d="'+d+'" fill="'+fill+'"/>';
+  const dot=(x,y,r,c)=>svg+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
+  const bg=['#9cb4c2','#aebbc8','#324454','#550909','#70140c','#daa344','#cf8a27','#11110e'][tile];
+  path('M-16 -16H240V112H-16Z',bg);
+  if(tile<2){
+    for(let i=0;i<440;i++){
+      const x=rand()*244-10,y=rand()*116-10;
+      path('M'+x+' '+y+'l8 -5 5 9 -9 4Z',['#698792','#fff','#d9faff','#b3d9e9'][i%4]);
+    }
+    for(let i=0;i<4;i++){
+      svg+='<g transform="translate('+(6+rand()*12)+' '+(14+i*23)+') rotate('+(rand()*4-2)+') scale(1.6 1)">';
+      path('M0 3Q28 -17 99 -1L122 -10L116 2L121 12L99 6Q28 23 0 3','#19232a');
+      path('M0 1Q24 -22 99 -3L120 -10L114 0L120 10L99 4Q29 18 0 1',tile?'#ad3923':'#29465e');
+      path('M2 2Q32 -6 101 1Q39 18 2 2',tile?'#ffad82':'#e2f3ff');
+      path('M22 -4L94 0L31 1',tile?'#fa643d':'#7fa6b3');
+      dot(12,-2,4,'#eee3ab');dot(12,-2,2.6,'#030304');
+      svg+='</g>';
+    }
+  }else if(tile===2){
+    path('M0 80Q72 4 224 19V96H0Z','#607e91');
+    path('M0 89Q75 27 224 52V96H0Z','#e2ded2');
+    path('M92 10Q127 37 94 88Q140 40 92 10','#122233');
+    dot(153,37,15,'#0c1722');dot(153,37,11,'#aea371');dot(153,37,8,'#010208');dot(150,34,3,'white');
+  }else if(tile===3){
+    for(let i=0;i<6;i++){
+      svg+='<g transform="translate('+(20+i*38)+' 45) rotate(12)">';
+      path('M-18 -22Q-18 -49 7 -42Q25 -35 16 23Q10 51 -15 36Z','#e7b796');
+      path('M-16 -17Q-14 -41 6 -38Q19 -34 14 18Q10 44 -12 31Z','#ae2218');
+      path('M-10 -31L9 16L-6 -7L-9 20L-9 -16','#d88b60');
+      svg+='</g>';
+    }
+  }else if(tile===4){
+    for(let x=-35;x<260;x+=34){
+      path('M'+x+' -4l39 104h-3l-39 -104Z','#d08d52');
+      path('M'+x+' -4l-39 104h-3l39 -104Z','#d08d52');
+    }
+    for(let i=0;i<140;i++)dot(rand()*224,rand()*96,rand()*2,'#da7845');
+  }else if(tile<7){
+    for(let i=0;i<350;i++)dot(rand()*224,rand()*96,rand()*2.7,i%2?'#9b5914':'#fff0aa');
+    if(tile===6){
+      for(let x=0;x<224;x+=7)path('M'+x+' 0v96h2V0Z','#8c4809');
+      path('M0 7H224V12H0ZM0 84H224V89H0Z','#ffe484');
+    }else{
+      for(let i=0;i<22;i++)dot(rand()*224,rand()*96,1+rand()*4,'#7b4612');
+    }
+  }else{
+    path('M0 0H224V96H0ZM4 4V92H220V4Z','#ecdba2');
+    for(const [y,text] of [[38,'PESCE'],[80,'SPADA']])
+      svg+='<text x="112" y="'+y+'" fill="#fffde4" font-family="sans-serif" font-weight="bold" font-size="40" text-anchor="middle">'+text+'</text>';
+  }
+  const source=Buffer.from('<svg width="256" height="128" xmlns="http://www.w3.org/2000/svg"><g transform="translate(16 16)">'+svg+'</g></svg>');
+  images.push({input:await sharp(source).resize(128).png().toBuffer(),top:640,left:tile*128});
+}
+await sharp({create:{width:1024,height:704,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v3.webp');

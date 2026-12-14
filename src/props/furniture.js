@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { assetUrl } from '../core/asset-url.js';
 
-// Two rows of materials and one half-height row of illustrated inserts in tools/textures/furniture.mjs, row major.
+// Two rows of materials and two narrower rows of illustrated inserts in tools/textures/furniture.mjs, row major.
 const WOOD=0, PAINT=1, STONE=2, CANVAS=3, DOOR=4, ROUTES=5, CRATE=6, CLAY=7;
 const LEAF=8, BLOOM=9, FRUIT=10, BASKET=15;
 const inserts={leaf:LEAF,bloom:BLOOM,fruit:FRUIT,bus:11,meter:12,oranges:13,lemons:14,routes:ROUTES};
@@ -71,9 +71,9 @@ function unwrap(name,g,finish) {
         if(i%2) s=1-s;
         row=.5+(high-v(k)-h*.5)*density;
       }
-      if(tile>=LEAF) uv.setXY(k,((tile-LEAF)*128+8+112*s)/1024,1-(520+112*row)/640);
+      if(tile>=LEAF) uv.setXY(k,((tile-LEAF)*128+8+112*s)/1024,1-(520+112*row)/704);
       else uv.setXY(k,neutral?0:((tile%4)*256+16+224*(a+du*s))/1024,
-        neutral?1:1-((tile>>2)*256+16+224*row)/640);
+        neutral?1:1-((tile>>2)*256+16+224*row)/704);
       const gain=tile===LEAF||tile===BLOOM?1.9:255/185;
       c.setXYZ(k,c.getX(k)*gain,c.getY(k)*gain,c.getZ(k)*gain);
     }
@@ -93,7 +93,7 @@ export function furnitureMap() {
   ctx.fillStyle='#b9b9b9';ctx.fillRect(0,0,1,1);
   const map=new THREE.Texture(canvas);
   map.needsUpdate=true;
-  new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v2.webp'),image=>{
+  new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v3.webp'),image=>{
     map.image=image;map.needsUpdate=true;
   });
   sharedMap=map;
@@ -118,8 +118,10 @@ export function finishFurniture(models) {
 
 // The markets draw intact tables and split them into separate wrecks.
 // Keep the same face UVs on both, using the existing linear furniture atlas.
-export const marketTiles = { WOOD, PAINT, CRATE, CANVAS, LEAF, FRUIT, BASKET, STONE };
+export const marketTiles = { WOOD, PAINT, CRATE, CANVAS, LEAF, FRUIT, BASKET, STONE,
+  SILVER:16, RED:17, SWORDFISH:18, CUTS:19, SALAMI:20, CHEESE:21, RIND:22, BOARD:23 };
 export function marketUV(out,tile,s,t) {
-  if(tile>=LEAF) out.push(((tile-LEAF)*128+8+112*s)/1024,1-(520+112*t)/640);
-  else out.push(((tile%4)*256+16+224*s)/1024,1-((tile>>2)*256+16+224*t)/640);
+  if(tile>=16) out.push(((tile-16)*128+8+112*s)/1024,1-(648+48*t)/704);
+  else if(tile>=LEAF) out.push(((tile-LEAF)*128+8+112*s)/1024,1-(520+112*t)/704);
+  else out.push(((tile%4)*256+16+224*s)/1024,1-((tile>>2)*256+16+224*t)/704);
 }
