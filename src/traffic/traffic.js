@@ -393,9 +393,18 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         if (pl.edges[i].dead) break;
         r.push(pl.edges[i]); v.pidx = i;
       }
-      return;
+    } else {
+      while (r.length < 4) { const n = pickNext(r[r.length - 1], v.ty, v); if (!n) break; r.push(n); }
     }
-    while (r.length < 4) { const n = pickNext(r[r.length - 1], v.ty, v); if (!n) break; r.push(n); }
+    // Routes change only here, including after a shift, a turn around or
+    // a bus replan. Keep just the geometric factor. Speed limits, junction
+    // priority and boosts are still evaluated on each physics tick.
+    const turns = v.turns || (v.turns = [0, 0, 0]);
+    for (let k = 0; k + 1 < r.length; k++) {
+      const a = r[k], b = r[k + 1];
+      const angle = Math.acos(clamp(a.dx * b.dx + a.dz * b.dz, -1, 1));
+      turns[k] = angle < 0.12 ? 0 : 1 - 0.75 * Math.min(1, (angle - 0.12) / 1.3);
+    }
   }
   // A bus whose line ran out (its plan was matched while the tiles further on were not in): onto the line's new plan if that goes on from where it is, else it drives
   // on like any other vehicle, its board unchanged. Without this it stands at the end of its old plan with a queue behind it until it is culled.
@@ -803,8 +812,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     let dist = rem;
     for (let k = 0; k + 1 < route.length; k++) {
       const ek = route[k], en = route[k + 1];
-      const ang = Math.acos(clamp(ek.dx * en.dx + ek.dz * en.dz, -1, 1));
-      let vt = ang < 0.12 ? 99 : Math.max(3.2, vbase * (1 - 0.75 * Math.min(1, (ang - 0.12) / 1.3)));
+      const factor = v.turns[k];
+      let vt = factor === 0 ? 99 : Math.max(3.2, vbase * factor);
       if (k === 0 && ek.slowJ) vt = Math.min(vt, ek.giveWay ? 5.5 : 7.5);
       vt = Math.min(vt, en.v * ty.vf * 1.05 * bo, ty.vcap * bo);
       v0 = Math.min(v0, Math.sqrt(vt * vt + 6 * Math.max(0, dist - L2)));
