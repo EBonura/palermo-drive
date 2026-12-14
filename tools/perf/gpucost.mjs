@@ -37,7 +37,12 @@ const SPOTS = {
   guadagna: '500,1540,-2.31', monreale: '-6125,3752,1.25', belmonte: ll(38.0485, 13.3911),
   foro: ll(38.11775, 13.37255), pretoria: ll(38.11535, 13.3622), maqueda: ll(38.1176, 13.3601), vittorio: ll(38.1151, 13.3637), zisa: '-1758.8,-43.6,-0.14', vucciria: ll(38.1179401, 13.3649292),
 };
-const locationOf = spot => SPOTS[spot] || SCENES[spot]?.at?.join(',') || spot;
+function routeStart({at,line}) {
+  return at || [line[0],line[1],Math.atan2(line[2]-line[0],line[3]-line[1])];
+}
+// Use the same pose for screenshots and route starts unless a landmark
+// already has a dedicated camera for static probes.
+const locationOf = spot => SPOTS[spot] || (SCENES[spot] ? routeStart(SCENES[spot]).join(',') : spot);
 const names = String(arg('spots', 'qc')).split(',');
 const THREE_DIR = path.join(fs.realpathSync(path.join(HERE, '../build/node_modules')), 'three');
 
@@ -117,8 +122,7 @@ async function page(port, spot, plan, { q = '', attr = null, settle = 8000, limi
   if (MODE === 'drive' && !route) throw Error('Unknown drive ' + spot);
   let at = locationOf(spot);
   if (route) {
-    const l = route.line;
-    at = route.at || [l[0], l[1], Math.atan2(l[2] - l[0], l[3] - l[1])];
+    at = routeStart(route);
     fs.writeFileSync(probe, `(${drivePage})(${JSON.stringify(route)},${+arg('secs', 24)},${settle},${PAGE_DRIVER},${measureFrames},${!!arg('reveal', false)})`);
     q += '&cloud=off';
   } else fs.writeFileSync(probe, `window.__PROBE = ${JSON.stringify(cfg)};\n` + fs.readFileSync(path.join(HERE, 'probe.js'), 'utf8'));
