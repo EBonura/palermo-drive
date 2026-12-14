@@ -503,18 +503,39 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
   });
   const poolGeo = new THREE.PlaneGeometry(2, 2); poolGeo.rotateX(-Math.PI / 2);
-  function dropLamps() {
-    if (lamps && !lamps.none) { scene.remove(lamps.halo, lamps.pools); lamps.halo.geometry.dispose(); lamps.pools.dispose(); }
-    lamps = null;
+  // Source order determines the per-lamp colour variation. Reuse only
+  // the unchanged prefix, then rebuild the suffix in scene order.
+  const previous = [], bulbs = [], bulbCol = [], bulbSize = [], poolM = [], poolC = [];
+  const mLamp = new THREE.Matrix4(), lampBox = new THREE.Box3();
+  function truncateLamps(n, np) {
+    bulbs.length = bulbCol.length = n * 3; bulbSize.length = n;
+    poolM.length = np * 4; poolC.length = np * 3;
   }
   function buildLamps() {
-    const bulbs = [], bulbCol = [], bulbSize = [], poolM = [], poolC = [];
-    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), col = new THREE.Color();
-    let hashK = 0;
+    const m = mLamp, p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), col = new THREE.Color();
+    let hashK = 0, source = 0, same = true, fixed = 0, fixedPools = 0;
     scene.traverse(o => {
       const lp = o.userData.lampPts;
+      const kind = lp ? LAMP_KINDS.lamp_wire : o.isInstancedMesh && LAMP_KINDS[o.userData.kind];
+      if (!kind) return;
+      // Wire points are immutable tile data. Instanced poles can move.
+      const count = lp ? lp.length / 4 : o.count, version = lp ? 0 : o.instanceMatrix.version;
+      const record = previous[source] ||= {};
+      source++;
+      if (same && record.id === o.id && record.lp === lp && record.kind === kind &&
+          record.count === count && record.version === version) {
+        hashK += count;
+        fixed += lp ? count : count * kind.bulbs.length;
+        fixedPools += lp ? count : count * kind.pools.length;
+        return;
+      }
+      if (same) {
+        same = false;
+        truncateLamps(fixed, fixedPools);
+      }
+      record.id = o.id; record.lp = lp; record.kind = kind; record.count = count; record.version = version;
+      const base = col.set(kind.col);
       if (lp) {   // the lamps on wires: one bulb each, its pool right under it
-        const kind = LAMP_KINDS.lamp_wire, base = new THREE.Color(kind.col);
         for (let i = 0; i < lp.length; i += 4) {
           const wob = 0.8 + 0.2 * Math.abs(Math.sin((lp[i] * 12.9898 + lp[i + 2] * 78.233) * 43758.5453 + (hashK++)));
           bulbs.push(lp[i], lp[i + 1] + lp[i + 3], lp[i + 2]); bulbCol.push(base.r * wob, base.g * wob, base.b * wob); bulbSize.push(kind.size * (0.9 + 0.2 * wob));
@@ -522,9 +543,6 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         }
         return;
       }
-      if (!o.isInstancedMesh) return;
-      const kind = LAMP_KINDS[o.userData.kind]; if (!kind) return;
-      const base = new THREE.Color(kind.col);
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, m); m.decompose(p, q, s);
         const wob = 0.8 + 0.2 * Math.abs(Math.sin((p.x * 12.9898 + p.z * 78.233) * 43758.5453 + (hashK++)));   // each lamp a little different
@@ -538,6 +556,9 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         }
       }
     });
+    if (same && lamps && source === previous.length) return lamps;
+    previous.length = source;
+    if (same) truncateLamps(fixed, fixedPools);   // only a suffix was removed
     // light field over the centro: red = lamps (soft discs), green = streets (soft bands). Sampled by the wash shader, so the ground and the
     // facades glow orange where lamps overlap and along every street, and only fall to navy far from them.
     // The streets go on once; a lamp's disc goes on the first time its tile is in (a game started at night builds this before any tile has loaded).
@@ -583,7 +604,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         field.tex = tex; LT.value = tex; LB.value.set(X0, Z0, 1 / (cv.width / S), 1 / (cv.height / S));
       }
       const dirty = field.dirty.makeEmpty();
-      for (let i = 0; i < poolM.length; i += 4) {
+      for (let i = fixedPools * 4; i < poolM.length; i += 4) {
         const x = poolM[i], z = poolM[i + 2];
         if (x < field.x0 || z < field.z0 || x > field.x1 || z > field.z1) continue;
         const k = Math.round(x * 10) + ',' + Math.round(z * 10);   // the same lamp every time its tile comes back (tiles are seeded), so it is painted once
@@ -599,24 +620,58 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         } else field.tex.needsUpdate = true;
       }
     } catch (e) { console.warn('[daynight] lamp field skipped', e); field = false; }   // and not tried again
-    for (let i = 0; i < poolM.length; i += 4) winLamp(poolM[i], poolM[i + 2], poolM[i + 3]);
-    const n = bulbs.length / 3, np = poolM.length / 4;
+    for (let i = fixedPools * 4; i < poolM.length; i += 4) winLamp(poolM[i], poolM[i + 2], poolM[i + 3]);
+    const n = bulbSize.length, np = poolM.length / 4;
+    let batch = lamps;
+    if (batch && !batch.none && (!n || n > batch.pos.length / 3 || np > batch.pools.instanceMatrix.count)) {
+      scene.remove(batch.halo, batch.pools);
+      batch.halo.geometry.dispose(); batch.pools.dispose();
+      batch = null;
+    }
     if (!n) return { none: true };
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3));
-    geo.setAttribute('aCol', new THREE.Float32BufferAttribute(bulbCol, 3));
-    geo.setAttribute('aSize', new THREE.Float32BufferAttribute(bulbSize, 1));
-    const halo = new THREE.Points(geo, haloMat); halo.frustumCulled = false; halo.renderOrder = 5; halo.visible = false;
-    scene.add(halo);
-    const pools = new THREE.InstancedMesh(poolGeo, poolMat, np); pools.frustumCulled = false; pools.renderOrder = 4; pools.visible = false;
-    for (let i = 0; i < np; i++) {
+    if (!batch || batch.none) {
+      const capacity = THREE.MathUtils.ceilPowerOfTwo(Math.max(n, np));
+      const geo = new THREE.BufferGeometry();
+      for (const [name, size] of [['position', 3], ['aCol', 3], ['aSize', 1]]) {
+        geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(capacity * size), size));
+      }
+      const halo = new THREE.Points(geo, haloMat);
+      halo.frustumCulled = false; halo.renderOrder = 5;
+      const pools = new THREE.InstancedMesh(poolGeo, poolMat, capacity);
+      pools.frustumCulled = false; pools.renderOrder = 4;
+      scene.add(halo, pools);
+      batch = { halo, haloMat, pools, poolMat, pos: geo.attributes.position.array, n };
+      fixed = fixedPools = 0;
+    }
+    const { halo, pools } = batch, geo = halo.geometry;
+    batch.n = n;
+    geo.setDrawRange(0, n);
+    pools.count = np;
+    function mark(a, first, last) {
+      // Three always uploads the entire attribute on creation. Do not
+      // leave that initial range pending for the next partial update.
+      if (batch !== lamps || first >= last) return;
+      a.addUpdateRange(first * a.itemSize, (last - first) * a.itemSize);
+      a.needsUpdate = true;
+    }
+    function write(a, data) {
+      for (let i = fixed * a.itemSize; i < data.length; i++) a.array[i] = data[i];
+      mark(a, fixed, n);
+    }
+    write(geo.attributes.position, bulbs);
+    write(geo.attributes.aCol, bulbCol);
+    write(geo.attributes.aSize, bulbSize);
+    // Sort transparent objects by the active positions only.
+    lampBox.setFromBufferAttribute(new THREE.BufferAttribute(batch.pos.subarray(0, 3 * n), 3));
+    lampBox.getBoundingSphere(geo.boundingSphere ||= new THREE.Sphere());
+    pools.boundingSphere = null;
+    for (let i = fixedPools; i < np; i++) {
       m.makeScale(poolM[i * 4 + 3], 1, poolM[i * 4 + 3]).setPosition(poolM[i * 4], poolM[i * 4 + 1], poolM[i * 4 + 2]);
       pools.setMatrixAt(i, m); pools.setColorAt(i, col.setRGB(poolC[i * 3], poolC[i * 3 + 1], poolC[i * 3 + 2]));
     }
-    pools.instanceMatrix.needsUpdate = true; pools.instanceColor.needsUpdate = true;
-    scene.add(pools);
-    console.log(`[daynight] ${n} lamp glows, ${np} light pools`);
-    return { halo, haloMat, pools, poolMat, pos: new Float32Array(bulbs), n };
+    mark(pools.instanceMatrix, fixedPools, np);
+    if (pools.instanceColor) mark(pools.instanceColor, fixedPools, np);
+    return batch;
   }
 
   // ------------------------------------------------------------------------------------------ the light field round the camera
@@ -952,8 +1007,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     NK.value.x = lampOn;
     if (car) NK.value.z = groundY(car.x, car.z); // street level near the player: the wash fades with height above it
     if (lampOn > 0.003) {
-      if (lampsStale && lamps && realNow - lampsAt > 1.5) dropLamps();
-      if (!lamps) { lamps = buildLamps(); lampsAt = realNow; lampsStale = false; }
+      if (!lamps || (lampsStale && realNow - lampsAt > 1.5)) { lamps = buildLamps(); lampsAt = realNow; lampsStale = false; }
       if (lamps && !lamps.none) {
         lamps.halo.visible = lamps.pools.visible = true;
         renderer.getDrawingBufferSize(_sz);
