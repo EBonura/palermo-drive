@@ -2,7 +2,8 @@
 // vehicles driven locally or online. Emit the traffic shader's native
 // attributes so all of a model's paint colours still share a draw.
 import * as THREE from 'three';
-import { SURF } from './surface.js';
+import { streetBody } from './street-body.js';
+import { SURF, bakeShade } from './surface.js';
 
 const saloon = [1.78,1.46,4.5,2.66,1.56,.31,.2];
 const legacy = {
@@ -23,9 +24,7 @@ export function streetFinish(name, base, family) {
   const ape = name.startsWith('ape'), bus = /^(bus|busOld|teamBus)$/.test(name);
   const scooter = /^(vespa|bummularu)/.test(name);
   if (!spec && !ape && !bus && !scooter) return base;
-  const [width,height,length,wb,track,radius,tyre] = spec || (bus ? [2.5,3,11.8,6.02,2.16,.5,.30] :
-    ape ? [1.48,1.62,3.2,2,1.4,.25,.14] : [.44,1.1,1.8,1.2,0,.22,.11]);
-  const w = width/2, l = length/2;
+  const height = spec ? spec[1] : bus ? 3 : ape ? 1.62 : 1.1;
   const g = new THREE.BufferGeometry();
   const points=[], colours=[], surf=[], pivots=[], tint=[];
   const c = new THREE.Color();
@@ -70,92 +69,55 @@ export function streetFinish(name, base, family) {
       end(x+.008*scale,y+(i%2)*.018,z+s*.009,.013*scale,.021*scale,bright);
     }
   }
-  // Find the actual light clusters on each family, including the setback of
-  // the lens from a projecting bumper. Pin the lenses to the original panel.
-  const pos = base.attributes.position, classes = base.attributes.surf;
+  function tread(x,z,r,b) {
+    const sign=Math.sign(x);
+    pivot=[r,z,z>0?1:0,x];
+    const ring=(j,k)=>[x+sign*b*k,r+r*Math.cos(j*sign*Math.PI/8),z+r*Math.sin(j*sign*Math.PI/8)];
+    for(let j=0;j<16;j++) {
+      face(ring(j,.5),ring(j+1,.5),ring(j+1,-.5),ring(j,-.5),0x161619,SURF.rubber);
+      if(j<7) face(ring(0,-.5),ring(j*2+3,-.5),ring(j*2+2,-.5),ring(j*2+1,-.5),dark,SURF.rubber);
+    }
+    pivot=fixed;
+  }
+  const pos=base.attributes.position, classes=base.attributes.surf;
+  const keep=[];
   if (spec) {
-    const lenses = new Map(), plates = new Map();
-    const col = base.attributes.color;
-    for(let i=0; classes && i<pos.count; i++) {
-      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-      if (classes.getX(i)!==SURF.plastic || col.getX(i)<.27 || Math.abs(z)<l*.88 || y>.96 || Math.abs(x)>w-.08) continue;
-      const sign=Math.sign(z);
-      if (!plates.has(sign)) plates.set(sign,new THREE.Box3());
-      plates.get(sign).expandByPoint(new THREE.Vector3(x,y,z));
+    // Keep native seats, taxi board and emergency lights. The new shell
+    // replaces the entire old exterior, including the wheels.
+    for(let i=0;i<pos.count;i+=3) {
+      if(classes?.getX(i)===SURF.occ ||
+         (['polizia','carab','taxi'].includes(name) && Math.min(pos.getY(i),pos.getY(i+1),pos.getY(i+2))>=height-.001 &&
+          Math.max(pos.getY(i),pos.getY(i+1),pos.getY(i+2))>height+.001)) keep.push(i,i+1,i+2);
     }
-    for(let i=0; classes && i<pos.count; i++) {
-      const kind=classes.getX(i);
-      if(kind!==SURF.head && kind!==SURF.tail) continue;
-      const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
-      if(Math.abs(z)<l*.73 || y>height*.88) continue;
-      const key=2*Math.sign(z)+Math.sign(x);
-      if(!lenses.has(key)) lenses.set(key,new THREE.Box3());
-      lenses.get(key).expandByPoint(new THREE.Vector3(x,y,z));
-    }
-    for(const [key,box] of lenses) {
-      const a=box.min,b=box.max,x=(a.x+b.x)/2,y=(a.y+b.y)/2;
-      const sign=Math.sign(key), z=(sign>0?b.z:a.z)+sign*.009;
-      const dx=b.x-a.x,dy=b.y-a.y;
-      if(dx<.06||dx>.68||dy<.05||dy>.8) continue;
-      end(x,y,z,dx+.027,dy+.029,dark);
-      end(x,y,z+sign*.004,dx,dy,sign>0?0xe4dac0:0xbd2421,sign>0?SURF.head:SURF.tail);
-      end(x,y+dy*.26,z+sign*.008,dx*.93,dy*.17,sign>0?0xffffed:0xff6f50,sign>0?SURF.head:SURF.tail);
-      end(x+Math.sign(x)*dx*.37,y,z+sign*.01,dx*.19,dy*.86,0xea8b21,SURF.amber);
-      for(let j=-2;j<=1;j++)end(x+j*dx*.14,y,z+sign*.011,.009,dy*.9,sign>0?steel:0x872220);
-    }
-    // Keep the wheels articulated on the player's version of a street car.
-    for(const s of [-1,1]) {
-      for(const z of [-wb/2,wb/2]) wheel(s*track/2,z,radius,tyre);
-      side(s*(w+.009),.26,0,.075,wb-2*radius-.12,dark);
-      side(s*(w+.012),.31,0,.016,wb-2*radius-.12,steel,SURF.chrome);
-    }
-    const compact = name==='smart';
-    for(const s of [-1,1]) {
-      const z=s*(l+.026);
-      end(0,.303,z,width*.84,.089,dark);
-      end(0,.33,z+s*.005,width*.82,.018,steel,SURF.chrome);
-      const old = plates.get(s);
-      if (old && old.max.x-old.min.x < .68 && old.max.y-old.min.y<.21) {
-        const a=old.min,b=old.max;
-        plate((a.y+b.y)/2, (s>0?b.z:a.z)+s*.012,Math.min(1.16,(b.x-a.x)/.46),(a.x+b.x)/2);
-      } else if (!compact) plate(.447,z+s*.014,1);
-      // Rounded bumper returns, shaded lower edge and a body-coloured lip.
-      const half=w*.94;
-      for (let i=0;i<10;i++) {
-        const at=(j,h,off)=> {
-          const u=s*(j/5-1);
-          return [u*half,h,z+s*(off-.063*u**4)];
-        };
-        face(at(i,.218,-.013),at(i+1,.218,-.013),at(i+1,.27,.019),at(i,.27,.019),0x323337);
-        face(at(i,.27,.019),at(i+1,.27,.019),at(i+1,.342,.016),at(i,.342,.016),0xffffff,SURF.paint);
-        face(at(i,.342,.016),at(i+1,.342,.016),at(i+1,.371,-.054),at(i,.371,-.054),0xffffff,SURF.paint);
-      }
-    }
-    if(!compact && !name.includes('van')) {
-      end(0,.658,l+.021,width*.415,.159,dark);
-      for(let j=-2;j<=2;j++) end(0,.66+j*.028,l+.024,width*.39,.009,0x555e63,SURF.steel);
-      end(0,.66,l+.031,.105,.098,steel,SURF.chrome);
-      end(0,.66,l+.034,.074,.068,0x263742);
-    }
-    // Rolled arch highlights define the haunches even on dark paint.
-    for (const s of [-1,1]) for(const z of [-wb/2,wb/2]) {
-      const edge = (j,k,off) => {
-        const a = Math.PI*j/10;
-        return [s*(w+off),radius+Math.sin(a)*radius*k,z+s*Math.cos(a)*radius*k];
-      };
-      for(let j=0;j<10;j++) {
-        face(edge(j,1.06,.013),edge(j+1,1.06,.013),edge(j+1,1.14,.014),edge(j,1.14,.014),dark);
-        face(edge(j,1.14,.014),edge(j+1,1.14,.014),edge(j+1,1.23,-.018),edge(j,1.23,-.018),0xffffff,SURF.paint);
-      }
-    }
-    if(name.includes('van')) {
-      for(const s of [-1,1]) {
-        for(let i=0;i<3;i++)side(s*(w+.006),1.07+i*.24,-.63,.038,1.82,0xffffff,SURF.paint);
-        end(s*.15,1.05,-l-.02,.042,1.12,steel,SURF.chrome);
-        for(const y of [.61,1.43]) end(s*.15,y,-l-.032,.12,.044,dark);
-      }
-    }
+    streetBody(name,spec,base.userData.seats?SURF.pane:SURF.glass,face,plate,wheel,tread);
   } else if (ape) {
+    // Pressed steel nose and rounded front guard of the single-wheel cab.
+    const prow=(i,t)=>{
+      const u=i/6, k=Math.abs(u);
+      return [u*.505,.534+.029*(1-k)+t*(.347+.041*k),1.275-.346*k**1.72+.024*Math.sin(t*Math.PI)];
+    };
+    for(let i=-6;i<6;i++) for(let j=0;j<4;j++)
+      face(prow(i,j/4),prow(i+1,j/4),prow(i+1,(j+1)/4),prow(i,(j+1)/4),0xffffff,SURF.paint);
+    for(let j=0;j<12;j++) {
+      const lamp=(i,k,z)=>[.134*k*Math.cos(i*Math.PI/6),.699+.105*k*Math.sin(i*Math.PI/6),z];
+      face(lamp(j,1,1.297),lamp(j+1,1,1.297),lamp(j+1,.82,1.317),lamp(j,.82,1.317),steel,SURF.chrome);
+      face(lamp(j,.82,1.317),lamp(j+1,.82,1.317),lamp(j+1,.01,1.33),lamp(j,.01,1.33),0xfff1c9,SURF.head);
+      const fender=(i,x)=>[x,.23+.283*Math.sin(i*Math.PI/12),1.05+.287*Math.cos(i*Math.PI/12)];
+      face(fender(j,-.094),fender(j,.094),fender(j+1,.094),fender(j+1,-.094),0xffffff,SURF.paint);
+    }
+    for(const s of [-1,1]) {
+      const stile=(u,t)=>[s*(.504-.06*t)*u,.95+.62*t,.934-.4*t];
+      const a=s>0?.898:1,b=s>0?1:.898;
+      face(stile(a,0),stile(b,0),stile(b,1),stile(a,1),dark,SURF.rubber);
+      const rail=(z,y)=>[s*(.6-(z+.12)*.096+.007),y,z];
+      const near=s>0?.77:.018,far=s>0?.018:.77;
+      for(const y of [.43,.487,.902])face(rail(near,y),rail(far,y),rail(far,y+.023),rail(near,y+.023),steel,SURF.steel);
+      for(let j=0;j<10;j++) {
+        const hub=(i,k,x)=>[s*x,.23+.226*k*Math.cos(i*s*Math.PI/5),1.05+.226*k*Math.sin(i*s*Math.PI/5)];
+        face(hub(j,1,.067),hub(j+1,1,.067),hub(j+1,.6,.075),hub(j,.6,.075),dark,SURF.sidewall);
+        face(hub(j,.6,.075),hub(j+1,.6,.075),hub(j+1,.01,.084),hub(j,.01,.084),steel,SURF.chrome);
+      }
+    }
     for(const s of [-1,1]) {
       wheel(s*.7,-.95,.25,.14);
       if (name==='apePick'||name==='apeCrate'||name==='ape') {
@@ -166,11 +128,30 @@ export function streetFinish(name, base, family) {
         end(s*.54,.443,-1.62,.2,.092,0xbf211d,SURF.tail);
         end(s*.605,.443,-1.623,.064,.092,0xed8821,SURF.amber);
       }
-      end(s*.183,.824,1.254,.069,.043,0xff8f14,SURF.amber);
+      end(s*.183,.824,1.263,.069,.043,0xff8f14,SURF.amber);
     }
     if(name==='apePick'||name==='apeCrate'||name==='ape') plate(.435,-1.622,.74);
-    for(let j=0;j<3;j++)end(0,.79+.027*j,1.26,.205,.012,dark);
+    for(let j=0;j<3;j++)end(0,.79+.027*j,1.302,.205,.012,dark);
   } else if(bus) {
+    // A bowed windscreen with black frit, wipers and a recessed lower skirt.
+    if(name!=='teamBus') {
+      for(let j=-8;j<8;j++) {
+        const wrap=(i,y,o)=>[i*.138,y,5.909+(.118+o)*(1-(i/8)**4)];
+        for(const [a,b,c,k] of [[.31,.4,dark,SURF.rubber],[.4,.69,0x21377b,SURF.steel],[1.13,1.25,dark,SURF.plastic],
+          [1.25,1.84,0x263946,SURF.pane],[1.84,2.43,0x3b5363,SURF.pane],[2.43,2.475,dark,SURF.plastic]]) {
+          face(wrap(j,a,0),wrap(j+1,a,0),wrap(j+1,b,0),wrap(j,b,0),c,k);
+        }
+      }
+      for(const s of [-1,1]) {
+        end(s*.497,1.33,6.039,.86,.023,dark);
+        end(s*.84,.545,6.003,.284,.077,0xffebc0,SURF.head);
+        for(const z of [3.2,-2.82])for(let j=0;j<12;j++) {
+          const lip=(i,k)=>[s*1.263,.5+k*Math.sin(i*Math.PI/12),z+s*k*Math.cos(i*Math.PI/12)];
+          face(lip(j,.56),lip(j+1,.56),lip(j+1,.608),lip(j,.608),dark);
+        }
+      }
+      plate(.53,6.036,1);
+    }
     for(const s of [-1,1]) {
       for(const z of [3.2,name==='teamBus'?-2.7:-2.82])wheel(s*1.08,z,name==='teamBus' ? .52:.5,name==='teamBus' ? .32:.3);
       for(let j=0;j<8;j++)side(s*1.257,1.78,-4.33+j*1.19,1.26,.041,0x25282a);
@@ -185,28 +166,20 @@ export function streetFinish(name, base, family) {
       side(s*.215,.45,.14,.036,.60,steel,SURF.chrome);
     }
   }
-  const n=pos.count, total=n+points.length/3;
+  const n=spec?keep.length:pos.count, total=n+points.length/3;
   const extra={position:points,color:colours,surf,wheelPivot:pivots,tint};
   for(const [key,a] of Object.entries(base.attributes)) {
     const arr = new a.array.constructor(total*a.itemSize);
-    arr.set(a.array);
-    if(extra[key])arr.set(extra[key],a.array.length);
+    if(spec) {
+      for(let i=0;i<n;i++) for(let j=0;j<a.itemSize;j++) arr[i*a.itemSize+j]=a.array[keep[i]*a.itemSize+j];
+    } else arr.set(a.array);
+    if(extra[key])arr.set(extra[key],n*a.itemSize);
     g.setAttribute(key,new THREE.BufferAttribute(arr,a.itemSize,a.normalized));
   }
   const p=g.attributes.position;
-  if(spec) {
-    // Draw in the square corners and roll the shoulders towards the roof.
-    // The same continuous map seats the glass, trim and light lenses.
-    for(let i=0;i<total;i++) {
-      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-      const shoulder=THREE.MathUtils.smoothstep(y,height*.63,height);
-      const edge=THREE.MathUtils.smoothstep(Math.abs(z),l-.49,l);
-      p.setXYZ(i,x*(1-.047*edge-.043*shoulder),y,z*(1-.016*shoulder));
-    }
-  }
   // A baked sky band above the dark sill and a cooler reflection at the
   // beltline. Windows keep the cabin shader's special depth behaviour.
-  if(classes) {
+  if(classes && !spec) {
     const colors=g.attributes.color;
     for(let i=0;i<n;i++) {
       const k=classes.getX(i);
@@ -216,6 +189,19 @@ export function streetFinish(name, base, family) {
     }
   }
   g.computeVertexNormals();
+  if(spec && classes) {
+    const {surf,color,normal}=g.attributes;
+    const {dark,wear}=bakeShade(p.array,normal.array,{ao:.52,grad:.16,dust:.14,cell:.095},{
+      paint:i=>surf.getX(i)===SURF.paint,
+      clean:i=>surf.getX(i)>=SURF.head && surf.getX(i)<=SURF.amber,
+      bright:i=>surf.getX(i)===SURF.chrome,
+    });
+    for(let i=n;i<total;i++){
+      const light=1-dark[i];
+      color.setXYZ(i,color.getX(i)*light,color.getY(i)*light,color.getZ(i)*light);
+      surf.setY(i,wear[i]);
+    }
+  }
   g.userData={...base.userData,streetFinish:true};
   cache.set(base,g);
   return g;

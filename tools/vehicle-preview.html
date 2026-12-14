@@ -64,6 +64,9 @@ if (m === 'mix') {
   const { buildVehicleModel } = await import('../src/player/vehicle-models.js');
   const M = { ...buildModels(), ...buildPoliceModels() }, PK = buildParkedModels(), mat = makeMaterial(); root = new THREE.Group();
   for (const id of Object.keys(VEHICLE_FAMILIES)) M[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false });
+  const { streetFinish } = await import('../src/vehicles/street-finish.js');
+  for (const id of Object.keys(M)) M[id] = streetFinish(id,M[id],VEHICLE_FAMILIES[id]);
+  for (const id of Object.keys(PK)) PK[id] = streetFinish(id,PK[id]);
   const row = [['city-micro', 'c9342a'], ['modern-hatch', '35638f'], ['compact-suv', '5b6c5d'], ['station-wagon', '7c858e'], ['urban-coupe', 'b8252a'], ['delivery-minivan', 'f2f3f0'],
     ['panda', 'e8e6de'], ['punto', '2a4f8a'], ['smart', 'e9e2c8'], ['taxi', 'f2f2f0'], ['van', 'e8e6de'], ['polizia', 'f4f4f2'],
     ['vespa', '8fd0b0'], ['monopattino', '37c8a0'], ['apePick', '6aa7d8'], ['apeFrutta', 'f0c92a'], ['carrozzaTour', '26262a'], ['carretto', 'a8582a'],
