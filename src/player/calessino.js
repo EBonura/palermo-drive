@@ -72,7 +72,7 @@ function drawDetails(g) {
   for(const [t,c] of [[0,'#606c76'],[.4,'#c7d9df'],[.5,'#fff'],[.54,'#474644'],[.74,'#897f6d'],[1,'#dfdad2']]) sky.addColorStop(t,c);
   g.fillStyle=sky; g.fillRect(...silver);
 }
-let details;
+let details, dialMaterial;
 function upholstery() {
   if (!details) details=new THREE.MeshStandardMaterial({map:freeCanvas(canvasTex(512,512,drawDetails),drawDetails),roughness:.66});
   return details;
@@ -128,7 +128,8 @@ function shell(T,M) {
     T.tube(MAT.chrome,[s*.557,.82,.13],[s*.557,.48,.26],.014);
     T.tube(M.body,[s*.537,.42,.81],[s*.552,1.018,.8],.035);
     T.tube(M.body,[s*.552,1.018,.8],[s*.526,1.058,1.18],.034);
-    T.add(M.body,box(.045,.52,.338),s*.531,.748,.964);
+    T.add(M.body,box(.031,.147,.219),s*.507,.507,.897);
+    T.tube(MAT.dark,[s*.551,.535,.789],[s*.552,1.021,.79],.038);
     T.tube(MAT.chrome,[s*.532,.48,.794],[s*.544,1.033,.794],.011);
   }
   // Continuous wraparound impact rubber with polished upper moulding.
@@ -169,7 +170,7 @@ function screen(T,M) {
     T.add(MAT.chrome,cylZ(.092,.088,.04,16),s*.71,1.395,1.12,0,-s*.31);
     T.add(MAT.dark,cylZ(.083,.083,.013,16),s*.717,1.395,1.098,0,-s*.31);
     T.add(upholstery(),tile(disc(.08,16),silver),s*.72,1.395,1.089,0,PI-s*.31);
-    T.add(MAT.dark,cylZ(.045,.032,.023,12),s*.705,1.393,1.14,0,-s*.31);
+    T.add(MAT.chrome,cylZ(.033,.047,.023,12),s*.705,1.393,1.14,0,-s*.31);
   }
   T.add(MAT.dark,cylZ(.027,.027,.058,10),0,1.047,1.36);
   T.limb(MAT.dark,[0,1.052,1.382],[.193,1.238,1.256],.015);
@@ -194,7 +195,9 @@ function dash(K,T,M) {
   }
   T.add(upholstery(),tile(soft(.29,.224,.223,.068),rubber),0,1.105,.98);
   T.add(MAT.chrome,cylZ(.104,.104,.026,28),0,1.132,.863,.34);
-  T.add(upholstery(),tile(disc(.097,32),dial),0,1.138,.847,.34,PI);
+  // Warm backlighting on the dial alone. Reuse the sheet across liveries.
+  dialMaterial ??= new THREE.MeshBasicMaterial({map:upholstery().map,color:0xfdebc6});
+  T.add(dialMaterial,tile(disc(.097,32),dial),0,1.138,.847,.34,PI);
   const centre=[0,1.14,.841];
   K.spec.dial=centre;
   K.group('needle',centre);
@@ -202,8 +205,9 @@ function dash(K,T,M) {
   needle.add(MAT.tail,box(.005,.087,.003),0,.031,0);
   needle.add(MAT.dark,cylZ(.012,.012,.007,10));
   T.add(MAT.dark,cylZ(.091,.081,.107,12),0,.49,.805,1.86);
-  T.add(MAT.dark,box(.215,.105,.124),0,.492,.807);
-  T.tube(M.body,[0,.48,.805],[0,1.12,.62],.053,10);
+  T.add(MAT.dark,box(.215,.105,.16),0,.507,.792);
+  T.add(MAT.dark,box(.115,.17,.17),0,.568,.84);
+  T.tube(M.body,[0,.445,.814],[0,1.12,.62],.053,10);
   for(let i=0;i<5;i++) T.add(MAT.dark,tor(.058,.008,4,12),0,.748+.026*i,.729-.008*i,1.87);
   B.add(MAT.chrome,cylX(.017,.017,.73,10));
   B.add(M.body,soft(.152,.088,.11,.037),0,0,0);

@@ -777,6 +777,11 @@ export function createVehicle(env) {
       const fovK = Math.tan(camera.fov * Math.PI / 360) / Math.tan(COCKPIT_FOV * Math.PI / 360);
       cockpit.scale.set(horizontalScale * fovK, fovK, 1);
       layoutCockpitDisplays(tablet, phone, busLength ? 'bus' : 'car', showDisplays);
+      if (nativeDash && showDisplays) {
+        // Keep the centre dial visible, including on narrow screens.
+        tablet.root.position.set(-.56,-.365,-1.4);
+        phone.root.position.set(.52,-.36,-1.45);
+      }
       if (mirrors) { mirrors.root.visible = showMirrors; if (showMirrors) mirrors.setBusLength(busLength); }
       const street = previewing ? null : streetData;
       const anchor = street ? streetCockpitEyes.get(street.model) : rig.A.cockpitEye;
