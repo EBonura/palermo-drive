@@ -45,3 +45,40 @@ receive(1, 10, 3, 2, 5, 7);
 assert.equal(s.coop, null);
 assert.equal(messages.at(-1)[2], 6);
 console.log('Passed delayed foot update, mid-fight slots, guest stats, stale session, damage, exit and PvP exclusion');
+
+// Late join, then attacks alternating between the host and helper.
+s.pvp = null;
+duel.foes[1].style = 'testa';
+duel.foes[3].style = 'vuci';
+let guest;
+const sent = [];
+const host = {h:12, name:'Anna', send:b=>sent.push(b)};
+const client = createCoop({
+  state:()=>guest, root:{append(){}}, car:{onFoot:true}, available:()=>true,
+  watch:{ near:()=>({inside:true,h:12}), dismiss(){} }, refresh(){}, playMove(){},
+  begin(type, opts) {
+    guest = {coop:opts.coop, foes:opts.types.map(()=>({})), duel:createDuel(type,{
+      danger:opts.coop.danger, types:opts.types, foes:opts.types.length
+    })};
+    return true;
+  }
+});
+client.ask(host);
+const toHost = () => co.receive(peer,Uint8Array.from(sent.shift()),p,true);
+const toGuest = () => client.receive(host,Uint8Array.from(messages.shift()),p,true);
+messages.length = 0;
+toHost(); toGuest(); toGuest(); toHost();
+assert.equal(s.coop.helper.you.danger,5);
+assert.deepEqual(guest.duel.foes.map(f=>f.style),['testa','vuci']);
+co.after({side:'them',move:'buaffa',i:3});
+toGuest(); client.next();
+assert.deepEqual(guest.duel.foes.map(f=>f.style),['testa','manu']);
+s.foes[1].k = 1; s.foes[1].bar = 0;
+duel.foes[1].sciatu = 10;
+s.coop.helper.you.style = guest.duel.you.style = 'testa';
+assert.equal(co.redirect(s.foes[1]),true);
+toGuest(); client.next();
+assert.equal(guest.duel.foes[0].style,'vuci');
+assert.equal(guest.duel.foes[0].style,duel.foes[1].style);
+assert.equal(guest.duel.you.pac,s.coop.helper.you.pac);
+console.log('Passed mid-fight styles, host and guest target updates and guest district.');

@@ -8,9 +8,9 @@
 //             (the owner, 11 Dec 2026: "ditch the ATB completely ... mash a button to charge, release it as a move"): SCIATU_TAPS taps a breath (tap), or by holding it, slower, one
 //             every SCIATU_HOLD seconds (breathe: for who cannot mash). The foes never wait. The player has no time bar to wait for, only a short pause after a move (PLAYER.atb,
 //             shorter with Velocitudini). Breath left over when a move goes makes it hit harder (over): 1 for a strong hit, 2 for a charged one
-//   styles    manu beats vuci, vuci beats testa, testa beats manu; cori is neutral. In PvP the last attack determines the current style.
+//   styles    manu beats vuci, vuci beats testa, testa beats manu; cori is neutral. In every fight the last attack determines the current style.
 //             a hit on the style it beats does 1.5x and is a Bis: the attacker's bar comes back half full (BIS_REFILL) instead of empty; on the style that beats it 0.5x
-// Nothing is random: base damage is fixed, and the opponent follows its type's cycle, whose next step intent() shows all the time.
+// Nothing is random: base damage is fixed, and intent() uses only the opponent's cycle and resolved attacks.
 // All the Sicilian names are DRAFTS for the owner to check (Cademia Siciliana spelling).
 
 export const BEATS = { manu: 'vuci', vuci: 'testa', testa: 'manu' };
@@ -70,7 +70,7 @@ export const TYPES = {
   },
 };
 export const FOE_TYPES = ['picciottu', 'vucciaru', 'spertu'];
-// another player online (src/online/sciarra-net.js): their own Pacienza comes over the wire, they move when their HIT comes (actRemote), never by a cycle. Cori like every player, so no style circle in PvP
+// another player online (src/online/sciarra-net.js): their own Pacienza comes over the wire, they move when their HIT comes (actRemote), never by a cycle. both start neutral
 TYPES.rivale = {
   it: 'Rivali', en: 'Rival', the: ['U rivali', 'The rival'], variants: ['ragazzo', 'tuta', 'teen', 'skinny'], style: 'cori', pac: 40, atb: 2.6, cycle: ['buaffa'],
   hello: ['Facemu i cunti!', 'Let’s settle this!'], won: ['E chistu fussi?', 'Is that it?'], lost: ['Sta vuata vincisti tu.', 'You win this time.'],
@@ -88,24 +88,24 @@ export const DISTRICTS = [
   { level: 1, recommended: 1, hp: 1,    force: 0.74, clock: 3.2 },
   { level: 2, recommended: 2, hp: 1.2,  force: 1.05, clock: 2.35 },
   { level: 3, recommended: 4, hp: 1.42, force: 1.35, clock: 2.0 },
-  { level: 4, recommended: 6, hp: 1.54, force: 1.5,  clock: 1.9 },
-  { level: 5, recommended: 9, hp: 1.8,  force: 2.2,  clock: 1.4 },
+  { level: 4, recommended: 6, hp: 1.54, force: 1.44, clock: 1.98 },
+  { level: 5, recommended: 9, hp: 1.8,  force: 2.1,  clock: 1.48 },
 ];
 function newFoe(d, type, joined) {
   const t = TYPES[type]; if (!t) throw new Error('no such opponent: ' + type);
   const k = d.foes.length, slow = 1 + 0.5 * k;   // each more foe is slower, so a crowd is not a wall of hits (0.2 made 3 foes a wall: the balance sims)
   const district = type === 'rivale' ? null : d.district;
   const pac = Math.round(t.pac * (district?.hp ?? 1));
-  return { side: 'them', k, type, style: t.style, pac, max: pac, perks: { dmgK: district?.force ?? 1 }, step: k, weak: 0, sciatu: 0, atb: t.atb * slow * (district?.clock ?? 1), down: false, joined: !!joined };
+  return { side: 'them', k, type, danger: district?.level || 0, style: t.style, pac, max: pac, perks: { dmgK: district?.force ?? 1 }, step: k, weak: 0, sciatu: 0, atb: t.atb * slow * (district?.clock ?? 1), down: false, joined: !!joined };
 }
 export function createDuel(type, { blessed = false, foes = 1, moves = null, ride = false, types = null, perks = null, rival = null, danger = 1 } = {}) {
   const pk = perks || {}, pac = PLAYER.pac + (blessed ? BLESS_PAC : 0) + (pk.pac || 0);   // perks: the skill tree's (src/sciarra/skills.js perks())
+  const district = rival ? null : DISTRICTS[danger - 1] || DISTRICTS[0];
   const d = {
-    blessed,
-    district: rival ? null : DISTRICTS[danger - 1] || DISTRICTS[0],
+    blessed, district,
     type,
     ride,   // the player's vehicle is parked by the ring (moves with need: 'ride')
-    you: { side: 'you', style: PLAYER.style, pac, max: pac, sciatu: blessed ? SCIATU_MAX : Math.min(SCIATU_MAX, SCIATU_START + (pk.ciatu0 || 0)), perks: pk, moves: (moves && moves.length === 4 && moves.every(m => POOL.includes(m)) ? moves : PLAYER.moves).slice(), weak: 0, atb: PLAYER.atb * (pk.atbK || 1) },
+    you: { side: 'you', danger: district?.level || 0, style: PLAYER.style, pac, max: pac, sciatu: blessed ? SCIATU_MAX : Math.min(SCIATU_MAX, SCIATU_START + (pk.ciatu0 || 0)), perks: pk, moves: (moves && moves.length === 4 && moves.every(m => POOL.includes(m)) ? moves : PLAYER.moves).slice(), weak: 0, atb: PLAYER.atb * (pk.atbK || 1) },
     foes: [],
     over: null, actions: 0,
   };
@@ -136,7 +136,7 @@ export function damage(moveId, atk, def) {
   const mv = MOVES[moveId], pvp = !!def.remote;
   const base = pvp ? DUEL_HIT[moveId] ?? mv.dmg * HIT : mv.dmg * HIT;
   // Repeating an attack gives away the opening.
-  const repeat = pvp && atk.lastAttack === moveId;
+  const repeat = (pvp || atk.danger >= 3) && atk.lastAttack === moveId;
   const style = mult(mv.style, def.style);
   const matchup = pvp ? 1 + (style - 1) * 2 * (COUNTER - 1) : style;
   const m = repeat ? 0.7 * Math.min(1, matchup) : matchup;
@@ -144,8 +144,42 @@ export function damage(moveId, atk, def) {
   const per = Math.max(1, Math.round(raw * m)), hits = mv.hits || 1;
   return { per, hits, total: Math.max(1, per * hits - atk.weak), m, repeat, neutral: Math.round(raw) * hits };
 }
+// At low danger, learn a pattern. Higher tiers also read *resolved* attacks.
+// Every third turn can upgrade a hand or voice move to a two-breath attack.
+const PAIRS = {
+  picciottu: ['buaffa', 'vuciata'], vucciaru: ['vuciata', 'taliata'], spertu: ['taliata', 'buaffa'],
+};
+const ROTATION = {
+  picciottu: ['buaffa', 'vuciata', 'taliata'],
+  vucciaru: ['vuciata', 'taliata', 'buaffa'],
+  spertu: ['taliata', 'buaffa', 'vuciata'],
+};
+const REPLY = { manu: 'taliata', testa: 'vuciata', vuci: 'buaffa' };
+function npcMove(f, target) {
+  if (f.danger <= 1) {
+    const cycle = TYPES[f.type].cycle;
+    return cycle[f.step % cycle.length];
+  }
+  if (f.danger === 2) return PAIRS[f.type][f.step % 2];
+  const reply = REPLY[target.style];
+  if (reply && (!f.lastAttack || MOVES[reply].style !== f.style) && (f.danger === 5 || (f.danger === 4 && target.repeated))) return reply;
+  const cycle = ROTATION[f.type];
+  return f.lastAttack && MOVES[cycle[f.step % 3]].style === f.style ? cycle[(f.step + 1) % 3] : cycle[f.step % 3];
+}
+function commitAttack(atk, id) {
+  atk.repeated = atk.lastAttack === id;
+  atk.lastAttack = id;
+  atk.style = MOVES[id].style;
+}
 export function intent(d, i) {
-  const f = d.foes[i], cyc = TYPES[f.type].cycle, L = alive(d), move = L.length >= 2 && L[0] === f && f.step % 3 === 2 ? 'boccia' : cyc[f.step % cyc.length], dm = damage(move, f, d.you);
+  const f = d.foes[i];
+  let move = npcMove(f, d.you);
+  if (f.danger >= 3 && f.step % 3 === 2) {
+    const group = alive(d);
+    if (move === 'buaffa') move = group.length > 1 && group[0] === f ? 'boccia' : 'timpuluni';
+    else if (move === 'vuciata') move = 'sfuttuta';
+  }
+  const dm = damage(move, f, d.you);
   return { move, total: dm.total, m: dm.m };
 }
 // (no Applausu: the owner took the crowd meter and its finisher out, 6 Dec 2026)
@@ -195,7 +229,7 @@ export function actRemote(d, i, moveId, hits, push = 0) {
   const foe = d.foes[i]; if (!foe || foe.down) return null;
   // HIT already contains the resolved damage. Learn their stance when
   // the animation starts, without applying the multiplier a second time.
-  if (foe.remote) foe.style = MOVES[moveId].style;
+  commitAttack(foe, moveId);
   const hs = hits.map(n => Math.max(0, n | 0)), total = hs.reduce((a, b) => a + b, 0), y = d.you, pac0 = y.pac;
   y.pac = Math.max(0, y.pac - total); if (push) y.weak = push;
   d.actions++;
@@ -222,8 +256,6 @@ export function act(d, side, moveId, i) {
   if (MOVES[moveId].spread && side === 'you' && alive(d).length >= 2) return spreadAct(d, moveId, i);
   const mv = MOVES[moveId], dm = damage(moveId, atk, def), hits = Array(dm.hits).fill(dm.per);
   if (def.remote) {
-    atk.style = mv.style;
-    atk.lastAttack = moveId;
     // Apply a debuff across all blows, keeping the transmitted sum exact.
     let left = dm.per * dm.hits - dm.total;
     for (let j = 0; j < hits.length && left > 0; j++) {
@@ -245,6 +277,7 @@ export function act(d, side, moveId, i) {
     const n = damage(moveId, atk, f).total; f.pac = Math.max(0, f.pac - n); if (mv.push) f.weak = mv.push;
     const s = { i: f.k, n, down: false }; if (f.pac <= 0) { f.down = true; s.down = true; } ev.splash.push(s);
   }
+  commitAttack(atk, moveId);
   settle(d, ev, def);
   return ev;
 }
@@ -260,8 +293,9 @@ function spreadAct(d, moveId, i) {
     const dm = damage(moveId, atk, f), h = Math.max(0, j ? dm.per : dm.per - atk.weak);
     f.pac = Math.max(0, f.pac - h); hits.push(h); targets.push(f.k); ms.push(dm.m);
   }
+  commitAttack(atk, moveId);
   atk.weak = 0; d.actions++;
-  const total = hits.reduce((a, b) => a + b, 0), ev = { side: 'you', i, move: moveId, hits, targets, ms, total, m: ms[0], bis: ms.some(m => m > 1), drained: 0, down: false, over: null, splash: [], pac0: d.foes[i].pac };
+  const total = hits.reduce((a, b) => a + b, 0), ev = { side: 'you', i, move: moveId, hits, targets, ms, total, m: ms[0], repeat: atk.danger >= 3 && atk.repeated, bis: ms.some(m => m > 1), drained: 0, down: false, over: null, splash: [], pac0: d.foes[i].pac };
   for (const k of new Set(targets)) { const f = d.foes[k]; if (f.pac <= 0) { f.down = true; if (k === i) ev.down = true; } }
   if (!alive(d).length) { d.over = 'you'; ev.over = 'you'; }
   return ev;

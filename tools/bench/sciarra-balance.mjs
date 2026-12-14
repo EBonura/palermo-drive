@@ -25,11 +25,11 @@ function think(b, policy) {
   }
   const moves = d.you.moves;
   if (!b.goal) {
-    b.goal = policy === 'repeat' ? 'buaffa' : pick(moves);
+    b.goal = policy === 'repeat' ? 'buaffa' : moves.includes(policy) ? policy : pick(moves);
     b.ready = 0.4 + roll();
   }
   if (policy === 'read') {
-    const f = d.foes[0];
+    const f = R.alive(d)[0];
     const counter = moves.find(m => R.damage(m, d.you, f).m > 1);
     b.goal = counter || (d.you.lastAttack === 'buaffa' ? 'sfuttuta' : 'buaffa');
   }
@@ -42,7 +42,7 @@ function attack(b, i) {
   b.goal = null;
   return ev;
 }
-function street(tier, lv, moves) {
+function street(tier, lv, moves, policy = 'random') {
   const k = tier - 1, types = Array.from({length:STREET.gang[k]}, (_, i) => i ? pick(R.FOE_TYPES) : 'picciottu');
   const d = R.createDuel(types[0], { danger:tier, types, foes:types.length, moves, perks:stats(lv) });
   const player = bot(d), bars = types.map(() => 0.05 + roll() * 0.25);
@@ -50,7 +50,7 @@ function street(tier, lv, moves) {
   const pending = [];
   while (!d.over && time < 240) {
     time += dt;
-    const ready = think(player);
+    const ready = think(player, policy);
     for (const f of d.foes) {
       if (f.down) continue;
       if ((bars[f.k] += dt / f.atb) >= 1) { bars[f.k] -= 1; R.fill(d, f.k); }
@@ -66,7 +66,9 @@ function street(tier, lv, moves) {
     if (ready && (!lastMine || !pending.length)) {
       attack(player, R.alive(d)[0].k); busy = 1.5; lastMine = true;
     } else if (pending.length) {
-      R.guard(d, R.act(d,'them',null,pending.shift()), 'strong'); busy = 2; lastMine = false;
+      const i = pending.shift(), ev = R.act(d,'them',null,i);
+      if (ev.bis) bars[i] = Math.max(bars[i], R.BIS_REFILL);
+      R.guard(d, ev, 'strong'); busy = 2; lastMine = false;
     }
   }
   return [d.over === 'you', time, !d.over];
@@ -103,4 +105,8 @@ for (const deck of [starter,mixed]) {
 }
 for (const [a,b,x,y,m] of [[1,1,'random','random',starter],[5,5,'read','repeat',starter],[5,5,'read','random',starter],[7,7,'random','random',mixed],[5,5,'read','repeat',mixed],[5,5,'read','random',mixed],[5,7,'read','random',mixed],[10,1,'random','random',starter]]) {
   console.log(m === starter ? 'starter' : 'mixed',a,b,x,y,run(()=>duel(a,b,x,y,m)));
+}
+
+for (const {level, recommended} of R.DISTRICTS) {
+  for (const policy of ['read', ...starter]) console.log('street',level,recommended,policy,run(()=>street(level,recommended,starter,policy)));
 }

@@ -1,6 +1,6 @@
 // node tools/bench/sciarra-rules.mjs
 import assert from 'node:assert/strict';
-import { createDuel, addFoe, act, actRemote, guard, damage, maxBlow, FOE_TYPES, POOL, MOVES, STYLE_NAME, DISTRICTS } from '../../src/sciarra/sfida-rules.js';
+import { intent, createDuel, addFoe, act, actRemote, guard, damage, maxBlow, FOE_TYPES, POOL, MOVES, STYLE_NAME, DISTRICTS } from '../../src/sciarra/sfida-rules.js';
 import { perks, STATS, winPay } from '../../src/sciarra/skills.js';
 
 import { KIT, loadout, owns, bought } from '../../src/sciarra/mossi.js';
@@ -77,3 +77,46 @@ for (const move of POOL.filter(m => MOVES[m].dmg)) {
   }
 }
 console.log('Passed districts, reinforcements, co-op packing, rewards, real stats, counters, repeats and multi-hit totals.');
+
+// A preview must never change either fighter or tip off the NPC.
+for (const {level: danger} of DISTRICTS) {
+  const d = createDuel('picciottu', { danger });
+  d.you.sciatu = 10;
+  const before = JSON.stringify(d);
+  damage('taliata', d.you, d.foes[0]);
+  assert.equal(JSON.stringify(d), before);
+  assert.equal(intent(d,0).move, 'buaffa');
+  act(d,'you','buaffa',0);
+  assert.equal(d.you.style, 'manu');
+  assert.equal(intent(d,0).move, danger === 5 ? 'taliata' : 'buaffa');
+  const repeat = act(d,'you','buaffa',0);
+  assert.equal(repeat.repeat, danger >= 3);
+  assert.equal(repeat.m, danger >= 3 ? 0.7 : 1);
+  assert.equal(intent(d,0).move, danger >= 4 ? 'taliata' : 'buaffa');
+  const ev = act(d,'them',null,0);
+  assert.equal(d.foes[0].style, MOVES[ev.move].style);
+  assert.equal(ev.bis, danger >= 4);
+  for (const type of FOE_TYPES) {
+    const ring = createDuel(type, { danger });
+    const styles = [];
+    for (let i=0;i<6;i++) {
+      ring.you.pac = 999;
+      ring.foes[0].sciatu = 10;
+      const hit = act(ring,'them',null,0);
+      styles.push(ring.foes[0].style);
+      assert.equal(styles[i],MOVES[hit.move].style);
+    }
+    if (danger === 2) assert.equal(new Set(styles).size,2);
+    if (danger >= 3) assert.equal(new Set(styles).size,3);
+  }
+}
+const group = createDuel('picciottu',{danger:3,foes:3,moves:['timpesta','taliata','buaffa','rifiatu']});
+group.you.sciatu = 10;
+group.foes.forEach(f => { f.pac = 999; f.style = 'vuci'; });
+assert.ok(act(group,'you','timpesta',0).bis);
+assert.equal(group.you.style, 'manu');
+act(group,'you','rifiatu',0);
+assert.equal(group.you.style, 'manu');
+const spread = act(group,'you','timpesta',0);
+assert.ok(spread.repeat && !spread.bis && spread.ms.every(m=>m===0.7));
+console.log('Passed stance changes, preview isolation, tier reactions, healing and repeated group attacks.');
