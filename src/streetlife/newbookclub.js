@@ -10,12 +10,24 @@ function stationery() {
   canvas.width = 512; canvas.height = 512;
   const g = canvas.getContext('2d');
   g.fillStyle = '#fcf2d7'; g.fillRect(0,0,512,512);
-  g.fillStyle = '#19444b'; g.fillRect(5,5,502,246);
-  g.fillStyle = '#ffe5a3'; g.textAlign = 'center';
-  g.font = 'bold 59px Georgia'; g.fillText('Newbookclub',256,83,460);
-  g.font = 'bold 25px sans-serif'; g.fillText('SCRITTURA DI COMUNITÀ',256,130,458);
-  g.fillStyle = '#ffb396'; g.fillRect(65,154,382,3);
-  g.font = 'italic bold 30px Georgia'; g.fillText('Ti va di scrivere con noi?',256,211,460);
+  // Trace the supplied Newbookclub mark in its original 863-unit square.
+  g.fillStyle = '#111113'; g.fillRect(5,5,502,246);
+  g.save(); g.translate(12,25); g.scale(.237,.237);
+  const gold = '#eecc55';
+  g.fillStyle=gold; g.beginPath(); g.arc(430,435,410,0,2*Math.PI); g.fill();
+  g.strokeStyle='#060608'; g.lineWidth=39;
+  for(const [r,span] of [[388,.48],[300,.47],[212,.45]]) {
+    g.beginPath(); g.arc(440,478,r,-Math.PI/2-span,-Math.PI/2+span); g.stroke();
+  }
+  g.fillStyle='#000';
+  g.fill(new Path2D('M441 341 L592 618 Q503 630 484 803 H398 Q380 630 289 618 Z'));
+  g.fillStyle=gold; g.fillRect(435,535,11,270);
+  g.beginPath(); g.arc(441,597,19,0,2*Math.PI); g.fill();
+  g.restore();
+  g.fillStyle='#fff9e8'; g.textAlign='center';
+  g.font='bold 48px sans-serif'; g.fillText('Newbookclub',353,93,282);
+  g.fillStyle=gold; g.font='bold 34px sans-serif'; g.fillText('community lab®',353,140,275);
+  g.fillStyle='#fff9e8'; g.font='italic 27px Georgia'; g.fillText('Scrivi insieme a noi',353,201,274);
   // One open notebook and a loose ruled sheet, shared by all six readers.
   for (const x of [0,256]) {
     g.fillStyle = x ? '#a44337' : '#2d6b80'; g.fillRect(x,256,256,256);
