@@ -20,9 +20,10 @@
 // front of the model faces the Politeama along the axis that also carries the Settimo and Cottone monuments). The Settimo monument is the 5.8 m square railing in the OSM fences (-461.8, -1010.3).
 // The Cottone monument has no OSM node: it stands on that axis at the centre of Piazza Castelnuovo (Commons geotag of the piazza 38.12456619 N 13.35530334 E).
 import * as THREE from 'three';
+import { streamed } from './parts.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
 import {
-  PI, bx, box, cyl, lathe, sphere, cone, panel, extrude, gridMesh, part, begin, end, defMat, mul, tr, rotY, frame, initShared,
+  PI, bx, box, cyl, lathe, sphere, cone, panel, extrude, gridMesh, part, begin, end, endSteps, pauseModel, defMat, mul, tr, rotY, frame, initShared,
   noiseDots, streaks, RNG, groundRange, groundY, balus, gable,
 } from './lmc-kit.js';
 
@@ -305,7 +306,7 @@ const squareWalls = (C, N, q) => squarePts(C, N, q).map((p, i, a) => [...p, ...a
 // ---------------------------------------------------------------------------------------------------
 const TEMP = [[-581.6, -942.6], [-586.5, -951.9], [-582.4, -954.0], [-578.4, -956.1], [-573.5, -946.9], [-577.5, -944.8]];   // OSM w194689842
 const TC = [(TEMP[0][0] + TEMP[3][0]) / 2, (TEMP[0][1] + TEMP[3][1]) / 2];
-function buildTempietto() {
+function* buildTempietto() {
   setup();
   const gr = ground4(TEMP), gy = gr.lo;   // the ground falls 0.8 m towards the front: the deck stands 1.05 m over the front pavement, the back foundation runs down into the slope
   const W = 8.9, D = 9.1, H0 = 1.05;            // podium (stairs take the remaining 0.8 m each side inside the 10.5 m of the footprint), deck height
@@ -320,11 +321,13 @@ function buildTempietto() {
   // balustrade round the deck: pillars carrying a shield medallion, baluster panels between (the deck is open at the stair heads)
   const bh = 0.62, pill = (x, z) => { bx('pzMar', M, x - 0.15, x + 0.15, H0, H0 + bh + 0.08, z - 0.15, z + 0.15, { c: '#e0dcd0' }); bx('pzMar', M, x - 0.19, x + 0.19, H0 + bh + 0.08, H0 + bh + 0.16, z - 0.19, z + 0.19, { c: '#e6e2d6' }); };
   const zf = z1 - 0.2;
+  yield* pauseModel();
   for (const x of [-x1 + 0.2, -3.2, -2.15, -0.77, 0.77, 2.15, 3.2, x1 - 0.2]) { pill(x, zf); decal('shield', M, 0.24, 0.36, x, H0 + 0.18, zf + 0.158); }
   const run = (xa, xb, z) => { for (let a = Math.min(xa, xb); a < Math.max(xa, xb) - 0.01; ) { const b = Math.min(a + 1.4, Math.max(xa, xb)); balus(mul(M, tr((a + b) / 2, H0, z)), b - a - 0.3, bh, { c: '#d8d4c6' }); a = b; } };
   run(-x1 + 0.2, -3.2, zf); run(-3.2, -2.15, zf); run(-2.15, -0.77, zf); run(-0.77, 0.77, zf); run(0.77, 2.15, zf); run(2.15, 3.2, zf); run(3.2, x1 - 0.2, zf);
   const zb = z0 + 0.2; for (const x of [-x1 + 0.2, 0, x1 - 0.2]) pill(x, zb);
   run(-x1 + 0.2, 0, zb); run(0, x1 - 0.2, zb);
+  yield* pauseModel();
   for (const sg of [-1, 1]) {   // side balustrades, open for the stair head between z = 0.6 and 2.0
     const xs = sg * (x1 - 0.2), side = (za, zc) => balus(mul(M, mul(tr(xs, H0, (za + zc) / 2), rotY(PI / 2))), Math.abs(zc - za) - 0.3, bh, { c: '#d8d4c6' });
     for (const z of [z0 + 2.5, 0.6, 2.0]) pill(xs, z);
@@ -349,33 +352,37 @@ function buildTempietto() {
   for (const z of zs) if (z !== zfc && z !== zbc) cols.push([-2.15, z], [2.15, z]);
   cols.push([-2.15, zfc], [2.15, zfc], [-2.15, zbc], [2.15, zbc]);
   const seen = new Set();
-  for (const [x, z] of cols) { const k = x.toFixed(2) + ',' + z.toFixed(2); if (seen.has(k)) continue; seen.add(k); corinthian(mul(M, tr(0, H0, 0)), x, 0, z); }
+  yield* pauseModel();
+  for (const [x, z] of cols) { yield* pauseModel(); const k = x.toFixed(2) + ',' + z.toFixed(2); if (seen.has(k)) continue; seen.add(k); corinthian(mul(M, tr(0, H0, 0)), x, 0, z); }
   // entablature: architrave, a frieze with its panel, a dentilled cornice; then the flat roof with a dark cresting, and a pediment at each end
   const EY = H0 + 2.48, xe = 2.15 + 0.38, ze0 = zbc - 0.38, ze1 = zfc + 0.38;
   bx('pzMar', M, -xe, xe, EY, EY + 0.22, ze0, ze1, { c: '#e0dcd0' });
   bx('pzMar', M, -xe - 0.04, xe + 0.04, EY + 0.22, EY + 0.46, ze0 - 0.04, ze1 + 0.04, { c: '#d6d2c4' });
   bx('pzMar', M, -xe - 0.2, xe + 0.2, EY + 0.46, EY + 0.62, ze0 - 0.2, ze1 + 0.2, { c: '#e2ded2' });
   bx('pzMar', M, -xe - 0.2, xe + 0.2, EY + 0.62, EY + 0.70, ze0 - 0.2, ze1 + 0.2, { c: '#d4d0c2' });
+  yield* pauseModel();
   for (let i = -5; i <= 5; i++) {   // dentils under the cornice on the front and the back
     for (const z of [ze1 + 0.1, ze0 - 0.1]) box('pzMar', 0.1, 0.1, 0.1, { M, p: [i * 0.45, EY + 0.37, z], c: '#d8d4c6' });
   }
   box('pzCeil', xe * 2 - 0.1, 0.05, ze1 - ze0 - 0.1, { M, p: [0, H0 + 2.46, (ze0 + ze1) / 2], noao: true, uv: 'world' });   // the coffered ceiling under the beams
   for (const x of [-0.77 - 0.3, 0, 0.77 + 0.3]) bx('pzMar', M, x - 0.07, x + 0.07, H0 + 2.38, H0 + 2.48, ze0 + 0.3, ze1 - 0.3, { c: '#d6d2c4' });
   bx('flat', M, -xe - 0.12, xe + 0.12, EY + 0.70, EY + 0.76, ze0 - 0.12, ze1 + 0.12, { c: '#b9b6ac' });   // (pale from the air: orthophoto)
+  yield* pauseModel();
   for (const sg of [-1, 1]) for (let i = 0; i < 12; i++) {   // dark cresting of palmettes along the roof edge
     const x = sg * (xe + 0.05), z = ze0 + (ze1 - ze0) * (i + 0.5) / 12;
     cone('dark', 0.07, 0.26, 4, { M, p: [x, EY + 0.76, z], c: '#4a4a46', noao: true });
   }
+  yield* pauseModel();
   for (let i = 0; i < 9; i++) { const x = -xe + (2 * xe) * (i + 0.5) / 9; cone('dark', 0.07, 0.26, 4, { M, p: [x, EY + 0.76, ze1 + 0.08], c: '#4a4a46', noao: true }); cone('dark', 0.07, 0.26, 4, { M, p: [x, EY + 0.76, ze0 - 0.08], c: '#4a4a46', noao: true }); }
   // central gable over the four coupled columns: roof running front to back, a tympanum at each end
   const GW = 3.85, GR = 0.62;
   gable('lead', 'pzMar', mul(M, tr(0, 0, (ze0 + ze1) / 2)), GW, ze1 - ze0 + 0.1, EY + 0.76, GR, { ov: 0.1, th: 0.1, c: '#c4c8c2', wc: '#e0dcd0' });
   for (const z of [ze1 + 0.1, ze0 - 0.1]) bx('pzMar', M, -GW / 2 - 0.1, GW / 2 + 0.1, EY + 0.76, EY + 0.86, z - 0.14, z + 0.14, { c: '#d8d4c6' });
   sphere('pzMar', 0.13, { M, p: [0, EY + 0.76 + GR + 0.15, ze1 + 0.05], seg: 6, c: '#d6d2c4', noao: true }); cone('dark', 0.12, 0.3, 4, { M, p: [0, EY + 0.76 + GR + 0.15, ze1 + 0.05], c: '#4a4a46', noao: true });
-  const o = end('Tempietto (Palchetto della Musica)');
+  const o = yield* endSteps('Tempietto (Palchetto della Musica)');
   return o;
 }
-export const TEMPIETTO = { name: 'Tempietto (Palchetto della Musica)', x: TC[0], z: TC[1], radius: 16, skipIds: ['w194689842'], build: buildTempietto };
+export const TEMPIETTO = { name: 'Tempietto (Palchetto della Musica)', x: TC[0], z: TC[1], radius: 16, skipIds: ['w194689842'], ...streamed(buildTempietto) };
 
 // ---------------------------------------------------------------------------------------------------
 // Monumento a Ruggero Settimo: three steps, a plinth in two courses, the inscribed shaft, a frieze of wreaths under a flaring cornice, the marble statue; round it a stone kerb with the 5.8 m

@@ -11,7 +11,7 @@ const bundle = await require('esbuild').build({
     export { slice } from './src/core/slice.js';
     export { CITY_LANDMARKS } from './src/landmarks/landmarks-city.js';
     export { CENTRO_LANDMARKS, prepareLandmarks } from './src/landmarks/landmarks.js';
-    export { buildLater, finishNext } from './src/landmarks/lmc-kit.js';
+    export { buildLater, finishNext, defMat, begin, box, end } from './src/landmarks/lmc-kit.js';
   `, resolveDir: root },
   define: { 'import.meta.url': JSON.stringify('http://localhost/src/core/asset-url.js') },
   nodePaths: [root + 'tools/build/node_modules'], bundle: true, globalName: 'models', write: false,
@@ -80,7 +80,8 @@ try {
     // Force every checkpoint to suspend. Alternate independent jobs so an
     // accidentally shared collector cannot hide behind sequential execution.
     models.slice.ms = -1;
-    const names = ['Villa Zito', 'Villa Pajno', 'Villa Airoldi', 'Villa Whitaker', 'Villino Favaloro', 'Casina di Villa Trabia',
+    const names = ['Chiesa di Santa Maria della Grotta al Cassaro', 'Baia del Corallo shore -17_-20', 'Stazione Centrale', 'Albero Falcone', 'Tempietto (Palchetto della Musica)', 'school Istituto Gonzaga',
+      'Villa Zito', 'Villa Pajno', 'Villa Airoldi', 'Villa Whitaker', 'Villino Favaloro', 'Casina di Villa Trabia',
       "Conca d'Oro", 'La Torre', 'Forum Palermo', 'Politeama Garibaldi', 'Mondello beach front', 'Mondello beach gate', 'Antico Stabilimento Balneare di Mondello', 'Mondello cabins north', 'Villa Garibaldi (giant ficus)', 'Stadio Renzo Barbera', 'Giardino Inglese', 'Sferracavallo harbour boats', 'Via Barcarello east shore -15_-20'];
     const jobs = CITY_LANDMARKS.filter(l => names.includes(l.name) && l.buildSteps)
       .map(l => ({ name: l.name, job: l.buildSteps(ctx) }));
@@ -94,6 +95,30 @@ try {
         jobs.splice(i, 1);
       }
     }
+    // A synchronous viewer can ask for a material while its streaming
+    // paint job is paused. It must finish that canvas exactly once. A
+    // subsequent texture restore starts with a fresh canvas.
+    const key = 'testSuspendedPaint';
+    let starts = 0, finishes = 0;
+    models.defMat(key, 8, 8, [1, 1], function* (g) {
+      starts++;
+      g.fillStyle = '#ff0000'; g.fillRect(0, 0, 4, 8);
+      yield;
+      g.fillStyle = '#0000ff'; g.fillRect(4, 0, 4, 8);
+      finishes++;
+    });
+    const sample = () => {
+      models.begin(); models.box(key, 1, 1, 1);
+      return models.end('testPaint').children[0].material.map;
+    };
+    const tex = buildLater(sample);
+    if (!finishNext() || starts !== 1 || finishes !== 0) throw Error('Painter did not pause');
+    if (sample() !== tex || finishes !== 1) throw Error('Synchronous paint did not resume');
+    while (finishNext()) {}
+    tex.dispose();
+    const pixels = tex.image.getContext('2d').getImageData(0, 0, 8, 1).data;
+    if (starts !== 2 || finishes !== 2 || pixels[0] !== 255 || pixels[30] !== 255) throw Error('Incomplete texture restore');
+
     return { rows, loadingMs };
   });
   console.log("Landmark preparation (ms)", loadingMs);

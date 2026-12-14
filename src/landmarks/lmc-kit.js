@@ -3,6 +3,8 @@
 // Textures are painted on canvases once (lazily, on first use) and shared by every model and every tile rebuild;
 // only geometry is created per build (world.js disposes geometry with the tile).
 import * as THREE from 'three';
+import { noiseDots } from './texture-dots.js';
+export { noiseDots, noiseSteps } from './texture-dots.js';
 import { makePart, mergeParts } from './parts.js';
 import { groundY, rng, freeCanvas, weld, weldSteps } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
@@ -57,8 +59,7 @@ export function buildLater(fn) { LATER = true; try { return fn(); } finally { LA
 export function finishNext() {
   const job = JOBS[0];
   if (!job) return false;
-  if (typeof job === 'function') { JOBS.shift(); job(); }
-  else if (job.next().done) JOBS.shift();
+  if (job.next().done) JOBS.shift();
   return JOBS.length > 0;
 }
 function getMat(key) {
@@ -66,13 +67,33 @@ function getMat(key) {
   const d = DEFS[key]; let map = null;
   if (d.paint) {
     const cv = document.createElement('canvas'); cv.width = d.w; cv.height = d.h;
-    const coat = coatOf(key, d.w), paint = coat ? (g, w, h) => { d.paint(g, w, h); weather(g, w, h, key, coat); } : d.paint;   // (the coat is part of the painter, so a repaint keeps it)
+    const coat = coatOf(key, d.w);
     const t = map = new THREE.CanvasTexture(cv);
-    const draw = () => { paint(cv.getContext('2d'), d.w, d.h); freeCanvas(t, paint); t.needsUpdate = true; };
+    // Each painter owns its canvas. Keep the same iterator if a synchronous
+    // caller needs a partially painted texture, and start fresh on restore.
+    function* paint(g, w, h) {
+      const steps = d.paint(g, w, h);
+      if (steps?.next) yield* steps;
+      if (coat) weather(g, w, h, key, coat);
+    }
+    function repaint(g, w, h) {
+      const steps = paint(g, w, h);
+      while (!steps.next().done) {}
+    }
+    function* firstPaint() {
+      yield* paint(cv.getContext('2d'), d.w, d.h);
+      freeCanvas(t, repaint);
+      t.needsUpdate = true;
+      UNPAINTED.delete(key);
+    }
     if (LATER) {
-      const job = () => { if (UNPAINTED.delete(key)) draw(); };
-      UNPAINTED.set(key, job); JOBS.push(job);
-    } else draw();
+      const job = firstPaint();
+      UNPAINTED.set(key, () => { while (!job.next().done) {} });
+      JOBS.push(job);
+    } else {
+      const job = firstPaint();
+      while (!job.next().done) {}
+    }
     map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   }
   const { noShadow, ...mo } = d.opts;
@@ -301,10 +322,6 @@ export const ringSegs = (pts, skip) => { const o = []; for (let i = 0; i < pts.l
 // painters
 // ====================================================================================================
 export const RNG = (seed) => rng(seed);
-export function noiseDots(g, w, h, n, r, seed, cols) {
-  const r_ = rng(seed);
-  for (let i = 0; i < n; i++) { g.fillStyle = cols[(i % cols.length)]; const s = r * (0.4 + r_()); g.fillRect(r_() * w, r_() * h, s, s); }
-}
 export function streaks(g, w, h, n, seed, alpha, len, col = '30,22,14') {
   const r_ = rng(seed);
   for (let i = 0; i < n; i++) {

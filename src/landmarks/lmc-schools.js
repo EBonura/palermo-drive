@@ -11,7 +11,8 @@
 // flags over the door, the white-and-blue name board with the PON strip. Not verified, drawn as the likeliest reading: each school's railing colour (seeded from its OSM id),
 // the exact door position (the middle of the street front nearest the gate), how many flags each school flies.
 import * as THREE from 'three';
-import { PI, bx, cyl, defMat, panel, frame, groundY, initShared, RNG, begin, end } from './lmc-kit.js';
+import { streamed } from './parts.js';
+import { PI, bx, cyl, defMat, panel, frame, groundY, initShared, RNG, begin, endSteps, pauseModel } from './lmc-kit.js';
 import { SCHOOLS } from './schools-data.js';
 
 const RAIL_COL = ['#8e3a2c', '#7a2f26', '#2f5a3e', '#26473a', '#6f7478', '#5b6166', '#2c5a8a', '#9a4a2a'];
@@ -138,7 +139,7 @@ function paintSign(o) {
   };
 }
 
-function buildSchool(o, idx) {
+function* buildSchool(o, idx) {
   mats();
   const seed = seedOf(o.osm), r = RNG(seed), rail = RAIL_COL[seed % RAIL_COL.length], wallC = WALL_COL[(seed >> 4) % WALL_COL.length];
   const signKey = 'schSign' + idx; defMat(signKey, 512, 128, [1, 1], paintSign(o), { roughness: 0.55 });
@@ -148,6 +149,7 @@ function buildSchool(o, idx) {
   const nearGate = (x, z) => gate && Math.hypot(x - gate[0], z - gate[1]) < GATE_W / 2 + 0.4;
   for (const run of o.rail || []) {
     for (let i = 0; i + 3 < run.length; i += 2) {
+      if ((i & 15) === 0) yield* pauseModel();
       const ax = run[i], az = run[i + 1], cx = run[i + 2], cz = run[i + 3];
       const mx = (ax + cx) / 2, mz = (az + cz) / 2, L = Math.hypot(cx - ax, cz - az); if (L < 0.3 || L > 6) continue;
       if (nearGate(mx, mz)) continue;
@@ -159,6 +161,7 @@ function buildSchool(o, idx) {
       if (i % 4 === 0) bx('flat', M, -L / 2 - 0.2, -L / 2 + 0.2, WH, WH + BH + 0.1, -0.2, 0.2, { c: wallC });   // a pillar every other bay
     }
   }
+  yield* pauseModel();
   // ---- the gate (on a ground site: on its outline; on a building-only site: none, the door is on the street) ----
   if (o.gr && gate && o.road) {
     let nx = o.road[0] - gate[0], nz = o.road[1] - gate[1]; const d = Math.hypot(nx, nz) || 1; nx /= d; nz /= d;
@@ -182,6 +185,7 @@ function buildSchool(o, idx) {
       bx('glass', M, -hw - 2.3, -hw - 0.5, 1.0, 2.2, -1.22, -1.18, { c: '#3d4a52', noao: true });
     }
   }
+  yield* pauseModel();
   // ---- the street front of the main building: the board over the door and the flags ----
   if (o.wall) {
     const [wx, wz, nx, nz, wl] = o.wall, bh = o.bh || 10;
@@ -209,6 +213,7 @@ function buildSchool(o, idx) {
       });
     }
   }
+  yield* pauseModel();
   // ---- the warning triangles on both approaches ----
   if (o.k !== 'uni' && o.road && o.rdir && o.gate) {   // (a hospital: the blue H instead, further out)
     const [rx, rz] = o.road, [dx, dz] = o.rdir, side = Math.sign((o.gate[0] - rx) * -dz + (o.gate[1] - rz) * dx) || 1, off = (o.rw || 6) / 2 + 0.6, far = o.k === 'hosp' ? 45 : 28;
@@ -221,7 +226,7 @@ function buildSchool(o, idx) {
     }
   }
   if (o.ps) emergency(o, r);
-  return end('school:' + ((o.n && o.n[0]) || o.osm));
+  return yield* endSteps('school:' + ((o.n && o.n[0]) || o.osm));
 }
 
 // The pronto soccorso: a concrete canopy out from the front over the ambulance bay, the red sign along its edge, an ambulance parked under it nose out, a bollard each side.
@@ -259,7 +264,7 @@ const T = 500;   // the world tile (src/city/world.js): a landmark is handed the
 const dropper = pts => f => f.filter(e => !pts.some(d => Math.abs(e.p[0] - d[0]) < 0.05 && Math.abs(e.p[1] - d[1]) < 0.05));
 export const SCHOOL_LANDMARKS = SCHOOLS.flatMap((o, i) => {
   const home = Math.floor(o.x / T) + '_' + Math.floor(o.z / T), drop = o.dropF || {};
-  const lm = { name: 'school ' + ((o.n && o.n[0]) || o.osm), x: o.x, z: o.z, radius: 30, school: o, walls: railWalls(o), build: () => buildSchool(o, i) };
+  const lm = { name: 'school ' + ((o.n && o.n[0]) || o.osm), x: o.x, z: o.z, radius: 30, school: o, walls: railWalls(o), ...streamed(() => buildSchool(o, i)) };
   if (drop[home]) lm.clearFences = dropper(drop[home]);   // the OSM fences and walls along the outline that the railing replaces
   // the same in the neighbouring tiles a big plot reaches: an empty landmark there that only takes those fences out
   const extra = Object.keys(drop).filter(k => k !== home).map(k => { const [ti, tj] = k.split('_').map(Number); return { name: lm.name + ' (fences ' + k + ')', x: ti * T + T / 2, z: tj * T + T / 2, radius: 0, clearFences: dropper(drop[k]), build: () => null }; });

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { streamed } from './parts.js';
 import { sliceOver } from '../core/slice.js';
-import { PI, defMat, begin, end, collectPart, sphere, cone, cyl, box, palm, ensureTrunk, frame, gridMesh, groundY, initShared, RNG, noiseDots } from './lmc-kit.js';
+import { PI, defMat, begin, endSteps, pauseModel, collectPart, sphere, cone, cyl, box, palm, ensureTrunk, frame, gridMesh, groundY, initShared, RNG, noiseSteps } from './lmc-kit.js';
 
 const T = 500;   // the streaming tile size (src/city/world.js): one model per tile, built with that tile
 const pairs = (f) => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; };
@@ -16,9 +16,9 @@ const inPoly = (pts, x, z) => { let c = false; for (let i = 0, j = pts.length - 
 const TM = 4.5, SEA = -0.2, S = T / 320, BK = 40, bk = (x, z) => Math.floor(x / BK) * 8192 + Math.floor(z / BK);
 export function defMats() {
   initShared(); ensureTrunk();
-  defMat('bcLime', 256, 256, [5, 5], (g, w, h) => {   // weathered limestone: pale grey with darker pits and cracks, sea-worn (the promenade's face down to the rocks)
+  defMat('bcLime', 256, 256, [5, 5], function* (g, w, h) {   // weathered limestone: pale grey with darker pits and cracks, sea-worn (the promenade's face down to the rocks)
     g.fillStyle = '#dcdcd6'; g.fillRect(0, 0, w, h);
-    noiseDots(g, w, h, 2200, 3.5, 1401, ['rgba(70,66,58,0.28)', 'rgba(245,242,232,0.3)', 'rgba(130,124,110,0.25)', 'rgba(40,38,34,0.2)']);
+    yield* noiseSteps(g, w, h, 2200, 3.5, 1401, ['rgba(70,66,58,0.28)', 'rgba(245,242,232,0.3)', 'rgba(130,124,110,0.25)', 'rgba(40,38,34,0.2)']);
     const r = RNG(1402); g.strokeStyle = 'rgba(50,46,40,0.35)'; g.lineWidth = 1.5;
     for (let i = 0; i < 18; i++) { g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (r() - 0.5) * 50; y += (r() - 0.5) * 50; g.lineTo(x, y); } g.stroke(); }
   }, { side: THREE.DoubleSide });
@@ -26,23 +26,30 @@ export function defMats() {
     g.clearRect(0, 0, w, h); g.fillStyle = '#5d3b2b'; g.fillRect(0, 0, w, 7); g.fillStyle = '#6c4430'; for (let y = 14; y < h - 6; y += 10) g.fillRect(0, y, w, 6);
     g.fillStyle = '#4a2e22'; g.fillRect(0, 0, 7, h); g.fillRect(0, h - 4, w, 4);
   }, { alphaTest: 0.5, side: THREE.DoubleSide, noShadow: true });
-  defMat('bcScoglio', 256, 256, [TM, TM], (g, w, h) => {   // the scogliera: karst calcarenite, honeycombed. Painted light, the vertex colours give the ochre-grey and the wet dark; it tiles (every blob is drawn wrapped)
+  defMat('bcScoglio', 256, 256, [TM, TM], function* (g, w, h) {   // the scogliera: karst calcarenite, honeycombed. Painted light, the vertex colours give the ochre-grey and the wet dark; it tiles (every blob is drawn wrapped)
     const r = RNG(1431), wrap = (x, y, rad, f) => { for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) if (x + ox > -rad && x + ox < w + rad && y + oy > -rad && y + oy < h + rad) f(x + ox, y + oy); };
     g.fillStyle = '#f1ece1'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 40; i++) { const x = r() * w, y = r() * h, rad = 14 + r() * 34, k = r(), c = k < 0.35 ? '186,150,100' : k < 0.6 ? '128,124,116' : k < 0.85 ? '255,252,244' : '110,92,66', a = 0.1 + r() * 0.16;   // big soft stains: ochre, grey lichen, bleached, brown
       wrap(x, y, rad, (px, py) => { const gr = g.createRadialGradient(px, py, 1, px, py, rad); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(px - rad, py - rad, 2 * rad, 2 * rad); }); }
-    for (let i = 0; i < 1100; i++) { const x = r() * w, y = r() * h, rad = 1.5 + r() * 4.5, n = 5 + Math.floor(r() * 3), a0 = r() * 7, k = r(); g.fillStyle = k < 0.5 ? `rgba(84,70,52,${0.05 + r() * 0.1})` : k < 0.8 ? `rgba(255,252,244,${0.08 + r() * 0.12})` : `rgba(150,120,80,${0.06 + r() * 0.1})`;   // rough mottling: small ragged patches, darker, bleached, rusty
+    for (let i = 0; i < 1100; i++) {
+      if (!(i & 63) && sliceOver()) yield;
+      const x = r() * w, y = r() * h, rad = 1.5 + r() * 4.5, n = 5 + Math.floor(r() * 3), a0 = r() * 7, k = r(); g.fillStyle = k < 0.5 ? `rgba(84,70,52,${0.05 + r() * 0.1})` : k < 0.8 ? `rgba(255,252,244,${0.08 + r() * 0.12})` : `rgba(150,120,80,${0.06 + r() * 0.1})`;   // rough mottling: small ragged patches, darker, bleached, rusty
       wrap(x, y, rad * 1.5, (px, py) => { const r3 = RNG(1600 + i); g.beginPath(); for (let m = 0; m < n; m++) { const a = a0 + m * 2 * PI / n; g.lineTo(px + Math.cos(a) * rad * (0.5 + r3()), py + Math.sin(a) * rad * (0.5 + r3())); } g.fill(); }); }
     const pit = (x, y, rad, al) => { const e = 0.5 + r() * 0.5, a = r() * PI; wrap(x, y, rad + 2, (px, py) => { g.fillStyle = `rgba(255,252,240,${al * 0.8})`; g.beginPath(); g.ellipse(px + rad * 0.35, py + rad * 0.4, rad, rad * e, a, 0, 2 * PI); g.fill(); g.fillStyle = `rgba(58,48,36,${al})`; g.beginPath(); g.ellipse(px, py, rad, rad * e, a, 0, 2 * PI); g.fill(); }); };   // a pit (alveolo): a dark hollow, a lit lip on its lower side
-    for (let i = 0; i < 70; i++) { const cx = r() * w, cy = r() * h, sp = 6 + r() * 16, n = 10 + Math.floor(r() * 34), al = 0.24 + r() * 0.26;   // honeycomb: the pits come in swarms
+    for (let i = 0; i < 70; i++) {
+      if (!(i & 3) && sliceOver()) yield;
+      const cx = r() * w, cy = r() * h, sp = 6 + r() * 16, n = 10 + Math.floor(r() * 34), al = 0.24 + r() * 0.26;   // honeycomb: the pits come in swarms
       for (let k = 0; k < n; k++) { const a = r() * 2 * PI, d = Math.sqrt(-2 * Math.log(1 - r() * 0.98)) * sp * 0.6; pit(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 0.6 + r() * r() * 2.4, al + r() * 0.15); } }
-    for (let i = 0; i < 420; i++) pit(r() * w, r() * h, 0.5 + r() * 1.3, 0.2 + r() * 0.3);
+    for (let i = 0; i < 420; i++) {
+      if (!(i & 63) && sliceOver()) yield;
+      pit(r() * w, r() * h, 0.5 + r() * 1.3, 0.2 + r() * 0.3);
+    }
     for (let i = 0; i < 9; i++) { const cx = r() * w, cy = r() * h, rad = 5 + r() * 7, n = 7 + Math.floor(r() * 4), a0 = r() * 7, rr = []; for (let k = 0; k < n; k++) rr.push(rad * (0.55 + r() * 0.6));   // a few solution pans (vaschette): shallow and damp
       wrap(cx, cy, rad * 1.3, (px, py) => { g.beginPath(); for (let k = 0; k < n; k++) { const a = a0 + k * 2 * PI / n; g.lineTo(px + Math.cos(a) * rr[k], py + Math.sin(a) * rr[k]); } g.closePath(); g.fillStyle = 'rgba(70,60,46,0.16)'; g.fill(); }); }
     g.lineCap = 'round';
     for (let i = 0; i < 24; i++) { const x = r() * w, y = r() * h, a = r() * 2 * PI, n = 3 + Math.floor(r() * 7); g.lineWidth = 0.6 + r() * 1.1; g.strokeStyle = `rgba(48,40,30,${0.16 + r() * 0.24})`;   // cracks, wandering
       for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const r2 = RNG(1500 + i); let qx = x, qy = y, qa = a; g.beginPath(); g.moveTo(qx + ox, qy + oy); for (let k = 0; k < n; k++) { qa += (r2() - 0.5) * 1.5; const l = 5 + r2() * 13; qx += Math.cos(qa) * l; qy += Math.sin(qa) * l; g.lineTo(qx + ox, qy + oy); } g.stroke(); } }
-    noiseDots(g, w, h, 3200, 1.5, 1433, ['rgba(66,54,40,0.2)', 'rgba(255,252,242,0.3)', 'rgba(150,126,90,0.18)']);   // grain
+    yield* noiseSteps(g, w, h, 3200, 1.5, 1433, ['rgba(66,54,40,0.2)', 'rgba(255,252,242,0.3)', 'rgba(150,126,90,0.18)']);   // grain
   });
 }
 // ---- noise for the rock: a lattice hash, value noise and three octaves of it. All of it is a function of the place alone, so the shelf joins across tile edges
@@ -200,8 +207,8 @@ export function makeShore(cfg) {
         yield* tinge(rock, cfg.lift || 0);
       }
     }
-    // Other tiles can run between steps. Only open the shared material bins
-    // once the private shore data is complete, then finish without yielding.
+    // Once the bins are open, suspend through pauseModel so another tile
+    // can build without touching this shore’s geometry or palm placements.
     if (sliceOver()) yield;
     begin(0);
     if (rock) collectPart('bcScoglio', rock);
@@ -210,6 +217,7 @@ export function makeShore(cfg) {
       const p = pairs(f); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       const cnt = Math.round((x1 - x0) * (z1 - z0) / 55);
       for (let k = 0; k < cnt; k++) {
+        if ((k & 15) === 0) yield* pauseModel();
         const x = x0 + rn() * (x1 - x0), z = z0 + rn() * (z1 - z0);
         if (Math.floor(x / T) !== ti || Math.floor(z / T) !== tj || !inPoly(p, x, z)) continue;
         const gy = groundY(x, z); if (gy < 0.8 || cfg.scrubSkip(x)) continue;   // west of the hotel the coast strip is the bare shelf and the promenade
@@ -220,6 +228,7 @@ export function makeShore(cfg) {
       }
     }
 
+    yield* pauseModel();
     // 5. the Barcarello promenade on the sea side of Via Plauto: kerb strip, red cycle lane, grey walk, a low white wall, lamp posts and palms in round planters
     { const STRIPS = [[0, 1.0, '#b9b6ae'], [1.0, 3.6, '#a8473d'], [3.6, 7.0, '#c4c0b6'], [7.0, 7.4, '#efede6']], rows = [];
       for (let i = 0; i < RP.length - 1; i++) {
@@ -234,12 +243,14 @@ export function makeShore(cfg) {
         gridMesh('bcCorten', E.map(p => [[p[0], p[1], p[2]], [p[0], p[1] + 1.05, p[2]]]), (i, j) => [D[i] / 3, j], { skip: (i) => D[i + 1] - D[i] > 8 });
         let k = 0;
         for (const [x, z, nx, nz] of mine) {
+          if ((k & 15) === 0) yield* pauseModel();
           if (k % 9 === 4) { const lx = x + nx * (PROM_IN + PROM_W - 1.2), lz = z + nz * (PROM_IN + PROM_W - 1.2), ly = groundY(lx, lz); box('flat', 0.11, 6.2, 0.11, { p: [lx, ly, lz], c: '#2b2d30' }); box('flat', 0.3, 0.16, 0.3, { p: [lx, ly + 6.2, lz], c: '#3a3d41' }); }
           if (k % 8 === 3) { const px = x + nx * (PROM_IN + 2.9), pz = z + nz * (PROM_IN + 2.9), py = groundY(px, pz); cyl('flat', 0.6, 0.6, 0.7, 10, { p: [px, py, pz], c: '#d8d6cf' }); palm(px, py + 0.6, pz, 2.8 + (k % 3) * 0.4); }
           k++;
         }
       } else if (mine.length > 1) {
         for (const [a, b, c] of STRIPS) {
+          yield* pauseModel();
           const P = mine.map(([x, z, nx, nz]) => [a, b].map(d => { const px = x + nx * (PROM_IN + d), pz = z + nz * (PROM_IN + d); return [px, Math.max(groundY(x, z), groundY(px, pz)) + 0.18, pz]; }));
           gridMesh('flat', P, () => [0, 0], { c });
         }
@@ -250,6 +261,7 @@ export function makeShore(cfg) {
         gridMesh('bcLime', E.map(([ex, ez, ey, nx, nz]) => [[ex, ey + 0.55, ez], [ex + nx * 2.2, Math.min(ey, groundY(ex + nx * 3, ez + nz * 3)) - 0.6, ez + nz * 2.2]]), (i, j, q) => [q[0] / 4 + q[2] / 4, q[1] / 4], { c: '#e2dccd' });   // the face down to the shelf
         let k = 0;
         for (const [x, z, nx, nz, tx, tz] of mine) {
+          if ((k & 15) === 0) yield* pauseModel();
           const ex = x + nx * (PROM_IN + PROM_W), ez = z + nz * (PROM_IN + PROM_W), ey = Math.max(groundY(x, z), groundY(ex, ez)) + 0.18;
           if (k % 9 === 0) {   // a lamp post on the walk, by the wall: grey pole, a short arm over the walk
             const lx = ex - nx * 0.9, lz = ez - nz * 0.9;
@@ -263,7 +275,7 @@ export function makeShore(cfg) {
         }
       }
     }
-    return end(cfg.name + ' ' + ti + '_' + tj);
+    return yield* endSteps(cfg.name + ' ' + ti + '_' + tj);
   }
   // one model per streaming tile the coast passes through (the coast runs over several tiles; each part is built with its own tile)
   const TILES = new Map();
