@@ -235,7 +235,7 @@ export function drawCharacter(c, sp, pose) {
     limb(c, h, k, 3.3, 2.8, 3.2, 2.8, legCol, { part: 20 + i * 2, style: isShorts ? SK : 0, deco: dec, cut: isShorts ? { at: 0.5 + (B.len || 8) * 0.07, col: ci(B.col) } : null, fold: B.type === 'trousers' });
     limb(c, k, a, 2.9, 2.2, 2.8, 2.2, legCol, { part: 21 + i * 2, style: isShorts ? SK : 0, fold: B.type === 'trousers', cuff: B.type === 'trousers', ripped: B.ripped ? skin : -1, skin: B.ripped ? sp.skin : undefined });
     // boots on top of the trousers
-    if (sp.boots) limb(c, [a[0], a[1] + 3.2, a[2] - 0.2], a, 3.0, 2.7, 3.0, 2.7, ci(sp.boots), { part: 24 });
+    if (sp.boots) limb(c, [a[0], a[1] + 3.2, a[2] - 0.2], a, 3.0, 2.7, 3.0, 2.7, sp.boots === true ? shoeC : ci(sp.boots), { part: 24 });
 
     // shoe
     const sx = a[0], sy = a[1] - 2.1, sz = a[2], big = i === 0 ? 1 : 0;
