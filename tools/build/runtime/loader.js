@@ -16,10 +16,10 @@ export async function loadBlobs(base, blobs, opts = {}) {
   // main.js builds the far city when window.__pdLate resolves.
   const late = blobs.filter(b => b.late);
   if (late.length) window.__pdLate = Promise.all(late.map(get));
-  if (opts.tiles) installTileShim();
+  if (opts.tiles) installTileShim(opts.worldHash);
 }
 
-function installTileShim() {
+function installTileShim(worldHash) {
   const orig = window.fetch.bind(window);
   const RE = /(^|\/)(world\/(?:manifest|tiles\/[^/?#]+))\.json(\?[^#]*)?(#.*)?$/;
   // Up to five requests can finish together on a fast road. Charge all
@@ -60,7 +60,11 @@ function installTileShim() {
   window.fetch = function (input, init) {
     const url = typeof input === 'string' ? input : input && input.url ? input.url : String(input);
     if (!RE.test(url)) return orig(input, init);
-    return orig(url.replace(/\.json(\?[^#]*)?(#.*)?$/, '.bin'), init).then(async r => {
+    const bin = url.replace(/\.json(\?[^#]*)?(#.*)?$/, '.bin');
+    // Keep unversioned URLs for older builds. Only the game's plain same-origin
+    // requests can reuse cached data across releases that share the entire world.
+    const reuse = worldHash && !init && typeof input === 'string' && new URL(bin, document.baseURI).origin === location.origin;
+    return orig(reuse ? bin + '?pd=' + worldHash : bin, reuse ? { cache: 'force-cache' } : init).then(async r => {
       if (!r.ok) return r;
       const obj = await readTile(new Uint8Array(await r.arrayBuffer()));
       return { ok: true, status: 200, statusText: 'OK', url: r.url, headers: r.headers, redirected: false, type: r.type,

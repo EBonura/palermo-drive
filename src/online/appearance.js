@@ -27,16 +27,29 @@ export function createAppearance({ others, car, send, show }) {   // show(p): dr
     const p = parseLivery(car.livery), t = p.trim ? rgb(p.trim) : [0, 0, 0];
     return [APP.PAINT, 1 | (p.trim ? 2 : 0), ...rgb(p.body), ...t];
   };
-  function update(now) {
-    if (!pack()) return;
+  let cached;
+  function payload() {
+    if (cached && cached.ver === ver && cached.onFoot === car.onFoot && cached.type === car.type && cached.livery === car.livery && cached.bytes === bytes) return cached;
     const key = ver + '|' + car.onFoot + '|' + car.type + '|' + car.livery, look = Uint8Array.from([APP.LOOK, ...bytes]), pb = paint(), custom = !!(pb[1] & 1);
+    return cached = { ver, onFoot: car.onFoot, type: car.type, livery: car.livery, bytes, key, look, pb: Uint8Array.from(pb), custom };
+  }
+  function update(now) {
+    let packet;
     for (const p of others.values()) {
       if (!p.shown) continue;
+      // Map dots need no driver or paint. Start 200 m before the car appears,
+      // including for asymmetric sets where the other phone draws us first.
+      if (p.far && (p.x - car.x) ** 2 + (p.z - car.z) ** 2 > 600 ** 2) continue;
+      if (!packet) {
+        if (!pack()) return;
+        packet = payload();
+      }
+      const { key, look, pb, custom } = packet;
       if (p.appKey !== key) { p.appKey = key; p.appAt = 0; p.appN = 0; p.appPaintAt = 0; p.appClear = 0; }
       const wait = p.appN < 2 ? SOON_MS : REPEAT_MS;
       if (!p.appAt || now - p.appAt >= wait) { if (!send(p.handle, look)) return; p.appAt = now; p.appN++; }
       if ((custom || p.appCustom) && (!p.appPaintAt || now - p.appPaintAt >= wait)) {
-        if (!send(p.handle, Uint8Array.from(pb))) return;
+        if (!send(p.handle, pb)) return;
         p.appPaintAt = now; if (custom) p.appCustom = true; else if (++p.appClear >= 2) p.appCustom = false;   // "no custom paint any more" is said twice, then no more
       }
     }

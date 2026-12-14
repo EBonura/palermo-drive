@@ -967,7 +967,7 @@ export function createOnline(env) {
     offerClocks(now, playing); if (playing) arrivals(now);
     if (sciarra) sciarra.update(now);
     if (listOpen && listOutT && (env.sfida?.active() || env.sfida?.watchNear?.())) closeList();
-    if (on && ready && playing && !(sciarra && sciarra.fighting())) appearance.update(now);   // (not during my own Sciarra with a player: its messages have the allowance)
+    if (on && ready && playing && audience !== 0 && !(sciarra && sciarra.fighting())) appearance.update(now);   // (not during my own Sciarra with a player: its messages have the allowance)
     if (!started) { if (game.state !== 'play') { if (on && mapOpen) link.want(true); return; } started = true; ev('start', { x: Math.round(car.x), z: Math.round(car.z) }); if (!(named && agreed) && !answered && !screenshots) setTimeout(openName, 800); }
     link.want(on && now - activeAt < IDLE);
     if (!on) { rm.update(dt, now); return; }
