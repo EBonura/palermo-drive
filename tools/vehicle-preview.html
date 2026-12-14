@@ -102,6 +102,13 @@ if (m === 'mix') {
   for (let i = 0; i < N; i++) { mesh.setMatrixAt(i, new THREE.Matrix4().makeRotationY((+q.get('yaw') || 0) * Math.PI / 180).setPosition((i - (N - 1) / 2) * 2.3, 0, 0)); mesh.setColorAt(i, new THREE.Color('#' + cols[i % cols.length])); }
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root = mesh;
   // ?stride=metres gives a repeatable pose for street and shadow checks.
+  if(geo.attributes.wheelPivot && q.has('stride')){
+    const {bindWheelPool,wheelMaterials,wheelbase}=await import('../src/vehicles/wheel-motion.js');
+    bindWheelPool(mesh,wheelMaterials(mesh.material),wheelbase(geo));
+    const attr=mesh.geometry.attributes.wheelMotion;
+    for(let i=0;i<N;i++)attr.setXY(i,+q.get('stride')||0,+q.get('steer')||0);
+    mesh.userData.previewMotion=attr;
+  }
   if(geo.attributes.hitch && q.has('stride')){
     const {coachMaterials,bindCoachPool}=await import('../src/vehicles/horse-motion.js');
     bindCoachPool(mesh,coachMaterials(mesh.material),N);
@@ -146,9 +153,10 @@ views.forEach((v, i) => {
   cam.position.copy(c).addScaledVector(d, R / Math.tan(12 * Math.PI / 180) * (v === 'side' ? 0.86 : 0.98)); cam.lookAt(c);
   renderer.setViewport(i * VW, 0, VW, VH); renderer.setScissor(i * VW, 0, VW, VH);
   cam.updateMatrixWorld(); window.__people?.(cam);
-  if(root.userData.horseTravel && views.length===1){
-    window.previewStride=(metres,weight=1)=>{
-      const a=root.userData.horseTravel;
+  const motion=root.userData.horseTravel||root.userData.previewMotion;
+  if(motion && views.length===1){
+    window.previewStride=(metres,weight=root.userData.horseTravel?1:0)=>{
+      const a=motion;
       a.setXY(0,metres,weight);a.needsUpdate=true;
       renderer.render(scene,cam);
     };

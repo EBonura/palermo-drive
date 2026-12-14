@@ -1,3 +1,4 @@
+import { drivenWheels } from '../vehicles/wheel-motion.js';
 // Player vehicle: seven vehicles (three lape, three two-wheelers, a tamarro hatchback), handling with drift/nitro/two-wheel lift
 // for the lape, leaning and wheelies for the bikes, tamarro tuning parts, synthesised engines, collision response and chase camera.
 // Owned by the driving work. Models are built in src/player/vehicle-models.js, sound in src/player/vehicle-audio.js, the saved look and wallet in src/garage/garage.js.
@@ -126,6 +127,7 @@ export function createVehicle(env) {
   // ---------- the rig: the vehicle model currently driven (rebuilt when the vehicle or a geometry part changes) ----------
   // rig.root (world position and yaw) > lean (tips or banks) > tilt (pitch, roll) > [driver, bar, wheels, parts]. See vehicle-models.js.
   let borrowed = false, borrowedLook = null;   // driving a vehicle taken from the street (or one left on the street and taken back): the Garage's own choice stays in the save, untouched
+  let streetWheels = null;
   let rig = null, curLook = null, savedLook = null, previewing = false, vehicleVisible = true, streetVisual = null, streetData = null, parkedPose = null;
   let driverHome = null;   // where the rider sits on your own rig while it rides a stolen two-wheeler's street model
   function applyVehicleVisibility() {
@@ -137,6 +139,7 @@ export function createVehicle(env) {
     if (driverHome && rig?.driver?.parent === streetVisual) driverHome.add(rig.driver);   // the rider goes back on your own vehicle's rig
     driverHome = null;
     scene.remove(streetVisual);
+    streetWheels?.dispose(); streetWheels=null;
     streetVisual.traverse(node => { if (node.isInstancedMesh) node.dispose(); });
     for (const geometry of streetVisual.userData.ownedGeometries || []) geometry.dispose();
     streetVisual = null;
@@ -150,6 +153,7 @@ export function createVehicle(env) {
     m.compose(new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(...(data.scale || [1, 1, 1])));
     mesh.setMatrixAt(0, m); mesh.setColorAt(0, data.color || new THREE.Color(0xffffff)); mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    streetWheels=drivenWheels(mesh);
     mesh.frustumCulled = false; root.add(mesh); root.track(mesh);
     root.userData.ownedGeometries = [];
     for (const part of data.extras || []) {
@@ -575,6 +579,7 @@ export function createVehicle(env) {
     car.hopV += (-170 * car.hop - 8 * car.hopV) * dt; car.hop += car.hopV * dt;
     car.gripLoss = Math.max(0, car.gripLoss - dt / 0.7); car.kickT = Math.max(0, car.kickT - dt / 0.9);
     car.skid = vf > 3 && !flying && wet < 0.05 && !car.jump ? Math.max(d * clamp((sa - 0.1) * 4, 0, 1), hb ? 0.9 : 0, brakeA >= T.brake && vf > 9 ? clamp((vf - 9) / 10, 0, 1) * 0.8 : 0) : 0;
+    if(streetWheels && !previewing) streetWheels.pose.x += car.vf*dt;
     car.spin += car.vf * dt / (rig ? rig.A.wheelR : 0.23);
   }
 
@@ -1203,6 +1208,10 @@ export function createVehicle(env) {
     if (streetVisual) { streetVisual.position.copy(g.position); if (T.pivot && !parkedPose) streetVisual.rotation.set(car.pitch, visualPose.th, car.roll, 'YXZ'); else streetVisual.rotation.set(0, visualPose.th, 0); }   // (a bus taken from the street rolls and nods as your own does)
     const rolling = parkedPose?.coast ? parkedPose : null;   // left rolling by its driver (vehicle-coast.js): its own speed, pitch and roll, not the walker's
     const P = _pose; P.speed = Math.abs(rolling ? rolling.vf : car.vf); P.pitch = (rolling ? rolling.pitch : car.pitch) + wv * 0.03 * Math.sin(now * 1.7); P.roll = (rolling ? rolling.roll : car.roll) + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = rolling ? rolling.lean : car.lean; P.steer = rolling ? rolling.steer : car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!car.hb && Math.abs(car.vf) > 1;
+    if(streetWheels && !previewing){
+      if(rolling) streetWheels.pose.x+=rolling.vf*dt;
+      streetWheels.pose.y=P.steer;
+    }
     rig.pose(P);
     if (rig.wheels?.length) {
       const frontWheels = rig.wheels.filter(w => w.front || w.s);
@@ -1360,6 +1369,9 @@ export function createVehicle(env) {
       for (const child of streetVisual.children) {
         const copy = child.clone(true);
         if (child === streetVisual.children[0]) {
+          // Parked copies outlive the driver's private motion uniforms.
+          copy.material=data.material;
+          copy.customDepthMaterial=undefined;
           copy.geometry = data.geometry;
           root.track(copy);
         }

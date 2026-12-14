@@ -125,14 +125,15 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     const tram = new THREE.InstancedMesh(geo, plain, 1);
     tram.castShadow = true; depth(tram, plain); mats.push(plain);
     // Custom depth shaders are excluded from the generic depth cache.
-    // All moving street coaches share this one material across every tier.
-    const coach = scene.getObjectByName('traffic_carrozzaTour');
-    if (renderer.shadowMap.enabled && coach?.customDepthMaterial && coach.userData.horseTravel) {
-      const paint = coach.material;
-      coach.material = coach.customDepthMaterial;
-      coach.material.side = SHADOW_SIDE[paint.side];
-      try { inShadowPass(() => compile(coach)); stats.depth++; }
-      finally { coach.material = paint; }
+    // One representative per shared motion shader covers every tier.
+    if (renderer.shadowMap.enabled) for (const name of ['traffic_carrozzaTour','traffic_panda']) {
+      const mesh=scene.getObjectByName(name);
+      if (!mesh?.customDepthMaterial) continue;
+      const paint=mesh.material;
+      mesh.material=mesh.customDepthMaterial;
+      mesh.material.side=SHADOW_SIDE[paint.side];
+      try { inShadowPass(() => compile(mesh)); stats.depth++; }
+      finally { mesh.material=paint; }
     }
     keep.push(geo, tex, ...mats);
   }

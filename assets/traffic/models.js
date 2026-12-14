@@ -73,6 +73,11 @@ class MB {
     for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; this.face([A[i], A[j], B[j], B[i]], ctr, c, tint); }
     this.face(A, ctr, c, tint); this.face(B, ctr, c, tint);
   }
+  // Remember ranges until cabins have been appended. Forks follow steering
+  // without spinning. Body vertices keep a zero radius.
+  axle(start,x,z,r,mode=z>0?1:0) {
+    if (!LITE_WHEELS) (this.axles ||= []).push([start,this.t.length,r,z,mode,x]);
+  }
   geometry() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
@@ -81,6 +86,13 @@ class MB {
     g.computeVertexNormals(); // non-indexed: flat shading, which is what we want
     if (VSURF) this.bake(g);
     if (this.cab) this.addCab(g);
+    if (this.axles) {
+      const pivot=new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*4),4);
+      for (const [start,end,r,z,mode,x] of this.axles) {
+        for (let i=start;i<end;i++) pivot.setXYZW(i,r,z,mode,x);
+      }
+      g.setAttribute('wheelPivot',pivot);
+    }
     return g;
   }
   // The seats and the floor behind the glass (src/vehicles/cabin.js), added after the bake so the outside is shaded exactly as without them; the people are sprites.
@@ -146,6 +158,7 @@ class MBPanels extends Panels {
 }
 // A car's wheel: the tread, the two walls of the tyre and the hub cap on the outer one; a parked car's has eight sides and no tread up in the arch.
 function carWheel(b, x, z, r, w, n = 14) {
+  const start=b.t.length;
   const seg = LITE_WHEELS ? 8 : n, s = Math.sign(x), ring = (xx, rr) => Array.from({ length: seg }, (_, i) => { const a = (i + 0.5) / seg * Math.PI * 2; return [xx, r + Math.cos(a) * rr, z + Math.sin(a) * rr]; });
   const A = ring(x - s * w / 2, r), B = ring(x + s * w / 2, r), ctr = [x, r, z];
   for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; if (LITE_WHEELS && A[i][1] + A[j][1] > 2 * r + r) continue; b.face([A[i], A[j], B[j], B[i]], ctr, TYRE, 0); }
@@ -160,6 +173,7 @@ function carWheel(b, x, z, r, w, n = 14) {
   }
   b.face(dish,ctr,WALL,0);
   b.face(ring(x+s*(w/2+.016),r*.27),ctr,HUB,0);
+  b.axle(start,x,z,r);
 }
 function hatch(o, trim = o.trim || DARK) {
   const b = new MB(o.surface);
@@ -327,7 +341,11 @@ function coach() {
 
 // ---------- two and three wheelers ----------
 // A wheel on the centre line, seen from both sides: the tyre and a hub that shows on each face of it.
-function midWheel(b, z, r, w, seg = 8) { b.cyl(0, r, z, r, w, TYRE, 0, seg); b.cyl(0, r, z, r * 0.55, w + 0.024, HUB, 0, 6); }
+function midWheel(b, z, r, w, seg = 8) {
+  const start=b.t.length;
+  b.cyl(0, r, z, r, w, TYRE, 0, seg); b.cyl(0, r, z, r * 0.55, w + 0.024, HUB, 0, 6);
+  b.axle(start,0,z,r);
+}
 // Open wooden wheel. Join continuous hoops without internal segment walls.
 function coachWheel(b,x,r,z,paint,hub,festa=false) {
   const first=b.t.length;
@@ -365,13 +383,17 @@ function scooter() {
     }
     g.dispose();
   }
+  const guard=b.t.length;
   skin(mudguard(.22,.188),0,.22,.62,WHITE,T);
+  b.axle(guard,0,.62,.22,2);
   skin(cyclePanel([[.393,.755,.045,.095],[.465,.694,.056,.154],[.523,.599,.057,.126],[.552,.576,.049,.085]]),0,0,0,WHITE,T);
   for(const x of [-.11,-.054,.054,.11]) b.box(x-.008,x+.008,.4,.411,-.106,.426,DARK);
   for(const s of [-1,1]){
     b.box(s*.202-.009,s*.202+.009,1.049,1.216,.46,.476,DARK);
     b.cyl(s*.202,1.22,.46,.049,.026,col('#c9ccd0'),0,10,'z');
+    const fork=b.t.length;
     b.box(s*.072-.011,s*.072+.011,.22,.474,.59,.628,DARK);
+    b.axle(fork,0,.62,.22,2);
   }
   b.hexa([[-0.1, 0.98, 0.34], [0.1, 0.98, 0.34], [0.07, 0.98, 0.6], [-0.07, 0.98, 0.6], [-0.1, 1.1, 0.36], [0.1, 1.1, 0.36], [0.07, 1.1, 0.58], [-0.07, 1.1, 0.58]], WHITE, T);       // headset
   b.face([[-0.06, 0.995, 0.602], [0.06, 0.995, 0.602], [0.06, 1.085, 0.582], [-0.06, 1.085, 0.582]], [0, 1, 0], LAMP, 0);

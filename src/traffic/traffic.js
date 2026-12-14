@@ -1,3 +1,4 @@
+import { bindWheelPool, wheelMaterials, wheelbase, steeringAngle } from '../vehicles/wheel-motion.js';
 import { bindCoachPool, coachMaterials } from '../vehicles/horse-motion.js';
 import { streetFinish } from '../vehicles/street-finish.js';
 // Traffic: vehicles driving the OSM road graph. Owned by the traffic work.
@@ -304,7 +305,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     }
     return false;
   }
-  const coaches=coachMaterials(MAT);
+  const coaches=coachMaterials(MAT), wheels=wheelMaterials(MAT);
   const CAP = MAXV + 16, MESH = {}, tiers = {}, pools = [];
   for (const name of Object.keys(MODELS)) {
     // The theft and remote-player paths still consume the original triangle
@@ -341,6 +342,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     }
     if(source.attributes.hitch){
       for(const pool of new Set(levels)) bindCoachPool(pool,coaches,CAP);
+    } else if(source.attributes.wheelPivot){
+      const span=wheelbase(source);
+      for(const pool of new Set(levels)) bindWheelPool(pool,wheels,span);
     }
   }
   const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
@@ -1064,7 +1068,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function integrate(v, dt) {
     if (v.fly) { stepFly(v, dt); return; }
     if (v.pinT > 0) { v.pinT -= dt; v.v = 0; v.acc = 0; v.stuck = 0; return; }   // ringed by the crowd of A Boccia (src/boccia.js)
-    if (v.cop && v.cop.mode === 'direct') { police.drive(v, dt); collideAbandoned(v); return; }   // boxing the lapa in, off the road graph
+    if (v.cop && v.cop.mode === 'direct') {
+      const x=v.x, z=v.z;
+      police.drive(v, dt);
+      v.metres=(v.metres||0)+(v.x-x)*Math.sin(v.h)+(v.z-z)*Math.cos(v.h);
+      collideAbandoned(v); return;
+    }   // boxing the lapa in, off the road graph
     const ty = v.ty, route = v.route;
     v.stopT = Math.max(0, v.stopT - dt);
     v.v = Math.max(0, v.v + (v.acc || 0) * dt);
@@ -1096,9 +1105,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       v.v = v.ex = v.ez = v.rv = v.yaw = 0;
       v.stopT = Math.max(v.stopT, 0.35);
     } else {
-      if (ty === TYPES.carrozza || ty === TYPES.carretto) {
-        v.horseMetres = (v.horseMetres || 0) + (v.v - v.rv) * dt;
-      }
+      // Exclude lateral collision impulses and corrections to the lane.
+      v.metres = (v.metres || 0) + (v.v - v.rv) * dt;
       v.x = x; v.z = z; v.h = heading;
     }
     collideAbandoned(v);
@@ -1321,7 +1329,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], c = Math.cos(v.h), s = Math.sin(v.h);
       let seen = true;   // false: only its shadow can show
-      const ahead = v.fly ? 0 : (v.v - (v.horseMetres !== undefined ? v.rv : 0)) * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
+      const speed = v.fly || v.pinT > 0 ? 0 : v.v - (v.rv || 0);
+      const ahead = speed * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
       const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0);
       if (cull) {
         const view = trafficView(dFr.planes, reach, px, py + 2, pz, v.ty.drawRadius,
@@ -1345,12 +1354,14 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       A[o + 12] = px; A[o + 13] = py; A[o + 14] = pz; A[o + 15] = 1;
       const travel=m.userData.horseTravel;
       if(travel){
-        const distance=(v.horseMetres||0)+ahead, weight=v.fly ? 0 : Math.min(1,Math.abs(v.v-v.rv)*2.5);
+        const distance=(v.metres||0)+ahead, weight=Math.min(1,Math.abs(speed)*2.5);
         if(travel.getX(n)!==Math.fround(distance)||travel.getY(n)!==Math.fround(weight)){
           travel.setXY(n,distance,weight);
           dirtySlot(travel,n);
         }
       }
+      const motion=m.geometry.attributes.wheelMotion;
+      if(motion) motion.setXY(n,(v.metres||0)+ahead,steeringAngle(speed,v.yaw,m.userData.wheelbase));
       const S = m.userData.seats;
       if (S && occ && seen) {
         const dx = px - ocx, dz = pz - ocz, d2 = dx * dx + dz * dz;
@@ -1365,7 +1376,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
       if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; dirtySlot(m.instanceColor, n); }
     }
-    for (const m of pools) { if (!m.count) continue; const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true; }   // only the slots in use, and nothing for a model with no vehicle on the road
+    for (const m of pools) {
+      if (!m.count) continue;
+      const q=m.instanceMatrix, motion=m.geometry.attributes.wheelMotion;
+      q.clearUpdateRanges(); q.addUpdateRange(0,m.count*16); q.needsUpdate=true;
+      if(motion){ motion.clearUpdateRanges(); motion.addUpdateRange(0,m.count*2); motion.needsUpdate=true; }
+    }   // only the slots in use, and nothing for a model with no vehicle on the road
     if (SIGN) { SIGN.count = MESH.bus.count; SIGN_O.count = MESH.busOld.count; SIGN_T.count = MESH.teamBus.count; }
     DECAL.count = MESH.apePol.count; CART_DECAL.count = MESH.carretto.count;
     if (occ) occ.occupantsEnd();

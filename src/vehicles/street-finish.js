@@ -49,7 +49,7 @@ export function streetFinish(name, base, family) {
   const spokes = name==='smart'? 8 : bus||ape||name.includes('van') ? 6 : 5;
   function wheel(x,z,r,b) {
     const sign = Math.sign(x), outer = x+sign*(b/2+.028);
-    pivot = [r,z,z>0?1:0,x];
+    pivot = [r,z,z>0?1:0,scooter?0:x];
     const point=(a,k,depth)=>[outer+sign*depth,r+Math.cos(a)*r*k,z+Math.sin(a)*r*k];
     const shoulder = a => point(a,spec ? 1 : .96,spec ? -.028 : -.032);
     for (let j=0; j<spokes*3; j++) {
@@ -185,18 +185,22 @@ export function streetFinish(name, base, family) {
       face(lamp(j,1,1.297),lamp(j+1,1,1.297),lamp(j+1,.82,1.317),lamp(j,.82,1.317),steel,SURF.chrome);
       face(lamp(j,.82,1.317),lamp(j+1,.82,1.317),lamp(j+1,.01,1.33),lamp(j,.01,1.33),0xfff1c9,SURF.head);
       const fender=(i,x)=>[x,.23+.283*Math.sin(i*Math.PI/12),1.05+.287*Math.cos(i*Math.PI/12)];
+      pivot=[.23,1.05,2,0];
       face(fender(j,-.094),fender(j,.094),fender(j+1,.094),fender(j+1,-.094),0xffffff,SURF.paint);
+      pivot=fixed;
     }
     for(const s of [-1,1]) {
 
       const rail=(z,y)=>[s*(.6-(z+.12)*.096+.007),y,z];
       const near=s>0?.77:.018,far=s>0?.018:.77;
       for(const y of [.43,.487,.902])face(rail(near,y),rail(far,y),rail(far,y+.023),rail(near,y+.023),steel,SURF.steel);
+      pivot=[.23,1.05,1,0];
       for(let j=0;j<10;j++) {
         const hub=(i,k,x)=>[s*x,.23+.226*k*Math.cos(i*s*Math.PI/5),1.05+.226*k*Math.sin(i*s*Math.PI/5)];
         face(hub(j,1,.067),hub(j+1,1,.067),hub(j+1,.6,.075),hub(j,.6,.075),dark,SURF.sidewall);
-        face(hub(j,.6,.075),hub(j+1,.6,.075),hub(j+1,.01,.084),hub(j,.01,.084),steel,SURF.chrome);
+        face(hub(j,.6,.075),hub(j+1,.6,.075),hub(j+1,.01,.084),hub(j,.01,.084),j%2?steel:bright,SURF.chrome);
       }
+      pivot=fixed;
     }
     for(const s of [-1,1]) {
       wheel(s*.7,-.95,.25,.14);

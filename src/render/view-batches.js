@@ -1,6 +1,7 @@
 // Only the main view uses compacted instances. The original arrays and slot
 // numbers belong to simulation, collisions, mirrors and the shadow passes.
 import * as THREE from 'three';
+import { wheelBatchGeometry } from '../vehicles/wheel-motion.js';
 
 function poolFor(o) {
   const g = o.geometry;
@@ -114,14 +115,18 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
         let m = pool.mesh;
         if (!m || m.instanceMatrix.count < n) {
           m?.dispose();
-          const capacity = Math.max(8, THREE.MathUtils.ceilPowerOfTwo(n));
-          m = pool.mesh = new THREE.InstancedMesh(g, pool.mat, capacity);
+          // Traffic slots are reordered here for the main view only. Keep
+          // the original buffer untouched for mirrors and shadow passes.
+          const motion=g.attributes.wheelMotion;
+          const capacity = motion ? motion.count : Math.max(8, THREE.MathUtils.ceilPowerOfTwo(n));
+          const geometry=motion ? wheelBatchGeometry(g,capacity) : g;
+          m = pool.mesh = new THREE.InstancedMesh(geometry, pool.mat, capacity);
           m.name = first.name; m.matrixAutoUpdate = false; m.frustumCulled = false; m.receiveShadow = true;
           m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           if (pool.color) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
           pool.keys = new Float64Array(capacity * 4).fill(-1);
         }
-        const keys = pool.keys;
+        const keys = pool.keys, wheels=m.geometry.attributes.wheelMotion;
         // The whole-cell comparison uses offsets and counts instead of
         // individual instance indices. Never reuse keys across formats.
         if (pool.wholeCell !== wholeCell) {
@@ -151,6 +156,7 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
           keys[k] = o.id; keys[k+1] = j; keys[k+2] = a.version; keys[k+3] = c ? c.version : 0;
           for (let v = 0; v < 16; v++) m.instanceMatrix.array[i*16+v] = a.array[j*16+v];
           if (c) for (let v = 0; v < 3; v++) m.instanceColor.array[i*3+v] = c.array[j*3+v];
+          if(wheels) wheels.copyAt(i,o.geometry.attributes.wheelMotion,j);
           if (i < dirtyStart) dirtyStart = i;
           dirtyEnd = i + 1;
         }
@@ -168,6 +174,7 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
         m.count = n;
         if (dirtyEnd) {
           upload(m.instanceMatrix, dirtyStart, dirtyEnd);
+          if(wheels) upload(wheels,dirtyStart,dirtyEnd);
           if (m.instanceColor) upload(m.instanceColor, dirtyStart, dirtyEnd);
         }
         flat.push(m);

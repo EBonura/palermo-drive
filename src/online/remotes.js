@@ -1,3 +1,4 @@
+import { drivenWheels } from '../vehicles/wheel-motion.js';
 // Other players drawn in the world: their own vehicle (a lapa unless the feed names another) with a name tag and a minimap dot, positions interpolated from a few snapshots.
 // Used by src/online/online.js. They feed it: ensure(id), setInfo(r, name, livery[, vehicle]), addSnap(r, snap),
 // retire(r) / remove(id) when somebody leaves; the owner calls update(dt, now) every frame.
@@ -143,7 +144,8 @@ export function createRemotes(env) {
     const two = /vespa/.test(model) ? 'vespa' : /motorino|monopattino/.test(model) ? 'motorino' : /scooter/.test(model) ? 'scooterone' : '';
     const donor = two ? vehicle.buildVehicleModel({ type: two, livery: ALL_LIVERIES[two][0].id, parts: {} }) : null;
     if (donor) root.add(donor.driver);
-    const fm = fakeModel(root, [body], () => {}, () => { for (const x of parts) x.dispose(); for (const g of owned) g.dispose(); donor?.dispose(); });
+    const wheels=drivenWheels(body);
+    const fm = fakeModel(root, [body], p => wheels?.pose.set(p.metres,p.steer), () => { wheels?.dispose(); for (const x of parts) x.dispose(); for (const g of owned) g.dispose(); donor?.dispose(); });
     fm.driverMesh = donor?.driverMesh || null; return fm;
   }
   // a person: the on-foot sprite sheet of src/garage/driver.js (idle front, side, back, then four walking steps of each), a look made up from the player's name so it stays the same
@@ -259,7 +261,7 @@ export function createRemotes(env) {
       if (r.fadeMats) { for (const [m, o, c] of r.fadeMats) { m.material = o; c.dispose(); } r.fadeMats = null; }
     } else if (r.model) {
       if (!r.fadeMats) {
-        r.fadeMats = r.model.meshes.map(m => { const o = m.material, c = o.clone(); c.userData.base = o.opacity; c.transparent = true; m.material = c; return [m, o, c]; });
+        r.fadeMats = r.model.meshes.map(m => { const o = m.material, c = o.clone(); if (m.customDepthMaterial && m.geometry.attributes.wheelPivot) { c.onBeforeCompile=o.onBeforeCompile; c.customProgramCacheKey=o.customProgramCacheKey; } c.userData.base = o.opacity; c.transparent = true; m.material = c; return [m, o, c]; });
       }
       for (const [, , c] of r.fadeMats) c.opacity = c.userData.base * a;
     }
@@ -328,8 +330,9 @@ export function createRemotes(env) {
     const gy = groundY(p.x, p.z), lt = Math.max(p.h || 0, raisedMask(p.x, p.z) ? CURB : 0);
     r.lift += (lt - r.lift) * Math.min(1, (p.h > 0.3 || r.lift > 0.6 ? 30 : 12) * dt);
     m.root.position.set(p.x, gy + r.lift, p.z); m.root.rotation.y = p.th;
+    r.metres=(r.metres||0)+p.v*dt;
     r.spin += p.v * dt / ((m.wheels[0] && m.wheels[0].r) || 0.23);
-    m.pose({ pitch: 0, roll: p.roll, lean: p.lean, steer: p.steer, spin: r.spin, t: now / 1000, speed: Math.abs(p.v) });
+    m.pose({ pitch: 0, roll: p.roll, lean: p.lean, steer: p.steer, spin: r.spin, metres:r.metres, t: now / 1000, speed: Math.abs(p.v) });
     if (r.flames) { const on = (p.fl & 1) === 1; for (const f of r.flames) { f.visible = on; if (on) f.scale.set(1.3, 1.3, 1.6 + Math.random() * 0.8); } }
     r.marker.x = p.x; r.marker.z = p.z; r.pose = p;   // r.pose: where it is drawn, for src/online/bump.js
     if (PMARK) markDeco(r, p.x, gy + r.lift, p.z, now);

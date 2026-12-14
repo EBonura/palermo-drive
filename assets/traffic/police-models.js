@@ -87,7 +87,11 @@ export function makePoliceDecal(model, cap) {
 // A long low deck between two small wheels, the battery in it, a mudguard over each wheel, the stem leaning back from the front wheel to a T bar with a lamp.
 function monopattino() {
   const b = new MB({ dust: 0, cell: 0.04, grad: 0 }), alu = col('#c9ccd0');
-  for (const [z, r, w] of [[0.46, 0.11, 0.05], [-0.44, 0.1, 0.06]]) { b.cyl(0, r, z, r, w, col('#151517'), 0, 16); b.cyl(0, r, z, r * 0.5, w + 0.02, col('#a7aaae'), 0, 12); }
+  for (const [z, r, w] of [[0.46, 0.11, 0.05], [-0.44, 0.1, 0.06]]) {
+    const start=b.t.length;
+    b.cyl(0, r, z, r, w, col('#151517'), 0, 16); b.cyl(0, r, z, r * 0.5, w + 0.02, col('#a7aaae'), 0, 12);
+    b.axle(start,0,z,r);
+  }
   b.hexa([[-0.07, 0.1, -0.3], [0.07, 0.1, -0.3], [0.07, 0.1, 0.28], [-0.07, 0.1, 0.28], [-0.09, 0.19, -0.36], [0.09, 0.19, -0.36], [0.09, 0.19, 0.34], [-0.09, 0.19, 0.34]], WHITE, 1);   // deck (its top 0.19 up)
   b.hexa([[-0.05, 0.19, -0.36], [0.05, 0.19, -0.36], [0.05, 0.21, -0.3], [-0.05, 0.21, -0.3], [-0.05, 0.2, -0.6], [0.05, 0.2, -0.6], [0.05, 0.24, -0.58], [-0.05, 0.24, -0.58]], DARK, 0);   // rear mudguard
   b.hexa([[-0.03, 0.13, 0.3], [0.03, 0.13, 0.3], [0.03, 0.13, 0.4], [-0.03, 0.13, 0.4], [-0.03, 0.26, 0.4], [0.03, 0.26, 0.4], [0.03, 0.26, 0.5], [-0.03, 0.26, 0.5]], WHITE, 1);          // the neck up to the head tube
@@ -100,7 +104,9 @@ function monopattino() {
   b.box(-.036,.036,.674,.754,.381,.461,alu);
   for(const s of [-1,1]){
     const x=s*.044;
+    const fork=b.t.length;
     b.box(x-.009,x+.009,.106,.223,.432,.479,alu);
+    b.axle(fork,0,.46,.11,2);
     b.box(x-.009,x+.009,.087,.168,-.465,-.26,DARK);
     b.cyl(s*.221,.725,.42,.037,.121,col('#222226'),0,10);
     b.cyl(x,.11,.46,.024,.022,col('#e8891c'),0,8);
