@@ -148,67 +148,117 @@ export function* warmBuildings() { yield* sharedIter(); } // world.js: build the
 // =====================================================================================
 // Geometry buffers
 // =====================================================================================
+// Building generators can interleave across frames. Each active chunk
+// owns its scratch space until the finished mesh has copied every array.
+// Keep at most two sets per size from 1K to 16K vertices (3.27 MiB total).
+const freeGeometry = new Map();
+function takeGeometry(cap) {
+  const reuse = freeGeometry.get(cap)?.pop();
+  if (reuse) return reuse;
+  // Triangles write three indices per three vertices, quads six per four.
+  return {
+    cap, P: new Float32Array(cap * 3), N: new Float32Array(cap * 3), C: new Float32Array(cap * 3),
+    U: new Float32Array(cap * 2), L: new Float32Array(cap), I: new Uint32Array(cap * 3 / 2),
+  };
+}
+function releaseGeometry(buf) {
+  if (buf.cap > 16384) return;
+  let pool = freeGeometry.get(buf.cap);
+  if (!pool) freeGeometry.set(buf.cap, pool = []);
+  if (pool.length < 2) pool.push(buf);
+}
+// These corners live only for a synchronous q() call. Keep the source
+// precision for the winding test, then round once in the vertex buffer.
+const corners = Array.from({ length: 4 }, () => [0, 0, 0, 0, 0, 0]);
+function corner(i, x, y, z, u, v, k) {
+  const p = corners[i];
+  p[0] = x; p[1] = y; p[2] = z; p[3] = u; p[4] = v; p[5] = k;
+  return p;
+}
 class GB {
   constructor() {
-    this.cap = 4096; this.n = 0; this.ni = 0;
-    this.P = new Float32Array(this.cap * 3); this.N = new Float32Array(this.cap * 3); this.C = new Float32Array(this.cap * 3);
-    this.U = new Float32Array(this.cap * 2); this.L = new Float32Array(this.cap); this.I = new Uint32Array(this.cap * 6);
+    this.n = 0; this.ni = 0; this.cap = 0; this.buf = null;
   }
+  // Balcony dishes adjust the normals of their freshly written faces in clutter.js.
+  get N() { return this.buf.N; }
   grow() {
-    const c = this.cap * 2, f = (a, k) => { const b = new (a.constructor)(c * k); b.set(a); return b; };
-    this.P = f(this.P, 3); this.N = f(this.N, 3); this.C = f(this.C, 3); this.U = f(this.U, 2); this.L = f(this.L, 1); this.I = f(this.I, 6); this.cap = c;
+    const old = this.buf, next = takeGeometry(this.cap * 2 || 1024);
+    if (old) {
+      next.P.set(old.P); next.N.set(old.N); next.C.set(old.C);
+      next.U.set(old.U); next.L.set(old.L); next.I.set(old.I);
+      releaseGeometry(old);
+    }
+    this.buf = next; this.cap = next.cap;
   }
   v(p, nx, ny, nz, col, layerIdx) {
-    if (this.n + 4 > this.cap) this.grow();
+    const { P, N, C, U, L } = this.buf;
     const i = this.n++, k = p[5];
-    this.P[i * 3] = p[0]; this.P[i * 3 + 1] = p[1]; this.P[i * 3 + 2] = p[2];
-    this.N[i * 3] = nx; this.N[i * 3 + 1] = ny; this.N[i * 3 + 2] = nz;
-    this.C[i * 3] = col.r * k; this.C[i * 3 + 1] = col.g * k; this.C[i * 3 + 2] = col.b * k;
-    this.U[i * 2] = p[3]; this.U[i * 2 + 1] = p[4]; this.L[i] = layerIdx;
+    P[i * 3] = p[0]; P[i * 3 + 1] = p[1]; P[i * 3 + 2] = p[2];
+    N[i * 3] = nx; N[i * 3 + 1] = ny; N[i * 3 + 2] = nz;
+    C[i * 3] = col.r * k; C[i * 3 + 1] = col.g * k; C[i * 3 + 2] = col.b * k;
+    U[i * 2] = p[3]; U[i * 2 + 1] = p[4]; L[i] = layerIdx;
     return i;
+  }
+  // A wall strip can follow sloping ground and shade its corners independently.
+  strip(x0, z0, x1, z1, yb0, yb1, yt0, yt1, u0, u1, v0, v1, k0, k1, k2, k3, nx, nz, layer, col) {
+    this.q(corner(0, x0, yb0, z0, u0, v0, k0), corner(1, x1, yb1, z1, u1, v0, k1),
+      corner(2, x1, yt1, z1, u1, v1, k2), corner(3, x0, yt0, z0, u0, v1, k3), nx, 0, nz, layer, col);
+  }
+  panel(x0, z0, x1, z1, yb, yt, u, v, kb, kt, nx, nz, layer, col) {
+    this.strip(x0, z0, x1, z1, yb, yb, yt, yt, 0, u, 0, v, kb, kb, kt, kt, nx, nz, layer, col);
+  }
+  slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, y, k, ny, layer, col) {
+    this.q(corner(0, px0, y, pz0, 0, 0, k), corner(1, px1, y, pz1, 1, 0, k),
+      corner(2, qx1, y, qz1, 1, .3, k), corner(3, qx0, y, qz0, 0, .3, k), 0, ny, 0, layer, col);
   }
   // quad bl, br, tr, tl with outward normal n
   q(p0, p1, p2, p3, nx, ny, nz, layerIdx, col) {
+    if (this.n + 4 > this.cap) this.grow();
     const ux = p2[0] - p0[0], uy = p2[1] - p0[1], uz = p2[2] - p0[2], vx = p1[0] - p0[0], vy = p1[1] - p0[1], vz = p1[2] - p0[2];
     const gx = uy * vz - uz * vy, gy = uz * vx - ux * vz, gz = ux * vy - uy * vx;
     const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx), d = this.v(p3, nx, ny, nz, col, layerIdx);
-    const I = this.I; let j = this.ni;
+    const I = this.buf.I; let j = this.ni;
     if (gx * nx + gy * ny + gz * nz >= 0) { I[j++] = a; I[j++] = c; I[j++] = b; I[j++] = a; I[j++] = d; I[j++] = c; }
     else { I[j++] = a; I[j++] = b; I[j++] = c; I[j++] = a; I[j++] = c; I[j++] = d; }
     this.ni = j;
   }
   t(p0, p1, p2, nx, ny, nz, layerIdx, col) {   // one triangle facing (nx, ny, nz)
+    if (this.n + 3 > this.cap) this.grow();
     const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
-    const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx), I = this.I;
+    const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx), I = this.buf.I;
     if ((uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz >= 0) { I[this.ni++] = a; I[this.ni++] = b; I[this.ni++] = c; } else { I[this.ni++] = a; I[this.ni++] = c; I[this.ni++] = b; }
   }
   // triangle facing upwards
   tDown(p0, p1, p2, layerIdx, col) {   // like tUp, facing down (the underside of an archway volume)
+    if (this.n + 3 > this.cap) this.grow();
     let nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
     let ny = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]);
     let nz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     if (ny > 0) { [p1, p2] = [p2, p1]; nx = -nx; ny = -ny; nz = -nz; }
     const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx);
-    this.I[this.ni++] = a; this.I[this.ni++] = b; this.I[this.ni++] = c;
+    this.buf.I[this.ni++] = a; this.buf.I[this.ni++] = b; this.buf.I[this.ni++] = c;
   }
   tUp(p0, p1, p2, layerIdx, col) {
+    if (this.n + 3 > this.cap) this.grow();
     let nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
     let ny = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]);
     let nz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     if (ny < 0) { [p1, p2] = [p2, p1]; nx = -nx; ny = -ny; nz = -nz; }
     const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx);
-    this.I[this.ni++] = a; this.I[this.ni++] = b; this.I[this.ni++] = c;
+    this.buf.I[this.ni++] = a; this.buf.I[this.ni++] = b; this.buf.I[this.ni++] = c;
   }
   mesh(mat) {
-    const g = new THREE.BufferGeometry(), n = this.n;
-    g.setAttribute('position', new THREE.BufferAttribute(this.P.slice(0, n * 3), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(this.N.slice(0, n * 3), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(this.C.slice(0, n * 3), 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(this.U.slice(0, n * 2), 2));
-    g.setAttribute('aLayer', new THREE.BufferAttribute(compactIds(this.L.slice(0, n)), 1));
-    g.setIndex(new THREE.BufferAttribute(n <= 65536 ? new Uint16Array(this.I.subarray(0, this.ni)) : this.I.slice(0, this.ni), 1));
+    const g = new THREE.BufferGeometry(), n = this.n, buf = this.buf;
+    g.setAttribute('position', new THREE.BufferAttribute(buf.P.slice(0, n * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(buf.N.slice(0, n * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(buf.C.slice(0, n * 3), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(buf.U.slice(0, n * 2), 2));
+    g.setAttribute('aLayer', new THREE.BufferAttribute(compactIds(buf.L.slice(0, n)), 1));
+    g.setIndex(new THREE.BufferAttribute(n <= 65536 ? new Uint16Array(buf.I.subarray(0, this.ni)) : buf.I.slice(0, this.ni), 1));
+    this.buf = null;
+    releaseGeometry(buf);
     return new THREE.Mesh(g, mat);
   }
 }
@@ -216,7 +266,7 @@ class GB {
 // A buffer that takes everything and keeps nothing: the half of a building that a pass does not want (the level notes at buildBuildingsIter).
 class NullGB {
   constructor() { this.n = 0; this.ni = 0; }
-  v() { return 0; } q() {} t() {} tUp() {} tDown() {}
+  v() { return 0; } q() {} strip() {} panel() {} slab() {} t() {} tUp() {} tDown() {}
 }
 
 // =====================================================================================
@@ -549,7 +599,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     for (let i = 0; i < sides; i++) {
       const a0 = i / sides * 6.2832, a1 = (i + 1) / sides * 6.2832, am = (a0 + a1) / 2;
       const x0 = cx + Math.cos(a0) * rad, z0 = cz + Math.sin(a0) * rad, x1 = cx + Math.cos(a1) * rad, z1 = cz + Math.sin(a1) * rad;
-      gb.q([x0, y0, z0, 0, 0, k * .8], [x1, y0, z1, .5, 0, k * .8], [x1, y1, z1, .5, .5, k], [x0, y1, z0, 0, .5, k], Math.cos(am), 0, Math.sin(am), L, col);
+      gb.panel(x0, z0, x1, z1, y0, y1, .5, .5, k * .8, k, Math.cos(am), Math.sin(am), L, col);
       if (i >= 1 && i <= sides - 2) gb.tUp([cx + Math.cos(0) * rad, y1, cz + Math.sin(0) * rad, 1, .5, k], [x0, y1, z0, 0, 0, k], [x1, y1, z1, 1, 0, k], L, col);
     }
   }
@@ -678,14 +728,14 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const so = (stack !== undefined ? 0.03 : 0) - grec; // stacked volumes sit 3 cm proud of the base mass parapet below them
         const x0 = ax + dx * t0 + nx * so, z0 = az + dz * t0 + nz * so, x1 = ax + dx * t1 + nx * so, z1 = az + dz * t1 + nz * so;
         const c0 = kc(t0), c1 = kc(t1), j0 = 0.95 + 0.1 * hh(x0, z0), j1 = 0.95 + 0.1 * hh(x1, z1);
-        gbuf.q([x0, yb0, z0, u0 + uo, v0, k0 * c0 * j0], [x1, yb1, z1, u1 + uo, v0, k0 * c1 * j1], [x1, yt1, z1, u1 + uo, v1, k1 * c1 * j1], [x0, yt0, z0, u0 + uo, v1, k1 * c0 * j0], nx, 0, nz, lay, col);
+        gbuf.strip(x0, z0, x1, z1, yb0, yb1, yt0, yt1, u0 + uo, u1 + uo, v0, v1, k0 * c0 * j0, k0 * c1 * j1, k1 * c1 * j1, k1 * c0 * j0, nx, nz, lay, col);
       };
       if (E.fence && kind === 'street' && len > 8 && DET) {   // the estate plot's railing (see the set-back loop): one alpha quad per 6 m, plinth + hedge + iron bars in one layer
         const m = 1.2, n = Math.ceil((len - 2 * m) / 6), f = E.fence;
         for (let i = 0; i < n; i++) {
           const t0 = m + (len - 2 * m) * i / n, t1 = m + (len - 2 * m) * (i + 1) / n;
           const x0 = ax + ux * t0 + nx * f, z0 = az + uz * t0 + nz * f, x1 = ax + ux * t1 + nx * f, z1 = az + uz * t1 + nz * f, g0 = groundY(x0, z0) - 0.05, g1 = groundY(x1, z1) - 0.05, u1 = (t1 - t0) / 3.2, uu = t0 / 3.2;
-          dc.r.q([x0, g0, z0, uu, 0, 1], [x1, g1, z1, uu + u1, 0, 1], [x1, g1 + 1.6, z1, uu + u1, 1, 1], [x0, g0 + 1.6, z0, uu, 1, 1], nx, 0, nz, LID.fence_h, white);
+          dc.r.strip(x0, z0, x1, z1, g0, g1, g0 + 1.6, g1 + 1.6, uu, uu + u1, 0, 1, 1, 1, 1, 1, nx, nz, LID.fence_h, white);
         }
       }
       const foot0 = E.ga - 0.3, foot1 = E.gb - 0.3;
@@ -770,15 +820,15 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         if (rec) {   // the arcade: the underside of the block, the two returns and a row of columns
           const cc = B.conc, rx = -nx * rec, rz = -nz * rec;
           if (BASE) gbuf.q([ax, yg, az, 0, 0, .45], [bx, yg, bz, len / 3, 0, .45], [bx + rx, yg, bz + rz, len / 3, rec / 3, .45], [ax + rx, yg, az + rz, 0, rec / 3, .45], 0, -1, 0, L.blank, cc);
-          if (BASE) gbuf.q([ax, foot0, az, 0, 0, .8], [ax + rx, foot0, az + rz, 1, 0, .6], [ax + rx, yg, az + rz, 1, 1, .6], [ax, yg, az, 0, 1, .8], ux, 0, uz, L.blank, cc);
-          if (BASE) gbuf.q([bx, foot1, bz, 0, 0, .8], [bx + rx, foot1, bz + rz, 1, 0, .6], [bx + rx, yg, bz + rz, 1, 1, .6], [bx, yg, bz, 0, 1, .8], -ux, 0, -uz, L.blank, cc);
+          if (BASE) gbuf.strip(ax, az, ax + rx, az + rz, foot0, foot0, yg, yg, 0, 1, 0, 1, .8, .6, .6, .8, ux, uz, L.blank, cc);
+          if (BASE) gbuf.strip(bx, bz, bx + rx, bz + rz, foot1, foot1, yg, yg, 0, 1, 0, 1, .8, .6, .6, .8, -ux, -uz, L.blank, cc);
           const nc = Math.max(2, Math.round(len / 6.2) + 1);
           for (let k = 0; k < nc; k++) {   // a column: front and two sides, 0.7 m wide and 0.6 m deep, from the pavement to the underside of the block
             const s0 = Math.min(len - 0.75, 0.05 + (len - 0.8) * k / (nc - 1)), s1 = s0 + 0.7, yb = foot0 + (foot1 - foot0) * (s0 + 0.35) / len, dpc = 0.6;
             const p0x = ax + ux * s0, p0z = az + uz * s0, p1x = ax + ux * s1, p1z = az + uz * s1;
-            if (BASE) gbuf.q([p0x, yb, p0z, 0, 0, .78], [p1x, yb, p1z, .6, 0, .78], [p1x, yg, p1z, .6, 1, .9], [p0x, yg, p0z, 0, 1, .9], nx, 0, nz, L.blank, cc);
-            if (BASE) gbuf.q([p0x, yb, p0z, 0, 0, .7], [p0x - nx * dpc, yb, p0z - nz * dpc, .5, 0, .7], [p0x - nx * dpc, yg, p0z - nz * dpc, .5, 1, .8], [p0x, yg, p0z, 0, 1, .8], -ux, 0, -uz, L.blank, cc);
-            if (BASE) gbuf.q([p1x, yb, p1z, 0, 0, .7], [p1x - nx * dpc, yb, p1z - nz * dpc, .5, 0, .7], [p1x - nx * dpc, yg, p1z - nz * dpc, .5, 1, .8], [p1x, yg, p1z, 0, 1, .8], ux, 0, uz, L.blank, cc);
+            if (BASE) gbuf.panel(p0x, p0z, p1x, p1z, yb, yg, .6, 1, .78, .9, nx, nz, L.blank, cc);
+            if (BASE) gbuf.panel(p0x, p0z, p0x - nx * dpc, p0z - nz * dpc, yb, yg, .5, 1, .7, .8, -ux, -uz, L.blank, cc);
+            if (BASE) gbuf.panel(p1x, p1z, p1x - nx * dpc, p1z - nz * dpc, yb, yg, .5, 1, .7, .8, ux, uz, L.blank, cc);
           }
         }
         // upper floors
@@ -903,7 +953,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           const px0 = ax + dx * t0, pz0 = az + dz * t0, px1 = ax + dx * t1, pz1 = az + dz * t1, qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp;
           const yw = yB + 0.55, fa = 0.3, sl = Math.hypot(dp, yw - yB), sx = nx * (yw - yB) / sl, sy = dp / sl, sz = nz * (yw - yB) / sl, LB = LID.blank, ir = B.iron;
           dbuf.q([px0, yw, pz0, 0, 0, 1], [px1, yw, pz1, 1, 0, 1], [qx1, yB, qz1, 1, .3, 1], [qx0, yB, qz0, 0, .3, 1], sx, sy, sz, LB, CANOPY_GLASS);
-          dbuf.q([qx0, yB - fa, qz0, 0, 0, .8], [qx1, yB - fa, qz1, 1, 0, .8], [qx1, yB, qz1, 1, .1, .9], [qx0, yB, qz0, 0, .1, .9], nx, 0, nz, LB, ir);
+          dbuf.panel(qx0, qz0, qx1, qz1, yB - fa, yB, 1, .1, .8, .9, nx, nz, LB, ir);
           dbuf.q([px0, yw - fa, pz0, 0, 0, .45], [px1, yw - fa, pz1, 1, 0, .45], [qx1, yB - fa, qz1, 1, .3, .45], [qx0, yB - fa, qz0, 0, .3, .45], 0, -1, 0, LB, ir);
           dbuf.t([px0, yw, pz0, 0, 0, .7], [qx0, yB, qz0, .3, 0, .8], [px0, yw - fa, pz0, 0, .1, .6], -ux, 0, -uz, LB, ir); dbuf.t([qx0, yB - fa, qz0, 0, 0, .7], [qx0, yB, qz0, .3, .1, .8], [px0, yw - fa, pz0, 0, .1, .6], -ux, 0, -uz, LB, ir);
           dbuf.t([px1, yw, pz1, 0, 0, .7], [qx1, yB, qz1, .3, 0, .8], [px1, yw - fa, pz1, 0, .1, .6], ux, 0, uz, LB, ir); dbuf.t([qx1, yB - fa, qz1, 0, 0, .7], [qx1, yB, qz1, .3, .1, .8], [px1, yw - fa, pz1, 0, .1, .6], ux, 0, uz, LB, ir);
@@ -913,20 +963,20 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           if (w2 < 0.6) return;
           const cx = ax + dx * t, cz = az + dz * t, th = 0.2, yb = yFloor + 0.05, yt = yb + th, px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
           const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp, sl = slabC, LB = L.blank;
-          dbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
-          dbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
-          dbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);   // the floor: without it a balcony seen from above was a rail over nothing (Albergheria, the owner, 8 Dec 2026)
-          dbuf.q([px0, yb, pz0, 0, 0, .8], [qx0, yb, qz0, .3, 0, .8], [qx0, yt, qz0, .3, .1, .9], [px0, yt, pz0, 0, .1, .9], -ux, 0, -uz, LB, sl);
-          dbuf.q([px1, yb, pz1, 0, 0, .8], [qx1, yb, qz1, .3, 0, .8], [qx1, yt, qz1, .3, .1, .9], [px1, yt, pz1, 0, .1, .9], ux, 0, uz, LB, sl);
+          dbuf.panel(qx0, qz0, qx1, qz1, yb, yt, 1, .1, .85, .95, nx, nz, LB, sl);
+          dbuf.slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, yb, .5, -1, LB, sl);
+          dbuf.slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, yt, 1, 1, LB, sl);   // the floor: without it a balcony seen from above was a rail over nothing (Albergheria, the owner, 8 Dec 2026)
+          dbuf.panel(px0, pz0, qx0, qz0, yb, yt, .3, .1, .8, .9, -ux, -uz, LB, sl);
+          dbuf.panel(px1, pz1, qx1, qz1, yb, yt, .3, .1, .8, .9, ux, uz, LB, sl);
           for (let k = 0; k <= nBr; k++) {   // a bracket is a triangle of stone against the wall, seen from both sides
             const o = -w2 + 0.3 + (2 * w2 - 0.6) * k / nBr, bx0 = cx + ux * o, bz0 = cz + uz * o;
             const A = [bx0, yb, bz0, 0, 0, .5], Bq = [bx0 + nx * dp * .9, yb, bz0 + nz * dp * .9, .3, 0, .6], Cq = [bx0, yb - .55, bz0, 0, .3, .45];
             dbuf.t(A, Bq, Cq, ux, 0, uz, LB, sl); dbuf.t(A, Bq, Cq, -ux, 0, -uz, LB, sl);
           }
           const rl = L[rl0], rb = yt, rt = yt + 1.0, ins = 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
-          dc.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, white);
-          dc.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, white);
-          dc.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, white);
+          dc.r.panel(rx0, rz0, rx1, rz1, rb, rt, wu, 1, 1, 1, nx, nz, rl, white);
+          dc.r.panel(px0 + ux * ins, pz0 + uz * ins, rx0 + ux * ins, rz0 + uz * ins, rb, rt, du, 1, 1, 1, -ux, -uz, rl, white);
+          dc.r.panel(px1 - ux * ins, pz1 - uz * ins, rx1 - ux * ins, rz1 - uz * ins, rb, rt, du, 1, 1, 1, ux, uz, rl, white);
           clut(HABIT.old, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
         }
@@ -935,13 +985,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           if (w2 < 0.8) return;
           const cx = ax + dx * t, cz = az + dz * t, th = 0.17, yb = yFloor + 0.08, yt = yb + th, px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
           const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp, sl = B.slab, LB = L.blank;
-          dbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
-          dbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
-          dbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);
+          dbuf.panel(qx0, qz0, qx1, qz1, yb, yt, 1, .1, .85, .95, nx, nz, LB, sl);
+          dbuf.slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, yb, .5, -1, LB, sl);
+          dbuf.slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, yt, 1, 1, LB, sl);
           const rl = L[rl0], rc = rl0 === 'rail_s' ? sl : white, rb = yt, rt = yt + 1.0, ins = 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
-          dc.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, rc);
-          if (sl0) dc.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, rc);
-          if (sr0) dc.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, rc);
+          dc.r.panel(rx0, rz0, rx1, rz1, rb, rt, wu, 1, 1, 1, nx, nz, rl, rc);
+          if (sl0) dc.r.panel(px0 + ux * ins, pz0 + uz * ins, rx0 + ux * ins, rz0 + uz * ins, rb, rt, du, 1, 1, 1, -ux, -uz, rl, rc);
+          if (sr0) dc.r.panel(px1 - ux * ins, pz1 - uz * ins, rx1 - ux * ins, rz1 - uz * ins, rb, rt, du, 1, 1, 1, ux, uz, rl, rc);
           clut(HABIT.pw, cx, cz, yt, rt, w2, dp, sl0, sr0, yFloor);
           stats.balconies++;
         }
@@ -950,12 +1000,12 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           const cx = ax + dx * t, cz = az + dz * t, dp = 0.78, th = 0.16, yb = yFloor + 0.09, yt = yb + th;
           const px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
           const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp, sl = B.slab, LB = L.blank;
-          dbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);
-          dbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
-          dbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
+          dbuf.slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, yt, 1, 1, LB, sl);
+          dbuf.slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, yb, .5, -1, LB, sl);
+          dbuf.panel(qx0, qz0, qx1, qz1, yb, yt, 1, .1, .85, .95, nx, nz, LB, sl);
           if (w2 < 2.5) { // end caps of a long continuous slab are almost always hidden by the neighbouring wall or too small to read
-            dbuf.q([px0, yb, pz0, 0, 0, .8], [qx0, yb, qz0, .3, 0, .8], [qx0, yt, qz0, .3, .1, .9], [px0, yt, pz0, 0, .1, .9], -ux, 0, -uz, LB, sl);
-            dbuf.q([px1, yb, pz1, 0, 0, .8], [qx1, yb, qz1, .3, 0, .8], [qx1, yt, qz1, .3, .1, .9], [px1, yt, pz1, 0, .1, .9], ux, 0, uz, LB, sl);
+            dbuf.panel(px0, pz0, qx0, qz0, yb, yt, .3, .1, .8, .9, -ux, -uz, LB, sl);
+            dbuf.panel(px1, pz1, qx1, qz1, yb, yt, .3, .1, .8, .9, ux, uz, LB, sl);
           }
           if (brackets) {
             const offs = nBr ? Array.from({ length: nBr + 1 }, (_, k) => -w2 + 0.3 + (2 * w2 - 0.6) * k / nBr) : [-w2 + 0.25, w2 - 0.25];
@@ -965,9 +1015,9 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             }
           }
           const rl = L[rl0], rb = yt, rt = yt + 1.0, ins = 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
-          dc.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, white);
-          dc.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, white);
-          dc.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, white);
+          dc.r.panel(rx0, rz0, rx1, rz1, rb, rt, wu, 1, 1, 1, nx, nz, rl, white);
+          dc.r.panel(px0 + ux * ins, pz0 + uz * ins, rx0 + ux * ins, rz0 + uz * ins, rb, rt, du, 1, 1, 1, -ux, -uz, rl, white);
+          dc.r.panel(px1 - ux * ins, pz1 - uz * ins, rx1 - ux * ins, rz1 - uz * ins, rb, rt, du, 1, 1, 1, ux, uz, rl, white);
           clut(HABIT.pal, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
         }
@@ -1016,13 +1066,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           const d = h ? B.corn * h.cornK : B.corn ?? S.corn, ext = len > 4 * d ? d : 0, sA = E.reflexA && (!h || h.i0 === 0) ? 0 : h && h.i0 > 0 ? 0 : ext, sB = E.reflexB && (!h || h.i1 === nb) ? 0 : h && h.i1 < nb ? 0 : ext;
           const l0 = h ? bt(h.i0) * len : 0, l1 = h ? bt(h.i1) * len : len;
           const x0 = ax + ux * l0 - ux * sA, z0 = az + uz * l0 - uz * sA, x1 = ax + ux * l1 + ux * sB, z1 = az + uz * l1 + uz * sB, yb = yTop - 0.42, yt = yTop + 0.02, ox0 = x0 + nx * d, oz0 = z0 + nz * d, ox1 = x1 + nx * d, oz1 = z1 + nz * d, ll = (l1 - l0) / 1.2, st = h ? h.stone : B.stone;
-          if (BASE) gbuf.q([ox0, yb, oz0, 0, 0, .95], [ox1, yb, oz1, ll, 0, .95], [ox1, yt, oz1, ll, 1, 1], [ox0, yt, oz0, 0, 1, 1], nx, 0, nz, L.cornice, st);   // (the cornice's front stays in the base; its underside, its top and the underside of the second moulding are under a pixel from 150 m, so they ride with the detail pass)
-          if (DET) dbuf.q([x0, yb, z0, 0, 0, .55], [x1, yb, z1, 1, 0, .55], [ox1, yb, oz1, 1, .3, .55], [ox0, yb, oz0, 0, .3, .55], 0, -1, 0, L.blank, st);
-          if (DET) dbuf.q([x0, yt, z0, 0, 0, 1], [x1, yt, z1, 1, 0, 1], [ox1, yt, oz1, 1, .3, 1], [ox0, yt, oz0, 0, .3, 1], 0, 1, 0, L.blank, st);
+          if (BASE) gbuf.panel(ox0, oz0, ox1, oz1, yb, yt, ll, 1, .95, 1, nx, nz, L.cornice, st);   // (the cornice's front stays in the base; its underside, its top and the underside of the second moulding are under a pixel from 150 m, so they ride with the detail pass)
+          if (DET) dbuf.slab(x0, z0, x1, z1, ox1, oz1, ox0, oz0, yb, .55, -1, L.blank, st);
+          if (DET) dbuf.slab(x0, z0, x1, z1, ox1, oz1, ox0, oz0, yt, 1, 1, L.blank, st);
           if (ROOFS && d >= 0.25 && (B.old || S.nobile)) {   // [rooftops] a crowning cornice is stepped: a second, shallower moulding (the architrave band) under the main one
             const d2 = d * 0.45, yb2 = yb - 0.34, px0 = x0 + nx * d2, pz0 = z0 + nz * d2, px1 = x1 + nx * d2, pz1 = z1 + nz * d2;
-            if (BASE) gbuf.q([px0, yb2, pz0, 0, 0, .9], [px1, yb2, pz1, ll, 0, .9], [px1, yb, pz1, ll, .7, .97], [px0, yb, pz0, 0, .7, .97], nx, 0, nz, L.cornice, st);
-            if (DET) dbuf.q([x0, yb2, z0, 0, 0, .5], [x1, yb2, z1, 1, 0, .5], [px1, yb2, pz1, 1, .3, .5], [px0, yb2, pz0, 0, .3, .5], 0, -1, 0, L.blank, st);
+            if (BASE) gbuf.panel(px0, pz0, px1, pz1, yb2, yb, ll, .7, .9, .97, nx, nz, L.cornice, st);
+            if (DET) dbuf.slab(x0, z0, x1, z1, px1, pz1, px0, pz0, yb2, .5, -1, L.blank, st);
           }
         }
       }
@@ -1032,11 +1082,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         if (hs) { for (const h of hs.h) { col = h.col; strip(bt(h.i0), bt(h.i1), yTop, yTop, yTop + parH, yTop + parH, 0, parH / 4, L.blank, 0.9, 1, bt(h.i0) * len / 4, bt(h.i1) * len / 4); } col = B.col; }
         else strip(0, 1, yTop, yTop, yTop + parH, yTop + parH, 0, parH / 4, L.blank, 0.9, 1, 0, len / 4);
         const x0 = ax - ux * sA, z0 = az - uz * sA, x1 = bx + ux * sB, z1 = bz + uz * sB, ix0 = x0 - nx * t, iz0 = z0 - nz * t, ix1 = x1 - nx * t, iz1 = z1 - nz * t;
-        if (BASE) gbuf.q([ix0, yTop, iz0, 0, 0, .85], [ix1, yTop, iz1, len / 4, 0, .85], [ix1, yTop + parH, iz1, len / 4, parH / 4, 1], [ix0, yTop + parH, iz0, 0, parH / 4, 1], -nx, 0, -nz, L.blank, col);
+        if (BASE) gbuf.panel(ix0, iz0, ix1, iz1, yTop, yTop + parH, len / 4, parH / 4, .85, 1, -nx, -nz, L.blank, col);
         if (BASE) gbuf.q([x0, yTop + parH, z0, 0, 0, 1], [x1, yTop + parH, z1, 1, 0, 1], [ix1, yTop + parH, iz1, 1, .2, 1], [ix0, yTop + parH, iz0, 0, .2, 1], 0, 1, 0, L.blank, B.stone);
         if (DET && B.roofRail && kind !== 'court') {   // [rooftops] a railing on the parapet: the post-war terraces are used (washing, chairs), so the low parapet carries a rail
           const rl0 = B.roofRail, rl = L[rl0], rc = rl0 === 'rail_s' ? B.slab : white, rb = yTop + parH, rt = rb + 0.75, xm0 = x0 - nx * t / 2, zm0 = z0 - nz * t / 2, xm1 = x1 - nx * t / 2, zm1 = z1 - nz * t / 2, wu = len / 1.6;
-          dc.r.q([xm0, rb, zm0, 0, 0, 1], [xm1, rb, zm1, wu, 0, 1], [xm1, rt, zm1, wu, 0.75, 1], [xm0, rt, zm0, 0, 0.75, 1], nx, 0, nz, rl, rc);
+          dc.r.panel(xm0, zm0, xm1, zm1, rb, rt, wu, 0.75, 1, 1, nx, nz, rl, rc);
         }
       }
     }
