@@ -1209,14 +1209,16 @@ function spriteMaterial() {
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\ntransformedNormal = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
 { float sI = floor( mod( atan( -instanceMatrix[ 0 ].z, instanceMatrix[ 0 ].x ) + 6.2831853, 6.2831853 ) / ${SPR_TURN.toFixed(8)} + 0.5 ), sC = mod( sI, ${SPRITE_COLS}.0 ), sR = floor( sI / ${SPRITE_COLS}.0 );
-  vMapUv = vec2( ( sC + 0.004 + uv.x * 0.992 ) / ${SPRITE_COLS}.0, 1.0 - ( sR + 0.004 + ( 1.0 - uv.y ) * 0.992 ) / ${SPRITE_ROWS}.0 ); }`)
+  // Mirror inside the inset. Reflecting geometry reverses triangle winding
+  // and a front-sided material would cull roughly half the plants.
+  float sx = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453) < .5 ? 1. - uv.x : uv.x;
+  vMapUv = vec2( ( sC + 0.004 + sx * 0.992 ) / ${SPRITE_COLS}.0, 1.0 - ( sR + 0.004 + ( 1.0 - uv.y ) * 0.992 ) / ${SPRITE_ROWS}.0 ); }`)
       .replace('#include <project_vertex>', `vec4 bbO = modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
 vec3 bbU = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), bbR = normalize( cross( bbU, vec3( 0.0, 0.0, 1.0 ) ) );
-float bbF = fract( sin( dot( instanceMatrix[ 3 ].xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) < 0.5 ? -1.0 : 1.0;   // every other plant is the picture mirrored
-vec4 mvPosition = bbO + vec4( ( bbR * transformed.x * bbF + bbU * transformed.y ) * length( instanceMatrix[ 1 ].xyz ), 0.0 );
+vec4 mvPosition = bbO + vec4( ( bbR * transformed.x + bbU * transformed.y ) * length( instanceMatrix[ 1 ].xyz ), 0.0 );
 gl_Position = projectionMatrix * mvPosition;`);
   };
-  m.customProgramCacheKey = () => 'scrub-sprite-3';
+  m.customProgramCacheKey = () => 'scrub-sprite-4';
   return m;
 }
 // Solid fronds and branches sample only opaque white. Keep wind, bark
