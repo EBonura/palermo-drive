@@ -67,18 +67,73 @@ function folkPanel(g, w, h, seed) {
 export const T_FOLK_REAR = artTex(512, 200, (g, w, h) => folkPanel(g, w, h, 11));
 export const T_FOLK_CAB = artTex(384, 190, (g, w, h) => folkPanel(g, w, h, 29));
 export const T_CHECK = artTex(64, 64, g => { for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = (x + y) % 2 ? '#fdfbf2' : '#1c4fb8'; g.fillRect(x * 32, y * 32, 32, 32); } }, [1, 12]);
+// A painted pressing, laid out across the cab's half-ellipse. The lower lip
+// catches road dust. UV rows follow the body stations, not world height.
+function pressing(g,w,h) {
+  const rand=rngOf(284);
+  const shade=g.createLinearGradient(0,0,0,h);
+  for(const [t,c] of [[0,'#737574'],[.075,'#c4c4bd'],[.19,'#fefdfa'],[.37,'#eeeeed'],[.6,'#dddeda'],[.76,'#bbb8aa'],[.95,'#77746c'],[1,'#655f55']]) shade.addColorStop(t,c);
+  g.fillStyle=shade;g.fillRect(0,0,w,h);
+  for(const x of [0,w]) {
+    const edge=g.createLinearGradient(x,0,x===0?58:w-58,0);
+    edge.addColorStop(0,'#342b2499');edge.addColorStop(1,'#342b2400');g.fillStyle=edge;
+    g.fillRect(x?x-58:0,0,58,h);
+  }
+  for(const [x,y,r] of [[256,153,48],[119,151,22],[393,151,22]]) {
+    const shadow=g.createRadialGradient(x,y,r*.52,x,y,r);
+    shadow.addColorStop(0,'#20190ecc');shadow.addColorStop(1,'#20190e00');
+    g.fillStyle=shadow;g.fillRect(x-r,y-r,2*r,2*r);
+  }
+  for(const x of [12,w-15]) {
+    g.fillStyle='#322f2c88';g.fillRect(x,0,2,h);
+    g.fillStyle='#ffffff9a';g.fillRect(x+2,0,1,h);
+    for(let y=36;y<h;y+=52) {
+      g.fillStyle='#514838';g.fillRect(x+6,y,4,4);
+      g.fillStyle='#eeeadf';g.fillRect(x+6,y,3,2);
+    }
+  }
+  for(let i=0;i<700;i++) {
+    const x=rand()*w,y=h*(1-rand()**3);
+    g.fillStyle=i%4?'#60473437':'#fff5c656';
+    g.fillRect(x,y,rand()*2+.45,rand()*1.6+.3);
+  }
+  const pixels=g.getImageData(0,0,w,h);
+  for(let i=0;i<pixels.data.length;i+=4) {
+    const n=(rand()-.5)*18;
+    for(let j=0;j<3;j++) pixels.data[i+j]+=n;
+  }
+  g.putImageData(pixels,0,0);
+}
+const ENAMEL=artTex(512,256,pressing);
 export const T_CANVAS = artTex(256, 256, (g, w, h) => {
   const R = rngOf(5); g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
   for (let i=0; i<w; i+=3) {
     g.fillStyle = `rgba(83,64,44,${.06+R()*.1})`;
     g.fillRect(i,0,1,h); g.fillRect(0,i,w,1);
+    for(let y=0;y<h;y+=6) {
+      g.fillStyle=R()<.5?'#eee3cd56':'#705f451e';
+      g.fillRect(i+(y%12?1:0),y,2,3);
+    }
   }
   for (let i=0; i<5; i++) {
     const x = w*(i+.5)/5, fold = g.createLinearGradient(x-24,0,x+24,0);
     fold.addColorStop(0,'#48321a00'); fold.addColorStop(.4,'#48321a18'); fold.addColorStop(.63,'#ffffff26'); fold.addColorStop(1,'#48321a00');
     g.fillStyle=fold; g.fillRect(x-24,0,48,h);
   }
-}, [2, 2]);
+  // Bound edges, double stitching, and the uneven colour of unbleached canvas.
+  for (let y=0;y<h;y+=16) {
+    const x=R()*w;
+    g.fillStyle='#94744714';g.fillRect(x,y,1,16);
+  }
+  for (const y of [1,7,248,254]) {
+    g.fillStyle='#75543846';g.fillRect(0,y,w,1.5);
+    g.fillStyle='#fff9eb';for(let x=0;x<w;x+=6) g.fillRect(x,y,4,.9);
+  }
+  const shade=g.createLinearGradient(0,0,0,h);
+  shade.addColorStop(0,'#66411b44');shade.addColorStop(.08,'#66411b00');
+  shade.addColorStop(.91,'#66411b00');shade.addColorStop(1,'#66411b55');
+  g.fillStyle=shade;g.fillRect(0,0,w,h);
+}, [1, 1]);
 export const T_WOOD = artTex(512, 256, (g, w, h) => {
   const R = rngOf(3), n = 6, sh = h / n;
   for (let i = 0; i < n; i++) {
@@ -96,6 +151,10 @@ export const T_WOOD = artTex(512, 256, (g, w, h) => {
     g.restore();
     g.fillStyle = 'rgba(255,230,170,0.22)'; g.fillRect(0, i * sh + 2, w, 3);
     g.fillStyle = '#2e1a0c'; g.fillRect(0, i * sh, w, 2);
+    for(const x of [12,w-12]) {
+      g.fillStyle='#402c1b';g.beginPath();g.arc(x,(i+.5)*sh,3,0,TAU);g.fill();
+      g.fillStyle='#d7c5ab';g.fillRect(x-2,(i+.5)*sh-2,4,1.5);
+    }
   }
 });
 
@@ -317,7 +376,7 @@ export function tickShared(t) {
 // ---------- paint ----------
 // Calessino: its seven painted materials (original liveries). Other vehicles: body + trim.
 const LIV_CAL = {
-  blu:      { body: '#1d4fd0', arch: '#1d4fd0', roof: '#f3efe4', door: '#f3efe4', pillar: '#1d4fd0', cab: '#1d4fd0', rear: 'wood' },
+  blu:      { body: '#265681', arch: '#265681', roof: '#ebddc0', door: '#ebddc0', pillar: '#265681', cab: '#265681', rear: 'wood' },
   bianco:   { body: '#f1efe8', arch: '#f1efe8', roof: '#7a1830', door: '#7a1830', pillar: '#f1efe8', cab: '#f1efe8', rear: 'wood' },
   carretto: { body: '#f0c000', arch: '#d42a1f', roof: '#74182c', door: '#74182c', pillar: 'check', cab: 'folk', rear: 'folk' },
   rosanero: { body: '#f08cb4', arch: '#17131a', roof: '#17131a', door: '#17131a', pillar: '#17131a', cab: '#f08cb4', rear: 'wood' },
@@ -339,6 +398,13 @@ const PAINT = {
 const makeSet = type => {
   if (type === 'calessino') {
     const m = { body: std('#1d4fd0', 0.32, 0.15), arch: std('#1d4fd0', 0.32, 0.15), cab: std('#1d4fd0', 0.32, 0.15), rear: std('#ffffff', 0.45), roof: std('#f3efe4', 0.9), door: std('#f3efe4', 0.9), pillar: std('#1d4fd0', 0.32, 0.15) };
+    m.cab.roughness=.31; m.cab.metalness=.43;
+    m.cab.roughnessMap=ENAMEL;
+    m.body.roughness=.29; m.body.metalness=.34;
+    m.arch.roughness=.28; m.arch.metalness=.38;
+    m.rear.roughness=.61;
+    m.roof.bumpMap=m.door.bumpMap=T_CANVAS;
+    m.roof.bumpScale=m.door.bumpScale=.00065;
     m.roof.map = m.door.map = T_CANVAS; m.roof.side = THREE.DoubleSide; m.arch.side = THREE.DoubleSide;
     return m;
   }
@@ -355,7 +421,8 @@ export function paintSet(type, set, id) {
     paint(set.body, L.body); paint(set.arch, L.arch);
     paint(set.roof, L.roof, T_CANVAS); set.roof.color.set(L.roof); paint(set.door, L.door, T_CANVAS); set.door.color.set(L.door);
     L.pillar === 'check' ? paint(set.pillar, null, T_CHECK) : paint(set.pillar, L.pillar);
-    L.cab === 'folk' ? paint(set.cab, null, T_FOLK_CAB) : paint(set.cab, L.cab);
+    if (L.cab === 'folk') paint(set.cab,null,T_FOLK_CAB);
+    else { paint(set.cab,null,ENAMEL); set.cab.color.set(L.cab); }
     paint(set.rear, null, L.rear === 'folk' ? T_FOLK_REAR : T_WOOD);
     return true;
   }

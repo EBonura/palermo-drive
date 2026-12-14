@@ -3,6 +3,7 @@
 // A rig is { root, lean, tilt, bar, wheels, meshes, ... , pose(p), dispose() }, see instantiate() at the bottom.
 // Everything is built from boxes, cylinders and spheres in car-frame coordinates (origin on the ground under the middle of the
 // vehicle, +z forward, +x left, y up) by src/player/vehicle-kit.js, one merged mesh per material per group. A few thousand triangles each.
+import { passengerCab, cushion } from './calessino.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, box, cyl, cylX, linerX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
@@ -187,7 +188,9 @@ function calessinoHood(T, M) {
   const seal = windowPath(new THREE.Shape(),.514,.305);
   curtain.holes.push(windowPath(new THREE.Path(),.50,.29));
   seal.holes.push(windowPath(new THREE.Path(),.486,.276));
-  T.add(M.roof,new THREE.ShapeGeometry(curtain,3),0,0,-1.60);
+  const back=new THREE.ShapeGeometry(curtain,3), uv=back.attributes.uv;
+  for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)/1.43+.5,(uv.getY(i)-.86)/1.08);
+  T.add(M.roof,back,0,0,-1.60);
   T.add(MAT.dark,new THREE.ShapeGeometry(seal,3),0,0,-1.604,0,PI);
   T.add(MAT.plastic,plane(1.02,.6),0,1.46,-1.596);
   for (const s of [-1,1]) {
@@ -200,20 +203,25 @@ function buildCalessino(K, M, P, A) {
   K.spec.tiltPivot = [0, 0.45, 0]; K.spec.barPos = [0, 1.12, 0.62];
   K.group('tilt', [0, 0.45, 0]).group('bar', [0, 1.12, 0.62]);
   const T = K.on('tilt'), ZB = -1.565, BW = 0.66;
-  const { Z0, ZN } = apeCab(K, M, P, { flank: M.cab, post: M.pillar || M.body, arch: M.arch, wheel: 'lapa' });
+  const Z0 = -.14, ZN = 1.6;
+  passengerCab(K,M,P,addWheel);
   apeRearWheels(K, M, P, { arch: M.arch, wheel: 'lapa' });
   K.stage = 1;
   // the passengers' tub: wood (or painted) sides and back, the floor, the bench
   T.add([M.rear, M.rear, MAT.floor, M.body, M.body, M.rear], new THREE.BoxGeometry(2 * BW, 0.5, Z0 - ZB), 0, 0.59, (Z0 + ZB) / 2);
-  T.add(MAT.seat, box(1.12, 0.28, 0.5), 0, 0.94, -1.2); T.add(MAT.seat, box(1.12, 0.5, 0.09), 0, 1.09, -1.48);
+  T.add(...cushion(1.12, 0.28, 0.5), 0, 0.94, -1.2); T.add(...cushion(1.12, 0.5, 0.11), 0, 1.09, -1.48);
   T.add(M.body, box(2 * BW + 0.02, 0.05, 0.06), 0, 0.86, ZB - 0.0);   // the rail along the top of the back
   calessinoHood(T, M);
   for (const sx of [-1, 1]) {
-    for (const z of [-1.5, -0.2]) T.add(MAT.chrome, cyl(0.017, 0.017, 1.08, 6), sx * 0.64, 1.38, z);
+    for (const z of [-1.5, -0.2]) T.tube(MAT.chrome,[sx*.64,.84,z],[sx*.64,z < -1 ? 1.839 : 1.89,z],.017);
     // half door of the passengers' tub, and the grab rail by the driver
     T.add(M.door, box(0.035, 0.36, 0.86), sx * 0.67, 1.0, -0.86);
     T.add(MAT.chrome, box(0.05, 0.03, 0.9), sx * 0.67, 1.19, -0.86); T.add(MAT.dark, box(0.052, 0.07, 0.2), sx * 0.67, 1.06, -0.6);
-    T.tube(MAT.chrome, [sx * 0.6, 1.02, -0.1], [sx * 0.6, 1.3, -0.16], 0.012);
+    T.tube(MAT.chrome,[sx*.581,.84,-.099],[sx*.64,1.285,-.2],.012);
+    for (const z of [-1.35,-.31]) {
+      T.add(MAT.chrome,box(.031,.477,.045),sx*.668,.59,z);
+      for(const y of [.448,.737]) T.add(MAT.dark,cylX(.011,.011,.009,6),sx*.686,y,z);
+    }
     T.add(MAT.chrome, box(.035,.46,.028),sx*.625,.59,ZB-.013);
     T.add(MAT.chrome, cylX(.022,.022,.145,8),sx*.31,.395,ZB-.024);
     T.add(MAT.dark, box(.095,.11,.104),sx*.45,.34,ZB-.03);
@@ -238,7 +246,8 @@ function buildCalessino(K, M, P, A) {
     kind: 'lapa', spoil: { y: 1.9, z: -1.6, w: 1.3, h: 0.16 }, neon: { x: 0.64, z0: -1.5, z1: 1.2, y: 0.24 }, glow: { w: 2.6, l: 4.0, z: -0.1 },
     roof: { y: 2.04, z: 0.55, w: 0.9 }, rack: { y: 1.94, z: -0.7, w: 1.1, l: 1.2 },
     flank: { x: 0.665, y: 0.59, z: -0.85, l: 1.36, h: 0.4 }, top: null, back: { y: 0.95, z: -1.58, w: 0.9, h: 0.3 }, front: { y: 0.76, z: ZN, w: 0.3, h: 0.3 },
-    heads: [[0, 0.76, ZN - 0.02]], decals: { flank: { x: 0.672, y: 0.59, z: -0.85, l: 1.3, h: 0.4 }, back: { y: 0.6, z: ZB - 0.012, w: 0.9, h: 0.3 }, front: { y: 0.91, z: ZN + 0.004, w: 0.11, h: 0.1 } },
+    cockpitEye: { x: 0, y: 1.455, z: .113 }, cabin: true, nativeDash: true,
+    heads: [[0,.784,1.658]], headRound: .113, decals: { flank: { x: 0.672, y: 0.59, z: -0.85, l: 1.3, h: 0.4 }, back: { y: 0.6, z: ZB - 0.012, w: 0.9, h: 0.3 }, front: { y: 0.91, z: ZN + 0.004, w: 0.11, h: 0.1 } },
     exh: [[0.32, 0.3, -1.6], [-0.32, 0.3, -1.6]], roundTails: true, tails: [[-.527, .55, ZB-.077], [.527, .55, ZB-.077]], sub: { x: 0, y: 0.7, z: -1.8, w: 0.9, h: 0.4, d: 0.34 },
     seats: [{ x: -0.26, z: -1.1, y: 1.04 }, { x: 0.26, z: -1.1, y: 1.04 }], barK: 0.9, steerMax: 0.62, tipMax: 0.17, track: 0.66, rearTrack: 0.66, wheelR: 0.23, len: 3.1,
     chrome(C, m) { C.add(m, box(0.06, 0.06, 1.5), 0.7, 0.36, -0.82); C.add(m, box(0.06, 0.06, 1.5), -0.7, 0.36, -0.82); C.add(m, box(1.1, 0.06, 0.06), 0, 0.42, -1.63); apeChrome(ZN)(C, m); C.add(m, box(0.86, 0.04, 0.04), 0, 1.92, 0.84); },
@@ -1101,6 +1110,15 @@ function instantiate(tpl, livery, local) {
   const Pm = { tilt }, stripObjs = [];
   const driver = Pm.driver = new THREE.Group(); tilt.add(driver);
   const bar = Pm.bar = new THREE.Group(); bar.position.set(sp.barPos[0] - tp[0], sp.barPos[1] - tp[1], sp.barPos[2] - tp[2]); tilt.add(bar);
+  let needle;
+  if (sp.dial) {
+    const pivot = new THREE.Group();
+    pivot.position.set(sp.dial[0], sp.dial[1]-tp[1], sp.dial[2]);
+    pivot.rotation.x = .34;
+    tilt.add(pivot);
+    needle = Pm.needle = new THREE.Group();
+    pivot.add(needle);
+  }
   let sub = null, cone = null;
   if (tpl.groups.sub) { const B = A.sub; sub = Pm.sub = new THREE.Group(); sub.position.set(B.x - tp[0], B.y - tp[1], B.z - tp[2]); tilt.add(sub);
     cone = Pm.cone = new THREE.Group(); cone.position.set(B.x - tp[0], B.y - tp[1], B.z - B.d / 2 - tp[2]); tilt.add(cone); stripObjs.push(sub, cone); }
@@ -1134,6 +1152,7 @@ function instantiate(tpl, livery, local) {
       const l = p.lean || 0;
       if (bank) { lean.rotation.z = -l * tipMax; lean.position.set(0, 0, 0); }
       else if (tipMax) { const th = l * tipMax, px = -track * Math.sign(l); lean.rotation.z = th; lean.position.set(px * (1 - Math.cos(th)), -px * Math.sin(th), 0); }
+      if (needle) needle.rotation.z = (cl01(Math.abs(p.speed || 0)*3.6/120)-.5)*4.5;
       const st = (p.steer || 0) * steerK;
       for (const w of wheels) { if (w.front) w.pivot.rotation.y = st; if (!(p.lockRear && !w.front)) w.spin.rotation.x = p.spin || 0; w.spinner.rotation.x = (p.spin || 0) * 0.45 + (p.t || 0) * 2.4; }
       bar.rotation.y = st * A.barK * (bank ? 1.3 : 1);

@@ -765,9 +765,10 @@ export function createVehicle(env) {
     if (interior) {
       if (!cockpit) { cockpit = new THREE.Group(); cockpit.name = 'player-cockpit'; cockpit.frustumCulled = false; scene.add(cockpit); }
       if (busLength && !busCabin) busCabin = createBusCabin(cockpit);
-      if (!busLength && !carCabin) carCabin = createCarCabin(cockpit);   // the cabins are data (assets/vehicles/cockpit-cabins.json): glass, pillars, door panels, side windows, dials, the three-spoke wheel
+      const nativeDash = !streetData && !!rig?.A?.nativeDash;
+      if (!busLength && !nativeDash && !carCabin) carCabin = createCarCabin(cockpit);   // the cabins are data (assets/vehicles/cockpit-cabins.json): glass, pillars, door panels, side windows, dials, the three-spoke wheel
       if (busCabin) busCabin.root.visible = !!busLength;
-      if (carCabin) carCabin.root.visible = !busLength;
+      if (carCabin) carCabin.root.visible = !busLength && !nativeDash;
       if (showDisplays && !tablet) tablet = createRadioTablet(cockpit);
       if (!phone) phone = createNavigationPhone(cockpit);
       if (!mirrors) mirrors = createCockpitMirrors(cockpit);   // made with the cabin (hidden) so their shaders are compiled before they first show
@@ -780,15 +781,15 @@ export function createVehicle(env) {
       const street = previewing ? null : streetData;
       const anchor = street ? streetCockpitEyes.get(street.model) : rig.A.cockpitEye;
       const scale = street?.scale;
-      const side = anchor.x * (scale?.[0] ?? 1), forward = anchor.z * (scale?.[2] ?? 1) - (showDisplays ? 0.18 : 0);
-      const eye = anchor.y * (scale?.[1] ?? 1) + (showDisplays ? 0.06 : 0);
+      const side = anchor.x * (scale?.[0] ?? 1), forward = anchor.z * (scale?.[2] ?? 1) - (showDisplays && !nativeDash ? 0.18 : 0);
+      const eye = anchor.y * (scale?.[1] ?? 1) + (showDisplays && !nativeDash ? 0.06 : 0);
       _p.set(car.x + Math.cos(car.th) * side + f.x * forward, gy + eye, car.z - Math.sin(car.th) * side + f.z * forward);
       if (!camState.init) camState.pos.copy(_p); else camState.pos.lerp(_p, 1 - Math.exp(-12 * dt));
       camera.position.copy(camState.pos);
-      camera.lookAt(_p.x + f.x * 24, _p.y - (busLength ? 2.1 : showDisplays ? 1.2 : 0), _p.z + f.z * 24);
+      camera.lookAt(_p.x + f.x * 24, _p.y - (nativeDash ? 3.9 : busLength ? 2.1 : showDisplays ? 1.2 : 0), _p.z + f.z * 24);
       camera.rotateZ(cam.roll * 0.5 + car.roll * 0.35);
       setNear(0.08); cockpit.position.copy(camera.position); cockpit.quaternion.copy(camera.quaternion); cockpit.visible = true;
-      if (!busLength) carCabin.update(car);
+      if (!busLength && !nativeDash) carCabin.update(car);
       if (rig) rig.driver.visible = false;   // (the eye is in the driver's head: a model that stays in this view, A.cabin, is drawn without them)
       camState.init = true;
       return;
@@ -946,7 +947,9 @@ export function createVehicle(env) {
     const addInd = (side, x, y, z, geometry = IND_G) => {
       const left = side === 'left';
       const lamps = left ? leftIndLamps : rightIndLamps;
-      lamps.push(addMeshAt(rig.tilt, geometry, left ? leftIndMat : rightIndMat, x - tp[0], y - tp[1], z - tp[2], false));
+      const lamp = addMeshAt(rig.tilt,geometry,left ? leftIndMat : rightIndMat,x-tp[0],y-tp[1],z-tp[2],false);
+      lamps.push(lamp);
+      return lamp;
     };
     const fixed = new THREE.Group(); rig.tilt.add(fixed);   // lamp bodies and exhaust pipes: nothing switches them (mergeStill)
     const headPositions = A.heads?.length ? A.heads
@@ -957,6 +960,12 @@ export function createVehicle(env) {
     // A.headRound: round lamps of that radius (the lorry) in place of the rectangular ones of assets/vehicles/player-lighting.json
     const round = A.headRound > 0 ? (() => { const r = A.headRound, c = new THREE.CylinderGeometry(r * 1.12, r * 1.12, PLAYER_LIGHTING.front.housing[2], 14).rotateX(PI / 2), g = [c, new THREE.CircleGeometry(r * 0.9, 14), new THREE.CircleGeometry(r, 14)]; runtimeDisposables.push(...g); return g; })() : null;
     for (const [x, y, z] of headPositions) {
+      if (A.nativeDash) {
+        // The fluted glass, bezel and reflector are already part of the cab.
+        headLamps.push(addMeshAt(rig.tilt,round[2],headMat,x-tp[0],y-tp[1],z-tp[2],false));
+        for (const sign of [-1,1]) addInd(sign>0?'left':'right',sign*.463,.795,1.384,ROUND_IND_G).rotation.y = PI+sign*.92;
+        continue;
+      }
       const size = round ? 1 : A.kind === 'car' ? 1 : 0.72;
       const hz = A.heads?.length ? z + PLAYER_LIGHTING.front.bodyOffset : Math.max(z + PLAYER_LIGHTING.front.bodyOffset, (A.len || 2) * 0.5 + PLAYER_LIGHTING.front.bodyOffset);   // a model that says where its lamps are (A.heads: the face they sit on) is taken at its word
       const housing = new THREE.Mesh(round ? round[0] : HEAD_CASE_G, headCaseMat);
