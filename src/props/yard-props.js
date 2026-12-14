@@ -9,12 +9,13 @@
 //    Not placed: inside a building, on asphalt or within 7 m of a road edge (the plot wall and its gate stand there), within 1.3 m of a mapped wall, over water, on a slope, on another prop.
 //    Not verified: which plots are really lorry parks; the prop colours (read off the aerial at 0.3 m/px, so only the common ones).
 // B. Marinas. The Arenella harbour and the Acquasanta marina (Villa Igiea) lay nearly empty (src/landmarks/lmc-out-centro-nord.js drew a fifth of the berths as merged landmark hulls, 1,500 to 2,000 triangles
-//    a harbour). The aerial shows every finger pontoon full: white motor boats of 6 to 11 m and sailing boats with a mast, stern to the pontoon, bows out. Here: a motor boat (about 45 triangles) and a
-//    sailing boat with a mast (about 45), both INSTANCED (two draw calls a tile for any number of boats), a berth every 3.7 m on both sides of each mapped pontoon, about one in eight left empty, only where the
+//    a harbour). The aerial shows every finger pontoon full: white motor boats of 6 to 11 m and sailing boats with a mast, stern to the pontoon, bows out. Here: a motor boat (29 triangles) and a
+//    sailing boat with a mast (42), both INSTANCED (two draw calls a tile for any number of boats), a berth every 3.7 m on both sides of each mapped pontoon, about one in eight left empty, only where the
 //    ground is under 0.4 m of water. The pontoon lines are the OSM 'pier' lines read for the old landmark (PIERS below, copied from it; the landmark entries are removed).
-//    Not verified: the real boats and their number; the long yachts of the aerial's main mole are not drawn.
+//    Not verified: the real boats and their number; the longest yachts reuse the motor boat template.
 import * as THREE from 'three';
 import { Freight, freightMaterial, wheels, drum, NEUTRAL } from './freight-geometry.js';
+import { boatGeo, marinaMaterial } from './marina.js';
 import { groundY } from '../core/core.js';
 import { indAt } from '../city/ind-zones.js';
 import { STYLE_FIX } from '../city/height-fix-ovest.js';
@@ -152,26 +153,8 @@ const WSUM = WEIGHTS.reduce((s, w) => s + w[1], 0);
 const pickModel = u => { let r = u * WSUM; for (const [n, w] of WEIGHTS) { if ((r -= w) < 0) return n; } return 'cont20'; };
 
 // ------------------------------------------------------------------ boats (a metre of hull is about 0.3 of beam; the model is 8 m long, bow +z, waterline y 0)
-const WHITE = K('#f4f2ec'), CREAM = K('#e4e1d6'), BLUE_D = K('#2c3a44');
-export function motorBoatGeo() {
-  const m = new MB(), h = 4, w = 1.3, ctr = [0, 0.1, 0];
-  const deck = [[-w, -h], [w, -h], [w * 0.92, h * 0.1], [w * 0.45, h * 0.72], [0, h], [-w * 0.45, h * 0.72], [-w * 0.92, h * 0.1]];
-  for (let i = 0; i < deck.length; i++) { const j = (i + 1) % deck.length; m.face(WHITE, [[deck[i][0], -0.45, deck[i][1]], [deck[j][0], -0.45, deck[j][1]], [deck[j][0], 0.55, deck[j][1]], [deck[i][0], 0.55, deck[i][1]]], ctr, 0.9); }
-  m.face(CREAM, deck.map(p => [p[0], 0.55, p[1]]), ctr, 1);
-  m.frust(0.55, [-0.85, -1.9, 0.85, 0.9], 1.3, [-0.7, -1.7, 0.7, 0.6], WHITE, 0.9, 1);   // cabin
-  m.box(-0.8, 0.8, 0.88, 0.8, 1.05, 0.92, BLUE_D, 1, 1);                                  // windscreen band
-  return m.geo();
-}
-export function sailBoatGeo() {
-  const m = new MB(), h = 4.2, w = 1.05, ctr = [0, 0.1, 0];
-  const deck = [[-w * 0.85, -h], [w * 0.85, -h], [w, -h * 0.1], [w * 0.55, h * 0.55], [0, h], [-w * 0.55, h * 0.55], [-w, -h * 0.1]];
-  for (let i = 0; i < deck.length; i++) { const j = (i + 1) % deck.length; m.face(WHITE, [[deck[i][0], -0.5, deck[i][1]], [deck[j][0], -0.5, deck[j][1]], [deck[j][0], 0.5, deck[j][1]], [deck[i][0], 0.5, deck[i][1]]], ctr, 0.9); }
-  m.face(CREAM, deck.map(p => [p[0], 0.5, p[1]]), ctr, 1);
-  m.frust(0.5, [-0.6, -1.9, 0.6, 0.8], 0.95, [-0.5, -1.7, 0.5, 0.5], WHITE, 0.9, 1);        // low coachroof
-  m.prism(0, 0.9, 0.5, 11.5, 0.05, 4, K('#b9bcc0'));                                         // the mast (square, 4 sides)
-  m.box(-0.11, 0.95, -2.5, 0.11, 1.2, 0.9, K('#e9e6dc'), 0.85, 1);                         // the mainsail, furled on its boom
-  return m.geo();
-}
+export function motorBoatGeo() { return boatGeo(false); }
+export function sailBoatGeo() { return boatGeo(true); }
 
 // ------------------------------------------------------------------ the pontoons
 const pairsOf = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
@@ -329,10 +312,10 @@ export function yardMeshes(set, parent, mat) {
     m.userData.kind = 'yard'; m.userData.maxd = YARD_FAR; m.userData.shadowd = 50; parent.add(m); meshes.push(m); geos.push(g); tris += g.index.count / 3;
   }
   for (const b of set.boats) {
-    const im = new THREE.InstancedMesh(b.geo, mat, b.n); im.name = 'prop_boats'; im.matrixAutoUpdate = false;
+    const im = new THREE.InstancedMesh(b.geo, marinaMaterial(), b.n); im.name = 'prop_boats'; im.matrixAutoUpdate = false;
     im.instanceMatrix.array.set(b.m); im.instanceMatrix.needsUpdate = true; im.instanceColor = new THREE.InstancedBufferAttribute(b.c, 3); im.instanceColor.needsUpdate = true;
     im.computeBoundingSphere(); im.castShadow = false; im.receiveShadow = true; im.userData.kind = 'boats'; im.userData.maxd = BOAT_FAR;
-    parent.add(im); meshes.push(im); geos.push(b.geo); tris += b.geo.attributes.position.count / 3 * b.n;
+    parent.add(im); meshes.push(im); geos.push(b.geo); tris += b.geo.index.count / 3 * b.n;
   }
   return { meshes, geos, tris };
 }

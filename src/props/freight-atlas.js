@@ -17,6 +17,15 @@ for (const [name, [x, y, n = 1]] of Object.entries(cells)) {
   freightUV[name] = [u, v, r, v, r, t, u, t];
 }
 
+// Split the last white swatch. Keep a solid sample for unpainted metal.
+function inset(x, y, w, h) {
+  const u = (448 + x) / 512, v = (64 - y - h) / 256, r = u + w / 512, t = v + h / 256;
+  return [u, v, r, v, r, t, u, t];
+}
+freightUV.bogie = inset(4, 4, 56, 16);
+freightUV.mooring = inset(4, 28, 56, 16);
+freightUV.plain = inset(30, 54, 4, 2);
+
 let texture;
 export function freightAtlas() {
   if (texture) return texture;
@@ -138,7 +147,17 @@ function paint(g) {
       box(0, 4, 64, 5, '#636465'); box(3, 12, 12, 18, '#332c2a');
       for (let i = 0; i < 3; i++) box(4, 13 + i * 6, 10, 3, '#ffdab9');
     }
-    if (name !== 'plain') {
+    if (name === 'plain') {
+      // Triple axle printed on the parked trailers' single opaque bogie.
+      box(0, 0, 64, 24, '#28272a');
+      for (const x of [13, 32, 51]) {
+        disc(x, 12, 8, '#0d1114'); disc(x, 12, 6.5, '#333539');
+        disc(x, 12, 4, '#bbb8ae'); disc(x, 12, 3, '#56575a'); disc(x, 12, 2, '#d8d7cc');
+      }
+      box(0, 24, 64, 24, wash(28, 16, '#5c4c3a', '#aa8a65', '#554d48'));
+      for (let i = 0; i < 115; i++) box(rand() * 64, 26 + rand() * 18, 1, 3, 'rgba(33,27,21,.27)');
+      box(0, 31, 64, 2, '#e0ac42');
+    } else {
       box(0, 36, W, 28, wash(36, 28, 'rgba(72,46,31,0)', 'rgba(72,46,31,.44)'));
       for (let i = 0; i < 60 * n; i++) box(rand() * W, rand() * 64, 1, 1 + rand() * 2, 'rgba(84,48,19,.16)');
     }

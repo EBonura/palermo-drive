@@ -1,5 +1,5 @@
-// Freight-only builder, separate from the unindexed MB used by fuel stations
-// and boats. Bake placement into each local point and keep one draw per yard.
+// Shared indexed prop builder, separate from the unindexed MB used by fuel stations.
+// Bake placement into each local point and keep one draw per yard.
 import * as THREE from 'three';
 import { freightAtlas, freightUV } from './freight-atlas.js';
 
