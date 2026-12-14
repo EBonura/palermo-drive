@@ -138,6 +138,19 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
     }
     return best;
   }
+  // The parked patrol uses the traffic material without instancing.
+  // Keep one mesh across visits so its first link and model build can
+  // happen under the loading screen, before the dance is in range.
+  let parked = null;
+  function patrolMesh() {
+    if (!parked) {
+      parked = new THREE.Mesh(buildPolizia(), makeMaterial());
+      parked.castShadow = parked.receiveShadow = true;
+      parked.name = 'paf_patrol';
+      parked.matrixAutoUpdate = false;
+    }
+    return parked;
+  }
   function place() {
     const cast = [];
     for (let k = 0; k < N / 2; k++) cast.push(DANCE_CAST[k], DANCE_CAST[N / 2 + k]);   // a man, a woman, a man...: the pairs of the swap
@@ -156,7 +169,11 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
     for (const w of watchers) solids.push(w.x, w.z, 0.3);
     const cs = carSpot();
     if (cs && scene) {
-      const geo = buildPolizia(), m = new THREE.Mesh(geo, makeMaterial()); m.position.set(cs[0], groundY ? groundY(cs[0], cs[1]) : 0, cs[1]); m.rotation.y = cs[2]; m.castShadow = m.receiveShadow = true; m.name = 'paf_patrol'; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); patrol = m;
+      patrol = patrolMesh();
+      patrol.position.set(cs[0], groundY ? groundY(cs[0], cs[1]) : 0, cs[1]);
+      patrol.rotation.y = cs[2];
+      patrol.updateMatrix();
+      scene.add(patrol);
       const fx = Math.sin(cs[2]), fz = Math.cos(cs[2]); for (const o of [1.4, 0, -1.4]) solids.push(cs[0] + fx * o, cs[1] + fz * o, 0.95);
     }
     pedestrians.setSolids(solids); sayT = 4; founderT = 9;
@@ -166,7 +183,7 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
     for (let d = 0; d < N; d++) pedestrians.remove(ids[d]);
     for (const w of watchers) pedestrians.remove(w.id);
     watchers = []; founder = -1; pedestrians.setSolids([]);
-    if (patrol) { scene.remove(patrol); patrol.geometry.dispose(); patrol = null; }
+    if (patrol) { scene.remove(patrol); patrol = null; }
   }
   // the onlookers' calls: a line every several seconds from one of them (the founder with his own, less often), only while the player is within earshot
   function say(dt) {
@@ -281,5 +298,5 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
     setPulse: p => { manual = p; }, free: () => { manual = null; }, ids, X, Z, watchers: () => watchers, founder: () => founder, patrol: () => patrol, say: w => { if (w !== 'founder') sayT = 0; if (w !== 'crowd') founderT = 0; },
     beatAt: t => beatAt(t), BT, setEvening: b => { evening = b; },
   };
-  return { update };
+  return { update, warmPatrol: prepare => prepare(patrolMesh()) };
 }
