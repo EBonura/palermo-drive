@@ -4,5 +4,6 @@ import { atlasChunk, probeTask } from '../buildings/atlas-task.js';
 import { surfaceTask, surfaceProbe } from '../city/surface-task.js';
 import { terrainTask } from '../city/terrain-task.js';
 import { wallsTask } from '../walls/wall-task.js';
+import { packCrowd } from './crowd-atlas.js';
 
-export const TASKS = { atlas: atlasChunk, probe: probeTask, surfaceProbe, surfaces: surfaceTask, terrain: terrainTask, walls: wallsTask };
+export const TASKS = { crowd: packCrowd, atlas: atlasChunk, probe: probeTask, surfaceProbe, surfaces: surfaceTask, terrain: terrainTask, walls: wallsTask };

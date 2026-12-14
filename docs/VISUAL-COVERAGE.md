@@ -205,3 +205,9 @@ WebKit on the development Mac, 22 s per route at 13:00, camera 0, one pass per b
 | Valdesi | 934208 → 847769 | 7 → 7 | 60 → 60 | 0 → 0 |
 | Foro Italico | 904492 → 895794 | 9 → 8 | 60 → 60 | 2 → 1 |
 | Tommaso Natale | 804823 → 775488 | 8 → 7 | 59.92 → 60 | 2 → 1 |
+
+### Crowd sprite loading
+
+The packaged city uses the existing worker pool to convert the LPC sprite sheet into RGB5_A1. Four cold Chromium loads confirmed 14 main-thread pixel reads in each forced fallback and zero on both worker runs. The worker results arrived at 1.50–1.54 s on the page clock, before the loading screen disappeared at 4.57–4.58 s. Isolated completion can take longer due to worker startup. The benefit is freeing the main thread. No additional download or resident texture.
+
+Run `tools/release/withbrowser.sh node tools/bench/sprite-sheets.mjs <build>` to compare all 6,978,510 packed pixels against the PNG on page, worker and failed-transfer paths, including a synthetic restoration event. Run `node tools/tests/pool-transfer.mjs` for immediate and queued rejection with one worker.

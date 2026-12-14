@@ -33,6 +33,7 @@ import { pitchCentre } from '../stadium/stadium-ground.js';
 import { inYard } from '../events/discarica-ground.js';
 import { VARIANTS as ALL_VARIANTS, CELL_W as CELL_W0, CELL_H as CELL_H0, GROUND as GROUND0, POSES, CELLS_PER_ENTRY, POSE_SIT, POSE_SIT_SIP, POSE_RIDE, RIDE_TYPES, EXTRA_POSE } from '../../assets/peds/sprites.js';
 import { LPC_CELL, LPC_GROUND, LPC_PX, LPC_HIP } from '../../assets/peds/lpc/cast.js';
+import { run as dispatch, usesWorkers } from '../workers/work-pool.js';
 import { createLpcAtlas } from '../../assets/peds/lpc/atlas.js';
 import { createPedAtlas } from '../../assets/peds/atlas.js';
 import { LK } from '../../assets/peds/model.js';
@@ -508,7 +509,7 @@ export function createPedestrians(env) {
   // ======================================================================== sprite rendering
   let rendererRef = null;                                  // the renderer reaches us through onBeforeRender (main.js does not hand it over); atlas uploads wait for it
   const NEAR_CELLS = params.has('pednear') ? Math.max(0, +params.get('pednear') | 0) * 16 : (matchMedia('(pointer: coarse)').matches ? 136 : 238);   // near atlas size in cells (about 16 per person); ?pednear=n people
-  const atlas = LPC ? createLpcAtlas(VARIANTS, assetUrl('peds/lpc/')) : createPedAtlas(VARIANTS, { nearCells: Math.max(NEAR_CELLS, 18) });
+  const atlas = LPC ? createLpcAtlas(VARIANTS, assetUrl('peds/lpc/'), usesWorkers() ? dispatch : null) : createPedAtlas(VARIANTS, { nearCells: Math.max(NEAR_CELLS, 18) });
   const hasNear = !LPC && NEAR_CELLS > 0;
   const farSz = atlas.farSz || new THREE.Vector2(atlas.farW, atlas.farH);
   stats.atlas = atlas.stats;

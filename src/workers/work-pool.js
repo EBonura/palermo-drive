@@ -50,7 +50,15 @@ function pump() {
     if (!slot) { if (!live) continue; return; }
     const job = queue.shift();
     slot.job = job;
-    slot.w.postMessage({ id: job.id, name: job.name, payload: job.payload }, job.transfer);
+    try {
+      slot.w.postMessage({ id: job.id, name: job.name, payload: job.payload }, job.transfer);
+    } catch (error) {
+      // A browser can support workers but reject a particular transfer.
+      // No reply will arrive to release this slot, even for a queued job.
+      slot.job = null;
+      job.done = true;
+      job.reject(error);
+    }
   }
 }
 

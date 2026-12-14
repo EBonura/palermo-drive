@@ -20,6 +20,8 @@ for (const { base, url } of files) {
   if (png.info.width !== webp.info.width || png.info.height !== webp.info.height || !png.data.equals(webp.data))
     throw Error('Pixel mismatch in ' + base);
 }
+const workerFile = fs.readdirSync(path.join(root, 'js')).find(f=>/^worker\..+\.js$/.test(f));
+if (!workerFile) throw Error('Missing worker bundle');
 const bundle = await require('esbuild').build({
   entryPoints: ['assets/peds/lpc/atlas.js'], bundle: true, write: false, globalName: 'lpc',
   nodePaths: [path.resolve('tools/build/node_modules')],
@@ -32,7 +34,7 @@ try {
     const page = await browser.newPage();
     await page.goto('http://localhost:' + port + '/version.json');
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
-    await page.evaluate(async files => {
+    const result=await page.evaluate(async ({files,workerFile}) => {
       async function pixels(url) {
         const img = await createImageBitmap(await (await fetch(url)).blob());
         const cv = document.createElement('canvas'), w = cv.width = img.width, h = cv.height = img.height;
@@ -43,17 +45,53 @@ try {
         return { data, w, h };
       }
       const { data, w, h } = await pixels(files[0].base + '.png');
-      const atlas = lpc.createLpcAtlas([], 'assets/peds/lpc/');
-      const deadline = performance.now() + 10000;
-      while (!atlas.stats.loaded && performance.now() < deadline) await new Promise(r => setTimeout(r, 20));
-      if (atlas.farW !== w || atlas.farH !== h) throw Error('Atlas load failed');
-      for (let i = 0, k = 0; i < w * h; i++, k += 4) {
-        const opaque = data[k + 3] > 127, shift = opaque ? 3 : 6;
-        const ref = (data[k] >> shift) * 2048 + (data[k+1] >> shift) * 64 + (data[k+2] >> shift) * 2 + Number(opaque);
-        if (atlas.far.image.data[i] !== ref) throw Error('Packed texel ' + i);
+      const view = document.createElement('canvas');
+      view.id = 'view'; document.body.append(view);
+      const worker = new Worker('/js/'+workerFile,{type:'module'});
+      let calls=0;
+      const dispatch=(name,payload,transfer)=>new Promise((resolve,reject)=>{
+        worker.onmessage=({data})=>data.error ? reject(Error(data.error)) : resolve(data.value);
+        worker.onerror=reject;
+        worker.postMessage({name,payload, id:++calls},transfer);
+      });
+      const results=[];
+      for (const mode of ['page','worker','lost']) {
+        let failed=false, restored=0;
+        const run=async (...args)=>{
+          restored++;
+          if(mode==='lost'){
+            args[1].close();
+            throw Error('Lost bitmap');
+          }
+          try { return await dispatch(...args); }
+          catch(e) { failed=true; throw e; }
+        };
+        const start=performance.now();
+        const atlas=lpc.createLpcAtlas([], 'assets/peds/lpc/',mode==='page'?null:run);
+        const deadline=performance.now()+10000;
+        const ready=async()=>{
+          while (!atlas.stats.loaded && performance.now()<deadline) await new Promise(r=>setTimeout(r,5));
+          if (!atlas.stats.loaded || atlas.farW!==w || atlas.farH!==h || failed) throw Error('Failed '+mode);
+          for (let i=0,k=0;i<w*h;i++,k+=4) {
+            const opaque=data[k+3]>127,shift=opaque?3:6;
+            const ref=(data[k]>>shift)*2048+(data[k+1]>>shift)*64+(data[k+2]>>shift)*2+Number(opaque);
+            if(atlas.far.image.data[i]!==ref)throw Error(mode+' packed texel '+i);
+          }
+        };
+        await ready();
+        results.push([mode,w*h,Math.round(performance.now()-start)]);
+        atlas.far.onUpdate();
+        atlas.stats.loaded=false;
+        view.dispatchEvent(new Event('webglcontextrestored'));
+        await ready();
+        if(mode!=='page' && restored!==2)throw Error('Restoration skipped');
+        atlas.dispose();
       }
-      atlas.dispose();
-    }, files);
+      worker.terminate();
+      if(calls!==2)throw Error('Pool task bypassed');
+      return results;
+    }, {files,workerFile});
+    console.log(result);
     console.log('Both sprite sheets and packed crowd texture match.');
   } finally { await browser.close(); }
 } finally { server.close(); }
