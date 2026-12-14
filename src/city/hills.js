@@ -9,6 +9,10 @@ const T = 500, STEP = 25, N = 21, CT = 4;   // tile side, node spacing, nodes pe
 const HI_R = 4500, SKIRT = 60, HYST = 400;
 const nk = (i, j) => (i + 200) * 1000 + (j + 200);
 
+// Hilbert order on the 4×4 chunk. Neighbouring tiles visible in one
+// direction more often merge into a single draw in engine-lean.
+const tileOrder = [0, 4, 5, 1, 2, 3, 7, 6, 10, 11, 15, 14, 13, 9, 8, 12];
+
 // node index (in a chunk's nn x nn grid) of node q of edge e of tile (tu, tv): 0 the -z side, 1 +x, 2 +z, 3 -x
 const edgeNode = (tu, tv, e, q, c, nn) => (e === 0 ? tv * c : e === 2 ? (tv + 1) * c : tv * c + q) * nn + (e === 3 ? tu * c : e === 1 ? (tu + 1) * c : tu * c + q);
 
@@ -49,35 +53,64 @@ export function createHills({ root, url, mat, farM, colour, free, coverageChange
 
   function* build(ch, level) {
     const { a, b } = ch, c = 20 / level, nn = CT * c + 1, step = STEP * level, gi0 = a * CT * 20, gj0 = b * CT * 20;
-    const act = new Set(); for (let u = 0; u < CT; u++) for (let v = 0; v < CT; v++) { const k = nk(a * CT + u, b * CT + v); if (tiles.has(k)) act.add(k); }
-    ch.level = level; ch.act = act;
-    const nb = nn * nn, ns = CT * CT * 4 * (c + 1), nv = nb + ns;
+    // Only store vertices belonging to relief tiles. Mark their nodes first,
+    // and cache a one-node halo so adjacent normals reuse the same heights.
+    const act = new Set(), id = new Uint16Array(nn * nn), stride = nn + 2, heights = new Float64Array(stride * stride);
+    let x0 = CT, x1 = 0, z0 = CT, z1 = 0, edges = 0;
+    for (let u = 0; u < CT; u++) for (let v = 0; v < CT; v++) {
+      const key = nk(a * CT + u, b * CT + v);
+      if (!tiles.has(key)) continue;
+      act.add(key);
+      // Each previously visited neighbour removes two internal edges.
+      edges += 4;
+      if (act.has(nk(a * CT + u - 1, b * CT + v))) edges -= 2;
+      if (act.has(nk(a * CT + u, b * CT + v - 1))) edges -= 2;
+      x0 = Math.min(x0, u); x1 = Math.max(x1, u + 1);
+      z0 = Math.min(z0, v); z1 = Math.max(z1, v + 1);
+      for (let j = v * c; j <= (v + 1) * c; j++) id.fill(1, j * nn + u * c, j * nn + (u + 1) * c + 1);
+      for (let j = v * c - 1; j <= (v + 1) * c + 1; j++) for (let i = u * c - 1; i <= (u + 1) * c + 1; i++) {
+        heights[(j + 1) * stride + i + 1] = H(gi0 + i * level, gj0 + j * level);
+      }
+      if (!(act.size & 1)) yield;
+    }
+    // Every tile edge can be exposed by streaming. Store a single lowered
+    // copy directly after its top, shared by all adjoining edges and corners.
+    let nv = 0;
+    for (let j = 0; j < nn; j++) for (let i = 0; i < nn; i++) if (id[j * nn + i]) nv += i % c && j % c ? 1 : 2;
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
-    let y0 = 1e9, y1 = -1e9;
+    let y0 = Infinity, y1 = -Infinity, cursor = 0;
     for (let j = 0; j < nn; j++) {
       for (let i = 0; i < nn; i++) {
-        const gi = gi0 + i * level, gj = gj0 + j * level, k = (j * nn + i) * 3, y = H(gi, gj);
-        const e = step, dx = (H(gi + level, gj) - H(gi - level, gj)) / (2 * e), dz = (H(gi, gj + level) - H(gi, gj - level)) / (2 * e), l = Math.hypot(dx, 1, dz);
-        pos[k] = gi * STEP; pos[k + 1] = y - 0.6; pos[k + 2] = gj * STEP;
+        if (!id[j * nn + i]) continue;
+        const h = (j + 1) * stride + i + 1, y = heights[h], k = cursor * 3;
+        id[j * nn + i] = cursor++;
+        const dx = (heights[h + 1] - heights[h - 1]) / (2 * step), dz = (heights[h + stride] - heights[h - stride]) / (2 * step), l = Math.hypot(dx, 1, dz);
+        pos[k] = (gi0 + i * level) * STEP; pos[k + 1] = y - 0.6; pos[k + 2] = (gj0 + j * level) * STEP;
         nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
         colour(col, k, pos[k], y, pos[k + 2], dx, dz);
-        if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (!(i % c && j % c)) {
+          cursor++;
+          pos[k + 3] = pos[k]; pos[k + 4] = pos[k + 1] - SKIRT; pos[k + 5] = pos[k + 2];
+          nor[k + 3] = nor[k]; nor[k + 4] = nor[k + 1]; nor[k + 5] = nor[k + 2];
+          col[k + 3] = col[k]; col[k + 4] = col[k + 1]; col[k + 5] = col[k + 2];
+          y0 = Math.min(y0, pos[k + 4]);
+        }
+        y0 = Math.min(y0, pos[k + 1]); y1 = Math.max(y1, pos[k + 1]);
       }
       if ((j & 7) === 7) yield;
-    }
-    // skirt vertices of every edge of every tile of the chunk (the index decides which are used)
-    let s = nb;
-    for (let tu = 0; tu < CT; tu++) for (let tv = 0; tv < CT; tv++) for (let e = 0; e < 4; e++) for (let q = 0; q <= c; q++, s++) {
-      const k = edgeNode(tu, tv, e, q, c, nn) * 3, w = s * 3;
-      pos[w] = pos[k]; pos[w + 1] = pos[k + 1] - SKIRT; pos[w + 2] = pos[k + 2]; nor[w] = nor[k]; nor[w + 1] = nor[k + 1]; nor[w + 2] = nor[k + 2]; col[w] = col[k]; col[w + 1] = col[k + 1]; col[w + 2] = col[k + 2];
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    ch.idx = new Uint16Array(nb * 6 + CT * CT * 4 * c * 6);
+    // The all-visible state is the high-water mark. Removing one tile
+    // costs c² cells and adds at most 4c skirt cells, with c >= 10.
+    ch.idx = new Uint16Array((act.size * c * c + edges * c) * 6);
     geo.setIndex(new THREE.BufferAttribute(ch.idx, 1));
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3((gi0 + CT * 10) * STEP, (y0 + y1) / 2, (gj0 + CT * 10) * STEP), Math.hypot(CT * T / 2, (y1 - y0) / 2) + 80);
+    // Cover both horizontal axes, including corners of sparse edge chunks.
+    geo.boundingBox = new THREE.Box3(new THREE.Vector3((a * CT + x0) * T, y0, (b * CT + z0) * T),
+      new THREE.Vector3((a * CT + x1) * T, y1, (b * CT + z1) * T));
+    geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
     const mesh = new THREE.Mesh(geo, mat); mesh.name = 'hills_' + a + '_' + b; mesh.receiveShadow = true; mesh.frustumCulled = true;
     if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); }
     free?.(mesh);
@@ -85,36 +118,42 @@ export function createHills({ root, url, mat, farM, colour, free, coverageChange
     // Heights come from the exact Float32 positions sent to the GPU.
     ch.bounds = new Float32Array(CT * CT * 2);
     for (let u = 0; u < CT; u++) for (let v = 0; v < CT; v++) {
+      if (!act.has(nk(a * CT + u, b * CT + v))) continue;
       let lo = Infinity, hi = -Infinity;
       for (let j = v * c; j <= (v + 1) * c; j++) for (let i = u * c; i <= (u + 1) * c; i++) {
-        const y = pos[(j * nn + i) * 3 + 1];
-        lo = Math.min(lo, y); hi = Math.max(hi, y);
+        const k = id[j * nn + i] * 3, y = pos[k + 1];
+        lo = Math.min(lo, i % c && j % c ? y : pos[k + 4]); hi = Math.max(hi, y);
       }
       const q = (u * CT + v) * 2;
-      ch.bounds[q] = lo - SKIRT; ch.bounds[q + 1] = hi;
+      ch.bounds[q] = lo; ch.bounds[q + 1] = hi;
     }
-    ch.mesh = mesh; ch.nn = nn; ch.c = c; ch.nb = nb; pending.add(ch);
+    ch.mesh = mesh; ch.nn = nn; ch.c = c; ch.id = id; ch.level = level; ch.act = act; pending.add(ch);
     root.add(mesh);
   }
 
   // which tiles of a built chunk show: those with data that the streamer has not replaced by real terrain
   function index(ch, hidden) {
-    const { a, b, c, nn, nb, idx } = ch; let n = 0;
+    const { a, b, c, nn, id, idx } = ch; let n = 0;
     const runs = tileRuns(ch.mesh, CT * CT);
     const on = (u, v) => u >= 0 && v >= 0 && u < CT && v < CT && ch.act.has(nk(a * CT + u, b * CT + v)) && !hidden.has(nk(a * CT + u, b * CT + v));
-    for (let u = 0; u < CT; u++) for (let v = 0; v < CT; v++) {
+    for (const tile of tileOrder) {
+      const u = Math.floor(tile / CT), v = tile % CT;
       if (!on(u, v)) continue;
       const start = n;
-      for (let j = v * c; j < (v + 1) * c; j++) for (let i = u * c; i < (u + 1) * c; i++) {
-        const k = j * nn + i; idx[n++] = k; idx[n++] = k + nn; idx[n++] = k + 1; idx[n++] = k + 1; idx[n++] = k + nn; idx[n++] = k + nn + 1;
+      // Ten columns keep two rows (22 vertices) in a typical 32-entry
+      // post-transform cache, without changing any triangles or draw runs.
+      for (let strip = u * c; strip < (u + 1) * c; strip += 10) {
+        for (let j = v * c; j < (v + 1) * c; j++) for (let i = strip; i < strip + 10; i++) {
+          const k = j * nn + i;
+          idx[n++] = id[k]; idx[n++] = id[k + nn]; idx[n++] = id[k + 1];
+          idx[n++] = id[k + 1]; idx[n++] = id[k + nn]; idx[n++] = id[k + nn + 1];
+        }
       }
-      const sk0 = nb + (u * CT + v) * 4 * (c + 1);
       for (let e = 0; e < 4; e++) {
         if (on(u + (e === 1 ? 1 : e === 3 ? -1 : 0), v + (e === 2 ? 1 : e === 0 ? -1 : 0))) continue;
-        const s0 = sk0 + e * (c + 1);
         for (let q = 0; q < c; q++) {
-          const p = edgeNode(u, v, e, q, c, nn), p2 = edgeNode(u, v, e, q + 1, c, nn);
-          idx[n++] = p; idx[n++] = p2; idx[n++] = s0 + q; idx[n++] = p2; idx[n++] = s0 + q + 1; idx[n++] = s0 + q;
+          const p = id[edgeNode(u, v, e, q, c, nn)], p2 = id[edgeNode(u, v, e, q + 1, c, nn)];
+          idx[n++] = p; idx[n++] = p2; idx[n++] = p + 1; idx[n++] = p2; idx[n++] = p2 + 1; idx[n++] = p + 1;
         }
       }
       const q = (u * CT + v) * 2;
@@ -145,7 +184,7 @@ export function createHills({ root, url, mat, farM, colour, free, coverageChange
     for (const w of want) {
       const key = w.a * 1000 + w.b; keep.add(key);
       let ch = chunks.get(key);
-      if (!ch) { ch = { a: w.a, b: w.b, mesh: null, level: 0, act: null, tris: 0 }; chunks.set(key, ch); }
+      if (!ch) { ch = { a: w.a, b: w.b, mesh: null, level: 0, act: new Set(), tris: 0 }; chunks.set(key, ch); }
       if (ch.level !== w.lv) { yield* build(ch, w.lv); if (w.vis) pendingVis--; }
     }
     for (const [key, ch] of chunks) if (!keep.has(key)) {
@@ -153,7 +192,8 @@ export function createHills({ root, url, mat, farM, colour, free, coverageChange
       for (const k of ch.act) fine.delete(k);
       coverageChanged(ch.a * CT, ch.b * CT);
       trisNow -= ch.tris;
-      root.remove(ch.mesh); ch.mesh.geometry.dispose(); chunks.delete(key);
+      if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); }
+      chunks.delete(key);
     }
     refresh(hidden);
   }

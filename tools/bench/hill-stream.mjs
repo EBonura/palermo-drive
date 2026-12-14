@@ -34,12 +34,45 @@ function check({ hills, root }, ref) {
     assert.deepEqual(mesh.userData.leanSub, other.userData.leanSub);
   }
 }
+// Dense grids formerly left corner vertices outside the sphere. Also check
+// that every live index (including newly exposed skirts) fits its own run.
+function checkGeometry(root) {
+  const point = new THREE.Vector3(), box = new THREE.Box3();
+  for (const { geometry: g, userData: { leanSub: boxes, leanRuns: runs } } of root.children) {
+    const pos = g.attributes.position, sphere = g.boundingSphere;
+    assert.ok(g.drawRange.count <= g.index.count);
+    if (!hidden.size) assert.equal(g.drawRange.count, g.index.count);
+    for (let i = 0; i < pos.count; i++) {
+      point.fromBufferAttribute(pos, i);
+      assert.ok(g.boundingBox.containsPoint(point));
+      assert.ok(point.distanceTo(sphere.center) <= sphere.radius + 1e-6);
+    }
+    let cursor = 0;
+    for (let r = 0; r < boxes.length / 6; r++) {
+      const k = 6 * r;
+      box.min.set(boxes[k], boxes[k + 5], boxes[k + 1]);
+      box.max.set(boxes[k + 2], boxes[k + 4], boxes[k + 3]);
+      assert.equal(runs.start[r], cursor);
+      for (let i = 0; i < runs.count[r]; i++) {
+        point.fromBufferAttribute(pos, g.index.array[cursor++]);
+        assert.ok(box.containsPoint(point));
+      }
+    }
+    assert.equal(cursor, g.drawRange.count);
+  }
+}
 function change(k, hide) {
   if (hide) hidden.add(k); else hidden.delete(k);
   live.hills.tileChanged(...coords(k));
 }
 try {
   await live.hills.load();
+  // Streaming can be interrupted between yields before the first mesh exists.
+  const aborted = live.hills.sync(1000, -280, 9800, hidden, () => true);
+  assert.equal(aborted.next().done, false);
+  aborted.return();
+  build(live, 60000, 60000, 2000);
+  assert.equal(live.hills.stats().chunks, 0);
   const route = [[1000, -280], [-2600, -9300], [-5800, 2300], [17, 0]];
   let cases = 0;
   for (const [x,z] of route) {
@@ -79,5 +112,14 @@ try {
   assert.equal(live.hills.fine.size, 0);
   build(live, 0, 0, 9800);
   assert.ok(live.hills.tris() > 0);
+  const active = [...live.hills.fine];
+  for (const parity of [0, 1, null]) {
+    for (const k of active) {
+      const [i, j] = coords(k);
+      change(k, ((i + j) & 1) === parity);
+    }
+    live.hills.refresh(hidden);
+    checkGeometry(live.root);
+  }
   console.log(cases, 'incremental terrain comparisons matched complete rebuilds, context restoration passed');
 } finally { globalThis.fetch = fetch0; }

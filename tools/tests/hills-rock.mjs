@@ -60,6 +60,9 @@ try {
     shoot('addaura',[-900,24,-8370],[-680,275,-6450],3);
     shoot('gallo',[-7300,40,-10440],[-5480,245,-11000],3);
     shoot('pellegrino',[-2350,58,-5440],[-900,334,-5500],3);
+    cam.fov=64;cam.updateProjectionMatrix();
+    shoot('flight',[-2100,870,-2400],[-620,110,-5950]);
+    cam.fov=36;cam.updateProjectionMatrix();
     // Exercise the near path on identical geometry. It expects extra
     // per-vertex channels for road distance and the detail texture.
     const near=terrainMaterial();
