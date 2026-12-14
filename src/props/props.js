@@ -4475,6 +4475,15 @@ const MARKET_OR_POOR = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraff
 // ctx: { scene, raisedMask, CURB }. Props now exist per tile only: call api.attachWorld(world) once the streamer exists; every tile that
 // reaches full detail gets its props (parked cars, bins, rubbish, scooters, trees, lamps, benches, kiosks, stalls ...), built in slices of a few
 // ms per frame and disposed when the tile drops. The collidePlayer API (cars yeeted, rubbish bursting, trees felled) works on all of them.
+// Compile both passes with the billboard's real vertex layout. No draw or
+// posterMaterial.need() here, so the large atlas stays demand-loaded.
+export function warmBillboard(prepareOne) {
+  const mesh = new THREE.InstancedMesh(MODELS.billboard.geo, MATS.poster, 1);
+  mesh.setColorAt(0, posterCol(0));
+  mesh.castShadow = mesh.receiveShadow = true;
+  try { prepareOne(mesh); } finally { mesh.dispose(); }
+}
+
 export function buildProps(ctx) {
   const { scene, raisedMask, CURB } = ctx;
   const T = 500;
