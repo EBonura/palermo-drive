@@ -238,3 +238,23 @@ tools/release/withbrowser.sh node tools/bench/tree-transitions.mjs <build>
 NODE_PATH=$PWD/tools/build/node_modules tools/build/node_modules/.bin/esbuild tools/bench/cell-level.mjs --bundle --platform=node --format=esm --outfile=/tmp/cell-level.mjs
 node /tmp/cell-level.mjs
 ```
+
+## Neighbourhood and landmark passes
+
+These counts come from individual geometry and asset tests. Geometry bytes cover the vertex and index arrays. Texture costs are separate. Do not add the savings together as a prediction of total memory or FPS.
+
+| Locations | Change | Check |
+|---|---|---|
+| Bellolampo | Gate, equipment and waste cover | Mobile 51,736 → 33,368 triangles. Desktop 90,492 → 57,040. Landing, fences and re-entry in discarica-scene |
+| Via delle Scienze and skyline | 33 campus layers, rotated stairs and tanks, 25 church fronts, 151 pylons | Landmark tests include local wire refresh. A sampled pylon change writes 648 bytes instead of 80,640 |
+| Garden sculpture | Twelve busts | 36 → 12 draws and 4,368 → 2,848 triangles |
+| Mondello and parks | Keep wet and dry paving off lawns. Paint hedge foliage and darker bases | garden-surfaces, 17 streamed tiles, 32 → 16 mask updates. Piazza Valdesi still matches paving |
+| City walls | 17 layers at 384² with mipmaps | 22.67 → 12.75 MiB. wall-paint-smoke compares worker and page output at the new resolution |
+| Stadio delle Palme and local pitches | Track, lanes, markings and court surfaces | Venue 8,086 → 4,330 triangles. 401 grounds in 150 tiles use 2.87 MB of geometry instead of 4.35 MB. Venue maps add 1.74 MB |
+| Tram corridors | 74 stops, 36 shelters, 754 poles in 37 tiles | Geometry 4.01 → 0.64 MB, new texture 1.33 MiB. Check both sloped and flat tracks |
+| Foro roadworks | Barricades and equipment | 4,920 → 2,288 triangles. Preserve 39 movable objects and 29 collision segments |
+| Harbour, shipyard and marina | Quay edges, boats, industrial cranes | 19 quay tiles, 63,032 → 48,056 triangles, 54 batches. Nine cranes at 620 triangles each |
+| Hills, sea and weather | Correct southern corner heights, compact hill data, adapt sky page uploads to view | hills-rock checks five views. sea-surface tests 2,807 shore samples. The fallback renderer may show more objects after sphere correction |
+| Sanlorenzo, Lizard and other bars | Slatted chairs, picnic benches, pendant lighting, counters and shelves | terraces renders 13 venues open and closed. 12,914 → 12,238 triangles, 1,394,712 → 489,396 bytes of solid geometry. Draw counts match per view |
+
+Reference material includes [Sanlorenzo interior photographs](https://www.tripadvisor.com.br/Attraction_Review-g187890-d13835761-Reviews-Sanlorenzo_Mercato-Palermo_Province_of_Palermo_Sicily.html), the [pub reference notes](pubs.md), [Bellolampo](https://palermo.gds.it/articoli/politica/2023/06/03/palermo-e-lincubo-rifiuti-vasche-piene-nella-discarica-di-bellolampo-b5f81656-611b-49da-89e8-c6d5fbfbeff2/), [Mura delle Cattive](https://www.palermodavedere.it/mura-delle-cattive.html) and [Giardino Inglese](https://www.giardini-mondo.it/palermo/319/giardino-inglese/). Materials are generated in code.
