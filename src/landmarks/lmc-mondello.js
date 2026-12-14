@@ -15,7 +15,8 @@
 //    harbour side. Commons "Mondello BW 2012-10-09 14-02-10" (the tower square on), "Torre di Mondello 1", "Palermo - Torre della Tonnara di Mondello - 2025-09-07"
 //  - boats: wooden gozzi, white hulls with a red line, blue or yellow strakes, hauled out on the slipway or moored along the quay
 import * as THREE from 'three';
-import { PI, defMat, begin, end, part, rotY, box, bx, cyl, sphere, prism, panel, shell, pyramid, extrude, rail, mul, tr, frame, groundY, groundRange, pairsOf, centroid, initShared, RNG, noiseDots, streaks } from './lmc-kit.js';
+import { streamed } from './parts.js';
+import { PI, defMat, begin, end, pauseModel, part, rotY, box, bx, cyl, sphere, prism, panel, shell, pyramid, extrude, rail, mul, tr, frame, groundY, groundRange, pairsOf, centroid, initShared, RNG, noiseDots, streaks } from './lmc-kit.js';
 
 // landward edge of the sand [z, x] (from the OSM beach polygon, which is the back of the dry beach)
 const LAND = [[-10020, -3128], [-9980, -3137], [-9940, -3158], [-9900, -3159], [-9860, -3153], [-9820, -3147], [-9780, -3141], [-9740, -3128], [-9700, -3104],
@@ -233,10 +234,11 @@ function cabinGeos() {
 }
 const WALLT = ['#ffffff', '#f6fbff', '#e8f4ee', '#f4f8e4', '#ffffff', '#e2f0f6', '#fff6e0'];      // tints on the blue walls: most stay sky blue, a few go mint or sand
 const ROOFT = ['#ffffff', '#ffffff', '#f4cfc4', '#d9a69c', '#ffffff', '#e8e2dc', '#c9d6d8'];     // red, salmon, darker red, a few whitened or grey-blue
-function cabinBlocks(za, zb, seed, gap) {
+function* cabinBlocks(za, zb, seed, gap) {
   const rn = RNG(seed), tn = RNG(seed + 7), G = cabinGeos();
   begin(0);
   for (let z = za; z <= zb; z += gap + Math.floor(rn() * 4)) {
+    yield* pauseModel();
     const f = shoreFrame(z), P = [landX(z) + 3.2 * f.nx, z + 3.2 * f.nz];
     if (Math.hypot(P[0] + 3043, P[1] + 9598) < 45) continue;                                        // the Stabilimento gate keeps its forecourt
     let tw = 0; while (tw < 70 && groundY(P[0] + f.nx * tw, P[1] + f.nz * tw) > 0.3) tw += 1;        // distance to the waterline
@@ -259,7 +261,12 @@ function cabinBlocks(za, zb, seed, gap) {
 }
 function cabinLandmark(name, za, zb, seed, gap = 8) {
   const zc = (za + zb) / 2, xc = landX(zc) + 12;
-  return { name, x: xc, z: zc, radius: Math.abs(zb - za) / 2 + 40, skipIds: [], build: () => { defMats(); cabinBlocks(za, zb, seed, gap); return end(name); } };
+  return { name, x: xc, z: zc, radius: Math.abs(zb - za) / 2 + 40, skipIds: [], ...streamed(function* () {
+    defMats();
+    yield* cabinBlocks(za, zb, seed, gap);
+    yield* pauseModel();
+    return end(name);
+  }) };
 }
 export const MN_CABINS = [
   cabinLandmark('Mondello cabins north', -9900, -9760, 931),

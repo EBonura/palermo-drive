@@ -68,7 +68,7 @@ try {
     // Force every checkpoint to suspend. Alternate independent jobs so an
     // accidentally shared collector cannot hide behind sequential execution.
     models.slice.ms = -1;
-    const names = ['Villa Garibaldi (giant ficus)', 'Stadio Renzo Barbera', 'Giardino Inglese', 'Sferracavallo harbour boats', 'Via Barcarello east shore -15_-20'];
+    const names = ['Mondello beach front', 'Mondello beach gate', 'Antico Stabilimento Balneare di Mondello', 'Mondello cabins north', 'Villa Garibaldi (giant ficus)', 'Stadio Renzo Barbera', 'Giardino Inglese', 'Sferracavallo harbour boats', 'Via Barcarello east shore -15_-20'];
     const jobs = CITY_LANDMARKS.filter(l => names.includes(l.name) && l.buildSteps)
       .map(l => ({ name: l.name, job: l.buildSteps(ctx) }));
     while (jobs.length) {
