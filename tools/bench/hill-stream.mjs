@@ -121,5 +121,12 @@ try {
     live.hills.refresh(hidden);
     checkGeometry(live.root);
   }
+  // A south-edge corner of tile (7,18) is 571.5 m. Its opposite end
+  // is 350.5 m, which produced a 221 m pit when the western lookup failed.
+  build(live, 3500, 9500, 5200);
+  const corner = live.root.children.find(o => o.name === 'hills_1_4').geometry.attributes.position;
+  const ys = [];
+  for (let i = 0; i < corner.count; i++) if (corner.getX(i) === 3500 && corner.getZ(i) === 9500) ys.push(corner.getY(i));
+  assert.deepEqual(ys, [Math.fround(571.5 - 0.6), Math.fround(Math.fround(571.5 - 0.6) - 60)]);
   console.log(cases, 'incremental terrain comparisons matched complete rebuilds, context restoration passed');
 } finally { globalThis.fetch = fetch0; }

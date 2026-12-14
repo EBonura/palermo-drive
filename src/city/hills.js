@@ -46,8 +46,13 @@ export function createHills({ root, url, mat, farM, colour, free, coverageChange
   function H(gi, gj) {
     const i = Math.floor(gi / 20), j = Math.floor(gj / 20);
     let a = tiles.get(nk(i, j)), r = gj - j * 20, c = gi - i * 20;
-    if (a === undefined && c === 0) { a = tiles.get(nk(i - 1, j)); c = 20; }
-    if (a === undefined && r === 0) { a = tiles.get(nk(i, j - 1)); r = 20; if (a === undefined && c === 20) a = tiles.get(nk(i - 1, j - 1)); }
+    // At a shared corner keep column zero if the western tile is absent.
+    // The tile to the north owns this point at (0,20), not (20,20).
+    if (a === undefined && c === 0) { a = tiles.get(nk(i - 1, j)); if (a) c = 20; }
+    if (a === undefined && r === 0) {
+      a = tiles.get(nk(i, j - 1)); r = 20;
+      if (a === undefined && c === 0) { a = tiles.get(nk(i - 1, j - 1)); c = 20; }
+    }
     return a !== undefined ? a[r * N + c] : farM(gi * STEP, gj * STEP);
   }
 

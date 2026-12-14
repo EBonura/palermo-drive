@@ -74,6 +74,9 @@ try {
       g.setAttribute('uv',new T.BufferAttribute(uv,2));m.material=near;
     }
     shoot('near',[-1050,92,-8000],[-1020,220,-7650]);
+    for (const m of root.children) m.material=mat;
+    for (const step of hills.sync(3500,9500,5200,new Set(),()=>true)) await step;
+    shoot('south',[3570,830,10040],[3500,485,9440]);
     return frames;
   },JSON.parse(readFileSync('world/manifest.json')).far);
   assert.deepEqual(errors,[]);
