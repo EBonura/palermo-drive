@@ -7,6 +7,7 @@
 // The default is occ, shadow and walk; ?lean=occ,sort picks parts by name for measuring. game.lean.stats() with ?debug.
 import * as THREE from 'three';
 import { viewBatches } from './view-batches.js';
+import { createFanGrid } from './fan-grid.js';
 import { hooks } from '../core/core.js';
 
 const T = 500;                        // tile size (src/city/world.js)
@@ -333,6 +334,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
 
   // ---------- the fan of rays ----------
+  const fanGrid = createFanGrid(NC, EMPTY);
   const recD = new Float32Array((RAYS + 1) * REC), recS = new Float32Array((RAYS + 1) * REC), recN = new Int32Array(RAYS + 1);
   const _c = new THREE.Vector3(), _f = new THREE.Vector3();
   const sTop = new Float32Array(RAYS + 1), sBot = new Float32Array(RAYS + 1);   // per ray: the slope of the top and the bottom of the view along it
@@ -370,18 +372,19 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     X = mx * 1.02;
     _nT.crossVectors(topB, topA); _nB.crossVectors(botA, botB);   // the top and bottom planes of the view, through the eye. On a plane the slope along a horizontal direction is a straight sum, so it is known ray by ray
     const nearlyFlat = Math.abs(_nT.y) < 1e-4 * _nT.length() || Math.abs(_nB.y) < 1e-4 * _nB.length();
+    const left = Math.floor(camX / T) - 1, north = Math.floor(camZ / T) - 1;
+    fanGrid.update(grids, key, left, north);
+    const { heights, width } = fanGrid, x0 = left * T, z0 = north * T;
     let steps = 0;
     for (let e = 0; e <= RAYS; e++) {
       const sx = -X + 2 * X * e / RAYS, q = 1 / Math.sqrt(1 + sx * sx), dx = (fx - fz * sx) * q, dz = (fz + fx * sx) * q, base = e * REC;
       const top = nearlyFlat ? Infinity : -(_nT.x * dx + _nT.z * dz) / _nT.y + 0.002; sTop[e] = top; sBot[e] = nearlyFlat ? -Infinity : -(_nB.x * dx + _nB.z * dz) / _nB.y - 0.002;
-      let n = 0, cur = -Infinity, gx0 = 1e9, gx1 = -1e9, gz0 = 0, gz1 = 0, g = null, open = false, step = NEAR_STEP;
+      let n = 0, cur = -Infinity, open = false, step = NEAR_STEP;
       for (let d = 0; d < MAXR; d += step) {
         if (d >= NEAR_R) step = FAR_STEP;
         const x = camX + dx * d, z = camZ + dz * d;
-        if (!(x >= gx0 && x < gx1 && z >= gz0 && z < gz1)) { const i = Math.floor(x / T), j = Math.floor(z / T); gx0 = i * T; gx1 = gx0 + T; gz0 = j * T; gz1 = gz0 + T; g = grids.get(key(i, j)) || null; }
         steps++;
-        if (g === null) { open = true; continue; }
-        const h = g[((z - gz0) / CELL | 0) * NC + ((x - gx0) / CELL | 0)];
+        const h = heights[((z - z0) / CELL | 0) * width + ((x - x0) / CELL | 0)];
         if (h === EMPTY || h !== h) { open = true; continue; }
         if (d < EYE_R) open = false;   // a solid this close may have the eye in it (the high camera in a narrow street stands in the buildings, and their walls are not drawn from inside): the first one a ray meets does not count
         if (!open) continue;
