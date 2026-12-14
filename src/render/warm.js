@@ -71,6 +71,10 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
   function warmLate() {
     const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); tex.colorSpace = THREE.SRGBColorSpace;
     const geo = new THREE.PlaneGeometry(1, 1), geoC = new THREE.PlaneGeometry(1, 1); geoC.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12).fill(1), 3));
+    // The club's sign supplies positions and UVs only. Three includes
+    // the presence of normals in the program key even for unlit meshes.
+    const sign = geo.clone();
+    sign.deleteAttribute('normal');
     const boat = geoC.clone();
     boat.setAttribute('aTint', new THREE.BufferAttribute(new Float32Array(4), 1));
     const concrete = geoC.clone();
@@ -79,6 +83,10 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     const median = new S({ map: tex, vertexColors: true, roughness: 0.95 });
     surfStreet(median, 'median', 2);
     const list = [
+      // The club frontage streams in on Viale Regione. Its railing is
+      // alpha tested and Three links both faces of the transparent sign.
+      [new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.3, side: THREE.DoubleSide }), geo, false],
+      [new B({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), sign, false],
       [concreteStandIn(), concrete, true],
       [median, geoC, true],
       [new S({ map: tex, transparent: true, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0 }), geo, false],
@@ -96,7 +104,7 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     const wm = wallStandIn(); list.push([wm, geoW, true]); list.push([wm, geoW, false, true]);
     const t0 = performance.now();
     for (const [m, g, rs, inst] of list) { const o = inst ? new THREE.InstancedMesh(g, m, 1) : new THREE.Mesh(g, m); if (inst) o.setColorAt(0, new THREE.Color(1, 1, 1)); o.receiveShadow = rs; if (prewash) prewash(o); try { compile(o); stats.late = (stats.late || 0) + 1; } catch (e) { /* the first draw will do it */ } keep.push(m); }
-    keep.push(tex, geo, geoC, geoW, boat, concrete); stats.ms += performance.now() - t0;
+    keep.push(tex, geo, geoC, geoW, boat, concrete, sign); stats.ms += performance.now() - t0;
   }
 
   // the depth programs every street needs: a caster with a map and with a cut-out map, one-sided and two-sided
