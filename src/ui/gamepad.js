@@ -8,10 +8,10 @@
 //   left stick, steer               stick or d-pad  move                 stick or d-pad  choose (wheel), move (list, card)
 //   RT gas        LT brake, reverse A  confirm      B  back              A confirm, B back
 //   A nitro       and handbrake     Start  close the menu                offer card: A accept, B refuse
-//   B horn        Y camera          Y  map or list (the picker)          X / LB accept / refuse a call or a tape          arrival card: A yes, B no
+//   B horn        Y camera          Y  map or list (the picker)          X / RB accept / refuse a call or a tape          arrival card: A yes, B no
 //   On foot: LS walk, RS look, RT run, A jump, LB steal, RB get in, B call ride.
-//   X answers or joins before slapping. LT can still slap inside the join ring.
-//   RB fly        Select big map    X  events on the map
+//   X answers or joins. LT is the only slap button, including inside the join ring.
+//   LB fly, RB exit   Select big map    X  events on the map
 //                                   LB RB  the menu's tabs (everywhere)   LT RT  the screen's own tabs (on the map the triggers zoom)
 //   X doors (kept down: bonnet)      right stick: up lights, left / right indicators, down hazards      kept down: d-pad right station, L3 next vehicle
 //   Start menu    L3 reset car      The map: left stick pans, right stick moves a pointer, A clicks, LT / RT zoom
@@ -153,7 +153,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (!on) { r.on = false; return; }
     if (!r.on) { r.on = true; r.t0 = r.t1 = t; fn(); } else if (t - r.t0 > 380 && t - r.t1 > 120) { r.t1 = t; fn(); }
   }
-  let lastCtx = '', lastT = 0, eatA = false, eatB = false, eatRB = false, wasMode = '';
+  let lastCtx = '', lastT = 0, eatA = false, eatB = false, eatLB = false, wasMode = '';
   const held = {};   // a button with two uses: let go soon and it is the first, kept down it is the second
   function shortLong(k, on, t, short, long) {
     const h = held[k];
@@ -191,19 +191,29 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (c === 'fight') { if (START) tap('KeyP'); return; }
     // The nearby players list can open automatically on approach. It has no X
     // binding. Give the ring action priority there too, without throwing a slap.
-    const answering = (X || RB) && answerUp();
+    const answering = answerUp();
     const ring = (c === 'drive' || c === 'list') && car?.onFoot && X && !answering && document.querySelector('#pd-join.on.near button');
     if (ring) ring.click();
+    if (answering && (c === 'drive' || c === 'list')) {
+      if (X) tap('KeyQ');
+      else if (RB) tap('KeyE');
+    }
     if (c === 'drive') {
       // a drink offered by another player: A takes it and B refuses it while the driving goes on
       const offer = (b(0) || b(1)) && !!document.querySelector('.pd-online-bar');
-      if (offer && A) { eatA = true; tap('KeyY'); } else if (offer && B) { eatB = true; tap('KeyN'); }
-      // a button still down from the screen before (B that closed the menu, RB that got in) does nothing until let go: no horn, nitro or take-off by itself
+      if (offer && A) tap('KeyY'); else if (offer && B) tap('KeyN');
+      // a button still down from the screen before (B that closed the menu, LB that took a vehicle) does nothing until let go: no horn, nitro or take-off by itself
       const bustOk = A && !offer && document.querySelector('#pd-busted.on button');   // the police card: A sends it away
-      if (bustOk) { eatA = true; bustOk.click(); }
+      if (bustOk) bustOk.click();
       const mode = car?.onFoot ? 'foot' : 'car';
-      if (mode !== wasMode) { wasMode = mode; eatA = b(0); eatB = b(1); eatRB = b(5); }
-      if (!b(0)) eatA = false; if (!b(1)) eatB = false; if (!b(5)) eatRB = false;
+      if (mode !== wasMode) {
+        wasMode = mode;
+        // Only suppress a carried hold. A fresh press can wake the pad.
+        eatA = b(0) && !A; eatB = b(1) && !B; eatLB = b(4) && !LB;
+        delete held.x; delete held.l3;
+      }
+      if (offer || bustOk) { if (b(0)) eatA = true; if (b(1)) eatB = true; }
+      if (!b(0)) eatA = false; if (!b(1)) eatB = false; if (!b(4)) eatLB = false;
       const a0 = b(0) && !offer && !eatA, b1 = b(1) && !offer && !eatB;
       if (car?.onFoot) {
         const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
@@ -216,16 +226,17 @@ export function setupGamepad({ game, car, turnFootView }) {
       // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it slides the corner. That rule now lives in src/player/vehicle.js for every
       // controller (the one brake, brakeKey there), so here LT only holds S, and Space is A's jump on foot
       hold('Space', !!car?.onFoot && a0);
-      hold('ShiftLeft', car?.onFoot ? b(7) : a0); hold('KeyH', b1 && !car?.onFoot); hold('KeyF', !car?.onFoot && b(5) && !eatRB);   // RT runs on foot; A jumps
-      // X answers a call or a tape offer, in the car or on foot. With nothing asking it punches on foot, and in the car opens the doors (kept down: bonnet and boot)
-      // Resolve X once per press. Holding through a disappearing prompt must never swing.
-      if (X && answering) tap('KeyQ');
-      else if (car?.onFoot && !ring && (X || LT)) tap('KeyF');
-      if (car?.onFoot || answering || (held.x && answerUp())) delete held.x; else if (X || held.x) shortLong('x', b(2), t, 'KeyO', 'KeyJ');
-      if (RB && car?.onFoot && !answering) tap('KeyQ'); // get back into the last vehicle
+      hold('ShiftLeft', car?.onFoot ? b(7) : a0); hold('KeyH', b1 && !car?.onFoot); hold('KeyF', !!car?.wings && !car.onFoot && b(4) && !eatLB);   // RT runs on foot; A jumps
+      if (car?.onFoot && LT && !ring) tap('KeyF');
+      if (car?.onFoot || answering) delete held.x;
+      else if (X || held.x) shortLong('x', b(2), t, 'KeyO', 'KeyJ');
+      if (!answering) {
+        if (RB) tap(car?.onFoot ? 'KeyQ' : 'KeyE');
+        else if (LB && car?.onFoot) tap('KeyE');
+      }
       if (B && car?.onFoot && !offer) tap('KeyR');   // on foot: call your vehicle to the road beside you
-      if (LB) tap('KeyE'); if (Y) tap('KeyC'); if (SEL) tap('KeyG'); if (START) tap('KeyP');
-      shortLong('l3', b(10), t, 'KeyR', 'KeyV');   // reset; kept down, the next vehicle owned
+      if (Y) tap('KeyC'); if (SEL) tap('KeyG'); if (START) tap('KeyP');
+      if (!car?.onFoot) shortLong('l3', b(10), t, 'KeyR', 'KeyV');   // reset; kept down, the next vehicle owned
       if (R3) tap('KeyU');
       if (dUp) tap('KeyT'); if (dDown) tap('KeyB'); if (dLeft) tap('KeyN');
       shortLong('right', b(15), t, 'KeyM', 'KeyK');   // next song; kept down, the next station
@@ -248,7 +259,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     }
     if (c === 'list' || c === 'dialog') {
       if (c === 'list' && R3) { tap('KeyU'); return; }
-      if (c === 'list' && !ring && car?.onFoot && (X || LT)) tap(X && answering ? 'KeyQ' : 'KeyF');
+      if (c === 'list' && !ring && car?.onFoot && LT) tap('KeyF');
       const items = c === 'list' ? listItems() : dlgItems();
       if (!items.includes(document.activeElement) && items.length && (dir.up || dir.down || dir.left || dir.right || A)) {   // the first touch lands on the first one
         items[0].focus({ preventScroll: true }); for (const d in dir) repeat('n' + d, dir[d], t, () => {}); return;

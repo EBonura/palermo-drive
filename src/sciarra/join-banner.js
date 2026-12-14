@@ -60,7 +60,7 @@ export function createJoinBanner({ tr, car, onJoin, touch = () => false }) {
         s.append(b);
       } else s.textContent = car.onFoot ? tr('Amunì ḍḍà a runacci na manu', 'Go over and lend a hand') : tr('Scinni e runacci na manu', 'Get out and lend a hand');
       if (!car.onFoot) {
-        const icon = document.createElement('i'); icon.className = 'pdk'; icon.dataset.k = 'LB'; s.prepend(icon);
+        const icon = document.createElement('i'); icon.className = 'pdk'; icon.dataset.k = 'RB'; s.prepend(icon);
         if (!touch()) { const kb = document.createElement('kbd'); kb.textContent = 'E'; s.prepend(kb); }
       }
       el.classList.toggle('near', near);

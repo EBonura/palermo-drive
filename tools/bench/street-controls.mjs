@@ -14,18 +14,14 @@ try {
   const until = fn => page.waitForFunction(fn, {timeout: 10000});
   await page.setViewport({width:1280, height:720});
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('http://127.0.0.1:' + port + '/?play&debug&help=0&cloud=off&p2p=off&weather=clear&time=13');
+  await page.goto('http://127.0.0.1:' + port + '/?play&debug&help=0&cloud=off&p2p=off&weather=clear&time=13&veh=calessino&parts=fly:ali');
   await page.waitForFunction(() => window.game?.sfida && document.querySelector('.pd-act:not([hidden])'), {timeout:90000});
   await wait(500);
-  await key('KeyE');
-  await until(() => game.car.onFoot && document.querySelector('#foot-hint'));
-  // Count contact attempts even on an empty street.
+  assert.ok(await read(() => game.car.wings), 'wings fitted');
   await read(() => {
-    window.contacts = 0;
-    game.pedestrians.strikeNearest = () => { contacts++; return null; };
-    window.pressed = -1;
+    window.pressed = 4; // first input wakes the pad and must start climbing
     navigator.getGamepads = () => [{connected:true, id:'DualSense', index:0, mapping:'standard', axes:[0,0,0,0],
-      buttons:Array.from({length:17}, (_,n) => ({pressed:n===pressed, value:+(n===pressed)}))}];
+      buttons:Array.from({length:17}, (_,n) => ({pressed:n===pressed || (n===7 && !!window.gas), value:+(n===pressed || (n===7 && !!window.gas))}))}];
   });
   const pad = async i => {
     await read(n => { window.pressed = n; }, i);
@@ -33,13 +29,34 @@ try {
     await read(() => { window.pressed = -1; });
     await wait(300);
   };
-  for (const [i,k] of ['KeyF','KeyH',2,6].entries()) {
+  await until(() => game.car.flying && game.car.agl > 2 && document.querySelector('#flight-hint .pdk[data-k=LB]'));
+  await read(() => { window.gas = true; });
+  await until(() => game.car.agl > 4 && game.keys.KeyW && game.keys.KeyF);
+  await read(() => { window.gas = false; window.pressed = -1; });
+  await until(() => !game.keys.KeyF && game.car.fvy < 0);
+  await page.waitForFunction(() => !game.car.flying, {timeout: 45000});
+  console.log('First L1 press, climb with R2, release, glide and landing passed');
+  await pad(5);
+  await until(() => game.car.onFoot && document.querySelector('#foot-hint .pdk[data-k=LT]'));
+  await pad(5);
+  await until(() => !game.car.onFoot && !game.car.flying);
+  await key('KeyE');
+  await until(() => game.car.onFoot);
+  await read(() => {
+    window.contacts = 0;
+    game.pedestrians.strikeNearest = () => { contacts++; return null; };
+  });
+  await pad(2);
+  await pad(10);
+  assert.equal(await read(() => contacts), 0);
+  assert.ok(await read(() => game.car.onFoot));
+  for (const [i,k] of ['KeyF','KeyH',6].entries()) {
     if (typeof k === 'number') await pad(k); else await key(k);
     await page.waitForFunction(n => window.contacts >= n, {timeout:4000}, i+1);
     await wait(750);
     assert.equal(await read(() => contacts), i+1);
   }
-  console.log('Single contact per F, H, Square and L2 press');
+  console.log('R1 exit and re-entry, no stray Square slap or L3 recall, one contact per F, H and L2');
   await key('Space');
   await until(() => game.pedestrianState.jumpHeight > 0);
   await wait(1000);
@@ -58,9 +75,37 @@ try {
   await key('KeyF'); await key('KeyP');
   await until(() => document.querySelector('#pd-ui').dataset.st === 'play');
   await wait(850);
-  assert.equal(await read(() => contacts), 4);
+  assert.equal(await read(() => contacts), 3);
   await pad(1);
   await until(() => !game.car.onFoot);
+  // Exercise both controls at the very same parked-car prompt.
+  await pad(5);
+  await until(() => game.car.onFoot);
+  const model = await read(async () => {
+    const {car} = game, {x,z} = car;
+    for (let r=3; r<=90; r+=3) for (let i=0; i<16; i++) {
+      car.x=x+r*Math.sin(i*Math.PI/8); car.z=z+r*Math.cos(i*Math.PI/8);
+      await new Promise(resolve => setTimeout(resolve, 185));
+      if (game.pedestrianState.target === 'parked') return game.pedestrianState.targetInfo.model;
+    }
+  });
+  assert.ok(model, 'parked vehicle prompt');
+  await read(() => {
+    window.commands = [];
+    addEventListener('keydown', e => commands.push(e.code), true);
+    game.vehicle.turnFootView(0.9, 0.15);
+  });
+  await pad(3);
+  assert.ok(await read(() => game.car.onFoot && game.pedestrianState.target === 'parked' && Math.abs(game.car.footViewPitch)<0.01));
+  assert.deepEqual(await read(() => commands), ['KeyC']);
+  await pad(4);
+  await until(() => !game.car.onFoot && game.vehicle.borrowed());
+  assert.deepEqual(await read(() => commands), ['KeyC','KeyE']);
+  const view = await read(() => game.vehicle.camState.mode);
+  await pad(3);
+  assert.notEqual(await read(() => game.vehicle.camState.mode), view);
+  assert.deepEqual(await read(() => commands), ['KeyC','KeyE','KeyC']);
+  console.log('Triangle recentred on foot and changed driving view. L1 alone took the parked', model);
   assert.deepEqual(errors, []);
   console.log('Jump, controls, family, scrolling, pause isolation and ride recall passed');
 } finally { await browser.close(); server.close(); }

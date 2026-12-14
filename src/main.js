@@ -614,7 +614,7 @@ function updateFootButton() {
   const disabled = !onFoot && (car.flying || car.wet > 0.05 || car.agl > 2);
   if (actionButton.dataset.label !== label) {   // 'E · SCINNI': the key gives way to the pad's button while a pad is in use
     actionButton.dataset.label = label;
-    actionButton.replaceChildren(...keyed(onFoot ? 'RB' : 'LB', label));
+    actionButton.replaceChildren(...keyed('RB', label));
   }
   if (actionButton.getAttribute('aria-label') !== aria) actionButton.setAttribute('aria-label', aria);
   if (actionButton.disabled !== disabled) actionButton.disabled = disabled;
@@ -824,7 +824,7 @@ const vehiclePrompt = createVehiclePrompt({
   onUse: () => { if (game.state === 'play' && onFoot) stealNearbyCar(); },
 });
 const punchButton = document.createElement('button');
-  punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.replaceChildren(...keyed('X', 'F · CAFUḌḌA')); punchButton.hidden = true;
+  punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.replaceChildren(...keyed('LT', 'F · CAFUḌḌA')); punchButton.hidden = true;
   punchButton.setAttribute('aria-label', 'Cafuḍḍa');
 punchButton.addEventListener('pointerdown', () => { if (game.state === 'play' && onFoot) cafuddaDown(); });
 punchButton.addEventListener('click', e => { if (!e.detail && game.state === 'play' && onFoot) punchOnFoot(); });   // the keyboard's Enter on the button (a pointer's click has already slapped)
@@ -1010,10 +1010,21 @@ let groundGuide = null;   // marks on the road along the route to the next objec
 
 // ---------- HUD ----------
 const elStreet = document.getElementById('street'), elLand = document.getElementById('landmark'), elSpeed = document.getElementById('speed');
+let flightHintShown = false;
 let hudTimer = 0, hudSpd = -1, hudUnit = '', hudStreet = '', hudLand = '', hudGone = 0;
 function updateHud(dt) {
   cleanupAbandonedVehicles();
   updateFootButton();
+  if (car.wings && !onFoot && !flightHintShown && game.state === 'play' && document.documentElement.classList.contains('pd-gp')) {
+    flightHintShown = true;
+    document.getElementById('keyhint')?.remove();
+    const el = document.createElement('div');
+    el.id = 'flight-hint';
+    el.setAttribute('role', 'status');
+    el.append(...keyed('LB', 'F · ' + T('Tieni pi vulàri', 'Hold to fly')));
+    zone('act').appendChild(el);
+    setTimeout(() => el.remove(), 4800);
+  }
   const v = Math.abs(car.vf || 0) * 3.6, mph = game.settings.units === 'mph', n = Math.round(mph ? v * 0.6214 : v), u = mph ? 'mph' : 'km/h';
   // [perf pass] text only when it changes: a DOM write every frame, even of the same string, restyles the page (about 0.4 ms a frame at 4x CPU)
   if (n !== hudSpd) { hudSpd = n; elSpeed.firstChild.nodeValue = n; }
@@ -1114,7 +1125,7 @@ function showFootHint() {
   const el = document.createElement('div');
   el.id = 'foot-hint';
   el.setAttribute('role', 'status');
-  for (const [button, key, action] of [['X','F','Cafuḍḍa'], ['A','Space',T('Sauta','Jump')], ['B','R',T('Chiama','Call ride')]]) {
+  for (const [button, key, action] of [['LT','F','Cafuḍḍa'], ['A','Space',T('Sauta','Jump')], ['B','R',T('Chiama','Call ride')]]) {
     const item = document.createElement('span');
     item.append(...keyed(button, key + ' · ' + action));
     el.append(item);

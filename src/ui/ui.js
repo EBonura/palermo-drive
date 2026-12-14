@@ -1167,7 +1167,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
         line(esc((S[text] || text)[i]), caps(kb, false), caps(pad, true))).join('');
     };
     const foot = group(['A piari','On foot'], [
-      ['F|H','X|LT','ctlPadPunch'],
+      ['F|H','LT','ctlPadPunch'],
       ['WASD|↑↓←→','LS',['Camina / nata','Walk / swim']],
       ['Shift','RT',['Curri / nata cchiù forti','Run / swim faster']],
       ['Space','A','ctlTouchJump'], ['Z|X','RS','ctlFootLook'],
@@ -1182,20 +1182,22 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       ['~R','~B',['Scappa','Flee']], ['Enter|Space','A',['Chiudi u risultatu','Dismiss result']]
     ]);
     const drive = group(['Ô vulanti','Driving'], [
-      ['E','LB','ctlExitCar'], ['W|↑','RT','ctlPadGas'], ['S|↓|Space','LT','ctlPadRev'],
+      ['E','RB','ctlExitCar'], ['W|↑','RT','ctlPadGas'], ['S|↓|Space','LT','ctlPadRev'],
       ['A|D|←→','LS','ctlPadSteer'], ['Shift','A','ctlTouchNitro'], ['H','B','ctlHorn'],
-      ['F','RB','ctlFly'], ['R','L3',['Tuinna nta strata','Reset on the road']],
+      ['~F','~LB',['Vola cull’ali. Lassa pi planari','Fly with wings. Release to glide']], ['R','L3',['Tuinna nta strata','Reset on the road']],
       ['V','~L3','ctlSwap'], ['L','RS ↑','ctlLights'], ['[|]','RS ← →','ctlBlink'],
       ['X','RS ↓','ctlHazard'], ['O','X','ctlDoors'], ['J','~X','ctlHood']
     ]);
     const other = group(['Strata e radio','Street and radio'], [
       ['C','Y','ctlCam'], ['1–9','','ctlJump'], ['B','D-pad ↓','ctlDrink'],
-      ['Q','X','ctlAnswer'], ['E','LB','ctlRefuse'], ['N','D-pad ←','ctlRadio'],
+      ['N','D-pad ←','ctlRadio'],
       ['M','D-pad →','ctlNext'], ['K','~D-pad →','ctlStation']
     ]) + group(['Online','Online'], [
       ['U','R3','ctlPadPlayers'], ['↑↓←→','D-pad|LS','ctlMove'], ['Enter','A','ctlOk'], ['Esc','B','ctlBack'],
       ['T','D-pad ↑','ctlTalk'], ['1–8','LS|A',['Scegli chi diri','Pick a phrase']],
-      [',|.','LB|RB',['Cancia catigurìa','Change category']], ['Y|N','A|B','ctlOffer']
+      [',|.','LB|RB',['Cancia catigurìa','Change category']]
+    ]) + group(['Quannu t’arriva na dumanna','While a prompt is open'], [
+      ['Q','X','ctlAnswer'], ['E','RB','ctlRefuse'], ['Y|N','A|B','ctlOffer']
     ]) + group(['Mappa','Map'], [
       ['G','Select','ctlSelect'], ['L','Y','ctlPadMap'], ['WASD|↑↓←→','LS','ctlPadPan'],
       ['−|+','LT|RT','ctlPadZoom'], ['Tab|Enter','RS|A',['Scegli un puastu','Choose a place']],

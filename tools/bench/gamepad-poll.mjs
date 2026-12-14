@@ -60,7 +60,9 @@ try {
     let offset = events.length;
     const prompt = controls.createAnswer({ T: s=>s });
     prompt.show({ yes:'yes', no:'no' });
-    press(5); // RB normally re-enters the car. A call must not be answered by RB.
+    press(5); // RB refuses the prompt without entering the car.
+    prompt.hide();
+    prompt.show({ yes:'yes', no:'no' });
     button(2,true); prompt.hide(); frames(); button(2,false);
     const answer = keys();
     offset = events.length;
@@ -84,6 +86,17 @@ try {
     offset = events.length;
     press(0); press(1); press(4); press(5);
     const foot = keys();
+    offset = events.length;
+    button(4,true);
+    car.onFoot = false; car.wings = true; ps.axes[1] = 0;
+    frames(); button(4,false);
+    const steal = keys();
+    offset = events.length;
+    button(4,true); frames(); button(4,false);
+    press(5);
+    car.wings = false; press(4);
+    const driving = keys();
+    car.onFoot = true;
     slots = [];
     connect('gamepaddisconnected');
     step();
@@ -91,15 +104,17 @@ try {
     slots = [xbox];
     xbox.buttons[7].pressed = true;
     for (let i = 0; i < 15; i++) step();
-    return { empty, gas, active, writes, family, events, walking, stopped, answer, joined, onJoin, street, stillWalking, combat, foot };
+    return { empty, gas, active, writes, family, events, walking, stopped, answer, joined, onJoin, street, stillWalking, combat, foot, steal, driving };
   });
-  assert.deepEqual(result.answer, ['KeyQ']);
+  assert.deepEqual(result.answer, ['KeyE','KeyQ']);
   assert.equal(result.joined, 1);
   assert.deepEqual(result.onJoin, []);
-  assert.deepEqual(result.street, ['KeyF', 'KeyF', 'KeyU']);
+  assert.deepEqual(result.street, ['KeyF', 'KeyU']);
   assert.equal(result.stillWalking, 0.8);
   assert.deepEqual(result.combat, []);
   assert.deepEqual(result.foot, ['Space','KeyR','KeyE','KeyQ']);
+  assert.deepEqual(result.steal, ['KeyE']);
+  assert.deepEqual(result.driving, ['KeyF','KeyE']);
   assert.ok(result.empty >= 9 && result.empty <= 11);
   assert.equal(result.active, 121);
   assert.equal(result.writes, 0);
