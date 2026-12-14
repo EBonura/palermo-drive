@@ -57,8 +57,10 @@ export const affords = id => !maxed(id) && garage.cash >= nextPrice(id);
 export const canBuy = id => !!stat(id) && affords(id);
 export function buy(id) { if (!canBuy(id)) return false; const p = nextPrice(id), s = levels(); garage.charge(p); s[id]++; put(KEY, s); return true; }
 
-export const winPay = beaten => 10 + 5 * Math.max(1, beaten | 0);   // a won fight pays: EUR 15 for one foe, +5 for each more (the owner, 7 Dec 2026: about EUR 23 a minute of fighting)
-export function earn(beaten) { const p = winPay(beaten); garage.credit(p); return p; }   // src/sciarra/mossi.js addWin
+// The risk premium is paid once per ring, including in co-op.
+const PREMIUM = [0, 3, 8, 15, 25];
+export const winPay = (beaten, danger = 1) => 10 + 5 * Math.max(1, beaten | 0) + (PREMIUM[danger - 1] || 0);
+export function earn(beaten, danger) { const p = winPay(beaten, danger); garage.credit(p); return p; }
 
 // what the levels add up to, for the fight (the same shape the skill tree gave, so src/sciarra/sfida-rules.js reads it unchanged). lv: other levels (a preview, or a remote player)
 export function perks(lv = levels()) {

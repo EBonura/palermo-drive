@@ -49,7 +49,7 @@ export function owns(id) {
 // fights with other players online (src/online/sciarra-net.js): wins and losses, kept here, shown on the challenge card. No money for them (no farming)
 export const pvpRecord = () => { const r = get('pd.sfida.pvp', null); return { w: Math.max(0, (r && r.w) | 0), l: Math.max(0, (r && r.l) | 0) }; };
 export function pvpAdd(won, n = 1) { const r = pvpRecord(); if (won) r.w = Math.max(0, r.w + n); else r.l = Math.max(0, r.l + n); put('pd.sfida.pvp', r); return r; }   // n -1: taken back (a loss that turned out to be a draw)
-export function addWin(beaten = 1) { const had = POOL.filter(owns); put(WINS, wins() + 1); skills.earn(beaten); return POOL.filter(id => owns(id) && !had.includes(id)); }
+export function addWin(beaten = 1, danger = 1) { const had = POOL.filter(owns); put(WINS, wins() + 1); skills.earn(beaten, danger); return POOL.filter(id => owns(id) && !had.includes(id)); }
 // the four on: the saved pick where every one is still owned, else filled from the kit and then the rest owned
 export function loadout() {
   const s = get(KEY, null), out = [];

@@ -81,7 +81,9 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
       if (TYPES[f.type].variants.indexOf(s.foes[k].variant) === 1) looks |= 1 << i;
       return (FOE_TYPES.indexOf(f.type) << 6) | f.pac;
     });
-    c.post(META, d.you.max, looks, Math.round(d.you.perks.lv * 5));
+    // Four appearance bits in the low nibble. Carry the host ring's
+    // district in the high nibble, even on a neighbourhood boundary.
+    c.post(META, d.you.max, looks | (d.district.level << 4), Math.round(d.you.perks.lv * 5));
     c.post(START, d.you.pac, ...roster);
   }
   function enter(c, b) {
@@ -96,8 +98,6 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
     if (!begin(types[0], { x: w.x, z: w.z, a: w.angle, variants, coop: c, types })) { c.post(LEFT); notice(); return; }
     const s = state(), d = s.duel;
     if (d.foes.length !== types.length) { c.post(LEFT); return drop(); }
-    const original = createDuel(types[0], { types, foes: types.length, perks: { lv: c.level } });
-    d.foes = original.foes;
     d.foes.forEach((f,i) => { s.foes[i].shown = f.pac = roster[i] & 63; });
     hud(c, b[3]); refresh();
     c.post(READY, +d.blessed | (+d.ride << 1), ...d.you.moves.map(m => POOL.indexOf(m)));
@@ -120,7 +120,7 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
       return true;
     }
     if (pending) {
-      if (op === META && b.length === 6) { c.max = b[3]; c.looks = b[4]; c.level = b[5] / 5; }
+      if (op === META && b.length === 6) { c.max = b[3]; c.looks = b[4] & 15; c.danger = b[4] >> 4; }
       if (op === START && b.length >= 5 && b.length <= 8) enter(c, b);
     } else if (c.guest) {
       if (op === WIND && b.length === 3 + s.foes.length) {

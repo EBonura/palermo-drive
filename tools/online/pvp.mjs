@@ -104,6 +104,25 @@ try {
     await stats(A, BASE); await stats(B, BASE); await stand(); for (const P of [A, B]) await reset(P); await sleep(11000 * (i > 0));
     if (await open(i % 2 ? B : A, i % 2 ? A : B, `base ${i + 1}`)) await brawl(A, B, `base ${i + 1}`);
   }
+  if (want('styles')) {
+    for (const P of [A,B]) {
+      await stats(P, TOP);
+      await moves(P, ['buaffa', 'sfuttuta', 'taliata', 'quasiatta']);
+      await reset(P);
+    }
+    await stand(); await sleep(11000);
+    if (await open(A, B, 'styles')) {
+      await ev(A, () => window.game.sfida.choose(0));
+      const read = await until(() => ev(B, () => {
+        const d = window.game.sfida.debug()?.duel;
+        return d?.foes[0].style === 'manu' && document.querySelector('.sf-match')?.textContent.includes('▲');
+      }), 10000);
+      ok('A real attack exposes a counter on the rival screen', !!read);
+      ok('Repeat attack marked on the attacker screen', await ev(A, () => document.querySelector('.sf-card')?.textContent.includes('↻')));
+      await brawl(A, B, 'styles', {pickA:n => n % 4, pickB:n => n < 20 ? 2 : (n+1)%4});
+    }
+    for (const P of [A,B]) await ev(P, () => { localStorage.removeItem('pd.sfida.bought'); localStorage.removeItem('pd.sfida.moves'); });
+  }
   if (want('top')) for (let i = 0; i < rounds; i++) {
     await stats(A, TOP); await stats(B, TOP); await stand(); for (const P of [A, B]) await reset(P); await sleep(11000);
     if (await open(A, B, `top stats ${i + 1}`)) await brawl(A, B, `top stats ${i + 1}`);
