@@ -68,11 +68,31 @@ function pairOf(base) {
   pairs.set(base, p);
   return p;
 }
+// Only a draw using a shared fade material needs a uniform update.
+// Leaving this callback installed on a solid mesh prevents the renderer
+// from reusing the preceding draw's material setup.
+function applyFade(r, sc, cam, g, mat) {
+  const u = this.userData, q = pairs.get(u.fbase);
+  if (!q) return;
+  const k = mat === q.m[0] ? 0 : mat === q.m[1] ? 1 : -1;
+  if (k >= 0) { q.a[k].value = u.fa; mat.uniformsNeedUpdate = true; }
+}
+
+export function settleFade(im) {
+  const u = im.userData;
+  if (u.fs === undefined) return;
+  im.material = u.fbase;
+  u.fs = im.visible ? 1 : 0;
+  u.fa = 0.001;
+  if (im.onBeforeRender === applyFade) im.onBeforeRender = u.fhook;
+}
+
 // Moves a mesh through gone (0) / coming in (2) / solid (1) / going out (3), im.userData.fs, with the ramp in fa. `want` is whether it should be on screen. The caller sets im.visible = (fs !== 0).
 export const FREEZE = { a: undefined };
 export function fadeStep(im, want, dt, ramp) {
   const u = im.userData;
   if (u.fs === undefined) { u.fs = 0; u.fa = 0.001; u.fbase = im.material; }
+  if (u.fs === (want ? 1 : 0) && im.material === u.fbase) return u.fs;
   if (want) {
     if (u.fs === 0) { u.fs = 2; u.fa = 0.001; }
     else if (u.fs === 3) { u.fs = 2; u.fa = Math.max(0.001, 1 - u.fa); }
@@ -85,9 +105,11 @@ export function fadeStep(im, want, dt, ramp) {
   }
   const p = u.fs === 2 || u.fs === 3 ? pairOf(u.fbase) : null;
   im.material = p ? p.m[u.fs === 2 ? 0 : 1] : u.fbase;
-  if (p && !u.fhook) {
-    u.fhook = true;
-    im.onBeforeRender = (r, sc, cam, g, mat) => { const q = pairs.get(u.fbase); if (!q) return; const k = mat === q.m[0] ? 0 : mat === q.m[1] ? 1 : -1; if (k >= 0) { q.a[k].value = u.fa; mat.uniformsNeedUpdate = true; } };
-  }
+  if (p) {
+    if (im.onBeforeRender !== applyFade) {
+      u.fhook = im.onBeforeRender;
+      im.onBeforeRender = applyFade;
+    }
+  } else if (im.onBeforeRender === applyFade) im.onBeforeRender = u.fhook;
   return u.fs;
 }

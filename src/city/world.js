@@ -27,7 +27,7 @@ import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, H
 import { surfaceSupport } from '../workers/probe.js';
 import { surfaceBits, paintLookups } from './surface-task.js';
 import * as workPool from '../workers/work-pool.js';
-import { beginFade, endFade, fadeStep } from '../render/lodfade.js';
+import { beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
 import { PALETTE } from './terrain-task.js';
 import { slice, sliceOver } from '../core/slice.js';
 import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from '../buildings/buildings.js';
@@ -1719,7 +1719,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
   }
   function settleDetail(d) {   // its chunks are put back on their own material and made solid (or gone), to go in the fade of the full buildings they hang under
-    d.traverse(m => { const u = m.userData; if (!m.isMesh || u.fs === undefined) return; m.material = u.fbase; u.fs = m.visible ? 1 : 0; u.fa = 0.001; });
+    d.traverse(m => { if (m.isMesh) settleFade(m); });
   }
 
   // the one trunk-off-the-road rule for a tile (src/props/tree-road.js), the neighbours' asphalt counted; rows of nine numbers (species, x, y, z, ...) of t.woodTrees lose the trees that stand within 2 m of the drawn carriageway
@@ -1747,7 +1747,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   //   down  the low ones dither in under the full ones, which dither out and are disposed (`kill`, detached from the tile's parts)
   //   far   the low ones dither in while the far boxes of the tile dither out (`far`: farCity.fadeTile), then the boxes are hidden as before
   const NOFADE = Q.has('nofade');
-  const fades = [], FADE_S = 0.4, lmLod = createLmLod({ fadeStep, fadeS: FADE_S, nofade: Q.has('nofade') });
+  const fades = [], FADE_S = 0.4, lmLod = createLmLod({ fadeStep, settleFade, fadeS: FADE_S, nofade: Q.has('nofade') });
   function endTileFade(f, done) {
     endFade(f.hf); endFade(f.hl); if (f.t.fade === f) f.t.fade = null;
     const i = fades.indexOf(f); if (i >= 0) fades.splice(i, 1);
