@@ -124,6 +124,20 @@ function glazing(g, x, y, w, h, curtain = 0) {
       g.fillStyle = 'rgba(191,184,165,.14)'; g.fillRect(left, row + h * .11, dx, 1.5);
     }
   }
+  // Thin bands of limestone and iron reflected below the opposite
+  // roofline. Preserve the blue glass mask used by the night lighting.
+  for (let j=0; j<n; j++) {
+    const l = x+j*dx, top = y+h*(.19+((tilt+j*.42)%1)*.29);
+    g.fillStyle = '#edd7b447'; g.fillRect(l,top+2,dx,2);
+    for (let row=top+6; row+h*.18<y+h; row+=.23*h) {
+      g.fillStyle = '#10141c73'; g.fillRect(l,row+h*.065,dx,2);
+      for (let k=0;k<6;k++) g.fillRect(l+k*dx/6,row+h*.065,1.5,h*.07);
+      g.fillStyle = '#f3e6d035'; g.fillRect(l,row+h*.135,dx,1.5);
+    }
+    const light = g.createLinearGradient(l,y,l+dx,y+h*.15);
+    light.addColorStop(0,'#d5ecff00'); light.addColorStop(.6,'#afddff22'); light.addColorStop(.62,'#daf1ff06');
+    g.fillStyle = light; g.fillRect(l,y,dx,h);
+  }
   if (curtain) {
     const pleat = g.createLinearGradient(x, 0, x + w * curtain, 0);
     for (let i = 0; i <= 10; i++) pleat.addColorStop(i / 10, i % 2 ? 'rgba(241,234,214,.67)' : 'rgba(181,171,157,.4)');
@@ -285,10 +299,32 @@ function tilesPaint(g, r, base) {
 }
 layer('tiles', (g, r) => tilesPaint(g, r, ['#b5623f', '#c06c45', '#a95a3a', '#b9663f', '#c4784f']));
 layer('tiles_grey', (g, r) => tilesPaint(g, r, ['#7d7f80', '#85878a', '#74777a', '#8a8b88']));
+// Wrought-iron collars, raised rivets and a rounded handrail baked into
+// the same alpha-tested balcony tile. Leave the gaps open at every level.
+function ironwork(g, top, pitch, offset) {
+  const metal = g.createLinearGradient(0,top,0,top+10);
+  metal.addColorStop(0,'#413a32'); metal.addColorStop(.25,'#958776');
+  metal.addColorStop(.5,'#484038'); metal.addColorStop(1,'#15161a');
+  g.fillStyle = metal; g.fillRect(0,top,T,10);
+  for (let x=offset;x<T;x+=pitch) {
+    g.fillStyle = '#af927858'; g.fillRect(x-2,top+10,1.6,224-top);
+    for (const y of [top+16,208]) {
+      g.fillStyle = '#19181a'; g.fillRect(x-6,y,12,13);
+      g.fillStyle = '#65543e'; g.fillRect(x-5,y+2,10,8);
+      g.fillStyle = '#c39c6c'; g.fillRect(x-5,y+2,10,1.8); g.fillRect(x-3,y+4,2,5);
+    }
+  }
+}
 layer('rail_a', g => { // plain iron verticals on a transparent tile
   g.clearRect(0, 0, T, T); g.fillStyle = '#26262c';
   g.fillRect(0, 22, T, 9); g.fillRect(0, T - 20, T, 9); g.fillRect(0, 70, T, 4);
   for (let x = 16; x < T; x += 32) { g.fillRect(x - 3, 22, 6, T - 20); g.beginPath(); g.moveTo(x - 5, 22); g.lineTo(x, 8); g.lineTo(x + 5, 22); g.fill(); }
+  ironwork(g,22,32,16);
+  for (let x=16;x<T;x+=32) {
+    g.strokeStyle = '#352f2c'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(x,93); g.lineTo(x+12,139); g.lineTo(x,185); g.lineTo(x-12,139); g.closePath(); g.stroke();
+    g.fillStyle = '#887253'; g.beginPath(); g.arc(x,139,6,0,Math.PI*2); g.fill();
+  }
 });
 layer('rail_b', g => { // bellied / scrolled wrought iron
   g.clearRect(0, 0, T, T); g.fillStyle = '#26262c'; g.strokeStyle = '#26262c'; g.lineWidth = 5;
@@ -300,6 +336,12 @@ layer('rail_b', g => { // bellied / scrolled wrought iron
     g.beginPath(); g.arc(x + 32, 132, 16, 0, 6.3); g.stroke();
     g.beginPath(); g.arc(x + 32, 132, 5, 0, 6.3); g.fill();
     g.beginPath(); g.moveTo(x + 64 + 4, 40); g.bezierCurveTo(x + 6, 30, x + 6, 110, x + 36, 130); g.stroke();
+  }
+  ironwork(g,14,64,4);
+  for (let x=32;x<T;x+=64) {
+    g.strokeStyle = '#534535'; g.lineWidth = 4;
+    g.beginPath(); g.arc(x,132,10,0,2*Math.PI); g.stroke();
+    g.fillStyle = '#b99868'; g.beginPath(); g.arc(x,130,4,0,2*Math.PI); g.fill();
   }
 });
 
@@ -1115,6 +1157,20 @@ function oleaf(g, r, x, y, w, h, c) {   // a wooden door leaf: boards, a darker 
   for (let i = 0; i < 9; i++) { g.fillStyle = r() < .5 ? 'rgba(0,0,0,.1)' : 'rgba(255,220,170,.08)'; g.fillRect(x + 4 + r() * (w - 8), y + r() * h * .9, 1.5, 12 + r() * 40); }
 }
 const WOOD = ['#5b3a24', '#3b2a20', '#7a5232', '#3d5642', '#4a3326', '#34393a'];   // the last one is a grey-green, not blue: a dark bluish texel is read by the night shader as window glass and would light up a door
+function shutterFinish(g,x,y,w,h,side) {
+  if (w<9) return;
+  const l = g.createLinearGradient(x,0,x+w,0);
+  l.addColorStop(0,'#1c100e77'); l.addColorStop(.16,'#efcb871a');
+  l.addColorStop(.66,'#211a1205'); l.addColorStop(1,'#09101085');
+  g.fillStyle = l; g.fillRect(x,y,w,h);
+  // Worn paint at the hinge side and a sun-bleached lower rail.
+  g.fillStyle = '#eab8794c'; g.fillRect(x+2,y+h-9,w-4,2);
+  for (const f of [.09,.54,.82]) {
+    const a = side<0 ? x+1 : x+w-3;
+    g.fillStyle = '#dcc19670'; g.fillRect(a,y+h*f,1.7,5);
+    g.fillStyle = '#302522ad'; g.fillRect(a,y+h*f+6,1.5,4);
+  }
+}
 function oshut(g, x, y, w, h, c) {   // a closed shutter leaf: frame, slats with a lit top edge and a dark gap, a middle rail, light from the left
   g.fillStyle = c[1]; g.fillRect(x, y, w, h);
   for (let yy = y + 4; yy < y + h - 6; yy += 6.5) {
@@ -1125,6 +1181,12 @@ function oshut(g, x, y, w, h, c) {   // a closed shutter leaf: frame, slats with
   g.fillStyle = c[1]; g.fillRect(x, y + h * .5 - 2, w, 4); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x, y + h * .5 - 2, w, 1);
   g.fillStyle = 'rgba(0,0,0,.30)'; g.fillRect(x, y, 3, h); g.fillRect(x + w - 3, y, 3, h); g.fillRect(x, y, w, 3); g.fillRect(x, y + h - 3, w, 3);
   g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(x + 3, y + 3, 1.5, h - 6);
+  shutterFinish(g,x,y,w,h,x<128?-1:1);
+  for (const v of [.13,.88]) {
+    const a = x<128 ? x : x+w*.48;
+    g.fillStyle = '#201e18'; g.fillRect(a,y+h*v,w*.52,3);
+    g.fillStyle = '#ac9668'; g.fillRect(a+3,y+h*v,2,2);
+  }
 }
 const SHUTTER_SPAN = .81;   // projected width at the open angle
 function oshutOpen(g, x, y, w, h, c, side) {
@@ -1134,6 +1196,7 @@ function oshutOpen(g, x, y, w, h, c, side) {
   g.save(); g.clip();
   for (let yy = y + 4; yy < y + h - 4; yy += 6.5) { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x, yy + 4.6, vw, 1.9); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x, yy, vw, 1); }
   const sh = g.createLinearGradient(x, 0, x + vw, 0); sh.addColorStop(side < 0 ? 0 : 1, 'rgba(0,0,0,.35)'); sh.addColorStop(side < 0 ? 1 : 0, 'rgba(255,255,255,.08)'); g.fillStyle = sh; g.fillRect(x, y, vw, h);
+  shutterFinish(g,x,y,vw,h,side);
   // Solid rails, a stile along the free edge and the blacksmith's strap hinges.
   g.fillStyle = c[1]; g.fillRect(x, y + h * .49, vw, 7);
   g.fillRect(far - (side > 0 ? 4 : 0), y, 4, h);

@@ -28,25 +28,34 @@ export function paintKit(g, r) {
   g.fillStyle = 'rgba(90,70,40,.22)'; for (let i = 0; i < 6; i++) g.fillRect(4 + r() * 118, 100 + r() * 20, 1.5, 6 + r() * 14);   // rust and drip streaks below
   // ---- washing on a line (128..256, 0..128)
   g.strokeStyle = '#d8d8d2'; g.lineWidth = 2; g.beginPath(); g.moveTo(128, 9); g.lineTo(256, 9); g.stroke();
-  const cloth = ['#f4f2ec', '#3f78c8', '#e2557a', '#f0c23a', '#2f3f6e', '#d83a32', '#5aa04a', '#f4f2ec', '#8a5bb0', '#f08a3a', '#26262c', '#7fc0e0', '#e9e4d6'];   // a real line is mostly colour: blues, reds, yellows, a few whites
-  // every balcony's line is cut from this one strip, so it must hold many pieces of many colours: the colours are dealt from a shuffled deck (no colour twice
-  // until the deck runs out) and the pieces are narrow enough for seven or eight of them (the owner, 9 Dec 2026: the strip had come out as a big light-blue sheet,
-  // two blue pieces and one pink shirt, so every balcony's washing was bluish)
-  const deck = cloth.filter((c, i) => cloth.indexOf(c) === i); for (let i = deck.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
-  let x = 130, di = 0;
-  while (x < 252) {   // pieces side by side with small gaps, so the line reads as washing and not as bunting
-    const kind = r(), c = deck[di++ % deck.length];
-    const w = Math.min(kind < 0.35 ? 18 + r() * 6 : kind < 0.65 ? 14 + r() * 6 : kind < 0.85 ? 24 + r() * 8 : kind < 0.95 ? 15 : 7, 254 - x);
-    if (w < 6) break;
-    g.fillStyle = c;
-    if (kind < 0.35) { g.fillRect(x + w * 0.16, 10, w * 0.68, 62 + r() * 16); g.fillRect(x, 10, w, 14); g.fillRect(x, 10, w * 0.22, 32); g.fillRect(x + w * 0.78, 10, w * 0.22, 32); }   // a shirt: body and sleeves
-    else if (kind < 0.65) g.fillRect(x, 10, w, 56 + r() * 30);   // a towel
-    else if (kind < 0.85) { g.fillRect(x, 10, w, 92 + r() * 22); g.fillStyle = 'rgba(0,0,0,.09)'; g.fillRect(x + w * 0.5, 10, 2, 96); }   // a sheet, folded over
-    else if (kind < 0.95) { g.fillRect(x, 10, w, 12); g.fillRect(x, 10, w * 0.44, 74 + r() * 10); g.fillRect(x + w * 0.56, 10, w * 0.44, 74 + r() * 10); }   // trousers
-    else g.fillRect(x, 10, w, 26);   // a sock
-    g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x, 10, w, 3); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x, 13, 2, 40);
-    g.fillStyle = '#4f7fbf'; g.fillRect(x + 1, 6, 3, 8); g.fillRect(x + w - 4, 6, 3, 8);   // pegs
-    x += w + 2 + r() * 3;
+  // The four slots line up with the UV cuts in washing(). Give each
+  // silhouette a clear gutter, so even a reversed piece has both sleeves.
+  for (let i = 0; i < 4; i++) {
+    const x = 130 + i*31;
+    const hem = [85,104,77,118][i];
+    const cloth = g.createLinearGradient(x,0,x+29,0);
+    for (const [t,c] of [[0,'#807771'],[.18,'#fff7eb'],[.35,'#cec9c5'],[.58,'#f7f5f2'],[.74,'#a39f9b'],[.9,'#e9eae9'],[1,'#978984']])
+      cloth.addColorStop(t,c);
+    g.fillStyle = cloth;
+    if (i === 0 || i === 2) {
+      g.beginPath();
+      for (const [u,v] of [[4,10],[10,10],[14,16],[19,10],[25,10],[29,35],[24,39],[23,30],[24,hem],[5,hem-2],[6,30],[1,39],[0,35]])
+        g.lineTo(x+u,v);
+      g.fill();
+      g.fillStyle = '#51443988'; g.fillRect(x+6,hem-6,17,2);
+      if (i === 2) for (let y = 23; y < hem-7; y += 9) g.fillRect(x+6,y,17,4);
+    } else if (i === 3) {
+      g.fillRect(x+2,10,25,33);
+      g.fillRect(x+2,43,10,hem-43); g.fillRect(x+17,43,10,hem-48);
+      g.fillStyle = '#30292077'; g.fillRect(x+2,16,25,4); g.fillRect(x+13,20,2,19);
+    } else {
+      g.fillRect(x+1,10,27,hem-10);
+      g.fillStyle = '#4b403ca0'; g.fillRect(x+1,hem-17,27,6); g.fillRect(x+1,hem-8,27,2);
+    }
+    for (const pin of [4,22]) {
+      g.fillStyle = '#533924'; g.fillRect(x+pin,6,3,10);
+      g.fillStyle = '#f1bc75'; g.fillRect(x+pin,6,2,8);
+    }
   }
   // ---- leaves of a potted plant (0..128, 128..256), a soft bush against transparent
   const greens = ['#3f6a2c', '#4f7f35', '#2f5524', '#5e8c3e', '#6f9a48'];
@@ -56,9 +65,19 @@ export function paintKit(g, r) {
     g.fillStyle = greens[(r() * greens.length) | 0]; g.beginPath(); g.ellipse(lx, ly, 5 + r() * 5, 3 + r() * 3, r() * 3.14, 0, 6.283); g.fill();
   }
   for (let i = 0; i < 26; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 40; g.fillStyle = r() < 0.7 ? '#c8323a' : '#e86f8a'; g.beginPath(); g.arc(64 + Math.cos(a) * d, 186 + Math.sin(a) * d * 0.8, 3 + r() * 2.5, 0, 6.283); g.fill(); }   // geranium flowers
+  // Warm light on the petal edges and shadow inside each flower cluster.
+  g.save(); g.globalCompositeOperation = 'source-atop';
+  const sun = g.createLinearGradient(0,135,0,240);
+  sun.addColorStop(0,'#ffe58a4a'); sun.addColorStop(.46,'#30261300'); sun.addColorStop(1,'#16200ac2');
+  g.fillStyle = sun; g.fillRect(0,128,128,128); g.restore();
   // ---- terracotta pot face (128..256, 128..256)
   g.fillStyle = '#b4653f'; g.fillRect(128, 128, 128, 128);
   g.fillStyle = '#c87a50'; g.fillRect(128, 128, 128, 22); g.fillStyle = 'rgba(70,30,15,.35)'; g.fillRect(128, 150, 128, 5);
+  const clay = g.createLinearGradient(128,0,256,0);
+  clay.addColorStop(0,'#31190c95'); clay.addColorStop(.32,'#ffd29c43'); clay.addColorStop(.72,'#6b250e18'); clay.addColorStop(1,'#321709c0');
+  g.fillStyle = clay; g.fillRect(128,128,128,128);
+  g.fillStyle = '#ffca9566'; g.fillRect(128,134,128,3); g.fillRect(128,233,128,3);
+  g.fillStyle = '#44160670'; g.fillRect(128,237,128,5);
   g.fillStyle = 'rgba(255,240,220,.18)'; for (let i = 0; i < 40; i++) g.fillRect(128 + r() * 128, 160 + r() * 90, 2 + r() * 6, 1.5);
   g.fillStyle = 'rgba(240,235,225,.35)'; for (let i = 0; i < 5; i++) g.fillRect(128 + r() * 120, 200 + r() * 50, 10 + r() * 20, 3);   // lime bloom
 }

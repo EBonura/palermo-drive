@@ -11,14 +11,16 @@ for (let i = 0; i < 4096; i++) { const l = i / 4095, c = l <= 0.0031308 ? l * 12
 export const newMips = layers => Array.from({ length: MIPS }, (_, i) => { const w = T >> (i + 1); return { w, data: new Uint8Array(w * w * 4 * layers) }; });
 // one layer's mipmaps: each level the 2x2 mean of the one above (alpha as it is, not through the light curve)
 export function mipLayer(data, mips, k) {
+  // RGB lookup indices are bounded to [0,4095]. Round positive values
+  // directly to integers without a floating-point round on each channel.
   let src = data, w = T;
   for (const m of mips) {
     const h = m.w, dst = m.data, so = k * w * w * 4, dn = k * h * h * 4;
     for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) {
       const a = so + ((2 * y) * w + 2 * x) * 4, b = a + 4, c = a + w * 4, d = c + 4, o = dn + (y * h + x) * 4;
-      dst[o] = L2S[Math.round((S2L[src[a]] + S2L[src[b]] + S2L[src[c]] + S2L[src[d]]) * 1023.75)];
-      dst[o + 1] = L2S[Math.round((S2L[src[a + 1]] + S2L[src[b + 1]] + S2L[src[c + 1]] + S2L[src[d + 1]]) * 1023.75)];
-      dst[o + 2] = L2S[Math.round((S2L[src[a + 2]] + S2L[src[b + 2]] + S2L[src[c + 2]] + S2L[src[d + 2]]) * 1023.75)];
+      dst[o] = L2S[((S2L[src[a]] + S2L[src[b]] + S2L[src[c]] + S2L[src[d]]) * 1023.75 + .5) | 0];
+      dst[o + 1] = L2S[((S2L[src[a + 1]] + S2L[src[b + 1]] + S2L[src[c + 1]] + S2L[src[d + 1]]) * 1023.75 + .5) | 0];
+      dst[o + 2] = L2S[((S2L[src[a + 2]] + S2L[src[b + 2]] + S2L[src[c + 2]] + S2L[src[d + 2]]) * 1023.75 + .5) | 0];
       dst[o + 3] = (src[a + 3] + src[b + 3] + src[c + 3] + src[d + 3] + 2) >> 2;
     }
     src = dst; w = h;

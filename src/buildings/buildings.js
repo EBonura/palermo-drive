@@ -117,9 +117,16 @@ function atlasMaterial(tex, cutout) {
         float vl = dot(vColor.rgb, vec3(0.3333)); // vColor is a vec4 since r180 (.rgb works on the old vec3 too)
         diffuseColor.rgb *= tc.rgb * mix(vec3(vl * 1.15), vColor.rgb, smoothstep(0.15, 0.32, lum));
         ${cutout ? 'diffuseColor.a *= tc.a;' : ''}
-        ${cutout ? '' : `{ float q = vWp.x + vWp.z;   // weathering in the world, from the noise layer: repainted and damp patches (R), rain streaks (G); walls only
-          float pn = texture(uTex, vec3(q * 0.025, vWp.y * 0.02, ${LID.wxnoise}.0)).r, dn = texture(uTex, vec3(q * 0.15, vWp.y * 0.01, ${LID.wxnoise}.0)).g;
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.94 + 0.2 * pn, 0.97 + 0.08 * pn, 1.08 - 0.22 * pn) * (1.0 - 0.18 * smoothstep(0.55, 0.85, dn)), 1.0 - abs(vNy)); }`}
+        ${cutout ? '' : `{ // Use explicit gradients so roof edges and wall edges keep the same mip level.
+          vec2 weather = vec2(vWp.x + vWp.z, vWp.y);
+          vec2 wx = dFdx(weather), wy = dFdy(weather);
+          if (abs(vNy) < 1.0) {
+            const vec2 wash = vec2(0.025, 0.02), streak = vec2(0.15, 0.01);
+            float pn = textureGrad(uTex, vec3(weather * wash, ${LID.wxnoise}.0), wx * wash, wy * wash).r;
+            float dn = textureGrad(uTex, vec3(weather * streak, ${LID.wxnoise}.0), wx * streak, wy * streak).g;
+            diffuseColor.rgb *= mix(vec3(1.0), vec3(0.94 + 0.2 * pn, 0.97 + 0.08 * pn, 1.08 - 0.22 * pn) * (1.0 - 0.18 * smoothstep(0.55, 0.85, dn)), 1.0 - abs(vNy));
+          }
+        }`}
         // [day/night] lit windows: the dark bluish glass texels glow warm, a random share of them (uWin, 0 by day) one bay at a time
         vec3 winGlow = vec3(0.0);
         ${cutout ? '' : `if (lay >= ${LID.blade_bar_0}.0 && lay <= ${LID.vetrina_3_0}.0) winGlow = tc.rgb * (.12 + .72*uWin);
