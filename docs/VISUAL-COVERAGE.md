@@ -173,3 +173,15 @@ Two four-float records per plant hold position and size, then tint and atlas cel
 tools/release/withbrowser.sh node tools/tests/scrub-atlas.mjs /tmp/plants.png
 tools/release/withbrowser.sh node tools/perf/scrub-cells.mjs <build> /tmp/valdesi 13
 ```
+
+### Promenade palms
+
+[Palermo waterfront reference](https://www.italia.it/de/sizilien/erlebnisse-und-sehenswertes/palermo--die-promenade-und-der-hafen). Inspect three fan palms and both date palms at street height and from below. Check the petiole joins the crown, young fans open upwards and retained tips stay in place at distance. The visual inventory guards shared anchors and the 700 / 280 triangle limits. Both levels still use the existing atlas and distance policy.
+
+The 30-frame WebKit census at 13:00, camera 0, recorded the following average solid palm triangles. These are submissions, not frame rates. Each view kept four solid draws. Date palms share a cutout material with broadleaf trees and are excluded here.
+
+| View | Before | After |
+|---|---:|---:|
+| Valdesi | 13,000 | 11,584 |
+| Foro Italico toward Porta Felice | 59,164 | 52,152 |
+| Tommaso Natale | 6,965 | 5,856 |

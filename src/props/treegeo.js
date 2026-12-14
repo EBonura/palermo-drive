@@ -73,7 +73,17 @@ class Mini {
   tube(path, radii, seg, col, o = {}) {   // (path and radii are reassigned for the far levels)
     if (LO) seg = Math.max(3, Math.round(seg * (LO === 2 ? 0.45 : 0.6)));
     if (LO === 2 && radii[0] < 0.3 && !o.keep) return this;   // the very far version: no thin limbs, the crown cards stand in for them
-    if (LO && path.length > 2) { const keep = LO === 2 ? [0, path.length - 1] : path.map((_, i) => i).filter(i => i === 0 || i === path.length - 1 || i % 2 === 0); path = keep.map(i => path[i]); radii = keep.map(i => radii[i]); }   // (a bend or two fewer; the ends stay)
+    // Palm scars are already painted into the atlas. Preserve the foot,
+    // bend and crown and keep the original texture height at each ring.
+    let height;
+    if (o.palm) {
+      const last = path.length - 1;
+      const keep = LO ? [0, 1, Math.round(last * .45), Math.round(last * .75), last]
+        : path.map((_, i) => i).filter(i => i <= 1 || i === last || i % 2 === 0);
+      height = keep.map(i => i / last);
+      path = keep.map(i => path[i]);
+      radii = keep.map(i => radii[i]);
+    } else if (LO && path.length > 2) { const keep = LO === 2 ? [0, path.length - 1] : path.map((_, i) => i).filter(i => i === 0 || i === path.length - 1 || i % 2 === 0); path = keep.map(i => path[i]); radii = keep.map(i => radii[i]); }   // (a bend or two fewer; the ends stay)
     const r = rnd(o.seed ?? 1), rings = []; let U = null;
     for (let i = 0; i < path.length; i++) {
       const T = norm(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)]));
@@ -90,7 +100,7 @@ class Mini {
       const start = o.palm === 'date' ? .5 : o.palm === 'fan' ? .625 : .25;
       const width = o.palm ? .125 : .25;
       for (let i=0; i<rings.length; i++) {
-        const ring = rings[i], v = .018+.464*i/(rings.length-1);
+        const ring = rings[i], v = .018+.464*(height ? height[i] : i/(rings.length-1));
         ring.push(ring[0].slice());
         for (let j=0; j<=seg; j++) ring[j][4] = [start+.008+(width-.016)*j/seg,v];
       }
@@ -299,23 +309,43 @@ function fanPalm(H, n, seed, o = {}) {
   for (let i = 0; i <= rings; i++) { const t = i / rings; pts.push([lean[0] * t * t + (i ? (r() - 0.5) * 0.05 : 0), H * t, lean[1] * t * t]); rad.push(0.3 - 0.1 * t + (i & 1 ? 0.025 : 0) + (i === 0 ? 0.08 : 0)); }
   m.tube(pts, rad, 6, trunk, { palm: 'fan', col2: trunk2, mot: 0.35, band: 0.1, seed, rot: 0.2, dark: 0.8, jit: 0.25 });
   const top = pts[rings];
-  for (let i = 0; i < (LO === 2 ? 0 : LO ? 6 : 12); i++) {   // the skirt: the dead fronds hanging down the trunk under the head, a shaggy sleeve
+  for (let i = 0; i < (LO ? 6 : 12); i++) {   // the skirt: the dead fronds hanging down the trunk under the head, a shaggy sleeve
     const a = i * TAU / (LO ? 6 : 12) + r() * 0.4, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, L = 1.6 + 1.3 * r(), cl = i & 1 ? dead : dead2;
     m.tri([top[0] + dx * 0.22, top[1] - 0.05, top[2] + dz * 0.22], [top[0] + dx * 0.6 + px * 0.3, top[1] - L, top[2] + dz * 0.6 + pz * 0.3], [top[0] + dx * 0.6 - px * 0.3, top[1] - L + 0.3, top[2] + dz * 0.6 - pz * 0.3], cl, 0.85, [dx, 0, dz], 0.6);
   }
-  const total = Math.round(n * 1.3 * (LO === 2 ? 0.4 : LO ? 0.62 : 0.95));
+  const total = Math.round(n * 1.3 * (LO === 2 ? 0.4 : LO ? 0.82 : 0.95));
   for (let i = 0; i < total; i++) {
-    const a = i * 2.39996 + seed, tier = i % 3 === 0 ? 0 : i % 3 === 1 ? 1 : 2, el = [1.1, 0.5, -0.1][tier] + (r() - 0.5) * 0.3, ce = Math.cos(el), se = Math.sin(el), Ls = [0.9, 1.5, 1.9][tier] + 0.4 * r(), dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
-    const hub = [top[0] + dx * ce * Ls, top[1] + 0.25 + se * Ls - (tier ? 0.3 : 0), top[2] + dz * ce * Ls], mid = lerp([top[0], top[1] + 0.2, top[2]], hub, 0.5);
-    mid[1] += 0.3 * Ls * (tier === 2 ? 0.2 : 1);
-    m.tri([mid[0] + px * 0.04, mid[1], mid[2] + pz * 0.04], [hub[0] + px * 0.035, hub[1], hub[2] + pz * 0.035], [hub[0] - px * 0.035, hub[1], hub[2] - pz * 0.035], C('#6a7a3a'), 1, [px, 0.2, pz], 0.5);   // the petiole
-    const col = greens[(i + tier) % 4], M = LO === 2 ? 3 : LO ? 4 : 6, fan = 2.0 + 0.3 * r(), Lb = [1.7, 2.1, 2.4][tier] * (0.9 + 0.2 * r()), droop = [0.5, 0.9, 1.5][tier];
+    // Independent seeds keep the surviving fronds anchored across levels.
+    const r = rnd(seed * 13.3 + i * 31);
+    const a = i * 2.39996 + seed, tier = i % 3 === 0 ? 0 : i % 3 === 1 ? 1 : 2, el = [1.18, 0.65, 0.04][tier] + (r() - 0.5) * 0.59, ce = Math.cos(el), se = Math.sin(el), Ls = [0.9, 1.5, 1.9][tier] + 0.4 * r(), dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
+    const hub = [top[0] + dx * ce * Ls, top[1] + 0.25 + se * Ls - (tier ? 0.3 : 0), top[2] + dz * ce * Ls];
+    // A continuous petiole with a slight twist, visible from street level.
+    const base = [px * .09, -.04, pz * .09], end = [px * .055, .035, pz * .055];
+    const stem = C('#798b40'), normal = [px, .2, pz];
+    m.tri(add(top, base), sub(top, base), add(hub, end), stem, .85, normal, .5);
+    m.tri(sub(top, base), sub(hub, end), add(hub, end), stem, 1, normal, .5);
+    const col = greens[(i + tier) % 4], M = 6, fan = 2.0 + 0.3 * r(), Lb = [1.7, 2.1, 2.4][tier] * (0.9 + 0.2 * r()), droop = [0.5, 0.9, 1.5][tier];
     for (let j = 0; j < M; j++) {   // a segment of the blade: a kite with a kink, rising from the hub and falling at the tip
       const f = (j / (M - 1) - 0.5) * fan, ang = a + f, cx = Math.cos(ang), cz = Math.sin(ang), w = 0.6 + 0.4 * Math.cos(f * 1.3), L = Lb * (0.7 + 0.35 * w) * (0.9 + 0.2 * r()), tx = -Math.sin(ang), tz = Math.cos(ang);
-      const kin = [hub[0] + cx * L * 0.5, hub[1] + 0.25 * L * (tier === 2 ? 0.2 : 1) - droop * L * 0.08, hub[2] + cz * L * 0.5], tip = [hub[0] + cx * L, hub[1] - droop * L * (0.3 + 0.35 * Math.abs(f)) * 0.6, hub[2] + cz * L];
-      const sd = 0.1 + 0.03 * r(), kw = 0.16 + 0.04 * r(), cc = j & 1 ? col : tint(col, 1.1, 1.08, 0.95), kv = 0.85 + 0.3 * r();
-      m.tri([hub[0] + tx * sd, hub[1], hub[2] + tz * sd, 0.85], [hub[0] - tx * sd, hub[1], hub[2] - tz * sd, 0.85], [kin[0] + tx * kw, kin[1], kin[2] + tz * kw, 1], cc, kv, [0.35 * cx, 1, 0.35 * cz], 0.9);
-      m.tri([hub[0] - tx * sd, hub[1], hub[2] - tz * sd, 0.85], [kin[0] - tx * kw, kin[1], kin[2] - tz * kw, 1], [kin[0] + tx * kw, kin[1], kin[2] + tz * kw, 1], cc, kv, [0.35 * cx, 1, 0.35 * cz], 0.9);
+      const sd = .1 + .03 * r(), kw = (LO ? .30 : .19) + .04 * r(), kv = .85 + .3 * r();
+      // Consume the same random sequence before thinning the fan.
+      if (LO && (j === 1 || j === 4)) continue;
+      // Young fans open upwards. Rotate around the transverse axis so the
+      // outer blades spread sideways while the centre blade follows the stem.
+      const pitch = el * .83, reach = L * Math.cos(f);
+      const x = cx * L + dx * reach * (Math.cos(pitch) - 1);
+      const z = cz * L + dz * reach * (Math.cos(pitch) - 1);
+      const y = reach * Math.sin(pitch), fall = droop * L * (.3 + .35 * Math.abs(f));
+      const kin = [hub[0] + x * .5, hub[1] + y * .58 + L * .13 - fall * .16, hub[2] + z * .5];
+      const tip = [hub[0] + x, hub[1] + y - fall * .81, hub[2] + z];
+      const cc = j & 1 ? col : tint(col, 1.1, 1.08, 0.95);
+      if (LO) {
+        // At distance the narrow base resolves to a point.
+        m.tri(hub, [kin[0] - tx * kw, kin[1], kin[2] - tz * kw], [kin[0] + tx * kw, kin[1], kin[2] + tz * kw], cc, kv, [.35 * cx, 1, .35 * cz], .9);
+      } else {
+        m.tri([hub[0] + tx * sd, hub[1], hub[2] + tz * sd, 0.85], [hub[0] - tx * sd, hub[1], hub[2] - tz * sd, 0.85], [kin[0] + tx * kw, kin[1], kin[2] + tz * kw, 1], cc, kv, [0.35 * cx, 1, 0.35 * cz], 0.9);
+        m.tri([hub[0] - tx * sd, hub[1], hub[2] - tz * sd, 0.85], [kin[0] - tx * kw, kin[1], kin[2] - tz * kw, 1], [kin[0] + tx * kw, kin[1], kin[2] + tz * kw, 1], cc, kv, [0.35 * cx, 1, 0.35 * cz], 0.9);
+      }
       m.tri([kin[0] + tx * kw, kin[1], kin[2] + tz * kw, 1], [kin[0] - tx * kw, kin[1], kin[2] - tz * kw, 1], [tip[0], tip[1], tip[2], 1], cc, kv * 1.05, [0.35 * cx, 1, 0.35 * cz], 0.9);
     }
   }
@@ -334,15 +364,17 @@ function datePalm(H, n, seed) {
   const greens = ['#3f6c2a', '#4a7830', '#55843a', '#3a6527', '#628f3e'].map(C), Lbase = Math.max(3.6, Math.min(5.0, 0.6 * H + 0.5));
   const tiers = [{ k: 0.24, p: 1.3, bend: 0.65, L: 0.85, lf: 0.85 }, { k: 0.34, p: 0.95, bend: 0.95, L: 1.0, lf: 1.0 }, { k: 0.42, p: 0.5, bend: 1.15, L: 1.05, lf: 1.0 }];
   const total = Math.round(n * 1.95 * (LO === 2 ? 0.5 : LO ? 0.72 : 0.85));   // n of the old model counted only the big fronds
-  let idx = 0;
   tiers.forEach((T, ti) => {
     const cnt = Math.round(total * T.k);
-    for (let i = 0; i < cnt; i++, idx++) {
-      const a = idx * 2.39996 + seed + ti, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, Lr = Lbase * T.L * (0.9 + 0.2 * r()), p0 = T.p + (r() - 0.5) * 0.3, bend = T.bend * (0.85 + 0.3 * r());
+    for (let i = 0; i < cnt; i++) {
+      // Select a subset of the same fronds when viewed from farther away.
+      const order = i + ti * 100;
+      const r = rnd(seed * 9.7 + order * 37);
+      const a = i * 2.39996 + seed + ti * 1.37, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, Lr = Lbase * T.L * (0.9 + 0.2 * r()), p0 = T.p + (r() - 0.5) * 0.3, bend = T.bend * (0.85 + 0.3 * r());
       const dry = ti === 2 && i % 6 === 0;   // an old brown frond hanging at the bottom
       const NS = 9, rach = [top.slice()]; let q = top.slice();
       for (let st = 1; st <= NS; st++) { const t = st / NS, pitch = p0 - bend * Math.pow(t, 1.15), cp = Math.cos(pitch), sp = Math.sin(pitch); q = [q[0] + dx * cp * Lr / NS, q[1] + sp * Lr / NS, q[2] + dz * cp * Lr / NS]; rach.push(q); }
-      const col = dry ? dead : greens[(idx + ti) % greens.length], col2 = tint(col, 1.12, 1.1, 0.92);
+      const col = dry ? dead : greens[(i + ti) % greens.length], col2 = tint(col, 1.12, 1.1, 0.92);
       for (let st = 0; st < (LO ? 0 : NS - 1); st += 2) {   // the rachis: a thin ribbon, two steps to a triangle (the far version leaves it to the frond card)
         const A = rach[st], B = rach[Math.min(NS, st + 2)], w = 0.05 * (1 - st / NS) + 0.012;
         m.tri([A[0] - px * w, A[1], A[2] - pz * w], [A[0] + px * w, A[1], A[2] + pz * w], [B[0] - px * w, B[1], B[2] - pz * w], tint(col, 0.85, 0.85, 0.7), 0.9, [0, 1, 0], 0.7);

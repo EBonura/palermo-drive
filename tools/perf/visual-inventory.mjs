@@ -51,6 +51,17 @@ try {
         if (!g) continue;
         const pos = g.attributes.position;
         model.triangles.push((g.index || pos).count/3);
+        if (id.startsWith('palm_') && g===m.lo) {
+          // Check for shared stem anchors and tips across both levels of
+          // each palm. Intermediate widths and curve subdivisions differ.
+          const near=m.geo.attributes.position;
+          const key=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)].join(',');
+          const points=new Set(Array.from({length:near.count},(_,i)=>key(near,i)));
+          const shared=new Set();
+          for (let i=0;i<pos.count;i++) if(points.has(key(pos,i))) shared.add(key(pos,i));
+          if(shared.size < (id.startsWith('palm_fan') ? 65 : 45) || model.triangles[1]>280 || model.triangles[0]>700)
+            throw Error('Palm LOD geometry drift '+id+' '+shared.size);
+        }
         // Variant names can refer to the same uploaded geometry. Keep
         // per-model numbers but identify the owner for unique byte totals.
         const sharedWith=owners.get(g);
