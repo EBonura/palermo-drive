@@ -389,13 +389,13 @@ function closestOnSeg(px, pz, s) {
 
 const keys = {};
 addEventListener('keydown', e => {
-  if (typing(e)) return;   // a name being typed is not driving: no camera, no reset, no jump to a spot on a digit
+  if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;   // a name being typed is not driving: no camera, no reset, no jump to a spot on a digit
   keys[e.code] = true;
   if (e.code === 'KeyC' && !e.repeat) vehicle.cycleCamera();
   if (e.code === 'KeyR' && !e.repeat) { if (car.onFoot) { if (game.state === 'play') callVehicle(); } else placeAt(car.x, car.z); }
-  if (e.code === 'Slash' || e.code === 'F1') { dispatchEvent(new Event('pd-controls')); e.preventDefault(); }   // the Controls screen of the menu (src/ui/ui.js)
+  if (!e.repeat && (e.key === '?' || e.code === 'Slash' || e.code === 'F1')) { dispatchEvent(new Event('pd-controls')); e.preventDefault(); }   // the Controls screen of the menu (src/ui/ui.js)
   const n = parseInt(e.key, 10);
-  if (n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); callVehicle({ own: true, here: false }); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => placeAt(x, z)); }
+  if (!e.repeat && n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); callVehicle({ own: true, here: false }); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => placeAt(x, z)); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -597,6 +597,8 @@ function setOnFoot(on) {
   pedestrian.sprite.scale.setScalar(1);
   if (on) driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; driver.ensureSlapSprite(); }).catch(e => console.warn('[player] sprite composition failed', e));
   slap.cancel();
+  if (on) showFootHint();
+  else document.getElementById('foot-hint')?.remove();
   vehicle.camBlend(0.75);   // glide from the old view to the new one (src/player/vehicle.js camBlend)
   camState.init = false;
   updateFootButton();
@@ -807,7 +809,7 @@ addEventListener('keydown', e => {
   if (!onFoot && e.code === 'KeyE' && !actionButton.disabled) { setOnFoot(true); e.preventDefault(); }
   else if (onFoot && e.code === 'KeyE') { if (stealNearbyCar()) e.preventDefault(); }
   else if (onFoot && e.code === 'KeyQ') { if (enterOwnCar()) e.preventDefault(); }
-  else if (onFoot && e.code === 'KeyF') { cafuddaDown(); e.preventDefault(); }
+  else if (onFoot && (e.code === 'KeyF' || e.code === 'KeyH')) { cafuddaDown(); e.preventDefault(); }
   else if (onFoot && e.code === 'Space') { footJumpRequested = true; e.preventDefault(); }
 });
 const actionButton = document.createElement('button');
@@ -1099,6 +1101,31 @@ function applyLook() {
   world?.setFenceDist?.(700, 200); world?.setDetailDist?.(150);   // the fences and walls within 700 m, the balconies and roof clutter of the buildings within 150 m (their base from 450 m)
 }
 // First drive on a keyboard: say once where the controls are, then get out of the way.
+// A single short reminder per input family. Leave the street clear afterwards.
+const footHints = new Set();
+function showFootHint() {
+  const root = document.documentElement, pad = root.classList.contains('pd-gp');
+  if (!onFoot || game.state !== 'play' || (!pad && root.classList.contains('touch')) || sfida?.active()) return;
+  const family = pad ? root.dataset.pad : 'keyboard';
+  if (footHints.has(family)) return;
+  footHints.add(family);
+  document.getElementById('keyhint')?.remove();
+  document.getElementById('foot-hint')?.remove();
+  const el = document.createElement('div');
+  el.id = 'foot-hint';
+  el.setAttribute('role', 'status');
+  for (const [button, key, action] of [['X','F','Cafuḍḍa'], ['A','Space',T('Sauta','Jump')], ['B','R',T('Chiama','Call ride')]]) {
+    const item = document.createElement('span');
+    item.append(...keyed(button, key + ' · ' + action));
+    el.append(item);
+  }
+  zone('act').appendChild(el);
+  setTimeout(() => el.remove(), 4800);
+}
+addEventListener('pd-padmode', () => {
+  document.getElementById('foot-hint')?.remove();
+  if (onFoot) showFootHint();
+});
 function showKeyHint() {
   if (QUALITY.mobile || document.getElementById('keyhint')) return;
   try { if (localStorage.getItem('palermoDrive.keyhint')) return; localStorage.setItem('palermoDrive.keyhint', '1'); } catch (e) { /* private mode: show it anyway */ }

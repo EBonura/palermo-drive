@@ -1149,7 +1149,7 @@ export function createVehicle(env) {
     return nextOpen;
   }
   addEventListener('keydown', e => {
-    if (e.repeat || e.ctrlKey || e.metaKey || typing(e)) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     if (e.code === 'KeyV') cycleVehicle();
     else if (e.code === 'KeyL' && !car.onFoot) cycleLights();
     else if (e.code === 'BracketLeft' && !car.onFoot) lights.toggleIndicator('left');
@@ -1268,7 +1268,7 @@ export function createVehicle(env) {
     audio.update(A);
     pollHit();
     hornTest = Math.max(0, hornTest - dt);
-    audio.hornUpdate(stripped ? '' : (curLook.parts.horn || ''), (rawH && active) || hornTest > 0, dt, car.x, car.z);
+    audio.hornUpdate(stripped ? '' : (curLook.parts.horn || ''), (rawH && active && !car.onFoot) || hornTest > 0, dt, car.x, car.z);
     audio.bassUpdate(!!curLook.parts.sub && !stripped && (active || showcase), dt, car.x, car.z);
     const bp = curLook.parts.sub && !stripped ? audio.bass.pulse : 0;
     car.bass = bp;

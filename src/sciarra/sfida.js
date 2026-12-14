@@ -2058,13 +2058,14 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // ---------------------------------------------------------------- input: keys and the pad (the touch screen uses the buttons themselves)
   addEventListener('keydown', e => {
     if (!S || game.state !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (S.infoEl && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeInfo(); return; }
     if (!/^(Escape|KeyP|Tab|F\d+)$/.test(e.code)) e.stopImmediatePropagation();
     if (!e.isTrusted) return;   // the keys src/ui/gamepad.js makes for the pad's buttons: the fight reads the pad itself (pollPad), so A counted twice and LB and RB undid themselves   // nothing else of the street hears the keys (walk, jump, slap, call, the digits' teleports); the pause still does
-    if (S.endEl) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); close(); } return; }
+    if (S.endEl) { if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); close(); } return; }
     if (e.code === 'KeyI' && S.phase === 'fight' && !e.repeat) { info(S.focus); return; }
     if (S.infoEl && !e.repeat) { closeInfo(); return; }
     if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat) { cycleTarget(e.code === 'KeyE' ? 1 : -1); return; }
-    const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
+    const n = /^(Digit|Numpad)[1-4]$/.test(e.code) ? Number(e.code.slice(-1)) - 1 : undefined;
     if (n !== undefined && !e.repeat) { e.preventDefault(); choose(n); return; }
     if (e.code === 'KeyR') { S.fleeHeld.key = true; e.preventDefault(); return; }
     const mv = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.code];
@@ -2072,20 +2073,25 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) { e.preventDefault(); choose(S.focus); }
   }, true);
   addEventListener('keyup', e => { if (!e.isTrusted) return; if (S && e.code === 'KeyR') S.fleeHeld.key = false; });
+  addEventListener('blur', () => { if (S) S.fleeHeld.key = S.fleeHeld.pointer = false; });
   function pollPad() {
-    const gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected); if (!gp) return;
+    const pads = [...(navigator.getGamepads?.() || [])].filter(g => g?.connected);
+    const gp = pads.find(g => g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > 0.5)) || pads[0];
+    if (!gp) { S.fleeHeld.pad = false; return; }
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     const now = { a: b(0), bb: b(1), y: b(3), lb: b(4), rb: b(5), l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, u: b(12) || ay < -0.5, d: b(13) || ay > 0.5 };
     const was = S.pad, edge = k => now[k] && !was[k]; S.pad = now;
     if (!S.padSeen && Object.values(now).some(Boolean)) { S.padSeen = true; paintFocus(); }
     if (S.endEl) { if (edge('a')) close(); return; }
+    if (!now.bb) S.blockFlee = false;
+    if (S.infoEl && now.bb) S.blockFlee = true;
     if (edge('y') && S.phase === 'fight') { info(S.focus); return; }
     if (S.infoEl) {
       if (edge('a') || edge('bb')) closeInfo();
       S.fleeHeld.pad = false;
       return;
     }
-    S.fleeHeld.pad = now.bb;
+    S.fleeHeld.pad = now.bb && !S.blockFlee;
     if (edge('lb') || edge('rb')) cycleTarget(edge('rb') ? 1 : -1);
     const mv = edge('l') || edge('u') ? -1 : edge('r') || edge('d') ? 1 : 0;
     if (mv) { S.focus = (S.focus + mv + 4) % 4; if (S.fanOn) play('sf-move', 1); paintFocus(); }

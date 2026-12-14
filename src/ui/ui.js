@@ -94,24 +94,23 @@ const S = {
   cloudBad: ['Còdici sbagghiatu', 'Not a valid code'], cloudNone: ['Un c’è nianti saibbatu cu stu còdici', 'No save with that code'], cloudNet: ['U server un rispunni', 'Server not reachable'], cloudGone: ['Cancillatu rû server. Un si saibba cchiù sulu.', 'Deleted from the server. Automatic saving is off.'],
   cloudAsk: ['Stu dispositivu avi cchiù progressi rû cloud. I canciamu?', 'This device has more progress than the cloud save. Replace it?'],
   nameLabel: ['U tò nomu', 'Your name'], namePh: ['Nomu', 'Name'], netOn: ['Online', 'Online'], netOff: ['Offline', 'Offline'],
-  controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlPad: ['Controller', 'Gamepad'], ctlTouch: ['Schermu a tocco', 'Touch screen'],
-  ctlDrive: ['Guida: gas, frenu (marcia arrieri, frenu a manu nta curva), sterzu', 'Drive: gas, brake (reverse, handbrake when turning hard), steer'], ctlHand: ['Frenu, comu S / sauta a piari', 'Brake, same as S / jump on foot'], ctlNitro: ['Nitro / Shift curri a piari', 'Nitro / Shift runs on foot'], ctlFootJump: ['Nitro / sauta a piari', 'Nitro / jump on foot'], ctlHorn: ['Clacson', 'Horn'],
+  controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlTouch: ['Schermu a tocco', 'Touch screen'],
+  ctlHorn: ['Clacson', 'Horn'],
   ctlDrink: ['Vivi (â puaitta ri un pub o ô rave, ri sira)', 'Drink (at a pub door or the rave, after dark)'],
-  ctlFly: ['Vola / F cafuḍḍa', 'Fly / F cafuḍḍa (slap)'],
-  ctlSwap: ['Cancia mezzu', 'Swap vehicle'], ctlCam: ['Cancia visuali / centra a camera a piari', 'Change view / centre camera on foot'], ctlReset: ['Tuinna nta strata / a piari: chiama u tò mezzu', 'Back on the road / on foot: call your ride'], ctlPadCall: ['A piari: chiama u tò mezzu', 'On foot: call your ride'],
+  ctlFly: ['Vola (cull’ali)', 'Fly with wings'],
+  ctlSwap: ['Cancia mezzu', 'Swap vehicle'], ctlCam: ['Cancia visuali / centra a camera a piari', 'Change view / centre camera on foot'], ctlPadCall: ['A piari: chiama u tò mezzu', 'On foot: call your ride'],
   ctlTouchJump: ['Sauta a piari', 'Jump on foot'], ctlTouchNitro: ['Nitro', 'Nitro'],
   ctlExitCar: ['Scinni râ màchina e camina', 'Get out and walk'], ctlEnterCar: ['Acchiana nta tò màchina', 'Get into your car'], ctlStealCar: ['Futti a màchina vicina', 'Steal a nearby car'], ctlWalk: ['Scinni / acchiana (buttuni ntô schermu)', 'Get out / get in (on-screen button)'],
-  ctlPadWalk: ['Camina câ levetta', 'Move on foot with the stick'], ctlPadRun: ['Curri a piari', 'Run on foot'], ctlPadPunch: ['Cafuḍḍa a piari', 'Cafuḍḍa (slap) on foot'],
+  ctlPadRun: ['Curri a piari', 'Run on foot'], ctlPadPunch: ['Cafuḍḍa a piari', 'Cafuḍḍa (slap) on foot'],
   ctlFootLook: ['Talìa attuornu a piari', 'Look around on foot'],
   ctlPadEnter: ['Acchiana ntô mezzu ca lassasti', 'Get back into your vehicle'],
-  ctlPadExit: ['Scinni / acchiana', 'Get out / get in'],
   ctlMap: ['Mappa ranni, cancia puastu (o clicca a minimappa)', 'Big map, change place (or click the minimap)'],
   ctlJump: ['Sauta a un puntu ri paittenza (1 è i Quattro Canti)', 'Jump to a starting point (1 is Quattro Canti)'],
   ctlNext: ['A canzuna appriessu', 'Next track'], ctlStation: ['Cancia stazioni radio', 'Change radio station'], ctlRadio: ['Radio addumata o stutata', 'Radio on or off'], ctlTalk: ['Parra cu cu è vicinu (online)', 'Talk to nearby players (online)'],
   ctlAnswer: ['Arrispunni a na chiamata, sienti na cassetta', 'Answer a call, play a tape'], ctlRefuse: ['Rifiuta na chiamata o na cassetta', 'Refuse a call or a tape'], ctlLights: ['Fari: stutati, vasci, avuti', 'Lights: off, low, high'], ctlBlink: ['Frecci a sinistra e a destra', 'Left and right indicators'], ctlHazard: ['Quattru frecci', 'Hazard lights'], ctlDoors: ['Rapi o chiuri i spuitteḍḍi (ri fiaimmu)', 'Open or close the doors (stopped)'], ctlHood: ['Rapi o chiuri cofanu e bagagliaiu (ri fiaimmu)', 'Open or close bonnet and boot (stopped)'],
   ctlOffer: ['Accetta o rifiuta un cicchettu ca t’offri unu ca ghiuoca', 'Accept or refuse a drink a player offers you'],
   ctlMenu: ['Menu', 'Menu'], ctlThis: ['Sti comandi', 'This screen'],
-  ctlStart: ['Menu', 'Menu'], ctlPadTabs: ['Nta menu: i schedi râ schermata', 'In menus: the screen\u2019s own tabs'], ctlPadHub: ['Nta menu: i schedi rû menu', 'In menus: the menu\u2019s tabs'], ctlSelect: ['Mappa ranni', 'Big map'], ctlPadGas: ['Gas', 'Gas'], ctlPadRev: ['Frenu, marcia arrieri e frenu a manu nta curva', 'Brake, reverse, and handbrake when turning hard'], ctlPadSteer: ['Sterzu', 'Steer'], ctlPadMore: ['Supra: parra. Sutta: vivi. Sinistra: radio. Destra: canzuna', 'Up: talk. Down: drink. Left: radio. Right: next song'], ctlPadPlayers: ['Cu c’è online', 'Players online'], ctlPadMap: ['Mappa: lista o mappa', 'Picker: list or map'], ctlPadPan: ['Mappa: muovi', 'Map: pan'], ctlPadPoint: ['Mappa: puntaturi e clic', 'Map: pointer, A clicks'], ctlPadZoom: ['Mappa: zoom', 'Map: zoom'], ctlMove: ['Muòviti nta menu', 'Move in menus'], ctlOk: ['Conferma', 'Confirm'], ctlBack: ['Arrieri', 'Back'],
+  ctlPadTabs: ['Nta menu: i schedi râ schermata', 'In menus: the screen\u2019s own tabs'], ctlPadHub: ['Nta menu: i schedi rû menu', 'In menus: the menu\u2019s tabs'], ctlSelect: ['Mappa ranni', 'Big map'], ctlPadGas: ['Gas', 'Gas'], ctlPadRev: ['Frenu, marcia arrieri e frenu a manu nta curva', 'Brake, reverse, and handbrake when turning hard'], ctlPadSteer: ['Sterzu', 'Steer'], ctlPadPlayers: ['Cu c’è online', 'Players online'], ctlPadMap: ['Mappa: lista o mappa', 'Picker: list or map'], ctlPadPan: ['Mappa: muovi', 'Map: pan'], ctlPadZoom: ['Mappa: zoom', 'Map: zoom'], ctlMove: ['Muòviti nta menu', 'Move in menus'], ctlOk: ['Conferma', 'Confirm'], ctlBack: ['Arrieri', 'Back'],
   ctlSteer: ['Sterza a sinistra e a destra', 'Steer left and right'], ctlGas: ['Accelera', 'Accelerate'], ctlRev: ['Frenu, marcia arrieri e frenu a manu nta curva', 'Brake, reverse, and handbrake when turning hard'],
   ctlTapMap: ['Tocca a minimappa: mappa ranni, cancia puastu', 'Tap the minimap: big map, change place'], ctlTapMenu: ['Menu: missioni, garage, autista, mappa, opzioni', 'Menu: missions, garage, driver, map, options'],
   ctlTapTalk: ['Parra cu cu è vicinu (online)', 'Talk to nearby players (online)'], ctlTapDrink: ['Vivi: u buttuni niesci nta pub e ô rave', 'Drink: the button shows up at pubs and at the rave'],
@@ -1150,19 +1149,70 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     const i = lang === 'it' ? 0 : 1, touchUI = root.classList.contains('touch');
     const sect = k => `<div class="pd-ctlh">${esc(S[k][i])}</div>`;
     const row = (keys, k) => `<div class="pd-ctlr"><span class="pd-ctlk">${keys.filter(Boolean).map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span class="pd-ctlt">${esc(S[k][i])}</span></div>`;
-    const kb = [[['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['E'], 'ctlExitCar'], [['Q'], 'ctlEnterCar'], [['E'], 'ctlStealCar'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['B'], 'ctlDrink'], [['F'], 'ctlFly'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['Z', 'X'], 'ctlFootLook'], [['R'], 'ctlReset'],
-      [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['L'], 'ctlLights'], [['[', ']'], 'ctlBlink'], [['X'], 'ctlHazard'], [['O'], 'ctlDoors'], [['J'], 'ctlHood'], [['T'], 'ctlTalk'], [['Q'], 'ctlAnswer'], [['E'], 'ctlRefuse'], [['Y', 'N'], 'ctlOffer'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis']];
-    const hold = k => (i ? 'hold ' : 'tinuto ') + k;
-    const pad = [[['◎'], 'ctlPadSteer'], [['◎'], 'ctlPadWalk'], [['RS'], 'ctlFootLook'], [['RT'], 'ctlPadGas'], [['RT'], 'ctlPadRun'], [['LT'], 'ctlPadRev'], [['A'], 'ctlFootJump'], [['X'], 'ctlPadPunch'], [['B'], 'ctlHorn'], [['B'], 'ctlPadCall'], [['LB'], 'ctlPadExit'], [['RB'], 'ctlFly'], [['RB'], 'ctlPadEnter'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['X'], 'ctlAnswer'], [['LB'], 'ctlRefuse'], [['D-pad'], 'ctlPadMore'],
-      [['RS ↑'], 'ctlLights'], [['RS ← →'], 'ctlBlink'], [['RS ↓'], 'ctlHazard'], [['X'], 'ctlDoors'], [[hold('X')], 'ctlHood'], [[hold('D-pad →')], 'ctlStation'], [[hold('L3')], 'ctlSwap'],
-      [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'], [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom'], [['LT', 'RT'], 'ctlPadTabs'], [['LB', 'RB'], 'ctlPadHub']];
+    const hold = key => (i ? 'Hold ' : 'Tieni ') + key;
+    const family = root.dataset.pad || 'xbox';
+    const labels = {
+      ps: { A:'✕', B:'○', X:'□', Y:'△', LB:'L1', RB:'R1', LT:'L2', RT:'R2', Start:'Options', Select:'Create' },
+      switch: { A:'B', B:'A', X:'Y', Y:'X', LB:'L', RB:'R', LT:'ZL', RT:'ZR', Start:'+', Select:'−' }
+    }[family] || {};
+    const padName = family === 'ps' ? 'PlayStation' : family === 'switch' ? 'Nintendo' : 'Xbox';
+    const caps = (s, pad) => s.split('|').filter(Boolean).map(key => {
+      const value = key.replace(/^~/, '');
+      const label = pad ? labels[value] || value : value;
+      return '<kbd>' + esc(key.startsWith('~') ? hold(label) : label) + '</kbd>';
+    }).join('');
+    const group = (title, rows) => {
+      const line = (action, kb, pad, header = false) => '<div class="pd-ctlpair' + (header ? ' head' : '') + '"><span>' + action + '</span><span>' + kb + '</span><span>' + pad + '</span></div>';
+      return line(esc(title[i]), S.ctlKb[i], padName, true) + rows.map(([kb, pad, text]) =>
+        line(esc((S[text] || text)[i]), caps(kb, false), caps(pad, true))).join('');
+    };
+    const foot = group(['A piari','On foot'], [
+      ['F|H','X|LT','ctlPadPunch'],
+      ['WASD|↑↓←→','LS',['Camina / nata','Walk / swim']],
+      ['Shift','RT',['Curri / nata cchiù forti','Run / swim faster']],
+      ['Space','A','ctlTouchJump'], ['Z|X','RS','ctlFootLook'],
+      ['Q','RB','ctlPadEnter'], ['E','LB','ctlStealCar'], ['R','B','ctlPadCall'],
+      ['J','X',['Ntô circulu trasi nta Sciarra. ' + (labels.LT || 'LT') + ' pi cafuḍḍari', 'Inside the ring, join Sciarra. Use ' + (labels.LT || 'LT') + ' to slap']]
+    ]);
+    const fight = group(['Sciarra','Sciarra'], [
+      ['1–4|Enter','A',['Usa na mossa','Play a move']],
+      ['↑↓←→','D-pad|LS',['Scegli a carta','Select card']],
+      ['I','Y',['Talìa chi fa','Move details']],
+      ['Q|E','LB|RB',['Cancia avvirsariu','Switch target']],
+      ['~R','~B',['Scappa','Flee']], ['Enter|Space','A',['Chiudi u risultatu','Dismiss result']]
+    ]);
+    const drive = group(['Ô vulanti','Driving'], [
+      ['E','LB','ctlExitCar'], ['W|↑','RT','ctlPadGas'], ['S|↓|Space','LT','ctlPadRev'],
+      ['A|D|←→','LS','ctlPadSteer'], ['Shift','A','ctlTouchNitro'], ['H','B','ctlHorn'],
+      ['F','RB','ctlFly'], ['R','L3',['Tuinna nta strata','Reset on the road']],
+      ['V','~L3','ctlSwap'], ['L','RS ↑','ctlLights'], ['[|]','RS ← →','ctlBlink'],
+      ['X','RS ↓','ctlHazard'], ['O','X','ctlDoors'], ['J','~X','ctlHood']
+    ]);
+    const other = group(['Strata e radio','Street and radio'], [
+      ['C','Y','ctlCam'], ['1–9','','ctlJump'], ['B','D-pad ↓','ctlDrink'],
+      ['Q','X','ctlAnswer'], ['E','LB','ctlRefuse'], ['N','D-pad ←','ctlRadio'],
+      ['M','D-pad →','ctlNext'], ['K','~D-pad →','ctlStation']
+    ]) + group(['Online','Online'], [
+      ['U','R3','ctlPadPlayers'], ['↑↓←→','D-pad|LS','ctlMove'], ['Enter','A','ctlOk'], ['Esc','B','ctlBack'],
+      ['T','D-pad ↑','ctlTalk'], ['1–8','LS|A',['Scegli chi diri','Pick a phrase']],
+      [',|.','LB|RB',['Cancia catigurìa','Change category']], ['Y|N','A|B','ctlOffer']
+    ]) + group(['Mappa','Map'], [
+      ['G','Select','ctlSelect'], ['L','Y','ctlPadMap'], ['WASD|↑↓←→','LS','ctlPadPan'],
+      ['−|+','LT|RT','ctlPadZoom'], ['Tab|Enter','RS|A',['Scegli un puastu','Choose a place']],
+      ['P','R3',['Metti un signali ô centru','Drop pin at centre']], ['E','X',['Ammustra / ammuccia eventi','Toggle events']]
+    ]) + group(['Menu','Menus'], [
+      ['Esc|P','Start','ctlMenu'], ['?|F1','','ctlThis'], ['WASD|↑↓←→','D-pad|LS','ctlMove'],
+      ['Enter|Space','A','ctlOk'], ['Esc','B','ctlBack'], ['','LT|RT','ctlPadTabs'], ['','LB|RB','ctlPadHub']
+    ]);
     const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['FRENO'], 'ctlRev'], [[i ? 'JUMP' : 'SAUTA'], 'ctlTouchJump'], [[i ? 'RUN' : 'CURRI'], 'ctlPadRun'], [['CAFUḌḌA'], 'ctlPadPunch'], [['NOS'], 'ctlTouchNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
-    const hasPad = document.documentElement.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
-    ctlGrid.innerHTML = (touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : sect('ctlKb') + kb.map(r => row(...r)).join('')) + (hasPad ? sect('ctlPad') + pad.map(r => row(...r)).join('') : '');
+    const hasPad = root.classList.contains('pd-gp-seen') || !!root.dataset.pad || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
+    const touch = touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : '';
+    ctlGrid.innerHTML = touch + (hasPad ? foot + fight + drive + other : '');
   }
+  addEventListener('pd-padfamily', () => { if (cur === 'options') renderControls(); });
   addEventListener('pd-controls', () => { if (game.state === 'play' && !busy) { openPause(); showControls(); } });   // the ? key (src/main.js)
-  function showControls() { showTab('options'); setOptTab('controls'); }
+  function showControls() { showTab('options'); setOptTab('controls'); screens.options.querySelector('.pd-otab[data-tab=controls]').focus({ preventScroll:true }); }
 
   // ---- collections: SUCA / 800A tags, food events, races, fares ----
   const colRows = screens.collections.querySelector('.pd-colrows'), fakeProg = params.has('fakeprogress');
@@ -1589,6 +1639,15 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   function optNav(a, dir) {
     const tabs = [...screens.options.querySelectorAll('.pd-otab')].filter(e => e.offsetParent !== null);
     if (a.classList.contains('pd-otab')) {
+      if (optTab === 'controls' && a.dataset.tab === 'controls') {
+        const grid = screens.options.querySelector('.pd-grid');
+        // Controls is the final tab and has no focusable settings. Scroll
+        // directly from its tab, then let Up leave it at the top.
+        if (dir === 'down' || (dir === 'up' && grid.scrollTop > 0)) {
+          grid.scrollBy({top: dir === 'up' ? -96 : 96});
+          return true;
+        }
+      }
       if (dir === 'up' || dir === 'down') { const n = tabs[tabs.indexOf(a) + (dir === 'down' ? 1 : -1)]; if (n) { n.focus({ preventScroll: true }); n.click(); } return true; }
       if (dir === 'right') { const f = [...screens.options.querySelectorAll('.pd-tabp.on [data-nav]')].find(e => e.offsetParent !== null); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView?.({ block: 'nearest' }); } return true; }
       return dir === 'left';
@@ -1628,6 +1687,13 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       return;
     }
     e.stopImmediatePropagation(); // no driving shortcuts while a menu is up
+    if (cur === 'options' && optTab === 'controls' && /^(PageUp|PageDown|Home|End)$/.test(e.code)) {
+      e.preventDefault();
+      const grid = screens.options.querySelector('.pd-grid');
+      if (e.code === 'Home' || e.code === 'End') grid.scrollTop = e.code === 'Home' ? 0 : grid.scrollHeight;
+      else grid.scrollBy({top: (e.code === 'PageUp' ? -1 : 1) * grid.clientHeight * 0.85});
+      return;
+    }
     if (cur === 'start' && !busy) { // the picker: L swaps map and list; on the map arrows pan, +/- zoom, Tab walks the pins, E toggles events
       if (e.code === 'KeyL') { e.preventDefault(); setKb(true); return setView(startView === 'map' ? 'list' : 'map'); }
       if (startView === 'map' && startMap.key(e.code, e.shiftKey)) { e.preventDefault(); setKb(true); return; }
