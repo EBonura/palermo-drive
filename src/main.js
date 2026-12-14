@@ -1272,13 +1272,14 @@ canvas.addEventListener('webglcontextrestored', () => {
   })();
 });
 watchGlContext(canvas);   // a context that stays lost: say so and offer a reload (src/render/glcontext.js)
-const checkFrames = params.has('framecheck') ? frameCheck() : null;
+const checkFrames = params.has('framecheck') ? frameCheck(params.get('framecheck') === 'trip') : null;
 renderer.setAnimationLoop(now => {
   if (rec) rec.begin(now);
   const skip = perf.frame(now);
   if (!skip) {
+    const began = checkFrames && performance.now();
     frame(now);
-    if (checkFrames) checkFrames(!loadingUp && !game.garage && game.state === 'play' && !game.noRender);
+    if (checkFrames) checkFrames(!loadingUp && !game.garage && game.state === 'play' && !game.noRender, began, car);
   }
   if (rec) rec.end(skip);
 });

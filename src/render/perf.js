@@ -20,7 +20,7 @@ const snapRefresh = ms => { const hz = 1000 / ms; let best = hz, bd = 0.04; for 
 
 export function createPerf({ renderer }) {
   let steady120 = false, pulse = 0, block1, block2, block3;
-  let R = 0, rawLast, rawStart, rawCount = 0, lastExec = 0, due = 0, applied = 0, fps = 60;
+  let R = 0, rawLast, rawStart, rawCount = 0, lastExec = 0, due = 0, applied = 0, meanGap = FRAME60;
   const ratioNow = () => renderer.getPixelRatio();
   function setRatio(r) {
     const v = Math.max(0.25, Math.round(r / STEP) * STEP);
@@ -78,24 +78,32 @@ export function createPerf({ renderer }) {
         }
         due += FRAME60;
       }
-      const e = lastExec ? now - lastExec : 0; lastExec = now; if (e > 0 && e < 250) fps += (1000 / e - fps) * 0.05;
+      // Average durations before converting to fps. Averaging reciprocal
+      // durations overstates throughput when fast and slow frames alternate.
+      const e = lastExec ? now - lastExec : 0;
+      lastExec = now;
+      if (e > 0 && e < 250) meanGap += (e - meanGap) * 0.05;
       return false;
     },
     // text for the coordinates box (src/diag/coords.js)
-    hud() { const px = renderer.domElement; return `fps ${fps.toFixed(0)}\nres ${ratioNow().toFixed(2)} ${px.width}x${px.height}`; },
+    hud() { const px = renderer.domElement; return `fps ${(1000 / meanGap).toFixed(0)}\nres ${ratioNow().toFixed(2)} ${px.width}x${px.height}`; },
     stats: () => ({ ratio: applied, refreshMs: R }),
   };
 }
 
 // ?framecheck: local only. Count intervals between completed game draws,
 // without GPU fences or collecting the full diagnostic recording.
-export function frameCheck() {
+// ?framecheck=trip keeps the worst gap, time spent in that frame's
+// game loop, and in-game coordinates across the uninterrupted drive.
+export function frameCheck(trip = false) {
   const out = document.createElement('div');
   out.id = 'framecheck';
-  out.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 5px);left:50%;transform:translateX(-50%);z-index:2147483000;pointer-events:none;white-space:nowrap;padding:4px 8px;border-radius:6px;background:#071822de;color:white;font:600 11px/1.2 monospace';
+  out.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 5px);left:50%;transform:translateX(-50%);z-index:2147483000;pointer-events:none;white-space:pre;text-align:center;padding:4px 8px;border-radius:6px;background:#071822de;color:white;font:600 11px/1.2 monospace';
   document.body.appendChild(out);
   let last, count = 0, elapsed = 0, worst = 0, slow = 0;
+  let total, draws, peak, peakWork, peakX, peakZ, stalls;
   function reset() {
+    total = draws = peak = peakWork = peakX = peakZ = stalls = 0;
     last = undefined;
     count = elapsed = worst = slow = 0;
     out.textContent = '';
@@ -103,7 +111,7 @@ export function frameCheck() {
   }
   document.addEventListener('visibilitychange', reset);
   reset();
-  return active => {
+  return (active, began, car) => {
     if (!active || document.hidden) { if (last !== undefined) reset(); return; }
     const now = performance.now(), gap = now - last;
     last = now;
@@ -112,8 +120,20 @@ export function frameCheck() {
     elapsed += gap;
     worst = Math.max(worst, gap);
     if (gap > 25) slow++;
+    if (trip) {
+      draws++;
+      total += gap;
+      if (gap > 25) stalls++;
+      if (gap > peak) {
+        peak = gap;
+        peakWork = now - began;
+        peakX = Math.round(car.x);
+        peakZ = Math.round(car.z);
+      }
+    }
     if (elapsed >= 1000) {
       out.textContent = `${(1000 * count / elapsed).toFixed(1)} FPS · max ${Math.round(worst)} ms · >25 ms ×${slow}`;
+      if (trip) out.textContent += `\n${Math.floor(total / 1000)}s · ${(1000 * draws / total).toFixed(1)} FPS · >25 ×${stalls}\nmax ${Math.round(peak)} ms · loop ${Math.round(peakWork)} ms · (${peakX},${peakZ})`;
       out.hidden = false;
       count = elapsed = worst = slow = 0;
     }

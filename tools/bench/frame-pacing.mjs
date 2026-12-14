@@ -54,3 +54,12 @@ for (const jitter of [2, 3, 4]) {
   assert.ok(uneven < draws * 0.03, uneven + ' uneven intervals at ' + jitter + ' ms jitter');
 }
 console.log('Passed steady refresh, jitter, refresh changes and post-stall frame pacing checks.');
+
+const noisy = createPerf({ renderer: { domElement: {}, getPixelRatio: () => 2 } });
+let now = 1;
+for (let i = 0; i < 600; i++) {
+  now += i % 2 ? 24 : 10;
+  assert.equal(noisy.frame(now), false);
+}
+const rate = Number(noisy.hud().match(/fps (\d+)/)[1]);
+assert.ok(Math.abs(rate - 1000 / 17) < 1, 'alternating intervals displayed ' + rate);

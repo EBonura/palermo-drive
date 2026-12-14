@@ -25,3 +25,18 @@ assert.equal(out.textContent, '50.0 FPS · max 20 ms · >25 ms ×0');
 tick(false);
 assert.equal(out.hidden, true);
 console.log('Frame readout passes steady, stall, resume, and pause checks.');
+
+const trip = frameCheck(true);
+const drive = (gap, x = 10, z = 20) => {
+  now += gap;
+  trip(true, now - 7, { x, z });
+};
+drive(0);
+drive(100, 123.8, -57.8);
+for (let i = 0; i < 95; i++) drive(20);
+assert.match(out.textContent, /2s · 48.0 FPS · >25 ×1\nmax 100 ms · loop 7 ms · \(124,-58\)/);
+trip(false);
+drive(8000);
+for (let i = 0; i < 50; i++) drive(20);
+assert.match(out.textContent, /1s · 50.0 FPS · >25 ×0\nmax 20 ms · loop 7 ms · \(10,20\)/);
+console.log('Trip readout retains the slowest frame and resets on pause.');
