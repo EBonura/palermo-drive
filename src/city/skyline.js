@@ -2,11 +2,12 @@
 // tower. The landmark models only exist at full detail (450 m), so a 30 m pylon would pop in at that distance; this layer is built once, a few draw calls for the whole map, drawn at
 // any distance (the camera's far plane and the fog do the rest). Data and the sources looked at: src/city/skyline-data.js.
 //   pylons    one InstancedMesh of ~34 triangles each: a tapered lattice body (4 alpha-tested faces) and three cross-arms each side; one LineSegments for all the conductors
-//   chimneys  one merged mesh, a tapered 12-sided stack with a pale band and a dark cap, ~120 triangles
-//   towers    the mushroom tank, ~90 triangles
+//   chimneys  one merged mesh, a tapered 12-sided stack with a pale band and a dark cap, 88 triangles
+//   towers    the mushroom tank, 132 triangles
 // The ground under each foot is read when the tile it stands in reaches full detail (world.onTile), before that from the far grid; the legs reach 6 m under the foot, so a hill that
 // differs from the far grid by a few metres does not show a gap.
 import * as THREE from 'three';
+import { skylineSolid, skylineMap } from './skyline-surfaces.js';
 import { groundY } from '../core/core.js';
 import { PYLONS, SPANS, CHIMNEYS, WATER_TOWERS } from './skyline-data.js';
 
@@ -37,24 +38,21 @@ function pylonGeo() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(IX); g.computeVertexNormals();
   return g;
 }
-// a tapered brick stack: radius r0 at the foot to r1 at the top, pale band 1.5 m under the top, dark cap
+// [top radius, base radius, height, sides, base Y, atlas Y at base/top, caps]
 function stackGeo(h, r0, r1) {
-  const geo = new THREE.CylinderGeometry(r1, r0, h, 12, 1, false); geo.translate(0, h / 2, 0);
-  const lip = new THREE.CylinderGeometry(r1 * 1.25, r1 * 1.1, 1.1, 12, 1, false); lip.translate(0, h - 0.4, 0);
-  const rod = new THREE.CylinderGeometry(0.05, 0.05, 3, 4, 1, false); rod.translate(0, h + 1.6, 0);
-  const paint = (g, c) => { const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-  return [paint(geo.toNonIndexed(), '#8d5844'), paint(lip.toNonIndexed(), '#c9bba0'), paint(rod.toNonIndexed(), '#55575a')];
+  return skylineSolid([
+    [r1, r0, h, 12, 0, 94, 2],
+    [r1 * 1.25, r1 * 1.1, 1.1, 12, h - .95, 125, 122, true],
+    [.05, .05, 3, 4, h + .1, 127, 127, true],
+  ]);
 }
 function tankGeo(h, rs, rc) {
-  const sh = new THREE.CylinderGeometry(rs, rs * 1.15, h, 10, 1, true); sh.translate(0, h / 2, 0);
-  const cup = new THREE.CylinderGeometry(rc, rs * 1.1, 3.0, 14, 1, false); cup.translate(0, h + 1.5, 0);
-  const cap = new THREE.CylinderGeometry(rc * 0.55, rc, 1.0, 14, 1, false); cap.translate(0, h + 3.5, 0);
-  const paint = (g, c) => { const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-  return [paint(sh.toNonIndexed(), '#bdb6a6'), paint(cup.toNonIndexed(), '#c9c3b4'), paint(cap.toNonIndexed(), '#a8a398')];
+  return skylineSolid([
+    [rs, rs * 1.15, h, 10, 0, 124, 98],
+    [rc, rs * 1.1, 3, 14, h, 118, 105, true],
+    [rc * .55, rc, 1, 14, h + 3, 125, 119, true],
+  ]);
 }
-const merge = (gs) => { let n = 0; for (const g of gs) n += g.attributes.position.count; const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let o = 0;
-  for (const g of gs) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; }
-  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(P, 3)); r.setAttribute('normal', new THREE.BufferAttribute(N, 3)); r.setAttribute('color', new THREE.BufferAttribute(C, 3)); return r; };
 
 export function buildSkyline({ scene, world }) {
   const root = new THREE.Group(); root.name = 'skyline'; scene.add(root);
@@ -79,28 +77,63 @@ export function buildSkyline({ scene, world }) {
   const SEG = 8;
   function tip(i, level, side, out) { const h = heightOf(i), c = Math.cos(YAW[i]), s = Math.sin(YAW[i]); const u = side * 0.19 * h; out[0] = X[i] + u * c; out[1] = Y[i] + h * ARMS[level] - 1.6; out[2] = Z[i] - u * s; }   // (a 1.6 m insulator string hangs under the arm)
   const A = [0, 0, 0], B = [0, 0, 0];
-  function wires() {
-    const cnt = SPANS.length / 3, pos = new Float32Array(cnt * 6 * SEG * 6); let o = 0;
-    for (let s = 0; s < SPANS.length; s += 3) {
-      const a = SPANS[s], b = SPANS[s + 1], cab = SPANS[s + 2];
-      const conds = cab >= 6 ? [[0, -1], [1, -1], [2, -1], [0, 1], [1, 1], [2, 1]] : [[0, 1], [1, -1], [2, 1]];
-      for (const [lv, sd] of conds) {
-        tip(a, lv, sd, A); tip(b, lv, sd, B); const L = Math.hypot(B[0] - A[0], B[2] - A[2]), sg = Math.min(L * L / 9000, 12);   // about 10 m of sag in a 300 m span
-        let px = A[0], py = A[1], pz = A[2];
-        for (let k = 1; k <= SEG; k++) { const t = k / SEG, x = A[0] + (B[0] - A[0]) * t, z = A[2] + (B[2] - A[2]) * t, y = A[1] + (B[1] - A[1]) * t - 4 * sg * t * (1 - t);
-          pos[o++] = px; pos[o++] = py; pos[o++] = pz; pos[o++] = x; pos[o++] = y; pos[o++] = z; px = x; py = y; pz = z; }
+  // Each wire needs SEG + 1 positions. Adjacent line segments share an
+  // endpoint. Keep these buffers across terrain loads and only recompute
+  // spans incident to a pylon whose ground height changed.
+  const six = [[0, -1], [1, -1], [2, -1], [0, 1], [1, 1], [2, 1]];
+  const three = [[0, 1], [1, -1], [2, 1]];
+  const connected = Array.from({ length: n }, () => []);
+  const offsets = [], indices = [], pending = new Set();
+  let count = 0;
+  for (let s = 0; s < SPANS.length; s += 3) {
+    connected[SPANS[s]].push(s); connected[SPANS[s + 1]].push(s);
+    offsets.push(count * 3);
+    for (let i = 0; i < (SPANS[s + 2] >= 6 ? 6 : 3); i++) {
+      for (let k = 0; k < SEG; k++) indices.push(count + k, count + k + 1);
+      count += SEG + 1;
+    }
+  }
+  const pos = new Float32Array(count * 3), attr = new THREE.BufferAttribute(pos, 3);
+  lines.geometry.setAttribute('position', attr); lines.geometry.setIndex(indices);
+  function wireSpan(s) {
+    const a = SPANS[s], b = SPANS[s + 1];
+    let o = offsets[s / 3];
+    for (const [lv, sd] of (SPANS[s + 2] >= 6 ? six : three)) {
+      tip(a, lv, sd, A); tip(b, lv, sd, B);
+      const dx = B[0] - A[0], dz = B[2] - A[2], sag = Math.min((dx * dx + dz * dz) / 9000, 12);
+      for (let k = 0; k <= SEG; k++) {
+        const t = k / SEG;
+        pos[o++] = A[0] + dx * t;
+        pos[o++] = A[1] + (B[1] - A[1]) * t - 4 * sag * t * (1 - t);
+        pos[o++] = A[2] + dz * t;
       }
     }
-    const old = lines.geometry; lines.geometry = new THREE.BufferGeometry(); lines.geometry.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, o), 3)); old.dispose();
+    return o - offsets[s / 3];
   }
-  let dirty = false; const flush = () => { dirty = false; mesh.instanceMatrix.needsUpdate = true; wires(); };
-  const ground = (i) => { const y = groundY(X[i], Z[i]) - 0.2; if (Math.abs(y - Y[i]) > 0.25) { Y[i] = y; place(i); return true; } return false; };
+  let dirty = false;
+  const flush = () => {
+    dirty = false;
+    mesh.instanceMatrix.needsUpdate = true;
+    for (const s of pending) attr.addUpdateRange(offsets[s / 3], wireSpan(s));
+    pending.clear();
+    attr.needsUpdate = true;
+  };
+  function ground(i) {
+    const y = groundY(X[i], Z[i]) - .2;
+    if (Math.abs(y - Y[i]) <= .25) return false;
+    Y[i] = y;
+    place(i);
+    mesh.instanceMatrix.addUpdateRange(i * 16, 16);
+    for (const s of connected[i]) pending.add(s);
+    return true;
+  }
   for (let i = 0; i < n; i++) { Y[i] = groundY(X[i], Z[i]) - 0.2; place(i); }
-  mesh.instanceMatrix.needsUpdate = true; wires();
+  mesh.instanceMatrix.needsUpdate = true;
+  for (let s = 0; s < SPANS.length; s += 3) wireSpan(s);
   // chimneys and the water tower: one mesh each, re-seated like the pylons when their tile arrives
   const stacks = [];
-  const solid = new THREE.MeshLambertMaterial({ vertexColors: true, fog: true });
-  const place2 = (list, mk) => list.map(([x, z, ...rest]) => { const m = new THREE.Mesh(merge(mk(...rest)), solid); m.position.set(x, groundY(x, z) - 0.5, z); m.castShadow = true; root.add(m); return { m, x, z }; });
+  const solid = new THREE.MeshLambertMaterial({ map: skylineMap(), fog: true });
+  const place2 = (list, mk) => list.map(([x, z, ...rest]) => { const m = new THREE.Mesh(mk(...rest), solid); m.position.set(x, groundY(x, z) - 0.5, z); m.castShadow = true; root.add(m); return { m, x, z }; });
   stacks.push(...place2(CHIMNEYS, (h, r0, r1) => stackGeo(h, r0, r1)), ...place2(WATER_TOWERS, (h, rs, rc) => tankGeo(h, rs, rc)));
   const unsub = world && world.onTile ? world.onTile((ev, t) => {
     if (ev !== 'full') return;
@@ -108,5 +141,11 @@ export function buildSkyline({ scene, world }) {
     for (const s of stacks) if (Math.floor(s.x / T) === t.i && Math.floor(s.z / T) === t.j) s.m.position.y = groundY(s.x, s.z) - 0.5;
     if (ch && !dirty) { dirty = true; setTimeout(flush, 0); }
   }) : null;
-  return { root, dispose() { if (unsub) unsub(); scene.remove(root); } };
+  return { root, dispose() {
+    if (unsub) unsub();
+    scene.remove(root);
+    for (const m of root.children) m.geometry.dispose();
+    mesh.dispose(); mat.map.dispose(); mat.dispose();
+    lines.material.dispose(); solid.map.dispose(); solid.dispose();
+  } };
 }
