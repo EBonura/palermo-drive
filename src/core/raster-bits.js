@@ -1,3 +1,4 @@
+import { packAlpha } from './mask-pack.js';
 // Same band boundaries, fill order and alpha threshold in the worker
 // and on the page. Only the packed bits travel across the worker boundary.
 const RM_BAND = 128;
@@ -25,9 +26,7 @@ export function* rasterBits(layers, aoi, k) {
     }
     if (!any) continue;
     const w = Math.min(TS, W - tx), h = Math.min(RM_BAND, H - ty), px = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer);
-    for (let j = 0; j < h; j++) for (let i = 0, o = j * w; i < w; i++) {
-      if ((px[o + i] >>> 24) > 127) { const n = (ty + j) * W + tx + i; bits[n >> 3] |= 1 << (n & 7); }
-    }
+    packAlpha(bits, px, w, h, W, ty * W + tx);
     yield;
   }
   return bits;

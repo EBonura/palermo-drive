@@ -41,7 +41,7 @@ export const PAGE_DRIVER = () => {
   };
 };
 
-// Sent directly into the game page by Chrome or WebKit. No GPU sync or tracing.
+// Sent directly into Chrome or WebKit. Add sections&frameprobe for nonblocking GPU completion checks.
 export const measureFrames = async (seconds, sections = false) => {
   const g = window.game, r = g.renderer, render = r.render, frames = [];
   const concert = window.__dancehall?.state();
@@ -54,6 +54,34 @@ export const measureFrames = async (seconds, sections = false) => {
   const textures = uploads ? [] : undefined;
   let lastSlow = sections ? g.world.stats().slow?.at(-1) : null;
   const restore = [];
+  // Optional tracer. A posted task runs after the animation callback returns.
+  // Poll the fence only on the following animation tick, never wait for it.
+  let checkpoint, poll;
+  if (sections && new URLSearchParams(location.search).has('frameprobe')) {
+    const { port1, port2 } = new MessageChannel();
+    const gl = r.getContext();
+    let fence, owner;
+    port1.onmessage = e => { frames[e.data].taskAt = performance.now(); };
+    const clear = () => {
+      if (fence) gl.deleteSync(fence);
+      fence = null;
+    };
+    checkpoint = () => {
+      clear();
+      owner = frames.at(-1);
+      fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      port2.postMessage(frames.length - 1);
+    };
+    poll = () => {
+      if (!fence) return;
+      const status = gl.clientWaitSync(fence, 0, 0);
+      if (status === gl.WAIT_FAILED) owner.pollFailed = true;
+      else owner.ready = status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED;
+      owner.pollMs = performance.now() - began;
+      clear();
+    };
+    restore.push(() => { clear(); port1.close(); port2.close(); });
+  }
   if (sections) {
     const watch = (obj, key, label) => {
       if (!obj?.[key]) return;
@@ -184,6 +212,7 @@ export const measureFrames = async (seconds, sections = false) => {
   let skipped = 0;
   g.perf.frame = function (now) {
     began = performance.now(); raf = now; if (sections) costs = {};
+    poll?.();
     const skip = frame.call(this, now);
     if (skip) skipped++;
     if (ticks) ticks.push(now);
@@ -212,6 +241,7 @@ export const measureFrames = async (seconds, sections = false) => {
     programCount = programs.length;
     frames.push({ start, began, raf, costs, task, added, gap: prev ? start - prev.start : 0, render: renderMs,
       calls: r.info.render.calls, triangles: r.info.render.triangles, x: Math.round(g.car.x), z: Math.round(g.car.z) });
+    checkpoint?.();
   };
   try { await new Promise(resolve => setTimeout(resolve, seconds * 1000)); }
   finally { r.render = render; g.perf.frame = frame; for (const undo of restore.reverse()) undo(); }
@@ -250,7 +280,14 @@ export const measureFrames = async (seconds, sections = false) => {
     streaming.final = tiles.queued();
     if (leanEnd) streaming.rebuilds = leanEnd.rebuilds - leanStart.rebuilds;
   }
-  return { culling, streaming, hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
+  const probe = checkpoint ? {
+    polled: frames.filter(f => f.ready !== undefined).length,
+    failed: frames.filter(f => f.pollFailed).length,
+    unsignaled: frames.filter(f => f.ready === false).length,
+    lateTasks: frames.filter(f => f.taskAt - f.start - f.render > 8).length,
+    costlyPolls: frames.filter(f => f.pollMs > 1).length,
+  } : undefined;
+  return { culling, streaming, probe, hud: document.querySelector('#framecheck')?.textContent, frames: frames.length, fps: +(1000 * gaps.length / (frames.at(-1).start - frames[0].start)).toFixed(2),
     cadence, p50: pct(.5), p95: pct(.95), p99: pct(.99), max: pct(1), over25: gaps.filter(f => f.gap > 25).length,
     over50: gaps.filter(f => f.gap > 50).length, render: avg('render'), calls: avg('calls'), triangles: avg('triangles'),
     // Compact rows keep long drives within WebKit's message limit.

@@ -6,6 +6,7 @@
 //   sort    opaque draws front to back instead of by material, for GPUs that shade before the depth test has seen everything
 // The default is occ, shadow and walk; ?lean=occ,sort picks parts by name for measuring. game.lean.stats() with ?debug.
 import * as THREE from 'three';
+import { transformedBox, instanceBounds } from './instance-bounds.js';
 import { viewBatches } from './view-batches.js';
 import { createFanGrid } from './fan-grid.js';
 import { hooks } from '../core/core.js';
@@ -244,14 +245,14 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     st.leaves = leaves.length; st.groups = groups.length; st.always = always.length;
     staticsDirty = true;
   }
-  const _box = new THREE.Box3(), _m = new THREE.Matrix4(), subQueue = [], st_ = { subs: 0 };
+  const _box = new THREE.Box3(), subQueue = [], st_ = { subs: 0 };
   function boxFor(l, n, again) {   // the world box of a leaf, kept on the leaf (the lists are rebuilt several times a second while tiles stream in); a big geometry's box is computed later, a little at a time, and the leaf stays visible until then
     const o = n * BOX; let c = l.userData.leanBox;
     if (!c || again) {
       const geo = l.geometry; let b;
-      if (l.isInstancedMesh) { if (!geo.boundingBox) { if (geo.attributes.position.count > 20000) return false; geo.computeBoundingBox(); } l.computeBoundingBox(); l.userData.leanV = l.instanceMatrix.version * 65536 + l.count; b = l.boundingBox; }
+      if (l.isInstancedMesh) { if (!geo.boundingBox) { if (geo.attributes.position.count > 20000) return false; geo.computeBoundingBox(); } b = instanceBounds(l); l.userData.leanV = l.instanceMatrix.version * 65536 + l.count; }
       else { if (!geo.boundingBox) { if (geo.attributes.position && geo.attributes.position.count > 8000) return false; geo.computeBoundingBox(); } b = geo.boundingBox; }
-      _box.copy(b); _box.applyMatrix4(l.matrixWorld);
+      transformedBox(_box, b, l.matrixWorld.elements);
       c = l.userData.leanBox = [_box.min.x, _box.min.z, _box.max.x, _box.max.z, _box.max.y, _box.min.y];
       if (again) { l.userData.leanSub = undefined; l.userData.leanJob = null; l.userData.leanLast = 0; l.userData.leanRuns = null; subQueue.push(l); }
     }
@@ -284,7 +285,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     if (l.isInstancedMesh) {
       const A = l.instanceMatrix.array, gb = geo.boundingBox, n = l.count;
       for (; J.i < n && budget > 0; J.i++, budget--) {   // (a step's share of instances, as the triangles below: a market's thousand stalls were one step)
-        const o = J.i * 16; _m.fromArray(A, o); _box.copy(gb).applyMatrix4(_m);
+        transformedBox(_box, gb, A, J.i * 16);
         add((_box.min.x + _box.max.x) / 2, (_box.min.z + _box.max.z) / 2, _box.min.x, _box.min.z, _box.max.x, _box.max.z, _box.max.y, _box.min.y);
       }
       if (J.i < n) return budget;

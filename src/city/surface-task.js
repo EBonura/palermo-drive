@@ -1,3 +1,4 @@
+import { packSurface } from '../core/mask-pack.js';
 import { rasterBits, maskLookup } from '../core/raster-bits.js';
 
 const BAND = 50;
@@ -23,13 +24,7 @@ export function* surfaceBits({ st, x0, z0, RK, RW }) {
       rg.fill('evenodd');
     }
     const img = rg.getImageData(0, 0, RW, BAND).data, px = new Uint32Array(img.buffer, img.byteOffset, RW * BAND), base = band * BAND * RW;
-    for (let q = 0, n = RW * BAND; q < n; q++) {
-      if (px[q] === 0xff000000) continue; // opaque black: neither mask (little-endian RGBA)
-      const b = base + q, o = q * 4;
-      if (img[o] > 127) bitsR[b >> 3] |= 1 << (b & 7);
-      if (img[o + 1] > 127) bitsH[b >> 3] |= 1 << (b & 7);
-      if (bitsS && img[o + 2] > 127) bitsS[b >> 3] |= 1 << (b & 7);
-    }
+    packSurface(bitsR, bitsH, bitsS, px, base);
     yield;
   }
   return { raised: bitsR, hard: bitsH, sandb: bitsS };
