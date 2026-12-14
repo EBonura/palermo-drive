@@ -2,6 +2,7 @@
 export const SCENES = {
   foroBack: { name: 'Foro Italico towards Porta Felice', v: 14, line: [1434, 243.9, 1394.6, 176.1, 1331.3, 68.8, 1321.4, 54.9, 1259.8, 0, 1158, -88, 1127.2, -118, 1081.7, -167.7, 1043.5, -216.7, 1000, -284.6, 973.2, -332.3, 909.4, -444.5] },
   portaFelice: { name: 'Porta Felice to the port', v: 14, line: [1081.7, -167.7, 1043.5, -216.7, 1000, -284.6, 973.2, -332.3, 909.4, -444.5] },
+  liberta: { name: 'Via della Libertà past Giardino Inglese towards Politeama', v: 17, line: [-1267.1, -2500, -1217, -2402, -1166.8, -2304.1, -1113.2, -2199.6, -1046.7, -2070, -1011.1, -2000, -1000, -1978.1, -938.2, -1857.8, -879.9, -1744.3, -846.6, -1680.3, -805.6, -1602, -753.4, -1500, -699.8, -1395.2, -636.7, -1271.9, -589.6, -1179.7, -511.7, -1027.4] },
   politeama: { name: 'Piazza Politeama facing the theatre', at: [-458, -1014, 2.04] },
   barbera: { name: 'Stadio Renzo Barbera, on the pitch', at: [-1666, -4097, Math.PI] },
   giardino: { name: 'Giardino Inglese, standing', at: [-830, -1830, 0] },
