@@ -209,6 +209,8 @@ export const measureFrames = async (seconds, sections = false) => {
   const leanStart = sections && g.lean?.stats();
   const tiles = sections && g.props?.tileStats;
   const streaming = tiles && g.world?.propsPending ? { built: tiles.built, initial: tiles.queued(), nearSamples: 0, pendingNear: 0 } : undefined;
+  const worldStart = streaming && g.world.stats();
+  if (streaming) streaming.lowDetailFrames = 0;
   let skipped = 0;
   g.perf.frame = function (now) {
     began = performance.now(); raf = now; if (sections) costs = {};
@@ -224,6 +226,9 @@ export const measureFrames = async (seconds, sections = false) => {
     if (scene !== g.scene || camera !== g.camera) return;
     const prev = frames[frames.length - 1];
     const renderMs = performance.now() - start;
+    // Faster streaming is only useful if the car stays on full-detail
+    // tiles. Count even single-frame misses while crossing a tile edge.
+    if (streaming && g.world.detailAt(g.car.x, g.car.z) !== 2) streaming.lowDetailFrames++;
     if (streaming && frames.length % 15 === 0) {
       streaming.nearSamples++;
       if (g.world.propsPending(g.car.x, g.car.z)) streaming.pendingNear++;
@@ -276,6 +281,9 @@ export const measureFrames = async (seconds, sections = false) => {
   const culling = count > 0 ? { frames: count, fanMs: (leanEnd.fanT - leanStart.fanT) / count,
     leafMs: (leanEnd.leafT - leanStart.leafT) / count } : undefined;
   if (streaming) {
+    const worldEnd = g.world.stats();
+    streaming.fetched = worldEnd.fetched - worldStart.fetched;
+    streaming.errors = worldEnd.errors - worldStart.errors;
     streaming.built = tiles.built - streaming.built;
     streaming.final = tiles.queued();
     if (leanEnd) streaming.rebuilds = leanEnd.rebuilds - leanStart.rebuilds;
