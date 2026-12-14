@@ -351,6 +351,8 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   st.radio = 'on'; st.radioStation = STATIONS.some(x => x.id === saved.radioStation) ? saved.radioStation : STATIONS[0].id;   // the station chosen stays chosen   // every game starts with the radio on, on Radio Abbanniata (the owner's choice, 21 Nov 2026); Options and the bar change it for the session. src/audio/radio.js reads both
   if (['kmh', 'mph'].includes(saved.units)) st.units = saved.units;
   if (Number.isInteger(saved.camera) && saved.camera >= 0 && saved.camera <= 6) st.camera = saved.camera;
+  // Direct play bypasses game.start(). Keep explicit camera links authoritative.
+  if (game.state === 'play' && !params.has('cam') && vehicle?.camState) vehicle.camState.mode = st.camera;
   st.coords = saved.coords === 'on' ? 'on' : 'off';
   st.fov = Number.isFinite(saved.fov) ? clamp(Math.round(saved.fov / 5) * 5, 50, 90) : 60; vehicle?.setFov?.(st.fov);   // the chase camera's field of view, degrees (src/player/vehicle.js)
   st.mapPos = saved.mapPos === 'bottom' ? 'bottom' : 'top'; document.documentElement.classList.toggle('pd-map-low', st.mapPos === 'bottom');   // where the map capsule stands (src/ui.css, .pd-map-low)

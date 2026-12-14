@@ -552,7 +552,9 @@ const pedestrian = (() => {
 const HOP_T = 0.34, HOP_H = 0.55;
 let hop = null;   // { mode: 'in'|'out', t, x, y, z } — x,y,z: the other end of the hop
 const hopArc = k => 4 * HOP_H * k * (1 - k);
-function setOnFoot(on) {
+// Remember the look offset relative to the walker, not a compass bearing.
+let footYaw = 0, footPitch = 0;
+function setOnFoot(on, walkerHeading = car.th) {
   if (on === onFoot) return;
   if (on && answerUp()) return;   // a call or a tape is asking: answer it first, by key, pad or tap alike (the keyboard's E already waited)
   if (on && (car.flying || car.wet > 0.05 || car.agl > 2)) return;
@@ -577,6 +579,7 @@ function setOnFoot(on) {
     vehicle.parkAt(lastVehiclePose);
     if (rolling) vehicle.coast.bind(lastVehiclePose);
     vehicle.resetFootView();
+    vehicle.turnFootView(footYaw, footPitch);
     car.x = exit.x; car.z = exit.z;
     car.deck = exit.floor - groundY(exit.x, exit.z);
     car.lift = car.deck + (raisedMask(exit.x, exit.z) ? CURB : 0);
@@ -585,6 +588,8 @@ function setOnFoot(on) {
     car.hopIn = false;
     hop = { mode: 'out', t: 0, x: lastVehiclePose.x + (exit.x - lastVehiclePose.x) * 0.45, y: lastVehiclePose.y + 0.35, z: lastVehiclePose.z + (exit.z - lastVehiclePose.z) * 0.45 };
   } else {
+    footYaw = car.footViewHeading - walkerHeading;
+    footPitch = car.footViewPitch;
     vehicle.coast.stop();
     vehicle.parkAt(null);
     const p = pedestrian.sprite.position;
@@ -734,6 +739,7 @@ function stealNearbyCar() {
   vehicle.coast.stop();   // a vehicle still rolling stands where it is when you take another
   const old = lastVehiclePose && vehicle.detachParked(lastVehiclePose);
   if (old) { old.abandonedAt = performance.now(); abandonedVehicles.push(old); }
+  const walkerHeading = car.th;
   const pose = target.kind === 'abandoned' ? v.pose : { x: street.x, z: street.z, y: street.y, deck: street.deck, th: street.rot };
   if (target.kind === 'abandoned') { vehicle.attachParked(v); abandonedVehicles.splice(abandonedVehicles.indexOf(v), 1); }
   else vehicle.takeStreetVehicle(vehicleTypeForStreetModel(street.model), street);
@@ -742,7 +748,7 @@ function stealNearbyCar() {
   car.lift = Number.isFinite(pose.y) ? pose.y - groundY(car.x, car.z) : 0;
   lastVehiclePose = null;
   stealTarget = stealPromptInfo = null; vehiclePrompt.show(null);
-  setOnFoot(false);
+  setOnFoot(false, walkerHeading);
   return true;
 }
 const slap = createSlap({ scene, camera });
@@ -797,9 +803,10 @@ function callVehicle({ own = car.type !== 'sulky', here = true } = {}) {
 function enterOwnCar() {
   if (!canEnterOwnVehicle()) return false;
   const rolled = vehicle.coast.active ? { ...vehicle.coast.ghost } : null;   // got in while it was still rolling (slowly): it goes on with its speed
+  const walkerHeading = car.th;
   car.x = lastVehiclePose.x; car.z = lastVehiclePose.z; car.th = lastVehiclePose.th;
   car.deck = lastVehiclePose.deck || 0; car.lift = lastVehiclePose.y - groundY(car.x, car.z);
-  setOnFoot(false);
+  setOnFoot(false, walkerHeading);
   if (rolled) { car.vx = rolled.vx; car.vz = rolled.vz; car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th); }
   lastVehiclePose = null;
   return true;

@@ -17,6 +17,7 @@ try {
   await page.goto('http://127.0.0.1:' + port + '/?play&debug&help=0&cloud=off&p2p=off&weather=clear&time=13&veh=calessino&parts=fly:ali');
   await page.waitForFunction(() => window.game?.sfida && document.querySelector('.pd-act:not([hidden])'), {timeout:90000});
   await wait(500);
+  const spawn = await read(() => [game.car.x, game.car.z, game.car.th]);
   assert.ok(await read(() => game.car.wings), 'wings fitted');
   await read(() => {
     window.pressed = 4; // first input wakes the pad and must start climbing
@@ -36,12 +37,24 @@ try {
   await until(() => !game.keys.KeyF && game.car.fvy < 0);
   await page.waitForFunction(() => !game.car.flying, {timeout: 45000});
   console.log('First L1 press, climb with R2, release, glide and landing passed');
+  // Re-entry is only possible by a parked vehicle. Stop at a known exit.
+  await read(pos => game.placeAt(...pos), spawn);
+  await wait(500);
+  await pad(3);
+  const drivingView = await read(() => game.vehicle.camState.mode);
+  assert.ok(drivingView >= 0);
   await pad(5);
   await until(() => game.car.onFoot && document.querySelector('#foot-hint .pdk[data-k=LT]'));
+  await read(() => game.vehicle.turnFootView(0.6,0.2));
   await pad(5);
   await until(() => !game.car.onFoot && !game.car.flying);
+  assert.equal(await read(() => game.vehicle.camState.mode), drivingView);
+  await read(pos => game.placeAt(pos[0], pos[1], pos[2]+0.3), spawn);
   await key('KeyE');
   await until(() => game.car.onFoot);
+  assert.ok(await read(() => Math.abs(Math.sin(game.car.footViewHeading-game.car.th-0.6)) < 0.001 && Math.abs(game.car.footViewPitch-0.2)<0.001));
+  console.log('Driving mode, walking pitch and relative look direction restored');
+  await pad(3);
   await read(() => {
     window.contacts = 0;
     game.pedestrians.strikeNearest = () => { contacts++; return null; };
@@ -102,10 +115,16 @@ try {
   await until(() => !game.car.onFoot && game.vehicle.borrowed());
   assert.deepEqual(await read(() => commands), ['KeyC','KeyE']);
   const view = await read(() => game.vehicle.camState.mode);
+  assert.equal(view, drivingView);
   await pad(3);
   assert.notEqual(await read(() => game.vehicle.camState.mode), view);
   assert.deepEqual(await read(() => commands), ['KeyC','KeyE','KeyC']);
   console.log('Triangle recentred on foot and changed driving view. L1 alone took the parked', model);
+  const chosen = await read(() => game.vehicle.camState.mode);
+  await page.reload();
+  await page.waitForFunction(() => window.game?.sfida && document.querySelector('.pd-act:not([hidden])'), {timeout:90000});
+  assert.equal(await read(() => game.vehicle.camState.mode), chosen);
+  console.log('Direct play restored the saved driving view after reload');
   assert.deepEqual(errors, []);
   console.log('Jump, controls, family, scrolling, pause isolation and ride recall passed');
 } finally { await browser.close(); server.close(); }
