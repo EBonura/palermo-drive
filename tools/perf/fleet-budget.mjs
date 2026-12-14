@@ -27,9 +27,9 @@ async function census() {
         if (!draws) return value;
         const name = obj.name;
         const key = camera !== G.camera ? 'otherPass' :
-          player.has(obj) ? 'player' : obj.userData.viewTree ? 'trees' :
+          player.has(obj) ? 'player' : (obj.userData.viewTree || typeof geometry.userData.solidTree === 'boolean') ? 'trees' :
           buildings.has(obj) || /^farcity_/.test(name) ? 'buildings' :
-          /^prop_(panda|punto|smart|van|ape|apetaxi)($|_)/.test(name) ? 'parked' :
+          /^prop_(panda|punto|smart|van|ape|apetaxi|scooter)($|_)/.test(name) ? 'parked' :
           /^traffic_(sign|decal)/.test(name) ? 'markings' :
           /^traffic_/.test(name) ? (name.endsWith('_far') ? 'movingFar' : 'movingNear') : 'other';
         const row = data[key] ||= [0, 0, 0];
