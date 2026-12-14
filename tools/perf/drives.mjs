@@ -44,6 +44,7 @@ export const measureFrames = async (seconds, sections = false) => {
   let began, raf, costs;
   const reads = sections ? {} : undefined;
   const links = sections && new URLSearchParams(location.search).has('shadertrace') ? [] : undefined;
+  const glLinks = links ? [] : undefined;
   const uploads = sections && new URLSearchParams(location.search).has('uploads');
   const textures = uploads ? [] : undefined;
   let lastSlow = sections ? g.world.stats().slow?.at(-1) : null;
@@ -79,6 +80,17 @@ export const measureFrames = async (seconds, sections = false) => {
     watch(g.pedestrians, 'draw', 'pedestrianDraw');
     watch(g.vehicle, 'drawCockpitDisplays', 'cockpit');
     if (links) {
+      // A draw can link a variant without renderer.compile, even on a
+      // frame where another program was disposed and the count is flat.
+      const gl = r.getContext(), link = gl.linkProgram;
+      gl.linkProgram = function (program) {
+        const start = performance.now();
+        const result = link.call(this, program);
+        glLinks.push({ frame: frames.length, ms: performance.now() - start,
+          x: Math.round(g.car.x), z: Math.round(g.car.z) });
+        return result;
+      };
+      restore.push(() => { gl.linkProgram = link; });
       const compile = r.compile;
       r.compile = function (o, ...args) {
         const n = r.info.programs.length;
@@ -202,7 +214,7 @@ export const measureFrames = async (seconds, sections = false) => {
     // Compact rows keep long drives within WebKit's message limit.
     textures, transfers: uploads ? frames.map(f => [f.render, f.costs?.newBytes || 0, f.costs?.changed || 0, f.costs?.buffers || 0, f.costs?.uploadMs || 0, f.costs?.textureMs || 0, f.costs?.prepare || 0, f.costs?.shadow || 0, f.x, f.z]) : undefined,
     refresh: { initial: initialRefresh, final: g.perf.stats().refreshMs, skipped }, ticks,
-    reads, links, late,
+    reads, links, glLinks, late,
     busy: sections ? frames.filter(f => f.start - f.began >= 8 || f.render >= 10 || f.gap > 25) : undefined,
     worst: gaps.slice(-8).reverse().map(f => ({ ...f, previous: frames[frames.indexOf(f) - 1] })) };
 };
