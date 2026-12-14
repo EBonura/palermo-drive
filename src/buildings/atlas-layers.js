@@ -5,6 +5,7 @@ import { estatePainters, drainpipe, windowBox, slabEdge, balconyBay, lobby, arca
 import { shopfront, groundDetails, tools } from './shopfronts.js';
 import { heroLayers } from './hero-facades.js';
 import { uniLayers } from './uni-facades.js';
+import { paintRoofKit } from './roof-kit.js';
 import { coppi, seamRoof, terraceJoints } from './roof-layers.js';
 import { coastalPainters, beachFront } from './coastal-layers.js';
 import { industrialPainters } from './industrial-layers.js';
@@ -260,7 +261,9 @@ function rollShutter(g, r, x, y, w, h, col = '#6c6c6a') {
 
 // ---- generic
 layer('blank', (g, r) => { plaster(g, r, '#e7e1d3', { peel: 0 }); for (let i = 0; i < 3; i++) streak(g, 30 + r() * 190, r() * 80, 100 + r() * 100, 6 + r() * 10, .09); });
-layer('blank_g', (g, r) => { plaster(g, r, '#e2dccd', { peel: 0 }); dado(g, 60, .4); });   // [texround2] the walls use the groups blank_v and g_blank (below), these two stay for the roof furniture
+// The ground selector maps blank_g to the g_blank group below. Use its
+// retired single-variant slot for rooftop services, preserving layer order.
+layer('roof_kit', paintRoofKit);
 layer('cornice', (g, r) => {
   g.fillStyle = '#efe8d6'; g.fillRect(0, 0, T, T);
   let gr = g.createLinearGradient(0, 0, 0, 70); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(60,45,30,.3)'); g.fillStyle = gr; g.fillRect(0, 0, T, 70);
@@ -1275,7 +1278,7 @@ const OSTWALL = stonify([(g, r) => { obase(g); wash(g, r, 2); }, OWALL[5], OWALL
 const OGROUPS = { zen_up: ZENUP, blank_v: BLANKW, g_blank: BLANKG, old_wall: OWALL, g_shops: SHOPS, old_up: OUP, old_nob: ONOB, old_top: OTOP, og_door: ODOOR, og_shop: OSHOP, og_low: OLOW, g_gars: GARS, pwd: PWD, pww: PWW, pwbd: PWBD, pwbw: PWBW, pwg: PWG, ost_up: OSTUP, ost_nob: OSTNOB, ost_top: OSTTOP, ost_wall: OSTWALL };
 // the hand-drawn facades of the best known buildings (src/buildings/hero-facades.js): layers named hr_*, used by the walls whose spec says so (`bl`)
 for (const [name, fn] of heroLayers({ T, obase, opatch, ofloor, owin, orust, ovouss, oskirt, archPath, oleaf, oshut, oshutOpen, oped, softNoise, wash, streak, SH })) layer(name, fn);
-for (const [name, fn] of uniLayers({ T })) layer(name, fn);   // the university campus (src/buildings/uni-facades.js)
+for (const [name, fn] of uniLayers({ T, glazing })) layer(name, fn);   // the university campus (src/buildings/uni-facades.js)
 layer('wxnoise', (g, r) => {   // not a facade: smooth tiling noise for the weathering in the building shader (R broad patches, G vertical streaks); stored so that the linear value after sRGB decoding is the noise itself
   const im = g.createImageData(T, T), a = Array.from({ length: 64 }, () => r()), b = Array.from({ length: 128 }, () => r()), sm = t => t * t * (3 - 2 * t);
   const f = (G, nx, ny, x, y) => { const u = x / T * nx, v = y / T * ny, i = Math.floor(u), j = Math.floor(v), fu = sm(u - i), fv = sm(v - j), at = (ii, jj) => G[(jj % ny) * nx + (ii % nx)]; return (at(i, j) * (1 - fu) + at(i + 1, j) * fu) * (1 - fv) + (at(i, j + 1) * (1 - fu) + at(i + 1, j + 1) * fu) * fv; };
@@ -1284,6 +1287,7 @@ layer('wxnoise', (g, r) => {   // not a facade: smooth tiling noise for the weat
 });
 export const GROUPS = [], GROUP_SPAN = [];   // aLayer = 200 + index picks a group; uGrp[index] = (first layer, count) and the shader chooses the variant per bay and floor
 for (const [name, list] of Object.entries(OGROUPS)) { list.forEach((fn, i) => layer(name + '_' + i, fn)); LID[name] = 200 + GROUPS.length; GROUP_SPAN.push([LID[name + '_0'], list.length]); GROUPS.push(name); }
+LID.blank_g = LID.g_blank;
 // runs of consecutive layers that used to be one window type per building become groups too: each bay and floor picks its own (blinds, awnings and shutters differ from flat to flat)
 export const UPGRP = {};
 for (const [name, first, n] of [['res_up', 'res_a', 5], ['n19_up', 'n19_up_g', 3], ['bar_up', 'bar_up_g', 2], ['lib_up', 'lib_up_a', 2], ['bar_nobs', 'bar_nob_tri', 2]]) {

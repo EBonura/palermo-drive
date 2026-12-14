@@ -4,6 +4,7 @@
 // (the outline inset by d, mitred at the corners), and what is left in the middle is a flat terrace at ridge height.
 // ?roofs=off leaves the new roofs out (for comparing).
 
+import { ROOF_UV } from './roof-kit.js';
 export const ROOFS = typeof location === 'undefined' || new URLSearchParams(location.search).get('roofs') !== 'off';
 
 // Every ring is wound so that (uz, -ux) of each edge points away from the building (src/buildings/buildings.js: outer ring positive area, courtyards reversed).
@@ -178,11 +179,11 @@ export function chimneys(gb, rings, inner, y0, pitch, col, n, R, L) {
 export const ROOF_COUNT = { terraces: 0, tanks: 0, casotti: 0, aerials: 0, dishes: 0, solar: 0, ac: 0, lines: 0, sheds: 0 };
 
 export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
-  const C = c => new THREE.Color(c), L = LID.blank;
+  const C = c => new THREE.Color(c), L = LID.blank, hardware = LID.roof_kit;
   const TANK_UP = [C('#3f7fc4'), C('#3a74b8'), C('#e9e9e2'), C('#e3e1d6'), C('#2d2f31'), C('#d8cfb4'), C('#4a86c8')];   // upright plastic drums: mostly blue, some white, the odd black or beige
   const TANK_LY = [C('#a3a8aa'), C('#9a9fa0'), C('#3f7fc4'), C('#e6e6de'), C('#b0b2ad')];   // lying: galvanised steel or plastic
   const GUAINA = [C('#c4c8ca'), C('#b7bbbd'), C('#5e5d5a'), C('#7b4a3c'), C('#9b9a94')];   // silver paint, black membrane, red-brown, grey
-  const WHITE = C('#ffffff'), STAND = C('#6d6e6b'), DOOR = [C('#5b4a3a'), C('#3f5e4a'), C('#6b6f73'), C('#7a5536')], DARK = C('#3a3a3a'), PANEL = C('#2b3846'), FRAME = C('#b9bcbc'), POLE = C('#8d8f8c'), TIN = C('#8e938f'), TIN2 = C('#b2b5b0');
+  const WHITE = C('#ffffff'), STAND = C('#6d6e6b'), DOOR = [C('#5b4a3a'), C('#3f5e4a'), C('#6b6f73'), C('#7a5536')], DARK = C('#3a3a3a'), FRAME = C('#b9bcbc'), POLE = C('#8d8f8c'), TIN = C('#8e938f'), TIN2 = C('#b2b5b0');
 
   // a box: centre (cx, cz), w along angle a, d across, from y0 to y1; sides lit by their own normal
   function box(gb, cx, cz, w, d, a, y0, y1, col, k = 1, top = true, lay = L) {
@@ -190,7 +191,7 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
     const P = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([u, v]) => [cx + u * c - v * s, cz + u * s + v * c]);
     for (let i = 0; i < 4; i++) {
       const p = P[i], q = P[(i + 1) % 4], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1;
-      gb.q([p[0], y0, p[1], 0, 0, k * .82], [q[0], y0, q[1], l / 3, 0, k * .82], [q[0], y1, q[1], l / 3, (y1 - y0) / 3, k], [p[0], y1, p[1], 0, (y1 - y0) / 3, k], -dz / l, 0, dx / l, lay, col);
+      gb.q([p[0], y0, p[1], 0, 0, k * .82], [q[0], y0, q[1], l / 3, 0, k * .82], [q[0], y1, q[1], l / 3, (y1 - y0) / 3, k], [p[0], y1, p[1], 0, (y1 - y0) / 3, k], dz / l, 0, -dx / l, lay, col);
     }
     if (top) gb.q([P[0][0], y1, P[0][1], 0, 0, k], [P[1][0], y1, P[1][1], 1, 0, k], [P[2][0], y1, P[2][1], 1, 1, k], [P[3][0], y1, P[3][1], 0, 1, k], 0, 1, 0, lay, col);
     return P;
@@ -208,28 +209,36 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
   }
   // an upright cylinder, n sides, with a cap
   function cylUp(gb, cx, cz, r, y0, y1, col, n = 6, k = 1) {
+    const [u0, v0, u1, v1] = ROOF_UV.upright, [l, b, right, top] = ROOF_UV.lid;
+    const du = (u1 - u0) / n, radius = (right - l) / 2;
+    let x0 = cx + r, z0 = cz, prevU = right, prevV = b + radius;
     for (let i = 0; i < n; i++) {
-      const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832, am = (a0 + a1) / 2;
-      const x0 = cx + Math.cos(a0) * r, z0 = cz + Math.sin(a0) * r, x1 = cx + Math.cos(a1) * r, z1 = cz + Math.sin(a1) * r;
-      gb.q([x0, y0, z0, 0, 0, k * .8], [x1, y0, z1, .3, 0, k * .8], [x1, y1, z1, .3, .5, k], [x0, y1, z0, 0, .5, k], Math.cos(am), 0, Math.sin(am), L, col);
-      if (i >= 1 && i <= n - 2) gb.tUp([cx + r, y1, cz, 0, 0, k], [x0, y1, z0, 0, 0, k], [x1, y1, z1, 0, 0, k], L, col);
+      const a = (i + 1) * Math.PI * 2 / n, am = (i + .5) * Math.PI * 2 / n;
+      const c = Math.cos(a), s = Math.sin(a), x1 = cx + c * r, z1 = cz + s * r;
+      const u = u0 + i * du, lidU = l + radius * (1 + c), lidV = b + radius * (1 + s);
+      gb.q([x0, y0, z0, u, v0, k * .8], [x1, y0, z1, u + du, v0, k * .8], [x1, y1, z1, u + du, v1, k], [x0, y1, z0, u, v1, k], Math.cos(am), 0, Math.sin(am), hardware, col);
+      if (i >= 1 && i <= n - 2) gb.tUp([cx + r, y1, cz, right, top - radius, k], [x0, y1, z0, prevU, prevV, k], [x1, y1, z1, lidU, lidV, k], hardware, col);
+      x0 = x1; z0 = z1; prevU = lidU; prevV = lidV;
     }
-    // a lid: a smaller, darker disc on top reads as the screw cap of a plastic drum
   }
   // a lying cylinder along angle a, centre (cx, y, cz), radius r, length l; n sides, two end caps
   function cylLy(gb, cx, y, cz, r, l, a, col, n = 6, k = 1) {
     const ux = Math.cos(a), uz = Math.sin(a), px = -uz, pz = ux, h = l / 2;
+    const [u0, v0, u1, v1] = ROOF_UV.horizontal, dv = (v1 - v0) / n;
+    const [left, bottom, right, top] = ROOF_UV.end;
     const ring = Array.from({ length: n }, (_, i) => { const t = (i + 0.5) / n * 6.2832; return [Math.cos(t), Math.sin(t)]; });   // (across, up)
     for (let i = 0; i < n; i++) {
       const [c0, s0] = ring[i], [c1, s1] = ring[(i + 1) % n], cm = (c0 + c1) / 2, sm = (s0 + s1) / 2, ml = Math.hypot(cm, sm);
       const A = [cx - ux * h + px * c0 * r, y + s0 * r, cz - uz * h + pz * c0 * r], B = [cx + ux * h + px * c0 * r, y + s0 * r, cz + uz * h + pz * c0 * r];
       const Cc = [cx + ux * h + px * c1 * r, y + s1 * r, cz + uz * h + pz * c1 * r], D = [cx - ux * h + px * c1 * r, y + s1 * r, cz - uz * h + pz * c1 * r];
       const kk = k * (0.8 + 0.2 * Math.max(0, sm / ml));
-      gb.q([...A, 0, 0, kk], [...B, 1, 0, kk], [...Cc, 1, .3, kk], [...D, 0, .3, kk], px * cm / ml, sm / ml, pz * cm / ml, L, col);
+      const v = v0 + i * dv;
+      gb.q([...A, u0, v, kk], [...B, u1, v, kk], [...Cc, u1, v + dv, kk], [...D, u0, v + dv, kk], px * cm / ml, sm / ml, pz * cm / ml, hardware, col);
     }
     for (const e of [-1, 1]) for (let i = 1; i < n - 1; i++) {   // the ends
-      const p = j => [cx + ux * h * e + px * ring[j][0] * r, y + ring[j][1] * r, cz + uz * h * e + pz * ring[j][0] * r, 0, 0, k * .9];
-      gb.t(p(0), p(i), p(i + 1), ux * e, 0, uz * e, L, col);
+      const p = j => [cx + ux * h * e + px * ring[j][0] * r, y + ring[j][1] * r, cz + uz * h * e + pz * ring[j][0] * r,
+        left + (right - left) * (.5 + .5 * ring[j][0]), bottom + (top - bottom) * (.5 + .5 * ring[j][1]), k * .9];
+      gb.t(p(0), p(i), p(i + 1), ux * e, 0, uz * e, hardware, col);
     }
   }
   // a TV aerial: a mast and two or three crossbars (a Yagi seen from afar)
@@ -242,7 +251,8 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
   function solar(gb, x, z, y) {
     const w = 2.0, dz = 1.0, yb = y + 0.35, yt = y + 1.25, z0 = z + 0.5, z1 = z - 0.5;
     const n = [0, Math.cos(0.73), Math.sin(0.73)];
-    gb.q([x - w / 2, yb, z0, 0, 0, 1], [x + w / 2, yb, z0, 1, 0, 1], [x + w / 2, yt, z1, 1, 1, 1], [x - w / 2, yt, z1, 0, 1, 1], n[0], n[1], n[2], L, PANEL);
+    const [u, v, U, V] = ROOF_UV.collector;
+    gb.q([x - w / 2, yb, z0, u, v, 1], [x + w / 2, yb, z0, U, v, 1], [x + w / 2, yt, z1, U, V, 1], [x - w / 2, yt, z1, u, V, 1], n[0], n[1], n[2], hardware, WHITE);
     gb.q([x - w / 2, yb, z0, 0, 0, .7], [x + w / 2, yb, z0, 1, 0, .7], [x + w / 2, yt, z1, 1, 1, .7], [x - w / 2, yt, z1, 0, 1, .7], 0, -n[1], -n[2], L, FRAME);   // its back
     bar(gb, x - w / 2 + 0.05, z1, y, yt, 0.06, FRAME); bar(gb, x + w / 2 - 0.05, z1, y, yt, 0.06, FRAME);
     cylLy(gb, x, yt + 0.28, z1 - 0.1, 0.28, w + 0.1, 0, TANK_UP[2], 5);
@@ -288,11 +298,24 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
         const col = (o.col || C('#d9d0bc')).clone().multiplyScalar(0.97 + 0.08 * R());
         const P = box(gb, p[0], p[1], w, d, ang, y, y + h, col, 1, false);
         box(gb, p[0], p[1], w + 0.3, d + 0.3, ang, y + h, y + h + 0.14, col.clone().multiplyScalar(0.92), 1);
-        const f = (R() * 4) | 0, a = P[f], b = P[(f + 1) % 4], ex = b[0] - a[0], ez = b[1] - a[1], el = Math.hypot(ex, ez), nx = -ez / el, nz = ex / el, m = 0.5 + (R() - 0.5) * 0.3, dw = 0.9 / el;
+        const f = (R() * 4) | 0, a = P[f], b = P[(f + 1) % 4], ex = b[0] - a[0], ez = b[1] - a[1], el = Math.hypot(ex, ez), nx = ez / el, nz = -ex / el, m = 0.5 + (R() - 0.5) * 0.3, dw = 0.9 / el;
         const dx0 = a[0] + ex * (m - dw / 2) + nx * 0.02, dz0 = a[1] + ez * (m - dw / 2) + nz * 0.02, dx1 = a[0] + ex * (m + dw / 2) + nx * 0.02, dz1 = a[1] + ez * (m + dw / 2) + nz * 0.02;
-        gb.q([dx0, y, dz0, 0, 0, .9], [dx1, y, dz1, .1, 0, .9], [dx1, y + 2.05, dz1, .1, .1, .9], [dx0, y + 2.05, dz0, 0, .1, .9], nx, 0, nz, L, DOOR[(R() * DOOR.length) | 0]);
+        const [u, v, U, V] = ROOF_UV.door;
+        gb.q([dx0, y, dz0, u, v, .9], [dx1, y, dz1, U, v, .9], [dx1, y + 2.05, dz1, U, V, .9], [dx0, y + 2.05, dz0, u, V, .9], nx, 0, nz, hardware, DOOR[(R() * DOOR.length) | 0]);
         cas = [p[0], p[1], Math.max(w, d) * 0.75, y + h + 0.14, P]; taken.push([p[0], p[1], Math.max(w, d) / 2 + 0.2]); ROOF_COUNT.casotti++;
-        if (R() < 0.45) { const nt = 1 + (R() < 0.5) + (R() < 0.3); for (let i = 0; i < nt; i++) { const tx = p[0] + (R() - 0.5) * (w - 1.2), tz = p[1] + (R() - 0.5) * (d - 1.2), rr = 0.45 + R() * 0.2; cylUp(gb, tx, tz, rr, y + h + 0.14, y + h + 0.14 + 1.1 + R() * 0.5, TANK_UP[(R() * TANK_UP.length) | 0], 6); ROOF_COUNT.tanks++; } }   // drums up on the casotto's roof
+        if (R() < 0.45) {
+          // Keep the same five random samples per drum but fit pairs and trios
+          // to the rotated slab. Independent world-axis offsets merged tanks.
+          const nt = 1 + (R() < .5) + (R() < .3), ca = Math.cos(ang), sa = Math.sin(ang);
+          const limit = Math.min(.65, Math.min(w, d) / 4 - .04), gap = limit + .04;
+          for (let i = 0; i < nt; i++) {
+            const u = (nt === 1 ? (w - 1.4) : .02) * (R() - .5) + (nt > 1 && i < 2 ? (2 * i - 1) * gap : 0);
+            const v = nt < 3 ? (d - 1.4) * (R() - .5) : (R() - .5) * .02 + (i === 2 ? .87 : -.87) * gap;
+            const rr = .45 + R() * (limit - .45);
+            cylUp(gb, p[0] + u * ca - v * sa, p[1] + u * sa + v * ca, rr, cas[3], cas[3] + 1.1 + R() * .5, TANK_UP[(R() * TANK_UP.length) | 0], 6);
+            ROOF_COUNT.tanks++;
+          }
+        }
       }
     }
 
@@ -400,5 +423,5 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
       }
     }
   }
-  return { terrace };
+  return { terrace, cylUp };
 }

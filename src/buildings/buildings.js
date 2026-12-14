@@ -625,15 +625,6 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     }
     if (top) gb.q([cn[0][0], y1, cn[0][1], 0, 0, k], [cn[1][0], y1, cn[1][1], 1, 0, k], [cn[2][0], y1, cn[2][1], 1, 1, k], [cn[3][0], y1, cn[3][1], 0, 1, k], 0, 1, 0, L, col);
   }
-  function cylAt(gb, cx, cz, rad, y0, y1, col, k, sides = 6) {   // [tri budget] 6 sides and a cap of sides - 2 triangles (was 8 and 8): 16 triangles instead of 32
-    const L = LID.blank;
-    for (let i = 0; i < sides; i++) {
-      const a0 = i / sides * 6.2832, a1 = (i + 1) / sides * 6.2832, am = (a0 + a1) / 2;
-      const x0 = cx + Math.cos(a0) * rad, z0 = cz + Math.sin(a0) * rad, x1 = cx + Math.cos(a1) * rad, z1 = cz + Math.sin(a1) * rad;
-      gb.panel(x0, z0, x1, z1, y0, y1, .5, .5, k * .8, k, Math.cos(am), Math.sin(am), L, col);
-      if (i >= 1 && i <= sides - 2) gb.tUp([cx + Math.cos(0) * rad, y1, cz + Math.sin(0) * rad, 1, .5, k], [x0, y1, z0, 0, 0, k], [x1, y1, z1, 1, 0, k], L, col);
-    }
-  }
   const tankCols = [C('#e8e8e0'), C('#e2e2da'), C('#58687a'), C('#2c2e30'), C('#7a8f7c'), C('#d9d4c4')];
   function roofProps(gb, outer, holes, y, area, r) {
     if (area < 40) return;
@@ -667,7 +658,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       const rad = 0.65 + r() * 0.35, s = spot(rad + 1.0); if (!s) continue;
       const col = tankCols[(r() * tankCols.length) | 0];
       boxAt(gb, s[0], s[1], rad * 1.5, rad * 1.5, 0, y, y + 0.35, C('#8a8a86'), 0.9, false); // stand (the tank hides its top)
-      cylAt(gb, s[0], s[1], rad, y + 0.35, y + 0.35 + 1.1 + r() * 0.6, col, 1.0);
+      TER.cylUp(gb, s[0], s[1], rad, y + 0.35, y + 0.35 + 1.1 + r() * 0.6, col);
       stats.tanks++;
     }
     if (r() < 0.35) { // antenna mast
@@ -835,7 +826,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         } else if (B.ov && !B.school) for (let i = 0; i < nb; i++) addRun(B.ov.back);
         else for (let i = 0; i < nb; i++) { const q = r(); addRun(stack !== undefined ? 'blank_g' : q < 0.12 ? 'g_door2' : q < 0.25 ? 'g_win' : 'blank_g'); }
         // post-war street walls: the rhythm of balcony columns, and now and then pilotis (the ground floor stands back under the block, concrete columns in front)
-        const PF = S.pwf && kind === 'street' && !W.up && !W.ground && nUp > 0 && bw >= 2.9 ? S.pwf : null;
+        const PF = S.pwf && !B.classroom && kind === 'street' && !W.up && !W.ground && nUp > 0 && bw >= 2.9 ? S.pwf : null;
         let pcol = null, rec = 0;
         if (PF) {
           const pu = hh(ax * 0.31 + 5.7, az * 0.53 + 1.1), ps = PF.pat.reduce((a, b) => a + b, 0); let pat = 0, acc = PF.pat[0];
@@ -851,7 +842,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         for (const run of runs) {
           const t0 = bt(i0), t1 = bt(i0 + run.n);
           if (hs && run.h !== undefined) col = hs.h[run.h].col;
-          const layer = L[GMAP[run.lay] || run.lay];
+          // Keep the original door and window runs, so the generator consumes
+          // the same random stream and mapped entrances stay in place.
+          const mapped = B.classroom && (run.lay === 'g_win' ? B.classroom.ground :
+            run.lay === 'g_door2' ? 'un_arch_g' : null);
+          const layer = L[mapped || GMAP[run.lay] || run.lay];
           const bottom = t => foot0 + (foot1 - foot0) * t;
           if (BASE && CASSARO && !rec && kind === 'street' && !W.bl && stack === undefined &&
               SHOP_REVEALS.has(run.lay) && bw > 2.5 && yg > Math.max(foot0,foot1)+2.4 &&
@@ -1470,6 +1465,14 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       B.upSide = spec ? B.up : old ? 'old_up' : B.up; if (!spec && B.upSide) B.upSide = UPGRP[B.upSide] || B.upSide;   // [side walls] plain windows, never the ashlar ones
       if (isStone && !S.church && S.up.length && key !== 'low') { const sh = r() < 0.6 ? 'g' : 'b'; B.up = old ? 'ost_up' : 'st_up_' + sh; if (old) B.nob = 'ost_nob'; }
       else if (old) { B.up = 'old_up'; B.nob = 'old_nob'; }
+      // Modern institutional plots (schools, nurseries and hospitals).
+      // Exclude historic, stone and bespoke buildings. These bays
+      // previously inherited residential laundry and balcony doors.
+      if (B.school && !B.old && !spec && !OV && !isStone && !b.hi &&
+          (S.pwf || key === 'res' || key === 'low')) {
+        B.classroom = CLASSROOMS[Math.floor(hh(cx * .28, cz * .39) * CLASSROOMS.length)];
+        B.up = B.upSide = B.classroom.upper;
+      }
       if (!spec) { B.up = UPGRP[B.up] || B.up; if (B.nob) B.nob = UPGRP[B.nob] || B.nob; }
       if (spec && spec.win && spec.win !== 'rect' && WIN_TILES[spec.win]) { const [u, n] = WIN_TILES[spec.win](isStone, r() < 0.6 ? 'g' : 'b'); B.up = u; B.nob = n; }
       { const q = r(); B.terrLay = q < 0.16 ? LID.terrace_b : q < 0.27 ? LID.terrace_c : LID.terrace; }
@@ -1578,6 +1581,12 @@ function groundMix(S, B) {
   const E = SHOP_EXTRA[ctx];
   return m[ctx] = [...S.ground.map(([l, w]) => [l, w * E.k * (l === 'g_shop_s' || l === 'g_garage' ? (E.sh ?? 1) : 1)]), ...E.add];   // the shutters-down shops thin out: it is daytime
 }
+const CLASSROOMS = [
+  { upper: 'un_rib', ground: 'un_rib_g' },
+  { upper: 'un_agr', ground: 'un_agr_g' },
+  { upper: 'un_frame', ground: 'un_frame_g' },
+  { upper: 'un_grid', ground: 'un_grid_g' },
+];
 const SCHOOL_GROUND = [['g_win', 3], ['g_door2', 0.8], ['blank_g', 1.2]];
 const GROUND_MODES = {
   shops: [['g_shop_s', 3], ['g_shop_o', 2]], arcade: [['g_arch', 1]], blind: [['blank_g', 3], ['g_win', 1]], rustic: [['g_rust_win', 1]],
