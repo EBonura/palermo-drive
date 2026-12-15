@@ -36,6 +36,7 @@ check fences tools/release/withbrowser.sh node tools/build/fence-detail-smoke.mj
 check store-door tools/release/withbrowser.sh node tools/bench/store-entrance.mjs "$build"
 check newbookclub-street tools/release/withbrowser.sh node tools/tests/newbookclub-street.mjs "$build"
 check trees tools/release/withbrowser.sh node tools/bench/tree-transitions.mjs "$build"
+check peranni-street tools/release/withbrowser.sh node tools/tests/peranni-street.mjs "$build"
 check monreale-street tools/release/withbrowser.sh node tools/tests/monreale-street.mjs "$build"
 check parking-clearance node tools/tests/parking-clearance.mjs
 check terrain-parts node tools/bench/terrain-parts.mjs

@@ -65,7 +65,7 @@ try {
     });
     return {collisions,kept,missing:samples};
   }, paving);
-  if (process.argv[3]) await page.screenshot({path:process.argv[3], quality:95});
+  if (process.argv[3]) await page.screenshot({path:process.argv[3], ...(/\.jpe?g$/i.test(process.argv[3]) ? {quality:95} : {})});
   console.log(result);
   assert.deepEqual(errors,[]);
   assert.deepEqual(result.missing,[]);

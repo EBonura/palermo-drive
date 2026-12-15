@@ -504,3 +504,11 @@ done
 | Cruillas | 60.01 | 60.00 | 19 / 19 | 28 / 24 |
 
 The driver reversed once at Bellolampo by day and again at night, covering 184 m. All other routes covered 229–354 m without reversing. All 18 runs had zero page errors. At the Favorita the maximum 293 ms gap between render starts followed a 285 ms render near (−2038, −5426), with a 308 ms animation interval. The 61 ms gap at Villabate followed a 3 ms render near (6580, 3774). On 1a312ec4 two 26-second follow-ups for each spot all averaged 60 FPS. Peaks were 29 and 28 ms at night on Viale Ercole and 30 and 29 ms by day on Via Giulio Cesare. Neither anomaly was reproduced or conclusively explained.
+
+The integrated local app 49d45beb54 (1a312ec4) passed the 88 checks available before the Peranni change. Street and flight results above belong to the builds indicated, not a physical phone. The local review gallery includes the corrected Monreale and Acquasanta drives. All 36 review pages decoded their images. The index fit 390 and 1200 px widths.
+
+### Piazza Domenico Peranni
+
+The [mapped pedestrian lane](https://www.openstreetmap.org/way/40631060) between the [market stalls](https://carapalermo.com/2022/06/08/il-mercato-delle-pulci/) receives unmarked asphalt in the existing pass. The survey and source notes in src/roads/peranni-asphalt.js include the regional orthoimagery. Final patch area 513.34 m², minimum clearance from the mapped tree 1.01 m. All six missing surface samples now hit. Tree positions and root opening are unchanged. The street aperture went from 422 asphalt triangles to 484. The Peranni and Monreale browser checks both passed after this change. The first Monreale capture attempt with an extensionless filename failed because Puppeteer does not accept JPEG quality on PNGs. JPEG and PNG captures have since passed.
+
+Do not infer a surface from an absent polygon alone. [Via San Marciano](https://www.openstreetmap.org/way/1242596198) and [Largo Pietro Platania](https://www.openstreetmap.org/way/680547098) remain uncertain at ground level. Bagnasco is an area boundary. Via Milano is already covered across the tile edge. Cortile Pipitone has no confirmed surface.
